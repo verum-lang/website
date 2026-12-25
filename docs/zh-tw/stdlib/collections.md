@@ -5,13 +5,39 @@ description: "List、Map、Set、Deque、BinaryHeap、BTreeMap、BTreeSet ——
 status: partial
 locale: "zh-tw"
 canonicalId: "stdlib/collections"
-canonicalSha256: "523ead1ba5c0afc6"
+canonicalSha256: "f4d3cc655e034a4e"
 slug: "/zh-tw/docs/stdlib/collections"
 ---
 
 # `core.collections` — 清單、映射、集合與雙端佇列 {#core-collections-lists-maps-sets-deques}
 
-具備語意誠實性的資料結構。你只需對協定編寫程式；編譯器會選擇合適的實作。
+橫跨 `core/rings.toml` 中兩個相依層級（ring）、具備語意誠實性的資料結構：`collections.{list, map, set, slice}` 位於 **Ring 0（`primitive`）**（其中 `List`、`Map` 與 `Set` 會透過 `core.prelude` 自動重新匯出），而 `core.collections` 傘狀模組與其餘所有結構（雙端佇列、多重集、堆積、B-tree、快取、機率性草圖、字典樹、圖形、不交集森林與加權抽樣）則位於 **Ring 2（`data`）**。
+
+```verum
+mount core.collections.{Deque, BinaryHeap};
+
+fn main() {
+    // List、Map 與 Set 可透過 core.prelude 直接使用；其他結構則需明確掛載。
+    let mut queue: Deque<Int> = Deque.new();
+    queue.push_back(10);
+    queue.push_back(20);
+    assert_eq(queue.pop_front(), Maybe.Some(10));
+
+    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
+    assert_eq(heap.pop(), Maybe.Some(9));
+}
+```
+
+### 掛載速查表 — 根目錄重新匯出與子模組掛載 {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
+
+`core/collections/mod.vr` 會在 `core.collections` 根目錄重新匯出核心容器與數種機率性草圖，而特化結構則必須從其定義的子模組掛載：
+
+| 匯入介面 | 可用項目 |
+|---|---|
+| `core.prelude` *（自動）* | `List`、`Map`、`Set` |
+| `mount core.collections.prelude.*;` | `List`、`list`、`Map`、`map`、`Set`、`set`、`Deque`、`deque`、`BinaryHeap`、`BTreeMap`、`BTreeSet` |
+| `mount core.collections.{...};` *（根目錄重新匯出）* | `List`（+ 迭代器、`Drain`、`list`）、`SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`、`Map`（+ `MapEntry`、`OccupiedEntry`、`VacantEntry`、迭代器、`map`）、`Set`（+ 迭代器、`set`）、`Multiset`（+ 迭代器）、`Deque`（+ 迭代器、`deque`）、`BinaryHeap`、`MinHeap`、`Reverse`、`heap`、`min_heap`、`list_heap_sort`、`BTreeMap`、`BTreeSet`（+ 項目、迭代器、`RangeBounds`）、`TtlCache`/`TtlCacheConfig`/`TtlCacheStats`、`BloomFilter`/`BloomConfig`、`ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`、`HyperLogLog`/`HllError`/`*_PRECISION`、`CountMinSketch`/`CountMinError`、常數 `DEFAULT_CAPACITY`（`4`）、`GROWTH_FACTOR`（`2`） |
+| **需指定子模組掛載** *（未於根目錄重新匯出）* | `core.collections.lru.LruCache`、`core.collections.reservoir.Reservoir`、`core.collections.trie.Trie`、`core.collections.graph.{Edge, UEdge}`、`core.collections.adjacency_list.AdjacencyList`、`core.collections.toposort.{TopoGraph, TopoError}`、`core.collections.union_find.{UnionFindInt, UnionFind}`、`core.collections.alias_sampler.{AliasSampler, AliasError}` |
 
 ## 模組狀態 {#module-status}
 
@@ -29,7 +55,7 @@ slug: "/zh-tw/docs/stdlib/collections"
 |---|---|
 | **complete** | 滿足 **stable** 所需的一切條件，再加上一致性清單為最高等級設定的覆蓋門檻：由性質測試固定代數定律、跨標準程式庫整合已驗證，且模組的稽核發現皆已完成落地或分派處理。完成狀態也要求在直譯器與原生 AOT 後端皆具備端到端檢查；僅有 **stable** 並不足以代表達到此標準。 |
 | **stable** | 所涵蓋的測試套件在直譯器下通過。原生覆蓋率必須分開說明；此狀態並不代表後端對等性。請參閱[共用狀態慣例](./status-convention.md#status-keywords)。 |
-| **partial** | 僅有部分 API 具備實測覆蓋率。使用前請先查閱特定後端的限制；單憑測試通過或未被忽略，並不能作為生產環境安全性的保證。 |
+| **partial** | 僅有部分 API 具備一致性覆蓋率。使用前請先查閱特定後端的限制；單憑測試通過或未被忽略，並不能作為生產環境安全性的保證。 |
 | **regression-only** | 模組受上游標準程式庫或語言層級的缺陷所阻擋。公開 API 測試維持停用狀態；僅以標記為 `@ignore` 的迴歸測試來鎖定缺陷形狀。請勿在生產環境中使用。 |
 | **undocumented** | 本參考文件中的說明具權威性，但該模組尚未納入 `core-tests/` 一致性測試套件的路徑中。目前頁面是依據原始碼盡力整理的快照；可能與執行期行為有所落差。 |
 | **unverified** | 一致性測試套件尚未針對此模組執行，因此該列中的內容均非實測結果。與 **undocumented** 不同：該模組「已經」納入 `core-tests/`，但自從活性檢查開始要求記錄結果以來，尚未留下任何測試紀錄。 |
@@ -42,7 +68,7 @@ slug: "/zh-tw/docs/stdlib/collections"
 | `multiset.vr` | **partial** | [core-tests/collections/multiset](https://github.com/verum-lang/verum/tree/main/core-tests/collections/multiset) —— 建構子、借用查詢、計數代數與中斷保留在直譯器中皆可通過。原生的仿射（affine）鍵重複插入可能會回報錯誤的計數。[Multiset](#multiset-hash-bag-with-multiplicities)。 |
 | `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) —— 直譯器覆蓋範圍包含跨環繞邊界的 `get`、`get_mut`、`contains`、`clear` + 重新填充、`with_capacity`、單元素邊界案例、重複 `push_front`、排空至空後的重新填充，以及交替進行推入與彈出。 |
 | `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) —— 建構、所有變體的 `push_pop` 與 `replace`、`try_push`、單元素、任意順序插入、重複元素、清單轉換、`clear` 與批次排空，皆已透過安全的索引存取器完成覆蓋測試。 |
-| `btree.vr` | partial | 直譯器支援在非空映射上進行插入、可變查詢與移除。測試涵蓋根節點分裂、合併以及使用者定義鍵的排序。[B-tree 測試](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) |
+| `btree.vr` | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) —— 直譯器已實測插入、可變查詢、移除、根節點分裂、合併與使用者定義鍵的排序；清單狀態為 `regression-only`。 |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) —— 借用存取、依鍵搜尋、仿射元素的穩定排序、連續區塊以及視窗與分割迭代器的第一個結果，皆已在直譯器中覆蓋。[Slice 公用程式](#slice-utilities-slice-vr) |
 | `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) —— 最近使用順序、碰撞與擁有權替換值已在直譯器中覆蓋。[快取](#caches) |
 | `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) —— 活躍值的借用、期限過期、清除與容量驅逐已在直譯器中測試；清單狀態為 `regression-only`。[快取](#caches) |
@@ -55,7 +81,7 @@ slug: "/zh-tw/docs/stdlib/collections"
 | `alias_sampler.vr`  | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) —— `AliasSampler` 的建構受限於 RNG 與包裝記錄配置；`AliasError` 變體已覆蓋。 |
 | `toposort.vr` | **unverified** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) —— [圖形集合](#graph-collections) 說明了相依順序、碰撞、重複邊、循環與消耗性走訪；清單狀態為 `unverified`。 |
 | `trie.vr` | **partial** | [core-tests/collections/trie](https://github.com/verum-lang/verum/tree/main/core-tests/collections/trie) —— 精確查詢、前綴列舉、空鍵與仿射值擁有權已在直譯器中覆蓋。[位元組字典樹（Byte trie）](#byte-trie) |
-| `union_find.vr` | 密集與泛型森林 | [共享查詢、路徑壓縮與鍵值碰撞](#unionfindint-and-unionfind-disjoint-set-union) |
+| `union_find.vr` | **unverified** | [core-tests/collections/union_find](https://github.com/verum-lang/verum/tree/main/core-tests/collections/union_find) —— 具備路徑壓縮與碰撞處理的密集（`UnionFindInt`）與泛型（`UnionFind<T>`）不交集森林；清單狀態為 `unverified`。[不交集並查集](#unionfindint-and-unionfind-disjoint-set-union) |
 
 ### 位元組字典樹（Byte trie） {#byte-trie}
 
@@ -66,6 +92,24 @@ slug: "/zh-tw/docs/stdlib/collections"
 在 macOS arm64 上，於原生程式碼中對 2048 位元組的清單支援鍵進行插入、列舉與移除皆可正常運作。在填入數個相關鍵之後執行最長前綴查詢可能會發生錯誤（fault）。原生編譯器在將固定長度陣列鍵轉換為位元組切片時，也可能會拒絕編譯。
 
 ### 圖形集合 {#graph-collections}
+
+#### 邊詞彙（`core.collections.graph`） {#edge-vocabulary-core-collections-graph}
+
+`core.collections.graph` 定義了由 `core.collections.adjacency_list` 與 `core.math.graph` 共用的有向邊型別。請透過 `mount core.collections.graph.{Edge, UEdge};` 直接掛載（未於 `core.collections` 重新匯出）。
+
+```verum
+public type Edge<V, L> is {
+    public src: V,
+    public tgt: V,
+    public label: L,
+};
+
+public type UEdge<V> is Edge<V, ()>;  // 無標籤有向邊
+```
+
+當 `V: Clone` 且 `L: Clone` 時，`Edge<V, L>` 實作了 `Clone`。
+
+#### `AdjacencyList<V, L>` 與 `TopoGraph<N>` {#adjacencylist-and-topograph}
 
 `AdjacencyList<V, L>` 會保留頂點的插入順序。`add_edge` 會註冊兩個端點、依插入順序保留平行邊，並將標籤移入該邊中。對於孤立頂點，`out_edges_ref(&v)` 會回傳包含空清單的 `Some`。未知頂點則產生 `None`。邊清單仍維持向圖形借用的狀態。
 
@@ -100,6 +144,7 @@ slug: "/zh-tw/docs/stdlib/collections"
 | `count_min.vr` | `CountMinSketch` —— 「X 出現了多少次？」頻率估計 |
 | `reservoir.vr` | `Reservoir<T>` —— Algorithm R 均勻串流抽樣 |
 | `consistent_hash.vr` | `ConsistentHashRing` —— 相容於 Ketama 的分佈雜湊環 |
+| `alias_sampler.vr` | `AliasSampler`、`AliasError` —— 用於 $O(1)$ 加權抽樣的 Walker 別名法 |
 
 每個集合都為其元素型別宣告了可用的協定。例如，`List<T>` 實作了 `IntoIterator`，而 `list.iter()` 會回傳實作 `Iterator` 的 `ListIter<T>`。`Set<T>` 在迭代時需要 `T: Hash + Eq`。各集合章節均會列出複製、比較與雜湊的約束條件。若兩個相等集合的相等性不考慮插入順序，即使它們的插入順序不同，也必須產生相同的雜湊值。
 
@@ -704,11 +749,15 @@ implement<T: Hash + Eq + Debug> Debug for Multiset<T>;   // Multiset {a×2, b×3
 
 環狀緩衝區。兩端推入與彈出皆為 $O(1)$。
 
-| | |
+| 建構子 | 行為 |
 |---|---|
-| `Deque.new()` |  |
-| `Deque.with_capacity(cap)` |  |
-| `let q = [1, 2, 3]` |  |
+| `Deque.new()` | 建立一個空的雙端佇列。 |
+| `Deque.with_capacity(cap)` | 預先配置至少可容納 `cap` 個元素的空間（配置失敗會觸發 panic）。 |
+| `Deque.try_with_capacity(cap)` | 可失敗的預先配置，回傳 `Maybe<Deque<T>>`。 |
+| `Deque.from(list)` | 從擁有權 `List<T>` 轉移元素（`From<List<T>>`）。 |
+| `Deque.from_list(&list)` | 從借用的 `List<T>` 複製元素（`T: Clone`）。 |
+| `Deque.from_iter(iter)` | 消耗任意 `Iterator<Item = T>` 以建構雙端佇列。 |
+| `deque(&[1, 2, 3])` | 便利輔助函式（於 `core.collections` 重新匯出），從切片複製元素（`T: Clone`）。 |
 
 ```verum
 q.len()  q.is_empty()  q.capacity()
@@ -1006,21 +1055,30 @@ fn main() -> Int {
 |---|---|---|
 | `List<T>` | 可成長的連續緩衝區，倍數 = 2 | 可透過 `@repr(contiguous, growth = N)` 覆寫 |
 | `Map<K,V>` | 原始碼中使用 Robin Hood 探測法；直譯器使用獨立儲存空間 | 請參閱 [Map 支援狀況](#map-support)；原始碼與直譯器使用不同的項目表示法。 |
-| `Set<T>` | Swiss-set | 與 `Map` 相同 |
+| `Set<T>` | Robin Hood `Map<T, ()>` | `Map<T, ()>` 的輕量包裝；繼承順序無關的 `Eq` 與 `Hash` |
+| `Multiset<T>` | Robin Hood `Map<T, Int>` | 已快取的總計 `cardinality()` 與相異計數 `distinct_len()` |
 | `BTreeMap<K,V>` | 最小度數為 6 的 B-tree | 每個節點最多 11 個鍵 |
 | `BTreeSet<T>` | `BTreeMap<T, ()>` | 依 `T: Ord` 排序 |
 | `BinaryHeap<T>` | 陣列支援的二元堆積 | 二進位記憶體佈局 |
 | `Deque<T>` | 環狀緩衝區 | 旋轉僅需更新指標 |
 
----
+## 複雜度比較 {#complexity-comparison}
 
-## 延伸閱讀 {#see-also}
+| 集合 | 查詢／存取 | 插入 | 移除 | 兩端推入／彈出 | 有序迭代 |
+|---|---|---|---|---|---|
+| `List<T>` | 依索引 `O(1)`；搜尋 `O(n)` | 尾端 `O(1)`\*、中間 `O(n)` | 尾端／`swap_remove` `O(1)`、維持順序 `O(n)` | 尾端 `O(1)`\*、前端 `O(n)` | 索引順序 |
+| `Deque<T>` | 依索引 `O(1)` | 前端／尾端 `O(1)`\*、中間 `O(n)` | 前端／尾端 `O(1)`、中間 `O(n)` | 兩端皆 `O(1)`\* | 插入／佇列順序 |
+| `Map<K, V>` | 平均 `O(1)` | 平均 `O(1)`\* | 平均 `O(1)` | — | 未指定 |
+| `Set<T>` | 平均 `O(1)` | 平均 `O(1)`\* | 平均 `O(1)` | — | 未指定 |
+| `Multiset<T>` | 平均 `O(1)` | 平均 `O(1)`\* | 平均 `O(1)` | — | 未指定 |
+| `BTreeMap<K, V>` / `BTreeSet<T>` | `O(log n)` | `O(log n)` | `O(log n)` | 最小／最大值 `O(log n)`（`pop_first`/`pop_last`） | 依 `Ord` 遞增順序 |
+| `BinaryHeap<T>` / `MinHeap<T>` | 窺視最大／最小值 `O(1)` | `O(log n)` | 彈出最大／最小值 `O(log n)` | `O(log n)` | 透過 `drain_sorted` / `into_sorted_list`（`O(n log n)`） |
+| `LruCache<K, V>` | 平均 `O(1)` | 平均 `O(1)` | 平均 `O(1)` | LRU 驅逐 `O(1)` | 最近使用順序 |
+| `Trie<V>` | `O(\|key\|)` 位元組 | `O(\|key\|)` 位元組 | `O(\|key\|)` 位元組 | — | 前綴走訪 |
+| `UnionFindInt` / `UnionFind<T>` | `O(α(n))`\*（`find`）、`O(log n)`（`representative`） | `O(1)` | — | — | — |
+| `AliasSampler` | 每次加權抽樣 `O(1)` | 建構（`from_weights`）`O(n)` | — | — | — |
 
-- **[base](/zh-tw/docs/stdlib/base)** —— `Iterator` 協定與轉接器。
-- **[text](/zh-tw/docs/stdlib/text)** —— `Text`（語意上的「Unicode 純量集合」）。
-- **[math](/zh-tw/docs/stdlib/math)** —— 固定寬度位元向量（`core.math.bitvec.BitVec`）與數學集合。
-- **[sync](/zh-tw/docs/stdlib/sync)** —— 鎖定包裝型別（`Mutex<List<T>>` 等）。
-- **[語言 → 模式](/zh-tw/docs/language/patterns)** —— 涵蓋這些型別的切片、記錄與剩餘模式。
+*\* 跨越擴容或路徑壓縮步驟的均攤複雜度。*
 
 ---
 
@@ -1122,7 +1180,7 @@ cms.add_n(b"bulk-import", 500);
 let upper_bound = cms.estimate(b"user:alice");   // may over- but never under-report
 ```
 
-Cormode & Muthukrishnan 2005。寬度 w = ⌈e / ε⌉，深度 d = ⌈ln(1/δ)⌉。飽和 `u32` 儲存格 —— 即使熱門項目超過 40 億次觀測也不會發生迴繞溢位。
+Cormode & Muthukrishnan 2005。寬度 w = ⌈e / ε⌉，深度 d = ⌈ln(1/δ)⌉。飽和 `UInt32` 儲存格 —— 即使熱門項目超過 40 億次觀測也不會發生迴繞溢位。
 
 ### `Reservoir<T>` {#reservoir}
 
@@ -1158,9 +1216,48 @@ let primary: Maybe<Text> = ring.node_for_key(b"session:42");
 let replicas: List<Text> = ring.nodes_for_key(b"key", 3);
 ```
 
-相容於 Ketama 的位置推導 —— 虛擬節點位置為 `sha256(node_name + "-" + decimal(vnode_idx))[..8]` 的小端序（LE）u64。在傳輸格式上相容於 memcached Ketama、Redis ring_hash 與 Envoy `ring_hash` 負載平衡器。
+相容於 Ketama 的位置推導 —— 虛擬節點位置為 `sha256(node_name + "-" + decimal(vnode_idx))[..8]` 的小端序（little-endian）`UInt64`。在傳輸格式上相容於 memcached Ketama、Redis ring_hash 與 Envoy `ring_hash` 負載平衡器。
 
 新增或移除一個節點僅會移動 `key_count / node_count` 個項目（即一致性雜湊性質）。`nodes_for_key(key, N)` 會依偏好順序回傳 N 個相異節點 —— 優先節點在前，接著是複本節點。
+
+---
+
+## `AliasSampler` — O(1) 加權抽樣（`core.collections.alias_sampler`） {#aliassampler-o-1-weighted-sampling-core-collections-aliassampler}
+
+Walker 別名法（透過 Vose 的 $O(n)$ 雙佇列演算法建構）使用 CSPRNG 熵源（搭配拒絕採樣以消除模偏差的 `random_u64`），以每次抽樣 $O(1)$ 的時間從任意有限非負權重中抽取離散索引。請從 `core.collections.alias_sampler` 明確掛載（未於 `core.collections` 重新匯出）。
+
+```verum
+public type AliasError is
+    | EmptyWeights
+    | NonFiniteWeight(Int)
+    | NegativeWeight(Int);
+
+public type AliasSampler is { /* 機率與別名表 */ };
+
+implement AliasSampler {
+    public fn from_weights(weights: &[Float]) -> Result<AliasSampler, AliasError>;
+    public fn sample(&self) -> Int;                           // 位於 0..self.len() 的索引
+    public fn sample_from<T: Clone>(&self, items: &[T]) -> T; // 抽樣項目之複本
+    public fn len(&self) -> Int;
+}
+```
+
+`AliasError` 實作了 `Display`、`Debug`、`PartialEq` 與 `Eq`。權重不須先行正規化；零權重永遠不會被抽中，而空切片或全為零的權重向量會回傳 `AliasError.EmptyWeights`。
+
+```verum
+mount core.collections.alias_sampler.{AliasSampler, AliasError};
+
+fn pick_backend() -> Result<Text, AliasError> {
+    let weights: [Float; 3] = [1.0, 3.0, 6.0];
+    let sampler = AliasSampler.from_weights(&weights[..])?;
+    let backends: [Text; 3] = ["canary".clone(), "eu-west".clone(), "us-east".clone()];
+    Result.Ok(sampler.sample_from(&backends[..]))
+}
+```
+
+:::note{title="目前一致性狀態"}
+`core.collections.alias_sampler` 在一致性清單中的狀態為 **regression-only**：`AliasError` 變體已涵蓋，而 `AliasSampler` 的建構仍受限於[集合架構](#collection-architecture)所述的跨模組解析限制。
+:::
 
 ---
 
@@ -1285,3 +1382,13 @@ fn main() -> Int {
 | `alias_sampler` | limited | 建構受阻於相同的解析缺陷 |
 
 這三個機率性結構與 `alias_sampler` 共用同一個成因：跨模組邊界的呼叫是透過來源模組內的數值 ID 進行解析的，因此遞移到達的標準程式庫主體 —— 其所屬模組從未被程式直接掛載（mounted）—— 可能會落到不相關的函式上。這四者皆受限於該跨模組呼叫解析問題。
+
+---
+
+## 延伸閱讀 {#see-also}
+
+- **[base](/zh-tw/docs/stdlib/base)** —— `Iterator` 協定與轉接器。
+- **[text](/zh-tw/docs/stdlib/text)** —— `Text`（語意上的「Unicode 純量集合」）。
+- **[math](/zh-tw/docs/stdlib/math)** —— 固定寬度位元向量（`core.math.bitvec.BitVec`）與數學集合。
+- **[sync](/zh-tw/docs/stdlib/sync)** —— 鎖定包裝型別（`Mutex<List<T>>` 等）。
+- **[語言 → 模式](/zh-tw/docs/language/patterns)** —— 涵蓋這些型別的切片、記錄與剩餘模式。

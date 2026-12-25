@@ -1,14 +1,24 @@
 ---
 sidebar_position: 4
-title: kdf — HKDF anahtar türetme
-description: "SHA-256 / SHA-384 / SHA-512 üzerinden HKDF (RFC 5869) — TLS 1.3, QUIC ve modern protokoller için standart anahtar türetme işlevi."
+title: "kdf — HKDF, PBKDF2 ve Argon2id"
+description: "Anahtar türetme işlevleri — HKDF (RFC 5869), PBKDF2-HMAC (RFC 8018) ve bellek-zor (memory-hard) Argon2id (RFC 9106)."
+status: unverified
+status_detail: "HKDF ve PBKDF2 Katman 1.5'te (bayt ilkeli); Argon2id ise Katman 5'te (alan) yer alır. Üçü de saf Verum gerçekleştirimleridir ve core-tests/security/kdf/* altındaki paketleri uyumluluk envanterinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "edf9fcc4cf6f7ff3"
+canonicalSha256: "4ac34da95fe61115"
 slug: "/tr/docs/stdlib/security/kdf"
 ---
 
-# `core.security.kdf` — HKDF anahtar türetme {#core-security-kdf-hkdf-key-derivation}
+# `core.security.kdf` — anahtar türetme işlevleri {#core-security-kdf-key-derivation-functions}
+
+**Katman 1.5 (`hkdf`, `pbkdf2`) / Katman 5 (`argon2`) — Saf Verum anahtar türetme ve parola uzatma işlevleri**
+
+| Alt modül | Standart | Katman | Girdi entropisi | Tipik kullanım |
+|---|---|---|---|---|
+| `core.security.kdf.hkdf` | RFC 5869 | Katman 1.5 | Yüksek entropili IKM (ECDH, CSPRNG, HSM) | TLS 1.3 / QUIC anahtar çizelgeleri, alana göre ayrılmış alt anahtarlar |
+| `core.security.kdf.pbkdf2` | RFC 8018 §5.2 | Katman 1.5 | Düşük entropili parolalar | FIPS 140 parola uzatma, SCRAM-SHA-256, eski KDF'ler |
+| `core.security.kdf.argon2` | RFC 9106 (v0x13) | Katman 5 | Düşük entropili parolalar | Modern bellek-zor (memory-hard) parola özetleme ve anahtar türetme |
 
 ## KDF nedir ve neden ihtiyacımız vardır? {#what-is-a-kdf-and-why-do-we-need-one}
 
@@ -163,7 +173,7 @@ fn establish_session(my_sk: &X25519SecretKey, peer_pk: &X25519PublicKey)
     hkdf_sha256(salt, &shared.as_slice(), b"nonce iv",
                 12, &mut nonce_iv)?;
 
-    Ok(SessionKeys { aead: aead_key, mac: mac_key, iv: nonce_iv })
+    Result.Ok(SessionKeys { aead: aead_key, mac: mac_key, iv: nonce_iv })
 }
 ```
 
@@ -186,7 +196,7 @@ fn derive_suite_of_keys(master: &[Byte]) -> Result<SessionKeys, HkdfError> {
     hkdf_expand_sha256(&prk, b"mac", 32, &mut k2)?;
     hkdf_expand_sha256(&prk, b"iv",  16, &mut k3)?;
 
-    Ok(SessionKeys { enc: k1, mac: k2, iv: k3 })
+    Result.Ok(SessionKeys { enc: k1, mac: k2, iv: k3 })
 }
 ```
 
@@ -271,15 +281,13 @@ HKDF-Expand'in maliyetine zincirindeki HMAC çağrıları egemendir: her `HashLe
 
 Örnek kontrol:
 
-```
+```text
 IKM  = 0x0b0b0b0b0b0b0b0b0b0b0b (11 * 0x0b)
 salt = 0x000102030405060708090a0b0c
 info = 0xf0f1f2f3f4f5f6f7f8f9
 L    = 42
 OKM  = 3cb25f25faacd57a90434f64d0362f2a 2d2d0a90cf1a5a4c5db02d56ecc4c5bf 34007208d5b887185865
 ```
-
-VCS doğrulaması: `vcs/specs/L1-core/security/hmac_hkdf.vr` (biçim) ve ayrıca `L1-core/security/run/` altındaki RFC-5869 tabanlı çalıştırmalar.
 
 ## Güvenlik değerlendirmeleri {#security-considerations}
 
@@ -303,43 +311,179 @@ VCS doğrulaması: `vcs/specs/L1-core/security/hmac_hkdf.vr` (biçim) ve ayrıca
 
 4. **PRK'yi ikinci bir extract işlemine IKM olarak geçirmek.** HKDF bu şekilde tasarlanmamıştır. Bunun yerine bir kez extract yapın, birçok kez expand yapın.
 
+## `pbkdf2` — parola tabanlı KDF (RFC 8018 §5.2) {#pbkdf2-password-based-kdf-rfc-8018-5-2}
+
+`core.security.kdf.pbkdf2` (Katman 1.5), düşük entropili parolalar ve
+FIPS 140 / SCRAM birlikte çalışabilirliği için üç SHA-2 HMAC genişliğinin
+tamamında yineleme tabanlı anahtar uzatma uygular.
+
+```verum
+mount core.security.kdf.pbkdf2.{
+    MAX_PBKDF2_ITERATIONS, Pbkdf2Error,
+    pbkdf2_hmac_sha256, pbkdf2_hmac_sha384, pbkdf2_hmac_sha512,
+};
+
+public const MAX_PBKDF2_ITERATIONS: UInt32 = 10_000_000_u32;
+
+public type Pbkdf2Error is
+      OutputTooLong
+    | BadIterations
+    | BadOutputLength;
+
+public fn pbkdf2_hmac_sha256(
+    password: &[Byte], salt: &[Byte], iterations: UInt32, out_len: Int,
+) -> Result<List<Byte>, Pbkdf2Error>;
+
+public fn pbkdf2_hmac_sha384(
+    password: &[Byte], salt: &[Byte], iterations: UInt32, out_len: Int,
+) -> Result<List<Byte>, Pbkdf2Error>;
+
+public fn pbkdf2_hmac_sha512(
+    password: &[Byte], salt: &[Byte], iterations: UInt32, out_len: Int,
+) -> Result<List<Byte>, Pbkdf2Error>;
+```
+
+| Kısıt | Değer | İhlal durumunda hata |
+|---|---|---|
+| `out_len` | `1..=1_048_576` (1 MiB sınırı) | `Pbkdf2Error.BadOutputLength` |
+| `iterations` | `1..=MAX_PBKDF2_ITERATIONS` (`10_000_000_u32`) | `Pbkdf2Error.BadIterations` |
+
+`pbkdf2_hmac_sha256`, parolanın iç ve dış HMAC dolgularının yineleme başına
+değil türetme başına bir kez soğurulması için dahili olarak
+`PreparedHmacSha256` kullanır.
+
+```verum
+mount core.security.kdf.pbkdf2.{pbkdf2_hmac_sha256, Pbkdf2Error};
+
+fn derive_fips_key(password: &[Byte], salt: &[Byte]) -> Result<List<Byte>, Pbkdf2Error> {
+    // NIST SP 800-63B, HMAC-SHA-256 için >= 600.000 yineleme önerir
+    pbkdf2_hmac_sha256(password, salt, 600_000_u32, 32)
+}
+```
+
+Zorunlu bir asgari yineleme tabanı (`MIN_PBKDF2_ITERATIONS = 100_000`) ve
+sabit zamanlı doğrulama ile PHC biçimli parola saklama için
+[`core.security.password_hash`](/tr/docs/stdlib/security/auth-primitives#passwordhash-phc-modular-format)
+bölümüne bakın.
+
+---
+
+## `argon2` — Argon2id bellek-zor KDF (RFC 9106) {#argon2-argon2id-memory-hard-kdf-rfc-9106}
+
+`core.security.kdf.argon2` (Katman 5), RFC 7693 BLAKE2b, değişken uzunluklu
+`H'`, BlaMka `G`/`P` sıkıştırması ve hibrit veriden-bağımsız / veriye-bağımlı
+blok indeksleme ile desteklenen saf Verum RFC 9106 Argon2id (`0x13` sürümü)
+gerçekleştirir. Hem şunları sağlar:
+
+- **`Argon2idHasher`** — `PasswordHasher` protokolünü uygulayan (ayrıca
+  `core.security.password_hash` üzerinden yeniden dışa aktarılan) ve standart
+  PHC dizgeleri (`$argon2id$v=19$m=<m>,t=<t>,p=<p>$<salt_b64u>$<tag_b64u>`)
+  üreten ve doğrulayan OWASP tabanlı parola özetleme.
+- **`derive_raw`** — isteğe bağlı `secret` (biber/pepper) ve `associated_data`
+  girdilerini destekleyen doğrudan RFC 9106 anahtar türetme.
+
+### Sabitler ve adlandırılmış profiller {#constants-and-named-profiles}
+
+| Sabit / Profil | Değer | Notlar |
+|---|---|---|
+| `ARGON2_VERSION` | `0x13` (19) | Sabit RFC 9106 sürümü |
+| `ARGON2_MIN_SALT_BYTES` / `ARGON2_MAX_SALT_BYTES` | `16` / `256` | Varsayılan parola-özeti tuzu 16 bayttır (`derive_raw` `8..=256` kabul eder) |
+| `ARGON2_MIN_TAG_BYTES` / `ARGON2_MAX_TAG_BYTES` | `16` / `64` | Varsayılan özetleyici etiketi 32 bayttır (`derive_raw` `4..=64` kabul eder) |
+| `ARGON2_OWASP_MIN_MEMORY_KIB` / `ARGON2_MAX_MEMORY_KIB` | `12_288` (12 MiB) / `4_194_304` (4 GiB) | `validate_params` ve `Argon2idHasher` tarafından zorunlu kılınır |
+| `ARGON2_OWASP_MIN_TIME` / `ARGON2_MAX_TIME` | `2` / `2_147_483_647` | `validate_params` ve `Argon2idHasher` tarafından zorunlu kılınır |
+| `ARGON2_MIN_PARALLELISM` / `ARGON2_MAX_PARALLELISM` | `1` / `64` | `memory_kib >= 8 * parallelism` ile birlikte zorunlu kılınır |
+| `Argon2idProfile.Sensitive` | `m = 19_456` KiB, `t = 2`, `p = 1` | OWASP hassas varsayılanı (`Argon2idHasher.owasp_sensitive()`) |
+| `Argon2idProfile.Interactive` | `m = 65_536` KiB, `t = 3`, `p = 4` | Etkileşimli oturum açma profili |
+| `Argon2idProfile.Paranoid` | `m = 262_144` KiB, `t = 8`, `p = 1` | Yüksek güvenlikli çevrimdışı anahtar koruma |
+| `Argon2idProfile.Custom { memory_kib, iterations, parallelism }` | İşletmen tarafından sağlanır | Doğrudan veya `Argon2idProfile.custom(m, t, p)` ile oluşturulur |
+
+### API yüzeyi {#api-surface}
+
+```verum
+mount core.security.kdf.argon2.{
+    ARGON2_VERSION,
+    ARGON2_MIN_SALT_BYTES, ARGON2_MAX_SALT_BYTES,
+    ARGON2_MIN_TAG_BYTES, ARGON2_MAX_TAG_BYTES,
+    ARGON2_OWASP_MIN_MEMORY_KIB, ARGON2_MAX_MEMORY_KIB,
+    ARGON2_OWASP_MIN_TIME, ARGON2_MAX_TIME,
+    ARGON2_MIN_PARALLELISM, ARGON2_MAX_PARALLELISM,
+    Argon2idProfile, Argon2idParams, Argon2idHasher,
+    params_from_profile, validate_params, derive_raw,
+};
+mount core.security.password_hash.{PasswordHasher, PasswordHashError};
+
+public type Argon2idParams is {
+    public memory_kib:  Int,
+    public iterations:  Int,
+    public parallelism: Int,
+};
+
+public fn params_from_profile(profile: &Argon2idProfile) -> Argon2idParams;
+public fn validate_params(p: &Argon2idParams) -> Result<(), PasswordHashError>;
+
+public fn derive_raw(
+    password:        &[Byte],
+    salt:            &[Byte],
+    secret:          &[Byte],
+    associated_data: &[Byte],
+    params:          &Argon2idParams,
+    tag_len:         Int,
+) -> Result<List<Byte>, PasswordHashError>;
+```
+
+### Hızlı örnekler — PHC parola özetleme ve ham anahtar türetme {#quick-examples-phc-password-hashing-and-raw-key-derivation}
+
+```verum
+mount core.security.kdf.argon2.{
+    Argon2idHasher, Argon2idProfile, Argon2idParams, derive_raw,
+};
+mount core.security.password_hash.{PasswordHasher, PasswordHashError};
+
+fn hash_and_verify_password(password: &[Byte]) -> Result<Bool, PasswordHashError> {
+    // OWASP Sensitive varsayılanları: 19 MiB, 2 yineleme, 1 şerit, 16 bayt CSPRNG tuzu, 32 bayt etiket
+    let hasher = Argon2idHasher.owasp_sensitive();
+    let phc: Text = hasher.hash(password)?;
+    hasher.verify(password, &phc)
+}
+
+fn derive_vault_key(
+    passphrase: &[Byte],
+    salt: &[Byte],
+    pepper: &[Byte],
+) -> Result<List<Byte>, PasswordHashError> {
+    let params = Argon2idParams.new(65_536, 3, 4);
+    derive_raw(passphrase, salt, pepper, b"vault-v1", &params, 32)
+}
+```
+
+`derive_raw`, RFC 9106 §3 belirtim sınırlarını (`m >= 8 * p`, `t >= 1`,
+`1 <= p <= 64`, `8 <= salt.len() <= 256`, `4 <= tag_len <= 64`) uygular;
+böylece RFC 9106 test vektörleri ve özel KDF çağıranları doğrudan çalışır.
+Kullanıcı parolası saklamak için her zaman hem `hash` hem de `verify` üzerinde
+daha yüksek OWASP bellek ve yineleme tabanlarını zorunlu kılan `Argon2idHasher`
+türünü tercih edin.
+
 ## Dosya düzeni {#file-layout}
 
 | Dosya | Görev |
 |---|---|
-| `core/security/kdf/hkdf.vr` | HKDF-SHA-{256, 384, 512} |
+| `core/security/kdf/hkdf.vr` | HKDF-SHA-{256, 384, 512} (RFC 5869, Katman 1.5) |
+| `core/security/kdf/pbkdf2.vr` | PBKDF2-HMAC-SHA-{256, 384, 512} (RFC 8018, Katman 1.5) |
+| `core/security/kdf/argon2.vr` | Saf Verum Argon2id + BLAKE2b (RFC 9106, Katman 5) |
 
 ## İlgili modüller {#related-modules}
 
-- [`core.mac.hmac`](/tr/docs/stdlib/mac) — alttaki PRF.
-- [`core.hash.crypto`](/tr/docs/stdlib/hash) — HMAC'in anahtarlandığı özet işlevleri.
+- [`core.mac.hmac`](/tr/docs/stdlib/mac) — HKDF ve PBKDF2 için alttaki PRF.
+- [`core.hash.crypto`](/tr/docs/stdlib/hash) — alttaki SHA-2 özet işlevleri.
+- [`core.security.password_hash`](/tr/docs/stdlib/security/auth-primitives#passwordhash-phc-modular-format) — `PasswordHasher` protokolü ve PHC modüler biçim sarmalayıcıları.
 - [`core.net.tls`](/tr/docs/stdlib/net/tls/) — TLS 1.3 anahtar çizelgesi için HKDF tüketir.
-
-## `pbkdf2` — parola tabanlı KDF (RFC 8018 §5.2) {#pbkdf2-password-based-kdf-rfc-8018-5-2}
-
-HKDF, zaten yüksek entropili sırlar (örn. DH'den türetilmiş paylaşılan sırlar) için girdi anahtarlama malzemesi uzatıcısıdır. PBKDF2 ise **düşük entropili girdiler** — parolalar — için yineleme tabanlı uzatıcıdır.
-
-```verum
-mount core.security.kdf.pbkdf2.{
-    pbkdf2_hmac_sha256, pbkdf2_hmac_sha384, pbkdf2_hmac_sha512,
-};
-
-let derived = pbkdf2_hmac_sha256(
-    password_bytes, salt_bytes,
-    600_000_u32,    // NIST SP 800-63B 2024 taban çizgisi
-    32,             // çıktı baytları
-)?;
-```
-
-Çıktı uzunluğu 1 MiB ile sınırlandırılmıştır. Sıfır yinelemeli girdi reddedilir. Mevcut HMAC ailesiyle eşleşen üç PRF genişliği vardır — alt akış anahtar uzunluğunuzla eşleşen genişliği seçin.
-
-PHC modüler biçim dizeleri, yineleme sayısı tabanı ve sabit zamanlı doğrulamaya sahip daha üst düzey **parola özetleme protokolü** için bkz. [`password_hash`](/tr/docs/stdlib/security/auth-primitives#passwordhash-phc-modular-format).
 
 ## Kaynaklar {#references}
 
 - [RFC 5869 — HMAC-based Key Derivation Function (HKDF)](https://datatracker.ietf.org/doc/html/rfc5869)
 - [RFC 8018 §5.2 — PBKDF2](https://datatracker.ietf.org/doc/html/rfc8018#section-5.2)
+- [RFC 9106 — Argon2 Memory-Hard Function](https://www.rfc-editor.org/rfc/rfc9106.html)
 - [NIST SP 800-56C Rev.2](https://doi.org/10.6028/NIST.SP.800-56Cr2) — Anahtarlama Malzemesi Türetme
-- [NIST SP 800-63B §5.1.1.2](https://pages.nist.gov/800-63-3/sp800-63b.html#memsecretver) — parola doğrulayıcı yineleme rehberi (2024 revizyonu SHA-256 için ≥ 600k önerir).
+- [NIST SP 800-63B §5.1.1.2](https://pages.nist.gov/800-63-3/sp800-63b.html#memsecretver) — parola doğrulayıcı yineleme rehberi
 - Krawczyk, "Cryptographic Extraction and Key Derivation" (2010) — HKDF güvenlik kanıtı.
 - [RFC 8446 §7.1](https://datatracker.ietf.org/doc/html/rfc8446#section-7.1) — TLS 1.3 `HKDF-Expand-Label`.

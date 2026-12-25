@@ -1,100 +1,131 @@
 ---
 sidebar_position: 7
 title: cache
-description: "Hệ thống con bộ nhớ đệm trừu tượng — giao thức CacheBackend, mô hình giá trị và lỗi, các hàm trợ giúp định kiểu và bộ điều hợp Redis."
+description: "Hệ thống con bộ nhớ đệm độc lập backend — giao thức CacheBackend, mô hình CacheValue và CacheTtl, các hàm trợ giúp bất đồng bộ định kiểu và RedisCacheAdapter trên core.redis."
 status: regression-only
 locale: "vi"
 canonicalId: "stdlib/cache"
-canonicalSha256: "6f8fbade8891458c"
+canonicalSha256: "b4b1452954d3c45e"
 slug: "/vi/docs/stdlib/cache"
 ---
 
 # `core.cache` — Hệ thống con bộ nhớ đệm trừu tượng {#core-cache-abstract-cache-subsystem}
 
-`core.cache` cung cấp giao diện bộ nhớ đệm độc lập với phần phụ trợ (backend).
-Bên sử dụng lập trình dựa trên giao thức `CacheBackend` và chọn một bộ điều hợp
-cụ thể (hiện tại là `RedisCacheAdapter` trên `core.redis`) tại thời điểm khởi tạo.
+`core.cache` định nghĩa một giao diện bộ nhớ đệm độc lập với phần phụ trợ (backend), được tách rõ ràng qua hai tầng ring:
 
-Cách thiết kế này tách biệt *thứ bạn lưu đệm* (bề mặt giao thức) khỏi *nơi nó
-tồn tại* (cài đặt phần phụ trợ), giúp mã nguồn của bên gọi luôn độc lập với
-một kho lưu trữ cụ thể.
+- **`core.cache` và `core.cache.types`** nằm ở **Ring 3 (runtime)** — cung cấp giao thức `CacheBackend`, `CacheValue`, `CacheTtl`, `CacheError` và các hàm trợ giúp bất đồng bộ tổng quát mà không phụ thuộc vào bất kỳ kho lưu trữ mạng cụ thể nào.
+- **`core.cache.adapters`** nằm ở **Ring 5 (domain)** — gắn kết `CacheBackend` với các hệ thống con lưu trữ cụ thể (hiện tại là `RedisCacheAdapter` trên [`core.redis`](/vi/docs/stdlib/redis)).
 
-## Bố cục {#layout}
+Mã ứng dụng lập trình dựa trên `C: CacheBackend` và chọn một bộ điều hợp cụ thể lúc khởi động. Các bộ điều hợp không bao giờ tự triển khai lại cấu trúc khung đường truyền hay quản lý nhóm kết nối; chúng ủy quyền trực tiếp cho hệ thống con bên dưới.
 
-| Tệp | Nội dung |
-|---|---|
-| `mod.vr` | Các mục xuất lại công khai (`CacheBackend`, `CacheError`, `CacheValue`, `CacheTtl`, các hàm trợ giúp định kiểu) |
-| `types.vr` | Giao thức `CacheBackend`, mô hình giá trị/TTL/lỗi và các hàm trợ giúp tổng quát |
-| `adapters/mod.vr` | Mô-đun bao trùm các bộ điều hợp |
-| `adapters/redis.vr` | `RedisCacheAdapter` trên `core.redis` |
+## Bắt đầu nhanh {#quick-start}
 
-Kỷ luật hợp thành: các bộ điều hợp không cài đặt lại những mối quan tâm ở
-tầng giao thức. Chúng ủy quyền cho phân hệ đa mục đích bên dưới (chẳng hạn như
-`core.redis` đối với Redis) và chỉ phơi bày bề mặt có hình dạng `CacheBackend`.
-Các phần phụ trợ bổ sung thuộc về `core/cache/adapters/<name>.vr` mà không yêu
-cầu thay đổi ở phía bên gọi.
-
-## Mô hình giá trị {#value-model}
+### Hàm trợ giúp cache-aside tổng quát trên `CacheBackend` {#generic-cache-aside-helper-over-cachebackend}
 
 ```verum
-@derive(Eq, Clone, Debug)
-public type CacheValue is
-    | Bytes(List<Byte>)              // tải trọng byte thô
-    | TextValue(Text)                // chuỗi UTF-8 (thường là JSON)
-    | Counter(Int)                   // bộ đếm đơn điệu — INCR/DECR nguyên tử
-    | StringSet(List<Text>);         // tập hợp chuỗi (gắn thẻ / nhóm vô hiệu hóa)
+mount core.cache.{
+    CacheBackend, CacheError, CacheTtl, get_text, set_text,
+};
 
-@derive(Eq, Debug)
-public type CacheTtl is
-    | Persistent                     // không hết hạn
-    | Seconds(Int { >= 1 })          // hết hạn sau N giây
-    | Millis(Int { >= 1 });          // độ chính xác đến mili-giây
+async fn cached_profile<C: CacheBackend>(
+    cache: &C,
+    user_id: &Text,
+) -> Result<Text, CacheError> {
+    let key = f"profile:{user_id}";
+    if let Maybe.Some(hit) = get_text(cache, &key).await? {
+        return Result.Ok(hit);
+    }
 
-implement Clone for CacheTtl {
-    fn clone(&self) -> Self { *self }
+    // Tính toán hoặc lấy từ bộ lưu trữ chính, sau đó lưu đệm trong 5 phút.
+    let fresh = f"{{\"id\":\"{user_id}\"}}";
+    set_text(cache, &key, fresh.clone(), &CacheTtl.Seconds(300)).await?;
+    Result.Ok(fresh)
 }
 ```
 
-`core.cache` cũng xuất ba hàm trợ giúp kiểm tra giá trị/TTL:
-
-- `cache_value_kind(&CacheValue) -> Text` — trả về `"Bytes"`, `"TextValue"`,
-  `"Counter"`, hoặc `"StringSet"`.
-- `ttl_to_seconds(&CacheTtl) -> Maybe<Int>` — trả về `Maybe.None` cho
-  `Persistent`, làm tròn lên `Millis` thành số giây nguyên qua `(ms + 999) / 1000`.
-- `ttl_to_millis(&CacheTtl) -> Maybe<Int>` — trả về `Maybe.None` cho
-  `Persistent` hoặc thời lượng tính bằng mili-giây trong trường hợp còn lại.
-
-Lưu ý về độ trung thực của phần phụ trợ: trong `RedisCacheAdapter`, `set` mã hóa
-`Bytes`, `TextValue` (UTF-8), và `Counter` (văn bản thập phân) thành các giá trị
-chuỗi Redis, và `get` / `mget` trả về các giá trị đã lưu dưới dạng `CacheValue.Bytes`.
-Việc truyền `CacheValue.StringSet` vào `RedisCacheAdapter.set` hoặc `set_if_absent`
-sẽ trả về `CacheError.Encoding`; hãy sử dụng trực tiếp `core.redis.commands.sadd`
-cho các tập hợp Redis.
-
-## Mô hình lỗi {#error-model}
+### Kết nối `RedisCacheAdapter` và hạ tầng xuống `core.redis` {#connecting-rediscacheadapter-and-dropping-down-to-core-redis}
 
 ```verum
-public type CacheError is
-    | NotFound(Text)                                         // khóa vắng mặt hoặc đã hết hạn
-    | Network(Text)                                          // khả năng kết nối tới phần phụ trợ
-    | Encoding(Text)                                         // tuần tự hóa / giải tuần tự hóa
-    | TypeMismatch { public expected: Text, public found: Text }
-    | TooLarge { size: Int, limit: Int }                     // giá trị vượt quá giới hạn phần phụ trợ
-    | InvalidKey(Text)                                       // khóa vi phạm ràng buộc phần phụ trợ
-    | Backend(Text);                                         // lỗi chung đặc thù của phần phụ trợ
+mount core.cache.{CacheBackend, CacheError, CacheTtl, get_text, set_text};
+mount core.cache.adapters.redis.{RedisCacheAdapter, connect_url};
+mount core.redis.commands as redis_cmd;
+
+async fn session_flow() -> Result<(), CacheError> {
+    let cache: RedisCacheAdapter = connect_url(&"redis://127.0.0.1:6379/0").await?;
+    cache.ping().await?;
+
+    // set_text ghi các byte UTF-8; get_text giải mã cả TextValue lẫn UTF-8 Bytes.
+    set_text(&cache, &"session:42", "active", &CacheTtl.Seconds(60)).await?;
+    let state = get_text(&cache, &"session:42").await?;
+    assert_eq(state, Maybe.Some("active"));
+
+    // Tăng bộ đếm nguyên tử qua CacheBackend.
+    let hits = cache.incr_by(&"session:42:hits", 1).await?;
+    assert_eq(hits, 1);
+
+    // Mượn RedisClient nền cho các lệnh chỉ có trên Redis như SADD.
+    let members: List<List<Byte>> = ["tag:v1".as_bytes().to_list()];
+    let _ = redis_cmd.sadd(cache.client(), &"session:42:tags", members.as_slice()).await;
+    Result.Ok(())
+}
 ```
 
-Một phần phụ trợ báo cáo kiểu được yêu cầu và kiểu đang lưu trữ trong hai
-trường công khai `expected` và `found` của `CacheError.TypeMismatch`.
-`RedisCacheAdapter` chuyển đổi `RedisError.TypeMismatch` với cả hai trường được
-bảo toàn, ánh xạ trực tiếp `NotFound` và `Network`, và bọc các lỗi `Auth`,
-`InvalidReply`, `RedirectLoop`, cùng `Backend` vào trong `CacheError.Backend`.
+## Bố cục mô-đun {#module-layout}
 
-`Display` và `Debug` định dạng từng biến thể để ghi nhật ký.
+| Mô-đun | Ring | Các thành phần xuất |
+| --- | --- | --- |
+| `core.cache` | 3 | Các mục xuất lại tại gốc gồm `CacheBackend`, `CacheError`, `CacheValue`, `CacheTtl`, `get_text`, `get_bytes`, `set_text`, `set_bytes`, `get_and_delete`, `cache_value_kind`, `ttl_to_seconds`, `ttl_to_millis`. |
+| `core.cache.types` | 3 | Giao thức, các định nghĩa giá trị/TTL/lỗi và các hàm trợ giúp bất đồng bộ tổng quát. |
+| `core.cache.adapters` | 5 | Xuất lại `RedisCacheAdapter`, `from_client`, `connect_url`. |
+| `core.cache.adapters.redis` | 5 | `RedisCacheAdapter` triển khai `CacheBackend` trên `core.redis.RedisClient`. |
 
-## Giao thức CacheBackend {#cachebackend-protocol}
+## Mô hình giá trị và TTL {#value-and-ttl-model}
 
-Mọi phần phụ trợ cụ thể đều cài đặt tám nguyên thủy `async` sau:
+### `CacheValue` {#cachevalue}
+
+`CacheValue` dẫn xuất `Eq`, `Clone` và `Debug`:
+
+| Biến thể | Tải trọng | Công dụng điển hình |
+| --- | --- | --- |
+| `Bytes` | `(List<Byte>)` | Tải trọng nhị phân thô hoặc các byte cấp đường truyền do các kho hướng byte trả về. |
+| `TextValue` | `(Text)` | Văn bản UTF-8 (ví dụ: JSON đã tuần tự hóa). |
+| `Counter` | `(Int)` | Bộ đếm số nguyên có dấu đi kèm với `incr_by` nguyên tử. |
+| `StringSet` | `(List<Text>)` | Các thành viên nhóm gắn thẻ hoặc vô hiệu hóa bộ nhớ đệm. |
+
+`cache_value_kind(v: &CacheValue) -> Text` trả về `"Bytes"`, `"TextValue"`, `"Counter"` hoặc `"StringSet"`.
+
+### `CacheTtl` {#cachettl}
+
+`CacheTtl` dẫn xuất `Eq` và `Debug` và triển khai `Clone`. Các tải trọng số nguyên tinh chế (refined) từ chối thời hạn hết hiệu lực không dương:
+
+| Biến thể | Tải trọng | Ý nghĩa |
+| --- | --- | --- |
+| `Persistent` | *(không có)* | Không hết hạn; tồn tại cho đến khi bị ghi đè hoặc loại bỏ. |
+| `Seconds` | `(Int { >= 1 })` | Hết hạn sau ít nhất 1 giây. |
+| `Millis` | `(Int { >= 1 })` | Hết hạn sau ít nhất 1 mili-giây. |
+
+| Hàm trợ giúp | Chữ ký | Hành vi |
+| --- | --- | --- |
+| `ttl_to_seconds` | `fn ttl_to_seconds(t: &CacheTtl) -> Maybe<Int>` | `Maybe.None` cho `Persistent`; làm tròn lên `Millis(ms)` qua `(ms + 999) / 1000`. |
+| `ttl_to_millis` | `fn ttl_to_millis(t: &CacheTtl) -> Maybe<Int>` | `Maybe.None` cho `Persistent`; nhân `Seconds(s)` với `1000`. |
+
+## Phân loại lỗi {#error-taxonomy}
+
+`CacheError` triển khai `Display` và `Debug` (không triển khai `PartialEq` hay `Eq`):
+
+| Biến thể | Trường / Tải trọng | Ý nghĩa |
+| --- | --- | --- |
+| `NotFound` | `(Text)` | Khóa không tồn tại hoặc đã hết hạn. |
+| `Network` | `(Text)` | Không thể kết nối backend hoặc lỗi truyền tải. |
+| `Encoding` | `(Text)` | Không thể mã hóa giá trị cho backend hoặc các byte đã lưu đệm không phải UTF-8 hợp lệ. |
+| `TypeMismatch` | `{ public expected: Text, public found: Text }` | Loại giá trị lưu trữ không khớp với hàm trợ giúp định kiểu được yêu cầu hoặc kiểu khóa Redis. |
+| `TooLarge` | `{ size: Int, limit: Int }` *(các trường riêng tư)* | Giá trị vượt quá giới hạn kích thước của backend. |
+| `InvalidKey` | `(Text)` | Khóa vi phạm ràng buộc đặt tên của backend. |
+| `Backend` | `(Text)` | Lỗi backend tổng quát hoặc chưa được ánh xạ (lỗi xác thực, phản hồi sai định dạng, vòng lặp chuyển hướng). |
+
+## Giao thức `CacheBackend` {#cachebackend-protocol}
+
+Mọi backend cụ thể đều hiện thực tám nguyên thủy `async`:
 
 ```verum
 public type CacheBackend is protocol {
@@ -109,53 +140,94 @@ public type CacheBackend is protocol {
 };
 ```
 
-| Nguyên thủy | Mục đích |
-|---|---|
-| `get(&self, key)` | Lấy giá trị theo khóa; trả về `Maybe.None` nếu vắng mặt hoặc đã hết hạn |
-| `set(&self, key, value, ttl)` | Lưu giá trị kèm TTL; ghi đè mục nhập hiện có |
-| `set_if_absent(&self, key, value, ttl)` | Chỉ lưu nếu khóa vắng mặt; trả về `true` khi đã lưu |
-| `delete(&self, key)` | Xóa khóa; trả về số lượng khóa đã xóa (`0` hoặc `1`) |
-| `mget(&self, keys)` | Lấy nhiều khóa; trả về một mục cho mỗi khóa theo đúng thứ tự yêu cầu |
-| `incr_by(&self, key, delta)` | Tăng bộ đếm nguyên tử; khởi tạo ở `0` nếu vắng mặt |
-| `expire(&self, key, ttl)` | Cập nhật TTL (`Persistent` xóa thời hạn); `false` nếu khóa vắng mặt |
-| `ping(&self)` | Kiểm tra sức khỏe khứ hồi |
+| Nguyên thủy | Giá trị trả về khi thành công | Ngữ nghĩa |
+| --- | --- | --- |
+| `get` | `Maybe<CacheValue>` | `Maybe.None` khi khóa vắng mặt hoặc đã hết hạn. |
+| `set` | `()` | Lưu trữ hoặc ghi đè mục nhập với `ttl`. |
+| `set_if_absent` | `Bool` | Chỉ lưu trữ nếu khóa chưa tồn tại; `true` khi và chỉ khi vừa được lưu mới. |
+| `delete` | `Int` | Số lượng khóa đã xóa (`0` hoặc `1`). |
+| `mget` | `List<Maybe<CacheValue>>` | Một mục cho mỗi khóa được yêu cầu theo đúng thứ tự đầu vào. |
+| `incr_by` | `Int` | Cộng nguyên tử thêm `delta` (khởi tạo các khóa chưa có ở `0`); trả về giá trị đếm mới. |
+| `expire` | `Bool` | Cập nhật TTL (`Persistent` xóa thời hạn); `false` nếu khóa không tồn tại. |
+| `ping` | `()` | Kiểm tra sức khỏe khứ hồi tới backend. |
 
-Các thao tác cấp cao hơn được cung cấp dưới dạng các hàm `async` tổng quát độc
-lập trong `core.cache` (thay vì các phương thức mặc định của giao thức):
+## Các hàm trợ giúp bất đồng bộ định kiểu {#typed-async-helper-functions}
 
-- `get_text<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<Text>, CacheError>`
-- `get_bytes<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<List<Byte>>, CacheError>`
-- `set_text<C: CacheBackend>(c: &C, key: &Text, value: Text, ttl: &CacheTtl) -> Result<(), CacheError>`
-- `set_bytes<C: CacheBackend>(c: &C, key: &Text, value: List<Byte>, ttl: &CacheTtl) -> Result<(), CacheError>`
-- `get_and_delete<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<CacheValue>, CacheError>` (thực hiện `get` rồi `delete` khi khóa tồn tại)
+`core.cache` xuất năm hàm `async` độc lập tổng quát xây dựng trên `CacheBackend`:
 
-Khởi tạo `RedisCacheAdapter` (`core.cache.adapters.redis`) bằng
-`from_client(client: RedisClient)` hoặc
-`connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError>`.
-Lưu ý rằng `RedisCacheAdapter.set_if_absent` gọi `set_nx` rồi tới `pexpire`
-khi có yêu cầu một TTL hữu hạn (hai lệnh Redis thay vì một lệnh `SET ... NX PX`
-duy nhất).
+| Hàm | Chữ ký | Hành vi |
+| --- | --- | --- |
+| `get_text` | `async fn get_text<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<Text>, CacheError>` | Chấp nhận cả `CacheValue.TextValue` lẫn `CacheValue.Bytes` là UTF-8 hợp lệ (nhờ đó các giá trị lưu qua `RedisCacheAdapter` khứ hồi trực tiếp). Trả về `CacheError.Encoding` nếu UTF-8 không hợp lệ và `CacheError.TypeMismatch` đối với `Counter` hoặc `StringSet`. |
+| `get_bytes` | `async fn get_bytes<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<List<Byte>>, CacheError>` | Trả về tải trọng `CacheValue.Bytes` hoặc `CacheError.TypeMismatch` cho mọi biến thể khác. |
+| `set_text` | `async fn set_text<C: CacheBackend>(c: &C, key: &Text, value: Text, ttl: &CacheTtl) -> Result<(), CacheError>` | Bọc `value` trong `CacheValue.TextValue` và ủy quyền cho `c.set`. |
+| `set_bytes` | `async fn set_bytes<C: CacheBackend>(c: &C, key: &Text, value: List<Byte>, ttl: &CacheTtl) -> Result<(), CacheError>` | Bọc `value` trong `CacheValue.Bytes` và ủy quyền cho `c.set`. |
+| `get_and_delete` | `async fn get_and_delete<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<CacheValue>, CacheError>` | Gọi `c.get(key).await?` theo sau bởi `c.delete(key).await?` khi có mặt (hai thao tác riêng biệt, không phải lệnh `GETDEL` nguyên tử phía máy chủ). |
+
+## Bộ điều hợp Redis (`core.cache.adapters.redis`) {#redis-adapter-core-cache-adapters-redis}
+
+| Thành phần | Chữ ký | Mô tả |
+| --- | --- | --- |
+| `RedisCacheAdapter` | `@derive(Debug)` *(trường riêng tư `inner: RedisClient`)* | Triển khai `CacheBackend` ủy quyền cho `core.redis.commands`. |
+| `from_client` | `fn from_client(client: RedisClient) -> RedisCacheAdapter` | Bọc một `RedisClient` đã kết nối sẵn. |
+| `connect_url` | `async fn connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError>` | Kết nối qua `core.redis.connect_url(url).await` và bọc trong `RedisCacheAdapter`. |
+| `RedisCacheAdapter.client` | `fn client(&self) -> &RedisClient` | Mượn `RedisClient` nền cho các lệnh nằm ngoài `CacheBackend` (tập hợp, bảng băm, tập có thứ tự, luồng, pub/sub, kịch bản Lua). |
+
+### Độ trung thực giá trị và các lưu ý với Redis {#redis-value-fidelity-and-caveats}
+
+- **Mã hóa giá trị:** `set` và `set_if_absent` lưu trữ `Bytes`, `TextValue` (UTF-8) và `Counter` (văn bản thập phân) dưới dạng giá trị chuỗi Redis. `get` và `mget` luôn trả về `CacheValue.Bytes`; hãy dùng `get_text` để giải mã chuỗi UTF-8 một cách minh bạch.
+- **Từ chối `StringSet`:** Truyền `CacheValue.StringSet` cho `RedisCacheAdapter.set` hoặc `set_if_absent` sẽ trả về `CacheError.Encoding`. Hãy dùng `adapter.client()` với `core.redis.commands.sadd` / `smembers` cho tập hợp Redis gốc.
+- **TTL không nguyên tử trên `set_if_absent`:** `RedisCacheAdapter.set_if_absent` phát ra `SET ... NX` theo sau bởi `PEXPIRE` khi `ttl` hữu hạn (hai lệnh Redis thay vì một lệnh nguyên tử `SET ... NX PX` duy nhất). Nếu kết nối rớt giữa hai lệnh, khóa có thể tồn tại vĩnh viễn mà không có TTL.
+- **Ánh xạ lỗi:** `RedisError.NotFound`, `Network` và `TypeMismatch { expected, found }` ánh xạ 1-1; `Auth`, `InvalidReply`, `RedirectLoop` và `Backend` ánh xạ sang `CacheError.Backend`.
+
+### Chiếm giữ hợp đồng thuê phân tán và tra cứu hàng loạt {#distributed-lease-acquisition-and-batch-lookups}
+
+`set_if_absent` và `mget` hỗ trợ chiếm giữ hợp đồng thuê (lease) đơn giản và đọc hàng loạt trên bất kỳ `CacheBackend` nào:
+
+```verum
+mount core.cache.{
+    CacheBackend, CacheError, CacheTtl, CacheValue,
+};
+
+async fn try_acquire_and_inspect<C: CacheBackend>(
+    cache: &C,
+    owner: &Text,
+) -> Result<Bool, CacheError> {
+    let lock_val = CacheValue.TextValue(owner.clone());
+    let acquired = cache
+        .set_if_absent(&"lock:billing-sweep", &lock_val, &CacheTtl.Millis(5000))
+        .await?;
+
+    if acquired {
+        let keys: List<Text> = ["job:last_run", "job:cursor"];
+        let _snapshots = cache.mget(&keys).await?;
+    }
+    Result.Ok(acquired)
+}
+```
+
+## Ngữ nghĩa đồng thời và bộ nhớ {#concurrency-and-memory-semantics}
+
+- **Truy cập dùng chung:** `RedisCacheAdapter` ủy quyền cho `RedisClient`, vốn bảo vệ nhóm kết nối TCP nhàn rỗi của nó sau một `RwLock` và giới hạn các yêu cầu đang xử lý đồng thời bằng một `Semaphore`. Mọi phương thức `CacheBackend` đều nhận `&self`, cho phép dùng chung đồng thời qua các tác vụ bất đồng bộ.
+- **Đầu vào dạng mượn:** Khóa (`&Text`), giá trị (`&CacheValue`) và thời hạn (`&CacheTtl`) được truyền qua tham chiếu được kiểm tra bởi CBGR để các lời gọi thất bại hoặc tra cứu chỉ đọc tránh chuyển giao quyền sở hữu không cần thiết.
 
 ## Trạng thái {#status}
 
 | Tệp | Trạng thái | Ghi chú |
-|---|---|---|
-| `mod.vr` | **chưa có tài liệu** | Chỉ xuất lại |
-| `types.vr` | **chỉ kiểm thử hồi quy** | Giao thức, mô hình giá trị/lỗi và các hàm trợ giúp — [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) |
-| `adapters/redis.vr` | **chưa có tài liệu** | Ủy quyền cho `core.redis` |
+| --- | --- | --- |
+| `mod.vr` | **undocumented** | Chỉ xuất lại tại gốc. |
+| `types.vr` | **regression-only** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — bao phủ `CacheValue`, `CacheTtl`, `CacheError` và `Display`. |
+| `adapters/redis.vr` | **undocumented** | Bộ điều hợp mỏng ủy quyền cho `core.redis`. |
 
-## Hợp đồng bộ điều hợp cho phần phụ trợ mới {#adapter-contract-for-new-backends}
+## Hợp đồng bộ điều hợp cho các backend mới {#adapter-contract-for-new-backends}
 
-Để thêm phần phụ trợ `XYZ`:
+1. Thêm `core/cache/adapters/<name>.vr` và hiện thực `CacheBackend`.
+2. Ủy quyền giao thức truyền dẫn, nhóm kết nối và thử lại cho mô-đun lưu trữ bên dưới thay vì nhân bản logic truyền tải bên trong bộ điều hợp.
+3. Ánh xạ các lỗi kho lưu trữ sang `CacheError` mà không làm mất tên trường `TypeMismatch` hay nuốt lỗi.
+4. Thêm bộ kiểm thử hồi quy dưới `core-tests/cache/<name>/` kiểm chứng cả tám phương thức giao thức trên một đối tượng giả lập backend.
 
-1. Thêm tệp `core/cache/adapters/xyz.vr`.
-2. Cài đặt `CacheBackend` cho `XyzAdapter`.
-3. Ủy quyền cho `core.xyz` (phân hệ đa mục đích) xử lý các mối quan tâm
-   ở tầng giao thức — gom kết nối (connection pooling), thử lại, che giấu thông tin nhạy cảm.
-4. Chỉ phơi bày các phương thức có hình dạng `CacheBackend`.
-5. Thêm một kiểm thử hồi quy dưới `core-tests/cache/xyz/` để kiểm tra
-   đầy đủ bộ nguyên thủy dựa trên một stub phần phụ trợ.
+## Xem thêm {#see-also}
 
-Giao thức `CacheBackend` chính là ranh giới: bên gọi luôn tách rời khỏi
-bộ điều hợp được chọn, và mỗi bộ điều hợp chỉ tập trung vào việc dịch các
-lời gọi `CacheBackend` sang máy khách bên dưới của mình.
+- [`core.redis`](/vi/docs/stdlib/redis) — client Redis đầy đủ, lệnh định kiểu, luồng, giao dịch và kịch bản Lua.
+- [`core.storage`](/vi/docs/stdlib/storage) — giao thức lưu trữ đối tượng trừu tượng.
+- [`core.search`](/vi/docs/stdlib/search) — giao thức chỉ mục tìm kiếm trừu tượng.
+- [`core.async`](/vi/docs/stdlib/async) — mô hình thực thi bất đồng bộ được `CacheBackend` sử dụng.

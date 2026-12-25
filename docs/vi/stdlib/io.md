@@ -19,15 +19,33 @@ status_defects:
     summary: "Thăm dò I/O bất đồng bộ qua IoEngine.poll vẫn mới hoàn thiện một phần trên các nền tảng"
 locale: "vi"
 canonicalId: "stdlib/io"
-canonicalSha256: "a695555ced21b13f"
+canonicalSha256: "6d957c8cb5fc2633"
 slug: "/vi/docs/stdlib/io"
 ---
 
 # `core.io` — Tệp, đường dẫn, luồng, tiến trình {#core-io-files-paths-streams-processes}
 
-I/O tệp, thao tác đường dẫn, luồng chuẩn, tiến trình và họ giao thức
-`Read`/`Write`/`Seek`/`BufRead`. Cả hai biến thể đồng bộ và bất đồng bộ
-đều được cung cấp.
+I/O tệp, thao tác đường dẫn, luồng chuẩn, tiến trình con, luồng có bộ đệm
+và họ giao thức `Read`/`Write`/`Seek`/`BufRead`. `core.io` nằm ở **Ring 2 (`data`)**;
+các giao thức I/O bất đồng bộ (`AsyncRead`, `AsyncWrite`, `AsyncBufRead`) nằm
+trong [`core.async.io_protocols`](/vi/docs/stdlib/async) (Ring 3).
+
+### Prelude (`core.io.prelude`) {#prelude-core-io-prelude}
+
+```verum
+mount core.io.prelude.*;
+```
+
+`core.io.prelude` tái xuất:
+
+- **Lỗi:** `IoError`, `IoResult`
+- **Giao thức đồng bộ:** `Read`, `Write`, `BufRead` (`AsyncRead` và `AsyncWrite` nằm trong `core.async.io_protocols`, không nằm trong `core.io.prelude`)
+- **Kiểu dữ liệu:** `File`, `BufReader`, `BufWriter`, `Path`, `PathBuf`
+- **Hàm:** `print`, `println`, `eprint`, `eprintln`, `read_to_string`, `read_line`, `exists`, `is_file`, `is_dir`, và (trên Linux, macOS, Windows) `read_dir`
+
+Ở tầng mô-đun gộp `core.io`, `core.io.copy` là hàm trợ giúp sao chép luồng từ
+`core.io.buffer` (dùng `core.io.fs.copy` để sao chép tệp sang tệp), và
+`Cursor<T>` được gắn kết từ `core.io.buffer`.
 
 ## Trạng thái mô-đun con {#submodule-status}
 
@@ -427,7 +445,7 @@ fn process_lines(path: &Path) -> IoResult<Int> {
         let line = line?;
         if line.starts_with("ERROR") { count = count + 1; }
     }
-    Ok(count)
+    Result.Ok(count)
 }
 ```
 
@@ -475,12 +493,12 @@ phiên bản khả biến tương ứng của nó. Cả hai đều là UTF-8 h�
 
 ```verum
 Path.new(s: &Text) -> Path
-Path.from_str(s: &str) -> Path                     // chuỗi literal thô
+Path.from_str(s: &Text) -> Path
 
 PathBuf.new() -> PathBuf
 PathBuf.with_capacity(capacity: Int) -> PathBuf
 PathBuf.from(s: &Text) -> PathBuf
-PathBuf.from_str(s: &str) -> PathBuf
+PathBuf.from_str(s: &Text) -> PathBuf
 PathBuf.default() -> PathBuf                       // == new()
 ```
 
@@ -508,7 +526,7 @@ p.ends_with(suffix: &Path) -> Bool                 // theo từng thành phần
 p.strip_prefix(prefix: &Path) -> Maybe<Path>
 
 p.exists() -> Bool                                 // truy cập hệ thống tệp
-p.is_file() -> Bool / is_dir() / is_symlink()
+p.is_file() -> Bool / p.is_dir() -> Bool           // dùng fs.is_symlink(&p) cho liên kết tượng trưng
 ```
 
 ### Thay đổi (PathBuf) {#mutation-pathbuf}
@@ -625,11 +643,11 @@ type FileType is
     | Unknown;
 ```
 
-| | |
+| Phương thức | Giá trị trả về |
 |---|---|
-| `ft.is_file() -> Bool` |  |
-| `ft.is_dir() -> Bool` |  |
-| `ft.is_symlink() -> Bool` |  |
+| `ft.is_file()` | `Bool` |
+| `ft.is_dir()` | `Bool` |
+| `ft.is_symlink()` | `Bool` |
 
 
 > **Lưu ý:** `FileType` 4 biến thể gộp 8 loại của POSIX
@@ -730,11 +748,14 @@ run(program: Text, args: List<Text>) -> Result<Output, Text>
 
 ---
 
-## Động cơ I/O (bộ ghép kênh bất đồng bộ) {#i-o-engine-async-multiplexer}
+## Động cơ I/O (`core.io.engine`) {#i-o-engine-core-io-engine}
 
-I/O bất đồng bộ gốc nền tảng thông qua `kqueue` (macOS/BSD), `epoll` (Linux),
-hoặc IOCP (Windows). Được dùng nội bộ bởi `core.net.*` và đường dẫn định tuyến
-I/O không chặn.
+Ghép kênh I/O bất đồng bộ gốc nền tảng qua `kqueue` (macOS/BSD), `epoll`
+(Linux), hoặc IOCP (Windows), đi kèm với cấu hình socket cấp thấp (`Socket`)
+và các thao tác socket bất đồng bộ được hỗ trợ bởi động cơ (`AsyncSocket`).
+Được dùng nội bộ bởi `core.net.*` và đường dẫn định tuyến I/O không chặn.
+
+### `IoEngine` và `IoEvent` {#ioengine-and-ioevent}
 
 ```verum
 type IoEngine is { handle: Int };
@@ -745,21 +766,49 @@ const IO_ENGINE_MAX_CAPACITY: Int = 65536;
 const IO_ENGINE_MAX_POLL_EVENTS: Int = 4096;
 
 IoEngine.new() -> IoEngine
-IoEngine.with_capacity(capacity: Int) -> IoEngine
+IoEngine.with_capacity(capacity: Int) -> IoEngine   // kẹp trong [mặc định, MAX_CAPACITY]
 
-IoEvent.Read() -> IoEvent           // flags = 1
-IoEvent.Write() -> IoEvent          // flags = 2
-IoEvent.ReadWrite() -> IoEvent      // flags = 3 = Read | Write
+IoEvent.Read() -> IoEvent           // flags = 1 (EPOLLIN / EVFILT_READ)
+IoEvent.Write() -> IoEvent          // flags = 2 (EPOLLOUT / EVFILT_WRITE)
+IoEvent.ReadWrite() -> IoEvent      // flags = 3 (Read | Write)
 
 e.register(fd: Int, event: IoEvent) -> Int
 e.deregister(fd: Int) -> Int
 e.modify(fd: Int, event: IoEvent) -> Int
-e.poll(max: Int, timeout_ns: Int) -> Int
-e.is_ready(fd: Int, event: IoEvent) -> Bool
-e.take_ready(fd: Int, event: IoEvent) -> Bool
+e.poll(max: Int, timeout_ns: Int) -> Int            // timeout_ns: -1 chặn, 0 không chặn
+e.is_ready(fd: Int, event: IoEvent) -> Bool         // thăm dò sẵn sàng không tiêu thụ
+e.take_ready(fd: Int, event: IoEvent) -> Bool       // thăm dò sẵn sàng có tiêu thụ
 e.destroy()
 e.is_valid() -> Bool
 ```
+
+### `Socket` — các hàm trợ giúp tùy chọn socket {#socket-socket-option-helpers}
+
+Các phương thức tĩnh không gian tên đơn vị bọc các hàm nội tại tùy chọn
+socket thô trên một bộ mô tả tệp:
+
+| Phương thức | Chữ ký | Hành vi |
+|---|---|---|
+| `Socket.set_nonblocking` | `fn set_nonblocking(fd: Int) -> Int` | Bật chế độ không chặn trên `fd`. |
+| `Socket.set_blocking` | `fn set_blocking(fd: Int) -> Int` | Khôi phục chế độ chặn trên `fd`. |
+| `Socket.set_reuseaddr` | `fn set_reuseaddr(fd: Int) -> Int` | Bật `SO_REUSEADDR`. |
+| `Socket.set_nodelay` | `fn set_nodelay(fd: Int) -> Int` | Bật `TCP_NODELAY` (tắt thuật toán Nagle). |
+| `Socket.set_keepalive` | `fn set_keepalive(fd: Int) -> Int` | Bật `SO_KEEPALIVE`. |
+| `Socket.get_error` | `fn get_error(fd: Int) -> Int` | Đọc lỗi socket đang chờ (`SO_ERROR`). |
+
+### `AsyncSocket` — các thao tác socket qua động cơ {#asyncsocket-engine-backed-socket-operations}
+
+Bọc một handle `IoEngine` dùng chung để thực hiện các thao tác accept, read và
+write hướng theo độ sẵn sàng với thời hạn theo nano giây (`-1` chặn vô thời
+hạn, `0` không chặn; các handle, bộ mô tả, bộ đệm không hợp lệ hoặc thời hạn
+âm trả về `-1`, trong khi phép đọc hoặc ghi độ dài bằng không trả về `0`):
+
+| Phương thức | Chữ ký | Hành vi |
+|---|---|---|
+| `AsyncSocket.new` | `fn new(engine: IoEngine) -> AsyncSocket` | Gắn các thao tác socket vào `engine`. |
+| `accept` | `fn accept(&self, listen_fd: Int, timeout_ns: Int) -> Int` | Chờ kết nối đến trên `listen_fd`; trả về fd đã chấp nhận hoặc `-1`. |
+| `read` | `fn read(&self, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int` | Chờ khả năng đọc và đọc tối đa `len` byte vào địa chỉ bộ đệm thô `buf`. |
+| `write` | `fn write(&self, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int` | Chờ khả năng ghi và ghi tối đa `len` byte từ địa chỉ bộ đệm thô `buf`. |
 
 ---
 

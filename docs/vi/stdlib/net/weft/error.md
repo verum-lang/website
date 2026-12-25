@@ -1,20 +1,18 @@
 ---
 sidebar_position: 6
 title: "Mô hình lỗi — IntoResponse, WeftError, ExtractRejection"
-description: "Lỗi định kiểu luôn kết xuất thành phản hồi. Phân loại năm trục (Transient / Permanent / Security / Client / Upstream) tự động điều khiển chính sách thử lại, cầu dao ngắt mạch và xả tải."
+description: "Lỗi định kiểu luôn kết xuất qua IntoResponse, với phân loại năm trục WeftErrorCategory điều khiển middleware thử lại, cầu dao ngắt mạch và xả tải."
+status: unverified
+status_detail: "IntoResponse, WeftError, WeftErrorCategory và ExtractRejection đã được triển khai trong core.net.weft.error; chưa có hàng tuân thủ riêng cho mô-đun con này trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "7dc7be8ddb77d1c2"
+canonicalSha256: "90cce5424b5ee5eb"
 slug: "/vi/docs/stdlib/net/weft/error"
 ---
 
 # `core.net.weft.error` {#core-net-weft-error}
 
-Mô hình lỗi của Verum biến nguyên tắc "mọi lỗi đều phải kết xuất thành
-một phản hồi" thành một hợp đồng định kiểu, không phải một kỳ vọng lúc
-chạy.
-
-Mã nguồn: `core/net/weft/error.vr`.
+Mô hình lỗi của Weft biến nguyên tắc "mọi lỗi đều kết xuất thành một phản hồi HTTP" thành một hợp đồng định kiểu được cưỡng chế tại thời điểm biên dịch thông qua `IntoResponse`, kết hợp với `WeftErrorCategory` để các tầng phục hồi phân loại lỗi một cách nhất quán.
 
 ## `IntoResponse` — mọi lỗi đều kết xuất {#intoresponse-every-error-renders}
 
@@ -27,37 +25,20 @@ public type IntoResponse is protocol {
 };
 ```
 
-Lỗi liên kết của mỗi handler đều hiện thực `IntoResponse`. Tại ranh giới
-tuyến (route), `into_route_result` mặc định trả về phản hồi đã kết xuất
-của nó. `WeftError` ghi đè phương thức đó để trả về lỗi đã phân loại ban
-đầu. Do đó bên gọi có thể phân biệt được một lỗi quá hạn của handler với
-một phản hồi ứng dụng mang mã trạng thái 409 hoặc 422.
+Mọi kiểu liên kết `Handler.Error` đều phải triển khai `IntoResponse`. Tại ranh giới bộ định tuyến, `into_route_result` mặc định chuyển đổi một lỗi ứng dụng thành `Result.Ok(response)`. `WeftError` ghi đè `into_route_result` để giữ nguyên bản thân nó dưới dạng `Result.Err(self)` nhằm giúp các middleware vòng ngoài (như `TimeoutLayer`, `RetryLayer` hoặc `CircuitBreakerLayer`) phân biệt được lỗi hết thời gian chờ hoặc quá tải của khung với phản hồi `409` hoặc `422` ở mức ứng dụng.
 
-Các hiện thực tích hợp sẵn bao phủ những trường hợp phổ biến:
+Các bản triển khai `IntoResponse` dựng sẵn bao phủ những kiểu trả về phổ biến:
 
-```verum
-implement IntoResponse for Response {
-    fn into_response(self) -> Response { self }
-}
+| Kiểu | Phản hồi được kết xuất |
+| --- | --- |
+| `Response` | Đi thẳng qua không thay đổi |
+| `StatusCode` | Phản hồi rỗng với mã trạng thái đó (`resp_status(code)`) |
+| `Text` | Phản hồi văn bản UTF-8 `200 OK` (`resp_text(text)`) |
+| `()` | Phản hồi rỗng `200 OK` (`resp_ok()`) |
+| `WeftError` | `self.status()` + `self.public_message()` (được bảo toàn dưới dạng `Result.Err` xuyên qua ranh giới tuyến đường) |
+| `ExtractRejection` | `413` cho `PayloadTooLarge`, `400` cho các biến thể khác + `self.public_message()` |
 
-implement IntoResponse for StatusCode {
-    fn into_response(self) -> Response { resp_status(self) }
-}
-
-implement IntoResponse for Text {
-    fn into_response(self) -> Response { resp_text(self) }
-}
-
-implement IntoResponse for () {
-    fn into_response(self) -> Response { resp_ok() }
-}
-```
-
-Vì vậy trả về `Ok("hello")` từ một handler là đủ — `Text` hiện thực
-`IntoResponse`. Trả về `Ok(())` cho ra mã 200 với thân rỗng. Trả về
-`Err(StatusCode.new(404))` cho ra mã 404 với thân rỗng.
-
-## `WeftErrorCategory` — phân loại dẫn dắt chính sách {#wefterrorcategory-taxonomy-that-drives-policy}
+## `WeftErrorCategory` — phân loại chính sách năm trục {#wefterrorcategory-five-axis-policy-taxonomy}
 
 ```verum
 public type WeftErrorCategory is
@@ -66,41 +47,27 @@ public type WeftErrorCategory is
     | ErrSecurity
     | ErrClient
     | ErrUpstream;
-```
 
-Năm trục, mỗi trục có một trạng thái HTTP mặc định và một bit cho biết
-khả năng thử lại:
-
-| Biến thể | Trạng thái mặc định | Có thể thử lại | Khi nào |
-|---|---|---|---|
-| `ErrTransient` | 503 Service Unavailable | có | Cạn kiệt dung lượng, điều tiết tốc độ, chập chờn mạng tạm thời. |
-| `ErrPermanent` | 500 Internal Server Error | không | Vi phạm bất biến nội bộ, trạng thái chưa được xử lý. |
-| `ErrSecurity` | 403 Forbidden | không | Lỗi xác thực, không khớp quyền năng — không bao giờ phản hồi chi tiết cho máy khách. |
-| `ErrClient` | 400 Bad Request | không | Đầu vào sai định dạng, xác thực dữ liệu thất bại. |
-| `ErrUpstream` | 502 Bad Gateway | có | Lỗi dịch vụ hạ lưu, quá hạn từ thượng nguồn. |
-
-Các hàm truy cập:
-
-```verum
 implement WeftErrorCategory {
-    public fn default_status(&self) -> StatusCode
-    public fn is_retryable(&self) -> Bool
+    public fn default_status(&self) -> StatusCode;
+    public fn is_retryable(&self) -> Bool;
 }
 ```
 
-Hệ thống phân loại này điều khiển trực tiếp hành vi của middleware:
+| Biến thể | Trạng thái mặc định | Có thể thử lại | Khi nào |
+| --- | --- | :---: | --- |
+| `ErrTransient` | `503 Service Unavailable` | Có | Cạn kiệt năng lực, hết thời gian chờ, sự cố mạng thoáng qua |
+| `ErrPermanent` | `500 Internal Server Error` | Không | Vi phạm bất biến nội bộ, trạng thái chưa được xử lý |
+| `ErrSecurity` | `403 Forbidden` | Không | Lỗi xác thực hoặc ủy quyền — không bao giờ phản hồi chi tiết nội bộ |
+| `ErrClient` | `400 Bad Request` | Không | Đầu vào máy khách sai định dạng hoặc kiểm tra hợp lệ thất bại |
+| `ErrUpstream` | `502 Bad Gateway` | Có | Lỗi dịch vụ hạ nguồn hoặc lỗi giao vận thượng nguồn |
 
-- `RetryLayer` đọc `category()` trên lỗi của dịch vụ bên trong. Chỉ
-  `Transient` và `Upstream` được thử lại — thử lại một lỗi `Client`
-  (400) là lãng phí dung lượng vô nghĩa.
-- `CircuitBreakerLayer` chỉ tính `Transient` và `Upstream` vào tỷ lệ
-  lỗi của cầu dao. Một handler phát sinh lỗi `Client` 1000 lần liên
-  tiếp sẽ không kích hoạt ngắt mạch.
-- `TracingLayer` và `MetricsLayer` có thể giảm mức độ chi tiết cho lỗi
-  `Client` (điều bình thường) và khuếch đại lỗi `Permanent` (luôn đáng
-  chú ý).
+Các tầng middleware kiểm tra trực tiếp `category()`:
 
-## `WeftError` — lỗi gốc cho các sự cố nội bộ của framework {#wefterror-base-error-for-framework-internal-failures}
+- `RetryLayer` chỉ thử lại những lỗi có `category().is_retryable()` là `true` (`ErrTransient`, `ErrUpstream`), tránh thử lại lãng phí đối với lỗi máy khách `400`.
+- `CircuitBreakerLayer` chỉ đếm các lỗi có thể thử lại (`ErrTransient`, `ErrUpstream`) và các phản hồi HTTP `502`/`503`/`504` để ngắt cầu dao.
+
+## `WeftError` — lỗi của khung {#wefterror-framework-errors}
 
 ```verum
 public type WeftError is
@@ -112,37 +79,19 @@ public type WeftError is
     | Overloaded
     | UpstreamIo(Text)
     | Internal(Text);
-```
 
-Mỗi biến thể có:
-
-- Một `category()` ánh xạ tới một trong năm giá trị `WeftErrorCategory`
-  (ví dụ: `Timeout` là `ErrTransient`, `Internal` là `ErrPermanent`).
-- Một `status()` trả về một `StatusCode` cụ thể (ví dụ: `Timeout` là
-  504, `Overloaded` là 503).
-- Một `public_message()` — thông điệp an toàn để đưa vào thân phản hồi.
-  Các lỗi nội bộ chủ đích **không** bao gồm lý do phía nhà phát triển
-  trong thông điệp công khai.
-- Một hiện thực `IntoResponse` gửi `status()` cùng `public_message()`
-  về cho máy khách.
-
-```verum
 implement WeftError {
     public fn category(&self) -> WeftErrorCategory;
     public fn status(&self) -> StatusCode;
     public fn public_message(&self) -> Text;
 }
-
-implement IntoResponse for WeftError {
-    fn into_response(self) -> Response {
-        let status = self.status();
-        let msg = self.public_message();
-        resp_with_body_text(resp_status(status), msg)
-    }
-}
 ```
 
-## `ExtractRejection` — lỗi bộ trích xuất định kiểu {#extractrejection-typed-extractor-errors}
+- `Timeout` ánh xạ tới `ErrTransient` / HTTP `504`.
+- `Overloaded` ánh xạ tới `ErrTransient` / HTTP `503`.
+- `Internal(detail)` ánh xạ tới `ErrPermanent` / HTTP `500` và chủ đích lược bỏ `detail` khỏi `public_message()` để thông tin chẩn đoán nội bộ không rò rỉ ra máy khách.
+
+## `ExtractRejection` — lỗi trình trích xuất định kiểu {#extractrejection-typed-extractor-failures}
 
 ```verum
 public type ExtractRejection is
@@ -154,102 +103,61 @@ public type ExtractRejection is
     | MissingContext(Text);
 ```
 
-Kiểu `Rejection` của mọi bộ trích xuất là `ExtractRejection` trực tiếp
-hoặc một kiểu khác hiện thực `IntoResponse`. Ánh xạ mặc định:
-
-- `PayloadTooLarge` -> 413
-- các trường hợp còn lại -> 400
-
-`public_message()` định dạng chi tiết có cấu trúc thành một thông điệp
-dễ đọc cho con người: `` parameter `id` = `abc` is not a valid integer ``.
+`ExtractRejection` ánh xạ `PayloadTooLarge` tới HTTP `413` và mọi biến thể còn lại tới HTTP `400`, định dạng chi tiết có cấu trúc thông qua `public_message()`.
 
 ## Mẫu lỗi ứng dụng {#application-error-pattern}
 
-Một ứng dụng điển hình tự định nghĩa phân loại riêng dựa trên các lỗi
-của framework:
+Định nghĩa các lỗi miền triển khai `IntoResponse` bằng các bộ dựng của `core.net.weft.response_ext` (`resp_not_found`, `resp_bad_request`, `resp_internal_error`, `resp_status`, `resp_with_body_text`):
 
 ```verum
+mount core.net.http.{Response, StatusCode};
+mount core.net.weft.error.{IntoResponse};
+mount core.net.weft.response_ext.{
+    resp_not_found, resp_bad_request, resp_internal_error,
+    resp_status, resp_with_body_text,
+};
+
 type ApiError is
     | NotFound(Text)
-    | ValidationError(List<FieldError>)
+    | ValidationError(Text)
     | InternalError(Text)
     | Unauthorized;
 
 implement IntoResponse for ApiError {
     fn into_response(self) -> Response {
         match self {
-            NotFound(what) =>
-                Response.not_found(f"{what} not found"),
-            ValidationError(errors) =>
-                Response.bad_request(Json { inner: errors }),
-            InternalError(msg) => {
-                // To the log: full detail.
-                Logger.error(f"internal: {msg}");
-                // To the client: minimum.
-                Response.internal_server_error("internal error")
-            },
-            Unauthorized =>
-                Response.unauthorized(),
+            ApiError.NotFound(what) =>
+                resp_with_body_text(resp_not_found(), f"{what} not found"),
+            ApiError.ValidationError(reason) =>
+                resp_with_body_text(resp_bad_request(), reason),
+            ApiError.InternalError(_detail) =>
+                // Ghi nhật ký `_detail` nội bộ; trả về thân phản hồi chung cho máy khách.
+                resp_with_body_text(resp_internal_error(), "internal error"),
+            ApiError.Unauthorized =>
+                resp_status(StatusCode.unauthorized()),
         }
     }
 }
 ```
 
-Các handler trả về `Result<T, ApiError>`. Trình biên dịch kiểm tra mọi
-nhánh đều trả về hoặc `Ok(T)` (hiện thực `IntoResponse` thông qua `T`)
-hoặc `Err(ApiError)` (hiện thực qua khối `implement` ở trên). Không có
-nhánh nào không thể kết xuất.
+Xem [hạn chót yêu cầu](./service#set-a-request-deadline) để biết cách `TimeoutLayer` bảo toàn các biến thể `WeftError` trong khi vẫn kết xuất các lỗi `IntoResponse` tùy chỉnh.
 
-## Chuỗi lỗi và nguồn gốc {#error-chains-and-source}
+## `errdefer` để dọn dẹp trên đường dẫn lỗi {#errdefer-for-error-path-cleanup}
 
-Một cải tiến trong tương lai sẽ bổ sung `Error` như một giao thức hạng nhất:
+Dùng `errdefer` của Verum để chạy thao tác dọn dẹp tài nguyên riêng khi một hàm thoát với `Result.Err(...)`:
 
 ```verum
-public type Error is protocol {
-    fn message(&self) -> Text;
-    fn source(&self) -> Maybe<&dyn Error>;
-    fn backtrace(&self) -> Maybe<Backtrace>;
-    fn category(&self) -> ErrorCategory;
-}
-```
-
-`source()` cung cấp chuỗi nguyên nhân — `HandlerError -> RepositoryError ->
-DbError -> IoError`. Middleware ghi nhật ký trải toàn bộ chuỗi thành một
-bản ghi JSON có cấu trúc; máy khách chỉ nhìn thấy `public_message()` ở
-tầng trên cùng.
-
-Tầng thời hạn yêu cầu (request deadline layer) bảo toàn biến thể `WeftError`
-và tải trọng của handler. Với một lỗi tùy chỉnh, nó gọi
-`IntoResponse.into_route_result`. Hiện thực mặc định trả về phản hồi do
-`into_response` tạo ra, bao gồm cả mã trạng thái HTTP. Một yêu cầu hết
-hạn tạo ra `WeftError.Timeout`. [Thời hạn yêu cầu](./service#set-a-request-deadline)
-
-## `errdefer` — dọn dẹp trên nhánh lỗi {#errdefer-error-path-cleanup}
-
-Từ khóa `errdefer` của Verum đăng ký một khối chỉ chạy nếu hàm trả về `Err`:
-
-```verum
-async fn acquire_and_process(pool: &Pool) -> Result<Data, E> {
+async fn acquire_and_process(pool: &Pool) -> Result<Data, PoolError> {
     let conn = pool.acquire().await?;
-    errdefer { pool.release(conn); }     // cleanup only on error
+    errdefer { pool.release(conn); }
     let data = conn.query().await?;
-    pool.release(conn);                   // normal path
-    Ok(data)
+    pool.release(conn);
+    Result.Ok(data)
 }
 ```
 
-Weft sử dụng cơ chế này trên các đường dẫn nóng (thuê bộ đệm -> `errdefer`
-trả lại -> sử dụng -> trả lại khi thành công). Không cần mã rập khuôn
-`try-finally`.
+## Xem thêm {#see-also}
 
-## Trạng thái {#status}
-
-- **Hiện thực**: hoàn chỉnh cho `WeftError`; giao thức `Error` hạng nhất
-  với `source()` và `backtrace()` chưa được hiện thực.
-- **Tuân thủ**: bài kiểm thử `error_shape` đạt.
-
-## Tài liệu liên quan {#related-documentation}
-
-- [Service / Layer / ServiceBuilder](./service) — lỗi lan truyền qua phép kết hợp tầng.
-- [Handler & bộ trích xuất](./handler) — `ExtractRejection` là lỗi bộ trích xuất định kiểu.
-- [Áp lực ngược](./backpressure) — sử dụng `category().is_retryable()`.
+- [Service / Layer / ServiceBuilder](./service) — lan truyền lỗi qua các tầng và `TimeoutLayer`.
+- [Handler & trình trích xuất FromRequest](./handler) — `ExtractRejection` và `JsonExtractError`.
+- [Áp lực ngược & xả tải](./backpressure) — `WeftError.Overloaded` và `category().is_retryable()`.

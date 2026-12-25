@@ -1,26 +1,31 @@
 ---
 sidebar_position: 2
 title: "Zaman"
-description: "Duration, Instant, SystemTime, Interval — monotonik ve duvar saati zamanı."
+description: "Duration, Instant, SystemTime, RFC 3339, cron, süre ayrıştırma ve Jülyen Günü — monotonik ve duvar saati zamanı."
 status: partial
 locale: "tr"
 canonicalId: "stdlib/time"
-canonicalSha256: "10476b3a9e632421"
+canonicalSha256: "99211e86116beeda"
 slug: "/tr/docs/stdlib/time"
 ---
 
-# `core.time` — Süreler, anlar, zamanlayıcılar {#core-time-durations-instants-timers}
+# `core.time` — Süreler, anlar, takvimler {#core-time-durations-instants-calendars}
 
-Monotonik zaman (`Instant`), duvar saati zamanı (`SystemTime`), süreler ve
-aralık akışları.
+Monotonik zaman (`Instant`), duvar saati zamanı (`SystemTime`), işaretli
+nanosaniye süreleri (`Duration`), RFC 3339 zaman damgaları, POSIX crontab
+zamanlaması, insan tarafından okunabilir süre ayrıştırması ve Jülyen Günü
+dönüşümleri.
+`core.time` **Halka 2 (`data`)** içinde yer alır; yinelenen zamanlayıcılar
+(`Interval` ve `AsyncInterval`), `AsyncInterval` `Stream` uyguladığı için
+[`core.async.interval`](/tr/docs/stdlib/async#timers) (Halka 3) içinde
+bulunur.
 
 | Dosya | İçindekiler |
 |---|---|
-| `duration.vr` | `Duration` — zaman aralığı |
+| `duration.vr` | `Duration` — işaretli nanosaniye zaman aralığı + son ek `Int` kurucuları |
 | `duration_parse.vr` | İnsan tarafından okunabilir süre dizgesi ayrıştırıcısı (`"1h30m"`, `"500ms"`, ISO 8601 `"PT…"`) |
 | `instant.vr` | `Instant` — zamanda monotonik nokta |
-| `system_time.vr` | `SystemTime`, `SystemTimeError` |
-| `interval.vr` | `Interval`, `AsyncInterval` — tik akışları |
+| `system_time.vr` | `SystemTime`, `SystemTimeError`, Unix dönemi yardımcıları (`now_unix_*`, `epoch_seconds`) |
 | `rfc3339.vr` | RFC 3339 zaman damgası ayrıştırıcısı ve yazdırıcısı |
 | `cron.vr` | POSIX 5 alanlı crontab ayrıştırıcısı ve sonraki tetikleme zamanlayıcısı |
 | `julian.vr` | Jülyen Günü ↔ Unix / Miladi dönüşümler (Richards 1998) |
@@ -50,11 +55,10 @@ tablosudur. Katmanlar arasındaki uyumsuzluk kendi başına bir test başarısı
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — yorumlayıcı altında geçer ve yapılandırılmış hata yollarıyla birlikte insan tarafından okunabilir ve ISO 8601 süre ayrıştırmasını kapsar; daha geniş AOT denkliği doğrulaması izlenmektedir. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` ve `Time.monotonic`, `core.intrinsics.runtime.time.monotonic_nanos` kullanır. İşaretli aritmetik ve kayıt gidiş-dönüşleri odaklanmış denetimlere sahiptir; kayıt sıralama sabitlenmiş olarak kalır. Saat süreç-görelidir, bu nedenle çıkarma denetimleri sıfırdan uzakta başlamalıdır. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — `nanos ∈ [0, 1e9)` koşulunu koruyan elde-normalleştirilmiş işaretli `checked_add`/`checked_sub`, `Maybe.None` değerinin `Int64` taşmasını işaret ettiği ve dönem öncesi zaman damgalarının geçerli kaldığı işaretli zaman çizelgesi semantiği (`from_timestamp(-100)` ile tutarlı) ve `from_timestamp_millis` içinde taban-normalleştirilmiş negatif girdiler. Kayıt sıralama bilinen bir sınırlama olarak kalır. |
-| `interval.vr` | **stable** | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — yorumlayıcı kapsamı engelleyici `tick()` entegrasyonunu ve negatif dönem sınırlamasını içerir. Canlı eşzamansız yoklama ayrı yürütücü kapsamı gerektirir. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — yorumlayıcı kapsamı UTC ve kaydırma biçimlendirmesini, 1970 öncesi Öklid gün bölmeyi ve gidiş-dönüş ayrıştırmayı içerir. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — yorumlayıcı kapsamı `decompose` işleminin taban semantiğini ve dönem öncesi anlar için dakika hizalamasını içerir. |
 | `julian.vr` | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — saf `Int`/`Float` takvim dönüşümleri yorumlayıcı altında geçer ve AOT altında neredeyse tüm durumları kapsar. |
-| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — odaklanmış yorumlayıcı denetimleri negatif uyku sürelerini, canlı saat kurucu/erişimci gidiş-dönüşlerini, monotonik/Instant aralıklandırmasını ve `Interval.tick()` engellemesini, kaçırılan dönem ve sıfır dönem davranışını kapsar. |
+| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — odaklanmış yorumlayıcı denetimleri negatif uyku sürelerini, canlı saat kurucu/erişimci gidiş-dönüşlerini ve monotonik/`Instant` aralıklandırmasını kapsar. |
 
 Yorumlayıcı kapsamı ile yerel kapsam ayrıdır. Modül başına denetimler,
 bayt dilimi ve yöntem dağıtım yolları dahil olmak üzere bekleyen yerel
@@ -80,15 +84,19 @@ Nanosaniye çözünürlüğünde zaman aralığı.
 Duration.new(secs: Int, nanos: Int) -> Duration
 ```
 
-| | |
-|---|---|
-| `Duration.from_secs(secs)` |  |
-| `Duration.from_millis(ms)` |  |
-| `Duration.from_micros(us)` |  |
-| `Duration.from_nanos(ns)` |  |
-| `Duration.from_secs_f64(f)` |  |
-| `Duration.ZERO` |  |
-| `Duration.MAX` |  |
+| Kurucu | Kısa takma ad | Anlamı |
+|---|---|---|
+| `Duration.zero()` | — | Sıfır uzunlukta süre (`0 ns`) |
+| `Duration.max_value()` | — | Temsil edilebilir en büyük işaretli süre (`Int.max_value()` ns) |
+| `Duration.from_nanos(n)` | `Duration.nanos(n)` | `n` nanosaniye (işaretli) |
+| `Duration.from_micros(n)` | `Duration.micros(n)` | `n` mikrosaniye (işaretli) |
+| `Duration.from_millis(n)` | `Duration.millis(n)` | `n` milisaniye (işaretli) |
+| `Duration.from_secs(n)` | `Duration.secs(n)` | `n` saniye (işaretli) |
+| `Duration.from_minutes(n)` | `Duration.mins(n)` | `n` dakika (işaretli) |
+| `Duration.from_hours(n)` | `Duration.hours(n)` | `n` saat (işaretli) |
+| `Duration.from_days(n)` | — | `n` adet 24 saatlik gün (işaretli) |
+| `Duration.from_weeks(n)` | — | `n` adet 7 günlük hafta (işaretli) |
+| `Duration.from_secs_f64(f)` | — | Sıfıra doğru kesilmiş kesirli saniyeler (nanosaniye olarak) |
 
 `Duration` **işaretlidir** ve her kurucu işareti korur:
 `Duration.from_nanos(-1).as_nanos()` sıfır değil, `-1` döndürür. Çıkarma
@@ -97,9 +105,10 @@ istediğinizde `saturating_sub` kullanın. `duration_parse.parse(&Text.from("-15
 ifadesinin on beş dakika geriye anlamına gelmesini sağlayan budur ve
 Rust yerine Go, Java ve C++ ile uyumludur.
 
-Her kurucunun `from_` ön eki olmayan kısa bir takma adı vardır —
-`Duration.nanos(n)`, `.micros(n)`, `.millis(n)`, `.secs(n)` — ve iki
-yazım da aynı işlevdir.
+`Duration.zero()` ve `Duration.max_value()` statik yöntemlerdir (`Duration.ZERO`
+veya `Duration.MAX` ilişkili sabitleri yoktur). Kısa kurucular (`Duration.nanos`,
+`.micros`, `.millis`, `.secs`, `.mins`, `.hours`) doğrudan `from_*`
+karşılıklarıyla aynı temsile devreder.
 
 ### Sabit sözdizimsel kolaylık (herhangi bir tam sayı üzerinde) {#literal-sugar-on-any-integer}
 
@@ -181,28 +190,38 @@ tabidir.
 
 ```verum
 SystemTime.now() -> SystemTime
-SystemTime.UNIX_EPOCH                    // 1970-01-01T00:00:00Z
+SystemTime.UNIX_EPOCH() -> SystemTime    // 1970-01-01T00:00:00Z (static function)
+SystemTime.from_timestamp(secs: Int) -> SystemTime
+SystemTime.from_timestamp_millis(ms: Int) -> SystemTime
 
 t.duration_since(&earlier) -> Result<Duration, SystemTimeError>
+t.duration_since_epoch() -> Duration
 t.elapsed() -> Result<Duration, SystemTimeError>
+t.timestamp() -> Int                     // whole Unix seconds
+t.timestamp_millis() -> Int              // Unix milliseconds
+t.timestamp_nanos() -> Int               // Unix nanoseconds
 t.checked_add(duration) -> Maybe<SystemTime>
 t.checked_sub(duration) -> Maybe<SystemTime>
 t + duration        t - duration
 t < other    t == other
 
 type SystemTimeError is
-    | WentBackwards(Duration)      // `earlier`, `self` değerinden sonradır
-    | Overflow;                    // aralık Int64 nanosaniyeye sığmaz
+    | WentBackwards(Duration)      // `earlier` is later than `self`
+    | Overflow;                    // span does not fit in Int64 nanoseconds
 
-err.duration() -> Duration         // geriye gidiş aralığı; `Overflow` için sıfır
+err.duration() -> Duration         // the backwards span; zero for `Overflow`
 ```
+
+`core.time.system_time` ayrıca duvar saati Unix zaman damgaları için serbest
+kolaylık işlevleri dışa aktarır: `now_unix_ns()`, `now_unix_us()`,
+`now_unix_ms()`, `now_unix_s()` ve `epoch_seconds()` (`now_unix_s()` takma adı).
 
 ### Unix dönemi yardımcısı {#unix-epoch-helper}
 
 ```verum
 let now = SystemTime.now();
-let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH)
-    .unwrap_or(Duration.ZERO)
+let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH())
+    .unwrap_or(Duration.zero())
     .as_millis();
 ```
 
@@ -230,57 +249,15 @@ sleep_until(instant).await
 
 ---
 
-## `Interval` — yinelenen zamanlayıcı {#interval-repeating-timer}
+## Yinelenen aralıklar (`core.async.interval`) {#repeating-intervals-core-async-interval}
 
-İki tür vardır ve yanlış olanı seçmek yaygın bir hatadır: `Interval`
-**çağıran iş parçacığını engeller**, `AsyncInterval` ise bir `Stream` türüdür.
-
-```verum
-Interval.new(period: Duration) -> Interval        // ilk tik bir dönem sonra
-Interval.immediate(period: Duration) -> Interval  // ilk tik hemen tetiklenir
-
-iv.tick() -> Int          // sonraki tike kadar ENGELLER; aşağıya bakın
-iv.period() -> Duration
-iv.reset()                // sonraki tik şimdiden tam bir dönem sonra
-```
-
-`tick()` **kaç dönemin geçtiğini** döndürür; normalde `1` olur. Tikleri
-kaçıran yavaş bir çağırıcı geride kaldığı sayıyı alır ve zamanlama bunların
-ilerisine geçer — böylece aralık sapma biriktirmez ve kaçırılan bir tikin
-ne anlama geldiğine siz karar verirsiniz:
+`Interval` (engelleyici `tick() -> Int`) ve `AsyncInterval` (`Item = ()` ile `Stream`) `core.time` içinde değil **`core.async.interval`** (Halka 3) içinde yer alır; çünkü `AsyncInterval`, `core.async.poll` ve `core.async.stream` modüllerine bağımlıdır.
 
 ```verum
-let mut iv = Interval.new(1.secs());
-loop {
-    let missed = iv.tick() - 1;
-    if missed > 0 {
-        print(f"fell behind by {missed} tick(s)");
-    }
-    heartbeat();
-}
+mount core.async.interval.{Interval, AsyncInterval, interval, interval_ms};
 ```
 
-`MissedTickBehavior` düğmesi yoktur: dönüş değeri raporun kendisidir ve
-yetişme sabit ilkedir.
-
-### `AsyncInterval` — akış biçimi {#asyncinterval-the-stream-form}
-
-```verum
-interval(period: Duration) -> AsyncInterval
-interval_ms(ms: Int) -> AsyncInterval
-AsyncInterval.new(period) -> AsyncInterval
-aiv.reset()
-```
-
-`Item = ()` ile `Stream` uygular; bu nedenle elle tiklenmek yerine akış
-birleştiricileriyle birleştirilir:
-
-```verum
-interval(Duration.millis(100))
-    .take(5)
-    .for_each(|_| { print("tick"); })
-    .await;
-```
+Tam API başvurusu ile `core.async.interval.Interval`, `core.async.interval.AsyncInterval`, `core.async.timer.TimerInterval` ve `core.async.stream.StreamInterval` arasındaki karşılaştırma tablosu için **[`core.async` → Zamanlayıcılar ve aralıklar](/tr/docs/stdlib/async#timers)** bölümüne bakın.
 
 ---
 
@@ -493,7 +470,6 @@ milisaniye çözünürlüğünü kayıpsız taşır.
 |---|---|---|
 | `cron.vr` | vixie-cron uzantıları (`@hourly`/`W`/`L`/`#n`) için destek yoktur. | Yalnızca standart 5 alanlı POSIX crontab ifadeleri ayrıştırılır. |
 | `rfc3339.vr` | Boş kesirli kısımlar, 10+ basamaklı kesir kırpması ve aralık dışı saat dilimi farkı sınır denetimleri kısmi kalmaktadır. | Katı reddetme gerektiğinde güvenilmeyen girdileri sınırlarda doğrulayın. |
-| `interval.vr` | `AsyncInterval.poll_next` işlevinin canlı eşzamansız yoklaması etkin bir eşzamansız yürütücü gerektirir. | Engelleyici `Interval.tick()` doğrudan yorumlayıcı altında kapsanır. |
 
 ## Ayrıca bakınız {#see-also}
 

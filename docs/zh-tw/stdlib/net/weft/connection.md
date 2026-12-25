@@ -2,9 +2,11 @@
 sidebar_position: 8
 title: "連線 — HTTP/1.1 管線"
 description: "每連線 HTTP/1.1 持續連線迴圈，具備分塊輸入解碼、階段期限、負載大小上限、感知排空的連線關閉協商，以及每次讀取時的取消檢查。"
+status: unverified
+status_detail: "HTTP/1.1 持續連線、分塊輸入解碼、期限與取消掛勾皆已實作於 core.net.weft.connection；INVENTORY.md 中目前沒有專屬的子模組一致性測試列。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "858215eb25ad2d8e"
+canonicalSha256: "9e7da3568ca8b02a"
 slug: "/zh-tw/docs/stdlib/net/weft/connection"
 ---
 
@@ -94,9 +96,9 @@ public type ConnError is
 
 ## 駐留時間戳記 {#sojourn-time-stamping}
 
-此時間戳記是在監聽器開始讀取請求的瞬間擷取的毫秒級時間戳。CoDel 層會讀取它並計算 `now - stamp` 以取得佇列等待時間。若 p95 駐留時間連續 5 秒超過 `target`（預設 100 ms），該層便會縮減並行上限 — 即應用程式層級的 FQ-CoDel。
+此時間戳記是在連線開始讀取請求時擷取的毫秒級時間戳。`CoDelLayer`（`core.net.weft.backpressure`）會讀取 `x-weft-submitted-at`，並計算 `now - stamp` 作為請求的駐留時間。當滑動 `interval_ms` 視窗（預設 `100` ms）內觀察到的最小駐留時間超過 `target_ms`（預設 `5` ms）時，CoDel 會進入丟棄模式，並以 `WeftError.Overloaded` 拒絕超額請求。
 
-此時間戳記也可用於追蹤：從接受到啟動處理器之間的時間長度，無需對中間每一層進行插樁（instrumentation），即可得出佇列深度。
+此時間戳記也可用於追蹤：從接受到啟動處理器之間的時間長度，無需對中間各層進行插樁（instrumentation），即可得出佇列深度。
 
 ## 分塊傳輸編碼 {#chunked-transfer-encoding}
 
@@ -141,11 +143,11 @@ fn decide_keep_alive(
 
 當請求關閉時，每個閒置或正在讀取的連線都會在下次輪詢時，或在 `idle_deadline_ms` / `header_deadline_ms` 內觀察到取消訊號；而正在執行的 `write_frame` 除非傳輸失敗或半關閉，否則會完成其回應的傳送。
 
-## 狀態 {#status}
+## 已知限制 {#known-limitations}
 
-- **實作**：keep-alive、分塊輸入解碼、標頭／主體／閒置期限、感知排空的關閉協商、408／413／400／500 回應、可選的 `BufferPool` 與 `ArenaPool` 接線，以及每次讀取時的取消檢查。
-- **一致性**：涵蓋於 `hello_world`、`slow_loris_pool_exhaustion` 與 `graceful_shutdown` 測試套件。
-- **限制**：分塊回應輸出（伺服器端串流）、HTTP/1.1 管線化（單一連線同時有多個飛行中請求），以及 HTTP 升級邊帶處理（WebSocket 升級由獨立的 `WsRunner` 處理）。
+- 伺服器端回應使用固定的 `Content-Length` 分幀；`serve_http1` 中未實作分塊回應串流。
+- 不支援 HTTP/1.1 請求管線化（同一條 TCP 串流上同時有多個飛行中請求）。
+- HTTP 協定升級（例如 WebSocket）由 `WsServer` 另外處理，而非從 `serve_http1` 原地升級。
 
 ## 相關文件 {#related-documentation}
 

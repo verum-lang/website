@@ -1,85 +1,92 @@
 ---
 sidebar_position: 26
 title: "core.shell — tür güvenli kabuk betikleme"
-description: "Verum'un kabuk betikleme çerçevesi — sh#\"...\" etiketli değişmezler, tür güvenli Pipeline / Transducer, GitCmd / DockerCmd DSL'leri, CBGR yönetimli dosya tanımlayıcıları, izin türlendirilmiş kabuk bağlamı."
+description: "Verum'un tür güvenli kabuk betikleme çerçevesi — sh#\"...\" ShellCommand sabitleri, yeniden deneme/zaman aşımı/iptal destekli Executor, Pipeline ve Transducer bileşimi, GitCmd/DockerCmd/KubectlCmd DSL'leri, CBGR yönetimli dosya tanımlayıcıları ve kilitler, saf yerleşikler, metin araçları, istemler, ilerleme, sinyaller ve betik yardımcıları."
 status: regression-only
+status_detail: "Yorumlayıcı uyumluluk testleri ShellResult/ShellError ve ShellFlavour kaçışlamayı kapsar. Yerleşikler, yürütücü, işler, akış, metin araçları ve DSL'ler doğrulanmamış paketler taşır ve ShellContext bağımlılık enjeksiyonu dağıtımının exec içine bağlanması henüz yapılmamıştır."
 slug: "/tr/docs/stdlib/shell"
 locale: "tr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "fe06e76bc5e63d33"
+canonicalSha256: "dbce575950f883dd"
 ---
 
 # `core.shell` — tür güvenli kabuk betikleme {#core-shell-typed-shell-scripting}
 
-`core.shell`, Verum'un kabuk betikleme çerçevesidir. `bash` / `zsh` / `fish`
-kabuklarının pratik karşılığı olmasının yanında Verum'un sistem görevlerine
-getirdiği tür disiplinini sunar: her komut türlendirilmiş bir `ShellResult`
-döndürür, her dosya tanımlayıcısı CBGR (yetki tabanlı nesil referansları)
-yönetimli bir kaynaktır, her izin türlendirilmiş bir yetkinliktir ve her
-dış komut testler için bir `MockLayer` kabul eder.
+**Katman:** Ring 5 (`domain`) · **Bağlama:** `mount core.shell.*;`
 
-Çerçeve, Verum'u bir sistem dili olarak öne çıkaran doğrulama
-güvencelerinden ödün vermeden kabuk düzeyindeki betikleri (`bash` yerine
-geçen işleri) hedefler. 20 satırlık bir `core.shell` betiği, alışıldık
-kabuk ergonomisinin yanı sıra iyileştirme türleri, yetkinlik disiplini ve
-isteğe bağlı biçimsel doğrulama kazanır.
+`core.shell`, Verum'un kabuk betikleme çerçevesidir. Kabuk ergonomisini (`sh#"..."` etiketli sabitler, ardışık düzenler, glob kalıpları, dosya izleyiciler, istemler, sinyaller ve süreç içi dosya/metin yerleşikleri) sistem dili güvenceleriyle birleştirir: otomatik kaçışlanan komut aradeğerlemesi, türlendirilmiş `ShellResult` / `ShellError` değerleri, afin CBGR yönetimli işletim sistemi kaynakları (`ShellFd`, `TempFile`, `FileLock`), yetkinlik ilkeleri (`PermissionSet`) ve `git`, `docker`, `kubectl` için türlendirilmiş komut DSL'leri.
 
-## 1. Tek içe aktarma yüzeyi {#1-single-import-surface}
+Süreçleri ve dosyaları düzenleyen otomasyon, derleme, dağıtım ve DevOps betikleri için `core.shell` seçin. Karmaşık bayrak/alt komut argüman arayüzleri tasarlarken [`core.cli`](./cli.md), bir Verum konak uygulamasının içine çalışma zamanı betik yorumlayıcısı gömerken ise [`core.script`](./script.md) seçin.
+
+## Hızlı başlangıç {#quick-start}
 
 ```verum
 mount core.shell.*;
+
+async fn main() -> Result<(), ShellError> {
+    let branch = git(GitCmd.Status { short: true, porcelain: true }).await?.ok()?;
+    if !branch.is_empty() {
+        print(f"Working tree changes:\n{branch.stdout()}");
+    }
+
+    let files = glob_files(&"src/**/*.vr")?;
+    let count = f"{files.len()}";
+    let summary = sh#"echo Found ${count} Verum sources".run_check().await?.ok()?;
+    print(f"{summary.text()}\n");
+    Result.Ok(())
+}
 ```
 
-Bu tek içe aktarma satırının ardından çağıran şunlara erişim kazanır:
+## Modül düzeni {#module-layout}
 
-- `sh#"..."` — etiketli değişmez kabuk yürütümü (ayrıştırıcı düzeyinde)
-- `sh()` / `sh_check()` / `run()` — işlev düzeyinde yürütücüler
-- `Executor` — zaman aşımı / yeniden deneme / iptal farkında komut çalıştırıcısı
-- `background()` / `parallel()` / `fanout()` / `fail_fast()` — eşzamanlılık
-- `stream_lines()` / `stream_lines_bounded()` / `LineStream` — akış
-- `Pipeline<A,B>` — akıcı ardışık düzenler için tür güvenli oluşturucu
-- `Transducer<A,B>` — birleştirilebilir akış işleçleri
-- `GitCmd` / `DockerCmd` — tür güvenli komut DSL'leri
-- `cp` / `mv` / `rm` / `mkdir_p` / `cat` / `write` / `which` — yerleşikler
-- `ShellFd` / `TempFile` / `FileLock` / `SharedFd` — CBGR yönetimli kaynaklar
-- `ShellContext` / `PermissionSet` / `MockLayer` — bağımlılık enjeksiyonu ilkelleri
-- `Escaper` / `ShellEscape` / `ShellRaw` — kaçış protokolü
-- `ShellResult` / `ShellError` — dönüş / hata türleri
+`mount core.shell.*;` tüm alt modüllerdeki birincil API yüzeyini yeniden dışa aktarır:
 
-## 2. Üç yürütücü işlev {#2-the-three-executor-functions}
+| Alt modül | Birincil dışa aktarımlar |
+| --- | --- |
+| `core.shell.command` | `ShellCommand` (`sh#"..."` sabitlerinin değer türü) |
+| `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel` |
+| `core.shell.executor` | `Executor`, `ShellRetryPolicy` |
+| `core.shell.result` | `ShellResult`, `ShellError`, `ExitStatus`, `ShellLinesIter` |
+| `core.shell.escape` | `ShellFlavour`, `ShellEscape`, `ShellRaw`, `Escaper`, `default_flavour`, `shell_join`, `shell_join_for`, `validate_sh` |
+| `core.shell.context` | `ShellContext`, `MockLayer`, `MockResponse`, `cd`, `set_env`, `cwd` |
+| `core.shell.permissions` | `PermissionSet`, `PermissionKind`, `parse_frontmatter` |
+| `core.shell.pipeline` | `Pipeline<A, B>`, `PipelineStage`, `pipeline` |
+| `core.shell.transducer` | `mapping`, `filtering`, `taking`, `dropping`, `taking_while`, `dropping_while`, `dedup_consecutive`, `flat_mapping`, `tap`, `compose`, `compose3`, `identity`, `list_appender`, `counter`, `drain`, `transduce_list`, `transduce_into`, `transduce_stateful` (ayrıca `core.base.iterator` içinden `Reducer`, `ReduceResult`, `Transducer`, `StatefulTransducer`) |
+| `core.shell.jobs` | `JobHandle`, `JobWait`, `background`, `background_with_grace`, `wait_all`, `parallel`, `parallel_bounded`, `fail_fast`, `fanout` |
+| `core.shell.stream` | `OverflowPolicy`, `StreamConfig`, `LineStream`, `stream_lines`, `stream_lines_bounded` |
+| `core.shell.resources` | `ShellFd`, `TempFile`, `FileLock`, `LockKind`, `SharedFd` |
+| `core.shell.builtins` | `cp`, `mv`, `rm`, `rm_rf`, `mkdir`, `mkdir_p`, `cat`, `cat_bytes`, `write`, `write_str`, `append`, `path_exists`, `is_file`, `is_dir`, `which`, `command_exists`, `temp_dir`, `temp_file` |
+| `core.shell.glob` | `glob`, `glob_with_hidden`, `glob_in`, `glob_files`, `glob_dirs` |
+| `core.shell.watch` | `WatchEvent`, `WatchFilter`, `WatchHandle`, `watch`, `watch_with`, `watch_native` |
+| `core.shell.interactive` | `input`, `input_opt`, `input_default`, `input_required`, `input_validated`, `password`, `confirm`, `confirm_default_yes`, `select`, `multi_select` |
+| `core.shell.progress` | `Progress`, `ProgressStyle`, `Spinner`, `SpinnerStop` |
+| `core.shell.signal` | `SignalGuard`, `trap`, `on_interrupt`, `on_terminate`, `cleanup_on_exit`, `with_trap`, `with_interrupt_trap`, `with_signal_ignored` |
+| `core.shell.text_utils` | `grep`, `grep_i`, `grep_v`, `grep_re`, `grep_capture`, `sed_replace`, `sed_replace_re`, `sed_each_line`, `awk_field`, `awk_field_sep`, `sort`, `uniq`, `sort_unique`, `Counts`, `wc`, `column_format`, `t_grep`, `t_sed` |
+| `core.shell.verify` | `NonEmpty<T>`, `BoundedText`, `EnvName`, `EnvValue`, `SemVerRef`, `PortNumber`, `HostName`, `DeployConfig`, `S3Bucket` |
+| `core.shell.script` | `args`, `arg`, `args_count`, `exit`, `exit_success`, `exit_failure`, `die`, `bootstrap`, `bootstrap_from_file`, `script_main` |
+| `core.shell.dsl.git` | `GitCmd`, `GitUrl`, `GitRefspec`, `GitBranch`, `ForceMode`, `GitLogFormat`, `git` |
+| `core.shell.dsl.docker` | `DockerCmd`, `DockerImage`, `DockerTag`, `PortMapping`, `VolumeMount`, `docker` |
+| `core.shell.dsl.kubectl` | `KubectlCmd<R>`, `KubeResource`, `Pod`, `Deployment`, `K8sService`, `ConfigMap`, `Secret`, `Namespace`, `KubeName`, `KubeNamespace`, `KubeOutput`, `kubectl` |
 
-| İşlev | Dönüş | Davranış |
+## Komut yürütme (`core.shell.exec`, `core.shell.command`, `core.shell.executor`) {#command-execution-core-shell-exec-core-shell-command-core-shell-executor}
+
+### Çekirdek yürütücü işlevleri {#core-executor-functions}
+
+| İşlev | Dönüş türü | Davranış |
 | --- | --- | --- |
-| `sh(&command).await` | `ShellResult` | Kabuk metnini çalıştırır ve stdout, stderr ile çıkış durumunu yakalar. Bir gönderim hatası 255 çıkış koduna sahip bir sonuç üretir. |
-| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | Kabuk metnini çalıştırır ve gönderim hatalarını çağırana döndürür. Tamamlanan bir alt süreç kendi çıkış durumunu korur. |
-| `run(&program, args).await` | `Result<ShellResult, ShellError>` | `List<Text>` türündeki argümanları doğrudan programa iletir ve çıktısını yakalar. |
+| `sh(&command).await` | `ShellResult` | Komut metnini `<shell> -c` üzerinden çalıştırır; stdout, stderr ve çıkış durumunu yakalar. Gönderim hataları `255` çıkış kodlu sentezlenmiş bir sonuç verir. |
+| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | Komut metnini `<shell> -c` üzerinden çalıştırır; gönderim hatalarını `Result.Err` olarak yüzeye çıkarır. Tamamlanan bir alt süreç çıkış durumunu korur (sıfır olmayan çıkışları reddetmek için `.ok()?` çağırın). |
+| `run(&program, args).await` | `Result<ShellResult, ShellError>` | Kabuk yorumlaması olmadan `args: List<Text>` geçirerek doğrudan çalıştırır. |
+| `sh_with_cancel(&command, &token, grace).await` | `Result<ShellResult, ShellError>` | İptal edilebilir kabuk yürütümü; `SIGTERM` gönderir ve `grace` (`0` ise 5 sn varsayılanı kullanılır) sonrasında `SIGKILL` gönderir. |
+| `run_with_cancel(&program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | Aynı ek süre sonlandırmasıyla iptal edilebilir doğrudan çalıştırma. |
 
-Tamamlanan bir süreci incelemek için `result.code()`, `result.stdout()` ve
-`result.stderr()` yöntemlerini kullanın. `result.ok()` çağrısı, başarısız
-bir çıkışı komut, durum ve stderr bilgilerini içeren bir
-`ShellError.NonZeroExit` hatasına dönüştürür.
+### `ShellResult` ve `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
 
-### Bir komutu yeniden deneme {#retrying-a-command}
+`ShellResult` ham stdout ve stderr baytlarını korur (UTF-8 çözümü isteğe bağlıdır): `.stdout()`, `.text()` (kırpılmış), `.lines()`, `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`, `.command_text()`, `.ok()` (sıfır olmayan çıkışı `ShellError.NonZeroExit` hatasına dönüştürür) ve stdout satırları üzerinde `IntoIterator`.
 
-`Executor.new().sh(&command).await` ve `Executor.new().run(&program, args).await`
-çağrıları, sıfır olmayan bir çıkış da dahil olmak üzere tamamlanan alt
-sürecin durumunu döndürür. Bu çıkışı bir `ShellError.NonZeroExit` olarak
-ele almak için `with_retry(policy)` yapılandırın. Başka bir deneme hakkı
-varken yüklem (predicate) hatayı alır. İlk gönderim sınıra dahil edilir.
-Sonraki başarılı bir deneme kendi çıktısını döndürür. Reddedilen veya
-tükenen bir yeniden deneme son hatayı döndürür.
+Her `ShellError` varyantı genel bir `command: Text` alanı sunar (`.command(&self) -> &Text` ile de okunabilir) ve `Display`, `Debug`, `Clone` ile `Send` uygular:
 
-`with_timeout(duration)`, denemeler ve geri çekilme (backoff) süreleri
-boyunca tek bir son teslim süresi uygular. `with_cancel(token)` da
-çağırandan gelen iptali kabul eder. Her ikisi de yeniden deneme
-gecikmesini kesintiye uğratabilir. Çalışan bir komut iptal edildiğinde,
-yürütücü alt süreci durdurur ve `ShellError.Cancelled` döndürür.
-
-Başka bir modüldeki çağıran, bir `ShellError` varyantı oluşturabilir veya
-bir `match` içinde onun adlandırılmış alanlarını bağlayabilir. Her varyant,
-ilişkili komutu herkese açık `command: Text` alanında belirtir.
-
-| Varyant | Diğer herkese açık alanlar |
+| `ShellError` varyantı | Ek genel alanlar |
 | --- | --- |
 | `NonZeroExit` | `status: ExitStatus`, `stderr: Text` |
 | `SpawnFailed` | `reason: Text` |
@@ -88,25 +95,7 @@ ilişkili komutu herkese açık `command: Text` alanında belirtir.
 | `ParseError` | `format: Text`, `cause: Text` |
 | `Cancelled` | `reason: Text` |
 
-### Dosya sistemi glob eşleştirme {#filesystem-globbing}
-
-`core.shell.glob.glob_in(base, pattern, include_hidden)`, açık bir temel
-dizinin altındaki eşleşmeler için sıralanmış `PathBuf` değerleri döndürür.
-`glob`, `glob_files` ve `glob_dirs` sürecin çalışma dizinini kullanır ve
-nokta ile başlayan adları hariç tutar. `glob_with_hidden`, çağıranın
-bunları dahil etmesine olanak tanır. `glob_files` normal dosyaları,
-`glob_dirs` ise dizinleri seçer. Bir bağlantı, hedefinin türüyle eşleşebilir.
-Gezinme gerçek dizinlere girer ve atalara giden bağlantılar da dahil olmak
-üzere bağlantılar üzerinden inişi atlar. Geçersiz bir örüntü
-`ShellError.SpawnFailed` döndürür.
-
-`*` tek bir yol bileşeni içinde kalır. Sonda yer alan `**`, ayırıcılar
-dahil kalan yolun tamamını tüketebilir. `**/file` içinde önek, sıfır
-veya daha fazla tam dizin bileşeniyle eşleşir. Örüntü `file` ve `src/file`
-ile eşleşir ve `profile` adını hariç tutar. `?` joker karakteri tek bir
-baytla eşleşir.
-
-## 3. Etiketli değişmez kabuk yürütümü {#3-tagged-literal-shell-dispatch}
+### `ShellCommand` ve `sh#"..."` etiketli sabitleri (`core.shell.command`) {#shellcommand-and-sh-tagged-literals-core-shell-command}
 
 ```verum
 let passwd = sh#"awk -F: '{print $1}' /etc/passwd".run_check().await?;
@@ -115,15 +104,44 @@ let count_str = f"{users.len()}";
 let summary = sh#"echo ${count_str} users".run_check().await?;
 ```
 
-`sh#"..."`, hemen çalıştırmadan bir `ShellCommand` değeri oluşturur;
-yürütmek için `.run().await` veya `.run_check().await?` çağırın. Her
-`${expr}` aradeğerlemesi (interpolation), gömülü değerlerin tek ve
-güvenli kabuk belirteçleri olarak kalması için `Escaper` / `ShellEscape`
-aracılığıyla otomatik olarak kaçışlanır. Güvenilen kabuk sözdizimini
-bilinçli olarak eklerken yalnızca bir `unsafe` bloğu içinde
-`$unsafe{expr}` kullanın.
+`sh#"..."`, hemen çalıştırmadan değer-anlambilimli bir `ShellCommand` oluşturur. Her `${expr}` aradeğerlemesi `ShellEscape` üzerinden otomatik olarak kaçışlanır; böylece aradeğerlenen veri tek ve güvenli bir kabuk belirteci hâline gelir. Ham alıntılanmamış ekleme yalnızca bir `unsafe` bloğu içinde `$unsafe{expr}` gerektirir.
 
-## 4. Tür güvenli ardışık düzenler ve dönüştürücüler {#4-typed-pipelines-transducers}
+| `ShellCommand` yöntemi | İmza | Davranış |
+| --- | --- | --- |
+| `new` | `fn(text: Text) -> ShellCommand` | Önceden kaçışlanmış komut metnini sarmalar |
+| `as_text` | `fn(&self) -> &Text` | Tanılama için yakalanan komut metnini ödünç alır |
+| `run` | `async fn(&self) -> ShellResult` | `sh` aracılığıyla yürütür |
+| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | `sh_check` aracılığıyla yürütür |
+| `run_with_cancel` | `async fn(&self, token: &CancellationToken, grace: Duration) -> Result<ShellResult, ShellError>` | `sh_with_cancel` aracılığıyla yürütür |
+| `run_with_timeout` | `async fn(&self, after: Duration) -> Result<ShellResult, ShellError>` | `after` sonrasında 5 sn ek süreyle iptal eder |
+| `stream_lines` | `async fn*(&self) -> Result<Text, ShellError>` | Stdout satırları üreten eşzamansız üreteç |
+| `stream_lines_bounded` | `async fn(&self, config: StreamConfig) -> Result<LineStream, ShellError>` | Geri basınç duyarlı `LineStream` |
+| `pipe_to` | `fn(self, other: ShellCommand) -> ShellCommand` | Tek kabuk çağrısında `self \| other` olarak birleştirir |
+| `merge_stderr` | `fn(self) -> ShellCommand` | `2>&1` ekler |
+| `redirect_stdout` | `fn(self, path: Text) -> ShellCommand` | `> path` ekler (çağıran `path` değerini kaçışlamalıdır) |
+
+### `Executor` ve yeniden denemeler (`core.shell.executor`) {#executor-and-retries-core-shell-executor}
+
+`Executor` değişmez bir oluşturucudur (`new`, `with_timeout`, `with_retry`, `with_cancel`, `with_grace`, `sh`, `run`, `run_idempotent`). Yeniden deneme ilkesi olmadan `Executor.sh` ve `Executor.run` sıfır olmayan çıkışlar dahil tamamlanan alt sürecin durumunu döndürür. `with_retry(policy)` ile sıfır olmayan çıkışlar `ShellError.NonZeroExit` olarak dönüştürülür ve deneme hakkı kaldığı sürece `policy.retry_on` işlevine iletilir (`max_attempts` ilk denemeyi içerir).
+
+`ShellRetryPolicy` kurucuları: `simple(max)` (üstel tam titreşimli 1 sn–30 sn, `PermissionDenied` dışındaki her şeyi yeniden dener), `on_exit_codes(max, codes)` (500 ms–15 sn titreşim) ve `custom(max, backoff, retry_on)`.
+
+`with_timeout(duration)` denemeler ve geri çekilme gecikmeleri boyunca tek bir toplam son süre uygular; `with_cancel(token)` dış iptali son süreyle birleştirir. İkisi de yeniden deneme uyumasını kesebilir ve etkin bir alt süreci `ShellError.Cancelled` ile sonlandırabilir.
+
+## Kabuk kaçışlama (`core.shell.escape`) {#shell-escaping-core-shell-escape}
+
+`core.shell.escape`, dört kabuk lehçesi boyunca kabuk enjeksiyonunu önler:
+
+| Tür / İşlev | Yüzey | Görev |
+| --- | --- | --- |
+| `ShellFlavour` | `Posix`, `Fish`, `Cmd`, `PowerShell`; `default_flavour()` (Linux/macOS'ta `Posix`, Windows'ta `Cmd`) | Hedef kabuk alıntılama kurallarını seçer |
+| `ShellEscape` | `fn shell_quote(&self, flavour: ShellFlavour) -> Text` yöntemli protokol. Yerleşik uygulamalar: `Text`, `Int`, `Bool`, `&T`, `List<T>` (boşlukla birleştirilmiş), `Maybe<T>` (`None` için `""`), `ShellRaw`. | `sh#"..."` içinde `${expr}` için gereken kısıt |
+| `ShellRaw` | `ShellRaw.new(s: Text)` (`@unsafe_required`) | `$unsafe{...}` arkasındaki birebir alıntısız vazgeçme türü |
+| `Escaper` | `quote_for(&s, flavour)`, `posix(&s)`, `posix_safe_unquoted(&s)`, `single_quote(&s)`, `fish(&s)`, `powershell(&s)`, `cmd_exe(&s)` | Lehçe başına tek geçişli saf alıntılama |
+| `shell_join` / `shell_join_for` | `fn<T: ShellEscape>(&[T]) -> Text` / `(items, flavour)` | Alıntılanmış belirteçleri boşluklarla birleştirir |
+| `validate_sh` | `fn(s: &Text) -> Bool` | Dengeli tek/çift tırnakları ve sondaki ters eğik çizgiyi denetler |
+
+## Tür güvenli ardışık düzenler ve dönüştürücüler (`core.shell.pipeline`, `core.shell.transducer`) {#typed-pipelines-and-transducers-core-shell-pipeline-core-shell-transducer}
 
 ```verum
 let pipe = pipeline()
@@ -135,20 +153,17 @@ let pipe = pipeline()
 let result = pipe.run().await?;
 ```
 
-`pipeline()`, komut aşamalarının kabuk borularıyla (`|`) birleştirildiği
-ve satır aşamalarının (`with_filter`, `with_map`, `with_take`,
-`with_drop`, `with_transducer`) yakalanan stdout üzerinde bildirilen
-sırada çalıştığı bir `Pipeline<Text, Text>` döndürür. Bir
-`core.base.iterator.Transducer<A, B>`, `B` üzerindeki bir indirgeyiciyi
-`A` üzerindeki bir indirgeyiciye dönüştürür. Her çağrı kendi biriktirici
-(accumulator) türünü seçer.
+`pipeline()`, `Command` aşamalarının kabuk borularıyla birleştirildiği ve satır aşamalarının (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) yakalanan stdout üzerinde bildirilen sırada çalıştığı bir `Pipeline<Text, Text>` döndürür.
 
-`core.shell.transducer.transduce_into(xs, transform, initial, sink)`
-listeyi girdi sırasıyla tüketir. Birim dönüşüm her öğeyi alıcıya (`sink`)
-iletir. `ReduceResult.Reduced(acc)` döndürmek bir sonraki öğeden önce
-durur. Boş bir liste alıcıyı çağırmadan başlangıç biriktiricisini döndürür.
+`core.shell.transducer`, `core.base.iterator.{Reducer, ReduceResult, Transducer, StatefulTransducer}` üzerinde kabuk odaklı fabrikalar sunar:
 
-Bir başlangıç tamsayısından öğeleri saymak için alıcı olarak `counter` geçin.
+| Kategori | Dışa aktarımlar |
+| --- | --- |
+| Durumsuz işleçler | `mapping(f)`, `filtering(pred)`, `flat_mapping(f)`, `tap(f)`, `identity()` |
+| Durumlu işleçler | `taking(n)`, `dropping(n)`, `taking_while(pred)`, `dropping_while(pred)`, `dedup_consecutive()` |
+| Bileşim | `compose(t1, t2)`, `compose3(t1, t2, t3)` |
+| Alıcılar (Sinks) | `list_appender()`, `counter(acc, item)`, `drain(acc, item)` |
+| Sürücüler | `transduce_list(xs, t)`, `transduce_into(xs, t, initial, sink)`, `transduce_stateful(xs, operation, &mut state, initial, sink)` |
 
 ```verum
 let inputs: List<Int> = [4, 8, 3];
@@ -156,273 +171,312 @@ let step: Reducer<Int, Int> = counter;
 let count = transduce_into(inputs, identity<Int>(), 70, step);  // 73
 ```
 
-`drain((), item)` öğeyi serbest bırakır ve `ReduceResult.Continue(())`
-döndürür. Eşzamanlı bir indirgeyici, girdi türü için eşzamanlı temizleme
-gerektirir.
+`transduce_into`, `xs` listesini sırayla tüketir ve bir aşama ya da alıcı `ReduceResult.Reduced(acc)` döndürdüğünde hemen durur. Durumlu katlamalar için `StatefulTransducer.new(initial_state, operation)` yapısını `let (mut state, operation) = stage.into_parts();` ile eşleştirin ve `operation` ile `&mut state` değerlerini `transduce_stateful` işlevine geçirin.
 
-Durumlu bir katlama (fold) için, işlemi ve çağıranın durumunu ayrı ayrı
-`transduce_stateful(inputs, operation, &mut state, initial, sink)` işlevine
-geçirin. İşlem, ilk öğeden önce alıcıyı ve değişebilir durumu bir kez alır.
-Döndürülen indirgeyici öğeleri sırayla işler ve `Reduced` üzerinde durur.
-`StatefulTransducer.new(initial_state, operation)` bunları saklama için
-eşler. Her ikisini de değer olarak geri almak ve katlama sonrasında durumu
-incelemek için `let (mut state, operation) = stage.into_parts();` kullanın.
-Biriktirici bir referans tutuyorsa, sonuç kullanımda olduğu sürece
-referans verilen değer canlı kalmalıdır.
+## Tür güvenli komut DSL'leri (`git`, `docker`, `kubectl`) {#typed-command-dsls-git-docker-kubectl}
 
-## 5. Tür güvenli komut DSL'leri — `GitCmd`, `DockerCmd` {#5-typed-command-dsls-gitcmd-dockercmd}
+Üç DSL'nin tamamı komutları doğrulanmış iyileştirme atomlarına (`parse(Text) -> Result<T, ShellError>`), bir `.render() -> Text` / `.render_for(ShellFlavour) -> Text` alıntılama oluşturucusuna ve `sh_check` üzerinden işleyip dağıtan birinci sınıf eşzamansız bir yürütücüye (`git`, `docker`, `kubectl`) sahip cebirsel toplam türleri olarak modeller.
 
-`GitCmd` ve `DockerCmd`, akıcı oluşturucular değil, kayıt varyantlarına
-sahip TOPLAM TÜRLERDİR: alt komutu adlandırır ve alanlarını doldurursunuz.
-Ayrıca yürütme yapmazlar — `render()` alıntılanmış komut metnini üretir
-ve `sh` bunu çalıştırır. İki türde de `.run()` yoktur ve
-`GitCmd.log()` / `DockerCmd.build(..)` oluşturucusu bulunmaz.
+### `core.shell.dsl.git` {#core-shell-dsl-git}
+
+- **Doğrulanmış atomlar ve numaralandırmalar:** `GitUrl.parse`, `GitRefspec.parse`, `GitBranch.parse`, `ForceMode` (`Force`, `ForceWithLease`), `GitLogFormat` (`Oneline`, `Short`, `Medium`, `Full`, `Custom(Text)`).
+- **`GitCmd` varyantları:** `Clone`, `Commit`, `Log`, `Push`, `Pull`, `Checkout`, `Status`, `Add`, `Diff`.
+- **Yürütücü:** `public async fn git(cmd: GitCmd) -> Result<ShellResult, ShellError>`.
 
 ```verum
-mount core.shell.{GitCmd, GitLogFormat, DockerCmd, DockerImage, sh};
+mount core.shell.{GitCmd, GitLogFormat, git};
 
-let cmd = GitCmd.Log {
-    format:    GitLogFormat.Oneline,   // Oneline | Short | Medium | Full | Custom(Text)
-    max_count: Maybe.None,
+let log = git(GitCmd.Log {
+    format:    GitLogFormat.Oneline,
+    max_count: Maybe.Some(20),
     author:    Maybe.Some("alice"),
     since:     Maybe.Some("1 week ago"),
     until:     Maybe.None,
     path:      Maybe.None,
-};
-let log = sh(&cmd.render()).await.ok()?;
+}).await?.ok()?;
+```
 
-let build = DockerCmd.Build {
+### `core.shell.dsl.docker` {#core-shell-dsl-docker}
+
+- **Doğrulanmış atomlar ve yardımcılar:** `DockerImage.parse`, `DockerTag.parse`, `PortMapping.tcp(host, container)` / `udp(...)`, `VolumeMount.rw(host, container)` / `ro(...)`.
+- **`DockerCmd` varyantları:** `Build`, `Run`, `Push`, `Pull`, `Stop`, `Logs`.
+- **Yürütücü:** `public async fn docker(cmd: DockerCmd) -> Result<ShellResult, ShellError>`.
+
+```verum
+mount core.shell.{DockerCmd, DockerImage, docker};
+mount core.io.path.PathBuf;
+
+let img = docker(DockerCmd.Build {
     context:    PathBuf.from("."),
     tag:        DockerImage.parse("myapp:latest")?,
     file:       Maybe.Some(PathBuf.from("./Dockerfile")),
     target:     Maybe.None,
     no_cache:   false,
-    build_args: [("VERSION", "1.2.3")],   // bir `.build_arg` adımı değil, bir ALAN
-};
-let img = sh(&build.render()).await.ok()?;
+    build_args: [("VERSION", "1.2.3")],
+}).await?.ok()?;
 ```
 
-DSL'nin değeri İŞLEME (RENDERING) aşamasındadır: her alan konağın
-alıntılama kurallarından geçer (`render_for(flav)` farklı bir
-`ShellFlavour` seçer); bu nedenle boşluk veya tırnak içeren bir dal adı
-ya da etiket kendi argümanının dışına taşamaz.
-Her varyant alanı türlendirilmiş bir bayrağa veya işlenene karşılık
-gelir; dolayısıyla yanlış yazılmış adlar derleme zamanı hatası olarak
-ortaya çıkar.
+### `core.shell.dsl.kubectl` {#core-shell-dsl-kubectl}
 
-## 6. CBGR yönetimli kaynaklar {#6-cbgr-managed-resources}
+`KubectlCmd<R: KubeResource>`, komutları `KubeResource` uygulayan bir işaretçi türüyle parametrelendirir:
 
-`ShellFd`, `TempFile`, `FileLock` ve `SharedFd` işletim sistemi
-tutamaçlarının sahipliğini üstlenir ve bunları `defer` zahmeti olmadan
-bırakılma anında otomatik olarak serbest bırakır (`close`, `unlink`,
-önerisel kilit açma).
+| İşaretçi türü | `resource_name()` | `supports_logs()` | `supports_exec()` |
+| --- | --- | --- | --- |
+| `Pod` | `"pods"` | `true` | `true` |
+| `Deployment` | `"deployments"` | `true` | `false` |
+| `K8sService` | `"services"` | `false` | `false` |
+| `ConfigMap` | `"configmaps"` | `false` | `false` |
+| `Secret` | `"secrets"` | `false` | `false` |
+| `Namespace` | `"namespaces"` | `false` | `false` |
+
+- **Doğrulanmış atomlar ve numaralandırmalar:** `KubeName.parse` (DNS-1123 etiketi, ≤ 63 karakter), `KubeNamespace.parse`, `KubeOutput` (`Wide`, `Json`, `Yaml`, `Name`, `Custom(Text)`).
+- **`KubectlCmd<R>` varyantları:** `Apply`, `Get`, `Describe`, `Delete`, `Logs`, `Exec`, `RolloutStatus`, `PortForward`. `supports_logs()` / `supports_exec()` değeri `false` olan bir kaynak işaretçisi için `Logs` veya `Exec` üzerinde `render` çağırmak panikler.
+- **Yürütücü:** `public async fn kubectl<R: KubeResource>(cmd: KubectlCmd<R>) -> Result<ShellResult, ShellError>`.
+
+```verum
+mount core.shell.{KubectlCmd, KubeNamespace, KubeOutput, Pod, kubectl};
+
+let pods = kubectl<Pod>(KubectlCmd.Get {
+    name:           Maybe.None,
+    namespace:      Maybe.Some(KubeNamespace.parse("prod")?),
+    output:         KubeOutput.Wide,
+    all_namespaces: false,
+}).await?.ok()?;
+```
+
+## Saf yerleşikler ve dosya sistemi araçları (`builtins`, `glob`, `watch`) {#pure-built-ins-and-filesystem-utilities-builtins-glob-watch}
+
+### Yerleşik dosya ve PATH işlemleri (`core.shell.builtins`) {#built-in-file-and-path-operations-core-shell-builtins}
+
+`core.io.fs` ve `core.base.env` üzerindeki saf Verum uygulamaları alt süreç başlatmaktan kaçınır ve tekdüze `Result<..., ShellError>` hataları üretir:
+
+| Grup | İşlevler |
+| --- | --- |
+| Kopyalama / taşıma / silme | `cp(from, to) -> Result<Int, ShellError>`, `mv(from, to)` (birimler arasında kopyala+sil geri dönüşüne geçer), `rm(path)`, `rm_rf(path)` (yol zaten yoksa başarılı olur) |
+| Dizinler | `mkdir(path)`, `mkdir_p(path)` |
+| Okuma / yazma | `cat(path) -> Result<Text, ShellError>`, `cat_bytes(path) -> Result<List<Byte>, ShellError>`, `write(path, &[Byte])`, `write_str(path, &Text)`, `append(path, &[Byte])` |
+| Sorgular ve PATH | `path_exists(path)`, `is_file(path)`, `is_dir(path)`, `which(&program) -> Maybe<PathBuf>` (Windows'ta `.exe`/`.cmd`/`.bat` denetler), `command_exists(&program)` |
+| Geçici yardımcılar | `temp_dir() -> PathBuf`, `temp_file() -> Result<TempFile, ShellError>` |
+
+### Dosya sistemi glob eşleştirme (`core.shell.glob`) {#filesystem-globbing-core-shell-glob}
+
+`glob_in(base, pattern, include_hidden)` açık bir temel dizin altında sözlük sırasına göre sıralanmış `PathBuf` değerleri döndürür. `glob`, `glob_files`, `glob_dirs` ve `glob_with_hidden` sürecin çalışma dizininden çalışır. `*` tek bir yol bileşeni içinde kalır, `**` ayırıcıları aşar, `?` ayırıcı olmayan bir baytla eşleşir ve `[abc]`/`[!abc]` karakter sınıflarıyla eşleşir. Gezinme gerçek dizinlere girer ve sembolik bağlantılar üzerinden inişi atlar; geçersiz örüntüler `ShellError.SpawnFailed` döndürür.
+
+### Yolları izleme (`core.shell.watch`) {#watching-paths-core-shell-watch}
+
+`watch(pattern)` geçerli dizini her 200 ms'de bir yoklar; `watch_with(pattern, interval, filter)` aralığı ve `WatchFilter` değerini yapılandırır (`default()`, 100 ms sıçrama önlemeyle başlangıç eşleşmelerini atlar; `with_initial`, `with_debounce`, `with_pattern`). `WatchEvent` dört varyanta sahiptir: `Created { path }`, `Modified { path, prev_mtime, new_mtime }`, `Deleted { path }`, `Renamed { path }` (tümü `.path()` sunar).
+
+İzleyicileri etkin bir `AsyncRuntime` içinde başlatın, olayları `handle.receiver.recv_fut().await` veya `handle.for_each(f).await` ile okuyun ve `handle.job.kill().await` ile durdurun. macOS'ta `watch_native(pattern)` `kqueue` kullanır (başlangıçta eşleşen yollara abone olur; `Modified`, `Maybe.None` zaman damgaları taşır). Linux'ta yerel inotify derlemesi şu anda başarısız olmaktadır; Windows'ta `watch_native` yoklamaya geri döner.
+
+## Saf metin araçları (`core.shell.text_utils`) {#pure-text-utilities-core-shell-textutils}
+
+`grep`, `sed`, `awk`, `sort`, `uniq` ve `wc` başlatmaya yönelik süreç içi, saf seçenekler:
+
+| İşlev / Tür | İmza | Davranış |
+| --- | --- | --- |
+| `grep` / `grep_i` / `grep_v` | `(&Text, &List<Text>) -> List<Text>` | Tam alt dizgi, büyük/küçük harfe duyarsız veya ters çevrilmiş satır süzgeci |
+| `grep_re` / `grep_capture` | `(&Regex, &List<Text>) -> List<Text>` | Düzenli ifade satır süzgeci / eşleşen satır başına ilk eşleşme çıkarma |
+| `sed_replace` / `sed_replace_re` | `(&Text, pattern/rx, &Text) -> Text` | Düz veya düzenli ifade değiştirme (`$1`, `$2` geri başvurularını destekler) |
+| `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | Satır başına düz değiştirme |
+| `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | Boşluk veya açık ayırıcı ile 0-tabanlı alan çıkarma (eksikse `""`) |
+| `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | Sözlüksel sıralama ve ardışık tekilleştirme |
+| `wc` / `Counts` | `(&Text) -> Counts { lines, words, bytes }` | Satır, sözcük ve bayt sayımı |
+| `column_format` | `(&List<List<Text>>) -> Text` | Otomatik genişlikli boşluk dolgulu tablo biçimlendirici |
+| `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | Ardışık düzen uyumlu dönüştürücü sarmalayıcıları |
+
+## CBGR yönetimli kaynaklar (`core.shell.resources`) {#cbgr-managed-resources-core-shell-resources}
+
+`ShellFd`, `TempFile` ve `FileLock`, bırakılma anında işletim sistemi tutamaçlarını otomatik olarak serbest bırakan `affine` türlerdir; `SharedFd` eşzamansız görevler arasında başvuru sayımlı paylaşım sağlar.
+
+| Tür | Anahtar API | Bırakma (drop) davranışı |
+| --- | --- | --- |
+| `ShellFd` | `from_file(File)`, `unsafe from_raw(Int)`, `as_raw()`, `close()`, `is_closed()` | Alttaki `File` tanımlayıcısını kapatır |
+| `TempFile` | `new()`, `new_in(&PathBuf)`, `path()`, `file()`, `persist() -> PathBuf` | Tutamacı kapatır ve kalıcı kılınmadıkça dosyanın bağlantısını keser |
+| `FileLock` | `lock_exclusive(&Path)`, `lock_shared(&Path)`, `try_lock_exclusive(&Path) -> Result<Maybe<FileLock>, ShellError>`, `release()`; `LockKind` (`Shared`, `Exclusive`) | Önerisel tüm-dosya kilidini serbest bırakır ve dosyayı kapatır |
+| `SharedFd` | `new(ShellFd)`, `clone()`, `as_raw()`, `is_unique()` | Son klon bırakıldığında tanımlayıcıyı kapatır |
 
 ```verum
 {
     let lock: FileLock = FileLock.lock_exclusive(&Path.from_str("/var/lock/myapp"))?;
-    // `lock` ömrü boyunca münhasır kilit tutulur
     do_critical_work();
-}  // kilit burada otomatik olarak serbest bırakılır
+}  // önerisel kilit burada otomatik olarak serbest bırakılır
 ```
 
-## 7. Kabuk izinleri {#7-shell-permissions}
+## Bağlam, izinler ve `MockLayer` (`context`, `permissions`) {#context-permissions-and-mocklayer-context-permissions}
 
-Bir `PermissionSet`, program başlatma, yolları okuma ve yazma, konaklarla
-iletişim kurma ve ortam değişkenlerine erişme için ayrı kurallar tutar.
-`PermissionSet.deny_all()` ile bir ilke oluşturun ve gereken her
-yetkinliği etkinleştirin. Her `with_*` yöntemi o yetkinliğin izin
-listesini değiştirir. Boş bir liste o yetkinlik için tüm istekleri
-reddeder.
+### `ShellContext` ve serbest yardımcılar (`core.shell.context`) {#shellcontext-and-free-helpers-core-shell-context}
+
+`ShellContext`; çalışma dizinini, eklemeli ortam geçersiz kılmalarını, kabuk lehçesini, kabuk ikilisini, `PermissionSet`, isteğe bağlı `MockLayer`, `verbose` ve `dry_run` değerlerini kapsüller:
+
+- **Kurucular:** `ShellContext.default()`, `ShellContext.for_tests()` (katı boş taklit + `PermissionSet.deny_all()`), `ShellContext.at(path)`, `ShellContext.mock(responses)`, `ShellContext.lenient_mock(responses)`.
+- **Zincirlenebilir oluşturucular:** `with_cwd`, `with_env`, `with_flavour`, `with_shell`, `with_permissions`, `with_verbose`, `with_dry_run`.
+- **Çözümleme yardımcıları:** `effective_cwd() -> Maybe<Text>`, `configure_command(&mut Command)`, `resolve_shell() -> Text`, `shell_command_flag() -> Text`.
+- **Serbest yardımcılar:** `cwd() -> Maybe<Text>`, `cd(path: &Text) -> ShellContext`, `set_env(key: &Text, value: &Text) -> ShellContext`.
+
+:::note{title="Mevcut ShellContext yürütme bağlantısı"}
+`core.shell.exec` şu anda bağlamını dahili olarak `ShellContext.default()` çağırarak çözümler ve `cd` / `set_env` / `cwd` de aynı şekilde `ShellContext.default()` üzerinden oluşturulur. Özel `provide ShellContext = ctx;` kapsamı henüz `sh()`, `sh_check()` veya `run()` çağrılarını yakalamaz.
+:::
+
+### Kabuk izinleri (`core.shell.permissions`) {#shell-permissions-core-shell-permissions}
+
+`PermissionSet`, `PermissionKind` toplam türü (`Run`, `FsRead`, `FsWrite`, `Net`, `Env`) yanında bağımsız isteğe bağlı izin listeleri (`run`, `fs_read`, `fs_write`, `net`, `env`) taşır. `PermissionSet.deny_all()` ile başlayıp `with_run`, `with_fs_read`, `with_fs_write`, `with_net` ve `with_env` aracılığıyla yetkinlikleri etkinleştirin veya `PermissionSet.unrestricted()` kullanın.
 
 ```verum
 mount core.shell.context.PermissionSet;
 
 fn main() {
     let policy = PermissionSet.deny_all().with_env(["REGION"]).with_run(["build"]);
-    assert(policy.check_env("REGION").is_ok());
-    assert(policy.check_env("MODE").is_err());
-    assert(policy.check_run("/tools/build").is_ok());
+    assert(policy.check_env(&"REGION").is_ok());
+    assert(policy.check_env(&"MODE").is_err());
+    assert(policy.check_run(&"/tools/build").is_ok());
 }
 ```
 
-İlkeyi `ShellContext.with_permissions` yöntemine geçin. Komut
-çalıştırıcısı programı başlatmadan önce denetler ve denetim başarısız
-olursa `ShellError.PermissionDenied` döndürür. Program kuralları tam bir
-komutu veya temel adını kabul eder. Ortam kuralları tam değişken adıyla
-eşleşir.
+- `check_run` tam bir program yoluyla veya temel adıyla eşleşir.
+- `check_fs_read` / `check_fs_write` sözcüksel olarak normalleştirilmiş mutlak yolları sabit dizinlerle (alt öğeleri kapsayarak) veya glob örüntüleriyle karşılaştırır.
+- `check_net(host, port)` tam konaklarla, joker etki alanlarıyla (`*.example.invalid:443`) ve IPv4/IPv6 CIDR'larıyla (`[::1]:22`) eşleşir; `0` kapısı yalnızca konak denetimi ister.
+- `check_env` tam değişken adlarıyla eşleşir.
+- `parse_frontmatter(source)`, `// !@permission(...)` yönergelerini bir `deny_all()` tabanı üzerine ayrıştırır (yönerge yoksa `unrestricted()` döndürür).
 
-Yol kuralları için `with_fs_read` ve `with_fs_write` kullanın. İki denetim,
-sözlüksel normalleştirmenin ardından mutlak bir yolu karşılaştırır. Sabit
-bir dizin kendi alt öğelerini kapsar. `/project/out/*.log` gibi glob
-örüntüleri eşleşen yolları seçer. Çağıran yolu kullandığında sembolik
-bağlantılar dosya sistemi tarafından çözümlenir.
+### `MockLayer` — test edilebilir kabuk betikleri {#8-mocklayer-testable-shell-scripts}
 
-Tam konaklar, joker etki alanları ve IPv4 veya IPv6 ağları için `with_net`
-kullanın. Bir kuralı kısıtlamak için örneğin `*.example.invalid:443` veya
-`[::1]:22` gibi bir bağlantı noktası ekleyin. Sıfır bağlantı noktası
-geçen bir çağıran yalnızca konak denetimi ister.
-
-`core.shell.permissions.parse_frontmatter`, tümünü reddeden bir ilkeyle
-başlayıp listelenen izinleri toplayarak `// !@permission(...)`
-yönergelerini okur. Yönergesi olmayan bir betik `PermissionSet.unrestricted()`
-alır. Katman 0 ve Katman 1 AOT genelinde CLI tarafından zorlanan betik
-izinleri için `// /// script` TOML `permissions = [...]` ön bilgisini ve
-`verum run --allow` / `--deny-all` bayraklarını kullanın (bkz.
-[Betik kipi](../getting-started/script-mode.md#frontmatter)).
-
-## 8. MockLayer — test edilebilir kabuk betikleri {#8-mocklayer-testable-shell-scripts}
-
-Taklit katmanı bir `MockResponse` listesinden oluşturulur ve statik bir
-oluşturucuyla bir `ShellContext` değerine verilir — zincirlenebilir bir
-`.mock(pattern, output)` oluşturucusu yoktur:
+`MockResponse.success(pattern, stdout)` ve `MockResponse.failure(pattern, stderr, code)` kullanarak bir `MockResponse` listesinden taklit bağlam oluşturun:
 
 ```verum
 mount core.shell.context.{ShellContext, MockResponse};
 
 let ctx = ShellContext.mock([
-    MockResponse.success("git status".into(),
-                         "On branch main\nnothing to commit\n".into()),
-    MockResponse.success("docker ps".into(), "".into()),
+    MockResponse.success("git status", "On branch main\nnothing to commit\n"),
+    MockResponse.success("docker ps", ""),
 ]);
 ```
 
-`MockResponse.success(pattern, stdout)` ve
-`MockResponse.failure(pattern, stderr, code)` iki oluşturucudur. Bir
-örüntü önce tam olarak, ardından alt dizeye göre eşleşir; `"*"` her şeyi
-yakalar. `ShellContext.lenient_mock([..])`, `strict_no_match` kapalı
-olacak şekilde aynı işi yapar; böylece eşleşmeyen bir komut hata
-fırlatmak yerine gerçek bir kabuğa düşer.
+`MockLayer.new(responses)` katıdır (`strict_no_match = true`, eşleşmeyen komutlarda `ShellError.SpawnFailed` yükseltir); `MockLayer.lenient(responses)` / `ShellContext.lenient_mock(...)` eşleşme olmadığında gerçek yürütmeye düşer. Eşleştirme önce tam komutu, sonra alt dizgi içermeyi, sonra `"*"` joker karakterini denetler; `recorded_calls()` dağıtılan komutların günlüğünü döndürür.
 
 :::caution{title="Henüz bağlam sistemine bağlanmadı"}
-`provide ShellContext = ctx;` henüz `sh()` / `sh_check()` işlevlerine
-ulaşmaz. İkisi de bağlamlarını DAHİLİ olarak `ShellContext.default()`
-çağırarak (`core/shell/exec.vr`) çözümler; bu nedenle sağlanan bir
-taklit bağlam oluşturulur ve ardından yok sayılır — komut yine de
-gerçekten başlatılır.
-
-`vcs/specs/L2-standard/shell/mock_context_integration.vr` kendi yorumunda
-aynı şeyi söyler ve tam da bu nedenle bir `typecheck-pass` belirtimidir:
-sunulmuş OLAN oluşturma yüzeyini sabitler ve henüz sunulmamış olan
-gönderimi iddia etmez.
-
-Bu bağlantı tamamlanana kadar, taklit katmanını açıkça geçirdiğiniz bir
-`ShellContext` üzerinden kullanın ve sonuçları `ShellResult` üzerinden
-okuyun — `.stdout()`, `.text()`, `.lines()`, `.code()`, `.success()`.
+`core.shell.exec` şu anda dahili olarak `ShellContext.default()` çözümlediğinden, `provide ShellContext = ctx;` henüz `sh()` veya `sh_check()` çağrılarını yakalamaz. Bağlam dağıtım bağlantısı tamamlanana dek testlerde `MockLayer.dispatch(&cmd)` çağrısını açıkça kurup çalıştırın ve sonuçları `ShellResult` erişimcileri üzerinden inceleyin.
 :::
 
-## 9. Arka plan işleri {#9-background-jobs}
+## Arka plan işleri ve akış (`jobs`, `stream`) {#background-jobs-and-streaming-jobs-stream}
 
-Çalışan bir eşzamansız görev içinde `background(command)` veya
-`background_with_grace(command, grace)` çağırın. İş, komut metninin
-sahipliğini alır ve hemen bir `JobHandle` döndürür. Gönderilen komutu
-incelemek için `command()`, durumunu denetlemek için `is_finished()`
-kullanın.
+### Arka plan işleri (`core.shell.jobs`) {#background-jobs-core-shell-jobs}
+
+Bir `JobHandle` (`command()`, `is_finished()`, `wait() -> JobWait`, `kill() -> JobWait`) elde etmek için etkin bir eşzamansız görev içinde `background(command)` veya `background_with_grace(command, grace)` çağırın. Hem `wait()` hem de `kill()` tutamacı tüketir; `JobWait` beklenilmesi `Result<ShellResult, ShellError>` döndürür.
+
+| Düzenleyici | İmza | Anlambilim |
+| --- | --- | --- |
+| `wait_all` | `async fn(List<JobHandle>) -> List<Result<ShellResult, ShellError>>` | Tüm tutamaçları girdi sırasıyla bekler |
+| `parallel` | `async fn(List<Text>) -> List<Result<ShellResult, ShellError>>` | Tüm komutları eşzamanlı çalıştırır; hatalar kardeşleri iptal etmez |
+| `parallel_bounded` | `async fn(List<Text>, max_in_flight: Int) -> List<Result<ShellResult, ShellError>>` | `max_in_flight > 0` olduğunda eşzamanlı komut sayısını sınırlar |
+| `fail_fast` | `async fn(List<Text>) -> Result<List<ShellResult>, ShellError>` | İlk hatada veya sıfır olmayan çıkışta eşleri iptal eder; ilk hatayı döndürmeden önce temizliği bekler |
+| `fanout` | `async fn(List<Text>, NurseryErrorBehavior) -> Result<List<Result<ShellResult, ShellError>>, ShellError>` | Yapılandırılmış kreş yürütümü; sıfır olmayan çıkışlar öğe başına `NonZeroExit` olarak eşlenir |
+
+### Sınırlı satır akışı (`core.shell.stream`) {#bounded-line-streaming-core-shell-stream}
+
+`stream_lines_bounded(&command, config).await`, bir `LineStream` (`receiver: Receiver<Result<Text, ShellError>>`, `job: JobHandle`, `collect()` ve `for_each(f)` yöntemleri) döndürür. `StreamConfig.default()`, `buffer = 256`, `on_overflow = OverflowPolicy.Block`, `read_chunk = 8192`, `max_memory = 16 MiB` ayarlar; `StreamConfig.lossy(cap)` (`DropOldest`) ve `StreamConfig.sampled(cap, interval)` (`Sample(interval)`) ön ayarları ile `OverflowPolicy.DropNewest` ve `OverflowPolicy.Coalesce(fn(Text, Text) -> Text)` geri basıncı denetler. `stream_lines(&command)` bunu `max_memory = 0` ile eşzamansız bir üreteç olarak sarmalar.
+
+## Etkileşimli istemler, ilerleme ve sinyaller (`interactive`, `progress`, `signal`) {#interactive-prompts-progress-and-signals-interactive-progress-signal}
+
+### Etkileşimli istemler (`core.shell.interactive`) {#interactive-prompts-core-shell-interactive}
+
+| İşlev | İmza | Davranış |
+| --- | --- | --- |
+| `input` / `input_opt` | `(&Text) -> Text` / `(&Text) -> Maybe<Text>` | İstem gösterir ve bir satır okur (`input_opt` EOF'ta `Maybe.None` döndürür) |
+| `input_default` | `(&Text, &Text) -> Text` | Boş girdide `default` döndürür |
+| `input_required` | `(&Text) -> Text` | Boş olmayan girdi gelene kadar yeniden ister |
+| `input_validated<T>` | `(&Text, fn(Text) -> Result<T, Text>) -> T` | Doğrulayıcı `Result.Ok` döndürene kadar `× <msg>` yazdırarak yeniden ister |
+| `password` | `(&Text) -> Text` | Bir parola satırı okur (platform yankı-devre-dışı-bırakma ara katmanları şu anda boş işlemdir; dolayısıyla uçbirim yankı yerleşik işlevleri bağlanana kadar girdi yankılanmaya devam eder) |
+| `confirm` / `confirm_default_yes` | `(&Text) -> Bool` | `[y/N]` (varsayılan `false`) veya `[Y/n]` (varsayılan `true`) |
+| `select<T: Clone>` / `multi_select` | `(&Text, &[(Text, T)]) -> T` / `(&Text, &[Text]) -> List<Int>` | Numaralı menü seçimi (1 tabanlı görünüm; `multi_select` 0 tabanlı dizinler döndürür) |
+
+### İlerleme çubukları ve döndürücüler (`core.shell.progress`) {#progress-bars-and-spinners-core-shell-progress}
+
+- `Progress` (`@must_consume`, `Drop` uygular): `Progress.new(label, total)`, `.with_style(ProgressStyle)` (`Bar`, `Bar2`, `Counter`, `Percent`), `.advance()`, `.set(current)`, `.done(message)`. Satır başı karakteriyle geçen süreyi ve tahmini kalan süreyi (ETA) çizer.
+- `Spinner` (`@must_consume`, `Drop` uygular): `Spinner.start(label)` geçerli çalışma zamanında `SpinnerFrames.dots()` kullanarak eşzamansız bir animasyon başlatır; `.stop(message) -> SpinnerStop` görevi iptal eden, satırı temizleyen ve son iletiyi yazdıran bir `Future` döndürür.
+
+### Sinyal tuzakları (`core.shell.signal`) {#signal-traps-core-shell-signal}
+
+| Öğe | İmza | Davranış |
+| --- | --- | --- |
+| `trap` | `fn(sig: Signal, handler: fn()) -> Result<(), SignalError>` | Ortamdan bağımsız bir süreç sinyal işleyicisi kurar |
+| `on_interrupt` / `on_terminate` | `fn(handler: fn()) -> Result<(), SignalError>` | `Signal.Int` / `Signal.Term` için işleyici kurar |
+| `cleanup_on_exit` | `fn(handler: fn()) -> Result<(), SignalError>` | `handler` işleyicisini `Int`, `Term` ve `Hup` üzerine kaydeder |
+| `with_trap<T>` / `with_interrupt_trap<T>` | `fn([sig,] handler: fn(), body: fn() -> T) -> T` | `SignalGuard` aracılığıyla RAII geri yüklemeli kapsamlı kurulum |
+| `with_signal_ignored<T>` | `fn(sig: Signal, body: fn() -> T) -> T` | `body` süresince `sig` sinyalini yoksayar, ardından önceki davranışı sıfırlar |
+| `SignalGuard` | `affine`, `@must_consume`; `install(sig, handler) -> Result<SignalGuard, SignalError>`, `release(self)` | `release()` veya `Drop` sırasında önceki işletim sistemi sinyal davranışını geri yükler |
+
+## İyileştirme türlendirilmiş betik yapılandırması (`core.shell.verify`) {#refinement-typed-script-configuration-core-shell-verify}
+
+`core.shell.verify`, geçersiz girdileri `ShellError.SpawnFailed` ile reddeden ayrıştırılmış yapılandırma atomları sağlar:
+
+| Tür | Doğrulama sözleşmesi | Erişimciler |
+| --- | --- | --- |
+| `NonEmpty<T>` | `new(head)` / `from_list(xs)` — en az bir eleman gerektirir | `len()`, `first()`, `into_list()` |
+| `BoundedText` | `parse(value, min, max)` — `min <= len <= max` denetler; `ShellEscape` uygular | `as_text()` |
+| `EnvName` | `parse(s)` — `^[A-Za-z_][A-Za-z0-9_]*$` ile eşleşir | `as_text()` |
+| `EnvValue` | `parse(s)` — gömülü NUL (`\0`) baytlarını reddeder | `as_text()` |
+| `SemVerRef` | `parse(s)` — anlamsal sürüm dizgisi | `as_text()` |
+| `PortNumber` | `parse(n)` — `1..=65535` aralığında tam sayı | `as_int()` |
+| `HostName` | `parse(s)` — RFC-1123 konak adı, ≤ 253 karakter | `as_text()` |
+| `S3Bucket` | `parse(s)` — 3–63 küçük harf/rakam/nokta/tire karakteri, `..` yok | `as_text()` |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout_sec)` — `KubeName`, `SemVerRef`, `KubeNamespace`, `.yaml`/`.yml` yolu ve `PortNumber` birleştirir | Kayıt alanları |
+
+## Betik yardımcıları (`core.shell.script`) {#script}
+
+`#!/usr/bin/env verum` tek başına kabuk betikleri için tek duraklı araçlar:
+
+| İşlev | İmza | Davranış |
+| --- | --- | --- |
+| `args` | `fn() -> List<Text>` | Kullanıcı tarafından sağlanan CLI argümanlarını (`argv[0]` hariç) döndürür |
+| `arg` | `fn(n: Int) -> Maybe<Text>` | `n`. kullanıcı argümanını döndürür (0 tabanlı) |
+| `args_count` | `fn() -> Int` | Kullanıcı argümanlarının sayısı |
+| `exit` / `exit_success` / `exit_failure` | `fn(code: Int) -> !` / `fn() -> !` | `code`, `0` veya `1` ile hemen çıkış yapar |
+| `die` | `fn(msg: &Text, code: Int) -> !` | `msg` iletisini stderr'e yazdırır ve `code` ile çıkar |
+| `bootstrap` | `fn(source: &Text) -> Result<ShellContext, ShellError>` | `// !@permission(...)` ön bilgisini bir `ShellContext` içine ayrıştırır |
+| `bootstrap_from_file` | `fn(path: &Path) -> Result<ShellContext, ShellError>` | `path` dosyasını okur ve `bootstrap` çağırır |
+| `script_main` | `async fn(body_outcome: Result<(), ShellError>) -> !` | `Result.Ok(())` durumunda `0` ile çıkar; `Result.Err` durumunda stderr'e `error: ...` yazdırıp `1` ile çıkar |
 
 ```verum
-mount core.shell.jobs.{JobWait, background_with_grace};
-mount core.time.duration.Duration;
+mount core.shell.script.{arg, die, script_main};
+mount core.shell.{sh_check, ShellError};
 
-fn start_background(command: Text, grace: Duration, cancel: Bool) -> JobWait {
-    let job = background_with_grace(command, grace);
-    if cancel { job.kill() } else { job.wait() }
+async fn run_task() -> Result<(), ShellError> {
+    let target = match arg(0) {
+        Maybe.Some(t) => t,
+        Maybe.None => die(&"usage: deploy.vr <environment>", 2),
+    };
+    let out = sh#"echo Deploying to ${target}".run_check().await?.ok()?;
+    print(f"{out.stdout()}");
+    Result.Ok(())
+}
+
+async fn main() {
+    script_main(run_task().await).await;
 }
 ```
 
-Hem `wait()` hem de `kill()` tutamacı tüketir ve bir `JobWait` geleceği
-(`future`) döndürür. `Result<ShellResult, ShellError>` almak için onu
-bekleyin (`await`). Normal bir çıkış, stdout ve stderr ile birlikte sıfır
-olmayan bir kod da dahil olmak üzere süreç çıkış kodunu korur. İptal,
-istendiğinde yürürlüğe girer. Çalışan bir süreç, çalışma zamanı
-sonlandırmayı zorlayıp onu toplamadan (reap) önce belirtilen ek süre
-(`grace`) boyunca sonlanmaya fırsat bulur.
+## Durum {#status}
 
-`parallel(commands).await` her komutun sonucunu girdi sırasıyla
-döndürür. `parallel_bounded(commands, limit).await`, sınır pozitif
-olduğunda en fazla `limit` komutu aynı anda çalışır durumda tutar. Her
-ikisi de tamamlanan her sürecin çıkış durumunu korur.
+| Alt modül | Durum | Uyumluluk paketi |
+| --- | --- | --- |
+| `core.shell.escape` | **kısmi** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape) (`ShellFlavour` ve `default_flavour` kapsanır; `Escaper` karakter-yineleme yöntemleri ayrı sınanır) |
+| `core.shell.result` | **yalnızca gerileme** | [core-tests/shell/result](https://github.com/verum-lang/verum/tree/main/core-tests/shell/result) |
+| `core.shell.builtins` | **doğrulanmamış** | [core-tests/shell/builtins](https://github.com/verum-lang/verum/tree/main/core-tests/shell/builtins) |
+| `core.shell.executor` | **doğrulanmamış** | [core-tests/shell/executor](https://github.com/verum-lang/verum/tree/main/core-tests/shell/executor) |
+| `core.shell.jobs` | **doğrulanmamış** | [core-tests/shell/jobs](https://github.com/verum-lang/verum/tree/main/core-tests/shell/jobs) |
+| `core.shell.stream` | **doğrulanmamış** | [core-tests/shell/stream](https://github.com/verum-lang/verum/tree/main/core-tests/shell/stream) |
+| `core.shell.text_utils` | **doğrulanmamış** | [core-tests/shell/text_utils](https://github.com/verum-lang/verum/tree/main/core-tests/shell/text_utils) |
+| `core.shell.dsl.git` | **doğrulanmamış** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
+| `core.shell.dsl.docker` | **doğrulanmamış** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
+| `core.shell.dsl.kubectl` | **doğrulanmamış** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
+| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `pipeline`, `progress`, `resources`, `script`, `signal`, `transducer`, `verify`, `watch` | **doğrulanmamış** | Henüz bağımsız paket dizini yok |
 
-`fail_fast(commands).await` başarılı sonuçları girdi sırasıyla döndürür.
-Daha önceki bir komut hâlâ çalışırken bir komut başarısız olursa, grup
-eşlerini iptal eder ve ilk gözlenen hatayı döndürmeden önce temizlenmelerini
-bekler. Sıfır olmayan bir çıkış, özgün durum ve stderr ile birlikte
-`ShellError.NonZeroExit` üretir.
+## Ayrıca bkz. {#see-also}
 
-`fanout(commands, NurseryErrorBehavior.WaitAll).await` komutları bir
-kreşte (nursery) çalıştırır ve girdi başına bir sonuç döndürür.
-Başarısızlıkla çıkan bir komut kendi konumunda bir
-`ShellError.NonZeroExit` katkısı yapar. Kreş kendi görev hatalarını dış
-`Result` aracılığıyla bildirir.
-
-## 10. Akış — sınırlı satır okuyucuları {#10-streaming-bounded-line-readers}
-
-Etkin bir `AsyncRuntime` içinden
-`core.shell.stream.stream_lines_bounded(&command, config).await` çağırın.
-Kabuk komutunu başlatır ve `Result<LineStream, ShellError>` döndürür.
-Alıcı, stdout satırlarını UTF-8 olarak üretir. Satır sonları kaldırılır ve
-son satır EOF ile bitebilir. Geçersiz UTF-8, komutu taşıyan bir
-`ShellError.SpawnFailed` üretir.
-
-`StreamConfig.default()` en fazla 256 satırı arabelleğe alır, tek seferde
-en fazla 8192 bayt okur ve satır sonları dahil toplam stdout'u 16 MiB ile
-sınırlar. Dolu bir arabellek üreticiyi bekletir. `StreamConfig.lossy(capacity)`
-dolduğunda en eski arabelleğe alınmış satırı atar.
-`StreamConfig.sampled(capacity, interval)` ilk satırı ve ardından her
-`interval` konumunda bir satırı tutar. Kapasite ve aralık pozitif
-olmalıdır.
-
-`stream.collect().await` bir `LineStream` akışını
-`Result<List<Text>, ShellError>` içine boşaltır. Komutun çıkış durumu için
-`stream.job.wait()` çağrısını bekleyin. `stream_lines(&command)`
-eşzamansız üreteci sınırlı ön getirme kullanır ve toplam bayt sınırına
-sahip değildir.
-
-### Yolları izleme {#watching-paths}
-
-`core.shell.watch.watch(pattern)` geçerli dizini her 200 ms'de bir yoklar.
-Aralığı değiştirmek veya bir `WatchFilter` yapılandırmak için
-`watch_with(pattern, interval, filter)` kullanın. Birincil glob ve tüm
-süzgeç örüntüleri izlenen dizine göreli yollarla eşleşir. Bir glob içinde
-bileşenler arasında `/` kullanın.
-
-`WatchFilter.default()` mevcut yolları atlar ve 100 ms'lik bir sıçrama
-önleme (debounce) penceresi kullanır. `with_initial(true)` mevcut
-eşleşmeleri `Created` olarak bildirir. `with_pattern(pattern)` eşleşmeleri
-daha da daraltır. `with_debounce(window)` net değişiklikleri pencere
-dolduğunda veya sonrasında gerçekleşen ilk taramada yayımlar. Bu taramadan
-önce geri alınan bir değişiklik olay üretmez. Sıfır pencere, değişiklikleri
-onları gözlemleyen taramada yayımlar. Yoklama, değişiklik zamanlarını bir
-saniye çözünürlükle karşılaştırır.
-
-İzleyiciyi etkin bir `AsyncRuntime` içinde başlatın. macOS'ta
-`watch_native(pattern)`, başlangıçta eşleşen yollara abone olmak için
-kqueue kullanır. Yerel bir yeniden adlandırma işletim sistemi tarafından
-bildirilen yolu taşır. Yerel değişiklikler her iki zaman damgası için de
-`Maybe.None` taşır. Yoklama değişiklikleri önceki ve geçerli Unix zaman
-damgalarıyla `Maybe.Some` taşır.
-
-`handle.receiver.recv_fut().await` ile bir olay okuyun.
-`handle.job.kill()` öğesini beklemek iptal ister ve işçi durduktan sonra
-`ShellError.Cancelled` döndürür. İşçi çıktığında olay alıcısı kapanır.
-Bir kayıt veya dosya sistemi hatasını gözlemlemek için
-`handle.job.wait()` öğesini bekleyin.
-
-Linux yerel arka ucu inotify'ı seçer ve şu anda derlenememektedir.
-Windows'ta `watch_native`, yerel Windows dizin arama tutamaçları ve dosya
-bilgisi sorgularıyla desteklenen `core.io.fs.read_dir` ve
-`core.io.fs.metadata` işlevlerini kullanan yoklama izleyicisine geri döner.
-
-## 11. Çapraz başvurular {#11-cross-references}
-
-- [Tarif Kitabı → CLI aracı](../cookbook/cli-tool.md) — `core.shell` ile
-  eksiksiz bir CLI uygulaması oluşturma.
-- [Tarif Kitabı → Kabuk betikleme](../cookbook/shell-scripting.md) —
-  `core.shell` tarifleri.
-- [Eğiticiler → CLI aracı](../tutorials/cli-tool.md) — rehberli
-  uygulama.
-- [Standart Kütüphane → io](./io.md) — dosya G/Ç temeli.
-- [Standart Kütüphane → context](./context.md) — `ShellContext` için
-  bağımlılık enjeksiyonu mekanizması.
-- [Dil → bağlam sistemi](../language/context-system.md) — altta yatan
-  dil yüzeyi.
-- [Mimari türler → Capability](../architecture-types/primitives/capability.md)
-  — `PermissionSet` türünün mimari karşılığı.
+- [Tarif Kitabı: kabuk betikleme](../cookbook/shell-scripting.md) — pratik `core.shell` tarifleri.
+- [Tarif Kitabı: CLI aracı oluşturma](../cookbook/cli-tool.md) — `core.cli` ve `core.shell` birleşimi.
+- [Betik kipi](../getting-started/script-mode.md) — tek başına betikler, shebang satırları ve CLI `--allow` korumalı alan çalıştırması.
+- [`core.cli`](./cli.md) — bildirimli CLI argüman ayrıştırma ve doğrulama.
+- [`core.script`](./script.md) — konak Verum programının içine Verum betikleri gömme.
+- [`core.io`](./io.md) — alttaki dosya ve süreç ilkelleri.
+- [`core.context`](./context.md) — `ShellContext` için bağımlılık enjeksiyonu alt katmanı.

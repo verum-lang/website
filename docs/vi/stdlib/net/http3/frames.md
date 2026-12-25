@@ -1,63 +1,53 @@
 ---
 sidebar_position: 2
 title: "Khung HTTP/3 (RFC 9114 §7)"
-description: "Bố cục đường truyền chính xác từng byte của mọi loại khung HTTP/3 trên các luồng yêu cầu, phản hồi và điều khiển."
+description: "Bố cục đường truyền của mọi loại khung HTTP/3, quy tắc hợp lệ trên luồng, các định danh SETTINGS, tiền tố luồng một chiều và ngữ nghĩa GOAWAY."
+status: unverified
+status_detail: "Bộ mã hóa/giải mã khung HTTP/3 và các hàm trợ giúp loại luồng đã được triển khai trong core.net.h3.{frame, settings}; core-tests/net/h3/frame hiện chưa được xác minh trong INVENTORY.md (các kiểm tra DATA, GOAWAY và tiền tố luồng điều khiển cơ bản chạy trong core-tests/net/h3)."
 locale: "vi"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "144379506a04d945"
+canonicalSha256: "b0eef6387c63ed4d"
 slug: "/vi/docs/stdlib/net/http3/frames"
 ---
 
 # Khung HTTP/3 — RFC 9114 §7 {#http-3-frames-rfc-9114-7}
 
-Mọi khung HTTP/3 đều có dạng chung:
+Mọi khung HTTP/3 đều dùng chung định dạng đường truyền RFC 9114 §7.1:
 
-```
+```text
 HTTP/3 Frame Format {
-    Type (i),              ← varint của QUIC
-    Length (i),            ← varint của QUIC: số byte của tải trọng
+    Type (i),              // số nguyên độ dài biến đổi QUIC
+    Length (i),            // số nguyên độ dài biến đổi QUIC: độ dài byte của phần tải
     Frame Payload (..),
 }
 ```
 
-Các khung được truyền tải trên:
+Các khung di chuyển trên ba loại luồng QUIC:
 
-- **Luồng điều khiển (Control stream)** — luồng một chiều với tiền tố kiểu luồng `0x00`
-  được mở một lần bởi mỗi bên; mang các khung `SETTINGS`, `CANCEL_PUSH`, `GOAWAY`, và
-  `MAX_PUSH_ID`.
-- **Luồng yêu cầu / phản hồi (Request / response streams)** — các luồng QUIC hai chiều do client khởi tạo
-  (mã luồng `4 × N`, lên tới `2⁶² − 4`); mang `DATA`, `HEADERS`, và
-  (server → client) `PUSH_PROMISE`.
-- **Luồng đẩy (Push stream)** — luồng một chiều do server khởi tạo với tiền tố kiểu luồng
-  `0x01` theo sau bởi varint `push_id`; mang `HEADERS` và `DATA`.
+- **Luồng điều khiển (Control stream)** — luồng một chiều có tiền tố kiểu luồng `0x00`, được mở một lần bởi mỗi bên; mang `SETTINGS`, `CANCEL_PUSH`, `GOAWAY` và `MAX_PUSH_ID`.
+- **Luồng yêu cầu / phản hồi (Request / response streams)** — các luồng hai chiều do máy khách khởi tạo (ID `4 * N`); mang `DATA`, `HEADERS` và (từ máy chủ tới máy khách) `PUSH_PROMISE`.
+- **Luồng đẩy (Push streams)** — các luồng một chiều do máy chủ khởi tạo có tiền tố kiểu luồng `0x01` theo sau bởi `push_id`; mang `HEADERS` và `DATA`.
 
-Cả Type và Length đều là số nguyên độ dài biến đổi QUIC (RFC 9000 §16). Các loại khung
-không xác định trên luồng yêu cầu hoặc luồng điều khiển BẮT BUỘC phải được bỏ qua (RFC 9114 §7.2.8).
-Các loại khung GREASE `0x1F × N + 0x21` từ RFC 8701 dùng để kiểm chứng nguyên tắc này.
+Các loại khung chưa biết trên luồng yêu cầu hoặc điều khiển được bảo toàn dưới dạng `H3Frame.ReservedFrame` và bị bỏ qua theo RFC 9114 §7.2.8 (bao gồm các loại GREASE `0x1F * N + 0x21`).
 
 ## Danh mục khung {#frame-catalogue}
 
-| Type | Tên | Điều khiển | Yêu cầu | Ngữ nghĩa |
-|-----:|-----|:----------:|:-------:|-----------|
-| 0x00 | `DATA` | — | ✓ | Luồng byte phần thân |
-| 0x01 | `HEADERS` | — | ✓ | Phần trường (field section) đã mã hóa QPACK |
-| 0x03 | `CANCEL_PUSH` | ✓ | — | Từ chối một lần đẩy từ server (varint `push_id`) |
-| 0x04 | `SETTINGS` | ✓ | — | Danh sách tham số gồm các cặp varint `(id, value)` |
-| 0x05 | `PUSH_PROMISE` | — | ✓ | Thông báo đẩy từ server (`push_id` + headers) |
-| 0x07 | `GOAWAY` | ✓ | — | Tắt kết nối êm đẹp (`stream_id` hoặc `push_id`) |
-| 0x0D | `MAX_PUSH_ID` | ✓ | — | Nâng hạn mức đẩy (`max_push_id`) |
-| bất kỳ | `ReservedFrame` | cả hai | cả hai | Truyền thẳng qua; bỏ qua theo RFC 9114 §7.2.8 |
+| Loại | Tên | Điều khiển | Yêu cầu | Ngữ nghĩa |
+| ---: | --- | :---: | :---: | --- |
+| `0x00` | `DATA` | — | Có | Luồng byte phần thân |
+| `0x01` | `HEADERS` | — | Có | Phần trường đã mã hóa QPACK |
+| `0x03` | `CANCEL_PUSH` | Có | — | Từ chối một lần đẩy từ máy chủ (varint `push_id`) |
+| `0x04` | `SETTINGS` | Có | — | Danh sách tham số gồm các cặp varint `(id, value)` |
+| `0x05` | `PUSH_PROMISE` | — | Có | Thông báo đẩy từ máy chủ (`push_id` + headers) |
+| `0x07` | `GOAWAY` | Có | — | Tắt kết nối êm dịu (`stream_id` hoặc `push_id`) |
+| `0x0D` | `MAX_PUSH_ID` | Có | — | Nâng trần ID đẩy của máy chủ |
+| khác | `ReservedFrame` | Có | Có | Khung mở rộng hoặc GREASE bị bỏ qua (RFC 9114 §7.2.8) |
 
-Trong `core.net.h3.frame`, `encode_frame(&H3Frame, &mut List<Byte>)` và
-`decode_frame(&[Byte], Int) -> Result<(H3Frame, Int), H3FrameError>` tuần tự hóa
-và phân tích kiểu tổng `H3Frame` (`DataFrame`, `HeadersFrame`,
-`CancelPushFrame`, `SettingsFrame`, `PushPromiseFrame`, `GoawayFrame`,
-`MaxPushIdFrame`, `ReservedFrame`). Lỗi giải mã được trả về dưới dạng `H3FrameError`
-(`Truncated`, `VarintFailure`, hoặc `InvalidValue(Text)`).
+`core.net.h3.frame` cung cấp `encode_frame(&H3Frame, &mut List<Byte>)` và `decode_frame(&[Byte], Int) -> Result<(H3Frame, Int), H3FrameError>` trên `H3Frame` (`DataFrame`, `HeadersFrame`, `CancelPushFrame`, `SettingsFrame`, `PushPromiseFrame`, `GoawayFrame`, `MaxPushIdFrame`, `ReservedFrame`). Lỗi giải mã báo cáo `H3FrameError` (`Truncated`, `VarintFailure` hoặc `InvalidValue(Text)`).
 
-## Thân khung SETTINGS (§7.2.4) {#settings-frame-body-7-2-4}
+## Khung `SETTINGS` (`0x04`, §7.2.4) {#settings-frame-0x04-7-2-4}
 
-```
+```text
 SETTINGS Frame {
     Type (i) = 0x04,
     Length (i),
@@ -70,124 +60,68 @@ SETTINGS Frame {
 
 Các định danh đã đăng ký (`core.net.h3.frame` và `core.net.h3.settings`):
 
-| ID | Tên | Mặc định | RFC |
-|---:|-----|---------:|-----|
-| 0x01 | `QPACK_MAX_TABLE_CAPACITY` | 0 | RFC 9204 §5 |
-| 0x06 | `MAX_FIELD_SECTION_SIZE` | Không chỉ định | RFC 9114 §7.2.4.1 |
-| 0x07 | `QPACK_BLOCKED_STREAMS` | 0 | RFC 9204 §5 |
-| 0x08 | `ENABLE_CONNECT_PROTOCOL` | 0 (tắt) | RFC 9220 |
-| 0x33 | `H3_DATAGRAM` | 0 (tắt) | RFC 9297 |
+| ID | Hằng số | Mặc định | RFC |
+| ---: | --- | ---: | --- |
+| `0x01` | `SETTING_QPACK_MAX_TABLE_CAPACITY` | `0` | RFC 9204 §5 |
+| `0x06` | `SETTING_MAX_FIELD_SECTION_SIZE` | Không chỉ định | RFC 9114 §7.2.4.1 |
+| `0x07` | `SETTING_QPACK_BLOCKED_STREAMS` | `0` | RFC 9204 §5 |
+| `0x08` | `SETTING_ENABLE_CONNECT_PROTOCOL` | `0` (tắt) | RFC 9220 |
+| `0x33` | `SETTING_H3_DATAGRAM` | `0` (tắt) | RFC 9297 |
 
-`H3Settings.defaults()` lược bỏ định danh `0x06`. Để công bố một kích thước
-phần trường chưa nén tối đa hữu hạn, hãy gọi `with_field_section_limit(n)`.
-Giá trị 0 được mã hóa tường minh. Các giá trị lớn hơn `2⁶² − 1` (`QUIC_VARINT_MAX`) trả về
-`H3Error.SettingOutOfRange` vì chúng không thể nằm gọn trong một số nguyên độ dài biến đổi QUIC.
-`field_section_limit()` trả về `Maybe.None` khi đối tác bỏ qua
-thiết lập này và `Maybe.Some(n)` khi đối tác cung cấp một giá trị. Các định danh chưa biết
-được bảo toàn trong `H3Settings.extras`.
-Xem [RFC 9114 §4.2.2](https://www.rfc-editor.org/rfc/rfc9114#section-4.2.2).
+`H3Settings.defaults()` lược bỏ `0x06`. Gọi `with_field_section_limit(n)` để công bố giới hạn kích thước tiêu đề chưa nén hữu hạn (bao gồm `0`); các giá trị vượt quá `2⁶² − 1` trả về `H3Error.SettingOutOfRange`. `field_section_limit()` trả về `Maybe.None` khi bị lược bỏ và `Maybe.Some(n)` khi được cung cấp. Các định danh chưa biết được bảo toàn trong `H3Settings.extras`.
 
-Khung `SETTINGS` chính xác từng byte với `qpack_max_table_capacity=4`,
-`max_field_section_size=8`:
+Ví dụ khung `SETTINGS` với `qpack_max_table_capacity = 4` và `max_field_section_size = 8`:
 
-```
-[0x04]        ← kiểu SETTINGS
-[0x04]        ← độ dài = 4
-[0x01 0x04]   ← qpack_max_table_capacity = 4
-[0x06 0x08]   ← max_field_section_size = 8
+```text
+[0x04]        // loại SETTINGS
+[0x04]        // độ dài = 4 byte
+[0x01 0x04]   // qpack_max_table_capacity = 4
+[0x06 0x08]   // max_field_section_size = 8
 ```
 
-Xem [`frame_encode_kat`](#references) và
-[`settings_codepoints`](#references).
+## Tính hợp lệ trên luồng (§7.2) {#stream-legality-7-2}
 
-## Tính hợp lệ của khung (§7.2) {#frame-legality-7-2}
+| Khung | Luồng điều khiển | Luồng yêu cầu | Luồng đẩy |
+| --- | :---: | :---: | :---: |
+| `DATA` | Không | Có | Có |
+| `HEADERS` | Không | Có | Có |
+| `CANCEL_PUSH` | Có | Không | Không |
+| `SETTINGS` | Chỉ khung đầu tiên | Không | Không |
+| `PUSH_PROMISE` | Không | Có (máy chủ tới máy khách) | Không |
+| `GOAWAY` | Có | Không | Không |
+| `MAX_PUSH_ID` | Có | Không | Không |
+| `ReservedFrame` | Có | Có | Có |
 
-| Khung | Trên luồng điều khiển | Trên luồng yêu cầu | Trên luồng đẩy |
-|-------|:---:|:---:|:---:|
-| `DATA` | ✗ | ✓ | ✓ |
-| `HEADERS` | ✗ | ✓ | ✓ |
-| `CANCEL_PUSH` | ✓ | ✗ | ✗ |
-| `SETTINGS` | chỉ khung đầu tiên | ✗ | ✗ |
-| `PUSH_PROMISE` | ✗ | ✓ (server → client) | ✗ |
-| `GOAWAY` | ✓ | ✗ | ✗ |
-| `MAX_PUSH_ID` | ✓ | ✗ | ✗ |
-| `ReservedFrame` | ✓ | ✓ | ✓ |
+`H3Frame` phơi bày `is_control_stream_legal(&self) -> Bool` và `is_request_stream_legal(&self) -> Bool`. Khung đặt sai vị trí tạo ra `H3Error.UnexpectedFrame { on_stream_kind, frame_type }`, và khung `SETTINGS` trùng lặp tạo ra `H3Error.SettingsRepeat`; cả hai đều ánh xạ tới mã đường truyền `H3ErrorCode.H3_FRAME_UNEXPECTED` (`0x0105`).
 
-Kiểu `H3Frame` cung cấp hai phương thức vị từ:
+## Tiền tố luồng một chiều (§6.2) {#unidirectional-stream-prefixes-6-2}
 
-```verum
-implement H3Frame {
-    public fn is_control_stream_legal(&self) -> Bool;
-    public fn is_request_stream_legal(&self) -> Bool;
-}
-```
+Mỗi bên mở luồng điều khiển của mình bằng tiền tố varint `0x00` theo ngay sau bởi `SETTINGS`:
 
-Một khung bất hợp lệ trên sai loại luồng sẽ sinh ra
-`H3Error.UnexpectedFrame { on_stream_kind, frame_type }` (và một khung `SETTINGS`
-trùng lặp sinh ra `H3Error.SettingsRepeat`); cả hai đều ánh xạ tới mã ứng dụng trên đường truyền
-`H3ErrorCode.H3_FRAME_UNEXPECTED` (`0x0105`).
-
-## Thiết lập kết nối {#connection-establishment}
-
-Mỗi bên mở luồng điều khiển của mình bằng cách ghi tiền tố kiểu luồng (varint
-`0x00` cho luồng điều khiển), theo ngay sau đó là một khung `SETTINGS`:
-
-```
-[0x00]                                ← kiểu luồng điều khiển (varint)
-[0x04] [len] [settings entries...]    ← khung SETTINGS
+```text
+[0x00]                                // ControlStream
+[0x04] [len] [settings entries...]    // khung SETTINGS
 [các khung điều khiển tiếp theo...]
 ```
 
-Các loại luồng một chiều khác (`UniStreamType`, được mã hóa/giải mã bởi
-`encode_stream_type` và `decode_stream_type`):
+`UniStreamType` (`encode_stream_type` / `decode_stream_type` trong `core.net.h3.frame`) bao phủ:
 
-- **Luồng đẩy (Push stream)** — kiểu `0x01` (theo sau bởi varint `push_id`, do server khởi tạo)
-- **Luồng bộ mã hóa QPACK** — kiểu `0x02`
-- **Luồng bộ giải mã QPACK** — kiểu `0x03`
+- `0x00` — Luồng điều khiển (`STREAM_TYPE_CONTROL`)
+- `0x01` — Luồng đẩy (`STREAM_TYPE_PUSH`, theo sau bởi varint `push_id`)
+- `0x02` — Luồng bộ mã hóa QPACK
+- `0x03` — Luồng bộ giải mã QPACK
 
-Mỗi điểm cuối tự phát ra các luồng một chiều riêng cho điều khiển, bộ mã hóa và bộ giải mã.
-Xem [QPACK](./qpack).
+## `GOAWAY` (`0x07`) {#goaway-0x07}
 
-## Luồng đẩy từ server (Server push) {#server-push-flow}
+Tín hiệu tắt kết nối êm dịu trên luồng điều khiển mang theo một varint:
 
-Client cho phép đẩy bằng cách công bố `MAX_PUSH_ID`; server gửi một
-`PUSH_PROMISE` trên luồng yêu cầu tham chiếu tới một `push_id` tài nguyên được đẩy,
-sau đó mở một luồng đẩy một chiều mang các header và phần thân phản hồi.
+- **Từ máy chủ tới máy khách**: `stream_id` yêu cầu do máy khách khởi tạo cuối cùng mà máy chủ sẽ xử lý.
+- **Từ máy khách tới máy chủ**: `push_id` cuối cùng mà máy khách sẽ chấp nhận.
 
-Bố cục đường truyền của `PUSH_PROMISE`:
+Các luồng vượt quá ngưỡng đó bị từ chối với `H3ErrorCode.H3_REQUEST_CANCELLED` (`0x010C`).
 
-```
-[0x05]                          ← kiểu
-[length]                        ← varint: push_id_len + encoded_headers_len
-[push_id]                       ← varint
-[encoded_headers ...]           ← phần trường QPACK
-```
+## Xem thêm {#see-also}
 
-Điều khiển luồng:
-
-- `CANCEL_PUSH(push_id)` — một trong hai bên từ chối một lần đẩy đang chờ xử lý.
-- `MAX_PUSH_ID(id)` — client nâng hạn mức đẩy cho phép đối với server.
-
-Xem [server push](./server-push).
-
-## GOAWAY {#goaway}
-
-Tín hiệu tắt kết nối êm đẹp trên luồng điều khiển. Tải trọng là một
-varint duy nhất:
-
-- **Từ server:** `stream_id` yêu cầu do client khởi tạo cuối cùng mà server
-  sẽ xử lý.
-- **Từ client:** `push_id` cuối cùng mà client sẽ chấp nhận.
-
-Các luồng tiếp theo vượt quá định danh đó bị từ chối với mã
-`H3ErrorCode.H3_REQUEST_CANCELLED` (`0x010C`).
-
-## Tài liệu tham khảo {#references}
-
-- `core/net/h3/frame.vr`
-- `vcs/specs/L2-standard/net/h3/frame_encode_kat.vr`
-- `vcs/specs/L2-standard/net/h3/frame_roundtrip.vr`
-- `vcs/specs/L2-standard/net/h3/frame_type_codepoints.vr`
-- `vcs/specs/L2-standard/net/h3/settings_codepoints.vr`
-- `vcs/specs/L2-standard/net/h3/frame_qpack_typecheck.vr`
-- `vcs/specs/L2-standard/net/h3/h3_error_variants.vr`
+- [Tổng quan `core.net.h3`](/vi/docs/stdlib/net/http3/) — bản đồ mô-đun và trạng thái tuân thủ.
+- [QPACK](/vi/docs/stdlib/net/http3/qpack) — mã hóa phần trường bên trong `HEADERS` và `PUSH_PROMISE`.
+- [Đẩy từ máy chủ](/vi/docs/stdlib/net/http3/server-push) — `PUSH_PROMISE`, `MAX_PUSH_ID` và `CANCEL_PUSH`.

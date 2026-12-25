@@ -1,44 +1,140 @@
 ---
 sidebar_position: 27
 title: "스토리지 (storage)"
-description: "추상 객체 스토리지 서브시스템 — ObjectStore 프로토콜 및 구체 어댑터(현재 S3 호환 지원, 향후 GCS / Azure Blob / 로컬 파일시스템 지원 예정)."
+description: "백엔드에 비종속적인 객체 스토리지 서브시스템 — ObjectStore 프로토콜, 메타데이터 및 요청 옵션, StorageError 분류 체계, 그리고 S3 호환 SigV4 클라이언트."
 status: regression-only
 locale: "ko"
 canonicalId: "stdlib/storage"
-canonicalSha256: "df5a54e15d4a0047"
+canonicalSha256: "58b1b6b06650ed2f"
 slug: "/ko/docs/stdlib/storage"
 ---
 
-# `core.storage` — 추상 객체 스토리지 서브시스템 {#core-storage-abstract-object-storage-subsystem}
+# `core.storage` — 객체 스토리지 {#core-storage-object-storage}
 
-`core.storage`는 백엔드에 비종속적인 객체 스토리지 인터페이스(S3 스타일의 get / put / head / delete / list / presign)를 제공합니다. 소비자는 `ObjectStore` 프로토콜을 기준으로 프로그래밍하고 생성 시점에 구체 어댑터를 선택합니다.
+`core.storage`는 **Ring 5 (domain)**에서 단일 요청 `put`, `get`, `head`, `delete`, 연속 토큰 기반 페이지네이션 `list`, 버킷 준비 상태 확인 `head_bucket`, 그리고 로컬 시간 제한 `presign`을 아우르는 백엔드 비종속적 객체 스토리지 인터페이스를 제공합니다.
 
-`core.cache` 및 `core.search`와 동일한 구성 원칙을 따릅니다. 프로토콜 수준의 관심사(객체 메타데이터, 오류, 옵션)는 `types.vr`에 위치하며, 어댑터는 엔진별 코드(모든 S3 호환 백엔드인 AWS S3, MinIO, Cloudflare R2, Wasabi, Backblaze B2를 위한 `core.storage.s3`; 향후 GCS, Azure Blob, 로컬 파일시스템 어댑터 추가 예정)에 위임합니다.
+애플리케이션 코드는 `ObjectStore` 프로토콜에 맞춰 작성하고, 생성 시점에 구체 어댑터 — 현재 AWS S3, MinIO, Cloudflare R2, Wasabi, Backblaze B2 및 기타 S3 호환 게이트웨이를 지원하는 `core.storage.s3`의 `S3Client<C>` — 를 선택합니다.
 
-## 구성 {#layout}
+프로토콜 타입과 옵션 생성자는 루트(`mount core.storage.{ObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`)에서 마운트하고, S3 클라이언트/서명 프리미티브는 `core.storage.s3` 또는 `core.storage.s3.signing`에서 마운트하십시오.
 
-| 파일 | 내용 |
-|---|---|
-| `mod.vr` | 재내보내기(re-exports) |
-| `types.vr` | `ObjectStore` 프로토콜 + 메타데이터 / 오류 / 옵션 모델 |
-| `s3/` | S3 호환 어댑터 (AWS sigv4, MinIO, R2, Wasabi, B2) |
+## 빠른 시작 {#quick-start}
 
-## 객체 메타데이터 및 요청 옵션 {#object-metadata-and-request-options}
+```verum
+mount core.net.http.HttpClient;
+mount core.storage.{
+    GetOptions, ListOptions, ObjectStore, PutOptions, StorageError,
+    get_options_default, presign_options_get, put_options_default,
+};
+mount core.storage.s3.{AwsCredentials, S3Client, s3_client, s3_config};
 
-`ObjectMetadata.new(key, content_length, content_type, etag, last_modified, user_metadata)`는 `Result<ObjectMetadata, StorageError>`를 반환합니다. 백엔드는 0 이상의 바이트 수와 `Rfc3339Time` 수정 시각을 제공합니다. 호출자는 `content_length()`와 `last_modified()`로 이를 읽습니다. 다른 접근자로는 `key()`, `content_type()`, `etag()`, `user_metadata()`가 있습니다. ETag는 백엔드가 제공하는 불투명(opaque) 값으로 취급합니다.
+async fn upload_and_share<C: HttpClient>(http: C) -> Result<Text, StorageError> {
+    let creds = AwsCredentials.new("AKIAEXAMPLE", "secret-key");
+    let cfg = s3_config("https://minio.local:9000", "us-east-1", "artifacts", creds)
+        .with_path_style(true);
+    let store: S3Client<C> = s3_client(cfg, http);
 
-S3 목록 조회는 서비스로부터 크기와 수정 시각을 읽어옵니다. PUT, GET, HEAD는 현재 클라이언트 시계를 수정 시각으로 보고합니다. 범위 지정(ranged) GET은 응답 본문의 바이트 수를 보고합니다. HEAD는 서비스가 Content-Length를 생략할 때 0을 보고합니다.
+    // 1. 시작 시 버킷 도달 가능 여부와 자격 증명을 확인합니다.
+    store.head_bucket().await?;
 
-`UserMetadata`는 ASCII 대소문자를 구분하지 않는 이름 아래 텍스트 값을 저장합니다. `insert("Owner", "first")`와 `insert("OWNER", "second")`는 동일한 항목을 가리킵니다. 조회에는 `get(&name)`을, 읽기 전용 순회에는 `as_map()`을 사용합니다. S3 어댑터는 업로드 시 `x-amz-meta-` 접두사를 추가합니다.
+    // 2. 생성 전용 선행 조건 및 대소문자를 구분하지 않는 사용자 메타데이터와 함께 업로드합니다.
+    let mut put_opts: PutOptions = put_options_default();
+    put_opts.content_type = "text/plain";
+    put_opts.if_none_match = true;
+    put_opts.user_metadata.insert("Owner", "release-bot");
 
-| 요청 | 생성 및 제약 조건 |
-|---|---|
-| PUT | `put_options_default()`는 `application/octet-stream`을 선택합니다. `content_type`, `user_metadata`, 생성 전용 쓰기를 위한 `if_none_match`, 또는 조건부 덮어쓰기를 위한 `if_match_etag`를 설정합니다. |
-| GET | `get_options_default()`는 전체 객체를 요청합니다. `with_range(start, end_inclusive)`는 `0 <= start <= end_inclusive`를 허용하며 `Result`를 반환합니다. `byte_range()`로 범위를 읽고, ETag 조건을 위해 `if_none_match`를 설정합니다. |
-| LIST | `ListOptions.new(max_keys)`는 1부터 1000까지 허용합니다. 선택적 필드는 `prefix`, `delimiter`, `continuation_token`입니다. `max_keys()`로 제한 값을 다시 읽습니다. |
-| Presign | `PresignOptions.new(method, expires_seconds)`는 1초부터 604800초까지 허용합니다. 메서드는 `Get`, `Put`, `Head`, `Delete`입니다. `presign_options_get(seconds)`는 GET에 대해 동일한 검사된 결과를 반환합니다. 쿼리 오버라이드는 `extra_query`에 넣습니다. |
+    let payload: List<Byte> = "hello object store".as_bytes().to_list();
+    let meta = store.put(&"releases/v1/notes.txt", &payload, &put_opts).await?;
+    assert_eq(meta.content_length(), payload.len());
 
-`ListPage.objects`에는 객체 메타데이터가 담기며, `ListPage.common_prefixes`에는 구분자(delimiter)로 선택된 그룹이 담깁니다. 다음 호출 시 불투명한 `next_token`을 다시 전달합니다. `None`이면 목록 조회가 종료됩니다.
+    // 3. 범위 지정 다운로드 (양 끝 바이트 오프셋 포함).
+    let get_opts: GetOptions = get_options_default().with_range(0, 4)?;
+    let (_, slice) = store.get(&"releases/v1/notes.txt", &get_opts).await?;
+    assert_eq(slice.len(), 5);
+
+    // 4. 동기식 로컬 SigV4 사전 서명 GET URL (15분간 유효).
+    let presign_opts = presign_options_get(900)?;
+    store.presign(&"releases/v1/notes.txt", &presign_opts)
+}
+```
+
+## 모듈 구조 {#module-layout}
+
+| 모듈 | 내보내기 |
+| --- | --- |
+| `core.storage` | `ObjectStore`, `StorageError`, `ObjectMetadata`, `UserMetadata`, 옵션, `ListPage` 및 기본 생성자의 루트 재내보내기 |
+| `core.storage.types` | 프로토콜 정의, 메타데이터 캐리어, 검증된 옵션 빌더 및 `StorageError` |
+| `core.storage.s3` | `S3Config`, `S3Client`, `s3_config`, `s3_client`, `sign_request`, `sigv4_presign`, `AwsCredentials` 재내보내기 |
+| `core.storage.s3.client` | `S3Config`, `S3Client<C: HttpClient>`, `s3_config`, `s3_client` 및 `ObjectStore` 구현 |
+| `core.storage.s3.signing` | `SignedHeaders`, `sign_request`, `presign` 및 재내보내진 `AwsCredentials` (`core.security.aws_credentials`에서 가져옴) |
+
+## `ObjectStore` 프로토콜 {#objectstore-protocol}
+
+```verum
+public type ObjectStore is protocol {
+    async fn put(
+        &self,
+        key:     &Text,
+        data:    &List<Byte>,
+        options: &PutOptions,
+    ) -> Result<ObjectMetadata, StorageError>;
+
+    async fn get(
+        &self,
+        key:     &Text,
+        options: &GetOptions,
+    ) -> Result<(ObjectMetadata, List<Byte>), StorageError>;
+
+    async fn head(&self, key: &Text) -> Result<ObjectMetadata, StorageError>;
+
+    async fn delete(&self, key: &Text) -> Result<(), StorageError>;
+
+    async fn list(&self, options: &ListOptions) -> Result<ListPage, StorageError>;
+
+    fn presign(
+        &self,
+        key:     &Text,
+        options: &PresignOptions,
+    ) -> Result<Text, StorageError>;
+
+    async fn head_bucket(&self) -> Result<(), StorageError>;
+};
+```
+
+:::note{title="presign은 동기 함수입니다"}
+`ObjectStore`의 여섯 개 메서드는 네트워크 I/O를 수행하는 `async fn`이지만, `presign`은 **동기식** `fn`입니다. 네트워크 왕복 없이 SHA-256과 HMAC-SHA-256을 사용하여 로컬에서 시간 제한 서명 URL을 계산합니다.
+:::
+
+- `put`은 버퍼링된 `List<Byte>`를 단일 요청으로 업로드합니다.
+- `delete`는 멱등적이며 키가 존재하지 않아도 성공합니다.
+- `head_bucket`은 버킷 존재 여부와 자격 증명을 탐색합니다(시작 시 준비 상태 검사에 적합).
+
+## 메타데이터 및 요청 옵션 {#metadata-and-request-options}
+
+### `UserMetadata` 및 `ObjectMetadata` {#usermetadata-and-objectmetadata}
+
+`UserMetadata`는 `Eq`와 `Debug`(및 수동 `Clone`)를 파생하며 ASCII 소문자 조회로 메타데이터 키를 정규화합니다. `insert("Owner", "a")` 다음에 `insert("OWNER", "b")`를 호출하면 동일한 항목이 갱신됩니다.
+
+| 타입 / 메서드 | 시그니처 | 설명 |
+| --- | --- | --- |
+| `UserMetadata.new` | `fn new() -> UserMetadata` | 대소문자를 구분하지 않는 빈 메타데이터 맵을 생성합니다. |
+| `UserMetadata.insert` | `fn insert(&mut self, name: Text, value: Text)` | `name.to_ascii_lowercase()` 아래에 `value`를 저장합니다. |
+| `UserMetadata.get` | `fn get(&self, name: &Text) -> Maybe<Text>` | 대소문자를 구분하지 않고 조회합니다. |
+| `UserMetadata.as_map` | `fn as_map(&self) -> &Map<Text, Text>` | 정규화된 키-값 맵을 대여합니다. |
+| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Rfc3339Time, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | `content_length >= 0`을 검증합니다(음수 값은 `StorageError.Backend`로 거부). |
+| `ObjectMetadata` 접근자 | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> &Rfc3339Time`, `user_metadata() -> &UserMetadata` | 저장된 메타데이터 필드를 대여하거나 읽습니다(`@derive(Eq, Clone, Debug)`). `etag`는 불투명한 백엔드 토큰으로 취급하십시오. |
+
+### 옵션 타입 및 페이지네이션 {#option-types-and-pagination}
+
+| 타입 | 생성자 / 메서드 | 필드 및 제약 조건 |
+| --- | --- | --- |
+| `PutOptions` | `put_options_default()` | 공개 `content_type` (기본값 `"application/octet-stream"`), `user_metadata`, `if_none_match: Bool` (생성 전용 `If-None-Match: *`), `if_match_etag: Maybe<Text>` (낙관적 동시성 덮어쓰기). |
+| `GetOptions` | `get_options_default()`, `with_range(mut self, start: Int, end_inclusive: Int) -> Result<GetOptions, StorageError>`, `byte_range(&self) -> Maybe<(Int, Int)>` | 비공개 `range` (`0 <= start <= end_inclusive` 필요, 아니면 `InvalidOptions`); 공개 `if_none_match: Maybe<Text>`. |
+| `ListOptions` | `ListOptions.new(max_keys: Int) -> Result<ListOptions, StorageError>`, `max_keys(&self) -> Int` | 공개 `prefix: Maybe<Text>`, `delimiter: Maybe<Text>`, `continuation_token: Maybe<Text>`; 비공개 `max_keys: Int { >= 1, <= 1000 }` (범위 초과 시 `InvalidOptions` 반환). |
+| `ListPage` | *(레코드 리터럴)* | 공개 `objects: List<ObjectMetadata>`, `common_prefixes: List<Text>`, `next_token: Maybe<Text>` (목록 조회가 끝나면 `Maybe.None`). |
+| `PresignMethod` | `Get`, `Put`, `Head`, `Delete` | `@derive(Eq, Clone, Debug)`. |
+| `PresignOptions` | `PresignOptions.new(method: PresignMethod, expires_seconds: Int) -> Result<PresignOptions, StorageError>`, `presign_options_get(expires_seconds: Int)`, `expires_seconds(&self) -> Int` | 공개 `method: PresignMethod`, `extra_query: Map<Text, Text>`; 비공개 `expires_seconds: Int { >= 1, <= 604800 }` (1초 ~ 7일). |
+
+페이지네이션은 `previous.next_token`을 다음 `ListOptions`로 직접 전달합니다:
 
 ```verum
 mount core.storage.{ListOptions, ListPage, StorageError};
@@ -46,52 +142,76 @@ mount core.storage.{ListOptions, ListPage, StorageError};
 fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
     let mut options = ListOptions.new(1000)?;
     options.continuation_token = previous.next_token.clone();
-    Ok(options)
+    Result.Ok(options)
 }
 ```
 
-## 스토리지 오류 {#storage-errors}
+## 오류 분류 체계 {#error-taxonomy}
 
-`StorageError.InvalidOptions`는 잘못된 범위, 페이지 크기 또는 만료 시간이 거부된 이유를 담습니다. 어댑터에서 음수 객체 길이가 반환되면 `StorageError.Backend`가 생성됩니다. 그 밖의 사례로는 `NotFound`, `AccessDenied`, `Network`, `InvalidKey`, `TooLarge { size, limit }`, `Conflict`, `ChecksumMismatch { expected, computed }`가 있습니다. S3는 조건부 PUT에서 발생한 HTTP 409 및 412를 `Conflict`로 매핑합니다.
+`StorageError`는 `Display`와 `Debug`를 구현합니다(`PartialEq` 또는 `Eq`는 구현하지 않음):
 
-## ObjectStore 프로토콜 {#objectstore-protocol}
+| 배리언트 | 페이로드 | 의미 |
+| --- | --- | --- |
+| `NotFound` | `(Text)` | 객체 또는 버킷이 존재하지 않습니다 (`get`, `head`, `head_bucket`에서 S3 HTTP 404). |
+| `AccessDenied` | `(Text)` | 인가 또는 자격 증명 실패 (`put`, `head_bucket`에서 S3 HTTP 403). |
+| `Network` | `(Text)` | 전송 또는 `HttpClient` 실패. |
+| `InvalidKey` | `(Text)` | 키가 백엔드 명명 제약을 위반합니다. |
+| `InvalidOptions` | `(Text)` | 유효하지 않은 바이트 범위, `max_keys`, `expires_seconds`, 엔드포인트 URL 또는 버킷 이름. |
+| `TooLarge` | `{ public size: Int, public limit: Int }` | 페이로드가 백엔드 단일 요청 한도를 초과합니다. |
+| `Conflict` | `(Text)` | 선행 조건 실패 (조건부 `put`에서 S3 HTTP 409 또는 412). |
+| `ChecksumMismatch` | `{ public expected: Text, public computed: Text }` | 무결성 다이제스트 불일치. |
+| `Backend` | `(Text)` | 매핑되지 않은 HTTP 오류, 서명 실패, 음수 길이 또는 잘못된 형식의 XML 응답. |
 
-```verum
-public type ObjectStore is protocol {
-    async fn put(&self, key: &Text, data: &List<Byte>, options: &PutOptions)
-        -> Result<ObjectMetadata, StorageError>;
-    async fn get(&self, key: &Text, options: &GetOptions)
-        -> Result<(ObjectMetadata, List<Byte>), StorageError>;
-    async fn head(&self, key: &Text)
-        -> Result<ObjectMetadata, StorageError>;
-    async fn delete(&self, key: &Text)
-        -> Result<(), StorageError>;
-    async fn list(&self, options: &ListOptions)
-        -> Result<ListPage, StorageError>;
-    fn presign(&self, key: &Text, options: &PresignOptions)
-        -> Result<Text, StorageError>;
-    async fn head_bucket(&self)
-        -> Result<(), StorageError>;
-};
-```
+## S3 호환 어댑터 및 SigV4 (`core.storage.s3`) {#s3-compatible-adapter-and-sigv4-core-storage-s3}
 
-`put`은 단일 요청에서 `List<Byte>`를 버퍼링합니다. `delete`는 S3에서 멱등(idempotent)하게 동작합니다. `head_bucket`은 버킷 수준의 준비 상태 확인 요청을 보냅니다. `presign`은 SHA-256과 HMAC-SHA-256을 사용하여 시간 제한 URL을 로컬에서 계산합니다.
+### `S3Config`, `S3Client` 및 `AwsCredentials` {#s3config-s3client-and-awscredentials}
 
-`s3_config(endpoint, region, bucket, credentials)`와 `s3_client(config, http)`로 S3 클라이언트를 생성합니다. 기본값은 버킷을 호스트 이름에 넣습니다. 게이트웨이용으로 버킷을 경로에 넣으려면 `config.with_path_style(true)`를 사용합니다. 객체 키는 원시 텍스트입니다. 클라이언트는 UTF-8 바이트를 인코딩하고 슬래시를 유지하며, 결과 경로와 권한(authority)을 URL과 서명 모두에 사용합니다. 키의 리터럴 퍼센트 기호는 `%25`로 인코딩됩니다. 전송 설정은 전달된 `HttpClient`에 속합니다.
+| 항목 | 시그니처 | 설명 |
+| --- | --- | --- |
+| `AwsCredentials.new` | `fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials` | 장기 IAM 자격 증명 (`Debug`는 `"AwsCredentials([redacted])"` 출력). |
+| `AwsCredentials.with_session_token` | `fn with_session_token(mut self, t: Text) -> AwsCredentials` | STS / IRSA / IMDSv2 세션 토큰(`x-amz-security-token`) 첨부. |
+| `AwsCredentials.access_key_id` | `fn access_key_id(&self) -> &Text` | 액세스 키 ID 대여. |
+| `s3_config` | `fn s3_config(endpoint: Text, region: Text, bucket: Text, creds: AwsCredentials) -> S3Config` | 가상 호스트 주소 지정(`<bucket>.<authority>`)을 기본으로 하는 S3 구성 생성. |
+| `S3Config.with_path_style` | `fn with_path_style(mut self, enabled: Bool) -> S3Config` | MinIO 또는 S3 게이트웨이용 경로 스타일 주소 지정(`<endpoint>/<bucket>/<key>`) 활성화. |
+| `s3_client` | `fn s3_client<C: HttpClient>(config: S3Config, http: C) -> S3Client<C>` | `http` 기반의 `ObjectStore` 어댑터 생성. |
 
-사용자 지정 요청의 경우 `core.storage.s3.signing.sign_request`가 `SignedHeaders`를 반환합니다. 이를 검사하려면 `as_map()`을, 헤더에 첨부하려면 `apply_to(&mut headers)`를 사용합니다. 소문자 `host` 헤더와 `YYYYMMDDTHHMMSSZ` 형식의 UTC 타임스탬프를 제공하십시오. `AwsCredentials.new(id, secret)`은 자격 증명을 생성합니다. `with_session_token(token)`은 서명 입력에 STS 토큰을 추가합니다. 헤더 및 쿼리 서명은 공개된 S3 예제를 기준으로 검증되었습니다. [헤더 예제](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-header-based-auth.html) 및 [쿼리 예제](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sigv4-query-string-auth.html)를 참고하십시오.
+객체 키는 원시 텍스트로 전달됩니다. `S3Client`는 UTF-8 바이트를 한 번 퍼센트 인코딩하고, `/` 구분자를 보존하며, 리터럴 `%`를 `%25`로 인코딩하고, 나가는 요청 URL과 SigV4 서명 모두에 정확히 동일한 authority와 정규 경로를 적용합니다. 업로드 시 `UserMetadata` 항목은 `x-amz-meta-` 헤더 접두사와 함께 전송되며, `get` 및 `head` 시 `x-amz-meta-*` 응답 헤더는 접두사가 제거되어 `ObjectMetadata.user_metadata()`로 복원됩니다.
+
+### 저수준 AWS Signature V4 서명 (`core.storage.s3.signing`) {#low-level-aws-signature-v4-signing-core-storage-s3-signing}
+
+`ObjectStore` 외부에서 사용자 정의 AWS REST 요청을 처리하려면 SigV4 도우미를 직접 호출하십시오(AWS [헤더 인증](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-header-based-auth.html) 및 [쿼리 인증](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-query-string-auth.html) 테스트 벡터에 대해 검증됨):
+
+| 항목 | 시그니처 | 비고 |
+| --- | --- | --- |
+| `sign_request` | `fn sign_request(method: &Text, url_path: &Text, query_pairs: &List<(Text, Text)>, req_headers: &Map<Text, Text>, body: &List<Byte>, creds: &AwsCredentials, region: &Text, service: &Text, now_iso8601_basic: &Text) -> Result<SignedHeaders, Text>` | `req_headers`에 소문자 `"host"` 항목과 UTC `YYYYMMDDTHHMMSSZ` 타임스탬프가 필요합니다. `authorization`, `x-amz-date`, `x-amz-content-sha256` 및 선택적 `x-amz-security-token`을 생성합니다. |
+| `SignedHeaders.as_map` / `apply_to` | `fn as_map(&self) -> &Map<Text, Text>`, `fn apply_to(&self, target: &mut Map<Text, Text>)` | 나가는 헤더 맵에서 서명된 헤더를 검사하거나 병합합니다. |
+| `presign` *(core.storage.s3에서 `sigv4_presign`으로 재내보내기)* | `fn presign(method: &Text, url_path: &Text, base_query_pairs: &List<(Text, Text)>, host: &Text, creds: &AwsCredentials, region: &Text, service: &Text, now_iso8601_basic: &Text, expires_seconds: Int) -> Result<List<(Text, Text)>, Text>` | `1..=604800`초 동안 유효한 SigV4 쿼리 매개변수(`UNSIGNED-PAYLOAD`, 서명 `host`)를 계산합니다. |
+
+## 현재 제한 사항 {#current-limitations}
+
+- **단일 요청 `put`:** `S3Client.put`은 전체 `List<Byte>`를 단일 HTTP `PUT`으로 버퍼링합니다. 멀티파트 업로드는 구현되어 있지 않습니다.
+- **수정 타임스탬프:** `list`는 XML에서 서비스의 RFC 3339 `<LastModified>` 타임스탬프를 파싱합니다. `put`, `get`, `head`는 HTTP IMF-fixdate 헤더 파싱이 아직 연결되지 않아 현재 클라이언트 UTC 시계를 보고합니다.
+- **Content-Length 보고:** 범위 지정 `get`은 응답 본문 바이트 길이를 보고하며, `head`는 서버가 `Content-Length`를 생략할 때 `0`을 보고합니다.
 
 ## 상태 {#status}
 
 | 파일 | 상태 | 비고 |
-|---|---|---|
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — 공개 생성, 메타데이터 조회, 페이지네이션 및 잘못된 입력 검증. |
-| `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — 헤더 및 사전 서명(presigned) GET 벡터, 세션 서명된 바이너리 PUT 및 잘못된 서명 입력; 인벤토리 상태는 `unverified`. |
+| --- | --- | --- |
+| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — 검사된 생성, 대소문자 무시 메타데이터, 페이지네이션, `PresignMethod` 및 `StorageError` 포매팅. |
+| `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — SigV4 헤더, 사전 서명 GET, STS 세션 PUT 및 잘못된 입력 벡터. |
+| `s3/client.vr` | **unverified** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — S3 대상 주소 지정, 키 인코딩, 요청 서명 및 `ObjectStore` 어댑터 동작. |
 
-## 새 백엔드를 위한 어댑터 계약 {#adapter-contract-for-new-backends}
+## 새 백엔드용 어댑터 계약 {#adapter-contract-for-new-backends}
 
-1. `mod.vr`과 함께 `core/storage/<backend>/`를 추가합니다.
-2. `<Backend>Adapter`에 대해 `ObjectStore`를 구현합니다.
-3. 백엔드 네이티브 오류를 `StorageError` 배리언트로 매핑합니다. 매핑할 수 없는 경우에는 `StorageError.Backend(msg)`를 사용하며, 절대 조용히 무시하지 마십시오.
-4. `ListPage.next_token`을 통해 연속 토큰(continuation) 기반 페이지네이션을 노출합니다. `list()` 호출당 전체 백엔드 목록 조회 호출을 한 번 수행하며, 전체 키 집합을 서버 측에 버퍼링해서는 안 됩니다.
-5. 정상 응답과 서비스 오류를 모두 반환하는 백엔드 스텁을 대상으로 전체 프로토콜 표면을 검증하는 회귀 테스트를 `core-tests/storage/<backend>/` 아래에 추가합니다.
+1. 어댑터를 `core/storage/<backend>/` 아래에 `mod.vr`과 함께 배치하고 `ObjectStore`를 구현합니다.
+2. 네이티브 서비스 오류를 `StorageError` 배리언트로 매핑하고, 매핑할 수 없는 오류는 삼키지 말고 `StorageError.Backend(msg)`를 사용합니다.
+3. `ListPage.next_token`을 통한 연속 토큰 기반 페이지네이션을 유지합니다(`list()` 호출당 백엔드 목록 조회 1회 — 버킷 전체를 메모리에 버퍼링하지 마십시오).
+4. 백엔드 스텁을 대상으로 성공과 오류 응답을 모두 테스트하는 회귀 스위트를 `core-tests/storage/<backend>/` 아래에 추가합니다.
+
+## 함께 보기 {#see-also}
+
+- [`core.net`](/ko/docs/stdlib/net) — `HttpClient`, `Request`, `Response` 및 URL 퍼센트 인코딩.
+- [`core.security`](/ko/docs/stdlib/security) — `AwsCredentials` 및 암호화 프리미티브.
+- [`core.time`](/ko/docs/stdlib/time) — `Rfc3339Time` 파싱 및 ISO 8601 기본 포매팅.
+- [`core.cache`](/ko/docs/stdlib/cache) — 동일한 어댑터 규율을 공유하는 캐시 프로토콜.
+- [`core.search`](/ko/docs/stdlib/search) — 동일한 어댑터 규율을 공유하는 검색 프로토콜.

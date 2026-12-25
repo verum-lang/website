@@ -4,8 +4,10 @@ title: Rendering
 description: Celle, buffer, diff, output sincronizzato — come un frame diventa byte del terminale.
 locale: "it"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "e0f5436ee5c5fc28"
+canonicalSha256: "06ceef18858f04e0"
 slug: "/it/docs/stdlib/term/concepts/rendering"
+status: unverified
+status_detail: "Guida concettuale a core.term.render; core-tests/term/render/{diff, graphics, viewport} rimangono non verificati in INVENTORY.md."
 ---
 
 # Rendering {#rendering}

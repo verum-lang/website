@@ -2,13 +2,17 @@
 sidebar_position: 9
 title: "zk — bằng chứng không tiết lộ Halo2 + STARK"
 description: "Halo2 + KZG10 (kiểu Plonk trên BLS12-381) và STARK + FRI (an toàn hậu lượng tử, thiết lập minh bạch). Hai hệ thống bằng chứng không tiết lộ bổ trợ cho nhau cùng chia sẻ thiết kế DSL mạch."
+status: unverified
+status_detail: "Vòng 5 (domain). Bộ xử lý Halo2 + KZG10 và STARK + FRI thuần Verum; các bộ kiểm thử tuân thủ trong core-tests/security/zk/* vẫn chưa được xác minh trong danh mục tuân thủ."
 locale: "vi"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "ba5d3fbaefb11ec7"
+canonicalSha256: "8cc4f4e560db77a2"
 slug: "/vi/docs/stdlib/security/zk"
 ---
 
 # `core.security.zk` — các hệ thống bằng chứng không tiết lộ {#core-security-zk-zero-knowledge-proof-systems}
+
+**Vòng 5 (`domain`) — Bộ xử lý bằng chứng Halo2 + KZG10 và STARK + FRI thuần Verum**
 
 Mô-đun này cung cấp các bộ xử lý **Halo2 + KZG10** và **STARK + FRI** thuần Verum
 (`core/security/zk/halo2/engine.vr` và `core/security/zk/stark/engine.vr`)
@@ -19,7 +23,7 @@ Bảng dưới đây nêu các đặc tính của những hệ thống bằng ch
 | Hệ thống | Thiết lập | An toàn hậu lượng tử (PQ) | Kích thước bằng chứng | Thời gian xác minh | Phù hợp nhất cho |
 |---|---|:---:|---|---|---|
 | **Halo2 + KZG10** | SRS phổ quát (một nghi thức, mọi mạch) | ✗ (BLS12-381 + DLog) | ~1–2 KB | ~3–5 ms | bằng chứng rollup, tổng hợp đệ quy, bằng chứng vòng đời ngắn |
-| **STARK + FRI** | minh bạch (chỉ chọn trường + hàm băm) | ✓ (chỉ dựa trên kháng va chạm) | ~50–200 KB | ~5–15 ms | chứng thực dài hạn, triển khai theo lộ trình hậu lượng tử |
+| **STARK + FRI** | minh bạch (chỉ chọn trường + hàm băm) | ✓ (chỉ dựa trên kháng va chạm) | ~50–200 KB | ~5–15 ms | chứng thực dài hạn, triển khai hậu lượng tử |
 
 Cả hai hệ thống đều chia sẻ **mẫu thiết kế DSL mạch**: người dùng xây dựng một mô
 tả bất biến cho quan hệ cần chứng minh (`Circuit` cho Halo2, `Air` cho STARK),

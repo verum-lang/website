@@ -4,8 +4,10 @@ title: "儀表板"
 description: "包含圖表、非同步訂閱串流與分割窗格的即時指標儀表板。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "ee014a2519671782"
+canonicalSha256: "5430bf4f6feda99b"
 slug: "/zh-tw/docs/stdlib/term/examples/dashboard"
+status: unverified
+status_detail: "使用 core.term 版面配置、元件與訂閱機制的步驟教學範例；Layer 5 與 Layer 6 一致性測試套件於 INVENTORY.md 中仍未驗證。"
 ---
 
 # 儀表板 {#dashboard}

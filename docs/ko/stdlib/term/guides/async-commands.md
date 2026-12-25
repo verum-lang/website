@@ -4,8 +4,10 @@ title: 비동기 명령과 구독
 description: "Verum 방식의 부수 효과 처리 — 구체화되고, 취소 가능하며, 비동기로 동작합니다."
 locale: "ko"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "e716fdcfc31123f9"
+canonicalSha256: "2149403bc1108a65"
 slug: "/ko/docs/stdlib/term/guides/async-commands"
+status: unverified
+status_detail: "core.term.app의 Command 및 Subscription 가이드이며, Layer 6 적합성 스위트는 INVENTORY.md에서 미검증 상태입니다."
 ---
 
 # 비동기 명령과 구독 {#async-commands-subscriptions}

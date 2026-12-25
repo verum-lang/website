@@ -1,235 +1,129 @@
 ---
 sidebar_position: 3
 title: "QPACK başlık sıkıştırması (RFC 9204)"
-description: "Statik ve dinamik tablo, ön ekli tamsayı kodlaması, Huffman kodeği, kodlayıcı / kod çözücü akış yönergeleri ve alan bölümleri."
+description: "Statik ve dinamik tablolar, ön ekli tamsayı kodlaması, Huffman kodeği, kodlayıcı ve kod çözücü akış yönergeleri ile alan bölümü API'leri."
+status: unverified
+status_detail: "core.net.http3.qpack oturum bağdaştırıcıları core-tests/net/http3/qpack içinde kararlıdır (stable); ayrıntılı core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} paketleri INVENTORY.md içinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "c073ecae076223b2"
+canonicalSha256: "534a4e5c69128bc3"
 slug: "/tr/docs/stdlib/net/http3/qpack"
 ---
 
 # QPACK — RFC 9204 {#qpack-rfc-9204}
 
-QPACK, HTTP/3'ün sırasız akış teslimatına uyarlanmış HPACK varyantıdır.
-HPACK'in akış içi dinamik tablo güncellemelerinin aksine QPACK, tablo
-değişikliklerini ayrı *kodlayıcı* ve *kod çözücü* akışlarına yalıtarak istek
-akışlarındaki alan bölümlerinin hat başı blokajı (head-of-line blocking)
-oluşturmadan tabloya başvurabilmesini sağlar.
+QPACK, HPACK'i HTTP/3'ün sırasız QUIC akışlarına uyarlar. Dinamik tabloyu istek başlık blokları içinde satır içi değiştirmek yerine QPACK, bağımsız istekler arasında hat başı blokajından (head-of-line blocking) kaçınmak için tablo güncellemelerini özel tek yönlü *kodlayıcı* (encoder) ve *kod çözücü* (decoder) akışlarına yalıtır.
 
-`core.net.h3.qpack` modül yapısı:
+## Alt modül düzeni (`core.net.h3.qpack`) {#submodule-layout-core-net-h3-qpack}
 
 | Modül | Rol |
-|--------|------|
-| `qpack.static_table` | RFC 9204 Ek A — 99 statik girdi |
-| `qpack.dynamic_table` | En eski girdiyi önce çıkaran bayt sınırlı tablo |
-| `qpack.integer` | Ön ekli tamsayı kodeği (§4.1.1) |
-| `qpack.huffman` | Huffman kodlayıcı / kod çözücü (RFC 7541 Ek B) |
-| `qpack.encoder` | Alan bölümü üreticisi |
-| `qpack.decoder` | Alan bölümü ayrıştırıcısı + `QpackHeaderField` |
-| `qpack.instructions` | Kodlayıcı + kod çözücü akış işlem kodları |
-| `qpack.session` | Kodlayıcıyı/kod çözücüyü akışlarına bağlayan sarmalayıcı |
+| --- | --- |
+| `core.net.h3.qpack.static_table` | RFC 9204 Ek A — 99 statik girdi (`STATIC_TABLE_SIZE`, `get`, `find`) |
+| `core.net.h3.qpack.dynamic_table` | Referans takipli en-eski-önce tahliyeli bayt sınırlı dinamik tablo |
+| `core.net.h3.qpack.integer` | Ön ekli tamsayı kodeği (RFC 9204 §4.1.1) |
+| `core.net.h3.qpack.huffman` | Kurallı RFC 7541 Ek B Huffman kodlayıcı ve kod çözücü |
+| `core.net.h3.qpack.encoder` | Durumsuz ve dinamik alan bölümü kodlayıcısı |
+| `core.net.h3.qpack.decoder` | Alan bölümü kod çözücüsü ve `QpackHeaderField` |
+| `core.net.h3.qpack.instructions` | Kodlayıcı akışı ve kod çözücü akışı yönerge kodekleri |
+| `core.net.h3.qpack.session` | Her iki denetim akışını koordine eden durumlu `QpackSession` |
 
 ## Ön ekli tamsayılar (§4.1.1) {#prefixed-integers-4-1-1}
 
-Tamsayılar, ilk baytın düşük bitlerindeki değişken uzunluklu bir ön ek ve
-en yüksek biti ayarlı devam baytları ile kodlanır:
+Tamsayılar bir işlem kodu baytının düşük `N` bitine paketlenir; `value >= 2^N - 1` olduğunda 7 bitlik devam baytlarına (yüksek bit ayarlı) taşar:
 
-```
+```text
 if value < 2^N - 1:
-    emit [opcode | value]           ← N-bit ön ek + işlem kodu
+    emit [opcode | value]
 else:
-    emit [opcode | (2^N - 1)]       ← taşmayı maskele
+    emit [opcode | (2^N - 1)]
     remaining = value - (2^N - 1)
     while remaining >= 128:
-        emit [(remaining % 128) | 0x80]   ← devam biti ayarlı
+        emit [(remaining % 128) | 0x80]
         remaining /= 128
-    emit [remaining]                ← son bayt, en yüksek bit sıfır
+    emit [remaining]
 ```
 
-Örnekler (`0x00` işlem koduyla 5 bitlik ön ek):
+5 bitlik ön ek ile örnekler:
 
-| Değer | Tel |
-|------:|------|
-| 10 | `0x0A` |
-| 31 | `0x1F 0x00` (satır içi üst sınır ve ardından 0 devam baytı) |
-| 32 | `0x1F 0x01` |
-| 1337 | `0xDF 0x9A 0x0A` (`0xC0` işlem kodu ve 5 bitlik ön ek ile) |
+| Değer | Tel baytları |
+| ---: | --- |
+| `10` | `0x0A` (işlem kodu `0x00`) |
+| `31` | `0x1F 0x00` (satır içi azami + sıfır devam) |
+| `32` | `0x1F 0x01` |
+| `1337` | `0xDF 0x9A 0x0A` (işlem kodu `0xC0`) |
 
-Bkz. [`qpack_integer_kat`](#references).
+## Statik ve dinamik tablolar (§3.2) {#static-and-dynamic-tables-3-2}
 
-## Statik tablo (§3.2.2) {#static-table-3-2-2}
+### Statik tablo (`static_table`) {#static-table-statictable}
 
-Belirtim zamanında sabitlenmiş 99 girdi. Başlıca satırlar:
+`:authority` (`0`), `:path: /` (`1`), `:method: GET` (`17`), `:method: OPTIONS` (`19`), `:scheme: https` (`23`), `:status: 200` (`25`), `:status: 500` (`71`) ve `user-agent` (`95`) dahil 99 değişmez girdi (`0..=98`).
 
-| Dizin | Ad | Değer |
-|------:|------|-------|
-| 0 | `:authority` | `""` |
-| 1 | `:path` | `/` |
-| 17 | `:method` | `GET` |
-| 19 | `:method` | `OPTIONS` |
-| 23 | `:scheme` | `https` |
-| 25 | `:status` | `200` |
-| 71 | `:status` | `500` |
-| 95 | `user-agent` | `""` |
+Bir girdiyi okumak için `core.net.h3.qpack.static_table.get(index)` kullanın. `>= 99` dizinli bir statik dizinli alan `QpackDecodeError.InvalidIndex(index)` döndürür. Durumsuz `decode_field_section` işlevine dinamik dizinli bir alan geçirmek `DynamicTableNotSupported` döndürür; dinamik referanslar için `QpackSession` veya `core.net.http3.qpack.QpackDecoder` kullanın.
 
-Bir girdiyi okumak için `core.net.h3.qpack.static_table.get(index)` kullanın.
-Alan kod çözücü, dizinlenmiş ad ve değeri sırasıyla döndürür. 99 dizinli statik
-dizinlenmiş bir alan `QpackDecodeError.InvalidIndex(99)` hatasını döndürür.
-Alan bölümü kod çözücüsündeki dinamik dizinlenmiş bir alan ise
-`DynamicTableNotSupported` döndürür. Dinamik girdilere başvuran bölümleri
-çözmek için bir oturum kullanın.
+### Dinamik tablo (`dynamic_table`) {#dynamic-table-dynamictable}
 
-## Dinamik tablo (§3.2.1) {#dynamic-table-3-2-1}
+`DynamicTable.new(max_capacity)` tavanı bayt cinsinden belirler ve `0` etkin kapasiteyle başlar. `set_capacity`, `max_capacity` üzerindeki değerleri `DynamicTableError.CapacityExceedsSettings` ile reddeder. Her girdi `name.len() + value.len() + 32` bayt tutar. Tahliye, referanssız en eski girdiyi ilk sırada kaldırır ve bekleyen akış referanslarına sahip girdileri tahliye etmeyi reddeder. `insert` ve `duplicate` mutlak `UInt64` dizinleri döndürür; bunlar `get_by_absolute` aracılığıyla aranır.
 
-`DynamicTable.new(max_capacity)` bayt cinsinden üst sınırı belirler. Tablo
-sıfır kapasiteyle başlar. `set_capacity`, sınırın üzerindeki değerleri
-`DynamicTableError.CapacityExceedsSettings` ile reddeder. Her girdi, adının ve
-değerinin UTF-8 bayt uzunlukları artı 32 bayt yer kaplar. Çıkarma işlemi en
-eski girdiden başlar ve hâlâ referansı bulunan bir girdide durur.
+## Kodlayıcı ve kod çözücü akış yönergeleri (§4.3) {#encoder-and-decoder-stream-instructions-4-3}
 
-`insert` ve `duplicate` mutlak `UInt64` dizinleri döndürür.
-`get_by_absolute` bir `Maybe<DynEntry>` döndürür. Alan bölümleri, daha yeni
-girdiler için temel sonrası (post-base) dizinler de dahil olmak üzere bölüm
-temeline göre göreli dizinler kullanır.
+### Kodlayıcı akışı (§4.3.1) {#encoder-stream-4-3-1}
 
-Bkz. [`qpack_dynamic_table`](#references).
+| Yüksek bitler | Yönerge | Ön ek genişliği |
+| :---: | --- | :---: |
+| `001` | Dinamik Tablo Kapasitesini Ayarla | 5 bit |
+| `1T` | Ad Referansı ile Ekle (`T=1` statik, `T=0` dinamik) | 6 bit |
+| `01H` | Değişmez Ad ile Ekle (`H=1` Huffman) | 5 bit |
+| `000` | Mevcut dinamik girdiyi çoğalt | 5 bit |
 
-## Kodlayıcı akış yönergeleri (§4.3.1) {#encoder-stream-instructions-4-3-1}
+### Kod çözücü akışı (§4.3.2) {#decoder-stream-4-3-2}
 
-İşlem kodu taksonomisi (ilk baytın yüksek bitleri):
-
-| İşlem kodu | Yönerge | Ön ek genişliği |
-|:------:|-------------|:------------:|
-| `001` | Dinamik Tablo Kapasitesini Ayarla (Set Dynamic Table Capacity) | 5 bit |
-| `1T`  | Ad Referansıyla Ekle (Insert with Name Reference, T = statik bayrak) | 6 bit |
-| `01H` | Değişmez Adla Ekle (Insert with Literal Name, H = Huffman bayrağı) | 5 bit |
-| `000` | Çoğalt (Duplicate — mevcut girdiye başvur) | 5 bit |
-
-İşlem kodu bayt düzeni:
-
-```
-Set Capacity:            0 0 1 x x x x x
-Insert w/ Name Ref:      1 T x x x x x x     (T=1 → statik, T=0 → dinamik)
-Insert w/ Literal Name:  0 1 H x x x x x
-Duplicate:               0 0 0 x x x x x
-```
-
-Bkz. [`qpack_instructions_kat`](#references).
-
-## Kod çözücü akış yönergeleri (§4.3.2) {#decoder-stream-instructions-4-3-2}
-
-| İşlem kodu | Yönerge | Ön ek genişliği |
-|:------:|-------------|:------------:|
-| `1`    | Bölüm Alındı Onayı (Section Acknowledgement) | 7 bit |
-| `01`   | Akış İptali (Stream Cancellation) | 6 bit |
-| `00`   | Ekleme Sayısı Artışı (Insert Count Increment) | 6 bit |
-
-```
-Section Ack:             1 x x x x x x x     (stream_id)
-Stream Cancel:           0 1 x x x x x x     (stream_id)
-Insert Count Increment:  0 0 x x x x x x     (delta)
-```
+| Yüksek bitler | Yönerge | Ön ek genişliği |
+| :---: | --- | :---: |
+| `1` | Bölüm Onayı (`stream_id`) | 7 bit |
+| `01` | Akış İptali (`stream_id`) | 6 bit |
+| `00` | Ekleme Sayacı Artışı (`delta`) | 6 bit |
 
 ## Alan bölümleri (§4.5) {#field-sections-4-5}
 
-Bir alan bölümü, `HEADERS` veya `PUSH_PROMISE` çerçevesinin yüküdür. Ön ek:
+Her `HEADERS` veya `PUSH_PROMISE` yükü 2 alanlı bir ön ekle başlar:
 
-```
-[Encoded Required Insert Count (8 bitlik ön ek, varint)]
-[Sign-bit + Delta Base (7 bitlik ön ek, varint)]
-[alan satırları...]
-```
-
-Yalnızca statik olan bir bölüm `0x00 0x00` ile başlar. Sonraki baytın yüksek
-bitleri gösterimi tanımlar. `T` ayarlı olduğunda statik tabloyu seçer, `N`
-hiçbir zaman dizinlenmemesi gereken bir alanı işaretler ve `H` Huffman kodlu
-bir adı belirtir.
-
-| İşlem kodu | Alan satırı | Ön ek |
-|:------:|------|:------:|
-| `1T` | Dizinlenmiş | 6 bit |
-| `01NT` | Ad referanslı değişmez değer | 4 bit |
-| `001NH` | Değişmez adla değişmez değer | 3 bit |
-| `0001` | Dizinlenmiş, temel sonrası | 4 bit |
-| `0000N` | Temel sonrası ad referanslı değişmez değer | 3 bit |
-
-Örnek — `:method: GET` (statik dizin 17):
-
-```
-[0x00 0x00]        ← RIC + Delta Base
-[0xD1]             ← 0xC0 | 17 — dizinlenmiş alan satırı, statik
+```text
+[Encoded Required Insert Count (8-bit prefix)]
+[Sign-bit + Delta Base (7-bit prefix)]
+[field lines...]
 ```
 
-Örnek — `GET https://example.com/` için üç alanlı istek satırı:
+Yalnızca statik bir blok `0x00 0x00` ile başlar. Alan satırı işlem kodları (`T` = statik, `N` = asla dizinlenmez, `H` = Huffman):
 
-```
-[0x00 0x00]
-[0xD1]             ← :method GET (statik 17)
-[0xD7]             ← :scheme https (statik 23)
-[0xC1]             ← :path / (statik 1)
-```
+| Yüksek bitler | Alan satırı gösterimi | Ön ek |
+| :---: | --- | :---: |
+| `1T` | Dizinli alan satırı | 6 bit |
+| `01NT` | Ad referanslı değişmez alan satırı | 4 bit |
+| `001NH` | Değişmez adlı değişmez alan satırı | 3 bit |
+| `0001` | Taban-sonrası dizinli alan satırı | 4 bit |
+| `0000N` | Taban-sonrası ad referanslı değişmez alan satırı | 3 bit |
 
-Bkz. [`qpack_field_section_kat`](#references).
+Örneğin `GET https://example.com/` statik sahte başlıkları `[0x00, 0x00, 0xD1, 0xD7, 0xC1]` olarak kodlanır (`:method GET` = `0xC0 | 17`, `:scheme https` = `0xC0 | 23`, `:path /` = `0xC0 | 1`).
 
 ## Huffman kodeği (RFC 7541 Ek B) {#huffman-codec-rfc-7541-appendix-b}
 
-QPACK, HPACK Huffman tablosunu yeniden kullanır. Alan satırlarının içindeki
-dizgiler, Huffman ve değişmez kodlama arasındaki seçimi belirten bir baştaki
-bit taşır:
+Dizge değişmezleri önde bir `H` bayrağı ve 7 bitlik ön ekli bayt uzunluğu taşır. Kodlayıcı Huffman kodlamasını yalnızca ham baytlardan kesinlikle daha kısa olduğunda seçer. Kod çözücü 0–7 adet artçı `1` biti EOS dolgusunu kabul eder ve tam EOS kodlarını, 7 bitten uzun dolguyu veya kesilmiş kod sözcüklerini reddeder.
 
-```
-[H x x x x x x x]   ← H = Huffman bayrağı, uzunluk için 7 bitlik ön ek
-[kodlanmış baytlar...]
-```
+:::note{title="macOS yerel derleme notu"}
+Yorumlayıcı tam 256 baytlık Huffman alfabesini gidiş-dönüş işler. Yerel macOS AOT derlemesi şu anda kod çözücünün sabit boyutlu çalışma dizisini indirirken durmaktadır.
+:::
 
-Kodlayıcı, yalnızca kodlanmış uzunluk ham bayt uzunluğundan kesin olarak daha
-kısa olduğunda Huffman'ı seçer. Bkz. [`qpack_huffman_roundtrip`](#references) ve
-[`rfc9204_qpack_huffman`](#references).
+## Durumlu oturum API'si (`core.net.http3.qpack`) {#stateful-session-api-core-net-http3-qpack}
 
-Genel kod çözücü, EOS ön ekinden gelen sıfır ila yedi adet sonda kalan bir
-bitini kabul eder. Girdide eksiksiz bir EOS kodunu, daha uzun dolguyu ve eksik
-kod sözcüklerini reddeder. RFC kod kitabıyla `www.example.com` 89 içerik biti
-kullanır ve 12 bayt yer kaplar. Yorumlayıcı ayrıca 256 baytlık alfabenin
-tamamında gidiş-dönüş (round-trip) doğrulamasını geçirir. macOS üzerindeki
-yerel derleme şu anda kod çözücünün sabit boyutlu çalışma dizisi alt
-seviyeye indirilirken durmaktadır.
+`QpackHeaderField` üzerinde durumsuz bölümler için `core.net.h3.qpack.{encode_field_section, decode_field_section}` kullanın. HTTP/2 `HeaderField` değerleri üzerinde durumlu dinamik sıkıştırma için, anlaşılan tablo kapasitesi ve engellenmiş akış sınırıyla `core.net.http3.qpack.{QpackEncoder, QpackDecoder}` oluşturun:
 
-## API yüzeyi {#api-surface}
+1. Değiştirilebilir bir `QpackEncoder` üzerinde `encode` çağırın; alan bölümünü ve tüm kodlayıcı akışı yönergelerini ayrı çıktı tamponlarına ekleyin.
+2. Sıralı kodlayıcı akışı baytlarını `QpackDecoder.feed_encoder_stream` içine besleyin (kısmi yönergeler çağrılar arasında tamponlanır), ardından `stream_id` ve tam alan bölümü ile `decode` çağırın.
+3. `DecodeOutput.Blocked` durumunda kodlanmış bölümü saklayın ve daha fazla kodlayıcı güncellemesi geldikten sonra yeniden deneyin ya da akışı terk ederken `cancel_stream` çağırın. Anlaşılan engellenmiş akış sınırını aşmak `BlockedStreamLimitExceeded` döndürür.
+4. Bekleyen dinamik tablo referanslarının serbest bırakılabilmesi için `take_decoder_stream` ile kod çözücü geri bildirimini boşaltın ve eşin `feed_decoder_stream` yöntemine besleyin.
 
-`QpackHeaderField` ile durumsuz bölümler için `core.net.h3.qpack.encode_field_section`
-ve `decode_field_section` işlevlerini kullanın. HTTP/2 `HeaderField` değerleri
-için `core.net.http3.qpack`, `QpackEncoder` ve `QpackDecoder` türlerini dışa
-aktarır. Her örnek, değiştirilebilir oturum durumunun sahibidir. Her ikisini de
-üzerinde anlaşılan tablo kapasitesi ve engellenen akış sınırıyla oluşturun.
+## Ayrıca bakınız {#see-also}
 
-1. Değiştirilebilir bir kodlayıcı üzerinde `encode` çağrısı yapın. Bir alan
-   bölümünü ve varsa kodlayıcı akışı güncellemelerini ayrı çıktı arabelleklerine
-   ekler.
-2. Sıralı güncellemeleri `feed_encoder_stream`'e besleyin. Bir çağrı, bir
-   yönergenin yalnızca bir parçasını sağlayabilir. Değiştirilebilir bir kod
-   çözücü üzerinde akış kimliği ve eksiksiz alan bölümüyle `decode` çağrısı
-   yapın.
-3. `DecodeOutput.Blocked` durumunda girdiyi saklayın ve daha fazla güncelleme
-   geldikten sonra aynı akış üzerinde yeniden deneyin. Akıştan vazgeçiliyorsa
-   `cancel_stream` çağrısı yapın. Müzakere edilen sınırın aşılması
-   `BlockedStreamLimitExceeded` hatasını döndürür.
-4. `take_decoder_stream`'den alınan baytları karşı tarafın
-   `feed_decoder_stream` yöntemine gönderin. Bu geri bildirim; alındı onaylarını,
-   ekleme sayısı artışlarını ve bekleyen referansları serbest bırakan iptalleri
-   içerir.
-
-## Kaynaklar {#references}
-
-- `vcs/specs/L2-standard/net/h3/qpack_integer_kat.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_static_table_rfc9204.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_static_table_coverage.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_dynamic_table.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_dynamic_table_surface.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_encode_decode_roundtrip.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_encoder_decoder_roundtrip.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_huffman_roundtrip.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_field_section_kat.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_instructions_kat.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_session_typecheck.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_error_variants.vr`
-- `vcs/specs/L2-standard/net/kat/rfc9204_qpack_huffman.vr`
+- [`core.net.h3` genel bakış](/tr/docs/stdlib/net/http3/) — modül haritası ve uyumluluk tablosu.
+- [HTTP/3 çerçeveleri](/tr/docs/stdlib/net/http3/frames) — `HEADERS`, `PUSH_PROMISE` ve QPACK akış ön ekleri.
+- [`core.net.http2`](/tr/docs/stdlib/http2) — RFC 7541 Huffman tablosunu paylaşan HPACK.

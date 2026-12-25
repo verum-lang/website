@@ -1,14 +1,17 @@
 ---
 title: "core.database.mysql — driver MySQL 8 Verum murni"
-description: "Implementasi Verum murni dari protokol biner MySQL 8 — tanpa libmysqlclient, tanpa shim FFI. Transaksi afin, prepared statement COM_STMT_PREPARE/EXECUTE, autentikasi caching_sha2_password, isolasi bawaan REPEATABLE READ."
+description: "Implementasi Verum murni dari protokol biner MySQL 8 — tanpa libmysqlclient, tanpa shim FFI. Transaksi afin, prepared statement COM_STMT_PREPARE/EXECUTE, autentikasi caching_sha2_password, aljabar himpunan GTID, dan streaming CDC binlog."
 status: partial
+status_detail: "Ring 5 (domain). caching_sha2_password dan frame/tipe wire memiliki cakupan interpreter di core-tests/database/mysql; pool asinkron, JSON biner, prepared bertipe, dan jalur jaringan langsung masih berstatus unverified dalam inventaris."
 locale: "id"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "1cc686e75a3f5729"
+canonicalSha256: "ce6baf3b6a1277f7"
 slug: "/id/docs/stdlib/database-mysql"
 ---
 
 # `core.database.mysql` — driver MySQL 8 Verum murni {#core-database-mysql-pure-verum-mysql-8-driver}
+
+**Ring 5 (`domain`) — Driver protokol biner MySQL 8.0 Verum murni**
 
 `core.database.mysql` — dengan nama kode **spindle (backend mysql)** — adalah
 implementasi Verum murni dari protokol biner MySQL 8.0. Encoder
@@ -119,9 +122,9 @@ mount core.database.mysql.{
 };
 
 with_transaction(&mut conn, |c| {
-    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
-    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
-    Ok(())
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)")?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1")?;
+    Result.Ok(())
 })?;
 ```
 
@@ -278,14 +281,49 @@ CLIENT_MULTI_RESULTS`.
 
 Ketika antrean event binlog penuh, worker menangguhkan diri (yield) hingga pembaca menyediakan ruang. Event mempertahankan urutan wire-nya. Di interpreter, pembacaan dari soket server yang menganggur masih dapat menduduki thread pengirim.
 
-## Yang BELUM ada di modul ini {#what-s-not-in-this-module-yet}
+## Aljabar himpunan GTID dan replikasi lanjutkan-dari-offset {#gtid-set-algebra-and-resume-from-offset-replication}
+
+`core.database.mysql.gtid` (diekspor ulang dari `core.database.mysql`)
+mengimplementasikan penguraian himpunan GTID MySQL kanonis, pemformatan,
+aljabar himpunan, dan serialisasi wire biner untuk event `COM_BINLOG_DUMP_GTID`
+dan `ET_PREVIOUS_GTIDS`.
+
+```verum
+mount core.database.mysql.{
+    GtidSet, GnoInterval, GnoIntervalSet,
+    parse_gtid_set, format_gtid_set,
+    encode_gtid_wire, decode_gtid_wire,
+    BinlogConfig, BinlogStartFrom, BfGtidSet,
+};
+
+fn resume_binlog_from_gtid(server_id: Int, executed: &Text) -> Result<BinlogConfig, DbError> {
+    // Penguraian ketat: mengembalikan DbError pada UUID atau interval cacat bentuk
+    let gtid_set: GtidSet = parse_gtid_set(executed)?;
+    Result.Ok(BinlogConfig.from_gtid_set(server_id, gtid_set))
+}
+```
+
+| Item | Tanda tangan / Metode | Catatan |
+|---|---|---|
+| `GnoInterval` | `new(start, end)`, `singleton(gno)`, `contains(&self, gno)`, `count(&self)` | Interval inklusif dalam memori `[start, end]` (`end >= start`); diterjemahkan menjadi setengah-terbuka `[start, end + 1)` pada wire biner |
+| `GnoIntervalSet` | `new()`, `is_empty()`, `arity()`, `count()`, `contains(gno)`, `add(iv)`, `clone()` | Interval terurut, tidak tumpang tindih, dan digabung maksimal per UUID sumber |
+| `GtidSet` | `new()`, `is_empty()`, `arity()`, `count()`, `contains(&uuid, gno)`, `add_gtid(uuid, gno)`, `add_interval(uuid, iv)`, `union(&other)`, `intersect(&other)`, `subtract(&other)`, `clone()` | Himpunan kanonis terurut-UUID dengan aljabar himpunan penuh |
+| `parse_gtid_set` / `format_gtid_set` | `fn(&Text) -> Result<GtidSet, DbError>` / `fn(&GtidSet) -> Text` | Melakukan round-trip bentuk tekstual `uuid:1-100:200` milik MySQL; memunculkan `GTID_PARSE_BAD_UUID`, `GTID_PARSE_BAD_INTERVAL`, `GTID_PARSE_EMPTY_INTERVAL`, dan `GTID_PARSE_MISSING_COLON` |
+| `encode_wire` / `decode_wire` | `fn(&GtidSet) -> List<Byte>` / `fn(&[Byte]) -> Result<GtidSet, DbError>` | Diekspor ulang sebagai `encode_gtid_wire` / `decode_gtid_wire` untuk payload biner `COM_BINLOG_DUMP_GTID` (`GTID_DECODE_TRUNCATED`, `GTID_DECODE_BAD_INTERVAL`) |
+| `BinlogStartFrom.BfGtidSet` | `BfGtidSet { gtid_set: GtidSet }` | Posisi mulai terstruktur yang dikonsumsi oleh `BinlogConfig.from_gtid_set`, `BinlogConfig.try_from_gtid_text`, dan `BinlogConfig.from_gtid` |
+
+Utamakan `BinlogConfig.try_from_gtid_text(server_id, text)` atau
+`BinlogConfig.from_gtid_set(server_id, set)` saat memuat titik pemeriksaan dari
+penyimpanan tahan lama; `BinlogConfig.from_gtid` secara diam-diam jatuh kembali
+ke `GtidSet` kosong saat terjadi galat penguraian.
+
+## Keterbatasan saat ini {#current-limitations}
 
 * Dengan `MtmDisable`, aliran membaca dan menulis TCP secara langsung. Peningkatan
   TLS mengonsumsi koneksi. Koneksi terenkripsi memerlukan penyedia
   runtime untuk operasi handshake dan record.
-* Deteksi topologi replikasi grup — perutean primer/sekunder
-  untuk beban kerja preferensi-baca. Spesifikasi §6.3.5.
-* Pelacakan GTID untuk replikasi lanjutkan-dari-offset (resume-from-offset).
+* Deteksi topologi replikasi grup serta perutean baca primer/sekunder
+  belum diimplementasikan.
 
 Lihat juga: [stdlib → database](./database.md) untuk
 permukaan lintas-vendor, dan

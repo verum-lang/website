@@ -4,8 +4,10 @@ title: "Tham chiếu API — kiểu dáng"
 description: "Các kiểu màu sắc và kiểu dáng: Color, Rgb, Hsl, Style, Modifier, Theme và ColorProfile."
 locale: "vi"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "bdd10a6a1dfcd678"
+canonicalSha256: "b1e777acfb277ea2"
 slug: "/vi/docs/stdlib/term/reference/api-style"
+status: regression-only
+status_detail: "core-tests/term/style/color chỉ có độ bao phủ hồi quy dưới trình thông dịch; các bộ kiểm thử modifier, theme và profile vẫn chưa được xác minh."
 ---
 
 # Tham chiếu API — kiểu dáng & màu sắc {#api-reference-style-color}

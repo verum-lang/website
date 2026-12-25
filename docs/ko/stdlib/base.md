@@ -5,35 +5,68 @@ description: "Verum 프렐류드 — Maybe, Result, Iterator, 연산자 프로�
 status: partial
 locale: "ko"
 canonicalId: "stdlib/base"
-canonicalSha256: "06c0e52e372a8d2f"
+canonicalSha256: "f417acfb92a41329"
 slug: "/ko/docs/stdlib/base"
 ---
 
 # `core.base` — 기초 타입과 프로토콜 {#core-base-foundational-types-and-protocols}
 
-`core.base`의 모든 항목은 프렐류드에 의해 자동으로 로드되므로 별도로 `mount`할 필요가 없습니다. 여기에는 다른 모든 모듈이 전제로 하는 타입과 프로토콜이 들어 있습니다.
+`core.base`는 기초 어휘, 연산자 및 기능 프로토콜, 순회 모델, 내부 가변성 셀, 스마트 포인터, 패닉/단언문 헬퍼, 환경 접근, 동적 JSON 데이터, 직렬화 계약, 로깅, 버전 관리, 패턴 매칭, 재시도 콤비네이터, 그리고 문자열 거리 알고리즘을 제공합니다.
 
-이 페이지는 **모든** 공개 항목을 나열합니다.
+### 다중 링(multi-ring) 레이아웃과 `core.prelude` {#multi-ring-layout-and-core-prelude}
 
-| 파일 | 포함된 내용 |
-|---|---|
-| `maybe.vr` | `Maybe<T>`, `MaybeIter<T>`, `collect_maybe`, `flatten_maybe` |
-| `result.vr` | `Result<T,E>`, `ResultIter<T>`, `Error` |
-| `ordering.vr` | `Ordering` |
-| `ops.vr` | `ControlFlow<B,C>`, `Try`, `FromResidual`, `Never`, `Drop` |
-| `protocols.vr` | 연산자 및 기능 프로토콜(Eq, Ord, Hash, Clone, Copy, Default, Debug, Display, Send, Sync, Add..Shr, From/Into, Deref/AsRef, Numeric, …) |
-| `iterator.vr` | `Iterator` 프로토콜 + 30개 이상의 어댑터 |
-| `cell.vr` | `Cell`, `RefCell`, `OnceCell`, `LazyCell`, `Ref`, `RefMut` |
-| `memory.vr` | `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>`, `Pin<P>`, `ManuallyDrop<T>`, `MaybeUninit<T>` |
-| `panic.vr` | `panic`, `assert`, `unreachable`, `todo`, `catch_unwind`, `PanicInfo` |
-| *(uuid, ulid, nanoid, snowflake)* | **이동됨** 식별자 생성기는 이제 [`core.id`](/ko/docs/stdlib/id)에 위치합니다. 이들은 시스템 시계를 읽고 엔트로피를 소비하므로 언어의 기본 원시 요소가 아닙니다 — 기존 `core.base.snowflake`는 Snowflake ID가 `Maybe` 및 `Result`와 나란히 속한다고 간주하고 있었습니다. |
-| `env.vr`             | **partial** 프로세스 인자, 환경 변수, 종료 상태 및 표준 위치. [환경 적합성 테스트](https://github.com/verum-lang/verum/tree/main/core-tests/base/env). |
-| `data.vr` | `Data`(동적 JSON 유사 값), `parse_json` |
-| `serde.vr` | `Serialize`, `Deserialize`, `Serializer`, `Deserializer` |
-| `error.vr` | `StackFrame`, `Backtrace`, `ErrorProtocol`, `ErrorChain` |
-| `log.vr` | `LogLevel`, `Logger`, `LogRecord`, `trace`/`debug`/`info`/`warn`/`error` |
-| `coinductive.vr` | 공재귀 분석(`CorecursiveCall`, `check_productivity`, `bisimilar_up_to`) |
-| `primitives.vr` | `Int`, `Float`, `Bool`, `Char`, `Byte`의 고유 메서드 |
+`core.base`는 `core/rings.toml`의 네 개 의존성 링(ring)에 걸쳐 구성됩니다:
+
+| 링 | 계층 | `core.base` 구성원 |
+|---|---|---|
+| **0** | `primitive` | `maybe`, `result`, `ordering`, `ops`, `protocols`, `iterator`, `cell`, `memory`, `panic`, `error`, `primitives`, `coercion` |
+| **0.5** | `contract` | `base.serde` (의존성 없는 직렬화 프로토콜) |
+| **1** | `platform` | `base.env` (프로세스 인자, 환경 변수, OS 질의) |
+| **2** | `data` | `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` |
+
+:::info{title="core.prelude가 자동으로 임포트하는 항목"}
+`core.prelude`(`core/mod.vr`에 인라인으로 정의됨)는 언어 포함 법칙(Language Inclusion Law)에 따라 **엄격히 선별**되며, `core.base.*` 디렉터리 전체를 글로브 임포트하는 것이 **아닙니다**. 문법, 타입 검사기, `@derive(...)`가 요구하는 항목만 자동으로 스코프에 가져옵니다: `maybe`, `result`, `ordering`, `protocols`, `ops`, `error`, 핵심 `iterator` 프로토콜/범위/생성자(모든 어댑터 구조체 이름은 제외), `panic`, `memory`, `cell`, `primitives`, `coercion`, 그리고 각각의 Ring 0 정의 모듈에서 가져오는 `Text`, `List`, `Map`, `Set`입니다. Ring 0 외부의 하위 모듈(`base.serde`, `base.env`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`)은 사용 지점에서 명시적으로 마운트해야 합니다.
+:::
+
+```verum
+mount core.base.semver.SemVer;
+
+fn main() {
+    // Maybe, Result, Ordering, List, assert는 core.prelude에 포함됩니다.
+    // core.base.semver 같은 상위 링 하위 모듈은 명시적으로 마운트합니다.
+    let current = SemVer.parse(&"1.2.0").unwrap();
+    let target  = SemVer.parse(&"1.3.0").unwrap();
+    assert(current.cmp(&target) is Ordering.Less);
+}
+```
+
+### 하위 모듈 색인 {#submodule-index}
+
+| 파일 | 링 | 포함된 내용 |
+|---|---|---|
+| `maybe.vr` | 0 | `Maybe<T>`, `MaybeIter<T>`, `collect_maybe`, `flatten_maybe`, `flatten_maybe_iter` |
+| `result.vr` | 0 | `Result<T, E>`, `ResultIter<T>`, `Error` |
+| `ordering.vr` | 0 | `Ordering` (`Less`, `Equal`, `Greater`) |
+| `ops.vr` | 0 | `ControlFlow<B, C>`, `Try`, `FromResidual`, `Never`, `Residual`, `Drop` |
+| `protocols.vr` | 0 | 연산자, 비교, 포매팅, 수치, 원자적 및 기능 프로토콜 (`Eq`, `Ord`, `Hash`, `Clone`, `Copy`, `Default`, `Debug`, `Display`, `Send`, `Sync`, `Add`..`Shr`, `From`/`Into`, `Deref`/`AsRef`, `Numeric`, `Atomic`, `Formatter`, …) |
+| `iterator.vr` | 0 | `Iterator`, `DoubleEndedIterator`, `ExactSizeIterator`, `FusedIterator`, `IntoIterator`, `FromIterator`, `Extend`, 지연 어댑터, 범위, 트랜스듀서(`Transducer`, `StatefulTransducer`, `Reducer`, `ReduceResult`) |
+| `cell.vr` | 0 | `Cell`, `RefCell`, `OnceCell`, `LazyCell`, `Ref`, `RefMut`, `BorrowError`, `BorrowMutError` |
+| `memory.vr` | 0 | `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>`, `Pin<T>`, `ManuallyDrop<T>`, `MaybeUninit<T>`, 원시 포인터 및 할당 헬퍼 |
+| `panic.vr` | 0 | `panic`, `abort`, `exit`, `assert*`, `debug_assert*`, `unreachable`, `todo`, `catch_unwind`, `catch_unwind_async`, `PanicInfo`, `Location` |
+| `error.vr` | 0 | `StackFrame`, `Backtrace`, `ErrorProtocol`, `ErrorChain`, `format_error_chain` |
+| `primitives.vr` | 0 | `Int`, `Float`, `Bool`, `Char`, `Byte` 및 크기 지정 정수/부동소수점 원시 타입의 고유 상수와 메서드 |
+| `coercion.vr` | 0 | 단일화기(unifier) 강제 변환 마커 프로토콜 (`IntCoercible`, `TensorLike`, `Indexable`, `RangeLike`, `BytewiseFfi`, `SizedNumeric`, `ArrayCoercible`) |
+| `serde.vr` | 0.5 | `Serialize`, `Deserialize`, `Serializer`, `Deserializer`, `SerdeError`, `SerdeResult<T>` |
+| `env.vr` | 1 | 프로세스 인자, 환경 변수 (`var`, `set_var`, `VarError`), 종료 상태, 플랫폼 질의, 표준 위치 |
+| `data.vr` | 2 | `Data` 동적 JSON 유사 값 트리, `DataBuilder`, `DataError`, `parse_json`, `to_json` |
+| `log.vr` | 2 | `LogLevel`, `Logger` 컨텍스트 프로토콜, `LogRecord`, `LogRecordBuilder`, `NullLogger`, `trace`/`debug`/`info`/`warn`/`error` |
+| `retry.vr` | 2 | `RetryBackoff`, `RetryOptions<E>`, `retry_with_strategy`, `retry`, `retry_linear`, `retry_immediate`, `retry_jittered` |
+| `semver.vr` | 2 | 시맨틱 버저닝 2.0.0 `SemVer` 파서 및 우선순위 비교기 |
+| `semver_constraint.vr` | 2 | `SemVerConstraint`, `parse_cargo`, `parse_extended`, `parse`, 프리릴리스 인식 범위 매칭 |
+| `glob.vr` | 2 | 셸 스타일 글로브 패턴 매칭 (`compile`, `compile_with`, `matches`, `GlobPattern`, `GlobError`) |
+| `string_distance.vr` | 2 | `levenshtein`, `levenshtein_bounded`, `jaro`, `jaro_winkler`, `closest`, `closest_text`, `closest_n` |
+| `coinductive.vr` | 2 | 공재귀 생산성 및 쌍모방 분석 (`CorecursiveCall`, `check_productivity`, `ObservationTrace`, `bisimilar_up_to`) |
+| *(identifiers)* | 2 | 고유 식별자 생성기(`Uuid`, `Ulid`, `NanoId`, `Snowflake`)는 [`core.id`](/ko/docs/stdlib/id)에 위치합니다. |
 
 ## 모듈 상태 {#module-status}
 
@@ -76,9 +109,77 @@ slug: "/ko/docs/stdlib/base"
 
 상태 표는 런타임 적합성 커버리지를 반영하며, 각 모듈의 소스 메타데이터(`lifecycle: Lifecycle.Definition`)는 표준 라이브러리 내 선언 수명 주기를 기록합니다. 현재 백엔드 커버리지는 위 표를 참고하십시오.
 
-## 재시도 동작 {#retry-behavior}
+## 백오프를 적용한 재시도 (`core.base.retry`) {#retry-behavior}
 
-`max_attempts` 인자는 첫 번째 호출을 포함하며 최소 1 이상이어야 합니다. `retry_with_strategy`는 추가 시도가 가능할 때 현재 오류에 대한 참조와 함께 조건자(predicate)를 호출합니다. 결과가 거짓이면 해당 오류를 즉시 반환합니다. 참이면 설정된 지연을 적용한 뒤 연산을 다시 호출합니다. 첫 번째 지연에는 시도 인덱스 0을 사용합니다. 마지막으로 실패한 시도에서는 해당 시도의 오류를 직접 반환합니다.
+Ring 2 (`data`). `mount core.base.retry.{...};`로 명시적으로 마운트하십시오.
+
+### `RetryBackoff` {#retrybackoff}
+
+```verum
+public type RetryBackoff is
+    | None
+    | Linear { delay_ms: Int }
+    | Exponential { initial_ms: Int, max_ms: Int, multiplier: Float }
+    | ExponentialJitter { initial_ms: Int, max_ms: Int, multiplier: Float, jitter_factor: Float }
+    | Immediate
+    | Jittered { base_ms: Int, max_ms: Int };
+
+implement RetryBackoff {
+    public fn delay_for_attempt(&self, attempt: Int) -> Int;  // 0부터 시작하는 시도 인덱스
+}
+```
+
+| 배리언트 | 지연 시간 계산식 (밀리초) |
+|---|---|
+| `None` / `Immediate` | `0` (시도 간 대기 없음) |
+| `Linear { delay_ms }` | 고정 `delay_ms` |
+| `Exponential { initial_ms, max_ms, multiplier }` | `min(initial_ms * multiplier^attempt, max_ms)` |
+| `ExponentialJitter { initial_ms, max_ms, multiplier, jitter_factor }` | `min(base + base * jitter_factor * random_float(), max_ms)` |
+| `Jittered { base_ms, max_ms }` | `0.5` 지터 계수가 적용된 `2.0^attempt` 지수 백오프, 최대 `max_ms` |
+
+### `RetryOptions<E>`와 콤비네이터 {#retryoptions-and-combinators}
+
+```verum
+public type RetryOptions<E> is {
+    max_attempts: Int,
+    strategy: RetryBackoff,
+    should_retry: fn(&E) -> Bool,
+};
+
+implement<E> RetryOptions<E> {
+    public fn simple(max_attempts: Int) -> RetryOptions<E>;
+    public fn exponential(max_attempts: Int, initial_delay_ms: Int, max_delay_ms: Int) -> RetryOptions<E>;
+    public fn linear(max_attempts: Int, delay_ms: Int) -> RetryOptions<E>;
+    public fn with_should_retry(self, predicate: fn(&E) -> Bool) -> RetryOptions<E>;
+}
+
+public fn retry_with_strategy<T, E, F: fn() -> Result<T, E>>(operation: F, config: RetryOptions<E>) -> Result<T, E>;
+public fn retry<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, operation: F, initial_delay_ms: Int = 100, max_delay_ms: Int = 5000) -> Result<T, E>;
+public fn retry_linear<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, delay_ms: Int, operation: F) -> Result<T, E>;
+public fn retry_immediate<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, operation: F) -> Result<T, E>;
+public fn retry_jittered<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, initial_delay_ms: Int, max_delay_ms: Int, operation: F) -> Result<T, E>;
+```
+
+```verum
+mount core.base.retry.{RetryOptions, retry_with_strategy};
+
+type RpcError is Transient | Fatal;
+
+fn fetch_with_retry(mut remaining_failures: Int) -> Result<Int, RpcError> {
+    let opts: RetryOptions<RpcError> = RetryOptions.linear(4, 10)
+        .with_should_retry(|err: &RpcError| *err is RpcError.Transient);
+    retry_with_strategy(|| {
+        if remaining_failures > 0 {
+            remaining_failures -= 1;
+            Result.Err(RpcError.Transient)
+        } else {
+            Result.Ok(200)
+        }
+    }, opts)
+}
+```
+
+`max_attempts` 인자는 첫 번째 호출을 포함하며 최소 1 이상이어야 합니다(진입 시 단언됨). `retry_with_strategy`는 추가 시도가 가능할 때 현재 오류에 대한 참조와 함께 `should_retry`를 호출합니다. 결과가 거짓이면 대기 없이 해당 오류를 즉시 반환합니다. 참이면 `delay_for_attempt(attempt)` 밀리초(시도 인덱스 `0`부터 시작) 동안 대기한 뒤 연산을 다시 호출합니다. 마지막으로 실패한 시도에서는 해당 시도의 오류를 직접 반환하며, `E`는 `Clone`을 구현할 필요가 없습니다.
 
 컴파일러가 특수화(specialization) 과정에서 콜백의 호출 규약을 잃어버릴 경우 재시도 연산의 네이티브 컴파일이 실패할 수 있습니다.
 
@@ -95,7 +196,7 @@ slug: "/ko/docs/stdlib/base"
 | **선언된 수치 본문** | 소스 본문을 가진 정확히 해석된 수치 메서드는 원시 너비 디스패치보다 먼저 자신의 선언 계약을 유지합니다. | `USize`와 `UInt64`는 동일한 메서드 이름에 대해 서로 다른 반환 타입을 선언할 수 있습니다. |
 | **Tier-0 인라인** | 선택된 수치 소스 본문이 우선하지 않을 때 인터프리터가 처리하는 내장 원시 메서드(`Int.cmp`, `Bool.lt`, `Float.partial_cmp`, `Text.eq`, `List.len`, `Map.get`, ...). | `42.cmp(&43) == Less` |
 | **리시버 타입 한정 조회** | 함수 테이블에서 `<TypeName>.<method>`를 조회합니다. 리시버 힙 헤더의 TypeId를 사용하여 타입 이름을 복원합니다. | `MyError.message(&err)` |
-| **내장 TypeId → 정규 이름 폴백** | 리시버가 하드코딩된 내장 TypeId(Range/List/Map/Set/Maybe/Result/...)를 가지고 있으나 `self.types`에 `TypeDescriptor`가 없는 경우, 디스패처는 TypeId를 정규 이름(`TypeId(517)`의 경우 `Range` 등)으로 매핑하고 조회를 재시도합니다. | `range`가 `TypeId::RANGE`를 가지는 `range.collect()` |
+| **내장 TypeId → 정규 이름 폴백** | 리시버가 하드코딩된 내장 TypeId(Range/List/Map/Set/Maybe/Result/...)를 가지고 있으나 `self.types`에 `TypeDescriptor`가 없는 경우, 디스패처는 TypeId를 정규 이름(`TypeId(517)`의 경우 `Range` 등)으로 매핑하고 조회를 재시도합니다. | `range`가 범위 `TypeId`를 가지는 `range.collect()` |
 | **리시버 타입 재정의(한정 불일치)** | 코드 생성기가 `T.method`를 방출했으나 런타임 리시버가 실제로 다른 타입인 경우(별칭/추론 편차), 디스패처는 `<actual>.<bare>`로 재시도합니다. | `Result` 리시버에 대해 `Text.is_err`로 코드 생성된 `r.is_err()` |
 | **프로토콜 기본 메서드 폴백** | 리시버의 `TypeDescriptor.protocols`를 순회하며 각 구현에 대해 프로토콜의 기본 본문(`<ProtocolName>.<method>`)을 시도합니다. | `message`를 재정의하지 않고 `implement ErrorProtocol`을 구현한 사용자 `MyError`에서의 `err.message()` |
 | **Deref 프로토콜 자동 역참조** | 힙 리시버에서 메서드 디스패치가 실패하면 `deref()`를 호출해 내부 값을 언래핑하면서 Deref 체인(최대 깊이 4)을 따라간 뒤 한정 이름으로 디스패치를 재시도합니다. | `RefMut<List<T>>`에서의 `refmut.push(item)` |
@@ -122,7 +223,8 @@ type Maybe<T> is None | Some(T);
 let a: Maybe<Int> = Maybe.Some(42);
 let b: Maybe<Int> = Maybe.None;
 
-let parsed = "42".parse_int();  // returns Maybe<Int>
+let parsed: Result<Int, ParseError> = "42".parse_int();  // Result<Int, ParseError>
+let maybe_n: Maybe<Int> = "42".parse_int().ok();         // or "42".try_to_int()
 ```
 
 ### 검사 {#inspecting}
@@ -226,7 +328,7 @@ fn first_word(text: &Text) -> Maybe<Text> {
 type Result<T, E> is Ok(T) | Err(E);
 ```
 
-표준 오류 타입입니다. 관례적으로 `E`는 전용 오류 열거형(`type ParseError is …`)이며, 간단한 코드에서는 `Text`를 사용하기도 합니다.
+표준 오류 타입입니다. 관례적으로 `E`는 전용 오류 합 타입(`type ParseError is …`)이며, 간단한 코드에서는 `Text`를 사용하기도 합니다.
 
 ### 생성 {#constructing-1}
 
@@ -238,10 +340,12 @@ let r: Result<Int, Text> = Result.Err("bad");
 ### 검사 {#inspecting-1}
 
 ```verum
+type FetchError is NotFound | Timeout;
+
 r.is_ok() -> Bool
 r.is_err() -> Bool
 r.is_ok_and(|v| *v > 0)
-r.is_err_and(|e| matches(e, Error.Timeout))
+r.is_err_and(|e| *e is FetchError.Timeout)
 ```
 
 ### 변환 {#conversion}
@@ -302,7 +406,7 @@ type Error is { message: Text };
 let e = Error.new("something broke");
 ```
 
-`Debug + Display + Describable + Eq + Clone`을 구현합니다. 타입이 지정된 오류 계층을 도입하기 전에 유용합니다. 실패 모드가 안정화되면 전용 오류 열거형(`type MyError is | NotFound | Timeout(Duration)`)으로 교체하십시오.
+`Debug + Display + Describable + Eq + Clone`을 구현합니다. 타입이 지정된 오류 계층을 도입하기 전에 유용합니다. 실패 모드가 안정화되면 전용 오류 합 타입(`type MyError is | NotFound | Timeout(Duration)`)으로 교체하십시오.
 
 ### `?` 연산자 {#operator-1}
 
@@ -760,6 +864,61 @@ let by_len: Map<Int, List<Text>> = words.iter()
     });
 ```
 
+### 트랜스듀서 (`Transducer`, `StatefulTransducer`, `Reducer`, `ReduceResult`) {#transducers-transducer-statefultransducer-reducer-reduceresult}
+
+트랜스듀서는 기반 소스나 누산기와 독립적으로 시퀀스 변환을 합성하며, 랭크-2 다형 스텝 함수(`fn<R>(...)`)를 사용해 단일 패스로 실행합니다. 네 가지 타입과 `Continue`, `Reduced` 생성자는 모두 `core.base`에서 재내보냅니다.
+
+```verum
+public type Reducer<A, R> is fn(R, A) -> ReduceResult<R>;
+
+public type ReduceResult<R> is Continue(R) | Reduced(R);
+// 메서드: unwrap(self) -> R, is_reduced(&self) -> Bool, map<S>(self, f: fn(R) -> S) -> ReduceResult<S>
+
+public type Transducer<A, B> is { /* 랭크-2 다형 스텝 변환 */ };
+public type StatefulTransducer<A, B, S> is { /* 초기 상태 + 상태 유지 랭크-2 변환 */ };
+```
+
+#### 무상태 및 상태 유지 트랜스듀서 팩토리 (`Transducer` 모듈) {#stateless-and-stateful-transducer-factories-transducer-module}
+
+| 팩토리 | 결과 타입 | 동작 |
+|---|---|---|
+| `Transducer.new(transform)` | `Transducer<A, B>` | 사용자 정의 랭크-2 스텝 변환을 감쌉니다. |
+| `Transducer.identity()` | `Transducer<A, A>` | 모든 원소를 변경 없이 통과시킵니다. |
+| `Transducer.map(f)` | `Transducer<A, B>` | 각 원소에 `f: fn(A) -> B`를 적용합니다. |
+| `Transducer.filter(pred)` | `Transducer<A, A>` | `pred(&item)`이 `true`인 원소만 유지합니다. |
+| `Transducer.filter_map(f)` | `Transducer<A, B>` | `f: fn(A) -> Maybe<B>`로 매핑하고 `Maybe.None`을 버립니다. |
+| `Transducer.take_while(pred)` | `Transducer<A, A>` | `pred(&item)`이 참인 동안 원소를 통과시킨 뒤 `ReduceResult.Reduced`를 알립니다. |
+| `Transducer.inspect(f)` | `Transducer<A, A>` | 스트림을 변경하지 않고 `f(&item)`을 호출합니다. |
+| `Transducer.compose2(first, second)` | `Transducer<A, C>` | `first: Transducer<A, B>` 다음에 `second: Transducer<B, C>`를 합성합니다. |
+| `Transducer.compose(transducers)` | `Transducer<A, A>` | `List<Transducer<A, A>>`를 왼쪽에서 오른쪽으로 폴드합니다. |
+| `Transducer.take(n)` | `StatefulTransducer<A, A, Int>` | 최대 `n`개의 원소를 산출한 뒤 조기 중단합니다. |
+| `Transducer.drop(n)` | `StatefulTransducer<A, A, Int>` | 처음 `n`개의 원소를 건너뜁니다. |
+| `Transducer.drop_while(pred)` | `StatefulTransducer<A, A, Bool>` | `pred`를 만족하는 선행 원소들을 건너뜁니다. |
+| `Transducer.dedupe()` | `StatefulTransducer<A, A, Maybe<A>>` | 연속된 중복을 제거합니다(`A: Eq + Clone`). |
+| `Transducer.enumerate()` | `StatefulTransducer<A, (Int, A), Int>` | 각 원소를 0 기반 인덱스와 쌍으로 묶습니다. |
+
+사용자 정의 상태 유지 트랜스듀서는 `StatefulTransducer.new(initial, transform)`으로 생성하고 `into_parts()`로 언팩할 수 있습니다. `Iterator`를 통해 트랜스듀서를 구동합니다:
+
+- `iter.transduce(xform: Transducer<Self.Item, B>) -> TransducedIter<Self, B>`
+- `iter.transduce_stateful(xform: StatefulTransducer<Self.Item, B, S>) -> StatefulTransducedIter<Self, B, S>`
+- `iter.reduce_with(init: R, reducer: fn(R, Self.Item) -> ReduceResult<R>) -> R` (`ReduceResult.Reduced`에서 단락 평가를 수행합니다. 크로스 모듈 `Iterator` 리시버는 현재 `reduce_with`를 호출하기 전에 중간 어댑터가 필요합니다)
+
+```verum
+mount core.base.iterator.{Transducer, ReduceResult};
+
+fn main() {
+    let pipeline = Transducer.compose2(
+        Transducer.filter(|x: &Int| *x % 2 == 0),
+        Transducer.map(|x: Int| x * 10),
+    );
+    let out: List<Int> = (1..7).transduce(pipeline).collect();
+    assert_eq(out, [20, 40, 60]);
+
+    let first_two: List<Int> = (10..20).transduce_stateful(Transducer.take(2)).collect();
+    assert_eq(first_two, [10, 11]);
+}
+```
+
 ### 주의 사항 — 소비된 이터레이터 재사용 {#pitfall-re-using-a-consumed-iterator}
 
 이터레이터는 `Clone`을 구현하지 않는 한 일회용입니다. 이터레이터의 일부만 소비하고 나중에 계속 순회하려면 `.by_ref()`를 사용하십시오.
@@ -822,11 +981,11 @@ let result = computed.force();   // computes on first call, caches
 | `RefCell<T>` | `T: Eq` | — | — (내부 가변성) | `T: Clone` | `T: Default` | `T: Debug` | `T: Display` |
 | `OnceCell<T>` | `T: Clone+Eq` | — | `T: Clone+Hash` | `T: Clone` | 예 | `T: Clone+Debug` | `T: Clone+Display` |
 
-`Cell`과 `RefCell`은 의도적으로 **`Hash`를 생략**합니다. 내부 가변성으로 인해 `Map<Cell<T>, V>`에 삽입한 뒤 조회하기 사이에 담긴 값(그리고 그 해시값)이 변할 수 있어 맵 불변식이 깨지기 때문입니다. 이는 Rust의 `Cell<T>: !Hash` / `RefCell<T>: !Hash`와 동일한 정책입니다. `OnceCell<T>`는 일회 쓰기 전용이므로, 일단 `set()`이 성공하면 `Eq`와 `Hash` 모두 영구히 동일한 값을 보게 되어 Hash–Eq 불변식이 유지되며 `Map<OnceCell<T>, V>`도 건전하게 동작합니다.
+`Cell`과 `RefCell`은 의도적으로 **`Hash`를 생략**합니다. 내부 가변성으로 인해 `Map<Cell<T>, V>`에 삽입한 뒤 조회하기 사이에 담긴 값(그리고 그 해시값)이 변할 수 있어 맵 불변식이 깨지기 때문입니다. `OnceCell<T>`는 일회 쓰기 전용이므로, 일단 `set()`이 성공하면 `Eq`와 `Hash` 모두 영구히 동일한 값을 보게 되어 Hash–Eq 불변식이 유지되며 `Map<OnceCell<T>, V>`도 건전하게 동작합니다.
 
 `Cell` / `OnceCell`의 `Display`는 내부 값의 `Display`에 투명하게 위임하며, 래퍼는 사용자용 렌더링에서 보이지 않습니다. `RefCell`의 `Display`는 활성 가변 대여가 없을 때는 동일하게 동작하고, 그렇지 않으면 센티널 `<borrowed>`로 폴백합니다(가변 대여와 동시에 `fmt`를 위해 공유 대여를 내어주는 것은 동적 대여 검사를 위반하므로, 포매터 내부에서 패닉을 일으키는 것보다 센티널을 출력하는 편이 낫기 때문입니다).
 
-스레드 안전한 동등 타입은 [`sync`](/ko/docs/stdlib/sync)(`AtomicCell`, `Mutex`, `RwLock`, `OnceLock`)를 참고하십시오.
+스레드 안전한 동등 타입은 [`core.sync`](/ko/docs/stdlib/sync)(`AtomicInt`, `Mutex`, `RwLock`, `OnceLock`)를 참고하십시오.
 
 ---
 
@@ -960,7 +1119,7 @@ ptr_offset(p, n)
 
   * `Debug`는 **구조화 로그 페이로드**(`core.base.log.{trace,debug,info,warn,error}`, `f"…{x:?}…"`, gdb 스타일 덤프, 스냅샷 직렬화기)를 위한 것입니다. 여기서는 래퍼 자체가 정보입니다. 장애 분석 중에 `Heap("hello")`와 원시 `"hello"`를 구분할 수 있어야 "힙에 소유된 값"인지 스택 값인지 판별할 수 있습니다.
 
-이러한 분리는 Rust의 `Display for Box<T>` / `Debug for Box<T>` 관례를 따르며, 위의 [Display + Debug + Eq 3종 세트 계약](#the-display-debug-eq-triple-error-type-contract)과도 일치합니다. 이제 모든 공개 표준 라이브러리 포인터 타입은(내부 타입의 바운드에 따라) `Display + Debug + Eq + Hash + Clone + Default + Ord`를 제공합니다.
+이러한 분리는 위의 [Display + Debug + Eq 3종 세트 계약](#the-display-debug-eq-triple-error-type-contract)과 일치합니다. 모든 공개 표준 라이브러리 포인터 타입은(내부 타입의 바운드에 따라) `Display + Debug + Eq + Hash + Clone + Default + Ord`를 제공합니다.
 
 전체 메모리 원시 요소는 [`mem`](/ko/docs/stdlib/mem)을 참고하십시오.
 
@@ -1211,7 +1370,7 @@ type Deserialize is protocol {
 }
 ```
 
-포맷은 이중 프로토콜인 `Serializer` / `Deserializer`의 구현이 제공합니다(JSON, TOML, YAML 등 포맷별로 하나씩). 대부분의 사용자 타입은 `@derive(Serialize, Deserialize)`만 붙이고 외부 cog(예: `toml`, `serde_json` 동등 라이브러리)가 포맷을 구동하도록 맡기면 됩니다.
+포맷은 이중 프로토콜인 `Serializer` / `Deserializer`의 구현이 제공합니다(JSON, TOML, YAML 등 포맷별로 하나씩). 대부분의 사용자 타입은 `@derive(Serialize, Deserialize)`만 붙이고 [`core.encoding`](/ko/docs/stdlib/encoding) 또는 [`core.configuration`](/ko/docs/stdlib/configuration)의 포맷 드라이버가 직렬화를 구동하도록 맡기면 됩니다.
 
 헬퍼 빌더:
 
@@ -1329,7 +1488,7 @@ let rec = LogRecordBuilder.new()
     .message("disk full".to_text())
     .field("disk".to_text(),    "/var".to_text())
     .field("free_gb".to_text(), "0".to_text())
-    .module_path("daemon::disk".to_text())
+    .module_path("daemon.disk".to_text())
     .file("disk.vr".to_text())
     .line(142)
     .build();
@@ -1383,9 +1542,30 @@ fn main() { assert(probe_first_difference() == 1); }
 
 ---
 
+## 강제 변환 마커 프로토콜 (`core.base.coercion`) {#coercion-marker-protocols-core-base-coercion}
+
+Ring 0 (`primitive`, `core.prelude`에서 재내보내기). `core.base.coercion`은 타입 검사기의 하드코딩된 타입 이름 목록을 `implement` 블록을 통해 옵트인하는 빈 마커 프로토콜로 대체합니다.
+
+| 프로토콜 | 단일화기 강제 변환 규칙 | 대표적인 구현 타입 |
+|---|---|---|
+| `IntCoercible` | 산술, 비교, 인덱싱 컨텍스트에서 양방향 `Self ↔ Int` 강제 변환(런타임 변환은 여전히 `Cast` / `From<Int>`에 의존). | FFI 핸들, `FileDesc`, `Duration`, 비트플래그 |
+| `TensorLike` | 수학 표현식에서 양방향 `Float ↔ Tensor<Float>` 강제 변환. | `DynTensor<T>`, `Vector<T>`, `Tangent<T>`, `Cotangent<T>` |
+| `Indexable` | **선언적 마커 전용** — 단일화기가 읽지 않으며, 독자에게 `[i: Int]` 인덱싱 지원을 문서화합니다. | `List<T>`, 슬라이스, `Range` |
+| `RangeLike` | `(Maybe<USize>, Maybe<USize>)` 슬라이스 범위 형태가 기대되는 곳에 구간 값을 허용합니다. | `Range`, `RangeInclusive`, `RangeFrom`, `RangeTo` |
+| `BytewiseFfi` | OS/ABI 경계를 넘나드는 양방향 `[Byte]` ↔ 패킹된 FFI 레코드 강제 변환. | `Sockaddr`, `SockaddrIn`, 플랫폼 `sockaddr` 레코드 |
+| `SizedNumeric` | 크기 지정 수치 타입과 스칼라 래퍼 간의 교차 강제 변환; **`Numeric`과 구분됨**(산술 메서드 불필요). | `UInt8`..`Int128`, `Float32`/`Float64`, `Duration`, `Instant` |
+| `ArrayCoercible` | 순서가 있는 단일 매개변수 컨테이너 `C<T>`가 기대되는 곳에 고정 크기 배열 리터럴 `[T; N]`을 허용합니다. | `List<T>` (순서 없는 집합/맵에는 구현하지 **마십시오**) |
+
+```verum
+type Port is (UInt16);
+implement IntCoercible for Port {}
+```
+
+---
+
 ## 원시 타입 메서드 (`primitives.vr`) {#primitive-methods-primitives-vr}
 
-내장 수치 / 문자 타입에 정의된 고유 메서드입니다. 주요 항목만 발췌했으며 전체 목록은 소스를 참고하십시오.
+내장 수치, 불리언 및 문자 타입(`core/base/primitives.vr`)에 정의된 고유 메서드입니다. 주요 항목만 발췌했으며 전체 크기 지정 정수(`Int8`..`Int128`, `UInt8`..`UInt128`, `ISize`, `USize`, `Float32`) 매트릭스는 소스를 참고하십시오.
 
 부호 있는 정수 및 부호 없는 정수 리시버의 경우, `x.min(y)`와 `x.max(y)`는 리시버의 정수 순서를 사용하여 더 작거나 더 큰 피연산자를 선택합니다. `lo <= hi`일 때 `x.clamp(lo, hi)`는 구간 아래에서는 `lo`를, 위에서는 `hi`를, 구간 안에서는 `x`를 반환합니다. 세 메서드 모두 `Int128`과 `UInt128`을 포함하여 전체 정수 너비를 보존합니다.
 
@@ -1395,114 +1575,97 @@ fn main() { assert(probe_first_difference() == 1); }
 
 ### `Int` (64비트 부호 있는 정수) {#int-64-bit-signed}
 
-```
+```text
 constants:    Int.MIN  Int.MAX  Int.BITS
-predicates:   is_positive, is_negative, is_zero, is_power_of_two
-arithmetic:   abs, signum, pow(n), min, max, clamp
-checked:      checked_add, checked_sub, checked_mul, checked_div, ...
-wrapping:     wrapping_add, wrapping_sub, wrapping_mul, ...
-saturating:   saturating_add, saturating_sub, saturating_mul
-overflowing:  overflowing_add (-> (T, Bool)), ...
+predicates:   is_positive, is_negative, is_zero, is_power_of_two, in_range
+arithmetic:   abs, unsigned_abs (-> UInt64), signum, pow(exp), min, max, clamp,
+              midpoint, abs_diff, ilog2, ilog10
+checked:      checked_add, checked_sub, checked_mul, checked_div, checked_rem,
+              checked_neg, checked_shl, checked_shr, checked_pow
+wrapping:     wrapping_add, wrapping_sub, wrapping_mul, wrapping_div, wrapping_rem,
+              wrapping_neg, wrapping_shl, wrapping_shr
+saturating:   saturating_add, saturating_sub, saturating_mul, saturating_pow
+overflowing:  overflowing_add, overflowing_sub, overflowing_mul,
+              overflowing_shl, overflowing_shr (-> (Int, Bool))
 bits:         leading_zeros, trailing_zeros, count_ones, count_zeros,
-              swap_bytes, reverse_bits, rotate_left, rotate_right
-bytes:        to_le_bytes, to_be_bytes, from_le_bytes, from_be_bytes
-conversion:   to_float, to_binary, to_hex, to_octal, to_text, parse_int
+              swap_bytes, reverse_bits, rotate_left, rotate_right, to_bits
+bytes:        to_le_bytes, to_be_bytes, from_le_bytes, from_be_bytes ([Byte; 8]),
+              to_ne_bytes, from_ne_bytes (List<Byte>)
 euclidean:    div_euclid, rem_euclid
-range:        in_range, ilog2, ilog10, abs_diff
+conversion:   to_float, to_binary, to_hex, to_octal, to_text, format_width,
+              Int.from_str_radix(&Text, radix) -> Result<Int, ParseError>
 ```
 
-모든 `Int`에 대해 크기가 표현 가능해야 한다면 `n.unsigned_abs()`를 사용하십시오. 그 `UInt64` 결과는 `Int.MIN`의 크기를 정확하게 `9223372036854775808_u64`로 표현합니다.
+모든 `Int`에 대해 크기가 표현 가능해야 한다면 `n.unsigned_abs()`를 사용하십시오. 그 `UInt64` 결과는 `Int.MIN`의 크기를 정확하게 `9223372036854775808_u64`로 표현합니다. 10진수 텍스트를 파싱하려면 `text.parse_int()`(`core.text`) 또는 `FromStr`을 사용하십시오.
 
-### `Float` (64비트) {#float-64-bit}
+### `Float` (64비트 IEEE 754) {#float-64-bit-ieee-754}
 
-```
-constants:    Float.MIN  Float.MAX  Float.MIN_POSITIVE  Float.NAN
-              Float.INFINITY  Float.NEG_INFINITY
-classify:     is_nan, is_infinite, is_finite, is_normal,
-              is_sign_positive, is_sign_negative
-arithmetic:   abs, signum, trunc, fract, round, ceil, floor,
-              sqrt, cbrt, pow(n), exp, log, log10, log2
-trig:         sin, cos, tan, asin, acos, atan, atan2
+```text
+constants:    Float.MIN  Float.MAX  Float.MIN_POSITIVE  Float.EPSILON
+              Float.INFINITY  Float.NEG_INFINITY  Float.NAN  Float.BITS
+              Float.PI  Float.E
+constructors: Float.infinity(), Float.neg_infinity(), Float.nan()
+classify:     is_nan, is_infinite, is_finite, is_normal, is_subnormal,
+              is_positive, is_negative, is_sign_positive, is_sign_negative, is_zero
+arithmetic:   abs, signum, recip, trunc, fract, round, ceil, floor,
+              sqrt, cbrt, pow(exp), powi(n), exp, exp_m1, exp2,
+              ln, ln_1p, log10, log2, log_base(base), div_euclid, rem_euclid
+trig:         sin, cos, tan, asin, acos, atan, atan2, Float.from_atan2, sin_cos,
+              to_degrees, to_radians
 hyper:        sinh, cosh, tanh, asinh, acosh, atanh
-ops:          min, max, clamp, copysign, fma, hypot
-conversion:   to_int, to_bits, from_bits, to_string, parse_float
+ops:          min, max, clamp, mul_add, copysign, hypot, midpoint, lerp, total_cmp
+bytes/bits:   to_bits, Float.from_bits, to_le_bytes, to_be_bytes, to_ne_bytes,
+              from_le_bytes, from_be_bytes, from_ne_bytes ([Byte; 8])
+conversion:   to_int, to_text, to_precision(n), format_width
 ```
 
-`Float32`는 IEEE 754 binary32 정밀도를 사용합니다. `Float`에서의 캐스트, `f32` 리터럴, 그리고 `Float32` 바인딩에 대입된 리터럴은 모두 해당 정밀도로 반올림됩니다. 예를 들어 `16777217.0 as Float32`는 다시 확장하면 `16777216.0`이 됩니다. `Float32.to_bits()`는 `UInt32`를 반환합니다. `1.0f32`의 인코딩은 `0x3f800000`이며, `1e-40`은 binary32에서 비정규(subnormal) 수입니다.
+10진수 텍스트를 `Float`로 파싱하려면 `text.parse_float()`(`core.text`) 또는 `FromStr`을 사용하십시오.
+
+`Float32`는 IEEE 754 binary32 정밀도를 사용합니다. `Float`에서의 캐스트, `_f32` 리터럴, 그리고 `Float32` 바인딩에 대입된 리터럴은 모두 해당 정밀도로 반올림됩니다. 예를 들어 `16777217.0 as Float32`는 다시 확장하면 `16777216.0`이 됩니다. `Float32.to_bits()`는 `UInt32`를 반환합니다. `1.0_f32`의 인코딩은 `0x3f800000`이며, `1e-40`은 binary32에서 비정규(subnormal) 수입니다.
 
 ### `Bool` {#bool}
 
+```text
+and_then(other: Bool) -> Bool
+or_else(other: Bool) -> Bool
+xor(other: Bool) -> Bool
+to_int() -> Int                        // 0 or 1
+select<T>(if_true: T, if_false: T) -> T
 ```
-.count()                // count of `true` in a slice (extension idiom)
-.to_int()               // 0 or 1
-.to_text()              // "true" / "false"
-parse_bool(text)
-```
+
+`Bool`은 `Display`, `Debug`, `ToString`을 구현합니다(`"true"` / `"false"` 생성). 텍스트에서 불리언을 파싱하려면 `text.parse_bool()`(`core.text`)을 호출하십시오.
 
 ### `Char` {#char}
 
-```
-classify: is_alphabetic, is_numeric, is_whitespace, is_control,
-          is_uppercase, is_lowercase
+```text
+classify: is_ascii, is_alphabetic, is_numeric, is_alphanumeric, is_whitespace,
+          is_control, is_digit(radix), is_uppercase, is_lowercase
 case:     to_uppercase, to_lowercase
-encoding: encode_utf8, escape_debug
-constants:Char.MIN  Char.MAX  Char.UNICODE_LIMIT
+digits:   to_digit(radix) -> Maybe<Int>, Char.from_digit(digit, radix) -> Maybe<Char>
+encoding: len_utf8, len_utf16, encode_utf8(&mut [Byte]) -> Int, escape_debug, to_text
 ```
 
-### `Byte` {#byte}
+추가 유니코드 분류(`general_category`, `GeneralCategory`, `is_valid_unicode`, `encode_utf16`, `escape_unicode`, `escape_default`, ASCII 헬퍼 및 `CharPattern`)는 [`core.text`](/ko/docs/stdlib/text#char)에 위치합니다.
 
+### `Byte` (`UInt8`의 별칭) {#byte-alias-for-uint8}
+
+```text
+ascii:      is_ascii_alphabetic, is_ascii_digit, is_ascii_alphanumeric,
+            is_ascii_whitespace, to_ascii_uppercase, to_ascii_lowercase
+arithmetic: checked_add, saturating_add, wrapping_add,
+            checked_sub, saturating_sub, wrapping_sub
+conversion: to_int (-> Int)
 ```
-is_ascii, is_ascii_digit, is_ascii_alphabetic, is_ascii_whitespace
-to_int, to_char, to_text
-Byte.from_int(n)
-```
+
+`Byte`는 `UInt8`의 타입 별칭이므로, 모든 `UInt8` 상수(`MIN = 0`, `MAX = 255`, `BITS = 8`)와 수치/비트 메서드(`min`, `max`, `clamp`, `checked_*`, `wrapping_*`, `saturating_*`, `overflowing_*`, `count_ones`, `leading_zeros`, `to_hex`, `UInt8.from_str_radix` 등)도 함께 사용할 수 있습니다. `Int`에서 변환할 때는 명시적 캐스트(`n as Byte`)나 검사된 `TryFrom`을 사용하십시오.
 
 ---
 
-## ID 및 버전 관리 {#ids-and-versioning}
+## 버전 관리, 패턴 매칭 및 문자열 거리 {#ids-and-versioning}
 
-### `uuid` — RFC 4122 / 9562 {#uuid-rfc-4122-9562}
-
-```verum
-let v4 = Uuid.new_v4();                // 122 bits random
-let v7 = Uuid.new_v7();                // 48-bit unix-ms + 74 random bits
-let text: Text = v7.to_text();
-let back = Uuid.parse(&text)?;
-```
-
-v7은 시간 순서로 정렬되며 — 사전순 정렬이 시간순 정렬과 일치하므로 DB 기본 키(B-트리 단편화 없음)에 이상적입니다. 48비트 타임스탬프 접두사는 `core.time.system_time.SystemTime.now().timestamp_millis()`(시스템 시계, Unix의 `clock_gettime(CLOCK_REALTIME)`)에서 가져오며, 나머지 74개의 난수 비트는 `core.sys.common.random_bytes`를 통해 플랫폼 CSPRNG에서 얻습니다.
-
-### `snowflake` — Twitter 64비트 ID {#snowflake-twitter-64-bit-ids}
-
-```verum
-let mut gen = Snowflake.new(DEFAULT_EPOCH_MS, worker_id)?;
-let id: UInt64 = gen.next_id()?;
-
-// Decompose.
-let parts = snowflake.parse(id, DEFAULT_EPOCH_MS);
-// { timestamp_ms, worker_id, sequence }
-```
-
-비트 레이아웃: `[ 0 | 41-bit unix-ms | 10-bit worker | 12-bit seq ]`. 워커 내에서 단조 증가하며, 생성기는 단조롭지 않은 시스템 시계가 조용히 비단조 ID를 생성하지 않도록 두 가지 구분된 시계 역행 오류를 드러냅니다:
-
-- `ClockRegressed(delta_ms)` — 시스템 시계가 이 생성기가 마지막으로 발행한 ID보다 과거로 되돌아갔습니다.
-- `ClockBeforeEpoch(delta_ms)` — 시스템 시계가 설정된 에포크보다 **이전**입니다(예: 2010 Twitter 에포크에 대해 RTC가 설정되지 않아 1970을 읽는 임베디드 시스템이나 미래 에포크를 사용하는 테스트). 이를 통해 조용한 `UInt64` 뺄셈 언더플로와 손상된 비정렬 ID 생성을 방지합니다.
-
-시스템 시계 소스는 `core.time.system_time.SystemTime.now().timestamp_millis()`입니다(Linux/macOS에서는 `clock_gettime(CLOCK_REALTIME)`, Windows에서는 `GetSystemTimePreciseAsFileTime`).
-
-워커당 초당 400만 ID에서 포화됩니다(12비트 시퀀스가 매 밀리초마다 순환).
-
-시스템 간 상호운용성에는 UUID v4/v7을, 명시적 워커 샤딩을 갖춘 콤팩트한 DB 기본 키에는 Snowflake를 선택하십시오.
-
-### `nanoid` — URL 안전 단축 ID {#nanoid-url-safe-short-ids}
-
-```verum
-let id = nanoid.generate();                                 // 21 chars ≈ 126 bits
-let short = nanoid.generate_len(10);
-let hex = nanoid.generate_with_alphabet(b"0123456789abcdef", 16);
-```
-
-`nanoid` JS/Go/Rust/Python 라이브러리와 바이트 단위로 정확히 호환됩니다. 알파벳을 덮는 가장 작은 2의 거듭제곱 마스크에 대한 기각 샘플링(rejection sampling)으로 모듈로 편향을 제거합니다. 기본 길이에서의 생일 충돌 확률은 약 2.4 × 10¹⁸ ID당 1회입니다.
+:::info{title="고유 식별자는 core.id에 위치합니다"}
+UUID(RFC 9562 v4/v7), ULID, NanoID 및 Snowflake ID 생성기는 Ring 2 [`core.id`](/ko/docs/stdlib/id)에 속합니다(`mount core.id.{uuid, ulid, nanoid, snowflake};`).
+:::
 
 ### `semver` — 시맨틱 버저닝 2.0.0 {#semver-semantic-versioning-2-0-0}
 
@@ -1534,23 +1697,69 @@ fn main() {
 
 ### `glob` — 셸 스타일 패턴 매칭 {#glob-shell-style-pattern-matching}
 
-```verum
-glob.matches("src/**/*.rs", "src/foo/bar.rs")    // true
-glob.matches("*.rs", "src/lib.rs")               // false — * doesn't cross /
+Ring 2 (`data`). `mount core.base.glob;`로 마운트하십시오.
 
-let pat = glob.compile("target/**")?;
-pat.matches_path("target/debug/verum")           // true
+```verum
+mount core.base.glob;
+
+fn main() {
+    assert(glob.matches(&"src/**/*.vr", &"src/foo/bar.vr"));
+    assert(!glob.matches(&"*.vr", &"src/lib.vr"));       // *는 /를 넘지 않음
+
+    let pat = glob.compile(&"target/**").unwrap();
+    assert(pat.matches_path(&"target/debug/verum"));
+
+    let ci = glob.compile_with(&"README.*", false).unwrap();
+    assert(ci.matches_path(&"readme.md"));
+}
 ```
+
+| 함수 / 타입 | 시그니처 / 배리언트 |
+|---|---|
+| `compile` | `fn(pattern: &Text) -> Result<GlobPattern, GlobError>` (대소문자 구분) |
+| `compile_with` | `fn(pattern: &Text, case_sensitive: Bool) -> Result<GlobPattern, GlobError>` |
+| `matches` | `fn(pattern: &Text, path: &Text) -> Bool` (단발성 컴파일 + 매칭; 잘못된 패턴 시 `false` 반환) |
+| `GlobPattern.matches_path` | `fn(&self, path: &Text) -> Bool` |
+| `GlobError` | `UnclosedClass \| EmptyClass \| TrailingEscape` (`Display`, `Debug`, `Eq`) |
 
 | 형태 | 일치 대상 |
 | ---- | ------- |
 | `*` | 구분자가 아닌 문자의 시퀀스 |
 | `**` | 임의 개수의 경로 세그먼트 |
 | `?` | 구분자가 아닌 단일 문자 |
-| `[abc]` / `[a-z]` / `[!abc]` | 문자 클래스 / 범위 / 부정 |
+| `[abc]` / `[a-z]` / `[!abc]` | 문자 클래스 / 범위 / 부정 (`^`도 허용) |
 | `\c` | 리터럴 `c` |
 
-`**`는 Bazel / Cargo / Jest / `.gitignore` 관례인 `fnmatch(FNM_PATHNAME \| FNM_LEADING_DIR)`를 따릅니다.
+`**`는 표준 `.gitignore` / 워크스페이스 매니페스트 관례인 `fnmatch(FNM_PATHNAME \| FNM_LEADING_DIR)`를 따릅니다. 매칭은 재귀적 백트래킹 없이 단일 불리언 행 위에서 최악의 경우 `O(|pattern| * |path|)` 시간으로 반복 실행됩니다.
+
+### `string_distance` — Levenshtein & Jaro-Winkler (`core.base.string_distance`) {#stringdistance-levenshtein-jaro-winkler-core-base-stringdistance}
+
+Ring 2 (`data`). 오타 제안, 퍼지 검색 및 레코드 연계를 위한 바이트 수준 편집 거리 및 유사도 헬퍼입니다. `mount core.base.string_distance;`로 마운트하십시오.
+
+| 함수 | 시그니처 | 비고 |
+|---|---|---|
+| `levenshtein` | `fn(a: &[Byte], b: &[Byte]) -> Int` | 정확한 편집 거리(삽입/삭제/치환); 롤링 행(rolling row)을 통해 `O(m * n)` 시간, `O(min(m, n))` 공간. |
+| `levenshtein_bounded` | `fn(a: &[Byte], b: &[Byte], max: Int) -> Maybe<Int>` | 행의 모든 셀이 `max`를 초과하면 조기에 `Maybe.None`으로 중단합니다. |
+| `jaro` | `fn(a: &[Byte], b: &[Byte]) -> Float` | `[0.0, 1.0]` 범위의 Jaro 유사도. |
+| `jaro_winkler` | `fn(a: &[Byte], b: &[Byte]) -> Float` | 기본 유사도가 `0.7` 이상일 때 최대 4바이트 공통 접두사 가중치(`0.1 * prefix * (1 - jaro)`)를 적용한 Jaro 유사도. |
+| `closest` | `fn(query: &[Byte], candidates: &[&[Byte]], max_distance: Int = 3) -> Maybe<(Int, Int)>` | `max_distance` 이내의 `(best_index, distance)`를 반환합니다. |
+| `levenshtein_text` | `fn(a: &Text, b: &Text) -> Int` | `levenshtein`의 편의용 `Text` 래퍼. |
+| `jaro_text` | `fn(a: &Text, b: &Text) -> Float` | `jaro`의 편의용 `Text` 래퍼. |
+| `jaro_winkler_text` | `fn(a: &Text, b: &Text) -> Float` | `jaro_winkler`의 편의용 `Text` 래퍼. |
+| `closest_text` | `fn(query: &Text, candidates: &List<Text>, max_distance: Int = 3) -> Maybe<Text>` | `max_distance` 이내에서 가장 가까운 후보의 복제본을 반환합니다. |
+| `closest_n` | `fn(query: &Text, candidates: &List<Text>, n: Int) -> List<(Text, Int)>` | 거리 오름차순으로 정렬된 상위 `n`개의 `(candidate, distance)` 쌍(동률 시 입력 순서 우선). |
+
+```verum
+mount core.base.string_distance.{levenshtein_text, jaro_winkler_text, closest_text};
+
+fn main() {
+    assert_eq(levenshtein_text(&"kitten", &"sitting"), 3);
+    assert(jaro_winkler_text(&"martha", &"marhta") > 0.95);
+
+    let cmds: List<Text> = ["commit".clone(), "branch".clone(), "checkout".clone()];
+    assert_eq(closest_text(&"cmmit", &cmds, 2), Maybe.Some("commit".clone()));
+}
+```
 
 ---
 

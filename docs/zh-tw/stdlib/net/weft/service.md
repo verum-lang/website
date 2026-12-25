@@ -1,31 +1,44 @@
 ---
 sidebar_position: 2
 title: "Service / Layer / ServiceBuilder"
-description: 輪詢 Weft 服務的就緒狀態、透過許可分派請求，並組合借用層。
+description: "輪詢 Weft 服務的就緒狀態、透過仿射 Permit 分派請求、組合借用中介軟體層，以及套用逐請求逾時限制。"
+status: unverified
+status_detail: "Service、Permit、Layer、ServiceBuilder、Identity 與 TimeoutLayer 皆已實作於 core.net.weft.{service, timeout}；INVENTORY.md 中目前沒有專屬的子模組一致性測試列。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "b74fd39e15df6c38"
+canonicalSha256: "f051096753b574c3"
 slug: "/zh-tw/docs/stdlib/net/weft/service"
 ---
 
-# `core.net.weft.service` {#core-net-weft-service}
+# `core.net.weft.service` & `core.net.weft.timeout` {#core-net-weft-service-core-net-weft-timeout}
 
-`Service<Req, Resp>` 負責處理型別為 `Req` 的請求並回傳 `Result<Resp, Self.Error>`。實作者需提供 `poll_ready` 與 `call`。應用程式碼可使用 `ready` 與 `Permit.dispatch` 在每次呼叫前等待容量可用。
+`core.net.weft.service` 定義了 Weft 可組合的請求處理協定（`Service<Req, Resp>` 與 `Layer<Inner>`）、仿射就緒權杖（`Permit`）以及流暢的中介軟體組合器（`ServiceBuilder<S>`）。`core.net.weft.timeout` 則在 `Layer` 之上建構了逐請求的期限強制機制（`TimeoutLayer`）。
 
-## 等待就緒並分派 {#wait-for-readiness-and-dispatch}
+## `Service<Req, Resp>` 與仿射 `Permit` {#service-and-affine-permit}
 
-| `poll_ready` 的回傳結果 | `ready` 的行為 |
+`Service<Req, Resp>` 將背壓輪詢（`poll_ready`）與請求執行（`call`）分離：
+
+```verum
+public type Service<Req, Resp> is protocol {
+    type Error;
+
+    fn poll_ready(&mut self, cx: &mut Context) -> Poll<Result<(), Self.Error>>;
+    async fn call(&mut self, req: Req) -> Result<Resp, Self.Error>;
+};
+```
+
+應用程式碼應透過 `ready(&mut service).await?` 取得仿射的 `Permit<S, Req, Resp>`，而非手動呼叫 `poll_ready` 與 `call`。仿射型別規則在靜態時期保證每次就緒授權最多只能授權一次 `permit.dispatch(req).await`。
+
+| `poll_ready` 的回傳結果 | `ready(&mut svc)` 的行為 |
 | --- | --- |
-| `Poll.Pending` | 等待喚醒器（waker）並再次輪詢該服務。 |
-| `Poll.Ready(Result.Ok(()))` | 回傳單次請求的許可（permit）。 |
-| `Poll.Ready(Result.Err(error))` | 回傳該錯誤並完成 future。 |
-
-回傳 `Poll.Pending` 的服務會安排在下次輪詢能推進進度時進行喚醒。此範例在第一次輪詢時排程立即重試。由佇列支援的服務則可保留喚醒器，直到有空間可用為止。
+| `Poll.Pending` | 暫停直到已註冊的喚醒器（waker）通知並再次輪詢 |
+| `Poll.Ready(Result.Ok(()))` | 解析為授權單次 `dispatch` 的 `Result.Ok(permit)` |
+| `Poll.Ready(Result.Err(error))` | 以 `Result.Err(error)` 完成 |
 
 ```verum
 mount core.net.weft.service.{Service, Permit, ready};
-mount core.async.poll.Poll;
-mount core.async.waker.Context;
+mount core.async.poll.{Poll};
+mount core.async.waker.{Context};
 
 type Counter is { polls: Int, total: Int };
 
@@ -53,13 +66,35 @@ async fn add(counter: &mut Counter, amount: Int) -> Result<Int, Int> {
 }
 ```
 
-`Permit` 與 `PollReadyFuture` 是 `affine` 型別，而 `dispatch` 會消耗其許可。請在使用完該許可後，再向同一個服務請求下一個許可。編譯器會拒絕透過已移動之許可進行的第二次分派。呼叫端也必須在跨越獨立 `await` 運算式時維持獨佔存取權。再次輪詢已完成的就緒 future 會引發 panic。
+- `Permit` 與 `PollReadyFuture` 皆為 `affine`；在 `dispatch` 中消耗 `permit` 會釋放 `&mut S` 借用，使之後可以請求新的許可。
+- 在 `PollReadyFuture` 已回傳 `Poll.Ready` 後再次輪詢它會觸發 panic。
 
-## 使用層包裹服務 {#wrap-a-service-with-a-layer}
+## `Layer<Inner>`、`ServiceBuilder<S>` 與 `Identity` {#layer-servicebuilder-and-identity}
 
-`ServiceBuilder.new(inner)` 會取得內部值的所有權。其 `layer` 方法接收 `self` 與型別為 `&L` 的層級參數，其中 `L: Layer<S>`。它會呼叫 `layer.wrap(inner)` 並回傳 `ServiceBuilder<L.Wrapped>`。每次後續呼叫都會包裹前一次的結果。`build()` 則會回傳最終值。
+```verum
+public type Layer<Inner> is protocol {
+    type Wrapped;
+    fn wrap(&self, inner: Inner) -> Self.Wrapped;
+};
 
-層級可回傳指向自身狀態的參考。呼叫端必須在結果使用期間保持該層級存活。
+public type ServiceBuilder<S> is {
+    inner: S,
+};
+
+implement<S> ServiceBuilder<S> {
+    public fn new(svc: S) -> ServiceBuilder<S>;
+    public fn layer<L: Layer<S>>(self, layer: &L) -> ServiceBuilder<L.Wrapped>;
+    public fn build(self) -> S;
+}
+```
+
+關鍵組合規則：
+
+- **`ServiceBuilder.layer` 借用 `&L`**：請傳入 `&layer` 而非以傳值方式移轉 `layer`。若自訂 `Layer` 回傳一個借用 `&self` 的包裝器，呼叫端必須在所建構服務的整個生命週期內保持該層存活。標準 Weft 層（`TimeoutLayer`、`RateLimitLayer`、`ConcurrencyLimitLayer`、`CircuitBreakerLayer`、`RetryLayer`、`SpiffeAuthLayer`）會在 `wrap(&self, inner)` 內部複製內部的 `Shared<...>` 控制代碼，因此其包裝後的處理器具備所有權且為 `'static`。
+- **由內而外包裝**：`.layer(&a).layer(&b)` 會先以 `a` 包裝 `inner`，再以 `b` 包裝該結果，因此對於連入請求而言 `b` 會最先執行，而 `a` 則在最接近內部處理器的位置執行。
+- **`Identity.new()`**：原封不動地傳遞內部服務，適合用於條件式中介軟體堆疊。
+
+### 借用層範例 {#borrowing-layer-example}
 
 ```verum
 mount core.net.weft.service.{Layer, ServiceBuilder};
@@ -68,7 +103,7 @@ type Setting is { value: Int };
 
 implement Layer<Int> for Setting {
     type Wrapped = &Int;
-    fn wrap(&self, inner: Int) -> &Int { &self.value }
+    fn wrap(&self, _inner: Int) -> &Int { &self.value }
 }
 
 fn setting_value(layer: &Setting) -> &Int {
@@ -77,17 +112,62 @@ fn setting_value(layer: &Setting) -> &Int {
 }
 ```
 
-`Identity.new()` 提供一個 `wrap` 直接原封不動回傳內部值的層級。
+## 完整伺服器範例：使用 `TimeoutLayer` 組合中介軟體 {#worked-server-example-composing-middleware-with-timeoutlayer}
 
-## 設定請求期限 {#set-a-request-deadline}
+此範例將一個 `Router` 包裝於 `RateLimitLayer`、`TimeoutLayer` 與 `LoadShedLayer` 中，接著以 `WeftApp` 繫結啟動：
 
-可將來自 `core.net.weft.timeout` 的 `TimeoutLayer.ms(limit)`、`TimeoutLayer.secs(seconds)` 或 `TimeoutLayer.new(duration)` 搭配 `Handler` 使用。將該層以參考方式傳遞給 `ServiceBuilder.layer` 並呼叫 `build()`，即可取得 `TimeoutHandler`（其將內部處理器包裹於 `Shared<H>` 中）。每個請求都會獲得一個新的期限。非正數的時間預算會在分派前即回傳 `WeftError.Timeout`。必要時，正數期間會無條件進位至下一個整數毫秒。
+```verum
+mount core.net.http.{Method, Response};
+mount core.net.weft.app.{WeftApp};
+mount core.net.weft.backpressure.{RateLimitLayer, LoadShedLayer};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{Handler, WeftRequest};
+mount core.net.weft.response_ext.{resp_text};
+mount core.net.weft.router.{Router};
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.timeout.{TimeoutLayer};
 
-成功的處理器回應會保留其狀態碼與主體。回傳 `WeftError.BadRequest` 的處理器會保留其訊息，因為 `WeftError` 的 `IntoResponse.into_route_result` 會將框架錯誤保留為 `Result.Err`。自訂錯誤會使用其 `IntoResponse` 實作，因此狀態碼為 422 的回應會保留該狀態碼。逾時的請求會回傳 `WeftError.Timeout`，其對應至 HTTP 504。
+type PingHandler is ();
 
-直譯器會等待請求任務及其子任務完成。暫停點可中斷待處理的處理器。阻塞式程式碼，或捕捉中斷訊號的處理器，可能會延長等待時間。目前尚未支援泛型請求任務的原生降階（native lowering）。
+implement Handler for PingHandler {
+    type Error = WeftError;
 
-## 相關文件 {#related-documentation}
+    async fn handle(&self, _req: WeftRequest) -> Result<Response, WeftError> {
+        Result.Ok(resp_text("pong"))
+    }
+}
 
-- Weft 請求處理與提取器。[Handler](./handler)
-- 路由比對與分派。[Router](./router)
+async fn run_server() -> Result<(), Text> {
+    let router = Router.new()
+        .route("/ping", Method.Get, PingHandler);
+
+    let rate_limit = RateLimitLayer.new(500, 50);
+    let timeout = TimeoutLayer.ms(2_000);
+    let load_shed = LoadShedLayer.with_retry_after(2);
+
+    // 連入順序：load_shed -> timeout -> rate_limit -> router。
+    let app = ServiceBuilder.new(router)
+        .layer(&rate_limit)
+        .layer(&timeout)
+        .layer(&load_shed)
+        .build();
+
+    let server = WeftApp.new(app).bind("127.0.0.1:8080")?;
+    server.serve().await
+}
+```
+
+## 逐請求期限（`core.net.weft.timeout`） {#set-a-request-deadline}
+
+`TimeoutLayer.ms(limit)`、`TimeoutLayer.secs(seconds)` 與 `TimeoutLayer.new(duration)` 會將任何 `Handler` 包裝於 `TimeoutHandler<H>` 中（將內部處理器儲存於 `Shared<H>`）。
+
+- 每個請求都會獲得全新的期限；非正數的持續時間會在分派前立即回傳 `WeftError.Timeout`。正數持續時間在必要時會無條件進位至下一個整數毫秒。
+- 回傳 `WeftError`（例如 `WeftError.BadRequest`）的處理器會透過 `IntoResponse.into_route_result` 保留其錯誤。自訂錯誤會透過其實作的 `IntoResponse` 轉譯（例如保留 HTTP 422）。逾期的期限會回傳 `WeftError.Timeout`（HTTP 504）。
+- 在直譯器下，逾時層會等待請求任務及其子任務完成；暫停點會觀察中斷訊號，而不讓出執行權的阻塞程式碼則可能延長等待時間。泛型逾時任務的原生降階目前尚未提供。
+
+## 另請參閱 {#see-also}
+
+- [Handler 與 FromRequest 提取器](./handler)
+- [Router](./router)
+- [背壓控制與負載卸載](./backpressure)
+- [錯誤模型](./error)

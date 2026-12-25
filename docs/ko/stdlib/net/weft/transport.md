@@ -2,15 +2,18 @@
 sidebar_position: 9
 title: "Transport — 바이트 양방향 프로토콜"
 description: "WeftTransport — 취소 인식 읽기, 단계별 마감 시간 및 TcpStream 일괄 구현을 지원하는 List<Byte> 기반 추상 바이트 양방향 프로토콜."
+status: unverified
+status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline 및 TcpStream 일괄 구현은 core.net.weft.transport에 위치하며, INVENTORY.md에 하위 모듈별 전용 적합성 행이 없습니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "9aa3516251634965"
+canonicalSha256: "f3253ef7d79af55b"
 slug: "/ko/docs/stdlib/net/weft/transport"
 ---
 
 # `core.net.weft.transport` {#core-net-weft-transport}
 
-HTTP/1.1 연결 파이프라인이 일반 TCP, TLS로 감싼 TCP 및 기타 바이트 양방향 캐리어 위에서 일관되게 동작하도록 연결하는 계층입니다.
+HTTP/1.1 연결 파이프라인이 일반 TCP, TLS로 감싼 TCP 및 기타 바이트 양방향
+캐리어 위에서 일관되게 동작하도록 연결하는 계층입니다.
 
 소스: `core/net/weft/transport.vr`.
 
@@ -21,14 +24,14 @@ public type WeftTransport is protocol {
     /// 로깅, 추적 및 접근 목록을 위한 피어 주소.
     fn peer_addr(&self) -> Result<SocketAddr, IoError>;
 
-    /// 한 번의 논블로킹 읽기 시도를 수행합니다. Pending 상태에서는 `buf`를
-    /// 변경하지 않고 그대로 두며, 시도 사이에 취소 및 마감 시간이 계속
-    /// 관찰될 수 있도록 또 한 번의 폴링을 요청합니다.
+    /// 한 번의 논블로킹 읽기 시도를 수행합니다. Pending은 `buf`를
+    /// 변경하지 않고 그대로 두며, 시도 사이에 취소 및 마감 시간이
+    /// 계속 관측될 수 있도록 또 다른 폴링을 요청합니다.
     fn poll_transport_read(&mut self, cx: &mut Context, buf: &mut List<Byte>) -> Poll<Result<Int, IoError>>;
 
-    /// 취소 가능한 읽기. 바깥쪽 Result는 취소 채널이고, 안쪽 Result는
-    /// 일반 읽기 결과입니다. 연결 파이프라인이 이를 구동하여 리스너의 종료
-    /// 토큰이 유한 시간 내에 가능한 읽기에 도달할 수 있게 합니다.
+    /// 취소 가능한 읽기입니다. 바깥쪽 Result는 취소 채널이고,
+    /// 안쪽 Result는 일반 읽기 결과입니다. 연결 파이프라인은
+    /// 리스너의 종료 토큰이 유한 시간 내에 가용 읽기에 도달할 수 있도록 이를 구동합니다.
     async fn read_cancellable(
         &mut self,
         buf: &mut List<Byte>,
@@ -41,19 +44,23 @@ public type WeftTransport is protocol {
     /// 프레임의 소유권을 가져와 모든 바이트가 기록되면 성공을 반환합니다.
     async fn write_frame(&mut self, bytes: List<Byte>) -> Result<(), IoError>;
 
-    /// 쓰기 방향을 반폐쇄(half-close)합니다. 의미 있는 종료가 없는 전송
-    /// 계층(vsock 루프백, 인메모리 목업)에서는 no-op이 허용됩니다.
+    /// 쓰기 방향을 반닫기(half-close)합니다. 의미 있는 종료가 없는
+    /// 전송 계층(vsock 루프백, 인메모리 모의 객체)에서는 no-op이 허용됩니다.
     async fn shutdown_write(&mut self) -> Result<(), IoError>;
 };
 ```
 
-구현자는 `read_cancellable`에서 **반드시** 취소를 인식해야 합니다. 이것이 리스너의 종료 토큰이 유한 시간 내에 가능한 읽기에 도달하도록 보장하는 메커니즘입니다.
+구현체는 `read_cancellable`에서 **반드시** 취소를 인식해야 합니다 — 이것이
+리스너의 종료 토큰이 유한 시간 내에 가용 읽기에 도달할 수 있게 해 줍니다.
 
-`write_async`와 `write_frame`은 취소를 무시할 **수 있습니다**. 응답은 쓰기가 시작되면 완료될 때까지 계속되어야 하기 때문입니다. 우아한 종료(graceful shutdown)의 강제 중단(hard-stop) 단계가 멈춘 쓰기에 대한 안전장치 역할을 합니다.
+`write_async`와 `write_frame`은 취소를 무시할 수 있습니다 — 일단 쓰기가
+시작된 응답은 완료되어야 합니다. 우아한 종료(graceful shutdown)의 강제
+중단 단계가 멈춘 쓰기에 대한 안전밸브 역할을 합니다.
 
-## 단계별 마감 시간과 `WeftReadFuture` {#phase-deadlines-and-weftreadfuture}
+## 단계별 마감 시간 및 `WeftReadFuture` {#phase-deadlines-and-weftreadfuture}
 
-`WeftTransport`와 함께 `core.net.weft.transport`는 명시적으로 마감 시간을 인식하는 취소 가능 폴링 기본 요소를 제공합니다:
+`WeftTransport`와 함께 `core.net.weft.transport`는 명시적 마감 시간 인식 및
+취소 가능한 폴링 프리미티브를 제공합니다:
 
 ```verum
 public type WeftReadError is
@@ -85,9 +92,16 @@ public async fn transport_read_cancellable<T: WeftTransport>(
 ) -> Result<Result<Int, IoError>, CancellationError>;
 ```
 
-`read_deadline(ms)`는 양수 밀리초 예산을 절대 단조(monotonic) `Instant`로 변환합니다(`0` 또는 음수는 `Maybe.None`을 반환하여 예산을 비활성화함). `read_until`을 통해 `WeftReadFuture`를 생성할 때는 어떠한 I/O도 수행하지 않습니다. 각 `poll`에서는 먼저 `token.throw_if_cancelled()`를 확인하고, 다음으로 `read_deadline_elapsed(deadline, Instant.now())`를 확인한 뒤, 그 다음에만 `poll_transport_read`를 호출합니다. 따라서 취소가 준비 상태나 마감 시간 만료와 동시에 발생하더라도 취소가 우선합니다. `transport_read_cancellable`은 `Maybe.None`을 사용하는 `read_until`을 중첩된 `Result<Result<Int, IoError>, CancellationError>` 형태로 변환합니다.
+`read_deadline(ms)`는 양의 밀리초 예산을 절대 단조 `Instant`로 변환합니다(`0` 또는
+음수 값은 예산을 비활성화하는 `Maybe.None`을 반환합니다). `read_until`을 통해
+`WeftReadFuture`를 생성할 때는 I/O가 수행되지 않습니다. 각 `poll`마다 먼저
+`token.throw_if_cancelled()`를 확인하고, 그다음 `read_deadline_elapsed(deadline, Instant.now())`를
+확인한 뒤에야 `poll_transport_read`를 호출하므로, 취소가 준비 완료 또는 마감 시간
+만료와 동시에 발생하면 취소가 우선합니다. `transport_read_cancellable`은
+`Maybe.None`과 함께 `read_until`을 중첩된 `Result<Result<Int, IoError>, CancellationError>`
+형태로 어댑트합니다.
 
-## `TcpStream`을 위한 일괄 구현 {#blanket-impl-for-tcpstream}
+## `TcpStream`용 일괄 구현 {#blanket-impl-for-tcpstream}
 
 ```verum
 mount core.net.tcp.{TcpStream, Shutdown};
@@ -123,37 +137,52 @@ implement WeftTransport for TcpStream {
 }
 ```
 
-프로토콜을 `core.net.tcp`와 분리하여 정의함으로써, `TcpStream`은 일괄 구현을 통해 `WeftTransport`를 채택할 수 있고 TLS 어댑터와 사용자 정의 전송 계층에는 단일 바인딩 지점을 제공합니다.
+프로토콜을 `core.net.tcp`와 별도로 정의함으로써 `TcpStream`은 일괄 구현을 통해
+`WeftTransport`를 채택하고, TLS 어댑터와 사용자 지정 전송 계층에는 단일 바인딩
+지점을 제공할 수 있습니다.
 
 ## 기타 구현체 {#other-implementors}
 
 | 타입 | 모듈 | 비고 |
 |---|---|---|
 | `TcpStream` | `core.net.tcp` | `core.net.weft.transport`의 일괄 구현. |
-| `TlsTransport` | `core.net.weft.tls` | 확립된 `TlsStream`을 HTTP 및 WebSocket 러너에 노출. |
-| 사용자 정의 / 목업 전송 계층 | 사용자 또는 테스트 코드 | `WeftTransport`를 구현하는 모든 타입(예: 테스트용 인메모리 파이프)은 `serve_http1` 및 `WsSession`과 함께 동작합니다. |
+| `TlsTransport` | `core.net.weft.tls` | 수립된 `TlsStream`을 HTTP 및 WebSocket 실행기에 노출합니다. |
+| 사용자 지정 / 모의 전송 계층 | 사용자 또는 테스트 코드 | `WeftTransport`를 구현하는 모든 타입(예: 테스트용 인메모리 파이프)이 `serve_http1` 및 `WsSession`과 함께 동작합니다. |
 
-유닉스 도메인 소켓(`UnixStream`), vsock 및 QUIC 양방향 스트림에 대한 `WeftTransport` 구현은 `core.net.weft`에 포함되어 있지 않습니다.
+Unix 도메인 소켓(`UnixStream`), vsock 및 QUIC 양방향 스트림용 `WeftTransport`
+구현은 `core.net.weft`에 포함되어 있지 않습니다.
 
 ## 바이트 타입 버퍼 {#byte-typed-buffers}
 
-`WeftTransport`는 `poll_transport_read`, `read_cancellable`, `write_async` 및 `write_frame` 전반에서 `List<Byte>`를 종단 간으로 전달하여, `await`당 요소 변환 없이 `AsyncRead` 및 `AsyncWrite`와 직접 일치시킵니다.
+`WeftTransport`는 `poll_transport_read`, `read_cancellable`, `write_async` 및
+`write_frame` 전반에서 `List<Byte>`를 종단 간 전달하며, `await`당 원소 변환 없이
+`AsyncRead` 및 `AsyncWrite`와 직접 일치합니다.
 
 ## 취소 계약 {#cancellation-contract}
 
-`read_cancellable`에서 바깥쪽 `Result<_, CancellationError>`는 취소를 전달합니다. 토큰이 발동하면 `WeftReadFuture.poll`은 `WeftReadError.Cancelled(reason)`을 반환하고 `transport_read_cancellable`은 이를 `Result.Err(reason)`으로 매핑합니다. 안쪽 `Result<Int, IoError>`는 일반 읽기 결과인 읽은 바이트 수 또는 I/O 오류를 전달하며, `0`은 EOF / 정상 종료를 의미합니다.
+`read_cancellable`에서 바깥쪽 `Result<_, CancellationError>`는 취소를 전달합니다.
+토큰이 발화하면 `WeftReadFuture.poll`은 `WeftReadError.Cancelled(reason)`을
+반환하고 `transport_read_cancellable`은 이를 `Result.Err(reason)`으로 매핑합니다.
+안쪽 `Result<Int, IoError>`는 일반 읽기 결과인 읽은 바이트 수 또는 I/O 오류를
+전달하며, `0`은 EOF / 정상 닫기를 나타냅니다.
 
-대기(pending) 폴링 사이에서 `WeftReadFuture`는 호출자의 `Waker`를 깨워, 전송 계층 준비 이벤트가 도착하지 않더라도 협력적 폴링(cooperative polling) 하에서 취소와 단계별 마감 시간이 계속 관찰될 수 있도록 합니다. 이러한 협력적 재폴링은 파킹된(parked) 리액터 웨이크업이 아니므로 특정 웨이크업 지연 시간을 보장하지 않습니다.
+대기 중인 폴링 사이에서 `WeftReadFuture`는 전송 준비 이벤트가 도착하지 않더라도
+협력적 폴링 아래에서 취소와 단계별 마감 시간이 관측 가능하도록 호출자의
+`Waker`를 깨웁니다. 이러한 협력적 재폴링은 파킹된 리액터 웨이크업이 아니며
+특정 웨이크업 지연 시간을 보장하지는 않습니다.
 
-`write_async`와 `write_frame`은 바깥쪽 취소 채널을 노출하지 않습니다. 런타임이 버퍼를 커널에 넘긴 후에는 이를 철회하는 데 경합 조건이 발생하기 때문입니다. 강제 종료 중에 쓰기를 중단해야 할 때는 리스너가 `shutdown_write`를 호출하여 소켓을 반폐쇄함으로써 이후의 쓰기가 실패하고 연결 태스크가 종료될 수 있도록 합니다.
+`write_async`와 `write_frame`은 바깥쪽 취소 채널을 노출하지 않습니다 — 런타임이
+커널에 버퍼를 넘긴 뒤에는 이를 철회하는 것이 경합(racy)을 유발하기 때문입니다.
+강제 종료 도중 쓰기를 중단해야 할 때는 리스너가 `shutdown_write`를 호출해
+소켓을 반닫기함으로써 후속 쓰기가 실패하고 연결 태스크가 종료될 수 있게 합니다.
 
-## 상태 {#status}
+## 알려진 제한 사항 {#known-limitations}
 
-- **구현**: `WeftTransport` 프로토콜, `WeftReadFuture` / `read_until` / `read_deadline` 헬퍼, `TcpStream` 일괄 구현 및 `TlsTransport` 어댑터.
-- **제한 사항**: 유닉스 도메인 소켓, vsock 및 QUIC 양방향 스트림용 내장 `WeftTransport` 어댑터는 제공되지 않습니다. `WeftReadFuture`는 리액터 파킹 대신 협력적 재폴링에 의존합니다.
+- Unix 도메인 소켓, vsock 및 QUIC 양방향 스트림용 내장 `WeftTransport` 어댑터는 `core.net.weft`에 포함되어 있지 않습니다.
+- `WeftReadFuture`는 대기 중인 읽기 사이에서 마감 시간과 취소를 확인할 때 파킹된 리액터 웨이크업 대신 협력적 재폴링에 의존합니다.
 
 ## 관련 문서 {#related-documentation}
 
-- [연결 — HTTP/1.1 파이프라인](./connection)
+- [Connection — HTTP/1.1 파이프라인](./connection)
 - [TLS](../tls/)
-- [리스너](./listener)
+- [Listener](./listener)

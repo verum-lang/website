@@ -1,158 +1,213 @@
 ---
 sidebar_position: 30
 title: "core.cli — bildirimsel CLI çerçevesi"
-description: "Verum tarzında komut satırı araçları oluşturun: tipli argüman protokolleri (FromArg / ValueEnum), akıcı AppBuilder.new oluşturucusu, birleştirici tabanlı ayrıştırıcı, bunu mu demek istediniz tanıları, sysexits uyumlu çıkış kodları ve bildirimsel @command sözdizimi."
+description: "Verum tarzında komut satırı araçları oluşturun: tipli argüman protokolleri (FromArg / ValueEnum), akıcı AppBuilder, birleştirici ayrıştırıcı, yapılandırılmış tanılar, sysexits uyumlu çıkış kodları, kabuk tamamlamaları, man sayfaları, JSON şeması, yapılandırma çözümleme, leke izleme, REPL sunucusu ve SAT/yapısal dilbilgisi doğrulaması."
 status: regression-only
+status_detail: "Yorumlayıcı birim testleri core.cli.error içindeki ExitCode, ParseErrorKind ve ParseDiagnostic öğelerini kapsar. Oluşturucu, ayrıştırıcı, yardım, doğrulama, tamamlama, man sayfası, yapılandırma, REPL ve yardımcı alt modüller doğrulanmamış (unverified) paketler taşır veya uçtan uca kapsamdan yoksundur; @command türetme makrosu geçişi henüz derleyici hattına bağlanmamıştır."
 slug: "/tr/docs/stdlib/cli"
 locale: "tr"
 canonicalId: "stdlib/cli"
-canonicalSha256: "73af86bb4a117376"
+canonicalSha256: "80040f8c1fb4b387"
 ---
 
 # `core.cli` — bildirimsel CLI çerçevesi {#core-cli-declarative-cli-framework}
 
-`core.cli`, komut satırı araçları oluşturmak için Verum'un birinci sınıf
-araç takımıdır. CLI'ı tipli bir yüzey olarak ele alır — her bayrak,
-argüman ve alt komut, çalışma zamanının yapılandırılmış tanılarla
-ayrıştırılmış bir değere çözümlediği bildirimsel bir belirtimdir — ve
-Rust tarzı gelişigüzel `args.next()` ayrıştırmasını ait olduğu derleyici
-testi köşesinde bırakır.
+**Katman:** Halka 5 (`domain`) · **Bağlama:** `mount core.cli.*;` veya `mount core.cli.prelude.*;`
 
-> **Tek satırlık giriş noktası.** `mount core.cli.*;` bir betiğin ihtiyaç
-> duyduğu her şeyi içe aktarır: türler, oluşturucu, çalışma zamanı, hata
-> modeli, yardım oluşturucu. İkinci bir cog yok, yordamsal makro dansı yok.
+`core.cli`, komut satırı arayüzleri oluşturmak için Verum'un standart kütüphane
+araç takımıdır. Bir CLI'ı değer-tipli bir `CommandSpec` ağacı olarak modeller
+— argümanlar, bayraklar, alt komutlar, ilişkisel gruplar, iyileştirmeler, ortam
+yedekleri ve örnekler — ve ayrıştırma, uyarlanabilir yardım üretimi, kabuk
+tamamlamaları, `man(1)` sayfaları, JSON şeması dışa aktarımı, REPL dağıtımı ve
+statik dilbilgisi doğrulamasının tümünü tek bir tanımdan türetir.
 
-## 1. Zihinsel model {#1-the-mental-model}
+Tipli belirtimlerden, üretilen yardım/tamamlama/man sayfalarından ve dilbilgisi
+doğrulamasından yararlanan çok bayraklı veya alt komut güdümlü araçlar
+oluştururken `core.cli` seçin. Yalnızca konumsal `args()` inceleyen veya harici
+süreçler çalıştıran hafif tek dosyalı otomasyon betikleri için
+[`core.shell.script`](./shell.md#script) tercih edin.
 
-Bir CLI programı bir komut ağacıdır. Her komut şunları taşır:
-
-- **Bayraklar (Flags)** — değer alabilen (`--output FILE`) uzun (`--verbose`)
-  ve / veya kısa (`-v`) seçenekler.
-- **Konumsal argümanlar** — isteğe bağlı bir **çokluk (arity)** ile
-  (tekli, yinelenen, kalanların tümü) zorunlu veya isteğe bağlı argümanlar.
-- **Alt komutlar** — ayrıştırıcının özyineli olarak içine girdiği alt komutlar.
-- **Bir işleyici (handler)** — ayrıştırılmış argüman kaydını ve bir bağlamı
-  alan ve bir `ExitCode` döndüren Verum işlevi.
-
-Diğer her şey (yardım metni, tamamlamalar, kılavuz sayfaları, JSON şeması
-açıklaması, kuru çalıştırma kipi) çalışma zamanı tarafından bu belirtimden
-türetilir.
-
-### `main` içinde argümanları okuma {#read-arguments-in-main}
-
-Yorumlayıcıda ve yerel macOS yürütülebilir dosyalarında `fn main()`,
-`core.base.env.args()` işlevini okuyabilir. İlk öğesi program adıdır.
-
-Her ikisinde de `fn main(args: List<Text>) -> Int`, kullanıcı argümanlarının
-sıralı ve sahipli bir listesini alır. İlk kullanıcı argümanı `args[0]`'dır.
-Argüman verilmemesi boş bir liste üretir. Boş bir dize yine de bir argüman
-olarak sayılır. Döndürülen tamsayı çıkış kodunu belirler.
-
-Yerel bir macOS yürütülebilir dosyası, bu giriş noktasını çağırmadan önce
-geçersiz UTF-8'i reddeder. Yerel Windows derlemeleri, başlangıç kodu argüman
-listesini sağlayamadığı için bu imzayı reddeder. O hedef için `fn main()`
-kullanın.
-
-### Bir komut ağacını doğrulama {#verify-a-command-tree}
-
-`core.cli.verify.verify(&command)`, kökü ve her alt komutu bildirim
-sırasıyla denetler. `VerificationReport.is_clean()`, hata bulup bulmadığını
-bildirir. `to_text()`, `error [tool > stage]: group 'one' references unknown flag '--missing'`
-gibi tam komut yolunu içerir.
-
-`core.cli.smt_verify.verify_smt(&command, &properties)` aynı ağacı ziyaret
-eder. `Property.RequiredReachable`, her zorunlu bayrağın geçerli bir
-çağrıya katılıp katılamayacağını denetler.
-
-Yinelenen uzun bir bayrak için tanı, komut yolunu ve tekrarlanan bayrak
-adını içerir. macOS üzerinde iç içe bir doğrulama istemcisinin yerel
-yürütülmesi bir rapor döndürmeden önce durabilir.
-
-### Bir Boole kısıtını sorgulama {#query-a-boolean-constraint}
-
-`BoolFormula` işlenenlerinin sahibidir. Eşdeğerlik için `iff`, gerektirme için
-`imply_` kullanın. Değerlendirici bir formülü ödünç alır; böylece aynı ağaç
-hakkında birden fazla soru sorabilirsiniz. Kısmi bir atama altında, bir
-eşdeğerliğin her iki tarafı da belirsiz kaldığında `evaluate`
-`EvalResult.Unknown` döndürür.
+## Hızlı başlangıç {#quick-start}
 
 ```verum
-mount core.cli.sat.{iff, var, not_, is_sat, is_unsat, is_valid};
+mount core.cli.prelude.*;
+mount core.cli.json_schema;
 
-let same = iff(var("p"), var("p"));
-let opposite = iff(var("p"), not_(var("p")));
-assert(is_valid(&same));
-assert(is_sat(&same));
-assert(is_unsat(&opposite));
-```
+fn greet_handler(ctx: &HandlerContext) -> ExitCode {
+    let name = ctx.arg_value(&"name").unwrap_or("world");
+    let count_text = ctx.flag_value(&"count").unwrap_or("1");
+    let count = count_text.parse_int().unwrap_or(1);
+    let no_newline = ctx.switch_set(&"no-newline");
 
-`find_model(&formula)`, varsa tatmin edici bir atama döndürür.
-`is_valid(&formula)` bir karşı örnek arar ve her atama kısıtı sağladığında
-`true` döndürür.
-
-## 2. Bildirimsel API — `@command` türetmesi {#2-declarative-api-command-derive-phase-1}
-
-:::caution{title="Bildirimsel sözdizimi"}
-Derleyici `@command` özniteliğinden bir komut ayrıştırıcısı üretmez.
-Aşağıdaki örnek sözdizimini göstermektedir. Özel bir `Args` kaydı alan bir
-işleyici program giriş noktası olarak kullanılamaz.
-
-`core/cli/derive_example.vr` içindeki bildirim öznitelik argümanları için
-`=` kullanır ve `&HandlerContext` alan adlandırılmış bir işleyiciye sahiptir.
-:::
-
-```verum
-mount core.cli.*;
-
-@command(
-    name: "wave",
-    about: "Greet a value, the Verum way.",
-    version: "0.1.0",
-)
-type Args is {
-    /// Kimin selamlanacağı.
-    @arg(positional, required) name: Text,
-
-    /// Selamlamayı N kez tekrarla.
-    @flag(short: 'n', long: "count", default: 1)
-    count: Int { self > 0 },
-
-    /// Sondaki yeni satırı bastır.
-    @flag(long: "no-newline")
-    no_newline: Bool,
-};
-
-fn main(args: Args) -> ExitCode {
-    for _ in 0 .. args.count {
-        if args.no_newline {
-            print(&f"hello, {args.name}");
+    let mut i = 0;
+    while i < count {
+        if no_newline {
+            print(f"hello, {name}");
         } else {
-            print(&f"hello, {args.name}\n");
+            print(f"hello, {name}\n");
         }
+        i = i + 1;
     }
     ExitCode.Ok
 }
+
+fn main() {
+    let spec: CommandSpec = AppBuilder.new("wave", "Greet a target from the command line.")
+        .version("0.1.0")
+        .arg(ArgSpec.required("name", "Who to greet."))
+        .flag(
+            FlagBuilder.value("count", "Repeat the greeting N times.")
+                .short('n')
+                .default("1")
+                .build()
+        )
+        .flag(FlagSpec.switch("no-newline", "Suppress trailing newline."))
+        .handler(HandlerRef.NamedHandler("greet"))
+        .build();
+
+    // İsteğe bağlı: belirtimin makine tarafından okunabilir bir JSON açıklamasını dışa aktarın.
+    let _schema = json_schema.render(&spec);
+
+    let app = App.from_spec(spec).register("greet", greet_handler);
+    app.run_or_exit();
+}
 ```
 
-`@command` özniteliği, `core.cli.runtime` için bir `CommandSpec` ve `App`
-üreten `AppBuilder` zincirini yansıtan bildirimsel yüzey tasarımını örnekler.
+## Modül düzeni {#module-layout}
 
-## 3. Oluşturucu API — `AppBuilder.new` {#3-builder-api-app-new-phase-0}
+`mount core.cli.*;` temel belirtim, protokol, hata, ayrıştırıcı, yardım,
+oluşturucu ve çalışma zamanı sembollerini (`CommandSpec`, `ArgSpec`, `FlagSpec`,
+`ArgGroup`, `GroupKind`, `Arity`, `CommandSettings`, `ColorChoice`,
+`ErrorFormat`, `TopicSeparator`, `InvocationStyle`, `InteractivePolicy`,
+`CompletionSource`, `Example`, `DeprecationNote`, `HandlerRef`,
+`RefinementHandle`, `FromArg`, `ValueEnum`, `ArgKind`, `ParseError`,
+`ParseErrorKind`, `ParseDiagnostic`, `ExitCode`, `ParseOutcome`, `parse_argv`,
+`render_help`, `HelpStyle`, `AppBuilder`, `ArgBuilder`, `FlagBuilder`, `App`,
+`HandlerContext`, `dispatch`) yeniden dışa aktarır.
 
-Tam denetime ihtiyaç duyduğunuzda — programatik belirtim üretimi, dinamik
-alt komut kaydı, özel tamamlama mantığı — komut ağacını doğrudan
-`AppBuilder` ile oluşturun:
+`mount core.cli.prelude.*;` aynı günlük alt kümeyi (`DeprecationNote`,
+`ParseOutcome` ve `parse_argv` hariç) seçkin bir betik başlangıç yüklemesi
+olarak sağlar.
 
-Oluşturucu `AppBuilder`'dır ve adı VE tek satırlık açıklamayı birlikte alır
-— bir `.about(…)` adımı yoktur. Bir bayrağın değer mi yoksa anahtar (switch)
-niteliğinde mi olduğu bir `.takes_value()` oluşturucusuyla değil
-KURUCUSUYLA (`FlagSpec.value` vs `FlagSpec.switch`) seçilir ve her belirtim
-kurucusu ikinci argümanı olarak yardım metnini alır.
+| Alt modül | Birincil yüzey |
+| --- | --- |
+| `core.cli.prelude` | Belirtim, türler, hata, oluşturucu, çalışma zamanı ve yardımın seçkin yeniden dışa aktarımları |
+| `core.cli.spec` | `CommandSpec`, `ArgSpec`, `FlagSpec`, `ArgGroup`, `GroupKind`, `Arity`, `CommandSettings`, `ColorChoice`, `ErrorFormat`, `TopicSeparator`, `InvocationStyle`, `InteractivePolicy`, `CompletionSource`, `Example`, `DeprecationNote`, `HandlerRef`, `RefinementHandle` |
+| `core.cli.types` | `FromArg`, `ValueEnum`, `ArgKind` |
+| `core.cli.error` | `ExitCode`, `ParseError`, `ParseErrorKind`, `ParseDiagnostic` |
+| `core.cli.builder` | `AppBuilder`, `ArgBuilder`, `FlagBuilder` |
+| `core.cli.parser` | `parse_argv`, `ParseOutcome`, `CapturedArg`, `CapturedFlag`, `Parser<A>`, `ParseStep<A>`, `ParserDescription`, `ArgParser`, `FlagParser`, `OptionalParser`, `ManyParser`, `ParserTransformer`, `arg`, `flag`, `optional`, `many` |
+| `core.cli.help` | `HelpStyle`, `render_help`, `render_usage_line` |
+| `core.cli.runtime` | `App`, `HandlerContext`, `CliHandler`, `HandlerRegistry`, `dispatch` |
+| `core.cli.context` | `CliContext`, `GlobalFlags`, `HookOutcome`, `Hook`, `LifecycleHooks` |
+| `core.cli.tainted` | `Tainted<T>`, `sanitize_shell`, `quote_shell`, `sanitize_filename` |
+| `core.cli.config` | `ConfigResolver`, `ResolvedConfig`, `ResolvedValue`, `SourceTag`, `ConfigSource`, `FilePathOrPath` |
+| `core.cli.completion` | `Shell`, `render` (Bash, Zsh, Fish, PowerShell, Nushell, Elvish) |
+| `core.cli.manpage` | `Section`, `render` (groff/troff `man(1)`–`man(8)` yayıcısı) |
+| `core.cli.json_schema` | `render`, `render_compact` |
+| `core.cli.frontmatter` | `Frontmatter`, `FrontmatterError`, `parse` (`//! ---` ve `// /// script` üst verisi) |
+| `core.cli.permissions` | `Permission`, `PermissionPolicy`, `check_command` |
+| `core.cli.repl` | `ReplConfig`, `ReplState`, `LineAction`, `classify`, `tokenise`, `run` |
+| `core.cli.plugin` | `PluginManifest`, `PluginRegistry`, `resolve_external` |
+| `core.cli.refinement` | `TextPredicate`, `PredicateRegistry`, `validate_value`, `validate_int_range`, `validate_float_range`, `validate_text_length`, `validate_one_of` |
+| `core.cli.verify` | `Severity`, `Finding`, `VerificationReport`, `verify` |
+| `core.cli.sat` | `BoolFormula`, `EvalResult`, `SatResult`, yapıcılar, `collect_vars`, `evaluate`, `solve`, `is_sat`, `is_unsat`, `find_model`, `is_valid`, `render_assignment` |
+| `core.cli.smt_verify` | `Property`, `all_properties`, `verify_smt`, `verify_smt_all`, `verify_full` |
+| `core.cli.derive` | `FieldKindHint`, `flag_from_meta`, `arg_from_meta`, `handler_ref` |
+| `core.cli.testing` | `SimResult`, `try_parse`, `argv_of`, `snapshot_help`, `snapshot_text`, `ArgvFuzzCallback`, `fuzz_one` |
+
+## Zihinsel model ve giriş noktası argümanları {#mental-model-and-entry-point-arguments}
+
+Bir CLI programı bir `CommandSpec` düğümleri ağacıdır. Her komut konumsal
+argümanlar (`ArgSpec`), adlandırılmış seçenekler (`FlagSpec`), alt komutlar
+(`CommandSpec`), ilişkisel bayrak grupları (`ArgGroup`), kullanım örnekleri
+(`Example`), ayarlar (`CommandSettings`) ve bir işleyici başvurusu (`HandlerRef`)
+bildirir.
+
+### `main` içinde argümanları okuma {#reading-arguments-in-main}
+
+Yorumlayıcıda ve yerel macOS yürütülebilir dosyalarında `fn main()`, ilk elemanı
+(`args[0]`) program adı olan `core.base.env.args()` işlevini okuyabilir.
+
+Her iki hedefte de `fn main(args: List<Text>) -> Int`, ilk kullanıcı
+argümanının `args[0]` olduğu sırayla sahiplenilmiş bir kullanıcı argümanları
+listesi alır. Hiç argüman geçirmemek boş bir liste üretir; boş bir dizge
+yine de bir argüman olarak sayılır; döndürülen `Int` süreç çıkış kodunu
+belirler.
+
+Yerel bir macOS yürütülebilir dosyası `main(args)` çağrılmadan önce geçersiz
+UTF-8'i reddeder. Yerel Windows derlemeleri, başlangıç kodu listeyi
+sağlamadığı için `fn main(args: List<Text>) -> Int` imzasını reddeder —
+Windows üzerinde `fn main()` kullanın.
+
+## Belirtim modeli (`core.cli.spec`) {#specification-model-core-cli-spec}
+
+### Temel tanımlayıcılar ve argüman sayısı (arity) {#core-descriptors-and-arity}
+
+| Tür | Yapıcılar / Varyantlar | Amaç |
+| --- | --- | --- |
+| `CommandSpec` | `new(name, about)`, `with_version`, `add_arg`, `add_flag`, `add_subcommand`, `add_group`, `add_example`, `find_subcommand`, `find_flag_long`, `find_flag_short`, `long_names`, `subcommand_names` | Değer-tipli kök veya alt komut tanımlayıcısı |
+| `ArgSpec` | `required(name, help)`, `optional(name, help)`, `variadic(name, help)` | Konumsal argüman belirtimi |
+| `FlagSpec` | `switch(long, help)`, `value(long, help)` + değiştiriciler `.short(ch)`, `.persistent()`, `.counter()`, `.repeated()`, `.negatable()`, `.env(name)` | Adlandırılmış `--long` / `-s` seçenek tanımlayıcısı |
+| `Arity` | `Exactly(Int)`, `AtMost(Int)`, `AtLeast(Int)`, `Range(Int, Int)`, `Unlimited`; yardımcılar `one()`, `optional()`, `is_switch()`, `lower_bound()`, `upper_bound()`, `is_required()` | Bir argüman veya bayrağın tükettiği argv belirteci sayısı |
+| `ArgGroup` | `exclusive(name, members)`, `one_required(name, members)`, `with_help(help)` | Bir dizi bayrak uzun adı üzerinde adlandırılmış ilişkisel kısıt |
+| `GroupKind` | `Exclusive` (en fazla bir), `Required` (tam olarak bir), `RequiredAll` (tümü gerekli), `OptionalAll` (tümü veya hiçbiri) | İlişkisel kısıt semantiği |
+| `Example` | `Example.new(command, description)` | Yardım ve man sayfalarında işlenen kullanım örneği |
+| `DeprecationNote` | `{ since: Text, removed_in: Maybe<Text>, replacement: Maybe<Text>, note: Maybe<Text> }` | Komutlar için kullanımdan kaldırma üst verisi |
+| `HandlerRef` | `NoHandler`, `NamedHandler(Text)` | `HandlerRegistry` tarafından çözümlenen simgesel işleyici başvurusu |
+| `RefinementHandle` | İnsanca okunabilir `expression` yüklemi ile isteğe bağlı `lower` ve `upper` ipuçları taşır | Belirtim alanlarını yardım çıktısına ve `core.cli.refinement` modülüne bağlar |
+
+### Ayarlar ve ilke numaralandırmaları {#settings-and-policy-enums}
+
+| Tür | Varyantlar / Alanlar | Görev |
+| --- | --- | --- |
+| `CommandSettings` | `args_override_self` (`true`), `propagate_version` (`true`), `args_negate_required` (`false`), `disable_help_flag` (`false`), `disable_help_subcommand` (`false`), `disable_version_flag` (`false`), `arg_required_else_help` (`false`), `subcommand_required` (`false`), `allow_external_subcommands` (`false`), `allow_negative_numbers` (`false`), `next_line_help` (`false`), `color` (`ColorChoice.AutoColor`), `error_format` (`ErrorFormat.HumanError`), `topic_separator` (`TopicSeparator.SpaceSep`), `invocation_style` (`InvocationStyle.GitStyle`) | Komut başına ayrıştırıcı ve yardım davranışı (`Default` standart ayarları sağlar) |
+| `ColorChoice` | `AutoColor`, `AlwaysColor`, `NeverColor` | ANSI biçimlendirme ilkesi |
+| `ErrorFormat` | `HumanError`, `JsonError`, `RawError` | Tanı çıktı biçimi |
+| `TopicSeparator` | `SpaceSep`, `ColonSep`, `SlashSep` | Alt komut ayırıcı biçimi |
+| `InvocationStyle` | `GitStyle`, `DockerStyle`, `OclifStyle`, `KubectlStyle` | Üst düzey komut ağacı kuralı |
+| `InteractivePolicy` | `Never`, `OnTty` (varsayılan), `Always` | Gerekli bir yuva eksik olduğunda etkileşimli geri dönüş ilkesi |
+| `CompletionSource` | `NoCompletion` (varsayılan), `Static(List<Text>)`, `FilePath`, `DirectoryPath`, `Hostname`, `ProcessName`, `EnumValues(List<Text>)`, `Dynamic(Text)` | Kabuk tamamlama üreteçleri için değer öneri kaynağı |
+
+## Oluşturucu API'si (`core.cli.builder`) ve çalışma zamanı (`core.cli.runtime`) {#builder-api-core-cli-builder-and-runtime-core-cli-runtime}
+
+`AppBuilder`, `ArgBuilder` ve `FlagBuilder` sırasıyla `CommandSpec`, `ArgSpec`
+ve `FlagSpec` değerlerini akıcı biçimde oluşturur. `AppBuilder.new(name, about)`
+hem komut adını hem de tek satırlık açıklamayı birlikte alır; `FlagBuilder.switch`
+ile `FlagBuilder.value` ayrımı oluşturma sırasında anahtar (switch) ve değer
+taşıyan argüman sayısını belirler.
+
+| Oluşturucu | Zincirlenebilir yöntemler | Sonlandırıcı |
+| --- | --- | --- |
+| `AppBuilder` | `new(name, about)`, `version`, `long_about`, `author`, `alias`, `arg`, `flag`, `subcommand`, `group`, `example`, `hidden`, `after_help`, `settings`, `require_subcommand`, `handler` | `.build() -> CommandSpec` |
+| `ArgBuilder` | `new(name, help)`, `optional`, `variadic`, `arity`, `placeholder`, `long_help`, `default`, `env`, `config`, `refinement`, `completion`, `interactive`, `hidden`, `kind` | `.build() -> ArgSpec` |
+| `FlagBuilder` | `switch(long, help)`, `value(long, help)`, `short`, `arity`, `placeholder`, `long_help`, `default`, `env`, `config`, `refinement`, `completion`, `interactive`, `persistent`, `repeated`, `counter`, `negatable`, `requires`, `conflicts_with`, `hidden`, `kind` | `.build() -> FlagSpec` |
+
+### `App` ve `HandlerContext` ile dağıtım {#dispatching-with-app-and-handlercontext}
+
+`App.from_spec(spec)`, boş bir `HandlerRegistry` ve varsayılan `HelpStyle`
+ile bir `CommandSpec` sarar:
+
+- `.register(name: Text, h: CliHandler) -> App` bir `CliHandler` (`fn(&HandlerContext) -> ExitCode`) işlevini bir `HandlerRef.NamedHandler(name)` öğesine bağlar.
+- `.with_help_style(style: HelpStyle) -> App` yardım işlemeyi geçersiz kılar (`HelpStyle.default()`, `HelpStyle.plain()`, `HelpStyle.resolve_color(&choice, stdout_is_tty)`).
+- `.try_run(argv: List<Text>) -> Result<ExitCode, ParseError>` `argv` dizisini ayrıştırır (`argv[0]` ikili dosyası adıdır), `--help`/`-h` ve `--version`/`-V` seçeneklerini kısa devre yapar, eşleşen komut yolu boyunca sağlanmayan bayraklar için `env_fallback` değerlerini uygular, doğrulamayı çalıştırır ve süreci sonlandırmadan eşleşen işleyiciyi dağıtır.
+- `.run_or_exit() -> !` `core.base.env.args()` okur, `try_run` çalıştırır, hataları stderr'e işler ve `core.base.env.exit(...)` çağırır.
+- `dispatch(spec, handler) -> !`, kök belirtimi `HandlerRef.NamedHandler("root")` bağlayan tek komutlu betikler için üst düzey bir kolaylık yardımcısıdır.
+
+Bir işleyici içinde `HandlerContext` şunları sağlar:
+
+| Yöntem | İmza | Davranış |
+| --- | --- | --- |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Yakalanan bayrak kaydını ödünç alır (`values`, `occurrences`) |
+| `switch_set` | `fn(&self, long: &Text) -> Bool` | `occurrences > 0` olduğunda `true` |
+| `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | `long` için yakalanan ilk değer |
+| `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | Konumsal `name` argümanı için yakalanan ilk değer |
 
 ```verum
 mount core.cli.builder.{AppBuilder, FlagBuilder};
 mount core.cli.spec.{ArgSpec, FlagSpec, CommandSpec};
 mount core.cli.runtime.{App};
+mount core.cli.json_schema;
 
 let spec: CommandSpec = AppBuilder.new("wave", "Greet a value, the Verum way.")
     .version("0.1.0")
@@ -164,77 +219,111 @@ let spec: CommandSpec = AppBuilder.new("wave", "Greet a value, the Verum way.")
     .flag(FlagSpec.switch("no-newline", "Suppress trailing newline."))
     .build();
 
-let app = App.from_spec(spec);
-```
+let app = App.from_spec(spec.clone());
 
-`AppBuilder.build()` bir **`CommandSpec`** — komutun açıklamasını — döndürür
-ve `App.from_spec` bunu çalıştırılabilir `App` hâline getirir. `App` genel
-(generic) değildir: `{ spec, registry, style }` yapısındadır ve işleyiciler
-`.register(name, handler)` ile bağlanır.
-
-Argüman başına oluşturucular `ArgBuilder` ve `FlagBuilder`'dır; her biri
-`.build()` ile biter ve karşılık gelen belirtimi üretir. Ek adıma gerek
-duymadığınızda doğrudan `ArgSpec` / `FlagSpec` kurucularını kullanın:
-
-    ArgSpec.required(name, help)   ArgSpec.optional(name, help)
-    ArgSpec.variadic(name, help)
-    FlagSpec.switch(long, help)    FlagSpec.value(long, help)
-
-Bir `App` birkaç yolla çağrılabilir:
-
-```verum
-// Standart: `env` üzerinden argv'yi ayrıştır, dağıt ve süreçten çık.
-// `run_or_exit`, `!` döndürür — geri dönmez. Dahili olarak `env.args()`
-// okur, `try_run` çağırır ve `code.code()` değerini `env.exit`'e iletir.
-app.run_or_exit();
-
-// Test kipi: üretilmiş bir argv vektörünü ayrıştır ve çıkmak yerine
-// çıkış kodunu geri al. `@test` ve altın-test düzeneklerinde kullanılır.
+// Test kipi: çıkmadan üretilmiş bir argv ayrıştır.
 let outcome: Result<ExitCode, ParseError> =
     app.try_run(List.from(["wave", "Maxim", "-n", "3"]));
 
-// JSON-şema dışa aktarımı: bir belirtim düzenleyiciler / kabuklar /
-// tamamlama motorları için kararlı bir şemaya serileşir. Uygulama
-// üzerinde bir yöntem değil, BELİRTİM üzerinde serbest bir işlevdir —
-// `core.cli.json_schema.{render, render_compact}`.
-let schema = json_schema.render(&spec);
+// Belirtim üzerinde JSON şeması dışa aktarımı (`render` veya `render_compact`).
+let schema: Text = json_schema.render(&spec);
+let compact: Text = json_schema.render_compact(&spec);
 ```
 
-Değer alan uzun bir bayrak hem `--mode value` hem de `--mode=value`
-biçimlerini kabul eder. Yalnızca ilk eşittir işareti adı değerden ayırır.
-Örneğin, `--mode=λ=x` ifadesi `λ=x` sağlar ve `--mode=` boş bir değer
-sağlar. Komut ayrıştırıcısı ve bayrak birleştiricisi aynı kuralı kullanır.
+## Bildirimsel API — `@command` türetmesi {#declarative-api-command-derive}
 
-Bir ayrıştırıcı birleştiricisi paylaşılan bir argv belirteçleri dilimini okur.
-`main(args: List<Text>)` işlevine geçirilen liste için `0` konumuyla veya
-`env.args()` içindeki program adını atlamak için `1` konumuyla
-`parser.parse(tokens, at)` çağrısını yapın. Sonuç üç varyantlı bir
-`core.cli.parser.ParseStep<A>` değeridir.
+:::caution{title="Bildirimsel öznitelik indirme durumu"}
+Derleyici henüz `@command` üzerinden bir komut ayrıştırıcısı veya `CommandSpec`
+fabrikası üretmemektedir. Çalıştırılabilir belirtimleri `AppBuilder` ile
+oluşturun ve `&HandlerContext` alan işleyiciler ekleyin. Özel bir `Args` kaydı
+`fn main` parametresi olarak kullanılamaz.
+:::
 
-| Sonuç | Anlamı |
+`core.cli.derive`, `core/cli/derive_example.vr` içinde gösterilen öznitelik
+sözdizimini hedefleyen indirme yardımcılarını (`FieldKindHint`, `flag_from_meta`,
+`arg_from_meta`, `handler_ref`) tanımlar:
+
+```verum
+mount core.cli.runtime.HandlerContext;
+mount core.cli.error.ExitCode;
+
+@command(
+    name = "demo",
+    version = "1.0.0",
+    about = "Demo CLI built via the @command derive",
+)
+public type DemoCli is {
+    @flag(short = 'v', long = "verbose", help = "Enable verbose output")
+    verbose: Bool,
+
+    @flag(long = "config", env = "DEMO_CONFIG", help = "Config file")
+    config: Maybe<Text>,
+
+    @flag(long = "tag", help = "Repeatable tag")
+    tags: List<Text>,
+
+    @arg(help = "Build target")
+    target: Text,
+};
+
+public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
+    let target = ctx.arg_value(&"target").unwrap_or("unspecified");
+    if ctx.switch_set(&"verbose") {
+        let cfg = ctx.flag_value(&"config").unwrap_or("(none)");
+        print(f"[demo] target={target} verbose=true config={cfg}\n");
+    } else {
+        print(f"target={target}\n");
+    }
+    ExitCode.Ok
+}
+```
+
+## Ayrıştırma kuralları ve birleştiriciler (`core.cli.parser`) {#parsing-rules-and-combinators-core-cli-parser}
+
+`parse_argv(root: &CommandSpec, argv: List<Text>) -> Result<ParseOutcome, ParseError>`,
+`argv[0]` öğesini ikili dosya adı olarak tüketir ve GNU-getopt tarzı
+seçenekleri ayrıştırır:
+
+- Uzun seçenekler: `--flag value`, `--flag=value` (yalnızca ilk `=` adı ve değeri ayırır; bu yüzden `--mode=λ=x` -> `λ=x` ve `--mode=` -> `""` verir) ve `.negatable()` ile işaretlenmiş bayraklar için `--no-flag`.
+- Kısa seçenekler: `-f value`, `-fvalue` (bitişik değer) ve paketlenmiş anahtarlar `-abc` (her biri `Exactly(0)` argüman sayısına sahip).
+- Yerleşik kısa devreler: `--help` / `-h` (`disable_help_flag` değilse) ve `--version` / `-V` (`disable_version_flag` değilse).
+- Gözcüler (sentinels): `--` seçenek ayrıştırmayı sonlandırır (sonraki belirteçler `ParseOutcome.trailing` içine gider), yalın `-` konumsal olarak değerlendirilir ve `CommandSettings.allow_negative_numbers` `true` olduğunda `-1` konumsal olarak değerlendirilir.
+
+### Birleştirici yüzeyi {#combinator-surface}
+
+`Parser<A>`, `at` dizininden başlayarak ödünç alınmış `tokens: &[Text]` dilimi
+üzerinde çalışır (`main(args)` için `0` veya `env.args()` içinden `argv[0]`
+atlamak için `1`):
+
+| `ParseStep<A>` varyantı | Anlam |
 | --- | --- |
-| `Matched { value, next }` | Ayrıştırıcı bir değer üretti. Dilimin uzunluğuna eşit olabilecek `next` konumundan devam edin. Bir değer girdiden ödünç alabilir. |
-| `Mismatch(error)` | Ayrıştırıcı başlangıç konumundaki girdiyi reddetti. Başka bir ayrıştırıcı o konumu deneyebilir. |
-| `Failed(error)` | Ayrıştırıcı, eşleşen uzun bir bayrağın değerinin eksik olması gibi kesinleşmiş bir hata bildirir. |
+| `Matched { value, next }` | Başarılı oldu; `next` dizininde ayrıştırmaya devam et (`tokens.len()` değerine eşit olabilir) |
+| `Mismatch(error)` | `at` konumundaki girdiyi reddetti; başka bir birleştirici `at` konumunu deneyebilir |
+| `Failed(error)` | Kesinleşmiş ayrıştırma hatası (örneğin, değeri eksik eşleşen bir uzun bayrak veya sınır dışı bir dizin) |
 
-Örneğin, `many<Text, FlagParser>(flag(FlagSpec.value("mode", "Mode")))`
-ardışık `--mode` değerlerini toplar ve ilk farklı belirteçte durur. Her
-başarılı yineleme dilim içinde ilerlemelidir. Geçersiz bir konum veya
-ilerleme sağlamayan bir eşleşme `Failed` üretir.
+Yerleşik birleştiriciler: `arg(ArgSpec) -> ArgParser`, `flag(FlagSpec) -> FlagParser`,
+`optional<A, P>(inner: P) -> OptionalParser<A, P>` ve `many<A, P>(inner: P) -> ManyParser<A, P>`.
+`many` yinelemesinin her adımı `next > cursor` olacak biçimde ilerlemelidir;
+sıfır ilerlemeli eşleşmeler `ParseStep.Failed` döndürür. `ParserTransformer`
+(`ParserTransformer.new(name)`) dönüştürücü tanımlayıcı biçimini tanımlar.
 
-En fazla bir kez okumak için
-`optional<Text, FlagParser>(flag(FlagSpec.value("mode", "Mode")))` kullanın.
-Bayrak yoksa sonuç `Maybe.None` ve özgün konumu içerir. Değeri eksik olan
-mevcut bir bayrak hatasını her iki birleştirici aracılığıyla da bildirir.
+## Tipli argüman protokolleri (`core.cli.types`) {#typed-argument-protocols-core-cli-types}
 
-## 4. Hata modeli {#4-the-error-model}
+| Protokol / Tür | Sözleşme |
+| --- | --- |
+| `FromArg` | `fn from_arg(s: &Text) -> Result<Self, ParseError>` ve varsayılan `fn arg_kind() -> ArgKind`. Yerleşik uygulamalar: `Text`, `Int`, `Float`, `Bool` (`true`/`1`/`yes`/`y`/`on`, `false`/`0`/`no`/`n`/`off`), `Char`, `Maybe<T: FromArg>`, `List<Byte>`. |
+| `ValueEnum` | Sabit dizge alfabesi: `variants() -> List<Text>`, `from_variant(s: &Text) -> Result<Self, ParseError>`, `to_variant(&self) -> Text`. |
+| `ArgKind` | `placeholder(&self) -> Text` ve `tag(&self) -> Text` yöntemleriyle yer tutucu ve tamamlama ipucu numaralandırması (`Generic`, `TextKind`, `IntKind`, `FloatKind`, `BoolKind`, `PathKind`, `DirectoryKind`, `FileKind`, `HostnameKind`, `UrlKind`, `EmailKind`, `PortKind`, `DurationKind`, `DateTimeKind`, `EnumKind(List<Text>)`). |
 
-Argüman ayrıştırması başarısız olduğunda `App.try_run` bir `ParseError`
-döndürür. Özetini ödünç almak için `message()`, ipuçlarının sıralı dilimini
-ödünç almak için `diagnostics()` kullanın. Her ipucu `to_text()` ile kendini
-oluşturabilir. Hata türü `exit_code()` üzerinden çıkış durumunu belirler.
-Örneğin, bilinmeyen bir bayrak sayısal kodu 2 olan `ExitCode.Usage` ile
-eşlenir.
+## Hata modeli ve çıkış kodları (`core.cli.error`) {#error-model-and-exit-codes-core-cli-error}
+
+`ParseError`, bir `ParseErrorKind`, isteğe bağlı `field` ve `value`,
+`message(&self) -> &Text` aracılığıyla insanca okunabilir bir özet,
+`diagnostics(&self) -> &[ParseDiagnostic]` aracılığıyla sıralı ipuçları
+(`DidYouMean`, `ExpectedOneOf`, `ValidRange`, `SeeHelp`, `Note`, her biri
+`to_text()` uygular) ve `exit_code(&self) -> ExitCode` taşır. Bilinmeyen
+bayraklar ve bilinmeyen alt komutlar otomatik olarak Levenshtein
+"bunu mu demek istediniz" ipuçları ekler.
 
 ```verum
 mount core.cli.error.{ExitCode, ParseDiagnostic, ParseError, ParseErrorKind};
@@ -243,79 +332,245 @@ fn main() {
     let error = ParseError.bare(ParseErrorKind.UnknownFlag, "unknown --colour")
         .with_diagnostic(ParseDiagnostic.Note("try --color"));
 
-    print(error.message());
+    print(f"{error.message()}\n");
     for hint in error.diagnostics() {
-        print(hint.to_text());
+        print(f"{hint.to_text()}\n");
     }
     assert(error.exit_code() is ExitCode.Usage);
 }
 ```
 
-## 5. Katmanlı modüller {#5-layered-modules}
+### `ExitCode` (`sysexits.h` uyumu) {#exitcode-sysexits-h-alignment}
 
-Yalnızca ihtiyacınız olanı içe aktarmak istediğinizde, çerçeve her bileşeni
-`core.cli` modülünün bir alt modülü olarak sunar:
+`ExitCode.code(&self) -> Int` her varyantı POSIX çıkış durumuna eşler.
+Kolaylık yardımcıları `ExitCode.ok()`, `ExitCode.usage()` ve `ExitCode.fail()`
+da sırasıyla `Ok`, `Usage` ve `GenericError` oluşturur; keyfi durumlar için
+`ExitCode.Custom(n)` veya `core.base.env.exit(n)` kullanılır.
 
-| Modül | Amaç |
-|---|---|
-| `core.cli.spec`         | `CommandSpec`, `ArgSpec`, `FlagSpec`, `ArgGroup`, `Arity` |
-| `core.cli.types`        | `FromArg`, `ValueEnum`, `ArgKind` protokolleri |
-| `core.cli.error`        | `ParseError`, `ParseDiagnostic`, `ExitCode` |
-| `core.cli.parser`       | birleştirici tabanlı argv ayrıştırıcısı (`Parser<A>`, `parse_argv`) |
-| `core.cli.help`         | uyarlanabilir yardım oluşturucu (`core.term.style` kullanır) |
-| `core.cli.builder`      | akıcı `AppBuilder.new(…)` zinciri |
-| `core.cli.runtime`      | `App` çalışma zamanı + `HandlerContext` dağıtıcısı |
-| `core.cli.derive`       | `@command` türetme üst veri desteği |
-| `core.cli.completion`   | kabuk tamamlama betiği üretimi (bash, zsh, fish, powershell) |
-| `core.cli.manpage`      | `man(1)` biçimi oluşturucusu |
-| `core.cli.config`       | XDG tarzı yapılandırma dosyası çözümlemesi |
-| `core.cli.frontmatter`  | kütüphane CLI'ları için `//! ---` TOML alt kümesi üst veri bloğu ayrıştırıcısı |
-| `core.cli.permissions`  | kaba taneli `Permission` / `PermissionPolicy` komut denetimleri |
-| `core.cli.repl`         | etkileşimli REPL konağı |
-| `core.cli.plugin`       | açık `PluginManifest` / `PluginRegistry` modeli |
-| `core.cli.json_schema`  | herhangi bir `CommandSpec` için JSON şeması dışa aktarımı |
-| `core.cli.refinement`   | iyileştirme türleriyle tiplenmiş argüman doğrulayıcıları (`Int { self > 0 }`, vb.) |
-| `core.cli.testing`      | `@test` kipi ayrıştırıcı, fuzz ve anlık görüntü (snapshot) yardımcıları |
+| Varyant | Kod | Anlam |
+| --- | ---: | --- |
+| `Ok` | 0 | Başarı |
+| `GenericError` | 1 | Genel hata |
+| `Usage` | 2 | Hatalı argv veya ayrıştırma hatası |
+| `DataErr` | 65 | Geçersiz girdi verisi veya başarısız iyileştirme |
+| `NoInput` | 66 | Girdi dosyası okunamıyor |
+| `NoUser` | 67 | Alıcı bilinmiyor |
+| `NoHost` | 68 | Konak bilinmiyor |
+| `Unavailable` | 69 | Servis kullanılamıyor |
+| `Software` | 70 | Dahili yazılım hatası |
+| `OsErr` | 71 | İşletim sistemi düzeyinde hata |
+| `CantCreate` | 73 | Çıktı oluşturulamıyor |
+| `IoErr` | 74 | Genel G/Ç hatası |
+| `TempFail` | 75 | Geçici hata (yeniden denenebilir) |
+| `NoPerm` | 77 | İzin reddedildi |
+| `ConfigErr` | 78 | Yapılandırma hatası |
+| `SigInt` | 130 | Kesildi (`Ctrl-C`) |
+| `SigTerm` | 143 | Sonlandırıldı |
+| `Custom(Int)` | *n* | Özel çıkış kodu |
 
-## 6. Çıkış kodu disiplini {#6-exit-code-discipline}
+`ParseErrorKind`, `to_exit(&self) -> ExitCode` ve `tag(&self) -> Text` ile 13
+varyant (`UnknownFlag`, `UnknownSubcommand`, `MissingRequired`,
+`MissingValue`, `InvalidValue`, `DuplicateFlag`, `TooFewValues`,
+`TooManyValues`, `RefinementFailed`, `MutexConflict`, `RequiresMissing`,
+`NotATty`, `InternalError`) sağlar.
 
-Verum CLI'ları BSD `sysexits.h` ailesini izler. `ExitCode` kanonik listeyi
-taşır:
+## Bağlam, kalıcı bayraklar ve yaşam döngüsü kancaları (`core.cli.context`) {#context-persistent-flags-and-lifecycle-hooks-core-cli-context}
 
-| Varyant | Kod | Ne zaman |
-|---|---:|---|
-| `Ok` | 0 | başarı |
-| `GenericError` | 1 | genel hata |
-| `Usage` | 2 | hatalı argv / ayrıştırma hatası |
-| `DataErr` | 65 | geçersiz girdi verisi |
-| `NoInput` | 66 | girdi dosyası okunamıyor |
-| `NoUser` | 67 | alıcı bilinmiyor |
-| `NoHost` | 68 | konak bilinmiyor |
-| `Unavailable` | 69 | hizmet kullanılamıyor |
-| `Software` | 70 | dahili yazılım hatası |
-| `OsErr` | 71 | işletim sistemi düzeyi hata |
-| `CantCreate` | 73 | çıktı oluşturulamıyor |
-| `IoErr` | 74 | genel G/Ç hatası |
-| `TempFail` | 75 | geçici hata (tekrar deneyin) |
-| `NoPerm` | 77 | izin reddedildi |
-| `ConfigErr` | 78 | yapılandırma hatası |
-| `SigInt` | 130 | kesildi (Ctrl-C) |
-| `SigTerm` | 143 | sonlandırıldı |
-| `Custom(Int)` | *n* | yukarıdaki listede adlandırılmayan herhangi bir kod |
+| Tür | API | Amaç |
+| --- | --- | --- |
+| `CliContext` | `new(app_name)`, `with_version(v)`, `with_tty(stdout, stderr, stdin)`, `with_color(color)` | Uygulama çapında TTY, renk ve kimlik üst verisi |
+| `GlobalFlags` | `empty()`, `from_outcome(cmd, path, outcome)`, `switch_set(&long)`, `value(&long)` | Etkin komut yolu boyunca yakalanan tüm `persistent` bayrakların somutlaştırılmış anlık görüntüsü |
+| `HookOutcome` | `HookContinue`, `HookSkip`, `HookAbort(Int)` | Yaşam döngüsü kanca denetim kararı (`HookAbort` çıkış kodunu taşır) |
+| `Hook` | `fn(&CliContext) -> HookOutcome` | Kanca işlev türü |
+| `LifecycleHooks` | `new()`, `add_before_args_parse`, `add_before_run`, `add_after_run`, `add_on_error`, `run_chain(&hooks, &ctx)` | Sıralı yaşam döngüsü kanca zincirleri (`HookContinue` olmayan ilk sonuçta durur) |
 
-`ExitCode` yalnızca tek yönde dönüştürür: `code(&self) -> Int` POSIX
-sayısını verir (`Ok` → 0, `Usage` → 2, `DataErr` → 65, …). `from_raw`
-yoktur; enum'un adlandırmadığı bir sayıyla çıkmak için doğrudan
-`env.exit(n)` çağırın.
+## Leke izlemeli girdi (`core.cli.tainted`) {#taint-tracked-input-core-cli-tainted}
 
-## 7. İzinler entegrasyonu {#7-permissions-integration}
+`Tainted<T>`, güvenilmeyen CLI girdisini bir `origin: Text` köken etiketiyle
+sarar (`Tainted.new(inner, origin)`, `origin(&self) -> &Text`,
+`into_unchecked(self) -> T`). `Tainted<Text>`, `core.shell.escape.ShellEscape`
+uygulamadığından, temizlenmeden doğrudan `sh#"..."` içine geçirilmesi bir tür
+hatası verir:
 
-`core.cli.permissions`, kaba taneli `Permission` yetkinliklerini
-(`FilesystemRead`, `FilesystemWrite`, `NetworkOutbound`, `NetworkInbound`,
-`ProcessSpawn`, `EnvRead`, `EnvWrite`, `RawSyscall(Text)`, `NoPerm`), bir
-`PermissionPolicy` kapsayıcısını (`unrestricted()`, `empty()`, `grant(...)`,
-`allows(...)`) ve `check_command(&spec, &required, &policy)` işlevini
-tanımlar:
+| `Tainted<Text>` üzerindeki yöntem | Dönüş türü | Davranış |
+| --- | --- | --- |
+| `sanitize_shell(self)` | `Result<Text, Text>` | Yalnızca `[A-Za-z0-9._/:=-]` kümesindeki baytları kabul eder (kabuk meta karakteri veya boşluk yok); aksi halde `origin` adını veren `Result.Err` döndürür |
+| `quote_shell(self)` | `Text` | Dizgeyi POSIX tek tırnaklarına sarar, gömülü `'` karakterlerini `'\''` olarak kaçırır |
+| `sanitize_filename(self)` | `Result<Text, Text>` | Yalnızca `[A-Za-z0-9._/-]` kümesindeki baytları kabul eder; diğer karakterleri `Result.Err` ile reddeder |
+
+```verum
+mount core.cli.tainted.Tainted;
+
+let untrusted = Tainted.new("report-2025.log", "arg:file");
+let safe_name = untrusted.sanitize_filename()?;
+let quoted = Tainted.new("it's a file", "flag:--note").quote_shell();
+assert_eq(quoted, "'it'\\''s a file'");
+```
+
+## Yapılandırma çözümleme (`core.cli.config`) {#configuration-resolution-core-cli-config}
+
+`core.cli.config`, anahtar başına köken izlemeyle sıralı öncelik katmanları
+boyunca bayrak değerlerini çözümler:
+
+| Tür | API / Varyantlar | Amaç |
+| --- | --- | --- |
+| `ConfigSource` | `CliSource`, `EnvSource(prefix: Text)`, `FileSource(FilePathOrPath)`, `DefaultSource` | Çözümleme katmanı (`EnvSource`, `FlagSpec.env_fallback` kullanır veya `<prefix><UPPER_LONG>` türetir) |
+| `FilePathOrPath` | `FileText(Text)`, `FileLazy(fn() -> Maybe<Text>)` | Statik veya tembel hesaplanan yapılandırma dosyası yolu |
+| `SourceTag` | `FromCli`, `FromEnv(Text)`, `FromFile(Text)`, `FromDefault`; `to_text(&self)` | Çözümlenmiş bir değer için köken etiketi |
+| `ResolvedValue` | `{ value: Text, source: SourceTag }` | Kazanan kaynağıyla eşleştirilmiş değer |
+| `ResolvedConfig` | `get(&key) -> Maybe<&ResolvedValue>`, `get_text(&key) -> Maybe<Text>`, `debug_render(&self) -> Text` | `config_path` (veya bayrak uzun adı) ile anahtarlanmış çözümlenmiş arama tablosu |
+| `ConfigResolver` | `new()`, `add_source(src)`, `default_chain()`, `resolve(&cmd, &outcome) -> Result<ResolvedConfig, ParseError>` | `outcome.command_path` boyunca kaynakları öncelik sırasıyla gezer |
+
+:::note{title="FileSource durumu"}
+`ConfigSource.FileSource` bir `ConfigResolver` zincirinde kabul edilir, ancak
+şu anda disk dosyalarını okumadan `Maybe.None` döndürür. `CliSource`, `EnvSource`
+ve `DefaultSource` canlı değerleri çözümler.
+:::
+
+## Tamamlamalar, man sayfaları ve JSON şeması {#completions-man-pages-and-json-schema}
+
+### Kabuk tamamlamaları (`core.cli.completion`) {#shell-completions-core-cli-completion}
+
+`render(cmd: &CommandSpec, shell: Shell) -> Text` altı hedef kabuk için
+tamamlama betikleri üretir: `Shell.Bash`, `Shell.Zsh`, `Shell.Fish`,
+`Shell.PowerShell`, `Shell.Nushell` ve `Shell.Elvish` (her biri
+`shell.name() -> Text` destekler).
+
+### Man sayfaları (`core.cli.manpage`) {#man-pages-core-cli-manpage}
+
+`render(cmd: &CommandSpec, section: Section) -> Text`, `NAME`, `SYNOPSIS`,
+`DESCRIPTION`, `OPTIONS`, `COMMANDS`, `EXAMPLES`, `ENVIRONMENT`, `EXIT STATUS`
+ve `AUTHOR` bölümlerini içeren bir groff/troff belgesi üretir. `Section`,
+`section.number() -> Int` ile `UserCommands` (1), `SystemCalls` (2),
+`LibraryCalls` (3), `SpecialFiles` (4), `FileFormats` (5), `Games` (6),
+`Misc` (7) ve `SystemAdmin` (8) bölümlerini kapsar.
+
+### JSON şeması (`core.cli.json_schema`) {#json-schema-core-cli-jsonschema}
+
+`render(&spec) -> Text`, `name`, `about`, `version`, `author`, `long_about`,
+`aliases`, `args`, `flags` (argüman sayısı, türü, persistent/counter/repeated/negatable
+bayrakları, iyileştirmeler ve ortam yedekleri ile), `groups`, `subcommands` ve
+`hidden` alanlarını içeren güzel biçimlendirilmiş JSON üretir.
+`render_compact(&spec) -> Text` tek satırlık özet nesnesi üretir.
+
+## Satır içi betik ön verisi (`core.cli.frontmatter`) {#inline-script-frontmatter-core-cli-frontmatter}
+
+`core.cli.frontmatter.parse(source: &Text) -> Result<Frontmatter, FrontmatterError>`
+isteğe bağlı bir `#!` satırının ardından hem `//! ---` ... `//! ---` bloklarını
+hem de `// /// script` ... `// ///` bloklarını destekleyerek üst veri bloklarını
+çıkarır.
+
+| Tür | Alanlar / Varyantlar | Notlar |
+| --- | --- | --- |
+| `Frontmatter` | `name: Maybe<Text>`, `version: Maybe<Text>`, `description: Maybe<Text>`, `requires_verum: Maybe<Text>` (`requires-verum` veya `verum`), `requires_cogs: List<Text>` (`requires-cogs` veya `dependencies`), `extras: Map<Text, Text>`; yapıcı `Frontmatter.empty()` | Düz anahtar/değer ve dizge-dizisi alt kümesi (genel bir TOML ayrıştırıcısı değildir) |
+| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; yöntem `to_text(&self) -> Text` | Eksik işaretçilerde, bozuk satırlarda veya yinelenen anahtarlarda döndürülür |
+
+## Etkileşimli REPL sunucusu (`core.cli.repl`) {#interactive-repl-host-core-cli-repl}
+
+`core.cli.repl`, herhangi bir `App` örneğini uygulamanın `CommandSpec` ve
+işleyici kayıt defterini yeniden kullanan satır kipli etkileşimli bir kabuğa
+dönüştürür:
+
+| Öğe | İmza / Varyantlar | Amaç |
+| --- | --- | --- |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`; alanlar `prompt`, `enable_history` (`true`), `history_max` (`1000`), `verbose_errors` (`false`) | Oturum yapılandırması (varsayılan istem `"<app_name>> "`) |
+| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | Oturum içi geçmiş arabelleği |
+| `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Ham bir girdi satırının sınıflandırılması |
+| `classify` | `fn(line: &Text) -> LineAction` | `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h` komutlarını tanır veya belirteçlere ayrılmış argv iletir |
+| `tokenise` | `fn(line: &Text) -> List<Text>` | `"..."` çift tırnaklı aralıkları koruyarak boşluk belirteçlerine ayırır |
+| `run` | `fn(app: &App, cfg: ReplConfig) -> ExitCode` | stdin satırlarını okur, `app.try_run` üzerinden dağıtır ve son işleyici `ExitCode` değerini döndürür |
+
+## İyileştirme doğrulaması (`core.cli.refinement`) {#refinement-validation-core-cli-refinement}
+
+`core.cli.refinement`, `RefinementHandle` üst verisini çalışma zamanı
+doğrulayıcılarıyla (`TextPredicate` = `fn(&Text) -> Result<Unit, Text>`) eşleştirir:
+
+| Öğe | İmza | Davranış |
+| --- | --- | --- |
+| `PredicateRegistry` | `new()`, `register(name: Text, p: TextPredicate) -> PredicateRegistry`, `lookup(&self, name: &Text) -> Maybe<TextPredicate>` | Alan/bayrak adlarını çalışma zamanı yüklem işlevlerine eşler |
+| `validate_value` | `fn(field_name: &Text, value: &Text, refinement: &Maybe<RefinementHandle>, registry: &PredicateRegistry) -> Result<Unit, ParseError>` | Bir iyileştirme mevcut olduğunda `field_name` arar ve hataları `ParseError.refinement_failed` olarak eşler (kayıtlı yüklem yoksa geçer) |
+| `validate_int_range` | `fn(v: &Text, lo: Int, hi: Int) -> Result<Unit, Text>` | Tamsayı ayrıştırmayı ve kapalı `[lo, hi]` aralığını denetler |
+| `validate_float_range` | `fn(v: &Text, lo: Float, hi: Float) -> Result<Unit, Text>` | Kayan nokta ayrıştırmayı ve kapalı `[lo, hi]` aralığını denetler |
+| `validate_text_length` | `fn(v: &Text, min_len: Int, max_len: Int) -> Result<Unit, Text>` | `v.len()` değerini `[min_len, max_len]` içinde denetler |
+| `validate_one_of` | `fn(v: &Text, values: &List<Text>) -> Result<Unit, Text>` | `values` içinde tam üyeliği denetler |
+
+## Statik dilbilgisi doğrulaması (`verify`, `sat`, `smt_verify`) {#static-grammar-verification-verify-sat-smtverify}
+
+`core.cli`, kendi içinde bağımsız bir önermesel DPLL SAT çözücüsüyle
+desteklenen iki tamamlayıcı komut ağacı doğrulama katmanı sağlar. Tüm
+denetimler, herhangi bir `Severity.Error` bulgusu kaydedilip kaydedilmediğini
+`is_clean(&self) -> Bool` ile bildiren ve `error [tool > stage]: group 'one' references unknown flag '--missing'`
+gibi yolları `to_text(&self) -> Text` ile işleyen bir `VerificationReport`
+döndürür.
+
+### Yapısal doğrulama (`core.cli.verify`) {#structural-verification-core-cli-verify}
+
+`core.cli.verify.verify(cmd: &CommandSpec) -> VerificationReport`, kökü ve
+tüm alt komutları bildirim sırasıyla gezerek şunları denetler:
+
+- Bir komut içinde yinelenen uzun bayrak adlarının olmaması.
+- Bir komut içinde yinelenen kısa bayrak harflerinin olmaması.
+- Her `ArgGroup` üyesinin var olan bir uzun bayrağı adlandırması.
+- Hiçbir zorunlu bayrağın başka bir zorunlu bayrakla doğrudan `conflicts_with` ilişkisine girmemesi.
+
+Türler: `Severity` (`Error`, `Warning`, `Info`), `Finding` (`severity`,
+`where_`, `message`), `VerificationReport` (`findings`, `empty()`, `is_clean()`,
+`to_text()`).
+
+### Önermesel SAT çözücüsü (`core.cli.sat`) {#propositional-sat-solver-core-cli-sat}
+
+Bir `BoolFormula`, işlenenlerinin sahibidir (`True`, `False`, `Var(Text)`,
+`Not(Heap<BoolFormula>)`, `And(List<BoolFormula>)`, `Or(List<BoolFormula>)`,
+`Iff { left, right }`). Değerlendiriciler `&BoolFormula` ödünç alır; böylece
+aynı formül ağacı tekrar tekrar sorgulanabilir. Kısmi bir atama altında
+`evaluate(&formula, &assignment) -> EvalResult`, sonucu belirlemek için
+gereken bir işlenen atanmamışsa `EvalResult.Unknown` döndürür.
+
+| Grup | İşlevler |
+| --- | --- |
+| Yapıcılar | `lit_true()`, `lit_false()`, `var(name)`, `not_(f)`, `and_(fs)`, `or_(fs)`, `imply_(a, b)`, `iff(a, b)` |
+| Kardinalite yardımcıları | `at_most_one(&vars)`, `at_least_one(&vars)`, `exactly_one(&vars)` |
+| Çözme ve inceleme | `collect_vars(&f)`, `evaluate(&f, &assignment) -> EvalResult`, `solve(&f) -> SatResult`, `is_sat(&f)`, `is_unsat(&f)`, `find_model(&f) -> Maybe<Map<Text, Bool>>`, `is_valid(&f)`, `render_assignment(&assignment) -> Text` |
+
+```verum
+mount core.cli.sat.{iff, var, not_, is_sat, is_unsat, is_valid};
+
+let same = iff(var("p"), var("p"));
+let opposite = iff(var("p"), not_(var("p")));
+assert(is_valid(&same));
+assert(is_sat(&same));
+assert(is_unsat(&opposite));
+```
+
+### Kısıt tutarlılığı (`core.cli.smt_verify`) {#constraint-coherence-core-cli-smtverify}
+
+`core.cli.smt_verify` zorunlu bayrakları, `ArgGroup` kısıtlarını, `requires`
+gerektirmelerini ve `conflicts_with` dışlamalarını önermesel bir formüle
+kodlar ve komut ağacı boyunca seçilen `Property` varyantlarını denetler:
+
+| Öğe | Anlam |
+| --- | --- |
+| `Property.CoherentGrammar` | En az bir geçerli çağrı tüm bayrak ve grup kısıtlarını sağlar |
+| `Property.MutexCoverage` | Her `GroupKind.Exclusive` grubu üyelerinden herhangi bir çiftin aynı anda etkinleştirilmesini yasaklar |
+| `Property.RequiredReachable` | Her zorunlu bayrak en az bir geçerli çağrıda doğru olabilir |
+| `Property.RequiredNoConflict` | Hiçbir geçişli `requires` / `conflicts_with` zinciri zorunlu bayrakları birlikte sağlanamaz kılmaz |
+| `all_properties()` | Dört özelliğin tümünü içeren bir `List<Property>` döndürür |
+| `verify_smt(&cmd, &properties)` | İstenen SAT denetimlerini komut ağacı boyunca çalıştırır |
+| `verify_smt_all(&cmd)` | Dört özelliğin tümünü çalıştırır |
+| `verify_full(&cmd, &properties)` | Yapısal `verify(&cmd)` ardından `verify_smt(&cmd, &properties)` çalıştırır |
+
+macOS üzerinde derinlemesine iç içe geçmiş doğrulama istemcilerinin yerel
+yürütülmesi bir rapor döndürmeden önce sonlanabilir; büyük iç içe ağaçları
+doğrularken doğrulama paketlerini yorumlayıcı üzerinde çalıştırın.
+
+## İzinler tümleşimi (`core.cli.permissions`) {#permissions-integration-core-cli-permissions}
+
+`core.cli.permissions`, kaba taneli `Permission` yetkilerini (`NoPerm`,
+`FilesystemRead`, `FilesystemWrite`, `NetworkOutbound`, `NetworkInbound`,
+`ProcessSpawn`, `EnvRead`, `EnvWrite`, `RawSyscall(Text)`, her biri `.name() -> Text`
+ile), bir `PermissionPolicy` kapsayıcısını (`unrestricted()`, `empty()`,
+`grant(p)`, `allows(&p)`) ve `check_command(&spec, &required, &policy) -> Result<Unit, ParseError>`
+işlevini tanımlar:
 
 ```verum
 mount core.cli.permissions.{Permission, PermissionPolicy, check_command};
@@ -327,18 +582,24 @@ assert(check_command(&cmd, &List.from([Permission.NetworkOutbound]), &policy).is
 assert(check_command(&cmd, &List.from([Permission.FilesystemWrite]), &policy).is_err());
 ```
 
-`check_command`, ilk eksik izni adlandıran `Result.Err(ParseError)`
-döndürür; reddedilmeleri doğrudan bir süreç çıkış koduna eşleyen
-uygulamalar `ExitCode.NoPerm` (`77`) kullanır. CLI tarafından zorlanan
-`--allow=<scope>[=<targets>]` ve `--deny-all` betik yalıtımı (sandboxing)
-için [Betik kipi izinleri](../getting-started/script-mode.md) sayfasına
-bakın.
+`check_command`, ilk eksik izni adlandıran `Result.Err(ParseError)` döndürür;
+reddetmeleri doğrudan bir süreç çıkış koduna eşleyen uygulamalar
+`ExitCode.NoPerm` (`77`) kullanır. CLI tarafından zorlanan
+`--allow=<scope>[=<targets>]` ve `--deny-all` betik korumalı alanı için
+[Betik kipi izinleri](../getting-started/script-mode.md) sayfasına bakın.
 
-## 8. Test etme {#8-testing}
+## Eklenti kayıt defteri ve harici alt komutlar (`core.cli.plugin`) {#plugin-registry-and-external-subcommands-core-cli-plugin}
 
-`core.cli.testing` süreç içi argv ayrıştırma, fuzz ve anlık görüntü
-yardımcıları sağlar (`try_parse`, `argv_of`, `fuzz_one`, `snapshot_help`,
-`snapshot_text`, `SimResult`):
+`core.cli.plugin` iki açık mekanizma sağlar:
+
+- **Süreç içi eklenti bildirimleri:** `PluginManifest.new(name, version)` eklenti üst verisini ve katkı sağlanan `CommandSpec` alt komutlarını tutar; `PluginRegistry.new()`, `.install(manifest)`, `.count()` ve `.attach_to(&mut root_spec)` bu alt komutları bir kök belirtimde birleştirir. Otomatik cog veya dosya sistemi `discover()` yoktur.
+- **Harici alt komut yolu araması:** `resolve_external(app_name: &Text, subcmd: &Text) -> Maybe<Text>`, `$PATH` değişkenini böler (Unix'te `:`, Windows'ta `;`) ve `<dir>/<app_name>-<subcmd>` biçimlendirir. Şu anda diskte dosya varlığını veya yürütülebilir izinlerini denetlemeden `$PATH` içinden oluşturulan ilk boş olmayan aday yolu döndürür — çağıranlar başlatmadan önce döndürülen yolu `core.io.fs` ile doğrulamalıdır.
+
+## Test yardımcıları (`core.cli.testing`) {#testing-helpers-core-cli-testing}
+
+`core.cli.testing` süreç içi argv ayrıştırma, bulanıklaştırma (fuzzing) ve
+anlık görüntü karşılaştırması (`try_parse`, `argv_of`, `fuzz_one`,
+`snapshot_help`, `snapshot_text`, `SimResult`, `ArgvFuzzCallback`) sağlar:
 
 ```verum
 mount core.cli.builder.{AppBuilder, FlagBuilder};
@@ -358,27 +619,33 @@ fn parses_count_flag() {
 }
 ```
 
-Oluşturulan yardım, tamamlama veya kılavuz sayfası çıktısını beklenen bir
-dizeye karşı karşılaştırmak için `snapshot_help(&spec, &expected)` veya
+İşlenmiş yardım, tamamlama veya man sayfası çıktısını beklenen bir dizgeyle
+karşılaştırmak için `snapshot_help(&spec, &expected)` veya
 `snapshot_text(&actual, &expected, &label)` kullanın.
 
-## 9. Eklenti keşfi {#9-plugin-discovery}
+## Durum {#status}
 
-Standart kütüphane, kendi komut yüzeyini bir araya getiren uygulamalar için
-açık bir eklenti kayıt defteri sağlar.
+| Alt modül | Durum | Uyumluluk paketi |
+| --- | --- | --- |
+| `core.cli.error` | **regression-only** | [core-tests/cli/error](https://github.com/verum-lang/verum/tree/main/core-tests/cli/error) |
+| `core.cli.spec` | **unverified** | [core-tests/cli/spec](https://github.com/verum-lang/verum/tree/main/core-tests/cli/spec) |
+| `core.cli.help` | **unverified** | [core-tests/cli/help](https://github.com/verum-lang/verum/tree/main/core-tests/cli/help) |
+| `core.cli.context` | **unverified** | [core-tests/cli/context](https://github.com/verum-lang/verum/tree/main/core-tests/cli/context) |
+| `core.cli.config` | **unverified** | [core-tests/cli/config](https://github.com/verum-lang/verum/tree/main/core-tests/cli/config) |
+| `core.cli.completion` | **unverified** | [core-tests/cli/completion](https://github.com/verum-lang/verum/tree/main/core-tests/cli/completion) |
+| `core.cli.manpage` | **unverified** | [core-tests/cli/manpage](https://github.com/verum-lang/verum/tree/main/core-tests/cli/manpage) |
+| `core.cli.frontmatter` | **unverified** | [core-tests/cli/frontmatter](https://github.com/verum-lang/verum/tree/main/core-tests/cli/frontmatter) |
+| `core.cli.permissions` | **unverified** | [core-tests/cli/permissions](https://github.com/verum-lang/verum/tree/main/core-tests/cli/permissions) |
+| `core.cli.plugin` | **unverified** | [core-tests/cli/plugin](https://github.com/verum-lang/verum/tree/main/core-tests/cli/plugin) |
+| `core.cli.repl` | **unverified** | [core-tests/cli/repl](https://github.com/verum-lang/verum/tree/main/core-tests/cli/repl) |
+| `core.cli.derive` | **unverified** | [core-tests/cli/derive](https://github.com/verum-lang/verum/tree/main/core-tests/cli/derive) |
+| `core.cli.sat` | **unverified** | [core-tests/cli/sat](https://github.com/verum-lang/verum/tree/main/core-tests/cli/sat) |
+| `core.cli.smt_verify` | **unverified** | [core-tests/cli/smt_verify](https://github.com/verum-lang/verum/tree/main/core-tests/cli/smt_verify) |
+| `builder`, `json_schema`, `parser`, `prelude`, `refinement`, `runtime`, `tainted`, `testing`, `types`, `verify` | **unverified** | Henüz bağımsız paket dizini yok |
 
-`core.cli.plugin`, eklentileri bulmak yerine modeller:
-`PluginManifest.new(name, version)` ve içine `install` edebileceğiniz,
-`count` sorabileceğiniz ve bir `CommandSpec`'e `attach_to` ile
-bağlayabileceğiniz bir `PluginRegistry`. `PATH` üzerinde gerçekte neyin
-bulunduğunu listelemek bunun parçası değildir — `discover()` yoktur ve
-kayıt defteri çağıran tarafından doldurulur.
+## Ayrıca bkz. {#see-also}
 
-## 10. Ayrıca bkz. {#10-see-also}
-
-- [Betik kipi](../getting-started/script-mode.md) — Verum'un arka planda
-  `core.cli` kullanan shebang dostu tek dosyalı kipi.
-- [`core.term`](./term.md) — `core.cli.help` oluşturucusunun temelini
-  oluşturan uçbirim biçimlendirmesi.
-- [Yemek Kitabı: Bir CLI aracı oluşturma](../cookbook/cli-tool.md) —
-  eksiksiz, çalışır bir örnek.
+- [Betik kipi](../getting-started/script-mode.md) — ön veri izinlerine sahip shebang dostu tek dosyalı betikler.
+- [`core.shell`](./shell.md) — tipli kabuk betikleme, komut boru hatları ve `core.shell.script` yardımcıları.
+- [`core.term`](./term.md) — `core.cli.help` uyarlanabilir çıktısının temeli olan terminal biçimlendirme.
+- [Tarif kitabı: bir CLI aracı oluşturma](../cookbook/cli-tool.md) — uçtan uca uygulamalı örnek.

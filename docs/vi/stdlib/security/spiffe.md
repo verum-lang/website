@@ -2,13 +2,17 @@
 sidebar_position: 10
 title: "spiffe — danh tính tác vụ (SPIFFE / SPIRE)"
 description: "Danh tính tác vụ SPIFFE — X.509-SVID, JWT-SVID, bó tin cậy và máy khách API tác vụ SPIRE."
+status: unverified
+status_detail: "spiffe.id và spiffe.svid nằm ở Vành 5 (domain); spiffe.workload_api nằm ở Vành 5.5 (integration-client). core-tests/security/spiffe/id vẫn ở trạng thái chưa xác minh trong danh mục tuân thủ, và các lời gọi Workload API đòi hỏi một socket tác nhân SPIRE đang hoạt động."
 locale: "vi"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "8f819f2ec96b2628"
+canonicalSha256: "bee26690db8aaada"
 slug: "/vi/docs/stdlib/security/spiffe"
 ---
 
 # `core.security.spiffe` — danh tính tác vụ {#core-security-spiffe-workload-identity}
+
+**Vành 5 (`id`, `svid`) / Vành 5.5 (`workload_api`) — SPIFFE URI, X.509/JWT SVID và máy khách SPIRE Workload API thuần Verum**
 
 :::note{title="Triển khai giao vận và phạm vi kiểm thử"}
 
@@ -396,9 +400,9 @@ async fn get_my_identity() -> Result<(), Error> {
 mount core.async.task;
 mount core.async.cancellation.{CancellationToken};
 
-async fn run_with_rotation(mut app_tls_config: TlsConfig) {
+async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), WorkloadApiError> {
     let token = CancellationToken.new();
-    let client = WorkloadApiClient.connect().await.unwrap();
+    let client = WorkloadApiClient.connect().await?;
 
     // Luồng trả về các SVID mới mỗi lần SPIRE xoay vòng chúng.
     let mut stream = client.x509_svid_stream(&token);
@@ -414,7 +418,7 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) {
         }
     });
 
-    // Ứng dụng của bạn tiếp tục chạy...
+    Result.Ok(())
 }
 ```
 

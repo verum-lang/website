@@ -4,8 +4,10 @@ title: "API başvurusu — ham terminal"
 description: "RawTerminal, EscapeWriter, TermCapabilities, CursorShape, pano."
 locale: "tr"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "78c52bb79142897d"
+canonicalSha256: "de07b8cf3759e521"
 slug: "/tr/docs/stdlib/term/reference/api-raw"
+status: partial
+status_detail: "core-tests/term/raw/escape yorumlayıcı altında kısmi kapsama sahiptir; backend, capability ve clipboard paketleri doğrulanmamış durumdadır."
 ---
 
 # API başvurusu — ham terminal {#api-reference-raw-terminal}

@@ -4,8 +4,10 @@ title: "Referensi API — peristiwa"
 description: "Referensi API untuk tipe peristiwa terminal: Event, KeyEvent, MouseEvent, ResizeEvent, EventStream, AsyncEventStream, InputParser, dan Modifiers."
 locale: "id"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "0c0bcf4ea14dea4f"
+canonicalSha256: "684093b61640e366"
 slug: "/id/docs/stdlib/term/reference/api-event"
+status: unverified
+status_detail: "Tipe event, ANSI InputParser, dan aliran event sinkron/asinkron telah diimplementasikan di core.term.event; core-tests/term/event/{keys, types} masih belum terverifikasi di INVENTORY.md."
 ---
 
 # Referensi API — peristiwa {#api-reference-events}

@@ -4,8 +4,10 @@ title: "Bileşen kataloğu"
 description: "Her yerleşik bileşene (widget) tek bakışta genel görünüm ve her biri için en küçük örnek."
 locale: "tr"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "cc60a8d0570b3875"
+canonicalSha256: "296891debac9a3da"
 slug: "/tr/docs/stdlib/term/widgets/overview"
+status: unverified
+status_detail: "core.term.widget içindeki 19 yerleşik widget'ın kataloğu; core-tests/term/widget/ altındaki widget test paketleri şu anda INVENTORY.md'de doğrulanmamış durumdadır."
 ---
 
 # Bileşen kataloğu {#widget-catalogue}

@@ -2,13 +2,17 @@
 sidebar_position: 11
 title: "secrets — Vault / 雲端機密儲存區"
 description: "整合 AWS Secrets Manager、GCP Secret Manager 與 HashiCorp Vault 後端的統一 SecretStore 協定。"
+status: unverified
+status_detail: "Ring 5.5（integration-client）；共用的 AwsCredentials 位於 core.security.aws_credentials（Ring 5）。core-tests/security/secrets/core_protocol 在清單中仍為 unverified，且 Vault/AWS/GCP 用戶端需要對即時或本機端點進行非同步網路存取。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "b16d3e203aabd78f"
+canonicalSha256: "d502a8f5a696bcd1"
 slug: "/zh-tw/docs/stdlib/security/secrets"
 ---
 
 # `core.security.secrets` — 機密儲存區 {#core-security-secrets-secret-stores}
+
+**Ring 5.5（`integration-client`）— 整合純 Verum Vault、AWS 與 GCP 用戶端的統一 `SecretStore` 協定**
 
 :::note{title="純 Verum HTTPS 傳輸與組態"}
 
@@ -318,7 +322,8 @@ async fn load_prod_credentials() -> Result<Secret, SecretError> {
 - 在 EC2 上強制使用 **IMDSv2**——v1 已棄用且缺乏工作階段權杖保護。`InstanceMetadata` 提供者採用 v2。
 - 對於 EKS Pod，建議透過 **IRSA** 使用投射的 SA 權杖來擔任（assume）IAM 角色。
 - `Chain([Environment, InstanceMetadata])` 是常見的模式——在本機開發時使用環境變數，在生產環境使用執行個體角色，兩者共用同一套程式碼。
-- 透過 `assume_role` 進行跨帳戶存取屬於未來的擴充項目；目前請使用已位於目標帳戶內的憑證來設定用戶端。
+- `AwsCredentials` 定義於 `core.security.aws_credentials`（Ring 5，與 S3 SigV4 簽章共用），並由 `core.security.secrets.aws` 與 `core.security.secrets` 重新匯出。
+- 不包含跨帳戶角色擔任（`AssumeRole`）；請使用已限定於目標帳戶範圍的憑證來設定用戶端。
 
 ---
 
@@ -461,7 +466,7 @@ implement Drop for Secret {
 
 ### 開發與測試後端 {#dev-test-backends}
 
-供測試使用的本機 `InMemorySecretStore` 模擬物件屬於未來的擴充項目。目前，測試可針對本機的 Vault 開發伺服器（`vault server -dev`）執行，或注入實作了 `SecretStore` 的模擬物件。
+`core.security.secrets` 未內建記憶體內模擬儲存區。進行本機測試時，請將用戶端指向本機的 Vault 開發伺服器（`vault server -dev`）、設定 `AWS_ENDPOINT_URL_SECRETSMANAGER` / `GCP_SECRET_MANAGER_ENDPOINT`，或提供實作 `SecretStore` 的測試自訂型別。
 
 ---
 

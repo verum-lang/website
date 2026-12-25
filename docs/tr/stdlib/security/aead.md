@@ -2,13 +2,17 @@
 sidebar_position: 6
 title: "aead — AEAD şifreleyicileri (AES-GCM, ChaCha20-Poly1305)"
 description: "İlişkili verili kimlik doğrulamalı şifreleme. AES-128/256-GCM ve ChaCha20-Poly1305. TLS 1.3 ve QUIC tarafından kullanılan AEAD katmanı."
+status: unverified
+status_detail: "Ring 1.5 (bayt ilkeli). Saf Verum AES-GCM ve ChaCha20-Poly1305 uygulamaları. Paketler uyumluluk envanterinde henüz doğrulanmamıştır; yorumlayıcı bilinen yanıt testleri geçerken yerel AOT paketlenmiş bayt dizisi alanı indirme sınırlamalarını paylaşmaktadır."
 locale: "tr"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "a7e691fb0adaba02"
+canonicalSha256: "6a430e4c833ec084"
 slug: "/tr/docs/stdlib/security/aead"
 ---
 
 # `core.security.aead` — kimlik doğrulamalı şifreleme {#core-security-aead-authenticated-encryption}
+
+**Ring 1.5 (`byte-primitive`) — İlişkili verili saf Verum kimlik doğrulamalı şifreleme**
 
 ## AEAD nedir ve neden önemlidir? {#what-is-aead-and-why-does-it-matter}
 
@@ -40,12 +44,14 @@ AES + ham HMAC değil. CBC + şifrelemeden sonra HMAC değil. Her seferinde AEAD
 
 ## İki AEAD, tek API biçimi {#two-aeads-one-api-shape}
 
-```
+```text
 ┌──────────────────────────────────────────────────────────────────┐
 │                 AEAD API (her ikisi için aynı biçim)             │
 │                                                                  │
-│  seal(key, iv, aad, plaintext)  → (ciphertext, tag)             │
-│  open(key, iv, aad, ciphertext, tag) → Result<plaintext, Error> │
+│  encrypt(iv, aad, pt, &mut ct, &mut tag)                         │
+│  decrypt(iv, aad, ct, &tag, &mut pt) -> Result<(), Error>        │
+│  *_seal(key, iv, aad, pt, &mut sealed)  // ciphertext || tag     │
+│  *_open(key, iv, aad, sealed, &mut pt)                           │
 └──────────────────────────────────────────────────────────────────┘
             │                                    │
             ▼                                    ▼
@@ -53,8 +59,8 @@ AES + ham HMAC değil. CBC + şifrelemeden sonra HMAC değil. Her seferinde AEAD
    │  AES-128/256-GCM   │              │  ChaCha20-Poly1305       │
    │                    │              │                          │
    │  NIST SP 800-38D   │              │  RFC 8439 §2.8           │
-   │  Donanım hızl.     │              │  Saf yazılım dostu       │
-   │  TLS/QUIC varsay.  │              │  TLS/QUIC MTI mobil      │
+   │  Saf Verum         │              │  Saf Verum (ARX)         │
+   │  TLS/QUIC varsay.  │              │  Sabit zamanlı yazılım   │
    └────────────────────┘              └──────────────────────────┘
 ```
 
@@ -120,8 +126,11 @@ zorunludur.
 mount core.security.aead.aes_gcm.{
     Aes128Gcm, Aes256Gcm,
     GcmError,
-    GCM_IV_LEN,        // 12
-    GCM_TAG_LEN,       // 16
+    GCM_IV_LEN,                 // 12
+    GCM_TAG_LEN,                // 16
+    GCM_MAX_PT_BYTES_PER_NONCE, // 68_719_476_704 (2^36 - 32)
+    aes128_gcm_seal, aes128_gcm_open,
+    aes256_gcm_seal, aes256_gcm_open,
 };
 
 public type GcmError is
@@ -195,7 +204,7 @@ fn round_trip(
     let mut recovered = List.with_capacity(ct.len());
     cipher.decrypt(iv, aad, ct.as_slice(), &tag, &mut recovered)?;
 
-    Ok(recovered)
+    Result.Ok(recovered)
 }
 ```
 
@@ -248,32 +257,24 @@ Etiket karşılaştırması [`constant_time_eq`](/tr/docs/stdlib/subtle) kullan�
 aksi hâlde saldırganın etiketleri bayt bayt taklit etmesine olanak tanıyacak
 zamanlama saldırılarını önlemek için elzemdir.
 
-### GHASH iç yapısı {#ghash-internals}
+### GHASH iç yapısı ve gerçeklenimi {#ghash-internals-and-implementation}
 
 GHASH, GF(2^128) içinde bir Wegman-Carter evrensel özetidir. Her 16 baytlık
 blok için bunu toplayıcıya (accumulator) XOR'layın, ardından toplayıcıyı
 GF(2^128) içinde `H` ile çarpın. İndirgeme polinomu, 16 baytlık bir bloğun
 yüksek baytında bit-ters çevrilmiş olarak `0xE1` biçiminde temsil edilir —
-bit bit referans uygulama için `core/security/aead/aes_gcm.vr:gf_mul`
-işlevine bakın.
+referans bit düzeyindeki gerçeklenim için `core/security/aead/aes_gcm.vr`
+(`gf_mul`) işlevine bakın.
 
-Referans `gf_mul`, PCLMULQDQ hızlandırmalı bir yoldan ~5-10× daha yavaştır.
-`@cfg(feature = "crypto-accel")` bunu donanım tabanlı çarpmayla değiştirir —
-saf yazılım referansındaki ~100 MiB/s'e karşılık tipik uçtan uca GCM iş
-hacmi 6-10 GiB/s'dir.
+`core.security.aead.aes_gcm`, hiçbir C FFI ara katmanı ve ayrı donanım
+hızlandırma özellik bayrağı içermeyen **saf Verum** bir uygulamadır. Alttaki
+saf Verum AES blok şifreleyicisi S-box arama tabloları kullandığından,
+paylaşılan donanımda sabit zamanlı saf yazılım yürütmesi gerektiğinde
+`ChaCha20Poly1305` tercih edin.
 
-### Performans özellikleri {#performance-characteristics}
-
-| Platform | Referans | AES-NI + PCLMULQDQ |
-|---|---|---|
-| x86_64 Zen 4 | ~80 MiB/s | ~8 GiB/s |
-| x86_64 Tiger Lake (VAES+VPCLMUL) | — | ~20 GiB/s |
-| ARMv8 Apple M2 | ~60 MiB/s | ~10 GiB/s |
-| ARMv8 Neoverse N1 | ~50 MiB/s | ~6 GiB/s |
-
-Hızlandırmasız uygulama, el sıkışma hacimleri için (bağlantı başına birkaç
-kilobayt) kabul edilebilir, ancak toplu işlemler için (GB/s şifreleyen veri
-merkezleri) uygun değildir.
+Tek çağrılık kablo çerçevelemesi (`ciphertext || tag`) için modül ayrıca
+`aes128_gcm_seal`, `aes128_gcm_open`, `aes256_gcm_seal` ve
+`aes256_gcm_open` işlevlerini de sunar.
 
 ---
 
@@ -301,9 +302,12 @@ Onu mobil/gömülü AEAD tercihi yapan özellik budur.
 mount core.security.aead.chacha20_poly1305.{
     ChaCha20Poly1305,
     AeadError,
-    KEY_SIZE,      // 32
-    NONCE_SIZE,    // 12
-    TAG_SIZE,      // 16
+    KEY_SIZE,                       // 32
+    NONCE_SIZE,                     // 12
+    TAG_SIZE,                       // 16
+    CHACHA_MAX_PT_BYTES_PER_NONCE,  // 274_877_906_880
+    chacha20_poly1305_seal,
+    chacha20_poly1305_open,
 };
 
 public type AeadError is
@@ -358,7 +362,7 @@ fn round_trip(
     let mut recovered = List.with_capacity(ct.len());
     aead.decrypt(nonce, aad, ct.as_slice(), &tag, &mut recovered)?;
 
-    Ok(recovered)
+    Result.Ok(recovered)
 }
 ```
 
@@ -385,22 +389,17 @@ Doğrulama: alınan şifreli metin+AAD üzerinden `tag` değerini yeniden hesapl
 `constant_time_eq` kullanarak kablo etiketiyle karşılaştırın, ardından ve
 yalnızca bundan sonra `ChaCha20_XOR` ile şifresini çözün.
 
-### Performans özellikleri {#performance-characteristics-1}
+### Gerçeklenim notları {#implementation-notes}
 
-| Platform | Referans | AVX2 / NEON hızlandırmalı |
-|---|---|---|
-| x86_64 Zen 4 | ~250 MiB/s | ~3 GiB/s |
-| x86_64 Tiger Lake + AVX-512 | ~250 MiB/s | ~6 GiB/s |
-| ARMv8 Apple M2 | ~300 MiB/s | ~4 GiB/s |
-| ARMv8 Cortex-A53 (ekonomik mobil) | ~80 MiB/s | ~200 MiB/s |
-
-Saf yazılım referansı her platformda referans AES-GCM'den daha yüksek performans
-gösterir. Vektör hızlandırmayla her iki şema da rekabetçidir; VPCLMUL + VAES-512
-bulunan makinelerde AES-GCM öne geçer.
+`core.security.aead.chacha20_poly1305`, tablo aramaları veya ayrı donanım
+hızlandırma özellik bayrakları olmadan tamamen saf Verum olarak
+`core.security.cipher.chacha20` ve `core.mac.poly1305` üzerinde çalışır.
+Tek çağrılık `ciphertext || tag` çerçevelemesi için `chacha20_poly1305_seal`
+ve `chacha20_poly1305_open` işlevlerini kullanın.
 
 ### Test vektörleri — RFC 8439 §2.8.2 {#test-vectors-rfc-8439-2-8-2}
 
-```
+```text
 key       = 80 81 82 83 84 85 86 87 88 89 8a 8b 8c 8d 8e 8f
             90 91 92 93 94 95 96 97 98 99 9a 9b 9c 9d 9e 9f
 nonce     = 07 00 00 00 40 41 42 43 44 45 46 47
@@ -417,8 +416,6 @@ ciphertext= d3 1a 8d 34 64 8e 60 db 7b 86 af bc 53 ef 7e c2
             61 16
 tag       = 1a e1 0b 59 4f 09 e2 6a 7e 90 2e cb d0 60 06 91
 ```
-
-VCS: `vcs/specs/L1-core/security/chacha20_poly1305.vr` (şekil).
 
 ---
 

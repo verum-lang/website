@@ -4,8 +4,10 @@ title: Polecenia asynchroniczne i subskrypcje
 description: Efekty uboczne w stylu Verum — zreifikowane, anulowalne, asynchroniczne.
 locale: "pl"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "e716fdcfc31123f9"
+canonicalSha256: "2149403bc1108a65"
 slug: "/pl/docs/stdlib/term/guides/async-commands"
+status: unverified
+status_detail: "Przewodnik po Command i Subscription w core.term.app; zestawy testów zgodności dla Layer 6 pozostają niezweryfikowane w INVENTORY.md."
 ---
 
 # Polecenia asynchroniczne i subskrypcje {#async-commands-subscriptions}

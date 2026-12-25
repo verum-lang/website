@@ -2,9 +2,11 @@
 sidebar_position: 5
 title: Listener — ciclo di accept, arresto in due fasi, SO_REUSEPORT
 description: Listener TCP con ciclo di accept condiviso, protocollo ConnectionRunner per varianti HTTP/1.1 in chiaro e TLS, drenaggio graduale più arresto immediato, isolamento per task di connessione e applicazione del budget di concorrenza.
+status: unverified
+status_detail: "Il ciclo di accept, ConnectionRunner, PlainHttp1Runner, il drenaggio/arresto in due fasi e il binding SO_REUSEPORT sono implementati in core.net.weft.listener; il servizio nativo completo e il ciclo di vita dell'arresto richiedono una validazione separata."
 locale: "it"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "4b7addbc1768e2bd"
+canonicalSha256: "a205b1d609e88321"
 slug: "/it/docs/stdlib/net/weft/listener"
 ---
 
@@ -147,7 +149,7 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     public fn shutdown_token(&self) -> CancellationToken
     public fn drain_handle(&self) -> Shared<AtomicBool>
 
-    /// Arresto fase 1: smette di accettare nuove connessioni, segnala alle
+    /// Drenaggio graduale: smette di accettare nuove connessioni e segnala alle
     /// connessioni keep-alive di marcare `Connection: close` al prossimo giro.
     public fn begin_drain(&self)
 
@@ -171,7 +173,7 @@ che non implementa `Clone`.
 
 ## Arresto in due fasi {#two-phase-shutdown}
 
-Fase 1 — `begin_drain()`:
+Stadio 1 — `begin_drain()`:
 
 - Il flag `draining` passa a `true`.
 - Il ciclo di accept verifica il flag all'inizio di ogni iterazione ed esce.
@@ -179,7 +181,7 @@ Fase 1 — `begin_drain()`:
   HTTP/1.1 successivo e imprimono `Connection: close` sulla risposta,
   così che il client si disconnetta in modo pulito dopo un altro roundtrip.
 
-Fase 2 — `shutdown()`:
+Stadio 2 — `shutdown()`:
 
 - Chiama `begin_drain()`.
 - Cancella il token di cancellazione.
@@ -228,14 +230,11 @@ lo rileva al suo prossimo `.await` — `read_cancellable`,
 token. Questi sono i confini di propagazione previsti; la piena correttezza nativa di
 arresto e pulizia rimane soggetta ai limiti di copertura indicati sopra.
 
-## Stato {#status}
+## Limitazioni note {#known-limitations}
 
-- **Superficie di implementazione**: ciclo di accept, drenaggio e bind `SO_REUSEPORT`.
-- **Conformità**: le suite `graceful_shutdown` e `slow_loris_pool_exhaustion`
-  contengono i controlli sul ciclo di vita. I controlli atomici e HTTP mirati
-  sopra descritti non dimostrano la piena correttezza nativa di servizio o arresto.
-- **Fuori ambito per la release corrente**: accept multi-shot con io_uring,
-  buffer registrati e invio zero-copy richiedono ulteriori intrinsic del kernel.
+- I controlli atomici e HTTP mirati sull'interprete non dimostrano la piena correttezza nativa di servizio o arresto (si veda l'avviso precedente).
+- L'accept multi-shot con `io_uring`, i buffer fissi registrati e l'invio zero-copy richiedono ulteriori intrinsic del kernel su Linux.
+- L'instradamento eBPF per connection-ID per riavvii blue/green UDP/QUIC senza interruzioni non è implementato.
 
 ## Documentazione correlata {#related-documentation}
 

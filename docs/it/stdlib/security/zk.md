@@ -2,13 +2,17 @@
 sidebar_position: 9
 title: "zk — Halo2 + STARK a conoscenza zero"
 description: "Halo2 + KZG10 (stile Plonk su BLS12-381) e STARK + FRI (sicurezza post-quantistica, setup trasparente). Due sistemi di prova a conoscenza zero complementari che condividono un design circuit-DSL."
+status: unverified
+status_detail: "Ring 5 (domain). Motori Halo2 + KZG10 e STARK + FRI in puro Verum; le suite di conformità in core-tests/security/zk/* restano non verificate nell'inventario di conformità."
 locale: "it"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "ba5d3fbaefb11ec7"
+canonicalSha256: "8cc4f4e560db77a2"
 slug: "/it/docs/stdlib/security/zk"
 ---
 
 # `core.security.zk` — sistemi di prova a conoscenza zero {#core-security-zk-zero-knowledge-proof-systems}
+
+**Ring 5 (`domain`) — Motori di prova Halo2 + KZG10 e STARK + FRI in puro Verum**
 
 Il modulo fornisce motori **Halo2 + KZG10** e **STARK + FRI** in puro Verum
 (`core/security/zk/halo2/engine.vr` e `core/security/zk/stark/engine.vr`),
@@ -20,7 +24,7 @@ sottostanti.
 | Sistema | Setup | Sicuro PQ | Dimensione prova | Tempo di verifica | Ideale per |
 |---|---|:---:|---|---|---|
 | **Halo2 + KZG10** | SRS universale (una cerimonia, qualsiasi circuito) | ✗ (BLS12-381 + DLog) | ~1–2 KB | ~3–5 ms | prove rollup, aggregazione ricorsiva, prove a vita breve |
-| **STARK + FRI** | trasparente (solo scelta di campo + hash) | ✓ (solo resistenza alle collisioni) | ~50–200 KB | ~5–15 ms | attestazioni a lungo termine, deployment con roadmap PQ |
+| **STARK + FRI** | trasparente (solo scelta di campo + hash) | ✓ (solo resistenza alle collisioni) | ~50–200 KB | ~5–15 ms | attestazioni a lungo termine, deployment post-quantistici |
 
 Entrambi i sistemi condividono il **pattern di design circuit-DSL**: l'utente
 costruisce una descrizione immutabile della relazione da provare (`Circuit` per

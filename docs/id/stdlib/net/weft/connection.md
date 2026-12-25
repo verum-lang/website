@@ -2,9 +2,11 @@
 sidebar_position: 8
 title: "Connection — alur HTTP/1.1"
 description: "Loop keep-alive HTTP/1.1 per koneksi dengan dekode masukan chunked, tenggat waktu fase, batas ukuran muatan, negosiasi penutupan koneksi sadar-pengurasan, dan pembatalan pada setiap pembacaan."
+status: unverified
+status_detail: "Keep-alive HTTP/1.1, dekode masukan chunked, tenggat waktu, dan hook pembatalan telah diimplementasikan di core.net.weft.connection; tidak ada baris kesesuaian khusus per submodul di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "858215eb25ad2d8e"
+canonicalSha256: "9e7da3568ca8b02a"
 slug: "/id/docs/stdlib/net/weft/connection"
 ---
 
@@ -128,15 +130,16 @@ muncul.
 
 ## Pencapan waktu tinggal {#sojourn-time-stamping}
 
-Cap ini merupakan stempel waktu milidetik yang ditangkap pada saat
-listener mulai membaca permintaan. Lapisan CoDel membacanya dan
-menghitung `now - stamp` untuk mendapatkan waktu antre. Jika waktu tinggal p95
-melebihi `target` (bawaan 100 ms) selama 5 detik berturut-turut, lapisan ini
-mempersempit batas konkurensi — FQ-CoDel lapisan aplikasi.
+Cap ini merupakan stempel waktu milidetik yang ditangkap saat koneksi mulai
+membaca permintaan. `CoDelLayer` (`core.net.weft.backpressure`) membaca
+`x-weft-submitted-at` dan menghitung `now - stamp` sebagai waktu tinggal
+permintaan. Ketika waktu tinggal minimum yang diamati selama jendela geser
+`interval_ms` (bawaan `100` ms) melampaui `target_ms` (bawaan `5` ms), CoDel
+memasuki mode penjatuhan (*dropping mode*) dan menolak permintaan berlebih
+dengan `WeftError.Overloaded`.
 
-Cap ini juga berguna untuk pelacakan: durasi dari accept ke
-mulai-handler memberi Anda kedalaman antrean tanpa menginstrumentasi setiap
-lapisan di antaranya.
+Cap ini juga berguna untuk pelacakan: durasi dari accept ke mulai-handler
+memberi Anda kedalaman antrean tanpa menginstrumentasi lapisan antara.
 
 ## Pengodean transfer chunked {#chunked-transfer-encoding}
 
@@ -203,17 +206,11 @@ pembatalan pada poll berikutnya atau dalam `idle_deadline_ms` / `header_deadline
 sementara `write_frame` yang aktif menyelesaikan pengiriman responsnya kecuali jika
 transport gagal atau setengah tertutup.
 
-## Status {#status}
+## Keterbatasan yang diketahui {#known-limitations}
 
-- **Implementasi**: keep-alive, dekode masukan chunked, tenggat waktu tajuk/isi/menganggur,
-  negosiasi penutupan sadar-pengurasan, respons 408/413/400/500,
-  pemasangan opsional `BufferPool` dan `ArenaPool`, serta pembatalan per pembacaan.
-- **Kesesuaian**: dicakup oleh rangkaian `hello_world`, `slow_loris_pool_exhaustion`,
-  dan `graceful_shutdown`.
-- **Keterbatasan**: keluaran respons chunked (aliran sisi server),
-  pipelining HTTP/1.1 (beberapa permintaan berjalan bersamaan pada satu koneksi),
-  dan penanganan sideband peningkatan HTTP (peningkatan WebSocket ditangani oleh
-  `WsRunner` terpisah).
+- Respons sisi server menggunakan pembingkaian `Content-Length` tetap; pengaliran respons chunked belum diimplementasikan di `serve_http1`.
+- Pipelining permintaan HTTP/1.1 (beberapa permintaan berjalan bersamaan pada satu aliran TCP) tidak didukung.
+- Peningkatan protokol HTTP (seperti WebSocket) ditangani secara terpisah oleh `WsServer` alih-alih ditingkatkan di tempat dari `serve_http1`.
 
 ## Dokumentasi terkait {#related-documentation}
 

@@ -2,13 +2,16 @@
 title: "core.database — Spindle veritabanı çatısı ve yerel SQLite (\"loom\")"
 description: "Spindle — satıcıdan bağımsız protokoller, afin işlemler, bağlantı havuzlama ve saf Verum gömülü SQLite motoru (\"loom\") ile Verum'un birleşik çoklu arka uç veritabanı çatısı (SQLite, PostgreSQL, MySQL)."
 status: partial
+status_detail: "Halka 5 (alan). Ortak hata/tür/göç modülleri ile seçili MySQL/PostgreSQL hat ve kimlik doğrulama modülleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; yerel SQLite motoru ve canlı çoklu arka uç yolları kısmi veya doğrulanmamış kalır."
 locale: "tr"
 canonicalId: "stdlib/database"
-canonicalSha256: "1dc3260477b50dc3"
+canonicalSha256: "ae6e6a9cd7b4534b"
 slug: "/tr/docs/stdlib/database"
 ---
 
 # `core.database` — Spindle veritabanı çatısı {#core-database-spindle-database-framework}
+
+**Halka 5 (`domain`) — Birleşik çoklu arka uç veritabanı çatısı ve gömülü SQLite motoru**
 
 `core.database`, Verum'un birleşik çoklu arka uç veritabanı çatısı olan
 **Spindle**'dır. Satıcıdan bağımsız protokolleri ve üç saf Verum
@@ -70,11 +73,11 @@ flowchart TD
     L7["L7 API: Database, PreparedStatement, DbError"]
     L6["L6 Oturum: Connection, SchemaCache, TxMode"]
     L5["L5 SQL: sözcük tarayıcı, ayrıştırıcı, çözümleyici, planlayıcı, kod üretimi"]
-    L4["L4 VDBE: yazmaç-SSA bayt kodu VM, 89 işlem kodu"]
+    L4["L4 VDBE: yazmaç-SSA bayt kodu VM"]
     L3["L3 B-tree: imleçler, sayfa düzeni, denge"]
     L2["L2 Kayıt: varint, tür yakınlığı, harmanlama"]
     L1["L1 Sayfalayıcı: aktör, sayfa önbelleği, WAL + geri alma günlüğü"]
-    L0["L0 VFS: VfsProtocol, MemDbVfs, PosixVfs, MockVfs"]
+    L0["L0 VFS: VfsProtocol, MemDbVfs, PosixVfs, Win32Vfs, MockVfs"]
     L7 --> L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
 ```
 
@@ -85,7 +88,7 @@ Ortogonal eksenler:
 | **S** — Denetim (Supervision) | Sayfalayıcı + denetim noktası yazıcısı üzerinde denetleyici ağacı; `core.runtime.supervisor` üzerinden hata yayılımı |
 | **O** — Gözlemlenebilirlik (Observability) | Her katman etrafında `core.tracing` aralıkları; `core.metrics` sayaçları / histogramları |
 | **V** — Doğrulama (Verification) | `@verify` iyileştirmeleri + SMT ile doğrulanan B-tree / WAL değişmezleri |
-| **T** — Test etme (Testing) | DST, fuzz (`vcs/fuzz/sqlite/`), C-SQLite'a karşı diferansiyel test |
+| **T** — Test etme (Testing) | Deterministik simülasyon testi (DST), fuzzing ve C-SQLite'a karşı diferansiyel denetimler |
 
 ## Standart kütüphane yeniden kullanımı {#stdlib-reuse}
 
@@ -120,12 +123,12 @@ fn example() -> Result<(), SqliteApiDbError> {
     db.execute(&"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)".into())?;
     db.execute(&"INSERT INTO users (id, name) VALUES (1, 'alice'), (2, 'bob')".into())?;
 
-    let rows = db.query_all(&"SELECT id, name FROM users ORDER BY id".into())?;
+    let rows = db.query_all(&"SELECT id, name FROM users ORDER BY id")?;
     for row in rows.iter() {
         let _id = row[0].as_int();
         let _name = row[1].as_text();
     }
-    Ok(())
+    Result.Ok(())
 }
 ```
 
@@ -759,8 +762,8 @@ depolama hatalarını işleyebilmesi için `kind` ve `message` sunar.
 |---------|------|
 | `MemDbVfs` | `:memory:` veritabanları ve DST çalıştırmaları için saf bellek içi |
 | `MockVfs` | Determinizm testleri için hata enjeksiyonu — `pwrite_returns_short`, `fsync_fails`, zamanlanmış gecikmeler |
-| `PosixVfs` | Linux / macOS arka ucu; `open` + `pread` + `pwrite` + `fsync` + POSIX danışma kilitlemesi |
-| `Win32Vfs` | Kullanılamaz — Windows dosya tutamacı / `LockFileEx` VFS'i sunulmamaktadır |
+| `PosixVfs` | Linux / macOS arka ucu (`@cfg(any(target_os = "linux", target_os = "macos"))`); `open` + `pread` + `pwrite` + `fsync` + POSIX danışma kilitlemesi |
+| `Win32Vfs` | Windows arka ucu (`l0_vfs/win32_vfs.vr` içinde `@cfg(target_os = "windows")`); `file_vfs.{FileVfs, DatabaseFile}` öğelerini yeniden dışa aktaran eşzamanlı Windows dosya tutamacı VFS'i |
 
 ### Beş durumlu SQLite kilitlemesi {#five-state-sqlite-locking}
 
@@ -921,30 +924,30 @@ Her katman izleme aralıkları (tracing spans) yayar:
 
 ## Katalog envanteri {#catalogue-inventory}
 
-Sekiz yürütme katmanına ek olarak loom, ~360 adet *katalog* modülü içerir
-— bunlar SQLite'ın yüzey alanının saf veri + yüklem tanımlarıdır. Her
-katalog iyi bilinen bir özelliği (bir pragma, bir C-API, yerleşik bir SQL
-işlevi, bir işlem kodu ailesi) türlendirilmiş toplam türleri +
-sınıflandırıcılar + saf yardımcılar olarak kodlar; böylece planlayıcı /
-VDBE / API katmanları bunlara birebir atıfta bulunabilir ve uyumluluk
-paketi somut baytları / kodları / varsayılanları sabitleyebilir.
+Sekiz yürütme katmanına ek olarak loom, geniş bir *katalog* modülü kümesi
+içerir — bunlar SQLite'ın yüzey alanının saf veri ve yüklem tanımlarıdır.
+Her katalog iyi bilinen bir özelliği (bir pragma, bir C-API giriş noktası,
+yerleşik bir SQL işlevi veya bir işlem kodu ailesi) türlendirilmiş toplam
+türleri, sınıflandırıcılar ve saf yardımcılar olarak kodlar; böylece
+planlayıcı, VDBE ve API katmanları bunlara doğrudan atıfta bulunabilir ve
+uyumluluk paketleri somut kodları ve varsayılanları sabitleyebilir.
 
-Kataloglar genel olarak konuya göre düzenlenmiştir:
+Kataloglar konuya göre düzenlenmiştir:
 
-| Konu | Örnekler | Sayı |
-|------|----------|------|
-| **C-API yüzeyi** | `prepare_v3_flags_api`, `bind_pointer_destructor_api`, `value_pointer_type_api`, `db_filename_api`, `db_readonly_api`, `expanded_sql_api`, `stmt_busy_api`, `stmt_isexplain_api`, `txn_state_api`, `error_offset_api`, `error_str_api`, `system_errno_api`, `total_changes64_api`, `keyword_check_api`, `progress_handler_api`, `db_cacheflush_api`, `value_frombind_api`, `result_subtype_api`, `bind_*_api`, `column_*_api`, `vfs_*_api` | ~80 |
-| **PRAGMA'lar** | `temp_store_pragma`, `synchronous_pragma`, `secure_delete_pragma`, `cache_size_pragma`, `mmap_size_pragma`, `automatic_index_pragma`, `foreign_keys_pragma`, `defer_foreign_keys_pragma`, `query_only_pragma`, `cell_size_check_pragma`, `legacy_alter_table_pragma`, `legacy_file_format_pragma`, `application_id_pragma`, `user_version_pragma`, `freelist_count_pragma`, `page_count_pragma`, `data_version_pragma`, `auto_vacuum_pragma`, `journal_mode_pragma_api`, `locking_mode_pragma`, `read_uncommitted_pragma`, `compile_options_pragma`, `wal_autocheckpoint_pragma`, `recursive_trigger_pragma`, `case_sensitive_like_pragma` | ~30 |
-| **SQL işleçleri / yerleşik işlevler** | `glob_pattern_api`, `regexp_fn_api`, `between_op_api`, `null_op_api`, `null_safe_compare_op_api`, `unixepoch_fn`, `iif_three_arg_fn`, `format_fn`, `octet_length_fn`, `concat_ws_fn`, `string_agg_fn`, `json_group_array_fn`, `json_group_object_fn`, `json_tree_vtab_api` | ~25 |
-| **vtab köşeleri** | `carray_vtab_api`, `generate_series_vtab`, `vtab_savepoint_methods`, `vtab_in_first_next_api`, `vtab_nochange_api`, `vtab_distinct_api`, `vtab_collation`, `vtab_overload_function_api`, `vtab_rename_api`, `vtab_update_api`, `fts5_offsets_fn_api`, `dbpage_writeguard_api` | ~25 |
-| **Planlayıcı / VDBE parçaları** | `subquery_materialization_api`, `union_all_flatten_api`, `aggregate_window_fn_api`, `expr_in_subquery_api`, `expr_collation_carry`, `expr_decorrelation`, `expr_const_folding`, `expr_affinity_resolver`, `where_clause_term_api`, `where_loop_cost_model`, `index_scan_hint_api`, `index_key_sort_api`, `bitvec_api`, `sorter_config_api`, `vdbe_register_model`, `vdbe_subprogram_api`, `prefix_like_opt`, `query_invariant_hoist`, `pushdown_filter_api`, `keyword_conflict_table` | ~30 |
-| **Sayfalayıcı / WAL / b-tree iç yapıları** | `pager_state_machine`, `mmap_region_api`, `checkpoint_frame_range`, `wal_index`, `wal_frame_layout`, `wal2_mode_api`, `walblock`, `journal_header_api`, `journal_size_limit_api`, `subjournal_api`, `hot_journal_detector`, `lookaside_allocator_api`, `lookaside_two_size_api`, `freelist_api`, `overflow_page_api`, `master_btree_meta`, `btree_balance_invariant`, `btree_cell_parse_api`, `btree_seek_op_codes`, `btree_balance_strategy`, `vfs_xshm_methods`, `xshm_barrier_doc`, `xfilecontrol_opcodes`, `xfilter_argv_api`, `xshm_barrier_doc`, `lock_modes`, `iocap_flags` | ~30 |
-| **Oturum / değişiklik kümesi / RBU** | `session_api`, `changeset_iter`, `changegroup`, `rebaser`, `rbu`, `recover`, `changeset_op_codes`, `changeset_apply_policy`, `snapshot_api`, `snapshot_get_open_api`, `snapshot_isolation_api`, `dbpage_vtab_api` | ~15 |
-| **JSON1 / FTS5 / RTree uzantıları** | `json_path_api`, `json_each_api`, `json1_fn_taxonomy`, `jsonb_binary_format`, `json_patch_merge_api`, `json_subtype`, `fts5_api`, `fts5_auxiliary_api`, `fts5_ranking_api`, `fts5_offsets_fn_api`, `tokenizer_interface_api`, `rtree_index_info`, `rtree_geom`, `bloom_filter_api` | ~15 |
-| **Kodlama / değerler / türler** | `varint_encode_api`, `serial_type_api`, `record_*`, `text_encoding`, `utf8_validator`, `affinity_matrix_api`, `numeric_affinity_coerce_api`, `text_to_int_strict_api`, `numeric_literal_parser_api`, `nocase_icu_compat_api`, `nocase_ascii_fold`, `collation_policy_api`, `expr_collation_carry`, `unicode_class_collations`, `utf16_codec` | ~20 |
-| **DDL / DML yüzeyi** | `alter_table_api`, `compound_select_api`, `insert_on_conflict_api`, `update_from_api`, `vacuum_into_api`, `vacuum_truncate_api`, `incremental_vacuum_api`, `truncate_optimization`, `default_value_api`, `unique_constraint_api`, `partial_index_api`, `expr_index_api`, `generated_col_api`, `virtual_column_api`, `cte_api`, `recursive_cte_queue`, `upsert_api`, `returning_clause_api`, `returning_clause_shape`, `case_when_api`, `view_variants_api`, `drop_view_api`, `drop_modules_keepset_api`, `trigger_action_api`, `deferred_fk_api`, `fk_trigger_interaction`, `fkey_check_api`, `check_tri_valued_api`, `having_clause_api`, `nullif_coalesce_api`, `row_value_api`, `limit_clause_validator`, `order_by_term_api`, `window_frame_api`, `window_partition_api`, `full_outer_join_api`, `pragma_*` | ~50 |
-| **Tanılama / içgözlem** | `dbstatus_op_codes`, `db_status_api`, `db_release_memory_per_conn_api`, `stmt_status_op_codes`, `set_authorizer_codes`, `mutex_class_api`, `scanstatus_v2_op_codes`, `scanstatus_v2`, `integrity_walker_api`, `cell_size_check_pragma`, `eqp_node_emitter`, `bytecode_vtab_row_shape`, `random_vtab_api`, `random_bytes_stream_api`, `dbsig_path_helper`, `print_format_api`, `printf_api`, `sqlite3_str_builder_api`, `bytecode_vtab_api`, `column_origin_name_api` | ~25 |
-| **Ek API ve çalışma zamanı katalogları** | `sqlar_api`, `csv_vtab_api`, `dbpage_vtab_api`, `client_data`, `keyword_api`, `extended_codes`, `iocap_flags`, `shm_flags`, `access_flags`, `sync_flags`, `lock_modes`, `pragma_op_list`, `autovacuum_pages_api`, `cksm_file`, `interrupt_deadline`, `result_codes`, `limits_api`, `scanstatus_v2`, `pcache_methods`, `mem_methods`, `bind_pointer`, `value_api`, `context_api`, `hooks_api`, `master_journal_api`, `transition_table_api` | ~40 |
+| Konu | Temsili modüller |
+|------|------------------|
+| **C-API yüzeyi** | `prepare_v3_flags_api`, `bind_pointer_destructor_api`, `value_pointer_type_api`, `db_filename_api`, `db_readonly_api`, `expanded_sql_api`, `stmt_busy_api`, `stmt_isexplain_api`, `txn_state_api`, `error_offset_api`, `error_str_api`, `system_errno_api`, `total_changes64_api`, `keyword_check_api`, `progress_handler_api`, `db_cacheflush_api`, `value_frombind_api`, `result_subtype_api`, `bind_*_api`, `column_*_api`, `vfs_*_api` |
+| **PRAGMA'lar** | `temp_store_pragma`, `synchronous_pragma`, `secure_delete_pragma`, `cache_size_pragma`, `mmap_size_pragma`, `automatic_index_pragma`, `foreign_keys_pragma`, `defer_foreign_keys_pragma`, `query_only_pragma`, `cell_size_check_pragma`, `legacy_alter_table_pragma`, `legacy_file_format_pragma`, `application_id_pragma`, `user_version_pragma`, `freelist_count_pragma`, `page_count_pragma`, `data_version_pragma`, `auto_vacuum_pragma`, `journal_mode_pragma_api`, `locking_mode_pragma`, `read_uncommitted_pragma`, `compile_options_pragma`, `wal_autocheckpoint_pragma`, `recursive_trigger_pragma`, `case_sensitive_like_pragma` |
+| **SQL işleçleri ve yerleşik işlevler** | `glob_pattern_api`, `regexp_fn_api`, `between_op_api`, `null_op_api`, `null_safe_compare_op_api`, `unixepoch_fn`, `iif_three_arg_fn`, `format_fn`, `octet_length_fn`, `concat_ws_fn`, `string_agg_fn`, `json_group_array_fn`, `json_group_object_fn`, `json_tree_vtab_api` |
+| **Sanal tablo arayüzleri** | `carray_vtab_api`, `generate_series_vtab`, `vtab_savepoint_methods`, `vtab_in_first_next_api`, `vtab_nochange_api`, `vtab_distinct_api`, `vtab_collation`, `vtab_overload_function_api`, `vtab_rename_api`, `vtab_update_api`, `dbpage_writeguard_api` |
+| **Planlayıcı ve VDBE ilkelleri** | `subquery_materialization_api`, `union_all_flatten_api`, `aggregate_window_fn_api`, `expr_in_subquery_api`, `expr_collation_carry`, `expr_decorrelation`, `expr_const_folding`, `expr_affinity_resolver`, `where_clause_term_api`, `where_loop_cost_model`, `index_scan_hint_api`, `index_key_sort_api`, `bitvec_api`, `sorter_config_api`, `vdbe_register_model`, `vdbe_subprogram_api`, `prefix_like_opt`, `query_invariant_hoist`, `pushdown_filter_api`, `keyword_conflict_table` |
+| **Sayfalayıcı, WAL ve B-tree iç yapıları** | `pager_state_machine`, `mmap_region_api`, `checkpoint_frame_range`, `wal_index`, `wal_frame_layout`, `wal2_mode_api`, `walblock`, `journal_header_api`, `journal_size_limit_api`, `subjournal_api`, `hot_journal_detector`, `lookaside_allocator_api`, `lookaside_two_size_api`, `freelist_api`, `overflow_page_api`, `master_btree_meta`, `btree_balance_invariant`, `btree_cell_parse_api`, `btree_seek_op_codes`, `btree_balance_strategy`, `vfs_xshm_methods`, `xshm_barrier_doc`, `xfilecontrol_opcodes`, `xfilter_argv_api`, `lock_modes`, `iocap_flags` |
+| **Oturum, değişiklik kümesi ve RBU** | `session_api`, `changeset_iter`, `changegroup`, `rebaser`, `rbu`, `recover`, `changeset_op_codes`, `changeset_apply_policy`, `snapshot_api`, `snapshot_get_open_api`, `snapshot_isolation_api`, `dbpage_vtab_api` |
+| **JSON1, FTS5 ve R-tree uzantıları** | `json_path_api`, `json_each_api`, `json1_fn_taxonomy`, `jsonb_binary_format`, `json_patch_merge_api`, `json_subtype`, `fts5_api`, `fts5_auxiliary_api`, `fts5_ranking_api`, `fts5_offsets_fn_api`, `tokenizer_interface_api`, `rtree_index_info`, `rtree_geom`, `bloom_filter_api` |
+| **Kodlama, değerler ve harmanlamalar** | `varint_encode_api`, `serial_type_api`, `record_*`, `text_encoding`, `utf8_validator`, `affinity_matrix_api`, `numeric_affinity_coerce_api`, `text_to_int_strict_api`, `numeric_literal_parser_api`, `nocase_icu_compat_api`, `nocase_ascii_fold`, `collation_policy_api`, `unicode_class_collations`, `utf16_codec` |
+| **DDL ve DML yüzeyi** | `alter_table_api`, `compound_select_api`, `insert_on_conflict_api`, `update_from_api`, `vacuum_into_api`, `vacuum_truncate_api`, `incremental_vacuum_api`, `truncate_optimization`, `default_value_api`, `unique_constraint_api`, `partial_index_api`, `expr_index_api`, `generated_col_api`, `virtual_column_api`, `cte_api`, `recursive_cte_queue`, `upsert_api`, `returning_clause_api`, `returning_clause_shape`, `case_when_api`, `view_variants_api`, `drop_view_api`, `drop_modules_keepset_api`, `trigger_action_api`, `deferred_fk_api`, `fk_trigger_interaction`, `fkey_check_api`, `check_tri_valued_api`, `having_clause_api`, `nullif_coalesce_api`, `row_value_api`, `limit_clause_validator`, `order_by_term_api`, `window_frame_api`, `window_partition_api`, `full_outer_join_api` |
+| **Tanılama ve içgözlem** | `dbstatus_op_codes`, `db_status_api`, `db_release_memory_per_conn_api`, `stmt_status_op_codes`, `set_authorizer_codes`, `mutex_class_api`, `scanstatus_v2_op_codes`, `scanstatus_v2`, `integrity_walker_api`, `eqp_node_emitter`, `bytecode_vtab_row_shape`, `random_vtab_api`, `random_bytes_stream_api`, `dbsig_path_helper`, `print_format_api`, `printf_api`, `sqlite3_str_builder_api`, `bytecode_vtab_api`, `column_origin_name_api` |
+| **Ek API ve çalışma zamanı katalogları** | `sqlar_api`, `csv_vtab_api`, `client_data`, `keyword_api`, `extended_codes`, `shm_flags`, `access_flags`, `sync_flags`, `pragma_op_list`, `autovacuum_pages_api`, `cksm_file`, `interrupt_deadline`, `result_codes`, `limits_api`, `pcache_methods`, `mem_methods`, `bind_pointer`, `value_api`, `context_api`, `hooks_api`, `master_journal_api`, `transition_table_api` |
 
 SQLite dizgi oluşturucusu baytları sayar. Bir ekleme sınırını aşarsa
 oluşturucu önceki içeriği korur ve `SQLITE_TOOBIG` bildirir. Sonraki
@@ -960,7 +963,7 @@ için `finish` kullanın. Biriken baytları doğrular ve geçersiz UTF-8 için
 
 | Katman | Öne çıkanlar |
 |--------|--------------|
-| **L0 VFS** | `posix_vfs.vr`, `memdb_vfs.vr`, `mock_vfs.vr`, `locking.vr`, `shm.vr`, `clock.vr`, `registry.vr`, `vfs_protocol.vr` |
+| **L0 VFS** | `posix_vfs.vr`, `win32_vfs.vr`, `file_vfs.vr`, `memdb_vfs.vr`, `mock_vfs.vr`, `locking.vr`, `shm.vr`, `clock.vr`, `registry.vr`, `vfs_protocol.vr` |
 | **L1 Sayfalayıcı** | `pager.vr`, `actor.vr`, `page_cache.vr`, `db_header.vr`, `recovery.vr`, `checkpointer.vr`, `savepoint.vr`, `snapshot.vr`, `wal_*.vr`, `journal/` |
 | **L2 Kayıt** | `record.vr`, `varint.vr`, `affinity.vr`, `collation.vr`, `type_coercion.vr`, `strict.vr` |
 | **L3 B-tree** | `btree.vr`, `btree_ops.vr`, `cursor.vr`, `cursor_seek.vr`, `balance.vr`, `overflow.vr`, `page_layout.vr`, `integrity.vr` |
@@ -1007,8 +1010,8 @@ gezer ve ayrılmış herhangi bir ad yeniden tanımlandığında başarısız ol
 |-------|--------|
 | Kataloglar / türlendirilmiş yüzey | Tüm 8 motor katmanındaki türlendirilmiş katalog modülleri `@test: typecheck-pass` denetimleriyle kapsanır |
 | Çalışma zamanı uyumluluk testleri | `l0_vfs/memdb_open_write_read.vr`, `l1_pager/page_roundtrip.vr`, `l2_record/varint_roundtrip.vr`, `l2_record/crc32_vectors.vr` ve `_codegen_regressions/result_match_stdlib_l6_open_memory.vr` dosyalarını kapsayan çalışma zamanı duman testleri |
-| C-SQLite'a karşı diferansiyel derlem | `vcs/differential/sqlite/cross-impl/sql/` içindeki SQL fikstürleri (`create+insert+select`, `transaction`, `join+aggregate`, `window+cte`); sürücü `vcs/differential/sqlite/compare.sh` içindedir |
-| Başarım kıyaslamaları | `vcs/benchmarks/macro/db_query.vr` içindeki makro fikstür |
+| C-SQLite'a karşı diferansiyel derlem | Referans C-SQLite ile karşılaştırılan çapraz uygulama SQL fikstürleri (`create+insert+select`, `transaction`, `join+aggregate`, `window+cte`) |
+| Başarım kıyaslamaları | Makro veritabanı sorgusu kıyaslama paketi |
 | Doğrulama | `@verify` B-tree dengesi ve WAL başlığı değişmezlerini doğrular |
 
 ## Derleme hijyeni {#build-hygiene}

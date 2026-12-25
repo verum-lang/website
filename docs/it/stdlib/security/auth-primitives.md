@@ -1,17 +1,21 @@
 ---
 title: Primitive di autenticazione
-description: JWT, COSE, TOTP/HOTP, hashing delle password, generazione di token, alberi di Merkle
+description: JWT, COSE, TOTP/HOTP, hashing delle password (Argon2id e PBKDF2), generazione di token, HPKE e alberi di Merkle
+status: unverified
+status_detail: "Anello 5 (domain). core-tests/security/jwt dispone di copertura di regressione nell'interprete (regression-only); cose, otp, password_hash, token, hpke e merkle restano non verificati nell'inventario di conformità."
 locale: "it"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "94c9954d18e235d0"
+canonicalSha256: "a052e8644fa1d0cb"
 slug: "/it/docs/stdlib/security/auth-primitives"
 ---
 
 # Primitive di autenticazione di `core.security` {#core-security-auth-primitives}
 
+**Anello 5 (`domain`) — Primitive ad alto livello per autenticazione, firma, hashing delle password e commitment**
+
 Primitive di autenticazione e autorizzazione di alto livello stratificate sopra
-la crittografia di basso livello. Ogni servizio web, app mobile e
-flusso 2FA si affida a una di queste.
+la crittografia di basso livello. Ogni servizio web, app mobile e flusso 2FA
+ricorre a una di queste.
 
 ## Panoramica rapida {#at-a-glance}
 
@@ -29,94 +33,120 @@ flusso 2FA si affida a una di queste.
 
 ```verum
 mount core.security.jwt.{
-    JwtAlgorithm, JwtKey, JwtHeader, VerifyOptions,
-    sign_compact, verify_compact,
+    JwtAlgorithm, JwtKey, JwtHeader, JwtPayload, JwtError, VerifyOptions,
+    MAX_JWT_TOKEN_BYTES, sign_compact, verify_compact, decode_header_only,
 };
 ```
 
 ### Firma {#sign}
 
 ```verum
-let key = JwtKey.HmacSecret(secret_bytes);
-let header = JwtHeader.new(JwtAlgorithm.HS256)
-    .with_kid(Text.from("k1"));
-let token = jwt.sign_compact(&header, &claims_json, &key)?;
+fn issue_token(secret_bytes: List<Byte>, claims_json: &Text) -> Result<Text, JwtError> {
+    let key = JwtKey.HmacSecret(secret_bytes);
+    let header = JwtHeader.new(JwtAlgorithm.HS256)
+        .with_kid(Text.from("k1"));
+    sign_compact(&header, claims_json, &key)
+}
 ```
 
 ### Verifica {#verify}
 
+`VerifyOptions` mantiene privati i propri campi; costruiscilo con
+`VerifyOptions.new(allowed_algorithms, now_unix, clock_skew_sec)` —
+passando i secondi dall'epoca Unix come `Int` — e concatena `.with_iss(...)` e
+`.with_aud(...)` secondo necessità:
+
 ```verum
-let opts = VerifyOptions {
-    allowed_algorithms: [JwtAlgorithm.HS256],
-    expected_iss: Some(Text.from("acme")),
-    expected_aud: None,
-    now_unix: Instant.now(),
-    clock_skew_sec: 5,
-};
-let parsed = jwt.verify_compact(&token, &key, &opts)?;
+fn validate_token(
+    token: &Text,
+    key: &JwtKey,
+    now_unix: Int,
+) -> Result<JwtPayload, JwtError> {
+    let opts = VerifyOptions.new([JwtAlgorithm.HS256], now_unix, 5)
+        .with_iss(Text.from("acme"))
+        .with_aud(Text.from("api.acme.example"));
+    verify_compact(token, key, &opts)
+}
 ```
+
+Usa `decode_header_only(&token)` quando devi ispezionare `header.key_id()`
+o `header.algorithm()` per selezionare una chiave di verifica prima di chiamare
+`verify_compact` (non fidarti mai di un header non verificato). Accedi ai claim
+verificati tramite `parsed.claims()`. I token che superano `MAX_JWT_TOKEN_BYTES`
+(64 KiB) vengono rifiutati con `JwtError.TokenTooLong` prima del parsing.
 
 ### Algoritmi supportati {#supported-algorithms}
 
-| ID | Tipo | Chiave |
-| -- | ---- | ------ |
-| HS256 / HS384 / HS512 | HMAC | `JwtKey.HmacSecret` |
-| EdDSA | Ed25519 | `JwtKey.Ed25519Seeded` / `Ed25519Public` |
+| ID | Specie | Chiave |
+| -- | ---- | --- |
+| `HS256` / `HS384` / `HS512` | HMAC | `JwtKey.HmacSecret` |
+| `EdDSA` | Ed25519 | `JwtKey.Ed25519Seeded` / `JwtKey.Ed25519Public` |
 
-### Postura di sicurezza {#security-posture}
+`JwtAlgorithm` enumera inoltre le varianti JOSE (`RS256`..`ES512`, `None`)
+per l'ispezione degli header OIDC; `sign_compact` / `verify_compact` rifiutano
+`None` (`JwtError.AlgNone`) e le varianti RSA/ECDSA non implementate
+(`JwtError.WrongKeyKind`).
 
-- **`"alg":"none"`** rifiutato incondizionatamente (il bypass CVE-2015-2951
-  non può essere riabilitato).
+### Profilo di sicurezza {#security-posture}
+
+- **`"alg":"none"`** rifiutato incondizionatamente (`JwtError.AlgNone`).
 - **Confusione di algoritmo** bloccata dall'enum tipizzato `JwtKey` —
-  un segreto HMAC non può passare laddove è attesa una chiave
-  asimmetrica.
-- **`allowed_algorithms`** è obbligatorio alla verifica — la politica wildcard
-  «accetta qualunque cosa dichiari il token» non è ammessa.
-- **Confronto della firma** tramite `constant_time_eq`.
+  un segreto HMAC non può passare dove è attesa una chiave asimmetrica.
+- **`allowed_algorithms`** è obbligatorio in fase di verifica — l'accettazione
+  wildcard degli algoritmi non è consentita.
+- **Confronto delle firme** tramite `constant_time_eq`.
 - **Applicazione dei claim** — `exp` / `nbf` con tolleranza configurabile
-  per la deriva dell'orologio, controllo di uguaglianza opzionale per `iss` / `aud`.
+  `clock_skew_sec` rispetto all'epoca Unix `now_unix: Int`, più controlli
+  opzionali di uguaglianza per `iss` / `aud`.
 
 ## `cose` — Firma di oggetti CBOR (RFC 9052) {#cose-cbor-object-signing-rfc-9052}
 
 ```verum
 mount core.security.cose.{
-    CoseAlg, CoseKey, CoseHeaders,
+    CoseAlg, CoseKey, CoseHeaders, CoseError,
     sign1, verify_sign1, mac0, verify_mac0,
 };
 ```
 
-L'envelope di firma basato su CBOR alla base delle passkey WebAuthn, dei CWT
-(CBOR Web Token, RFC 8392), delle patenti di guida mobili mDoc
-(ISO 18013-5) e dei token OAuth associati a DPoP.
+L'envelope di firma basato su CBOR alla base delle passkey WebAuthn, CWT
+(CBOR Web Token, RFC 8392), patenti di guida mobili mDoc (ISO 18013-5) e
+token OAuth vincolati con DPoP. I campi di `CoseHeaders` sono privati;
+costruisci gli header tramite `CoseHeaders.new(alg)` e allega un ID chiave
+opzionale con `.with_kid(kid_bytes)`.
 
 ### Sign1 (firmatario singolo) {#sign1-single-signer}
 
 ```verum
-let wire = cose.sign1(
-    &CoseHeaders { alg: CoseAlg.EdDSA, kid: Some(id_bytes) },
-    payload, external_aad, &CoseKey.Ed25519Seeded(sk),
-)?;
-
-// Verifica sul peer.
-let payload = cose.verify_sign1(
-    &wire, external_aad, &CoseKey.Ed25519Verify(pk),
-)?;
+fn roundtrip_sign1(
+    sk: Ed25519Seed,
+    pk: Ed25519PublicKey,
+    id_bytes: List<Byte>,
+    payload: &[Byte],
+    external_aad: &[Byte],
+) -> Result<List<Byte>, CoseError> {
+    let headers = CoseHeaders.new(CoseAlg.EdDSA).with_kid(id_bytes);
+    let wire = sign1(&headers, payload, external_aad, &CoseKey.Ed25519Seeded(sk))?;
+    verify_sign1(wire.as_slice(), external_aad, &CoseKey.Ed25519Verify(pk))
+}
 ```
 
-### Mac0 (MAC per destinatario singolo) {#mac0-single-recipient-mac}
+### Mac0 (MAC a singolo destinatario) {#mac0-single-recipient-mac}
 
 ```verum
-let wire = cose.mac0(
-    &CoseHeaders { alg: CoseAlg.HS256, kid: None },
-    payload, external_aad, &key,
-)?;
-
-let payload = cose.verify_mac0(&wire, external_aad, &key)?;
+fn roundtrip_mac0(
+    key: &CoseKey,
+    payload: &[Byte],
+    external_aad: &[Byte],
+) -> Result<List<Byte>, CoseError> {
+    let headers = CoseHeaders.new(CoseAlg.HS256);
+    let wire = mac0(&headers, payload, external_aad, key)?;
+    verify_mac0(wire.as_slice(), external_aad, key)
+}
 ```
 
-### Formato wire {#wire-layout}
+### Layout wire {#wire-layout}
 
-```
+```text
 COSE_Sign1 = [protected, {}, payload, signature]
 Sig_structure = ["Signature1", protected, external_aad, payload]
 
@@ -124,127 +154,149 @@ COSE_Mac0 = [protected, {}, payload, tag]
 MAC_structure = ["MAC0", protected, external_aad, payload]
 ```
 
-Le intestazioni protette (`{1: alg, [4: kid]}`) sono serializzate tramite
-`cbor.encode_canonical` in modo che verificatore e firmatario vedano input
-identici byte per byte indipendentemente dall'ordine di inserimento delle chiavi nella mappa CBOR.
+Gli header protetti (`{1: alg, [4: kid]}`) sono serializzati tramite
+`core.encoding.cbor.encode_canonical` così che verificatore e firmatario
+vedano ingressi identici byte per byte indipendentemente dall'ordine di
+inserimento delle chiavi nella mappa CBOR.
 
 ## `otp` — HOTP + TOTP (RFC 4226 / 6238) {#otp-hotp-totp-rfc-4226-6238}
 
 ```verum
 mount core.security.otp.{
-    OtpHash, hotp, totp, totp_verify,
+    OtpHash, OtpError, hotp, totp, totp_verify,
     generate_secret, provisioning_uri,
-    DEFAULT_STEP_SEC, DEFAULT_DIGITS,
+    DEFAULT_STEP_SEC, DEFAULT_DIGITS, MIN_SECRET_BYTES,
+    DEFAULT_SECRET_BYTES, MAX_TOTP_WINDOW,
 };
 ```
 
 ### Generazione e verifica {#generate-verify}
 
+`totp` e `totp_verify` accettano i secondi dall'epoca Unix come `UInt64` (non
+`Instant.now()`). `step_sec == 0` restituisce `OtpError.InvalidStep`, e
+`totp_verify` rifiuta finestre di deriva negative o superiori a
+`MAX_TOTP_WINDOW` (`100` passi).
+
 ```verum
-// Segreto condiviso da 32 byte.
-let secret = otp.generate_secret(otp.DEFAULT_SECRET_BYTES);
+fn demo_totp(now_unix: UInt64) -> Result<Bool, OtpError> {
+    // Segreto condiviso CSPRNG da 32 byte (limitato in basso a >= MIN_SECRET_BYTES = 20)
+    let secret = generate_secret(DEFAULT_SECRET_BYTES);
 
-// Passo classico di 30 s, codice a 6 cifre, SHA-256 (raccomandato rispetto a SHA-1).
-let code = otp.totp(
-    secret.as_slice(), Instant.now(),
-    otp.DEFAULT_STEP_SEC, otp.DEFAULT_DIGITS, &OtpHash.Sha256,
-)?;
+    // Passo da 30 secondi, codice a 6 cifre, HMAC-SHA-256 (consigliato rispetto a SHA-1)
+    let code = totp(
+        secret.as_slice(), now_unix,
+        DEFAULT_STEP_SEC, DEFAULT_DIGITS, &OtpHash.Sha256,
+    )?;
 
-// Verifica con tolleranza di deriva dell'orologio di ±1 passo.
-let ok = otp.totp_verify(
-    secret.as_slice(), &candidate, Instant.now(),
-    otp.DEFAULT_STEP_SEC, otp.DEFAULT_DIGITS, &OtpHash.Sha256, 1,
-);
+    // Verifica con tolleranza di deriva ±1 passo (confronto a tempo costante)
+    let ok = totp_verify(
+        secret.as_slice(), &code, now_unix,
+        DEFAULT_STEP_SEC, DEFAULT_DIGITS, &OtpHash.Sha256, 1,
+    );
+    Result.Ok(ok)
+}
 ```
-
-La verifica usa `constant_time_eq` — il tempo di un codice errato è
-indistinguibile dal tempo di un codice corretto.
 
 ### QR di registrazione {#enrollment-qr}
 
 ```verum
-let uri = otp.provisioning_uri(
+let uri = provisioning_uri(
     &Text.from("ACME:alice@example.com"),
     &Text.from("ACME"),
     secret.as_slice(),
-    otp.DEFAULT_DIGITS, otp.DEFAULT_STEP_SEC, &OtpHash.Sha256,
+    DEFAULT_DIGITS, DEFAULT_STEP_SEC, &OtpHash.Sha256,
 );
-// otpauth://totp/ACME:alice@example.com?secret=BASE32&issuer=ACME&...
+// otpauth://totp/ACME:alice@example.com?secret=BASE32&issuer=ACME&algorithm=SHA256&digits=6&period=30
 ```
 
-Google Authenticator / Authy / FreeOTP / 1Password acquisiscono questo
-URI direttamente tramite scansione del codice QR.
-
-### Uniformità delle cifre {#digit-uniformity}
-
-`generate_numeric(digits)` usa il campionamento con scarto su un'estrazione uniforme
-a 32 bit per eliminare la distorsione da modulo — ogni cifra in ogni
-posizione è ugualmente probabile, anche per alfabeti che non sono potenze di 10.
+Google Authenticator, Authy, FreeOTP e 1Password consumano direttamente
+questo URI tramite scansione QR. `OtpHash.Sha1` è disponibile per la
+compatibilità con gli authenticator legacy insieme a `OtpHash.Sha256` e
+`OtpHash.Sha512`.
 
 ## `password_hash` — formato modulare PHC {#passwordhash-phc-modular-format}
 
-Il protocollo `PasswordHasher` espone `hash` e `verify`. Scegli esplicitamente
-l'implementazione. Una stringa PHC memorizza l'identificatore dell'algoritmo,
-i parametri, il salt e il tag.
+Il protocollo `PasswordHasher` espone `hash(&self, password: &[Byte]) -> Result<Text, PasswordHashError>`
+e `verify(&self, password: &[Byte], phc_hash: &Text) -> Result<Bool, PasswordHashError>`.
+Ogni stringa PHC trasporta il proprio identificatore di algoritmo, i parametri
+convalidati, il salt e il tag, e la verifica confronta i tag a tempo costante.
 
 ### Supporto Argon2id {#argon2id-support}
 
-**Verum non può produrre né verificare hash Argon2id.** La libreria espone
-`Argon2idHasher` e ne valida la configurazione. La funzione di derivazione
-restituisce `PasswordHashError.UnsupportedBackend` per input validi.
-Costruire un hasher o validare un profilo non dice quindi nulla sulla
-disponibilità dell'algoritmo di derivazione. Tratta l'errore come un'operazione
-non disponibile. Una mancata corrispondenza della password restituirebbe `Result.Ok(false)`.
+**Argon2id** secondo RFC 9106 (versione `0x13`) in puro Verum, basato su
+BLAKE2b RFC 7693, è implementato in `core.security.kdf.argon2` e riesportato da
+`core.security.password_hash` (`Argon2idHasher`, `Argon2idProfile`,
+`Argon2idParams`, `params_from_profile`, `validate_params`,
+`ARGON2_OWASP_MIN_MEMORY_KIB`, `ARGON2_OWASP_MIN_TIME`). Per la derivazione
+grezza di chiavi con segreto opzionale (pepper) e dati associati, chiamare
+`core.security.kdf.argon2.derive_raw`.
 
-`Argon2idHasher.from_profile` valida i seguenti parametri.
+```verum
+mount core.security.password_hash.{
+    Argon2idHasher, Argon2idProfile, PasswordHasher, PasswordHashError,
+};
+
+fn store_and_check(password: &[Byte]) -> Result<Bool, PasswordHashError> {
+    // Impostazioni predefinite OWASP Sensitive: 19.456 KiB, 2 iterazioni, 1 lane, salt 16 B, tag 32 B
+    let hasher = Argon2idHasher.owasp_sensitive();
+    let phc: Text = hasher.hash(password)?;
+    // "$argon2id$v=19$m=19456,t=2,p=1$<salt_b64u>$<tag_b64u>"
+
+    hasher.verify(password, &phc)
+}
+```
+
+`Argon2idHasher.from_profile(profile)` convalida i parametri del profilo
+rispetto alle soglie minime OWASP e costruisce un hasher con salt CSPRNG da
+16 byte e tag da 32 byte:
 
 | Profilo | Memoria (KiB) | Iterazioni | Parallelismo |
 | --- | ---: | ---: | ---: |
-| `Sensitive` | 19,456 | 2 | 1 |
-| `Interactive` | 65,536 | 3 | 4 |
-| `Paranoid` | 262,144 | 8 | 1 |
+| `Argon2idProfile.Sensitive` | 19,456 | 2 | 1 |
+| `Argon2idProfile.Interactive` | 65,536 | 3 | 4 |
+| `Argon2idProfile.Paranoid` | 262,144 | 8 | 1 |
 
-Un profilo `Custom` accetta `memory_kib`, `iterations` e `parallelism`.
-Il validatore accetta da 12.288 a 4.194.304 KiB di memoria, da 2 a 2.147.483.647
-iterazioni e da 1 a 64 corsie. La memoria deve inoltre essere almeno di otto KiB per
-corsia. Valori fuori intervallo producono `PasswordHashError.WeakParameters`.
-Una stringa PHC malformata può fallire durante il parsing prima che la derivazione venga eseguita.
+`Argon2idProfile.Custom { memory_kib, iterations, parallelism }` (o
+`Argon2idProfile.custom(memory_kib, iterations, parallelism)`) viene
+convalidato rispetto agli stessi limiti: `12_288..=4_194_304` KiB di memoria,
+`2..=2_147_483_647` iterazioni, `1..=64` lane e
+`memory_kib >= 8 * parallelism`. I valori fuori intervallo restituiscono
+`PasswordHashError.WeakParameters`. Si veda
+[`core.security.kdf`](/it/docs/stdlib/security/kdf) per `derive_raw` e l'elenco
+completo delle costanti parametriche.
 
 ### `Pbkdf2Sha256Hasher` {#pbkdf2sha256hasher}
 
 ```verum
 mount core.security.password_hash.{
     Pbkdf2Sha256Hasher, PasswordHasher, PasswordHashError,
-    DEFAULT_PBKDF2_ITERATIONS, MIN_PBKDF2_ITERATIONS,
+    DEFAULT_PBKDF2_ITERATIONS, MIN_PBKDF2_ITERATIONS, MAX_PBKDF2_ITERATIONS,
 };
+
+fn pbkdf2_roundtrip(password_bytes: &[Byte]) -> Result<Bool, PasswordHashError> {
+    let hasher = Pbkdf2Sha256Hasher.with_defaults()
+        .with_iterations(600_000_u32);
+
+    let phc: Text = hasher.hash(password_bytes)?;
+    // "$pbkdf2-sha256$i=600000$<salt_b64u>$<hash_b64u>"
+
+    hasher.verify(password_bytes, &phc)
+}
 ```
 
-```verum
-let hasher = Pbkdf2Sha256Hasher.with_defaults()
-    .with_iterations(600_000);   // NIST SP 800-63B 2024
+| Vincolo | Limite | Azione fuori intervallo |
+| ----- | ----- | -------------------- |
+| Minimo iterazioni | `MIN_PBKDF2_ITERATIONS` = `100_000_u32` | `PasswordHashError.WeakParameters` |
+| Massimo iterazioni | `MAX_PBKDF2_ITERATIONS` = `10_000_000_u32` | `PasswordHashError.WeakParameters` |
+| Byte di salt | `>= 8` (predefinito `DEFAULT_SALT_BYTES = 16`) | `PasswordHashError.WeakParameters` |
+| Byte di output | `>= 16` (predefinito `DEFAULT_OUTPUT_BYTES = 32`) | `PasswordHashError.WeakParameters` |
 
-let phc: Text = hasher.hash(password_bytes)?;
-// "$pbkdf2-sha256$i=600000$<salt_b64u>$<hash_b64u>"
+`Argon2idHasher` e `Pbkdf2Sha256Hasher` non eseguono mai un downgrade né
+cambiano algoritmo silenziosamente: verificare una stringa `$pbkdf2-sha256$...`
+con `Argon2idHasher` (o viceversa) restituisce
+`PasswordHashError.UnsupportedBackend`.
 
-let ok = hasher.verify(password_bytes, &phc)?;
-```
-
-| Limite | Soglia | Azione al di sotto |
-| ------ | ------ | ------------------ |
-| Iterazioni | `MIN_PBKDF2_ITERATIONS` = 100.000 | `WeakParameters` |
-| Byte di salt | 8 | `WeakParameters` |
-| Byte di output | 16 | `WeakParameters` |
-| Tetto iterazioni | `MAX_PBKDF2_ITERATIONS` = 10.000.000 | `WeakParameters` |
-
-Selezionare `Pbkdf2Sha256Hasher` usa esplicitamente l'implementazione PBKDF2.
-Un'operazione Argon2id non cambia mai algoritmo in caso di errore.
-
-Qualsiasi configurazione al di sotto della soglia viene rifiutata al momento dell'hashing — nessun
-ripiego silenzioso. La stringa PHC trasporta ogni parametro, quindi la
-verifica non richiede alcuna conoscenza laterale di come l'hasher
-fosse stato configurato.
-
-## `token` — token di sessione / CSRF / OTP {#token-session-csrf-otp-tokens}
+## `token` — token di sessione / CSRF / verifica numerica {#token-session-csrf-numeric-verification-tokens}
 
 ```verum
 mount core.security.token.{
@@ -252,49 +304,52 @@ mount core.security.token.{
     compare_tokens, compare_token_bytes,
     MIN_TOKEN_BYTES, DEFAULT_TOKEN_BYTES,
 };
+
+// Predefinito OWASP — Base64 URL-safe, 256 bit di entropia (32 byte)
+let session = generate_urlsafe(DEFAULT_TOKEN_BYTES);
+
+// Token esadecimale minuscolo (128 bit di entropia = 16 byte)
+let api_key = generate_hex(16);
+
+// Codice di verifica decimale uniforme (campionamento per rigetto per eliminare il bias di modulo)
+let email_code = generate_numeric(6);
+
+// Confronto a tempo costante
+let ok = compare_tokens(&incoming, &stored_in_db);
 ```
 
-```verum
-// Predefinito OWASP — base64 URL-safe, 256 bit di entropia.
-let session = token.generate_urlsafe(DEFAULT_TOKEN_BYTES);
-
-// L'esadecimale è più comodo nei log.
-let api_key = token.generate_hex(16);
-
-// Controllo di verifica in tempo indipendente dai byte iniziali corrispondenti.
-let ok = token.compare_tokens(&incoming, &stored_in_db);
-```
-
-Tutti i costruttori passano attraverso `fill_secure` (CSPRNG); nessun
-ripiego su PRNG debole. `MIN_TOKEN_BYTES = 16` blocca verso l'alto qualsiasi richiesta
-accidentale di token corto fino a 128 bit di entropia.
+Tutti i costruttori attingono da `core.random.secure` (CSPRNG).
+`MIN_TOKEN_BYTES = 16` forza le richieste più brevi ad almeno 128 bit di
+entropia. `generate_numeric(digits)` usa il campionamento per rigetto su
+un'estrazione uniforme a 32 bit in modo che ogni cifra decimale in ogni
+posizione sia equiprobabile senza bias di modulo.
 
 ## `hpke` — Hybrid Public Key Encryption (RFC 9180) {#hpke-hybrid-public-key-encryption-rfc-9180}
 
 ```verum
 mount core.security.hpke.{
     setup_base_s, setup_base_r,
-    SenderContext, ReceiverContext, Encapsulation,
+    SenderContext, ReceiverContext, Encapsulation, HpkeError,
 };
 ```
 
-Implementazione a suite unica — il profilo HPKE comune supportato da ogni
-distribuzione:
+Implementazione a singola suite — il profilo HPKE comune supportato da ogni
+deployment:
 
 | Ruolo | ID | Valore |
-| ----- | -- | ------ |
-| KEM | 0x0020 | DHKEM(X25519, HKDF-SHA256) |
-| KDF | 0x0001 | HKDF-SHA256 |
-| AEAD | 0x0003 | ChaCha20-Poly1305 |
-| Mode | 0 | Base |
+| ---- | -- | ----- |
+| KEM | `0x0020` | DHKEM(X25519, HKDF-SHA256) |
+| KDF | `0x0001` | HKDF-SHA256 |
+| AEAD | `0x0003` | ChaCha20-Poly1305 |
+| Mode | `0` | Base |
 
-Usato da ECH (Encrypted ClientHello, TLS 1.3), messaggistica MLS,
-Privacy Pass, Oblivious DoH.
+Usato da ECH (Encrypted ClientHello, TLS 1.3), messaggistica MLS, Privacy Pass
+e Oblivious DoH.
 
 ### Mittente {#sender}
 
 ```verum
-let (enc, mut ctx) = hpke.setup_base_s(&recipient_pk, info)?;
+let (enc, mut ctx) = setup_base_s(&recipient_pk, info)?;
 let ct1 = ctx.seal(aad, pt1)?;
 let ct2 = ctx.seal(aad, pt2)?;
 let exported = ctx.export(b"binder", 32)?;
@@ -303,19 +358,20 @@ let exported = ctx.export(b"binder", 32)?;
 ### Destinatario {#receiver}
 
 ```verum
-let mut ctx = hpke.setup_base_r(&enc, &our_sk, info)?;
+let mut ctx = setup_base_r(&enc, &our_sk, info)?;
 let pt1 = ctx.open(aad, &ct1)?;
 let pt2 = ctx.open(aad, &ct2)?;
 ```
 
-I numeri di sequenza si incrementano in modo monotono; il wrap-around è fatale
-secondo RFC 9180 §5.2. Il testo in chiaro non viene mai esposto in caso di fallimento
-di apertura AEAD.
+I numeri di sequenza crescono monotonicamente; il wrap-around è fatale
+secondo RFC 9180 §5.2. Il testo in chiaro non viene mai esposto in caso di
+fallimento di apertura AEAD.
 
 ## `merkle` — Albero di Merkle binario (RFC 6962 §2.1) {#merkle-binary-merkle-tree-rfc-6962-2-1}
 
-Ogni foglia si impegna sui propri byte originali e sulla propria posizione. Un verificatore usa la
-radice autenticata e la dimensione dell'albero per controllare una prova di inclusione.
+Ogni foglia si impegna sui propri byte originali e sulla propria posizione. Un
+verificatore utilizza la radice autenticata e la dimensione dell'albero per
+controllare una prova di inclusione.
 
 ```verum
 mount core.security.merkle.{MerkleError, MerkleTree, verify_inclusion_proof};
@@ -327,18 +383,20 @@ fn check_leaf(leaves: &List<List<Byte>>, index: Int, leaf: &[Byte]) -> Result<Bo
 }
 ```
 
-Per trasmettere una prova, chiama `proof.into_siblings()`. Il risultato contiene gli
-hash fratelli SHA-256 a 32 byte nell'ordine dalla foglia alla radice. Ricostruisci la prova
-con `InclusionProof.from_siblings(siblings)` e verificala rispetto alla
-radice autenticata, alla dimensione dell'albero, all'indice della foglia e ai byte originali della foglia. Un
-fratello in più o mancante fa fallire la verifica.
+Per trasmettere una prova, chiamare `proof.into_siblings()`. Il risultato
+contiene gli hash SHA-256 a 32 byte dei fratelli in ordine dalla foglia alla
+radice. Ricostruisci la prova con `InclusionProof.from_siblings(siblings)` e
+verificala rispetto alla radice autenticata, alla dimensione dell'albero,
+all'indice della foglia e ai byte originali della foglia. Un fratello in più
+o mancante fa fallire la verifica.
 
 Per un log append-only, `core.security.transparency_log.consistency_proof`
 produce un percorso tra due dimensioni di prefisso, inclusa una testa storica.
-`verify_consistency` controlla tale percorso rispetto a entrambe le teste dell'albero fornite.
-Rifiuta lunghezze di hash malformate, radici modificate per prefissi non vuoti
-e fratelli in eccesso. Verifica la firma di ciascuna testa rispetto alla chiave
-dell'operatore attesa prima di fidartene. [RFC 9162, Prove di consistenza Merkle](https://www.rfc-editor.org/rfc/rfc9162.html#section-2.1.4)
+`verify_consistency` controlla tale percorso rispetto a entrambe le teste
+d'albero fornite. Rifiuta lunghezze di hash malformate, radici modificate per
+prefissi non vuoti e fratelli extra. Verifica la firma di ciascuna testa
+rispetto alla chiave dell'operatore attesa prima di fidartene.
+[RFC 9162, prove di consistenza di Merkle](https://www.rfc-editor.org/rfc/rfc9162.html#section-2.1.4)
 
 ### Hashing con separazione di dominio {#domain-separated-hashing}
 
@@ -351,91 +409,100 @@ I byte di prefisso 0x00 / 0x01 prevengono collisioni di seconda preimmagine
 tra foglie e nodi interni (Halevi-Krawczyk 1997).
 
 Per le voci Rekor v1, `core.security.sigstore.entry_id.RekorEntryId.parse`
-accetta un hash foglia esadecimale di 64 caratteri con un prefisso opzionale di ID albero
-esadecimale di 16 caratteri. Il suo metodo `decode_body` restituisce i byte decodificati quando il relativo
-hash foglia corrisponde. Per stabilire l'inclusione, verifica il percorso di audit rispetto a un
-checkpoint autenticato.
+accetta un hash di foglia esadecimale a 64 caratteri con un prefisso opzionale
+di ID albero esadecimale a 16 caratteri. Il metodo `decode_body` restituisce i
+byte decodificati quando il loro hash di foglia corrisponde. Per stabilire
+l'inclusione, verifica il percorso di audit rispetto a un checkpoint
+autenticato.
 
 ### Gestione delle foglie dispari {#odd-leaf-handling}
 
-Quando un livello ha un numero dispari di voci, l'ultima voce viene
-promossa invariata al livello successivo — corrisponde a RFC 6962 ed
-evita la collisione per duplicazione della famiglia Bitcoin CVE-2012-2459
-in cui due alberi distinti potevano produrre lo stesso hash radice.
+Quando un livello ha un numero dispari di voci, l'ultima voce viene promossa
+invariata al livello successivo — conforme a RFC 6962 ed evita la collisione
+per duplicazione della famiglia Bitcoin CVE-2012-2459 in cui due alberi
+distinti potevano produrre lo stesso hash radice.
 
 ## Risposte Sigstore {#sigstore-responses}
 
-`core.security.sigstore.fulcio.parse_signing_cert_response` accetta una slice di byte
-contenente una risposta Fulcio v2. Accetta una variante SCT incorporata o staccata
-e restituisce ogni certificato PEM come DER, nell'ordine fornito.
-La variante staccata restituisce inoltre i byte decodificati di `signedCertificateTimestamp`
-in `scts_raw`. I timestamp incorporati rimangono nel certificato. Il parser
-controlla il limite di 256 KiB, l'UTF-8, le chiavi JSON duplicate, nonché l'etichetta e il numero
-di blocchi PEM in ciascun elemento dell'array. Una `P256PublicKey` fornisce la propria codifica SEC 1 tramite
-`into_bytes()`. Gli helper per chiave pubblica e proof-of-possession Fulcio restituiscono un
-`Result` così che i chiamanti possano propagare un fallimento di operazione su chiave P-256.
+`core.security.sigstore.fulcio.parse_signing_cert_response` accetta una slice
+di byte contenente una risposta Fulcio v2. Accetta una variante SCT incorporata
+o staccata e restituisce ciascun certificato PEM come DER, nell'ordine
+fornito. La variante staccata restituisce anche i byte decodificati di
+`signedCertificateTimestamp` in `scts_raw`. I timestamp incorporati restano nel
+certificato. Il parser controlla il limite di 256 KiB, l'UTF-8, le chiavi JSON
+duplicate e l'etichetta e il numero di blocchi PEM in ciascun elemento
+dell'array. Una `P256PublicKey` fornisce la propria codifica SEC 1 tramite
+`into_bytes()`. Gli helper Fulcio per chiave pubblica e proof-of-possession
+restituiscono un `Result` così i chiamanti possono propagare un fallimento di
+un'operazione su chiave P-256.
 
-`core.security.sigstore.rekor.parse_log_entry_response` accetta una lista di byte
-contenente una singola voce Rekor v1. Controlla l'UUID rispetto al corpo esatto
-decodificato e conserva il corpo Base64 originale e il timestamp firmato della voce.
-Decodifica `hashedrekord` 0.0.1, `intoto` 0.0.2 e `dsse` 0.0.1. Altri tipi
-e versioni conservano il loro JSON originale in `EntryBody.Raw`. Il digest analizzato
-fornisce il proprio algoritmo e la stringa esadecimale tramite `algorithm()` e `hex()`.
-`EntryBody` implementa `PartialEq`. La sua variante `Raw` confronta strutturalmente il
-JSON preservato.
+`core.security.sigstore.rekor.parse_log_entry_response` accetta una lista di
+byte contenente una singola voce Rekor v1. Controlla l'UUID rispetto al corpo
+decodificato esatto e conserva il corpo Base64 originale e il timestamp firmato
+della voce. Decodifica hashedrekord 0.0.1, intoto 0.0.2 e dsse 0.0.1. Altri
+tipi e versioni conservano il JSON originale in `EntryBody.Raw`. Il digest
+analizzato fornisce il proprio algoritmo e la stringa esadecimale tramite
+`algorithm()` e `hex()`. `EntryBody` implementa `PartialEq`. La variante `Raw`
+confronta strutturalmente il JSON preservato.
 
 `core.security.sigstore.rekor.verify_inclusion_proof` verifica l'appartenenza
-all'indice locale allo shard della prova. La voce trasporta inoltre il proprio indice di log
-virtuale firmato. Autentica il checkpoint e il SET per usare il risultato come
-evidenza firmata del log.
+all'indice locale dello shard della prova. La voce trasporta anche il proprio
+indice di log virtuale firmato. Autentica il checkpoint e il SET per usare il
+risultato come evidenza firmata del log.
 
 `TrustedCheckpoint.new(log_id_hex, first_log_index, tree_size, root_hash)`
-costruisce un checkpoint Rekor dai metadati autenticati dello shard. Un log senza shard
-inizia da zero. Una prova alla posizione 2 in uno shard che inizia a 1000 deve
-accompagnare una voce firmata all'indice 1002. Il verificatore richiede lo stesso log,
-la stessa dimensione dell'albero e la stessa radice, verifica il timestamp firmato della voce e ricalcola il
-percorso di Merkle. Hash non validi e intervalli di indici non rappresentabili restituiscono `None`.
+costruisce un checkpoint Rekor dai metadati autenticati dello shard. Un log
+senza shard inizia da zero. Una prova alla posizione 2 in uno shard che inizia
+a 1000 deve accompagnare una voce firmata all'indice 1002. Il verificatore
+richiede lo stesso log, la stessa dimensione dell'albero e la stessa radice,
+verifica il timestamp firmato della voce e ricalcola il percorso di Merkle. Hash
+non validi e intervalli di indici non rappresentabili restituiscono `None`.
 
-`IdentityMatcher.matches(subject)` verifica un soggetto esatto, un glob o un dominio.
-Un `?` in un glob corrisponde a uno scalare Unicode. Un dominio corrisponde all'host di un
-URI soggetto HTTP o HTTPS, oppure al dominio di un soggetto email. Informazioni utente dell'URL,
-percorsi, query e frammenti non forniscono l'host. L'attuale estensione dell'emittente OIDC
-di Fulcio codifica una DER UTF8String. Quando un certificato
-porta anche l'estensione legacy dell'emittente, il loro testo deve coincidere.
+`IdentityMatcher.matches(subject)` verifica un soggetto esatto, un glob o un
+dominio. Un `?` in un glob corrisponde a un singolo scalare Unicode. Un dominio
+corrisponde all'host di un URI soggetto HTTP o HTTPS, oppure al dominio di un
+soggetto email. Informazioni utente dell'URL, percorsi, query e frammenti non
+forniscono l'host. L'attuale estensione dell'emittente OIDC di Fulcio codifica
+una DER UTF8String. Quando un certificato porta anche l'estensione legacy
+dell'emittente, i relativi testi devono concordare.
 
-Crea gli input del verificatore con `ExpectedIdentity.new(issuer, matcher)` e
-`SigstoreTrustRoot.new(fulcio_store, rekor_instances, checkpoints, ct_log_keys)`.
-Un `RekorClientConfig.new(base_url, public_key, log_id_hex)` accetta la chiave P-256
-e l'identificatore di log dai metadati fidati del chiamante e controlla la
-codifica a 32 byte dell'identificatore. L'ID di log e il SET utilizzano i byte esatti registrati.
+Crea gli ingressi del verificatore con `ExpectedIdentity.new(issuer, matcher)`
+e `SigstoreTrustRoot.new(fulcio_store, rekor_instances, checkpoints, ct_log_keys)`.
+Un `RekorClientConfig.new(base_url, public_key, log_id_hex)` accetta la chiave
+P-256 e l'identificatore del log dai metadati fidati del chiamante e controlla
+la codifica a 32 byte dell'identificatore. L'ID del log e il SET usano i byte
+esatti registrati.
 
-Un `X509Certificate` analizzato espone i byte originali tramite slice immutabili.
-`der_bytes()` restituisce l'intero certificato, `tbs_der_bytes()`
-restituisce il `TBSCertificate` completo codificato in DER che l'emittente ha firmato e
-`signature_bytes()` restituisce gli ottetti della firma dopo il conteggio dei bit inutilizzati
-della `BIT STRING`. Ciascuna slice prende in prestito il proprio certificato. I verificatori possono confrontare
-o eseguire l'hash dei byte originali senza ricodificare il certificato.
+Un `X509Certificate` analizzato espone i byte originali tramite slice
+immutabili. `der_bytes()` restituisce l'intero certificato, `tbs_der_bytes()`
+restituisce l'intero TBSCertificate codificato in DER firmato dall'emittente e
+`signature_bytes()` restituisce gli ottetti della firma dopo il conteggio dei
+bit inutilizzati della BIT STRING. Ciascuna slice prende in prestito il proprio
+certificato. I verificatori possono confrontare o calcolare l'hash dei byte
+originali senza ricodificare il certificato.
 
 `validate_chain` accetta prima il certificato end-entity, seguito da eventuali
-certificati intermedi e facoltativamente dall'ancora di fiducia. Un percorso vuoto o un percorso
-contenente soltanto l'ancora fidata restituisce `ChainError.EmptyChain`.
-`TrustStore.contains` confronta il nome del soggetto codificato e la chiave pubblica.
-Un emittente sconosciuto, una foglia prima della propria finestra di validità e una foglia scaduta
-producono errori distinti.
+certificati intermedi e opzionalmente dall'ancora di fiducia. Un percorso vuoto
+o un percorso contenente solo l'ancora fidata restituisce
+`ChainError.EmptyChain`. `TrustStore.contains` confronta il nome del soggetto
+codificato e la chiave pubblica. Un emittente sconosciuto, una foglia prima
+della propria finestra di validità e una foglia scaduta producono errori
+distinti.
 
-I vincoli sui nomi DNS usano i campi `GeneralSubtrees` consentiti ed esclusi
-nel certificato. Il confronto è insensibile alle maiuscole ASCII e rispetta i
-confini delle etichette. Un sottoalbero escluso esclude anche i propri discendenti.
-Le firme dei certificati Ed25519 vengono verificate direttamente tramite l'implementazione in puro Verum
-RFC 8032 in `core.security.ecc.ed25519` (aritmetica su GF(2^255 − 19) in stile ref10
-con controlli rigorosi di codifica canonica e di piccolo ordine), senza richiedere alcuna
-libreria esterna né un intrinsic host separato.
+I vincoli sui nomi DNS utilizzano i campi `GeneralSubtrees` consentiti ed
+esclusi nel certificato. La corrispondenza è ASCII insensibile alle
+maiuscole/minuscole e rispetta i confini di etichetta. Un sottoalbero escluso
+esclude anche i propri discendenti. Le firme di certificati Ed25519 vengono
+verificate direttamente tramite l'implementazione RFC 8032 in puro Verum in
+`core.security.ecc.ed25519` (aritmetica GF(2^255 − 19) in stile ref10 con
+controlli rigorosi di codifica canonica e sottordine piccolo), senza richiedere
+alcuna libreria esterna né intrinsic host separati.
 
-## Letture di approfondimento {#further-reading}
+## Approfondimenti {#further-reading}
 
 - [`hash`](/it/docs/stdlib/hash) — primitive sottostanti SHA / CRC /
   impronte non crittografiche.
-- [`ecc`](/it/docs/stdlib/security/ecc) — curve Ed25519 / X25519 / P-256
-  su cui si basano queste primitive.
+- [`ecc`](/it/docs/stdlib/security/ecc) — curve Ed25519 / X25519 / P-256 su cui
+  si basano queste primitive.
 - [encoding/cbor](/it/docs/stdlib/encoding) + [encoding/jcs](/it/docs/stdlib/encoding)
-  — i livelli di serializzazione su cui operano COSE + JSON firmati con JCS.
+  — gli strati di serializzazione su cui operano COSE e JSON firmato con JCS.

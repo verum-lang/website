@@ -6,7 +6,7 @@ status: partial
 status_detail: "적합성 커버리지는 API와 백엔드에 따라 다릅니다. 일부 비동기 프로그램은 네이티브로 컴파일되고 실행되지만, 이것이 모든 실행기, 데드라인, 취소 또는 정리 경로의 동등성을 보장하지는 않습니다. 이 문서에서 설명하는 LocalExecutor 호출 순서는 구동할 태스크가 생기는 즉시 패닉하며, block_on 역시 실패합니다. spawn 호출 후 핸들을 await하는 방식은 동작하므로 LocalExecutor 섹션을 참고하시기 바랍니다."
 locale: "ko"
 canonicalId: "stdlib/async"
-canonicalSha256: "f9cb314fd35ca4bc"
+canonicalSha256: "a19185e606f0a7ee"
 slug: "/ko/docs/stdlib/async"
 ---
 
@@ -21,9 +21,10 @@ slug: "/ko/docs/stdlib/async"
 [즉시 비동기 평가](/ko/docs/language/async-concurrency#async-functions)와
 [가드 수명](/ko/docs/language/async-concurrency#mutex-rwlock)을 참고하십시오.
 
-전체 비동기 툴킷: `Future` 프로토콜, 실행기, 채널, 비동기 스트림,
-타이머, 구조적 동시성(`nursery`), 레이싱(`select`), 서킷 브레이커,
-재시도 정책, 병렬 헬퍼를 제공합니다.
+**Ring 3 (`runtime`)**에 포함된 전체 비동기 툴킷: `Future` 프로토콜,
+실행기, 채널, 비동기 스트림, 타이머와 인터벌(interval), 구조적
+동시성(`nursery`), 레이싱(`select`), 비동기 I/O 프로토콜, 패닉 경계,
+진단, 서킷 브레이커, 재시도 정책, 병렬 헬퍼를 제공합니다.
 
 ## 모듈 상태 {#module-status}
 
@@ -45,12 +46,12 @@ slug: "/ko/docs/stdlib/async"
 | 모듈 | 상태 | 적합성 스위트 |
 |---|---|---|
 | `poll.vr`          | **partial** | [core-tests/async/poll](https://github.com/verum-lang/verum/tree/main/core-tests/async/poll) — 단위, 속성, 통합 및 가드레일 회귀 스위트가 2상태 대수를 다룹니다. |
-| `waker.vr` | **partial** | [core-tests/async/waker](https://github.com/verum-lang/verum/tree/main/core-tests/async/waker) — `Waker.will_wake`는 데이터 주소와 두 wake 콜백을 비교합니다. 복제본(clone)은 원본과 같다고 비교됩니다. 독립적으로 생성된 두 `noop_waker()` 값은 인터프리터에서 서로 다르다고 비교될 수 있습니다. [Waker 식별성 테스트](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/address_backed_waker.vr) |
+| `waker.vr` | **partial** | [core-tests/async/waker](https://github.com/verum-lang/verum/tree/main/core-tests/async/waker) — `Waker.will_wake`는 데이터 주소와 두 wake 콜백을 비교합니다. 복제본(clone)은 원본과 같다고 비교됩니다. 독립적으로 생성된 두 `noop_waker()` 값은 인터프리터에서 서로 다르다고 비교될 수 있습니다. |
 | `future.vr`        | **partial**  | [core-tests/async/future](https://github.com/verum-lang/verum/tree/main/core-tests/async/future) — 생성, `SelectResult` 배리언트 및 `Maybe` 상호 운용을 다룹니다. 자체 구동(self-driving) Future는 소유된 값이나 호출자를 위해 유지되는 참조를 반환할 수 있습니다. 제네릭 `join`과 `select`에는 추가적인 소유권 제한이 있습니다. |
 | `backoff.vr`       | **partial**  | [core-tests/async/backoff](https://github.com/verum-lang/verum/tree/main/core-tests/async/backoff) — `BackoffStrategy` 배리언트, `match` 커버리지, 그리고 `random_u64` 기반 `Backoff` 지터 지연 생성기(`exponential_no_jitter`, `exponential_full_jitter`, `exponential_decorrelated`, `fibonacci_full_jitter`)가 `--interp`에서 통과합니다. |
 | `task.vr`          | **partial**  | [core-tests/async/task](https://github.com/verum-lang/verum/tree/main/core-tests/async/task) — 태스크 식별성과 조인 오류 대수에 대한 집중 커버리지가 있으며, 전체 스케줄러 실행은 런타임 통합에 의해 여전히 제한됩니다. |
 | `diagnostics.vr`   | **partial**  | [core-tests/async/diagnostics](https://github.com/verum-lang/verum/tree/main/core-tests/async/diagnostics) — `TaskLifecycleState` 생명주기 배리언트, 분할, 종단 상태 분류 및 `List` 히스토그램을 다룹니다. 런타임 의존성이 없는 순수 데이터 타입 모듈입니다. |
-| `cancellation.vr` | **partial** | [core-tests/async/cancellation](https://github.com/verum-lang/verum/tree/main/core-tests/async/cancellation) — 대기 중인 관찰자는 자신의 waker를 교체하거나 드롭 시 등록을 해제할 수 있습니다. 취소 시 등록된 관찰자를 깨우고 콜백을 호출하기 전에 사유를 게시합니다. [취소 관찰자 테스트](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/observer_lifecycle.vr) |
+| `cancellation.vr` | **partial** | [core-tests/async/cancellation](https://github.com/verum-lang/verum/tree/main/core-tests/async/cancellation) — 대기 중인 관찰자는 자신의 waker를 교체하거나 드롭 시 등록을 해제할 수 있습니다. 취소 시 등록된 관찰자를 깨우고 콜백을 호출하기 전에 사유를 게시합니다. |
 | `channel.vr`       | **partial**  | [core-tests/async/channel](https://github.com/verum-lang/verum/tree/main/core-tests/async/channel) — `TrySendError` 및 `TryRecvError` 배리언트 대수, 페이로드 복구 및 재시도 신호 분류를 다룹니다. |
 | `broadcast.vr`     | **partial**  | [core-tests/async/broadcast](https://github.com/verum-lang/verum/tree/main/core-tests/async/broadcast) — `BroadcastRecvError`, `TryRecvResult<T>`, `LagPolicy` 및 `Maybe` 상호 운용을 다룹니다. |
 | `select.vr`        | **partial**  | [core-tests/async/select](https://github.com/verum-lang/verum/tree/main/core-tests/async/select) — `Either<A,B>`, `SelectError` 및 레이스 결과 기록을 다룹니다. |
@@ -60,10 +61,12 @@ slug: "/ko/docs/stdlib/async"
 | `executor.vr`      | **partial** (설정 표면) | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — 설정 표면이 `--interp`에서 통과합니다: `RuntimeBuilder` 생성, 세터(setter)와 전체 빌더 체인, `AsyncRuntimeConfig` 프리셋(`default` / `cpu_bound` / `io_bound`) 및 세터 표면, 빌더의 대량 컨테이너, 그리고 프리셋이 따르는 대수적 법칙을 다룹니다. 실제 `block_on(future)` 왕복에는 네이티브 런타임 동등성이 없습니다. |
 | `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — 단위, 속성, 통합 및 회귀 스위트가 `--interp`에서 통과하며, empty / once / repeat 경계에서의 `size_hint` 법칙, 폴(poll) 루프 소진 고착성, `stream_from_fn`을 통한 제너레이터 기반 종료, 수동 폴 드라이버를 통한 `List` 드레인, 제네릭 원소 복제를 다룹니다. 연쇄 어댑터(`map` / `filter` / `take` 중첩) 커버리지는 제약된 `implement` 디스패치로 인해 부분적으로만 지원됩니다. |
 | `generator.vr`     | unverified   | — 런타임에 결합되어 있어 실행기 테스트베드 커버리지가 필요합니다. |
-| `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — `Sleep`, `SleepUntil`, `Delay` 생성 표면, `TimerInterval`의 즉시 대 첫 틱(first-tick) 분할, 디바운스 및 스로틀 상태 머신 왕복, 비단조 시각(non-monotonic instant) 거부, 대표 간격에 걸친 리셋 후 획득, `TimeoutError` 동등성을 다룹니다. 회귀 테스트는 알려진 제한 사항에 설명된 `Duration.from_millis` 잘못된 라우팅을 고정합니다. |
+| `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — `Sleep`, `SleepUntil`, `Delay` 생성 표면, `TimerInterval`의 즉시 대 첫 틱(first-tick) 분할, 디바운스 및 스로틀 상태 머신 왕복, 비단조 시각(non-monotonic instant) 거부, 대표 간격에 걸친 리셋 후 획득, `TimeoutError` 동등성을 다룹니다. |
+| `interval.vr`      | **stable**   | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — 블로킹 `Interval.tick()` 드리프트 보정 및 음수 주기 클램핑; 실제 `AsyncInterval` 스트림 폴링에는 활성 실행기가 필요합니다. |
+| `io_protocols.vr`  | **partial**  | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — 대기(pending), 부분 진행, `WriteZero` 및 I/O 오류 전반에 걸친 `AsyncRead`, `AsyncWrite`, `AsyncBufRead` 및 소유된 `WriteFuture<W>` 폴링을 다룹니다. |
 | `parallel.vr` | **partial** (인터프리터) | 컬렉션 헬퍼는 원소를 순서대로 처리합니다. 인터프리터는 소유된 캡처를 지원하며 비지터(visitor)에서 가변 스택 캡처를 거부합니다. [컬렉션 테스트](https://github.com/verum-lang/verum/tree/main/core-tests/async/parallel) |
-| `panic_fence.vr` | **partial** (인터프리터) | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — `panic_safe(future)`로 명시적 Future를 감쌉니다. `Pending` 폴은 재시도할 수 있습니다. `Ready` 폴은 `Result.Ok(value)`를 반환하며, 내부 폴 중 발생한 패닉은 메시지와 선택적 위치 정보를 담은 `Result.Err(info)`를 반환합니다. 두 결과 모두 펜스(fence)를 완료합니다. 완료 후 다시 폴하면 패닉합니다. 펜스는 드롭될 때까지 내부 Future를 유지하므로, 준비된 값이 내부 Future를 차용할 수 있습니다. [패닉 펜스 생명주기 테스트](https://github.com/verum-lang/verum/blob/main/vcs/specs/core/async/panic_fence_lifecycle.vr) |
-| `semaphore.vr` | **permit lifecycle** (인터프리터) | 대기열 기반 획득, 취소, 퍼밋(permit) 반환 및 닫기가 표준 라이브러리에 대해 검증됩니다. [세마포어 생명주기 테스트](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/semaphore_waiters.rs) |
+| `panic_fence.vr` | **partial** (인터프리터) | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — `panic_safe(future)`로 명시적 Future를 감쌉니다. `Pending` 폴은 재시도할 수 있습니다. `Ready` 폴은 `Result.Ok(value)`를 반환하며, 내부 폴 중 발생한 패닉은 메시지와 선택적 위치 정보를 담은 `Result.Err(info)`를 반환합니다. 두 결과 모두 펜스(fence)를 완료합니다. 완료 후 다시 폴하면 패닉합니다. 펜스는 드롭될 때까지 내부 Future를 유지하므로, 준비된 값이 내부 Future를 차용할 수 있습니다. |
+| `semaphore.vr` | **partial** | [core-tests/async/semaphore](https://github.com/verum-lang/verum/tree/main/core-tests/async/semaphore) — 대기열 기반 획득, 취소, 퍼밋(permit) 반환 및 닫기를 다룹니다. |
 | `async_iterator.vr`| **complete** (프로토콜 표면) | [core-tests/async/async_iterator](https://github.com/verum-lang/verum/tree/main/core-tests/async/async_iterator) — 단위, 속성, 통합 및 회귀 스위트가 인터프리터에서 통과합니다. `AsyncIterator` 및 `IntoAsyncIterator` 장착, 프로토콜 제약 제네릭(`A: AsyncIterator`, `B: IntoAsyncIterator + Clone`), `IntoAsyncIterator` 자기 변환 블랭킷(blanket), 함수 경계에서의 연관 타입 투영 `B.IntoAsyncIter`, `List<A: AsyncIterator>` 왕복 시그니처를 다룹니다. `Stream`→`AsyncIterator` 블랭킷 구현은 제공되지 않으며, 각 `Stream` 형태 타입은 소속 모듈에 자체 직접 `AsyncIterator` 구현을 가집니다. |
 | `intrinsics.vr`    | **partial**  | [폴링 테스트](https://github.com/verum-lang/verum/tree/main/core-tests/async/intrinsics)가 준비된 페이로드, 대기 중인 Future 및 호출자가 제공한 wake 알림을 다룹니다. `spawn` 및 `sleep` 연산에는 구성된 실행기가 필요합니다. |
 
@@ -303,7 +306,8 @@ select_either(fut1, fut2)      -> Either<A, B>
 race(fut1, fut2)               -> T                       // 승자 반환; 패자는 취소됨
 select_all(futures).await      -> Result<SelectAllResult<T, F>, SelectError>
 try_first(futures).await       -> Result<T, TryFirstError<E>>
-timeout(fut, duration)         -> Result<T, TimeoutError>
+timeout(duration, future)      -> Timeout<F>             // Output = Result<F.Output, TimeoutError>
+timeout_ms(ms, future)         -> Timeout<F>
 ```
 
 `core.async.select.select_all`은 하나가 준비될 때까지 Future들을 입력 순서대로
@@ -584,7 +588,7 @@ stream_repeat_n(item, n) -> StreamRepeatN<T>
 from_fn(|| produce_next()) -> StreamFromFn
 poll_fn(|cx| ...) -> StreamFromFn
 stream_unfold(initial, step) -> StreamUnfold
-interval(duration) -> Interval
+interval(period_ms: Int) -> StreamInterval   // 경량 스트림 플레이스홀더; 시간 기반 인터벌에는 core.async.interval.interval(Duration) 사용
 ```
 
 `once_future(fut)`는 `Pending` 이후에도 동일한 Future를 계속 폴링합니다. 완료 시
@@ -643,7 +647,7 @@ s.take(n)                  s.skip(n)
 s.take_while(|x| pred)     s.skip_while(|x| pred)
 s.chain(other)             s.zip(other)              s.enumerate()
 s.peekable()               s.flatten()               s.fuse()
-s.throttle(rate)           s.debounce(duration)      s.chunks(n)
+s.throttle(count, per: Duration)   s.debounce(duration)   s.chunks(n)
 ```
 
 `flatten()`은 각 외부 항목에 대해 `into_stream()`을 한 번 호출합니다. `Pending`을
@@ -668,17 +672,20 @@ s.throttle(rate)           s.debounce(duration)      s.chunks(n)
 ### 소비자(종단 연산) {#consumers-terminal}
 
 ```verum
-s.next() -> Poll<Maybe<Item>>
-s.try_next() -> Poll<Maybe<Result<T, E>>>
+s.next(&mut self) -> StreamNext<Self>           // Future<Output = Maybe<Self.Item>>
 s.for_each(|x| side_effect(x))
-s.fold(init, |acc, x| ...) -> B
-s.reduce(|a, b| ...) -> Maybe<Item>
-s.collect<C>() -> C
-s.find(|x| pred) -> Maybe<Item>
+s.fold(init, |acc, x| ...) -> StreamFold<Self, B, F>
+s.reduce(|a, b| ...) -> StreamReduce<Self, F>
+s.collect<C>() -> StreamCollect<Self, C>
+s.find(|x| pred) -> StreamFind<Self, P>
 s.any(|x| pred) / s.all(|x| pred)
 s.count() / s.last() / s.nth(n)
-s.position(|x| pred) -> Maybe<Int>
+s.position(|x| pred) -> StreamPosition<Self, P>
 ```
+
+`StreamExt.next(&mut self)`는 `Output`이 `Maybe<Self.Item>`인 `StreamNext<Self>`
+Future를 반환합니다(`StreamExt`에는 `try_next` 메서드가 없으므로, 실패 가능한
+스트림의 경우 `Maybe.Some` 내부에 반환된 `Result<T, E>`를 매칭하십시오).
 
 `for_each_concurrent(limit, f)`는 각 항목에 대해 `f`를 호출하고 결과 Future들을
 폴링하는 Future를 반환합니다. 각 Future는 `()`를 반환해야 합니다. 양수 `n`과 함께
@@ -693,15 +700,19 @@ s.position(|x| pred) -> Maybe<Int>
 ### 예제 {#example}
 
 ```verum
+mount core.async.interval.interval;
+mount core.async.stream.StreamExt;
+
 async fn monitor(sensor: &Sensor) using [Logger] {
     let mut s = interval(1.secs())
         .map(|_| sensor.read())
         .filter(|r| r.is_ok())
         .map(|r| r.unwrap())
-        .throttle_filter(|v| v.delta() > 0.01);
+        .filter(|v| v.delta() > 0.01)
+        .throttle(1, 5.secs());
 
     while let Maybe.Some(reading) = s.next().await {
-        Logger.info(&f"reading: {reading}");
+        Logger.info(f"reading: {reading}");
     }
 }
 ```
@@ -941,8 +952,23 @@ token: CancellationToken
 ```
 
 `CancellationTokenSource.token()`은 소유된 관찰자를 반환합니다. 소스와 함께
-반환하거나 소스가 스코프를 벗어난 뒤에도 유지할 수 있습니다. `GracefulShutdown.token()`이
-반환하는 토큰 역시 컨트롤러를 차용하지 않고 플래그를 공유합니다.
+반환하거나 소스가 스코프를 벗어난 뒤에도 유지할 수 있습니다.
+`core.net.shutdown.GracefulShutdown.token()`(`core.async.cancellation`이 아닌
+[`core.net`](/ko/docs/stdlib/net)에 위치)이 반환하는 토큰 역시 컨트롤러를
+차용하지 않고 플래그를 공유합니다.
+
+### 공유 상태 — `CancellationFlag` {#shared-state-cancellationflag}
+
+`CancellationFlag`는 취소 그룹 내의 모든 `CancellationToken`,
+`CancellationTokenSource` 및 `CancelScope`가 `Shared<CancellationFlag>`를
+통해 공유하는 공개 원자적(atomic) 상태 레코드입니다:
+
+| 메서드 | 시그니처 | 동작 |
+|---|---|---|
+| `CancellationFlag.new` | `fn new() -> CancellationFlag` | 대기자, 콜백 및 약한 자식(weak-child) 레지스트리가 비어 있는 활성(미취소) 플래그를 생성합니다. |
+| `is_cancelled` | `fn is_cancelled(&self) -> Bool` | 취소 상태 워드에 대한 락 프리(lock-free) `Acquire` 검사입니다. |
+| `reason` | `fn reason(&self) -> Maybe<CancelReason>` | 확정된 취소 사유의 복제본을 반환하거나, 활성 상태인 동안 `Maybe.None`을 반환합니다. |
+| `cancel_with` | `fn cancel_with(&self, r: CancelReason) -> Bool` | 활성 상태에서 취소 상태로 단 한 번 전이하고, 대기자, 동기 콜백 및 약한 자식 플래그를 각 락 바깥에서 비운(drain) 뒤, 먼저 취소를 확정한 호출자에게만 `true`를 반환합니다. |
 
 `CancellationToken`은 `Clone`을 구현합니다. 원본과 그 복사본은 `Maybe<CancellationToken>`
 내부에서 복사된 경우를 포함해 하나의 취소 플래그를 공유합니다. 이 핸들 중 어느
@@ -969,8 +995,8 @@ type CancelReason is
 
 ```verum
 select {
-    r   = work().await           => Ok(r),
-    res = token.cancelled().await => Err(res),
+    r   = work().await            => Result.Ok(r),
+    res = token.cancelled().await => Result.Err(res),
 }
 ```
 
@@ -1045,26 +1071,110 @@ async fn next_shutdown_signal() -> Result<Signal, SignalStreamError> {
 
 ## 타이머 {#timers}
 
+단조(monotonic) 비동기 타이머는 `core.async.timer`에, 주기적 인터벌 타입은
+`core.async.interval`(및 `core.async.timer`의 `TimerInterval`)에 위치합니다.
+
+### Sleep, delay 및 timeout (`core.async.timer`) {#sleep-delay-and-timeout-core-async-timer}
+
+**`delay`와 `timeout`은 `duration`을 첫 번째 인자로, `future`를 두 번째 인자로** 받는다는 점에 유의하십시오:
+
 ```verum
-sleep(duration) -> Sleep                   // await하여 일시 중단
-sleep_ms(ms)                               sleep_secs(secs)
-sleep_until(deadline: Instant) -> SleepUntil
+sleep(duration: Duration) -> Sleep                     // Future<Output = ()>
+sleep_ms(ms: Int) -> Sleep
+sleep_secs(secs: Int) -> Sleep
+sleep_until(deadline: Instant) -> SleepUntil           // Future<Output = ()>
+poll_deadline(deadline: Instant, waker: &Waker) -> Poll<()>
 
-delay(future) -> Delay<F>                  // 지정 기간만큼 Future 지연
-timeout(future, duration) -> Timeout<F>    // -> Result<T, TimeoutError>
-debounce(future) -> Debounce<F>            // 빈번한 호출 억제
-throttle(future) -> Throttle<F>            // 속도 제한
-
-interval(duration) -> Interval              // 일정에 따라 발화하는 스트림
+delay<F: Future>(duration: Duration, future: F) -> Delay<F>             // Output = F.Output
+timeout<F: Future>(duration: Duration, future: F) -> Timeout<F>         // Output = Result<F.Output, TimeoutError>
+timeout_ms<F: Future>(ms: Int, future: F) -> Timeout<F>
 ```
 
 ```verum
-let mut ticker = Interval.new(500.millis());
-loop {
-    ticker.tick().await;
-    update_ui();
+mount core.async.timer.{timeout, TimeoutError};
+mount core.time.Duration;
+
+async fn fetch_bounded() -> Result<Text, TimeoutError> {
+    timeout(Duration.from_secs(5), fetch_data()).await
 }
 ```
+
+### `Debounce` 및 `Throttle` 상태 구조체 (`core.async.timer`) {#debounce-and-throttle-state-structs-core-async-timer}
+
+`Debounce`와 `Throttle`은 단일 Future를 감싸는 자유 함수가 아니라 상태를
+유지하는 속도 제어 구조체입니다:
+
+| 타입 | 생성자 및 메서드 | 의미론 |
+|---|---|---|
+| `Debounce` | `Debounce.new(delay: Duration)`, `trigger(&mut self)`, `is_settled(&self) -> Bool`, `async fn settled(&self)`, `reset(&mut self)` | 각 `trigger()` 호출이 마감 시각을 `delay`만큼 뒤로 미루며, `settled().await`는 새로운 트리거 없이 `delay`가 경과하면 완료됩니다. |
+| `Throttle` | `Throttle.new(interval: Duration)`, `try_acquire(&mut self) -> Bool`, `async fn acquire(&mut self)`, `reset(&mut self)` | `interval`당 최대 한 번의 연산만 허용합니다. 첫 번째 호출은 즉시 성공하고, 이후 호출은 `last_allowed + interval`까지 대기합니다. |
+
+```verum
+mount core.async.timer.{Debounce, Throttle};
+
+async fn debounced_search() {
+    let mut debouncer = Debounce.new(250.millis());
+    debouncer.trigger();
+    debouncer.settled().await;
+}
+
+async fn rate_limited_poll() {
+    let mut limiter = Throttle.new(100.millis());
+    limiter.acquire().await;   // 첫 번째 호출에서 즉시 실행
+    limiter.acquire().await;   // 이전 호출 후 100 ms가 지날 때까지 대기
+}
+```
+
+### 인터벌 타입 비교 {#interval-types-comparison}
+
+`core.async` 전반에는 서로 다른 실행 모델에 대응하는 네 가지 인터벌 타입이
+제공되므로, 블로킹 루프, 비동기 `.tick().await`, 조합 가능한 `Stream` 중
+용도에 맞는 것을 선택하십시오:
+
+| 타입 / 팩토리 | 모듈 | API 형태 | 동작 |
+|---|---|---|---|
+| `Interval` | `core.async.interval` | 블로킹 `tick(&mut self) -> Int` | `Time.sleep`을 통해 **호출 스레드**를 잠재우며, 경과한 주기 수(정상 시 `1`, 틱을 놓친 경우 `> 1`)를 반환하고 드리프트 없이 따라잡습니다. |
+| `AsyncInterval` (`interval(period: Duration)`, `interval_ms(ms: Int)`) | `core.async.interval` | `Stream<Item = ()>` | 매 `period`마다 `()`를 산출하는 논블로킹 스트림입니다(음수 주기는 `0`으로 클램핑). `StreamExt` 조합기와 함께 조합됩니다. |
+| `TimerInterval` | `core.async.timer` | 비동기 `tick(&mut self).await -> Instant` | `sleep_until`을 사용해 각 틱의 예약된 단조 `Instant`를 반환하는 비동기 메서드입니다. 생성자: `TimerInterval.new(period)` 및 `TimerInterval.immediate(period)`. |
+| `StreamInterval` (`interval(period_ms: Int)`) | `core.async.stream` | `Stream<Item = ()>` | `poll_next`가 현재 즉시 `Poll.Ready(Maybe.Some(()))`를 반환하는 경량 정수 밀리초 스트림 플레이스홀더입니다. 실제 시간 간격 제어가 필요하면 `core.async.interval.interval(Duration)` 또는 `TimerInterval`을 사용하십시오. |
+
+### 주기적 인터벌 (`core.async.interval`) {#periodic-intervals-core-async-interval}
+
+```verum
+mount core.async.interval.{Interval, AsyncInterval, interval, interval_ms};
+mount core.async.timer.TimerInterval;
+
+// 1. 블로킹 스레드 티커 (경과한 틱 수 반환)
+fn blocking_heartbeat() {
+    let mut ticker = Interval.new(500.millis());
+    let elapsed_ticks = ticker.tick();
+    if elapsed_ticks > 1 {
+        print(f"missed {elapsed_ticks - 1} tick(s)");
+    }
+}
+
+// 2. 비동기 메서드 티커 (예약된 Instant 반환)
+async fn async_heartbeat() {
+    let mut ticker = TimerInterval.new(500.millis());
+    loop {
+        let _tick_at = ticker.tick().await;
+        update_ui();
+    }
+}
+
+// 3. 스트림 기반 티커 (StreamExt와 조합)
+async fn five_ticks() {
+    interval(100.millis())
+        .take(5)
+        .for_each(|_| { print("tick"); })
+        .await;
+}
+```
+
+| 타입 | 생성자 및 메서드 |
+|---|---|
+| `Interval` | `Interval.new(period: Duration)`, `Interval.immediate(period: Duration)`, `tick(&mut self) -> Int`, `period(&self) -> Duration`, `reset(&mut self)` |
+| `AsyncInterval` | `AsyncInterval.new(period: Duration)`, `interval(period: Duration) -> AsyncInterval`, `interval_ms(ms: Int) -> AsyncInterval`, `reset(&mut self)`, `Stream<Item = ()>` |
 
 ---
 
@@ -1279,16 +1389,24 @@ waker를 전달받습니다. 수동 폴 루프의 경우 waker를 살아 있게 
 ## `Waker`와 `Context` {#waker-and-context}
 
 ```verum
-type Waker is { ... };
-type Context<'a> is { waker: &'a Waker };
-type RawWaker     is { ... };
-type RawWakerVTable is { ... };
+public type affine Waker is { raw: RawWaker };
+public type Context is { waker: &Waker };
+public type RawWaker is { data: &unsafe Byte, vtable: RawWakerVTable };
+public type RawWakerVTable is {
+    clone: fn(&unsafe Byte) -> RawWaker,
+    wake: fn(&unsafe Byte),
+    wake_by_ref: fn(&unsafe Byte),
+    drop: fn(&unsafe Byte),
+};
 
 noop_waker() -> Waker
-Context.from_waker(&waker) -> Context<'a>
+noop_context() -> Context
+Context.from_waker(waker: &Waker) -> Context
+cx.waker() -> &Waker
 
 waker.wake()         // 소비, 태스크를 대기열에 삽입
 waker.wake_by_ref()  // 소비하지 않고 대기열에 삽입
+waker.will_wake(&other) -> Bool
 waker.clone()
 ```
 
@@ -1344,6 +1462,8 @@ async fn main() {
 
 ```verum
 mount core.async.backoff.{Backoff, BackoffStrategy};
+mount core.async.timer.sleep;
+mount core.time.Duration;
 
 let mut bo = Backoff.exponential_full_jitter(
     Duration.from_millis(100),
@@ -1352,10 +1472,10 @@ let mut bo = Backoff.exponential_full_jitter(
 
 loop {
     match try_operation() {
-        Ok(r)    => return r,
-        Err(_)   => match bo.next_delay() {
-            Some(d) => async_sleep(d).await,
-            None    => return Err(MaxAttemptsReached),
+        Result.Ok(r)  => return Result.Ok(r),
+        Result.Err(_) => match bo.next_delay() {
+            Maybe.Some(d) => sleep(d).await,
+            Maybe.None    => return Result.Err(MaxAttemptsReached),
         },
     }
 }
@@ -1374,6 +1494,103 @@ loop {
 `UInt64`를 오버플로하게 되면 원시 값이 `cap_us`에서 포화(saturate)되므로,
 과도하게 큰 `max_attempts` 값에서도 래핑(wrap)되지 않고 설정된 상한선에서
 유지됩니다.
+
+---
+
+---
+
+## 비동기 I/O 프로토콜 (`core.async.io_protocols`) {#async-i-o-protocols-core-async-ioprotocols}
+
+폴링 기반 비동기 I/O 프로토콜과 소유된 원샷(one-shot) Future 어댑터입니다
+(`core.io.protocols`에서 `IoResult`, `IoErrorKind`, `StreamError`를
+재내보내기합니다):
+
+```verum
+public type AsyncRead is protocol {
+    fn poll_read(&mut self, cx: &mut Context, buf: &mut List<Byte>) -> Poll<IoResult<Int>>;
+};
+
+public type AsyncWrite is protocol {
+    fn poll_write(&mut self, cx: &mut Context, buf: List<Byte>) -> Poll<IoResult<Int>>;
+    fn poll_flush(&mut self, cx: &mut Context) -> Poll<IoResult<()>>;
+    fn poll_shutdown(&mut self, cx: &mut Context) -> Poll<IoResult<()>>;
+};
+
+public type AsyncBufRead is protocol {
+    fn poll_fill_buf(&mut self, cx: &mut Context) -> Poll<IoResult<List<Byte>>>;
+    fn consume(&mut self, amt: Int);
+};
+```
+
+| 어댑터 / 팩토리 | 시그니처 | 동작 |
+|---|---|---|
+| `ReadFuture<R>` / `read_async` | `fn read_async<R: AsyncRead>(reader: R, buf: List<Byte>) -> ReadFuture<R>` | `Future<Output = IoResult<Int>>`; `reader.poll_read(cx, &mut self.buf)`를 폴링합니다. |
+| `WriteFuture<W>` / `write_async` | `fn write_async<W: AsyncWrite>(writer: W, buf: List<Byte>) -> WriteFuture<W>` | `Future<Output = IoResult<Int>>`; 모든 바이트가 기록될 때까지 부분 쓰기를 반복하며, 비어 있지 않은 입력에 대한 0바이트 쓰기 시 `WriteZero`, 범위를 벗어난 바이트 수에 대해 `InvalidData`를 보고합니다. |
+| `FlushFuture<W>` / `flush_async` | `fn flush_async<W: AsyncWrite>(writer: W) -> FlushFuture<W>` | `Future<Output = IoResult<()>>`; `writer.poll_flush(cx)`를 폴링합니다. |
+
+동기식 `Read`/`Write`/`Seek`/`BufRead` 프로토콜 및 구체 파일/스트림 래퍼는
+[`core.io`](/ko/docs/stdlib/io)를 참고하십시오.
+
+---
+
+## 비동기 패닉 경계 (`core.async.panic_fence`) {#async-panic-boundary-core-async-panicfence}
+
+`PanicFence<F>`는 명시적 `Future`를 감싸 `F.poll` 도중 발생한 패닉을
+실행기 태스크에서 조용히 언와인드(unwind)하는 대신 포착하여
+`Result.Err(IntrinsicPanicInfo)`로 변환합니다:
+
+```verum
+mount core.async.panic_fence.{PanicFence, panic_safe};
+mount core.intrinsics.control.IntrinsicPanicInfo;
+
+public type PanicFence<F: Future> is {
+    inner: F,
+    complete: Bool,
+};
+
+public fn panic_safe<F: Future>(future: F) -> PanicFence<F>;
+// implement<F: Future> Future for PanicFence<F> {
+//     type Output = Result<F.Output, IntrinsicPanicInfo>;
+// }
+```
+
+- **대기 중 재시도 가능:** `Poll.Pending`은 완료 플래그를 초기화하므로 후속 폴링이 내부 Future를 정상적으로 구동합니다.
+- **원샷 완료:** `Poll.Ready(Result.Ok(value))`와 포착된 패닉(`Poll.Ready(Result.Err(info))`) 모두 펜스를 완료시킵니다. 완료 후 다시 폴링하면 `"PanicFence polled after completion"`으로 패닉합니다.
+- **제자리 소유권:** 펜스가 자체적으로 드롭될 때까지 `inner`를 살아 있게 유지하므로, 준비된 값이 `inner`나 호출자의 컨텍스트를 차용할 수 있습니다.
+- **명시적 `Future` 경계:** 명시적 `Future` 값을 전달하십시오. 일반 즉시 실행 `async fn` 호출은 호출 시점에 실행되므로 호출 지점 경계가 필요합니다. `panic_safe`는 실행기 인프라 전체를 일괄 감싸기보다 요청별 또는 연결별 핸들러 경계에 사용하십시오.
+
+---
+
+## 런타임 진단 (`core.async.diagnostics`) {#runtime-diagnostics-core-async-diagnostics}
+
+변경 표면이나 컨티뉴에이션(continuation) 탈출이 없는 비동기 태스크 상태의
+읽기 전용 내부 검사 스냅샷입니다(`core.mem.diagnostics` 및 `core.diagnostics`의
+짝 모듈):
+
+### `TaskLifecycleState` {#tasklifecyclestate}
+
+`Display`(소문자 `"pending"`..`"failed"`), `Debug`, `PartialEq`, `Eq`를
+구현합니다:
+
+| 배리언트 | 종단 여부 | 의미 |
+|---|---|---|
+| `Pending` | 아니오 | 스폰되었지만 아직 폴링되지 않았습니다. |
+| `Running` | 아니오 | 현재 실행기에서 실행 중입니다. |
+| `Parked` | 아니오 | `Poll.Pending`을 반환하고 `Waker`를 대기 중입니다. |
+| `Completed` | 예 | 값과 함께 정상적으로 종료되었습니다. |
+| `Cancelled` | 예 | 값을 생성하기 전에 명시적으로 취소되었습니다. |
+| `Failed` | 예 | 실행 중 패닉이 발생했습니다(`last_error`에 메시지 저장). |
+
+### `TaskInfo` {#taskinfo}
+
+`Display`(단일 줄 로그 요약) 및 `Debug`(다중 줄 사후 덤프)를 구현합니다:
+
+| 멤버 | 시그니처 / 타입 | 설명 |
+|---|---|---|
+| `TaskInfo.new` | `fn new(id: TaskId, state: TaskLifecycleState, name: Text, poll_count: Int, last_error: Text) -> TaskInfo` | 태스크 스냅샷을 생성합니다. |
+| `id` | `fn id(&self) -> &TaskId` | 안정적인 태스크 식별자입니다. |
+| `is_terminal` | `fn is_terminal(&self) -> Bool` | `Completed`, `Cancelled`, `Failed`인 경우 `true`입니다. |
+| `format_panic_context` | `fn format_panic_context(&self) -> Text` | `id`, `state`, `name`, `poll_count` 및 선택적 `last_error`를 포함하는 공백 2칸 들여쓰기 패닉 컨텍스트 블록입니다. |
 
 ---
 

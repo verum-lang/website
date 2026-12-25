@@ -5,14 +5,40 @@ description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — setiap k
 status: partial
 locale: "id"
 canonicalId: "stdlib/collections"
-canonicalSha256: "523ead1ba5c0afc6"
+canonicalSha256: "f4d3cc655e034a4e"
 slug: "/id/docs/stdlib/collections"
 ---
 
 # `core.collections` — Daftar, Peta, Himpunan, Deque {#core-collections-lists-maps-sets-deques}
 
-Struktur data yang jujur secara semantik. Anda berbicara kepada protokol; kompilator
-memilih implementasinya.
+Struktur data yang jujur secara semantik di dua cincin ketergantungan dalam `core/rings.toml`:
+`collections.{list, map, set, slice}` berada di **Ring 0 (`primitive`)** (dengan `List`, `Map`, dan `Set` diekspor ulang secara otomatis oleh `core.prelude`), sedangkan modul payung `core.collections` dan seluruh struktur lainnya (deque, multiset, heap, B-tree, cache, sketsa probabilistik, trie, graf, disjoint-set forest, dan pengambilan sampel berbobot) berada di **Ring 2 (`data`)**.
+
+```verum
+mount core.collections.{Deque, BinaryHeap};
+
+fn main() {
+    // List, Map, dan Set tersedia melalui core.prelude; mount struktur lainnya secara eksplisit.
+    let mut queue: Deque<Int> = Deque.new();
+    queue.push_back(10);
+    queue.push_back(20);
+    assert_eq(queue.pop_front(), Maybe.Some(10));
+
+    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
+    assert_eq(heap.pop(), Maybe.Some(9));
+}
+```
+
+### Panduan ringkas mount — ekspor ulang root vs mount submodul {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
+
+`core/collections/mod.vr` mengekspor ulang wadah inti dan beberapa sketsa di root `core.collections`, sementara struktur khusus harus di-mount dari submodul pendefinisinya:
+
+| Permukaan impor | Item yang tersedia |
+|---|---|
+| `core.prelude` *(otomatis)* | `List`, `Map`, `Set` |
+| `mount core.collections.prelude.*;` | `List`, `list`, `Map`, `map`, `Set`, `set`, `Deque`, `deque`, `BinaryHeap`, `BTreeMap`, `BTreeSet` |
+| `mount core.collections.{...};` *(ekspor ulang root)* | `List` (+ iterator, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, iterator, `map`), `Set` (+ iterator, `set`), `Multiset` (+ iterator), `Deque` (+ iterator, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ entri, iterator, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`*_PRECISION`, `CountMinSketch`/`CountMinError`, konstanta `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
+| **Mount submodul wajib** *(tidak diekspor ulang di root)* | `core.collections.lru.LruCache`, `core.collections.reservoir.Reservoir`, `core.collections.trie.Trie`, `core.collections.graph.{Edge, UEdge}`, `core.collections.adjacency_list.AdjacencyList`, `core.collections.toposort.{TopoGraph, TopoError}`, `core.collections.union_find.{UnionFindInt, UnionFind}`, `core.collections.alias_sampler.{AliasSampler, AliasError}` |
 
 ## Status modul {#module-status}
 
@@ -42,7 +68,7 @@ mencakup operasi tersebut, bukan setiap metode `List` atau koleksi lainnya.
 |---|---|
 | **complete** | Semua yang disyaratkan **stable**, ditambah ambang cakupan yang ditetapkan inventaris kesesuaian untuk nilai tertingginya: hukum aljabar yang dikunci oleh uji properti, integrasi lintas pustaka standar terverifikasi, dan temuan audit modul telah mendarat atau dirutekan. Penyelesaian juga mensyaratkan pemeriksaan menyeluruh di interpreter maupun backend AOT native; **stable** saja tidak menyiratkan hal ini. |
 | **stable** | Rangkaian yang dicakup lulus di bawah interpreter. Cakupan native harus dinyatakan secara terpisah; status ini tidak menetapkan kesetaraan backend. Lihat [konvensi status bersama](./status-convention.md#status-keywords). |
-| **partial** | Hanya sebagian subset API yang memiliki cakupan terukur. Konsultasikan keterbatasan khusus backend sebelum menggunakannya; satu pengujian yang lulus atau tidak diabaikan saja bukan jaminan keamanan produksi. |
+| **partial** | Hanya sebagian subset API yang memiliki cakupan kesesuaian. Konsultasikan keterbatasan khusus backend sebelum menggunakannya; satu pengujian yang lulus atau tidak diabaikan saja bukan jaminan keamanan produksi. |
 | **regression-only** | Modul terhambat oleh cacat hulu pustaka standar / tingkat bahasa. Pengujian API publik tetap dinonaktifkan; hanya regresi beranotasi `@ignore` yang mengunci bentuk cacat. Jangan gunakan di produksi. |
 | **undocumented** | Dokumentasi dalam referensi ini bersifat otoritatif, dan modul tidak dirutekan melalui rangkaian kesesuaian `core-tests/`. Halaman saat ini merupakan potret upaya terbaik dari sumber; halaman ini dapat menyimpang dari perilaku runtime. |
 | **unverified** | Rangkaian kesesuaian belum dijalankan terhadap modul ini, sehingga tidak ada satu pun pada barisnya yang merupakan pengukuran. Berbeda dari **undocumented**: modul MEMANG dirutekan ke `core-tests/`, tetapi belum ada hasil yang tercatat sejak pemeriksaan keaktifan yang mulai mensyaratkannya. |
@@ -55,7 +81,7 @@ mencakup operasi tersebut, bukan setiap metode `List` atau koleksi lainnya.
 | `multiset.vr` | **partial** | [core-tests/collections/multiset](https://github.com/verum-lang/verum/tree/main/core-tests/collections/multiset) — konstruktor, kueri pinjaman, aljabar hitungan, dan retensi yang terputus lulus di interpreter. Penyisipan duplikat native dengan kunci affine dapat melaporkan hitungan yang salah. [Multiset](#multiset-hash-bag-with-multiplicities). |
 | `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — cakupan interpreter mencakup `get`, `get_mut` melewati wrap-around, `contains`, `clear` + isi ulang, `with_capacity`, kasus tepi singleton, `push_front` berulang, pengisian ulang setelah dikuras hingga kosong, serta push/pop bergantian. |
 | `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — konstruksi, `push_pop` dan `replace` di setiap varian, `try_push`, singleton, penyisipan dalam urutan apa pun, duplikat, konversi daftar, `clear`, dan pengurasan massal dicakup menggunakan pengakses berindeks yang aman. |
-| `btree.vr` | partial | Interpreter mendukung penyisipan, pencarian mutable, dan penghapusan pada peta yang terisi. Pengujian menguji pemecahan akar, penggabungan, dan pengurutan kunci yang didefinisikan pengguna. [Pengujian B-tree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) |
+| `btree.vr` | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — interpreter menguji penyisipan, pencarian mutable, penghapusan, pemecahan akar, penggabungan, dan pengurutan kunci yang didefinisikan pengguna; status inventaris adalah `regression-only`. |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — akses pinjaman, pencarian berdasarkan kunci, pengurutan stabil elemen affine, chunk berturutan, dan hasil pertama iterator window dan split dicakup di interpreter. [Utilitas slice](#slice-utilities-slice-vr) |
 | `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — kebaruan (recency), tabrakan, dan nilai pengganti milik sendiri dicakup di interpreter. [Cache](#caches) |
 | `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — peminjaman nilai aktif, kedaluwarsa tenggat waktu, pembersihan, dan pengusiran kapasitas diuji di interpreter; status inventaris adalah `regression-only`. [Cache](#caches) |
@@ -68,7 +94,7 @@ mencakup operasi tersebut, bukan setiap metode `List` atau koleksi lainnya.
 | `alias_sampler.vr`  | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — konstruksi `AliasSampler` tertahan oleh RNG dan tata letak rekaman pembungkus; varian `AliasError` tercakup. |
 | `toposort.vr` | **unverified** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — [Koleksi graf](#graph-collections) menjelaskan urutan ketergantungan, tabrakan, sisi duplikat, siklus, dan penelusuran konsumtif; status inventaris adalah `unverified`. |
 | `trie.vr` | **partial** | [core-tests/collections/trie](https://github.com/verum-lang/verum/tree/main/core-tests/collections/trie) — pencarian persis, enumerasi prefiks, kunci kosong, dan kepemilikan nilai affine dicakup di interpreter. [Byte trie](#byte-trie) |
-| `union_find.vr` | Forest padat dan generik | [Kueri bersama, kompresi, dan tabrakan kunci](#unionfindint-and-unionfind-disjoint-set-union) |
+| `union_find.vr` | **unverified** | [core-tests/collections/union_find](https://github.com/verum-lang/verum/tree/main/core-tests/collections/union_find) — forest himpunan saling lepas padat (`UnionFindInt`) dan generik (`UnionFind<T>`) dengan kompresi jalur dan penanganan tabrakan; status inventaris adalah `unverified`. [Disjoint-set union](#unionfindint-and-unionfind-disjoint-set-union) |
 
 ### Byte trie {#byte-trie}
 
@@ -88,6 +114,24 @@ kunci terkait dapat mengalami fault. Kompilator native juga dapat menolak kunci 
 saat mengonversinya menjadi slice byte.
 
 ### Koleksi graf {#graph-collections}
+
+#### Kosakata sisi (`core.collections.graph`) {#edge-vocabulary-core-collections-graph}
+
+`core.collections.graph` mendefinisikan tipe sisi berarah bersama yang digunakan baik oleh `core.collections.adjacency_list` maupun `core.math.graph`. Mount langsung melalui `mount core.collections.graph.{Edge, UEdge};` (tidak diekspor ulang di `core.collections`).
+
+```verum
+public type Edge<V, L> is {
+    public src: V,
+    public tgt: V,
+    public label: L,
+};
+
+public type UEdge<V> is Edge<V, ()>;  // sisi berarah tanpa label
+```
+
+`Edge<V, L>` mengimplementasikan `Clone` ketika `V: Clone` dan `L: Clone`.
+
+#### `AdjacencyList<V, L>` dan `TopoGraph<N>` {#adjacencylist-and-topograph}
 
 `AdjacencyList<V, L>` mempertahankan urutan penyisipan simpul. `add_edge` mendaftarkan
 kedua titik ujung, mempertahankan sisi paralel sesuai urutan penyisipannya, dan memindahkan
@@ -135,6 +179,7 @@ interpreter.
 | `count_min.vr` | `CountMinSketch` — frekuensi "seberapa sering X terlihat?" |
 | `reservoir.vr` | `Reservoir<T>` — sampel aliran seragam Algoritma R |
 | `consistent_hash.vr` | `ConsistentHashRing` — distribusi yang kompatibel dengan Ketama |
+| `alias_sampler.vr` | `AliasSampler`, `AliasError` — metode alias Walker untuk pengambilan sampel berbobot O(1) |
 
 Setiap koleksi mendeklarasikan protokol yang tersedia bagi tipe elemennya.
 Sebagai contoh, `List<T>` mengimplementasikan `IntoIterator`, dan `list.iter()` mengembalikan
@@ -870,11 +915,15 @@ penyisipan berbeda bernilai setara.
 
 Buffer melingkar (ring buffer). Push/pop O(1) di kedua ujung.
 
-| | |
+| Konstruktor | Perilaku |
 |---|---|
-| `Deque.new()` |  |
-| `Deque.with_capacity(cap)` |  |
-| `let q = [1, 2, 3]` |  |
+| `Deque.new()` | Membuat deque kosong. |
+| `Deque.with_capacity(cap)` | Mengalokasikan ruang di awal untuk setidaknya `cap` elemen (panik saat alokasi gagal). |
+| `Deque.try_with_capacity(cap)` | Pra-alokasi yang dapat gagal dan mengembalikan `Maybe<Deque<T>>`. |
+| `Deque.from(list)` | Memindahkan elemen dari `List<T>` milik sendiri (`From<List<T>>`). |
+| `Deque.from_list(&list)` | Mengkloning elemen dari `List<T>` pinjaman (`T: Clone`). |
+| `Deque.from_iter(iter)` | Membangun deque dengan mengonsumsi sembarang `Iterator<Item = T>`. |
+| `deque(&[1, 2, 3])` | Pembantu praktis (diekspor ulang di `core.collections`) yang mengkloning dari slice (`T: Clone`). |
 
 ```verum
 q.len()  q.is_empty()  q.capacity()
@@ -1247,21 +1296,30 @@ Di macOS, kompilasi native juga dapat menolak target metode slice untuk
 |---|---|---|
 | `List<T>` | buffer bersebelahan yang dapat tumbuh, faktor = 2 | `@repr(contiguous, growth = N)` dapat ditimpa |
 | `Map<K,V>` | probing Robin Hood di sumber; penyimpanan interpreter terpisah | Lihat [Dukungan Map](#map-support); sumber dan interpreter menggunakan representasi entri yang berbeda. |
-| `Set<T>` | Swiss-set | sama seperti `Map` |
+| `Set<T>` | `Map<T, ()>` Robin Hood | pembungkus tipis di atas `Map<T, ()>`; mewarisi `Eq` dan `Hash` yang tidak bergantung pada urutan |
+| `Multiset<T>` | `Map<T, Int>` Robin Hood | menyimpan cache total `cardinality()` dan jumlah unik `distinct_len()` |
 | `BTreeMap<K,V>` | B-tree dengan derajat minimum 6 | hingga sebelas kunci per simpul |
 | `BTreeSet<T>` | `BTreeMap<T, ()>` | diurutkan oleh `T: Ord` |
 | `BinaryHeap<T>` | binary heap berbasis array | tata letak biner |
 | `Deque<T>` | ring buffer | rotasi hanya berupa pembaruan pointer |
 
----
+## Perbandingan kompleksitas {#complexity-comparison}
 
-## Lihat juga {#see-also}
+| Koleksi | Pencarian / Akses | Sisip | Hapus | Ujung Push / Pop | Iterasi terurut |
+|---|---|---|---|---|---|
+| `List<T>` | `O(1)` per indeks; `O(n)` pencarian | `O(1)`* belakang, `O(n)` tengah | `O(1)` belakang / `swap_remove`, `O(n)` terurut | `O(1)`* belakang, `O(n)` depan | Urutan indeks |
+| `Deque<T>` | `O(1)` per indeks | `O(1)`* depan/belakang, `O(n)` tengah | `O(1)` depan/belakang, `O(n)` tengah | `O(1)`* kedua ujung | Urutan penyisipan / antrean |
+| `Map<K, V>` | `O(1)` rata-rata | `O(1)`* rata-rata | `O(1)` rata-rata | — | Tidak ditentukan |
+| `Set<T>` | `O(1)` rata-rata | `O(1)`* rata-rata | `O(1)` rata-rata | — | Tidak ditentukan |
+| `Multiset<T>` | `O(1)` rata-rata | `O(1)`* rata-rata | `O(1)` rata-rata | — | Tidak ditentukan |
+| `BTreeMap<K, V>` / `BTreeSet<T>` | `O(log n)` | `O(log n)` | `O(log n)` | `O(log n)` min/maks (`pop_first`/`pop_last`) | Urutan `Ord` menaik |
+| `BinaryHeap<T>` / `MinHeap<T>` | `O(1)` intip maks/min | `O(log n)` | `O(log n)` pop maks/min | `O(log n)` | Melalui `drain_sorted` / `into_sorted_list` (`O(n log n)`) |
+| `LruCache<K, V>` | `O(1)` rata-rata | `O(1)` rata-rata | `O(1)` rata-rata | `O(1)` pengusiran LRU | Urutan kebaruan (recency) |
+| `Trie<V>` | `O(\|key\|)` byte | `O(\|key\|)` byte | `O(\|key\|)` byte | — | Penelusuran prefiks |
+| `UnionFindInt` / `UnionFind<T>` | `O(α(n))`* (`find`), `O(log n)` (`representative`) | `O(1)` | — | — | — |
+| `AliasSampler` | `O(1)` per penarikan berbobot | `O(n)` pembangunan (`from_weights`) | — | — | — |
 
-- **[base](/id/docs/stdlib/base)** — protokol `Iterator` dan adaptornya.
-- **[text](/id/docs/stdlib/text)** — `Text` ("koleksi skalar Unicode" secara semantik).
-- **[math](/id/docs/stdlib/math)** — vektor bit lebar tetap (`core.math.bitvec.BitVec`) dan koleksi matematika.
-- **[sync](/id/docs/stdlib/sync)** — pembungkus penguncian (`Mutex<List<T>>`, dll.).
-- **[Bahasa → pola](/id/docs/language/patterns)** — pola slice, rekaman, dan sisa atas tipe-tipe ini.
+*\* Kompleksitas teramortisasi di seluruh pengubahan ukuran atau langkah kompresi jalur.*
 
 ---
 
@@ -1388,7 +1446,7 @@ let upper_bound = cms.estimate(b"user:alice");   // dapat melapor berlebih tetap
 ```
 
 Cormode & Muthukrishnan 2005. Lebar w = ⌈e / ε⌉, kedalaman d =
-⌈ln(1/δ)⌉. Sel u32 jenuh — tidak ada wraparound bahkan pada item
+⌈ln(1/δ)⌉. Sel `UInt32` jenuh — tidak ada wraparound bahkan pada item
 populer di atas 4 miliar pengamatan.
 
 ### `Reservoir<T>` {#reservoir}
@@ -1436,14 +1494,53 @@ let replicas: List<Text> = ring.nodes_for_key(b"key", 3);
 ```
 
 Derivasi posisi yang kompatibel dengan Ketama — posisi simpul virtual
-adalah `sha256(node_name + "-" + decimal(vnode_idx))[..8]` sebagai LE
-u64. Kompatibel secara wire dengan Ketama memcached, ring_hash Redis,
+adalah `sha256(node_name + "-" + decimal(vnode_idx))[..8]` sebagai `UInt64`
+little-endian. Kompatibel secara wire dengan Ketama memcached, ring_hash Redis,
 dan penyeimbang beban `ring_hash` Envoy.
 
 Menambahkan/menghapus satu simpul hanya memindahkan `key_count / node_count`
 entri (properti consistent-hashing). `nodes_for_key(key, N)`
 mengembalikan N simpul berbeda dalam urutan preferensi — primer terlebih dahulu,
 lalu replika.
+
+---
+
+## `AliasSampler` — pengambilan sampel berbobot O(1) (`core.collections.alias_sampler`) {#aliassampler-o-1-weighted-sampling-core-collections-aliassampler}
+
+Metode alias Walker (dibangun melalui algoritma dua-antrean `O(n)` Vose) menarik indeks diskret dari bobot non-negatif berhingga sebarang dalam waktu `O(1)` per penarikan menggunakan entropi CSPRNG (`random_u64` dengan *rejection sampling* untuk menghilangkan bias modulo). Mount secara eksplisit dari `core.collections.alias_sampler` (tidak diekspor ulang di `core.collections`).
+
+```verum
+public type AliasError is
+    | EmptyWeights
+    | NonFiniteWeight(Int)
+    | NegativeWeight(Int);
+
+public type AliasSampler is { /* tabel probabilitas + alias */ };
+
+implement AliasSampler {
+    public fn from_weights(weights: &[Float]) -> Result<AliasSampler, AliasError>;
+    public fn sample(&self) -> Int;                           // indeks dalam 0..self.len()
+    public fn sample_from<T: Clone>(&self, items: &[T]) -> T; // klon dari item yang disampel
+    public fn len(&self) -> Int;
+}
+```
+
+`AliasError` mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq`. Bobot boleh tidak ternormalisasi; bobot nol tidak akan pernah terpilih, sementara slice kosong atau vektor bobot nol semua mengembalikan `AliasError.EmptyWeights`.
+
+```verum
+mount core.collections.alias_sampler.{AliasSampler, AliasError};
+
+fn pick_backend() -> Result<Text, AliasError> {
+    let weights: [Float; 3] = [1.0, 3.0, 6.0];
+    let sampler = AliasSampler.from_weights(&weights[..])?;
+    let backends: [Text; 3] = ["canary".clone(), "eu-west".clone(), "us-east".clone()];
+    Result.Ok(sampler.sample_from(&backends[..]))
+}
+```
+
+:::note{title="Status kesesuaian saat ini"}
+`core.collections.alias_sampler` berstatus **regression-only** dalam inventaris kesesuaian: varian `AliasError` telah tercakup sementara konstruksi `AliasSampler` masih tertahan oleh keterbatasan resolusi lintas modul yang dicatat pada [Arsitektur koleksi](#collection-architecture).
+:::
 
 ---
 
@@ -1589,3 +1686,13 @@ pemanggilan yang melintasi batas modul diselesaikan berdasarkan ID numerik di da
 modul penghasil, sehingga isi pustaka standar yang dijangkau secara transitif — yang modul
 induknya tidak pernah di-mount secara langsung oleh program — dapat mendarat pada fungsi
 yang tidak terkait. Keempatnya berbagi keterbatasan resolusi pemanggilan lintas modul tersebut.
+
+---
+
+## Lihat juga {#see-also}
+
+- **[base](/id/docs/stdlib/base)** — protokol `Iterator` dan adaptornya.
+- **[text](/id/docs/stdlib/text)** — `Text` ("koleksi skalar Unicode" secara semantik).
+- **[math](/id/docs/stdlib/math)** — vektor bit lebar tetap (`core.math.bitvec.BitVec`) dan koleksi matematika.
+- **[sync](/id/docs/stdlib/sync)** — pembungkus penguncian (`Mutex<List<T>>`, dll.).
+- **[Bahasa → pola](/id/docs/language/patterns)** — pola slice, rekaman, dan sisa atas tipe-tipe ini.

@@ -1,46 +1,37 @@
 ---
 sidebar_position: 10
 title: "Tekanan balik & pelepasan beban"
-description: "Tekanan balik tiga lapis (poll_ready / kanal terbatas / kontrol aliran). ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, AdaptiveConcurrencyLayer (Vegas), CoDelLayer (admisi waktu tinggal), WFQ sadar-penyewa."
+description: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, AdaptiveConcurrencyLayer (Vegas), CoDelLayer (admisi waktu tinggal), dan WfqLayer yang adil bagi penyewa."
+status: unverified
+status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer, dan AdaptiveConcurrencyLayer diimplementasikan dalam core.net.weft.{backpressure, adaptive}; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "ed5dcd6d83f60e56"
+canonicalSha256: "f0d88d91b712ee5f"
 slug: "/id/docs/stdlib/net/weft/backpressure"
 ---
 
-# `core.net.weft.backpressure` {#core-net-weft-backpressure}
+# `core.net.weft.backpressure` & `core.net.weft.adaptive` {#core-net-weft-backpressure-core-net-weft-adaptive}
 
-Tiga lapisan tekanan balik, tidak satu pun dapat disembunyikan, setiap lapisan
-bertipe dan eksplisit.
+Weft menegakkan tekanan balik yang eksplisit dan bertipe di tiga sumbu:
 
-Sumber:
+| Sumbu | Lapisan | Mekanisme |
+| --- | --- | --- |
+| 1. Middleware admisi | `core.net.weft.{backpressure, adaptive}` | `WeftError.Overloaded` gagal-cepat (HTTP 503) melalui semafor, bucket token CAS, batas Vegas, gerbang tinggal CoDel, atau WFQ penyewa |
+| 2. Kesiapan layanan & antrean terbatas | `core.net.weft.service`, `core.async` | `Service.poll_ready` / `Permit` affine dan kanal terbatas |
+| 3. Kontrol aliran transpor | `core.net.{tcp, http2, quic}` | Jendela terima TCP, `WINDOW_UPDATE` HTTP/2, kredit stream/koneksi QUIC |
 
-- `core/net/weft/backpressure.vr` — lapisan batas tetap dan
-  admisi waktu tinggal CoDel.
-- `core/net/weft/adaptive.vr` — konkurensi adaptif
-  Vegas.
+Semua lapisan di `core.net.weft.backpressure` dan `core.net.weft.adaptive`
+mengimplementasikan `Layer<H>` untuk `H: Handler` (dengan
+`H.Error: From<WeftError>`). Penolakan muncul sebagai `WeftError.Overloaded`,
+yang membawa `WeftErrorCategory.ErrTransient` dan dirender sebagai HTTP
+`503 Service Unavailable`.
 
-## Model tiga sumbu {#three-axis-model}
+## `ConcurrencyLimitLayer` {#concurrencylimitlayer}
 
-| Sumbu | Tempat | Mekanisme |
-|---|---|---|
-| 1. `Service.poll_ready` | Tingkat protokol layanan | Mengembalikan `Pending` (kapasitas) atau `Err(Overloaded)` (penolakan). |
-| 2. Kanal nursery terbatas | Komunikasi antar-tugas | Produsen memblokir ketika antrean hilir penuh. |
-| 3. Kontrol aliran transport | Tingkat kawat | HTTP/2 `WINDOW_UPDATE`, kredit aliran HTTP/3, jendela terima TCP. |
-
-Antrean tersembunyi (`mpsc` tak terbatas, spawn-and-forget yang rakus)
-**mustahil** diperkenalkan secara konstruksi — kanal terbatas Verum
-adalah bawaan dan varian tak terbatas tidak ada dalam
-pustaka standar publik.
-
-## Lapisan 1: `ConcurrencyLimitLayer` {#layer-1-concurrencylimitlayer}
-
-Membatasi permintaan yang tersedia pada bilangan bulat tetap.
+Menegakkan batas keras atas pemanggilan `handle` yang berjalan bersamaan
+menggunakan `core.sync.Semaphore`:
 
 ```verum
-// Semafor langsung, bukan batas tersimpan: lapisan memegang izin,
-// sehingga hitungan yang sedang berjalan adalah milik semafor, tanpa
-// perlu disinkronkan di sampingnya.
 public type ConcurrencyLimitLayer is { permits: Shared<Semaphore> };
 
 implement ConcurrencyLimitLayer {
@@ -48,48 +39,35 @@ implement ConcurrencyLimitLayer {
 }
 ```
 
-Perilaku:
+`ConcurrencyLimitHandler.handle` memanggil `permits.try_acquire_guard()`
+non-pemblokiran. Ketika izin habis, ia gagal cepat dengan
+`WeftError.Overloaded` alih-alih mengantre tanpa batas. Penjaga semafor
+dilepaskan secara otomatis saat penangan dalam selesai.
 
-- Melacak jumlah yang tersedia saat ini.
-- `poll_ready` mengembalikan `Pending` ketika mencapai batas.
-- `call` menaikkan sebelum mengirim dan menurunkan sesudahnya.
+## `RateLimitLayer` {#ratelimitlayer}
 
-Kasus penggunaan: melindungi layanan hilir yang memiliki batas konkurensi
-yang diketahui (misalnya basis data dengan pool koneksi kecil).
-
-## Lapisan 1: `RateLimitLayer` {#layer-1-ratelimitlayer}
-
-Pembatas laju ember token (token-bucket).
+Pembatas laju bucket-token atomik bebas-kunci yang dibagikan di seluruh
+permintaan konkuren:
 
 ```verum
-// Tidak ada `RateConfig`. Kedua angka merupakan argumen konstruktor
-// dan yang disimpan lapisan adalah ember yang sedang berjalan.
 public type RateLimitLayer is { state: Shared<TokenBucket> };
 
 implement RateLimitLayer {
     public fn new(rate_per_sec: Int, burst: Int) -> RateLimitLayer;
+    public fn try_consume(&self) -> Bool;
 }
 ```
 
-Perilaku:
+- Menyimpan cadangan sub-token (`tokens * 1000`) dan mengisi ulang melalui perulangan CAS menggunakan `MemoryOrdering.AcqRel` / `Acquire` sehingga penarikan konkuren tidak pernah hilang saat pengisian ulang.
+- Ketika `try_consume()` mengembalikan `false`, `RateLimitHandler` gagal cepat dengan `WeftError.Overloaded`.
+- Utamakan `RateLimitLayer` daripada `core.net.proxy.rate_limit.TokenBucket` (yang berpemilik-tunggal `&mut self`) kapan pun pembatas dibagikan di seluruh tugas penangan.
 
-- Mengisi ulang token pada `rps` per detik.
-- Membatasi ember pada `burst`.
-- `poll_ready` mengembalikan `Pending` hingga token tersedia.
-- `call` mengonsumsi satu token.
+## `LoadShedLayer` {#loadshedlayer}
 
-Semantik `Pending` berarti klien (atau lapisan hulu) yang sadar tekanan balik
-melihat batas tersebut sebagai antrean, bukan penolakan. Untuk menolak
-sebagai gantinya, bungkus layanan dalam dengan `LoadShedLayer`.
-
-## Lapisan 1: `LoadShedLayer` {#layer-1-loadshedlayer}
-
-Mengonversi `Pending` dari dalam menjadi `Err(Overloaded)` seketika.
+Membubuhkan header respons `retry-after` (dalam detik) pada respons HTTP `503`
+yang dipancarkan oleh penangan hilir:
 
 ```verum
-// Tidak generik, dan tidak membungkus layanan dalam — ini adalah nilai
-// kebijakan polos yang dikonsultasikan tumpukan, membawa Retry-After yang
-// akan diiklankan saat melepas beban.
 public type LoadShedLayer is { retry_after_seconds: Int };
 
 implement LoadShedLayer {
@@ -98,47 +76,32 @@ implement LoadShedLayer {
 }
 ```
 
-`poll_ready == Pending` dari layanan dalam diterjemahkan menjadi
-`call(req) -> Err(Overloaded)` seketika. Respons kerangka kerja adalah
-503 Service Unavailable, dengan `retry_after_seconds` sebagai tajuk
-`Retry-After`.
+## `AdaptiveConcurrencyLayer` (Vegas) {#adaptiveconcurrencylayer-vegas}
 
-Kasus penggunaan: server tepi yang lebih memilih gagal-cepat daripada pengantrean tak terbatas.
-Klien mencoba ulang setelah penundaan yang disarankan, membebaskan server
-dari menahan kedalaman antrean.
-
-## Lapisan 1: `AdaptiveConcurrencyLayer` (Vegas) {#layer-1-adaptiveconcurrencylayer-vegas}
-
-Algoritma batas konkurensi Netflix (Vegas), diporting.
+Batas konkurensi yang menyetel sendiri di `core.net.weft.adaptive` berdasarkan
+algoritma kemacetan TCP Vegas:
 
 ```verum
-public type AdaptiveConcurrencyLayer is { /* buram */ };
+public type AdaptiveConcurrencyLayer is { /* opak */ };
 
 implement AdaptiveConcurrencyLayer {
-    public fn vegas() -> AdaptiveConcurrencyLayer;
+    public fn vegas(initial: Int, min_limit: Int, max_limit: Int) -> AdaptiveConcurrencyLayer;
+    public fn default() -> AdaptiveConcurrencyLayer;
+    public fn current_limit(&self) -> Int;
+    public fn current_inflight(&self) -> Int;
 }
 ```
 
-Perilaku:
+Melacak RTT minimum teramati terhadap RTT saat ini: ketika latensi naik
+(menandakan pengantrean hilir), ia menyempitkan batas konkurensi menuju
+`min_limit`; ketika latensi tetap dekat minimum, ia melebarkannya menuju
+`max_limit`.
 
-- Secara terus-menerus mengukur RTT minimum (`alpha`) dan RTT saat ini.
-- Jika RTT saat ini meningkat relatif terhadap alpha — menandakan penumpukan
-  antrean di hilir — mempersempit batas konkurensi.
-- Jika RTT saat ini sama dengan atau di bawah alpha — kapasitas bukan
-  hambatan — memperlebar batas.
-- Batas menskalakan naik hingga batas atas, turun hingga batas bawah, dengan langkah teredam.
+## `CoDelLayer` — admisi waktu tinggal (RFC 8289) {#codellayer-sojourn-time-admission-rfc-8289}
 
-Penyetelan mandiri: tidak ada `max` manual untuk disetel. Pasangkan dengan `LoadShedLayer` untuk
-kasus penggunaan tepi di mana penolakan lebih disukai daripada pengantrean saat
-kelebihan beban.
-
-## Lapisan 1: `CoDelLayer` — admisi waktu tinggal {#layer-1-codellayer-sojourn-time-admission}
-
-FQ-CoDel lapisan aplikasi.
+Kontrol admisi Controlled Delay lapisan-aplikasi:
 
 ```verum
-// Tidak ada `CoDelConfig` dan tidak ada batas bawah `min_concurrency`. Kedua
-// parameter penyetelan duduk pada lapisan di samping status yang berjalan.
 public type CoDelLayer is {
     target_ms:   Int,
     interval_ms: Int,
@@ -148,107 +111,76 @@ public type CoDelLayer is {
 implement CoDelLayer {
     public fn new() -> CoDelLayer;      // target 5 ms, interval 100 ms
     public fn with_target_interval(target_ms: Int, interval_ms: Int) -> CoDelLayer;
+    public fn should_drop(&self, sojourn_ms: Int) -> Bool;
 }
 ```
 
-Perilaku:
+- `CoDelHandler` membaca `x-weft-submitted-at` (dibubuhkan oleh `core.net.weft.connection.serve_http1`) untuk menghitung waktu tinggal dalam milidetik.
+- Melacak waktu tinggal minimum yang diamati pada setiap jendela geser `interval_ms`. Ketika minimum jendela melampaui `target_ms`, CoDel masuk ke mode pembuangan (dropping) dan menolak permintaan dengan `WeftError.Overloaded` pada selang kendali sub-linear `interval_ms / sqrt(drop_count)` hingga minimum jendela kembali ke atau di bawah `target_ms`.
 
-- Membaca tajuk `x-weft-submitted-at` yang dicap oleh listener
-  untuk menghitung waktu tinggal per permintaan.
-- Melacak waktu tinggal p95.
-- Jika p95 melebihi `target_ms` selama `interval_ms` detik berturut-turut,
-  mempersempit batas konkurensi dalam sebesar 25 %.
-- Jika p95 tetap di bawah selama `interval_ms`, memperlebar sebesar 25 %, hingga
-  batas atas apa pun yang diizinkan lapisan dalam.
+## `WfqLayer` — deficit round-robin yang adil bagi penyewa {#wfqlayer-tenant-fair-deficit-round-robin}
 
-Kasus penggunaan: melindungi aplikasi dari bufferbloat pada
-lapisan aplikasi, independen dari manajemen antrean tingkat kernel.
+`WfqLayer` menyediakan admisi deficit-round-robin O(1) lintas penyewa:
 
-## Admisi berbobot penyewa {#tenant-weighted-admission}
+- `WfqLayer.new()` menggunakan kuanta bawaan `1000` µs; `WfqLayer.with_quantum_us(quantum)` mengonfigurasi kuanta positif.
+- `register_tenant(name, weight)` menambahkan atau memperbarui bobot positif penyewa sambil mempertahankan saldo defisit terakumulasinya.
+- `admit(tenant, cost_us)` mengkreditkan `quantum_us * weight` dan menerima permintaan jika saldo mencukupi `cost_us` positif, memotong `cost_us` dalam satu pembaruan CAS atomik. Biaya non-positif ditolak.
+- `WfqHandler` membaca `x-weft-tenant` (bawaan ke `_default`; penyewa tak terdaftar dengan biaya positif lolos bila tidak ada slot `_default` terdaftar) dan `x-weft-cost-us` (bawaan ke `quantum_us`), mengembalikan `WeftError.Overloaded` saat ditolak.
 
-`WfqLayer.with_quantum_us(quantum)` membuat pengendali admisi. Kuantum
-bawaan dari `WfqLayer.new()` adalah 1.000 mikrodetik. Daftarkan bobot
-positif dengan `register_tenant(name, weight)`. Memperbarui bobot
-mempertahankan kredit terakumulasi milik penyewa.
+## Contoh komposisi {#composition-example}
 
-Setiap pemanggilan `admit(tenant, cost_us)` menambahkan `quantum × weight` ke kredit
-penyewa tersebut. Jika saldo mencukupi biaya positif, pengendali mengurangi
-biaya tersebut dan menerima permintaan. Jika tidak, saldo kredit disimpan untuk
-percobaan berikutnya. Biaya nonpositif ditolak. Penyewa tidak terdaftar berbagi
-saldo `_default` ketika nilai bawaan telah didaftarkan. Tanpa nilai bawaan,
-permintaan untuk penyewa tidak terdaftar dengan biaya positif diterima.
+Teruskan setiap lapisan **berdasarkan referensi** (`&layer`) ke
+`ServiceBuilder.layer`:
 
-Handler membaca `x-weft-tenant` dan `x-weft-cost-us`. Penyewa yang hilang
-memilih `_default`. Biaya yang hilang atau tidak dapat diurai memilih kuantum
-yang dikonfigurasi. Penolakan mengembalikan `WeftError.Overloaded` kepada pemanggil.
+```verum
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.backpressure.{WfqLayer, CoDelLayer, LoadShedLayer};
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+mount core.net.weft.handler.{Handler};
+mount core.net.weft.error.{WeftError};
 
-## `select biased` untuk loop peristiwa handler {#select-biased-for-handler-event-loop}
+fn wrap_edge<H: Handler<Error = WeftError>>(handler: H) {
+    let wfq = WfqLayer.new();
+    wfq.register_tenant("gold", 4);
+    wfq.register_tenant("_default", 1);
 
-Bagi penulis handler yang menulis loop peristiwa koneksi:
+    let codel = CoDelLayer.new();
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 256);
+    let shed = LoadShedLayer.with_retry_after(2);
+
+    // Urutan eksekusi masuk: shed -> vegas -> codel -> wfq -> handler.
+    let _svc = ServiceBuilder.new(handler)
+        .layer(&wfq)
+        .layer(&codel)
+        .layer(&vegas)
+        .layer(&shed)
+        .build();
+}
+```
+
+## `select biased` dalam perulangan penangan kustom {#select-biased-in-custom-handler-loops}
+
+Saat menulis perulangan kejadian berprioritas kustom, `select biased` melakukan
+polling lengan dalam urutan deklarasi (`select` biasa mengacak lengan yang siap
+demi keadilan):
 
 ```verum
 select biased {
     _ = shutdown_signal.await => return drain_and_stop(),
     req = high_priority_queue.recv().await => handle_critical(req).await,
     req = normal_queue.recv().await => handle(req).await,
-    req = low_priority_queue.recv().await => {
-        if admission_limit.try_acquire() {
-            handle(req).await
-        } else {
-            respond(503, "Retry-After: 5")
-        }
-    },
-    _ = timeout(100.millis()).await => continue,
+    _ = sleep_ms(100).await => continue,
 }
 ```
 
-`select biased` memeriksa cabang sesuai urutan deklarasi; tanpa `biased`
-runtime mengacak urutan cabang untuk mencegah kelaparan (starvation). Gunakan `biased`
-untuk prioritisasi eksplisit, `select` biasa untuk keadilan.
+## Keterbatasan yang diketahui {#known-limitations}
 
-## Urutan komposisi {#composition-order}
+- Pelepasan beban sadar-prioritas melalui header permintaan belum diimplementasikan di `LoadShedLayer` (semua permintaan diperlakukan seragam).
+- Preemption SLA lintas-penyewa tidak diimplementasikan di `WfqLayer`.
 
-Tumpukan tekanan balik server tepi yang umum:
-
-```verum
-let svc = ServiceBuilder.new(handler)
-    .layer(WfqLayer.new())                       // atau .with_quantum_us(n)
-    .layer(CoDelLayer.new())                     // target 5 ms, interval 100 ms
-    .layer(AdaptiveConcurrencyLayer.vegas(16, 4, 256))   // awal/min/maks
-    .layer(LoadShedLayer.default())              // mengonversi Pending ke Err
-    .build();
-```
-
-Dari luar ke dalam:
-
-1. WFQ menjadwalkan antar-penyewa — gerbang keadilan.
-2. CoDel mempersempit konkurensi dalam di bawah bufferbloat — gerbang kesehatan.
-3. Vegas mengadaptasi batas konkurensi — gerbang kapasitas.
-4. LoadShed mengonversi `Pending` yang tersisa menjadi 503 — gerbang gagal-cepat.
-
-## Kebijakan pelepasan beban {#load-shedding-policy}
-
-Ketika `poll_ready() == Err(Overloaded)`, kerangka kerja merespons:
-
-- HTTP/1.1 / HTTP/2 / HTTP/3: `503 Service Unavailable` dengan tajuk
-  `Retry-After` (detik).
-- WebSocket: bingkai `Close` dengan kode 1013 (Try Again Later).
-- Connect / gRPC: status `RESOURCE_EXHAUSTED` ditambah petunjuk coba ulang
-  yang setara.
-
-Nilai retry-after diambil dari petunjuk lapisan yang gagal, atau
-kembali ke konstanta khusus lapisan.
-
-## Status {#status}
-
-- **Implementasi**: ConcurrencyLimit, RateLimit, LoadShed, Vegas
-  adaptif, CoDel, WFQ sudah diimplementasikan; prioritisasi SLA lintas penyewa
-  belum diimplementasikan.
-- **Kesesuaian**: pengujian `backpressure_basic`, `adaptive_basic`,
-  `codel_wfq_admission`, `slow_loris_pool_exhaustion` lulus.
-
-## Dokumentasi terkait {#related-documentation}
+## Lihat juga {#see-also}
 
 - [Service / Layer / ServiceBuilder](./service)
 - [Connection — alur HTTP/1.1](./connection)
 - [Model galat](./error)
+- [`core.net.proxy`](/id/docs/stdlib/proxy) — pembatas laju mandiri, pemutus sirkuit, dan anggaran percobaan ulang.

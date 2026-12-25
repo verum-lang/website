@@ -13,7 +13,7 @@ status_defects:
     summary: "Kompilasi asli dapat menolak pemanggilan melalui penginisialisasi generik. Pembungkus yang meneruskan referensi ke rekaman tersimpan dapat gagal ketika pemanggilnya membaca suatu bidang."
 locale: "id"
 canonicalId: "stdlib/sync"
-canonicalSha256: "b7791d19f15a9bd1"
+canonicalSha256: "a9750d3da3f9521e"
 slug: "/id/docs/stdlib/sync"
 ---
 
@@ -22,17 +22,26 @@ slug: "/id/docs/stdlib/sync"
 Operasi atomik, tipe penguncian, variabel kondisi, penghalang (barrier),
 dan protokol penanda `Send`/`Sync`.
 
-| Berkas | Isi |
-|---|---|
-| `atomic.vr` | `AtomicInt`, `AtomicU8`..`AtomicU64`, `AtomicBool`, `AtomicPtr<T>`, `MemoryOrdering` (Relaxed/Acquire/Release/AcqRel/SeqCst), alias `AtomicOrdering`, `fence(order)`, `SpinLock`, `FutexLock` |
-| `mutex.vr` | `Mutex<T>`, `MutexGuard<T>`, `LockResult<T>`, `TryLockResult<T>`, `PoisonError<T>`, `TryLockError<T>` |
-| `rwlock.vr` | `RwLock<T>`, `RwLockReadGuard<T>`, `RwLockWriteGuard<T>` |
-| `once.vr` | `Once`, `OnceState` (New/InProgress/Done/Poisoned), `OnceLock<T>` |
-| `semaphore.vr` | `Semaphore`, `SemaphoreGuard` |
-| `condvar.vr` | `Condvar`, `WaitTimeoutResult`, `CondvarNotifyGuard`, `producer_consumer_pair<T>` |
-| `barrier.vr` | `Barrier`, `BarrierWaitResult`, `Phaser`, `CountDownLatch` |
-| `waitgroup.vr` | `WaitGroup` |
-| `mod.vr` | Ekspor ulang tingkat atas + implementasi protokol penanda `Send`/`Sync` + `prelude` |
+### Pelapisan ring dan jalur mount {#ring-layering-and-mount-paths}
+
+`core.sync` membentang di dua ring pustaka standar karena primitif atomik berada di batas perangkat keras/syscall sementara wadah penguncian berada di lapisan data:
+
+| Lapisan | Modul | Ring | Diekspor ulang oleh `core.sync`? |
+|---|---|---|---|
+| **Atomik & kunci tingkat rendah** | `core.sync.atomic` | **Ring 1 (`platform`, kohesif)** | `AtomicInt`, `AtomicU8`..`AtomicU64`, `AtomicBool`, `AtomicPtr`, `MemoryOrdering`, `AtomicOrdering`, `fence` diekspor ulang; mount `SpinLock` dan `FutexLock` secara eksplisit dari `core.sync.atomic`. |
+| **Primitif tingkat lebih tinggi** | `core.sync` (`mutex`, `rwlock`, `once`, `semaphore`, `condvar`, `barrier`, `waitgroup`) | **Ring 2 (`data`)** | Tipe inti diekspor ulang oleh `core.sync`; mount `OnceLock` secara eksplisit dari `core.sync.once`, serta `LockResult`, `TryLockResult`, `PoisonError`, `TryLockError` dari `core.sync.mutex`. |
+
+| Berkas | Ring | Isi |
+|---|---|---|
+| `atomic.vr` | Ring 1 | `AtomicInt`, `AtomicU8`..`AtomicU64`, `AtomicBool`, `AtomicPtr<T>`, `MemoryOrdering` (`Relaxed`/`Acquire`/`Release`/`AcqRel`/`SeqCst`), alias `AtomicOrdering`, `fence(order)`, `SpinLock`, `FutexLock` |
+| `mutex.vr` | Ring 2 | `Mutex<T>`, `MutexGuard<T>`, `LockResult<T>`, `TryLockResult<T>`, `PoisonError<T>`, `TryLockError<T>` |
+| `rwlock.vr` | Ring 2 | `RwLock<T>`, `RwLockReadGuard<T>`, `RwLockWriteGuard<T>` |
+| `once.vr` | Ring 2 | `Once`, `OnceState` (`New`/`InProgress`/`Done`/`Poisoned`), `OnceLock<T>` |
+| `semaphore.vr` | Ring 2 | `Semaphore`, `SemaphoreGuard` |
+| `condvar.vr` | Ring 2 | `Condvar`, `WaitTimeoutResult`, `CondvarNotifyGuard`, `producer_consumer_pair<T>` |
+| `barrier.vr` | Ring 2 | `Barrier`, `BarrierWaitResult`, `Phaser`, `CountDownLatch` |
+| `waitgroup.vr` | Ring 2 | `WaitGroup` |
+| `mod.vr` | Ring 2 | Ekspor ulang tingkat atas + implementasi protokol penanda `Send`/`Sync` + `prelude` |
 
 Semua kunci dalam modul ini **didukung oleh futex**: persaingan memarkirkan utas
 (atau tugas pada runtime asinkron) alih-alih melakukan busy-spinning.
@@ -51,7 +60,7 @@ bukanlah jaminan kesetaraan asli. Nama status mengikuti
 
 | Modul | Status | Rangkaian kesesuaian |
 |---|---|---|
-| `atomic.vr`    | **stable** | [core-tests/sync/atomic](https://github.com/verum-lang/verum/tree/main/core-tests/sync/atomic) — keterpisahan varian `MemoryOrdering`, injektivitas token kanonik `name()`, dan hukum `Eq`; bolak-balik load/store/fetch_add `AtomicInt`/`AtomicBool` utas-tunggal. Persaingan atomik langsung dicakup di `vcs/specs/L2-standard/sync/atomic/`. |
+| `atomic.vr`    | **stable** | [core-tests/sync/atomic](https://github.com/verum-lang/verum/tree/main/core-tests/sync/atomic) — keterpisahan varian `MemoryOrdering`, injektivitas token kanonik `name()`, dan hukum `Eq`; bolak-balik load/store/fetch_add `AtomicInt`/`AtomicBool` utas-tunggal. Persaingan atomik langsung dicakup dalam rangkaian kesesuaian tingkat bahasa. |
 | `mutex.vr` | **partial** | [core-tests/sync/mutex](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex) — konstruksi dan pemeriksaan keadaan-racun tidak membuktikan masa hidup penjaga. Lihat keterbatasan backend di bawah ini. |
 | `rwlock.vr` | **partial** | [core-tests/sync/rwlock](https://github.com/verum-lang/verum/tree/main/core-tests/sync/rwlock) — sumbernya mendefinisikan preferensi penulis, pemulihan racun, dan antrean tunggu terpisah; serah terima penjaga konkuren masih memerlukan validasi runtime ujung-ke-ujung. |
 | `semaphore.vr` | **stable** | [core-tests/sync/semaphore](https://github.com/verum-lang/verum/tree/main/core-tests/sync/semaphore) — siklus berurutan `try_acquire`/`release`/`try_acquire_many`/`release_many`, pembaruan kapasitas dan ketersediaan `add_permits`, `forget_permit`, dan kesetaraan `binary()` dengan `new(1)`. Persaingan langsung ada di spesifikasi L2. |
@@ -95,12 +104,12 @@ a.load(order) -> V
 a.store(value, order)
 a.swap(value, order) -> V
 a.compare_exchange(current, new, success_order, failure_order) -> Result<V, V>
+a.compare_exchange_weak(current, new, success_order, failure_order) -> Result<V, V>
 a.fetch_add(delta, order) -> V
 a.fetch_sub(delta, order) -> V
-a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // bitwise
-a.fetch_max(value, order) / fetch_min                   // monotonik
+a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // bitwise (fetch_xor pada AtomicU8)
+a.fetch_max(value, order) / fetch_min                   // monotonik (AtomicInt)
 a.get_mut() -> &mut V                                   // akses unik
-a.into_inner() -> V                                     // mengonsumsi
 ```
 
 Pada `AtomicU16`, `swap`, `fetch_add`, `fetch_sub`, `fetch_and`, dan
@@ -119,10 +128,15 @@ secara bersih sebelum akses memori.
 ### Penghalang memori {#memory-fence}
 
 ```verum
-fence(order)              // penghalang mandiri (mfence/lfence/sfence di x86_64;
-                          // varian dmb di aarch64)
-compiler_fence(order)     // hanya mencegah pengurutan ulang oleh kompilator
+mount core.sync.fence;
+mount core.intrinsics.{compiler_fence, MemoryOrder};
+
+fence(MemoryOrdering.SeqCst);          // penghalang perangkat keras mandiri (mfence/lfence/sfence di x86_64;
+                                       // varian dmb di aarch64)
+compiler_fence(MemoryOrder.SeqCst);    // hanya mencegah pengurutan ulang oleh kompilator (di-mount dari core.intrinsics)
 ```
+
+`core.sync` mengekspor ulang `fence(order: MemoryOrdering)` dari `core.sync.atomic`, sedangkan `compiler_fence(order: MemoryOrder)` tidak diekspor ulang oleh `core.sync` dan harus di-mount secara eksplisit dari `core.intrinsics` (atau `core.intrinsics.atomic`).
 
 ### Panduan pengurutan {#ordering-guide}
 
@@ -192,8 +206,8 @@ yang dimaksudkan berikut sebagai jaminan sinkronisasi yang terverifikasi.
 Tidak seperti Rust, Verum TIDAK meracuni secara otomatis pada saat panik-ketika-penjaga-di-drop —
 bahasa ini belum mengekspos predikat "sedang unwinding". Pemanggil
 yang mendeteksi keadaan tidak konsisten saat memegang penjaga HARUS memanggil
-`mutex.poison()` secara eksplisit sebelum membangkitkan kesalahan. Didokumentasikan di
-`core/sync/mutex.vr:91-104`; disematkan dalam [rangkaian regresi](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex/regression_test.vr).
+`mutex.poison()` secara eksplisit sebelum membangkitkan kesalahan. Lihat
+`core/sync/mutex.vr` dan [rangkaian regresi](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex/regression_test.vr).
 
 ---
 
@@ -277,7 +291,7 @@ sem.forget_permit()                      // menyusutkan kapasitas secara permane
 muatan `Acquire` pada `release()` / `release_many()` / `add_permits()`. Dengan
 `Relaxed`, pelepas konkuren dapat membaca `waiters == 0` sebelum
 penambahan penunggu terlihat dan melewatkan `futex_wake`. Lihat
-`core/sync/semaphore.vr:78-87`.
+`core/sync/semaphore.vr`.
 
 ---
 
@@ -296,7 +310,7 @@ cv.waiter_count() -> Int
 
 Penunggu mengambil cuplikan urutan 32-bit sambil memegang mutex, melepaskan penjaga, dan memarkir jika urutan tersebut masih cocok. Setiap notifikasi menaikkan urutan sebelum membangunkan penunggu. Hal ini juga mencakup produsen yang melepaskan mutex predikat sebelum memberi notifikasi. `wait_while` memeriksa predikat di bawah mutex yang diperoleh kembali setelah setiap bangun.
 
-`wait_timeout` mengembalikan penjaga yang diperoleh kembali beserta bendera batas waktu. Durasi nonpositif meminta perolehan kembali segera. Mutex yang teracuni mengembalikan `PoisonError` yang membawa penjaga dan bendera batas waktu.
+`wait_timeout` mengembalikan `LockResult<(MutexGuard<T>, Bool)>`: penjaga yang diperoleh kembali dipasangkan langsung dengan bendera batas waktu boolean (`true` saat batas waktu habis, `false` saat notifikasi atau bangun palsu). Durasi nonpositif meminta perolehan kembali segera. Mutex yang teracuni mengembalikan `PoisonError<(MutexGuard<T>, Bool)>` yang membawa penjaga sekaligus bendera batas waktu.
 
 Interpreter membandingkan urutan dan mendaftarkan penunggu di bawah satu kunci antrean. Membangunkan alamat kosong mengembalikan nol. Siaran (broadcast) hanya menjangkau utas yang terdaftar pada alamat tersebut. Callback `ThreadBuilder.spawn` yang memanggil `Mutex.lock` atau `Condvar.notify_one` dapat ditolak karena kompilator kekurangan bukti properti sinkron untuk metode yang diimpor. Pemblokiran asli juga bergantung pada pembersihan penjaga dan implementasi futex target. Pemancar futex asli menghasilkan operasi Darwin tanpa memilih OS target. [Implementasi pemarkiran interpreter](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Implementasi futex asli](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
@@ -347,7 +361,7 @@ phaser.is_terminated() -> Bool
 phaser.terminate()
 ```
 
-**Pengkodean keadaan-terkemas** (lihat `core/sync/barrier.vr:262-298`):
+**Pengkodean keadaan-terkemas** (lihat `core/sync/barrier.vr`):
 
 ```
 Bit 0-15:   parties (≤ 0xFFFF)
@@ -416,11 +430,14 @@ dan `time_duration_add`.
 
 ## `Send` dan `Sync` {#send-and-sync}
 
-Protokol penanda yang diimpor dari `core.base.protocols`. Diturunkan secara otomatis untuk
-primitif, `Heap<T>`, `Shared<T>`, `List<T>`, `Map<K,V>`, `Set<T>`,
-`Channel<T>`, `Mutex<T>`, `Maybe<T>`, `Result<T,E>`, `AtomicInt`,
-`AtomicBool` di bawah batasan `T: Send` / `T: Send + Sync` yang
-sesuai.
+Protokol penanda yang diimpor dari `core.base.protocols` dan diekspor ulang oleh
+`core.sync`. `core/sync/mod.vr` menyediakan implementasi untuk primitif,
+`Text`, `Heap<T>`, `Shared<T>`, `List<T>`, `Map<K, V>`, `Set<T>`,
+`Mutex<T>`, `Maybe<T>`, `Result<T, E>`, `AtomicInt`, dan `AtomicBool`
+di bawah batasan `T: Send` / `T: Send + Sync` yang sesuai.
+Kanal pengiriman pesan asinkron berada di
+[`core.async.channel`](/id/docs/stdlib/async#channels) (`Sender<T>` dan
+`Receiver<T>`), bukan di `core.sync`.
 
 ```verum
 type Send is protocol {};      // nilai dapat dipindahkan antar-utas
@@ -431,14 +448,13 @@ type Sync is protocol {};      // &T dapat dibagikan antar-utas
 
 | Tipe | `Send` ketika | `Sync` ketika |
 |---|---|---|
-| primitif (Int / Float / Bool / Byte / Char / Text) | selalu | selalu |
+| primitif (`Int` / `Float` / `Bool` / `Byte` / `Char` / `Text`) | selalu | selalu |
 | `Heap<T>` | `T: Send` | `T: Send + Sync` |
 | `Shared<T>` | `T: Send + Sync` | `T: Send + Sync` |
 | `List<T>` / `Set<T>` | `T: Send` | `T: Send + Sync` |
-| `Map<K, V>` | `K: Send, V: Send` | `K: Send + Sync, V: Send + Sync` |
-| `Channel<T>` | `T: Send` | `T: Send` |
+| `Map<K, V>` | `K: Hash + Eq + Send, V: Send` | `K: Hash + Eq + Send + Sync, V: Send + Sync` |
 | `Mutex<T>` | `T: Send` | `T: Send` (kunci menjamin eksklusi) |
-| `Maybe<T>` / `Result<T, E>` | seluruh anggota Send | seluruh anggota Send + Sync |
+| `Maybe<T>` / `Result<T, E>` | seluruh anggota `Send` | seluruh anggota `Send + Sync` |
 | `AtomicInt` / `AtomicBool` | selalu | selalu |
 
 ### Memilih keluar {#opting-out}
@@ -465,11 +481,14 @@ public module prelude {
 }
 ```
 
-Impor baik prelude terkurasi maupun seluruh permukaan `core.sync`:
+Impor baik prelude terkurasi, modul payung penuh `core.sync`, maupun tipe khusus submodul tertentu:
 
 ```verum
-mount core.sync.prelude.*;      // tipe sync inti terkurasi & penanda Send/Sync
-mount core.sync.*;              // ekspor ulang modul penuh
+mount core.sync.prelude.*;                              // tipe sync inti terkurasi & penanda Send/Sync
+mount core.sync.*;                                      // ekspor ulang payung penuh
+mount core.sync.once.OnceLock;                          // khusus submodul (tidak ada di payung core.sync)
+mount core.sync.atomic.{SpinLock, FutexLock};           // kunci tingkat rendah khusus submodul
+mount core.sync.mutex.{LockResult, TryLockResult, PoisonError, TryLockError};
 ```
 
 ---

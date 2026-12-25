@@ -1,22 +1,32 @@
 ---
 title: "core.compress — codecs de compressão"
-description: Compressão Gzip, DEFLATE bruto, zlib, LZ4, Brotli e Zstd, decodificação limitada e seleção de codec.
+description: "Codecs Gzip, DEFLATE bruto, zlib, Brotli, Zstd (com dicionários) e LZ4 em Verum puro com decodificação limitada, proteção contra bombas de descompressão e despacho de algoritmo em tempo de execução."
 status: regression-only
 locale: "pt-br"
 canonicalId: "stdlib/compress"
-canonicalSha256: "4a47c0ada1a1a414"
+canonicalSha256: "1b97a9dd87e413c7"
 slug: "/pt-br/docs/stdlib/compress"
 ---
 
-# `core.compress` — codecs de compressão {#core-compress-compression-codecs}
+# `core.compress` — Codecs de compressão {#core-compress-compression-codecs}
 
-Gzip, DEFLATE bruto, zlib, LZ4, Brotli e Zstd fornecem codificadores e
-decodificadores limitados escritos em Verum. `Identity` copia bytes sem compressão.
+`core.compress` fornece codificadores one-shot e decodificadores limitados em
+Verum puro no **Anel 5 (domain)** cobrindo **Gzip** (RFC 1952), **DEFLATE
+bruto** (RFC 1951), **zlib** (RFC 1950), **Brotli** (RFC 7932), **Zstandard**
+(RFC 8878, incluindo dicionários brutos e treinados), **LZ4** (blocos com
+quadros e brutos) e **Identity** (repassagem sem operação).
 
-## Decodificar um membro gzip {#decode-one-gzip-member}
+Todo decodificador impõe um teto positivo explícito `max_output_bytes` para
+deter bombas de descompressão e prepara os bytes decodificados de forma
+transacional, de modo que qualquer erro mantém o buffer de destino do chamador
+intacto.
 
-Este programa completo decodifica um membro gzip fixo e verifica sua saída.
-Execute-o com `verum run --tier interpret` em um projeto.
+## Início rápido {#quick-start}
+
+### Decodificar um membro gzip {#decode-a-gzip-member}
+
+Este programa completo decodifica um membro gzip fixo e verifica a saída
+(execute com `verum run --tier interpret`):
 
 ```verum
 mount core.compress.mod_gzip.Gzip;
@@ -24,7 +34,9 @@ mount core.compress.mod_gzip.Gzip;
 fn main() {
     // Um membro gzip completo contendo os bytes UTF-8 de "hello\n".
     let wire: List<Byte> = [
-        31_u8, 139_u8, 8_u8, 0_u8, 0_u8, 0_u8, 0_u8, 0_u8, 2_u8, 19_u8, 203_u8, 72_u8, 205_u8, 201_u8, 201_u8, 231_u8, 2_u8, 0_u8, 32_u8, 48_u8, 58_u8, 54_u8, 6_u8, 0_u8, 0_u8, 0_u8,
+        31_u8, 139_u8, 8_u8, 0_u8, 0_u8, 0_u8, 0_u8, 0_u8, 2_u8, 19_u8,
+        203_u8, 72_u8, 205_u8, 201_u8, 201_u8, 231_u8, 2_u8, 0_u8,
+        32_u8, 48_u8, 58_u8, 54_u8, 6_u8, 0_u8, 0_u8, 0_u8,
     ];
     let mut output: List<Byte> = List.new();
     let count = Gzip.decode_single(wire.as_slice(), 1024, &mut output).unwrap();
@@ -34,181 +46,217 @@ fn main() {
 }
 ```
 
-O exemplo verifica a execução no interpretador. Ele não estabelece suporte
-AOT nativo para toda operação de compressão.
+### Despacho de `Content-Encoding` em tempo de execução e dicionários Zstd {#runtime-content-encoding-dispatch-and-zstd-dictionaries}
 
-## Contrato de decodificação {#decoding-contract}
+```verum
+mount core.compress.{Algorithm, CompressError, decode, encode};
+mount core.compress.mod_zstd.Zstd;
 
-Os métodos de decodificação abaixo recebem `input: &[Byte]`, um
-`max_output_bytes: Int` positivo e `out: &mut List<Byte>`. Eles retornam
-`Result<Int, CompressError>` com o número de bytes acrescentados em caso de sucesso.
+fn roundtrip_http_body(header: &Text, payload: &[Byte]) -> Result<List<Byte>, CompressError> {
+    let algo = Algorithm.from_content_encoding(header).unwrap_or(Algorithm.Identity);
+    let mut compressed: List<Byte> = List.new();
+    let _ = encode(algo, payload, 6, &mut compressed)?;
 
-| Método | Entrada aceita |
-|---|---|
-| `Gzip.decode` | Um ou mais membros gzip completos consecutivos. |
-| `Gzip.decode_single` | Exatamente um membro gzip completo. |
-| `Deflate.decode` | Um fluxo DEFLATE bruto completo, sem contêiner. |
-| `Zlib.decode` | Um único fluxo zlib com janela válida, cabeçalho e soma de verificação Adler-32. |
-| `Lz4.decode` | Quadros LZ4 completos, incluindo quadros ignoráveis e blocos dependentes. |
-| `Lz4.decode_raw` | Um único bloco LZ4 bruto. |
-| `Brotli.decode` | Exatamente um fluxo Brotli completo. |
-| `Zstd.decode` | Quadros Zstandard completos, incluindo quadros concatenados e ignoráveis. |
-| `Zstd.decode_with_dict` | Quadros Zstandard com um prefixo de histórico compartilhado ou dicionário treinado. |
+    let mut restored: List<Byte> = List.new();
+    let _ = decode(algo, compressed.as_slice(), 1024 * 1024, &mut restored)?;
+    Result.Ok(restored)
+}
 
-O limite se aplica à soma dos bytes acrescentados entre todos os membros ou quadros.
-Os bytes de saída previamente existentes são preservados. Uma falha deixa `out`
-inalterado, inclusive quando um membro posterior falha após um membro anterior
-ter sido decodificado corretamente. O decodificador prepara sua saída em buffer
-antes de acrescentá-la; portanto, dimensione a memória tanto para o buffer
-decodificado quanto para o destino, em vez de tratar a API como um leitor em fluxo.
+fn roundtrip_zstd_dict(payload: &[Byte], dict: &[Byte]) -> Result<List<Byte>, CompressError> {
+    let mut wire: List<Byte> = List.new();
+    let _ = Zstd.encode_with_dict(payload, dict, 3, &mut wire)?;
 
-A decodificação gzip valida cabeçalhos, campos opcionais de cabeçalho, CRC de
-cabeçalho quando presente, CRC32 da carga útil e ISIZE. DEFLATE oferece suporte
-a blocos armazenados, Huffman fixo e Huffman dinâmico. Árvores de código
-inválidas, símbolos reservados, retro-referências impossíveis e entrada truncada
-são rejeitados. Bytes excedentes, incluindo preenchimento com zeros, são
-rejeitados; `decode_single` também rejeita um segundo membro gzip. Verificações
-de CRC e comprimento detectam corrupção, mas não autenticam o remetente.
+    let mut plain: List<Byte> = List.new();
+    let _ = Zstd.decode_with_dict(wire.as_slice(), dict, 1024 * 1024, &mut plain)?;
+    Result.Ok(plain)
+}
+```
 
-## Fluxos Brotli {#brotli-streams}
+### Quadros LZ4 vs blocos brutos {#lz4-frames-vs-raw-blocks}
 
-Use `Algorithm.Brotli` para conteúdo HTTP codificado com `br`. O decodificador
-usa automaticamente o [dicionário estático da RFC 7932](https://www.rfc-editor.org/rfc/rfc7932.html#section-8).
-As retro-referências podem atravessar fronteiras de metablocos dentro da janela
-do fluxo. Bytes já presentes em `out` nunca entram nesse histórico.
+Use `Lz4.encode` / `Lz4.decode` para fluxos enquadrados autodescritivos com
+checksums XXH32 de bloco e de conteúdo, ou `Lz4.encode_raw` / `Lz4.decode_raw`
+quando um contêiner envolvente já fornecer enquadramento e verificações de
+integridade:
 
-O limite `max_output_bytes` restringe a saída combinada de todos os metablocos.
-`Brotli.decode` verifica o preenchimento final antes de acrescentar qualquer byte.
-Truncamento, bits de preenchimento não nulos e dados excedentes, incluindo um
-segundo fluxo, produzem `CorruptInput`. Em caso de erro, `out` mantém seu
-conteúdo original.
+```verum
+mount core.compress.CompressError;
+mount core.compress.mod_lz4.Lz4;
 
-O interpretador consegue ler fluxos das ferramentas de referência Brotli e
-gravar fluxos que elas conseguem decodificar. Ao compilar o decodificador a partir
-do código-fonte, o backend LLVM pode relatar `Unproven native array storage` para
-uma leitura de array empacotado em [`br_compressed`](https://github.com/verum-lang/verum/blob/main/core/compress/mod_brotli.vr).
-Se você encontrar esse diagnóstico, execute o projeto com `verum run --tier interpret`.
+fn roundtrip_lz4(payload: &[Byte]) -> Result<(List<Byte>, List<Byte>), CompressError> {
+    let mut framed: List<Byte> = List.new();
+    let _ = Lz4.encode(payload, 1, &mut framed)?;
+    let mut from_frame: List<Byte> = List.new();
+    let _ = Lz4.decode(framed.as_slice(), 1024 * 1024, &mut from_frame)?;
 
-## Quadros e dicionários Zstandard {#zstandard-frames-and-dictionaries}
+    let mut raw: List<Byte> = List.new();
+    let _ = Lz4.encode_raw(payload, &mut raw)?;
+    let mut from_raw: List<Byte> = List.new();
+    let _ = Lz4.decode_raw(raw.as_slice(), 1024 * 1024, &mut from_raw)?;
 
-Use `Algorithm.Zstd` para quadros comuns. O decodificador aceita blocos brutos,
-de byte repetido e comprimidos. Ele verifica os tamanhos de conteúdo declarados
-e confere os 32 bits inferiores da soma de verificação XXH64 quando presente.
-Cada quadro inicia com um histórico novo. O conteúdo anterior do destino não
-pode satisfazer uma retro-referência.
+    Result.Ok((from_frame, from_raw))
+}
+```
 
-Para compressão com dicionário, chame `Zstd.encode_with_dict(input, dict, level, out)`
-e `Zstd.decode_with_dict(input, dict, max_output_bytes, out)`. Passe a mesma fatia
-de bytes como `dict` em ambos os lados. Um [dicionário Zstandard](https://www.rfc-editor.org/rfc/rfc8878.html#section-5)
-treinado inclui um identificador, tabelas de entropia e distâncias iniciais de
-correspondência. Quando um quadro especifica um identificador de dicionário não
-nulo, um identificador ausente ou diferente produz `DictionaryMismatch`. O
-histórico bruto não possui identificador. Mantenha o controle do prefixo correto
-separadamente, pois o decodificador não consegue detectar de forma confiável um
-prefixo bruto diferente.
+## Escolhendo um codec {#choosing-a-codec}
 
-## Limites e erros {#limits-and-errors}
+| Codec | Verificação de integridade | Dicionários | Casos de uso típicos |
+| --- | --- | --- | --- |
+| `Gzip` | CRC-32 + ISIZE (mais CRC-16 opcional de cabeçalho) | Não | `Content-Encoding: gzip` HTTP, arquivos `.tar.gz`, interoperabilidade com ferramentas portáveis. |
+| `Deflate` | Nenhuma | Não | Fluxos RFC 1951 brutos dentro de contêineres de nível superior (permessage-deflate do WebSocket, zip). |
+| `Zlib` | Adler-32 | Rejeitado (`DictionaryMismatch`) | Fluxos `IDAT` do PNG e cargas enquadradas pela RFC 1950. |
+| `Brotli` | Validação do fluxo de bits | Dicionário estático embutido da RFC 7932 | `Content-Encoding: br` HTTP para ativos HTML, CSS, JavaScript e JSON. |
+| `Zstd` | XXH64 opcional (verificado na decodificação) | Prefixo de histórico bruto ou dicionário RFC 8878 treinado | Pacotes `.tar.zst`, cargas RPC, páginas de banco de dados, dicionários para mensagens pequenas. |
+| `Lz4` | XXH32 (modo com quadros) / Nenhuma (modo bruto) | Rejeitado (`DictionaryMismatch`) | Pipelines sensíveis à latência, buffers IPC/RDMA, blocos de log. |
+| `Identity` | Nenhuma | Não | Fallback de negociação sem transformação com a mesma proteção `max_output_bytes`. |
 
-Limite a entrada comprimida antes de chamar um decodificador e escolha um
-orçamento de saída realista para a aplicação. Um limite positivo de expansão não
-substitui limites sobre o tamanho da requisição recebida, requisições
-concorrentes ou o formato dentro dos bytes decodificados. Para um arquivo tar
-comprimido com gzip, decodifique primeiro e depois chame o
+## Estrutura do módulo {#module-layout}
+
+| Módulo | Exportações | Checksum / enquadramento |
+| --- | --- | --- |
+| `core.compress` | `Algorithm`, `CompressError`, protocolo `Codec`, funções livres `encode` e `decode`. | Despachante em tempo de execução entre todos os codecs + `Identity`. |
+| `core.compress.mod_gzip` | `Gzip`, `Deflate`, `Zlib`. | Codec DEFLATE compartilhado; CRC-32 + ISIZE para gzip, Adler-32 para zlib. |
+| `core.compress.mod_brotli` | `Brotli` (`encode`, `encode_with`, `decode`). | Fluxo de bits RFC 7932 + dicionário estático embutido. |
+| `core.compress.mod_zstd` | `Zstd` (`encode`, `decode`, `encode_with_dict`, `decode_with_dict`). | Quadros RFC 8878, verificação de checksum de conteúdo XXH64, dicionários brutos e treinados. |
+| `core.compress.mod_lz4` | `Lz4` (`encode`, `decode`, `encode_raw`, `decode_raw`). | Quadros padrão/ignoráveis LZ4 (checksums XXH32 de bloco e conteúdo) + blocos brutos. |
+
+## `Algorithm` e negociação HTTP {#algorithm-and-http-negotiation}
+
+`Algorithm` possui sete variantes e implementa `Display`, `Debug`, `PartialEq` e `Eq`:
+
+| Variante | `content_encoding(self)` | `Algorithm.from_content_encoding(token)` | Notas |
+| --- | --- | --- | --- |
+| `Algorithm.Gzip` | `"gzip"` | Corresponde a `"gzip"` (ASCII insensível a maiúsculas/minúsculas) | Contêiner RFC 1952 em torno de DEFLATE. |
+| `Algorithm.Deflate` | `"deflate"` | Corresponde a `"deflate"` | DEFLATE RFC 1951 bruto (sem envoltório). |
+| `Algorithm.Zlib` | `"deflate"` | *(selecione `Algorithm.Zlib` explicitamente)* | Contêiner zlib RFC 1950; compartilha token HTTP com `Deflate`. |
+| `Algorithm.Brotli` | `"br"` | Corresponde a `"br"` | Codec RFC 7932 denso otimizado para texto. |
+| `Algorithm.Zstd` | `"zstd"` | Corresponde a `"zstd"` | Codec RFC 8878 com velocidade/taxa ajustável. |
+| `Algorithm.Lz4` | `"lz4"` | Corresponde a `"lz4"` | Codec de alta velocidade por quadros/blocos. |
+| `Algorithm.Identity` | `"identity"` | Corresponde a `"identity"` | Repassagem sem operação. |
+
+Tokens desconhecidos retornam `Maybe.None`. Como o token `"deflate"` do HTTP é
+ambíguo, `from_content_encoding` o mapeia para `Algorithm.Deflate` bruto;
+escolha `Algorithm.Zlib` explicitamente quando o par usar enquadramento zlib.
+
+## Protocolo `Codec` vs estruturas unitárias de codec {#codec-protocol-vs-unit-codec-structs}
+
+`core.compress` define um protocolo one-shot `Codec` ao lado de funções livres
+de despacho em tempo de execução:
+
+```verum
+public type Codec is protocol {
+    const ALGORITHM: Algorithm;
+    fn encode(input: &[Byte], level: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+    fn decode(input: &[Byte], max_output_bytes: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+};
+
+public fn encode(algo: Algorithm, input: &[Byte], level: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+public fn decode(algo: Algorithm, input: &[Byte], max_output_bytes: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+```
+
+:::note{title="Métodos inerentes nos tipos unitários integrados de codec"}
+Os tipos unitários integrados de codec (`Gzip`, `Deflate`, `Zlib`, `Brotli`,
+`Zstd`, `Lz4`) expõem `ALGORITHM`, `encode`, `decode` e extensões específicas
+de codec como itens inerentes em vez de blocos `implement Codec for ...`.
+Chame-os diretamente (como `Gzip.encode(...)`) quando o algoritmo for conhecido
+estaticamente, ou use `core.compress.encode(algo, ...)` e
+`core.compress.decode(algo, ...)` para despacho em tempo de execução.
+:::
+
+## Métodos de codec e níveis de compressão {#codec-methods-and-compression-levels}
+
+Todos os codificadores retornam `Result<Int, CompressError>` com o número de
+bytes anexados a `out`. Todos os decodificadores recebem `input: &[Byte]`, um
+`max_output_bytes: Int` positivo e `out: &mut List<Byte>`, retornando a
+contagem de bytes decodificados anexados.
+
+| Codec | Métodos | Níveis (padrão / fallback fora do intervalo) | Comportamento de decodificação |
+| --- | --- | --- | --- |
+| `Gzip` | `encode`, `decode`, `decode_single` | `0` armazenado, `1..=9` profundidade de busca (padrão e fallback `6`). | `decode` lê 1+ membros gzip consecutivos completos; `decode_single` aceita exatamente um membro. Valida CRC16 do cabeçalho (se presente), CRC-32 da carga útil e ISIZE. Rejeita bytes excedentes, incluindo preenchimento com zeros. |
+| `Deflate` | `encode`, `decode` | `0` armazenado, `1..=9` profundidade de busca (padrão e fallback `6`). | Decodifica um fluxo DEFLATE bruto completo (blocos armazenados, Huffman fixo e Huffman dinâmico); rejeita bytes excedentes. |
+| `Zlib` | `encode`, `decode` | `0` armazenado, `1..=9` profundidade de busca (padrão e fallback `6`). | Decodifica um fluxo zlib, validando os bits de verificação CMF/FLG e o rodapé Adler-32. Fluxos com dicionário predefinido falham com `DictionaryMismatch`. |
+| `Brotli` | `encode`, `encode_with(input, level, window_bits, out)`, `decode` | `0..=11` (padrão e fallback `4`); `window_bits` `10..=24` (padrão e fallback `22`). | Decodifica um fluxo RFC 7932 completo usando o dicionário estático embutido; rejeita bits finais de preenchimento diferentes de zero e bytes excedentes. |
+| `Zstd` | `encode`, `decode`, `encode_with_dict`, `decode_with_dict` | `1..=22` e níveis rápidos negativos `-131072..=-1` (padrão, `0` e fallback `3`). | Decodifica quadros padrão e ignoráveis concatenados, verificando o tamanho de conteúdo declarado e o checksum XXH64 quando presente. O codificador grava no máximo uma correspondência por bloco comprimido e omite o checksum opcional. |
+| `Lz4` | `encode`, `decode`, `encode_raw`, `decode_raw` | `1..=12` (padrão e fallback `1`). | `encode` grava blocos independentes de 64 KiB com checksums XXH32 de bloco e conteúdo. `decode` lê quadros padrão e ignoráveis (incluindo blocos dependentes); IDs de dicionário predefinido falham com `DictionaryMismatch`. `encode_raw`/`decode_raw` operam sobre um único bloco sem quadro. |
+
+### Dicionários Zstandard {#zstandard-dictionaries}
+
+`Zstd.encode_with_dict(input, dict, level, out)` e
+`Zstd.decode_with_dict(input, dict, max_output_bytes, out)` aceitam ou um
+[dicionário RFC 8878](https://www.rfc-editor.org/rfc/rfc8878.html#section-5)
+treinado (portando o número mágico `0xec30a437`, um ID de dicionário diferente
+de zero, tabelas de entropia e deslocamentos de repetição) ou um prefixo de
+histórico bruto:
+
+- Dicionários treinados embutem seu ID no cabeçalho do quadro; um ID ausente
+  ou incompatível produz `CompressError.DictionaryMismatch`.
+- Prefixos brutos não carregam ID; os chamadores devem fornecer exatamente a
+  mesma fatia de bytes tanto na codificação quanto na decodificação.
+
+## Proteção contra bombas de descompressão e semântica transacional {#decompression-bomb-protection-and-transactional-semantics}
+
+Todo decodificador impõe três invariantes de segurança:
+
+1. **Limite positivo obrigatório:** `max_output_bytes <= 0` falha imediatamente
+   com `CompressError.OutputTooLarge { limit: max_output_bytes }`. O limite
+   restringe o total de bytes anexados entre todos os membros ou quadros
+   concatenados.
+2. **Saída transacional:** Os decodificadores preparam os bytes decodificados
+   em um buffer interno e só os anexam a `out` depois que todas as verificações
+   de enquadramento, checksums e bytes excedentes são bem-sucedidas. Qualquer
+   falha — mesmo em um segundo membro após um membro anterior ter tido êxito —
+   mantém intactos os bytes já existentes em `out`.
+3. **Histórico isolado:** Bytes já presentes em `out` antes da chamada nunca
+   ficam visíveis para referências regressivas LZ77.
+
+:::caution{title="Orçamento de memória e limites em camadas"}
+Como os decodificadores preparam a saída decodificada antes de anexá-la a `out`,
+o pico de memória durante a decodificação é de até o dobro do tamanho da carga
+decodificada. Sempre limite o tamanho da entrada comprimida antes de
+decodificar, escolha um `max_output_bytes` realista e — para arquivos
+comprimidos como `.tar.gz` — siga a descompressão com o
 [leitor estrito de tar](/pt-br/docs/stdlib/archive#strict-complete-stream-reading)
-com sua própria política de recursos.
+e seu próprio `TarReadLimits`. Checksums (CRC-32, Adler-32, XXH32, XXH64)
+detectam apenas corrupção; eles não autenticam um remetente não confiável.
+:::
 
-| Erro | Significado |
-|---|---|
-| `CorruptInput(Text)` | Enquadramento inválido, truncamento, soma de verificação ou dados comprimidos inválidos. |
-| `OutputTooLarge { limit }` | Limite de saída não positivo ou expansão que excede o orçamento. |
-| `UnsupportedAlgorithm(Algorithm)` | Erro declarado para um algoritmo indisponível. |
-| `BufferTooSmall { need, have }` | Erro declarado para armazenamento de saída fixo insuficiente. |
-| `InvalidLevel { algo, level }` | Erro declarado para um nível de codificador inválido. |
-| `DictionaryMismatch` | Um dicionário incompatível ou indisponível. |
-| `IoFailure(Text)` | Erro de E/S ou portador de estouro de tamanho (por exemplo, verificações de tamanho de `Zstd.encode`). |
+## Taxonomia de erros {#error-taxonomy}
 
-As interfaces zlib e LZ4 não aceitam dicionário predefinido. Fluxos que declaram
-um falham com `DictionaryMismatch`.
+`CompressError` implementa `Display`, `Debug`, `PartialEq` e `Eq`:
 
-## Escolher um nível de compressão {#choose-a-compression-level}
+| Variante | Campos públicos / carga útil | Quando é retornada |
+| --- | --- | --- |
+| `CorruptInput` | `(Text)` | Número mágico inválido, cabeçalho/árvore/referência regressiva inválidos, truncamento, divergência de checksum, preenchimento diferente de zero ou bytes excedentes. |
+| `OutputTooLarge` | `{ public limit: Int }` | `max_output_bytes <= 0`, expansão excedendo `max_output_bytes` ou overflow de tamanho da lista de saída. |
+| `DictionaryMismatch` | *(nenhum)* | ID de dicionário Zstd ausente/incompatível, ou flag de dicionário predefinido definida em um fluxo zlib ou LZ4. |
+| `UnsupportedAlgorithm` | `(Algorithm)` | Erro declarado para um algoritmo indisponível. |
+| `BufferTooSmall` | `{ public need: Int, public have: Int }` | Erro declarado para armazenamento de saída fixo insuficiente. |
+| `InvalidLevel` | `{ public algo: Algorithm, public level: Int }` | Erro declarado para um nível de codificador inválido. |
+| `IoFailure` | `(Text)` | Erro de E/S ou overflow de limite de tamanho (por exemplo, verificações de tamanho de `Zstd.encode`). |
 
-Para `Gzip.encode`, `Deflate.encode` e `Zlib.encode`, o nível 0 armazena blocos
-sem compressão. Os níveis de 1 a 9 definem a profundidade de busca por sequências
-repetidas. O codificador grava blocos armazenados ou Huffman fixo. Um nível
-fora do intervalo seleciona 6.
+## Limitações atuais {#current-limitations}
 
-`Lz4.encode` grava blocos independentes de até 64 KiB com somas de verificação
-de bloco e de conteúdo. Os níveis de 1 a 12 controlam o esforço de busca. Outros
-valores selecionam o nível 1. Use `Lz4.encode_raw` quando o formato envolvente já
-fornecer enquadramento e o leitor esperar um único bloco.
+- **Diagnóstico de build de origem Brotli em AOT nativo:** Sob o
+  interpretador, `Brotli` codifica e decodifica fluxos de referência de forma
+  limpa. Compilar `br_compressed` em `core/compress/mod_brotli.vr` pelo backend
+  LLVM pode reportar `Unproven native array storage`; execute os projetos
+  afetados com `verum run --tier interpret`.
+- **API com buffer one-shot:** Adaptadores envoltórios de streaming
+  `Read`/`Write` ainda não são fornecidos; os codecs operam sobre fatias
+  completas em memória e buffers `List<Byte>`.
 
-`Brotli.encode` aceita níveis de 0 a 11 e usa uma janela de 22 bits.
-Níveis mais altos permitem uma tabela de busca maior e correspondências mais
-curtas. Um nível fora do intervalo seleciona 4. Use
-`Brotli.encode_with(input, level, window_bits, out)` para definir a janela
-entre 10 e 24 bits. Outras configurações de janela selecionam 22.
+## Status {#status}
 
-`Zstd.encode` usa blocos brutos, sequências de um byte repetido e correspondências
-com bytes anteriores. Ele grava no máximo uma correspondência por bloco
-comprimido. Os níveis 1–5 e 6–22 selecionam dois tamanhos de tabela de busca.
-Níveis negativos até −131072 selecionam uma tabela menor, com passo de busca
-limitado a 64 bytes. O nível 0 e valores fora desse intervalo selecionam o
-nível 3. O codificador omite a soma de verificação de conteúdo opcional. Os
-números de nível não implicam a mesma taxa de compressão de outros codificadores.
-
-## Estrutura de módulos {#module-layout}
-
-| Módulo | Tipos e operações |
-|---|---|
-| `core.compress` | `Algorithm`, `CompressError`, `Codec`, `encode`, `decode`. |
-| `core.compress.mod_gzip` | `Gzip`, `Deflate`, `Zlib`. Codificador e decodificador DEFLATE compartilhados com enquadramento gzip e zlib. |
-| `core.compress.mod_brotli` | `Brotli.encode`, `Brotli.encode_with` e `Brotli.decode`. |
-| `core.compress.mod_zstd` | Quadros Zstandard, histórico bruto e dicionários treinados. |
-| `core.compress.mod_lz4` | Quadros LZ4 e blocos brutos. |
-
-As implementações em Verum usam CRC32 para gzip, Adler-32 para zlib, XXH32
-para LZ4 e XXH64 para quadros Zstandard. Verifique separadamente as dependências
-de cada executável nativo.
-
-## Seleção de algoritmo {#algorithm-selection}
-
-`Algorithm` contém `Gzip`, `Deflate`, `Zlib`, `Brotli`, `Zstd`, `Lz4` e
-`Identity`. `content_encoding()` retorna um token HTTP;
-`Algorithm.from_content_encoding(&Text)` analisa tokens sem distinção entre
-maiúsculas e minúsculas e retorna `Maybe.None` para um token desconhecido.
-
-| Algoritmo | Token |
-|---|---|
-| `Gzip` | `gzip` |
-| `Deflate`, `Zlib` | `deflate` |
-| `Brotli` | `br` |
-| `Zstd` | `zstd` |
-| `Lz4` | `lz4` |
-| `Identity` | `identity` |
-
-O auxiliar mapeia o token ambíguo `deflate` para `Deflate` bruto. Quando um
-protocolo exigir enquadramento zlib, selecione `Algorithm.Zlib` explicitamente.
-
-## Protocolo e despacho {#protocol-and-dispatch}
-
-`Codec` declara uma constante associada `ALGORITHM`, além dos métodos `encode` e
-`decode`. A codificação recebe um nível; a decodificação recebe um limite de saída.
-Ambos aceitam uma fatia de bytes e uma lista mutável de saída e retornam o número
-de bytes acrescentados por meio de `Result<Int, CompressError>`. Os tipos unitários
-de codec integrados (`Gzip`, `Deflate`, `Zlib`, `Brotli`, `Zstd`, `Lz4`) expõem
-`ALGORITHM`, `encode` e `decode` como itens inerentes em vez de blocos
-`implement Codec for ...`.
-
-Passe um `Algorithm` para as funções livres `encode` e `decode` para selecionar
-um codec em tempo de execução. Com `Algorithm.Identity`, ambas as funções
-acrescentam os bytes de entrada ao destino existente. A decodificação exige um
-limite positivo. Se a entrada o exceder, faça correspondência em
-`CompressError.OutputTooLarge { limit }` para ler o limite fornecido. O destino
-continua contendo exatamente seus bytes anteriores.
+| Arquivo | Status | Notas |
+| --- | --- | --- |
+| `mod.vr` | **regression-only** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — tokens de `Algorithm`, análise insensível a maiúsculas/minúsculas e cobertura de `CompressError`. |
+| `mod_gzip.vr` | **stable** | [core-tests/compress/mod_gzip](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_gzip) — DEFLATE bruto, gzip multimembro, falhas de CRC/ISIZE e zlib sob o interpretador. |
+| `mod_lz4.vr` | **stable** | [core-tests/compress/mod_lz4](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_lz4) — blocos brutos, fluxos enquadrados, limites, deslocamentos corrompidos e checksums XXH32 sob o interpretador. |
+| `mod_brotli.vr` | **stable** | [core-tests/compress/mod_brotli](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_brotli) — transformações de dicionário estático, contextos de bloco, limites de decodificação e fluxos malformados sob o interpretador. |
+| `mod_zstd.vr` | **stable** | [core-tests/compress/mod_zstd](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_zstd) — checksums, dicionários brutos/treinados, quadros concatenados, decodificação Huffman/FSE e limites sob o interpretador. |
 
 ## Veja também {#see-also}
 
-- [Empacotamento de arquivos](/pt-br/docs/stdlib/archive) — entradas nomeadas dentro de bytes decodificados.
-- [Formatos de codificação](/pt-br/docs/stdlib/encoding) — representação de dados, incluindo JSON e Base64.
-- [Redes](/pt-br/docs/stdlib/net) — integrações HTTP e transporte.
-- [Implementação do decodificador](https://github.com/verum-lang/verum/blob/main/core/compress/mod_gzip.vr)
+- [`core.archive`](/pt-br/docs/stdlib/archive) — empacotamento tar composto sobre `core.compress`.
+- [`core.encoding`](/pt-br/docs/stdlib/encoding) — codecs JSON, Base64, hex e varint.
+- [`core.net`](/pt-br/docs/stdlib/net) — integração de transporte HTTP `Content-Encoding`.

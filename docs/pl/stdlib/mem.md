@@ -5,17 +5,35 @@ description: "Referencje generacyjne oparte na uprawnieniach (CBGR) — Heap, Sh
 status: partial
 locale: "pl"
 canonicalId: "stdlib/mem"
-canonicalSha256: "20456ec176a4e1e1"
+canonicalSha256: "417f97548e4a9ae1"
 slug: "/pl/docs/stdlib/mem"
 ---
 
 # `core.mem` — Zarządzanie pamięcią {#core-mem-memory-management}
 
-Implementacja CBGR (referencji generacyjnych oparte na uprawnieniach, ang. *Capability-Based Generational References*),
-trójpoziomowego modelu referencji oraz stosu alokatora. Kod użytkownika
-zwykle korzysta z `Heap`, `Shared` i referencji za pośrednictwem modułu
-[`base`](/pl/docs/stdlib/base); niniejsza strona dokumentuje pełne API `mem`
-dla programistów systemowych.
+`core.mem` to warstwa zarządzania pamięcią **Pierścienia 1 (`platform`)** implementująca CBGR (referencje generacyjne oparte na uprawnieniach, ang. *Capability-Based Generational References*), trójpoziomową reprezentację referencji (`ThinRef`, `FatRef`), osłabianie uprawnień (attenuation), odzyskiwanie pamięci oparte na epokach i wskaźnikach zagrożenia (hazard pointers), generacyjne areny liniowe oraz stos alokatora w stylu Mimalloc (`Segment`, 73 klasy rozmiarów, lokalny dla wątku `LocalHeap`).
+
+- **Ścieżka importu:** `mount core.mem.{...};` (dla reeksportów głównych) lub jawne podmoduły, takie jak `core.mem.hazard`, `core.mem.capability`, `core.mem.allocator` oraz `core.mem.arena`.
+- **Kiedy używać `core.mem` vs `core.base`:** Kod aplikacyjny zwykle alokuje przez `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>` i typowane referencje z [`core.base`](/pl/docs/stdlib/base) (w `core.prelude`). Po `core.mem` sięgaj podczas pisania własnych alokatorów, aren zakresowych, bezblokadowych czytelników chronionych wskaźnikami zagrożenia, logiki osłabiania uprawnień lub diagnostyki czasu wykonania.
+
+```verum
+mount core.mem.{
+    GenerationalArena, ArenaConfig,
+    CAP_OWNED, CAP_READ_ONLY, delegate_capability, validate_read, validate_write,
+};
+
+fn main() {
+    let mut arena = GenerationalArena.with_config(ArenaConfig.default());
+    let addr = arena.alloc(64);
+    assert(addr != 0 && arena.contains_ptr(addr));
+
+    let read_only = delegate_capability(CAP_OWNED, CAP_READ_ONLY).unwrap();
+    assert(validate_read(read_only) && !validate_write(read_only));
+
+    arena.reset();
+    arena.destroy();
+}
+```
 
 ## Status modułu {#module-status}
 
@@ -80,9 +98,9 @@ zgodności każdego modułu w `core-tests/mem/`.
 | `header.vr` | `AllocationHeader` (32-bajtowe metadane CBGR), `MemValidationError` / alias `ValidationError`, bity `FLAG_*` |
 | `thin_ref.vr` | `ThinRef<T>` (16 bajtów), `ThinRefGuard<T>`, `deref_thin` |
 | `fat_ref.vr` | `FatRef<T>` (32 bajty) |
-| `hazard.vr` | `HazardGuard` — ochrona jawnie wycofanej alokacji |
+| `hazard.vr` | `HazardGuard`, `HazardDomain`, `GLOBAL_HAZARD_DOMAIN`, `HazardStats`, `acquire_hazard`, `retire_hazard`, `retire_cbgr_raw`, `retire_cbgr_with_drop`, `force_reclaim_all`, `cleanup_thread_hazards` |
 | `epoch.vr` | `EpochManager` — śledzenie epok i wywołania zwrotne unieważnienia |
-| `capability.vr` | Bity `Capability` — read/write/execute/delegate/revoke/borrowed/mutable/no-escape; `pack_epoch_caps` / `unpack_*` |
+| `capability.vr` | `MemCapability` + bity `CAP_*`, funkcje pomocnicze zawierania/osłabiania/delegacji/unieważniania/walidacji, `pack_epoch_caps` / `unpack_epoch` / `unpack_caps` |
 | `arena.vr` | `GenerationalArena`, `ArenaConfig`, `ArenaSnapshot`, `ArenaError` — bajtowa arena liniowa (bump arena) ze wzrostem segmentowym z przypinaniem i unieważnianiem generacji w czasie O(1) |
 | `segment.vr` | `Segment` — regiony wirtualne 32 MiB, w stylu mimalloc |
 | `size_class.vr` | Tabela 73 klas rozmiarów (w stylu Mimalloc); `size_to_bin` / `bin_to_size` / `aligned_size` |
@@ -535,11 +553,14 @@ Czytelnik wywołuje `acquire_hazard(ptr)`, ponownie sprawdza współdzielone
 `HazardGuard` przy życiu przez cały czas trwania dostępu. Każdy wątek może
 utrzymywać osiem strażników. Zniszczenie strażnika zwalnia jego slot do
 natychmiastowego ponownego użycia w dowolnej kolejności. Metoda konsumująca
-`guard.release()` kończy ochronę w sposób jawny.
+`guard.release()` kończy ochronę w sposób jawny, a `guard.release_in_place()`
+czyści publikację idempotentnie (używane przez destruktory opakowań, takie jak
+`ThinRefGuard<T>`).
 
 Wątek będący właścicielem usuwa alokację ze współdzielonej publikacji przed
 jednokrotnym wywołaniem `unsafe { retire_hazard(ptr, size); }`. Należy
-przekazać blok uzyskany z `cbgr_alloc` lub `cbgr_allocate` oraz jego
+przekazać blok uzyskany z `core.mem.allocator.cbgr_alloc` lub niskopoziomowej
+funkcji wbudowanej `core.intrinsics.runtime.cbgr.cbgr_allocate` oraz jego
 pierwotny dodatni rozmiar. Skan zwalnia bazową pamięć CBGR po zniszczeniu
 ostatniego strażnika chroniącego dany adres. `force_reclaim_all()` skanuje
 oczekujące wycofania ze wszystkich wątków. `cleanup_thread_hazards()` zwalnia
@@ -562,6 +583,53 @@ przez `core.mem.hazard`: generacja jest unieważniana natychmiast, natomiast
 destrukcja ładunku i fizyczna dealokacja są odraczane do czasu zwolnienia
 wszystkich aktywnych strażników zagrożenia, z deterministycznym odzyskaniem
 pamięci przy zniszczeniu ostatniego chroniącego strażnika.
+
+### Domena zagrożeń, strażnik oraz API wycofywania CBGR {#hazard-domain-guard-and-cbgr-retirement-api}
+
+`HazardGuard`, `HazardStats`, `acquire_hazard`, `retire_hazard`, `hazard_stats`
+oraz `force_reclaim_all` są reeksportowane w `core.mem`. Typy i funkcje
+`HazardDomain`, `GLOBAL_HAZARD_DOMAIN`, `hazard_domain_active`,
+`retire_cbgr_raw`, `retire_cbgr_with_drop`, `cleanup_thread_hazards` oraz
+stałe strojenia należy importować bezpośrednio z `core.mem.hazard`.
+
+```verum
+// Uchwyt ogólnoprocesowej domeny zagrożeń (import z core.mem.hazard)
+public type HazardDomain is {};
+public const GLOBAL_HAZARD_DOMAIN: HazardDomain = HazardDomain {};
+
+implement HazardDomain {
+    public fn advance_epoch(&self) -> Int;   // AcqRel fetch-add; zwraca poprzednią epokę
+    public fn current_epoch(&self) -> Int;   // odczyt Acquire
+}
+
+// Szybkie sprawdzenie: true, gdy dowolny wątek opublikował wskaźnik zagrożenia
+public fn hazard_domain_active() -> Bool;
+
+// Afiniczny strażnik publikacji pojedynczego slotu
+public type affine HazardGuard is { ... };
+
+implement HazardGuard {
+    public fn ptr(&self) -> &unsafe Byte;
+    public fn is_protecting(&self, ptr: &unsafe Byte) -> Bool;
+    public fn release(self);
+    public fn release_in_place(&mut self);   // idempotentne; wyzwala odzyskiwanie przy oczekujących wycofaniach
+}
+
+// Pozyskiwanie, wycofywanie, odzyskiwanie i zamykanie wątków
+public fn acquire_hazard(ptr: &unsafe Byte) -> HazardGuard;
+public unsafe fn retire_hazard(ptr: &unsafe Byte, size: Int);
+public unsafe fn retire_cbgr_raw(ptr: &unsafe Byte);
+public unsafe fn retire_cbgr_with_drop(ptr: &unsafe mut Byte, drop_fn: async fn(&unsafe mut Byte));
+public fn force_reclaim_all();
+public fn cleanup_thread_hazards();
+```
+
+| Funkcja | Zachowanie |
+|---|---|
+| `retire_hazard(ptr, size)` | Unieważnia generację CBGR i kolejkuje `ptr` (z `cbgr_alloc` lub `core.intrinsics.runtime.cbgr.cbgr_allocate`) do odroczonego `cbgr_deallocate`; wyzwala `force_reclaim_all()` po osiągnięciu `RETIRED_THRESHOLD`. Panikuje, jeśli `ptr` jest null lub `size <= 0`. |
+| `retire_cbgr_raw(ptr)` | Używana przez `cbgr_dealloc`. Kieruje bezpośrednio do `cbgr_deallocate`, gdy żadna domena zagrożeń nie jest aktywna; w przeciwnym razie unieważnia generację (`SeqCst`) i zwalnia natychmiast, jeśli jest niechroniony, lub kolejkuje, jeśli dowolny żywy `HazardGuard` przypina `ptr`. |
+| `retire_cbgr_with_drop(ptr, drop_fn)` | Używana przez `Heap<T>.drop`. Najpierw unieważnia generację (`SeqCst`), a następnie wywołuje `drop_fn(ptr)` i `cbgr_deallocate` natychmiast, gdy obiekt jest niechroniony, lub odracza zarówno destrukcję ładunku, jak i dealokację do zniszczenia ostatniego chroniącego strażnika. |
+| `GLOBAL_HAZARD_DOMAIN.advance_epoch()` / `current_epoch()` | Atomowo zwiększa lub odczytuje licznik epoki domeny zagrożeń (`AcqRel` / `Acquire`). |
 
 ### Obserwowalność — `HazardStats` {#observability-hazardstats}
 
@@ -665,6 +733,8 @@ fn invalidate_epoch_cache();
 
 ## Uprawnienia {#capabilities}
 
+`core.mem.capability` (reeksportowany w całości w `core.mem`) definiuje monotoniczną kratę uprawnień przenoszoną w młodszych 16 bitach każdego obiektu `ThinRef` i `FatRef`. Uprawnienia można wyłącznie osłabiać (zawężać) — raz usuniętego prawa nie można przywrócić bez utworzenia nowej referencji z poziomu właściciela o wyższych uprawnieniach.
+
 ```verum
 // Surowe flagi bitowe, po jednej na uprawnienie.
 const CAP_READ:      UInt16 = 1 << 0;
@@ -687,14 +757,61 @@ const CAP_BORROW_MUT:    UInt16 = CAP_READ | CAP_WRITE | CAP_BORROWED
                                 | CAP_MUTABLE;
 const CAP_EXECUTABLE:    UInt16 = CAP_READ | CAP_EXECUTE;
 
-// Oraz bezpieczne typowo opakowanie nad tymi samymi ośmioma bitami.
-type Capability is
+// Bezpieczne typowo opakowanie nad ośmioma bitami uprawnień pamięci.
+public type MemCapability is
     | Read | Write | Execute | Delegate
     | Revoke | Borrowed | Mutable | NoEscape
     ;
 
-implement Capability {
-    fn to_bit(&self) -> UInt16;
+implement MemCapability {
+    public fn to_bit(&self) -> UInt16;
+    public fn is_present(&self, flags: UInt16) -> Bool;
+}
+```
+
+### Funkcje pomocnicze uprawnień (`core.mem.capability`) {#capability-helpers-core-mem-capability}
+
+Wszystkie poniższe funkcje pomocnicze są reeksportowane z `core.mem`:
+
+| Kategoria | Funkcja | Semantyka |
+|---|---|---|
+| **Zawieranie** | `has_capability(flags: UInt16, cap: UInt16) -> Bool` | `true`, gdy `(flags & cap) != 0`. |
+| **Zawieranie** | `has_all_capabilities(flags: UInt16, required: UInt16) -> Bool` | `true`, gdy każdy bit z `required` jest obecny we `flags`. |
+| **Osłabianie** | `attenuate(flags: UInt16, mask: UInt16) -> UInt16` | Zachowuje wyłącznie bity `flags & mask` (monotoniczne zawężanie). |
+| **Osłabianie** | `remove_capability(flags: UInt16, to_remove: UInt16) -> UInt16` | Zeruje wskazane bity (`flags & !to_remove`). |
+| **Predykaty** | `can_delegate(flags: UInt16) -> Bool` | Sprawdza bit `CAP_DELEGATE`. |
+| **Predykaty** | `can_revoke(flags: UInt16) -> Bool` | Sprawdza bit `CAP_REVOKE`. |
+| **Predykaty** | `is_borrowed(flags: UInt16) -> Bool` | Sprawdza bit `CAP_BORROWED`. |
+| **Predykaty** | `can_mutate(flags: UInt16) -> Bool` | Wymaga **zarówno** `CAP_MUTABLE`, jak i `CAP_WRITE`. |
+| **Predykaty** | `can_execute(flags: UInt16) -> Bool` | Sprawdza bit `CAP_EXECUTE`. |
+| **Delegacja** | `delegate_capability(parent_caps: UInt16, requested: UInt16) -> Maybe<UInt16>` | Zwraca `Maybe.Some(requested)` wtedy i tylko wtedy, gdy `can_delegate(parent_caps)` oraz `has_all_capabilities(parent_caps, requested)`; w przeciwnym razie `Maybe.None`. |
+| **Unieważnianie** | `revoke_capability(caps: UInt16, to_revoke: UInt16) -> Maybe<UInt16>` | Zwraca `Maybe.Some(caps & !to_revoke)` wtedy i tylko wtedy, gdy `can_revoke(caps)`; w przeciwnym razie `Maybe.None`. |
+| **Ustawienia wstępne** | `owned_capabilities() -> UInt16` | Zwraca `CAP_OWNED`. |
+| **Ustawienia wstępne** | `shared_borrow_capabilities() -> UInt16` | Zwraca `CAP_BORROW_SHARED`. |
+| **Ustawienia wstępne** | `mutable_borrow_capabilities() -> UInt16` | Zwraca `CAP_BORROW_MUT`. |
+| **Walidacja** | `validate_read(flags: UInt16) -> Bool` | Wymaga `CAP_READ`. |
+| **Walidacja** | `validate_write(flags: UInt16) -> Bool` | Wymaga zarówno `CAP_WRITE`, jak i `CAP_MUTABLE`. |
+| **Walidacja** | `validate_execute(flags: UInt16) -> Bool` | Wymaga `CAP_EXECUTE`. |
+| **Pakowanie** | `pack_epoch_caps(epoch: UInt16, capabilities: UInt16) -> UInt32` | Pakuje epokę na bitach 16..31 oraz uprawnienia na bitach 0..15. |
+| **Pakowanie** | `unpack_epoch(epoch_and_caps: UInt32) -> UInt16` | Wyodrębnia starszą 16-bitową epokę ze słowa referencji. |
+| **Pakowanie** | `unpack_caps(epoch_and_caps: UInt32) -> UInt16` | Wyodrębnia młodsze 16-bitowe uprawnienia ze słowa referencji. |
+
+```verum
+mount core.mem.{
+    MemCapability, CAP_OWNED, CAP_READ_ONLY, CAP_WRITE,
+    delegate_capability, revoke_capability, pack_epoch_caps, unpack_epoch, unpack_caps,
+};
+
+fn main() {
+    let sub = delegate_capability(CAP_OWNED, CAP_READ_ONLY).unwrap();
+    assert(MemCapability.Read.is_present(sub));
+    assert(!MemCapability.Write.is_present(sub));
+    assert(delegate_capability(sub, CAP_READ_ONLY).is_none()); // brak CAP_DELEGATE
+
+    let ro_owner = revoke_capability(CAP_OWNED, CAP_WRITE).unwrap();
+    let packed = pack_epoch_caps(7_u16, ro_owner);
+    assert_eq(unpack_epoch(packed), 7_u16);
+    assert_eq(unpack_caps(packed), ro_owner);
 }
 ```
 
@@ -1007,9 +1124,34 @@ adresem aż do usunięcia. Usunięcie strony należącej do innej kolejki zwraca
 
 ## Typy błędów CBGR {#cbgr-error-types}
 
-Interfejs walidacji referencji zwraca dwa sumaryczne typy błędów:
+Interfejs walidacji referencji zwraca dwa typy błędów: rekord `UseAfterFreeError` oraz 4-wariantowy typ sumaryczny `RevocationError`.
 
-### `UseAfterFreeError` {#useafterfreeerror}
+### `UseAfterFreeError` — typ rekordowy {#useafterfreeerror-record-type}
+
+```verum
+public type UseAfterFreeError is {
+    expected_gen:   UInt32,
+    expected_epoch: UInt16,
+    actual:         Maybe<(UInt32, UInt16)>,
+    type_name:      Text,
+    description:    Text,
+};
+
+implement UseAfterFreeError {
+    public fn new(
+        expected_gen: UInt32, actual_gen: UInt32,
+        expected_epoch: UInt16, actual_epoch: UInt16,
+        type_name: Text,
+    ) -> UseAfterFreeError;
+    public fn null_pointer(type_name: Text) -> UseAfterFreeError;
+    public fn capability_violation(capability: Text, type_name: Text) -> UseAfterFreeError;
+
+    public fn expected_snapshot(&self) -> (UInt32, UInt16);
+    public fn actual_snapshot(&self) -> Maybe<(UInt32, UInt16)>;
+    public fn type_name(&self) -> &Text;
+    public fn message(&self) -> Text;
+}
+```
 
 `expected_snapshot()` zwraca generację i epokę zapisaną w referencji.
 `actual_snapshot()` zwraca `Maybe.Some((generation, epoch))`, gdy sprawdzenie
@@ -1017,6 +1159,7 @@ zaobserwowało obie wartości. Referencja null, odmowa uprawnienia,
 niezgodność właściciela lub sprawdzenie alokacji, które zwróciło wyłącznie
 wartość logiczną, niesie `Maybe.None`. `type_name()` identyfikuje typ
 wartości. `message()` opisuje odmowę.
+Implementuje `Display`, `Debug`, `PartialEq` oraz `Eq`.
 
 ```verum
 mount core.base.memory.Heap;
@@ -1029,7 +1172,7 @@ fn main() {
     let (mut owner, snapshot) = unsafe { thin_ref_from_heap(Heap.new(41), CAP_READ) };
     let err = snapshot.try_with_mut(&mut owner, set_value).unwrap_err();
     assert(err.actual_snapshot().is_none());
-    assert(err.message().contains("write"));
+    assert(err.message().contains(&"write"));
     assert(*owner.as_ref() == 41);
 }
 ```
@@ -1042,7 +1185,7 @@ komunikaty diagnostyczne. `Display` i `Debug` zawierają ten komunikat.
 ### `RevocationError` — typ sumaryczny z 4 wariantami {#revocationerror-4-variant-sum}
 
 ```verum
-type RevocationError is
+public type RevocationError is
     | NullPointer          { type_name: Text }
     | CapabilityViolation  { type_name: Text }
     | AlreadyRevoked       { type_name: Text }
@@ -1050,12 +1193,15 @@ type RevocationError is
     ;
 
 implement RevocationError {
-    fn null_pointer(type_name: Text) -> RevocationError;
-    fn capability_violation(type_name: Text) -> RevocationError;
-    fn already_revoked(type_name: Text) -> RevocationError;
-    fn internal_error(type_name: Text, reason: Text) -> RevocationError;
+    public fn null_pointer(type_name: Text) -> RevocationError;
+    public fn capability_violation(type_name: Text) -> RevocationError;
+    public fn already_revoked(type_name: Text) -> RevocationError;
+    public fn internal_error(type_name: Text, reason: Text) -> RevocationError;
+    public fn message(&self) -> Text;
 }
 ```
+
+Implementuje `Display`, `Debug`, `PartialEq` oraz `Eq`.
 
 ---
 
@@ -1336,7 +1482,7 @@ jako „skompilowany JIT”.
 
 ---
 
-## Odsyłacze {#cross-references}
+## Zobacz także {#cross-references}
 
 - **[Język → model pamięci](/pl/docs/language/memory-model)** — opis z perspektywy użytkownika.
 - **[Język → referencje](/pl/docs/language/references)** — `&T` / `&checked T` / `&unsafe T`.

@@ -13,7 +13,7 @@ status_defects:
     summary: "Quá trình biên dịch gốc có thể từ chối các lời gọi qua bộ khởi tạo tổng quát. Một lớp bao bọc chuyển tiếp tham chiếu tới bản ghi đã lưu trữ có thể thất bại khi bên gọi đọc một trường."
 locale: "vi"
 canonicalId: "stdlib/sync"
-canonicalSha256: "b7791d19f15a9bd1"
+canonicalSha256: "a9750d3da3f9521e"
 slug: "/vi/docs/stdlib/sync"
 ---
 
@@ -22,17 +22,26 @@ slug: "/vi/docs/stdlib/sync"
 Các phép toán nguyên tử (atomic), kiểu khóa, biến điều kiện, rào chắn,
 và các giao thức đánh dấu `Send`/`Sync`.
 
-| Tệp | Nội dung |
-|---|---|
-| `atomic.vr` | `AtomicInt`, `AtomicU8`..`AtomicU64`, `AtomicBool`, `AtomicPtr<T>`, `MemoryOrdering` (Relaxed/Acquire/Release/AcqRel/SeqCst), bí danh `AtomicOrdering`, `fence(order)`, `SpinLock`, `FutexLock` |
-| `mutex.vr` | `Mutex<T>`, `MutexGuard<T>`, `LockResult<T>`, `TryLockResult<T>`, `PoisonError<T>`, `TryLockError<T>` |
-| `rwlock.vr` | `RwLock<T>`, `RwLockReadGuard<T>`, `RwLockWriteGuard<T>` |
-| `once.vr` | `Once`, `OnceState` (New/InProgress/Done/Poisoned), `OnceLock<T>` |
-| `semaphore.vr` | `Semaphore`, `SemaphoreGuard` |
-| `condvar.vr` | `Condvar`, `WaitTimeoutResult`, `CondvarNotifyGuard`, `producer_consumer_pair<T>` |
-| `barrier.vr` | `Barrier`, `BarrierWaitResult`, `Phaser`, `CountDownLatch` |
-| `waitgroup.vr` | `WaitGroup` |
-| `mod.vr` | Tái xuất cấp cao nhất + triển khai giao thức đánh dấu `Send`/`Sync` + `prelude` |
+### Phân tầng vòng và đường dẫn mount {#ring-layering-and-mount-paths}
+
+`core.sync` trải dài qua hai vòng thư viện chuẩn vì các phần tử nguyên tử nằm ở ranh giới phần cứng/lời gọi hệ thống trong khi các vật chứa khóa nằm ở tầng dữ liệu:
+
+| Tầng | Mô-đun | Vòng | Có được `core.sync` tái xuất không? |
+|---|---|---|---|
+| **Nguyên tử & khóa cấp thấp** | `core.sync.atomic` | **Vòng 1 (`platform`, gắn kết)** | `AtomicInt`, `AtomicU8`..`AtomicU64`, `AtomicBool`, `AtomicPtr`, `MemoryOrdering`, `AtomicOrdering`, `fence` được tái xuất; hãy mount `SpinLock` và `FutexLock` tường minh từ `core.sync.atomic`. |
+| **Cơ chế nguyên thủy bậc cao** | `core.sync` (`mutex`, `rwlock`, `once`, `semaphore`, `condvar`, `barrier`, `waitgroup`) | **Vòng 2 (`data`)** | Các kiểu cốt lõi được `core.sync` tái xuất; hãy mount `OnceLock` tường minh từ `core.sync.once`, và `LockResult`, `TryLockResult`, `PoisonError`, `TryLockError` từ `core.sync.mutex`. |
+
+| Tệp | Vòng | Nội dung |
+|---|---|---|
+| `atomic.vr` | Vòng 1 | `AtomicInt`, `AtomicU8`..`AtomicU64`, `AtomicBool`, `AtomicPtr<T>`, `MemoryOrdering` (`Relaxed`/`Acquire`/`Release`/`AcqRel`/`SeqCst`), bí danh `AtomicOrdering`, `fence(order)`, `SpinLock`, `FutexLock` |
+| `mutex.vr` | Vòng 2 | `Mutex<T>`, `MutexGuard<T>`, `LockResult<T>`, `TryLockResult<T>`, `PoisonError<T>`, `TryLockError<T>` |
+| `rwlock.vr` | Vòng 2 | `RwLock<T>`, `RwLockReadGuard<T>`, `RwLockWriteGuard<T>` |
+| `once.vr` | Vòng 2 | `Once`, `OnceState` (`New`/`InProgress`/`Done`/`Poisoned`), `OnceLock<T>` |
+| `semaphore.vr` | Vòng 2 | `Semaphore`, `SemaphoreGuard` |
+| `condvar.vr` | Vòng 2 | `Condvar`, `WaitTimeoutResult`, `CondvarNotifyGuard`, `producer_consumer_pair<T>` |
+| `barrier.vr` | Vòng 2 | `Barrier`, `BarrierWaitResult`, `Phaser`, `CountDownLatch` |
+| `waitgroup.vr` | Vòng 2 | `WaitGroup` |
+| `mod.vr` | Vòng 2 | Tái xuất cấp cao nhất + triển khai giao thức đánh dấu `Send`/`Sync` + `prelude` |
 
 Mọi khóa trong mô-đun này đều được **hậu thuẫn bởi futex**: khi xảy ra tranh chấp, luồng sẽ tạm dừng
 (hoặc tác vụ trên runtime bất đồng bộ) thay vì quay vòng bận (busy-spinning).
@@ -51,7 +60,7 @@ không phải là bảo đảm tương đương ở tầng gốc. Tên trạng t
 
 | Mô-đun | Trạng thái | Bộ kiểm thử tuân thủ |
 |---|---|---|
-| `atomic.vr`    | **stable** | [core-tests/sync/atomic](https://github.com/verum-lang/verum/tree/main/core-tests/sync/atomic) — tính rời nhau của các biến thể `MemoryOrdering`, tính đơn ánh token chuẩn của `name()`, và các định luật `Eq`; khứ hồi load/store/fetch_add đơn luồng của `AtomicInt`/`AtomicBool`. Tranh chấp nguyên tử thực tế được kiểm chứng trong `vcs/specs/L2-standard/sync/atomic/`. |
+| `atomic.vr`    | **stable** | [core-tests/sync/atomic](https://github.com/verum-lang/verum/tree/main/core-tests/sync/atomic) — tính rời nhau của các biến thể `MemoryOrdering`, tính đơn ánh token chuẩn của `name()`, và các định luật `Eq`; khứ hồi load/store/fetch_add đơn luồng của `AtomicInt`/`AtomicBool`. Tranh chấp nguyên tử thực tế được kiểm chứng trong bộ kiểm thử tuân thủ cấp ngôn ngữ. |
 | `mutex.vr` | **partial** | [core-tests/sync/mutex](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex) — các kiểm tra khởi tạo và trạng thái nhiễm độc chưa xác lập được thời gian sống của guard. Xem các giới hạn backend bên dưới. |
 | `rwlock.vr` | **partial** | [core-tests/sync/rwlock](https://github.com/verum-lang/verum/tree/main/core-tests/sync/rwlock) — mã nguồn định nghĩa ưu tiên bên ghi, khôi phục nhiễm độc và các hàng đợi chờ riêng biệt; việc chuyển giao guard đồng thời vẫn cần xác thực đầu-cuối tại runtime. |
 | `semaphore.vr` | **stable** | [core-tests/sync/semaphore](https://github.com/verum-lang/verum/tree/main/core-tests/sync/semaphore) — các chu trình tuần tự `try_acquire`/`release`/`try_acquire_many`/`release_many`, cập nhật dung lượng và mức khả dụng `add_permits`, `forget_permit`, và tính tương đương giữa `binary()` với `new(1)`. Tranh chấp thực tế nằm trong đặc tả L2. |
@@ -95,12 +104,12 @@ a.load(order) -> V
 a.store(value, order)
 a.swap(value, order) -> V
 a.compare_exchange(current, new, success_order, failure_order) -> Result<V, V>
+a.compare_exchange_weak(current, new, success_order, failure_order) -> Result<V, V>
 a.fetch_add(delta, order) -> V
 a.fetch_sub(delta, order) -> V
-a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // thao tác bit
-a.fetch_max(value, order) / fetch_min                   // đơn điệu
+a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // thao tác bit (fetch_xor trên AtomicU8)
+a.fetch_max(value, order) / fetch_min                   // đơn điệu (AtomicInt)
 a.get_mut() -> &mut V                                   // truy cập duy nhất
-a.into_inner() -> V                                     // tiêu thụ (consumes)
 ```
 
 Trên `AtomicU16`, `swap`, `fetch_add`, `fetch_sub`, `fetch_and` và
@@ -119,10 +128,15 @@ trước khi truy cập bộ nhớ.
 ### Hàng rào bộ nhớ {#memory-fence}
 
 ```verum
-fence(order)              // rào chắn độc lập (mfence/lfence/sfence trên x86_64;
-                          // các biến thể dmb trên aarch64)
-compiler_fence(order)     // chỉ ngăn trình biên dịch sắp xếp lại lệnh
+mount core.sync.fence;
+mount core.intrinsics.{compiler_fence, MemoryOrder};
+
+fence(MemoryOrdering.SeqCst);          // rào chắn phần cứng độc lập (mfence/lfence/sfence trên x86_64;
+                                       // các biến thể dmb trên aarch64)
+compiler_fence(MemoryOrder.SeqCst);    // chỉ ngăn trình biên dịch sắp xếp lại lệnh (mount từ core.intrinsics)
 ```
+
+`core.sync` tái xuất `fence(order: MemoryOrdering)` từ `core.sync.atomic`, trong khi `compiler_fence(order: MemoryOrder)` không được `core.sync` tái xuất và phải được mount tường minh từ `core.intrinsics` (hoặc `core.intrinsics.atomic`).
 
 ### Hướng dẫn chọn thứ tự bộ nhớ {#ordering-guide}
 
@@ -192,8 +206,7 @@ dự kiến sau đây như một bảo đảm đồng bộ hóa đã được ki
 Khác với Rust, Verum KHÔNG tự động đánh dấu nhiễm độc khi xảy ra panic trong lúc hủy guard —
 ngôn ngữ hiện chưa cung cấp vị từ "đang tháo ngăn xếp" (currently unwinding). Bên gọi
 phát hiện trạng thái không nhất quán khi đang giữ guard PHẢI gọi
-`mutex.poison()` một cách tường minh trước khi ném lỗi. Được ghi nhận tại
-`core/sync/mutex.vr:91-104`; được ghim trong [bộ kiểm thử hồi quy](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex/regression_test.vr).
+`mutex.poison()` một cách tường minh trước khi ném lỗi. Xem `core/sync/mutex.vr` và [bộ kiểm thử hồi quy](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex/regression_test.vr).
 
 ---
 
@@ -277,7 +290,7 @@ sem.forget_permit()                      // giảm dung lượng vĩnh viễn
 lệnh nạp `Acquire` trong `release()` / `release_many()` / `add_permits()`. Nếu dùng
 `Relaxed`, một bên giải phóng đồng thời có thể đọc `waiters == 0` trước khi
 lệnh tăng của bên chờ trở nên khả kiến và bỏ qua lệnh `futex_wake`. Xem
-`core/sync/semaphore.vr:78-87`.
+`core/sync/semaphore.vr`.
 
 ---
 
@@ -296,7 +309,7 @@ cv.waiter_count() -> Int
 
 Một bên chờ chụp nhanh chuỗi 32-bit trong khi đang giữ mutex, giải phóng guard, và tạm dừng (park) nếu chuỗi vẫn khớp. Mỗi thông báo tăng chuỗi lên trước khi đánh thức các bên chờ. Điều này cũng bao quát trường hợp bên sản xuất giải phóng mutex vị từ trước khi thông báo. `wait_while` kiểm tra vị từ dưới mutex đã lấy lại sau mỗi lần thức dậy.
 
-`wait_timeout` trả về guard đã lấy lại và một cờ hết thời gian chờ. Thời lượng không dương yêu cầu lấy lại ngay lập tức. Một mutex bị nhiễm độc trả về `PoisonError` mang theo guard và cờ hết thời gian chờ.
+`wait_timeout` trả về `LockResult<(MutexGuard<T>, Bool)>`: guard đã lấy lại được ghép trực tiếp với một cờ boolean hết thời gian chờ (`true` khi hết thời gian chờ, `false` khi được thông báo hoặc thức dậy giả). Thời lượng không dương yêu cầu lấy lại ngay lập tức. Một mutex bị nhiễm độc trả về `PoisonError<(MutexGuard<T>, Bool)>` mang theo cả guard lẫn cờ hết thời gian chờ.
 
 Trình thông dịch so sánh chuỗi và đăng ký bên chờ dưới một khóa hàng đợi duy nhất. Đánh thức một địa chỉ rỗng trả về không. Lệnh phát quảng bá (broadcast) chỉ chạm tới các luồng đã đăng ký tại địa chỉ đó. Một hàm gọi lại `ThreadBuilder.spawn` gọi `Mutex.lock` hoặc `Condvar.notify_one` có thể bị từ chối vì trình biên dịch thiếu bằng chứng thuộc tính đồng bộ cho phương thức được nhập khẩu. Thao tác chặn gốc cũng phụ thuộc vào việc dọn dẹp guard và phần triển khai futex của nền tảng đích. Bộ phát futex gốc sinh ra các phép toán Darwin mà không chọn hệ điều hành đích. [Triển khai tạm dừng của trình thông dịch](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Triển khai futex gốc](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
@@ -347,7 +360,7 @@ phaser.is_terminated() -> Bool
 phaser.terminate()
 ```
 
-**Mã hóa trạng thái đóng gói (packed-state)** (xem `core/sync/barrier.vr:262-298`):
+**Mã hóa trạng thái đóng gói (packed-state)** (xem `core/sync/barrier.vr`):
 
 ```
 Bits 0-15:  parties (≤ 0xFFFF)
@@ -416,10 +429,14 @@ và `time_duration_add`.
 
 ## `Send` và `Sync` {#send-and-sync}
 
-Các giao thức đánh dấu được nhập khẩu từ `core.base.protocols`. Tự động suy dẫn cho
-các kiểu nguyên thủy, `Heap<T>`, `Shared<T>`, `List<T>`, `Map<K,V>`, `Set<T>`,
-`Channel<T>`, `Mutex<T>`, `Maybe<T>`, `Result<T,E>`, `AtomicInt`,
-`AtomicBool` dưới các ràng buộc `T: Send` / `T: Send + Sync` tương ứng.
+Các giao thức đánh dấu được nhập khẩu từ `core.base.protocols` và được tái xuất bởi
+`core.sync`. `core/sync/mod.vr` cung cấp triển khai cho các kiểu nguyên thủy,
+`Text`, `Heap<T>`, `Shared<T>`, `List<T>`, `Map<K, V>`, `Set<T>`,
+`Mutex<T>`, `Maybe<T>`, `Result<T, E>`, `AtomicInt`, và `AtomicBool`
+dưới các ràng buộc `T: Send` / `T: Send + Sync` tương ứng.
+Các kênh truyền thông điệp bất đồng bộ nằm trong
+[`core.async.channel`](/vi/docs/stdlib/async#channels) (`Sender<T>` và
+`Receiver<T>`), không nằm trong `core.sync`.
 
 ```verum
 type Send is protocol {};      // giá trị có thể được chuyển qua lại giữa các luồng
@@ -430,14 +447,13 @@ type Sync is protocol {};      // &T có thể được chia sẻ giữa các lu
 
 | Kiểu | `Send` khi | `Sync` khi |
 |---|---|---|
-| kiểu nguyên thủy (Int / Float / Bool / Byte / Char / Text) | luôn luôn | luôn luôn |
+| kiểu nguyên thủy (`Int` / `Float` / `Bool` / `Byte` / `Char` / `Text`) | luôn luôn | luôn luôn |
 | `Heap<T>` | `T: Send` | `T: Send + Sync` |
 | `Shared<T>` | `T: Send + Sync` | `T: Send + Sync` |
 | `List<T>` / `Set<T>` | `T: Send` | `T: Send + Sync` |
-| `Map<K, V>` | `K: Send, V: Send` | `K: Send + Sync, V: Send + Sync` |
-| `Channel<T>` | `T: Send` | `T: Send` |
+| `Map<K, V>` | `K: Hash + Eq + Send, V: Send` | `K: Hash + Eq + Send + Sync, V: Send + Sync` |
 | `Mutex<T>` | `T: Send` | `T: Send` (khóa bảo đảm tính loại trừ lẫn nhau) |
-| `Maybe<T>` / `Result<T, E>` | mọi thành phần đều Send | mọi thành phần đều Send + Sync |
+| `Maybe<T>` / `Result<T, E>` | mọi thành phần đều `Send` | mọi thành phần đều `Send + Sync` |
 | `AtomicInt` / `AtomicBool` | luôn luôn | luôn luôn |
 
 ### Từ chối tham gia (Opting out) {#opting-out}
@@ -464,11 +480,14 @@ public module prelude {
 }
 ```
 
-Nhập khẩu prelude tuyển chọn hoặc toàn bộ bề mặt `core.sync`:
+Nhập khẩu prelude tuyển chọn, mô-đun tổng `core.sync`, hoặc các kiểu chỉ có ở mô-đun con:
 
 ```verum
-mount core.sync.prelude.*;      // các kiểu đồng bộ cốt lõi tuyển chọn & điểm đánh dấu Send/Sync
-mount core.sync.*;              // toàn bộ tái xuất mô-đun
+mount core.sync.prelude.*;                              // các kiểu đồng bộ cốt lõi tuyển chọn & điểm đánh dấu Send/Sync
+mount core.sync.*;                                      // tái xuất ở mô-đun tổng
+mount core.sync.once.OnceLock;                          // chỉ có ở mô-đun con (không nằm trong mô-đun tổng core.sync)
+mount core.sync.atomic.{SpinLock, FutexLock};           // khóa cấp thấp chỉ có ở mô-đun con
+mount core.sync.mutex.{LockResult, TryLockResult, PoisonError, TryLockError};
 ```
 
 ---

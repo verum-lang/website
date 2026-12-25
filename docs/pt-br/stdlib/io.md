@@ -19,15 +19,34 @@ status_defects:
     summary: "Polling de E/S assíncrona via IoEngine.poll permanece parcial entre plataformas"
 locale: "pt-br"
 canonicalId: "stdlib/io"
-canonicalSha256: "a695555ced21b13f"
+canonicalSha256: "6d957c8cb5fc2633"
 slug: "/pt-br/docs/stdlib/io"
 ---
 
 # `core.io` — Arquivos, caminhos, fluxos, processos {#core-io-files-paths-streams-processes}
 
-E/S de arquivos, manipulação de caminhos, fluxos padrão, processos e a
-família de protocolos `Read`/`Write`/`Seek`/`BufRead`. Ambas as variantes
-síncrona e assíncrona são fornecidas.
+E/S de arquivos, manipulação de caminhos, fluxos padrão, processos filhos,
+fluxos com buffer e a família de protocolos `Read`/`Write`/`Seek`/`BufRead`.
+`core.io` situa-se no **Anel 2 (`data`)**; os protocolos de E/S assíncrona
+(`AsyncRead`, `AsyncWrite`, `AsyncBufRead`) residem em
+[`core.async.io_protocols`](/pt-br/docs/stdlib/async) (Anel 3).
+
+### Prelúdio (`core.io.prelude`) {#prelude-core-io-prelude}
+
+```verum
+mount core.io.prelude.*;
+```
+
+`core.io.prelude` reexporta:
+
+- **Erros:** `IoError`, `IoResult`
+- **Protocolos síncronos:** `Read`, `Write`, `BufRead` (`AsyncRead` e `AsyncWrite` residem em `core.async.io_protocols`, não em `core.io.prelude`)
+- **Tipos:** `File`, `BufReader`, `BufWriter`, `Path`, `PathBuf`
+- **Funções:** `print`, `println`, `eprint`, `eprintln`, `read_to_string`, `read_line`, `exists`, `is_file`, `is_dir` e (no Linux, macOS e Windows) `read_dir`
+
+No nível guarda-chuva de `core.io`, `core.io.copy` é o auxiliar de cópia de fluxo
+de `core.io.buffer` (use `core.io.fs.copy` para cópia arquivo a arquivo), e
+`Cursor<T>` é montado a partir de `core.io.buffer`.
 
 ## Status dos submódulos {#submodule-status}
 
@@ -427,7 +446,7 @@ fn process_lines(path: &Path) -> IoResult<Int> {
         let line = line?;
         if line.starts_with("ERROR") { count = count + 1; }
     }
-    Ok(count)
+    Result.Ok(count)
 }
 ```
 
@@ -475,12 +494,12 @@ contraparte mutável. Ambos são UTF-8 válidos.
 
 ```verum
 Path.new(s: &Text) -> Path
-Path.from_str(s: &str) -> Path                     // literal de string bruto
+Path.from_str(s: &Text) -> Path
 
 PathBuf.new() -> PathBuf
 PathBuf.with_capacity(capacity: Int) -> PathBuf
 PathBuf.from(s: &Text) -> PathBuf
-PathBuf.from_str(s: &str) -> PathBuf
+PathBuf.from_str(s: &Text) -> PathBuf
 PathBuf.default() -> PathBuf                       // == new()
 ```
 
@@ -508,7 +527,7 @@ p.ends_with(suffix: &Path) -> Bool                 // componente a componente
 p.strip_prefix(prefix: &Path) -> Maybe<Path>
 
 p.exists() -> Bool                                 // acessa o sistema de arquivos
-p.is_file() -> Bool / is_dir() / is_symlink()
+p.is_file() -> Bool / p.is_dir() -> Bool           // use fs.is_symlink(&p) para links simbólicos
 ```
 
 ### Mutação (PathBuf) {#mutation-pathbuf}
@@ -625,11 +644,11 @@ type FileType is
     | Unknown;
 ```
 
-| | |
+| Método | Retorna |
 |---|---|
-| `ft.is_file() -> Bool` |  |
-| `ft.is_dir() -> Bool` |  |
-| `ft.is_symlink() -> Bool` |  |
+| `ft.is_file()` | `Bool` |
+| `ft.is_dir()` | `Bool` |
+| `ft.is_symlink()` | `Bool` |
 
 
 > **Nota:** O `FileType` de 4 variantes agrupa os 8 tipos do POSIX
@@ -730,11 +749,15 @@ run(program: Text, args: List<Text>) -> Result<Output, Text>
 
 ---
 
-## Motor de E/S (multiplexador assíncrono) {#i-o-engine-async-multiplexer}
+## Motor de E/S (`core.io.engine`) {#i-o-engine-core-io-engine}
 
-E/S assíncrona nativa da plataforma via `kqueue` (macOS/BSD), `epoll` (Linux)
-ou IOCP (Windows). Usado internamente por `core.net.*` e pelo caminho de
+Multiplexação de E/S assíncrona nativa da plataforma via `kqueue` (macOS/BSD),
+`epoll` (Linux) ou IOCP (Windows), pareada com configuração de socket de baixo
+nível (`Socket`) e operações de socket assíncronas apoiadas pelo motor
+(`AsyncSocket`). Usado internamente por `core.net.*` e pelo caminho de
 roteamento de E/S não bloqueante.
+
+### `IoEngine` e `IoEvent` {#ioengine-and-ioevent}
 
 ```verum
 type IoEngine is { handle: Int };
@@ -745,21 +768,50 @@ const IO_ENGINE_MAX_CAPACITY: Int = 65536;
 const IO_ENGINE_MAX_POLL_EVENTS: Int = 4096;
 
 IoEngine.new() -> IoEngine
-IoEngine.with_capacity(capacity: Int) -> IoEngine
+IoEngine.with_capacity(capacity: Int) -> IoEngine   // limitado a [default, MAX_CAPACITY]
 
-IoEvent.Read() -> IoEvent           // flags = 1
-IoEvent.Write() -> IoEvent          // flags = 2
-IoEvent.ReadWrite() -> IoEvent      // flags = 3 = Read | Write
+IoEvent.Read() -> IoEvent           // flags = 1 (EPOLLIN / EVFILT_READ)
+IoEvent.Write() -> IoEvent          // flags = 2 (EPOLLOUT / EVFILT_WRITE)
+IoEvent.ReadWrite() -> IoEvent      // flags = 3 (Read | Write)
 
 e.register(fd: Int, event: IoEvent) -> Int
 e.deregister(fd: Int) -> Int
 e.modify(fd: Int, event: IoEvent) -> Int
-e.poll(max: Int, timeout_ns: Int) -> Int
-e.is_ready(fd: Int, event: IoEvent) -> Bool
-e.take_ready(fd: Int, event: IoEvent) -> Bool
+e.poll(max: Int, timeout_ns: Int) -> Int            // timeout_ns: -1 bloqueia, 0 não bloqueante
+e.is_ready(fd: Int, event: IoEvent) -> Bool         // sondagem de prontidão não consumidora
+e.take_ready(fd: Int, event: IoEvent) -> Bool       // sondagem de prontidão consumidora
 e.destroy()
 e.is_valid() -> Bool
 ```
+
+### `Socket` — auxiliares de opções de socket {#socket-socket-option-helpers}
+
+Métodos estáticos em namespace unitário que encapsulam intrínsecos brutos de
+opções de socket em um descritor de arquivo:
+
+| Método | Assinatura | Comportamento |
+|---|---|---|
+| `Socket.set_nonblocking` | `fn set_nonblocking(fd: Int) -> Int` | Habilita o modo não bloqueante em `fd`. |
+| `Socket.set_blocking` | `fn set_blocking(fd: Int) -> Int` | Restaura o modo bloqueante em `fd`. |
+| `Socket.set_reuseaddr` | `fn set_reuseaddr(fd: Int) -> Int` | Habilita `SO_REUSEADDR`. |
+| `Socket.set_nodelay` | `fn set_nodelay(fd: Int) -> Int` | Habilita `TCP_NODELAY` (desabilita o algoritmo de Nagle). |
+| `Socket.set_keepalive` | `fn set_keepalive(fd: Int) -> Int` | Habilita `SO_KEEPALIVE`. |
+| `Socket.get_error` | `fn get_error(fd: Int) -> Int` | Lê o erro pendente do socket (`SO_ERROR`). |
+
+### `AsyncSocket` — operações de socket apoiadas pelo motor {#asyncsocket-engine-backed-socket-operations}
+
+Encapsula um handle `IoEngine` compartilhado para realizar operações de aceite,
+leitura e escrita guiadas por prontidão com timeouts em nanossegundos (`-1`
+bloqueia indefinidamente, `0` é não bloqueante; handles, descritores, buffers
+inválidos ou timeouts negativos retornam `-1`, enquanto uma leitura ou escrita
+de comprimento zero retorna `0`):
+
+| Método | Assinatura | Comportamento |
+|---|---|---|
+| `AsyncSocket.new` | `fn new(engine: IoEngine) -> AsyncSocket` | Vincula operações de socket a `engine`. |
+| `accept` | `fn accept(&self, listen_fd: Int, timeout_ns: Int) -> Int` | Aguarda uma conexão recebida em `listen_fd`; retorna o fd aceito ou `-1`. |
+| `read` | `fn read(&self, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int` | Aguarda legibilidade e lê até `len` bytes no endereço bruto de buffer `buf`. |
+| `write` | `fn write(&self, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int` | Aguarda gravabilidade e escreve até `len` bytes a partir do endereço bruto de buffer `buf`. |
 
 ---
 

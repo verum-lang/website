@@ -1,17 +1,20 @@
 ---
 sidebar_position: 2
 title: "API başvurusu — uygulama çerçevesi"
-description: "Model, Command, Subscription, run ve run_async uygulama çerçevesi API'si."
+description: "Model, Command, Subscription, run, run_async, etkileşimli istemler ve OSC 133 erişilebilirlik işaretçileri."
+status: unverified
+status_detail: "Model, Command, Subscription, run, run_async, istemler ve OSC 133 erişilebilirlik yardımcıları core.term.app içinde uygulanmıştır; core-tests/term/app/prompt şu anda INVENTORY.md içinde unverified durumdadır."
 locale: "tr"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "48b344811306606c"
+canonicalSha256: "2e5a9a3b9762d095"
 slug: "/tr/docs/stdlib/term/reference/api-app"
 ---
 
 # API başvurusu — uygulama çerçevesi {#api-reference-application-framework}
 
-Tüm semboller `core.term.app` içinde bulunur; çoğu `core.term.app.*`
-üzerinden yeniden dışa aktarılır.
+Tüm Katman 6 türleri ve işlevleri `core.term.app` içinde yer alır
+(`core.term.app.{app, command, subscription, prompt, accessibility}`
+genelinde uygulanmıştır).
 
 ## `Model` protokolü {#model-protocol}
 
@@ -19,10 +22,10 @@ Tüm semboller `core.term.app` içinde bulunur; çoğu `core.term.app.*`
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { none() }
+    fn init(&self) -> Command<Self.Msg> { Command.Noop }
     fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
     fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
+    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
     fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
     fn on_quit(&mut self) {}
 };
@@ -40,20 +43,20 @@ public type Command<Msg> is
     | Tick(Duration, fn() -> Msg)
     | Quit;
 
-// oluşturucular
-public fn none<Msg>() -> Command<Msg>
-public fn perform<Msg>(f: fn() -> Msg) -> Command<Msg>
-public fn task<Msg, F: AppFuture<Msg>>(fut: F) -> Command<Msg>
-public fn batch<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>
-public fn sequence<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>
-public fn tick<Msg>(delay: Duration, f: fn() -> Msg) -> Command<Msg>
-public fn quit<Msg>() -> Command<Msg>
+// Serbest işlev oluşturucuları (core.term.app tarafından yeniden dışa aktarılır)
+public fn none<Msg>() -> Command<Msg>;
+public fn perform<Msg>(f: fn() -> Msg) -> Command<Msg>;
+public fn task<Msg, F: AppFuture<Msg>>(fut: F) -> Command<Msg>;
+public fn batch<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>;
+public fn sequence<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>;
+public fn tick<Msg>(delay: Duration, f: fn() -> Msg) -> Command<Msg>;
+public fn quit<Msg>() -> Command<Msg>;
 
-// birleştiriciler
+// Birleştiriciler
 implement<Msg> Command<Msg> {
-    fn is_noop(&self) -> Bool
-    fn and(self, other: Command<Msg>) -> Command<Msg>    // paralel dağıtım; Noop değerini yutar
-    fn then(self, other: Command<Msg>) -> Command<Msg>   // seri; Sequence'i düzleştirir
+    public fn is_noop(&self) -> Bool;
+    public fn and(self, other: Command<Msg>) -> Command<Msg>;   // dağıtma; Noop'u yutar
+    public fn then(self, other: Command<Msg>) -> Command<Msg>;  // sıralı; Sequence'ı düzleştirir
 }
 ```
 
@@ -68,21 +71,29 @@ public type Subscription<Msg> is
     | StreamSub(Heap<dyn AppStream<Msg>>)
     | Batch(List<Subscription<Msg>>);
 
-public fn none<Msg>() -> Subscription<Msg>
-public fn interval<Msg>(period: Duration, f: fn() -> Msg) -> Subscription<Msg>
-public fn every<Msg>(period: Duration, f: fn(Instant) -> Msg) -> Subscription<Msg>
-public fn once<Msg>(delay: Duration, f: fn() -> Msg) -> Subscription<Msg>
-public fn from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>
-public fn batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>
+// `core.term.app` tarafından yeniden dışa aktarıldığı biçimiyle serbest işlev oluşturucuları:
+public fn sub_none<Msg>() -> Subscription<Msg>;
+public fn interval<Msg>(period: Duration, f: fn() -> Msg) -> Subscription<Msg>;
+public fn every<Msg>(period: Duration, f: fn(Instant) -> Msg) -> Subscription<Msg>;
+public fn once<Msg>(delay: Duration, f: fn() -> Msg) -> Subscription<Msg>;
+public fn sub_from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>;
+public fn sub_batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>;
 ```
+
+:::note{title="`core.term.app` içindeki abonelik oluşturucu takma adları"}
+`core.term.app.subscription`, `none`, `from_stream` ve `batch` işlevlerini
+tanımlar. Şemsiye `core.term.app` modülü bunları `core.term.app.command.{none, batch}`
+ile çakışmamaları için **`sub_none`**, **`sub_from_stream`** ve **`sub_batch`**
+olarak yeniden dışa aktarır.
+:::
 
 ## Giriş noktaları {#entry-points}
 
 ```verum
-/// Eşzamanlı giriş — dahili olarak asenkron çalışma zamanı üzerinde bloklanır.
+/// Eşzamanlı giriş — dahili olarak eşzamansız çalışma zamanını yürütür.
 public fn run<M: Model>(model: M) -> IoResult<()>;
 
-/// Asenkron giriş — select / join aracılığıyla kullanıcı future'larıyla bütünleşir.
+/// Eşzamansız giriş — select / join aracılığıyla çağıran geleceklerle (future) tümleşir.
 public async fn run_async<M: Model>(model: M) -> IoResult<()>;
 ```
 
@@ -96,27 +107,20 @@ public fn multi_select(message: Text, options: &List<Text>) -> IoResult<List<Int
 public fn password(message: Text) -> IoResult<Text>;
 ```
 
-Etkileşimli bir istem, standart girdiden bir sonraki tuş olayını okumadan önce
-bir çerçeve (frame) işler. Çıkışta terminali geri yüklemeye çalışır. Kurulum,
-çizim ve girdi hataları `IoResult` üzerinden iletilir. Bir yanıt kabul
-edildiyse veya iptal edildiyse, geri yükleme hatası çağırana döndürülür.
+Etkileşimli bir istem standart girdiden tuş olaylarını okumadan önce bir
+çerçeve çizer ve çıkışta uçbirimi geri yükler. Kurulum, çizim, girdi ve
+uçbirim geri yükleme hataları `IoResult` üzerinden yayılır.
 
-Her iki seçim işlevi de sıfır tabanlı dizinler döndürür. Boş seçenekler
-hemen `Maybe.None` veya boş bir liste üretir. Escape aynı değerleri
-döndürür. `confirm` içinde Enter, Escape ve `n` yanıtı `false` verirken,
-`y` yanıtı `true` verir. Her iki harfin büyük hali de kabul edilir.
+- `select` ve `multi_select` sıfır tabanlı dizinler döndürür; boş seçenek listeleri uçbirimi açmadan hemen `Maybe.None` veya boş bir liste döndürür. Escape tuşuna basmak aynı boş sonuçla iptal eder.
+- `confirm` içinde Enter, Escape, `n` ve `N` yanıtları `false`; `y` ve `Y` yanıtları `true` verir.
+- `input` ve `password` grafem sınırı yaklaşımını kullanır (bir taban karakterini birleştirici işaretiyle birlikte taşır ve siler, `password` içinde küme başına bir maske glifi görüntüler). Enter kabul eder; Escape boş metin döndürür.
+- Escape, Alt akorları ve ok dizileri `0x1B` başlangıç baytını paylaştığından, istem okuyucu yalın bir Escape'i iptal olarak değerlendirmeden önce bir takip baytı için en fazla 30 ms bekler.
 
-`input` ve `password`, metin bileşeninin grafem sınırı yaklaşımını
-kullanır. Örneğin, bir harfi birleştirici aksanıyla birlikte taşır ve
-silerler; `password` bu çift için tek bir maske glifi gösterir. Enter
-düzenlenen metni döndürür, Escape olayı ise boş metin döndürür.
+## Erişilebilirlik (`core.term.app.accessibility`) {#accessibility-core-term-app-accessibility}
 
-Bir terminal Escape, Alt ve ok tuşları için aynı başlangıç baytını
-gönderebilir. Olay okuyucu bir sonraki bayt için en fazla 30 milisaniye
-bekler. Escape tuşuna tek başına basılması bu sürenin ardından istemi
-iptal eder.
-
-## Erişilebilirlik {#accessibility}
+`core.term.app`, `SemanticZone`, `Politeness` ve `write_semantic_zone`
+öğelerini yeniden dışa aktarır. Dört kolaylık `mark_*` yardımcısı doğrudan
+`core.term.app.accessibility` üzerinden bağlanır:
 
 ```verum
 public type SemanticZone is
@@ -130,12 +134,12 @@ public type SemanticZone is
 public type Politeness is Off | Polite | Assertive;
 
 public fn write_semantic_zone(writer: &mut (dyn EscapeWriter), zone: SemanticZone) -> IoResult<()>;
-public fn mark_prompt_start(writer: &mut (dyn EscapeWriter))      -> IoResult<()>;
-public fn mark_command_input(writer: &mut (dyn EscapeWriter))     -> IoResult<()>;
-public fn mark_command_output(writer: &mut (dyn EscapeWriter))    -> IoResult<()>;
+public fn mark_prompt_start(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
+public fn mark_command_input(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
+public fn mark_command_output(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
 public fn mark_command_end(writer: &mut (dyn EscapeWriter), exit_code: Int) -> IoResult<()>;
 ```
 
-Bunlar OSC 133 dizileri yayar; tümleşik kabuklar (`iTerm`, `WezTerm`,
-`Ghostty`, `Kitty`) bunları geri kaydırma (scrollback) anlambilimi ve ekran
-okuyucu bütünleştirmesi için kullanır.
+Bunlar kabuklar ve uçbirim öykünücüleri (iTerm2, WezTerm, Ghostty, Kitty)
+tarafından istem atlama, komut çıktısı seçimi ve ekran okuyucu gezinmesi
+için tüketilen OSC 133 dizilerini yayar.

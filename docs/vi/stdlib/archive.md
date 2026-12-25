@@ -1,44 +1,49 @@
 ---
 sidebar_position: 5
 title: archive
-description: "Tạo kho lưu trữ tar, kiểm tra góc nhìn mục nhập dạng mượn và xác thực toàn bộ luồng lưu trữ có giới hạn."
+description: "Tạo và xác thực kho lưu trữ tar USTAR/GNU/PAX (core.archive.tar), kiểm tra góc nhìn ArchiveEntry và TarEntry, cưỡng chế đọc nghiêm ngặt có giới hạn và kết hợp với core.compress."
 status: regression-only
 locale: "vi"
 canonicalId: "stdlib/archive"
-canonicalSha256: "d864643dbbf15478"
+canonicalSha256: "2018f74ab25ebf51"
 slug: "/vi/docs/stdlib/archive"
 ---
 
 # `core.archive` — Đóng gói kho lưu trữ tệp {#core-archive-file-archive-packaging}
 
-Một kho lưu trữ nhóm các mục nhập có tên vào trong một luồng byte duy nhất.
-Việc nén được tách riêng: `core.archive.tar` đọc và ghi các byte tar;
-`core.compress.mod_gzip.Gzip` giải mã các byte gzip trước khi các byte đó
-đi tới bộ đọc tar.
+`core.archive` cung cấp chức năng đóng gói kho lưu trữ nhiều tệp tại **Ring 4 (language-services)**. Mô-đun tách biệt việc đóng gói (`List<Entry> -> List<Byte>`) khỏi việc nén luồng byte ([`core.compress`](/vi/docs/stdlib/compress)): `core.archive.tar` đọc và ghi các luồng tar không nén, còn bên gọi tự bọc hoặc mở bọc các tầng gzip hoặc zstd một cách tường minh.
 
-Hãy sử dụng `read_archive_strict` để xác thực toàn bộ đầu vào. Hàm này kiểm tra
-cấu trúc khung và giới hạn tài nguyên trước khi trả về các mục nhập. Bên gọi
-vẫn phải xác thực đường dẫn, loại mục nhập và siêu dữ liệu ứng dụng trước khi
-sử dụng một kho lưu trữ không đáng tin cậy.
+Hãy sử dụng `core.archive.tar.read_archive_strict` kèm theo `TarReadLimits` tường minh bất cứ khi nào đọc các kho lưu trữ không đáng tin cậy. Hàm này xác thực toàn bộ cấu trúc khung, cận số học, phần mở rộng và phần đệm số không trước khi trả về bất kỳ mục nhập nào.
 
-## Tạo và kiểm tra kho lưu trữ tar {#create-and-inspect-a-tar-archive}
+## Bố cục mô-đun {#module-layout}
 
-Chương trình hoàn chỉnh dưới đây ghi một mục nhập tệp nhị phân và đọc lại nó
-với các giới hạn tường minh. Hãy chạy bằng `verum run --tier interpret` trong một dự án.
+| Mô-đun | Các thành phần xuất |
+| --- | --- |
+| `core.archive` | `public module tar`, giao thức `Archive`, `ArchiveEntry` (và các getter), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, các hàm tạo phổ quát (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), và các mục xuất lại có tiền tố `tar_` từ `core.archive.tar`. |
+| `core.archive.tar` | `TarEntry` (và các getter), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
+
+## Bắt đầu nhanh: tạo và xác thực nghiêm ngặt một kho lưu trữ tar {#quick-start-create-and-strictly-verify-a-tar-archive}
+
+Chương trình hoàn chỉnh dưới đây tạo một kho lưu trữ tar chứa một mục nhập nhị phân và xác thực nó bằng `TarReadLimits` tường minh (chạy với `verum run --tier interpret`):
 
 ```verum
 mount core.archive.tar.{
-    TarEntry, TarReadLimits, entry_for_file, write_archive, read_archive_strict,
+    TarEntry, TarReadLimits, entry_for_file, read_archive_strict, write_archive,
 };
 
 fn main() {
     let content: List<Byte> = [0_u8, 65_u8, 255_u8];
     let entries: List<TarEntry> = [entry_for_file("payload.bin", content, 0o644, 0)];
     let bytes = write_archive(&entries).unwrap();
+
     let limits = TarReadLimits {
-        max_input_bytes: 4096, max_entries: 1, max_entry_bytes: 3,
-        max_total_content_bytes: 3, max_extensions: 0,
-        max_extension_bytes: 0, max_text_bytes: 64,
+        max_input_bytes: 4096,
+        max_entries: 1,
+        max_entry_bytes: 3,
+        max_total_content_bytes: 3,
+        max_extensions: 0,
+        max_extension_bytes: 0,
+        max_text_bytes: 64,
         max_trailing_padding_bytes: 0,
     };
     let decoded = read_archive_strict(bytes.as_slice(), &limits).unwrap();
@@ -49,165 +54,194 @@ fn main() {
 }
 ```
 
-Ví dụ này kiểm thử việc thực thi bằng trình thông dịch. Nó không khẳng định
-hỗ trợ AOT thuần cho mọi thao tác lưu trữ.
+## Kết hợp `core.archive` với `core.compress` (`.tar.gz` / `.tar.zst`) {#composing-core-archive-with-core-compress-tar-gz-tar-zst}
 
-## Góc nhìn mục nhập dạng mượn {#borrowed-entry-views}
+`core.archive` chủ ý giữ việc nén trực giao với đóng gói. Để tạo và giải nén an toàn một gói `.tar.gz`, hãy mã hóa các byte tar bằng `core.compress.mod_gzip.Gzip.encode` khi ghi, và giải mã bằng `Gzip.decode_single` có giới hạn trước khi truyền các byte đã giải nén cho `read_archive_strict` khi đọc:
 
-`TarEntry` lưu trữ các trường của nó ở chế độ riêng tư. Các hàm truy cập mượn
-những giá trị được lưu; việc đọc đường dẫn, loại hay tải trọng không đòi hỏi
-phải sao chép toàn bộ mục nhập.
+```verum
+mount core.archive.tar.{
+    TarEntry, TarReadError, TarReadLimits, entry_for_file,
+    read_archive_strict, write_archive,
+};
+mount core.compress.mod_gzip.Gzip;
+
+fn pack_tar_gz(entries: &List<TarEntry>) -> List<Byte> {
+    let tar_bytes = write_archive(entries).unwrap();
+    let mut gz_out: List<Byte> = List.new();
+    let _ = Gzip.encode(tar_bytes.as_slice(), 6, &mut gz_out).unwrap();
+    gz_out
+}
+
+fn unpack_tar_gz(
+    gz_bytes: &[Byte],
+    max_uncompressed: Int,
+    limits: &TarReadLimits,
+) -> Result<List<TarEntry>, TarReadError> {
+    let mut tar_bytes: List<Byte> = List.new();
+    let _ = Gzip.decode_single(gz_bytes, max_uncompressed, &mut tar_bytes).unwrap();
+    read_archive_strict(tar_bytes.as_slice(), limits)
+}
+```
+
+Hoán đổi `Gzip.encode` / `Gzip.decode_single` lấy `core.compress.mod_zstd.Zstd.encode` / `Zstd.decode` để tạo và xác thực các gói `.tar.zst` theo cùng kỷ luật giới hạn hai giai đoạn.
+
+## `core.archive.tar` — Các mục nhập tar, kiểu và ghi dữ liệu {#core-archive-tar-tar-entries-types-and-writing}
+
+### Góc nhìn mượn của `TarEntry` {#tarentry-borrowed-views}
+
+`TarEntry` giữ tất cả các trường ở chế độ riêng tư để bên gọi kiểm tra đường dẫn, loại mục nhập và tải trọng nhị phân theo tham chiếu mà không cần sao chép:
 
 | Phương thức | Kiểu trả về | Ý nghĩa |
-|---|---|---|
-| `path()` | `&Text` | Đường dẫn lưu trữ, sử dụng dấu phân cách `/`. |
-| `entry_type()` | `&EntryType` | Tệp thông thường, thư mục, liên kết hoặc một loại tar khác. |
-| `content()` | `&List<Byte>` | Tải trọng nhị phân chính xác. |
-| `mode()` | `Int` | Các bit chế độ POSIX. |
-| `mtime()` | `Int` | Thời gian sửa đổi tính theo giây Unix. |
+| --- | --- | --- |
+| `path()` | `&Text` | Đường dẫn trong kho lưu trữ dùng dấu phân cách `/` (chưa xác thực; bên gọi phải chuẩn hóa/sàng lọc trước khi giải nén ra đĩa). |
+| `entry_type()` | `&EntryType` | Tệp thông thường, thư mục, liên kết tượng trưng/liên kết cứng (mang đích `&Text`) hoặc kiểu tar đặc biệt. |
+| `content()` | `&List<Byte>` | Tải trọng nhị phân chính xác (chỉ khác rỗng đối với tệp thông thường). |
+| `mode()` | `Int` | Các bit quyền POSIX (ví dụ `0o644` hoặc `0o755`). |
+| `mtime()` | `Int` | Thời gian chỉnh sửa tính bằng giây Unix. |
 
-Hãy giữ góc nhìn dạng mượn trong phạm vi vòng đời của mục nhập sở hữu nó. Hãy
-tạo một bản sao tường minh khi giá trị cần sống lâu hơn chủ sở hữu đó. Kiểm tra
-`EntryType.Symlink(target)` và `EntryType.Hardlink(target)` để đọc đích của
-liên kết; một liên kết không phải là tệp thông thường.
+### `EntryType` và các hàm tạo {#entrytype-and-constructors}
 
-## Các hàm khởi tạo và ghi dữ liệu {#constructors-and-writing}
+`EntryType` có chín biến thể (`RegularFile`, `Directory`, `Symlink(Text)`, `Hardlink(Text)`, `CharDevice`, `BlockDevice`, `Fifo`, `PaxExtendedHeader`, `PaxGlobalHeader`), được ánh xạ tới các byte ASCII typeflag USTAR chuẩn tắc (`'0'`, `'5'`, `'2'`, `'1'`, `'3'`, `'4'`, `'6'`, `'x'`, `'g'`) thông qua `entry_type_byte(&EntryType) -> Byte`.
 
-Các hàm sau nằm trong `core.archive.tar` và trả về `TarEntry`:
+| Hàm tạo (`core.archive.tar`) | Chữ ký | Ghi chú |
+| --- | --- | --- |
+| `entry_for_file` | `(path: Text, content: List<Byte>, mode: Int, mtime: Int) -> TarEntry` | Tệp thông thường; đặt `size = content.len()`, `uid/gid = Some(0)`. |
+| `entry_for_directory` | `(path: Text, mode: Int, mtime: Int) -> TarEntry` | Mục nhập thư mục với nội dung rỗng. |
+| `entry_for_symlink` | `(path: Text, target: Text, mtime: Int) -> TarEntry` | Liên kết tượng trưng dùng quyền quy ước `0o777`. |
+| `entry_for_symlink_with_mode` | `(path: Text, target: Text, mode: Int, mtime: Int) -> TarEntry` | Liên kết tượng trưng bảo toàn quyền POSIX tường minh. |
+| `entry_for_hardlink` | `(path: Text, target: Text, mode: Int, mtime: Int) -> TarEntry` | Liên kết cứng lưu trữ `target` mà không truy cập hệ thống tệp. |
 
-| Hàm khởi tạo | Tham số |
-|---|---|
-| `entry_for_file` | `path: Text`, `content: List<Byte>`, `mode: Int`, `mtime: Int` |
-| `entry_for_directory` | `path: Text`, `mode: Int`, `mtime: Int` |
-| `entry_for_symlink` | `path: Text`, `target: Text`, `mtime: Int`; chế độ mặc định là `0o777`. |
-| `entry_for_symlink_with_mode` | `path: Text`, `target: Text`, `mode: Int`, `mtime: Int` |
-| `entry_for_hardlink` | `path: Text`, `target: Text`, `mode: Int`, `mtime: Int` |
+`write_archive(entries: &List<TarEntry>) -> Result<List<Byte>, TarError>` phát ra các phần đầu USTAR kèm hai khối toàn số không 512 byte kết thúc. Các đường dẫn không thể tách trên ranh giới `/` thành tiền tố 155 byte và tên 100 byte sẽ tự động nhận thêm một phần đầu mở rộng PAX cục bộ đứng trước mang `path`.
 
-`write_archive(&List<TarEntry>)` trả về `Result<List<Byte>, TarError>` chứa
-các byte tar chưa nén. Hàm này không ghi tệp, không nén kết quả và không cấp
-quyền giải nén các mục nhập. Để bọc các byte tar trong định dạng gzip, hãy truyền
-chúng cùng với mức nén và bộ đệm đầu ra tới [`Gzip.encode`](/vi/docs/stdlib/compress).
+`TarError` (9 biến thể, triển khai `Display` và `Debug`): `TruncatedArchive`, `BadMagic`, `InvalidNumeric(Text)`, `InvalidChecksum`, `UnsupportedTypeflag(Byte)`, `NameTooLong`, `PaxParseError(Text)`, `InvalidUtf8`, `UnexpectedEof`.
 
-## Đọc toàn luồng nghiêm ngặt {#strict-complete-stream-reading}
+## Đọc nghiêm ngặt toàn bộ luồng {#strict-complete-stream-reading}
 
-`read_archive_strict(bytes: &[Byte], limits: &TarReadLimits)` trả về
-`Result<List<TarEntry>, TarReadError>`. Hồ sơ được hỗ trợ của hàm bao gồm:
+`read_archive_strict(bytes: &[Byte], limits: &TarReadLimits) -> Result<List<TarEntry>, TarReadError>` xác thực toàn bộ bộ đệm tar không nén dựa trên một hồ sơ tường minh và ngân sách tài nguyên trước khi trả về bất kỳ mục nhập nào.
 
-- Phần đầu USTAR và GNU chính xác, bao gồm số bát phân không âm có kiểm tra và số nhị phân GNU.
-- Tệp thông thường, thư mục, liên kết tượng trưng và liên kết cứng.
-- Phần mở rộng đường dẫn dài và liên kết dài của GNU.
-- Một phần đầu PAX cục bộ cho mỗi mục nhập, với các trường `path`, `linkpath`, `size`, `uid`, `gid`,
-  `uname`, `gname` và `mtime` số nguyên. PAX `size` điều khiển phần tải trọng vật lý
-  và phần đệm của mục nhập kế tiếp.
+**Hồ sơ được chấp nhận:**
 
-Đường dẫn và siêu dữ liệu dạng văn bản phải là UTF-8. Bộ đọc từ chối ký tự NUL
-nhúng trong các giá trị mở rộng, các phần mở rộng trùng lặp hoặc xung đột, phần
-mở rộng mồ côi, PAX toàn cục, tệp thưa (sparse file), thiết bị, FIFO, khóa PAX
-không xác định và các cờ loại không được hỗ trợ. Siêu dữ liệu số âm hoặc số thập
-phân bị từ chối. Các số nhị phân GNU mơ hồ có bit dấu được bật cũng bị từ chối.
+- Phần đầu 512 byte đúng chuẩn USTAR (`"ustar\000"`) và GNU (`"ustar  \0"`) với tổng kiểm tra đã xác minh và các trường số bát phân hoặc nhị phân GNU không âm.
+- Tệp thông thường (`'0'` / NUL), thư mục (`'5'`), liên kết cứng (`'1'`) và liên kết tượng trưng (`'2'`).
+- Phần mở rộng đường dẫn dài (`'L'`) và liên kết dài (`'K'`) của GNU (phải kết thúc bằng một byte NUL duy nhất và không chứa byte NUL lồng bên trong).
+- Tối đa một phần đầu PAX cục bộ (`'x'`) cho mỗi mục nhập, giới hạn ở `path`, `linkpath`, `size`, `uid`, `gid`, `uname`, `gname` và `mtime` số nguyên. `size` của PAX chi phối tải trọng và phần đệm của mục nhập, không bao giờ chi phối phần thân của chính phần đầu mở rộng.
 
-Mọi tải trọng đều cần phần đệm số không đầy đủ. Kho lưu trữ phải kết thúc bằng
-hai khối số không; mọi dữ liệu đầu vào còn lại phải chỉ gồm toàn các khối số
-không nguyên vẹn nằm trong giới hạn. Không có danh sách mục nhập bộ phận nào
-được trả về khi một mục nhập sau hoặc một byte cuối bị lỗi.
+**Đầu vào bị từ chối:**
 
-### Giới hạn tài nguyên {#resource-limits}
+- PAX toàn cục (`'g'`), tệp thưa (sparse file), thiết bị ký tự/khối, FIFO, typeflag không xác định và các khóa PAX không xác định.
+- Văn bản không phải UTF-8, byte NUL lồng bên trong phần mở rộng, các ghi đè GNU/PAX trùng lặp hoặc xung đột, phần mở rộng mồ côi, mục nhập không phải tệp có tải trọng khác không, số âm hoặc phân số, và các trường nhị phân GNU có bit dấu được bật.
+- Phần đệm tải trọng khác không, thiếu khối kết thúc số không hoặc khối kết thúc đứng đơn lẻ, và dữ liệu dư thừa khác không hoặc không căn chỉnh theo khối.
 
-Mọi trường của `TarReadLimits` đều công khai và bắt buộc. Tất cả các giới hạn
-đều không âm; giá trị không cấm tài nguyên đó. Một kho lưu trữ rỗng hợp lệ vẫn
-cần ít nhất 1024 byte đầu vào cho hai khối kết thúc của nó.
+### `TarReadLimits`, `TarReadLimit` và `TarReadError` {#tarreadlimits-tarreadlimit-and-tarreaderror}
 
-| Trường | Ngân sách |
-|---|---|
-| `max_input_bytes` | Tổng đầu vào tar chưa nén. |
-| `max_entries` | Các mục nhập trả về, không tính các phần đầu mở rộng. |
-| `max_entry_bytes` | Số byte tải trọng của một mục nhập trả về. |
-| `max_total_content_bytes` | Tổng số byte tải trọng của các mục nhập trả về. |
-| `max_extensions` | Số lượng phần đầu mở rộng. |
-| `max_extension_bytes` | Tổng số byte tải trọng mở rộng. |
-| `max_text_bytes` | Độ dài của một trường văn bản đã giải mã. |
-| `max_trailing_padding_bytes` | Phần đệm số không sau hai khối kết thúc bắt buộc. |
+Mọi trường của `TarReadLimits` đều công khai và phải không âm (`0` cấm tài nguyên đó; ngay cả một kho lưu trữ rỗng hợp lệ cũng yêu cầu `max_input_bytes >= 1024` cho hai khối kết thúc số không):
 
-Lỗi vượt giới hạn trả về `TarReadError.LimitExceeded(TarReadLimit)` nêu rõ loại
-ngân sách. Các lỗi khác phân biệt giữa phần đầu sai định dạng, phần đệm, khối
-kết thúc, dữ liệu dư cuối và bản ghi mở rộng. `TarReadError.Format(TarError)`
-giữ nguyên lỗi phần đầu hoặc lỗi số gốc; `TarReadError.InvalidLimits` từ chối
-một ngân sách âm.
+| Trường `TarReadLimits` | Biến thể `TarReadLimit` tương ứng | Ngân sách được kiểm soát |
+| --- | --- | --- |
+| `max_input_bytes` | `InputBytes` | Tổng độ dài bộ đệm đầu vào không nén. |
+| `max_entries` | `EntryCount` | Số mục nhập trả về (không tính phần đầu mở rộng). |
+| `max_entry_bytes` | `EntryBytes` | Kích thước tải trọng của bất kỳ mục nhập đơn lẻ nào được trả về. |
+| `max_total_content_bytes` | `TotalContentBytes` | Tổng số byte tải trọng trên tất cả các mục nhập được trả về. |
+| `max_extensions` | `ExtensionCount` | Số lượng phần đầu mở rộng PAX / GNU. |
+| `max_extension_bytes` | `ExtensionBytes` | Tổng số byte tải trọng trên tất cả các phần đầu mở rộng. |
+| `max_text_bytes` | `TextBytes` | Độ dài byte của bất kỳ đường dẫn, đích liên kết hoặc chuỗi chủ sở hữu đã giải mã nào. |
+| `max_trailing_padding_bytes` | `TrailingPaddingBytes` | Số khối số không nguyên vẹn được phép xuất hiện sau hai khối kết thúc bắt buộc. |
 
-### Tiếp nhận ở tầng ứng dụng {#application-admission}
+`TarReadError` (11 biến thể, triển khai `Display` và `Debug`): `Format(TarError)`, `InvalidLimits`, `LimitExceeded(TarReadLimit)`, `InvalidPadding`, `MissingTerminator`, `InvalidTerminator`, `TrailingData`, `InvalidExtension(Text)`, `ConflictingExtension(Text)`, `OrphanExtension`, `UnsupportedPaxKey(Text)`.
 
-Việc xác thực định dạng nghiêm ngặt không khiến các đường dẫn trong kho lưu trữ
-trở nên an toàn để giải nén. Ứng dụng phải tự kiểm tra độc lập để từ chối đường
-dẫn tuyệt đối, vượt cấp thư mục, tên trùng lặp và đường dẫn tệp/thư mục xung
-đột, đồng thời quyết định có cho phép liên kết hay không. Đầu vào đã nén cần một
-giới hạn bung nén riêng trước khi phân tích. Việc xuất bản cog cũng đòi hỏi sự
-khớp nhau về tổng kiểm tra và tệp kê khai; xem
-[kho lưu trữ nguồn](/vi/docs/tooling/cog-packages#source-archive).
+### Tiếp nhận ứng dụng và bộ đọc dễ dãi {#application-admission-and-the-permissive-reader}
 
-### Bộ đọc nới lỏng {#permissive-reader}
+:::caution{title="Xác thực định dạng nghiêm ngặt không đồng nghĩa với an toàn khi giải nén"}
+`read_archive_strict` chỉ xác thực cấu trúc khung trên đường truyền và giới hạn tài nguyên. Trước khi giải nén một kho lưu trữ không đáng tin cậy ra đĩa, ứng dụng phải độc lập từ chối đường dẫn tuyệt đối, thành phần duyệt ngược `..`, đường dẫn tệp/thư mục trùng lặp hoặc xung đột và các liên kết tượng trưng/liên kết cứng ngoài ý muốn, đồng thời giới hạn độ phình nén trước khi phân tích tar. Xem [kho lưu trữ mã nguồn](/vi/docs/tooling/cog-packages#source-archive) để biết các bước kiểm tra khi phát hành Cog.
+:::
 
-`read_archive(bytes: &[Byte]) -> Result<List<TarEntry>, TarError>` giữ nguyên
-hành vi nới lỏng cũ. Nó không phải là bộ xác thực tiếp nhận: nó không đòi hỏi
-cấu trúc khung toàn đầu vào nghiêm ngặt và không cài đặt hồ sơ GNU nghiêm ngặt.
-`TarFormat.unpack` sử dụng bộ đọc này; hãy gọi trực tiếp `read_archive_strict`
-khi cần hợp đồng nghiêm ngặt.
+`read_archive(bytes: &[Byte]) -> Result<List<TarEntry>, TarError>` giữ hành vi phân khung dễ dãi kiểu cũ (chấp nhận thiếu khối kết thúc và phần đầu PAX toàn cục mà không có giới hạn tài nguyên). `TarFormat.unpack` ủy quyền cho `read_archive`; hãy gọi trực tiếp `read_archive_strict` bất cứ khi nào cần xác thực tiếp nhận nghiêm ngặt.
 
-## Giao thức kho lưu trữ phổ quát {#universal-archive-protocol}
+## Giao thức `Archive` phổ quát và `ArchiveEntry` {#universal-archive-protocol-and-archiveentry}
 
-`core.archive.Archive` định nghĩa `algorithm()`, `pack(&List<ArchiveEntry>)` và
-`unpack(&[Byte])`. Thao tác đóng gói trả về các byte kho lưu trữ; thao tác mở
-gói trả về các mục nhập; cả hai thao tác đều trả về `Result<…, ArchiveError>`.
+`core.archive` định nghĩa một tầng trung lập định dạng trên `ArchiveEntry` và giao thức `Archive`:
 
-`ArchiveEntry` lưu trữ riêng tư một đường dẫn, chế độ POSIX, thời gian sửa đổi,
-loại và tải trọng nhị phân. `ArchiveEntryKind` biểu diễn tệp thông thường, thư
-mục, liên kết tượng trưng và liên kết cứng. Các hàm ở mô-đun cha như
-`entry_for_file`, `entry_for_directory` và `entry_for_symlink` khởi tạo các
-mục nhập phổ quát. Các hàm tương ứng ở `core.archive.tar` khởi tạo các mục nhập
-đặc thù định dạng; mô-đun cha cũng xuất lại các hàm khởi tạo đó với tiền tố `tar_`.
+```verum
+public type Archive is protocol {
+    fn algorithm(&self) -> ArchiveAlgorithm;
+    fn pack(&self, entries: &List<ArchiveEntry>) -> Result<List<Byte>, ArchiveError>;
+    fn unpack(&self, bytes: &[Byte]) -> Result<List<ArchiveEntry>, ArchiveError>;
+};
+```
 
-### Bộ chuyển đổi TarEntry ↔ ArchiveEntry {#tarentry-archiveentry-adapters}
+### Bộ truy cập và hàm tạo `ArchiveEntry` {#archiveentry-accessors-and-constructors}
 
-| Hàm | Kết quả |
-|---|---|
-| `tar_entry_to_universal(&TarEntry)` | `Result<ArchiveEntry, ArchiveError>` |
-| `universal_to_tar_entry(&ArchiveEntry)` | `TarEntry` |
+`ArchiveEntry` lưu các trường ở chế độ riêng tư và công khai năm bộ truy cập chỉ đọc:
 
-Các phép chuyển đổi sử dụng các góc nhìn dạng mượn và hàm khởi tạo công khai.
-Chúng bảo toàn đường dẫn, chế độ, thời gian sửa đổi, nội dung nhị phân và các
-đích liên kết được hỗ trợ. Các loại tar không được hỗ trợ trả về
-`ArchiveError.InvalidEntry`; chúng không bao giờ bị gán nhãn lại thành tệp thông
-thường. `TarFormat.unpack` lan truyền lỗi đó mà không trả về danh sách mục nhập
-phổ quát bộ phận.
+| Phương thức | Kiểu trả về | Ý nghĩa |
+| --- | --- | --- |
+| `path()` | `&Text` | Đường dẫn mục nhập bên trong kho lưu trữ. |
+| `mode()` | `Int` | Các bit quyền POSIX (ví dụ `0o644`). |
+| `mtime()` | `Int` | Thời gian chỉnh sửa tính bằng giây Unix (`0` nếu chưa đặt). |
+| `kind()` | `&ArchiveEntryKind` | `ArchiveRegularFile`, `ArchiveDirectory`, `ArchiveSymlink(Text)` hoặc `ArchiveHardlink(Text)`. |
+| `content()` | `&List<Byte>` | Các byte tải trọng tệp (khác rỗng đối với tệp thông thường). |
 
-Mô hình phổ quát không có các trường UID, GID hoặc tên chủ sở hữu. Các trường đó
-bị mất khi chuyển đổi; việc chuyển đổi ngược lại sử dụng giá trị chủ sở hữu mặc
-định của các hàm khởi tạo tar. Hãy sử dụng trực tiếp `TarEntry` khi siêu dữ liệu
-quyền sở hữu đặc thù định dạng có ý nghĩa quan trọng.
+Khởi tạo các mục nhập phổ quát bằng `core.archive.{entry_for_file, entry_for_directory, entry_for_symlink}` (gốc mô-đun cũng xuất lại các hàm tạo riêng cho tar dưới tên `tar_entry_for_file`, `tar_entry_for_directory`, `tar_entry_for_symlink`, `tar_entry_for_symlink_with_mode`, `tar_entry_for_hardlink`, `tar_read_archive` và `tar_write_archive`).
+
+### Ví dụ minh họa `Archive` phổ quát {#universal-archive-worked-example}
+
+```verum
+mount core.archive.{
+    Archive, ArchiveEntry, ArchiveEntryKind, ArchiveError,
+    entry_for_directory, entry_for_file, tar_format,
+};
+
+fn roundtrip_universal() -> Result<(), ArchiveError> {
+    let entries: List<ArchiveEntry> = [
+        entry_for_directory("src", 0o755, 0),
+        entry_for_file("src/main.vr", "fn main() {}".as_bytes().to_list(), 0o644, 0),
+    ];
+
+    let fmt = tar_format();
+    let archive_bytes = fmt.pack(&entries)?;
+    let decoded = fmt.unpack(archive_bytes.as_slice())?;
+
+    assert_eq(decoded.len(), 2);
+    assert_eq(*decoded[0].path(), "src");
+    assert_eq(decoded[0].mode(), 0o755);
+    assert(decoded[0].kind() is ArchiveEntryKind.ArchiveDirectory);
+    assert_eq(*decoded[1].path(), "src/main.vr");
+    assert_eq(decoded[1].mtime(), 0);
+    assert(!decoded[1].content().is_empty());
+    Result.Ok(())
+}
+```
+
+### Chuyển đổi `TarEntry` ↔ `ArchiveEntry` {#tarentry-archiveentry-conversion}
+
+| Hàm | Chữ ký | Ghi chú |
+| --- | --- | --- |
+| `tar_entry_to_universal` | `fn tar_entry_to_universal(t: &TarEntry) -> Result<ArchiveEntry, ArchiveError>` | Bảo toàn đường dẫn, quyền, mtime, nội dung và các đích liên kết được hỗ trợ. Từ chối thiết bị, FIFO và các loại PAX với `ArchiveError.InvalidEntry`. Bỏ qua `uid`, `gid`, `uname` và `gname`. |
+| `universal_to_tar_entry` | `fn universal_to_tar_entry(e: &ArchiveEntry) -> TarEntry` | Tái tạo một `TarEntry` với siêu dữ liệu chủ sở hữu mặc định (`uid/gid = Some(0)`, `uname`/`gname` rỗng). |
 
 ### Điều phối thuật toán {#algorithm-dispatch}
 
-`tar_format() -> TarFormat` khởi tạo bộ điều hợp tar cụ thể. Hàm được khai báo
-`adapter_for(ArchiveAlgorithm)` trả về `Result<Heap<dyn Archive>, ArchiveError>`;
-phép ép kiểu tổng quát từ heap sang giao thức của nó chưa được xác lập qua các
-ví dụ bộ điều hợp cụ thể và có thể không vượt qua kiểm tra mã nguồn nghiêm ngặt.
-Hãy sử dụng bộ điều hợp cụ thể khi hàm tạo đó bị từ chối.
+`tar_format() -> TarFormat` khởi tạo bộ điều hợp tar cụ thể triển khai `Archive`. `adapter_for(a: ArchiveAlgorithm) -> Result<Heap<dyn Archive>, ArchiveError>` trả về `ArchiveError.UnsupportedAlgorithm` đối với các định dạng chưa được hiện thực; lưu ý rằng ép kiểu động `Heap<dyn Archive>` có thể thất bại ở bước kiểm tra mã nguồn nghiêm ngặt, vì vậy hãy ưu tiên dùng trực tiếp `tar_format()`.
 
-| Thuật toán | Thẻ | Phần mở rộng | Bộ điều hợp |
-|---|---|---|---|
-| `Tar` | `tar` | `tar` | `TarFormat` |
-| `Zip` | `zip` | `zip`, `jar` | Chưa cài đặt. |
-| `Ar` | `ar` | `a`, `ar` | Chưa cài đặt. |
-| `Cpio` | `cpio` | `cpio` | Chưa cài đặt. |
+| `ArchiveAlgorithm` | `archive_algorithm_tag` | `archive_algorithm_extensions` | Bộ điều hợp cụ thể |
+| --- | --- | --- | --- |
+| `Tar` | `"tar"` | `["tar"]` | `TarFormat` |
+| `Zip` | `"zip"` | `["zip", "jar"]` | Chưa hiện thực (`UnsupportedAlgorithm`) |
+| `Ar` | `"ar"` | `["a", "ar"]` | Chưa hiện thực (`UnsupportedAlgorithm`) |
+| `Cpio` | `"cpio"` | `["cpio"]` | Chưa hiện thực (`UnsupportedAlgorithm`) |
 
-`archive_algorithm_tag` và `archive_algorithm_extensions` nhận
-`&ArchiveAlgorithm`; chúng nhận diện định dạng được chọn mà không cần kiểm tra
-byte. Các bộ điều hợp không khả dụng trả về
-`ArchiveError.UnsupportedAlgorithm(ArchiveAlgorithm)`. Lỗi định dạng sử dụng
-`ArchiveError.Format(Text)`; mục nhập không được hỗ trợ sử dụng
-`ArchiveError.InvalidEntry(Text)`.
+`ArchiveError` (triển khai `Display` và `Debug`): `Format(Text)`, `UnsupportedAlgorithm(ArchiveAlgorithm)`, `InvalidEntry(Text)`.
 
-## Tài liệu tham chiếu cài đặt {#implementation-references}
+## Trạng thái {#status}
 
-- [Mã nguồn Tar và API công khai](https://github.com/verum-lang/verum/blob/main/core/archive/tar.vr)
-- [Các bộ điều hợp kho lưu trữ phổ quát](https://github.com/verum-lang/verum/blob/main/core/archive/mod.vr)
-- [Các kiểm soát kho lưu trữ thực thi được](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar)
+| Tệp | Trạng thái | Ghi chú |
+| --- | --- | --- |
+| `mod.vr` | **undocumented** | Giao thức `Archive` phổ quát, `ArchiveEntry`, `TarFormat` và các mục xuất lại `tar_`. |
+| `tar.vr` | **regression-only** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — `EntryType`, `entry_type_byte`, `TarError`, các hàm tạo và điều khiển bộ đọc nghiêm ngặt. |
+
+## Xem thêm {#see-also}
+
+- [`core.compress`](/vi/docs/stdlib/compress) — các bộ giải mã/mã hóa gzip, Brotli, Zstd và LZ4 kết hợp quanh các luồng lưu trữ.
+- [`core.encoding`](/vi/docs/stdlib/encoding) — các định dạng tuần tự hóa dữ liệu có cấu trúc.
+- [`core.io`](/vi/docs/stdlib/io) — các nguyên thủy I/O luồng byte.
+- [Kho lưu trữ mã nguồn Cog](/vi/docs/tooling/cog-packages#source-archive) — bố cục kho lưu trữ gói và kiểm tra bản kê khai.

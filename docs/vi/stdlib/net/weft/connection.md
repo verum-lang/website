@@ -2,9 +2,11 @@
 sidebar_position: 8
 title: "Connection — đường ống HTTP/1.1"
 description: "Vòng lặp keep-alive HTTP/1.1 cho từng kết nối với giải mã đầu vào chunked, thời hạn theo giai đoạn, giới hạn kích thước tải trọng, thương lượng đóng kết nối có nhận biết xả tải và hủy bỏ trên mọi thao tác đọc."
+status: unverified
+status_detail: "Vòng lặp keep-alive HTTP/1.1, giải mã đầu vào chunked, thời hạn và các hook hủy bỏ đã được cài đặt trong core.net.weft.connection; chưa có hàng tuân thủ riêng theo mô-đun con trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "858215eb25ad2d8e"
+canonicalSha256: "9e7da3568ca8b02a"
 slug: "/vi/docs/stdlib/net/weft/connection"
 ---
 
@@ -130,15 +132,16 @@ nổi lên.
 
 ## Đóng dấu thời gian lưu trú {#sojourn-time-stamping}
 
-Dấu thời gian là mốc mili giây được ghi lại tại thời điểm listener bắt đầu
-đọc yêu cầu. Tầng CoDel đọc dấu này và tính `now - stamp` để lấy thời gian
-xếp hàng. Nếu thời gian lưu trú p95 vượt quá `target` (mặc định 100 ms)
-trong 5 giây liên tục, tầng sẽ thu hẹp giới hạn đồng thời — FQ-CoDel ở tầng
-ứng dụng.
+Dấu thời gian là mốc mili giây được ghi lại khi kết nối bắt đầu đọc yêu cầu.
+`CoDelLayer` (`core.net.weft.backpressure`) đọc `x-weft-submitted-at` và tính
+`now - stamp` làm thời gian lưu trú của yêu cầu. Khi thời gian lưu trú cực
+tiểu quan sát được trong một cửa sổ trượt `interval_ms` (mặc định `100` ms)
+vượt quá `target_ms` (mặc định `5` ms), CoDel chuyển sang chế độ loại bỏ và từ
+chối các yêu cầu dư thừa bằng `WeftError.Overloaded`.
 
 Dấu thời gian này cũng hữu ích cho việc truy vết (tracing): khoảng thời gian
 từ lúc chấp nhận kết nối đến lúc bắt đầu handler cho biết độ sâu hàng đợi
-mà không cần gắn đo đạc vào mọi tầng ở giữa.
+mà không cần gắn đo đạc vào các tầng trung gian.
 
 ## Mã hóa truyền tải phân đoạn (Chunked) {#chunked-transfer-encoding}
 
@@ -202,18 +205,14 @@ việc hủy bỏ ở lần thăm dò tiếp theo hoặc trong vòng `idle_deadl
 tất việc truyền phản hồi của nó trừ khi tầng vận chuyển gặp lỗi hoặc bị
 đóng một nửa.
 
-## Trạng thái {#status}
+## Các giới hạn đã biết {#known-limitations}
 
-- **Hiện thực**: keep-alive, giải mã đầu vào chunked, thời hạn
-  tiêu đề/thân/nhàn rỗi, thương lượng đóng kết nối có nhận biết xả tải,
-  các phản hồi 408/413/400/500, tích hợp tùy chọn `BufferPool` và
-  `ArenaPool`, cùng cơ chế hủy bỏ trên từng thao tác đọc.
-- **Tuân thủ**: được bao phủ bởi các bộ kiểm thử `hello_world`,
-  `slow_loris_pool_exhaustion` và `graceful_shutdown`.
-- **Giới hạn**: xuất phản hồi chunked (truyền luồng phía máy chủ),
-  HTTP/1.1 pipelining (nhiều yêu cầu xử lý đồng thời trên một kết nối),
-  và xử lý kênh phụ nâng cấp HTTP (nâng cấp WebSocket được xử lý bởi
-  `WsRunner` riêng biệt).
+- Phản hồi phía máy chủ sử dụng đóng khung `Content-Length` cố định; truyền
+  phản hồi dạng luồng chunked chưa được cài đặt trong `serve_http1`.
+- HTTP/1.1 request pipelining (nhiều yêu cầu xử lý đồng thời trên cùng một
+  luồng TCP) không được hỗ trợ.
+- Nâng cấp giao thức HTTP (chẳng hạn WebSocket) được xử lý riêng bởi
+  `WsServer` thay vì nâng cấp tại chỗ từ `serve_http1`.
 
 ## Tài liệu liên quan {#related-documentation}
 

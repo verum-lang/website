@@ -2,13 +2,16 @@
 title: "core.database.postgres — trình điều khiển PostgreSQL thuần Verum"
 description: "Triển khai thuần Verum cho giao thức truyền dẫn PostgreSQL v3 — không dùng libpq, không lớp đệm FFI. Giao dịch affine, hủy truy vấn, LISTEN/NOTIFY, truyền luồng COPY, xác thực SCRAM-SHA-256, giao thức mở rộng kèm bộ nhớ đệm câu lệnh chuẩn bị trước."
 status: partial
+status_detail: "Vành 5 (domain). SCRAM-SHA-256 có độ phủ hồi quy trong core-tests/database/postgres/auth/scram; các bộ kiểm thử wire, pool, replication và migration vẫn chưa được xác minh trong danh mục tuân thủ, trong khi các luồng truy vấn/xác thực văn bản thuần trên trình thông dịch được kiểm định riêng."
 locale: "vi"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "af167eee0b6ad1c3"
+canonicalSha256: "c127e068e7340115"
 slug: "/vi/docs/stdlib/database-postgres"
 ---
 
 # `core.database.postgres` — trình điều khiển PostgreSQL thuần Verum {#core-database-postgres-pure-verum-postgresql-driver}
+
+**Vành 5 (`domain`) — Trình điều khiển giao thức truyền dẫn PostgreSQL v3 thuần Verum**
 
 `core.database.postgres` — tên mã **spindle (postgres backend)** — là một triển khai thuần Verum cho giao thức truyền dẫn v3 của PostgreSQL. Bộ mã hóa và bộ giải mã giao thức được viết bằng Verum, không có lớp đệm FFI `libpq`. Điều này không loại bỏ các phần phụ thuộc của [hệ thống thực thi mạng](./net.md) bên dưới.
 
@@ -215,7 +218,7 @@ Trong một `DataRow`, độ dài cột bằng `-1` biểu thị SQL NULL và đ
 
 ## Bộ giải mã và mã hóa kiểu nhị phân {#binary-type-codecs}
 
-`core.database.postgres.codec` chứa bộ mã hóa/giải mã (codec) nhị phân ở mức đường truyền cho mọi kiểu vô hướng dựng sẵn của PostgreSQL cùng với mảng và kiểu hợp thành (composite). Codec tách riêng đường mã hóa và giải mã để việc ràng buộc tham số (giá trị Verum → byte PG) và giải mã hàng (byte PG → giá trị Verum) có thể phát triển độc lập cho từng kiểu.
+`core.database.postgres.wire.codec` chứa bộ mã hóa/giải mã (codec) nhị phân ở mức đường truyền cho các kiểu vô hướng dựng sẵn, mảng, dải (range) và kiểu hợp thành (composite) của PostgreSQL. Codec tách riêng đường mã hóa và giải mã để việc ràng buộc tham số (giá trị Verum → byte PG) và giải mã hàng (byte PG → giá trị Verum) có thể phát triển độc lập cho từng kiểu.
 
 Bảng điều phối `supports_binary` trả về `true` cho mọi kiểu mà đường nhị phân có thể truyền tải; các kiểu không có trong bảng sẽ lùi về biểu diễn dạng văn bản `FmtText` để kết nối không bao giờ bị kẹt trên một OID lạ.
 
@@ -290,38 +293,46 @@ Trình chạy di trú (migration runner) trả về `DbError` gốc khi một b�
 
 `core.database.postgres.typed_row.TypedRow` đọc một lát cắt dùng chung gồm các `TypedValue` và một mô tả hàng tùy chọn. Để giải mã một cột, hãy gọi `decode_field<T>(cells, index, desc)`. Chỉ số bắt đầu từ không. Bộ giải mã nhận một khung nhìn một cột của hàng ban đầu và mô tả được cung cấp. Chỉ số nhỏ hơn không hoặc vượt quá cột cuối cùng trả về `DbError.Adapter` với mã `TYPED_ROW_DECODE`.
 
-## Lớp giao diện hàng định kiểu — `core.database.postgres.row.Row` {#typed-row-façade-core-database-postgres-row-row}
+## Lớp giao diện hàng định kiểu — `PgRow` (được tái xuất dưới tên `core.database.postgres.Row`) {#typed-row-façade-pgrow-re-exported-as-core-database-postgres-row}
 
-`Row` là một khung nhìn theo tên cột trên cặp `(RowDescription, List<WireValue>)` ở tầng đường truyền do `PgConnection.simple_query` / `execute_prepared_typed` trả về. Tám hàm lấy dữ liệu có định kiểu bao phủ các họ kiểu vô hướng / mảng postgres đã đăng ký với kiểm tra theo từng OID, kỷ luật NULL, và hỗ trợ định dạng đường truyền TEXT + BINARY trên mọi đường dẫn.
+`PgRow` (được định nghĩa trong `core.database.postgres.row` và tái xuất từ mô-đun bao dưới tên `core.database.postgres.Row`) là một khung nhìn theo tên cột trên cặp `(RowDescription, List<WireValue>)` ở tầng đường truyền do `PgConnection.simple_query` và `execute_prepared_typed` trả về. Mười một hàm lấy dữ liệu có định kiểu bao phủ các họ kiểu vô hướng và mảng văn bản PostgreSQL đã đăng ký với kiểm tra theo từng OID, kỷ luật NULL nghiêm ngặt, và hỗ trợ định dạng đường truyền TEXT + BINARY trên mọi đường dẫn.
 
 ```verum
-mount core.database.postgres.row.PgRow;
+mount core.database.postgres.{Row};
+// Đường dẫn định nghĩa tương đương: mount core.database.postgres.row.PgRow;
 
 let guard = pool.acquire().await?;
 let row_result = guard.query_one(
-    &"SELECT id, name, active, created_at FROM users WHERE id = $1".into(),
+    &"SELECT id, name, active, verified, payload, created_at FROM users WHERE id = $1",
     [Maybe.Some(TvInt4(42))],
 ).await;
 guard.release().await;
-let row: PgRow = row_result?;
+let row: Row = row_result?;
 
-let id:         Int          = row.get_int("id")?;
-let name:       Text         = row.get_text("name")?;
-let active:     Bool         = row.get_bool("active")?;
-let nickname:   Maybe<Text>  = row.get_text_opt("nickname")?;  // cột có thể NULL
-let created_at: Rfc3339Time  = row.get_timestamp("created_at")?;
+let id:         Int               = row.get_int("id")?;
+let name:       Text              = row.get_text("name")?;
+let active:     Bool              = row.get_bool("active")?;
+let verified:   Maybe<Bool>       = row.get_bool_opt("verified")?;    // BOOL có thể NULL
+let nickname:   Maybe<Text>       = row.get_text_opt("nickname")?;    // TEXT có thể NULL
+let payload:    Maybe<List<Byte>> = row.get_bytes_opt("payload")?;    // BYTEA có thể NULL
+let created_at: Rfc3339Time       = row.get_timestamp("created_at")?;
 ```
 
-Phạm vi các hàm getter:
+Toàn bộ mười một hàm getter có định kiểu:
 
-| Phương thức | Họ OID | Định dạng đường truyền | Xử lý NULL |
-|---|---|---|---|
-| `get_text` / `get_text_opt` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY hội tụ) | `_opt` trả về `Result.Ok(Maybe.None)` |
-| `get_bool` | `BOOL` | `t`/`f` (TEXT) hoặc `0x00`/`0x01` (BINARY) | lỗi |
-| `get_int` / `get_int_opt` | `INT2`, `INT4`, `INT8` | parse_int (TEXT) hoặc big-endian mở rộng dấu (BINARY) | `_opt` trả về `Result.Ok(Maybe.None)` |
-| `get_bytes` | `BYTEA` | `\x<hex>` theo `bytea_output=hex` (TEXT) hoặc thô (BINARY) | lỗi |
-| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`, `TIMESTAMPTZ` | postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt` trả về `Result.Ok(Maybe.None)` |
-| `get_text_array` | `_text` (1009), `_varchar` (1015), `_bpchar` (1014) | Chuỗi `{a,b,"c"}` (TEXT) hoặc mảng một chiều (BINARY). Mảng nhị phân rỗng có thể có không chiều. | Phần tử SQL NULL cho `""`. Phần tử trong dấu nháy `"NULL"` giữ nguyên văn bản. |
+| Phương thức | Kiểu trả về | Họ OID | Định dạng đường truyền | Xử lý NULL |
+|---|---|---|---|---|
+| `get_text` | `Result<Text, DbError>` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY hội tụ) | `DbError.DecodeFailed` |
+| `get_text_opt` | `Result<Maybe<Text>, DbError>` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY hội tụ) | `Result.Ok(Maybe.None)` |
+| `get_bool` | `Result<Bool, DbError>` | `BOOL` | `t`/`f` (TEXT) hoặc `0x00`/`0x01` (BINARY) | `DbError.DecodeFailed` |
+| `get_bool_opt` | `Result<Maybe<Bool>, DbError>` | `BOOL` | `t`/`f` (TEXT) hoặc `0x00`/`0x01` (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_int` | `Result<Int, DbError>` | `INT2`, `INT4`, `INT8` | Văn bản thập phân (TEXT) hoặc big-endian mở rộng dấu (BINARY) | `DbError.DecodeFailed` |
+| `get_int_opt` | `Result<Maybe<Int>, DbError>` | `INT2`, `INT4`, `INT8` | Văn bản thập phân (TEXT) hoặc big-endian mở rộng dấu (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_bytes` | `Result<List<Byte>, DbError>` | `BYTEA` | `\x<hex>` theo `bytea_output=hex` (TEXT) hoặc byte thô (BINARY) | `DbError.DecodeFailed` |
+| `get_bytes_opt` | `Result<Maybe<List<Byte>>, DbError>` | `BYTEA` | `\x<hex>` theo `bytea_output=hex` (TEXT) hoặc byte thô (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_timestamp` | `Result<Rfc3339Time, DbError>` | `TIMESTAMP`, `TIMESTAMPTZ` | Văn bản PostgreSQL đã chuẩn hóa hoặc int64 µs kể từ kỷ nguyên PG (BINARY) | `DbError.DecodeFailed` |
+| `get_timestamp_opt` | `Result<Maybe<Rfc3339Time>, DbError>` | `TIMESTAMP`, `TIMESTAMPTZ` | Văn bản PostgreSQL đã chuẩn hóa hoặc int64 µs kể từ kỷ nguyên PG (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_text_array` | `Result<List<Text>, DbError>` | `_text` (1009), `_varchar` (1015), `_bpchar` (1014) | Chuỗi `{a,b,"c"}` (TEXT) hoặc mảng nhị phân 1 chiều (mảng rỗng có thể có 0 chiều) | `DbError.DecodeFailed` khi cột NULL; phần tử NULL thu gọn thành `""`, còn phần tử trong ngoặc kép `"NULL"` giữ nguyên văn bản |
 
 Cùng các hàm nội quan (introspection): `column_count()`, `column_index(name) -> Maybe<Int>`, `is_null(name) -> Bool`, `PgRow.new(description, values)` để đấu nối bộ tiếp hợp. Lỗi qua `DbError.DecodeFailed { fault: DecodeFault { column_index, column_name, expected_type, found_oid, detail } }` cho trường hợp không khớp họ kiểu; `DbError.Adapter("PG_ROW_COL_NOT_FOUND")` cho tên cột không xác định.
 

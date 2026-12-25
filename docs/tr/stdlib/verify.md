@@ -1,232 +1,485 @@
 ---
 sidebar_position: 32
 title: verify
-description: "Kullanıcı kodu için birinci sınıf doğrulama API'si — derleyici içi doğrulamayı ergonomik türler + makrolar + sorgular olarak Verum programlarına gömün."
+description: "Kademeli doğrulama düzeyleri, kanıt denemesi ilke dağıtımı, sertifika zarfı incelemesi, AC/OC tutarlılık sertifikaları ve çekirdek sağlamlık envanterleri."
 status: regression-only
+status_detail: "Yorumlayıcı gerileme kapsamı core.verify.level modülünü çalıştırır (on iki VerificationLevel varyantının tamamı, kurallı ayrıştırma, sıra izdüşümü ve yetenek yüklemleri). coherence, kernel_v0 ve kernel_soundness uyumluluk envanterinde doğrulanmamış (unverified) durumdadır; attempt, certificate, kernel_self_soundness, codegen_soundness ve separation_soundness ise denetlenmemiş (unaudited) durumdadır."
 locale: "tr"
 canonicalId: "stdlib/verify"
-canonicalSha256: "ba29310b6e06fe1d"
+canonicalSha256: "33f3edcf4e381c17"
 slug: "/tr/docs/stdlib/verify"
 ---
 
-# `core.verify` — Doğrulama gömme API'si {#core-verify-verification-embedding-api}
+# `core.verify` — Doğrulama ilkesi, sertifikalar ve sağlamlık envanterleri {#core-verify-verification-policy-certificates-and-soundness-inventories}
 
-`core.verify`, doğrulamayı Verum programlarına gömmek için kullanıcıya
-dönük giriş noktasıdır. Derleyicinin iç doğrulama iş hattının (SMT
-dağıtımı, kanıt çıkarımı, çekirdek yeniden oynatma, sertifika dışa
-aktarımı) standart kütüphane tamamlayıcısıdır.
+`core.verify`, Verum'un derleyiciye ait doğrulama iş hattının Halka 4
+(`core/rings.toml` içinde `language-services`) standart kütüphane
+tamamlayıcısıdır. İki yüzeye net biçimde ayrılır:
 
-## Tasarım felsefesi {#design-philosophy}
+1. **Kullanıcıya dönük ilke ve sertifika yüzeyi** — `core.verify.*` şemsiye
+   kökünden yeniden dışa aktarılır:
+   - `core.verify.level`: 12 düzeyli kademeli doğrulama merdiveni, sıra
+     izdüşümü ve yetenek yüklemleri.
+   - `core.verify.attempt`: derleyicinin denetim eleme (check-elision)
+     tablosuyla eşleşen `ProofAttempt` ve `VerificationOutcome` ilke
+     dağıtımı.
+   - `core.verify.certificate`: salt okunur `CertificateSummary` zarfı
+     incelemesi ve şema doğrulaması.
+   - `core.verify.coherence`: işlemsel α-sertifika ⟺ ε-sertifika tutarlılık
+     sertifikaları (`CoherenceCert`, `CoherenceVerdict`, `RoundTripWitness`,
+     `IdentityCoherenceCert`).
+2. **Üst-kuramsal ve sağlamlık doğrulama yüzeyi** — kullanıcıya dönük ad
+   alanının sade kalması için nitelikli yolla açıkça bağlanır (`mount`):
+   - `core.verify.kernel_soundness`: 38 kurallı soyut çekirdek şema envanteri.
+   - `core.verify.kernel_v0`: önyükleme Calculus of Constructions (CoC)
+     modeli ve 10 kurallı denetim listesi.
+   - `core.verify.kernel_self_soundness`: yüklemsel yansıma kulesi
+     deşarj aksiyomları.
+   - `core.verify.codegen_soundness`: altı derleyici geçişi benzetim
+     deşarj aksiyomu.
+   - `core.verify.separation_soundness`: ayrım mantığı yüzey hizalama
+     deşarj aksiyomu.
 
-Doğrulama iş hattının sahibi derleyicidir; bu modül, kullanıcı kodunun
-şu işlemleri yapabilmesi için onun üzerinde dar ve ergonomik bir API
-sunar:
+:::note{title="Çalışma zamanı çözücüsü değil, ilke ve doğrulama yüzeyi"}
+SMT çözümleme, kanıt çıkarımı, çekirdek yeniden oynatma ve sertifika
+imzalama derleyiciye aittir. `core.verify` içindeki işlevler kütüphane
+koduna verilen saf ilke ve üstveri değerleri üzerinde çalışır:
+`evaluate_attempt`, `validate_schema` veya `verify_alpha_epsilon_correspondence`
+çağrısı yapmak bir SMT çözücüsünü çağırmaz ya da çekirdek tarafından
+denetlenmiş bir kanıt izi üretmez.
+:::
 
-1. **Değer düzeyinde doğrulama çağırma** — `assert_verified!(x > 0)`,
-   `@verify(proof)` anlambilimi altında derleme zamanında denetler.
-2. **Türlerde doğrulama-durumu tanıkları taşıma** — `Verified<T>` /
-   `Proven<P>` ek açıklamaları "bu değerin P'yi sağladığı
-   kanıtlanmıştır" bilgisini kodlar.
-3. **Geçerli doğrulama düzeyini / stratejisini sorgulama** — kanıt
-   düzeyine karşı çalışma zamanı düzeyinde farklı davranması gereken
-   kütüphane kodları buna göre dallanabilir.
-4. **Değer konumunda doğrulama yönergeleri ekleme** — kullanıcı kodundan
-   birleştirilebilen `@verify(strategy)` / `@trigger(pattern)` /
-   öznitelikler.
+## Hızlı başlangıç {#quick-start}
 
-## Düzen {#layout}
+```verum
+mount core.verify.{
+    VerificationLevel, ProofAttempt, VerificationOutcome,
+    CertificateSummary, CERTIFICATE_SCHEMA_VERSION_MAX,
+    parse_level, nu_render, is_stricter_than,
+    evaluate_attempt, requires_runtime_check,
+    validate_schema,
+};
 
-| Dosya | İçeriği |
-|---|---|
-| `mod.vr` | yeniden dışa aktarımlar + kullanıcıya dönük yüzey |
-| `level.vr` | `VerificationLevel` numaralandırması + düzey-duyarlı yüklemler |
-| `attempt.vr` | `ProofAttempt` / `VerificationOutcome` + ilke dağıtımı ve sonuç yüklemleri |
-| `certificate.vr` | kanıt sertifikaları (`Certificate`, `SerializedCertificate`) |
-| `coherence.vr` | gerçekleme-tutarlılık denetimleri (örtüşme, yetim kuralı) |
-| `kernel_v0/` | önyükleme kural bildirimleri ve denetlenmiş türetim kurucuları |
-| `kernel_soundness/` | meta-teorem kayıt defteri — çekirdek kurallarının kendi sağlamlık kanıtları |
-| `codegen_soundness/` | meta-teorem kayıt defteri — kod üretimi geçişlerinin sağlamlık kanıtları |
-| `separation_soundness/` | meta-teorem kayıt defteri — ayrım mantığı (separation-logic) sağlamlığı |
-| `kernel_self_soundness/` | meta-teorem kayıt defteri — çekirdeğin kendi kendine sağlamlığı |
-| `proof_term_examples/` | kanonik kanıt terimleri külliyatı |
+fn inspect_verification_policy() {
+    let level = parse_level("certified").unwrap();
+    assert_eq(nu_render(level), "ω·2+2");
+    assert(is_stricter_than(level, VerificationLevel.Formal));
+
+    let outcome = evaluate_attempt(level, ProofAttempt.Proven);
+    assert(outcome is VerificationOutcome.ElideCheck);
+    assert(!requires_runtime_check(outcome));
+
+    let failed = evaluate_attempt(
+        VerificationLevel.Static,
+        ProofAttempt.Failed("solver timeout"),
+    );
+    assert(requires_runtime_check(failed));
+
+    let cert = CertificateSummary {
+        schema_version: CERTIFICATE_SCHEMA_VERSION_MAX,
+        backend: "z3",
+        backend_version: "4.13",
+        obligation_hash: "sha256:goal-1",
+        verum_version: "0.1.0",
+        created_at: "2025-01-15T12:00:00Z",
+        metadata: [("strategy", "certified"), ("timeout_ms", "30000")],
+    };
+    assert(validate_schema(cert));
+}
+```
+
+## Modül haritası {#module-map}
+
+| Alt modül | `core.verify` altında yeniden dışa aktarılır mı? | Rol |
+|---|---|---|
+| `core.verify.level` | Evet | 12 varyantlı `VerificationLevel`, sıra izdüşümü, ayrıştırma ve yetenek yüklemleri |
+| `core.verify.attempt` | Evet | `ProofAttempt`, `VerificationOutcome`, `evaluate_attempt` ve sonuç yüklemleri |
+| `core.verify.certificate` | Evet | `CERTIFICATE_SCHEMA_VERSION_MAX`, `CertificateSummary`, `validate_schema`, üstveri arama |
+| `core.verify.coherence` | Evet | α-sertifika ⟺ ε-sertifika tutarlılık protokolü, `CoherenceVerdict`, `RoundTripWitness`, `IdentityCoherenceCert` |
+| `core.verify.kernel_soundness` | Hayır (nitelikli mount) | 38 kurallı `KernelRule` envanteri, `LemmaStatus` sınıflandırması ve sayım sorguları |
+| `core.verify.kernel_v0` | Hayır (nitelikli mount) | Önyükleme 5 kuruculu CoC modeli (`CoreTerm`, `Context`, `Derivation`, `DefinitionalEquality`) ve `soundness_roster()` |
+| `core.verify.kernel_self_soundness` | Hayır (nitelikli mount) | Yüklemsel yansıma kulesi `@kernel_discharge` aksiyomları |
+| `core.verify.codegen_soundness` | Hayır (nitelikli mount) | Altı kod üretimi geçişi benzetim `@kernel_discharge` aksiyomları |
+| `core.verify.separation_soundness` | Hayır (nitelikli mount) | Ayrım mantığı `.vr` ↔ çekirdek yüzeyi hizalama `@kernel_discharge` aksiyomu |
+
+---
 
 ## Doğrulama düzeyleri {#verification-levels}
 
+`core.verify.level`, sayılabilir bir sıra merdiveni $\nu = \omega \cdot c + k$
+boyunca kesin olarak sıralanmış on iki deşarj stratejisi tanımlar. `Off`
+düzeyi yoktur: `Runtime` ($\nu = 0$) taban düzeydir ve dinamik denetimleri
+korur. `Refinement` ve `Termination` ayrı düzeyler değildir — arıtma
+(refinement) denetimleri `Static` düzeyinde başlar, sonlandırma/değişmez
+yükümlülükleri ise `Thorough` düzeyinde girer.
+
 ```verum
-// Dört değil, tek bir sıra sayısı (ordinal) merdiveninde on iki düzey. `Off` yoktur:
-// `Runtime` (ν = 0) tabandır ve yine de denetler — dinamik olarak.
 public type VerificationLevel is
-    | Runtime          // ν = 0     — dinamik denetim
-    | Static           // ν = 1     — veri akışı / CBGR / sabit katlama
-    | Fast             // ν = 2     — sınırlı tek çözücülü SMT
-    | Formal           // ν = ω     — tam SMT portföyü
-    | Proof            // ν = ω+1   — taktik kanıtı + çekirdek yeniden denetimi
-    | Thorough         // ν = ω·2   — biçimsel + değişmez yükümlülükleri
-    | Reliable         // ν = ω·2+1 — kapsamlı + çapraz çözücü uzlaşması
-    | Certified        // ν = ω·2+2 — güvenilir + sertifika dışa aktarımı
-    | CoherentStatic   // ν = ω·2+3 — α-sertifika + sembolik ε-iddiası
-    | CoherentRuntime  // ν = ω·2+4 — α-sertifika + çalışma zamanı ε-izleyicisi
-    | Coherent         // ν = ω·2+5 — α/ε çift yönlü denetim
-    | Synthesize;      // ν ≤ ω·3+1 — 𝔐 üzerinde ters arama
+    | Runtime          // ν = 0     — dynamic check
+    | Static           // ν = 1     — dataflow / CBGR / const fold
+    | Fast             // ν = 2     — bounded single-solver SMT
+    | Formal           // ν = ω     — full SMT portfolio
+    | Proof            // ν = ω+1   — tactic proof + kernel re-check
+    | Thorough         // ν = ω·2   — formal + invariant obligations
+    | Reliable         // ν = ω·2+1 — thorough + cross-solver agreement
+    | Certified        // ν = ω·2+2 — reliable + certificate export
+    | CoherentStatic   // ν = ω·2+3 — α-cert + symbolic ε-claim
+    | CoherentRuntime  // ν = ω·2+4 — α-cert + runtime ε-monitor
+    | Coherent         // ν = ω·2+5 — α/ε bidirectional check
+    | Synthesize;      // ν ≤ ω·3+1 — inverse search across synthesis space
 ```
 
-`Refinement` ve `Termination` düzey değildir — iyileştirme denetimi
-`Static` düzeyinden yukarı doğru gerçekleşir ve sonlanma yükümlülükleri
-`Thorough` ile gelir.
+`VerificationLevel`; `PartialEq`, `Eq`, `Clone`, `Copy`, `Display` (kurallı
+ek açıklama dizgesini işler) ve `Debug` (varyant adını işler) protokollerini
+uygular.
 
-Düzey, bildirim (manifest) katmanında (`[verification].level = "proof"`)
-ayarlanır. Kullanıcı kodundan bunu geri okumak için `current_level()`
-yoktur; bunun yerine `core.verify.level` modülünün sunduğu şey, bir
-kütüphaneye VERİLEN düzey değeri üzerindeki bir yüklemler kümesidir:
+### Sıra merdiveni ve yetenek matrisi {#ordinal-ladder-and-capability-matrix}
+
+| Varyant | `to_annotation` | `nu_omega_coeff` | `nu_finite_offset` | `nu_render` | `requires_smt` | `allows_runtime_fallback` | `emits_certificate` | `requires_coherence_checker` |
+|---|---|---:|---:|---|---|---|---|---|
+| `Runtime` | `"runtime"` | 0 | 0 | `"0"` | `false` | `true` | `false` | `false` |
+| `Static` | `"static"` | 0 | 1 | `"1"` | `true` | `true` | `false` | `false` |
+| `Fast` | `"fast"` | 0 | 2 | `"2"` | `true` | `false` | `false` | `false` |
+| `Formal` | `"formal"` | 1 | 0 | `"ω"` | `true` | `false` | `false` | `false` |
+| `Proof` | `"proof"` | 1 | 1 | `"ω+1"` | `true` | `false` | `true` | `false` |
+| `Thorough` | `"thorough"` | 2 | 0 | `"ω·2"` | `true` | `false` | `false` | `false` |
+| `Reliable` | `"reliable"` | 2 | 1 | `"ω·2+1"` | `true` | `false` | `true` | `false` |
+| `Certified` | `"certified"` | 2 | 2 | `"ω·2+2"` | `true` | `false` | `true` | `false` |
+| `CoherentStatic` | `"coherent_static"` | 2 | 3 | `"ω·2+3"` | `true` | `false` | `false` | `true` |
+| `CoherentRuntime` | `"coherent_runtime"` | 2 | 4 | `"ω·2+4"` | `true` | `false` | `false` | `true` |
+| `Coherent` | `"coherent"` | 2 | 5 | `"ω·2+5"` | `true` | `false` | `true` | `true` |
+| `Synthesize` | `"synthesize"` | 3 | 1 | `"ω·3+1"` | `true` | `false` | `true` | `false` |
+
+### Düzey sorgu işlevleri {#level-query-functions}
+
+Proje doğrulama düzeyleri çevresel küresel durumdan okunmak yerine
+`Verum.toml` içinde veya `@verify(<strategy>)` öznitelikleri aracılığıyla
+yapılandırılır; `core.verify.level` sağlanan bir `VerificationLevel` üzerinde
+saf işlevler sunar:
 
 ```verum
 public fn parse_level(annotation: Text) -> Maybe<VerificationLevel>;
 public fn to_annotation(level: VerificationLevel) -> Text;
+public fn nu_omega_coeff(level: VerificationLevel) -> Int;
+public fn nu_finite_offset(level: VerificationLevel) -> Int;
+public fn nu_render(level: VerificationLevel) -> Text;
 public fn requires_smt(level: VerificationLevel) -> Bool;
 public fn allows_runtime_fallback(level: VerificationLevel) -> Bool;
 public fn emits_certificate(level: VerificationLevel) -> Bool;
 public fn requires_coherence_checker(level: VerificationLevel) -> Bool;
-public fn is_stricter_than(a: VerificationLevel, b: VerificationLevel) -> Bool;
-public fn nu_omega_coeff(level: VerificationLevel) -> Int;   // sıra sayısı,
-public fn nu_finite_offset(level: VerificationLevel) -> Int; // ω·c + k olarak
-public fn nu_render(level: VerificationLevel) -> Text;
+public fn is_stricter_than(level: VerificationLevel, other: VerificationLevel) -> Bool;
 ```
 
-`allows_runtime_fallback(level)` işlevi `Runtime` ve `Static` için
-`true` döndürür. `Fast`, `Formal`, `Proof` ve diğer tüm kanıt veya
-tutarlılık stratejileri başarılı bir kanıt gerektirir. `is_stricter_than`
-sıra sayısı basamaklarını karşılaştırır; belirli bir kanıt sonucunun
-neye izin verdiğine karar vermek için `evaluate_attempt` kullanın.
+- `parse_level` büyük/küçük harfe duyarlıdır ve tanınmayan dizgeler için
+  `Maybe.None` döndürür.
+- `is_stricter_than(a, b)`, `(nu_omega_coeff, nu_finite_offset)` sıra
+  çiftlerini sözlüksel olarak karşılaştırır.
+- `allows_runtime_fallback` yalnızca `Runtime` ve `Static` için `true`
+  döndürür; `Fast` ve tüm daha güçlü düzeyler başarılı bir kanıt gerektirir.
 
-## Tür düzeyinde tanıklar {#type-level-witnesses}
+---
 
-### `Verified<T, P>` {#verified}
+## Kanıt denemesi dağıtımı (`core.verify.attempt`) {#proof-attempt-dispatch-core-verify-attempt}
 
-```verum
-public type Verified<T, P: Predicate<T>> is { value: T };
-
-public fn verified_value<T, P: Predicate<T>>(v: &Verified<T, P>) -> &T;
-public fn try_verify<T, P: Predicate<T>>(v: T) -> Maybe<Verified<T, P>>;
-```
-
-`Verified<Int, IsPositive>` türü, "`> 0` olduğu kanıtlanmış bir `Int`"
-anlamını kodlar. Tanık, `@verify(proof)` altında SMT arka ucuna
-dağıtım yapan `try_verify` üzerinden oluşturulur. `Verified<...>`
-argümanlarını tüketen programlar, tür özelliği tanıkladığı için
-gereksiz çalışma zamanı denetimlerini ATLAYABİLİR.
-
-### `Proven<P: Proposition>` {#proven}
+`core.verify.attempt`, araçların ve kullanıcı kütüphanelerinin derleyiciyle
+birebir aynı denetim eleme ve başarısızlık ilkesini uygulayabilmesi için
+`verum_verification::level` yapısını yansıtır.
 
 ```verum
-public type Proven<P: Proposition> is { };
-
-public fn proof_term<P: Proposition>(p: &Proven<P>) -> ProofTerm;
-public fn replay<P: Proposition>(p: &Proven<P>) -> Result<(), KernelError>;
-```
-
-`Proven<P>`, `P` önermesinin bir kanıtı olduğuna dair hayalet (phantom)
-bir tanıktır. Altta yatan kanıt terimi sertifika önbelleğinde saklanır;
-`proof_term` onu daha ileri bileşim için geri getirir; `replay` ise SMT
-çözücüsünü yeniden dolaşmadan güvenilir çekirdeğe karşı yeniden denetler.
-
-## Doğrulama girişimi API'si {#verification-attempt-api}
-
-```verum
-// KANITLAYICININ bulduğu şey:
 public type ProofAttempt is
     | Proven
     | Failed(Text)
     | Unattempted;
 
-// DERLEYİCİNİN bunun hakkında yapması gereken şey. Jenerik değildir ve
-// kanıtın bir raporu değildir — kararın kendisidir.
 public type VerificationOutcome is
-    | ElideCheck                    // kanıtlandı; çalışma zamanı denetimini düşür
-    | EmitRuntimeCheck              // kanıtlanmadı; denetimi tut
-    | FallbackWithWarning(Text)     // kanıtlanmadı; tut ve bunu bildir
-    | HardFail(Text);               // kanıtlanmadı ve düzey buna izin vermiyor
+    | ElideCheck
+    | EmitRuntimeCheck
+    | FallbackWithWarning(Text)
+    | HardFail(Text);
 
-public fn evaluate_attempt(level: VerificationLevel, attempt: ProofAttempt)
-    -> VerificationOutcome;
+public fn evaluate_attempt(
+    level: VerificationLevel,
+    attempt: ProofAttempt,
+) -> VerificationOutcome;
 
 public fn requires_runtime_check(outcome: VerificationOutcome) -> Bool;
 public fn is_hard_failure(outcome: VerificationOutcome) -> Bool;
 public fn is_warning(outcome: VerificationOutcome) -> Bool;
 ```
 
-Bu türler ve işlevler `core.verify` ve `core.verify.attempt` üzerinden
-erişilebilirdir. `ProofAttempt` kanıtlayıcının sonucunu kaydeder;
-`evaluate_attempt` ise bu sonucu ve sağlanan düzeyi bir sonuca eşler.
+### İlke karar tablosu {#policy-decision-table}
 
-| Düzey | `Proven` | `Failed(reason)` | `Unattempted` |
+| `level` | `ProofAttempt.Proven` | `ProofAttempt.Failed(reason)` | `ProofAttempt.Unattempted` |
 |---|---|---|---|
 | `Runtime` | `EmitRuntimeCheck` | `EmitRuntimeCheck` | `EmitRuntimeCheck` |
-| `Static` | `ElideCheck` | `FallbackWithWarning(reason)` | `FallbackWithWarning(…)` |
-| `Fast` ve tutarlı (coherent) kipler dahil diğer tüm stratejiler | `ElideCheck` | `HardFail(reason)` | `HardFail(…)` |
+| `Static` | `ElideCheck` | `FallbackWithWarning(reason)` | `FallbackWithWarning("SMT not attempted (e.g. --no-smt)")` |
+| `Fast` ile `Synthesize` arası (tutarlı stratejiler dahil) | `ElideCheck` | `HardFail(reason)` | `HardFail("Proof-level obligation requires SMT; none was attempted (is the solver disabled?)")` |
 
-Başarısız bir kanıt kendisine verilen nedeni korur. Girişilmemiş bir
-kanıt, hiçbir çözücü girişiminin gerçekleşmediğini açıklayan bir tanı
-alır. Bu ilke işlevi bir çözücü çağırmaz veya bir kanıtı doğrulamaz;
-çağırıcılar girişim sonucunu kendileri sağlar.
+- `requires_runtime_check`, `EmitRuntimeCheck` ve `FallbackWithWarning(_)`
+  için `true`; `ElideCheck` ve `HardFail(_)` için `false` döndürür.
+- `is_hard_failure` yalnızca `HardFail(_)` için `true` döndürür.
+- `is_warning` yalnızca `FallbackWithWarning(_)` için `true` döndürür.
 
-## Tutarlılık {#coherence}
+---
 
-```verum
-public fn check_overlap(impl_a: ImplId, impl_b: ImplId)
-    -> Result<(), CoherenceError>;
-public fn check_orphan(impl_id: ImplId) -> Result<(), CoherenceError>;
-```
+## Sertifika zarfı özeti (`core.verify.certificate`) {#certificate-envelope-summary-core-verify-certificate}
 
-Bunlar derleyicinin tutarlılık zorlamasını yansıtır ve aynı kayıt
-defterlerine danışması gereken araçlar (lint kuralları, IDE entegrasyonu)
-için kullanıma sunulmuştur.
-
-## Sertifika önbelleği {#certificate-cache}
+`core.verify.certificate`, çekirdeğin SMT sertifika zarfının
+(`verum_kernel::SmtCertificate`) en küçük, okumaya yönelik bir görünümünü
+sunar. Kullanıcı kodunun izlerde sahtecilik yapamaması için kanıt izi
+baytlarıyla birlikte tam yeniden oynatılabilir bir sertifika oluşturma
+çekirdekle sınırlandırılmıştır.
 
 ```verum
-public type Certificate is {
-    proposition: Proposition,
-    proof_term:  ProofTerm,
-    strategy:    VerifyStrategy,
-    metadata:    CertificateMetadata,
+public const CERTIFICATE_SCHEMA_VERSION_MAX: Int = 1;
+
+public type CertificateSummary is {
+    public schema_version: Int,
+    public backend: Text,
+    public backend_version: Text,
+    public obligation_hash: Text,
+    public verum_version: Text,
+    public created_at: Text,
+    public metadata: List<(Text, Text)>,
 };
 
-public fn save_certificate(c: &Certificate, path: &Text)
-    -> Result<(), CertificateError>;
-public fn load_certificate(path: &Text)
-    -> Result<Certificate, CertificateError>;
+public fn validate_schema(cert: CertificateSummary) -> Bool;
+public fn get_metadata(cert: CertificateSummary, key: Text) -> Maybe<Text>;
+public fn metadata_count(cert: CertificateSummary) -> Int;
 ```
 
-Sertifikalar kanıt terimlerinin özeti (hash) ile içerik-adreslidir ve
-arşivleme / makineler arası yeniden oynatma için serileştirilir.
-`load_certificate + Proven::replay`, dağıtım zamanında SMT çözücüsünü
-yeniden çalıştırmadan bir kanıtı yeniden doğrulamanın kanonik yoludur.
+- `validate_schema` ancak ve ancak
+  `0 <= cert.schema_version && cert.schema_version <= CERTIFICATE_SCHEMA_VERSION_MAX`
+  koşulu sağlandığında `true` döndürür (`0` sürümü eski sürüm öncesi
+  zarflar için kabul edilir).
+- `get_metadata`, `cert.metadata` listesini ekleme sırasıyla tarar; bir
+  anahtar birden fazla kez geçiyorsa ilk eşleşen değer kazanır.
+- `metadata_count`, `cert.metadata.len()` değerini döndürür.
+- VBC arşivleri içinde kanıt nesnelerinin içerik adresli paket depolaması
+  için [`core.proof.pcc`](/tr/docs/stdlib/proof#proof-carrying-code-pcc-vr)
+  bölümüne bakın.
 
-## Durum {#status}
+```verum
+mount core.verify.certificate.{
+    CertificateSummary, CERTIFICATE_SCHEMA_VERSION_MAX,
+    get_metadata,
+};
 
-| Dosya | Durum | Notlar |
+fn read_strategy_tag() {
+    let cert = CertificateSummary {
+        schema_version: CERTIFICATE_SCHEMA_VERSION_MAX,
+        backend: "z3",
+        backend_version: "4.13",
+        obligation_hash: "sha256:goal-2",
+        verum_version: "0.1.0",
+        created_at: "2025-01-15T12:00:00Z",
+        metadata: [("strategy", "reliable"), ("timeout_ms", "15000")],
+    };
+    assert_eq(get_metadata(cert, "strategy"), Maybe.Some("reliable"));
+}
+```
+
+---
+
+## İşlemsel tutarlılık (`core.verify.coherence`) {#operational-coherence-core-verify-coherence}
+
+`core.verify.coherence`, `@verify(coherent)` stratejileri altında bir
+ifade etme sertifikası ($\alpha$-sertifika, `core.action.articulation.Articulation`
+aracılığıyla) ile bir yürürlüğe koyma sertifikası ($\varepsilon$-sertifika,
+`core.action.enactments.Enactment` aracılığıyla) arasındaki karşılığı
+denetleyen **AC/OC işlemsel tutarlılığı** için standart kütüphane tanık
+yüzeyini tanımlar.
+
+```verum
+@derive(Clone)
+public type RoundTripWitness is
+    | Identity
+    | Explicit { alpha_tag: Text, epsilon_tag: Text };
+
+public type CoherenceVerdict is
+    | Decidable
+    | SemiDecidable { public bound: Text }
+    | Undecidable { public reason: Text };
+
+public type CoherenceCert is protocol {
+    fn theorem_identifier(&self) -> Text;
+    fn articulation_witness(&self) -> &Articulation;
+    fn enactment_witness(&self) -> &Enactment;
+    pure fn round_trip_witness(&self) -> Maybe<RoundTripWitness>;
+    pure fn is_round_trip_id(&self) -> Bool {
+        self.round_trip_witness() is Maybe.Some(_)
+    }
+    pure fn verdict(&self) -> CoherenceVerdict;
+};
+```
+
+### İşlevler ve başvuru örneği {#functions-and-reference-instance}
+
+| Sembol | İmza / rol |
+|---|---|
+| `coherence_verdict_is_decidable` | `pure fn(v: CoherenceVerdict) -> Bool` — yalnızca `CoherenceVerdict.Decidable` için `true` |
+| `coherence_verdict_tag` | `pure fn(v: CoherenceVerdict) -> Text` — `"Decidable"`, `"SemiDecidable"` veya `"Undecidable"` döndürür |
+| `verify_alpha_epsilon_correspondence` | `pure fn<C: CoherenceCert>(cert: &C) -> CoherenceVerdict` — sertifikanın karar verilebilirlik yargısını okur |
+| `cert_is_production_ready` | `pure fn<C: CoherenceCert>(cert: &C) -> Bool` — yalnızca `cert.is_round_trip_id()` ve `coherence_verdict_is_decidable(cert.verdict())` sağlandığında `true` |
+| `IdentityCoherenceCert` | $\alpha$-sertifika ile $\varepsilon$-sertifikasının örtüştüğü önemsiz biçimde tutarlı teoremler için somut `@derive(Clone)` `CoherenceCert` gerçeklemesi (`round_trip_witness` `Maybe.Some(RoundTripWitness.Identity)` döndürür, `verdict` `CoherenceVerdict.Decidable` döndürür) |
+| `identity_coherence_cert` | `fn(theorem_identifier: Text, articulation: Articulation, enactment: Enactment) -> IdentityCoherenceCert` |
+
+`CoherenceVerdict`; `PartialEq`, `Eq`, `Display` (`"decidable"`,
+`"semi-decidable (<bound>)"`, `"undecidable: <reason>"`) ve `Debug`
+protokollerini uygular.
+
+```verum
+mount core.verify.coherence.{
+    CoherenceCert,
+    coherence_verdict_is_decidable, coherence_verdict_tag,
+    verify_alpha_epsilon_correspondence, cert_is_production_ready,
+};
+
+fn check_coherence<C: CoherenceCert>(cert: &C) -> Bool {
+    let verdict = verify_alpha_epsilon_correspondence(cert);
+    let tag = coherence_verdict_tag(verdict);
+    if !coherence_verdict_is_decidable(verdict) {
+        print(f"{cert.theorem_identifier()} requires review: {tag}");
+        return false;
+    }
+    cert_is_production_ready(cert)
+}
+```
+
+---
+
+## Üst-kuramsal ve sağlamlık doğrulama yüzeyi {#meta-theoretic-and-soundness-attestation-surface}
+
+Aşağıdaki beş modül `core.verify` altından doğrudan yeniden dışa
+aktarılmaz. Denetim gezginleri, üst-kuram incelemeleri veya çekirdek deşarj
+sınırlarına atıfta bulunan kanıt derlemleri yazarken bunları nitelikli yolla
+bağlayın.
+
+### Çekirdek kuralı sağlamlık envanteri (`core.verify.kernel_soundness`) {#kernel-rule-soundness-inventory-core-verify-kernelsoundness}
+
+`core.verify.kernel_soundness`, yedi `RuleCategory` parçası (`CatStructural`,
+`CatCubical`, `CatRefinement`, `CatQuotient`, `CatInductive`, `CatSmtAxiom`,
+`CatDiakrisis`) genelinde `crates/verum_kernel/` ile paylaşılan 38 kural
+tanımlayıcısını (`KERNEL_RULE_COUNT = 38`) yansıtır.
+
+```verum
+public type LemmaStatus is
+    | Proved
+    | Unsupported { public reason: Text }
+    | ModelUnavailable { public reason: Text }
+    | Admitted { public reason: Text }
+    | UnverifiedFrameworkReference {
+        public lemma_path: Text,
+        public framework: Text,
+        public citation: Text,
+    };
+```
+
+#### Kural başına dürüst sınıflandırma {#honest-per-rule-classification}
+
+Envanter; soyut şema sınıflandırmasını, eksik model yargılarını,
+çalıştırılabilir retleri ve harici çerçeve atıflarını bilinçli olarak ayırır:
+
+| Sınıflandırma | Sayı | Kurallar | Anlamı |
+|---|---:|---|---|
+| `Proved` | 21 | `KVar`, `KUniv`, `KQuotElim`, `KUniverseAscent`, `KRefine`, `KEpsilonOf`, `KAlphaOf`, `KModalBigAnd`, `KModalBox`, `KModalDiamond`, `KShape`, `KFlat`, `KSharp`, `KPathTyForm`, `KPathOverForm`, `KTransp`, `KReflIntro`, `KRefineErase`, `KRefineIntro`, `KQuotForm`, `KQuotIntro` | **Soyut kural şemasında** kanıtlanmış olarak sınıflandırılmıştır; çalıştırılabilir denetleyicinin kararlarını modele bağlamak için hâlâ bir karşılık kanıtı gerekir |
+| `ModelUnavailable` | 5 | `KRefineOmega`, `KInductive`, `KPos`, `KElim`, `KFwAx` | Yargısı (kip derinliği eşitsizliği, bildirim kayıt defteri, katı olumluluk, dal türlemesi, yetkili aksiyom araması) soyut dışa aktarımda ifade edilemeyen çalıştırılabilir çekirdek denetimleri |
+| `Unsupported` | 5 | `KHComp`, `KGlue`, `KSmt`, `KEpsMu`, `KRoundTrip` | Çalıştırılabilir çekirdek tarafından açıkça **reddedilir** (kabul edilmiş varsayımlardan farklıdır) |
+| `UnverifiedFrameworkReference` | 7 | `KPiForm`, `KLamIntro`, `KAppElim`, `KSigmaForm`, `KPairIntro`, `KFstElim`, `KSndElim` | `core.verify.kernel_v0.lemmas.*` üzerinden yönlendirilen doğrulanmamış yukarı akış `mathlib4` veya `zfc` başvurularını korur |
+| `Admitted` | 0 | (yok) | Envanterde sıfır açık kabul (admission) |
+
+#### Genel API {#public-api}
+
+| Modül / yeniden dışa aktarım | Semboller |
+|---|---|
+| `core.verify.kernel_soundness.model` | `UniverseLevel` (`Concrete`, `Variable`, `Succ`, `Max`, `Prop`), `universe_is_prop`, `universe_concrete_level`, `FrameworkId`, `SmtCertificateRef`, `CoreTerm` |
+| `core.verify.kernel_soundness.judgment` | `Context` (`new`, `bind`), `context_lookup`, `context_length`, `Judgment`, `SideCondition`, `Derivation`, `KernelRule`, `kernel_rule_name`, `KERNEL_RULE_COUNT` |
+| `core.verify.kernel_soundness.rules` | `RuleCategory`, `rule_category(r: KernelRule) -> RuleCategory` |
+| `core.verify.kernel_soundness.theorems` | `LemmaStatus`, `lemma_status`, `lemma_is_proved`, `lemma_admit_reason`, `lemma_unsupported_reason`, `lemma_framework_reference`, `lemma_model_unavailable_reason`, `lemma_name` |
+| `core.verify.kernel_soundness.theorem` | `Tuple2<A, B>`, `CorpusRow`, `corpus_row`, `corpus_rows`, `proved_rule_count`, `admitted_rule_count`, `admitted_lemma_iou_list`, `unverified_framework_rule_count`, `unsupported_rule_count`, `unsupported_lemma_list`, `model_unavailable_rule_count`, `corpus_has_only_structural_lemmas`, `corpus_admit_count` |
+
+### Önyükleme CoC modeli (`core.verify.kernel_v0`) {#bootstrap-coc-model-core-verify-kernelv0}
+
+`core.verify.kernel_v0`, en küçük 5 kuruculu bir de Bruijn Calculus of
+Constructions terim dili ve 10 kurallı bir türetim modeli tanımlar:
+
+- **`CoreTerm`**: `Var { index }`, `Universe { level }`, `Pi { domain, body }`,
+  `Lam { domain, body }`, `App { function, argument }`, kurucular
+  `variable`, `universe`, `type_universe`, `product`, `abstraction`,
+  `application`, artı `same_term`, `substitute`, `is_strictly_positive` ve
+  `occurs_in`.
+- **`Context` ve `Judgment`**: de Bruijn tür yığını (`empty`, `depth`,
+  `extend_context`) ve türleme yargısı `Judgment { context, term, expected }`.
+- **`Derivation` ve `DefinitionalEquality`**: 10 durumlu `Derivation` (`Var`,
+  `Univ`, `FwAx`, `Pos`, `PiForm`, `LamIntro`, `AppElim`, `BetaConv`,
+  `EtaConv`, `Sub`), `DefinitionalEquality` (`Refl`, `Beta`, `Eta`, `Trans`),
+  `term_of`, `type_of` ve `core.verify.kernel_v0.rules.*` altındaki kural
+  kurucuları.
+- **Denetim listesi (`soundness_roster()`)**: `LemmaStatus.{Proved, Admitted, DischargedByFramework}`
+  ile 10 `RuleSoundnessRecord` girdisi döndürür — 4 kural (`T-Var`,
+  `T-Univ`, `T-FwAx`, `T-Pos`) `Proved` olarak işaretlidir ve 6 kural
+  (`T-Pi-Form`, `T-Lam-Intro`, `T-App-Elim`, `T-Beta`, `T-Eta`, `T-Sub`)
+  `core.verify.kernel_v0.lemmas` içindeki beş `@framework` yardımcı sav
+  bildirimine işaret eder (`subst_preserves_typing`,
+  `cartesian_closure_for_pi`, `church_rosser_confluence`,
+  `function_extensionality`, `cumulative_universe_inclusion`).
+
+:::warning{title="Önyükleme modeli ve üretim yerel çekirdeği"}
+`core.verify.kernel_v0` Verum tarafında bir önyükleme modelidir ve
+`crates/verum_kernel/` içindeki **üretim yerel denetleyicisinden ayrıdır**.
+`core.verify.kernel_v0.lemmas/` içindeki beş bildirim, tek başına makine
+tarafından denetlenmiş Verum kanıtları değil, harici alanyazına
+(`mathlib4` / `zfc`) atıfta bulunan `@framework` aksiyomlarıdır. `kernel_v0`
+modülünü çalıştırılabilir denetleyicinin bağımsız bir sağlamlık kanıtı
+olarak değerlendirmeyin.
+:::
+
+### Sağlamlık doğrulama modülleri (`@kernel_discharge` aksiyomları) {#soundness-attestation-modules-kerneldischarge-axioms}
+
+Üç özelleşmiş alt modül, kanıt derlemlerinin ve denetim alt komutlarının
+üst-kuramsal ve derleyici sınırlarına açıkça atıfta bulunabilmesi için
+`@framework(...)` atıflarıyla eşleştirilmiş `@kernel_discharge(...)`
+aksiyomları bildirir:
+
+| Modül | Bildirilen `@kernel_discharge` aksiyomları | Kapsam ve güven notu |
 |---|---|---|
-| `mod.vr` | **belgelenmemiş** | yeniden dışa aktarımlar — henüz uyumluluk paketi yok |
-| `level.vr` | **yalnızca regresyon** | düzey-duyarlı yüklemler — [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) |
-| `attempt.vr` | **belgelenmemiş** | `attempt_verify` kararlı; yeniden deneme yardımcıları belirlenecek — henüz uyumluluk paketi yok |
-| `certificate.vr` | **belgelenmemiş** | tam kaydetme/yükleme + içerik-adresleme — henüz uyumluluk paketi yok |
-| `coherence.vr` | **doğrulanmamış** | örtüşme + yetim denetimi — [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) |
-| `kernel_v0/` | **doğrulanmamış** | opak türetimlerle önyükleme kural modeli — [core-tests/verify/kernel_v0](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0) |
-| `kernel_soundness/` | **doğrulanmamış** | meta-teorem kayıt defteri (tüm sağlamlık kanıtları kayıtlı) — [core-tests/verify/kernel_soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness) |
-| `codegen_soundness/` | **belgelenmemiş** | meta-teorem kayıt defteri — henüz uyumluluk paketi yok |
-| `separation_soundness/` | **belgelenmemiş** | meta-teorem kayıt defteri — henüz uyumluluk paketi yok |
-| `kernel_self_soundness/` | **belgelenmemiş** | kendi kendine sağlamlık kanıtları — henüz uyumluluk paketi yok |
-| `proof_term_examples/` | **belgelenmemiş** | kanonik külliyat — henüz uyumluluk paketi yok |
+| `core.verify.kernel_self_soundness` (`predicative_reflection`) | `kernel_reflection_tower_base`, `kernel_reflection_tower_stable`, `kernel_reflection_tower_omega_bounded`, `kernel_reflection_tower_absolute_boundary` | `ZFC + 2-inacc` altında üst-kuramsal yansıma kulesi sınırını kaydeder (içsel öz-tutarlılık iddia etmek yerine Gödel eksiklik teoremini açıkça kabul eder) |
+| `core.verify.codegen_soundness` | `kernel_vbc_lowering_preserves_semantics`, `kernel_ssa_construction_preserves_semantics`, `kernel_register_allocation_preserves_semantics`, `kernel_linear_scan_regalloc_preserves_semantics`, `kernel_llvm_emission_preserves_semantics`, `kernel_machine_code_emission_preserves_semantics` | `verum audit --codegen-attestation` tarafından izlenen altı derleyici geçişini yansıtır; şu anda mekanize Verum benzetim kanıtları yerine yayımlanmış benzetim diyagramı atıflarıyla kabul edilmektedir |
+| `core.verify.separation_soundness` | `kernel_separation_logic_alignment_is_sound` | `core.logic.separation` (`HeapPredicate`, `HoareTriple`, `Capability`) ile `crates/verum_kernel/` arasındaki yapısal hizalamayı doğrular |
 
-## Derleyici tarafı referansı {#compiler-side-reference}
+---
 
-`core.verify`, derleyicinin doğrulama iş hattı üzerinde ergonomik türler
-+ makrolar sunar. İş hattının kendisi şuralarda gerçeklenmiştir:
+## Uyumluluk durumu {#conformance-status}
 
-  * `crates/verum_smt/` — çözücüden bağımsız biçimsel doğrulama dağıtımı
-  * `crates/verum_kernel/` — kanıt yeniden oynatma için en küçük güvenilir çekirdek
-  * `crates/verum_verification/` — VC üretimi, çekirdek orkestrasyonu
-  * `crates/verum_compiler/src/phases/verification_phase.rs` — iş hattı entegrasyonu
+| Alt modül | Durum | Uyumluluk paketi ve notlar |
+|---|---|---|
+| `core.verify` (`mod.vr`) | **undocumented** | Şemsiye yeniden dışa aktarımlar |
+| `core.verify.level` | **regression-only** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12 düzey, ayrıştırma, sıra izdüşümleri, yetenek yüklemleri |
+| `core.verify.attempt` | **undocumented** | İlke dağıtımı (`evaluate_attempt`) ve sonuç yüklemleri |
+| `core.verify.certificate` | **undocumented** | `CertificateSummary`, `validate_schema`, üstveri arama |
+| `core.verify.coherence` | **unverified** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — α/ε tutarlılık protokolü ve `IdentityCoherenceCert` |
+| `core.verify.kernel_soundness` | **unverified** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — 38 kurallı soyut şema envanteri |
+| `core.verify.kernel_v0` | **unverified** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — önyükleme CoC modeli ve denetim listesi |
+| `core.verify.kernel_self_soundness` | **undocumented** | Yansıma kulesi `@kernel_discharge` aksiyomları |
+| `core.verify.codegen_soundness` | **undocumented** | Kod üretimi geçişi benzetim `@kernel_discharge` aksiyomları |
+| `core.verify.separation_soundness` | **undocumented** | Ayrım mantığı hizalama `@kernel_discharge` aksiyomu |
 
-Belirtim için `docs/verification/` dizinine bakın; `core.verify` bu iş
-hattının çalışma zamanı/kütüphane düzeyinde görünür yansımasıdır.
+## Derleyici tarafı gerçeklemesi {#compiler-side-implementation}
+
+Bu bildirimleri destekleyen derleyici doğrulama iş hattı şurada yer alır:
+
+- `crates/verum_smt/` — çözücüden bağımsız biçimsel doğrulama dağıtımı
+- `crates/verum_kernel/` — güvenilen kanıt denetleyicisi ve sertifika doğrulaması
+- `crates/verum_verification/` — doğrulama koşulu üretimi ve düzey izdüşümü
+- `crates/verum_compiler/src/phases/verification_phase.rs` — derleyici iş hattı tümleşimi
+
+## Ayrıca bkz. {#see-also}
+
+- **[Doğrulama → kademeli doğrulama](/tr/docs/verification/gradual-verification)** — `@verify(...)` düzeylerinin derlemeyi nasıl yönlendirdiği.
+- **[Doğrulama → tutarlılık](/tr/docs/verification/coherence)** — işlemsel α/ε tutarlılık anlambilimi.
+- **[Doğrulama → güvenilen çekirdek](/tr/docs/verification/trusted-kernel)** — yerel kanıt denetleyicisinin mimarisi.
+- **[Doğrulama → çekirdek v0](/tr/docs/verification/kernel-v0)** — önyükleme CoC belirtimi.
+- **[Doğrulama → kod üretimi doğrulaması](/tr/docs/verification/codegen-attestation)** — derleyici geçişi benzetim doğrulaması.
+- **[Doğrulama → yansıma kulesi](/tr/docs/verification/reflection-tower)** — yüklemsel yansıma sınırı.
+- **[Stdlib → kanıt](/tr/docs/stdlib/proof)** — kanıt paketleri, arıtma yansıması, sözleşmeler, taktikler ve çekirdek köprüleri.
+- **[Stdlib → mantık](/tr/docs/stdlib/logic)** — Kripke kip, doğrusal ve ayrım mantığı cebirleri.

@@ -5,37 +5,68 @@ description: "Prelud Verum — Maybe, Result, Iterator, protokol operator, panic
 status: partial
 locale: "id"
 canonicalId: "stdlib/base"
-canonicalSha256: "06c0e52e372a8d2f"
+canonicalSha256: "f417acfb92a41329"
 slug: "/id/docs/stdlib/base"
 ---
 
 # `core.base` — Tipe dan protokol fondasional {#core-base-foundational-types-and-protocols}
 
-Semua yang ada di `core.base` dimuat oleh prelud — Anda tidak perlu melakukan
-`mount` terhadapnya. Modul ini berisi tipe dan protokol yang diasumsikan oleh
-setiap modul lainnya.
+`core.base` menyediakan kosakata fondasional, protokol operator dan kapabilitas, model iterasi, sel mutabilitas internal, pointer pintar, pembantu panic/asersi, akses lingkungan, data JSON dinamis, kontrak serialisasi, pencatatan log, pengversian, pencocokan pola, kombinator coba ulang, dan algoritma jarak string.
 
-Halaman ini merinci **setiap** item publik.
+### Tata letak multi-cincin dan `core.prelude` {#multi-ring-layout-and-core-prelude}
 
-| Berkas | Isinya |
-|---|---|
-| `maybe.vr` | `Maybe<T>`, `MaybeIter<T>`, `collect_maybe`, `flatten_maybe` |
-| `result.vr` | `Result<T,E>`, `ResultIter<T>`, `Error` |
-| `ordering.vr` | `Ordering` |
-| `ops.vr` | `ControlFlow<B,C>`, `Try`, `FromResidual`, `Never`, `Drop` |
-| `protocols.vr` | protokol operator dan kapabilitas (Eq, Ord, Hash, Clone, Copy, Default, Debug, Display, Send, Sync, Add..Shr, From/Into, Deref/AsRef, Numeric, …) |
-| `iterator.vr` | protokol `Iterator` + 30+ adaptor |
-| `cell.vr` | `Cell`, `RefCell`, `OnceCell`, `LazyCell`, `Ref`, `RefMut` |
-| `memory.vr` | `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>`, `Pin<P>`, `ManuallyDrop<T>`, `MaybeUninit<T>` |
-| `panic.vr` | `panic`, `assert`, `unreachable`, `todo`, `catch_unwind`, `PanicInfo` |
-| *(uuid, ulid, nanoid, snowflake)* | **dipindahkan** Generator pengenal sekarang berada di [`core.id`](/id/docs/stdlib/id). Generator tersebut membaca jam dinding (wall clock) dan mengambil entropi, sehingga bukan merupakan primitif bahasa — `core.base.snowflake` sebelumnya mengklaim bahwa ID Snowflake semestinya berada di sebelah `Maybe` dan `Result`. |
-| `env.vr`             | **partial** Argumen proses, variabel lingkungan, status keluar, dan lokasi standar. [Pengujian kesesuaian lingkungan](https://github.com/verum-lang/verum/tree/main/core-tests/base/env). |
-| `data.vr` | `Data` (nilai dinamis mirip JSON), `parse_json` |
-| `serde.vr` | `Serialize`, `Deserialize`, `Serializer`, `Deserializer` |
-| `error.vr` | `StackFrame`, `Backtrace`, `ErrorProtocol`, `ErrorChain` |
-| `log.vr` | `LogLevel`, `Logger`, `LogRecord`, `trace`/`debug`/`info`/`warn`/`error` |
-| `coinductive.vr` | analisis korekursif (`CorecursiveCall`, `check_productivity`, `bisimilar_up_to`) |
-| `primitives.vr` | metode inheren pada `Int`, `Float`, `Bool`, `Char`, `Byte` |
+`core.base` membentang di empat cincin ketergantungan dalam `core/rings.toml`:
+
+| Cincin | Lapisan | Anggota `core.base` |
+|---|---|---|
+| **0** | `primitive` | `maybe`, `result`, `ordering`, `ops`, `protocols`, `iterator`, `cell`, `memory`, `panic`, `error`, `primitives`, `coercion` |
+| **0.5** | `contract` | `base.serde` (protokol serialisasi bebas ketergantungan) |
+| **1** | `platform` | `base.env` (argumen proses, variabel lingkungan, kueri OS) |
+| **2** | `data` | `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` |
+
+:::info{title="Apa yang diimpor secara otomatis oleh core.prelude"}
+`core.prelude` (didefinisikan sebaris di `core/mod.vr`) **dikurasi secara ketat** di bawah Hukum Inklusi Bahasa — ia **bukan** glob direktori dari `core.base.*`. Modul ini hanya memasukkan ke cakupan apa yang disyaratkan oleh tata bahasa, pemeriksa tipe, dan `@derive(...)`: `maybe`, `result`, `ordering`, `protocols`, `ops`, `error`, protokol/rentang/konstruktor inti `iterator` (bukan semua nama struct adaptor), `panic`, `memory`, `cell`, `primitives`, `coercion`, serta `Text`, `List`, `Map`, dan `Set` dari modul pendefinisinya di Cincin 0. Submodul di luar Cincin 0 (`base.serde`, `base.env`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) di-mount secara eksplisit di tempat penggunaannya.
+:::
+
+```verum
+mount core.base.semver.SemVer;
+
+fn main() {
+    // Maybe, Result, Ordering, List, dan assert ada di core.prelude;
+    // submodul cincin lebih tinggi seperti core.base.semver di-mount secara eksplisit.
+    let current = SemVer.parse(&"1.2.0").unwrap();
+    let target  = SemVer.parse(&"1.3.0").unwrap();
+    assert(current.cmp(&target) is Ordering.Less);
+}
+```
+
+### Indeks submodul {#submodule-index}
+
+| Berkas | Cincin | Isinya |
+|---|---|---|
+| `maybe.vr` | 0 | `Maybe<T>`, `MaybeIter<T>`, `collect_maybe`, `flatten_maybe`, `flatten_maybe_iter` |
+| `result.vr` | 0 | `Result<T, E>`, `ResultIter<T>`, `Error` |
+| `ordering.vr` | 0 | `Ordering` (`Less`, `Equal`, `Greater`) |
+| `ops.vr` | 0 | `ControlFlow<B, C>`, `Try`, `FromResidual`, `Never`, `Residual`, `Drop` |
+| `protocols.vr` | 0 | Protokol operator, perbandingan, pemformatan, numerik, atomik, dan kapabilitas (`Eq`, `Ord`, `Hash`, `Clone`, `Copy`, `Default`, `Debug`, `Display`, `Send`, `Sync`, `Add`..`Shr`, `From`/`Into`, `Deref`/`AsRef`, `Numeric`, `Atomic`, `Formatter`, …) |
+| `iterator.vr` | 0 | `Iterator`, `DoubleEndedIterator`, `ExactSizeIterator`, `FusedIterator`, `IntoIterator`, `FromIterator`, `Extend`, adaptor malas, rentang, dan transduser (`Transducer`, `StatefulTransducer`, `Reducer`, `ReduceResult`) |
+| `cell.vr` | 0 | `Cell`, `RefCell`, `OnceCell`, `LazyCell`, `Ref`, `RefMut`, `BorrowError`, `BorrowMutError` |
+| `memory.vr` | 0 | `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>`, `Pin<T>`, `ManuallyDrop<T>`, `MaybeUninit<T>`, pointer mentah & pembantu alokasi |
+| `panic.vr` | 0 | `panic`, `abort`, `exit`, `assert*`, `debug_assert*`, `unreachable`, `todo`, `catch_unwind`, `catch_unwind_async`, `PanicInfo`, `Location` |
+| `error.vr` | 0 | `StackFrame`, `Backtrace`, `ErrorProtocol`, `ErrorChain`, `format_error_chain` |
+| `primitives.vr` | 0 | Konstanta dan metode inheren pada `Int`, `Float`, `Bool`, `Char`, `Byte`, serta primitif bilangan bulat/titik-ambang berukuran tetap |
+| `coercion.vr` | 0 | Protokol penanda koersi unifier (`IntCoercible`, `TensorLike`, `Indexable`, `RangeLike`, `BytewiseFfi`, `SizedNumeric`, `ArrayCoercible`) |
+| `serde.vr` | 0.5 | `Serialize`, `Deserialize`, `Serializer`, `Deserializer`, `SerdeError`, `SerdeResult<T>` |
+| `env.vr` | 1 | Argumen proses, variabel lingkungan (`var`, `set_var`, `VarError`), status keluar, kueri platform, dan lokasi standar |
+| `data.vr` | 2 | Pohon nilai dinamis mirip JSON `Data`, `DataBuilder`, `DataError`, `parse_json`, `to_json` |
+| `log.vr` | 2 | `LogLevel`, protokol konteks `Logger`, `LogRecord`, `LogRecordBuilder`, `NullLogger`, `trace`/`debug`/`info`/`warn`/`error` |
+| `retry.vr` | 2 | `RetryBackoff`, `RetryOptions<E>`, `retry_with_strategy`, `retry`, `retry_linear`, `retry_immediate`, `retry_jittered` |
+| `semver.vr` | 2 | Pengurai `SemVer` Semantic Versioning 2.0.0 dan pembanding presedensi |
+| `semver_constraint.vr` | 2 | `SemVerConstraint`, `parse_cargo`, `parse_extended`, `parse`, pencocokan rentang sadar-prarilis |
+| `glob.vr` | 2 | Pencocokan pola glob bergaya shell (`compile`, `compile_with`, `matches`, `GlobPattern`, `GlobError`) |
+| `string_distance.vr` | 2 | `levenshtein`, `levenshtein_bounded`, `jaro`, `jaro_winkler`, `closest`, `closest_text`, `closest_n` |
+| `coinductive.vr` | 2 | Analisis produktivitas korekursif & bisimulasi (`CorecursiveCall`, `check_productivity`, `ObservationTrace`, `bisimilar_up_to`) |
+| *(pengenal)* | 2 | Generator pengenal unik (`Uuid`, `Ulid`, `NanoId`, `Snowflake`) berada di [`core.id`](/id/docs/stdlib/id). |
 
 ## Status modul {#module-status}
 
@@ -85,14 +116,83 @@ untuk kontrak penemuan pengujian).
 
 Tabel status mencerminkan cakupan kesesuaian runtime, sementara metadata sumber setiap modul (`lifecycle: Lifecycle.Definition`) mencatat siklus hidup deklarasinya di pustaka standar. Rujuk tabel di atas untuk cakupan backend saat ini.
 
-## Perilaku coba ulang {#retry-behavior}
+## Coba ulang dengan backoff (`core.base.retry`) {#retry-behavior}
 
-Argumen `max_attempts` mencakup pemanggilan pertama dan harus bernilai minimal satu.
-`retry_with_strategy` memanggil predikat dengan referensi ke galat saat ini
+Cincin 2 (`data`). Mount secara eksplisit dengan `mount core.base.retry.{...};`.
+
+### `RetryBackoff` {#retrybackoff}
+
+```verum
+public type RetryBackoff is
+    | None
+    | Linear { delay_ms: Int }
+    | Exponential { initial_ms: Int, max_ms: Int, multiplier: Float }
+    | ExponentialJitter { initial_ms: Int, max_ms: Int, multiplier: Float, jitter_factor: Float }
+    | Immediate
+    | Jittered { base_ms: Int, max_ms: Int };
+
+implement RetryBackoff {
+    public fn delay_for_attempt(&self, attempt: Int) -> Int;  // attempt berbasis 0
+}
+```
+
+| Varian | Rumus jeda (milidetik) |
+|---|---|
+| `None` / `Immediate` | `0` (tanpa menunggu antar-percobaan) |
+| `Linear { delay_ms }` | Konstan `delay_ms` |
+| `Exponential { initial_ms, max_ms, multiplier }` | `min(initial_ms * multiplier^attempt, max_ms)` |
+| `ExponentialJitter { initial_ms, max_ms, multiplier, jitter_factor }` | `min(base + base * jitter_factor * random_float(), max_ms)` |
+| `Jittered { base_ms, max_ms }` | Backoff eksponensial `2.0^attempt` dengan faktor jitter `0.5`, dibatasi pada `max_ms` |
+
+### `RetryOptions<E>` dan kombinator {#retryoptions-and-combinators}
+
+```verum
+public type RetryOptions<E> is {
+    max_attempts: Int,
+    strategy: RetryBackoff,
+    should_retry: fn(&E) -> Bool,
+};
+
+implement<E> RetryOptions<E> {
+    public fn simple(max_attempts: Int) -> RetryOptions<E>;
+    public fn exponential(max_attempts: Int, initial_delay_ms: Int, max_delay_ms: Int) -> RetryOptions<E>;
+    public fn linear(max_attempts: Int, delay_ms: Int) -> RetryOptions<E>;
+    public fn with_should_retry(self, predicate: fn(&E) -> Bool) -> RetryOptions<E>;
+}
+
+public fn retry_with_strategy<T, E, F: fn() -> Result<T, E>>(operation: F, config: RetryOptions<E>) -> Result<T, E>;
+public fn retry<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, operation: F, initial_delay_ms: Int = 100, max_delay_ms: Int = 5000) -> Result<T, E>;
+public fn retry_linear<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, delay_ms: Int, operation: F) -> Result<T, E>;
+public fn retry_immediate<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, operation: F) -> Result<T, E>;
+public fn retry_jittered<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, initial_delay_ms: Int, max_delay_ms: Int, operation: F) -> Result<T, E>;
+```
+
+```verum
+mount core.base.retry.{RetryOptions, retry_with_strategy};
+
+type RpcError is Transient | Fatal;
+
+fn fetch_with_retry(mut remaining_failures: Int) -> Result<Int, RpcError> {
+    let opts: RetryOptions<RpcError> = RetryOptions.linear(4, 10)
+        .with_should_retry(|err: &RpcError| *err is RpcError.Transient);
+    retry_with_strategy(|| {
+        if remaining_failures > 0 {
+            remaining_failures -= 1;
+            Result.Err(RpcError.Transient)
+        } else {
+            Result.Ok(200)
+        }
+    }, opts)
+}
+```
+
+Argumen `max_attempts` mencakup pemanggilan pertama dan harus bernilai minimal satu (diasersikan saat masuk).
+`retry_with_strategy` memanggil `should_retry` dengan referensi ke galat saat ini
 ketika percobaan lain masih tersedia. Hasil `false` segera mengembalikan galat
-tersebut. Hasil `true` menerapkan jeda yang dikonfigurasi lalu memanggil operasi
-itu lagi. Jeda pertama menggunakan indeks percobaan nol. Pada percobaan gagal
-terakhir, pembantu mengembalikan galat dari percobaan tersebut secara langsung.
+tersebut tanpa tidur. Hasil `true` tidur selama `delay_for_attempt(attempt)`
+milidetik (dimulai pada indeks percobaan `0`) lalu memanggil operasi
+itu lagi. Pada percobaan gagal terakhir, pembantu mengembalikan galat dari
+percobaan tersebut secara langsung; `E` tidak perlu mengimplementasikan `Clone`.
 
 Kompilasi native dari operasi coba ulang dapat gagal apabila kompiler kehilangan
 konvensi pemanggilan callback selama proses spesialisasi.
@@ -116,7 +216,7 @@ yang aktif untuk suatu titik pemanggilan membantu mempersempit diagnostik runtim
 | **Bodi numerik terdeklarasi** | Metode numerik yang terselesaikan secara persis dengan bodi sumber mempertahankan kontrak deklarasinya sebelum pengiriman lebar primitif. | `USize` dan `UInt64` dapat mendeklarasikan tipe kembalian yang berbeda untuk nama metode yang sama. |
 | **Inline Tingkat 0** | Metode primitif bawaan (`Int.cmp`, `Bool.lt`, `Float.partial_cmp`, `Text.eq`, `List.len`, `Map.get`, ...) yang ditangani oleh interpreter ketika tidak ada bodi sumber numerik terpilih yang mengambil presedensi. | `42.cmp(&43) == Less` |
 | **Pencarian terkualifikasi tipe penerima** | `<TypeName>.<method>` terhadap tabel fungsi; menggunakan TypeId header heap penerima untuk memulihkan nama tipe. | `MyError.message(&err)` |
-| **Fallback TypeId bawaan → nama kanonis** | Ketika penerima membawa TypeId bawaan yang dikodekan secara keras (Range/List/Map/Set/Maybe/Result/...) tetapi tidak ada `TypeDescriptor` di `self.types`, pengirim memetakan TypeId ke nama kanonis (`Range` untuk `TypeId(517)` dll.) dan mencoba pencarian ulang. | `range.collect()` di mana `range` memiliki TypeId::RANGE |
+| **Fallback TypeId bawaan → nama kanonis** | Ketika penerima membawa TypeId bawaan yang dikodekan secara keras (Range/List/Map/Set/Maybe/Result/...) tetapi tidak ada `TypeDescriptor` di `self.types`, pengirim memetakan TypeId ke nama kanonis (`Range` untuk `TypeId(517)` dll.) dan mencoba pencarian ulang. | `range.collect()` di mana `range` memiliki `TypeId` rentang |
 | **Penggantian tipe penerima (ketidakcocokan terkualifikasi)** | Ketika pembuatan kode (codegen) memancarkan `T.method` tetapi penerima runtime sebenarnya adalah tipe lain (penyimpangan alias/inferensi), pengirim mencoba ulang dengan `<actual>.<bare>`. | `r.is_err()` yang dihasilkan kodenya sebagai `Text.is_err` pada penerima `Result` |
 | **Fallback metode default protokol** | Menelusuri `TypeDescriptor.protocols` milik penerima; untuk setiap implementasi, mencoba bodi default protokol (`<ProtocolName>.<method>`). | `err.message()` pada `MyError` pengguna yang mengimplementasikan `ErrorProtocol` tanpa menimpa `message` |
 | **Auto-deref protokol Deref** | Ketika pengiriman metode gagal pada penerima heap, menelusuri rantai Deref (kedalaman terbatas 4) sambil memanggil `deref()` untuk membuka pembungkus nilai internal, lalu mencoba ulang pengiriman berdasarkan nama terkualifikasi. | `refmut.push(item)` pada `RefMut<List<T>>` |
@@ -155,7 +255,8 @@ Padanan `Option` di Verum. Digunakan di mana pun suatu nilai mungkin tidak ada.
 let a: Maybe<Int> = Maybe.Some(42);
 let b: Maybe<Int> = Maybe.None;
 
-let parsed = "42".parse_int();  // mengembalikan Maybe<Int>
+let parsed: Result<Int, ParseError> = "42".parse_int();  // Result<Int, ParseError>
+let maybe_n: Maybe<Int> = "42".parse_int().ok();         // atau "42".try_to_int()
 ```
 
 ### Pemeriksaan {#inspecting}
@@ -270,7 +371,7 @@ pesan yang tepat) agar panic membawa nilai diagnostik.
 type Result<T, E> is Ok(T) | Err(E);
 ```
 
-Tipe galat kanonis. Berdasarkan konvensi, `E` adalah enum galat khusus
+Tipe galat kanonis. Berdasarkan konvensi, `E` adalah tipe jumlah (sum type) galat khusus
 (`type ParseError is …`) atau, untuk kode cepat, `Text`.
 
 ### Konstruksi {#constructing-1}
@@ -283,10 +384,12 @@ let r: Result<Int, Text> = Result.Err("bad");
 ### Pemeriksaan {#inspecting-1}
 
 ```verum
+type FetchError is NotFound | Timeout;
+
 r.is_ok() -> Bool
 r.is_err() -> Bool
 r.is_ok_and(|v| *v > 0)
-r.is_err_and(|e| matches(e, Error.Timeout))
+r.is_err_and(|e| *e is FetchError.Timeout)
 ```
 
 ### Konversi {#conversion}
@@ -348,7 +451,7 @@ let e = Error.new("something broke");
 ```
 
 Mengimplementasikan `Debug + Display + Describable + Eq + Clone`. Berguna sebelum
-memperkenalkan hierarki galat bertipe. Gantilah dengan enum galat khusus
+memperkenalkan hierarki galat bertipe. Gantilah dengan tipe jumlah (sum type) galat khusus
 (`type MyError is | NotFound | Timeout(Duration)`) setelah mode kegagalannya stabil.
 
 ### Operator `?` {#operator-1}
@@ -543,7 +646,7 @@ type ToString is protocol { fn to_string(&self) -> Text; }
 
 ### Implementasi yang disediakan stdlib {#implementations-the-stdlib-provides}
 
-| Trait | Untuk |
+| Protokol | Untuk |
 |---|---|
 | `Numeric` | setiap bilangan bulat primitif + setiap `Float*` |
 | `Integer` | setiap bilangan bulat primitif |
@@ -1031,6 +1134,61 @@ let by_len: Map<Int, List<Text>> = words.iter()
     });
 ```
 
+### Transduser (`Transducer`, `StatefulTransducer`, `Reducer`, `ReduceResult`) {#transducers-transducer-statefultransducer-reducer-reduceresult}
+
+Transduser menyusun transformasi urutan secara independen dari sumber atau akumulator yang mendasarinya, dieksekusi dalam satu lintasan dengan fungsi langkah polimorfik rank-2 (`fn<R>(...)`). Keempat tipe tersebut — beserta konstruktor `Continue` dan `Reduced` — diekspor ulang dari `core.base`.
+
+```verum
+public type Reducer<A, R> is fn(R, A) -> ReduceResult<R>;
+
+public type ReduceResult<R> is Continue(R) | Reduced(R);
+// Metode: unwrap(self) -> R, is_reduced(&self) -> Bool, map<S>(self, f: fn(R) -> S) -> ReduceResult<S>
+
+public type Transducer<A, B> is { /* transformasi langkah polimorfik rank-2 */ };
+public type StatefulTransducer<A, B, S> is { /* status awal + transformasi rank-2 berstatus */ };
+```
+
+#### Pabrik transduser tanpa status dan berstatus (modul `Transducer`) {#stateless-and-stateful-transducer-factories-transducer-module}
+
+| Pabrik | Tipe hasil | Perilaku |
+|---|---|---|
+| `Transducer.new(transform)` | `Transducer<A, B>` | Membungkus transformasi langkah rank-2 kustom. |
+| `Transducer.identity()` | `Transducer<A, A>` | Meneruskan semua elemen tanpa perubahan. |
+| `Transducer.map(f)` | `Transducer<A, B>` | Menerapkan `f: fn(A) -> B` ke setiap elemen. |
+| `Transducer.filter(pred)` | `Transducer<A, A>` | Mempertahankan elemen ketika `pred(&item)` bernilai `true`. |
+| `Transducer.filter_map(f)` | `Transducer<A, B>` | Memetakan dengan `f: fn(A) -> Maybe<B>` dan membuang `Maybe.None`. |
+| `Transducer.take_while(pred)` | `Transducer<A, A>` | Meneruskan elemen selama `pred(&item)` terpenuhi, lalu memberi sinyal `ReduceResult.Reduced`. |
+| `Transducer.inspect(f)` | `Transducer<A, A>` | Memanggil `f(&item)` tanpa mengubah aliran. |
+| `Transducer.compose2(first, second)` | `Transducer<A, C>` | Menyusun `first: Transducer<A, B>` kemudian `second: Transducer<B, C>`. |
+| `Transducer.compose(transducers)` | `Transducer<A, A>` | Melakukan fold `List<Transducer<A, A>>` dari kiri ke kanan. |
+| `Transducer.take(n)` | `StatefulTransducer<A, A, Int>` | Menghasilkan paling banyak `n` elemen lalu berhenti lebih awal. |
+| `Transducer.drop(n)` | `StatefulTransducer<A, A, Int>` | Melewati `n` elemen pertama. |
+| `Transducer.drop_while(pred)` | `StatefulTransducer<A, A, Bool>` | Melewati elemen awal yang memenuhi `pred`. |
+| `Transducer.dedupe()` | `StatefulTransducer<A, A, Maybe<A>>` | Membuang duplikat berurutan (`A: Eq + Clone`). |
+| `Transducer.enumerate()` | `StatefulTransducer<A, (Int, A), Int>` | Memasangkan setiap elemen dengan indeks berbasis nolnya. |
+
+Transduser berstatus kustom dapat dibangun dengan `StatefulTransducer.new(initial, transform)` dan dibongkar dengan `into_parts()`. Jalankan transduser melalui `Iterator`:
+
+- `iter.transduce(xform: Transducer<Self.Item, B>) -> TransducedIter<Self, B>`
+- `iter.transduce_stateful(xform: StatefulTransducer<Self.Item, B, S>) -> StatefulTransducedIter<Self, B, S>`
+- `iter.reduce_with(init: R, reducer: fn(R, Self.Item) -> ReduceResult<R>) -> R` (berhenti singkat pada `ReduceResult.Reduced`; perhatikan bahwa penerima `Iterator` lintas modul saat ini memerlukan adaptor perantara sebelum memanggil `reduce_with`)
+
+```verum
+mount core.base.iterator.{Transducer, ReduceResult};
+
+fn main() {
+    let pipeline = Transducer.compose2(
+        Transducer.filter(|x: &Int| *x % 2 == 0),
+        Transducer.map(|x: Int| x * 10),
+    );
+    let out: List<Int> = (1..7).transduce(pipeline).collect();
+    assert_eq(out, [20, 40, 60]);
+
+    let first_two: List<Int> = (10..20).transduce_stateful(Transducer.take(2)).collect();
+    assert_eq(first_two, [10, 11]);
+}
+```
+
 ### Jebakan — menggunakan kembali iterator yang sudah dikonsumsi {#pitfall-re-using-a-consumed-iterator}
 
 Iterator hanya untuk sekali pakai kecuali mengimplementasikan `Clone`. Gunakan
@@ -1098,8 +1256,7 @@ let result = computed.force();   // menghitung pada pemanggilan pertama, lalu me
 `Cell` dan `RefCell` secara sengaja **menghilangkan `Hash`** — mutabilitas
 internal akan memungkinkan nilai yang dikandung (dan dengan demikian nilai hash-nya)
 berubah di antara penyisipan dan pencarian dalam `Map<Cell<T>, V>`, sehingga
-merusak invarian map. Kebijakan yang sama seperti `Cell<T>: !Hash` /
-`RefCell<T>: !Hash` di Rust. `OnceCell<T>` bersifat tulis-sekali: setelah
+merusak invarian map. `OnceCell<T>` bersifat tulis-sekali: setelah
 `set()` berhasil, baik `Eq` maupun `Hash` melihat nilai yang sama selamanya,
 sehingga invarian Hash–Eq terjaga dan `Map<OnceCell<T>, V>` bersifat sah (sound).
 
@@ -1111,7 +1268,7 @@ jika sebaliknya (karena memberikan pinjaman bersama untuk `fmt` secara bersamaan
 dengan pinjaman mutabel akan melanggar pemeriksaan peminjaman dinamis; mencetak
 sentinel lebih baik daripada mengalami panic di dalam mekanisme pemformat).
 
-Untuk padanan aman-thread, lihat [`sync`](/id/docs/stdlib/sync) (`AtomicCell`,
+Untuk padanan aman-thread, lihat [`core.sync`](/id/docs/stdlib/sync) (`AtomicInt`,
 `Mutex`, `RwLock`, `OnceLock`).
 
 ---
@@ -1283,10 +1440,9 @@ antara **Display** dan **Debug**:
     `Heap("hello")` dibandingkan dengan `"hello"` mentah membedakan "dimiliki
     di heap" dari nilai stack selama analisis insiden.
 
-Pemisahan ini mencerminkan konvensi `Display for Box<T>` / `Debug for Box<T>`
-di Rust dan selaras dengan
+Pemisahan ini selaras dengan
 [kontrak tripel Display + Debug + Eq](#the-display-debug-eq-triple-error-type-contract)
-yang lebih luas di atas — setiap tipe pointer stdlib publik kini menyediakan
+yang lebih luas di atas — setiap tipe pointer stdlib publik menyediakan
 `Display + Debug + Eq + Hash + Clone + Default + Ord` (dibatasi oleh batas tipe
 internalnya).
 
@@ -1578,8 +1734,9 @@ type Deserialize is protocol {
 
 Format dipasok oleh implementasi protokol ganda `Serializer` / `Deserializer`
 (satu per format: JSON, TOML, YAML, …). Sebagian besar tipe pengguna cukup
-menggunakan `@derive(Serialize, Deserialize)` dan membiarkan cog eksternal
-(mis. `toml`, padanan `serde_json`) menggerakkan format tersebut.
+menggunakan `@derive(Serialize, Deserialize)` dan membiarkan penggerak format
+di [`core.encoding`](/id/docs/stdlib/encoding) atau
+[`core.configuration`](/id/docs/stdlib/configuration) menggerakkan serialisasi.
 
 Pembangun pembantu:
 
@@ -1714,7 +1871,7 @@ let rec = LogRecordBuilder.new()
     .message("disk full".to_text())
     .field("disk".to_text(),    "/var".to_text())
     .field("free_gb".to_text(), "0".to_text())
-    .module_path("daemon::disk".to_text())
+    .module_path("daemon.disk".to_text())
     .file("disk.vr".to_text())
     .line(142)
     .build();
@@ -1779,10 +1936,31 @@ fn main() { assert(probe_first_difference() == 1); }
 
 ---
 
+## Protokol penanda koersi (`core.base.coercion`) {#coercion-marker-protocols-core-base-coercion}
+
+Cincin 0 (`primitive`, diekspor ulang oleh `core.prelude`). `core.base.coercion` menggantikan daftar nama tipe yang dikodekan secara keras di pemeriksa tipe dengan protokol penanda kosong yang dipilih oleh tipe melalui blok `implement`.
+
+| Protokol | Aturan koersi unifier | Pengimplementasi umum |
+|---|---|---|
+| `IntCoercible` | Koersi dua arah `Self ↔ Int` dalam konteks aritmetika, perbandingan, dan pengindeksan (konversi runtime tetap bergantung pada `Cast` / `From<Int>`). | Handle FFI, `FileDesc`, `Duration`, bitflag |
+| `TensorLike` | Koersi dua arah `Float ↔ Tensor<Float>` dalam ekspresi matematika. | `DynTensor<T>`, `Vector<T>`, `Tangent<T>`, `Cotangent<T>` |
+| `Indexable` | **Penanda deklaratif saja** — tidak dibaca oleh unifier; mendokumentasikan dukungan pengindeksan `[i: Int]` bagi pembaca. | `List<T>`, irisan, `Range` |
+| `RangeLike` | Menerima nilai interval di tempat yang mengharapkan bentuk rentang irisan `(Maybe<USize>, Maybe<USize>)`. | `Range`, `RangeInclusive`, `RangeFrom`, `RangeTo` |
+| `BytewiseFfi` | Koersi dua arah `[Byte]` ↔ rekaman FFI terkemas melintasi batas OS/ABI. | `Sockaddr`, `SockaddrIn`, rekaman `sockaddr` platform |
+| `SizedNumeric` | Koersi silang di antara tipe numerik berukuran tetap dan pembungkus skalar; **berbeda dari `Numeric`** (tidak memerlukan metode aritmetika). | `UInt8`..`Int128`, `Float32`/`Float64`, `Duration`, `Instant` |
+| `ArrayCoercible` | Mengizinkan literal larik berukuran tetap `[T; N]` di tempat yang mengharapkan wadah parameter-tunggal terurut `C<T>`. | `List<T>` (**jangan** diimplementasikan untuk himpunan/peta tak terurut) |
+
+```verum
+type Port is (UInt16);
+implement IntCoercible for Port {}
+```
+
+---
+
 ## Metode primitif (`primitives.vr`) {#primitive-methods-primitives-vr}
 
-Metode inheren pada tipe numerik / karakter bawaan. Sorotan terpilih — lihat
-sumber untuk daftar lengkap.
+Metode inheren pada tipe numerik, boolean, dan karakter bawaan (`core/base/primitives.vr`). Sorotan terpilih — lihat
+sumber untuk matriks lengkap bilangan bulat berukuran tetap (`Int8`..`Int128`, `UInt8`..`UInt128`, `ISize`, `USize`, `Float32`).
 
 Untuk penerima bilangan bulat bertanda dan tak bertanda, `x.min(y)` dan
 `x.max(y)` memilih operan yang lebih kecil atau lebih besar menggunakan
@@ -1808,139 +1986,103 @@ sejumlah byte yang disyaratkan oleh tipe penerima.
 
 ### `Int` (bertanda 64-bit) {#int-64-bit-signed}
 
-```
+```text
 konstanta:    Int.MIN  Int.MAX  Int.BITS
-predikat:     is_positive, is_negative, is_zero, is_power_of_two
-aritmetika:   abs, signum, pow(n), min, max, clamp
-terperiksa:   checked_add, checked_sub, checked_mul, checked_div, ...
-pembungkus:   wrapping_add, wrapping_sub, wrapping_mul, ...
-saturasi:     saturating_add, saturating_sub, saturating_mul
-meluap:       overflowing_add (-> (T, Bool)), ...
+predikat:     is_positive, is_negative, is_zero, is_power_of_two, in_range
+aritmetika:   abs, unsigned_abs (-> UInt64), signum, pow(exp), min, max, clamp,
+              midpoint, abs_diff, ilog2, ilog10
+terperiksa:   checked_add, checked_sub, checked_mul, checked_div, checked_rem,
+              checked_neg, checked_shl, checked_shr, checked_pow
+pembungkus:   wrapping_add, wrapping_sub, wrapping_mul, wrapping_div, wrapping_rem,
+              wrapping_neg, wrapping_shl, wrapping_shr
+saturasi:     saturating_add, saturating_sub, saturating_mul, saturating_pow
+meluap:       overflowing_add, overflowing_sub, overflowing_mul,
+              overflowing_shl, overflowing_shr (-> (Int, Bool))
 bit:          leading_zeros, trailing_zeros, count_ones, count_zeros,
-              swap_bytes, reverse_bits, rotate_left, rotate_right
-byte:         to_le_bytes, to_be_bytes, from_le_bytes, from_be_bytes
-konversi:     to_float, to_binary, to_hex, to_octal, to_text, parse_int
+              swap_bytes, reverse_bits, rotate_left, rotate_right, to_bits
+byte:         to_le_bytes, to_be_bytes, from_le_bytes, from_be_bytes ([Byte; 8]),
+              to_ne_bytes, from_ne_bytes (List<Byte>)
 euklides:     div_euclid, rem_euclid
-rentang:      in_range, ilog2, ilog10, abs_diff
+konversi:     to_float, to_binary, to_hex, to_octal, to_text, format_width,
+              Int.from_str_radix(&Text, radix) -> Result<Int, ParseError>
 ```
 
 Gunakan `n.unsigned_abs()` apabila besarannya harus muat untuk setiap `Int`.
 Hasil `UInt64`-nya merepresentasikan besaran `Int.MIN` secara persis sebagai
-`9223372036854775808_u64`.
+`9223372036854775808_u64`. Untuk mengurai teks basis-10, gunakan `text.parse_int()` (di `core.text`) atau `FromStr`.
 
-### `Float` (64-bit) {#float-64-bit}
+### `Float` (64-bit IEEE 754) {#float-64-bit-ieee-754}
 
-```
-konstanta:    Float.MIN  Float.MAX  Float.MIN_POSITIVE  Float.NAN
-              Float.INFINITY  Float.NEG_INFINITY
-klasifikasi:  is_nan, is_infinite, is_finite, is_normal,
-              is_sign_positive, is_sign_negative
-aritmetika:   abs, signum, trunc, fract, round, ceil, floor,
-              sqrt, cbrt, pow(n), exp, log, log10, log2
-trigonometri: sin, cos, tan, asin, acos, atan, atan2
+```text
+konstanta:    Float.MIN  Float.MAX  Float.MIN_POSITIVE  Float.EPSILON
+              Float.INFINITY  Float.NEG_INFINITY  Float.NAN  Float.BITS
+              Float.PI  Float.E
+konstruktor:  Float.infinity(), Float.neg_infinity(), Float.nan()
+klasifikasi:  is_nan, is_infinite, is_finite, is_normal, is_subnormal,
+              is_positive, is_negative, is_sign_positive, is_sign_negative, is_zero
+aritmetika:   abs, signum, recip, trunc, fract, round, ceil, floor,
+              sqrt, cbrt, pow(exp), powi(n), exp, exp_m1, exp2,
+              ln, ln_1p, log10, log2, log_base(base), div_euclid, rem_euclid
+trigonometri: sin, cos, tan, asin, acos, atan, atan2, Float.from_atan2, sin_cos,
+              to_degrees, to_radians
 hiperbolik:   sinh, cosh, tanh, asinh, acosh, atanh
-operasi:      min, max, clamp, copysign, fma, hypot
-konversi:     to_int, to_bits, from_bits, to_string, parse_float
+operasi:      min, max, clamp, mul_add, copysign, hypot, midpoint, lerp, total_cmp
+byte/bit:     to_bits, Float.from_bits, to_le_bytes, to_be_bytes, to_ne_bytes,
+              from_le_bytes, from_be_bytes, from_ne_bytes ([Byte; 8])
+konversi:     to_int, to_text, to_precision(n), format_width
 ```
+
+Untuk mengurai teks desimal menjadi `Float`, gunakan `text.parse_float()` (di `core.text`) atau `FromStr`.
 
 `Float32` menggunakan presisi IEEE 754 binary32. Konversi dari `Float`, literal
-`f32`, dan literal yang ditetapkan ke pengikatan `Float32` semuanya membulatkan
+`_f32`, dan literal yang ditetapkan ke pengikatan `Float32` semuanya membulatkan
 ke presisi tersebut. Misalnya, `16777217.0 as Float32` melebar kembali menjadi
 `16777216.0`. `Float32.to_bits()` mengembalikan `UInt32`. Pengkodean dari
-`1.0f32` adalah `0x3f800000`, dan `1e-40` bersifat subnormal dalam binary32.
+`1.0_f32` adalah `0x3f800000`, dan `1e-40` bersifat subnormal dalam binary32.
 
 ### `Bool` {#bool}
 
+```text
+and_then(other: Bool) -> Bool
+or_else(other: Bool) -> Bool
+xor(other: Bool) -> Bool
+to_int() -> Int                        // 0 atau 1
+select<T>(if_true: T, if_false: T) -> T
 ```
-.count()                // jumlah `true` dalam sebuah irisan (idiom ekstensi)
-.to_int()               // 0 atau 1
-.to_text()              // "true" / "false"
-parse_bool(text)
-```
+
+`Bool` mengimplementasikan `Display`, `Debug`, dan `ToString` (menghasilkan `"true"` / `"false"`). Untuk mengurai boolean dari teks, panggil `text.parse_bool()` (di `core.text`).
 
 ### `Char` {#char}
 
-```
-klasifikasi: is_alphabetic, is_numeric, is_whitespace, is_control,
-             is_uppercase, is_lowercase
+```text
+klasifikasi: is_ascii, is_alphabetic, is_numeric, is_alphanumeric, is_whitespace,
+             is_control, is_digit(radix), is_uppercase, is_lowercase
 huruf:       to_uppercase, to_lowercase
-pengkodean:  encode_utf8, escape_debug
-konstanta:   Char.MIN  Char.MAX  Char.UNICODE_LIMIT
+digit:       to_digit(radix) -> Maybe<Int>, Char.from_digit(digit, radix) -> Maybe<Char>
+pengkodean:  len_utf8, len_utf16, encode_utf8(&mut [Byte]) -> Int, escape_debug, to_text
 ```
 
-### `Byte` {#byte}
+Klasifikasi Unicode tambahan (`general_category`, `GeneralCategory`, `is_valid_unicode`, `encode_utf16`, `escape_unicode`, `escape_default`, pembantu ASCII, dan `CharPattern`) berada di [`core.text`](/id/docs/stdlib/text#char).
 
+### `Byte` (alias untuk `UInt8`) {#byte-alias-for-uint8}
+
+```text
+ascii:      is_ascii_alphabetic, is_ascii_digit, is_ascii_alphanumeric,
+            is_ascii_whitespace, to_ascii_uppercase, to_ascii_lowercase
+aritmetika: checked_add, saturating_add, wrapping_add,
+            checked_sub, saturating_sub, wrapping_sub
+konversi:   to_int (-> Int)
 ```
-is_ascii, is_ascii_digit, is_ascii_alphabetic, is_ascii_whitespace
-to_int, to_char, to_text
-Byte.from_int(n)
-```
+
+Karena `Byte` adalah alias tipe untuk `UInt8`, setiap konstanta `UInt8` (`MIN = 0`, `MAX = 255`, `BITS = 8`) dan metode numerik/bitwise (`min`, `max`, `clamp`, `checked_*`, `wrapping_*`, `saturating_*`, `overflowing_*`, `count_ones`, `leading_zeros`, `to_hex`, `UInt8.from_str_radix`, dll.) juga tersedia. Konversi dari `Int` menggunakan konversi eksplisit (`n as Byte`) atau `TryFrom` terperiksa.
 
 ---
 
-## ID dan pengversian {#ids-and-versioning}
+## Pengversian, pencocokan pola, dan jarak string {#ids-and-versioning}
 
-### `uuid` — RFC 4122 / 9562 {#uuid-rfc-4122-9562}
-
-```verum
-let v4 = Uuid.new_v4();                // 122 bit acak
-let v7 = Uuid.new_v7();                // 48-bit unix-ms + 74 bit acak
-let text: Text = v7.to_text();
-let back = Uuid.parse(&text)?;
-```
-
-v7 terurut waktu — pengurutan leksikografis cocok dengan pengurutan kronologis,
-ideal untuk kunci utama basis data (tanpa fragmentasi B-tree). Prefiks stempel
-waktu 48-bit berasal dari
-`core.time.system_time.SystemTime.now().timestamp_millis()` (jam dinding,
-`clock_gettime(CLOCK_REALTIME)` di Unix); 74 bit acak sisanya berasal dari
-CSPRNG platform melalui `core.sys.common.random_bytes`.
-
-### `snowflake` — ID 64-bit Twitter {#snowflake-twitter-64-bit-ids}
-
-```verum
-let mut gen = Snowflake.new(DEFAULT_EPOCH_MS, worker_id)?;
-let id: UInt64 = gen.next_id()?;
-
-// Dekomposisi.
-let parts = snowflake.parse(id, DEFAULT_EPOCH_MS);
-// { timestamp_ms, worker_id, sequence }
-```
-
-Tata letak bit: `[ 0 | 41-bit unix-ms | 10-bit worker | 12-bit seq ]`.
-Meningkat secara monotonik di dalam satu pekerja (worker); generator memunculkan
-dua galat regresi jam yang berbeda sehingga jam dinding non-monoton tidak pernah
-diam-diam menghasilkan ID non-monoton:
-
-- `ClockRegressed(delta_ms)` — jam dinding berjalan mundur relatif terhadap ID
-  terakhir yang dipancarkan oleh generator ini.
-- `ClockBeforeEpoch(delta_ms)` — jam dinding **lebih awal** daripada epoch yang
-  dikonfigurasi (mis. sistem tersemat dengan RTC yang belum disetel yang membaca
-  tahun 1970 terhadap epoch Twitter 2010, atau pengujian yang menggunakan epoch
-  masa depan), sehingga mencegah underflow pengurangan `UInt64` secara diam-diam
-  serta ID yang rusak dan tidak dapat diurutkan.
-
-Sumber jam dindingnya adalah `core.time.system_time.SystemTime.now()
-.timestamp_millis()` — `clock_gettime(CLOCK_REALTIME)` di Linux/macOS,
-`GetSystemTimePreciseAsFileTime` di Windows.
-
-Jenuh pada 4 juta ID/detik per pekerja (urutan 12-bit berulang setiap ms).
-
-Pilih UUID v4/v7 untuk interoperabilitas lintas sistem, dan Snowflake untuk kunci
-utama basis data yang ringkas dengan sharding pekerja yang eksplisit.
-
-### `nanoid` — ID pendek ramah-URL {#nanoid-url-safe-short-ids}
-
-```verum
-let id = nanoid.generate();                                 // 21 karakter ≈ 126 bit
-let short = nanoid.generate_len(10);
-let hex = nanoid.generate_with_alphabet(b"0123456789abcdef", 16);
-```
-
-Kompatibel persis per byte dengan pustaka `nanoid` JS/Go/Rust/Python.
-Pengambilan sampel penolakan (rejection sampling) atas topeng pangkat-dua
-terkecil yang mencakup alfabet menghilangkan bias modulo. Tabrakan ulang tahun
-(birthday collision) ≈ 1 per 2,4 × 10¹⁸ ID pada panjang default.
+:::info{title="Pengenal unik berada di core.id"}
+Generator ID UUID (RFC 9562 v4/v7), ULID, NanoID, dan Snowflake termasuk dalam Cincin 2 [`core.id`](/id/docs/stdlib/id) (`mount core.id.{uuid, ulid, nanoid, snowflake};`).
+:::
 
 ### `semver` — Semantic Versioning 2.0.0 {#semver-semantic-versioning-2-0-0}
 
@@ -1991,24 +2133,69 @@ perbandingannya. Metadata build tidak berpengaruh pada pencocokan.
 
 ### `glob` — pencocokan pola bergaya shell {#glob-shell-style-pattern-matching}
 
-```verum
-glob.matches("src/**/*.rs", "src/foo/bar.rs")    // true
-glob.matches("*.rs", "src/lib.rs")               // false — * tidak melintasi /
+Cincin 2 (`data`). Mount melalui `mount core.base.glob;`.
 
-let pat = glob.compile("target/**")?;
-pat.matches_path("target/debug/verum")           // true
+```verum
+mount core.base.glob;
+
+fn main() {
+    assert(glob.matches(&"src/**/*.vr", &"src/foo/bar.vr"));
+    assert(!glob.matches(&"*.vr", &"src/lib.vr"));       // * tidak melintasi /
+
+    let pat = glob.compile(&"target/**").unwrap();
+    assert(pat.matches_path(&"target/debug/verum"));
+
+    let ci = glob.compile_with(&"README.*", false).unwrap();
+    assert(ci.matches_path(&"readme.md"));
+}
 ```
+
+| Fungsi / Tipe | Tanda tangan / Varian |
+|---|---|
+| `compile` | `fn(pattern: &Text) -> Result<GlobPattern, GlobError>` (peka huruf besar-kecil) |
+| `compile_with` | `fn(pattern: &Text, case_sensitive: Bool) -> Result<GlobPattern, GlobError>` |
+| `matches` | `fn(pattern: &Text, path: &Text) -> Bool` (kompilasi + pencocokan sekali jalan; mengembalikan `false` jika pola tidak valid) |
+| `GlobPattern.matches_path` | `fn(&self, path: &Text) -> Bool` |
+| `GlobError` | `UnclosedClass \| EmptyClass \| TrailingEscape` (`Display`, `Debug`, `Eq`) |
 
 | Bentuk | Cocok dengan |
 | ---- | ------- |
 | `*` | rangkaian karakter non-pemisah |
 | `**` | sejumlah segmen jalur berapa pun |
 | `?` | satu karakter non-pemisah |
-| `[abc]` / `[a-z]` / `[!abc]` | kelas / rentang / dinegasikan |
+| `[abc]` / `[a-z]` / `[!abc]` | kelas / rentang / dinegasikan (`^` juga diterima) |
 | `\c` | literal `c` |
 
-`**` mengikuti `fnmatch(FNM_PATHNAME \| FNM_LEADING_DIR)` — konvensi
-Bazel / Cargo / Jest / `.gitignore`.
+`**` mengikuti `fnmatch(FNM_PATHNAME \| FNM_LEADING_DIR)` — konvensi standar `.gitignore` / manifes ruang kerja. Pencocokan berjalan secara iteratif di atas satu baris boolean dengan kompleksitas waktu terburuk `O(|pattern| * |path|)` dan tanpa runut-balik rekursif.
+
+### `string_distance` — Levenshtein & Jaro-Winkler (`core.base.string_distance`) {#stringdistance-levenshtein-jaro-winkler-core-base-stringdistance}
+
+Cincin 2 (`data`). Jarak suntingan tingkat byte dan pembantu kemiripan untuk saran salah ketik, pencarian samar (fuzzy search), dan penautan rekaman. Mount melalui `mount core.base.string_distance;`.
+
+| Fungsi | Tanda tangan | Catatan |
+|---|---|---|
+| `levenshtein` | `fn(a: &[Byte], b: &[Byte]) -> Int` | Jarak suntingan persis (sisip/hapus/ganti); waktu `O(m * n)`, ruang `O(min(m, n))` melalui baris bergulir. |
+| `levenshtein_bounded` | `fn(a: &[Byte], b: &[Byte], max: Int) -> Maybe<Int>` | Berhenti lebih awal dengan `Maybe.None` segera setelah setiap sel dalam satu baris melampaui `max`. |
+| `jaro` | `fn(a: &[Byte], b: &[Byte]) -> Float` | Kemiripan Jaro dalam `[0.0, 1.0]`. |
+| `jaro_winkler` | `fn(a: &[Byte], b: &[Byte]) -> Float` | Jaro dengan penguatan prefiks bersama hingga 4 byte (`0.1 * prefix * (1 - jaro)`) ketika kemiripan dasar minimal `0.7`. |
+| `closest` | `fn(query: &[Byte], candidates: &[&[Byte]], max_distance: Int = 3) -> Maybe<(Int, Int)>` | Mengembalikan `(best_index, distance)` dalam batas `max_distance`. |
+| `levenshtein_text` | `fn(a: &Text, b: &Text) -> Int` | Pembungkus praktis `Text` di atas `levenshtein`. |
+| `jaro_text` | `fn(a: &Text, b: &Text) -> Float` | Pembungkus praktis `Text` di atas `jaro`. |
+| `jaro_winkler_text` | `fn(a: &Text, b: &Text) -> Float` | Pembungkus praktis `Text` di atas `jaro_winkler`. |
+| `closest_text` | `fn(query: &Text, candidates: &List<Text>, max_distance: Int = 3) -> Maybe<Text>` | Mengembalikan klon kandidat terdekat dalam batas `max_distance`. |
+| `closest_n` | `fn(query: &Text, candidates: &List<Text>, n: Int) -> List<(Text, Int)>` | `n` pasangan `(candidate, distance)` teratas yang diurutkan menaik berdasarkan jarak (seri diputus berdasarkan urutan masukan). |
+
+```verum
+mount core.base.string_distance.{levenshtein_text, jaro_winkler_text, closest_text};
+
+fn main() {
+    assert_eq(levenshtein_text(&"kitten", &"sitting"), 3);
+    assert(jaro_winkler_text(&"martha", &"marhta") > 0.95);
+
+    let cmds: List<Text> = ["commit".clone(), "branch".clone(), "checkout".clone()];
+    assert_eq(closest_text(&"cmmit", &cmds, 2), Maybe.Some("commit".clone()));
+}
+```
 
 ---
 

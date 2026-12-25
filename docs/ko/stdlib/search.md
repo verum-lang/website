@@ -1,33 +1,52 @@
 ---
 sidebar_position: 24
 title: "검색 (search)"
-description: "타입 지정 검색 쿼리를 구성하고 결과를 소비하며 인덱스를 Meilisearch HTTP 어댑터에 연결합니다."
+description: "백엔드 비의존 전문 검색 및 패싯 검색 프로토콜(SearchIndex), 타입 지정 쿼리/필터 대수 및 Meilisearch v1 REST 어댑터입니다."
 status: unverified
 locale: "ko"
 canonicalId: "stdlib/search"
-canonicalSha256: "6b8bd9e7a66b3623"
+canonicalSha256: "55a1776e21841325"
 slug: "/ko/docs/stdlib/search"
 ---
 
-# `core.search` {#core-search}
+# `core.search` — 전문 검색 및 패싯 검색 {#core-search-full-text-and-faceted-search}
 
-`SearchIndex`는 하나의 인덱스를 나타냅니다. 애플리케이션 코드는 `SearchQuery`를 제공하고 `SearchResults`를 받습니다. 어댑터는 검색 서비스 위에서 동일한 프로토콜을 구현합니다. 표준 라이브러리는 호출자가 제공한 `HttpClient`로 구동되는 Meilisearch 어댑터를 제공합니다.
+`core.search`는 **Ring 5 (domain)**에서 백엔드 비의존적 검색 추상화를 정의합니다. 애플리케이션 코드는 타입이 지정된 `SearchQuery`, `SearchFilter` 및 `SearchResults` 값을 사용하여 `SearchIndex` 프로토콜에 맞춰 작성하고, 생성 시점에 구체적인 백엔드 어댑터(현재는 호출자가 제공한 `core.net.http.HttpClient` 위에서 동작하는 `core.search.meilisearch`의 `MeiliClient<C>`)를 선택합니다.
 
-## 문서 모델 {#document-model}
+프로토콜 타입과 생성자는 루트(`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`)에서 마운트하고, Meilisearch 어댑터는 `core.search.meilisearch`에서 마운트하십시오.
 
-`Document`는 두 개의 공개 필드를 가집니다. `id: Text`는 업서트(upsert) 및 삭제 시 문서를 식별합니다. `fields: JsonValue`는 페이로드를 보관합니다. Meilisearch 문서에는 JSON 객체를 사용하십시오.
-
-## 쿼리 모델 {#query-model}
-
-다음 함수들은 쿼리를 구성하고 첫 번째 결과를 읽습니다. 애플리케이션과 어댑터는 모듈 경계를 넘어 쿼리를 구성하고, 필터 페이로드를 매칭하며, 결과를 읽을 수 있습니다.
+## 빠른 시작 {#quick-start}
 
 ```verum
-mount core.encoding.json.JsonValue;
-mount core.search.types.{SearchFilter, SearchQuery, SearchResults, SortDirection, SortSpec};
+mount core.encoding.json.{JsonMap, JsonValue, json_object, json_string, json_bool};
+mount core.search.{
+    Document, SearchError, SearchFilter, SearchIndex, SearchQuery,
+    SearchResults, SortDirection, SortSpec, index_config_default,
+};
+mount core.search.meilisearch.{MeiliClient, meili_client, meili_config};
+mount core.net.http.HttpClient;
 
-fn release_query() -> SearchQuery {
-    SearchQuery {
-        q: "compiler",
+async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, SearchError> {
+    let cfg = meili_config("http://127.0.0.1:7700", "master-key", "packages");
+    let index: MeiliClient<C> = meili_client(cfg, http);
+
+    // 쿼리하기 전에 필터링 및 정렬 가능한 속성을 구성합니다.
+    let mut settings = index_config_default("id");
+    settings.filterable_attributes = ["stable", "language"];
+    settings.sortable_attributes = ["downloads"];
+    index.configure(&settings).await?;
+
+    // 문서를 업서트합니다 (Meilisearch의 경우 fields는 JSON 객체여야 합니다).
+    let mut fields = JsonMap.new();
+    fields.insert("name", json_string("verum-http"));
+    fields.insert("language", json_string("verum"));
+    fields.insert("stable", json_bool(true));
+    let docs: List<Document> = [Document { id: "pkg-1", fields: json_object(fields) }];
+    index.upsert_documents(&docs).await?;
+
+    // 필터링, 정렬, 패싯이 적용된 쿼리를 실행합니다.
+    let query = SearchQuery {
+        q: "http",
         filter: Maybe.Some(SearchFilter.Eq { field: "stable", value: JsonValue.JsonBool(true) }),
         sort: [SortSpec { field: "downloads", direction: SortDirection.Desc }],
         facets: ["language"],
@@ -35,52 +54,165 @@ fn release_query() -> SearchQuery {
         offset: 0,
         fields: ["id", "name"],
         highlight: ["name"],
-    }
-}
-
-fn first_hit_id(results: &SearchResults) -> Maybe<Text> {
-    if results.hits.is_empty() { return Maybe.None; }
-    Maybe.Some(results.hits[0].id.clone())
+    };
+    index.search(&query).await
 }
 ```
 
-빈 쿼리 문자열은 모든 문서와 일치합니다. `search_query_match_all(limit, offset)`은 빈 필터, 정렬 및 프로젝션 설정으로 해당 쿼리를 생성합니다. 페이지 크기는 1 이상 1000 이하입니다. 오프셋은 음이 아닌 정수입니다. 어댑터는 두 값을 모두 JSON 정수로 인코딩합니다.
+## 모듈 레이아웃 {#module-layout}
 
-| 쿼리 필드 | 용도 |
+| 모듈 | 내보내기 항목 |
 | --- | --- |
-| `filter` | `Eq`, `Gt`, `Gte`, `Lt` 또는 `Lte`로 필드를 비교합니다. 포함 여부는 `In`, 그룹화는 `And`와 `Or`, 부정은 `Not(Heap.new(filter))`를 사용합니다. `RawFilter`는 백엔드 표현식을 그대로 전달합니다. |
-| `sort` | 필드 이름과 정렬 방향의 순서 있는 목록입니다. 첫 번째 항목이 기본 정렬 기준입니다. |
-| `facets` | 일치하는 값의 개수를 요청할 속성들입니다. |
-| `fields` | 조회할 속성들입니다. Meilisearch에서 식별된 검색 결과(hit)를 소비할 때는 명시적 프로젝션에 `id`를 포함하십시오. |
-| `highlight` | 강조 표시할 속성들입니다. 백엔드가 제공할 경우 포맷팅된 결과가 각 검색 결과와 함께 제공됩니다. |
+| `core.search` | `core.search.types`의 모든 타입과 헬퍼 함수의 루트 재내보내기. |
+| `core.search.types` | `SearchIndex` 프로토콜, `Document`, `SearchFilter`, `SortDirection`, `SortSpec`, `SearchQuery`, `SearchHit`, `FacetDistribution`, `SearchResults`, `IndexConfig`, `SearchError`, `search_query_match_all`, `index_config_default`. |
+| `core.search.meilisearch` | `MeiliConfig`, `MeiliClient`, `meili_config`, `meili_client`, `wait_for_task` 재내보내기. |
+| `core.search.meilisearch.client` | `SearchIndex`의 Meilisearch v1 HTTP 구현. |
 
-## 검색 결과 및 전체 결과 {#hit-results}
+## 문서 및 쿼리 모델 {#document-and-query-model}
 
-`SearchHit.id`는 문서를 식별합니다. `document`는 반환된 JSON을 유지하고, `score`는 선택적 부동 소수점 순위 점수이며, `formatted`는 선택적 JSON입니다. Meilisearch는 텍스트 식별자뿐만 아니라 정수 문서 식별자도 허용합니다. 어댑터는 두 가지 모두를 타입 지정 검색 결과에서 텍스트로 노출하며 원본 JSON은 `document`에 보존합니다. [Meilisearch 검색 API](https://www.meilisearch.com/docs/reference/api/search/search-with-post)
+### `Document` {#document}
 
-`SearchResults`는 검색 결과 목록, 추정 총개수, 페이지 오프셋, 밀리초 단위의 처리 시간 및 패싯 분포를 포함합니다. 각 `FacetDistribution`은 속성 이름을 지정하고 값/개수 쌍의 목록을 보관합니다. 유효하지 않은 응답 개수와 사용 가능한 식별자가 없는 검색 결과는 `SearchError.Backend`를 발생시킵니다.
+`Document`는 `PartialEq`, `Clone` 및 `Debug`를 파생하며 두 개의 공개 필드를 노출합니다:
 
-## IndexConfig {#indexconfig}
+| 필드 | 타입 | 역할 |
+| --- | --- | --- |
+| `id` | `Text` | 업서트(upsert) 및 삭제에 사용되는 안정적인 문서 식별자. |
+| `fields` | `JsonValue` | 색인된 문서 페이로드(전문, 패싯 및 정렬 속성). Meilisearch를 대상으로 할 때는 `JsonValue.JsonObject`를 제공하십시오. |
 
-`index_config_default(primary_key)`는 기본 순위 지정 규칙을 사용하여 인덱스 구성을 생성합니다. 공개 필드는 기본 키, 검색 가능/필터링 가능/정렬 가능 속성, 불용어(stop words), 동의어, 선택적 고유(distinct) 속성 및 순위 지정 규칙을 지정합니다. 동의어는 용어와 대안 목록의 쌍입니다.
+### `SearchFilter` {#searchfilter}
 
-## SearchIndex 프로토콜 {#searchindex-protocol}
+`SearchFilter`는 `Clone`과 `Debug`를 파생하며 명시적 백엔드 탈출구(escape hatch)를 갖춘 타입 지정 필터 대수를 모델링합니다:
 
-| 연산 | 성공 시 결과 |
+| 배리언트 | 페이로드 | 의미론 |
+| --- | --- | --- |
+| `Eq` | `{ public field: Text, public value: JsonValue }` | `field = value` |
+| `Gt` | `{ public field: Text, public value: JsonValue }` | `field > value` |
+| `Gte` | `{ public field: Text, public value: JsonValue }` | `field >= value` |
+| `Lt` | `{ public field: Text, public value: JsonValue }` | `field < value` |
+| `Lte` | `{ public field: Text, public value: JsonValue }` | `field <= value` |
+| `In` | `{ public field: Text, public values: List<JsonValue> }` | `field IN [values...]` |
+| `And` | `(List<SearchFilter>)` | 모든 자식 술어의 논리곱(AND) |
+| `Or` | `(List<SearchFilter>)` | 모든 자식 술어의 논리합(OR) |
+| `Not` | `(Heap<SearchFilter>)` | 감싸진 술어의 부정(NOT) |
+| `RawFilter` | `(Text)` | 그대로 전달되는 백엔드 네이티브 필터 표현식(예: 지리 또는 벡터 필터) |
+
+### `SortDirection` 및 `SortSpec` {#sortdirection-and-sortspec}
+
+- `SortDirection`(`Asc` 또는 `Desc`)은 `Eq`, `Clone` 및 `Debug`를 파생하며 `reverse(&self) -> SortDirection`(`Asc.reverse() == Desc`, `Desc.reverse() == Asc`)을 제공합니다.
+- `SortSpec`(`{ public field: Text, public direction: SortDirection }`)은 `Clone`과 `Debug`를 파생합니다.
+
+### `SearchQuery` {#searchquery}
+
+`SearchQuery`는 `Clone`과 `Debug`를 파생합니다. 정제 타입(refinement type)이 정적으로 그리고 런타임 경계에서 페이지네이션 범위를 강제합니다:
+
+| 필드 | 타입 | 의미 |
+| --- | --- | --- |
+| `q` | `Text` | 자유 텍스트 검색 문자열; 빈 문자열은 모든 문서와 일치합니다. |
+| `filter` | `Maybe<SearchFilter>` | 일치하는 문서를 제한하는 선택적 필터 술어. |
+| `sort` | `List<SortSpec>` | 정렬된 정렬 키; 첫 번째 항목이 기본 정렬입니다. |
+| `facets` | `List<Text>` | 패싯 값 개수를 계산할 속성 목록. |
+| `limit` | `Int { >= 1, <= 1000 }` | 이 페이지에서 반환되는 최대 결과 수(`1..=1000` 포함). |
+| `offset` | `Int { >= 0 }` | 음이 아닌 페이지네이션 오프셋. |
+| `fields` | `List<Text>` | 반환할 속성의 투영(비어 있으면 모든 필드). Meilisearch에서 명시적 투영을 사용할 때는 결과 디코딩이 식별자를 읽을 수 있도록 `"id"`를 포함하십시오. |
+| `highlight` | `List<Text>` | 강조 표시할 속성; 각 결과의 `SearchHit.formatted` 내부에 반환됩니다. |
+
+빈 `q`, `filter: Maybe.None`, 그리고 빈 `sort`, `facets`, `fields`, `highlight` 리스트를 가진 전체 일치 페이지를 구성하려면 `search_query_match_all(limit: Int { >= 1, <= 1000 }, offset: Int { >= 0 }) -> SearchQuery`를 사용하십시오.
+
+## 결과 및 인덱스 구성 {#results-and-index-configuration}
+
+### `SearchHit`, `FacetDistribution` 및 `SearchResults` {#searchhit-facetdistribution-and-searchresults}
+
+세 결과 타입 모두 공개 필드와 함께 `Clone`과 `Debug`를 파생합니다:
+
+| 타입 | 필드 |
 | --- | --- |
-| `search` | 타입이 지정된 검색 결과 페이지. |
-| `upsert_documents` | 문서 배치 제출 완료. |
-| `delete_document` | 문서 ID를 통한 삭제 요청 제출 완료. |
-| `delete_by_filter` | 정수. 현재 Meilisearch 어댑터는 작업 제출 시 0을 반환합니다. 삭제된 개수는 작업 상세 정보에서 별도로 확인할 수 있습니다. |
-| `configure` | 인덱스 설정 제출 완료. |
-| `health` | 백엔드 상태 확인 요청 완료. |
+| `SearchHit` | `id: Text`, `document: JsonValue`, `score: Maybe<Float>`, `formatted: Maybe<JsonValue>` |
+| `FacetDistribution` | `field: Text`, `values: List<(Text, Int)>` |
+| `SearchResults` | `hits: List<SearchHit>`, `estimated_total_hits: Int { >= 0 }`, `offset: Int { >= 0 }`, `facets: List<FacetDistribution>`, `processing_ms: Int { >= 0 }` |
 
-Meilisearch는 인덱스 변경 사항을 비동기적으로 처리합니다. 제출에 성공했더라도 검색 결과에 즉시 반영되지 않을 수 있습니다. 작업 UID가 있는 경우 `wait_for_task`는 완료, 실패, 취소 또는 타임아웃될 때까지 폴링합니다.
+### `IndexConfig` {#indexconfig}
 
-## 오류 표면 {#error-surface}
+`IndexConfig`는 여덟 개의 공개 필드(`primary_key: Text`, `searchable_attributes: List<Text>`, `filterable_attributes: List<Text>`, `sortable_attributes: List<Text>`, `stop_words: List<Text>`, `synonyms: List<(Text, List<Text>)>`, `distinct_attribute: Maybe<Text>`, `ranking_rules: List<Text>`)와 함께 `Clone`과 `Debug`를 파생합니다.
 
-모든 프로토콜 연산은 `SearchError`를 포함한 `Result`를 반환합니다. 배리언트들은 네트워크 및 백엔드 실패, 유효하지 않은 쿼리, 누락된 인덱스 또는 문서, 스키마 충돌 및 과도한 크기의 배치를 구분합니다. `TooManyDocuments`는 제출된 개수와 제한치를 노출합니다.
+`index_config_default(primary_key: Text) -> IndexConfig`는 빈 속성/불용어/동의어 리스트, `distinct_attribute: Maybe.None`, 그리고 기본 순위 규칙 `["words", "typo", "proximity", "attribute", "sort", "exactness"]`로 초기화합니다.
 
-## 새 백엔드를 위한 어댑터 계약 {#adapter-contract-for-new-backends}
+## `SearchIndex` 프로토콜 {#searchindex-protocol}
 
-인덱스에 바인딩된 타입에 대해 `SearchIndex`를 구현하십시오. 쿼리 필터, 정렬 순서, 프로젝션 및 페이지네이션을 백엔드 요청으로 변환하십시오. 지원되지 않는 필터는 `SearchError.InvalidQuery`로 보고하고 백엔드 오류를 보존하십시오. 유효한 응답과 잘못된 형식의 데이터 모두로 결과 디코딩을 검증하십시오.
+모든 구체적인 검색 어댑터는 다음 여섯 개의 `async` 메서드를 구현합니다:
+
+```verum
+public type SearchIndex is protocol {
+    async fn search(&self, query: &SearchQuery) -> Result<SearchResults, SearchError>;
+    async fn upsert_documents(&self, docs: &List<Document>) -> Result<(), SearchError>;
+    async fn delete_document(&self, id: &Text) -> Result<(), SearchError>;
+    async fn delete_by_filter(&self, filter: &SearchFilter) -> Result<Int, SearchError>;
+    async fn configure(&self, config: &IndexConfig) -> Result<(), SearchError>;
+    async fn health(&self) -> Result<(), SearchError>;
+};
+```
+
+| 메서드 | 성공 계약 |
+| --- | --- |
+| `search` | 타입 지정 쿼리를 실행하고 검증된 `SearchResults` 페이지를 반환합니다. |
+| `upsert_documents` | 문서 배치를 제출합니다. 기존 기본 키와 일치하는 문서는 교체됩니다. |
+| `delete_document` | 기본 키 `id`로 단일 문서 삭제를 제출합니다. |
+| `delete_by_filter` | `filter`와 일치하는 문서를 삭제하고 개수를 반환합니다(아래 Meilisearch 비동기 참고 사항 참조). |
+| `configure` | 인덱스 설정을 적용합니다. 지원되지 않는 설정은 어댑터 규칙에 따라 무시됩니다. |
+| `health` | 가벼운 왕복 요청으로 백엔드 가용성을 점검합니다. |
+
+## 오류 분류 {#error-taxonomy}
+
+`SearchError`는 `Display`, `Debug`, `PartialEq` 및 `Eq`를 구현합니다:
+
+| 배리언트 | 페이로드 | 의미 |
+| --- | --- | --- |
+| `Network` | `(Text)` | 검색 서비스에 도달하는 중 발생한 전송 또는 HTTP 클라이언트 실패. |
+| `InvalidQuery` | `(Text)` | 잘못된 형식이거나 백엔드에서 지원하지 않는 쿼리 또는 필터. |
+| `IndexNotFound` | `(Text)` | 대상 인덱스가 존재하지 않음(Meilisearch에서 HTTP 404로부터 매핑됨). |
+| `DocumentNotFound` | `(Text)` | 요청된 문서 식별자가 존재하지 않음. |
+| `SchemaConflict` | `(Text)` | 인덱스 스키마 또는 기본 키 충돌. |
+| `TooManyDocuments` | `{ public count: Int, public limit: Int }` | 배치 업서트가 백엔드의 문서 수 상한을 초과함. |
+| `Backend` | `(Text)` | 2xx가 아닌 백엔드 응답, 잘못된 JSON, 음수 응답 개수, 누락된 결과 ID, 또는 태스크 실패/타임아웃. |
+
+## Meilisearch v1 어댑터 (`core.search.meilisearch`) {#meilisearch-v1-adapter-core-search-meilisearch}
+
+`core.search.meilisearch`는 임의의 `C: HttpClient`를 사용하여 [Meilisearch v1 REST API](https://www.meilisearch.com/docs/reference/api/search/search-with-post) 위에서 `SearchIndex`를 구현합니다. 요청은 `Authorization: Bearer <api_key>`로 인증하고, `Accept: application/json`을 설정하며, `User-Agent: verum-meilisearch/0.1`을 전달합니다.
+
+| 항목 | 시그니처 | 설명 |
+| --- | --- | --- |
+| `MeiliConfig` | *(비공개 필드; `@derive(Clone, Debug)`)* | 엔드포인트 `base_url`, `api_key`, `index_uid` 및 `timeout_ms: Int { >= 1 }`. |
+| `meili_config` | `fn meili_config(base_url: Text, api_key: Text, index_uid: Text) -> MeiliConfig` | 기본 `timeout_ms = 10_000`으로 구성을 생성합니다. |
+| `MeiliClient<C>` | `<C: HttpClient>` (`@derive(Clone, Debug)`) | `MeiliConfig`와 `HttpClient`를 감싸는 구체적인 `SearchIndex` 어댑터. |
+| `meili_client` | `fn meili_client<C: HttpClient>(config: MeiliConfig, http: C) -> MeiliClient<C>` | `MeiliClient`를 생성합니다. |
+| `wait_for_task` | `async fn wait_for_task<C: HttpClient>(client: &MeiliClient<C>, task_uid: Int, timeout_s: Int) -> Result<(), SearchError>` | 상태가 `"succeeded"`가 될 때까지 매초 `GET /tasks/{task_uid}`를 폴링하며, `"failed"`, `"canceled"`, 알 수 없는 상태 또는 타임아웃 시 `SearchError.Backend`를 반환합니다. |
+
+### 와이어 동작 및 응답 검증 {#wire-behavior-and-response-validation}
+
+- `search`는 `POST /indexes/{uid}/search`를 전송하여 `limit`와 `offset`을 JSON 정수로, `sort` 항목을 `"field:asc"` / `"field:desc"`로, `fields`를 `attributesToRetrieve`로, `highlight`를 `attributesToHighlight`로 인코딩합니다. 문자열 및 정수 결과 `id` 필드가 모두 허용되며, `SearchHit.document`에 원시 결과 JSON을 보존한 채 `Text`로 노출됩니다. `_rankingScore`는 `score`로, `_formatted`는 `formatted`로 매핑됩니다. 음수 개수(`estimatedTotalHits`/`totalHits`, `offset`, `processingTimeMs` 또는 패싯 개수)와 문자열 또는 정수 `id`가 없는 결과는 `SearchError.Backend`를 반환합니다.
+- `upsert_documents`는 `POST /indexes/{uid}/documents`를 전송합니다(빈 `docs` 리스트는 HTTP 호출 없이 로컬에서 성공합니다). `Document.fields`가 `JsonValue.JsonObject`일 때 어댑터는 `Document.id`로부터 `"id"`를 삽입합니다.
+- `delete_document`는 `DELETE /indexes/{uid}/documents/{id}`를, `delete_by_filter`는 `POST /indexes/{uid}/documents/delete`를, `configure`는 비어 있지 않은 설정 필드에 대해 `PATCH /indexes/{uid}/settings`를, `health`는 `GET /health`를 전송합니다.
+
+:::warning{title="현재 Meilisearch 어댑터 제한 사항"}
+- **`SearchIndex` 메서드는 비동기 태스크 UID를 노출하지 않습니다:** Meilisearch는 색인 변경을 비동기로 실행하고 `{ "taskUid": ... }`를 반환합니다. `upsert_documents`, `delete_document`, `delete_by_filter` 및 `configure`는 현재 해당 응답 본문을 폐기합니다(`delete_by_filter`는 항상 `Result.Ok(0)`을 반환함). `wait_for_task`로 색인 가시성을 대기하려면 Meilisearch의 `/tasks` 엔드포인트를 통해 `task_uid`를 별도로 획득하십시오.
+- **`MeiliConfig.timeout_ms`는 HTTP 전송 계층에 연결되어 있지 않습니다:** `MeiliClient`는 `MeiliConfig.timeout_ms`로부터 요청별 타임아웃을 붙이지 않고 호출자의 `HttpClient`에 요청을 위임합니다. 요청 타임아웃은 `meili_client`에 전달하는 `HttpClient` 인스턴스에서 구성하십시오.
+- **객체 문서 전용:** `upsert_documents`는 `Document.fields`가 `JsonValue.JsonObject`일 때만 `Document.id`를 주입합니다. 객체가 아닌 값은 수정 없이 그대로 전달되며 Meilisearch에서 거부됩니다.
+:::
+
+## 새 백엔드 어댑터 구현하기 {#implementing-a-new-backend-adapter}
+
+다른 검색 엔진 어댑터를 추가하려면 하나의 인덱스에 바인딩된 타입에 대해 `SearchIndex`를 구현하십시오: `SearchFilter`, `SortSpec`, 필드 투영 및 페이지네이션을 백엔드 요청으로 변환하고, 지원되지 않는 필터는 `SearchError.InvalidQuery`로 보고하며, 백엔드 상태와 오류 본문을 `SearchError.Backend`에 보존하고, 유효한 응답 페이로드와 잘못된 형식의 응답 페이로드를 모두 검증하십시오.
+
+## 상태 {#status}
+
+| 파일 | 상태 | 비고 |
+| --- | --- | --- |
+| `mod.vr` | **undocumented** | 루트 재내보내기만 포함. |
+| `types.vr` | **unverified** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — 타입 지정 쿼리, 필터, 결과, 구성 및 오류 정의. |
+| `meilisearch/client.vr` | **undocumented** | `HttpClient` 위에서 `SearchIndex`를 구현하는 Meilisearch v1 REST 어댑터. |
+
+## 함께 보기 {#see-also}
+
+- [`core.encoding`](/ko/docs/stdlib/encoding) — `JsonValue`, `JsonMap`, `encode` 및 `decode`.
+- [`core.net`](/ko/docs/stdlib/net) — `HttpClient`, `Request`, `Response` 및 `Method`.
+- [`core.storage`](/ko/docs/stdlib/storage) — 동일한 어댑터 패턴을 따르는 객체 스토리지 프로토콜.
+- [`core.cache`](/ko/docs/stdlib/cache) — 동일한 어댑터 패턴을 따르는 캐시 프로토콜.

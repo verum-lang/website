@@ -1,66 +1,104 @@
 ---
-title: "QUIC ve HTTP/3 — yönlendirme"
-description: "Özel saf-Verum QUIC v1 (RFC 9000/9001/9002), TLS 1.3 ve HTTP/3 (RFC 9114) + QPACK (RFC 9204) belgeleme bölümlerine işaretçi."
+title: "QUIC, HTTP/3 ve TLS 1.3 Yığını"
+description: "Verum'un saf Verum QUIC v1 (RFC 9000/9001/9002), TLS 1.3 (RFC 8446) ve HTTP/3 (RFC 9114) + QPACK (RFC 9204) aktarım yığınına genel bakış."
 status: partial
+status_detail: "Saf Verum TLS 1.3, QUIC v1 ve HTTP/3/QPACK tel kodekleri ile durum makineleri core.net.{tls13, quic, h3, http3} genelinde uygulanmıştır; uyumluluk, kararlı tel-sabiti/kodek alt modüllerinden regression-only ve kısmi çalışma zamanı kapsamına kadar uzanmaktadır."
 locale: "tr"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "5d6701f2c1c46126"
+canonicalSha256: "49d12acadbae69d6"
 slug: "/tr/docs/stdlib/quic-http3"
 ---
 
-# QUIC ve HTTP/3 {#quic-and-http-3}
+# QUIC, HTTP/3 ve TLS 1.3 Yığını {#quic-http-3-tls-1-3-stack}
 
-Verum'un saf-Verum QUIC v1 (RFC 9000, RFC 9001, RFC 9002), TLS 1.3 ve
-HTTP/3 (RFC 9114) + QPACK (RFC 9204) yığınına ilişkin belgeler, `core.net.*`
-modül düzenini yansıtan özel başvuru bölümlerinde yer alır:
+Verum, **Katman 5 — domain** (`core/rings.toml`) düzeyinde, Katman 1.5 kriptografik ilkelleri (`core.security.{aead, cipher, ecc, kdf}`, `core.hash`, `core.mac`) ve harici C TLS veya QUIC kütüphaneleri olmaksızın V-LLSI UDP/TCP soketleri üzerine inşa edilmiş eksiksiz, saf Verum modern bir aktarım yığını sunar.
 
-- **[`core.net.quic`](/tr/docs/stdlib/net/quic)** —
-  [çerçeveler](/tr/docs/stdlib/net/quic/frames),
-  [paketler](/tr/docs/stdlib/net/quic/packets),
-  [kriptografi](/tr/docs/stdlib/net/quic/crypto),
-  [aktarım parametreleri](/tr/docs/stdlib/net/quic/transport-params) ve
-  [kurtarma](/tr/docs/stdlib/net/quic/recovery) için özel sayfalara sahip
-  QUIC v1 aktarımı (RFC 9000 / 9001 / 9002).
-- **[`core.net.h3`](/tr/docs/stdlib/net/http3)** —
-  [çerçeveler](/tr/docs/stdlib/net/http3/frames),
-  [QPACK](/tr/docs/stdlib/net/http3/qpack),
-  [öncelik](/tr/docs/stdlib/net/http3/priority) ve
-  [sunucu itmesi](/tr/docs/stdlib/net/http3/server-push) için özel sayfalara
-  sahip, QUIC üzerine katmanlandırılmış HTTP/3 (RFC 9114) ve QPACK
-  (RFC 9204).
-- **[`core.net.tls13`](/tr/docs/stdlib/net/tls)** —
-  [el sıkışma durum makinesi](/tr/docs/stdlib/net/tls/handshake),
-  [uzantı kataloğu](/tr/docs/stdlib/net/tls/extensions),
-  [anahtar çizelgesi](/tr/docs/stdlib/net/tls/keyschedule) ve
-  [kayıt katmanı](/tr/docs/stdlib/net/tls/record-layer) için özel sayfalara
-  sahip, QUIC `CRYPTO` çerçeveleri içinde taşınan TLS 1.3 el sıkışması.
+## Protokol katmanlaması {#protocol-layering}
 
-## Mimariye genel bakış {#architecture-overview}
+```mermaid
+flowchart TB
+    APP["Uygulama / Weft Sunucusu (core.net.weft.{http3, h3})"]
+    H3["HTTP/3 + QPACK (core.net.http3 çalışma zamanı ve core.net.h3 tel motoru)"]
+    QUIC["QUIC v1 Aktarımı (core.net.quic: akışlar, paketler, kurtarma, CC)"]
+    TLS["TLS 1.3 El Sıkışma ve Anahtar Çizelgesi (core.net.tls13)"]
+    UDP["UDP Aktarımı (core.net.udp / core.net.quic.transport)"]
+    SYS["V-LLSI Platform Sistem Çağrıları (core.sys)"]
 
-Aktarım, paket koruması, kayıp algılama ve tıkanıklık denetimi (NewReno,
-CUBIC, BBR), TLS 1.3 el sıkışması ve HTTP/3 + QPACK kodekleri harici
-C QUIC kütüphanesi katmanları olmadan saf Verum ile uygulanmıştır. Canlı
-saf-Verum çalışma zamanı giriş noktaları `core.net.quic.api`
-(`QuicClient`, `QuicServer`) ve `core.net.h3.{client, server}` (`H3Client`,
-`H3Server`) içindeki türlendirilmiş protokol cepheleriyle birlikte
-`core.net.quic` (`QuicConnection`, `QuicListener`, `QuicStream`,
-`QuicConfig`) ve `core.net.http3` (`Http3Client`, `Http3Server`,
-`Http3Request`, `Http3Response`, `QpackEncoder`, `QpackDecoder`)
-modüllerinden dışa aktarılır.
+    APP --> H3
+    H3 --> QUIC
+    QUIC <--> TLS
+    QUIC --> UDP
+    UDP --> SYS
+```
 
-## Yemek kitabı örnekleri {#cookbook-examples}
+TLS'nin kayıtları doğrudan bir bayt akışı üzerinde çerçevelediği TCP+TLS'nin aksine QUIC, TLS 1.3 el sıkışma iletilerini `CRYPTO` çerçeveleri içinde taşır ve QUIC paket koruma ile başlık koruma anahtarlarını (`core.net.quic.crypto`) türetmek için TLS 1.3 anahtar çizelgesini (`core.net.tls13.keyschedule`) kullanır.
 
-Çalıştırılabilir istemci ve sunucu örnekleri için bkz.:
+## Hızlı başlangıç: HTTP/3 istemci isteği {#quick-start-http-3-client-request}
 
-- [`quic-client`](/tr/docs/cookbook/quic-client)
-- [`quic-server`](/tr/docs/cookbook/quic-server)
-- [`h3-client`](/tr/docs/cookbook/h3-client)
-- [`h3-server`](/tr/docs/cookbook/h3-server)
+`core.net.http3.Http3Client`, bir QUIC v1 bağlantısı açar (ALPN `"h3"` müzakere eder), HTTP/3 denetim ve QPACK tek yönlü akışlarını kurar ve çift yönlü QUIC akışları üzerinden istekler gönderir:
 
-## Uyumluluk durumu {#conformance-status}
+```verum
+mount core.net.addr.{SocketAddr};
+mount core.net.http.{Method};
+mount core.net.http2.hpack.{HeaderField};
+mount core.net.quic.{QuicConfig};
+mount core.net.http3.{Http3Client, Http3Error};
 
-Modül başına uyumluluk durumu ve bilinen sınırlamalar tekil
-[`core.net.quic`](/tr/docs/stdlib/net/quic),
-[`core.net.h3`](/tr/docs/stdlib/net/http3) ve
-[`core.net.tls13`](/tr/docs/stdlib/net/tls) sayfalarında ve
-`core-tests/INVENTORY.md` içinde izlenir.
+async fn fetch_h3(peer: &SocketAddr) -> Result<Text, Http3Error> {
+    let config = QuicConfig.client(&"example.com")
+        .with_alpn(&["h3"]);
+
+    let client = Http3Client.connect(peer, config).await?;
+    let headers: List<HeaderField> = List.new();
+    let resp = client.request(Method.Get, &"/health", &headers, b"").await?;
+    let body = Text.from_utf8_lossy(resp.body.as_slice());
+    client.close().await?;
+    Result.Ok(body)
+}
+```
+
+HTTP/3 çerçevelemesi olmadan ham çoklanmış QUIC akışları için `core.net.quic.QuicConnection.connect(&peer, config)` ile bağlanın ve `conn.open_bidi_stream().await` veya `conn.open_uni_stream().await` ile akışlar açın.
+
+## Başvuru bölümleri {#reference-sections}
+
+Her protokol katmanı, `core.net.*` modül ağacını yansıtan özel çok sayfalı bir başvuru bölümüne sahiptir:
+
+| Katman | Modül(ler) | Başvuru bölümü | Alt sayfalar |
+| --- | --- | --- | --- |
+| **TLS 1.3** | `core.net.tls13` (ve `core.net.tls` akış sarmalayıcısı) | [`core.net.tls13`](/tr/docs/stdlib/net/tls/) | [El sıkışma](/tr/docs/stdlib/net/tls/handshake), [Eklentiler](/tr/docs/stdlib/net/tls/extensions), [Anahtar çizelgesi](/tr/docs/stdlib/net/tls/keyschedule), [Kayıt katmanı](/tr/docs/stdlib/net/tls/record-layer) |
+| **QUIC v1** | `core.net.quic` | [`core.net.quic`](/tr/docs/stdlib/net/quic/) | [Çerçeveler](/tr/docs/stdlib/net/quic/frames), [Paketler](/tr/docs/stdlib/net/quic/packets), [Kriptografi](/tr/docs/stdlib/net/quic/crypto), [Aktarım parametreleri](/tr/docs/stdlib/net/quic/transport-params), [Kurtarma](/tr/docs/stdlib/net/quic/recovery) |
+| **HTTP/3 ve QPACK** | `core.net.h3` ve `core.net.http3` | [`core.net.h3` / `core.net.http3`](/tr/docs/stdlib/net/http3/) | [Çerçeveler](/tr/docs/stdlib/net/http3/frames), [QPACK](/tr/docs/stdlib/net/http3/qpack), [Öncelik](/tr/docs/stdlib/net/http3/priority), [Sunucu itmesi](/tr/docs/stdlib/net/http3/server-push) |
+
+## Üst düzey çalışma zamanı ve sans-I/O protokol motorları {#high-level-runtime-vs-sans-i-o-protocol-engines}
+
+| Katman | Üst düzey asenkron çalışma zamanı API'si | Sans-I/O tel ve durum makinesi motoru |
+| --- | --- | --- |
+| **TLS 1.3** | `core.net.tls.{TlsStream, TlsConnector, TlsAcceptor, TlsConfig}` | `core.net.tls13.{record, keyschedule, handshake, session}` |
+| **QUIC v1** | `core.net.quic.{QuicConnection, QuicListener, QuicStream, QuicConfig}` | `core.net.quic.{packet, frame, crypto, recovery, stream_sm, connection_sm, api, transport}` |
+| **HTTP/3** | `core.net.http3.{Http3Client, Http3Server}` | `core.net.h3.{connection, frame, settings, priority, push, streaming, webtransport, qpack, client, server}` |
+
+Ağ uygulamaları yazarken üst düzey çalışma zamanı API'lerini seçin. Özel olay döngülerine gömerken, deterministik benzetim testleri yazarken veya vekil sunucular ile protokol çözümleyicileri geliştirirken doğrudan sans-I/O protokol motorlarını kullanın.
+
+## Cookbook örnekleri {#cookbook-examples}
+
+- [`quic-client`](/tr/docs/cookbook/quic-client) — QUIC v1 bağlantısı açma ve çift yönlü akış verisi alışverişi.
+- [`quic-server`](/tr/docs/cookbook/quic-server) — bir `QuicListener` bağlama ve çoklanmış akışları kabul etme.
+- [`h3-client`](/tr/docs/cookbook/h3-client) — QUIC üzerinden HTTP/3 istekleri gönderme.
+- [`h3-server`](/tr/docs/cookbook/h3-server) — `Http3Server` ile HTTP/3 yanıtları sunma.
+
+## Durum {#status}
+
+| Katman / modül | Durum | Uyumluluk paketi |
+| --- | --- | --- |
+| `core.net.tls` | **partial** | [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
+| `core.net.tls13` | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| `core.net.quic` | **regression-only** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.h3` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.http3` | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
+| `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |
+
+## Ayrıca bakınız {#see-also}
+
+- [`core.net`](/tr/docs/stdlib/net) — ağ programlamaya genel bakış, TCP, UDP, DNS, HTTP/1.1 ve TLS akış sarmalayıcısı.
+- [`core.net.http2`](/tr/docs/stdlib/http2) — TCP+TLS üzerinde HTTP/2 çerçeveleme ve HPACK.
+- [`core.net.weft`](/tr/docs/stdlib/net/weft/overview) — HTTP/1.1, HTTP/2 ve HTTP/3 tümleştirmeli HTTP sunucu çatısı.

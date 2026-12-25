@@ -1,24 +1,24 @@
 ---
 title: "core.compress — kodek kompresi"
-description: "Kompresi Gzip, DEFLATE mentah, zlib, LZ4, Brotli, dan Zstd, pendekodean terbatas, serta pemilihan kodek."
+description: "Kodek Gzip, DEFLATE mentah, zlib, Brotli, Zstd (dengan kamus), dan LZ4 dalam Verum murni dengan pendekodean terbatas, perlindungan bom dekompresi, dan penyaluran algoritme saat runtime."
 status: regression-only
 locale: "id"
 canonicalId: "stdlib/compress"
-canonicalSha256: "4a47c0ada1a1a414"
+canonicalSha256: "1b97a9dd87e413c7"
 slug: "/id/docs/stdlib/compress"
 ---
 
-# `core.compress` — kodek kompresi {#core-compress-compression-codecs}
+# `core.compress` — Kodek kompresi {#core-compress-compression-codecs}
 
-Gzip, DEFLATE mentah, zlib, LZ4, Brotli, dan Zstd menyediakan pengenkode
-serta pendekode terbatas yang ditulis dalam Verum. `Identity` menyalin bita
-tanpa kompresi.
+`core.compress` menyediakan pengenkode sekali jalan (one-shot) dan pendekode terbatas dalam Verum murni pada **Cincin 5 (domain)** yang mencakup **Gzip** (RFC 1952), **DEFLATE mentah** (RFC 1951), **zlib** (RFC 1950), **Brotli** (RFC 7932), **Zstandard** (RFC 8878, termasuk kamus mentah dan terlatih), **LZ4** (blok berbingkai dan mentah), serta **Identity** (penerusan no-op).
 
-## Dekode satu anggota gzip {#decode-one-gzip-member}
+Setiap pendekode memberlakukan batas atas `max_output_bytes` positif secara eksplisit untuk menghentikan bom dekompresi dan menampung bita terdekode secara transaksional sehingga galat apa pun membiarkan penyangga tujuan pemanggil tetap utuh.
 
-Program lengkap ini mendekode satu anggota gzip tetap dan memverifikasi
-keluarannya. Jalankan dengan `verum run --tier interpret` di dalam sebuah
-proyek.
+## Mulai cepat {#quick-start}
+
+### Dekode satu anggota gzip {#decode-a-gzip-member}
+
+Program lengkap ini mendekode satu anggota gzip tetap dan memverifikasi keluarannya (jalankan dengan `verum run --tier interpret`):
 
 ```verum
 mount core.compress.mod_gzip.Gzip;
@@ -26,7 +26,9 @@ mount core.compress.mod_gzip.Gzip;
 fn main() {
     // Satu anggota gzip lengkap yang berisi bita UTF-8 dari "hello\n".
     let wire: List<Byte> = [
-        31_u8, 139_u8, 8_u8, 0_u8, 0_u8, 0_u8, 0_u8, 0_u8, 2_u8, 19_u8, 203_u8, 72_u8, 205_u8, 201_u8, 201_u8, 231_u8, 2_u8, 0_u8, 32_u8, 48_u8, 58_u8, 54_u8, 6_u8, 0_u8, 0_u8, 0_u8,
+        31_u8, 139_u8, 8_u8, 0_u8, 0_u8, 0_u8, 0_u8, 0_u8, 2_u8, 19_u8,
+        203_u8, 72_u8, 205_u8, 201_u8, 201_u8, 231_u8, 2_u8, 0_u8,
+        32_u8, 48_u8, 58_u8, 54_u8, 6_u8, 0_u8, 0_u8, 0_u8,
     ];
     let mut output: List<Byte> = List.new();
     let count = Gzip.decode_single(wire.as_slice(), 1024, &mut output).unwrap();
@@ -36,187 +38,175 @@ fn main() {
 }
 ```
 
-Contoh ini memverifikasi eksekusi interpreter. Hal ini tidak membuktikan
-dukungan AOT asli untuk setiap operasi kompresi.
+### Penyaluran `Content-Encoding` runtime dan kamus Zstd {#runtime-content-encoding-dispatch-and-zstd-dictionaries}
 
-## Kontrak pendekodean {#decoding-contract}
+```verum
+mount core.compress.{Algorithm, CompressError, decode, encode};
+mount core.compress.mod_zstd.Zstd;
 
-Metode pendekodean di bawah ini menerima `input: &[Byte]`, nilai positif
-`max_output_bytes: Int`, dan `out: &mut List<Byte>`. Metode-metode tersebut
-mengembalikan `Result<Int, CompressError>` berupa jumlah bita yang
-ditambahkan saat berhasil.
+fn roundtrip_http_body(header: &Text, payload: &[Byte]) -> Result<List<Byte>, CompressError> {
+    let algo = Algorithm.from_content_encoding(header).unwrap_or(Algorithm.Identity);
+    let mut compressed: List<Byte> = List.new();
+    let _ = encode(algo, payload, 6, &mut compressed)?;
 
-| Metode | Masukan yang diterima |
-|---|---|
-| `Gzip.decode` | Satu atau lebih anggota gzip lengkap yang berurutan. |
-| `Gzip.decode_single` | Tepat satu anggota gzip lengkap. |
-| `Deflate.decode` | Satu aliran DEFLATE mentah lengkap, tanpa kontainer. |
-| `Zlib.decode` | Satu aliran zlib tunggal dengan jendela, header, dan checksum Adler-32 yang valid. |
-| `Lz4.decode` | Bingkai LZ4 lengkap, termasuk bingkai yang dapat dilewati (*skippable frames*) dan blok dependen. |
-| `Lz4.decode_raw` | Satu blok LZ4 mentah tunggal. |
-| `Brotli.decode` | Tepat satu aliran Brotli lengkap. |
-| `Zstd.decode` | Bingkai Zstandard lengkap, termasuk bingkai yang digabungkan dan yang dapat dilewati. |
-| `Zstd.decode_with_dict` | Bingkai Zstandard dengan prefiks riwayat bersama atau kamus terlatih. |
+    let mut restored: List<Byte> = List.new();
+    let _ = decode(algo, compressed.as_slice(), 1024 * 1024, &mut restored)?;
+    Result.Ok(restored)
+}
 
-Batas tersebut berlaku untuk jumlah bita yang ditambahkan di seluruh anggota
-atau bingkai. Bita keluaran yang sudah ada sebelumnya tetap dipertahankan.
-Kegagalan membiarkan `out` tidak berubah, termasuk ketika anggota berikutnya
-gagal setelah anggota sebelumnya terdekode dengan benar. Pendekode menampung
-keluarannya terlebih dahulu sebelum menambahkannya, sehingga anggarkan memori
-untuk penyangga hasil dekode sekaligus tujuan alih-alih memperlakukan API
-sebagai pembaca streaming.
+fn roundtrip_zstd_dict(payload: &[Byte], dict: &[Byte]) -> Result<List<Byte>, CompressError> {
+    let mut wire: List<Byte> = List.new();
+    let _ = Zstd.encode_with_dict(payload, dict, 3, &mut wire)?;
 
-Pendekodean gzip memvalidasi header, bidang header opsional, CRC header bila
-ada, CRC32 muatan, dan ISIZE. DEFLATE mendukung blok tersimpan, Huffman
-tetap, dan Huffman dinamis. Pohon kode yang tidak valid, simbol yang
-dicadangkan, referensi balik yang mustahil, dan masukan yang terpotong
-ditolak. Bita sisa di akhir, termasuk pengisian nol (*zero padding*),
-ditolak; `decode_single` juga menolak anggota gzip kedua. Pemeriksaan CRC
-dan panjang mendeteksi kerusakan data, tetapi tidak mengautentikasi
-pengirimnya.
+    let mut plain: List<Byte> = List.new();
+    let _ = Zstd.decode_with_dict(wire.as_slice(), dict, 1024 * 1024, &mut plain)?;
+    Result.Ok(plain)
+}
+```
 
-## Aliran Brotli {#brotli-streams}
+### Bingkai LZ4 vs blok mentah {#lz4-frames-vs-raw-blocks}
 
-Gunakan `Algorithm.Brotli` untuk konten HTTP yang dienkode dengan `br`.
-Pendekode menggunakan [kamus statis RFC 7932](https://www.rfc-editor.org/rfc/rfc7932.html#section-8)
-secara otomatis. Referensi balik dapat melintasi batas meta-blok di dalam
-jendela aliran. Bita yang sudah berada di dalam `out` tidak pernah memasuki
-riwayat tersebut.
+Gunakan `Lz4.encode` / `Lz4.decode` untuk aliran berbingkai deskripsi-diri dengan checksum XXH32 blok dan konten, atau `Lz4.encode_raw` / `Lz4.decode_raw` ketika kontainer pelingkup sudah menyediakan pembingkaian dan pemeriksaan integritas:
 
-Batas `max_output_bytes` membatasi gabungan keluaran dari seluruh meta-blok.
-`Brotli.decode` memeriksa pengisian (*padding*) akhir sebelum menambahkan bita
-apa pun. Pemotongan aliran, bit pengisian bukan nol, dan data sisa di akhir,
-termasuk aliran kedua, menghasilkan `CorruptInput`. Saat terjadi galat, `out`
-tetap mempertahankan isi aslinya.
+```verum
+mount core.compress.CompressError;
+mount core.compress.mod_lz4.Lz4;
 
-Interpreter dapat membaca aliran dari alat referensi Brotli dan menulis
-aliran yang dapat didekode oleh alat tersebut. Saat mengompilasi pendekode
-dari kode sumber, backend LLVM dapat melaporkan `Unproven native array storage`
-untuk pembacaan larik terkemas (*packed array*) di [`br_compressed`](https://github.com/verum-lang/verum/blob/main/core/compress/mod_brotli.vr).
-Jika Anda menemui diagnostik ini, jalankan proyek dengan `verum run --tier interpret`.
+fn roundtrip_lz4(payload: &[Byte]) -> Result<(List<Byte>, List<Byte>), CompressError> {
+    let mut framed: List<Byte> = List.new();
+    let _ = Lz4.encode(payload, 1, &mut framed)?;
+    let mut from_frame: List<Byte> = List.new();
+    let _ = Lz4.decode(framed.as_slice(), 1024 * 1024, &mut from_frame)?;
 
-## Bingkai dan kamus Zstandard {#zstandard-frames-and-dictionaries}
+    let mut raw: List<Byte> = List.new();
+    let _ = Lz4.encode_raw(payload, &mut raw)?;
+    let mut from_raw: List<Byte> = List.new();
+    let _ = Lz4.decode_raw(raw.as_slice(), 1024 * 1024, &mut from_raw)?;
 
-Gunakan `Algorithm.Zstd` untuk bingkai biasa. Pendekode menerima blok mentah,
-blok bita berulang, dan blok terkompresi. Pendekode memeriksa ukuran konten
-yang dideklarasikan dan memverifikasi 32 bit rendah dari checksum XXH64 bila
-tersedia. Setiap bingkai dimulai dengan riwayat baru. Isi tujuan sebelumnya
-tidak dapat digunakan untuk memenuhi referensi balik.
+    Result.Ok((from_frame, from_raw))
+}
+```
 
-Untuk kompresi dengan kamus, panggil `Zstd.encode_with_dict(input, dict, level, out)`
-dan `Zstd.decode_with_dict(input, dict, max_output_bytes, out)`. Berikan irisan
-bita yang sama sebagai `dict` di kedua sisi. [Kamus Zstandard](https://www.rfc-editor.org/rfc/rfc8878.html#section-5)
-terlatih mencakup pengidentifikasi, tabel entropi, dan jarak kecocokan awal.
-Ketika suatu bingkai menentukan pengidentifikasi kamus bukan nol,
-pengidentifikasi yang hilang atau berbeda menghasilkan `DictionaryMismatch`.
-Riwayat mentah tidak memiliki pengidentifikasi. Catat prefiks yang tepat
-secara terpisah karena pendekode tidak dapat mendeteksi prefiks mentah yang
-berbeda secara andal.
+## Memilih kodek {#choosing-a-codec}
 
-## Batas dan galat {#limits-and-errors}
-
-Batasi masukan terkompresi sebelum memanggil pendekode dan pilih anggaran
-keluaran yang realistis bagi aplikasi. Batas ekspansi yang positif tidak
-menggantikan batas pada ukuran permintaan masuk, permintaan konkuren, atau
-format di dalam bita yang didekode. Untuk arsip tar terkompresi gzip,
-dekode terlebih dahulu, lalu panggil [pembaca tar ketat](/id/docs/stdlib/archive#strict-complete-stream-reading)
-dengan kebijakan sumber dayanya sendiri.
-
-| Galat | Arti |
-|---|---|
-| `CorruptInput(Text)` | Pembingkaian tidak valid, pemotongan data, checksum, atau data terkompresi rusak. |
-| `OutputTooLarge { limit }` | Batas keluaran tidak positif atau ekspansi melampaui anggaran. |
-| `UnsupportedAlgorithm(Algorithm)` | Galat yang dideklarasikan untuk algoritma yang tidak tersedia. |
-| `BufferTooSmall { need, have }` | Galat yang dideklarasikan untuk penyimpanan keluaran tetap yang tidak mencukupi. |
-| `InvalidLevel { algo, level }` | Galat yang dideklarasikan untuk tingkat pengenkode yang tidak valid. |
-| `DictionaryMismatch` | Kamus yang tidak kompatibel atau tidak tersedia. |
-| `IoFailure(Text)` | Galat I/O atau pembawa luapan ukuran (misalnya pemeriksaan ukuran `Zstd.encode`). |
-
-Antarmuka zlib dan LZ4 tidak menerima kamus prasetel. Aliran yang
-mendeklarasikan kamus akan gagal dengan `DictionaryMismatch`.
-
-## Memilih tingkat kompresi {#choose-a-compression-level}
-
-Untuk `Gzip.encode`, `Deflate.encode`, dan `Zlib.encode`, tingkat 0 menyimpan
-blok tanpa kompresi. Tingkat 1 hingga 9 mengatur kedalaman pencarian untuk
-urutan berulang. Pengenkode menulis blok tersimpan atau blok Huffman tetap.
-Tingkat di luar rentang akan memilih tingkat 6.
-
-`Lz4.encode` menulis blok independen hingga 64 KiB dengan checksum blok dan
-konten. Tingkat 1 hingga 12 mengendalikan upaya pencarian. Nilai lain memilih
-tingkat 1. Gunakan `Lz4.encode_raw` ketika format di sekitarnya sudah
-menyediakan pembingkaian dan pembaca mengharapkan satu blok tunggal.
-
-`Brotli.encode` menerima tingkat 0 hingga 11 dan menggunakan jendela 22-bit.
-Tingkat yang lebih tinggi memungkinkan tabel pencarian yang lebih besar dan
-kecocokan yang lebih pendek. Tingkat di luar rentang akan memilih tingkat 4.
-Gunakan `Brotli.encode_with(input, level, window_bits, out)` untuk mengatur
-jendela antara 10 hingga 24 bit. Pengaturan jendela lainnya memilih 22.
-
-`Zstd.encode` menggunakan blok mentah, deretan bita berulang, dan kecocokan
-terhadap bita sebelumnya. Pengenkode menulis paling banyak satu kecocokan per
-blok terkompresi. Tingkat 1–5 dan 6–22 memilih dua ukuran tabel pencarian.
-Tingkat negatif hingga −131072 memilih tabel yang lebih kecil, dengan langkah
-pencarian (*search stride*) dibatasi maksimal 64 bita. Tingkat 0 dan nilai di
-luar rentang ini memilih tingkat 3. Pengenkode menghilangkan checksum konten
-opsional. Angka tingkat tidak menyiratkan rasio kompresi yang sama dengan
-pengenkode lainnya.
+| Kodek | Pemeriksaan integritas | Kamus | Kasus penggunaan lazim |
+| --- | --- | --- | --- |
+| `Gzip` | CRC-32 + ISIZE (ditambah CRC-16 header opsional) | Tidak | HTTP `Content-Encoding: gzip`, arsip `.tar.gz`, interoperabilitas perkakas portabel. |
+| `Deflate` | Tidak ada | Tidak | Aliran RFC 1951 mentah di dalam kontainer tingkat lebih tinggi (permessage-deflate WebSocket, zip). |
+| `Zlib` | Adler-32 | Ditolak (`DictionaryMismatch`) | Aliran `IDAT` PNG dan muatan berbingkai RFC 1950. |
+| `Brotli` | Validasi aliran bit | Kamus statis RFC 7932 tertanam | HTTP `Content-Encoding: br` untuk aset HTML, CSS, JavaScript, dan JSON. |
+| `Zstd` | XXH64 opsional (diverifikasi saat dekode) | Prefiks riwayat mentah atau kamus RFC 8878 terlatih | Bundel `.tar.zst`, muatan RPC, halaman basis data, kamus pesan kecil. |
+| `Lz4` | XXH32 (mode berbingkai) / Tidak ada (mode mentah) | Ditolak (`DictionaryMismatch`) | Jalur pipa peka-latensi, penyangga IPC/RDMA, blok log. |
+| `Identity` | Tidak ada | Tidak | Cadangan negosiasi pass-through dengan penjaga `max_output_bytes` yang sama. |
 
 ## Tata letak modul {#module-layout}
 
-| Modul | Tipe dan operasi |
-|---|---|
-| `core.compress` | `Algorithm`, `CompressError`, `Codec`, `encode`, `decode`. |
-| `core.compress.mod_gzip` | `Gzip`, `Deflate`, `Zlib`. Pengenkode dan pendekode DEFLATE bersama dengan pembingkaian gzip dan zlib. |
-| `core.compress.mod_brotli` | `Brotli.encode`, `Brotli.encode_with`, dan `Brotli.decode`. |
-| `core.compress.mod_zstd` | Bingkai Zstandard, riwayat mentah, dan kamus terlatih. |
-| `core.compress.mod_lz4` | Bingkai LZ4 dan blok mentah. |
+| Modul | Ekspor | Checksum / pembingkaian |
+| --- | --- | --- |
+| `core.compress` | `Algorithm`, `CompressError`, protokol `Codec`, fungsi bebas `encode` dan `decode`. | Penyalur runtime di seluruh kodek + `Identity`. |
+| `core.compress.mod_gzip` | `Gzip`, `Deflate`, `Zlib`. | Kodek DEFLATE bersama; CRC-32 + ISIZE untuk gzip, Adler-32 untuk zlib. |
+| `core.compress.mod_brotli` | `Brotli` (`encode`, `encode_with`, `decode`). | Aliran bit RFC 7932 + kamus statis tertanam. |
+| `core.compress.mod_zstd` | `Zstd` (`encode`, `decode`, `encode_with_dict`, `decode_with_dict`). | Bingkai RFC 8878, verifikasi checksum konten XXH64, kamus mentah & terlatih. |
+| `core.compress.mod_lz4` | `Lz4` (`encode`, `decode`, `encode_raw`, `decode_raw`). | Bingkai standar/dapat-dilewati LZ4 (checksum blok & konten XXH32) + blok mentah. |
 
-Implementasi Verum menggunakan CRC32 untuk gzip, Adler-32 untuk zlib,
-XXH32 untuk LZ4, dan XXH64 untuk bingkai Zstandard. Periksa dependensi setiap
-eksekutabel asli secara terpisah.
+## `Algorithm` dan negosiasi HTTP {#algorithm-and-http-negotiation}
 
-## Pemilihan algoritma {#algorithm-selection}
+`Algorithm` memiliki tujuh varian serta mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq`:
 
-`Algorithm` berisi `Gzip`, `Deflate`, `Zlib`, `Brotli`, `Zstd`, `Lz4`, dan
-`Identity`. `content_encoding()` mengembalikan token HTTP;
-`Algorithm.from_content_encoding(&Text)` mengurai token secara tidak peka
-huruf besar/kecil dan mengembalikan `Maybe.None` untuk token yang tidak
-dikenal.
+| Varian | `content_encoding(self)` | `Algorithm.from_content_encoding(token)` | Catatan |
+| --- | --- | --- | --- |
+| `Algorithm.Gzip` | `"gzip"` | Cocok dengan `"gzip"` (tak peka huruf besar/kecil ASCII) | Kontainer RFC 1952 di sekeliling DEFLATE. |
+| `Algorithm.Deflate` | `"deflate"` | Cocok dengan `"deflate"` | DEFLATE RFC 1951 mentah (tanpa pembungkus). |
+| `Algorithm.Zlib` | `"deflate"` | *(pilih `Algorithm.Zlib` secara eksplisit)* | Kontainer zlib RFC 1950; berbagi token HTTP dengan `Deflate`. |
+| `Algorithm.Brotli` | `"br"` | Cocok dengan `"br"` | Kodek optimal-teks padat RFC 7932. |
+| `Algorithm.Zstd` | `"zstd"` | Cocok dengan `"zstd"` | Kodek kecepatan/rasio dapat-disetel RFC 8878. |
+| `Algorithm.Lz4` | `"lz4"` | Cocok dengan `"lz4"` | Kodek bingkai/blok berkecepatan tinggi. |
+| `Algorithm.Identity` | `"identity"` | Cocok dengan `"identity"` | Penerusan no-op. |
 
-| Algoritma | Token |
-|---|---|
-| `Gzip` | `gzip` |
-| `Deflate`, `Zlib` | `deflate` |
-| `Brotli` | `br` |
-| `Zstd` | `zstd` |
-| `Lz4` | `lz4` |
-| `Identity` | `identity` |
+Token tak dikenal mengembalikan `Maybe.None`. Karena token `"deflate"` HTTP bersifat ambigu, `from_content_encoding` memetakannya ke `Algorithm.Deflate` mentah; pilih `Algorithm.Zlib` secara eksplisit bila rekan menggunakan pembingkaian zlib.
 
-Pembantu ini memetakan token `deflate` yang ambigu ke `Deflate` mentah.
-Ketika suatu protokol memerlukan pembingkaian zlib, pilih `Algorithm.Zlib`
-secara eksplisit.
+## Protokol `Codec` vs struct kodek unit {#codec-protocol-vs-unit-codec-structs}
 
-## Protokol dan pengiriman {#protocol-and-dispatch}
+`core.compress` mendefinisikan protokol `Codec` sekali jalan di samping fungsi bebas penyaluran runtime:
 
-`Codec` mendeklarasikan konstanta terkait `ALGORITHM` ditambah metode `encode`
-dan `decode`. Pengenkodean menerima tingkat kompresi; pendekodean menerima
-batas keluaran. Keduanya menerima irisan bita serta daftar keluaran yang
-dapat dimutasi dan mengembalikan jumlah bita yang ditambahkan melalui
-`Result<Int, CompressError>`. Tipe unit kodek bawaan (`Gzip`, `Deflate`,
-`Zlib`, `Brotli`, `Zstd`, `Lz4`) memaparkan `ALGORITHM`, `encode`, dan `decode`
-sebagai item inheren alih-alih blok `implement Codec for ...`.
+```verum
+public type Codec is protocol {
+    const ALGORITHM: Algorithm;
+    fn encode(input: &[Byte], level: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+    fn decode(input: &[Byte], max_output_bytes: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+};
 
-Berikan sebuah `Algorithm` ke fungsi bebas `encode` dan `decode` untuk
-memilih kodek saat runtime. Dengan `Algorithm.Identity`, kedua fungsi
-menambahkan bita masukan ke tujuan yang ada. Pendekodean memerlukan batas
-positif. Jika masukan melebihinya, cocokkan `CompressError.OutputTooLarge { limit }`
-untuk membaca batas yang diberikan. Tujuan tetap berisi persis bita-bita
-sebelumnya.
+public fn encode(algo: Algorithm, input: &[Byte], level: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+public fn decode(algo: Algorithm, input: &[Byte], max_output_bytes: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+```
+
+:::note{title="Metode inheren pada struct kodek unit bawaan"}
+Tipe unit kodek bawaan (`Gzip`, `Deflate`, `Zlib`, `Brotli`, `Zstd`, `Lz4`) mengekspos `ALGORITHM`, `encode`, `decode`, dan ekstensi khusus kodek sebagai item inheren alih-alih blok `implement Codec for ...`. Panggil secara langsung (seperti `Gzip.encode(...)`) ketika algoritmenya diketahui secara statis, atau gunakan `core.compress.encode(algo, ...)` dan `core.compress.decode(algo, ...)` untuk penyaluran runtime.
+:::
+
+## Metode kodek dan tingkat kompresi {#codec-methods-and-compression-levels}
+
+Semua pengenkode mengembalikan `Result<Int, CompressError>` berisi jumlah bita yang ditambahkan ke `out`. Semua pendekode menerima `input: &[Byte]`, `max_output_bytes: Int` positif, dan `out: &mut List<Byte>`, mengembalikan jumlah bita terdekode yang ditambahkan.
+
+| Kodek | Metode | Tingkat (bawaan / cadangan di luar rentang) | Perilaku pendekodean |
+| --- | --- | --- | --- |
+| `Gzip` | `encode`, `decode`, `decode_single` | `0` disimpan, `1..=9` kedalaman pencarian (bawaan & cadangan `6`). | `decode` membaca 1+ anggota gzip lengkap berurutan; `decode_single` menerima tepat satu anggota. Memvalidasi CRC16 header (jika ada), CRC-32 muatan, dan ISIZE. Menolak bita sisa termasuk padding nol. |
+| `Deflate` | `encode`, `decode` | `0` disimpan, `1..=9` kedalaman pencarian (bawaan & cadangan `6`). | Mendekode satu aliran DEFLATE mentah lengkap (blok tersimpan, Huffman tetap, dan Huffman dinamis); menolak bita sisa. |
+| `Zlib` | `encode`, `decode` | `0` disimpan, `1..=9` kedalaman pencarian (bawaan & cadangan `6`). | Mendekode satu aliran zlib, memvalidasi bit periksa CMF/FLG dan akhiran Adler-32. Aliran berkamus pra-setel gagal dengan `DictionaryMismatch`. |
+| `Brotli` | `encode`, `encode_with(input, level, window_bits, out)`, `decode` | `0..=11` (bawaan & cadangan `4`); `window_bits` `10..=24` (bawaan & cadangan `22`). | Mendekode satu aliran RFC 7932 lengkap menggunakan kamus statis tertanam; menolak bit padding akhir bukan nol dan bita sisa. |
+| `Zstd` | `encode`, `decode`, `encode_with_dict`, `decode_with_dict` | `1..=22` dan tingkat cepat negatif `-131072..=-1` (bawaan, `0`, & cadangan `3`). | Mendekode bingkai standar dan dapat-dilewati yang dirangkai, memverifikasi ukuran konten terdeklarasi dan checksum XXH64 bila ada. Pengenkode menulis paling banyak satu kecocokan per blok terkompresi dan menghilangkan checksum opsional. |
+| `Lz4` | `encode`, `decode`, `encode_raw`, `decode_raw` | `1..=12` (bawaan & cadangan `1`). | `encode` menulis blok independen 64 KiB dengan checksum XXH32 blok & konten. `decode` membaca bingkai standar dan dapat-dilewati (termasuk blok dependen); ID kamus pra-setel gagal dengan `DictionaryMismatch`. `encode_raw`/`decode_raw` beroperasi pada satu blok tak berbingkai. |
+
+### Kamus Zstandard {#zstandard-dictionaries}
+
+`Zstd.encode_with_dict(input, dict, level, out)` dan `Zstd.decode_with_dict(input, dict, max_output_bytes, out)` menerima [kamus RFC 8878](https://www.rfc-editor.org/rfc/rfc8878.html#section-5) terlatih (membawa magic `0xec30a437`, ID kamus bukan nol, tabel entropi, dan offset ulang) atau prefiks riwayat mentah:
+
+- Kamus terlatih menyematkan ID-nya dalam header bingkai; ID yang hilang atau tidak cocok menghasilkan `CompressError.DictionaryMismatch`.
+- Prefiks mentah tidak membawa ID; pemanggil harus menyediakan irisan bita yang sama persis saat enkode maupun dekode.
+
+## Perlindungan bom dekompresi dan semantik transaksional {#decompression-bomb-protection-and-transactional-semantics}
+
+Setiap pendekode menegakkan tiga invarian keamanan:
+
+1. **Batas positif wajib:** `max_output_bytes <= 0` langsung gagal dengan `CompressError.OutputTooLarge { limit: max_output_bytes }`. Batas ini membatasi total bita yang ditambahkan di seluruh anggota atau bingkai yang dirangkai.
+2. **Keluaran transaksional:** Pendekode menampung bita terdekode di dalam penyangga internal dan hanya menambahkannya ke `out` setelah seluruh pemeriksaan pembingkaian, checksum, dan bita sisa berhasil. Kegagalan apa pun — bahkan pada anggota kedua setelah anggota sebelumnya berhasil — membiarkan bita `out` yang ada tetap utuh.
+3. **Riwayat terisolasi:** Bita yang sudah ada di `out` sebelum pemanggilan tidak pernah terlihat oleh referensi-balik LZ77.
+
+:::caution{title="Penganggaran memori dan batas berlapis"}
+Karena pendekode menampung keluaran terdekode sebelum menambahkannya ke `out`, memori puncak selama pendekodean bisa mencapai dua kali ukuran muatan terdekode. Selalu batasi ukuran masukan terkompresi sebelum mendekode, pilih `max_output_bytes` yang realistis, dan — untuk arsip terkompresi seperti `.tar.gz` — ikuti dekompresi dengan [pembaca tar ketat](/id/docs/stdlib/archive#strict-complete-stream-reading) beserta `TarReadLimits`-nya sendiri. Checksum (CRC-32, Adler-32, XXH32, XXH64) hanya mendeteksi kerusakan data; checksum tidak mengautentikasi pengirim tak tepercaya.
+:::
+
+## Taksonomi galat {#error-taxonomy}
+
+`CompressError` mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq`:
+
+| Varian | Field publik / muatan | Kapan dikembalikan |
+| --- | --- | --- |
+| `CorruptInput` | `(Text)` | Magic buruk, header/pohon/referensi-balik tidak valid, pemotongan, ketidakcocokan checksum, padding bukan nol, atau bita sisa. |
+| `OutputTooLarge` | `{ public limit: Int }` | `max_output_bytes <= 0`, ekspansi melampaui `max_output_bytes`, atau luapan ukuran daftar keluaran. |
+| `DictionaryMismatch` | *(tidak ada)* | ID kamus Zstd hilang/tidak cocok, atau bendera kamus pra-setel disetel dalam aliran zlib atau LZ4. |
+| `UnsupportedAlgorithm` | `(Algorithm)` | Galat terdeklarasi untuk algoritme yang tidak tersedia. |
+| `BufferTooSmall` | `{ public need: Int, public have: Int }` | Galat terdeklarasi untuk penyimpanan keluaran tetap yang tidak mencukupi. |
+| `InvalidLevel` | `{ public algo: Algorithm, public level: Int }` | Galat terdeklarasi untuk tingkat pengenkode yang tidak valid. |
+| `IoFailure` | `(Text)` | Galat I/O atau luapan batas ukuran (misalnya pemeriksaan ukuran `Zstd.encode`). |
+
+## Keterbatasan saat ini {#current-limitations}
+
+- **Diagnostik build sumber AOT natif Brotli:** Di bawah interpreter, `Brotli` mengodekan dan mendekode aliran referensi dengan bersih. Mengompilasi `br_compressed` di `core/compress/mod_brotli.vr` melalui backend LLVM dapat melaporkan `Unproven native array storage`; jalankan proyek terdampak dengan `verum run --tier interpret`.
+- **API penyangga sekali jalan:** Adaptor pembungkus `Read`/`Write` streaming belum tersedia; kodek beroperasi pada irisan dalam memori dan penyangga `List<Byte>` lengkap.
+
+## Status {#status}
+
+| Berkas | Status | Catatan |
+| --- | --- | --- |
+| `mod.vr` | **regression-only** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — token `Algorithm`, penguraian tak peka huruf besar/kecil, dan cakupan `CompressError`. |
+| `mod_gzip.vr` | **stable** | [core-tests/compress/mod_gzip](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_gzip) — DEFLATE mentah, gzip multi-anggota, kegagalan CRC/ISIZE, dan zlib di bawah interpreter. |
+| `mod_lz4.vr` | **stable** | [core-tests/compress/mod_lz4](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_lz4) — blok mentah, aliran berbingkai, batas, offset rusak, dan checksum XXH32 di bawah interpreter. |
+| `mod_brotli.vr` | **stable** | [core-tests/compress/mod_brotli](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_brotli) — transformasi kamus statis, konteks blok, batas pendekodean, dan aliran cacat di bawah interpreter. |
+| `mod_zstd.vr` | **stable** | [core-tests/compress/mod_zstd](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_zstd) — checksum, kamus mentah/terlatih, bingkai terangkai, pendekodean Huffman/FSE, dan batas di bawah interpreter. |
 
 ## Lihat juga {#see-also}
 
-- [Pengemasan arsip](/id/docs/stdlib/archive) — entri bernama di dalam bita yang didekode.
-- [Format pengenkodean](/id/docs/stdlib/encoding) — representasi data, termasuk JSON dan Base64.
-- [Jaringan](/id/docs/stdlib/net) — integrasi HTTP dan transport.
-- [Implementasi pendekode](https://github.com/verum-lang/verum/blob/main/core/compress/mod_gzip.vr)
+- [`core.archive`](/id/docs/stdlib/archive) — pengemasan tar yang dikomposisikan di atas `core.compress`.
+- [`core.encoding`](/id/docs/stdlib/encoding) — kodek JSON, Base64, hex, dan varint.
+- [`core.net`](/id/docs/stdlib/net) — integrasi transpor HTTP `Content-Encoding`.

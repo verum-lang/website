@@ -4,8 +4,10 @@ title: API 參考 — 版面配置
 description: "Rect、LayoutConstraint、TermLayout、Flex、FlexLayout、GridLayout 與響應式設計。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "ad7094700fe21787"
+canonicalSha256: "44372f3b56c901c6"
 slug: "/zh-tw/docs/stdlib/term/reference/api-layout"
+status: partial
+status_detail: "在直譯器下，core-tests/term/layout/constraint 具部分涵蓋率；rect、flex 與 grid 測試套件仍未驗證。"
 ---
 
 # API 參考 — 版面配置 {#api-reference-layout}

@@ -1,21 +1,23 @@
 ---
 sidebar_position: 4
-title: Lịch trình khóa TLS 1.3 (RFC 8446 §7)
-description: HKDF-Expand-Label, Derive-Secret và chuỗi bí mật early → handshake → master → traffic.
+title: "Lịch trình khóa TLS 1.3 (RFC 8446 §7)"
+description: "HKDF-Expand-Label, Derive-Secret và chuỗi bí mật có định kiểu EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret."
+status: unverified
+status_detail: "Các nguyên thủy lịch trình khóa và các kiểu bí mật theo từng giai đoạn đã được triển khai trong core.net.tls13.keyschedule; độ phủ core-tests chuyên biệt chưa được ghi nhận trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "987d812ed35cfcee"
+canonicalSha256: "0a59cf7da11443fb"
 slug: "/vi/docs/stdlib/net/tls/keyschedule"
 ---
 
 # Lịch trình khóa TLS 1.3 — RFC 8446 §7 {#tls-1-3-key-schedule-rfc-8446-7}
 
-`core.net.tls13.keyschedule` cài đặt toàn bộ chuỗi bí mật early → handshake →
-application với các giai đoạn được định kiểu. Lịch trình đi qua bốn kiểu bí mật
-(`EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`), lưu trữ vật
-liệu thô trong `SecretBytes`:
+`core.net.tls13.keyschedule` triển khai toàn bộ chuỗi bí mật early → handshake →
+application theo RFC 8446 §7.1 sử dụng các kiểu tách biệt cho từng giai đoạn
+(`EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`) được lưu trữ
+trong `SecretBytes`:
 
-```
+```text
 PSK?                           DHE?
   │                             │
   ▼                             ▼
@@ -27,17 +29,17 @@ EarlySecret ──────► HandshakeSecret ──────► MasterSe
   │ e_exp_master                │                │ resumption_master
 ```
 
-Mỗi phép chuyển tiếp giai đoạn là một phương thức trên kiểu của giai đoạn hiện
-tại: bạn dẫn xuất muối cho `HandshakeSecret.derive(...)` qua
-`EarlySecret.to_handshake_input()` và muối cho `MasterSecret.derive(...)` qua
+Các phép chuyển tiếp giai đoạn là những phương thức tường minh trên kiểu của
+giai đoạn hiện tại: lấy muối chuyển tiếp cho `HandshakeSecret.derive(...)` qua
+`EarlySecret.to_handshake_input()` và cho `MasterSecret.derive(...)` qua
 `HandshakeSecret.to_master_input()`. `SecretBytes` bọc `List<Byte>` như một vật
-mang bí mật định kiểu; việc tự động xóa về không khi hủy hiện chưa được phát
-sinh, vì vậy phía gọi cần chủ động giải phóng hoặc ghi đè các bộ đệm nhạy cảm
-khi cần thiết.
+mang bí mật có định kiểu; việc tự động xóa về không khi hủy (drop) hiện chưa được
+trình biên dịch phát sinh, vì vậy bên gọi nên chủ động ghi đè các bộ đệm nhạy cảm
+khi cần.
 
-## HKDF-Expand-Label (§7.1) {#hkdf-expand-label-7-1}
+## `HKDF-Expand-Label` (§7.1) {#hkdf-expand-label-7-1}
 
-```
+```text
 HkdfLabel {
     uint16 length = Length;
     opaque label<7..255> = "tls13 " ++ Label;
@@ -47,49 +49,51 @@ HKDF-Expand-Label(Secret, Label, Context, Length) =
     HKDF-Expand(Secret, HkdfLabel, Length)
 ```
 
-API:
-
 ```verum
 mount core.net.tls13.cipher_suite.{HashKind};
 mount core.net.tls13.keyschedule.derive_secret.{LABEL_CLIENT_HS_TRAFFIC};
 mount core.net.tls13.keyschedule.hkdf_label.{hkdf_expand_label};
+mount core.security.kdf.hkdf.{HkdfError};
 
-let derived = hkdf_expand_label(
-    HashKind.Sha256,
-    secret_bytes,
-    &LABEL_CLIENT_HS_TRAFFIC,      // "c hs traffic"
-    transcript_hash.as_slice(),
-    32,
-)?;
+fn derive_client_hs(
+    secret_bytes: &[Byte],
+    transcript_hash: &List<Byte>,
+) -> Result<List<Byte>, HkdfError> {
+    hkdf_expand_label(
+        HashKind.Sha256,
+        secret_bytes,
+        &LABEL_CLIENT_HS_TRAFFIC,  // "c hs traffic"
+        transcript_hash.as_slice(),
+        32,
+    )
+}
 ```
 
-Cấu trúc trên dây chính xác từng byte theo RFC 8446 §7.1 của `HkdfLabel` cho
-`"c hs traffic"`:
+Mã hóa trên đường truyền của `HkdfLabel` cho `"c hs traffic"` với giá trị băm
+bản ghi tiến trình SHA-256 dài 32 byte:
 
+```text
+[0x00 0x20]                                    // độ dài = 32
+[0x12]                                         // len("tls13 c hs traffic") = 18
+["tls13 c hs traffic"]                         // 18 byte
+[0x20]                                         // độ dài context = 32
+[Hash(ClientHello || ServerHello)]             // 32 byte context
 ```
-[0x00 0x20]                                    ← length = 32
-[0x12]                                         ← độ dài "tls13 " ++ label (0x12 = 18)
-["tls13 c hs traffic"]                         ← 18 byte
-[0x20]                                         ← độ dài context = 32
-[Hash(ClientHello || ServerHello)]             ← các byte context
-```
 
-Xem [`hkdf_expand_label_kat`](#references) và
-[`derive_secret_label_bytes`](#references).
+## `Derive-Secret` (§7.1) {#derive-secret-7-1}
 
-## Derive-Secret (§7.1) {#derive-secret-7-1}
-
-```
+```text
 Derive-Secret(Secret, Label, Messages) =
     HKDF-Expand-Label(Secret, Label, Transcript-Hash(Messages), Hash.length)
 ```
 
-Danh mục nhãn (`core.net.tls13.keyschedule.derive_secret`):
+Các nhãn chuẩn được định nghĩa trong `core.net.tls13.keyschedule.derive_secret`
+(tất cả đều phân biệt lẫn nhau để tách biệt miền):
 
 | Nhãn | Mục đích |
-|-------|---------|
-| `"ext binder"` | Khóa binder cho PSK bên ngoài |
-| `"res binder"` | Khóa binder cho PSK nối lại phiên |
+| --- | --- |
+| `"ext binder"` | Khóa binder PSK bên ngoài |
+| `"res binder"` | Khóa binder PSK nối lại phiên |
 | `"c e traffic"` | Lưu lượng sớm của máy khách (0-RTT) |
 | `"e exp master"` | Bí mật chính bộ xuất sớm |
 | `"c hs traffic"` | Lưu lượng bắt tay của máy khách |
@@ -98,144 +102,83 @@ Danh mục nhãn (`core.net.tls13.keyschedule.derive_secret`):
 | `"s ap traffic"` | Lưu lượng ứng dụng của máy chủ |
 | `"exp master"` | Bí mật chính bộ xuất |
 | `"res master"` | Bí mật chính nối lại phiên |
-| `"derived"` | Nhãn chuyển tiếp giữa các giai đoạn |
-| `"finished"` | Dẫn xuất khóa Finished-MAC |
-| `"key"` / `"iv"` | Khóa / IV AEAD cho từng bản ghi |
-| `"traffic upd"` | Xoay khóa KeyUpdate |
-| `"resumption"` | Dẫn xuất NST → PSK |
+| `"derived"` | Nhãn chuyển tiếp giữa các giai đoạn lịch trình |
+| `"finished"` | Dẫn xuất khóa MAC cho `Finished` |
+| `"key"` / `"iv"` | Khóa AEAD và IV tĩnh cho từng bản ghi |
+| `"traffic upd"` | Xoay bí mật `KeyUpdate` |
+| `"resumption"` | Dẫn xuất từ `NewSessionTicket` sang PSK |
 
-Xem [`derive_secret_label_distinct`](#references) (hỗ trợ V1).
+## Bí mật ban đầu, bắt tay và chính (§7.1) {#early-handshake-and-master-secrets-7-1}
 
-## Bí mật ban đầu (§7.1) {#early-secret-7-1}
+### `EarlySecret` {#earlysecret}
 
+```text
+EarlySecret  = HKDF-Extract(0x00.., PSK?)          (PSK toàn số không nếu không có)
+binder_key   = Derive-Secret(EarlySecret, "res binder" hoặc "ext binder", "")
+c_e_traffic  = Derive-Secret(EarlySecret, "c e traffic", ClientHello)
+e_exp_master = Derive-Secret(EarlySecret, "e exp master", ClientHello)
+derived_es   = Derive-Secret(EarlySecret, "derived", "")
 ```
-EarlySecret = HKDF-Extract(0x00.., PSK?)         (PSK = 32/48 số 0 nếu không có PSK)
-binder_key    = Derive-Secret(EarlySecret, "{res|ext} binder", "")
-c_e_traffic   = Derive-Secret(EarlySecret, "c e traffic", ClientHello)
-e_exp_master  = Derive-Secret(EarlySecret, "e exp master", ClientHello)
-derived_es    = Derive-Secret(EarlySecret, "derived", "")
-```
 
-`early.early_exporter_master(&client_hello_hash)` nhận giá trị băm bản ghi tiến
-trình đi hết toàn bộ `ClientHello`, bao gồm cả các PSK binder, và trả về
-`Result<SecretBytes, HkdfError>`. Đầu ra dài 32 byte cho SHA-256 và 48 byte cho
-SHA-384. Trình trợ giúp dữ liệu sớm (`core.net.tls13.handshake.early_data.derive`)
-gọi phương thức này và dẫn xuất `client_early_traffic` song song với nó.
+- Khởi tạo bằng `EarlySecret.derive_no_psk(hash)` hoặc `EarlySecret.derive_with_psk(hash, psk)`.
+- `early.early_exporter_master(&client_hello_hash)` nhận giá trị băm bản ghi tiến trình đi hết toàn bộ `ClientHello` (bao gồm cả các PSK binder) và trả về 32 byte cho SHA-256 hoặc 48 byte cho SHA-384. `core.net.tls13.handshake.early_data.derive` tính cả `client_early_traffic` và `early_exporter_master`.
+- Dẫn xuất khóa PSK binder bằng `core.net.tls13.handshake.psk.derive_binder_key(&early, flavor)` sử dụng `BinderFlavor.ResumptionBinder` hoặc `BinderFlavor.ExternalBinder`.
 
-Chọn khóa PSK binder bằng `derive_binder_key(&early, flavor)` từ
-`core.net.tls13.handshake.psk`. Dùng `BinderFlavor.ResumptionBinder` cho vé
-phiên và `BinderFlavor.ExternalBinder` cho PSK cấp phát từ bên ngoài. Lựa chọn
-này xác định nhãn HKDF mà lịch trình khóa sử dụng và tách biệt hai binder MAC
-cho cùng một PSK và bản ghi tiến trình.
+### `HandshakeSecret` {#handshakesecret}
 
-`EarlySecret.derive_no_psk(hash)` tạo biến thể không PSK trong đó đầu vào PSK là
-vectơ toàn số không; `EarlySecret.derive_with_psk(hash, psk)` trích xuất từ một
-PSK được cung cấp. Xem [`early_secret_paths`](#references) và
-[`early_data_budget`](#references).
-
-## Bí mật bắt tay (§7.1) {#handshake-secret-7-1}
-
-```
-HandshakeSecret = HKDF-Extract(derived_es, (EC)DHE shared)
+```text
+HandshakeSecret = HKDF-Extract(derived_es, (EC)DHE shared secret)
 c_hs_traffic    = Derive-Secret(HandshakeSecret, "c hs traffic", CH..SH)
 s_hs_traffic    = Derive-Secret(HandshakeSecret, "s hs traffic", CH..SH)
 derived_hs      = Derive-Secret(HandshakeSecret, "derived", "")
 ```
 
-## Bí mật chính (§7.1) {#master-secret-7-1}
+### `MasterSecret` {#mastersecret}
 
+```text
+MasterSecret      = HKDF-Extract(derived_hs, 0x00..)
+c_ap_traffic      = Derive-Secret(MasterSecret, "c ap traffic", CH..SF)
+s_ap_traffic      = Derive-Secret(MasterSecret, "s ap traffic", CH..SF)
+exporter_master   = Derive-Secret(MasterSecret, "exp master", CH..SF)
+resumption_master = Derive-Secret(MasterSecret, "res master", CH..CF)
 ```
-MasterSecret       = HKDF-Extract(derived_hs, 0x00..)        (32/48 số 0)
-c_ap_traffic       = Derive-Secret(MasterSecret, "c ap traffic", CH..SF)
-s_ap_traffic       = Derive-Secret(MasterSecret, "s ap traffic", CH..SF)
-exporter_master    = Derive-Secret(MasterSecret, "exp master", CH..SF)
-resumption_master  = Derive-Secret(MasterSecret, "res master", CH..CF)
-```
 
-## Bí mật lưu lượng → Khóa AEAD {#traffic-secret-aead-keys}
+## Bí mật lưu lượng sang khóa AEAD và `KeyUpdate` {#traffic-secret-to-aead-keys-and-keyupdate}
 
-Khóa và IV cho từng bản ghi được dẫn xuất bởi
-`TrafficSecret.derive_keys(key_len, 12)` thông qua `HKDF-Expand-Label`:
+`TrafficSecret.derive_keys(key_len, 12)` dẫn xuất khóa AEAD và IV tĩnh 12 byte cho từng bản ghi:
 
-```
+```text
 key = HKDF-Expand-Label(traffic_secret, "key", "", key_len)
 iv  = HKDF-Expand-Label(traffic_secret, "iv",  "", 12)
 ```
 
 `AeadKind.key_len()` cho 16 byte đối với AES-128-GCM / AES-128-CCM và 32 byte
-đối với AES-256-GCM / ChaCha20-Poly1305. `CipherSuite.is_supported()` đàm phán
-chủ động `TlsAes128GcmSha256`, `TlsAes256GcmSha384` và
-`TlsChaCha20Poly1305Sha256`.
+đối với AES-256-GCM / ChaCha20-Poly1305. Các bộ mật mã được đàm phán chủ động
+(`CipherSuite.is_supported()`) là `TlsAes128GcmSha256`,
+`TlsAes256GcmSha384` và `TlsChaCha20Poly1305Sha256`.
 
-## Xoay khóa KeyUpdate (§4.6.3 + §7.1) {#keyupdate-rotation-4-6-3-7-1}
+### Xoay vòng `KeyUpdate` (§4.6.3) {#keyupdate-rotation-4-6-3}
 
-`TrafficSecret.next_generation()` đẩy bí mật lưu lượng ứng dụng lên thế hệ kế
-tiếp:
+`TrafficSecret.next_generation()` đẩy bí mật lưu lượng ứng dụng lên thế hệ tiếp theo:
 
-```
-next_traffic_secret = HKDF-Expand-Label(current_traffic_secret,
-                                        "traffic upd", "", Hash.len)
+```text
+next_traffic_secret = HKDF-Expand-Label(current_traffic_secret, "traffic upd", "", Hash.len)
 ```
 
-Định lý V2 ([`v2_key_update_theorem`](#references)) xác minh:
+Các bất biến cập nhật khóa theo mỗi chiều:
 
-- Tính đơn điệu của bộ đếm: `generation_{N+1} = generation_N + 1` theo từng hướng.
-- Giới hạn chênh lệch giữa hai bên: `|generation_tx - generation_rx| ≤ 1` tại mọi thời điểm.
-- Đặt lại số thứ tự theo từng bản ghi: `record_seq = 0` trên mỗi thế hệ mới.
+- Bộ đếm thế hệ tăng đơn điệu (`generation + 1`) cho từng chiều.
+- Độ chênh lệch thế hệ giữa truyền và nhận giữ ở mức tối đa `1`.
+- Bộ đếm số thứ tự bản ghi được đặt lại về `0` khi cài đặt `AeadState` của thế hệ mới.
 
-## Khóa Finished MAC {#finished-mac-key}
+### Khóa MAC `Finished` và bộ xuất (§4.4.4, §7.5) {#finished-mac-key-and-exporters-4-4-4-7-5}
 
-`TrafficSecret.finished_key()` dẫn xuất khóa MAC cho các thông điệp `Finished`:
+- `TrafficSecret.finished_key()` mở rộng `"finished"` để tạo ra khóa HMAC cho việc kiểm chứng `Finished`.
+- `MasterSecret.exporter_master(&transcript_after_server_fin)` và `EarlySecret.early_exporter_master(&transcript_after_ch)` phơi bày các bí mật chính bộ xuất theo RFC 8446 §7.5 cho các bộ xuất vật liệu khóa RFC 5705 (`derive_secret_with_empty_transcript` + `hkdf_expand_label`).
+- Bảo vệ gói tin QUIC **không** dùng bộ xuất RFC 5705: theo RFC 9001 §5.1, `core.net.quic.connection_sm.keys.derive_space_keys` mở rộng trực tiếp `TrafficSecret` của TLS 1.3 với `"quic key"`, `"quic iv"`, `"quic hp"` và `"quic ku"`.
 
-```
-finished_key = HKDF-Expand-Label(handshake_traffic_secret,
-                                 "finished", "", Hash.len)
-verify_data  = HMAC-Hash(finished_key, Transcript-Hash(toàn bộ dữ liệu))
-```
+## Xem thêm {#see-also}
 
-## Bộ xuất (RFC 5705 + §7.5) {#exporter-rfc-5705-7-5}
-
-```
-exporter(label, context, length) =
-    HKDF-Expand-Label(
-        Derive-Secret(exporter_master, label, ""),
-        "exporter", Hash(context), length
-    )
-```
-
-`MasterSecret.exporter_master(&transcript_after_server_fin)` và
-`EarlySecret.early_exporter_master(&transcript_after_ch)` phơi bày các bí mật
-chính bộ xuất theo RFC 8446 §7.5. Phía gọi cài đặt các bộ xuất RFC 5705 tùy
-chỉnh kết hợp chúng với `derive_secret_with_empty_transcript` và
-`hkdf_expand_label`.
-
-QUIC **không** sử dụng bộ xuất RFC 5705 cho bảo vệ gói: theo RFC 9001 §5.1,
-`core.net.quic.connection_sm.keys.derive_space_keys` mở rộng trực tiếp
-`TrafficSecret` của TLS 1.3 bằng `HKDF-Expand-Label` với các nhãn `"quic key"`,
-`"quic iv"`, `"quic hp"` và `"quic ku"` (cho cập nhật khóa).
-
-## Định lý V1 {#v1-theorem}
-
-`derive_secret` có tính đơn ánh theo nhãn: các nhãn phân biệt tạo ra các byte
-đầu ra phân biệt dưới giả định HMAC chuẩn. V1
-([`v1_derive_secret_theorem`](#references)) xác minh tĩnh tính phân biệt của
-danh mục nhãn và hợp đồng độ dài đầu ra thông qua `verum verify`.
-
-## Tài liệu tham chiếu {#references}
-
-- `vcs/specs/L2-standard/net/tls13/hkdf_expand_label_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/derive_secret_label_bytes.vr`
-- `vcs/specs/L2-standard/net/tls13/derive_secret_label_distinct.vr`
-- `vcs/specs/L2-standard/net/tls13/early_secret_paths.vr`
-- `vcs/specs/L2-standard/net/tls13/early_exporter_master_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/keyschedule_typecheck.vr`
-- `vcs/specs/L2-standard/net/tls13/early_data_budget.vr`
-- `vcs/specs/L2-standard/net/tls13/traffic_directional_separation.vr`
-- `vcs/specs/L2-standard/net/tls13/traffic_phase_direction.vr`
-- `vcs/specs/L2-standard/net/tls13/key_update_rotation_distinct.vr`
-- `vcs/specs/L2-standard/net/tls13/v1_derive_secret_theorem.vr`
-- `vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr`
-- `vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr`
-- `vcs/specs/L2-standard/net/tls13/hash_kind_output_len.vr`
-- `vcs/specs/L2-standard/net/tls13/binder_flavor_label.vr`
-- `vcs/specs/L2-standard/net/kat/rfc8448_simple_1rtt.vr`
+- [Tổng quan `core.net.tls13`](/vi/docs/stdlib/net/tls/) — bản đồ mô-đun và trạng thái.
+- [Tầng bản ghi](/vi/docs/stdlib/net/tls/record-layer) — cài đặt `TrafficKeys` vào `AeadState`.
+- [Mật mã học QUIC](/vi/docs/stdlib/net/quic/crypto) — dẫn xuất khóa QUIC từ các bí mật lưu lượng TLS 1.3.

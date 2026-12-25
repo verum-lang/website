@@ -13,7 +13,7 @@ status_defects:
     summary: "Yerel derleme, genel bir başlatıcı üzerinden yapılan çağrıları reddedebilir. Saklanan bir kayda referans ileten bir sarmalayıcı, çağrıcı bir alanı okuduğunda başarısız olabilir."
 locale: "tr"
 canonicalId: "stdlib/sync"
-canonicalSha256: "b7791d19f15a9bd1"
+canonicalSha256: "a9750d3da3f9521e"
 slug: "/tr/docs/stdlib/sync"
 ---
 
@@ -22,17 +22,26 @@ slug: "/tr/docs/stdlib/sync"
 Atomik işlemler, kilitleme türleri, koşul değişkenleri, bariyerler ve
 `Send`/`Sync` işaretçi protokolleri.
 
-| Dosya | İçeriği |
-|---|---|
-| `atomic.vr` | `AtomicInt`, `AtomicU8`..`AtomicU64`, `AtomicBool`, `AtomicPtr<T>`, `MemoryOrdering` (Relaxed/Acquire/Release/AcqRel/SeqCst), `AtomicOrdering` takma adı, `fence(order)`, `SpinLock`, `FutexLock` |
-| `mutex.vr` | `Mutex<T>`, `MutexGuard<T>`, `LockResult<T>`, `TryLockResult<T>`, `PoisonError<T>`, `TryLockError<T>` |
-| `rwlock.vr` | `RwLock<T>`, `RwLockReadGuard<T>`, `RwLockWriteGuard<T>` |
-| `once.vr` | `Once`, `OnceState` (New/InProgress/Done/Poisoned), `OnceLock<T>` |
-| `semaphore.vr` | `Semaphore`, `SemaphoreGuard` |
-| `condvar.vr` | `Condvar`, `WaitTimeoutResult`, `CondvarNotifyGuard`, `producer_consumer_pair<T>` |
-| `barrier.vr` | `Barrier`, `BarrierWaitResult`, `Phaser`, `CountDownLatch` |
-| `waitgroup.vr` | `WaitGroup` |
-| `mod.vr` | Üst düzey yeniden dışa aktarımlar + `Send`/`Sync` işaretçi-protokolü uygulamaları + `prelude` |
+### Halka katmanlaması ve bağlama (mount) yolları {#ring-layering-and-mount-paths}
+
+`core.sync`, atomik ilkeller donanım/sistem çağrısı sınırında, kilit kapsayıcıları ise veri katmanında yer aldığı için iki standart kütüphane halkasına yayılır:
+
+| Katman | Modül | Halka | `core.sync` tarafından yeniden dışa aktarılır mı? |
+|---|---|---|---|
+| **Atomikler ve düşük düzeyli kilitler** | `core.sync.atomic` | **Halka 1 (`platform`, bütünsel)** | `AtomicInt`, `AtomicU8`..`AtomicU64`, `AtomicBool`, `AtomicPtr`, `MemoryOrdering`, `AtomicOrdering`, `fence` yeniden dışa aktarılır; `SpinLock` ve `FutexLock` türlerini açıkça `core.sync.atomic` üzerinden bağlayın. |
+| **Üst düzey ilkeller** | `core.sync` (`mutex`, `rwlock`, `once`, `semaphore`, `condvar`, `barrier`, `waitgroup`) | **Halka 2 (`data`)** | Temel türler `core.sync` tarafından yeniden dışa aktarılır; `OnceLock` türünü açıkça `core.sync.once` üzerinden, `LockResult`, `TryLockResult`, `PoisonError`, `TryLockError` türlerini ise `core.sync.mutex` üzerinden bağlayın. |
+
+| Dosya | Halka | İçeriği |
+|---|---|---|
+| `atomic.vr` | Halka 1 | `AtomicInt`, `AtomicU8`..`AtomicU64`, `AtomicBool`, `AtomicPtr<T>`, `MemoryOrdering` (`Relaxed`/`Acquire`/`Release`/`AcqRel`/`SeqCst`), `AtomicOrdering` takma adı, `fence(order)`, `SpinLock`, `FutexLock` |
+| `mutex.vr` | Halka 2 | `Mutex<T>`, `MutexGuard<T>`, `LockResult<T>`, `TryLockResult<T>`, `PoisonError<T>`, `TryLockError<T>` |
+| `rwlock.vr` | Halka 2 | `RwLock<T>`, `RwLockReadGuard<T>`, `RwLockWriteGuard<T>` |
+| `once.vr` | Halka 2 | `Once`, `OnceState` (`New`/`InProgress`/`Done`/`Poisoned`), `OnceLock<T>` |
+| `semaphore.vr` | Halka 2 | `Semaphore`, `SemaphoreGuard` |
+| `condvar.vr` | Halka 2 | `Condvar`, `CondvarNotifyGuard`, `producer_consumer_pair<T>` |
+| `barrier.vr` | Halka 2 | `Barrier`, `BarrierWaitResult`, `Phaser`, `CountDownLatch` |
+| `waitgroup.vr` | Halka 2 | `WaitGroup` |
+| `mod.vr` | Halka 2 | Üst düzey yeniden dışa aktarımlar + `Send`/`Sync` işaretçi-protokolü uygulamaları + `prelude` |
 
 Bu modüldeki tüm kilitler **futex desteklidir**: çekişme durumunda iş
 parçacığı (veya asenkron çalışma zamanlarında görev) meşgul-döngüye
@@ -53,7 +62,7 @@ garantisi değildir. Durum adları
 
 | Modül | Durum | Uyumluluk paketi |
 |---|---|---|
-| `atomic.vr`    | **stable** | [core-tests/sync/atomic](https://github.com/verum-lang/verum/tree/main/core-tests/sync/atomic) — `MemoryOrdering` varyant ayrıklığı, `name()` kanonik-belirteç birebirliği ve `Eq` yasaları; tek iş parçacıklı `AtomicInt`/`AtomicBool` load/store/fetch_add gidiş-dönüşleri. Canlı atomik çekişme `vcs/specs/L2-standard/sync/atomic/` içinde kapsanır. |
+| `atomic.vr`    | **stable** | [core-tests/sync/atomic](https://github.com/verum-lang/verum/tree/main/core-tests/sync/atomic) — `MemoryOrdering` varyant ayrıklığı, `name()` kanonik-belirteç birebirliği ve `Eq` yasaları; tek iş parçacıklı `AtomicInt`/`AtomicBool` load/store/fetch_add gidiş-dönüşleri. Canlı atomik çekişme dil düzeyindeki uyumluluk paketinde kapsanır. |
 | `mutex.vr` | **partial** | [core-tests/sync/mutex](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex) — oluşturma ve zehirlenme-durumu denetimleri koruyucu yaşam süresini doğrulamaz. Aşağıdaki arka uç sınırlamalarına bakın. |
 | `rwlock.vr` | **partial** | [core-tests/sync/rwlock](https://github.com/verum-lang/verum/tree/main/core-tests/sync/rwlock) — kaynak kod yazıcı tercihini, zehirlenme kurtarmasını ve ayrı bekleme kuyruklarını tanımlar; eşzamanlı koruyucu devri hâlâ uçtan uca çalışma zamanı doğrulaması gerektirir. |
 | `semaphore.vr` | **stable** | [core-tests/sync/semaphore](https://github.com/verum-lang/verum/tree/main/core-tests/sync/semaphore) — ardışık `try_acquire`/`release`/`try_acquire_many`/`release_many` döngüleri, `add_permits` kapasite ve kullanılabilirlik güncellemeleri, `forget_permit` ve `binary()` yönteminin `new(1)` ile denkliği. Canlı çekişme L2 belirtimlerindedir. |
@@ -98,12 +107,12 @@ a.load(order) -> V
 a.store(value, order)
 a.swap(value, order) -> V
 a.compare_exchange(current, new, success_order, failure_order) -> Result<V, V>
+a.compare_exchange_weak(current, new, success_order, failure_order) -> Result<V, V>
 a.fetch_add(delta, order) -> V
 a.fetch_sub(delta, order) -> V
-a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // bit düzeyinde
-a.fetch_max(value, order) / fetch_min                   // tekdüze
+a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // bit düzeyinde (AtomicU8 üzerinde fetch_xor)
+a.fetch_max(value, order) / fetch_min                   // tekdüze (AtomicInt)
 a.get_mut() -> &mut V                                   // benzersiz erişim
-a.into_inner() -> V                                     // tüketir
 ```
 
 Bir `AtomicU16` üzerinde `swap`, `fetch_add`, `fetch_sub`, `fetch_and` ve
@@ -124,10 +133,15 @@ yazmaç adresleri, tamsayı olmayan işlenenler ve salt okunur ödünç almalar
 ### Bellek çiti {#memory-fence}
 
 ```verum
-fence(order)              // bağımsız bariyer (x86_64'te mfence/lfence/sfence;
-                          // aarch64'te dmb varyantları)
-compiler_fence(order)     // yalnızca derleyici yeniden sıralamasını önler
+mount core.sync.fence;
+mount core.intrinsics.{compiler_fence, MemoryOrder};
+
+fence(MemoryOrdering.SeqCst);          // bağımsız donanım bariyeri (x86_64'te mfence/lfence/sfence;
+                                       // aarch64'te dmb varyantları)
+compiler_fence(MemoryOrder.SeqCst);    // yalnızca derleyici yeniden sıralamasını önler (core.intrinsics üzerinden bağlanır)
 ```
+
+`core.sync`, `fence(order: MemoryOrdering)` işlevini `core.sync.atomic` içinden yeniden dışa aktarırken; `compiler_fence(order: MemoryOrder)`, `core.sync` tarafından yeniden dışa aktarılmaz ve açıkça `core.intrinsics` (veya `core.intrinsics.atomic`) üzerinden bağlanmalıdır.
 
 ### Sıralama kılavuzu {#ordering-guide}
 
@@ -201,8 +215,7 @@ Rust’tan farklı olarak Verum, koruyucu düşürme sırasındaki panikte
 otomatik zehirlenme YAPMAZ — dil henüz «şu anda çözülüyor (unwinding)»
 yüklemini sunmamaktadır. Koruyucuyu tutarken tutarsız durum saptayan
 çağrıcılar, yükseltmeden (raise) önce `mutex.poison()` çağrısını açıkça
-yapmalıdır. `core/sync/mutex.vr:91-104` konumunda belgelenmiştir;
-[gerileme paketinde](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex/regression_test.vr)
+yapmalıdır. Bkz. `core/sync/mutex.vr` ve [gerileme paketinde](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex/regression_test.vr)
 sabitlenmiştir.
 
 ---
@@ -319,7 +332,7 @@ eşzamanlanması (synchronises-with) için `waiters.fetch_add` üzerinde
 `Release` sıralaması kullanır. `Relaxed` ile eşzamanlı bir serbest
 bırakıcı, bekleyenin artışı görünür olmadan önce `waiters == 0`
 okuyabilir ve `futex_wake` çağrısını atlayabilir. Bkz.
-`core/sync/semaphore.vr:78-87`.
+`core/sync/semaphore.vr`.
 
 ---
 
@@ -343,10 +356,7 @@ bildirimden önce yüklem mutex’ini serbest bırakan bir üreticiyi de
 kapsar. `wait_while` her uyanmadan sonra yeniden edinilen mutex altında
 yüklemi denetler.
 
-`wait_timeout`, yeniden edinilen koruyucuyu ve bir zaman aşımı bayrağını
-döndürür. Pozitif olmayan bir süre hemen yeniden edinim ister. Zehirlenmiş
-bir mutex, koruyucuyu ve zaman aşımı bayrağını taşıyan bir `PoisonError`
-döndürür.
+`wait_timeout`, `LockResult<(MutexGuard<T>, Bool)>` döndürür: yeniden edinilen koruyucu doğrudan bir boole zaman aşımı bayrağıyla eşleştirilmiştir (zaman aşımında `true`, bildirimde veya sahte uyanmada `false`). Pozitif olmayan bir süre hemen yeniden edinim ister. Zehirlenmiş bir mutex, hem koruyucuyu hem de zaman aşımı bayrağını taşıyan bir `PoisonError<(MutexGuard<T>, Bool)>` döndürür.
 
 Yorumlayıcı, tek bir kuyruk kilidi altında diziyi karşılaştırır ve
 bekleyeni kaydeder. Boş bir adresi uyandırmak sıfır döndürür. Bir yayın
@@ -406,7 +416,7 @@ phaser.is_terminated() -> Bool
 phaser.terminate()
 ```
 
-**Sıkıştırılmış durum kodlaması** (bkz. `core/sync/barrier.vr:262-298`):
+**Sıkıştırılmış durum kodlaması** (bkz. `core/sync/barrier.vr`):
 
 ```
 Bitler 0-15:  taraflar (≤ 0xFFFF)
@@ -478,11 +488,14 @@ ayrıca dağıtılır.
 
 ## `Send` ve `Sync` {#send-and-sync}
 
-`core.base.protocols` modülünden içe aktarılan işaretçi protokolleri.
-Uygun `T: Send` / `T: Send + Sync` kısıtları altında ilkel türler,
-`Heap<T>`, `Shared<T>`, `List<T>`, `Map<K,V>`, `Set<T>`, `Channel<T>`,
-`Mutex<T>`, `Maybe<T>`, `Result<T,E>`, `AtomicInt` ve `AtomicBool` için
-otomatik olarak türetilir.
+`core.base.protocols` modülünden içe aktarılan ve `core.sync` tarafından yeniden
+dışa aktarılan işaretçi protokolleri. `core/sync/mod.vr`; uygun
+`T: Send` / `T: Send + Sync` kısıtları altında ilkel türler, `Text`, `Heap<T>`,
+`Shared<T>`, `List<T>`, `Map<K, V>`, `Set<T>`, `Mutex<T>`, `Maybe<T>`,
+`Result<T, E>`, `AtomicInt` ve `AtomicBool` için gerçeklemeler sağlar.
+Eşzamansız ileti aktarım kanalları `core.sync` içinde değil,
+[`core.async.channel`](/tr/docs/stdlib/async#channels) (`Sender<T>` ve
+`Receiver<T>`) içinde yer alır.
 
 ```verum
 type Send is protocol {};      // değerler iş parçacıkları arasında aktarılabilir
@@ -493,14 +506,13 @@ type Sync is protocol {};      // &T iş parçacıkları arasında paylaşılabi
 
 | Tür | Ne zaman `Send` | Ne zaman `Sync` |
 |---|---|---|
-| ilkel türler (Int / Float / Bool / Byte / Char / Text) | her zaman | her zaman |
+| ilkel türler (`Int` / `Float` / `Bool` / `Byte` / `Char` / `Text`) | her zaman | her zaman |
 | `Heap<T>` | `T: Send` | `T: Send + Sync` |
 | `Shared<T>` | `T: Send + Sync` | `T: Send + Sync` |
 | `List<T>` / `Set<T>` | `T: Send` | `T: Send + Sync` |
-| `Map<K, V>` | `K: Send, V: Send` | `K: Send + Sync, V: Send + Sync` |
-| `Channel<T>` | `T: Send` | `T: Send` |
+| `Map<K, V>` | `K: Hash + Eq + Send, V: Send` | `K: Hash + Eq + Send + Sync, V: Send + Sync` |
 | `Mutex<T>` | `T: Send` | `T: Send` (kilit dışlamayı garanti eder) |
-| `Maybe<T>` / `Result<T, E>` | tüm üyeler Send | tüm üyeler Send + Sync |
+| `Maybe<T>` / `Result<T, E>` | tüm üyeler `Send` | tüm üyeler `Send + Sync` |
 | `AtomicInt` / `AtomicBool` | her zaman | her zaman |
 
 ### Kapsam dışı bırakma {#opting-out}
@@ -527,11 +539,14 @@ public module prelude {
 }
 ```
 
-Seçkin başlangıç yüklemesini veya tam `core.sync` yüzeyini içe aktarın:
+Seçkin başlangıç yüklemesini, tam `core.sync` şemsiyesini veya yalnızca alt modüllere özgü türleri içe aktarın:
 
 ```verum
-mount core.sync.prelude.*;      // seçkin temel eşzamanlılık türleri ve Send/Sync işaretçileri
-mount core.sync.*;              // tam modül yeniden dışa aktarımları
+mount core.sync.prelude.*;                              // seçkin temel eşzamanlılık türleri ve Send/Sync işaretçileri
+mount core.sync.*;                                      // şemsiye yeniden dışa aktarımları
+mount core.sync.once.OnceLock;                          // yalnızca alt modülde (core.sync şemsiyesinde yok)
+mount core.sync.atomic.{SpinLock, FutexLock};           // yalnızca alt modülde düşük düzeyli kilitler
+mount core.sync.mutex.{LockResult, TryLockResult, PoisonError, TryLockError};
 ```
 
 ---

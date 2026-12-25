@@ -2,13 +2,17 @@
 sidebar_position: 6
 title: "aead — AEAD 암호 (AES-GCM, ChaCha20-Poly1305)"
 description: "연관 데이터를 포함한 인증 암호화(AEAD). AES-128/256-GCM 및 ChaCha20-Poly1305. TLS 1.3 및 QUIC에서 사용하는 AEAD 계층입니다."
+status: unverified
+status_detail: "Ring 1.5 (바이트 프리미티브). 순수 Verum AES-GCM 및 ChaCha20-Poly1305 구현입니다. 스위트는 적합성 인벤토리에서 아직 미검증(unverified) 상태이며, 인터프리터 기지 답안(known-answer) 테스트는 통과하는 반면 네이티브 AOT는 패킹된 바이트 배열 필드 로어링 제한을 공유합니다."
 locale: "ko"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "a7e691fb0adaba02"
+canonicalSha256: "6a430e4c833ec084"
 slug: "/ko/docs/stdlib/security/aead"
 ---
 
 # `core.security.aead` — 인증 암호화 {#core-security-aead-authenticated-encryption}
+
+**Ring 1.5 (`byte-primitive`) — 순수 Verum 연관 데이터 포함 인증 암호화**
 
 ## AEAD란 무엇이며 왜 중요한가요? {#what-is-aead-and-why-does-it-matter}
 
@@ -32,12 +36,14 @@ TLS 1.3(RFC 8446)은 AEAD를 필수 요구합니다. QUIC(RFC 9001)도 AEAD를 �
 
 ## 두 가지 AEAD, 하나의 API 형태 {#two-aeads-one-api-shape}
 
-```
+```text
 ┌──────────────────────────────────────────────────────────────────┐
 │                     AEAD API (두 방식 모두 동일한 형태)          │
 │                                                                  │
-│  seal(key, iv, aad, plaintext)  → (ciphertext, tag)              │
-│  open(key, iv, aad, ciphertext, tag) → Result<plaintext, Error>  │
+│  encrypt(iv, aad, pt, &mut ct, &mut tag)                         │
+│  decrypt(iv, aad, ct, &tag, &mut pt) -> Result<(), Error>        │
+│  *_seal(key, iv, aad, pt, &mut sealed)  // ciphertext || tag     │
+│  *_open(key, iv, aad, sealed, &mut pt)                           │
 └──────────────────────────────────────────────────────────────────┘
             │                                    │
             ▼                                    ▼
@@ -45,8 +51,8 @@ TLS 1.3(RFC 8446)은 AEAD를 필수 요구합니다. QUIC(RFC 9001)도 AEAD를 �
    │  AES-128/256-GCM   │              │  ChaCha20-Poly1305       │
    │                    │              │                          │
    │  NIST SP 800-38D   │              │  RFC 8439 §2.8           │
-   │  하드웨어 가속     │              │  순수 소프트웨어 친화적  │
-   │  TLS/QUIC 기본값   │              │  TLS/QUIC MTI 모바일     │
+   │  순수 Verum        │              │  순수 Verum (ARX)        │
+   │  TLS/QUIC 기본값   │              │  상수 시간 소프트웨어    │
    └────────────────────┘              └──────────────────────────┘
 ```
 
@@ -90,8 +96,11 @@ AES-GCM은 기밀성을 위한 **카운터 모드(Counter mode)**의 AES와 **GH
 mount core.security.aead.aes_gcm.{
     Aes128Gcm, Aes256Gcm,
     GcmError,
-    GCM_IV_LEN,        // 12
-    GCM_TAG_LEN,       // 16
+    GCM_IV_LEN,                 // 12
+    GCM_TAG_LEN,                // 16
+    GCM_MAX_PT_BYTES_PER_NONCE, // 68_719_476_704 (2^36 - 32)
+    aes128_gcm_seal, aes128_gcm_open,
+    aes256_gcm_seal, aes256_gcm_open,
 };
 
 public type GcmError is
@@ -158,7 +167,7 @@ fn round_trip(
     let mut recovered = List.with_capacity(ct.len());
     cipher.decrypt(iv, aad, ct.as_slice(), &tag, &mut recovered)?;
 
-    Ok(recovered)
+    Result.Ok(recovered)
 }
 ```
 
@@ -207,22 +216,13 @@ else:         return GCTR_K(inc_32(J_0), C)
 
 태그 비교에는 [`constant_time_eq`](/ko/docs/stdlib/subtle)를 사용합니다. 이는 공격자가 바이트 단위로 태그를 위조할 수 있게 만드는 타이밍 공격을 방지하는 데 필수적입니다.
 
-### GHASH 내부 구조 {#ghash-internals}
+### GHASH 내부 구조 및 구현 {#ghash-internals-and-implementation}
 
-GHASH는 GF(2^128) 위의 Wegman-Carter 범용 해시입니다. 각 16바이트 블록마다 누산기에 XOR한 다음, 누산기에 GF(2^128) 상에서 `H`를 곱합니다. 기약 다항식은 16바이트 블록의 최상위 바이트에서 비트 역순인 `0xE1`로 표현됩니다. 비트 단위 참조 구현은 `core/security/aead/aes_gcm.vr:gf_mul`을 참조하십시오.
+GHASH는 GF(2^128) 위의 Wegman-Carter 범용 해시입니다. 각 16바이트 블록마다 누산기에 XOR한 다음, 누산기에 GF(2^128) 상에서 `H`를 곱합니다. 기약 다항식은 16바이트 블록의 최상위 바이트에서 비트 역순인 `0xE1`로 표현됩니다. 참조 구현은 `core/security/aead/aes_gcm.vr`(`gf_mul`)을 참조하십시오.
 
-참조 `gf_mul`은 PCLMULQDQ 가속 경로보다 약 5~10배 느립니다. `@cfg(feature = "crypto-accel")`은 이를 하드웨어 기반 곱셈으로 대체하여, 순수 소프트웨어 참조 구현의 약 100 MiB/s 대비 일반적으로 6~10 GiB/s의 종단 간 GCM 처리량을 제공합니다.
+`core.security.aead.aes_gcm`은 C FFI 심이나 별도의 하드웨어 가속 기능 플래그가 없는 **순수 Verum** 구현입니다. 기반이 되는 순수 Verum AES 블록 암호가 S-box 조회 테이블을 사용하므로, 공유 하드웨어에서 상수 시간 순수 소프트웨어 실행이 필요한 경우에는 `ChaCha20Poly1305`를 우선 사용하십시오.
 
-### 성능 특성 {#performance-characteristics}
-
-| 플랫폼 | 참조 구현 | AES-NI + PCLMULQDQ |
-|---|---|---|
-| x86_64 Zen 4 | ~80 MiB/s | ~8 GiB/s |
-| x86_64 Tiger Lake (VAES+VPCLMUL) | — | ~20 GiB/s |
-| ARMv8 Apple M2 | ~60 MiB/s | ~10 GiB/s |
-| ARMv8 Neoverse N1 | ~50 MiB/s | ~6 GiB/s |
-
-가속이 없는 환경은 핸드셰이크 분량(연결당 수 킬로바이트)에는 적합하지만, 대량 처리(GB/s 단위로 암호화하는 데이터 센터)에는 적합하지 않습니다.
+단일 호출 와이어 프레이밍(`ciphertext || tag`)을 위해 이 모듈은 `aes128_gcm_seal`, `aes128_gcm_open`, `aes256_gcm_seal`, `aes256_gcm_open`도 제공합니다.
 
 ---
 
@@ -245,9 +245,12 @@ ChaCha20과 Poly1305를 결합한 RFC 8439 AEAD 구성입니다. 이 설계의 �
 mount core.security.aead.chacha20_poly1305.{
     ChaCha20Poly1305,
     AeadError,
-    KEY_SIZE,      // 32
-    NONCE_SIZE,    // 12
-    TAG_SIZE,      // 16
+    KEY_SIZE,                       // 32
+    NONCE_SIZE,                     // 12
+    TAG_SIZE,                       // 16
+    CHACHA_MAX_PT_BYTES_PER_NONCE,  // 274_877_906_880
+    chacha20_poly1305_seal,
+    chacha20_poly1305_open,
 };
 
 public type AeadError is
@@ -300,7 +303,7 @@ fn round_trip(
     let mut recovered = List.with_capacity(ct.len());
     aead.decrypt(nonce, aad, ct.as_slice(), &tag, &mut recovered)?;
 
-    Ok(recovered)
+    Result.Ok(recovered)
 }
 ```
 
@@ -325,20 +328,13 @@ tag = Poly1305(poly_key, mac_data)
 
 검증: 수신한 암호문 + AAD로부터 `tag`를 다시 계산하고, `constant_time_eq`를 사용해 전송된 태그와 비교한 다음, 일치할 때만 `ChaCha20_XOR`로 복호화합니다.
 
-### 성능 특성 {#performance-characteristics-1}
+### 구현 참고 사항 {#implementation-notes}
 
-| 플랫폼 | 참조 구현 | AVX2 / NEON 가속 |
-|---|---|---|
-| x86_64 Zen 4 | ~250 MiB/s | ~3 GiB/s |
-| x86_64 Tiger Lake + AVX-512 | ~250 MiB/s | ~6 GiB/s |
-| ARMv8 Apple M2 | ~300 MiB/s | ~4 GiB/s |
-| ARMv8 Cortex-A53 (저가형 모바일) | ~80 MiB/s | ~200 MiB/s |
-
-순수 소프트웨어 참조 구현은 모든 플랫폼에서 참조 AES-GCM보다 빠릅니다. 벡터 가속을 사용하면 두 스킴 모두 비슷한 수준이며, VPCLMUL + VAES-512가 있는 머신에서는 AES-GCM이 더 빠릅니다.
+`core.security.aead.chacha20_poly1305`는 테이블 조회와 별도의 하드웨어 가속 기능 플래그 없이 `core.security.cipher.chacha20` 및 `core.mac.poly1305` 위에서 전적으로 순수 Verum으로 실행됩니다. 단일 호출 `ciphertext || tag` 프레이밍에는 `chacha20_poly1305_seal`과 `chacha20_poly1305_open`을 사용하십시오.
 
 ### 테스트 벡터 — RFC 8439 §2.8.2 {#test-vectors-rfc-8439-2-8-2}
 
-```
+```text
 key       = 80 81 82 83 84 85 86 87 88 89 8a 8b 8c 8d 8e 8f
             90 91 92 93 94 95 96 97 98 99 9a 9b 9c 9d 9e 9f
 nonce     = 07 00 00 00 40 41 42 43 44 45 46 47
@@ -355,8 +351,6 @@ ciphertext= d3 1a 8d 34 64 8e 60 db 7b 86 af bc 53 ef 7e c2
             61 16
 tag       = 1a e1 0b 59 4f 09 e2 6a 7e 90 2e cb d0 60 06 91
 ```
-
-VCS: `vcs/specs/L1-core/security/chacha20_poly1305.vr` (형태).
 
 ---
 

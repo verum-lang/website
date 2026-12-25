@@ -5,7 +5,7 @@ description: "Khởi động hạt nhân V-LLSI — lời gọi hệ thống tr�
 status: partial
 locale: "vi"
 canonicalId: "stdlib/sys"
-canonicalSha256: "f815735d06809981"
+canonicalSha256: "cdb7fee0c030d339"
 slug: "/vi/docs/stdlib/sys"
 ---
 
@@ -30,19 +30,29 @@ hệ thống, tuân theo tính khả chuyển của CLI và ngữ nghĩa API nh�
 Hầu hết mã người dùng không bao giờ nhập trực tiếp `sys`. Trang này dành cho
 tác giả runtime, người viết trình điều khiển và kỹ sư hạt nhân.
 
+### Phân tầng vòng {#ring-layering}
+
+| Mô-đun con | Vòng | Vai trò |
+|---|---|---|
+| `core.sys` (bao quát, `common`, `error`, `cabi`, `init`, `io_engine`, `bitfield`, `mmio`, `*_ops`, `process_native`, `fs_watch`, `locking`, `durability`, `linux/*`, `darwin/*`, `windows/*`, `embedded`, `no_runtime`) | **Vòng 1 (`platform`, gắn kết nội tại)** | Ranh giới syscall của HĐH, ABI, TLS và phần cứng (gắn kết nội tại với `core.mem`, `core.sync.atomic`, `core.intrinsics.lowlevel`, `core.simd`). |
+| `core.sys.interrupt` | **Vòng 2 (`data`)** | Các lớp bọc `InterruptCell<T>` và `CriticalSection` xây dựng trên `core.sync`. |
+| `core.sys.signal` | **Vòng 3 (`runtime`)** | Kiểu dữ liệu đại số `Signal`, các chế độ xử lý (disposition), `SignalFlag`, `SignalRegistration` và điều phối tín hiệu bất đồng bộ (`core.signal` xây dựng trực tiếp trên mô-đun này). |
+
 | Lĩnh vực | Tệp |
 |---|---|
-| Kiểu dùng chung | `common.vr` |
-| Ràng buộc syscall thô | `core/intrinsics/runtime/os.vr` (nơi lưu trữ chính thức sau di trú; `core/sys/raw.vr` không còn tồn tại). |
+| Kiểu dùng chung & phân loại lỗi | `common.vr`, `error.vr` (`OSErrorKind`) |
+| Bí danh số nguyên C-ABI FFI | `cabi.vr` (`CInt`, `CUInt`, `CLong`, `CULong`, `CSize`, `CSSize`, `COff`, `CMode`, `CPid`, `CUid`, `CGid`, `CClockId`, `CSockLen`, `CFd`) |
+| Ràng buộc syscall thô | `core/intrinsics/runtime/os.vr` (nơi lưu trữ chính thức; `core/sys/raw.vr` không còn tồn tại). |
 | Thao tác đã bọc | `file_ops.vr`, `time_ops.vr`, `net_ops.vr`, `process_ops.vr`, `context_ops.vr` (mỗi tệp đều nạp các hàm nội tại thô từ `core.intrinsics.runtime.os.{...}`). |
-| Trừu tượng hóa I/O | `io_engine.vr` |
-| Khởi tạo | `init.vr` |
-| Tín hiệu | `signal.vr` |
+| Khởi tạo tiến trình gốc an toàn khi fork | `process_native.vr` (`SpawnResult`, `native_spawn`, `native_kill`, `native_fd_write_all`, `native_fd_read_chunk`) |
+| Trừu tượng hóa I/O & theo dõi FS | `io_engine.vr`, `fs_watch.vr` |
+| Khởi tạo | `init.vr` (`verum_init()`, `verum_shutdown()`, `InitError`) |
+| Tín hiệu | `signal.vr` (`Signal`, `SignalFlag`, `SignalRegistration`, `on_signal`, `ignore_signal`, `reset_signal`, `raise_signal`) |
 | Điều khiển phần cứng | `bitfield.vr`, `mmio.vr`, `interrupt.vr` |
 | Khóa tệp theo dải byte | `locking/mod.vr` (`LockHandle` kiểu affine RAII) |
 | Lưu trữ bền vững an toàn khi sập nguồn | `durability.vr` (`full_fsync`, `sync_directory`) |
 | Runtime thay thế | `embedded.vr`, `no_runtime.vr` |
-| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (trình nạp map+chương trình eBPF thuần Verum chạy trực tiếp trên `SYS_BPF`, `SYS_PERF_EVENT_OPEN` và `SYS_IOCTL`). Hỗ trợ cả x86_64 và aarch64 — số hiệu syscall theo kiến trúc nằm trong `arch.vr` và được `syscall.vr` tái xuất; các syscall cũ chỉ có trên x86_64 (`open`, `stat`, `mkdir`, …) được bảo vệ sau `@cfg(target_arch="x86_64")`, cùng với các biến thể `*at` khả chuyển (`openat`, `newfstatat`, `mkdirat`, …) khả dụng trên cả hai kiến trúc. |
+| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (`mod.vr`, `error.vr`, `map.vr`, `program.vr` — trình nạp map+chương trình eBPF thuần Verum chạy trực tiếp trên `SYS_BPF`, `SYS_PERF_EVENT_OPEN` và `SYS_IOCTL`). Hỗ trợ cả x86_64 và aarch64 — số hiệu syscall theo kiến trúc nằm trong `arch.vr` và được `syscall.vr` tái xuất; các syscall cũ chỉ có trên x86_64 (`open`, `stat`, `mkdir`, …) được bảo vệ sau `@cfg(target_arch="x86_64")`, cùng với các biến thể `*at` khả chuyển (`openat`, `newfstatat`, `mkdirat`, …) khả dụng trên cả hai kiến trúc. |
 | macOS (`@cfg(target_os="macos")`) | `libsystem.vr`, `mach.vr`, `io.vr`, `errno.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr` |
 | Windows (`@cfg(target_os="windows")`) | `kernel32.vr`, `ntdll.vr`, `io.vr`, `winerror.vr`, `bcrypt.vr`, `thread.vr`, `time.vr`, `tls.vr`, `ntstatus.vr`, `winsock2.vr` |
 
@@ -99,6 +109,49 @@ mã `Int` gốc và thông điệp vẫn được giữ nguyên. Văn bản ch�
 | `PageSize` | Bí danh của `USize`. |
 | `MemProt` | Các quyền đọc, ghi và thực thi. Dùng `NONE`, `READ`, `READ_WRITE`, `READ_EXEC` hoặc `READ_WRITE_EXEC` trên `MemProt`. |
 | `MapFlags` | Cờ chia sẻ và đặt vùng nhớ. `MapFlags.PRIVATE_ANON` tạo ánh xạ ẩn danh riêng tư. `MapFlags.SHARED` chia sẻ ánh xạ gắn với tệp. |
+| `SysMemoryOrdering` | Enum thứ tự bộ nhớ cấp thấp trong `core.sys.common`, được tái xuất dưới tên `core.sys.SysMemoryOrdering` (cố ý thêm tiền tố để không che khuất `core.sync.atomic.MemoryOrdering`). |
+
+### Phân loại lỗi OS khả chuyển — `core.sys.error` {#portable-os-error-taxonomy-core-sys-error}
+
+`core.sys.error` phân loại các mã lỗi thô của HĐH đích (`errno` trên Linux/macOS, `WinError` của Win32/Winsock trên Windows) vào enum 15 biến thể `OSErrorKind` mà không đánh đồng bảng số học giữa các nền tảng:
+
+| Biến thể | `errno` trên Linux / macOS | `WinError` / Winsock trên Windows |
+|---|---|---|
+| `WouldBlock` | `EAGAIN` | `ERROR_IO_PENDING`, `WSAEWOULDBLOCK` |
+| `Interrupted` | `EINTR` | `WSAEINTR` |
+| `NotFound` | `ENOENT` | `ERROR_FILE_NOT_FOUND`, `ERROR_PATH_NOT_FOUND` |
+| `AlreadyExists` | `EEXIST` | `ERROR_FILE_EXISTS`, `ERROR_ALREADY_EXISTS` |
+| `InvalidInput` | `EINVAL` | `ERROR_INVALID_PARAMETER`, `WSAEINVAL` |
+| `PermissionDenied` | `EACCES`, `EPERM` | `ERROR_ACCESS_DENIED`, `WSAEACCES` |
+| `ConnectionRefused` | `ECONNREFUSED` | `ERROR_CONNECTION_REFUSED`, `WSAECONNREFUSED` |
+| `ConnectionReset` | `ECONNRESET` | `WSAECONNRESET` |
+| `BrokenPipe` | `EPIPE` | `ERROR_BROKEN_PIPE` |
+| `TimedOut` | `ETIMEDOUT`, `ETIME` | `ERROR_SEM_TIMEOUT`, `WAIT_TIMEOUT`, `ERROR_TIMEOUT`, `WSAETIMEDOUT` |
+| `NotSupported` | `ENOSYS`, `ENOTSUP`, `EOPNOTSUPP` | `ERROR_NOT_SUPPORTED`, `WSAEOPNOTSUPP` |
+| `Cancelled` | `ECANCELED` | `ERROR_OPERATION_ABORTED` |
+| `NotConnected` | `ENOTCONN` | `WSAENOTCONN` |
+| `EndOfFile` | — | `ERROR_HANDLE_EOF` |
+| `Unknown` | Mọi mã khác hoặc đích chưa khai báo | Mọi mã khác |
+
+### Bí danh số nguyên C-ABI — `core.sys.cabi` {#c-abi-integer-aliases-core-sys-cabi}
+
+Mọi khối `extern` trong `core/sys/{linux,darwin,windows}` đều sử dụng các kiểu newtype bộ có ràng buộc độ rộng cho C-ABI từ `core.sys.cabi` thay vì kiểu `Int` 64-bit tự nhiên của Verum, ngăn ngừa sai lệch ABI tại ranh giới FFI:
+
+| Kiểu Verum | Kiểu nền | Kiểu C / POSIX | Công dụng phổ biến |
+|---|---|---|---|
+| `CInt` | `(Int32)` | `int` | Bộ mô tả tệp, số hiệu tín hiệu, `errno`, các cờ |
+| `CUInt` | `(UInt32)` | `unsigned int` | Số đếm và cờ không dấu |
+| `CLong` | `(Int)` | `long` (POSIX 64-bit) | `time_t`, số long độ rộng thanh ghi gốc |
+| `CULong` | `(UInt)` | `unsigned long` (POSIX 64-bit) | `ino_t`, `nlink_t`, kích thước |
+| `CSize` | `(USize)` | `size_t` | Độ dài bộ đệm, kích thước cấp phát |
+| `CSSize` | `(Int)` | `ssize_t` | Số đếm trả về của `read`/`write`/`recv`/`send` (`-1` khi lỗi) |
+| `COff` | `(Int)` | `off_t` | Độ lệch `lseek` và `mmap` |
+| `CMode` | `(UInt32)` | `mode_t` | Các bit chế độ của `open`/`chmod`/`mkdir` |
+| `CPid` | `(Int32)` | `pid_t` | ID tiến trình và luồng (`getpid`, `fork`, `waitpid`) |
+| `CUid` / `CGid` | `(UInt32)` | `uid_t` / `gid_t` | ID người dùng và nhóm |
+| `CClockId` | `(Int32)` | `clockid_t` | `clock_gettime` / `clock_settime` |
+| `CSockLen` | `(UInt32)` | `socklen_t` | Độ dài địa chỉ của `bind`/`connect`/`accept`/`getsockopt` |
+| `CFd` | `(Int32)` | POSIX fd (`int`) | Bí danh fd thô phổ quát; giá trị canh gác `CFD_STDIN` (`0`), `CFD_STDOUT` (`1`), `CFD_STDERR` (`2`) |
 
 ### Hằng số {#constants}
 
@@ -141,9 +194,10 @@ fn unlock_region(fd: FileDesc, start: Int, len: Int) -> Result<(), OSError>
 fn random_bytes(buf: &mut [Byte]) -> Result<(), OSError>
 ```
 
-Tất cả các lớp bọc đều mang `IntrinsicHint.RequiresPermission`; việc kiểm tra
-quyền năng thuộc trách nhiệm của bên gọi (thường thông qua `sys.permissions`).
-Lỗi là **`OSError` có định kiểu** kèm errno thô và thông điệp đã bản địa hóa.
+Tất cả các lớp bọc đều mang `IntrinsicHint.RequiresPermission`; việc kiểm soát
+quyền năng được thực thi bởi ngữ cảnh của bên gọi và các phép kiểm tra quyền năng
+của trình biên dịch. Lỗi là **`OSError` có định kiểu** kèm mã nền tảng thô và
+thông điệp đã bản địa hóa.
 
 `random_bytes(buf)` điền đầy `buf` từ CSPRNG của nền tảng: các lời gọi syscall
 `getrandom(2)` trực tiếp có thử lại khi gặp `EINTR` trên Linux,
@@ -193,10 +247,13 @@ public fn get_thread_id() -> UInt64          // TID gốc của OS (core.sys.com
 public fn num_cpus() -> Int                  // số lượng CPU đang hoạt động (core.sys)
 ```
 
-Việc tạo luồng và đồng bộ hóa OS nằm trong các mô-đun đặc thù theo đích
-(`core.sys.linux.thread`, `core.sys.darwin.thread`, `core.sys.windows.thread`),
-cung cấp handle luồng gốc (`Thread` / `DarwinThread`), `spawn`, `yield_now`,
-`Mutex`, `Condvar` và `SpinLock`.
+Việc tạo luồng và đồng bộ hóa cấp thấp của OS nằm trong các mô-đun đặc thù theo đích:
+
+| Mô-đun nền tảng | Kiểu luồng & trình trợ giúp | Kiểu đồng bộ hóa |
+|---|---|---|
+| `core.sys.linux.thread` | `Thread` (bí danh của `LinuxThread`), `ThreadFn`, `ThreadError`, `spawn` (được `core.sys` tái xuất thành `spawn_thread`), `yield_now`, `futex_wait`, `futex_wake`, `futex_requeue` | `LinuxMutex`, `LinuxCondvar`, `LinuxSpinLock` |
+| `core.sys.darwin.thread` | `Thread` (bí danh của `DarwinThread`), `ThreadFn`, `ThreadError`, `spawn`, `yield_now`, `current_thread`, `current_tid`, `futex_wait`, `futex_wake` | `DarwinMutex`, `DarwinCondvar`, `DarwinSpinLock`, `DarwinOnce`, `FutexMutex`, `FutexCondvar` |
+| `core.sys.windows.thread` | `Thread` (bí danh của `WindowsThread`), `ThreadFunc`, `ThreadError`, `spawn`, `yield_now`, `current_thread_id`, `futex_wait`, `futex_wake` | `WindowsMutex` (`Mutex`), `WindowsCondvar` (`Condvar`), `WindowsSpinLock` (`SpinLock`), `WindowsOnce` (`Once`), `Win32Semaphore` (`Semaphore`) |
 
 ### TLS (lưu trữ cục bộ theo luồng) {#tls-thread-local-storage}
 
@@ -594,7 +651,7 @@ lưu trữ bền vững ghi-và-đổi-tên nguyên tử.
 ## Khởi tạo {#initialization}
 
 ```verum
-fn verum_init(cfg: InitConfig) -> Result<(), InitError>;
+fn verum_init() -> Result<(), InitError>;
 fn verum_shutdown();
 fn is_initialized() -> Bool;
 
@@ -624,9 +681,10 @@ type SysInitPanicInfo is {
 fn panic_impl(message: Text, file: Text, line: Int, column: Int) -> !;
 ```
 
-Các nhánh lỗi nêu tên hệ thống con đã thất bại khi khởi động, mỗi nhánh kèm một
-`reason` — không có `InvalidConfig` hay `PlatformError`. Hàm `panic_impl`
-không bao giờ trả về.
+`verum_init()` không nhận tham số và tuần tự khởi tạo TLS, hệ thống ngữ cảnh,
+bộ cấp phát CBGR và trình xử lý hoảng loạn (`verum_shutdown()` tháo dỡ chúng
+theo thứ tự ngược lại). Các nhánh lỗi nêu tên hệ thống con đã thất bại khi khởi động,
+mỗi nhánh kèm một `reason`. Hàm `panic_impl` không bao giờ trả về.
 
 Hàm không an toàn `core.sys.init.set_panic_handler` nhận một callback.
 Callback này nhận `&SysInitPanicInfo`, trả về `()` và tuyệt đối không được hoảng loạn.
@@ -770,6 +828,60 @@ bên gọi phải đồng bộ hóa việc truy cập với các thay đổi đ�
 
 ---
 
+## Khởi tạo tiến trình gốc an toàn khi fork — `core.sys.process_native` {#native-fork-safe-process-spawn-core-sys-processnative}
+
+Triển khai trực tiếp qua syscall `pipe` + `fork` + `dup2`/`dup3` + `execve`
+cho Linux và macOS (không libc, không shim C), làm nền cho `core.io.process`
+và `core.shell`. Để giữ an toàn tuyệt đối với tín hiệu bất đồng bộ sau `fork()`,
+tiến trình cha tạo sẵn một khối byte `argv` kết thúc bằng NUL liên tiếp và
+bảng con trỏ trước khi fork; tiến trình con không bao giờ cấp phát, chiếm khóa,
+hay chạm vào TLS của runtime, mà thoát trực tiếp bằng `_exit(127)` / `exit_group(127)`
+nếu `dup` hoặc `execve` thất bại.
+
+```verum
+public type SpawnResult is {
+    public(in core) pid:       Int,
+    public(in core) stdin_fd:  Int,   // -1 nếu không dùng pipe
+    public(in core) stdout_fd: Int,   // -1 nếu không dùng pipe
+    public(in core) stderr_fd: Int,   // -1 nếu không dùng pipe
+};
+
+public fn native_spawn(
+    program: &Text,
+    args: &List<Text>,
+    capture_stdin: Bool,
+    capture_stdout: Bool,
+    capture_stderr: Bool,
+) -> Result<SpawnResult, Text>;
+
+public fn native_kill(pid: Int, sig: Int) -> Result<(), Text>;
+public fn native_fd_write_all(fd: Int, data: &[Byte]) -> Result<Int, Text>;
+public fn native_fd_read_chunk(fd: Int, max: Int) -> Result<List<Byte>, Text>;
+```
+
+`native_fd_write_all` và `native_fd_read_chunk` hoạt động trên các bộ đệm
+ngăn xếp 4096 byte và tự động thử lại khi gặp `EINTR`. Trên Windows, cả bốn hàm
+đều trả về `Result.Err(...)` hướng dẫn bên gọi dùng `core.io.process`.
+
+---
+
+## Nguyên thủy tín hiệu — `core.sys.signal` {#signal-primitives-core-sys-signal}
+
+`core.sys.signal` (Vòng 3) sở hữu kiểu dữ liệu đại số đa nền tảng `Signal`
+(18 biến thể POSIX với `to_raw`, `from_raw`, `name`, và `is_catchable`),
+điều khiển chế độ xử lý thô (`ignore_signal`, `reset_signal`, `raise_signal`),
+`SignalFlag` nguyên tử, các callback tiến trình tự động không bắt giữ biến (`on_signal`),
+các đăng ký theo phạm vi có bắt giữ biến (`affine SignalRegistration`), và
+phân loại lỗi 6 biến thể `SignalError`. Bộ theo dõi hạt nhân theo nền tảng nằm trong
+`core.sys.linux.signal_watch.SignalWatch` và
+`core.sys.darwin.signal_watch.SignalWatch`.
+
+Xem **[`core.signal`](/vi/docs/stdlib/signal)** để biết bảng số hiệu tín hiệu đầy đủ,
+kiến trúc ba tầng (`core.sys.signal` → `core.signal` → `core.shell.signal`), và
+các ví dụ sử dụng bất đồng bộ.
+
+---
+
 ## TCP / UDP thô — `sys.net_ops` {#raw-tcp-udp-sys-netops}
 
 Các kiểu socket dự phòng chỉ dùng qua FFI. API phong phú hướng người dùng nằm trong
@@ -830,7 +942,8 @@ và `verum test --aot` (LLVM AOT Tầng 1).
 
 | Mô-đun | Trạng thái | Bộ kiểm thử tuân thủ |
 |---|---|---|
-| `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — bề mặt mức kiểu đã được bao phủ: `PAGE_SIZE`, các trình trợ giúp căn chỉnh trang, `OSError`, `FileDesc`, `IOVec`, `MemProt`, `MapFlags`, `SysContextError`, `FcntlLockKind` và các họ hằng số `ACCESS_*` / `SEEK_*` / `F_*LCK`, cùng các giới hạn khe ngữ cảnh. |
+| `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — bề mặt mức kiểu đã được bao phủ: `PAGE_SIZE`, các trình trợ giúp căn chỉnh trang, `OSError`, `FileDesc`, `IOVec`, `MemProt`, `MapFlags`, `SysMemoryOrdering`, `SysContextError`, `FcntlLockKind` và các họ hằng số `ACCESS_*` / `SEEK_*` / `F_*LCK`, cùng các giới hạn khe ngữ cảnh. |
+| `error.vr`         | **unverified** | Phân loại 15 biến thể khả chuyển `OSErrorKind` và phân loại mã theo từng đích (`native_error_kind`, `native_error_message`), được kiểm chứng gián tiếp qua `core-tests/sys/common`. |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — các bộ kiểm thử đơn vị, thuộc tính và hồi quy bao phủ mọi bí danh C ABI (`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`) khứ hồi qua phép khởi tạo kiểu newtype bộ (tuple-newtype) và các giá trị canh gác `CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR`. |
 | `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — các bộ kiểm thử đơn vị, thuộc tính, tích hợp và hồi quy bao phủ bit đơn, mặt nạ, mặt nạ trường và khứ hồi trích-chèn, bao gồm cả các lời gọi hàm tự do chéo mô-đun. |
 | `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — các biến thể và điều phối `BarrierKind`, `compiler_barrier`/`dmb`, các định luật trường bit `MemoryFlags`, và `MemoryRegion.end`/`.contains` vượt qua dưới `--interp`. Các hằng số `MemoryFlags` và các đường dẫn ánh xạ phần cứng `MmioRegister<T, MODE>` / `VerifiedRegister` vẫn ở mức một phần. |
@@ -878,9 +991,9 @@ và `verum test --aot` (LLVM AOT Tầng 1).
 | **`windows/winsock2`** | **unverified** | [core-tests/sys/windows/winsock2](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/winsock2) — các hằng số socket Windows (`AF_INET6=23`, `SOL_SOCKET=0xFFFF`, `SO_ERROR=0x1007`, `INVALID_SOCKET`) và bố cục `WindowsSockaddrIn` / `WindowsSockaddrIn6`. Các ràng buộc FFI `ws2_32.dll` tạm hoãn sang runner Windows. |
 | **`windows/io`** | **unverified** | [core-tests/sys/windows/io](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/io) — `MAX_EVENTS=256`, các hằng số timeout, và khứ hồi `WindowsIoToken`. `IocpDriver` và các thao tác I/O bất đồng bộ tạm hoãn sang runner Windows. |
 | **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — Tính khả tiếp cận bao quát và bảo toàn giá trị qua các mô-đun con Windows — mọi mục tái xuất được tài liệu hóa (NtStatus + STATUS_* / hằng số Handle của kernel32 + GENERIC_/CREATE_/INFINITE/WAIT_/STD_*/INVALID_HANDLE_VALUE / hằng số TLS / bậc thang thời gian / danh mục phân kỳ tương thích POSIX của winsock) đều phân giải lúc biên dịch và tạo ra giá trị kỳ vọng lúc chạy. |
-| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — Các bộ kiểm thử đơn vị, thuộc tính, tích hợp và hồi quy. Số học tăng tiến `BumpAllocator` (làm tròn căn chỉnh, cấp phát tuần tự, giá trị canh gác OOM trả về 0, ngữ nghĩa đặt lại) + bất biến `used() + remaining() == capacity()` + remaining giảm đơn điệu + khế ước căn chỉnh tương đối so với gốc bộ đệm + ghim lớp khiếm khuyết OOM-không-tăng-offset. Các bất biến rỗng/đầy/len của `RingBuffer` trên dung lượng dương + 0. Điều phối vét cạn 3 biến thể của `PanicAction`. Tích hợp: phễu OOM `Maybe<Int>` + mẫu bảng struct bootloader + cùng tồn tại hai bộ cấp phát độc lập + thứ tự tăng dần thu thập con trỏ `List<Int>`. Thao tác push/pop MMIO volatile + các đường dẫn bảo vệ bởi `@cfg(runtime="embedded")` (`set_panic_action` / `embedded_panic` / trình xử lý `Custom`) được theo dõi dưới `vcs/specs/L0-critical/embedded/`. |
-| `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — Các bộ kiểm thử đơn vị, thuộc tính, tích hợp và hồi quy. Đồng nhất block_on trên các biên Int/Text/Bool/Int.max/Int.min; đồng nhất thực thi nội tuyến spawn_sync trên 3 hình dạng hàm; vòng đời hai trạng thái của SyncChannel<T> (Empty → Full(T) → Empty) + send-on-Full bảo toàn phần tử hiện có (ghim lớp khiếm khuyết) + recv-on-Empty là None + luân phiên N chu kỳ trở về Empty; quét đồng nhất payload của NoOpMutex<T> trên miền Int + lock/unlock bảo toàn giá trị. Tích hợp: đường ống sản xuất/tiêu thụ SyncChannel rút cạn List<Int> vào bộ tích lũy + thu thập lại các phần tử đã nhận vào List + mẫu truyền lại 8 chu kỳ; payload bản ghi tùy chỉnh NoOpMutex<IntPair>. Xác minh cổng chế độ dựng @cfg(runtime="none") và từ chối `select`/channel lúc biên dịch vẫn được theo dõi riêng. |
-| `mod.vr` (bao quát)| **complete** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — Các bộ kiểm thử đơn vị, thuộc tính, tích hợp và hồi quy. Các định luật tương đương đường dẫn: PAGE_SIZE ↔ common.PAGE_SIZE / MAX_CONTEXT_SLOTS ↔ common.MAX_CONTEXT_SLOTS / CONTEXT_STACK_DEPTH ↔ common.CONTEXT_STACK_DEPTH / USIZE_BITS ↔ bitfield.USIZE_BITS. Các bất biến hằng số (PAGE_SIZE dương + lũy thừa hai + ≥ 4096; MAX_CONTEXT_SLOTS dương + lũy thừa hai; USIZE_BITS bội của byte + ≥ 32). Bảo toàn đồng nhất kiểu qua đường dẫn bao quát + đường dẫn mô-đun con trực tiếp cho OSError, Fd, MemoryRegion, BarrierKind, MemoryFlags, InitError, TimeSpec, SysContextError, MemProt, MemoryOrdering, MapFlags. Các mục tái xuất có điều kiện nền tảng (linux/darwin/windows) + các lệnh mount bao quát `@cfg(runtime=*)` tạm hoãn sang các đặc tả vcs theo từng nền tảng. |
+| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — Các bộ kiểm thử đơn vị, thuộc tính, tích hợp và hồi quy. Số học tăng tiến `BumpAllocator` (làm tròn căn chỉnh, cấp phát tuần tự, giá trị canh gác OOM trả về 0, ngữ nghĩa đặt lại) + bất biến `used() + remaining() == capacity()` + remaining giảm đơn điệu + khế ước căn chỉnh tương đối so với gốc bộ đệm + ghim lớp khiếm khuyết OOM-không-tăng-offset. Các bất biến rỗng/đầy/len của `RingBuffer` trên dung lượng dương + 0. Điều phối vét cạn 3 biến thể của `PanicAction`. Tích hợp: phễu OOM `Maybe<Int>` + mẫu bảng struct bootloader + cùng tồn tại hai bộ cấp phát độc lập + thứ tự tăng dần thu thập con trỏ `List<Int>`. Thao tác push/pop MMIO volatile và các đường dẫn bảo vệ bởi `@cfg(runtime="embedded")` (`set_panic_action` / `embedded_panic` / trình xử lý `Custom`) được bao phủ bởi bộ kiểm thử tuân thủ nhúng ở mức ngôn ngữ. |
+| `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — Các bộ kiểm thử đơn vị, thuộc tính, tích hợp và hồi quy. Đồng nhất block_on trên các biên Int/Text/Bool/Int.max/Int.min; đồng nhất thực thi nội tuyến spawn_sync trên 3 hình dạng hàm; vòng đời hai trạng thái của SyncChannel<T> (Empty → Full(T) → Empty) + send-on-Full bảo toàn phần tử hiện có (ghim lớp khiếm khuyết) + recv-on-Empty là None + luân phiên N chu kỳ trở về Empty; quét đồng nhất payload của NoOpMutex<T> trên miền Int + lock/unlock bảo toàn giá trị. Tích hợp: đường ống sản xuất/tiêu thụ SyncChannel rút cạn List<Int> vào bộ tích lũy + thu thập lại các phần tử đã nhận vào List + mẫu truyền lại 8 chu kỳ; payload bản ghi tùy chỉnh NoOpMutex<IntPair>. Xác minh cổng chế độ dựng `@cfg(runtime="none")` và từ chối `select`/channel lúc biên dịch vẫn được theo dõi riêng. |
+| `mod.vr` (bao quát)| **partial** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — Tính tương đương đường dẫn tái xuất bao quát và các bất biến hằng số qua `PAGE_SIZE`, `MAX_CONTEXT_SLOTS`, `CONTEXT_STACK_DEPTH`, `USIZE_BITS` cùng các kiểu tái xuất (`OSError`, `Fd`, `MemoryRegion`, `BarrierKind`, `MemoryFlags`, `InitError`, `TimeSpec`, `SysContextError`, `MemProt`, `SysMemoryOrdering`, `MapFlags`). Các mục tái xuất có điều kiện nền tảng (`linux`/`darwin`/`windows`) và các lệnh mount `@cfg(runtime=*)` đòi hỏi xác thực theo từng đích. |
 
 ---
 
@@ -1201,17 +1314,22 @@ public fn futex_wake(uaddr: &Int32, n: Int) -> Result<Int, OSError>
 // IoUringDriver, EpollDriver
 
 // Các hàm gốc đồng bộ (core.sys.linux.thread — dựa trên futex)
-// Thread, Mutex, Condvar, SpinLock
+// Thread (LinuxThread), LinuxMutex, LinuxCondvar, LinuxSpinLock
 ```
 
-#### Trình nạp eBPF Linux thuần Verum (`sys.linux.bpf`) {#linux-ebpf-loader}
+#### Trình nạp eBPF Linux thuần Verum (`core.sys.linux.bpf`) {#linux-ebpf-loader}
 
-`core.sys.linux.bpf` (`mod.vr`, `program.vr`, `map.vr`, `error.vr`) triển khai
-việc nạp chương trình eBPF trên Linux, thao tác CRUD trên map (`lookup` / `update` / `delete`),
-và gắn kết (XDP, TC, bộ lọc socket, tracepoint, kprobe và cgroup) trực tiếp bằng
+`core.sys.linux.bpf` (`mod.vr`, `error.vr`, `map.vr`, `program.vr`) triển khai
+việc nạp chương trình eBPF trên Linux, thao tác CRUD trên map và gắn kết trực tiếp bằng
 Verum thuần túy trên các syscall thô `SYS_BPF`, `SYS_PERF_EVENT_OPEN` và `SYS_IOCTL`
 khớp với UAPI `<linux/bpf.h>` của x86_64 và aarch64 — không phụ thuộc libc và không dùng
 shim C/C++.
+
+| Mô-đun con | Kiểu | Hàm |
+|---|---|---|
+| `bpf.error` | `BpfError` (`OsError { errno }`, `VerifierRejected { log }`, `InvalidAttachType { program, attach }`, `FeatureNotSupported(Text)`, `MapTypeMismatch { expected, actual }`, `SizeMismatch { expected, actual }`, `NotFound`, `UnsupportedHelper(UInt32)`) | `Display`, `Debug`, `PartialEq`, `Eq` |
+| `bpf.map` | `MapType` (`Hash`, `Array`, `ProgArray`, `PerfEventArray`, `PercpuHash`, `PercpuArray`, `StackTrace`, `CgroupArray`, `LruHash`, `LpmTrie`, `Sockmap`, `RingBuf`, `BloomFilter`, …), `MapConfig`, `MapDescriptor` | `create_map(config: &MapConfig)`, `map_lookup(map, key)`, `map_update(map, key, value, flags)`, `map_delete(map, key)`, `map_iterate(map)` |
+| `bpf.program` | `ProgramType` (`SocketFilter`, `Kprobe`, `SchedCls`, `SchedAct`, `Tracepoint`, `Xdp`, `PerfEvent`, `CgroupSkb`, `Tracing`, `Lsm`, `Syscall`, …), `AttachType` (`CgroupInetIngress`, `XdpDrv`, `PerfEvent`, `TraceFentry`, …), `ProgramBytecode`, `ProgramDescriptor`, `Link` | `load_program(bytecode: &ProgramBytecode)`, `attach_xdp`, `attach_tc`, `attach_cgroup`, `attach_tracepoint`, `attach_kprobe` |
 
 ### macOS (`@cfg(target_os = "macos")`) {#macos-cfg-targetos-macos}
 

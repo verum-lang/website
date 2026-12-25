@@ -4,8 +4,10 @@ title: "Referensi API — widget"
 description: "Referensi tanda tangan lengkap untuk setiap widget dalam `core.term.widget`."
 locale: "id"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "58b22415755c04bd"
+canonicalSha256: "8ae62d343819edb5"
 slug: "/id/docs/stdlib/term/reference/api-widgets"
+status: unverified
+status_detail: "Seluruh 19 widget bawaan telah diimplementasikan di core.term.widget; suite pengujian widget di bawah core-tests/term/widget/ saat ini belum terverifikasi di INVENTORY.md."
 ---
 
 # Referensi API — widget {#api-reference-widgets}

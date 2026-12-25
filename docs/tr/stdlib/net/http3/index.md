@@ -1,82 +1,76 @@
 ---
 sidebar_position: 1
-title: "core.net.h3 — HTTP/3 + QPACK"
-description: "Saf Verum HTTP/3 (RFC 9114) + QPACK (RFC 9204) + genişletilebilir öncelikler (RFC 9218) — core.net.quic aktarımı üzerinde istemci ve sunucu ön yüzleri."
+title: "core.net.h3 ve core.net.http3 — HTTP/3 + QPACK"
+description: "QUIC üzerinden saf Verum HTTP/3 (RFC 9114), QPACK (RFC 9204), genişletilebilir öncelikler (RFC 9218), sunucu itmesi (server push), akış ve WebTransport."
+status: partial
+status_detail: "core.net.h3.error ve core.net.http3.qpack yorumlayıcı altında kararlıdır; şemsiye net/h3 ve net/http3 paketleri hedeflenmiş AOT denetimleriyle kısmi durumdadır, ayrıntılı QPACK, öncelik, çerçeve ve itme alt paketleri ise doğrulanmamış kalır."
 locale: "tr"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "81a44d8a5e5e26ed"
+canonicalSha256: "a962daa3af252992"
 slug: "/tr/docs/stdlib/net/http3"
 ---
 
-# `core.net.h3` — HTTP/3 + QPACK {#core-net-h3-http-3-qpack}
+# `core.net.h3` ve `core.net.http3` — HTTP/3 + QPACK {#core-net-h3-core-net-http3-http-3-qpack}
 
-HTTP/3, QPACK başlık sıkıştırması ve genişletilebilir öncelikler şemasının
-saf Verum uygulaması:
+Verum'un saf Verum HTTP/3 yığını (`core/rings.toml` içinde **Halka 5 — domain**),
+[`core.net.quic`](/tr/docs/stdlib/net/quic/) üzerinde HTTP/3, QPACK başlık
+sıkıştırması, genişletilebilir öncelikler, sunucu itmesi (server push), akışlı
+yanıt yazıcıları ve WebTransport uygular.
+
+## Belirtim uyumu {#specification-alignment}
 
 | Belirtim | Başlık | Kapsam |
-|------|-------|-------|
-| [RFC 9114](https://datatracker.ietf.org/doc/html/rfc9114) | HTTP/3 | Çerçeve katmanı, SETTINGS, akışlar, istekler, yanıtlar |
-| [RFC 9204](https://datatracker.ietf.org/doc/html/rfc9204) | QPACK: HTTP/3 için Alan Sıkıştırma | Statik + dinamik tablolar, kodlayıcı ve çözücü durumu |
-| [RFC 9218](https://datatracker.ietf.org/doc/html/rfc9218) | HTTP için Genişletilebilir Önceliklendirme Şeması | `priority` başlığı / `PRIORITY_UPDATE` çerçevesi |
-| [RFC 7541 Ek B](https://datatracker.ietf.org/doc/html/rfc7541) | Huffman tablosu | QPACK dizge kodlaması tarafından yeniden kullanılır |
+| --- | --- | --- |
+| [RFC 9114](https://datatracker.ietf.org/doc/html/rfc9114) | HTTP/3 | Çerçeve kodeği, `SETTINGS`, tek yönlü denetim/itme akışları, istekler, yanıtlar, sunucu itmesi |
+| [RFC 9204](https://datatracker.ietf.org/doc/html/rfc9204) | QPACK: Field Compression for HTTP/3 | 99 girdili statik tablo, dinamik tablo, ön ekli tamsayılar, kodlayıcı/çözücü akışları, alan bölümleri |
+| [RFC 9218](https://datatracker.ietf.org/doc/html/rfc9218) | Extensible Prioritization Scheme for HTTP | `priority` başlığı, `PRIORITY_UPDATE` çerçeveleri, `H3Priority` sıralaması |
+| [RFC 7541 Ek B](https://datatracker.ietf.org/doc/html/rfc7541) | Huffman tablosu | HPACK ve QPACK için paylaşılan kanonik Huffman kodeği |
 
-`core.net.h3`, [`core.net.quic`](/tr/docs/stdlib/net/quic/) üzerinde
-RFC 9114 çerçeve kodlayıcı/çözücüsünü, RFC 9204 QPACK kodlayıcı/çözücüsünü,
-RFC 9218 önceliklerini ve protokol durum makinesini sağlar. Bunun yanında
-`core.net.http3`, doğrudan `core.net.quic.{QuicConnection, QuicListener, QuicStream}`
-üzerinde canlı saf Verum `Http3Client` ve `Http3Server` çalışma zamanını
-dışa aktarır ve başlık sıkıştırması için `core.net.h3.qpack` modülünü yeniden
-kullanır. QUIC katmanı akışları sağlar; HTTP/3 çerçeveleri bunların içinde akar
-ve QPACK, RFC'nin öngördüğü biçimde yön başına bir çift ayrılmış tek yönlü
-akış kullanır.
+## `core.net.h3` ve `core.net.http3` {#core-net-h3-vs-core-net-http3}
+
+HTTP/3 yığını işbirliği yapan iki ad alanına bölünmüştür:
+
+- **`core.net.h3`**, **sans-I/O protokol motorudur**: RFC 9114 aktarım çerçeveleri (`H3Frame`), `H3Settings`, `H3Connection` durum makinesi, `H3Request`/`H3Response`, tam QPACK kodekleri (`static_table`, `dynamic_table`, `integer`, `huffman`, `instructions`, `encoder`, `decoder`, `session`), RFC 9218 öncelikleri (`H3Priority`), sunucu itmesi (`PushEmitter`), geri basınçlı akış (`H3DataSink`/`H3StreamingResponse`), WebTransport oturum ilkelleri (`WtSession`) ve türlendirilmiş protokol ön yüzleri (`H3Client`/`H3Server`).
+- **`core.net.http3`**, doğrudan `core.net.h3` ve `core.net.quic.{QuicConnection, QuicListener, QuicStream}` üzerine kurulu **canlı QUIC çalışma zamanı katmanıdır**: `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`, `Http3RequestHandle`, `ALPN = "h3"` ve HTTP/2 `HeaderField` değerlerini kabul eden `QpackEncoder`/`QpackDecoder` bağdaştırıcılarını dışa aktarır.
+
+Gerçek QUIC ağ bağlantıları açarken `core.net.http3.{Http3Client, Http3Server}`
+kullanın. Özel bir aktarımı sürerken, deterministik test yaparken veya
+HTTP/3 ile QPACK kodeklerini `core.net.weft.{h3, http3}` gibi vekil sunuculara
+ve çatılara gömerken doğrudan `core.net.h3.*` kullanın.
 
 ## Modül haritası {#module-map}
 
-| Sorumluluk | Modül | Temel türler |
-|---------|--------|-----------|
-| Çerçeve katmanı (DATA / HEADERS / SETTINGS / CANCEL_PUSH / …) | `core.net.h3.frame` | `H3Frame`, `H3FrameError` |
-| Ayarlar | `core.net.h3.settings` | `H3Settings`, `H3SettingsId` |
-| İstekler / yanıtlar | `core.net.h3.request` | `H3Request`, `H3Response`, `H3Method` |
-| İstemci ön yüzü | `core.net.h3.client` | `H3Client`, `ClientOptions`, `H3ClientError` |
-| Sunucu ön yüzü | `core.net.h3.server` | `H3Server`, `ServerOptions`, `H3Handler`, `H3ServerError` |
-| Bağlantı sürücüsü | `core.net.h3.connection` | `H3Connection`, `new_client`, `new_server`, `on_bidi_stream` |
-| Öncelik (RFC 9218) | `core.net.h3.priority` | `Priority`, `Urgency`, `Incremental` |
-| QPACK kodlayıcı | `core.net.h3.qpack.encoder` | `encode_field_section` |
-| QPACK çözücü | `core.net.h3.qpack.decoder` | `decode_field_section`, `QpackHeaderField` |
-| QPACK statik tablosu (99 girdi) | `core.net.h3.qpack.static_table` | `STATIC_TABLE_SIZE`, `get`, `find` |
-| QPACK dinamik tablosu | `core.net.h3.qpack.dynamic_table` | `DynamicTable`, kapasite + çıkarma (eviction) |
-| Huffman (RFC 7541 Ek B) | `core.net.h3.qpack.huffman` | `encode`, `decode`, kanonik tablo |
-| Hatalar | `core.net.h3.error` | `H3Error`, `H3ErrorCode` |
+| İlgi alanı | Modül | Temel türler ve işlevler |
+| --- | --- | --- |
+| Çerçeve kodeği | `core.net.h3.frame` | `H3Frame`, `H3FrameError`, `UniStreamType`, `encode_frame`, `decode_frame` |
+| Ayarlar | `core.net.h3.settings` | `H3Settings`, `defaults`, `with_field_section_limit`, `from_entries`, `to_entries` |
+| İstekler / yanıtlar | `core.net.h3.request` | `H3Request`, `H3Response`, `H3Method`, `parse_request_from_fields`, `parse_response_from_fields` |
+| Bağlantı durum makinesi | `core.net.h3.connection` | `H3Connection`, `H3Role`, `H3Phase`, `StreamWrite`, `new_client`, `new_server`, `on_bidi_stream`, `on_uni_stream` |
+| Öncelik (RFC 9218) | `core.net.h3.priority` | `H3Priority`, `PriorityUpdate`, `PriorityUpdateTarget`, `PriorityParseError`, `parse_header`, `encode_header` |
+| Sunucu itmesi (RFC 9114 §4.6) | `core.net.h3.push` | `PushEmitter`, `PushReservation`, `PushError`, `PUSH_STREAM_TYPE` |
+| Akışlı gövdeler | `core.net.h3.streaming` | `H3DataSink`, `H3DataDrain`, `H3StreamWriter`, `H3StreamingResponse`, `BytesWriter`, `CallbackWriter` |
+| WebTransport | `core.net.h3.webtransport` | `SessionId`, `WtConnectRequest`, `WtSession`, `WtBidirectional`, `WtUnidirectional`, `WebTransportHandler` |
+| QPACK kodlayıcı / çözücü | `core.net.h3.qpack.{encoder, decoder}` | `encode_field_section`, `decode_field_section`, `QpackHeaderField` |
+| QPACK oturumu | `core.net.h3.qpack.session` | `QpackSession`, `QpackProgress` |
+| QPACK tabloları | `core.net.h3.qpack.{static_table, dynamic_table}` | `STATIC_TABLE_SIZE` (`99`), `get`, `find`, `DynamicTable`, `DynEntry` |
+| QPACK aktarım ilkelleri | `core.net.h3.qpack.{instructions, integer, huffman}` | Kodlayıcı/çözücü akış yönergeleri, RFC 9204 §4.1.1 ön ekli tamsayılar, RFC 7541 §B Huffman |
+| Protokol ön yüzleri | `core.net.h3.{client, server}` | `H3Client`, `ClientOptions`, `H3Server`, `ServerOptions`, `H3Handler` |
+| Hatalar | `core.net.h3.error` | `H3Error`, `H3ErrorCode` (`H3_NO_ERROR` .. `H3_VERSION_FALLBACK`, QPACK kodları `0x0200`–`0x0202`) |
 | Canlı QUIC çalışma zamanı istemcisi | `core.net.http3.client` | `Http3Client`, `Http3Response` |
 | Canlı QUIC çalışma zamanı sunucusu | `core.net.http3.server` | `Http3Server`, `Http3Request`, `Http3RequestHandle` |
-| Çalışma zamanı HTTP/3 çerçeveleme ve QPACK | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `QpackEncoder`, `QpackDecoder`, `Http3Error` |
+| Çalışma zamanı bağdaştırıcıları | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `QpackEncoder`, `QpackDecoder`, `Http3Error`, `Http3ErrorCode` |
 
 ## İstek ve yanıt verileri {#request-and-response-data}
 
 `H3Request.get(authority, path)` ve `H3Request.post(authority, path, body)`
-istekler oluşturur. Bir alan eklemek için `with_header(name, value)` çağırın.
-Döndürülen bir `H3Response`, durum kodunu, sıralı başlıklarını, gövde
-baytlarını ve art başlıklarını (trailers) sunar. Her `QpackHeaderField`
-genel `name` ve `value` alanlarına sahiptir. Yinelenen adlar eklenme
-sıralarını korur.
-
-`H3Request.body_bytes()` yükü ödünç alır. Bir isteği `into_parts()` ile
-tüketmek; yöntemini, şemasını, yetkisini, istek hedefini, sıradan alanlarını
-ve gövdesini bu sırayla verir. Weft hedefi ilk `?` işaretinden böler. `/cogs`
-ve `/cogs?` hedefleri sırasıyla yok sayılan (absent) bir sorgu ve boş bir
-sorgu üretir. HTTP/3 yetkisi `host` değerini sağlar. Diğer yinelenen başlık
-alanları sıralarını korur. Uzantı yöntemi `TRACE`, `Method.Trace` ile eşleşir
-ve desteklenmeyen bir yöntem `WeftError.MethodNotAllowed` döndürür.
-
-Bir yanıtta yinelenen alanlar sağlamak için her değeri bir `Headers` içine
-ekleyin ve `Response.with_headers(headers)` yöntemine iletin. Weft dönüşümü
-durumu, sıralı alanları ve gövdeyi korur. macOS'ta yerel derleyici, denetim
-akışı boyunca paketlenmiş bir diziyi okuyan bir dönüşümü reddeder; yorumlayıcı
-aynı dönüşümü yürütür.
+istek oluşturur ve `.with_header(name, value)` alanları ekleme sırasıyla sona
+ekler. Her `QpackHeaderField` genel `name` ve `value` alanları sunar.
+`H3Request.body_bytes()` yükü ödünç alır ve `into_parts()` isteği
+`(method, scheme, authority, target, headers, body)` olarak tüketir.
 
 ```verum
-mount core.net.h3.request.H3Response;
-mount core.net.h3.qpack.QpackHeaderField;
+mount core.net.h3.request.{H3Response};
+mount core.net.h3.qpack.{QpackHeaderField};
 
 fn example_response() -> H3Response {
     let mut response = H3Response.status(404_u16)
@@ -89,147 +83,111 @@ fn example_response() -> H3Response {
 }
 ```
 
-`H3Connection.send_response(stream_id, &response)`, başında `:status` bulunan
-bir `HEADERS` çerçevesini, boş olmayan gövde için bir `DATA` çerçevesini ve
-boş olmayan art başlıklar için ikinci bir `HEADERS` çerçevesini kuyruğa alır.
-Kuyruğa alınan yazma işlemi `FIN` taşır. Kodlanmış akış baytlarını almak için
-`drain_outbound()` çağırın.
+`H3Connection.send_response(stream_id, &response)`; `:status` ile başlayan
+bir `HEADERS` çerçevesi, boş olmayan yükler için bir `DATA` çerçevesi ve
+boş olmayan kuyruk başlıkları (trailers) için `FIN` ayarlı bir sondaki
+`HEADERS` çerçevesi kuyruğa alır. `(stream_id, bytes, fin)` çıkarmak için
+`drain_outbound()` ve `StreamWrite.into_parts()` çağrısı yapın. Eşler
+baytları artımlı olarak teslim edebilir; `take_request()` ve
+`take_response(stream_id)` `FIN` sonrasında tamamlanmış iletileri bir kez
+döndürür. Bilgilendirici `1xx` yanıtları akışı son yanıt için açık tutarken,
+ilk `HEADERS` öncesi `DATA` veya çerçeve ortasında `FIN` protokol hataları
+döndürür.
 
-Akış kimliğini, baytları ve `FIN` bayrağını almak için her giden `StreamWrite`
-üzerinde `into_parts()` çağırın. Bir eş çerçeveyi bayt bayt alabilir.
-`take_request()` ve `take_response(stream_id)` tamamlanan iletileri `FIN`
-sonrasında bir kez teslim eder. Bilgilendirme yanıtları akışı son yanıt için
-açık bırakır. Bir yanıtın art başlıkları ilk başlıklarından ayrı tutulur.
-İlk başlıklardan önce gelen `DATA` ve kısmi bir çerçeve içindeki `FIN`
-hatadır. Bu gönderme ve alma yolları yorumlayıcıda yürütülür; macOS'ta yerel
-derleme, Huffman çözücünün sabit boyutlu çalışma dizisinde durur.
+Weft (`core.net.weft.h3_conversion`) ile köprü kurarken hedefler ilk `?`
+işaretinde bölünür (olmayan sorgu `/cogs` ile boş sorgu `/cogs?` ayırt
+edilir), yetki `host` ile eşlenir, yinelenen başlıklar sırayı korur, `TRACE`
+`Method.Trace` ile eşlenir ve tanınmayan yöntemler `WeftError.MethodNotAllowed`
+döndürür.
 
-## Bağlantı ayarları ve aktarım {#connection-settings-and-transport}
+:::note{title="macOS yerel derleyici notu"}
+HTTP/3 yanıt dönüşümü ve QPACK Huffman çözme yolları yorumlayıcıda çalışır;
+yerel macOS AOT derlemesi şu anda Huffman çözücüsünün sabit boyutlu çalışma
+dizisini ve Weft dönüşümünde denetim akışı boyunca paketlenmiş dizi
+okumalarını reddetmektedir.
+:::
 
-`H3Settings.defaults()`, alan bölümü boyutu sınırını belirtilmemiş bırakır.
-Sıfır dahil sonlu bir sınır duyurmak için `with_field_section_limit(maximum)`
-kullanın. Ortaya çıkan ayarları `ClientOptions.with_settings` veya
-`ServerOptions.with_settings`'e iletin. Bağlantı bunları ilk denetim akışı
-çerçevesinde yazar. Bkz. [HTTP/3 çerçeveleri](/tr/docs/stdlib/net/http3/frames).
+## Bağlantı ayarları ve aktarım ön yüzleri {#connection-settings-and-transport-facades}
 
-HTTP/3 bağlantı sürücüsü QUIC akış baytlarını kabul eder ve giden yazmaları
-kuyruğa alır. Yüksek düzeyli istemci bir eşi çözümler ve HTTP/3 durumunu
-kurar. Aktarım okuması boş bir yığın döndürür ve yazması yığını atar; bu
-nedenle bu ön yüz üzerinden yapılan bir istek ağ yanıtı almaz.
-`H3Server.bind` bir UDP uç noktası açar ve geçersiz bir adres veya dolu bir
-port için bağlama hatası döndürür. Uygun bir port istemek için port sıfır
-geçin, bağlı adresi `local_addr()` ile okuyun ve `close().await` ile serbest
-bırakın. Tamamlanan her istek için işleyici bir kez çağrılır. Sunucu gövdeyi
-kimliği doğrulanmış QUIC akışından okur ve yanıt başlıkları ile gövdesini
-aynı akış üzerinden gönderir. Dinleyici, sahibi olan görev iptal edildiğinde
-soketini serbest bırakır.
+- `H3Settings.defaults()`, `MAX_FIELD_SECTION_SIZE` (`0x06`) ayarını atlar;
+  açık bir sınır bildirmek için (`0` dahil) `with_field_section_limit(max)`
+  çağrısı yapın. Ayarları `ClientOptions.with_settings` veya
+  `ServerOptions.with_settings` işlevine geçin.
+- `core.net.h3` içinde `H3Server.bind` gerçek bir UDP uç noktası açar (`port 0`
+  geçici bir port atar, `local_addr()` ile incelenir, `close().await` ile
+  serbest bırakılır) ve tamamlanan her isteği bir kapanışa (`run`) veya
+  `H3Handler.serve` (`run_with`) işlevine dağıtır. Buna karşılık
+  `core.net.h3.client.H3Client` şu anda bir taslak aktarım okuma/yazma çifti
+  bağlar — UDP üzerinden canlı QUIC istemci G/Ç'si için **`core.net.http3.Http3Client`**
+  kullanın.
+- Her iki istemci kurucusu da konak içeren HTTPS URL'lerini doğrular
+  (varsayılan port `443`, köşeli parantezli IPv6 değişmezlerini işler,
+  `:authority` içinden kullanıcı bilgisini ve yolu soyar) ve eş çözümlemeden
+  önce oturum biletinin iznini aşan sürdürülmüş erken veriyi reddeder.
 
-Her iki istemci kurucusu da ana bilgisayar adı içeren bir HTTPS URL'si
-gerektirir. Yetki bir port belirtmediğinde port 443'ü kullanırlar ve açık
-portları HTTP yetkisinde korurlar. Köşeli ayraçlı bir IPv6 değişmezi yerel
-olarak ayrıştırılır. Kullanıcı bilgisi ve istek yolu yetkiden hariç tutulur.
-Devam ettirilen kurucu, biletin izninden daha büyük erken veriyi (early data)
-eşi çözümlemeden önce reddeder.
+## QPACK (`core.net.h3.qpack` ve `core.net.http3.qpack`) {#qpack-core-net-h3-qpack-core-net-http3-qpack}
 
-Yüksek düzeyli istemci `get(path)`, `post(path, content_type, body)` ve
-`send(&request)` yöntemlerini sunar. Sunucu, `run(handler)` ile bir kapanış
-(closure) veya `run_with(handler)` ile bir `H3Handler.serve(&self, req)`
-uygulamasını kabul eder.
+[QPACK](/tr/docs/stdlib/net/http3/qpack), 99 girdili bir statik tablo,
+değişmezler/Huffman dizgeleri ve ayrılmış tek yönlü kodlayıcı ve çözücü
+akışları üzerinden eşitlenen isteğe bağlı bir dinamik tablo kullanarak
+başlıkları sıkıştırır.
 
-## QPACK {#qpack}
+- Durumsuz yalnızca-statik çerçeveleme için `encode_field_section` / `decode_field_section` (veya `QpackSession.new(0, 0)`) kullanın.
+- Dinamik tablo sıkıştırması için `QpackSession.new(encoder_cap, decoder_cap)` (veya `core.net.http3.qpack.{QpackEncoder, QpackDecoder}`) oluşturun ve kodlayıcı güncellemeleri ile çözücü onaylarını sırayla değiş tokuş edin. Kod çözme `QpackProgress.Blocked` döndürdüğünde başlık bloğunu saklayın ve ek kodlayıcı akışı baytlarını uyguladıktan sonra yeniden deneyin.
 
-[QPACK](./qpack.md), HTTP başlık alanlarını 99 girdilik statik bir tablo,
-düz metin dizgeleri ve isteğe bağlı bir dinamik tablo kullanarak kodlar.
-Kodlayıcı, tablo değişikliklerini ayrı bir akışta gönderir. Bir alan bölümü,
-ihtiyaç duyduğu bir girdiden önce gelebilir.
+## Öncelikler (`core.net.h3.priority`) {#priorities-core-net-h3-priority}
 
-### Tek oturum, her iki yön {#one-session-both-directions}
-
-Her iki denetim akışını da kendiniz yönettiğinizde `core.net.h3.qpack.QpackSession`
-kullanın. `new` için ilk argüman kodlayıcı tablosunu, ikincisi ise çözücü
-tablosunu sınırlar. Her iki kapasite de sıfıra ayarlandığında, `encode_field_section`
-ve `decode_field_section` herhangi bir denetim akışı trafiği olmadan çalışır.
-
-Dinamik başvurular için kodlayıcı kapasitesini ayarlayın ve `encode_stream`
-ile `decode_stream` yöntemlerini akış kimliği ve engellenen akış sınırı ile
-çağırın. Kodlayıcı güncellemelerini ve çözücü geri bildirimini sırayla değiş
-tokuş edin. Çözme `QpackProgress.Blocked` döndürdüğünde, özgün bloğu saklayın
-ve kodlayıcı güncellemelerini işledikten sonra yeniden deneyin. Yeniden
-denemeleri ve iptali çağıran taraf zamanlar.
-
-### Bilinen yanıt test kapsamı {#known-answer-test-coverage}
-
-| Test | Dosya |
-|------|------|
-| Statik tablo — 99 girdi + aralık dışı reddi | `vcs/specs/L2-standard/net/h3/qpack_static_table_coverage.vr` |
-| Huffman gidiş-dönüşü (RFC 7541 §C.4 + 256 baytlık stres) | `vcs/specs/L2-standard/net/h3/qpack_huffman_roundtrip.vr` |
-| Kodlayıcı/çözücü gidiş-dönüşü (4 gösterim varyantı) | `vcs/specs/L2-standard/net/h3/qpack_encoder_decoder_roundtrip.vr` |
-
-## Öncelikler {#priorities}
-
-`core.net.h3.priority`, `priority` başlığını (RFC 9218 §4) ve `PRIORITY_UPDATE`
-çerçevesini (§6) ayrıştırır. Öncelikler iki parametre taşır:
-
-- `u` — **aciliyet (urgency)**, 0–7 tamsayı (0 en yüksek), varsayılan 3.
-- `i` — **artımlı (incremental)**, mantıksal değer, varsayılan `false`.
-  `true` olduğunda sunucu, aynı aciliyet düzeyindeki birden çok eşzamanlı
-  istekten gelen `DATA` parçalarını iç içe (interleave) gönderebilir.
+`H3Priority`, RFC 9218 aciliyetini (`0..=7`, `0` en yüksek, varsayılan `3`)
+ve artımlı teslimatı (`Bool`, varsayılan `false`) modeller. Alanları özeldir;
+bunları `urgency(&self) -> UInt8`, `is_incremental(&self) -> Bool` üzerinden
+okuyun ve öncelik sırasını `beats(&self, other: &H3Priority) -> Bool` ile
+karşılaştırın:
 
 ```verum
-// Tür `H3Priority`'dir ve `urgency` / `incremental` erişimci yöntemleri değil,
-// ALANLARDIR. `Urgency` diye bir tür yoktur — aciliyet, RFC 9218 §4.1 uyarınca
-// 0..7 aralığında bir `UInt8` değeridir (0 = en yüksek, varsayılan 3).
 mount core.net.h3.priority.{H3Priority, parse_header};
 
-// `parse_header` SERBEST bir işlevdir ve Text değil bayt olarak ham başlık
-// DEĞERİNİ alır — `H3Priority.parse` yoktur.
-let p = parse_header(&"u=1, i".as_bytes())
-    .unwrap_or(H3Priority.default());
-let _ = (p.urgency, p.incremental);        // UInt8, Bool
+fn inspect_priority() {
+    let p = parse_header("u=1, i".as_bytes())
+        .unwrap_or(H3Priority.default());
+
+    assert_eq(p.urgency(), 1_u8);
+    assert(p.is_incremental());
+    assert(p.beats(&H3Priority.default()));
+}
 ```
 
-Öncelikler birer ipucudur — sunucu taraflı zamanlayıcı giden `DATA` çerçevelerini
-sıralamak için bunları kullanır, ancak bunlara uymakla yükümlü değildir (§5 uyarınca).
+`H3Priority` tavsiye niteliğindedir; zamanlayıcılar ve Weft'in
+`core.net.weft.h3_priority.PrioritySlot` yapısı bunu açıkça tüketir.
 
-## İyileştirme sözleşmeleri {#refinement-contracts}
-
-H3 değişmezleri (H3'ün büyük kısmı bayt düzeyinde taşıma işlemidir, ancak QPACK
-dinamik tablosu bir değişmez taşır):
+## Protokol değişmezleri {#protocol-invariants}
 
 | Değişmez | Modül |
-|-----------|--------|
-| Dinamik tablo boyutu ≤ müzakere edilen kapasite | `qpack.dynamic_table` |
-| HEADERS çerçevesi Huffman ağacı iyi biçimli (RFC 7541 Ek B) | `qpack.huffman` |
-| Denetim akışı kimliği < 4 (ayrılmış) | `connection` |
+| --- | --- |
+| Dinamik tablo bayt doluluğu asla uzlaşılan kapasiteyi aşmaz; başvurulan girdiler çıkarılmaz | `core.net.h3.qpack.dynamic_table` |
+| Kanonik RFC 7541 Ek B Huffman çözücüsü EOS sembollerini ve geçersiz dolguyu reddeder | `core.net.h3.qpack.huffman` |
+| Denetim, itme ve QPACK tek yönlü akış türleri çerçeve dağıtımından önce doğrulanır | `core.net.h3.{frame, connection}` |
 
 ## Derinlemesine sayfalar {#deep-dive-pages}
 
-- [Çerçeveler (RFC 9114 §7)](/tr/docs/stdlib/net/http3/frames) — 7 çerçeve türünün
-  tümü bayt düzeyinde kesin olarak, denetim-karşı-istek yasallığı, SETTINGS tanımlayıcıları.
-- [QPACK (RFC 9204)](/tr/docs/stdlib/net/http3/qpack) — statik + dinamik tablo,
-  ön ekli tamsayı kodlayıcı/çözücüsü, Huffman, kodlayıcı / çözücü akış yönergeleri, alan bölümleri.
-- [Öncelik (RFC 9218)](/tr/docs/stdlib/net/http3/priority) — H3Priority,
-  PRIORITY_UPDATE çerçeveleri, Structured-Header ayrıştırma.
-- [Sunucu itmesi (§4.6 + §7.2.5)](/tr/docs/stdlib/net/http3/server-push) —
-  PushEmitter, push_id yaşam döngüsü, MAX_PUSH_ID / CANCEL_PUSH.
+- [Çerçeveler (RFC 9114 §7)](/tr/docs/stdlib/net/http3/frames) — tüm çerçeve varyantları, akış türü ön ekleri, yasallık kuralları, `SETTINGS` kimlikleri, `GOAWAY`.
+- [QPACK (RFC 9204)](/tr/docs/stdlib/net/http3/qpack) — ön ekli tamsayılar, statik/dinamik tablolar, kodlayıcı/çözücü akış yönergeleri, Huffman kodeği, oturum API'si.
+- [Öncelik (RFC 9218)](/tr/docs/stdlib/net/http3/priority) — `H3Priority`, `PriorityUpdate`, Structured-Header ayrıştırma ve Weft `PrioritySlot`.
+- [Sunucu itmesi (RFC 9114 §4.6)](/tr/docs/stdlib/net/http3/server-push) — `PushEmitter`, `PushReservation`, `MAX_PUSH_ID` ve `CANCEL_PUSH`.
 
 ## Durum {#status}
 
-`core.net.h3` ve `core.net.http3`; saf Verum HTTP/3 çerçeve kodlayıcı/çözücüsünü,
-statik ve dinamik tablolu QPACK ilkellerini, RFC 9218 öncelik ayrıştırmasını,
-sunucu itme yayıcısını ve istemci/sunucu ön yüzlerini sağlar. `net/h3` ve
-`net/http3` genelindeki uyumluluk kapsamı kısmidir; çerçeve, QPACK, öncelik ve
-itme paketleri için yorumlayıcı kapsamının yanında hedefli yerel AOT denetimleri
-(çerçeve türleri, varint'ler, DATA, GOAWAY, SETTINGS ve denetim akışı ön ekleri)
-bulunur. Dinamik tablolu QPACK oturumları, engellenen akışlar için çağıranın
-açık zamanlamasını gerektirir ve macOS'ta yerel derleme yukarıda belirtilen
-paketlenmiş dizi ve Huffman çalışma dizisi indirme (lowering) sınırlamalarına
-takılır. Alt modül başına uyumluluk satırları için `core-tests/INVENTORY.md`
-dosyasına başvurun.
+| Alt modül | Durum | Uyumluluk paketi |
+| --- | --- | --- |
+| `core.net.h3` (şemsiye) | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.h3.error` | **stable** | [core-tests/net/h3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3/error) |
+| `core.net.http3` (şemsiye) | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
+| `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |
+| `core.net.h3.{frame, priority, push}` ve `core.net.h3.qpack.*` | **unverified** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.http3.error` | **unverified** | [core-tests/net/http3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/error) |
 
-## Ayrıca bakınız {#see-also}
+## Ayrıca bkz. {#see-also}
 
-- [`core.net.quic`](/tr/docs/stdlib/net/quic/) — HTTP/3'ün üzerine oturduğu aktarım.
-- [`core.net.tls13`](/tr/docs/stdlib/net/tls/) — QUIC tarafından tüketilen TLS 1.3 el sıkışması.
-- [`core.net.weft`](/tr/docs/stdlib/net/weft/overview) — sunucu tarafında H3'ün
-  üzerinde yer alan ara katman (devre kesiciler, yeniden denemeler, hız sınırlayıcılar).
+- [`core.net.quic`](/tr/docs/stdlib/net/quic/) — HTTP/3 akışlarını taşıyan QUIC v1 aktarımı.
+- [`core.net.tls13`](/tr/docs/stdlib/net/tls/) — ALPN `"h3"` üzerinde uzlaşan TLS 1.3 el sıkışması.
+- [`core.net.http2`](/tr/docs/stdlib/http2) — Huffman kod kitabını paylaşan HTTP/2 + HPACK.
+- [`core.net.weft`](/tr/docs/stdlib/net/weft/overview) — HTTP/3 işleyicilerini ve önceliklerini bütünleştiren HTTP sunucu çatısı.

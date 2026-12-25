@@ -2,13 +2,17 @@
 sidebar_position: 8
 title: "pq — post-quantistica (ML-KEM, ML-DSA, SPHINCS+)"
 description: "NIST FIPS 203 (ML-KEM / Kyber), FIPS 204 (ML-DSA / Dilithium), FIPS 205 (SLH-DSA / SPHINCS+) — KEM e firme post-quantistiche."
+status: unverified
+status_detail: "Ring 5 (domain). Implementazioni in Verum puro di FIPS 203 ML-KEM, FIPS 204 ML-DSA e FIPS 205 SLH-DSA; le suite di conformità sotto core-tests/security/pq/* restano non verificate nell'inventario di conformità."
 locale: "it"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "39d15f0660e63301"
+canonicalSha256: "bc6a1f13b2a46fa5"
 slug: "/it/docs/stdlib/security/pq"
 ---
 
 # `core.security.pq` — crittografia post-quantistica {#core-security-pq-post-quantum-cryptography}
+
+**Ring 5 (`domain`) — Incapsulamento di chiavi e firme post-quantistiche NIST in Verum puro**
 
 :::info{title="Implementazione in Verum puro"}
 
@@ -50,8 +54,8 @@ Verum include tutti e tre gli standard PQ NIST finalizzati nell'agosto 2024:
 ## Quando serve la crittografia PQ? {#when-do-i-need-pq-crypto}
 
 Già da ora, per TLS 1.3 e QUIC in produzione: usate l'**ibrido**
-`X25519MLKEM768` per lo scambio delle chiavi. È ciò che `core.net.tls`
-negozia per impostazione predefinita (§6.11 della specifica del framework di rete).
+`X25519MLKEM768` per lo scambio delle chiavi, che `core.net.tls`
+supporta direttamente accanto all'ECDHE classico.
 
 Ibrido significa: eseguire X25519 E ML-KEM-768 simultaneamente, combinare i
 due segreti condivisi tramite HKDF. È sicuro fintanto che ALMENO UNO dei due schemi regge —
@@ -72,12 +76,8 @@ Tutti e tre i moduli post-quantistici sono implementati direttamente in Verum pu
 livelli intermedi C/C++ e senza dipendenze FFI esterne:
 
 - `core/security/pq/ml_kem.vr` — FIPS 203 ML-KEM-512/768/1024 con aritmetica polinomiale NTT su `core.hash.crypto.sha3` (`Sha3_256`, `Sha3_512`, `Shake128`, `Shake256`) e `core.random.secure`.
-- `core/security/pq/ml_dsa.vr` — FIPS 204 ML-DSA-44/65/87 con aritmetica NTT, rejection sampling e firma hedged.
+- `core/security/pq/ml_dsa.vr` — FIPS 204 ML-DSA-44/65/87 con aritmetica NTT, rejection sampling, firma hedged/deterministica e firma/verifica vincolata al contesto.
 - `core/security/pq/sphincs_plus.vr` — FIPS 205 SLH-DSA su tutti i 12 set di parametri (SHA-2 e SHAKE, `s`/`f`) mediante costruzione treehash rigorosamente iterativa e priva di ricorsione.
-
-Percorsi SIMD accelerati via hardware possono essere integrati sotto la stessa API Verum
-attraverso intrinsic del compilatore consapevoli del target senza modificare il codice chiamante né aggiungere
-librerie C native.
 
 ---
 
@@ -213,7 +213,7 @@ fn example() -> Result<(), Heap<Error>> {
 
     // alice_shared == bob_shared
     assert_eq(alice_shared.as_slice(), bob_shared.as_slice());
-    Ok(())
+    Result.Ok(())
 }
 ```
 
@@ -288,7 +288,10 @@ mount core.security.pq.ml_dsa.{
     // Operazioni
     ml_dsa_keygen,
     ml_dsa_sign,
+    ml_dsa_sign_deterministic,
+    ml_dsa_sign_with_context,
     ml_dsa_verify,
+    ml_dsa_verify_with_context,
 };
 
 public type MlDsaKeyPair is {
@@ -305,22 +308,31 @@ public type MlDsaSignature is {
 public fn ml_dsa_keygen(variant: MlDsaVariant) -> Result<MlDsaKeyPair, PqError>;
 public fn ml_dsa_sign(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
     -> Result<MlDsaSignature, PqError>;
+public fn ml_dsa_sign_deterministic(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
+    -> Result<MlDsaSignature, PqError>;
+public fn ml_dsa_sign_with_context(
+    variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte], context: &[Byte],
+) -> Result<MlDsaSignature, PqError>;
 public fn ml_dsa_verify(variant: MlDsaVariant, public_key: &[Byte],
                      message: &[Byte], signature: &[Byte]) -> Result<Bool, PqError>;
+public fn ml_dsa_verify_with_context(
+    variant: MlDsaVariant, public_key: &[Byte],
+    message: &[Byte], context: &[Byte], signature: &[Byte],
+) -> Result<Bool, PqError>;
 ```
 
 Si noti che `ml_dsa_verify` restituisce `Result<Bool, PqError>`:
 
-- `Ok(true)` — firma valida.
-- `Ok(false)` — firma nettamente non valida.
-- `Err(…)` — input malformato (lunghezza di chiave/firma errata, errore del backend).
+- `Result.Ok(true)` — firma valida.
+- `Result.Ok(false)` — firma nettamente non valida.
+- `Result.Err(…)` — input malformato (lunghezza di chiave/firma errata).
 
 ### Esempio rapido {#quick-example}
 
 ```verum
-mount core.security.pq.ml_dsa.{MlDsaVariant, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
+mount core.security.pq.ml_dsa.{MlDsaVariant, PqError, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
 
-fn example() -> Result<(), Heap<Error>> {
+fn example() -> Result<(), PqError> {
     let v = MlDsaVariant.MlDsa65;
 
     // Firmatario
@@ -331,7 +343,7 @@ fn example() -> Result<(), Heap<Error>> {
     // Verificatore (parte separata, già in possesso di kp.public_key)
     let ok = ml_dsa_verify(v, &kp.public_key, message, &sig.bytes)?;
     assert_eq(ok, true);
-    Ok(())
+    Result.Ok(())
 }
 ```
 
@@ -498,44 +510,25 @@ un rischio.
 
 ---
 
-## Prestazioni {#performance}
+## Caratteristiche prestazionali {#performance-characteristics}
 
-### ML-KEM-768 {#ml-kem-768}
-
-| Operazione | Runtime di riferimento | Accelerato |
-|---|---|---|
-| keygen | ~50 µs | ~15 µs |
-| encapsulate | ~60 µs | ~18 µs |
-| decapsulate | ~70 µs | ~22 µs |
-
-~5–20× più lento di ECDH X25519 in tempo reale, ma pur sempre
-sotto il millisecondo.
-
-### ML-DSA-65 {#ml-dsa-65}
-
-| Operazione | Runtime di riferimento | Accelerato |
-|---|---|---|
-| keygen | ~150 µs | ~50 µs |
-| sign (media) | ~400 µs | ~120 µs |
-| verify | ~180 µs | ~55 µs |
-
-La latenza di firma ha una varianza elevata (fino a diversi ms) a causa del
-ciclo di rejection sampling della firma hedged. Si ammortizza bene su
-grandi volumi di messaggi.
-
----
+Tutti e tre gli schemi vengono eseguiti tramite implementazioni in Verum puro di
+NTT, SHA-2 e SHA-3/SHAKE senza librerie C esterne. Le operazioni ML-KEM
+richiedono meno di un millisecondo in codice nativo (diverse volte più lente di
+ECDH X25519); la firma ML-DSA presenta una latenza variabile a causa del ciclo
+di rejection sampling; le varianti `f` di SLH-DSA ottimizzano la latenza di firma
+a scapito di firme più grandi, mentre le varianti `s` minimizzano la dimensione
+della firma.
 
 ## Vettori di test {#test-vectors}
 
-I vettori di test NIST ACVP coprono entrambi gli schemi in modo completo.
-Il runtime di Verum è convalidato rispetto a essi:
+I vettori di risposta nota NIST ACVP pubblicati coprono ML-KEM, ML-DSA e SLH-DSA:
 
-- ML-KEM: [NIST KAT](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
-- ML-DSA: stesso URL
+- [NIST ACVP post-quantum cryptography](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 
-I vettori di regressione per ML-KEM e ML-DSA sono coperti sotto
-`core-tests/security/pq/ml_kem` e `core-tests/security/pq/ml_dsa`,
-accanto alle specifiche crittografiche in `vcs/specs/L1-core/security/`.
+Le directory dei test di conformità si trovano in `core-tests/security/pq/ml_kem`
+e `core-tests/security/pq/ml_dsa` (attualmente `unverified` nell'inventario di
+conformità).
 
 ---
 

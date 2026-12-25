@@ -1,63 +1,66 @@
 ---
 sidebar_position: 2
 title: "Ramki HTTP/3 (RFC 9114 §7)"
-description: "Dokładny co do bajtu układ przewodowy każdego typu ramki HTTP/3 na strumieniach żądań, odpowiedzi i sterujących."
+description: "Układ przewodowy każdego typu ramki HTTP/3, reguły poprawności strumieni, identyfikatory SETTINGS, prefiksy strumieni jednokierunkowych oraz semantyka GOAWAY."
+status: unverified
+status_detail: "Kodeki ramek HTTP/3 oraz pomocniki typów strumieni są zaimplementowane w core.net.h3.{frame, settings}; zestaw core-tests/net/h3/frame jest obecnie niezweryfikowany w INVENTORY.md (podstawowe sprawdzenia DATA, GOAWAY i prefiksu strumienia sterującego działają w core-tests/net/h3)."
 locale: "pl"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "144379506a04d945"
+canonicalSha256: "b0eef6387c63ed4d"
 slug: "/pl/docs/stdlib/net/http3/frames"
 ---
 
 # Ramki HTTP/3 — RFC 9114 §7 {#http-3-frames-rfc-9114-7}
 
-Każda ramka HTTP/3 ma wspólną postać:
+Każda ramka HTTP/3 ma wspólny format przewodowy z RFC 9114 §7.1:
 
-```
+```text
 HTTP/3 Frame Format {
-    Type (i),              ← varint QUIC
-    Length (i),            ← varint QUIC: liczba bajtów ładunku
+    Type (i),              // liczba całkowita o zmiennej długości QUIC (varint)
+    Length (i),            // varint QUIC: długość ładunku w bajtach
     Frame Payload (..),
 }
 ```
 
-Ramki są przenoszone na:
+Ramki są przesyłane na trzech kategoriach strumieni QUIC:
 
-- **Strumieniu sterującym** — strumień jednokierunkowy z prefiksem typu strumienia `0x00`
-  otwierany jednorazowo przez każdego partnera; przenosi `SETTINGS`, `CANCEL_PUSH`, `GOAWAY` oraz
-  `MAX_PUSH_ID`.
-- **Strumieniach żądań / odpowiedzi** — dwukierunkowe strumienie QUIC inicjowane przez klienta
-  (identyfikatory strumieni `4 × N`, aż do `2⁶² − 4`); przenoszą `DATA`, `HEADERS` oraz
-  (serwer → klient) `PUSH_PROMISE`.
-- **Strumieniu push** — jednokierunkowy strumień inicjowany przez serwer z prefiksem typu
-  strumienia `0x01`, po którym następuje varint `push_id`; przenosi `HEADERS` i `DATA`.
+- **Strumień sterujący** — strumień jednokierunkowy z prefiksem typu strumienia
+  `0x00`, otwierany jednorazowo przez każdego partnera; przenosi `SETTINGS`,
+  `CANCEL_PUSH`, `GOAWAY` oraz `MAX_PUSH_ID`.
+- **Strumienie żądań / odpowiedzi** — dwukierunkowe strumienie inicjowane przez
+  klienta (identyfikatory `4 * N`); przenoszą `DATA`, `HEADERS` oraz (z serwera
+  do klienta) `PUSH_PROMISE`.
+- **Strumienie wypychania (push)** — jednokierunkowe strumienie inicjowane
+  przez serwer z prefiksem typu strumienia `0x01`, po którym następuje
+  `push_id`; przenoszą `HEADERS` oraz `DATA`.
 
-Zarówno Type, jak i Length są liczbami całkowitymi o zmiennej długości QUIC (RFC 9000 §16). Nieznane
-typy ramek na strumieniach żądań lub sterujących MUSZĄ być ignorowane (RFC 9114 §7.2.8).
-Typy ramek GREASE `0x1F × N + 0x21` z RFC 8701 ćwiczą tę dyscyplinę.
+Nieznane typy ramek na strumieniach żądań lub sterujących są zachowywane jako
+`H3Frame.ReservedFrame` i ignorowane zgodnie z RFC 9114 §7.2.8 (włącznie z
+typami GREASE `0x1F * N + 0x21`).
 
 ## Katalog ramek {#frame-catalogue}
 
 | Typ | Nazwa | Sterujący | Żądania | Semantyka |
-|-----:|------|:-------:|:-------:|-----------|
-| 0x00 | `DATA` | — | ✓ | Strumień bajtów ciała |
-| 0x01 | `HEADERS` | — | ✓ | Sekcja pól zakodowana w QPACK |
-| 0x03 | `CANCEL_PUSH` | ✓ | — | Odrzucenie pushu serwera (varint `push_id`) |
-| 0x04 | `SETTINGS` | ✓ | — | Lista parametrów: pary varint `(id, value)` |
-| 0x05 | `PUSH_PROMISE` | — | ✓ | Zapowiedź pushu serwera (`push_id` + nagłówki) |
-| 0x07 | `GOAWAY` | ✓ | — | Łagodne zamknięcie (`stream_id` lub `push_id`) |
-| 0x0D | `MAX_PUSH_ID` | ✓ | — | Podniesienie budżetu push (`max_push_id`) |
-| dowolny | `ReservedFrame` | oba | oba | Przekazanie dalej; ignorowane wg RFC 9114 §7.2.8 |
+| ---: | --- | :---: | :---: | --- |
+| `0x00` | `DATA` | — | Tak | Strumień bajtów ciała |
+| `0x01` | `HEADERS` | — | Tak | Sekcja pól zakodowana za pomocą QPACK |
+| `0x03` | `CANCEL_PUSH` | Tak | — | Odrzucenie wypychania serwera (`push_id` varint) |
+| `0x04` | `SETTINGS` | Tak | — | Lista parametrów par `(id, value)` typu varint |
+| `0x05` | `PUSH_PROMISE` | — | Tak | Zapowiedź wypychania serwera (`push_id` + nagłówki) |
+| `0x07` | `GOAWAY` | Tak | — | Łagodne zamknięcie (`stream_id` lub `push_id`) |
+| `0x0D` | `MAX_PUSH_ID` | Tak | — | Podniesienie górnego limitu ID wypychania serwera |
+| inne | `ReservedFrame` | Tak | Tak | Ignorowana ramka rozszerzenia lub GREASE (RFC 9114 §7.2.8) |
 
-W `core.net.h3.frame` funkcje `encode_frame(&H3Frame, &mut List<Byte>)` oraz
-`decode_frame(&[Byte], Int) -> Result<(H3Frame, Int), H3FrameError>` serializują
-i parsują typ sumaryczny `H3Frame` (`DataFrame`, `HeadersFrame`,
-`CancelPushFrame`, `SettingsFrame`, `PushPromiseFrame`, `GoawayFrame`,
-`MaxPushIdFrame`, `ReservedFrame`). Błędy dekodowania są zwracane jako `H3FrameError`
-(`Truncated`, `VarintFailure` lub `InvalidValue(Text)`).
+`core.net.h3.frame` udostępnia `encode_frame(&H3Frame, &mut List<Byte>)` oraz
+`decode_frame(&[Byte], Int) -> Result<(H3Frame, Int), H3FrameError>` dla
+`H3Frame` (`DataFrame`, `HeadersFrame`, `CancelPushFrame`, `SettingsFrame`,
+`PushPromiseFrame`, `GoawayFrame`, `MaxPushIdFrame`, `ReservedFrame`).
+Błędy dekodowania zgłaszają `H3FrameError` (`Truncated`, `VarintFailure` lub
+`InvalidValue(Text)`).
 
-## Ciało ramki SETTINGS (§7.2.4) {#settings-frame-body-7-2-4}
+## Ramka `SETTINGS` (`0x04`, §7.2.4) {#settings-frame-0x04-7-2-4}
 
-```
+```text
 SETTINGS Frame {
     Type (i) = 0x04,
     Length (i),
@@ -68,126 +71,85 @@ SETTINGS Frame {
 }
 ```
 
-Zarejestrowane identyfikatory (`core.net.h3.frame` i `core.net.h3.settings`):
+Zarejestrowane identyfikatory (`core.net.h3.frame` oraz `core.net.h3.settings`):
 
-| ID | Nazwa | Domyślnie | RFC |
-|---:|------|--------:|-----|
-| 0x01 | `QPACK_MAX_TABLE_CAPACITY` | 0 | RFC 9204 §5 |
-| 0x06 | `MAX_FIELD_SECTION_SIZE` | Nieokreślone | RFC 9114 §7.2.4.1 |
-| 0x07 | `QPACK_BLOCKED_STREAMS` | 0 | RFC 9204 §5 |
-| 0x08 | `ENABLE_CONNECT_PROTOCOL` | 0 (wył.) | RFC 9220 |
-| 0x33 | `H3_DATAGRAM` | 0 (wył.) | RFC 9297 |
+| ID | Stała | Domyślnie | RFC |
+| ---: | --- | ---: | --- |
+| `0x01` | `SETTING_QPACK_MAX_TABLE_CAPACITY` | `0` | RFC 9204 §5 |
+| `0x06` | `SETTING_MAX_FIELD_SECTION_SIZE` | Nieokreślone | RFC 9114 §7.2.4.1 |
+| `0x07` | `SETTING_QPACK_BLOCKED_STREAMS` | `0` | RFC 9204 §5 |
+| `0x08` | `SETTING_ENABLE_CONNECT_PROTOCOL` | `0` (wył.) | RFC 9220 |
+| `0x33` | `SETTING_H3_DATAGRAM` | `0` (wył.) | RFC 9297 |
 
-`H3Settings.defaults()` pomija identyfikator `0x06`. Aby ogłosić skończony
-maksymalny rozmiar nieskompresowanej sekcji pól, wywołaj `with_field_section_limit(n)`.
-Zero jest kodowane jawnie. Wartości powyżej `2⁶² − 1` (`QUIC_VARINT_MAX`) zwracają
-`H3Error.SettingOutOfRange`, ponieważ nie mieszczą się w liczbie całkowitej o zmiennej długości QUIC.
-`field_section_limit()` zwraca `Maybe.None`, gdy partner pominął to
-ustawienie, oraz `Maybe.Some(n)`, gdy dostarczył wartość. Nieznane identyfikatory
-są zachowywane w `H3Settings.extras`.
-Zobacz [RFC 9114 §4.2.2](https://www.rfc-editor.org/rfc/rfc9114#section-4.2.2).
+`H3Settings.defaults()` pomija `0x06`. Wywołaj `with_field_section_limit(n)`,
+aby ogłosić skończony limit rozmiaru nieskompresowanych nagłówków (w tym `0`);
+wartości powyżej `2⁶² − 1` zwracają `H3Error.SettingOutOfRange`.
+`field_section_limit()` zwraca `Maybe.None`, gdy limit pominięto, oraz
+`Maybe.Some(n)`, gdy został podany. Nieznane identyfikatory są zachowywane w
+`H3Settings.extras`.
 
-Dokładna co do bajtu ramka `SETTINGS` dla `qpack_max_table_capacity=4`,
-`max_field_section_size=8`:
+Przykładowa ramka `SETTINGS` z `qpack_max_table_capacity = 4` oraz
+`max_field_section_size = 8`:
 
-```
-[0x04]        ← typ SETTINGS
-[0x04]        ← długość = 4
-[0x01 0x04]   ← qpack_max_table_capacity = 4
-[0x06 0x08]   ← max_field_section_size = 8
+```text
+[0x04]        // typ SETTINGS
+[0x04]        // długość = 4 bajty
+[0x01 0x04]   // qpack_max_table_capacity = 4
+[0x06 0x08]   // max_field_section_size = 8
 ```
 
-Zobacz [`frame_encode_kat`](#references) oraz
-[`settings_codepoints`](#references).
+## Poprawność strumieni (§7.2) {#stream-legality-7-2}
 
-## Legalność ramek (§7.2) {#frame-legality-7-2}
+| Ramka | Strumień sterujący | Strumień żądań | Strumień wypychania |
+| --- | :---: | :---: | :---: |
+| `DATA` | Nie | Tak | Tak |
+| `HEADERS` | Nie | Tak | Tak |
+| `CANCEL_PUSH` | Tak | Nie | Nie |
+| `SETTINGS` | Wyłącznie pierwsza ramka | Nie | Nie |
+| `PUSH_PROMISE` | Nie | Tak (serwer do klienta) | Nie |
+| `GOAWAY` | Tak | Nie | Nie |
+| `MAX_PUSH_ID` | Tak | Nie | Nie |
+| `ReservedFrame` | Tak | Tak | Tak |
 
-| Ramka | Na sterującym | Na żądaniu | Na push |
-|-------|:---:|:---:|:---:|
-| `DATA` | ✗ | ✓ | ✓ |
-| `HEADERS` | ✗ | ✓ | ✓ |
-| `CANCEL_PUSH` | ✓ | ✗ | ✗ |
-| `SETTINGS` | tylko jako pierwsza | ✗ | ✗ |
-| `PUSH_PROMISE` | ✗ | ✓ (serwer → klient) | ✗ |
-| `GOAWAY` | ✓ | ✗ | ✗ |
-| `MAX_PUSH_ID` | ✓ | ✗ | ✗ |
-| `ReservedFrame` | ✓ | ✓ | ✓ |
+`H3Frame` udostępnia `is_control_stream_legal(&self) -> Bool` oraz
+`is_request_stream_legal(&self) -> Bool`. Ramki umieszczone na niewłaściwym
+strumieniu dają `H3Error.UnexpectedFrame { on_stream_kind, frame_type }`, a
+zduplikowane ramki `SETTINGS` dają `H3Error.SettingsRepeat`; oba błędy mapują
+się na kod przewodowy `H3ErrorCode.H3_FRAME_UNEXPECTED` (`0x0105`).
 
-Typ `H3Frame` udostępnia dwie metody predykatowe:
+## Prefiksy strumieni jednokierunkowych (§6.2) {#unidirectional-stream-prefixes-6-2}
 
-```verum
-implement H3Frame {
-    public fn is_control_stream_legal(&self) -> Bool;
-    public fn is_request_stream_legal(&self) -> Bool;
-}
-```
+Każdy partner otwiera swój strumień sterujący prefiksem varint `0x00`, po
+którym natychmiast następuje `SETTINGS`:
 
-Nielegalna ramka na niewłaściwym strumieniu powoduje
-`H3Error.UnexpectedFrame { on_stream_kind, frame_type }` (a zduplikowana ramka
-`SETTINGS` powoduje `H3Error.SettingsRepeat`); oba błędy mapują się na przewodowy
-kod aplikacji `H3ErrorCode.H3_FRAME_UNEXPECTED` (`0x0105`).
-
-## Zestawienie połączenia {#connection-establishment}
-
-Każdy partner otwiera swój strumień sterujący, zapisując prefiks typu strumienia (varint
-`0x00` dla strumienia sterującego), po którym natychmiast następuje ramka `SETTINGS`:
-
-```
-[0x00]                                ← typ strumienia sterującego (varint)
-[0x04] [len] [wpisy ustawień...]      ← ramka SETTINGS
+```text
+[0x00]                                // ControlStream
+[0x04] [len] [wpisy ustawień...]      // ramka SETTINGS
 [kolejne ramki sterujące...]
 ```
 
-Pozostałe jednokierunkowe typy strumieni (`UniStreamType`, kodowane/dekodowane przez
-`encode_stream_type` oraz `decode_stream_type`):
+`UniStreamType` (`encode_stream_type` / `decode_stream_type` w
+`core.net.h3.frame`) obejmuje:
 
-- **Strumień push** — typ `0x01` (po którym następuje varint `push_id`, inicjowany przez serwer)
-- **Strumień kodera QPACK** — typ `0x02`
-- **Strumień dekodera QPACK** — typ `0x03`
+- `0x00` — Strumień sterujący (`STREAM_TYPE_CONTROL`)
+- `0x01` — Strumień wypychania (`STREAM_TYPE_PUSH`, po którym następuje varint `push_id`)
+- `0x02` — Strumień kodera QPACK
+- `0x03` — Strumień dekodera QPACK
 
-Każdy punkt końcowy emituje własne jednokierunkowe strumienie sterujący, kodera oraz dekodera.
-Zobacz [QPACK](./qpack).
+## `GOAWAY` (`0x07`) {#goaway-0x07}
 
-## Przepływ server push {#server-push-flow}
+Sygnał łagodnego zamknięcia na strumieniu sterującym niosący jeden varint:
 
-Klient zezwala na push, ogłaszając `MAX_PUSH_ID`; serwer wysyła
-`PUSH_PROMISE` na strumieniu żądania, odwołując się do `push_id` wypychanego zasobu,
-a następnie otwiera jednokierunkowy strumień push niosący nagłówki i ciało odpowiedzi.
+- **Serwer do klienta**: ostatni zainicjowany przez klienta identyfikator
+  `stream_id` żądania, który serwer przetworzy.
+- **Klient do serwera**: ostatni identyfikator `push_id`, który klient
+  zaakceptuje.
 
-Układ przewodowy `PUSH_PROMISE`:
-
-```
-[0x05]                          ← typ
-[length]                        ← varint: push_id_len + encoded_headers_len
-[push_id]                       ← varint
-[encoded_headers ...]           ← sekcja pól QPACK
-```
-
-Sterowanie przepływem:
-
-- `CANCEL_PUSH(push_id)` — dowolna ze stron odrzuca oczekujący push.
-- `MAX_PUSH_ID(id)` — klient podnosi limit push dla serwera.
-
-Zobacz [server push](./server-push).
-
-## GOAWAY {#goaway}
-
-Sygnał łagodnego zamknięcia na strumieniu sterującym. Ładunek to pojedynczy
-varint:
-
-- **Od serwera:** ostatni zainicjowany przez klienta `stream_id` żądania, który serwer
-  przetworzy.
-- **Od klienta:** ostatni `push_id`, jaki klient zaakceptuje.
-
-Kolejne strumienie powyżej tego identyfikatora są odrzucane z kodem
+Strumienie wykraczające poza ten próg są odrzucane z kodem
 `H3ErrorCode.H3_REQUEST_CANCELLED` (`0x010C`).
 
-## Odnośniki {#references}
+## Zobacz także {#see-also}
 
-- `core/net/h3/frame.vr`
-- `vcs/specs/L2-standard/net/h3/frame_encode_kat.vr`
-- `vcs/specs/L2-standard/net/h3/frame_roundtrip.vr`
-- `vcs/specs/L2-standard/net/h3/frame_type_codepoints.vr`
-- `vcs/specs/L2-standard/net/h3/settings_codepoints.vr`
-- `vcs/specs/L2-standard/net/h3/frame_qpack_typecheck.vr`
-- `vcs/specs/L2-standard/net/h3/h3_error_variants.vr`
+- [Przegląd `core.net.h3`](/pl/docs/stdlib/net/http3/) — mapa modułów i status zgodności.
+- [QPACK](/pl/docs/stdlib/net/http3/qpack) — kodowanie sekcji pól wewnątrz `HEADERS` i `PUSH_PROMISE`.
+- [Server push](/pl/docs/stdlib/net/http3/server-push) — `PUSH_PROMISE`, `MAX_PUSH_ID` oraz `CANCEL_PUSH`.

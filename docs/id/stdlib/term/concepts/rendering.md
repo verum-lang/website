@@ -4,8 +4,10 @@ title: Rendering
 description: "Sel, buffer, diff, keluaran tersinkronisasi — bagaimana sebuah bingkai menjadi byte terminal."
 locale: "id"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "e0f5436ee5c5fc28"
+canonicalSha256: "06ceef18858f04e0"
 slug: "/id/docs/stdlib/term/concepts/rendering"
+status: unverified
+status_detail: "Panduan konseptual untuk core.term.render; core-tests/term/render/{diff, graphics, viewport} masih belum terverifikasi di INVENTORY.md."
 ---
 
 # Rendering {#rendering}

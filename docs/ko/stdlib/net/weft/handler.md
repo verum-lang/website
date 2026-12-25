@@ -4,8 +4,10 @@ title: "핸들러 및 FromRequest 추출기"
 description: "WeftRequest, Handler, Middleware, Next, catch_panic, FromRequest 및 PathParam<T>, QueryParam<T>, BodyBytes, BodyText, Json<T>를 포함한 내장 추출기."
 locale: "ko"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "42ae7b1b5a879ccb"
+canonicalSha256: "a11918c416f509b2"
 slug: "/ko/docs/stdlib/net/weft/handler"
+status: unverified
+status_detail: "WeftRequest, Handler, Middleware, affine Next, catch_panic, FromRequest 및 Json<T> 추출기는 core.net.weft.{handler, json_extractor}에 구현되어 있으며, INVENTORY.md에는 하위 모듈별 전용 적합성 항목이 없습니다."
 ---
 
 # `core.net.weft.handler` + `core.net.weft.json_extractor` {#core-net-weft-handler-core-net-weft-jsonextractor}

@@ -2,13 +2,16 @@
 title: "core.database.postgres — driver PostgreSQL Verum murni"
 description: "Implementasi Verum murni dari protokol wire PostgreSQL v3 — tanpa libpq, tanpa shim FFI. Transaksi afin, pembatalan kueri, LISTEN/NOTIFY, streaming COPY, autentikasi SCRAM-SHA-256, protokol yang diperluas dengan singgahan prepared-statement."
 status: partial
+status_detail: "Cincin 5 (domain). SCRAM-SHA-256 memiliki cakupan regresi di core-tests/database/postgres/auth/scram; rangkaian wire, pool, replikasi, dan migrasi masih belum terverifikasi dalam inventaris, dengan alur kueri/autentikasi teks biasa interpreter divalidasi secara terpisah."
 locale: "id"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "af167eee0b6ad1c3"
+canonicalSha256: "c127e068e7340115"
 slug: "/id/docs/stdlib/database-postgres"
 ---
 
 # `core.database.postgres` — driver PostgreSQL Verum murni {#core-database-postgres-pure-verum-postgresql-driver}
+
+**Cincin 5 (`domain`) — Driver protokol wire PostgreSQL v3 Verum murni**
 
 `core.database.postgres` — dengan nama kode **spindle (backend postgres)** —
 adalah implementasi Verum murni dari protokol wire v3 PostgreSQL.
@@ -304,9 +307,8 @@ Baca baris berbasis arena dengan `SpindleArena` yang sama yang memproduksinya. K
 
 ## Codec tipe biner {#binary-type-codecs}
 
-`core.database.postgres.codec` memuat codec biner tingkat wire
-untuk setiap skalar bawaan PostgreSQL ditambah larik ditambah
-komposit. Codec ini memisahkan jalur encode dan decode sehingga
+`core.database.postgres.wire.codec` memuat codec biner tingkat wire
+untuk skalar, larik, rentang, dan komposit bawaan PostgreSQL. Codec ini memisahkan jalur encode dan decode sehingga
 pengikatan parameter (nilai Verum → byte PG) dan pendekodean baris
 (byte PG → nilai Verum) dapat berevolusi secara independen per tipe.
 
@@ -393,43 +395,52 @@ menerima tampilan satu kolom dari baris asli dan deskripsi yang diberikan.
 Indeks di bawah nol atau melampaui kolom terakhir mengembalikan `DbError.Adapter`
 dengan kode `TYPED_ROW_DECODE`.
 
-## Fasad baris bertipe — `core.database.postgres.row.Row` {#typed-row-façade-core-database-postgres-row-row}
+## Fasad baris bertipe — `PgRow` (diekspor ulang sebagai `core.database.postgres.Row`) {#typed-row-façade-pgrow-re-exported-as-core-database-postgres-row}
 
-`Row` adalah tampilan berkey-nama-kolom atas pasangan tingkat wire
-`(RowDescription, List<WireValue>)` yang dikembalikan oleh
-`PgConnection.simple_query` / `execute_prepared_typed`. Delapan getter
-bertipe mencakup keluarga skalar / larik postgres terdaftar dengan
-pelindung per-OID, disiplin NULL, dan cakupan format wire TEXT + BINARY
+`PgRow` (didefinisikan di `core.database.postgres.row` dan diekspor ulang dari
+modul payung sebagai `core.database.postgres.Row`) adalah tampilan berkey-nama-kolom
+atas pasangan tingkat wire `(RowDescription, List<WireValue>)` yang dikembalikan oleh
+`PgConnection.simple_query` dan `execute_prepared_typed`. Sebelas getter bertipe
+mencakup keluarga skalar dan larik-teks PostgreSQL terdaftar dengan pelindung
+per-OID, disiplin NULL yang ketat, dan cakupan format wire TEXT + BINARY
 di setiap jalur.
 
 ```verum
-mount core.database.postgres.row.PgRow;
+mount core.database.postgres.{Row};
+// Jalur pendefinisi yang setara: mount core.database.postgres.row.PgRow;
 
 let guard = pool.acquire().await?;
 let row_result = guard.query_one(
-    &"SELECT id, name, active, created_at FROM users WHERE id = $1".into(),
+    &"SELECT id, name, active, verified, payload, created_at FROM users WHERE id = $1",
     [Maybe.Some(TvInt4(42))],
 ).await;
 guard.release().await;
-let row: PgRow = row_result?;
+let row: Row = row_result?;
 
-let id:         Int          = row.get_int("id")?;
-let name:       Text         = row.get_text("name")?;
-let active:     Bool         = row.get_bool("active")?;
-let nickname:   Maybe<Text>  = row.get_text_opt("nickname")?;  // kolom nullable
-let created_at: Rfc3339Time  = row.get_timestamp("created_at")?;
+let id:         Int               = row.get_int("id")?;
+let name:       Text              = row.get_text("name")?;
+let active:     Bool              = row.get_bool("active")?;
+let verified:   Maybe<Bool>       = row.get_bool_opt("verified")?;    // BOOL nullable
+let nickname:   Maybe<Text>       = row.get_text_opt("nickname")?;    // TEXT nullable
+let payload:    Maybe<List<Byte>> = row.get_bytes_opt("payload")?;    // BYTEA nullable
+let created_at: Rfc3339Time       = row.get_timestamp("created_at")?;
 ```
 
-Cakupan getter:
+Kesebelas getter bertipe:
 
-| Metode | Keluarga OID | Format wire | Penanganan NULL |
-|---|---|---|---|
-| `get_text` / `get_text_opt` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY menyatu) | `_opt` mengembalikan `Result.Ok(Maybe.None)` |
-| `get_bool` | `BOOL` | `t`/`f` (TEXT) atau `0x00`/`0x01` (BINARY) | galat |
-| `get_int` / `get_int_opt` | `INT2`, `INT4`, `INT8` | parse_int (TEXT) atau big-endian perluas-tanda (BINARY) | `_opt` mengembalikan `Result.Ok(Maybe.None)` |
-| `get_bytes` | `BYTEA` | `\x<hex>` sesuai `bytea_output=hex` (TEXT) atau mentah (BINARY) | galat |
-| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`, `TIMESTAMPTZ` | postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt` mengembalikan `Result.Ok(Maybe.None)` |
-| `get_text_array` | `_text` (1009), `_varchar` (1015), `_bpchar` (1014) | literal `{a,b,"c"}` (TEXT) atau larik satu dimensi (BINARY). Larik biner kosong dapat memiliki nol dimensi. | Elemen SQL NULL menghasilkan `""`. Elemen bertanda kutip `"NULL"` mempertahankan teksnya. |
+| Metode | Tipe kembalian | Keluarga OID | Format wire | Penanganan NULL |
+|---|---|---|---|---|
+| `get_text` | `Result<Text, DbError>` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY menyatu) | `DbError.DecodeFailed` |
+| `get_text_opt` | `Result<Maybe<Text>, DbError>` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY menyatu) | `Result.Ok(Maybe.None)` |
+| `get_bool` | `Result<Bool, DbError>` | `BOOL` | `t`/`f` (TEXT) atau `0x00`/`0x01` (BINARY) | `DbError.DecodeFailed` |
+| `get_bool_opt` | `Result<Maybe<Bool>, DbError>` | `BOOL` | `t`/`f` (TEXT) atau `0x00`/`0x01` (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_int` | `Result<Int, DbError>` | `INT2`, `INT4`, `INT8` | Teks desimal (TEXT) atau big-endian perluas-tanda (BINARY) | `DbError.DecodeFailed` |
+| `get_int_opt` | `Result<Maybe<Int>, DbError>` | `INT2`, `INT4`, `INT8` | Teks desimal (TEXT) atau big-endian perluas-tanda (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_bytes` | `Result<List<Byte>, DbError>` | `BYTEA` | `\x<hex>` sesuai `bytea_output=hex` (TEXT) atau byte mentah (BINARY) | `DbError.DecodeFailed` |
+| `get_bytes_opt` | `Result<Maybe<List<Byte>>, DbError>` | `BYTEA` | `\x<hex>` sesuai `bytea_output=hex` (TEXT) atau byte mentah (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_timestamp` | `Result<Rfc3339Time, DbError>` | `TIMESTAMP`, `TIMESTAMPTZ` | Teks PostgreSQL ternormalisasi atau int64 µs sejak epok PG (BINARY) | `DbError.DecodeFailed` |
+| `get_timestamp_opt` | `Result<Maybe<Rfc3339Time>, DbError>` | `TIMESTAMP`, `TIMESTAMPTZ` | Teks PostgreSQL ternormalisasi atau int64 µs sejak epok PG (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_text_array` | `Result<List<Text>, DbError>` | `_text` (1009), `_varchar` (1015), `_bpchar` (1014) | literal `{a,b,"c"}` (TEXT) atau larik biner 1-D (larik kosong dapat memiliki 0 dimensi) | `DbError.DecodeFailed` pada NULL kolom; elemen NULL menjadi `""`, sedangkan `"NULL"` bertanda kutip mempertahankan teksnya |
 
 Ditambah introspeksi: `column_count()`, `column_index(name) -> Maybe<Int>`,
 `is_null(name) -> Bool`, `PgRow.new(description, values)` untuk penyambungan

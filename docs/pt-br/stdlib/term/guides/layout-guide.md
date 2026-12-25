@@ -4,8 +4,10 @@ title: Receitas de layout
 description: Padrões comuns de layout resolvidos com TermLayout, FlexLayout e GridLayout.
 locale: "pt-br"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "d3ad7c06087765f5"
+canonicalSha256: "8259931366f80c6f"
 slug: "/pt-br/docs/stdlib/term/guides/layout-guide"
+status: unverified
+status_detail: "Guia de receitas para core.term.layout; core-tests/term/layout/constraint possui cobertura parcial, enquanto as suítes rect, flex e grid permanecem não verificadas."
 ---
 
 # Receitas de layout {#layout-recipes}

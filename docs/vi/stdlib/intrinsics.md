@@ -1,11 +1,11 @@
 ---
 sidebar_position: 5
 title: "Hàm nội tại (intrinsics)"
-description: "Hơn 700 hàm nội tại trình biên dịch — số học, xử lý bit, số thực, bộ nhớ, nguyên tử, tensor, GPU, thời gian chạy, cấp thấp."
+description: "Các hàm nội tại trình biên dịch — số học, xử lý bit, số thực, bộ nhớ, nguyên tử, tensor, GPU, thời gian chạy và các thao tác phần cứng cấp thấp."
 status: partial
 locale: "vi"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "e514a24e00798f03"
+canonicalSha256: "49fc92b63e75fd0e"
 slug: "/vi/docs/stdlib/intrinsics"
 ---
 
@@ -16,24 +16,29 @@ thời gian chạy. Các mô-đun thư viện chuẩn bậc cao hơn bọc các 
 những API an toàn; trang này liệt kê bề mặt thô dành cho tác giả hệ thống
 thời gian chạy, người viết trình điều khiển và chuyên gia vi tối ưu hóa.
 
-**~700 hàm nội tại công khai** trải rộng trên 31 tệp, được nhóm theo danh mục.
+### Phân tầng Ring: Ring 0 so với Ring 1 {#ring-layering-ring-0-vs-ring-1}
 
-| Danh mục | Tệp | Số lượng ước tính |
+| Cây con | Ring | Lý do |
 |---|---|---|
-| [Số học](#arithmetic) | `arithmetic.vr` | 100+ |
-| [Xử lý bit](#bitwise) | `bitwise.vr` | 40+ |
-| [Số thực dấu phẩy động](#float) | `float.vr` | 100+ |
-| [Nguyên tử](#atomic) | `atomic.vr` | 80+ |
-| [Bộ nhớ](#memory) | `memory.vr` | 50+ |
-| [Thông tin kiểu](#type-info) | `type_info.vr` | 2 |
-| [Chuyển đổi kiểu](#conversion) | `conversion.vr` | 40+ |
-| [Điều khiển](#control) | `control.vr` | 20 |
-| [Nền tảng](#platform) | `platform.vr` | 10 |
-| [SIMD](#simd) | `simd.vr` | 30+ |
-| [Tensor](#tensor) | `tensor.vr` | 70+ |
-| [GPU](#gpu) | `gpu.vr` | 50+ |
-| [Thời gian chạy](#runtime) | `runtime/*.vr` | 80+ |
-| [Cấp thấp](#low-level) | `lowlevel/*.vr` | 90+ |
+| `core.intrinsics` (`arithmetic`, `bitwise`, `float`, `atomic`, `memory`, `type_info`, `conversion`, `control`, `platform`, `simd`, `tensor`, `gpu`, `runtime.*`) | **Ring 0 (`primitive`, cố kết)** | Các nguyên thủy cốt lõi được trình biên dịch nhận diện, phụ thuộc lẫn nhau với `core.base` (`Maybe`, `Result`) và `core.types`. |
+| `core.intrinsics.lowlevel` (`x86_64`, `aarch64`, `kernel`, `mmio`) | **Ring 1 (`platform`, cố kết)** | Việc thăm dò tính năng phần cứng (`lowlevel.aarch64`) đọc `core.sys.linux.auxv`, và `core.sys` xây dựng trực tiếp trên các hàm nội tại này. |
+
+| Danh mục | Mô-đun / Tệp | Vai trò |
+|---|---|---|
+| [Số học](#arithmetic) | `arithmetic.vr` | Số học số nguyên/số học có kiểm tra, bao vòng, bão hòa, báo tràn và mở rộng |
+| [Xử lý bit](#bitwise) | `bitwise.vr` | Thao tác bit, dịch bit, xoay bit, dịch phễu, đếm bit bật/bit không, hoán đổi byte/bit |
+| [Số thực dấu phẩy động](#float) | `float.vr` | Toán sơ cấp, làm tròn, FMA/FMS, phân loại IEEE 754 và diễn giải lại bit |
+| [Nguyên tử](#atomic) | `atomic.vr` | Nạp, lưu, CAS, thao tác RMW tổng quát và theo độ rộng, cùng hàng rào bộ nhớ/trình biên dịch |
+| [Bộ nhớ](#memory) | `memory.vr` | Sao chép khối/có kiểu, con trỏ thô, lát cắt, `uninit`/`zeroed`, `list_storage_move`, khối volatile |
+| [Thông tin kiểu](#type-info) | `type_info.vr` | Thuộc tính bố cục thời gian biên dịch (`size`, `alignment`, `stride`, `bits`, `id`, `name`), `needs_drop`, `min_align` |
+| [Chuyển đổi kiểu](#conversion) | `conversion.vr` | Ép kiểu số, `bitcast`, chuyển đổi byte theo thứ tự endian, bộ mã hóa/giải mã bit IEEE 754 |
+| [Điều khiển](#control) | `control.vr` | Gợi ý rẽ nhánh (`likely`/`unlikely`/`expect`), `trap`/`abort`/`panic`, `catch_unwind`, RNG của hệ điều hành |
+| [Nền tảng](#platform) | `platform.vr` | Truy vấn đích (`is_debug`, `target_os`/`arch`, `target_has_atomic`/`feature`), `rdtsc`/`rdtscp`, `spin_hint` |
+| [SIMD](#simd) | `simd.vr` | Phủ vector mức làn (splat), trích xuất/chèn, tráo đổi (shuffle), số học, rút gọn, mặt nạ |
+| [Tensor](#tensor) | `tensor.vr` | Tạo tensor handle mờ đục, hình dạng, đại số tuyến tính, rút gọn, tích chập, chuẩn hóa |
+| [GPU](#gpu) | `gpu.vr` | Quản lý thiết bị, cấp phát, truyền dữ liệu, luồng, sự kiện, ghi nhận đồ thị, khởi chạy nhân |
+| [Thời gian chạy](#runtime) | `runtime/*.vr` | ABI `@requires_runtime` cho thao tác bất đồng bộ, CBGR, động cơ I/O, bộ nhớ thô, syscall OS, kịch bản, đồng bộ hóa, văn bản, tầng thực thi, thời gian, TLS |
+| [Cấp thấp](#low-level) | `lowlevel/*.vr` | Các hàm nội tại phần cứng đặc thù kiến trúc ở Ring 1 (`x86_64`, `aarch64`, `kernel`, `mmio`) |
 
 Các chú thích bạn sẽ gặp:
 - `@vbc_direct_lowering` — VBC (mã byte Verum) có mã thao tác (opcode) chuyên dụng.
@@ -74,30 +79,25 @@ báo cáo chẩn đoán hàm nội tại theo từng bản dựng cho đích đ�
 
 Các trạng thái tuân theo [quy ước trạng thái](./status-convention.md), với các
 bộ kiểm thử tuân thủ nằm trong `core-tests/intrinsics/<module>/`.
-"Cả hai tầng" nghĩa là bộ kiểm thử vượt qua cả `verum test --interp` lẫn `--aot`.
 
-| Mô-đun con | Trạng thái | Tình trạng |
+| Mô-đun con | Trạng thái | Bộ kiểm thử tuân thủ & ghi chú |
 |---|---|---|
-| `arithmetic` | partial | Đối với phép cộng, phép trừ và phép nhân số nguyên, các hàm tổng quát có kiểm tra (`checked`) và bão hòa (`saturating`) sử dụng khoảng giá trị khai báo của toán hạng. Các họ phép toán khác cần được xác thực riêng. |
-| `bitwise` | complete | Các bộ kiểm thử đơn vị, thuộc tính, tích hợp và hồi quy đều đạt trên cả hai tầng. |
-| `float` | partial | Các hàm trợ giúp sơ cấp, làm tròn (`roundeven`/`rint`/`nearbyint` qua `RoundEvenF64`), cực trị (`minimum`/`maximum`) và phân loại (`is_subnormal`, `is_sign_negative`, `is_sign_positive`) đều được đăng ký và hạ bậc trên cả hai tầng, bao gồm hạ bậc AOT cho `expm1`, `log1p`, `hypot`, `cbrt` và `powi`; phép phủ định dấu phẩy động đa hình (`fneg`/`fms`) vẫn còn hạn chế trong hạ bậc AOT. |
-| `memory` | partial | Các thao tác mức giá trị và cầu nối con trỏ thô đã được bao phủ. `memcpy`, `memmove`, `memset`, `memcmp` và `secure_zero` chấp nhận địa chỉ số nguyên hoặc con trỏ, `ptr_is_aligned_to` đã khả dụng, `uninit<T>()` và `zeroed<T>()` mang siêu dữ liệu bố cục lưu trữ đã khai báo (`InitMemory`) qua quá trình khởi tạo tổng quát trên cả hai tầng, và lệnh gọi trực tiếp `@intrinsic("replace", slot, replacement)` thực thi đầy đủ các quy tắc sở hữu và nguồn gốc ghi ô có kiểm tra. |
-| `atomic` | partial | Bộ kiểm thử trình thông dịch đạt; việc xử lý bộ đôi `(observed, succeeded)` của compare-and-swap trong AOT và vùng lưu trữ nguyên tử dựa trên con trỏ thô `List` vẫn chỉ hoàn thiện một phần. |
-| `type_info` | partial | Thuộc tính kiểu bảo toàn chứng thực khai báo ở cả hai tầng thực thi. `needs_drop<T>()` đọc kế hoạch hủy đã khai báo; các chứng thực chưa đầy đủ bị từ chối. |
-| `conversion` | partial | Kết quả byte theo thứ tự endian có hạn chế về biểu diễn trong trình thông dịch và AOT; xem [hạn chế chuyển đổi byte](#byte-conversion-limitations). Việc diễn giải lại bit Float32 cũng có một hạn chế trong AOT. |
-| `control` | partial | Gợi ý rẽ nhánh, lệnh không làm gì (`nop`), hàm trợ giúp ngẫu nhiên của hệ điều hành và khôi phục tải trọng panic đều đạt trên cả hai tầng; việc mở hộp kết quả `expect<T>` tổng quát trong biểu thức số học vẫn là hạn chế đã biết. |
-| `platform` | complete | Đạt trên cả hai tầng. |
-| `tensor` | partial | Toàn bộ bề mặt chạy dưới trình thông dịch với các nhân CPU thực. Cả bộ phát mã và trình thông dịch đều dùng chung một hợp đồng dây `[dst][mode?][arg-registers]`. **Biên dịch trước (AOT):** các thao tác lõi (`new`, `fill`, `from_slice`, truy cập phần tử, `binop`, `unop`, `matmul`, `reduce`, `reshape`, `transpose`, `softmax`, `clone`) hạ bậc xuống IR gốc; các thao tác khác thất bại với một lỗi thời gian chạy tường minh nêu tên thao tác thay vì lỗi ở bước liên kết. |
-| `simd` / `gpu` | undocumented | Cả hai bề mặt đều chưa có mức độ bao phủ tuân thủ đầy đủ. `simd` vẫn bị giới hạn bởi việc hạ bậc VBC vô hướng một làn mà chưa có mã hóa vector nhiều làn; `gpu` thiếu sự căn chỉnh hình dạng toán hạng và bộ kiểm thử tuân thủ. Hãy coi cả hai là chưa khả dụng. |
-| `lowlevel/*` | partial | Các tệp kiến trúc (`x86_64`, `aarch64`, `kernel`, `mmio`) mang tính đặc quyền / `@llvm_only`. Bề mặt đa nền tảng của mô-đun gộp (`CpuCapabilities`, `detect_capabilities()`, các hằng độ rộng SIMD) đã được bao phủ; `@cfg` trên các mục `const` chọn nhánh dự phòng (ví dụ: `MAX_SIMD_WIDTH` đánh giá thành 128 trên `aarch64`). |
-| `runtime/tier,time,text,mem_raw,cbgr` | partial | Các bộ kiểm thử trình thông dịch đạt; một số đường dẫn AOT được chọn vẫn chỉ hoàn thiện một phần. |
-| `runtime/sync` | partial | Các kiểm thử trình thông dịch và kiểm tra AOT có mục tiêu dưới `--exact` bao phủ các chữ ký tầng tham chiếu và tính khả biến đã khai báo. |
-| `runtime/os` | partial | Các kiểm thử đơn vị, tích hợp và định luật thuộc tính (đồng nhất khứ hồi UTF-8, đại số tìm kiếm vị trí `seek`, vòng đời xóa) đạt dưới `--interp`. |
-| `runtime/io` | partial | Các kiểm thử đơn vị và định luật thuộc tính đại số động cơ không dùng fd đạt dưới `--interp`; các bề mặt đăng ký được kiểm nghiệm bởi bộ kiểm thử mạng. |
-| `runtime/tls` | partial | Đại số khe lưu trữ và hành vi khi khe vắng mặt đã được bao phủ: đọc một khe vắng mặt trả về con trỏ null. |
-| `runtime/scripting` | partial | Các kiểm thử trình thông dịch bao phủ phân loại kết quả, `last_error_kind` dính, biến toàn cục, nhiên liệu sandbox và chuyển đổi `List`. AOT báo loại kết quả thất bại 4 vì không có hook trình biên dịch. |
-| `runtime/async_ops` / `runtime/syscall` | undocumented | Các thao tác bất đồng bộ được kiểm nghiệm bởi `core-tests/async/intrinsics/`; lời gọi hệ thống thô là các ràng buộc cấp thấp phụ thuộc nền tảng. |
-| `mod` mô-đun gộp | partial | Danh sách tái xuất khẩu tường minh đạt ổn định. Tái xuất khẩu bằng ký tự đại diện qua `mount` dấu ngoặc nhọn của mô-đun gộp có thể phân giải không tất định giữa các lần chạy; hãy ưu tiên danh sách tái xuất khẩu tường minh. |
+| `arithmetic` | `partial` | [`core-tests/intrinsics/arithmetic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/arithmetic) — các phép toán số nguyên có kiểm tra và bão hòa tổng quát tuân thủ độ rộng toán hạng đã khai báo; các họ phép toán khác cần được xác thực riêng. |
+| `bitwise` | `partial` | [`core-tests/intrinsics/bitwise`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/bitwise) — các phép dịch, xoay, đếm bit và hoán đổi cốt lõi đã được bao phủ; các hồi quy tập con vẫn đang được theo dõi. |
+| `float` | `partial` | [`core-tests/intrinsics/float`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/float) — các hàm trợ giúp sơ cấp, làm tròn (`roundeven`/`rint`/`nearbyint` qua `RoundEvenF64`), cực trị (`minimum`/`maximum`) và phân loại được bao phủ trên cả hai tầng; phép phủ định dấu phẩy động đa hình (`fneg`/`fms`) vẫn còn hạn chế trong hạ bậc AOT. |
+| `memory` | `partial` | [`core-tests/intrinsics/memory`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/memory) — các thao tác mức giá trị và cầu nối con trỏ thô; `uninit<T>()` và `zeroed<T>()` bảo toàn siêu dữ liệu bố cục lưu trữ đã khai báo (`InitMemory`) qua quá trình khởi tạo tổng quát trên cả hai tầng. |
+| `atomic` | `partial` | [`core-tests/intrinsics/atomic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/atomic) — bộ kiểm thử trình thông dịch kiểm nghiệm load/store/RMW/CAS/hàng rào; việc xử lý bộ đôi `(observed, succeeded)` của compare-and-swap trong AOT và vùng lưu trữ nguyên tử dựa trên con trỏ thô `List` vẫn chỉ hoàn thiện một phần. |
+| `type_info` | `partial` | [`core-tests/intrinsics/type_info`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/type_info) — thuộc tính kiểu bảo toàn chứng thực khai báo ở cả hai tầng; `needs_drop<T>()` đọc kế hoạch hủy đã khai báo và từ chối các chứng thực chưa đầy đủ. |
+| `conversion` | `partial` | [`core-tests/intrinsics/conversion`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/conversion) — xem [hạn chế chuyển đổi byte](#byte-conversion-limitations); việc diễn giải lại bit Float32 cũng có một hạn chế trong AOT. |
+| `control` | `unverified` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) — gợi ý rẽ nhánh, lệnh không làm gì, hàm trợ giúp ngẫu nhiên của hệ điều hành và khôi phục tải trọng panic; việc mở hộp `expect<T>` tổng quát trong biểu thức số học vẫn còn hạn chế. |
+| `platform` | `unverified` | [`core-tests/intrinsics/platform`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/platform) — siêu dữ liệu đích, năng lực nguyên tử, truy vấn tính năng CPU, `rdtsc`/`rdtscp`, `spin_hint`. |
+| `tensor` | `unverified` | [`core-tests/intrinsics/tensor`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/tensor) — trình thông dịch chạy đầy đủ nhân CPU; AOT hạ bậc nhóm lõi và bẫy tường minh ở các thao tác chưa hỗ trợ. |
+| `simd` / `gpu` | `unverified` | [`core-tests/intrinsics/simd`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/simd) · [`core-tests/intrinsics/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/gpu) — `simd` hiện hạ bậc về dự phòng vô hướng một làn; `gpu` thiếu tuân thủ phần phụ trợ hoàn chỉnh. |
+| `lowlevel/*` | `unverified` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) — `x86_64`, `aarch64` và `kernel` mang tính đặc quyền/`@llvm_only`; `lowlevel.mmio` hoạt động trên cả hai tầng. |
+| `runtime/tier,time,text,mem_raw,cbgr,sync,tls,io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — các bộ kiểm thử cầu nối thời gian chạy bao phủ truy vấn tầng thực thi, đồng hồ, bộ mã hóa văn bản, bộ nhớ thô, CBGR, futex/spinlock, khe TLS, động cơ I/O và syscall OS. |
+| `runtime/scripting` | `partial` | [`core-tests/intrinsics/runtime/scripting`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/scripting) — trình thông dịch bao phủ phân loại kết quả, `last_error_kind`, biến toàn cục, nhiên liệu sandbox và chuyển đổi `List`; AOT không có hook trình biên dịch báo mã lỗi `4`. |
+| `runtime/async_ops` / `runtime/syscall` | `unverified` | [`core-tests/intrinsics/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/async_ops) · [`core-tests/intrinsics/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/syscall) — các khai báo ABI thô; nên ưu tiên các lớp bọc có kiểu trong `core.async` và `core.sys`. |
+| `mod` mô-đun gộp | `unverified` | [`core-tests/intrinsics/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/mod) · [`core-tests/intrinsics/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/mod) — ưu tiên danh sách tái xuất khẩu tường minh hơn `mount` dấu ngoặc nhọn dùng ký tự đại diện. |
 
 Các hạn chế mở mang tính xuyên suốt: giải tham chiếu con trỏ thô dưới kiểm tra
 Tầng 0, phân giải không tất định của `mount` dấu ngoặc nhọn bằng ký tự đại diện
@@ -262,15 +262,15 @@ một từ toàn số 0 trả về `32`, chứ không phải `64`.
 giữ nguyên) — đồng nhất thức `byte_swap_bits = bswap ∘ bitreverse`. `ashr` mở
 rộng dấu; `lshr` điền số 0; `shr` đơn thuần là dịch phải số học.
 
-### Trạng thái tuân thủ — xử lý bit (hoàn tất) {#conformance-status-bitwise-complete}
+### Trạng thái tuân thủ — xử lý bit (một phần) {#conformance-status-bitwise-complete}
 
 Bộ kiểm thử: `core-tests/intrinsics/bitwise/`. Cả `verum test --interp` và
-`verum test --aot` đều đạt trên các bộ kiểm thử đơn vị, thuộc tính, tích hợp
-và hồi quy. Mọi hàm công khai đều được kiểm nghiệm, bao gồm các định luật đại
-số Boolean (giao hoán, kết hợp, De Morgan, phân phối, lũy đẳng), các bất biến
-thao tác bit (tự nghịch đảo, bảo toàn `popcnt`, nghịch đảo phép xoay),
+`verum test --aot` đều kiểm nghiệm bề mặt xử lý bit công khai, bao gồm các định
+luật đại số Boolean (giao hoán, kết hợp, De Morgan, phân phối, lũy đẳng), các
+bất biến thao tác bit (tự nghịch đảo, bảo toàn `popcnt`, nghịch đảo phép xoay),
 `clz_u32`/`ctz_u32` chính xác theo độ rộng, dịch phải logic và số học
-(`lshr`/`ashr`), và `byte_swap_bits`.
+(`lshr`/`ashr`), và `byte_swap_bits`. Các hồi quy chọn lọc vẫn đang được theo
+dõi trong bảng kiểm kê tuân thủ.
 
 Ở chế độ dựng AOT thông thường, cog thư viện chuẩn `core` được cung cấp từ
 kho lưu trữ biên dịch sẵn nhúng sẵn để trình sinh mã gốc chỉ biên dịch các hàm
@@ -391,13 +391,15 @@ Xem [triển khai điều phối hàm nội tại](https://github.com/verum-lang
 ### Các nguyên thủy VBC trực tiếp theo độ rộng {#vbc-direct-width-specific-primitives}
 
 ```verum
-atomic_load_u8/u16/u32/u64/i32/ptr(ptr, order)
-atomic_store_u8/u16/u32/u64/i32/ptr(ptr, value, order)
-atomic_cas_u32/u64/i32/ptr(ptr, old, new, s, f) -> Result<T, T>
-atomic_fetch_add_u32/u64/u16(ptr, delta, order) -> T
-atomic_fetch_sub_u32/u64
-atomic_fetch_and_u32/u64/u16         atomic_fetch_or_u64      atomic_fetch_xor_u64
-atomic_exchange_u32/u64/i32(ptr, new, order) -> T
+atomic_load_u8/u16/u32/u64/i32/i64/ptr(ptr, order: UInt8) -> T
+atomic_store_u8/u16/u32/u64/i32/i64/ptr(ptr, value, order: UInt8)
+atomic_cas_u8/u16/u32/u64/i32/i64/ptr(ptr, expected, desired, success_order: UInt8, failure_order: UInt8) -> (T, Bool)
+atomic_fetch_add_u8/u16/u32/u64/i64(ptr, delta, order: UInt8) -> T
+atomic_fetch_sub_u8/u16/u32/u64/i64(ptr, delta, order: UInt8) -> T
+atomic_fetch_and_u8/u16/u32/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_fetch_or_u8/u16/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_fetch_xor_u8/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_exchange_u8/u16/u32/u64/i32/i64(ptr, new, order: UInt8) -> T
 ```
 
 ### Kích thước Int (theo độ rộng con trỏ nền tảng) {#int-sized-platform-pointer-width}
@@ -407,12 +409,12 @@ atomic_load_int / atomic_store_int
 atomic_cmpxchg_int / atomic_fetch_add_int
 ```
 
-`atomic_cas_*` trả về một cặp `(observed_value, succeeded)`: khi thành công
-`observed == expected` và giá trị mới được ghi vào; khi thất bại `observed` là
-giá trị hiện tại và ô nhớ không bị chạm tới. Các hằng số `ORDERING_*` là bậc
-thang độ mạnh kiểu `UInt8` (`Relaxed`=0 … `SeqCst`=4) mà các hàm nội tại định
-kiểu theo độ rộng tiêu thụ; ADT `MemoryOrder` là bề mặt có kiểu phủ lên trên
-chúng.
+Mọi hàm nội tại `atomic_cas_*` đều trả về `(T, Bool)` — `(observed_value, succeeded)`:
+khi thành công `observed == expected` và `desired` được ghi vào (`succeeded == true`);
+khi thất bại `observed` là giá trị hiện tại của ô nhớ và ô nhớ không bị chạm tới
+(`succeeded == false`). Các hằng số `ORDERING_*` là bậc thang độ mạnh kiểu `UInt8`
+(`Relaxed` = `0` … `SeqCst` = `4`) được các hàm nội tại theo độ rộng tiêu thụ;
+ADT `MemoryOrder` là bề mặt có kiểu phủ lên trên chúng.
 
 ### Trạng thái tuân thủ — nguyên tử (một phần) {#conformance-status-atomic-partial}
 
@@ -1170,17 +1172,16 @@ một số lượng bộ xử lý giả.
 
 Các thao tác bộ nhớ theo địa chỉ thô (con trỏ `Int`) — lớp chi tiết mức byte
 nằm dưới các con trỏ có kiểu của `core/intrinsics/memory.vr`. Địa chỉ là các số
-nguyên thuần túy (lấy từ `cbgr_allocate` hoặc FFI); mọi độ dời đều tính theo
-BYTE.
+nguyên thuần túy (lấy từ `cbgr_allocate` hoặc FFI); mọi độ dời đều tính theo byte.
 
 ```verum
-memcpy(dst: Int, src: Int, n: Int) -> Int      // không chồng lấn
-memmove(dst: Int, src: Int, n: Int) -> Int     // an toàn khi chồng lấn
-memset(dst: Int, value: Int, n: Int) -> Int    // điền value % 256
-memzero(dst: Int, n: Int) -> Int
-memcmp(a: Int, b: Int, n: Int) -> Int          // 0 / <0 / >0
+memcpy_addr(dst: Int, src: Int, n: Int) -> Int      // không chồng lấn (@intrinsic("memcpy"))
+memmove_addr(dst: Int, src: Int, n: Int) -> Int     // an toàn khi chồng lấn (@intrinsic("memmove"))
+memset_addr(dst: Int, value: Int, n: Int) -> Int    // điền value % 256 (@intrinsic("memset"))
+memzero(dst: Int, n: Int) -> Int                    // lớp bọc trên memset_addr(dst, 0, n)
+memcmp_addr(a: Int, b: Int, n: Int) -> Int          // 0 / <0 / >0 (@intrinsic("memcmp"))
 
-strlen(s: Int) -> Int                          // tới ký tự NUL đầu tiên
+strlen(s: Int) -> Int                               // tới ký tự NUL đầu tiên
 strcmp(a: Int, b: Int) -> Int
 
 load_byte(addr: Int) -> Int      store_byte(addr: Int, value: Int) -> Int
@@ -1188,10 +1189,78 @@ load_i32(addr: Int) -> Int       store_i32(addr: Int, value: Int) -> Int
 load_i64(addr: Int) -> Int       store_i64(addr: Int, value: Int) -> Int
 ```
 
-Tuân thủ: `core-tests/intrinsics/runtime/mem_raw/` (các định luật chồng lấn
-theo cả hai chiều, `strlen` tại NUL đầu tiên, đánh địa chỉ chi tiết theo byte,
-kiểm tra chéo thứ tự byte của nền tảng), được chạy trên các khối
-`cbgr_allocate` sống ở cả hai tầng.
+Hậu tố `_addr` trên `memcpy_addr`, `memmove_addr`, `memset_addr` và
+`memcmp_addr` phân biệt các hàm nhận địa chỉ `Int` này với các khai báo
+`memcpy`, `memmove`, `memset` và `memcmp` nhận con trỏ có kiểu trong
+`core.intrinsics.memory`.
+
+### Lời gọi hệ thống OS (`runtime/os.vr`) {#os-syscalls-runtime-os-vr}
+
+Các hàm nội tại ranh giới nhân tập trung làm nền cho `core.sys`, `core.io`,
+`core.net` và `core.base.panic`. Các khai báo giữ nguyên quy ước đặt tên
+`__*_raw`; Tầng 0 điều phối qua các trình xử lý thời gian chạy VBC trong khi
+Tầng 1 phát ra LLVM IR theo bộ ba đích (`syscall`/`svc #0` trên Linux,
+`libSystem` trên macOS, `kernel32`/`ntdll` trên Windows).
+
+| Nhóm | Các hàm |
+|---|---|
+| **File I/O** | `__file_open_raw(path, flags, mode)`, `__file_close_raw(fd)`, `__file_read_raw(fd, buf, len)`, `__file_write_raw(fd, buf, len)`, `__file_seek_raw(fd, offset, whence)`, `__file_size_raw(fd)`, `__file_delete_raw(path)`, `__mkdir_raw(path, mode)`, `__file_read_to_string_raw(path)`, `__file_write_string_raw(path, content)`, `__file_write_text_raw(fd, content)` |
+| **TCP / UDP** | `__tcp_connect_raw`, `__tcp_listen_raw`, `__tcp_listen_v2_raw(host, port, backlog, flags)` (`TCP_LISTEN_FLAG_REUSEPORT = 1`), `__tcp_local_port_raw`, `__tcp_accept_raw`, `__tcp_send_raw`, `__tcp_recv_raw`, `__tcp_close_raw`, `__udp_bind_raw`, `__udp_send_raw`, `__udp_recv_raw`, `__udp_close_raw` |
+| **I/O hết hạn của bộ phản ứng** | `__io_wait_readable_raw(fd, timeout_ms)`, `__io_wait_writable_raw(fd, timeout_ms)`, `__tcp_accept_timeout_raw`, `__tcp_send_timeout_raw`, `__tcp_recv_timeout_raw`, `__tcp_connect_timeout_raw`, `__udp_recv_timeout_raw` (trạng thái: `>0` có tiến triển, `0` rỗng/không có, `-1` EOF, `-2` hết hạn, `-3` lỗi bộ phản ứng, `-4` lỗi I/O) |
+| **Thời gian & cấp phát thô** | `__time_monotonic_nanos_raw`, `__time_sleep_nanos_raw`, `__time_now_ms_raw`, `__alloc_raw(size, align)`, `__alloc_zeroed_raw(size, align)`, `__dealloc_raw(ptr, size, align)` |
+| **Tiến trình & môi trường** | `__process_spawn_raw(program, args, capture_stdout, capture_stderr)`, `__process_wait_raw(pid)`, `__fd_read_all_raw(fd)`, `__fd_close_raw(fd)`, `__ptr_read_i64(ptr, index)`, `__ptr_free(ptr)`, `__args_count_raw()`, `__arg_bytes_raw(index) -> &[Byte]`, `__environment_bytes_raw() -> List<Byte>` |
+| **Ngữ cảnh, defer & đồng bộ** | `__ctx_get_raw`, `__ctx_provide_raw`, `__ctx_end_raw`, `__defer_push_raw`, `__defer_pop_raw`, `__defer_run_to_raw`, `__defer_depth_raw`, `__mutex_{new,lock,unlock,trylock}_raw`, `__cond_{new,wait,timedwait,signal,broadcast}_raw`, `__gen_close_raw` |
+| **Stderr & thoát** | `write_stderr(s: &Text)` (`@intrinsic("verum.io.write_stderr")`), `exit_process(code: Int) -> !` (`@intrinsic("verum.process.exit")`) |
+
+### Động cơ I/O và socket (`runtime/io.vr`) {#i-o-engine-and-sockets-runtime-io-vr}
+
+Các hàm nội tại bộ ghép kênh sẵn sàng cấp thấp và tùy chọn socket làm nền cho
+`core.io.engine` (`epoll` trên Linux, `kqueue` trên macOS, IOCP + WinSock trên
+Windows):
+
+```verum
+// Bộ ghép kênh sẵn sàng
+__io_engine_new_raw(capacity: Int) -> Int
+__io_engine_destroy_raw(engine: Int) -> Int
+__io_submit_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_poll_raw(engine: Int, max: Int, timeout_ns: Int) -> Int
+__io_remove_raw(engine: Int, fd: Int) -> Int
+__io_modify_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_is_ready_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_take_ready_raw(engine: Int, fd: Int, events: Int) -> Int
+
+// Tùy chọn socket
+__socket_set_nonblocking_raw(fd: Int) -> Int
+__socket_set_blocking_raw(fd: Int) -> Int
+__socket_set_reuseaddr_raw(fd: Int) -> Int
+__socket_set_nodelay_raw(fd: Int) -> Int
+__socket_set_keepalive_raw(fd: Int) -> Int
+__socket_get_error_raw(fd: Int) -> Int
+
+// Socket I/O bất đồng bộ qua động cơ
+__async_accept_raw(engine: Int, listen_fd: Int, timeout_ns: Int) -> Int
+__async_read_raw(engine: Int, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int
+__async_write_raw(engine: Int, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int
+```
+
+### Kịch bản nhúng (`runtime/scripting.vr`) {#embedded-scripting-runtime-scripting-vr}
+
+Các ràng buộc trình thông dịch VBC từ máy chủ sang kịch bản bên dưới API tiện
+dụng [`core.script`](/vi/docs/stdlib/script). Mã ứng dụng nên ưu tiên
+`core.script`; chỉ sử dụng các hàm nội tại này khi xây dựng ràng buộc máy chủ
+tùy chỉnh. Việc biên dịch mã nguồn đòi hỏi phải có hook trình biên dịch được cài
+đặt (khả dụng trong CLI và REPL); các tệp nhị phân AOT đã cắt bỏ không có hook
+trình biên dịch sẽ báo mã lỗi `4` (`compiler-unavailable`).
+
+| Nhóm | Kiểu / Hàm |
+|---|---|
+| **Handle mờ đục** | `RawScriptEngine` (`(Int)`), `RawScriptOutcome` (`(*const Byte)`), `RawScriptSession` (`(*const Byte)`), `RawScriptWorld` (`(*const Byte)`) |
+| **Động cơ & sandbox** | `script_engine_new()`, `script_engine_new_sandboxed(memory_limit: USize, instruction_limit: UInt64, time_limit_ms: UInt64)`, `script_engine_free(engine)` |
+| **Đánh giá & phiên liên kết** | `script_engine_eval(engine, source)`, `script_engine_call(engine, source, fn_name)`, `script_engine_call_args<T>(engine, source, fn_name, args)`, `script_engine_link2(engine, a, b)`, `script_engine_link(engine, sources)`, `script_session_call(session, fn_name)`, `script_session_free(session)`, `script_engine_stdout`, `script_engine_last_error`, `script_engine_last_error_kind` (`0` không có, `1` biên dịch, `2` thời gian chạy, `3` không tìm thấy điểm vào, `4` không có trình biên dịch, `5` nội bộ) |
+| **Kiểm tra kết quả** | `script_outcome_is_ok`, `script_outcome_kind` (`0` Nil, `1` Bool, `2` Int, `3` Float, `4` Text, `5` List, `6` Map, `7` mờ đục), `script_outcome_as_{int,float,bool,text}`, `script_outcome_error`, `script_outcome_stdout`, `script_outcome_free` |
+| **Chuyển đổi tập hợp** | `script_outcome_list_{len,elem_kind,elem_int,elem_float,elem_bool,elem_text,elem_sub}`, `script_outcome_map_{len,key_kind,value_kind,key_*,value_*,key_sub,value_sub}` |
+| **Biến toàn cục & gọi lại** | Phía máy chủ: `script_engine_set_global_{int,text,bool,float,value}`, `script_engine_register(engine, name, f: fn(Int) -> Int)`. Phía kịch bản: `script_global_{kind,int,text,bool,float,list,map}`, `script_host_call_int(name, arg)` |
+| **Thế giới dùng chung** | `script_world_new()`, `script_world_eval(world, source)`, `script_world_free(world)`, `script_set_{int,text,bool,float,list,map}` |
 
 ### Đồng bộ hóa (`runtime/sync.vr`) {#sync-runtime-sync-vr}
 
@@ -1265,10 +1334,14 @@ riêng được định nghĩa trong `core.runtime.env`.
 
 ---
 
-## Cấp thấp (`@llvm_only`) {#low-level}
+## Cấp thấp (Ring 1, `@llvm_only`) {#low-level}
 
-Các hàm nội tại phần cứng trực tiếp. **Không** khả dụng trong trình thông dịch
-VBC.
+`core.intrinsics.lowlevel` nằm ở **Ring 1 (`platform`)** thay vì Ring 0 vì việc
+phát hiện phần cứng tương tác với `core.sys` (ví dụ, `lowlevel.aarch64` kiểm tra
+`core.sys.linux.auxv`). Các hàm nội tại đặc thù kiến trúc trong `x86_64`,
+`aarch64` và `kernel` mang chú thích `@llvm_only` và không khả dụng trong trình
+thông dịch VBC; các nguyên thủy thanh ghi volatile trong `lowlevel.mmio` được
+hỗ trợ trên cả hai tầng.
 
 ### `lowlevel/mod.vr` {#lowlevel-mod-vr}
 
@@ -1281,11 +1354,55 @@ type CpuCapabilities is {
 };
 ```
 
-| | |
-|---|---|
-| `detect_capabilities() -> CpuCapabilities` |  |
-| `const MAX_SIMD_WIDTH: Int` |  |
-| `const PREFERRED_SIMD_WIDTH: Int` |  |
+| Mục | Chữ ký / Kiểu | Mô tả |
+|---|---|---|
+| `detect_capabilities` | `fn detect_capabilities() -> CpuCapabilities` | Ảnh chụp nhanh năng lực CPU đích khả chuyển. |
+| `MAX_SIMD_WIDTH` | `const MAX_SIMD_WIDTH: Int` | Độ rộng thanh ghi SIMD tối đa của đích tính bằng bit. |
+| `PREFERRED_SIMD_WIDTH` | `const PREFERRED_SIMD_WIDTH: Int` | Độ rộng thanh ghi SIMD ưu tiên của đích tính bằng bit. |
+
+### `lowlevel/mmio.vr` {#lowlevel-mmio-vr}
+
+Các thao tác truy cập thanh ghi I/O ánh xạ bộ nhớ (MMIO) volatile và hàng rào
+bộ nhớ, được dùng chung giữa các trình điều khiển kim loại trần (`core.sys.mmio`)
+và đồng bộ hóa cấp thấp. Cả trình thông dịch và AOT gốc đều phát ra các truy cập
+volatile đúng độ rộng của thanh ghi (con trỏ phải trỏ tới vùng lưu trữ sống,
+được căn chỉnh tự nhiên).
+
+```verum
+// Nạp và lưu thanh ghi volatile
+@intrinsic("volatile_load")
+public fn volatile_load<T: Copy>(ptr: *volatile T) -> T;
+
+@intrinsic("volatile_store")
+public fn volatile_store<T: Copy>(ptr: *volatile mut T, value: T);
+
+@intrinsic("volatile_load_acquire")
+public fn volatile_load_acquire<T: Copy>(ptr: *volatile T) -> T;
+
+@intrinsic("volatile_store_release")
+public fn volatile_store_release<T: Copy>(ptr: *volatile mut T, value: T);
+
+// Hàng rào bộ nhớ (BarrierKind được tái xuất bởi core.sys.mmio)
+public type BarrierKind is
+    | Compiler    // Chỉ ngăn trình biên dịch sắp xếp lại lệnh
+    | Acquire     // Hàng rào nạp (load barrier)
+    | Release     // Hàng rào lưu (store barrier)
+    | AcqRel      // Acquire + release
+    | SeqCst;     // Tính nhất quán tuần tự đầy đủ
+
+public fn barrier(kind: BarrierKind);
+
+@intrinsic("dsb")
+public fn dsb();   // Hàng rào đồng bộ hóa dữ liệu
+
+@intrinsic("isb")
+public fn isb();   // Hàng rào đồng bộ hóa lệnh
+```
+
+Trên các đích có hệ điều hành (trình thông dịch và AOT), `barrier(kind)` hiện là
+một lớp bọc không làm gì trong khi `volatile_load_acquire` / `volatile_store_release`
+và các hàm nội tại nguyên tử mang ngữ nghĩa thứ tự tường minh; các bản dựng
+nhân hệ điều hành và nhúng ghép cặp `volatile_*` với `dsb()` và `isb()`.
 
 
 ### `lowlevel/x86_64.vr` (chỉ x86_64) {#lowlevel-x8664-vr-x8664-only}

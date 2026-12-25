@@ -2,13 +2,16 @@
 title: "core.database.postgres — 순수 Verum PostgreSQL 드라이버"
 description: "libpq나 FFI 심(shim) 없이 구현한 순수 Verum 기반 PostgreSQL v3 와이어 프로토콜입니다. 아핀 트랜잭션, 쿼리 취소, LISTEN/NOTIFY, COPY 스트리밍, SCRAM-SHA-256 인증, 프리페어드 스테이트먼트 캐시를 갖춘 확장 프로토콜을 지원합니다."
 status: partial
+status_detail: "Ring 5 (domain). SCRAM-SHA-256은 core-tests/database/postgres/auth/scram에서 회귀 테스트로 다루어집니다. 와이어, 풀, 복제 및 마이그레이션 스위트는 적합성 인벤토리에서 미검증 상태이며, 평문 인터프리터 쿼리/인증 흐름은 별도로 검증되었습니다."
 locale: "ko"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "af167eee0b6ad1c3"
+canonicalSha256: "c127e068e7340115"
 slug: "/ko/docs/stdlib/database-postgres"
 ---
 
 # `core.database.postgres` — 순수 Verum PostgreSQL 드라이버 {#core-database-postgres-pure-verum-postgresql-driver}
+
+**Ring 5 (`domain`) — 순수 Verum PostgreSQL v3 와이어 프로토콜 드라이버**
 
 `core.database.postgres`(코드명 **spindle (postgres backend)**)는
 PostgreSQL v3 와이어 프로토콜의 순수 Verum 구현입니다.
@@ -296,8 +299,8 @@ Execute / Sync를 다룹니다. `core.database.postgres.pg_stmt_cache`의 연결
 
 ## 바이너리 타입 코덱 {#binary-type-codecs}
 
-`core.database.postgres.codec`은 배열 및 복합 타입을 포함한 모든 PostgreSQL 기본 내장
-스칼라 타입의 와이어 수준 바이너리 코덱을 제공합니다. 이 코덱은 인코드 경로와 디코드 경로를
+`core.database.postgres.wire.codec`은 PostgreSQL 기본 내장 스칼라, 배열,
+범위(range) 및 복합 타입의 와이어 수준 바이너리 코덱을 제공합니다. 이 코덱은 인코드 경로와 디코드 경로를
 분리하여, 매개변수 바인딩(Verum 값 → PG 바이트)과 행 디코딩(PG 바이트 → Verum 값)이
 타입별로 독립적으로 발전할 수 있도록 합니다.
 
@@ -410,41 +413,46 @@ SQLSTATE 클래스 `08`은 `DbError.ConnectionFailed`를, 클래스 `28`은
 디코더는 원본 행의 1컬럼 뷰와 제공된 설명을 받습니다. 인덱스가 0보다 작거나
 마지막 컬럼을 벗어나면 코드가 `TYPED_ROW_DECODE`인 `DbError.Adapter`를 반환합니다.
 
-## 타입이 지정된 행 파사드 — `core.database.postgres.row.Row` {#typed-row-façade-core-database-postgres-row-row}
+## 타입이 지정된 행 파사드 — `PgRow` (`core.database.postgres.Row`로 재내보내기) {#typed-row-façade-pgrow-re-exported-as-core-database-postgres-row}
 
-`Row`는 `PgConnection.simple_query` / `execute_prepared_typed`가 반환하는 와이어 수준의
-`(RowDescription, List<WireValue>)` 쌍 위에 구축된 컬럼 이름 기반 키 뷰입니다.
-여덟 개의 타입 지정 게터가 OID별 가드, NULL 규율, 그리고 모든 경로에서의
-TEXT + BINARY 와이어 포맷 지원과 함께 등록된 Postgres 스칼라/배열 패밀리를 다룹니다.
+`PgRow`(`core.database.postgres.row`에 정의되고 우산 모듈에서 `core.database.postgres.Row`로 재내보냄)는 `PgConnection.simple_query`와 `execute_prepared_typed`가 반환하는 와이어 수준의 `(RowDescription, List<WireValue>)` 쌍 위에 구축된 컬럼 이름 기반 키 뷰입니다. 11개의 타입 지정 게터가 OID별 가드, 엄격한 NULL 규율, 그리고 모든 경로에서의 TEXT + BINARY 와이어 포맷 지원과 함께 등록된 PostgreSQL 스칼라 및 텍스트 배열 패밀리를 다룹니다.
 
 ```verum
-mount core.database.postgres.row.PgRow;
+mount core.database.postgres.{Row};
+// 동등한 정의 경로: mount core.database.postgres.row.PgRow;
 
 let guard = pool.acquire().await?;
 let row_result = guard.query_one(
-    &"SELECT id, name, active, created_at FROM users WHERE id = $1".into(),
+    &"SELECT id, name, active, verified, payload, created_at FROM users WHERE id = $1",
     [Maybe.Some(TvInt4(42))],
 ).await;
 guard.release().await;
-let row: PgRow = row_result?;
+let row: Row = row_result?;
 
-let id:         Int          = row.get_int("id")?;
-let name:       Text         = row.get_text("name")?;
-let active:     Bool         = row.get_bool("active")?;
-let nickname:   Maybe<Text>  = row.get_text_opt("nickname")?;  // nullable column
-let created_at: Rfc3339Time  = row.get_timestamp("created_at")?;
+let id:         Int               = row.get_int("id")?;
+let name:       Text              = row.get_text("name")?;
+let active:     Bool              = row.get_bool("active")?;
+let verified:   Maybe<Bool>       = row.get_bool_opt("verified")?;    // nullable BOOL
+let nickname:   Maybe<Text>       = row.get_text_opt("nickname")?;    // nullable TEXT
+let payload:    Maybe<List<Byte>> = row.get_bytes_opt("payload")?;    // nullable BYTEA
+let created_at: Rfc3339Time       = row.get_timestamp("created_at")?;
 ```
 
-게터 지원 범위:
+11개의 모든 타입 지정 게터:
 
-| 메서드 | OID 패밀리 | 와이어 포맷 | NULL 처리 |
-|---|---|---|---|
-| `get_text` / `get_text_opt` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY 합류) | `_opt`는 `Result.Ok(Maybe.None)` 반환 |
-| `get_bool` | `BOOL` | `t`/`f` (TEXT) 또는 `0x00`/`0x01` (BINARY) | 오류 |
-| `get_int` / `get_int_opt` | `INT2`, `INT4`, `INT8` | `parse_int` (TEXT) 또는 부호 확장 빅 엔디언 (BINARY) | `_opt`는 `Result.Ok(Maybe.None)` 반환 |
-| `get_bytes` | `BYTEA` | `bytea_output=hex` 기준 `\x<hex>` (TEXT) 또는 원시 바이트 (BINARY) | 오류 |
-| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`, `TIMESTAMPTZ` | Postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt`는 `Result.Ok(Maybe.None)` 반환 |
-| `get_text_array` | `_text` (1009), `_varchar` (1015), `_bpchar` (1014) | `{a,b,"c"}` 리터럴 (TEXT) 또는 1차원 배열 (BINARY). 빈 바이너리 배열은 차원이 0일 수 있음. | SQL NULL 요소는 `""`를 생성. 따옴표로 묶인 `"NULL"` 요소는 텍스트를 유지. |
+| 메서드 | 반환 타입 | OID 패밀리 | 와이어 포맷 | NULL 처리 |
+|---|---|---|---|---|
+| `get_text` | `Result<Text, DbError>` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY 합류) | `DbError.DecodeFailed` |
+| `get_text_opt` | `Result<Maybe<Text>, DbError>` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY 합류) | `Result.Ok(Maybe.None)` |
+| `get_bool` | `Result<Bool, DbError>` | `BOOL` | `t`/`f` (TEXT) 또는 `0x00`/`0x01` (BINARY) | `DbError.DecodeFailed` |
+| `get_bool_opt` | `Result<Maybe<Bool>, DbError>` | `BOOL` | `t`/`f` (TEXT) 또는 `0x00`/`0x01` (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_int` | `Result<Int, DbError>` | `INT2`, `INT4`, `INT8` | 10진수 텍스트 (TEXT) 또는 부호 확장 빅 엔디언 (BINARY) | `DbError.DecodeFailed` |
+| `get_int_opt` | `Result<Maybe<Int>, DbError>` | `INT2`, `INT4`, `INT8` | 10진수 텍스트 (TEXT) 또는 부호 확장 빅 엔디언 (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_bytes` | `Result<List<Byte>, DbError>` | `BYTEA` | `bytea_output=hex` 기준 `\x<hex>` (TEXT) 또는 원시 바이트 (BINARY) | `DbError.DecodeFailed` |
+| `get_bytes_opt` | `Result<Maybe<List<Byte>>, DbError>` | `BYTEA` | `bytea_output=hex` 기준 `\x<hex>` (TEXT) 또는 원시 바이트 (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_timestamp` | `Result<Rfc3339Time, DbError>` | `TIMESTAMP`, `TIMESTAMPTZ` | 정규화된 PostgreSQL 텍스트 또는 PG 에포크 기준 int64 µs (BINARY) | `DbError.DecodeFailed` |
+| `get_timestamp_opt` | `Result<Maybe<Rfc3339Time>, DbError>` | `TIMESTAMP`, `TIMESTAMPTZ` | 정규화된 PostgreSQL 텍스트 또는 PG 에포크 기준 int64 µs (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_text_array` | `Result<List<Text>, DbError>` | `_text` (1009), `_varchar` (1015), `_bpchar` (1014) | `{a,b,"c"}` 리터럴 (TEXT) 또는 1차원 바이너리 배열(빈 배열은 차원이 0일 수 있음) | 컬럼 NULL 시 `DbError.DecodeFailed`; NULL 요소는 `""`로 축약되며 따옴표로 묶인 `"NULL"`은 텍스트 유지 |
 
 또한 내부 검사(introspection) 메서드로 `column_count()`, `column_index(name) -> Maybe<Int>`,
 `is_null(name) -> Bool`, 어댑터 연결용 `PgRow.new(description, values)`를 제공합니다.

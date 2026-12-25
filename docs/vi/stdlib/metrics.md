@@ -1,45 +1,23 @@
 ---
 title: "core.metrics — Đo lường tương thích Prometheus và OTel"
-description: "Các thành phần cơ bản Counter / UpDownCounter / Gauge / Histogram không khóa (lock-free), registry giới hạn lực lượng nhãn, bộ mã hóa định dạng văn bản Prometheus (0.0.4), giao thức exporter có thể cắm ghép, và bộ đo EWMA kiểu Dropwizard."
+description: "Các nguyên thủy Counter, UpDownCounter, Gauge và Histogram không khóa, ảnh chụp Registry giới hạn lực lượng nhãn, AtomicF64, mã hóa định dạng văn bản Prometheus (0.0.4), giao thức MetricsExporter có thể cắm ghép và bộ ước lượng tốc độ EWMA kiểu Dropwizard."
 status: regression-only
+status_detail: "Các kiểm thử tuân thủ dưới trình thông dịch vượt qua đối với core.metrics.ewma (stable), bao phủ core.metrics.label (regression-only) và bao phủ một phần core.metrics.histogram cùng core.metrics.value; registry, exporter, instrument và mã hóa văn bản Prometheus vẫn ở trạng thái chưa xác minh."
 locale: "vi"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "4e6fbc4e795daab6"
+canonicalSha256: "410feb1d46b4cfcc"
 slug: "/vi/docs/stdlib/metrics"
 ---
 
 # `core.metrics` — registry chỉ số đo lường {#core-metrics-metrics-registry}
 
-Registry nhóm các counter, gauge và histogram theo tên chỉ số và các giá trị nhãn. Bộ mã hóa Prometheus ghi các quan sát của chúng vào bộ đệm văn bản. Các công cụ đo vô hướng sử dụng thao tác nguyên tử (atomic). Các quan sát histogram cập nhật từng nhóm tích lũy (cumulative bucket) khớp điều kiện, tổng giá trị và tổng số lần đếm.
+**Tầng:** Ring 3 (`runtime`) · **Mount:** `mount core.metrics.*;` (và `mount core.metrics.ewma.*;` / `mount core.metrics.value.AtomicF64;` cho các nguyên thủy chuyên biệt)
 
-## Bố cục mô-đun {#module-layout}
+`core.metrics` cung cấp công cụ đo lường tổng hợp không khóa, tương thích OpenTelemetry và hỗ trợ gốc Prometheus. Một `Registry` nhóm các công cụ đo vô hướng (`Counter`, `UpDownCounter`, `Gauge`) và các phân phối tích lũy `Histogram` thành các họ có tên được định khóa bởi các bộ giá trị nhãn có thứ tự `LabelSet`, cưỡng chế giới hạn lực lượng nhãn trên từng họ (`MAX_LABEL_CARDINALITY_PER_FAMILY`), và kết xuất ảnh chụp thông qua bộ mã hóa văn bản Prometheus 0.0.4 hoặc các triển khai `MetricsExporter` tùy chỉnh.
 
-| Mô-đun con | Mục đích |
-|------------|----------|
-| `core.metrics` (mod) | Tái xuất phẳng toàn bộ bề mặt công khai chính |
-| `core.metrics.label` | `LabelSet`, `LabelValue` — danh sách có thứ tự được khóa theo nhãn của họ chỉ số |
-| `core.metrics.value` | `AtomicF64` — số thực dấu phẩy động kép IEEE-754 qua mẫu bit của `AtomicU64` |
-| `core.metrics.instrument` | `Counter`, `UpDownCounter`, `Gauge` |
-| `core.metrics.histogram` | `HistogramBuckets`, `Histogram`, `HistogramSnapshot`, `DEFAULT_BUCKETS` |
-| `core.metrics.registry` | `Registry`, `MetricFamily`, `MetricKind`, `MetricSample`, `MetricEntry`, `*Config`, `*Handle`, `MAX_LABEL_CARDINALITY_PER_FAMILY` |
-| `core.metrics.exporter` | Giao thức `MetricsExporter`, `ExportResult` |
-| `core.metrics.prometheus` | Bộ mã hóa định dạng văn bản 0.0.4 (`encode`, `encode_into`) |
-| `core.metrics.ewma` | `Ewma`, `TimeDecayingEwma`, `RateMeter`, `LOAD_AVG_1/5/15` — các bộ ước lượng tốc độ làm mịn |
+Chọn `core.metrics` cho các bộ đếm tổng hợp, gauge, histogram độ trễ và trung bình động lũy thừa có trọng số. Chọn [`core.tracing`](./tracing.md) cho các span phân tán theo từng yêu cầu và lan truyền W3C Trace Context.
 
-## Phân loại công cụ đo {#instrument-taxonomy}
-
-| Công cụ đo | Ngữ nghĩa | `# TYPE` của Prometheus | Công cụ OTel |
-|------------|-----------|--------------------------|--------------|
-| `Counter` | Đơn điệu tăng; `inc()`, `add(v)` (panic nếu `v < 0.0`; bỏ qua `NaN`/vô cực), `value()` | `counter` | `Counter` |
-| `UpDownCounter` | Hai chiều; `add(v)`, `sub(v)`, `inc()`, `dec()`, `value()` (bỏ qua `NaN`/vô cực) | `gauge` | `UpDownCounter` |
-| `Gauge` | Tùy ý `set(v)`, `add(v)`, `sub(v)`, `inc()`, `dec()`, `value()` (bỏ qua `NaN`/vô cực) | `gauge` | `ObservableGauge` |
-| `Histogram` | Cận nhóm tích lũy cố định + tổng + số lượng; `observe(v)`, `snapshot()` | `histogram` | `Histogram` |
-
-Tất cả công cụ đo vô hướng đều được hậu thuẫn bởi `AtomicF64` (bao bọc một `AtomicU64` có mẫu bit biểu diễn số thực IEEE-754 độ chính xác kép). Số đếm các nhóm histogram dùng `AtomicU64` cho mỗi nhóm; tổng giá trị là một `AtomicF64` và tổng số lần đếm là một `AtomicU64`. Mọi thao tác nguyên tử đều dùng `MemoryOrdering.Relaxed` — ngữ nghĩa thu thập (scrape) chấp nhận độ lệch đọc nhẹ.
-
-## Đăng ký {#registration}
-
-Sử dụng bản ghi cấu hình (`CounterConfig`, `UpDownCounterConfig`, `GaugeConfig`, hoặc `HistogramConfig`) để đăng ký từng họ chỉ số. `labels` chỉ định tên các nhãn theo đúng thứ tự. Việc đăng ký lại một tên đã tồn tại với cùng `MetricKind` sẽ trả về họ hiện có; đăng ký lại với kiểu khác sẽ gây panic. Gọi `with` kèm các giá trị nhãn theo đúng thứ tự đó, hoặc `unlabeled()` cho họ không có nhãn. `Shared<Instrument>` trả về sở hữu một tham chiếu tới công cụ đo dùng chung; gọi `get()` để ghi nhận giá trị.
+## Bắt đầu nhanh {#quick-start}
 
 ```verum
 mount core.metrics.{Registry, CounterConfig, encode};
@@ -59,7 +37,7 @@ fn scrape() -> Text {
 }
 ```
 
-Văn bản kết quả là
+Đầu ra đã mã hóa:
 
 ```text
 # HELP http_requests_total Completed requests
@@ -67,128 +45,249 @@ Văn bản kết quả là
 http_requests_total{method="GET"} 3
 ```
 
-Phân giải lại cùng một họ và cùng các giá trị nhãn sẽ trả về đúng công cụ đo đó. Việc giữ lại tay cầm (handle) đã phân giải giúp tránh quét tuyến tính qua các mục của họ trên mỗi lần quan sát.
+## Bố cục mô-đun {#module-layout}
 
-`LabelSet` cũng cung cấp `LabelSet.new()`, `LabelSet.from_slice(&[&Text])`, `LabelSet.from_list(List<LabelValue>)`, `push`, `values`, `len`, `is_empty`, `equals`, và `clone`.
+`mount core.metrics.*;` xuất lại `LabelSet`, `LabelValue`, `Counter`, `UpDownCounter`, `Gauge`, `Histogram`, `HistogramBuckets`, `DEFAULT_BUCKETS`, `Registry`, `CounterConfig`, `UpDownCounterConfig`, `GaugeConfig`, `HistogramConfig`, `MetricFamily`, `MetricEntry`, `MetricSample`, `MetricKind`, `MetricsExporter`, `ExportResult`, `encode` và `encode_into`.
 
-## Nhóm histogram {#histogram-buckets}
+| Mô-đun con | Bề mặt công khai |
+| --- | --- |
+| `core.metrics.label` | `LabelSet`, `LabelValue` (`Text`) — các giá trị nhãn giữ thứ tự chèn trên mỗi chuỗi thời gian |
+| `core.metrics.value` | `AtomicF64` — số thực dấu phẩy động kép IEEE-754 không khóa trên các mẫu bit `AtomicU64` |
+| `core.metrics.instrument` | `Counter`, `UpDownCounter`, `Gauge` |
+| `core.metrics.histogram` | `Histogram`, `HistogramBuckets`, `HistogramSnapshot`, `DEFAULT_BUCKETS` |
+| `core.metrics.registry` | `Registry`, `MetricFamily`, `MetricKind`, `MetricSample`, `MetricEntry`, `CounterConfig`, `UpDownCounterConfig`, `GaugeConfig`, `HistogramConfig`, `CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`, `MAX_LABEL_CARDINALITY_PER_FAMILY` |
+| `core.metrics.exporter` | Giao thức `MetricsExporter`, `ExportResult` |
+| `core.metrics.prometheus` | Định dạng trình bày văn bản Prometheus 0.0.4 (`encode`, `encode_into`) |
+| `core.metrics.ewma` | `Ewma`, `TimeDecayingEwma`, `RateMeter`, `LOAD_AVG_1`, `LOAD_AVG_5`, `LOAD_AVG_15` |
 
-```text
-HistogramBuckets.defaults() -> HistogramBuckets                   // 11 cận trên từ 5 ms đến 10 s
-HistogramBuckets.custom(bounds: &[Float]) -> HistogramBuckets     // sắp xếp và khử trùng lặp khi khởi tạo
-HistogramBuckets.linear(start: Float, width: Float, count: Int) -> HistogramBuckets
-HistogramBuckets.exponential(start: Float, factor: Float, count: Int) -> HistogramBuckets
-HistogramBuckets.bounds(&self) -> &List<Float>
-HistogramBuckets.len(&self) -> Int
-HistogramBuckets.clone(&self) -> HistogramBuckets
+## Phân loại công cụ đo {#instrument-taxonomy}
+
+| Công cụ đo | Phương thức | Ngữ nghĩa | `# TYPE` Prometheus | Công cụ OTel |
+| --- | --- | --- | --- | --- |
+| `Counter` | `new()`, `inc()`, `add(v: Float)`, `value() -> Float` | Đơn điệu tăng; panic nếu `v < 0.0`; âm thầm bỏ qua `NaN` và đầu vào vô cực | `counter` | `Counter` |
+| `UpDownCounter` | `new()`, `inc()`, `dec()`, `add(v: Float)`, `sub(v: Float)`, `value() -> Float` | Hai chiều; âm thầm bỏ qua `NaN` và đầu vào vô cực | `gauge` | `UpDownCounter` |
+| `Gauge` | `new()`, `set(v: Float)`, `inc()`, `dec()`, `add(v: Float)`, `sub(v: Float)`, `value() -> Float` | Giá trị tùy ý; âm thầm bỏ qua `NaN` và đầu vào vô cực | `gauge` | `ObservableGauge` |
+| `Histogram` | `new(buckets)`, `observe(value: Float)`, `snapshot() -> HistogramSnapshot` | Số đếm `AtomicU64` tích lũy theo từng ngăn, tổng số đếm `AtomicU64`, tổng giá trị `AtomicF64` | `histogram` | `Histogram` |
+
+Mọi công cụ đo vô hướng đều lưu trữ giá trị trong `AtomicF64` sử dụng `MemoryOrdering.Relaxed`. Các cập nhật ngăn histogram cũng dùng `MemoryOrdering.Relaxed` để các lượt quan sát luôn không khóa; các lần thu thập đồng thời có thể gặp độ lệch đọc nhẹ giữa các ngăn, tổng số đếm và tổng giá trị. Khác với các công cụ vô hướng, `Histogram.observe` không lọc `NaN` hoặc đầu vào vô cực.
+
+### Ví dụ `Gauge` và `UpDownCounter` {#gauge-and-updowncounter-example}
+
+```verum
+mount core.metrics.{Registry, GaugeConfig, UpDownCounterConfig};
+
+fn track_pool_state(registry: &Registry) {
+    let active_conns = registry.up_down_counter(UpDownCounterConfig {
+        name: "db_connections_active",
+        help: "Active pooled database connections",
+        labels: ["pool"],
+    });
+    let queue_depth = registry.gauge(GaugeConfig {
+        name: "worker_queue_depth",
+        help: "Current queued jobs",
+        labels: [],
+    });
+
+    let primary: Text = "primary";
+    let conn_metric = active_conns.with(&[&primary]);
+    conn_metric.get().inc();
+    conn_metric.get().add(3.0);
+    conn_metric.get().dec();
+    assert_eq(conn_metric.get().value(), 3.0);
+
+    let depth = queue_depth.unlabeled();
+    depth.get().set(42.0);
+    depth.get().sub(2.0);
+    assert_eq(depth.get().value(), 40.0);
+}
 ```
 
-Tập mặc định (`DEFAULT_BUCKETS`) là mặc định của `client_golang` trong Prometheus: `[0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0]`. Mỗi nhóm hữu hạn bao gồm toàn bộ các quan sát nhỏ hơn hoặc bằng cận trên của nó. Nhóm `+Inf` chứa tổng số lần quan sát.
+### `Histogram`, `HistogramBuckets` và `HistogramSnapshot` {#histogram-histogrambuckets-and-histogramsnapshot}
 
-| Công thức tạo nhóm | Khi nào nên dùng |
-|--------------------|------------------|
-| `defaults()` | Độ trễ HTTP/RPC, mọi đại lượng trải dài từ vài mili-giây đến vài giây |
-| `exponential(start, factor, count)` | Dải động rộng (độ sâu hàng đợi, kích thước tệp) |
-| `linear(start, width, count)` | Dải đồng đều hẹp (các nhóm tỷ lệ lỗi 0–100%) |
-| `custom(&bounds)` | Căn chỉnh nhóm theo SLO (0.2 / 0.5 / 1.0 / … cho bảng điều khiển P95/P99) |
+| Kiểu | API | Ghi chú |
+| --- | --- | --- |
+| `HistogramBuckets` | `defaults()`, `custom(bounds: &[Float])`, `linear(start: Float, width: Float, count: Int)`, `exponential(start: Float, factor: Float, count: Int)`, `bounds(&self) -> &List<Float>`, `len(&self) -> Int`, `clone(&self)` | `custom` sắp xếp tăng dần và loại bỏ trùng lặp; `DEFAULT_BUCKETS` có 11 ngưỡng (`0.005` đến `10.0`) |
+| `Histogram` | `new(buckets: HistogramBuckets)`, `observe(&self, value: Float)`, `snapshot(&self) -> HistogramSnapshot` | Tăng mọi ngăn thỏa `value <= bound`, cộng thêm `count` và `sum` |
+| `HistogramSnapshot` | `bounds(&self) -> &List<Float>`, `counts(&self) -> &List<UInt64>`, `count(&self) -> UInt64`, `sum(&self) -> Float` | Ảnh chụp sở hữu chỉ đọc (`core.metrics.histogram.HistogramSnapshot`) |
 
-## `Registry` + `MetricKind` {#registry-metrickind}
+| Công thức chia ngăn | Phù hợp nhất cho |
+| --- | --- |
+| `HistogramBuckets.defaults()` | Độ trễ HTTP/RPC trải dài từ mili-giây đến giây |
+| `HistogramBuckets.exponential(start, factor, count)` | Dải động rộng như kích thước tải trọng hoặc độ sâu hàng đợi |
+| `HistogramBuckets.linear(start, width, count)` | Dải đồng đều như tỷ lệ phần trăm |
+| `HistogramBuckets.custom(&bounds)` | Ngưỡng SLO tường minh cho cảnh báo P95/P99 |
+
+```verum
+mount core.metrics.{Registry, HistogramConfig, HistogramBuckets};
+mount core.metrics.histogram.HistogramSnapshot;
+
+fn record_latency(registry: &Registry) -> HistogramSnapshot {
+    let latency = registry.histogram(HistogramConfig {
+        name: "http_request_duration_seconds",
+        help: "Request duration in seconds",
+        labels: ["route"],
+        buckets: HistogramBuckets.custom(&[0.01, 0.05, 0.25, 1.0]),
+    });
+
+    let route: Text = "/orders";
+    let hist = latency.with(&[&route]);
+    hist.get().observe(0.032);
+    hist.get().observe(0.180);
+
+    let snap: HistogramSnapshot = hist.get().snapshot();
+    assert_eq(snap.count(), 2_u64);
+    assert(snap.sum() > 0.21);
+    snap
+}
+```
+
+## Đăng ký, `LabelSet` và ảnh chụp (`core.metrics.registry`, `core.metrics.label`) {#registration-labelset-and-snapshots-core-metrics-registry-core-metrics-label}
+
+### Đăng ký và handle {#registration-and-handles}
+
+Đăng ký các họ bằng `registry.counter(CounterConfig)`, `registry.up_down_counter(UpDownCounterConfig)`, `registry.gauge(GaugeConfig)` và `registry.histogram(HistogramConfig)`. Việc đăng ký lại một tên chỉ số đã tồn tại với cùng `MetricKind` sẽ trả về họ hiện có; đăng ký lại với `MetricKind` khác sẽ gây panic.
+
+Mỗi lượt đăng ký trả về một handle (`CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`) với `.with(&[&Text]) -> Shared<Instrument>` và `.unlabeled() -> Shared<Instrument>`. Phân giải cùng các giá trị nhãn trả về cùng một công cụ dùng chung; hãy lưu đệm handle `Shared<Instrument>` trên đường dẫn nóng để tránh lặp lại việc quét tuyến tính dưới khóa mutex.
+
+### API `LabelSet` (`core.metrics.label`) {#labelset-api-core-metrics-label}
+
+`LabelSet` lưu trữ các giá trị `List<LabelValue>` có thứ tự (khớp thứ tự `label_names` của họ): `LabelSet.new()`, `LabelSet.from_slice(values: &[&Text])`, `LabelSet.from_list(values: List<LabelValue>)`, `push(&mut self, value: LabelValue)`, `values(&self) -> &List<LabelValue>`, `len(&self) -> Int`, `is_empty(&self) -> Bool`, `equals(&self, other: &LabelSet) -> Bool` (có phân biệt thứ tự) và `clone(&self) -> LabelSet`.
+
+### `Registry.snapshot()` và `MetricFamily` {#registry-snapshot-and-metricfamily}
 
 ```verum
 public type MetricKind is KCounter | KUpDownCounter | KGauge | KHistogram;
-
 public type MetricSample is Scalar(Float) | Distribution(HistogramSnapshot);
 public type MetricEntry is { public labels: LabelSet, public sample: MetricSample };
 ```
 
-`Registry.snapshot()` trả về `List<Shared<MetricFamily>>`. Với mỗi họ, `family.get().snapshot_entries()` đọc các chuỗi dữ liệu và trả về `List<MetricEntry>` sở hữu riêng. Mỗi mục giữ lại các giá trị nhãn theo đúng thứ tự và quan sát được lấy tại thời điểm đọc đó. Các lần ghi nhận sau đó không làm thay đổi giá trị của mục này. Từng bộ đếm histogram được đọc riêng rẽ, do đó một quan sát đồng thời có thể xen kẽ với quá trình thu thập.
-
-## Định dạng văn bản Prometheus {#prometheus-text-format}
+`MetricFamily` công khai `name(&self) -> &Text`, `help(&self) -> &Text`, `kind(&self) -> MetricKind`, `label_names(&self) -> &List<Text>` và `snapshot_entries(&self) -> List<MetricEntry>`.
 
 ```verum
-mount core.metrics.{Registry, encode, encode_into};
+mount core.metrics.{Registry, MetricEntry, MetricSample};
 
-fn append_scrape(registry: &Registry, body: &mut Text) {
-    encode_into(registry, body);
+fn inspect_registry(registry: &Registry) {
+    for family_ref in registry.snapshot() {
+        let family = family_ref.get();
+        let entries: List<MetricEntry> = family.snapshot_entries();
+        for entry in entries {
+            match entry.sample {
+                MetricSample.Scalar(v) => print(f"{family.name()} = {v}\n"),
+                MetricSample.Distribution(h) => print(f"{family.name()} count={h.count()} sum={h.sum()}\n"),
+            }
+        }
+    }
 }
 ```
 
-`encode` trả về toàn bộ văn bản. `encode_into` nối thêm vào bộ đệm được cung cấp. Bộ mã hóa sử dụng nguyên văn từng tên đã đăng ký. Nó thoát ký tự (escape) dấu gạch chéo ngược và ký tự xuống dòng trong văn bản trợ giúp (`help`), đồng thời thoát dấu ngoặc kép trong các giá trị nhãn. Các ký tự UTF-8 được giữ nguyên.
+## Định dạng văn bản Prometheus và `MetricsExporter` {#prometheus-text-format-and-metricsexporter}
 
-Các histogram phát ra một dòng `_bucket` tích lũy cho mỗi cận trên, một nhóm `+Inf`, `_sum`, và `_count`. Các bộ đếm hai chiều (`UpDownCounter`) sử dụng kiểu `gauge` của Prometheus.
+### Trình bày Prometheus (`core.metrics.prometheus`) {#prometheus-exposition-core-metrics-prometheus}
 
-## Giao thức exporter {#exporter-protocol}
+`encode(registry: &Registry) -> Text` cấp phát một bộ đệm và mã hóa tất cả các họ đã đăng ký; `encode_into(registry: &Registry, out: &mut Text)` nối trực tiếp vào bộ đệm do bên gọi cung cấp. Các chuỗi trợ giúp thoát ký tự `\` và `\n`; giá trị nhãn thoát ký tự `\`, `\n` và `"`. Các ký tự UTF-8 đi qua nguyên vẹn. Histogram xuất ra các dòng tích lũy `<name>_bucket{...,le="..."}`, một ngăn `+Inf`, `<name>_sum` và `<name>_count`.
 
-```verum
-public type ExportResult is Success | Failure(Text);
-
-public type MetricsExporter is protocol {
-    fn export(&self, registry: &Registry) -> ExportResult;
-    fn shutdown(&self, timeout: Duration) -> ExportResult;
-};
-```
-
-Mô-đun `core.metrics.prometheus` cung cấp mã hóa văn bản. Một ứng dụng phục vụ có thể đặt văn bản đó vào phản hồi HTTP. Các exporter khác có thể triển khai giao thức này cho tầng truyền tải của riêng chúng.
-
-## `core.metrics.ewma` — bộ ước lượng tốc độ làm mịn {#core-metrics-ewma-smoothed-rate-estimators}
-
-Ba thành phần cơ bản phân lớp dành cho các đại lượng "thiên về gần đây" cần bộ nhớ hằng số thay vì một histogram đầy đủ. Được sử dụng bởi tải trung bình (load average) của Unix, bộ ước lượng TCP SRTT (RFC 6298 α = 0.125), theo dõi thời gian phản hồi của bộ cân bằng tải, và bộ giám sát khuếch đại ghi (write-amplification) của hệ thống lưu trữ.
-
-### `Ewma` với α cố định {#fixed-α-ewma}
-
-$$S_t = \alpha \cdot x_t + (1 - \alpha) \cdot S_{t-1}$$
+### Bộ xuất tùy chỉnh (`core.metrics.exporter`) {#custom-exporters-core-metrics-exporter}
 
 ```verum
-mount core.metrics.ewma.{Ewma};
+mount core.metrics.{Registry, MetricsExporter, ExportResult, encode};
+mount core.time.duration.Duration;
 
-let mut srtt = Ewma.new(0.125);  // TCP SRTT theo RFC 6298
-srtt.update(rtt_ms);
-let smoothed = srtt.value();
+type StdoutPrometheusExporter is {};
+
+implement MetricsExporter for StdoutPrometheusExporter {
+    fn export(&self, registry: &Registry) -> ExportResult {
+        let payload = encode(registry);
+        print(payload);
+        ExportResult.Success
+    }
+
+    fn shutdown(&self, _timeout: Duration) -> ExportResult {
+        ExportResult.Success
+    }
+}
 ```
 
-`Ewma.new(alpha)` kẹp giá trị `alpha <= 0.0` thành `0.001` và `alpha > 1.0` thành `1.0`. Các thiết lập sẵn khớp với tải trung bình `uptime` của Unix thông qua `LOAD_AVG_1` (`0.9200`), `LOAD_AVG_5` (`0.9835`), và `LOAD_AVG_15` (`0.9945`): `Ewma.one_minute()`, `Ewma.five_minute()`, và `Ewma.fifteen_minute()`. Lần gọi `update` đầu tiên nạp giá trị khởi tạo (seed) mà không pha trộn; `is_seeded()` và `reset()` cho phép kiểm tra và xóa trạng thái đã khởi tạo.
+`ExportResult` có hai biến thể: `Success` và `Failure(Text)`.
 
-### `TimeDecayingEwma` (kiểu Dropwizard) {#timedecayingewma-dropwizard-style}
+## `AtomicF64` không khóa (`core.metrics.value`) {#lock-free-atomicf64-core-metrics-value}
 
-Đối với các quan sát đến theo nhịp không đều, hệ số suy giảm tính đến thời gian thực tế đã trôi qua giữa các dấu thời gian `Instant` được truyền vào `update(x, now)`:
+`AtomicF64` lưu trữ một giá trị `Float` chuẩn IEEE-754 dưới dạng mẫu bit `UInt64` bên trong `AtomicU64`, cung cấp các phép toán số thực nguyên tử không khóa trên mọi nền tảng đích:
 
-$$\text{decay} = e^{-\Delta t / \tau}, \quad S_t = S_{t-1} \cdot \text{decay} + x_t \cdot (1 - \text{decay})$$
-
-Khởi tạo bằng `TimeDecayingEwma.new(tau: Duration)` hoặc `TimeDecayingEwma.one_minute()`. Mô-đun tính `exp(-x)` nội bộ bằng phương pháp thu gọn miền và đa thức Taylor bậc năm (chính xác tới ~1e-6 với $x \in [0, 20]$) mà không phụ thuộc vào intrinsic toán học bên ngoài.
-
-### `RateMeter` — tốc độ 1/5/15 phút kiểu Dropwizard {#ratemeter-dropwizard-1-5-15-minute-rate}
+| Phương thức | Chữ ký | Hành vi |
+| --- | --- | --- |
+| `new` | `fn(v: Float) -> AtomicF64` | Mã hóa mẫu bit số thực ban đầu |
+| `load` | `fn(&self, ord: MemoryOrdering) -> Float` | Đọc bit nguyên tử rồi giải mã thành `Float` |
+| `store` | `fn(&self, v: Float, ord: MemoryOrdering)` | Ghi bit nguyên tử không chờ |
+| `fetch_add` | `fn(&self, v: Float, ord: MemoryOrdering) -> Float` | Vòng lặp thử lại CAS; trả về `Float` trước đó |
+| `fetch_sub` | `fn(&self, v: Float, ord: MemoryOrdering) -> Float` | Tương đương `fetch_add(-v, ord)` |
 
 ```verum
-mount core.metrics.ewma.{RateMeter};
+mount core.metrics.value.AtomicF64;
+mount core.sync.atomic.MemoryOrdering;
 
-let mut meter = RateMeter.new();
-meter.mark(1_u64);
-let one_min: Float = meter.one_minute_rate();
-let five_min: Float = meter.five_minute_rate();
-let fifteen_min: Float = meter.fifteen_minute_rate();
-let total: UInt64 = meter.count();
+let total = AtomicF64.new(10.0);
+let prev = total.fetch_add(2.5, MemoryOrdering.Relaxed);
+assert_eq(prev, 10.0);
+assert_eq(total.load(MemoryOrdering.Relaxed), 12.5);
 ```
 
-`RateMeter` theo dõi số sự kiện trên giây qua các cửa sổ 1, 5 và 15 phút với chu kỳ nhịp (tick period) mặc định là 5 giây. `mark(n)` cập nhật `count()` ngay lập tức và kích hoạt một nhịp cửa sổ khi chu kỳ nhịp đã trôi qua; trước khi nhịp đầu tiên hoàn tất, cả ba phương thức truy cập tốc độ đều trả về `0.0`.
+## Bộ ước lượng tốc độ làm mịn (`core.metrics.ewma`) {#smoothed-rate-estimators-core-metrics-ewma}
 
-## Ghi chú hiệu năng {#performance-notes}
+Ba bộ ước lượng bộ nhớ hằng số cho trung bình có trọng số gần đây và tốc độ sự kiện:
+
+| Thành phần xuất | API | Ngữ nghĩa |
+| --- | --- | --- |
+| `LOAD_AVG_1` / `LOAD_AVG_5` / `LOAD_AVG_15` | `0.9200`, `0.9835`, `0.9945` | Các hằng số suy giảm 1, 5 và 15 phút kiểu Unix cho chu kỳ lấy mẫu 5 giây |
+| `Ewma` | `new(alpha: Float)`, `one_minute()`, `five_minute()`, `fifteen_minute()`, `update(&mut self, x: Float)`, `value(&self) -> Float`, `is_seeded(&self) -> Bool`, `reset(&mut self)` | Làm mịn với $\alpha$ cố định: $S_t = \alpha \cdot x_t + (1 - \alpha) \cdot S_{t-1}$. Kẹp $\alpha \le 0$ về `0.001` và $\alpha > 1$ về `1.0`. Lần `update` đầu tiên gieo trực tiếp mà không trộn. |
+| `TimeDecayingEwma` | `new(tau: Duration)`, `one_minute()`, `update(&mut self, x: Float, now: Instant)`, `value(&self) -> Float`, `is_seeded(&self) -> Bool`, `reset(&mut self)` | Suy giảm theo thời gian thực: $\text{decay} = e^{-\Delta t / \tau}$, $S_t = S_{t-1} \cdot \text{decay} + x_t \cdot (1 - \text{decay})$. Tính $e^{-x}$ nội bộ qua rút gọn miền và đa thức Taylor bậc năm (chính xác tới ~1e-6 trên $[0, 20]$). |
+| `RateMeter` | `new()`, `mark(&mut self, n: UInt64)`, `one_minute_rate(&self) -> Float`, `five_minute_rate(&self) -> Float`, `fifteen_minute_rate(&self) -> Float`, `count(&self) -> UInt64` | Sự kiện/giây kiểu Dropwizard qua các cửa sổ 1, 5 và 15 phút với chu kỳ nhịp 5 giây. `count()` cập nhật ngay lập tức; các hàm đọc tốc độ trả về `0.0` cho đến khi nhịp 5 giây đầu tiên trôi qua. |
+
+```verum
+mount core.metrics.ewma.{Ewma, TimeDecayingEwma, RateMeter};
+mount core.time.duration.Duration;
+mount core.time.instant.Instant;
+
+fn sample_estimators(rtt_ms: Float) {
+    let mut srtt = Ewma.new(0.125);  // RFC 6298 TCP SRTT
+    srtt.update(rtt_ms);
+    let _smoothed: Float = srtt.value();
+
+    let mut latency_ema = TimeDecayingEwma.new(Duration.from_secs(30));
+    latency_ema.update(rtt_ms, Instant.now());
+
+    let mut meter = RateMeter.new();
+    meter.mark(1_u64);
+    let _total: UInt64 = meter.count();
+    let _rate_1m: Float = meter.one_minute_rate();
+}
+```
+
+## Hiệu năng và kiểm soát lực lượng nhãn {#performance-and-label-cardinality-control}
 
 | Thao tác | Hồ sơ chi phí | Hành vi đồng thời |
-|----------|---------------|-------------------|
-| `Counter.inc()` / `add(v)` | Vòng lặp CAS đơn trên `AtomicF64` (`MemoryOrdering.Relaxed`) | Không khóa (lock-free); chỉ thử lại khi có cập nhật đồng thời |
-| `Gauge.set(v)` | Lệnh ghi đơn `AtomicU64` (`MemoryOrdering.Relaxed`) | Không chờ (wait-free) |
-| `Histogram.observe(v)` | Quét tuyến tính qua các cận nhóm + cộng `AtomicU64` trên mỗi nhóm khớp + các biến nguyên tử đếm & tổng | Không khóa; không dùng mutex trên đường dẫn quan sát |
-| `family.with(&labels)` | Quét tuyến tính `O(entries)` qua các chuỗi | Chiếm `Mutex` của họ chỉ số |
-| `encode(&registry)` | Tỷ lệ thuận với tổng số mục `(họ × tập nhãn)` | Chụp nhanh danh sách họ và các mục chuỗi trước khi định dạng |
+| --- | --- | --- |
+| `Counter.inc()` / `add(v)` | Một vòng lặp CAS `AtomicF64` (`MemoryOrdering.Relaxed`) | Không khóa; chỉ thử lại khi có ghi đồng thời |
+| `Gauge.set(v)` | Một phép lưu `AtomicU64` (`MemoryOrdering.Relaxed`) | Không chờ |
+| `Histogram.observe(v)` | Quét tuyến tính qua các ngưỡng ngăn + `AtomicU64` mỗi ngăn + nguyên tử count/sum | Không khóa; không giữ mutex khi quan sát |
+| `family.with(&labels)` | Quét tuyến tính $O(\text{entries})$ qua các chuỗi | Giữ `Mutex` của họ |
+| `encode(&registry)` | Tỷ lệ với tổng số chuỗi trên các họ | Chụp nhanh danh sách họ và chuỗi trước khi định dạng |
 
-Việc quét tuyến tính có chủ đích khi tra cứu nhãn giúp tránh chi phí băm cho các họ chỉ số có lực lượng nhãn thấp điển hình (vài chục tập nhãn). Hãy lưu đệm (cache) tay cầm `Shared<Instrument>` đã phân giải trên các đường dẫn nóng (hot path) thay vì gọi `with` ở mỗi sự kiện, và giữ cho lực lượng nhãn được giới hạn.
+Mỗi `MetricFamily` giới hạn số chuỗi lưu trữ ở mức `MAX_LABEL_CARDINALITY_PER_FAMILY` (`4096` tập nhãn phân biệt). Khi đã đầy, các chuỗi hiện có vẫn hoạt động, trong khi việc phân giải một tập nhãn mới sẽ trả về một `Shared<Instrument>` không liên kết mà các lần tăng chỉ có hiệu lực cục bộ trên handle đó và bị bỏ qua khỏi ảnh chụp và kết xuất — ngăn chặn tăng trưởng bộ nhớ không giới hạn từ các nhãn do đối tác kiểm soát mà không gây panic trên đường dẫn xử lý yêu cầu.
 
-## Kiểm soát lực lượng nhãn {#label-cardinality-control}
+## Trạng thái {#status}
 
-Mỗi họ áp đặt giới hạn `MAX_LABEL_CARDINALITY_PER_FAMILY` (4096 tập nhãn phân biệt). Khi bảng đã đầy, các chuỗi hiện có vẫn khả dụng. Việc phân giải một tập nhãn mới sẽ trả về một công cụ đo không liên kết, có các giá trị nằm cục bộ trong tay cầm và bị bỏ qua khi xuất dữ liệu. Hãy chọn các nhãn có tập giá trị hữu hạn bất cứ khi nào chuỗi dữ liệu cần tiếp tục hiển thị.
+| Mô-đun con | Trạng thái | Bộ kiểm thử tuân thủ |
+| --- | --- | --- |
+| `core.metrics.ewma` | **stable** | [core-tests/metrics/ewma](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/ewma) |
+| `core.metrics.histogram` | **partial** | [core-tests/metrics/histogram](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/histogram) |
+| `core.metrics.value` | **partial** | [core-tests/metrics/value](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/value) |
+| `core.metrics.label` | **regression-only** | [core-tests/metrics/label](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/label) |
+| `core.metrics.exporter` | **unverified** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
+| `core.metrics.registry` | **unverified** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
+| `core.metrics.instrument`, `core.metrics.prometheus` | **unverified** | Chưa có thư mục bộ kiểm thử riêng |
 
 ## Xem thêm {#see-also}
 
-- [`stdlib/tracing`](/vi/docs/stdlib/tracing) — khoảng dấu vết phân tán (distributed-trace spans); bổ trợ cho metrics (theo từng sự kiện so với theo tổng hợp).
-- [`stdlib/sync`](/vi/docs/stdlib/sync) — `AtomicU64` và `MemoryOrdering` được dùng trên đường dẫn nhanh nguyên tử.
-- [`stdlib/time`](/vi/docs/stdlib/time) — `Duration` và `Instant` được dùng bởi `shutdown(timeout)` của exporter và `core.metrics.ewma`.
+- [`core.tracing`](./tracing.md) — các span truy vết phân tán; bổ trợ cho các chỉ số tổng hợp.
+- [`core.sync`](./sync.md) — `AtomicU64`, `Mutex` và `MemoryOrdering` hậu thuẫn cho đường dẫn nhanh nguyên tử.
+- [`core.time`](./time.md) — `Duration` và `Instant` được dùng bởi `shutdown(timeout)` của exporter và `core.metrics.ewma`.

@@ -5,7 +5,7 @@ description: "Kapsamlar, sağlayıcılar, katmanlar, 10 standart bağlam, eşzam
 status: partial
 locale: "tr"
 canonicalId: "stdlib/context"
-canonicalSha256: "16b674b070db8cad"
+canonicalSha256: "f224b31023591376"
 slug: "/tr/docs/stdlib/context"
 ---
 
@@ -16,8 +16,20 @@ Dil düzeyindeki bağlam sisteminin çalışma zamanı tarafı. Kullanıcılar
 buradaki türler derleyicinin bu yapıları indirdiği türler ile sağlayıcılar,
 katmanlar ve kapsamlar oluşturmaya yönelik türlenmiş bir API'dir.
 
-Şemsiye modül; kapsamları, sağlayıcıları, bağlam hatalarını ve standart bağlam
-türlerini yeniden dışa aktarır. Katman birleştirme derleyici tarafından ele alınır.
+Şemsiye modül (`core.context`, Halka 3); kapsamları, sağlayıcıları, bağlam
+hatalarını ve standart bağlam türlerini yeniden dışa aktarır. Katman
+birleştirme derleyici tarafından ele alınır.
+
+### Halka katmanlaması: Halka 0.5 ve Halka 3 {#ring-layering-ring-0-5-vs-ring-3}
+
+Standart kütüphane, alt halka modüllerinin yukarı yönlü bir bağımlılık
+oluşturmadan rastgelelik gerektirebilmesi için bağımlılıksız `Random`
+sözleşmesini kalan standart bağlamlardan ayırır:
+
+| Modül | Halka | Bağımlılıklar | İçerik |
+|---|---|---|---|
+| `core.context.random` | **Halka 0.5 (`contract`)** | Yalnızca temel türler (`Int`, `Float`, `Bool`, `List<Byte>`) | `Random` bağlam sözleşmesi. `core.math` gibi Halka 2 modüllerinin `using [Random]` bildirmesine olanak tanır. |
+| `core.context` / `core.context.standard` | **Halka 3 (`runtime`)** | `core.time`, `core.io`, `core.tracing`, `core.sys` | `Scope`, `ContextScope`, `ContextError`, `Provider<T>`, `LazyProvider<T>`, `ScopedProvider<T>`, platforma duyarlı 9 standart bağlam ve `core.context.random` içinden `Random` yeniden dışa aktarımı. |
 
 Kullanıcıya yönelik kılavuz için **[Dil → bağlam sistemi](/tr/docs/language/context-system)**
 sayfasına bakın. Derleme zamanı meta bağlamları için **[stdlib → meta](/tr/docs/stdlib/meta)**
@@ -55,18 +67,18 @@ fn process(req: Request) {
 ### Dinamik — `provide` / `using` {#dynamic-provide-using}
 
 ```verum
-context Logger { fn info(&self, msg: Text); ... }
+context Logger { fn info(msg: Text); ... }
 
 fn handle(req: Request) using [Logger, Database] {
     Logger.info(f"handling {req.path}");
-    Database.query("SELECT ...")?
+    Database.query("SELECT ...", List.new())?
 }
 
 fn main() {
     provide Logger = ConsoleLogger.new(),
             Database = connect_db() {
         handle(request);
-    };
+    }
 }
 ```
 
@@ -168,16 +180,24 @@ eşleme yoktur — farklı katmanlarda yaşarlar.
 implement<T: Clone> Provider<T> {
     fn new(factory: fn() -> T) -> Self;   // fabrikadan oluştur
     fn of(value: T) -> Self;              // önceden hesaplanmış değerden oluştur
-    fn get(&mut self) -> T;               // çözümle (tembel; sonucu önbelleğe alır)
+    fn get(@noescape &mut self) -> T;     // çözümle (tembel; sonucu önbelleğe alır)
     fn get_ref(&mut self) -> &T;          // çözümle + klonlamadan ödünç al
     fn is_resolved(&self) -> Bool;
-    fn reset(&mut self);
+    fn reset(@noescape &mut self);
 
     // Functor / monad birleştirme (hevesli: önce self'i çözümle, sonra f'yi uygula).
-    fn map<U: Clone, F: fn(T) -> U>(&mut self, f: F) -> Provider<U>;
-    fn flat_map<U: Clone, F: fn(T) -> Provider<U>>(&mut self, f: F) -> Provider<U>;
+    fn map<U: Clone, F: fn(T) -> U>(@noescape &mut self, f: F) -> Provider<U>;
+    fn flat_map<U: Clone, F: fn(T) -> Provider<U>>(@noescape &mut self, f: F) -> Provider<U>;
 }
 ```
+
+### `LazyProvider<T>` — uyumluluk takma adı {#lazyprovider-compatibility-alias}
+
+```verum
+public type LazyProvider<T> is Provider<T>;
+```
+
+`LazyProvider<T>`, hem `core.context.provider` hem de şemsiye `core.context` modülünden yeniden dışa aktarılan `Provider<T>` için genel bir tür takma adıdır. `Provider<T>` ile birebir aynı fabrika, önbellekleme ve sıfırlama API’sini sunar.
 
 `reset()` sağlayıcıyı çözümlenmemiş olarak işaretler. `Provider.new(factory)`
 için önbelleklenmiş değeri serbest bırakır ve bir sonraki okuma fabrikayı
@@ -332,9 +352,15 @@ implement ContextLogLevel {
 sıra sayısı için `Maybe.None` döndürür — bir düzeyi sıra sayısı olarak
 (ör. bir Prometheus etiketi gibi) serileştirmek için kullanışlıdır.
 
-`ContextLogRecord`; `level`, `message`, `target`, `timestamp` ve `fields`
-alanlarını sunar. Son alan, `(Text, Text)` türünde anahtar-değer çiftlerinden
-oluşan bir liste tutar.
+`ContextLogRecord`, `Logger.log_record` için yapılandırılmış üstveri taşır ve `Debug` ile `Display` uygular:
+
+| Alan | Tür | Açıklama |
+|---|---|---|
+| `level` | `ContextLogLevel` | Önem düzeyi (`Trace`..`Fatal`). |
+| `message` | `Text` | İnsan tarafından okunabilir günlük iletisi. |
+| `target` | `Text` | Alt sistem veya modül hedef etiketi. |
+| `timestamp` | `SystemTime` | Kaydın duvar saati zaman damgası. |
+| `fields` | `List<(Text, Text)>` | Günlük girdisine eklenen sıralı anahtar-değer çiftleri. |
 
 ### `Database` — ilişkisel erişim (6 yöntem) {#database-relational-access-6-methods}
 
@@ -349,11 +375,16 @@ context Database {
 }
 ```
 
-`QueryResult`, `rows` ve `rows_affected` alanlarını sunar. Her `QueryRow`,
-`columns` ve `values` alanlarına sahiptir. Eşleşen ilk sütun adı `get` için
-dizini belirler. Hem `get` hem de `get_index`, mevcut olduğunda ödünç alınmış
-bir değer döndürür. Eksik bir sütun, o dizinde eksik bir değer veya veritabanı
-null değeri `Maybe.None` üretir.
+`QueryRow` ve `QueryResult`, tablo biçimli sorgu sonuçlarını taşır (her ikisi de `Debug` ve `Display` uygular):
+
+| Tür | Üye | İmza / Tür | Açıklama |
+|---|---|---|---|
+| `QueryRow` | `columns` | `public columns: List<Text>` | Sonuç sırasındaki sütun adları. |
+| `QueryRow` | `values` | `public values: List<Maybe<Text>>` | Hücre değerleri (`Maybe.None` SQL `NULL` değerini temsil eder). |
+| `QueryRow` | `get` | `fn get(&self, column: &Text) -> Maybe<&Text>` | `column` ile eşleşen ilk sütunun değerini ödünç alır; eksik veya `NULL` ise `Maybe.None` döndürür. |
+| `QueryRow` | `get_index` | `fn get_index(&self, index: Int) -> Maybe<&Text>` | `index` konumundaki değeri ödünç alır; sınır dışı veya `NULL` ise `Maybe.None` döndürür. |
+| `QueryResult` | `rows` | `public rows: List<QueryRow>` | `Database.query` tarafından somutlaştırılan satırlar. |
+| `QueryResult` | `rows_affected` | `public rows_affected: Int` | Deyim tarafından değiştirilen satır sayısı. |
 
 ### `Auth` — kimlik doğrulama ve yetkilendirme (4 yöntem) {#auth-authentication-authorisation-4-methods}
 
@@ -366,8 +397,14 @@ context Auth {
 }
 ```
 
-`AuthUser`; `id`, `name` ve `roles` alanlarını sunar. Rol listesindeki üyeliği
-sınamak için `has_role` çağrısı yapın.
+`AuthUser`, kimliği doğrulanmış sorumluyu (principal) tanımlar (`Debug` ve `Display` uygular):
+
+| Üye | İmza / Tür | Açıklama |
+|---|---|---|
+| `id` | `public id: Text` | Kararlı sorumlu tanımlayıcısı. |
+| `name` | `public name: Text` | Kimliği doğrulanmış kullanıcının görünen adı. |
+| `roles` | `public roles: List<Text>` | Atanmış yetkilendirme rolleri. |
+| `has_role` | `fn has_role(&self, role: &Text) -> Bool` | `roles` listesi `role` öğesini içeriyorsa `true` döndürür. |
 
 ### `Config` — uygulama yapılandırması (5 yöntem) {#config-application-configuration-5-methods}
 
@@ -409,8 +446,8 @@ context Metrics {
 
 ```verum
 context Tracer {
-    fn start_span(name: Text) -> Span;
-    fn end_span(span: Span);
+    fn start_span(name: Text) -> core.tracing.span.Span;
+    fn end_span(span: core.tracing.span.Span);
     fn add_attribute(key: Text, value: Text);
     fn add_event(name: Text);
     fn current_trace_id() -> Maybe<Text>;
@@ -429,7 +466,9 @@ context Clock {
 
 Taklit edilebilir: testlerde `provide Clock = FakeClock.at(epoch())`.
 
-### `Random` — test edilebilir rastgelelik (5 yöntem) {#random-testable-randomness-5-methods}
+### `Random` — test edilebilir rastgelelik (5 yöntem, Halka 0.5) {#random-testable-randomness-5-methods-ring-0-5}
+
+Alt halkadaki sayısal kütüphanelerin `core.time` veya `core.io` bağımlılıklarını çekmeden `Random` kullanabilmesi için `core.context.random` (Halka 0.5) içinde tanımlanmıştır; `core.context.standard` ve `core.context` tarafından yeniden dışa aktarılır.
 
 ```verum
 context Random {

@@ -1,37 +1,49 @@
 ---
 sidebar_position: 5
 title: "封存"
-description: "建立 tar 封存檔、檢視借用項目視圖，並驗證完整且受限的封存串流。"
+description: "建立與驗證 USTAR/GNU/PAX tar 封存檔（core.archive.tar）、檢視 ArchiveEntry 與 TarEntry 視圖、強制執行有界嚴格讀取，並與 core.compress 組合使用。"
 status: regression-only
 locale: "zh-tw"
 canonicalId: "stdlib/archive"
-canonicalSha256: "d864643dbbf15478"
+canonicalSha256: "2018f74ab25ebf51"
 slug: "/zh-tw/docs/stdlib/archive"
 ---
 
 # `core.archive` — 檔案封存打包 {#core-archive-file-archive-packaging}
 
-封存檔（archive）將具名項目分組納入單一位元組串流中。壓縮與打包是分開的：`core.archive.tar` 負責讀寫 tar 位元組；`core.compress.mod_gzip.Gzip` 則在 gzip 位元組進入 tar 讀取器之前進行解碼。
+`core.archive` 在 **Ring 4（language-services）**層級提供多檔案封存打包功能。它將打包（`List<Entry> -> List<Byte>`）與位元組串流壓縮（[`core.compress`](/zh-tw/docs/stdlib/compress)）分離開來：`core.archive.tar` 負責讀寫未壓縮的 tar 串流，呼叫端則明確地在外層包覆或解開 gzip 或 zstd 壓縮層。
 
-如需進行完整的輸入驗證，請使用 `read_archive_strict`。它會在傳回項目前檢查框架邊界（framing）與資源限制。在使用不受信任的封存檔前，呼叫端仍必須驗證路徑、項目種類與應用程式中繼資料。
+讀取不受信任的封存檔時，請務必使用帶有明確 `TarReadLimits` 的 `core.archive.tar.read_archive_strict`。它會在回傳任何項目之前，先驗證完整的訊框邊界（framing）、數值範圍、擴充標頭與零填補。
 
-## 建立與檢視 tar 封存檔 {#create-and-inspect-a-tar-archive}
+## 模組配置 {#module-layout}
 
-這個完整程式會寫入一個二進位檔案項目，並以明確限制將其讀回。在專案中使用 `verum run --tier interpret` 執行此程式。
+| 模組 | 匯出項目 |
+| --- | --- |
+| `core.archive` | `public module tar`、`Archive` 協定、`ArchiveEntry`（及其 getter）、`ArchiveEntryKind`、`ArchiveAlgorithm`、`ArchiveError`、`TarFormat`、`tar_format`、`adapter_for`、`tar_entry_to_universal`、`universal_to_tar_entry`、`archive_algorithm_tag`、`archive_algorithm_extensions`、通用建構子（`entry_for_file`、`entry_for_directory`、`entry_for_symlink`），以及來自 `core.archive.tar` 帶有 `tar_` 前綴的重新匯出。 |
+| `core.archive.tar` | `TarEntry`（及其 getter）、`EntryType`、`entry_type_byte`、`TarError`、`TarReadLimits`、`TarReadLimit`、`TarReadError`、`read_archive_strict`、`read_archive`、`write_archive`、`entry_for_file`、`entry_for_directory`、`entry_for_symlink`、`entry_for_symlink_with_mode`、`entry_for_hardlink`。 |
+
+## 快速入門：建立並嚴格驗證 tar 封存檔 {#quick-start-create-and-strictly-verify-a-tar-archive}
+
+這個完整程式會建構包含一個二進位項目的 tar 封存檔，並使用明確的 `TarReadLimits` 加以驗證（以 `verum run --tier interpret` 執行）：
 
 ```verum
 mount core.archive.tar.{
-    TarEntry, TarReadLimits, entry_for_file, write_archive, read_archive_strict,
+    TarEntry, TarReadLimits, entry_for_file, read_archive_strict, write_archive,
 };
 
 fn main() {
     let content: List<Byte> = [0_u8, 65_u8, 255_u8];
     let entries: List<TarEntry> = [entry_for_file("payload.bin", content, 0o644, 0)];
     let bytes = write_archive(&entries).unwrap();
+
     let limits = TarReadLimits {
-        max_input_bytes: 4096, max_entries: 1, max_entry_bytes: 3,
-        max_total_content_bytes: 3, max_extensions: 0,
-        max_extension_bytes: 0, max_text_bytes: 64,
+        max_input_bytes: 4096,
+        max_entries: 1,
+        max_entry_bytes: 3,
+        max_total_content_bytes: 3,
+        max_extensions: 0,
+        max_extension_bytes: 0,
+        max_text_bytes: 64,
         max_trailing_padding_bytes: 0,
     };
     let decoded = read_archive_strict(bytes.as_slice(), &limits).unwrap();
@@ -42,106 +54,194 @@ fn main() {
 }
 ```
 
-此範例測試的是直譯器執行環境，並不保證原生 AOT 對每項封存操作皆提供支援。
+## 將 `core.archive` 與 `core.compress` 組合使用（`.tar.gz`／`.tar.zst`） {#composing-core-archive-with-core-compress-tar-gz-tar-zst}
 
-## 借用項目視圖 {#borrowed-entry-views}
+`core.archive` 刻意讓壓縮保持正交。若要產生並安全解開 `.tar.gz` 套件，請在寫入時以 `core.compress.mod_gzip.Gzip.encode` 編碼 tar 位元組，並在讀取時先以有界的 `Gzip.decode_single` 解碼，再將解壓縮後的位元組傳遞給 `read_archive_strict`：
 
-`TarEntry` 將其欄位私有儲存。存取子會借用已儲存的值；讀取路徑、種類或酬載無須複製整個項目。
+```verum
+mount core.archive.tar.{
+    TarEntry, TarReadError, TarReadLimits, entry_for_file,
+    read_archive_strict, write_archive,
+};
+mount core.compress.mod_gzip.Gzip;
 
-| 方法 | 傳回型別 | 意義 |
-|---|---|---|
-| `path()` | `&Text` | 封存路徑，以 `/` 作為分隔符號。 |
-| `entry_type()` | `&EntryType` | 一般檔案、目錄、連結或其他 tar 種類。 |
-| `content()` | `&List<Byte>` | 確切的二進位酬載。 |
-| `mode()` | `Int` | POSIX 權限模式位元。 |
-| `mtime()` | `Int` | 修改時間（Unix 秒數）。 |
+fn pack_tar_gz(entries: &List<TarEntry>) -> List<Byte> {
+    let tar_bytes = write_archive(entries).unwrap();
+    let mut gz_out: List<Byte> = List.new();
+    let _ = Gzip.encode(tar_bytes.as_slice(), 6, &mut gz_out).unwrap();
+    gz_out
+}
 
-請確保借用視圖維持在其所屬項目的生命週期內。當值必須比該擁有者存活更久時，請進行明確複製。檢視 `EntryType.Symlink(target)` 與 `EntryType.Hardlink(target)` 以讀取連結目標；連結並非一般檔案。
+fn unpack_tar_gz(
+    gz_bytes: &[Byte],
+    max_uncompressed: Int,
+    limits: &TarReadLimits,
+) -> Result<List<TarEntry>, TarReadError> {
+    let mut tar_bytes: List<Byte> = List.new();
+    let _ = Gzip.decode_single(gz_bytes, max_uncompressed, &mut tar_bytes).unwrap();
+    read_archive_strict(tar_bytes.as_slice(), limits)
+}
+```
 
-## 建構子與寫入 {#constructors-and-writing}
+將 `Gzip.encode` / `Gzip.decode_single` 替換為 `core.compress.mod_zstd.Zstd.encode` / `Zstd.decode`，即可用相同的兩階段有界紀律來產生並驗證 `.tar.zst` 套件。
 
-以下函式位於 `core.archive.tar` 並傳回 `TarEntry`：
+## `core.archive.tar` — Tar 項目、型別與寫入 {#core-archive-tar-tar-entries-types-and-writing}
 
-| 建構子 | 引數 |
-|---|---|
-| `entry_for_file` | `path: Text`, `content: List<Byte>`, `mode: Int`, `mtime: Int` |
-| `entry_for_directory` | `path: Text`, `mode: Int`, `mtime: Int` |
-| `entry_for_symlink` | `path: Text`, `target: Text`, `mtime: Int`；模式預設為 `0o777`。 |
-| `entry_for_symlink_with_mode` | `path: Text`, `target: Text`, `mode: Int`, `mtime: Int` |
-| `entry_for_hardlink` | `path: Text`, `target: Text`, `mode: Int`, `mtime: Int` |
+### `TarEntry` 借用視圖 {#tarentry-borrowed-views}
 
-`write_archive(&List<TarEntry>)` 會傳回包含未壓縮 tar 位元組的 `Result<List<Byte>, TarError>`。它不會寫入檔案、壓縮結果或授予解壓縮項目的權限。若要將 tar 位元組封裝進 gzip，請將其連同壓縮等級與輸出緩衝區傳遞給 [`Gzip.encode`](/zh-tw/docs/stdlib/compress)。
+`TarEntry` 將所有欄位設為私有，使呼叫端得以透過參考檢視路徑、種類與二進位酬載而無需複製：
+
+| 方法 | 回傳型別 | 意義 |
+| --- | --- | --- |
+| `path()` | `&Text` | 使用 `/` 分隔符號的封存路徑（未經驗證；呼叫端在解壓縮至磁碟前必須先正規化與篩檢）。 |
+| `entry_type()` | `&EntryType` | 一般檔案、目錄、符號連結／硬連結（攜帶目標 `&Text`）或特殊 tar 型別。 |
+| `content()` | `&List<Byte>` | 確切的二進位酬載（僅對一般檔案為非空）。 |
+| `mode()` | `Int` | POSIX 權限位元（例如 `0o644` 或 `0o755`）。 |
+| `mtime()` | `Int` | 以 Unix 秒數表示的修改時間。 |
+
+### `EntryType` 與建構子 {#entrytype-and-constructors}
+
+`EntryType` 具備九個變體（`RegularFile`、`Directory`、`Symlink(Text)`、`Hardlink(Text)`、`CharDevice`、`BlockDevice`、`Fifo`、`PaxExtendedHeader`、`PaxGlobalHeader`），並透過 `entry_type_byte(&EntryType) -> Byte` 映射至正準 USTAR typeflag ASCII 位元組（`'0'`、`'5'`、`'2'`、`'1'`、`'3'`、`'4'`、`'6'`、`'x'`、`'g'`）。
+
+| 建構子（`core.archive.tar`） | 簽章 | 備註 |
+| --- | --- | --- |
+| `entry_for_file` | `(path: Text, content: List<Byte>, mode: Int, mtime: Int) -> TarEntry` | 一般檔案；設定 `size = content.len()`、`uid/gid = Some(0)`。 |
+| `entry_for_directory` | `(path: Text, mode: Int, mtime: Int) -> TarEntry` | 內容為空的目錄項目。 |
+| `entry_for_symlink` | `(path: Text, target: Text, mtime: Int) -> TarEntry` | 使用慣例 `0o777` 權限模式的符號連結。 |
+| `entry_for_symlink_with_mode` | `(path: Text, target: Text, mode: Int, mtime: Int) -> TarEntry` | 保留明確 POSIX 權限模式的符號連結。 |
+| `entry_for_hardlink` | `(path: Text, target: Text, mode: Int, mtime: Int) -> TarEntry` | 不存取檔案系統而直接儲存 `target` 的硬連結。 |
+
+`write_archive(entries: &List<TarEntry>) -> Result<List<Byte>, TarError>` 會輸出 USTAR 標頭並附上兩個終止用的 512 位元組零區塊。若路徑無法在 `/` 邊界處切分為 155 位元組的前綴與 100 位元組的名稱，則會自動在其前方附加一個攜帶 `path` 的區域 PAX 擴充標頭。
+
+`TarError`（9 個變體，實作 `Display` 與 `Debug`）：`TruncatedArchive`、`BadMagic`、`InvalidNumeric(Text)`、`InvalidChecksum`、`UnsupportedTypeflag(Byte)`、`NameTooLong`、`PaxParseError(Text)`、`InvalidUtf8`、`UnexpectedEof`。
 
 ## 嚴格完整串流讀取 {#strict-complete-stream-reading}
 
-`read_archive_strict(bytes: &[Byte], limits: &TarReadLimits)` 傳回 `Result<List<TarEntry>, TarReadError>`。其支援的規範設定（profile）包括：
+`read_archive_strict(bytes: &[Byte], limits: &TarReadLimits) -> Result<List<TarEntry>, TarReadError>` 會先針對明確的設定檔與資源預算驗證整份未壓縮 tar 緩衝區，之後才回傳任何項目。
 
-- 精確的 USTAR 與 GNU 標頭，包含經檢查的非負八進位數與 GNU 二進位數字。
-- 一般檔案、目錄、符號連結與硬連結。
-- GNU 長路徑與長連結擴充。
-- 每個項目最多一個本地 PAX 標頭，包含 `path`、`linkpath`、`size`、`uid`、`gid`、`uname`、`gname` 與整數 `mtime` 欄位。PAX `size` 控制緊隨其後之項目的實體酬載與填補（padding）。
+**接受的設定檔：**
 
-路徑與文字中繼資料必須為 UTF-8。讀取器會拒絕擴充值中嵌入的 NUL 字元、重複或互相衝突的擴充、孤立擴充、全域 PAX、稀疏檔案、裝置檔、FIFO、未知的 PAX 鍵與不支援的型別旗標。負數或分數形式的數值中繼資料會被拒絕。已設定符號位元的模稜兩可 GNU 二進位數字亦會被拒絕。
+- 精確的 USTAR（`"ustar\000"`）與 GNU（`"ustar  \0"`）512 位元組標頭，包含經檢查的總和檢查碼與非負八進位或 GNU 二進位數值欄位。
+- 一般檔案（`'0'` / NUL）、目錄（`'5'`）、硬連結（`'1'`）與符號連結（`'2'`）。
+- GNU 長路徑（`'L'`）與長連結（`'K'`）擴充（必須以單一 NUL 結尾且不得包含內嵌 NUL）。
+- 每個項目至多一個區域 PAX 標頭（`'x'`），僅限 `path`、`linkpath`、`size`、`uid`、`gid`、`uname`、`gname` 與整數 `mtime`。PAX 的 `size` 僅控管該項目的酬載與填補，絕不會控管擴充標頭自身的主體。
 
-每個酬載都需要完整的零填補。封存檔必須以兩個零區塊結尾；任何剩餘輸入都必須完全由受限的完整零區塊組成。當較後面的項目或尾隨位元組失敗時，不會傳回部分項目清單。
+**拒絕的輸入：**
 
-### 資源限制 {#resource-limits}
+- 全域 PAX（`'g'`）、稀疏檔案、字元／區塊裝置、FIFO、未知 typeflag 與未知 PAX 鍵。
+- 非 UTF-8 文字、擴充內的內嵌 NUL、重複或互相衝突的 GNU/PAX 覆寫、孤立擴充、帶有非零酬載的非檔案項目、負數或小數數值，以及設有符號位元的 GNU 二進位欄位。
+- 非零的酬載填補、缺失或孤立的零終止區塊，以及非零或未對齊區塊的尾隨資料。
 
-`TarReadLimits` 的每個欄位皆為公開且必填。所有限制皆為非負整數；零代表禁止該資源。合法的空封存檔仍需至少 1024 個輸入位元組，以容納其兩個終止區塊。
+### `TarReadLimits`、`TarReadLimit` 與 `TarReadError` {#tarreadlimits-tarreadlimit-and-tarreaderror}
 
-| 欄位 | 配額上限 |
-|---|---|
-| `max_input_bytes` | 總計未壓縮 tar 輸入量。 |
-| `max_entries` | 傳回的項目數，不含擴充標頭。 |
-| `max_entry_bytes` | 單一傳回項目的酬載位元組數。 |
-| `max_total_content_bytes` | 所有傳回項目的總計酬載位元組數。 |
-| `max_extensions` | 擴充標頭的數量。 |
-| `max_extension_bytes` | 總計擴充酬載位元組數。 |
-| `max_text_bytes` | 已解碼文字欄位的長度。 |
-| `max_trailing_padding_bytes` | 必要結束區塊之後的零填補量。 |
+`TarReadLimits` 的每個欄位皆為公開且必須為非負數（`0` 表示禁止該項資源；即使是合法的空封存檔，也因需要兩個零終止區塊而要求 `max_input_bytes >= 1024`）：
 
-超過限制的失敗會傳回標明該配額的 `TarReadError.LimitExceeded(TarReadLimit)`。其他錯誤會區分格式錯誤的標頭、填補、終止符、尾隨資料與擴充記錄。`TarReadError.Format(TarError)` 會保留底層標頭或數值錯誤；`TarReadError.InvalidLimits` 則會拒絕負的配額。
+| `TarReadLimits` 欄位 | 對應 `TarReadLimit` 變體 | 所控管的預算 |
+| --- | --- | --- |
+| `max_input_bytes` | `InputBytes` | 未壓縮輸入緩衝區的總長度。 |
+| `max_entries` | `EntryCount` | 回傳的項目數（不含擴充標頭）。 |
+| `max_entry_bytes` | `EntryBytes` | 任何單一回傳項目的酬載大小。 |
+| `max_total_content_bytes` | `TotalContentBytes` | 所有回傳項目的合計酬載位元組數。 |
+| `max_extensions` | `ExtensionCount` | PAX / GNU 擴充標頭的數量。 |
+| `max_extension_bytes` | `ExtensionBytes` | 所有擴充標頭的合計酬載位元組數。 |
+| `max_text_bytes` | `TextBytes` | 任何解碼後路徑、連結目標或擁有者字串的位元組長度。 |
+| `max_trailing_padding_bytes` | `TrailingPaddingBytes` | 在兩個必要結束區塊之後所允許的完整零區塊位元組數。 |
 
-### 應用程式准入檢查 {#application-admission}
+`TarReadError`（11 個變體，實作 `Display` 與 `Debug`）：`Format(TarError)`、`InvalidLimits`、`LimitExceeded(TarReadLimit)`、`InvalidPadding`、`MissingTerminator`、`InvalidTerminator`、`TrailingData`、`InvalidExtension(Text)`、`ConflictingExtension(Text)`、`OrphanExtension`、`UnsupportedPaxKey(Text)`。
 
-嚴格的格式驗證並不會使封存路徑在解壓縮時自動安全。應用程式必須獨立拒絕絕對路徑、路徑遍歷（traversal）、重複名稱與相互衝突的檔案／目錄路徑，並決定是否允許連結。壓縮輸入在進行剖析前，需要另外設定展開上限。Cog 套件發布還需要核對碼（checksum）與資訊清單一致；請參閱[原始碼封存檔](/zh-tw/docs/tooling/cog-packages#source-archive)。
+### 應用程式准入與寬鬆讀取器 {#application-admission-and-the-permissive-reader}
 
-### 寬鬆讀取器 {#permissive-reader}
+:::caution{title="嚴格格式驗證不等同於解壓縮安全性"}
+`read_archive_strict` 僅驗證線路訊框與資源上限。在將不受信任的封存檔解壓縮至磁碟前，應用程式必須獨立拒絕絕對路徑、`..` 遍歷元件、重複或互相衝突的檔案／目錄路徑以及非預期的符號／硬連結，並在進行 tar 解析前限制壓縮展開大小。關於 Cog 發布檢查，請參閱[原始碼封存檔](/zh-tw/docs/tooling/cog-packages#source-archive)。
+:::
 
-`read_archive(bytes: &[Byte]) -> Result<List<TarEntry>, TarError>` 保留了舊有的寬鬆行為。它不是准入驗證器：它不要求嚴格的完整輸入框架檢查，也不實作嚴格的 GNU 規範設定。`TarFormat.unpack` 使用此讀取器；當需要嚴格合約時，請直接使用 `read_archive_strict`。
+`read_archive(bytes: &[Byte]) -> Result<List<TarEntry>, TarError>` 保留舊有的寬鬆訊框處理行為（允許缺失結束區塊與全域 PAX 標頭且不設資源上限）。`TarFormat.unpack` 會委派給 `read_archive`；凡是需要嚴格准入驗證的場合，請直接呼叫 `read_archive_strict`。
 
-## 通用封存協定 {#universal-archive-protocol}
+## 通用 `Archive` 協定與 `ArchiveEntry` {#universal-archive-protocol-and-archiveentry}
 
-`core.archive.Archive` 定義了 `algorithm()`、`pack(&List<ArchiveEntry>)` 與 `unpack(&[Byte])`。打包會傳回封存位元組；解包會傳回項目清單；兩個操作皆傳回 `Result<…, ArchiveError>`。
+`core.archive` 在 `ArchiveEntry` 與 `Archive` 協定之上定義了格式中立層：
 
-`ArchiveEntry` 私有儲存路徑、POSIX 權限模式、修改時間、種類與二進位酬載。`ArchiveEntryKind` 表示一般檔案、目錄、符號連結與硬連結。父模組的 `entry_for_file`、`entry_for_directory` 與 `entry_for_symlink` 用於建構通用項目。其在 `core.archive.tar` 中的對應函式則建構特定格式的項目；父模組亦以 `tar_` 前綴重新匯出那些建構子。
+```verum
+public type Archive is protocol {
+    fn algorithm(&self) -> ArchiveAlgorithm;
+    fn pack(&self, entries: &List<ArchiveEntry>) -> Result<List<Byte>, ArchiveError>;
+    fn unpack(&self, bytes: &[Byte]) -> Result<List<ArchiveEntry>, ArchiveError>;
+};
+```
 
-### TarEntry ↔ ArchiveEntry 轉接器 {#tarentry-archiveentry-adapters}
+### `ArchiveEntry` 存取子與建構子 {#archiveentry-accessors-and-constructors}
 
-| 函式 | 結果 |
-|---|---|
-| `tar_entry_to_universal(&TarEntry)` | `Result<ArchiveEntry, ArchiveError>` |
-| `universal_to_tar_entry(&ArchiveEntry)` | `TarEntry` |
+`ArchiveEntry` 將欄位設為私有，並公開五個唯讀存取子：
 
-轉換使用公開的借用視圖與建構子。它們會保留路徑、權限模式、修改時間、二進位內容與支援的連結目標。不支援的 tar 種類會傳回 `ArchiveError.InvalidEntry`；它們絕不會被重新標記為一般檔案。`TarFormat.unpack` 會向上傳播該失敗，而不會傳回部分的通用項目清單。
+| 方法 | 回傳型別 | 意義 |
+| --- | --- | --- |
+| `path()` | `&Text` | 封存檔內的項目路徑。 |
+| `mode()` | `Int` | POSIX 權限位元（例如 `0o644`）。 |
+| `mtime()` | `Int` | 以 Unix 秒數表示的修改時間（未設定時為 `0`）。 |
+| `kind()` | `&ArchiveEntryKind` | `ArchiveRegularFile`、`ArchiveDirectory`、`ArchiveSymlink(Text)` 或 `ArchiveHardlink(Text)`。 |
+| `content()` | `&List<Byte>` | 檔案酬載位元組（僅對一般檔案為非空）。 |
 
-通用模型沒有 UID、GID 或擁有者名稱欄位。這些欄位會在轉換時遺失；轉換回去時會使用 tar 建構子的預設擁有者值。當特定格式的擁有權中繼資料很重要時，請直接使用 `TarEntry`。
+使用 `core.archive.{entry_for_file, entry_for_directory, entry_for_symlink}` 建構通用項目（根模組亦將 tar 專屬建構子重新匯出為 `tar_entry_for_file`、`tar_entry_for_directory`、`tar_entry_for_symlink`、`tar_entry_for_symlink_with_mode`、`tar_entry_for_hardlink`、`tar_read_archive` 與 `tar_write_archive`）。
+
+### 通用 `Archive` 實務範例 {#universal-archive-worked-example}
+
+```verum
+mount core.archive.{
+    Archive, ArchiveEntry, ArchiveEntryKind, ArchiveError,
+    entry_for_directory, entry_for_file, tar_format,
+};
+
+fn roundtrip_universal() -> Result<(), ArchiveError> {
+    let entries: List<ArchiveEntry> = [
+        entry_for_directory("src", 0o755, 0),
+        entry_for_file("src/main.vr", "fn main() {}".as_bytes().to_list(), 0o644, 0),
+    ];
+
+    let fmt = tar_format();
+    let archive_bytes = fmt.pack(&entries)?;
+    let decoded = fmt.unpack(archive_bytes.as_slice())?;
+
+    assert_eq(decoded.len(), 2);
+    assert_eq(*decoded[0].path(), "src");
+    assert_eq(decoded[0].mode(), 0o755);
+    assert(decoded[0].kind() is ArchiveEntryKind.ArchiveDirectory);
+    assert_eq(*decoded[1].path(), "src/main.vr");
+    assert_eq(decoded[1].mtime(), 0);
+    assert(!decoded[1].content().is_empty());
+    Result.Ok(())
+}
+```
+
+### `TarEntry` ↔ `ArchiveEntry` 轉換 {#tarentry-archiveentry-conversion}
+
+| 函式 | 簽章 | 備註 |
+| --- | --- | --- |
+| `tar_entry_to_universal` | `fn tar_entry_to_universal(t: &TarEntry) -> Result<ArchiveEntry, ArchiveError>` | 保留路徑、權限模式、修改時間、內容與支援的連結目標。以 `ArchiveError.InvalidEntry` 拒絕裝置、FIFO 與 PAX 種類。捨棄 `uid`、`gid`、`uname` 與 `gname`。 |
+| `universal_to_tar_entry` | `fn universal_to_tar_entry(e: &ArchiveEntry) -> TarEntry` | 以預設擁有者中繼資料（`uid/gid = Some(0)`、空的 `uname`/`gname`）重建 `TarEntry`。 |
 
 ### 演算法分派 {#algorithm-dispatch}
 
-`tar_format() -> TarFormat` 建構具體的 tar 轉接器。所宣告的 `adapter_for(ArchiveAlgorithm)` 傳回 `Result<Heap<dyn Archive>, ArchiveError>`；其泛型的堆積轉協定（heap-to-protocol）強制轉型尚未經具體轉接器範例確立，在嚴格原始碼檢查時可能會失敗。當該工廠函式被拒絕時，請使用具體轉接器。
+`tar_format() -> TarFormat` 建構實作了 `Archive` 的具體 tar 配接器。`adapter_for(a: ArchiveAlgorithm) -> Result<Heap<dyn Archive>, ArchiveError>` 對尚未實作的格式會回傳 `ArchiveError.UnsupportedAlgorithm`；請注意動態 `Heap<dyn Archive>` 強制轉型在嚴格原始碼檢查下可能會失敗，因此建議直接優先使用 `tar_format()`。
 
-| 演算法 | 標籤 | 副檔名 | 轉接器 |
-|---|---|---|---|
-| `Tar` | `tar` | `tar` | `TarFormat` |
-| `Zip` | `zip` | `zip`, `jar` | 未實作。 |
-| `Ar` | `ar` | `a`, `ar` | 未實作。 |
-| `Cpio` | `cpio` | `cpio` | 未實作。 |
+| `ArchiveAlgorithm` | `archive_algorithm_tag` | `archive_algorithm_extensions` | 具體配接器 |
+| --- | --- | --- | --- |
+| `Tar` | `"tar"` | `["tar"]` | `TarFormat` |
+| `Zip` | `"zip"` | `["zip", "jar"]` | 未實作（`UnsupportedAlgorithm`） |
+| `Ar` | `"ar"` | `["a", "ar"]` | 未實作（`UnsupportedAlgorithm`） |
+| `Cpio` | `"cpio"` | `["cpio"]` | 未實作（`UnsupportedAlgorithm`） |
 
-`archive_algorithm_tag` 與 `archive_algorithm_extensions` 接受 `&ArchiveAlgorithm`；它們無須檢視位元組即可辨識所選格式。不可用的轉接器會傳回 `ArchiveError.UnsupportedAlgorithm(ArchiveAlgorithm)`。格式錯誤使用 `ArchiveError.Format(Text)`；不支援的項目使用 `ArchiveError.InvalidEntry(Text)`。
+`ArchiveError`（實作 `Display` 與 `Debug`）：`Format(Text)`、`UnsupportedAlgorithm(ArchiveAlgorithm)`、`InvalidEntry(Text)`。
 
-## 實作參考 {#implementation-references}
+## 狀態 {#status}
 
-- [Tar 原始碼與公開 API](https://github.com/verum-lang/verum/blob/main/core/archive/tar.vr)
-- [通用封存轉接器](https://github.com/verum-lang/verum/blob/main/core/archive/mod.vr)
-- [可執行的封存控制測試](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar)
+| 檔案 | 狀態 | 備註 |
+| --- | --- | --- |
+| `mod.vr` | **undocumented** | 通用 `Archive` 協定、`ArchiveEntry`、`TarFormat` 與 `tar_` 重新匯出。 |
+| `tar.vr` | **regression-only** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — `EntryType`、`entry_type_byte`、`TarError`、建構子與嚴格讀取器控制項。 |
+
+## 另請參閱 {#see-also}
+
+- [`core.compress`](/zh-tw/docs/stdlib/compress) — 圍繞封存串流組合使用的 gzip、Brotli、Zstd 與 LZ4 編解碼器。
+- [`core.encoding`](/zh-tw/docs/stdlib/encoding) — 結構化資料序列化格式。
+- [`core.io`](/zh-tw/docs/stdlib/io) — 位元組串流 I/O 原語。
+- [Cog 原始碼封存檔](/zh-tw/docs/tooling/cog-packages#source-archive) — 套件封存配置與資訊清單檢查。

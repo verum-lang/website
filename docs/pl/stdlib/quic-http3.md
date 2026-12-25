@@ -1,64 +1,120 @@
 ---
-title: "QUIC i HTTP/3 — przekierowanie"
-description: "Odnośnik do dedykowanych sekcji dokumentacji stosu QUIC v1 (RFC 9000/9001/9002), TLS 1.3 oraz HTTP/3 (RFC 9114) + QPACK (RFC 9204) w czystym Verum."
+title: "Stos QUIC, HTTP/3 i TLS 1.3"
+description: "Przegląd stosu transportowego w czystym Verum: QUIC v1 (RFC 9000/9001/9002), TLS 1.3 (RFC 8446) oraz HTTP/3 (RFC 9114) + QPACK (RFC 9204)."
 status: partial
+status_detail: "Kodeki sieciowe i maszyny stanowe TLS 1.3, QUIC v1 oraz HTTP/3/QPACK w czystym Verum są zaimplementowane w core.net.{tls13, quic, h3, http3}; zgodność obejmuje od stabilnych podmodułów stałych sieciowych/kodeków po pokrycie regression-only i częściowe w czasie wykonania."
 locale: "pl"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "5d6701f2c1c46126"
+canonicalSha256: "49d12acadbae69d6"
 slug: "/pl/docs/stdlib/quic-http3"
 ---
 
-# QUIC i HTTP/3 {#quic-and-http-3}
+# Stos QUIC, HTTP/3 i TLS 1.3 {#quic-http-3-tls-1-3-stack}
 
-Dokumentacja stosu QUIC v1 (RFC 9000, RFC 9001, RFC 9002), TLS 1.3 oraz
-HTTP/3 (RFC 9114) + QPACK (RFC 9204) w czystym Verum znajduje się w dedykowanych
-sekcjach referencyjnych odzwierciedlających strukturę modułów `core.net.*`:
+Verum dostarcza kompletny, nowoczesny stos transportowy w czystym Verum w
+**Pierścieniu 5 — domena** (`core/rings.toml`), zbudowany na prymitywach
+kryptograficznych Pierścienia 1.5 (`core.security.{aead, cipher, ecc, kdf}`,
+`core.hash`, `core.mac`) oraz gniazdach UDP/TCP V-LLSI bez zewnętrznych
+bibliotek TLS ani QUIC w języku C.
 
-- **[`core.net.quic`](/pl/docs/stdlib/net/quic)** — transport QUIC v1 (RFC
-  9000 / 9001 / 9002), z dedykowanymi stronami dla
-  [ramek](/pl/docs/stdlib/net/quic/frames),
-  [pakietów](/pl/docs/stdlib/net/quic/packets),
-  [kryptografii](/pl/docs/stdlib/net/quic/crypto),
-  [parametrów transportowych](/pl/docs/stdlib/net/quic/transport-params) oraz
-  [odzyskiwania po utracie pakietów](/pl/docs/stdlib/net/quic/recovery).
-- **[`core.net.h3`](/pl/docs/stdlib/net/http3)** — HTTP/3 (RFC 9114) i
-  QPACK (RFC 9204) osadzone na warstwie QUIC, z dedykowanymi stronami dla
-  [ramek](/pl/docs/stdlib/net/http3/frames),
-  [QPACK](/pl/docs/stdlib/net/http3/qpack),
-  [priorytetów](/pl/docs/stdlib/net/http3/priority) oraz
-  [wypychania przez serwer (server push)](/pl/docs/stdlib/net/http3/server-push).
-- **[`core.net.tls13`](/pl/docs/stdlib/net/tls)** — uzgadnianie (handshake)
-  TLS 1.3 przenoszone wewnątrz ramek `CRYPTO` protokołu QUIC, z dedykowanymi
-  stronami dla [automatu stanów uzgadniania](/pl/docs/stdlib/net/tls/handshake),
-  [katalogu rozszerzeń](/pl/docs/stdlib/net/tls/extensions),
-  [harmonogramu kluczy](/pl/docs/stdlib/net/tls/keyschedule) oraz
-  [warstwy rekordów](/pl/docs/stdlib/net/tls/record-layer).
+## Warstwy protokołów {#protocol-layering}
 
-## Przegląd architektury {#architecture-overview}
+```mermaid
+flowchart TB
+    APP["Aplikacja / Serwer Weft (core.net.weft.{http3, h3})"]
+    H3["HTTP/3 + QPACK (środowisko core.net.http3 i silnik sieciowy core.net.h3)"]
+    QUIC["Transport QUIC v1 (core.net.quic: strumienie, pakiety, odzyskiwanie, CC)"]
+    TLS["Uzgadnianie i harmonogram kluczy TLS 1.3 (core.net.tls13)"]
+    UDP["Transport UDP (core.net.udp / core.net.quic.transport)"]
+    SYS["Wywołania systemowe platformy V-LLSI (core.sys)"]
 
-Warstwa transportowa, ochrona pakietów, wykrywanie utraty pakietów i kontrola
-przeciążeń (NewReno, CUBIC, BBR), uzgadnianie TLS 1.3 oraz kodeki HTTP/3 + QPACK
-zostały zaimplementowane w czystym Verum bez zewnętrznych warstw pośrednich
-bibliotek QUIC w języku C. Aktywne punkty wejścia czasu wykonania w czystym Verum
-są eksportowane przez `core.net.quic` (`QuicConnection`, `QuicListener`,
-`QuicStream`, `QuicConfig`) oraz `core.net.http3` (`Http3Client`, `Http3Server`,
-`Http3Request`, `Http3Response`, `QpackEncoder`, `QpackDecoder`), obok typowanych
-fasad protokołów w `core.net.quic.api` (`QuicClient`, `QuicServer`) i
-`core.net.h3.{client, server}` (`H3Client`, `H3Server`).
+    APP --> H3
+    H3 --> QUIC
+    QUIC <--> TLS
+    QUIC --> UDP
+    UDP --> SYS
+```
 
-## Przykłady z poradnika Cookbook {#cookbook-examples}
+W przeciwieństwie do TCP+TLS, gdzie TLS ramkuje rekordy bezpośrednio nad
+strumieniem bajtów, QUIC przenosi komunikaty uzgadniania TLS 1.3 wewnątrz
+ramek `CRYPTO` i wykorzystuje harmonogram kluczy TLS 1.3
+(`core.net.tls13.keyschedule`) do wyprowadzania kluczy ochrony pakietów oraz
+ochrony nagłówków QUIC (`core.net.quic.crypto`).
 
-Uruchamialne przykłady klienta i serwera znajdziesz tutaj:
+## Szybki start: żądanie klienta HTTP/3 {#quick-start-http-3-client-request}
 
-- [`quic-client`](/pl/docs/cookbook/quic-client)
-- [`quic-server`](/pl/docs/cookbook/quic-server)
-- [`h3-client`](/pl/docs/cookbook/h3-client)
-- [`h3-server`](/pl/docs/cookbook/h3-server)
+`core.net.http3.Http3Client` otwiera połączenie QUIC v1 (negocjując ALPN
+`"h3"`), ustanawia jednokierunkowe strumienie sterowania HTTP/3 i QPACK oraz
+wysyła żądania przez dwukierunkowe strumienie QUIC:
 
-## Status zgodności {#conformance-status}
+```verum
+mount core.net.addr.{SocketAddr};
+mount core.net.http.{Method};
+mount core.net.http2.hpack.{HeaderField};
+mount core.net.quic.{QuicConfig};
+mount core.net.http3.{Http3Client, Http3Error};
 
-Status zgodności poszczególnych modułów oraz znane ograniczenia są śledzone na
-indywidualnych stronach [`core.net.quic`](/pl/docs/stdlib/net/quic),
-[`core.net.h3`](/pl/docs/stdlib/net/http3) i
-[`core.net.tls13`](/pl/docs/stdlib/net/tls) oraz w pliku
-`core-tests/INVENTORY.md`.
+async fn fetch_h3(peer: &SocketAddr) -> Result<Text, Http3Error> {
+    let config = QuicConfig.client(&"example.com")
+        .with_alpn(&["h3"]);
+
+    let client = Http3Client.connect(peer, config).await?;
+    let headers: List<HeaderField> = List.new();
+    let resp = client.request(Method.Get, &"/health", &headers, b"").await?;
+    let body = Text.from_utf8_lossy(resp.body.as_slice());
+    client.close().await?;
+    Result.Ok(body)
+}
+```
+
+Dla surowych multipleksowanych strumieni QUIC bez ramkowania HTTP/3 połącz się
+za pomocą `core.net.quic.QuicConnection.connect(&peer, config)` i otwieraj
+strumienie przez `conn.open_bidi_stream().await` lub `conn.open_uni_stream().await`.
+
+## Sekcje referencyjne {#reference-sections}
+
+Każda warstwa protokołu posiada dedykowaną wielostronicową dokumentację
+odzwierciedlającą drzewo modułów `core.net.*`:
+
+| Warstwa | Moduł(y) | Sekcja referencyjna | Podstrony |
+| --- | --- | --- | --- |
+| **TLS 1.3** | `core.net.tls13` (oraz opakowanie strumienia `core.net.tls`) | [`core.net.tls13`](/pl/docs/stdlib/net/tls/) | [Uzgadnianie](/pl/docs/stdlib/net/tls/handshake), [Rozszerzenia](/pl/docs/stdlib/net/tls/extensions), [Harmonogram kluczy](/pl/docs/stdlib/net/tls/keyschedule), [Warstwa rekordów](/pl/docs/stdlib/net/tls/record-layer) |
+| **QUIC v1** | `core.net.quic` | [`core.net.quic`](/pl/docs/stdlib/net/quic/) | [Ramki](/pl/docs/stdlib/net/quic/frames), [Pakiety](/pl/docs/stdlib/net/quic/packets), [Kryptografia](/pl/docs/stdlib/net/quic/crypto), [Parametry transportowe](/pl/docs/stdlib/net/quic/transport-params), [Odzyskiwanie](/pl/docs/stdlib/net/quic/recovery) |
+| **HTTP/3 & QPACK** | `core.net.h3` oraz `core.net.http3` | [`core.net.h3` / `core.net.http3`](/pl/docs/stdlib/net/http3/) | [Ramki](/pl/docs/stdlib/net/http3/frames), [QPACK](/pl/docs/stdlib/net/http3/qpack), [Priorytety](/pl/docs/stdlib/net/http3/priority), [Wypychanie przez serwer](/pl/docs/stdlib/net/http3/server-push) |
+
+## Wysokopoziomowe API uruchomieniowe a silniki protokołów sans-I/O {#high-level-runtime-vs-sans-i-o-protocol-engines}
+
+| Warstwa | Wysokopoziomowe asynchroniczne API uruchomieniowe | Silnik sieciowy i maszyny stanowe sans-I/O |
+| --- | --- | --- |
+| **TLS 1.3** | `core.net.tls.{TlsStream, TlsConnector, TlsAcceptor, TlsConfig}` | `core.net.tls13.{record, keyschedule, handshake, session}` |
+| **QUIC v1** | `core.net.quic.{QuicConnection, QuicListener, QuicStream, QuicConfig}` | `core.net.quic.{packet, frame, crypto, recovery, stream_sm, connection_sm, api, transport}` |
+| **HTTP/3** | `core.net.http3.{Http3Client, Http3Server}` | `core.net.h3.{connection, frame, settings, priority, push, streaming, webtransport, qpack, client, server}` |
+
+Wybieraj wysokopoziomowe API uruchomieniowe podczas pisania aplikacji
+sieciowych. Używaj bezpośrednio silników protokołów sans-I/O podczas
+osadzania we własnych pętlach zdarzeń, pisania deterministycznych testów
+symulacyjnych lub budowania serwerów proxy i analizatorów protokołów.
+
+## Przykłady w księdze receptur (Cookbook) {#cookbook-examples}
+
+- [`quic-client`](/pl/docs/cookbook/quic-client) — otwieranie połączenia QUIC v1 i wymiana danych na dwukierunkowym strumieniu.
+- [`quic-server`](/pl/docs/cookbook/quic-server) — wiązanie `QuicListener` i przyjmowanie multipleksowanych strumieni.
+- [`h3-client`](/pl/docs/cookbook/h3-client) — wysyłanie żądań HTTP/3 nad QUIC.
+- [`h3-server`](/pl/docs/cookbook/h3-server) — serwowanie odpowiedzi HTTP/3 za pomocą `Http3Server`.
+
+## Status {#status}
+
+| Warstwa / moduł | Status | Zestaw testów zgodności |
+| --- | --- | --- |
+| `core.net.tls` | **partial** | [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
+| `core.net.tls13` | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| `core.net.quic` | **regression-only** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.h3` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.http3` | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
+| `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |
+
+## Zobacz także {#see-also}
+
+- [`core.net`](/pl/docs/stdlib/net) — przegląd sieci, TCP, UDP, DNS, HTTP/1.1 oraz opakowanie strumienia TLS.
+- [`core.net.http2`](/pl/docs/stdlib/http2) — ramkowanie HTTP/2 i HPACK nad TCP+TLS.
+- [`core.net.weft`](/pl/docs/stdlib/net/weft/overview) — framework serwera HTTP z integracją HTTP/1.1, HTTP/2 i HTTP/3.

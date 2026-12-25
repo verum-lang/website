@@ -6,7 +6,7 @@ status: partial
 status_detail: "Cakupan kesesuaian bervariasi menurut API dan backend. Beberapa program asinkron dikompilasi dan berjalan secara natif, tetapi ini tidak menetapkan paritas untuk setiap eksekutor, tenggat waktu, pembatalan, atau jalur pembersihan. Urutan LocalExecutor yang dijelaskan halaman ini mengalami panic segera setelah memiliki tugas untuk dijalankan, dan block_on juga gagal; spawn disertai menunggu handle-nya berfungsi — lihat bagian LocalExecutor."
 locale: "id"
 canonicalId: "stdlib/async"
-canonicalSha256: "f9cb314fd35ca4bc"
+canonicalSha256: "a19185e606f0a7ee"
 slug: "/id/docs/stdlib/async"
 ---
 
@@ -22,9 +22,11 @@ pembersihan sumber daya. Lihat
 [evaluasi asinkron eager](/id/docs/language/async-concurrency#async-functions)
 dan [masa hidup guard](/id/docs/language/async-concurrency#mutex-rwlock).
 
-Perangkat asinkron lengkap: protokol `Future`, eksekutor, kanal, aliran
-asinkron, pewaktu, konkurensi terstruktur (`nursery`), balapan (`select`),
-pemutus sirkuit, kebijakan percobaan ulang, dan pembantu paralel.
+Perangkat asinkron lengkap di **Ring 3 (`runtime`)**: protokol `Future`,
+eksekutor, kanal, aliran asinkron, pewaktu dan interval, konkurensi
+terstruktur (`nursery`), balapan (`select`), protokol I/O asinkron,
+batas panic, diagnostik, pemutus sirkuit, kebijakan percobaan ulang, dan
+pembantu paralel.
 
 ## Status modul {#module-status}
 
@@ -47,12 +49,12 @@ diuji oleh `core-tests/async/<module>/` di bawah `verum test --interp`
 | Modul | Status | Rangkaian kesesuaian |
 |---|---|---|
 | `poll.vr`          | **partial** | [core-tests/async/poll](https://github.com/verum-lang/verum/tree/main/core-tests/async/poll) — rangkaian unit, properti, integrasi, dan regresi-sebagai-pagar-pengaman mencakup aljabar dua status. |
-| `waker.vr` | **partial** | [core-tests/async/waker](https://github.com/verum-lang/verum/tree/main/core-tests/async/waker) — `Waker.will_wake` membandingkan alamat data dan kedua callback wake. Sebuah salinan (clone) bernilai setara dengan sumbernya. Dua nilai `noop_waker()` yang dibangun secara terpisah dapat bernilai tidak setara di dalam interpreter. [Pengujian identitas waker](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/address_backed_waker.vr) |
+| `waker.vr` | **partial** | [core-tests/async/waker](https://github.com/verum-lang/verum/tree/main/core-tests/async/waker) — `Waker.will_wake` membandingkan alamat data dan kedua callback wake. Sebuah salinan (clone) bernilai setara dengan sumbernya. Dua nilai `noop_waker()` yang dibangun secara terpisah dapat bernilai tidak setara di dalam interpreter. |
 | `future.vr`        | **partial**  | [core-tests/async/future](https://github.com/verum-lang/verum/tree/main/core-tests/async/future) — konstruksi, varian SelectResult, dan interoperabilitas Maybe. Future yang menggerakkan diri sendiri dapat mengembalikan nilai milik sendiri atau referensi yang dipertahankan bagi pemanggil. `join` dan `select` generik memiliki batasan kepemilikan tambahan. |
 | `backoff.vr`       | **partial**  | [core-tests/async/backoff](https://github.com/verum-lang/verum/tree/main/core-tests/async/backoff) — varian `BackoffStrategy`, cakupan match, dan generator tunda ber-jitter `Backoff` (`exponential_no_jitter`, `exponential_full_jitter`, `exponential_decorrelated`, `fibonacci_full_jitter`) yang didukung oleh `random_u64` lulus di bawah `--interp`. |
 | `task.vr`          | **partial**  | [core-tests/async/task](https://github.com/verum-lang/verum/tree/main/core-tests/async/task) — identitas tugas dan aljabar join-error memiliki cakupan terfokus; eksekusi penjadwal lengkap tetap terbatas oleh integrasi runtime. |
 | `diagnostics.vr`   | **partial**  | [core-tests/async/diagnostics](https://github.com/verum-lang/verum/tree/main/core-tests/async/diagnostics) — varian siklus hidup `TaskLifecycleState`, partisi, klasifikasi status terminal, dan histogram `List`. Modul tipe data murni — tanpa ketergantungan runtime. |
-| `cancellation.vr` | **partial** | [core-tests/async/cancellation](https://github.com/verum-lang/verum/tree/main/core-tests/async/cancellation) — pengamat yang tertunda dapat mengganti waker-nya atau membatalkan pendaftaran saat di-drop. Pembatalan membangunkan pengamat terdaftar dan memublikasikan alasannya sebelum memanggil callback. [Pengujian pengamat pembatalan](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/observer_lifecycle.vr) |
+| `cancellation.vr` | **partial** | [core-tests/async/cancellation](https://github.com/verum-lang/verum/tree/main/core-tests/async/cancellation) — pengamat yang tertunda dapat mengganti waker-nya atau membatalkan pendaftaran saat di-drop. Pembatalan membangunkan pengamat terdaftar dan memublikasikan alasannya sebelum memanggil callback. |
 | `channel.vr`       | **partial**  | [core-tests/async/channel](https://github.com/verum-lang/verum/tree/main/core-tests/async/channel) — aljabar varian `TrySendError` dan `TryRecvError`, pemulihan muatan, dan klasifikasi sinyal coba ulang. |
 | `broadcast.vr`     | **partial**  | [core-tests/async/broadcast](https://github.com/verum-lang/verum/tree/main/core-tests/async/broadcast) — `BroadcastRecvError`, `TryRecvResult<T>`, `LagPolicy`, dan interoperabilitas `Maybe`. |
 | `select.vr`        | **partial**  | [core-tests/async/select](https://github.com/verum-lang/verum/tree/main/core-tests/async/select) — `Either<A,B>`, `SelectError`, dan pencatatan hasil balapan. |
@@ -62,10 +64,12 @@ diuji oleh `core-tests/async/<module>/` di bawah `verum test --interp`
 | `executor.vr`      | **partial** (permukaan konfigurasi) | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — permukaan konfigurasi lulus di bawah `--interp`: konstruksi `RuntimeBuilder`, setter dan rantai builder penuhnya, preset `AsyncRuntimeConfig` (`default` / `cpu_bound` / `io_bound`) dan permukaan setter-nya, kontainer massal dari builder, serta hukum aljabar yang dipatuhi preset. Round-trip `block_on(future)` langsung belum memiliki paritas runtime natif. |
 | `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — rangkaian unit, properti, integrasi, dan regresi lulus di bawah `--interp`, mencakup hukum `size_hint` pada batas empty / once / repeat, kelekatan kelelahan loop poll, terminasi yang digerakkan generator melalui `stream_from_fn`, pengurasan `List` melalui penggerak poll manual, dan pengklonaan elemen generik. Cakupan adaptor berantai (`map` / `filter` / `take` satu di atas yang lain) tetap parsial di balik dispatch `implement` berkendala. |
 | `generator.vr`     | unverified   | — terikat runtime; memerlukan cakupan test-bed eksekutor |
-| `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — permukaan konstruksi untuk `Sleep`, `SleepUntil` dan `Delay`, partisi langsung-versus-tick-pertama dari `TimerInterval`, round-trip mesin status debounce dan throttle, penolakan instant non-monotonik, reset-lalu-acquire di berbagai interval representatif, dan kesetaraan `TimeoutError`. Pin regresi mencakup salah rute `Duration.from_millis` yang dijelaskan pada Keterbatasan yang diketahui. |
+| `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — permukaan konstruksi untuk `Sleep`, `SleepUntil` dan `Delay`, partisi langsung-versus-tick-pertama dari `TimerInterval`, round-trip mesin status debounce dan throttle, penolakan instant non-monotonik, reset-lalu-acquire di berbagai interval representatif, dan kesetaraan `TimeoutError`. |
+| `interval.vr`      | **stable**   | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — kompensasi hanyutan (drift) pemblokiran `Interval.tick()` dan pembatasan (clamp) periode negatif; polling aliran `AsyncInterval` langsung memerlukan eksekutor aktif. |
+| `io_protocols.vr`  | **partial**  | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — `AsyncRead`, `AsyncWrite`, `AsyncBufRead`, dan polling `WriteFuture<W>` milik sendiri di seluruh status tertunda, kemajuan parsial, `WriteZero`, dan galat I/O. |
 | `parallel.vr` | **partial** (interpreter) | Pembantu koleksi memproses elemen secara berurutan. Interpreter mendukung tangkapan (capture) milik sendiri dan menolak tangkapan stack yang dapat diubah (mutable) di dalam visitor. [Pengujian koleksi](https://github.com/verum-lang/verum/tree/main/core-tests/async/parallel) |
-| `panic_fence.vr` | **partial** (interpreter) | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — bungkus future eksplisit dengan `panic_safe(future)`. Poll yang tertunda dapat dicoba ulang. Poll yang siap mengembalikan `Result.Ok(value)`, dan panic selama poll dalam mengembalikan `Result.Err(info)` beserta pesan dan lokasi opsionalnya. Kedua hasil menyelesaikan fence tersebut. Melakukan poll lagi terhadapnya akan menyebabkan panic. Fence mempertahankan future dalamnya hingga fence di-drop, sehingga nilai siap dapat meminjamnya. [Pengujian siklus hidup panic fence](https://github.com/verum-lang/verum/blob/main/vcs/specs/core/async/panic_fence_lifecycle.vr) |
-| `semaphore.vr` | **siklus hidup izin** (interpreter) | Pengambilan dalam antrean, pembatalan, pengembalian izin, dan penutupan diuji terhadap pustaka standar. [Pengujian siklus hidup semafor](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/semaphore_waiters.rs) |
+| `panic_fence.vr` | **partial** (interpreter) | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — bungkus future eksplisit dengan `panic_safe(future)`. Poll yang tertunda dapat dicoba ulang. Poll yang siap mengembalikan `Result.Ok(value)`, dan panic selama poll dalam mengembalikan `Result.Err(info)` beserta pesan dan lokasi opsionalnya. Kedua hasil menyelesaikan fence tersebut. Melakukan poll lagi terhadapnya akan menyebabkan panic. Fence mempertahankan future dalamnya hingga fence di-drop, sehingga nilai siap dapat meminjamnya. |
+| `semaphore.vr` | **partial** | [core-tests/async/semaphore](https://github.com/verum-lang/verum/tree/main/core-tests/async/semaphore) — pengambilan dalam antrean, pembatalan, pengembalian izin, dan penutupan. |
 | `async_iterator.vr`| **complete** (permukaan protokol) | [core-tests/async/async_iterator](https://github.com/verum-lang/verum/tree/main/core-tests/async/async_iterator) — rangkaian unit, properti, integrasi, dan regresi lulus di bawah interpreter. Mencakup pemasangan `AsyncIterator` dan `IntoAsyncIterator`, generik berbatas protokol (`A: AsyncIterator`, `B: IntoAsyncIterator + Clone`), selimut konversi diri `IntoAsyncIterator`, proyeksi tipe terasosiasi `B.IntoAsyncIter` pada batas fungsi, dan tanda tangan round-trip `List<A: AsyncIterator>`. Impl selimut `Stream`→`AsyncIterator` tidak disediakan; setiap tipe berbentuk `Stream` membawa impl `AsyncIterator` langsungnya sendiri di modul pemiliknya. |
 | `intrinsics.vr`    | **partial**  | [Pengujian polling](https://github.com/verum-lang/verum/tree/main/core-tests/async/intrinsics) mencakup muatan siap, future yang tertunda, dan notifikasi wake yang diberikan pemanggil. Operasi spawn dan sleep memerlukan eksekutor yang terkonfigurasi. |
 
@@ -309,7 +313,8 @@ select_either(fut1, fut2)      -> Either<A, B>
 race(fut1, fut2)               -> T                       // winner; loser cancelled
 select_all(futures).await      -> Result<SelectAllResult<T, F>, SelectError>
 try_first(futures).await       -> Result<T, TryFirstError<E>>
-timeout(fut, duration)         -> Result<T, TimeoutError>
+timeout(duration, future)      -> Timeout<F>             // Output = Result<F.Output, TimeoutError>
+timeout_ms(ms, future)         -> Timeout<F>
 ```
 
 `core.async.select.select_all` melakukan poll terhadap future dalam urutan masukan hingga ada satu yang
@@ -592,7 +597,7 @@ stream_repeat_n(item, n) -> StreamRepeatN<T>
 from_fn(|| produce_next()) -> StreamFromFn
 poll_fn(|cx| ...) -> StreamFromFn
 stream_unfold(initial, step) -> StreamUnfold
-interval(duration) -> Interval
+interval(period_ms: Int) -> StreamInterval   // lightweight stream placeholder; for timed intervals use core.async.interval.interval(Duration)
 ```
 
 `once_future(fut)` terus melakukan poll pada future yang sama setelah `Pending`. Pabrik ini menghasilkan satu item saat selesai. Poll berikutnya mengembalikan akhir aliran. Future yang diberikan tetap hidup hingga aliran di-drop.
@@ -642,7 +647,7 @@ s.take(n)                  s.skip(n)
 s.take_while(|x| pred)     s.skip_while(|x| pred)
 s.chain(other)             s.zip(other)              s.enumerate()
 s.peekable()               s.flatten()               s.fuse()
-s.throttle(rate)           s.debounce(duration)      s.chunks(n)
+s.throttle(count, per: Duration)   s.debounce(duration)   s.chunks(n)
 ```
 
 `flatten()` memanggil `into_stream()` satu kali untuk setiap item luar. Adaptor ini mempertahankan kursor dalam melintasi `Pending` dan melakukan poll hingga selesai sebelum memajukan aliran luar. Men-drop adaptor juga men-drop kursor dalamnya yang aktif. `flat_map(f)` menerapkan `f` pada setiap item luar, mengonversi hasilnya menjadi aliran, dan mempertahankan kursor tersebut melintasi `Pending`.
@@ -660,17 +665,20 @@ per item, bungkus setiap future dengan `timeout`.
 ### Konsumen (terminal) {#consumers-terminal}
 
 ```verum
-s.next() -> Poll<Maybe<Item>>
-s.try_next() -> Poll<Maybe<Result<T, E>>>
+s.next(&mut self) -> StreamNext<Self>           // Future<Output = Maybe<Self.Item>>
 s.for_each(|x| side_effect(x))
-s.fold(init, |acc, x| ...) -> B
-s.reduce(|a, b| ...) -> Maybe<Item>
-s.collect<C>() -> C
-s.find(|x| pred) -> Maybe<Item>
+s.fold(init, |acc, x| ...) -> StreamFold<Self, B, F>
+s.reduce(|a, b| ...) -> StreamReduce<Self, F>
+s.collect<C>() -> StreamCollect<Self, C>
+s.find(|x| pred) -> StreamFind<Self, P>
 s.any(|x| pred) / s.all(|x| pred)
 s.count() / s.last() / s.nth(n)
-s.position(|x| pred) -> Maybe<Int>
+s.position(|x| pred) -> StreamPosition<Self, P>
 ```
+
+`StreamExt.next(&mut self)` mengembalikan future `StreamNext<Self>` yang `Output`-nya
+adalah `Maybe<Self.Item>` (tidak ada metode `try_next` pada `StreamExt`; untuk
+aliran yang dapat gagal, cocokkan `Result<T, E>` yang dikembalikan di dalam `Maybe.Some`).
 
 `for_each_concurrent(limit, f)` mengembalikan future yang memanggil `f` untuk setiap item
 dan melakukan poll pada future hasilnya. Masing-masing harus mengembalikan `()`. Gunakan `Maybe.Some(n)`
@@ -686,15 +694,19 @@ ke `StreamForEachConcurrent.poll` dengan `E312`. Logika polling berada di
 ### Contoh {#example}
 
 ```verum
+mount core.async.interval.interval;
+mount core.async.stream.StreamExt;
+
 async fn monitor(sensor: &Sensor) using [Logger] {
     let mut s = interval(1.secs())
         .map(|_| sensor.read())
         .filter(|r| r.is_ok())
         .map(|r| r.unwrap())
-        .throttle_filter(|v| v.delta() > 0.01);
+        .filter(|v| v.delta() > 0.01)
+        .throttle(1, 5.secs());
 
     while let Maybe.Some(reading) = s.next().await {
-        Logger.info(&f"reading: {reading}");
+        Logger.info(f"reading: {reading}");
     }
 }
 ```
@@ -931,7 +943,20 @@ token: CancellationToken
   .never() -> CancellationToken                       // sentinel; never fires
 ```
 
-`CancellationTokenSource.token()` mengembalikan pengamat milik sendiri. Anda dapat mengembalikannya bersama sumbernya atau menyimpannya setelah sumber keluar dari cakupan. Token yang dikembalikan oleh `GracefulShutdown.token()` juga berbagi flag tanpa meminjam pengontrolnya.
+`CancellationTokenSource.token()` mengembalikan pengamat milik sendiri. Anda dapat mengembalikannya bersama sumbernya atau menyimpannya setelah sumber keluar dari cakupan. Token yang dikembalikan oleh `core.net.shutdown.GracefulShutdown.token()` (di [`core.net`](/id/docs/stdlib/net), bukan `core.async.cancellation`) juga berbagi flag tanpa meminjam pengontrolnya.
+
+### Status bersama — `CancellationFlag` {#shared-state-cancellationflag}
+
+`CancellationFlag` adalah rekaman status atomik publik yang dibagikan melalui
+`Shared<CancellationFlag>` di seluruh setiap `CancellationToken`,
+`CancellationTokenSource`, dan `CancelScope` dalam satu grup pembatalan:
+
+| Metode | Tanda tangan | Perilaku |
+|---|---|---|
+| `CancellationFlag.new` | `fn new() -> CancellationFlag` | Membuat flag aktif (belum dibatalkan) dengan registri penunggu, callback, dan anak lemah yang kosong. |
+| `is_cancelled` | `fn is_cancelled(&self) -> Bool` | Pemeriksaan `Acquire` bebas-kunci terhadap kata status pembatalan. |
+| `reason` | `fn reason(&self) -> Maybe<CancelReason>` | Mengembalikan salinan alasan pembatalan pemenang, atau `Maybe.None` selama aktif. |
+| `cancel_with` | `fn cancel_with(&self, r: CancelReason) -> Bool` | Bertransisi satu kali dari aktif ke dibatalkan, menguras penunggu, callback sinkron, dan flag anak lemah di luar kuncinya, serta mengembalikan `true` hanya untuk pemanggil pemenang. |
 
 `CancellationToken` mengimplementasikan `Clone`. Asli dan salinannya berbagi satu flag pembatalan, termasuk ketika token disalin di dalam `Maybe<CancellationToken>`. Memanggil `cancel()` pada salah satu handle tersebut membuat `is_cancelled()` bernilai true untuk semuanya. `CancellationToken.new()` terpisah memiliki flag-nya sendiri.
 
@@ -955,8 +980,8 @@ milik token. Komposisikan dengan `select`:
 
 ```verum
 select {
-    r   = work().await           => Ok(r),
-    res = token.cancelled().await => Err(res),
+    r   = work().await            => Result.Ok(r),
+    res = token.cancelled().await => Result.Err(res),
 }
 ```
 
@@ -1021,26 +1046,111 @@ Untuk notifikasi berulang, `signal_stream(&signals)?` membuat `AsyncIterator` da
 
 ## Pewaktu {#timers}
 
+Pewaktu asinkron monotonik berada di `core.async.timer`, sedangkan tipe
+interval periodik berada di `core.async.interval` (serta `TimerInterval` di
+`core.async.timer`).
+
+### Sleep, delay, dan timeout (`core.async.timer`) {#sleep-delay-and-timeout-core-async-timer}
+
+Perhatikan bahwa **`delay` dan `timeout` menerima `duration` PERTAMA dan `future` KEDUA**:
+
 ```verum
-sleep(duration) -> Sleep                   // await to suspend
-sleep_ms(ms)                               sleep_secs(secs)
-sleep_until(deadline: Instant) -> SleepUntil
+sleep(duration: Duration) -> Sleep                     // Future<Output = ()>
+sleep_ms(ms: Int) -> Sleep
+sleep_secs(secs: Int) -> Sleep
+sleep_until(deadline: Instant) -> SleepUntil           // Future<Output = ()>
+poll_deadline(deadline: Instant, waker: &Waker) -> Poll<()>
 
-delay(future) -> Delay<F>                  // delay future by a duration
-timeout(future, duration) -> Timeout<F>    // -> Result<T, TimeoutError>
-debounce(future) -> Debounce<F>            // suppress rapid calls
-throttle(future) -> Throttle<F>            // rate-limit
-
-interval(duration) -> Interval              // stream firing on schedule
+delay<F: Future>(duration: Duration, future: F) -> Delay<F>             // Output = F.Output
+timeout<F: Future>(duration: Duration, future: F) -> Timeout<F>         // Output = Result<F.Output, TimeoutError>
+timeout_ms<F: Future>(ms: Int, future: F) -> Timeout<F>
 ```
 
 ```verum
-let mut ticker = Interval.new(500.millis());
-loop {
-    ticker.tick().await;
-    update_ui();
+mount core.async.timer.{timeout, TimeoutError};
+mount core.time.Duration;
+
+async fn fetch_bounded() -> Result<Text, TimeoutError> {
+    timeout(Duration.from_secs(5), fetch_data()).await
 }
 ```
+
+### Struct status `Debounce` dan `Throttle` (`core.async.timer`) {#debounce-and-throttle-state-structs-core-async-timer}
+
+`Debounce` dan `Throttle` adalah struct kendali laju berstatus (bukan fungsi
+bebas yang membungkus satu future tunggal):
+
+| Tipe | Konstruktor & metode | Semantik |
+|---|---|---|
+| `Debounce` | `Debounce.new(delay: Duration)`, `trigger(&mut self)`, `is_settled(&self) -> Bool`, `async fn settled(&self)`, `reset(&mut self)` | Setiap `trigger()` mendorong tenggat waktu ke depan sebesar `delay`; `settled().await` selesai setelah `delay` berlalu tanpa pemicu baru. |
+| `Throttle` | `Throttle.new(interval: Duration)`, `try_acquire(&mut self) -> Bool`, `async fn acquire(&mut self)`, `reset(&mut self)` | Mengizinkan paling banyak satu operasi per `interval`; pemanggilan pertama langsung berhasil, pemanggilan berikutnya menunggu hingga `last_allowed + interval`. |
+
+```verum
+mount core.async.timer.{Debounce, Throttle};
+
+async fn debounced_search() {
+    let mut debouncer = Debounce.new(250.millis());
+    debouncer.trigger();
+    debouncer.settled().await;
+}
+
+async fn rate_limited_poll() {
+    let mut limiter = Throttle.new(100.millis());
+    limiter.acquire().await;   // runs immediately on first call
+    limiter.acquire().await;   // waits until 100 ms after previous call
+}
+```
+
+### Perbandingan tipe interval {#interval-types-comparison}
+
+Empat tipe interval tersedia di `core.async` untuk model eksekusi yang berbeda —
+pilih yang sesuai dengan apakah Anda menginginkan loop pemblokiran, `.tick().await`
+asinkron, atau `Stream` yang dapat dikomposisikan:
+
+| Tipe / Pabrik | Modul | Bentuk API | Perilaku |
+|---|---|---|---|
+| `Interval` | `core.async.interval` | Pemblokiran `tick(&mut self) -> Int` | Menidurkan **thread pemanggil** melalui `Time.sleep`; mengembalikan jumlah periode yang berlalu (`1` secara normal, `> 1` jika ada tick yang terlewat) dan mengejar ketinggalan tanpa hanyutan (drift). |
+| `AsyncInterval` (`interval(period: Duration)`, `interval_ms(ms: Int)`) | `core.async.interval` | `Stream<Item = ()>` | Aliran non-pemblokiran yang menghasilkan `()` setiap `period` (periode negatif dibatasi ke `0`); dapat dikomposisikan dengan kombinator `StreamExt`. |
+| `TimerInterval` | `core.async.timer` | Asinkron `tick(&mut self).await -> Instant` | Metode asinkron yang mengembalikan `Instant` monotonik terjadwal dari setiap tick menggunakan `sleep_until`. Konstruktor: `TimerInterval.new(period)` dan `TimerInterval.immediate(period)`. |
+| `StreamInterval` (`interval(period_ms: Int)`) | `core.async.stream` | `Stream<Item = ()>` | Placeholder aliran milidetik bilangan bulat ringan yang `poll_next`-nya saat ini langsung mengembalikan `Poll.Ready(Maybe.Some(()))`; pilih `core.async.interval.interval(Duration)` atau `TimerInterval` untuk penjadwalan waktu nyata. |
+
+### Interval periodik (`core.async.interval`) {#periodic-intervals-core-async-interval}
+
+```verum
+mount core.async.interval.{Interval, AsyncInterval, interval, interval_ms};
+mount core.async.timer.TimerInterval;
+
+// 1. Blocking thread ticker (returns elapsed tick count)
+fn blocking_heartbeat() {
+    let mut ticker = Interval.new(500.millis());
+    let elapsed_ticks = ticker.tick();
+    if elapsed_ticks > 1 {
+        print(f"missed {elapsed_ticks - 1} tick(s)");
+    }
+}
+
+// 2. Async method ticker (returns scheduled Instant)
+async fn async_heartbeat() {
+    let mut ticker = TimerInterval.new(500.millis());
+    loop {
+        let _tick_at = ticker.tick().await;
+        update_ui();
+    }
+}
+
+// 3. Stream-based ticker (composes with StreamExt)
+async fn five_ticks() {
+    interval(100.millis())
+        .take(5)
+        .for_each(|_| { print("tick"); })
+        .await;
+}
+```
+
+| Tipe | Konstruktor & metode |
+|---|---|
+| `Interval` | `Interval.new(period: Duration)`, `Interval.immediate(period: Duration)`, `tick(&mut self) -> Int`, `period(&self) -> Duration`, `reset(&mut self)` |
+| `AsyncInterval` | `AsyncInterval.new(period: Duration)`, `interval(period: Duration) -> AsyncInterval`, `interval_ms(ms: Int) -> AsyncInterval`, `reset(&mut self)`, `Stream<Item = ()>` |
 
 ---
 
@@ -1229,16 +1339,24 @@ ketika suatu `AsyncRuntime` aktif pada thread tersebut dan `Maybe.None` jika tid
 ## `Waker` dan `Context` {#waker-and-context}
 
 ```verum
-type Waker is { ... };
-type Context<'a> is { waker: &'a Waker };
-type RawWaker     is { ... };
-type RawWakerVTable is { ... };
+public type affine Waker is { raw: RawWaker };
+public type Context is { waker: &Waker };
+public type RawWaker is { data: &unsafe Byte, vtable: RawWakerVTable };
+public type RawWakerVTable is {
+    clone: fn(&unsafe Byte) -> RawWaker,
+    wake: fn(&unsafe Byte),
+    wake_by_ref: fn(&unsafe Byte),
+    drop: fn(&unsafe Byte),
+};
 
 noop_waker() -> Waker
-Context.from_waker(&waker) -> Context<'a>
+noop_context() -> Context
+Context.from_waker(waker: &Waker) -> Context
+cx.waker() -> &Waker
 
 waker.wake()         // consume, enqueue task
 waker.wake_by_ref()  // enqueue without consuming
+waker.will_wake(&other) -> Bool
 waker.clone()
 ```
 
@@ -1294,6 +1412,8 @@ Penerapan umum:
 
 ```verum
 mount core.async.backoff.{Backoff, BackoffStrategy};
+mount core.async.timer.sleep;
+mount core.time.Duration;
 
 let mut bo = Backoff.exponential_full_jitter(
     Duration.from_millis(100),
@@ -1302,10 +1422,10 @@ let mut bo = Backoff.exponential_full_jitter(
 
 loop {
     match try_operation() {
-        Ok(r)    => return r,
-        Err(_)   => match bo.next_delay() {
-            Some(d) => async_sleep(d).await,
-            None    => return Err(MaxAttemptsReached),
+        Result.Ok(r)  => return Result.Ok(r),
+        Result.Err(_) => match bo.next_delay() {
+            Maybe.Some(d) => sleep(d).await,
+            Maybe.None    => return Result.Err(MaxAttemptsReached),
         },
     }
 }
@@ -1324,6 +1444,100 @@ Aritmetika bilangan bulat berpelindung luapan (overflow-guarded) dalam mikrodeti
 `base × 2^attempt` akan meluapkan UInt64, nilai mentahnya
 mengalami saturasi pada `cap_us` — nilai `max_attempts` patologis
 mendatar pada batas atas yang dikonfigurasi alih-alih melingkar (wrapping).
+
+---
+
+## Protokol I/O asinkron (`core.async.io_protocols`) {#async-i-o-protocols-core-async-ioprotocols}
+
+Protokol I/O asinkron berbasis poll dan adaptor future sekali-pakai milik
+sendiri (mengekspor ulang `IoResult`, `IoErrorKind`, dan `StreamError` dari
+`core.io.protocols`):
+
+```verum
+public type AsyncRead is protocol {
+    fn poll_read(&mut self, cx: &mut Context, buf: &mut List<Byte>) -> Poll<IoResult<Int>>;
+};
+
+public type AsyncWrite is protocol {
+    fn poll_write(&mut self, cx: &mut Context, buf: List<Byte>) -> Poll<IoResult<Int>>;
+    fn poll_flush(&mut self, cx: &mut Context) -> Poll<IoResult<()>>;
+    fn poll_shutdown(&mut self, cx: &mut Context) -> Poll<IoResult<()>>;
+};
+
+public type AsyncBufRead is protocol {
+    fn poll_fill_buf(&mut self, cx: &mut Context) -> Poll<IoResult<List<Byte>>>;
+    fn consume(&mut self, amt: Int);
+};
+```
+
+| Adaptor / Pabrik | Tanda tangan | Perilaku |
+|---|---|---|
+| `ReadFuture<R>` / `read_async` | `fn read_async<R: AsyncRead>(reader: R, buf: List<Byte>) -> ReadFuture<R>` | `Future<Output = IoResult<Int>>`; melakukan poll terhadap `reader.poll_read(cx, &mut self.buf)`. |
+| `WriteFuture<W>` / `write_async` | `fn write_async<W: AsyncWrite>(writer: W, buf: List<Byte>) -> WriteFuture<W>` | `Future<Output = IoResult<Int>>`; mengulang melintasi penulisan parsial hingga seluruh byte tertulis, melaporkan `WriteZero` pada penulisan nol untuk masukan tak kosong dan `InvalidData` untuk jumlah byte di luar rentang. |
+| `FlushFuture<W>` / `flush_async` | `fn flush_async<W: AsyncWrite>(writer: W) -> FlushFuture<W>` | `Future<Output = IoResult<()>>`; melakukan poll terhadap `writer.poll_flush(cx)`. |
+
+Lihat [`core.io`](/id/docs/stdlib/io) untuk protokol `Read`/`Write`/`Seek`/`BufRead`
+sinkron serta pembungkus berkas/aliran konkret.
+
+---
+
+## Batas panic asinkron (`core.async.panic_fence`) {#async-panic-boundary-core-async-panicfence}
+
+`PanicFence<F>` membungkus `Future` eksplisit sehingga panic yang muncul selama
+`F.poll` ditangkap dan dikonversi menjadi `Result.Err(IntrinsicPanicInfo)` alih-alih
+melepaskan (unwind) tugas eksekutor secara diam-diam:
+
+```verum
+mount core.async.panic_fence.{PanicFence, panic_safe};
+mount core.intrinsics.control.IntrinsicPanicInfo;
+
+public type PanicFence<F: Future> is {
+    inner: F,
+    complete: Bool,
+};
+
+public fn panic_safe<F: Future>(future: F) -> PanicFence<F>;
+// implement<F: Future> Future for PanicFence<F> {
+//     type Output = Result<F.Output, IntrinsicPanicInfo>;
+// }
+```
+
+- **Dapat dicoba ulang saat tertunda:** `Poll.Pending` mereset flag penyelesaian sehingga poll berikutnya menggerakkan future dalamnya secara normal.
+- **Penyelesaian sekali pakai:** Baik `Poll.Ready(Result.Ok(value))` maupun panic yang tertangkap (`Poll.Ready(Result.Err(info))`) menyelesaikan fence tersebut; melakukan poll lagi akan memicu panic dengan `"PanicFence polled after completion"`.
+- **Kepemilikan di tempat:** Fence mempertahankan `inner` tetap hidup hingga fence itu sendiri di-drop, memungkinkan nilai siap meminjam dari `inner` atau konteks pemanggil.
+- **Batas `Future` eksplisit:** Teruskan nilai `Future` eksplisit; pemanggilan `async fn` eager biasa dieksekusi pada waktu pemanggilan dan memerlukan batas di sisi pemanggil. Cadangkan `panic_safe` untuk batas handler per-permintaan atau per-koneksi alih-alih membungkus seluruh infrastruktur eksekutor.
+
+---
+
+## Diagnostik runtime (`core.async.diagnostics`) {#runtime-diagnostics-core-async-diagnostics}
+
+Snapshot introspeksi hanya-baca atas status tugas asinkron tanpa permukaan
+mutasi dan tanpa pelolosan kelanjutan (pendamping bagi `core.mem.diagnostics`
+dan `core.diagnostics`):
+
+### `TaskLifecycleState` {#tasklifecyclestate}
+
+Mengimplementasikan `Display` (huruf kecil `"pending"`..`"failed"`), `Debug`, `PartialEq`, dan `Eq`:
+
+| Varian | Terminal? | Arti |
+|---|---|---|
+| `Pending` | Tidak | Di-spawn tetapi belum di-poll. |
+| `Running` | Tidak | Sedang dieksekusi di atas eksekutor. |
+| `Parked` | Tidak | Mengembalikan `Poll.Pending`; menunggu `Waker`. |
+| `Completed` | Ya | Selesai secara normal dengan sebuah nilai. |
+| `Cancelled` | Ya | Dibatalkan secara eksplisit sebelum menghasilkan nilai. |
+| `Failed` | Ya | Mengalami panic selama eksekusi (pesan di `last_error`). |
+
+### `TaskInfo` {#taskinfo}
+
+Mengimplementasikan `Display` (ringkasan log satu baris) dan `Debug` (dump pasca-mortem multi-baris):
+
+| Anggota | Tanda tangan / Tipe | Deskripsi |
+|---|---|---|
+| `TaskInfo.new` | `fn new(id: TaskId, state: TaskLifecycleState, name: Text, poll_count: Int, last_error: Text) -> TaskInfo` | Mengonstruksi snapshot tugas. |
+| `id` | `fn id(&self) -> &TaskId` | Pengidentifikasi tugas yang stabil. |
+| `is_terminal` | `fn is_terminal(&self) -> Bool` | `true` untuk `Completed`, `Cancelled`, atau `Failed`. |
+| `format_panic_context` | `fn format_panic_context(&self) -> Text` | Blok konteks-panic berindentasi dua spasi termasuk `id`, `state`, `name`, `poll_count`, dan `last_error` opsional. |
 
 ---
 

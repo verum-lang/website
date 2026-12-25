@@ -4,8 +4,10 @@ title: Testando aplicações TUI
 description: "Testes unitários para `update`, testes de snapshot para `view` e testes de integração com um terminal virtual."
 locale: "pt-br"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "800d6be12a655feb"
+canonicalSha256: "a4d9d1a7eba5d18f"
 slug: "/pt-br/docs/stdlib/term/guides/testing-tui"
+status: unverified
+status_detail: "Guia para testar modelos de core.term e snapshots de Buffer; as suítes de conformidade da Camada 3 e da Camada 6 permanecem não verificadas em INVENTORY.md."
 ---
 
 # Testando aplicações TUI {#testing-tui-applications}

@@ -5,47 +5,74 @@ description: "Tumpukan matematika berlapis — libm, linalg, kalkulus, tensor, a
 status: partial
 locale: "id"
 canonicalId: "stdlib/math"
-canonicalSha256: "5ba29e02631bf3b3"
+canonicalSha256: "f671a010e958d8f8"
 slug: "/id/docs/stdlib/math"
 ---
 
 # `core.math` — Matematika {#core-math-mathematics}
 
-Modul terbesar di pustaka standar (stdlib) — tumpukan matematika 10 lapisan ditambah
-cabang matematika murni yang substansial. Bebas libm: setiap fungsi
-diimplementasikan dalam Verum di atas intrinsik CPU.
+`core.math` adalah pustaka matematika berlapis milik Verum: tumpukan
+komputasi ilmiah 10 lapisan bersama cabang matematika murni, ∞-topos, dan
+kerangka kerja fondasi. Pustaka ini bebas libm — setiap rutin skalar,
+transendental, dan aljabar linear diimplementasikan dalam Verum di atas
+intrinsik CPU.
 
-Halaman ini merupakan indeks untuk setiap lapisan dan sub-modul. API mendalam
-(ratusan fungsi per lapisan) dicantumkan di sini dalam bentuk ringkasan;
-ikuti tautan sumber untuk tanda tangan lengkapnya.
+- **Lapisan ring** (`core/rings.toml`):
+  - **Ring 2 (`data`)**: tumpukan matematika inti (`core.math` dan
+    `core.math.frameworks.msfs.key_symbols`).
+  - **Ring 3 (`runtime`)**: submodul penghubung runtime dan vektor
+    (`core.math.distributed`, `core.math.random_vec`,
+    `core.math.stack_model`).
+  - **Ring 5 (`domain`)**: katalog aksioma kerangka kerja eksternal dan
+    pengenalan-diri (*self-recognition*) (`core.math.frameworks`,
+    `core.math.foundations`).
+- **Jalur mount:** `core.math` mengekspor ulang item yang umum digunakan dari
+  Lapisan 0–7, atau impor submodul individual secara langsung (seperti
+  `core.math.linalg`, `core.math.calculus`, `core.math.big_uint`,
+  `core.math.coding`, `core.math.hott`, atau `core.math.frameworks`).
+- **Kapan memilih `core.math` vs alternatifnya:** gunakan `core.math.simple`
+  untuk pembantu tensor/pelatihan yang praktis, `core.math.advanced` untuk
+  *tiling* eksplisit, penyangga (*buffer*), dan kernel CPU kustom, `core.simd`
+  untuk jalur SIMD portabel mentah, serta `core.random` untuk generator acak
+  semu skalar atau acak yang aman secara kriptografis.
 
 ## Gambaran umum lapisan {#layer-overview}
 
+Submodul datar di `core/math/` berupa berkas `.vr` tunggal (tanpa `/` di
+akhir); hanya `frameworks/`, `foundations/`, `rich_s/`, dan `s_definable/`
+yang berupa subdirektori.
+
+```text
+Lapisan 9  Agen, pagar pengaman & RAG             agent  guardrails  rag
+Lapisan 8  Model ruang keadaan & terdistribusi    ssm  distributed (Ring 3)
+Lapisan 7  Jaringan saraf                         nn
+Lapisan 6  Diferensiasi otomatis                  differentiable  autodiff
+Lapisan 5  GPU / akselerator                      gpu
+Lapisan 4  Sistem tensor                          tensor
+Lapisan 3  Analisis numerik & acak vektor         calculus  random_vec (Ring 3)  (PRNG skalar: core.random.deterministic)
+Lapisan 2  Aljabar linear (gaya BLAS)             linalg
+Lapisan 1  Matematika skalar                      constants  elementary  hyperbolic  special
+Lapisan 0  Fondasi                                ieee754  ieee754_deterministic  integers  bits  checked  libm  big_uint
 ```
-Lapisan 9  Agen & LLM                           agent/ (tokenizer, cache KV, ReAct, RAG)
-Lapisan 8  Model ruang keadaan + terdistribusi  ssm/  distributed/
-Lapisan 7  Jaringan saraf                       nn/
-Lapisan 6  Diferensiasi otomatis                autodiff/
-Lapisan 5  GPU / akselerator                    gpu/
-Lapisan 4  Sistem tensor                        tensor/
-Lapisan 3  Analisis numerik & acak              calculus  random_vec  (lihat juga core.random)
-Lapisan 2  Aljabar linear (gaya BLAS)           linalg/
-Lapisan 1  Matematika skalar                    constants/ elementary/ hyperbolic/ special/
-Lapisan 0  Fondasi                              ieee754/ integers/ bits/ checked/ libm/
-```
 
-**Matematika murni** (cabang paralel): `algebra/`, `category/`,
-`topology/`, `analysis/`, `logic/`, `hott/`, `cubical/`,
-`simplicial/`, `infinity_category/`, `infinity_topos/`,
-`kan_extension/`, `fibration/`, `model_category/`, `operad/`,
-`number_theory/`.
+**Matematika murni:** `algebra`, `category`, `category_finite`,
+`accessible`, `concrete_accessible`, `topology`, `analysis`,
+`analysis_axioms`, `logic`, `hott`, `hott_theorems`, `cubical`,
+`simplicial`, `infinity_category`, `infinity_topos`, `kan_extension`,
+`fibration`, `model_category`, `operad`, `number_theory`,
+`number_theory_axioms`, `coding`, `graph`.
 
-**Fondasi ∞-topos**: `quantum_logic/`, `giry/`, `epistemic/`,
-`cohesive/`, `day_convolution`, `sdg/`.
+**Fondasi ∞-topos:** `quantum_logic`, `giry`, `epistemic`,
+`cohesive`, `day_convolution`, `sdg`.
 
-**Lainnya**: `complex/`, `category_finite/`, `bitvec/`,
-`observational/`, `examples/`, `internal/`, `simple/`, `advanced/`,
-`tactics/`.
+**Paket fondasi & kerangka kerja:** subdirektori `frameworks/`,
+`foundations/`, `rich_s/`, `s_definable/`, ditambah modul Diakrisis dan
+MSFS tingkat atas (`strata`, `stack_model`, `meta_cls`, `meta_cls_theorems`,
+`syn_mod`, `syn_mod_axioms`, `absolute_layer`, `dual_absolute_layer`,
+`dual_absolute_layer_theorems`, `diakrisis_primitive`, `open_question`).
+
+**Lainnya:** `complex`, `bitvec`, `observational`, `examples`,
+`internal`, `bytecode`, `mlir`, `simple`, `advanced`, `tactics`.
 
 ---
 
@@ -206,6 +233,48 @@ bitreverse(x)
 Pembungkus aritmetika aman dari luapan (lapisan tipis di atas intrinsik,
 tetapi menggunakan tipe penyempurnaan untuk mendokumentasikan invarian).
 
+### `math.big_uint` {#math-biguint}
+
+Bilangan bulat tak bertanda presisi sembarang (`BigUint`) yang disimpan sebagai
+limb `List<UInt32>` little-endian ternormalisasi tanpa limb nol di akhir
+(`BigUint.zero()` memiliki nol limb). Dirancang untuk verifikasi RSA/DH kunci
+publik dan aritmetika modular ketika bilangan bulat 64-bit tetap tidak mencukupi.
+
+| Item | Tanda tangan | Semantik |
+| --- | --- | --- |
+| `BigUint.zero` / `BigUint.one` | `fn() -> BigUint` | Identitas penjumlahan dan perkalian |
+| `BigUint.from_u64` | `fn(n: UInt64) -> BigUint` | Konstruksi dari bilangan bulat tak bertanda 64-bit |
+| `BigUint.from_bytes_be` | `fn(bytes: &[Byte]) -> BigUint` | Dekode byte kawat big-endian (membuang byte nol di awal) |
+| `BigUint.to_bytes_be` | `fn(&self, target_len: Int) -> Maybe<List<Byte>>` | Enkode big-endian dengan pengisian nol di kiri hingga `target_len`; mengembalikan `Maybe.None` jika negatif atau terlalu kecil untuk memuat `bit_len()` |
+| `BigUint.is_zero` | `fn(&self) -> Bool` | `true` jika dan hanya jika `self` tidak memiliki limb |
+| `BigUint.bit_len` | `fn(&self) -> Int` | Posisi bit set tertinggi (`0` untuk nol) |
+| `BigUint.cmp` / `BigUint.equals` | `fn(&self, other: &BigUint) -> Int` / `-> Bool` | Perbandingan tiga-arah (`-1`, `0`, `+1`) dan kesetaraan nilai |
+| `add` | `fn(a: &BigUint, b: &BigUint) -> BigUint` | Penjumlahan tak bertanda eksak |
+| `sub_checked` | `fn(a: &BigUint, b: &BigUint) -> Maybe<BigUint>` | Mengembalikan `Maybe.None` saat underflow (`a < b`) |
+| `mul` | `fn(a: &BigUint, b: &BigUint) -> BigUint` | Perkalian limb klasik `O(n · m)` |
+| `rem` | `fn(a: &BigUint, m: &BigUint) -> BigUint` | Pembagian panjang basis-`2^32` ternormalisasi (Algoritma D); mengembalikan `BigUint.zero()` jika `m.is_zero()` |
+| `shl` | `fn(a: &BigUint, n: Int) -> BigUint` | Geser kiri logis sebanyak `n` bit |
+| `modexp` | `fn(base: &BigUint, exp: &BigUint, modulus: &BigUint) -> BigUint` | Eksponensiasi biner kuadrat-dan-kalikan kanan-ke-kiri dengan reduksi modulo `modulus` di setiap langkah |
+
+```verum
+mount core.math.big_uint.{BigUint, modexp};
+
+fn rsa_public_step() {
+    let base = BigUint.from_u64(42_u64);
+    let exp = BigUint.from_u64(17_u64);
+    let modulus = BigUint.from_u64(3233_u64);
+    let cipher = modexp(&base, &exp, &modulus);
+    assert(cipher.equals(&BigUint.from_u64(2557_u64)));
+}
+```
+
+:::caution{title="Tidak berjalan dalam waktu konstan"}
+`core.math.big_uint` melakukan perkalian klasik waktu-variabel dan
+eksponensiasi modular yang bergantung pada percabangan. Modul ini tepat untuk
+verifikasi kunci publik dan eksponen publik, bukan untuk penandatanganan atau
+dekripsi kunci rahasia atas eksponen yang sensitif.
+:::
+
 ### `math.libm` {#math-libm}
 
 Pustaka matematika skalar Verum murni (`sin`, `cos`, `exp`, `log`, `pow`,
@@ -287,25 +356,22 @@ langsung. Untuk masukan yang rentangnya tidak diketahui, `asin_safe` dan
 
 ### `math.constants` {#math-constants}
 
-*Alias semantik berbasis tipe penyempurnaan*
+Konstanta binary64/binary32 fundamental dan alias tipe penyempurnaan untuk
+domain matematika:
 
-| | |
-|---|---|
-| `const PI: Float` |  |
-| `const E: Float` |  |
-| `const TAU: Float` |  |
-| `const PHI: Float` |  |
-| `const SQRT2: Float` |  |
-| `const EPSILON: Float` |  |
-| `const INFINITY: Float` |  |
-| `const NAN: Float` |  |
-| `type NonNegative is Float { self >= 0.0 }` |  |
-| `type Positive` |  |
-| `is Float { self > 0.0 }` |  |
-| `type UnitInterval is Float { 0.0 <= self && self <= 1.0 }` |  |
-| `type Probability is UnitInterval` |  |
-| `type Angle` | radian |
-| `is Float` |  |
+| Simbol | Definisi / Nilai | Domain atau peran |
+| --- | --- | --- |
+| `PI`, `TAU`, `E`, `PHI` | Konstanta `Float` | Konstanta lingkaran, eksponensial, dan rasio emas (ditambah `SQRT2`, `SQRT3`, `SQRT5`, `FRAC_1_SQRT2`, `FRAC_1_SQRT_PI`, `FRAC_2_SQRT_PI`, `LN2`, `LN10`, `LOG2_E`, `LOG10_E`, `LOG2_10`, `LOG10_2`, `FRAC_PI_2`..`FRAC_PI_8`, `FRAC_1_PI`, `FRAC_2_PI`) |
+| `EPSILON`, `INFINITY`, `NEG_INFINITY`, `NAN`, `MAX_FLOAT`, `MIN_POSITIVE`, `MIN_SUBNORMAL` | Konstanta IEEE 754 `Float` | Nilai khusus dan batas binary64 (ditambah `EPSILON_F32`, `MAX_F32`, `MIN_POSITIVE_F32` untuk `Float32`) |
+| `NonNegative` | `type NonNegative is Float{>= 0.0};` | `[0, ∞)` |
+| `Positive` | `type Positive is Float{> 0.0};` | `(0, ∞)` |
+| `UnitInterval` | `type UnitInterval is Float{it >= 0.0 && it <= 1.0};` | `[0, 1]` |
+| `MathProbability` / `Probability` | `type MathProbability is Float{it > 0.0 && it < 1.0};` | Interval terbuka `(0, 1)` (`Probability` mengalias `MathProbability`) |
+| `ClosedProbability` | `type ClosedProbability is Float{it >= 0.0 && it <= 1.0};` | Interval tertutup `[0, 1]` |
+| `Angle` | `type Angle is Float{it >= -PI && it < PI};` | Sudut utama `[-π, π)` dalam radian |
+| `PositiveAngle` | `type PositiveAngle is Float{it >= 0.0 && it < TAU};` | Sudut tak negatif `[0, 2π)` dalam radian |
+| `Correlation` | `type Correlation is Float{it >= -1.0 && it <= 1.0};` | Koefisien korelasi `[-1, 1]` |
+| `NatInt`, `PosInt`, `Dim` | `Int{>= 0}`, `Int{> 0}`, `USize{> 0}` | Bilangan bulat tak negatif, bilangan bulat positif, dan dimensi matriks positif |
 
 ### `math.elementary` {#math-elementary}
 
@@ -563,43 +629,79 @@ mengalami panik.
 
 ```verum
 // Diferensiasi
-forward_diff(f, x, h) -> Float
-backward_diff(f, x, h) -> Float
-central_diff(f, x, h) -> Float
+diff_forward(f, x, h) -> Float               // O(h)
+diff_backward(f, x, h) -> Float              // O(h)
+diff_central(f, x, h) -> Float               // O(h²)
+diff2_central(f, x, h) -> Float              // turunan kedua, O(h²)
+diff_central_5pt(f, x, h) -> Float           // stensil 5-titik, O(h⁴)
+optimal_h(x) -> Float                        // cbrt(EPSILON) * max(|x|, 1.0)
+derivative(f, x) -> Float                    // beda pusat dengan optimal_h
+richardson(f, x, h, order: USize) -> Float   // orde dalam 1..=10
+gradient(f, &x, h) -> Vector<Float>
+jacobian(f, &x, h) -> Matrix<Float>
+hessian(f, &x, h) -> Matrix<Float>
 
 // Integrasi
-trapezoid(f, a, b, n) -> Float
-simpson(f, a, b, n) -> Float
-romberg(f, a, b, tol) -> Float
-gauss_legendre(f, a, b, n) -> Float
+trapezoid(f, a, b, n: USize) -> Float
+simpson(f, a, b, n: USize) -> Float          // mensyaratkan n genap positif
+simpson38(f, a, b, n: USize) -> Float        // mensyaratkan n positif habis dibagi 3
+romberg(f, a, b, max_iter: USize, tol: Float) -> Float
+gauss_legendre(f, a, b, n: USize) -> Float   // 2-, 3-, atau 5-titik (bawaan 5)
+adaptive_simpson(f, a, b, tol: Float, max_depth: USize) -> Float
 
-// Pemecah PDB (ODE)
-euler(f, t0, y0, h, n) -> List<Float>
-heun(f, t0, y0, h, n) -> List<Float>
-midpoint(f, t0, y0, h, n) -> List<Float>
-rk4(f, t0, y0, h, n) -> List<Float>
-rk45(f, t0, y0, h_init, tol) -> List<(Float, Float)>   // adaptif
+// Pemecah PDB (ODE) — sistem dy/dt = f(t, y)
+type ODESystem is fn(Float, &Vector<Float>) -> Vector<Float>;
+type ODESolution is List<(Float, Vector<Float>)>;
+
+euler(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+heun(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+midpoint(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+rk4(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+rk45(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, tol: Float) -> ODESolution
 
 // Pencarian akar
-bisection(f, a, b, tol) -> Maybe<Float>
-newton(f, df, x0, tol, max_iter) -> Maybe<Float>
-secant(f, x0, x1, tol, max_iter) -> Maybe<Float>
-brent(f, a, b, tol) -> Maybe<Float>
+type RootResult is
+    | Found(Float)
+    | NoConvergence(Float);                  // membawa aproksimasi terakhir
+
+bisection(f, a, b, tol, max_iter: USize) -> RootResult
+newton_raphson(f, df, x0, tol, max_iter: USize) -> RootResult   // turunan eksplisit df
+newton(f, x0, tol, max_iter: USize) -> RootResult               // bebas turunan (beda pusat)
+secant(f, x0, x1, tol, max_iter: USize) -> RootResult
+brent(f, a, b, tol, max_iter: USize) -> RootResult
 
 // Optimasi
-gradient_descent(f, grad, x0, lr, max_iter) -> Vector<Float>
-newton_optimize(f, grad, hess, x0, tol) -> Vector<Float>
-bfgs(f, grad, x0, tol, max_iter) -> Vector<Float>
+type OptimResult is {
+    x:          Vector<Float>,
+    f_val:      Float,
+    converged:  Bool,
+    iterations: USize,
+};
+
+gradient_descent(f, grad_f, x0, alpha, tol, max_iter: USize) -> OptimResult
+gradient_descent_bt(f, grad_f, x0, tol, max_iter: USize) -> OptimResult
+newton_optimize(f, grad_f, hess_f, x0, tol, max_iter: USize) -> OptimResult
+bfgs(f, grad_f, x0, tol, max_iter: USize) -> OptimResult
 ```
+
+Perhatikan perbedaan antara `newton` dan `newton_raphson`: `newton`
+bebas turunan dan mengaproksimasi `f'(x)` melalui beda pusat menggunakan
+`optimal_h(x)`, sedangkan `newton_raphson` menerima turunan analitis `df`.
+Setiap pencari akar mengembalikan `RootResult` (`Found(x)` atau
+`NoConvergence(last)`), dan setiap pengoptimal mengembalikan `OptimResult`
+(membawa titik akhir `x`, nilai objektif `f_val`, bendera konvergensi
+`converged`, dan `iterations`).
 
 ### Pengambilan sampel acak (`core.random.deterministic`) {#mathrandom}
 
-Generator pseudorandom deterministik dan distribusi berada di modul tingkat
-atas `core.random.deterministic` (pembantu pengambilan sampel vektor
-berada di `core.math.random_vec`).
+Generator pseudorandom deterministik serta distribusi skalar dan daftar
+berada di `core.random.deterministic` (Ring 1.5). Pengambil sampel bernilai
+vektor yang mengembalikan atau meminjam `core.math.linalg.Vector<Float>`
+berada secara terpisah di `core.math.random_vec` (Ring 3, didokumentasikan
+di bawah).
 
 ```verum
-type RandomKey is UInt64;
+type RandomKey is { high: UInt64, low: UInt64 };
 
 // GENERATOR MENTAH — aliran bit, tidak lebih.
 type XorShift128 is { ... };          type PCG is { ... };
@@ -611,7 +713,7 @@ gen.next_f64() -> Float       gen.next_f32() -> Float32
 gen.next_bool() -> Bool
 
 // PENGAMBILAN SAMPEL — `Rng` adalah REKAMAN yang menyimpan kunci, dan memiliki
-// distribusi. Generator mentah di atas TIDAK memiliki ini.
+// metode distribusi berkeadaan. Generator mentah di atas TIDAK memiliki ini.
 type Rng is { key: RandomKey };
 Rng.new(seed: UInt64) -> Rng            Rng.from_key(key) -> Rng
 
@@ -649,23 +751,40 @@ advances=true in_range=true
 shuffle len=8 sum=36
 ```
 
-:::note{title="API generator dan distribusi"}
+:::note{title="Pengambil sampel skalar dan daftar penerima-kunci di core.random.deterministic"}
+`Rng` adalah pembungkus berkeadaan atas `RandomKey` (`{ high: UInt64, low: UInt64 }`),
+sedangkan generator mentah seperti `XorShift128` dan `PCG` merupakan tipe terpisah.
+Fungsi bebas penerima-kunci tak-berkeadaan di `core.random.deterministic`
+mencakup `uniform_01`, `uniform`, `uniform_int`, `uniform_int_range`,
+`normal_01`, `normal`, `truncated_normal`, `exponential`, `bernoulli`,
+`bernoulli_vec` (mengembalikan `List<Bool>`), `geometric`, `poisson`,
+`gamma_sample`, `beta_sample`, `chi_squared`, `student_t`, `cauchy`,
+`permutation`, `shuffle_vec`, `choice`, `choice_with_replacement`, dan
+`choice_without_replacement`.
 
-`Rng` adalah sebuah rekaman. Generator mentah seperti `XorShift128`
-adalah tipe terpisah. `shuffle_vec`, `choice`, `truncated_normal`,
-`poisson`, `gamma`, `beta`, `chi_squared`, `student_t`, dan `categorical`
-adalah fungsi bebas penerima kunci di `core/random/deterministic.vr`:
-
-```verum
-core.random.deterministic.choice(key, &xs) -> T
-core.random.deterministic.shuffle_vec(key, &mut xs)
-```
-
-Fungsi bebas ini menerima `RandomKey` secara langsung; lihat
-`core/random/deterministic.vr` untuk tanda tangan lengkapnya.
-`Rng.shuffle` (di atas) adalah bentuk metode berkeadaan.
-
+Pengambil sampel `Vector<Float>` — termasuk `categorical`, `categorical_logits`,
+`multinomial`, dan generator vektor `*_vec` — berada di
+`core.math.random_vec`, bukan `core.random.deterministic`.
 :::
+
+### Pengambil sampel vektor (`core.math.random_vec`, Ring 3) {#vector-samplers-core-math-randomvec-ring-3}
+
+`core.math.random_vec` menjembatani `core.random.deterministic.RandomKey`
+(Ring 1.5) dan `core.math.linalg.Vector<Float>` (Ring 2), sehingga
+ditempatkan di **Ring 3 (`runtime`)** untuk menjaga ketergantungan ring
+ke bawah secara ketat. Setiap fungsi membagi `RandomKey` yang diberikan menjadi
+subkunci per elemen yang independen melalui `key.split_n(...)`.
+
+| Fungsi | Tanda tangan | Semantik |
+| --- | --- | --- |
+| `uniform_vec` | `fn(key: RandomKey, n: USize) -> Vector<Float>` | Mengambil sampel `n` nilai independen dalam `[0.0, 1.0)` |
+| `uniform_range_vec` | `fn(key: RandomKey, n: USize, low: Float, high: Float) -> Vector<Float>` | Mengambil sampel `n` nilai independen dalam `[low, high)` |
+| `normal_vec` | `fn(key: RandomKey, n: USize) -> Vector<Float>` | Mengambil sampel `n` nilai normal baku `N(0, 1)` |
+| `normal_vec_params` | `fn(key: RandomKey, n: USize, mean: Float, std: Float) -> Vector<Float>` | Mengambil sampel `n` nilai normal `N(mean, std²)` |
+| `exponential_vec` | `fn(key: RandomKey, n: USize, rate: Float) -> Vector<Float>` | Mengambil sampel `n` penarikan eksponensial dengan laju `rate` |
+| `categorical` | `fn(key: RandomKey, probs: &Vector<Float>) -> USize` | Mengambil sampel satu indeks kategori dalam `0..probs.len()` dari probabilitas ternormalisasi |
+| `categorical_logits` | `fn(key: RandomKey, logits: &Vector<Float>) -> USize` | Pengambilan sampel Gumbel-max yang stabil secara numerik dari log-probabilitas tak ternormalisasi |
+| `multinomial` | `fn(key: RandomKey, probs: &Vector<Float>, n: USize) -> Vector<Float>` | Menarik `n` sampel kategoris independen dan mengembalikan hitungan per kategori |
 
 ---
 
@@ -1713,8 +1832,9 @@ digunakan oleh sistem verifikasi dan `theory_interop`. Dukungan bervariasi
 menurut cabang: protokol terdeklarasi, pemeriksaan hukum Boolean, dan
 bukti yang diperiksa kernel memberikan jaminan yang berbeda.
 
-- **`algebra/`** — grup, gelanggang, medan, kisi, modul.
-- **`graph.dijkstra`** menghitung bobot minimum dari satu simpul dalam graf
+- **`algebra`** — grup, gelanggang, medan, kisi, modul.
+- **`graph`** — struktur graf kategorikal/simplisial/spektral.
+  `graph.dijkstra` menghitung bobot minimum dari satu simpul dalam graf
   berarah dengan bobot sisi tak negatif. `Map` yang dikembalikan
   menetapkan nol pada simpul awal, meskipun tidak ada dalam graf, dan
   mengabaikan simpul tak terjangkau lainnya. Sisi paralel dan sisi berbobot
@@ -1722,31 +1842,98 @@ bukti yang diperiksa kernel memberikan jaminan yang berbeda.
   menjalankan algoritma pada `AdjacencyList`. Pada macOS, kompilasi native
   berhenti saat menyelesaikan iterator rentang bilangan bulat dalam
   pemindaian jarak minimum.
-- **`category/`** — kategori, funktor, transformasi alami, adjungsi,
+- **`category`** — kategori, funktor, transformasi alami, adjungsi,
   monad, limit, kolimit.
-- **`topology/`** — topologi himpunan-titik, manifold, homologi.
-- **`analysis/`** — teori riil, fungsional, ukuran.
-- **`logic/`** — proposisi-sebagai-tipe, suku bukti, keterputusan
+- **`topology`** — topologi himpunan-titik, manifold, homologi.
+- **`analysis`** (dan `analysis_axioms`) — teori riil, fungsional, ukuran.
+- **`logic`** — proposisi-sebagai-tipe, suku bukti, keterputusan
   (decidability).
-- **`hott/`** — HoTT kubikal: `I`, `HottPath`, `refl`, `transport`, `hcomp`,
+- **`hott`** — HoTT kubikal: `I`, `HottPath`, `refl`, `transport`, `hcomp`,
   `Equiv`, `IsContr`, `IsProp`, `ua`, `funext`, `S1`, `Susp`, `Trunc`,
-  `Quotient`. Penyedia kuosien `Q` menggunakan relasi `R` yang
+  `Quotient`, ditambah pembawa `PathInt` konkret (`refl_int`, `path_trans`,
+  `path_inv`, `path_is_refl`). Penyedia kuosien `Q` menggunakan relasi `R` yang
   mengimplementasikan `QuotientRelation<A>`. Untuk pasangan terurut
   `(a, b)`, `R.at(a, b)` memberikan tipe buktinya. Diberikan saksi bertipe
   tersebut, `Q.relate(a, b, witness)` mengembalikan lintasan dari
   `Q.class(a)` ke `Q.class(b)`.
-- **`cubical/`** — operasi interval, `Face`, `comp`, `Glue`.
-- **`simplicial/`** — `SimplicialSet`, `KanComplex`, `InfinityGroupoid`.
-- **`infinity_category/`** — `QuasiCategory`, `InfinityFunctor`, `MappingSpace`.
-- **`infinity_topos/`** — `Sieve`, `GrothendieckTopology`, `InfPresheaf`,
+- **`hott_theorems`** — teorema transport HoTT, grupoid-lintasan, `ap`, dan
+  `PathInt` konkret yang telah dibuktikan (lihat di bawah).
+- **`cubical`** — operasi interval, `Face`, `comp`, `Glue`.
+- **`simplicial`** — `SimplicialSet`, `KanComplex`, `InfinityGroupoid`.
+- **`infinity_category`** — `QuasiCategory`, `InfinityFunctor`, `MappingSpace`.
+- **`infinity_topos`** — `Sieve`, `GrothendieckTopology`, `InfPresheaf`,
   `InfSheaf`, `InfinityTopos`, `GeometricMorphism`, `DescentObstruction`.
-- **`kan_extension/`** — `InfLeftKanExtension`, `InfRightKanExtension`,
+- **`kan_extension`** — `InfLeftKanExtension`, `InfRightKanExtension`,
   `PointwiseKanExtension`.
-- **`fibration/`** — `GrothendieckFibration`, `CartesianMorphism`.
-- **`model_category/`** — `QuillenModelStructure`, `WeakEquivalence`.
-- **`operad/`** — operad, operad `E_n`, ∞-operad.
-- **`number_theory/`** — bilangan asli Peano, bilangan prima, aritmetika
-  modular.
+- **`fibration`** — `GrothendieckFibration`, `CartesianMorphism`.
+- **`model_category`** — `QuillenModelStructure`, `WeakEquivalenceClass`,
+  `CofibrationClass`, `FibrationClass`, `TrivialCofibration`,
+  `TrivialFibration`, `CofibrantObject`, `FibrantObject`,
+  `ModelHomotopyCategory`, `QuillenAdjunction`, `QuillenEquivalence`.
+- **`operad`** — operad, operad `E_n`, ∞-operad.
+- **`number_theory`** (dan `number_theory_axioms`) — bilangan asli Peano,
+  bilangan prima, keterbagian, aritmetika modular.
+- **`coding`** — kode Hamming biner `[7, 4, 3]` dan bidang Fano `PG(2, 2)`
+  (lihat di bawah).
+
+### Teorema Teori Tipe Homotopi (`core.math.hott_theorems`) {#homotopy-type-theory-theorems-core-math-hotttheorems}
+
+`core.math.hott_theorems` membuktikan sifat transport, grupoid-lintasan,
+funktorialitas, dan lintasan bilangan bulat di atas primitif dalam
+`core.math.hott` dengan nol deklarasi `axiom`:
+
+| Kelompok | Taktik pemenuhan | Teorema terbukti |
+| --- | --- | --- |
+| Lema transport (`@verify(formal)`) | `proof by cubical` | `transport_concat`, `transport_refl`, `transport_const` |
+| Struktur grupoid dari tipe (`@verify(formal)`) | `proof by cubical` | `path_left_identity`, `path_right_identity`, `path_left_inverse`, `path_right_inverse`, `path_assoc`, `path_sym_sym` |
+| Funktorialitas `ap` (`@verify(formal)`) | `proof by cubical` | `ap_concat`, `ap_sym`, `ap_id`, `ap_compose` |
+| Hukum `PathInt` konkret & kesamaan | `proof by auto` | `path_refl_endpoints_equal`, `path_refl_source_is_base`, `path_refl_target_is_base`, `refl_paths_are_refl`, `path_inv_source_is_target`, `path_inv_target_is_source`, `path_inv_inv_source`, `path_inv_inv_target`, `path_trans_source_is_left_source`, `path_trans_target_is_right_target`, `path_trans_refl_right_target`, `path_trans_refl_left_source`, `path_eq_symmetric`, `path_eq_transitive`, `path_eq_congruence_succ`, `succ_injective`, `zero_neq_succ` |
+
+### Pengodean aljabar (`core.math.coding`) {#algebraic-coding-core-math-coding}
+
+`core.math.coding` mengimplementasikan kode Hamming biner sempurna `[7, 4, 3]`
+di atas `F_2` dengan aritmetika bit murni, bersama dengan stratum bobot-3-nya
+— bidang Fano tujuh-garis `PG(2, 2)`. Kata (*word*) berupa bitmask `Int` di
+mana koordinat `j ∈ 1..=7` bersesuaian dengan bit `j - 1` dan kolom `j` dari
+matriks pemeriksa-paritas `H` adalah `binary(j)`, sehingga sindrom dari galat
+bit-tunggal pada koordinat `j` bernilai sama dengan `j`.
+
+| Item | Tanda tangan / Nilai | Semantik |
+| --- | --- | --- |
+| `HAMMING7_H1`, `HAMMING7_H2`, `HAMMING7_H3` | `0b1010101`, `0b1100110`, `0b1111000` | Masker baris pemeriksa-paritas dari kode Hamming `[7, 4]` |
+| `hamming_weight` | `fn(w: Int{>= 0}) -> Int` | Penghitung populasi SWAR bebas-loop (`result >= 0`) |
+| `word_parity` | `fn(w: Int{>= 0}) -> Int` | Bobot modulo 2 (`0` atau `1`) |
+| `hamming_syndrome` | `fn(w: Int{>= 0, < 128}) -> Int` | `0` pada kata sandi, atau koordinat `1..=7` dari galat bit-tunggal terdekat yang unik |
+| `hamming_is_codeword` | `fn(w: Int{>= 0, < 128}) -> Bool` | `true` jika dan hanya jika `hamming_syndrome(w) == 0` |
+| `hamming_correct` | `fn(w: Int{>= 0, < 128}) -> Int` | Mengoreksi setiap galat bit-tunggal (identitas pada kata sandi) |
+| `hamming_encode` | `fn(data: Int{>= 0, < 16}) -> Int` | Penyandi sistematis yang menempatkan `d0..d3` di koordinat `3, 5, 6, 7` dan bit paritas di `1, 2, 4` |
+| `hamming_decode_data` | `fn(w: Int{>= 0, < 128}) -> Int` | Mengekstrak *nibble* data 4-bit (`0..15`) dari sebuah kata sandi |
+| `hamming_codewords` | `fn() -> List<Int>` | Seluruh 16 kata sandi dalam urutan menaik |
+| `fano_lines` | `fn() -> List<Int>` | Tujuh garis Fano dari `PG(2, 2)` sebagai masker kata sandi 7-bit berbobot-3 |
+| `fano_lines_points` | `fn() -> List<List<Int>>` | Tujuh garis Fano sebagai subhimpunan 3-titik `{p, (p + 1) % 7, (p + 3) % 7}` dari `{0..6}` |
+
+Teorema terbukti (`proof by auto`) di `core.math.coding`:
+`hamming7_perfect_tiling` (bola beradius-1 di sekitar 16 kata sandi
+mengubin seluruh 128 kata 7-bit secara unik) dan `hamming7_weight_census`
+(distribusi bobot eksak `1, 0, 0, 7, 7, 0, 0, 1`).
+
+```verum
+mount core.math.coding.{
+    hamming_correct,
+    hamming_decode_data,
+    hamming_encode,
+    hamming_syndrome,
+};
+
+fn hamming_roundtrip() {
+    let cw = hamming_encode(0b1011);
+    let flipped = cw ^ (1 << 4);            // rusak koordinat 5
+    assert_eq(hamming_syndrome(flipped), 5);
+    let repaired = hamming_correct(flipped);
+    assert_eq(repaired, cw);
+    assert_eq(hamming_decode_data(repaired), 0b1011);
+}
+```
 
 ### Model kategorikal dan bukti hukum {#categorical-models-and-law-evidence}
 
@@ -1851,8 +2038,8 @@ Modul tingkat atas `core.math` mengekspor ulang `OrthomodularLattice` dari
 `core.math.algebra`, `MeasurableSpace` dari `core.math.analysis`, dan
 `SymmetricMonoidalCategory` dari `core.math.category`.
 
-- **`quantum_logic/`** — `EpistemicHilbertSpace`, ukuran, komutator.
-- **`giry/`** — `ProbabilityMeasure`, monad Giry, `LlmOracle`.
+- **`quantum_logic`** — `EpistemicHilbertSpace`, ukuran, komutator.
+- **`giry`** — `ProbabilityMeasure`, monad Giry, `LlmOracle`.
   Gunakan `FunctorProposal.new(name, log_prob)` untuk menyediakan skor dalam
   urutan kosakata. `softmax_probs(&proposals)` milik oracle mengembalikan
   satu probabilitas per usulan dalam urutan yang sama. Pada suhu 2, skor
@@ -1861,7 +2048,7 @@ Modul tingkat atas `core.math` mengekspor ulang `OrthomodularLattice` dari
   menghasilkan daftar kosong. Daftar tak kosong harus berisi skor hingga.
   Metode ini menolak NaN dan positif tak hingga, serta oracle mensyaratkan
   suhu hingga positif.
-- **`epistemic/`** — graf klaim hingga dan cakupan status.
+- **`epistemic`** — graf klaim hingga dan cakupan status.
   `Theory.is_covered_by(&witnesses)` menerima daftar peta dari ID klaim ke
   `EpistemicStatus`. Setiap klaim target harus muncul setidaknya dalam satu
   peta pada atau di atas statusnya. Peta yang berbeda dapat menyaksikan
@@ -1870,11 +2057,13 @@ Modul tingkat atas `core.math` mengekspor ulang `OrthomodularLattice` dari
   sendiri.
   [Deklarasi teori dan status](https://github.com/verum-lang/verum/blob/main/core/math/epistemic.vr)
 
-- **`cohesive/`** — struktur kohesif: Π ⊣ Disc ⊣ Γ ⊣ coDisc.
+- **`cohesive`** — struktur kohesif: Π ⊣ Disc ⊣ Γ ⊣ coDisc.
 - **`day_convolution`** — konvolusi Day hingga, satuan Yoneda, dan
   `CognitiveExtension`.
-- **`sdg/`** — geometri diferensial sintetis: `D`, `TangentBundle`,
-  `DifferentialForm`, `Connection`.
+- **`sdg`** — geometri diferensial sintetis: `D`, `TangentBundle`,
+  `JetBundle`, `DifferentialForm`, `DeRhamComplex`, `SdgConnection`
+  (`flat_connection`, `curvature`, `parallel_transport`), dan pembungkus
+  modal `ImModality` / `RhModality`.
 
 #### Ekspektasi dan entropi relatif {#expectations-and-relative-entropy}
 
@@ -1988,12 +2177,15 @@ yang dikembalikan oleh `compute_cech_nerve` sebelum memeriksa kandidat.
 
 ### Lain-lain {#miscellaneous}
 
-- **`complex/`** — bilangan kompleks.
-- **`category_finite/`** — presentasi kategori hingga: objek, morfisme,
+- **`complex`** — bilangan kompleks (`Complex<T>`).
+- **`category_finite`** — presentasi kategori hingga: objek, morfisme,
   tabel identitas dan komposisi.
-- **`bitvec/`** — vektor-bit untuk kriptografi.
-- **`observational/`** — teori tipe observasional.
-- **`examples/`** — contoh kerja yang mencakup lapisan aljabar dan topologi.
+- **`bitvec`** — vektor-bit berlebar tetap untuk perangkat keras terverifikasi
+  dan kriptografi.
+- **`observational`** — teori tipe observasional (`OttType`, `OttValue`,
+  `OttEqResult`).
+- **`examples`** — implementasi referensi kerja yang mencakup lapisan aljabar,
+  kategori, simplisial, dan topologi.
 - **`internal`** — `core.math.bytecode.FunctionBody` mengekspor VBC garis
   lurus untuk aritmetika skalar, hitungan bit, dan metadata tensor.
   `core.math.mlir.MLIRBuilder` mengekspor MLIR skalar. `emit` menyimpulkan
@@ -2021,7 +2213,7 @@ yang dikembalikan oleh `compute_cech_nerve` sebelum memeriksa kandidat.
   memiliki payload `I64`. Panggil `to_int()` untuk memulihkan angka aslinya.
   Indeks tabel VM tidak valid sebagai kata sebaris (inline).
 
-- **`simple/` / `advanced/`** — API praktis / API berbutir halus.
+- **`simple` / `advanced`** — API praktis / API berbutir halus.
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)`
   meminjam rentang dari `List<Byte>` yang ada. Ia mengembalikan
   `Maybe.Some(workspace)` bila rentang tersebut muat dalam daftar
@@ -2045,14 +2237,60 @@ yang dikembalikan oleh `compute_cech_nerve` sebelum memeriksa kandidat.
   yang menerima `&mut Workspace`. Pemanggilan `alloc` langsung kedua pada
   ruang kerja lokal yang diekstrak dari `Maybe.Some` dapat melaporkan
   `E312` bahkan setelah penggunaan terakhir irisan pertama.
-- **`tactics/`** — pustaka taktik untuk otomasi pembuktian.
+- **`tactics`** — pustaka taktik untuk otomasi pembuktian.
 
 ---
 
-## Referensi silang {#cross-references}
+## Paket fondasi dan kerangka kerja {#foundational-and-framework-packages}
 
-- **[simd](/id/docs/stdlib/simd)** — vektor SIMD yang digunakan `math.tensor` di balik layar.
+Bersama lapisan komputasi ilmiah dan matematika murni, `core.math` menampung
+empat subdirektori dan serangkaian modul MSFS serta Diakrisis tingkat atas
+yang mendukung metaklasifikasi formal, pengauditan batas-bukti (*proof-boundary
+auditing*), dan interoperabilitas lintas-kerangka kerja.
+
+:::info{title="Membedakan teorema terbukti dari aksioma @framework"}
+Modul di cabang ini menggabungkan dua jenis deklarasi yang berbeda:
+
+- **Deklarasi `theorem` terbukti** dipenuhi oleh tumpukan verifikasi Verum
+  (`proof by auto`, `proof by cubical`, dll.) dan tidak memperkenalkan asumsi
+  eksternal baru di luar simbol yang dirujuknya.
+- **Deklarasi `axiom` `@framework(<corpus>, "<citation>")`** adalah postulat
+  batas-terpercaya eksplisit yang mengutip hasil dari literatur matematika
+  eksternal. Setiap ketergantungan transitif pada aksioma `@framework` dicatat
+  dalam sertifikat bukti dan didata oleh `verum audit --framework-axioms`.
+:::
+
+### Subdirektori di bawah `core/math/` {#subdirectories-under-core-math}
+
+| Subdirektori | Ring | Isi | Teorema terbukti vs aksioma `@framework` |
+| --- | --- | --- | --- |
+| `frameworks/` | Ring 5 (`frameworks.msfs.key_symbols` di Ring 2) | Paket sitasi eksternal: `lurie_htt`, `schreiber_dcct`, `connes_reconstruction`, `petz_classification`, `arnold_catastrophe`, `baez_dolan`, `diakrisis` (pengklasifikasi meta), `diakrisis_biadjunction`, `diakrisis_stack_model`, `diakrisis_extensions`, `diakrisis_acts`; subdirektori bersarang `owl2_fs/` (Semantik Langsung OWL 2 W3C di `types`, `count`, `object_property`, `data_range`, `class_expr`, `class_axiom`, `object_property_axiom`, `data_property_axiom`, `datatype_definition`, `key`, `assertion`), `msfs/` (`baseline`, `key_symbols`, `self_containment`, `strcat`, `axis_surface`), `bounded_arithmetic/` (`v_0`, `v_1`, `s_2_1`, `v_np`, `v_ph`, `i_delta_0`); dan katalog runtime `registry` (`FrameworkClass`, `FrameworkRecord`, `FrameworkRegistry`, `populate_canonical_standard`, `populate_diakrisis_extensions`, `populate_msfs_catalogue`, `populate_bounded_arithmetic_family`, `populate_full_canonical`, `registry_meta_classifier_unique`). | Hampir seluruhnya aksioma `@framework` dipasangkan dengan pembantu registri runtime murni (`registry.vr`). |
+| `foundations/` | Ring 5 | `self_recognition` — cermin berparameter saksi dari aturan kernel Verum (`k_refine_depth_strict_comprehension`, `k_univ_predicative_hierarchy`, `k_pos_strict_positivity_blocks_berardi`, `k_norm_strong_normalisation_under_prop_axioms`, `k_fwax_prop_only_admission`, `k_adj_unit_identity`, `k_adj_counit_identity`, `ladder_nu_strict_monotonicity`, `articulation_hygiene_no_overlap`). | Hanya aksioma `@framework(diakrisis, ...)` (tanpa deklarasi `theorem` terbukti). |
+| `rich_s/` | Ring 2 | Pembawa Metateori Kaya Wajar `(R1)`–`(R5)` (`conditions`: `RichS`, `RobinsonQInterpretation`, `ModelInU2`, `GodelCoding`, `AccessibilityWitness`, `LambekScottAdjunction`), anggota kanonis (`examples`: ZFC, NBG, MLTT, CIC, HoTT, Cubical HoTT, linear+!, Eff, ∞-topos Lurie, kohesif, NCG, motivik), dan saksi-tandingan independensi (`non_examples`). | Hanya aksioma `@framework(msfs, ...)`. |
+| `s_definable/` | Ring 2 | Kelas `S_S` dari struktur S-definable (`class_s_s`: `SSMembership`, `RefinedSSMembership`), aksioma dan pembawa Lema 3.4 (`axioms`, `lemma_3_4`: `FormallySDefinable`), serta `theorems`. | Campuran: `class_s_s`, `axioms`, dan `lemma_3_4` mendeklarasikan aksioma `@framework(msfs, ...)`; `theorems.vr` berisi `theorem` terbukti (`msfs_ss_local_implies_global`, `msfs_ss_either_flag_implies_global`, `msfs_refined_ss_depth_nonneg`). |
+
+### Modul Diakrisis dan MSFS tingkat atas {#top-level-diakrisis-and-msfs-modules}
+
+| Modul | Ring | Tipe kunci & pembawa yang dapat dieksekusi | Batas `theorem` terbukti vs `axiom` `@framework` |
+| --- | --- | --- | --- |
+| `core.math.strata` | Ring 2 | `MathObject`, `Stratum` (`L_Fnd`, `L_Cls`, `L_Cls_top`, `L_Abs`), `math_stratum_tag`, saksi konstruktif (`StratumDefinabilityWitness`, `StratumMembershipWitness`, `StratumExclusionWitness`, `EmptyStratumRefutation`, `NonCollapseWitness`, `StrictInclusionWitness`, `ConcreteStrictInclusionWitness`, `infty_cosmoi_no_max1_witness`, `strata_non_vacuity_witness`) | Hanya aksioma `@framework(msfs, ...)` (Proposisi 2.2 / 2.3 dan bantahan `L_Abs = ∅`) |
+| `core.math.stack_model` | Ring 3 | `Universe`, `universe_as_text`, `universe_eq`, `universe_lt`, `StackArticulation` | Hanya aksioma `@framework(diakrisis, ...)` (kenaikan semesta `κ_1 → κ_2`, refleksi Drake, non-keterpresentasian, batas ketat 2-inaccessible) |
+| `core.math.meta_cls` dan `core.math.meta_cls_theorems` | Ring 2 | `MetaClsWitness`, `MetaClsTopWitness`, `CanonicalMaxClassifierWitness`, `CanonicalPhiFWitness`, `EssentialSurjectivityPhiFWitness`, `FullFaithfulPhiFWitness`, `WhiteheadLiftWitness`, `MetaCategoricityWitness`, `StructuralMultiplicityWitness` | Terpisah: `meta_cls.vr` mendeklarasikan aksioma langkah `@framework(msfs, ...)`; `meta_cls_theorems.vr` membuktikan `msfs_theorem_9_3_meta_categoricity_full`, `msfs_theorem_9_4_structural_multiplicity_full`, dan `msfs_theorem_9_6_meta_classification_stabilization_full` sebagai `theorem` di atas saksi-saksi tersebut |
+| `core.math.syn_mod_axioms` dan `core.math.syn_mod` | Ring 2 | Pembawa kategorikal `Syn(F)` / `Mod(F)` dan jembatan aksesibilitas | Terpisah: `syn_mod_axioms.vr` mendeklarasikan aksioma `@framework(msfs, ...)`; `syn_mod.vr` membuktikan `msfs_definition_3_3_o2_via_accessibility` dan `syn_mod_lemma_3_4_steps_2_3` sebagai `theorem` |
+| `core.math.absolute_layer` | Ring 2 | `FSWitness`, `Pi4Witness`, `Pi3MaxWitness`, `RefinedLAbsWitness`, `sample_fs_non_vacuity_witness` | Hanya aksioma `@framework(msfs, ...)` (jembatan langkah Definisi 4.4 dan AFN-T) |
+| `core.math.dual_absolute_layer` dan `core.math.dual_absolute_layer_theorems` | Ring 2 | `DualConditionFS`, `DualConditionPi4`, `DualConditionPi3Max`, `DualLAbsCandidate`, `AcOcMoritaDualityWitness`, dan protokol langkah saksi | Terpisah: `dual_absolute_layer.vr` mendeklarasikan aksioma `@framework(msfs, ...)`; `dual_absolute_layer_theorems.vr` membuktikan `msfs_theorem_10_4_ac_oc_morita_duality_full` sebagai `theorem` |
+| `core.math.diakrisis_primitive` | Ring 2 | `DiakrisisPrimitive`, `RefinedDiakrisisPrimitive`, `CanonicalDiakrisisPrimitive`, `canonical_diakrisis_primitive`, `canonical_refined_diakrisis_primitive` | `theorem` terbukti (`diakrisis_refined_t_alpha_rank_nonneg`); nol deklarasi `axiom` |
+| `core.math.open_question` | Ring 2 | `OpenQuestionStatus` (`OqClosed`, `OqOpen`, `OqClosedByLP`), `OpenQuestion`, `ConcreteOpenQuestion`, `open_question_is_closed_status`, `open_question_is_open_status`, `msfs_open_question_q1`..`q5`, `msfs_open_questions_registry` | `theorem` terbukti (`open_question_status_dichotomy`); nol deklarasi `axiom` |
+
+---
+
+## Lihat juga {#see-also}
+
+- **[simd](/id/docs/stdlib/simd)** — vektor SIMD yang digunakan di balik layar oleh `math.tensor`.
 - **[intrinsics](/id/docs/stdlib/intrinsics)** — primitif CPU/GPU mentah.
-- **[theory_interop](/id/docs/stdlib/theory-interop)** — registri teori + translasi + audit koherensi; mengkonsumsi `math.infinity_topos` + `math.kan_extension`.
+- **[theory_interop](/id/docs/stdlib/theory-interop)** — registri teori, translasi, audit koherensi, dan koordinat MSFS yang mengonsumsi `math.infinity_topos`, `math.kan_extension`, dan `math.giry`.
+- **[action](/id/docs/stdlib/action)** — pengesahan sisi-DC dan katalog monad Kleisli yang berpasangan dengan `core.math`.
+- **[architecture](/id/docs/stdlib/architecture)** — fondasi `@arch_module` dan anotasi stratum MSFS.
 - **[proof](/id/docs/stdlib/proof)** — sertifikat bukti yang memverifikasi kewajiban modul matematika.
-- **[Verifikasi → kubikal & HoTT](/id/docs/verification/cubical-hott)** — tipe lintasan yang disandikan oleh `math.hott`.
+- **[Verifikasi → kubikal & HoTT](/id/docs/verification/cubical-hott)** — tipe lintasan kubikal yang dimodelkan oleh `math.hott` dan `math.hott_theorems`.
+- **[Verifikasi → aksioma kerangka kerja](/id/docs/verification/framework-axioms)** — pengauditan postulat `@framework` dalam `core.math.frameworks`.

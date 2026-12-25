@@ -4,8 +4,10 @@ title: "Katalog widget"
 description: "Sekilas tentang setiap widget bawaan, disertai contoh minimal untuk masing-masing."
 locale: "id"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "cc60a8d0570b3875"
+canonicalSha256: "296891debac9a3da"
 slug: "/id/docs/stdlib/term/widgets/overview"
+status: unverified
+status_detail: "Katalog 19 widget bawaan di core.term.widget; suite pengujian widget di bawah core-tests/term/widget/ saat ini belum terverifikasi di INVENTORY.md."
 ---
 
 # Katalog widget {#widget-catalogue}

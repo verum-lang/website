@@ -4,8 +4,10 @@ title: "架構"
 description: "Verum TUI 框架的七層架構與其設計考量。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "532ec3e7e4e35eb8"
+canonicalSha256: "e8167b110310da3f"
 slug: "/zh-tw/docs/stdlib/term/concepts/architecture"
+status: unverified
+status_detail: "core.term 的架構概念指南；各模組的一致性狀態追蹤於 core.term 參考頁面。"
 ---
 
 # 架構 {#architecture}

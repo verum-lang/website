@@ -4,7 +4,7 @@ title: Tổng quan về Thư viện chuẩn
 description: "Một thư viện chuẩn Verum thống nhất — 53 mô-đun cốt lõi được tổ chức theo hệ thống phân cấp phụ thuộc 9 vòng, chỉ mục tác vụ nhanh, các kiểu ngữ nghĩa và mức độ sẵn sàng theo thời gian chạy."
 locale: "vi"
 canonicalId: "stdlib/overview"
-canonicalSha256: "e7fc2eed554f78f4"
+canonicalSha256: "0e42e13cea911355"
 slug: "/vi/docs/stdlib/overview"
 ---
 
@@ -18,8 +18,8 @@ Thay vì tách thư viện theo ranh giới bộ cấp phát, Verum tổ chức 
 mount core.time.Duration;
 
 fn main() {
-    // Từ vựng ngôn ngữ (Maybe, Result, List, Map, Set, Text, Heap, print, assert)
-    // được cung cấp tự động thông qua core.prelude.
+    // Từ vựng ngôn ngữ (Maybe, Result, List, Map, Set, Text, Heap, assert)
+    // được cung cấp tự động thông qua core.prelude; `print` là hàm dựng sẵn của trình biên dịch.
     let mut tags: List<Text> = List.new();
     tags.push("systems".clone());
     tags.push("verified".clone());
@@ -65,7 +65,7 @@ fn main() {
 | --- | --- |
 | [`core.base`](/vi/docs/stdlib/base) | `Maybe`, `Result`, `Ordering`, `Iterator`, các giao thức toán tử và năng lực, `Heap`, `Shared`, `Cow`, `Cell`/`RefCell`, `panic`/`assert`, `env`, `serde`, `semver`, `glob`, `retry` |
 | [`core.collections`](/vi/docs/stdlib/collections) | `List`, `Map`, `Set`, `Deque`, `BTreeMap`, `BTreeSet`, `BinaryHeap`, `LruCache`, `BloomFilter`, `Graph` |
-| [`core.text`](/vi/docs/stdlib/text) | `Text` UTF-8, `Char`, `TextBuilder`, định dạng, `Regex` thuần Verum, hằng gắn thẻ, gập chữ hoa/thường, số học chính xác ([`Decimal`](/vi/docs/stdlib/decimal), `BigInt`, `BigDecimal`, `Rational`) |
+| [`core.text`](/vi/docs/stdlib/text) | `Text` UTF-8, `Char`, `TextBuilder`, định dạng, `Regex` thuần Verum, hằng gắn thẻ, gập chữ hoa/thường, số học chính xác ([`Decimal`](/vi/docs/stdlib/decimal), `BigInt`, `BigDecimal`, `Rational`, `modular`) |
 | [`core.mem`](/vi/docs/stdlib/mem) | Bộ cấp phát CBGR, `AllocationHeader` 32 byte, `ThinRef`/`FatRef`, quyền năng, kỷ nguyên, con trỏ nguy hại (hazard pointer), arena |
 | [`core.intrinsics`](/vi/docs/stdlib/intrinsics) | Nội hàm trình biên dịch: số học, thao tác bit, dấu phẩy động, bộ nhớ, nguyên tử, SIMD, thời gian chạy và các phép toán cấp thấp đặc thù kiến trúc `@llvm_only` |
 
@@ -165,7 +165,7 @@ fn main() {
 | Mô-đun | Mục đích |
 | --- | --- |
 | [`core.types`](/vi/docs/stdlib/types) | Loại đa hình (polymorphic kinds), lý thuyết kiểu định lượng (QTT) và lý thuyết kiểu hai tầng (2LTT) |
-| [`core.logic`](/vi/docs/stdlib/logic) | Các nhân logic tình thái (Kripke) và logic tuyến tính |
+| [`core.logic`](/vi/docs/stdlib/logic) | Các nhân logic tình thái (Kripke), logic tuyến tính và logic phân tách (separation logic) |
 | [`core.concurrency`](/vi/docs/stdlib/concurrency) | Các mô hình đồng thời hóa định kiểu: tiến trình π-calculus và kiểu phiên |
 | [`core.control`](/vi/docs/stdlib/control) | Phần tiếp tục có giới hạn (`shift` / `reset`) |
 | [`core.eval`](/vi/docs/stdlib/eval) | Đại số hạng gọi-theo-đẩy-giá-trị (CBPV) |
@@ -173,8 +173,8 @@ fn main() {
 | [`core.theory_interop`](/vi/docs/stdlib/theory-interop) | Sổ đăng ký lý thuyết, dịch mở rộng Kan, kiểm toán nhất quán hạ tầng (descent coherence) và giao thức trao đổi JSON-RPC |
 
 :::info{title="Về core.prelude và core/target"}
-- **`core.prelude`** được định nghĩa nội tuyến bên trong `core/mod.vr` và được nhập tự động vào mọi mô-đun Verum (trừ khi bị tắt bằng `@no_implicit_prelude`). Nó tuân theo một **quy luật bao hàm ngôn ngữ** nghiêm ngặt: nó chỉ tái xuất những gì văn phạm, trình kiểm tra kiểu và `@derive(...)` yêu cầu (`Maybe`, `Result`, `Ordering`, các giao thức/toán tử/lỗi cốt lõi, mô hình `Iterator` và các hàm tạo khoảng, các trình trợ giúp `panic`/`assert`, `Heap`/`Shared`/`Cow`/`Cell`/`RefCell`, phương thức nguyên thủy, ép kiểu, `Text`, `format_debug`/`format_debug_text`, và `List`/`Map`/`Set` trực tiếp từ các mô-đun định nghĩa ở Vòng 0 của chúng). Các thư viện như `io`, `sync`, `time`, `math` và các dịch vụ `context` chuẩn luôn được gắn kết (mount) tường minh.
-- **`core/target/`** lưu trữ các tạo phẩm xây dựng và kiểm toán cục bộ, không phải một mô-đun của thư viện chuẩn.
+- **`core.prelude`** được định nghĩa nội tuyến bên trong `core/mod.vr` và được nhập tự động vào mọi mô-đun Verum (trừ khi bị tắt bằng `@no_implicit_prelude`). Nó tuân theo một **quy luật bao hàm ngôn ngữ** nghiêm ngặt: nó chỉ tái xuất những gì văn phạm, trình kiểm tra kiểu và `@derive(...)` yêu cầu (`Maybe`, `Result`, `Ordering`, các giao thức/toán tử/lỗi cốt lõi, mô hình `Iterator` và các hàm tạo khoảng, các trình trợ giúp `panic`/`assert`, `Heap`/`Shared`/`Cow`/`Cell`/`RefCell`, phương thức nguyên thủy, ép kiểu, `Text`, `format_debug`/`format_debug_text`, và `List`/`Map`/`Set` trực tiếp từ các mô-đun định nghĩa ở Vòng 0 của chúng). `print` là hàm dựng sẵn của trình biên dịch thay vì mục tái xuất của prelude, và các thư viện như `io`, `sync`, `time`, `math` cùng các dịch vụ `context` chuẩn luôn được gắn kết (mount) tường minh.
+- **`target`** được gán vào Vòng 1 trong `core/rings.toml` cho các bộ mô tả đích nền tảng, trong khi thư mục `core/target/` trên đĩa lưu trữ các tạo phẩm xây dựng và kiểm toán cục bộ chứ không phải một mô-đun thư viện chuẩn cấp cao nhất được công bố.
 :::
 
 ## Kiến trúc phân tầng {#layered-architecture}
@@ -189,24 +189,25 @@ Một lệnh gắn kết gốc (`mount core.*;`) được tính là phụ thuộ
 
 | Vòng | Tên tầng | Thành viên (`core/rings.toml`) |
 | --- | --- | --- |
-| **0** | `primitive` *(gắn kết nội tại)* | `base`, `types`, `intrinsics`, `collections.{list, map, set}`, `text.text` |
+| **0** | `primitive` *(gắn kết nội tại)* | `base`, `types`, `intrinsics`, `collections.{list, map, set, slice}`, `text.{text, char, binary64}` |
 | **0.5** | `contract` | `context.random`, `base.serde` |
-| **1** | `platform` *(gắn kết nội tại)* | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` |
+| **1** | `platform` *(gắn kết nội tại)* | `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` |
 | **1.5** | `byte-primitive` | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.{hkdf, pbkdf2}`, `security.cipher`, `security.aead` |
-| **2** | `data` | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `id`, `math.frameworks.msfs.key_symbols`, `base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
-| **3** | `runtime` | `async`, `concurrency`, `runtime` (bao gồm `runtime.thread`, `runtime.pool`), `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.{distributed, random_vec, stack_model}`, `theory_interop.coord` |
+| **2** | `data` | `collections`, `text`, `encoding`, `math`, `simd.bytes`, `logic`, `io`, `time`, `sync`, `net.url`, `sys.interrupt`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
+| **3** | `runtime` | `async`, `concurrency`, `runtime` (bao gồm `runtime.thread`, `runtime.pool`), `context`, `control`, `tracing`, `metrics`, `signal`, `sys.signal`, `cache`, `action`, `eval`, `math.{distributed, random_vec, stack_model}`, `theory_interop.coord` |
 | **4** | `language-services` | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` |
-| **5** | `domain` | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop`, `math.{frameworks, foundations}`, `cache.adapters` |
+| **5** | `domain` | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `math.{frameworks, foundations}`, `cache.adapters`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop` |
 | **5.5** | `integration-client` | `security.spiffe.workload_api`, `security.x509.{crl_client, ocsp_client, verifier}`, `security.{sigstore, tuf, oidc, transparency_log, secrets}`, `mesh.xds.client`, `mesh.k8s` |
 
 **Quy luật vòng:** một mô-đun ở vòng *N* chỉ có thể phụ thuộc vào các vòng nhỏ hơn hẳn *N*. Hai vòng được đánh dấu *gắn kết nội tại* (*cohesive*) vì các phụ thuộc qua lại bên trong chúng là bản chất chứ không phải ngẫu nhiên: ở Vòng 0, `Maybe` ↔ `Result` và `base` ↔ `intrinsics` / `collections.list` tạo thành một từ vựng ngôn ngữ không thể tách rời; ở Vòng 1, `sync.atomic` được hậu thuẫn bởi futex gọi `sys` trong khi quá trình khởi tạo `sys` sử dụng các phép toán nguyên tử, và `intrinsics.lowlevel` đọc bảng tính năng CPU của `sys` trong khi `sys` được xây dựng trên các nội hàm.
 
-**Vị trí đặt tuân theo các phụ thuộc đo được, không theo chủ đề:**
+**Vị trí đặt tuân theo các cạnh phụ thuộc thực tế, không theo chủ đề:**
 
-- **Từ vựng ngôn ngữ ở Vòng 0:** `collections.{list, map, set}` và `text.text` nằm ở Vòng 0 vì `base` và prelude phụ thuộc trực tiếp vào chúng, trong khi phần còn lại của `collections` (cây B, hàng đợi hai đầu, bộ nhớ đệm LRU, bộ lọc Bloom) và `text` (regex, bộ định dạng) nằm ở Vòng 2.
+- **Từ vựng ngôn ngữ ở Vòng 0:** `collections.{list, map, set, slice}` và `text.{text, char, binary64}` nằm ở Vòng 0 vì `base` và prelude phụ thuộc trực tiếp vào chúng, trong khi phần còn lại của `collections` (cây B, hàng đợi hai đầu, bộ nhớ đệm LRU, bộ lọc Bloom) và `text` (regex, bộ định dạng) nằm ở Vòng 2.
 - **Các hợp đồng không phụ thuộc ở Vòng 0.5:** `context.random` và `base.serde` chỉ khai báo các giao thức và chữ ký `context` trên các kiểu Vòng 0, cho phép các mô-đun toán học và mã hóa ở Vòng 2 tham chiếu chúng mà không phụ thuộc ngược lên các dịch vụ ở Vòng 3.
+- **Ranh giới nền tảng ở Vòng 1:** `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd` khả chuyển, `net.addr` ở mức giá trị và `base.env` tạo thành ranh giới hệ điều hành và phần cứng; `simd.bytes` quét byte ở tầng cao hơn, `net.url` và `sys.interrupt` nằm ở Vòng 2, còn `sys.signal` nằm ở Vòng 3.
 - **Nguyên thủy byte ở Vòng 1.5:** hàm băm, MAC, entropy, phép toán hằng thời gian, đường cong, KDF (`hkdf`, `pbkdf2`), mật mã và AEAD nằm dưới Vòng 2 và Vòng 5 để `collections`, `encoding`, `cog` và TLS/QUIC không bao giờ phụ thuộc ngược lên toàn bộ ngăn xếp `security`.
-- **Dịch vụ thời gian chạy ở Vòng 3:** `runtime.thread` và `runtime.pool` nằm ở Vòng 3 cùng với `async` và `runtime`, trong khi các nửa máy khách nối mạng (`sigstore`, `tuf`, `oidc`, `secrets`, máy khách thu hồi `x509`, `spiffe.workload_api`, `mesh.xds.client`, `mesh.k8s`) nằm ở Vòng 5.5 phía trên `net`.
+- **Dịch vụ thời gian chạy ở Vòng 3:** `runtime.thread`, `runtime.pool`, `signal` và `sys.signal` nằm ở Vòng 3 cùng với `async` và `runtime`, trong khi các nửa máy khách nối mạng (`sigstore`, `tuf`, `oidc`, `secrets`, máy khách thu hồi `x509`, `spiffe.workload_api`, `mesh.xds.client`, `mesh.k8s`) nằm ở Vòng 5.5 phía trên `net`.
 
 Để biết quy luật vòng đầy đủ, các ngoại lệ đã khai báo và các quy tắc cưỡng chế CI, xem [kiến trúc vòng thư viện chuẩn](/vi/docs/architecture/stdlib-ring-architecture).
 
@@ -274,7 +275,7 @@ Quá trình đóng gói kho lưu trữ `runtime.vbca` mặc định loại trừ
 
 ### Triển khai lĩnh vực thuần Verum và các hạ tầng một phần còn lại {#pure-verum-domain-implementations-and-remaining-partial-lowerings}
 
-Các mô-đun lĩnh vực trước đây bị giả lập sau các liên kết ngoài nay cung cấp các triển khai thuần Verum được biên dịch trực tiếp vào `runtime.vbca`:
+Các triển khai lĩnh vực thuần Verum được biên dịch trực tiếp vào `runtime.vbca` bao gồm:
 
 - **`core.security`**: Phép ghép cặp BLS12-381 & chữ ký ngưỡng thuần Verum, ML-KEM (FIPS 203), ML-DSA (FIPS 204), SLH-DSA / SPHINCS+ (FIPS 205), Halo2 + KZG10, STARK + FRI, SPIFFE Workload API (gRPC/HTTP/2 qua Unix domain socket) và các máy khách bí mật.
 - **`core.net`**: Các ngăn xếp truyền tải QUIC (`core.net.quic`) và HTTP/3 (`core.net.h3`, `core.net.http3`) thuần Verum, đóng khung, QPACK và các lớp bản ghi/bắt tay TLS 1.3.

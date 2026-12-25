@@ -4,8 +4,10 @@ title: 鍵盤與滑鼠
 description: 處理各層級的輸入——從 KeyCode 模式比對到 SGR 滑鼠事件。
 locale: "zh-tw"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "458f6e5f83d9212a"
+canonicalSha256: "18ee3b7d2337a064"
 slug: "/zh-tw/docs/stdlib/term/guides/keyboard-mouse"
+status: unverified
+status_detail: "core.term.event 鍵盤與 SGR 滑鼠事件處理指南；core-tests/term/event/{keys, types} 於 INVENTORY.md 中仍未驗證。"
 ---
 
 # 鍵盤與滑鼠 {#keyboard-mouse}

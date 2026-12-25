@@ -1,45 +1,30 @@
 ---
 title: "core.metrics — Prometheus 및 OTel 호환 계측"
-description: "잠금 없는(lock-free) Counter / UpDownCounter / Gauge / Histogram 프리미티브, 제한된 카디널리티 레지스트리, Prometheus 텍스트 형식(0.0.4) 인코더, 플러그형 익스포터 프로토콜, Dropwizard 스타일 EWMA 미터."
+description: "잠금 없는(lock-free) Counter, UpDownCounter, Gauge, Histogram 프리미티브, 제한된 카디널리티의 Registry 스냅샷, AtomicF64, Prometheus 텍스트 형식(0.0.4) 인코딩, 플러그형 MetricsExporter 프로토콜 및 Dropwizard 스타일 EWMA 비율 미터."
 status: regression-only
+status_detail: "인터프리터 적합성 테스트는 core.metrics.ewma(stable)에서 통과하며, core.metrics.label(regression-only)과 core.metrics.histogram 및 core.metrics.value를 부분적으로 다룹니다. 레지스트리, 익스포터, 계측기 및 Prometheus 텍스트 인코딩은 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "4e6fbc4e795daab6"
+canonicalSha256: "410feb1d46b4cfcc"
 slug: "/ko/docs/stdlib/metrics"
 ---
 
 # `core.metrics` — 메트릭 레지스트리 {#core-metrics-metrics-registry}
 
-레지스트리는 카운터, 게이지, 히스토그램을 메트릭 이름과 레이블 값별로 그룹화합니다. Prometheus 인코더는 관측값을 텍스트 버퍼에 기록합니다. 스칼라 계측기는 원자적(atomic) 연산을 사용합니다. 히스토그램 관측은 일치하는 각 누적 버킷, 합계 및 총 횟수를 갱신합니다.
+**계층:** Ring 3 (`runtime`) · **마운트:** `mount core.metrics.*;` (특수 프리미티브의 경우 `mount core.metrics.ewma.*;` / `mount core.metrics.value.AtomicF64;`)
 
-## 모듈 구성 {#module-layout}
+`core.metrics`는 잠금 없는(lock-free) OpenTelemetry 호환 및 Prometheus 네이티브
+집계 계측을 제공합니다. `Registry`는 스칼라 계측기(`Counter`, `UpDownCounter`,
+`Gauge`)와 누적 `Histogram` 분포를 순서가 있는 `LabelSet` 튜플로 키가 지정된
+이름 붙은 패밀리로 묶고, 패밀리당 카디널리티 상한(`MAX_LABEL_CARDINALITY_PER_FAMILY`)을
+강제하며, Prometheus 0.0.4 텍스트 인코더 또는 사용자 지정 `MetricsExporter`
+구현을 통해 스냅샷을 렌더링합니다.
 
-| 하위 모듈 | 용도 |
-|-----------|---------|
-| `core.metrics` (mod) | 주요 공개 인터페이스의 평면 재내보내기(flat re-exports) |
-| `core.metrics.label` | `LabelSet`, `LabelValue` — 패밀리 레이블로 키가 지정된 순서 있는 목록 |
-| `core.metrics.value` | `AtomicF64` — `AtomicU64` 비트 패턴을 통한 IEEE-754 배정밀도 부동소수점 |
-| `core.metrics.instrument` | `Counter`, `UpDownCounter`, `Gauge` |
-| `core.metrics.histogram` | `HistogramBuckets`, `Histogram`, `HistogramSnapshot`, `DEFAULT_BUCKETS` |
-| `core.metrics.registry` | `Registry`, `MetricFamily`, `MetricKind`, `MetricSample`, `MetricEntry`, `*Config`, `*Handle`, `MAX_LABEL_CARDINALITY_PER_FAMILY` |
-| `core.metrics.exporter` | `MetricsExporter` 프로토콜, `ExportResult` |
-| `core.metrics.prometheus` | 텍스트 형식 0.0.4 인코더 (`encode`, `encode_into`) |
-| `core.metrics.ewma` | `Ewma`, `TimeDecayingEwma`, `RateMeter`, `LOAD_AVG_1/5/15` — 평활화된 비율 추정기 |
+집계 카운터, 게이지, 지연 시간 히스토그램 및 지수 가중 이동 평균에는
+`core.metrics`를 선택하십시오. 요청별 분산 스팬과 W3C Trace Context 전파에는
+[`core.tracing`](./tracing.md)을 선택하십시오.
 
-## 계측기 분류 {#instrument-taxonomy}
-
-| 계측기 | 의미론 | Prometheus `# TYPE` | OTel 계측기 |
-|------------|-----------|---------------------|-----------------|
-| `Counter` | 단조 증가; `inc()`, `add(v)` (`v < 0.0`이면 패닉; `NaN`/무한대 무시), `value()` | `counter` | `Counter` |
-| `UpDownCounter` | 양방향; `add(v)`, `sub(v)`, `inc()`, `dec()`, `value()` (`NaN`/무한대 무시) | `gauge` | `UpDownCounter` |
-| `Gauge` | 임의 값 `set(v)`, `add(v)`, `sub(v)`, `inc()`, `dec()`, `value()` (`NaN`/무한대 무시) | `gauge` | `ObservableGauge` |
-| `Histogram` | 고정 누적 버킷 경계 + 합계 + 횟수; `observe(v)`, `snapshot()` | `histogram` | `Histogram` |
-
-모든 스칼라 계측기는 `AtomicF64`(비트 패턴이 IEEE-754 배정밀도 부동소수점을 나타내는 `AtomicU64`를 감싼 타입)로 뒷받침됩니다. 히스토그램 버킷 카운트는 버킷별 `AtomicU64`를 사용하며, 합계는 `AtomicF64`, 총 횟수는 `AtomicU64`입니다. 모든 원자적 연산은 `MemoryOrdering.Relaxed`를 사용합니다 — 스크랩(scrape) 의미론상 약간의 읽기 편차(read skew)를 허용합니다.
-
-## 등록 {#registration}
-
-각 메트릭 패밀리를 등록하려면 구성 레코드(`CounterConfig`, `UpDownCounterConfig`, `GaugeConfig`, 또는 `HistogramConfig`)를 사용하십시오. `labels`는 순서대로 레이블 이름을 지정합니다. 동일한 `MetricKind`로 기존 이름을 다시 등록하면 기존 패밀리를 반환하며, 다른 종류로 다시 등록하면 패닉이 발생합니다. 동일한 순서의 레이블 값과 함께 `with`를 호출하거나, 레이블이 없는 패밀리에는 `unlabeled()`를 호출하십시오. 반환된 `Shared<Instrument>`는 공유 계측기에 대한 참조를 소유하며, `get()`을 호출하여 값을 기록할 수 있습니다.
+## 빠른 시작 {#quick-start}
 
 ```verum
 mount core.metrics.{Registry, CounterConfig, encode};
@@ -59,7 +44,7 @@ fn scrape() -> Text {
 }
 ```
 
-생성되는 텍스트는 다음과 같습니다.
+인코딩된 출력:
 
 ```text
 # HELP http_requests_total Completed requests
@@ -67,128 +52,279 @@ fn scrape() -> Text {
 http_requests_total{method="GET"} 3
 ```
 
-동일한 패밀리와 레이블 값을 다시 해석(resolve)하면 동일한 계측기를 반환합니다. 해석된 핸들을 보관해 두면 매 관측마다 패밀리의 항목을 스캔하는 것을 피할 수 있습니다.
+## 모듈 구조 {#module-layout}
 
-`LabelSet`은 `LabelSet.new()`, `LabelSet.from_slice(&[&Text])`, `LabelSet.from_list(List<LabelValue>)`, `push`, `values`, `len`, `is_empty`, `equals`, `clone`도 제공합니다.
+`mount core.metrics.*;`는 `LabelSet`, `LabelValue`, `Counter`, `UpDownCounter`,
+`Gauge`, `Histogram`, `HistogramBuckets`, `DEFAULT_BUCKETS`, `Registry`,
+`CounterConfig`, `UpDownCounterConfig`, `GaugeConfig`, `HistogramConfig`,
+`MetricFamily`, `MetricEntry`, `MetricSample`, `MetricKind`, `MetricsExporter`,
+`ExportResult`, `encode` 및 `encode_into`를 재내보내기합니다.
 
-## 히스토그램 버킷 {#histogram-buckets}
+| 하위 모듈 | 공개 표면 |
+| --- | --- |
+| `core.metrics.label` | `LabelSet`, `LabelValue` (`Text`) — 시계열당 삽입 순서가 유지되는 레이블 값 |
+| `core.metrics.value` | `AtomicF64` — `AtomicU64` 비트 패턴 기반 잠금 없는 IEEE-754 배정밀도 부동소수점 |
+| `core.metrics.instrument` | `Counter`, `UpDownCounter`, `Gauge` |
+| `core.metrics.histogram` | `Histogram`, `HistogramBuckets`, `HistogramSnapshot`, `DEFAULT_BUCKETS` |
+| `core.metrics.registry` | `Registry`, `MetricFamily`, `MetricKind`, `MetricSample`, `MetricEntry`, `CounterConfig`, `UpDownCounterConfig`, `GaugeConfig`, `HistogramConfig`, `CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`, `MAX_LABEL_CARDINALITY_PER_FAMILY` |
+| `core.metrics.exporter` | `MetricsExporter` 프로토콜, `ExportResult` |
+| `core.metrics.prometheus` | Prometheus 텍스트 노출 형식 0.0.4 (`encode`, `encode_into`) |
+| `core.metrics.ewma` | `Ewma`, `TimeDecayingEwma`, `RateMeter`, `LOAD_AVG_1`, `LOAD_AVG_5`, `LOAD_AVG_15` |
 
-```text
-HistogramBuckets.defaults() -> HistogramBuckets                   // 5 ms부터 10 s까지의 11개 상한
-HistogramBuckets.custom(bounds: &[Float]) -> HistogramBuckets     // 생성 시 정렬 및 중복 제거됨
-HistogramBuckets.linear(start: Float, width: Float, count: Int) -> HistogramBuckets
-HistogramBuckets.exponential(start: Float, factor: Float, count: Int) -> HistogramBuckets
-HistogramBuckets.bounds(&self) -> &List<Float>
-HistogramBuckets.len(&self) -> Int
-HistogramBuckets.clone(&self) -> HistogramBuckets
+## 계측기 분류 체계 {#instrument-taxonomy}
+
+| 계측기 | 메서드 | 의미론 | Prometheus `# TYPE` | OTel 계측기 |
+| --- | --- | --- | --- | --- |
+| `Counter` | `new()`, `inc()`, `add(v: Float)`, `value() -> Float` | 단조 증가; `v < 0.0`이면 패닉; `NaN` 및 무한 입력은 조용히 무시 | `counter` | `Counter` |
+| `UpDownCounter` | `new()`, `inc()`, `dec()`, `add(v: Float)`, `sub(v: Float)`, `value() -> Float` | 양방향; `NaN` 및 무한 입력은 조용히 무시 | `gauge` | `UpDownCounter` |
+| `Gauge` | `new()`, `set(v: Float)`, `inc()`, `dec()`, `add(v: Float)`, `sub(v: Float)`, `value() -> Float` | 임의 값; `NaN` 및 무한 입력은 조용히 무시 | `gauge` | `ObservableGauge` |
+| `Histogram` | `new(buckets)`, `observe(value: Float)`, `snapshot() -> HistogramSnapshot` | 버킷별 누적 `AtomicU64` 횟수, `AtomicU64` 총 횟수, `AtomicF64` 합계 | `histogram` | `Histogram` |
+
+모든 스칼라 계측기는 `MemoryOrdering.Relaxed`를 사용해 `AtomicF64`에 값을
+저장합니다. 히스토그램 버킷 갱신 역시 관측이 잠금 없이 유지되도록
+`MemoryOrdering.Relaxed`를 사용하므로, 동시 스크랩(scrape) 시 버킷, 총 횟수
+및 합계 사이에 약간의 읽기 편차가 관측될 수 있습니다. 스칼라 계측기와 달리
+`Histogram.observe`는 `NaN`이나 무한 입력을 필터링하지 않습니다.
+
+### `Gauge` 및 `UpDownCounter` 예제 {#gauge-and-updowncounter-example}
+
+```verum
+mount core.metrics.{Registry, GaugeConfig, UpDownCounterConfig};
+
+fn track_pool_state(registry: &Registry) {
+    let active_conns = registry.up_down_counter(UpDownCounterConfig {
+        name: "db_connections_active",
+        help: "Active pooled database connections",
+        labels: ["pool"],
+    });
+    let queue_depth = registry.gauge(GaugeConfig {
+        name: "worker_queue_depth",
+        help: "Current queued jobs",
+        labels: [],
+    });
+
+    let primary: Text = "primary";
+    let conn_metric = active_conns.with(&[&primary]);
+    conn_metric.get().inc();
+    conn_metric.get().add(3.0);
+    conn_metric.get().dec();
+    assert_eq(conn_metric.get().value(), 3.0);
+
+    let depth = queue_depth.unlabeled();
+    depth.get().set(42.0);
+    depth.get().sub(2.0);
+    assert_eq(depth.get().value(), 40.0);
+}
 ```
 
-기본 세트(`DEFAULT_BUCKETS`)는 Prometheus `client_golang`의 기본값인 `[0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0]`입니다. 각 유한 버킷은 해당 상한 이하인 모든 관측값을 포함합니다. `+Inf` 버킷은 총 관측 횟수를 포함합니다.
+### `Histogram`, `HistogramBuckets` 및 `HistogramSnapshot` {#histogram-histogrambuckets-and-histogramsnapshot}
 
-| 버킷 생성 방식 | 사용 시점 |
-|---------------|-------------|
-| `defaults()` | HTTP/RPC 지연 시간 등 수 밀리초에서 수 초에 걸치는 모든 현상 |
-| `exponential(start, factor, count)` | 넓은 동적 범위 (큐 깊이, 파일 크기) |
-| `linear(start, width, count)` | 좁고 균일한 범위 (오류율 버킷 0–100%) |
-| `custom(&bounds)` | SLO 버킷 정렬 (P95/P99 대시보드용 0.2 / 0.5 / 1.0 / …) |
+| 타입 | API | 비고 |
+| --- | --- | --- |
+| `HistogramBuckets` | `defaults()`, `custom(bounds: &[Float])`, `linear(start: Float, width: Float, count: Int)`, `exponential(start: Float, factor: Float, count: Int)`, `bounds(&self) -> &List<Float>`, `len(&self) -> Int`, `clone(&self)` | `custom`은 오름차순으로 정렬하고 중복을 제거합니다. `DEFAULT_BUCKETS`는 11개 경계(`0.005`부터 `10.0`)를 가집니다. |
+| `Histogram` | `new(buckets: HistogramBuckets)`, `observe(&self, value: Float)`, `snapshot(&self) -> HistogramSnapshot` | `value <= bound`인 모든 버킷과 `count`, `sum`을 증가시킵니다. |
+| `HistogramSnapshot` | `bounds(&self) -> &List<Float>`, `counts(&self) -> &List<UInt64>`, `count(&self) -> UInt64`, `sum(&self) -> Float` | 읽기 전용 소유 스냅샷 (`core.metrics.histogram.HistogramSnapshot`). |
 
-## `Registry` + `MetricKind` {#registry-metrickind}
+| 버킷 레시피 | 가장 적합한 용도 |
+| --- | --- |
+| `HistogramBuckets.defaults()` | 밀리초에서 초 단위에 걸친 HTTP/RPC 지연 시간 |
+| `HistogramBuckets.exponential(start, factor, count)` | 페이로드 크기나 큐 깊이처럼 동적 범위가 넓은 경우 |
+| `HistogramBuckets.linear(start, width, count)` | 백분율 비율처럼 균일한 범위 |
+| `HistogramBuckets.custom(&bounds)` | P95/P99 경보를 위한 명시적 SLO 임계치 |
+
+```verum
+mount core.metrics.{Registry, HistogramConfig, HistogramBuckets};
+mount core.metrics.histogram.HistogramSnapshot;
+
+fn record_latency(registry: &Registry) -> HistogramSnapshot {
+    let latency = registry.histogram(HistogramConfig {
+        name: "http_request_duration_seconds",
+        help: "Request duration in seconds",
+        labels: ["route"],
+        buckets: HistogramBuckets.custom(&[0.01, 0.05, 0.25, 1.0]),
+    });
+
+    let route: Text = "/orders";
+    let hist = latency.with(&[&route]);
+    hist.get().observe(0.032);
+    hist.get().observe(0.180);
+
+    let snap: HistogramSnapshot = hist.get().snapshot();
+    assert_eq(snap.count(), 2_u64);
+    assert(snap.sum() > 0.21);
+    snap
+}
+```
+
+## 등록, `LabelSet` 및 스냅샷 (`core.metrics.registry`, `core.metrics.label`) {#registration-labelset-and-snapshots-core-metrics-registry-core-metrics-label}
+
+### 등록 및 핸들 {#registration-and-handles}
+
+`registry.counter(CounterConfig)`, `registry.up_down_counter(UpDownCounterConfig)`,
+`registry.gauge(GaugeConfig)` 및 `registry.histogram(HistogramConfig)`로 패밀리를
+등록합니다. 동일한 `MetricKind`로 기존 메트릭 이름을 다시 등록하면 기존 패밀리를
+반환하며, 다른 `MetricKind`로 다시 등록하면 패닉합니다.
+
+각 등록은 `.with(&[&Text]) -> Shared<Instrument>` 및 `.unlabeled() -> Shared<Instrument>`를
+가진 핸들(`CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`)을
+반환합니다. 동일한 레이블 값을 해석하면 동일한 공유 계측기가 반환되므로, 핫 패스에서는
+뮤텍스로 보호되는 선형 스캔을 반복하지 않도록 `Shared<Instrument>` 핸들을 캐시하십시오.
+
+### `LabelSet` API (`core.metrics.label`) {#labelset-api-core-metrics-label}
+
+`LabelSet`은 패밀리의 `label_names` 순서와 일치하는 정렬된 `List<LabelValue>` 값을
+저장합니다: `LabelSet.new()`, `LabelSet.from_slice(values: &[&Text])`,
+`LabelSet.from_list(values: List<LabelValue>)`, `push(&mut self, value: LabelValue)`,
+`values(&self) -> &List<LabelValue>`, `len(&self) -> Int`, `is_empty(&self) -> Bool`,
+`equals(&self, other: &LabelSet) -> Bool`(순서 구분), `clone(&self) -> LabelSet`.
+
+### `Registry.snapshot()` 및 `MetricFamily` {#registry-snapshot-and-metricfamily}
 
 ```verum
 public type MetricKind is KCounter | KUpDownCounter | KGauge | KHistogram;
-
 public type MetricSample is Scalar(Float) | Distribution(HistogramSnapshot);
 public type MetricEntry is { public labels: LabelSet, public sample: MetricSample };
 ```
 
-`Registry.snapshot()`은 `List<Shared<MetricFamily>>`를 반환합니다. 각 패밀리에 대해 `family.get().snapshot_entries()`는 시계열을 읽어 소유된 `List<MetricEntry>`를 반환합니다. 각 항목은 순서가 유지된 레이블 값과 해당 읽기 시점에 측정된 관측값을 유지합니다. 이후의 기록은 해당 항목의 값을 변경하지 않습니다. 각 히스토그램 카운터는 개별적으로 읽히므로 동시 관측이 스크랩과 겹칠 수 있습니다.
-
-## Prometheus 텍스트 형식 {#prometheus-text-format}
+`MetricFamily`는 `name(&self) -> &Text`, `help(&self) -> &Text`, `kind(&self) -> MetricKind`,
+`label_names(&self) -> &List<Text>` 및 `snapshot_entries(&self) -> List<MetricEntry>`를
+노출합니다.
 
 ```verum
-mount core.metrics.{Registry, encode, encode_into};
+mount core.metrics.{Registry, MetricEntry, MetricSample};
 
-fn append_scrape(registry: &Registry, body: &mut Text) {
-    encode_into(registry, body);
+fn inspect_registry(registry: &Registry) {
+    for family_ref in registry.snapshot() {
+        let family = family_ref.get();
+        let entries: List<MetricEntry> = family.snapshot_entries();
+        for entry in entries {
+            match entry.sample {
+                MetricSample.Scalar(v) => print(f"{family.name()} = {v}\n"),
+                MetricSample.Distribution(h) => print(f"{family.name()} count={h.count()} sum={h.sum()}\n"),
+            }
+        }
+    }
 }
 ```
 
-`encode`는 전체 텍스트를 반환합니다. `encode_into`는 제공된 버퍼에 내용을 추가합니다. 인코더는 등록된 각 이름을 그대로 사용합니다. 도움말 텍스트의 백슬래시와 줄 바꿈을 이스케이프하며, 레이블 값의 따옴표도 이스케이프합니다. UTF-8 문자는 보존됩니다.
+## Prometheus 텍스트 형식 및 `MetricsExporter` {#prometheus-text-format-and-metricsexporter}
 
-히스토그램은 모든 상한에 대한 누적 `_bucket` 줄, `+Inf` 버킷, `_sum`, `_count`를 출력합니다. 양방향 카운터(`UpDownCounter`)는 Prometheus `gauge` 타입을 사용합니다.
+### Prometheus 노출 (`core.metrics.prometheus`) {#prometheus-exposition-core-metrics-prometheus}
 
-## 익스포터 프로토콜 {#exporter-protocol}
+`encode(registry: &Registry) -> Text`는 버퍼를 할당하고 등록된 모든 패밀리를
+인코딩합니다. `encode_into(registry: &Registry, out: &mut Text)`는 호출자가 제공한
+버퍼에 직접 추가합니다. 도움말 문자열은 `\`와 `\n`을 이스케이프하며, 레이블 값은
+`\`, `\n` 및 `"`를 이스케이프합니다. UTF-8 문자는 그대로 통과합니다. 히스토그램은
+누적 `<name>_bucket{...,le="..."}` 줄, `+Inf` 버킷, `<name>_sum` 및 `<name>_count`를
+방출합니다.
 
-```verum
-public type ExportResult is Success | Failure(Text);
-
-public type MetricsExporter is protocol {
-    fn export(&self, registry: &Registry) -> ExportResult;
-    fn shutdown(&self, timeout: Duration) -> ExportResult;
-};
-```
-
-`core.metrics.prometheus` 모듈은 텍스트 인코딩을 제공합니다. 서빙 애플리케이션은 해당 텍스트를 HTTP 응답에 담을 수 있습니다. 다른 익스포터들은 각자의 전송 계층에 맞게 이 프로토콜을 구현할 수 있습니다.
-
-## `core.metrics.ewma` — 평활화된 비율 추정기 {#core-metrics-ewma-smoothed-rate-estimators}
-
-전체 히스토그램 대신 상수 메모리가 필요한 "최근 가중(recent-heavy)" 수치를 위한 세 가지 계층형 프리미티브입니다. Unix 부하 평균(load average), TCP SRTT 추정기(RFC 6298 α = 0.125), 로드 밸런서 응답 시간 추적, 스토리지 쓰기 증폭 모니터 등에 사용됩니다.
-
-### 고정 α `Ewma` {#fixed-α-ewma}
-
-$$S_t = \alpha \cdot x_t + (1 - \alpha) \cdot S_{t-1}$$
+### 사용자 지정 익스포터 (`core.metrics.exporter`) {#custom-exporters-core-metrics-exporter}
 
 ```verum
-mount core.metrics.ewma.{Ewma};
+mount core.metrics.{Registry, MetricsExporter, ExportResult, encode};
+mount core.time.duration.Duration;
 
-let mut srtt = Ewma.new(0.125);  // RFC 6298에 따른 TCP SRTT
-srtt.update(rtt_ms);
-let smoothed = srtt.value();
+type StdoutPrometheusExporter is {};
+
+implement MetricsExporter for StdoutPrometheusExporter {
+    fn export(&self, registry: &Registry) -> ExportResult {
+        let payload = encode(registry);
+        print(payload);
+        ExportResult.Success
+    }
+
+    fn shutdown(&self, _timeout: Duration) -> ExportResult {
+        ExportResult.Success
+    }
+}
 ```
 
-`Ewma.new(alpha)`는 `alpha <= 0.0`을 `0.001`로, `alpha > 1.0`을 `1.0`으로 제한(clamp)합니다. 사전 설정은 `LOAD_AVG_1` (`0.9200`), `LOAD_AVG_5` (`0.9835`), `LOAD_AVG_15` (`0.9945`)를 사용하는 Unix `uptime` 부하 평균과 일치하며 `Ewma.one_minute()`, `Ewma.five_minute()`, `Ewma.fifteen_minute()`로 제공됩니다. 첫 번째 `update`는 혼합 없이 초기 시드(seed)로 설정되며, `is_seeded()`와 `reset()`으로 시드 상태를 확인하고 초기화할 수 있습니다.
+`ExportResult`는 `Success`와 `Failure(Text)` 두 가지 배리언트를 가집니다.
 
-### `TimeDecayingEwma` (Dropwizard 스타일) {#timedecayingewma-dropwizard-style}
+## 잠금 없는 `AtomicF64` (`core.metrics.value`) {#lock-free-atomicf64-core-metrics-value}
 
-불균일한 간격으로 도착하는 관측값의 경우, 감쇠 인자는 `update(x, now)`에 전달된 `Instant` 타임스탬프 사이의 실제 경과 시간을 반영합니다.
+`AtomicF64`는 IEEE-754 `Float`를 `AtomicU64` 내부에 `UInt64` 비트 패턴으로 저장하여
+모든 타겟에서 잠금 없는 원자적 부동소수점 연산을 제공합니다:
 
-$$\text{decay} = e^{-\Delta t / \tau}, \quad S_t = S_{t-1} \cdot \text{decay} + x_t \cdot (1 - \text{decay})$$
-
-`TimeDecayingEwma.new(tau: Duration)` 또는 `TimeDecayingEwma.one_minute()`로 생성합니다. 이 모듈은 외부 수학 내장 함수(intrinsic)에 의존하지 않고 범위 축소(range reduction)와 5차 테일러 다항식을 사용하여 내부적으로 `exp(-x)`를 계산합니다($x \in [0, 20]$ 범위에서 약 ~1e-6 정확도).
-
-### `RateMeter` — Dropwizard 1/5/15분 비율 {#ratemeter-dropwizard-1-5-15-minute-rate}
+| 메서드 | 시그니처 | 동작 |
+| --- | --- | --- |
+| `new` | `fn(v: Float) -> AtomicF64` | 초기 부동소수점 비트 패턴을 인코딩합니다. |
+| `load` | `fn(&self, ord: MemoryOrdering) -> Float` | `Float`로 디코딩된 원자적 비트 로드입니다. |
+| `store` | `fn(&self, v: Float, ord: MemoryOrdering)` | 대기 없는(wait-free) 원자적 비트 저장입니다. |
+| `fetch_add` | `fn(&self, v: Float, ord: MemoryOrdering) -> Float` | CAS 재시도 루프이며 이전 `Float`를 반환합니다. |
+| `fetch_sub` | `fn(&self, v: Float, ord: MemoryOrdering) -> Float` | `fetch_add(-v, ord)`와 동일합니다. |
 
 ```verum
-mount core.metrics.ewma.{RateMeter};
+mount core.metrics.value.AtomicF64;
+mount core.sync.atomic.MemoryOrdering;
 
-let mut meter = RateMeter.new();
-meter.mark(1_u64);
-let one_min: Float = meter.one_minute_rate();
-let five_min: Float = meter.five_minute_rate();
-let fifteen_min: Float = meter.fifteen_minute_rate();
-let total: UInt64 = meter.count();
+let total = AtomicF64.new(10.0);
+let prev = total.fetch_add(2.5, MemoryOrdering.Relaxed);
+assert_eq(prev, 10.0);
+assert_eq(total.load(MemoryOrdering.Relaxed), 12.5);
 ```
 
-`RateMeter`는 기본 5초 틱(tick) 주기로 1분, 5분, 15분 윈도우에 걸친 초당 이벤트 수를 추적합니다. `mark(n)`은 `count()`를 즉시 갱신하고 틱 주기가 경과하면 윈도우 틱을 트리거합니다. 첫 번째 틱이 완료되기 전에는 세 가지 비율 접근자가 모두 `0.0`을 반환합니다.
+## 평활화 비율 추정기 (`core.metrics.ewma`) {#smoothed-rate-estimators-core-metrics-ewma}
 
-## 성능 참고 사항 {#performance-notes}
+최근 가중 평균 및 이벤트 비율을 위한 세 가지 상수 메모리 추정기입니다:
+
+| 내보내기 | API | 의미론 |
+| --- | --- | --- |
+| `LOAD_AVG_1` / `LOAD_AVG_5` / `LOAD_AVG_15` | `0.9200`, `0.9835`, `0.9945` | 5초 샘플링 주기에 대한 Unix 1분, 5분 및 15분 감쇠 상수 |
+| `Ewma` | `new(alpha: Float)`, `one_minute()`, `five_minute()`, `fifteen_minute()`, `update(&mut self, x: Float)`, `value(&self) -> Float`, `is_seeded(&self) -> Bool`, `reset(&mut self)` | 고정 $\alpha$ 평활화: $S_t = \alpha \cdot x_t + (1 - \alpha) \cdot S_{t-1}$. $\alpha \le 0$은 `0.001`로, $\alpha > 1$은 `1.0`으로 클램핑합니다. 첫 번째 `update`는 혼합 없이 직접 시드합니다. |
+| `TimeDecayingEwma` | `new(tau: Duration)`, `one_minute()`, `update(&mut self, x: Float, now: Instant)`, `value(&self) -> Float`, `is_seeded(&self) -> Bool`, `reset(&mut self)` | 실제 시간 감쇠: $\text{decay} = e^{-\Delta t / \tau}$, $S_t = S_{t-1} \cdot \text{decay} + x_t \cdot (1 - \text{decay})$. 내부적으로 범위 축소 및 5차 테일러 다항식을 통해 $e^{-x}$를 계산합니다($[0, 20]$에서 ~1e-6 정확도). |
+| `RateMeter` | `new()`, `mark(&mut self, n: UInt64)`, `one_minute_rate(&self) -> Float`, `five_minute_rate(&self) -> Float`, `fifteen_minute_rate(&self) -> Float`, `count(&self) -> UInt64` | 5초 틱 주기로 1분, 5분 및 15분 윈도우에 걸친 Dropwizard 스타일 초당 이벤트 수입니다. `count()`는 즉시 갱신되며, 비율 접근자는 첫 번째 5초 틱이 경과할 때까지 `0.0`을 반환합니다. |
+
+```verum
+mount core.metrics.ewma.{Ewma, TimeDecayingEwma, RateMeter};
+mount core.time.duration.Duration;
+mount core.time.instant.Instant;
+
+fn sample_estimators(rtt_ms: Float) {
+    let mut srtt = Ewma.new(0.125);  // RFC 6298 TCP SRTT
+    srtt.update(rtt_ms);
+    let _smoothed: Float = srtt.value();
+
+    let mut latency_ema = TimeDecayingEwma.new(Duration.from_secs(30));
+    latency_ema.update(rtt_ms, Instant.now());
+
+    let mut meter = RateMeter.new();
+    meter.mark(1_u64);
+    let _total: UInt64 = meter.count();
+    let _rate_1m: Float = meter.one_minute_rate();
+}
+```
+
+## 성능 및 레이블 카디널리티 제어 {#performance-and-label-cardinality-control}
 
 | 연산 | 비용 프로필 | 동시성 동작 |
-|-----------|--------------|----------------------|
-| `Counter.inc()` / `add(v)` | 단일 `AtomicF64` CAS 루프 (`MemoryOrdering.Relaxed`) | 잠금 없음(lock-free); 동시 갱신 시에만 재시도 |
+| --- | --- | --- |
+| `Counter.inc()` / `add(v)` | 단일 `AtomicF64` CAS 루프 (`MemoryOrdering.Relaxed`) | 잠금 없음; 동시 쓰기 시에만 재시도 |
 | `Gauge.set(v)` | 단일 `AtomicU64` 저장 (`MemoryOrdering.Relaxed`) | 대기 없음(wait-free) |
-| `Histogram.observe(v)` | 버킷 경계 선형 스캔 + 일치 버킷별 `AtomicU64` add + 횟수 및 합계 원자적 연산 | 잠금 없음(lock-free); 관측 경로에 뮤텍스 없음 |
-| `family.with(&labels)` | 시계열에 대한 `O(entries)` 선형 스캔 | 패밀리의 `Mutex` 획득 |
-| `encode(&registry)` | 총 `(family × label-set)` 항목 수에 비례 | 포맷팅 전 패밀리 목록 및 시계열 항목 스냅샷 생성 |
+| `Histogram.observe(v)` | 버킷 경계 선형 스캔 + 버킷별 `AtomicU64` + count/sum 원자적 연산 | 잠금 없음; 관측 시 뮤텍스 미사용 |
+| `family.with(&labels)` | 시계열에 대한 `O(entries)` 선형 스캔 | 패밀리 `Mutex` 획득 |
+| `encode(&registry)` | 패밀리 전체의 총 시계열 수에 비례 | 포맷팅 전에 패밀리 목록과 시계열 스냅샷 생성 |
 
-레이블 조회에서의 의도적인 선형 스캔은 일반적인 저카디널리티 메트릭 패밀리(수십 개 수준의 레이블 세트)에서 해싱 오버헤드를 피하기 위한 것입니다. 핫 패스(hot path)에서는 매 이벤트마다 `with`를 호출하는 대신 해석된 `Shared<Instrument>` 핸들을 캐싱하고, 레이블 카디널리티를 제한된 수준으로 유지하십시오.
+각 `MetricFamily`는 저장되는 시계열의 상한을 `MAX_LABEL_CARDINALITY_PER_FAMILY`(`4096`개의
+고유 레이블 집합)로 제한합니다. 한도에 도달하면 기존 시계열은 활성 상태로 유지되며,
+새로운 레이블 집합을 해석하면 해당 핸들에만 로컬로 증분이 유지되고 스냅샷과
+내보내기에서는 제외되는 연결되지 않은 `Shared<Instrument>`가 반환되므로, 요청
+경로에서 패닉하지 않고도 피어가 제어하는 레이블로 인한 무한 메모리 증가를 방지합니다.
 
-## 레이블 카디널리티 제어 {#label-cardinality-control}
+## 상태 {#status}
 
-각 패밀리는 `MAX_LABEL_CARDINALITY_PER_FAMILY`(고유 레이블 세트 4096개)를 강제합니다. 테이블이 가득 차도 기존 시계열은 계속 사용할 수 있습니다. 새로운 레이블 세트를 해석하면 연결되지 않은(unlinked) 계측기가 반환되며, 이 계측기의 값은 핸들 내부에만 유지되고 내보내기(export)에서는 생략됩니다. 시계열이 계속 노출되어야 하는 경우에는 항상 값의 집합이 제한된 레이블을 선택하십시오.
+| 하위 모듈 | 상태 | 적합성 스위트 |
+| --- | --- | --- |
+| `core.metrics.ewma` | **stable** | [core-tests/metrics/ewma](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/ewma) |
+| `core.metrics.histogram` | **partial** | [core-tests/metrics/histogram](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/histogram) |
+| `core.metrics.value` | **partial** | [core-tests/metrics/value](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/value) |
+| `core.metrics.label` | **regression-only** | [core-tests/metrics/label](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/label) |
+| `core.metrics.exporter` | **unverified** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
+| `core.metrics.registry` | **unverified** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
+| `core.metrics.instrument`, `core.metrics.prometheus` | **unverified** | 아직 독립 스위트 디렉터리 없음 |
 
-## 관련 항목 {#see-also}
+## 참고 항목 {#see-also}
 
-- [`stdlib/tracing`](/ko/docs/stdlib/tracing) — 분산 추적 스팬; 메트릭과 상호 보완적(이벤트별 vs 집계별).
-- [`stdlib/sync`](/ko/docs/stdlib/sync) — 원자적 고속 경로에서 사용되는 `AtomicU64` 및 `MemoryOrdering`.
-- [`stdlib/time`](/ko/docs/stdlib/time) — 익스포터 `shutdown(timeout)` 및 `core.metrics.ewma`에서 사용되는 `Duration` 및 `Instant`.
+- [`core.tracing`](./tracing.md) — 분산 추적 스팬; 집계 메트릭을 보완합니다.
+- [`core.sync`](./sync.md) — 원자적 고속 경로를 뒷받침하는 `AtomicU64`, `Mutex` 및 `MemoryOrdering`.
+- [`core.time`](./time.md) — 익스포터 `shutdown(timeout)` 및 `core.metrics.ewma`에서 사용하는 `Duration` 및 `Instant`.

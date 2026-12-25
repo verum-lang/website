@@ -1,96 +1,227 @@
 ---
 sidebar_position: 9
 title: "random — 安全隨機與決定性隨機"
-description: "同一個名稱下區分兩種隨機性，讓開發者在 mount 那一行就審慎地做出唯一一次選擇。"
+description: "由掛載路徑區隔密碼學安全的作業系統熵（core.random.secure）與可重現的函式式／具狀態 PRNG 及機率分布（core.random.deterministic）。"
 status: partial
 locale: "zh-tw"
 canonicalId: "stdlib/random"
-canonicalSha256: "5f83fa07291c77af"
+canonicalSha256: "ee14057713d01aa9"
 slug: "/zh-tw/docs/stdlib/random"
 ---
 
-# `core.random` — 依保證性質劃分的隨機性 {#core-random-randomness-split-by-the-guarantee-it-carries}
+# `core.random` — 密碼學與決定性隨機性 {#core-random-cryptographic-and-deterministic-randomness}
 
-這裡存在兩種截然不同的隨機性，選錯任何一種都會導致靜默且徹底的失敗：其輸出在測試與除錯器中看起來同樣隨機。它們並列在同一個名稱底下，目的就是讓開發者在 `mount` 那一行就審慎地做出一次明確選擇。
+`core.random` 位於 **Ring 1.5（`byte-primitive`）**，刻意將隨機性拆分為兩個子模組且**不提供根目錄重新匯出**，強制每個呼叫端在 `mount` 那一行就必須宣告其安全性保證：
 
-| 模組 | 保證 | 適用情境 |
-|---|---|---|
-| `core.random.secure` | 對已看過任意數量先前輸出的攻擊者而言仍不可預測 | 所有承載機密的取樣：金鑰、nonce、IV、鹽值（salt）、工作階段權杖、金鑰共享遮盲、重設權杖 |
-| `core.random.deterministic` | 同一組種子可精確重現整條隨機序列 | 蒙地卡羅模擬、性質測試、洗牌、張量初始化 |
+| 模組 | 保證 | 可設種子／可重現 | 失敗模式 | 適用情境 |
+| --- | --- | --- | --- | --- |
+| `core.random.secure` | 對已觀察過任意數量先前輸出的攻擊者而言仍不可預測（作業系統 CSPRNG）。 | 否 | 失效關閉（Fail-closed）：若作業系統熵源失敗則終止處理序（絕不退回 PRNG）。 | 金鑰、nonce、IV、鹽值（salt）、工作階段權杖、金鑰共享遮盲、密碼重設權杖。 |
+| `core.random.deterministic` | 從明確的 `UInt64` 種子精確重現整條串流；供平行任務使用的函式式可分割金鑰。 | 是 | 純計算（對無效分布參數執行斷言）。 | 蒙地卡羅模擬、性質測試、遊戲、洗牌、可重現數值取樣。 |
 
-## 選擇規則 {#the-choice-rule}
+:::warning{title="選擇規則"}
+如果攻擊者絕不能預測輸出，請使用 `core.random.secure`。如果執行必須能從種子重現，請使用 `core.random.deterministic`。僅觀察 `XorShift128` 或 `PCG` 的少數幾筆輸出就會揭露其內部狀態 — 絕不可將 `core.random.deterministic` 用於金鑰、nonce、鹽值或權杖。
+:::
 
-如果攻擊者絕不能預測該數值，請使用 `secure`。如果某次執行必須能從種子重現，請使用 `deterministic`。沒有任何情境需要兩者兼具——一個必須不可預測的取樣永遠不可能可重現。
+## `core.random.secure` — 作業系統 CSPRNG {#core-random-secure-operating-system-csprng}
 
-執行速度不是選用 `deterministic` 的理由：平台 CSPRNG 攤銷在緩衝區上僅需一次系統呼叫，而且任何真實協定所消耗的隨機性都遠少於它計算雜湊的成本。
+`core.random.secure` 透過 `@intrinsic("random_u64")`（以及執行期 `RandomU64` / `RandomFloat` VBC 操作）直接從平台 CSPRNG 填入位元組緩衝區：
 
-觀察 `deterministic`（PCG、XorShift128+、SplitMix64）的少數幾筆輸出就會揭露其內部狀態，這正是為何它完全不能用於任何機密用途——同時也正是它適合用於可重現模擬的原因。
+- **Linux：** 直接透過 `getrandom(2)` 系統呼叫並重試 `EINTR`（無 libc）。
+- **macOS：** 透過 `libSystem` 呼叫 `getentropy(3)`。
+- **Windows：** `BCryptGenRandom`（直譯器）／`ProcessPrng`（原生 AOT）。
+- **不支援的目標平台：** 立即中止處理序（不提供以時鐘播種或使用者空間的退回實作）。
 
-## `core.random.secure` {#core-random-secure}
+需要可失敗位元組切片擷取的低階執行期程式碼請使用 `core.sys.common.random_bytes(buf: &mut [Byte]) -> Result<(), OSError>`。
 
-`core.random.secure` 透過執行期 VBC 隨機操作（`RandomU64`，透過 `@intrinsic("random_u64")` 公開，以及 `RandomFloat`）從作業系統的 CSPRNG 擷取熵。Tier 0 解譯與 Tier 1 AOT 皆透過單一經檢查的作業系統 CSPRNG 權威來源來降級這些取樣：
+### 安全 API 參考 {#secure-api-reference}
 
-- **Linux** → 直接使用 `getrandom(2)` 系統呼叫並針對 `EINTR` 重試（無 libc）。
-- **macOS** → 透過 `libSystem` 呼叫 `getentropy(3)`。
-- **Windows** → `BCryptGenRandom`（Tier 0）/ `ProcessPrng`（Tier 1 AOT）。
-- **其他目標平台** → 中止行程（絕不使用時鐘種子或使用者空間 PRNG 後備方案）。
+| 函式 | 簽章 | 行為 |
+| --- | --- | --- |
+| `fill_secure` | `fn fill_secure(buf: &mut List<Byte>)` | 以全新的作業系統 CSPRNG 位元組原地覆寫所有 `buf.len()` 個位元組。長度為零的串列為無動作（請使用 `List.from_elem(0_u8, n)`，切勿僅使用 `List.with_capacity(n)`）。 |
+| `fill_secure_array` | `fn fill_secure_array<const N: Int>(buf: &mut [Byte; N])` | 以 `buf.len()` 個 CSPRNG 位元組覆寫堆疊配置的固定大小位元組陣列。 |
+| `secure_random_bytes` | `fn secure_random_bytes(n: Int) -> List<Byte>` | 配置並回傳包含 `n` 個 CSPRNG 位元組的新鮮 `List<Byte>`。 |
 
-浮點數取樣是從密碼學級 64 位元字組的高 53 個位元（`(bits >> 11) * 2^-53`）擷取出位於 `[0.0, 1.0)` 的均勻分布 IEEE 754 `Float`，因此 `[0.0, 1.0)` 中每個可表示的二進位分數都具有相等機率，且捨入絕不會產生 `1.0`。具範圍縮放的 `RandomFloat` 取樣會驗證數值 `Float`/`Int` 邊界（遇非數值運算元時以型別不符拒絕），並在解譯器與原生程式碼產生階段均保留浮點數暫存器型別。
-
-需要可失敗位元組切片取樣的低階執行期與配置器程式碼（例如 `core.mem.init_encoding_keys` 中的堆積指標編碼金鑰播種），會呼叫 `core.sys.common.random_bytes(buf: &mut [Byte]) -> Result<(), OSError>`。在 Linux 上這會直接發出 `getrandom(2)` 系統呼叫；在 Windows 上會呼叫 `BCryptGenRandom`；在 macOS 上則透過 `core.sys.darwin.libsystem.safe_getentropy(buf, len)` 分塊執行，該函式在 Tier 0 與 Tier 1 AOT 中皆透過 `@intrinsic("sys_getentropy", buf, len)` 分派（驗證 `0 <= len <= 256` 且在 `len > 0` 時 `buf` 非空）。在 Tier 1 AOT 中，`verum_sys_getentropy` 使用依目標三元組（target triple）決定的作業系統熵源（Darwin 為 `getentropy` + `__error`，Linux 為重試 `-EINTR` 的直接 `SYS_GETRANDOM` 內聯系統呼叫，Windows 為 `ProcessPrng`，不支援的目標平台則為 `-ENOSYS`），絕無補零 stub，且在已文件化的作業系統 ABI 之外不使用任何 libc。
-
-這些作業系統 CSPRNG 會從硬體熵（x86 上的 RDRAND、ARM 上的 `arch_get_random_*`、PMU 隨機性、實體中斷）重新播種，並滿足 `NIST SP 800-90B` 隨機位元產生器需求。
-
-### 當你需要隨機位元組時 {#when-you-need-random-bytes}
-
-大多數時候你不需要直接擷取——高階 API 已為你處理妥當：
-
-- `X25519.generate_secret_key()` —— 使用 CSPRNG。
-- `ml_kem_keygen(variant)` —— 使用 CSPRNG。
-- `ml_dsa_sign(...)` —— 使用 CSPRNG 進行對沖簽章（hedged signing）。
-
-當你需要直接取得原始隨機位元組（例如為自訂協定產生 nonce）時，請使用 `core.random.secure` 中的輔助函式：
+高階密碼學 API（`X25519.generate_secret_key()`、`ml_kem_keygen`、`ml_dsa_sign`）皆會在內部從 CSPRNG 抽取亂數；建構自訂 nonce、鹽值或權杖時，請直接呼叫 `core.random.secure`：
 
 ```verum
+mount core.collections.List;
 mount core.random.secure.{fill_secure, fill_secure_array, secure_random_bytes};
-mount core.collections.{List};
 
-fn generate_nonce() -> [Byte; 12] {
+fn mint_aead_nonce() -> [Byte; 12] {
     let mut nonce: [Byte; 12] = [0_u8; 12];
-    fill_secure_array<12>(&mut nonce);   // 固定大小形式
+    fill_secure_array<12>(&mut nonce);
     nonce
 }
 
-let mut buf: List<Byte> = List.from_elem(0_u8, 32);
-fill_secure(&mut buf);                   // 動態大小原地填入形式
-
-let salt: List<Byte> = secure_random_bytes(16); // 另行配置的便利形式
+fn mint_session_material() -> (List<Byte>, List<Byte>) {
+    let mut key_buf: List<Byte> = List.from_elem(0_u8, 32);
+    fill_secure(&mut key_buf);
+    let salt: List<Byte> = secure_random_bytes(16);
+    (key_buf, salt)
+}
 ```
 
-這三者皆為 `core.random.secure` 中的自由函式。請使用 `List.from_elem(value, n)` 建構長度為 `n` 的串列，而 `fill_secure` 所填入的正是該長度（它讀取 `buf.len()`，因此以 `with_capacity` 建立、長度為零的串列傳回時仍會是空的）。
+### 執行期、硬體熵與線路編碼保證 {#runtime-hardware-entropy-and-wire-encoding-guarantees}
 
-針對固定大小的金鑰或 nonce，請使用 `fill_secure_array<N>` 並提供其宣告長度 `N`。若要填入現有串列請用 `fill_secure`，若要配置全新的 `n` 個安全隨機位元組 `List<Byte>` 請用 `secure_random_bytes(n)`。若作業系統熵擷取失敗，行程會在上述任何函式傳回給呼叫端之前終止。因此金鑰與 nonce 產生器僅在所有必要的取樣皆成功後才會發布結果。
+- **硬體支撐的作業系統 CSPRNG：** 平台 CSPRNG 會從硬體熵源（x86 上的 RDRAND、ARM 熵指令與作業系統中斷池）重新播種，並滿足 NIST SP 800-90B 要求。
+- **IEEE 754 均勻浮點數抽取：** 執行期 `RandomFloat` 抽取會從 53 個密碼學位元計算 `(bits >> 11) * 2^-53`，使 `[0.0, 1.0)` 中每個可表示的二進小數皆呈均勻分布，且進位絕不會產生 `1.0`。範圍縮放抽取在直譯器與原生 AOT 降階兩者間皆會驗證數值邊界。
+- **失效關閉合約：** 若無法取得作業系統熵，執行期會終止而非回傳部分或弱隨機位元組。
+- **`0xFF` 跳脫 VBC 線路封包：** `RandomU64` 與 `RandomFloat` 編碼於具長度前綴的 `0xFF` 跳脫擴充操作碼封包內，在執行前即拒絕尾隨運算元位元組與舊版未跳脫操作碼。
 
-### 絕對不要使用的項目 {#what-not-to-use}
+## `core.random.deterministic` — 可重現的 PRNG 與機率分布 {#core-random-deterministic-reproducible-prngs-and-distributions}
 
-**絕對不要**將 `core.random.deterministic` 或任何其他使用者空間 PRNG 用於密碼學用途。它們是決定性、可重現且針對速度最佳化的——非常適合模擬與測試，但用於密碼學則是致命錯誤。
+`core.random.deterministic` 為純 Verum 實作，支援兩種風格：
 
-經驗法則：**如果輸出將作為金鑰、nonce、IV、鹽值或簽章隨機數使用**，它就必須來自 `core.random.secure`（或用於低階可失敗作業系統熵取樣的 `core.sys.common.random_bytes`）。
+1. **函式式可分割金鑰（`RandomKey`）** — JAX 風格的 128 位元金鑰，可分割為獨立的子金鑰以進行無共用可變狀態的決定性平行取樣。
+2. **命令式具狀態產生器（`XorShift128`、`PCG`、`Rng`）** — 供循序迴圈使用的可變產生器。
 
-### 失敗絕不靜默 {#failure-is-not-silent}
+*（在內部，`RandomKey` 與 `XorShift128` 使用私有的 SplitMix64 混合函式進行種子擴展與金鑰分割；SplitMix64 為內部輔助函式，並非公開型別。）*
 
-要求安全隨機性的呼叫要嘛成功，要嘛讓行程停止。這裡刻意不提供 PRNG 後備方案，也沒有「盡力而為」的路徑：呼叫端之所以要求安全隨機性，是因為有金鑰、nonce、鹽值或工作階段權杖依賴於它；可被猜測的答案比沒有答案更糟——它會靜默失敗、通過每一項測試，最後不是被我們發現，而是被攻擊者發現。
+### 產生器與金鑰 {#generators-and-keys}
 
-### 位元組碼線路編碼與受檢查的無號數算術 {#bytecode-wire-encoding-and-checked-unsigned-arithmetic}
+#### `RandomKey`（函式式 128 位元金鑰） {#randomkey-functional-128-bit-key}
 
-- **`0xFF` 跳脫線路封裝。** `RandomU64` 與 `RandomFloat` 編碼於長度前綴的 `0xFF` 跳脫延伸操作碼封裝之內，且解碼器會拒絕封裝內多餘的尾端運算元位元組。舊版未跳脫的裸 RNG 操作碼僅保留供遷移解碼，並在執行前予以拒絕直到重新編碼為止。
-- **受檢查的無號數除法與取餘數。** 橫跨 VBC 解譯器與原生 AOT 降級階段，無號整數除法與取餘數（`UDivI` 與 `UModI`）會在內聯整數、裝箱 64 位元整數與 128 位元整數之間檢查運算元型別。將窄 64 位元無號整數與 128 位元運算元混用時，會將該 64 位元位元模式零擴展（保留第 63 位元而非符號擴展）；非整數運算元會引發型別不符錯誤，而除數為零則會乾淨地引發除以零錯誤。
+| 方法 | 簽章 | 說明 |
+| --- | --- | --- |
+| `RandomKey.new` | `fn new(seed: UInt64) -> Self` | 將 64 位元種子擴展為 128 位元 `RandomKey`。 |
+| `split` | `fn split(self) -> (RandomKey, RandomKey)` | 分割為兩個獨立子金鑰。取樣前務必先行分割；絕不可將同一把金鑰傳入兩次抽取。 |
+| `split_n` | `fn split_n(self, n: USize) -> List<RandomKey>` | 產生 `n` 個獨立子金鑰（供平行工作執行緒或向量化取樣使用）。 |
+| `fold_in` | `fn fold_in(self, data: UInt64) -> RandomKey` | 以決定性方式將步驟索引或工作執行緒 ID 混入新的子金鑰。 |
 
-## `core.random.deterministic` {#core-random-deterministic}
+#### `XorShift128`（具狀態的 XorShift128+，週期 $2^{128} - 1$） {#xorshift128-stateful-xorshift128-period-2-128-1}
 
-可重現的產生器（PCG、XorShift128+、SplitMix64）與機率分布（均勻、常態、指數），加上洗牌與排列工具。以純 Verum 撰寫；`RandomKey` 使串流具備函式性且可平行化。
+| 方法 | 簽章 | 說明 |
+| --- | --- | --- |
+| `XorShift128.new` | `fn new(seed: UInt64) -> Self` | 從 64 位元種子初始化狀態。 |
+| `next_u64` | `fn next_u64(&mut self) -> UInt64` | 下一個 64 位元無號字組。 |
+| `next_f64` | `fn next_f64(&mut self) -> Float` | `[0.0, 1.0)` 內的均勻 `Float`（53 位元）。 |
+| `next_f32` | `fn next_f32(&mut self) -> Float32` | `[0.0, 1.0)` 內的均勻 `Float32`（24 位元）。 |
+| `next_bounded` | `fn next_bounded(&mut self, bound: UInt64) -> UInt64` | 透過拒絕取樣產生 `[0, bound)` 內的無偏差整數（若 `bound == 0` 則回傳 `0`）。 |
+| `next_bool` | `fn next_bool(&mut self) -> Bool` | 取自最高位元的均勻 `Bool`。 |
 
-## 延伸閱讀 {#see-also}
+#### `PCG`（具獨立串流的 PCG-XSH-RR 32/64） {#pcg-pcg-xsh-rr-32-64-with-independent-streams}
 
-- [`core.subtle`](/zh-tw/docs/stdlib/subtle) — 常數時間比較與清零
-- [`core.hash`](/zh-tw/docs/stdlib/hash) — 依保證等級分組的摘要
+| 方法 | 簽章 | 說明 |
+| --- | --- | --- |
+| `PCG.new` | `fn new(seed: UInt64, stream: UInt64) -> Self` | 初始化 PCG 串流（`inc = (stream << 1) \| 1`）。即使 `seed` 相同，不同的 `stream` ID 也會產生統計上獨立的序列。 |
+| `next_u32` | `fn next_u32(&mut self) -> UInt32` | 下一個 32 位元置換輸出。 |
+| `next_u64` | `fn next_u64(&mut self) -> UInt64` | 由兩次 `next_u32()` 抽取組合成的 64 位元字組。 |
+| `next_f64` | `fn next_f64(&mut self) -> Float` | `[0.0, 1.0)` 內的均勻 `Float`。 |
+
+#### `Rng`（基於 `RandomKey` 的命令式包裝器） {#rng-imperative-wrapper-over-randomkey}
+
+`Rng` 包裝了一個 `RandomKey`，並在每次抽取時自動進行分割：
+
+- 建構子：`Rng.new(seed: UInt64) -> Self`、`Rng.from_key(key: RandomKey) -> Self`、`next_key(&mut self) -> RandomKey`。
+- 取樣方法：`uniform_01(&mut self) -> Float`、`uniform(&mut self, low: Float, high: Float) -> Float`、`normal_01(&mut self) -> Float`、`normal(&mut self, mean: Float, std: Float) -> Float`、`exponential(&mut self, rate: Float) -> Float`、`bernoulli(&mut self, p: Float) -> Bool`、`uniform_int(&mut self, bound: UInt64) -> UInt64`、`permutation(&mut self, n: USize) -> List<USize>`、`shuffle<T: Copy>(&mut self, v: &mut List<T>)`。
+
+### 機率分布 {#probability-distributions}
+
+全部 17 個函式式分布取樣器皆消耗一個 `RandomKey`：
+
+| 函式 | 簽章 | 分布與備註 |
+| --- | --- | --- |
+| `uniform_01` | `fn uniform_01(key: RandomKey) -> Float` | `[0.0, 1.0)` 上的連續均勻分布。 |
+| `uniform` | `fn uniform(key: RandomKey, low: Float, high: Float) -> Float` | `[low, high)` 上的連續均勻分布。 |
+| `uniform_int` | `fn uniform_int(key: RandomKey, bound: UInt64) -> UInt64` | 透過拒絕取樣的 `[0, bound)` 離散均勻分布。 |
+| `uniform_int_range` | `fn uniform_int_range(key: RandomKey, low: Int, high: Int) -> Int` | `[low, high)` 上的離散均勻分布。 |
+| `normal_01` | `fn normal_01(key: RandomKey) -> Float` | 透過 Box-Muller 變換的標準常態分布 $\mathcal{N}(0, 1)$。 |
+| `normal` | `fn normal(key: RandomKey, mean: Float, std: Float) -> Float` | 常態分布 $\mathcal{N}(\text{mean}, \text{std}^2)$。 |
+| `truncated_normal` | `fn truncated_normal(key: RandomKey, mean: Float, std: Float, low: Float, high: Float, max_attempts: USize) -> Float` | `[low, high]` 上經拒絕取樣的常態分布；超過 `max_attempts` 後將最後一次抽取夾限於邊界內。 |
+| `exponential` | `fn exponential(key: RandomKey, rate: Float) -> Float` | 速率參數為 $\lambda$ 的指數分布（平均值為 $1/\lambda$）。 |
+| `bernoulli` | `fn bernoulli(key: RandomKey, p: Float) -> Bool` | 單次試驗，以機率 `p` 回傳 `true`。 |
+| `bernoulli_vec` | `fn bernoulli_vec(key: RandomKey, n: USize, p: Float) -> List<Bool>` | `n` 次獨立的伯努利試驗。 |
+| `geometric` | `fn geometric(key: RandomKey, p: Float) -> UInt64` | 首次成功前的失敗次數；斷言 `0.0 < p && p <= 1.0`。 |
+| `poisson` | `fn poisson(key: RandomKey, lambda: Float) -> UInt64` | Poisson($\lambda$)；$\lambda < 30$ 時使用 Knuth 演算法，$\lambda \ge 30$ 時使用常態拒絕取樣；斷言 `lambda >= 0.0`。 |
+| `gamma_sample` | `fn gamma_sample(key: RandomKey, shape: Float, rate: Float) -> Float` | Gamma($\alpha, \beta$)，透過 Ahrens-Dieter（$\alpha < 1$）與 Marsaglia-Tsang（$\alpha \ge 1$）；斷言 `shape > 0.0 && rate > 0.0`。命名為 `gamma_sample` 以避免與 `core.math.special.gamma` 撞名。 |
+| `beta_sample` | `fn beta_sample(key: RandomKey, alpha: Float, beta_param: Float) -> Float` | 由兩個獨立 Gamma 樣本推導出的 `[0, 1]` 上 Beta($\alpha, \beta$) 分布。 |
+| `chi_squared` | `fn chi_squared(key: RandomKey, k: Float) -> Float` | 透過 `gamma_sample(key, k / 2.0, 0.5)` 計算的 $\chi^2(k)$ 分布。 |
+| `student_t` | `fn student_t(key: RandomKey, nu: Float) -> Float` | 自由度為 $\nu$ 的 Student's $t$ 分布。 |
+| `cauchy` | `fn cauchy(key: RandomKey, location: Float, scale: Float) -> Float` | 透過反累積分布函式計算的 Cauchy($x_0, \gamma$) 分布。 |
+
+### 洗牌、排列與抽樣 {#shuffling-permutations-and-sampling}
+
+| 函式 | 簽章 | 行為 |
+| --- | --- | --- |
+| `permutation` | `fn permutation(key: RandomKey, n: USize) -> List<USize>` | `0..n` 的均勻 Fisher-Yates 排列。 |
+| `shuffle_vec` | `fn shuffle_vec<T: Copy>(key: RandomKey, v: &mut List<T>)` | 原地 Fisher-Yates 洗牌。 |
+| `choice` | `fn choice<T: Copy>(key: RandomKey, v: &List<T>) -> T` | 從 `v` 中均勻抽取單一元素。 |
+| `choice_with_replacement` | `fn choice_with_replacement<T: Copy>(key: RandomKey, v: &List<T>, n: USize) -> List<T>` | 取後放回地進行 `n` 次獨立抽樣。 |
+| `choice_without_replacement` | `fn choice_without_replacement<T: Copy>(key: RandomKey, v: &List<T>, n: USize) -> List<T>` | 透過 `permutation` 進行 `n` 次不重複抽樣；斷言 `n <= v.len()`。 |
+
+### 可重現蒙地卡羅範例 {#reproducible-monte-carlo-example}
+
+使用 `RandomKey.fold_in` 可為每次試驗分配獨立的子金鑰，無論執行順序或平行度如何皆可精確重現：
+
+```verum
+mount core.random.deterministic.{RandomKey, normal, uniform_01};
+
+fn estimate_pi(seed: UInt64, trials: Int) -> Float {
+    let base = RandomKey.new(seed);
+    let mut inside = 0;
+    let mut i = 0;
+    while i < trials {
+        let trial_key = base.fold_in(i as UInt64);
+        let (kx, ky) = trial_key.split();
+        let x = uniform_01(kx);
+        let y = uniform_01(ky);
+        if x * x + y * y <= 1.0 {
+            inside = inside + 1;
+        }
+        i = i + 1;
+    }
+    4.0 * (inside as Float) / (trials as Float)
+}
+
+fn main() {
+    let a = estimate_pi(42_u64, 10_000);
+    let b = estimate_pi(42_u64, 10_000);
+    assert_eq(a, b);  // 跨次執行位元完全相同
+
+    let (k1, k2) = RandomKey.new(7_u64).split();
+    let sample_1 = normal(k1, 100.0, 15.0);
+    let sample_2 = normal(k2, 100.0, 15.0);
+    assert(sample_1 != sample_2);
+}
+```
+
+:::caution{title="絕勿重複使用 RandomKey"}
+`RandomKey` 值是決定性種子，而非可變游標。將同一把金鑰傳入兩次抽取（`uniform_01(key)` 與 `uniform_01(key)`）會產生完全相同的數字；請務必透過 `split()`、`split_n(n)` 或 `fold_in(tag)` 衍生新的子金鑰。
+:::
+
+### 命令式多串流 `PCG` 與 `Rng` 洗牌 {#imperative-multi-stream-pcg-and-rng-shuffling}
+
+撰寫循序迴圈或獨立工作執行緒串流時，請使用帶有不同 `stream` ID 的 `PCG` 或使用 `Rng` 來自動管理金鑰分割：
+
+```verum
+mount core.random.deterministic.{PCG, Rng, choice_without_replacement, RandomKey};
+
+fn imperative_sampling() {
+    // 來自相同種子的兩條獨立 PCG 串流。
+    let mut stream_a = PCG.new(12345_u64, 1_u64);
+    let mut stream_b = PCG.new(12345_u64, 2_u64);
+    assert(stream_a.next_u64() != stream_b.next_u64());
+
+    // 具狀態的 Rng 在每次抽取時都會自動分割其內部 RandomKey。
+    let mut rng = Rng.new(99_u64);
+    let mut deck: List<Int> = [1, 2, 3, 4, 5, 6];
+    rng.shuffle(&mut deck);
+
+    let hand = choice_without_replacement(RandomKey.new(99_u64), &deck, 3);
+    assert_eq(hand.len(), 3);
+}
+```
+
+## 狀態 {#status}
+
+| 檔案 | 狀態 | 備註 |
+| --- | --- | --- |
+| `secure.vr` | **undocumented** | 基於 `@intrinsic("random_u64")` 的作業系統 CSPRNG 位元組填充輔助函式。 |
+| `deterministic.vr` | **complete** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — 涵蓋 `RandomKey`、`XorShift128`、`PCG`、`Rng`、機率分布與洗牌。 |
+
+## 另請參閱 {#see-also}
+
+- [`core.id`](/zh-tw/docs/stdlib/id) — UUID、ULID、NanoID 與 Snowflake 識別碼產生器。
+- [`core.subtle`](/zh-tw/docs/stdlib/subtle) — 固定時間比較與機密歸零。
+- [`core.hash`](/zh-tw/docs/stdlib/hash) — 密碼學與非密碼學雜湊摘要。
+- [`core.math`](/zh-tw/docs/stdlib/math) — 初等函式、常數與張量取樣。

@@ -4,8 +4,10 @@ title: Wzorce układu
 description: Typowe wzorce układu realizowane za pomocą TermLayout, FlexLayout i GridLayout.
 locale: "pl"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "d3ad7c06087765f5"
+canonicalSha256: "8259931366f80c6f"
 slug: "/pl/docs/stdlib/term/guides/layout-guide"
+status: unverified
+status_detail: "Przewodnik po wzorcach układów w core.term.layout; core-tests/term/layout/constraint ma częściowe pokrycie, podczas gdy zestawy rect, flex i grid pozostają niezweryfikowane."
 ---
 
 # Wzorce układu {#layout-recipes}

@@ -5,16 +5,35 @@ description: "Yetki Tabanlı Nesil Referansları (CBGR) — Heap, Shared, ayır�
 status: partial
 locale: "tr"
 canonicalId: "stdlib/mem"
-canonicalSha256: "20456ec176a4e1e1"
+canonicalSha256: "417f97548e4a9ae1"
 slug: "/tr/docs/stdlib/mem"
 ---
 
 # `core.mem` — Bellek yönetimi {#core-mem-memory-management}
 
-CBGR (yetki tabanlı nesil referansları), üç katmanlı referans modeli ve
-ayırıcı yığınının gerçeklenimi. Kullanıcı kodu genellikle `Heap`, `Shared` ve
-referanslarla [`base`](/tr/docs/stdlib/base) üzerinden etkileşime girer; bu sayfa,
-sistem programcıları için tam `mem` API'sini belgeler.
+`core.mem`, CBGR'yi (Yetki Tabanlı Nesil Referansları), üç katmanlı referans temsilini (`ThinRef`, `FatRef`), yetki daraltmasını (attenuation), çağ (epoch) ve tehlike işaretçisi geri kazanımını, nesilsel artış (bump) arenalarını ve Mimalloc tarzı ayırıcı yığınını (`Segment`, 73 boyut sınıfı, iş parçacığı yerel `LocalHeap`) gerçekleştiren **Halka 1 (`platform`)** bellek yönetimi katmanıdır.
+
+- **Bağlama yolu:** `mount core.mem.{...};` (kök yeniden dışa aktarımlar için) veya `core.mem.hazard`, `core.mem.capability`, `core.mem.allocator` ve `core.mem.arena` gibi açık alt modüller.
+- **`core.mem` ne zaman, `core.base` ne zaman kullanılır:** Uygulama kodu genellikle [`core.base`](/tr/docs/stdlib/base) (`core.prelude` içinde) üzerinden gelen `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>` ve türlendirilmiş referanslar aracılığıyla ayırma yapar. Özel ayırıcılar, kapsamlı arenalar, kilitsiz tehlike korumalı okuyucular, yetki daraltma mantığı veya çalışma zamanı tanılaması yazarken `core.mem` kullanın.
+
+```verum
+mount core.mem.{
+    GenerationalArena, ArenaConfig,
+    CAP_OWNED, CAP_READ_ONLY, delegate_capability, validate_read, validate_write,
+};
+
+fn main() {
+    let mut arena = GenerationalArena.with_config(ArenaConfig.default());
+    let addr = arena.alloc(64);
+    assert(addr != 0 && arena.contains_ptr(addr));
+
+    let read_only = delegate_capability(CAP_OWNED, CAP_READ_ONLY).unwrap();
+    assert(validate_read(read_only) && !validate_write(read_only));
+
+    arena.reset();
+    arena.destroy();
+}
+```
 
 ## Modül durumu {#module-status}
 
@@ -78,9 +97,9 @@ modülün kendi uyumluluk paketine bakın.
 | `header.vr` | `AllocationHeader` (32 baytlık CBGR üst verisi), `MemValidationError` / `ValidationError` takma adı, `FLAG_*` bitleri |
 | `thin_ref.vr` | `ThinRef<T>` (16 bayt), `ThinRefGuard<T>`, `deref_thin` |
 | `fat_ref.vr` | `FatRef<T>` (32 bayt) |
-| `hazard.vr` | `HazardGuard` — açıkça emekliye ayrılmış bir ayırma için koruma |
+| `hazard.vr` | `HazardGuard`, `HazardDomain`, `GLOBAL_HAZARD_DOMAIN`, `HazardStats`, `acquire_hazard`, `retire_hazard`, `retire_cbgr_raw`, `retire_cbgr_with_drop`, `force_reclaim_all`, `cleanup_thread_hazards` |
 | `epoch.vr` | `EpochManager` — çağ takibi ve geçersiz kılma geri çağrıları |
-| `capability.vr` | `Capability` bitleri — okuma/yazma/yürütme/yetkilendirme/iptal/ödünç/değiştirilebilir/kaçışsız; `pack_epoch_caps` / `unpack_*` |
+| `capability.vr` | `MemCapability` + `CAP_*` bitleri, kapsama/daraltma/yetkilendirme/iptal/doğrulama yardımcıları, `pack_epoch_caps` / `unpack_epoch` / `unpack_caps` |
 | `arena.vr` | `GenerationalArena`, `ArenaConfig`, `ArenaSnapshot`, `ArenaError` — parçalı sabitlemeli büyümeye ve O(1) nesil geçersiz kılmaya sahip bayt artış arenası |
 | `segment.vr` | `Segment` — 32 MiB sanal bölgeler, mimalloc tarzı |
 | `size_class.vr` | 73 bölmeli boyut sınıfı tablosu (Mimalloc tarzı); `size_to_bin` / `bin_to_size` / `aligned_size` |
@@ -518,16 +537,18 @@ Bir okuyucu `acquire_hazard(ptr)` çağırır, işaretçiyi sağlayan paylaşım
 yeniden denetler ve döndürülen `HazardGuard` koruyucusunu erişim boyunca canlı
 tutar. Her iş parçacığı sekiz koruyucu tutabilir. Bir koruyucuyu bırakmak,
 yuvasını herhangi bir sırada hemen yeniden kullanıma açar. Tüketici `guard.release()`
-yöntemi korumayı açıkça sonlandırır.
+yöntemi korumayı açıkça sonlandırır ve `guard.release_in_place()` yayımlamayı
+eşgüçlü (idempotent) biçimde temizler (`ThinRefGuard<T>` gibi sarmalayıcı
+düşürmeleri tarafından kullanılır).
 
 Sahip olan iş parçacığı, `unsafe { retire_hazard(ptr, size); }` çağrısını tam
-olarak bir kez yapmadan önce ayırmayı paylaşımlı yayından kaldırır. `cbgr_alloc`
-veya `cbgr_allocate` ile elde edilmiş bir bloğu ve onun özgün pozitif boyutunu
-geçin. Bir tarama, adresi koruyan son koruyucu bırakıldıktan sonra alttaki
-CBGR depolamasını serbest bırakır. `force_reclaim_all()` tüm iş parçacıklarından
-bekleyen emekliye ayırmaları tarar. `cleanup_thread_hazards()` çağıran iş
-parçacığının kaydını serbest bırakır. Canlı kalan koruyucular kendi ayırmalarını
-korumaya devam eder.
+olarak bir kez yapmadan önce ayırmayı paylaşımlı yayından kaldırır. `core.mem.allocator.cbgr_alloc`
+veya düşük düzey `core.intrinsics.runtime.cbgr.cbgr_allocate` içkinliği ile
+elde edilmiş bir bloğu ve onun özgün pozitif boyutunu geçin. Bir tarama, adresi
+koruyan son koruyucu bırakıldıktan sonra alttaki CBGR depolamasını serbest bırakır.
+`force_reclaim_all()` tüm iş parçacıklarından bekleyen emekliye ayırmaları tarar.
+`cleanup_thread_hazards()` çağıran iş parçacığının kaydını serbest bırakır. Canlı
+kalan koruyucular kendi ayırmalarını korumaya devam eder.
 
 `ThinRef<T>.try_deref(&self) -> Result<ThinRefGuard<T>, UseAfterFreeError>` veya
 `deref_thin<T>(thin: &ThinRef<T>) -> Result<ThinRefGuard<T>, UseAfterFreeError>`
@@ -544,6 +565,49 @@ ayırmayı `core.mem.hazard` üzerinden koordine eder: nesil hemen iptal edilirk
 yük yıkımı ve fiziksel serbest bırakma tüm etkin tehlike koruyucuları serbest
 bırakılana dek ertelenir ve son koruyucu bırakıldığında deterministik olarak
 geri kazanılır.
+
+### Tehlike etki alanı, koruyucu ve CBGR emekliye ayırma API'si {#hazard-domain-guard-and-cbgr-retirement-api}
+
+`HazardGuard`, `HazardStats`, `acquire_hazard`, `retire_hazard`, `hazard_stats` ve `force_reclaim_all`, `core.mem` üzerinden yeniden dışa aktarılır. `HazardDomain`, `GLOBAL_HAZARD_DOMAIN`, `hazard_domain_active`, `retire_cbgr_raw`, `retire_cbgr_with_drop`, `cleanup_thread_hazards` ve ayar sabitlerini doğrudan `core.mem.hazard` modülünden bağlayın.
+
+```verum
+// Süreç genelindeki tehlike etki alanı tutamacı (core.mem.hazard içinden bağlanır)
+public type HazardDomain is {};
+public const GLOBAL_HAZARD_DOMAIN: HazardDomain = HazardDomain {};
+
+implement HazardDomain {
+    public fn advance_epoch(&self) -> Int;   // AcqRel fetch-add; önceki çağı döndürür
+    public fn current_epoch(&self) -> Int;   // Acquire yüklemesi
+}
+
+// Hızlı yol denetimi: herhangi bir iş parçacığı bir tehlike işaretçisi yayımladığında true
+public fn hazard_domain_active() -> Bool;
+
+// Afin tek yuvalı yayımlama koruyucusu
+public type affine HazardGuard is { ... };
+
+implement HazardGuard {
+    public fn ptr(&self) -> &unsafe Byte;
+    public fn is_protecting(&self, ptr: &unsafe Byte) -> Bool;
+    public fn release(self);
+    public fn release_in_place(&mut self);   // eşgüçlü; bekleyen emekliye ayırma varsa geri kazanımı tetikler
+}
+
+// Edinme, emekliye ayırma, geri kazanım ve iş parçacığı sonlandırma
+public fn acquire_hazard(ptr: &unsafe Byte) -> HazardGuard;
+public unsafe fn retire_hazard(ptr: &unsafe Byte, size: Int);
+public unsafe fn retire_cbgr_raw(ptr: &unsafe Byte);
+public unsafe fn retire_cbgr_with_drop(ptr: &unsafe mut Byte, drop_fn: async fn(&unsafe mut Byte));
+public fn force_reclaim_all();
+public fn cleanup_thread_hazards();
+```
+
+| İşlev | Davranış |
+|---|---|
+| `retire_hazard(ptr, size)` | CBGR neslini geçersiz kılar ve `ptr` işaretçisini (`cbgr_alloc` veya `core.intrinsics.runtime.cbgr.cbgr_allocate` ile alınmış) ertelenmiş `cbgr_deallocate` için kuyruğa alır; `RETIRED_THRESHOLD` eşiğine ulaşıldığında `force_reclaim_all()` çağrısını tetikler. `ptr` null ise veya `size <= 0` ise panikler. |
+| `retire_cbgr_raw(ptr)` | `cbgr_dealloc` tarafından kullanılır. Etkin bir tehlike etki alanı olmadığında doğrudan `cbgr_deallocate` yoluna hızla geçer; aksi durumda nesli (`SeqCst`) iptal eder ve korumasızsa hemen serbest bırakır, canlı bir `HazardGuard` `ptr` adresini sabitliyorsa kuyruğa alır. |
+| `retire_cbgr_with_drop(ptr, drop_fn)` | `Heap<T>.drop` tarafından kullanılır. Önce nesli (`SeqCst`) iptal eder, ardından korumasızsa hemen `drop_fn(ptr)` ve `cbgr_deallocate` çalıştırır veya hem yük yıkımını hem de serbest bırakmayı son koruyucu bırakılana dek erteler. |
+| `GLOBAL_HAZARD_DOMAIN.advance_epoch()` / `current_epoch()` | Tehlike etki alanının çağ sayacını atomik olarak ilerletir veya okur (`AcqRel` / `Acquire`). |
 
 ### Gözlemlenebilirlik — `HazardStats` {#observability-hazardstats}
 
@@ -644,6 +708,8 @@ fn invalidate_epoch_cache();
 
 ## Yetkiler {#capabilities}
 
+`core.mem.capability` (`core.mem` içinde tam olarak yeniden dışa aktarılır), her `ThinRef` ve `FatRef` yapısının düşük 16 bitinde taşınan monoton yetki kafesini tanımlar. Yetkiler yalnızca daraltılabilir (attenuated) — bir kez kaldırıldıktan sonra bir hak, daha yüksek ayrıcalıklı bir sahipten yeni bir referans oluşturulmadan geri getirilemez.
+
 ```verum
 // The raw bitflags, one per capability.
 const CAP_READ:      UInt16 = 1 << 0;
@@ -666,14 +732,61 @@ const CAP_BORROW_MUT:    UInt16 = CAP_READ | CAP_WRITE | CAP_BORROWED
                                 | CAP_MUTABLE;
 const CAP_EXECUTABLE:    UInt16 = CAP_READ | CAP_EXECUTE;
 
-// And the type-safe wrapper over the same eight bits.
-type Capability is
+// Sekiz bellek yetki biti üzerinde tür güvenli sarmalayıcı.
+public type MemCapability is
     | Read | Write | Execute | Delegate
     | Revoke | Borrowed | Mutable | NoEscape
     ;
 
-implement Capability {
-    fn to_bit(&self) -> UInt16;
+implement MemCapability {
+    public fn to_bit(&self) -> UInt16;
+    public fn is_present(&self, flags: UInt16) -> Bool;
+}
+```
+
+### Yetki yardımcıları (`core.mem.capability`) {#capability-helpers-core-mem-capability}
+
+Aşağıdaki tüm yardımcı işlevler `core.mem` içinden yeniden dışa aktarılır:
+
+| Kategori | İşlev | Anlambilim |
+|---|---|---|
+| **Kapsama** | `has_capability(flags: UInt16, cap: UInt16) -> Bool` | `(flags & cap) != 0` olduğunda `true`. |
+| **Kapsama** | `has_all_capabilities(flags: UInt16, required: UInt16) -> Bool` | `required` içindeki her bit `flags` içinde mevcut olduğunda `true`. |
+| **Daraltma** | `attenuate(flags: UInt16, mask: UInt16) -> UInt16` | Yalnızca `flags & mask` içindeki bitleri korur (monoton daraltma). |
+| **Daraltma** | `remove_capability(flags: UInt16, to_remove: UInt16) -> UInt16` | Belirtilen bitleri temizler (`flags & !to_remove`). |
+| **Yüklemler** | `can_delegate(flags: UInt16) -> Bool` | `CAP_DELEGATE` bitini sınar. |
+| **Yüklemler** | `can_revoke(flags: UInt16) -> Bool` | `CAP_REVOKE` bitini sınar. |
+| **Yüklemler** | `is_borrowed(flags: UInt16) -> Bool` | `CAP_BORROWED` bitini sınar. |
+| **Yüklemler** | `can_mutate(flags: UInt16) -> Bool` | **Hem** `CAP_MUTABLE` **hem de** `CAP_WRITE` gerektirir. |
+| **Yüklemler** | `can_execute(flags: UInt16) -> Bool` | `CAP_EXECUTE` bitini sınar. |
+| **Yetkilendirme** | `delegate_capability(parent_caps: UInt16, requested: UInt16) -> Maybe<UInt16>` | Ancak ve ancak `can_delegate(parent_caps)` ve `has_all_capabilities(parent_caps, requested)` sağlanıyorsa `Maybe.Some(requested)` döndürür; aksi halde `Maybe.None`. |
+| **İptal** | `revoke_capability(caps: UInt16, to_revoke: UInt16) -> Maybe<UInt16>` | Ancak ve ancak `can_revoke(caps)` sağlanıyorsa `Maybe.Some(caps & !to_revoke)` döndürür; aksi halde `Maybe.None`. |
+| **Ön ayarlar** | `owned_capabilities() -> UInt16` | `CAP_OWNED` döndürür. |
+| **Ön ayarlar** | `shared_borrow_capabilities() -> UInt16` | `CAP_BORROW_SHARED` döndürür. |
+| **Ön ayarlar** | `mutable_borrow_capabilities() -> UInt16` | `CAP_BORROW_MUT` döndürür. |
+| **Doğrulama** | `validate_read(flags: UInt16) -> Bool` | `CAP_READ` gerektirir. |
+| **Doğrulama** | `validate_write(flags: UInt16) -> Bool` | Hem `CAP_WRITE` hem de `CAP_MUTABLE` gerektirir. |
+| **Doğrulama** | `validate_execute(flags: UInt16) -> Bool` | `CAP_EXECUTE` gerektirir. |
+| **Paketleme** | `pack_epoch_caps(epoch: UInt16, capabilities: UInt16) -> UInt32` | Çağı 16..31 bitlerine, yetkileri 0..15 bitlerine paketler. |
+| **Paketleme** | `unpack_epoch(epoch_and_caps: UInt32) -> UInt16` | Bir referans sözcüğünden üst 16 bitlik çağı çıkarır. |
+| **Paketleme** | `unpack_caps(epoch_and_caps: UInt32) -> UInt16` | Bir referans sözcüğünden alt 16 bitlik yetkileri çıkarır. |
+
+```verum
+mount core.mem.{
+    MemCapability, CAP_OWNED, CAP_READ_ONLY, CAP_WRITE,
+    delegate_capability, revoke_capability, pack_epoch_caps, unpack_epoch, unpack_caps,
+};
+
+fn main() {
+    let sub = delegate_capability(CAP_OWNED, CAP_READ_ONLY).unwrap();
+    assert(MemCapability.Read.is_present(sub));
+    assert(!MemCapability.Write.is_present(sub));
+    assert(delegate_capability(sub, CAP_READ_ONLY).is_none()); // CAP_DELEGATE yok
+
+    let ro_owner = revoke_capability(CAP_OWNED, CAP_WRITE).unwrap();
+    let packed = pack_epoch_caps(7_u16, ro_owner);
+    assert_eq(unpack_epoch(packed), 7_u16);
+    assert_eq(unpack_caps(packed), ro_owner);
 }
 ```
 
@@ -978,16 +1091,41 @@ kuyruğa ait bir sayfayı kaldırmak `false` döndürür ve her iki kuyruğu da 
 
 ## CBGR hata türleri {#cbgr-error-types}
 
-Referans doğrulama yüzeyi iki hata toplam türü döndürür:
+Referans doğrulama yüzeyi iki hata türü döndürür: `UseAfterFreeError` kayıt türü ve 4 varyantlı `RevocationError` toplam türü.
 
-### `UseAfterFreeError` {#useafterfreeerror}
+### `UseAfterFreeError` — kayıt türü {#useafterfreeerror-record-type}
+
+```verum
+public type UseAfterFreeError is {
+    expected_gen:   UInt32,
+    expected_epoch: UInt16,
+    actual:         Maybe<(UInt32, UInt16)>,
+    type_name:      Text,
+    description:    Text,
+};
+
+implement UseAfterFreeError {
+    public fn new(
+        expected_gen: UInt32, actual_gen: UInt32,
+        expected_epoch: UInt16, actual_epoch: UInt16,
+        type_name: Text,
+    ) -> UseAfterFreeError;
+    public fn null_pointer(type_name: Text) -> UseAfterFreeError;
+    public fn capability_violation(capability: Text, type_name: Text) -> UseAfterFreeError;
+
+    public fn expected_snapshot(&self) -> (UInt32, UInt16);
+    public fn actual_snapshot(&self) -> Maybe<(UInt32, UInt16)>;
+    public fn type_name(&self) -> &Text;
+    public fn message(&self) -> Text;
+}
+```
 
 `expected_snapshot()` referansta saklanan nesli ve çağı döndürür.
 `actual_snapshot()`, denetim her iki değeri de gözlemlediğinde
 `Maybe.Some((generation, epoch))` döndürür. Bir null referans, bir yetki reddi,
 bir sahip uyuşmazlığı veya yalnızca bir boole döndüren bir ayırma denetimi
 `Maybe.None` taşır. `type_name()` değer türünü tanımlar. `message()` reddi
-açıklar.
+açıklar. `Display`, `Debug`, `PartialEq` ve `Eq` uygular.
 
 ```verum
 mount core.base.memory.Heap;
@@ -1000,7 +1138,7 @@ fn main() {
     let (mut owner, snapshot) = unsafe { thin_ref_from_heap(Heap.new(41), CAP_READ) };
     let err = snapshot.try_with_mut(&mut owner, set_value).unwrap_err();
     assert(err.actual_snapshot().is_none());
-    assert(err.message().contains("write"));
+    assert(err.message().contains(&"write"));
     assert(*owner.as_ref() == 41);
 }
 ```
@@ -1013,7 +1151,7 @@ karşılık gelen tanılamaları oluşturur. `Display` ve `Debug` iletiyi içeri
 ### `RevocationError` — 4 varyantlı toplam türü {#revocationerror-4-variant-sum}
 
 ```verum
-type RevocationError is
+public type RevocationError is
     | NullPointer          { type_name: Text }
     | CapabilityViolation  { type_name: Text }
     | AlreadyRevoked       { type_name: Text }
@@ -1021,12 +1159,15 @@ type RevocationError is
     ;
 
 implement RevocationError {
-    fn null_pointer(type_name: Text) -> RevocationError;
-    fn capability_violation(type_name: Text) -> RevocationError;
-    fn already_revoked(type_name: Text) -> RevocationError;
-    fn internal_error(type_name: Text, reason: Text) -> RevocationError;
+    public fn null_pointer(type_name: Text) -> RevocationError;
+    public fn capability_violation(type_name: Text) -> RevocationError;
+    public fn already_revoked(type_name: Text) -> RevocationError;
+    public fn internal_error(type_name: Text, reason: Text) -> RevocationError;
+    public fn message(&self) -> Text;
 }
 ```
+
+`Display`, `Debug`, `PartialEq` ve `Eq` uygular.
 
 ---
 
@@ -1298,7 +1439,7 @@ derlenmiş" değil, "derlenmiş" olarak değerlendirin.
 
 ---
 
-## Çapraz başvurular {#cross-references}
+## Ayrıca bkz. {#cross-references}
 
 - **[Dil → bellek modeli](/tr/docs/language/memory-model)** — kullanıcı düzeyi anlatım.
 - **[Dil → referanslar](/tr/docs/language/references)** — `&T` / `&checked T` / `&unsafe T`.

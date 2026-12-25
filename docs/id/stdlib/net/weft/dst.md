@@ -1,56 +1,44 @@
 ---
 sidebar_position: 12
 title: "Pengujian Simulasi Deterministik"
-description: "Rekayasa kualitas kelas TigerBeetle. Jam berbenih, RNG, jaringan tersimulasi dengan injeksi kekacauan, pemutaran ulang persis-bit dari satu benih tunggal. Menangkap bug logika yang tidak dapat ditangkap pengujian unit."
+description: "Jam berbenih, PRNG deterministik, aliran kejadian jaringan dengan injeksi kesalahan, penjadwal tugas deterministik, dan pemeriksa invarian untuk server Weft."
+status: unverified
+status_detail: "TestClock, SeededRng, SimNetworkConfig, NetworkEventStream, TaskSchedule, SimConfig, dan WeftSimulator diimplementasikan dalam core.net.weft.dst; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "ddb3bb8d62d7b2eb"
+canonicalSha256: "3c95734604de3160"
 slug: "/id/docs/stdlib/net/weft/dst"
 ---
 
 # `core.net.weft.dst` {#core-net-weft-dst}
 
-Pengujian Simulasi Deterministik (DST) adalah mekanisme kualitas yang sering
-diremehkan di balik VOPR 1000-core milik TigerBeetle yang menjalankan 2 milenium
-simulasi per hari, jumlah bug lolos ke pelanggan mendekati nol pada FoundationDB,
-dan hypervisor deterministik komersial milik Antithesis.
+`core.net.weft.dst` menyediakan blok penyusun Pengujian Simulasi Deterministik
+(Deterministic Simulation Testing / DST) sehingga logika protokol dan server
+dapat diuji di bawah waktu, keacakan, injeksi kesalahan, dan penyisipan
+(interleaving) tugas yang dapat direproduksi.
 
-Untuk kerangka kerja yang dapat diverifikasi secara konstruksi seperti Weft, SMT menangkap
-bug implementasi dan DST menangkap bug logika dalam spesifikasi.
+## Mengapa DST {#why-dst}
 
-Sumber: `core/net/weft/dst.vr`.
+Pengujian unit mencakup skenario yang sudah diantisipasi, sedangkan simulasi
+berbenih mengeksplorasi penyisipan yang jarang terjadi:
 
-## Mengapa DST? {#why-dst}
+- Pengurutan mulai ulang supervisor di bawah kegagalan anak secara bersamaan.
+- Kedaluwarsa masa tenggang pembatalan yang berinteraksi dengan peer hilir yang macet.
+- Penjenuhan tekanan balik di bawah laju kedatangan tinggi dan hulu yang lambat.
+- Pengusiran pool koneksi yang berlomba dengan batas waktu menganggur dan reset peer.
 
-Pengujian unit membuktikan implementasi cocok dengan spesifikasi pada kasus-kasus
-yang terpikirkan untuk ditulis oleh penulis pengujian. Pengujian unit melewatkan:
+`core.net.weft.dst` menggantikan tiga sumber ketidakdeterministikan dengan
+primitif berbenih:
 
-- Kondisi balapan di pohon supervisor (OneForAll memulai ulang
-  anak dalam urutan yang "salah" di bawah kegagalan simultan).
-- Kebocoran tugas ketika masa tenggang pembatalan habis di bawah latensi
-  kekacauan.
-- OOM di jalur tekanan balik ketika hulu sangat lambat dan
-  laju kedatangan sangat tinggi.
-- Inkonsistensi dalam penggunaan ulang pool koneksi di bawah batas waktu
-  dan penutupan simultan.
+1. **Waktu** — `TestClock` maju secara deterministik dalam nanodetik.
+2. **Keacakan** — `SeededRng` menghasilkan urutan bilangan bulat dan lempar koin yang dapat direproduksi.
+3. **Kesalahan jaringan** — `SimNetworkConfig` + `NetworkEventStream` memancarkan kejadian latensi, kehilangan paket, pengurutan ulang, partisi, dan reset yang dapat direproduksi.
+4. **Penjadwalan** — `TaskSchedule` (`RoundRobinSchedule`, `RandomSchedule`) mengendalikan urutan polling tugas yang siap dijalankan.
 
-DST menggantikan tiga sumber ketidakdeterministikan dengan alternatif
-berbenih:
-
-1. **Waktu** — `TestClock` mengembalikan waktu simulasi, bukan jam dinding.
-2. **Keacakan** — `SeededRng` memberi umpan setiap konsumen acak (jitter LB,
-   backoff, pilihan sub-protokol, keputusan HPACK).
-3. **Jaringan** — `SimNetwork` menukar `TcpStream` dengan pipa
-   tersimulasi dengan kenop injeksi untuk latensi, pembuangan paket, pengurutan ulang, partisi.
-
-Ditambah `TaskSchedule` yang memaksa setiap urutan peristiwa poll / yield agar
-cocok dengan penyisipan berbenih — dua benih identik mereproduksi
-eksekusi yang persis sama hingga ke bit-nya.
-
-## `TestClock` — waktu berbenih {#testclock-seeded-time}
+## `TestClock` {#testclock}
 
 ```verum
-public type TestClock is { /* buram */ };
+public type TestClock is { /* opak */ };
 
 implement TestClock {
     public fn seeded(seed: UInt64) -> TestClock;
@@ -59,62 +47,46 @@ implement TestClock {
 }
 ```
 
-Di dalam pengujian DST, setiap pemanggilan `Instant.now()` mengembalikan waktu
-simulasi. `TestClock.advance` memajukan simulasi, memicu
-pewaktu mana pun yang tenggat waktunya berada dalam jendela kemajuan.
-
 ```verum
-let clk = TestClock.seeded(0x1234abcd);
-clk.advance(Duration.from_millis(250));
-assert(clk.now_ns() == 250_000_000);
+mount core.net.weft.dst.{TestClock};
+mount core.time.duration.{Duration};
+
+fn advance_clock() {
+    let clk = TestClock.seeded(0x1234abcd_u64);
+    clk.advance(Duration.from_millis(250));
+    assert_eq(clk.now_ns(), 250_000_000);
+}
 ```
 
-## `SeededRng` — keacakan deterministik {#seededrng-deterministic-randomness}
+## `SeededRng` {#seededrng}
 
 ```verum
-public type SeededRng is { /* buram */ };
+public type SeededRng is { /* opak */ };
 
 implement SeededRng {
     public fn new(seed: UInt64) -> SeededRng;
     public fn next_u64(&self) -> UInt64;
     public fn next_u32(&self) -> UInt32;
-    public fn next_bounded(&self, max: Int) -> Int;
+    public fn next_bounded(&self, bound: Int) -> Int;
     public fn flip(&self) -> Bool;
 }
 ```
 
-Jaminan reproduktifitas: benih yang sama menghasilkan aliran byte yang sama
-lintas eksekusi, build, dan platform. Simulator menggunakan satu
-instans RNG tunggal dan meneruskannya melalui setiap konsumen, sehingga urutan
-konsumsi acak merupakan bagian dari jadwal deterministik.
+Satu benih menghasilkan urutan yang sama di berbagai eksekusi dan platform.
 
-## `NetworkEvent` — primitif kekacauan {#networkevent-chaos-primitives}
+## `NetworkEvent`, `SimNetworkConfig`, dan `NetworkEventStream` {#networkevent-simnetworkconfig-and-networkeventstream}
 
 ```verum
-// Sebuah peristiwa adalah apa yang terjadi pada SATU operasi, bukan aturan dengan
-// probabilitas terlampir — probabilitasnya berada di SimNetworkConfig dan
-// alirannya sudah melempar dadunya.
 public type NetworkEvent is
     | NoEvent
     | LatencyDelay(Duration)
-    | PacketLoss                      // buang pengiriman atau penerimaan ini
-    | Reorder                         // tukar dengan op tertunda berikutnya
-    | LatencySpike(Duration)          // penundaan panjang sekali jalan
-    | PeerPartition { until_ms: Int } // partisi penuh dari rekan
-    | PeerReset;                      // paksa RST dari rekan
-```
+    | PacketLoss
+    | Reorder
+    | LatencySpike(Duration)
+    | PeerPartition { until_ms: Int }
+    | PeerReset;
 
-`PacketLoss` dan `Reorder` tidak membawa apa-apa: pada saat peristiwa ada,
-dadu sudah dilempar untuk operasi ini. `PeerPartition` mengisolasi
-rekan hingga tenggat waktu daripada membagi himpunan titik akhir bernama —
-simulator memodelkan satu koneksi, sehingga tidak ada daftar `side_a` / `side_b`.
-
-Peristiwa jaringan dialirkan ke dalam simulator. Simulator
-menerapkannya pada byte yang tersedia secara berurutan, secara deterministik.
-
-```verum
-// Bilangan bulat per-mil, bukan laju Float: simulator deterministik yang
-// menerima benih tidak boleh membandingkan float untuk memutuskan apakah akan membuang.
+// Bilangan bulat permil (bagian per 1000) menghindari pergeseran titik kambang lintas platform.
 public type SimNetworkConfig is {
     packet_loss_permille: Int,
     mean_latency_us:      Int,
@@ -123,19 +95,18 @@ public type SimNetworkConfig is {
 };
 
 implement SimNetworkConfig {
-    public fn default() -> SimNetworkConfig;    // tenang: 100 us, tanpa kehilangan
-    public fn chaos() -> SimNetworkConfig {
-        SimNetworkConfig {
-            packet_loss_permille: 5,      // 0.5%
-            mean_latency_us: 1_000,       // 1 ms
-            reorder_permille: 10,         // 1%
-            partition_permille: 1,        // 0.1%
-        }
-    }
+    public fn default() -> SimNetworkConfig;   // latensi 100 us, 0 kehilangan/pengurutan ulang/partisi
+    public fn chaos() -> SimNetworkConfig;     // 0,5% kehilangan, latensi 1 ms, 1% pengurutan ulang, 0,1% partisi
     public fn with_packet_loss_permille(self, permille: Int) -> SimNetworkConfig;
+    public fn with_mean_latency_us(self, us: Int) -> SimNetworkConfig;
+    public fn with_reorder_permille(self, permille: Int) -> SimNetworkConfig;
+    public fn with_partition_permille(self, permille: Int) -> SimNetworkConfig;
 }
 
-public type NetworkEventStream is { /* buram */ };
+public type NetworkEventStream is {
+    config: SimNetworkConfig,
+    rng:    SeededRng,
+};
 
 implement NetworkEventStream {
     public fn new(rng: SeededRng, config: SimNetworkConfig) -> NetworkEventStream;
@@ -143,13 +114,14 @@ implement NetworkEventStream {
 }
 ```
 
-## Penjadwal {#schedulers}
+Perhatikan bahwa `SimNetworkConfig` milik Weft berbeda dari
+`core.net.quic.transport.SimNetwork` (simulator datagram UDP QUIC dalam-memori).
 
-`TaskSchedule` mendefinisikan tugas mana yang mendapat slot `poll` berikutnya:
+## Penjadwal deterministik (`TaskSchedule`) {#deterministic-schedulers-taskschedule}
 
 ```verum
 public type TaskSchedule is protocol {
-    fn pick_next(&self, ready_count: Int) -> Int;
+    fn pick_next(&self, n_ready: Int) -> Int;
 };
 
 public type RoundRobinSchedule is { /* ... */ };
@@ -157,23 +129,16 @@ public type RandomSchedule is { rng: SeededRng };
 
 implement RoundRobinSchedule {
     public fn new() -> RoundRobinSchedule;
-    public fn pick_next(&self, ready_count: Int) -> Int;
 }
 
 implement RandomSchedule {
     public fn new(rng: SeededRng) -> RandomSchedule;
-    public fn pick_next(&self, ready_count: Int) -> Int;
 }
 ```
 
-Pengujian dapat memilih jadwal (round-robin untuk keadilan, acak untuk
-kekacauan) ditambah benih untuk menggerakkan seluruh penyisipan.
-
-## `WeftSimulator` — titik masuk {#weftsimulator-the-entry-point}
+## `SimConfig` dan `WeftSimulator` {#simconfig-and-weftsimulator}
 
 ```verum
-// Tidak ada bidang `scheduler` — determinisme berasal dari jam dan rng
-// berbenih, dan tidak ada TaskSchedule untuk diserahkan.
 public type SimConfig is {
     clock:   TestClock,
     rng:     SeededRng,
@@ -181,156 +146,81 @@ public type SimConfig is {
 };
 
 implement SimConfig {
-    public fn from_seed(seed: UInt64) -> SimConfig;        // jaringan tenang
-    public fn chaos_from_seed(seed: UInt64) -> SimConfig;  // jaringan kekacauan
+    public fn from_seed(seed: UInt64) -> SimConfig;
+    public fn chaos_from_seed(seed: UInt64) -> SimConfig;
 }
 
-public type WeftSimulator is { /* buram */ };
+public type WeftSimulator is { /* opak */ };
 
 implement WeftSimulator {
-    public fn new(cfg: SimConfig) -> WeftSimulator;
-    public fn run<App>(app: App);                        // jalankan aplikasi pengguna di dalam sim
-    public fn advance(&self, by: Duration);              // langkahkan simulasi
-    public fn check<F>(&self, predicate: F);             // catat properti untuk diperiksa
-    public fn invariants_ok(&self) -> Bool;              // seluruh pemeriksaan bertahan sepanjang waktu
-    public fn assert_invariant<F>(&self, predicate: F);  // asersi sekali jalan
+    public fn new(config: SimConfig) -> WeftSimulator;
+    public fn clock(&self) -> TestClock;
+    public fn rng(&self) -> SeededRng;
+    public fn advance(&self, by: Duration);
+    public fn check<F: fn() -> Bool>(&self, invariant: F);
+    public fn invariants_ok(&self) -> Bool;
+    public fn ticks(&self) -> Int;
 }
 ```
 
-## Pola pengujian properti {#property-test-pattern}
+`SimConfig` menyimpan `clock`, `rng`, dan `network` (tidak ada bidang
+`scheduler`; instansiasi `RoundRobinSchedule` atau `RandomSchedule` secara
+terpisah). `WeftSimulator` digerakkan oleh pemanggil: majukan waktu virtual
+dengan `advance(by)`, catat invarian melalui closure nol-argumen yang diteruskan
+ke `check(|| ...)`, dan tegaskan `sim.invariants_ok()` pada akhirnya.
 
 ```verum
-@test(dst, seed = 0x1234abcd, iterations = 1_000_000)
-async fn property_no_connection_leak(
-    events: Gen<List<NetworkEvent>>,
-    schedule: Gen<TaskSchedule>,
-) {
-    // `SimConfig` memiliki tepat tiga bidang — clock, rng, network — dan
-    // satu benih menggerakkan ketiganya, yang membuat eksekusi dapat diputar ulang:
-    let sim = WeftSimulator.new(SimConfig.from_seed(seed));
-    // ...atau `SimConfig.chaos_from_seed(seed)` untuk prasetel kehilangan + latensi +
-    // pengurutan ulang + partisi. Untuk menyetelnya secara manual:
-    //
-    //   SimConfig {
-    //       clock:   TestClock.seeded(seed),
-    //       rng:     SeededRng.new(seed),
-    //       network: SimNetworkConfig.default()
-    //                    .with_packet_loss_permille(5)
-    //                    .with_mean_latency_us(800)
-    //                    .with_reorder_permille(2)
-    //                    .with_partition_permille(1),
-    //   }
-    // Tidak ada `run` dan tidak ada `assert_invariant`. PEMANGGIL yang menggerakkan:
-    // `advance(by: Duration)` menggerakkan jam berbenih dan menaikkan penghitung
-    // tik, dan `check` mencatat pelanggaran tanpa membatalkan.
-    //
-    // `check<F: fn() -> Bool>(&self, invariant: F)` menerima klosur
-    // NULAR — simulator tidak diserahkan kepadanya, sehingga predikat menutup
-    // status apa pun yang dibutuhkannya.
-    for _ in range(0, 10_000) {
-        step_my_server_app(&sim);
-        sim.check(|| my_app_connections_all_properly_closed());
+mount core.net.weft.dst.{SimConfig, WeftSimulator, NetworkEventStream, RandomSchedule};
+mount core.time.duration.{Duration};
+
+fn run_simulation_seed(seed: UInt64) {
+    let cfg = SimConfig.chaos_from_seed(seed);
+    let events = NetworkEventStream.new(cfg.rng.clone(), cfg.network.clone());
+    let _sched = RandomSchedule.new(cfg.rng.clone());
+    let sim = WeftSimulator.new(cfg);
+
+    let mut step = 0;
+    while step < 1_000 {
+        let _ev = events.next_event();
+        sim.advance(Duration.from_millis(1));
+        sim.check(|| true);
+        step = step + 1;
     }
 
-    // `check` hanya MENCATAT; tanyakan di akhir, dan laporkan jumlah tik
-    // sehingga benih yang gagal dapat diputar ulang hingga ke langkahnya.
-    assert(sim.invariants_ok(), &f"invariant broke after {sim.ticks()} ticks");
+    assert(sim.invariants_ok(), &f"invariant violated after {sim.ticks()} ticks (seed={seed})");
 }
 ```
 
-Konfigurasi simulator menggunakan tipe dan metode berikut:
+## Nama properti standar {#standard-property-names}
 
-* bidang jaringan menerima **`SimNetworkConfig`**, bukan `SimNetwork`.
-  `SimNetwork` adalah tipe berbeda di subsistem berbeda
-  (`core/net/quic/transport/abstraction.vr`, simulator datagram
-  QUIC) dan tidak memiliki `with_events`. Kenop DST Weft adalah
-  `SimNetworkConfig`, dengan prasetel `default()` / `chaos()` dan
-  pembangun per dimensi;
-* `SimConfig` **tidak memiliki bidang `scheduler`**. Kebijakan penjadwalan adalah
-  objek terpisah — `RoundRobinSchedule.new()` atau
-  `RandomSchedule.new(rng)` — dan `TaskSchedule` yang dihasilkan diserahkan
-  ke eksekusi, bukan ke konfigurasi.
-
-Setiap iterasi:
-
-1. Menghasilkan benih baru.
-2. Menghasilkan daftar peristiwa dan jadwal dari benih tersebut.
-3. Mem-boot aplikasi server pengguna di dalam simulator.
-4. Menggerakkan simulasi hingga selesai (antrean terkuras, tidak ada pewaktu
-   tertunda, seluruh tugas yang dimunculkan selesai).
-5. Mengevaluasi invarian. Kegagalan mencurahkan benih untuk pemutaran ulang.
-
-## Katalog properti {#property-catalogue}
-
-Modul DST mendaftarkan terlebih dahulu properti normatif kerangka kerja
-berdasarkan nama simbolis sehingga gugus CI dapat mengagregasi laju kegagalan:
+`core.net.weft.dst` mengekspor pengenal properti kanonik untuk pelaporan
+pengujian:
 
 ```verum
 public const PROPERTY_NO_TASK_LEAK: Text = "no_task_leak";
 public const PROPERTY_NO_MESSAGE_LOSS: Text = "no_message_loss";
-public const PROPERTY_GRACEFUL_SHUTDOWN_ZERO_DROP: Text =
-    "graceful_shutdown_zero_drop";
-public const PROPERTY_SUPERVISOR_EVENTUALLY_RECOVERS: Text =
-    "supervisor_eventually_recovers";
-public const PROPERTY_BACKPRESSURE_NEVER_OOM: Text =
-    "backpressure_never_OOM";
+public const PROPERTY_GRACEFUL_SHUTDOWN_ZERO_DROP: Text = "graceful_shutdown_zero_drop";
+public const PROPERTY_SUPERVISOR_EVENTUALLY_RECOVERS: Text = "supervisor_eventually_recovers";
+public const PROPERTY_BACKPRESSURE_NEVER_OOM: Text = "backpressure_never_OOM";
 public const PROPERTY_CANCEL_REACHES_ALL_CHILDREN: Text =
     "cancel_signal_reaches_all_children_within_grace";
 ```
 
-Invarian baru bergabung ke dalam katalog dengan menambahkannya di sini — itulah
-langkah "pendaftaran".
+## DST vs rekayasa kekacauan langsung {#dst-vs-live-chaos-engineering}
 
-## Pemutaran ulang dari benih {#replay-from-seed}
+| Aspek | Pengujian kekacauan langsung | Simulasi deterministik (`dst`) |
+| --- | --- | --- |
+| Kecepatan jam | Jam dinding nyata | `TestClock` virtual (berlipat kali lebih cepat) |
+| Reproduksibilitas | Tidak deterministik | Pemutaran ulang persis-bit dari satu benih `UInt64` |
+| Jejak sumber daya | Klaster multi-simpul | Proses tunggal |
+| Nilai utama | Validasi operasional dan infrastruktur | Invarian protokol, konkurensi, dan mesin keadaan |
 
-Ketika sebuah properti gagal, simulator mencurahkan:
+## Keterbatasan yang diketahui {#known-limitations}
 
-- benih,
-- jejak jadwal,
-- aliran peristiwa jaringan,
-- cuplikan status akhir.
+- Pengecilan contoh penyangkal otomatis (*counterexample shrinking*) dan orkestrasi pelari-benih terdistribusi tidak diimplementasikan di `core.net.weft.dst`; pemanggil menggerakkan perulangan simulasi secara langsung dan mencatat benih yang gagal.
 
-Pemanggilan kedua dengan benih yang sama mereproduksi kegagalan
-persis-bit. Simulator menyertakan fase penyusutan (shrinking) yang secara
-deterministik meminimalkan daftar peristiwa sambil tetap mempertahankan
-pelanggaran properti.
-
-## Target skala CI {#ci-scale-targets}
-
-Irama yang dimaksudkan:
-
-| Alur | Iterasi | Waktu dinding | Irama |
-|---|---|---|---|
-| Per-PR | 1.000 benih unik per properti | ~10 menit | Setiap PR |
-| Malam | 1.000.000 benih per properti | ~6 jam pada gugus 64-core | Setiap malam |
-| Berkelanjutan | tak terbatas, terdistribusi di seluruh gugus 1000-core | Latar belakang 24/7 | Selalu aktif |
-
-Contoh tandingan dikomit ke korpus regresi sehingga build mendatang
-menjalankan ulang benih yang rentan gagal terlebih dahulu.
-
-## Perbedaan dari rekayasa kekacauan {#differences-from-chaos-engineering}
-
-| Aspek | Kekacauan nyata (mis. Jepsen) | DST |
-|---|---|---|
-| Kecepatan | Jam dinding nyata | 1000x lebih cepat (tanpa I/O) |
-| Determinisme | Non-deterministik, sulit diputar ulang | Pemutaran ulang persis-bit |
-| Biaya sumber daya | Klaster simpul | Proses tunggal |
-| Cakupan | Tingkat sistem terdistribusi | Kebenaran proses tunggal |
-| Terbaik untuk | Perilaku operasional, latensi dunia nyata | Invarian logika, kondisi balapan |
-
-Keduanya berharga. DST berada di hulu — ia menangkap apa yang dilewatkan pengujian unit
-sebelum eksekusi kekacauan apa pun terbuang sia-sia untuk itu.
-
-## Status {#status}
-
-- **Implementasi**: primitif simulator (`TestClock`, `SeededRng`,
-  `SimNetworkConfig`, `TaskSchedule`, `WeftSimulator`) telah diimplementasikan;
-  eksekusi CI multi-simpul terdistribusi, kurasi otomatis korpus per properti,
-  dan penyusutan contoh tandingan belum diimplementasikan.
-- **Kesesuaian**: pengujian `dst_basic` lulus.
-
-## Dokumentasi terkait {#related-documentation}
+## Lihat juga {#see-also}
 
 - [Service / Layer / ServiceBuilder](./service)
 - [Listener](./listener)
-- [Tekanan balik](./backpressure)
+- [Tekanan balik & pelepasan beban](./backpressure)

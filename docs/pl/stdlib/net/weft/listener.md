@@ -2,9 +2,11 @@
 sidebar_position: 5
 title: "Listener — pętla accept, dwufazowe zamykanie, SO_REUSEPORT"
 description: "Nasłuch TCP ze współdzieloną pętlą accept, protokołem ConnectionRunner dla wariantów zwykłego HTTP/1.1 i TLS, łagodnym opróżnianiem oraz twardym zatrzymaniem, izolacją zadań dla pojedynczego połączenia oraz egzekwowaniem budżetu współbieżności."
+status: unverified
+status_detail: "Pętla accept, ConnectionRunner, PlainHttp1Runner, dwufazowe opróżnianie/zamykanie oraz wiązanie SO_REUSEPORT są zaimplementowane w core.net.weft.listener; pełny cykl natywnego serwowania i zamykania wymaga osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "4b7addbc1768e2bd"
+canonicalSha256: "a205b1d609e88321"
 slug: "/pl/docs/stdlib/net/weft/listener"
 ---
 
@@ -150,7 +152,7 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     public fn shutdown_token(&self) -> CancellationToken
     public fn drain_handle(&self) -> Shared<AtomicBool>
 
-    /// Faza 1 zamykania: przestań akceptować nowe połączenia, zasygnalizuj
+    /// Łagodne opróżnianie: przestań akceptować nowe połączenia i zasygnalizuj
     /// połączeniom keep-alive, aby przy następnej odpowiedzi dodały `Connection: close`.
     public fn begin_drain(&self)
 
@@ -175,7 +177,7 @@ ma implementacji `Clone`.
 
 ## Dwufazowe zamykanie {#two-phase-shutdown}
 
-Faza 1 — `begin_drain()`:
+Etap 1 — `begin_drain()`:
 
 - Flaga `draining` przełącza się na `true`.
 - Pętla accept sprawdza flagę na początku każdej iteracji i przerywa działanie.
@@ -183,7 +185,7 @@ Faza 1 — `begin_drain()`:
   HTTP/1.1 i stawiają nagłówek `Connection: close` na odpowiedzi, dzięki czemu
   klient rozłącza się czysto po jeszcze jednej wymianie żądanie–odpowiedź.
 
-Faza 2 — `shutdown()`:
+Etap 2 — `shutdown()`:
 
 - Wywołuje `begin_drain()`.
 - Anuluje token anulowania.
@@ -231,15 +233,11 @@ odbiory z kanałów, oczekiwania na timery — wszystkie sprawdzają ten token.
 Są to docelowe granice propagacji; pełna poprawność natywnego zamykania i
 sprzątania pozostaje objęta powyższymi ograniczeniami pokrycia.
 
-## Status {#status}
+## Znane ograniczenia {#known-limitations}
 
-- **Powierzchnia implementacji**: pętla accept, opróżnianie oraz powiązanie `SO_REUSEPORT`.
-- **Zgodność**: zestawy `graceful_shutdown` i `slow_loris_pool_exhaustion`
-  zawierają testy kontrolne cyklu życia. Powyższe ukierunkowane sprawdzenia
-  atomowe i HTTP nie dowodzą pełnej poprawności natywnego serwowania ani zamykania.
-- **Poza zakresem bieżącego wydania**: akceptacja wielokrotna `io_uring`,
-  zarejestrowane bufory oraz wysyłanie zero-copy wymagają dodatkowych
-  instrukcji wbudowanych jądra.
+- Ukierunkowane testy kontrolne atomowe oraz HTTP w interpreterze nie dowodzą pełnej poprawności natywnego serwowania ani zamykania (zob. ostrzeżenie powyżej).
+- Akceptacja wielokrotna `io_uring`, zarejestrowane bufory stałe oraz wysyłanie zero-copy wymagają dodatkowych instrukcji wbudowanych jądra na Linuksie.
+- Routing eBPF po identyfikatorze połączenia na potrzeby bezprzerwowych restartów blue/green UDP/QUIC nie jest zaimplementowany.
 
 ## Powiązana dokumentacja {#related-documentation}
 

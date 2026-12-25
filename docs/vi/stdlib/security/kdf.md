@@ -1,14 +1,24 @@
 ---
 sidebar_position: 4
-title: kdf — dẫn xuất khóa HKDF
-description: HKDF (RFC 5869) trên SHA-256 / SHA-384 / SHA-512 — hàm dẫn xuất khóa tiêu chuẩn cho TLS 1.3, QUIC và các giao thức hiện đại.
+title: "kdf — HKDF, PBKDF2 và Argon2id"
+description: "Các hàm dẫn xuất khóa — HKDF (RFC 5869), PBKDF2-HMAC (RFC 8018) và Argon2id tốn bộ nhớ (RFC 9106)."
+status: unverified
+status_detail: "HKDF và PBKDF2 nằm ở Ring 1.5 (nguyên thủy byte); Argon2id nằm ở Ring 5 (miền ứng dụng). Cả ba đều là các triển khai bằng Verum thuần túy có bộ kiểm thử dưới core-tests/security/kdf/* vẫn ở trạng thái chưa xác minh trong bảng kiểm kê tuân thủ."
 locale: "vi"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "edf9fcc4cf6f7ff3"
+canonicalSha256: "4ac34da95fe61115"
 slug: "/vi/docs/stdlib/security/kdf"
 ---
 
-# `core.security.kdf` — dẫn xuất khóa HKDF {#core-security-kdf-hkdf-key-derivation}
+# `core.security.kdf` — các hàm dẫn xuất khóa {#core-security-kdf-key-derivation-functions}
+
+**Ring 1.5 (`hkdf`, `pbkdf2`) / Ring 5 (`argon2`) — Các hàm dẫn xuất khóa và kéo giãn mật khẩu bằng Verum thuần túy**
+
+| Mô-đun con | Chuẩn | Ring | Entropy đầu vào | Công dụng điển hình |
+|---|---|---|---|---|
+| `core.security.kdf.hkdf` | RFC 5869 | Ring 1.5 | IKM entropy cao (ECDH, CSPRNG, HSM) | Lịch trình khóa TLS 1.3 / QUIC, khóa con tách miền |
+| `core.security.kdf.pbkdf2` | RFC 8018 §5.2 | Ring 1.5 | Mật khẩu entropy thấp | Kéo giãn mật khẩu FIPS 140, SCRAM-SHA-256, KDF kế thừa |
+| `core.security.kdf.argon2` | RFC 9106 (v0x13) | Ring 5 | Mật khẩu entropy thấp | Băm mật khẩu tốn bộ nhớ hiện đại và dẫn xuất khóa |
 
 ## KDF là gì và vì sao chúng ta cần nó? {#what-is-a-kdf-and-why-do-we-need-one}
 
@@ -163,7 +173,7 @@ fn establish_session(my_sk: &X25519SecretKey, peer_pk: &X25519PublicKey)
     hkdf_sha256(salt, &shared.as_slice(), b"nonce iv",
                 12, &mut nonce_iv)?;
 
-    Ok(SessionKeys { aead: aead_key, mac: mac_key, iv: nonce_iv })
+    Result.Ok(SessionKeys { aead: aead_key, mac: mac_key, iv: nonce_iv })
 }
 ```
 
@@ -186,7 +196,7 @@ fn derive_suite_of_keys(master: &[Byte]) -> Result<SessionKeys, HkdfError> {
     hkdf_expand_sha256(&prk, b"mac", 32, &mut k2)?;
     hkdf_expand_sha256(&prk, b"iv",  16, &mut k3)?;
 
-    Ok(SessionKeys { enc: k1, mac: k2, iv: k3 })
+    Result.Ok(SessionKeys { enc: k1, mac: k2, iv: k3 })
 }
 ```
 
@@ -271,15 +281,13 @@ Chi phí của HKDF-Expand bị chi phối bởi các lời gọi HMAC trong chu
 
 Kiểm tra nhanh:
 
-```
+```text
 IKM  = 0x0b0b0b0b0b0b0b0b0b0b0b (11 * 0x0b)
 salt = 0x000102030405060708090a0b0c
 info = 0xf0f1f2f3f4f5f6f7f8f9
 L    = 42
 OKM  = 3cb25f25faacd57a90434f64d0362f2a 2d2d0a90cf1a5a4c5db02d56ecc4c5bf 34007208d5b887185865
 ```
-
-Kiểm chứng VCS: `vcs/specs/L1-core/security/hmac_hkdf.vr` (kiểm tra hình thái) cùng các lượt chạy theo RFC 5869 trong `L1-core/security/run/`.
 
 ## Cân nhắc bảo mật {#security-considerations}
 
@@ -303,43 +311,177 @@ Kiểm chứng VCS: `vcs/specs/L1-core/security/hmac_hkdf.vr` (kiểm tra hình 
 
 4. **Truyền PRK làm IKM vào một lần extract thứ hai.** Đó không phải cách HKDF được thiết kế. Thay vào đó, hãy extract một lần, expand nhiều lần.
 
+## `pbkdf2` — KDF dựa trên mật khẩu (RFC 8018 §5.2) {#pbkdf2-password-based-kdf-rfc-8018-5-2}
+
+`core.security.kdf.pbkdf2` (Ring 1.5) hiện thực cơ chế kéo giãn khóa dựa trên vòng lặp
+cho mật khẩu có entropy thấp và khả năng tương tác FIPS 140 / SCRAM
+trên cả ba độ rộng SHA-2 HMAC.
+
+```verum
+mount core.security.kdf.pbkdf2.{
+    MAX_PBKDF2_ITERATIONS, Pbkdf2Error,
+    pbkdf2_hmac_sha256, pbkdf2_hmac_sha384, pbkdf2_hmac_sha512,
+};
+
+public const MAX_PBKDF2_ITERATIONS: UInt32 = 10_000_000_u32;
+
+public type Pbkdf2Error is
+      OutputTooLong
+    | BadIterations
+    | BadOutputLength;
+
+public fn pbkdf2_hmac_sha256(
+    password: &[Byte], salt: &[Byte], iterations: UInt32, out_len: Int,
+) -> Result<List<Byte>, Pbkdf2Error>;
+
+public fn pbkdf2_hmac_sha384(
+    password: &[Byte], salt: &[Byte], iterations: UInt32, out_len: Int,
+) -> Result<List<Byte>, Pbkdf2Error>;
+
+public fn pbkdf2_hmac_sha512(
+    password: &[Byte], salt: &[Byte], iterations: UInt32, out_len: Int,
+) -> Result<List<Byte>, Pbkdf2Error>;
+```
+
+| Ràng buộc | Giá trị | Lỗi khi vi phạm |
+|---|---|---|
+| `out_len` | `1..=1_048_576` (trần 1 MiB) | `Pbkdf2Error.BadOutputLength` |
+| `iterations` | `1..=MAX_PBKDF2_ITERATIONS` (`10_000_000_u32`) | `Pbkdf2Error.BadIterations` |
+
+`pbkdf2_hmac_sha256` sử dụng `PreparedHmacSha256` ở bên trong để các lớp đệm
+HMAC bên trong và bên ngoài của mật khẩu chỉ bị hấp thụ một lần cho mỗi lần dẫn xuất
+thay vì một lần cho mỗi vòng lặp.
+
+```verum
+mount core.security.kdf.pbkdf2.{pbkdf2_hmac_sha256, Pbkdf2Error};
+
+fn derive_fips_key(password: &[Byte], salt: &[Byte]) -> Result<List<Byte>, Pbkdf2Error> {
+    // NIST SP 800-63B khuyến nghị >= 600,000 vòng lặp cho HMAC-SHA-256
+    pbkdf2_hmac_sha256(password, salt, 600_000_u32, 32)
+}
+```
+
+Để lưu trữ mật khẩu định dạng PHC có cưỡng chế ngưỡng số vòng lặp tối thiểu
+(`MIN_PBKDF2_ITERATIONS = 100_000`) và xác minh theo thời gian hằng,
+hãy xem [`core.security.password_hash`](/vi/docs/stdlib/security/auth-primitives#passwordhash-phc-modular-format).
+
+---
+
+## `argon2` — KDF tốn bộ nhớ Argon2id (RFC 9106) {#argon2-argon2id-memory-hard-kdf-rfc-9106}
+
+`core.security.kdf.argon2` (Ring 5) hiện thực Argon2id (phiên bản `0x13`) theo RFC 9106
+bằng Verum thuần túy, dựa trên BLAKE2b (RFC 7693), hàm `H'` độ dài biến thiên,
+phép nén BlaMka `G`/`P` và cơ chế đánh chỉ mục khối lai giữa độc lập dữ liệu và
+phụ thuộc dữ liệu. Mô-đun cung cấp cả hai:
+
+- **`Argon2idHasher`** — băm mật khẩu theo ngưỡng sàn OWASP hiện thực
+  `PasswordHasher` (cũng được xuất lại từ `core.security.password_hash`),
+  tạo và xác minh các chuỗi PHC chuẩn
+  (`$argon2id$v=19$m=<m>,t=<t>,p=<p>$<salt_b64u>$<tag_b64u>`).
+- **`derive_raw`** — dẫn xuất khóa trực tiếp theo RFC 9106 hỗ trợ đầu vào tùy chọn
+  `secret` (pepper) và `associated_data`.
+
+### Hằng số và cấu hình định danh {#constants-and-named-profiles}
+
+| Hằng số / Cấu hình | Giá trị | Ghi chú |
+|---|---|---|
+| `ARGON2_VERSION` | `0x13` (19) | Phiên bản RFC 9106 cố định |
+| `ARGON2_MIN_SALT_BYTES` / `ARGON2_MAX_SALT_BYTES` | `16` / `256` | Salt mặc định khi băm mật khẩu là 16 byte (`derive_raw` chấp nhận `8..=256`) |
+| `ARGON2_MIN_TAG_BYTES` / `ARGON2_MAX_TAG_BYTES` | `16` / `64` | Thẻ mặc định của hasher là 32 byte (`derive_raw` chấp nhận `4..=64`) |
+| `ARGON2_OWASP_MIN_MEMORY_KIB` / `ARGON2_MAX_MEMORY_KIB` | `12_288` (12 MiB) / `4_194_304` (4 GiB) | Được cưỡng chế bởi `validate_params` và `Argon2idHasher` |
+| `ARGON2_OWASP_MIN_TIME` / `ARGON2_MAX_TIME` | `2` / `2_147_483_647` | Được cưỡng chế bởi `validate_params` và `Argon2idHasher` |
+| `ARGON2_MIN_PARALLELISM` / `ARGON2_MAX_PARALLELISM` | `1` / `64` | Được cưỡng chế cùng với `memory_kib >= 8 * parallelism` |
+| `Argon2idProfile.Sensitive` | `m = 19_456` KiB, `t = 2`, `p = 1` | Mặc định OWASP mức nhạy cảm (`Argon2idHasher.owasp_sensitive()`) |
+| `Argon2idProfile.Interactive` | `m = 65_536` KiB, `t = 3`, `p = 4` | Cấu hình đăng nhập tương tác |
+| `Argon2idProfile.Paranoid` | `m = 262_144` KiB, `t = 8`, `p = 1` | Bảo vệ khóa ngoại tuyến độ bảo mật cao |
+| `Argon2idProfile.Custom { memory_kib, iterations, parallelism }` | Do người vận hành cung cấp | Khởi tạo trực tiếp hoặc qua `Argon2idProfile.custom(m, t, p)` |
+
+### Bề mặt API {#api-surface}
+
+```verum
+mount core.security.kdf.argon2.{
+    ARGON2_VERSION,
+    ARGON2_MIN_SALT_BYTES, ARGON2_MAX_SALT_BYTES,
+    ARGON2_MIN_TAG_BYTES, ARGON2_MAX_TAG_BYTES,
+    ARGON2_OWASP_MIN_MEMORY_KIB, ARGON2_MAX_MEMORY_KIB,
+    ARGON2_OWASP_MIN_TIME, ARGON2_MAX_TIME,
+    ARGON2_MIN_PARALLELISM, ARGON2_MAX_PARALLELISM,
+    Argon2idProfile, Argon2idParams, Argon2idHasher,
+    params_from_profile, validate_params, derive_raw,
+};
+mount core.security.password_hash.{PasswordHasher, PasswordHashError};
+
+public type Argon2idParams is {
+    public memory_kib:  Int,
+    public iterations:  Int,
+    public parallelism: Int,
+};
+
+public fn params_from_profile(profile: &Argon2idProfile) -> Argon2idParams;
+public fn validate_params(p: &Argon2idParams) -> Result<(), PasswordHashError>;
+
+public fn derive_raw(
+    password:        &[Byte],
+    salt:            &[Byte],
+    secret:          &[Byte],
+    associated_data: &[Byte],
+    params:          &Argon2idParams,
+    tag_len:         Int,
+) -> Result<List<Byte>, PasswordHashError>;
+```
+
+### Ví dụ nhanh — băm mật khẩu PHC và dẫn xuất khóa thô {#quick-examples-phc-password-hashing-and-raw-key-derivation}
+
+```verum
+mount core.security.kdf.argon2.{
+    Argon2idHasher, Argon2idProfile, Argon2idParams, derive_raw,
+};
+mount core.security.password_hash.{PasswordHasher, PasswordHashError};
+
+fn hash_and_verify_password(password: &[Byte]) -> Result<Bool, PasswordHashError> {
+    // Mặc định OWASP Sensitive: 19 MiB, 2 vòng lặp, 1 làn, salt CSPRNG 16 byte, thẻ 32 byte
+    let hasher = Argon2idHasher.owasp_sensitive();
+    let phc: Text = hasher.hash(password)?;
+    hasher.verify(password, &phc)
+}
+
+fn derive_vault_key(
+    passphrase: &[Byte],
+    salt: &[Byte],
+    pepper: &[Byte],
+) -> Result<List<Byte>, PasswordHashError> {
+    let params = Argon2idParams.new(65_536, 3, 4);
+    derive_raw(passphrase, salt, pepper, b"vault-v1", &params, 32)
+}
+```
+
+`derive_raw` cưỡng chế các cận đặc tả RFC 9106 §3 (`m >= 8 * p`,
+`t >= 1`, `1 <= p <= 64`, `8 <= salt.len() <= 256`, `4 <= tag_len <= 64`)
+để các vector kiểm thử RFC 9106 và các bên gọi KDF tùy chỉnh hoạt động trực tiếp; đối với việc
+lưu trữ mật khẩu người dùng, luôn ưu tiên `Argon2idHasher`, vốn cưỡng chế các
+ngưỡng sàn bộ nhớ và vòng lặp cao hơn của OWASP trên cả `hash` lẫn `verify`.
+
 ## Bố cục tệp {#file-layout}
 
 | Tệp | Vai trò |
 |---|---|
-| `core/security/kdf/hkdf.vr` | HKDF-SHA-{256, 384, 512} |
+| `core/security/kdf/hkdf.vr` | HKDF-SHA-{256, 384, 512} (RFC 5869, Ring 1.5) |
+| `core/security/kdf/pbkdf2.vr` | PBKDF2-HMAC-SHA-{256, 384, 512} (RFC 8018, Ring 1.5) |
+| `core/security/kdf/argon2.vr` | Argon2id + BLAKE2b thuần Verum (RFC 9106, Ring 5) |
 
 ## Các mô-đun liên quan {#related-modules}
 
-- [`core.mac.hmac`](/vi/docs/stdlib/mac) — PRF nền.
-- [`core.hash.crypto`](/vi/docs/stdlib/hash) — các hàm băm dùng để tạo khóa cho HMAC.
+- [`core.mac.hmac`](/vi/docs/stdlib/mac) — PRF nền cho HKDF và PBKDF2.
+- [`core.hash.crypto`](/vi/docs/stdlib/hash) — các hàm băm SHA-2 nền.
+- [`core.security.password_hash`](/vi/docs/stdlib/security/auth-primitives#passwordhash-phc-modular-format) — giao thức `PasswordHasher` và các lớp bọc định dạng mô-đun PHC.
 - [`core.net.tls`](/vi/docs/stdlib/net/tls/) — tiêu thụ HKDF cho lịch trình khóa TLS 1.3.
-
-## `pbkdf2` — KDF dựa trên mật khẩu (RFC 8018 §5.2) {#pbkdf2-password-based-kdf-rfc-8018-5-2}
-
-HKDF là bộ kéo giãn vật liệu khóa đầu vào dành cho các bí mật vốn đã có entropy cao (ví dụ bí mật chung dẫn xuất từ DH). PBKDF2 là bộ kéo giãn dựa trên vòng lặp dành cho **đầu vào có entropy thấp** — mật khẩu.
-
-```verum
-mount core.security.kdf.pbkdf2.{
-    pbkdf2_hmac_sha256, pbkdf2_hmac_sha384, pbkdf2_hmac_sha512,
-};
-
-let derived = pbkdf2_hmac_sha256(
-    password_bytes, salt_bytes,
-    600_000_u32,    // Mức cơ sở NIST SP 800-63B 2024
-    32,             // số byte đầu ra
-)?;
-```
-
-Độ dài đầu ra bị giới hạn tối đa ở 1 MiB. Đầu vào có số vòng lặp bằng 0 bị từ chối. Ba độ rộng PRF khớp với họ HMAC hiện có — hãy chọn độ rộng khớp với độ dài khóa ở tầng sau của bạn.
-
-Đối với **giao thức băm mật khẩu** bậc cao hơn với chuỗi định dạng mô-đun PHC, ngưỡng tối thiểu số vòng lặp và kiểm chứng thời gian hằng — hãy xem [`password_hash`](/vi/docs/stdlib/security/auth-primitives#passwordhash-phc-modular-format).
 
 ## Tài liệu tham khảo {#references}
 
 - [RFC 5869 — HMAC-based Key Derivation Function (HKDF)](https://datatracker.ietf.org/doc/html/rfc5869)
 - [RFC 8018 §5.2 — PBKDF2](https://datatracker.ietf.org/doc/html/rfc8018#section-5.2)
+- [RFC 9106 — Argon2 Memory-Hard Function](https://www.rfc-editor.org/rfc/rfc9106.html)
 - [NIST SP 800-56C Rev.2](https://doi.org/10.6028/NIST.SP.800-56Cr2) — Dẫn xuất vật liệu khóa
-- [NIST SP 800-63B §5.1.1.2](https://pages.nist.gov/800-63-3/sp800-63b.html#memsecretver) — hướng dẫn số vòng lặp trình kiểm chứng mật khẩu (bản sửa đổi 2024 khuyến nghị ≥ 600k cho SHA-256).
+- [NIST SP 800-63B §5.1.1.2](https://pages.nist.gov/800-63-3/sp800-63b.html#memsecretver) — hướng dẫn số vòng lặp trình kiểm chứng mật khẩu
 - Krawczyk, "Cryptographic Extraction and Key Derivation" (2010) — chứng minh bảo mật HKDF.
 - [RFC 8446 §7.1](https://datatracker.ietf.org/doc/html/rfc8446#section-7.1) — `HKDF-Expand-Label` của TLS 1.3.

@@ -2,13 +2,17 @@
 sidebar_position: 5
 title: "cipher — AES + ChaCha20"
 description: "Primitive per cifrario a blocchi (AES) e cifrario a flusso (ChaCha20). Usate internamente dalle costruzioni AEAD; usate raramente in modo diretto."
+status: unverified
+status_detail: "Ring 1.5 (byte-primitive). Implementazioni AES-128/256 e ChaCha20 in puro Verum. Le suite di conformità restano non verificate nell'inventario; i vettori AES FIPS 197 a blocco singolo vengono superati nell'interprete e in AOT, e ChaCha20 viene superato nell'interprete."
 locale: "it"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "14aa14cd22510693"
+canonicalSha256: "c416496b6a282dc9"
 slug: "/it/docs/stdlib/security/cipher"
 ---
 
 # `core.security.cipher` — cifrari simmetrici {#core-security-cipher-symmetric-ciphers}
+
+**Ring 1.5 (`byte-primitive`) — Cifrario a blocchi AES-128/256 e cifrario a flusso ChaCha20 in puro Verum**
 
 ## Due cifrari, entrambi usati tramite AEAD {#two-ciphers-both-used-through-aead}
 
@@ -283,9 +287,8 @@ che impiega esclusivamente operazioni ARX a tempo costante.
 ### Vettori di test — FIPS 197 Appendice C {#test-vectors-fips-197-appendix-c}
 
 I vettori di test round-trip per cifratura/decifratura a blocco singolo AES-128
-(FIPS 197 Appendice C.1) e AES-256 (Appendice C.3) sono verificati in
-`vcs/specs/L1-core/security/aes_block_kat.vr`, insieme alle verifiche della
-superficie AES-GCM in `vcs/specs/L1-core/security/aes_gcm.vr`.
+(FIPS 197 Appendice C.1) e AES-256 (Appendice C.3) corrispondono agli output
+FIPS 197 pubblicati sia nell'esecuzione tramite interprete sia in AOT.
 
 ---
 
@@ -416,7 +419,7 @@ come TLS e QUIC applicano il limite massimo di 2^32 × 64 byte di testo in chiar
 per nonce in modo che il contatore non vada mai in wrap con la stessa coppia
 chiave/nonce). Il nonce rimane fisso per l'intero messaggio.
 
-### Canali laterali {#side-channels-1}
+### Profilo dei canali laterali di ChaCha20 {#chacha20-side-channel-profile}
 
 ChaCha20 è nativamente a tempo costante in software — nessuna ricerca in
 tabella, nessuna diramazione sui segreti. `core/security/cipher/chacha20.vr`
@@ -426,7 +429,7 @@ hardware dedicato.
 
 ### Vettori di test — RFC 8439 §2.3.2 {#test-vectors-rfc-8439-2-3-2}
 
-```
+```text
 key   = 00010203040506070809...1f (32 byte, crescenti)
 nonce = 000000090000004a00000000
 counter = 1
@@ -434,9 +437,6 @@ block =
     10f1e7e4d13b5915500fdd1fa32071c4 c7d1f4c733c068030422aa9ac3d46c4e
     d2826446079faa0914c2d705d98b02a2 b5129cd1de164eb9cbd083e8a2503c4e
 ```
-
-Vedi `vcs/specs/L1-core/security/chacha20_poly1305.vr` per i controlli di
-superficie di ChaCha20 e ChaCha20-Poly1305.
 
 ---
 

@@ -1,26 +1,29 @@
 ---
 sidebar_position: 2
 title: "시간(time)"
-description: "Duration, Instant, SystemTime, Interval — 단조 시간과 벽시계 시간입니다."
+description: "Duration, Instant, SystemTime, RFC 3339, cron, 기간 파싱 및 율리우스일 — 단조 시간과 벽시계 시간입니다."
 status: partial
 locale: "ko"
 canonicalId: "stdlib/time"
-canonicalSha256: "10476b3a9e632421"
+canonicalSha256: "99211e86116beeda"
 slug: "/ko/docs/stdlib/time"
 ---
 
-# `core.time` — 기간, 시점, 타이머 {#core-time-durations-instants-timers}
+# `core.time` — 기간, 시점, 달력 {#core-time-durations-instants-calendars}
 
-단조 시간(`Instant`), 벽시계 시간(`SystemTime`), 기간(`Duration`) 및
-주기(interval) 스트림을 제공합니다.
+단조 시간(`Instant`), 벽시계 시간(`SystemTime`), 부호 있는 나노초
+기간(`Duration`), RFC 3339 타임스탬프, POSIX crontab 스케줄링, 사람이
+읽을 수 있는 기간 파싱 및 율리우스일 변환을 제공합니다. `core.time`은
+**Ring 2 (`data`)**에 위치하며, 반복 타이머(`Interval`과 `AsyncInterval`)는
+`AsyncInterval`이 `Stream`을 구현하므로
+[`core.async.interval`](/ko/docs/stdlib/async#timers)(Ring 3)에 위치합니다.
 
 | 파일 | 내용 |
 |---|---|
-| `duration.vr` | `Duration` — 시간 간격 |
+| `duration.vr` | `Duration` — 부호 있는 나노초 시간 간격 + 접미 `Int` 생성자 |
 | `duration_parse.vr` | 사람이 읽을 수 있는 기간 문자열 파서 (`"1h30m"`, `"500ms"`, ISO 8601 `"PT…"`) |
 | `instant.vr` | `Instant` — 단조 증가 시점 |
-| `system_time.vr` | `SystemTime`, `SystemTimeError` |
-| `interval.vr` | `Interval`, `AsyncInterval` — 틱(tick) 스트림 |
+| `system_time.vr` | `SystemTime`, `SystemTimeError`, Unix 에포크 도우미 (`now_unix_*`, `epoch_seconds`) |
 | `rfc3339.vr` | RFC 3339 타임스탬프 파서 및 프린터 |
 | `cron.vr` | POSIX 5필드 crontab 파서 및 다음 실행 시각 스케줄러 |
 | `julian.vr` | 율리우스일 ↔ Unix / 그레고리력 변환 (Richards 1998) |
@@ -49,11 +52,10 @@ slug: "/ko/docs/stdlib/time"
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — 인터프리터에서 통과하며 사람이 읽을 수 있는 형식 및 ISO 8601 기간 파싱과 구조화된 오류 경로를 포괄합니다. 더 넓은 AOT 동등성 검증이 추적 중입니다. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now`와 `Time.monotonic`은 `core.intrinsics.runtime.time.monotonic_nanos`를 사용합니다. 부호 있는 산술과 레코드 왕복 변환에 대한 집중 대조군이 있으며, 레코드 정렬은 여전히 제한되어 있습니다. 이 시계는 프로세스 상대 시간이므로 뺄셈 대조군은 0보다 큰 값에서 시작해야 합니다. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — `nanos ∈ [0, 1e9)`를 보존하는 자리올림 정규화된 부호 있는 `checked_add`/`checked_sub`, 에포크 이전 타임스탬프는 유효하게 유지하면서 `Int64` 오버플로 시 `Maybe.None`을 반환하는 부호 있는 타임라인 의미론(`from_timestamp(-100)`과 일관됨), 그리고 `from_timestamp_millis`의 내림(floor) 정규화된 음수 입력을 포괄합니다. 레코드 정렬은 알려진 제한 사항으로 남아 있습니다. |
-| `interval.vr` | **stable** | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — 인터프리터 커버리지에 블로킹 `tick()` 통합 및 음수 주기 클램핑이 포함됩니다. 실시간 비동기 폴링에는 별도의 실행기 커버리지가 필요합니다. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — 인터프리터 커버리지에 UTC 및 오프셋 포맷팅, 유클리드 방식의 1970년 이전 일수 분할 및 왕복 파싱이 포함됩니다. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — 인터프리터 커버리지에 `decompose`의 내림(floor) 의미론과 에포크 이전 시점의 분 단위 정렬이 포함됩니다. |
 | `julian.vr` | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — 순수 `Int`/`Float` 달력 변환은 인터프리터에서 통과하며 AOT에서도 거의 모든 사례를 포괄합니다. |
-| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — 집중 인터프리터 대조군이 음수 대기 시간, 실시간 시계 생성자/접근자 왕복, 단조/`Instant` 구간 측정 및 `Interval.tick()` 블로킹, 누락 주기 및 0-주기 동작을 포괄합니다. |
+| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — 집중 인터프리터 대조군이 음수 대기 시간, 실시간 시계 생성자/접근자 왕복, 단조/`Instant` 구간 측정을 포괄합니다. |
 
 인터프리터 커버리지와 네이티브 커버리지는 별개입니다. 모듈별 감사에는
 바이트 슬라이스 및 메서드 디스패치 경로를 포함한 대기 중인 네이티브 점검이
@@ -78,15 +80,19 @@ slug: "/ko/docs/stdlib/time"
 Duration.new(secs: Int, nanos: Int) -> Duration
 ```
 
-| | |
-|---|---|
-| `Duration.from_secs(secs)` |  |
-| `Duration.from_millis(ms)` |  |
-| `Duration.from_micros(us)` |  |
-| `Duration.from_nanos(ns)` |  |
-| `Duration.from_secs_f64(f)` |  |
-| `Duration.ZERO` |  |
-| `Duration.MAX` |  |
+| 생성자 | 짧은 별칭 | 의미 |
+|---|---|---|
+| `Duration.zero()` | — | 0 길이 기간 (`0 ns`) |
+| `Duration.max_value()` | — | 표현 가능한 최대 부호 있는 기간 (`Int.max_value()` ns) |
+| `Duration.from_nanos(n)` | `Duration.nanos(n)` | `n` 나노초 (부호 있음) |
+| `Duration.from_micros(n)` | `Duration.micros(n)` | `n` 마이크로초 (부호 있음) |
+| `Duration.from_millis(n)` | `Duration.millis(n)` | `n` 밀리초 (부호 있음) |
+| `Duration.from_secs(n)` | `Duration.secs(n)` | `n` 초 (부호 있음) |
+| `Duration.from_minutes(n)` | `Duration.mins(n)` | `n` 분 (부호 있음) |
+| `Duration.from_hours(n)` | `Duration.hours(n)` | `n` 시간 (부호 있음) |
+| `Duration.from_days(n)` | — | 24시간 기준 `n`일 (부호 있음) |
+| `Duration.from_weeks(n)` | — | 7일 기준 `n`주 (부호 있음) |
+| `Duration.from_secs_f64(f)` | — | 소수 초를 0 방향으로 잘라내어 나노초로 변환 |
 
 `Duration`은 **부호 있는(signed)** 타입이며, 모든 생성자는 부호를 보존합니다:
 `Duration.from_nanos(-1).as_nanos()`는 0이 아니라 `-1`입니다. 뺄셈 역시
@@ -94,8 +100,10 @@ Duration.new(secs: Int, nanos: Int) -> Duration
 `saturating_sub`를 사용하십시오. 덕분에 `duration_parse.parse(&Text.from("-15m"))`은
 15분 전을 의미할 수 있으며, 이는 Rust보다는 Go, Java, C++의 방식과 일치합니다.
 
-각 생성자에는 `from_` 접두사가 없는 짧은 별칭(`Duration.nanos(n)`,
-`.micros(n)`, `.millis(n)`, `.secs(n)`)이 있으며, 두 표기법은 동일한 함수입니다.
+`Duration.zero()`와 `Duration.max_value()`는 정적 메서드입니다(`Duration.ZERO`나
+`Duration.MAX` 연관 상수는 존재하지 않습니다). 짧은 생성자(`Duration.nanos`,
+`.micros`, `.millis`, `.secs`, `.mins`, `.hours`)는 대응하는 `from_*` 생성자와
+동일한 내부 표현으로 직접 위임합니다.
 
 ### 리터럴 편의 문법 (모든 정수에서 사용 가능) {#literal-sugar-on-any-integer}
 
@@ -176,10 +184,16 @@ print(f"took {elapsed.as_millis()} ms");
 
 ```verum
 SystemTime.now() -> SystemTime
-SystemTime.UNIX_EPOCH                    // 1970-01-01T00:00:00Z
+SystemTime.UNIX_EPOCH() -> SystemTime    // 1970-01-01T00:00:00Z (static function)
+SystemTime.from_timestamp(secs: Int) -> SystemTime
+SystemTime.from_timestamp_millis(ms: Int) -> SystemTime
 
 t.duration_since(&earlier) -> Result<Duration, SystemTimeError>
+t.duration_since_epoch() -> Duration
 t.elapsed() -> Result<Duration, SystemTimeError>
+t.timestamp() -> Int                     // whole Unix seconds
+t.timestamp_millis() -> Int              // Unix milliseconds
+t.timestamp_nanos() -> Int               // Unix nanoseconds
 t.checked_add(duration) -> Maybe<SystemTime>
 t.checked_sub(duration) -> Maybe<SystemTime>
 t + duration        t - duration
@@ -192,12 +206,16 @@ type SystemTimeError is
 err.duration() -> Duration         // the backwards span; zero for `Overflow`
 ```
 
+`core.time.system_time`은 벽시계 Unix 타임스탬프를 위한 자유 편의 함수인
+`now_unix_ns()`, `now_unix_us()`, `now_unix_ms()`, `now_unix_s()`, 그리고
+`epoch_seconds()`(`now_unix_s()`의 별칭)도 내보냅니다.
+
 ### Unix 에포크 도우미 {#unix-epoch-helper}
 
 ```verum
 let now = SystemTime.now();
-let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH)
-    .unwrap_or(Duration.ZERO)
+let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH())
+    .unwrap_or(Duration.zero())
     .as_millis();
 ```
 
@@ -225,57 +243,20 @@ sleep_until(instant).await
 
 ---
 
-## `Interval` — 반복 타이머 {#interval-repeating-timer}
+## 반복 인터벌 (`core.async.interval`) {#repeating-intervals-core-async-interval}
 
-두 가지 타입이 있으며, 잘못된 타입을 고르는 것이 흔한 실수입니다: `Interval`은
-**호출 스레드를 블로킹**하고, `AsyncInterval`은 `Stream`입니다.
-
-```verum
-Interval.new(period: Duration) -> Interval        // first tick after one period
-Interval.immediate(period: Duration) -> Interval  // first tick fires at once
-
-iv.tick() -> Int          // BLOCKS until the next tick; see below
-iv.period() -> Duration
-iv.reset()                // next tick one full period from now
-```
-
-`tick()`은 **경과한 주기 수**를 반환하며, 정상적으로는 `1`입니다. 느린
-호출자가 틱을 놓치면 뒤처진 횟수를 반환받고 스케줄은 그 뒤를 건너뛰어
-앞으로 진행합니다. 따라서 인터벌에 드리프트가 누적되지 않으며, 놓친 틱을
-어떻게 처리할지는 호출자가 직접 결정할 수 있습니다:
+`Interval`(블로킹 `tick() -> Int`)과 `AsyncInterval`(`Item = ()`인 `Stream`)은
+`AsyncInterval`이 `core.async.poll`과 `core.async.stream`에 의존하므로
+`core.time`이 아닌 **`core.async.interval`**(Ring 3)에 위치합니다.
 
 ```verum
-let mut iv = Interval.new(1.secs());
-loop {
-    let missed = iv.tick() - 1;
-    if missed > 0 {
-        print(f"fell behind by {missed} tick(s)");
-    }
-    heartbeat();
-}
+mount core.async.interval.{Interval, AsyncInterval, interval, interval_ms};
 ```
 
-`MissedTickBehavior` 설정 옵션은 따로 존재하지 않습니다. 반환값이 곧
-보고이며, 따라잡기(catching up)가 고정된 정책입니다.
-
-### `AsyncInterval` — 스트림 형태 {#asyncinterval-the-stream-form}
-
-```verum
-interval(period: Duration) -> AsyncInterval
-interval_ms(ms: Int) -> AsyncInterval
-AsyncInterval.new(period) -> AsyncInterval
-aiv.reset()
-```
-
-`Item = ()`인 `Stream`을 구현하므로, 수동으로 틱을 호출하는 대신 스트림
-콤비네이터와 조합해 사용할 수 있습니다:
-
-```verum
-interval(Duration.millis(100))
-    .take(5)
-    .for_each(|_| { print("tick"); })
-    .await;
-```
+전체 API 레퍼런스와 `core.async.interval.Interval`,
+`core.async.interval.AsyncInterval`, `core.async.timer.TimerInterval`,
+`core.async.stream.StreamInterval` 간의 비교 표는
+**[`core.async` → 타이머와 인터벌](/ko/docs/stdlib/async#timers)**을 참고하십시오.
 
 ---
 
@@ -483,7 +464,6 @@ public fn julian_from_mjd(mjd: Float64) -> Float64;
 |---|---|---|
 | `cron.vr` | vixie-cron 확장 구문(`@hourly`/`W`/`L`/`#n`)을 지원하지 않습니다. | 표준 5필드 POSIX crontab 표현식만 파싱됩니다. |
 | `rfc3339.vr` | 빈 소수부, 10자리 이상의 소수부 자르기, 범위 초과 오프셋 경계 검사가 부분적으로만 지원됩니다. | 엄격한 거부가 필요한 경우 경계에서 신뢰할 수 없는 입력을 검증하십시오. |
-| `interval.vr` | `AsyncInterval.poll_next`의 실시간 비동기 폴링에는 활성 비동기 실행기가 필요합니다. | 블로킹 `Interval.tick()`은 인터프리터에서 직접 검증됩니다. |
 
 ## 함께 보기 {#see-also}
 

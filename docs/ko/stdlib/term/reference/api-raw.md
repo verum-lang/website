@@ -4,8 +4,10 @@ title: "API 레퍼런스 — 원시 터미널"
 description: "RawTerminal, EscapeWriter, TermCapabilities, CursorShape, clipboard 레퍼런스입니다."
 locale: "ko"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "78c52bb79142897d"
+canonicalSha256: "de07b8cf3759e521"
 slug: "/ko/docs/stdlib/term/reference/api-raw"
+status: partial
+status_detail: "인터프리터 환경에서 core-tests/term/raw/escape는 부분 커버리지를 갖추고 있으며, backend, capability, clipboard 스위트는 미검증 상태입니다."
 ---
 
 # API 레퍼런스 — 원시 터미널 {#api-reference-raw-terminal}

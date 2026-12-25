@@ -19,14 +19,34 @@ status_defects:
     summary: "IoEngine.poll aracılığıyla eşzamansız G/Ç yoklaması platformlar genelinde kısmi kalmaktadır"
 locale: "tr"
 canonicalId: "stdlib/io"
-canonicalSha256: "a695555ced21b13f"
+canonicalSha256: "6d957c8cb5fc2633"
 slug: "/tr/docs/stdlib/io"
 ---
 
 # `core.io` — Dosyalar, yollar, akışlar, süreçler {#core-io-files-paths-streams-processes}
 
-Dosya G/Ç, yol işleme, standart akışlar, süreçler ve `Read`/`Write`/`Seek`/`BufRead`
-protokol ailesi. Hem eşzamanlı hem de eşzamansız varyantlar sağlanır.
+Dosya G/Ç, yol işleme, standart akışlar, alt süreçler, arabellekli akışlar
+ve `Read`/`Write`/`Seek`/`BufRead` protokol ailesi. `core.io` **Ring 2 (`data`)**
+katmanında yer alır; eşzamansız G/Ç protokolleri (`AsyncRead`, `AsyncWrite`,
+`AsyncBufRead`) ise [`core.async.io_protocols`](/tr/docs/stdlib/async) (Ring 3)
+içinde bulunur.
+
+### Ön yükleme (`core.io.prelude`) {#prelude-core-io-prelude}
+
+```verum
+mount core.io.prelude.*;
+```
+
+`core.io.prelude` şunları yeniden dışa aktarır:
+
+- **Hatalar:** `IoError`, `IoResult`
+- **Eşzamanlı protokoller:** `Read`, `Write`, `BufRead` (`AsyncRead` ve `AsyncWrite`, `core.io.prelude` içinde değil `core.async.io_protocols` içinde yer alır)
+- **Türler:** `File`, `BufReader`, `BufWriter`, `Path`, `PathBuf`
+- **İşlevler:** `print`, `println`, `eprint`, `eprintln`, `read_to_string`, `read_line`, `exists`, `is_file`, `is_dir` ve (Linux, macOS ve Windows üzerinde) `read_dir`
+
+`core.io` şemsiye düzeyinde `core.io.copy`, `core.io.buffer` içindeki akış
+kopyalama yardımcısıdır (dosyadan dosyaya kopyalama için `core.io.fs.copy`
+kullanın) ve `Cursor<T>`, `core.io.buffer` modülünden bağlanır.
 
 ## Alt modül durumu {#submodule-status}
 
@@ -439,7 +459,7 @@ fn process_lines(path: &Path) -> IoResult<Int> {
         let line = line?;
         if line.starts_with("ERROR") { count = count + 1; }
     }
-    Ok(count)
+    Result.Ok(count)
 }
 ```
 
@@ -487,12 +507,12 @@ değiştirilebilir karşılığıdır. Her ikisi de geçerli UTF-8'dir.
 
 ```verum
 Path.new(s: &Text) -> Path
-Path.from_str(s: &str) -> Path                     // ham dize sabiti
+Path.from_str(s: &Text) -> Path
 
 PathBuf.new() -> PathBuf
 PathBuf.with_capacity(capacity: Int) -> PathBuf
 PathBuf.from(s: &Text) -> PathBuf
-PathBuf.from_str(s: &str) -> PathBuf
+PathBuf.from_str(s: &Text) -> PathBuf
 PathBuf.default() -> PathBuf                       // == new()
 ```
 
@@ -520,7 +540,7 @@ p.ends_with(suffix: &Path) -> Bool                 // bileşen bazlı
 p.strip_prefix(prefix: &Path) -> Maybe<Path>
 
 p.exists() -> Bool                                 // fs'e erişir
-p.is_file() -> Bool / is_dir() / is_symlink()
+p.is_file() -> Bool / p.is_dir() -> Bool           // sembolik bağlantılar için fs.is_symlink(&p) kullanın
 ```
 
 ### Mutasyon (PathBuf) {#mutation-pathbuf}
@@ -642,11 +662,11 @@ type FileType is
     | Unknown;
 ```
 
-| | |
+| Yöntem | Dönüş |
 |---|---|
-| `ft.is_file() -> Bool` |  |
-| `ft.is_dir() -> Bool` |  |
-| `ft.is_symlink() -> Bool` |  |
+| `ft.is_file()` | `Bool` |
+| `ft.is_dir()` | `Bool` |
+| `ft.is_symlink()` | `Bool` |
 
 
 > **Not:** 4 varyantlı `FileType`, POSIX'in 8 türünü daraltır (blok / karakter
@@ -747,11 +767,15 @@ run(program: Text, args: List<Text>) -> Result<Output, Text>
 
 ---
 
-## G/Ç motoru (eşzamansız çoklayıcı) {#i-o-engine-async-multiplexer}
+## G/Ç motoru (`core.io.engine`) {#i-o-engine-core-io-engine}
 
 `kqueue` (macOS/BSD), `epoll` (Linux) veya IOCP (Windows) aracılığıyla
-platforma özgü eşzamansız G/Ç. `core.net.*` ve engelleyici olmayan G/Ç
-yönlendirme yolu tarafından dahili olarak kullanılır.
+platforma özgü eşzamansız G/Ç çoklama; düşük düzeyli soket yapılandırması
+(`Socket`) ve motor destekli eşzamansız soket işlemleri (`AsyncSocket`) ile
+eşleştirilmiştir. `core.net.*` ve engelleyici olmayan G/Ç yönlendirme yolu
+tarafından dahili olarak kullanılır.
+
+### `IoEngine` ve `IoEvent` {#ioengine-and-ioevent}
 
 ```verum
 type IoEngine is { handle: Int };
@@ -762,21 +786,45 @@ const IO_ENGINE_MAX_CAPACITY: Int = 65536;
 const IO_ENGINE_MAX_POLL_EVENTS: Int = 4096;
 
 IoEngine.new() -> IoEngine
-IoEngine.with_capacity(capacity: Int) -> IoEngine
+IoEngine.with_capacity(capacity: Int) -> IoEngine   // [default, MAX_CAPACITY] aralığına sabitlenir
 
-IoEvent.Read() -> IoEvent           // flags = 1
-IoEvent.Write() -> IoEvent          // flags = 2
-IoEvent.ReadWrite() -> IoEvent      // flags = 3 = Read | Write
+IoEvent.Read() -> IoEvent           // flags = 1 (EPOLLIN / EVFILT_READ)
+IoEvent.Write() -> IoEvent          // flags = 2 (EPOLLOUT / EVFILT_WRITE)
+IoEvent.ReadWrite() -> IoEvent      // flags = 3 (Read | Write)
 
 e.register(fd: Int, event: IoEvent) -> Int
 e.deregister(fd: Int) -> Int
 e.modify(fd: Int, event: IoEvent) -> Int
-e.poll(max: Int, timeout_ns: Int) -> Int
-e.is_ready(fd: Int, event: IoEvent) -> Bool
-e.take_ready(fd: Int, event: IoEvent) -> Bool
+e.poll(max: Int, timeout_ns: Int) -> Int            // timeout_ns: -1 engelle, 0 engellemesiz
+e.is_ready(fd: Int, event: IoEvent) -> Bool         // tüketmeyen hazırlık yoklaması
+e.take_ready(fd: Int, event: IoEvent) -> Bool       // tüketen hazırlık yoklaması
 e.destroy()
 e.is_valid() -> Bool
 ```
+
+### `Socket` — soket seçenek yardımcıları {#socket-socket-option-helpers}
+
+Bir dosya tanımlayıcısı üzerindeki ham soket seçenek yerleşik işlevlerini sarmalayan birim ad alanı (unit-namespace) statik yöntemleri:
+
+| Yöntem | İmza | Davranış |
+|---|---|---|
+| `Socket.set_nonblocking` | `fn set_nonblocking(fd: Int) -> Int` | `fd` üzerinde engellemesiz kipi etkinleştirir. |
+| `Socket.set_blocking` | `fn set_blocking(fd: Int) -> Int` | `fd` üzerinde engellemeli kipi geri yükler. |
+| `Socket.set_reuseaddr` | `fn set_reuseaddr(fd: Int) -> Int` | `SO_REUSEADDR` seçeneğini etkinleştirir. |
+| `Socket.set_nodelay` | `fn set_nodelay(fd: Int) -> Int` | `TCP_NODELAY` seçeneğini etkinleştirir (Nagle algoritmasını devre dışı bırakır). |
+| `Socket.set_keepalive` | `fn set_keepalive(fd: Int) -> Int` | `SO_KEEPALIVE` seçeneğini etkinleştirir. |
+| `Socket.get_error` | `fn get_error(fd: Int) -> Int` | Bekleyen soket hatasını (`SO_ERROR`) okur. |
+
+### `AsyncSocket` — motor destekli soket işlemleri {#asyncsocket-engine-backed-socket-operations}
+
+Nanosaniye zaman aşımlarıyla hazırlık güdümlü kabul (accept), okuma ve yazma işlemlerini gerçekleştirmek için paylaşılan bir `IoEngine` tutamacını sarmalar (`-1` süresiz engeller, `0` engellemesizdir; geçersiz tutamaçlar, tanımlayıcılar, arabellekler veya negatif zaman aşımları `-1` döndürürken sıfır uzunluklu bir okuma veya yazma `0` döndürür):
+
+| Yöntem | İmza | Davranış |
+|---|---|---|
+| `AsyncSocket.new` | `fn new(engine: IoEngine) -> AsyncSocket` | Soket işlemlerini `engine` motoruna bağlar. |
+| `accept` | `fn accept(&self, listen_fd: Int, timeout_ns: Int) -> Int` | `listen_fd` üzerinde gelen bir bağlantıyı bekler; kabul edilen fd'yi veya `-1` döndürür. |
+| `read` | `fn read(&self, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int` | Okunabilirliği bekler ve ham arabellek adresi `buf` içine en fazla `len` bayt okur. |
+| `write` | `fn write(&self, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int` | Yazılabilirliği bekler ve ham arabellek adresi `buf` üzerinden en fazla `len` bayt yazar. |
 
 ---
 

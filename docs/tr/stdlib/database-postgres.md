@@ -2,13 +2,16 @@
 title: "core.database.postgres — saf Verum PostgreSQL sürücüsü"
 description: "PostgreSQL v3 iletim protokolünün saf Verum gerçekleştirimi — libpq yok, FFI ara katmanı yok. Afin işlemler, sorgu iptali, LISTEN/NOTIFY, COPY akışı, SCRAM-SHA-256 kimlik doğrulaması, hazırlıklı deyim önbellekli genişletilmiş protokol."
 status: partial
+status_detail: "Halka 5 (domain). SCRAM-SHA-256, core-tests/database/postgres/auth/scram içinde gerileme kapsamına sahiptir; iletim, havuz, çoğaltma ve geçiş paketleri envanterde doğrulanmamış (unverified) kalırken düz metin yorumlayıcı sorgu/kimlik doğrulama akışları ayrı olarak doğrulanmıştır."
 locale: "tr"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "af167eee0b6ad1c3"
+canonicalSha256: "c127e068e7340115"
 slug: "/tr/docs/stdlib/database-postgres"
 ---
 
 # `core.database.postgres` — saf Verum PostgreSQL sürücüsü {#core-database-postgres-pure-verum-postgresql-driver}
+
+**Halka 5 (`domain`) — Saf Verum PostgreSQL v3 iletim protokolü sürücüsü**
 
 `core.database.postgres` — kod adı **spindle (postgres arka ucu)** —
 PostgreSQL’in v3 iletim protokolünün saf Verum gerçekleştirimidir.
@@ -355,8 +358,9 @@ sıfırlama ötesinde tutmak için dilim canlıyken `slice.to_owned(&arena)`
 
 ## İkili tür kodekleri {#binary-type-codecs}
 
-`core.database.postgres.codec`, her PostgreSQL yerleşik skalerinin yanı sıra
-diziler ve bileşik türler için iletim düzeyinde ikili kodeği taşır. Kodek,
+`core.database.postgres.wire.codec`, PostgreSQL yerleşik skalerleri,
+dizileri, aralıkları ve bileşik türleri için iletim düzeyinde ikili
+kodeği taşır. Kodek,
 parametre bağlama (Verum değeri → PG baytları) ile satır kod çözmenin
 (PG baytları → Verum değeri) tür başına bağımsız olarak evrilebilmesi için
 kodlama ve kod çözme yollarını ayırır.
@@ -481,42 +485,53 @@ açıklamanın tek sütunlu bir görünümünü alır. Sıfırın altında veya 
 sütunun ötesinde bir indis `TYPED_ROW_DECODE` koduyla `DbError.Adapter`
 döndürür.
 
-## Türlü satır önyüzü — `core.database.postgres.row.Row` {#typed-row-façade-core-database-postgres-row-row}
+## Türlü satır önyüzü — `PgRow` (`core.database.postgres.Row` olarak yeniden dışa aktarılır) {#typed-row-façade-pgrow-re-exported-as-core-database-postgres-row}
 
-`Row`, `PgConnection.simple_query` / `execute_prepared_typed` tarafından
+`PgRow` (`core.database.postgres.row` içinde tanımlanır ve şemsiye
+modülden `core.database.postgres.Row` olarak yeniden dışa aktarılır),
+`PgConnection.simple_query` ve `execute_prepared_typed` tarafından
 döndürülen iletim düzeyindeki `(RowDescription, List<WireValue>)` çifti
-üzerinden sütun adıyla anahtarlanmış bir görünümdür. Sekiz türlü alıcı
-(getter), her yolda OID başına korumalar, NULL disiplini ve TEXT + BINARY
-iletim biçimi kapsamıyla kayıtlı postgres skaler / dizi ailelerini kapsar.
+üzerinden sütun adıyla anahtarlanmış bir görünümdür. On bir türlü alıcı
+(getter), her yolda OID başına korumalar, katı NULL disiplini ve TEXT +
+BINARY iletim biçimi kapsamıyla kayıtlı PostgreSQL skaler ve metin dizisi
+ailelerini kapsar.
 
 ```verum
-mount core.database.postgres.row.PgRow;
+mount core.database.postgres.{Row};
+// Equivalent defining path: mount core.database.postgres.row.PgRow;
 
 let guard = pool.acquire().await?;
 let row_result = guard.query_one(
-    &"SELECT id, name, active, created_at FROM users WHERE id = $1".into(),
+    &"SELECT id, name, active, verified, payload, created_at FROM users WHERE id = $1",
     [Maybe.Some(TvInt4(42))],
 ).await;
 guard.release().await;
-let row: PgRow = row_result?;
+let row: Row = row_result?;
 
-let id:         Int          = row.get_int("id")?;
-let name:       Text         = row.get_text("name")?;
-let active:     Bool         = row.get_bool("active")?;
-let nickname:   Maybe<Text>  = row.get_text_opt("nickname")?;  // null atanabilir sütun
-let created_at: Rfc3339Time  = row.get_timestamp("created_at")?;
+let id:         Int               = row.get_int("id")?;
+let name:       Text              = row.get_text("name")?;
+let active:     Bool              = row.get_bool("active")?;
+let verified:   Maybe<Bool>       = row.get_bool_opt("verified")?;    // nullable BOOL
+let nickname:   Maybe<Text>       = row.get_text_opt("nickname")?;    // nullable TEXT
+let payload:    Maybe<List<Byte>> = row.get_bytes_opt("payload")?;    // nullable BYTEA
+let created_at: Rfc3339Time       = row.get_timestamp("created_at")?;
 ```
 
-Alıcı kapsamı:
+On bir türlü alıcının tamamı:
 
-| Metot | OID ailesi | İletim biçimleri | NULL işleme |
-|---|---|---|---|
-| `get_text` / `get_text_opt` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY birleşir) | `_opt`, `Result.Ok(Maybe.None)` döndürür |
-| `get_bool` | `BOOL` | `t`/`f` (TEXT) veya `0x00`/`0x01` (BINARY) | hata |
-| `get_int` / `get_int_opt` | `INT2`, `INT4`, `INT8` | parse_int (TEXT) veya işaret uzatmalı big-endian (BINARY) | `_opt`, `Result.Ok(Maybe.None)` döndürür |
-| `get_bytes` | `BYTEA` | `bytea_output=hex` uyarınca `\x<hex>` (TEXT) veya ham (BINARY) | hata |
-| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`, `TIMESTAMPTZ` | postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt`, `Result.Ok(Maybe.None)` döndürür |
-| `get_text_array` | `_text` (1009), `_varchar` (1015), `_bpchar` (1014) | `{a,b,"c"}` hazır değeri (TEXT) veya tek boyutlu bir dizi (BINARY). Boş bir ikili dizi sıfır boyuta sahip olabilir. | SQL NULL öğeleri `""` verir. Tırnak içindeki `"NULL"` öğesi metnini korur. |
+| Metot | Dönüş türü | OID ailesi | İletim biçimleri | NULL işleme |
+|---|---|---|---|---|
+| `get_text` | `Result<Text, DbError>` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY birleşir) | `DbError.DecodeFailed` |
+| `get_text_opt` | `Result<Maybe<Text>, DbError>` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY birleşir) | `Result.Ok(Maybe.None)` |
+| `get_bool` | `Result<Bool, DbError>` | `BOOL` | `t`/`f` (TEXT) veya `0x00`/`0x01` (BINARY) | `DbError.DecodeFailed` |
+| `get_bool_opt` | `Result<Maybe<Bool>, DbError>` | `BOOL` | `t`/`f` (TEXT) veya `0x00`/`0x01` (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_int` | `Result<Int, DbError>` | `INT2`, `INT4`, `INT8` | Ondalık metin (TEXT) veya işaret uzatmalı big-endian (BINARY) | `DbError.DecodeFailed` |
+| `get_int_opt` | `Result<Maybe<Int>, DbError>` | `INT2`, `INT4`, `INT8` | Ondalık metin (TEXT) veya işaret uzatmalı big-endian (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_bytes` | `Result<List<Byte>, DbError>` | `BYTEA` | `bytea_output=hex` uyarınca `\x<hex>` (TEXT) veya ham baytlar (BINARY) | `DbError.DecodeFailed` |
+| `get_bytes_opt` | `Result<Maybe<List<Byte>>, DbError>` | `BYTEA` | `bytea_output=hex` uyarınca `\x<hex>` (TEXT) veya ham baytlar (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_timestamp` | `Result<Rfc3339Time, DbError>` | `TIMESTAMP`, `TIMESTAMPTZ` | Normalleştirilmiş PostgreSQL metni veya PG başlangıcından (epoch) bu yana int64 µs (BINARY) | `DbError.DecodeFailed` |
+| `get_timestamp_opt` | `Result<Maybe<Rfc3339Time>, DbError>` | `TIMESTAMP`, `TIMESTAMPTZ` | Normalleştirilmiş PostgreSQL metni veya PG başlangıcından (epoch) bu yana int64 µs (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_text_array` | `Result<List<Text>, DbError>` | `_text` (1009), `_varchar` (1015), `_bpchar` (1014) | `{a,b,"c"}` hazır değeri (TEXT) veya 1B ikili dizi (boş dizi 0 boyuta sahip olabilir) | Sütun NULL olduğunda `DbError.DecodeFailed`; NULL öğeler `""` olur, tırnak içindeki `"NULL"` ise metnini korur |
 
 Artı içebakış (introspection): `column_count()`,
 `column_index(name) -> Maybe<Int>`, `is_null(name) -> Bool`, bağdaştırıcı

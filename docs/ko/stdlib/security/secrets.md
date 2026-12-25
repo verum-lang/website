@@ -2,13 +2,17 @@
 sidebar_position: 11
 title: "secrets — Vault / 클라우드 비밀 저장소"
 description: "AWS Secrets Manager, GCP Secret Manager 및 HashiCorp Vault 백엔드를 지원하는 통합 SecretStore 프로토콜입니다."
+status: unverified
+status_detail: "Ring 5.5(통합 클라이언트); 공유 AwsCredentials는 core.security.aws_credentials(Ring 5)에 위치합니다. core-tests/security/secrets/core_protocol은 인벤토리에서 미검증 상태이며, Vault/AWS/GCP 클라이언트는 실제 또는 로컬 엔드포인트로의 비동기 네트워크 접근이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "b16d3e203aabd78f"
+canonicalSha256: "d502a8f5a696bcd1"
 slug: "/ko/docs/stdlib/security/secrets"
 ---
 
 # `core.security.secrets` — 비밀 저장소 {#core-security-secrets-secret-stores}
+
+**Ring 5.5 (`integration-client`) — 순수 Verum Vault, AWS 및 GCP 클라이언트를 갖춘 통합 `SecretStore` 프로토콜**
 
 :::note{title="순수 Verum HTTPS 전송 및 구성"}
 
@@ -318,7 +322,8 @@ async fn load_prod_credentials() -> Result<Secret, SecretError> {
 - **IMDSv2**는 EC2에서 필수입니다 — v1은 지원 중단되었으며 세션 토큰이 없습니다. `InstanceMetadata` 공급자는 v2를 사용합니다.
 - **IRSA**는 EKS 파드가 투영된 SA 토큰을 통해 IAM 역할을 수임하는 권장 방식입니다.
 - `Chain([Environment, InstanceMetadata])`는 흔한 패턴입니다 — 로컬에서는 환경 변수를, 프로덕션에서는 인스턴스 역할을 동일한 코드로 사용합니다.
-- `assume_role`을 통한 크로스 계정 접근은 향후 개선 사항입니다. 현재는 이미 대상 계정에 속한 자격 증명으로 클라이언트를 구성하십시오.
+- `AwsCredentials`는 `core.security.aws_credentials`(Ring 5, S3 SigV4 서명과 공유)에 정의되어 있으며 `core.security.secrets.aws`와 `core.security.secrets`에서 재내보내기됩니다.
+- 크로스 계정 역할 수임(`AssumeRole`)은 포함되어 있지 않습니다. 이미 대상 계정에 범위가 지정된 자격 증명으로 클라이언트를 구성하십시오.
 
 ---
 
@@ -462,7 +467,7 @@ Vault에 저장된 비밀 정보의 보안 수준은 이를 읽을 수 있는 �
 
 ### 개발 / 테스트 백엔드 {#dev-test-backends}
 
-테스트용 로컬 `InMemorySecretStore` 모의 구현은 향후 개선 사항입니다. 현재 테스트는 로컬 Vault 개발 서버(`vault server -dev`)를 대상으로 실행하거나 `SecretStore`를 구현하는 모의 객체를 주입하여 수행합니다.
+`core.security.secrets`에는 내장 인메모리 모의 저장소가 제공되지 않습니다. 로컬 테스트를 위해서는 클라이언트가 로컬 Vault 개발 서버(`vault server -dev`)를 가리키도록 하거나, `AWS_ENDPOINT_URL_SECRETSMANAGER` / `GCP_SECRET_MANAGER_ENDPOINT`를 구성하거나, `SecretStore`를 구현하는 테스트용 타입을 직접 제공하십시오.
 
 ---
 

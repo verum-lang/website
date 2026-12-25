@@ -4,8 +4,10 @@ title: Lệnh bất đồng bộ & đăng ký
 description: Tác dụng phụ theo cách của Verum — vật thể hóa, hủy được, bất đồng bộ.
 locale: "vi"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "e716fdcfc31123f9"
+canonicalSha256: "2149403bc1108a65"
 slug: "/vi/docs/stdlib/term/guides/async-commands"
+status: unverified
+status_detail: "Hướng dẫn sử dụng Command và Subscription trong core.term.app; các bộ kiểm thử tuân thủ Layer 6 vẫn chưa được xác minh trong INVENTORY.md."
 ---
 
 # Lệnh bất đồng bộ & đăng ký {#async-commands-subscriptions}

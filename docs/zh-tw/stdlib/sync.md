@@ -13,7 +13,7 @@ status_defects:
     summary: "原生編譯可能會拒絕透過泛型初始化函式的呼叫。轉送已儲存記錄參考的包裝器，在呼叫端讀取欄位時可能會失敗。"
 locale: "zh-tw"
 canonicalId: "stdlib/sync"
-canonicalSha256: "b7791d19f15a9bd1"
+canonicalSha256: "a9750d3da3f9521e"
 slug: "/zh-tw/docs/stdlib/sync"
 ---
 
@@ -21,17 +21,26 @@ slug: "/zh-tw/docs/stdlib/sync"
 
 原子操作、鎖定型別、條件變數、屏障，以及 `Send`/`Sync` 標記協定。
 
-| 檔案 | 內容 |
-|---|---|
-| `atomic.vr` | `AtomicInt`、`AtomicU8`..`AtomicU64`、`AtomicBool`、`AtomicPtr<T>`、`MemoryOrdering`（Relaxed/Acquire/Release/AcqRel/SeqCst）、`AtomicOrdering` 別名、`fence(order)`、`SpinLock`、`FutexLock` |
-| `mutex.vr` | `Mutex<T>`、`MutexGuard<T>`、`LockResult<T>`、`TryLockResult<T>`、`PoisonError<T>`、`TryLockError<T>` |
-| `rwlock.vr` | `RwLock<T>`、`RwLockReadGuard<T>`、`RwLockWriteGuard<T>` |
-| `once.vr` | `Once`、`OnceState`（New/InProgress/Done/Poisoned）、`OnceLock<T>` |
-| `semaphore.vr` | `Semaphore`、`SemaphoreGuard` |
-| `condvar.vr` | `Condvar`、`WaitTimeoutResult`、`CondvarNotifyGuard`、`producer_consumer_pair<T>` |
-| `barrier.vr` | `Barrier`、`BarrierWaitResult`、`Phaser`、`CountDownLatch` |
-| `waitgroup.vr` | `WaitGroup` |
-| `mod.vr` | 頂層重新匯出 + `Send`/`Sync` 標記協定實作 + `prelude` |
+### Ring 分層與掛載路徑 {#ring-layering-and-mount-paths}
+
+`core.sync` 橫跨兩個標準程式庫層級，因為原子原語位於硬體／系統呼叫邊界，而鎖定容器則位於資料層：
+
+| 層級 | 模組 | Ring | 是否由 `core.sync` 重新匯出？ |
+|---|---|---|---|
+| **原子操作與低階鎖** | `core.sync.atomic` | **Ring 1（`platform`，內聚）** | `AtomicInt`、`AtomicU8`..`AtomicU64`、`AtomicBool`、`AtomicPtr`、`MemoryOrdering`、`AtomicOrdering`、`fence` 皆已重新匯出；`SpinLock` 與 `FutexLock` 請從 `core.sync.atomic` 明確掛載。 |
+| **高階原語** | `core.sync`（`mutex`、`rwlock`、`once`、`semaphore`、`condvar`、`barrier`、`waitgroup`） | **Ring 2（`data`）** | 核心型別由 `core.sync` 重新匯出；`OnceLock` 請從 `core.sync.once` 明確掛載，而 `LockResult`、`TryLockResult`、`PoisonError`、`TryLockError` 則從 `core.sync.mutex` 掛載。 |
+
+| 檔案 | Ring | 內容 |
+|---|---|---|
+| `atomic.vr` | Ring 1 | `AtomicInt`、`AtomicU8`..`AtomicU64`、`AtomicBool`、`AtomicPtr<T>`、`MemoryOrdering`（`Relaxed`/`Acquire`/`Release`/`AcqRel`/`SeqCst`）、`AtomicOrdering` 別名、`fence(order)`、`SpinLock`、`FutexLock` |
+| `mutex.vr` | Ring 2 | `Mutex<T>`、`MutexGuard<T>`、`LockResult<T>`、`TryLockResult<T>`、`PoisonError<T>`、`TryLockError<T>` |
+| `rwlock.vr` | Ring 2 | `RwLock<T>`、`RwLockReadGuard<T>`、`RwLockWriteGuard<T>` |
+| `once.vr` | Ring 2 | `Once`、`OnceState`（`New`/`InProgress`/`Done`/`Poisoned`）、`OnceLock<T>` |
+| `semaphore.vr` | Ring 2 | `Semaphore`、`SemaphoreGuard` |
+| `condvar.vr` | Ring 2 | `Condvar`、`WaitTimeoutResult`、`CondvarNotifyGuard`、`producer_consumer_pair<T>` |
+| `barrier.vr` | Ring 2 | `Barrier`、`BarrierWaitResult`、`Phaser`、`CountDownLatch` |
+| `waitgroup.vr` | Ring 2 | `WaitGroup` |
+| `mod.vr` | Ring 2 | 頂層重新匯出 + `Send`/`Sync` 標記協定實作 + `prelude` |
 
 本模組中的所有鎖皆由 **futex 支援**：發生競爭時會暫停（park）執行緒（或在非同步執行階段上暫停任務），而非忙碌自旋（busy-spinning）。
 
@@ -41,7 +50,7 @@ slug: "/zh-tw/docs/stdlib/sync"
 
 | 模組 | 狀態 | 一致性測試套件 |
 |---|---|---|
-| `atomic.vr`    | **stable** | [core-tests/sync/atomic](https://github.com/verum-lang/verum/tree/main/core-tests/sync/atomic) — `MemoryOrdering` 變體互斥性、`name()` 規範權杖單射性及 `Eq` 定律；單執行緒 `AtomicInt`/`AtomicBool` 的 load/store/fetch_add 來回測試。實際的原子競爭測試涵蓋於 `vcs/specs/L2-standard/sync/atomic/`。 |
+| `atomic.vr`    | **stable** | [core-tests/sync/atomic](https://github.com/verum-lang/verum/tree/main/core-tests/sync/atomic) — `MemoryOrdering` 變體互斥性、`name()` 規範權杖單射性及 `Eq` 定律；單執行緒 `AtomicInt`/`AtomicBool` 的 load/store/fetch_add 來回測試。實際的原子競爭測試涵蓋於語言層級的一致性測試套件。 |
 | `mutex.vr` | **partial** | [core-tests/sync/mutex](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex) — 建構與毒化狀態檢查並未涵蓋守衛生命週期。請參閱下方的後端限制。 |
 | `rwlock.vr` | **partial** | [core-tests/sync/rwlock](https://github.com/verum-lang/verum/tree/main/core-tests/sync/rwlock) — 原始碼定義了寫入者優先、毒化復原與獨立等待佇列；並行守衛交接仍需端對端執行階段驗證。 |
 | `semaphore.vr` | **stable** | [core-tests/sync/semaphore](https://github.com/verum-lang/verum/tree/main/core-tests/sync/semaphore) — 循序 `try_acquire`/`release`/`try_acquire_many`/`release_many` 循環、`add_permits` 容量與可用數更新、`forget_permit`，以及 `binary()` 與 `new(1)` 的等價性。實際競爭測試位於 L2 規格。 |
@@ -79,12 +88,12 @@ a.load(order) -> V
 a.store(value, order)
 a.swap(value, order) -> V
 a.compare_exchange(current, new, success_order, failure_order) -> Result<V, V>
+a.compare_exchange_weak(current, new, success_order, failure_order) -> Result<V, V>
 a.fetch_add(delta, order) -> V
 a.fetch_sub(delta, order) -> V
-a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // 位元運算
-a.fetch_max(value, order) / fetch_min                   // 單調極值
+a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // 位元運算（fetch_xor 適用於 AtomicU8）
+a.fetch_max(value, order) / fetch_min                   // 單調極值（AtomicInt）
 a.get_mut() -> &mut V                                   // 獨占存取
-a.into_inner() -> V                                     // 消耗所有權
 ```
 
 在 `AtomicU16` 上，`swap`、`fetch_add`、`fetch_sub`、`fetch_and` 與 `fetch_or` 會回傳先前的 16 位元值。加法與減法會以模 65,536 進行迴繞（wrap）。成功的 `compare_exchange` 會在 `Ok` 中回傳先前的值；失敗的比較會在 `Err` 中回傳觀察到的值，並使計數器保持不變。每次操作都會存取所定址的計數器。
@@ -94,10 +103,15 @@ a.into_inner() -> V                                     // 消耗所有權
 ### 記憶體屏障 {#memory-fence}
 
 ```verum
-fence(order)              // 獨立屏障（在 x86_64 上為 mfence/lfence/sfence；
-                          // 在 aarch64 上為 dmb 變體）
-compiler_fence(order)     // 僅防止編譯器重排序
+mount core.sync.fence;
+mount core.intrinsics.{compiler_fence, MemoryOrder};
+
+fence(MemoryOrdering.SeqCst);          // 獨立硬體屏障（在 x86_64 上為 mfence/lfence/sfence；
+                                       // 在 aarch64 上為 dmb 變體）
+compiler_fence(MemoryOrder.SeqCst);    // 僅防止編譯器重排序（從 core.intrinsics 掛載）
 ```
+
+`core.sync` 會從 `core.sync.atomic` 重新匯出 `fence(order: MemoryOrdering)`，而 `compiler_fence(order: MemoryOrder)` 則不會由 `core.sync` 重新匯出，必須明確從 `core.intrinsics`（或 `core.intrinsics.atomic`）掛載。
 
 ### 記憶體序指南 {#ordering-guide}
 
@@ -154,7 +168,7 @@ m.into_inner() -> LockResult<T>          // 消耗所有權
 
 ### 毒化在 Verum 中屬於建議性質 {#poisoning-is-advisory-in-verum}
 
-與 Rust 不同，Verum **不會**在守衛卸除期間發生 panic 時自動毒化（auto-poison）— 語言本身尚未公開「目前正在展開（unwinding）」的述詞。在持有守衛期間偵測到不一致狀態的呼叫端，**必須**在引發錯誤前明確呼叫 `mutex.poison()`。此規範記錄於 `core/sync/mutex.vr:91-104`，並固定於[迴歸測試套件](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex/regression_test.vr)中。
+與 Rust 不同，Verum **不會**在守衛卸除期間發生 panic 時自動毒化（auto-poison）— 語言本身尚未公開「目前正在展開（unwinding）」的述詞。在持有守衛期間偵測到不一致狀態的呼叫端，**必須**在引發錯誤前明確呼叫 `mutex.poison()`。請參閱 `core/sync/mutex.vr` 與[迴歸測試套件](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex/regression_test.vr)。
 
 ---
 
@@ -233,7 +247,7 @@ sem.forget_permit()                      // 永久縮減容量
 
 ### 遺漏喚醒的記憶體序原理 {#missed-wakeup-ordering-rationale}
 
-`acquire()` / `acquire_many()` 在 `waiters.fetch_add` 上使用 `Release` 記憶體序，使等待者註冊與 `release()` / `release_many()` / `add_permits()` 中的 `Acquire` 載入形成同步（synchronises-with）。若使用 `Relaxed`，並行的釋放者可能會在等待者的遞增變為可見之前就讀到 `waiters == 0`，進而跳過 `futex_wake`。請參閱 `core/sync/semaphore.vr:78-87`。
+`acquire()` / `acquire_many()` 在 `waiters.fetch_add` 上使用 `Release` 記憶體序，使等待者註冊與 `release()` / `release_many()` / `add_permits()` 中的 `Acquire` 載入形成同步（synchronises-with）。若使用 `Relaxed`，並行的釋放者可能會在等待者的遞增變為可見之前就讀到 `waiters == 0`，進而跳過 `futex_wake`。請參閱 `core/sync/semaphore.vr`。
 
 ---
 
@@ -252,7 +266,7 @@ cv.waiter_count() -> Int
 
 等待者在持有互斥鎖時會擷取一個 32 位元序號快照，接著釋放守衛，並在序號仍相符時進入暫停（park）。每次通知在喚醒等待者之前都會遞增該序號。這也涵蓋了生產者在通知前先釋放述詞互斥鎖的情況。`wait_while` 會在每次喚醒後於重新取得互斥鎖的狀態下檢查述詞。
 
-`wait_timeout` 會回傳重新取得的守衛與一個逾時旗標。非正數的持續時間會請求立即重新取得。已毒化的互斥鎖會回傳攜帶守衛與逾時旗標的 `PoisonError`。
+`wait_timeout` 會回傳 `LockResult<(MutexGuard<T>, Bool)>`：重新取得的守衛直接與布林逾時旗標配對（逾時為 `true`，收到通知或虛假喚醒為 `false`）。非正數的持續時間會請求立即重新取得。已毒化的互斥鎖會回傳同時攜帶守衛與逾時旗標的 `PoisonError<(MutexGuard<T>, Bool)>`。
 
 直譯器會在單一佇列鎖下比較序號並註冊等待者。喚醒空位址會回傳零。廣播僅會觸及註冊在該位址上的執行緒。呼叫 `Mutex.lock` 或 `Condvar.notify_one` 的 `ThreadBuilder.spawn` 回呼可能會遭到拒絕，因為編譯器缺乏該匯入方法的同步屬性證據。原生阻塞亦取決於守衛清理與目標平台的 futex 實作。原生 futex 發射器會產生 Darwin 操作而不依目標作業系統進行選擇。[直譯器暫停實作](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [原生 futex 實作](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
@@ -302,7 +316,7 @@ phaser.is_terminated() -> Bool
 phaser.terminate()
 ```
 
-**緊縮狀態編碼**（見 `core/sync/barrier.vr:262-298`）：
+**緊縮狀態編碼**（見 `core/sync/barrier.vr`）：
 
 ```
 位元 0-15：  parties (≤ 0xFFFF)
@@ -354,7 +368,9 @@ wg.try_wait() -> Bool                     // 非阻塞
 
 ## `Send` 與 `Sync` {#send-and-sync}
 
-從 `core.base.protocols` 匯入的標記協定。針對基本型別、`Heap<T>`、`Shared<T>`、`List<T>`、`Map<K,V>`、`Set<T>`、`Channel<T>`、`Mutex<T>`、`Maybe<T>`、`Result<T,E>`、`AtomicInt`、`AtomicBool`，在適當的 `T: Send` / `T: Send + Sync` 約束下會自動推導。
+從 `core.base.protocols` 匯入並由 `core.sync` 重新匯出的標記協定。`core/sync/mod.vr` 針對基本型別、`Text`、`Heap<T>`、`Shared<T>`、`List<T>`、`Map<K, V>`、`Set<T>`、`Mutex<T>`、`Maybe<T>`、`Result<T, E>`、`AtomicInt` 與 `AtomicBool`，在適當的 `T: Send` / `T: Send + Sync` 約束下提供了實作。
+非同步訊息傳遞通道位於
+[`core.async.channel`](/zh-tw/docs/stdlib/async#channels)（`Sender<T>` 與 `Receiver<T>`），而非 `core.sync`。
 
 ```verum
 type Send is protocol {};      // 值可以跨執行緒轉移
@@ -365,14 +381,13 @@ type Sync is protocol {};      // &T 可以跨執行緒共用
 
 | 型別 | 滿足 `Send` 的條件 | 滿足 `Sync` 的條件 |
 |---|---|---|
-| 基本型別（Int / Float / Bool / Byte / Char / Text） | 永遠滿足 | 永遠滿足 |
+| 基本型別（`Int` / `Float` / `Bool` / `Byte` / `Char` / `Text`） | 永遠滿足 | 永遠滿足 |
 | `Heap<T>` | `T: Send` | `T: Send + Sync` |
 | `Shared<T>` | `T: Send + Sync` | `T: Send + Sync` |
 | `List<T>` / `Set<T>` | `T: Send` | `T: Send + Sync` |
-| `Map<K, V>` | `K: Send, V: Send` | `K: Send + Sync, V: Send + Sync` |
-| `Channel<T>` | `T: Send` | `T: Send` |
+| `Map<K, V>` | `K: Hash + Eq + Send, V: Send` | `K: Hash + Eq + Send + Sync, V: Send + Sync` |
 | `Mutex<T>` | `T: Send` | `T: Send`（鎖保證了互斥存取） |
-| `Maybe<T>` / `Result<T, E>` | 成員皆為 Send | 成員皆為 Send + Sync |
+| `Maybe<T>` / `Result<T, E>` | 成員皆為 `Send` | 成員皆為 `Send + Sync` |
 | `AtomicInt` / `AtomicBool` | 永遠滿足 | 永遠滿足 |
 
 ### 選擇退出 {#opting-out}
@@ -399,11 +414,14 @@ public module prelude {
 }
 ```
 
-可匯入精選前導模組或完整的 `core.sync` 介面：
+可匯入精選前導模組、完整的 `core.sync` 傘狀模組，或僅限子模組的特定型別：
 
 ```verum
-mount core.sync.prelude.*;      // 精選的核心同步型別與 Send/Sync 標記
-mount core.sync.*;              // 完整模組重新匯出
+mount core.sync.prelude.*;                              // 精選的核心同步型別與 Send/Sync 標記
+mount core.sync.*;                                      // 傘狀模組重新匯出
+mount core.sync.once.OnceLock;                          // 僅限子模組（不在 core.sync 傘狀模組中）
+mount core.sync.atomic.{SpinLock, FutexLock};           // 僅限子模組的低階鎖
+mount core.sync.mutex.{LockResult, TryLockResult, PoisonError, TryLockError};
 ```
 
 ---

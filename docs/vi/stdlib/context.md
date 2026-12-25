@@ -5,7 +5,7 @@ description: "Phạm vi, bộ cung cấp, tầng kết nối, 10 ngữ cảnh ch
 status: partial
 locale: "vi"
 canonicalId: "stdlib/context"
-canonicalSha256: "16b674b070db8cad"
+canonicalSha256: "f224b31023591376"
 slug: "/vi/docs/stdlib/context"
 ---
 
@@ -16,8 +16,19 @@ thông qua `using [...]` và `provide ... = ... in { ... }`; các kiểu dữ li
 là đích hạ bậc (lowering) mà trình biên dịch chuyển các cấu trúc đó thành, cùng với một API có định kiểu
 để xây dựng các bộ cung cấp (provider), tầng kết nối (layer) và phạm vi (scope).
 
-Mô-đun bao (umbrella module) tái xuất khẩu các phạm vi, bộ cung cấp, lỗi ngữ cảnh và
+Mô-đun bao (`core.context`, Vành 3) tái xuất khẩu các phạm vi, bộ cung cấp, lỗi ngữ cảnh và
 các kiểu ngữ cảnh chuẩn. Việc kết hợp tầng kết nối (layer) được xử lý bởi trình biên dịch.
+
+### Phân tầng vành: Vành 0.5 so với Vành 3 {#ring-layering-ring-0-5-vs-ring-3}
+
+Thư viện chuẩn tách riêng hợp đồng `Random` không phụ thuộc ra khỏi các
+ngữ cảnh chuẩn còn lại để các mô-đun ở vành thấp hơn có thể yêu cầu tính
+ngẫu nhiên mà không tạo ra phụ thuộc ngược chiều lên trên:
+
+| Mô-đun | Vành | Thành phần phụ thuộc | Nội dung |
+|---|---|---|---|
+| `core.context.random` | **Vành 0.5 (`contract`)** | Chỉ các kiểu nền tảng (`Int`, `Float`, `Bool`, `List<Byte>`) | Hợp đồng ngữ cảnh `Random`. Cho phép các mô-đun Vành 2 (như `core.math`) khai báo `using [Random]`. |
+| `core.context` / `core.context.standard` | **Vành 3 (`runtime`)** | `core.time`, `core.io`, `core.tracing`, `core.sys` | `Scope`, `ContextScope`, `ContextError`, `Provider<T>`, `LazyProvider<T>`, `ScopedProvider<T>`, 9 ngữ cảnh chuẩn có nhận biết nền tảng, và phần tái xuất khẩu `Random` từ `core.context.random`. |
 
 Xem **[Ngôn ngữ → hệ thống ngữ cảnh](/vi/docs/language/context-system)** để đọc
 hướng dẫn dành cho người dùng. Để biết các ngữ cảnh meta tại thời điểm biên dịch, xem
@@ -55,18 +66,18 @@ fn process(req: Request) {
 ### Động — `provide` / `using` {#dynamic-provide-using}
 
 ```verum
-context Logger { fn info(&self, msg: Text); ... }
+context Logger { fn info(msg: Text); ... }
 
 fn handle(req: Request) using [Logger, Database] {
     Logger.info(f"handling {req.path}");
-    Database.query("SELECT ...")?
+    Database.query("SELECT ...", List.new())?
 }
 
 fn main() {
     provide Logger = ConsoleLogger.new(),
             Database = connect_db() {
         handle(request);
-    };
+    }
 }
 ```
 
@@ -166,16 +177,24 @@ chúng tồn tại ở các tầng khác nhau.
 implement<T: Clone> Provider<T> {
     fn new(factory: fn() -> T) -> Self;   // tạo từ hàm khởi tạo (factory)
     fn of(value: T) -> Self;              // tạo từ giá trị đã tính trước
-    fn get(&mut self) -> T;               // phân giải (lười; lưu đệm kết quả)
+    fn get(@noescape &mut self) -> T;     // phân giải (lười; lưu đệm kết quả)
     fn get_ref(&mut self) -> &T;          // phân giải + mượn mà không sao chép
     fn is_resolved(&self) -> Bool;
-    fn reset(&mut self);
+    fn reset(@noescape &mut self);
 
     // Kết hợp functor / monad (háo hức: phân giải self, rồi áp dụng f).
-    fn map<U: Clone, F: fn(T) -> U>(&mut self, f: F) -> Provider<U>;
-    fn flat_map<U: Clone, F: fn(T) -> Provider<U>>(&mut self, f: F) -> Provider<U>;
+    fn map<U: Clone, F: fn(T) -> U>(@noescape &mut self, f: F) -> Provider<U>;
+    fn flat_map<U: Clone, F: fn(T) -> Provider<U>>(@noescape &mut self, f: F) -> Provider<U>;
 }
 ```
+
+### `LazyProvider<T>` — bí danh tương thích {#lazyprovider-compatibility-alias}
+
+```verum
+public type LazyProvider<T> is Provider<T>;
+```
+
+`LazyProvider<T>` là một bí danh kiểu công khai cho `Provider<T>` được tái xuất khẩu từ cả `core.context.provider` lẫn mô-đun bao `core.context`. Nó bộc lộ chính xác cùng API hàm khởi tạo, bộ nhớ đệm và đặt lại như `Provider<T>`.
 
 `reset()` đánh dấu bộ cung cấp là chưa phân giải. Đối với `Provider.new(factory)`, nó giải phóng giá trị đã đệm và lần đọc tiếp theo sẽ gọi lại hàm khởi tạo. Đối với `Provider.of(value)`, nó giữ lại giá trị đã cung cấp và lần đọc tiếp theo đánh dấu lại là đã phân giải. `get()` trả về một bản sao có quyền sở hữu. Một giá trị được mượn qua `get_ref()` phải kết thúc việc sử dụng trước khi bộ cung cấp có thể được đặt lại.
 
@@ -323,8 +342,15 @@ implement ContextLogLevel {
 bất kỳ số thứ tự nào nằm ngoài phạm vi — rất tiện để tuần tự hóa một mức dưới dạng số thứ tự của nó
 (ví dụ: một nhãn Prometheus).
 
-`ContextLogRecord` để lộ `level`, `message`, `target`, `timestamp` và
-`fields`. Trường cuối cùng giữ một danh sách các cặp khóa–giá trị kiểu `(Text, Text)`.
+`ContextLogRecord` mang siêu dữ liệu có cấu trúc cho `Logger.log_record` và triển khai `Debug` cùng `Display`:
+
+| Trường | Kiểu | Mô tả |
+|---|---|---|
+| `level` | `ContextLogLevel` | Mức độ nghiêm trọng (`Trace`..`Fatal`). |
+| `message` | `Text` | Thông điệp nhật ký dễ đọc cho người. |
+| `target` | `Text` | Nhãn phân hệ hoặc mô-đun đích. |
+| `timestamp` | `SystemTime` | Dấu thời gian đồng hồ thực của bản ghi. |
+| `fields` | `List<(Text, Text)>` | Danh sách có thứ tự các cặp khóa–giá trị đính kèm với mục nhật ký. |
 
 ### `Database` — truy cập quan hệ (6 phương thức) {#database-relational-access-6-methods}
 
@@ -339,11 +365,16 @@ context Database {
 }
 ```
 
-`QueryResult` để lộ `rows` và `rows_affected`. Mỗi `QueryRow` có
-`columns` và `values`. Tên cột khớp đầu tiên quyết định
-chỉ mục cho `get`. Cả `get` và `get_index` đều trả về một giá trị được mượn khi
-khả dụng. Cột bị thiếu, giá trị bị thiếu tại chỉ mục đó hoặc giá trị null của cơ sở dữ liệu
-sẽ trả về `Maybe.None`.
+`QueryRow` và `QueryResult` mang kết quả truy vấn dạng bảng (cả hai đều triển khai `Debug` và `Display`):
+
+| Kiểu | Thành phần | Chữ ký / Kiểu | Mô tả |
+|---|---|---|---|
+| `QueryRow` | `columns` | `public columns: List<Text>` | Tên các cột theo thứ tự kết quả. |
+| `QueryRow` | `values` | `public values: List<Maybe<Text>>` | Các giá trị ô (`Maybe.None` biểu thị SQL `NULL`). |
+| `QueryRow` | `get` | `fn get(&self, column: &Text) -> Maybe<&Text>` | Mượn giá trị của cột đầu tiên khớp với `column`, hoặc `Maybe.None` nếu thiếu hoặc là `NULL`. |
+| `QueryRow` | `get_index` | `fn get_index(&self, index: Int) -> Maybe<&Text>` | Mượn giá trị tại `index`, hoặc `Maybe.None` nếu vượt biên hoặc là `NULL`. |
+| `QueryResult` | `rows` | `public rows: List<QueryRow>` | Các hàng đã được hiện thực hóa trả về bởi `Database.query`. |
+| `QueryResult` | `rows_affected` | `public rows_affected: Int` | Số hàng bị thay đổi bởi câu lệnh. |
 
 ### `Auth` — xác thực & phân quyền (4 phương thức) {#auth-authentication-authorisation-4-methods}
 
@@ -356,8 +387,14 @@ context Auth {
 }
 ```
 
-`AuthUser` để lộ `id`, `name` và `roles`. Gọi `has_role` để kiểm tra
-tính thành viên trong danh sách vai trò.
+`AuthUser` mô tả thực thể đã xác thực (triển khai `Debug` và `Display`):
+
+| Thành phần | Chữ ký / Kiểu | Mô tả |
+|---|---|---|
+| `id` | `public id: Text` | Định danh thực thể ổn định. |
+| `name` | `public name: Text` | Tên hiển thị của người dùng đã xác thực. |
+| `roles` | `public roles: List<Text>` | Các vai trò phân quyền được gán. |
+| `has_role` | `fn has_role(&self, role: &Text) -> Bool` | Trả về `true` nếu `roles` chứa `role`. |
 
 ### `Config` — cấu hình ứng dụng (5 phương thức) {#config-application-configuration-5-methods}
 
@@ -399,8 +436,8 @@ context Metrics {
 
 ```verum
 context Tracer {
-    fn start_span(name: Text) -> Span;
-    fn end_span(span: Span);
+    fn start_span(name: Text) -> core.tracing.span.Span;
+    fn end_span(span: core.tracing.span.Span);
     fn add_attribute(key: Text, value: Text);
     fn add_event(name: Text);
     fn current_trace_id() -> Maybe<Text>;
@@ -419,7 +456,9 @@ context Clock {
 
 Có thể giả lập: trong các bài kiểm thử, `provide Clock = FakeClock.at(epoch())`.
 
-### `Random` — tính ngẫu nhiên có thể kiểm thử (5 phương thức) {#random-testable-randomness-5-methods}
+### `Random` — tính ngẫu nhiên có thể kiểm thử (5 phương thức, Vành 0.5) {#random-testable-randomness-5-methods-ring-0-5}
+
+Được định nghĩa trong `core.context.random` (Vành 0.5) để các thư viện số học ở vành thấp hơn có thể phụ thuộc vào `Random` mà không kéo theo `core.time` hay `core.io`; được tái xuất khẩu bởi `core.context.standard` và `core.context`.
 
 ```verum
 context Random {

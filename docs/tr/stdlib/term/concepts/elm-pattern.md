@@ -4,8 +4,10 @@ title: Elm örüntüsü
 description: "Tam async entegrasyonuyla Verum'da Model / update / view / subscriptions."
 locale: "tr"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "076ce13202322195"
+canonicalSha256: "53a9e2a5f7ed3e0a"
 slug: "/tr/docs/stdlib/term/concepts/elm-pattern"
+status: unverified
+status_detail: "core.term.app'in Model / Command / Subscription mimarisine yönelik kavramsal kılavuz; Layer 6 uyumluluk paketleri INVENTORY.md'de doğrulanmamış durumdadır."
 ---
 
 # Verum'da Elm örüntüsü {#the-elm-pattern-in-verum}

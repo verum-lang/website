@@ -1,49 +1,76 @@
 ---
 sidebar_position: 11
 title: "Cấu hình (configuration)"
-description: "Hệ thống con cấu hình độc lập định dạng — mô hình ConfigValue, FormatRegistry, bộ điều hợp TOML và JSON, chuyển đổi chéo định dạng có kiểm tra năng lực và phân loại ConfigError."
+description: "Hệ thống con cấu hình độc lập định dạng — trung tâm giá trị ConfigValue, FormatRegistry, bộ điều hợp TOML 1.0 và JSON, chuyển đổi chéo định dạng có kiểm tra năng lực và phân loại ConfigError."
 status: regression-only
 locale: "vi"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "3fe6590c9ca0398f"
+canonicalSha256: "21dbb9d503dc7154"
 slug: "/vi/docs/stdlib/configuration"
 ---
 
 # `core.configuration` — Hệ thống con cấu hình phổ quát {#core-configuration-universal-configuration-subsystem}
 
-Một giao diện thống nhất để phân tích cú pháp, tuần tự hóa và chuyển đổi các tài liệu cấu hình qua các định dạng đã đăng ký thông qua một biểu diễn `ConfigValue` dùng chung.
+`core.configuration` cung cấp một bề mặt thống nhất tại **Ring 2 (data)** để phân tích cú pháp, tuần tự hóa và chuyển đổi các tài liệu cấu hình qua các định dạng thông qua một biểu diễn `ConfigValue` dùng chung. Các bộ điều hợp tích hợp bao phủ **TOML 1.0** (`core.configuration.toml`) và **JSON** (`core.configuration.json`), còn các định dạng tùy chỉnh được gắn vào cùng `FormatRegistry` đó thông qua giao thức `ConfigFormat`.
 
-## Tóm tắt kiến trúc {#architecture-summary}
+**Khi nào chọn `core.configuration` thay vì `core.encoding`:**
 
-```text
-┌──────────────────────────────────────────────────────────────────────┐
-│ Tầng 3 — điểm đầu vào: load_text, dump_text, convert, registry       │
-├──────────────────────────────────────────────────────────────────────┤
-│ Tầng 2 — giao thức định dạng + sổ đăng ký, chuyển đổi, phân loại lỗi │
-├──────────────────────────────────────────────────────────────────────┤
-│ Tầng 1 — các bộ điều hợp định dạng tích hợp (TOML và JSON)           │
-├──────────────────────────────────────────────────────────────────────┤
-│ Tầng 0 — giá trị (ConfigValue ADT — trung tâm phổ quát)              │
-└──────────────────────────────────────────────────────────────────────┘
-```
+- Dùng `core.configuration` cho các tệp cấu hình do con người biên soạn (bản kê khai, thiết lập dịch vụ, tài liệu TOML), tự động nhận diện định dạng theo đường dẫn/phần mở rộng/MIME và chuyển đổi chéo định dạng có kiểm tra năng lực kèm chính sách mất mát dữ liệu tường minh.
+- Dùng trực tiếp [`core.encoding`](/vi/docs/stdlib/encoding) cho trao đổi dữ liệu máy ở định dạng truyền dẫn (JSON, Base64, hex, varint, JSON Pointer) mà không cần lớp trừu tượng trung tâm cấu hình.
 
-Mỗi định dạng cấu hình triển khai `ConfigFormat`, phân tích văn bản thành `ConfigValue` và tuần tự hóa ngược `ConfigValue` thành văn bản. Việc chuyển đổi giữa hai định dạng bất kỳ được kết hợp thông qua `ConfigValue` và được xác thực dựa trên `FormatCapabilities` do định dạng đích khai báo.
-
-## Bố cục {#layout}
-
-| Tệp | Nội dung bên trong |
-|---|---|
-| `mod.vr` | Tái xuất khẩu (re-exports), `builtin_registry`, `load_text`, `load_text_for_path`, `dump_text`, `convert` |
-| `value.vr` | Kiểu dữ liệu đại số `ConfigValue`, các vị từ (`is_*`), bộ truy cập (`as_*`), `type_name`, hàm trợ giúp tạo giá trị |
-| `format.vr` | `ConfigFormat`, `ConfigFormatOptions`, `FormatCapabilities`, `FormatRegistry` |
-| `convert.vr` | `LossPolicy`, `ConversionWarning`, `ConvertedDocument`, `convert_value_to_text`, `convert_text`, `validate_conversion` |
-| `error.vr` | `FormatId`, `ConfigError`, `ConfigErrorKind`, `ConfigErrorCategory`, `config_err`, `with_path`, `category` |
-| `toml.vr` | Trình phân tích cú pháp TOML 1.0 (`parse`, `parse_table`), trình ghi (`stringify`, `stringify_pretty`) và bộ điều hợp `TomlFormat` |
-| `json.vr` | Bộ điều hợp JSON (`JsonFormat`) xây dựng trên `core.encoding.json` (`to_config_value`, `from_config_value`, `from_json_error`) |
-
-## ConfigValue — trung tâm phạm trù {#configvalue-the-categorical-hub}
+## Bắt đầu nhanh {#quick-start}
 
 ```verum
+mount core.configuration.{
+    ConfigError, LossPolicy, convert, format_id_json, format_id_toml, load_text_for_path,
+};
+mount core.configuration.value.{as_int, as_string, as_table};
+
+fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
+    // Tự động nhận diện định dạng từ phần mở rộng tên tệp qua builtin_registry().
+    let doc = load_text_for_path(toml_source, &"Verum.toml")?;
+    let root = as_table(&doc).unwrap();
+    let name = as_string(root.get(&"name").unwrap()).unwrap();
+    let port = as_int(root.get(&"port").unwrap()).unwrap();
+    assert(!name.is_empty());
+    assert(port > 0);
+
+    // Chuyển đổi TOML -> JSON, từ chối mọi ép kiểu gây mất mát dữ liệu.
+    let converted = convert(toml_source, &format_id_toml(), &format_id_json(), LossPolicy.Reject)?;
+    Result.Ok(converted.text)
+}
+```
+
+## Bố cục mô-đun {#module-layout}
+
+| Tệp | Nội dung |
+| --- | --- |
+| `mod.vr` | Xuất lại tại gốc, `builtin_registry`, `load_text`, `load_text_for_path`, `dump_text`, `convert`. |
+| `value.vr` | Kiểu dữ liệu đại số `ConfigValue` gồm 14 biến thể, vị từ (`is_*`), bộ truy cập (`as_*`), `type_name`, hàm tạo. |
+| `format.vr` | `ConfigFormat`, `ConfigFormatOptions`, `FormatCapabilities`, `FormatRegistry`, các hàm trợ giúp tra cứu & nhận diện. |
+| `convert.vr` | `LossPolicy`, `ConversionWarning`, `ConvertedDocument`, `convert_value_to_text`, `convert_text`, `validate_conversion`. |
+| `error.vr` | `FormatId`, `ConfigError`, `ConfigErrorKind`, `ConfigErrorCategory`, `config_err`, `with_path`, `category`, `config_error_kind_name` và các hàm trợ giúp chuẩn tắc `format_id_*`. |
+| `toml.vr` | Bộ phân tích TOML 1.0 (`parse`, `parse_table`), bộ tuần tự hóa (`stringify`, `stringify_pretty`), `TomlValue`, `TomlError`, `TomlErrorKind`, `to_config_value`, `from_config_value`, `TomlFormat`, `toml_format`, `register`. |
+| `json.vr` | Bộ điều hợp JSON (`JsonFormat`, `json_format`) trên `core.encoding.json` với `json_to_config_value`, `json_from_config_value`, `from_json_error` và `register_json_format`. |
+
+## Điểm đầu vào cấp cao nhất (`core.configuration`) {#top-level-entry-points-core-configuration}
+
+Gốc mô-đun duy trì một sổ đăng ký đơn thể được khởi tạo lười (`builtin_registry()`) nhằm công bố các bộ điều hợp TOML và JSON ở lần truy cập đầu tiên.
+
+| Hàm | Chữ ký | Hành vi |
+| --- | --- | --- |
+| `builtin_registry` | `fn builtin_registry() -> &'static FormatRegistry` | Trả về sổ đăng ký dùng chung đã điền sẵn TOML và JSON. |
+| `load_text` | `fn load_text(text: &Text, format_id: &FormatId) -> Result<ConfigValue, ConfigError>` | Phân tích `text` bằng bộ điều hợp đã đăng ký cho `format_id`. |
+| `load_text_for_path` | `fn load_text_for_path(text: &Text, filename: &Text) -> Result<ConfigValue, ConfigError>` | Tự động nhận diện định dạng từ phần mở rộng của `filename` và phân tích `text`. |
+| `dump_text` | `fn dump_text(value: &ConfigValue, format_id: &FormatId) -> Result<Text, ConfigError>` | Tuần tự hóa `value` bằng bộ điều hợp đã đăng ký cho `format_id`. |
+| `convert` | `fn convert(text: &Text, src_id: &FormatId, dst_id: &FormatId, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | Phân tích với `src_id`, áp dụng kiểm tra năng lực dưới `policy` và tuần tự hóa với `dst_id`. |
+
+## `ConfigValue` — Trung tâm giá trị phổ quát {#configvalue-universal-value-hub}
+
+`ConfigValue` dẫn xuất `Clone` và triển khai `PartialEq` và `Eq` theo cấu trúc. Mọi bộ điều hợp định dạng đều phân tích thành `ConfigValue` và tuần tự hóa các biến thể được hỗ trợ ngược về văn bản.
+
+```verum
+@derive(Clone)
 public type ConfigValue is
       ConfigNull
     | ConfigBool(Bool)
@@ -61,45 +88,135 @@ public type ConfigValue is
     | ConfigTagged(Text, Heap<ConfigValue>);
 ```
 
-`core.configuration.value` cũng cung cấp các vị từ kiểu (`is_null`, `is_bool`, `is_int`, `is_float`, `is_number`, `is_string`, `is_bytes`, `is_datetime`, `is_duration`, `is_array`, `is_table`, `is_tagged`), các bộ truy cập trả về `Maybe` (`as_bool`, `as_int`, `as_float`, `as_string`, `as_bytes`, `as_array`, `as_table`), `type_name`, và các hàm tạo rút gọn (`null`, `bool_v`, `int_v`, `float_v`, `string_v`, `array_v`, `table_v`, `empty_table`, `empty_array`).
+### Vị từ, bộ truy cập và hàm tạo {#predicates-accessors-and-constructors}
 
-Một `FormatRegistry` lưu giữ từng bộ điều hợp đã đăng ký phía sau `Shared<dyn ConfigFormat>`. `get_format` tra cứu định danh đã đăng ký và trả về một tay cầm tới cùng bộ điều hợp đó. Các hàm phát hiện theo đường dẫn, phần mở rộng và MIME (`detect_by_path`, `detect_by_extension`, `detect_by_mime`) so sánh không phân biệt chữ hoa/thường và gọi các bộ điều hợp sau khi giải phóng khóa đọc của sổ đăng ký. Định danh, phần mở rộng hoặc kiểu MIME bị thiếu sẽ trả về `Maybe.None`. Việc đăng ký cùng một định danh hai lần sẽ trả về `Result.Err`.
+Tất cả các hàm dưới đây được định nghĩa trong `core.configuration.value` và được xuất lại tại `core.configuration`:
 
-Trình thông dịch hiện tại báo lỗi khi chủ sở hữu dùng chung cuối cùng của một `dyn ConfigFormat` đã đăng ký bị hủy, sau một lần tra cứu và gọi bộ điều hợp thành công.
+| Nhóm | Các hàm | Ghi chú |
+| --- | --- | --- |
+| Vị từ (`&ConfigValue -> Bool`) | `is_null`, `is_bool`, `is_int`, `is_float`, `is_number`, `is_string`, `is_bytes`, `is_datetime`, `is_duration`, `is_array`, `is_table`, `is_tagged` | `is_number` khớp `ConfigInt` hoặc `ConfigFloat`; `is_datetime` khớp cả bốn biến thể thời gian. |
+| Bộ truy cập giá trị | `as_bool(&ConfigValue) -> Maybe<Bool>`, `as_int(&ConfigValue) -> Maybe<Int>`, `as_float(&ConfigValue) -> Maybe<Float>` | `as_float` cũng mở rộng `ConfigInt` thành `Float`. |
+| Bộ truy cập mượn | `as_string -> Maybe<&Text>`, `as_bytes -> Maybe<&List<Byte>>`, `as_array -> Maybe<&List<ConfigValue>>`, `as_table -> Maybe<&Map<Text, ConfigValue>>` | Mượn tải trọng mà không cần nhân bản. |
+| Chẩn đoán | `type_name(&ConfigValue) -> Text` | Trả về `"null"`, `"bool"`, `"int"`, `"float"`, `"string"`, `"bytes"`, `"offset-datetime"`, `"local-datetime"`, `"local-date"`, `"local-time"`, `"duration"`, `"array"`, `"table"` hoặc `"tagged:<tag>"`. |
+| Hàm tạo | `null()`, `bool_v(Bool)`, `int_v(Int)`, `float_v(Float)`, `string_v(Text)`, `array_v(List<ConfigValue>)`, `table_v(Map<Text, ConfigValue>)`, `empty_table()`, `empty_array()` | Các hàm tạo giá trị ngắn gọn cho khởi tạo bằng mã. |
 
-Các bộ điều hợp phân tích văn bản nguồn thành `ConfigValue` và tuần tự hóa các giá trị được hỗ trợ ngược lại thành văn bản. Bên gọi có thể truyền giá trị do một bộ điều hợp tạo ra sang một bộ điều hợp khác.
+## `ConfigFormat`, `FormatCapabilities` và `FormatRegistry` {#configformat-formatcapabilities-and-formatregistry}
 
-## Giao thức định dạng và tùy chọn {#format-protocol-and-options}
+### Giao thức `ConfigFormat` và `ConfigFormatOptions` {#configformat-protocol-and-configformatoptions}
 
-`ConfigFormat` mở rộng `Send + Sync` và nhận diện một bộ điều hợp thông qua `format_id()`, `display_name()`, `extensions()` và `mime_types()`. Các phương thức `parse` và `stringify` của nó chuyển đổi qua lại giữa văn bản và `ConfigValue`. Các phương thức tương ứng `parse_with_options` và `stringify_with_options` nhận một đối số `&ConfigFormatOptions`.
+`ConfigFormat` mở rộng `Send + Sync` để các bộ điều hợp có thể được chia sẻ an toàn giữa các luồng bên trong `FormatRegistry`:
 
-`ConfigFormatOptions.payload` là một `ConfigValue` công khai. `empty_options()` tạo một bảng rỗng. Các bộ điều hợp chỉ chấp nhận giá trị mặc định này sẽ gọi `options.require_empty(format_id)`. Một bảng không rỗng hoặc bất kỳ giá trị nào khác sẽ trả về `ConfigErrorKind.UnsupportedFeature` với định danh định dạng đó, tọa độ nguồn bằng không và `Maybe.None` làm đường dẫn.
-
-`capabilities()` trả về `FormatCapabilities` với các trường công khai mà bên gọi có thể kiểm tra trước khi chuyển đổi. `default_capabilities()` đặt `has_null`, `has_heterogeneous_arrays` và `single_root` thành `true`. Việc bảo toàn chú thích, byte, ngày-giờ có độ lệch và cục bộ, khoảng thời gian (duration), tham chiếu và bảo toàn thứ tự khóa mặc định là `false`. Mỗi bộ điều hợp cung cấp các năng lực mà codec của nó hỗ trợ.
-
-Bộ điều hợp TOML (`toml_format()`) báo cáo `has_heterogeneous_arrays` là `true`. Ví dụ, `parse_table` đọc `items = [1, true, "two"]` lần lượt là một số nguyên, một giá trị boolean và một chuỗi. Các bảng TOML sử dụng `Map`, do đó `preserves_key_order` là `false`. Trình ghi TOML phát ra tên bảng và các khóa theo thứ tự đã sắp xếp, đồng thời giữ nguyên thứ tự các phần tử mảng, bao gồm cả mảng bảng (arrays of tables).
-
-Bộ điều hợp JSON (`json_format()`) bảo toàn số nguyên, giá trị dấu phẩy động, chuỗi, boolean, null, mảng và đối tượng. Trình ghi của nó trả về `ConfigErrorKind.InvalidNumber` cho các số thực không hữu hạn và `ConfigErrorKind.UnsupportedFeature` cho các giá trị như byte, ngày tháng và khoảng thời gian. Một tài liệu sai định dạng mang theo dòng, cột và độ lệch byte của trình phân tích cú pháp JSON.
-
-Đối với chuyển đổi chéo định dạng, `convert_value_to_text` và `convert_text` áp dụng các năng lực đã khai báo của định dạng đích (và `validate_conversion(value, dst_caps)` báo cáo các tính năng sẽ bị mất mà không ghi đầu ra). Với `LossPolicy.AcceptWithWarnings`, một giá trị byte hướng tới JSON sẽ trở thành một chuỗi trong bảng chữ cái Base64 có đệm chuẩn. `ConvertedDocument` trả về để lộ `text` và `warnings`. Mỗi `ConversionWarning` xác định `feature` ban đầu, biểu diễn `coerced_to` của nó và `path` trong tài liệu nguồn. Sử dụng `LossPolicy.Reject` để trả về lỗi `ConfigErrorKind.LossyConversion` khi định dạng đích không thể biểu diễn trực tiếp giá trị đó, hoặc `LossPolicy.Accept` để ép kiểu một cách âm thầm.
-
-## Các điểm đầu vào cấp cao nhất {#top-level-entry-points}
-
-`core.configuration` xuất khẩu một sổ đăng ký tích hợp được khởi tạo lười (`builtin_registry()`) đã được điền sẵn các bộ điều hợp TOML và JSON, cùng với bốn hàm tiện ích:
-
-```text
-builtin_registry() -> &'static FormatRegistry
-load_text(text: &Text, format_id: &FormatId) -> Result<ConfigValue, ConfigError>
-load_text_for_path(text: &Text, filename: &Text) -> Result<ConfigValue, ConfigError>
-dump_text(value: &ConfigValue, format_id: &FormatId) -> Result<Text, ConfigError>
-convert(text: &Text, src_id: &FormatId, dst_id: &FormatId, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>
+```verum
+public type ConfigFormat is protocol extends Send + Sync {
+    fn format_id(&self) -> FormatId;
+    fn display_name(&self) -> Text;
+    fn extensions(&self) -> List<Text>;
+    fn mime_types(&self) -> List<Text>;
+    fn capabilities(&self) -> FormatCapabilities;
+    fn parse(&self, source: &Text) -> Result<ConfigValue, ConfigError>;
+    fn parse_with_options(&self, source: &Text, options: &ConfigFormatOptions) -> Result<ConfigValue, ConfigError>;
+    fn stringify(&self, value: &ConfigValue) -> Result<Text, ConfigError>;
+    fn stringify_with_options(&self, value: &ConfigValue, options: &ConfigFormatOptions) -> Result<Text, ConfigError>;
+};
 ```
 
-Các bộ điều hợp tùy chỉnh triển khai `ConfigFormat` có thể được thêm vào một sổ đăng ký riêng tư được tạo bằng `registry_new()` hoặc thêm vào `builtin_registry()` thông qua `register_format`.
+`ConfigFormatOptions` mang một trường công khai `payload: ConfigValue`. `empty_options()` tạo một bảng rỗng; các bộ điều hợp không có tùy chọn cấu hình gọi `options.require_empty(format_id)`, vốn trả về `ConfigErrorKind.UnsupportedFeature` trên mọi tải trọng khác rỗng.
+
+### `FormatCapabilities` {#formatcapabilities}
+
+Mọi trường của `FormatCapabilities` đều là một `Bool` công khai. `default_capabilities()` bật `has_null`, `has_heterogeneous_arrays` và `single_root` và đặt tất cả các trường khác thành `false`:
+
+| Trường | `default_capabilities()` / `JsonFormat` | `TomlFormat` |
+| --- | --- | --- |
+| `preserves_comments` | `false` | `false` |
+| `has_null` | `true` | `false` |
+| `has_bytes` | `false` | `false` |
+| `has_offset_datetime` | `false` | `true` |
+| `has_local_datetime` | `false` | `true` |
+| `has_duration` | `false` | `false` |
+| `has_references` | `false` | `false` |
+| `has_heterogeneous_arrays` | `true` | `true` |
+| `preserves_key_order` | `false` | `false` |
+| `single_root` | `true` | `true` |
+
+### `FormatRegistry` {#formatregistry}
+
+`FormatRegistry` lưu trữ các mục `Shared<dyn ConfigFormat>` dưới một `RwLock`. Các thao tác tra cứu nhân bản handle `Shared` và giải phóng khóa đọc trước khi chạy mã bộ điều hợp. Tra cứu theo phần mở rộng, đường dẫn và MIME không phân biệt chữ hoa/thường ASCII.
+
+| Hàm | Chữ ký | Mô tả |
+| --- | --- | --- |
+| `registry_new` | `fn registry_new() -> FormatRegistry` | Tạo một sổ đăng ký riêng tư rỗng. |
+| `register_format` | `fn register_format(reg: &FormatRegistry, fmt: Shared<dyn ConfigFormat>) -> Result<(), Text>` | Đăng ký một bộ điều hợp; từ chối các `format_id` trùng lặp. |
+| `get_format` | `fn get_format(reg: &FormatRegistry, id: &FormatId) -> Maybe<Shared<dyn ConfigFormat>>` | Tra cứu theo `FormatId` chính xác. |
+| `detect_by_extension` | `fn detect_by_extension(reg: &FormatRegistry, ext: &Text) -> Maybe<Shared<dyn ConfigFormat>>` | Khớp phần mở rộng (không có dấu chấm đứng trước), không phân biệt hoa thường. |
+| `detect_by_path` | `fn detect_by_path(reg: &FormatRegistry, path: &Text) -> Maybe<Shared<dyn ConfigFormat>>` | Trích xuất phần mở rộng của đoạn đường dẫn cuối cùng và đối khớp. |
+| `detect_by_mime` | `fn detect_by_mime(reg: &FormatRegistry, mime: &Text) -> Maybe<Shared<dyn ConfigFormat>>` | Khớp kiểu MIME đã đăng ký, không phân biệt hoa thường. |
+| `registered_ids` | `fn registered_ids(reg: &FormatRegistry) -> List<FormatId>` | Chụp nhanh tất cả các giá trị `FormatId` đã đăng ký. |
+
+:::note{title="Lưu ý về hàm hủy trong trình thông dịch"}
+Dưới trình thông dịch, việc hủy chủ sở hữu `Shared<dyn ConfigFormat>` cuối cùng sau một lần tra cứu sổ đăng ký và gọi bộ điều hợp thành công hiện đang báo một lỗi dọn dẹp.
+:::
+
+## Chuyển đổi chéo định dạng và `LossPolicy` {#cross-format-conversion-and-losspolicy}
+
+`core.configuration.convert` kết hợp phân tích cú pháp, kiểm tra năng lực, ép kiểu và tuần tự hóa:
+
+| Thành phần | Chữ ký / Trường | Mô tả |
+| --- | --- | --- |
+| `LossPolicy` | `Reject`, `Accept`, `AcceptWithWarnings` | Chọn việc các tính năng không được định dạng đích hỗ trợ sẽ thất bại (`ConfigErrorKind.LossyConversion`), ép kiểu âm thầm, hay ép kiểu kèm cảnh báo có cấu trúc. |
+| `ConversionWarning` | `{ public feature: Text, public coerced_to: Text, public path: Text }` | Mô tả một giá trị đã ép kiểu và đường dẫn dấu chấm/chỉ số của nó (`""` tại gốc). |
+| `ConvertedDocument` | `{ public text: Text, public warnings: List<ConversionWarning> }` | Văn bản đích cộng với các cảnh báo đã thu thập (rỗng dưới `Reject` và `Accept`). |
+| `validate_conversion` | `fn validate_conversion(value: &ConfigValue, dst_caps: &FormatCapabilities) -> List<Text>` | Duyệt thử trả về các mục `"<path>: <feature>"` cho mọi giá trị sẽ bị mất; danh sách rỗng nghĩa là không mất mát. |
+| `convert_value_to_text` | `fn convert_value_to_text(value: &ConfigValue, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | Ép kiểu `value` sang `dst.capabilities()` dưới `policy` và chuyển thành chuỗi. |
+| `convert_text` | `fn convert_text(source: &Text, src: &dyn ConfigFormat, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | Phân tích `source` bằng `src`, rồi chạy `convert_value_to_text` sang `dst`. |
+
+Khi `policy` là `Accept` hoặc `AcceptWithWarnings`, các tính năng vắng mặt trong `FormatCapabilities` của đích được ép kiểu như sau:
+
+| Biến thể nguồn | Năng lực đích được kiểm tra | Biểu diễn sau ép kiểu |
+| --- | --- | --- |
+| `ConfigNull` | `has_null` | Chuỗi rỗng `""` (`coerced_to: "empty-string"`). |
+| `ConfigBytes` | `has_bytes` | Chuỗi Base64 có đệm chuẩn (`coerced_to: "base64-string"`). |
+| `ConfigOffsetDateTime` | `has_offset_datetime` | Chuỗi RFC 3339 (`coerced_to: "string"`). |
+| `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | Chuỗi RFC 3339 (`coerced_to: "string"`). |
+| `ConfigDuration` | `has_duration` | Văn bản khoảng thời gian thu gọn (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`). |
+| `ConfigTagged(tag, payload)` | *(luôn gây mất mát)* | Tước bỏ thẻ và ép kiểu đệ quy `payload` (`coerced_to: "untagged-payload"`). |
+| `ConfigArray` không đồng nhất | `has_heterogeneous_arrays` | Mảng các chuỗi `type_name` của phần tử (`coerced_to: "string-array"`). |
+
+## Các bộ điều hợp định dạng tích hợp sẵn {#built-in-format-adapters}
+
+### `core.configuration.toml` — TOML 1.0 {#core-configuration-toml-toml-1-0}
+
+`core.configuration.toml` hiện thực trình phân tích và tuần tự hóa [TOML 1.0.0](https://toml.io/en/v1.0.0) nghiêm ngặt với các giới hạn tài nguyên tích hợp (độ sâu 128, chuỗi 32 MiB, mảng 1.000.000 phần tử, bảng 1.000.000 khóa).
+
+- **`TomlValue` (10 biến thể):** `TomlString(Text)`, `TomlInt(Int)`, `TomlFloat(Float)`, `TomlBool(Bool)`, `TomlOffsetDateTime(Rfc3339Time)`, `TomlLocalDateTime(Rfc3339Time)`, `TomlLocalDate(Rfc3339Time)`, `TomlLocalTime(Rfc3339Time)`, `TomlArray(List<TomlValue>)`, `TomlTable(Map<Text, TomlValue>)`.
+- **`TomlError` & `TomlErrorKind`:** `TomlError` công khai `kind(&self) -> &TomlErrorKind` và `position(&self) -> (Int, Int)` (dòng đánh số từ 1 và cột byte UTF-8) và triển khai `Display`, `Debug`, `PartialEq` và `Eq`. `TomlErrorKind` có 16 biến thể (`UnexpectedEof`, `UnexpectedChar`, `InvalidEscape`, `InvalidNumber`, `InvalidUnicode`, `InvalidDateTime`, `DuplicateKey`, `DepthLimit`, `StringTooLong`, `TableTooLarge`, `ArrayTooLarge`, `TrailingGarbage`, `EmptyKey`, `KeyAfterValue`, `RedefineSuperTable`, `TypeMismatchInArray`).
+
+| Hàm | Chữ ký | Mô tả |
+| --- | --- | --- |
+| `parse` | `fn parse(source: &Text) -> Result<TomlValue, TomlError>` | Phân tích tài liệu TOML thành `TomlValue.TomlTable`. |
+| `parse_table` | `fn parse_table(source: &Text) -> Result<Map<Text, TomlValue>, TomlError>` | Phân tích trực tiếp thành bản đồ bảng gốc. |
+| `stringify` | `fn stringify(value: &TomlValue) -> Text` | Biểu diễn nội tuyến thu gọn. |
+| `stringify_pretty` | `fn stringify_pretty(value: &TomlValue) -> Text` | Bố cục bảng nhiều dòng với khóa/bảng con đã sắp xếp trong khi vẫn bảo toàn thứ tự phần tử mảng bảng. |
+| `to_config_value` | `fn to_config_value(t: &TomlValue) -> ConfigValue` | Nhúng không mất mát vào `ConfigValue`. |
+| `from_config_value` | `fn from_config_value(v: &ConfigValue) -> Result<TomlValue, ConfigError>` | Nghịch đảo bộ phận; từ chối `ConfigNull`, `ConfigBytes`, `ConfigDuration` và `ConfigTagged` với `UnsupportedFeature`. |
+| `toml_format` / `TomlFormat` | `fn toml_format() -> TomlFormat` | Bộ điều hợp `ConfigFormat` (`format_id = "toml"`, phần mở rộng `"toml"`, MIME `"application/toml"` và `"text/x-toml"`). |
+| `register` | `fn register(reg: &FormatRegistry) -> Result<(), Text>` | Đăng ký `TomlFormat` vào `reg`. |
+
+### `core.configuration.json` — JSON {#core-configuration-json-json}
+
+`core.configuration.json` bọc `core.encoding.json` thành một bộ điều hợp `ConfigFormat` (`format_id = "json"`, phần mở rộng `"json"`, MIME `"application/json"`). Khác với `core.configuration.toml`, các hàm trợ giúp chuyển đổi của nó mang tiền tố `json_`:
+
+| Hàm | Chữ ký | Mô tả |
+| --- | --- | --- |
+| `json_format` / `JsonFormat` | `fn json_format() -> JsonFormat` | Khởi tạo bộ điều hợp `ConfigFormat` cho JSON. |
+| `json_to_config_value` | `fn json_to_config_value(value: &JsonValue) -> ConfigValue` | Nhúng không mất mát bảo toàn `JsonInt`, `JsonFloat`, `JsonNull`, mảng và đối tượng. |
+| `json_from_config_value` | `fn json_from_config_value(value: &ConfigValue) -> Result<JsonValue, ConfigError>` | Từ chối số thực không hữu hạn (`InvalidNumber`) và các biến thể không thuộc JSON như byte, ngày giờ, khoảng thời gian và giá trị gắn thẻ (`UnsupportedFeature`). |
+| `from_json_error` | `fn from_json_error(error: JsonError) -> ConfigError` | Chuyển đổi `JsonError` trong khi bảo toàn dòng, cột, độ lệch byte và thông điệp. |
+| `register_json_format` | `fn register_json_format(registry: &FormatRegistry) -> Result<(), Text>` | Đăng ký `JsonFormat` vào `registry`. |
 
 ## Phân loại lỗi {#error-taxonomy}
 
-Một `ConfigError` mang theo định dạng đã báo cáo nó, một loại (kind) có cấu trúc và một thông báo. Bên gọi có thể đọc trực tiếp từng trường. Đối với lỗi có vị trí trong mã nguồn, `line` và `column` bắt đầu từ một. Cột đếm theo số byte UTF-8 kể từ đầu dòng. `byte_offset` đếm số byte kể từ đầu tài liệu, bắt đầu từ không.
+Một `ConfigError` mang `format_id` phát sinh, `kind` có cấu trúc, tọa độ nguồn (`line` và `column` đánh số từ 1 với cột byte UTF-8; `byte_offset` đánh số từ 0), `message` dễ đọc và `path` tài liệu tùy chọn:
 
 ```verum
 public type ConfigError is {
@@ -113,26 +230,31 @@ public type ConfigError is {
 };
 ```
 
-`config_err` tạo một lỗi với `path` được đặt thành `Maybe.None`. `with_path(error, path)` trả về một lỗi với đường dẫn tài liệu đó và giữ nguyên định dạng, loại lỗi, vị trí nguồn và thông báo. `config_error_kind_name(&kind)` trả về tên biến thể chuẩn tắc, và `category(&kind)` ánh xạ mỗi `ConfigErrorKind` vào `ConfigErrorCategory` năm cấp (`EcClient`, `EcUpstream`, `EcResource`, `EcConversion`, `EcInternal`).
+- `config_err(format_id, kind, line, column, byte_offset, message) -> ConfigError` đặt `path` thành `Maybe.None`.
+- `with_path(err: ConfigError, path: Text) -> ConfigError` gắn `Maybe.Some(path)` trong khi bảo toàn mọi trường khác.
+- `category(k: &ConfigErrorKind) -> ConfigErrorCategory` ánh xạ từng loại lỗi tới `ConfigErrorCategory` năm mức (`EcClient`, `EcUpstream`, `EcResource`, `EcConversion`, `EcInternal`).
+- `core.configuration.error.config_error_kind_name(k: &ConfigErrorKind) -> Text` trả về tên biến thể chuẩn tắc. Lưu ý rằng `config_error_kind_name` nằm trong **`core.configuration.error`** và **không** được xuất lại tại gốc `core.configuration`.
 
-`core.configuration.error` cung cấp các hàm trợ giúp `FormatId` chuẩn tắc (`format_id_toml`, `format_id_json`, `format_id_yaml`, `format_id_jsonc`, `format_id_json5`, `format_id_ini`, `format_id_properties`, `format_id_hcl`, `format_id_hocon`, `format_id_nestedtext`, `format_id_kdl`, `format_id_cue`, `format_id_dhall`). Chỉ TOML và JSON đi kèm bộ điều hợp tích hợp sẵn; các định danh còn lại có sẵn cho các bộ điều hợp tùy chỉnh hoặc bên ngoài. `core.configuration.json.from_json_error` chuyển dịch một `JsonError` thành `ConfigError` trong khi vẫn bảo toàn tọa độ và thông báo được báo cáo của nó.
+### `FormatId` và các hàm trợ giúp chuẩn tắc {#formatid-and-canonical-helpers}
 
-`FormatId` chấp nhận 1–32 byte ASCII: byte đầu tiên phải là chữ thường `a`–`z`, và phần còn lại có thể là chữ cái thường, chữ số, `_` hoặc `-`. Đây là một `Text` tinh chỉnh với các triển khai `PartialEq`, `Eq`, `Clone`, `Hash` và `Debug` tường minh. Phép so sánh và băm quan sát văn bản nền thông qua các tham chiếu mượn chỉ đọc; các định danh bằng nhau có cùng mã băm với vật mang văn bản của chúng. Định dạng `Debug` bọc trực tiếp định danh đã được xác thực trong dấu ngoặc kép vì bảng chữ cái ASCII được phép không chứa ký tự nào cần thoát (escape).
+`FormatId` là một `Text` tinh chế (refined) chấp nhận 1–32 byte ASCII: byte đầu tiên phải là chữ thường `a`–`z`, và các byte còn lại có thể là `a`–`z`, `0`–`9`, `_` hoặc `-`. Nó triển khai `PartialEq`, `Eq`, `Clone`, `Hash` và `Debug` trực tiếp trên vật mang `Text` nền tảng của mình.
 
-`kind` xác định lỗi cụ thể:
+`core.configuration.error` (được xuất lại tại gốc) định nghĩa 13 hàm tạo `FormatId` chuẩn tắc: `format_id_toml`, `format_id_json`, `format_id_yaml`, `format_id_jsonc`, `format_id_json5`, `format_id_ini`, `format_id_properties`, `format_id_hcl`, `format_id_hocon`, `format_id_nestedtext`, `format_id_kdl`, `format_id_cue` và `format_id_dhall`. Chỉ TOML và JSON đi kèm bộ điều hợp tích hợp; các định danh còn lại được dành riêng cho các bộ điều hợp tùy chỉnh đăng ký với `FormatRegistry`.
 
-| Nhóm | Các loại (Kinds) |
-|---|---|
-| Cú pháp | `UnexpectedEof` `UnexpectedChar` `InvalidEscape` `InvalidNumber` `InvalidUnicode` `InvalidDateTime` `InvalidDuration` `InvalidIndent` `InvalidEncoding` `TrailingGarbage` |
-| Cấu trúc | `EmptyKey` `DuplicateKey` `KeyAfterValue` `RedefineSuperTable` `TypeMismatchInArray` `UnclosedBlock` |
-| Giới hạn tài nguyên | `DepthLimit` `StringTooLong` `TableTooLarge` `ArrayTooLarge` `TotalSizeExceeded` |
-| Ngữ nghĩa / lược đồ | `SchemaViolation` `RefinementViolation` `UnknownField` `ValueOutOfRange` `InvalidReference` `CircularReference` |
-| Chuyển đổi | `LossyConversion` `UnsupportedFeature` |
-| I/O | `IoFileNotFound` `IoPermissionDenied` `IoOther` |
+### Các biến thể `ConfigErrorKind` {#configerrorkind-variants}
 
-## Ví dụ kết hợp {#composition-example}
+| Nhóm | `ConfigErrorCategory` | Các biến thể |
+| --- | --- | --- |
+| Cú pháp | `EcClient` | `UnexpectedEof`, `UnexpectedChar`, `InvalidEscape`, `InvalidNumber`, `InvalidUnicode`, `InvalidDateTime`, `InvalidDuration`, `InvalidIndent`, `InvalidEncoding`, `TrailingGarbage` |
+| Cấu trúc | `EcClient` | `EmptyKey`, `DuplicateKey`, `KeyAfterValue`, `RedefineSuperTable`, `TypeMismatchInArray`, `UnclosedBlock` |
+| Ngữ nghĩa / lược đồ | `EcClient` | `SchemaViolation`, `RefinementViolation`, `UnknownField`, `ValueOutOfRange`, `InvalidReference`, `CircularReference` |
+| Giới hạn tài nguyên | `EcResource` | `DepthLimit`, `StringTooLong`, `TableTooLarge`, `ArrayTooLarge`, `TotalSizeExceeded` |
+| Chuyển đổi | `EcConversion` | `LossyConversion`, `UnsupportedFeature` |
+| I/O | `EcUpstream` | `IoFileNotFound`, `IoPermissionDenied`, `IoOther` |
 
-Hàm này chuyển đổi một tài liệu TOML chứa các giá trị tương thích JSON. Ví dụ, `answer = 42` tạo ra `{"answer":42}`. Bên gọi nhận được lỗi phân tích cú pháp hoặc tuần tự hóa nếu một trong hai thao tác thất bại.
+## Ví dụ minh họa TOML ↔ JSON {#worked-toml-json-examples}
+
+### Kết hợp bộ điều hợp trực tiếp (tập con không mất mát) {#direct-adapter-composition-lossless-subset}
 
 ```verum
 mount core.configuration.error.ConfigError;
@@ -146,14 +268,60 @@ fn toml_to_json(source: &Text) -> Result<Text, ConfigError> {
 }
 ```
 
-Sử dụng `core.base.env.vars()` để đọc bản chụp nhanh của môi trường tiến trình. Mỗi lần lặp trả về một cặp `(Text, Text)` chứa tên và giá trị của nó.
+### Chuyển đổi có kiểm tra năng lực kèm cảnh báo {#capability-checked-conversion-with-warnings}
+
+Khi một tài liệu TOML chứa một ngày giờ gốc (thứ mà JSON không có), `LossPolicy.AcceptWithWarnings` ép kiểu nó thành một chuỗi RFC 3339 và báo cáo đường dẫn tài liệu chính xác:
 
 ```verum
-mount core.base.env.{vars};
+mount core.configuration.{
+    ConfigError, ConvertedDocument, LossPolicy, convert_text,
+};
+mount core.configuration.json.json_format;
+mount core.configuration.toml.toml_format;
 
-for (key, value) in vars() {
-    // gộp vào lớp phủ (overlay) của riêng bạn theo chiến lược hợp nhất bạn muốn
+fn export_manifest_json(toml_doc: &Text) -> Result<ConvertedDocument, ConfigError> {
+    let src = toml_format();
+    let dst = json_format();
+    let converted = convert_text(toml_doc, &src, &dst, LossPolicy.AcceptWithWarnings)?;
+    for w in converted.warnings.iter() {
+        print(f"coerced {w.path}: {w.feature} -> {w.coerced_to}");
+    }
+    Result.Ok(converted)
 }
 ```
 
-Không có trình nạp lược đồ có định kiểu, bộ hợp nhất lớp phủ đệ quy hay bộ nội suy biến môi trường tích hợp sẵn trong `core.configuration`. Mã ứng dụng tự lắp ghép các giá trị mặc định, tài liệu đã phân tích cú pháp và các lớp phủ môi trường trực tiếp từ `ConfigValue`, `ConfigFormat` và `core.base.env.vars()`.
+### Phủ lớp biến môi trường {#layering-environment-variables}
+
+`core.configuration` không bao gồm trình gắn lược đồ định kiểu tích hợp sẵn, trình gộp lớp đệ quy hay trình nội suy biến môi trường. Hãy kết hợp các bảng `ConfigValue` đã phân tích với `core.base.env.vars()` một cách tường minh:
+
+```verum
+mount core.base.env.vars;
+mount core.configuration.{ConfigValue, string_v};
+
+fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
+    for (key, value) in vars() {
+        if key.starts_with(prefix) {
+            let trimmed = key.substring(prefix.len(), key.len()).to_lowercase();
+            table.insert(trimmed, string_v(value));
+        }
+    }
+}
+```
+
+## Trạng thái {#status}
+
+| Tệp | Trạng thái | Ghi chú |
+| --- | --- | --- |
+| `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`, `ConfigErrorKind`, `ConfigErrorCategory`, `category`, `config_err` và `with_path`. |
+| `value.vr` | **unverified** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — các vị từ, bộ truy cập và đẳng thức của `ConfigValue`. |
+| `format.vr` | **unverified** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) và [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — tùy chọn giao thức, năng lực và tra cứu sổ đăng ký. |
+| `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — xác thực và ép kiểu `LossPolicy`. |
+| `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — trình phân tích, trình ghi và dữ liệu mẫu bản kê khai TOML 1.0. |
+| `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — khứ hồi bộ điều hợp JSON và chuyển đổi lỗi. |
+
+## Xem thêm {#see-also}
+
+- [`core.encoding`](/vi/docs/stdlib/encoding) — bộ giải mã/mã hóa JSON và Base64 nền tảng.
+- [`core.time`](/vi/docs/stdlib/time) — các vật mang `Rfc3339Time` và `Duration` được nhúng trong `ConfigValue`.
+- [`core.cog`](/vi/docs/stdlib/cog) — bản kê khai gói được phân tích bằng `core.configuration.toml`.
+- [`core.base`](/vi/docs/stdlib/base) — `core.base.env.vars()` cho lớp phủ môi trường tiến trình.

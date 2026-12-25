@@ -2,9 +2,11 @@
 sidebar_position: 5
 title: "Listener — vòng lặp chấp nhận, tắt hai pha, SO_REUSEPORT"
 description: "Bộ lắng nghe TCP với vòng lặp chấp nhận dùng chung, giao thức ConnectionRunner cho các biến thể HTTP/1.1 thuần và TLS, xả tải êm dịu kèm dừng cứng, cô lập tác vụ theo kết nối và thực thi ngân sách đồng thời."
+status: unverified
+status_detail: "Vòng lặp chấp nhận, ConnectionRunner, PlainHttp1Runner, xả tải/tắt máy chủ hai pha và gắn kết SO_REUSEPORT đã được triển khai trong core.net.weft.listener; việc phục vụ đầy đủ và vòng đời tắt máy chủ ở mã gốc cần được xác thực riêng."
 locale: "vi"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "4b7addbc1768e2bd"
+canonicalSha256: "a205b1d609e88321"
 slug: "/vi/docs/stdlib/net/weft/listener"
 ---
 
@@ -152,7 +154,7 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     public fn shutdown_token(&self) -> CancellationToken
     public fn drain_handle(&self) -> Shared<AtomicBool>
 
-    /// Phase-1 shutdown: stop accepting new connections, signal
+    /// Graceful drain: stop accepting new connections and signal
     /// keep-alive connections to stamp `Connection: close` next.
     public fn begin_drain(&self)
 
@@ -176,7 +178,7 @@ handler phải hiện thực `WsHandler`, `Send` và `Sync` đồng thời thỏ
 
 ## Tắt máy chủ hai pha {#two-phase-shutdown}
 
-Pha 1 — `begin_drain()`:
+Giai đoạn 1 — `begin_drain()`:
 
 - Cờ `draining` chuyển sang `true`.
 - Vòng lặp chấp nhận kiểm tra cờ ở đầu mỗi vòng lặp và thoát ra.
@@ -184,7 +186,7 @@ Pha 1 — `begin_drain()`:
   tiếp theo của chúng và đóng dấu `Connection: close` lên phản hồi, để
   máy khách ngắt kết nối sạch sẽ sau thêm một lượt khứ hồi.
 
-Pha 2 — `shutdown()`:
+Giai đoạn 2 — `shutdown()`:
 
 - Gọi `begin_drain()`.
 - Hủy bỏ token hủy bỏ.
@@ -232,16 +234,11 @@ từ kênh, chờ bộ định thời — tất cả đều kiểm tra token. Đ
 giới lan truyền dự kiến; tính đúng đắn đầy đủ khi tắt máy chủ và dọn dẹp
 ở mã gốc vẫn chịu các giới hạn về phạm vi kiểm chứng nêu trên.
 
-## Trạng thái {#status}
+## Các hạn chế đã biết {#known-limitations}
 
-- **Bề mặt hiện thực**: vòng lặp chấp nhận, xả tải và gắn kết `SO_REUSEPORT`.
-- **Tuân thủ**: các bộ kiểm thử `graceful_shutdown` và
-  `slow_loris_pool_exhaustion` chứa các kiểm tra vòng đời. Các kiểm tra
-  nguyên tử và HTTP có trọng tâm nêu trên chưa chứng minh được tính đúng
-  đắn hoàn chỉnh khi phục vụ hoặc tắt máy chủ ở mã gốc.
-- **Ngoài phạm vi bản phát hành hiện tại**: io_uring multi-shot accept,
-  bộ đệm đã đăng ký (registered buffers) và gửi zero-copy đòi hỏi thêm
-  các intrinsic ở mức nhân hệ điều hành.
+- Các bài kiểm tra nguyên tử và HTTP trên trình thông dịch chưa chứng minh được tính đúng đắn hoàn chỉnh khi phục vụ hoặc tắt máy chủ ở mã gốc (xem cảnh báo ở trên).
+- `io_uring` multi-shot accept, bộ đệm cố định đã đăng ký (registered fixed buffers) và gửi zero-copy đòi hỏi thêm các intrinsic mức nhân hệ điều hành trên Linux.
+- Định tuyến ID kết nối bằng eBPF cho khởi động lại xanh/lam UDP/QUIC không rớt kết nối hiện chưa được hiện thực.
 
 ## Tài liệu liên quan {#related-documentation}
 

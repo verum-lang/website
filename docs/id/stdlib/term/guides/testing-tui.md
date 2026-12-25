@@ -4,8 +4,10 @@ title: Menguji aplikasi TUI
 description: "Uji unit untuk `update`, uji snapshot untuk `view`, dan uji integrasi dengan terminal virtual."
 locale: "id"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "800d6be12a655feb"
+canonicalSha256: "a4d9d1a7eba5d18f"
 slug: "/id/docs/stdlib/term/guides/testing-tui"
+status: unverified
+status_detail: "Panduan pengujian model core.term dan snapshot Buffer; suite konformans Layer 3 dan Layer 6 masih belum terverifikasi di INVENTORY.md."
 ---
 
 # Menguji aplikasi TUI {#testing-tui-applications}

@@ -1,55 +1,45 @@
 ---
 sidebar_position: 5
 title: "Lapisan rekaman TLS 1.3 (RFC 8446 §5)"
-description: "Pembingkaian plaintext luar, padding plaintext dalam, penyegelan/pembukaan AEAD, dan monotonisitas penghitung urutan."
+description: "Pembingkaian plaintext luar, padding plaintext dalam, segel/buka AEAD, monotonisitas penghitung urutan, dan perakitan ulang fragmen jabat tangan."
+status: unverified
+status_detail: "Pembingkaian rekaman, AeadState, dan HandshakeReassembler diimplementasikan di core.net.tls13.record; core-tests/net/tls13/record/content_type saat ini berstatus unverified di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "814922ff03a0554c"
+canonicalSha256: "517b77cb07d2653f"
 slug: "/id/docs/stdlib/net/tls/record-layer"
 ---
 
 # Lapisan rekaman TLS 1.3 — RFC 8446 §5 {#tls-1-3-record-layer-rfc-8446-5}
 
-`core.net.tls13.record` mengimplementasikan pembungkusan rekaman yang berada
-di antara emisi pesan handshake dan jaringan. Lapisan ini memiliki dua
-pembawa:
+`core.net.tls13.record` mengimplementasikan pembingkaian rekaman yang berada di antara muatan jabat tangan/aplikasi TLS 1.3 dan aliran transpor. Modul ini memodelkan dua pembawa RFC 8446:
 
-- **TLSPlaintext** — rekaman pra-enkripsi (handshake awal,
-  ChangeCipherSpec tiruan untuk kompatibilitas middlebox).
-- **TLSCiphertext** — rekaman tersegel AEAD setelah pemasangan kunci.
+- **`TlsPlaintext`** — rekaman pra-enkripsi (penerbangan jabat tangan awal dan rekaman kompatibilitas `ChangeCipherSpec` lawas).
+- **`TLSCiphertext`** — rekaman bersegel AEAD yang disegel dan dibuka oleh `AeadState` setelah kunci lalu lintas dipasang.
 
-## Rekaman luar (TLSPlaintext, §5.1) {#outer-record-tlsplaintext-5-1}
+## Rekaman luar (`TlsPlaintext`, §5.1) {#outer-record-tlsplaintext-5-1}
 
-```
-struct {
-    ContentType type;            ← u8, salah satu dari {20, 21, 22, 23}
-    ProtocolVersion legacy_record_version = 0x0303;
-    uint16 length;
-    opaque fragment[TLSPlaintext.length];
-} TLSPlaintext;
+```text
+TLSPlaintext {
+    ContentType     type;                      // u8 dalam {20, 21, 22, 23}
+    ProtocolVersion legacy_record_version;     // selalu 0x0303 pada kawat
+    uint16          length;
+    opaque          fragment[length];
+}
 ```
 
 Titik kode `ContentType` (`core.net.tls13.record.content_type`):
 
-| Kode | Nama | Penggunaan |
-|:---:|------|-----|
-| 0 | `Invalid` | Tidak pernah ditulis; ditolak saat penerimaan |
-| 20 | `ChangeCipherSpec` | Tiruan warisan, kompatibilitas middlebox §D.4 |
-| 21 | `Alert` | Peringatan/galat fatal (RFC 8446 §6) |
-| 22 | `Handshake` | ClientHello, ServerHello, ... |
-| 23 | `ApplicationData` | Tipe luar seluruh rekaman terenkripsi |
-| lainnya | `Unknown(UInt8)` | Titik kode kawat yang tidak dikenali |
+| Kode | Varian | Kegunaan |
+| :---: | --- | --- |
+| `0` | `Invalid` | Tidak pernah ditulis; ditolak saat penerimaan |
+| `20` | `ChangeCipherSpec` | Kompatibilitas middlebox lawas (§D.4) |
+| `21` | `Alert` | Peringatan dan alert fatal (RFC 8446 §6) |
+| `22` | `Handshake` | `ClientHello`, `ServerHello`, dan pesan jabat tangan lainnya |
+| `23` | `ApplicationData` | Tipe rekaman luar untuk semua rekaman TLS 1.3 terenkripsi |
+| lainnya | `Unknown(UInt8)` | Titik kode kawat yang tidak dikenal |
 
-Konstanta: `legacy_record_version` selalu `0x0303` pada kawat
-(sentinel TLS 1.2 — versi sebenarnya dinegosiasikan melalui
-`supported_versions`).
-
-Batas panjang fragmen di `core.net.tls13.record.plaintext`:
-`MAX_PLAINTEXT_SIZE = 16384` (2¹⁴) dan `MAX_CIPHERTEXT_SIZE = 16640`
-(2¹⁴ + 256). `TlsPlaintext.encode` menolak fragmen yang lebih besar dari
-`MAX_PLAINTEXT_SIZE` dengan `RecordEncodeError.FragmentTooLarge(Int)`.
-Bidang-bidang `TlsPlaintext` bersifat `public(in core.net)`, sehingga rekaman plaintext
-dibangun oleh lapisan handshake dan sesi di dalam `core.net`:
+Batas panjang di `core.net.tls13.record.plaintext`: `MAX_PLAINTEXT_SIZE = 16384` (2¹⁴) dan `MAX_CIPHERTEXT_SIZE = 16640` (2¹⁴ + 256). `TlsPlaintext.encode` menolak fragmen yang melampaui `MAX_PLAINTEXT_SIZE` dengan `RecordEncodeError.FragmentTooLarge(Int)`. Field pada `TlsPlaintext` membawa visibilitas `public(in core.net)`:
 
 ```verum
 public type TlsPlaintext is {
@@ -61,65 +51,49 @@ public type RecordEncodeError is
       FragmentTooLarge(Int);
 ```
 
-Tata letak persis-byte untuk rekaman Handshake kosong:
+Sebuah rekaman `Handshake` kosong dikodekan sebagai header 5-bita `[0x16, 0x03, 0x03, 0x00, 0x00]`.
 
-```
-[0x16] [0x03 0x03] [0x00 0x00]
-  ^^   ^^^^^^^^^^^ ^^^^^^^^^^^
-  tipe ver. waris. panjang = 0
-```
+## Plaintext dalam (`TLSInnerPlaintext`, §5.2) {#inner-plaintext-tlsinnerplaintext-5-2}
 
-Lihat [`tls_plaintext_encode_kat`](#references).
+Rekaman terenkripsi selalu membawa tipe konten luar `ApplicationData` (`23`). Di dalam ciphertext AEAD, muatan dalam yang telah didekripsi memiliki tata letak:
 
-## Plaintext dalam (TLSInnerPlaintext, §5.2) {#inner-plaintext-tlsinnerplaintext-5-2}
-
-Setelah pemasangan kunci, kawat membawa ciphertext; blob dalam yang telah
-didekripsi memiliki bentuk berikut:
-
-```
-struct {
-    opaque     content[TLSPlaintext.length];
-    ContentType type;                          ← tipe sebenarnya
-    uint8      zeros[length_of_padding];
-} TLSInnerPlaintext;
+```text
+TLSInnerPlaintext {
+    opaque      content[len];
+    ContentType type;                  // ContentType dalam yang sebenarnya
+    uint8       zeros[padding_len];
+}
 ```
 
-ContentType *luar* selalu `ApplicationData` (23) terlepas dari tipe
-dalamnya. Pasca-dekripsi, `parse_inner_plaintext` memindai byte nol di bagian
-belakang secara mundur untuk menemukan byte `ContentType` yang sebenarnya:
+`parse_inner_plaintext` memindai mundur melewati bita padding nol di akhir untuk menemukan `ContentType` yang sebenarnya:
 
 ```verum
-mount core.net.tls13.record.content_type.ContentType;
+mount core.net.tls13.record.content_type.{ContentType};
 mount core.net.tls13.record.plaintext.{
-    build_inner_plaintext, parse_inner_plaintext,
+    build_inner_plaintext, parse_inner_plaintext, RecordDecodeError,
 };
 
-fn roundtrip_inner() {
+fn roundtrip_inner() -> Result<(), RecordDecodeError> {
     let inner = build_inner_plaintext(
         &[0x41_u8, 0x42_u8],
         ContentType.ApplicationData,
         4,
     );
-    let (content_type, payload) = parse_inner_plaintext(inner.as_slice()).unwrap();
+    let (content_type, payload) = parse_inner_plaintext(inner.as_slice())?;
     assert(content_type is ContentType.ApplicationData);
     assert_eq(payload.len(), 2);
+    Result.Ok(())
 }
 ```
 
-Kondisi penolakan (`RecordDecodeError` di `core.net.tls13.record.plaintext`):
+Varian galat di `RecordDecodeError`:
 
-- **`RecordDecodeError.NoContentType`** — blob kosong atau berisi nol semua (hanya
-  padding; tidak ada byte tipe konten non-nol).
-- **`RecordDecodeError.InvalidInnerType`** — varian galat tercadang ketika
-  tipe konten dalam yang didekode adalah `ContentType.Invalid` (`0`).
+- `RecordDecodeError.NoContentType` — penyangga terdekripsi kosong atau nol semua tanpa bita tipe konten bukan nol.
+- `RecordDecodeError.InvalidInnerType` — tipe konten dalam yang didekode adalah `ContentType.Invalid` (`0`).
 
-Lihat [`inner_plaintext_roundtrip`](#references).
+## Segel dan buka AEAD (`AeadState`, §5.2–§5.3) {#aead-seal-and-open-aeadstate-5-2-5-3}
 
-## Penyegelan / pembukaan AEAD (§5.2) {#aead-seal-open-5-2}
-
-`AeadState` per arah menyimpan kunci lalu lintas, IV statis, dan penghitung
-urutan yang meningkat secara monoton (bidang-bidangnya privat; bangun dengan
-`AeadState.new(kind, key, iv)` dan periksa penghitung dengan `seq(&self)`):
+Setiap arah lalu lintas memiliki satu `AeadState` yang diinisialisasi melalui `AeadState.new(kind, key, iv)` (periksa penghitung urutan melalui `seq(&self) -> UInt64`):
 
 ```verum
 public type AeadState is {
@@ -130,49 +104,29 @@ public type AeadState is {
 };
 ```
 
-Nonce per rekaman (§5.3):
+Nonce 12-bita per rekaman (§5.3):
 
-```
-nonce = iv XOR pad_left_64(seq, 12 bytes)
+```text
+nonce = iv XOR pad_left_64(seq, 12 bita)
 ```
 
-`seq` di-XOR dalam urutan byte big-endian ke *8 byte terakhir* dari `iv`;
-4 byte pertama `iv` diteruskan tanpa perubahan.
+`seq` di-XOR dalam urutan bita big-endian ke 8 bita terakhir dari `iv`; 4 bita terdepan dari `iv` diteruskan tanpa perubahan.
 
 `AeadState.seal(&mut self, content: &[Byte], content_type: ContentType, padding_len: Int) -> Result<List<Byte>, Tls13RecordError>`:
 
 1. Kembalikan `Tls13RecordError.SequenceOverflow` jika `seq >= 0xFFFFFFFFFFFFFFFF_u64`.
-2. Bangun plaintext dalam (`content || content_type || zeros[padding_len]`).
-   Tolak dengan `Tls13RecordError.PlaintextTooLarge(inner.len())` jika
-   `inner.len() > MAX_PLAINTEXT_SIZE` (oleh karena itu, rekaman tanpa padding membawa paling
-   banyak `MAX_PLAINTEXT_SIZE - 1` byte konten).
-3. Hitung AAD = tajuk luar 5-byte `[23, 0x03, 0x03, ct_len_hi, ct_len_lo]`
-   dengan `ct_len = inner.len() + tag_len`.
-4. Hitung nonce sesuai di atas dan segel `inner` dengan `(key, nonce, aad)`.
-5. Naikkan `seq += 1` dan pancarkan tajuk luar + ciphertext.
+2. Bangun plaintext dalam (`content || content_type || zeros[padding_len]`). Kembalikan `Tls13RecordError.PlaintextTooLarge(inner.len())` jika `inner.len() > MAX_PLAINTEXT_SIZE` (rekaman tanpa padding menampung paling banyak `MAX_PLAINTEXT_SIZE - 1` bita konten).
+3. Bentuk header luar 5-bita `[23, 0x03, 0x03, ct_len_hi, ct_len_lo]` (`ct_len = inner.len() + tag_len`) sebagai AAD.
+4. Segel `inner` di bawah `(key, nonce, aad)`, naikkan `seq += 1`, dan kembalikan `header || ciphertext`.
 
 `AeadState.open(&mut self, record: &[Byte]) -> Result<(ContentType, List<Byte>), Tls13RecordError>`:
 
-1. Tolak dengan `SequenceOverflow` jika `seq >= 0xFFFFFFFFFFFFFFFF_u64`, dan
-   `CiphertextTooShort` jika `record.len() < 5 + tag_len`.
-2. Wajibkan tipe luar `ApplicationData` (jika tidak, `BadContentType`). Periksa bahwa
-   panjang tajuk 16-bit `ct_len <= MAX_CIPHERTEXT_SIZE` dan
-   `record.len() == 5 + ct_len` (jika tidak, `CiphertextTooShort`).
-3. Turunkan nonce dari IV statis dan nomor urutan saat ini, lalu
-   autentikasi ciphertext dengan tajuk luar 5-byte sebagai AAD. Tag yang tidak
-   valid atau kunci yang salah mengembalikan `Tls13RecordError.AeadFailure` dan membiarkan `seq`
-   tidak berubah.
-4. Setelah autentikasi berhasil, naikkan `seq += 1` dan urai tipe konten
-   dalam serta muatannya. Plaintext dalam yang cacat mengembalikan
-   `Tls13RecordError.InnerPlaintextMalformed` setelah kenaikan.
+1. Tolak dengan `SequenceOverflow` pada nilai maks `UInt64`, atau `CiphertextTooShort` jika `record.len() < 5 + tag_len`.
+2. Syaratkan tipe luar `ApplicationData` (selainnya `BadContentType`), `ct_len <= MAX_CIPHERTEXT_SIZE`, dan `record.len() == 5 + ct_len` (selainnya `CiphertextTooShort`).
+3. Verifikasi tag AEAD menggunakan header luar 5-bita sebagai AAD; kegagalan tag mengembalikan `Tls13RecordError.AeadFailure` tanpa memajukan `seq`.
+4. Majukan `seq += 1` dan kupas padding/tipe dalam; plaintext dalam yang cacat mengembalikan `Tls13RecordError.InnerPlaintextMalformed`.
 
-Kontrak monotonisitas penghitung urutan diperiksa di
-[`v8_aead_seq_theorem`](#references).
-
-## Katalog galat {#error-catalogue}
-
-Pasang `Tls13RecordError` dari `core.net.tls13` (atau `core.net.tls13.record`) untuk
-mencocokkan kegagalan lapisan rekaman:
+## Katalog galat (`Tls13RecordError`) {#error-catalogue-tls13recorderror}
 
 ```verum
 public type Tls13RecordError is
@@ -184,68 +138,36 @@ public type Tls13RecordError is
     | InnerPlaintextMalformed;
 ```
 
-- `SequenceOverflow` — penghitung urutan mencapai maksimum `UInt64` (`2⁶⁴ − 1`);
-  pemanggil harus melakukan rekey atau menutup koneksi.
-- `AeadFailure` — verifikasi tag gagal, panjang kunci tidak cocok dengan `AeadKind`,
-  atau keluarga sandi tidak didukung untuk penyegelan/pembukaan. Baik kasus perusakan
-  maupun kunci salah dicakup dalam [`aead_state_roundtrip`](#references).
-- `PlaintextTooLarge(Int)` — panjang plaintext dalam melampaui
-  `MAX_PLAINTEXT_SIZE`.
-- `CiphertextTooShort` — rekaman lebih pendek dari `5 + tag_len`, bidang panjang di atas
-  `MAX_CIPHERTEXT_SIZE`, atau panjang luar tidak cocok dengan panjang buffer.
-- `BadContentType` — tipe rekaman luar yang diterima ≠ `ApplicationData`
-  setelah pemasangan kunci.
-- `InnerPlaintextMalformed` — muatan terautentikasi tidak mengandung `ContentType`
-  dalam yang valid.
+| Varian | Penyebab |
+| --- | --- |
+| `SequenceOverflow` | Penghitung urutan mencapai `2⁶⁴ − 1`; pemanggil harus mengganti kunci (`KeyUpdate`) atau menutup |
+| `AeadFailure` | Verifikasi tag AEAD gagal, panjang kunci tidak cocok dengan `AeadKind`, atau keluarga sandi tidak didukung |
+| `PlaintextTooLarge(Int)` | Plaintext dalam melampaui `MAX_PLAINTEXT_SIZE` (`16384`) |
+| `CiphertextTooShort` | Rekaman lebih pendek dari `5 + tag_len`, panjang di atas `MAX_CIPHERTEXT_SIZE`, atau ketidakcocokan panjang luar |
+| `BadContentType` | Tipe rekaman luar bukan `ApplicationData` (`23`) setelah enkripsi diaktifkan |
+| `InnerPlaintextMalformed` | Plaintext terautentikasi tidak memiliki `ContentType` dalam yang valid |
 
-## Keluarga sandi AEAD {#aead-cipher-families}
+## Keluarga sandi AEAD (`AeadKind`) {#aead-cipher-families-aeadkind}
 
 ```verum
 public type AeadKind is
       Aes128Gcm                  // kunci 16, tag 16 — wajib §9.1
-    | Aes256Gcm                  // kunci 32, tag 16 — disarankan §9.1
+    | Aes256Gcm                  // kunci 32, tag 16 — direkomendasikan §9.1
     | ChaCha20Poly1305           // kunci 32, tag 16 — wajib §9.1
     | Aes128Ccm                  // kunci 16, tag 16 — diurai, tidak dinegosiasikan
     | Aes128Ccm8                 // kunci 16, tag 8  — diurai, tidak dinegosiasikan
     | Unknown;
 ```
 
-`AeadKind` mengekspos `key_len()`, `iv_len()` (selalu `12`), dan `tag_len()`
-(`8` untuk `Aes128Ccm8`, `16` untuk lainnya); lihat [`aead_kind_sizes`](#references).
-`AeadState.seal` dan `AeadState.open` mengimplementasikan `Aes128Gcm`, `Aes256Gcm`, dan
-`ChaCha20Poly1305`; `Aes128Ccm`, `Aes128Ccm8`, dan `Unknown` diurai untuk
-diagnostik cipher-suite dan mengembalikan `Tls13RecordError.AeadFailure` jika diteruskan ke
-`seal` atau `open`.
+`AeadKind` mengekspos `key_len()`, `iv_len()` (`12`), dan `tag_len()` (`8` untuk `Aes128Ccm8`, `16` selainnya). `AeadState.seal` dan `AeadState.open` mengeksekusi `Aes128Gcm`, `Aes256Gcm`, dan `ChaCha20Poly1305`; `Aes128Ccm`, `Aes128Ccm8`, dan `Unknown` mengembalikan `Tls13RecordError.AeadFailure`.
 
-## Fragmentasi (§5.1) {#fragmentation-5-1}
+## Fragmentasi dan perakitan ulang jabat tangan (`record.fragment`) {#fragmentation-and-handshake-reassembly-record-fragment}
 
-`core.net.tls13.record.fragment` menyediakan dua pembantu:
+- `seal_all(aead: &mut AeadState, content_type: ContentType, data: &[Byte]) -> Result<List<Byte>, Tls13RecordError>` — memotong `data` dan menyegel setiap potongan dengan padding nol (irisan kosong memancarkan nol bita dan membiarkan `seq` tidak berubah). Karena `AeadState.seal` menegakkan `inner.len() <= MAX_PLAINTEXT_SIZE` setelah menambahkan `ContentType` dalam 1-bita, potongan sebesar penuh `MAX_PLAINTEXT_SIZE` bita memicu `PlaintextTooLarge`.
+- `HandshakeReassembler` — menampung fragmen rekaman `Handshake` terdekripsi melalui `push(&mut self, bytes: &[Byte])`, melaporkan panjang tertampung melalui `buffered(&self) -> Int`, dan mengekstrak pesan jabat tangan berbingkai 4-bita lengkap melalui `take_next(&mut self) -> Maybe<List<Byte>>`.
 
-- `seal_all(aead: &mut AeadState, content_type: ContentType, data: &[Byte]) -> Result<List<Byte>, Tls13RecordError>` —
-  memecah `data` menjadi potongan hingga `MAX_PLAINTEXT_SIZE` byte dan menyegel masing-masing
-  dengan padding nol (irisan kosong memancarkan nol byte dan tidak memajukan
-  `seq`). Perhatikan bahwa `AeadState.seal` memeriksa `inner.len() <= MAX_PLAINTEXT_SIZE`
-  setelah menambahkan `ContentType` dalam 1-byte, sehingga satu rekaman tanpa padding
-  menampung hingga `MAX_PLAINTEXT_SIZE - 1` byte konten; potongan penuh
-  `MAX_PLAINTEXT_SIZE` byte memicu `PlaintextTooLarge`.
-- `HandshakeReassembler` — menyangga muatan rekaman `Handshake` yang dibuka melalui
-  `push(&mut self, bytes: &[Byte])`, melaporkan panjang tersangga dengan
-  `buffered(&self) -> Int`, dan menguras pesan handshake lengkap berbingkai 4-byte
-  (1-byte tipe + 24-bit panjang big-endian + isi) dengan
-  `take_next(&mut self) -> Maybe<List<Byte>>`.
+## Lihat juga {#see-also}
 
-Lihat [`fragment_reassembler`](#references) dan
-[`seal_all_fragmenting`](#references).
-
-## Referensi {#references}
-
-- `vcs/specs/L2-standard/net/tls13/tls_plaintext_encode_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/inner_plaintext_roundtrip.vr`
-- `vcs/specs/L2-standard/net/tls13/aead_state_roundtrip.vr`
-- `vcs/specs/L2-standard/net/tls13/aead_kind_sizes.vr`
-- `vcs/specs/L2-standard/net/tls13/content_type_roundtrip.vr`
-- `vcs/specs/L2-standard/net/tls13/fragment_reassembler.vr`
-- `vcs/specs/L2-standard/net/tls13/seal_all_fragmenting.vr`
-- `vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr`
-- `vcs/specs/L2-standard/net/tls13/alert_roundtrip.vr`
-- `vcs/specs/L2-standard/net/tls13/alert_close_notify.vr`
+- [Ikhtisar `core.net.tls13`](/id/docs/stdlib/net/tls/) — peta modul dan status kesesuaian.
+- [Jadwal kunci](/id/docs/stdlib/net/tls/keyschedule) — menurunkan kunci dan IV untuk `AeadState`.
+- [`core.net.tls`](/id/docs/stdlib/net#tls-transport) — `TlsStream` dan offload kTLS Linux (`enable_ktls`).

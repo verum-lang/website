@@ -5,7 +5,7 @@ description: "V-LLSI 커널 부트스트랩 — 직접 시스템 호출(syscall)
 status: partial
 locale: "ko"
 canonicalId: "stdlib/sys"
-canonicalSha256: "f815735d06809981"
+canonicalSha256: "cdb7fee0c030d339"
 slug: "/ko/docs/stdlib/sys"
 ---
 
@@ -31,19 +31,29 @@ API 의미론을 준수하는 범위 내에서 libc/시스템 라이브러리를
 대부분의 사용자 코드는 `sys`를 직접 임포트하지 않습니다. 이 페이지는
 런타임 작성자, 드라이버 개발자 및 커널 엔지니어를 위한 문서입니다.
 
+### 링 계층 구조 {#ring-layering}
+
+| 하위 모듈 | 링 | 역할 |
+|---|---|---|
+| `core.sys` (엄브렐러, `common`, `error`, `cabi`, `init`, `io_engine`, `bitfield`, `mmio`, `*_ops`, `process_native`, `fs_watch`, `locking`, `durability`, `linux/*`, `darwin/*`, `windows/*`, `embedded`, `no_runtime`) | **Ring 1 (`platform`, 응집)** | OS 시스템 호출, ABI, TLS 및 하드웨어 경계(`core.mem`, `core.sync.atomic`, `core.intrinsics.lowlevel`, `core.simd`와 응집). |
+| `core.sys.interrupt` | **Ring 2 (`data`)** | `core.sync` 위에 구축된 `InterruptCell<T>` 및 `CriticalSection` 래퍼. |
+| `core.sys.signal` | **Ring 3 (`runtime`)** | `Signal` ADT, 시그널 처리 방식(disposition), `SignalFlag`, `SignalRegistration` 및 비동기 워커 시그널 디스패치(`core.signal`이 이 모듈 위에 직접 구축됨). |
+
 | 영역 | 파일 |
 |---|---|
-| 공통 타입 | `common.vr` |
-| 원시 시스템 호출 바인딩 | `core/intrinsics/runtime/os.vr` (마이그레이션 이후의 정식 위치; `core/sys/raw.vr`은 더 이상 존재하지 않음). |
+| 공통 타입 및 오류 분류 체계 | `common.vr`, `error.vr` (`OSErrorKind`) |
+| C-ABI FFI 정수 별칭 | `cabi.vr` (`CInt`, `CUInt`, `CLong`, `CULong`, `CSize`, `CSSize`, `COff`, `CMode`, `CPid`, `CUid`, `CGid`, `CClockId`, `CSockLen`, `CFd`) |
+| 원시 시스템 호출 바인딩 | `core/intrinsics/runtime/os.vr` (정식 위치; `core/sys/raw.vr`은 더 이상 존재하지 않음). |
 | 래핑된 연산 | `file_ops.vr`, `time_ops.vr`, `net_ops.vr`, `process_ops.vr`, `context_ops.vr` (각각 `core.intrinsics.runtime.os.{...}`에서 원시 내장 함수(intrinsic)를 마운트). |
-| I/O 추상화 | `io_engine.vr` |
-| 초기화 | `init.vr` |
-| 시그널 | `signal.vr` |
+| 네이티브 fork-안전 프로세스 생성 | `process_native.vr` (`SpawnResult`, `native_spawn`, `native_kill`, `native_fd_write_all`, `native_fd_read_chunk`) |
+| I/O 추상화 및 FS 감시 | `io_engine.vr`, `fs_watch.vr` |
+| 초기화 | `init.vr` (`verum_init()`, `verum_shutdown()`, `InitError`) |
+| 시그널 | `signal.vr` (`Signal`, `SignalFlag`, `SignalRegistration`, `on_signal`, `ignore_signal`, `reset_signal`, `raise_signal`) |
 | 하드웨어 제어 | `bitfield.vr`, `mmio.vr`, `interrupt.vr` |
 | 바이트 범위 파일 잠금 | `locking/mod.vr` (`LockHandle` 아핀(affine) RAII) |
 | 크래시 안전 영속성 | `durability.vr` (`full_fsync`, `sync_directory`) |
 | 대체 런타임 | `embedded.vr`, `no_runtime.vr` |
-| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (`SYS_BPF`, `SYS_PERF_EVENT_OPEN`, `SYS_IOCTL` 위에서 직접 동작하는 순수 Verum eBPF 맵+프로그램 로더). x86_64와 aarch64를 모두 지원하며, 아키텍처별 시스템 호출 번호는 `arch.vr`에 위치하고 `syscall.vr`에서 재내보내기됩니다. x86_64 전용 레거시 시스템 호출(`open`, `stat`, `mkdir`, …)은 `@cfg(target_arch="x86_64")`로 게이팅되며, 이식 가능한 `*at` 변형(`openat`, `newfstatat`, `mkdirat`, …)은 양쪽 모두에서 사용할 수 있습니다. |
+| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (`mod.vr`, `error.vr`, `map.vr`, `program.vr` — `SYS_BPF`, `SYS_PERF_EVENT_OPEN`, `SYS_IOCTL` 위에서 직접 동작하는 순수 Verum eBPF 맵+프로그램 로더). x86_64와 aarch64를 모두 지원하며, 아키텍처별 시스템 호출 번호는 `arch.vr`에 위치하고 `syscall.vr`에서 재내보내기됩니다. x86_64 전용 레거시 시스템 호출(`open`, `stat`, `mkdir`, …)은 `@cfg(target_arch="x86_64")`로 게이팅되며, 이식 가능한 `*at` 변형(`openat`, `newfstatat`, `mkdirat`, …)은 양쪽 모두에서 사용할 수 있습니다. |
 | macOS (`@cfg(target_os="macos")`) | `libsystem.vr`, `mach.vr`, `io.vr`, `errno.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr` |
 | Windows (`@cfg(target_os="windows")`) | `kernel32.vr`, `ntdll.vr`, `io.vr`, `winerror.vr`, `bcrypt.vr`, `thread.vr`, `time.vr`, `tls.vr`, `ntstatus.vr`, `winsock2.vr` |
 
@@ -103,6 +113,49 @@ Windows 지원이 확립되는 것은 아닙니다. 특히 다음 사항에 유�
 | `PageSize` | `USize`의 별칭입니다. |
 | `MemProt` | 읽기, 쓰기 및 실행 권한입니다. `MemProt`의 `NONE`, `READ`, `READ_WRITE`, `READ_EXEC` 또는 `READ_WRITE_EXEC`를 사용합니다. |
 | `MapFlags` | 공유 및 배치 플래그입니다. `MapFlags.PRIVATE_ANON`은 비공개 익명 매핑을 생성하고, `MapFlags.SHARED`는 파일 기반 매핑을 공유합니다. |
+| `SysMemoryOrdering` | `core.sys.common`에 정의되고 `core.sys.SysMemoryOrdering`으로 재내보내기되는 저수준 메모리 순서(memory ordering) 열거형입니다(`core.sync.atomic.MemoryOrdering`을 가리지 않도록 의도적으로 접두사가 붙어 있습니다). |
+
+### 이식 가능한 OS 오류 분류 체계 — `core.sys.error` {#portable-os-error-taxonomy-core-sys-error}
+
+`core.sys.error`는 플랫폼 간 수치 테이블을 혼동하지 않고 원시 타깃 OS 오류 코드(Linux/macOS의 `errno`, Windows의 Win32/Winsock `WinError`)를 15개 배리언트로 구성된 `OSErrorKind` 열거형으로 분류합니다:
+
+| 배리언트 | Linux / macOS `errno` | Windows `WinError` / Winsock |
+|---|---|---|
+| `WouldBlock` | `EAGAIN` | `ERROR_IO_PENDING`, `WSAEWOULDBLOCK` |
+| `Interrupted` | `EINTR` | `WSAEINTR` |
+| `NotFound` | `ENOENT` | `ERROR_FILE_NOT_FOUND`, `ERROR_PATH_NOT_FOUND` |
+| `AlreadyExists` | `EEXIST` | `ERROR_FILE_EXISTS`, `ERROR_ALREADY_EXISTS` |
+| `InvalidInput` | `EINVAL` | `ERROR_INVALID_PARAMETER`, `WSAEINVAL` |
+| `PermissionDenied` | `EACCES`, `EPERM` | `ERROR_ACCESS_DENIED`, `WSAEACCES` |
+| `ConnectionRefused` | `ECONNREFUSED` | `ERROR_CONNECTION_REFUSED`, `WSAECONNREFUSED` |
+| `ConnectionReset` | `ECONNRESET` | `WSAECONNRESET` |
+| `BrokenPipe` | `EPIPE` | `ERROR_BROKEN_PIPE` |
+| `TimedOut` | `ETIMEDOUT`, `ETIME` | `ERROR_SEM_TIMEOUT`, `WAIT_TIMEOUT`, `ERROR_TIMEOUT`, `WSAETIMEDOUT` |
+| `NotSupported` | `ENOSYS`, `ENOTSUP`, `EOPNOTSUPP` | `ERROR_NOT_SUPPORTED`, `WSAEOPNOTSUPP` |
+| `Cancelled` | `ECANCELED` | `ERROR_OPERATION_ABORTED` |
+| `NotConnected` | `ENOTCONN` | `WSAENOTCONN` |
+| `EndOfFile` | — | `ERROR_HANDLE_EOF` |
+| `Unknown` | 기타 코드 또는 미선언 타깃 | 기타 코드 |
+
+### C-ABI 정수 별칭 — `core.sys.cabi` {#c-abi-integer-aliases-core-sys-cabi}
+
+`core/sys/{linux,darwin,windows}`의 모든 `extern` 블록은 FFI 경계에서의 ABI 불일치를 방지하기 위해 Verum의 기본 64비트 `Int` 대신 `core.sys.cabi`의 너비 고정 C-ABI 튜플 뉴타입을 사용합니다:
+
+| Verum 타입 | 기반 타입 | C / POSIX 타입 | 주요 용도 |
+|---|---|---|---|
+| `CInt` | `(Int32)` | `int` | 파일 디스크립터, 시그널 번호, `errno`, 플래그 |
+| `CUInt` | `(UInt32)` | `unsigned int` | 부호 없는 카운트 및 플래그 |
+| `CLong` | `(Int)` | `long` (POSIX 64비트) | `time_t`, 네이티브 레지스터 너비 long |
+| `CULong` | `(UInt)` | `unsigned long` (POSIX 64비트) | `ino_t`, `nlink_t`, 크기 |
+| `CSize` | `(USize)` | `size_t` | 버퍼 길이, 할당 크기 |
+| `CSSize` | `(Int)` | `ssize_t` | `read`/`write`/`recv`/`send` 반환 바이트 수(오류 시 `-1`) |
+| `COff` | `(Int)` | `off_t` | `lseek` 및 `mmap` 오프셋 |
+| `CMode` | `(UInt32)` | `mode_t` | `open`/`chmod`/`mkdir` 모드 비트 |
+| `CPid` | `(Int32)` | `pid_t` | 프로세스 및 스레드 ID (`getpid`, `fork`, `waitpid`) |
+| `CUid` / `CGid` | `(UInt32)` | `uid_t` / `gid_t` | 사용자 및 그룹 ID |
+| `CClockId` | `(Int32)` | `clockid_t` | `clock_gettime` / `clock_settime` |
+| `CSockLen` | `(UInt32)` | `socklen_t` | `bind`/`connect`/`accept`/`getsockopt` 주소 길이 |
+| `CFd` | `(Int32)` | POSIX fd (`int`) | 범용 원시 fd 별칭; 센티넬 `CFD_STDIN` (`0`), `CFD_STDOUT` (`1`), `CFD_STDERR` (`2`) |
 
 ### 상수 {#constants}
 
@@ -146,8 +199,8 @@ fn random_bytes(buf: &mut [Byte]) -> Result<(), OSError>
 ```
 
 모든 래퍼는 `IntrinsicHint.RequiresPermission`을 가지며, 권한(capability)
-검사는 호출자(일반적으로 `sys.permissions`를 통해)의 책임입니다. 오류는
-원시 errno와 현지화된 메시지를 포함하는 **타입이 지정된 `OSError`**입니다.
+게이팅은 호출자의 컨텍스트와 컴파일러 권한 검사에 의해 강제됩니다. 오류는
+원시 플랫폼 코드와 현지화된 메시지를 포함하는 **타입이 지정된 `OSError`**입니다.
 
 `random_bytes(buf)`는 플랫폼 CSPRNG에서 `buf`를 채웁니다. Linux에서는
 `EINTR`을 재시도하는 직접 `getrandom(2)` 시스템 호출, macOS에서는
@@ -199,10 +252,13 @@ public fn get_thread_id() -> UInt64          // OS 네이티브 TID (core.sys.co
 public fn num_cpus() -> Int                  // 온라인 CPU 수 (core.sys)
 ```
 
-OS 스레드 생성 및 동기화는 타깃별 모듈(`core.sys.linux.thread`,
-`core.sys.darwin.thread`, `core.sys.windows.thread`)에 위치하며,
-네이티브 스레드 핸들(`Thread` / `DarwinThread`), `spawn`, `yield_now`,
-`Mutex`, `Condvar`, `SpinLock`을 제공합니다.
+OS 스레드 생성 및 저수준 동기화는 타깃별 모듈에 위치합니다:
+
+| 플랫폼 모듈 | 스레드 타입 및 헬퍼 | 동기화 타입 |
+|---|---|---|
+| `core.sys.linux.thread` | `Thread` (`LinuxThread` 별칭), `ThreadFn`, `ThreadError`, `spawn` (`core.sys`에서 `spawn_thread`로 재내보내기), `yield_now`, `futex_wait`, `futex_wake`, `futex_requeue` | `LinuxMutex`, `LinuxCondvar`, `LinuxSpinLock` |
+| `core.sys.darwin.thread` | `Thread` (`DarwinThread` 별칭), `ThreadFn`, `ThreadError`, `spawn`, `yield_now`, `current_thread`, `current_tid`, `futex_wait`, `futex_wake` | `DarwinMutex`, `DarwinCondvar`, `DarwinSpinLock`, `DarwinOnce`, `FutexMutex`, `FutexCondvar` |
+| `core.sys.windows.thread` | `Thread` (`WindowsThread` 별칭), `ThreadFunc`, `ThreadError`, `spawn`, `yield_now`, `current_thread_id`, `futex_wait`, `futex_wake` | `WindowsMutex` (`Mutex`), `WindowsCondvar` (`Condvar`), `WindowsSpinLock` (`SpinLock`), `WindowsOnce` (`Once`), `Win32Semaphore` (`Semaphore`) |
 
 ### TLS (스레드 로컬 스토리지) {#tls-thread-local-storage}
 
@@ -605,7 +661,7 @@ WAL 프레임 플러시와 체크포인트 사이에서 [`core.database`](/ko/do
 ## 초기화 {#initialization}
 
 ```verum
-fn verum_init(cfg: InitConfig) -> Result<(), InitError>;
+fn verum_init() -> Result<(), InitError>;
 fn verum_shutdown();
 fn is_initialized() -> Bool;
 
@@ -635,9 +691,7 @@ type SysInitPanicInfo is {
 fn panic_impl(message: Text, file: Text, line: Int, column: Int) -> !;
 ```
 
-오류 배리언트(arm)들은 기동에 실패한 하위 시스템을 각각 `reason`과 함께
-명명하며, `InvalidConfig`나 `PlatformError`는 없습니다. `panic_impl` 함수는
-절대로 반환하지 않습니다.
+`verum_init()`은 매개변수를 받지 않으며 TLS, 컨텍스트 시스템, CBGR 할당자, 패닉 핸들러를 순서대로 초기화합니다(`verum_shutdown()`은 역순으로 정리합니다). 오류 배리언트(arm)들은 기동에 실패한 하위 시스템을 각각 `reason`과 함께 명명합니다. `panic_impl` 함수는 절대로 반환하지 않습니다.
 
 `unsafe` 함수 `core.sys.init.set_panic_handler`는 콜백 하나를 받습니다.
 이 콜백은 `&SysInitPanicInfo`를 인자로 받아 `()`를 반환하며 절대로 패닉을
@@ -782,6 +836,43 @@ NUL 종단 문자열을 유효한 상태로 유지해야 합니다. 원시 인�
 
 ---
 
+## 네이티브 fork-안전 프로세스 생성 — `core.sys.process_native` {#native-fork-safe-process-spawn-core-sys-processnative}
+
+`core.io.process`와 `core.shell`을 뒷받침하는 Linux 및 macOS용 직접 시스템 호출 기반 `pipe` + `fork` + `dup2`/`dup3` + `execve` 구현입니다(zero-libc, C 심 없음). `fork()` 이후 엄격히 async-signal-safe 상태를 유지하기 위해 부모 프로세스는 포크 전에 연속된 NUL 종단 `argv` 바이트 블롭과 포인터 테이블을 미리 구체화하며, 자식 프로세스는 할당, 락 획득 또는 런타임 TLS 접근을 전혀 수행하지 않고 `dup`이나 `execve`가 실패하면 즉시 `_exit(127)` / `exit_group(127)`로 종료합니다.
+
+```verum
+public type SpawnResult is {
+    public(in core) pid:       Int,
+    public(in core) stdin_fd:  Int,   // 파이프 연결 안 됨: -1
+    public(in core) stdout_fd: Int,   // 파이프 연결 안 됨: -1
+    public(in core) stderr_fd: Int,   // 파이프 연결 안 됨: -1
+};
+
+public fn native_spawn(
+    program: &Text,
+    args: &List<Text>,
+    capture_stdin: Bool,
+    capture_stdout: Bool,
+    capture_stderr: Bool,
+) -> Result<SpawnResult, Text>;
+
+public fn native_kill(pid: Int, sig: Int) -> Result<(), Text>;
+public fn native_fd_write_all(fd: Int, data: &[Byte]) -> Result<Int, Text>;
+public fn native_fd_read_chunk(fd: Int, max: Int) -> Result<List<Byte>, Text>;
+```
+
+`native_fd_write_all`과 `native_fd_read_chunk`는 4096바이트 스택 버퍼에서 동작하며 내부적으로 `EINTR`을 재시도합니다. Windows에서는 네 함수 모두 호출자에게 `core.io.process`를 사용하도록 안내하는 `Result.Err(...)`를 반환합니다.
+
+---
+
+## 시그널 프리미티브 — `core.sys.signal` {#signal-primitives-core-sys-signal}
+
+`core.sys.signal`(Ring 3)은 크로스 플랫폼 `Signal` ADT(`to_raw`, `from_raw`, `name`, `is_catchable`을 갖춘 18개 POSIX 배리언트), 원시 시그널 처리 방식 제어(`ignore_signal`, `reset_signal`, `raise_signal`), 원자적 `SignalFlag`, 비캡처 자동 프로세스 콜백(`on_signal`), 스코프 캡처 등록(`affine SignalRegistration`) 및 6개 배리언트 `SignalError` 분류 체계를 소유합니다. 플랫폼 커널 감시는 `core.sys.linux.signal_watch.SignalWatch`와 `core.sys.darwin.signal_watch.SignalWatch`에 위치합니다.
+
+전체 시그널 번호 표, 3계층 아키텍처(`core.sys.signal` → `core.signal` → `core.shell.signal`) 및 비동기 사용 예제는 **[`core.signal`](/ko/docs/stdlib/signal)**을 참조하십시오.
+
+---
+
 ## 원시 TCP / UDP — `sys.net_ops` {#raw-tcp-udp-sys-netops}
 
 FFI 전용 폴백 소켓 타입입니다. 사용자 대면용 풍부한 API는
@@ -842,7 +933,8 @@ API를 조용히 가려(shadowing) `addr.port()` 메서드 조회를 깨뜨렸�
 
 | 모듈 | 상태 | 적합성 스위트 |
 |---|---|---|
-| `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — 타입 수준 인터페이스가 커버됩니다: `PAGE_SIZE`, 페이지 정렬 헬퍼, `OSError`, `FileDesc`, `IOVec`, `MemProt`, `MapFlags`, `SysContextError`, `FcntlLockKind`, `ACCESS_*` / `SEEK_*` / `F_*LCK` 상수 계열, 그리고 컨텍스트 슬롯 제한. |
+| `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — 타입 수준 인터페이스가 커버됩니다: `PAGE_SIZE`, 페이지 정렬 헬퍼, `OSError`, `FileDesc`, `IOVec`, `MemProt`, `MapFlags`, `SysMemoryOrdering`, `SysContextError`, `FcntlLockKind`, `ACCESS_*` / `SEEK_*` / `F_*LCK` 상수 계열, 그리고 컨텍스트 슬롯 제한. |
+| `error.vr`         | **unverified** | `OSErrorKind` 15개 배리언트 이식 가능 분류 체계 및 타깃별 코드 분류(`native_error_kind`, `native_error_message`), `core-tests/sys/common`을 통해 전이적으로 실행됨. |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — 단위, 속성 및 회귀 스위트가 튜플 뉴타입 생성과 `CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR` 센티넬을 통해 왕복하는 모든 C ABI 별칭(`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`)을 커버합니다. |
 | `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — 단위, 속성, 통합 및 회귀 스위트가 모듈 간 자유 함수 호출을 포함하여 단일 비트, 마스크, 필드 마스크 및 extract-insert 왕복을 커버합니다. |
 | `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — `BarrierKind` 배리언트와 디스패치, `compiler_barrier`/`dmb`, `MemoryFlags` 비트필드 법칙 및 `MemoryRegion.end`/`.contains`가 `--interp`에서 통과합니다. `MemoryFlags` 상수와 `MmioRegister<T, MODE>` / `VerifiedRegister` 하드웨어 매핑 경로는 부분적입니다. |
@@ -890,9 +982,9 @@ API를 조용히 가려(shadowing) `addr.port()` 메서드 조회를 깨뜨렸�
 | **`windows/winsock2`** | **unverified** | [core-tests/sys/windows/winsock2](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/winsock2) — Windows 소켓 상수(`AF_INET6=23`, `SOL_SOCKET=0xFFFF`, `SO_ERROR=0x1007`, `INVALID_SOCKET`) 및 `WindowsSockaddrIn` / `WindowsSockaddrIn6` 레이아웃. `ws2_32.dll` FFI 바인딩은 Windows 러너로 보류 중입니다. |
 | **`windows/io`** | **unverified** | [core-tests/sys/windows/io](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/io) — `MAX_EVENTS=256`, 타임아웃 상수 및 `WindowsIoToken` 왕복. `IocpDriver`와 비동기 I/O 연산은 Windows 러너로 보류 중입니다. |
 | **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — Windows 하위 모듈 전반의 엄브렐러 도달 가능성 및 값 보존 — 문서화된 모든 재내보내기(NtStatus + STATUS_* / kernel32 Handle 상수 + GENERIC_/CREATE_/INFINITE/WAIT_/STD_*/INVALID_HANDLE_VALUE / TLS 상수 / 시간 스케일 사다리 / winsock POSIX 호환 분기 목록)가 컴파일 타임에 해석되고 런타임에 예상 값을 생성합니다. |
-| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — 단위, 속성, 통합 및 회귀 스위트. `BumpAllocator` 범프 산술(정렬 올림, 순차 할당, OOM 센티넬 0 반환, 리셋 의미론) + `used() + remaining() == capacity()` 불변식 + 단조 감소하는 잔여량 + 버퍼 기준 정렬 계약 + OOM 시 오프셋이 전진하지 않는 결함 클래스 고정. 양수 + 0 용량에 걸친 `RingBuffer` empty/full/len 불변식. `PanicAction` 3-배리언트 전체 디스패치. 통합: `Maybe<Int>` OOM 퍼널 + 부트로더 구조체 테이블 패턴 + 두 독립 할당자의 공존 + `List<Int>` 포인터 수집 오름차순. 휘발성(volatile) MMIO push/pop + `@cfg(runtime="embedded")` 게이팅 경로(`set_panic_action` / `embedded_panic` / `Custom` 핸들러)는 `vcs/specs/L0-critical/embedded/` 아래에서 추적됩니다. |
-| `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — 단위, 속성, 통합 및 회귀 스위트. Int/Text/Bool/Int.max/Int.min 경계에 걸친 block_on 항등성; 3가지 함수 형태에 걸친 spawn_sync 인라인 실행 항등성; SyncChannel<T> 2-상태 수명주기(Empty → Full(T) → Empty) + Full 상태에서 send 시 기존 값 보존(결함 클래스 고정) + Empty 상태에서 recv는 None + N회 교대 반복 시 Empty로 복귀; Int 도메인 전반의 NoOpMutex<T> 페이로드 항등성 스윕 + lock/unlock 시 값 보존. 통합: List<Int>를 누산기로 비우고 수신된 값을 List로 다시 수집하는 SyncChannel 생산자/소비자 파이프라인 + 8회 재전송 패턴; NoOpMutex<IntPair> 사용자 정의 레코드 페이로드. @cfg(runtime="none") 빌드 모드 게이트 검증 및 컴파일 타임 `select`/채널 거부는 별도로 추적됩니다. |
-| `mod.vr` (엄브렐러)| **complete** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — 단위, 속성, 통합 및 회귀 스위트. 경로 동등성 법칙: PAGE_SIZE ↔ common.PAGE_SIZE / MAX_CONTEXT_SLOTS ↔ common.MAX_CONTEXT_SLOTS / CONTEXT_STACK_DEPTH ↔ common.CONTEXT_STACK_DEPTH / USIZE_BITS ↔ bitfield.USIZE_BITS. 상수 불변식(PAGE_SIZE 양수 + 2의 거듭제곱 + ≥ 4096; MAX_CONTEXT_SLOTS 양수 + 2의 거듭제곱; USIZE_BITS 바이트 배수 + ≥ 32). OSError, Fd, MemoryRegion, BarrierKind, MemoryFlags, InitError, TimeSpec, SysContextError, MemProt, MemoryOrdering, MapFlags에 대한 엄브렐러 + 직접 하위 모듈 경로 간 타입 동일성 보존. 플랫폼 조건부 재내보내기(linux/darwin/windows) + @cfg(runtime=*) 엄브렐러 마운트는 플랫폼별 vcs 스펙으로 보류되어 있습니다. |
+| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — 단위, 속성, 통합 및 회귀 스위트. `BumpAllocator` 범프 산술(정렬 올림, 순차 할당, OOM 센티넬 0 반환, 리셋 의미론) + `used() + remaining() == capacity()` 불변식 + 단조 감소하는 잔여량 + 버퍼 기준 정렬 계약 + OOM 시 오프셋이 전진하지 않는 결함 클래스 고정. 양수 + 0 용량에 걸친 `RingBuffer` empty/full/len 불변식. `PanicAction` 3-배리언트 전체 디스패치. 통합: `Maybe<Int>` OOM 퍼널 + 부트로더 구조체 테이블 패턴 + 두 독립 할당자의 공존 + `List<Int>` 포인터 수집 오름차순. 휘발성(volatile) MMIO push/pop 및 `@cfg(runtime="embedded")` 게이팅 경로(`set_panic_action` / `embedded_panic` / `Custom` 핸들러)는 언어 수준 임베디드 적합성 스위트에서 다룹니다. |
+| `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — 단위, 속성, 통합 및 회귀 스위트. Int/Text/Bool/Int.max/Int.min 경계에 걸친 block_on 항등성; 3가지 함수 형태에 걸친 spawn_sync 인라인 실행 항등성; SyncChannel<T> 2-상태 수명주기(Empty → Full(T) → Empty) + Full 상태에서 send 시 기존 값 보존(결함 클래스 고정) + Empty 상태에서 recv는 None + N회 교대 반복 시 Empty로 복귀; Int 도메인 전반의 NoOpMutex<T> 페이로드 항등성 스윕 + lock/unlock 시 값 보존. 통합: List<Int>를 누산기로 비우고 수신된 값을 List로 다시 수집하는 SyncChannel 생산자/소비자 파이프라인 + 8회 재전송 패턴; NoOpMutex<IntPair> 사용자 정의 레코드 페이로드. `@cfg(runtime="none")` 빌드 모드 게이트 검증 및 컴파일 타임 `select`/채널 거부는 별도로 추적됩니다. |
+| `mod.vr` (엄브렐러)| **partial** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — `PAGE_SIZE`, `MAX_CONTEXT_SLOTS`, `CONTEXT_STACK_DEPTH`, `USIZE_BITS` 및 재내보내진 타입(`OSError`, `Fd`, `MemoryRegion`, `BarrierKind`, `MemoryFlags`, `InitError`, `TimeSpec`, `SysContextError`, `MemProt`, `SysMemoryOrdering`, `MapFlags`) 전반의 엄브렐러 재내보내기 경로 동등성 및 상수 불변식. 플랫폼 조건부 재내보내기(`linux`/`darwin`/`windows`)와 `@cfg(runtime=*)` 마운트는 타깃별 검증이 필요합니다. |
 
 ---
 
@@ -1210,17 +1302,22 @@ public fn futex_wake(uaddr: &Int32, n: Int) -> Result<Int, OSError>
 // IoUringDriver, EpollDriver
 
 // 동기화 프리미티브 (core.sys.linux.thread — futex 기반)
-// Thread, Mutex, Condvar, SpinLock
+// Thread (LinuxThread), LinuxMutex, LinuxCondvar, LinuxSpinLock
 ```
 
-#### 순수 Verum Linux eBPF 로더 (`sys.linux.bpf`) {#linux-ebpf-loader}
+#### 순수 Verum Linux eBPF 로더 (`core.sys.linux.bpf`) {#linux-ebpf-loader}
 
-`core.sys.linux.bpf`(`mod.vr`, `program.vr`, `map.vr`, `error.vr`)는
-Linux eBPF 프로그램 로딩, 맵 CRUD(`lookup` / `update` / `delete`) 및
-연결(XDP, TC, 소켓 필터, 트레이스포인트, kprobe, cgroup)을 libc 비의존(zero-libc)
-및 C/C++ 심 없이 x86_64 및 aarch64 `<linux/bpf.h>` UAPI와 일치하는 원시
+`core.sys.linux.bpf`(`mod.vr`, `error.vr`, `map.vr`, `program.vr`)는
+Linux eBPF 프로그램 로딩, 맵 CRUD 및 연결을 libc 비의존(zero-libc) 및
+C/C++ 심 없이 x86_64 및 aarch64 `<linux/bpf.h>` UAPI와 일치하는 원시
 `SYS_BPF`, `SYS_PERF_EVENT_OPEN`, `SYS_IOCTL` 시스템 호출 위에서 순수 Verum으로
 직접 구현합니다.
+
+| 하위 모듈 | 타입 | 함수 |
+|---|---|---|
+| `bpf.error` | `BpfError` (`OsError { errno }`, `VerifierRejected { log }`, `InvalidAttachType { program, attach }`, `FeatureNotSupported(Text)`, `MapTypeMismatch { expected, actual }`, `SizeMismatch { expected, actual }`, `NotFound`, `UnsupportedHelper(UInt32)`) | `Display`, `Debug`, `PartialEq`, `Eq` |
+| `bpf.map` | `MapType` (`Hash`, `Array`, `ProgArray`, `PerfEventArray`, `PercpuHash`, `PercpuArray`, `StackTrace`, `CgroupArray`, `LruHash`, `LpmTrie`, `Sockmap`, `RingBuf`, `BloomFilter`, …), `MapConfig`, `MapDescriptor` | `create_map(config: &MapConfig)`, `map_lookup(map, key)`, `map_update(map, key, value, flags)`, `map_delete(map, key)`, `map_iterate(map)` |
+| `bpf.program` | `ProgramType` (`SocketFilter`, `Kprobe`, `SchedCls`, `SchedAct`, `Tracepoint`, `Xdp`, `PerfEvent`, `CgroupSkb`, `Tracing`, `Lsm`, `Syscall`, …), `AttachType` (`CgroupInetIngress`, `XdpDrv`, `PerfEvent`, `TraceFentry`, …), `ProgramBytecode`, `ProgramDescriptor`, `Link` | `load_program(bytecode: &ProgramBytecode)`, `attach_xdp`, `attach_tc`, `attach_cgroup`, `attach_tracepoint`, `attach_kprobe` |
 
 ### macOS (`@cfg(target_os = "macos")`) {#macos-cfg-targetos-macos}
 

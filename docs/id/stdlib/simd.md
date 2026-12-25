@@ -5,13 +5,21 @@ description: "SIMD portabel — Vec<T,N>, Mask<N>, aritmetika, reduksi, shuffle,
 status: regression-only
 locale: "id"
 canonicalId: "stdlib/simd"
-canonicalSha256: "dac8cece0cbaecb0"
+canonicalSha256: "5e696b30df8a1a77"
 slug: "/id/docs/stdlib/simd"
 ---
 
 # `core.simd` — SIMD Portabel {#core-simd-portable-simd}
 
-Tipe data tervektorisasi dengan pengiriman (dispatch) platform.
+Tipe data tervektorisasi dengan pengiriman (dispatch) platform, metadata dan
+intrinsik kernel GPU, serta pembantu pemindaian byte portabel.
+
+### Pelapisan cincin {#ring-layering}
+
+| Modul | Cincin | Ketergantungan | Isi |
+|---|---|---|---|
+| `core.simd` (`mod.vr`, `gpu.vr`) | **Cincin 1 (`platform`, kohesif)** | Fondasi & intrinsik saja | `SimdElement`, `Vec<T, N>`, `Mask<N>`, konstanta fitur CPU, serta tipe kernel dan intrinsik perangkat `core.simd.gpu`. |
+| `core.simd.bytes` | **Cincin 2 (`data`)** | `core.collections.slice`, `core.encoding.{base64, hex}`, `core.hash.checksum` | Pemindaian byte tingkat tinggi (`find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`), CRC-32C, dan pembantu buffer Base64/Hex. |
 
 :::caution{title="Dukungan eksekusi"}
 Interpreter membangun dan membaca seluruh jalur (lane) dari `Vec<T, N>` melalui
@@ -20,11 +28,11 @@ skalar. Kompilasi native juga dapat berhenti saat membuktikan penyimpanan
 larik yang dikembalikan. Lihat bagian konstruksi dan reduksi di bawah ini.
 :::
 
-| Berkas | Isinya |
-|---|---|
-| `mod.vr` | `SimdElement`, `Vec<T,N>`, `Mask<N>`, aritmetika, reduksi, perbandingan, shuffle, gather/scatter, flag CPU |
-| `gpu.vr` | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `Grid`, `GpuBlock`, intrinsik perangkat |
-| `bytes.vr` | `find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`, `crc32c`, pembantu Base64/Hex |
+| Berkas | Cincin | Isinya |
+|---|---|---|
+| `mod.vr` | Cincin 1 | `SimdElement`, `Vec<T, N>`, `Mask<N>`, aritmetika, reduksi, perbandingan, shuffle, gather/scatter, konstanta fitur CPU |
+| `gpu.vr` | Cincin 1 | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `TransferKind`, `Grid`, `GpuBlock`, intrinsik perangkat & memori bersama |
+| `bytes.vr` | Cincin 2 | `find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`, `crc32c`, pembantu Base64/Hex |
 
 ---
 
@@ -76,16 +84,16 @@ Vec<T, N>.splat(value: T) -> Vec<T, N>                   // siarkan skalar
 Vec<T, N>.from_array(arr: [T; N]) -> Vec<T, N>
 v.to_array() -> [T; N]
 
-Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>       // sejajar (aligned)
+Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>       // selaras
 Vec<T, N>.load_unaligned(ptr: *const T) -> Vec<T, N>
 v.store_aligned(ptr: *mut T)
 v.store_unaligned(ptr: *mut T)
 ```
 
 Larik jalur bersifat privat. `from_array` menerima tepat `N` elemen bertipe
-`T`, dan `to_array` mengonsumsi vektor tersebut. `splat` mengevaluasi argumennya
-satu kali dan menyiarkannya ke seluruh `N` posisi. Sebagai contoh, interpreter
-mempertahankan bit tanda dari nol negatif binary32 di masing-masing dari empat jalur.
+`T`, dan `to_array` mengonsumsi vektor. `splat` mengevaluasi argumennya
+satu kali dan menyiarkannya ke semua `N` posisi. Sebagai contoh, interpreter
+mempertahankan bit tanda dari nol negatif binary32 di setiap dari empat jalur.
 
 ```verum
 mount core.simd.{Vec, Vec4f};
@@ -115,17 +123,17 @@ v.reduce_add() -> T        v.reduce_mul() -> T
 v.reduce_min() -> T        v.reduce_max() -> T
 ```
 
-:::danger{title="Aritmetika dan reduksi multi-jalur"}
-Reduksi skalar dari vektor empat jalur yang berisi `10.0f32`,
-`20.0f32`, `30.0f32`, dan `40.0f32` gagal menghasilkan nilai yang diharapkan
-`100.0f32`. Penjumlahan siaran empat jalur dari `3.0f32` dan `4.0f32` dapat
-gagal pada pemeriksaan penyimpanan bertipe saat membaca hasilnya. Untuk kode interpreter
-yang membutuhkan penjumlahan, konsumsi masukan dengan `to_array()` dan jumlahkan
-elemen-elemennya secara eksplisit.
+:::warning{title="Aritmetika dan reduksi multi-jalur"}
+Reduksi skalar dari vektor empat-jalur yang berisi `10.0f32`,
+`20.0f32`, `30.0f32`, dan `40.0f32` gagal menghasilkan `100.0f32`
+yang semestinya. Menambahkan siaran empat-jalur `3.0f32` dan `4.0f32` dapat
+menggagalkan pemeriksaan penyimpanan bertipe saat membaca hasilnya. Untuk kode
+interpreter yang memerlukan penjumlahan, konsumsi masukan dengan `to_array()`
+dan akumulasikan elemen-elemennya secara eksplisit.
 
 Di macOS, backend native dapat menurunkan operasi siaran larik tetap.
-Program yang kemudian membaca larik yang dikembalikan melalui API vektor publik dapat
-berhenti saat penurunan (lowering) native dengan `UnprovenArrayStorage`.
+Program yang kemudian membaca larik kembalian melalui API vektor publik dapat
+berhenti selama penurunan native dengan `UnprovenArrayStorage`.
 :::
 
 ### Perbandingan → `Mask<N>` {#comparison-mask}
@@ -136,7 +144,7 @@ v.cmp_gt(other) -> Mask<N>          v.cmp_ge(other) -> Mask<N>
 v.cmp_eq(other) -> Mask<N>          v.cmp_ne(other) -> Mask<N>
 ```
 
-### Operasi bersyarat melalui mask {#conditional-operations-via-masks}
+### Operasi kondisional melalui mask {#conditional-operations-via-masks}
 
 ```verum
 Vec<T, N>.select(mask: Mask<N>, a: Vec<T, N>, b: Vec<T, N>) -> Vec<T, N>
@@ -144,7 +152,7 @@ Vec<T, N>.masked_load(ptr: *const T, mask: Mask<N>) -> Vec<T, N>
 v.masked_store(ptr: *mut T, mask: Mask<N>)
 ```
 
-### Shuffle / permutasi {#shuffle-permute}
+### Acak / permutasi {#shuffle-permute}
 
 ```verum
 v.shuffle<MASK: meta [UInt32; N]>(other: Vec<T, N>) -> Vec<T, N>
@@ -174,56 +182,67 @@ type Mask8  is Mask<8>;
 type Mask16 is Mask<16>;
 ```
 
-| operasi mask |
-|---|
-| `Mask<N>.all()` |
-| `Mask<N>.none()` |
-| `m.count() -> USize` |
-| `m.any() -> Bool` |
-| `m.all_active() -> Bool` |
-| `m.and(other)` |
-| `m.or(other)` |
-| `m.not()` |
-
+| Operasi mask | Perilaku |
+|---|---|
+| `Mask<N>.all() -> Mask<N>` | Semua `N` jalur aktif (`true`) |
+| `Mask<N>.none() -> Mask<N>` | Tidak ada jalur aktif (`false`) |
+| `m.count() -> USize` | Jumlah jalur yang aktif |
+| `m.any() -> Bool` | `true` jika setidaknya satu jalur aktif |
+| `m.all_active() -> Bool` | `true` jika setiap jalur aktif |
+| `m.and(other: Mask<N>) -> Mask<N>` | AND logis per jalur |
+| `m.or(other: Mask<N>) -> Mask<N>` | OR logis per jalur |
+| `m.not() -> Mask<N>` | NOT logis per jalur |
 
 ---
 
 ## Flag fitur CPU (konstanta waktu kompilasi) {#cpu-feature-flags-compile-time-constants}
 
-| konstanta kapabilitas | |
-|---|---|
-| `HAS_SSE42` | `Bool` |
-| `HAS_AVX` | `Bool` |
-| `HAS_AVX2` | `Bool` |
-| `HAS_AVX512` | `Bool` |
-| `HAS_NEON` | `Bool` |
+| Konstanta | Tipe | Kondisi target |
+|---|---|---|
+| `HAS_SSE42` | `Bool` | `@cfg(target_feature = "sse4.2")` |
+| `HAS_AVX` | `Bool` | `@cfg(target_feature = "avx")` |
+| `HAS_AVX2` | `Bool` | `@cfg(target_feature = "avx2")` |
+| `HAS_AVX512` | `Bool` | `@cfg(target_feature = "avx512f")` |
+| `HAS_NEON` | `Bool` | `@cfg(target_arch = "aarch64")` |
 
-Digunakan bersama `@cfg` untuk kompilasi bersyarat:
+Batasi jalur spesifik arsitektur dengan `@cfg(target_feature = "...")` (atau periksa konstanta boolean pada waktu jalan/kompilasi), dan teruskan pointer mentah `*const T` ke `load_aligned`:
 
 ```verum
-@cfg(HAS_AVX2)
+mount core.simd.Vec8f;
+
+@cfg(target_feature = "avx2")
 fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
     let mut acc = Vec8f.splat(0.0);
-    for chunk in (0..a.len()).step_by(8) {
-        let va = Vec8f.load_aligned(&a[chunk]);
-        let vb = Vec8f.load_aligned(&b[chunk]);
+    let mut i = 0;
+    while i + 8 <= a.len() && i + 8 <= b.len() {
+        let va = Vec8f.load_aligned(&a[i] as *const Float32);
+        let vb = Vec8f.load_aligned(&b[i] as *const Float32);
         acc = va.fma(vb, acc);
+        i = i + 8;
     }
     acc.reduce_add()
 }
 ```
 
 Atribut `@multiversion` diurai dan dipertahankan pada deklarasi tanpa
-memancarkan bodi multi-versi maupun pengiriman CPUID saat runtime, sehingga fungsi
-dikompilasi ke satu bodi tertulisnya saja. Untuk build yang ditetapkan ke satu set instruksi,
-gunakan `@target_feature` — lihat
-[intrinsik → platform](/id/docs/stdlib/intrinsics#platform).
+memancarkan bodi multi-versi atau pengiriman CPUID saat runtime, sehingga fungsi
+dikompilasi ke satu bodi tertulisnya saja. Untuk build yang tetap pada satu set
+instruksi, gunakan `@target_feature` — lihat
+[intrinsics → platform](/id/docs/stdlib/intrinsics#platform).
 
 ---
 
 ## GPU (`simd.gpu`) {#gpu-simd-gpu}
 
-Primitif SIMT untuk fungsi `@kernel` dan orkestrasi perangkat.
+Metadata kompilasi SIMT, deskriptor geometri peluncuran, dan intrinsik sisi
+perangkat di `core.simd.gpu` (Cincin 1).
+
+`GpuBackend` mencacah **target kompilasi** (`Cuda | Rocm | Metal | Vulkan`),
+yang secara sengaja berbeda dari `core.math.gpu.GPUBackend` (ketersediaan
+perangkat, yang mencakup `SYCL` dan `None`). `GpuDevice` dan `GpuBuffer<T>`
+adalah rekaman deskriptor biasa — `GpuDevice` **bukan** deklarasi `context`,
+dan `GpuBuffer<T>` membawa metadata pointer perangkat mentah tanpa metode alokasi
+atau transfer sisi host di `core.simd.gpu`.
 
 ### Tipe {#types}
 
@@ -260,21 +279,24 @@ type GpuBlock is { x: Int, y: Int, z: Int };
 
 ### Pembantu Grid & GpuBlock {#grid-gpublock-helpers}
 
-| geometri peluncuran |
-|---|
-| `Grid.d1(x)` |
-| `Grid.d2(x, y)` |
-| `Grid.d3(x, y, z)` |
-| `GpuBlock.d1(x) GpuBlock.d2(x, y) GpuBlock.d3(x, y, z)` |
-| `block.total_threads() -> Int` |
-
+| Konstruktor / Metode | Tanda tangan | Deskripsi |
+|---|---|---|
+| `Grid.d1` | `fn d1(x: Int) -> Grid` | Grid 1D `(x, 1, 1)` |
+| `Grid.d2` | `fn d2(x: Int, y: Int) -> Grid` | Grid 2D `(x, y, 1)` |
+| `Grid.d3` | `fn d3(x: Int, y: Int, z: Int) -> Grid` | Grid 3D `(x, y, z)` |
+| `GpuBlock.d1` | `fn d1(x: Int) -> GpuBlock` | Blok thread 1D `(x, 1, 1)` |
+| `GpuBlock.d2` | `fn d2(x: Int, y: Int) -> GpuBlock` | Blok thread 2D `(x, y, 1)` |
+| `GpuBlock.d3` | `fn d3(x: Int, y: Int, z: Int) -> GpuBlock` | Blok thread 3D `(x, y, z)` |
+| `GpuBlock.total_threads` | `fn total_threads(&self) -> Int` | Mengembalikan `self.x * self.y * self.z` |
 
 ### Pabrik konfigurasi {#config-factories}
 
 ```verum
-GpuConfig.metal() -> GpuConfig          GpuConfig.cuda(sm_version: Int)
-GpuConfig.rocm() -> GpuConfig           GpuConfig.vulkan() -> GpuConfig
-GpuConfig.auto() -> GpuConfig            // periksa dan pilih
+GpuConfig.metal() -> GpuConfig              // Apple Silicon (32 KiB shared, blok 256)
+GpuConfig.cuda(sm_version: Int) -> GpuConfig // NVIDIA CUDA (tensor core >= SM 70, async copy >= SM 80)
+GpuConfig.rocm() -> GpuConfig               // AMD ROCm (64 KiB shared, blok 256)
+GpuConfig.vulkan() -> GpuConfig             // Vulkan SPIR-V (32 KiB shared, blok 256)
+GpuConfig.auto() -> GpuConfig               // macOS -> metal(), Linux/Windows -> cuda(80)
 ```
 
 ### Intrinsik thread (di dalam cakupan `@device(gpu)`) {#thread-intrinsics-inside-device-gpu-scope}
@@ -291,30 +313,29 @@ global_thread_id() -> Int
 global_thread_id_2d() -> (Int, Int)
 ```
 
-### Memori bersama {#shared-memory}
+### Intrinsik memori bersama {#shared-memory-intrinsics}
 
 ```verum
 shared_alloc(size_bytes: Int) -> Int
-shared_load_i64(ptr, offset) -> Int
-shared_store_i64(ptr, offset, value: Int)
-shared_load_f64(ptr, offset) -> Float
-shared_store_f64(ptr, offset, value: Float)
+shared_load_i64(ptr: Int, offset: Int) -> Int
+shared_store_i64(ptr: Int, offset: Int, value: Int)
+shared_load_f64(ptr: Int, offset: Int) -> Float
+shared_store_f64(ptr: Int, offset: Int, value: Float)
 
-shared_atomic_add_i64(ptr, offset, value) -> Int
-shared_atomic_add_f64(ptr, offset, value) -> Float
+shared_atomic_add_i64(ptr: Int, offset: Int, value: Int) -> Int
+shared_atomic_add_f64(ptr: Int, offset: Int, value: Float) -> Float
 ```
 
-### Contoh — penjumlahan vektor elemen demi elemen {#example-element-wise-vector-addition}
-
-:::caution{title="Baris peluncuran di bawah ini tidak dapat dikompilasi"}
-
-Semua kode di blok ini dapat diurai kecuali pemanggilan `<<<…>>>`: bodi `@kernel`
-diurai dan diperiksa, sedangkan sintaks peluncuran triple-chevron di sisi host
-tidak didukung.
-:::
+### Contoh — definisi kernel dan konfigurasi peluncuran {#example-kernel-definition-and-launch-configuration}
 
 ```verum
-@kernel
+mount core.simd.gpu.{
+    GpuConfig, Grid, GpuBlock,
+    global_thread_id, sync_threads,
+    shared_alloc, shared_load_f64, shared_store_f64,
+};
+
+@device(gpu)
 fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
     let i = global_thread_id();
     if i < n {
@@ -322,63 +343,65 @@ fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
     }
 }
 
-fn main() using [GpuDevice] {
+fn plan_launch(len: Int) -> (GpuConfig, Grid, GpuBlock) {
     let cfg = GpuConfig.auto();
-    let a = GpuBuffer.from_slice(&[1.0, 2.0, 3.0, 4.0]);
-    let b = GpuBuffer.from_slice(&[10.0, 20.0, 30.0, 40.0]);
-    let mut c = GpuBuffer<Float>.allocate(4);
-
-    // GALAT KOMPILASI: sintaks tidak didukung. Peluncuran triple-chevron (`<<<grid, block>>>`)
-    // bukan bagian dari `grammar/verum.ebnf`.
-    vec_add<<<Grid.d1(1), GpuBlock.d1(4)>>>(&a, &b, &mut c, 4);
-
-    let host = c.to_host();
-    print(f"{host:?}");    // [11.0, 22.0, 33.0, 44.0]
+    let block = GpuBlock.d1(cfg.default_block_size);
+    let blocks = (len + block.total_threads() - 1) / block.total_threads();
+    (cfg, Grid.d1(blocks), block)
 }
 ```
+
+:::note{title="Memori perangkat sisi host dan pengiriman kernel"}
+`core.simd.gpu` hanya mendefinisikan target kompilasi, geometri peluncuran,
+dan intrinsik thread/memori-bersama sisi perangkat — modul ini tidak menyediakan
+alokasi buffer sisi host (`GpuBuffer` tidak memiliki metode konstruktor/transfer)
+atau sintaks peluncuran tiga-chevron (`<<<...>>>`) (bukan bagian dari
+`grammar/verum.ebnf`). Untuk intrinsik memori GPU host, aliran, dan graf
+tingkat rendah, lihat [`core.intrinsics.gpu`](/id/docs/stdlib/intrinsics#gpu).
+:::
 
 ---
 
 ## Primitif pemindaian byte — `core.simd.bytes` {#byte-scan-primitives-core-simd-bytes}
 
-Pemindaian byte menggunakan perulangan skalar. Pembantu checksum dan pengodean berbagi
-implementasi portabel di modul checksum dan encoding.
+Pemindaian byte menggunakan perulangan skalar. Pembantu checksum dan pengodean
+berbagi implementasi portabel di modul checksum dan encoding.
 
-Mulai `crc32c_update` dengan nol dan teruskan hasil sebelumnya ke setiap pemanggilan baru.
-Encoder menambahkan ke `out` dan mengembalikan jumlah byte yang ditambahkan. Dekode
-mengembalikan jumlah tersebut jika berhasil. Masukan yang rusak membiarkan `out` tidak berubah dan
-mengembalikan posisi galat yang diukur dalam byte. Gunakan Base64 standar berbantalan (padded) dan
-huruf besar atau kecil untuk masukan heksadesimal.
+Mulai `crc32c_update` dengan nol dan teruskan hasil sebelumnya ke setiap pemanggilan
+baru. Encoder menambahkan ke `out` dan mengembalikan jumlah byte yang ditambahkan.
+Dekode mengembalikan hitungan tersebut saat berhasil. Masukan yang salah format membiarkan
+`out` tidak berubah dan mengembalikan posisi galat yang diukur dalam byte. Gunakan
+Base64 standar berbantalan (padded) dan huruf besar/kecil mana pun untuk masukan heksadesimal.
 
 ```verum
-// Pencarian satu byte
+// Pencarian satu-byte
 find_byte(haystack: &[Byte], needle: Byte) -> Maybe<Int>
 
-// Salah satu dari banyak byte
+// Salah-satu-dari-banyak byte
 find_any_of(haystack: &[Byte], needles: &[Byte]) -> Maybe<(Int, Int)>
-  // (indeks, jarum-yang-mana)
+  // (indeks, jarum-mana)
 
-// Terminator header HTTP (\r\n\r\n atau \n\n)
+// Penghenti tajuk HTTP (\r\n\r\n atau \n\n)
 find_header_terminator(haystack: &[Byte]) -> Maybe<Int>
 
-// Substring — two-way + pemindaian blok SIMD
+// Substring — dua arah + pemindaian blok SIMD
 find_subslice(haystack: &[Byte], needle: &[Byte]) -> Maybe<Int>
 
 // Validasi UTF-8
 is_valid_utf8(bytes: &[Byte]) -> Bool
 
-// Lewati karakter struktural JSON / spasi putih
+// Lewati karakter struktural / spasi putih JSON
 skip_whitespace(bytes: &[Byte]) -> Int
 
 // CRC-32C (Castagnoli)
-crc32c(bytes: &[Byte]) -> u32
-crc32c_update(prev: u32, bytes: &[Byte]) -> u32
+crc32c(bytes: &[Byte]) -> UInt32
+crc32c_update(prev: UInt32, bytes: &[Byte]) -> UInt32
 
-// Enkode/dekode Base64
+// Encode/decode Base64
 base64_encode(input: &[Byte], out: &mut List<Byte>) -> Int
 base64_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 
-// Enkode/dekode Hex
+// Encode/decode Hex
 hex_encode(input: &[Byte], out: &mut List<Byte>) -> Int
 hex_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 ```
@@ -387,30 +410,27 @@ Kasus penggunaan:
 
 | Primitif | Penggunaan kerangka kerja |
 |---|---|
-| `find_byte` | Parser header HTTP/1.1 — mencari `\r\n`, `:`, `;` |
+| `find_byte` | Pengurai tajuk HTTP/1.1 — mencari `\r\n`, `:`, `;` |
 | `find_any_of` | JSON — mencari karakter struktural apa pun (`{`, `}`, `[`, `]`, `,`, `:`, `"`) |
-| `find_header_terminator` | Deteksi akhir header HTTP (sekali panggil) |
+| `find_header_terminator` | Deteksi akhir-tajuk-HTTP (satu pemanggilan) |
 | `find_subslice` | Pencocokan prefiks router, pencarian jalur dalam buffer |
-| `is_valid_utf8` | Dekode teks di batas jaringan |
-| `skip_whitespace` | Pra-pemrosesan parser JSON |
-| `crc32c` | Integritas header QUIC, checksum blok basis data |
+| `is_valid_utf8` | Dekode teks pada batas jaringan |
+| `skip_whitespace` | Pra-lintasan pengurai JSON |
+| `crc32c` | Integritas tajuk QUIC, checksum blok DB |
 | `base64_encode/decode` | Autentikasi HTTP Basic, JWT, transpor biner |
-| `hex_encode/decode` | Tampilan digest hash, format wire bytea |
+| `hex_encode/decode` | Tampilan ringkasan hash, format wire bytea |
 
 ## Status implementasi {#implementation-status}
 
-| Lapisan | Status |
-|---|---|
-| Tipe `Vec<T, N>` / `Mask<N>` | Dideklarasikan dengan operasi vektor dan mask publik (`lanes: [T; N]` / `lanes: [Bool; N]`) |
-| Blok `implement` `SimdElement` untuk semua primitif integer/float | Diimplementasikan |
-| Deklarasi `@intrinsic("simd_*")` | Dideklarasikan, termasuk `simd_cmp_lt`/`le`/`gt`/`ge`/`eq`/`ne` |
-| **Penurunan backend LLVM ke operasi vektor `<N x T>`** | **Fallback skalar satu jalur** — `SimdExtended` diturunkan menjadi operasi fallback skalar `f64` karena format wire VBC tidak membawa tipe elemen `T` maupun jumlah jalur `N`; penyimpanan vektor multi-jalur dibatalkan alih-alih menjatuhkan penulisan secara diam-diam |
-| Pengiriman fitur CPU runtime `@multiversion` | Belum diimplementasikan (hanya atribut yang diurai; satu bodi tertulis yang dikompilasi) |
-| Fallback SWAR untuk target non-SIMD | Belum diimplementasikan (perulangan byte skalar di `core.simd.bytes`) |
-| Pembantu pemindaian byte tingkat tinggi (`core.simd.bytes`) | Diimplementasikan dengan perulangan skalar portabel |
+| Lapisan | Status / Keadaan | Rangkaian uji |
+|---|---|---|
+| `core.simd` (`Vec<T, N>`, `Mask<N>`, `SimdElement`) | `unverified` — dideklarasikan dengan operasi vektor/mask publik; backend LLVM saat ini menurunkan `SimdExtended` melalui fallback skalar satu-jalur | — |
+| `core.simd.gpu` | `regression-only` — ADT data murni, pabrik konfigurasi, dan deklarasi intrinsik perangkat | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
+| `core.simd.bytes` (Cincin 2) | `stable` — pemindaian byte skalar portabel, validasi UTF-8, CRC-32C, pembantu Base64/Hex | [`core-tests/simd/bytes`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/bytes) |
+| Pengiriman fitur CPU runtime `@multiversion` | Belum diimplementasikan — diurai dan dipertahankan pada deklarasi; hanya satu bodi tertulis yang dikompilasi | — |
 
 ## Referensi silang {#cross-references}
 
 - **[math → tensor](/id/docs/stdlib/math)** — operasi tensor yang dibangun di atas SIMD/GPU.
-- **[intrinsik → simd / gpu / lowlevel](/id/docs/stdlib/intrinsics)** — fungsi intrinsik tingkat lebih rendah.
+- **[intrinsics → simd / gpu / lowlevel](/id/docs/stdlib/intrinsics)** — fungsi intrinsik tingkat lebih rendah.
 - **[Bahasa → atribut](/id/docs/language/attributes)** — `@multiversion`, `@vectorize`, `@kernel`.

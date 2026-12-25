@@ -3,112 +3,59 @@ sidebar_position: 8
 title: "subtle — sabit zamanlı işlemler, sıfırlama"
 description: "Makinenin YAPMAMASI gerekenlerle tanımlanan işlemler — zamanlamayı açığa çıkarmak veya bir silme işlemini atlamak."
 status: partial
+status_detail: "constant_time, core-tests/security/util/constant_time içinde kısmi yorumlayıcı ve yerel kapsama sahiptir; zeroize ise core-tests/security/util/zeroize içinde unverified olarak kalmaktadır (kod üretimi düzeyinde uçucu memset korunması sabitlenmiştir)."
 locale: "tr"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "4b1e552f5ebb6f60"
+canonicalSha256: "c99480fe7cb30cf5"
 slug: "/tr/docs/stdlib/subtle"
 ---
 
 # `core.subtle` — OLMAMASI gerekenlerle tanımlanan işlemler {#core-subtle-operations-defined-by-what-must-not-happen}
 
-Sıradan kod hesapladığı değerle belirtilir. Buradaki işlemler ise
-hesaplama sırasında **olmaması** gerekenlerle belirtilir — bu yüzden
-apaçık görünen bir yeniden yazım, onları sessizce yok eder.
+**Halka 1.5 (`byte-primitive`) — Yan kanal duyarlı karşılaştırma ve uçucu bellek silme**
 
-* `constant_time` — çalışma zamanı gizli verilere bağlı olmayan
-  karşılaştırma ve seçim. İki bayt dizisi üzerindeki `==` ilk farkta
-  çıkar; bu nedenle çalışma süresi doğru ön ekin uzunluğunu açığa çıkarır
-  ve bu da bir MAC etiketini bayt bayt sahtelemek için yeterlidir.
-* `zeroize` — eniyilemeden (optimisation) sağ çıkan silme işlemleri. Bir
-  derleyici, bir daha asla okunmayan belleğe yapılan bir yazmayı
-  silebilir; bu da tam olarak serbest bırakmadan önce bir anahtarı
-  silmenin biçimidir.
+Sıradan kod hesapladığı değerle belirtilir. `core.subtle` içindeki ilkeler
+ise hesaplama sırasında **olmaması** gerekenlerle belirtilir — bu yüzden
+safça yapılan yeniden yazımlar birim testlerinden geçerken üretimde sırları
+sızdırır.
+
+- `core.subtle.constant_time` — kısa devre yapan `==` yerine dalsız bit
+  maskelemesiyle yapılandırılmış bayt dilimi eşitliği ve üç yönlü karşılaştırma.
+- `core.subtle.zeroize` — eniyileme düzeyleri boyunca ölü-saklama elemesinden
+  (dead-store elimination) sağ çıkan uçucu bellek silme işlemleri
+  (`secure_zero`, `secure_zero_text`, `secure_zero_bytes`).
 
 Rastgelelik [`core.random`](/tr/docs/stdlib/random) modülünde yer alır;
 burada bir CSPRNG (`core.random.secure`) ile yeniden üretilebilir bir
 üreteç (`core.random.deterministic`) arasındaki seçim `mount` satırında
 açıkça yapılır.
 
-Her kriptografik programın gereksinim duyduğu iki küçük ilkel burada yer
-alır — saf alternatifi (sıradan `==` veya ölü-yazma elemesinin kaldırdığı
-düz bir temizleme) kullanmak sıradan testlerden geçerken üretimde sırları
-sızdırır.
-
-## Neden bu ikisi? {#why-these-two}
-
-| Gereksinim | Başarısız olan saf alternatif | Ne kullanılmalı |
+| Gereksinim | Başarısız olan safça seçenek | Yerine kullanılacak |
 |---|---|---|
-| Gizli bir bayt dilimini kullanıcının sağladığıyla karşılaştırma | `==` | [`constant_time_eq`](#constant-time-equality) |
-| Bırakmadan önce gizli baytları veya `Text` değerini bellekten temizleme | `= 0` / düz `memset` | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
-
-Ana fikir: her alternatif doğru görünür ve testlerde çalışır, ancak
-pratik saldırılara maruz kaldığında üretimde sırları sızdırır.
+| Gizli bir etiketi veya anahtarı güvenilmeyen baytlarla karşılaştırma | `==` (ilk farklı baytta çıkar) | [`constant_time_eq`](#constant-time-equality) |
+| Büyük tamsayı veya sabit uzunluklu gizli bayt dizilerini karşılaştırma | Sözlüksel `<` / `==` döngüsü | [`constant_time_compare`](#constant-time-equality) |
+| Düşürmeden önce gizli baytları veya `Text` değerini silme | Düz atama veya uçucu olmayan `memset` (DSE tarafından silinir) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
 
 ---
 
 ## Sabit zamanlı eşitlik {#constant-time-equality}
 
-### Sorun {#the-problem}
+### Sıradan `==` neden başarısız olur {#why-ordinary-fails}
 
-Bir isteğe eklenmiş bir HMAC etiketini doğruladığınızı varsayın. Saf
-denetim:
+İki bayt dilimini `==` ile karşılaştırmak ilk uyuşmazlıkta kısa devre yapar.
+Yürütme süresi eşleşen ön ekin uzunluğuyla ölçeklenir; bu da yinelenen
+yoklamalar gönderen bir saldırganın gizli bir MAC etiketini veya belirteci
+bayt bayt kurtarmasına olanak tanır.
 
-```verum
-if received_tag == expected_tag {
-    accept();
-} else {
-    reject();
-}
-```
+### Kaynak düzeyinde dalsız uygulama {#source-level-branchless-implementation}
 
-Modern CPU’larda bayt dilimleri üzerindeki `==`, ilk uyuşmazlıkta kısa
-devre yapar. Bu işlevin harcadığı süre, eşleşen ön ekin uzunluğuyla
-orantılıdır:
+`core.subtle.constant_time`, Verum kaynak düzeyinde sırra bağlı dallardan
+ve sırla dizinlenen bellek aramalarından kaçınır:
 
-- 0 eşleşen bayt → ~1 ns.
-- 1 eşleşen bayt → ~2 ns.
-- 2 eşleşen bayt → ~3 ns.
-- ...
+- `constant_time_eq(a, b)` önce herkese açık uzunlukları denetler, ardından her bayt üzerinde döngü kurarak `diff = diff | ((a[i] as UInt32) ^ (b[i] as UInt32))` biriktirir ve döngüden sonra bir kez `diff == 0` sınar.
+- `constant_time_compare(a, b)` eşit uzunluklu dilimlerin her baytı üzerinde yineler ve ilk sıfır olmayan bayt farkının döngü içinde dallanmadan kilitlenmesi için dalsız sıfır maskesini (`let nonzero_mask = (diff | (0 - diff)) >> 63; let zero_mask = !nonzero_mask; diff = diff | (d & zero_mask);`) kullanır; yalnızca son herkese açık dönüş değeri (`-1`, `0` veya `1`) en sonda sınıflandırılır.
 
-Birçok yoklama boyunca yanıt süresini ölçen bir saldırgan, ilk bayttan
-başlayıp ilerleyerek etiketi bayt bayt öğrenir. 32 baytlık bir MAC
-(256 bitlik güvenlik) uzak bir sunucuya yapılan yaklaşık 32 × 256 = 8192
-yoklamada düşer — yürütülmesi uygulanabilirdir.
-
-Bu saldırı kuramsal değildir. [Xbox 360 imzalama anahtarı kurtarma](https://www.youtube.com/watch?v=9Jrht_UwA7o),
-[Lucky-13 TLS saldırısı](https://en.wikipedia.org/wiki/Lucky_Thirteen_attack)
-ve [OpenSSL ECDSA üzerindeki zamanlama saldırıları](https://eprint.iacr.org/2018/367)
-— hepsi aynı sınıf zamanlama yan kanalını kullanır.
-
-### Çözüm {#the-fix}
-
-`constant_time_eq(a, b)`, ilk uyuşmazlığın nerede olduğuna bakılmaksızın
-aynı süre boyunca çalışır. Uygulama:
-
-```verum
-public fn constant_time_eq(a: &[Byte], b: &[Byte]) -> Bool {
-    if a.len() != b.len() { return false; }
-    let mut diff: UInt32 = 0;
-    let mut i = 0;
-    while i < a.len() {
-        diff = diff | ((a[i] as UInt32) ^ (b[i] as UInt32));
-        i = i + 1;
-    }
-    diff == 0
-}
-```
-
-Temel özellikler:
-
-1. **Kısa devre yok.** Döngü ne olursa olsun `a.len()` kez yinelenir.
-2. **`diff` içine XOR birikimi.** `diff`, yalnızca ve yalnızca her bayt
-   eşleştiğinde `0` olur. Sonunda `diff == 0` okuması, sonucun sabit
-   zamanlı alandan çıktığı tek noktadır.
-3. **Uzunluk denetimi gizli DEĞİLDİR.** Saldırgan kendi yoklamasının
-   uzunluğunu zaten bilir (onu kendisi göndermiştir); bu yüzden uzunluk
-   uyuşmazlığında erken dönmek henüz sahip olmadığı bir bilgiyi sızdırmaz.
-
-### API {#api}
+### API yüzeyi {#api-surface}
 
 ```verum
 mount core.subtle.constant_time.{
@@ -116,128 +63,90 @@ mount core.subtle.constant_time.{
     constant_time_compare,
 };
 
-/// İki dilim eşit uzunluktaysa VE her bayt eşleşiyorsa true döndürür.
-/// Çalışma süresi girdi içeriğinden bağımsız olarak O(n)'dir.
 @verify(constant_time)
 public fn constant_time_eq(a: &[Byte], b: &[Byte]) -> Bool;
 
-/// Üç yönlü karşılaştırma (strcmp gibi -1 / 0 / +1) — sabit zamanlı.
-/// Büyük tamsayı kripto ilkellerinde MPI compare tarafından kullanılır.
 @verify(constant_time)
 public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 ```
 
-`@verify(constant_time)` özniteliği, kod üretim arka ucuna veriye bağlı
-dallanmaları veya bellek erişimlerini yeniden sokabilecek her türlü
-eniyilemeyi **reddetme** isteğidir. Bu ek açıklamaya sahip üretim derlemeleri
-kısıtı derleme zamanında zorunlu kılar.
+| İşlev | Dönüş | Eşit olmayan uzunluklarda davranış |
+|---|---|---|
+| `constant_time_eq(a: &[Byte], b: &[Byte])` | `Bool` | Hemen `false` döndürür; uzunluk herkese açık sayılır |
+| `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int` (`-1`, `0`, `1`) | Uzunlukları hemen karşılaştırır (`a.len() < b.len()` ise `-1`, aksi halde `1`) |
 
-### Ne zaman kullanılmalı — sırları karşılaştırdığınız her zaman {#when-to-use-every-time-you-compare-secrets}
+:::warning{title="`@verify(constant_time)` için geçerli kod üretimi sınırı"}
+Her iki işlev de amacı belgelemek için kaynakta `@verify(constant_time)`
+taşır ve kaynak düzeyinde sırra bağlı dallardan kaçınan saf Verum bit
+maskeleme algoritmaları kullanır. **Sabit zamanlı makine indirgemesinin
+otomatik derleyici/kod üretimi doğrulaması henüz zorunlu kılınmamaktadır**:
+LLVM eniyileme geçişleri, hiçbir hedef yönergenin sırra bağlı bir dal
+eklemediğini kanıtlamak için şu anda `@verify(constant_time)` tarafından
+otomatik olarak kapılanmaz veya denetlenmez. Donanım düzeyinde zamanlama
+garantilerinin kritik olduğu yerlerde, platformunuz ve eniyileme düzeyiniz
+için üretilen hedef çevirici (assembly) kodunu inceleyin.
+:::
 
-Aşağıdaki durumlarda her zaman `constant_time_eq` kullanın (asla `==` kullanmayın):
+### Ne zaman kullanılır {#when-to-use}
 
-- Bir HMAC / Poly1305 / HKDF çıktı etiketini doğrularken.
-- Bir AEAD etiketini hesaplanmış bir değerle karşılaştırırken (AEAD’nin
-  kendi `decrypt` işlevi bunu dahili olarak yapar; kendi birleşik
-  kriptonuzu yazdıysanız siz de yapmalısınız).
-- Bir ECDSA / Ed25519 / ML-DSA imzasının «tamsayı bileşenlerini» beklenen
-  bir örüntüye karşı doğrularken.
-- Parolaları doğrularken (yine de parolalar için Argon2 gibi *parola
-  özetleme* HMAC’ten daha uygundur).
-- Sertifika parmak izlerini denetlerken.
-- Herhangi bir kriptografik sırrı (oturum anahtarı, taşıyıcı belirteç, …)
-  karşılaştırırken.
+Şunları karşılaştırırken `==` yerine her zaman `constant_time_eq` kullanın:
 
-### Ne zaman KULLANILMAMALI {#when-not-to-use}
+- HMAC, Poly1305 veya BLAKE3 anahtarlı kimlik doğrulama etiketleri.
+- Parola özetleri, taşıyıcı belirteçler, API anahtarları ve oturum tanımlayıcıları.
+- Sertifika parmak izleri ve imza bayt bileşenleri.
 
-- **Gizli olmayan veriler** için — dosya yolları, URL’ler, başlık adları,
-  protokol tanımlayıcıları. `==` uygundur ve daha hızlıdır.
-- Uzunluğun kendisinin de gizli olduğu **uzunluk ön ekiyle doğrulanmış**
-  opak ikili veriler için — bu durumda önce girdileri ortak bir boyuta
-  doldurun, ardından karşılaştırın.
-
-### Hızlı örnek — bir çerezi imzalama {#quick-example-signing-a-cookie}
+Üst düzey AEAD şifre çözme (`Aes128Gcm.decrypt`, `Aes256Gcm.decrypt`,
+`ChaCha20Poly1305.decrypt`) dahili olarak zaten `constant_time_eq` çağırır.
+Uzunlukların kendisi de gizliyse, karşılaştırmadan önce her iki girdiyi
+ortak sabit bir uzunluğa doldurun.
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};
 mount core.subtle.constant_time.{constant_time_eq};
 
-fn verify_cookie(key: &[Byte], payload: &[Byte], tag: &[Byte; 32]) -> Bool {
+fn verify_tag(key: &[Byte], payload: &[Byte], tag: &[Byte; 32]) -> Bool {
     let expected = hmac_sha256(key, payload);
-    constant_time_eq(&expected, tag)    // ⚠ `expected == *tag` DEĞİL
+    constant_time_eq(&expected, tag)
 }
 ```
 
-### Örnek — bir AEAD etiketini doğrulama (sizin yerinize yapılır) {#example-verifying-an-aead-tag-done-for-you}
-
-Yüksek düzey AEAD API’leri (`Aes128Gcm.decrypt`, `ChaCha20Poly1305.decrypt`)
-dahili olarak zaten `constant_time_eq` kullanır. Yalnızca AEAD katmanının
-altında çalışıyorsanız bunu kendiniz çağırmanız gerekir.
-
-### Algoritma — `diff == 0` neden güvenlidir {#algorithm-why-diff-0-is-safe}
-
-Sondaki `diff == 0` denetimi 32 bitlik bir tamsayıdan bir `Bool` üretir.
-Çoğu CPU mimarisinde `CMP` + `SETE` bunu dallanmasız tek bir yönergeye
-derler. Derleyicinin koşullu bir atlama ekleyebileceği mimarilerde
-`@verify(constant_time)` özniteliği, kod üretiminin dallanmasız kalmak
-için bit manipülasyonuna (`diff |= (diff >> 16); diff |= (diff >> 8); …`)
-indirmesine neden olur.
-
 ---
 
-## Sıfırlama (Zeroize) — sırları bellekten temizleme {#zeroise-clearing-secrets-from-memory}
+## Sıfırlama — sırları bellekten temizleme {#zeroise-clearing-secrets-from-memory}
 
-### Sorun {#the-problem-1}
+### Düz sıfırlama neden başarısız olur {#why-plain-zeroing-fails}
 
-Sır taşıyan bir değer (özel anahtar, oturum anahtarı, parola) kapsam
-dışına çıktığında, başka bir şey üzerine yazana kadar baytlar bellekte
-kalır. Sayfalanmış bellek takas (swap) yoluyla diske ulaşabilir; çekirdek
-dökümleri (core dump) onu yakalayabilir; ölüm sonrası bir saldırgan
-(ele geçirilen bir cihazın adli analizi) onları kurtarabilir.
+Bir arabellek kapsam dışına çıkmadan hemen önce içine sıfır yazmak ölü
+bir saklamadır (dead store): eniyileyici geçişler (`DeadStoreElimination`,
+`MemCpyOpt`) uçucu olmayan saklamaları tamamen ortadan kaldırarak
+anahtarları veya düz metni süreç belleğinde, takas alanında ya da çökme
+dökümlerinde bırakabilir.
 
-Saf `buf = [0; 32]` yardımcı olmaz — akıllı bir eniyileyici derleyici
-`buf` değerinin bir daha asla okunmadığını görür ve temizlemeyi «ölü
-yazma elemesi» olarak tamamen siler. Bu durum her dilde kriptografik
-kodu vurmuştur — OpenSSL `OPENSSL_cleanse` eklemek zorunda kalmıştır,
-libsodium’da `sodium_memzero` vardır, Rust’ta ise `zeroize` kasası
-bulunur.
+### API yüzeyi — `core.subtle.zeroize` {#api-surface-core-subtle-zeroize}
 
-### Çözüm {#the-fix-1}
-
-Şunları yapan bir `zeroize` işlevi:
-
-1. Belleğe sıfır yazar.
-2. Ölü-yazma elemesini (DSE) önleyen, derleyici tarafından görülebilir bir
-   yan etkiye sahiptir.
-3. İdeal olarak kullanılabilir olduğunda platforma özgü bir sistem çağrısı
-   (`explicit_bzero`, `memset_s`, `SecureZeroMemory`) kullanır.
-
-### API — `core.subtle.zeroize` {#api-core-subtle-zeroize}
-
-`core.subtle.zeroize`, uçucu (volatile) bir LLVM `memset`
-(`llvm.memset.p0.i64(..., i1 true)`) biçimine indirilen `secure_zero`
-derleyici içsel (intrinsic) işlevi üzerinden yönlendirilir. Yazma işlemi
-uçucu olduğu için, ölü-yazma elemesi ve `MemCpyOpt` dahil eniyileme
-geçişleri bunu `-O0` ile `-O3` arasında ve LTO boyunca korur.
+`core.subtle.zeroize`, uçucu bir LLVM `memset` (`llvm.memset.p0.i64(..., i1 true)`)
+olarak indirgenen `secure_zero` VBC içseli üzerinden yönlendirilir. Yazma
+uçucu (volatile) olduğu için `-O0` ile `-O3` arası tüm eniyileme düzeyleri ve
+LTO bu üzerine yazmayı korur.
 
 ```verum
 mount core.subtle.zeroize.{secure_zero, secure_zero_text, secure_zero_bytes};
 
-/// Uçucu memset ile bir bayt dilimini sıfırlar. Boş dilimler etkisizdir (no-op).
+/// Uçucu memset aracılığıyla bir bayt dilimini sıfırlar. Boş dilimler etkisizdir.
 public fn secure_zero(slice: &mut [Byte]);
 
 /// Bayt uzunluğunu koruyarak `text` içindeki her baytı NUL ile değiştirir.
-/// Sahipli depolama uçucu yazmalarla silinir; hazır sabit (literal) destekli
-/// veya paylaşılan depolama yeni bir sıfır dolu arabellekle değiştirilir.
+/// Sahiplenilmiş depolama uçucu yazmalarla silinir; sabit destekli veya paylaşılan
+/// depolama sıfırla doldurulmuş yeni bir arabellekle değiştirilir.
 public fn secure_zero_text(text: &mut Text);
 
-/// Uçucu memset ile `ptr` konumundaki `n` baytı sıfırlar.
-/// Güvenlik: `ptr` boş olmamalı ve en az `n` baytlık yazılabilir, yalnızca
-/// bu erişime açık bir bölgeyi göstermelidir.
+/// Uçucu memset aracılığıyla `ptr` konumunda `n` baytı sıfırlar.
+/// Güvenlik: `ptr` boş olmamalı ve en az `n` baytlık yazılabilir, münhasıran
+/// erişilen bir bölgeye işaret etmelidir.
 public unsafe fn secure_zero_bytes(ptr: &mut Byte, n: USize);
 ```
 
-### Hızlı örnek — geçici bir anahtar arabelleğini silme {#quick-example-wiping-a-temporary-key-buffer}
+### Hızlı örnek — geçici anahtar materyalini silme {#quick-example-wiping-ephemeral-key-material}
 
 ```verum
 mount core.subtle.zeroize.{secure_zero, secure_zero_text};
@@ -253,58 +162,24 @@ fn use_ephemeral_secret() {
 }
 ```
 
-Temel değişmezler ve tuzaklar:
+### Değişmezler ve tuzaklar {#invariants-and-pitfalls}
 
-- **Depolamayı serbest bırakmaz.** `secure_zero`, baytların üzerine yerinde
-  yazar ve kapsayıcıyı bellekten ayırmaz. Sildikten sonra değeri düşürün
-  (drop) veya bellekten ayırın.
-- **Yalnızca sağlanan arabelleği kapsar.** `secure_zero` veya
-  `secure_zero_text` çağrılmadan önce oluşturulan kopyalar özgün baytlarını
-  korur.
-- **Sabit zamanlı üzerine yazma.** Dilimin her baytı veriye bağlı
-  dallanmalar olmadan yazılır.
-
-### En iyi uygulamalar — derinlemesine savunma {#best-practices-defence-in-depth}
-
-- **Kısa ömürlü sırlar.** Anahtarları kapsamda mümkün olduğunca kısa süre
-  tutun. Kullanmadan hemen önce anahtar deposundan yükleyin, sonrasında
-  sıfırlayın.
-- **Hata ayıklama yazdırması yok.** Gizli türleri `Debug` ile
-  biçimlendirmeyi reddedin. Gelecekteki bir `@opaque_debug` özniteliği
-  bunu statik olarak zorunlu kılacaktır.
-- **Donanım anahtar depoları.** Uzun vadeli anahtarlar için ideal yer,
-  işlem belleğinde hiç bulunmamaktır — donanım güvenlik modülü (HSM),
-  platform KMS veya yalnızca kullanımda şifresi çözülen TPM mühürlü bir
-  ikili veri.
-- **Drop-on-panic tuhaflıklarından kaçının.** Düşürme sırasında bir panik
-  oluşması sıfırlamanın çalışmasını engelleyebilir. Kapsam çıkışında
-  her koşulda sıfırlayan [`ScopeGuard`](/tr/docs/stdlib/runtime)
-  örüntülerini tercih edin.
-
----
-
-## Diğer modüllerle ilişki {#relationship-to-other-modules}
-
-- [`mac/hmac`](/tr/docs/stdlib/mac) — HMAC-SHA-2 ailesi. Etiketleri her
-  zaman `constant_time_eq` ile doğrulayın.
-- [`aead`](/tr/docs/stdlib/security/aead) — AEAD şifre çözme işlemi dahili
-  olarak zaten `constant_time_eq` kullanır.
-- [`random`](/tr/docs/stdlib/random) — kriptografik olarak güvenli ve
-  belirlenimci (deterministic) rastgele üreteçler (`core.random.secure` /
-  `core.random.deterministic`).
-
----
+- **Depolamayı serbest bırakmaz.** `secure_zero` kapsayıcıyı serbest bırakmadan baytların üzerine yerinde yazar. Silme sonrasında düşürün veya serbest bırakın.
+- **Yalnızca sağlanan arabelleği kapsar.** Daha önce klonlanan herhangi bir kopya özgün baytlarını korur; gizli arabelleklerin kazara klonlanmasından kaçının.
+- **Münhasır erişim gerektirir.** Dilim silme münhasır değiştirilebilir erişimi zorunlu kılar; `secure_zero_bytes` çağıranın `n` bayt için geçerliliği ve münhasırlığı korumasını gerektirir.
+- **Kısa ömürlü sırlar ve hata durumunda temizlik.** Anahtar materyalini yalnızca gereken en küçük kapsam için yükleyin ve normal dönüşler kadar hata yolları boyunca da silin. Gizli arabellekleri günlüklerde veya tanılarda yazdırmaktan kaçının.
 
 ## Dosya düzeni {#file-layout}
 
-| Dosya | Rol |
+| Dosya | Görev |
 |---|---|
-| `core/subtle/mod.vr` | `constant_time` ve `zeroize` modüllerini yeniden dışa aktaran şemsiye modül |
-| `core/subtle/constant_time.vr` | Zamanlama güvenli eşitlik (`constant_time_eq`) ve üç yönlü karşılaştırma (`constant_time_compare`) |
-| `core/subtle/zeroize.vr` | Uçucu bellek silme (`secure_zero`, `secure_zero_text`, `secure_zero_bytes`) |
+| `core/subtle/mod.vr` | `constant_time` ve `zeroize` modüllerini dışa aktaran şemsiye modül |
+| `core/subtle/constant_time.vr` | `constant_time_eq` ve `constant_time_compare` |
+| `core/subtle/zeroize.vr` | `secure_zero`, `secure_zero_text` ve `secure_zero_bytes` |
 
-## Kaynakça {#references}
+## Ayrıca bkz. {#see-also}
 
-- [Bernstein’ın zamanlama saldırısı makalesi](http://cr.yp.to/antiforgery/cachetiming-20050414.pdf) — AES üzerindeki kanonik önbellek-zamanlama saldırısı
-- [`libsodium` tasarım ilkeleri](https://libsodium.gitbook.io/doc/)
-- [Rust `subtle` kasası](https://docs.rs/subtle/) — Rust ekosistemi için benzer sabit zamanlı ilkeller
+- [`core.mac`](/tr/docs/stdlib/mac) — HMAC ve Poly1305 etiket üretimi (doğrulamayı `constant_time_eq` ile eşleştirin)
+- [`core.security.aead`](/tr/docs/stdlib/security/aead) — dahili olarak `constant_time_eq` kullanan kimlik doğrulamalı şifreleme
+- [`core.security.spiffe`](/tr/docs/stdlib/security/spiffe) — `secure_zero` ile silinen iş yükü kimliği bilgileri
+- [`core.random`](/tr/docs/stdlib/random) — `core.random.secure` CSPRNG ve `core.random.deterministic`

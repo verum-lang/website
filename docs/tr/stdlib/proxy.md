@@ -1,88 +1,132 @@
 ---
 title: "core.net.proxy — L7 ters vekil sunucu araç takımı"
-description: "Yukarı akış bağlantı havuzları, etkin sağlık denetimleri, yük dengeleyiciler (round-robin, rastgele, ağırlıklı en az bağlantı), Hystrix tarzı devre kesiciler, bütçeli yeniden deneme katmanları ve jetonlu/sızdıran/kayan pencereli hız sınırlayıcılar. API ağ geçitleri ve servis ağı veri düzlemleri için yapı taşları."
+description: "Yukarı akış bağlantı havuzları, etkin sağlık denetimleri, yük dengeleyiciler (round-robin, rastgele, ağırlıklı en az bağlantı), Hystrix tarzı devre kesiciler, bütçeli yeniden deneme katmanları ve jetonlu/sızdıran/kayan pencereli hız sınırlayıcılar."
 status: partial
+status_detail: "Şemsiye, yük dengeleyici, hız sınırlayıcı ve yukarı akış havuzu paketleri yorumlayıcı altında regression-only durumundadır; devre kesici, sağlık denetimi ve yeniden deneme paketleri canlı saat ve yukarı akış aktarım fikstürlerini bekleyen kısmi kapsama sahiptir."
 locale: "tr"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "122d11e494cfe518"
+canonicalSha256: "2c100717561bc111"
 slug: "/tr/docs/stdlib/proxy"
 ---
 
-# `core.net.proxy` — ters vekil sunucu araç takımı {#core-net-proxy-reverse-proxy-toolkit}
+# `core.net.proxy` — L7 Ters Vekil Sunucu Araç Takımı {#core-net-proxy-l7-reverse-proxy-toolkit}
 
-`core.net.proxy`, Verum'un ters vekil sunucu (reverse-proxy) yığınının
-*birleştirilebilir ara yazılım (composable-middleware)* yarısıdır.
-`core.net.weft` tam sunucu tarafı çatıyı (yönlendirme, ara yazılım boru
-hattı, istek/yanıt türleri, arena yönetimi) sağlarken `core.net.proxy`,
-her üretim vekil sunucusunda görülen tekil dayanıklılık ilkellerini
-sağlar: yukarı akış havuzları, sağlık denetimleri, yük dengeleyiciler,
-devre kesiciler, yeniden deneme katmanları ve hız sınırlayıcılar.
+`core.net.proxy`, Verum'un ters vekil sunucu yığınının birleştirilebilir
+dayanıklılık yarısıdır (`core/rings.toml` içinde **Halka 5 — domain**).
+[`core.net.weft`](/tr/docs/stdlib/net/weft/overview) HTTP sunucu çatısını
+(yönlendirme, ara yazılım ardışık düzeni, istek/yanıt türleri, bağlantı
+yönetimi) sağlarken `core.net.proxy`, API ağ geçitlerinin ve servis ağı
+veri düzlemlerinin gerektirdiği dayanıklılık yapı taşlarını sağlar: yukarı
+akış havuzları, etkin sağlık denetimleri, yük dengeleyiciler, devre
+kesiciler, bütçeli yeniden deneme katmanları ve tek başına hız
+sınırlayıcılar.
 
-Her modül tek başına kullanılabilir — devre kesici bir veritabanı
-sürücüsünü sarabilir, hız sınırlayıcı kimliği doğrulanmış kullanıcıyı
-anahtar alabilir — ancak tümü paylaşılan `Layer` / `Handler` protokolleri
-aracılığıyla bir Weft ara yazılım boru hattı içinde temiz bir şekilde
-birleşir.
-
-## Tasarım gerekçesi {#design-rationale}
-
-Altı yapı taşlı bölümleme (hız sınırlama, yeniden deneme, zaman aşımı,
-yukarı akış havuzu, sağlık denetimi, devre kesici), her üretim L7 vekil
-sunucusunun ulaştığı yakınsak biçimdir — Envoy, HAProxy ve Pingora'nın
-tümü farklı adlar altında aynı kümeyi sunar. Bu sözlük dağarcığını
-(durumlar, eşikler, bütçeler) paylaşmak, Verum vekil sunucu bileşenlerini
-işletimsel düzeyde doğrudan tak-çalıştır uyumlu hâle getirir: bir Envoy
-işletim kılavuzunu okuyan operatörler, kavramları yeniden öğrenmeden
-Verum yığınını yönetebilir.
+Her ilkel tek başına kullanılabilir — örneğin bir arka uç istemcisini
+`CircuitBreakerLayer` ile sarmalamak veya `TokenBucket` ile çağırıcı
+başına kotaları uygulamak — ve katman türleri `core.net.weft.service.{Layer, ServiceBuilder}`
+aracılığıyla bir Weft ara yazılım yığını içinde doğrudan birleşir.
 
 ## Modül düzeni {#module-layout}
 
-| Alt modül | Amaç |
-|-----------|---------|
-| `core.net.proxy.upstream_pool` | `Upstream`, `UpstreamPool`, `ConnectionLease` — kaynak başına TCP yeniden kullanımı |
-| `core.net.proxy.health_check` | `ProxyHealthStatus`, `HealthProbe`, `ActiveHealthChecker` — yoklama sonuçları ve sağlık geçişleri |
-| `core.net.proxy.loadbalancer` | `LoadBalancer` (RoundRobin / Random / WeightedLeastConn), `UpstreamEntry` |
-| `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer` — Hystrix tarzı üç durumlu sonlu durum makinesi (FSM) |
-| `core.net.proxy.retry` | `RetryLayer`, `RetryBudget` — küresel bütçeli üstel geri çekilme |
-| `core.net.proxy.rate_limit` | `RateLimiter` protokolü + `TokenBucket` / `LeakyBucket` / `SlidingWindow` |
+| Alt modül | Bağlama yolu | Temel türler ve rol |
+| --- | --- | --- |
+| Yukarı akış havuzu | `core.net.proxy.upstream_pool` | `Upstream`, `UpstreamPool`, `ConnectionLease` — kaynak başına boşta TCP yeniden kullanımı |
+| Sağlık denetimleri | `core.net.proxy.health_check` | `ProxyHealthStatus`, `HealthCheck`, `HealthProbe`, `ActiveHealthChecker`, `HealthCheckError` |
+| Yük dengeleyici | `core.net.proxy.loadbalancer` | `LoadBalancer` (`RoundRobin`, `Random`, `WeightedLeastConn`), `UpstreamEntry`, `LbPool` |
+| Devre kesici | `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer`, `CircuitBreakerHandler` — üç durumlu hata kesicisi |
+| Yeniden deneme | `core.net.proxy.retry` | `RetryLayer`, `RetryHandler`, `RetryBudget`, `NonIdempotentPolicy` |
+| Hız sınırlama | `core.net.proxy.rate_limit` | `RateLimiter`, `RateDecision`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter` |
 
-## `Upstream` + havuz {#upstream-pool}
+## Yukarı akış bağlantı havuzu (`upstream_pool`) {#upstream-connection-pool-upstreampool}
 
-`Upstream`, bir kaynağı şema, konak ve bağlantı noktası ile tanımlar. Etiketi ve ağırlığı, bağlantı havuzu anahtarını değiştirmeden değişebilir. `UpstreamPool.acquire` bir TCP akışı açar veya o kaynak için taze bir boşta akış alır. Döndürülen `ConnectionLease`, serbest bırakılana kadar akışa münhasıran sahip olur.
+`Upstream`, isteğe bağlı insan tarafından okunabilir bir `name` ve zamanlama
+ağırlığı `weight` (varsayılan `1`) ile birlikte bir kaynağı `(scheme, host, port)`
+üçlüsüyle tanımlar. `PartialEq`, `(scheme, host, port)` alanlarını
+karşılaştırır; böylece `name` veya `weight` değerini değiştirmek havuz
+anahtarını değiştirmez.
+
+`UpstreamPool.acquire(&upstream)` o kaynak için taze bir boşta TCP akışı
+kiralar veya havuz mutex'i serbest bırakılmış durumdayken eşzamansız olarak
+yeni bir `TcpStream` açar. Döndürülen afin `ConnectionLease`, düşürülene
+(drop) veya açıkça kapatılana kadar akışa münhasıran sahip olur.
 
 ```verum
-mount core.net.http.HttpPoolConfig;
+mount core.net.http.{HttpPoolConfig};
 mount core.net.proxy.upstream_pool.{Upstream, UpstreamPool};
 
-let origin = Upstream.new("http", "127.0.0.1", 8080);
-let pool = UpstreamPool.new(HttpPoolConfig.new().with_max_idle(20).with_max_per_host(4));
+async fn checkout_upstream() -> Result<(), Text> {
+    let origin = Upstream.new("http", "127.0.0.1", 8080)
+        .with_name("backend-a")
+        .with_weight(2);
+
+    let cfg = HttpPoolConfig.new()
+        .with_max_idle(20)
+        .with_max_per_host(4);
+    let pool = UpstreamPool.new(cfg);
+
+    let mut lease = pool.acquire(&origin).await?;
+    let _stream = lease.stream_mut();
+
+    // Dropping `lease` returns the stream to the pool.
+    // After a protocol error, discard instead of returning:
+    lease.close();
+    Result.Ok(())
+}
 ```
 
-### Bir akışı serbest bırakma {#releasing-a-stream}
+### Havuz tutma anlambilimi {#pool-retention-semantics}
 
-Kiralamayı (lease) düşürmek akışını yeniden kullanım için uygun hâle getirir. Bir uygulama veya protokol hatasından sonra akışı atmak için `lease.close()` çağırın. `lease.stream_mut()` kiralama canlıyken TCP akışını ödünç alır. Bir kaynak şifreli bir bağlantı gerektirdiğinde TLS'i ayrıca uygulayın.
+- `UpstreamPool.default()` toplamda en fazla 100, kaynak başına en fazla 10
+  boşta akış tutar ve boşta akışları 90 saniye sonra sona erdirir
+  (`max_lifetime_ms <= 0` olduğunda sınırsız azami yaşam süresiyle).
+- Sıfır kapasite (`max_idle <= 0`, `max_per_host <= 0` veya
+  `idle_timeout_ms <= 0`) tutmayı devre dışı bırakır.
+- Bir kaynak konak başına üst sınırına ulaştığında, bir bağlantıyı geri
+  vermek o kaynak için en eski boşta akışı çıkarır. Konak başına sınırının
+  altındaki bir kaynak için genel üst sınır dolduğunda, gelen akış düşürme
+  sırasında kapatılır.
+- `acquire`, boşta kalma yaşı `idle_timeout_ms` değerine ulaşan veya
+  açılıştan bu yana yaşı `max_lifetime_ms` değerine ulaşan girdileri atar
+  (her ikisi de monotonik `Instant` üzerinden ölçülür).
+- `idle_count(&origin)` o kaynak için şu anda saklanan boşta akışları
+  bildirir. Bir kaynak şifreli aktarım gerektirdiğinde TLS'i ayrıca uygulayın.
 
-Varsayılan havuz tüm kaynaklar genelinde en fazla 100, kaynak başına en fazla 10 boşta akış tutar. Sıfır kapasite tutmayı devre dışı bırakır. Bir kaynak dolduğunda havuz en eski boşta akışı değiştirir. Toplam sınır dolduğunda, sınırının altındaki bir kaynağa yapılan serbest bırakma gelen akışı kapatır. `idle_count(&origin)` saklanan girişleri bildirir. Ödünç alma, boşta kalma yaşı `idle_timeout_ms` değerine ulaşan veya açıldığından beri geçen yaşı yapılandırılan azami ömre ulaşan girişleri atar. Her iki yaş da monoton zamanı kullanır. Varsayılan boşta kalma zaman aşımı 90 saniyedir ve sıfır azami ömür sınırsız yaşa izin verir.
+## Sağlık denetimleri (`health_check`) {#health-checks-healthcheck}
 
-## Sağlık denetimleri {#health-checks}
+`ActiveHealthChecker`, bir `Upstream` ile paylaşılan bir `ProxyHealthStatus`
+örneğini (yük dengeleyicilerin aynı atomikleri gözlemlemesi için
+`status.clone_handle()` ile klonlanır) bir `HealthCheck` ilkesiyle
+(`Disabled`, `Active { ... }` veya `Passive { ... }`) eşler.
 
-`ActiveHealthChecker`, bir `Upstream` ile paylaşılan bir
-`ProxyHealthStatus` değerini bir `HealthCheck` ilkesiyle eşleştirir. Bir
-aktarım, asenkron `HealthProbe.probe(&self, upstream, path, timeout_ms)`
-yöntemini uygular ve `Result<Bool, HealthCheckError>` döndürür. Başarılı
-bir yoklama `Ok(true)`, başarısız bir yanıt `Ok(false)` ve bir aktarım
-hatası `Err` döndürür.
+Çağıranlar `HealthProbe` uygulayan bir aktarım sağlar:
 
-`tick` bir girişimi sayar ve bir yanıt kaydeder. Aktarım hatalarını
-çağırana döndürür. Periyodik `run` döngüsü bu tür her hatayı bir başarısız
-yoklama olarak kaydeder ve yapılandırılan aralıktan sonra devam eder.
-`HealthCheck.active(period_ms, path)` 1.000 ms zaman aşımı kullanır, art
-arda üç başarısızlıktan sonra yukarı akışı sağlıksız olarak işaretler ve
-art arda iki başarıdan sonra onu geri yükler. `stop()` döngünün
-sonlandırılmasını ister. Devre dışı ve pasif ilkeler `run` içinden hemen
-döner.
+```verum
+public type HealthProbe is protocol {
+    async fn probe(
+        &self,
+        upstream: &Upstream,
+        path: &Text,
+        timeout_ms: Int,
+    ) -> Result<Bool, HealthCheckError>;
+};
+```
 
-## Yük dengeleyiciler {#load-balancers}
+- Sağlıklı bir 2xx yanıtı için `Result.Ok(true)`, sağlıksız bir HTTP durumu
+  için `Result.Ok(false)` ve aktarım düzeyindeki hatalar için
+  `Result.Err(HealthCheckError)` (`Connect(Text)`, `Timeout`, `InvalidResponse`)
+  döndürün.
+- `ActiveHealthChecker.tick(&probe)`, `probes_attempted()` sayacını artırır,
+  bir yoklama çalıştırır, sonucu `record_outcome` aracılığıyla kaydeder ve
+  aktarım hatalarını çağırana döndürür.
+- `ActiveHealthChecker.run(&probe)`, geçici ağ hatalarının döngüyü
+  durdurmaması için aktarım hatalarını başarısız yoklama olarak ele alarak
+  `period_ms` aralığıyla döner. `stop()` zarif kapatma ister. `Disabled` ve
+  `Passive` ilkeleri `run` içinden hemen döner.
+- `HealthCheck.active(period_ms, path)`, `1000` ms zaman aşımı kullanır,
+  ardışık `3` başarısızlıktan sonra yukarı akışı sağlıksız olarak işaretler
+  ve ardışık `2` başarıdan sonra onu eski durumuna döndürür.
+
+## Yük dengeleme (`loadbalancer`) {#load-balancing-loadbalancer}
 
 ```verum
 public type LoadBalancer is
@@ -97,199 +141,232 @@ public type UpstreamEntry is {
 };
 ```
 
-| İlke | Ne zaman kullanılır |
-|--------|-------------|
-| `RoundRobin` | Tekdüze yük, homojen yukarı akışlar — en basit seçenek |
-| `Random` | Çarpık yük; koordinasyon maliyetinden ve "sonraki" sayacındaki sürü izdihamından (thundering-herd) kaçınır |
-| `WeightedLeastConn` | Karma kapasite; `argmin(in_flight / weight)` seçer — Envoy / HAProxy varsayılanı |
+| İlke | Seçim kuralı | Ne zaman kullanılır |
+| --- | --- | --- |
+| `RoundRobin` | Havuz boyutuna göre atomik imleç modülü, ilk sağlıklı girdiyi tarar | Türdeş yukarı akışlar arasında tekdüze yük |
+| `Random` | Çağıran tarafından sağlanan `req_salt` üzerinden belirlenimci kaydırma, sağlıklıyı tarar | Paylaşılan imleç çekişmesi olmadan dengesiz yük |
+| `WeightedLeastConn` | Sağlıklı girdiler genelinde `(in_flight * 1000) / max(weight, 1)` değerini en aza indirir | Karma kapasiteli filolar veya değişken istek gecikmesi |
 
-`LbPool.pick(request_salt)` seçilen giriş dizinini `Maybe<Int>` olarak
-döndürür. Boş bir havuz veya sağlıklı girişi olmayan bir havuz
-`Maybe.None` döndürür. `entry(index)` ilgili girişi ödünç alır ve
-negatif veya aralık dışı bir dizin için `Maybe.None` döndürür. İsteği
-atarken `mark_acquire()` ve bittiğinde `mark_release()` çağırın. Ağırlıklı
-en az bağlantı, birin altındaki ağırlıkları bir olarak ele alır.
-Yorumlayıcıda bir girişi işaretlemek bir sonraki seçimi günceller. Bu
-havuzu yerel macOS için derlemek, oluşturucusundaki paylaşılan atomik
-sayaçları özelleştirirken başarısız olabilir.
+`LbPool.pick(req_salt)`, `entries` dizinini gösteren `Maybe<Int>` döndürür;
+havuz boşsa veya sağlıklı girdi yoksa `Maybe.None` döndürür.
+`LbPool.entry(index)`, `&UpstreamEntry` ödünç alır (aralık dışı dizinler
+için `Maybe.None` döndürür). Bir isteği gönderirken `entry.mark_acquire()`
+ve tamamlandığında `entry.mark_release()` çağrısı yapın.
 
-## Devre kesici (RFC biçimli üç durumlu) {#circuit-breaker-rfc-shaped-three-state}
+:::note{title="Yerel özelleştirme notu"}
+Yorumlayıcı altında girdileri işaretlemek sonraki ağırlıklı seçimleri
+beklendiği gibi günceller. `LbPool.new` içindeki paylaşılan atomik sayaçların
+yerel macOS AOT özelleştirmesi şu anda bir kod üretimi sınırlaması
+göstermektedir.
+:::
+
+## Devre kesici (`circuit_breaker`) {#circuit-breaker-circuitbreaker}
 
 ```mermaid
 stateDiagram-v2
     [*] --> Closed
-    Closed --> Open: consecutive_failures ≥ failure_threshold
-    Open --> HalfOpen: now - opened_at ≥ reset_timeout
-    HalfOpen --> Closed: consecutive_successes ≥ success_threshold
-    HalfOpen --> Open: herhangi bir hata
+    Closed --> Open: consecutive_failures >= failure_threshold
+    Open --> HalfOpen: now - opened_at >= reset_timeout_ms
+    HalfOpen --> Closed: probe succeeds
+    HalfOpen --> Open: failure count reaches threshold
 ```
 
 ```verum
 mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer};
 
 let breaker = CircuitBreakerLayer.new(
-    /* failure_threshold   */ 5,
-    /* reset_timeout_ms    */ 10_000,
-    /* success_threshold   */ 3,
+    5,       // failure_threshold
+    10_000,  // reset_timeout_ms
+    3,       // success_threshold
 );
 ```
 
 ### Hata sınıflandırması {#failure-classification}
 
-Devre kesici bir çağrıyı ancak ve ancak aşağıdaki iki durumdan **biri** gerçekleştiğinde *başarısızlık* olarak sayar:
+`CircuitBreakerHandler`, bir çağrıyı ancak ve ancak şu durumlarda başarısızlık
+olarak değerlendirir:
 
-- İç işleyici `Err(_)` döndürdü VE hatanın `ErrorCategory` değeri
-  `Transient` veya `Upstream` (ağ çerçevesi belirtimi §5.6 yeniden
-  denenebilirlik matrisine göre).
-- Yanıt durumu `502 / 503 / 504`.
+- İç işleyici `e.category().is_retryable()` değerinin `true` (`Transient`
+  veya `Upstream`) olduğu bir `Result.Err(e)` döndürdüyse veya
+- Yanıt durumu `502`, `503` ya da `504` ise.
 
-4xx yanıtları başarısızlık **değildir** — hatalı biçimlendirilmiş bir
-istemci isteği diğer tüm istemciler için devre kesiciyi açmamalıdır. Bu,
-"400 Bad Request üzerine kör yeniden deneme" hata sınıfını önleyen temel
-belirtim içgörüsüdür.
+İstemci `4xx` yanıtları devre kesici hatası olarak **sayılmaz**; böylece
+hatalı biçimlendirilmiş istemci isteklerinin diğer çağırıcılar için kesiciyi
+tetiklemesi önlenir. Açıkken istekler iç işleyiciye dokunmadan
+`WeftError.Overloaded` ile hızlı başarısız olur.
 
-## Bütçeli yeniden deneme katmanı {#retry-layer-with-budgets}
+## Bütçeli yeniden deneme katmanı (`retry`) {#retry-layer-with-budgets-retry}
 
 ```verum
 mount core.net.proxy.retry.{RetryLayer, RetryBudget};
-mount core.time.duration.{Duration};
 
-let budget = RetryBudget.new(/* ceiling retries/sec */ 100);
-// `new` takes ONLY the attempt cap; backoff and budget are builder
-// steps, not constructor arguments.
+let budget = RetryBudget.new(100);  // ceiling retries per refill window
+// RetryLayer.new takes only max_attempts; backoff and budget are builder steps.
 let retry = RetryLayer.new(3)
-    .with_backoff(25, 1000)
-    .with_budget(budget.clone());
+    .with_backoff(25, 1_000)
+    .with_budget(budget);
 ```
 
-Üstel geri çekilme: *i*. yeniden deneme `backoff_max_ms` ile sınırlandırılmış
-`2^i × backoff_base_ms` kadar bekler. İsteğe bağlı `RetryBudget`, *yeniden
-deneme fırtınalarını* önleyen paylaşılan bir jeton kovasıdır — her yukarı
-akış bozulduğunda yeniden denemek yalnızca kesintiyi büyütür. Tipik bir
-yapılandırma, boşluk payı olarak canlı RPS'nin %10'udur; bütçe bir
-zamanlayıcı görevi aracılığıyla periyodik olarak yeniden doldurulur
-(`refill`).
+- **Üstel geri çekilme**: *i*. deneme (ilk yeniden deneme için `1` ile
+  başlar) `backoff_max_ms` ile sınırlandırılmış `2^i * backoff_base_ms`
+  kadar bekler (varsayılanlar: `50` ms taban, `5_000` ms azami).
+- **Yeniden deneme bütçesi**: `RetryBudget`, filo çapında bir kesintinin
+  yeniden deneme fırtınasını tetiklememesi için paylaşılan bir atomik sayaç
+  (`try_consume` / `refill`) kullanır. `budget.refill()` çağırmak için
+  dönemsel bir zamanlayıcı görevi zamanlayın. Bir yeniden deneme uykusundan
+  önce bütçe boşsa katman son yukarı akış hatasını hemen döndürür (HTTP 503
+  için `WeftError.UpstreamIo("upstream 503")` veya hiçbiri kaydedilmemişse
+  `WeftError.Overloaded`).
+- **Eşgüçlülük (Idempotency)**: varsayılan olarak
+  (`NonIdempotentPolicy.Disabled`) yalnızca eşgüçlü HTTP yöntemleri
+  (`Method.is_idempotent()`) yeniden denenir; `POST` gibi eşgüçlü olmayan
+  yöntemler bir kez iletilir. `.with_idempotency_key_retry()` (`idempotency-key`
+  denetler) veya `.with_idempotency_header(name)` ile eşgüçlülük anahtarlı
+  yeniden denemelere katılın.
 
-### Yeniden denenebilirlik {#retryability}
-
-Varsayılan olarak katman, POST gibi eşgüçlü olmayan (non-idempotent) bir
-isteği bir kez iletir ve durum ile gövde dahil olmak üzere yukarı akış
-yanıtını döndürür.
-GET gibi eşgüçlü bir istek için HTTP 502, 503 ve 504 ile `Transient` veya
-`Upstream` kategorilerindeki hatalar başka bir deneme için uygundur.
-Katman geri çekilme için beklemeden önce paylaşılan bütçeyi denetler.
-Bütçe boşsa son yukarı akış hatasını döndürür. Bir HTTP 503 için bu hata
-`WeftError.UpstreamIo("upstream 503")` olur. Başarılı bir yeniden deneme
-yeni yukarı akış yanıtını döndürür.
-
-## Hız sınırlama {#rate-limiting}
+## Hız sınırlama (`rate_limit`) {#rate-limiting-ratelimit}
 
 ```verum
 public type RateDecision is
       Admit
-    | NotNow(Duration);  // retry-after for 429 responses
+    | NotNow(Duration);
 
 public type RateLimiter is protocol {
     fn try_admit(&mut self, cost: UInt64, now: Instant) -> RateDecision;
 };
 ```
 
-Tümü `RateLimiter` protokolünü uygulayan üç klasik algoritma:
+`core.net.proxy.rate_limit`, tamsayı mikrosaniye aritmetiği kullanan üç
+tek sahipli (`&mut self`) hız sınırlama algoritması sunar:
 
-| Sınırlayıcı | Anlambilim | Kullanım alanı |
-|---------|-----------|----------|
-| `TokenBucket` | Kapasite *C*, dolum hızı *R* — *C*'ye kadar ani patlamalara, uzun vadede *R* hızına izin verir | Tolere edilen patlamalarla adil sınırlar (API anahtarları) |
-| `LeakyBucket` | Kapasitesi *C* olan kuyruk üzerinden sabit hızlı boşaltma — çıktıyı tam olarak *R* istek/sn'ye yumuşatır | Çıkış şekillendirme, giden hız eşleştirme |
-| `SlidingWindow` | Yumuşatılmış devretme ile son *W* saniyede *N* olay | Patlama olmadan katı "dakikada *N*" kotaları |
-
-Bir `cost` parametresi, çağıranların tekdüze olmayan işlemleri
-ücretlendirmesine olanak tanır: örneğin ağır bir uç nokta için
-`try_admit(cost = 10)` bir isteğin aynı kovadan on jeton tüketmesini sağlar.
-
-### Anahtarlı sınırlayıcılar {#keyed-limiters}
+| Sınırlayıcı | Kurucu | Anlambilim | Kullanım alanı |
+| --- | --- | --- | --- |
+| `TokenBucket` | `TokenBucket.new(capacity, rate_per_s)` | `capacity` sınırına kadar `rate_per_s` hızında dolar; `capacity` sınırına kadar patlamalara izin verir | Sınırlı patlamalı adil sınırlar (API anahtarları) |
+| `LeakyBucket` | `LeakyBucket.new(capacity, rate_per_s)` | Kuyruktaki hacmi sabit `rate_per_s` hızında boşaltır | Çıkış şekillendirme ve giden trafik yumuşatma |
+| `SlidingWindow` | `SlidingWindow.new(limit, window_ms)` | O(1) alan ve zamanda iki kovalı ağırlıklı devir tahmini | Patlama sivrilikleri olmadan katı pencere başına kotalar |
 
 ```verum
-public type KeyedRateLimiter<K> is { /* Map<K, Heap<RateLimiter>> */ };
+mount core.net.proxy.rate_limit.{
+    RateLimiter, RateDecision, TokenBucket, CHEAP_COST, HEAVY_COST,
+};
+mount core.time.instant.{Instant};
+
+fn check_quota(bucket: &mut TokenBucket) -> Bool {
+    let now = Instant.now();
+    match bucket.try_admit(HEAVY_COST, now) {
+        RateDecision.Admit => true,
+        RateDecision.NotNow(_retry_after) => false,
+    }
+}
 ```
 
-Anahtar başına bir sınırlayıcı dağıtın — IP başına, kimliği doğrulanmış
-kullanıcı başına, API jetonu başına. Anahtar uzayı eşlemedeki kapasite ve
-bir LRU çıkarma ilkesiyle sınırlandırılmıştır; böylece kötü niyetli bir
-çağıran yeni anahtarlarla belleği tüketemez.
+:::note{title="Sahiplik ve eşzamanlılık"}
+`TokenBucket`, `LeakyBucket` ve `SlidingWindow`, dahili atomik veya kilit
+içermeyen tek sahipli `&mut self` türleridir. Eşzamanlı görevler arasında
+tek bir sınırlayıcı paylaşırken bunu `Shared<Mutex<TokenBucket>>` içine
+sarın veya kilitsiz atomik jeton kovası ara yazılım katmanı için
+`core.net.weft.backpressure.RateLimitLayer` kullanın.
+:::
 
-## Bir Weft boru hattında birleştirme {#composition-in-a-weft-pipeline}
+### Anahtarlı sınırlayıcılar (`KeyedRateLimiter`) {#keyed-limiters-keyedratelimiter}
 
 ```verum
-mount core.net.weft.service.{Layer, ServiceBuilder};
-mount core.net.weft.backpressure.{RateLimitLayer};
-mount core.net.proxy.{circuit_breaker.CircuitBreakerLayer,
-                      retry.{RetryLayer, RetryBudget},
-                      upstream_pool.UpstreamPool};
+public type LimiterFactory<L> is protocol {
+    fn build(&self) -> L;
+};
 
-fn build_proxy(pool: UpstreamPool) -> Service {
-    // `Service` is a PROTOCOL (`core/net/weft/service.vr`) and has no
-    // `builder`; the type that composes layers is `ServiceBuilder`, and it
-    // wraps the INNERMOST service — here the handler, which OWNS the pool —
-    // then `build()`s.
-    ServiceBuilder.new(proxy_handler(pool))
-        .layer(RateLimitLayer.new(1000, 1000))      // rate_per_sec, burst
-        .layer(CircuitBreakerLayer.new(5, 10_000, 3))
-        .layer(RetryLayer.new(3)
-                   .with_backoff(25, 1000)
-                   .with_budget(RetryBudget.new(100)))
+public type KeyedRateLimiter<K: Hash + Eq, L> is {
+    limiters: Map<K, L>,
+    factory:  Heap<dyn LimiterFactory<L>>,
+};
+```
+
+`KeyedRateLimiter<K, L>` şu anda `new(factory)`, `len(&self) -> Int` ve
+`keys(&self) -> Int` sunan sınırsız bir `Map<K, L>` iskelesidir. Henüz LRU/kapasite
+tahliyesi veya bir `try_admit` dağıtım yöntemi **gerçekleştirmez**. Açık bir
+anahtar sınırlama veya tahliye katmanıyla sarmalamadan güvenilmeyen anahtar
+uzaylarına sınırsız bir IP başına veya belirteç başına eşlem açmayın.
+
+## Weft ardışık düzeninde birleştirme {#composition-in-a-weft-pipeline}
+
+`ServiceBuilder.layer` her katmanı **referansla** (`&L`) kabul eder ve
+işleyicileri içten dışa doğru sarar:
+
+```verum
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.handler.{Handler};
+mount core.net.weft.backpressure.{RateLimitLayer, RateLimitHandler};
+mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer, CircuitBreakerHandler};
+mount core.net.proxy.retry.{RetryLayer, RetryHandler, RetryBudget};
+mount core.net.proxy.upstream_pool.{UpstreamPool};
+
+fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
+    inner: H,
+) -> RetryHandler<CircuitBreakerHandler<RateLimitHandler<H>>> {
+    let rate_limit = RateLimitLayer.new(1_000, 1_000);
+    let breaker = CircuitBreakerLayer.new(5, 10_000, 3);
+    let retry = RetryLayer.new(3)
+        .with_backoff(25, 1_000)
+        .with_budget(RetryBudget.new(100));
+
+    ServiceBuilder.new(inner)
+        .layer(&rate_limit)
+        .layer(&breaker)
+        .layer(&retry)
         .build()
 }
 ```
 
-Her `Layer` aynı protokolü uygular (bir `Handler` sarar, yeni bir
-`Handler` üretir), bu nedenle yukarıdaki yığınlama sırası *içten dışa*
-okunur: önce hız sınırlama, sonra devre kesme, sonra yeniden deneme ve son
-olarak yukarı akış havuzuna ulaşan işleyici.
+Katmanları birleştirirken temel mimari sınırlar:
 
-Katman API'leri şu bildirimleri kullanır:
+- **Hız sınırlama katmanı ve protokolü**: `core.net.weft.backpressure.RateLimitLayer`
+  (`RateLimitLayer.new(rate_per_sec, burst)`) atomik Weft `Layer` katmanıdır.
+  `core.net.proxy.rate_limit.RateLimiter`, `TokenBucket`, `LeakyBucket` ve
+  `SlidingWindow` tarafından uygulanan tek başına `&mut self` protokolüdür.
+- **`ServiceBuilder.layer`, `&L` ödünç alır**: `.layer(&layer)` içine
+  geçirmeden önce her katmanı bağlayın.
+- **`UpstreamPool` bir katman değildir**: `UpstreamPool` havuzunu en içteki
+  `Handler` gerçeklemeniz içinde tutun; ara yazılım katmanları havuzu değil
+  işleyiciyi sarar.
 
-* hız sınırlama katmanı `new(rate_per_sec, burst)` ile oluşturulan
-  **`RateLimitLayer`** (`core/net/weft/backpressure.vr`) türüdür.
-  `RateLimiter`, `TokenBucket` ve benzerlerinin uyguladığı PROTOKOLDÜR ve
-  bir `token_bucket` oluşturucusuna sahip değildir;
-* `RetryLayer.new` **tek** bir argüman alır: `max_attempts`. Geri çekilme
-  ve bütçe konumsal parametreler değil oluşturucu (builder) yöntemleridir —
-  `.with_backoff(base_ms, max_ms)` ve `.with_budget(..)` — ve sarmalayıcı
-  asla çıplak `Some` değil `Maybe.Some` olur;
-* **`UpstreamPool` bir katman değildir.** `as_layer` yöntemine sahip
-  değildir ve onu yığına koymak mimariyi yanlış tanımlar: havuz, bir
-  işleyicinin etrafındaki sarmalayıcı değil, en içteki işleyicinin elinde
-  tuttuğu bir kaynaktır. Bir katman bir `Handler`'ı sarar; havuz ise
-  sarılan işleyicinin sonunda baytları gönderdiği yerdir.
+## Eşzamanlılık ve maliyet profili {#concurrency-cost-profile}
 
-## Başarım notları {#performance-notes}
+| Bileşen | Eşzamanlama modeli | Sıcak yol maliyeti |
+| --- | --- | --- |
+| `TokenBucket` / `LeakyBucket` / `SlidingWindow` | Tek sahipli `&mut self` (atomik yok) | Tamsayı aritmetiği + çağıran tarafından sağlanan `Instant` |
+| `RateLimitLayer` (`weft.backpressure`) | Kilitsiz atomik CAS döngüsü (`AcqRel` / `Acquire`) | Alt jeton atomik dolumu + CAS çekimi |
+| `CircuitBreakerLayer` | Paylaşılan atomikler (`Acquire` / `Release` / `AcqRel`) | `Closed` durumunda tek atomik durum yüklemesi |
+| `RetryBudget.try_consume` | Paylaşılan `AtomicInt` (`AcqRel` fetch-sub, altı taşmada geri yükle) | Yeniden deneme girişimi başına tek atomik RMW |
+| `UpstreamPool.acquire` (isabet) | `Mutex<IdlePool>` + yığın çıkarma | Kilit alma/bırakma + monotonik yaş denetimi |
+| `UpstreamPool.acquire` (ıskalama) | Bağlanma (dial) mutex dışında çalışır | İşletim sistemi TCP bağlantısıyla sınırlı |
+| `LbPool.pick` (`WeightedLeastConn`) | Girdi başına `AtomicInt` (`Acquire`) | O(upstreams) doğrusal tarama |
 
-| İşlem | Maliyet |
-|-----------|------|
-| `TokenBucket.try_admit` | 1 × atomik fetch-sub + saat okuması — ~15 ns |
-| `CircuitBreaker` geçişi (`Closed` durumu) | 1 × atomik yükleme — ~5 ns |
-| `UpstreamPool.acquire` (isabet) | 1 × Mutex + FIFO pop — ~80 ns |
-| `UpstreamPool.acquire` (ıska, yeni TCP açma) | OS ile sınırlı — 0.1 ms ile 100 ms arası |
-| `LoadBalancer.WeightedLeastConn.pick` | O(yukarı akışlar) — giriş başına 1 atomik yükleme |
+## Bilinen sınırlamalar {#deferred}
 
-Tüm atomikler tüketim yolunda `MemoryOrdering.AcqRel` ve dolum yolunda
-`Release` kullanır — bu, sıcak yolu `SeqCst` ile cezalandırmadan yeniden
-sıralamayı önlemek için yeterlidir.
+| Özellik | Geçerli durum |
+| --- | --- |
+| `KeyedRateLimiter` dağıtımı ve tahliyesi | Yalnızca sınırsız eşlem iskelesi (`new`, `len`, `keys`); `try_admit` veya LRU tahliyesi yok |
+| Maglev / tutarlı özetleme ve iki seçenek gücü | Gerçekleştirilmemiştir |
+| Yukarı akış bağlantısı başına HTTP/2 çoklama | Gerçekleştirilmemiştir — `UpstreamPool` bir seferde tek TCP akışı kiralar |
+| `UpstreamPool` içinde TLS yükseltmesi | Yalnızca düz TCP; kiralanan akışları `core.net.tls.TlsStream` ile sarın |
+| KTLS / `io_uring` sıfır kopyalı birleştirme devri | Gerçekleştirilmemiştir |
+| Gözlemci tabanlı edilgen sağlık denetimleri | Veri yapılandırması mevcuttur (`HealthCheck.Passive`); canlı trafik gözlemci bağlantısı eksiktir |
 
-## Sınırlamalar {#deferred}
+## Durum {#status}
 
-| Özellik | Durum |
-|---------|--------|
-| Maglev / tutarlı özetleme (consistent hashing) | Uygulanmamış |
-| İki seçenek arasından güç (Power-of-two-choices) | Uygulanmamış |
-| Yukarı akış bağlantısı başına HTTP/2 çoklama | Uygulanmamış — TCP bağlantısı başına bir istek |
-| KTLS / `io_uring send-zc` devri | Uygulanmamış |
-| Gözlemci tabanlı pasif sağlık | Dahili kanca bağlı; açık yüzey kararsız |
+| Alt modül | Durum | Uyumluluk paketi |
+| --- | --- | --- |
+| `core.net.proxy` (şemsiye) | **regression-only** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| `core.net.proxy.upstream_pool` | **regression-only** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
+| `core.net.proxy.loadbalancer` | **regression-only** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
+| `core.net.proxy.rate_limit` | **regression-only** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit) |
+| `core.net.proxy.circuit_breaker` | **partial** | [core-tests/net/proxy/circuit_breaker](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/circuit_breaker) |
+| `core.net.proxy.health_check` | **partial** | [core-tests/net/proxy/health_check](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/health_check) |
+| `core.net.proxy.retry` | **partial** | [core-tests/net/proxy/retry](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/retry) |
 
 ## Ayrıca bkz. {#see-also}
 
-- [`stdlib/net/weft`](/tr/docs/stdlib/net/weft/overview) — bu ilkelerin
-  içinde yer aldığı daha geniş ters vekil sunucu çatısı.
-- [`stdlib/net`](/tr/docs/stdlib/net) — TCP, TLS, HTTP temel katmanları.
-- [`stdlib/metrics`](/tr/docs/stdlib/metrics) — buradaki her katman
-  görünürlük için Prometheus biçimli sayaçlar / histogramlar sunar.
+- [`core.net.weft`](/tr/docs/stdlib/net/weft/overview) — türlendirilmiş HTTP sunucusu ve ara yazılım çatısı.
+- [`core.net.weft.backpressure`](/tr/docs/stdlib/net/weft/backpressure) — `ConcurrencyLimitLayer`, atomik `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer` ve `WfqLayer`.
+- [`core.net`](/tr/docs/stdlib/net) — TCP, UDP, DNS, TLS 1.3 ve HTTP temel katmanları.
+- [`core.metrics`](/tr/docs/stdlib/metrics) — vekil sunucu telemetrisi için sayaçlar, göstergeler ve histogramlar.

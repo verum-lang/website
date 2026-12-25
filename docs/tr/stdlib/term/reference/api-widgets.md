@@ -4,8 +4,10 @@ title: "API referansı — bileşenler"
 description: "`core.term.widget` içindeki her bileşen (widget) için eksiksiz imza referansı."
 locale: "tr"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "58b22415755c04bd"
+canonicalSha256: "8ae62d343819edb5"
 slug: "/tr/docs/stdlib/term/reference/api-widgets"
+status: unverified
+status_detail: "19 yerleşik widget'ın tamamı core.term.widget içinde uygulanmıştır; core-tests/term/widget/ altındaki widget test paketleri şu anda INVENTORY.md'de doğrulanmamış durumdadır."
 ---
 
 # API referansı — bileşenler {#api-reference-widgets}

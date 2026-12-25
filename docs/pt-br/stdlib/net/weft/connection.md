@@ -1,10 +1,12 @@
 ---
 sidebar_position: 8
 title: Connection — pipeline HTTP/1.1
-description: Laço keep-alive HTTP/1.1 por conexão com decodificação de entrada em blocos (chunked), prazos por fase, limite de tamanho de carga útil, negociação de encerramento de conexão ciente de drenagem e cancelamento em cada leitura.
+description: "Laço keep-alive HTTP/1.1 por conexão com decodificação de entrada em blocos (chunked), prazos por fase, limite de tamanho de carga útil, negociação de encerramento de conexão ciente de drenagem e cancelamento em cada leitura."
+status: unverified
+status_detail: "Keep-alive HTTP/1.1, decodificação de entrada em blocos (chunked), prazos e ganchos de cancelamento estão implementados em core.net.weft.connection; não há nenhuma linha dedicada por submódulo em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "858215eb25ad2d8e"
+canonicalSha256: "9e7da3568ca8b02a"
 slug: "/pt-br/docs/stdlib/net/weft/connection"
 ---
 
@@ -128,15 +130,17 @@ emerge.
 
 ## Carimbo de tempo de permanência {#sojourn-time-stamping}
 
-O carimbo é um timestamp em milissegundos capturado no momento em que o
-listener começa a ler a requisição. A camada CoDel o lê e
-calcula `now - stamp` para obter o tempo de fila. Se o tempo de permanência p95
-exceder `target` (padrão 100 ms) por 5 segundos seguidos, a camada
-estreita o limite de concorrência — FQ-CoDel na camada de aplicação.
+O carimbo é um timestamp em milissegundos capturado quando a conexão
+começa a ler a requisição. `CoDelLayer` (`core.net.weft.backpressure`) lê
+`x-weft-submitted-at` e calcula `now - stamp` como o tempo de permanência
+da requisição. Quando o tempo de permanência mínimo observado em uma janela
+deslizante `interval_ms` (padrão `100` ms) excede `target_ms` (padrão `5` ms),
+o CoDel entra em modo de descarte e rejeita requisições excedentes com
+`WeftError.Overloaded`.
 
 O carimbo também é útil para rastreamento: a duração entre a aceitação e o
-início do handler fornece a profundidade da fila sem instrumentar cada
-camada intermediária.
+início do handler fornece a profundidade da fila sem instrumentar camadas
+intermediárias.
 
 ## Codificação de transferência em blocos (chunked) {#chunked-transfer-encoding}
 
@@ -203,17 +207,11 @@ cancelamento no seu próximo poll ou dentro de `idle_deadline_ms` / `header_dead
 enquanto uma `write_frame` ativa termina de transmitir sua resposta, a menos que o
 transporte falhe ou esteja semifechado (half-closed).
 
-## Estado {#status}
+## Limitações conhecidas {#known-limitations}
 
-- **Implementação**: keep-alive, decodificação de entrada em blocos (chunked), prazos de
-  cabeçalho/corpo/ociosidade, negociação de encerramento ciente de drenagem, respostas 408/413/400/500,
-  integração opcional de `BufferPool` e `ArenaPool` e cancelamento por leitura.
-- **Conformidade**: coberto pelas suítes `hello_world`, `slow_loris_pool_exhaustion`
-  e `graceful_shutdown`.
-- **Limitações**: saída de resposta em blocos (streaming do lado do servidor),
-  pipelining HTTP/1.1 (múltiplas requisições em voo em uma única conexão)
-  e tratamento lateral de upgrade HTTP (o upgrade de WebSocket é tratado por um
-  `WsRunner` separado).
+- As respostas do lado do servidor usam enquadramento fixo com `Content-Length`; o streaming de resposta em blocos (chunked) não é implementado em `serve_http1`.
+- O pipelining de requisições HTTP/1.1 (múltiplas requisições em voo simultaneamente em um único fluxo TCP) não é suportado.
+- Upgrades de protocolo HTTP (como WebSocket) são tratados separadamente por `WsServer` em vez de serem promovidos no local a partir de `serve_http1`.
 
 ## Documentação relacionada {#related-documentation}
 

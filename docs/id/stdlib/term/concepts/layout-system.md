@@ -4,8 +4,10 @@ title: Tata letak
 description: "Rect, LayoutConstraint, FlexLayout, GridLayout — tiga mesin tata letak yang saling melengkapi."
 locale: "id"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "fff7fd0aa48f1368"
+canonicalSha256: "d67c414fa57862cf"
 slug: "/id/docs/stdlib/term/concepts/layout-system"
+status: unverified
+status_detail: "Panduan konseptual untuk core.term.layout; core-tests/term/layout/constraint memiliki cakupan parsial, sedangkan suite rect, flex, dan grid masih belum terverifikasi."
 ---
 
 # Tata letak {#layout}

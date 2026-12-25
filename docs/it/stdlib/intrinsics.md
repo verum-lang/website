@@ -1,11 +1,11 @@
 ---
 sidebar_position: 5
 title: intrinsics
-description: "Oltre 700 intrinseci del compilatore — aritmetica, bitwise, virgola mobile, memoria, operazioni atomiche, tensori, GPU, runtime, basso livello."
+description: "Intrinseci del compilatore — aritmetica, bitwise, virgola mobile, memoria, operazioni atomiche, tensori, GPU, runtime e operazioni hardware di basso livello."
 status: partial
 locale: "it"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "e514a24e00798f03"
+canonicalSha256: "49fc92b63e75fd0e"
 slug: "/it/docs/stdlib/intrinsics"
 ---
 
@@ -16,24 +16,29 @@ e del runtime. I moduli di livello superiore della stdlib racchiudono queste
 primitive dietro API sicure; questa pagina elenca la superficie grezza per
 autori di runtime, sviluppatori di driver e specialisti di micro-ottimizzazione.
 
-**~700 intrinseci pubblici** distribuiti in 31 file, raggruppati per categoria.
+### Suddivisione a livelli: Ring 0 vs Ring 1 {#ring-layering-ring-0-vs-ring-1}
 
-| Categoria | File | Conteggio indicativo |
+| Sottoalbero | Anello | Motivazione |
 |---|---|---|
-| [Aritmetica](#arithmetic) | `arithmetic.vr` | 100+ |
-| [Bitwise](#bitwise) | `bitwise.vr` | 40+ |
-| [Virgola mobile](#float) | `float.vr` | 100+ |
-| [Operazioni atomiche](#atomic) | `atomic.vr` | 80+ |
-| [Memoria](#memory) | `memory.vr` | 50+ |
-| [Informazioni sui tipi](#type-info) | `type_info.vr` | 2 |
-| [Conversione](#conversion) | `conversion.vr` | 40+ |
-| [Controllo](#control) | `control.vr` | 20 |
-| [Piattaforma](#platform) | `platform.vr` | 10 |
-| [SIMD](#simd) | `simd.vr` | 30+ |
-| [Tensori](#tensor) | `tensor.vr` | 70+ |
-| [GPU](#gpu) | `gpu.vr` | 50+ |
-| [Runtime](#runtime) | `runtime/*.vr` | 80+ |
-| [Basso livello](#low-level) | `lowlevel/*.vr` | 90+ |
+| `core.intrinsics` (`arithmetic`, `bitwise`, `float`, `atomic`, `memory`, `type_info`, `conversion`, `control`, `platform`, `simd`, `tensor`, `gpu`, `runtime.*`) | **Ring 0 (`primitive`, coeso)** | Primitive fondamentali riconosciute dal compilatore reciprocamente dipendenti con `core.base` (`Maybe`, `Result`) e `core.types`. |
+| `core.intrinsics.lowlevel` (`x86_64`, `aarch64`, `kernel`, `mmio`) | **Ring 1 (`platform`, coeso)** | Il rilevamento delle funzionalità hardware (`lowlevel.aarch64`) legge `core.sys.linux.auxv`, e `core.sys` poggia direttamente su questi intrinseci. |
+
+| Categoria | Modulo / File | Ruolo |
+|---|---|---|
+| [Aritmetica](#arithmetic) | `arithmetic.vr` | Aritmetica intera e numerica checked, wrapping, saturating, overflowing e widening |
+| [Bitwise](#bitwise) | `bitwise.vr` | Manipolazione di bit, scorrimenti, rotazioni, funnel shift, conteggi di bit/zeri, scambi di byte e bit |
+| [Virgola mobile](#float) | `float.vr` | Matematica elementare, arrotondamento, FMA/FMS, classificazione IEEE 754 e reinterpretazione dei bit |
+| [Operazioni atomiche](#atomic) | `atomic.vr` | Load, store, CAS, operazioni RMW generici e tipizzati per ampiezza e barriere di memoria/compilatore |
+| [Memoria](#memory) | `memory.vr` | Copie massive/tipizzate, puntatori grezzi, slice, `uninit`/`zeroed`, `list_storage_move`, blocchi volatili |
+| [Informazioni sui tipi](#type-info) | `type_info.vr` | Proprietà di layout a tempo di compilazione (`size`, `alignment`, `stride`, `bits`, `id`, `name`), `needs_drop`, `min_align` |
+| [Conversione](#conversion) | `conversion.vr` | Cast numerici, `bitcast`, conversioni di byte con ordine endian, codec bit IEEE 754 |
+| [Controllo](#control) | `control.vr` | Suggerimenti di salto (`likely`/`unlikely`/`expect`), `trap`/`abort`/`panic`, `catch_unwind`, RNG del sistema operativo |
+| [Piattaforma](#platform) | `platform.vr` | Query sul target (`is_debug`, `target_os`/`arch`, `target_has_atomic`/`feature`), `rdtsc`/`rdtscp`, `spin_hint` |
+| [SIMD](#simd) | `simd.vr` | Splat vettoriale a livello di corsia, extract/insert, shuffle, aritmetica, riduzioni, maschere |
+| [Tensori](#tensor) | `tensor.vr` | Creazione di tensori con handle opaco, forma, algebra lineare, riduzioni, convoluzioni, normalizzazione |
+| [GPU](#gpu) | `gpu.vr` | Gestione dispositivi, allocazione, trasferimenti, stream, eventi, acquisizione di grafi, avvio di kernel |
+| [Runtime](#runtime) | `runtime/*.vr` | ABI `@requires_runtime` per operazioni asincrone, CBGR, motore di I/O, memoria grezza, syscall OS, scripting, sync, text, tier, time, TLS |
+| [Basso livello](#low-level) | `lowlevel/*.vr` | Intrinseci hardware specifici dell'architettura di Ring 1 (`x86_64`, `aarch64`, `kernel`, `mmio`) |
 
 Annotazioni che incontrerai:
 - `@vbc_direct_lowering` — il VBC (bytecode Verum) dispone di un opcode dedicato.
@@ -74,31 +79,25 @@ specifica della build per il target selezionato.
 
 Gli stati seguono la [convenzione sugli stati](./status-convention.md), con le
 suite di conformità in `core-tests/intrinsics/<module>/`.
-«Entrambi i livelli» significa che la suite supera i test sia sotto
-`verum test --interp` sia sotto `--aot`.
 
-| Sottomodulo | Stato | Situazione |
+| Sottomodulo | Stato | Suite di conformità e note |
 |---|---|---|
-| `arithmetic` | parziale | Per addizione, sottrazione e moltiplicazione intere, le funzioni generiche checked e saturating utilizzano l'intervallo dichiarato degli operandi. Altre famiglie di operazioni richiedono una validazione separata. |
-| `bitwise` | completo | Le suite unitarie, di proprietà, di integrazione e di regressione passano su entrambi i livelli. |
-| `float` | parziale | Gli helper elementari, di arrotondamento (`roundeven`/`rint`/`nearbyint` tramite `RoundEvenF64`), gli estremi (`minimum`/`maximum`) e la classificazione (`is_subnormal`, `is_sign_negative`, `is_sign_positive`) sono registrati e abbassati su entrambi i livelli, incluso l'abbassamento AOT per `expm1`, `log1p`, `hypot`, `cbrt` e `powi`; la negazione polimorfica in virgola mobile (`fneg`/`fms`) resta limitata nell'abbassamento AOT. |
-| `memory` | parziale | Le operazioni a livello di valore e il ponte verso i puntatori grezzi sono coperti. `memcpy`, `memmove`, `memset`, `memcmp` e `secure_zero` accettano sia un indirizzo intero sia un puntatore, `ptr_is_aligned_to` è disponibile, `uninit<T>()` e `zeroed<T>()` trasportano i metadati del layout di memoria dichiarato (`InitMemory`) attraverso l'istanziazione generica su entrambi i livelli, e `@intrinsic("replace", slot, replacement)` diretto applica integralmente le regole verificate di provenienza e proprietà della scrittura su slot. |
-| `atomic` | parziale | La suite dell'interprete passa; in AOT la gestione della tupla `(observed, succeeded)` del compare-and-swap e la memoria atomica basata su puntatore grezzo di `List` restano parziali. |
-| `type_info` | parziale | Le proprietà dei tipi preservano i testimoni di dichiarazione in entrambi i livelli di esecuzione. `needs_drop<T>()` legge il piano di distruzione dichiarato; i testimoni incompleti vengono rifiutati. |
-| `conversion` | parziale | I risultati in byte con ordine endian presentano limitazioni di rappresentazione nell'interprete e in AOT; vedi [limitazioni della conversione in byte](#byte-conversion-limitations). Anche la reinterpretazione dei bit di `Float32` presenta una limitazione in AOT. |
-| `control` | parziale | Suggerimenti di salto, no-op, helper casuali del sistema operativo e recupero del payload di panic passano su entrambi i livelli; l'unboxing del risultato generico di `expect<T>` sotto aritmetica rimane una limitazione nota. |
-| `platform` | completo | Passa su entrambi i livelli. |
-| `tensor` | parziale | L'intera superficie viene eseguita sotto l'interprete con kernel CPU reali. Sia l'emettitore sia l'interprete condividono un unico contratto wire `[dst][mode?][arg-registers]`. **Ahead of time:** le operazioni fondamentali (`new`, `fill`, `from_slice`, accesso agli elementi, `binop`, `unop`, `matmul`, `reduce`, `reshape`, `transpose`, `softmax`, `clone`) vengono abbassate a IR nativo; le altre operazioni falliscono con un errore esplicito a runtime che nomina l'operazione anziché fallire al collegamento. |
-| `simd` / `gpu` | non documentato | Nessuna delle due superfici ha copertura completa di conformità. `simd` resta limitato dall'abbassamento VBC scalare a corsia singola senza codifiche vettoriali multi-corsia; `gpu` è privo dell'allineamento delle forme degli operandi e di una suite di conformità. Considerare entrambe non disponibili. |
-| `lowlevel/*` | parziale | I file di architettura (`x86_64`, `aarch64`, `kernel`, `mmio`) sono privilegiati/`@llvm_only`. La superficie multipiattaforma del modulo ombrello (`CpuCapabilities`, `detect_capabilities()`, costanti di ampiezza SIMD) è coperta; `@cfg` sugli elementi `const` seleziona il ramo di ripiego (ad esempio, `MAX_SIMD_WIDTH` vale 128 su `aarch64`). |
-| `runtime/tier,time,text,mem_raw,cbgr` | parziale | Le suite dell'interprete passano; percorsi AOT selezionati restano parziali. |
-| `runtime/sync` | parziale | I controlli dell'interprete e verifiche AOT mirate sotto `--exact` coprono le firme dichiarate di livello di riferimento e mutabilità. |
-| `runtime/os` | parziale | I test unitari, di integrazione e le leggi di proprietà (identità di round-trip UTF-8, algebra di seek, ciclo di vita dell'eliminazione) passano sotto `--interp`. |
-| `runtime/io` | parziale | I test unitari e le leggi di proprietà dell'algebra del motore senza descrittori di file passano sotto `--interp`; le superfici di registrazione sono esercitate dalle suite di rete. |
-| `runtime/tls` | parziale | L'algebra degli slot e il comportamento su slot assente sono coperti: la lettura di uno slot assente restituisce un puntatore nullo. |
-| `runtime/scripting` | parziale | I controlli dell'interprete coprono classificazione degli esiti, `last_error_kind` persistente, variabili globali, fuel della sandbox e marshaling di `List`. AOT segnala il tipo di esito fallito 4 perché non dispone di un hook del compilatore. |
-| `runtime/async_ops` / `runtime/syscall` | non documentato | Le operazioni asincrone sono esercitate da `core-tests/async/intrinsics/`; le syscall grezze sono binding di basso livello specifici della piattaforma. |
-| moduli ombrello `mod` | parziale | Le liste esplicite di riesportazione passano in modo affidabile. Le riesportazioni wildcard tramite importazioni ombrello tra parentesi graffe possono risolversi in modo non deterministico tra esecuzioni; preferire liste esplicite di riesportazione. |
+| `arithmetic` | `partial` | [`core-tests/intrinsics/arithmetic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/arithmetic) — le operazioni intere generiche checked e saturating rispettano le ampiezze dichiarate degli operandi; altre famiglie di operazioni richiedono una validazione separata. |
+| `bitwise` | `partial` | [`core-tests/intrinsics/bitwise`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/bitwise) — scorrimenti, rotazioni, conteggi di bit e scambi fondamentali sono coperti; restano tracciate regressioni di sottoinsiemi. |
+| `float` | `partial` | [`core-tests/intrinsics/float`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/float) — gli helper elementari, di arrotondamento (`roundeven`/`rint`/`nearbyint` tramite `RoundEvenF64`), gli estremi (`minimum`/`maximum`) e di classificazione sono coperti su entrambi i livelli; la negazione polimorfica in virgola mobile (`fneg`/`fms`) resta limitata nell'abbassamento AOT. |
+| `memory` | `partial` | [`core-tests/intrinsics/memory`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/memory) — operazioni a livello di valore e ponte verso i puntatori grezzi; `uninit<T>()` e `zeroed<T>()` preservano i metadati del layout di memoria dichiarato (`InitMemory`) attraverso l'istanziazione generica su entrambi i livelli. |
+| `atomic` | `partial` | [`core-tests/intrinsics/atomic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/atomic) — la suite dell'interprete esercita load/store/RMW/CAS/fences; in AOT la gestione della tupla `(observed, succeeded)` del compare-and-swap e la memoria atomica basata su puntatore grezzo di `List` restano parziali. |
+| `type_info` | `partial` | [`core-tests/intrinsics/type_info`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/type_info) — le proprietà dei tipi preservano i testimoni di dichiarazione in entrambi i livelli; `needs_drop<T>()` legge il piano di distruzione dichiarato e rifiuta i testimoni incompleti. |
+| `conversion` | `partial` | [`core-tests/intrinsics/conversion`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/conversion) — vedi [limitazioni della conversione in byte](#byte-conversion-limitations); anche la reinterpretazione dei bit di `Float32` presenta una limitazione in AOT. |
+| `control` | `unverified` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) — suggerimenti di salto, no-op, helper casuali del sistema operativo e recupero del payload di panic; l'unboxing generico di `expect<T>` sotto aritmetica rimane limitato. |
+| `platform` | `unverified` | [`core-tests/intrinsics/platform`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/platform) — metadati del target, capacità atomiche, query sulle funzionalità della CPU, `rdtsc`/`rdtscp`, `spin_hint`. |
+| `tensor` | `unverified` | [`core-tests/intrinsics/tensor`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/tensor) — l'interprete esegue kernel CPU completi; AOT abbassa il gruppo fondamentale e solleva un trap esplicito sulle operazioni non supportate. |
+| `simd` / `gpu` | `unverified` | [`core-tests/intrinsics/simd`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/simd) · [`core-tests/intrinsics/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/gpu) — `simd` attualmente abbassa a ripiego scalare a corsia singola; `gpu` è privo di una conformità completa del backend. |
+| `lowlevel/*` | `unverified` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) — `x86_64`, `aarch64` e `kernel` sono privilegiati/`@llvm_only`; `lowlevel.mmio` funziona su entrambi i livelli. |
+| `runtime/tier,time,text,mem_raw,cbgr,sync,tls,io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — suite ponte del runtime che coprono query sui livelli, orologi, codec di testo, memoria grezza, CBGR, futex/spinlock, slot TLS, motore di I/O e syscall del sistema operativo. |
+| `runtime/scripting` | `partial` | [`core-tests/intrinsics/runtime/scripting`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/scripting) — l'interprete copre classificazione degli esiti, `last_error_kind`, variabili globali, fuel della sandbox e marshaling di `List`; AOT senza un hook del compilatore segnala il tipo di errore `4`. |
+| `runtime/async_ops` / `runtime/syscall` | `unverified` | [`core-tests/intrinsics/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/async_ops) · [`core-tests/intrinsics/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/syscall) — dichiarazioni ABI grezze; preferisci wrapper tipizzati in `core.async` e `core.sys`. |
+| moduli ombrello `mod` | `unverified` | [`core-tests/intrinsics/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/mod) · [`core-tests/intrinsics/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/mod) — preferisci liste esplicite di riesportazione alle importazioni wildcard tra parentesi graffe. |
 
 Limitazioni trasversali aperte: dereferenziazione di puntatori grezzi sotto i
 controlli di Livello 0, risoluzione non deterministica delle importazioni ombrello
@@ -269,16 +268,16 @@ posizioni dei byte restano invariate) — l'identità
 `byte_swap_bits = bswap ∘ bitreverse`. `ashr` estende il segno; `lshr` riempie
 con zeri; `shr` semplice è aritmetico.
 
-### Stato di conformità — bitwise (completo) {#conformance-status-bitwise-complete}
+### Stato di conformità — bitwise (parziale) {#conformance-status-bitwise-complete}
 
 Suite: `core-tests/intrinsics/bitwise/`. Sia `verum test --interp` sia
-`verum test --aot` superano le suite unitarie, di proprietà, di integrazione e
-di regressione. Ogni funzione pubblica è esercitata, incluse le leggi
+`verum test --aot` esercitano la superficie bitwise pubblica, incluse le leggi
 dell'algebra booleana (commutatività, associatività, De Morgan, distributività,
 idempotenza), gli invarianti di manipolazione dei bit (involuzioni,
 preservazione di `popcnt`, inversa della rotazione), `clz_u32`/`ctz_u32`
 accurati rispetto all'ampiezza, gli scorrimenti a destra logico e aritmetico
-(`lshr`/`ashr`) e `byte_swap_bits`.
+(`lshr`/`ashr`) e `byte_swap_bits`. Regressioni selezionate restano tracciate
+nell'inventario di conformità.
 
 In modalità di build AOT normale, il cog `core` della libreria standard viene
 servito dall'archivio precompilato incorporato, cosicché il codegen nativo
@@ -401,13 +400,15 @@ query sulle capacità del target. Vedi
 ### Primitive VBC dirette specifiche per ampiezza {#vbc-direct-width-specific-primitives}
 
 ```verum
-atomic_load_u8/u16/u32/u64/i32/ptr(ptr, order)
-atomic_store_u8/u16/u32/u64/i32/ptr(ptr, value, order)
-atomic_cas_u32/u64/i32/ptr(ptr, old, new, s, f) -> Result<T, T>
-atomic_fetch_add_u32/u64/u16(ptr, delta, order) -> T
-atomic_fetch_sub_u32/u64
-atomic_fetch_and_u32/u64/u16         atomic_fetch_or_u64      atomic_fetch_xor_u64
-atomic_exchange_u32/u64/i32(ptr, new, order) -> T
+atomic_load_u8/u16/u32/u64/i32/i64/ptr(ptr, order: UInt8) -> T
+atomic_store_u8/u16/u32/u64/i32/i64/ptr(ptr, value, order: UInt8)
+atomic_cas_u8/u16/u32/u64/i32/i64/ptr(ptr, expected, desired, success_order: UInt8, failure_order: UInt8) -> (T, Bool)
+atomic_fetch_add_u8/u16/u32/u64/i64(ptr, delta, order: UInt8) -> T
+atomic_fetch_sub_u8/u16/u32/u64/i64(ptr, delta, order: UInt8) -> T
+atomic_fetch_and_u8/u16/u32/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_fetch_or_u8/u16/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_fetch_xor_u8/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_exchange_u8/u16/u32/u64/i32/i64(ptr, new, order: UInt8) -> T
 ```
 
 ### Dimensione Int (ampiezza del puntatore della piattaforma) {#int-sized-platform-pointer-width}
@@ -417,12 +418,13 @@ atomic_load_int / atomic_store_int
 atomic_cmpxchg_int / atomic_fetch_add_int
 ```
 
-`atomic_cas_*` restituisce una coppia `(observed_value, succeeded)`: in caso di
-successo `observed == expected` e viene installato il nuovo valore; in caso di
-fallimento `observed` è il valore corrente e la cella resta intatta. Le
-costanti `ORDERING_*` costituiscono la scala di intensità `UInt8` (`Relaxed`=0 …
-`SeqCst`=4) consumata dagli intrinseci tipizzati per ampiezza; il tipo algebrico
-`MemoryOrder` è la superficie tipizzata su di esse.
+Ogni intrinseco `atomic_cas_*` restituisce `(T, Bool)` — `(observed_value, succeeded)`:
+in caso di successo `observed == expected` e viene installato `desired`
+(`succeeded == true`); in caso di fallimento `observed` è il valore corrente
+della cella e la cella resta intatta (`succeeded == false`). Le costanti
+`ORDERING_*` costituiscono la scala di intensità `UInt8` (`Relaxed` = `0` …
+`SeqCst` = `4`) consumata dagli intrinseci tipizzati per ampiezza; il tipo
+algebrico `MemoryOrder` è la superficie tipizzata su di esse.
 
 ### Stato di conformità — operazioni atomiche (parziale) {#conformance-status-atomic-partial}
 
@@ -1196,16 +1198,16 @@ errore anziché con un numero di processori inventato.
 Operazioni di memoria su indirizzi grezzi (puntatori `Int`) — il livello a
 granularità di byte al di sotto dei puntatori tipizzati di
 `core/intrinsics/memory.vr`. Gli indirizzi sono semplici interi (ottienine uno
-da `cbgr_allocate` o FFI); tutti gli offset sono espressi in BYTE.
+da `cbgr_allocate` o FFI); tutti gli offset sono espressi in byte.
 
 ```verum
-memcpy(dst: Int, src: Int, n: Int) -> Int      // non sovrapposte
-memmove(dst: Int, src: Int, n: Int) -> Int     // sicuro con sovrapposizione
-memset(dst: Int, value: Int, n: Int) -> Int    // riempie con value % 256
-memzero(dst: Int, n: Int) -> Int
-memcmp(a: Int, b: Int, n: Int) -> Int          // 0 / <0 / >0
+memcpy_addr(dst: Int, src: Int, n: Int) -> Int      // non sovrapposte (@intrinsic("memcpy"))
+memmove_addr(dst: Int, src: Int, n: Int) -> Int     // sicuro con sovrapposizione (@intrinsic("memmove"))
+memset_addr(dst: Int, value: Int, n: Int) -> Int    // riempie con value % 256 (@intrinsic("memset"))
+memzero(dst: Int, n: Int) -> Int                    // wrapper su memset_addr(dst, 0, n)
+memcmp_addr(a: Int, b: Int, n: Int) -> Int          // 0 / <0 / >0 (@intrinsic("memcmp"))
 
-strlen(s: Int) -> Int                          // fino al primo NUL
+strlen(s: Int) -> Int                               // fino al primo NUL
 strcmp(a: Int, b: Int) -> Int
 
 load_byte(addr: Int) -> Int      store_byte(addr: Int, value: Int) -> Int
@@ -1213,10 +1215,79 @@ load_i32(addr: Int) -> Int       store_i32(addr: Int, value: Int) -> Int
 load_i64(addr: Int) -> Int       store_i64(addr: Int, value: Int) -> Int
 ```
 
-Conformità: `core-tests/intrinsics/runtime/mem_raw/` (leggi di sovrapposizione
-in entrambe le direzioni, `strlen` fino al primo NUL, indirizzamento a
-granularità di byte, verifica incrociata dell'endianness della piattaforma),
-eseguita su blocchi `cbgr_allocate` attivi su entrambi i livelli.
+Il suffisso `_addr` su `memcpy_addr`, `memmove_addr`, `memset_addr` e
+`memcmp_addr` distingue queste funzioni su indirizzi `Int` dalle dichiarazioni
+con puntatori tipizzati `memcpy`, `memmove`, `memset` e `memcmp` in
+`core.intrinsics.memory`.
+
+### Syscall del sistema operativo (`runtime/os.vr`) {#os-syscalls-runtime-os-vr}
+
+Intrinseci centralizzati al confine del kernel alla base di `core.sys`,
+`core.io`, `core.net` e `core.base.panic`. Le dichiarazioni mantengono la
+convenzione di denominazione `__*_raw`; il Livello 0 effettua il dispatch tramite
+i gestori del runtime VBC mentre il Livello 1 emette LLVM IR specifico della
+tripla target (`syscall`/`svc #0` su Linux, `libSystem` su macOS,
+`kernel32`/`ntdll` su Windows).
+
+| Gruppo | Funzioni |
+|---|---|
+| **File I/O** | `__file_open_raw(path, flags, mode)`, `__file_close_raw(fd)`, `__file_read_raw(fd, buf, len)`, `__file_write_raw(fd, buf, len)`, `__file_seek_raw(fd, offset, whence)`, `__file_size_raw(fd)`, `__file_delete_raw(path)`, `__mkdir_raw(path, mode)`, `__file_read_to_string_raw(path)`, `__file_write_string_raw(path, content)`, `__file_write_text_raw(fd, content)` |
+| **TCP / UDP** | `__tcp_connect_raw`, `__tcp_listen_raw`, `__tcp_listen_v2_raw(host, port, backlog, flags)` (`TCP_LISTEN_FLAG_REUSEPORT = 1`), `__tcp_local_port_raw`, `__tcp_accept_raw`, `__tcp_send_raw`, `__tcp_recv_raw`, `__tcp_close_raw`, `__udp_bind_raw`, `__udp_send_raw`, `__udp_recv_raw`, `__udp_close_raw` |
+| **Reactor timeout I/O** | `__io_wait_readable_raw(fd, timeout_ms)`, `__io_wait_writable_raw(fd, timeout_ms)`, `__tcp_accept_timeout_raw`, `__tcp_send_timeout_raw`, `__tcp_recv_timeout_raw`, `__tcp_connect_timeout_raw`, `__udp_recv_timeout_raw` (stato: `>0` avanzamento, `0` vuoto/nessuno, `-1` EOF, `-2` timeout, `-3` errore reactor, `-4` errore I/O) |
+| **Tempo e allocazione grezza** | `__time_monotonic_nanos_raw`, `__time_sleep_nanos_raw`, `__time_now_ms_raw`, `__alloc_raw(size, align)`, `__alloc_zeroed_raw(size, align)`, `__dealloc_raw(ptr, size, align)` |
+| **Processi e ambiente** | `__process_spawn_raw(program, args, capture_stdout, capture_stderr)`, `__process_wait_raw(pid)`, `__fd_read_all_raw(fd)`, `__fd_close_raw(fd)`, `__ptr_read_i64(ptr, index)`, `__ptr_free(ptr)`, `__args_count_raw()`, `__arg_bytes_raw(index) -> &[Byte]`, `__environment_bytes_raw() -> List<Byte>` |
+| **Contesto, defer e sync** | `__ctx_get_raw`, `__ctx_provide_raw`, `__ctx_end_raw`, `__defer_push_raw`, `__defer_pop_raw`, `__defer_run_to_raw`, `__defer_depth_raw`, `__mutex_{new,lock,unlock,trylock}_raw`, `__cond_{new,wait,timedwait,signal,broadcast}_raw`, `__gen_close_raw` |
+| **Stderr e uscita** | `write_stderr(s: &Text)` (`@intrinsic("verum.io.write_stderr")`), `exit_process(code: Int) -> !` (`@intrinsic("verum.process.exit")`) |
+
+### Motore di I/O e socket (`runtime/io.vr`) {#i-o-engine-and-sockets-runtime-io-vr}
+
+Multiplexer di disponibilità a basso livello e intrinseci per opzioni di socket
+alla base di `core.io.engine` (`epoll` su Linux, `kqueue` su macOS, IOCP +
+WinSock su Windows):
+
+```verum
+// Multiplexer di disponibilità
+__io_engine_new_raw(capacity: Int) -> Int
+__io_engine_destroy_raw(engine: Int) -> Int
+__io_submit_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_poll_raw(engine: Int, max: Int, timeout_ns: Int) -> Int
+__io_remove_raw(engine: Int, fd: Int) -> Int
+__io_modify_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_is_ready_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_take_ready_raw(engine: Int, fd: Int, events: Int) -> Int
+
+// Opzioni dei socket
+__socket_set_nonblocking_raw(fd: Int) -> Int
+__socket_set_blocking_raw(fd: Int) -> Int
+__socket_set_reuseaddr_raw(fd: Int) -> Int
+__socket_set_nodelay_raw(fd: Int) -> Int
+__socket_set_keepalive_raw(fd: Int) -> Int
+__socket_get_error_raw(fd: Int) -> Int
+
+// I/O asincrono su socket mediato dal motore
+__async_accept_raw(engine: Int, listen_fd: Int, timeout_ns: Int) -> Int
+__async_read_raw(engine: Int, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int
+__async_write_raw(engine: Int, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int
+```
+
+### Scripting incorporato (`runtime/scripting.vr`) {#embedded-scripting-runtime-scripting-vr}
+
+Binding host-to-script dell'interprete VBC sottostanti alla più ergonomica API
+[`core.script`](/it/docs/stdlib/script). Il codice applicativo dovrebbe preferire
+`core.script`; usa questi intrinseci solo quando costruisci binding host
+personalizzati. La compilazione dei sorgenti richiede un hook del compilatore
+installato (disponibile nella CLI e nella REPL); i binari AOT ridotti privi di
+hook del compilatore segnalano il tipo di errore `4` (`compiler-unavailable`).
+
+| Gruppo | Tipi / Funzioni |
+|---|---|
+| **Handle opachi** | `RawScriptEngine` (`(Int)`), `RawScriptOutcome` (`(*const Byte)`), `RawScriptSession` (`(*const Byte)`), `RawScriptWorld` (`(*const Byte)`) |
+| **Motore e sandbox** | `script_engine_new()`, `script_engine_new_sandboxed(memory_limit: USize, instruction_limit: UInt64, time_limit_ms: UInt64)`, `script_engine_free(engine)` |
+| **Valutazione e sessioni collegate** | `script_engine_eval(engine, source)`, `script_engine_call(engine, source, fn_name)`, `script_engine_call_args<T>(engine, source, fn_name, args)`, `script_engine_link2(engine, a, b)`, `script_engine_link(engine, sources)`, `script_session_call(session, fn_name)`, `script_session_free(session)`, `script_engine_stdout`, `script_engine_last_error`, `script_engine_last_error_kind` (`0` nessuno, `1` compilazione, `2` runtime, `3` ingresso non trovato, `4` compilatore non disponibile, `5` interno) |
+| **Ispezione degli esiti** | `script_outcome_is_ok`, `script_outcome_kind` (`0` Nil, `1` Bool, `2` Int, `3` Float, `4` Text, `5` List, `6` Map, `7` opaco), `script_outcome_as_{int,float,bool,text}`, `script_outcome_error`, `script_outcome_stdout`, `script_outcome_free` |
+| **Marshaling di collezioni** | `script_outcome_list_{len,elem_kind,elem_int,elem_float,elem_bool,elem_text,elem_sub}`, `script_outcome_map_{len,key_kind,value_kind,key_*,value_*,key_sub,value_sub}` |
+| **Variabili globali e callback** | Lato host: `script_engine_set_global_{int,text,bool,float,value}`, `script_engine_register(engine, name, f: fn(Int) -> Int)`. Lato script: `script_global_{kind,int,text,bool,float,list,map}`, `script_host_call_int(name, arg)` |
+| **Mondi condivisi** | `script_world_new()`, `script_world_eval(world, source)`, `script_world_free(world)`, `script_set_{int,text,bool,float,list,map}` |
 
 ### Sincronizzazione (`runtime/sync.vr`) {#sync-runtime-sync-vr}
 
@@ -1289,9 +1360,14 @@ separato definito in `core.runtime.env`.
 
 ---
 
-## Basso livello (`@llvm_only`) {#low-level}
+## Basso livello (Ring 1, `@llvm_only`) {#low-level}
 
-Intrinseci hardware diretti. **Non** disponibili nell'interprete VBC.
+`core.intrinsics.lowlevel` risiede nel **Ring 1 (`platform`)** anziché nel Ring 0
+perché il rilevamento hardware interagisce con `core.sys` (ad esempio,
+`lowlevel.aarch64` ispeziona `core.sys.linux.auxv`). Gli intrinseci specifici
+dell'architettura in `x86_64`, `aarch64` e `kernel` sono `@llvm_only` e non
+sono disponibili nell'interprete VBC; le primitive sui registri volatili in
+`lowlevel.mmio` sono supportate su entrambi i livelli.
 
 ### `lowlevel/mod.vr` {#lowlevel-mod-vr}
 
@@ -1304,11 +1380,55 @@ type CpuCapabilities is {
 };
 ```
 
-| | |
-|---|---|
-| `detect_capabilities() -> CpuCapabilities` |  |
-| `const MAX_SIMD_WIDTH: Int` |  |
-| `const PREFERRED_SIMD_WIDTH: Int` |  |
+| Elemento | Firma / Tipo | Descrizione |
+|---|---|---|
+| `detect_capabilities` | `fn detect_capabilities() -> CpuCapabilities` | Istantanea portabile delle capacità della CPU target. |
+| `MAX_SIMD_WIDTH` | `const MAX_SIMD_WIDTH: Int` | Ampiezza massima in bit dei registri SIMD del target. |
+| `PREFERRED_SIMD_WIDTH` | `const PREFERRED_SIMD_WIDTH: Int` | Ampiezza preferita in bit dei registri SIMD del target. |
+
+### `lowlevel/mmio.vr` {#lowlevel-mmio-vr}
+
+Accessi volatili ai registri di I/O mappati in memoria e barriere di memoria,
+condivisi tra driver bare-metal (`core.sys.mmio`) e sincronizzazione a basso
+livello. Sia l'interprete sia AOT nativo emettono accessi volatili
+dell'ampiezza del registro (i puntatori devono indirizzare memoria attiva e
+naturalmente allineata).
+
+```verum
+// Letture e scritture volatili su registro
+@intrinsic("volatile_load")
+public fn volatile_load<T: Copy>(ptr: *volatile T) -> T;
+
+@intrinsic("volatile_store")
+public fn volatile_store<T: Copy>(ptr: *volatile mut T, value: T);
+
+@intrinsic("volatile_load_acquire")
+public fn volatile_load_acquire<T: Copy>(ptr: *volatile T) -> T;
+
+@intrinsic("volatile_store_release")
+public fn volatile_store_release<T: Copy>(ptr: *volatile mut T, value: T);
+
+// Barriere di memoria (BarrierKind è riesportato da core.sys.mmio)
+public type BarrierKind is
+    | Compiler    // Impedisce il riordinamento del solo compilatore
+    | Acquire     // Barriera di lettura
+    | Release     // Barriera di scrittura
+    | AcqRel      // Acquire + release
+    | SeqCst;     // Consistenza sequenziale completa
+
+public fn barrier(kind: BarrierKind);
+
+@intrinsic("dsb")
+public fn dsb();   // Barriera di sincronizzazione dei dati
+
+@intrinsic("isb")
+public fn isb();   // Barriera di sincronizzazione delle istruzioni
+```
+
+Sui target ospitati (interprete e AOT), `barrier(kind)` è attualmente un wrapper
+no-op, mentre `volatile_load_acquire` / `volatile_store_release` e gli
+intrinseci atomici trasportano una semantica di ordinamento esplicita; le build
+kernel ed embedded abbinano `volatile_*` a `dsb()` e `isb()`.
 
 ### `lowlevel/x86_64.vr` (solo x86_64) {#lowlevel-x8664-vr-x8664-only}
 

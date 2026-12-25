@@ -1,73 +1,72 @@
 ---
 sidebar_position: 9
 title: cog
-description: "API pustaka Verum untuk manifes, inspeksi arsip terkompilasi, tanda tangan, dan resolusi dependensi."
+description: "API pustaka Verum untuk manifes cog (verum.toml), inspeksi arsip .vbca terkompilasi, amplop tanda tangan Ed25519, dan resolusi dependensi PubGrub."
 status: regression-only
+status_detail: "Uji unit interpreter mencakup enum dan varian galat core.cog.manifest. Dekode arsip, penandatanganan Ed25519, dan resolusi PubGrub memiliki suite yang belum terverifikasi, dan API pustaka ini tetap terpisah dari implementasi Rust milik CLI host."
 locale: "id"
 canonicalId: "stdlib/cog"
-canonicalSha256: "b2b010f2b4e0866e"
+canonicalSha256: "2105a65f93e00824"
 slug: "/id/docs/stdlib/cog"
 ---
 
 # `core.cog` — Subsistem perkakas cog {#core-cog-cog-tooling-subsystem}
 
-`core.cog` menyediakan API pustaka Verum untuk mengurai manifes, memeriksa
-arsip `.vbca` terkompilasi, menandatangani bita manifes dan sumber, serta menyelesaikan dependensi.
+**Lapisan:** Ring 4 (`language-services`) · **Mount:** `mount core.cog.*;` atau per submodul `mount core.cog.{manifest, archive, sign, resolve}.*;`
+
+`core.cog` menyediakan API pustaka pure-Verum untuk mengurai dan memformat
+manifes cog, memeriksa arsip bytecode `.vbca` terkompilasi, membuat dan
+memverifikasi amplop tanda tangan Ed25519 atas manifes dan arsip sumber,
+serta menjalankan pemecah dependensi bergaya PubGrub.
 
 CLI paket host menggunakan implementasi Rust di
-[`crates/verum_cli`](https://github.com/verum-lang/verum/tree/main/crates/verum_cli).
-Ia menerbitkan tarball sumber melalui
-[alur kerja paket](/id/docs/tooling/cog-packages). API pustaka ini memiliki skema dan
-batas integrasi terpisah; keberadaannya tidak membuktikan bahwa perintah CLI
-atau layanan registri menggunakannya.
+[`crates/verum_cli`](https://github.com/verum-lang/verum/tree/main/crates/verum_cli)
+dan menerbitkan tarball sumber melalui
+[alur kerja paket](../tooling/cog-packages.md). API pustaka ini memiliki
+skema dan batas integrasi independen; keberadaannya tidak menyiratkan bahwa
+perintah CLI atau layanan registri memanggilnya secara langsung.
 
-## Tata letak {#layout}
+## Mulai cepat {#quick-start}
 
-| Berkas | Isinya |
-|---|---|
-| `mod.vr` | ekspor ulang |
-| `manifest.vr` | pengurai dan pemformat `CogManifest` |
-| `archive.vr` | inspeksi header, indeks modul, dan muatan `.vbca` |
-| `sign.vr` | tanda tangan Ed25519 atas hash manifes dan sumber |
-| `resolve.vr` | resolusi dependensi bergaya Pubgrub |
+```verum
+mount core.cog.manifest.{parse_text, format_text, is_valid_cog_name};
+
+fn inspect_manifest(source: &Text) -> Result<Text, core.cog.manifest.ManifestError> {
+    let manifest = parse_text(source)?;
+    assert(is_valid_cog_name(&manifest.cog.name));
+    format_text(&manifest)
+}
+```
+
+## Tata letak modul {#module-layout}
+
+| Submodul | Tujuan |
+| --- | --- |
+| `core.cog` (`mod.vr`) | Ekspor ulang datar dari `manifest`, `archive`, `sign`, dan `resolve` |
+| `core.cog.manifest` | Pengurai, validator, dan pemformat TOML/`ConfigValue` `CogManifest` |
+| `core.cog.archive` | Inspeksi header `.vbca`, indeks modul, muatan, dan graf dependensi |
+| `core.cog.sign` | Amplop tanda tangan Ed25519 atas digest SHA-256 manifes dan arsip sumber |
+| `core.cog.resolve` | Pemecah dependensi PubGrub, aljabar himpunan rentang-versi, dan penjelasan konflik |
 
 ## Manifes {#manifest}
 
-Tabel identitasnya adalah `[cog]`, bukan `[package]`, dan dependensi adalah
-PETA dari nama ke spesifikasi alih-alih daftar yang membawa namanya sendiri. Tidak
-ada bidang `build`, `publish`, atau `workspace`.
+Tabel identitasnya adalah `[cog]` (bukan `[package]`), dan dependensi berupa
+peta dari nama paket ke `DependencySpec`. Tidak ada bidang tingkat atas
+`build`, `publish`, atau `workspace`.
 
 ```verum
-public type CogManifest is {
-    cog:                CogIdentity,               // tabel `[cog]`
-    language:           LanguageConfig,            // `[language]`
-    dependencies:       Map<Text, DependencySpec>, // `[dependencies]`
-    dev_dependencies:   Map<Text, DependencySpec>,
-    build_dependencies: Map<Text, DependencySpec>,
-    features:           Map<Text, List<Text>>,
-    default_features:   List<Text>,
-    meta:               ConfigValue,               // `[meta]` bentuk bebas
-};
+public type CogName is Text { is_valid_cog_name(&self) };
 
-public type CogIdentity is {
-    name:          CogName,
-    version:       SemVer,
-    authors:       List<Text>,
-    description:   Maybe<Text>,
-    license:       Maybe<Text>,      // ekspresi SPDX
-    repository:    Maybe<Text>,
-    homepage:      Maybe<Text>,
-    documentation: Maybe<Text>,
-    keywords:      List<Text>,
-    categories:    List<Text>,
-    edition:       Text,             // mis. "2025"
-};
+public type LanguageProfile is Application | Systems | Research;
 
-public type LanguageConfig is { profile: LanguageProfile };
+public type GitRevision is Branch(Text) | Tag(Text) | Commit(Text) | Default;
 
-// Namanya adalah KUNCI PETA, sehingga spesifikasinya tidak mengulanginya, dan
-// kendala versi bersifat opsional karena sumber path/git/workspace
-// membawa versinya secara implisit.
+public type DependencySource is
+    | Registry { registry_url: Maybe<Text> }
+    | Path     { rel_path: Text }
+    | Git      { url: Text, revision: GitRevision }
+    | Workspace;
+
 public type DependencySpec is {
     constraint:       Maybe<SemVerConstraint>,
     source:           DependencySource,
@@ -75,157 +74,283 @@ public type DependencySpec is {
     optional:         Bool,
     default_features: Bool,
 };
+
+public type LanguageConfig is { profile: LanguageProfile };
+
+public type CogIdentity is {
+    name:          CogName,
+    version:       SemVer,
+    authors:       List<Text>,
+    description:   Maybe<Text>,
+    license:       Maybe<Text>,
+    repository:    Maybe<Text>,
+    homepage:      Maybe<Text>,
+    documentation: Maybe<Text>,
+    keywords:      List<Text>,
+    categories:    List<Text>,
+    edition:       Text,
+};
+
+public type CogManifest is {
+    cog:                CogIdentity,
+    language:           LanguageConfig,
+    dependencies:       Map<Text, DependencySpec>,
+    dev_dependencies:   Map<Text, DependencySpec>,
+    build_dependencies: Map<Text, DependencySpec>,
+    features:           Map<Text, List<Text>>,
+    default_features:   List<Text>,
+    meta:               ConfigValue,
+};
 ```
 
-`parse_text(&source)` mengurai TOML menjadi `Result<CogManifest, ManifestError>`;
-`parse_value(&value)` menerima `ConfigValue` yang ada. `format_text(&manifest)`
-mengembalikan `Result<Text, ManifestError>`, dan `format_value(&manifest)` menghasilkan
-`ConfigValue`. Bidang wajib yang hilang mengembalikan `ManifestError.MissingField`.
-`default_features` diisi dari kunci `"default"` di dalam `[features]`,
-nilai `[language].profile` yang dihilangkan atau tidak dikenali secara bawaan menjadi
-`LanguageProfile.Application`, dan `is_valid_cog_name(&name)` memeriksa sintaks
-`CogName` secara eksplisit (`parse_text` tidak menjalankannya pada nama yang diurai).
+### Fungsi dan galat manifes {#manifest-functions-and-errors}
 
-Pustaka membaca `[dev-dependencies]` dan `[build-dependencies]`, sementara
-[manifes CLI host](/id/docs/reference/verum-toml#dependencies-devdependencies-builddependencies)
-menggunakan garis bawah. Pustaka ini juga merepresentasikan sumber registri dan
-ruang kerja per-dependensi yang ditolak oleh pengurai dependensi CLI. Perlakukan keduanya sebagai
-skema terpisah saat membangun perkakas; konversi di antara keduanya memerlukan validasi
-eksplisit pada setiap bidang.
+| Fungsi | Tanda tangan | Perilaku |
+| --- | --- | --- |
+| `parse_text` | `fn(source: &Text) -> Result<CogManifest, ManifestError>` | Mengurai teks TOML melalui `core.configuration.toml` dan mendelegasikan ke `parse_value` |
+| `parse_value` | `fn(value: &ConfigValue) -> Result<CogManifest, ManifestError>` | Mendekode tabel `ConfigValue` yang ada ke `CogManifest` |
+| `format_text` | `fn(m: &CogManifest) -> Result<Text, ManifestError>` | Memformat `CogManifest` sebagai TOML yang tercetak rapi (komentar tidak dipertahankan) |
+| `format_value` | `fn(m: &CogManifest) -> ConfigValue` | Menserialisasikan `CogManifest` ke `ConfigValue` (menggunakan bentuk string pendek untuk spesifikasi registri kanonis) |
+| `is_valid_cog_name` | `fn(name: &Text) -> Bool` | Memeriksa `^(@[a-z0-9][a-z0-9-]{0,63}/)?[a-z][a-z0-9_-]{0,63}$` secara eksplisit (`parse_text` tidak menjalankannya otomatis) |
+| `language_profile_tag` | `fn(p: &LanguageProfile) -> Text` | Mengembalikan `"application"`, `"systems"`, atau `"research"` |
+| `parse_language_profile` | `fn(s: &Text) -> Maybe<LanguageProfile>` | Mengurai tag profil (`parse_value` mengebawaankan tag yang hilang atau tak dikenal ke `LanguageProfile.Application`) |
+
+| Varian `ManifestError` | Pemicu |
+| --- | --- |
+| `InvalidToml(Text)` | Kegagalan sintaksis atau serialisasi TOML |
+| `MissingField(Text)` | Tabel atau bidang wajib tidak ada (`cog`, `cog.name`, `cog.version`) |
+| `TypeMismatch { field, expected, found }` | Nilai bertipe `ConfigValue` yang salah |
+| `InvalidName(Text)` | Nama cog cacat |
+| `InvalidVersion(Text)` | Kegagalan `SemVer.parse` pada `cog.version` |
+| `InvalidConstraint(Text)` | `SemVerConstraint` tidak valid pada dependensi |
+| `InvalidLanguageProfile(Text)` | Profil bahasa tidak valid |
+| `InvalidDependencySource(Text)` | Sumber dependensi cacat |
+| `InvalidLicense(Text)` | Ekspresi lisensi SPDX tidak valid |
+
+Catatan tentang semantik penguraian:
+
+- `default_features` diekstrak dari kunci `"default"` di dalam `[features]`.
+- Dalam spesifikasi dependensi berbentuk tabel, preseden sumbernya adalah `path` > `git` (`branch` > `tag` > `rev` > `Default`) > `workspace = true` > `registry`.
+- Pustaka membaca `[dev-dependencies]` dan `[build-dependencies]` (bertanda hubung), sedangkan [manifes CLI host](../reference/verum-toml.md#dependencies-devdependencies-builddependencies) menggunakan garis bawah dan menolak bidang registry/workspace per dependensi. Perlakukan keduanya sebagai skema yang berbeda saat menjembatani perkakas.
 
 Sumber: [`core/cog/manifest.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/manifest.vr).
 
-## Format arsip (`.vbca`) {#archive-format-vbca}
+## Format arsip (`.vbca`, `core.cog.archive`) {#archive-format-vbca-core-cog-archive}
 
-Header 32-bita little-endian berisi angka ajaib `VBCA`, versi mayor dan
-minor, bendera, jumlah modul, offset indeks, dan ukuran indeks. Versi 1.0 menyimpan
-muatan modul di antara header dan indeks. Penulis 1.0 yang lebih lama membiarkan
-ukuran indeks bernilai nol. Pembaca dapat menentukan rentangnya dari panjang berkas.
+Arsip VBCA v1.0 terdiri atas header little-endian 32-byte, muatan modul
+tersimpan, dan indeks modul di akhir. Setiap entri indeks menyimpan panjang
+nama UTF-8 32-bit dan byte nama, tiga bidang tak bertanda 64-bit (offset
+muatan, ukuran tersimpan, hash konten — 8 byte pertama digest BLAKE3 yang
+ditafsirkan sebagai `UInt64` little-endian), serta hitungan dependensi 32-bit
+diikuti indeks modul 32-bit. Penulis v1.0 lama membiarkan `index_size` bernilai
+`0`, yang dalam kasus tersebut indeks membentang hingga EOF.
 
-Setiap entri indeks berisi nama UTF-8 yang diawali dengan panjang bita 32-bit-nya,
-tiga bidang 64-bit tak-bertanda (offset muatan, ukuran tersimpan, dan hash konten),
-serta jumlah dependensi 32-bit diikuti indeks modul 32-bit.
-Penulis menghitung hash modul dari delapan bita digest BLAKE3 pertama
-dari modul asli, yang ditafsirkan sebagai `UInt64` little-endian.
+### Konstanta dan bendera {#constants-and-flags}
 
-| Bendera header | Nilai |
+| Konstanta | Nilai | Makna |
+| --- | --- | --- |
+| `ARCHIVE_MAGIC` | `[0x56, 0x42, 0x43, 0x41]` | ASCII `"VBCA"` |
+| `ARCHIVE_VERSION_MAJOR` | `1` | Versi format mayor yang didukung |
+| `ARCHIVE_VERSION_MINOR` | `0` | Versi format minor yang didukung |
+| `ARCHIVE_HEADER_SIZE` | `32` | Ukuran header tetap dalam byte |
+| `FLAG_IS_STDLIB` | `0x01` | Arsip pustaka standar |
+| `FLAG_COMPRESSED` | `0x02` | Muatan membawa pembingkaian kompresi |
+| `FLAG_HAS_DEBUG_INFO` | `0x04` | Metadata debug disertakan |
+| `FLAG_HAS_SOURCE_MAP` | `0x08` | Peta sumber disertakan |
+| `FLAG_STRIP_FIELD_NAMES` | `0x10` | Nama bidang rekaman dilucuti |
+| `FLAG_STRIP_VARIANT_NAMES` | `0x20` | Nama varian jumlah dilucuti |
+| `FLAG_STRIP_CONSTRAINTS` | `0x40` | Batasan dilucuti |
+| `FLAG_STRIP_PROTOCOL_DETAILS` | `0x80` | Rincian protokol dilucuti |
+
+### Tipe dan varian galat {#types-and-error-variants}
+
+| Tipe | Bidang / Metode |
 | --- | --- |
-| Pustaka standar | 0x01 |
-| Muatan terkompresi | 0x02 |
-| Informasi debug | 0x04 |
-| Peta sumber | 0x08 |
-| Nama bidang dilucuti | 0x10 |
-| Nama varian dilucuti | 0x20 |
-| Kendala dilucuti | 0x40 |
-| Detail protokol dilucuti | 0x80 |
+| `ArchiveHeader` | `magic: [Byte; 4]`, `version_major: Int { >= 0, <= 65535 }`, `version_minor: Int { >= 0, <= 65535 }`, `flags: Int { >= 0, <= 4294967295 }`, `module_count: Int { >= 0 }`, `index_offset: Int { >= 0 }`, `index_size: Int { >= 0 }` (`Debug`, `Eq`, `Clone`) |
+| `ModuleEntry` | `name: Text`, `data_offset: Int { >= 0 }`, `data_size: Int { >= 0 }`, `content_hash: UInt64`, `dependencies: List<Int>` (`Debug`, `Eq`, `Clone`) |
+| `CogArchive` | `header(&self) -> &ArchiveHeader`, `sha256(&self) -> &Text` (heksadesimal huruf kecil 64-karakter SHA-256 dari seluruh arsip) (`Debug`, `Clone`) |
+| `ArchiveError` | `InvalidMagic { expected, found }`, `UnsupportedVersion { major, minor }`, `TruncatedHeader { expected, found }`, `TruncatedIndex { offset, size, total }`, `TruncatedModule { module, offset, size, total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`) |
 
-`read_header(&bytes)` mengembalikan `Result<ArchiveHeader, ArchiveError>`.
-`read_archive_bytes(&bytes)` memvalidasi indeks, termasuk nama UTF-8,
-nama duplikat, indeks dependensi, dan batas muatan, lalu mengembalikan
-`Result<CogArchive, ArchiveError>`. `CogArchive` yang dihasilkan mengekspos
-`header()` dan `sha256()`, yakni SHA-256 heksadesimal huruf kecil dari seluruh masukan.
-`find_module` mengembalikan `Maybe<&ModuleEntry>`, dan `module_bytes` mengembalikan
-`Maybe<&List<Byte>>` yang meminjam bita tersimpannya, termasuk awalan kompresi
-dalam arsip terkompresi. `total_payload_size` menjumlahkan ukuran tersimpan.
-Pembantu bendera header `is_stdlib`, `is_compressed`, `has_debug_info`,
-`has_source_map`, dan `is_stripped` memeriksa `ArchiveHeader.flags`.
+### Fungsi arsip {#archive-functions}
 
-`dependency_graph` memetakan nama modul ke nama dependensinya.
-`topological_order` mengembalikan `Result<List<Text>, Text>` dalam urutan dependensi-pertama
-dan melaporkan siklus. `read_archive(&path)` yang asinkron membaca melalui
-`core.io.file.read_async`. Galat berkas membawa `StreamError` aslinya dalam
-`ArchiveError.IoFailure`, sehingga pemanggil dapat memeriksa `kind()`-nya.
+| Fungsi | Tanda tangan | Perilaku |
+| --- | --- | --- |
+| `read_header` | `fn(bytes: &List<Byte>) -> Result<ArchiveHeader, ArchiveError>` | Validasi khusus header yang murah (magic, versi, batas jumlah modul) |
+| `read_archive_bytes` | `fn(bytes: &List<Byte>) -> Result<CogArchive, ArchiveError>` | Memvalidasi indeks penuh (UTF-8, nama duplikat, batas dependensi, batas muatan), menyalin muatan tersimpan, menghitung SHA-256 arsip |
+| `read_archive` | `async fn(path: &Path) -> Result<CogArchive, ArchiveError>` | Membaca berkas secara asinkron melalui `core.io.file.read_async` dan mendekode; galat I/O muncul dalam `ArchiveError.IoFailure` |
+| `find_module` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&ModuleEntry>` | Pencarian linear berdasarkan nama modul berkualifikasi lengkap |
+| `module_bytes` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&List<Byte>>` | Meminjam byte muatan tersimpan (termasuk awalan kompresi jika `FLAG_COMPRESSED` disetel) |
+| `total_payload_size` | `fn(archive: &CogArchive) -> Int` | Menjumlahkan `data_size` di seluruh entri modul |
+| `dependency_graph` | `fn(archive: &CogArchive) -> Map<Text, List<Text>>` | Meresolusi dependensi berbasis indeks ke nama modul |
+| `topological_order` | `fn(archive: &CogArchive) -> Result<List<Text>, Text>` | Pengurutan topologis dependensi-lebih-dulu; mengembalikan `Result.Err` yang menyebutkan siklus apa pun |
+| Pembantu bendera | `is_stdlib`, `is_compressed`, `has_debug_info`, `has_source_map`, `is_stripped` (`(&ArchiveHeader) -> Bool`) | Pemeriksaan bitmask atas `ArchiveHeader.flags` |
 
-[Pembaca Verum](https://github.com/verum-lang/verum/blob/main/core/cog/archive.vr)
-dan [penulis arsip](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/archive.rs).
+Sumber: [`core/cog/archive.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/archive.vr) dan [`crates/verum_vbc/src/archive.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/archive.rs).
 
-## Penandatanganan Ed25519 {#ed25519-signing}
+## Penandatanganan Ed25519 (`core.cog.sign`) {#ed25519-signing-core-cog-sign}
 
-Modul penandatanganan menerima bita JSON manifes kanonis dan bita arsip
-sumber secara terpisah:
+`core.cog.sign` mengikat manifes dan arsip sumber bersama dengan satu tanda
+tangan Ed25519 atas konkatenasi 64-byte `SHA-256(manifest_canonical_json) ||
+SHA-256(source_archive)`. Pemanggil menyediakan representasi JSON kanonis;
+`sign_cog` tidak mengkanonikalisasi JSON. Stempel waktu `signed_at` adalah
+metadata yang disimpan di dalam amplop dan bukan bagian dari pesan yang
+ditandatangani.
+
+### Tipe {#types}
 
 ```verum
-public fn sign_cog(
-    seed: &Ed25519Seed,
-    manifest_canonical_json: &List<Byte>,
-    source_archive: &List<Byte>,
-) -> Result<CogSignature, CogSignatureError>;
-
-public fn verify_cog(
-    sig: &CogSignature,
-    manifest_canonical_json: &List<Byte>,
-    source_archive: &List<Byte>,
-) -> Result<(), CogSignatureError>;
+@derive(Serialize, Deserialize, Eq)
+public type CogSignature is {
+    public_key:      Text { self.len() == 64 },   // Kunci publik Ed25519 (heksadesimal)
+    signature:       Text { self.len() == 128 },  // Tanda tangan Ed25519 (heksadesimal)
+    manifest_sha256: Text { self.len() == 64 },   // SHA-256 dari JSON manifes kanonis
+    source_sha256:   Text { self.len() == 64 },   // SHA-256 dari arsip sumber
+    signed_at:       Rfc3339Time,
+};
 ```
 
-`CogSignature` membawa `public_key`, `signature`, `manifest_sha256`,
-`source_sha256`, dan `signed_at`. Pesan yang ditandatangani adalah penggabungan
-dua digest SHA-256 mentah, dengan digest manifes terlebih dahulu. Pemanggil memasok
-representasi JSON kanonis; fungsi penandatanganan tidak mengkanonikalisasi JSON.
-Stempel waktu dicatat dalam amplop dan bukan bagian dari pesan yang ditandatangani.
+| Varian `CogSignatureError` | Makna |
+| --- | --- |
+| `InvalidPublicKey(Text)` | Kunci heksadesimal salah panjang atau bukan heksadesimal valid |
+| `InvalidSignature(Text)` | Tanda tangan heksadesimal salah panjang atau bukan heksadesimal valid |
+| `InvalidManifestHash(Text)` | Digest manifes cacat |
+| `InvalidSourceHash(Text)` | Digest sumber cacat |
+| `HashMismatch { expected, computed }` | Digest yang dihitung ulang atau dipasok tidak cocok dengan amplop |
+| `SignatureFailed(Ed25519Error)` | Galat penandatanganan Ed25519 yang mendasari |
+| `VerificationFailed` | Verifikasi kriptografis Ed25519 gagal |
+| `EncodingError(Text)` | Galat pengkodean amplop |
 
-`verify_cog` menghitung ulang kedua digest, membandingkannya dengan amplop, dan memeriksa
-tanda tangan menggunakan kunci publiknya. Pemanggil harus memastikan secara terpisah bahwa
-kunci ini milik penerbit yang berwenang.
-`verify_cog_precomputed_hashes` menerima dua digest `&[Byte; 32]` yang sudah ada dan
-melewati penghitungan hash bita masukan; pemanggil memiliki tanggung jawab atas asal-usul digest tersebut.
-`signing_message` menghitung dan mengembalikan muatan digest gabungan 64-bita
-yang ditandatangani oleh `sign_cog`.
+### Fungsi {#functions}
 
-Tanda tangan pustaka ini tidak diterima oleh
-[protokol publikasi sumber](/id/docs/tooling/cog-packages#source-archive).
+| Fungsi | Tanda tangan | Perilaku |
+| --- | --- | --- |
+| `sign_cog` | `fn(seed: &Ed25519Seed, manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> Result<CogSignature, CogSignatureError>` | Menghitung kedua digest SHA-256, menandatangani konkatenasi 64-byte-nya, dan mencap `now_utc()` |
+| `verify_cog` | `fn(sig: &CogSignature, manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> Result<(), CogSignatureError>` | Menghitung ulang kedua digest secara independen, memeriksa `HashMismatch`, mendekode kunci/tanda tangan heksadesimal, dan menjalankan verifikasi Ed25519 ketat |
+| `verify_cog_precomputed_hashes` | `fn(sig: &CogSignature, manifest_sha256: &[Byte; 32], source_sha256: &[Byte; 32]) -> Result<(), CogSignatureError>` | Memverifikasi amplop terhadap digest 32-byte yang dipasok pemanggil tanpa meng-hash ulang byte masukan |
+| `signing_message` | `fn(manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> List<Byte>` | Mengembalikan muatan digest tergabung tepat 64-byte yang ditandatangani oleh `sign_cog` |
+
+Pemanggil harus memverifikasi secara independen bahwa `sig.public_key` milik
+penerbit yang berwenang. Amplop pustaka ini berbeda dari
+[protokol publikasi sumber](../tooling/cog-packages.md#source-archive).
 
 Sumber: [`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/sign.vr).
 
-## Resolusi dependensi {#dependency-resolution}
+## Resolusi dependensi (`core.cog.resolve`) {#dependency-resolution-core-cog-resolve}
 
-Resolusi bersifat asinkron dan memperoleh informasi paket dari
-`DependencyProvider`:
+`core.cog.resolve` mengimplementasikan pemecah batasan PubGrub asinkron:
+aljabar himpunan rentang-versi kanonis, suku positif/negatif, derivasi
+ketidakcocokan berbasis konflik dengan *backjumping*, dan penjelasan konflik
+terstruktur.
+
+### Tipe inti dan protokol {#core-types-and-protocol}
+
+| Tipe | Bentuk / Varian | Peran |
+| --- | --- | --- |
+| `PackageName` | `(Text)` (`Eq`, `Hash`, `Clone`, `Debug`, `Display`) | Pengidentifikasi paket opak (polos atau `@scope/name`) |
+| `Bound` | `Included(SemVer)`, `Excluded(SemVer)`, `Unbounded` | Titik ujung interval |
+| `Interval` | `{ lo: Bound, hi: Bound }` | Satu interval versi yang berdampingan |
+| `VersionRange` | `{ intervals: List<Interval> }` | Daftar terurut kanonis dari interval yang saling lepas dan tidak bersebelahan |
+| `Term` | `{ package: PackageName, range: VersionRange, positive: Bool }` | Batasan positif (harus berada di `range`) atau negatif (harus di luar `range`) |
+| `Cause` | `Root`, `NoVersions { package, term }`, `DependencyOf { dependent, dependent_version }`, `Derived { left: Heap<Incompatibility>, right: Heap<Incompatibility> }` | Simpul pohon derivasi untuk penjelasan konflik yang dapat dibaca manusia |
+| `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` | Klausa konflik (konjungsi suku yang tidak dapat berlaku bersamaan) |
+| `Assignment` | `Decision { package, version, level }`, `Derivation { term, level, cause: Heap<Incompatibility> }` | Entri dalam tumpukan solusi parsial |
+| `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` | Catatan berjalan atas keputusan pemecah dan derivasi propagasi unit |
+| `Dependency` | `{ package: PackageName, constraint: VersionRange }` | Satu sisi dependensi yang dikembalikan oleh penyedia |
+| `Dependencies` | `Available(List<Dependency>)`, `Unknown`, `Unavailable(Text)` | Respons penyedia untuk `package@version` |
+| `ProviderError` | `NetworkError(Text)`, `NotFound { package }`, `Internal(Text)` | Kegagalan penyedia yang dimunculkan di dalam `ResolveError.Provider` |
+| `DependencyProvider` | Protokol: `async fn list_versions(&self, &PackageName) -> Result<List<SemVer>, ProviderError>`, `async fn get_dependencies(&self, &PackageName, &SemVer) -> Result<Dependencies, ProviderError>`, bawaan `fn priority(&self, &PackageName, &VersionRange) -> Int` (`0`), bawaan `fn choose_version(&self, &PackageName, &List<SemVer>) -> Maybe<SemVer>` (tertinggi yang diizinkan) | Batas antara logika pemecah murni dan indeks/tembolok paket |
+| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` | Peta paket-ke-versi transitif yang terselesaikan (tidak termasuk akar) |
+| `ResolveError` | `NoSolution { explanation: List<Text> }`, `Provider(ProviderError)` (`Display`, `Debug`) | Graf dependensi tak terpenuhi atau kegagalan penyedia |
+
+### Aljabar dan fungsi pemecah {#algebra-and-solver-functions}
+
+| Kelompok | Fungsi |
+| --- | --- |
+| Konstruktor rentang | `range_empty()`, `range_full()`, `range_exact(v)`, `range_higher_than(v)` (`>= v`), `range_strictly_higher(v)` (`> v`), `range_lower_than(v)` (`< v`), `range_at_most(v)` (`<= v`), `range_between(lo, hi)` (`[lo, hi)`), `range_from_constraint(&c, available: List<SemVer>)` |
+| Predikat & op rentang | `range_to_text(&r)`, `range_is_empty(&r)`, `range_is_full(&r)`, `range_contains(&r, &v)`, `range_intersect(&a, &b)`, `range_union(&a, &b)`, `range_complement(&r)`, `range_subtract(&a, &b)` |
+| Suku | `term_positive(pkg, r)`, `term_negative(pkg, r)`, `term_negate(&t)`, `term_satisfies(&a, &b)`, `term_intersect(&a, &b) -> Maybe<Term>`, `term_allowed(&t) -> VersionRange` |
+| Ketidakcocokan | `incompat_root(t)`, `incompat_no_versions(pkg, term)`, `incompat_dependency(dependent, dependent_version, self_term, dep_term)` |
+| Solusi parsial | `partial_solution_empty()`, `partial_solution_decide(&mut sol, pkg, ver)`, `partial_solution_derive(&mut sol, term, cause)`, `partial_solution_backtrack(&mut sol, target_level)`, `partial_solution_term(&sol, &pkg) -> Maybe<Term>`, `partial_solution_satisfies(&sol, &t)`, `partial_solution_has_decision(&sol, &pkg)` |
+| Pemecah tingkat-atas | `public async fn resolve<P: DependencyProvider>(provider: &P, root_package: PackageName, root_version: SemVer) -> Result<Lockfile, ResolveError>` |
+
+`range_from_constraint(&requirement, available)` menerima katalog penyedia
+berdasarkan nilai (daftar tak terurut dan duplikat dinormalisasi) dan
+menghasilkan satu interval tunggal per preseden berbeda yang diterima oleh
+`matches_default`, mempertahankan aturan prarilis per cabang.
 
 ```verum
-public async fn resolve<P: DependencyProvider>(
-    provider: &P,
-    root_package: PackageName,
-    root_version: SemVer,
-) -> Result<Lockfile, ResolveError>;
-
-public type Lockfile is {
-    packages: Map<PackageName, SemVer>,
+mount core.cog.resolve.{
+    DependencyProvider, Dependency, Dependencies, Lockfile,
+    PackageName, ProviderError, ResolveError,
+    range_higher_than, resolve,
 };
+mount core.base.semver.SemVer;
 
-public type ResolveError is
-    | NoSolution { explanation: List<Text> }
-    | Provider(ProviderError);
+type SimpleProvider is {};
+
+implement DependencyProvider for SimpleProvider {
+    async fn list_versions(&self, package: &PackageName) -> Result<List<SemVer>, ProviderError> {
+        if package.0 == "http" {
+            Result.Ok(List.from([SemVer.new(1, 0, 0), SemVer.new(1, 2, 0)]))
+        } else {
+            Result.Ok(List.new())
+        }
+    }
+
+    async fn get_dependencies(
+        &self,
+        package: &PackageName,
+        _version: &SemVer,
+    ) -> Result<Dependencies, ProviderError> {
+        if package.0 == "app" {
+            Result.Ok(Dependencies.Available(List.from([
+                Dependency {
+                    package: PackageName("http"),
+                    constraint: range_higher_than(SemVer.new(1, 0, 0)),
+                },
+            ])))
+        } else {
+            Result.Ok(Dependencies.Available(List.new()))
+        }
+    }
+}
+
+async fn solve_app() -> Result<Lockfile, ResolveError> {
+    let provider = SimpleProvider {};
+    resolve(&provider, PackageName("app"), SemVer.new(0, 1, 0)).await
+}
 ```
 
-Penyedia mengimplementasikan `list_versions` dan `get_dependencies`. Penyedia juga dapat
-mengendalikan prioritas paket dan pilihan versi. Pemecah menggunakan rentang versi,
-propagasi kendala, dan penjelasan konflik untuk memilih versi konkret.
-Pemecah tidak mengambil atau mengautentikasi bita arsip.
-
-`range_from_constraint(&requirement, available)` mengambil katalog penyedia berdasarkan nilai. Fungsi ini mengembalikan satu interval tunggal untuk setiap preseden versi berbeda yang diterima oleh `matches_default`. Katalog dapat tidak terurut dan berisi duplikat. Untuk persyaratan seperti `1.2.*`, katalog yang hanya berisi `1.2.1` dan `1.2.3` menghasilkan kedua titik tersebut. Rilis berikutnya dari `1.2.2` menjadi dapat dipilih ketika pemanggil mengevaluasi persyaratan terhadap katalog yang diperbarui. Admisi prarilis mengikuti setiap alternatif dalam persyaratan terurai.
-
-Rekaman `Dependency`-nya hanya berisi paket dan rentang versi. Aktivasi
-fitur dan kebijakan dependensi-pengembangan harus ditangani sebelum menghasilkan
-sisi tersebut; keduanya tidak direpresentasikan dalam `Lockfile` yang dikembalikan. Nilai pustaka
-ini juga berbeda dari skema berkas-kunci pada diska milik CLI host.
+`Dependency` hanya membawa nama paket dan `VersionRange`: penyatuan fitur dan
+penyaringan dev-dependensi harus diterapkan oleh pemanggil sebelum
+menghasilkan sisi, dan `Lockfile` tidak mengambil atau memverifikasi byte
+arsip.
 
 Sumber: [`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/resolve.vr).
 
 ## Status {#status}
 
-| Berkas | Status |
-|---|---|
-| `mod.vr` | **belum didokumentasikan** — ekspor ulang — belum ada rangkaian kesesuaian |
-| `manifest.vr` | **hanya regresi** — penguraian dan pemformatan manifes — [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
-| `archive.vr` | **belum terverifikasi** — pembacaan arsip — [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) |
-| `sign.vr` | **belum terverifikasi** — tanda tangan + verifikasi Ed25519 — [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
-| `resolve.vr` | **belum terverifikasi** — resolusi berbasis penyedia; kebijakan fitur dan sisi-pengembangan merupakan tanggung jawab pemanggil — [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) |
+| Submodul | Status | Suite kesesuaian |
+| --- | --- | --- |
+| `core.cog` (`mod.vr`) | **undocumented** | Ekspor ulang saja; tidak ada suite mandiri |
+| `core.cog.manifest` | **regression-only** | [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
+| `core.cog.archive` | **unverified** | [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) dan [core-tests/cog/archive_error](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive_error) |
+| `core.cog.sign` | **unverified** | [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
+| `core.cog.resolve` | **unverified** | [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) |
 
-## Batasan integrasi {#integration-boundaries}
+## Batas integrasi {#integration-boundaries}
 
-Gunakan [referensi manifes host](/id/docs/reference/verum-toml) dan
-[perintah paket](/id/docs/tooling/cog-packages) saat bekerja dengan CLI.
-Gunakan tipe dan deklarasi sumber pustaka ini saat mengimplementasikan perkakas Verum.
-Pengurai, pembaca arsip, pemecah, atau pembantu tanda tangan yang lulus pemeriksaannya sendiri
-tidak membuktikan alur kerja publikasi, pemasangan, dan pembangunan yang lengkap.
+Gunakan [referensi manifes host](../reference/verum-toml.md) dan
+[perintah paket](../tooling/cog-packages.md) saat mengoperasikan CLI `verum`.
+Gunakan `core.cog` saat membangun perkakas, registri, atau validator
+native-Verum. Lulusnya pemeriksaan unit pada satu pengurai, pembaca arsip,
+pembantu tanda tangan, atau pemecah tidak menetapkan alur kerja publikasi,
+pemasangan, dan build ujung-ke-ujung.
+
+## Lihat juga {#see-also}
+
+- [Referensi manifes Cog (`verum.toml`)](../reference/verum-toml.md) — skema manifes CLI host.
+- [Paket Cog](../tooling/cog-packages.md) — alur kerja publikasi dan pemasangan CLI.
+- [`core.configuration`](./configuration.md) — `ConfigValue` dan adaptor TOML yang digunakan oleh `core.cog.manifest`.
+- [`core.security`](./security.md) — primitif Ed25519 yang digunakan oleh `core.cog.sign`.
+- [`core.hash`](./hash.md) — hashing SHA-256 yang digunakan oleh `core.cog.archive` dan `core.cog.sign`.

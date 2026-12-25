@@ -1,105 +1,111 @@
 ---
 title: "core.net.proxy — Perangkat bantu reverse-proxy L7"
-description: "Pool koneksi upstream, pemeriksaan kesehatan aktif, penyeimbang beban (round-robin, random, weighted least-conn), pemutus sirkuit bergaya Hystrix, lapisan percobaan ulang dengan anggaran, dan pembatas laju token/leaky/sliding-window. Blok penyusun untuk gerbang API dan bidang data service-mesh."
+description: "Pool koneksi upstream, pemeriksaan kesehatan aktif, penyeimbang beban (round-robin, random, weighted least-conn), pemutus sirkuit bergaya Hystrix, lapisan coba ulang dengan anggaran, dan pembatas laju token/leaky/sliding-window."
 status: partial
+status_detail: "Rangkaian payung, load-balancer, rate-limiter, dan upstream-pool bersifat regression-only di bawah interpreter; rangkaian circuit-breaker, health-check, dan retry memiliki cakupan parsial sambil menunggu jam langsung dan fikstur transpor upstream."
 locale: "id"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "122d11e494cfe518"
+canonicalSha256: "2c100717561bc111"
 slug: "/id/docs/stdlib/proxy"
 ---
 
-# `core.net.proxy` — perangkat bantu reverse-proxy {#core-net-proxy-reverse-proxy-toolkit}
+# `core.net.proxy` — Perangkat Bantu Reverse-Proxy L7 {#core-net-proxy-l7-reverse-proxy-toolkit}
 
-`core.net.proxy` adalah separuh *middleware-komposabel* dari tumpukan
-reverse-proxy Verum. Di mana `core.net.weft` menyediakan kerangka kerja
-sisi-server yang lengkap (perutean, alur pipa middleware, tipe
-permintaan/respons, manajemen arena), `core.net.proxy` menyediakan
-primitif ketahanan individual yang muncul di setiap proxy produksi:
-pool upstream, pemeriksaan kesehatan, penyeimbang beban, pemutus
-sirkuit, lapisan percobaan ulang, pembatas laju.
+`core.net.proxy` adalah separuh *ketahanan terkomposisi* dari tumpukan
+reverse-proxy Verum (**Cincin 5 — domain** dalam `core/rings.toml`). Di mana
+[`core.net.weft`](/id/docs/stdlib/net/weft/overview) menyediakan kerangka kerja
+server HTTP (perutean, alur pipa middleware, tipe permintaan/respons, manajemen
+koneksi), `core.net.proxy` menyediakan blok penyusun ketahanan yang dibutuhkan
+oleh gerbang API dan bidang data service-mesh: pool upstream, pemeriksaan
+kesehatan aktif, penyeimbang beban, pemutus sirkuit, lapisan coba ulang dengan
+anggaran, dan pembatas laju mandiri.
 
-Setiap modul dapat digunakan secara mandiri — pemutus sirkuit dapat
-membungkus driver basis data, pembatas laju dapat menggunakan kunci
-pengguna terautentikasi — tetapi semuanya dapat dikomposisikan dengan
-bersih di dalam alur pipa middleware Weft melalui protokol `Layer` /
-`Handler` bersama.
-
-## Rasional desain {#design-rationale}
-
-Pembagian menjadi enam blok penyusun (pembatasan laju, percobaan ulang,
-batas waktu, pool upstream, pemeriksaan kesehatan, pemutus sirkuit) adalah
-bentuk konvergen yang akhirnya dicapai oleh setiap proxy L7 produksi —
-Envoy, HAProxy, dan Pingora semuanya mengekspos himpunan yang sama dengan
-nama berbeda. Berbagi kosakata tersebut (keadaan, ambang batas, anggaran)
-membuat komponen proxy Verum kompatibel secara langsung di tingkat
-operasional: operator yang membaca runbook Envoy dapat mengoperasikan
-tumpukan Verum tanpa mempelajari ulang konsep-konsepnya.
+Setiap primitif dapat digunakan sendiri — misalnya, membungkus klien backend
+dengan `CircuitBreakerLayer` atau menegakkan kuota per pemanggil dengan
+`TokenBucket` — dan tipe lapisannya tersusun langsung di dalam tumpukan
+middleware Weft melalui `core.net.weft.service.{Layer, ServiceBuilder}`.
 
 ## Tata letak modul {#module-layout}
 
-| Submodul | Tujuan |
-|-----------|---------|
-| `core.net.proxy.upstream_pool` | `Upstream`, `UpstreamPool`, `ConnectionLease` — penggunaan kembali TCP per origin |
-| `core.net.proxy.health_check` | `ProxyHealthStatus`, `HealthProbe`, `ActiveHealthChecker` — hasil probe dan transisi kesehatan |
-| `core.net.proxy.loadbalancer` | `LoadBalancer` (RoundRobin / Random / WeightedLeastConn), `UpstreamEntry` |
-| `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer` — FSM tiga-keadaan bergaya Hystrix |
-| `core.net.proxy.retry` | `RetryLayer`, `RetryBudget` — backoff eksponensial dengan anggaran global |
-| `core.net.proxy.rate_limit` | Protokol `RateLimiter` + `TokenBucket` / `LeakyBucket` / `SlidingWindow` |
+| Submodul | Jalur mount | Tipe kunci & peran |
+| --- | --- | --- |
+| Pool upstream | `core.net.proxy.upstream_pool` | `Upstream`, `UpstreamPool`, `ConnectionLease` — penggunaan ulang TCP menganggur per asal (origin) |
+| Pemeriksaan kesehatan | `core.net.proxy.health_check` | `ProxyHealthStatus`, `HealthCheck`, `HealthProbe`, `ActiveHealthChecker`, `HealthCheckError` |
+| Penyeimbang beban | `core.net.proxy.loadbalancer` | `LoadBalancer` (`RoundRobin`, `Random`, `WeightedLeastConn`), `UpstreamEntry`, `LbPool` |
+| Pemutus sirkuit | `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer`, `CircuitBreakerHandler` — pemutus kegagalan tiga-status |
+| Coba ulang | `core.net.proxy.retry` | `RetryLayer`, `RetryHandler`, `RetryBudget`, `NonIdempotentPolicy` |
+| Pembatasan laju | `core.net.proxy.rate_limit` | `RateLimiter`, `RateDecision`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter` |
 
-## `Upstream` + pool {#upstream-pool}
+## Pool koneksi upstream (`upstream_pool`) {#upstream-connection-pool-upstreampool}
 
-`Upstream` mengidentifikasi origin berdasarkan skema, host, dan port. Label
-dan bobotnya dapat bervariasi tanpa mengubah kunci pool koneksinya.
-`UpstreamPool.acquire` membuka aliran TCP, atau mengambil aliran menganggur
-yang baru untuk origin tersebut. `ConnectionLease` yang dikembalikan memiliki
-aliran tersebut secara eksklusif hingga dilepaskan.
+`Upstream` mengidentifikasi suatu asal (origin) melalui `(scheme, host, port)`
+beserta `name` yang dapat dibaca manusia dan `weight` penjadwalan opsional
+(bawaan `1`). `PartialEq` membandingkan `(scheme, host, port)` sehingga mengubah
+`name` atau `weight` tidak mengubah kunci pool.
+
+`UpstreamPool.acquire(&upstream)` mengambil aliran TCP menganggur baru untuk asal
+tersebut atau membuka `TcpStream` baru secara asinkron dengan mutex pool
+dilepaskan. `ConnectionLease` afin yang dikembalikan memiliki aliran tersebut
+secara eksklusif hingga dilepaskan atau ditutup secara eksplisit.
 
 ```verum
-mount core.net.http.HttpPoolConfig;
+mount core.net.http.{HttpPoolConfig};
 mount core.net.proxy.upstream_pool.{Upstream, UpstreamPool};
 
-let origin = Upstream.new("http", "127.0.0.1", 8080);
-let pool = UpstreamPool.new(HttpPoolConfig.new().with_max_idle(20).with_max_per_host(4));
+async fn checkout_upstream() -> Result<(), Text> {
+    let origin = Upstream.new("http", "127.0.0.1", 8080)
+        .with_name("backend-a")
+        .with_weight(2);
+
+    let cfg = HttpPoolConfig.new()
+        .with_max_idle(20)
+        .with_max_per_host(4);
+    let pool = UpstreamPool.new(cfg);
+
+    let mut lease = pool.acquire(&origin).await?;
+    let _stream = lease.stream_mut();
+
+    // Melepaskan `lease` mengembalikan aliran ke pool.
+    // Setelah galat protokol, buang alih-alih mengembalikan:
+    lease.close();
+    Result.Ok(())
+}
 ```
 
-### Melepaskan aliran {#releasing-a-stream}
+### Semantik retensi pool {#pool-retention-semantics}
 
-Melepaskan sewa (drop lease) membuat alirannya tersedia untuk digunakan
-kembali. Setelah terjadi galat aplikasi atau protokol, panggil
-`lease.close()` untuk membuang aliran tersebut. `lease.stream_mut()`
-meminjam aliran TCP selama sewa masih aktif. Terapkan TLS secara terpisah
-ketika suatu origin memerlukan koneksi terenkripsi.
+- `UpstreamPool.default()` menyimpan hingga 100 aliran menganggur secara total, 10 per asal, dan mengedaluwarsakan aliran menganggur setelah 90 detik (dengan masa hidup maksimum tak terbatas bila `max_lifetime_ms <= 0`).
+- Kapasitas nol (`max_idle <= 0`, `max_per_host <= 0`, atau `idle_timeout_ms <= 0`) menonaktifkan retensi.
+- Ketika suatu asal mencapai batas per-host-nya, pengembalian koneksi akan menggusur aliran menganggur tertua untuk asal tersebut. Ketika batas global penuh untuk suatu asal yang berada di bawah batas per-host-nya, aliran masuk ditutup saat dilepaskan.
+- `acquire` membuang entri yang usia menganggurnya mencapai `idle_timeout_ms` atau usia sejak pembukaannya mencapai `max_lifetime_ms` (keduanya diukur pada `Instant` monotonik).
+- `idle_count(&origin)` melaporkan aliran menganggur yang saat ini tersimpan untuk asal tersebut. Terapkan TLS secara terpisah apabila suatu asal memerlukan transpor terenkripsi.
 
-Pool default menyimpan hingga 100 aliran menganggur di semua origin dan 10
-per origin. Kapasitas nol menonaktifkan retensi. Ketika suatu origin penuh,
-pool mengganti aliran menganggurnya yang paling lama. Ketika batas total
-penuh, pelepasan ke origin di bawah batasnya akan menutup aliran masuk.
-`idle_count(&origin)` melaporkan entri yang tersimpan. Pengambilan (checkout)
-membuang entri yang usia menganggurnya telah mencapai `idle_timeout_ms`
-atau yang usianya sejak dibuka telah mencapai masa hidup maksimum yang
-dikonfigurasi. Kedua usia tersebut menggunakan waktu monotonik. Batas waktu
-menganggur default adalah 90 detik dan masa hidup maksimum nol
-mengizinkan usia tidak terbatas.
-
-## Pemeriksaan kesehatan {#health-checks}
+## Pemeriksaan kesehatan (`health_check`) {#health-checks-healthcheck}
 
 `ActiveHealthChecker` memasangkan `Upstream` dan `ProxyHealthStatus` bersama
-dengan kebijakan `HealthCheck`. Sebuah transport mengimplementasikan
-`HealthProbe.probe(&self, upstream, path, timeout_ms)` asinkron dan
-mengembalikan `Result<Bool, HealthCheckError>`. Probe yang berhasil
-mengembalikan `Ok(true)`, respons yang gagal mengembalikan `Ok(false)`,
-dan kegagalan transport mengembalikan `Err`.
+(dikloning melalui `status.clone_handle()` agar penyeimbang beban mengamati
+atomik yang sama) dengan kebijakan `HealthCheck` (`Disabled`, `Active { ... }`,
+atau `Passive { ... }`).
 
-`tick` menghitung satu upaya dan mencatat respons. Metode ini mengembalikan
-galat transport ke pemanggil. Perulangan `run` berkala mencatat setiap galat
-tersebut sebagai satu probe gagal dan berlanjut setelah interval yang
-dikonfigurasi. `HealthCheck.active(period_ms, path)` menggunakan batas
-waktu 1.000 ms, menandai upstream tidak sehat setelah tiga kegagalan
-berturut-turut, dan memulihkannya setelah dua keberhasilan berturut-turut.
-`stop()` meminta penghentian perulangan. Kebijakan yang dinonaktifkan dan
-pasif segera kembali dari `run`.
+Pemanggil menyediakan transpor yang mengimplementasikan `HealthProbe`:
 
-## Penyeimbang beban {#load-balancers}
+```verum
+public type HealthProbe is protocol {
+    async fn probe(
+        &self,
+        upstream: &Upstream,
+        path: &Text,
+        timeout_ms: Int,
+    ) -> Result<Bool, HealthCheckError>;
+};
+```
+
+- Kembalikan `Result.Ok(true)` untuk respons 2xx yang sehat, `Result.Ok(false)` untuk status HTTP yang tidak sehat, dan `Result.Err(HealthCheckError)` (`Connect(Text)`, `Timeout`, `InvalidResponse`) untuk kegagalan tingkat transpor.
+- `ActiveHealthChecker.tick(&probe)` menaikkan `probes_attempted()`, menjalankan satu probe, mencatat hasilnya melalui `record_outcome`, dan mengembalikan galat transpor ke pemanggil.
+- `ActiveHealthChecker.run(&probe)` berulang setiap `period_ms`, memperlakukan galat transpor sebagai probe yang gagal agar gangguan jaringan sementara tidak menghentikan perulangan. `stop()` meminta penghentian anggun. Kebijakan `Disabled` dan `Passive` langsung kembali dari `run`.
+- `HealthCheck.active(period_ms, path)` menggunakan batas waktu `1000` ms, menandai upstream tidak sehat setelah `3` kegagalan beruntun, dan memulihkannya setelah `2` keberhasilan beruntun.
+
+## Penyeimbangan beban (`loadbalancer`) {#load-balancing-loadbalancer}
 
 ```verum
 public type LoadBalancer is
@@ -114,199 +120,211 @@ public type UpstreamEntry is {
 };
 ```
 
-| Kebijakan | Kapan digunakan |
-|-----------|-----------------|
-| `RoundRobin` | Beban seragam, upstream homogen — pilihan paling sederhana |
-| `Random` | Beban miring (skewed); menghindari biaya koordinasi dan thundering-herd pada penghitung "next" |
-| `WeightedLeastConn` | Kapasitas campuran; memilih `argmin(in_flight / weight)` — default Envoy / HAProxy |
+| Kebijakan | Aturan pemilihan | Kapan digunakan |
+| --- | --- | --- |
+| `RoundRobin` | Kursor atomik modulo ukuran pool, memindai entri sehat pertama | Beban seragam di antara upstream homogen |
+| `Random` | Offset deterministik dari `req_salt` pasokan pemanggil, memindai entri sehat | Beban miring tanpa perebutan kursor bersama |
+| `WeightedLeastConn` | Meminimalkan `(in_flight * 1000) / max(weight, 1)` di antara entri sehat | Armada berkapasitas campuran atau latensi permintaan bervariasi |
 
-`LbPool.pick(request_salt)` mengembalikan indeks entri yang dipilih sebagai
-`Maybe<Int>`. Pool yang kosong atau pool tanpa entri yang sehat
-mengembalikan `Maybe.None`. `entry(index)` meminjam entri yang bersesuaian
-dan mengembalikan `Maybe.None` untuk indeks negatif atau di luar rentang.
-Panggil `mark_acquire()` saat menetapkan permintaan dan `mark_release()` saat
-selesai. Koneksi paling sedikit berbobot (weighted least connections)
-memperlakukan bobot di bawah satu sebagai satu. Di interpreter, menandai
-suatu entri memperbarui pilihan berikutnya. Membangun pool ini untuk macOS
-asli (native) dapat gagal saat melakukan spesialisasi penghitung atomik
-bersama di konstruktornya.
+`LbPool.pick(req_salt)` mengembalikan `Maybe<Int>` yang mengindeks `entries`,
+atau `Maybe.None` ketika pool kosong atau tidak memiliki entri sehat.
+`LbPool.entry(index)` meminjam `&UpstreamEntry` (mengembalikan `Maybe.None`
+untuk indeks di luar jangkauan). Panggil `entry.mark_acquire()` saat mengirim
+permintaan dan `entry.mark_release()` saat permintaan selesai.
 
-## Pemutus sirkuit (tiga-keadaan berbentuk RFC) {#circuit-breaker-rfc-shaped-three-state}
+:::note{title="Catatan spesialisasi native"}
+Di bawah interpreter, penandaan entri memperbarui pemilihan berbobot berikutnya
+sesuai harapan. Spesialisasi AOT macOS native dari penghitung atomik bersama
+di dalam `LbPool.new` saat ini menunjukkan keterbatasan codegen.
+:::
+
+## Pemutus sirkuit (`circuit_breaker`) {#circuit-breaker-circuitbreaker}
 
 ```mermaid
 stateDiagram-v2
     [*] --> Closed
-    Closed --> Open: consecutive_failures ≥ failure_threshold
-    Open --> HalfOpen: now - opened_at ≥ reset_timeout
-    HalfOpen --> Closed: consecutive_successes ≥ success_threshold
-    HalfOpen --> Open: any failure
+    Closed --> Open: consecutive_failures >= failure_threshold
+    Open --> HalfOpen: now - opened_at >= reset_timeout_ms
+    HalfOpen --> Closed: probe succeeds
+    HalfOpen --> Open: failure count reaches threshold
 ```
 
 ```verum
 mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer};
 
 let breaker = CircuitBreakerLayer.new(
-    /* failure_threshold   */ 5,
-    /* reset_timeout_ms    */ 10_000,
-    /* success_threshold   */ 3,
+    5,       // failure_threshold
+    10_000,  // reset_timeout_ms
+    3,       // success_threshold
 );
 ```
 
 ### Klasifikasi kegagalan {#failure-classification}
 
-Pemutus menghitung pemanggilan sebagai *kegagalan* jika dan hanya jika **salah satu**:
+`CircuitBreakerHandler` memperlakukan pemanggilan sebagai kegagalan jika dan hanya jika:
 
-- Penangan dalam mengembalikan `Err(_)` DAN `ErrorCategory` galat tersebut
-  adalah `Transient` atau `Upstream` (menurut matriks kelayakan percobaan
-  ulang spesifikasi kerangka kerja jaringan §5.6).
-- Status respons adalah `502 / 503 / 504`.
+- Handler internal mengembalikan `Result.Err(e)` di mana `e.category().is_retryable()` bernilai `true` (`Transient` atau `Upstream`), atau
+- Status responsnya adalah `502`, `503`, atau `504`.
 
-Respons 4xx **bukan** kegagalan — permintaan klien yang cacat tidak boleh
-memicu pemutus sirkuit untuk setiap klien lainnya. Ini adalah wawasan
-spesifikasi kunci yang menghindari kelas bug "percobaan ulang membabi buta
-pada 400 Bad Request".
+Respons klien `4xx` **tidak** dihitung sebagai kegagalan pemutus sirkuit,
+sehingga mencegah permintaan klien yang salah bentuk memicu pemutus bagi
+pemanggil lain. Saat terbuka, permintaan gagal cepat dengan
+`WeftError.Overloaded` tanpa menyentuh handler internal.
 
-## Lapisan percobaan ulang dengan anggaran {#retry-layer-with-budgets}
+## Lapisan coba ulang dengan anggaran (`retry`) {#retry-layer-with-budgets-retry}
 
 ```verum
 mount core.net.proxy.retry.{RetryLayer, RetryBudget};
-mount core.time.duration.{Duration};
 
-let budget = RetryBudget.new(/* batas atas percobaan ulang/dtk */ 100);
-// `new` HANYA menerima batas percobaan; backoff dan anggaran adalah langkah
-// builder, bukan argumen konstruktor.
+let budget = RetryBudget.new(100);  // batas atas coba ulang per jendela isi ulang
+// RetryLayer.new hanya menerima max_attempts; backoff dan budget adalah langkah pembangun.
 let retry = RetryLayer.new(3)
-    .with_backoff(25, 1000)
-    .with_budget(budget.clone());
+    .with_backoff(25, 1_000)
+    .with_budget(budget);
 ```
 
-Backoff eksponensial: percobaan ulang ke-*i* menunggu `2^i × backoff_base_ms`,
-dibatasi pada `backoff_max_ms`. `RetryBudget` opsional adalah ember token
-bersama yang mencegah *badai percobaan ulang* — ketika setiap upstream
-terdegradasi, mencoba ulang hanya memperparah pemadaman. Konfigurasi
-umumnya adalah 10% dari RPS aktif sebagai ruang gerak; anggaran melakukan
-`refill` secara berkala melalui tugas pewaktu.
+- **Backoff eksponensial**: percobaan ke-*i* (dimulai pada `1` untuk coba ulang pertama) menunggu `2^i * backoff_base_ms`, dibatasi pada `backoff_max_ms` (bawaan: dasar `50` ms, maks `5_000` ms).
+- **Anggaran coba ulang**: `RetryBudget` menggunakan penghitung atomik bersama (`try_consume` / `refill`) sehingga pemadaman seluruh armada tidak dapat memicu badai coba ulang. Jadwalkan tugas pengatur waktu berkala untuk memanggil `budget.refill()`. Jika anggaran habis sebelum jeda tidur coba ulang, lapisan segera mengembalikan galat upstream terakhir (`WeftError.UpstreamIo("upstream 503")` untuk HTTP 503, atau `WeftError.Overloaded` jika tidak ada yang tercatat).
+- **Idempotensi**: secara bawaan (`NonIdempotentPolicy.Disabled`), hanya metode HTTP idempoten (`Method.is_idempotent()`) yang dicoba ulang; metode non-idempoten seperti `POST` diteruskan sekali. Aktifkan coba ulang berkunci-idempotensi dengan `.with_idempotency_key_retry()` (memeriksa `idempotency-key`) atau `.with_idempotency_header(name)`.
 
-### Kelayakan percobaan ulang {#retryability}
-
-Secara default lapisan ini meneruskan permintaan non-idempoten seperti POST
-satu kali dan mengembalikan respons upstream-nya, termasuk status dan badan.
-Untuk permintaan idempoten seperti GET, HTTP 502, 503, dan 504 serta galat
-dalam kategori `Transient` atau `Upstream` memenuhi syarat untuk upaya lain.
-Lapisan memeriksa anggaran bersama sebelum menunggu backoff. Jika anggaran
-kosong, lapisan mengembalikan galat upstream terakhir. Untuk HTTP 503 galat
-tersebut adalah `WeftError.UpstreamIo("upstream 503")`. Percobaan ulang yang
-berhasil mengembalikan respons upstream yang baru.
-
-## Pembatasan laju {#rate-limiting}
+## Pembatasan laju (`rate_limit`) {#rate-limiting-ratelimit}
 
 ```verum
 public type RateDecision is
       Admit
-    | NotNow(Duration);  // retry-after untuk respons 429
+    | NotNow(Duration);
 
 public type RateLimiter is protocol {
     fn try_admit(&mut self, cost: UInt64, now: Instant) -> RateDecision;
 };
 ```
 
-Tiga algoritma klasik, semuanya mengimplementasikan `RateLimiter`:
+`core.net.proxy.rate_limit` menyediakan tiga algoritma pembatasan laju pemilik
+tunggal (`&mut self`) menggunakan aritmetika mikrodetik bilangan bulat:
 
-| Pembatas | Semantik | Kasus penggunaan |
-|----------|----------|------------------|
-| `TokenBucket` | Kapasitas *C*, laju pengisian ulang *R* — mengizinkan lonjakan hingga *C*, laju jangka panjang *R* | Batas adil dengan lonjakan yang ditoleransi (kunci API) |
-| `LeakyBucket` | Pengurasan laju-tetap melalui antrean berkapasitas *C* — menghaluskan keluaran menjadi tepat *R* req/dtk | Pembentukan egress, pencocokan laju keluar |
-| `SlidingWindow` | *N* peristiwa dalam *W* detik terakhir dengan perputaran yang dihaluskan | Kuota "*N* per menit" yang ketat, tanpa lonjakan |
-
-Parameter `cost` memungkinkan pemanggil membebankan operasi yang tidak
-seragam: misalnya `try_admit(cost = 10)` untuk titik akhir berat
-memungkinkan satu permintaan mengonsumsi sepuluh token dari ember yang sama.
-
-### Pembatas berkunci {#keyed-limiters}
+| Pembatas | Konstruktor | Semantik | Kasus penggunaan |
+| --- | --- | --- | --- |
+| `TokenBucket` | `TokenBucket.new(capacity, rate_per_s)` | Mengisi ulang pada `rate_per_s` hingga `capacity`; lonjakan hingga `capacity` | Batas adil dengan lonjakan terbatas (kunci API) |
+| `LeakyBucket` | `LeakyBucket.new(capacity, rate_per_s)` | Menguras volume antrean pada laju tetap `rate_per_s` | Pembentukan egress dan perataan lalu lintas keluar |
+| `SlidingWindow` | `SlidingWindow.new(limit, window_ms)` | Estimasi bergulir berbobot dua-ember dalam ruang dan waktu O(1) | Kuota ketat per jendela tanpa lonjakan |
 
 ```verum
-public type KeyedRateLimiter<K> is { /* Map<K, Heap<RateLimiter>> */ };
+mount core.net.proxy.rate_limit.{
+    RateLimiter, RateDecision, TokenBucket, CHEAP_COST, HEAVY_COST,
+};
+mount core.time.instant.{Instant};
+
+fn check_quota(bucket: &mut TokenBucket) -> Bool {
+    let now = Instant.now();
+    match bucket.try_admit(HEAVY_COST, now) {
+        RateDecision.Admit => true,
+        RateDecision.NotNow(_retry_after) => false,
+    }
+}
 ```
 
-Sebarkan satu pembatas per kunci — per-IP, per-pengguna-terautentikasi,
-per-token-API. Ruang kunci dibatasi oleh kapasitas di dalam peta ditambah
-kebijakan pengusiran LRU sehingga pemanggil berbahaya tidak dapat menghabiskan
-memori dengan kunci-kunci baru.
+:::note{title="Kepemilikan dan konkurensi"}
+`TokenBucket`, `LeakyBucket`, dan `SlidingWindow` adalah tipe pemilik tunggal
+`&mut self` tanpa atomik atau kunci internal. Saat berbagi satu pembatas di
+seluruh tugas konkuren, bungkuslah di dalam `Shared<Mutex<TokenBucket>>`, atau
+gunakan `core.net.weft.backpressure.RateLimitLayer` untuk lapisan middleware
+ember-token atomik bebas kunci.
+:::
+
+### Pembatas berkunci (`KeyedRateLimiter`) {#keyed-limiters-keyedratelimiter}
+
+```verum
+public type LimiterFactory<L> is protocol {
+    fn build(&self) -> L;
+};
+
+public type KeyedRateLimiter<K: Hash + Eq, L> is {
+    limiters: Map<K, L>,
+    factory:  Heap<dyn LimiterFactory<L>>,
+};
+```
+
+`KeyedRateLimiter<K, L>` saat ini merupakan perancah `Map<K, L>` tak terbatas
+yang memaparkan `new(factory)`, `len(&self) -> Int`, dan `keys(&self) -> Int`.
+Tipe ini **belum** mengimplementasikan penggusuran LRU/kapasitas atau metode
+pengiriman `try_admit`. Jangan memaparkan peta per-IP atau per-token tak terbatas
+ke ruang kunci yang tidak tepercaya tanpa membungkusnya dalam lapisan pembatasan
+kunci atau penggusuran yang eksplisit.
 
 ## Komposisi dalam alur pipa Weft {#composition-in-a-weft-pipeline}
 
-```verum
-mount core.net.weft.service.{Layer, ServiceBuilder};
-mount core.net.weft.backpressure.{RateLimitLayer};
-mount core.net.proxy.{circuit_breaker.CircuitBreakerLayer,
-                      retry.{RetryLayer, RetryBudget},
-                      upstream_pool.UpstreamPool};
+`ServiceBuilder.layer` menerima setiap lapisan **berdasarkan referensi** (`&L`)
+dan membungkus handler dari dalam ke luar:
 
-fn build_proxy(pool: UpstreamPool) -> Service {
-    // `Service` adalah PROTOKOL (`core/net/weft/service.vr`) dan tidak
-    // memiliki `builder`; tipe yang menyusun lapisan adalah `ServiceBuilder`,
-    // dan ia membungkus layanan TERDALAM — di sini penangan yang MEMILIKI
-    // pool — lalu memanggil `build()`.
-    ServiceBuilder.new(proxy_handler(pool))
-        .layer(RateLimitLayer.new(1000, 1000))      // rate_per_sec, burst
-        .layer(CircuitBreakerLayer.new(5, 10_000, 3))
-        .layer(RetryLayer.new(3)
-                   .with_backoff(25, 1000)
-                   .with_budget(RetryBudget.new(100)))
+```verum
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.handler.{Handler};
+mount core.net.weft.backpressure.{RateLimitLayer, RateLimitHandler};
+mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer, CircuitBreakerHandler};
+mount core.net.proxy.retry.{RetryLayer, RetryHandler, RetryBudget};
+mount core.net.proxy.upstream_pool.{UpstreamPool};
+
+fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
+    inner: H,
+) -> RetryHandler<CircuitBreakerHandler<RateLimitHandler<H>>> {
+    let rate_limit = RateLimitLayer.new(1_000, 1_000);
+    let breaker = CircuitBreakerLayer.new(5, 10_000, 3);
+    let retry = RetryLayer.new(3)
+        .with_backoff(25, 1_000)
+        .with_budget(RetryBudget.new(100));
+
+    ServiceBuilder.new(inner)
+        .layer(&rate_limit)
+        .layer(&breaker)
+        .layer(&retry)
         .build()
 }
 ```
 
-Setiap `Layer` mengimplementasikan protokol yang sama (membungkus `Handler`,
-menghasilkan `Handler` baru), sehingga urutan penumpukan di atas dibaca
-dari *dalam ke luar*: batasi laju terlebih dahulu, lalu putus sirkuit, lalu
-coba ulang, lalu akhirnya penangan yang mengenai pool upstream.
+Batas arsitektural utama saat menyusun lapisan:
 
-API lapisan menggunakan deklarasi berikut:
+- **Lapisan pembatas laju vs protokol**: `core.net.weft.backpressure.RateLimitLayer` (`RateLimitLayer.new(rate_per_sec, burst)`) adalah `Layer` Weft atomik. `core.net.proxy.rate_limit.RateLimiter` adalah protokol `&mut self` mandiri yang diimplementasikan oleh `TokenBucket`, `LeakyBucket`, dan `SlidingWindow`.
+- **`ServiceBuilder.layer` meminjam `&L`**: ikat setiap lapisan sebelum meneruskan `&layer` ke `.layer(&layer)`.
+- **`UpstreamPool` bukanlah lapisan**: simpan `UpstreamPool` di dalam implementasi `Handler` terdalam Anda; lapisan middleware membungkus handler alih-alih membungkus pool.
 
-* lapisan pembatas laju adalah **`RateLimitLayer`**
-  (`core/net/weft/backpressure.vr`), dibangun dengan
-  `new(rate_per_sec, burst)`. `RateLimiter` adalah PROTOKOL yang
-  diimplementasikan oleh `TokenBucket` dan kawan-kawannya, dan tidak
-  memiliki konstruktor `token_bucket`;
-* `RetryLayer.new` menerima **satu** argumen, `max_attempts`. Backoff dan
-  anggaran adalah metode builder — `.with_backoff(base_ms, max_ms)` dan
-  `.with_budget(..)` — bukan parameter posisional, dan pembungkusnya adalah
-  `Maybe.Some`, bukan `Some` telanjang;
-* **`UpstreamPool` bukanlah sebuah lapisan.** Ia tidak memiliki `as_layer`,
-  dan memasukkannya ke dalam tumpukan salah menggambarkan arsitekturnya:
-  pool adalah sumber daya yang dipegang oleh penangan terdalam, bukan
-  pembungkus di sekitarnya. Sebuah lapisan membungkus `Handler`; pool adalah
-  tempat penangan yang dibungkus akhirnya mengirimkan byte.
+## Profil konkurensi & biaya {#concurrency-cost-profile}
 
-## Catatan kinerja {#performance-notes}
+| Komponen | Model sinkronisasi | Biaya jalur panas |
+| --- | --- | --- |
+| `TokenBucket` / `LeakyBucket` / `SlidingWindow` | Pemilik tunggal `&mut self` (tanpa atomik) | Aritmetika bilangan bulat + `Instant` pasokan pemanggil |
+| `RateLimitLayer` (`weft.backpressure`) | Perulangan CAS atomik bebas kunci (`AcqRel` / `Acquire`) | Isi ulang atomik sub-token + penarikan CAS |
+| `CircuitBreakerLayer` | Atomik bersama (`Acquire` / `Release` / `AcqRel`) | Satu pemuatan status atomik saat `Closed` |
+| `RetryBudget.try_consume` | `AtomicInt` bersama (`AcqRel` fetch-sub, pulihkan saat underflow) | Satu RMW atomik per percobaan coba ulang |
+| `UpstreamPool.acquire` (hit) | `Mutex<IdlePool>` + pop tumpukan | Perolehan/pelepasan kunci + pemeriksaan usia monotonik |
+| `UpstreamPool.acquire` (miss) | Dial berjalan di luar mutex | Dibatasi oleh penyambungan TCP OS |
+| `LbPool.pick` (`WeightedLeastConn`) | `AtomicInt` per entri (`Acquire`) | Pemindaian linear O(upstreams) |
 
-| Operasi | Biaya |
-|---------|-------|
-| `TokenBucket.try_admit` | 1 × fetch-sub atomik + pembacaan jam — ~15 ns |
-| Lewatan `CircuitBreaker` (keadaan Closed) | 1 × pemuatan atomik — ~5 ns |
-| `UpstreamPool.acquire` (hit) | 1 × Mutex + pop FIFO — ~80 ns |
-| `UpstreamPool.acquire` (miss, buka TCP baru) | dibatasi oleh OS — 0,1 ms hingga 100 ms |
-| `LoadBalancer.WeightedLeastConn.pick` | O(upstreams) — 1 pemuatan atomik / entri |
+## Keterbatasan yang diketahui {#deferred}
 
-Semua atomik menggunakan `MemoryOrdering.AcqRel` pada jalur konsumsi dan
-`Release` pada jalur pengisian ulang — cukup untuk mencegah pengurutan ulang
-tanpa membebani jalur panas dengan `SeqCst`.
+| Fitur | Keadaan saat ini |
+| --- | --- |
+| Pengiriman & penggusuran `KeyedRateLimiter` | Hanya perancah peta tak terbatas (`new`, `len`, `keys`); belum ada `try_admit` atau penggusuran LRU |
+| Hashing konsisten / Maglev & power-of-two-choices | Belum diimplementasikan |
+| Multipleksing HTTP/2 per koneksi upstream | Belum diimplementasikan — `UpstreamPool` menyewakan satu aliran TCP pada satu waktu |
+| Peningkatan TLS di dalam `UpstreamPool` | Hanya TCP polos; bungkus aliran yang disewa dengan `core.net.tls.TlsStream` |
+| Serah terima splice zero-copy KTLS / `io_uring` | Belum diimplementasikan |
+| Pemeriksaan kesehatan pasif berbasis pengamat | Konfigurasi data tersedia (`HealthCheck.Passive`); pengkabelan pengamat lalu lintas langsung belum lengkap |
 
-## Keterbatasan {#deferred}
+## Status {#status}
 
-| Fitur | Status |
-|-------|--------|
-| Maglev / hashing konsisten | Belum diimplementasikan |
-| Power-of-two-choices | Belum diimplementasikan |
-| Multipleksing HTTP/2 per koneksi upstream | Belum diimplementasikan — satu permintaan per koneksi TCP |
-| Penyerahan KTLS / `io_uring send-zc` | Belum diimplementasikan |
-| Kesehatan pasif berbasis pengamat | Hook internal terpasang; permukaan publik belum stabil |
+| Submodul | Status | Rangkaian kesesuaian |
+| --- | --- | --- |
+| `core.net.proxy` (payung) | **regression-only** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| `core.net.proxy.upstream_pool` | **regression-only** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
+| `core.net.proxy.loadbalancer` | **regression-only** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
+| `core.net.proxy.rate_limit` | **regression-only** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit) |
+| `core.net.proxy.circuit_breaker` | **partial** | [core-tests/net/proxy/circuit_breaker](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/circuit_breaker) |
+| `core.net.proxy.health_check` | **partial** | [core-tests/net/proxy/health_check](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/health_check) |
+| `core.net.proxy.retry` | **partial** | [core-tests/net/proxy/retry](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/retry) |
 
 ## Lihat juga {#see-also}
 
-- [`stdlib/net/weft`](/id/docs/stdlib/net/weft/overview) — kerangka kerja
-  reverse-proxy yang lebih luas tempat primitif ini berada.
-- [`stdlib/net`](/id/docs/stdlib/net) — lapisan dasar TCP, TLS, HTTP.
-- [`stdlib/metrics`](/id/docs/stdlib/metrics) — setiap lapisan di sini
-  mengekspos penghitung / histogram bergaya Prometheus untuk visibilitas.
+- [`core.net.weft`](/id/docs/stdlib/net/weft/overview) — server HTTP bertipe dan kerangka kerja middleware.
+- [`core.net.weft.backpressure`](/id/docs/stdlib/net/weft/backpressure) — `ConcurrencyLimitLayer`, `RateLimitLayer` atomik, `LoadShedLayer`, `CoDelLayer`, dan `WfqLayer`.
+- [`core.net`](/id/docs/stdlib/net) — lapisan dasar TCP, UDP, DNS, TLS 1.3, dan HTTP.
+- [`core.metrics`](/id/docs/stdlib/metrics) — penghitung, pengukur, dan histogram untuk telemetri proxy.

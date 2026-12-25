@@ -2,13 +2,17 @@
 sidebar_position: 5
 title: "cipher — AES + ChaCha20"
 description: "區塊加密（AES）與串流加密（ChaCha20）原語。由 AEAD 建構在內部使用；極少直接使用。"
+status: unverified
+status_detail: "Ring 1.5 (byte-primitive)。純 Verum 實作的 AES-128/256 與 ChaCha20。一致性測試套件在清單中仍為未驗證；單一區塊 AES FIPS 197 測試向量已通過直譯器與 AOT 驗證，ChaCha20 亦於直譯器下通過。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "14aa14cd22510693"
+canonicalSha256: "c416496b6a282dc9"
 slug: "/zh-tw/docs/stdlib/security/cipher"
 ---
 
 # `core.security.cipher` — 對稱式密碼 {#core-security-cipher-symmetric-ciphers}
+
+**Ring 1.5（`byte-primitive`）— 純 Verum 實作的 AES-128/256 區塊加密與 ChaCha20 串流加密**
 
 ## 兩種密碼，皆透過 AEAD 使用 {#two-ciphers-both-used-through-aead}
 
@@ -218,7 +222,7 @@ GF(2^8) 元素以 `Byte`（無符號 8 位元）表示。AES 的化約多項式�
 
 ### 測試向量 — FIPS 197 附錄 C {#test-vectors-fips-197-appendix-c}
 
-單一區塊 AES-128（FIPS 197 附錄 C.1）與 AES-256（附錄 C.3）的加解密往返測試向量已於 `vcs/specs/L1-core/security/aes_block_kat.vr` 中驗證，AES-GCM 的介面檢查則位於 `vcs/specs/L1-core/security/aes_gcm.vr`。
+單一區塊 AES-128（FIPS 197 附錄 C.1）與 AES-256（附錄 C.3）的加解密往返測試向量在直譯器與 AOT 執行下皆符合已發表的 FIPS 197 輸出。
 
 ---
 
@@ -338,13 +342,13 @@ quarter_round(a, b, c, d):
 
 每個區塊中，`counter` 會遞增 1（環繞；像 TLS 與 QUIC 這類呼叫端會強制執行每個 nonce 最多 2^32 × 64 位元組的明文上限，以確保在相同金鑰／nonce 配對下計數器永不回繞）。nonce 在整則訊息中保持不變。
 
-### 側通道 {#side-channels-1}
+### ChaCha20 側通道特性 {#chacha20-side-channel-profile}
 
 ChaCha20 在軟體中原生具備固定時間特性 — 沒有查表操作，沒有對秘密資料進行分支。`core/security/cipher/chacha20.vr` 純粹以 32 位元環繞加法、XOR 與位元旋轉實作各回合，在無需特殊硬體的情況下於純 Verum 中保持固定時間執行。
 
 ### 測試向量 — RFC 8439 §2.3.2 {#test-vectors-rfc-8439-2-3-2}
 
-```
+```text
 key   = 00010203040506070809...1f (32 bytes, ascending)
 nonce = 000000090000004a00000000
 counter = 1
@@ -352,8 +356,6 @@ block =
     10f1e7e4d13b5915500fdd1fa32071c4 c7d1f4c733c068030422aa9ac3d46c4e
     d2826446079faa0914c2d705d98b02a2 b5129cd1de164eb9cbd083e8a2503c4e
 ```
-
-ChaCha20 與 ChaCha20-Poly1305 的介面檢查請參閱 `vcs/specs/L1-core/security/chacha20_poly1305.vr`。
 
 ---
 

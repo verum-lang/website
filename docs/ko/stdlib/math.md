@@ -5,47 +5,71 @@ description: "계층형 수학 스택 — libm, 선형대수, 미적분, 텐서,
 status: partial
 locale: "ko"
 canonicalId: "stdlib/math"
-canonicalSha256: "5ba29e02631bf3b3"
+canonicalSha256: "f671a010e958d8f8"
 slug: "/ko/docs/stdlib/math"
 ---
 
 # `core.math` — 수학 {#core-math-mathematics}
 
-표준 라이브러리(stdlib)에서 가장 큰 모듈로, 10개 계층의 수학 스택과 방대한
-순수 수학 분기를 포함합니다. libm에 의존하지 않으며(libm-free), 모든 함수는
+`core.math`는 Verum의 계층형 수학 라이브러리로, 10개 계층의 과학 계산 스택과
+순수 수학, ∞-토포스(∞-topos), 기초 프레임워크 분기를 함께 제공합니다.
+libm에 의존하지 않으며(libm-free), 모든 스칼라, 초월 함수 및 선형대수 루틴은
 CPU 인트린직 위에서 순수 Verum으로 구현됩니다.
 
-이 문서는 모든 계층과 하위 모듈의 색인입니다. 세부적인 API(계층당 수백 개의
-함수)는 여기에서 요약 형태로 나열하며, 전체 시그니처는 소스 링크를 따라가
-확인할 수 있습니다.
+- **링 계층** (`core/rings.toml`):
+  - **Ring 2 (`data`)**: 핵심 수학 스택(`core.math` 및
+    `core.math.frameworks.msfs.key_symbols`).
+  - **Ring 3 (`runtime`)**: 런타임 및 벡터 브리징 하위 모듈
+    (`core.math.distributed`, `core.math.random_vec`,
+    `core.math.stack_model`).
+  - **Ring 5 (`domain`)**: 외부 프레임워크 공리 카탈로그 및
+    자기 인식(`core.math.frameworks`, `core.math.foundations`).
+- **마운트 경로:** `core.math`는 계층 0–7에서 자주 쓰이는 항목을 다시
+  내보내며, 개별 하위 모듈(`core.math.linalg`, `core.math.calculus`,
+  `core.math.big_uint`, `core.math.coding`, `core.math.hott`,
+  `core.math.frameworks` 등)을 직접 임포트할 수도 있습니다.
+- **`core.math`와 대안 중 선택 기준:** 간편한 텐서/학습 도우미가 필요하면
+  `core.math.simple`을, 명시적 타일링·버퍼·사용자 정의 CPU 커널이 필요하면
+  `core.math.advanced`를, 원시 이식 가능 SIMD 레인이 필요하면 `core.simd`를,
+  스칼라 의사난수 또는 암호학적으로 안전한 난수 생성이 필요하면
+  `core.random`을 사용하세요.
 
 ## 계층 개요 {#layer-overview}
 
+`core/math/`의 평탄한(flat) 하위 모듈들은 단일 `.vr` 파일이며(후행 `/` 없음),
+`frameworks/`, `foundations/`, `rich_s/`, `s_definable/`만 하위 디렉터리입니다.
+
+```text
+계층 9  에이전트, 가드레일 & RAG               agent  guardrails  rag
+계층 8  상태 공간 모델 & 분산 처리             ssm  distributed (Ring 3)
+계층 7  신경망                                 nn
+계층 6  자동 미분                              differentiable  autodiff
+계층 5  GPU / 가속기                           gpu
+계층 4  텐서 시스템                            tensor
+계층 3  수치해석 & 벡터 난수                   calculus  random_vec (Ring 3)  (스칼라 PRNG: core.random.deterministic)
+계층 2  선형대수 (BLAS 스타일)                 linalg
+계층 1  스칼라 수학                            constants  elementary  hyperbolic  special
+계층 0  기초                                   ieee754  ieee754_deterministic  integers  bits  checked  libm  big_uint
 ```
-계층 9  에이전트 및 LLM                        agent/ (토크나이저, KV 캐시, ReAct, RAG)
-계층 8  상태 공간 모델 + 분산 처리              ssm/  distributed/
-계층 7  신경망                                 nn/
-계층 6  자동 미분                              autodiff/
-계층 5  GPU / 가속기                           gpu/
-계층 4  텐서 시스템                            tensor/
-계층 3  수치해석 및 난수                       calculus  random_vec  (core.random도 참조)
-계층 2  선형대수 (BLAS 스타일)                  linalg/
-계층 1  스칼라 수학                            constants/ elementary/ hyperbolic/ special/
-계층 0  기초                                   ieee754/ integers/ bits/ checked/ libm/
-```
 
-**순수 수학**(병렬 분기): `algebra/`, `category/`,
-`topology/`, `analysis/`, `logic/`, `hott/`, `cubical/`,
-`simplicial/`, `infinity_category/`, `infinity_topos/`,
-`kan_extension/`, `fibration/`, `model_category/`, `operad/`,
-`number_theory/`.
+**순수 수학:** `algebra`, `category`, `category_finite`,
+`accessible`, `concrete_accessible`, `topology`, `analysis`,
+`analysis_axioms`, `logic`, `hott`, `hott_theorems`, `cubical`,
+`simplicial`, `infinity_category`, `infinity_topos`, `kan_extension`,
+`fibration`, `model_category`, `operad`, `number_theory`,
+`number_theory_axioms`, `coding`, `graph`.
 
-**∞-토포스 기초**: `quantum_logic/`, `giry/`, `epistemic/`,
-`cohesive/`, `day_convolution`, `sdg/`.
+**∞-토포스 기초:** `quantum_logic`, `giry`, `epistemic`,
+`cohesive`, `day_convolution`, `sdg`.
 
-**기타**: `complex/`, `category_finite/`, `bitvec/`,
-`observational/`, `examples/`, `internal/`, `simple/`, `advanced/`,
-`tactics/`.
+**기초 및 프레임워크 패키지:** 하위 디렉터리 `frameworks/`,
+`foundations/`, `rich_s/`, `s_definable/`, 그리고 최상위 Diakrisis 및
+MSFS 모듈(`strata`, `stack_model`, `meta_cls`, `meta_cls_theorems`,
+`syn_mod`, `syn_mod_axioms`, `absolute_layer`, `dual_absolute_layer`,
+`dual_absolute_layer_theorems`, `diakrisis_primitive`, `open_question`).
+
+**기타:** `complex`, `bitvec`, `observational`, `examples`,
+`internal`, `bytecode`, `mlir`, `simple`, `advanced`, `tactics`.
 
 ---
 
@@ -196,6 +220,47 @@ bitreverse(x)
 오버플로 안전 산술 래퍼입니다(인트린직 위에 얇은 계층을 두되, 불변식을
 문서화하기 위해 정제 타입을 사용합니다).
 
+### `math.big_uint` {#math-biguint}
+
+후행 0 림(limb)이 없는 정규화된 리틀 엔디안 `List<UInt32>` 림으로
+저장되는 임의 정밀도 부호 없는 정수(`BigUint`)입니다(`BigUint.zero()`는
+림이 0개입니다). 고정 64비트 정수로 부족한 공개키 RSA/DH 검증 및 모듈러
+산술을 위해 설계되었습니다.
+
+| 항목 | 시그니처 | 의미 |
+| --- | --- | --- |
+| `BigUint.zero` / `BigUint.one` | `fn() -> BigUint` | 덧셈 및 곱셈 항등원 |
+| `BigUint.from_u64` | `fn(n: UInt64) -> BigUint` | 64비트 부호 없는 정수로부터 생성 |
+| `BigUint.from_bytes_be` | `fn(bytes: &[Byte]) -> BigUint` | 빅 엔디안 와이어 바이트 디코딩(선행 0 바이트 제거) |
+| `BigUint.to_bytes_be` | `fn(&self, target_len: Int) -> Maybe<List<Byte>>` | `target_len`까지 0으로 왼쪽 패딩하여 빅 엔디안 인코딩; 음수이거나 `bit_len()`을 담기에 너무 작으면 `Maybe.None` 반환 |
+| `BigUint.is_zero` | `fn(&self) -> Bool` | `self`에 림이 없을 때만 `true` |
+| `BigUint.bit_len` | `fn(&self) -> Int` | 최상위 설정 비트의 위치(0인 경우 `0`) |
+| `BigUint.cmp` / `BigUint.equals` | `fn(&self, other: &BigUint) -> Int` / `-> Bool` | 3방향 비교(`-1`, `0`, `+1`) 및 값 동등 비교 |
+| `add` | `fn(a: &BigUint, b: &BigUint) -> BigUint` | 정확한 부호 없는 덧셈 |
+| `sub_checked` | `fn(a: &BigUint, b: &BigUint) -> Maybe<BigUint>` | 언더플로(`a < b`) 시 `Maybe.None` 반환 |
+| `mul` | `fn(a: &BigUint, b: &BigUint) -> BigUint` | 교과서적 `O(n · m)` 림 곱셈 |
+| `rem` | `fn(a: &BigUint, m: &BigUint) -> BigUint` | 정규화된 밑 `2^32` 나눗셈(Algorithm D); `m.is_zero()`이면 `BigUint.zero()` 반환 |
+| `shl` | `fn(a: &BigUint, n: Int) -> BigUint` | `n`비트 왼쪽 논리 시프트 |
+| `modexp` | `fn(base: &BigUint, exp: &BigUint, modulus: &BigUint) -> BigUint` | 각 단계에서 `modulus`로 감축하는 오른쪽-왼쪽 이진 제곱-곱셈법 |
+
+```verum
+mount core.math.big_uint.{BigUint, modexp};
+
+fn rsa_public_step() {
+    let base = BigUint.from_u64(42_u64);
+    let exp = BigUint.from_u64(17_u64);
+    let modulus = BigUint.from_u64(3233_u64);
+    let cipher = modexp(&base, &exp, &modulus);
+    assert(cipher.equals(&BigUint.from_u64(2557_u64)));
+}
+```
+
+:::caution{title="상수 시간(constant-time)이 아님"}
+`core.math.big_uint`는 가변 시간 교과서적 곱셈과 분기 의존적 모듈러
+거듭제곱을 수행합니다. 공개키 검증 및 공개 지수에는 적합하지만, 민감한
+지수를 다루는 비밀키 서명이나 복호화에는 적합하지 않습니다.
+:::
+
 ### `math.libm` {#math-libm}
 
 위의 비트 수준 기본 연산들 위에 C 라이브러리 의존성 없이 순수 Verum으로
@@ -274,25 +339,21 @@ input   elementary atan       reference
 
 ### `math.constants` {#math-constants}
 
-*정제 타입 기반 의미적 별칭*
+수학적 정의역을 위한 기본 binary64/binary32 상수 및 정제 타입 별칭입니다:
 
-| | |
-|---|---|
-| `const PI: Float` |  |
-| `const E: Float` |  |
-| `const TAU: Float` |  |
-| `const PHI: Float` |  |
-| `const SQRT2: Float` |  |
-| `const EPSILON: Float` |  |
-| `const INFINITY: Float` |  |
-| `const NAN: Float` |  |
-| `type NonNegative is Float { self >= 0.0 }` |  |
-| `type Positive` |  |
-| `is Float { self > 0.0 }` |  |
-| `type UnitInterval is Float { 0.0 <= self && self <= 1.0 }` |  |
-| `type Probability is UnitInterval` |  |
-| `type Angle` | 라디안(radians) |
-| `is Float` |  |
+| 심볼 | 정의 / 값 | 정의역 또는 역할 |
+| --- | --- | --- |
+| `PI`, `TAU`, `E`, `PHI` | `Float` 상수 | 원주율, 자연상수, 황금비 상수 (및 `SQRT2`, `SQRT3`, `SQRT5`, `FRAC_1_SQRT2`, `FRAC_1_SQRT_PI`, `FRAC_2_SQRT_PI`, `LN2`, `LN10`, `LOG2_E`, `LOG10_E`, `LOG2_10`, `LOG10_2`, `FRAC_PI_2`..`FRAC_PI_8`, `FRAC_1_PI`, `FRAC_2_PI`) |
+| `EPSILON`, `INFINITY`, `NEG_INFINITY`, `NAN`, `MAX_FLOAT`, `MIN_POSITIVE`, `MIN_SUBNORMAL` | `Float` IEEE 754 상수 | Binary64 특수 값 및 한계 (`Float32`용 `EPSILON_F32`, `MAX_F32`, `MIN_POSITIVE_F32` 포함) |
+| `NonNegative` | `type NonNegative is Float{>= 0.0};` | `[0, ∞)` |
+| `Positive` | `type Positive is Float{> 0.0};` | `(0, ∞)` |
+| `UnitInterval` | `type UnitInterval is Float{it >= 0.0 && it <= 1.0};` | `[0, 1]` |
+| `MathProbability` / `Probability` | `type MathProbability is Float{it > 0.0 && it < 1.0};` | 열린 구간 `(0, 1)` (`Probability`는 `MathProbability`의 별칭) |
+| `ClosedProbability` | `type ClosedProbability is Float{it >= 0.0 && it <= 1.0};` | 닫힌 구간 `[0, 1]` |
+| `Angle` | `type Angle is Float{it >= -PI && it < PI};` | 라디안 단위 주각(principal angle) `[-π, π)` |
+| `PositiveAngle` | `type PositiveAngle is Float{it >= 0.0 && it < TAU};` | 라디안 단위 음이 아닌 각 `[0, 2π)` |
+| `Correlation` | `type Correlation is Float{it >= -1.0 && it <= 1.0};` | 상관계수 `[-1, 1]` |
+| `NatInt`, `PosInt`, `Dim` | `Int{>= 0}`, `Int{> 0}`, `USize{> 0}` | 음이 아닌 정수, 양의 정수, 양의 행렬 차원 |
 
 ### `math.elementary` {#math-elementary}
 
@@ -538,42 +599,77 @@ assert(imaginary.get(0) == 2.0 && imaginary.get(1) == -2.0);
 
 ```verum
 // 미분
-forward_diff(f, x, h) -> Float
-backward_diff(f, x, h) -> Float
-central_diff(f, x, h) -> Float
+diff_forward(f, x, h) -> Float               // O(h)
+diff_backward(f, x, h) -> Float              // O(h)
+diff_central(f, x, h) -> Float               // O(h²)
+diff2_central(f, x, h) -> Float              // 2계 도함수, O(h²)
+diff_central_5pt(f, x, h) -> Float           // 5점 스텐실, O(h⁴)
+optimal_h(x) -> Float                        // cbrt(EPSILON) * max(|x|, 1.0)
+derivative(f, x) -> Float                    // optimal_h를 사용하는 중앙 차분
+richardson(f, x, h, order: USize) -> Float   // order 범위 1..=10
+gradient(f, &x, h) -> Vector<Float>
+jacobian(f, &x, h) -> Matrix<Float>
+hessian(f, &x, h) -> Matrix<Float>
 
 // 적분
-trapezoid(f, a, b, n) -> Float
-simpson(f, a, b, n) -> Float
-romberg(f, a, b, tol) -> Float
-gauss_legendre(f, a, b, n) -> Float
+trapezoid(f, a, b, n: USize) -> Float
+simpson(f, a, b, n: USize) -> Float          // 양의 짝수 n 필요
+simpson38(f, a, b, n: USize) -> Float        // 3으로 나누어떨어지는 양의 n 필요
+romberg(f, a, b, max_iter: USize, tol: Float) -> Float
+gauss_legendre(f, a, b, n: USize) -> Float   // 2점, 3점 또는 5점 (기본값 5)
+adaptive_simpson(f, a, b, tol: Float, max_depth: USize) -> Float
 
-// ODE 해법기
-euler(f, t0, y0, h, n) -> List<Float>
-heun(f, t0, y0, h, n) -> List<Float>
-midpoint(f, t0, y0, h, n) -> List<Float>
-rk4(f, t0, y0, h, n) -> List<Float>
-rk45(f, t0, y0, h_init, tol) -> List<(Float, Float)>   // 적응형
+// ODE 해법기 — 연립 미분방정식 dy/dt = f(t, y)
+type ODESystem is fn(Float, &Vector<Float>) -> Vector<Float>;
+type ODESolution is List<(Float, Vector<Float>)>;
+
+euler(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+heun(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+midpoint(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+rk4(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+rk45(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, tol: Float) -> ODESolution
 
 // 근 찾기
-bisection(f, a, b, tol) -> Maybe<Float>
-newton(f, df, x0, tol, max_iter) -> Maybe<Float>
-secant(f, x0, x1, tol, max_iter) -> Maybe<Float>
-brent(f, a, b, tol) -> Maybe<Float>
+type RootResult is
+    | Found(Float)
+    | NoConvergence(Float);                  // 마지막 근삿값을 담음
+
+bisection(f, a, b, tol, max_iter: USize) -> RootResult
+newton_raphson(f, df, x0, tol, max_iter: USize) -> RootResult   // 명시적 도함수 df
+newton(f, x0, tol, max_iter: USize) -> RootResult               // 도함수 불필요 (중앙 차분)
+secant(f, x0, x1, tol, max_iter: USize) -> RootResult
+brent(f, a, b, tol, max_iter: USize) -> RootResult
 
 // 최적화
-gradient_descent(f, grad, x0, lr, max_iter) -> Vector<Float>
-newton_optimize(f, grad, hess, x0, tol) -> Vector<Float>
-bfgs(f, grad, x0, tol, max_iter) -> Vector<Float>
+type OptimResult is {
+    x:          Vector<Float>,
+    f_val:      Float,
+    converged:  Bool,
+    iterations: USize,
+};
+
+gradient_descent(f, grad_f, x0, alpha, tol, max_iter: USize) -> OptimResult
+gradient_descent_bt(f, grad_f, x0, tol, max_iter: USize) -> OptimResult
+newton_optimize(f, grad_f, hess_f, x0, tol, max_iter: USize) -> OptimResult
+bfgs(f, grad_f, x0, tol, max_iter: USize) -> OptimResult
 ```
+
+`newton`과 `newton_raphson`의 차이에 유의하세요: `newton`은 도함수가 필요
+없으며 `optimal_h(x)`를 사용한 중앙 차분으로 `f'(x)`를 근사하는 반면,
+`newton_raphson`은 해석적 도함수 `df`를 받습니다. 모든 근 찾기 함수는
+`RootResult`(`Found(x)` 또는 `NoConvergence(last)`)를 반환하고, 모든 최적화
+함수는 `OptimResult`(최종 점 `x`, 목적 함수 값 `f_val`, 수렴 플래그
+`converged`, 반복 횟수 `iterations` 포함)를 반환합니다.
 
 ### 무작위 샘플링(`core.random.deterministic`) {#mathrandom}
 
-결정론적 의사난수 생성기와 분포는 최상위 `core.random.deterministic`
-모듈에 있습니다(벡터 샘플링 도우미는 `core.math.random_vec`에 있습니다).
+결정론적 의사난수 생성기와 스칼라/리스트 분포는 `core.random.deterministic`
+(Ring 1.5)에 위치합니다. `core.math.linalg.Vector<Float>`를 반환하거나
+빌리는 벡터 값 샘플러는 `core.math.random_vec`(Ring 3, 아래 참조)에 별도로
+위치합니다.
 
 ```verum
-type RandomKey is UInt64;
+type RandomKey is { high: UInt64, low: UInt64 };
 
 // 원시 생성기 — 비트 스트림 그 자체이며 그 외의 기능은 없습니다.
 type XorShift128 is { ... };          type PCG is { ... };
@@ -584,8 +680,8 @@ gen.next_u64() -> UInt64      gen.next_bounded(bound) -> UInt64
 gen.next_f64() -> Float       gen.next_f32() -> Float32
 gen.next_bool() -> Bool
 
-// 샘플링 — `Rng`는 키를 보유하는 레코드이며 분포 메서드를 소유합니다.
-// 위의 원시 생성기에는 이러한 메서드가 없습니다.
+// 샘플링 — `Rng`는 키를 보유하는 레코드이며 상태를 가지는 분포 메서드를
+// 소유합니다. 위의 원시 생성기에는 이러한 메서드가 없습니다.
 type Rng is { key: RandomKey };
 Rng.new(seed: UInt64) -> Rng            Rng.from_key(key) -> Rng
 
@@ -623,23 +719,39 @@ advances=true in_range=true
 shuffle len=8 sum=36
 ```
 
-:::note{title="생성기 및 분포 API"}
+:::note{title="core.random.deterministic의 키 기반 스칼라 및 리스트 샘플러"}
+`Rng`는 `RandomKey` (`{ high: UInt64, low: UInt64 }`)를 감싸는 상태 보유 래퍼이며,
+`XorShift128` 및 `PCG`와 같은 원시 생성기는 별도의 타입입니다.
+`core.random.deterministic`의 상태 비저장(stateless) 키 기반 자유 함수에는
+`uniform_01`, `uniform`, `uniform_int`, `uniform_int_range`,
+`normal_01`, `normal`, `truncated_normal`, `exponential`, `bernoulli`,
+`bernoulli_vec`(`List<Bool>` 반환), `geometric`, `poisson`,
+`gamma_sample`, `beta_sample`, `chi_squared`, `student_t`, `cauchy`,
+`permutation`, `shuffle_vec`, `choice`, `choice_with_replacement`, 및
+`choice_without_replacement`가 있습니다.
 
-`Rng`는 레코드입니다. `XorShift128`과 같은 원시 생성기는 별도의
-타입입니다. `shuffle_vec`, `choice`, `truncated_normal`, `poisson`,
-`gamma`, `beta`, `chi_squared`, `student_t`, `categorical`은
-`core/random/deterministic.vr`에 있는 키를 받는 자유 함수입니다:
-
-```verum
-core.random.deterministic.choice(key, &xs) -> T
-core.random.deterministic.shuffle_vec(key, &mut xs)
-```
-
-이 자유 함수들은 `RandomKey`를 직접 받습니다. 전체 시그니처는
-`core/random/deterministic.vr`을 참조하세요. (위의) `Rng.shuffle`은
-상태를 가지는 메서드 형태입니다.
-
+`Vector<Float>` 샘플러(`categorical`, `categorical_logits`,
+`multinomial` 및 `*_vec` 벡터 생성기 포함)는 `core.random.deterministic`이
+아니라 `core.math.random_vec`에 위치합니다.
 :::
+
+### 벡터 샘플러(`core.math.random_vec`, Ring 3) {#vector-samplers-core-math-randomvec-ring-3}
+
+`core.math.random_vec`는 `core.random.deterministic.RandomKey`(Ring 1.5)와
+`core.math.linalg.Vector<Float>`(Ring 2)를 연결하므로 엄격한 하향 링 의존성을
+유지하기 위해 **Ring 3(`runtime`)**에 배치됩니다. 모든 함수는 전달받은
+`RandomKey`를 `key.split_n(...)`을 통해 독립적인 원소별 하위 키로 분할합니다.
+
+| 함수 | 시그니처 | 의미 |
+| --- | --- | --- |
+| `uniform_vec` | `fn(key: RandomKey, n: USize) -> Vector<Float>` | `[0.0, 1.0)` 범위에서 독립적인 값 `n`개 샘플링 |
+| `uniform_range_vec` | `fn(key: RandomKey, n: USize, low: Float, high: Float) -> Vector<Float>` | `[low, high)` 범위에서 독립적인 값 `n`개 샘플링 |
+| `normal_vec` | `fn(key: RandomKey, n: USize) -> Vector<Float>` | 표준 정규 분포 `N(0, 1)`에서 값 `n`개 샘플링 |
+| `normal_vec_params` | `fn(key: RandomKey, n: USize, mean: Float, std: Float) -> Vector<Float>` | 정규 분포 `N(mean, std²)`에서 값 `n`개 샘플링 |
+| `exponential_vec` | `fn(key: RandomKey, n: USize, rate: Float) -> Vector<Float>` | 비율 `rate`의 지수 분포에서 `n`개 추출 |
+| `categorical` | `fn(key: RandomKey, probs: &Vector<Float>) -> USize` | 정규화된 확률로부터 `0..probs.len()` 범위의 범주 인덱스 하나 샘플링 |
+| `categorical_logits` | `fn(key: RandomKey, logits: &Vector<Float>) -> USize` | 비정규화 로그 확률로부터 수치적으로 안정적인 Gumbel-max 샘플링 |
+| `multinomial` | `fn(key: RandomKey, probs: &Vector<Float>, n: USize) -> Vector<Float>` | 독립적인 범주형 샘플 `n`개를 추출하고 범주별 빈도를 반환 |
 
 ---
 
@@ -1622,35 +1734,102 @@ RAGPipeline.new(embedder, generator, vector_store)
 프로토콜, 부울(Boolean) 법칙 검사, 커널이 검증한 증명은 서로 다른 보장을
 제공합니다.
 
-- **`algebra/`** — 군(group), 환(ring), 체(field), 격자(lattice), 가군(module).
-- **`graph.dijkstra`** 는 음이 아닌 간선 가중치를 가진 유향 그래프의 한
+- **`algebra`** — 군(group), 환(ring), 체(field), 격자(lattice), 가군(module).
+- **`graph`** — 범주론적/단체의/스펙트럼 그래프 구조.
+  `graph.dijkstra`는 음이 아닌 간선 가중치를 가진 유향 그래프의 한
   정점에서 최소 가중치를 계산합니다. 반환되는 `Map`은 시작 정점이 그래프에
   없더라도 시작 정점에 0을 할당하며, 도달할 수 없는 다른 정점들은 생략합니다.
   병렬 간선과 가중치 0인 간선도 동일한 경로 계산에 참여합니다. 인터프리터는
   `AdjacencyList`에서 이 알고리즘을 실행합니다. macOS에서는 최소 거리
   스캔에서 정수 범위 이터레이터를 해석하는 도중 네이티브 컴파일이 중단됩니다.
-- **`category/`** — 범주(category), 함자(functor), 자연 변환(natural transformation),
+- **`category`** — 범주(category), 함자(functor), 자연 변환(natural transformation),
   수반(adjunction), 모나드(monad), 극한(limit), 여극한(colimit).
-- **`topology/`** — 일반 위상수학(point-set topology), 다양체(manifold), 호몰로지(homology).
-- **`analysis/`** — 실해석학, 함수해석학, 측도론.
-- **`logic/`** — 타입으로서의 명제(propositions-as-types), 증명 항(proof term), 결정 가능성(decidability).
-- **`hott/`** — 큐비컬(cubical) HoTT: `I`, `HottPath`, `refl`, `transport`, `hcomp`,
+- **`topology`** — 일반 위상수학(point-set topology), 다양체(manifold), 호몰로지(homology).
+- **`analysis`** (및 `analysis_axioms`) — 실해석학, 함수해석학, 측도론.
+- **`logic`** — 타입으로서의 명제(propositions-as-types), 증명 항(proof term), 결정 가능성(decidability).
+- **`hott`** — 큐비컬(cubical) HoTT: `I`, `HottPath`, `refl`, `transport`, `hcomp`,
   `Equiv`, `IsContr`, `IsProp`, `ua`, `funext`, `S1`, `Susp`, `Trunc`,
-  `Quotient`. 몫(quotient) 프로바이더 `Q`는 `QuotientRelation<A>`를 구현하는
-  관계 `R`을 사용합니다. 순서쌍 `(a, b)`에 대해 `R.at(a, b)`는 그 근거의
+  `Quotient`, 그리고 구체적인 `PathInt` 캐리어(`refl_int`, `path_trans`,
+  `path_inv`, `path_is_refl`). 몫(quotient) 프로바이더 `Q`는 `QuotientRelation<A>`를
+  구현하는 관계 `R`을 사용합니다. 순서쌍 `(a, b)`에 대해 `R.at(a, b)`는 그 근거의
   타입을 제공합니다. 해당 타입의 증거(witness)가 주어지면 `Q.relate(a, b, witness)`는
   `Q.class(a)`에서 `Q.class(b)`로의 경로를 반환합니다.
-- **`cubical/`** — 구간 연산, `Face`, `comp`, `Glue`.
-- **`simplicial/`** — `SimplicialSet`, `KanComplex`, `InfinityGroupoid`.
-- **`infinity_category/`** — `QuasiCategory`, `InfinityFunctor`, `MappingSpace`.
-- **`infinity_topos/`** — `Sieve`, `GrothendieckTopology`, `InfPresheaf`,
+- **`hott_theorems`** — 증명된 HoTT 수송(transport), 경로-군준(path-groupoid), `ap`,
+  및 구체적 `PathInt` 정리(아래 참조).
+- **`cubical`** — 구간 연산, `Face`, `comp`, `Glue`.
+- **`simplicial`** — `SimplicialSet`, `KanComplex`, `InfinityGroupoid`.
+- **`infinity_category`** — `QuasiCategory`, `InfinityFunctor`, `MappingSpace`.
+- **`infinity_topos`** — `Sieve`, `GrothendieckTopology`, `InfPresheaf`,
   `InfSheaf`, `InfinityTopos`, `GeometricMorphism`, `DescentObstruction`.
-- **`kan_extension/`** — `InfLeftKanExtension`, `InfRightKanExtension`,
+- **`kan_extension`** — `InfLeftKanExtension`, `InfRightKanExtension`,
   `PointwiseKanExtension`.
-- **`fibration/`** — `GrothendieckFibration`, `CartesianMorphism`.
-- **`model_category/`** — `QuillenModelStructure`, `WeakEquivalence`.
-- **`operad/`** — 오페라드(operad), `E_n` 오페라드, ∞-오페라드.
-- **`number_theory/`** — 페아노(Peano) 자연수, 소수, 모듈러 산술.
+- **`fibration`** — `GrothendieckFibration`, `CartesianMorphism`.
+- **`model_category`** — `QuillenModelStructure`, `WeakEquivalenceClass`,
+  `CofibrationClass`, `FibrationClass`, `TrivialCofibration`,
+  `TrivialFibration`, `CofibrantObject`, `FibrantObject`,
+  `ModelHomotopyCategory`, `QuillenAdjunction`, `QuillenEquivalence`.
+- **`operad`** — 오페라드(operad), `E_n` 오페라드, ∞-오페라드.
+- **`number_theory`** (및 `number_theory_axioms`) — 페아노(Peano) 자연수,
+  소수, 가분성, 모듈러 산술.
+- **`coding`** — 이진 `[7, 4, 3]` 해밍 부호 및 파노 평면 `PG(2, 2)`(아래 참조).
+
+### 호모토피 타입 이론 정리(`core.math.hott_theorems`) {#homotopy-type-theory-theorems-core-math-hotttheorems}
+
+`core.math.hott_theorems`는 `axiom` 선언 없이 `core.math.hott`의
+프리미티브 위에서 수송, 경로-군준(path-groupoid), 함자성 및 정수 경로
+성질을 증명합니다:
+
+| 그룹 | 증명 방출(discharge) 전술 | 증명된 정리 |
+| --- | --- | --- |
+| 수송 보조정리 (`@verify(formal)`) | `proof by cubical` | `transport_concat`, `transport_refl`, `transport_const` |
+| 타입의 군준 구조 (`@verify(formal)`) | `proof by cubical` | `path_left_identity`, `path_right_identity`, `path_left_inverse`, `path_right_inverse`, `path_assoc`, `path_sym_sym` |
+| `ap`의 함자성 (`@verify(formal)`) | `proof by cubical` | `ap_concat`, `ap_sym`, `ap_id`, `ap_compose` |
+| 구체적 `PathInt` 및 등식 법칙 | `proof by auto` | `path_refl_endpoints_equal`, `path_refl_source_is_base`, `path_refl_target_is_base`, `refl_paths_are_refl`, `path_inv_source_is_target`, `path_inv_target_is_source`, `path_inv_inv_source`, `path_inv_inv_target`, `path_trans_source_is_left_source`, `path_trans_target_is_right_target`, `path_trans_refl_right_target`, `path_trans_refl_left_source`, `path_eq_symmetric`, `path_eq_transitive`, `path_eq_congruence_succ`, `succ_injective`, `zero_neq_succ` |
+
+### 대수적 부호 이론(`core.math.coding`) {#algebraic-coding-core-math-coding}
+
+`core.math.coding`은 순수 비트 산술로 `F_2` 위의 완전 이진 `[7, 4, 3]`
+해밍 부호와 그 가중치-3 계층인 7선 파노 평면(Fano plane) `PG(2, 2)`를
+구현합니다. 워드는 `Int` 비트마스크이며, 좌표 `j ∈ 1..=7`은 비트 `j - 1`에
+대응하고 패리티 검사 행렬 `H`의 열 `j`는 `binary(j)`이므로 좌표 `j`에서의
+단일 비트 오류 신드롬(syndrome)은 `j`와 같습니다.
+
+| 항목 | 시그니처 / 값 | 의미 |
+| --- | --- | --- |
+| `HAMMING7_H1`, `HAMMING7_H2`, `HAMMING7_H3` | `0b1010101`, `0b1100110`, `0b1111000` | `[7, 4]` 해밍 부호의 패리티 검사 행 마스크 |
+| `hamming_weight` | `fn(w: Int{>= 0}) -> Int` | 루프 없는 SWAR 1-비트 계수(`result >= 0`) |
+| `word_parity` | `fn(w: Int{>= 0}) -> Int` | 가중치 법 2(`0` 또는 `1`) |
+| `hamming_syndrome` | `fn(w: Int{>= 0, < 128}) -> Int` | 부호어에 대해 `0`, 또는 가장 가까운 고유 단일 비트 오류의 좌표 `1..=7` |
+| `hamming_is_codeword` | `fn(w: Int{>= 0, < 128}) -> Bool` | `hamming_syndrome(w) == 0`일 때만 `true` |
+| `hamming_correct` | `fn(w: Int{>= 0, < 128}) -> Int` | 단일 비트 오류 정정(부호어에 대해서는 항등) |
+| `hamming_encode` | `fn(data: Int{>= 0, < 16}) -> Int` | 좌표 `3, 5, 6, 7`에 `d0..d3`, 좌표 `1, 2, 4`에 패리티 비트를 배치하는 체계적 부호기 |
+| `hamming_decode_data` | `fn(w: Int{>= 0, < 128}) -> Int` | 부호어에서 4비트 데이터 니블(`0..15`) 추출 |
+| `hamming_codewords` | `fn() -> List<Int>` | 오름차순으로 정렬된 모든 16개 부호어 |
+| `fano_lines` | `fn() -> List<Int>` | 7비트 가중치-3 부호어 마스크로 표현된 `PG(2, 2)`의 7개 파노 직선 |
+| `fano_lines_points` | `fn() -> List<List<Int>>` | `{0..6}`의 3점 부분집합 `{p, (p + 1) % 7, (p + 3) % 7}`로 표현된 7개 파노 직선 |
+
+`core.math.coding`의 증명된 정리(`proof by auto`):
+`hamming7_perfect_tiling`(16개 부호어 주위의 반지름-1 공들이 모든 128개
+7비트 워드를 유일하게 타일링함) 및 `hamming7_weight_census`(정확한 가중치
+분포 `1, 0, 0, 7, 7, 0, 0, 1`).
+
+```verum
+mount core.math.coding.{
+    hamming_correct,
+    hamming_decode_data,
+    hamming_encode,
+    hamming_syndrome,
+};
+
+fn hamming_roundtrip() {
+    let cw = hamming_encode(0b1011);
+    let flipped = cw ^ (1 << 4);            // 좌표 5 반전
+    assert_eq(hamming_syndrome(flipped), 5);
+    let repaired = hamming_correct(flipped);
+    assert_eq(repaired, cw);
+    assert_eq(hamming_decode_data(repaired), 0b1011);
+}
+```
 
 ### 범주론 모델 및 법칙 근거 {#categorical-models-and-law-evidence}
 
@@ -1746,8 +1925,8 @@ Set, Cat 또는 Top의 구현이 아니며, 이 모듈은 보편적 접근 가�
 `core.math.analysis`에서 `MeasurableSpace`를, `core.math.category`에서
 `SymmetricMonoidalCategory`를 다시 내보냅니다(re-export).
 
-- **`quantum_logic/`** — `EpistemicHilbertSpace`, 측도, 교환자(commutator).
-- **`giry/`** — `ProbabilityMeasure`, 지리(Giry) 모나드, `LlmOracle`.
+- **`quantum_logic`** — `EpistemicHilbertSpace`, 측도, 교환자(commutator).
+- **`giry`** — `ProbabilityMeasure`, 지리(Giry) 모나드, `LlmOracle`.
   어휘 순서대로 점수를 제공하려면 `FunctorProposal.new(name, log_prob)`를
   사용하세요. 오라클의 `softmax_probs(&proposals)`는 동일한 순서로 제안당
   하나의 확률을 반환합니다. 온도 2에서 점수가 `2 * ln(3)`, 0, 음의
@@ -1755,7 +1934,7 @@ Set, Cat 또는 Top의 구현이 아니며, 이 모듈은 보편적 접근 가�
   마스킹합니다. 빈 리스트는 빈 리스트를 생성합니다. 비어 있지 않은 리스트는
   유한한 점수를 포함해야 합니다. 이 메서드는 NaN과 양의 무한대를 거부하며,
   오라클은 양의 유한 온도를 요구합니다.
-- **`epistemic/`** — 유한 주장(claim) 그래프 및 상태 커버리지.
+- **`epistemic`** — 유한 주장(claim) 그래프 및 상태 커버리지.
   `Theory.is_covered_by(&witnesses)`는 주장 ID에서 `EpistemicStatus`로의
   맵 리스트를 받습니다. 각 타깃 주장은 적어도 하나의 맵에서 자신의 상태
   이상으로 나타나야 합니다. 서로 다른 맵이 서로 다른 주장을 증언할 수
@@ -1763,11 +1942,13 @@ Set, Cat 또는 Top의 구현이 아니며, 이 모듈은 보편적 접근 가�
   주장 역시 자신의 ID 아래에 증거가 필요합니다.
   [이론 및 상태 선언](https://github.com/verum-lang/verum/blob/main/core/math/epistemic.vr)
 
-- **`cohesive/`** — 응집 구조(cohesive structure): Π ⊣ Disc ⊣ Γ ⊣ coDisc.
+- **`cohesive`** — 응집 구조(cohesive structure): Π ⊣ Disc ⊣ Γ ⊣ coDisc.
 - **`day_convolution`** — 유한 데이 합성곱(Day convolution), 요네다 단위원 및
   `CognitiveExtension`.
-- **`sdg/`** — 합성 미분 기하학(synthetic differential geometry): `D`, `TangentBundle`,
-  `DifferentialForm`, `Connection`.
+- **`sdg`** — 합성 미분 기하학(synthetic differential geometry): `D`, `TangentBundle`,
+  `JetBundle`, `DifferentialForm`, `DeRhamComplex`, `SdgConnection`
+  (`flat_connection`, `curvature`, `parallel_transport`), 및 양상 래퍼
+  `ImModality` / `RhModality`.
 
 #### 기댓값과 상대 엔트로피 {#expectations-and-relative-entropy}
 
@@ -1870,11 +2051,12 @@ Set, Cat 또는 Top의 구현이 아니며, 이 모듈은 보편적 접근 가�
 
 ### 기타 {#miscellaneous}
 
-- **`complex/`** — 복소수.
-- **`category_finite/`** — 유한 범주 표현: 대상, 사상, 항등 및 합성 테이블.
-- **`bitvec/`** — 암호학용 비트 벡터.
-- **`observational/`** — 관측 타입 이론(observational type theory).
-- **`examples/`** — 대수 및 위상 계층을 다루는 동작 예제.
+- **`complex`** — 복소수 (`Complex<T>`).
+- **`category_finite`** — 유한 범주 표현: 대상, 사상, 항등 및 합성 테이블.
+- **`bitvec`** — 검증된 하드웨어 및 암호학용 고정 폭 비트 벡터.
+- **`observational`** — 관측 타입 이론 (`OttType`, `OttValue`, `OttEqResult`).
+- **`examples`** — 대수, 범주, 단체(simplicial) 및 위상 계층을 다루는
+  동작 참조 구현.
 - **`internal`** — `core.math.bytecode.FunctionBody`는 스칼라 산술,
   비트 수 및 텐서 메타데이터를 위한 직선형(straight-line) VBC(Verum 바이트코드)를
   내보냅니다. `core.math.mlir.MLIRBuilder`는 스칼라 MLIR을 내보냅니다.
@@ -1901,7 +2083,7 @@ Set, Cat 또는 Top의 구현이 아니며, 이 모듈은 보편적 접근 가�
   `to_int()`를 호출하세요. VM 테이블 인덱스는 인라인 워드로서 유효하지
   않습니다.
 
-- **`simple/` / `advanced/`** — 편의 API / 세밀한 제어 API.
+- **`simple` / `advanced`** — 편의 API / 세밀한 제어 API.
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)`는
   기존 `List<Byte>`의 범위를 빌립니다. 범위가 초기화된 리스트 안에 들어가고
   그 바이트들이 연속된 주소를 차지할 때 `Maybe.Some(workspace)`를 반환합니다.
@@ -1923,14 +2105,59 @@ Set, Cat 또는 Top의 구현이 아니며, 이 모듈은 보편적 접근 가�
   전달하세요. `Maybe.Some`에서 추출한 지역 작업 공간에서 직접 두 번째
   `alloc`을 호출하면 첫 번째 슬라이스의 마지막 사용 이후에도 `E312`가
   보고될 수 있습니다.
-- **`tactics/`** — 증명 자동화를 위한 전술(tactic) 라이브러리.
+- **`tactics`** — 증명 자동화를 위한 전술(tactic) 라이브러리.
 
 ---
 
-## 상호 참조 {#cross-references}
+## 기초 및 프레임워크 패키지 {#foundational-and-framework-packages}
+
+과학 계산 및 순수 수학 계층과 함께 `core.math`는 정형 메타 분류,
+증명 경계 감사 및 프레임워크 간 상호운용을 지원하는 4개의 하위 디렉터리와
+최상위 MSFS 및 Diakrisis 모듈 집합을 호스팅합니다.
+
+:::info{title="증명된 정리와 @framework 공리 구분하기"}
+이 분기의 모듈들은 두 가지 구별되는 선언 종류를 결합합니다:
+
+- **증명된 `theorem` 선언**은 Verum의 검증 스택(`proof by auto`,
+  `proof by cubical` 등)으로 방출되며 인용하는 심볼 외에 새로운 외부
+  가정을 도입하지 않습니다.
+- **`@framework(<corpus>, "<citation>")` `axiom` 선언**은 외부 수학
+  문헌의 결과를 인용하는 명시적 신뢰 경계 공준(postulate)입니다.
+  `@framework` 공리에 대한 모든 추이적 의존성은 증명 인증서에 기록되며
+  `verum audit --framework-axioms`로 열거됩니다.
+:::
+
+### `core/math/` 아래 하위 디렉터리 {#subdirectories-under-core-math}
+
+| 하위 디렉터리 | 링(Ring) | 내용 | 증명된 정리 대 `@framework` 공리 |
+| --- | --- | --- | --- |
+| `frameworks/` | Ring 5 (`frameworks.msfs.key_symbols`는 Ring 2) | 외부 인용 패키지: `lurie_htt`, `schreiber_dcct`, `connes_reconstruction`, `petz_classification`, `arnold_catastrophe`, `baez_dolan`, `diakrisis` (메타 분류기), `diakrisis_biadjunction`, `diakrisis_stack_model`, `diakrisis_extensions`, `diakrisis_acts`; 중첩 하위 디렉터리 `owl2_fs/` (`types`, `count`, `object_property`, `data_range`, `class_expr`, `class_axiom`, `object_property_axiom`, `data_property_axiom`, `datatype_definition`, `key`, `assertion` 전반의 W3C OWL 2 Direct Semantics), `msfs/` (`baseline`, `key_symbols`, `self_containment`, `strcat`, `axis_surface`), `bounded_arithmetic/` (`v_0`, `v_1`, `s_2_1`, `v_np`, `v_ph`, `i_delta_0`); 그리고 런타임 카탈로그 `registry` (`FrameworkClass`, `FrameworkRecord`, `FrameworkRegistry`, `populate_canonical_standard`, `populate_diakrisis_extensions`, `populate_msfs_catalogue`, `populate_bounded_arithmetic_family`, `populate_full_canonical`, `registry_meta_classifier_unique`). | 거의 대부분 순수 런타임 레지스트리 도우미(`registry.vr`)와 짝을 이룬 `@framework` 공리입니다. |
+| `foundations/` | Ring 5 | `self_recognition` — Verum 커널 규칙의 증거 매개변수화(witness-parameterised) 미러(`k_refine_depth_strict_comprehension`, `k_univ_predicative_hierarchy`, `k_pos_strict_positivity_blocks_berardi`, `k_norm_strong_normalisation_under_prop_axioms`, `k_fwax_prop_only_admission`, `k_adj_unit_identity`, `k_adj_counit_identity`, `ladder_nu_strict_monotonicity`, `articulation_hygiene_no_overlap`). | `@framework(diakrisis, ...)` 공리만 포함합니다(증명된 `theorem` 선언 없음). |
+| `rich_s/` | Ring 2 | 합리적 풍부 메타이론 `(R1)`–`(R5)` 캐리어(`conditions`: `RichS`, `RobinsonQInterpretation`, `ModelInU2`, `GodelCoding`, `AccessibilityWitness`, `LambekScottAdjunction`), 표준 구성원(`examples`: ZFC, NBG, MLTT, CIC, HoTT, Cubical HoTT, linear+!, Eff, Lurie ∞-topos, cohesive, NCG, motivic), 그리고 독립성 반례 증거(`non_examples`). | `@framework(msfs, ...)` 공리만 포함합니다. |
+| `s_definable/` | Ring 2 | S-정의 가능 구조의 클래스 `S_S`(`class_s_s`: `SSMembership`, `RefinedSSMembership`), 보조정리 3.4 공리 및 캐리어(`axioms`, `lemma_3_4`: `FormallySDefinable`), 그리고 `theorems`. | 혼합: `class_s_s`, `axioms`, `lemma_3_4`는 `@framework(msfs, ...)` 공리를 선언하고, `theorems.vr`은 증명된 `theorem`(`msfs_ss_local_implies_global`, `msfs_ss_either_flag_implies_global`, `msfs_refined_ss_depth_nonneg`)을 포함합니다. |
+
+### 최상위 Diakrisis 및 MSFS 모듈 {#top-level-diakrisis-and-msfs-modules}
+
+| 모듈 | 링(Ring) | 주요 타입 및 실행 가능 캐리어 | 증명된 `theorem` 대 `@framework` `axiom` 경계 |
+| --- | --- | --- | --- |
+| `core.math.strata` | Ring 2 | `MathObject`, `Stratum` (`L_Fnd`, `L_Cls`, `L_Cls_top`, `L_Abs`), `math_stratum_tag`, 구성적 증거(`StratumDefinabilityWitness`, `StratumMembershipWitness`, `StratumExclusionWitness`, `EmptyStratumRefutation`, `NonCollapseWitness`, `StrictInclusionWitness`, `ConcreteStrictInclusionWitness`, `infty_cosmoi_no_max1_witness`, `strata_non_vacuity_witness`) | `@framework(msfs, ...)` 공리만 포함(명제 2.2 / 2.3 및 `L_Abs = ∅` 반박) |
+| `core.math.stack_model` | Ring 3 | `Universe`, `universe_as_text`, `universe_eq`, `universe_lt`, `StackArticulation` | `@framework(diakrisis, ...)` 공리만 포함(우주 상승 `κ_1 → κ_2`, Drake 반사, 비표현성, 조밀한 2-비도달 기수 한계) |
+| `core.math.meta_cls` 및 `core.math.meta_cls_theorems` | Ring 2 | `MetaClsWitness`, `MetaClsTopWitness`, `CanonicalMaxClassifierWitness`, `CanonicalPhiFWitness`, `EssentialSurjectivityPhiFWitness`, `FullFaithfulPhiFWitness`, `WhiteheadLiftWitness`, `MetaCategoricityWitness`, `StructuralMultiplicityWitness` | 분리: `meta_cls.vr`은 `@framework(msfs, ...)` 단계 공리를 선언하고, `meta_cls_theorems.vr`은 해당 증거들 위에서 `msfs_theorem_9_3_meta_categoricity_full`, `msfs_theorem_9_4_structural_multiplicity_full`, `msfs_theorem_9_6_meta_classification_stabilization_full`을 `theorem`으로 증명합니다 |
+| `core.math.syn_mod_axioms` 및 `core.math.syn_mod` | Ring 2 | `Syn(F)` / `Mod(F)` 범주론적 캐리어 및 접근 가능성 브리지 | 분리: `syn_mod_axioms.vr`은 `@framework(msfs, ...)` 공리를 선언하고, `syn_mod.vr`은 `msfs_definition_3_3_o2_via_accessibility` 및 `syn_mod_lemma_3_4_steps_2_3`을 `theorem`으로 증명합니다 |
+| `core.math.absolute_layer` | Ring 2 | `FSWitness`, `Pi4Witness`, `Pi3MaxWitness`, `RefinedLAbsWitness`, `sample_fs_non_vacuity_witness` | `@framework(msfs, ...)` 공리만 포함(정의 4.4 및 AFN-T 단계 브리지) |
+| `core.math.dual_absolute_layer` 및 `core.math.dual_absolute_layer_theorems` | Ring 2 | `DualConditionFS`, `DualConditionPi4`, `DualConditionPi3Max`, `DualLAbsCandidate`, `AcOcMoritaDualityWitness`, 및 증거 단계 프로토콜 | 분리: `dual_absolute_layer.vr`은 `@framework(msfs, ...)` 공리를 선언하고, `dual_absolute_layer_theorems.vr`은 `msfs_theorem_10_4_ac_oc_morita_duality_full`을 `theorem`으로 증명합니다 |
+| `core.math.diakrisis_primitive` | Ring 2 | `DiakrisisPrimitive`, `RefinedDiakrisisPrimitive`, `CanonicalDiakrisisPrimitive`, `canonical_diakrisis_primitive`, `canonical_refined_diakrisis_primitive` | 증명된 `theorem` (`diakrisis_refined_t_alpha_rank_nonneg`); `axiom` 선언 없음 |
+| `core.math.open_question` | Ring 2 | `OpenQuestionStatus` (`OqClosed`, `OqOpen`, `OqClosedByLP`), `OpenQuestion`, `ConcreteOpenQuestion`, `open_question_is_closed_status`, `open_question_is_open_status`, `msfs_open_question_q1`..`q5`, `msfs_open_questions_registry` | 증명된 `theorem` (`open_question_status_dichotomy`); `axiom` 선언 없음 |
+
+---
+
+## 함께 보기 {#see-also}
 
 - **[simd](/ko/docs/stdlib/simd)** — `math.tensor`가 내부적으로 사용하는 SIMD 벡터.
 - **[intrinsics](/ko/docs/stdlib/intrinsics)** — 원시 CPU/GPU 기본 연산.
-- **[theory_interop](/ko/docs/stdlib/theory-interop)** — 이론 레지스트리 + 번역 + 일관성 감사; `math.infinity_topos` + `math.kan_extension`을 사용합니다.
+- **[theory_interop](/ko/docs/stdlib/theory-interop)** — `math.infinity_topos`, `math.kan_extension` 및 `math.giry`를 사용하는 이론 레지스트리, 번역, 일관성 감사 및 MSFS 좌표.
+- **[action](/ko/docs/stdlib/action)** — `core.math`와 짝을 이루는 DC 측 실행(enactment) 및 클라이슬리 모나드 카탈로그.
+- **[architecture](/ko/docs/stdlib/architecture)** — `@arch_module` 기초 및 MSFS 계층(stratum) 어노테이션.
 - **[proof](/ko/docs/stdlib/proof)** — 수학 모듈 의무를 검증하는 증명 인증서.
-- **[검증 → 큐비컬 및 HoTT](/ko/docs/verification/cubical-hott)** — `math.hott`가 인코딩하는 경로 타입.
+- **[검증 → 큐비컬 및 HoTT](/ko/docs/verification/cubical-hott)** — `math.hott`와 `math.hott_theorems`가 모델링하는 큐비컬 경로 타입.
+- **[검증 → 프레임워크 공리](/ko/docs/verification/framework-axioms)** — `core.math.frameworks`의 `@framework` 공준 감사.

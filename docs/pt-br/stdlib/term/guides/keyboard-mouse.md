@@ -4,8 +4,10 @@ title: Teclado e mouse
 description: Tratamento de entrada em todos os níveis — da correspondência de padrões com KeyCode ao mouse SGR.
 locale: "pt-br"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "458f6e5f83d9212a"
+canonicalSha256: "18ee3b7d2337a064"
 slug: "/pt-br/docs/stdlib/term/guides/keyboard-mouse"
+status: unverified
+status_detail: "Guia de tratamento de teclado e mouse SGR em core.term.event; core-tests/term/event/{keys, types} permanecem não verificadas em INVENTORY.md."
 ---
 
 # Teclado e mouse {#keyboard-mouse}

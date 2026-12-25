@@ -1,170 +1,251 @@
 ---
 title: mesh
-description: Integração com service mesh (Envoy xDS, Kubernetes Gateway API)
+description: "Integração de malha de serviços em Verum puro — Envoy xDS v3 Aggregated Discovery Service (SotW e Delta) sobre HTTP/2 + protobuf e cliente REST Kubernetes + Gateway API v1 CRD sobre HTTP/1.1 + TLS + JSON."
 status: partial
+status_detail: "Testes unitários de dados puros cobrem enums de recursos Envoy xDS e ADTs Gateway/HTTPRoute do Kubernetes sob o interpretador. xds/error, xds/types e k8s/config permanecem parciais, e fluxos de cliente gRPC/HTTP ao vivo possuem suítes não verificadas."
 locale: "pt-br"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "5a982b84de3e2d2e"
+canonicalSha256: "c158166c0c419dd5"
 slug: "/pt-br/docs/stdlib/mesh"
 ---
 
-# `core.mesh` {#core-mesh}
+# `core.mesh` — integração de malha de serviços {#core-mesh-service-mesh-integration}
 
-**Camada 5.5 — Integração com service mesh**
+**Camada:** Anel 5 (`domain` para tipos de dados puros) e Anel 5.5 (`integration-client` para `core.mesh.xds.client` e `core.mesh.k8s`) · **Montagem:** `mount core.mesh.xds.*;` ou `mount core.mesh.k8s.*;`
 
-Primitivas de service mesh sem proxy (*proxyless*). Atualmente cobre:
+`core.mesh` fornece primitivas de malha de serviços sem proxy (*proxyless*) em
+Verum puro, construídas diretamente sobre `core.net`, `core.protobuf` e
+`core.encoding.json` sem nenhum shim de cliente em C/C++:
 
-- **`mesh.xds`** — cliente Envoy xDS v3 (Aggregated Discovery Service)
-  para configuração dinâmica de listeners / clusters / rotas / endpoints /
-  segredos.
-- **`mesh.k8s`** — cliente de API-server Kubernetes além de visões tipadas dos
-  CRDs da Gateway API v1 (Gateway, GatewayClass, HTTPRoute, TLSRoute).
+- **`core.mesh.xds`** — cliente Envoy xDS v3 Aggregated Discovery Service (ADS) com suporte aos modos State-of-the-World (`StreamAggregatedResources`) e Delta (`DeltaAggregatedResources`) sobre gRPC/HTTP/2 bidirecional, com visões tipadas para recursos LDS, CDS, RDS e EDS.
+- **`core.mesh.k8s`** — cliente REST genérico de recursos para o API-server do Kubernetes (`list`, `get`, `create`, `patch`, `delete`, `watch`) com autenticação via kubeconfig e in-cluster, além de esquemas tipados da Gateway API v1 (`Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute`).
 
-## `mesh.xds` — Envoy xDS v3 ADS {#mesh-xds-envoy-xds-v3-ads}
+## `core.mesh.xds` — Envoy xDS v3 ADS {#core-mesh-xds-envoy-xds-v3-ads}
 
-O Aggregated Discovery Service multiplexa assinaturas de recursos LDS / CDS / RDS / EDS
-/ SDS em um único fluxo gRPC (HTTP/2) bidirecional, tanto no modo SotW (`StreamAggregatedResources`) quanto no modo Delta
-(`DeltaAggregatedResources`). Ele é implementado diretamente em **Verum
-puro** sobre `core.net.tcp`, `core.net.tls`, `core.net.http2` e
-`core.protobuf.wire` — com zero shims em C/C++ e sem intrínsecas xDS externas.
+`mount core.mesh.xds.*;` reexporta `XdsError`, `TypeUrl`, `ResourceName`,
+`Node` (`XdsNode`), `AdsAuth`, `AdsConfig`, `Listener` (`XdsListener`),
+`Cluster`, `RouteConfiguration`, `ClusterLoadAssignment`, `XdsResource`,
+`ParsedResource`, `AdsClient`, `Subscription` (`XdsSubscription`),
+`DiscoveryResponse`, `DiscoveryDelta` e `DiscoveryEvent`.
 
-### Estrutura de módulos {#module-layout}
-
-| Submódulo | Finalidade |
-|-----------|------------|
-| `xds.error` | `XdsError` (conexão / autenticação / recurso inválido / NACK / acima do limite / cancelado / fechado) |
-| `xds.types` | Constantes `TypeUrl`, `ResourceName` (+ nomenclatura `xdstp://`), `Node`, `AdsConfig` + `AdsAuth` |
-| `xds.resources` | Visões tipadas de `Listener`, `Cluster`, `RouteConfiguration`, `ClusterLoadAssignment` |
-| `xds.client` | `AdsClient` — gerenciamento de streams, inscrição / cancelamento, ACK / NACK, iteração de eventos de descoberta |
-
-### Conectar e inscrever-se {#connect-and-subscribe}
+### Início rápido: conectar, assinar e laço de descoberta {#quick-start-connect-subscribe-and-discovery-loop}
 
 ```verum
 mount core.mesh.xds.*;
-mount core.mesh.xds.types.AdsAuth;
 mount core.time.duration.Duration;
 
-let node = Node.new("sidecar-0".into(), "my-cluster".into())
-    .with_locality("us-east".into(), "us-east-1a".into(), None)
-    .with_user_agent("verum-envoy".into(), "0.1".into());
+async fn watch_listeners() -> Result<(), XdsError> {
+    let node = Node.new("sidecar-0", "my-cluster")
+        .with_locality("us-east", "us-east-1a", Maybe.None)
+        .with_user_agent("verum-envoy", "0.1");
 
-let config = AdsConfig.new("istiod:15010".into(), node)
-    .with_auth(AdsAuth.Bearer("token".into()))
-    .with_use_delta(true)                         // Envoy 1.15+ / Istio 1.8+
-    .with_keepalive(Duration.from_secs(10));
+    let config = AdsConfig.new("istiod.istio-system:15010", node)
+        .with_auth(AdsAuth.Bearer("token"))
+        .with_use_delta(true)
+        .with_keepalive(Duration.from_secs(10));
 
-let client = AdsClient.connect(config).await?;
+    let client = AdsClient.connect(config).await?;
+    let wildcard: [ResourceName; 0] = [];
+    let sub = client.subscribe(
+        TypeUrl.new(TypeUrl.LISTENER.to_text()),
+        &wildcard,
+    ).await?;
 
-let names: [ResourceName; 0] = [];
-let sub = client.subscribe(
-    TypeUrl.new(TypeUrl.LISTENER.into()),
-    &names,
-).await?;
-```
-
-### Loop de descoberta {#discovery-loop}
-
-```verum
-loop {
-    match client.next_response().await? {
-        DiscoveryEvent.Sotw(resp)  => apply_sotw(resp),
-        DiscoveryEvent.Delta(delta) => apply_delta(delta),
-        DiscoveryEvent.Reconnected { .. } => continue,
-        DiscoveryEvent.Disconnected(_) => break,
+    loop {
+        match client.next_response().await? {
+            DiscoveryEvent.Sotw(resp) => {
+                for res in resp.resources {
+                    match res.parsed {
+                        ParsedResource.L(listener) => print(f"LDS {listener.name}:{listener.port}\n"),
+                        _ => {},
+                    }
+                }
+                client.ack(resp.type_url, &resp.version, &resp.nonce).await?;
+            }
+            DiscoveryEvent.Delta(delta) => {
+                client.ack(delta.type_url, &delta.system_version_info, &delta.nonce).await?;
+            }
+            DiscoveryEvent.Reconnected { .. } => continue,
+            DiscoveryEvent.Disconnected(_) => break,
+        }
     }
+
+    client.unsubscribe(sub).await?;
+    client.close().await
 }
 ```
 
-### Recursos tipados {#typed-resources}
+### Referência da API de `core.mesh.xds.types` {#core-mesh-xds-types-api-reference}
 
-- `Listener` — nome + endereço + porta + cadeias de filtros + contextos TLS
-- `Cluster` — `ClusterDiscoveryType` (Static/Eds/Dns/OriginalDst),
-  `LbPolicy` (RoundRobin/LeastRequest/Random/Maglev/RingHash),
-  `UpstreamTlsContext`, `Http2Options`
-- `RouteConfiguration` — `VirtualHost`, `Route`, `RouteMatch`
-  (Prefix/Path/Regex/Connect), `RouteAction` (ForwardCluster /
-  WeightedClusters / Redirect / DirectResponse)
-- `ClusterLoadAssignment` — `LocalityLbEndpoints` + `HealthStatus` por endpoint
+| Tipo | Constantes / Variantes / Métodos |
+| --- | --- |
+| `TypeUrl` | `LISTENER` (`type.googleapis.com/envoy.config.listener.v3.Listener`), `CLUSTER` (`...cluster.v3.Cluster`), `ROUTE_CONFIGURATION` (`...route.v3.RouteConfiguration`), `CLUSTER_LOAD_ASSIGNMENT` (`...endpoint.v3.ClusterLoadAssignment`), `SECRET` (`...tls.v3.Secret`), `SCOPED_ROUTE_CONFIGURATION` (`...route.v3.ScopedRouteConfiguration`), `VIRTUAL_HOST` (`...route.v3.VirtualHost`), `RUNTIME` (`...runtime.v3.Runtime`); `new(url: Text)`, `value(&self) -> &Text` |
+| `ResourceName` | `new(name: Text)`, `value(&self) -> &Text`, `xdstp(authority: &Text, type_: &Text, path: &Text) -> ResourceName` (formata `xdstp://<authority>/<type>/<path>`) |
+| `XdsNode` (`Node`) | Campos públicos `id`, `cluster`, `locality_region`, `locality_zone`, `locality_subzone`, `user_agent_name` (`"verum-xds"`), `user_agent_version` (`"0.1"`), `metadata_json` (`"{}"`); construtores `new(id, cluster)`, `with_locality(region, zone, subzone)`, `with_user_agent(name, version)`, `with_metadata_json(json)` |
+| `AdsAuth` | `None` (texto simples salvo esquema `https://` ou `grpcs://`), `MutualTls { cert_chain_pem, private_key_pem, ca_bundle_pem }` (impõe TLS com identidade do cliente e ALPN `h2`), `Bearer(Text)` (envia `authorization: Bearer ...` nunca indexado via HPACK) |
+| `AdsConfig` | Campos públicos `address`, `node`, `auth` (`AdsAuth.None`), `use_delta` (`true`), `initial_reconnect_backoff` (`500 ms`), `max_reconnect_backoff` (`30 s`), `keepalive_interval` (`15 s`), `initial_request_timeout` (`30 s`); construtores `new(address, node)`, `with_auth`, `with_use_delta`, `with_keepalive` |
 
-Bytes protobuf brutos preservados via `Resource.raw_bytes` para repasse
-opaco de extensões.
+### Referência da API de `core.mesh.xds.error` {#core-mesh-xds-error-api-reference}
 
-## `mesh.k8s` — API do Kubernetes + CRDs da Gateway API {#mesh-k8s-kubernetes-api-gateway-api-crds}
+`XdsError` implementa `Display`, `Debug`, `PartialEq` e `Eq`:
 
-Cliente REST de kube-apiserver genérico por recurso: `list<T>` / `get<T>` /
-`create<T>` / `patch<T>` / `delete` / `watch<T>`, implementado diretamente em
-**Verum puro** sobre `core.net.http1_client`, `core.net.tls`, `core.net.tcp`
-e `core.encoding.json`. Inclui esquemas CRD tipados para Gateway API v1
-(`Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute`).
+| Variante `XdsError` | Significado |
+| --- | --- |
+| `ConnectionLost(Text)` | Perda de transporte TCP/TLS/HTTP/2, `GOAWAY` ou reinicialização de stream |
+| `AuthFailed(Text)` | Falha de autenticação ou TLS/mTLS (`Display` omite intencionalmente a string de detalhe para evitar vazar detalhes de oráculo mTLS/SPIFFE; `Debug` a preserva) |
+| `InvalidResource { type_url, reason }` | Falha na decodificação protobuf, `type_url` incompatível ou handle de assinatura desconhecido |
+| `Nack { message, detail }` | Reconhecimento negativo do plano de controle |
+| `OverLimit { limit }` | Resposta excedeu o teto de contagem de recursos (`65536`) ou de tamanho de mensagem gRPC (`32 MiB`) |
+| `UnsupportedType(Text)` | URL de tipo de recurso não tratado |
+| `Cancelled` | Stream cancelado pelo chamador |
+| `Closed` | Stream encerrado de forma limpa pelo par |
 
-### Estrutura de módulos {#module-layout-1}
+### Referência da API de `core.mesh.xds.resources` {#core-mesh-xds-resources-api-reference}
 
-| Submódulo | Finalidade |
-|-----------|------------|
-| `k8s.config` | `KubeConfig` com `load_default` / `load_context` / `from_endpoint`; `AuthInfo` (Token / ClientCertificate / ExecPlugin / InCluster) |
-| `k8s.client` | Genéricos `KubeClient`, construtor `ListOptions`, `WatchEvent<T>`, `Patch` (StrategicMerge / JsonMerge / JsonPatch / Apply) |
-| `k8s.gateway` | `Gateway` + `GatewayClass` + `Listener` + `ListenerTls` + `AllowedRoutes` |
-| `k8s.httproute` | `HTTPRoute` + `HttpRouteRule` + todas as 6 variantes de filtro da Gateway API v1 |
-| `k8s.tlsroute` | `TLSRoute` (correspondência por SNI) + `TlsRouteRule` |
+Os bytes protobuf brutos são sempre preservados em `XdsResource.raw_bytes` para
+repassagem opaca de extensões.
 
-### Inicialização do cliente + watch {#client-bootstrap-watch}
+| Tipo | Campos / Variantes |
+| --- | --- |
+| `XdsResource` | `type_url: Text`, `name: Text`, `version: Text`, `raw_bytes: List<Byte>`, `parsed: ParsedResource` |
+| `ParsedResource` | `L(XdsListener)`, `C(Cluster)`, `R(RouteConfiguration)`, `E(ClusterLoadAssignment)`, `Opaque` |
+| `XdsListener` (`Listener`) | `name`, `address`, `port: UInt16`, `filter_chains: List<FilterChain>`, `use_original_dst: Bool`, `transparent: Bool` (`FilterChain` transporta `name`, `server_names`, `transport_protocol`, `filters: List<NetworkFilter>`, `tls_context: Maybe<DownstreamTlsContext>`) |
+| `Cluster` | `name`, `type_: ClusterDiscoveryType` (`Static`, `StrictDns`, `LogicalDns`, `Eds`, `OriginalDst`), `lb_policy: LbPolicy` (`RoundRobin`, `LeastRequest`, `Random`, `Maglev`, `RingHash`, `ClusterProvided`), `connect_timeout: Duration`, `tls_context: Maybe<UpstreamTlsContext>`, `http2_options: Maybe<Http2Options>` |
+| `RouteConfiguration` | `name`, `virtual_hosts: List<VirtualHost>` (`VirtualHost` contém `name`, `domains`, `routes: List<Route>`, `require_tls`; `Route` contém `match_: RouteMatch` [`Prefix`, `Path`, `RegexMatch`, `Connect`], `action: RouteAction` [`ForwardCluster(Text)`, `WeightedClusters(List<WeightedCluster>)`, `Redirect(Text)`, `DirectResponse { code, body }`], `metadata_json`) |
+| `ClusterLoadAssignment` | `cluster_name`, `endpoints: List<LocalityLbEndpoints>` (`region`, `zone`, `sub_zone`, `priority`, `lb_weight`, `endpoints: List<LbEndpoint>` com `address`, `port`, `weight`, `health_status: HealthStatus` [`Unknown`, `Healthy`, `Unhealthy`, `Draining`, `Degraded`]) |
+
+### Referência da API de `core.mesh.xds.client` {#core-mesh-xds-client-api-reference}
+
+| Tipo / Método | Assinatura | Comportamento |
+| --- | --- | --- |
+| `AdsClient.connect` | `async fn(config: AdsConfig) -> Result<AdsClient, XdsError>` | Conecta TCP/TLS, executa prefácio HTTP/2 + handshake `SETTINGS` e abre o stream ADS bidirecional |
+| `AdsClient.subscribe` | `async fn(&self, type_url: TypeUrl, resource_names: &[ResourceName]) -> Result<XdsSubscription, XdsError>` | Assina `type_url` (fatia vazia = curinga) |
+| `AdsClient.update_watch` | `async fn(&self, subscription: &XdsSubscription, resource_names: &[ResourceName]) -> Result<(), XdsError>` | Substitui o conjunto observado (calcula adições/remoções delta no modo Delta) |
+| `AdsClient.unsubscribe` | `async fn(&self, subscription: XdsSubscription) -> Result<(), XdsError>` | Cancela uma observação ativa |
+| `AdsClient.next_response` | `async fn(&self) -> Result<DiscoveryEvent, XdsError>` | Lê e decodifica a próxima mensagem SotW ou Delta |
+| `AdsClient.ack` | `async fn(&self, type_url: TypeUrl, version: &Text, nonce: &Text) -> Result<(), XdsError>` | Confirma uma resposta de descoberta |
+| `AdsClient.nack` | `async fn(&self, type_url: TypeUrl, version: &Text, nonce: &Text, reason: &Text) -> Result<(), XdsError>` | Rejeita uma resposta de descoberta com um detalhe de erro |
+| `AdsClient.close` | `async fn(&self) -> Result<(), XdsError>` | Fecha pela metade o stream e envia `GOAWAY` HTTP/2 |
+| `DiscoveryEvent` | `Sotw(DiscoveryResponse)`, `Delta(DiscoveryDelta)`, `Reconnected { at: Instant }`, `Disconnected(Text)` | Tipo unificado de fluxo de eventos |
+
+## `core.mesh.k8s` — Kubernetes REST + CRDs da Gateway API {#core-mesh-k8s-kubernetes-rest-gateway-api-crds}
+
+`mount core.mesh.k8s.*;` reexporta `KubeConfig`, `ClusterEndpoint`, `AuthInfo`,
+`KubeConfigError`, `KubeClient`, `KubeError`, `K8sJsonResource`, `ListOptions`,
+`WatchEvent`, `Patch`, `Gateway`, `GatewayClass`, `Listener` (`K8sListener`),
+`ListenerAddress`, `ListenerTls`, `HTTPRoute`, `HttpRouteRule`,
+`HttpRouteMatch`, `HttpBackendRef`, `TLSRoute` e `TlsRouteRule`.
+(`WatchStream<T>` reside em `core.mesh.k8s.client`; `HttpRouteFilter` e os
+tipos companheiros de rota residem em `core.mesh.k8s.httproute`.)
+
+### Inicialização do cliente, watch e server-side apply {#client-bootstrap-watch-and-server-side-apply}
 
 ```verum
 mount core.mesh.k8s.*;
 mount core.async.cancellation.CancellationToken;
 
-let cfg = KubeConfig.load_default().await?;
-let client = KubeClient.connect(cfg).await?;
+async fn reconcile_routes() -> Result<(), KubeError> {
+    let cfg = KubeConfig.load_default().await
+        .map_err(|e| KubeError.Unauthorized(f"{e}"))?;
+    let client = KubeClient.connect(cfg).await?;
 
-let ns = &"istio-system".into();
-let token = CancellationToken.new();
-let mut stream = client.watch<HTTPRoute>(
-    &"gateway.networking.k8s.io/v1".into(),
-    &"httproutes".into(),
-    Some(ns),
-    &ListOptions.new().with_labels("app=api".into()),
-    &token,
-);
+    let ns: Text = "istio-system";
+    let token = CancellationToken.new();
+    let mut stream = client.watch<HTTPRoute>(
+        &"gateway.networking.k8s.io/v1",
+        &"httproutes",
+        Maybe.Some(&ns),
+        &ListOptions.new().with_labels("app=api"),
+        &token,
+    );
 
-loop {
-    match stream.next().await {
-        Some(WatchEvent.Added(route))    => apply(route),
-        Some(WatchEvent.Modified(route)) => reconcile(route),
-        Some(WatchEvent.Deleted(route))  => retire(route),
-        Some(WatchEvent.Bookmark { resource_version })
-            => persist_rv(resource_version),
-        Some(WatchEvent.Expired(_))     => re_list().await?,
-        Some(WatchEvent.StreamError(_)) | None => break,
+    loop {
+        match stream.next().await {
+            Maybe.Some(WatchEvent.Added(route))    => print(f"added {route.name}\n"),
+            Maybe.Some(WatchEvent.Modified(route)) => print(f"modified {route.name}\n"),
+            Maybe.Some(WatchEvent.Deleted(route))  => print(f"deleted {route.name}\n"),
+            Maybe.Some(WatchEvent.Bookmark { resource_version }) =>
+                print(f"bookmark rv={resource_version}\n"),
+            Maybe.Some(WatchEvent.Expired(_)) => break,
+            Maybe.Some(WatchEvent.StreamError(_)) => break,
+            Maybe.None => break,
+        }
     }
+
+    // Patch de server-side apply:
+    let _gw = client.patch<Gateway>(
+        &"gateway.networking.k8s.io/v1",
+        &"gateways",
+        Maybe.Some(&ns),
+        &"main",
+        &Patch.Apply {
+            field_manager: "verum-operator",
+            body: "apiVersion: gateway.networking.k8s.io/v1\nkind: Gateway\nmetadata:\n  name: main\n",
+        },
+    ).await?;
+
+    client.close().await
 }
 ```
 
-### Aplicação no servidor {#server-side-apply}
+### Configuração e autenticação (`core.mesh.k8s.config`) {#configuration-and-authentication-core-mesh-k8s-config}
 
-```verum
-client.patch<Gateway>(
-    &"gateway.networking.k8s.io/v1".into(),
-    &"gateways".into(),
-    Some(ns),
-    &"main".into(),
-    &Patch.Apply {
-        field_manager: "verum-operator".into(),
-        body: "apiVersion: gateway.networking.k8s.io/v1\n...".into(),
-    },
-).await?;
-```
+| Tipo | API / Variantes | Notas |
+| --- | --- | --- |
+| `KubeConfig` | `load_default() -> Result<KubeConfig, KubeConfigError>` (`$KUBECONFIG` → `~/.kube/config` → conta de serviço in-cluster), `load_context(&path, &context)`, `from_endpoint(cluster, auth)`, `with_namespace(ns)`, `cluster()`, `auth()`, `namespace()` | Analisa kubeconfigs YAML e JSON em Verum puro |
+| `ClusterEndpoint` | `server: Text`, `ca_bundle_pem: Maybe<Text>`, `insecure_skip_verify: Bool` | Endpoint do API-server alvo e confiança TLS |
+| `AuthInfo` | `Token(Text)`, `ClientCertificate { cert_pem, key_pem }`, `ExecPlugin { command, args, env_json }`, `InCluster` | `KubeClient.connect` não executa binários `ExecPlugin` diretamente — ele retorna `KubeError.Unauthorized` para que os chamadores realizem a troca externa de tokens |
+| `KubeConfigError` | `NotFound(Text)`, `InvalidYaml(Text)`, `ContextNotFound(Text)`, `NoAuth(Text)`, `IoFailure(Text)` (`Display`, `Debug`, `Eq`) | Erros de carregamento de configuração |
 
-## Backends futuros {#future-backends}
+### CRUD do cliente, watch e erros (`core.mesh.k8s.client`) {#client-crud-watch-and-errors-core-mesh-k8s-client}
 
-O guarda-chuva `mesh` é intencionalmente extensível. Backends planejados
-além de xDS + K8s:
+| Tipo / Protocolo | API / Variantes |
+| --- | --- |
+| `KubeError` | `NotFound(Text)`, `Unauthorized(Text)`, `Forbidden(Text)`, `Conflict(Text)`, `ServerError { status, message }`, `InvalidResource(Text)`, `RequestTimeout`, `RateLimited { retry_after: Duration }`, `BadApiResponse(Text)`, `Cancelled` (`Display`, `Debug`, `Eq`) |
+| `K8sJsonResource` | Protocolo com `fn from_kube_json(value: JsonValue) -> Result<Self, KubeError>` e `fn to_kube_json(&self) -> JsonValue`. Implementações integradas: `JsonValue`, `Text`, `GatewayClass`, `Gateway`, `HTTPRoute`, `TLSRoute`. |
+| `ListOptions` | `new()`, `with_labels(selector)`, `with_fields(selector)`, `with_resource_version(v)`, `with_limit(n: UInt32)`, `with_continue(token)`, `with_timeout(Duration)` |
+| `Patch` | `StrategicMerge(Text)` (`application/strategic-merge-patch+json`), `JsonMerge(Text)` (`application/merge-patch+json`), `JsonPatch(Text)` (`application/json-patch+json`), `Apply { field_manager, body }` (`application/apply-patch+yaml` com `force=true`) |
+| `WatchEvent<T>` | `Added(T)`, `Modified(T)`, `Deleted(T)`, `Bookmark { resource_version }`, `Expired(Text)` (HTTP 410), `StreamError(KubeError)` |
+| `WatchStream<T>` | NDJSON em streaming sobre HTTP/1.1 (bruto ou chunked, teto de linha de 8 MiB) implementando `AsyncIterator<Item = WatchEvent<T>>` (use `.next().await`) e `Stream<Item = WatchEvent<T>>` não bloqueante |
+| `KubeClient` | `connect(config)`, `namespace(&self) -> &Maybe<Text>`, `list<T>(api_version, resource, namespace, options)`, `get<T>(api_version, resource, namespace, name)`, `create<T>(api_version, resource, namespace, body)`, `patch<T>(api_version, resource, namespace, name, patch)`, `delete(api_version, resource, namespace, name)`, `watch<T>(api_version, resource, namespace, options, token) -> WatchStream<T>`, `close(&self)` |
 
-- Integração com o plano de controle do Istio (construída sobre xDS)
-- Consul Connect
-- API de destino do Linkerd
-- Open Service Mesh (OSM)
+### Esquemas CRD da Gateway API v1 (`gateway`, `httproute`, `tlsroute`) {#gateway-api-v1-crd-schemas-gateway-httproute-tlsroute}
 
-Todos compartilham a mesma filosofia no nível do Verum: objetos de protocolo tipados,
-erros tipados, streams assíncronos para loops de rotação / reconciliação e
-rede em Verum puro sobre `core.net` e `core.protobuf`, sem bibliotecas
-cliente externas em C/C++.
+| Submódulo | Tipos e variantes |
+| --- | --- |
+| `core.mesh.k8s.gateway` | `GatewayClass` (`name`, `controller_name`, `parameters_ref: Maybe<ParametersRef>`), `Gateway` (`name`, `namespace`, `gateway_class_name`, `listeners: List<K8sListener>`, `addresses: List<ListenerAddress>`), `K8sListener` (`Listener`: `name`, `port`, `protocol: ListenerProtocol` [`Http`, `Https`, `Tcp`, `Tls`, `Udp`, `Grpc`], `hostname`, `tls: Maybe<ListenerTls>`, `allowed_routes: AllowedRoutes`), `ListenerTls` (`mode: TlsMode` [`Terminate`, `Passthrough`], `certificate_refs: List<SecretObjectReference>`), `AddressType` (`IPAddress`, `Hostname`, `NamedAddress`), `FromNamespaces` (`All`, `Selector(Text)`, `Same`), `RouteGroupKind` |
+| `core.mesh.k8s.httproute` | `HTTPRoute` (`name`, `namespace`, `parent_refs: List<ParentReference>`, `hostnames`, `rules: List<HttpRouteRule>`), `HttpRouteRule` (`name`, `matches: List<HttpRouteMatch>`, `filters: List<HttpRouteFilter>`, `backend_refs: List<HttpBackendRef>`, `timeouts: Maybe<HttpTimeouts>`, `session_persistence: Maybe<SessionPersistence>`), `PathMatchType` (`Exact`, `PathPrefix`, `RegularExpression`), `HeaderMatchType` (`HExact`, `HRegularExpression`), `HttpPathModifier` (`ReplaceFullPath(Text)`, `ReplacePrefixMatch(Text)`), `SessionType` (`Cookie`, `HeaderStrategy`) |
+| `core.mesh.k8s.tlsroute` | `TLSRoute` (`name`, `namespace`, `parent_refs: List<ParentReference>`, `hostnames`, `rules: List<TlsRouteRule>`), `TlsRouteRule` (`name`, `backend_refs: List<TlsBackendRef>`), `TlsBackendRef` (`group`, `kind`, `name`, `namespace`, `port`, `weight`) |
+
+#### Todas as seis variantes de `HttpRouteFilter` (`core.mesh.k8s.httproute`) {#all-six-httproutefilter-variants-core-mesh-k8s-httproute}
+
+| Variante | Campos públicos |
+| --- | --- |
+| `RequestHeaderModifier` | `set: List<(Text, Text)>`, `add: List<(Text, Text)>`, `remove: List<Text>` |
+| `ResponseHeaderModifier` | `set: List<(Text, Text)>`, `add: List<(Text, Text)>`, `remove: List<Text>` |
+| `RequestRedirect` | `scheme: Maybe<Text>`, `hostname: Maybe<Text>`, `path: Maybe<HttpPathModifier>`, `port: Maybe<UInt16>`, `status_code: Maybe<UInt16>` |
+| `RequestMirror` | `backend: HttpBackendRef`, `percent: Maybe<UInt32>` |
+| `URLRewrite` | `hostname: Maybe<Text>`, `path: Maybe<HttpPathModifier>` |
+| `ExtensionRef` | `group: Text`, `kind: Text`, `name: Text` |
+
+## Status {#status}
+
+| Submódulo | Status | Suíte de conformidade |
+| --- | --- | --- |
+| `core.mesh.xds.error` | **partial** | [core-tests/mesh/xds/error](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/error) |
+| `core.mesh.xds.types` | **partial** | [core-tests/mesh/xds/types](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/types) |
+| `core.mesh.xds.resources` | **regression-only** | [core-tests/mesh/xds/resources](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/resources) |
+| `core.mesh.xds.client` | **unverified** | [core-tests/mesh/xds/client](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/client) |
+| `core.mesh.k8s.config` | **partial** | [core-tests/mesh/k8s/config](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/config) |
+| `core.mesh.k8s.gateway` | **regression-only** | [core-tests/mesh/k8s/gateway](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/gateway) |
+| `core.mesh.k8s.httproute` | **regression-only** | [core-tests/mesh/k8s/httproute](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/httproute) |
+| `core.mesh.k8s.client` | **unverified** | [core-tests/mesh/k8s/client](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/client) |
+| `core.mesh.k8s.tlsroute` | **unverified** | Ainda sem diretório de suíte independente |
+
+## Veja também {#see-also}
+
+- [`core.net`](/pt-br/docs/stdlib/net) — transportes clientes TCP, TLS 1.3 e HTTP/1.1 usados por `core.mesh`.
+- [`core.http2`](/pt-br/docs/stdlib/http2) — enquadramento HTTP/2 e codec HPACK que dão suporte a `AdsClient`.
+- [`core.protobuf`](/pt-br/docs/stdlib/protobuf) — codec wire protobuf em Verum puro usado pela codificação/decodificação xDS v3.
+- [`core.security`](/pt-br/docs/stdlib/security) — primitivas SPIFFE/X.509 e TLS para identidades de malha mTLS.
+- [`core.async`](/pt-br/docs/stdlib/async) — `AsyncIterator`, `Stream` e `CancellationToken` que conduzem `WatchStream<T>`.

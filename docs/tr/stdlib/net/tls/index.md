@@ -1,254 +1,183 @@
 ---
 sidebar_position: 1
 title: "core.net.tls13 — TLS 1.3"
-description: "Türlenmiş el sıkışma aşamaları, iyileştirme ile kanıtlanmış dökümler ve SMT ile denetlenen oturum değişmezleriyle RFC 8446 + RFC 8449 + RFC 8879’ün saf Verum uygulaması."
+description: "Türlenmiş el sıkışma aşamaları, doğrusal HKDF anahtar çizelgesi ve saf Verum X25519/Ed25519 ilkelleriyle RFC 8446, RFC 8449 ve RFC 8879'un saf Verum uygulaması."
+status: partial
+status_detail: "Kod noktası ve çerçeveleme alt modülleri (alert, cipher_suite, named_group, sig_scheme, version) yorumlayıcı altında kararlıdır (stable); el sıkışma, eklenti, kayıt ve oturum paketleri kısmi veya doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "95a4e41f6e6248be"
+canonicalSha256: "89f3d350746504ab"
 slug: "/tr/docs/stdlib/net/tls"
 ---
 
 # `core.net.tls13` — TLS 1.3 {#core-net-tls13-tls-1-3}
 
-Yüksek düzey [`core.net.tls`](/tr/docs/stdlib/net#tls-transport) akış ön
-yüzünü (`TlsStream`, `TlsConfig` ve `SSL_CERT_FILE` ile platform CA paketi
-yüklemeli `SystemCerts`) tamamen türlenmiş, iyileştirme doğrulamalı bir boru
-hattı ile destekleyen saf bir Verum TLS 1.3 uygulamasıdır. Modül şu
-belirtimleri izler:
+`core.net.tls13`, Verum'un saf Verum TLS 1.3 protokol motorudur (`core/rings.toml` içinde **Katman 5 — domain**). Harici C TLS kütüphanelerine gereksinim duymadan üst düzey [`core.net.tls`](/tr/docs/stdlib/net#tls-transport) akış ön yüzünü (`TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor` ve `SSL_CERT_FILE` ile platform CA paketi yüklemeli `SystemCerts`) destekler.
+
+## Belirtim uyumu {#specification-alignment}
 
 | Belirtim | Başlık | Kapsam |
-|------|-------|-------|
-| [RFC 8446](https://datatracker.ietf.org/doc/html/rfc8446) | The Transport Layer Security (TLS) Protocol Version 1.3 | Kayıt katmanı, el sıkışma, anahtar takvimi, 0-RTT |
-| [RFC 8448](https://datatracker.ietf.org/doc/html/rfc8448) | Example Handshake Traces | Bayt düzeyinde KAT kapsamı |
-| [RFC 8449](https://datatracker.ietf.org/doc/html/rfc8449) | Record Size Limit | `max_fragment_length` eklentisi |
-| [RFC 8879](https://datatracker.ietf.org/doc/html/rfc8879) | Certificate Compression | brotli / zstd sıkıştırmasıyla birlikte çalışabilirlik |
-| [RFC 5869](https://datatracker.ietf.org/doc/html/rfc5869) | HKDF | Anahtar takvimi ilkeli |
-| [RFC 9147 §4.2](https://datatracker.ietf.org/doc/html/rfc9147) | DTLS 1.3 early-data semantics | QUIC 0-RTT tarafından çapraz başvurulu |
+| --- | --- | --- |
+| [RFC 8446](https://datatracker.ietf.org/doc/html/rfc8446) | Transport Layer Security (TLS) Protocol Version 1.3 | Kayıt katmanı, el sıkışma durum makineleri, HKDF anahtar çizelgesi, 0-RTT |
+| [RFC 8448](https://datatracker.ietf.org/doc/html/rfc8448) | Example Handshake Traces | Tel düzeyi iz hizalaması |
+| [RFC 8449](https://datatracker.ietf.org/doc/html/rfc8449) | Record Size Limit | `record_size_limit` eklentisi |
+| [RFC 8701](https://datatracker.ietf.org/doc/html/rfc8701) | GREASE | Genişletilebilirlik GREASE yardımcıları |
+| [RFC 8879](https://datatracker.ietf.org/doc/html/rfc8879) | TLS Certificate Compression | `compress_certificate` eklentisi ve sıkıştırılmış sertifika iletileri |
+| [RFC 5869](https://datatracker.ietf.org/doc/html/rfc5869) | HKDF | Anahtar çizelgesi türetme ilkeli |
 
-Verum’daki TLS 1.3 tasarımı, tel-ayna (wire-mirror) uygulamalarından iki
-bilinçli ayrım içerir:
+Verum'da TLS 1.3 iki yapısal özelliği vurgular:
 
-1. **Türlenmiş el sıkışma aşamaları** — oturum değeri, el sıkışma durumunu bir
-   tür parametresi olarak taşır. `Handshaking` durumundan `Established`
-   durumuna geçmek bir çalışma zamanı denetimi değil, bir tür geçişidir.
-2. **Bağımlı parametre olarak döküm özeti** — her el sıkışma iletisi,
-   eklenmesi gereken ön ek özeti ile dizinlenir; böylece döküm uyuşmazlığı
-   hataları (ör. Lucky-13 tarzı) çalışma zamanı protokol durdurmaları yerine
-   derleme zamanı hataları olur.
+1. **Türlenmiş oturum ve el sıkışma aşamaları** — `TlsClient<Phase>` ve `TlsServer<Phase>` yaşam döngüsü aşamalarını (`Handshaking`, `Established`, `Closed`) tür düzeyinde taşır; `ClientSm` / `ServerSm` ise her RFC 8446 el sıkışma adımını açık bir durum varyantı olarak kodlar.
+2. **Aşamalı anahtar çizelgesi ve monotonik döküm** — `EarlySecret`, `HandshakeSecret`, `MasterSecret` ve `TrafficSecret`, `Transcript` anlık görüntülerini tüketen ayrı türlerdir ve aşamalar arası sırların yanlış kullanımını önler.
 
 ## Modül haritası {#module-map}
 
-| Sorumluluk | Modül | Temel türler |
-|---------|--------|-----------|
-| Kayıt katmanı | `core.net.tls13.record` | `RecordAead`, `ContentType`, `ProtectedRecord` |
-| Anahtar takvimi | `core.net.tls13.keyschedule.{derive_secret, schedule}` | `EarlySecret`, `HandshakeSecret`, `MasterSecret` |
-| El sıkışma sürücüsü | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `HandshakeDriver` |
-| Türlenmiş oturum | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Progress` |
-| Şifreleme paketleri | `core.net.tls13.cipher_suite` | `CipherSuite`, `AeadKind`, `HashKind` |
-| Adlandırılmış gruplar | `core.net.tls13.named_group` | `NamedGroup`, `Curve25519`, `P256`, `P384`, `P521` |
-| İmza şemaları | `core.net.tls13.sig_scheme` | `SignatureScheme`, `default_offer_list` |
-| Eklentiler | `core.net.tls13.handshake.extension` | `Extension`, SNI, ALPN, KeyShare, EarlyData, … |
-| Uyarılar | `core.net.tls13.alert` | `Alert`, `AlertLevel`, `AlertDescription` |
-| 0-RTT / sürdürme | `core.net.tls13.handshake.{early_data, psk, ticket_issuer}` | `EarlyKeys`, `PskIdentity`, `ClientSession` |
-| El sıkışma sonrası doğrulama | `core.net.tls13.handshake.post_handshake_auth` | `PostHandshakeAuthExt`, CertificateRequest tetikleyicisi |
-| Yeniden oynatma koruması | `core.net.tls13.handshake.zero_rtt_antireplay` | `AntiReplayCache`, bloom filtresi + vuruş kaydı |
-| kTLS devri | `core.net.tls13.record.ktls` | Linux 5.x çekirdeğe devredilmiş kayıt katmanı |
+| Konu | Modül | Temel türler ve işlevler |
+| --- | --- | --- |
+| Kayıt katmanı | `core.net.tls13.record` | `AeadState`, `ContentType`, `TlsPlaintext`, `Tls13RecordError`, `HandshakeReassembler`, `seal_all` |
+| Anahtar çizelgesi | `core.net.tls13.keyschedule` | `SecretBytes`, `EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`, `TrafficKeys` |
+| El sıkışma durum makineleri | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `Tls13ClientConfig`, `ServerConfig`, `Transcript`, `HandshakeMessage` |
+| Türlenmiş oturumlar | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Handshaking`, `Established`, `Closed`, `Progress`, `ServerProgress` |
+| Şifre paketleri | `core.net.tls13.cipher_suite` | `CipherSuite`, `AeadKind`, `HashKind`, `select_server_suite` |
+| Adlandırılmış gruplar | `core.net.tls13.named_group` | `NamedGroup` (`X25519`, `Secp256r1`, `Secp384r1`, `Secp521r1`, `X448`, `Ffdhe2048`…) |
+| İmza şemaları | `core.net.tls13.sig_scheme` | `SignatureScheme`, `default_offer_list`, `is_valid_for_certificate_verify` |
+| Eklentiler | `core.net.tls13.handshake.extension` | `Extension`, `ExtensionContext`, SNI, ALPN, KeyShare, EarlyData, PostHandshakeAuthExt, QUIC TP |
+| Uyarılar ve hatalar | `core.net.tls13.{alert, error}` | `AlertRecord`, `AlertLevel`, `AlertDescription`, `TlsError` |
+| 0-RTT ve sürdürme | `core.net.tls13.handshake.{early_data, psk, resumption, ticket_issuer, resume_verify}` | `EarlyKeys`, `PskIdentity`, `OfferedPsks`, `ClientSession`, `ResumedSession`, `issue_post_handshake_ticket` |
+| Tekrar oynatma koruması | `core.net.tls13.handshake.zero_rtt_antireplay` | `ReplayCache`, `ReplayConfig`, `ReplayStats`, `ReplayGuard`, `NoReplayGuard` |
+| SNI yönlendirme | `core.net.tls13.handshake.sni_resolver` | `ServerNameResolver`, `ServerIdentity`, `ExactMatchResolver`, `SniResolveError` |
+| Sertifika sıkıştırma | `core.net.tls13.cert_compress` | `CertCompressionAlgorithm`, `CompressCertificate`, `CompressedCertificate` |
+| GREASE | `core.net.tls13.handshake.grease` | `grease_extension` ve RFC 8701 kod noktası yardımcıları |
 
 ## Türlenmiş oturum akışı {#typed-session-flow}
 
-Bir uygulama güven deposu, `ClientHello.random` için taze bir 32 baytlık CSPRNG
-değeri ve sunulacak gruplar, şifreleme paketleri, imza şemaları ile ALPN
-protokollerini kullanarak bir istemci yapılandırması oluşturun.
+Bir uygulama `TrustStore` deposu, `ClientHello.random` için taze bir 32 baytlık CSPRNG değeri ve sunulan adlandırılmış gruplar, şifre paketleri, imza şemaları ile ALPN protokolleriyle bir istemci yapılandırması oluşturun:
 
 ```verum
-mount core.net.tls13.handshake.client_sm.Tls13ClientConfig;
-mount core.net.tls13.cipher_suite.CipherSuite;
-mount core.net.tls13.named_group.NamedGroup;
-mount core.net.tls13.sig_scheme.SignatureScheme;
-mount core.net.tls13.error.TlsError;
-mount core.security.x509.TrustStore;
+mount core.net.tls13.handshake.client_sm.{Tls13ClientConfig};
+mount core.net.tls13.cipher_suite.{CipherSuite};
+mount core.net.tls13.named_group.{NamedGroup};
+mount core.net.tls13.sig_scheme.{SignatureScheme};
+mount core.net.tls13.error.{TlsError};
+mount core.security.x509.{TrustStore};
 
-fn client_config(name: Text, trust: TrustStore, random: [Byte; 32])
-    -> Result<Tls13ClientConfig, TlsError> {
-    Tls13ClientConfig.new(name, trust, random, [NamedGroup.X25519],
-        [CipherSuite.TlsAes128GcmSha256], [SignatureScheme.Ed25519Scheme], [])
+fn client_config(
+    name: Text,
+    trust: TrustStore,
+    random: [Byte; 32],
+) -> Result<Tls13ClientConfig, TlsError> {
+    Tls13ClientConfig.new(
+        name,
+        trust,
+        random,
+        [NamedGroup.X25519],
+        [CipherSuite.TlsAes128GcmSha256],
+        [SignatureScheme.Ed25519Scheme],
+        [],
+    )
 }
 ```
 
-`TlsClient.new(config)` el sıkışmayı başlatır ve el sıkışan oturumu ile giden
-`ClientHello` baytlarını döndürür. Çözülmüş bir el sıkışma iletisini `progress`
-işlevine iletin. `Progress.Continue` veya `Progress.Done` tarafından döndürülen
-oturum üzerinde `take_pending()` çağrısı yapın. Bu işlev kuyruğa alınmış el
-sıkışma iletilerini bir kez aktarır. Son istemci uçuşu `Finished` içerir.
-Kayıt katmanı, uygulama verisi göndermeden önce o iletiyi istemci el sıkışma
-trafik anahtarıyla korumalıdır.
-[RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)
+`TlsClient.new(config)` el sıkışmayı başlatır ve giden `ClientHello` el sıkışma baytlarını içeren `(TlsClient<Handshaking>, List<Byte>)` döndürür. Çözümlenen her eş el sıkışma iletisini `progress(&inbound)` işlevine besleyin. Kuyruktaki giden el sıkışma baytlarını bir kez boşaltmak için `Progress.Continue` veya `Progress.Done` içinde döndürülen oturum üzerinde `take_pending()` çağırın; son istemci uçuşu `Finished` taşır ve kayıt katmanı bunu uygulama verisi göndermeden önce istemci el sıkışma trafik anahtarı altında korur ([RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)).
 
-Kurulmuş bir istemci veya sunucu `write` ve `recv` yöntemlerini dışa açar.
-`TlsServer<Closed>.connected_summary()`, kapalı sunucunun yaşam süresi boyunca
-müzakere özetini ödünç verir. Hem X25519 anahtar paylaşımı türetimi
-(`verum.x25519.scalar_mult`) hem de Ed25519 imzalama/doğrulama
-(`core.security.ecc.ed25519`), harici C kriptografi kütüphaneleri olmadan
-çalışır.
+Kurulmuş bir `TlsClient<Established>` veya `TlsServer<Established>`, `write(&mut self, data: &[Byte])` ve `recv(&mut self, wire: &[Byte])` yöntemlerini sunar. `TlsServer<Closed>.connected_summary()`, kapalı sunucunun yaşam süresi boyunca müzakere özetini ödünç alır. Hem X25519 anahtar değişimi hem de Ed25519 imzalama/doğrulama (`core.security.ecc.ed25519`) harici C kriptografi kütüphaneleri olmadan saf Verum içinde çalışır.
 
-## Anahtar takvimi (RFC 8446 §7.1) {#key-schedule-rfc-8446-7-1}
+## Anahtar çizelgesi (RFC 8446 §7.1) {#key-schedule-rfc-8446-7-1}
 
-Anahtar takvimi doğrusal bir HKDF zinciridir. Bir gizli anahtarın yanlış
-etiketlenmesinin (örneğin, `server_handshake_secret` içinden `c hs traffic`
-gizli anahtarının türetilmesinin) tür sistemi tarafından yakalanması için her
-türetme ayrı bir işlevdir:
+Anahtar çizelgesi, aşamalar arası sır karışıklığının derleme zamanında reddedilmesi için her aşama için ayrı türlere sahip doğrusal bir HKDF zinciridir:
 
 ```text
-zero_salt                        PSK (veya sıfır)
+zero_salt                        PSK (or zero)
    │                               │
    └─── HKDF-Extract ──────────────┘
                  │
-              early_secret
+              EarlySecret
                  │
           ┌──────┼──────────┐
           │      │          │
-        c e      c hs        e exp
-     traffic   master       master
+     c e traffic │     e exp master
                  │
-          Derive-Secret
+          Derive-Secret("derived")
                  │
               ECDHE(e, s)
                  │
-       HKDF-Extract(., .)
+        HKDF-Extract(., .)
                  │
-          handshake_secret
-                 │
-          ┌──────┼──────────┐
-          │      │          │
-        c hs    s hs         ...
-       traffic traffic
-                 │
-              zero_salt
-                 │
-        HKDF-Extract
-                 │
-          master_secret
+           HandshakeSecret
                  │
           ┌──────┼──────────┐
           │      │          │
-     c ap     s ap        exp
-    traffic  traffic     master
+    c hs traffic │     s hs traffic
+                 │
+             zero_salt
+                 │
+        HKDF-Extract(., .)
+                 │
+            MasterSecret
+                 │
+          ┌──────┼──────────┐
+          │      │          │
+    c ap traffic │     exp / res master
+            s ap traffic
 ```
 
-Üç giriş noktası (`early_secret`, `handshake_secret`, `master_secret`) ayrı
-türlerdir; `derive_secret` özet (`Sha256`, `Sha384`) üzerinde modül
-parametrelidir.
+`EarlySecret`, `HandshakeSecret`, `MasterSecret` ve `TrafficSecret` türleri `core.net.tls13.keyschedule.schedule` içinde yer alır ve hem `HashKind.Sha256` hem de `HashKind.Sha384` destekler.
 
-## İyileştirme sözleşmeleri (V1–V9) {#refinement-contracts-v1-v9}
+## Protokol değişmezleri {#protocol-invariants}
 
-Tür düzeyinde kodlanan ve `verum verify` tarafından kanıtlanan değişmezler:
+Modül mimarisi, türleri ve kodekleri boyunca şu çekirdek RFC 8446 değişmezlerini zorunlu kılar:
 
-| # | Değişmez | Modül |
-|---|-----------|--------|
-| V1 | Kayıt sırası monoton (yön başına) | `record` |
-| V2 | AEAD nonce = statik IV xor sıra sayacı (§5.3) | `record` |
-| V3 | `SignatureScheme.default_offer_list()` ayrık + boş değil | `sig_scheme` |
-| V4 | `CipherSuite.aead_kind()` özet türüyle eşleşir (TLS 1.3 demet değişmezi) | `cipher_suite` |
-| V5 | Döküm özeti monoton olarak genişler | `handshake.transcript` |
-| V6 | El sıkışma sonrası doğrulama CertificateRequest, 0 veya daha fazla konumda izin verilir | `handshake.post_handshake_auth` |
-| V7 | Yeniden oynatma koruması `(psk_id, ClientHello özeti)` penceresi asla küçülmez | `handshake.zero_rtt_antireplay` |
-| V8 | Uyarı düzeyleri (`Warning`/`Fatal`) açıklama sayımını tüketir | `alert` |
-| V9 | Anahtar güncelleme sınırları ≥ gizlilik sınırı | QUIC `key_update` ile paylaşılır |
+| Değişmez | Zorunlu kılındığı yer |
+| --- | --- |
+| Yön başına AEAD sıra sayacı monotonik olarak artar ve `UInt64` taşmasında kapalı hata (fail-closed) verir | `core.net.tls13.record.aead` (`AeadState`) |
+| Kayıt başına AEAD nonce değeri, statik 12 baytlık IV ile büyük-endian 64 bit sıra sayacının XOR sonucuna eşittir (§5.3) | `core.net.tls13.record.aead` |
+| `SignatureScheme.default_offer_list()` benzersiz ve boştan farklıdır; `CertificateVerify` için SHA-1 ve RSA PKCS#1 v1.5 reddedilir | `core.net.tls13.sig_scheme` |
+| Her `CipherSuite` temiz biçimde RFC 8446 `(AeadKind, HashKind)` çiftine eşlenir | `core.net.tls13.cipher_suite` |
+| `Transcript` monotonik olarak genişler ve HelloRetryRequest üzerinde sentetik `message_hash` üzerinden yeniden tohumlanır (§4.4.1) | `core.net.tls13.handshake.transcript` |
+| Sürüm düşürme nöbetçileri (`DOWNGRADE_SENTINEL_TLS12` / `DOWNGRADE_SENTINEL_TLS11`) sürüm düşürülmüş el sıkışmaları durdurur (§4.1.3) | `core.net.tls13.version` ve `client_sm` |
+| Dönen iki kovalı Bloom-filtresi `ReplayCache`, tam tazelik penceresini ek süre örtüşmesiyle kapsar (§8.2) | `core.net.tls13.handshake.zero_rtt_antireplay` |
+| `Finished` ve PSK bağlayıcıları (binder) için sabit zamanlı MAC doğrulaması | `core.net.tls13.handshake.{client_sm, server_sm, psk}` |
 
-Her değişmezin `vcs/specs/L2-standard/net/tls13/` altında bir teorem dosyası
-vardır. Kanıtlar, HKDF’nin RFC 5869 belirtimine karşı aksiyomlaştırılmış
-olmasına dayanır (`verum audit --framework-axioms` üzerinden görülebilir).
+:::note{title="Gizli veri tamponu işleme"}
+`SecretBytes`, `List<Byte>` türünü türlenmiş bir gizli veri taşıyıcısı olarak sarar; bırakma (drop) sırasında otomatik sıfırlama henüz derleyici tarafından üretilmediğinden, katı bellek temizleme gereksinimleri olan çağıranlar hassas tamponları bırakmadan önce açıkça üzerine yazmalıdır.
+:::
 
-## 0-RTT / sürdürme {#0-rtt-resumption}
+## 0-RTT ve oturum sürdürme {#0-rtt-and-session-resumption}
 
-Bir sunucu, istemcinin `Finished` iletisini aldıktan sonra bir
-`NewSessionTicket` gönderebilir. Kurulmuş bir istemcide `recv`, en son el
-sıkışma sonrası olayı `last_post_handshake()` aracılığıyla erişilebilir kılar.
-Bu olay `NewSession(ticket)` olduğunda biletin sahibi çağırıcıdır. Bir sonraki
-el sıkışma sonrası iletiyi işlemeden veya oturumu kapatmadan önce onu alın.
-`close` bu olayı temizler.
-[RFC 8446 §4.6.1](https://www.rfc-editor.org/rfc/rfc8446#section-4.6.1)
+İstemcinin `Finished` iletisini aldıktan sonra sunucu, `core.net.tls13.handshake.ticket_issuer` aracılığıyla bir veya daha fazla `NewSessionTicket` iletisi yayımlayabilir. Kurulmuş bir istemcide `recv`, en son el sıkışma sonrası olayı `last_post_handshake()` üzerinden sunar. Bu çağrı `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))` döndürdüğünde, bir sonraki el sıkışma sonrası iletiyi işlemeden veya (bekleyen olayları temizleyen) `close()` çağrısı yapmadan önce biletin sahipliğini alın.
 
-`TlsClient.new(config)` yeni bir el sıkışma başlatır. Kayıtlı bir bilet sunmak
-ve erken uygulama verisi göndermek, genel API’nin sağlamadığı bir sürdürülen
-istemci yapıcısı gerektirir.
+`TlsClient.new(config)` her zaman yeni bir 1-RTT el sıkışması başlatır; kaydedilmiş bir bilet sunan ve erken uygulama verisi gönderen herkese açık bir sürdürülmüş istemci yapıcısı henüz `TlsClient` üzerinde sunulmamaktadır. Sunucu tarafı PSK doğrulaması (`core.net.tls13.handshake.resume_verify.verify_offered_psks`) ve 0-RTT tekrar oynatma koruması (`ReplayCache` dönen Bloom filtreleri ve tek kullanımlık bilet izleme) sans-I/O bileşenleri olarak mevcuttur.
 
-Sunucu yeniden oynatma korumasını uygulamak zorundadır. `zero_rtt_antireplay`,
-RFC 8446 §8 uyarınca iki strateji sunar: tek kullanımlık biletler (ilk
-kullanımda yakma) ve `(psk_id, ClientHello-özeti)` üzerinde bloom filtresi
-tekilleştirmesi.
+## El sıkışma sonrası kimlik doğrulama ve kTLS yük boşaltma {#post-handshake-authentication-ktls-offload}
 
-## El sıkışma sonrası kimlik doğrulama (RFC 8446 §4.6.2) {#post-handshake-authentication-rfc-8446-4-6-2}
-
-`post_handshake_auth.PostHandshakeAuthExt`, el sıkışma tamamlandıktan sonra
-sunucunun herhangi bir noktada bir `CertificateRequest` üretmesine olanak
-tanır. Türlenmiş oturum, istemci el sıkışma sonrası `Certificate` iletisini
-gönderdiğinde tersine dönen bir hayalet (phantom) `HasClientAuth` parametresi
-taşır; böylece uygulama katmanı iyileştirme türlenmiş bir bağlamda
-`client.is_authenticated()` doğrulamasını ileri sürebilir.
-
-## kTLS devri {#ktls-offload}
-
-`core.net.tls13.record.ktls`, Linux 5.x çekirdeğe devredilmiş bir kayıt
-katmanını dışa açar: el sıkışma tamamlandığında `TlsClient<Established>`,
-`setsockopt(TLS_TX)` / `setsockopt(TLS_RX)` aracılığıyla trafik anahtarlarını
-çekirdeğe devredebilir. Sonraki `write`/`read` işlemleri yalın `TcpStream` G/Ç
-üzerinden geçer — AEAD’yi çekirdek uygular. Bu, TLS 1.3 durum makinesi
-güvencelerini zayıflatmadan (el sıkışma, anahtar güncelleme, uyarılar ve el
-sıkışma sonrası kimlik doğrulamanın tümü Verum’da kalır) veri düzleminde bir
-kopyalamadan tasarruf sağlar.
-
-## Testler {#testing}
-
-- Bayt düzeyinde RFC 8448 izleri:
-  `vcs/specs/L2-standard/net/tls13/rfc8448_*.vr` (§3, §4, §5, §6, §7).
-- Uyarı testleri, her iki düzeydeki tüm uyarı açıklamalarını sınar.
-- Yeniden oynatma koruması önbelleği birim testleri 10⁶ girdili bloom
-  filtrelerini benzetir ve yanlış pozitif oranını doğrular.
+- **El sıkışma sonrası kimlik doğrulama (RFC 8446 §4.6.2):** `core.net.tls13.handshake.extension`, `Extension.PostHandshakeAuthExt` tel eklentisini (ID 49) modeller ve `core.net.tls13.handshake.messages`, `CertificateRequest` (tür 13) kodlar/çözer. Otomatik el sıkışma sonrası istemci yeniden kimlik doğrulaması `TlsClient`/`TlsServer` içine bağlanmamıştır.
+- **Çekirdek TLS (kTLS) yük boşaltma:** kTLS, `core.net.tls13.record` içinde değil, akış sarmalayıcısı [`core.net.tls.TlsStream.enable_ktls(&mut self)`](/tr/docs/stdlib/net#tls-transport) üzerinde sunulur. Bir Linux soketi üzerinde TLS 1.3 el sıkışması tamamlandığında `enable_ktls`, anlaşılan trafik anahtarlarını çekirdek soketine yükler; böylece el sıkışma, anahtar güncelleme ve uyarı mantığını Verum'da tutarken sonraki okumalar ve yazmalar AEAD işlemini çekirdeğe devreder.
 
 ## Derinlemesine sayfalar {#deep-dive-pages}
 
-- [El sıkışma durum makinesi (RFC 8446 §4)](/tr/docs/stdlib/net/tls/handshake) — türlenmiş
-  durumlu istemci / sunucu ilerlemesi, tüm 10 el sıkışma iletisi, döküm özeti
-  katlama + HRR yeniden tohumlama, Finished MAC, CertificateVerify bağlamı.
-- [Eklentiler (RFC 8446 §4.2)](/tr/docs/stdlib/net/tls/extensions) — tel yerleşimiyle
-  eksiksiz katalog: SNI, ALPN, key_share, supported_versions, PSK, early_data,
-  signature_algorithms(_cert), cookie, status_request, record_size_limit,
-  quic_transport_parameters.
-- [Anahtar takvimi (RFC 8446 §7)](/tr/docs/stdlib/net/tls/keyschedule) —
-  HKDF-Expand-Label, Derive-Secret, early → handshake → master zinciri, V1/V2
-  teoremleri.
-- [Kayıt katmanı (RFC 8446 §5)](/tr/docs/stdlib/net/tls/record-layer) — TLSPlaintext dış
-  üst bilgisi, TLSInnerPlaintext, AEAD mühürleme/açma, tek kullanımlık sayı
-  (nonce) oluşturma, V8 monotonluğu.
-
-## Ayrıca bkz. {#see-also}
-
-- [`core.net.quic`](/tr/docs/stdlib/net/quic/) — QUIC, CRYPTO çerçeveleri
-  aracılığıyla `tls13.handshake` modülünü tüketir; `session` yüzeyi yeniden
-  kullanılır.
-- [`core.net.h3`](/tr/docs/stdlib/net/http3/) — ALPN ile müzakere edilen HTTP/3
-  bunun üzerinde çalışır.
-- [`core.security`](/tr/docs/stdlib/security/overview) — sertifika zinciri
-  doğrulaması (`TrustStore.verify(...)`) ve anahtar takviminin tükettiği
-  şifreleyici / AEAD / KDF ilkelleri.
+- [El sıkışma durum makinesi (RFC 8446 §4)](/tr/docs/stdlib/net/tls/handshake) — `ClientSm` / `ServerSm` ilerleyişi, el sıkışma iletileri, döküm katlama, HRR yeniden tohumlama, `Finished` MAC, `CertificateVerify` ve sürdürme bileti doğrulaması.
+- [Eklentiler (RFC 8446 §4.2)](/tr/docs/stdlib/net/tls/extensions) — tel yerleşimi, taşıyıcı bağlamları, GREASE, PSK, erken veri ve QUIC aktarım parametreleriyle eklenti kataloğu.
+- [Anahtar çizelgesi (RFC 8446 §7)](/tr/docs/stdlib/net/tls/keyschedule) — `HKDF-Expand-Label`, `Derive-Secret`, erken/el sıkışma/ana türetme, trafik anahtarları ve `KeyUpdate` döndürmesi.
+- [Kayıt katmanı (RFC 8446 §5)](/tr/docs/stdlib/net/tls/record-layer) — `TlsPlaintext`, iç düz metin dolgusu, `AeadState` mühürleme/açma, nonce oluşturma ve `HandshakeReassembler`.
 
 ## Durum {#status}
 
-`core.net.tls13`; saf Verum X25519 ve Ed25519 ilkelleriyle desteklenen RFC 8446
-1-RTT ve 0-RTT el sıkışma durum makinesini, HKDF anahtar takvimini,
-HelloRetryRequest’i, sunucu tarafı el sıkışma sonrası kimlik doğrulamasını,
-yeniden oynatma koruma önbelleklerini (bloom filtresi ve vuruş kaydı
-stratejileri), kayıt korumasını ve Linux kTLS devrini uygular.
+| Alt modül | Durum | Uyumluluk paketi |
+| --- | --- | --- |
+| `core.net.tls13` (şemsiye) | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| `core.net.tls13.alert` | **stable** | [core-tests/net/tls13/alert](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/alert) |
+| `core.net.tls13.cipher_suite` | **stable** | [core-tests/net/tls13/cipher_suite](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/cipher_suite) |
+| `core.net.tls13.named_group` | **stable** | [core-tests/net/tls13/named_group](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/named_group) |
+| `core.net.tls13.sig_scheme` | **stable** | [core-tests/net/tls13/sig_scheme](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/sig_scheme) |
+| `core.net.tls13.version` | **stable** | [core-tests/net/tls13/version](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/version) |
+| `core.net.tls13.cert_compress` | **unverified** | [core-tests/net/tls13/cert_compress](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/cert_compress) |
+| `core.net.tls13.error` | **unverified** | [core-tests/net/tls13/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/error) |
+| `core.net.tls13.handshake.{client_sm, extension, grease, messages}` | **unverified** | [core-tests/net/tls13/handshake](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/handshake) |
+| `core.net.tls13.record.content_type` | **unverified** | [core-tests/net/tls13/record/content_type](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/record/content_type) |
 
-`core.net.tls13` alt modülleri genelindeki uyumluluk kapsamı yorumlayıcıda
-kısmidir ve erken uygulama verisiyle kayıtlı bir bilet sunmaya yönelik bir
-sürdürülen istemci yapıcısı genel `TlsClient` API’sinde dışa açılmamıştır.
-Alt modül başına uyumluluk durumu için `core-tests/INVENTORY.md` dosyasını;
-RFC 8448 bilinen yanıt izleri ve SMT ile kanıtlanan iyileştirme teoremleri
-(`V1`, `V2`, `V8`) için `vcs/specs/L2-standard/net/tls13/` dizinini inceleyin.
+## Ayrıca bakınız {#see-also}
 
-Modül genelindeki güvenlik hijyeni; sabit zamanlı gizli anahtar
-karşılaştırmasını, gizli bayt arabellekleri için düşürmede sıfırlamayı,
-protokol sürüm düşürme önlemini, platform CSPRNG entropisini, 0-RTT yeniden
-oynatma korumasını ve hatalı biçimlendirilmiş girdi reddini zorunlu kılar.
+- [`core.net.tls`](/tr/docs/stdlib/net#tls-transport) — üst düzey `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor` ve `enable_ktls`.
+- [`core.net.quic`](/tr/docs/stdlib/net/quic/) — QUIC, `CRYPTO` çerçeveleri içinde `core.net.tls13.handshake` taşır.
+- [`core.net.h3`](/tr/docs/stdlib/net/http3/) — QUIC üzerine katmanlandırılmış ALPN müzakereli HTTP/3.
+- [`core.security`](/tr/docs/stdlib/security/overview) — X.509 `TrustStore.verify`, AEAD'ler, eğriler ve HKDF ilkelleri.

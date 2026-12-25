@@ -1,14 +1,24 @@
 ---
 sidebar_position: 4
-title: "kdf — penurunan kunci HKDF"
-description: "HKDF (RFC 5869) di atas SHA-256 / SHA-384 / SHA-512 — fungsi penurunan kunci standar untuk TLS 1.3, QUIC, dan protokol modern."
+title: "kdf — HKDF, PBKDF2, dan Argon2id"
+description: "Fungsi penurunan kunci — HKDF (RFC 5869), PBKDF2-HMAC (RFC 8018), dan Argon2id memory-hard (RFC 9106)."
+status: unverified
+status_detail: "HKDF dan PBKDF2 berada di Ring 1.5 (primitif-bita); Argon2id berada di Ring 5 (domain). Ketiganya merupakan implementasi Verum murni yang rangkaiannya di bawah core-tests/security/kdf/* masih berstatus unverified dalam inventaris kesesuaian."
 locale: "id"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "edf9fcc4cf6f7ff3"
+canonicalSha256: "4ac34da95fe61115"
 slug: "/id/docs/stdlib/security/kdf"
 ---
 
-# `core.security.kdf` — penurunan kunci HKDF {#core-security-kdf-hkdf-key-derivation}
+# `core.security.kdf` — fungsi penurunan kunci {#core-security-kdf-key-derivation-functions}
+
+**Ring 1.5 (`hkdf`, `pbkdf2`) / Ring 5 (`argon2`) — Fungsi penurunan kunci dan peregangan kata sandi Verum murni**
+
+| Submodul | Standar | Ring | Entropi masukan | Penggunaan umum |
+|---|---|---|---|---|
+| `core.security.kdf.hkdf` | RFC 5869 | Ring 1.5 | IKM berentropi tinggi (ECDH, CSPRNG, HSM) | Jadwal kunci TLS 1.3 / QUIC, sub-kunci terpisah domain |
+| `core.security.kdf.pbkdf2` | RFC 8018 §5.2 | Ring 1.5 | Kata sandi berentropi rendah | Peregangan kata sandi FIPS 140, SCRAM-SHA-256, KDF warisan |
+| `core.security.kdf.argon2` | RFC 9106 (v0x13) | Ring 5 | Kata sandi berentropi rendah | Peng-hash-an kata sandi memory-hard modern dan penurunan kunci |
 
 ## Apa itu KDF dan mengapa kita membutuhkannya? {#what-is-a-kdf-and-why-do-we-need-one}
 
@@ -188,7 +198,7 @@ fn establish_session(my_sk: &X25519SecretKey, peer_pk: &X25519PublicKey)
     hkdf_sha256(salt, &shared.as_slice(), b"nonce iv",
                 12, &mut nonce_iv)?;
 
-    Ok(SessionKeys { aead: aead_key, mac: mac_key, iv: nonce_iv })
+    Result.Ok(SessionKeys { aead: aead_key, mac: mac_key, iv: nonce_iv })
 }
 ```
 
@@ -215,7 +225,7 @@ fn derive_suite_of_keys(master: &[Byte]) -> Result<SessionKeys, HkdfError> {
     hkdf_expand_sha256(&prk, b"mac", 32, &mut k2)?;
     hkdf_expand_sha256(&prk, b"iv",  16, &mut k3)?;
 
-    Ok(SessionKeys { enc: k1, mac: k2, iv: k3 })
+    Result.Ok(SessionKeys { enc: k1, mac: k2, iv: k3 })
 }
 ```
 
@@ -319,16 +329,13 @@ per `HashLen` byte keluaran. Dengan referensi HMAC pure-Verum:
 
 Pemeriksaan cepat:
 
-```
+```text
 IKM  = 0x0b0b0b0b0b0b0b0b0b0b0b (11 * 0x0b)
 salt = 0x000102030405060708090a0b0c
 info = 0xf0f1f2f3f4f5f6f7f8f9
 L    = 42
 OKM  = 3cb25f25faacd57a90434f64d0362f2a 2d2d0a90cf1a5a4c5db02d56ecc4c5bf 34007208d5b887185865
 ```
-
-Pembuktian VCS: `vcs/specs/L1-core/security/hmac_hkdf.vr` (bentuk) ditambah
-eksekusi berbasis RFC-5869 di bawah `L1-core/security/run/`.
 
 ## Pertimbangan keamanan {#security-considerations}
 
@@ -370,52 +377,178 @@ eksekusi berbasis RFC-5869 di bawah `L1-core/security/run/`.
 4. **Mengoperkan PRK sebagai IKM ke tahap extract kedua.** Bukan begitu cara
    HKDF dirancang. Sebagai gantinya, *extract* sekali, *expand* berkali-kali.
 
+## `pbkdf2` — KDF berbasis kata sandi (RFC 8018 §5.2) {#pbkdf2-password-based-kdf-rfc-8018-5-2}
+
+`core.security.kdf.pbkdf2` (Ring 1.5) mengimplementasikan peregangan kunci
+berbasis iterasi untuk kata sandi berentropi rendah dan interoperabilitas
+FIPS 140 / SCRAM di seluruh ketiga lebar HMAC SHA-2.
+
+```verum
+mount core.security.kdf.pbkdf2.{
+    MAX_PBKDF2_ITERATIONS, Pbkdf2Error,
+    pbkdf2_hmac_sha256, pbkdf2_hmac_sha384, pbkdf2_hmac_sha512,
+};
+
+public const MAX_PBKDF2_ITERATIONS: UInt32 = 10_000_000_u32;
+
+public type Pbkdf2Error is
+      OutputTooLong
+    | BadIterations
+    | BadOutputLength;
+
+public fn pbkdf2_hmac_sha256(
+    password: &[Byte], salt: &[Byte], iterations: UInt32, out_len: Int,
+) -> Result<List<Byte>, Pbkdf2Error>;
+
+public fn pbkdf2_hmac_sha384(
+    password: &[Byte], salt: &[Byte], iterations: UInt32, out_len: Int,
+) -> Result<List<Byte>, Pbkdf2Error>;
+
+public fn pbkdf2_hmac_sha512(
+    password: &[Byte], salt: &[Byte], iterations: UInt32, out_len: Int,
+) -> Result<List<Byte>, Pbkdf2Error>;
+```
+
+| Batasan | Nilai | Galat saat dilanggar |
+|---|---|---|
+| `out_len` | `1..=1_048_576` (batas 1 MiB) | `Pbkdf2Error.BadOutputLength` |
+| `iterations` | `1..=MAX_PBKDF2_ITERATIONS` (`10_000_000_u32`) | `Pbkdf2Error.BadIterations` |
+
+`pbkdf2_hmac_sha256` menggunakan `PreparedHmacSha256` secara internal sehingga
+pad HMAC dalam dan luar milik kata sandi diserap sekali per penurunan, bukan
+sekali per iterasi.
+
+```verum
+mount core.security.kdf.pbkdf2.{pbkdf2_hmac_sha256, Pbkdf2Error};
+
+fn derive_fips_key(password: &[Byte], salt: &[Byte]) -> Result<List<Byte>, Pbkdf2Error> {
+    // NIST SP 800-63B recommends >= 600,000 iterations for HMAC-SHA-256
+    pbkdf2_hmac_sha256(password, salt, 600_000_u32, 32)
+}
+```
+
+Untuk penyimpanan kata sandi berformat PHC dengan batas bawah iterasi wajib
+(`MIN_PBKDF2_ITERATIONS = 100_000`) dan verifikasi *constant-time*, lihat
+[`core.security.password_hash`](/id/docs/stdlib/security/auth-primitives#passwordhash-phc-modular-format).
+
+---
+
+## `argon2` — KDF memory-hard Argon2id (RFC 9106) {#argon2-argon2id-memory-hard-kdf-rfc-9106}
+
+`core.security.kdf.argon2` (Ring 5) mengimplementasikan Argon2id RFC 9106
+Verum murni (versi `0x13`) yang didukung oleh BLAKE2b RFC 7693, `H'`
+berpanjang variabel, kompresi `G`/`P` BlaMka, dan pengindeksan blok hibrida
+independen-data / bergantung-data. Modul ini menyediakan keduanya:
+
+- **`Argon2idHasher`** — peng-hash-an kata sandi berbatas bawah OWASP yang
+  mengimplementasikan `PasswordHasher` (juga diekspor ulang dari
+  `core.security.password_hash`) yang menghasilkan dan memverifikasi string
+  PHC standar (`$argon2id$v=19$m=<m>,t=<t>,p=<p>$<salt_b64u>$<tag_b64u>`).
+- **`derive_raw`** — penurunan kunci RFC 9106 langsung yang mendukung masukan
+  opsional `secret` (pepper) dan `associated_data`.
+
+### Konstanta dan profil bernama {#constants-and-named-profiles}
+
+| Konstanta / Profil | Nilai | Catatan |
+|---|---|---|
+| `ARGON2_VERSION` | `0x13` (19) | Versi RFC 9106 yang dibekukan |
+| `ARGON2_MIN_SALT_BYTES` / `ARGON2_MAX_SALT_BYTES` | `16` / `256` | Salt hash kata sandi bawaan adalah 16 byte (`derive_raw` menerima `8..=256`) |
+| `ARGON2_MIN_TAG_BYTES` / `ARGON2_MAX_TAG_BYTES` | `16` / `64` | Tag hasher bawaan adalah 32 byte (`derive_raw` menerima `4..=64`) |
+| `ARGON2_OWASP_MIN_MEMORY_KIB` / `ARGON2_MAX_MEMORY_KIB` | `12_288` (12 MiB) / `4_194_304` (4 GiB) | Ditegakkan oleh `validate_params` dan `Argon2idHasher` |
+| `ARGON2_OWASP_MIN_TIME` / `ARGON2_MAX_TIME` | `2` / `2_147_483_647` | Ditegakkan oleh `validate_params` dan `Argon2idHasher` |
+| `ARGON2_MIN_PARALLELISM` / `ARGON2_MAX_PARALLELISM` | `1` / `64` | Ditegakkan bersama `memory_kib >= 8 * parallelism` |
+| `Argon2idProfile.Sensitive` | `m = 19_456` KiB, `t = 2`, `p = 1` | Bawaan sensitif OWASP (`Argon2idHasher.owasp_sensitive()`) |
+| `Argon2idProfile.Interactive` | `m = 65_536` KiB, `t = 3`, `p = 4` | Profil login interaktif |
+| `Argon2idProfile.Paranoid` | `m = 262_144` KiB, `t = 8`, `p = 1` | Perlindungan kunci luring berkeamanan tinggi |
+| `Argon2idProfile.Custom { memory_kib, iterations, parallelism }` | Disediakan operator | Dibangun langsung atau melalui `Argon2idProfile.custom(m, t, p)` |
+
+### Permukaan API {#api-surface}
+
+```verum
+mount core.security.kdf.argon2.{
+    ARGON2_VERSION,
+    ARGON2_MIN_SALT_BYTES, ARGON2_MAX_SALT_BYTES,
+    ARGON2_MIN_TAG_BYTES, ARGON2_MAX_TAG_BYTES,
+    ARGON2_OWASP_MIN_MEMORY_KIB, ARGON2_MAX_MEMORY_KIB,
+    ARGON2_OWASP_MIN_TIME, ARGON2_MAX_TIME,
+    ARGON2_MIN_PARALLELISM, ARGON2_MAX_PARALLELISM,
+    Argon2idProfile, Argon2idParams, Argon2idHasher,
+    params_from_profile, validate_params, derive_raw,
+};
+mount core.security.password_hash.{PasswordHasher, PasswordHashError};
+
+public type Argon2idParams is {
+    public memory_kib:  Int,
+    public iterations:  Int,
+    public parallelism: Int,
+};
+
+public fn params_from_profile(profile: &Argon2idProfile) -> Argon2idParams;
+public fn validate_params(p: &Argon2idParams) -> Result<(), PasswordHashError>;
+
+public fn derive_raw(
+    password:        &[Byte],
+    salt:            &[Byte],
+    secret:          &[Byte],
+    associated_data: &[Byte],
+    params:          &Argon2idParams,
+    tag_len:         Int,
+) -> Result<List<Byte>, PasswordHashError>;
+```
+
+### Contoh cepat — peng-hash-an kata sandi PHC dan penurunan kunci mentah {#quick-examples-phc-password-hashing-and-raw-key-derivation}
+
+```verum
+mount core.security.kdf.argon2.{
+    Argon2idHasher, Argon2idProfile, Argon2idParams, derive_raw,
+};
+mount core.security.password_hash.{PasswordHasher, PasswordHashError};
+
+fn hash_and_verify_password(password: &[Byte]) -> Result<Bool, PasswordHashError> {
+    // OWASP Sensitive defaults: 19 MiB, 2 iterations, 1 lane, 16-byte CSPRNG salt, 32-byte tag
+    let hasher = Argon2idHasher.owasp_sensitive();
+    let phc: Text = hasher.hash(password)?;
+    hasher.verify(password, &phc)
+}
+
+fn derive_vault_key(
+    passphrase: &[Byte],
+    salt: &[Byte],
+    pepper: &[Byte],
+) -> Result<List<Byte>, PasswordHashError> {
+    let params = Argon2idParams.new(65_536, 3, 4);
+    derive_raw(passphrase, salt, pepper, b"vault-v1", &params, 32)
+}
+```
+
+`derive_raw` menegakkan batas spesifikasi RFC 9106 §3 (`m >= 8 * p`,
+`t >= 1`, `1 <= p <= 64`, `8 <= salt.len() <= 256`, `4 <= tag_len <= 64`)
+sehingga vektor uji RFC 9106 dan pemanggil KDF kustom bekerja langsung; untuk
+penyimpanan kata sandi pengguna, selalu utamakan `Argon2idHasher`, yang
+menegakkan batas bawah memori dan iterasi OWASP yang lebih tinggi pada `hash`
+maupun `verify`.
+
 ## Tata letak berkas {#file-layout}
 
 | Berkas | Peran |
 |---|---|
-| `core/security/kdf/hkdf.vr` | HKDF-SHA-{256, 384, 512} |
+| `core/security/kdf/hkdf.vr` | HKDF-SHA-{256, 384, 512} (RFC 5869, Ring 1.5) |
+| `core/security/kdf/pbkdf2.vr` | PBKDF2-HMAC-SHA-{256, 384, 512} (RFC 8018, Ring 1.5) |
+| `core/security/kdf/argon2.vr` | Argon2id + BLAKE2b Verum murni (RFC 9106, Ring 5) |
 
 ## Modul terkait {#related-modules}
 
-- [`core.mac.hmac`](/id/docs/stdlib/mac) — PRF dasarnya.
-- [`core.hash.crypto`](/id/docs/stdlib/hash) — fungsi hash yang menjadi kunci
-  HMAC.
-- [`core.net.tls`](/id/docs/stdlib/net/tls/) — memakai HKDF untuk jadwal kunci
-  TLS 1.3.
-
-## `pbkdf2` — KDF berbasis kata sandi (RFC 8018 §5.2) {#pbkdf2-password-based-kdf-rfc-8018-5-2}
-
-HKDF adalah peregang materi kunci masukan untuk rahasia yang sudah berentropi
-tinggi (misalnya rahasia bersama hasil DH). PBKDF2 adalah peregang berbasis
-iterasi untuk **masukan berentropi rendah** — kata sandi.
-
-```verum
-mount core.security.kdf.pbkdf2.{
-    pbkdf2_hmac_sha256, pbkdf2_hmac_sha384, pbkdf2_hmac_sha512,
-};
-
-let derived = pbkdf2_hmac_sha256(
-    password_bytes, salt_bytes,
-    600_000_u32,    // garis dasar NIST SP 800-63B 2024
-    32,             // byte keluaran
-)?;
-```
-
-Panjang keluaran dibatasi hingga 1 MiB. Masukan iterasi nol ditolak. Tiga lebar
-PRF yang cocok dengan keluarga HMAC yang ada — pilih lebar yang sesuai dengan
-panjang kunci hilir Anda.
-
-Untuk **protokol peng-hash-an kata sandi** tingkat lebih tinggi dengan string
-format modular PHC, batas bawah jumlah iterasi, dan verifikasi *constant-time*
-— lihat [`password_hash`](/id/docs/stdlib/security/auth-primitives#passwordhash-phc-modular-format).
+- [`core.mac.hmac`](/id/docs/stdlib/mac) — PRF dasar untuk HKDF dan PBKDF2.
+- [`core.hash.crypto`](/id/docs/stdlib/hash) — hash SHA-2 dasarnya.
+- [`core.security.password_hash`](/id/docs/stdlib/security/auth-primitives#passwordhash-phc-modular-format) — protokol `PasswordHasher` dan pembungkus format modular PHC.
+- [`core.net.tls`](/id/docs/stdlib/net/tls/) — memakai HKDF untuk jadwal kunci TLS 1.3.
 
 ## Referensi {#references}
 
 - [RFC 5869 — HMAC-based Key Derivation Function (HKDF)](https://datatracker.ietf.org/doc/html/rfc5869)
 - [RFC 8018 §5.2 — PBKDF2](https://datatracker.ietf.org/doc/html/rfc8018#section-5.2)
+- [RFC 9106 — Argon2 Memory-Hard Function](https://www.rfc-editor.org/rfc/rfc9106.html)
 - [NIST SP 800-56C Rev.2](https://doi.org/10.6028/NIST.SP.800-56Cr2) — Derivation of Keying Material
-- [NIST SP 800-63B §5.1.1.2](https://pages.nist.gov/800-63-3/sp800-63b.html#memsecretver)
-  — panduan iterasi pemverifikasi kata sandi (revisi 2024 merekomendasikan ≥ 600rb untuk SHA-256).
+- [NIST SP 800-63B §5.1.1.2](https://pages.nist.gov/800-63-3/sp800-63b.html#memsecretver) — panduan iterasi pemverifikasi kata sandi
 - Krawczyk, "Cryptographic Extraction and Key Derivation" (2010) — bukti keamanan HKDF.
 - [RFC 8446 §7.1](https://datatracker.ietf.org/doc/html/rfc8446#section-7.1) — `HKDF-Expand-Label` TLS 1.3.

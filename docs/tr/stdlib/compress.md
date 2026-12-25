@@ -1,22 +1,32 @@
 ---
 title: "core.compress — sıkıştırma kodekleri"
-description: "Gzip, ham DEFLATE, zlib, LZ4, Brotli ve Zstd sıkıştırma, sınırlı kod çözme ve kodek seçimi."
+description: "Sınırlı kod çözme, açma-bombası koruması ve çalışma zamanı algoritma dağıtımı ile saf Verum Gzip, ham DEFLATE, zlib, Brotli, Zstd (sözlüklerle) ve LZ4 kodekleri."
 status: regression-only
 locale: "tr"
 canonicalId: "stdlib/compress"
-canonicalSha256: "4a47c0ada1a1a414"
+canonicalSha256: "1b97a9dd87e413c7"
 slug: "/tr/docs/stdlib/compress"
 ---
 
-# `core.compress` — sıkıştırma kodekleri {#core-compress-compression-codecs}
+# `core.compress` — Sıkıştırma kodekleri {#core-compress-compression-codecs}
 
-Gzip, ham DEFLATE, zlib, LZ4, Brotli ve Zstd, Verum ile yazılmış kodlayıcılar
-ve sınırlı kod çözücüler sunar. `Identity`, baytları sıkıştırmadan kopyalar.
+`core.compress`, **Halka 5 (domain)** düzeyinde **Gzip** (RFC 1952),
+**ham DEFLATE** (RFC 1951), **zlib** (RFC 1950), **Brotli** (RFC 7932),
+**Zstandard** (RFC 8878, ham ve eğitilmiş sözlükler dahil), **LZ4** (çerçeveli
+ve ham bloklar) ile **Identity** (etkisiz geçiş) biçimlerini kapsayan saf
+Verum tek seferlik kodlayıcılar ve sınırlı kod çözücüler sunar.
 
-## Tek bir gzip üyesinin kodunu çözme {#decode-one-gzip-member}
+Her çözücü, açma bombalarını (decompression bombs) durdurmak için açık bir
+pozitif `max_output_bytes` tavanı zorlar ve herhangi bir hatanın çağıranın
+hedef arabelleğine dokunmaması için çözülmüş baytları işlemsel (transactional)
+olarak aşamalandırır.
 
-Bu tam program, sabit bir gzip üyesinin kodunu çözer ve çıktısını doğrular.
-Bir proje içinde `verum run --tier interpret` ile çalıştırın.
+## Hızlı başlangıç {#quick-start}
+
+### Bir gzip üyesinin kodunu çözme {#decode-a-gzip-member}
+
+Bu tam program sabit bir gzip üyesinin kodunu çözer ve çıktıyı doğrular
+(`verum run --tier interpret` ile çalıştırın):
 
 ```verum
 mount core.compress.mod_gzip.Gzip;
@@ -24,7 +34,9 @@ mount core.compress.mod_gzip.Gzip;
 fn main() {
     // "hello\n" dizgesinin UTF-8 baytlarını içeren tek bir tam gzip üyesi.
     let wire: List<Byte> = [
-        31_u8, 139_u8, 8_u8, 0_u8, 0_u8, 0_u8, 0_u8, 0_u8, 2_u8, 19_u8, 203_u8, 72_u8, 205_u8, 201_u8, 201_u8, 231_u8, 2_u8, 0_u8, 32_u8, 48_u8, 58_u8, 54_u8, 6_u8, 0_u8, 0_u8, 0_u8,
+        31_u8, 139_u8, 8_u8, 0_u8, 0_u8, 0_u8, 0_u8, 0_u8, 2_u8, 19_u8,
+        203_u8, 72_u8, 205_u8, 201_u8, 201_u8, 231_u8, 2_u8, 0_u8,
+        32_u8, 48_u8, 58_u8, 54_u8, 6_u8, 0_u8, 0_u8, 0_u8,
     ];
     let mut output: List<Byte> = List.new();
     let count = Gzip.decode_single(wire.as_slice(), 1024, &mut output).unwrap();
@@ -34,184 +46,219 @@ fn main() {
 }
 ```
 
-Bu örnek yorumlayıcı yürütmesini doğrular. Her sıkıştırma işlemi için yerel
-AOT desteğini kanıtlamaz.
+### Çalışma zamanı `Content-Encoding` dağıtımı ve Zstd sözlükleri {#runtime-content-encoding-dispatch-and-zstd-dictionaries}
 
-## Kod çözme sözleşmesi {#decoding-contract}
+```verum
+mount core.compress.{Algorithm, CompressError, decode, encode};
+mount core.compress.mod_zstd.Zstd;
 
-Aşağıdaki kod çözme yöntemleri `input: &[Byte]`, pozitif bir
-`max_output_bytes: Int` ve `out: &mut List<Byte>` alır. Başarı durumunda
-eklenen bayt sayısıyla birlikte `Result<Int, CompressError>` döndürürler.
+fn roundtrip_http_body(header: &Text, payload: &[Byte]) -> Result<List<Byte>, CompressError> {
+    let algo = Algorithm.from_content_encoding(header).unwrap_or(Algorithm.Identity);
+    let mut compressed: List<Byte> = List.new();
+    let _ = encode(algo, payload, 6, &mut compressed)?;
 
-| Yöntem | Kabul edilen girdi |
-|---|---|
-| `Gzip.decode` | Bir veya daha fazla ardışık tam gzip üyesi. |
-| `Gzip.decode_single` | Tam olarak bir tam gzip üyesi. |
-| `Deflate.decode` | Kapsayıcısız tek bir tam ham DEFLATE akışı. |
-| `Zlib.decode` | Geçerli pencereye, üstbilgiye ve Adler-32 sağlama toplamına sahip tek bir zlib akışı. |
-| `Lz4.decode` | Atlanabilir (skippable) çerçeveler ve bağımlı bloklar dahil tam LZ4 çerçeveleri. |
-| `Lz4.decode_raw` | Tek bir ham LZ4 bloku. |
-| `Brotli.decode` | Tam olarak bir tam Brotli akışı. |
-| `Zstd.decode` | Bitişik ve atlanabilir çerçeveler dahil tam Zstandard çerçeveleri. |
-| `Zstd.decode_with_dict` | Paylaşılan geçmiş ön eki veya eğitilmiş sözlük içeren Zstandard çerçeveleri. |
+    let mut restored: List<Byte> = List.new();
+    let _ = decode(algo, compressed.as_slice(), 1024 * 1024, &mut restored)?;
+    Result.Ok(restored)
+}
 
-Sınır, tüm üyeler veya çerçeveler boyunca eklenen baytların toplamına uygulanır.
-Önceden mevcut çıktı baytları korunur. Başarısızlık durumunda, daha önceki bir
-üye doğru biçimde çözüldükten sonra sonraki bir üye başarısız olsa bile `out`
-değiştirilmeden bırakılır. Kod çözücü çıktıyı eklemeden önce ara bellekte
-hazırlar; bu nedenle API'yi bir akış okuyucusu (streaming reader) gibi ele almak
-yerine hem çözülmüş ara bellek hem de hedef için bellek bütçesi ayırın.
+fn roundtrip_zstd_dict(payload: &[Byte], dict: &[Byte]) -> Result<List<Byte>, CompressError> {
+    let mut wire: List<Byte> = List.new();
+    let _ = Zstd.encode_with_dict(payload, dict, 3, &mut wire)?;
 
-Gzip kod çözme; üstbilgileri, isteğe bağlı üstbilgi alanlarını, varsa üstbilgi
-CRC'sini, yük CRC32'sini ve ISIZE değerini doğrular. DEFLATE; depolanmış
-(stored), sabit Huffman ve dinamik Huffman bloklarını destekler. Geçersiz kod
-ağaçları, ayrılmış semboller, olanaksız geri başvurular ve kesilmiş girdiler
-reddedilir. Sıfır dolgu dahil sondaki fazlalık baytlar reddedilir;
-`decode_single` ayrıca ikinci bir gzip üyesini de reddeder. CRC ve uzunluk
-denetimleri bozulmayı tespit eder; göndericinin kimliğini doğrulamaz.
+    let mut plain: List<Byte> = List.new();
+    let _ = Zstd.decode_with_dict(wire.as_slice(), dict, 1024 * 1024, &mut plain)?;
+    Result.Ok(plain)
+}
+```
 
-## Brotli akışları {#brotli-streams}
+### LZ4 çerçeveleri ve ham bloklar {#lz4-frames-vs-raw-blocks}
 
-`br` ile kodlanmış HTTP içerikleri için `Algorithm.Brotli` kullanın. Kod çözücü,
-[RFC 7932 statik sözlüğünü](https://www.rfc-editor.org/rfc/rfc7932.html#section-8)
-otomatik olarak kullanır. Geri başvurular, akışın penceresi içinde meta-blok
-sınırlarını aşabilir. Halihazırda `out` içinde bulunan baytlar bu geçmişe asla
-girmez.
+Blok ve içerik XXH32 sağlama toplamlarına sahip kendi kendini tanımlayan
+çerçeveli akışlar için `Lz4.encode` / `Lz4.decode`, kapsayan bir kap zaten
+çerçeveleme ve bütünlük denetimleri sağladığında ise `Lz4.encode_raw` /
+`Lz4.decode_raw` kullanın:
 
-`max_output_bytes` sınırı tüm meta-blokların birleşik çıktısını sınırlar.
-`Brotli.decode` herhangi bir bayt eklemeden önce son dolguyu denetler.
-Kesilme, sıfır olmayan dolgu bitleri ve ikinci bir akış dahil sondaki fazlalık
-veriler `CorruptInput` üretir. Hata durumunda `out` özgün içeriğini korur.
+```verum
+mount core.compress.CompressError;
+mount core.compress.mod_lz4.Lz4;
 
-Yorumlayıcı, referans Brotli araçlarından gelen akışları okuyabilir ve onların
-çözebileceği akışları yazabilir. Kod çözücüyü kaynaktan derlerken LLVM arka ucu,
-[`br_compressed`](https://github.com/verum-lang/verum/blob/main/core/compress/mod_brotli.vr)
-içindeki paketlenmiş bir dizi okuması için `Unproven native array storage`
-tanısı bildirebilir. Bu tanıyla karşılaşırsanız projeyi
-`verum run --tier interpret` ile çalıştırın.
+fn roundtrip_lz4(payload: &[Byte]) -> Result<(List<Byte>, List<Byte>), CompressError> {
+    let mut framed: List<Byte> = List.new();
+    let _ = Lz4.encode(payload, 1, &mut framed)?;
+    let mut from_frame: List<Byte> = List.new();
+    let _ = Lz4.decode(framed.as_slice(), 1024 * 1024, &mut from_frame)?;
 
-## Zstandard çerçeveleri ve sözlükler {#zstandard-frames-and-dictionaries}
+    let mut raw: List<Byte> = List.new();
+    let _ = Lz4.encode_raw(payload, &mut raw)?;
+    let mut from_raw: List<Byte> = List.new();
+    let _ = Lz4.decode_raw(raw.as_slice(), 1024 * 1024, &mut from_raw)?;
 
-Olağan çerçeveler için `Algorithm.Zstd` kullanın. Kod çözücü ham,
-yinelenen baytlı ve sıkıştırılmış blokları kabul eder. Bildirilen içerik
-boyutlarını denetler ve varsa XXH64 sağlama toplamının alt 32 bitini doğrular.
-Her çerçeve temiz bir geçmişle başlar. Hedefin önceki içeriği bir geri
-başvuruyu karşılayamaz.
+    Result.Ok((from_frame, from_raw))
+}
+```
 
-Sözlüklü sıkıştırma için `Zstd.encode_with_dict(input, dict, level, out)` ve
-`Zstd.decode_with_dict(input, dict, max_output_bytes, out)` çağrılarını yapın.
-Her iki tarafta da `dict` olarak aynı bayt dilimini geçirin. Eğitilmiş bir
-[Zstandard sözlüğü](https://www.rfc-editor.org/rfc/rfc8878.html#section-5) bir
-tanımlayıcı, entropi tabloları ve başlangıç eşleşme uzaklıkları içerir. Bir
-çerçeve sıfır olmayan bir sözlük tanımlayıcısı belirttiğinde, eksik veya farklı
-bir tanımlayıcı `DictionaryMismatch` üretir. Ham geçmişin tanımlayıcısı yoktur.
-Kod çözücü farklı bir ham ön eki güvenilir biçimde tespit edemeyeceğinden,
-doğru ön eki ayrıca takip edin.
+## Kodek seçimi {#choosing-a-codec}
 
-## Sınırlar ve hatalar {#limits-and-errors}
-
-Bir kod çözücüyü çağırmadan önce sıkıştırılmış girdiyi sınırlandırın ve
-uygulama için gerçekçi bir çıktı bütçesi seçin. Pozitif bir genişleme sınırı;
-gelen istek boyutuna, eşzamanlı isteklere veya çözülen baytların içindeki
-biçime yönelik sınırların yerini almaz. Gzip ile sıkıştırılmış bir tar arşivi
-için önce kod çözme işlemini yapın, ardından kendi kaynak politikasıyla
-[katı tar okuyucusunu](/tr/docs/stdlib/archive#strict-complete-stream-reading)
-çağırın.
-
-| Hata | Anlamı |
-|---|---|
-| `CorruptInput(Text)` | Geçersiz çerçeveleme, kesilme, sağlama toplamı veya sıkıştırılmış veri. |
-| `OutputTooLarge { limit }` | Pozitif olmayan çıktı sınırı veya bütçeyi aşan genişleme. |
-| `UnsupportedAlgorithm(Algorithm)` | Kullanılamayan bir algoritma için bildirilen hata. |
-| `BufferTooSmall { need, have }` | Yetersiz sabit çıktı depolama alanı için bildirilen hata. |
-| `InvalidLevel { algo, level }` | Geçersiz bir kodlayıcı seviyesi için bildirilen hata. |
-| `DictionaryMismatch` | Uyumsuz veya kullanılamayan bir sözlük. |
-| `IoFailure(Text)` | G/Ç hatası veya boyut taşması taşıyıcısı (ör. `Zstd.encode` boyut denetimleri). |
-
-zlib ve LZ4 arayüzleri önceden ayarlanmış sözlük kabul etmez. Sözlük bildiren
-akışlar `DictionaryMismatch` ile başarısız olur.
-
-## Sıkıştırma seviyesi seçimi {#choose-a-compression-level}
-
-`Gzip.encode`, `Deflate.encode` ve `Zlib.encode` için seviye 0, blokları
-sıkıştırmadan depolar. 1 ile 9 arasındaki seviyeler yinelenen diziler için
-arama derinliğini belirler. Kodlayıcı depolanmış veya sabit Huffman blokları
-yazar. Aralık dışı bir seviye 6'yı seçer.
-
-`Lz4.encode`, blok ve içerik sağlama toplamlarıyla 64 KiB'a kadar bağımsız
-bloklar yazar. 1 ile 12 arasındaki seviyeler arama çabasını denetler. Diğer
-değerler seviye 1'i seçer. Çevreleyen biçim zaten çerçeveleme sağlıyorsa ve
-okuyucu tek bir blok bekliyorsa `Lz4.encode_raw` kullanın.
-
-`Brotli.encode` 0 ile 11 arasındaki seviyeleri kabul eder ve 22 bitlik bir
-pencere kullanır. Daha yüksek seviyeler daha büyük bir arama tablosuna ve daha
-kısa eşleşmelere olanak tanır. Aralık dışı bir seviye 4'ü seçer. Pencereyi
-10 ile 24 bit arasında ayarlamak için
-`Brotli.encode_with(input, level, window_bits, out)` kullanın. Diğer pencere
-ayarları 22'yi seçer.
-
-`Zstd.encode` ham bloklar, yinelenen bayt dizileri ve önceki baytlara karşı
-eşleşmeler kullanır. Sıkıştırılmış blok başına en fazla bir eşleşme yazar.
-1–5 ve 6–22 seviyeleri iki farklı arama tablosu boyutu seçer. −131072'ye kadar
-olan negatif seviyeler, arama adımı 64 baytla sınırlandırılmış daha küçük bir
-tablo seçer. Seviye 0 ve bu aralığın dışındaki değerler seviye 3'ü seçer.
-Kodlayıcı isteğe bağlı içerik sağlama toplamını atlar. Seviye numaraları diğer
-kodlayıcılarla aynı sıkıştırma oranını ima etmez.
+| Kodek | Bütünlük denetimi | Sözlükler | Tipik kullanım alanları |
+| --- | --- | --- | --- |
+| `Gzip` | CRC-32 + ISIZE (artı isteğe bağlı başlık CRC-16) | Hayır | HTTP `Content-Encoding: gzip`, `.tar.gz` arşivleri, taşınabilir araç birlikte çalışabilirliği. |
+| `Deflate` | Yok | Hayır | Daha üst düzey kapların içindeki ham RFC 1951 akışları (WebSocket permessage-deflate, zip). |
+| `Zlib` | Adler-32 | Reddedilir (`DictionaryMismatch`) | PNG `IDAT` akışları ve RFC 1950 çerçeveli yükler. |
+| `Brotli` | Bit akışı doğrulaması | Gömülü RFC 7932 statik sözlüğü | HTML, CSS, JavaScript ve JSON varlıkları için HTTP `Content-Encoding: br`. |
+| `Zstd` | İsteğe bağlı XXH64 (çözmede doğrulanır) | Ham geçmiş ön eki veya eğitilmiş RFC 8878 sözlüğü | `.tar.zst` demetleri, RPC yükleri, veritabanı sayfaları, küçük ileti sözlükleri. |
+| `Lz4` | XXH32 (çerçeveli kip) / Yok (ham kip) | Reddedilir (`DictionaryMismatch`) | Gecikmeye duyarlı boru hatları, IPC/RDMA arabellekleri, günlük blokları. |
+| `Identity` | Yok | Hayır | Aynı `max_output_bytes` korumasıyla doğrudan geçiş uzlaşma yedeği. |
 
 ## Modül düzeni {#module-layout}
 
-| Modül | Türler ve işlemler |
-|---|---|
-| `core.compress` | `Algorithm`, `CompressError`, `Codec`, `encode`, `decode`. |
-| `core.compress.mod_gzip` | `Gzip`, `Deflate`, `Zlib`. Gzip ve zlib çerçevelemeli paylaşılan DEFLATE kodlayıcı ve kod çözücü. |
-| `core.compress.mod_brotli` | `Brotli.encode`, `Brotli.encode_with` ve `Brotli.decode`. |
-| `core.compress.mod_zstd` | Zstandard çerçeveleri, ham geçmiş ve eğitilmiş sözlükler. |
-| `core.compress.mod_lz4` | LZ4 çerçeveleri ve ham bloklar. |
+| Modül | Dışa aktarımlar | Sağlama toplamı / çerçeveleme |
+| --- | --- | --- |
+| `core.compress` | `Algorithm`, `CompressError`, `Codec` protokolü, serbest işlevler `encode` ve `decode`. | Tüm kodekler + `Identity` genelinde çalışma zamanı dağıtıcısı. |
+| `core.compress.mod_gzip` | `Gzip`, `Deflate`, `Zlib`. | Paylaşılan DEFLATE kodeği; gzip için CRC-32 + ISIZE, zlib için Adler-32. |
+| `core.compress.mod_brotli` | `Brotli` (`encode`, `encode_with`, `decode`). | RFC 7932 bit akışı + gömülü statik sözlük. |
+| `core.compress.mod_zstd` | `Zstd` (`encode`, `decode`, `encode_with_dict`, `decode_with_dict`). | RFC 8878 çerçeveleri, XXH64 içerik sağlama toplamı doğrulaması, ham ve eğitilmiş sözlükler. |
+| `core.compress.mod_lz4` | `Lz4` (`encode`, `decode`, `encode_raw`, `decode_raw`). | LZ4 standart/atlanabilir çerçeveler (XXH32 blok ve içerik sağlama toplamları) + ham bloklar. |
 
-Verum gerçeklenimleri gzip için CRC32, zlib için Adler-32, LZ4 için XXH32 ve
-Zstandard çerçeveleri için XXH64 kullanır. Her yerel yürütülebilir dosyanın
-bağımlılıklarını ayrı ayrı denetleyin.
+## `Algorithm` ve HTTP uzlaşması {#algorithm-and-http-negotiation}
 
-## Algoritma seçimi {#algorithm-selection}
+`Algorithm` yedi varyanta sahiptir ve `Display`, `Debug`, `PartialEq` ile `Eq`
+uygular:
 
-`Algorithm`; `Gzip`, `Deflate`, `Zlib`, `Brotli`, `Zstd`, `Lz4` ve `Identity`
-değerlerini içerir. `content_encoding()` bir HTTP belirteci döndürür;
-`Algorithm.from_content_encoding(&Text)` belirteçleri büyük/küçük harfe
-duyarsız olarak ayrıştırır ve bilinmeyen bir belirteç için `Maybe.None` döndürür.
+| Varyant | `content_encoding(self)` | `Algorithm.from_content_encoding(token)` | Notlar |
+| --- | --- | --- | --- |
+| `Algorithm.Gzip` | `"gzip"` | `"gzip"` ile eşleşir (ASCII büyük/küçük harf duyarsız) | DEFLATE etrafında RFC 1952 kabı. |
+| `Algorithm.Deflate` | `"deflate"` | `"deflate"` ile eşleşir | Ham RFC 1951 DEFLATE (sarmalayıcı yok). |
+| `Algorithm.Zlib` | `"deflate"` | *(açıkça `Algorithm.Zlib` seçin)* | RFC 1950 zlib kabı; `Deflate` ile HTTP belirtecini paylaşır. |
+| `Algorithm.Brotli` | `"br"` | `"br"` ile eşleşir | RFC 7932 yoğun metin eniyilenmiş kodek. |
+| `Algorithm.Zstd` | `"zstd"` | `"zstd"` ile eşleşir | RFC 8878 ayarlanabilir hız/oran kodeği. |
+| `Algorithm.Lz4` | `"lz4"` | `"lz4"` ile eşleşir | Yüksek hızlı çerçeve/blok kodeği. |
+| `Algorithm.Identity` | `"identity"` | `"identity"` ile eşleşir | Etkisiz doğrudan geçiş. |
 
-| Algoritma | Belirteç |
-|---|---|
-| `Gzip` | `gzip` |
-| `Deflate`, `Zlib` | `deflate` |
-| `Brotli` | `br` |
-| `Zstd` | `zstd` |
-| `Lz4` | `lz4` |
-| `Identity` | `identity` |
+Bilinmeyen belirteçler `Maybe.None` döndürür. HTTP'nin `"deflate"` belirteci
+belirsiz olduğundan `from_content_encoding` bunu ham `Algorithm.Deflate`
+türüne eşler; eş zlib çerçevelemesi kullandığında açıkça `Algorithm.Zlib`
+seçin.
 
-Bu yardımcı işlev, belirsiz `deflate` belirtecini ham `Deflate` değerine eşler.
-Bir protokol zlib çerçevelemesi gerektirdiğinde `Algorithm.Zlib` seçeneğini
-açıkça seçin.
+## `Codec` protokolü ve birim kodek yapıları {#codec-protocol-vs-unit-codec-structs}
 
-## Protokol ve dağıtım {#protocol-and-dispatch}
+`core.compress`, serbest çalışma zamanı dağıtım işlevlerinin yanında tek
+seferlik bir `Codec` protokolü tanımlar:
 
-`Codec`, ilişkili bir `ALGORITHM` sabiti ile `encode` ve `decode` yöntemlerini
-bildirir. Kodlama bir seviye, kod çözme ise bir çıktı sınırı alır. Her ikisi
-de bir bayt dilimi ile değiştirilebilir bir çıktı listesi kabul eder ve
-eklenen bayt sayısını `Result<Int, CompressError>` üzerinden döndürür. Yerleşik
-kodek birim türleri (`Gzip`, `Deflate`, `Zlib`, `Brotli`, `Zstd`, `Lz4`);
-`ALGORITHM`, `encode` ve `decode` öğelerini `implement Codec for ...` blokları
-yerine doğrudan kendi öğeleri olarak sunar.
+```verum
+public type Codec is protocol {
+    const ALGORITHM: Algorithm;
+    fn encode(input: &[Byte], level: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+    fn decode(input: &[Byte], max_output_bytes: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+};
 
-Çalışma zamanında bir kodek seçmek için serbest `encode` ve `decode` işlevlerine
-bir `Algorithm` geçirin. `Algorithm.Identity` ile her iki işlev de girdi
-baytlarını mevcut hedefe ekler. Kod çözme pozitif bir sınır gerektirir. Girdi
-bu sınırı aşarsa, sağlanan sınırı okumak için
-`CompressError.OutputTooLarge { limit }` ile eşleştirin. Hedef hâlâ tam olarak
-önceki baytlarını içerir.
+public fn encode(algo: Algorithm, input: &[Byte], level: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+public fn decode(algo: Algorithm, input: &[Byte], max_output_bytes: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+```
 
-## Ayrıca bakınız {#see-also}
+:::note{title="Yerleşik birim kodek yapılarındaki içkin yöntemler"}
+Yerleşik kodek birim türleri (`Gzip`, `Deflate`, `Zlib`, `Brotli`, `Zstd`,
+`Lz4`); `implement Codec for ...` blokları yerine `ALGORITHM`, `encode`,
+`decode` ve kodeğe özgü uzantıları içkin öğeler olarak sunar. Algoritma
+statik olarak bilindiğinde bunları doğrudan çağırın (`Gzip.encode(...)` gibi)
+veya çalışma zamanı dağıtımı için `core.compress.encode(algo, ...)` ile
+`core.compress.decode(algo, ...)` kullanın.
+:::
 
-- [Arşiv paketleme](/tr/docs/stdlib/archive) — çözülen baytların içindeki adlandırılmış girdiler.
-- [Kodlama biçimleri](/tr/docs/stdlib/encoding) — JSON ve Base64 dahil veri gösterimi.
-- [Ağ iletişimi](/tr/docs/stdlib/net) — HTTP tümleştirmeleri ve aktarım.
-- [Kod çözücü gerçeklenimi](https://github.com/verum-lang/verum/blob/main/core/compress/mod_gzip.vr)
+## Kodek yöntemleri ve sıkıştırma düzeyleri {#codec-methods-and-compression-levels}
+
+Tüm kodlayıcılar `out` sonuna eklenen bayt sayısıyla birlikte
+`Result<Int, CompressError>` döndürür. Tüm kod çözücüler `input: &[Byte]`,
+pozitif bir `max_output_bytes: Int` ve `out: &mut List<Byte>` alarak eklenen
+çözülmüş bayt sayısını döndürür.
+
+| Kodek | Yöntemler | Düzeyler (varsayılan / aralık dışı yedek) | Kod çözme davranışı |
+| --- | --- | --- | --- |
+| `Gzip` | `encode`, `decode`, `decode_single` | `0` depolanmış, `1..=9` arama derinliği (varsayılan ve yedek `6`). | `decode` 1+ ardışık tam gzip üyesini okur; `decode_single` tam olarak bir üye kabul eder. Başlık CRC16 (varsa), yük CRC-32 ve ISIZE değerlerini doğrular. Sıfır dolgusu dahil sondaki baytları reddeder. |
+| `Deflate` | `encode`, `decode` | `0` depolanmış, `1..=9` arama derinliği (varsayılan ve yedek `6`). | Tek bir tam ham DEFLATE akışını (depolanmış, sabit Huffman ve dinamik Huffman blokları) çözer; sondaki baytları reddeder. |
+| `Zlib` | `encode`, `decode` | `0` depolanmış, `1..=9` arama derinliği (varsayılan ve yedek `6`). | CMF/FLG denetim bitlerini ve Adler-32 kuyruğunu doğrulayarak tek bir zlib akışını çözer. Ön ayarlı sözlük akışları `DictionaryMismatch` ile başarısız olur. |
+| `Brotli` | `encode`, `encode_with(input, level, window_bits, out)`, `decode` | `0..=11` (varsayılan ve yedek `4`); `window_bits` `10..=24` (varsayılan ve yedek `22`). | Gömülü statik sözlüğü kullanarak tek bir tam RFC 7932 akışını çözer; sıfır olmayan son dolgu bitlerini ve sondaki baytları reddeder. |
+| `Zstd` | `encode`, `decode`, `encode_with_dict`, `decode_with_dict` | `1..=22` ve negatif hızlı düzeyler `-131072..=-1` (varsayılan, `0` ve yedek `3`). | Bitişik standart ve atlanabilir çerçeveleri çözer; bildirilen içerik boyutunu ve varsa XXH64 sağlama toplamını doğrular. Kodlayıcı sıkıştırılmış blok başına en fazla bir eşleşme yazar ve isteğe bağlı sağlama toplamını atlar. |
+| `Lz4` | `encode`, `decode`, `encode_raw`, `decode_raw` | `1..=12` (varsayılan ve yedek `1`). | `encode`, blok ve içerik XXH32 sağlama toplamlarıyla bağımsız 64 KiB bloklar yazar. `decode` standart ve atlanabilir çerçeveleri (bağımlı bloklar dahil) okur; ön ayarlı sözlük kimlikleri `DictionaryMismatch` ile başarısız olur. `encode_raw`/`decode_raw` tek bir çerçevesiz blok üzerinde çalışır. |
+
+### Zstandard sözlükleri {#zstandard-dictionaries}
+
+`Zstd.encode_with_dict(input, dict, level, out)` ve
+`Zstd.decode_with_dict(input, dict, max_output_bytes, out)`, eğitilmiş bir
+[RFC 8878 sözlüğünü](https://www.rfc-editor.org/rfc/rfc8878.html#section-5)
+(`0xec30a437` sihirli sayısını, sıfır olmayan bir sözlük kimliğini, entropi
+tablolarını ve yineleme ofsetlerini taşıyan) veya ham bir geçmiş ön ekini
+kabul eder:
+
+- Eğitilmiş sözlükler kimliklerini çerçeve başlığına gömer; eksik veya
+  uyuşmayan bir kimlik `CompressError.DictionaryMismatch` üretir.
+- Ham ön ekler kimlik taşımaz; çağıranlar hem kodlamada hem çözmede tam
+  olarak eşleşen bayt dilimini sağlamalıdır.
+
+## Açma-bombası koruması ve işlemsel anlambilim {#decompression-bomb-protection-and-transactional-semantics}
+
+Her çözücü üç güvenlik değişmezini zorlar:
+
+1. **Zorunlu pozitif sınır:** `max_output_bytes <= 0` hemen
+   `CompressError.OutputTooLarge { limit: max_output_bytes }` ile başarısız
+   olur. Sınır, bitişik tüm üyeler veya çerçeveler boyunca eklenen toplam
+   baytları kısıtlar.
+2. **İşlemsel çıktı:** Çözücüler çözülen baytları dahili bir arabellekte
+   aşamalandırır ve yalnızca tüm çerçeveleme, sağlama toplamları ve sondaki
+   bayt denetimleri başarılı olduktan sonra `out` sonuna ekler. Önceki bir
+   üye başarılı olduktan sonra ikinci bir üyede bile oluşan herhangi bir hata,
+   `out` içindeki mevcut baytlara dokunmadan bırakır.
+3. **Yalıtılmış geçmiş:** Çağrıdan önce `out` içinde zaten bulunan baytlar
+   LZ77 geri başvurularına asla görünmez.
+
+:::caution{title="Bellek bütçeleme ve katmanlı sınırlar"}
+Çözücüler çözülmüş çıktıyı `out` sonuna eklemeden önce aşamalandırdığı için
+çözme sırasındaki tepe bellek kullanımı çözülmüş yük boyutunun iki katına
+kadar çıkabilir. Çözmeden önce her zaman sıkıştırılmış girdi boyutunu
+sınırlandırın, gerçekçi bir `max_output_bytes` seçin ve `.tar.gz` gibi
+sıkıştırılmış arşivler için açma işleminden sonra kendi `TarReadLimits`
+sınırlarına sahip [katı tar okuyucusunu](/tr/docs/stdlib/archive#strict-complete-stream-reading)
+izleyin. Sağlama toplamları (CRC-32, Adler-32, XXH32, XXH64) yalnızca
+bozulmayı algılar; güvenilmeyen bir göndericinin kimliğini doğrulamaz.
+:::
+
+## Hata taksonomisi {#error-taxonomy}
+
+`CompressError`; `Display`, `Debug`, `PartialEq` ve `Eq` uygular:
+
+| Varyant | Genel alanlar / yük | Ne zaman döndürülür |
+| --- | --- | --- |
+| `CorruptInput` | `(Text)` | Hatalı sihirli sayı, geçersiz başlık/ağaç/geri başvuru, kesilme, sağlama toplamı uyuşmazlığı, sıfır olmayan dolgu veya sondaki baytlar. |
+| `OutputTooLarge` | `{ public limit: Int }` | `max_output_bytes <= 0`, `max_output_bytes` sınırını aşan genişleme veya çıktı listesi boyutu taşması. |
+| `DictionaryMismatch` | *(yok)* | Eksik/uyuşmayan Zstd sözlük kimliği veya bir zlib ya da LZ4 akışında ayarlı ön ayarlı sözlük bayrağı. |
+| `UnsupportedAlgorithm` | `(Algorithm)` | Kullanılamayan bir algoritma için bildirilen hata. |
+| `BufferTooSmall` | `{ public need: Int, public have: Int }` | Yetersiz sabit çıktı depolaması için bildirilen hata. |
+| `InvalidLevel` | `{ public algo: Algorithm, public level: Int }` | Geçersiz kodlayıcı düzeyi için bildirilen hata. |
+| `IoFailure` | `(Text)` | G/Ç hatası veya boyut sınırı taşması (örneğin `Zstd.encode` boyut denetimleri). |
+
+## Güncel sınırlamalar {#current-limitations}
+
+- **Brotli yerel AOT kaynak derleme tanılaması:** Yorumlayıcı altında
+  `Brotli` referans akışlarını temiz biçimde kodlar ve çözer.
+  `core/compress/mod_brotli.vr` içindeki `br_compressed` yapısını LLVM arka
+  ucu üzerinden derlemek `Unproven native array storage` bildirebilir;
+  etkilenen projeleri `verum run --tier interpret` ile çalıştırın.
+- **Tek seferlik arabellekli API:** Akışlı `Read`/`Write` sarmalayıcı
+  bağdaştırıcıları henüz sağlanmamıştır; kodekler tam bellek içi dilimler ve
+  `List<Byte>` arabellekleri üzerinde çalışır.
+
+## Durum {#status}
+
+| Dosya | Durum | Notlar |
+| --- | --- | --- |
+| `mod.vr` | **regression-only** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — `Algorithm` belirteçleri, büyük/küçük harf duyarsız ayrıştırma ve `CompressError` kapsamı. |
+| `mod_gzip.vr` | **stable** | [core-tests/compress/mod_gzip](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_gzip) — yorumlayıcı altında ham DEFLATE, çok üyeli gzip, CRC/ISIZE hataları ve zlib. |
+| `mod_lz4.vr` | **stable** | [core-tests/compress/mod_lz4](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_lz4) — yorumlayıcı altında ham bloklar, çerçeveli akışlar, sınırlar, bozuk ofsetler ve XXH32 sağlama toplamları. |
+| `mod_brotli.vr` | **stable** | [core-tests/compress/mod_brotli](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_brotli) — yorumlayıcı altında statik sözlük dönüşümleri, blok bağlamları, kod çözme sınırları ve bozuk akışlar. |
+| `mod_zstd.vr` | **stable** | [core-tests/compress/mod_zstd](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_zstd) — yorumlayıcı altında sağlama toplamları, ham/eğitilmiş sözlükler, bitişik çerçeveler, Huffman/FSE çözme ve sınırlar. |
+
+## Ayrıca bkz. {#see-also}
+
+- [`core.archive`](/tr/docs/stdlib/archive) — `core.compress` üzerine kurulu tar paketleme.
+- [`core.encoding`](/tr/docs/stdlib/encoding) — JSON, Base64, hex ve varint kodekleri.
+- [`core.net`](/tr/docs/stdlib/net) — HTTP `Content-Encoding` aktarım entegrasyonu.

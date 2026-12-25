@@ -4,8 +4,10 @@ title: Vòng lặp sự kiện
 description: "Cách sự kiện đi từ termios lên `update`, và cách các lệnh bất đồng bộ quay vòng trở lại."
 locale: "vi"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "79555814748ca44e"
+canonicalSha256: "88e482cebd73ee04"
 slug: "/vi/docs/stdlib/term/concepts/event-loop"
+status: unverified
+status_detail: "Hướng dẫn khái niệm về vòng lặp sự kiện của core.term; các bộ kiểm thử tuân thủ event và app vẫn chưa được xác minh trong INVENTORY.md."
 ---
 
 # Vòng lặp sự kiện {#the-event-loop}

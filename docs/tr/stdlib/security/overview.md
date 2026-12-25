@@ -1,275 +1,235 @@
 ---
 sidebar_position: 1
 title: "security — genel bakış"
-description: "Verum'un güvenlik temelleri — kriptografi, çalışma zamanı sınıflandırma etiketleri, bölgeler, yetkiler, kimlik, sırlar. Birleşik endüstri standardı kütüphane."
+description: "Verum'un güvenlik ilkelleri — kriptografi, PKI, tedarik zinciri doğrulaması, çalışma zamanı sınıflandırma etiketleri, bölgeler, izin kapıları, iş yükü kimliği ve sırlar."
+status: partial
+status_detail: "Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (alan güvenliği) ve Ring 5.5 (entegrasyon istemcileri) katmanlarını kapsar. sig/rsa kısmi çift katmanlı kapsama sahiptir; labels ve jwt yalnızca gerileme (regression-only) kapsamındadır; kalan kriptografik, PKI, tedarik zinciri ve istemci alt ağaçları uyumluluk envanterinde henüz doğrulanmamıştır."
 locale: "tr"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "c90a33ee16833964"
+canonicalSha256: "b2214e02ecbc98c3"
 slug: "/tr/docs/stdlib/security/overview"
 ---
 
 # `core.security` — genel bakış {#core-security-overview}
 
-`core.security` alt ağacı, Verum'un birleştirilmiş güvenlik katmanıdır.
-Çalışma zamanı sınıflandırma etiketlerini ve açık akış karşılaştırmalarını içerir;
-bu karşılaştırmaların nasıl uygulanacağına uygulamalar karar verir. Paralel kripto
-yığınları ya da kestirme FFI sarmalayıcıları yoktur — TLS, QUIC, SPIFFE,
-gRPC belirteçleri ve uygulama düzeyindeki AEAD belirteçlerinin altındaki katman **aynı koddur**.
+**Ring 1.5 (`byte-primitive`) / Ring 5 (`domain`) / Ring 5.5 (`integration-client`) — Birleşik saf Verum güvenlik kütüphanesi**
+
+`core.security` alt ağacı Verum'un birleştirilmiş güvenlik katmanıdır.
+Paralel kripto yığınları veya C FFI ara katmanları yoktur: TLS 1.3, QUIC,
+SPIFFE, WebAuthn, Sigstore, TUF ve uygulama düzeyindeki belirteçlerin tümü
+aynı saf Verum uygulamaları üzerine kuruludur.
+
+Güven ilkesi bağımlılığı olmayan bayt düzeyindeki ilkeller bu alt ağacın
+altında Ring 1.5'te (`core.hash`, `core.mac`, `core.random`, `core.subtle`)
+yer alırken, `core.security` içindeki saf kriptografik algoritmalar (`cipher`,
+`aead`, `ecc`, `kdf.hkdf`, `kdf.pbkdf2`) da `core.net` ve `core.cog`
+modüllerinin yukarı yönlü bağımlılık olmadan tüketebilmesi için Ring 1.5'te
+konumlanır. Ağ bağlantılı istemciler (`spiffe.workload_api`,
+`x509.{crl_client, ocsp_client, verifier}`, `sigstore`, `tuf`, `oidc`,
+`transparency_log`, `secrets`) `core.net` üzerinde Ring 5.5'te yer alır.
 
 ## Tasarım ilkeleri {#design-principles}
 
 ### 1. Tek yatay katman, sıfır tekrar {#1-single-horizontal-layer-zero-duplication}
 
-Yol gösterici mimari karar şudur: kripto temelleri tek bir yerde,
-`core.security` içinde yaşar ve her protokol tarafından tüketilir. Bir QUIC
-paketi AEAD'ye ihtiyaç duyduğunda, TLS 1.3'ün kayıt katmanının kullandığı
-aynı `aead.chacha20_poly1305` işlevini ve uygulamanın kendisinin bir
-çerezi mühürlemek için kullanabileceği aynı işlevi çağırır.
+Kripto ilkelleri tek bir yerde yaşar ve protokoller ile kullanıcı kodu
+arasında paylaşılır. QUIC bir paketi mühürlediğinde, TLS 1.3 ve uygulama
+belirteci şifrelemesi tarafından kullanılan aynı
+`core.security.aead.chacha20_poly1305` modülünü çağırır.
 
-Kendinizi "yalnızca bu tek kullanım durumu" için farklı bir kripto
-kütüphanesini sarmalamak isterken bulursanız, bu bir hatadır. Bir hata kaydı açın.
+### 2. Sabit boyutlu anahtarlar ve tek kullanımlık sayılar (nonce) {#2-fixed-size-keys-and-nonces}
 
-### 2. İyileştirme türleriyle tanımlı anahtarlar ve tek kullanımlık sayılar (nonce) {#2-refinement-typed-keys-and-nonces}
-
-Tüm anahtar ve nonce türleri sabit boyutlu bayt dizileridir. `AesKey128`
+Anahtar ve nonce türleri sabit boyutlu bayt dizileridir: `AesKey128`
 `[Byte; 16]`, `AesKey256` `[Byte; 32]`, `ChaChaKey` `[Byte; 32]` ve
-her AEAD nonce'ı `[Byte; 12]` türündedir (RFC 8446 / RFC 9001 kuralı).
-Yanlış boyutlandırılmış anahtarlar veya nonce'lar bir çalışma zamanı koşulu
-değil, **tür hatasıdır**. Diğer ekosistemlerde şifre API'lerinin başına bela olan
-nonce yeniden kullanım hatalarının yazılması yapısal olarak zorlaştırılmıştır.
+AEAD nonce'ları `[Byte; 12]` türündedir. Yanlış boyutlandırılmış anahtarlar
+veya nonce'lar çalışma zamanında sessizce kırpmak ya da paniklemek yerine
+tür denetiminde başarısız olur.
 
 ### 3. Tasarım gereği sabit zamanlı {#3-constant-time-by-construction-with-hardware-accel-for-perf}
 
-Bu katmandaki her temel bileşen saf Verum ile gerçekleştirilmiştir ve algoritma
-düzeyinde sabit zamanlı yürütme için tasarlanmıştır:
+Bu katmandaki ilkeller saf Verum ile gerçekleştirilmiştir ve gizli veriye bağlı
+zamanlama sızıntılarından kaçınmak için kaynak düzeyinde yapılandırılmıştır:
 
-- gizli veriler üzerinde veriye bağlı dallanma yoktur;
-- gizli baytlarla indekslenen bellek erişimleri yoktur (belirtilen tek istisna,
-  S-box aramaları kullanan AES'tir — bkz. [`cipher`](/tr/docs/stdlib/security/cipher#side-channels));
-- sabit sayılı yinelemeler;
-- [`core.subtle.constant_time.constant_time_eq`](/tr/docs/stdlib/subtle) üzerinden
-  sabit zamanlı karşılaştırmalar.
+- gizli veriye bağlı denetim akışı dalları yoktur;
+- gizli veriyle indekslenen bellek aramaları yoktur (belirtilen AES S-box
+  tablo aramaları istisnasıyla — bkz.
+  [`cipher`](/tr/docs/stdlib/security/cipher#side-channels));
+- sabit yineleme sınırları;
+- [`core.subtle.constant_time.constant_time_eq`](/tr/docs/stdlib/subtle)
+  aracılığıyla zamanlama-güvenli karşılaştırmalar.
 
 Tüm kriptografik algoritmalar, harici C kütüphaneleri veya ayrı donanım
-hızlandırma ara katmanları olmadan doğrudan VBC ve yerel LLVM
-indirmesi (lowering) üzerinden derlenir.
+hızlandırma ara katmanları olmadan doğrudan VBC ve yerel LLVM indirmesi
+üzerinden derlenir. Otomatik derleyici zorlamalı sabit zamanlı kod üretimi
+doğrulaması henüz etkin değildir; bkz. [`core.subtle`](/tr/docs/stdlib/subtle).
 
-### 4. Üretim odaklı, standartlarla uyumlu {#4-production-first-standards-aligned}
+### 4. Standartlarla uyumlu {#4-standards-aligned}
 
-Algoritma standartları beklenen davranışı ve test vektörlerini tanımlar.
-Verum'da bu vektörlerle eşleşmek, ilgili API'nin ve arka ucun başarılı
-bir şekilde yürütülmesini gerektirir; bilinen kısıtlamalar için
-[çalışma zamanı durumuna](#runtime-status) bakın.
+Gerçekleştirimler yayımlanmış standartları ve bilinen yanıt test vektörlerini
+izler (yorumlayıcı ve AOT katmanları arasındaki algoritma başına yürütme
+durumu [Çalışma zamanı durumu](#runtime-status) bölümünde özetlenmiştir):
 
-- FIPS 180-4 (SHA-2 ailesi)
-- FIPS 197 (AES)
-- NIST SP 800-38D (AES-GCM)
-- NIST FIPS 203 / 204 / 205 (ML-KEM / ML-DSA / SLH-DSA kuantum sonrası)
-- RFC 2104 (HMAC), 4231 (HMAC test vektörleri)
-- RFC 5869 (HKDF)
-- RFC 7748 (Curve25519 / X25519)
-- RFC 8032 (Ed25519)
-- RFC 8439 (ChaCha20-Poly1305)
-- RFC 8446 (TLS 1.3), 9001 (QUIC), 9113 (HTTP/2)
-- RFC 9381 (ECVRF — Doğrulanabilir Rastgele İşlev)
-- IETF draft-irtf-cfrg-bls-signature (BLS12-381 imzaları + eşikli toplama)
-- IETF draft-irtf-cfrg-pairing-friendly-curves (BLS12-381 parametre sabitleme)
-- BLAKE3 belirtimi (O'Connor / Aumasson / Neves / Wilcox-O'Hearn 2020)
-- Halo2 belirtimi (Zcash Foundation, Bowe / Grigg / Hopwood 2019 üzerine kuruludur)
-- Ben-Sasson vd. STARK + FRI (2018)
+- FIPS 180-4 (SHA-2), FIPS 202 (SHA-3 / SHAKE), FIPS 197 (AES), SP 800-38D (AES-GCM)
+- FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), FIPS 205 (SLH-DSA / SPHINCS+)
+- RFC 2104 / 4231 (HMAC), RFC 5869 (HKDF), RFC 8018 (PBKDF2), RFC 9106 (Argon2id)
+- RFC 7748 (X25519), RFC 8032 (Ed25519), FIPS 186-4 (P-256), RFC 8017 (RSA PKCS#1 v1.5 / PSS / OAEP)
+- RFC 8439 (ChaCha20-Poly1305), RFC 9180 (HPKE), RFC 9381 (ECVRF)
+- RFC 5280 (X.509), RFC 7515 / 7519 (JWS / JWT), RFC 9052 (COSE), RFC 4226 / 6238 (HOTP / TOTP)
+- RFC 6962 / 9162 (Certificate / Transparency Logs), TUF, SLSA / in-toto / DSSE, Sigstore, WebAuthn / FIDO2, OIDC
+- IETF draft-irtf-cfrg-bls-signature (BLS12-381), Halo2 + KZG10, STARK + FRI
 
 ## Modül haritası {#module-map}
 
-Aşağıdaki ağaç `core/security/` ile birebir eşleşir — her dosya adı
-kendine ait bir dokümantasyon sayfasına bağlıdır.
-
-```
-# Özetler, MAC'ler, entropi ve sabit zamanlı temeller BURADA DEĞİLDİR:
-# bunlar baytlar üzerinde hesaplamalardır, yalnızca `core`'a bağımlıdırlar ve
-# bir Bloom filtresinin kripto yığınına bağımlı olmadan özet alabilmesi için
-# bu modülün altında yer alırlar.
-#
-#   core/hash/    — sağlama toplamı / hızlı / kripto / eski   (bkz: stdlib/hash)
-#   core/mac/     — HMAC, Poly1305                            (bkz: stdlib/mac)
-#   core/random/  — güvenli ve deterministik ayrımı           (bkz: stdlib/random)
-#   core/subtle/  — sabit zamanlı karşılaştırma, sıfırlama    (bkz: stdlib/subtle)
-#
-# Aşağıda kalanlar gerçekten güven üzerine akıl yürüten bileşenlerdir.
+```text
+# core.security altındaki Ring 1.5 bayt ilkelleri:
+#   core/hash/    — sağlama toplamı / hızlı / kripto / eski (stdlib/hash)
+#   core/mac/     — HMAC-SHA-{1,256,384,512}, Poly1305      (stdlib/mac)
+#   core/random/  — güvenli CSPRNG ve deterministik PRNG   (stdlib/random)
+#   core/subtle/  — sabit zamanlı karşılaştırma, sıfırlama (stdlib/subtle)
 
 core/security/
 ├── kdf/
-│   └── hkdf.vr         — HKDF-{SHA-256, SHA-384, SHA-512}
+│   ├── hkdf.vr             — HKDF-SHA-{256, 384, 512} (Ring 1.5)
+│   ├── pbkdf2.vr           — PBKDF2-HMAC-SHA-{256, 384, 512} (Ring 1.5)
+│   └── argon2.vr           — Argon2id + BLAKE2b (RFC 9106, Ring 5)
 ├── cipher/
-│   ├── aes.vr          — AES-128 / AES-256 blok şifresi
-│   └── chacha20.vr     — ChaCha20 akış şifresi
+│   ├── aes.vr              — AES-128 / AES-256 blok şifreleyicisi (Ring 1.5)
+│   └── chacha20.vr         — ChaCha20 akış şifreleyicisi (Ring 1.5)
 ├── aead/
-│   ├── aes_gcm.vr      — AES-128-GCM / AES-256-GCM AEAD
-│   └── chacha20_poly1305.vr — ChaCha20-Poly1305 AEAD
+│   ├── aes_gcm.vr          — AES-128-GCM / AES-256-GCM (Ring 1.5)
+│   └── chacha20_poly1305.vr — ChaCha20-Poly1305 (Ring 1.5)
 ├── ecc/
-│   ├── ed25519.vr      — Ed25519 imzaları (RFC 8032)
-│   ├── p256.vr         — NIST P-256 (FIPS 186-4)
-│   ├── x25519.vr       — Curve25519 ECDH (RFC 7748)
-│   ├── vrf.vr          — ECVRF-EDWARDS25519-SHA512-TAI (RFC 9381)
-│   └── bls12_381.vr    — BLS12-381 eşleme eğrisi, eşikli + toplu imzalar
+│   ├── ed25519.vr          — Ed25519 imzaları (RFC 8032, Ring 1.5)
+│   ├── p256.vr             — NIST P-256 ECDSA + ECDH (Ring 1.5)
+│   ├── x25519.vr           — Curve25519 ECDH (RFC 7748, Ring 1.5)
+│   ├── vrf.vr              — ECVRF-EDWARDS25519-SHA512-TAI (RFC 9381, Ring 1.5)
+│   └── bls12_381.vr        — BLS12-381 eşleme, toplu ve eşik imzaları (Ring 1.5)
+├── sig/
+│   └── rsa.vr              — RSASSA-PKCS1-v1_5 ve RSA-PSS doğrulaması (Ring 5)
+├── encrypt/
+│   └── rsa_oaep.vr         — RSA-OAEP açık anahtarlı şifreleme (Ring 5)
 ├── pq/
-│   ├── ml_kem.vr       — ML-KEM-512/768/1024 (FIPS 203)
-│   ├── ml_dsa.vr       — ML-DSA (FIPS 204)
-│   └── sphincs_plus.vr — SLH-DSA / SPHINCS+ (FIPS 205) — 12 parametre kümesi
+│   ├── ml_kem.vr           — ML-KEM-512/768/1024 (FIPS 203, Ring 5)
+│   ├── ml_dsa.vr           — ML-DSA-44/65/87 (FIPS 204, Ring 5)
+│   └── sphincs_plus.vr     — SLH-DSA / SPHINCS+ (FIPS 205, Ring 5)
 ├── zk/
-│   ├── halo2/          — Halo2 + KZG10 (BLS12-381 üzerinde Plonk tarzı)
-│   │   ├── circuit.vr  —   devre DSL'si (Column / Selector / Gate / Lookup)
-│   │   ├── srs.vr      —   evrensel SRS + seremoni
-│   │   ├── prover.vr   —   precompute + prove + prove_with_aux
-│   │   └── verifier.vr —   verify + verify_batch
-│   └── stark/          — STARK + FRI (PQ-güvenli, şeffaf kurulum)
-│       ├── air.vr      —   AIR DSL'si (Expr / TransitionConstraint / BoundaryConstraint)
-│       ├── prover.vr   —   prove
-│       └── verifier.vr —   AirVk + verify + verify_batch
+│   ├── halo2/              — BLS12-381 üzerinde Halo2 + KZG10 (circuit, srs, prover, verifier, engine)
+│   └── stark/              — STARK + FRI şeffaf kanıtları (air, prover, verifier, engine)
+├── x509/                   — X.509 DER sertifikaları, eklentiler, zincir/yol doğrulaması,
+│                             güven deposu, SPKI, SCT, CRL/OCSP istemcileri ve doğrulayıcı (Ring 5 / 5.5)
+├── jwt.vr                  — JSON Web Tokens (RFC 7519 / 7515)
+├── cose.vr                 — CBOR Object Signing and Encryption (RFC 9052)
+├── otp.vr                  — HOTP (RFC 4226) ve TOTP (RFC 6238)
+├── password_hash.vr        — PHC modüler biçimi (PBKDF2-HMAC-SHA256 + Argon2id)
+├── token.vr                — Kriptografik rastgele belirteçler (URL-güvenli, onaltılık, sayısal)
+├── hpke/                   — Hibrit Açık Anahtar Şifreleme (RFC 9180)
+├── merkle.vr               — RFC 6962 ikili Merkle ağacı ve içerme kanıtları
+├── transparency_log.vr     — Yalnızca eklenen şeffaflık günlüğü, kontrol noktaları, tutarlılık kanıtları (Ring 5.5)
+├── provenance.vr           — DSSE zarfları, in-toto ifadeleri, SLSA Build L3 onayları
+├── tuf/                    — The Update Framework (istemci, depo, rol doğrulaması; Ring 5.5)
+├── sigstore/               — Anahtarsız imzalama doğrulaması (Fulcio, Rekor, kontrol noktaları; Ring 5.5)
+├── webauthn/               — FIDO2 / WebAuthn kayıt ve kimlik doğrulama seremonileri
+├── oidc.vr                 — OpenID Connect keşfi, JWKS önbelleği, belirteç doğrulaması (Ring 5.5)
 ├── spiffe/
-│   ├── id.vr           — SPIFFE URI ayrıştırma
-│   ├── svid.vr         — X.509-SVID + JWT-SVID türleri
-│   └── workload_api.vr — SPIRE istemcisi
+│   ├── id.vr               — SPIFFE URI ayrıştırma (Ring 5)
+│   ├── svid.vr             — X.509-SVID ve JWT-SVID türleri (Ring 5)
+│   └── workload_api.vr     — SPIRE Workload API istemcisi (Ring 5.5)
 ├── secrets/
-│   ├── core_protocol.vr — Sırlar arka ucu soyutlaması
-│   ├── aws.vr          — AWS Secrets Manager
-│   ├── gcp.vr          — GCP Secret Manager
-│   └── vault.vr        — HashiCorp Vault
-├── labels.vr           — Çalışma zamanı sınıflandırma etiketleri
-└── regions.vr          — Bölge tabanlı yalıtım
+│   ├── core_protocol.vr    — SecretStore protokolü (Ring 5.5)
+│   ├── aws.vr              — AWS Secrets Manager istemcisi (Ring 5.5)
+│   ├── gcp.vr              — GCP Secret Manager istemcisi (Ring 5.5)
+│   └── vault.vr            — HashiCorp Vault KV v2 istemcisi (Ring 5.5)
+├── aws_credentials.vr      — Paylaşılan AWS IAM / STS kimlik bilgisi materyali (Ring 5)
+├── permission.vr           — Çalışma zamanı izin yönlendiricisi kapısı (`PermissionScope`, `check_permission`)
+├── labels.vr               — Çalışma zamanı sınıflandırma etiketleri (`Label`, `Labeled<T>`, `flows_to`, `join`)
+└── regions.vr              — Tofte-Talpin bölge hesabı modeli
 ```
 
-## Dokümantasyon haritası {#documentation-map}
+`core.security` şemsiyesi `Sha256`, `Sha1`, `Blake3`, `blake3`, `blake3_keyed`,
+`blake3_derive_key`, `HmacSha256`, `hmac_sha256`, `hkdf_extract_sha256`,
+`hkdf_expand_sha256`, `hkdf_sha256`, `HkdfError`, `constant_time_eq` ve
+`constant_time_compare` öğelerini yeniden dışa aktarır.
 
-### Kriptografik temeller {#cryptographic-primitives}
+## Belgelendirme haritası {#documentation-map}
 
-- [**`kdf`**](/tr/docs/stdlib/security/kdf) — HKDF (Extract/Expand)
-- [**`cipher`**](/tr/docs/stdlib/security/cipher) — AES, ChaCha20
-- [**`aead`**](/tr/docs/stdlib/security/aead) — AES-GCM, ChaCha20-Poly1305
-- [**`ecc`**](/tr/docs/stdlib/security/ecc) — Ed25519, P-256, X25519, ECVRF (RFC 9381), BLS12-381 (eşleme + eşikli imzalar)
-- [**`pq`**](/tr/docs/stdlib/security/pq) — ML-KEM, ML-DSA, SPHINCS+ kuantum sonrası
-- [**`zk`**](/tr/docs/stdlib/security/zk) — Halo2 + KZG10 (BLS12-381) ve STARK + FRI (PQ-güvenli)
+### Kriptografik ilkeller {#cryptographic-primitives}
 
-### Bu modülün altı — güvenlik politikası değil, bayt temelleri {#below-this-module-byte-primitives-not-security-policy}
+- [**`kdf`**](/tr/docs/stdlib/security/kdf) — HKDF, PBKDF2-HMAC ve Argon2id
+- [**`cipher`**](/tr/docs/stdlib/security/cipher) — AES-128 / AES-256 ve ChaCha20
+- [**`aead`**](/tr/docs/stdlib/security/aead) — AES-GCM ve ChaCha20-Poly1305
+- [**`ecc`**](/tr/docs/stdlib/security/ecc) — Ed25519, NIST P-256, X25519, ECVRF ve BLS12-381
+- [**`pq`**](/tr/docs/stdlib/security/pq) — ML-KEM, ML-DSA ve SLH-DSA (SPHINCS+)
+- [**`zk`**](/tr/docs/stdlib/security/zk) — Halo2 + KZG10 ve STARK + FRI
+
+### Kimlik doğrulama, belirteçler ve üst düzey ilkeller {#authentication-tokens-and-higher-level-primitives}
+
+- [**`auth-primitives`**](/tr/docs/stdlib/security/auth-primitives) — JWT, COSE, HOTP/TOTP, `token`, PHC `password_hash` (PBKDF2 + Argon2id), HPKE ve Merkle kanıtları
+
+### Bu modülün altı — bayt ilkelleri {#below-this-module-byte-primitives}
 
 - [**`core.hash`**](/tr/docs/stdlib/hash) — güvenceye göre gruplandırılmış özetler: sağlama toplamı / hızlı / kripto / eski
-- [**`core.mac`**](/tr/docs/stdlib/mac) — HMAC-SHA ailesi + Poly1305
-- [**`core.random`**](/tr/docs/stdlib/random) — güvenli (CSPRNG) ve deterministik (yeniden üretilebilir) ayrımı
-- [**`core.subtle`**](/tr/docs/stdlib/subtle) — sabit zamanlı karşılaştırma, sıfırlama
+- [**`core.mac`**](/tr/docs/stdlib/mac) — HMAC-SHA-{1, 256, 384, 512} ve Poly1305
+- [**`core.random`**](/tr/docs/stdlib/random) — güvenli CSPRNG ve deterministik PRNG ayrımı
+- [**`core.subtle`**](/tr/docs/stdlib/subtle) — sabit zamanlı karşılaştırma ve uçucu sıfırlama
 
-### Kimlik, sırlar, politika {#identity-secrets-policy}
+### Kimlik, sırlar ve ilke {#identity-secrets-and-policy}
 
-- [**`spiffe`**](/tr/docs/stdlib/security/spiffe) — iş yükü kimliği (SPIFFE/SPIRE)
-- [**`secrets`**](/tr/docs/stdlib/security/secrets) — bulut / Vault sır arka uçları
-- [**`labels`**](/tr/docs/stdlib/security/labels) — çalışma zamanı etiketleri ve akış karşılaştırmaları
-- [**`regions`**](/tr/docs/stdlib/security/regions) — bölge tabanlı yalıtım
-- [**`capabilities`**](/tr/docs/stdlib/security/capabilities) — yetki kısıtlamaları ve ek açıklama sınırlamaları
+- [**`spiffe`**](/tr/docs/stdlib/security/spiffe) — iş yükü kimliği (SPIFFE / SPIRE)
+- [**`secrets`**](/tr/docs/stdlib/security/secrets) — AWS, GCP ve Vault sır arka uçları
+- [**`capabilities`**](/tr/docs/stdlib/security/capabilities) — `core.security.permission`, değer düzeyinde yetkiler ve derleyici ek açıklama sınırları
+- [**`labels`**](/tr/docs/stdlib/security/labels) — çalışma zamanı sınıflandırma etiketleri ve akış karşılaştırmaları
+- [**`regions`**](/tr/docs/stdlib/security/regions) — Tofte-Talpin bölge hesabı modeli
 
 ## TLS 1.3 / QUIC şifre paketi kapsamı {#tls-1-3-quic-cipher-suite-coverage}
 
-Bu matris, "tek yatay katman" iddiasının somut gerekçesidir. QUIC'in
-müzakere ettiği her TLS 1.3 şifre paketi yalnızca bu alt ağaçtaki
-modüllerle gerçekleştirilebilir.
+QUIC tarafından müzakere edilen her TLS 1.3 şifre paketi doğrudan Ring 1.5
+ilkelerinden oluşur:
 
-| Şifre paketi | Özet (Hash) | KDF | AEAD | KEX |
-|--------------|-------------|-----|------|-----|
-| `TLS_AES_128_GCM_SHA256` | [`sha256`](/tr/docs/stdlib/hash) | [`hkdf_sha256`](/tr/docs/stdlib/security/kdf) | [`aes_gcm-128`](/tr/docs/stdlib/security/aead) | [`x25519`](/tr/docs/stdlib/security/ecc) |
-| `TLS_AES_256_GCM_SHA384` | [`sha384`](/tr/docs/stdlib/hash) | [`hkdf_sha384`](/tr/docs/stdlib/security/kdf) | [`aes_gcm-256`](/tr/docs/stdlib/security/aead) | [`x25519`](/tr/docs/stdlib/security/ecc) |
+| Şifre paketi | Özet (Hash) | KDF | AEAD | Anahtar değişimi |
+|---|---|---|---|---|
+| `TLS_AES_128_GCM_SHA256` | [`sha256`](/tr/docs/stdlib/hash) | [`hkdf_sha256`](/tr/docs/stdlib/security/kdf) | [`aes_gcm` (128)](/tr/docs/stdlib/security/aead) | [`x25519`](/tr/docs/stdlib/security/ecc) |
+| `TLS_AES_256_GCM_SHA384` | [`sha384`](/tr/docs/stdlib/hash) | [`hkdf_sha384`](/tr/docs/stdlib/security/kdf) | [`aes_gcm` (256)](/tr/docs/stdlib/security/aead) | [`x25519`](/tr/docs/stdlib/security/ecc) |
 | `TLS_CHACHA20_POLY1305_SHA256` | [`sha256`](/tr/docs/stdlib/hash) | [`hkdf_sha256`](/tr/docs/stdlib/security/kdf) | [`chacha20_poly1305`](/tr/docs/stdlib/security/aead) | [`x25519`](/tr/docs/stdlib/security/ecc) |
-| `X25519MLKEM768` (PQ hibrit) | — | — | — | [`x25519`](/tr/docs/stdlib/security/ecc) + [`ml_kem-768`](/tr/docs/stdlib/security/pq) |
+| `X25519MLKEM768` (PQ hibrit) | — | — | — | [`x25519`](/tr/docs/stdlib/security/ecc) + [`ml_kem` (768)](/tr/docs/stdlib/security/pq) |
 
-:::caution{title="Bu matrisin iddia ettikleri ve etmedikleri"}
+## Tehdit modeli ve sınırlar {#threat-model-and-boundaries}
 
-`X25519`, `ML-KEM`, `ML-DSA`, `SLH-DSA`, `BLS12-381`, `Halo2` ve `STARK`,
-harici C ara katmanları veya kayıt dışı içsel işlevler (intrinsics) olmadan
-saf Verum ile gerçekleştirilmiştir. Uçtan uca protokol uyumluluğu yine de
-algoritma ve yürütme katmanı başına ayrı doğrulama gerektirir; temel bileşen
-başına katman durumu için aşağıdaki tabloya bakın.
-
-:::
-
-## Tehdit modeli ve katmanın KAPSAMADIĞI alanlar {#threat-model-and-what-the-layer-does-not-cover}
-
-- **Uç nokta ele geçirilmesi.** Süreç ele geçirilmişse, bu kütüphanenin
-  yaptığı hiçbir şey anahtar hırsızlığını önleyemez. Yüksek değerli
-  anahtarlar için donanım destekli anahtar depoları kullanın (platform KMS,
-  [`secrets`](/tr/docs/stdlib/security/secrets) üzerinden HSM).
-
-- **Fiziksel yan kanallar.** Güç analizi, elektromanyetik yayılımlar ve
-  akustik saldırılar kapsam dışındadır. Bunlara karşı dayanıklılık gerekiyorsa,
-  sırlarınızı bir TEE (Intel SGX / TDX, AMD SEV-SNP, ARM CCA) içinde çalıştırın.
-  Kütüphanenin sabit zamanlı disiplini yalnızca *zamanlama* yan kanallarına
-  karşı koruma sağlar.
-
-- **Kriptanalitik kırılmalar.** Bir temel bileşen kırıldığında, kütüphanenin
-  azaltım yaklaşımı derleme zamanında bir kullanımdan kaldırma uyarısı yayınlamak
-  ve bir geçiş yolu sunmaktır.
-  Herkese açık yapılandırmalara sahip alt protokoller (TLS 1.3 şifre paketi
-  müzakeresi), kırılan temel bileşeni varsayılanlarından kaldırırken açık bir
-  tercih (opt-in) bayrağı altında kullanılabilir bırakır.
-
-- **Tek kullanımlık anahtarların yanlış kullanımı.** Poly1305'in güvenliği,
-  MAC anahtarının **tam olarak bir kez** kullanılmasına bağlıdır.
-  [`aead`](/tr/docs/stdlib/security/aead) yapısı her ileti için ChaCha20'den
-  taze bir Poly1305 anahtarı türetir — özel bir şema geliştiriyorsanız aynı
-  örüntüyü izleyin.
-
-- **Zayıf RNG.** Bu kütüphanedeki tüm rastgelelik platformun CSPRNG'sinden
-  (`getrandom(2)`, `arc4random_buf`, `BCryptGenRandom`) gelir. Denetlenmiş bir
-  CSPRNG'den gelmedikçe kendi "rastgele" baytlarınızı SAĞLAMAYIN.
-
-## Diğer Verum belgeleriyle ilişkisi {#relationship-to-other-verum-docs}
-
-- **[guides/security](/tr/docs/guides/security)** — üst düzey uygulayıcı
-  rehberi: Verum'un tasarım gereği neleri önlediği ve nelerin programcı disiplini
-  gerektirdiği.
-- **[language/cbgr](/tr/docs/language/cbgr)** — bellek güvenliği.
-- **[verification/contracts](/tr/docs/verification/contracts)** — kripto
-  işlevleri üzerindeki biçimsel sözleşmeler (sabit zamanlılık iyileştirmesi ve
-  nonce'un yeniden kullanılmaması değişmezleri).
-- **[stdlib/net](/tr/docs/stdlib/net)** — TLS 1.3 kayıt katmanı, QUIC, HTTP/3
-  tümüyle buradaki temel bileşenleri kullanır.
+- **Uç nokta ele geçirilmesi.** Süreç içi kriptografi, ele geçirilmiş bir
+  konağa veya süreç bellek dökümüne karşı koruma sağlayamaz. Kök anahtarları
+  [`secrets`](/tr/docs/stdlib/security/secrets) üzerinden harici KMS/HSM
+  arka uçlarında saklayın.
+- **Fiziksel yan kanallar.** Güç, EM ve hata enjeksiyonu saldırıları yazılım
+  kapsamının dışındadır.
+- **Tek kullanımlık anahtarlar ve nonce'lar.** Bir Poly1305 anahtarını veya
+  bir AEAD `(key, nonce)` çiftini asla yeniden kullanmayın.
+- **Entropi kaynağı.** Kriptografik rastgelelik asla
+  `core.random.deterministic` yerine
+  [`core.random.secure`](/tr/docs/stdlib/random) modülünden gelmelidir.
 
 ## Çalışma zamanı durumu {#runtime-status}
 
-| Temel Bileşen | Durum | Notlar |
+| İlkel | Durum | Notlar |
 |---|---|---|
-| SHA-256, SHA-384, SHA-512 | Kısmi | Saf Verum gerçekleştirimleri; `Sha256.digest` yorumlayıcı altında FIPS 180-4 test vektörleriyle eşleşir. Yerel AOT özet yürütmesi hâlâ sabit dizi gösterimi kısıtlamalarına sahiptir ve algoritma başına ayrı doğrulama gerektirir; bkz. [`core.hash`](/tr/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests). |
-| SHA-3 / SHAKE | Saf Verum | SHA3-256/384/512 ve SHAKE128/256'yı destekleyen saf Verum Keccak-f[1600] süngeri (ML-KEM, ML-DSA ve SLH-DSA ile paylaşılır). |
-| SHA-1 (eski) | Yorumlayıcı | Saf Verum; yorumlayıcı altında bilinen yanıt vektörleriyle (`abc` → `a9993e36…`) eşleşir; yerel AOT yürütmesi sabit bayt dizisi alan indirmesi tarafından kısıtlanmaya devam etmektedir. |
-| BLAKE3 | Yorumlayıcı | Saf Verum; yorumlayıcı altında bilinen yanıt vektörleriyle (`abc` → `6437b3ac…`) eşleşir; yerel AOT yürütmesi sabit bayt dizisi alan indirmesi tarafından kısıtlanmaya devam etmektedir. |
-| HMAC-SHA-{256,384,512} | Kısmi | Saf Verum; `hmac_sha256` yorumlayıcı altında RFC 4231 test vektörlerini geçer; yerel AOT yürütmesi ayrı doğrulama gerektirir. Bkz. [HMAC](/tr/docs/stdlib/mac#hmac). |
-| HKDF-SHA-{256,384,512} | Kısmi | Saf Verum; `hkdf_sha256` yorumlayıcı altında uçtan uca çalışır; yerel AOT yürütmesi ayrı doğrulama gerektirir. Bkz. [HKDF](/tr/docs/stdlib/security/kdf). |
-| AES-128 (blok şifresi) | Her iki katman | Hem Katman 0 hem de Katman 1 AOT üzerinde FIPS-197 C.1 vektörüne karşı doğrulanan saf Verum referans gerçekleştirimi (anahtar `2b7e151628aed2a6abf7158809cf4f3c`, düz metin `3243f6a8885a308d313198a2e0370734`, şifreli metin `3925841d02dc09fbdc118597196a0b32`). |
-| AES-256 (blok şifresi) | Her iki katman | Hem Katman 0 hem de Katman 1 AOT üzerinde FIPS-197 C.3 vektörüne karşı doğrulanan saf Verum gerçekleştirimi (anahtar `000102…1f`, düz metin `00112233445566778899aabbccddeeff`, şifreli metin `8ea2b7ca516745bfeafc49904b496089`). |
-| AES-GCM | Yorumlayıcı | TLS/QUIC tarafından kullanılan 12 baytlık IV yolu yorumlayıcı altında geçer. Yerel AOT, paketlenmiş bir bayt dizisi alan referansı üzerinden GHASH alt anahtarını okurken `gcm_encrypt_common` içinde hata verir. |
-| ChaCha20 | Yorumlayıcı | Yorumlayıcı altında doğrulanan saf Verum RFC 8439 şifresi; yerel AOT döndürülen paketlenmiş `[Byte; 64]` bloğunu indekslerken hata verir. |
-| Poly1305 | Yorumlayıcı | Yorumlayıcı altında doğrulanan 5 × 26-bit uzuvlar (limbs); yerel AOT `Poly1305.update` içinde paketlenmiş `[Byte; N]` arabellek alanını okurken hata verir. |
-| ChaCha20-Poly1305 AEAD | Yorumlayıcı | Yorumlayıcı altında doğrulanan saf Verum RFC 8439 AEAD; yerel AOT yukarıdaki ChaCha20 ve Poly1305 paketlenmiş dizi indirme kısıtlamasını paylaşır. |
-| X25519 | Yorumlayıcı | Açık anahtar türetme ve anahtar anlaşması, kaynak koddan ve serileştirilmiş bayt kodundan RFC 7748 vektörlerini yeniden üretir. Yerel skaler işlem Montgomery merdivenini uygular; açık yöntemlerin yerel derlemeleri yine de sabit dizi indirme sınırlarına takılabilir. |
-| ML-KEM | Saf Verum | NTT aritmetiği ve örtük retli kapsül açma (implicit-rejection decapsulation) ile SHA-3 / SHAKE üzerinde saf Verum ile gerçekleştirilmiş FIPS 203 ML-KEM-512 / 768 / 1024 (`core/security/pq/ml_kem.vr`). |
-| ML-DSA | Saf Verum | Korumalı (hedged) imzalama ve doğrulama ile saf Verum ile gerçekleştirilmiş FIPS 204 ML-DSA-44 / 65 / 87 (`core/security/pq/ml_dsa.vr`). |
-| SLH-DSA (SPHINCS+) | Saf Verum | Yinelemeli treehash ile saf Verum ile gerçekleştirilmiş FIPS 205 tüm 12 parametre kümesi (SHA-2 ve SHAKE, `s`/`f`) (`core/security/pq/sphincs_plus.vr`). |
-| BLS12-381 | Saf Verum | 32-bit uzuvlu CIOS Montgomery aritmetiği, `F_{p^2} -> F_{p^6} -> F_{p^12}` kulesi, nokta açma, optimal Ate eşlemesi, çoklu eşleme, çift doğrusallık (bilinearity), RFC 9380 SSWU hash-to-curve, IETF draft-05 imzaları, toplama ve eşikli Shamir birleştirme (`core/security/ecc/bls12_381.vr`); belgelenmiş OS ABI dışında libc olmadan Katman 1 AOT ve Katman 0'da yerel olarak çalışır. |
-| Halo2 + KZG10 & STARK + FRI | Saf Verum | BLS12-381 üzerinde saf Verum Plonkish + KZG10 motoru (`core/security/zk/halo2/engine.vr`) ve Goldilocks/BabyBear/Mersenne31/özel alanlar üzerinde STARK + FRI motoru (`core/security/zk/stark/engine.vr`). |
-| Ed25519 | Saf Verum | `core/security/ecc/ed25519.vr` içinde RFC 8032 imzaları (ECVRF ile paylaşılır). |
-| P-256 (ECDSA + ECDHE) | Saf Verum | `core/security/ecc/p256.vr` içinde FIPS 186-4 NIST P-256 eğri aritmetiği, ECDH ve ECDSA. |
-| RSA (PKCS#1 v1.5 / PSS / OAEP) | Saf Verum | Saf Verum ile doğrulama (`core/security/sig/rsa.vr`) ve OAEP şifreleme (`core/security/encrypt/rsa_oaep.vr`). |
-| AES-GCM-SIV | Kısmi | Nonce yanlış kullanımına dayanıklı AEAD. |
+| SHA-256, SHA-384, SHA-512 | Kısmi | Saf Verum; `Sha256.digest` yorumlayıcı altında FIPS 180-4 vektörleriyle eşleşir. Yerel AOT yürütmesinin sabit dizi gösterimi kısıtlamaları vardır ve algoritma başına ayrı doğrulama gerektirir; bkz. [`core.hash`](/tr/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests). |
+| SHA-3 / SHAKE | Saf Verum | `Sha3_256`, `Sha3_512`, `Shake128` ve `Shake256`'yı destekleyen saf Verum Keccak-f[1600] süngeri (ML-KEM, ML-DSA ve SLH-DSA ile paylaşılır). |
+| SHA-1 (eski) | Yorumlayıcı | Saf Verum (`core.hash.legacy.sha1`); yalnızca eski protokol birlikte çalışabilirliği içindir. |
+| BLAKE3 | Yorumlayıcı | Saf Verum (`core.hash.crypto.blake3`); anahtarsız, anahtarlı, KDF ve XOF kipleri. |
+| HMAC-SHA-{1, 256, 384, 512} | Kısmi | Saf Verum; `hmac_sha256` yorumlayıcı altında RFC 4231 vektörlerini geçer; yerel AOT ayrı doğrulama gerektirir. Bkz. [HMAC](/tr/docs/stdlib/mac#hmac). |
+| HKDF, PBKDF2, Argon2id | Kısmi / Saf Verum | `hkdf.vr`, `pbkdf2.vr` ve `argon2.vr` genelinde saf Verum (RFC 9106 Argon2id + BLAKE2b); bkz. [`kdf`](/tr/docs/stdlib/security/kdf). |
+| AES-128 / AES-256 (blok şifresi) | Her iki katman | Yorumlayıcı ve AOT üzerinde FIPS 197 C.1 / C.3 vektörlerine karşı doğrulanan saf Verum referans uygulaması. |
+| AES-GCM | Yorumlayıcı | 12 baytlık nonce yolu yorumlayıcı altında doğrulanmıştır; yerel AOT şu anda paketlenmiş bayt dizisi alanı indirme sınırlarına takılmaktadır. |
+| ChaCha20 / Poly1305 / ChaCha20-Poly1305 | Yorumlayıcı | Yorumlayıcı altında doğrulanan saf Verum RFC 8439 uygulamaları; yerel AOT paketlenmiş dizi indirme sınırlarını paylaşır. |
+| Ed25519 / P-256 / X25519 / ECVRF | Saf Verum | `core/security/ecc/` içinde saf Verum eğri uygulamaları; X25519 yorumlayıcıda RFC 7748 vektörlerini yeniden üretir. |
+| BLS12-381 | Saf Verum | Saf Verum CIOS Montgomery aritmetiği, `F_{p^2} → F_{p^6} → F_{p^12}` kulesi, optimal Ate eşlemesi, RFC 9380 SSWU eğriye özetleme, toplama ve Shamir eşik birleştirme (`core/security/ecc/bls12_381.vr`). |
+| RSA (PKCS#1 v1.5 / PSS / OAEP) | Kısmi | Doğrulama (`core/security/sig/rsa.vr`) kısmi çift katmanlı kapsama sahiptir; OAEP şifreleme `core/security/encrypt/rsa_oaep.vr` içinde yer alır. |
+| ML-KEM / ML-DSA / SLH-DSA | Saf Verum | `core/security/pq/` altında FIPS 203, FIPS 204 ve FIPS 205 saf Verum uygulamaları. |
+| Halo2 + KZG10 ve STARK + FRI | Saf Verum | `core/security/zk/halo2/` ve `core/security/zk/stark/` altında saf Verum motorları. |
+| X.509 / TUF / Sigstore / WebAuthn / OIDC / Provenance / Transparency Log | Doğrulanmamış | `core/security/` altında bulunan saf Verum modülleri; uyumluluk paketleri envanterde henüz doğrulanmamıştır. |
+| Labels / JWT | Yalnızca gerileme | `core-tests/security/labels` ve `core-tests/security/jwt` yorumlayıcı gerileme kapsamı taşır. |
 
-## Atıflar {#citations}
+## Ayrıca bkz. {#see-also}
 
-Bu kütüphaneye bir makalede veya denetim raporunda atıf yaparken şunu kullanın:
-
-```
-Verum Security Library, core.security/*.vr,
-Verum Language Platform, 2026.
-```
-
-Gerçekleştirimler şu standartlarla uyumludur:
-
-- NIST FIPS 180-4 (Güvenli Özet Standardı)
-- NIST FIPS 197 (Gelişmiş Şifreleme Standardı)
-- NIST FIPS 203 (Modül-Kafes Tabanlı Anahtar Kapsülleme)
-- NIST FIPS 204 (Modül-Kafes Tabanlı Sayısal İmza)
-- NIST SP 800-38D (Galois/Sayaç Modu)
-- IETF RFC 2104, 4231, 5869, 7748, 8439, 8446, 9001
+- [Güvenlik kılavuzu](/tr/docs/guides/security) — uygulama güvenliği pratikleri
+- [CBGR bellek güvenliği](/tr/docs/language/cbgr) — üç katmanlı referans modeli
+- [Sözleşmeler ve doğrulama](/tr/docs/verification/contracts) — biçimsel sözleşme ek açıklamaları
+- [`core.net`](/tr/docs/stdlib/net) — TLS 1.3, QUIC ve HTTP/3 tüketicileri

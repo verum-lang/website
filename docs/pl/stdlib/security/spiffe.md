@@ -2,13 +2,17 @@
 sidebar_position: 10
 title: "spiffe — tożsamość obciążeń (SPIFFE / SPIRE)"
 description: "Tożsamość obciążeń SPIFFE — X.509-SVID, JWT-SVID, pakiety zaufania oraz klient SPIRE Workload API."
+status: unverified
+status_detail: "spiffe.id i spiffe.svid znajdują się w Pierścieniu 5 (domain); spiffe.workload_api znajduje się w Pierścieniu 5.5 (integration-client). core-tests/security/spiffe/id pozostaje niezweryfikowane w inwentarzu, a wywołania Workload API wymagają działającego gniazda agenta SPIRE."
 locale: "pl"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "8f819f2ec96b2628"
+canonicalSha256: "bee26690db8aaada"
 slug: "/pl/docs/stdlib/security/spiffe"
 ---
 
 # `core.security.spiffe` — tożsamość obciążeń {#core-security-spiffe-workload-identity}
+
+**Pierścień 5 (`id`, `svid`) / Pierścień 5.5 (`workload_api`) — identyfikatory URI SPIFFE, poświadczenia X.509/JWT SVID oraz klient SPIRE Workload API w czystym Verum**
 
 :::note{title="Implementacja transportu i pokrycie testami"}
 
@@ -398,9 +402,9 @@ async fn get_my_identity() -> Result<(), Error> {
 mount core.async.task;
 mount core.async.cancellation.{CancellationToken};
 
-async fn run_with_rotation(mut app_tls_config: TlsConfig) {
+async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), WorkloadApiError> {
     let token = CancellationToken.new();
-    let client = WorkloadApiClient.connect().await.unwrap();
+    let client = WorkloadApiClient.connect().await?;
 
     // Strumień zwraca świeże SVID za każdym razem, gdy SPIRE je rotuje.
     let mut stream = client.x509_svid_stream(&token);
@@ -416,7 +420,7 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) {
         }
     });
 
-    // Twoja aplikacja działa dalej...
+    Result.Ok(())
 }
 ```
 

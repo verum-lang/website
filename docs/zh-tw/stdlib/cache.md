@@ -1,80 +1,131 @@
 ---
 sidebar_position: 7
 title: "快取"
-description: "抽象快取子系統 — CacheBackend 協定、值與錯誤模型、具型別輔助函式，以及 Redis 轉接器。"
+description: "後端無關的快取子系統 — CacheBackend 協定、CacheValue 與 CacheTtl 模型、具型別非同步輔助函式，以及基於 core.redis 的 RedisCacheAdapter。"
 status: regression-only
 locale: "zh-tw"
 canonicalId: "stdlib/cache"
-canonicalSha256: "6f8fbade8891458c"
+canonicalSha256: "b4b1452954d3c45e"
 slug: "/zh-tw/docs/stdlib/cache"
 ---
 
 # `core.cache` — 抽象快取子系統 {#core-cache-abstract-cache-subsystem}
 
-`core.cache` 提供與後端無關的快取介面。取用端針對 `CacheBackend` 協定進行程式設計，並在建構時期選擇具體的轉接器（目前提供基於 `core.redis` 的 `RedisCacheAdapter`）。
+`core.cache` 定義了一個與後端無關的快取介面，並乾淨地劃分於兩個 Ring 層之間：
 
-這將「快取什麼」（協定介面）與「存放在哪裡」（後端實作）分離開來，讓呼叫端程式碼能保持獨立於特定的儲存體之外。
+- **`core.cache` 與 `core.cache.types`** 位於 **Ring 3（`runtime`）** — 提供 `CacheBackend` 協定、`CacheValue`、`CacheTtl`、`CacheError` 與泛型非同步輔助函式，不對任何具體網路儲存體產生相依性。
+- **`core.cache.adapters`** 位於 **Ring 5（`domain`）** — 將 `CacheBackend` 繫結至具體儲存子系統（目前為建構於 [`core.redis`](/zh-tw/docs/stdlib/redis) 之上的 `RedisCacheAdapter`）。
 
-## 配置結構 {#layout}
+應用程式碼針對 `C: CacheBackend` 撰寫程式，並在啟動時選擇具體配接器。配接器絕不會重新實作線路訊框或連線池；它們直接委派給底層子系統。
 
-| 檔案 | 內容 |
-|---|---|
-| `mod.vr` | 公開重新匯出（`CacheBackend`、`CacheError`、`CacheValue`、`CacheTtl`、具型別輔助函式） |
-| `types.vr` | `CacheBackend` 協定、值／TTL／錯誤模型與泛型輔助函式 |
-| `adapters/mod.vr` | 轉接器模組總匯 |
-| `adapters/redis.vr` | 基於 `core.redis` 的 `RedisCacheAdapter` |
+## 快速入門 {#quick-start}
 
-組合紀律：轉接器不會重新實作協定層級的關注點。它們委派給底層的多用途子系統（例如用於 Redis 的 `core.redis`），並僅公開符合 `CacheBackend` 形狀的介面。新增其他後端應置於 `core/cache/adapters/<name>.vr`，無須變更呼叫端程式碼。
-
-## 值模型 {#value-model}
+### 基於 `CacheBackend` 的泛型旁路快取輔助函式 {#generic-cache-aside-helper-over-cachebackend}
 
 ```verum
-@derive(Eq, Clone, Debug)
-public type CacheValue is
-    | Bytes(List<Byte>)              // 原始位元組酬載
-    | TextValue(Text)                // UTF-8 字串（通常為 JSON）
-    | Counter(Int)                   // 單調計數器 — INCR/DECR 不可分割操作
-    | StringSet(List<Text>);         // 字串集合（標記／失效群組）
+mount core.cache.{
+    CacheBackend, CacheError, CacheTtl, get_text, set_text,
+};
 
-@derive(Eq, Debug)
-public type CacheTtl is
-    | Persistent                     // 無過期時間
-    | Seconds(Int { >= 1 })          // N 秒後過期
-    | Millis(Int { >= 1 });          // 亞秒級精度
+async fn cached_profile<C: CacheBackend>(
+    cache: &C,
+    user_id: &Text,
+) -> Result<Text, CacheError> {
+    let key = f"profile:{user_id}";
+    if let Maybe.Some(hit) = get_text(cache, &key).await? {
+        return Result.Ok(hit);
+    }
 
-implement Clone for CacheTtl {
-    fn clone(&self) -> Self { *self }
+    // 計算或從主要儲存體擷取資料，接著快取 5 分鐘。
+    let fresh = f"{{\"id\":\"{user_id}\"}}";
+    set_text(cache, &key, fresh.clone(), &CacheTtl.Seconds(300)).await?;
+    Result.Ok(fresh)
 }
 ```
 
-`core.cache` 亦匯出三個值／TTL 檢視輔助函式：
-
-- `cache_value_kind(&CacheValue) -> Text` — 傳回 `"Bytes"`、`"TextValue"`、`"Counter"` 或 `"StringSet"`。
-- `ttl_to_seconds(&CacheTtl) -> Maybe<Int>` — 若為 `Persistent` 則傳回 `Maybe.None`，`Millis` 則透過 `(ms + 999) / 1000` 無條件進位至整數秒。
-- `ttl_to_millis(&CacheTtl) -> Maybe<Int>` — 若為 `Persistent` 則傳回 `Maybe.None`，否則傳回毫秒數。
-
-後端保真度說明：在 `RedisCacheAdapter` 中，`set` 會將 `Bytes`、`TextValue`（UTF-8）與 `Counter`（十進位文字）編碼為 Redis 字串值，而 `get` / `mget` 會將儲存的值以 `CacheValue.Bytes` 傳回。將 `CacheValue.StringSet` 傳遞給 `RedisCacheAdapter.set` 或 `set_if_absent` 會傳回 `CacheError.Encoding`；若要使用 Redis 集合，請直接呼叫 `core.redis.commands.sadd`。
-
-## 錯誤模型 {#error-model}
+### 連線 `RedisCacheAdapter` 並降階使用 `core.redis` {#connecting-rediscacheadapter-and-dropping-down-to-core-redis}
 
 ```verum
-public type CacheError is
-    | NotFound(Text)                                         // 鍵不存在或已過期
-    | Network(Text)                                          // 後端連線可達性問題
-    | Encoding(Text)                                         // 序列化／反序列化失敗
-    | TypeMismatch { public expected: Text, public found: Text }
-    | TooLarge { size: Int, limit: Int }                     // 值超出後端限制
-    | InvalidKey(Text)                                       // 鍵違反後端約束
-    | Backend(Text);                                         // 一般性後端專屬失敗
+mount core.cache.{CacheBackend, CacheError, CacheTtl, get_text, set_text};
+mount core.cache.adapters.redis.{RedisCacheAdapter, connect_url};
+mount core.redis.commands as redis_cmd;
+
+async fn session_flow() -> Result<(), CacheError> {
+    let cache: RedisCacheAdapter = connect_url(&"redis://127.0.0.1:6379/0").await?;
+    cache.ping().await?;
+
+    // set_text 寫入 UTF-8 位元組；get_text 同時解碼 TextValue 與 UTF-8 Bytes。
+    set_text(&cache, &"session:42", "active", &CacheTtl.Seconds(60)).await?;
+    let state = get_text(&cache, &"session:42").await?;
+    assert_eq(state, Maybe.Some("active"));
+
+    // 透過 CacheBackend 進行原子計數器遞增。
+    let hits = cache.incr_by(&"session:42:hits", 1).await?;
+    assert_eq(hits, 1);
+
+    // 借用底層 RedisClient 以執行如 SADD 等 Redis 專屬命令。
+    let members: List<List<Byte>> = ["tag:v1".as_bytes().to_list()];
+    let _ = redis_cmd.sadd(cache.client(), &"session:42:tags", members.as_slice()).await;
+    Result.Ok(())
+}
 ```
 
-後端會在 `CacheError.TypeMismatch` 的公開 `expected` 與 `found` 欄位中回報所請求與實際儲存的型別。`RedisCacheAdapter` 會完整保留兩個欄位來轉換 `RedisError.TypeMismatch`，直接映射 `NotFound` 與 `Network`，並將 `Auth`、`InvalidReply`、`RedirectLoop` 與 `Backend` 失敗包裝於 `CacheError.Backend` 中。
+## 模組配置 {#module-layout}
 
-`Display` 與 `Debug` 會為每個變體格式化輸出以供日誌記錄。
+| 模組 | Ring | 匯出項目 |
+| --- | --- | --- |
+| `core.cache` | 3 | 根節點重新匯出 `CacheBackend`、`CacheError`、`CacheValue`、`CacheTtl`、`get_text`、`get_bytes`、`set_text`、`set_bytes`、`get_and_delete`、`cache_value_kind`、`ttl_to_seconds`、`ttl_to_millis`。 |
+| `core.cache.types` | 3 | 協定、值／TTL／錯誤定義，以及泛型非同步輔助函式。 |
+| `core.cache.adapters` | 5 | 重新匯出 `RedisCacheAdapter`、`from_client`、`connect_url`。 |
+| `core.cache.adapters.redis` | 5 | 實作 `CacheBackend` 並建構於 `core.redis.RedisClient` 之上的 `RedisCacheAdapter`。 |
 
-## CacheBackend 協定 {#cachebackend-protocol}
+## 值與 TTL 模型 {#value-and-ttl-model}
 
-每個具體後端都會實作以下八個 `async` 原語：
+### `CacheValue` {#cachevalue}
+
+`CacheValue` 衍生了 `Eq`、`Clone` 與 `Debug`：
+
+| 變體 | 酬載 | 典型用途 |
+| --- | --- | --- |
+| `Bytes` | `(List<Byte>)` | 原始二進位酬載或由位元組導向儲存體回傳的線路層級位元組。 |
+| `TextValue` | `(Text)` | UTF-8 文字（例如序列化的 JSON）。 |
+| `Counter` | `(Int)` | 搭配原子 `incr_by` 使用的有號整數計數器。 |
+| `StringSet` | `(List<Text>)` | 標記或失效群組成員。 |
+
+`cache_value_kind(v: &CacheValue) -> Text` 會回傳 `"Bytes"`、`"TextValue"`、`"Counter"` 或 `"StringSet"`。
+
+### `CacheTtl` {#cachettl}
+
+`CacheTtl` 衍生了 `Eq` 與 `Debug` 並實作 `Clone`。精化整數酬載會拒絕非正數的過期時間：
+
+| 變體 | 酬載 | 意義 |
+| --- | --- | --- |
+| `Persistent` | *（無）* | 永不過期；持續保留直到被覆寫或逐出。 |
+| `Seconds` | `(Int { >= 1 })` | 至少在 1 秒後過期。 |
+| `Millis` | `(Int { >= 1 })` | 至少在 1 毫秒後過期。 |
+
+| 輔助函式 | 簽章 | 行為 |
+| --- | --- | --- |
+| `ttl_to_seconds` | `fn ttl_to_seconds(t: &CacheTtl) -> Maybe<Int>` | 對 `Persistent` 回傳 `Maybe.None`；透過 `(ms + 999) / 1000` 將 `Millis(ms)` 無條件進位。 |
+| `ttl_to_millis` | `fn ttl_to_millis(t: &CacheTtl) -> Maybe<Int>` | 對 `Persistent` 回傳 `Maybe.None`；將 `Seconds(s)` 乘以 `1000`。 |
+
+## 錯誤分類體系 {#error-taxonomy}
+
+`CacheError` 實作 `Display` 與 `Debug`（未實作 `PartialEq` 或 `Eq`）：
+
+| 變體 | 欄位／酬載 | 意義 |
+| --- | --- | --- |
+| `NotFound` | `(Text)` | 鍵不存在或已過期。 |
+| `Network` | `(Text)` | 後端無法連線或傳輸失敗。 |
+| `Encoding` | `(Text)` | 值無法為後端編碼，或快取位元組並非有效 UTF-8。 |
+| `TypeMismatch` | `{ public expected: Text, public found: Text }` | 儲存的值種類與請求的具型別輔助函式或 Redis 鍵型別不符。 |
+| `TooLarge` | `{ size: Int, limit: Int }` *（私有欄位）* | 值超過後端大小上限。 |
+| `InvalidKey` | `(Text)` | 鍵違反後端命名約束。 |
+| `Backend` | `(Text)` | 通用或未映射的後端錯誤（驗證失敗、回覆格式錯誤、重新導向迴圈）。 |
+
+## `CacheBackend` 協定 {#cachebackend-protocol}
+
+每個具體後端皆實作八個 `async` 原語：
 
 ```verum
 public type CacheBackend is protocol {
@@ -89,43 +140,94 @@ public type CacheBackend is protocol {
 };
 ```
 
-| 原語 | 用途 |
-|---|---|
-| `get(&self, key)` | 依鍵擷取值；若鍵不存在或已過期則傳回 `Maybe.None` |
-| `set(&self, key, value, ttl)` | 搭配 TTL 儲存值；若鍵已存在則取代之 |
-| `set_if_absent(&self, key, value, ttl)` | 僅當鍵不存在時儲存；成功儲存時傳回 `true` |
-| `delete(&self, key)` | 刪除鍵；傳回移除的鍵數量（`0` 或 `1`） |
-| `mget(&self, keys)` | 擷取多個鍵；依請求順序為每個鍵傳回對應項目 |
-| `incr_by(&self, key, delta)` | 不可分割計數器遞增；若不存在則從 `0` 開始建立 |
-| `expire(&self, key, ttl)` | 更新 TTL（`Persistent` 會移除過期時間）；若鍵不存在則傳回 `false` |
-| `ping(&self)` | 健康檢查來回測試 |
+| 原語 | 成功時回傳 | 語意 |
+| --- | --- | --- |
+| `get` | `Maybe<CacheValue>` | 當鍵不存在或已過期時回傳 `Maybe.None`。 |
+| `set` | `()` | 以 `ttl` 儲存或覆寫項目。 |
+| `set_if_absent` | `Bool` | 僅在鍵不存在時儲存；若且唯若新寫入成功時回傳 `true`。 |
+| `delete` | `Int` | 已移除的鍵數量（`0` 或 `1`）。 |
+| `mget` | `List<Maybe<CacheValue>>` | 依輸入順序為每個請求的鍵回傳一個項目。 |
+| `incr_by` | `Int` | 原子地加上 `delta`（將不存在的鍵初始化為 `0`）；回傳新的計數。 |
+| `expire` | `Bool` | 更新 TTL（`Persistent` 會移除過期時間）；若鍵不存在則回傳 `false`。 |
+| `ping` | `()` | 後端健康檢查來回測試。 |
 
-更高階的操作在 `core.cache` 中以獨立的泛型 `async` 函式提供（而非協定預設方法）：
+## 具型別非同步輔助函式 {#typed-async-helper-functions}
 
-- `get_text<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<Text>, CacheError>`
-- `get_bytes<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<List<Byte>>, CacheError>`
-- `set_text<C: CacheBackend>(c: &C, key: &Text, value: Text, ttl: &CacheTtl) -> Result<(), CacheError>`
-- `set_bytes<C: CacheBackend>(c: &C, key: &Text, value: List<Byte>, ttl: &CacheTtl) -> Result<(), CacheError>`
-- `get_and_delete<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<CacheValue>, CacheError>`（若鍵存在，依序執行 `get` 與 `delete`）
+`core.cache` 匯出了五個建構於 `CacheBackend` 之上的泛型獨立 `async` 函式：
 
-請使用 `from_client(client: RedisClient)` 或 `connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError>` 來建構 `RedisCacheAdapter`（`core.cache.adapters.redis`）。請注意，當請求有限的 TTL 時，`RedisCacheAdapter.set_if_absent` 會先呼叫 `set_nx` 再呼叫 `pexpire`（兩個 Redis 命令，而非單一 `SET ... NX PX`）。
+| 函式 | 簽章 | 行為 |
+| --- | --- | --- |
+| `get_text` | `async fn get_text<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<Text>, CacheError>` | 同時接受 `CacheValue.TextValue` 與有效的 UTF-8 `CacheValue.Bytes`（使透過 `RedisCacheAdapter` 儲存的值可直接來回讀取）。若 UTF-8 無效則回傳 `CacheError.Encoding`，若為 `Counter` 或 `StringSet` 則回傳 `CacheError.TypeMismatch`。 |
+| `get_bytes` | `async fn get_bytes<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<List<Byte>>, CacheError>` | 回傳 `CacheValue.Bytes` 酬載，若為任何其他變體則回傳 `CacheError.TypeMismatch`。 |
+| `set_text` | `async fn set_text<C: CacheBackend>(c: &C, key: &Text, value: Text, ttl: &CacheTtl) -> Result<(), CacheError>` | 將 `value` 包裝於 `CacheValue.TextValue` 中並委派給 `c.set`。 |
+| `set_bytes` | `async fn set_bytes<C: CacheBackend>(c: &C, key: &Text, value: List<Byte>, ttl: &CacheTtl) -> Result<(), CacheError>` | 將 `value` 包裝於 `CacheValue.Bytes` 中並委派給 `c.set`。 |
+| `get_and_delete` | `async fn get_and_delete<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<CacheValue>, CacheError>` | 呼叫 `c.get(key).await?`，若存在則接著呼叫 `c.delete(key).await?`（兩次操作，而非伺服器端的原子性 `GETDEL`）。 |
+
+## Redis 配接器（`core.cache.adapters.redis`） {#redis-adapter-core-cache-adapters-redis}
+
+| 項目 | 簽章 | 說明 |
+| --- | --- | --- |
+| `RedisCacheAdapter` | `@derive(Debug)` *（私有 `inner: RedisClient`）* | 委派給 `core.redis.commands` 的 `CacheBackend` 實作。 |
+| `from_client` | `fn from_client(client: RedisClient) -> RedisCacheAdapter` | 包裝已連線的 `RedisClient`。 |
+| `connect_url` | `async fn connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError>` | 透過 `core.redis.connect_url(url).await` 連線並包裝為 `RedisCacheAdapter`。 |
+| `RedisCacheAdapter.client` | `fn client(&self) -> &RedisClient` | 借用底層 `RedisClient` 以執行 `CacheBackend` 以外的命令（集合、雜湊、有序集合、串流、發布／訂閱、Lua 腳本）。 |
+
+### Redis 值保真度與注意事項 {#redis-value-fidelity-and-caveats}
+
+- **值編碼：** `set` 與 `set_if_absent` 會將 `Bytes`、`TextValue`（UTF-8）與 `Counter`（十進位文字）儲存為 Redis 字串值。`get` 與 `mget` 一律回傳 `CacheValue.Bytes`；請使用 `get_text` 透明地解碼 UTF-8 字串。
+- **拒絕 `StringSet`：** 將 `CacheValue.StringSet` 傳遞給 `RedisCacheAdapter.set` 或 `set_if_absent` 會回傳 `CacheError.Encoding`。針對原生 Redis 集合，請使用 `adapter.client()` 搭配 `core.redis.commands.sadd` / `smembers`。
+- **`set_if_absent` 上的非原子 TTL：** 當 `ttl` 為有限時間時，`RedisCacheAdapter.set_if_absent` 會先發送 `SET ... NX`，接著發送 `PEXPIRE`（兩道 Redis 命令，而非單一原子性的 `SET ... NX PX`）。若在兩道命令之間斷線，該鍵可能會在沒有 TTL 的情況下持續存在。
+- **錯誤映射：** `RedisError.NotFound`、`Network` 與 `TypeMismatch { expected, found }` 為一對一映射；`Auth`、`InvalidReply`、`RedirectLoop` 與 `Backend` 則映射至 `CacheError.Backend`。
+
+### 分散式租約取得與批次查詢 {#distributed-lease-acquisition-and-batch-lookups}
+
+`set_if_absent` 與 `mget` 在任何 `CacheBackend` 上皆支援簡單的租約取得與批次讀取：
+
+```verum
+mount core.cache.{
+    CacheBackend, CacheError, CacheTtl, CacheValue,
+};
+
+async fn try_acquire_and_inspect<C: CacheBackend>(
+    cache: &C,
+    owner: &Text,
+) -> Result<Bool, CacheError> {
+    let lock_val = CacheValue.TextValue(owner.clone());
+    let acquired = cache
+        .set_if_absent(&"lock:billing-sweep", &lock_val, &CacheTtl.Millis(5000))
+        .await?;
+
+    if acquired {
+        let keys: List<Text> = ["job:last_run", "job:cursor"];
+        let _snapshots = cache.mget(&keys).await?;
+    }
+    Result.Ok(acquired)
+}
+```
+
+## 並行與記憶體語意 {#concurrency-and-memory-semantics}
+
+- **共用存取：** `RedisCacheAdapter` 委派給 `RedisClient`，後者透過 `RwLock` 保護其閒置 TCP 連線池並以 `Semaphore` 限制同時在途（in-flight）的請求數量。所有 `CacheBackend` 方法皆接收 `&self`，允許跨非同步任務並行共用。
+- **借用輸入：** 鍵（`&Text`）、值（`&CacheValue`）與過期設定（`&CacheTtl`）皆透過受 CBGR 檢查的參考傳遞，使失敗的呼叫或唯讀查詢避免不必要的所有權轉移。
 
 ## 狀態 {#status}
 
 | 檔案 | 狀態 | 備註 |
-|---|---|---|
-| `mod.vr` | **未文件化** | 僅重新匯出 |
-| `types.vr` | **僅限迴歸測試** | 協定、值／錯誤模型與輔助函式 — [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) |
-| `adapters/redis.vr` | **未文件化** | 委派給 `core.redis` |
+| --- | --- | --- |
+| `mod.vr` | **undocumented** | 僅根節點重新匯出。 |
+| `types.vr` | **regression-only** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — `CacheValue`、`CacheTtl`、`CacheError` 與 `Display` 涵蓋率。 |
+| `adapters/redis.vr` | **undocumented** | 委派給 `core.redis` 的薄型配接器。 |
 
-## 新增後端的轉接器合約 {#adapter-contract-for-new-backends}
+## 新後端的配接器合約 {#adapter-contract-for-new-backends}
 
-若要新增後端 `XYZ`：
+1. 新增 `core/cache/adapters/<name>.vr` 並實作 `CacheBackend`。
+2. 將線路協定、連線池與重試機制委派給底層儲存模組，而非在配接器內部複製傳輸邏輯。
+3. 將儲存錯誤映射至 `CacheError`，不可遺失 `TypeMismatch` 欄位名稱或吞掉失敗。
+4. 在 `core-tests/cache/<name>/` 下新增針對後端 stub 測試全部八個協定方法的迴歸測試套件。
 
-1. 新增 `core/cache/adapters/xyz.vr`。
-2. 為 `XyzAdapter` 實作 `CacheBackend`。
-3. 將協定層級的關注點（連線池、重試、敏感資訊遮罩）委派給 `core.xyz`（多用途子系統）。
-4. 僅對外提供符合 `CacheBackend` 形狀的方法。
-5. 在 `core-tests/cache/xyz/` 下新增迴歸測試，針對後端存根（stub）驗證完整的原語集合。
+## 另請參閱 {#see-also}
 
-`CacheBackend` 協定即為邊界：呼叫端與所選用的轉接器保持解耦，而每個轉接器則專注於將 `CacheBackend` 呼叫轉換至其底層用戶端。
+- [`core.redis`](/zh-tw/docs/stdlib/redis) — 完整的 Redis 用戶端、具型別命令、串流、交易與 Lua 腳本。
+- [`core.storage`](/zh-tw/docs/stdlib/storage) — 抽象物件儲存協定。
+- [`core.search`](/zh-tw/docs/stdlib/search) — 抽象搜尋索引協定。
+- [`core.async`](/zh-tw/docs/stdlib/async) — `CacheBackend` 所使用的非同步執行模型。

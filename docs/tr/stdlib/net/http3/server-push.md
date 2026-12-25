@@ -1,163 +1,96 @@
 ---
 sidebar_position: 5
 title: "HTTP/3 sunucu itmesi (RFC 9114 §4.6 + §7.2.5)"
-description: "PUSH_PROMISE üretimi, push_id yaşam döngüsü, MAX_PUSH_ID bütçesi ve CANCEL_PUSH."
+description: "PushEmitter bütçe takibi, PUSH_PROMISE yayımı, itme akışı çerçeveleme, MAX_PUSH_ID ve CANCEL_PUSH."
+status: unverified
+status_detail: "PushEmitter, PushReservation ve itme çerçeve kodekleri core.net.h3.{push, frame} içinde uygulanmıştır; core-tests/net/h3/push şu anda INVENTORY.md içinde doğrulanmamıştır."
 locale: "tr"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "c1b695626a431e12"
+canonicalSha256: "5a1a5147aad6b904"
 slug: "/tr/docs/stdlib/net/http3/server-push"
 ---
 
 # HTTP/3 sunucu itmesi — RFC 9114 §4.6 + §7.2.5 {#http-3-server-push-rfc-9114-4-6-7-2-5}
 
-Sunucu itmesi (server push), bir kaynak sunucunun istemcinin gereksinim
-duyacağı yanıtları istemci bunları talep etmeden önce önceden göndermesine
-olanak tanır. HTTP/3, sunucu itmesini açıkça sınırlandırır: istemciler bir
-`MAX_PUSH_ID` üst sınırı ilan ederek bu özelliği etkinleştirir, sunucu mevcut
-bir istek akışında `PUSH_PROMISE` ile bir itmeyi duyurur ve sunucu itilen
-yanıtı özel bir tek yönlü itme akışı üzerinden teslim eder.
+HTTP/3 sunucu itmesi (server push) kesinlikle isteğe bağlıdır: bir istemci `MAX_PUSH_ID` aracılığıyla bir itme bütçesi ilan eder, sunucu mevcut bir istek akışında `PUSH_PROMISE` aracılığıyla bir itmeyi ayırır ve duyurur, ardından sunucu itilen yanıtı özel tek yönlü bir itme akışında (`0x01`) teslim eder.
 
 ## Yaşam döngüsü {#lifecycle}
 
-```
+```text
 İstemci                   Sunucu
-───────                   ──────
-MAX_PUSH_ID(n) ────────►                          ← bütçeyi artırır
-                        ◄──── PUSH_PROMISE(id,H)  ← istek akışında duyur
-                        ◄──── itme akışı (id)     ← tek yönlü akış aç (tür 0x01)
-                              [push_id][HEADERS][DATA...]
+-------                   ------
+MAX_PUSH_ID(n) --------->                           // kapsayıcı bütçeyi yükseltir
+                        <----- PUSH_PROMISE(id, H)  // istek akışında duyurulur
+                        <----- itme tek yönlü akış (id) // tür 0x01 + push_id + HEADERS + DATA
 [isteğe bağlı]
-CANCEL_PUSH(id) ───────►                          ← bekleyen itmeyi reddet
-                        ◄──── CANCEL_PUSH(id)     ← sunucu reddeder
+CANCEL_PUSH(id) -------->                           // bekleyen itmeyi reddet
+                        <----- CANCEL_PUSH(id)      // sunucu itmeyi geri çeker
 ```
 
-## PushEmitter (RFC 9114 §4.6) {#pushemitter-rfc-9114-4-6}
+## `PushEmitter` (`core.net.h3.push`) {#pushemitter-core-net-h3-push}
 
-`core.net.h3.push` (`core.net.h3.*` tarafından yeniden dışa aktarılır),
-`PushEmitter`, `PushReservation`, `PushError` ve `PUSH_STREAM_TYPE` öğelerini
-sağlar.
+`core.net.h3.push` (`core.net.h3` tarafından yeniden dışa aktarılır), `PushEmitter`, `PushReservation`, `PushError` ve `PUSH_STREAM_TYPE` (`0x01_u8`) öğelerini sağlar.
 
-`PushEmitter.new()`, istemci izni olmadan başlar. Herhangi bir izin
-verilmeden önce `reserve(headers)` çağrısı yapmak
-`PushError.BudgetExhausted { requested, limit }` hatasını döndürür. `grant(0)`,
-`0` itme kimliği için tek bir rezervasyona izin verir; daha yüksek sınırlar,
-ilan edilen kimliği kapsar. Bir izni yinelemek veya daha düşük bir değer
-iletmek, önceden alınmış en yüksek sınırı korur.
-
-Başarılı bir `reserve(encoded_headers)` çağrısı bir `PushReservation`
-döndürür:
-
-- `id(&self) -> UInt64`, ayrılan itme kimliğini döndürür.
-- `into_frame(self) -> H3Frame`, itme kimliğini ve `reserve` işlevine verilen
-  QPACK ile kodlanmış istek başlıklarını tutan bir `H3Frame.PushPromiseFrame`
-  döndürür.
-
-`PUSH_PROMISE` çerçevesini kaynak istek akışında serileştirmek için elde
-edilen çerçeveyi `core.net.h3.frame.encode_frame(&frame, &mut out)` işlevine
-iletin:
+- `PushEmitter.new()` istemci izni olmadan başlar; izin verilmeden önce `reserve(headers)` çağırmak `PushError.BudgetExhausted { requested, limit }` döndürür.
+- `grant(max_id)` kapsayıcı bir tavan belirler (`grant(0_u64)` itme kimliği `0`'a izin verir). Daha düşük veya yinelenen izinler alınan en yüksek sınırı korur.
+- `reserve(encoded_headers)` `Result<PushReservation, PushError>` döndürerek `id(&self) -> UInt64` ve `into_frame(self) -> H3Frame` (`H3Frame.PushPromiseFrame` üretir) sunar.
 
 ```verum
 mount core.collections.List;
 mount core.net.h3.frame.{encode_frame};
 mount core.net.h3.push.{PushEmitter, PushError};
 
-let mut emitter = PushEmitter.new();
-emitter.grant(3_u64);
+fn emit_push_promise() -> Result<List<Byte>, PushError> {
+    let mut emitter = PushEmitter.new();
+    emitter.grant(3_u64);
 
-let headers: List<Byte> = [0xD1_u8]; // QPACK dizinlenmiş :method GET
-let reservation = emitter.reserve(headers)?;
-let push_id = reservation.id();
+    let headers: List<Byte> = [0xD1_u8]; // QPACK indexed :method GET
+    let reservation = emitter.reserve(headers)?;
+    let _push_id = reservation.id();
 
-let promise = reservation.into_frame();
-let mut wire: List<Byte> = List.new();
-encode_frame(&promise, &mut wire);
+    let promise = reservation.into_frame();
+    let mut wire: List<Byte> = List.new();
+    encode_frame(&promise, &mut wire);
+    Result.Ok(wire)
+}
 ```
 
-Bir istemci bir itme kimliğini iptal ettiğinde, bunu `mark_cancelled(push_id)`
-ile kaydedin ve itme akışını açmadan veya akışa yazmadan önce
-`is_cancelled(push_id)` ile denetleyin. `mark_client_goneaway(max_push_id)`,
-bir istemci `GOAWAY` eşiğini kaydeder; böylece `max_push_id` değerinde veya
-üzerindeki sonraki rezervasyonlar `PushError.ClientGoneAway` ile başarısız
-olur. `PushError`, tümleştirme katmanında iptal denetimleri uygulayan
-çağıranlar için `AlreadyCancelled(UInt64)` varyantını da tanımlar.
+- Bir itme akışını açmadan önce istemci iptallerini `mark_cancelled(push_id)` ile kaydedin ve `is_cancelled(push_id)` ile sınayın.
+- İstemci `GOAWAY` sınırlarını `mark_client_goneaway(max_push_id)` ile kaydedin; böylece `max_push_id` değerinde veya üzerindeki sonraki rezervasyonlar `PushError.ClientGoneAway` döndürür. `PushError.AlreadyCancelled(UInt64)` tümleştirme katmanında iptal zorunluluğu için kullanılabilir.
+- `PushEmitter` itme bütçelerini, iptalleri ve `GOAWAY` tavanlarını yerel olarak izler; `H3Connection` denetim akışında `MAX_PUSH_ID` ve `CANCEL_PUSH` işlerken tek yönlü itme akışlarını uçtan uca açma ve yazma işlemi sunucu tümleştirme katmanı tarafından yönlendirilir.
 
-`PushEmitter` sunucu tarafındaki itme kimliği bütçesini, iptal kümesini ve
-`GOAWAY` üst sınırını yerel olarak yönetir; `H3Connection` denetim akışında
-`CANCEL_PUSH` ve `MAX_PUSH_ID` çerçevelerini kabul ederken, tek yönlü itme
-akışlarını uçtan uca açmak ve yazmak çağıran veya sunucu tümleştirme katmanı
-tarafından yönlendirilir.
+## Tel çerçeveleme {#wire-framing}
 
-## PUSH_PROMISE çerçevesi (§7.2.5) {#pushpromise-frame-7-2-5}
+### `PUSH_PROMISE` (`0x05`, §7.2.5) {#pushpromise-0x05-7-2-5}
 
-```
+```text
 PUSH_PROMISE Frame {
     Type (i) = 0x05,
     Length (i),
     Push ID (i),
-    Encoded Field Section (..)   ← QPACK alan bölümü
+    Encoded Field Section (..),   // QPACK ile kodlanmış benzetimli istek başlıkları
 }
 ```
 
-(İtme akışında değil) *istek akışı* üzerinde yayınlanır. `Push ID`, yanıtı
-hangi tek yönlü itme akışının taşıdığını tanımlar. `Encoded Field Section`,
-sunucunun benzetimini yaptığı *istek* başlıkları için QPACK alan bölümüdür.
+### İtme tek yönlü akışı (§4.6) {#push-unidirectional-stream-4-6}
 
-## Tek yönlü itme akışı gövdesi (§4.6) {#push-uni-stream-body-4-6}
-
-```
-[varint 0x01]                   ← akış türü = Push Stream
-[varint push_id]                ← PUSH_PROMISE ile eşleşir
-[HEADERS frame]                 ← yanıt durumu + yanıt başlıkları
-[DATA frame × N]                ← yanıt gövdesi
-[isteğe bağlı TRAILERS]
+```text
+[varint 0x01]                     // STREAM_TYPE_PUSH / PUSH_STREAM_TYPE
+[varint push_id]                  // PUSH_PROMISE ile eşleşir
+[HEADERS frame]                   // itilen yanıt durumu + başlıklar
+[DATA frame * N]                  // itilen yanıt gövdesi
+[optional trailing HEADERS]
 ```
 
-`core.net.h3.push.PUSH_STREAM_TYPE`, `0x01_u8` akış türü baytını tanımlar.
-`core.net.h3.frame` ayrıca tek yönlü akış ön ekini çerçevelemek ve
-ayrıştırmak için `STREAM_TYPE_PUSH`, `UniStreamType.PushStream(UInt64)`,
-`encode_stream_type` ve `decode_stream_type` öğelerini sağlar.
+`core.net.h3.frame`, `STREAM_TYPE_PUSH`, `UniStreamType.PushStream(UInt64)`, `encode_stream_type` ve `decode_stream_type` öğelerini sağlar.
 
-## MAX_PUSH_ID çerçevesi (§7.2.7) {#maxpushid-frame-7-2-7}
+### `MAX_PUSH_ID` (`0x0D`) ve `CANCEL_PUSH` (`0x03`) {#maxpushid-0x0d-and-cancelpush-0x03}
 
-```
-MAX_PUSH_ID Frame {
-    Type (i) = 0x0D,
-    Length (i),
-    Max Push ID (i),
-}
-```
+- **`H3Frame.MaxPushIdFrame(id)`**: istemci tarafından denetim akışında `id` dahil olmak üzere o değere kadar olan itme kimliklerine izin vermek için gönderilir. `MAX_PUSH_ID` gönderilmezse sunucu itmesi devre dışı kalır.
+- **`H3Frame.CancelPushFrame(push_id)`**: bekleyen bir itmeyi iptal etmek için taraflardan herhangi biri tarafından gönderilir. Sunucu itme akışını zaten açmışsa, o akışı `H3ErrorCode.H3_REQUEST_CANCELLED` (`0x010C`) ile sıfırlar.
 
-Bir istemci, denetim akışı üzerinde `H3Frame.MaxPushIdFrame(id)` göndererek
-üst sınırı yükseltir. Sunucu, ilan edilen azami değer de dahil olmak üzere o
-değere kadar olan itme kimliklerini kullanabilir.
+## Ayrıca bkz. {#see-also}
 
-## CANCEL_PUSH çerçevesi (§7.2.3) {#cancelpush-frame-7-2-3}
-
-```
-CANCEL_PUSH Frame {
-    Type (i) = 0x03,
-    Length (i),
-    Push ID (i),
-}
-```
-
-Taraflardan herhangi biri `H3Frame.CancelPushFrame(push_id)` gönderebilir:
-istemci bekleyen bir vaadi reddetmek için veya sunucu itme akışını açmadan
-önce vaadi geri çekmek için. Sunucu akışı zaten açmışsa, akışı
-`H3ErrorCode.H3_REQUEST_CANCELLED` (`0x010C`) ile sıfırlar.
-
-## Yapılandırma {#configuration}
-
-Bir istemci `MAX_PUSH_ID` göndermeyerek sunucu itmesini devre dışı bırakır.
-Bir sunucu `PushError.BudgetExhausted` veya `PushError.ClientGoneAway`
-rezervasyon hatasını yok sayabilir ve itme yapmadan özgün isteğe hizmet
-vermeye devam edebilir.
-
-## Kaynaklar {#references}
-
-- `core/net/h3/push.vr`
-- `vcs/specs/L2-standard/net/h3/push_emitter_typecheck.vr`
-- `core/net/h3/frame.vr` — `PUSH_PROMISE` / `CANCEL_PUSH` / `MAX_PUSH_ID`
-  ve `UniStreamType` kodlayıcıları
-- `vcs/specs/L2-standard/net/h3/frame_encode_kat.vr` — `PUSH_PROMISE` +
-  `CANCEL_PUSH` + `MAX_PUSH_ID` bayt düzeyinde birebir KAT
+- [`core.net.h3` genel bakış](/tr/docs/stdlib/net/http3/) — modül haritası ve uyumluluk durumu.
+- [HTTP/3 çerçeveleri](/tr/docs/stdlib/net/http3/frames) — denetim akışı ve tek yönlü akış türleri.
+- [QPACK](/tr/docs/stdlib/net/http3/qpack) — `PUSH_PROMISE` için benzetimli istek başlıklarını kodlama.

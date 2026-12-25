@@ -1,14 +1,18 @@
 ---
 sidebar_position: 7
 title: ecc — 타원 곡선 암호
-description: Ed25519 서명, X25519 ECDH, NIST P-256, ECVRF (RFC 9381), BLS12-381 페어링 친화 임계값 서명.
+description: "Ed25519 서명, X25519 ECDH, NIST P-256 ECDSA/ECDH, ECVRF (RFC 9381) 및 BLS12-381 페어링 친화 임계값 서명."
+status: unverified
+status_detail: "Ring 1.5 (바이트 프리미티브). 순수 Verum Ed25519, NIST P-256, X25519, ECVRF 및 BLS12-381 구현을 제공합니다. core-tests/security/ecc/*의 적합성 스위트는 인벤토리에서 아직 미검증(unverified) 상태이며, X25519는 인터프리터에서 RFC 7748 벡터를 재현하고 BLS12-381은 Tier 1 AOT에서 네이티브로 실행됩니다."
 locale: "ko"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "d441de8fc6f84b75"
+canonicalSha256: "3671fdd4973d7c34"
 slug: "/ko/docs/stdlib/security/ecc"
 ---
 
 # `core.security.ecc` — 타원 곡선 암호 {#core-security-ecc-elliptic-curve-cryptography}
+
+**Ring 1.5 (`byte-primitive`) — 순수 Verum 타원 곡선 서명, 키 교환, VRF 및 페어링**
 
 :::info{title="순수 Verum 곡선 구현"}
 
@@ -31,12 +35,142 @@ slug: "/ko/docs/stdlib/security/ecc"
 | **`vrf`** | Edwards25519 (ECVRF, RFC 9381) | 검증 가능한 랜덤 함수(VRF) — 리더 선출, 추첨(sortition), 복권, NSEC5. Ed25519 키 쌍을 재사용합니다. |
 | **`bls12_381`** | BLS12-381 (페어링 친화) | 임계값 + 다중 서명 + 집계 서명, ZK 페어링 백엔드(Halo2 / KZG10). Eth2 PoS, Drand, Filecoin, Zcash Sapling, Algorand compact certs, Chia에서 채택. |
 
-이어지는 X25519 심층 분석은 역사적으로 이 페이지의 중심이었으며,
-끝부분의 VRF 및 BLS12-381 절은 최신 프리미티브를 문서화합니다.
+---
+
+## Ed25519 — `core.security.ecc.ed25519` (RFC 8032) {#ed25519-core-security-ecc-ed25519-rfc-8032}
+
+`core.security.ecc.ed25519`는 GF(2^255 − 19) 위에서 순수 Verum으로 결정론적 Ed25519 서명과 엄격한 RFC 8032 §5.1.7 검증을 구현합니다. SSH, JWT(`EdDSA`), COSE, X.509 인증서 및 릴리스 서명을 위한 기본 현대 서명 방식입니다.
+
+### API 표면 {#api-surface}
+
+```verum
+mount core.security.ecc.ed25519.{
+    SEED_SIZE, PUBLIC_KEY_SIZE, SIGNATURE_SIZE,
+    Ed25519Seed, Ed25519PublicKey, Ed25519Signature,
+    Ed25519Error, Ed25519,
+    sign, public_key, verify,
+};
+
+public const SEED_SIZE: Int = 32;
+public const PUBLIC_KEY_SIZE: Int = 32;
+public const SIGNATURE_SIZE: Int = 64;
+
+public type Ed25519Seed is [Byte; 32];
+public type Ed25519PublicKey is [Byte; 32];
+public type Ed25519Signature is [Byte; 64];
+
+public type Ed25519Error is
+    | Malformed(Text)
+    | VerificationFailed
+    | BackendNotReady;
+```
+
+| 항목 | 시그니처 | 비고 |
+|---|---|---|
+| `Ed25519.generate_seed` | `fn() -> Ed25519Seed` | `core.random.secure`에서 32바이트 추출 |
+| `Ed25519.public_key` / `public_key` | `fn(seed: &[Byte; 32]) -> [Byte; 32]` | 결정론적 공개 키 유도 (`SHA-512(seed)`, 클램핑, `s * B`) |
+| `Ed25519.public_key_from_slice` / `public_key_bytes` | `fn(&[Byte]) -> Result<[Byte; 32] / List<Byte>, Ed25519Error>` | 정확한 32바이트 시드 길이에 대해 슬라이스 입력 검증 |
+| `Ed25519.sign` / `sign` | `fn(seed: &[Byte; 32], message: &[Byte]) -> [Byte; 64]` | 결정론적 RFC 8032 §5.1.6 서명 (서명 시 RNG 미사용) |
+| `Ed25519.sign_from_slice` / `sign_bytes` | `fn(&[Byte], &[Byte]) -> Result<[Byte; 64] / List<Byte>, Ed25519Error>` | 고정 배열 또는 `List<Byte>`를 반환하는 슬라이스 기반 서명 |
+| `Ed25519.verify` / `verify` | `fn(public_key: &[Byte; 32], message: &[Byte], signature: &[Byte; 64]) -> Result<(), Ed25519Error>` | 엄격한 RFC 8032 검증 |
+| `Ed25519.verify_slices` | `fn(public_key: &[Byte], message: &[Byte], signature: &[Byte]) -> Result<(), Ed25519Error>` | 슬라이스 기반 엄격한 검증 |
+| `Ed25519.expanded_secret_key` | `fn(seed: &Ed25519Seed, public_key: &Ed25519PublicKey) -> [Byte; 64]` | 64바이트 `seed \|\| public_key` 상호운용 레이아웃 생성 |
+
+### 엄격한 검증 시맨틱 {#strict-validation-semantics}
+
+`verify`와 `verify_slices`는 서명 방정식을 확인하기 전에 비정규(non-canonical) 인코딩과 저위수(small-order) 점을 거부합니다:
+
+- 스칼라 `S >= L`이면 `Ed25519Error.Malformed`를 반환합니다.
+- 비정규 압축 공개 키나 `R` 인코딩, 또는 모든 저위수 공개 키 / `R`은 `Ed25519Error.Malformed`를 반환합니다.
+- 서명 불일치는 값에 독립적인(value-blind) `Ed25519Error.VerificationFailed`를 반환합니다(내부 세부 정보 미노출).
+
+### 빠른 예제 — Ed25519 서명 및 검증 {#quick-example-ed25519-sign-and-verify}
+
+```verum
+mount core.security.ecc.ed25519.{Ed25519, Ed25519Error};
+
+fn ed25519_roundtrip(msg: &[Byte]) -> Result<(), Ed25519Error> {
+    let seed = Ed25519.generate_seed();
+    let pk = Ed25519.public_key(&seed);
+    let sig = Ed25519.sign(&seed, msg);
+    Ed25519.verify(&pk, msg, &sig)
+}
+```
 
 ---
 
-## ECDH란 무엇이며 왜 필요한가요? {#what-is-ecdh-and-why-do-we-need-it}
+## NIST P-256 — `core.security.ecc.p256` (FIPS 186-5 / SEC 1) {#nist-p-256-core-security-ecc-p256-fips-186-5-sec-1}
+
+`core.security.ecc.p256`은 8×32비트 CIOS 몽고메리 산술, Renes–Costello–Batina 완전 사영 덧셈, RFC 6979 결정론적 ECDSA 서명, 비결정론적 ECDSA 서명, ECDH 키 합의 및 X.509 / TLS / Sigstore 상호운용을 위한 ASN.1 DER `ECDSA-Sig-Value` 변환을 순수 Verum으로 NIST P-256(`secp256r1`)에 구현합니다.
+
+### API 표면 {#api-surface-1}
+
+```verum
+mount core.security.ecc.p256.{
+    PRIVATE_KEY_SIZE, PUBLIC_KEY_UNCOMPRESSED_SIZE,
+    PUBLIC_KEY_COMPRESSED_SIZE, SHARED_SECRET_SIZE, SIGNATURE_SIZE,
+    P256PrivateKey, P256PublicKey, P256SharedSecret, P256Signature,
+    P256Error, P256,
+};
+
+public const PRIVATE_KEY_SIZE: Int = 32;
+public const PUBLIC_KEY_UNCOMPRESSED_SIZE: Int = 65;
+public const PUBLIC_KEY_COMPRESSED_SIZE: Int = 33;
+public const SHARED_SECRET_SIZE: Int = 32;
+public const SIGNATURE_SIZE: Int = 64;
+
+public type P256PrivateKey is [Byte; 32];
+public type P256PublicKey is { bytes: List<Byte> }; // 33 B 압축 또는 65 B 비압축 SEC 1
+public type P256SharedSecret is [Byte; 32];
+public type P256Signature is [Byte; 64];            // 고정 폭 r || s
+
+public type P256Error is
+    | InvalidPrivateKey(Text)
+    | InvalidPublicKey(Text)
+    | InvalidSignature(Text)
+    | VerificationFailed
+    | DerDecodeError(Text)
+    | BackendNotReady;
+```
+
+| 범주 | `P256` / `P256PublicKey` 메서드 | 비고 |
+|---|---|---|
+| 키 생성 및 가져오기 | `P256.generate_private_key()`, `P256.private_key_from_bytes(&[Byte; 32])`, `P256.public_key(&[Byte; 32])`, `P256.public_key_from_sk_slice(&[Byte])`, `P256.public_key_from_bytes(&[Byte])`, `P256PublicKey.into_bytes(self)` | `[1, n - 1]` 범위의 비밀 스칼라를 검증하고 곡선 밖의 점이나 항등원 SEC 1 점을 거부합니다. `public_key`는 65바이트 비압축 SEC 1 (`0x04 \|\| x \|\| y`)을 방출합니다 |
+| ECDH 키 합의 | `P256.ecdh(&[Byte; 32], &P256PublicKey) -> Result<[Byte; 32], P256Error>`, `P256.ecdh_slices(&[Byte], &P256PublicKey) -> Result<List<Byte>, P256Error>` | 32바이트 빅 엔디안 공유 `x`-좌표를 반환합니다. 대칭 키로 사용하기 전에 HKDF를 거치십시오 |
+| 결정론적 ECDSA (RFC 6979) | `P256.sign(&[Byte; 32], &[Byte])`, `P256.sign_slices(&[Byte], &[Byte])`, `P256.sign_prehashed(&[Byte; 32], &[Byte; 32])`, `P256.sign_prehashed_slices(&[Byte], &[Byte])` | HMAC-SHA-256 DRBG를 통해 논스 `k`를 결정론적으로 파생합니다(논스 재사용으로 인한 키 복구 위험 제거) |
+| 무작위화 ECDSA | `P256.sign_random(&[Byte; 32], &[Byte])`, `P256.sign_random_slices(&[Byte], &[Byte])` | 서명마다 새로운 CSPRNG 논스 `k`를 추출합니다 |
+| ECDSA 검증 | `P256.verify(&P256PublicKey, &[Byte], &[Byte; 64])`, `P256.verify_slices(&P256PublicKey, &[Byte], &[Byte])`, `P256.verify_prehashed(&P256PublicKey, &[Byte; 32], &[Byte; 64])`, `P256.verify_prehashed_slices(&P256PublicKey, &[Byte], &[Byte])` | 엄격한 FIPS 186-5 §6.4.2 범위 검사(`r, s` ∈ `[1, n - 1]`) 및 값에 독립적인 `VerificationFailed` 반환 |
+| ASN.1 DER 상호운용 | `P256.signature_to_der(&[Byte; 64])`, `P256.signature_to_der_slice(&[Byte])`, `P256.signature_from_der(&[Byte])`, `P256.signature_from_der_bytes(&[Byte])` | 고정 폭 `r \|\| s`와 엄격한 DER `SEQUENCE { INTEGER r, INTEGER s }` (RFC 3279 §2.2.3) 간 상호 변환 |
+
+### 빠른 예제 — P-256 ECDSA, DER 인코딩 및 ECDH {#quick-example-p-256-ecdsa-der-encoding-and-ecdh}
+
+```verum
+mount core.security.ecc.p256.{P256, P256Error};
+
+fn p256_sign_and_ecdh(msg: &[Byte]) -> Result<Bool, P256Error> {
+    let alice_sk = P256.generate_private_key();
+    let alice_pk = P256.public_key(&alice_sk)?;
+
+    // X.509 / TLS용 결정론적 RFC 6979 ECDSA + DER 왕복 변환
+    let raw_sig = P256.sign(&alice_sk, msg)?;
+    let der_sig = P256.signature_to_der(&raw_sig);
+    let parsed_sig = P256.signature_from_der(der_sig.as_slice())?;
+    P256.verify(&alice_pk, msg, &parsed_sig)?;
+
+    // ECDH 키 합의
+    let bob_sk = P256.generate_private_key();
+    let bob_pk = P256.public_key(&bob_sk)?;
+    let s1 = P256.ecdh(&alice_sk, &bob_pk)?;
+    let s2 = P256.ecdh(&bob_sk, &alice_pk)?;
+    Result.Ok(s1 == s2)
+}
+```
+
+---
+
+## X25519 — `core.security.ecc.x25519` (RFC 7748) {#x25519-core-security-ecc-x25519-rfc-7748}
+
+### ECDH란 무엇이며 왜 필요한가요? {#what-is-ecdh-and-why-do-we-need-it}
 
 두 당사자가 네트워크를 통해 비밀을 전송하지 않고도 공유 비밀에 합의하고자
 합니다. 고전적 해법은
@@ -178,7 +312,7 @@ fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, _> {
         &mut aead_key,
     )?;
     // ... mac_key, nonce_iv도 비슷하게 유도 ...
-    Ok(SessionKeys { aead: aead_key, /* ... */ })
+    Result.Ok(SessionKeys { aead: aead_key, /* ... */ })
 }
 ```
 
@@ -274,7 +408,7 @@ public = X25519_scalar_mult(sk, BASE_POINT)
 
 RFC 8446 §7.4.2와 RFC 7748 §6.1은 모두 전부 0인 공유 비밀을 거부하도록
 명시합니다. Verum의 `diffie_hellman`은 이를 자동으로 수행하고
-`Err(X25519Error.AllZeroOutput)`을 반환합니다. 호출자는 이 오류를 치명적인
+`Result.Err(X25519Error.AllZeroOutput)`을 반환합니다. 호출자는 이 오류를 치명적인
 핸드셰이크 실패로 처리해야 합니다.
 
 ### 크기와 변환 {#sizes-and-conversions}
@@ -512,7 +646,7 @@ IETF 초안은 두 스위트를 모두 고정합니다. `MinPk`는 임계값 + �
 집계 내에서 스위트를 섞으면 런타임에 `BlsError.AggregateMismatch`가
 발생합니다 — 이는 대부분의 프로덕션 BLS 버그를 방지하는 핵심 규칙입니다.
 
-### API 표면 {#api-surface}
+### API 표면 {#api-surface-2}
 
 ```verum
 mount core.security.ecc.bls12_381.{

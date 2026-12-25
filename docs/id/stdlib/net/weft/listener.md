@@ -2,9 +2,11 @@
 sidebar_position: 5
 title: "Listener — loop accept, penghentian dua fase, SO_REUSEPORT"
 description: "Listener TCP dengan loop accept bersama, protokol ConnectionRunner untuk varian HTTP/1.1 polos dan TLS, pengurasan anggun plus penghentian keras, isolasi tugas per koneksi, penegakan anggaran konkurensi."
+status: unverified
+status_detail: "Loop accept, ConnectionRunner, PlainHttp1Runner, pengurasan/penghentian dua fase, dan pengikatan SO_REUSEPORT diimplementasikan di core.net.weft.listener; penyajian native penuh dan siklus hidup penghentian memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "4b7addbc1768e2bd"
+canonicalSha256: "a205b1d609e88321"
 slug: "/id/docs/stdlib/net/weft/listener"
 ---
 
@@ -147,7 +149,7 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     public fn shutdown_token(&self) -> CancellationToken
     public fn drain_handle(&self) -> Shared<AtomicBool>
 
-    /// Penghentian fase-1: berhenti menerima koneksi baru, memberi sinyal
+    /// Pengurasan anggun: berhenti menerima koneksi baru dan memberi sinyal
     /// koneksi keep-alive untuk mencap `Connection: close` berikutnya.
     public fn begin_drain(&self)
 
@@ -171,7 +173,7 @@ yang tidak memiliki implementasi `Clone`.
 
 ## Penghentian dua fase {#two-phase-shutdown}
 
-Fase 1 — `begin_drain()`:
+Tahap 1 — `begin_drain()`:
 
 - Bendera `draining` berubah menjadi `true`.
 - Loop accept memeriksa bendera di awal setiap iterasi lalu berhenti.
@@ -179,7 +181,7 @@ Fase 1 — `begin_drain()`:
   berikutnya dan mencap `Connection: close` pada respons,
   sehingga klien terputus dengan bersih setelah satu putaran lagi.
 
-Fase 2 — `shutdown()`:
+Tahap 2 — `shutdown()`:
 
 - Memanggil `begin_drain()`.
 - Membatalkan token pembatalan.
@@ -228,14 +230,11 @@ melihatnya pada `.await` berikutnya — `read_cancellable`,
 token tersebut. Ini adalah batas propagasi yang dimaksudkan; kebenaran penghentian
 dan pembersihan native penuh tetap tunduk pada batasan cakupan di atas.
 
-## Status {#status}
+## Keterbatasan yang diketahui {#known-limitations}
 
-- **Permukaan implementasi**: loop accept, pengurasan dan pengikatan `SO_REUSEPORT`.
-- **Kesesuaian**: rangkaian `graceful_shutdown` dan `slow_loris_pool_exhaustion`
-  berisi kontrol siklus hidup. Pemeriksaan atomik dan HTTP terfokus
-  di atas tidak membuktikan kebenaran penyajian atau penghentian native penuh.
-- **Di luar cakupan rilis saat ini**: accept multi-bidik io_uring,
-  buffer terdaftar dan pengiriman zero-copy memerlukan intrinsik kernel tambahan.
+- Kontrol atomik dan HTTP interpreter terfokus tidak membuktikan kebenaran penyajian atau penghentian native penuh (lihat peringatan di atas).
+- Accept multi-bidik `io_uring`, buffer tetap terdaftar, dan pengiriman zero-copy memerlukan intrinsik kernel tambahan di Linux.
+- Perutean ID-koneksi eBPF untuk restart UDP/QUIC biru/hijau tanpa terputus belum diimplementasikan.
 
 ## Dokumentasi terkait {#related-documentation}
 

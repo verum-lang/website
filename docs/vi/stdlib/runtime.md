@@ -19,7 +19,7 @@ status_defects:
     summary: "Việc đo thời gian trôi qua trong khoảng tạm ngủ (sleep) không đáng tin cậy dưới trình thông dịch. Hãy đọc trực tiếp đồng hồ ở cả hai đầu thay thế."
 locale: "vi"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "9b11ace0e15fe0a2"
+canonicalSha256: "cc81ad49c01eb345"
 slug: "/vi/docs/stdlib/runtime"
 ---
 
@@ -45,28 +45,29 @@ các kiểu cụ thể.
 ## Tổng quan trạng thái các mô-đun con {#submodule-status-overview}
 
 Bảng dưới đây tóm tắt trạng thái tuân thủ theo từng mô-đun con trên
-`core-tests/runtime/`.
+`core-tests/runtime/` (Vành 3, trong đó `runtime.thread` và `runtime.pool`
+cung cấp các nguyên thủy luồng hệ điều hành và nhóm worker nền tảng cho `core.async`):
 
-| Mô-đun | Trạng thái | Ghi chú |
+| Mô-đun | Trạng thái | Bộ kiểm thử tuân thủ & ghi chú |
 |---|---|---|
-| `runtime.env` | một phần | — |
-| `runtime.cbgr` | hoàn chỉnh (trình thông dịch) | tái xuất chuẩn hóa bề mặt an toàn bộ nhớ |
-| `runtime.sync` | chỉ kiểm thử hồi quy | tái xuất các [API đồng bộ hóa](./sync.md); vòng đời mutex guard vẫn chưa hoàn thiện |
-| `runtime.syscall` | hoàn chỉnh (trình thông dịch) | lớp tái xuất mỏng chuẩn hóa |
-| `runtime.time` | hoàn chỉnh (trình thông dịch) | tái xuất chuẩn hóa; các tên định danh đầy đủ liên kết chính xác |
-| `runtime.tls` | hoàn chỉnh (trình thông dịch) | đọc/ghi khứ hồi cục bộ theo luồng hoạt động thực tế |
-| `runtime.text` | một phần | một cặp phân loại chữ hoa/thường Unicode bị phân loại sai |
-| `runtime.async_ops` | một phần | thời gian trôi qua đo được trong khoảng tạm ngủ không đáng tin cậy |
-| `runtime.ctx_bridge` | một phần | ghi song song vào cùng một khe ngữ cảnh không nhất quán |
-| `runtime.pool` | một phần | submit và join chạy được; lấy giá trị qua handle chưa được triển khai |
-| `runtime.thread` | một phần | Được giới hạn tường minh trong `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` (FreeBSD bị loại trừ tại ranh giới mô-đun). Luồng gốc trên macOS hỗ trợ spawn, join và detach; trình thông dịch ghi nhận ngăn xếp gọi của nó và từ chối tạo luồng gốc. |
-| `runtime.config` | một phần | hai đường dẫn hiển thị chưa hoàn thiện |
-| `runtime.stack_alloc` | một phần | Cấp phát ngăn xếp, arena và pool chạy được trong VBC biên dịch từ mã nguồn và VBC đã lưu; việc tra cứu kho lưu trữ (archive) cho các phương thức hằng số tổng quát có một giới hạn riêng biệt. |
-| `runtime.recovery` | một phần | một bản triển khai `Drop` ngoại lai trên scope guard không được thực thi |
-| `runtime.spawn` | một phần | các tác vụ tách rời có cấu hình đòi hỏi hỗ trợ của bộ lập lịch cho các tùy chọn của chúng |
-| `runtime.task_queue` | một phần | Các hàng đợi tổng quát sử dụng một mutex cho mỗi hàng đợi vòng (ring). Thực thi đồng thời trên mã gốc cần được xác thực riêng. |
-| `runtime.supervisor` | hoàn chỉnh (trình thông dịch) | truy cập mượn `root_supervisor` trên mã gốc có thể thất bại; xem bên dưới |
-| `runtime.mod` | một phần | các phạm vi đồng bộ khôi phục trạng thái cục bộ theo luồng trong trình thông dịch; điểm vào hàm gọi lại gốc có một giới hạn tồn đọng về quyền sở hữu |
+| `runtime.env` | `partial` | [`core-tests/runtime/env`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/env) — `ExecutionEnv`, `CapabilityContext`, `RecoveryContext` |
+| `runtime.cbgr` | `regression-only` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — tái xuất chuẩn hóa bề mặt runtime CBGR |
+| `runtime.sync` | `regression-only` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — lớp tái xuất mỏng chỉ chứa `spin_loop_hint` (từ `core.intrinsics.runtime.sync`) |
+| `runtime.syscall` | `regression-only` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — lớp tái xuất mỏng chuẩn hóa các hàm nội tại syscall thô |
+| `runtime.time` | `regression-only` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — lớp tái xuất mỏng của `core.intrinsics.runtime.time` |
+| `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — tái xuất các khe cục bộ theo luồng |
+| `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — một cặp phân loại chữ hoa/thường Unicode bị phân loại sai |
+| `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — thời gian trôi qua đo được trong khoảng tạm ngủ không đáng tin cậy dưới trình thông dịch |
+| `runtime.ctx_bridge` | `regression-only` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — ghi song song vào cùng một khe ngữ cảnh không nhất quán |
+| `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — submit và join chạy được; `ThreadPool` chấp nhận các hàm gọi lại `fn(Int) -> Int` / `fn(Int)` |
+| `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — được giới hạn trong `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`; luồng gốc macOS hỗ trợ spawn/join/detach trong khi trình thông dịch từ chối tạo luồng gốc |
+| `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — cấu hình hồ sơ (`RuntimeConfig`, `IoOp`); hai đường dẫn hiển thị chưa hoàn thiện |
+| `runtime.stack_alloc` | `unverified` | [`core-tests/runtime/stack_alloc`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/stack_alloc) — các bộ cấp phát ngăn xếp, arena và pool chạy được trong VBC biên dịch từ mã nguồn và VBC đã lưu; việc tra cứu kho lưu trữ cho các phương thức hằng số tổng quát có một giới hạn riêng biệt |
+| `runtime.recovery` | `partial` | [`core-tests/runtime/recovery`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/recovery) — chính sách thử lại và bộ ngắt mạch; bản triển khai `Drop` ngoại lai trên scope guard không được thực thi |
+| `runtime.spawn` | `partial` | [`core-tests/runtime/spawn`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/spawn) — các tác vụ tách rời có cấu hình đòi hỏi hỗ trợ của bộ lập lịch cho các tùy chọn của chúng |
+| `runtime.task_queue` | `partial` | [`core-tests/runtime/task_queue`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/task_queue) — các hàng đợi tổng quát sử dụng một mutex cho mỗi hàng đợi vòng; thực thi đồng thời trên mã gốc cần được xác thực riêng |
+| `runtime.supervisor` | `partial` | [`core-tests/runtime/supervisor`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/supervisor) — truy cập supervisor gốc trong trình thông dịch đạt; truy cập mượn supervisor gốc trên mã gốc có thể thất bại |
+| `runtime.mod` | `partial` | [`core-tests/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/mod) — các phạm vi đồng bộ khôi phục trạng thái cục bộ theo luồng trong trình thông dịch; điểm vào hàm gọi lại gốc có giới hạn về quyền sở hữu |
 
 Độ bao phủ trên backend phải được xác thực riêng. Các kiểm tra thành công
 trên trình thông dịch không chứng minh tính đúng đắn của tham chiếu trả về
@@ -101,7 +102,7 @@ và [vòng đời tài nguyên](/vi/docs/language/references#resource-lifetime).
 | `runtime.stack_alloc` | `StackAllocator`, `ArenaAllocator` và `PoolAllocator` dùng bộ đệm cố định. |
 | `runtime.task_queue` | Hàng đợi đánh cắp công việc và hàng đợi giới hạn (`WorkDeque`, `Stealer`, `StealResult`, `WorkStealingPool`, `BoundedQueue`). |
 | `runtime.syscall` | Nhập các hàm nội tại nền tảng `sys.*`.                            |
-| `runtime.sync`    | Kết nối đồng bộ hóa (tái xuất từ `core.sync`).                    |
+| `runtime.sync`    | Lớp tái xuất mỏng chỉ chứa `spin_loop_hint` (từ `core.intrinsics.runtime.sync`). |
 | `runtime.cbgr`    | Lớp kết nối CBGR-runtime: các bộ theo dõi thế hệ (generation) / kỷ nguyên (epoch). |
 | `runtime.ctx_bridge` | Cầu nối giữa truy cập ngữ cảnh dựa trên khe và mệnh đề `using [...]` của ngôn ngữ. |
 | `runtime.text`    | Tái xuất các hàm nội tại xử lý văn bản của runtime.               |
@@ -731,10 +732,20 @@ Một hàm gọi lại có bắt giữ giá trị hoặc tham chiếu sẽ bị 
 tác vụ đi vào hàng đợi.
 
 Một nhóm cục bộ tái sử dụng các worker của mình. Nhóm dùng chung toàn tiến
-trình được khởi động ở lần gửi tác vụ đầu tiên. `submit` và `global_submit`
-nhận một hàm gọi lại kiểu `fn(Int) -> Int`. Mỗi hàm trả về một
-`PoolTaskHandle`, nhờ vậy các tác vụ có thể được thu thập kết quả theo bất
-kỳ thứ tự nào.
+trình được khởi động ở lần gửi tác vụ đầu tiên. `pool.submit(func, arg)`
+là một phương thức thực thể (instance method) trong khi `ThreadPool.global_submit(func, arg)`
+là một phương thức **tĩnh** trên `ThreadPool`; cả hai đều nhận `fn(Int) -> Int`
+và trả về một `PoolTaskHandle`, nhờ vậy các tác vụ có thể được thu thập kết quả
+theo bất kỳ thứ tự nào.
+
+| Phương thức | Loại | Chữ ký |
+|---|---|---|
+| `ThreadPool.new` | Tĩnh | `fn new(num_workers: Int) -> ThreadPool` (mặc định là `4` khi `<= 0`) |
+| `ThreadPool.submit` | Thực thể | `fn submit(&self, func: fn(Int) -> Int, arg: Int) -> PoolTaskHandle` |
+| `ThreadPool.global_submit` | Tĩnh | `fn global_submit(func: fn(Int) -> Int, arg: Int) -> PoolTaskHandle` |
+| `ThreadPool.dispatch` | Thực thể | `fn dispatch(&self, func: fn(Int), arg: Int)` |
+| `ThreadPool.global_dispatch` | Tĩnh | `fn global_dispatch(func: fn(Int), arg: Int)` |
+| `PoolTaskHandle.join` | Thực thể | `fn join(&mut self) -> Int` (lũy đẳng; các lần gọi sau trả về `0`) |
 
 ```verum
 mount core.runtime.pool.ThreadPool;
@@ -777,20 +788,20 @@ hủy một handle chưa thu thập sẽ đợi hoàn thành và loại bỏ k�
 
 ## Thời gian — `runtime.time` {#time-runtime-time}
 
-`runtime.time` là một LỚP TÁI XUẤT MỎNG (thin re-export) của các khai báo
+`runtime.time` là một lớp tái xuất mỏng của các khai báo
 chuẩn hóa đã kết nối trong `core.intrinsics.runtime.time` — một nguồn chân
 lý duy nhất cho cả hai tầng, duy trì một định nghĩa chuẩn duy nhất thay vì
-nhân bản các cây runtime. `Instant` / `Duration` và bề mặt lịch biểu nằm
+nhân bản các cây runtime. `Instant`, `Duration` và các kiểu lịch biểu nằm
 trong [`core.time`](/vi/docs/stdlib/time), không nằm ở đây.
 
 ```verum
 public mount core.intrinsics.runtime.time.{
-    monotonic_nanos,   // fn() -> Int — đơn điệu, cả hai tầng
-    realtime_secs,     // fn() -> Int — giây Unix
-    realtime_nanos,    // fn() -> Int — nano-giây Unix
-    num_cpus,          // fn() -> Int — số CPU logic
-    sleep_ms,          // fn(Int)
-    sleep_ns,          // fn(Int)
+    monotonic_nanos,   // fn() -> UInt64 — nano-giây đơn điệu
+    realtime_secs,     // fn() -> Int64  — giây Unix
+    realtime_nanos,    // fn() -> UInt64 — nano-giây Unix
+    num_cpus,          // fn() -> Int    — số CPU logic
+    sleep_ms,          // fn(ms: UInt64)
+    sleep_ns,          // fn(ns: UInt64)
 };
 ```
 
@@ -919,16 +930,51 @@ Việc thực thi ràng buộc hồ sơ tại thời điểm dựng — chẳng 
 `Heap.new(v)` dưới `no_heap` — chưa được triển khai; xem
 [các tầng runtime → hồ sơ](/vi/docs/architecture/runtime-tiers#axis-3-runtime-profiles).
 
-## Tiến trình / phiên — `core.concurrency` {#process-session-core-concurrency}
+## Cầu nối ngữ cảnh — `runtime.ctx_bridge` {#context-bridge-runtime-ctxbridge}
 
-Hai mô-đun nhỏ nằm ngoài `runtime` chính nhưng có liên quan chặt chẽ:
+`core.runtime.ctx_bridge` kết nối các lệnh `CtxGet`, `CtxProvide`, `CtxEnd`
+và các trampoline sinh tác vụ do AOT phát ra tới kho khe chuẩn hóa trong
+`core.sys.common` (các khe TLS của nền tảng dưới AOT; `ContextStack` của
+trình thông dịch dưới Tầng 0).
 
-- `core.concurrency.process` — khởi chạy tiến trình con (`Command`,
-  `Child`, `ExitStatus`, các đường ống stdin/stdout/stderr).
-- `core.concurrency.session` — tiện ích phiên đầu cuối (cấp phát PTY,
-  lan truyền tín hiệu, điều khiển tác vụ).
+| Hàm | Chữ ký | Hành vi |
+|---|---|---|
+| `env_ctx_get` | `fn env_ctx_get(slot_id: Int) -> Int` | Đọc từ thô trong khe cho `slot_id`, hoặc `0` nếu chưa đặt hay vượt phạm vi. |
+| `env_ctx_set` | `fn env_ctx_set(slot_id: Int, value: Int)` | Cài đặt `value` vào khe `slot_id`; panic nếu `slot_id` nằm ngoài `0..CONTEXT_SLOT_COUNT`. |
+| `env_ctx_end` | `fn env_ctx_end(slot_id: Int)` | Xóa khe `slot_id` khi thoát phạm vi; panic nếu `slot_id` nằm ngoài `0..CONTEXT_SLOT_COUNT`. |
+| `env_active_slot_count` | `fn env_active_slot_count() -> Int` | Đếm số khe ngữ cảnh hiện đang có giá trị trong `0..CONTEXT_SLOT_COUNT`. |
+| `env_install_parent_contexts` | `fn env_install_parent_contexts(slots_ptr: Int, count: Int)` | Sao chép `count` mục `(slot_id: Int64, value: Int64)` 16 byte đóng gói từ bộ đệm sinh tác vụ của cha vào các khe TLS của luồng con kèm kiểm tra con trỏ null, số lượng âm và tràn số. |
 
-Các mô-đun này được tài liệu hóa trong **[stdlib → đồng thời](/vi/docs/stdlib/concurrency)**.
+## Hàng đợi đánh cắp công việc và hàng đợi giới hạn — `runtime.task_queue` {#work-stealing-and-bounded-queues-runtime-taskqueue}
+
+`core.runtime.task_queue` cung cấp các hàng đợi hai đầu đánh cắp công việc
+tổng quát được bảo vệ bằng mutex và một hàng đợi FIFO MPMC giới hạn (tách biệt
+với `ChaseLevDeque` kích thước cố định nội bộ của bộ thực thi). Chủ sở hữu
+lấy ra tác vụ mới nhất (`pop_back`) trong khi bên đánh cắp nhận tác vụ cũ
+nhất (`pop_front`).
+
+| Kiểu | Các phương thức chính | Ngữ nghĩa |
+|---|---|---|
+| `StealResult<T>` | `Success(T) \| Empty \| Retry`; `is_success()`, `is_empty()`, `into_option() -> Maybe<T>` | Kết quả của một lần thử đánh cắp không chặn (`Retry` khi khóa của hàng đợi nạn nhân đang bị tranh chấp). |
+| `WorkDeque<T: Send>` | `new()`, `with_capacity(cap)`, `stealer() -> Stealer<T>`, `push(value)`, `pop() -> Maybe<T>`, `try_pop()`, `len()`, `is_empty()`, `capacity()` | Hàng đợi hai đầu phía chủ sở hữu (`DEFAULT_CAPACITY = 256`, `MIN_CAPACITY = 16`, `MAX_CAPACITY = 1 << 24`). Cài đặt `Send` + `Sync` khi `T: Send`. |
+| `Stealer<T: Send>` | `steal() -> StealResult<T>`, `steal_retry() -> Maybe<T>`, `steal_batch(&mut List<T>, max: Int) -> Int`, `len()`, `is_empty()`, `Clone` | Handle đánh cắp có thể nhân bản. `steal()` bỏ qua các hàng đợi vòng đang bận với `Retry`; `steal_retry()` và `steal_batch()` đợi khóa. |
+| `WorkStealingPool<T: Send>` | `new(worker_count)`, `deque(worker_id) -> &WorkDeque<T>`, `stealers_for(worker_id) -> &List<Stealer<T>>`, `try_steal(worker_id, start_index: &mut Int) -> Maybe<T>`, `total_tasks() -> Int` | Tập hợp các hàng đợi hai đầu theo từng worker với cơ chế đánh cắp vòng tròn giữa các đồng cấp, đẩy `start_index` lên khi thành công. |
+| `BoundedQueue<T: Send>` | `new(capacity)`, `try_push(value) -> Result<(), T>`, `try_pop() -> Maybe<T>`, `len()`, `is_empty()`, `is_full()`, `capacity()` | Hàng đợi FIFO MPMC giới hạn (dung lượng được làm tròn lên lũy thừa của hai, tối thiểu 2). Hàng đợi đầy trả về `Result.Err(value)` mà không hủy bỏ mục đó. |
+
+## Đồng thời có kiểu — `core.concurrency` {#typed-concurrency-core-concurrency}
+
+Đối với các mô hình đồng thời có kiểu ở mức cao hơn ngoài `core.async` và
+`core.sync`, xem **[`core.concurrency`](/vi/docs/stdlib/concurrency)**:
+
+- `core.concurrency.process` — đại số tiến trình Hoare-CSP và π-calculus
+  trong đó các tiến trình đồng thời kết hợp qua các kênh có kiểu.
+- `core.concurrency.session` — các giao thức kênh kiểu phiên (session-typed)
+  Honda-Vasconcelos-Kubo (`Send`, `Recv`, `End`) được kiểm tra tại thời
+  điểm biên dịch để ngăn chặn sai lệch giao thức và khóa chết (deadlock).
+
+Đối với thực thi tiến trình con của hệ điều hành (`Command`, `Child`,
+`ExitStatus`, `Stdio`), xem **[`core.io`](/vi/docs/stdlib/io)** (`core.io.process`).
+Đối với điều khiển đầu cuối và TTY, xem **[`core.term`](/vi/docs/stdlib/term)**.
 
 ## Xem thêm {#see-also}
 
@@ -938,8 +984,12 @@ Các mô-đun này được tài liệu hóa trong **[stdlib → đồng thời]
   — chế độ thực thi, các tầng an toàn CBGR, và sáu hồ sơ runtime.
 - **[stdlib → bất đồng bộ](/vi/docs/stdlib/async)** — `Future`, `Task`,
   `nursery`, `spawn_with`, kênh (channel), luồng dữ liệu (stream).
+- **[stdlib → đồng thời](/vi/docs/stdlib/concurrency)** — đại số tiến trình
+  π-calculus và các giao thức kiểu phiên.
+- **[stdlib → io](/vi/docs/stdlib/io)** — tệp, luồng dữ liệu và tiến trình con (`core.io.process`).
 - **[stdlib → đồng bộ hóa](/vi/docs/stdlib/sync)** — mutex, rwlock,
   atomic, rào chắn (barrier).
+- **[stdlib → term](/vi/docs/stdlib/term)** — định kiểu giao diện, bố cục và nguyên thủy TTY đầu cuối.
 - **[ngôn ngữ → bất đồng bộ & đồng thời](/vi/docs/language/async-concurrency)**
   — các cấu trúc ngôn ngữ hướng người dùng.
 - **[ngôn ngữ → xử lý lỗi](/vi/docs/language/error-handling)** —

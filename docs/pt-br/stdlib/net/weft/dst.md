@@ -1,53 +1,36 @@
 ---
 sidebar_position: 12
 title: Teste de Simulação Determinística
-description: Engenharia de qualidade de nível TigerBeetle. Relógio com semente, RNG, rede simulada com injeção de caos, reprodução exata bit a bit a partir de uma única semente. Captura bugs de lógica que testes unitários não alcançam.
+description: Relógio com semente, PRNG determinístico, fluxo de eventos de rede com injeção de falhas, escalonadores determinísticos de tarefas e verificador de invariantes para servidores Weft.
+status: unverified
+status_detail: "TestClock, SeededRng, SimNetworkConfig, NetworkEventStream, TaskSchedule, SimConfig e WeftSimulator estão implementados em core.net.weft.dst; não existe nenhuma linha de conformidade dedicada por submódulo em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "ddb3bb8d62d7b2eb"
+canonicalSha256: "3c95734604de3160"
 slug: "/pt-br/docs/stdlib/net/weft/dst"
 ---
 
 # `core.net.weft.dst` {#core-net-weft-dst}
 
-O Teste de Simulação Determinística (DST — Deterministic Simulation Testing) é o mecanismo
-de qualidade subestimado por trás do VOPR de 1.000 núcleos da TigerBeetle rodando 2 milênios
-simulados por dia, da contagem próxima a zero de bugs que escapam aos clientes no
-FoundationDB e do hipervisor determinístico comercial da Antithesis.
+`core.net.weft.dst` fornece blocos de construção para Teste de Simulação Determinística (DST — Deterministic Simulation Testing) para que a lógica de protocolo e de servidor possa ser exercitada sob tempo, aleatoriedade, injeção de falhas e intercalação de tarefas reproduzíveis.
 
-Para um framework verificável por construção como o Weft, o SMT captura
-bugs de implementação e o DST captura bugs de lógica na especificação.
+## Por que DST {#why-dst}
 
-Fonte: `core/net/weft/dst.vr`.
+Testes unitários cobrem cenários previstos, enquanto a simulação com semente explora intercalações raras:
 
-## Por que DST? {#why-dst}
+- Ordem de reinicialização do supervisor sob falhas simultâneas de filhos.
+- Expiração do prazo de carência de cancelamento interagindo com pares a jusante travados.
+- Saturação de contrapressão sob altas taxas de chegada e upstreams lentos.
+- Remoção no pool de conexões competindo com timeouts de ociosidade e reinicializações de pares.
 
-Testes unitários provam que a implementação corresponde à especificação nos casos
-que o autor do teste lembrou de escrever. Eles deixam escapar:
+`core.net.weft.dst` substitui três fontes de não determinismo por primitivas com semente:
 
-- Condições de corrida na árvore de supervisores (OneForAll reiniciando
-  filhos na ordem "errada" sob falha simultânea).
-- Vazamento de tarefas quando o período de carência do cancelamento expira sob latência
-  de caos.
-- OOM no caminho de contrapressão quando um serviço a montante está muito lento e
-  a taxa de chegada é muito alta.
-- Inconsistência na reutilização do pool de conexões sob estouro de prazo e
-  fechamento simultâneos.
+1. **Tempo** — `TestClock` avança deterministicamente em nanossegundos.
+2. **Aleatoriedade** — `SeededRng` gera sequências reproduzíveis de inteiros e lançamentos de moeda.
+3. **Falhas de rede** — `SimNetworkConfig` + `NetworkEventStream` emitem eventos reproduzíveis de latência, perda de pacotes, reordenação, partição e reinicialização.
+4. **Escalonamento** — `TaskSchedule` (`RoundRobinSchedule`, `RandomSchedule`) controla a ordem de sondagem de tarefas prontas.
 
-O DST substitui três fontes de não determinismo por alternativas
-baseadas em semente:
-
-1. **Tempo** — `TestClock` retorna o tempo da simulação, não o relógio de parede.
-2. **Aleatoriedade** — `SeededRng` alimenta todo consumidor aleatório (jitter de LB,
-   backoff, escolha de subprotocolo, decisões de HPACK).
-3. **Rede** — `SimNetwork` troca `TcpStream` por um duto simulado
-   com botões de injeção para latência, descarte, reordenação e partição.
-
-Além disso, um `TaskSchedule` força cada ordem de evento de poll / yield a
-corresponder a uma intercalação com semente — duas sementes idênticas reproduzem
-exatamente a mesma execução bit a bit.
-
-## `TestClock` — tempo com semente {#testclock-seeded-time}
+## `TestClock` {#testclock}
 
 ```verum
 public type TestClock is { /* opaco */ };
@@ -59,17 +42,18 @@ implement TestClock {
 }
 ```
 
-Dentro de um teste DST, cada chamada `Instant.now()` retorna o tempo da
-simulação. `TestClock.advance` avança a simulação, disparando quaisquer
-temporizadores cujo prazo esteja dentro da janela de avanço.
-
 ```verum
-let clk = TestClock.seeded(0x1234abcd);
-clk.advance(Duration.from_millis(250));
-assert(clk.now_ns() == 250_000_000);
+mount core.net.weft.dst.{TestClock};
+mount core.time.duration.{Duration};
+
+fn advance_clock() {
+    let clk = TestClock.seeded(0x1234abcd_u64);
+    clk.advance(Duration.from_millis(250));
+    assert_eq(clk.now_ns(), 250_000_000);
+}
 ```
 
-## `SeededRng` — aleatoriedade determinística {#seededrng-deterministic-randomness}
+## `SeededRng` {#seededrng}
 
 ```verum
 public type SeededRng is { /* opaco */ };
@@ -78,43 +62,26 @@ implement SeededRng {
     public fn new(seed: UInt64) -> SeededRng;
     public fn next_u64(&self) -> UInt64;
     public fn next_u32(&self) -> UInt32;
-    public fn next_bounded(&self, max: Int) -> Int;
+    public fn next_bounded(&self, bound: Int) -> Int;
     public fn flip(&self) -> Bool;
 }
 ```
 
-Garantia de reprodutibilidade: a mesma semente produz o mesmo fluxo de bytes
-entre execuções, compilações e plataformas. O simulador usa uma única
-instância de RNG e a encadeia por cada consumidor, de modo que a ordem
-de consumo aleatório faz parte do escalonamento determinístico.
+Uma única semente produz a mesma sequência entre execuções e plataformas.
 
-## `NetworkEvent` — primitivos de caos {#networkevent-chaos-primitives}
+## `NetworkEvent`, `SimNetworkConfig` e `NetworkEventStream` {#networkevent-simnetworkconfig-and-networkeventstream}
 
 ```verum
-// Um evento é o que acontece com UMA operação, não uma regra com uma
-// probabilidade anexada — as probabilidades vivem em SimNetworkConfig e
-// o fluxo já as sorteou.
 public type NetworkEvent is
     | NoEvent
     | LatencyDelay(Duration)
-    | PacketLoss                      // descarta este envio ou recebimento
-    | Reorder                         // troca com a próxima op pendente
-    | LatencySpike(Duration)          // atraso longo pontual
-    | PeerPartition { until_ms: Int } // isola completamente do par
-    | PeerReset;                      // força RST do par
-```
+    | PacketLoss
+    | Reorder
+    | LatencySpike(Duration)
+    | PeerPartition { until_ms: Int }
+    | PeerReset;
 
-`PacketLoss` e `Reorder` não carregam nada: quando um evento passa a existir,
-os dados já foram lançados para essa operação. `PeerPartition` isola o
-par até um prazo em vez de dividir um conjunto nomeado de endpoints — o
-simulador modela uma conexão, portanto não há listas `side_a` / `side_b`.
-
-Os eventos de rede são transmitidos em fluxo para o simulador. O simulador
-os aplica aos bytes disponíveis em ordem, de forma determinística.
-
-```verum
-// Inteiros por milhar (permille), não taxas Float: um simulador determinístico que
-// recebe uma semente não deve comparar floats para decidir se descarta.
+// Inteiros em por mil (partes por 1000) evitam deriva de ponto flutuante entre plataformas.
 public type SimNetworkConfig is {
     packet_loss_permille: Int,
     mean_latency_us:      Int,
@@ -123,19 +90,18 @@ public type SimNetworkConfig is {
 };
 
 implement SimNetworkConfig {
-    public fn default() -> SimNetworkConfig;    // silencioso: 100 us, sem perda
-    public fn chaos() -> SimNetworkConfig {
-        SimNetworkConfig {
-            packet_loss_permille: 5,      // 0,5%
-            mean_latency_us: 1_000,       // 1 ms
-            reorder_permille: 10,         // 1%
-            partition_permille: 1,        // 0,1%
-        }
-    }
+    public fn default() -> SimNetworkConfig;   // 100 us de latência, 0 perda/reordenação/partição
+    public fn chaos() -> SimNetworkConfig;     // 0,5% de perda, 1 ms de latência, 1% de reordenação, 0,1% de partição
     public fn with_packet_loss_permille(self, permille: Int) -> SimNetworkConfig;
+    public fn with_mean_latency_us(self, us: Int) -> SimNetworkConfig;
+    public fn with_reorder_permille(self, permille: Int) -> SimNetworkConfig;
+    public fn with_partition_permille(self, permille: Int) -> SimNetworkConfig;
 }
 
-public type NetworkEventStream is { /* opaco */ };
+public type NetworkEventStream is {
+    config: SimNetworkConfig,
+    rng:    SeededRng,
+};
 
 implement NetworkEventStream {
     public fn new(rng: SeededRng, config: SimNetworkConfig) -> NetworkEventStream;
@@ -143,13 +109,13 @@ implement NetworkEventStream {
 }
 ```
 
-## Escalonadores {#schedulers}
+Observe que `SimNetworkConfig` do Weft é distinto de `core.net.quic.transport.SimNetwork` (o simulador em memória de datagramas UDP QUIC).
 
-`TaskSchedule` define qual tarefa recebe o próximo slot de `poll`:
+## Escalonadores determinísticos (`TaskSchedule`) {#deterministic-schedulers-taskschedule}
 
 ```verum
 public type TaskSchedule is protocol {
-    fn pick_next(&self, ready_count: Int) -> Int;
+    fn pick_next(&self, n_ready: Int) -> Int;
 };
 
 public type RoundRobinSchedule is { /* ... */ };
@@ -157,23 +123,16 @@ public type RandomSchedule is { rng: SeededRng };
 
 implement RoundRobinSchedule {
     public fn new() -> RoundRobinSchedule;
-    public fn pick_next(&self, ready_count: Int) -> Int;
 }
 
 implement RandomSchedule {
     public fn new(rng: SeededRng) -> RandomSchedule;
-    public fn pick_next(&self, ready_count: Int) -> Int;
 }
 ```
 
-Um teste pode escolher o escalonador (round-robin para justiça, aleatório para
-caos) além da semente para conduzir toda a intercalação.
-
-## `WeftSimulator` — o ponto de entrada {#weftsimulator-the-entry-point}
+## `SimConfig` e `WeftSimulator` {#simconfig-and-weftsimulator}
 
 ```verum
-// Sem campo `scheduler` — o determinismo vem do relógio e do rng com
-// semente, e não há TaskSchedule para entregar.
 public type SimConfig is {
     clock:   TestClock,
     rng:     SeededRng,
@@ -181,156 +140,76 @@ public type SimConfig is {
 };
 
 implement SimConfig {
-    public fn from_seed(seed: UInt64) -> SimConfig;        // rede silenciosa
-    public fn chaos_from_seed(seed: UInt64) -> SimConfig;  // rede com caos
+    public fn from_seed(seed: UInt64) -> SimConfig;
+    public fn chaos_from_seed(seed: UInt64) -> SimConfig;
 }
 
 public type WeftSimulator is { /* opaco */ };
 
 implement WeftSimulator {
-    public fn new(cfg: SimConfig) -> WeftSimulator;
-    public fn run<App>(app: App);                        // executa o app do usuário dentro da sim
-    public fn advance(&self, by: Duration);              // avança um passo da simulação
-    public fn check<F>(&self, predicate: F);             // registra uma propriedade para verificar
-    public fn invariants_ok(&self) -> Bool;              // todas as verificações se mantiveram do início ao fim
-    public fn assert_invariant<F>(&self, predicate: F);  // asserção única
+    public fn new(config: SimConfig) -> WeftSimulator;
+    public fn clock(&self) -> TestClock;
+    public fn rng(&self) -> SeededRng;
+    public fn advance(&self, by: Duration);
+    public fn check<F: fn() -> Bool>(&self, invariant: F);
+    public fn invariants_ok(&self) -> Bool;
+    public fn ticks(&self) -> Int;
 }
 ```
 
-## Padrão de teste de propriedade {#property-test-pattern}
+`SimConfig` armazena `clock`, `rng` e `network` (não há campo `scheduler`; instancie `RoundRobinSchedule` ou `RandomSchedule` separadamente). `WeftSimulator` é conduzido pelo chamador: avance o tempo virtual com `advance(by)`, registre invariantes por meio de closures nulárias passadas a `check(|| ...)` e faça a asserção `sim.invariants_ok()` ao final.
 
 ```verum
-@test(dst, seed = 0x1234abcd, iterations = 1_000_000)
-async fn property_no_connection_leak(
-    events: Gen<List<NetworkEvent>>,
-    schedule: Gen<TaskSchedule>,
-) {
-    // `SimConfig` tem exatamente três campos — clock, rng, network — e
-    // uma única semente conduz todos os três, o que torna uma execução reproduzível:
-    let sim = WeftSimulator.new(SimConfig.from_seed(seed));
-    // ...ou `SimConfig.chaos_from_seed(seed)` para a predefinição de perda + latência +
-    // reordenação + partição. Para ajustar manualmente:
-    //
-    //   SimConfig {
-    //       clock:   TestClock.seeded(seed),
-    //       rng:     SeededRng.new(seed),
-    //       network: SimNetworkConfig.default()
-    //                    .with_packet_loss_permille(5)
-    //                    .with_mean_latency_us(800)
-    //                    .with_reorder_permille(2)
-    //                    .with_partition_permille(1),
-    //   }
-    // Não há `run` nem `assert_invariant`. O CHAMADOR conduz:
-    // `advance(by: Duration)` move o relógio com semente e incrementa o contador
-    // de ticks, e `check` registra uma violação sem abortar.
-    //
-    // `check<F: fn() -> Bool>(&self, invariant: F)` recebe uma closure
-    // NULÁRIA — ela não recebe o simulador, portanto o predicado captura
-    // o estado de que precisar.
-    for _ in range(0, 10_000) {
-        step_my_server_app(&sim);
-        sim.check(|| my_app_connections_all_properly_closed());
+mount core.net.weft.dst.{SimConfig, WeftSimulator, NetworkEventStream, RandomSchedule};
+mount core.time.duration.{Duration};
+
+fn run_simulation_seed(seed: UInt64) {
+    let cfg = SimConfig.chaos_from_seed(seed);
+    let events = NetworkEventStream.new(cfg.rng.clone(), cfg.network.clone());
+    let _sched = RandomSchedule.new(cfg.rng.clone());
+    let sim = WeftSimulator.new(cfg);
+
+    let mut step = 0;
+    while step < 1_000 {
+        let _ev = events.next_event();
+        sim.advance(Duration.from_millis(1));
+        sim.check(|| true);
+        step = step + 1;
     }
 
-    // `check` apenas REGISTRA; pergunte ao final, e informe a contagem de ticks
-    // para que uma semente com falha seja reproduzível até o passo exato.
-    assert(sim.invariants_ok(), &f"invariant broke after {sim.ticks()} ticks");
+    assert(sim.invariants_ok(), &f"invariant violated after {sim.ticks()} ticks (seed={seed})");
 }
 ```
 
-A configuração do simulador usa estes tipos e métodos:
+## Nomes padrão de propriedades {#standard-property-names}
 
-* o campo de rede recebe um **`SimNetworkConfig`**, não um `SimNetwork`.
-  `SimNetwork` é um tipo diferente em um subsistema diferente
-  (`core/net/quic/transport/abstraction.vr`, o simulador de datagramas QUIC)
-  e não possui `with_events`. O controle do DST do Weft é
-  `SimNetworkConfig`, com predefinições `default()` / `chaos()` e
-  construtores por dimensão;
-* `SimConfig` não tem **nenhum campo `scheduler`**. A política de escalonamento é um
-  objeto separado — `RoundRobinSchedule.new()` ou
-  `RandomSchedule.new(rng)` — e o `TaskSchedule` gerado é entregue
-  à execução, não à configuração.
-
-Cada iteração:
-
-1. Gera uma nova semente.
-2. Gera uma lista de eventos e um escalonamento a partir da semente.
-3. Inicializa o aplicativo de servidor do usuário dentro do simulador.
-4. Conduz a simulação até a conclusão (filas drenadas, sem temporizadores
-   pendentes, todas as tarefas geradas concluídas).
-5. Avalia o invariante. Uma falha despeja a semente para reprodução.
-
-## Catálogo de propriedades {#property-catalogue}
-
-O módulo DST pré-registra as propriedades normativas do framework
-por nome simbólico para que a fazenda de CI possa agregar taxas de falha:
+`core.net.weft.dst` exporta identificadores canônicos de propriedades para relatórios de testes:
 
 ```verum
 public const PROPERTY_NO_TASK_LEAK: Text = "no_task_leak";
 public const PROPERTY_NO_MESSAGE_LOSS: Text = "no_message_loss";
-public const PROPERTY_GRACEFUL_SHUTDOWN_ZERO_DROP: Text =
-    "graceful_shutdown_zero_drop";
-public const PROPERTY_SUPERVISOR_EVENTUALLY_RECOVERS: Text =
-    "supervisor_eventually_recovers";
-public const PROPERTY_BACKPRESSURE_NEVER_OOM: Text =
-    "backpressure_never_OOM";
+public const PROPERTY_GRACEFUL_SHUTDOWN_ZERO_DROP: Text = "graceful_shutdown_zero_drop";
+public const PROPERTY_SUPERVISOR_EVENTUALLY_RECOVERS: Text = "supervisor_eventually_recovers";
+public const PROPERTY_BACKPRESSURE_NEVER_OOM: Text = "backpressure_never_OOM";
 public const PROPERTY_CANCEL_REACHES_ALL_CHILDREN: Text =
     "cancel_signal_reaches_all_children_within_grace";
 ```
 
-Um novo invariante entra no catálogo sendo adicionado aqui — essa é a
-etapa de "registro".
+## DST vs. engenharia de caos ao vivo {#dst-vs-live-chaos-engineering}
 
-## Reprodução a partir da semente {#replay-from-seed}
+| Aspecto | Teste de caos ao vivo | Simulação determinística (`dst`) |
+| --- | --- | --- |
+| Velocidade do relógio | Relógio real de parede | `TestClock` virtual (ordens de grandeza mais rápido) |
+| Reprodutibilidade | Não determinística | Reprodução exata bit a bit a partir de uma única semente `UInt64` |
+| Pegada de recursos | Cluster multi-nó | Processo único |
+| Valor principal | Validação operacional e de infraestrutura | Invariantes de protocolo, concorrência e máquinas de estados |
 
-Quando uma propriedade falha, o simulador despeja:
+## Limitações conhecidas {#known-limitations}
 
-- a semente,
-- o rastro de escalonamento,
-- o fluxo de eventos de rede,
-- o instantâneo do estado final.
+- Redução automática de contraexemplos (shrinking) e orquestração distribuída de execução de sementes não estão implementadas em `core.net.weft.dst`; os chamadores conduzem os laços de simulação diretamente e registram as sementes com falha.
 
-Uma segunda invocação com a mesma semente reproduz a falha
-bit a bit. O simulador inclui uma passagem de redução (shrinking) que
-minimiza deterministicamente a lista de eventos preservando a
-violação da propriedade.
-
-## Metas de escala em CI {#ci-scale-targets}
-
-A cadência pretendida:
-
-| Pipeline | Iterações | Tempo de parede | Cadência |
-|---|---|---|---|
-| Por PR | 1 000 sementes únicas por propriedade | ~10 minutos | Todo PR |
-| Noturno | 1 000 000 sementes por propriedade | ~6 horas em uma fazenda de 64 núcleos | Noturno |
-| Contínuo | ilimitado, distribuído por uma fazenda de 1 000 núcleos | 24/7 em segundo plano | Sempre ativo |
-
-Contraexemplos são confirmados em um corpus de regressão para que compilações futuras
-reexecutem primeiro as sementes propensas a falhas.
-
-## Diferenças em relação à engenharia de caos {#differences-from-chaos-engineering}
-
-| Aspecto | Caos real (ex.: Jepsen) | DST |
-|---|---|---|
-| Velocidade | Relógio de parede real | 1000x mais rápido (sem E/S) |
-| Determinismo | Não determinístico, difícil de reproduzir | Reprodução exata bit a bit |
-| Custo de recursos | Cluster de nós | Processo único |
-| Escopo | Nível de sistema distribuído | Corretude de processo único |
-| Melhor para | Comportamento operacional, latência do mundo real | Invariantes de lógica, condições de corrida |
-
-Ambos são valiosos. O DST vem a montante — ele captura o que testes unitários deixam passar
-antes que qualquer execução de caos seja desperdiçada nisso.
-
-## Estado {#status}
-
-- **Implementação**: os primitivos do simulador (`TestClock`, `SeededRng`,
-  `SimNetworkConfig`, `TaskSchedule`, `WeftSimulator`) estão implementados;
-  execução distribuída em CI multinó, autocuradoria do corpus por propriedade
-  e redução (shrinking) de contraexemplos ainda não estão implementadas.
-- **Conformidade**: teste `dst_basic` passando.
-
-## Documentação relacionada {#related-documentation}
+## Veja também {#see-also}
 
 - [Service / Layer / ServiceBuilder](./service)
 - [Listener](./listener)
-- [Contrapressão](./backpressure)
+- [Contrapressão e descarte de carga](./backpressure)

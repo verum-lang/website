@@ -1,275 +1,234 @@
 ---
 sidebar_position: 1
 title: "security — panoramica"
-description: "Primitive di sicurezza di Verum: crittografia, tag di classificazione a runtime, regioni, capability, identità e segreti. Libreria unificata di livello industriale."
+description: "Primitive di sicurezza di Verum — crittografia, PKI, verifica della supply chain, tag di classificazione a runtime, regioni, controllo dei permessi, identità dei carichi di lavoro e segreti."
+status: partial
+status_detail: "Copre il Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), il Ring 5 (sicurezza di dominio) e il Ring 5.5 (client di integrazione). sig/rsa dispone di copertura parziale su entrambi i livelli; labels e jwt sono regression-only; i restanti sottoalberi crittografici, PKI, supply-chain e client restano non verificati nell'inventario di conformità."
 locale: "it"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "c90a33ee16833964"
+canonicalSha256: "b2214e02ecbc98c3"
 slug: "/it/docs/stdlib/security/overview"
 ---
 
 # `core.security` — panoramica {#core-security-overview}
 
+**Ring 1.5 (`byte-primitive`) / Ring 5 (`domain`) / Ring 5.5 (`integration-client`) — Libreria di sicurezza consolidata in puro Verum**
+
 Il sottoalbero `core.security` costituisce il livello di sicurezza consolidato di Verum.
-Include tag di classificazione a runtime e confronti espliciti dei flussi;
-sono le applicazioni a decidere come applicare tali confronti. Non esistono stack crittografici paralleli,
-né wrapper FFI di comodo: il livello sottostante a TLS, QUIC, SPIFFE,
-token gRPC e token AEAD a livello applicativo è lo **stesso codice**.
+Non esistono stack crittografici paralleli né shim FFI in C: TLS 1.3, QUIC,
+SPIFFE, WebAuthn, Sigstore, TUF e token applicativi poggiano tutti sulle stesse
+implementazioni in puro Verum.
+
+Le primitive a livello di byte prive di dipendenze dalle policy di fiducia risiedono
+al di sotto di questo sottoalbero nel Ring 1.5 (`core.hash`, `core.mac`, `core.random`,
+`core.subtle`), mentre gli algoritmi crittografici puri all'interno di
+`core.security` (`cipher`, `aead`, `ecc`, `kdf.hkdf`, `kdf.pbkdf2`) risiedono
+anch'essi nel Ring 1.5 in modo che `core.net` e `core.cog` possano consumarli
+senza dipendenze verso l'alto. I client di rete (`spiffe.workload_api`,
+`x509.{crl_client, ocsp_client, verifier}`, `sigstore`, `tuf`, `oidc`,
+`transparency_log`, `secrets`) risiedono nel Ring 5.5 sopra `core.net`.
 
 ## Principi di progettazione {#design-principles}
 
 ### 1. Un singolo livello orizzontale, zero duplicazioni {#1-single-horizontal-layer-zero-duplication}
 
-La decisione architetturale guida è che le primitive crittografiche vivono in un unico posto, in
-`core.security`, e vengono consumate da ogni protocollo. Quando un pacchetto QUIC
-necessita di AEAD, invoca la stessa funzione `aead.chacha20_poly1305` usata dal
-livello record di TLS 1.3 e la stessa che l'applicazione stessa può usare
-per sigillare un cookie.
+Le primitive crittografiche risiedono in un unico posto e sono condivise tra i
+protocolli e il codice utente. Quando QUIC sigilla un pacchetto, chiama la stessa
+`core.security.aead.chacha20_poly1305` usata da TLS 1.3 e dalla cifratura dei
+token applicativi.
 
-Se vi ritrovate a voler incapsulare una libreria crittografica diversa per
-«questo solo caso d'uso», si tratta di un bug. Aprite una segnalazione.
+### 2. Chiavi e nonce a dimensione fissa {#2-fixed-size-keys-and-nonces}
 
-### 2. Chiavi e nonce con tipi di raffinamento {#2-refinement-typed-keys-and-nonces}
-
-Tutti i tipi di chiavi e nonce sono array di byte a dimensione fissa. `AesKey128` è
-`[Byte; 16]`, `AesKey256` è `[Byte; 32]`, `ChaChaKey` è `[Byte; 32]`,
-ogni nonce AEAD è `[Byte; 12]` (convenzione RFC 8446 / RFC 9001).
-Chiavi o nonce di dimensione errata rappresentano un **errore di tipo**, non una condizione
-a runtime. I bug di riutilizzo dei nonce che affliggono le API crittografiche in altri
-ecosistemi risultano strutturalmente più difficili da scrivere.
+I tipi di chiave e nonce sono array di byte a dimensione fissa: `AesKey128` è
+`[Byte; 16]`, `AesKey256` è `[Byte; 32]`, `ChaChaKey` è `[Byte; 32]` e i nonce
+AEAD sono `[Byte; 12]`. Chiavi o nonce di dimensione errata falliscono al controllo
+dei tipi invece di venire troncati silenziosamente o andare in panic a runtime.
 
 ### 3. Tempo costante per costruzione {#3-constant-time-by-construction-with-hardware-accel-for-perf}
 
-Ogni primitiva in questo livello è implementata in Verum puro e progettata per
-l'esecuzione a tempo costante a livello algoritmico:
+Le primitive in questo livello sono implementate in puro Verum e strutturate a
+livello di sorgente per evitare fughe temporali dipendenti dai segreti:
 
-- nessuna diramazione dipendente dai dati sui dati segreti;
-- nessun accesso in memoria indicizzato da byte segreti (con l'eccezione nota
-  di AES, che usa lookup su S-box — vedere
-  [`cipher`](/it/docs/stdlib/security/cipher#side-channels));
-- iterazioni a numero fisso di passi;
-- confronti a tempo costante tramite
+- nessuna diramazione del flusso di controllo dipendente dai segreti;
+- nessun lookup in memoria indicizzato da segreti (con l'eccezione nota delle
+  tabelle S-box di AES — vedi [`cipher`](/it/docs/stdlib/security/cipher#side-channels));
+- limiti di iterazione fissi;
+- confronti sicuri rispetto al tempo tramite
   [`core.subtle.constant_time.constant_time_eq`](/it/docs/stdlib/subtle).
 
-Tutti gli algoritmi crittografici compilano direttamente tramite VBC (bytecode Verum) e lowering
-LLVM nativo senza librerie C esterne né shim separati per l'accelerazione hardware.
+Tutti gli algoritmi crittografici compilano direttamente tramite VBC e
+abbassamento nativo LLVM senza librerie C esterne né shim separati di
+accelerazione hardware. La verifica automatica del codegen a tempo costante
+imposta dal compilatore non è ancora abilitata; vedi
+[`core.subtle`](/it/docs/stdlib/subtle).
 
-### 4. Orientamento alla produzione, allineamento agli standard {#4-production-first-standards-aligned}
+### 4. Allineamento agli standard {#4-standards-aligned}
 
-Gli standard degli algoritmi definiscono il comportamento atteso e i vettori di test.
-La conformità a tali vettori in Verum richiede l'esecuzione corretta della
-specifica API e del relativo backend; vedere [stato a runtime](#runtime-status) per le limitazioni
-note.
+Le implementazioni seguono standard pubblicati e vettori di test a risposta nota
+(lo stato di esecuzione per singolo algoritmo tra l'interprete e il livello AOT è
+riassunto in [Stato a runtime](#runtime-status)):
 
-- FIPS 180-4 (famiglia SHA-2)
-- FIPS 197 (AES)
-- NIST SP 800-38D (AES-GCM)
-- NIST FIPS 203 / 204 / 205 (ML-KEM / ML-DSA / SLH-DSA post-quantistici)
-- RFC 2104 (HMAC), 4231 (vettori di test HMAC)
-- RFC 5869 (HKDF)
-- RFC 7748 (Curve25519 / X25519)
-- RFC 8032 (Ed25519)
-- RFC 8439 (ChaCha20-Poly1305)
-- RFC 8446 (TLS 1.3), 9001 (QUIC), 9113 (HTTP/2)
-- RFC 9381 (ECVRF — Verifiable Random Function)
-- IETF draft-irtf-cfrg-bls-signature (firme BLS12-381 + aggregazione a soglia)
-- IETF draft-irtf-cfrg-pairing-friendly-curves (definizione dei parametri BLS12-381)
-- Specifica BLAKE3 (O'Connor / Aumasson / Neves / Wilcox-O'Hearn 2020)
-- Specifica Halo2 (Zcash Foundation, basata su Bowe / Grigg / Hopwood 2019)
-- Ben-Sasson et al. STARK + FRI (2018)
+- FIPS 180-4 (SHA-2), FIPS 202 (SHA-3 / SHAKE), FIPS 197 (AES), SP 800-38D (AES-GCM)
+- FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), FIPS 205 (SLH-DSA / SPHINCS+)
+- RFC 2104 / 4231 (HMAC), RFC 5869 (HKDF), RFC 8018 (PBKDF2), RFC 9106 (Argon2id)
+- RFC 7748 (X25519), RFC 8032 (Ed25519), FIPS 186-4 (P-256), RFC 8017 (RSA PKCS#1 v1.5 / PSS / OAEP)
+- RFC 8439 (ChaCha20-Poly1305), RFC 9180 (HPKE), RFC 9381 (ECVRF)
+- RFC 5280 (X.509), RFC 7515 / 7519 (JWS / JWT), RFC 9052 (COSE), RFC 4226 / 6238 (HOTP / TOTP)
+- RFC 6962 / 9162 (Certificate / Transparency Logs), TUF, SLSA / in-toto / DSSE, Sigstore, WebAuthn / FIDO2, OIDC
+- IETF draft-irtf-cfrg-bls-signature (BLS12-381), Halo2 + KZG10, STARK + FRI
 
 ## Mappa dei moduli {#module-map}
 
-L'albero seguente corrisponde esattamente a `core/security/` — ogni nome di file
-è collegato a una pagina di documentazione dedicata.
-
-```
-# Digest, MAC, entropia e primitive a tempo costante NON si trovano qui: sono
-# computazioni su byte, dipendono esclusivamente da `core` e risiedono al di
-# sotto di questo modulo, così che un filtro di Bloom possa ottenere un hash
-# senza dipendere dallo stack crittografico.
-#
-#   core/hash/    — checksum / veloci / crittografici / legacy (vedere: stdlib/hash)
-#   core/mac/     — HMAC, Poly1305                             (vedere: stdlib/mac)
-#   core/random/  — sicuro vs deterministico                   (vedere: stdlib/random)
-#   core/subtle/  — confronto a tempo costante, azzeramento    (vedere: stdlib/subtle)
-#
-# Ciò che resta qui sotto è ciò che ragiona autenticamente sulla fiducia.
+```text
+# Primitive a byte di Ring 1.5 sotto core.security:
+#   core/hash/    — checksum / fast / crypto / legacy   (stdlib/hash)
+#   core/mac/     — HMAC-SHA-{1,256,384,512}, Poly1305  (stdlib/mac)
+#   core/random/  — CSPRNG sicuro vs PRNG deterministico (stdlib/random)
+#   core/subtle/  — confronto a tempo costante, azzeramento (stdlib/subtle)
 
 core/security/
 ├── kdf/
-│   └── hkdf.vr         — HKDF-{SHA-256, SHA-384, SHA-512}
+│   ├── hkdf.vr             — HKDF-SHA-{256, 384, 512} (Ring 1.5)
+│   ├── pbkdf2.vr           — PBKDF2-HMAC-SHA-{256, 384, 512} (Ring 1.5)
+│   └── argon2.vr           — Argon2id + BLAKE2b (RFC 9106, Ring 5)
 ├── cipher/
-│   ├── aes.vr          — cifrario a blocchi AES-128 / AES-256
-│   └── chacha20.vr     — cifrario a flusso ChaCha20
+│   ├── aes.vr              — cifrario a blocchi AES-128 / AES-256 (Ring 1.5)
+│   └── chacha20.vr         — cifrario a flusso ChaCha20 (Ring 1.5)
 ├── aead/
-│   ├── aes_gcm.vr      — AEAD AES-128-GCM / AES-256-GCM
-│   └── chacha20_poly1305.vr — AEAD ChaCha20-Poly1305
+│   ├── aes_gcm.vr          — AES-128-GCM / AES-256-GCM (Ring 1.5)
+│   └── chacha20_poly1305.vr — ChaCha20-Poly1305 (Ring 1.5)
 ├── ecc/
-│   ├── ed25519.vr      — firme Ed25519 (RFC 8032)
-│   ├── p256.vr         — NIST P-256 (FIPS 186-4)
-│   ├── x25519.vr       — ECDH Curve25519 (RFC 7748)
-│   ├── vrf.vr          — ECVRF-EDWARDS25519-SHA512-TAI (RFC 9381)
-│   └── bls12_381.vr    — curva con pairing BLS12-381, firme a soglia + aggregate
+│   ├── ed25519.vr          — firme Ed25519 (RFC 8032, Ring 1.5)
+│   ├── p256.vr             — NIST P-256 ECDSA + ECDH (Ring 1.5)
+│   ├── x25519.vr           — ECDH Curve25519 (RFC 7748, Ring 1.5)
+│   ├── vrf.vr              — ECVRF-EDWARDS25519-SHA512-TAI (RFC 9381, Ring 1.5)
+│   └── bls12_381.vr        — pairing BLS12-381, firme aggregate e a soglia (Ring 1.5)
+├── sig/
+│   └── rsa.vr              — verifica RSASSA-PKCS1-v1_5 e RSA-PSS (Ring 5)
+├── encrypt/
+│   └── rsa_oaep.vr         — cifratura a chiave pubblica RSA-OAEP (Ring 5)
 ├── pq/
-│   ├── ml_kem.vr       — ML-KEM-512/768/1024 (FIPS 203)
-│   ├── ml_dsa.vr       — ML-DSA (FIPS 204)
-│   └── sphincs_plus.vr — SLH-DSA / SPHINCS+ (FIPS 205) — 12 set di parametri
+│   ├── ml_kem.vr           — ML-KEM-512/768/1024 (FIPS 203, Ring 5)
+│   ├── ml_dsa.vr           — ML-DSA-44/65/87 (FIPS 204, Ring 5)
+│   └── sphincs_plus.vr     — SLH-DSA / SPHINCS+ (FIPS 205, Ring 5)
 ├── zk/
-│   ├── halo2/          — Halo2 + KZG10 (in stile Plonk su BLS12-381)
-│   │   ├── circuit.vr  —   DSL per circuiti (Column / Selector / Gate / Lookup)
-│   │   ├── srs.vr      —   SRS universale + cerimonia
-│   │   ├── prover.vr   —   precompute + prove + prove_with_aux
-│   │   └── verifier.vr —   verify + verify_batch
-│   └── stark/          — STARK + FRI (sicurezza PQ, setup trasparente)
-│       ├── air.vr      —   AIR DSL (Expr / TransitionConstraint / BoundaryConstraint)
-│       ├── prover.vr   —   prove
-│       └── verifier.vr —   AirVk + verify + verify_batch
+│   ├── halo2/              — Halo2 + KZG10 su BLS12-381 (circuit, srs, prover, verifier, engine)
+│   └── stark/              — prove trasparenti STARK + FRI (air, prover, verifier, engine)
+├── x509/                   — certificati DER X.509, estensioni, validazione catena/percorso,
+│                             trust store, SPKI, SCT, client CRL/OCSP e verifier (Ring 5 / 5.5)
+├── jwt.vr                  — JSON Web Tokens (RFC 7519 / 7515)
+├── cose.vr                 — CBOR Object Signing and Encryption (RFC 9052)
+├── otp.vr                  — HOTP (RFC 4226) e TOTP (RFC 6238)
+├── password_hash.vr        — formato modulare PHC (PBKDF2-HMAC-SHA256 + Argon2id)
+├── token.vr                — token casuali crittografici (URL-safe, hex, numerici)
+├── hpke/                   — Hybrid Public Key Encryption (RFC 9180)
+├── merkle.vr               — albero di Merkle binario RFC 6962 e prove di inclusione
+├── transparency_log.vr     — log di trasparenza append-only, checkpoint, prove di consistenza (Ring 5.5)
+├── provenance.vr           — buste DSSE, dichiarazioni in-toto, attestazioni SLSA Build L3
+├── tuf/                    — The Update Framework (client, repository, verifica dei ruoli; Ring 5.5)
+├── sigstore/               — verifica della firma keyless (Fulcio, Rekor, checkpoint; Ring 5.5)
+├── webauthn/               — cerimonie di registrazione e autenticazione FIDO2 / WebAuthn
+├── oidc.vr                 — scoperta OpenID Connect, cache JWKS, verifica token (Ring 5.5)
 ├── spiffe/
-│   ├── id.vr           — parsing URI SPIFFE
-│   ├── svid.vr         — tipi X.509-SVID + JWT-SVID
-│   └── workload_api.vr — client SPIRE
+│   ├── id.vr               — parsing URI SPIFFE (Ring 5)
+│   ├── svid.vr             — tipi X.509-SVID e JWT-SVID (Ring 5)
+│   └── workload_api.vr     — client SPIRE Workload API (Ring 5.5)
 ├── secrets/
-│   ├── core_protocol.vr — astrazione per backend di segreti
-│   ├── aws.vr          — AWS Secrets Manager
-│   ├── gcp.vr          — GCP Secret Manager
-│   └── vault.vr        — HashiCorp Vault
-├── labels.vr           — tag di classificazione a runtime
-└── regions.vr          — isolamento basato su regioni
+│   ├── core_protocol.vr    — protocollo SecretStore (Ring 5.5)
+│   ├── aws.vr              — client AWS Secrets Manager (Ring 5.5)
+│   ├── gcp.vr              — client GCP Secret Manager (Ring 5.5)
+│   └── vault.vr            — client HashiCorp Vault KV v2 (Ring 5.5)
+├── aws_credentials.vr      — materiale credenziali AWS IAM / STS condiviso (Ring 5)
+├── permission.vr           — gating del router dei permessi a runtime (`PermissionScope`, `check_permission`)
+├── labels.vr               — tag di classificazione a runtime (`Label`, `Labeled<T>`, `flows_to`, `join`)
+└── regions.vr              — modello del calcolo a regioni di Tofte-Talpin
 ```
+
+Il modulo ombrello `core.security` riesporta `Sha256`, `Sha1`, `Blake3`,
+`blake3`, `blake3_keyed`, `blake3_derive_key`, `HmacSha256`,
+`hmac_sha256`, `hkdf_extract_sha256`, `hkdf_expand_sha256`,
+`hkdf_sha256`, `HkdfError`, `constant_time_eq` e
+`constant_time_compare`.
 
 ## Mappa della documentazione {#documentation-map}
 
 ### Primitive crittografiche {#cryptographic-primitives}
 
-- [**`kdf`**](/it/docs/stdlib/security/kdf) — HKDF (Extract/Expand)
-- [**`cipher`**](/it/docs/stdlib/security/cipher) — AES, ChaCha20
-- [**`aead`**](/it/docs/stdlib/security/aead) — AES-GCM, ChaCha20-Poly1305
-- [**`ecc`**](/it/docs/stdlib/security/ecc) — Ed25519, P-256, X25519, ECVRF (RFC 9381), BLS12-381 (pairing + firme a soglia)
-- [**`pq`**](/it/docs/stdlib/security/pq) — ML-KEM, ML-DSA, SPHINCS+ post-quantistici
-- [**`zk`**](/it/docs/stdlib/security/zk) — Halo2 + KZG10 (BLS12-381) e STARK + FRI (sicurezza PQ)
+- [**`kdf`**](/it/docs/stdlib/security/kdf) — HKDF, PBKDF2-HMAC e Argon2id
+- [**`cipher`**](/it/docs/stdlib/security/cipher) — AES-128 / AES-256 e ChaCha20
+- [**`aead`**](/it/docs/stdlib/security/aead) — AES-GCM e ChaCha20-Poly1305
+- [**`ecc`**](/it/docs/stdlib/security/ecc) — Ed25519, NIST P-256, X25519, ECVRF e BLS12-381
+- [**`pq`**](/it/docs/stdlib/security/pq) — ML-KEM, ML-DSA e SLH-DSA (SPHINCS+)
+- [**`zk`**](/it/docs/stdlib/security/zk) — Halo2 + KZG10 e STARK + FRI
 
-### Al di sotto di questo modulo — primitive su byte, non policy di sicurezza {#below-this-module-byte-primitives-not-security-policy}
+### Autenticazione, token e primitive di livello superiore {#authentication-tokens-and-higher-level-primitives}
 
-- [**`core.hash`**](/it/docs/stdlib/hash) — digest raggruppati per garanzia: checksum / veloci / crittografici / legacy
-- [**`core.mac`**](/it/docs/stdlib/mac) — famiglia HMAC-SHA + Poly1305
-- [**`core.random`**](/it/docs/stdlib/random) — sicuro (CSPRNG) vs deterministico (riproducibile)
-- [**`core.subtle`**](/it/docs/stdlib/subtle) — confronto a tempo costante, azzeramento
+- [**`auth-primitives`**](/it/docs/stdlib/security/auth-primitives) — JWT, COSE, HOTP/TOTP, `token`, `password_hash` PHC (PBKDF2 + Argon2id), HPKE e prove di Merkle
 
-### Identità, segreti, policy {#identity-secrets-policy}
+### Sotto questo modulo — primitive a byte {#below-this-module-byte-primitives}
 
-- [**`spiffe`**](/it/docs/stdlib/security/spiffe) — identità dei workload (SPIFFE/SPIRE)
-- [**`secrets`**](/it/docs/stdlib/security/secrets) — backend di segreti cloud / Vault
-- [**`labels`**](/it/docs/stdlib/security/labels) — tag a runtime e confronti dei flussi
-- [**`regions`**](/it/docs/stdlib/security/regions) — isolamento basato su regioni
-- [**`capabilities`**](/it/docs/stdlib/security/capabilities) — restrizioni delle capability e limitazioni delle annotazioni
+- [**`core.hash`**](/it/docs/stdlib/hash) — digest raggruppati per garanzia: checksum / fast / crypto / legacy
+- [**`core.mac`**](/it/docs/stdlib/mac) — HMAC-SHA-{1, 256, 384, 512} e Poly1305
+- [**`core.random`**](/it/docs/stdlib/random) — CSPRNG sicuro vs PRNG deterministico
+- [**`core.subtle`**](/it/docs/stdlib/subtle) — confronto a tempo costante e azzeramento volatile
+
+### Identità, segreti e policy {#identity-secrets-and-policy}
+
+- [**`spiffe`**](/it/docs/stdlib/security/spiffe) — identità dei carichi di lavoro (SPIFFE / SPIRE)
+- [**`secrets`**](/it/docs/stdlib/security/secrets) — backend per segreti AWS, GCP e Vault
+- [**`capabilities`**](/it/docs/stdlib/security/capabilities) — `core.security.permission`, capability a livello di valore e confini delle annotazioni del compilatore
+- [**`labels`**](/it/docs/stdlib/security/labels) — tag di classificazione a runtime e confronti di flusso
+- [**`regions`**](/it/docs/stdlib/security/regions) — modello del calcolo a regioni di Tofte-Talpin
 
 ## Copertura delle suite di cifratura TLS 1.3 / QUIC {#tls-1-3-quic-cipher-suite-coverage}
 
-Questa matrice è la giustificazione concreta dell'affermazione del «singolo livello
-orizzontale». Ogni suite di cifratura TLS 1.3 negoziata da QUIC
-può essere implementata unicamente con i moduli di questo sottoalbero.
+Ogni suite di cifratura TLS 1.3 negoziata da QUIC si compone direttamente dalle
+primitive del Ring 1.5:
 
-| Suite di cifratura | Hash | KDF | AEAD | KEX |
-|--------------|------|-----|------|-----|
-| `TLS_AES_128_GCM_SHA256` | [`sha256`](/it/docs/stdlib/hash) | [`hkdf_sha256`](/it/docs/stdlib/security/kdf) | [`aes_gcm-128`](/it/docs/stdlib/security/aead) | [`x25519`](/it/docs/stdlib/security/ecc) |
-| `TLS_AES_256_GCM_SHA384` | [`sha384`](/it/docs/stdlib/hash) | [`hkdf_sha384`](/it/docs/stdlib/security/kdf) | [`aes_gcm-256`](/it/docs/stdlib/security/aead) | [`x25519`](/it/docs/stdlib/security/ecc) |
+| Suite di cifratura | Hash | KDF | AEAD | Scambio di chiavi |
+|---|---|---|---|---|
+| `TLS_AES_128_GCM_SHA256` | [`sha256`](/it/docs/stdlib/hash) | [`hkdf_sha256`](/it/docs/stdlib/security/kdf) | [`aes_gcm` (128)](/it/docs/stdlib/security/aead) | [`x25519`](/it/docs/stdlib/security/ecc) |
+| `TLS_AES_256_GCM_SHA384` | [`sha384`](/it/docs/stdlib/hash) | [`hkdf_sha384`](/it/docs/stdlib/security/kdf) | [`aes_gcm` (256)](/it/docs/stdlib/security/aead) | [`x25519`](/it/docs/stdlib/security/ecc) |
 | `TLS_CHACHA20_POLY1305_SHA256` | [`sha256`](/it/docs/stdlib/hash) | [`hkdf_sha256`](/it/docs/stdlib/security/kdf) | [`chacha20_poly1305`](/it/docs/stdlib/security/aead) | [`x25519`](/it/docs/stdlib/security/ecc) |
-| `X25519MLKEM768` (ibrido PQ) | — | — | — | [`x25519`](/it/docs/stdlib/security/ecc) + [`ml_kem-768`](/it/docs/stdlib/security/pq) |
+| `X25519MLKEM768` (ibrido PQ) | — | — | — | [`x25519`](/it/docs/stdlib/security/ecc) + [`ml_kem` (768)](/it/docs/stdlib/security/pq) |
 
-:::caution{title="Cosa afferma questa matrice e cosa non afferma"}
+## Modello di minaccia e confini {#threat-model-and-boundaries}
 
-`X25519`, `ML-KEM`, `ML-DSA`, `SLH-DSA`, `BLS12-381`, `Halo2` e `STARK`
-sono implementati in Verum puro senza shim C esterni né intrinsic non
-registrati. La conformità end-to-end del protocollo richiede comunque una validazione separata
-per ciascun algoritmo e livello di esecuzione; vedere la tabella seguente per lo stato
-di ciascuna primitiva per livello.
-
-:::
-
-## Modello delle minacce e ciò che il livello NON copre {#threat-model-and-what-the-layer-does-not-cover}
-
-- **Compromissione dell'endpoint.** Se il processo è stato compromesso,
-  nulla di ciò che fa questa libreria impedisce il furto delle chiavi. Utilizzate keystore
-  supportati da hardware per le chiavi ad alto valore (KMS della piattaforma, HSM tramite
-  [`secrets`](/it/docs/stdlib/security/secrets)).
-
-- **Canali laterali fisici.** Analisi della potenza, emanazioni
-  elettromagnetiche e attacchi acustici sono fuori ambito. Se vi serve
-  resistenza contro tali attacchi, eseguite i vostri segreti all'interno di un TEE (Intel
-  SGX / TDX, AMD SEV-SNP, ARM CCA). La disciplina a tempo costante della libreria
-  protegge esclusivamente dai canali laterali *temporali*.
-
-- **Violazioni crittoanalitiche.** Quando una primitiva viene compromessa, la
-  mitigazione della libreria consiste nell'emettere un avviso di deprecazione a tempo di compilazione
-  e fornire un percorso di migrazione.
-  I protocolli a valle con configurazioni pubbliche (negoziazione delle suite di cifratura
-  TLS 1.3) rimuovono la primitiva compromessa dai propri valori predefiniti,
-  lasciandola disponibile solo dietro un flag di attivazione esplicito.
-
-- **Uso improprio di chiavi monouso.** La sicurezza di Poly1305 dipende dal fatto
-  che la chiave MAC venga utilizzata **esattamente una volta**. La costruzione
-  [`aead`](/it/docs/stdlib/security/aead) deriva una nuova chiave Poly1305
-  da ChaCha20 per ogni messaggio: seguite lo stesso
-  schema se state progettando uno schema personalizzato.
-
-- **RNG debole.** Tutta la casualità in questa libreria proviene dal
-  CSPRNG della piattaforma (`getrandom(2)`, `arc4random_buf`,
-  `BCryptGenRandom`). NON fornite i vostri byte «casuali»
-  a meno che non provengano da un CSPRNG sottoposto ad audit.
-
-## Relazione con gli altri documenti di Verum {#relationship-to-other-verum-docs}
-
-- **[guides/security](/it/docs/guides/security)** — la guida pratica di alto livello:
-  cosa previene Verum per costruzione e cosa richiede disciplina da parte del programmatore.
-- **[language/cbgr](/it/docs/language/cbgr)** — sicurezza della memoria.
-- **[verification/contracts](/it/docs/verification/contracts)** —
-  contratti formali sulle funzioni crittografiche (raffinamento a tempo costante e
-  invarianti di non riutilizzo dei nonce).
-- **[stdlib/net](/it/docs/stdlib/net)** — livello record TLS 1.3,
-  QUIC e HTTP/3 consumano tutti le primitive presenti qui.
+- **Compromissione dell'endpoint.** La crittografia in-process non può
+  difendere da un host compromesso o da un dump della memoria del processo.
+  Archivia le chiavi radice in backend KMS/HSM esterni tramite [`secrets`](/it/docs/stdlib/security/secrets).
+- **Canali laterali fisici.** Attacchi di potenza, elettromagnetici e fault
+  injection esulano dall'ambito software.
+- **Chiavi e nonce monouso.** Non riutilizzare mai una chiave Poly1305 né una
+  coppia AEAD `(key, nonce)`.
+- **Sorgente di entropia.** La casualità crittografica deve provenire da
+  [`core.random.secure`](/it/docs/stdlib/random), mai da
+  `core.random.deterministic`.
 
 ## Stato a runtime {#runtime-status}
 
 | Primitiva | Stato | Note |
 |---|---|---|
-| SHA-256, SHA-384, SHA-512 | Parziale | Implementazioni in Verum puro; `Sha256.digest` corrisponde ai vettori di test FIPS 180-4 sotto l'interprete. L'esecuzione AOT nativa del digest presenta ancora limitazioni nella rappresentazione degli array a dimensione fissa e richiede una validazione separata per ogni algoritmo; vedere [`core.hash`](/it/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests). |
-| SHA-3 / SHAKE | Verum puro | Sponge Keccak-f[1600] in Verum puro a supporto di SHA3-256/384/512 e SHAKE128/256 (condiviso con ML-KEM, ML-DSA e SLH-DSA). |
-| SHA-1 (legacy) | Interprete | Verum puro; corrisponde ai vettori noti (`abc` → `a9993e36…`) sotto l'interprete; l'esecuzione AOT nativa resta limitata dal lowering dei campi array di byte a dimensione fissa. |
-| BLAKE3 | Interprete | Verum puro; corrisponde ai vettori noti (`abc` → `6437b3ac…`) sotto l'interprete; l'esecuzione AOT nativa resta limitata dal lowering dei campi array di byte a dimensione fissa. |
-| HMAC-SHA-{256,384,512} | Parziale | Verum puro; `hmac_sha256` supera i vettori di test RFC 4231 sotto l'interprete; l'esecuzione AOT nativa richiede una validazione separata. Vedere [HMAC](/it/docs/stdlib/mac#hmac). |
-| HKDF-SHA-{256,384,512} | Parziale | Verum puro; `hkdf_sha256` viene eseguito end-to-end sotto l'interprete; l'esecuzione AOT nativa richiede una validazione separata. Vedere [HKDF](/it/docs/stdlib/security/kdf). |
-| AES-128 (cifrario a blocchi) | Entrambi i livelli | Implementazione di riferimento in Verum puro verificata rispetto al vettore FIPS-197 C.1 sia sul Livello 0 che sul Livello 1 AOT (chiave `2b7e151628aed2a6abf7158809cf4f3c`, testo in chiaro `3243f6a8885a308d313198a2e0370734`, testo cifrato `3925841d02dc09fbdc118597196a0b32`). |
-| AES-256 (cifrario a blocchi) | Entrambi i livelli | Implementazione in Verum puro verificata rispetto al vettore FIPS-197 C.3 sia sul Livello 0 che sul Livello 1 AOT (chiave `000102…1f`, testo in chiaro `00112233445566778899aabbccddeeff`, testo cifrato `8ea2b7ca516745bfeafc49904b496089`). |
-| AES-GCM | Interprete | Il percorso con IV a 12 byte usato da TLS/QUIC passa sotto l'interprete. L'esecuzione AOT nativa va in fault dentro `gcm_encrypt_common` durante la lettura della sottochiave GHASH attraverso un riferimento a un campo array di byte impacchettato. |
-| ChaCha20 | Interprete | Cifrario RFC 8439 in Verum puro verificato sotto l'interprete; l'esecuzione AOT nativa va in fault durante l'indicizzazione del blocco `[Byte; 64]` impacchettato restituito. |
-| Poly1305 | Interprete | Limbs 5 × 26 bit verificati sotto l'interprete; l'esecuzione AOT nativa va in fault durante la lettura del campo buffer `[Byte; N]` impacchettato dentro `Poly1305.update`. |
-| ChaCha20-Poly1305 AEAD | Interprete | AEAD RFC 8439 in Verum puro verificato sotto l'interprete; l'esecuzione AOT nativa condivide la limitazione di lowering degli array impacchettati di ChaCha20 e Poly1305 descritta sopra. |
-| X25519 | Interprete | Derivazione della chiave pubblica e accordo sulla chiave riproducono i vettori RFC 7748 da sorgente e da bytecode serializzato. L'operazione scalare nativa implementa la scala di Montgomery; le build native dei metodi pubblici possono ancora incorrere nei limiti di lowering degli array a dimensione fissa. |
-| ML-KEM | Verum puro | FIPS 203 ML-KEM-512 / 768 / 1024 implementato in Verum puro (`core/security/pq/ml_kem.vr`) su SHA-3 / SHAKE con aritmetica NTT e decapsulamento a rifiuto implicito. |
-| ML-DSA | Verum puro | FIPS 204 ML-DSA-44 / 65 / 87 implementato in Verum puro (`core/security/pq/ml_dsa.vr`) con firma hedged e verifica. |
-| SLH-DSA (SPHINCS+) | Verum puro | FIPS 205 tutti i 12 set di parametri (SHA-2 e SHAKE, `s`/`f`) implementati in Verum puro (`core/security/pq/sphincs_plus.vr`) con treehash iterativo. |
-| BLS12-381 | Verum puro | Aritmetica di Montgomery CIOS con limb a 32 bit, torre `F_{p^2} -> F_{p^6} -> F_{p^12}`, decompressione dei punti, pairing Ate ottimale, multi-pairing, bilinearità, hash-to-curve SSWU RFC 9380, firme IETF draft-05, aggregazione e combinazione a soglia di Shamir (`core/security/ecc/bls12_381.vr`); eseguito nativamente nel Livello 1 AOT e nel Livello 0 senza libc al di fuori dell'ABI di sistema documentata. |
-| Halo2 + KZG10 & STARK + FRI | Verum puro | Motore Plonkish + KZG10 in Verum puro su BLS12-381 (`core/security/zk/halo2/engine.vr`) e motore STARK + FRI su campi Goldilocks/BabyBear/Mersenne31/personalizzati (`core/security/zk/stark/engine.vr`). |
-| Ed25519 | Verum puro | Firme RFC 8032 in `core/security/ecc/ed25519.vr` (condiviso con ECVRF). |
-| P-256 (ECDSA + ECDHE) | Verum puro | Aritmetica della curva NIST P-256 FIPS 186-4, ECDH ed ECDSA in `core/security/ecc/p256.vr`. |
-| RSA (PKCS#1 v1.5 / PSS / OAEP) | Verum puro | Verifica (`core/security/sig/rsa.vr`) e cifratura OAEP (`core/security/encrypt/rsa_oaep.vr`) in Verum puro. |
-| AES-GCM-SIV | Parziale | AEAD resistente all'uso improprio dei nonce. |
+| SHA-256, SHA-384, SHA-512 | Parziale | Puro Verum; `Sha256.digest` corrisponde ai vettori FIPS 180-4 sotto l'interprete. L'esecuzione nativa AOT presenta limiti nella rappresentazione degli array fissi e richiede una validazione separata per algoritmo; vedi [`core.hash`](/it/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests). |
+| SHA-3 / SHAKE | Puro Verum | Spugna Keccak-f[1600] in puro Verum che supporta `Sha3_256`, `Sha3_512`, `Shake128` e `Shake256` (condivisa con ML-KEM, ML-DSA e SLH-DSA). |
+| SHA-1 (legacy) | Interprete | Puro Verum (`core.hash.legacy.sha1`); solo interoperabilità con protocolli legacy. |
+| BLAKE3 | Interprete | Puro Verum (`core.hash.crypto.blake3`); modalità keyless, keyed, KDF e XOF. |
+| HMAC-SHA-{1, 256, 384, 512} | Parziale | Puro Verum; `hmac_sha256` supera i vettori RFC 4231 sotto l'interprete; AOT nativo richiede una validazione separata. Vedi [HMAC](/it/docs/stdlib/mac#hmac). |
+| HKDF, PBKDF2, Argon2id | Parziale / Puro Verum | Puro Verum in `hkdf.vr`, `pbkdf2.vr` e `argon2.vr` (RFC 9106 Argon2id + BLAKE2b); vedi [`kdf`](/it/docs/stdlib/security/kdf). |
+| AES-128 / AES-256 (cifrario a blocchi) | Entrambi i livelli | Riferimento in puro Verum verificato rispetto ai vettori FIPS 197 C.1 / C.3 su interprete e AOT. |
+| AES-GCM | Interprete | Percorso con nonce a 12 byte verificato sotto l'interprete; AOT nativo incontra attualmente limiti di abbassamento sui campi di array di byte impaccati. |
+| ChaCha20 / Poly1305 / ChaCha20-Poly1305 | Interprete | Implementazioni RFC 8439 in puro Verum verificate sotto l'interprete; AOT nativo condivide i limiti di abbassamento sugli array impaccati. |
+| Ed25519 / P-256 / X25519 / ECVRF | Puro Verum | Implementazioni delle curve in puro Verum in `core/security/ecc/`; X25519 riproduce i vettori RFC 7748 sull'interprete. |
+| BLS12-381 | Puro Verum | Aritmetica Montgomery CIOS in puro Verum, torre `F_{p^2} → F_{p^6} → F_{p^12}`, pairing Ate ottimale, hash-to-curve SSWU RFC 9380, aggregazione e combinazione a soglia di Shamir (`core/security/ecc/bls12_381.vr`). |
+| RSA (PKCS#1 v1.5 / PSS / OAEP) | Parziale | La verifica (`core/security/sig/rsa.vr`) dispone di copertura parziale su entrambi i livelli; la cifratura OAEP risiede in `core/security/encrypt/rsa_oaep.vr`. |
+| ML-KEM / ML-DSA / SLH-DSA | Puro Verum | Implementazioni FIPS 203, FIPS 204 e FIPS 205 in puro Verum sotto `core/security/pq/`. |
+| Halo2 + KZG10 & STARK + FRI | Puro Verum | Motori in puro Verum sotto `core/security/zk/halo2/` e `core/security/zk/stark/`. |
+| X.509 / TUF / Sigstore / WebAuthn / OIDC / Provenance / Transparency Log | Non verificato | Moduli in puro Verum presenti sotto `core/security/`; le suite di conformità restano non verificate nell'inventario. |
+| Labels / JWT | Solo regressione | `core-tests/security/labels` e `core-tests/security/jwt` mantengono una copertura di regressione nell'interprete. |
 
-## Citazioni {#citations}
+## Vedi anche {#see-also}
 
-Quando citate questa libreria in un articolo o in un report di audit, utilizzate:
-
-```
-Verum Security Library, core.security/*.vr,
-Verum Language Platform, 2026.
-```
-
-Le implementazioni sono allineate con:
-
-- NIST FIPS 180-4 (Secure Hash Standard)
-- NIST FIPS 197 (Advanced Encryption Standard)
-- NIST FIPS 203 (Module-Lattice-Based Key-Encapsulation)
-- NIST FIPS 204 (Module-Lattice-Based Digital Signature)
-- NIST SP 800-38D (Galois/Counter Mode)
-- IETF RFC 2104, 4231, 5869, 7748, 8439, 8446, 9001
+- [Guida alla sicurezza](/it/docs/guides/security) — pratiche di sicurezza applicativa
+- [Sicurezza della memoria CBGR](/it/docs/language/cbgr) — modello di riferimento a tre livelli
+- [Contratti e verifica](/it/docs/verification/contracts) — annotazioni formali di contratto
+- [`core.net`](/it/docs/stdlib/net) — consumatori TLS 1.3, QUIC e HTTP/3

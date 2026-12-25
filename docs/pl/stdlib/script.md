@@ -1,132 +1,370 @@
 ---
 sidebar_position: 33
 title: script
-description: "Wbudowane wykonywanie skryptów — program macierzysty Verum kompiluje i uruchamia skrypty Verum w czasie wykonania, w tym samym procesie, na tym samym interpreterze VBC."
+description: "Wbudowane wykonywanie skryptów — program macierzysty Verum kompiluje i uruchamia skrypty Verum w czasie wykonania, w tym samym procesie, na tym samym interpreterze VBC, z typowanym marshalingiem wartości, wywołaniami zwrotnymi hosta, sesjami kompilowanymi jednokrotnie i współdzielonymi światami."
 status: partial
 status_detail: "Testy regresyjne interpretera obejmują wywołania zwrotne hosta z przechwyconym kontekstem i typami generycznymi, tożsamość hosta oraz czas życia uchwytu Engine. Session, Outcome i World zachowują starsze ścieżki oparte na surowych uchwytach; nie stanowi to jednak dowodu pełnej izolacji piaskownicy ani parytetu z kompilacją natywną."
 locale: "pl"
 canonicalId: "stdlib/script"
-canonicalSha256: "ecb42bd2b82df6a2"
+canonicalSha256: "f2dc3b5c969e300a"
 slug: "/pl/docs/stdlib/script"
 ---
 
 # `core.script` — Verum jako własny język skryptowy {#core-script-verum-as-its-own-scripting-language}
 
-Program macierzysty Verum może kompilować i uruchamiać **skrypty** Verum w czasie
-wykonania, w ramach tego samego procesu, na tym samym interpreterze VBC (kod bajtowy Verum),
-na którym działa sam program macierzysty.
+**Warstwa:** Pierścień 4 (`language-services`) · **Montowanie:** `mount core.script.{Engine, Session, World, ScriptValue, ScriptResult, ErrorKind};`
 
-`Engine` kompiluje kod źródłowy za pośrednictwem zainstalowanego w hoście zaczepu
-kompilatora i uruchamia go w interpreterze. Bez tego zaczepu ewaluacja kodu
-źródłowego zgłasza `CompilerUnavailable`; uruchomienie uprzednio skompilowanego
-modułu jest osobną operacją. Osadzanie w kodzie natywnym wymaga własnej integracji
-kompilatora i środowiska uruchomieniowego.
+`core.script` pozwala programowi macierzystemu w Verum dynamicznie kompilować
+i wykonywać skrypty Verum w czasie wykonania, wewnątrz tego samego procesu, na tym
+samym interpreterze VBC, na którym działa sam program macierzysty — bez dodatkowego
+środowiska maszyny wirtualnej. Skalary (`Nil`, `Bool`, `Int`, `Float`), `Text`,
+`List` oraz `Map` są serializowane (marshaling) rekurencyjnie na dowolną głębokość
+zagnieżdżenia ponad granicą host/skrypt.
 
-W kodzie natywnym niskopoziomowy silnik `core.intrinsics.runtime.scripting`
-zgłasza to niepowodzenie bezpośrednio. `script_engine_eval` zwraca wynik, dla którego
-`script_outcome_is_ok` ma wartość fałsz, a `script_engine_last_error_kind` na
-silniku zwraca `4` (`ErrorKind.Unavailable`). Każdy nieudany wynik pozostaje czytelny
-po zwolnieniu silnika. Zwolnij każdy wynik za pomocą `script_outcome_free`, a każdy
-silnik za pomocą `script_engine_free`. Przekazanie wygasłego uchwytu lub uchwytu
-niewłaściwego rodzaju wywołuje błąd wykonania.
+Wybierz `core.script`, gdy osadzasz dostarczane przez użytkowników wtyczki,
+silniki reguł albo skrypty gier i przepływów pracy wewnątrz procesu hosta Verum.
+Samodzielne skrypty `.vr` uruchamiane z wiersza poleceń opisano w sekcjach
+[Tryb skryptowy](/pl/docs/getting-started/script-mode) oraz [`core.shell.script`](/pl/docs/stdlib/shell#script).
+
+## Szybki start {#quick-start}
 
 ```verum
 mount core.script.{Engine, ScriptValue, ScriptResult};
 
 fn main() {
     let engine = Engine.new();
-    match engine.eval("fn main() -> Int { 42 }") {
-        ScriptResult.Ok(ScriptValue.Int(value)) => assert(value == 42),
-        _ => panic("script failed"),
+    match engine.eval("fn main() -> Int { 7 * 6 }") {
+        ScriptResult.Ok(ScriptValue.Int(value)) => assert_eq(value, 42),
+        ScriptResult.Err(msg) => panic(f"script failed: {msg}"),
+        _ => panic("unexpected script return value"),
     }
 }
 ```
 
-## Publiczna powierzchnia API {#public-api-surface}
+## Publiczna powierzchnia API (`core.script.engine`) {#public-api-surface-core-script-engine}
 
 `core.script` reeksportuje sześć głównych typów z `core.script.engine`:
 
 | Typ | Rola |
-|---|---|
-| `Engine` | Afiniczna powierzchnia hosta typu kompiluj-i-uruchom (`new`, `sandboxed`, `set_*`, `register`, `eval`, `call`, `call_args`, `load`, `link`, `link2`, `stdout`, `last_error`, `last_error_kind`). |
-| `Session` | Afiniczny uchwyt kompilacji jednokrotnej nad jednym lub wieloma połączonymi skryptami współdzielącymi stertę (`Session.call(fn_name)`). |
-| `World` | Afiniczne trwałe środowisko ewaluacji, którego wspólna tabela i sterta są przenoszone między wywołaniami `World.eval(source)` (`World.new`, `World.eval`). |
-| `ScriptValue` | Przekonwertowana wartość graniczna host/skrypt: `Nil`, `Bool(Bool)`, `Int(Int)`, `Float(Float)`, `Text(Text)`, `List(List<ScriptValue>)`, `Map(List<(ScriptValue, ScriptValue)>)`, `Unknown`. |
-| `ScriptResult` | Wynik ewaluacji: `Ok(ScriptValue)` lub `Err(Text)`. |
-| `ErrorKind` | Strukturalna kategoria błędu zwracana przez `Engine.last_error_kind()`: `NoError`, `Compile`, `Runtime`, `NotFound`, `Unavailable`, `Internal`. |
+| --- | --- |
+| `Engine` | Powierzchnia hosta `affine` typu kompiluj-i-uruchom (`new`, `sandboxed`, `set_*`, `register`, `eval`, `call`, `call_args`, `load`, `link`, `link2`, `stdout`, `last_error`, `last_error_kind`; zwalniana przy `Drop`) |
+| `Session` | Uchwyt `affine` jednokrotnej kompilacji nad jednym lub kilkoma połączonymi skryptami współdzielącymi jedną stertę (`call(fn_name)`; zwalniany przy `Drop`) |
+| `World` | Trwałe środowisko ewaluacji `affine`, którego współdzielona tabela i sterta przechowują stan pomiędzy kolejnymi ewaluacjami całych skryptów (`new`, `eval(source)`; zwalniane przy `Drop`) |
+| `ScriptValue` | Przekazywana przez granicę wartość: `Nil`, `Bool(Bool)`, `Int(Int)`, `Float(Float)`, `Text(Text)`, `List(List<ScriptValue>)`, `Map(List<(ScriptValue, ScriptValue)>)`, `Unknown` |
+| `ScriptResult` | Wynik ewaluacji: `Ok(ScriptValue)` lub `Err(Text)` |
+| `ErrorKind` | Kategoria błędu zwracana przez `Engine.last_error_kind()`: `NoError` (0), `Compile` (1), `Runtime` (2), `NotFound` (3), `Unavailable` (4), `Internal` (5) |
 
-Utwórz silnik o ograniczonych zasobach za pomocą
-`Engine.sandboxed(memory_limit, instruction_limit, time_limit_ms)` (przekazanie `0`
-pozostawia dany limit nieograniczony). Przekaż wartości hosta do skryptu przed
-`eval` lub `call` za pomocą `set_int`, `set_text`, `set_bool`, `set_float`,
-`set_list` i `set_map`, a przechwycone wyjście skryptu sprawdź poprzez
-`engine.stdout()`.
+### Metody `Engine`, `Session` i `World` {#engine-session-and-world-methods}
 
-## Wywołania zwrotne hosta {#host-callbacks}
+| Odbiornik | Metoda | Sygnatura | Zachowanie |
+| --- | --- | --- | --- |
+| `Engine` | `new` | `fn() -> Engine` | Tworzy silnik z domyślnymi (permisywnymi) limitami |
+| `Engine` | `sandboxed` | `fn(memory_limit: USize, instruction_limit: UInt64, time_limit_ms: UInt64) -> Engine` | Tworzy silnik z limitami zasobów (`0` pozostawia dany limit nieograniczony) |
+| `Engine` | `set_int` | `fn(&self, name: Text, value: Int)` | Ustawia zmienną globalną hosta `Int` dostępną przez `script_global_int` |
+| `Engine` | `set_text` | `fn(&self, name: Text, value: Text)` | Ustawia zmienną globalną hosta `Text` dostępną przez `script_global_text` |
+| `Engine` | `set_bool` | `fn(&self, name: Text, value: Bool)` | Ustawia zmienną globalną hosta `Bool` dostępną przez `script_global_bool` |
+| `Engine` | `set_float` | `fn(&self, name: Text, value: Float)` | Ustawia zmienną globalną hosta `Float` dostępną przez `script_global_float` |
+| `Engine` | `set_list<T>` | `fn(&self, name: Text, value: List<T>)` | Przekazuje zmienną globalną `List` dostępną przez `script_global_list` |
+| `Engine` | `set_map<K: Hash + Eq, V>` | `fn(&self, name: Text, value: Map<K, V>)` | Przekazuje zmienną globalną `Map` dostępną przez `script_global_map` |
+| `Engine` | `register` | `fn(&self, name: Text, f: fn(Int) -> Int)` | Rejestruje wywołanie zwrotne hosta wywoływalne przez `script_host_call_int` |
+| `Engine` | `eval` | `fn(&self, source: Text) -> ScriptResult` | Kompiluje i uruchamia `main` w `source` |
+| `Engine` | `call` | `fn(&self, source: Text, fn_name: Text) -> ScriptResult` | Kompiluje `source` i wywołuje nazwany punkt wejścia `fn_name` |
+| `Engine` | `call_args<T>` | `fn(&self, source: Text, fn_name: Text, args: List<T>) -> ScriptResult` | Kompiluje `source` i wywołuje `fn_name` z pozycyjnymi argumentami skalarnymi |
+| `Engine` | `load` | `fn(&self, source: Text) -> Session` | Kompiluje jeden skrypt raz do wielokrotnie używalnego obiektu `Session` |
+| `Engine` | `link2` | `fn(&self, source_a: Text, source_b: Text) -> Session` | Łączy dwa skrypty w jedną sesję `Session` ze współdzieloną stertą |
+| `Engine` | `link` | `fn(&self, sources: List<Text>) -> Session` | Łączy listę skryptów w jedną sesję `Session` ze współdzieloną stertą |
+| `Engine` | `stdout` | `fn(&self) -> Text` | Przechwycone standardowe wyjście z ostatniego wywołania `eval` lub `call` silnika |
+| `Engine` | `last_error` | `fn(&self) -> Text` | Diagnostyka kompilacji/linkowania z ostatniego nieudanego `link` / `link2` |
+| `Engine` | `last_error_kind` | `fn(&self) -> ErrorKind` | Ustrukturyzowana kategoria ostatniego błędu silnika |
+| `Session` | `call` | `fn(&self, fn_name: Text) -> ScriptResult` | Wywołuje `fn_name` bez ponownej kompilacji, współdzieląc stan między wywołaniami |
+| `World` | `new` | `fn() -> World` | Tworzy pusty trwały świat ewaluacji |
+| `World` | `eval` | `fn(&self, source: Text) -> ScriptResult` | Kompiluje i uruchamia `main` względem trwałej sterty i współdzielonej tabeli świata |
 
-`Engine.register(name, callback)` akceptuje `fn(Int) -> Int`. Wywołanie zwrotne
-zachowuje swoje przechwycone środowisko oraz leksykalne argumenty generyczne wymagane
-przez jego ciało, w tym zagnieżdżone domknięcia. Rejestracja zachowuje wartość
-wywoływalną (callable); nie zamienia domknięcia w goły identyfikator funkcji.
+## Przykłady praktyczne {#worked-examples}
 
-Wywołanie zwrotne jest powiązane ze swoim macierzystym interpreterem hosta oraz
-modułem. Obcy host, wygasły host lub reset hosta unieważnia to uprawnienie. Błędy
+### Wykonywanie w piaskownicy i ustrukturyzowana inspekcja błędów {#sandboxed-execution-and-structured-error-inspection}
+
+```verum
+mount core.script.{Engine, ErrorKind, ScriptResult};
+
+fn run_untrusted(source: Text) {
+    // Ogranicz pamięć do 4 MiB, paliwo do 50_000 instrukcji, czas zegara ściennego do 250 ms.
+    let engine = Engine.sandboxed(4 * 1024 * 1024, 50_000, 250);
+
+    match engine.eval(source) {
+        ScriptResult.Ok(val) => print(f"ok\n"),
+        ScriptResult.Err(msg) => {
+            match engine.last_error_kind() {
+                ErrorKind.Compile     => print(f"compile error: {msg}\n"),
+                ErrorKind.Runtime     => print(f"runtime/limit error: {msg}\n"),
+                ErrorKind.NotFound    => print(f"missing entry point: {msg}\n"),
+                ErrorKind.Unavailable => print(f"compiler hook unavailable: {msg}\n"),
+                ErrorKind.Internal    => print(f"internal error: {msg}\n"),
+                ErrorKind.NoError     => {},
+            }
+        }
+    }
+}
+```
+
+### Przekazywanie typowanych zmiennych globalnych hosta i przechwytywanie `stdout()` {#passing-typed-host-globals-and-capturing-stdout}
+
+```verum
+mount core.script.{Engine, ScriptResult, ScriptValue};
+
+fn evaluate_pricing() {
+    let engine = Engine.new();
+    engine.set_int("qty", 4);
+    engine.set_float("unit_price", 12.5);
+    engine.set_bool("member", true);
+    engine.set_text("currency", "USD");
+
+    let script = """
+        mount core.intrinsics.runtime.scripting.{
+            script_global_int, script_global_float,
+            script_global_bool, script_global_text,
+        };
+        fn main() -> Float {
+            let qty = script_global_int("qty") as Float;
+            let unit = script_global_float("unit_price");
+            let discount = if script_global_bool("member") { 0.9 } else { 1.0 };
+            let total = qty * unit * discount;
+            let cur = script_global_text("currency");
+            print(f"computed {total} {cur}");
+            total
+        }
+    """;
+
+    match engine.eval(script) {
+        ScriptResult.Ok(ScriptValue.Float(total)) => {
+            assert(total > 44.9 && total < 45.1);
+            let output: Text = engine.stdout();
+            assert(output.contains("USD"));
+        }
+        _ => panic("pricing script failed"),
+    }
+}
+```
+
+### Rejestrowanie wywołań zwrotnych hosta (`register`) {#registering-host-callbacks-register}
+
+`Engine.register(name, callback)` przyjmuje `fn(Int) -> Int`. Zarejestrowane
+domknięcia zachowują swoje przechwycone środowisko oraz leksykalne argumenty
+generyczne (w tym domknięcia zagnieżdżone); rejestracja zachowuje wartość
+wywoływalną, zamiast spłaszczać ją do gołego identyfikatora funkcji.
+
+```verum
+mount core.script.{Engine, ScriptResult, ScriptValue};
+
+fn run_with_callback() {
+    let engine = Engine.new();
+    let multiplier = 10;
+    engine.register("scale", |x: Int| -> Int { x * multiplier });
+
+    let script = """
+        mount core.intrinsics.runtime.scripting.script_host_call_int;
+        fn main() -> Int {
+            script_host_call_int("scale", 7)
+        }
+    """;
+
+    match engine.eval(script) {
+        ScriptResult.Ok(ScriptValue.Int(n)) => assert_eq(n, 70),
+        _ => panic("callback script failed"),
+    }
+}
+```
+
+Wywołanie zwrotne jest powiązane z macierzystym interpreterem i modułem hosta.
+Obcy host, wygasły host lub zresetowanie hosta unieważnia to uprawnienie, a błędy
 wywołania zwrotnego propagują się z powrotem przez ewaluację skryptu. Operacje na
-silniku wykorzystują uchwyty będące własnością interpretera oraz wyłączną dzierżawę
-wykonania (exclusive execution lease): nieaktualne uchwyty i współbieżny dostęp
-rekurencyjny do aktywnego silnika są odrzucane.
+silniku korzystają ze sprawdzanych uchwytów należących do interpretera z wyłączną
+dzierżawą wykonania: nieaktualne uchwyty oraz dostęp wielobieżny do aktywnego
+silnika są odrzucane.
 
-## Trzy uchwyty afiniczne {#the-three-affine-handles}
+### Wywoływanie nazwanych funkcji (`call` i `call_args`) {#calling-named-functions-call-and-callargs}
 
-`Engine`, `Session` i `World` są zadeklarowane jako `affine`. `Engine` to
-powierzchnia kompilacji i uruchamiania. `Session`, uzyskiwane przez `load`, `link`
-lub `link2`, zachowuje skompilowane skrypty oraz współdzielony stan między
-wywołaniami `Session.call` bez ponownej kompilacji. `World` zapewnia trwałe,
-współdzielone środowisko ewaluacji między wywołaniami całych skryptów `World.eval`.
+```verum
+mount core.script.{Engine, ScriptResult, ScriptValue};
 
-Deklaracje te same w sobie nie ustanawiają bezpieczeństwa uchwytów w czasie
-wykonania. Rejestr sprawdzanych uchwytów obejmuje typ `Engine`; interfejsy
-`Session`, `World` oraz wyników (`Outcome`) używają ścieżek surowych uchwytów,
-które wymagają osobnej walidacji czasu życia.
+fn invoke_named_entries() {
+    let engine = Engine.new();
+    let source = """
+        mount core.intrinsics.runtime.scripting.script_global_int;
+        fn add_offset() -> Int { script_global_int("base") + 5 }
+        fn add_pair(a: Int, b: Int) -> Int { a + b }
+    """;
 
-## Granice wartości i zakres walidacji {#value-boundaries-and-validation-scope}
+    // Przekazywanie danych przez zmienne globalne hosta + call().
+    engine.set_int("base", 37);
+    match engine.call(source, "add_offset") {
+        ScriptResult.Ok(ScriptValue.Int(v)) => assert_eq(v, 42),
+        _ => panic("call failed"),
+    }
 
-Wywołania zwrotne hosta działają na stanie swojego macierzystego hosta. Ewaluacja
-skryptu wykorzystuje własny stan interpretera; współdzielony model wykonania nie
-oznacza, że każda wartość może przekraczać granice stert bez konwersji.
+    // Przekazywanie pozycyjnych argumentów skalarnych przez call_args().
+    match engine.call_args(source, "add_pair", List.from([19, 23])) {
+        ScriptResult.Ok(ScriptValue.Int(v)) => assert_eq(v, 42),
+        _ => panic("call_args failed"),
+    }
+}
+```
 
-`Engine.call_args` obsługuje samowystarczalne argumenty skalarne. Argumenty typów
-`Text`, `List` i `Map` wymagają rekonstrukcji po stronie skryptu (lub przekazania
-przez globalne settery hosta `set_text`, `set_list` i `set_map`). Wartości widoczne
-poprzez wspólny `World` korzystają z odrębnego interfejsu i nie stanowią dowodu na
-wsparcie złożonych argumentów pozycyjnych w `call_args`.
+### Sesje kompilowane jednokrotnie i wieloskryptowe (`load`, `link`, `link2`) {#compile-once-and-multi-script-sessions-load-link-link2}
 
-Egzekwowanie uprawnień (capabilities) również zależy od punktu wejścia. Ścieżka
-wykonania wyniku w silniku instaluje własną politykę uprawnień (`ScriptCaps`);
-skompilowane sesje oraz zagnieżdżone światy (`World`) nie dziedziczą tego uprawnienia
-jednorodnie. Ponowne użycie interpretera nie wystarcza do zapewnienia izolacji w
-piaskownicy. Zobacz
-[ograniczenia egzekwowania skryptów](/pl/docs/getting-started/script-mode#enforcement-limits).
+`Engine.eval`, `call` i `call_args` kompilują kod źródłowy przy każdym
+wywołaniu. Użyj `load`, `link2` lub `link`, aby skompilować raz do obiektu
+`Session`, którego funkcje współdzielą jedną stertę pomiędzy wywołaniami
+`Session.call`. Jeśli linkowanie zawiedzie, sprawdź `engine.last_error()` i
+`engine.last_error_kind()`, aby odczytać diagnostykę kompilacji/linkowania.
 
-Testy regresyjne wywołań zwrotnych i uchwytów interpretera znajdują się w
-[`script_host_callable.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/script_host_callable.rs).
-Obejmują one nakładkę `Engine`, wywołania zwrotne z przechwyconym kontekstem i
-zagnieżdżonymi typami generycznymi, nieprawidłową własność hosta, błędy wywołań
-zwrotnych oraz nieaktualne uchwyty. Nie potwierdzają one pełnej zgodności modułu,
-izolacji niezaufanych skryptów ani parytetu z osadzaniem natywnym.
+```verum
+mount core.script.{Engine, ErrorKind, ScriptResult, ScriptValue};
 
-## Samodzielne skrypty i funkcje pomocnicze powłoki {#standalone-scripts-and-shell-helpers}
+fn run_session() {
+    let engine = Engine.new();
 
-`core.script` osadza wykonywanie skryptów wewnątrz działającego programu
-macierzystego Verum. Informacje o samodzielnych skryptach wiersza poleceń —
-bezszablonowych plikach `.vr` uruchamianych za pomocą shebang `#!/usr/bin/env verum`
-lub nagłówka TOML `// /// script`, wykonywanych w interpreterze Poziomu 0 albo
-natywnie (AOT) na Poziomie 1 z pamięcią podręczną adresowaną treścią `ScriptCache`
-(`~/.verum/script-cache/` i `~/.verum/script-aot-cache/`) — znajdziesz w
-[Trybie skryptowym](/pl/docs/getting-started/script-mode).
+    // Pojedynczy skrypt skompilowany raz:
+    let single = engine.load("fn ping() -> Int { 1 } fn pong() -> Int { 2 }");
+    assert(engine.last_error_kind() is ErrorKind.NoError);
+    match single.call("pong") {
+        ScriptResult.Ok(ScriptValue.Int(n)) => assert_eq(n, 2),
+        _ => panic(f"session call failed: {engine.last_error()}"),
+    }
 
-Do obsługi argumentów procesu, funkcji kończących proces oraz inicjalizacji
-uprawnień z nagłówka w skryptach powłoki (`args`, `arg`, `args_count`, `exit`,
-`exit_success`, `exit_failure`, `die`, `bootstrap`, `bootstrap_from_file`,
-`script_main`) służy `core.shell.script` — opisany w
-[core.shell](/pl/docs/stdlib/shell).
+    // Dwa skrypty połączone w jedną współdzieloną sesję:
+    let mod_a = "fn base_rate() -> Int { 15 }";
+    let mod_b = "fn doubled() -> Int { base_rate() * 2 }";
+    let linked = engine.link2(mod_a, mod_b);
+    match linked.call("doubled") {
+        ScriptResult.Ok(ScriptValue.Int(n)) => assert_eq(n, 30),
+        _ => panic(f"link2 failed: {engine.last_error()}"),
+    }
+
+    // Dowolna lista skryptów wtyczek:
+    let plugins = engine.link(List.from([
+        "fn step_one() -> Int { 10 }",
+        "fn step_two() -> Int { step_one() + 5 }",
+    ]));
+    match plugins.call("step_two") {
+        ScriptResult.Ok(ScriptValue.Int(n)) => assert_eq(n, 15),
+        _ => panic(f"link failed: {engine.last_error()}"),
+    }
+}
+```
+
+### Trwałe środowiska wielokrotnej ewaluacji (`World.new` i `World.eval`) {#persistent-multi-eval-environments-world-new-and-world-eval}
+
+`World` zachowuje współdzieloną tabelę klucz/wartość oraz stertę pomiędzy
+oddzielnymi wywołaniami `World.eval`. Jeden skrypt zapisuje wartości przez
+`script_set_int` / `script_set_text` (lub `script_set_bool`, `script_set_float`,
+`script_set_list`, `script_set_map`), a kolejne skrypty odczytują je z powrotem
+przez `script_global_*`:
+
+```verum
+mount core.script.{World, ScriptResult, ScriptValue};
+
+fn run_shared_world() {
+    let world = World.new();
+
+    let producer = """
+        mount core.intrinsics.runtime.scripting.{script_set_int, script_set_text};
+        fn main() -> Int {
+            script_set_int("counter", 99);
+            script_set_text("label", "ready");
+            1
+        }
+    """;
+
+    let consumer = """
+        mount core.intrinsics.runtime.scripting.{script_global_int, script_global_text};
+        fn main() -> Text {
+            let n = script_global_int("counter");
+            let tag = script_global_text("label");
+            f"{tag}:{n}"
+        }
+    """;
+
+    let _ = world.eval(producer);
+    match world.eval(consumer) {
+        ScriptResult.Ok(ScriptValue.Text(s)) => assert_eq(s, "ready:99"),
+        _ => panic("world consumer failed"),
+    }
+}
+```
+
+## Funkcje wewnętrzne hosta po stronie skryptu (`core.intrinsics.runtime.scripting`) {#script-side-host-intrinsics-core-intrinsics-runtime-scripting}
+
+Skrypty działające wewnątrz `Engine` lub `World` komunikują się z hostem albo
+współdzielonym światem za pomocą funkcji wewnętrznych po stronie skryptu
+zadeklarowanych w `core.intrinsics.runtime.scripting`:
+
+| Funkcja wewnętrzna | Sygnatura | Zachowanie |
+| --- | --- | --- |
+| `script_global_kind` | `fn(name: Text) -> Int` | Dynamiczny znacznik rodzaju zmiennej globalnej hosta/świata (`0` Nil/brak, `1` Bool, `2` Int, `3` Float, `4` Text, `5` List, `6` Map, `7` inne) |
+| `script_global_int` | `fn(name: Text) -> Int` | Odczytuje zmienną globalną `Int` (`0`, jeśli brak lub zły rodzaj) |
+| `script_global_text` | `fn(name: Text) -> Text` | Odczytuje zmienną globalną `Text` (`""`, jeśli brak) |
+| `script_global_bool` | `fn(name: Text) -> Bool` | Odczytuje zmienną globalną `Bool` (`false`, jeśli brak lub zły rodzaj) |
+| `script_global_float` | `fn(name: Text) -> Float` | Odczytuje zmienną globalną `Float` (`0.0`, jeśli brak lub zły rodzaj) |
+| `script_global_list<T>` | `fn(name: Text) -> List<T>` | Odtwarza listę `List<T>` hosta/świata na stercie skryptu |
+| `script_global_map<K: Hash + Eq, V>` | `fn(name: Text) -> Map<K, V>` | Odtwarza mapę `Map<K, V>` hosta/świata na stercie skryptu |
+| `script_set_int` | `fn(name: Text, value: Int)` | Zapisuje `Int` do tabeli współdzielonych zmiennych globalnych |
+| `script_set_text` | `fn(name: Text, value: Text)` | Zapisuje `Text` do tabeli współdzielonych zmiennych globalnych |
+| `script_set_bool` | `fn(name: Text, value: Bool)` | Zapisuje `Bool` do tabeli współdzielonych zmiennych globalnych |
+| `script_set_float` | `fn(name: Text, value: Float)` | Zapisuje `Float` do tabeli współdzielonych zmiennych globalnych |
+| `script_set_list<T>` | `fn(name: Text, value: List<T>)` | Udostępnia `List<T>` w tabeli współdzielonych zmiennych globalnych |
+| `script_set_map<K: Hash + Eq, V>` | `fn(name: Text, value: Map<K, V>)` | Udostępnia `Map<K, V>` w tabeli współdzielonych zmiennych globalnych |
+| `script_host_call_int` | `fn(name: Text, arg: Int) -> Int` | Wywołuje zarejestrowane przez hosta wywołanie zwrotne `fn(Int) -> Int` (`0`, jeśli niezarejestrowane) |
+
+## Zaczep kompilatora, zachowanie natywne i granice wartości {#compiler-hook-native-behavior-and-value-boundaries}
+
+### Wymaganie zaczepu kompilatora {#compiler-hook-requirement}
+
+`Engine` kompiluje napisy źródłowe za pośrednictwem zainstalowanego w hoście
+zaczepu kompilatora (obecnego w Verum CLI, REPL oraz każdym hoście linkującym
+`verum_compiler`) i wykonuje je w interpreterze VBC. Bez tego zaczepu ewaluacja
+kodu źródłowego kończy się błędem `ErrorKind.Unavailable`.
+
+W okrojonych plikach wykonywalnych natywnych korzystających bezpośrednio z
+niskopoziomowej powierzchni `core.intrinsics.runtime.scripting` funkcja
+`script_engine_eval` zwraca wynik, dla którego `script_outcome_is_ok` ma wartość
+`false`, a `script_engine_last_error_kind` zwraca `4` (`ErrorKind.Unavailable`).
+Nieudane wyniki pozostają czytelne po zwolnieniu silnika; zwalniaj każdy wynik
+za pomocą `script_outcome_free`, a każdy silnik za pomocą `script_engine_free`.
+Przekazanie wygasłego uchwytu lub uchwytu niewłaściwego rodzaju wywołuje błąd
+czasu wykonania.
+
+### Uchwyty afiniczne i zakres walidacji {#affine-handles-and-validation-scope}
+
+`Engine`, `Session` i `World` są zadeklarowane jako `affine`, dzięki czemu
+każdy z nich jest wyłącznym właścicielem swojego natywnego uchwytu i zwalnia go
+deterministycznie przy `Drop`. Rejestr sprawdzanych uchwytów obejmuje obecnie
+`Engine`; `Session`, `World` oraz surowe uchwyty wyników zachowują ścieżki
+oparte na surowych wskaźnikach wymagające zdyscyplinowanego zarządzania czasem życia.
+
+### Marshaling wartości i ograniczenia uprawnień {#value-marshaling-and-capability-limits}
+
+- Wywołania zwrotne hosta działają na stanie macierzystego interpretera hosta,
+  natomiast ewaluacja skryptu działa na własnym stanie interpretera; wartości
+  przekraczające granicę są serializowane zamiast współdzielenia surowych
+  wskaźników między niepowiązanymi interpreterami.
+- `Engine.call_args` obsługuje samodzielne argumenty skalarne. Wartości
+  `Text`, `List` i `Map` przekazuj przez `set_text`, `set_list` oraz `set_map`
+  (i odczytuj po stronie skryptu przez `script_global_*`).
+- Egzekwowanie uprawnień zależy od punktu wejścia: ścieżka wykonania wyniku w
+  silniku instaluje swoją politykę uprawnień (`ScriptCaps`), podczas gdy
+  skompilowane sesje oraz zagnieżdżone światy nie dziedziczą tych uprawnień w
+  sposób jednolity. Samo ponowne użycie interpretera nie zapewnia izolacji
+  piaskownicy dla niezaufanego kodu — zobacz
+  [ograniczenia egzekwowania dla skryptów](/pl/docs/getting-started/script-mode#enforcement-limits).
+- Testy regresyjne interpretera w [`crates/verum_vbc/tests/script_host_callable.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/script_host_callable.rs)
+  obejmują opakowanie `Engine`, przechwycone i zagnieżdżone wywołania zwrotne
+  generyczne, sprawdzanie tożsamości hosta, błędy wywołań zwrotnych oraz
+  nieaktualne uchwyty. Nie ustanawiają one pełnej zgodności modułu, izolacji
+  niezaufanych skryptów ani parytetu natywnego.
+
+## Zobacz także {#see-also}
+
+- [Tryb skryptowy](/pl/docs/getting-started/script-mode) — samodzielne skrypty `.vr` z shebangiem, metadanymi `// /// script` i pamięcią podręczną adresowaną zawartością.
+- [`core.shell.script`](/pl/docs/stdlib/shell#script) — `args`, `arg`, `exit`, `die`, `bootstrap` oraz `script_main` dla skryptów powłoki wiersza poleceń.
+- [`core.cog`](/pl/docs/stdlib/cog) — inspekcja archiwów `.vbca` i manifesty pakietów cog.

@@ -1,63 +1,104 @@
 ---
-title: "QUIC 與 HTTP/3 — 導向索引"
-description: "指向獨立的純 Verum QUIC v1（RFC 9000/9001/9002）、TLS 1.3 與 HTTP/3（RFC 9114）+ QPACK（RFC 9204）文件章節之索引。"
+title: "QUIC、HTTP/3 與 TLS 1.3 堆疊"
+description: "Verum 純 Verum QUIC v1（RFC 9000/9001/9002）、TLS 1.3（RFC 8446）與 HTTP/3（RFC 9114）+ QPACK（RFC 9204）傳輸堆疊概觀。"
 status: partial
+status_detail: "純 Verum 的 TLS 1.3、QUIC v1 與 HTTP/3/QPACK 線路編解碼器與狀態機已實作於 core.net.{tls13, quic, h3, http3}；一致性涵蓋範圍橫跨 stable 的線路常數／編解碼器子模組，至 regression-only 與 partial 的執行期涵蓋率。"
 locale: "zh-tw"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "5d6701f2c1c46126"
+canonicalSha256: "49d12acadbae69d6"
 slug: "/zh-tw/docs/stdlib/quic-http3"
 ---
 
-# QUIC 與 HTTP/3 {#quic-and-http-3}
+# QUIC、HTTP/3 與 TLS 1.3 堆疊 {#quic-http-3-tls-1-3-stack}
 
-Verum 的純 Verum QUIC v1（RFC 9000、RFC 9001、RFC 9002）、
-TLS 1.3 與 HTTP/3（RFC 9114）+ QPACK（RFC 9204）堆疊之文件，
-分別位於對應 `core.net.*` 模組配置的獨立參考章節中：
+Verum 在 **Ring 5 — domain**（`core/rings.toml`）提供了完整的純 Verum 現代傳輸堆疊，建構於 Ring 1.5 密碼學原語（`core.security.{aead, cipher, ecc, kdf}`、`core.hash`、`core.mac`）與 V-LLSI UDP/TCP Socket 之上，完全不需要任何外部 C TLS 或 QUIC 程式庫。
 
-- **[`core.net.quic`](/zh-tw/docs/stdlib/net/quic)** — QUIC v1 傳輸層（RFC
-  9000 / 9001 / 9002），包含各獨立頁面：
-  [訊框](/zh-tw/docs/stdlib/net/quic/frames)、
-  [封包](/zh-tw/docs/stdlib/net/quic/packets)、
-  [密碼學](/zh-tw/docs/stdlib/net/quic/crypto)、
-  [傳輸參數](/zh-tw/docs/stdlib/net/quic/transport-params)與
-  [復原機制](/zh-tw/docs/stdlib/net/quic/recovery)。
-- **[`core.net.h3`](/zh-tw/docs/stdlib/net/http3)** — 疊加於 QUIC 之上的 HTTP/3
-  （RFC 9114）與 QPACK（RFC 9204），包含各獨立頁面：
-  [訊框](/zh-tw/docs/stdlib/net/http3/frames)、
-  [QPACK](/zh-tw/docs/stdlib/net/http3/qpack)、
-  [優先權](/zh-tw/docs/stdlib/net/http3/priority)與
-  [伺服器推送](/zh-tw/docs/stdlib/net/http3/server-push)。
-- **[`core.net.tls13`](/zh-tw/docs/stdlib/net/tls)** — 承載於 QUIC
-  `CRYPTO` 訊框內的 TLS 1.3 交握，包含各獨立頁面：
-  [交握狀態機](/zh-tw/docs/stdlib/net/tls/handshake)、
-  [擴充功能目錄](/zh-tw/docs/stdlib/net/tls/extensions)、
-  [金鑰排程](/zh-tw/docs/stdlib/net/tls/keyschedule)與
-  [記錄層](/zh-tw/docs/stdlib/net/tls/record-layer)。
+## 協定分層 {#protocol-layering}
 
-## 架構總覽 {#architecture-overview}
+```mermaid
+flowchart TB
+    APP["Application / Weft Server (core.net.weft.{http3, h3})"]
+    H3["HTTP/3 + QPACK (core.net.http3 runtime & core.net.h3 wire engine)"]
+    QUIC["QUIC v1 Transport (core.net.quic: streams, packets, recovery, CC)"]
+    TLS["TLS 1.3 Handshake & Key Schedule (core.net.tls13)"]
+    UDP["UDP Transport (core.net.udp / core.net.quic.transport)"]
+    SYS["V-LLSI Platform Syscalls (core.sys)"]
 
-傳輸層、封包保護、遺失偵測與壅塞控制（NewReno、CUBIC、BBR）、
-TLS 1.3 交握，以及 HTTP/3 + QPACK 編解碼器皆以純 Verum 實作，
-不含任何外部 C QUIC 程式庫墊片（shim）。即時可用的純 Verum 執行期進入點由
-`core.net.quic`（`QuicConnection`、`QuicListener`、`QuicStream`、
-`QuicConfig`）與 `core.net.http3`（`Http3Client`、`Http3Server`、
-`Http3Request`、`Http3Response`、`QpackEncoder`、`QpackDecoder`）匯出，
-同時搭配 `core.net.quic.api`（`QuicClient`、`QuicServer`）與
-`core.net.h3.{client, server}`（`H3Client`、`H3Server`）中具型別的協定外觀（facade）。
+    APP --> H3
+    H3 --> QUIC
+    QUIC <--> TLS
+    QUIC --> UDP
+    UDP --> SYS
+```
 
-## 實戰範例 {#cookbook-examples}
+不同於 TCP+TLS 直接在位元組串流上對 TLS 記錄進行封裝，QUIC 是在 `CRYPTO` 訊框內承載 TLS 1.3 交握訊息，並使用 TLS 1.3 金鑰排程（`core.net.tls13.keyschedule`）來衍生 QUIC 封包保護與標頭保護金鑰（`core.net.quic.crypto`）。
 
-如需可執行的用戶端與伺服器範例，請參閱：
+## 快速入門：HTTP/3 用戶端請求 {#quick-start-http-3-client-request}
 
-- [`quic-client`](/zh-tw/docs/cookbook/quic-client)
-- [`quic-server`](/zh-tw/docs/cookbook/quic-server)
-- [`h3-client`](/zh-tw/docs/cookbook/h3-client)
-- [`h3-server`](/zh-tw/docs/cookbook/h3-server)
+`core.net.http3.Http3Client` 會開啟一條 QUIC v1 連線（協商 ALPN `"h3"`）、建立 HTTP/3 控制與 QPACK 單向串流，並透過雙向 QUIC 串流發送請求：
 
-## 一致性狀態 {#conformance-status}
+```verum
+mount core.net.addr.{SocketAddr};
+mount core.net.http.{Method};
+mount core.net.http2.hpack.{HeaderField};
+mount core.net.quic.{QuicConfig};
+mount core.net.http3.{Http3Client, Http3Error};
 
-各模組的一致性狀態與已知限制，分別追蹤於
-[`core.net.quic`](/zh-tw/docs/stdlib/net/quic)、
-[`core.net.h3`](/zh-tw/docs/stdlib/net/http3) 與
-[`core.net.tls13`](/zh-tw/docs/stdlib/net/tls) 各自頁面，
-以及 `core-tests/INVENTORY.md` 中。
+async fn fetch_h3(peer: &SocketAddr) -> Result<Text, Http3Error> {
+    let config = QuicConfig.client(&"example.com")
+        .with_alpn(&["h3"]);
+
+    let client = Http3Client.connect(peer, config).await?;
+    let headers: List<HeaderField> = List.new();
+    let resp = client.request(Method.Get, &"/health", &headers, b"").await?;
+    let body = Text.from_utf8_lossy(resp.body.as_slice());
+    client.close().await?;
+    Result.Ok(body)
+}
+```
+
+若需要不帶 HTTP/3 訊框的原始多工 QUIC 串流，請使用 `core.net.quic.QuicConnection.connect(&peer, config)` 連線，並以 `conn.open_bidi_stream().await` 或 `conn.open_uni_stream().await` 開啟串流。
+
+## 參考章節 {#reference-sections}
+
+每個協定層皆有對應 `core.net.*` 模組樹狀結構的專屬多頁參考文件：
+
+| 層級 | 模組 | 參考章節 | 子頁面 |
+| --- | --- | --- | --- |
+| **TLS 1.3** | `core.net.tls13`（及 `core.net.tls` 串流包裝器） | [`core.net.tls13`](/zh-tw/docs/stdlib/net/tls/) | [交握](/zh-tw/docs/stdlib/net/tls/handshake)、[擴充功能](/zh-tw/docs/stdlib/net/tls/extensions)、[金鑰排程](/zh-tw/docs/stdlib/net/tls/keyschedule)、[記錄層](/zh-tw/docs/stdlib/net/tls/record-layer) |
+| **QUIC v1** | `core.net.quic` | [`core.net.quic`](/zh-tw/docs/stdlib/net/quic/) | [訊框](/zh-tw/docs/stdlib/net/quic/frames)、[封包](/zh-tw/docs/stdlib/net/quic/packets)、[密碼學](/zh-tw/docs/stdlib/net/quic/crypto)、[傳輸參數](/zh-tw/docs/stdlib/net/quic/transport-params)、[復原](/zh-tw/docs/stdlib/net/quic/recovery) |
+| **HTTP/3 與 QPACK** | `core.net.h3` 與 `core.net.http3` | [`core.net.h3` / `core.net.http3`](/zh-tw/docs/stdlib/net/http3/) | [訊框](/zh-tw/docs/stdlib/net/http3/frames)、[QPACK](/zh-tw/docs/stdlib/net/http3/qpack)、[優先權](/zh-tw/docs/stdlib/net/http3/priority)、[伺服器推送](/zh-tw/docs/stdlib/net/http3/server-push) |
+
+## 高階執行期與 Sans-I/O 協定引擎 {#high-level-runtime-vs-sans-i-o-protocol-engines}
+
+| 層級 | 高階非同步執行期 API | Sans-I/O 線路與狀態機引擎 |
+| --- | --- | --- |
+| **TLS 1.3** | `core.net.tls.{TlsStream, TlsConnector, TlsAcceptor, TlsConfig}` | `core.net.tls13.{record, keyschedule, handshake, session}` |
+| **QUIC v1** | `core.net.quic.{QuicConnection, QuicListener, QuicStream, QuicConfig}` | `core.net.quic.{packet, frame, crypto, recovery, stream_sm, connection_sm, api, transport}` |
+| **HTTP/3** | `core.net.http3.{Http3Client, Http3Server}` | `core.net.h3.{connection, frame, settings, priority, push, streaming, webtransport, qpack, client, server}` |
+
+撰寫網路應用程式時請選用高階執行期 API。嵌入至自訂事件迴圈、撰寫決定性模擬測試，或建構代理伺服器與協定分析器時，請直接使用 sans-I/O 協定引擎。
+
+## 實戰範例集 {#cookbook-examples}
+
+- [`quic-client`](/zh-tw/docs/cookbook/quic-client) — 開啟 QUIC v1 連線並交換雙向串流資料。
+- [`quic-server`](/zh-tw/docs/cookbook/quic-server) — 繫結 `QuicListener` 並接受多工串流。
+- [`h3-client`](/zh-tw/docs/cookbook/h3-client) — 透過 QUIC 發出 HTTP/3 請求。
+- [`h3-server`](/zh-tw/docs/cookbook/h3-server) — 使用 `Http3Server` 提供 HTTP/3 回應。
+
+## 狀態 {#status}
+
+| 層級／模組 | 狀態 | 一致性測試套件 |
+| --- | --- | --- |
+| `core.net.tls` | **partial** | [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
+| `core.net.tls13` | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| `core.net.quic` | **regression-only** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.h3` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.http3` | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
+| `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |
+
+## 另請參閱 {#see-also}
+
+- [`core.net`](/zh-tw/docs/stdlib/net) — 網路概觀、TCP、UDP、DNS、HTTP/1.1 與 TLS 串流包裝器。
+- [`core.net.http2`](/zh-tw/docs/stdlib/http2) — 基於 TCP+TLS 的 HTTP/2 訊框與 HPACK。
+- [`core.net.weft`](/zh-tw/docs/stdlib/net/weft/overview) — 整合 HTTP/1.1、HTTP/2 與 HTTP/3 的 HTTP 伺服器框架。

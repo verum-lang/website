@@ -1,93 +1,249 @@
 ---
 sidebar_position: 10
-title: id — benzersiz tanımlayıcılar
-description: "UUID, ULID, NanoID ve Snowflake. Dilin temel ilkelleri değillerdir — bir saati okurlar ve entropi çekerler."
+title: "id — benzersiz tanımlayıcılar"
+description: "UUID (v4 ve v7), ULID, NanoID ve 64 bitlik Snowflake tanımlayıcı üreteçleri, ayrıştırıcıları ve seçim kılavuzu."
 status: partial
 locale: "tr"
 canonicalId: "stdlib/id"
-canonicalSha256: "6ec048fdc6e4c68d"
+canonicalSha256: "88c73cdceff0e6f9"
 slug: "/tr/docs/stdlib/id"
 ---
 
-# `core.id` — benzersiz tanımlayıcılar {#core-id-unique-identifiers}
+# `core.id` — Benzersiz tanımlayıcılar {#core-id-unique-identifiers}
 
-Çakışmaması gereken tanımlayıcılar için üreteçler.
+`core.id`, **Halka 2 (data)** katmanında dört tanımlayıcı üreteci sunar:
+RFC 9562 UUID'leri (`uuid`), Crockford Base32 ULID'leri (`ulid`), URL güvenli
+NanoID'ler (`nanoid`) ve 64 bitlik Snowflake kimlikleri (`snowflake`).
 
-Standart kütüphanenin halka yasası bunun sonucunu ölçene dek `core/base/`
-içinde yer alıyorlardı: `base` halka 0'dır, yani dilin kendi söz dağarcığıdır
-ve bu modüller `core.time.system_time`'ı (halka 2) bağlar (`mount`).
-`core.base.snowflake`, bir Snowflake kimliğinin `Maybe` ve `Result` ile yan
-yana DİLİN bir ilkeli olduğunu iddia ediyordu. Değildir — o bir zaman
-damgası, bir makine kimliği ve bir sıra numarasıdır.
+`core.id` **hiçbir kök yeniden dışa aktarımına sahip değildir** — her zaman
+belirli alt modülden bağlayın (`core.id.uuid`, `core.id.ulid`,
+`core.id.nanoid` veya `core.id.snowflake`).
 
-| modül | yapı |
-|---|---|
-| `core.id.uuid` | RFC 9562 UUID'leri |
-| `core.id.ulid` | sözlüksel olarak sıralanabilir, zaman damgası ön ekli (Crockford base32) |
-| `core.id.nanoid` | kısa, URL güvenli, yalnızca entropi — 21 karakter, 126 bit |
-| `core.id.snowflake` | 64 bit: zaman damgası + makine + sıra |
+## Bir tanımlayıcı biçimi seçme {#choosing-an-identifier-format}
 
-## NanoID alfabeleri {#nanoid-alphabets}
+| Modül | Boyut | Kurallı metin | Zaman sıralı | Entropi kaynağı | Eşgüdüm | En iyi kullanım |
+| --- | --- | --- | --- | --- | --- | --- |
+| `core.id.uuid` (v4) | 128 bit | 36 karakter (`8-4-4-4-12` onaltılık) | Hayır | İşletim sistemi CSPRNG (122 bit) | Yok | Oluşturma zamanının gizli kalması gereken sistemler arası birlikte çalışabilirlik. |
+| `core.id.uuid` (v7) | 128 bit | 36 karakter (`8-4-4-4-12` onaltılık) | Evet (ms + 12 bit atomik sayaç) | İşletim sistemi CSPRNG (62 bit) | Yok | İlişkisel veritabanı birincil anahtarları (B-ağacı yerelliği) ve RFC 9562 birlikte çalışabilirliği. |
+| `core.id.ulid` | 128 bit | 26 karakter (Crockford Base32) | Evet (48 bit ms) | İşletim sistemi CSPRNG (80 bit) | Yok | Kompakt, URL güvenli, kopyala-yapıştır dostu zaman sıralı anahtarlar. |
+| `core.id.nanoid` | Yapılandırılabilir (varsayılan ~126 bit) | 21 karakter (varsayılan `A-Za-z0-9_-`) | Hayır | İşletim sistemi CSPRNG (ret örneklemeli) | Yok | Kısa URL takma adları (slug), genel kaynak belirteçleri, özel alfabeler. |
+| `core.id.snowflake` | 64 bit | İşaretsiz 64 bit tamsayı | Evet (41 bit ms + 12 bit sıra) | **Yok** (saat + işçi + sıra) | Düğüm başına benzersiz `worker_id` (`0..=1023`) | Parçalanmış (sharded) filolarda kompakt 8 baytlık tamsayı birincil anahtarları ve bölüm anahtarları. |
 
-`generate_with_alphabet(alphabet, n)` en fazla 256 sembol içeren bir UTF-8 bayt dilimi kabul eder. Örneklenen her sembol tek bir tam Unicode skaleridir. `é` alfabesi ve dört istenen uzunlukla sonuç `éééé` olur. Hatalı biçimlendirilmiş veya aşırı büyük bir alfabe, üreteç entropi istemeden önce paniğe yol açar. Boş bir alfabe veya pozitif olmayan bir istenen uzunluk boş metin döndürür.
+## `core.id.uuid` — RFC 9562 UUID'leri {#core-id-uuid-rfc-9562-uuids}
 
-## ULID metin biçimi {#ulid-text-format}
+`core.id.uuid`, 128 bitlik UUID'ler üretir, biçimlendirir, ayrıştırır ve
+sıralar. `Uuid` iki 64 bitlik yarıyı gizli olarak saklar ve `Clone`,
+`PartialEq` ile `Eq` türetir; ayrıca UUID'leri 16 big-endian ağ sırası
+baytı boyunca sözlüksel olarak sıralayan elle yazılmış bir `Ord`
+uygulamasına sahiptir.
 
-`Ulid.parse` ve `parse` aynı 26 Crockford Base32 basamağını okur. Her ikisi de küçük harfli girdiyi ve 1 için I ile L, 0 için O takma adlarını kabul eder. İlk basamak 0 ile 7 arasında bir değere çözümlenmelidir. Daha büyük bir değer `UlidError.Overflow` döndürür. Biçimlendirici, zaman damgasını ve ardından ağ sırasındaki on entropi baytının tamamını büyük harf basamaklarla yayar. [ULID belirtimi](https://github.com/ulid/spec#overflow-errors-when-parsing-base32-strings)
+- **Sürüm 4 (`Uuid.new_v4` / `v4`):** 122 bit işletim sistemi CSPRNG entropisi artı RFC 9562 sürüm (`0b0100`) ve varyant (`0b10`) bitleri.
+- **Sürüm 7 (`Uuid.new_v7` / `v7`):** 48 bitlik Unix milisaniye zaman damgası (`SystemTime.now()` kaynağından), 4 bitlik sürüm (`0b0111`), **12 bitlik süreç geneli atomik monotonik sayaç** (`rand_a`, RFC 9562 §6.2 Yöntem 1 uyarınca), 2 bitlik varyant (`0b10`) ve 62 CSPRNG rastgele biti (`rand_b`). Aynı milisaniye içinde basılan kimlikler basım sırasını korur; duvar saati geriye giderse saklanan milisaniye sabit kalır ve saat yetişene kadar sayacı ilerletir. Bir milisaniye içinde >4.096 v7 kimliğinde üreteç `rand_b` bitlerini tüketmek yerine saati yeniden okur ve bir sonraki milisaniyeyi bekler.
+
+### UUID API başvurusu {#uuid-api-reference}
+
+| Öğe | İmza | Açıklama |
+| --- | --- | --- |
+| `Uuid.new_v4` / `v4` | `fn new_v4() -> Uuid` | `core.sys.common.random_bytes` kullanarak rastgele bir v4 UUID üretir. |
+| `Uuid.new_v7` / `v7` | `fn new_v7() -> Uuid` | Zaman sıralı, milisaniye içi monotonik bir v7 UUID üretir. |
+| `Uuid.nil` / `nil` | `fn nil() -> Uuid` | Tamamı sıfır nil UUID (`00000000-0000-0000-0000-000000000000`) döndürür. |
+| `Uuid.from_bytes` | `fn from_bytes(buf: &[Byte; 16]) -> Uuid` | 16 big-endian bayttan oluşturur. |
+| `Uuid.parse` / `parse` | `fn parse(s: &Text) -> Result<Uuid, UuidError>` | Kurallı 36 karakterlik tireli onaltılık metni (büyük veya küçük harf) ayrıştırır. 8, 13, 18 ve 23 bayt kaydırmalarında `-` gerektirir. |
+| `Uuid.version` | `fn version(&self) -> Int` | 4 bitlik sürüm yarı baytını (`0..=15`; v4 için `4`, v7 için `7`) çıkarır. |
+| `Uuid.to_bytes` | `fn to_bytes(&self) -> [Byte; 16]` | 16 big-endian bayta serileştirir. |
+| `Uuid.to_text` | `fn to_text(&self) -> Text` | Tirelerle kurallı küçük harf `8-4-4-4-12` onaltılık olarak biçimlendirir. |
+| `UuidError` | `{ position: Int, message: Text }` (gizli alanlar) | `Display`, `Debug`, `PartialEq` ve `Eq` uygulayan ayrıştırma hatası. |
+
+### UUID örneği {#uuid-example}
 
 ```verum
-mount core.id.ulid.{Ulid, UlidError};
+mount core.id.uuid.{Uuid, v4, v7, parse};
 
 fn main() {
-    let value = Ulid.parse(&"014d2pf2db20s58xmrqbefw492").unwrap();
-    assert(value.timestamp_ms() == 0x0123456789ab);
-    assert(value.to_text().eq("014D2PF2DB20S58XMRQBEFW492"));
-    assert(Ulid.parse(&"80000000000000000000000000") is Result.Err(UlidError.Overflow));
+    let a = v7();
+    let b = v7();
+    assert_eq(a.version(), 7);
+    assert(a < b);
+
+    let token = v4();
+    let wire = token.to_text();
+    let decoded = parse(&wire).unwrap();
+    assert_eq(token, decoded);
+
+    // Lexicographic byte ordering: 0x7f... sorts before 0x80...
+    let lo = Uuid.parse(&"7fffffff-ffff-ffff-ffff-ffffffffffff").unwrap();
+    let hi = Uuid.parse(&"80000000-0000-0000-0000-000000000000").unwrap();
+    assert(lo < hi);
 }
 ```
 
-## UUID sıralaması {#uuid-ordering}
+## `core.id.ulid` — Crockford Base32 ULID'leri {#core-id-ulid-crockford-base32-ulids}
 
-`Uuid`, `Clone`, `Eq` ve `Ord` protokollerini gerçekleştirir. Karşılaştırma, 16 ağ sırası baytını sözlüksel olarak inceler. Örneğin, `7fffffff-ffff-ffff-ffff-ffffffffffff` değeri `80000000-0000-0000-0000-000000000000` değerinden önce sıralanır. Aynı sıra, UUID'ler bir MySQL GTID kümesindeki kaynakları tanımladığında da geçerlidir.
+Bir ULID, 48 bitlik bir Unix milisaniye zaman damgası ve ardından 80 bitlik
+işletim sistemi CSPRNG rastgeleliğini 128 bite paketler ve 26 büyük harfli
+Crockford Base32 karakteri (`I`, `L`, `O`, `U` hariç `0-9`, `A-Z`) olarak
+işler.
 
-## Snowflake kod çözme {#snowflake-decoding}
+`Ulid.parse` ve `parse`, büyük/küçük harfe duyarsız Crockford Base32
+girdisini kabul eder ve `I`/`L` takma adlarını `1`'e, `O` harfini `0`'a
+eşler. Baştaki basamak `0..=7` aralığına çözümlenmelidir; `8..=31`
+değerleri 128 biti aşar ve [ULID belirtimi](https://github.com/ulid/spec#overflow-errors-when-parsing-base32-strings)
+uyarınca `UlidError.Overflow` döndürür.
 
-`parse(id, epoch_ms)` 64 bitlik bir Snowflake tanımlayıcısını alanları özel (private) olan bir `SnowflakeParts` değerine çözer. Çağıranlar kodu çözülmüş bileşenleri `parts.timestamp_ms()`, `parts.worker_id()` ve `parts.sequence()` salt okunur genel erişimcileri aracılığıyla inceler; doğrudan alan okumaları veya değiştirmeleri görünürlük denetiminde (`E202`) başarısız olur. `SnowflakeParts`, `PartialEq`, `Eq` ve `Debug` protokollerini gerçekleştirir.
+### ULID API başvurusu {#ulid-api-reference}
+
+| Öğe | İmza | Açıklama |
+| --- | --- | --- |
+| `ULID_ALPHABET` | `const ULID_ALPHABET: [Byte; 32]` | Kurallı 32 baytlık Crockford Base32 alfabesi. |
+| `Ulid.new` / `Ulid.now` / `generate` | `fn new() -> Ulid` | `SystemTime.now()` ve 10 işletim sistemi CSPRNG baytından taze bir ULID üretir. |
+| `Ulid.parse` / `parse` | `fn parse(s: &Text) -> Result<Ulid, UlidError>` | 26 karakterlik bir Crockford Base32 dizgesinin kodunu çözer. |
+| `Ulid.from_parts` | `fn from_parts(timestamp_ms: UInt64, rand: &[Byte; 10]) -> Ulid` | Açık bir 48 bitlik zaman damgası ve 10 baytlık rastgele yükten oluşturur. `timestamp_ms > 0xFFFFFFFFFFFF_u64` ise panikler. |
+| `Ulid.from_parts_seeded` | `fn from_parts_seeded(timestamp_ms: UInt64, rand_seed: UInt64) -> Ulid` | `rand_seed` değerinin 8 little-endian baytını ilk 8 rastgele bayta yerleştiren belirlenimci test kurucusu (son 2 bayt sıfır). |
+| `from_parts` *(serbest işlev)* | `fn from_parts(timestamp_ms: Int, rand_seed: Int) -> Ulid` | `Ulid.from_parts_seeded` için serbest işlev takma adı (negatif girdileri `0_u64` değerine sabitler). |
+| `Ulid.timestamp_ms` | `fn timestamp_ms(&self) -> UInt64` | 48 bitlik Unix milisaniye zaman damgasını çıkarır. |
+| `Ulid.to_text` | `fn to_text(&self) -> Text` | 26 büyük harfli Crockford Base32 karakteri olarak biçimlendirir. |
+| `UlidError` | `InvalidLength(Int)` veya `InvalidCharacter(Byte)` veya `Overflow` | `Display`, `Debug`, `PartialEq` ve `Eq` uygulayan ayrıştırma hatası. |
+
+:::caution{title="Ulid.from_parts ve serbest işlev from_parts"}
+Statik yöntem `Ulid.from_parts(timestamp_ms: UInt64, rand: &[Byte; 10])` açık
+bir 10 baytlık rastgele dizi alırken, serbest işlev `core.id.ulid.from_parts(timestamp_ms: Int, rand_seed: Int)`
+`Ulid.from_parts_seeded` işlevine iletir. Ayrıca `Ulid` şu anda `PartialEq`,
+`Eq`, `Ord` veya `Clone` uygulamaz — ULID'leri `to_text()` veya
+`timestamp_ms()` üzerinden karşılaştırın.
+:::
+
+### ULID örneği {#ulid-example}
+
+```verum
+mount core.id.ulid.{Ulid, UlidError, from_parts};
+
+fn main() {
+    let parsed = Ulid.parse(&"014d2pf2db20s58xmrqbefw492").unwrap();
+    assert_eq(parsed.timestamp_ms(), 0x0123456789ab_u64);
+    assert_eq(parsed.to_text(), "014D2PF2DB20S58XMRQBEFW492");
+    assert(Ulid.parse(&"80000000000000000000000000") is Result.Err(UlidError.Overflow));
+
+    // Deterministic test fixture via the seeded free function:
+    let zero = from_parts(0, 0);
+    assert_eq(zero.to_text(), "00000000000000000000000000");
+}
+```
+
+## `core.id.nanoid` — Kompakt URL güvenli kimlikler {#core-id-nanoid-compact-url-safe-ids}
+
+`core.id.nanoid`, işletim sistemi CSPRNG baytları (`core.sys.common.random_bytes`)
+üzerinde tarafsız ikinin kuvveti bit maskesi ret örneklemesi kullanarak kısa
+rastgele dizgeler üretir. Varsayılan 21 karakterlik URL güvenli alfabe
+(`A-Z`, `a-z`, `0-9`, `_`, `-`) 126 bit entropi sağlar.
+
+### NanoID API başvurusu {#nanoid-api-reference}
+
+| Öğe | İmza | Açıklama |
+| --- | --- | --- |
+| `NANOID_DEFAULT_LENGTH` / `DEFAULT_LEN` | `const ...: Int = 21` | Varsayılan uzunluk (64 sembol üzerinden 21 karakter = 126 bit). |
+| `NANOID_ALPHABET` | `const NANOID_ALPHABET: [Byte; 64]` | Varsayılan URL güvenli alfabe (`A-Za-z0-9_-`). |
+| `NANOID_DEFAULT_ALPHABET` | `const NANOID_DEFAULT_ALPHABET: &[Byte; 64]` | `NANOID_ALPHABET` için referans takma adı. |
+| `generate` | `fn generate() -> Text` | 21 karakterlik URL güvenli kimlik üretir. |
+| `generate_len` / `generate_with_length` | `fn generate_len(n: Int) -> Text` | `n` karakterlik URL güvenli kimlik üretir. |
+| `generate_with_alphabet` | `fn generate_with_alphabet(alphabet: &[Byte], n: Int) -> Text` | En fazla 256 skalerlik (en fazla 1024 ham bayt) bir UTF-8 `alphabet` içinden tekdüze olarak `n` Unicode skaleri örnekler. |
+
+**Alfabe doğrulama kuralları:**
+
+- Boş bir `alphabet` veya `n <= 0` entropi istemeden boş `Text` döndürür.
+- Geçersiz UTF-8, `1024` üzerindeki ham bayt uzunlukları veya `256` adetten fazla
+  Unicode skaleri entropi istenmeden önce paniğe yol açar.
+- Örneklenen her konum bir tam Unicode skaleri üretir; örneğin
+  `generate_with_alphabet("é".as_bytes(), 4)` çağrısı `"éééé"` döndürür.
+
+### NanoID örneği {#nanoid-example}
+
+```verum
+mount core.id.nanoid.{generate, generate_len, generate_with_alphabet};
+
+fn main() {
+    let slug = generate();
+    assert_eq(slug.len(), 21);
+
+    let short = generate_len(10);
+    assert_eq(short.len(), 10);
+
+    let hex_id = generate_with_alphabet(b"0123456789abcdef", 16);
+    assert_eq(hex_id.len(), 16);
+}
+```
+
+## `core.id.snowflake` — 64 bitlik zaman sıralı kimlikler {#core-id-snowflake-64-bit-time-ordered-ids}
+
+Bir Snowflake kimliği, **hiç rastgele entropi kullanmadan** üç işaretsiz
+alanı pozitif bir 64 bitlik tamsayıya paketler:
+
+```text
+bit 63      : 0 (always non-negative when read as signed Int64)
+bits 62..22 : 41-bit millisecond offset since configured epoch_ms (~69.7 years)
+bits 21..12 : 10-bit worker_id (0..=1023)
+bits 11..0  : 12-bit per-millisecond sequence (0..=4095)
+```
+
+Sistem saati geriye giderse (`now_ms < last_ts_ms`), `next_id` monoton
+olmayan bir kimlik yaymak yerine `SnowflakeError.ClockRegressed(delta_ms)`
+döndürür. Sistem saati yapılandırılmış başlangıç zamanından önceyse
+(`now_ms < epoch_ms`), `next_id` `SnowflakeError.ClockBeforeEpoch(delta_ms)`
+döndürür. Bir milisaniye içindeki 4.096 sıra yuvasının tamamı tüketildiğinde
+`next_id`, bir sonraki milisaniye tikine kadar meşgul bekler.
+
+### Snowflake API başvurusu {#snowflake-api-reference}
+
+| Öğe | İmza / Değer | Açıklama |
+| --- | --- | --- |
+| `WORKER_BITS` / `SEQUENCE_BITS` | `10` / `12` (`Int`) | İşçi kimliği ve sıra alanları için bit genişlikleri. |
+| `MAX_WORKER` / `MAX_SEQUENCE` | `1023_u64` / `4095_u64` (`UInt64`) | İşçi kimliği ve ms başına sıra için kapsayıcı üst sınırlar. |
+| `WORKER_SHIFT` / `TIMESTAMP_SHIFT` | `12_u64` / `22_u64` (`UInt64`) | 64 bitlik kimlik içindeki bit kaydırma ofsetleri. |
+| `DEFAULT_EPOCH_MS` | `1_288_834_974_657_u64` | Varsayılan Twitter başlangıcı (`2010-11-04T01:42:54.657Z`). |
+| `Snowflake.new` / `with_epoch` | `fn new(epoch_ms: UInt64, worker_id: UInt64) -> Result<Snowflake, SnowflakeError>` | Özel bir başlangıçla üreteç oluşturur; `worker_id > 1023` durumunu reddeder. |
+| `Snowflake.using_default_epoch` / `using_default_epoch` | `fn using_default_epoch(worker_id: UInt64) -> Result<Snowflake, SnowflakeError>` | `DEFAULT_EPOCH_MS` kullanarak oluşturur. |
+| `Snowflake.next_id` | `fn next_id(&mut self) -> Result<UInt64, SnowflakeError>` | Bir sonraki kesinlikle artan 64 bitlik kimliği yayar. |
+| `Snowflake.worker_id` / `epoch_ms` | `fn ...(&self) -> UInt64` | Üretecin bağlı işçi kimliğini veya başlangıcını okur. |
+| `parse` | `fn parse(id: UInt64, epoch_ms: UInt64) -> SnowflakeParts` | 64 bitlik bir kimliği zaman damgası, işçi kimliği ve sıraya ayrıştırır. |
+| `SnowflakeParts` | `timestamp_ms()`, `worker_id()`, `sequence()` (`-> UInt64`) | Salt okunur kodu çözülmüş görünüm (gizli alanlar; `PartialEq`, `Eq`, `Debug` uygular). |
+| `SnowflakeError` | `WorkerIdOutOfRange(UInt64)` veya `ClockRegressed(UInt64)` veya `ClockBeforeEpoch(UInt64)` | `Display`, `Debug`, `PartialEq` ve `Eq` uygulayan hata türü. |
+
+### Snowflake örneği {#snowflake-example}
 
 ```verum
 mount core.id.snowflake.{Snowflake, parse, DEFAULT_EPOCH_MS};
 
 fn main() {
-    let mut generator = Snowflake.using_default_epoch(7_u64).unwrap();
-    let id = generator.next_id().unwrap();
+    let mut gen = Snowflake.using_default_epoch(7_u64).unwrap();
+    let id = gen.next_id().unwrap();
     let parts = parse(id, DEFAULT_EPOCH_MS);
-    let again = parse(id, DEFAULT_EPOCH_MS);
 
     assert(parts.timestamp_ms() >= DEFAULT_EPOCH_MS);
-    assert(parts.worker_id() == 7_u64);
-    assert(parts.sequence() == 0_u64);
-    assert(parts == again);
+    assert_eq(parts.worker_id(), 7_u64);
+    assert_eq(parts.sequence(), 0_u64);
 }
 ```
 
-## Bir tanımlayıcı bir sır değildir {#an-identifier-is-not-a-secret}
+## Güvenlik sınırı: bir tanımlayıcı bir gizli bilgi değildir {#security-boundary-an-identifier-is-not-a-secret}
 
-Dördü de [`core.random.secure`](/tr/docs/stdlib/random) üzerinden beslenir,
-dolayısıyla entropi sağlamdır. Bu, biçimin değil ÜRETECİN bir özelliğidir:
-`ulid` ve `snowflake` tasarım gereği bir zaman damgası gömer ve elinde tutan
-herkese oluşturulma zamanını açık eder. Bir gözlemcinin ilişkilendiremeyeceği
-bir değere ihtiyacınız varsa `nanoid` hiçbir yapı taşımaz — ya da baytları
-kendiniz çekin.
-
-Bunların hiçbiri bir özet (hash) değildir. İçerik adresleme için
-[`core.hash.crypto`](/tr/docs/stdlib/hash) modülüne; anahtarlı bir etiket için
-[`core.mac`](/tr/docs/stdlib/mac) modülüne bakın.
+:::warning{title="Entropi kaynakları ve bilgi sızıntısı"}
+- `uuid`, `ulid` ve `nanoid` rastgele baytlarını doğrudan `core.sys.common.random_bytes` üzerinden işletim sistemi CSPRNG'sinden çeker ve sıfır entropili tanımlayıcılar yaymak yerine çekirdek entropisi kullanılamıyorsa **panikler**.
+- `snowflake` **sıfır rastgele entropi** çeker — çıktısı tamamen duvar saati zamanı, işçi kimliği ve sıra numarası tarafından belirlenir.
+- `uuid` v7, `ulid` ve `snowflake` tasarım gereği oluşturma zaman damgalarını gömer; birini elinde tutan herkes ne zaman düzenlendiğini okuyabilir (ve `snowflake` için işçi topolojisi ile basım hızını çıkarabilir).
+- Hiçbir `core.id` biçimini kriptografik anahtar, MAC veya parola sıfırlama gizli bilgisi olarak kullanmayın. Gizli malzeme için [`core.random.secure`](/tr/docs/stdlib/random), içerik adresleme için [`core.hash`](/tr/docs/stdlib/hash) ve kimliği doğrulanmış etiketler için [`core.mac`](/tr/docs/stdlib/mac) kullanın.
+:::
 
 ## Modül başına durum {#per-module-status}
 
-| dosya | durum | ayrıntı |
-|---|---|---|
-| `uuid.vr` | **kısmi** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) — `Uuid.parse` ve `Uuid.from_bytes` kararlıdır. |
-| `ulid.vr` | **kısmi** | `Ulid.new()`, `Ulid.now()` ve `generate()` sistem saatini ve işletim sistemi entropisinin on baytını okur. Entropi hatası üretimi durdurur. Yorumlayıcı üretimi, biçimlendirmeyi, ayrıştırmayı ve parçalardan açık oluşturmayı destekler. `Ulid.from_parts` içindeki sabit dizili argümanın yerel derlemesi, argüman depolaması için destek gerektirir. [ULID uyumluluk testleri](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) |
-| `nanoid.vr` | **kısmi** | [NanoID testleri](https://github.com/verum-lang/verum/tree/main/core-tests/base/nanoid) varsayılan URL güvenli alfabeyi ve uzunluğu kapsar. Özel üreteç UTF-8 alfabesini denetler ve çıktı konumu başına bir karakter örnekler. |
-| `snowflake.vr` | **kısmi** | [core-tests/base/snowflake](https://github.com/verum-lang/verum/tree/main/core-tests/base/snowflake) — birim, özellik, tümleştirme ve gerileme paketleri hem yorumlayıcı hem de yerel AOT altında geçer. Kapsanan davranışlar arasında `Snowflake.new` doğrulaması, yerleşim sabitleri, `SnowflakeError` varyantları ve eşitlikleri, ayrıştır-sonra-oluştur özdeşliği ile `SnowflakeParts` salt okunur erişimcileri ve eşitliği yer alır. |
+| Dosya | Durum | Notlar |
+| --- | --- | --- |
+| `uuid.vr` | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) — `Uuid.parse`, `Uuid.from_bytes`, sıralama ve v4/v7 üretimi yorumlayıcı altında kapsanır. |
+| `ulid.vr` | **partial** | [core-tests/base/ulid](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) — yorumlayıcı üretimi, biçimlendirmeyi, ayrıştırmayı ve parçalardan oluşturmayı destekler; `Ulid.from_parts` içindeki sabit dizi argümanının yerel AOT derlemesinde açık alçaltma çalışması vardır. |
+| `nanoid.vr` | **partial** | [core-tests/base/nanoid](https://github.com/verum-lang/verum/tree/main/core-tests/base/nanoid) — varsayılan URL güvenli alfabeyi, özel uzunluğu ve UTF-8 alfabe doğrulamasını kapsar. |
+| `snowflake.vr` | **partial** | [core-tests/base/snowflake](https://github.com/verum-lang/verum/tree/main/core-tests/base/snowflake) — birim, özellik, tümleştirme ve gerileme paketleri `Snowflake.new` doğrulamasını, yerleşim sabitlerini, `SnowflakeError`, parse/build kimliğini ve `SnowflakeParts` erişimcilerini kapsar. |
+
+## Ayrıca bkz. {#see-also}
+
+- [`core.random`](/tr/docs/stdlib/random) — işletim sistemi CSPRNG baytları (`secure`) ve yeniden üretilebilir PRNG'ler (`deterministic`).
+- [`core.hash`](/tr/docs/stdlib/hash) — içerik adresleme için kriptografik ve hızlı özetleme.
+- [`core.mac`](/tr/docs/stdlib/mac) — anahtarlı ileti kimlik doğrulama kodları.
+- [`core.time`](/tr/docs/stdlib/time) — duvar saati `SystemTime` ve monotonik `Instant`.

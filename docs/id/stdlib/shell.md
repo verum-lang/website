@@ -1,72 +1,110 @@
 ---
 sidebar_position: 26
 title: "core.shell — skrip shell bertipe"
-description: "Kerangka kerja skrip shell Verum — literal bertag sh#\"...\", Pipeline / Transducer bertipe, DSL GitCmd / DockerCmd, FD yang dikelola CBGR, konteks shell bertipe izin."
+description: "Kerangka kerja skrip shell bertipe milik Verum — literal ShellCommand sh#\"...\", Executor dengan percobaan ulang/batas waktu/batal, komposisi Pipeline dan Transducer, DSL GitCmd/DockerCmd/KubectlCmd, FD dan kunci yang dikelola CBGR, bawaan murni, utilitas teks, prompt, progres, sinyal, dan pembantu skrip."
 status: regression-only
-slug: "/id/docs/stdlib/shell"
+status_detail: "Uji kesesuaian interpreter mencakup ShellResult/ShellError dan pengamanan ShellFlavour. Bawaan, eksekutor, pekerjaan, pengaliran, utilitas teks, dan DSL memiliki suite yang belum terverifikasi, dan pengiriman injeksi dependensi ShellContext ke exec belum tersambung."
+slug: /id/docs/stdlib/shell
 locale: "id"
 canonicalId: "stdlib/shell"
-canonicalSha256: "fe06e76bc5e63d33"
+canonicalSha256: "dbce575950f883dd"
 ---
 
 # `core.shell` — skrip shell bertipe {#core-shell-typed-shell-scripting}
 
-`core.shell` adalah kerangka kerja skrip shell milik Verum. Modul ini merupakan
-padanan praktis dari `bash` / `zsh` / `fish` ditambah disiplin bertipe
-yang dibawa Verum ke tugas sistem: setiap perintah adalah
-`ShellResult` bertipe, setiap deskriptor berkas adalah sumber daya yang dikelola CBGR,
-setiap izin adalah kapabilitas bertipe, dan setiap
-perintah eksternal menerima `MockLayer` untuk pengujian.
+**Lapisan:** Ring 5 (`domain`) · **Mount:** `mount core.shell.*;`
 
-Kerangka kerja ini menyasar skrip setingkat shell (pekerjaan pengganti `bash`)
-tanpa mengorbankan jaminan verifikasi yang
-membedakan Verum sebagai bahasa sistem. Skrip `core.shell` sepanjang 20 baris
-mendapatkan tipe penyempurnaan, disiplin kapabilitas, dan
-opsi verifikasi formal di samping ergonomi shell yang lazim.
+`core.shell` adalah kerangka kerja skrip shell milik Verum. Modul ini
+memadukan ergonomi shell (literal bertag `sh#"..."`, pipeline, glob, pemantau
+berkas, prompt, sinyal, serta bawaan berkas/teks dalam-proses) dengan jaminan
+bahasa sistem: interpolasi perintah yang diamankan (*auto-escaped*) secara
+otomatis, nilai `ShellResult` / `ShellError` bertipe, sumber daya OS yang
+dikelola CBGR bersifat afin (`ShellFd`, `TempFile`, `FileLock`), kebijakan
+kapabilitas (`PermissionSet`), dan DSL perintah bertipe untuk `git`,
+`docker`, serta `kubectl`.
 
-## 1. Permukaan impor tunggal {#1-single-import-surface}
+Pilih `core.shell` untuk skrip otomasi, build, deployment, dan DevOps yang
+mengorkestrasi proses dan berkas. Pilih [`core.cli`](./cli.md) saat merancang
+antarmuka argumen bendera/subperintah yang kompleks, dan
+[`core.script`](./script.md) saat menyematkan interpreter skrip runtime di
+dalam aplikasi host Verum.
+
+## Mulai cepat {#quick-start}
 
 ```verum
 mount core.shell.*;
+
+async fn main() -> Result<(), ShellError> {
+    let branch = git(GitCmd.Status { short: true, porcelain: true }).await?.ok()?;
+    if !branch.is_empty() {
+        print(f"Working tree changes:\n{branch.stdout()}");
+    }
+
+    let files = glob_files(&"src/**/*.vr")?;
+    let count = f"{files.len()}";
+    let summary = sh#"echo Found ${count} Verum sources".run_check().await?.ok()?;
+    print(f"{summary.text()}\n");
+    Result.Ok(())
+}
 ```
 
-Setelah satu baris `mount` ini, pemanggil memiliki akses ke:
+## Tata letak modul {#module-layout}
 
-- `sh#"..."` — pengiriman (dispatch) shell literal bertag (tingkat parser)
-- `sh()` / `sh_check()` / `run()` — eksekutor tingkat fungsi
-- `Executor` — pelaksana perintah dengan dukungan batas waktu / coba ulang / pembatalan
-- `background()` / `parallel()` / `fanout()` / `fail_fast()` — konkurensi
-- `stream_lines()` / `stream_lines_bounded()` / `LineStream` — aliran (streaming)
-- `Pipeline<A,B>` — pembangun bertipe untuk pipeline yang fasih (fluent)
-- `Transducer<A,B>` — operator aliran yang dapat dikomposisikan
-- `GitCmd` / `DockerCmd` — DSL perintah bertipe
-- `cp` / `mv` / `rm` / `mkdir_p` / `cat` / `write` / `which` — bawaan
-- `ShellFd` / `TempFile` / `FileLock` / `SharedFd` — sumber daya yang dikelola CBGR
-- `ShellContext` / `PermissionSet` / `MockLayer` — primitif DI (injeksi dependensi)
-- `Escaper` / `ShellEscape` / `ShellRaw` — protokol pelolosan (escape)
-- `ShellResult` / `ShellError` — tipe kembalian / galat
+`mount core.shell.*;` mengekspor ulang permukaan API utama dari semua
+submodul:
 
-## 2. Tiga fungsi eksekutor {#2-the-three-executor-functions}
+| Submodul | Ekspor utama |
+| --- | --- |
+| `core.shell.command` | `ShellCommand` (tipe nilai dari literal `sh#"..."`) |
+| `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel` |
+| `core.shell.executor` | `Executor`, `ShellRetryPolicy` |
+| `core.shell.result` | `ShellResult`, `ShellError`, `ExitStatus`, `ShellLinesIter` |
+| `core.shell.escape` | `ShellFlavour`, `ShellEscape`, `ShellRaw`, `Escaper`, `default_flavour`, `shell_join`, `shell_join_for`, `validate_sh` |
+| `core.shell.context` | `ShellContext`, `MockLayer`, `MockResponse`, `cd`, `set_env`, `cwd` |
+| `core.shell.permissions` | `PermissionSet`, `PermissionKind`, `parse_frontmatter` |
+| `core.shell.pipeline` | `Pipeline<A, B>`, `PipelineStage`, `pipeline` |
+| `core.shell.transducer` | `mapping`, `filtering`, `taking`, `dropping`, `taking_while`, `dropping_while`, `dedup_consecutive`, `flat_mapping`, `tap`, `compose`, `compose3`, `identity`, `list_appender`, `counter`, `drain`, `transduce_list`, `transduce_into`, `transduce_stateful` (ditambah `Reducer`, `ReduceResult`, `Transducer`, `StatefulTransducer` dari `core.base.iterator`) |
+| `core.shell.jobs` | `JobHandle`, `JobWait`, `background`, `background_with_grace`, `wait_all`, `parallel`, `parallel_bounded`, `fail_fast`, `fanout` |
+| `core.shell.stream` | `OverflowPolicy`, `StreamConfig`, `LineStream`, `stream_lines`, `stream_lines_bounded` |
+| `core.shell.resources` | `ShellFd`, `TempFile`, `FileLock`, `LockKind`, `SharedFd` |
+| `core.shell.builtins` | `cp`, `mv`, `rm`, `rm_rf`, `mkdir`, `mkdir_p`, `cat`, `cat_bytes`, `write`, `write_str`, `append`, `path_exists`, `is_file`, `is_dir`, `which`, `command_exists`, `temp_dir`, `temp_file` |
+| `core.shell.glob` | `glob`, `glob_with_hidden`, `glob_in`, `glob_files`, `glob_dirs` |
+| `core.shell.watch` | `WatchEvent`, `WatchFilter`, `WatchHandle`, `watch`, `watch_with`, `watch_native` |
+| `core.shell.interactive` | `input`, `input_opt`, `input_default`, `input_required`, `input_validated`, `password`, `confirm`, `confirm_default_yes`, `select`, `multi_select` |
+| `core.shell.progress` | `Progress`, `ProgressStyle`, `Spinner`, `SpinnerStop` |
+| `core.shell.signal` | `SignalGuard`, `trap`, `on_interrupt`, `on_terminate`, `cleanup_on_exit`, `with_trap`, `with_interrupt_trap`, `with_signal_ignored` |
+| `core.shell.text_utils` | `grep`, `grep_i`, `grep_v`, `grep_re`, `grep_capture`, `sed_replace`, `sed_replace_re`, `sed_each_line`, `awk_field`, `awk_field_sep`, `sort`, `uniq`, `sort_unique`, `Counts`, `wc`, `column_format`, `t_grep`, `t_sed` |
+| `core.shell.verify` | `NonEmpty<T>`, `BoundedText`, `EnvName`, `EnvValue`, `SemVerRef`, `PortNumber`, `HostName`, `DeployConfig`, `S3Bucket` |
+| `core.shell.script` | `args`, `arg`, `args_count`, `exit`, `exit_success`, `exit_failure`, `die`, `bootstrap`, `bootstrap_from_file`, `script_main` |
+| `core.shell.dsl.git` | `GitCmd`, `GitUrl`, `GitRefspec`, `GitBranch`, `ForceMode`, `GitLogFormat`, `git` |
+| `core.shell.dsl.docker` | `DockerCmd`, `DockerImage`, `DockerTag`, `PortMapping`, `VolumeMount`, `docker` |
+| `core.shell.dsl.kubectl` | `KubectlCmd<R>`, `KubeResource`, `Pod`, `Deployment`, `K8sService`, `ConfigMap`, `Secret`, `Namespace`, `KubeName`, `KubeNamespace`, `KubeOutput`, `kubectl` |
 
-| Fungsi | Mengembalikan | Perilaku |
+## Eksekusi perintah (`core.shell.exec`, `core.shell.command`, `core.shell.executor`) {#command-execution-core-shell-exec-core-shell-command-core-shell-executor}
+
+### Fungsi eksekutor inti {#core-executor-functions}
+
+| Fungsi | Tipe kembalian | Perilaku |
 | --- | --- | --- |
-| `sh(&command).await` | `ShellResult` | Menjalankan teks shell dan menangkap stdout, stderr, serta status keluar. Galat pengiriman menghasilkan hasil dengan kode keluar 255. |
-| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | Menjalankan teks shell dan mengembalikan galat pengiriman kepada pemanggil. Proses anak yang selesai mempertahankan status keluarnya. |
-| `run(&program, args).await` | `Result<ShellResult, ShellError>` | Meneruskan `List<Text>` berisi argumen langsung ke program dan menangkap keluarannya. |
+| `sh(&command).await` | `ShellResult` | Menjalankan teks perintah melalui `<shell> -c`; menangkap stdout, stderr, dan status keluar. Galat pengiriman menghasilkan hasil sintetis dengan kode keluar `255`. |
+| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | Menjalankan teks perintah melalui `<shell> -c`; memunculkan galat pengiriman sebagai `Result.Err`. Proses anak yang selesai mempertahankan status keluarnya (panggil `.ok()?` untuk menolak keluar tak-nol). |
+| `run(&program, args).await` | `Result<ShellResult, ShellError>` | Eksekusi langsung yang meneruskan `args: List<Text>` tanpa interpretasi shell. |
+| `sh_with_cancel(&command, &token, grace).await` | `Result<ShellResult, ShellError>` | Eksekusi shell yang dapat dibatalkan; mengirim `SIGTERM` dan setelah `grace` (`0` memakai bawaan 5 dtk) mengirim `SIGKILL`. |
+| `run_with_cancel(&program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | Eksekusi langsung yang dapat dibatalkan dengan jendela tenggang penghentian yang identik. |
 
-Gunakan `result.code()`, `result.stdout()`, dan `result.stderr()` untuk memeriksa proses yang telah selesai. Memanggil `result.ok()` mengubah status keluar yang tidak berhasil menjadi `ShellError.NonZeroExit` berisi perintah, status, dan stderr.
+### `ShellResult` dan `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
 
-### Mencoba ulang perintah {#retrying-a-command}
+`ShellResult` mempertahankan byte stdout dan stderr mentah (dekode UTF-8
+bersifat opsional): `.stdout()`, `.text()` (terpangkas), `.lines()`,
+`.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`,
+`.command_text()`, `.ok()` (mengonversi keluar tak-nol ke
+`ShellError.NonZeroExit`), serta `IntoIterator` atas baris stdout.
 
-`Executor.new().sh(&command).await` dan `Executor.new().run(&program, args).await` mengembalikan status proses anak yang telah selesai, termasuk status keluar bukan nol. Konfigurasikan `with_retry(policy)` untuk memperlakukan keluaran tersebut sebagai `ShellError.NonZeroExit`. Predikat menerima galat tersebut selama masih tersedia percobaan lain. Pengiriman pertama turut dihitung terhadap batas percobaan. Percobaan berikutnya yang berhasil mengembalikan keluarannya sendiri. Percobaan ulang yang ditolak atau kehabisan batas mengembalikan galat terakhir.
+Setiap varian `ShellError` mengekspos bidang publik `command: Text` (juga
+dapat dibaca melalui `.command(&self) -> &Text`) dan mengimplementasikan
+`Display`, `Debug`, `Clone`, dan `Send`:
 
-`with_timeout(duration)` menerapkan satu tenggat waktu untuk seluruh percobaan dan backoff. `with_cancel(token)` juga menerima pembatalan dari pemanggil. Keduanya dapat menginterupsi jeda coba ulang. Ketika perintah yang sedang berjalan dibatalkan, eksekutor menghentikan proses anak dan mengembalikan `ShellError.Cancelled`.
-
-Pemanggil di modul lain dapat membangun varian `ShellError` atau mengikat
-field bernamanya di dalam `match`. Setiap varian mengidentifikasi perintah terkait
-dalam field publik `command: Text`.
-
-| Varian | Field publik lainnya |
+| Varian `ShellError` | Bidang publik tambahan |
 | --- | --- |
 | `NonZeroExit` | `status: ExitStatus`, `stderr: Text` |
 | `SpawnFailed` | `reason: Text` |
@@ -75,23 +113,7 @@ dalam field publik `command: Text`.
 | `ParseError` | `format: Text`, `cause: Text` |
 | `Cancelled` | `reason: Text` |
 
-### Globbing sistem berkas {#filesystem-globbing}
-
-`core.shell.glob.glob_in(base, pattern, include_hidden)` mengembalikan nilai
-`PathBuf` terurut untuk kecocokan di bawah direktori dasar eksplisit. `glob`,
-`glob_files`, dan `glob_dirs` menggunakan direktori kerja proses dan
-mengecualikan nama yang diawali titik. `glob_with_hidden` memungkinkan pemanggil
-menyertakannya. `glob_files` memilih berkas reguler dan `glob_dirs` memilih
-direktori. Suatu tautan dapat cocok dengan jenis targetnya. Penelusuran memasuki direktori
-nyata dan melewati penurunan melalui tautan, termasuk tautan ke leluhur.
-Pola yang tidak valid mengembalikan `ShellError.SpawnFailed`.
-
-`*` tetap berada di dalam satu komponen jalur. Akhiran `**` dapat mengonsumsi seluruh
-jalur yang tersisa, termasuk pemisah. Dalam `**/file`, prefiks cocok dengan nol
-atau lebih komponen direktori lengkap. Pola tersebut cocok dengan `file` dan
-`src/file` serta mengecualikan `profile`. Wildcard `?` cocok dengan satu byte.
-
-## 3. Pengiriman shell literal bertag {#3-tagged-literal-shell-dispatch}
+### `ShellCommand` dan literal bertag `sh#"..."` (`core.shell.command`) {#shellcommand-and-sh-tagged-literals-core-shell-command}
 
 ```verum
 let passwd = sh#"awk -F: '{print $1}' /etc/passwd".run_check().await?;
@@ -100,13 +122,60 @@ let count_str = f"{users.len()}";
 let summary = sh#"echo ${count_str} users".run_check().await?;
 ```
 
-`sh#"..."` membangun nilai `ShellCommand` tanpa langsung menjalankannya;
-panggil `.run().await` atau `.run_check().await?` untuk mengeksekusi. Setiap interpolasi `${expr}`
-diloloskan secara otomatis melalui `Escaper` / `ShellEscape` sehingga
-nilai yang disisipkan tetap menjadi satu token shell yang aman. Gunakan `$unsafe{expr}` hanya di dalam
-blok `unsafe` ketika menyambungkan sintaks shell tepercaya secara sengaja.
+`sh#"..."` membangun `ShellCommand` bersemantik-nilai tanpa langsung
+mengeksekusinya. Setiap interpolasi `${expr}` diamankan (*escaped*) secara
+otomatis melalui `ShellEscape` sehingga data terinterpolasi menjadi satu token
+shell yang aman; penyambungan mentah tanpa kutip mensyaratkan `$unsafe{expr}`
+di dalam blok `unsafe`.
 
-## 4. Pipeline bertipe + transducer {#4-typed-pipelines-transducers}
+| Metode pada `ShellCommand` | Tanda tangan | Perilaku |
+| --- | --- | --- |
+| `new` | `fn(text: Text) -> ShellCommand` | Membungkus teks perintah yang sudah diamankan |
+| `as_text` | `fn(&self) -> &Text` | Meminjam teks perintah tertangkap untuk diagnostik |
+| `run` | `async fn(&self) -> ShellResult` | Mengeksekusi melalui `sh` |
+| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | Mengeksekusi melalui `sh_check` |
+| `run_with_cancel` | `async fn(&self, token: &CancellationToken, grace: Duration) -> Result<ShellResult, ShellError>` | Mengeksekusi melalui `sh_with_cancel` |
+| `run_with_timeout` | `async fn(&self, after: Duration) -> Result<ShellResult, ShellError>` | Membatalkan setelah `after` dengan tenggang 5 dtk |
+| `stream_lines` | `async fn*(&self) -> Result<Text, ShellError>` | Generator asinkron yang menghasilkan baris stdout |
+| `stream_lines_bounded` | `async fn(&self, config: StreamConfig) -> Result<LineStream, ShellError>` | `LineStream` yang sadar tekanan balik (*backpressure*) |
+| `pipe_to` | `fn(self, other: ShellCommand) -> ShellCommand` | Menggabungkan sebagai `self \| other` dalam satu pemanggilan shell |
+| `merge_stderr` | `fn(self) -> ShellCommand` | Menambahkan `2>&1` |
+| `redirect_stdout` | `fn(self, path: Text) -> ShellCommand` | Menambahkan `> path` (pemanggil harus mengamankan `path`) |
+
+### `Executor` dan percobaan ulang (`core.shell.executor`) {#executor-and-retries-core-shell-executor}
+
+`Executor` adalah pembangun tak-berubah (`new`, `with_timeout`, `with_retry`,
+`with_cancel`, `with_grace`, `sh`, `run`, `run_idempotent`). Tanpa kebijakan
+percobaan ulang, `Executor.sh` dan `Executor.run` mengembalikan status proses
+anak yang selesai termasuk keluar tak-nol. Dengan `with_retry(policy)`, keluar
+tak-nol dikonversi menjadi `ShellError.NonZeroExit` dan diteruskan ke
+`policy.retry_on` selama percobaan masih tersisa (`max_attempts` mencakup
+percobaan awal).
+
+Konstruktor `ShellRetryPolicy`: `simple(max)` (jitter penuh eksponensial
+1 dtk–30 dtk, mencoba ulang semuanya kecuali `PermissionDenied`),
+`on_exit_codes(max, codes)` (jitter 500 mdtk–15 dtk), dan
+`custom(max, backoff, retry_on)`.
+
+`with_timeout(duration)` menegakkan satu tenggat waktu total di seluruh
+percobaan dan jeda mundur; `with_cancel(token)` mengomposisikan pembatalan
+eksternal dengan tenggat waktu tersebut. Keduanya menginterupsi tidur percobaan
+ulang dan menghentikan proses anak aktif dengan `ShellError.Cancelled`.
+
+## Pengamanan karakter shell (`core.shell.escape`) {#shell-escaping-core-shell-escape}
+
+`core.shell.escape` mencegah injeksi shell di empat dialek shell:
+
+| Tipe / Fungsi | Permukaan | Peran |
+| --- | --- | --- |
+| `ShellFlavour` | `Posix`, `Fish`, `Cmd`, `PowerShell`; `default_flavour()` (`Posix` di Linux/macOS, `Cmd` di Windows) | Memilih aturan pengutipan shell target |
+| `ShellEscape` | Protokol dengan `fn shell_quote(&self, flavour: ShellFlavour) -> Text`. Implementasi bawaan: `Text`, `Int`, `Bool`, `&T`, `List<T>` (digabung spasi), `Maybe<T>` (`""` pada `None`), `ShellRaw`. | Batasan wajib untuk `${expr}` di `sh#"..."` |
+| `ShellRaw` | `ShellRaw.new(s: Text)` (`@unsafe_required`) | Opsi keluar verbatim tanpa kutip yang mendasari `$unsafe{...}` |
+| `Escaper` | `quote_for(&s, flavour)`, `posix(&s)`, `posix_safe_unquoted(&s)`, `single_quote(&s)`, `fish(&s)`, `powershell(&s)`, `cmd_exe(&s)` | Pengutipan murni satu lintasan per dialek |
+| `shell_join` / `shell_join_for` | `fn<T: ShellEscape>(&[T]) -> Text` / `(items, flavour)` | Menggabungkan token terkutip dengan spasi |
+| `validate_sh` | `fn(s: &Text) -> Bool` | Memeriksa keseimbangan kutip tunggal/ganda dan garis miring terbalik di akhir |
+
+## Pipeline dan transduser bertipe (`core.shell.pipeline`, `core.shell.transducer`) {#typed-pipelines-and-transducers-core-shell-pipeline-core-shell-transducer}
 
 ```verum
 let pipe = pipeline()
@@ -118,18 +187,21 @@ let pipe = pipeline()
 let result = pipe.run().await?;
 ```
 
-`pipeline()` mengembalikan `Pipeline<Text, Text>` yang tahapan perintahnya digabungkan dengan
-pipa shell (`|`) dan tahapan barisnya (`with_filter`, `with_map`,
-`with_take`, `with_drop`, `with_transducer`) berjalan sesuai urutan deklarasi atas
-stdout yang tertangkap. Sebuah `core.base.iterator.Transducer<A, B>` mengubah reducer
-atas `B` menjadi reducer atas `A`. Setiap pemanggilan memilih tipe akumulatornya sendiri.
+`pipeline()` mengembalikan `Pipeline<Text, Text>` yang tahapan `Command`-nya
+digabung dengan pipa shell dan tahapan barisnya (`with_map`, `with_filter`,
+`with_take`, `with_drop`, `with_transducer`) berjalan sesuai urutan
+terdeklarasi atas stdout yang ditangkap.
 
-`core.shell.transducer.transduce_into(xs, transform, initial, sink)` mengonsumsi
-daftar sesuai urutan masukan. Transformasi identitas meneruskan setiap item ke
-sink. Mengembalikan `ReduceResult.Reduced(acc)` berhenti sebelum item berikutnya.
-Daftar kosong mengembalikan akumulator awal tanpa memanggil sink.
+`core.shell.transducer` menyediakan pabrik berorientasi shell di atas
+`core.base.iterator.{Reducer, ReduceResult, Transducer, StatefulTransducer}`:
 
-Teruskan `counter` sebagai sink untuk menghitung item mulai dari bilangan bulat awal.
+| Kategori | Ekspor |
+| --- | --- |
+| Operator tak-berkeadaan | `mapping(f)`, `filtering(pred)`, `flat_mapping(f)`, `tap(f)`, `identity()` |
+| Operator berkeadaan | `taking(n)`, `dropping(n)`, `taking_while(pred)`, `dropping_while(pred)`, `dedup_consecutive()` |
+| Komposisi | `compose(t1, t2)`, `compose3(t1, t2, t3)` |
+| Sink | `list_appender()`, `counter(acc, item)`, `drain(acc, item)` |
+| Penggerak | `transduce_list(xs, t)`, `transduce_into(xs, t, initial, sink)`, `transduce_stateful(xs, operation, &mut state, initial, sink)` |
 
 ```verum
 let inputs: List<Int> = [4, 8, 3];
@@ -137,196 +209,371 @@ let step: Reducer<Int, Int> = counter;
 let count = transduce_into(inputs, identity<Int>(), 70, step);  // 73
 ```
 
-`drain((), item)` melepaskan item dan mengembalikan `ReduceResult.Continue(())`.
-Reducer sinkron memerlukan pembersihan sinkron untuk tipe masukannya.
+`transduce_into` mengonsumsi `xs` secara berurutan dan langsung berhenti
+ketika suatu tahapan atau sink mengembalikan `ReduceResult.Reduced(acc)`.
+Untuk lipatan berkeadaan, pasangkan `StatefulTransducer.new(initial_state,
+operation)` dengan `let (mut state, operation) = stage.into_parts();` lalu
+teruskan `operation` dan `&mut state` ke `transduce_stateful`.
 
-Untuk lipatan (fold) berstatus, teruskan operasi dan status pemanggil secara terpisah ke
-`transduce_stateful(inputs, operation, &mut state, initial, sink)`.
-Operasi tersebut menerima sink dan status mutabel satu kali, sebelum item
-pertama. Reducer yang dikembalikan memproses item secara berurutan dan berhenti pada `Reduced`.
-`StatefulTransducer.new(initial_state, operation)` memasangkan keduanya untuk penyimpanan.
-Gunakan `let (mut state, operation) = stage.into_parts();` untuk memulihkan keduanya berdasarkan
-nilai dan memeriksa status setelah lipatan. Jika akumulator menyimpan
-referensi, referennya harus tetap hidup selama hasilnya digunakan.
+## DSL perintah bertipe (`git`, `docker`, `kubectl`) {#typed-command-dsls-git-docker-kubectl}
 
-## 5. DSL perintah bertipe — `GitCmd`, `DockerCmd` {#5-typed-command-dsls-gitcmd-dockercmd}
+Ketiga DSL memodelkan perintah sebagai tipe jumlah aljabar dengan atom
+penyempurnaan tervalidasi (`parse(Text) -> Result<T, ShellError>`), perender
+pengutip `.render() -> Text` / `.render_for(ShellFlavour) -> Text`, dan
+eksekutor asinkron kelas satu (`git`, `docker`, `kubectl`) yang merender dan
+mengirim melalui `sh_check`.
 
-`GitCmd` dan `DockerCmd` adalah TIPE JUMLAH (sum type) dengan varian rekaman, bukan pembangun
-fasih (fluent builder): Anda menyebut subperintah dan mengisi field-nya. Keduanya juga tidak
-langsung mengeksekusi — `render()` menghasilkan teks perintah yang dikutip, dan `sh` menjalankannya.
-Tidak ada `.run()` pada kedua tipe tersebut, dan tidak ada konstruktor `GitCmd.log()` /
-`DockerCmd.build(..)`.
+### `core.shell.dsl.git` {#core-shell-dsl-git}
+
+- **Atom tervalidasi & enum:** `GitUrl.parse`, `GitRefspec.parse`, `GitBranch.parse`, `ForceMode` (`Force`, `ForceWithLease`), `GitLogFormat` (`Oneline`, `Short`, `Medium`, `Full`, `Custom(Text)`).
+- **Varian `GitCmd`:** `Clone`, `Commit`, `Log`, `Push`, `Pull`, `Checkout`, `Status`, `Add`, `Diff`.
+- **Eksekutor:** `public async fn git(cmd: GitCmd) -> Result<ShellResult, ShellError>`.
 
 ```verum
-mount core.shell.{GitCmd, GitLogFormat, DockerCmd, DockerImage, sh};
+mount core.shell.{GitCmd, GitLogFormat, git};
 
-let cmd = GitCmd.Log {
-    format:    GitLogFormat.Oneline,   // Oneline | Short | Medium | Full | Custom(Text)
-    max_count: Maybe.None,
+let log = git(GitCmd.Log {
+    format:    GitLogFormat.Oneline,
+    max_count: Maybe.Some(20),
     author:    Maybe.Some("alice"),
     since:     Maybe.Some("1 week ago"),
     until:     Maybe.None,
     path:      Maybe.None,
-};
-let log = sh(&cmd.render()).await.ok()?;
+}).await?.ok()?;
+```
 
-let build = DockerCmd.Build {
+### `core.shell.dsl.docker` {#core-shell-dsl-docker}
+
+- **Atom tervalidasi & pembantu:** `DockerImage.parse`, `DockerTag.parse`, `PortMapping.tcp(host, container)` / `udp(...)`, `VolumeMount.rw(host, container)` / `ro(...)`.
+- **Varian `DockerCmd`:** `Build`, `Run`, `Push`, `Pull`, `Stop`, `Logs`.
+- **Eksekutor:** `public async fn docker(cmd: DockerCmd) -> Result<ShellResult, ShellError>`.
+
+```verum
+mount core.shell.{DockerCmd, DockerImage, docker};
+mount core.io.path.PathBuf;
+
+let img = docker(DockerCmd.Build {
     context:    PathBuf.from("."),
     tag:        DockerImage.parse("myapp:latest")?,
     file:       Maybe.Some(PathBuf.from("./Dockerfile")),
     target:     Maybe.None,
     no_cache:   false,
-    build_args: [("VERSION", "1.2.3")],   // sebuah FIELD, bukan langkah `.build_arg`
-};
-let img = sh(&build.render()).await.ok()?;
+    build_args: [("VERSION", "1.2.3")],
+}).await?.ok()?;
 ```
 
-Nilai utama DSL ini terletak pada PERENDERAN (rendering): setiap field melewati aturan
-pengutipan host (`render_for(flav)` memilih `ShellFlavour` yang berbeda),
-sehingga nama cabang atau tag yang mengandung spasi atau tanda kutip
-tidak dapat keluar dari argumennya.
-Setiap field varian dipetakan ke flag atau operan bertipe, sehingga nama yang salah ketik
-muncul sebagai galat waktu kompilasi.
+### `core.shell.dsl.kubectl` {#core-shell-dsl-kubectl}
 
-## 6. Sumber daya yang dikelola CBGR {#6-cbgr-managed-resources}
+`KubectlCmd<R: KubeResource>` memparameterisasi perintah berdasarkan tipe
+penanda yang mengimplementasikan `KubeResource`:
 
-`ShellFd`, `TempFile`, `FileLock`, dan `SharedFd` memiliki handle OS-nya dan
-melepaskannya secara otomatis saat di-drop (`close`, `unlink`, pembukaan kunci advisory)
-tanpa seremoni `defer`.
+| Tipe penanda | `resource_name()` | `supports_logs()` | `supports_exec()` |
+| --- | --- | --- | --- |
+| `Pod` | `"pods"` | `true` | `true` |
+| `Deployment` | `"deployments"` | `true` | `false` |
+| `K8sService` | `"services"` | `false` | `false` |
+| `ConfigMap` | `"configmaps"` | `false` | `false` |
+| `Secret` | `"secrets"` | `false` | `false` |
+| `Namespace` | `"namespaces"` | `false` | `false` |
+
+- **Atom tervalidasi & enum:** `KubeName.parse` (label DNS-1123, ≤ 63 karakter), `KubeNamespace.parse`, `KubeOutput` (`Wide`, `Json`, `Yaml`, `Name`, `Custom(Text)`).
+- **Varian `KubectlCmd<R>`:** `Apply`, `Get`, `Describe`, `Delete`, `Logs`, `Exec`, `RolloutStatus`, `PortForward`. Memanggil `render` pada `Logs` atau `Exec` untuk penanda sumber daya yang `supports_logs()` / `supports_exec()`-nya `false` akan mengalami panik.
+- **Eksekutor:** `public async fn kubectl<R: KubeResource>(cmd: KubectlCmd<R>) -> Result<ShellResult, ShellError>`.
+
+```verum
+mount core.shell.{KubectlCmd, KubeNamespace, KubeOutput, Pod, kubectl};
+
+let pods = kubectl<Pod>(KubectlCmd.Get {
+    name:           Maybe.None,
+    namespace:      Maybe.Some(KubeNamespace.parse("prod")?),
+    output:         KubeOutput.Wide,
+    all_namespaces: false,
+}).await?.ok()?;
+```
+
+## Bawaan murni dan utilitas sistem berkas (`builtins`, `glob`, `watch`) {#pure-built-ins-and-filesystem-utilities-builtins-glob-watch}
+
+### Operasi berkas dan PATH bawaan (`core.shell.builtins`) {#built-in-file-and-path-operations-core-shell-builtins}
+
+Implementasi pure-Verum di atas `core.io.fs` dan `core.base.env` menghindari
+pembuatan subproses dan memunculkan galat `Result<..., ShellError>` yang
+seragam:
+
+| Kelompok | Fungsi |
+| --- | --- |
+| Salin / pindah / hapus | `cp(from, to) -> Result<Int, ShellError>`, `mv(from, to)` (mundur ke salin+hapus lintas volume), `rm(path)`, `rm_rf(path)` (berhasil jika path sudah tidak ada) |
+| Direktori | `mkdir(path)`, `mkdir_p(path)` |
+| Baca / tulis | `cat(path) -> Result<Text, ShellError>`, `cat_bytes(path) -> Result<List<Byte>, ShellError>`, `write(path, &[Byte])`, `write_str(path, &Text)`, `append(path, &[Byte])` |
+| Kueri & PATH | `path_exists(path)`, `is_file(path)`, `is_dir(path)`, `which(&program) -> Maybe<PathBuf>` (memeriksa `.exe`/`.cmd`/`.bat` di Windows), `command_exists(&program)` |
+| Pembantu sementara | `temp_dir() -> PathBuf`, `temp_file() -> Result<TempFile, ShellError>` |
+
+### Pencocokan glob sistem berkas (`core.shell.glob`) {#filesystem-globbing-core-shell-glob}
+
+`glob_in(base, pattern, include_hidden)` mengembalikan nilai `PathBuf`
+terurut leksikografis di bawah direktori dasar eksplisit. `glob`,
+`glob_files`, `glob_dirs`, dan `glob_with_hidden` beroperasi dari direktori
+kerja proses. `*` tetap berada dalam satu komponen path, `**` melintasi
+pemisah, `?` mencocokkan satu byte non-pemisah, dan `[abc]`/`[!abc]`
+mencocokkan kelas karakter. Penjelajahan memasuki direktori nyata dan
+melewati penurunan melalui tautan simbolik; pola yang tidak valid
+mengembalikan `ShellError.SpawnFailed`.
+
+### Pemantauan path (`core.shell.watch`) {#watching-paths-core-shell-watch}
+
+`watch(pattern)` melakukan polling direktori saat ini setiap 200 mdtk;
+`watch_with(pattern, interval, filter)` mengonfigurasi interval dan
+`WatchFilter` (`default()` melewati kecocokan awal dengan debounce 100 mdtk;
+`with_initial`, `with_debounce`, `with_pattern`). `WatchEvent` memiliki empat
+varian: `Created { path }`, `Modified { path, prev_mtime, new_mtime }`,
+`Deleted { path }`, `Renamed { path }` (semuanya mengekspos `.path()`).
+
+Mulai pemantau di dalam `AsyncRuntime` aktif, baca peristiwa melalui
+`handle.receiver.recv_fut().await` atau `handle.for_each(f).await`, dan
+hentikan melalui `handle.job.kill().await`. Di macOS, `watch_native(pattern)`
+menggunakan `kqueue` (berlangganan ke path yang awalnya cocok; `Modified`
+membawa stempel waktu `Maybe.None`). Di Linux, kompilasi inotify native saat
+ini gagal; di Windows, `watch_native` mundur ke polling.
+
+## Utilitas teks murni (`core.shell.text_utils`) {#pure-text-utilities-core-shell-textutils}
+
+Alternatif murni dalam-proses alih-alih memunculkan `grep`, `sed`, `awk`,
+`sort`, `uniq`, dan `wc`:
+
+| Fungsi / Tipe | Tanda tangan | Perilaku |
+| --- | --- | --- |
+| `grep` / `grep_i` / `grep_v` | `(&Text, &List<Text>) -> List<Text>` | Filter baris substring persis, tak-peka huruf besar-kecil, atau terbalik |
+| `grep_re` / `grep_capture` | `(&Regex, &List<Text>) -> List<Text>` | Filter baris regex / ekstraksi kecocokan pertama per baris cocok |
+| `sed_replace` / `sed_replace_re` | `(&Text, pattern/rx, &Text) -> Text` | Penggantian literal atau regex (mendukung referensi-balik `$1`, `$2`) |
+| `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | Penggantian literal per baris |
+| `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | Ekstraksi bidang berindeks-0 menurut spasi putih atau pemisah eksplisit (`""` jika hilang) |
+| `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | Pengurutan leksikografis dan deduplikasi berurutan |
+| `wc` / `Counts` | `(&Text) -> Counts { lines, words, bytes }` | Hitungan baris, kata, dan byte |
+| `column_format` | `(&List<List<Text>>) -> Text` | Pemformat tabular dengan bantalan spasi berlebar otomatis |
+| `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | Pembungkus transduser yang kompatibel dengan pipeline |
+
+## Sumber daya yang dikelola CBGR (`core.shell.resources`) {#cbgr-managed-resources-core-shell-resources}
+
+`ShellFd`, `TempFile`, dan `FileLock` adalah tipe `affine` yang melepaskan
+pegangan OS secara otomatis saat di-drop; `SharedFd` menyediakan pemakaian
+bersama berhitung-referensi lintas tugas asinkron.
+
+| Tipe | API utama | Perilaku drop |
+| --- | --- | --- |
+| `ShellFd` | `from_file(File)`, `unsafe from_raw(Int)`, `as_raw()`, `close()`, `is_closed()` | Menutup deskriptor `File` yang mendasari |
+| `TempFile` | `new()`, `new_in(&PathBuf)`, `path()`, `file()`, `persist() -> PathBuf` | Menutup pegangan dan memutus tautan berkas kecuali dipersistenkan |
+| `FileLock` | `lock_exclusive(&Path)`, `lock_shared(&Path)`, `try_lock_exclusive(&Path) -> Result<Maybe<FileLock>, ShellError>`, `release()`; `LockKind` (`Shared`, `Exclusive`) | Melepaskan kunci seluruh-berkas konsultatif dan menutup berkas |
+| `SharedFd` | `new(ShellFd)`, `clone()`, `as_raw()`, `is_unique()` | Menutup deskriptor ketika klon terakhir di-drop |
 
 ```verum
 {
     let lock: FileLock = FileLock.lock_exclusive(&Path.from_str("/var/lock/myapp"))?;
-    // kunci eksklusif ditahan selama masa hidup `lock`
     do_critical_work();
-}  // kunci dilepaskan di sini, secara otomatis
+}  // kunci konsultatif dilepaskan secara otomatis di sini
 ```
 
-## 7. Izin shell {#7-shell-permissions}
+## Konteks, izin, dan `MockLayer` (`context`, `permissions`) {#context-permissions-and-mocklayer-context-permissions}
 
-`PermissionSet` menyimpan aturan terpisah untuk menjalankan program, membaca dan menulis jalur, menghubungi host, serta mengakses variabel lingkungan. Bangun kebijakan dengan `PermissionSet.deny_all()` lalu aktifkan setiap kapabilitas yang diperlukan. Setiap metode `with_*` menggantikan daftar izin (allowlist) kapabilitas tersebut. Daftar kosong menolak semua permintaan untuk kapabilitas itu.
+### `ShellContext` dan pembantu bebas (`core.shell.context`) {#shellcontext-and-free-helpers-core-shell-context}
+
+`ShellContext` membungkus direktori kerja, penimpaan lingkungan aditif,
+dialek shell, biner shell, `PermissionSet`, `MockLayer` opsional, `verbose`,
+dan `dry_run`:
+
+- **Konstruktor:** `ShellContext.default()`, `ShellContext.for_tests()` (tiruan kosong ketat + `PermissionSet.deny_all()`), `ShellContext.at(path)`, `ShellContext.mock(responses)`, `ShellContext.lenient_mock(responses)`.
+- **Pembangun berantai:** `with_cwd`, `with_env`, `with_flavour`, `with_shell`, `with_permissions`, `with_verbose`, `with_dry_run`.
+- **Pembantu resolusi:** `effective_cwd() -> Maybe<Text>`, `configure_command(&mut Command)`, `resolve_shell() -> Text`, `shell_command_flag() -> Text`.
+- **Pembantu bebas:** `cwd() -> Maybe<Text>`, `cd(path: &Text) -> ShellContext`, `set_env(key: &Text, value: &Text) -> ShellContext`.
+
+:::note{title="Penyambungan eksekusi ShellContext saat ini"}
+`core.shell.exec` saat ini meresolusi konteksnya dengan memanggil `ShellContext.default()` secara internal, dan `cd` / `set_env` / `cwd` juga dibangun dari `ShellContext.default()`. Cakupan `provide ShellContext = ctx;` kustom belum mencegat `sh()`, `sh_check()`, atau `run()`.
+:::
+
+### Izin shell (`core.shell.permissions`) {#shell-permissions-core-shell-permissions}
+
+`PermissionSet` membawa daftar-izinkan (*allowlist*) opsional yang independen
+(`run`, `fs_read`, `fs_write`, `net`, `env`) bersama tipe jumlah
+`PermissionKind` (`Run`, `FsRead`, `FsWrite`, `Net`, `Env`). Mulailah dari
+`PermissionSet.deny_all()` lalu aktifkan kapabilitas melalui `with_run`,
+`with_fs_read`, `with_fs_write`, `with_net`, dan `with_env`, atau gunakan
+`PermissionSet.unrestricted()`.
 
 ```verum
 mount core.shell.context.PermissionSet;
 
 fn main() {
     let policy = PermissionSet.deny_all().with_env(["REGION"]).with_run(["build"]);
-    assert(policy.check_env("REGION").is_ok());
-    assert(policy.check_env("MODE").is_err());
-    assert(policy.check_run("/tools/build").is_ok());
+    assert(policy.check_env(&"REGION").is_ok());
+    assert(policy.check_env(&"MODE").is_err());
+    assert(policy.check_run(&"/tools/build").is_ok());
 }
 ```
 
-Teruskan kebijakan tersebut ke `ShellContext.with_permissions`. Pelaksana perintah memeriksa program sebelum menjalankannya dan mengembalikan `ShellError.PermissionDenied` jika pemeriksaan gagal. Aturan program menerima perintah persis atau nama dasarnya (basename). Aturan lingkungan mencocokkan nama variabel secara lengkap.
+- `check_run` mencocokkan path program persis atau basename-nya.
+- `check_fs_read` / `check_fs_write` membandingkan path absolut ternormalisasi leksikal terhadap direktori literal (mencakup turunannya) atau pola glob.
+- `check_net(host, port)` mencocokkan host persis, domain wildcard (`*.example.invalid:443`), dan CIDR IPv4/IPv6 (`[::1]:22`); port `0` meminta pemeriksaan khusus host.
+- `check_env` mencocokkan nama variabel secara utuh.
+- `parse_frontmatter(source)` mengurai direktif `// !@permission(...)` di atas garis dasar `deny_all()` (atau mengembalikan `unrestricted()` bila tidak ada direktif).
 
-Gunakan `with_fs_read` dan `with_fs_write` untuk aturan jalur. Kedua pemeriksaan membandingkan jalur absolut setelah normalisasi leksikal. Direktori literal mencakup turunannya. Pola glob seperti `/project/out/*.log` memilih jalur yang cocok. Tautan simbolis diselesaikan oleh sistem berkas ketika pemanggil menggunakan jalur tersebut.
+### `MockLayer` — skrip shell yang dapat diuji {#8-mocklayer-testable-shell-scripts}
 
-Gunakan `with_net` untuk host persis, domain wildcard, serta jaringan IPv4 atau IPv6. Tambahkan port untuk membatasi aturan, misalnya `*.example.invalid:443` atau `[::1]:22`. Pemanggil yang meneruskan port nol meminta pemeriksaan host saja.
-
-`core.shell.permissions.parse_frontmatter` membaca direktif `// !@permission(...)`, dimulai dengan kebijakan tolak-semua dan mengumpulkan izin yang tercantum. Skrip tanpa direktif menerima `PermissionSet.unrestricted()`. Untuk izin skrip yang ditegakkan CLI di Tingkat 0 dan Tingkat 1 AOT, gunakan frontmatter TOML `permissions = [...]` pada `// /// script` dan `verum run --allow` / `--deny-all` (lihat [Mode skrip](../getting-started/script-mode.md#frontmatter)).
-
-## 8. MockLayer — skrip shell yang dapat diuji {#8-mocklayer-testable-shell-scripts}
-
-Lapisan tiruan (mock layer) dibangun dari daftar `MockResponse` dan diberikan ke
-`ShellContext` melalui konstruktor statis — tidak ada pembangun berantai
-`.mock(pattern, output)`:
+Bangun konteks tiruan dari daftar nilai `MockResponse` menggunakan
+`MockResponse.success(pattern, stdout)` dan
+`MockResponse.failure(pattern, stderr, code)`:
 
 ```verum
 mount core.shell.context.{ShellContext, MockResponse};
 
 let ctx = ShellContext.mock([
-    MockResponse.success("git status".into(),
-                         "On branch main\nnothing to commit\n".into()),
-    MockResponse.success("docker ps".into(), "".into()),
+    MockResponse.success("git status", "On branch main\nnothing to commit\n"),
+    MockResponse.success("docker ps", ""),
 ]);
 ```
 
-`MockResponse.success(pattern, stdout)` dan
-`MockResponse.failure(pattern, stderr, code)` adalah dua konstruktor yang tersedia.
-Pola dicocokkan secara persis terlebih dahulu, lalu berdasarkan sub-string; `"*"` berfungsi sebagai
-penangkap semua (catch-all). `ShellContext.lenient_mock([..])` melakukan hal yang sama dengan
-`strict_no_match` dimatikan, sehingga perintah yang tidak cocok diteruskan ke shell
-nyata alih-alih memunculkan galat.
+`MockLayer.new(responses)` bersifat ketat (`strict_no_match = true`, memunculkan
+`ShellError.SpawnFailed` pada perintah yang tidak cocok);
+`MockLayer.lenient(responses)` / `ShellContext.lenient_mock(...)` meneruskan
+saat meleset. Pencocokan memeriksa perintah persis terlebih dahulu, lalu
+keterkandungan substring, lalu wildcard `"*"`; `recorded_calls()`
+mengembalikan log perintah yang dikirim.
 
-:::caution{title="Belum terhubung ke sistem konteks"}
-`provide ShellContext = ctx;` belum menjangkau `sh()` / `sh_check()`.
-Keduanya menyelesaikan konteksnya dengan memanggil `ShellContext.default()`
-SECARA INTERNAL (`core/shell/exec.vr`), sehingga konteks tiruan yang diberikan
-dibangun lalu diabaikan — perintah tetap berjalan secara nyata.
-
-`vcs/specs/L2-standard/shell/mock_context_integration.vr` menyatakan hal yang
-sama dalam komentarnya dan merupakan spesifikasi `typecheck-pass` tepat karena
-alasan tersebut: ia mengunci permukaan konstruksi yang SUDAH tersedia, dan
-tidak mengklaim pengiriman (dispatch) yang belum tersedia.
-
-Hingga koneksi tersebut selesai, gunakan lapisan tiruan melalui `ShellContext`
-yang Anda teruskan secara eksplisit, dan baca hasilnya dari `ShellResult` —
-`.stdout()`, `.text()`, `.lines()`, `.code()`, `.success()`.
+:::caution{title="Belum tersambung ke sistem konteks"}
+Karena `core.shell.exec` saat ini meresolusi `ShellContext.default()` secara internal, `provide ShellContext = ctx;` belum mencegat `sh()` atau `sh_check()`. Hingga penyambungan pengiriman konteks mendarat, bangun dan panggil `MockLayer.dispatch(&cmd)` secara eksplisit dalam pengujian, serta periksa hasilnya melalui pengakses `ShellResult`.
 :::
 
-## 9. Pekerjaan latar belakang {#9-background-jobs}
+## Pekerjaan latar belakang dan pengaliran (`jobs`, `stream`) {#background-jobs-and-streaming-jobs-stream}
 
-Panggil `background(command)` atau `background_with_grace(command, grace)` di dalam tugas asinkron yang sedang berjalan. Pekerjaan tersebut mengambil kepemilikan teks perintah dan langsung mengembalikan `JobHandle`. Gunakan `command()` untuk memeriksa perintah yang dikirimkan dan `is_finished()` untuk memeriksa statusnya.
+### Pekerjaan latar belakang (`core.shell.jobs`) {#background-jobs-core-shell-jobs}
+
+Panggil `background(command)` atau `background_with_grace(command, grace)` di
+dalam tugas asinkron aktif untuk memperoleh `JobHandle` (`command()`,
+`is_finished()`, `wait() -> JobWait`, `kill() -> JobWait`). Baik `wait()`
+maupun `kill()` mengonsumsi pegangan; menunggu `JobWait` mengembalikan
+`Result<ShellResult, ShellError>`.
+
+| Orkestrator | Tanda tangan | Semantik |
+| --- | --- | --- |
+| `wait_all` | `async fn(List<JobHandle>) -> List<Result<ShellResult, ShellError>>` | Menunggu semua pegangan sesuai urutan masukan |
+| `parallel` | `async fn(List<Text>) -> List<Result<ShellResult, ShellError>>` | Menjalankan semua perintah secara konkuren; galat tidak membatalkan saudara |
+| `parallel_bounded` | `async fn(List<Text>, max_in_flight: Int) -> List<Result<ShellResult, ShellError>>` | Membatasi perintah konkuren ketika `max_in_flight > 0` |
+| `fail_fast` | `async fn(List<Text>) -> Result<List<ShellResult>, ShellError>` | Membatalkan rekan pada galat pertama atau keluar tak-nol; menunggu pembersihan sebelum mengembalikan galat pertama |
+| `fanout` | `async fn(List<Text>, NurseryErrorBehavior) -> Result<List<Result<ShellResult, ShellError>>, ShellError>` | Eksekusi nurseri terstruktur; keluar tak-nol dipetakan ke `NonZeroExit` per item |
+
+### Pengaliran baris terbatas (`core.shell.stream`) {#bounded-line-streaming-core-shell-stream}
+
+`stream_lines_bounded(&command, config).await` mengembalikan `LineStream`
+(`receiver: Receiver<Result<Text, ShellError>>`, `job: JobHandle`, metode
+`collect()` dan `for_each(f)`). `StreamConfig.default()` mengatur
+`buffer = 256`, `on_overflow = OverflowPolicy.Block`, `read_chunk = 8192`,
+`max_memory = 16 MiB`; prasetel `StreamConfig.lossy(cap)` (`DropOldest`) dan
+`StreamConfig.sampled(cap, interval)` (`Sample(interval)`) ditambah
+`OverflowPolicy.DropNewest` dan
+`OverflowPolicy.Coalesce(fn(Text, Text) -> Text)` mengendalikan tekanan balik.
+`stream_lines(&command)` membungkus ini sebagai generator asinkron dengan
+`max_memory = 0`.
+
+## Prompt interaktif, progres, dan sinyal (`interactive`, `progress`, `signal`) {#interactive-prompts-progress-and-signals-interactive-progress-signal}
+
+### Prompt interaktif (`core.shell.interactive`) {#interactive-prompts-core-shell-interactive}
+
+| Fungsi | Tanda tangan | Perilaku |
+| --- | --- | --- |
+| `input` / `input_opt` | `(&Text) -> Text` / `(&Text) -> Maybe<Text>` | Menampilkan prompt dan membaca satu baris (`input_opt` mengembalikan `Maybe.None` pada EOF) |
+| `input_default` | `(&Text, &Text) -> Text` | Mengembalikan `default` pada masukan kosong |
+| `input_required` | `(&Text) -> Text` | Meminta ulang hingga tidak kosong |
+| `input_validated<T>` | `(&Text, fn(Text) -> Result<T, Text>) -> T` | Meminta ulang sambil mencetak `× <msg>` hingga validator mengembalikan `Result.Ok` |
+| `password` | `(&Text) -> Text` | Membaca baris kata sandi (shim penonaktifan gema platform saat ini berupa no-op, sehingga masukan tetap bergema hingga intrinsik gema terminal tersambung) |
+| `confirm` / `confirm_default_yes` | `(&Text) -> Bool` | `[y/N]` (bawaan `false`) atau `[Y/n]` (bawaan `true`) |
+| `select<T: Clone>` / `multi_select` | `(&Text, &[(Text, T)]) -> T` / `(&Text, &[Text]) -> List<Int>` | Pemilihan menu bernomor (tampilan berbasis-1; `multi_select` mengembalikan indeks berbasis-0) |
+
+### Bilah progres dan spinner (`core.shell.progress`) {#progress-bars-and-spinners-core-shell-progress}
+
+- `Progress` (`@must_consume`, mengimplementasikan `Drop`): `Progress.new(label, total)`, `.with_style(ProgressStyle)` (`Bar`, `Bar2`, `Counter`, `Percent`), `.advance()`, `.set(current)`, `.done(message)`. Merender waktu berlalu dan ETA melalui *carriage return*.
+- `Spinner` (`@must_consume`, mengimplementasikan `Drop`): `Spinner.start(label)` memunculkan animasi asinkron pada runtime saat ini menggunakan `SpinnerFrames.dots()`; `.stop(message) -> SpinnerStop` mengembalikan `Future` yang membatalkan tugas, membersihkan baris, dan mencetak pesan akhir.
+
+### Penangkap sinyal (`core.shell.signal`) {#signal-traps-core-shell-signal}
+
+| Item | Tanda tangan | Perilaku |
+| --- | --- | --- |
+| `trap` | `fn(sig: Signal, handler: fn()) -> Result<(), SignalError>` | Memasang penangan sinyal proses bebas-lingkungan |
+| `on_interrupt` / `on_terminate` | `fn(handler: fn()) -> Result<(), SignalError>` | Memasang penangan untuk `Signal.Int` / `Signal.Term` |
+| `cleanup_on_exit` | `fn(handler: fn()) -> Result<(), SignalError>` | Mendaftarkan `handler` pada `Int`, `Term`, dan `Hup` |
+| `with_trap<T>` / `with_interrupt_trap<T>` | `fn([sig,] handler: fn(), body: fn() -> T) -> T` | Pemasangan bercakupan dengan pemulihan RAII melalui `SignalGuard` |
+| `with_signal_ignored<T>` | `fn(sig: Signal, body: fn() -> T) -> T` | Mengabaikan `sig` selama `body`, lalu mengatur ulang disposisi |
+| `SignalGuard` | `affine`, `@must_consume`; `install(sig, handler) -> Result<SignalGuard, SignalError>`, `release(self)` | Memulihkan disposisi OS sebelumnya saat `release()` atau `Drop` |
+
+## Konfigurasi skrip bertipe penyempurnaan (`core.shell.verify`) {#refinement-typed-script-configuration-core-shell-verify}
+
+`core.shell.verify` menyediakan atom konfigurasi terurai yang menolak
+masukan tak valid dengan `ShellError.SpawnFailed`:
+
+| Tipe | Kontrak validasi | Pengakses |
+| --- | --- | --- |
+| `NonEmpty<T>` | `new(head)` / `from_list(xs)` — mensyaratkan setidaknya satu elemen | `len()`, `first()`, `into_list()` |
+| `BoundedText` | `parse(value, min, max)` — memeriksa `min <= len <= max`; mengimplementasikan `ShellEscape` | `as_text()` |
+| `EnvName` | `parse(s)` — cocok dengan `^[A-Za-z_][A-Za-z0-9_]*$` | `as_text()` |
+| `EnvValue` | `parse(s)` — menolak byte NUL (`\0`) yang disematkan | `as_text()` |
+| `SemVerRef` | `parse(s)` — string versi semantik | `as_text()` |
+| `PortNumber` | `parse(n)` — bilangan bulat dalam `1..=65535` | `as_int()` |
+| `HostName` | `parse(s)` — nama host RFC-1123, ≤ 253 karakter | `as_text()` |
+| `S3Bucket` | `parse(s)` — 3–63 karakter huruf kecil/digit/titik/tanda hubung, tanpa `..` | `as_text()` |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout_sec)` — menggabungkan `KubeName`, `SemVerRef`, `KubeNamespace`, path `.yaml`/`.yml`, dan `PortNumber` | Bidang rekaman |
+
+## Pembantu skrip (`core.shell.script`) {#script}
+
+Utilitas terpadu untuk skrip shell mandiri `#!/usr/bin/env verum`:
+
+| Fungsi | Tanda tangan | Perilaku |
+| --- | --- | --- |
+| `args` | `fn() -> List<Text>` | Mengembalikan argumen CLI dari pengguna (tidak termasuk `argv[0]`) |
+| `arg` | `fn(n: Int) -> Maybe<Text>` | Mengembalikan argumen pengguna ke-`n` (berindeks-0) |
+| `args_count` | `fn() -> Int` | Jumlah argumen pengguna |
+| `exit` / `exit_success` / `exit_failure` | `fn(code: Int) -> !` / `fn() -> !` | Segera keluar dengan `code`, `0`, atau `1` |
+| `die` | `fn(msg: &Text, code: Int) -> !` | Mencetak `msg` ke stderr dan keluar dengan `code` |
+| `bootstrap` | `fn(source: &Text) -> Result<ShellContext, ShellError>` | Mengurai frontmatter `// !@permission(...)` menjadi `ShellContext` |
+| `bootstrap_from_file` | `fn(path: &Path) -> Result<ShellContext, ShellError>` | Membaca `path` dan memanggil `bootstrap` |
+| `script_main` | `async fn(body_outcome: Result<(), ShellError>) -> !` | Keluar `0` pada `Result.Ok(())`, atau mencetak `error: ...` ke stderr dan keluar `1` pada `Result.Err` |
 
 ```verum
-mount core.shell.jobs.{JobWait, background_with_grace};
-mount core.time.duration.Duration;
+mount core.shell.script.{arg, die, script_main};
+mount core.shell.{sh_check, ShellError};
 
-fn start_background(command: Text, grace: Duration, cancel: Bool) -> JobWait {
-    let job = background_with_grace(command, grace);
-    if cancel { job.kill() } else { job.wait() }
+async fn run_task() -> Result<(), ShellError> {
+    let target = match arg(0) {
+        Maybe.Some(t) => t,
+        Maybe.None => die(&"usage: deploy.vr <environment>", 2),
+    };
+    let out = sh#"echo Deploying to ${target}".run_check().await?.ok()?;
+    print(f"{out.stdout()}");
+    Result.Ok(())
+}
+
+async fn main() {
+    script_main(run_task().await).await;
 }
 ```
 
-Baik `wait()` maupun `kill()` mengonsumsi handle tersebut dan mengembalikan future `JobWait`. Await future itu untuk menerima `Result<ShellResult, ShellError>`. Keluar normal mempertahankan kode keluar proses, termasuk kode bukan nol, bersama stdout dan stderr. Pembatalan berlaku saat diminta. Proses yang sedang berjalan memiliki masa tenggang (grace period) yang ditentukan untuk berhenti sebelum runtime memaksa penghentian dan menuainya (reap).
+## Status {#status}
 
-`parallel(commands).await` mengembalikan hasil setiap perintah sesuai urutan masukan. `parallel_bounded(commands, limit).await` menjaga hingga `limit` perintah berjalan bersamaan ketika batas tersebut bernilai positif. Keduanya mempertahankan status keluar setiap proses yang selesai.
+| Submodul | Status | Suite kesesuaian |
+| --- | --- | --- |
+| `core.shell.escape` | **partial** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape) (`ShellFlavour` & `default_flavour` tercakup; metode iterasi-karakter `Escaper` diuji terpisah) |
+| `core.shell.result` | **regression-only** | [core-tests/shell/result](https://github.com/verum-lang/verum/tree/main/core-tests/shell/result) |
+| `core.shell.builtins` | **unverified** | [core-tests/shell/builtins](https://github.com/verum-lang/verum/tree/main/core-tests/shell/builtins) |
+| `core.shell.executor` | **unverified** | [core-tests/shell/executor](https://github.com/verum-lang/verum/tree/main/core-tests/shell/executor) |
+| `core.shell.jobs` | **unverified** | [core-tests/shell/jobs](https://github.com/verum-lang/verum/tree/main/core-tests/shell/jobs) |
+| `core.shell.stream` | **unverified** | [core-tests/shell/stream](https://github.com/verum-lang/verum/tree/main/core-tests/shell/stream) |
+| `core.shell.text_utils` | **unverified** | [core-tests/shell/text_utils](https://github.com/verum-lang/verum/tree/main/core-tests/shell/text_utils) |
+| `core.shell.dsl.git` | **unverified** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
+| `core.shell.dsl.docker` | **unverified** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
+| `core.shell.dsl.kubectl` | **unverified** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
+| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `pipeline`, `progress`, `resources`, `script`, `signal`, `transducer`, `verify`, `watch` | **unverified** | Belum ada direktori suite mandiri |
 
-`fail_fast(commands).await` mengembalikan hasil yang berhasil sesuai urutan masukan. Jika sebuah perintah gagal sementara perintah sebelumnya masih berjalan, grup tersebut membatalkan rekan-rekannya dan menunggu pembersihannya sebelum mengembalikan galat pertama yang teramati. Keluaran bukan nol menghasilkan `ShellError.NonZeroExit` dengan status dan stderr aslinya.
+## Lihat juga {#see-also}
 
-`fanout(commands, NurseryErrorBehavior.WaitAll).await` menjalankan perintah-perintah tersebut dalam sebuah nursery dan mengembalikan satu hasil per masukan. Perintah yang keluar tidak berhasil menyumbangkan `ShellError.NonZeroExit` pada posisinya. Nursery melaporkan kegagalan tugasnya sendiri melalui `Result` terluar.
-
-## 10. Streaming — pembaca baris terbatas {#10-streaming-bounded-line-readers}
-
-Panggil `core.shell.stream.stream_lines_bounded(&command, config).await` dari `AsyncRuntime` yang aktif. Fungsi ini memulai perintah shell dan mengembalikan `Result<LineStream, ShellError>`. Penerima menghasilkan baris-baris stdout sebagai UTF-8. Akhiran baris dihapus, dan baris terakhir dapat berakhir pada EOF. UTF-8 yang tidak valid menghasilkan `ShellError.SpawnFailed` yang membawa perintah tersebut.
-
-`StreamConfig.default()` menyangga (buffer) hingga 256 baris, membaca hingga 8192 byte sekaligus, dan membatasi total stdout hingga 16 MiB termasuk akhiran baris. Penyangga yang penuh membuat produsen menunggu. `StreamConfig.lossy(capacity)` membuang baris tersangga tertua saat penuh. `StreamConfig.sampled(capacity, interval)` menyimpan baris pertama lalu satu baris setiap `interval` posisi. Kapasitas dan interval harus positif.
-
-`stream.collect().await` menguras `LineStream` menjadi `Result<List<Text>, ShellError>`. Await `stream.job.wait()` untuk mendapatkan status keluar perintah. Generator asinkron `stream_lines(&command)` menggunakan prefetch terbatas dan tidak memiliki batas total byte.
-
-### Memantau jalur {#watching-paths}
-
-`core.shell.watch.watch(pattern)` melakukan polling pada direktori saat ini setiap 200 ms. Gunakan
-`watch_with(pattern, interval, filter)` untuk mengubah interval atau mengonfigurasi
-`WatchFilter`. Glob utama dan pola filter apa pun mencocokkan jalur relatif terhadap
-direktori yang dipantau. Gunakan `/` di antara komponen dalam glob.
-
-`WatchFilter.default()` melewati jalur yang sudah ada dan menggunakan jendela debounce 100 ms.
-`with_initial(true)` melaporkan kecocokan yang sudah ada sebagai `Created`.
-`with_pattern(pattern)` membatasi kecocokan lebih lanjut. `with_debounce(window)`
-memublikasikan perubahan bersih pada pemindaian pertama pada atau setelah jendela berakhir.
-Perubahan yang kembali seperti semula sebelum pemindaian tersebut tidak menghasilkan kejadian. Jendela nol
-memublikasikan perubahan pada pemindaian yang mengamatinya. Polling membandingkan
-waktu modifikasi pada resolusi satu detik.
-
-Mulai pemantau di dalam `AsyncRuntime` yang aktif. Di macOS, `watch_native(pattern)` menggunakan kqueue untuk berlangganan jalur yang cocok saat startup. Pengubahan nama (rename) native membawa jalur yang dilaporkan oleh OS. Modifikasi native membawa `Maybe.None` untuk kedua stempel waktu. Modifikasi polling membawa `Maybe.Some` dengan stempel waktu Unix sebelumnya dan saat ini.
-
-Baca kejadian dengan `handle.receiver.recv_fut().await`. Melakukan await pada `handle.job.kill()` meminta pembatalan dan mengembalikan `ShellError.Cancelled` setelah pekerja berhenti. Penerima kejadian menutup ketika pekerja keluar. Await `handle.job.wait()` untuk mengamati galat pendaftaran atau sistem berkas.
-
-Backend native Linux memilih inotify dan saat ini gagal dikompilasi. Di Windows, `watch_native` mundur ke pemantau polling, yang menggunakan `core.io.fs.read_dir` dan `core.io.fs.metadata` yang didukung oleh handle pencarian direktori Windows native dan kueri informasi berkas.
-
-## 11. Referensi silang {#11-cross-references}
-
-- [Buku Resep → Alat CLI](../cookbook/cli-tool.md) — membangun
-  aplikasi CLI lengkap dengan `core.shell`.
-- [Buku Resep → Skrip shell](../cookbook/shell-scripting.md) —
-  resep `core.shell`.
-- [Tutorial → Alat CLI](../tutorials/cli-tool.md) — panduan
-  langkah demi langkah.
-- [Stdlib → io](./io.md) — fondasi I/O berkas.
-- [Stdlib → context](./context.md) — mekanisme DI untuk
-  `ShellContext`.
-- [Bahasa → sistem konteks](../language/context-system.md) —
-  permukaan bahasa yang mendasarinya.
-- [Tipe Arsitektur → Kapabilitas](../architecture-types/primitives/capability.md)
-  — padanan arsitektural bagi `PermissionSet`.
+- [Buku Resep: skrip shell](../cookbook/shell-scripting.md) — resep praktis `core.shell`.
+- [Buku Resep: membangun alat CLI](../cookbook/cli-tool.md) — menggabungkan `core.cli` dan `core.shell`.
+- [Mode skrip](../getting-started/script-mode.md) — skrip mandiri, shebang, dan sandboxing `--allow` CLI.
+- [`core.cli`](./cli.md) — penguraian dan verifikasi argumen CLI deklaratif.
+- [`core.script`](./script.md) — menyematkan skrip Verum di dalam program Verum host.
+- [`core.io`](./io.md) — primitif berkas dan proses yang mendasari.
+- [`core.context`](./context.md) — substrat injeksi dependensi untuk `ShellContext`.

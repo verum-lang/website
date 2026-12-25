@@ -13,7 +13,7 @@ status_defects:
     summary: "네이티브 컴파일이 제네릭 초기화 함수를 통한 호출을 거부할 수 있습니다. 저장된 레코드에 대한 참조를 전달하는 래퍼는 호출자가 필드를 읽을 때 실패할 수 있습니다."
 locale: "ko"
 canonicalId: "stdlib/sync"
-canonicalSha256: "b7791d19f15a9bd1"
+canonicalSha256: "a9750d3da3f9521e"
 slug: "/ko/docs/stdlib/sync"
 ---
 
@@ -21,17 +21,26 @@ slug: "/ko/docs/stdlib/sync"
 
 원자적 연산, 잠금 타입, 조건 변수, 배리어, 그리고 `Send`/`Sync` 마커 프로토콜을 제공합니다.
 
-| 파일 | 내용 |
-|---|---|
-| `atomic.vr` | `AtomicInt`, `AtomicU8`..`AtomicU64`, `AtomicBool`, `AtomicPtr<T>`, `MemoryOrdering` (Relaxed/Acquire/Release/AcqRel/SeqCst), `AtomicOrdering` 별칭, `fence(order)`, `SpinLock`, `FutexLock` |
-| `mutex.vr` | `Mutex<T>`, `MutexGuard<T>`, `LockResult<T>`, `TryLockResult<T>`, `PoisonError<T>`, `TryLockError<T>` |
-| `rwlock.vr` | `RwLock<T>`, `RwLockReadGuard<T>`, `RwLockWriteGuard<T>` |
-| `once.vr` | `Once`, `OnceState` (New/InProgress/Done/Poisoned), `OnceLock<T>` |
-| `semaphore.vr` | `Semaphore`, `SemaphoreGuard` |
-| `condvar.vr` | `Condvar`, `WaitTimeoutResult`, `CondvarNotifyGuard`, `producer_consumer_pair<T>` |
-| `barrier.vr` | `Barrier`, `BarrierWaitResult`, `Phaser`, `CountDownLatch` |
-| `waitgroup.vr` | `WaitGroup` |
-| `mod.vr` | 최상위 재내보내기 + `Send`/`Sync` 마커 프로토콜 구현 + `prelude` |
+### 링 계층 구조와 마운트 경로 {#ring-layering-and-mount-paths}
+
+`core.sync`는 두 개의 표준 라이브러리 링에 걸쳐 있습니다. 원자적 프리미티브는 하드웨어/시스템 콜 경계에 놓이고, 잠금 컨테이너는 데이터 계층에 놓이기 때문입니다:
+
+| 계층 | 모듈 | 링 | `core.sync` 재내보내기 여부 |
+|---|---|---|---|
+| **원자적 연산 및 저수준 잠금** | `core.sync.atomic` | **Ring 1 (`platform`, 응집형)** | `AtomicInt`, `AtomicU8`..`AtomicU64`, `AtomicBool`, `AtomicPtr`, `MemoryOrdering`, `AtomicOrdering`, `fence`가 재내보내기됩니다. `SpinLock`과 `FutexLock`은 `core.sync.atomic`에서 명시적으로 마운트하십시오. |
+| **고수준 프리미티브** | `core.sync` (`mutex`, `rwlock`, `once`, `semaphore`, `condvar`, `barrier`, `waitgroup`) | **Ring 2 (`data`)** | 핵심 타입들이 `core.sync`에서 재내보내기됩니다. `OnceLock`은 `core.sync.once`에서, `LockResult`, `TryLockResult`, `PoisonError`, `TryLockError`는 `core.sync.mutex`에서 명시적으로 마운트하십시오. |
+
+| 파일 | 링 | 내용 |
+|---|---|---|
+| `atomic.vr` | Ring 1 | `AtomicInt`, `AtomicU8`..`AtomicU64`, `AtomicBool`, `AtomicPtr<T>`, `MemoryOrdering` (`Relaxed`/`Acquire`/`Release`/`AcqRel`/`SeqCst`), `AtomicOrdering` 별칭, `fence(order)`, `SpinLock`, `FutexLock` |
+| `mutex.vr` | Ring 2 | `Mutex<T>`, `MutexGuard<T>`, `LockResult<T>`, `TryLockResult<T>`, `PoisonError<T>`, `TryLockError<T>` |
+| `rwlock.vr` | Ring 2 | `RwLock<T>`, `RwLockReadGuard<T>`, `RwLockWriteGuard<T>` |
+| `once.vr` | Ring 2 | `Once`, `OnceState` (`New`/`InProgress`/`Done`/`Poisoned`), `OnceLock<T>` |
+| `semaphore.vr` | Ring 2 | `Semaphore`, `SemaphoreGuard` |
+| `condvar.vr` | Ring 2 | `Condvar`, `WaitTimeoutResult`, `CondvarNotifyGuard`, `producer_consumer_pair<T>` |
+| `barrier.vr` | Ring 2 | `Barrier`, `BarrierWaitResult`, `Phaser`, `CountDownLatch` |
+| `waitgroup.vr` | Ring 2 | `WaitGroup` |
+| `mod.vr` | Ring 2 | 최상위 재내보내기 + `Send`/`Sync` 마커 프로토콜 구현 + `prelude` |
 
 이 모듈의 모든 잠금은 **futex 기반**입니다. 경합이 발생하면 바쁜 대기(busy-spinning) 대신 스레드(또는 비동기 런타임의 태스크)를 파킹(park)합니다.
 
@@ -41,7 +50,7 @@ slug: "/ko/docs/stdlib/sync"
 
 | 모듈 | 상태 | 적합성 스위트 |
 |---|---|---|
-| `atomic.vr`    | **stable** | [core-tests/sync/atomic](https://github.com/verum-lang/verum/tree/main/core-tests/sync/atomic) — `MemoryOrdering` 배리언트 서로소성, `name()` 정규 토큰 단사성 및 `Eq` 법칙; 단일 스레드 `AtomicInt`/`AtomicBool` load/store/fetch_add 왕복 동작. 실제 원자적 경합은 `vcs/specs/L2-standard/sync/atomic/`에서 다룹니다. |
+| `atomic.vr`    | **stable** | [core-tests/sync/atomic](https://github.com/verum-lang/verum/tree/main/core-tests/sync/atomic) — `MemoryOrdering` 배리언트 서로소성, `name()` 정규 토큰 단사성 및 `Eq` 법칙; 단일 스레드 `AtomicInt`/`AtomicBool` load/store/fetch_add 왕복 동작. 실제 원자적 경합은 언어 수준 적합성 스위트에서 다룹니다. |
 | `mutex.vr` | **partial** | [core-tests/sync/mutex](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex) — 생성 및 포이즈닝(poison) 상태 검사가 가드 수명을 보장하지는 않습니다. 아래의 백엔드 제한 사항을 참고하십시오. |
 | `rwlock.vr` | **partial** | [core-tests/sync/rwlock](https://github.com/verum-lang/verum/tree/main/core-tests/sync/rwlock) — 소스는 쓰기 우선, 포이즈닝 복구 및 분리된 대기 큐를 정의하지만, 동시성 가드 인계(handoff)에 대한 종단 간 런타임 검증이 여전히 필요합니다. |
 | `semaphore.vr` | **stable** | [core-tests/sync/semaphore](https://github.com/verum-lang/verum/tree/main/core-tests/sync/semaphore) — 순차적 `try_acquire`/`release`/`try_acquire_many`/`release_many` 사이클, `add_permits` 용량 및 가용량 갱신, `forget_permit`, 그리고 `binary()`와 `new(1)`의 동등성 검증. 실제 경합은 L2 명세에서 다룹니다. |
@@ -79,12 +88,12 @@ a.load(order) -> V
 a.store(value, order)
 a.swap(value, order) -> V
 a.compare_exchange(current, new, success_order, failure_order) -> Result<V, V>
+a.compare_exchange_weak(current, new, success_order, failure_order) -> Result<V, V>
 a.fetch_add(delta, order) -> V
 a.fetch_sub(delta, order) -> V
-a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // 비트 연산
-a.fetch_max(value, order) / fetch_min                   // 단조 연산
+a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // 비트 연산 (AtomicU8의 fetch_xor)
+a.fetch_max(value, order) / fetch_min                   // 단조 연산 (AtomicInt)
 a.get_mut() -> &mut V                                   // 독점 접근
-a.into_inner() -> V                                     // 소유권 소비
 ```
 
 `AtomicU16`에서 `swap`, `fetch_add`, `fetch_sub`, `fetch_and`, `fetch_or`는 이전 16비트 값을 반환합니다. 덧셈과 뺄셈은 65,536을 법(modulo)으로 순환(wrap)합니다. `compare_exchange`가 성공하면 이전 값을 `Ok`에 담아 반환합니다. 비교가 실패하면 관측된 값을 `Err`에 담아 반환하고 카운터는 변경하지 않습니다. 각 연산은 지정된 주소의 카운터에 접근합니다.
@@ -94,10 +103,15 @@ a.into_inner() -> V                                     // 소유권 소비
 ### 메모리 펜스 {#memory-fence}
 
 ```verum
-fence(order)              // 독립형 배리어 (x86_64에서는 mfence/lfence/sfence,
-                          // aarch64에서는 dmb 계열)
-compiler_fence(order)     // 컴파일러 재배치만 방지
+mount core.sync.fence;
+mount core.intrinsics.{compiler_fence, MemoryOrder};
+
+fence(MemoryOrdering.SeqCst);          // 독립형 하드웨어 배리어 (x86_64에서는 mfence/lfence/sfence,
+                                       // aarch64에서는 dmb 계열)
+compiler_fence(MemoryOrder.SeqCst);    // 컴파일러 재배치만 방지 (core.intrinsics에서 마운트)
 ```
+
+`core.sync`는 `core.sync.atomic`의 `fence(order: MemoryOrdering)`를 재내보내기하지만, `compiler_fence(order: MemoryOrder)`는 `core.sync`에서 재내보내기되지 않으므로 `core.intrinsics`(또는 `core.intrinsics.atomic`)에서 명시적으로 마운트해야 합니다.
 
 ### 메모리 순서 가이드 {#ordering-guide}
 
@@ -154,7 +168,7 @@ m.into_inner() -> LockResult<T>          // 소유권 소비
 
 ### Verum에서 포이즈닝은 권고 사항입니다 {#poisoning-is-advisory-in-verum}
 
-Rust와 달리 Verum은 가드 드롭 도중 패닉이 발생할 때 자동으로 포이즈닝하지 않습니다. 언어 차원에서 아직 "현재 언와인딩(unwinding) 중" 술어를 노출하지 않기 때문입니다. 가드를 보유한 상태에서 일관되지 않은 상태를 감지한 호출자는 예외를 발생시키기 전에 반드시 명시적으로 `mutex.poison()`을 호출해야 합니다. `core/sync/mutex.vr:91-104`에 문서화되어 있으며 [회귀 테스트 스위트](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex/regression_test.vr)에 고정되어 있습니다.
+Rust와 달리 Verum은 가드 드롭 도중 패닉이 발생할 때 자동으로 포이즈닝하지 않습니다. 언어 차원에서 아직 "현재 언와인딩(unwinding) 중" 술어를 노출하지 않기 때문입니다. 가드를 보유한 상태에서 일관되지 않은 상태를 감지한 호출자는 예외를 발생시키기 전에 반드시 명시적으로 `mutex.poison()`을 호출해야 합니다. `core/sync/mutex.vr`과 [회귀 테스트 스위트](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex/regression_test.vr)를 참고하십시오.
 
 ---
 
@@ -232,7 +246,7 @@ sem.forget_permit()                      // 용량을 영구적으로 축소
 
 ### 누락된 웨이크업 순서 근거 {#missed-wakeup-ordering-rationale}
 
-`acquire()` / `acquire_many()`는 대기자 등록이 `release()` / `release_many()` / `add_permits()`의 `Acquire` 로드와 동기화(synchronises-with)되도록 `waiters.fetch_add`에 `Release` 순서를 사용합니다. `Relaxed`를 사용하면 동시 실행 중인 해제자가 대기자의 증가가 가시화되기 전에 `waiters == 0`을 읽어 `futex_wake`를 건너뛸 수 있습니다. `core/sync/semaphore.vr:78-87`을 참고하십시오.
+`acquire()` / `acquire_many()`는 대기자 등록이 `release()` / `release_many()` / `add_permits()`의 `Acquire` 로드와 동기화(synchronises-with)되도록 `waiters.fetch_add`에 `Release` 순서를 사용합니다. `Relaxed`를 사용하면 동시 실행 중인 해제자가 대기자의 증가가 가시화되기 전에 `waiters == 0`을 읽어 `futex_wake`를 건너뛸 수 있습니다. `core/sync/semaphore.vr`을 참고하십시오.
 
 ---
 
@@ -251,7 +265,7 @@ cv.waiter_count() -> Int
 
 대기자는 뮤텍스를 보유한 상태에서 32비트 시퀀스 스냅샷을 찍고, 가드를 해제한 뒤, 시퀀스가 여전히 일치하면 파킹합니다. 각 알림(notification)은 대기자를 깨우기 전에 시퀀스를 증가시킵니다. 이는 알림을 보내기 전에 술어 뮤텍스를 해제하는 생산자도 포괄합니다. `wait_while`은 매번 깨어난 후 다시 획득한 뮤텍스 아래에서 술어를 검사합니다.
 
-`wait_timeout`은 다시 획득한 가드와 타임아웃 플래그를 반환합니다. 양수가 아닌 기간을 전달하면 즉시 재획득을 요청합니다. 포이즈닝된 뮤텍스는 가드와 타임아웃 플래그를 담은 `PoisonError`를 반환합니다.
+`wait_timeout`은 `LockResult<(MutexGuard<T>, Bool)>`를 반환합니다. 즉, 다시 획득한 가드와 불리언 타임아웃 플래그(`true`는 타임아웃, `false`는 알림 또는 허위 기상)의 쌍을 직접 반환합니다. 양수가 아닌 기간을 전달하면 즉시 재획득을 요청합니다. 포이즈닝된 뮤텍스는 가드와 타임아웃 플래그를 모두 담은 `PoisonError<(MutexGuard<T>, Bool)>`를 반환합니다.
 
 인터프리터는 하나의 큐 잠금 아래에서 시퀀스를 비교하고 대기자를 등록합니다. 빈 주소를 깨우면 0을 반환합니다. 브로드캐스트는 해당 주소에 등록된 스레드에만 도달합니다. `Mutex.lock` 또는 `Condvar.notify_one`을 호출하는 `ThreadBuilder.spawn` 콜백은 컴파일러가 임포트된 메서드에 대한 동기 속성 증거를 갖추지 못해 거부될 수 있습니다. 네이티브 블로킹 역시 가드 정리와 타깃의 futex 구현에 의존합니다. 네이티브 futex 방출기(emitter)는 타깃 OS를 선택하지 않고 Darwin 연산을 생성합니다. [인터프리터 파킹 구현](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [네이티브 futex 구현](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
@@ -300,7 +314,7 @@ phaser.is_terminated() -> Bool
 phaser.terminate()
 ```
 
-**패킹된 상태 인코딩** (`core/sync/barrier.vr:262-298` 참고):
+**패킹된 상태 인코딩** (`core/sync/barrier.vr` 참고):
 
 ```
 Bits 0-15:  parties (≤ 0xFFFF)
@@ -352,7 +366,7 @@ wg.try_wait() -> Bool                     // 논블로킹
 
 ## `Send`와 `Sync` {#send-and-sync}
 
-`core.base.protocols`에서 임포트되는 마커 프로토콜입니다. 적절한 `T: Send` / `T: Send + Sync` 제약 조건 하에서 프리미티브, `Heap<T>`, `Shared<T>`, `List<T>`, `Map<K,V>`, `Set<T>`, `Channel<T>`, `Mutex<T>`, `Maybe<T>`, `Result<T,E>`, `AtomicInt`, `AtomicBool`에 대해 자동으로 파생됩니다.
+`core.base.protocols`에서 임포트되어 `core.sync`가 재내보내기하는 마커 프로토콜입니다. `core/sync/mod.vr`은 적절한 `T: Send` / `T: Send + Sync` 제약 조건 하에서 프리미티브, `Text`, `Heap<T>`, `Shared<T>`, `List<T>`, `Map<K, V>`, `Set<T>`, `Mutex<T>`, `Maybe<T>`, `Result<T, E>`, `AtomicInt`, `AtomicBool`에 대한 구현을 제공합니다. 비동기 메시지 전달 채널은 `core.sync`가 아니라 [`core.async.channel`](/ko/docs/stdlib/async#channels)(`Sender<T>` 및 `Receiver<T>`)에 있습니다.
 
 ```verum
 type Send is protocol {};      // 값을 스레드 간에 이동할 수 있음
@@ -363,14 +377,13 @@ type Sync is protocol {};      // &T를 스레드 간에 공유할 수 있음
 
 | 타입 | `Send` 조건 | `Sync` 조건 |
 |---|---|---|
-| 프리미티브 (Int / Float / Bool / Byte / Char / Text) | 항상 | 항상 |
+| 프리미티브 (`Int` / `Float` / `Bool` / `Byte` / `Char` / `Text`) | 항상 | 항상 |
 | `Heap<T>` | `T: Send` | `T: Send + Sync` |
 | `Shared<T>` | `T: Send + Sync` | `T: Send + Sync` |
 | `List<T>` / `Set<T>` | `T: Send` | `T: Send + Sync` |
-| `Map<K, V>` | `K: Send, V: Send` | `K: Send + Sync, V: Send + Sync` |
-| `Channel<T>` | `T: Send` | `T: Send` |
+| `Map<K, V>` | `K: Hash + Eq + Send, V: Send` | `K: Hash + Eq + Send + Sync, V: Send + Sync` |
 | `Mutex<T>` | `T: Send` | `T: Send` (잠금이 상호 배제를 보장) |
-| `Maybe<T>` / `Result<T, E>` | 모든 멤버가 Send | 모든 멤버가 Send + Sync |
+| `Maybe<T>` / `Result<T, E>` | 모든 멤버가 `Send` | 모든 멤버가 `Send + Sync` |
 | `AtomicInt` / `AtomicBool` | 항상 | 항상 |
 
 ### 옵트아웃 {#opting-out}
@@ -397,11 +410,14 @@ public module prelude {
 }
 ```
 
-큐레이션된 프렐류드 또는 전체 `core.sync` 표면 중 하나를 임포트하십시오:
+큐레이션된 프렐류드, 전체 `core.sync` 통합 모듈, 또는 특정 하위 모듈 전용 타입을 임포트하십시오:
 
 ```verum
-mount core.sync.prelude.*;      // 큐레이션된 핵심 동기화 타입 및 Send/Sync 마커
-mount core.sync.*;              // 전체 모듈 재내보내기
+mount core.sync.prelude.*;                              // 큐레이션된 핵심 동기화 타입 및 Send/Sync 마커
+mount core.sync.*;                                      // 통합 모듈 재내보내기
+mount core.sync.once.OnceLock;                          // 하위 모듈 전용 (core.sync 통합 모듈에 미포함)
+mount core.sync.atomic.{SpinLock, FutexLock};           // 하위 모듈 전용 저수준 잠금
+mount core.sync.mutex.{LockResult, TryLockResult, PoisonError, TryLockError};
 ```
 
 ---

@@ -4,8 +4,10 @@ title: "Katalog widżetów"
 description: "Przegląd wszystkich wbudowanych widżetów wraz z minimalnym przykładem dla każdego z nich."
 locale: "pl"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "cc60a8d0570b3875"
+canonicalSha256: "296891debac9a3da"
 slug: "/pl/docs/stdlib/term/widgets/overview"
+status: unverified
+status_detail: "Katalog 19 wbudowanych widżetów w core.term.widget; zestawy testów widżetów w core-tests/term/widget/ są obecnie niezweryfikowane w INVENTORY.md."
 ---
 
 # Katalog widżetów {#widget-catalogue}

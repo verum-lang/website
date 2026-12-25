@@ -1,52 +1,45 @@
 ---
 sidebar_position: 5
 title: "TLS 1.3 레코드 계층 (RFC 8446 §5)"
-description: "외부 평문 프레이밍, 내부 평문 패딩, AEAD 봉인/열기 및 시퀀스 카운터 단조성."
+description: "외부 평문 프레이밍, 내부 평문 패딩, AEAD 봉인/열기, 시퀀스 카운터 단조성 및 핸드셰이크 조각 재조립입니다."
+status: unverified
+status_detail: "레코드 프레이밍, AeadState 및 HandshakeReassembler가 core.net.tls13.record에 구현되어 있습니다. INVENTORY.md에서 core-tests/net/tls13/record/content_type은 현재 미검증(unverified) 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "814922ff03a0554c"
+canonicalSha256: "517b77cb07d2653f"
 slug: "/ko/docs/stdlib/net/tls/record-layer"
 ---
 
 # TLS 1.3 레코드 계층 — RFC 8446 §5 {#tls-1-3-record-layer-rfc-8446-5}
 
-`core.net.tls13.record`는 핸드셰이크 메시지 송출과 네트워크 사이에 위치하는
-레코드 래핑(wrapping)을 구현합니다. 이 계층에는 두 가지 캐리어(carrier)가 있습니다:
+`core.net.tls13.record`는 TLS 1.3 핸드셰이크/애플리케이션 페이로드와 전송 스트림 사이에 위치하는 레코드 프레이밍을 구현합니다. 이는 두 가지 RFC 8446 캐리어(carrier)를 모델링합니다:
 
-- **TLSPlaintext** — 암호화 이전의 레코드(초기 핸드셰이크, 미들박스 호환성을 위한 더미 ChangeCipherSpec).
-- **TLSCiphertext** — 키 설치(key installation) 이후 AEAD로 봉인(seal)된 레코드.
+- **`TlsPlaintext`** — 암호화 이전 레코드 (초기 핸드셰이크 플라이트 및 레거시 `ChangeCipherSpec` 호환성 레코드).
+- **`TLSCiphertext`** — 트래픽 키가 설치된 후 `AeadState`가 봉인(seal)하고 여는(open) AEAD 보호 레코드.
 
-## 외부 레코드 (TLSPlaintext, §5.1) {#outer-record-tlsplaintext-5-1}
+## 외부 레코드 (`TlsPlaintext`, §5.1) {#outer-record-tlsplaintext-5-1}
 
+```text
+TLSPlaintext {
+    ContentType     type;                      // {20, 21, 22, 23} 범위의 u8
+    ProtocolVersion legacy_record_version;     // 와이어상 항상 0x0303
+    uint16          length;
+    opaque          fragment[length];
+}
 ```
-struct {
-    ContentType type;            ← u8, one of {20, 21, 22, 23}
-    ProtocolVersion legacy_record_version = 0x0303;
-    uint16 length;
-    opaque fragment[TLSPlaintext.length];
-} TLSPlaintext;
-```
 
-`ContentType` 코드포인트(`core.net.tls13.record.content_type`):
+`ContentType` 코드 포인트 (`core.net.tls13.record.content_type`):
 
-| 코드 | 이름 | 용도 |
-|:---:|------|-----|
-| 0 | `Invalid` | 절대 기록되지 않으며, 수신 시 거부됨 |
-| 20 | `ChangeCipherSpec` | 레거시 더미, §D.4 미들박스 호환용 |
-| 21 | `Alert` | 경고/치명적 알림 (RFC 8446 §6) |
-| 22 | `Handshake` | ClientHello, ServerHello 등 |
-| 23 | `ApplicationData` | 모든 암호화된 레코드의 외부 타입 |
-| 기타 | `Unknown(UInt8)` | 인식되지 않은 와이어(wire) 코드포인트 |
+| 코드 | 배리언트 | 용도 |
+| :---: | --- | --- |
+| `0` | `Invalid` | 절대 기록되지 않음; 수신 시 거부됨 |
+| `20` | `ChangeCipherSpec` | 레거시 미들박스 호환성 (§D.4) |
+| `21` | `Alert` | 경고 및 치명적 알림 (RFC 8446 §6) |
+| `22` | `Handshake` | `ClientHello`, `ServerHello` 및 기타 핸드셰이크 메시지 |
+| `23` | `ApplicationData` | 모든 암호화된 TLS 1.3 레코드의 외부 레코드 타입 |
+| 기타 | `Unknown(UInt8)` | 인식되지 않는 와이어 코드 포인트 |
 
-상수: `legacy_record_version`은 와이어 상에서 항상 `0x0303`입니다
-(TLS 1.2 센티넬 값이며, 실제 버전은 `supported_versions`를 통해 협상됩니다).
-
-`core.net.tls13.record.plaintext`의 프래그먼트(fragment) 길이 상한:
-`MAX_PLAINTEXT_SIZE = 16384` (2¹⁴) 및 `MAX_CIPHERTEXT_SIZE = 16640`
-(2¹⁴ + 256). `TlsPlaintext.encode`는 `MAX_PLAINTEXT_SIZE`보다 큰 프래그먼트를
-`RecordEncodeError.FragmentTooLarge(Int)`로 거부합니다.
-`TlsPlaintext`의 필드는 `public(in core.net)`이므로, 평문 레코드는
-`core.net` 내부의 핸드셰이크 및 세션 계층에 의해 구성됩니다:
+`core.net.tls13.record.plaintext`의 길이 제한: `MAX_PLAINTEXT_SIZE = 16384` ($2^{14}$) 및 `MAX_CIPHERTEXT_SIZE = 16640` ($2^{14} + 256$). `TlsPlaintext.encode`는 `MAX_PLAINTEXT_SIZE`를 초과하는 조각을 `RecordEncodeError.FragmentTooLarge(Int)`로 거부합니다. `TlsPlaintext`의 필드는 `public(in core.net)` 가시성을 가집니다:
 
 ```verum
 public type TlsPlaintext is {
@@ -58,62 +51,49 @@ public type RecordEncodeError is
       FragmentTooLarge(Int);
 ```
 
-빈 Handshake 레코드의 바이트 단위 정확한 레이아웃:
+빈 `Handshake` 레코드는 5바이트 헤더 `[0x16, 0x03, 0x03, 0x00, 0x00]`으로 인코딩됩니다.
 
-```
-[0x16] [0x03 0x03] [0x00 0x00]
-  ^^   ^^^^^^^^^^^ ^^^^^^^^^^^
-  type legacy ver. length = 0
-```
+## 내부 평문 (`TLSInnerPlaintext`, §5.2) {#inner-plaintext-tlsinnerplaintext-5-2}
 
-[`tls_plaintext_encode_kat`](#references)를 참조하십시오.
+암호화된 레코드는 항상 외부 콘텐츠 타입 `ApplicationData`(`23`)를 전달합니다. AEAD 암호문 내부에서 복호화된 내부 페이로드는 다음과 같은 레이아웃을 가집니다:
 
-## 내부 평문 (TLSInnerPlaintext, §5.2) {#inner-plaintext-tlsinnerplaintext-5-2}
-
-키 설치 이후 와이어에는 암호문이 전송되며, 복호화된 내부 블롭(blob)은
-다음과 같은 형태를 가집니다:
-
-```
-struct {
-    opaque     content[TLSPlaintext.length];
-    ContentType type;                          ← real type
-    uint8      zeros[length_of_padding];
-} TLSInnerPlaintext;
+```text
+TLSInnerPlaintext {
+    opaque      content[len];
+    ContentType type;                  // 실제 내부 ContentType
+    uint8       zeros[padding_len];
+}
 ```
 
-*외부* ContentType은 내부 타입과 무관하게 항상 `ApplicationData` (23)입니다.
-복호화 후 `parse_inner_plaintext`는 후행 0 바이트(trailing zero bytes)를 역방향으로
-스캔하여 실제 `ContentType` 바이트를 찾습니다:
+`parse_inner_plaintext`는 후행 0 패딩 바이트를 거슬러 역방향 스캔하여 실제 `ContentType`을 찾습니다:
 
 ```verum
-mount core.net.tls13.record.content_type.ContentType;
+mount core.net.tls13.record.content_type.{ContentType};
 mount core.net.tls13.record.plaintext.{
-    build_inner_plaintext, parse_inner_plaintext,
+    build_inner_plaintext, parse_inner_plaintext, RecordDecodeError,
 };
 
-fn roundtrip_inner() {
+fn roundtrip_inner() -> Result<(), RecordDecodeError> {
     let inner = build_inner_plaintext(
         &[0x41_u8, 0x42_u8],
         ContentType.ApplicationData,
         4,
     );
-    let (content_type, payload) = parse_inner_plaintext(inner.as_slice()).unwrap();
+    let (content_type, payload) = parse_inner_plaintext(inner.as_slice())?;
     assert(content_type is ContentType.ApplicationData);
     assert_eq(payload.len(), 2);
+    Result.Ok(())
 }
 ```
 
-거부 조건(`core.net.tls13.record.plaintext`의 `RecordDecodeError`):
+`RecordDecodeError`의 오류 배리언트:
 
-- **`RecordDecodeError.NoContentType`** — 비어 있거나 모두 0으로만 구성된 블롭(패딩만 존재하며 0이 아닌 콘텐츠 타입 바이트가 없음).
-- **`RecordDecodeError.InvalidInnerType`** — 디코딩된 내부 콘텐츠 타입이 `ContentType.Invalid`(`0`)일 때 사용되는 예약된 오류 배리언트.
+- `RecordDecodeError.NoContentType` — 0이 아닌 콘텐츠 타입 바이트 없이 비어 있거나 모두 0인 복호화된 버퍼.
+- `RecordDecodeError.InvalidInnerType` — 디코딩된 내부 콘텐츠 타입이 `ContentType.Invalid`(`0`)인 경우.
 
-[`inner_plaintext_roundtrip`](#references)를 참조하십시오.
+## AEAD 봉인 및 열기 (`AeadState`, §5.2–§5.3) {#aead-seal-and-open-aeadstate-5-2-5-3}
 
-## AEAD 봉인 / 열기 (§5.2) {#aead-seal-open-5-2}
-
-방향별 `AeadState`는 트래픽 키, 정적 IV 및 단조 증가하는 시퀀스 카운터를 보유합니다
-(필드는 비공개이며, `AeadState.new(kind, key, iv)`로 생성하고 `seq(&self)`로 카운터를 조회합니다):
+각 트래픽 방향은 `AeadState.new(kind, key, iv)`로 초기화된 `AeadState`를 소유합니다(`seq(&self) -> UInt64`로 시퀀스 카운터 확인):
 
 ```verum
 public type AeadState is {
@@ -124,45 +104,29 @@ public type AeadState is {
 };
 ```
 
-레코드별 논스(nonce) (§5.3):
+레코드별 12바이트 논스 (§5.3):
 
-```
+```text
 nonce = iv XOR pad_left_64(seq, 12 bytes)
 ```
 
-`seq`는 빅 엔디안(big-endian) 바이트 순서로 `iv`의 *마지막 8바이트*와 XOR 연산되며,
-`iv`의 처음 4바이트는 변경되지 않고 그대로 통과합니다.
+`seq`는 빅 엔디안 바이트 순서로 `iv`의 마지막 8바이트와 XOR 연산되며, `iv`의 앞 4바이트는 변경 없이 그대로 통과합니다.
 
 `AeadState.seal(&mut self, content: &[Byte], content_type: ContentType, padding_len: Int) -> Result<List<Byte>, Tls13RecordError>`:
 
 1. `seq >= 0xFFFFFFFFFFFFFFFF_u64`이면 `Tls13RecordError.SequenceOverflow`를 반환합니다.
-2. 내부 평문(`content || content_type || zeros[padding_len]`)을 구성합니다.
-   `inner.len() > MAX_PLAINTEXT_SIZE`이면 `Tls13RecordError.PlaintextTooLarge(inner.len())`으로
-   거부합니다(따라서 패딩이 없는 레코드는 최대 `MAX_PLAINTEXT_SIZE - 1`바이트의 콘텐츠를 담을 수 있습니다).
-3. AAD = 5바이트 외부 헤더 `[23, 0x03, 0x03, ct_len_hi, ct_len_lo]`를 계산합니다.
-   여기서 `ct_len = inner.len() + tag_len`입니다.
-4. 위 방식대로 논스를 계산하고 `(key, nonce, aad)`로 `inner`를 봉인합니다.
-5. `seq += 1`을 증가시키고 외부 헤더 + 암호문을 출력합니다.
+2. 내부 평문(`content || content_type || zeros[padding_len]`)을 구성합니다. `inner.len() > MAX_PLAINTEXT_SIZE`이면 `Tls13RecordError.PlaintextTooLarge(inner.len())`을 반환합니다(패딩 없는 레코드는 최대 `MAX_PLAINTEXT_SIZE - 1` 콘텐츠 바이트를 담을 수 있습니다).
+3. AAD로 5바이트 외부 헤더 `[23, 0x03, 0x03, ct_len_hi, ct_len_lo]` (`ct_len = inner.len() + tag_len`)를 구성합니다.
+4. `(key, nonce, aad)` 아래에서 `inner`를 봉인하고, `seq += 1`을 증가시킨 뒤, `header || ciphertext`를 반환합니다.
 
 `AeadState.open(&mut self, record: &[Byte]) -> Result<(ContentType, List<Byte>), Tls13RecordError>`:
 
-1. `seq >= 0xFFFFFFFFFFFFFFFF_u64`이면 `SequenceOverflow`로,
-   `record.len() < 5 + tag_len`이면 `CiphertextTooShort`로 거부합니다.
-2. 외부 타입이 `ApplicationData`여야 합니다(그렇지 않으면 `BadContentType`).
-   16비트 헤더 길이 `ct_len <= MAX_CIPHERTEXT_SIZE`이고 `record.len() == 5 + ct_len`인지
-   확인합니다(그렇지 않으면 `CiphertextTooShort`).
-3. 정적 IV와 현재 시퀀스 번호로부터 논스를 파생하고, 5바이트 외부 헤더를 AAD로 사용하여
-   암호문을 인증합니다. 유효하지 않은 태그이거나 잘못된 키인 경우
-   `Tls13RecordError.AeadFailure`를 반환하며 `seq`는 변경되지 않습니다.
-4. 인증이 성공한 후 `seq += 1`을 증가시키고 내부 콘텐츠 타입과 페이로드를 파싱합니다.
-   형식이 잘못된 내부 평문은 증가 이후 `Tls13RecordError.InnerPlaintextMalformed`를 반환합니다.
+1. `UInt64` 최댓값에서는 `SequenceOverflow`로, `record.len() < 5 + tag_len`이면 `CiphertextTooShort`로 거부합니다.
+2. 외부 타입 `ApplicationData`(그렇지 않으면 `BadContentType`), `ct_len <= MAX_CIPHERTEXT_SIZE`, 그리고 `record.len() == 5 + ct_len`(그렇지 않으면 `CiphertextTooShort`)을 요구합니다.
+3. 5바이트 외부 헤더를 AAD로 사용하여 AEAD 태그를 검증합니다. 태그 실패 시 `seq`를 증가시키지 않고 `Tls13RecordError.AeadFailure`를 반환합니다.
+4. `seq += 1`을 증가시키고 내부 패딩/타입을 제거합니다. 잘못된 형식의 내부 평문은 `Tls13RecordError.InnerPlaintextMalformed`를 반환합니다.
 
-시퀀스 카운터 단조성 계약은 [`v8_aead_seq_theorem`](#references)에서 검증됩니다.
-
-## 오류 목록 {#error-catalogue}
-
-레코드 계층 실패를 매칭하려면 `core.net.tls13`(또는 `core.net.tls13.record`)에서
-`Tls13RecordError`를 마운트(`mount`)하십시오:
+## 오류 카탈로그 (`Tls13RecordError`) {#error-catalogue-tls13recorderror}
 
 ```verum
 public type Tls13RecordError is
@@ -174,18 +138,16 @@ public type Tls13RecordError is
     | InnerPlaintextMalformed;
 ```
 
-- `SequenceOverflow` — 시퀀스 카운터가 `UInt64` 최댓값(`2⁶⁴ − 1`)에 도달했습니다.
-  호출자는 키를 재설정(rekey)하거나 연결을 닫아야 합니다.
-- `AeadFailure` — 태그 검증에 실패했거나, 키 길이가 `AeadKind`와 일치하지 않거나,
-  암호 제품군이 봉인/열기에 지원되지 않습니다. 변조 및 잘못된 키 사례는 모두
-  [`aead_state_roundtrip`](#references)에서 다룹니다.
-- `PlaintextTooLarge(Int)` — 내부 평문 길이가 `MAX_PLAINTEXT_SIZE`를 초과했습니다.
-- `CiphertextTooShort` — 레코드가 `5 + tag_len`보다 짧거나, 길이 필드가
-  `MAX_CIPHERTEXT_SIZE`를 초과하거나, 외부 길이가 버퍼 길이와 일치하지 않습니다.
-- `BadContentType` — 키 설치 이후 수신된 외부 레코드의 타입 ≠ `ApplicationData`입니다.
-- `InnerPlaintextMalformed` — 인증된 페이로드에 유효한 내부 `ContentType`이 포함되어 있지 않습니다.
+| 배리언트 | 원인 |
+| --- | --- |
+| `SequenceOverflow` | 시퀀스 카운터가 $2^{64} - 1$에 도달함; 호출자는 키 갱신(`KeyUpdate`)하거나 연결을 닫아야 함 |
+| `AeadFailure` | AEAD 태그 검증 실패, `AeadKind`와 키 길이 불일치, 또는 미지원 암호 제품군 |
+| `PlaintextTooLarge(Int)` | 내부 평문이 `MAX_PLAINTEXT_SIZE`(`16384`)를 초과함 |
+| `CiphertextTooShort` | 레코드가 `5 + tag_len`보다 짧거나, 길이가 `MAX_CIPHERTEXT_SIZE`를 초과하거나, 외부 길이가 불일치함 |
+| `BadContentType` | 암호화 활성화 후 외부 레코드 타입이 `ApplicationData`(`23`)가 아님 |
+| `InnerPlaintextMalformed` | 인증된 평문에 유효한 내부 `ContentType`이 없음 |
 
-## AEAD 암호 제품군 {#aead-cipher-families}
+## AEAD 암호 제품군 (`AeadKind`) {#aead-cipher-families-aeadkind}
 
 ```verum
 public type AeadKind is
@@ -197,40 +159,15 @@ public type AeadKind is
     | Unknown;
 ```
 
-`AeadKind`는 `key_len()`, `iv_len()`(항상 `12`), 및 `tag_len()`(`Aes128Ccm8`의 경우 `8`,
-그 외에는 `16`)을 제공합니다. [`aead_kind_sizes`](#references)를 참조하십시오.
-`AeadState.seal`과 `AeadState.open`은 `Aes128Gcm`, `Aes256Gcm` 및 `ChaCha20Poly1305`를
-구현합니다. `Aes128Ccm`, `Aes128Ccm8` 및 `Unknown`은 암호 스위트 진단을 위해 파싱되며
-`seal` 또는 `open`에 전달되면 `Tls13RecordError.AeadFailure`를 반환합니다.
+`AeadKind`는 `key_len()`, `iv_len()`(`12`), `tag_len()`(`Aes128Ccm8`은 `8`, 그 외는 `16`)을 노출합니다. `AeadState.seal`과 `AeadState.open`은 `Aes128Gcm`, `Aes256Gcm`, `ChaCha20Poly1305`를 실행하며, `Aes128Ccm`, `Aes128Ccm8`, `Unknown`은 `Tls13RecordError.AeadFailure`를 반환합니다.
 
-## 단편화 (§5.1) {#fragmentation-5-1}
+## 단편화 및 핸드셰이크 재조립 (`record.fragment`) {#fragmentation-and-handshake-reassembly-record-fragment}
 
-`core.net.tls13.record.fragment`는 두 가지 헬퍼를 제공합니다:
+- `seal_all(aead: &mut AeadState, content_type: ContentType, data: &[Byte]) -> Result<List<Byte>, Tls13RecordError>` — `data`를 청크로 나누고 0 패딩으로 각 조각을 봉인합니다(빈 슬라이스는 0바이트를 방출하고 `seq`를 그대로 둡니다). `AeadState.seal`이 1바이트 내부 `ContentType`을 추가한 뒤 `inner.len() <= MAX_PLAINTEXT_SIZE`를 강제하므로, `MAX_PLAINTEXT_SIZE` 바이트 전체 크기의 청크는 `PlaintextTooLarge`를 유발합니다.
+- `HandshakeReassembler` — `push(&mut self, bytes: &[Byte])`를 통해 복호화된 `Handshake` 레코드 조각을 버퍼링하고, `buffered(&self) -> Int`로 버퍼링된 길이를 보고하며, `take_next(&mut self) -> Maybe<List<Byte>>`를 통해 4바이트 프레이밍된 완전한 핸드셰이크 메시지를 추출합니다.
 
-- `seal_all(aead: &mut AeadState, content_type: ContentType, data: &[Byte]) -> Result<List<Byte>, Tls13RecordError>` —
-  `data`를 최대 `MAX_PLAINTEXT_SIZE`바이트 단위의 청크로 분할하고 패딩 없이(zero padding)
-  각 청크를 봉인합니다(빈 슬라이스는 0바이트를 출력하며 `seq`를 전진시키지 않습니다).
-  참고로 `AeadState.seal`은 1바이트 내부 `ContentType`을 추가한 후
-  `inner.len() <= MAX_PLAINTEXT_SIZE`를 검사하므로, 패딩 없는 단일 레코드는 최대
-  `MAX_PLAINTEXT_SIZE - 1`바이트의 콘텐츠를 수용합니다. `MAX_PLAINTEXT_SIZE`바이트 전체의
-  청크는 `PlaintextTooLarge`를 발생시킵니다.
-- `HandshakeReassembler` — `push(&mut self, bytes: &[Byte])`를 통해 열린 `Handshake`
-  레코드 페이로드를 버퍼링하고, `buffered(&self) -> Int`로 버퍼링된 길이를 보고하며,
-  `take_next(&mut self) -> Maybe<List<Byte>>`를 통해 완전한 4바이트 프레임 핸드셰이크
-  메시지(1바이트 타입 + 24비트 빅 엔디안 길이 + 본문)를 꺼냅니다.
+## 함께 보기 {#see-also}
 
-[`fragment_reassembler`](#references) 및
-[`seal_all_fragmenting`](#references)를 참조하십시오.
-
-## 참고 자료 {#references}
-
-- `vcs/specs/L2-standard/net/tls13/tls_plaintext_encode_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/inner_plaintext_roundtrip.vr`
-- `vcs/specs/L2-standard/net/tls13/aead_state_roundtrip.vr`
-- `vcs/specs/L2-standard/net/tls13/aead_kind_sizes.vr`
-- `vcs/specs/L2-standard/net/tls13/content_type_roundtrip.vr`
-- `vcs/specs/L2-standard/net/tls13/fragment_reassembler.vr`
-- `vcs/specs/L2-standard/net/tls13/seal_all_fragmenting.vr`
-- `vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr`
-- `vcs/specs/L2-standard/net/tls13/alert_roundtrip.vr`
-- `vcs/specs/L2-standard/net/tls13/alert_close_notify.vr`
+- [`core.net.tls13` 개요](/ko/docs/stdlib/net/tls/) — 모듈 구성 및 적합성 상태.
+- [키 스케줄](/ko/docs/stdlib/net/tls/keyschedule) — `AeadState`용 키와 IV 도출.
+- [`core.net.tls`](/ko/docs/stdlib/net#tls-transport) — `TlsStream` 및 Linux kTLS 오프로드 (`enable_ktls`).

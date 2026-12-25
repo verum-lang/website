@@ -4,8 +4,10 @@ title: 아키텍처
 description: Verum TUI 프레임워크의 7계층 아키텍처와 이러한 구조로 설계된 이유를 설명합니다.
 locale: "ko"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "532ec3e7e4e35eb8"
+canonicalSha256: "e8167b110310da3f"
 slug: "/ko/docs/stdlib/term/concepts/architecture"
+status: unverified
+status_detail: "core.term의 아키텍처 개념 가이드이며, 모듈별 적합성은 core.term 레퍼런스 페이지에서 추적됩니다."
 ---
 
 # 아키텍처 {#architecture}

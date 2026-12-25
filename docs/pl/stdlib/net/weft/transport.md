@@ -1,16 +1,19 @@
 ---
 sidebar_position: 9
-title: Transport — protokół dupleksu bajtowego
-description: "WeftTransport — abstrakcyjny protokół dupleksu bajtowego nad List<Byte> z odczytami świadomymi anulowania, terminami fazowymi i ogólną implementacją dla TcpStream."
+title: "Transport — protokół dupleksu bajtowego"
+description: "WeftTransport — abstrakcyjny protokół dupleksu bajtowego nad List<Byte> z odczytami świadomymi anulowania, terminami fazowymi oraz ogólną implementacją TcpStream."
+status: unverified
+status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline oraz ogólna implementacja TcpStream znajdują się w core.net.weft.transport; w INVENTORY.md nie istnieje dedykowany wiersz zgodności dla tego podmodułu."
 locale: "pl"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "9aa3516251634965"
+canonicalSha256: "f3253ef7d79af55b"
 slug: "/pl/docs/stdlib/net/weft/transport"
 ---
 
 # `core.net.weft.transport` {#core-net-weft-transport}
 
-Warstwa pośrednicząca pozwalająca potokowi połączeń HTTP/1.1 działać jednolicie nad zwykłym TCP, TCP opakowanym w TLS oraz innymi nośnikami dupleksu bajtowego.
+Warstwa pośrednicząca pozwalająca potokowi połączeń HTTP/1.1 działać jednolicie
+nad zwykłym TCP, TCP opakowanym w TLS oraz innymi nośnikami dupleksu bajtowego.
 
 Źródło: `core/net/weft/transport.vr`.
 
@@ -26,35 +29,40 @@ public type WeftTransport is protocol {
     /// pozostawały obserwowalne pomiędzy próbami.
     fn poll_transport_read(&mut self, cx: &mut Context, buf: &mut List<Byte>) -> Poll<Result<Int, IoError>>;
 
-    /// Odczyt z obsługą anulowania. Zewnętrzny Result to kanał anulowania;
-    /// wewnętrzny Result to zwykły wynik odczytu. Potok połączenia
-    /// steruje tym tak, aby token zamykania nasłuchu (listener) mógł
-    /// dotrzeć do dostępnych odczytów w ograniczonym czasie.
+    /// Odczyt świadomy anulowania. Zewnętrzny Result to kanał anulowania;
+    /// wewnętrzny Result to normalny wynik odczytu. Potok połączenia
+    /// napędza tę metodę, aby token zatrzymania (shutdown) nasłuchiwacza
+    /// mógł dotrzeć do dostępnych odczytów w ograniczonym czasie.
     async fn read_cancellable(
         &mut self,
         buf: &mut List<Byte>,
         token: &CancellationToken,
     ) -> Result<Result<Int, IoError>, CancellationError>;
 
-    /// Wykonuje jedną próbę zapisu i raportuje liczbę przyjętych bajtów.
+    /// Wykonuje jedną próbę zapisu i zgłasza liczbę zaakceptowanych bajtów.
     async fn write_async(&mut self, buf: &List<Byte>) -> Result<Int, IoError>;
 
-    /// Przejmuje własność ramki i zwraca sukces po zapisaniu każdego bajtu.
+    /// Przejmuje własność ramki i zwraca sukces po zapisaniu wszystkich bajtów.
     async fn write_frame(&mut self, bytes: List<Byte>) -> Result<(), IoError>;
 
-    /// Zamyka kierunek zapisu (half-close). Dozwolony no-op dla transportów
-    /// bez znaczącego zamykania (pętla zwrotna vsock, makiety w pamięci).
+    /// Półzamknięcie kierunku zapisu. Dozwolona operacja pusta (no-op) dla transportów
+    /// bez sensownego zamknięcia (pętla zwrotna vsock, mocki w pamięci).
     async fn shutdown_write(&mut self) -> Result<(), IoError>;
 };
 ```
 
-Implementujący **muszą** obsługiwać anulowanie w `read_cancellable` — to właśnie pozwala tokenowi zamykania nasłuchu dotrzeć do dostępnych odczytów w ograniczonym czasie.
+Implementacje **muszą** być świadome anulowania w `read_cancellable` —
+dzięki temu token zatrzymania nasłuchiwacza dociera do dostępnych odczytów
+w ograniczonym czasie.
 
-`write_async` oraz `write_frame` **mogą** ignorować anulowanie — rozpoczęty zapis odpowiedzi powinien zostać dokończony. Faza twardego zatrzymania (hard-stop) łagodnego zamykania stanowi zawór bezpieczeństwa dla zablokowanych zapisów.
+`write_async` i `write_frame` **mogą** ignorować anulowanie — odpowiedzi powinny
+dokończyć zapis po jego rozpoczęciu. Faza twardego zatrzymania łagodnego
+zamykania stanowi zawór bezpieczeństwa dla zablokowanych zapisów.
 
 ## Terminy fazowe i `WeftReadFuture` {#phase-deadlines-and-weftreadfuture}
 
-Obok `WeftTransport` moduł `core.net.weft.transport` udostępnia jawne prymitywy odpytywania świadome terminów (deadlines) oraz anulowania:
+Obok `WeftTransport`, `core.net.weft.transport` dostarcza jawne prymitywy
+odpytywania świadome terminów i anulowania:
 
 ```verum
 public type WeftReadError is
@@ -86,7 +94,16 @@ public async fn transport_read_cancellable<T: WeftTransport>(
 ) -> Result<Result<Int, IoError>, CancellationError>;
 ```
 
-`read_deadline(ms)` przelicza dodatni budżet milisekundowy na bezwzględny monotoniczny `Instant` (`0` lub wartości ujemne zwracają `Maybe.None`, wyłączając budżet). Skonstruowanie `WeftReadFuture` za pomocą `read_until` nie wykonuje operacji I/O. Przy każdym `poll` najpierw sprawdza `token.throw_if_cancelled()`, następnie `read_deadline_elapsed(deadline, Instant.now())`, a dopiero potem wywołuje `poll_transport_read` — dzięki czemu anulowanie ma pierwszeństwo, jeśli zbiega się z gotowością lub upływem terminu. `transport_read_cancellable` dostosowuje `read_until` z `Maybe.None` do zagnieżdżonej postaci `Result<Result<Int, IoError>, CancellationError>`.
+`read_deadline(ms)` konwertuje dodatni budżet milisekund na bezwzględny
+monotoniczny `Instant` (`0` lub wartości ujemne zwracają `Maybe.None`,
+wyłączając budżet). Konstrukcja `WeftReadFuture` przez `read_until` nie
+wykonuje żadnego we/wy. Przy każdym `poll` sprawdza najpierw
+`token.throw_if_cancelled()`, następnie
+`read_deadline_elapsed(deadline, Instant.now())`, a dopiero potem wywołuje
+`poll_transport_read` — dzięki czemu anulowanie ma pierwszeństwo, jeśli
+zbiega się z gotowością lub upływem terminu. `transport_read_cancellable`
+adaptuje `read_until` z `Maybe.None` do zagnieżdżonego kształtu
+`Result<Result<Int, IoError>, CancellationError>`.
 
 ## Ogólna implementacja dla `TcpStream` {#blanket-impl-for-tcpstream}
 
@@ -124,37 +141,57 @@ implement WeftTransport for TcpStream {
 }
 ```
 
-Zdefiniowanie protokołu oddzielnie od `core.net.tcp` pozwala typowi `TcpStream` przyjąć `WeftTransport` poprzez ogólną implementację (blanket implementation), dając jednocześnie adapterom TLS i własnym transportom jeden punkt wiązania.
+Zdefiniowanie protokołu oddzielnie od `core.net.tcp` pozwala `TcpStream` przyjąć
+`WeftTransport` poprzez ogólną implementację, dając jednocześnie adapterom TLS
+i własnym transportom pojedynczy punkt wiązania.
 
 ## Inne implementacje {#other-implementors}
 
 | Typ | Moduł | Uwagi |
 |---|---|---|
 | `TcpStream` | `core.net.tcp` | Ogólna implementacja w `core.net.weft.transport`. |
-| `TlsTransport` | `core.net.weft.tls` | Udostępnia nawiązany `TlsStream` wykonawcom (runners) HTTP i WebSocket. |
-| Własne / makietowe transporty | Kod użytkownika lub testów | Dowolny typ implementujący `WeftTransport` (taki jak potok w pamięci do testów) współpracuje z `serve_http1` oraz `WsSession`. |
+| `TlsTransport` | `core.net.weft.tls` | Udostępnia nawiązany `TlsStream` modułom uruchamiającym HTTP i WebSocket. |
+| Własne transporty / mocki | Kod użytkownika lub testowy | Dowolny typ implementujący `WeftTransport` (taki jak potok w pamięci do testów) działa z `serve_http1` i `WsSession`. |
 
-Implementacje `WeftTransport` dla gniazd domeny Uniksa (`UnixStream`), vsock oraz dwukierunkowych strumieni QUIC nie są zawarte w `core.net.weft`.
+Implementacje `WeftTransport` dla gniazd domeny Unixa (`UnixStream`), vsock
+oraz dwukierunkowych strumieni QUIC nie są uwzględnione w `core.net.weft`.
 
-## Bufory o typie bajtowym {#byte-typed-buffers}
+## Bufory typowane bajtowo {#byte-typed-buffers}
 
-`WeftTransport` przekazuje `List<Byte>` od końca do końca przez `poll_transport_read`, `read_cancellable`, `write_async` oraz `write_frame`, dopasowując się bezpośrednio do `AsyncRead` i `AsyncWrite` bez konwersji elementów przy każdym `await`.
+`WeftTransport` przekazuje `List<Byte>` od końca do końca poprzez
+`poll_transport_read`, `read_cancellable`, `write_async` oraz `write_frame`,
+bezpośrednio dopasowując się do `AsyncRead` i `AsyncWrite` bez jakiejkolwiek
+konwersji elementów przy każdym `.await`.
 
 ## Kontrakt anulowania {#cancellation-contract}
 
-W `read_cancellable` zewnętrzne `Result<_, CancellationError>` przenosi anulowanie: gdy token zadziała, `WeftReadFuture.poll` zwraca `WeftReadError.Cancelled(reason)`, a `transport_read_cancellable` mapuje to na `Result.Err(reason)`. Wewnętrzne `Result<Int, IoError>` przenosi zwykły wynik odczytu: liczbę odczytanych bajtów albo błąd I/O, przy czym `0` oznacza EOF / czyste zamknięcie.
+W `read_cancellable` zewnętrzny `Result<_, CancellationError>` przenosi
+anulowanie: gdy token zostanie wyzwolony, `WeftReadFuture.poll` zwraca
+`WeftReadError.Cancelled(reason)`, a `transport_read_cancellable` mapuje to
+na `Result.Err(reason)`. Wewnętrzny `Result<Int, IoError>` przenosi normalny
+wynik odczytu: odczytane bajty lub błąd we/wy, gdzie `0` oznacza EOF / czyste
+zamknięcie.
 
-Pomiędzy oczekującymi odpytaniami `WeftReadFuture` wybudza `Waker` wywołującego, aby anulowanie i terminy fazowe pozostawały obserwowalne w ramach kooperatywnego odpytywania, nawet jeśli nie nadejdzie zdarzenie gotowości transportu; to kooperatywne ponowne odpytanie nie jest zaparkowanym wybudzeniem reaktora i nie gwarantuje określonego opóźnienia wybudzenia.
+Pomiędzy oczekującymi odpytywaniami `WeftReadFuture` budzi `Waker` wywołującego,
+aby anulowanie i terminy fazowe pozostawały obserwowalne w odpytywaniu
+kooperatywnym nawet wtedy, gdy zdarzenie gotowości transportu nie nadejdzie;
+to kooperatywne ponowne odpytywanie nie jest wybudzeniem zaparkowanego
+reaktora i nie gwarantuje konkretnego opóźnienia wybudzenia.
 
-`write_async` oraz `write_frame` nie udostępniają zewnętrznego kanału anulowania — gdy środowisko uruchomieniowe przekaże bufor do jądra systemu, jego wycofanie grozi wyścigiem. Gdy zapis musi zostać przerwany podczas twardego zamykania, nasłuch wywołuje `shutdown_write`, aby połowicznie zamknąć gniazdo, dzięki czemu kolejne zapisy kończą się niepowodzeniem i zadanie połączenia może się zakończyć.
+`write_async` i `write_frame` nie wystawiają zewnętrznego kanału anulowania —
+gdy środowisko uruchomieniowe przekaże bufor do jądra systemu, wycofanie go
+prowadzi do wyścigu. Gdy zapis musi zostać przerwany podczas twardego
+zatrzymania, nasłuchiwacz wywołuje `shutdown_write`, aby półzamknąć gniazdo,
+dzięki czemu kolejne zapisy kończą się błędem, a zadanie połączenia może się
+zakończyć.
 
-## Status {#status}
+## Znane ograniczenia {#known-limitations}
 
-- **Implementacja**: protokół `WeftTransport`, funkcje pomocnicze `WeftReadFuture` / `read_until` / `read_deadline`, ogólna implementacja dla `TcpStream` oraz adapter `TlsTransport`.
-- **Ograniczenia**: wbudowane adaptery `WeftTransport` dla gniazd domeny Uniksa, vsock i dwukierunkowych strumieni QUIC nie są dostępne; `WeftReadFuture` opiera się na kooperatywnym ponownym odpytywaniu zamiast parkowania w reaktorze.
+- Wbudowane adaptery `WeftTransport` dla gniazd domeny Unixa, vsock oraz dwukierunkowych strumieni QUIC nie są uwzględnione w `core.net.weft`.
+- `WeftReadFuture` polega na kooperatywnym ponownym odpytywaniu zamiast wybudzeń zaparkowanego reaktora podczas sprawdzania terminów i anulowania pomiędzy oczekującymi odczytami.
 
 ## Powiązana dokumentacja {#related-documentation}
 
 - [Połączenie — potok HTTP/1.1](./connection)
 - [TLS](../tls/)
-- [Listener](./listener)
+- [Nasłuchiwacz](./listener)

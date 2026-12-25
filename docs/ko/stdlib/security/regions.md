@@ -2,13 +2,17 @@
 sidebar_position: 13
 title: "regions — Tofte-Talpin 리전 계산법"
 description: "Tofte-Talpin 리전, 수명 환경 및 리전 집합을 모델링하기 위한 대수적 데이터 타입과 이스케이프 검사 함수입니다."
+status: unverified
+status_detail: "Ring 5 (도메인). 적합성 인벤토리에서 core-tests/security/regions는 아직 검증되지 않음(unverified) 상태이며, 런타임 세대 아레나는 core.mem.arena에 있습니다."
 locale: "ko"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "5a0776447d782ed6"
+canonicalSha256: "25e8b737b05c1dbe"
 slug: "/ko/docs/stdlib/security/regions"
 ---
 
 # `core.security.regions` — 리전 계산법 {#core-security-regions-region-calculus}
+
+**Ring 5 (`domain`) — 대수적 Tofte-Talpin 리전 계산법 모델**
 
 ## 이 모듈의 실제 역할 {#what-is-this-module-really}
 

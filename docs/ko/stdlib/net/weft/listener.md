@@ -2,9 +2,11 @@
 sidebar_position: 5
 title: "리스너 — 수락 루프, 2단계 종료, SO_REUSEPORT"
 description: "공유 수락 루프, 일반 HTTP/1.1 및 TLS 변형을 위한 ConnectionRunner 프로토콜, 우아한 드레인 및 강제 중지, 연결별 태스크 격리, 동시성 예산 강제를 갖춘 TCP 리스너."
+status: unverified
+status_detail: "수락 루프, ConnectionRunner, PlainHttp1Runner, 2단계 드레인/종료 및 SO_REUSEPORT 바인딩은 core.net.weft.listener에 구현되어 있습니다. 완전한 네이티브 서빙 및 종료 수명 주기는 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "4b7addbc1768e2bd"
+canonicalSha256: "a205b1d609e88321"
 slug: "/ko/docs/stdlib/net/weft/listener"
 ---
 
@@ -139,7 +141,7 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     public fn shutdown_token(&self) -> CancellationToken
     public fn drain_handle(&self) -> Shared<AtomicBool>
 
-    /// 1단계 종료: 새 연결 수락을 중단하고 keep-alive 연결에
+    /// 우아한 드레인: 새 연결 수락을 중단하고 keep-alive 연결에
     /// 다음 응답 시 `Connection: close`를 기록하도록 신호를 보냅니다.
     public fn begin_drain(&self)
 
@@ -212,14 +214,11 @@ QUIC / UDP의 경우 유사한 패턴으로 eBPF 연결 ID 라우터를 사용�
 이는 의도된 전파 경계이며, 완전한 네이티브 종료 및 정리 정확성은 여전히 위의
 커버리지 제한의 적용을 받습니다.
 
-## 상태 {#status}
+## 알려진 제한 사항 {#known-limitations}
 
-- **구현 범위**: 수락 루프, 드레인 및 `SO_REUSEPORT` 바인드.
-- **적합성**: `graceful_shutdown` 및 `slow_loris_pool_exhaustion` 스위트에
-  수명 주기 제어 테스트가 포함되어 있습니다. 위의 집중된 원자적 및 HTTP 검사는
-  완전한 네이티브 서빙 또는 종료 정확성을 입증하지는 않습니다.
-- **현재 릴리스 범위 외**: io_uring 다중 샷(multi-shot) 수락, 등록된 버퍼 및
-  제로 카피 전송에는 추가 커널 내장 함수(intrinsics)가 필요합니다.
+- 위의 집중된 원자적 및 인터프리터 HTTP 검사는 완전한 네이티브 서빙 또는 종료 정확성을 입증하지는 않습니다(위 주의 사항 참고).
+- Linux에서의 `io_uring` 다중 샷(multi-shot) 수락, 등록된 고정 버퍼 및 제로 카피 전송에는 추가 커널 내장 함수(intrinsics)가 필요합니다.
+- 무중단 블루/그린 UDP/QUIC 재시작을 위한 eBPF 연결 ID 라우팅은 구현되지 않았습니다.
 
 ## 관련 문서 {#related-documentation}
 

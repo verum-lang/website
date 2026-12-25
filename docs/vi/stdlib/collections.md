@@ -5,14 +5,40 @@ description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — mọi b�
 status: partial
 locale: "vi"
 canonicalId: "stdlib/collections"
-canonicalSha256: "523ead1ba5c0afc6"
+canonicalSha256: "f4d3cc655e034a4e"
 slug: "/vi/docs/stdlib/collections"
 ---
 
 # `core.collections` — Danh sách, Ánh xạ, Tập hợp, Hàng đợi hai đầu {#core-collections-lists-maps-sets-deques}
 
-Cấu trúc dữ liệu trung thực về ngữ nghĩa. Bạn làm việc với giao thức; trình biên dịch
-chọn phần cài đặt phù hợp.
+Cấu trúc dữ liệu trung thực về ngữ nghĩa trải rộng trên hai vòng phụ thuộc trong `core/rings.toml`:
+`collections.{list, map, set, slice}` nằm ở **Vòng 0 (`primitive`)** (trong đó `List`, `Map`, và `Set` được tự động tái xuất bởi `core.prelude`), còn mô-đun tổng `core.collections` và mọi cấu trúc còn lại (hàng đợi hai đầu, multiset, heap, B-tree, bộ nhớ đệm, phác thảo xác suất, trie, đồ thị, rừng tập hợp rời rạc, và lấy mẫu có trọng số) nằm ở **Vòng 2 (`data`)**.
+
+```verum
+mount core.collections.{Deque, BinaryHeap};
+
+fn main() {
+    // List, Map, và Set khả dụng qua core.prelude; hãy mount tường minh các cấu trúc khác.
+    let mut queue: Deque<Int> = Deque.new();
+    queue.push_back(10);
+    queue.push_back(20);
+    assert_eq(queue.pop_front(), Maybe.Some(10));
+
+    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
+    assert_eq(heap.pop(), Maybe.Some(9));
+}
+```
+
+### Bảng tra cứu mount — tái xuất ở gốc so với mount từ mô-đun con {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
+
+`core/collections/mod.vr` tái xuất các vật chứa cốt lõi cùng một số phác thảo tại gốc `core.collections`, trong khi các cấu trúc chuyên biệt phải được mount từ mô-đun con định nghĩa chúng:
+
+| Bề mặt nhập khẩu | Các mục khả dụng |
+|---|---|
+| `core.prelude` *(tự động)* | `List`, `Map`, `Set` |
+| `mount core.collections.prelude.*;` | `List`, `list`, `Map`, `map`, `Set`, `set`, `Deque`, `deque`, `BinaryHeap`, `BTreeMap`, `BTreeSet` |
+| `mount core.collections.{...};` *(tái xuất ở gốc)* | `List` (+ trình duyệt, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, trình duyệt, `map`), `Set` (+ trình duyệt, `set`), `Multiset` (+ trình duyệt), `Deque` (+ trình duyệt, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ các mục nhập, trình duyệt, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`*_PRECISION`, `CountMinSketch`/`CountMinError`, hằng số `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
+| **Bắt buộc mount mô-đun con** *(không tái xuất ở gốc)* | `core.collections.lru.LruCache`, `core.collections.reservoir.Reservoir`, `core.collections.trie.Trie`, `core.collections.graph.{Edge, UEdge}`, `core.collections.adjacency_list.AdjacencyList`, `core.collections.toposort.{TopoGraph, TopoError}`, `core.collections.union_find.{UnionFindInt, UnionFind}`, `core.collections.alias_sampler.{AliasSampler, AliasError}` |
 
 ## Trạng thái mô-đun {#module-status}
 
@@ -42,7 +68,7 @@ Các kiểm tra thu hẹp, đẩy phần tử, đặt trước dung lượng và
 |---|---|
 | **complete** | Bao gồm mọi yêu cầu của **stable**, cộng thêm ngưỡng bao phủ mà danh mục tuân thủ đặt ra cho mức cao nhất: các định luật đại số được ghim bằng kiểm thử thuộc tính, tích hợp liên thư viện chuẩn đã được xác minh, và các phát hiện từ kiểm toán mô-đun đã được xử lý hoặc chuyển tuyến. Mức hoàn chỉnh cũng đòi hỏi kiểm tra đầu-cuối trên cả trình thông dịch và backend AOT gốc; chỉ riêng **stable** không hàm ý điều này. |
 | **stable** | Bộ kiểm thử được bao phủ đạt yêu cầu dưới trình thông dịch. Phạm vi hỗ trợ gốc phải được nêu riêng; trạng thái này không thiết lập sự tương đương giữa các backend. Xem [quy ước trạng thái dùng chung](./status-convention.md#status-keywords). |
-| **partial** | Chỉ một tập con của API có độ bao phủ đã đo đạc. Hãy tham khảo các giới hạn theo từng backend trước khi sử dụng; chỉ một bài kiểm thử đạt hoặc không bị bỏ qua không phải là bảo đảm an toàn cho môi trường sản xuất. |
+| **partial** | Chỉ một tập con của API có độ bao phủ tuân thủ. Hãy tham khảo các giới hạn theo từng backend trước khi sử dụng; chỉ một bài kiểm thử đạt hoặc không bị bỏ qua không phải là bảo đảm an toàn cho môi trường sản xuất. |
 | **regression-only** | Mô-đun bị chặn bởi các lỗi ở thư viện chuẩn tuyến trên hoặc cấp độ ngôn ngữ. Các kiểm thử API công khai vẫn bị vô hiệu hóa; chỉ các kiểm thử hồi quy được gắn `@ignore` mới ghim lại dạng lỗi. Không dùng trong môi trường sản xuất. |
 | **undocumented** | Tài liệu trong tham chiếu này là nguồn chính thức, và mô-đun chưa được đưa qua bộ kiểm thử tuân thủ `core-tests/`. Trang hiện tại là ảnh chụp theo nỗ lực tốt nhất của mã nguồn; nó có thể lệch khỏi hành vi lúc chạy. |
 | **unverified** | Bộ kiểm thử tuân thủ chưa được chạy trên mô-đun này, nên không có mục nào trên hàng của nó là kết quả đo đạc. Khác với **undocumented**: mô-đun CÓ được nối vào `core-tests/`, nhưng chưa có kết quả nào được ghi nhận kể từ khi kiểm tra tính sống bắt đầu yêu cầu kết quả đó. |
@@ -55,7 +81,7 @@ Các kiểm tra thu hẹp, đẩy phần tử, đặt trước dung lượng và
 | `multiset.vr` | **partial** | [core-tests/collections/multiset](https://github.com/verum-lang/verum/tree/main/core-tests/collections/multiset) — hàm tạo, truy vấn mượn, đại số đếm và giữ lại bị gián đoạn đều đạt dưới trình thông dịch. Việc chèn trùng lặp ở mã gốc với khóa affine có thể báo sai số lượng. [Multiset](#multiset-hash-bag-with-multiplicities). |
 | `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — độ bao phủ dưới trình thông dịch gồm `get`, `get_mut` qua ranh giới vòng đệm, `contains`, `clear` + nạp lại, `with_capacity`, các trường hợp biên phần tử đơn, `push_front` lặp lại, rút cạn rồi nạp lại, và đẩy/lấy xen kẽ. |
 | `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — khởi tạo, `push_pop` và `replace` ở mọi biến thể, `try_push`, phần tử đơn, chèn theo cả hai thứ tự, phần tử trùng lặp, chuyển đổi danh sách, `clear`, và rút hàng loạt đều được bao phủ bằng các bộ truy cập chỉ mục an toàn. |
-| `btree.vr` | partial | Trình thông dịch hỗ trợ chèn, tra cứu khả biến và xóa trên các ánh xạ đã có dữ liệu. Các kiểm thử thực thi việc tách nút gốc, gộp nút và sắp xếp các khóa do người dùng định nghĩa. [Kiểm thử B-tree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) |
+| `btree.vr` | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — trình thông dịch thực thi việc chèn, tra cứu khả biến, xóa, tách nút gốc, gộp nút và sắp xếp các khóa do người dùng định nghĩa; trạng thái danh mục là `regression-only`. |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — truy cập mượn, tìm kiếm theo khóa, sắp xếp ổn định các phần tử affine, các khối liên tiếp và kết quả đầu tiên của trình duyệt cửa sổ và tách được bao phủ dưới trình thông dịch. [Tiện ích lát cắt](#slice-utilities-slice-vr) |
 | `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — độ mới gần đây, xung đột và giá trị thay thế có sở hữu được bao phủ dưới trình thông dịch. [Bộ nhớ đệm](#caches) |
 | `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — mượn giá trị còn sống, hết hạn theo mốc thời gian, dọn sạch và đẩy ra theo dung lượng được thực thi dưới trình thông dịch; trạng thái danh mục là `regression-only`. [Bộ nhớ đệm](#caches) |
@@ -68,7 +94,7 @@ Các kiểm tra thu hẹp, đẩy phần tử, đặt trước dung lượng và
 | `alias_sampler.vr`  | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — khởi tạo `AliasSampler` bị chặn bởi RNG và bố cục bản ghi bao bọc; các biến thể `AliasError` được bao phủ. |
 | `toposort.vr` | **unverified** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — [Bộ sưu tập đồ thị](#graph-collections) mô tả thứ tự phụ thuộc, xung đột, cạnh trùng lặp, chu trình và duyệt tiêu thụ; trạng thái danh mục là `unverified`. |
 | `trie.vr` | **partial** | [core-tests/collections/trie](https://github.com/verum-lang/verum/tree/main/core-tests/collections/trie) — tra cứu chính xác, liệt kê tiền tố, khóa rỗng và quyền sở hữu giá trị affine được bao phủ dưới trình thông dịch. [Trie byte](#byte-trie) |
-| `union_find.vr` | Rừng dày đặc và tổng quát | [Truy vấn dùng chung, nén đường đi và xung đột khóa](#unionfindint-and-unionfind-disjoint-set-union) |
+| `union_find.vr` | **unverified** | [core-tests/collections/union_find](https://github.com/verum-lang/verum/tree/main/core-tests/collections/union_find) — rừng tập hợp rời rạc dày đặc (`UnionFindInt`) và tổng quát (`UnionFind<T>`) với nén đường đi và xử lý xung đột; trạng thái danh mục là `unverified`. [Tập hợp rời rạc](#unionfindint-and-unionfind-disjoint-set-union) |
 
 ### Trie byte {#byte-trie}
 
@@ -88,6 +114,24 @@ có thể gây lỗi bộ nhớ. Trình biên dịch gốc cũng có thể từ 
 khi chuyển đổi chúng sang lát cắt byte.
 
 ### Bộ sưu tập đồ thị {#graph-collections}
+
+#### Từ vựng cạnh (`core.collections.graph`) {#edge-vocabulary-core-collections-graph}
+
+`core.collections.graph` định nghĩa các kiểu cạnh có hướng dùng chung cho cả `core.collections.adjacency_list` và `core.math.graph`. Hãy mount trực tiếp qua `mount core.collections.graph.{Edge, UEdge};` (không tái xuất tại `core.collections`).
+
+```verum
+public type Edge<V, L> is {
+    public src: V,
+    public tgt: V,
+    public label: L,
+};
+
+public type UEdge<V> is Edge<V, ()>;  // cạnh có hướng không nhãn
+```
+
+`Edge<V, L>` cài đặt `Clone` khi `V: Clone` và `L: Clone`.
+
+#### `AdjacencyList<V, L>` và `TopoGraph<N>` {#adjacencylist-and-topograph}
 
 `AdjacencyList<V, L>` bảo toàn thứ tự chèn đỉnh. `add_edge` đăng ký
 cả hai đầu mút, giữ nguyên các cạnh song song theo thứ tự chèn và di chuyển
@@ -135,6 +179,7 @@ trình thông dịch.
 | `count_min.vr` | `CountMinSketch` — tần suất cho câu hỏi "X xuất hiện bao nhiêu lần?" |
 | `reservoir.vr` | `Reservoir<T>` — lấy mẫu luồng đồng đều theo Thuật toán R |
 | `consistent_hash.vr` | `ConsistentHashRing` — phân phối tương thích Ketama |
+| `alias_sampler.vr` | `AliasSampler`, `AliasError` — phương pháp bí danh Walker cho lấy mẫu có trọng số O(1) |
 
 Mỗi bộ sưu tập khai báo các giao thức khả dụng cho các kiểu phần tử của nó.
 Ví dụ, `List<T>` cài đặt `IntoIterator`, và `list.iter()` trả về
@@ -878,11 +923,15 @@ chèn khác nhau vẫn so sánh bằng nhau.
 
 Bộ đệm vòng. Đẩy/lấy ở cả hai đầu tốn O(1).
 
-| | |
+| Hàm tạo | Hành vi |
 |---|---|
-| `Deque.new()` |  |
-| `Deque.with_capacity(cap)` |  |
-| `let q = [1, 2, 3]` |  |
+| `Deque.new()` | Tạo một hàng đợi hai đầu rỗng. |
+| `Deque.with_capacity(cap)` | Cấp phát trước chỗ cho ít nhất `cap` phần tử (panic nếu cấp phát thất bại). |
+| `Deque.try_with_capacity(cap)` | Cấp phát trước có thể thất bại, trả về `Maybe<Deque<T>>`. |
+| `Deque.from(list)` | Di chuyển các phần tử từ một `List<T>` có sở hữu (`From<List<T>>`). |
+| `Deque.from_list(&list)` | Sao chép (`clone`) các phần tử từ một `List<T>` mượn (`T: Clone`). |
+| `Deque.from_iter(iter)` | Xây dựng hàng đợi hai đầu bằng cách tiêu thụ bất kỳ `Iterator<Item = T>` nào. |
+| `deque(&[1, 2, 3])` | Hàm trợ giúp tiện lợi (tái xuất tại `core.collections`) sao chép từ một lát cắt (`T: Clone`). |
 
 ```verum
 q.len()  q.is_empty()  q.capacity()
@@ -1254,21 +1303,30 @@ Trên macOS, quá trình biên dịch gốc cũng có thể từ chối đích p
 |---|---|---|
 | `List<T>` | bộ đệm liên tiếp có thể tăng trưởng, hệ số = 2 | có thể ghi đè bằng `@repr(contiguous, growth = N)` |
 | `Map<K,V>` | dò tìm Robin Hood trong mã nguồn; vùng lưu trữ trình thông dịch riêng | Xem [Hỗ trợ Map](#map-support); mã nguồn và trình thông dịch dùng biểu diễn mục khác nhau. |
-| `Set<T>` | Swiss-set | giống `Map` |
+| `Set<T>` | `Map<T, ()>` dò tìm Robin Hood | lớp bọc mỏng trên `Map<T, ()>`; kế thừa `Eq` và `Hash` không phụ thuộc thứ tự |
+| `Multiset<T>` | `Map<T, Int>` dò tìm Robin Hood | lưu đệm tổng `cardinality()` và số lượng phân biệt `distinct_len()` |
 | `BTreeMap<K,V>` | B-tree bậc tối thiểu 6 | tối đa mười một khóa mỗi nút |
 | `BTreeSet<T>` | `BTreeMap<T, ()>` | sắp xếp theo `T: Ord` |
 | `BinaryHeap<T>` | heap nhị phân lưu trên mảng | bố cục nhị phân |
 | `Deque<T>` | bộ đệm vòng | phép xoay chỉ cập nhật con trỏ |
 
----
+## So sánh độ phức tạp {#complexity-comparison}
 
-## Xem thêm {#see-also}
+| Bộ sưu tập | Tra cứu / Truy cập | Chèn | Xóa | Đẩy / Lấy hai đầu | Duyệt có thứ tự |
+|---|---|---|---|---|---|
+| `List<T>` | `O(1)` theo chỉ mục; `O(n)` tìm kiếm | `O(1)`* cuối, `O(n)` giữa | `O(1)` cuối / `swap_remove`, `O(n)` giữ thứ tự | `O(1)`* cuối, `O(n)` đầu | Thứ tự chỉ mục |
+| `Deque<T>` | `O(1)` theo chỉ mục | `O(1)`* đầu/cuối, `O(n)` giữa | `O(1)` đầu/cuối, `O(n)` giữa | `O(1)`* cả hai đầu | Thứ tự chèn / hàng đợi |
+| `Map<K, V>` | `O(1)` trung bình | `O(1)`* trung bình | `O(1)` trung bình | — | Không xác định |
+| `Set<T>` | `O(1)` trung bình | `O(1)`* trung bình | `O(1)` trung bình | — | Không xác định |
+| `Multiset<T>` | `O(1)` trung bình | `O(1)`* trung bình | `O(1)` trung bình | — | Không xác định |
+| `BTreeMap<K, V>` / `BTreeSet<T>` | `O(log n)` | `O(log n)` | `O(log n)` | `O(log n)` nhỏ nhất/lớn nhất (`pop_first`/`pop_last`) | Thứ tự `Ord` tăng dần |
+| `BinaryHeap<T>` / `MinHeap<T>` | `O(1)` xem phần tử lớn nhất/nhỏ nhất | `O(log n)` | `O(log n)` lấy phần tử lớn nhất/nhỏ nhất | `O(log n)` | Qua `drain_sorted` / `into_sorted_list` (`O(n log n)`) |
+| `LruCache<K, V>` | `O(1)` trung bình | `O(1)` trung bình | `O(1)` trung bình | `O(1)` đẩy ra theo LRU | Thứ tự vừa dùng gần nhất |
+| `Trie<V>` | `O(\|key\|)` byte | `O(\|key\|)` byte | `O(\|key\|)` byte | — | Duyệt tiền tố |
+| `UnionFindInt` / `UnionFind<T>` | `O(α(n))`* (`find`), `O(log n)` (`representative`) | `O(1)` | — | — | — |
+| `AliasSampler` | `O(1)` mỗi lượt rút có trọng số | `O(n)` dựng bảng (`from_weights`) | — | — | — |
 
-- **[base](/vi/docs/stdlib/base)** — giao thức `Iterator` và các bộ thích ứng.
-- **[text](/vi/docs/stdlib/text)** — `Text` (về ngữ nghĩa là "bộ sưu tập các vô hướng Unicode").
-- **[math](/vi/docs/stdlib/math)** — véc-tơ bit độ rộng cố định (`core.math.bitvec.BitVec`) và các bộ sưu tập toán học.
-- **[sync](/vi/docs/stdlib/sync)** — các lớp bọc có khóa (`Mutex<List<T>>`, v.v.).
-- **[Ngôn ngữ → mẫu](/vi/docs/language/patterns)** — mẫu lát cắt, mẫu bản ghi, mẫu phần còn lại trên các kiểu này.
+*\* Độ phức tạp khấu hao qua các lần đổi kích thước hoặc các bước nén đường đi.*
 
 ---
 
@@ -1395,7 +1453,7 @@ let upper_bound = cms.estimate(b"user:alice");   // có thể báo dư nhưng kh
 ```
 
 Cormode & Muthukrishnan 2005. Độ rộng w = ⌈e / ε⌉, độ sâu d =
-⌈ln(1/δ)⌉. Các ô u32 bão hòa — không tràn số quay vòng ngay cả với các mục
+⌈ln(1/δ)⌉. Các ô `UInt32` bão hòa — không tràn số quay vòng ngay cả với các mục
 nóng vượt quá 4 tỷ lượt quan sát.
 
 ### `Reservoir<T>` {#reservoir}
@@ -1443,7 +1501,7 @@ let replicas: List<Text> = ring.nodes_for_key(b"key", 3);
 ```
 
 Suy dẫn vị trí tương thích Ketama — các vị trí nút ảo
-là `sha256(node_name + "-" + decimal(vnode_idx))[..8]` dưới dạng u64
+là `sha256(node_name + "-" + decimal(vnode_idx))[..8]` dưới dạng `UInt64`
 little-endian. Tương thích mức dây truyền với memcached Ketama, Redis ring_hash,
 bộ cân bằng tải `ring_hash` của Envoy.
 
@@ -1451,6 +1509,45 @@ Thêm/xóa một nút chỉ làm dịch chuyển `key_count / node_count`
 mục (tính chất băm nhất quán). `nodes_for_key(key, N)`
 trả về N nút phân biệt theo thứ tự ưu tiên — nút chính trước,
 rồi đến các bản sao.
+
+---
+
+## `AliasSampler` — lấy mẫu có trọng số O(1) (`core.collections.alias_sampler`) {#aliassampler-o-1-weighted-sampling-core-collections-aliassampler}
+
+Phương pháp bí danh Walker (được dựng bằng thuật toán hai hàng đợi `O(n)` của Vose) rút các chỉ mục rời rạc từ những trọng số không âm hữu hạn tùy ý trong thời gian `O(1)` cho mỗi lượt rút bằng entropy CSPRNG (`random_u64` kèm lấy mẫu loại bỏ để triệt tiêu độ lệch modulo). Hãy mount tường minh từ `core.collections.alias_sampler` (không tái xuất tại `core.collections`).
+
+```verum
+public type AliasError is
+    | EmptyWeights
+    | NonFiniteWeight(Int)
+    | NegativeWeight(Int);
+
+public type AliasSampler is { /* bảng xác suất + bảng bí danh */ };
+
+implement AliasSampler {
+    public fn from_weights(weights: &[Float]) -> Result<AliasSampler, AliasError>;
+    public fn sample(&self) -> Int;                           // chỉ mục trong 0..self.len()
+    public fn sample_from<T: Clone>(&self, items: &[T]) -> T; // bản sao của phần tử được rút
+    public fn len(&self) -> Int;
+}
+```
+
+`AliasError` cài đặt `Display`, `Debug`, `PartialEq`, và `Eq`. Các trọng số có thể chưa chuẩn hóa; trọng số bằng 0 không bao giờ được rút, trong khi lát cắt rỗng hoặc véc-tơ toàn trọng số 0 trả về `AliasError.EmptyWeights`.
+
+```verum
+mount core.collections.alias_sampler.{AliasSampler, AliasError};
+
+fn pick_backend() -> Result<Text, AliasError> {
+    let weights: [Float; 3] = [1.0, 3.0, 6.0];
+    let sampler = AliasSampler.from_weights(&weights[..])?;
+    let backends: [Text; 3] = ["canary".clone(), "eu-west".clone(), "us-east".clone()];
+    Result.Ok(sampler.sample_from(&backends[..]))
+}
+```
+
+:::note{title="Trạng thái tuân thủ hiện tại"}
+`core.collections.alias_sampler` mang trạng thái **regression-only** trong danh mục tuân thủ: các biến thể `AliasError` đã được bao phủ trong khi việc khởi tạo `AliasSampler` vẫn bị chặn bởi giới hạn phân giải liên mô-đun được nêu tại [Kiến trúc bộ sưu tập](#collection-architecture).
+:::
 
 ---
 
@@ -1596,3 +1693,13 @@ một lời gọi vượt qua ranh giới mô-đun được phân giải bằng 
 mô-đun tạo ra nó, nên một thân hàm thư viện chuẩn được chạm tới gián tiếp — một mô-đun gốc
 mà chương trình không bao giờ `mount` trực tiếp — có thể rơi nhầm vào một hàm
 không liên quan. Cả bốn đều có chung giới hạn phân giải lời gọi liên mô-đun đó.
+
+---
+
+## Xem thêm {#see-also}
+
+- **[base](/vi/docs/stdlib/base)** — giao thức `Iterator` và các bộ thích ứng.
+- **[text](/vi/docs/stdlib/text)** — `Text` (về ngữ nghĩa là "bộ sưu tập các vô hướng Unicode").
+- **[math](/vi/docs/stdlib/math)** — véc-tơ bit độ rộng cố định (`core.math.bitvec.BitVec`) và các bộ sưu tập toán học.
+- **[sync](/vi/docs/stdlib/sync)** — các lớp bọc có khóa (`Mutex<List<T>>`, v.v.).
+- **[Ngôn ngữ → mẫu](/vi/docs/language/patterns)** — mẫu lát cắt, mẫu bản ghi, mẫu phần còn lại trên các kiểu này.

@@ -19,7 +19,7 @@ status_defects:
     summary: "Bir uyku (sleep) boyunca geçen süreyi ölçmek yorumlayıcı altında güvenilir değildir. Bunun yerine her iki tarafta doğrudan saati okuyun."
 locale: "tr"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "9b11ace0e15fe0a2"
+canonicalSha256: "cc81ad49c01eb345"
 slug: "/tr/docs/stdlib/runtime"
 ---
 
@@ -45,28 +45,30 @@ profilin uyguladığı türlenmiş arayüzlerdir; *(kayıt)* olarak işaretlenen
 ## Alt modül durum özeti {#submodule-status-overview}
 
 Aşağıdaki tablo `core-tests/runtime/` genelindeki alt modül bazlı
-uyumluluk durumunu özetler.
+uyumluluk durumunu özetler (Halka 3; `runtime.thread` ve `runtime.pool`,
+`core.async` için alttaki işletim sistemi iş parçacığı ve işçi havuzu
+ilkellerini sağlar):
 
-| Modül | Durum | Notlar |
+| Modül | Durum | Uyumluluk paketi ve notlar |
 |---|---|---|
-| `runtime.env` | partial | — |
-| `runtime.cbgr` | complete (interp) | bellek güvenliği yüzeyinin kanonik yeniden dışa aktarımı |
-| `runtime.sync` | regression-only | [senkronizasyon API'lerini](./sync.md) yeniden dışa aktarır; mutex koruma yaşam süresi eksik |
-| `runtime.syscall` | complete (interp) | ince kanonik yeniden dışa aktarım |
-| `runtime.time` | complete (interp) | kanonik yeniden dışa aktarım; nitelikli adlar doğru bağlanır |
-| `runtime.tls` | complete (interp) | canlı iş parçacığına yerel gidiş-dönüşler |
-| `runtime.text` | partial | bir Unicode büyük/küçük harf kategorisi çifti yanlış sınıflandırılmış |
-| `runtime.async_ops` | partial | bir uyku boyunca ölçülen geçen süre güvenilir değildir |
-| `runtime.ctx_bridge` | partial | tek bir bağlam yuvasına paralel yazmalar tutarlı değildir |
-| `runtime.pool` | partial | gönderme ve birleştirme çalışır; tutamak üzerinden değer alma uygulanmamıştır |
-| `runtime.thread` | partial | Açıkça `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` kapsamındadır (FreeBSD modül sınırında hariç tutulmuştur). macOS yerel iş parçacıkları başlatma (spawn), birleştirme (join) ve ayırmayı (detach) destekler; yorumlayıcı kendi çağrı yığınını yakalar ve yerel iş parçacığı oluşturmayı reddeder. |
-| `runtime.config` | partial | iki görüntüleme yolu eksik |
-| `runtime.stack_alloc` | partial | Yığın, arena ve havuz ayırmaları kaynak derlemeli ve kayıtlı VBC'de çalışır; const jenerik yöntemler için arşiv aramasının ayrı bir sınırlaması vardır. |
-| `runtime.recovery` | partial | bir kapsam koruması üzerindeki yabancı `Drop` uygulaması çalıştırılmaz |
-| `runtime.spawn` | partial | yapılandırılmış ayrık görevler seçenekleri için zamanlayıcı desteği gerektirir |
-| `runtime.task_queue` | partial | Jenerik kuyruklar halka başına bir mutex kullanır. Yerel eşzamanlılık ayrı doğrulama gerektirir. |
-| `runtime.supervisor` | complete (interp) | yerel ödünç alınmış kök-gözetmen erişimi başarısız olabilir; aşağıya bakın |
-| `runtime.mod` | partial | senkron kapsamlar yorumlayıcıda iş parçacığına yerel durumu geri yükler; yerel geri çağrı girişinde çözümlenmemiş bir sahiplik sınırlaması vardır |
+| `runtime.env` | `partial` | [`core-tests/runtime/env`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/env) — `ExecutionEnv`, `CapabilityContext`, `RecoveryContext` |
+| `runtime.cbgr` | `regression-only` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — CBGR çalışma zamanı yüzeyinin kanonik yeniden dışa aktarımı |
+| `runtime.sync` | `regression-only` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — yalnızca `spin_loop_hint` için ince yeniden dışa aktarım (`core.intrinsics.runtime.sync` içinden) |
+| `runtime.syscall` | `regression-only` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — ham sistem çağrısı içsel öğelerinin ince kanonik yeniden dışa aktarımı |
+| `runtime.time` | `regression-only` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — `core.intrinsics.runtime.time` ince yeniden dışa aktarımı |
+| `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — iş parçacığına yerel yuva yeniden dışa aktarımları |
+| `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — bir Unicode büyük/küçük harf kategorisi çifti yanlış sınıflandırılmış |
+| `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — bir uyku boyunca ölçülen geçen süre yorumlayıcı altında güvenilir değildir |
+| `runtime.ctx_bridge` | `regression-only` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — tek bir bağlam yuvasına paralel yazmalar tutarlı değildir |
+| `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — gönderme ve birleştirme çalışır; `ThreadPool`, `fn(Int) -> Int` / `fn(Int)` geri çağrılarını kabul eder |
+| `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` kapsamındadır; yerel macOS iş parçacıkları başlatma/birleştirme/ayırmayı desteklerken yorumlayıcı yerel iş parçacığı oluşturmayı reddeder |
+| `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — profil yapılandırması (`RuntimeConfig`, `IoOp`); iki görüntüleme yolu eksik |
+| `runtime.stack_alloc` | `unverified` | [`core-tests/runtime/stack_alloc`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/stack_alloc) — yığın, arena ve havuz ayırıcılar kaynak derlemeli ve kayıtlı VBC'de çalışır; const jenerik yöntemler için arşiv aramasının ayrı bir sınırlaması vardır |
+| `runtime.recovery` | `partial` | [`core-tests/runtime/recovery`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/recovery) — yeniden deneme politikaları ve devre kesiciler; bir kapsam koruması üzerindeki yabancı `Drop` çalıştırılmaz |
+| `runtime.spawn` | `partial` | [`core-tests/runtime/spawn`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/spawn) — yapılandırılmış ayrık görevler seçenekleri için zamanlayıcı desteği gerektirir |
+| `runtime.task_queue` | `partial` | [`core-tests/runtime/task_queue`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/task_queue) — jenerik kuyruklar halka başına bir mutex kullanır; yerel eşzamanlılık ayrı doğrulama gerektirir |
+| `runtime.supervisor` | `partial` | [`core-tests/runtime/supervisor`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/supervisor) — yorumlayıcı kök-gözetmen erişimi geçer; yerel ödünç alınmış kök-gözetmen erişimi başarısız olabilir |
+| `runtime.mod` | `partial` | [`core-tests/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/mod) — senkron kapsamlar yorumlayıcıda iş parçacığına yerel durumu geri yükler; yerel geri çağrı girişinde bir sahiplik sınırlaması vardır |
 
 Arka uç kapsamı ayrı olarak doğrulanmalıdır. Başarılı yorumlayıcı
 denetimleri, yerel döndürülen referans veya kaynak yaşam süresi
@@ -101,7 +103,7 @@ temizliği de henüz eksiktir. Bkz. [mutex sınırlamaları](./sync.md#mutex) ve
 | `runtime.stack_alloc` | Sabit tamponlu `StackAllocator`, `ArenaAllocator` ve `PoolAllocator`. |
 | `runtime.task_queue` | İş çalan (work-stealing) ve sınırlı kuyruklar (`WorkDeque`, `Stealer`, `StealResult`, `WorkStealingPool`, `BoundedQueue`). |
 | `runtime.syscall` | Platform `sys.*` içsel (intrinsic) içe aktarımları.               |
-| `runtime.sync`    | Senkronizasyon bağlantıları (`core.sync`'ten yeniden dışa aktarımlar). |
+| `runtime.sync`    | Yalnızca `spin_loop_hint` için ince yeniden dışa aktarım (`core.intrinsics.runtime.sync` içinden). |
 | `runtime.cbgr`    | CBGR-çalışma zamanı bağlantısı: nesil / çağ (epoch) izleyicileri. |
 | `runtime.ctx_bridge` | Yuva tabanlı bağlam erişimi ile dilin `using [...]` tümcesi arasında köprü kurar. |
 | `runtime.text`    | Çalışma zamanı metin içsel öğelerini yeniden dışa aktarır.        |
@@ -736,9 +738,19 @@ gelse bile onu denetler. Bir değer veya referans yakalayan geri çağrı,
 iş kuyruğa girmeden önce reddedilir.
 
 Yerel bir havuz işçilerini yeniden kullanır. Süreç genelindeki havuz ilk
-gönderimde başlar. `submit` ve `global_submit`, `fn(Int) -> Int` türünde
-bir geri çağrı kabul eder. Her biri bir `PoolTaskHandle` döndürür,
-böylece işler herhangi bir sırada toplanabilir.
+gönderimde başlar. `pool.submit(func, arg)` bir örnek yöntemiyken
+`ThreadPool.global_submit(func, arg)` `ThreadPool` üzerinde **statik** bir
+yöntemdir; her ikisi de `fn(Int) -> Int` kabul eder ve bir `PoolTaskHandle`
+döndürür, böylece işler herhangi bir sırada toplanabilir.
+
+| Yöntem | Tür | İmza |
+|---|---|---|
+| `ThreadPool.new` | Statik | `fn new(num_workers: Int) -> ThreadPool` (`<= 0` olduğunda varsayılan `4`) |
+| `ThreadPool.submit` | Örnek | `fn submit(&self, func: fn(Int) -> Int, arg: Int) -> PoolTaskHandle` |
+| `ThreadPool.global_submit` | Statik | `fn global_submit(func: fn(Int) -> Int, arg: Int) -> PoolTaskHandle` |
+| `ThreadPool.dispatch` | Örnek | `fn dispatch(&self, func: fn(Int), arg: Int)` |
+| `ThreadPool.global_dispatch` | Statik | `fn global_dispatch(func: fn(Int), arg: Int)` |
+| `PoolTaskHandle.join` | Örnek | `fn join(&mut self) -> Int` (eşgüçlü; sonraki çağrılar `0` döndürür) |
 
 ```verum
 mount core.runtime.pool.ThreadPool;
@@ -782,20 +794,20 @@ bir tutamağı düşürmek tamamlanmayı bekler ve sonucu atar.
 ## Zaman — `runtime.time` {#time-runtime-time}
 
 `runtime.time`, `core.intrinsics.runtime.time` içindeki kanonik ve
-bağlı bildirimlerin İNCE BİR YENİDEN DIŞA AKTARIMIDIR — her iki katman
+bağlı bildirimlerin ince bir yeniden dışa aktarımıdır — her iki katman
 için tek doğruluk kaynağıdır ve çalışma zamanı ağaçlarını çoğaltmak
-yerine tek bir kanonik tanımı korur. `Instant` / `Duration` ve takvim
-yüzeyi burada değil, [`core.time`](/tr/docs/stdlib/time) içinde yer
+yerine tek bir kanonik tanımı korur. `Instant`, `Duration` ve takvim
+türleri burada değil, [`core.time`](/tr/docs/stdlib/time) içinde yer
 alır.
 
 ```verum
 public mount core.intrinsics.runtime.time.{
-    monotonic_nanos,   // fn() -> Int — monotonik, her iki katman
-    realtime_secs,     // fn() -> Int — Unix saniyeleri
-    realtime_nanos,    // fn() -> Int — Unix nanosaniyeleri
-    num_cpus,          // fn() -> Int — mantıksal CPU sayısı
-    sleep_ms,          // fn(Int)
-    sleep_ns,          // fn(Int)
+    monotonic_nanos,   // fn() -> UInt64 — monotone nanoseconds
+    realtime_secs,     // fn() -> Int64  — Unix seconds
+    realtime_nanos,    // fn() -> UInt64 — Unix nanoseconds
+    num_cpus,          // fn() -> Int    — logical CPU count
+    sleep_ms,          // fn(ms: UInt64)
+    sleep_ns,          // fn(ns: UInt64)
 };
 ```
 
@@ -925,17 +937,53 @@ Derleme zamanında profil zorlaması — örneğin `no_heap` altında
 `Heap.new(v)` kullanımını reddetmek — uygulanmamıştır; bkz.
 [çalışma zamanı katmanları → profiller](/tr/docs/architecture/runtime-tiers#axis-3-runtime-profiles).
 
-## Süreç / oturum — `core.concurrency` {#process-session-core-concurrency}
+## Bağlam köprüsü — `runtime.ctx_bridge` {#context-bridge-runtime-ctxbridge}
 
-Asıl `runtime` dışında ancak yakından ilişkili iki küçük modül:
+`core.runtime.ctx_bridge`, AOT tarafından üretilen `CtxGet`, `CtxProvide`,
+`CtxEnd` ve başlatma (spawn) sıçrama noktalarını `core.sys.common` içindeki
+kanonik yuva deposuna bağlar (AOT altında platform TLS yuvaları; Katman 0
+altında yorumlayıcının `ContextStack` yapısı).
 
-- `core.concurrency.process` — alt süreç başlatma (`Command`,
-  `Child`, `ExitStatus`, stdin/stdout/stderr boruları).
-- `core.concurrency.session` — terminal oturum yardımcıları (PTY
-  ayırma, sinyal yayılımı, iş denetimi).
+| İşlev | İmza | Davranış |
+|---|---|---|
+| `env_ctx_get` | `fn env_ctx_get(slot_id: Int) -> Int` | `slot_id` için ham yuva sözcüğünü okur; ayarlanmamış veya aralık dışı ise `0` döndürür. |
+| `env_ctx_set` | `fn env_ctx_set(slot_id: Int, value: Int)` | `value` değerini `slot_id` yuvasına yükler; `slot_id`, `0..CONTEXT_SLOT_COUNT` dışındaysa panikler. |
+| `env_ctx_end` | `fn env_ctx_end(slot_id: Int)` | Kapsam çıkışında `slot_id` yuvasını temizler; `slot_id`, `0..CONTEXT_SLOT_COUNT` dışındaysa panikler. |
+| `env_active_slot_count` | `fn env_active_slot_count() -> Int` | `0..CONTEXT_SLOT_COUNT` aralığında şu anda dolu olan bağlam yuvalarını sayar. |
+| `env_install_parent_contexts` | `fn env_install_parent_contexts(slots_ptr: Int, count: Int)` | Bir üst başlatma arabelleğinden `count` adet paketlenmiş 16 baytlık `(slot_id: Int64, value: Int64)` girdisini null, negatif sayı ve taşma korumalarıyla alt iş parçacığının TLS yuvalarına kopyalar. |
 
-Bunlar **[stdlib → eşzamanlılık](/tr/docs/stdlib/concurrency)** altında
-belgelenmiştir.
+## İş çalma ve sınırlı kuyruklar — `runtime.task_queue` {#work-stealing-and-bounded-queues-runtime-taskqueue}
+
+`core.runtime.task_queue`, (yürütücünün dahili sabit boyutlu `ChaseLevDeque`
+yapısından ayrı olarak) mutex korumalı jenerik iş çalan çift uçlu kuyruklar
+ve sınırlı bir MPMC FIFO kuyruğu sağlar. Sahipler en yeni görevlerini
+çıkarırken (`pop_back`), hırsızlar en eski görevi alır (`pop_front`).
+
+| Tür | Temel yöntemler | Anlambilim |
+|---|---|---|
+| `StealResult<T>` | `Success(T) \| Empty \| Retry`; `is_success()`, `is_empty()`, `into_option() -> Maybe<T>` | Engelleyici olmayan bir çalma girişiminin sonucu (kurban kuyruğun kilidi çekişmeli olduğunda `Retry`). |
+| `WorkDeque<T: Send>` | `new()`, `with_capacity(cap)`, `stealer() -> Stealer<T>`, `push(value)`, `pop() -> Maybe<T>`, `try_pop()`, `len()`, `is_empty()`, `capacity()` | Sahip tarafı çift uçlu kuyruk (`DEFAULT_CAPACITY = 256`, `MIN_CAPACITY = 16`, `MAX_CAPACITY = 1 << 24`). `T: Send` olduğunda `Send` + `Sync` uygular. |
+| `Stealer<T: Send>` | `steal() -> StealResult<T>`, `steal_retry() -> Maybe<T>`, `steal_batch(&mut List<T>, max: Int) -> Int`, `len()`, `is_empty()`, `Clone` | Klonlanabilir hırsız tutamacı. `steal()` meşgul halkaları `Retry` ile atlar; `steal_retry()` ve `steal_batch()` kilidi bekler. |
+| `WorkStealingPool<T: Send>` | `new(worker_count)`, `deque(worker_id) -> &WorkDeque<T>`, `stealers_for(worker_id) -> &List<Stealer<T>>`, `try_steal(worker_id, start_index: &mut Int) -> Maybe<T>`, `total_tasks() -> Int` | Başarı durumunda `start_index` değerini ilerleten döngüsel (round-robin) eş çalmalı işçi başına çift uçlu kuyruk koleksiyonu. |
+| `BoundedQueue<T: Send>` | `new(capacity)`, `try_push(value) -> Result<(), T>`, `try_pop() -> Maybe<T>`, `len()`, `is_empty()`, `is_full()`, `capacity()` | Sınırlı MPMC FIFO (kapasite ikinin kuvvetine yukarı yuvarlanır, en az 2). Dolu bir kuyruk öğeyi düşürmeden `Result.Err(value)` döndürür. |
+
+## Türlenmiş eşzamanlılık — `core.concurrency` {#typed-concurrency-core-concurrency}
+
+`core.async` ve `core.sync` dışındaki daha üst düzey türlenmiş eşzamanlılık
+modelleri için **[`core.concurrency`](/tr/docs/stdlib/concurrency)** belgesine
+bakın:
+
+- `core.concurrency.process` — eşzamanlı süreçlerin türlenmiş kanallar
+  üzerinde birleştiği Hoare-CSP ve π-kalkülüsü süreç cebri.
+- `core.concurrency.session` — protokol uyuşmazlıklarını ve kilitlenmeleri
+  önlemek için derleme zamanında denetlenen Honda-Vasconcelos-Kubo oturum
+  türlü kanal protokolleri (`Send`, `Recv`, `End`).
+
+İşletim sistemi alt süreç yürütümü (`Command`, `Child`, `ExitStatus`,
+`Stdio`) için **[`core.io`](/tr/docs/stdlib/io)** (`core.io.process`)
+belgesine bakın.
+Terminal ve TTY denetimi için **[`core.term`](/tr/docs/stdlib/term)**
+belgesine bakın.
 
 ## Ayrıca bkz. {#see-also}
 
@@ -945,8 +993,12 @@ belgelenmiştir.
   — yürütme modu, CBGR güvenlik katmanları ve altı çalışma zamanı profili.
 - **[stdlib → async](/tr/docs/stdlib/async)** — `Future`, `Task`,
   `nursery`, `spawn_with`, kanallar, akışlar.
+- **[stdlib → concurrency](/tr/docs/stdlib/concurrency)** — π-kalkülüsü
+  süreç cebri ve oturum türlü protokoller.
+- **[stdlib → io](/tr/docs/stdlib/io)** — dosyalar, akışlar ve alt süreçler (`core.io.process`).
 - **[stdlib → sync](/tr/docs/stdlib/sync)** — mutex'ler, rwlock'lar,
   atomikler, bariyerler.
+- **[stdlib → term](/tr/docs/stdlib/term)** — terminal stillendirmesi, düzeni ve TTY ilkelleri.
 - **[dil → asenkron ve eşzamanlılık](/tr/docs/language/async-concurrency)**
   — kullanıcıya dönük dil yapıları.
 - **[dil → hata işleme](/tr/docs/language/error-handling)** —

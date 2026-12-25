@@ -4,8 +4,10 @@ title: Yerleşim
 description: "Rect, LayoutConstraint, FlexLayout, GridLayout — üç tamamlayıcı yerleşim motoru."
 locale: "tr"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "fff7fd0aa48f1368"
+canonicalSha256: "d67c414fa57862cf"
 slug: "/tr/docs/stdlib/term/concepts/layout-system"
+status: unverified
+status_detail: "core.term.layout için kavramsal kılavuz; core-tests/term/layout/constraint kısmi kapsama sahipken rect, flex ve grid paketleri doğrulanmamış durumdadır."
 ---
 
 # Yerleşim {#layout}

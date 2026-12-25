@@ -2,13 +2,17 @@
 sidebar_position: 11
 title: secrets — penyimpanan rahasia Vault / cloud
 description: Protokol SecretStore terpadu dengan backend AWS Secrets Manager, GCP Secret Manager, dan HashiCorp Vault.
+status: unverified
+status_detail: "Ring 5.5 (integration-client); AwsCredentials bersama berada di core.security.aws_credentials (Ring 5). core-tests/security/secrets/core_protocol masih berstatus unverified dalam inventaris, dan klien Vault/AWS/GCP memerlukan akses jaringan asinkron ke titik akhir langsung atau lokal."
 locale: "id"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "b16d3e203aabd78f"
+canonicalSha256: "d502a8f5a696bcd1"
 slug: "/id/docs/stdlib/security/secrets"
 ---
 
 # `core.security.secrets` — penyimpanan rahasia {#core-security-secrets-secret-stores}
+
+**Ring 5.5 (`integration-client`) — Protokol `SecretStore` terpadu dengan klien Vault, AWS, dan GCP Verum murni**
 
 :::note{title="Transpor HTTPS dan konfigurasi Verum murni"}
 
@@ -357,8 +361,11 @@ async fn load_prod_credentials() -> Result<Secret, SecretError> {
   melalui token SA yang diproyeksikan.
 - `Chain([Environment, InstanceMetadata])` adalah pola umum —
   gunakan variabel lingkungan secara lokal, peran instans di produksi, dengan kode yang sama.
-- Akses lintas akun melalui `assume_role` merupakan peningkatan di masa mendatang;
-  saat ini konfigurasikan klien dengan kredensial yang sudah berada di
+- `AwsCredentials` didefinisikan di `core.security.aws_credentials` (Ring 5,
+  dibagi dengan penandatanganan S3 SigV4) dan diekspor ulang oleh
+  `core.security.secrets.aws` dan `core.security.secrets`.
+- Pengambilan peran lintas akun (`AssumeRole`) tidak disertakan;
+  konfigurasikan klien dengan kredensial yang sudah dibatasi cakupannya ke
   akun target.
 
 ---
@@ -515,10 +522,11 @@ audit.
 
 ### Backend dev / pengujian {#dev-test-backends}
 
-Tiruan `InMemorySecretStore` lokal untuk pengujian merupakan peningkatan di masa
-mendatang. Saat ini, pengujian dijalankan terhadap server dev Vault
-lokal (`vault server -dev`) atau menyuntikkan tiruan yang mengimplementasikan
-`SecretStore`.
+Tidak ada penyimpanan tiruan (mock) dalam-memori bawaan yang disertakan di
+`core.security.secrets`. Untuk pengujian lokal, arahkan klien ke server dev
+Vault lokal (`vault server -dev`), konfigurasikan
+`AWS_ENDPOINT_URL_SECRETSMANAGER` / `GCP_SECRET_MANAGER_ENDPOINT`, atau sediakan
+tipe buatan pengujian yang mengimplementasikan `SecretStore`.
 
 ---
 

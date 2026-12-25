@@ -1,19 +1,18 @@
 ---
 sidebar_position: 6
 title: "Model galat — IntoResponse, WeftError, ExtractRejection"
-description: "Galat bertipe yang selalu dirender. Klasifikasi lima sumbu (Transient / Permanent / Security / Client / Upstream) mendorong kebijakan coba ulang, pemutus sirkuit, dan pelepasan beban secara otomatis."
+description: "Galat bertipe yang selalu dirender melalui IntoResponse, dengan klasifikasi WeftErrorCategory lima sumbu yang menggerakkan middleware coba ulang, pemutus sirkuit, dan pelepasan beban."
+status: unverified
+status_detail: "IntoResponse, WeftError, WeftErrorCategory, dan ExtractRejection diimplementasikan di core.net.weft.error; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "7dc7be8ddb77d1c2"
+canonicalSha256: "90cce5424b5ee5eb"
 slug: "/id/docs/stdlib/net/weft/error"
 ---
 
 # `core.net.weft.error` {#core-net-weft-error}
 
-Model galat Verum menjadikan "setiap galat harus dirender menjadi respons"
-sebagai kontrak bertipe, bukan sekadar harapan saat runtime.
-
-Sumber: `core/net/weft/error.vr`.
+Model galat Weft menjadikan "setiap galat dirender menjadi respons HTTP" sebagai kontrak bertipe yang ditegakkan pada waktu kompilasi melalui `IntoResponse`, dipasangkan dengan `WeftErrorCategory` agar lapisan ketahanan mengklasifikasikan kegagalan secara konsisten.
 
 ## `IntoResponse` — setiap galat dirender {#intoresponse-every-error-renders}
 
@@ -26,38 +25,20 @@ public type IntoResponse is protocol {
 };
 ```
 
-Galat terkait setiap handler mengimplementasikan `IntoResponse`. Pada batas
-rute, `into_route_result` bawaan mengembalikan respons yang dirender.
-`WeftError` menimpa metode tersebut untuk mengembalikan galat terklasifikasi aslinya.
-Oleh karena itu pemanggil dapat membedakan batas waktu handler dari respons aplikasi
-dengan status 409 atau 422.
+Setiap tipe asosiasi `Handler.Error` harus mengimplementasikan `IntoResponse`. Pada batas router, `into_route_result` bawaan mengonversi galat aplikasi menjadi `Result.Ok(response)`. `WeftError` menimpa `into_route_result` untuk mempertahankan dirinya sebagai `Result.Err(self)` agar middleware luar (seperti `TimeoutLayer`, `RetryLayer`, atau `CircuitBreakerLayer`) dapat membedakan habis waktu atau kelebihan beban kerangka kerja dari respons `409` atau `422` tingkat aplikasi.
 
-Implementasi bawaan mencakup kasus-kasus umum:
+Implementasi `IntoResponse` bawaan mencakup tipe kembalian umum:
 
-```verum
-implement IntoResponse for Response {
-    fn into_response(self) -> Response { self }
-}
+| Tipe | Respons yang dirender |
+| --- | --- |
+| `Response` | Diteruskan tanpa perubahan |
+| `StatusCode` | Respons kosong dengan status tersebut (`resp_status(code)`) |
+| `Text` | Respons teks UTF-8 `200 OK` (`resp_text(text)`) |
+| `()` | Respons kosong `200 OK` (`resp_ok()`) |
+| `WeftError` | `self.status()` + `self.public_message()` (dipertahankan sebagai `Result.Err` melintasi batas rute) |
+| `ExtractRejection` | `413` untuk `PayloadTooLarge`, `400` untuk varian lainnya + `self.public_message()` |
 
-implement IntoResponse for StatusCode {
-    fn into_response(self) -> Response { resp_status(self) }
-}
-
-implement IntoResponse for Text {
-    fn into_response(self) -> Response { resp_text(self) }
-}
-
-implement IntoResponse for () {
-    fn into_response(self) -> Response { resp_ok() }
-}
-```
-
-Jadi mengembalikan `Ok("hello")` dari handler sudah cukup — `Text`
-mengimplementasikan `IntoResponse`. Mengembalikan `Ok(())` mengembalikan 200 dengan
-isi kosong. Mengembalikan `Err(StatusCode.new(404))` mengembalikan 404 dengan
-isi kosong.
-
-## `WeftErrorCategory` — taksonomi yang mendorong kebijakan {#wefterrorcategory-taxonomy-that-drives-policy}
+## `WeftErrorCategory` — taksonomi kebijakan lima sumbu {#wefterrorcategory-five-axis-policy-taxonomy}
 
 ```verum
 public type WeftErrorCategory is
@@ -66,40 +47,27 @@ public type WeftErrorCategory is
     | ErrSecurity
     | ErrClient
     | ErrUpstream;
-```
 
-Lima sumbu, masing-masing dengan status HTTP bawaan dan bit dapat-dicoba-ulang:
-
-| Varian | Status bawaan | Dapat dicoba ulang | Kapan |
-|---|---|---|---|
-| `ErrTransient` | 503 Service Unavailable | ya | Kehabisan kapasitas, pacing, gangguan jaringan sementara. |
-| `ErrPermanent` | 500 Internal Server Error | tidak | Pelanggaran invarian internal, status tak tertangani. |
-| `ErrSecurity` | 403 Forbidden | tidak | Kegagalan autentikasi, ketidakcocokan kapabilitas — jangan pernah gemakan ke klien. |
-| `ErrClient` | 400 Bad Request | tidak | Masukan cacat, kegagalan validasi. |
-| `ErrUpstream` | 502 Bad Gateway | ya | Galat layanan hilir, batas waktu hulu. |
-
-Pengakses:
-
-```verum
 implement WeftErrorCategory {
-    public fn default_status(&self) -> StatusCode
-    public fn is_retryable(&self) -> Bool
+    public fn default_status(&self) -> StatusCode;
+    public fn is_retryable(&self) -> Bool;
 }
 ```
 
-Taksonomi ini secara langsung mendorong perilaku middleware:
+| Varian | Status bawaan | Dapat dicoba ulang | Kapan |
+| --- | --- | :---: | --- |
+| `ErrTransient` | `503 Service Unavailable` | Ya | Kehabisan kapasitas, habis waktu, gangguan jaringan sementara |
+| `ErrPermanent` | `500 Internal Server Error` | Tidak | Pelanggaran invarian internal, status tak tertangani |
+| `ErrSecurity` | `403 Forbidden` | Tidak | Kegagalan autentikasi atau otorisasi — jangan pernah gaungkan detail internal |
+| `ErrClient` | `400 Bad Request` | Tidak | Masukan klien cacat atau kegagalan validasi |
+| `ErrUpstream` | `502 Bad Gateway` | Ya | Galat layanan hilir atau kegagalan transpor hulu |
 
-- `RetryLayer` membaca `category()` pada galat layanan dalam.
-  Hanya `Transient` dan `Upstream` yang dicoba ulang — mencoba ulang
-  galat `Client` (400) adalah pemborosan kapasitas yang tidak bermakna.
-- `CircuitBreakerLayer` hanya menghitung `Transient` dan `Upstream`
-  terhadap laju kegagalan pemutus. Handler yang memunculkan
-  `Client` 1000x berturut-turut tidak memicu pemutus sirkuit.
-- `TracingLayer` dan `MetricsLayer` dapat meredupkan verbositas
-  galat `Client` (diharapkan) dan memperkuat galat `Permanent`
-  (selalu menarik perhatian).
+Lapisan middleware memeriksa `category()` secara langsung:
 
-## `WeftError` — galat dasar untuk kegagalan internal kerangka kerja {#wefterror-base-error-for-framework-internal-failures}
+- `RetryLayer` hanya mencoba ulang galat yang `category().is_retryable()`-nya bernilai `true` (`ErrTransient`, `ErrUpstream`), menghindari percobaan ulang sia-sia pada galat klien `400`.
+- `CircuitBreakerLayer` hanya menghitung galat yang dapat dicoba ulang (`ErrTransient`, `ErrUpstream`) dan respons HTTP `502`/`503`/`504` untuk memicu pemutus sirkuit.
+
+## `WeftError` — galat kerangka kerja {#wefterror-framework-errors}
 
 ```verum
 public type WeftError is
@@ -111,37 +79,19 @@ public type WeftError is
     | Overloaded
     | UpstreamIo(Text)
     | Internal(Text);
-```
 
-Setiap varian memiliki:
-
-- `category()` yang dipetakan ke salah satu dari lima nilai `WeftErrorCategory`
-  (mis. `Timeout` adalah `ErrTransient`, `Internal` adalah `ErrPermanent`).
-- `status()` yang mengembalikan `StatusCode` tertentu (mis. `Timeout` adalah
-  504, `Overloaded` adalah 503).
-- `public_message()` — pesan yang aman digemakan untuk isi
-  respons. Galat internal dengan sengaja **tidak** menyertakan
-  alasan sisi pengembang di dalam pesan publik.
-- Implementasi `IntoResponse` yang mengirimkan `status()` beserta
-  `public_message()` ke klien.
-
-```verum
 implement WeftError {
     public fn category(&self) -> WeftErrorCategory;
     public fn status(&self) -> StatusCode;
     public fn public_message(&self) -> Text;
 }
-
-implement IntoResponse for WeftError {
-    fn into_response(self) -> Response {
-        let status = self.status();
-        let msg = self.public_message();
-        resp_with_body_text(resp_status(status), msg)
-    }
-}
 ```
 
-## `ExtractRejection` — galat ekstraktor bertipe {#extractrejection-typed-extractor-errors}
+- `Timeout` memetakan ke `ErrTransient` / HTTP `504`.
+- `Overloaded` memetakan ke `ErrTransient` / HTTP `503`.
+- `Internal(detail)` memetakan ke `ErrPermanent` / HTTP `500` dan sengaja menghilangkan `detail` dari `public_message()` agar diagnostik internal tidak bocor ke klien.
+
+## `ExtractRejection` — kegagalan ekstraktor bertipe {#extractrejection-typed-extractor-failures}
 
 ```verum
 public type ExtractRejection is
@@ -153,98 +103,61 @@ public type ExtractRejection is
     | MissingContext(Text);
 ```
 
-`Rejection` setiap ekstraktor adalah `ExtractRejection` secara langsung
-atau tipe lain yang mengimplementasikan `IntoResponse`. Pemetaan bawaan:
-
-- `PayloadTooLarge` -> 413
-- lainnya -> 400
-
-`public_message()` memformat detail terstruktur menjadi
-pesan yang terbaca manusia: `` parameter `id` = `abc` is not a valid integer ``.
+`ExtractRejection` memetakan `PayloadTooLarge` ke HTTP `413` dan semua varian lainnya ke HTTP `400`, memformat rincian terstruktur melalui `public_message()`.
 
 ## Pola galat aplikasi {#application-error-pattern}
 
-Aplikasi umum mendefinisikan taksonominya sendiri di atas galat
-kerangka kerja:
+Definisikan galat domain yang mengimplementasikan `IntoResponse` menggunakan pembangun `core.net.weft.response_ext` (`resp_not_found`, `resp_bad_request`, `resp_internal_error`, `resp_status`, `resp_with_body_text`):
 
 ```verum
+mount core.net.http.{Response, StatusCode};
+mount core.net.weft.error.{IntoResponse};
+mount core.net.weft.response_ext.{
+    resp_not_found, resp_bad_request, resp_internal_error,
+    resp_status, resp_with_body_text,
+};
+
 type ApiError is
     | NotFound(Text)
-    | ValidationError(List<FieldError>)
+    | ValidationError(Text)
     | InternalError(Text)
     | Unauthorized;
 
 implement IntoResponse for ApiError {
     fn into_response(self) -> Response {
         match self {
-            NotFound(what) =>
-                Response.not_found(f"{what} not found"),
-            ValidationError(errors) =>
-                Response.bad_request(Json { inner: errors }),
-            InternalError(msg) => {
-                // Ke log: detail lengkap.
-                Logger.error(f"internal: {msg}");
-                // Ke klien: minimal.
-                Response.internal_server_error("internal error")
-            },
-            Unauthorized =>
-                Response.unauthorized(),
+            ApiError.NotFound(what) =>
+                resp_with_body_text(resp_not_found(), f"{what} not found"),
+            ApiError.ValidationError(reason) =>
+                resp_with_body_text(resp_bad_request(), reason),
+            ApiError.InternalError(_detail) =>
+                // Catat `_detail` secara internal; kembalikan badan generik ke klien.
+                resp_with_body_text(resp_internal_error(), "internal error"),
+            ApiError.Unauthorized =>
+                resp_status(StatusCode.unauthorized()),
         }
     }
 }
 ```
 
-Handler mengembalikan `Result<T, ApiError>`. Kompilator memeriksa setiap jalur
-mengembalikan `Ok(T)` (yang mengimplementasikan `IntoResponse` melalui `T`)
-atau `Err(ApiError)` (yang mengimplementasikannya melalui impl di atas).
-Tidak ada jalur yang tidak dirender.
+Lihat [tenggat permintaan](./service#set-a-request-deadline) untuk cara `TimeoutLayer` mempertahankan varian `WeftError` sambil merender galat `IntoResponse` kustom.
 
-## Rantai galat dan sumber {#error-chains-and-source}
+## `errdefer` untuk pembersihan jalur galat {#errdefer-for-error-path-cleanup}
 
-Peningkatan mendatang menambahkan `Error` sebagai protokol kelas satu:
+Gunakan `errdefer` milik Verum untuk menjalankan pembersihan sumber daya secara eksklusif ketika fungsi keluar dengan `Result.Err(...)`:
 
 ```verum
-public type Error is protocol {
-    fn message(&self) -> Text;
-    fn source(&self) -> Maybe<&dyn Error>;
-    fn backtrace(&self) -> Maybe<Backtrace>;
-    fn category(&self) -> ErrorCategory;
-};
-```
-
-`source()` menyediakan rantai — `HandlerError -> RepositoryError ->
-DbError -> IoError`. Middleware pencatatan mengurai seluruh rantai
-menjadi rekaman JSON terstruktur; klien hanya melihat `public_message()`
-tingkat atas.
-
-Lapisan tenggat waktu permintaan mempertahankan varian dan muatan `WeftError` milik handler. Untuk galat kustom, lapisan memanggil `IntoResponse.into_route_result`. Implementasi bawaan mengembalikan respons yang dihasilkan oleh `into_response`, termasuk status HTTP-nya. Permintaan yang kedaluwarsa menghasilkan `WeftError.Timeout`. [Tenggat waktu permintaan](./service#set-a-request-deadline)
-
-## `errdefer` — pembersihan jalur galat {#errdefer-error-path-cleanup}
-
-`errdefer` Verum mendaftarkan blok yang hanya berjalan jika fungsi
-mengembalikan `Err`:
-
-```verum
-async fn acquire_and_process(pool: &Pool) -> Result<Data, E> {
+async fn acquire_and_process(pool: &Pool) -> Result<Data, PoolError> {
     let conn = pool.acquire().await?;
-    errdefer { pool.release(conn); }     // pembersihan hanya saat galat
+    errdefer { pool.release(conn); }
     let data = conn.query().await?;
-    pool.release(conn);                   // jalur normal
-    Ok(data)
+    pool.release(conn);
+    Result.Ok(data)
 }
 ```
 
-Weft menggunakannya pada jalur panas (peroleh buffer -> errdefer lepas ->
-gunakan -> lepas saat berhasil). Tidak perlu boilerplate `try-finally`.
+## Lihat juga {#see-also}
 
-## Status {#status}
-
-- **Implementasi**: lengkap untuk `WeftError`; protokol `Error` kelas satu
-  dengan `source()` dan `backtrace()` belum diimplementasikan.
-- **Kesesuaian**: pengujian `error_shape` lulus.
-
-## Dokumentasi terkait {#related-documentation}
-
-- [Service / Layer / ServiceBuilder](./service) — galat mengalir melalui komposisi lapisan.
-- [Handler & ekstraktor](./handler) — `ExtractRejection` adalah galat ekstraktor bertipe.
-- [Tekanan balik](./backpressure) — menggunakan `category().is_retryable()`.
+- [Service / Layer / ServiceBuilder](./service) — propagasi galat antar lapisan dan `TimeoutLayer`.
+- [Ekstraktor Handler & FromRequest](./handler) — `ExtractRejection` dan `JsonExtractError`.
+- [Tekanan balik & pelepasan beban](./backpressure) — `WeftError.Overloaded` dan `category().is_retryable()`.

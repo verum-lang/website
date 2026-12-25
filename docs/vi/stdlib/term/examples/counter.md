@@ -4,8 +4,10 @@ title: Bộ đếm
 description: "\"Hello world\" của TEA — một bộ đếm tăng giảm tương tác."
 locale: "vi"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "60404df3b528cc8d"
+canonicalSha256: "ce52bacf023a2073"
 slug: "/vi/docs/stdlib/term/examples/counter"
+status: unverified
+status_detail: "Ví dụ hướng dẫn từng bước sử dụng core.term.app và core.term.widget; các bộ kiểm thử tuân thủ Layer 5 và Layer 6 vẫn chưa được xác minh trong INVENTORY.md."
 ---
 
 # Bộ đếm {#counter}

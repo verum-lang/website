@@ -1,14 +1,17 @@
 ---
 title: "core.database.mysql — 純 Verum 實作的 MySQL 8 驅動程式"
-description: "純 Verum 實作的 MySQL 8 二進位協定 — 不依賴 libmysqlclient，無需 FFI 墊片。支援仿射（affine）交易、COM_STMT_PREPARE/EXECUTE 預備陳述式、caching_sha2_password 驗證，以及預設的 REPEATABLE READ 隔離等級。"
+description: "純 Verum 實作的 MySQL 8 二進位協定 — 不依賴 libmysqlclient，無需 FFI 墊片。支援仿射（affine）交易、COM_STMT_PREPARE/EXECUTE 預備陳述式、caching_sha2_password 驗證、GTID 集合代數與 binlog CDC 串流。"
 status: partial
+status_detail: "Ring 5（領域層）。caching_sha2_password 與線路訊框／型別在 core-tests/database/mysql 中具有直譯器測試涵蓋率；非同步連線池、二進位 JSON、具型別預備陳述式與即時網路路徑在清單中仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "1cc686e75a3f5729"
+canonicalSha256: "ce6baf3b6a1277f7"
 slug: "/zh-tw/docs/stdlib/database-mysql"
 ---
 
 # `core.database.mysql` — 純 Verum 實作的 MySQL 8 驅動程式 {#core-database-mysql-pure-verum-mysql-8-driver}
+
+**Ring 5（`domain`）— 純 Verum MySQL 8.0 二進位協定驅動程式**
 
 `core.database.mysql` — 代號 **spindle (mysql backend)** — 是 MySQL 8.0 二進位協定的純 Verum 實作。其編碼器與解碼器不使用 `libmysqlclient` FFI 墊片（shim）。這並不會移除底層[網路執行期](./net.md)的相依性。
 
@@ -88,9 +91,9 @@ mount core.database.mysql.{
 };
 
 with_transaction(&mut conn, |c| {
-    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
-    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
-    Ok(())
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)")?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1")?;
+    Result.Ok(())
 })?;
 ```
 
@@ -203,10 +206,39 @@ public type StmtParam is
 
 當 binlog 事件佇列已滿時，背景工作執行緒會讓出（yield）執行權，直到讀取器騰出空間為止。事件會保留其線路順序。在直譯器中，從閒置的伺服器 Socket 讀取時，仍可能會佔用提交工作的執行緒。
 
-## 尚不支援的功能 {#what-s-not-in-this-module-yet}
+## GTID 集合代數與從偏移量恢復複寫 {#gtid-set-algebra-and-resume-from-offset-replication}
+
+`core.database.mysql.gtid`（自 `core.database.mysql` 重新匯出）實作了正準 MySQL GTID 集合的解析、格式化、集合代數，以及用於 `COM_BINLOG_DUMP_GTID` 與 `ET_PREVIOUS_GTIDS` 事件的二進位線路序列化。
+
+```verum
+mount core.database.mysql.{
+    GtidSet, GnoInterval, GnoIntervalSet,
+    parse_gtid_set, format_gtid_set,
+    encode_gtid_wire, decode_gtid_wire,
+    BinlogConfig, BinlogStartFrom, BfGtidSet,
+};
+
+fn resume_binlog_from_gtid(server_id: Int, executed: &Text) -> Result<BinlogConfig, DbError> {
+    // 嚴格解析：若 UUID 或區間格式錯誤則回傳 DbError
+    let gtid_set: GtidSet = parse_gtid_set(executed)?;
+    Result.Ok(BinlogConfig.from_gtid_set(server_id, gtid_set))
+}
+```
+
+| 項目 | 簽章／方法 | 備註 |
+|---|---|---|
+| `GnoInterval` | `new(start, end)`、`singleton(gno)`、`contains(&self, gno)`、`count(&self)` | 記憶體內的閉區間 `[start, end]`（`end >= start`）；於二進位線路上轉換為半開區間 `[start, end + 1)` |
+| `GnoIntervalSet` | `new()`、`is_empty()`、`arity()`、`count()`、`contains(gno)`、`add(iv)`、`clone()` | 每個來源 UUID 下已排序、不重疊且最大程度合併的區間集合 |
+| `GtidSet` | `new()`、`is_empty()`、`arity()`、`count()`、`contains(&uuid, gno)`、`add_gtid(uuid, gno)`、`add_interval(uuid, iv)`、`union(&other)`、`intersect(&other)`、`subtract(&other)`、`clone()` | 依 UUID 排序的正準集合，支援完整集合代數 |
+| `parse_gtid_set` / `format_gtid_set` | `fn(&Text) -> Result<GtidSet, DbError>` / `fn(&GtidSet) -> Text` | 來回轉換 MySQL 的 `uuid:1-100:200` 文字格式；錯誤時回報 `GTID_PARSE_BAD_UUID`、`GTID_PARSE_BAD_INTERVAL`、`GTID_PARSE_EMPTY_INTERVAL` 與 `GTID_PARSE_MISSING_COLON` |
+| `encode_wire` / `decode_wire` | `fn(&GtidSet) -> List<Byte>` / `fn(&[Byte]) -> Result<GtidSet, DbError>` | 重新匯出為 `encode_gtid_wire` / `decode_gtid_wire`，用於 `COM_BINLOG_DUMP_GTID` 二進位酬載（`GTID_DECODE_TRUNCATED`、`GTID_DECODE_BAD_INTERVAL`） |
+| `BinlogStartFrom.BfGtidSet` | `BfGtidSet { gtid_set: GtidSet }` | 由 `BinlogConfig.from_gtid_set`、`BinlogConfig.try_from_gtid_text` 與 `BinlogConfig.from_gtid` 使用的結構化起始位置 |
+
+從持久儲存體載入檢查點時，建議優先使用 `BinlogConfig.try_from_gtid_text(server_id, text)` 或 `BinlogConfig.from_gtid_set(server_id, set)`；`BinlogConfig.from_gtid` 在解析失敗時會靜默退回為空的 `GtidSet`。
+
+## 目前限制 {#current-limitations}
 
 * 在 `MtmDisable` 模式下，串流會直接讀寫 TCP。TLS 升級會消耗連線。加密連線需要執行期提供者（runtime provider）來處理交握與記錄操作。
-* 群組複寫（Group replication）拓撲偵測 — 針對讀取偏好工作負載的主/從（primary/secondary）路由。規格 §6.3.5。
-* 用於從偏移量恢復複寫的 GTID 追蹤。
+* 尚未實作群組複寫（Group replication）拓撲偵測與主/從（primary/secondary）讀取路由。
 
 另請參閱：[stdlib → database](./database.md) 以了解跨廠商介面，以及 [stdlib → database (postgres)](./database-postgres.md) 以了解姊妹實作。

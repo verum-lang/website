@@ -13,7 +13,7 @@ status_defects:
     summary: "La compilazione nativa può rifiutare chiamate tramite un inizializzatore generico. Un wrapper che inoltra un riferimento a un record memorizzato può fallire quando il chiamante legge un campo."
 locale: "it"
 canonicalId: "stdlib/sync"
-canonicalSha256: "b7791d19f15a9bd1"
+canonicalSha256: "a9750d3da3f9521e"
 slug: "/it/docs/stdlib/sync"
 ---
 
@@ -22,17 +22,26 @@ slug: "/it/docs/stdlib/sync"
 Operazioni atomiche, tipi di locking, variabili di condizione, barriere
 e protocolli marcatori `Send`/`Sync`.
 
-| File | Contenuto |
-|---|---|
-| `atomic.vr` | `AtomicInt`, `AtomicU8`..`AtomicU64`, `AtomicBool`, `AtomicPtr<T>`, `MemoryOrdering` (Relaxed/Acquire/Release/AcqRel/SeqCst), alias `AtomicOrdering`, `fence(order)`, `SpinLock`, `FutexLock` |
-| `mutex.vr` | `Mutex<T>`, `MutexGuard<T>`, `LockResult<T>`, `TryLockResult<T>`, `PoisonError<T>`, `TryLockError<T>` |
-| `rwlock.vr` | `RwLock<T>`, `RwLockReadGuard<T>`, `RwLockWriteGuard<T>` |
-| `once.vr` | `Once`, `OnceState` (New/InProgress/Done/Poisoned), `OnceLock<T>` |
-| `semaphore.vr` | `Semaphore`, `SemaphoreGuard` |
-| `condvar.vr` | `Condvar`, `WaitTimeoutResult`, `CondvarNotifyGuard`, `producer_consumer_pair<T>` |
-| `barrier.vr` | `Barrier`, `BarrierWaitResult`, `Phaser`, `CountDownLatch` |
-| `waitgroup.vr` | `WaitGroup` |
-| `mod.vr` | Riesportazioni di livello superiore + implementazioni dei protocolli marcatori `Send`/`Sync` + `prelude` |
+### Stratificazione in ring e percorsi di mount {#ring-layering-and-mount-paths}
+
+`core.sync` abbraccia due ring della libreria standard poiché le primitive atomiche risiedono al confine tra hardware e syscall mentre i contenitori con lock risiedono nel livello dati:
+
+| Livello | Modulo | Ring | Riesportato da `core.sync`? |
+|---|---|---|---|
+| **Atomiche e lock a basso livello** | `core.sync.atomic` | **Ring 1 (`platform`, coeso)** | `AtomicInt`, `AtomicU8`..`AtomicU64`, `AtomicBool`, `AtomicPtr`, `MemoryOrdering`, `AtomicOrdering`, `fence` sono riesportati; monta `SpinLock` e `FutexLock` esplicitamente da `core.sync.atomic`. |
+| **Primitive di livello superiore** | `core.sync` (`mutex`, `rwlock`, `once`, `semaphore`, `condvar`, `barrier`, `waitgroup`) | **Ring 2 (`data`)** | Tipi principali riesportati da `core.sync`; monta `OnceLock` esplicitamente da `core.sync.once`, e `LockResult`, `TryLockResult`, `PoisonError`, `TryLockError` da `core.sync.mutex`. |
+
+| File | Ring | Contenuto |
+|---|---|---|
+| `atomic.vr` | Ring 1 | `AtomicInt`, `AtomicU8`..`AtomicU64`, `AtomicBool`, `AtomicPtr<T>`, `MemoryOrdering` (`Relaxed`/`Acquire`/`Release`/`AcqRel`/`SeqCst`), alias `AtomicOrdering`, `fence(order)`, `SpinLock`, `FutexLock` |
+| `mutex.vr` | Ring 2 | `Mutex<T>`, `MutexGuard<T>`, `LockResult<T>`, `TryLockResult<T>`, `PoisonError<T>`, `TryLockError<T>` |
+| `rwlock.vr` | Ring 2 | `RwLock<T>`, `RwLockReadGuard<T>`, `RwLockWriteGuard<T>` |
+| `once.vr` | Ring 2 | `Once`, `OnceState` (`New`/`InProgress`/`Done`/`Poisoned`), `OnceLock<T>` |
+| `semaphore.vr` | Ring 2 | `Semaphore`, `SemaphoreGuard` |
+| `condvar.vr` | Ring 2 | `Condvar`, `CondvarNotifyGuard`, `producer_consumer_pair<T>` |
+| `barrier.vr` | Ring 2 | `Barrier`, `BarrierWaitResult`, `Phaser`, `CountDownLatch` |
+| `waitgroup.vr` | Ring 2 | `WaitGroup` |
+| `mod.vr` | Ring 2 | Riesportazioni di livello superiore + implementazioni dei protocolli marcatori `Send`/`Sync` + `prelude` |
 
 Tutti i lock in questo modulo sono **basati su futex**: in caso di contesa il thread viene sospeso
 (o il task sui runtime asincroni) anziché eseguire busy-spinning.
@@ -51,7 +60,7 @@ non costituisce una garanzia di parità nativa. I nomi degli stati seguono la
 
 | Modulo | Stato | Suite di conformità |
 |---|---|---|
-| `atomic.vr`    | **stable** | [core-tests/sync/atomic](https://github.com/verum-lang/verum/tree/main/core-tests/sync/atomic) — disgiunzione delle varianti di `MemoryOrdering`, iniettività del token canonico `name()` e leggi di `Eq`; round-trip a singolo thread di `AtomicInt`/`AtomicBool` per load/store/fetch_add. La contesa atomica dal vivo è coperta in `vcs/specs/L2-standard/sync/atomic/`. |
+| `atomic.vr`    | **stable** | [core-tests/sync/atomic](https://github.com/verum-lang/verum/tree/main/core-tests/sync/atomic) — disgiunzione delle varianti di `MemoryOrdering`, iniettività del token canonico `name()` e leggi di `Eq`; round-trip a singolo thread di `AtomicInt`/`AtomicBool` per load/store/fetch_add. La contesa atomica dal vivo è coperta nella suite di conformità a livello di linguaggio. |
 | `mutex.vr` | **partial** | [core-tests/sync/mutex](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex) — i controlli di costruzione e stato di poison non garantiscono la durata di vita del guard. Vedi le limitazioni del backend sotto. |
 | `rwlock.vr` | **partial** | [core-tests/sync/rwlock](https://github.com/verum-lang/verum/tree/main/core-tests/sync/rwlock) — il sorgente definisce precedenza agli scrittori, recupero dal poison e code di attesa separate; il passaggio concorrente dei guard necessita ancora di validazione runtime end-to-end. |
 | `semaphore.vr` | **stable** | [core-tests/sync/semaphore](https://github.com/verum-lang/verum/tree/main/core-tests/sync/semaphore) — cicli sequenziali di `try_acquire`/`release`/`try_acquire_many`/`release_many`, aggiornamenti di capacità e disponibilità di `add_permits`, `forget_permit` ed equivalenza tra `binary()` e `new(1)`. La contesa dal vivo è nelle specifiche L2. |
@@ -95,12 +104,12 @@ a.load(order) -> V
 a.store(value, order)
 a.swap(value, order) -> V
 a.compare_exchange(current, new, success_order, failure_order) -> Result<V, V>
+a.compare_exchange_weak(current, new, success_order, failure_order) -> Result<V, V>
 a.fetch_add(delta, order) -> V
 a.fetch_sub(delta, order) -> V
-a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // bit a bit
-a.fetch_max(value, order) / fetch_min                   // monotono
+a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // bit a bit (fetch_xor su AtomicU8)
+a.fetch_max(value, order) / fetch_min                   // monotono (AtomicInt)
 a.get_mut() -> &mut V                                   // accesso esclusivo
-a.into_inner() -> V                                     // consuma
 ```
 
 Su un `AtomicU16`, `swap`, `fetch_add`, `fetch_sub`, `fetch_and` e
@@ -119,10 +128,15 @@ attraverso prestiti in sola lettura).
 ### Barriera di memoria {#memory-fence}
 
 ```verum
-fence(order)              // barriera autonoma (mfence/lfence/sfence su x86_64;
-                          // varianti dmb su aarch64)
-compiler_fence(order)     // impedisce solo il riordinamento del compilatore
+mount core.sync.fence;
+mount core.intrinsics.{compiler_fence, MemoryOrder};
+
+fence(MemoryOrdering.SeqCst);          // barriera hardware autonoma (mfence/lfence/sfence su x86_64;
+                                       // varianti dmb su aarch64)
+compiler_fence(MemoryOrder.SeqCst);    // impedisce solo il riordinamento del compilatore (montata da core.intrinsics)
 ```
+
+`core.sync` riesporta `fence(order: MemoryOrdering)` da `core.sync.atomic`, mentre `compiler_fence(order: MemoryOrder)` non è riesportata da `core.sync` e deve essere montata esplicitamente da `core.intrinsics` (o `core.intrinsics.atomic`).
 
 ### Guida agli ordinamenti {#ordering-guide}
 
@@ -192,8 +206,7 @@ previsto di uscita dallo scope come garanzia di sincronizzazione verificata.
 A differenza di Rust, Verum NON applica il poison automaticamente in caso di panic durante
 il drop del guard — il linguaggio non espone ancora un predicato «attualmente in unwinding». I chiamanti
 che rilevano uno stato incoerente mentre detengono il guard DEVONO invocare
-`mutex.poison()` esplicitamente prima di sollevare l'errore. Documentato in
-`core/sync/mutex.vr:91-104`; fissato nella [suite di regressione](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex/regression_test.vr).
+`mutex.poison()` esplicitamente prima di sollevare l'errore. Vedi `core/sync/mutex.vr` e la [suite di regressione](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex/regression_test.vr).
 
 ---
 
@@ -277,7 +290,7 @@ sem.forget_permit()                      // riduce la capacità permanentemente
 caricamento `Acquire` in `release()` / `release_many()` / `add_permits()`. Con
 `Relaxed`, un thread che rilascia in concorrenza potrebbe leggere `waiters == 0` prima che
 l'incremento del waiter diventi visibile e saltare il `futex_wake`. Vedi
-`core/sync/semaphore.vr:78-87`.
+`core/sync/semaphore.vr`.
 
 ---
 
@@ -296,7 +309,7 @@ cv.waiter_count() -> Int
 
 Un waiter acquisisce un'istantanea di una sequenza a 32 bit mentre detiene il mutex, rilascia il guard e si sospende se la sequenza corrisponde ancora. Ciascuna notifica incrementa la sequenza prima di svegliare i waiter. Ciò copre anche un produttore che rilascia il mutex del predicato prima di notificare. `wait_while` controlla il predicato sotto il mutex riacquisito dopo ogni risveglio.
 
-`wait_timeout` restituisce il guard riacquisito e un flag di timeout. Una durata non positiva richiede il riacquisto immediato. Un mutex avvelenato restituisce un `PoisonError` contenente il guard e il flag di timeout.
+`wait_timeout` restituisce `LockResult<(MutexGuard<T>, Bool)>`: il guard riacquisito abbinato direttamente a un flag booleano di timeout (`true` alla scadenza, `false` in caso di notifica o risveglio spurio). Una durata non positiva richiede il riacquisto immediato. Un mutex avvelenato restituisce `PoisonError<(MutexGuard<T>, Bool)>` contenente sia il guard sia il flag di timeout.
 
 L'interprete confronta la sequenza e registra il waiter sotto un unico lock di coda. Svegliare un indirizzo vuoto restituisce zero. Un broadcast raggiunge solo i thread registrati a quell'indirizzo. Una callback `ThreadBuilder.spawn` che chiama `Mutex.lock` o `Condvar.notify_one` può essere rifiutata perché il compilatore manca di evidenza delle proprietà sincrone per il metodo importato. Il blocco nativo dipende inoltre dalla pulizia del guard e dall'implementazione futex del target. L'emettitore futex nativo genera operazioni Darwin senza selezionare il sistema operativo target. [Implementazione del parking nell'interprete](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Implementazione futex nativa](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
@@ -347,7 +360,7 @@ phaser.is_terminated() -> Bool
 phaser.terminate()
 ```
 
-**Codifica a stato impaccato** (vedi `core/sync/barrier.vr:262-298`):
+**Codifica a stato impaccato** (vedi `core/sync/barrier.vr`):
 
 ```
 Bit 0-15:   parties (≤ 0xFFFF)
@@ -416,10 +429,14 @@ libreria standard e `time_duration_add`.
 
 ## `Send` e `Sync` {#send-and-sync}
 
-Protocolli marcatori importati da `core.base.protocols`. Auto-derivati per
-primitive, `Heap<T>`, `Shared<T>`, `List<T>`, `Map<K,V>`, `Set<T>`,
-`Channel<T>`, `Mutex<T>`, `Maybe<T>`, `Result<T,E>`, `AtomicInt`,
-`AtomicBool` sotto gli opportuni vincoli `T: Send` / `T: Send + Sync`.
+Protocolli marcatori importati da `core.base.protocols` e riesportati da
+`core.sync`. `core/sync/mod.vr` fornisce implementazioni per primitive,
+`Text`, `Heap<T>`, `Shared<T>`, `List<T>`, `Map<K, V>`, `Set<T>`,
+`Mutex<T>`, `Maybe<T>`, `Result<T, E>`, `AtomicInt` e `AtomicBool`
+sotto gli opportuni vincoli `T: Send` / `T: Send + Sync`.
+I canali asincroni a passaggio di messaggi risiedono in
+[`core.async.channel`](/it/docs/stdlib/async#channels) (`Sender<T>` e
+`Receiver<T>`), non in `core.sync`.
 
 ```verum
 type Send is protocol {};      // i valori possono essere trasferiti tra thread
@@ -430,14 +447,13 @@ type Sync is protocol {};      // &T può essere condiviso tra thread
 
 | Tipo | `Send` quando | `Sync` quando |
 |---|---|---|
-| primitive (Int / Float / Bool / Byte / Char / Text) | sempre | sempre |
+| primitive (`Int` / `Float` / `Bool` / `Byte` / `Char` / `Text`) | sempre | sempre |
 | `Heap<T>` | `T: Send` | `T: Send + Sync` |
 | `Shared<T>` | `T: Send + Sync` | `T: Send + Sync` |
 | `List<T>` / `Set<T>` | `T: Send` | `T: Send + Sync` |
-| `Map<K, V>` | `K: Send, V: Send` | `K: Send + Sync, V: Send + Sync` |
-| `Channel<T>` | `T: Send` | `T: Send` |
+| `Map<K, V>` | `K: Hash + Eq + Send, V: Send` | `K: Hash + Eq + Send + Sync, V: Send + Sync` |
 | `Mutex<T>` | `T: Send` | `T: Send` (il lock garantisce l'esclusione) |
-| `Maybe<T>` / `Result<T, E>` | tutti i membri Send | tutti i membri Send + Sync |
+| `Maybe<T>` / `Result<T, E>` | tutti i membri `Send` | tutti i membri `Send + Sync` |
 | `AtomicInt` / `AtomicBool` | sempre | sempre |
 
 ### Esclusione esplicita {#opting-out}
@@ -464,11 +480,14 @@ public module prelude {
 }
 ```
 
-Importa il preludio curato oppure l'intera superficie di `core.sync`:
+Importa il preludio curato, l'intero modulo ombrello `core.sync`, oppure tipi specifici presenti solo nei sottomoduli:
 
 ```verum
-mount core.sync.prelude.*;      // tipi core sync curati e marcatori Send/Sync
-mount core.sync.*;              // riesportazioni complete del modulo
+mount core.sync.prelude.*;                              // tipi core sync curati e marcatori Send/Sync
+mount core.sync.*;                                      // riesportazioni del modulo ombrello
+mount core.sync.once.OnceLock;                          // solo sottomodulo (non nel modulo ombrello core.sync)
+mount core.sync.atomic.{SpinLock, FutexLock};           // lock a basso livello solo nel sottomodulo
+mount core.sync.mutex.{LockResult, TryLockResult, PoisonError, TryLockError};
 ```
 
 ---

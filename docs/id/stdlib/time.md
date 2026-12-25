@@ -1,26 +1,29 @@
 ---
 sidebar_position: 2
 title: "waktu"
-description: "Duration, Instant, SystemTime, Interval — waktu monotonik dan waktu jam dinding."
+description: "Duration, Instant, SystemTime, RFC 3339, cron, penguraian durasi, dan Hari Julian — waktu monotonik dan waktu jam dinding."
 status: partial
 locale: "id"
 canonicalId: "stdlib/time"
-canonicalSha256: "10476b3a9e632421"
+canonicalSha256: "99211e86116beeda"
 slug: "/id/docs/stdlib/time"
 ---
 
-# `core.time` — Durasi, instan, pengatur waktu {#core-time-durations-instants-timers}
+# `core.time` — Durasi, instan, kalender {#core-time-durations-instants-calendars}
 
-Waktu monotonik (`Instant`), waktu jam dinding (`SystemTime`), durasi,
-dan aliran interval.
+Waktu monotonik (`Instant`), waktu jam dinding (`SystemTime`), durasi
+nanodetik bertanda (`Duration`), stempel waktu RFC 3339, penjadwalan
+crontab POSIX, penguraian durasi yang dapat dibaca manusia, dan konversi Hari Julian.
+`core.time` berada di **Cincin 2 (`data`)**; pengatur waktu berulang (`Interval` dan
+`AsyncInterval`) berada di [`core.async.interval`](/id/docs/stdlib/async#timers)
+(Cincin 3) karena `AsyncInterval` mengimplementasikan `Stream`.
 
 | Berkas | Isi |
 |---|---|
-| `duration.vr` | `Duration` — rentang waktu |
+| `duration.vr` | `Duration` — rentang waktu nanodetik bertanda + konstruktor postfix `Int` |
 | `duration_parse.vr` | Pengurai string durasi yang dapat dibaca manusia (`"1h30m"`, `"500ms"`, ISO 8601 `"PT…"`) |
 | `instant.vr` | `Instant` — titik waktu monotonik |
-| `system_time.vr` | `SystemTime`, `SystemTimeError` |
-| `interval.vr` | `Interval`, `AsyncInterval` — aliran detak |
+| `system_time.vr` | `SystemTime`, `SystemTimeError`, pembantu epoch Unix (`now_unix_*`, `epoch_seconds`) |
 | `rfc3339.vr` | Pengurai dan pencetak stempel waktu RFC 3339 |
 | `cron.vr` | Pengurai crontab 5-kolom POSIX dan penjadwal eksekusi berikutnya |
 | `julian.vr` | Konversi Hari Julian ↔ Unix / Gregorian (Richards 1998) |
@@ -50,11 +53,10 @@ tabel kebenaran atas API publik modul tersebut yang diuji oleh
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — lulus di bawah interpreter dan mencakup penguraian durasi yang dapat dibaca manusia serta ISO 8601 beserta jalur galat terstruktur; validasi paritas AOT yang lebih luas masih dilacak. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` dan `Time.monotonic` menggunakan `core.intrinsics.runtime.time.monotonic_nanos`. Aritmetika bertanda dan bolak-balik rekaman memiliki kontrol terfokus; pengurutan rekaman tetap dipatok. Jam ini bersifat relatif terhadap proses, sehingga kontrol pengurangan harus dimulai jauh dari nol. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — `checked_add`/`checked_sub` bertanda ternormalisasi-bawa yang menjaga `nanos ∈ [0, 1e9)`, semantik garis waktu bertanda di mana `Maybe.None` menandakan luapan `Int64` sementara stempel waktu pra-epoch tetap valid (konsisten dengan `from_timestamp(-100)`), dan masukan negatif ternormalisasi-floor pada `from_timestamp_millis`. Pengurutan rekaman tetap menjadi keterbatasan yang diketahui. |
-| `interval.vr` | **stable** | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — cakupan interpreter mencakup integrasi `tick()` pemblokir dan pembatas periode negatif. Polling asinkron langsung memerlukan cakupan eksekutor terpisah. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — cakupan interpreter mencakup pemformatan UTC dan offset, pemecahan hari Euklides pra-1970, dan penguraian bolak-balik. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — cakupan interpreter mencakup semantik floor pada `decompose` dan penyelarasan menit untuk instan sebelum epoch. |
 | `julian.vr` | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — konversi kalender `Int`/`Float` murni lulus di bawah interpreter dan mencakup hampir semua kasus di bawah AOT. |
-| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — kontrol interpreter terfokus mencakup durasi tidur negatif, bolak-balik konstruktor/aksesor jam langsung, pembatasan monotonik/Instant dan pemblokiran `Interval.tick()`, perilaku periode terlewat dan periode nol. |
+| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — kontrol interpreter terfokus mencakup durasi tidur negatif, bolak-balik konstruktor/aksesor jam langsung, dan pembatasan monotonik/`Instant`. |
 
 Cakupan interpreter dan cakupan native bersifat terpisah. Audit per modul
 mencatat pemeriksaan native yang tertunda, termasuk jalur irisan-byte dan pengiriman metode.
@@ -79,15 +81,19 @@ Rentang waktu dengan resolusi nanodetik.
 Duration.new(secs: Int, nanos: Int) -> Duration
 ```
 
-| | |
-|---|---|
-| `Duration.from_secs(secs)` |  |
-| `Duration.from_millis(ms)` |  |
-| `Duration.from_micros(us)` |  |
-| `Duration.from_nanos(ns)` |  |
-| `Duration.from_secs_f64(f)` |  |
-| `Duration.ZERO` |  |
-| `Duration.MAX` |  |
+| Konstruktor | Alias singkat | Arti |
+|---|---|---|
+| `Duration.zero()` | — | Durasi panjang nol (`0 ns`) |
+| `Duration.max_value()` | — | Durasi bertanda maksimum yang dapat direpresentasikan (`Int.max_value()` ns) |
+| `Duration.from_nanos(n)` | `Duration.nanos(n)` | `n` nanodetik (bertanda) |
+| `Duration.from_micros(n)` | `Duration.micros(n)` | `n` mikrodetik (bertanda) |
+| `Duration.from_millis(n)` | `Duration.millis(n)` | `n` milidetik (bertanda) |
+| `Duration.from_secs(n)` | `Duration.secs(n)` | `n` detik (bertanda) |
+| `Duration.from_minutes(n)` | `Duration.mins(n)` | `n` menit (bertanda) |
+| `Duration.from_hours(n)` | `Duration.hours(n)` | `n` jam (bertanda) |
+| `Duration.from_days(n)` | — | `n` hari 24-jam (bertanda) |
+| `Duration.from_weeks(n)` | — | `n` minggu 7-hari (bertanda) |
+| `Duration.from_secs_f64(f)` | — | Detik pecahan yang dipotong menuju nol menjadi nanodetik |
 
 `Duration` bersifat **bertanda**, dan setiap konstruktor mempertahankan tandanya:
 `Duration.from_nanos(-1).as_nanos()` bernilai `-1`, bukan nol. Pengurangan
@@ -96,9 +102,10 @@ mempertahankan hasil negatif alih-alih membatasinya — gunakan
 `duration_parse.parse(&Text.from("-15m"))` berarti lima belas menit
 ke belakang, dan hal ini selaras dengan Go, Java, serta C++, bukan Rust.
 
-Setiap konstruktor memiliki alias singkat tanpa prefiks `from_` —
-`Duration.nanos(n)`, `.micros(n)`, `.millis(n)`, `.secs(n)` — dan kedua
-ejaan tersebut merupakan fungsi yang sama.
+`Duration.zero()` dan `Duration.max_value()` adalah metode statis (tidak ada
+konstanta terkait `Duration.ZERO` atau `Duration.MAX`). Konstruktor singkat
+(`Duration.nanos`, `.micros`, `.millis`, `.secs`, `.mins`, `.hours`) mendelegasikan
+langsung ke representasi yang sama dengan padanan `from_*`-nya.
 
 ### Gula literal (pada bilangan bulat apa pun) {#literal-sugar-on-any-integer}
 
@@ -178,28 +185,36 @@ Terikat pada waktu dunia nyata. Rentan terhadap penyesuaian (NTP, DST, detik kab
 
 ```verum
 SystemTime.now() -> SystemTime
-SystemTime.UNIX_EPOCH                    // 1970-01-01T00:00:00Z
+SystemTime.UNIX_EPOCH() -> SystemTime    // 1970-01-01T00:00:00Z (fungsi statis)
+SystemTime.from_timestamp(secs: Int) -> SystemTime
+SystemTime.from_timestamp_millis(ms: Int) -> SystemTime
 
 t.duration_since(&earlier) -> Result<Duration, SystemTimeError>
+t.duration_since_epoch() -> Duration
 t.elapsed() -> Result<Duration, SystemTimeError>
+t.timestamp() -> Int                     // detik Unix bulat
+t.timestamp_millis() -> Int              // milidetik Unix
+t.timestamp_nanos() -> Int               // nanodetik Unix
 t.checked_add(duration) -> Maybe<SystemTime>
 t.checked_sub(duration) -> Maybe<SystemTime>
 t + duration        t - duration
 t < other    t == other
 
 type SystemTimeError is
-    | WentBackwards(Duration)      // `earlier` is later than `self`
-    | Overflow;                    // the span will not fit in Int64 nanoseconds
+    | WentBackwards(Duration)      // `earlier` lebih baru daripada `self`
+    | Overflow;                    // rentang tidak muat dalam nanodetik Int64
 
-err.duration() -> Duration         // the backwards span; zero for `Overflow`
+err.duration() -> Duration         // rentang mundur; nol untuk `Overflow`
 ```
+
+`core.time.system_time` juga mengekspor fungsi praktis bebas untuk stempel waktu Unix jam dinding: `now_unix_ns()`, `now_unix_us()`, `now_unix_ms()`, `now_unix_s()`, dan `epoch_seconds()` (alias untuk `now_unix_s()`).
 
 ### Pembantu epoch Unix {#unix-epoch-helper}
 
 ```verum
 let now = SystemTime.now();
-let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH)
-    .unwrap_or(Duration.ZERO)
+let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH())
+    .unwrap_or(Duration.zero())
     .as_millis();
 ```
 
@@ -227,57 +242,15 @@ sleep_until(instant).await
 
 ---
 
-## `Interval` — pengatur waktu berulang {#interval-repeating-timer}
+## Interval berulang (`core.async.interval`) {#repeating-intervals-core-async-interval}
 
-Terdapat dua tipe, dan memilih yang salah adalah kesalahan yang lazim: `Interval`
-**memblokir thread pemanggil**, `AsyncInterval` adalah sebuah `Stream`.
-
-```verum
-Interval.new(period: Duration) -> Interval        // first tick after one period
-Interval.immediate(period: Duration) -> Interval  // first tick fires at once
-
-iv.tick() -> Int          // BLOCKS until the next tick; see below
-iv.period() -> Duration
-iv.reset()                // next tick one full period from now
-```
-
-`tick()` mengembalikan **berapa banyak periode yang telah berlalu**, biasanya `1`. Pemanggil lambat
-yang melewatkan detak menerima jumlah ketertinggalannya, dan jadwal
-maju melampaui detak tersebut — sehingga interval tidak mengakumulasi pergeseran (drift),
-dan Anda menentukan sendiri apa arti detak yang terlewat:
+`Interval` (pemblokir `tick() -> Int`) dan `AsyncInterval` (`Stream` dengan `Item = ()`) berada di **`core.async.interval`** (Cincin 3), bukan `core.time`, karena `AsyncInterval` bergantung pada `core.async.poll` dan `core.async.stream`.
 
 ```verum
-let mut iv = Interval.new(1.secs());
-loop {
-    let missed = iv.tick() - 1;
-    if missed > 0 {
-        print(f"fell behind by {missed} tick(s)");
-    }
-    heartbeat();
-}
+mount core.async.interval.{Interval, AsyncInterval, interval, interval_ms};
 ```
 
-Tidak ada pengatur `MissedTickBehavior`: nilai kembali adalah laporannya,
-dan mengejar ketertinggalan adalah kebijakan tetapnya.
-
-### `AsyncInterval` — bentuk aliran {#asyncinterval-the-stream-form}
-
-```verum
-interval(period: Duration) -> AsyncInterval
-interval_ms(ms: Int) -> AsyncInterval
-AsyncInterval.new(period) -> AsyncInterval
-aiv.reset()
-```
-
-Tipe ini mengimplementasikan `Stream` dengan `Item = ()`, sehingga berkomposisi dengan kombinator
-aliran alih-alih didetakkan secara manual:
-
-```verum
-interval(Duration.millis(100))
-    .take(5)
-    .for_each(|_| { print("tick"); })
-    .await;
-```
+Lihat **[`core.async` → Pengatur waktu dan interval](/id/docs/stdlib/async#timers)** untuk referensi API lengkap dan tabel perbandingan antara `core.async.interval.Interval`, `core.async.interval.AsyncInterval`, `core.async.timer.TimerInterval`, dan `core.async.stream.StreamInterval`.
 
 ---
 
@@ -485,7 +458,6 @@ alih-alih membungkus ulang hasilnya. Keterbatasan selebihnya tercantum di bawah 
 |---|---|---|
 | `cron.vr` | Tidak ada dukungan untuk ekstensi vixie-cron (`@hourly`/`W`/`L`/`#n`). | Hanya ekspresi crontab POSIX 5-kolom standar yang diurai. |
 | `rfc3339.vr` | Bagian pecahan kosong, pemotongan pecahan 10+ digit, dan pemeriksaan batas offset di luar jangkauan masih parsial. | Validasi masukan tak tepercaya pada batas bila penolakan ketat diperlukan. |
-| `interval.vr` | Polling asinkron langsung pada `AsyncInterval.poll_next` memerlukan eksekutor asinkron yang aktif. | `Interval.tick()` pemblokir tercakup secara langsung di bawah interpreter. |
 
 ## Lihat juga {#see-also}
 

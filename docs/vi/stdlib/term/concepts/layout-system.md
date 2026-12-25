@@ -4,8 +4,10 @@ title: Bố cục
 description: "Rect, LayoutConstraint, FlexLayout, GridLayout — ba bộ máy bố cục bổ trợ cho nhau."
 locale: "vi"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "fff7fd0aa48f1368"
+canonicalSha256: "d67c414fa57862cf"
 slug: "/vi/docs/stdlib/term/concepts/layout-system"
+status: unverified
+status_detail: "Hướng dẫn khái niệm về core.term.layout; core-tests/term/layout/constraint có độ bao phủ một phần, trong khi các bộ kiểm thử rect, flex và grid vẫn chưa được xác minh."
 ---
 
 # Bố cục {#layout}

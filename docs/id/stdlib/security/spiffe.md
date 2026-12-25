@@ -2,13 +2,17 @@
 sidebar_position: 10
 title: "spiffe — identitas beban kerja (SPIFFE / SPIRE)"
 description: "Identitas beban kerja SPIFFE — X.509-SVID, JWT-SVID, trust bundle, dan klien Workload API SPIRE."
+status: unverified
+status_detail: "spiffe.id dan spiffe.svid berada di Cincin 5 (domain); spiffe.workload_api berada di Cincin 5.5 (integration-client). core-tests/security/spiffe/id masih belum terverifikasi dalam inventaris, dan pemanggilan Workload API memerlukan soket agen SPIRE yang aktif."
 locale: "id"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "8f819f2ec96b2628"
+canonicalSha256: "bee26690db8aaada"
 slug: "/id/docs/stdlib/security/spiffe"
 ---
 
 # `core.security.spiffe` — identitas beban kerja {#core-security-spiffe-workload-identity}
+
+**Cincin 5 (`id`, `svid`) / Cincin 5.5 (`workload_api`) — URI SPIFFE, SVID X.509/JWT, dan klien SPIRE Workload API Verum murni**
 
 :::note{title="Implementasi transpor dan cakupan pengujian"}
 
@@ -398,9 +402,9 @@ async fn get_my_identity() -> Result<(), Error> {
 mount core.async.task;
 mount core.async.cancellation.{CancellationToken};
 
-async fn run_with_rotation(mut app_tls_config: TlsConfig) {
+async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), WorkloadApiError> {
     let token = CancellationToken.new();
-    let client = WorkloadApiClient.connect().await.unwrap();
+    let client = WorkloadApiClient.connect().await?;
 
     // Aliran menghasilkan SVID baru setiap kali SPIRE merotasinya.
     let mut stream = client.x509_svid_stream(&token);
@@ -416,7 +420,7 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) {
         }
     });
 
-    // Aplikasi Anda berjalan...
+    Result.Ok(())
 }
 ```
 

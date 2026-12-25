@@ -2,13 +2,17 @@
 sidebar_position: 10
 title: "spiffe — 工作負載身分（SPIFFE / SPIRE）"
 description: "SPIFFE 工作負載身分 — X.509-SVID、JWT-SVID、信任套件（trust bundles）與 SPIRE 工作負載 API 用戶端。"
+status: unverified
+status_detail: "spiffe.id 與 spiffe.svid 位於 Ring 5（領域層）；spiffe.workload_api 位於 Ring 5.5（整合用戶端）。core-tests/security/spiffe/id 在清單中仍未驗證，且 Workload API 呼叫需要運作中的 SPIRE 代理程式通訊端。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "8f819f2ec96b2628"
+canonicalSha256: "bee26690db8aaada"
 slug: "/zh-tw/docs/stdlib/security/spiffe"
 ---
 
 # `core.security.spiffe` — 工作負載身分 {#core-security-spiffe-workload-identity}
+
+**Ring 5（`id`、`svid`）/ Ring 5.5（`workload_api`）— SPIFFE URI、X.509/JWT SVID 與純 Verum 實作的 SPIRE Workload API 用戶端**
 
 :::note{title="傳輸實作與測試涵蓋範圍"}
 
@@ -380,9 +384,9 @@ async fn get_my_identity() -> Result<(), Error> {
 mount core.async.task;
 mount core.async.cancellation.{CancellationToken};
 
-async fn run_with_rotation(mut app_tls_config: TlsConfig) {
+async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), WorkloadApiError> {
     let token = CancellationToken.new();
-    let client = WorkloadApiClient.connect().await.unwrap();
+    let client = WorkloadApiClient.connect().await?;
 
     // 每當 SPIRE 輪替 SVID 時，串流便會產出新的 SVID。
     let mut stream = client.x509_svid_stream(&token);
@@ -398,7 +402,7 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) {
         }
     });
 
-    // 你的應用程式繼續執行...
+    Result.Ok(())
 }
 ```
 

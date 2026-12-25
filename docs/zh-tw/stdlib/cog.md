@@ -1,64 +1,62 @@
 ---
 sidebar_position: 9
-title: "Cog 工具"
-description: "用於資訊清單、已編譯封存檔檢視、簽章與相依性解析的 Verum 程式庫 API。"
+title: "cog — Cog 工具"
+description: "用於 cog 資訊清單（verum.toml）、已編譯 .vbca 封存檔檢視、Ed25519 簽章信封與 PubGrub 相依性解析的 Verum 程式庫 API。"
 status: regression-only
+status_detail: "直譯器單元測試涵蓋 core.cog.manifest 列舉與錯誤變體。封存檔解碼、Ed25519 簽章與 PubGrub 解析的測試套件皆為 unverified，且這些程式庫 API 與宿主 CLI 的 Rust 實作維持獨立。"
 locale: "zh-tw"
 canonicalId: "stdlib/cog"
-canonicalSha256: "b2b010f2b4e0866e"
+canonicalSha256: "2105a65f93e00824"
 slug: "/zh-tw/docs/stdlib/cog"
 ---
 
 # `core.cog` — Cog 工具子系統 {#core-cog-cog-tooling-subsystem}
 
-`core.cog` 提供用於剖析資訊清單、檢視已編譯 `.vbca` 封存檔、簽署資訊清單與原始碼位元組，以及解析相依性的 Verum 程式庫 API。
+**層級：** Ring 4（`language-services`）· **掛載：** `mount core.cog.*;` 或逐一掛載子模組 `mount core.cog.{manifest, archive, sign, resolve}.*;`
 
-宿主套件 CLI 使用位於 [`crates/verum_cli`](https://github.com/verum-lang/verum/tree/main/crates/verum_cli) 中的 Rust 實作，並透過[套件工作流程](/zh-tw/docs/tooling/cog-packages)發布原始碼 tarball。這些程式庫 API 擁有獨立的架構（schema）與整合邊界；它們的存在並不代表 CLI 命令或登錄服務必定使用它們。
+`core.cog` 提供純 Verum 程式庫 API，用於剖析與格式化 cog 資訊清單、檢視已編譯 `.vbca` 位元組碼封存檔、對資訊清單與原始碼封存檔建立並驗證 Ed25519 簽章信封，以及執行 PubGrub 風格的相依性解析器。
 
-## 配置結構 {#layout}
+宿主套件 CLI 使用位於 [`crates/verum_cli`](https://github.com/verum-lang/verum/tree/main/crates/verum_cli) 的 Rust 實作，並透過[套件工作流程](../tooling/cog-packages.md)發布原始碼 tarball。這些程式庫 API 擁有獨立的架構（schema）與整合邊界；它們的存在並不代表 CLI 命令或登錄服務必定直接調用它們。
 
-| 檔案 | 內容說明 |
-|---|---|
-| `mod.vr` | 重新匯出 |
-| `manifest.vr` | `CogManifest` 剖析器與格式化器 |
-| `archive.vr` | `.vbca` 標頭、模組索引與酬載檢視 |
-| `sign.vr` | 對資訊清單與原始碼雜湊值的 Ed25519 簽章 |
-| `resolve.vr` | Pubgrub 風格相依性解析 |
+## 快速入門 {#quick-start}
+
+```verum
+mount core.cog.manifest.{parse_text, format_text, is_valid_cog_name};
+
+fn inspect_manifest(source: &Text) -> Result<Text, core.cog.manifest.ManifestError> {
+    let manifest = parse_text(source)?;
+    assert(is_valid_cog_name(&manifest.cog.name));
+    format_text(&manifest)
+}
+```
+
+## 模組配置 {#module-layout}
+
+| 子模組 | 用途 |
+| --- | --- |
+| `core.cog`（`mod.vr`） | `manifest`、`archive`、`sign` 與 `resolve` 的扁平重新匯出 |
+| `core.cog.manifest` | `CogManifest` TOML/`ConfigValue` 剖析器、驗證器與格式化器 |
+| `core.cog.archive` | `.vbca` 標頭、模組索引、酬載與相依圖檢視 |
+| `core.cog.sign` | 對資訊清單與原始碼封存檔之 SHA-256 摘要進行的 Ed25519 簽章信封 |
+| `core.cog.resolve` | PubGrub 相依性求解器、版本範圍集合代數與衝突說明 |
 
 ## 資訊清單 {#manifest}
 
-身分識別表格為 `[cog]` 而非 `[package]`，且相依性是從名稱映射至規格的「映射（MAP）」，而非自身攜帶名稱的清單。其中沒有 `build`、`publish` 或 `workspace` 欄位。
+身分識別表格為 `[cog]`（而非 `[package]`），且相依性是從套件名稱映射至 `DependencySpec` 的映射。不存在 `build`、`publish` 或 `workspace` 頂層欄位。
 
 ```verum
-public type CogManifest is {
-    cog:                CogIdentity,               // `[cog]` 表格
-    language:           LanguageConfig,            // `[language]`
-    dependencies:       Map<Text, DependencySpec>, // `[dependencies]`
-    dev_dependencies:   Map<Text, DependencySpec>,
-    build_dependencies: Map<Text, DependencySpec>,
-    features:           Map<Text, List<Text>>,
-    default_features:   List<Text>,
-    meta:               ConfigValue,               // 自由格式的 `[meta]`
-};
+public type CogName is Text { is_valid_cog_name(&self) };
 
-public type CogIdentity is {
-    name:          CogName,
-    version:       SemVer,
-    authors:       List<Text>,
-    description:   Maybe<Text>,
-    license:       Maybe<Text>,      // SPDX 表示式
-    repository:    Maybe<Text>,
-    homepage:      Maybe<Text>,
-    documentation: Maybe<Text>,
-    keywords:      List<Text>,
-    categories:    List<Text>,
-    edition:       Text,             // 例如 "2025"
-};
+public type LanguageProfile is Application | Systems | Research;
 
-public type LanguageConfig is { profile: LanguageProfile };
+public type GitRevision is Branch(Text) | Tag(Text) | Commit(Text) | Default;
 
-// 名稱即為 MAP 鍵，因此規格不會重複該名稱；而由於 path／git／workspace
-// 來源會隱含攜帶版本，因此版本約束為選填。
+public type DependencySource is
+    | Registry { registry_url: Maybe<Text> }
+    | Path     { rel_path: Text }
+    | Git      { url: Text, revision: GitRevision }
+    | Workspace;
+
 public type DependencySpec is {
     constraint:       Maybe<SemVerConstraint>,
     source:           DependencySource,
@@ -66,101 +64,256 @@ public type DependencySpec is {
     optional:         Bool,
     default_features: Bool,
 };
+
+public type LanguageConfig is { profile: LanguageProfile };
+
+public type CogIdentity is {
+    name:          CogName,
+    version:       SemVer,
+    authors:       List<Text>,
+    description:   Maybe<Text>,
+    license:       Maybe<Text>,
+    repository:    Maybe<Text>,
+    homepage:      Maybe<Text>,
+    documentation: Maybe<Text>,
+    keywords:      List<Text>,
+    categories:    List<Text>,
+    edition:       Text,
+};
+
+public type CogManifest is {
+    cog:                CogIdentity,
+    language:           LanguageConfig,
+    dependencies:       Map<Text, DependencySpec>,
+    dev_dependencies:   Map<Text, DependencySpec>,
+    build_dependencies: Map<Text, DependencySpec>,
+    features:           Map<Text, List<Text>>,
+    default_features:   List<Text>,
+    meta:               ConfigValue,
+};
 ```
 
-`parse_text(&source)` 會將 TOML 剖析為 `Result<CogManifest, ManifestError>`；`parse_value(&value)` 接受既有的 `ConfigValue`。`format_text(&manifest)` 會傳回 `Result<Text, ManifestError>`，而 `format_value(&manifest)` 會產生一個 `ConfigValue`。缺少必填欄位會傳回 `ManifestError.MissingField`。`default_features` 由 `[features]` 內的 `"default"` 鍵填入，省略或無法辨識的 `[language].profile` 值會預設為 `LanguageProfile.Application`，且 `is_valid_cog_name(&name)` 會明確檢查 `CogName` 語法（`parse_text` 不會對剖析出的名稱執行該檢查）。
+### 資訊清單函式與錯誤 {#manifest-functions-and-errors}
 
-本程式庫讀取 `[dev-dependencies]` 與 `[build-dependencies]`，而[宿主 CLI 資訊清單](/zh-tw/docs/reference/verum-toml#dependencies-devdependencies-builddependencies)則使用底線。本程式庫亦支援單一相依性的登錄檔（registry）與工作區（workspace）來源表示，而 CLI 相依性剖析器會拒絕這些表示法。建置工具時請將兩者視為獨立架構；在兩者之間轉換需要對每個欄位進行明確驗證。
+| 函式 | 簽章 | 行為 |
+| --- | --- | --- |
+| `parse_text` | `fn(source: &Text) -> Result<CogManifest, ManifestError>` | 透過 `core.configuration.toml` 剖析 TOML 文字並委派給 `parse_value` |
+| `parse_value` | `fn(value: &ConfigValue) -> Result<CogManifest, ManifestError>` | 將既有的 `ConfigValue` 表格解碼為 `CogManifest` |
+| `format_text` | `fn(m: &CogManifest) -> Result<Text, ManifestError>` | 將 `CogManifest` 格式化為排版良好的 TOML（不會保留註解） |
+| `format_value` | `fn(m: &CogManifest) -> ConfigValue` | 將 `CogManifest` 序列化為 `ConfigValue`（針對標準登錄規格使用簡短字串形式） |
+| `is_valid_cog_name` | `fn(name: &Text) -> Bool` | 顯式檢查 `^(@[a-z0-9][a-z0-9-]{0,63}/)?[a-z][a-z0-9_-]{0,63}$`（`parse_text` 不會自動執行此檢查） |
+| `language_profile_tag` | `fn(p: &LanguageProfile) -> Text` | 回傳 `"application"`、`"systems"` 或 `"research"` |
+| `parse_language_profile` | `fn(s: &Text) -> Maybe<LanguageProfile>` | 剖析設定檔標籤（`parse_value` 會將遺漏或未知的標籤預設為 `LanguageProfile.Application`） |
+
+| `ManifestError` 變體 | 觸發條件 |
+| --- | --- |
+| `InvalidToml(Text)` | TOML 語法或序列化失敗 |
+| `MissingField(Text)` | 缺少必要表格或欄位（`cog`、`cog.name`、`cog.version`） |
+| `TypeMismatch { field, expected, found }` | 值的 `ConfigValue` 型別錯誤 |
+| `InvalidName(Text)` | 格式錯誤的 cog 名稱 |
+| `InvalidVersion(Text)` | `cog.version` 的 `SemVer.parse` 失敗 |
+| `InvalidConstraint(Text)` | 相依性上的 `SemVerConstraint` 無效 |
+| `InvalidLanguageProfile(Text)` | 無效的語言設定檔 |
+| `InvalidDependencySource(Text)` | 格式錯誤的相依性來源 |
+| `InvalidLicense(Text)` | 無效的 SPDX 授權表達式 |
+
+剖析語意備註：
+
+- `default_features` 是從 `[features]` 內的 `"default"` 鍵擷取而來。
+- 在表格形式的相依性規格中，來源優先序為 `path` > `git`（`branch` > `tag` > `rev` > `Default`）> `workspace = true` > `registry`。
+- 此程式庫讀取 `[dev-dependencies]` 與 `[build-dependencies]`（使用連字號），而[宿主 CLI 資訊清單](../reference/verum-toml.md#dependencies-devdependencies-builddependencies)則使用底線並拒絕逐項相依性的 registry/workspace 欄位。在橋接工具時，請將兩者視為獨立的架構。
 
 原始碼：[`core/cog/manifest.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/manifest.vr)。
 
-## 封存檔格式（`.vbca`） {#archive-format-vbca}
+## 封存檔格式（`.vbca`、`core.cog.archive`） {#archive-format-vbca-core-cog-archive}
 
-32 位元組的小端序（little-endian）標頭包含 `VBCA` 魔術位元組（magic）、主版本與次版本號、旗標、模組數量、索引偏移量與索引大小。1.0 版將模組酬載儲存在標頭與索引之間。較舊的 1.0 寫入器會將索引大小保留為零。讀取器可從檔案長度判定其範圍。
+VBCA v1.0 封存檔包含一個 32 位元組的小端序標頭、已儲存的模組酬載，以及位於尾端的模組索引。每個索引項目皆儲存 32 位元的 UTF-8 名稱長度與名稱位元組、三個 64 位元無號欄位（酬載位移量、已儲存大小、內容雜湊——即前 8 個 BLAKE3 摘要位元組解譯為小端序 `UInt64`），以及 32 位元的相依性計數與後續的 32 位元模組索引。較舊的 v1.0 寫入器會將 `index_size` 留為 `0`，此時索引會延伸至 EOF。
 
-每個索引項目包含一個以 32 位元位元組長度為前綴的 UTF-8 名稱、三個無號 64 位元欄位（酬載偏移量、儲存大小與內容雜湊），以及一個 32 位元相依性計數與緊接其後的 32 位元模組索引清單。寫入器會取原始模組的前八個 BLAKE3 摘要位元組，並將其解譯為小端序 `UInt64`，藉此計算模組雜湊。
+### 常數與旗標 {#constants-and-flags}
 
-| 標頭旗標 | 數值 |
+| 常數 | 數值 | 意義 |
+| --- | --- | --- |
+| `ARCHIVE_MAGIC` | `[0x56, 0x42, 0x43, 0x41]` | ASCII `"VBCA"` |
+| `ARCHIVE_VERSION_MAJOR` | `1` | 支援的主格式版本 |
+| `ARCHIVE_VERSION_MINOR` | `0` | 支援的次格式版本 |
+| `ARCHIVE_HEADER_SIZE` | `32` | 固定標頭大小（位元組） |
+| `FLAG_IS_STDLIB` | `0x01` | 標準程式庫封存檔 |
+| `FLAG_COMPRESSED` | `0x02` | 酬載攜帶壓縮分幀 |
+| `FLAG_HAS_DEBUG_INFO` | `0x04` | 包含除錯中繼資料 |
+| `FLAG_HAS_SOURCE_MAP` | `0x08` | 包含原始碼映射（source map） |
+| `FLAG_STRIP_FIELD_NAMES` | `0x10` | 已剝除記錄欄位名稱 |
+| `FLAG_STRIP_VARIANT_NAMES` | `0x20` | 已剝除和型別變體名稱 |
+| `FLAG_STRIP_CONSTRAINTS` | `0x40` | 已剝除約束條件 |
+| `FLAG_STRIP_PROTOCOL_DETAILS` | `0x80` | 已剝除協定細節 |
+
+### 型別與錯誤變體 {#types-and-error-variants}
+
+| 型別 | 欄位 / 方法 |
 | --- | --- |
-| 標準程式庫 | 0x01 |
-| 已壓縮酬載 | 0x02 |
-| 偵錯資訊 | 0x04 |
-| 原始碼映射（Source map） | 0x08 |
-| 已剝除欄位名稱 | 0x10 |
-| 已剝除變體名稱 | 0x20 |
-| 已剝除約束條件 | 0x40 |
-| 已剝除協定細節 | 0x80 |
+| `ArchiveHeader` | `magic: [Byte; 4]`、`version_major: Int { >= 0, <= 65535 }`、`version_minor: Int { >= 0, <= 65535 }`、`flags: Int { >= 0, <= 4294967295 }`、`module_count: Int { >= 0 }`、`index_offset: Int { >= 0 }`、`index_size: Int { >= 0 }`（`Debug`、`Eq`、`Clone`） |
+| `ModuleEntry` | `name: Text`、`data_offset: Int { >= 0 }`、`data_size: Int { >= 0 }`、`content_hash: UInt64`、`dependencies: List<Int>`（`Debug`、`Eq`、`Clone`） |
+| `CogArchive` | `header(&self) -> &ArchiveHeader`、`sha256(&self) -> &Text`（整個封存檔的 64 字元小寫十六進位 SHA-256）（`Debug`、`Clone`） |
+| `ArchiveError` | `InvalidMagic { expected, found }`、`UnsupportedVersion { major, minor }`、`TruncatedHeader { expected, found }`、`TruncatedIndex { offset, size, total }`、`TruncatedModule { module, offset, size, total }`、`InvalidIndexEncoding(Text)`、`IoFailure(StreamError)`（`Display`、`Debug`） |
 
-`read_header(&bytes)` 傳回 `Result<ArchiveHeader, ArchiveError>`。`read_archive_bytes(&bytes)` 會驗證索引，包括 UTF-8 名稱、重複名稱、相依性索引與酬載邊界，並傳回 `Result<CogArchive, ArchiveError>`。產生的 `CogArchive` 提供 `header()` 與 `sha256()`（整個輸入的小寫十六進位 SHA-256）。`find_module` 傳回 `Maybe<&ModuleEntry>`，而 `module_bytes` 傳回 `Maybe<&List<Byte>>`，借用其儲存的位元組（在已壓縮封存檔中會包含壓縮前綴）。`total_payload_size` 加總所有儲存大小。標頭旗標輔助函式 `is_stdlib`、`is_compressed`、`has_debug_info`、`has_source_map` 與 `is_stripped` 用於檢視 `ArchiveHeader.flags`。
+### 封存檔函式 {#archive-functions}
 
-`dependency_graph` 將模組名稱映射至其相依模組的名稱。`topological_order` 以相依項目優先的順序傳回 `Result<List<Text>, Text>`，並在發現循環時回報。非同步的 `read_archive(&path)` 透過 `core.io.file.read_async` 讀取檔案。檔案錯誤會將原始 `StreamError` 保留於 `ArchiveError.IoFailure` 中，以便呼叫端檢視其 `kind()`。
+| 函式 | 簽章 | 行為 |
+| --- | --- | --- |
+| `read_header` | `fn(bytes: &List<Byte>) -> Result<ArchiveHeader, ArchiveError>` | 低成本的僅標頭驗證（魔術數字、版本、模組數量上限） |
+| `read_archive_bytes` | `fn(bytes: &List<Byte>) -> Result<CogArchive, ArchiveError>` | 驗證完整索引（UTF-8、重複名稱、相依性邊界、酬載邊界）、複製已儲存酬載並計算封存檔 SHA-256 |
+| `read_archive` | `async fn(path: &Path) -> Result<CogArchive, ArchiveError>` | 透過 `core.io.file.read_async` 非同步讀取檔案並解碼；I/O 錯誤呈現於 `ArchiveError.IoFailure` |
+| `find_module` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&ModuleEntry>` | 依完整限定模組名稱進行線性查找 |
+| `module_bytes` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&List<Byte>>` | 借用已儲存的酬載位元組（若設有 `FLAG_COMPRESSED` 則包含壓縮前綴） |
+| `total_payload_size` | `fn(archive: &CogArchive) -> Int` | 加總所有模組項目的 `data_size` |
+| `dependency_graph` | `fn(archive: &CogArchive) -> Map<Text, List<Text>>` | 將基於索引的相依性解析為模組名稱 |
+| `topological_order` | `fn(archive: &CogArchive) -> Result<List<Text>, Text>` | 相依性優先的拓樸排序；若存在循環則回傳列出循環的 `Result.Err` |
+| 旗標輔助函式 | `is_stdlib`、`is_compressed`、`has_debug_info`、`has_source_map`、`is_stripped`（`(&ArchiveHeader) -> Bool`） | 對 `ArchiveHeader.flags` 進行位元遮罩檢查 |
 
-[Verum 讀取器](https://github.com/verum-lang/verum/blob/main/core/cog/archive.vr)與[封存檔寫入器](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/archive.rs)。
+原始碼：[`core/cog/archive.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/archive.vr) 與 [`crates/verum_vbc/src/archive.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/archive.rs)。
 
-## Ed25519 簽章 {#ed25519-signing}
+## Ed25519 簽章（`core.cog.sign`） {#ed25519-signing-core-cog-sign}
 
-簽章模組會分別接收正準資訊清單 JSON 位元組與原始碼封存檔位元組：
+`core.cog.sign` 使用單一 Ed25519 簽章對 64 位元組串接 `SHA-256(manifest_canonical_json) || SHA-256(source_archive)` 進行簽署，從而將資訊清單與原始碼封存檔繫結在一起。呼叫端需自行提供標準化（canonical）JSON 表示法；`sign_cog` 不會將 JSON 標準化。`signed_at` 時間戳記是儲存於信封中的中繼資料，並非被簽署訊息的一部分。
+
+### 型別 {#types}
 
 ```verum
-public fn sign_cog(
-    seed: &Ed25519Seed,
-    manifest_canonical_json: &List<Byte>,
-    source_archive: &List<Byte>,
-) -> Result<CogSignature, CogSignatureError>;
-
-public fn verify_cog(
-    sig: &CogSignature,
-    manifest_canonical_json: &List<Byte>,
-    source_archive: &List<Byte>,
-) -> Result<(), CogSignatureError>;
+@derive(Serialize, Deserialize, Eq)
+public type CogSignature is {
+    public_key:      Text { self.len() == 64 },   // Ed25519 公鑰（十六進位）
+    signature:       Text { self.len() == 128 },  // Ed25519 簽章（十六進位）
+    manifest_sha256: Text { self.len() == 64 },   // 標準化資訊清單 JSON 的 SHA-256
+    source_sha256:   Text { self.len() == 64 },   // 原始碼封存檔的 SHA-256
+    signed_at:       Rfc3339Time,
+};
 ```
 
-`CogSignature` 攜帶 `public_key`、`signature`、`manifest_sha256`、`source_sha256` 與 `signed_at`。所簽署的訊息是兩個原始 SHA-256 摘要的串接，資訊清單摘要在前。呼叫端須提供正準 JSON 表示；簽章函式不會對 JSON 進行正準化。時間戳記僅記錄於信封（envelope）中，並非所簽署訊息的一部分。
+| `CogSignatureError` 變體 | 意義 |
+| --- | --- |
+| `InvalidPublicKey(Text)` | 十六進位金鑰長度錯誤或無效的十六進位字元 |
+| `InvalidSignature(Text)` | 十六進位簽章長度錯誤或無效的十六進位字元 |
+| `InvalidManifestHash(Text)` | 格式錯誤的資訊清單摘要 |
+| `InvalidSourceHash(Text)` | 格式錯誤的原始碼摘要 |
+| `HashMismatch { expected, computed }` | 重新計算或提供的摘要與信封不符 |
+| `SignatureFailed(Ed25519Error)` | 底層 Ed25519 簽署錯誤 |
+| `VerificationFailed` | 密碼學 Ed25519 驗證失敗 |
+| `EncodingError(Text)` | 信封編碼錯誤 |
 
-`verify_cog` 會重新計算兩個摘要、將它們與信封中的值比對，並使用其公鑰檢查簽章。呼叫端必須另行確立此公鑰屬於獲授權的發布者。`verify_cog_precomputed_hashes` 接收兩個既有的 `&[Byte; 32]` 摘要並跳過對輸入位元組進行雜湊；呼叫端需對這些摘要的來源可靠性負責。`signing_message` 會計算並傳回由 `sign_cog` 簽署的 64 位元組串接摘要酬載。
+### 函式 {#functions}
 
-[原始碼發布協定](/zh-tw/docs/tooling/cog-packages#source-archive)不接受這些程式庫簽章。
+| 函式 | 簽章 | 行為 |
+| --- | --- | --- |
+| `sign_cog` | `fn(seed: &Ed25519Seed, manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> Result<CogSignature, CogSignatureError>` | 計算兩個 SHA-256 摘要、簽署其 64 位元組串接結果，並標記 `now_utc()` |
+| `verify_cog` | `fn(sig: &CogSignature, manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> Result<(), CogSignatureError>` | 獨立重新計算兩個摘要、檢查 `HashMismatch`、解碼十六進位金鑰／簽章，並執行嚴格的 Ed25519 驗證 |
+| `verify_cog_precomputed_hashes` | `fn(sig: &CogSignature, manifest_sha256: &[Byte; 32], source_sha256: &[Byte; 32]) -> Result<(), CogSignatureError>` | 針對呼叫端提供的 32 位元組摘要驗證信封，無須重新雜湊輸入位元組 |
+| `signing_message` | `fn(manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> List<Byte>` | 回傳 `sign_cog` 所簽署的精確 64 位元組串接摘要酬載 |
+
+呼叫端必須獨立驗證 `sig.public_key` 是否屬於經授權的發布者。這些程式庫信封與[原始碼發布協定](../tooling/cog-packages.md#source-archive)彼此獨立。
 
 原始碼：[`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/sign.vr)。
 
-## 相依性解析 {#dependency-resolution}
+## 相依性解析（`core.cog.resolve`） {#dependency-resolution-core-cog-resolve}
 
-解析為非同步操作，並從 `DependencyProvider` 取得套件資訊：
+`core.cog.resolve` 實作了一個非同步的 PubGrub 約束求解器：標準化版本範圍集合代數、正／負項（positive/negative terms）、具備回跳（backjumping）的衝突驅動不相容性推導，以及結構化衝突說明。
+
+### 核心型別與協定 {#core-types-and-protocol}
+
+| 型別 | 形狀 / 變體 | 角色 |
+| --- | --- | --- |
+| `PackageName` | `(Text)`（`Eq`、`Hash`、`Clone`、`Debug`、`Display`） | 不透明套件識別碼（裸名稱或 `@scope/name`） |
+| `Bound` | `Included(SemVer)`、`Excluded(SemVer)`、`Unbounded` | 區間端點 |
+| `Interval` | `{ lo: Bound, hi: Bound }` | 單一連續版本區間 |
+| `VersionRange` | `{ intervals: List<Interval> }` | 互斥且不相鄰區間的標準排序清單 |
+| `Term` | `{ package: PackageName, range: VersionRange, positive: Bool }` | 正向（必須落於 `range` 內）或負向（必須落於 `range` 外）約束 |
+| `Cause` | `Root`、`NoVersions { package, term }`、`DependencyOf { dependent, dependent_version }`、`Derived { left: Heap<Incompatibility>, right: Heap<Incompatibility> }` | 用於產生人類可讀衝突說明的推導樹節點 |
+| `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` | 衝突子句（無法同時成立的項之合取） |
+| `Assignment` | `Decision { package, version, level }`、`Derivation { term, level, cause: Heap<Incompatibility> }` | 部分解堆疊中的項目 |
+| `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` | 求解器決策與單元傳播推導的運行紀錄 |
+| `Dependency` | `{ package: PackageName, constraint: VersionRange }` | 由提供者回傳的單一相依邊 |
+| `Dependencies` | `Available(List<Dependency>)`、`Unknown`、`Unavailable(Text)` | 針對 `package@version` 的提供者回應 |
+| `ProviderError` | `NetworkError(Text)`、`NotFound { package }`、`Internal(Text)` | 呈現於 `ResolveError.Provider` 內的提供者失敗 |
+| `DependencyProvider` | 協定：`async fn list_versions(&self, &PackageName) -> Result<List<SemVer>, ProviderError>`、`async fn get_dependencies(&self, &PackageName, &SemVer) -> Result<Dependencies, ProviderError>`、預設 `fn priority(&self, &PackageName, &VersionRange) -> Int`（`0`）、預設 `fn choose_version(&self, &PackageName, &List<SemVer>) -> Maybe<SemVer>`（允許的最高版本） | 純求解器邏輯與套件索引／快取之間的邊界 |
+| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` | 已解析的遞移套件至版本映射（不含根套件） |
+| `ResolveError` | `NoSolution { explanation: List<Text> }`、`Provider(ProviderError)`（`Display`、`Debug`） | 不可滿足的相依圖或提供者失敗 |
+
+### 代數與求解器函式 {#algebra-and-solver-functions}
+
+| 群組 | 函式 |
+| --- | --- |
+| 範圍建構子 | `range_empty()`、`range_full()`、`range_exact(v)`、`range_higher_than(v)`（`>= v`）、`range_strictly_higher(v)`（`> v`）、`range_lower_than(v)`（`< v`）、`range_at_most(v)`（`<= v`）、`range_between(lo, hi)`（`[lo, hi)`）、`range_from_constraint(&c, available: List<SemVer>)` |
+| 範圍述詞與運算 | `range_to_text(&r)`、`range_is_empty(&r)`、`range_is_full(&r)`、`range_contains(&r, &v)`、`range_intersect(&a, &b)`、`range_union(&a, &b)`、`range_complement(&r)`、`range_subtract(&a, &b)` |
+| 項（Terms） | `term_positive(pkg, r)`、`term_negative(pkg, r)`、`term_negate(&t)`、`term_satisfies(&a, &b)`、`term_intersect(&a, &b) -> Maybe<Term>`、`term_allowed(&t) -> VersionRange` |
+| 不相容性 | `incompat_root(t)`、`incompat_no_versions(pkg, term)`、`incompat_dependency(dependent, dependent_version, self_term, dep_term)` |
+| 部分解 | `partial_solution_empty()`、`partial_solution_decide(&mut sol, pkg, ver)`、`partial_solution_derive(&mut sol, term, cause)`、`partial_solution_backtrack(&mut sol, target_level)`、`partial_solution_term(&sol, &pkg) -> Maybe<Term>`、`partial_solution_satisfies(&sol, &t)`、`partial_solution_has_decision(&sol, &pkg)` |
+| 頂層求解器 | `public async fn resolve<P: DependencyProvider>(provider: &P, root_package: PackageName, root_version: SemVer) -> Result<Lockfile, ResolveError>` |
+
+`range_from_constraint(&requirement, available)` 以傳值方式接收提供者的目錄（未排序的清單與重複項會經過正規化），並為 `matches_default` 所接受的每個相異優先順序產生一個單例區間，同時依分支保留發行前版本（prerelease）規則。
 
 ```verum
-public async fn resolve<P: DependencyProvider>(
-    provider: &P,
-    root_package: PackageName,
-    root_version: SemVer,
-) -> Result<Lockfile, ResolveError>;
-
-public type Lockfile is {
-    packages: Map<PackageName, SemVer>,
+mount core.cog.resolve.{
+    DependencyProvider, Dependency, Dependencies, Lockfile,
+    PackageName, ProviderError, ResolveError,
+    range_higher_than, resolve,
 };
+mount core.base.semver.SemVer;
 
-public type ResolveError is
-    | NoSolution { explanation: List<Text> }
-    | Provider(ProviderError);
+type SimpleProvider is {};
+
+implement DependencyProvider for SimpleProvider {
+    async fn list_versions(&self, package: &PackageName) -> Result<List<SemVer>, ProviderError> {
+        if package.0 == "http" {
+            Result.Ok(List.from([SemVer.new(1, 0, 0), SemVer.new(1, 2, 0)]))
+        } else {
+            Result.Ok(List.new())
+        }
+    }
+
+    async fn get_dependencies(
+        &self,
+        package: &PackageName,
+        _version: &SemVer,
+    ) -> Result<Dependencies, ProviderError> {
+        if package.0 == "app" {
+            Result.Ok(Dependencies.Available(List.from([
+                Dependency {
+                    package: PackageName("http"),
+                    constraint: range_higher_than(SemVer.new(1, 0, 0)),
+                },
+            ])))
+        } else {
+            Result.Ok(Dependencies.Available(List.new()))
+        }
+    }
+}
+
+async fn solve_app() -> Result<Lockfile, ResolveError> {
+    let provider = SimpleProvider {};
+    resolve(&provider, PackageName("app"), SemVer.new(0, 1, 0)).await
+}
 ```
 
-提供者（provider）實作 `list_versions` 與 `get_dependencies`。它亦可控制套件優先權與版本選擇。求解器使用版本範圍、約束傳播與衝突解釋來選定具體版本。它不會擷取或驗證封存檔位元組。
-
-`range_from_constraint(&requirement, available)` 以傳值方式接收提供者的目錄。對於每個被 `matches_default` 接受的不同版本優先序，它會傳回一個單點區間。該目錄可以未排序且包含重複項目。對於像 `1.2.*` 這樣的需求，僅包含 `1.2.1` 與 `1.2.3` 的目錄會產生這兩個點。當呼叫端針對更新後的目錄重新評估該需求時，後續發布的 `1.2.2` 便會成為可選項。先行版本（prerelease）的准入規則遵循已剖析需求中的每個替代選項。
-
-其 `Dependency` 記錄僅包含套件與版本範圍。特性（feature）啟用與開發相依性策略必須在產生這些邊之前處理；它們不會出現在傳回的 `Lockfile` 中。此程式庫值亦與宿主 CLI 在磁碟上的 lockfile 架構不同。
+`Dependency` 僅攜帶套件名稱與 `VersionRange`：功能（feature）統一與 dev-dependency 過濾必須由呼叫端在產生邊之前先行套用，且 `Lockfile` 不會擷取或驗證封存檔位元組。
 
 原始碼：[`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/resolve.vr)。
 
 ## 狀態 {#status}
 
-| 檔案 | 狀態 |
-|---|---|
-| `mod.vr` | **未文件化** — 重新匯出 — 尚無一致性測試套件 |
-| `manifest.vr` | **僅限迴歸測試** — 資訊清單剖析與格式化 — [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
-| `archive.vr` | **未驗證** — 封存檔讀取 — [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) |
-| `sign.vr` | **未驗證** — Ed25519 簽署 + 驗證 — [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
-| `resolve.vr` | **未驗證** — 提供者驅動的解析；特性與開發邊策略為呼叫端責任 — [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) |
+| 子模組 | 狀態 | 一致性測試套件 |
+| --- | --- | --- |
+| `core.cog`（`mod.vr`） | **undocumented** | 僅重新匯出；無獨立測試套件 |
+| `core.cog.manifest` | **regression-only** | [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
+| `core.cog.archive` | **unverified** | [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) 與 [core-tests/cog/archive_error](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive_error) |
+| `core.cog.sign` | **unverified** | [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
+| `core.cog.resolve` | **unverified** | [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) |
 
 ## 整合邊界 {#integration-boundaries}
 
-使用 CLI 時，請參閱[宿主資訊清單參考](/zh-tw/docs/reference/verum-toml)與[套件命令](/zh-tw/docs/tooling/cog-packages)。實作 Verum 工具時，請使用本程式庫的型別與原始碼宣告。剖析器、封存檔讀取器、解析器或簽章輔助函式通過自身檢查，並不代表已確立完整的發布、安裝與建置工作流程。
+操作 `verum` CLI 時，請參閱[宿主資訊清單參考](../reference/verum-toml.md)與[套件命令](../tooling/cog-packages.md)。建置 Verum 原生工具、登錄服務或驗證器時，請使用 `core.cog`。單獨通過某個剖析器、封存檔讀取器、簽章輔助函式或解析器的單元檢查，並不足以確立端對端的發布、安裝與建置工作流程。
+
+## 另請參閱 {#see-also}
+
+- [Cog 資訊清單參考（`verum.toml`）](../reference/verum-toml.md) — 宿主 CLI 資訊清單架構。
+- [Cog 套件](../tooling/cog-packages.md) — CLI 發布與安裝工作流程。
+- [`core.configuration`](./configuration.md) — `core.cog.manifest` 使用的 `ConfigValue` 與 TOML 配接器。
+- [`core.security`](./security.md) — `core.cog.sign` 使用的 Ed25519 原語。
+- [`core.hash`](./hash.md) — `core.cog.archive` 與 `core.cog.sign` 使用的 SHA-256 雜湊。

@@ -5,48 +5,74 @@ description: "Katmanlı matematik yığını — libm, linalg, kalkülüs, tens�
 status: partial
 locale: "tr"
 canonicalId: "stdlib/math"
-canonicalSha256: "5ba29e02631bf3b3"
+canonicalSha256: "f671a010e958d8f8"
 slug: "/tr/docs/stdlib/math"
 ---
 
 # `core.math` — Matematik {#core-math-mathematics}
 
-Standart kütüphanedeki en büyük modüldür — 10 katmanlı bir matematik
-yığınının yanı sıra kapsamlı bir saf matematik dalını da içerir.
-libm’sizdir: her fonksiyon CPU intrinsikleri üzerine Verum ile
+`core.math`, Verum'un katmanlı matematik kütüphanesidir: 10 katmanlı bir
+bilimsel hesaplama yığınının yanı sıra saf matematik, ∞-topos ve temel
+çerçeve (foundational-framework) dalını içerir. libm'sizdir — her skaler,
+aşkın ve doğrusal cebir yordamı CPU intrinsikleri üzerine Verum ile
 gerçeklenmiştir.
 
-Bu sayfa her katman ve alt modül için bir dizindir. Derin API’ler
-(katman başına yüzlerce fonksiyon) burada özet biçiminde listelenmiştir;
-tam imzalar için kaynak bağlantılarını izleyin.
+- **Halka katmanları** (`core/rings.toml`):
+  - **Ring 2 (`data`)**: çekirdek matematik yığını (`core.math` ve
+    `core.math.frameworks.msfs.key_symbols`).
+  - **Ring 3 (`runtime`)**: çalışma zamanı ve vektör köprüsü alt modülleri
+    (`core.math.distributed`, `core.math.random_vec`,
+    `core.math.stack_model`).
+  - **Ring 5 (`domain`)**: dış çerçeve-aksiyom katalogları ve öz tanıma
+    (`core.math.frameworks`, `core.math.foundations`).
+- **Bağlama (mount) yolları:** `core.math`, Katman 0–7 içindeki yaygın
+  kullanılan öğeleri yeniden dışa aktarır veya tekil alt modülleri doğrudan
+  içe aktarabilirsiniz (`core.math.linalg`, `core.math.calculus`,
+  `core.math.big_uint`, `core.math.coding`, `core.math.hott` ya da
+  `core.math.frameworks` gibi).
+- **Alternatifler yerine `core.math` seçimi:** kullanışlı tensör/eğitim
+  yardımcıları için `core.math.simple`, açık döşeme, arabellekler ve özel
+  CPU çekirdekleri için `core.math.advanced`, ham taşınabilir SIMD şeritleri
+  için `core.simd` ve skaler sözde rastgele veya kriptografik olarak güvenli
+  rastgele sayı üretimi için `core.random` kullanın.
 
 ## Katman genel bakışı {#layer-overview}
 
+`core/math/` içindeki düz alt modüller tekil `.vr` dosyalarıdır (sonda `/`
+yoktur); yalnızca `frameworks/`, `foundations/`, `rich_s/` ve
+`s_definable/` alt dizinlerdir.
+
+```text
+Katman 9  Ajanlar, koruma kuralları ve RAG          agent  guardrails  rag
+Katman 8  Durum uzayı modelleri ve dağıtık         ssm  distributed (Ring 3)
+Katman 7  Sinir ağları                             nn
+Katman 6  Otomatik türevlendirme                   differentiable  autodiff
+Katman 5  GPU / hızlandırıcı                       gpu
+Katman 4  Tensör sistemi                           tensor
+Katman 3  Sayısal analiz ve vektör rastgeleliği    calculus  random_vec (Ring 3)  (skaler PRNG: core.random.deterministic)
+Katman 2  Doğrusal cebir (BLAS tarzı)              linalg
+Katman 1  Skaler matematik                         constants  elementary  hyperbolic  special
+Katman 0  Temel                                    ieee754  ieee754_deterministic  integers  bits  checked  libm  big_uint
 ```
-Katman 9  Ajanlar ve LLM                          agent/ (tokenizer, KV önbelleği, ReAct, RAG)
-Katman 8  Durum uzayı modelleri + dağıtık         ssm/  distributed/
-Katman 7  Sinir ağları                            nn/
-Katman 6  Otomatik türevlendirme                  autodiff/
-Katman 5  GPU / hızlandırıcı                      gpu/
-Katman 4  Tensör sistemi                          tensor/
-Katman 3  Sayısal analiz ve rastgelelik           calculus  random_vec  (ayrıca bkz. core.random)
-Katman 2  Doğrusal cebir (BLAS tarzı)             linalg/
-Katman 1  Skaler matematik                        constants/ elementary/ hyperbolic/ special/
-Katman 0  Temel                                   ieee754/ integers/ bits/ checked/ libm/
-```
 
-**Saf matematik** (paralel dal): `algebra/`, `category/`,
-`topology/`, `analysis/`, `logic/`, `hott/`, `cubical/`,
-`simplicial/`, `infinity_category/`, `infinity_topos/`,
-`kan_extension/`, `fibration/`, `model_category/`, `operad/`,
-`number_theory/`.
+**Saf matematik:** `algebra`, `category`, `category_finite`,
+`accessible`, `concrete_accessible`, `topology`, `analysis`,
+`analysis_axioms`, `logic`, `hott`, `hott_theorems`, `cubical`,
+`simplicial`, `infinity_category`, `infinity_topos`, `kan_extension`,
+`fibration`, `model_category`, `operad`, `number_theory`,
+`number_theory_axioms`, `coding`, `graph`.
 
-**∞-topos temelleri**: `quantum_logic/`, `giry/`, `epistemic/`,
-`cohesive/`, `day_convolution`, `sdg/`.
+**∞-Topos temelleri:** `quantum_logic`, `giry`, `epistemic`,
+`cohesive`, `day_convolution`, `sdg`.
 
-**Diğerleri**: `complex/`, `category_finite/`, `bitvec/`,
-`observational/`, `examples/`, `internal/`, `simple/`, `advanced/`,
-`tactics/`.
+**Temel ve çerçeve paketleri:** `frameworks/`, `foundations/`, `rich_s/`,
+`s_definable/` alt dizinleri ile üst düzey Diakrisis ve MSFS modülleri
+(`strata`, `stack_model`, `meta_cls`, `meta_cls_theorems`, `syn_mod`,
+`syn_mod_axioms`, `absolute_layer`, `dual_absolute_layer`,
+`dual_absolute_layer_theorems`, `diakrisis_primitive`, `open_question`).
+
+**Diğerleri:** `complex`, `bitvec`, `observational`, `examples`,
+`internal`, `bytecode`, `mlir`, `simple`, `advanced`, `tactics`.
 
 ---
 
@@ -201,6 +227,49 @@ bitreverse(x)
 Taşmaya karşı güvenli aritmetik sarmalayıcıları (intrinsikler üzerinde ince
 bir katman, ancak değişmezleri belgelemek için iyileştirme türlerini kullanır).
 
+### `math.big_uint` {#math-biguint}
+
+Sondaki sıfır uzuvları olmayan normalleştirilmiş little-endian
+`List<UInt32>` uzuvları olarak depolanan keyfi duyarlıklı işaretsiz tam
+sayılar (`BigUint`; `BigUint.zero()` sıfır uzva sahiptir). Sabit 64 bitlik
+tam sayıların yetersiz kaldığı açık anahtarlı RSA/DH doğrulaması ve modüler
+aritmetik için tasarlanmıştır.
+
+| Öğe | İmza | Anlambilim |
+| --- | --- | --- |
+| `BigUint.zero` / `BigUint.one` | `fn() -> BigUint` | Toplamsal ve çarpımsal birim elemanlar |
+| `BigUint.from_u64` | `fn(n: UInt64) -> BigUint` | 64 bitlik işaretsiz bir tam sayıdan oluşturur |
+| `BigUint.from_bytes_be` | `fn(bytes: &[Byte]) -> BigUint` | Big-endian tel baytlarını çözer (baştaki sıfır baytlarını soyar) |
+| `BigUint.to_bytes_be` | `fn(&self, target_len: Int) -> Maybe<List<Byte>>` | `target_len` uzunluğuna soldan sıfır doldurarak big-endian kodlar; negatifse veya `bit_len()` sığmıyorsa `Maybe.None` döndürür |
+| `BigUint.is_zero` | `fn(&self) -> Bool` | `self` hiç uzva sahip değilse `true` |
+| `BigUint.bit_len` | `fn(&self) -> Int` | En yüksek ayarlı bitin konumu (sıfır için `0`) |
+| `BigUint.cmp` / `BigUint.equals` | `fn(&self, other: &BigUint) -> Int` / `-> Bool` | Üç yönlü karşılaştırma (`-1`, `0`, `+1`) ve değer eşitliği |
+| `add` | `fn(a: &BigUint, b: &BigUint) -> BigUint` | Tam işaretsiz toplama |
+| `sub_checked` | `fn(a: &BigUint, b: &BigUint) -> Maybe<BigUint>` | Alttan taşmada (`a < b`) `Maybe.None` döndürür |
+| `mul` | `fn(a: &BigUint, b: &BigUint) -> BigUint` | Okul yöntemi `O(n · m)` uzuv çarpımı |
+| `rem` | `fn(a: &BigUint, m: &BigUint) -> BigUint` | Normalleştirilmiş `2^32` tabanlı uzun bölme (Algoritma D); `m.is_zero()` ise `BigUint.zero()` döndürür |
+| `shl` | `fn(a: &BigUint, n: Int) -> BigUint` | `n` bit sola mantıksal kaydırma |
+| `modexp` | `fn(base: &BigUint, exp: &BigUint, modulus: &BigUint) -> BigUint` | Her adımda `modulus` değerine göre indirgeyen sağdan sola ikili kare-ve-çarpma |
+
+```verum
+mount core.math.big_uint.{BigUint, modexp};
+
+fn rsa_public_step() {
+    let base = BigUint.from_u64(42_u64);
+    let exp = BigUint.from_u64(17_u64);
+    let modulus = BigUint.from_u64(3233_u64);
+    let cipher = modexp(&base, &exp, &modulus);
+    assert(cipher.equals(&BigUint.from_u64(2557_u64)));
+}
+```
+
+:::caution{title="Sabit zamanlı değildir"}
+`core.math.big_uint`, değişken zamanlı okul yöntemi çarpımı ve dala bağlı
+modüler üs alma uygular. Açık anahtar doğrulaması ve açık üsler için
+uygundur; hassas üsler üzerinde gizli anahtar imzalama veya şifre çözme
+için uygun değildir.
+:::
+
 ### `math.libm` {#math-libm}
 
 Sıfır C kütüphanesi bağımlılığıyla yukarıdaki bit düzeyindeki ilkellerin
@@ -279,25 +348,22 @@ dışındaki bir değer için `None` döndürür.
 
 ### `math.constants` {#math-constants}
 
-*İyileştirme tabanlı anlamsal takma adlar*
+Matematiksel tanım kümeleri için temel binary64/binary32 sabitleri ve
+iyileştirme türü takma adları:
 
-| | |
-|---|---|
-| `const PI: Float` |  |
-| `const E: Float` |  |
-| `const TAU: Float` |  |
-| `const PHI: Float` |  |
-| `const SQRT2: Float` |  |
-| `const EPSILON: Float` |  |
-| `const INFINITY: Float` |  |
-| `const NAN: Float` |  |
-| `type NonNegative is Float { self >= 0.0 }` |  |
-| `type Positive` |  |
-| `is Float { self > 0.0 }` |  |
-| `type UnitInterval is Float { 0.0 <= self && self <= 1.0 }` |  |
-| `type Probability is UnitInterval` |  |
-| `type Angle` | radyan |
-| `is Float` |  |
+| Sembol | Tanım / Değer | Tanım kümesi veya görev |
+| --- | --- | --- |
+| `PI`, `TAU`, `E`, `PHI` | `Float` sabitleri | Dairesel, üstel ve altın oran sabitleri (ayrıca `SQRT2`, `SQRT3`, `SQRT5`, `FRAC_1_SQRT2`, `FRAC_1_SQRT_PI`, `FRAC_2_SQRT_PI`, `LN2`, `LN10`, `LOG2_E`, `LOG10_E`, `LOG2_10`, `LOG10_2`, `FRAC_PI_2`..`FRAC_PI_8`, `FRAC_1_PI`, `FRAC_2_PI`) |
+| `EPSILON`, `INFINITY`, `NEG_INFINITY`, `NAN`, `MAX_FLOAT`, `MIN_POSITIVE`, `MIN_SUBNORMAL` | `Float` IEEE 754 sabitleri | Binary64 özel değerleri ve sınırları (ayrıca `Float32` için `EPSILON_F32`, `MAX_F32`, `MIN_POSITIVE_F32`) |
+| `NonNegative` | `type NonNegative is Float{>= 0.0};` | `[0, ∞)` |
+| `Positive` | `type Positive is Float{> 0.0};` | `(0, ∞)` |
+| `UnitInterval` | `type UnitInterval is Float{it >= 0.0 && it <= 1.0};` | `[0, 1]` |
+| `MathProbability` / `Probability` | `type MathProbability is Float{it > 0.0 && it < 1.0};` | Açık aralık `(0, 1)` (`Probability`, `MathProbability` takma adıdır) |
+| `ClosedProbability` | `type ClosedProbability is Float{it >= 0.0 && it <= 1.0};` | Kapalı aralık `[0, 1]` |
+| `Angle` | `type Angle is Float{it >= -PI && it < PI};` | Radyan cinsinden asal açı `[-π, π)` |
+| `PositiveAngle` | `type PositiveAngle is Float{it >= 0.0 && it < TAU};` | Radyan cinsinden negatif olmayan açı `[0, 2π)` |
+| `Correlation` | `type Correlation is Float{it >= -1.0 && it <= 1.0};` | Korelasyon katsayısı `[-1, 1]` |
+| `NatInt`, `PosInt`, `Dim` | `Int{>= 0}`, `Int{> 0}`, `USize{> 0}` | Negatif olmayan tam sayı, pozitif tam sayı ve pozitif matris boyutu |
 
 ### `math.elementary` {#math-elementary}
 
@@ -547,43 +613,78 @@ ayrılan ardışık birim vektörler aynı yönü temsil eder. Tekil bir kaydır
 
 ```verum
 // Differentiation
-forward_diff(f, x, h) -> Float
-backward_diff(f, x, h) -> Float
-central_diff(f, x, h) -> Float
+diff_forward(f, x, h) -> Float               // O(h)
+diff_backward(f, x, h) -> Float              // O(h)
+diff_central(f, x, h) -> Float               // O(h²)
+diff2_central(f, x, h) -> Float              // second derivative, O(h²)
+diff_central_5pt(f, x, h) -> Float           // 5-point stencil, O(h⁴)
+optimal_h(x) -> Float                        // cbrt(EPSILON) * max(|x|, 1.0)
+derivative(f, x) -> Float                    // central difference with optimal_h
+richardson(f, x, h, order: USize) -> Float   // order in 1..=10
+gradient(f, &x, h) -> Vector<Float>
+jacobian(f, &x, h) -> Matrix<Float>
+hessian(f, &x, h) -> Matrix<Float>
 
 // Integration
-trapezoid(f, a, b, n) -> Float
-simpson(f, a, b, n) -> Float
-romberg(f, a, b, tol) -> Float
-gauss_legendre(f, a, b, n) -> Float
+trapezoid(f, a, b, n: USize) -> Float
+simpson(f, a, b, n: USize) -> Float          // requires positive even n
+simpson38(f, a, b, n: USize) -> Float        // requires positive n divisible by 3
+romberg(f, a, b, max_iter: USize, tol: Float) -> Float
+gauss_legendre(f, a, b, n: USize) -> Float   // 2-, 3-, or 5-point (defaults to 5)
+adaptive_simpson(f, a, b, tol: Float, max_depth: USize) -> Float
 
-// ODE solvers
-euler(f, t0, y0, h, n) -> List<Float>
-heun(f, t0, y0, h, n) -> List<Float>
-midpoint(f, t0, y0, h, n) -> List<Float>
-rk4(f, t0, y0, h, n) -> List<Float>
-rk45(f, t0, y0, h_init, tol) -> List<(Float, Float)>   // adaptive
+// ODE solvers — system dy/dt = f(t, y)
+type ODESystem is fn(Float, &Vector<Float>) -> Vector<Float>;
+type ODESolution is List<(Float, Vector<Float>)>;
+
+euler(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+heun(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+midpoint(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+rk4(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+rk45(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, tol: Float) -> ODESolution
 
 // Root finding
-bisection(f, a, b, tol) -> Maybe<Float>
-newton(f, df, x0, tol, max_iter) -> Maybe<Float>
-secant(f, x0, x1, tol, max_iter) -> Maybe<Float>
-brent(f, a, b, tol) -> Maybe<Float>
+type RootResult is
+    | Found(Float)
+    | NoConvergence(Float);                  // carries the last approximation
+
+bisection(f, a, b, tol, max_iter: USize) -> RootResult
+newton_raphson(f, df, x0, tol, max_iter: USize) -> RootResult   // explicit derivative df
+newton(f, x0, tol, max_iter: USize) -> RootResult               // derivative-free (central diff)
+secant(f, x0, x1, tol, max_iter: USize) -> RootResult
+brent(f, a, b, tol, max_iter: USize) -> RootResult
 
 // Optimisation
-gradient_descent(f, grad, x0, lr, max_iter) -> Vector<Float>
-newton_optimize(f, grad, hess, x0, tol) -> Vector<Float>
-bfgs(f, grad, x0, tol, max_iter) -> Vector<Float>
+type OptimResult is {
+    x:          Vector<Float>,
+    f_val:      Float,
+    converged:  Bool,
+    iterations: USize,
+};
+
+gradient_descent(f, grad_f, x0, alpha, tol, max_iter: USize) -> OptimResult
+gradient_descent_bt(f, grad_f, x0, tol, max_iter: USize) -> OptimResult
+newton_optimize(f, grad_f, hess_f, x0, tol, max_iter: USize) -> OptimResult
+bfgs(f, grad_f, x0, tol, max_iter: USize) -> OptimResult
 ```
+
+`newton` ve `newton_raphson` arasındaki ayrıma dikkat edin: `newton`
+türevsizdir ve `optimal_h(x)` kullanarak merkezi farklar yoluyla `f'(x)`
+değerine yaklaşır; `newton_raphson` ise analitik bir `df` türevi kabul eder.
+Her kök bulucu `RootResult` (`Found(x)` veya `NoConvergence(last)`) ve her
+eniyileyici `OptimResult` (son nokta `x`, amaç değeri `f_val`, yakınsama
+bayrağı `converged` ve `iterations` alanlarını taşır) döndürür.
 
 ### Rastgele örnekleme (`core.random.deterministic`) {#mathrandom}
 
-Deterministik sözde rastgele üreteçler ve dağılımlar üst düzey
-`core.random.deterministic` modülünde yer alır (vektör örnekleme yardımcıları
-`core.math.random_vec` içindedir).
+Deterministik sözde rastgele üreteçler ve skaler/liste dağılımları
+`core.random.deterministic` (Ring 1.5) içinde yer alır.
+`core.math.linalg.Vector<Float>` döndüren veya ödünç alan vektör değerli
+örnekleyiciler ise `core.math.random_vec` (Ring 3, aşağıda belgelenmiştir)
+içinde ayrı olarak bulunur.
 
 ```verum
-type RandomKey is UInt64;
+type RandomKey is { high: UInt64, low: UInt64 };
 
 // RAW GENERATORS — a stream of bits, nothing else.
 type XorShift128 is { ... };          type PCG is { ... };
@@ -595,7 +696,7 @@ gen.next_f64() -> Float       gen.next_f32() -> Float32
 gen.next_bool() -> Bool
 
 // SAMPLING — `Rng` is a RECORD holding a key, and it owns the
-// distributions. The raw generators above do NOT have these.
+// stateful distribution methods. The raw generators above do NOT have these.
 type Rng is { key: RandomKey };
 Rng.new(seed: UInt64) -> Rng            Rng.from_key(key) -> Rng
 
@@ -633,23 +734,40 @@ advances=true in_range=true
 shuffle len=8 sum=36
 ```
 
-:::note{title="Üreteç ve dağılım API’leri"}
+:::note{title="core.random.deterministic içindeki anahtar alan skaler ve liste örnekleyicileri"}
+`Rng`, `RandomKey` (`{ high: UInt64, low: UInt64 }`) etrafında durumlu bir
+sarmalayıcıdır; `XorShift128` ve `PCG` gibi ham üreteçler ise ayrı
+türlerdir. `core.random.deterministic` içindeki durumsuz anahtar alan serbest
+işlevler arasında `uniform_01`, `uniform`, `uniform_int`,
+`uniform_int_range`, `normal_01`, `normal`, `truncated_normal`,
+`exponential`, `bernoulli`, `bernoulli_vec` (`List<Bool>` döndürür),
+`geometric`, `poisson`, `gamma_sample`, `beta_sample`, `chi_squared`,
+`student_t`, `cauchy`, `permutation`, `shuffle_vec`, `choice`,
+`choice_with_replacement` ve `choice_without_replacement` yer alır.
 
-`Rng` bir kayıt türüdür. `XorShift128` gibi ham üreteçler ayrı türlerdir.
-`shuffle_vec`, `choice`, `truncated_normal`, `poisson`, `gamma`, `beta`,
-`chi_squared`, `student_t` ve `categorical`, `core/random/deterministic.vr`
-içinde anahtar (key) alan serbest fonksiyonlardır:
-
-```verum
-core.random.deterministic.choice(key, &xs) -> T
-core.random.deterministic.shuffle_vec(key, &mut xs)
-```
-
-Bu serbest fonksiyonlar doğrudan bir `RandomKey` kabul eder; tam imzaları
-için `core/random/deterministic.vr` dosyasına bakın. `Rng.shuffle`
-(yukarıda) durumlu (stateful) metot biçimidir.
-
+`Vector<Float>` örnekleyicileri — `categorical`, `categorical_logits`,
+`multinomial` ve `*_vec` vektör üreteçleri dahil — `core.random.deterministic`
+yerine `core.math.random_vec` içinde yer alır.
 :::
+
+### Vektör örnekleyicileri (`core.math.random_vec`, Ring 3) {#vector-samplers-core-math-randomvec-ring-3}
+
+`core.math.random_vec`, `core.random.deterministic.RandomKey` (Ring 1.5)
+ile `core.math.linalg.Vector<Float>` (Ring 2) arasında köprü kurar; bu
+nedenle katı aşağı yönlü halka bağımlılıklarını korumak üzere **Ring 3 (`runtime`)**
+katmanına yerleştirilmiştir. Her işlev, sağlanan `RandomKey` değerini
+`key.split_n(...)` aracılığıyla eleman başına bağımsız alt anahtarlara böler.
+
+| İşlev | İmza | Anlambilim |
+| --- | --- | --- |
+| `uniform_vec` | `fn(key: RandomKey, n: USize) -> Vector<Float>` | `[0.0, 1.0)` aralığında `n` bağımsız değer örnekler |
+| `uniform_range_vec` | `fn(key: RandomKey, n: USize, low: Float, high: Float) -> Vector<Float>` | `[low, high)` aralığında `n` bağımsız değer örnekler |
+| `normal_vec` | `fn(key: RandomKey, n: USize) -> Vector<Float>` | `n` standart normal değer `N(0, 1)` örnekler |
+| `normal_vec_params` | `fn(key: RandomKey, n: USize, mean: Float, std: Float) -> Vector<Float>` | `n` normal değer `N(mean, std²)` örnekler |
+| `exponential_vec` | `fn(key: RandomKey, n: USize, rate: Float) -> Vector<Float>` | `rate` oranıyla `n` üstel çekim örnekler |
+| `categorical` | `fn(key: RandomKey, probs: &Vector<Float>) -> USize` | Normalleştirilmiş olasılıklardan `0..probs.len()` içinde bir kategori dizini örnekler |
+| `categorical_logits` | `fn(key: RandomKey, logits: &Vector<Float>) -> USize` | Normalleştirilmemiş log-olasılıklardan sayısal olarak kararlı Gumbel-max örneklemesi |
+| `multinomial` | `fn(key: RandomKey, probs: &Vector<Float>, n: USize) -> Vector<Float>` | `n` bağımsız kategorik örnek çeker ve kategori başına sayıları döndürür |
 
 ---
 
@@ -1683,37 +1801,106 @@ Doğrulama sistemi ve `theory_interop` tarafından kullanılan arayüzler,
 göre değişir: bildirilen bir protokol, bir Boolean yasa denetimi ve
 çekirdek tarafından denetlenen bir kanıt farklı garantiler sağlar.
 
-- **`algebra/`** — gruplar, halkalar, cisimler, kafesler, modüller.
-- **`graph.dijkstra`** negatif olmayan kenar ağırlıklarına sahip yönlü
+- **`algebra`** — gruplar, halkalar, cisimler, kafesler, modüller.
+- **`graph`** — kategorik/basit/spektral çizge yapıları.
+  `graph.dijkstra` negatif olmayan kenar ağırlıklarına sahip yönlü
   bir çizgede bir düğümden en küçük ağırlıkları hesaplar. Döndürülen `Map`,
   çizgede bulunmasa bile başlangıç düğümüne sıfır atar ve diğer ulaşılamaz
   düğümleri hariç tutar. Paralel kenarlar ve sıfır ağırlıklı kenarlar
   aynı yol hesaplamasına katılır. Yorumlayıcı algoritmayı `AdjacencyList`
   üzerinde çalıştırır. macOS’ta yerel derleme, en küçük mesafe taramasında
   tam sayı aralık yineleyicisini çözümlerken durur.
-- **`category/`** — kategoriler, funktorlar, doğal dönüşümler,
+- **`category`** — kategoriler, funktorlar, doğal dönüşümler,
   eşlenikler (adjunctions), monadlar, limitler, kolimitler.
-- **`topology/`** — nokta-küme topolojisi, manifoldlar, homoloji.
-- **`analysis/`** — gerçel analiz, fonksiyonel analiz, ölçü kuramı.
-- **`logic/`** — tür olarak önermeler, kanıt terimleri, karar verilebilirlik.
-- **`hott/`** — kübik HoTT: `I`, `HottPath`, `refl`, `transport`, `hcomp`,
+- **`topology`** — nokta-küme topolojisi, manifoldlar, homoloji.
+- **`analysis`** (ve `analysis_axioms`) — gerçel analiz, fonksiyonel analiz, ölçü kuramı.
+- **`logic`** — tür olarak önermeler, kanıt terimleri, karar verilebilirlik.
+- **`hott`** — kübik HoTT: `I`, `HottPath`, `refl`, `transport`, `hcomp`,
   `Equiv`, `IsContr`, `IsProp`, `ua`, `funext`, `S1`, `Susp`, `Trunc`,
-  `Quotient`. Bir bölüm sağlayıcısı `Q`, `QuotientRelation<A>` uygulayan
+  `Quotient`, artı somut `PathInt` taşıyıcıları (`refl_int`, `path_trans`,
+  `path_inv`, `path_is_refl`). Bir bölüm sağlayıcısı `Q`, `QuotientRelation<A>` uygulayan
   bir `R` bağıntısı kullanır. Sıralı bir `(a, b)` çifti için `R.at(a, b)`
   kanıtının türünü verir. Bu türün bir tanığı verildiğinde
   `Q.relate(a, b, witness)`, `Q.class(a)`’dan `Q.class(b)`’ye bir yol
   döndürür.
-- **`cubical/`** — aralık işlemleri, `Face`, `comp`, `Glue`.
-- **`simplicial/`** — `SimplicialSet`, `KanComplex`, `InfinityGroupoid`.
-- **`infinity_category/`** — `QuasiCategory`, `InfinityFunctor`, `MappingSpace`.
-- **`infinity_topos/`** — `Sieve`, `GrothendieckTopology`, `InfPresheaf`,
+- **`hott_theorems`** — kanıtlanmış HoTT taşıma, yol-grupoid, `ap` ve somut
+  `PathInt` teoremleri (aşağıya bakın).
+- **`cubical`** — aralık işlemleri, `Face`, `comp`, `Glue`.
+- **`simplicial`** — `SimplicialSet`, `KanComplex`, `InfinityGroupoid`.
+- **`infinity_category`** — `QuasiCategory`, `InfinityFunctor`, `MappingSpace`.
+- **`infinity_topos`** — `Sieve`, `GrothendieckTopology`, `InfPresheaf`,
   `InfSheaf`, `InfinityTopos`, `GeometricMorphism`, `DescentObstruction`.
-- **`kan_extension/`** — `InfLeftKanExtension`, `InfRightKanExtension`,
+- **`kan_extension`** — `InfLeftKanExtension`, `InfRightKanExtension`,
   `PointwiseKanExtension`.
-- **`fibration/`** — `GrothendieckFibration`, `CartesianMorphism`.
-- **`model_category/`** — `QuillenModelStructure`, `WeakEquivalence`.
-- **`operad/`** — operadlar, `E_n` operadları, ∞-operadlar.
-- **`number_theory/`** — Peano doğal sayıları, asallar, modüler aritmetik.
+- **`fibration`** — `GrothendieckFibration`, `CartesianMorphism`.
+- **`model_category`** — `QuillenModelStructure`, `WeakEquivalenceClass`,
+  `CofibrationClass`, `FibrationClass`, `TrivialCofibration`,
+  `TrivialFibration`, `CofibrantObject`, `FibrantObject`,
+  `ModelHomotopyCategory`, `QuillenAdjunction`, `QuillenEquivalence`.
+- **`operad`** — operadlar, `E_n` operadları, ∞-operadlar.
+- **`number_theory`** (ve `number_theory_axioms`) — Peano doğal sayıları,
+  asallar, bölünebilme, modüler aritmetik.
+- **`coding`** — ikili `[7, 4, 3]` Hamming kodu ve Fano düzlemi `PG(2, 2)`
+  (aşağıya bakın).
+
+### Homotopi Tür Kuramı teoremleri (`core.math.hott_theorems`) {#homotopy-type-theory-theorems-core-math-hotttheorems}
+
+`core.math.hott_theorems`, `core.math.hott` içindeki ilkeller üzerinde sıfır
+`axiom` bildirimiyle taşıma, yol-grupoid, funktorluk ve tam sayı-yolu
+özelliklerini kanıtlar:
+
+| Grup | Çözümleme taktiği | Kanıtlanmış teoremler |
+| --- | --- | --- |
+| Taşıma lemmaları (`@verify(formal)`) | `proof by cubical` | `transport_concat`, `transport_refl`, `transport_const` |
+| Türlerin grupoid yapısı (`@verify(formal)`) | `proof by cubical` | `path_left_identity`, `path_right_identity`, `path_left_inverse`, `path_right_inverse`, `path_assoc`, `path_sym_sym` |
+| `ap` funktorluğu (`@verify(formal)`) | `proof by cubical` | `ap_concat`, `ap_sym`, `ap_id`, `ap_compose` |
+| Somut `PathInt` ve eşitlik yasaları | `proof by auto` | `path_refl_endpoints_equal`, `path_refl_source_is_base`, `path_refl_target_is_base`, `refl_paths_are_refl`, `path_inv_source_is_target`, `path_inv_target_is_source`, `path_inv_inv_source`, `path_inv_inv_target`, `path_trans_source_is_left_source`, `path_trans_target_is_right_target`, `path_trans_refl_right_target`, `path_trans_refl_left_source`, `path_eq_symmetric`, `path_eq_transitive`, `path_eq_congruence_succ`, `succ_injective`, `zero_neq_succ` |
+
+### Cebirsel kodlama (`core.math.coding`) {#algebraic-coding-core-math-coding}
+
+`core.math.coding`, `F_2` üzerinde mükemmel `[7, 4, 3]` ikili Hamming
+kodunu saf bit aritmetiği ile ve onun ağırlık-3 katmanı olan yedi doğrulu
+Fano düzlemini `PG(2, 2)` gerçekleştirir. Sözcükler, `j ∈ 1..=7`
+koordinatının `j - 1` bitine karşılık geldiği ve eşlik-denetim matrisi `H`
+içindeki `j` sütununun `binary(j)` olduğu `Int` bit maskeleridir; bu
+sayede `j` koordinatındaki tek bitlik bir hatanın sendromu `j` olur.
+
+| Öğe | İmza / Değer | Anlambilim |
+| --- | --- | --- |
+| `HAMMING7_H1`, `HAMMING7_H2`, `HAMMING7_H3` | `0b1010101`, `0b1100110`, `0b1111000` | `[7, 4]` Hamming kodunun eşlik-denetim satır maskeleri |
+| `hamming_weight` | `fn(w: Int{>= 0}) -> Int` | Döngüsüz SWAR popülasyon sayımı (`result >= 0`) |
+| `word_parity` | `fn(w: Int{>= 0}) -> Int` | Mod 2 ağırlık (`0` veya `1`) |
+| `hamming_syndrome` | `fn(w: Int{>= 0, < 128}) -> Int` | Kod sözcüklerinde `0`, aksi halde benzersiz en yakın tek-bit hatasının koordinatı `1..=7` |
+| `hamming_is_codeword` | `fn(w: Int{>= 0, < 128}) -> Bool` | `hamming_syndrome(w) == 0` ise `true` |
+| `hamming_correct` | `fn(w: Int{>= 0, < 128}) -> Int` | Herhangi bir tek-bit hatasını düzeltir (kod sözcüklerinde birim) |
+| `hamming_encode` | `fn(data: Int{>= 0, < 16}) -> Int` | `d0..d3` bitlerini `3, 5, 6, 7` koordinatlarına ve eşlik bitlerini `1, 2, 4` konumlarına yerleştiren sistematik kodlayıcı |
+| `hamming_decode_data` | `fn(w: Int{>= 0, < 128}) -> Int` | Bir kod sözcüğünden 4 bitlik veri dörtlüsünü (`0..15`) çıkarır |
+| `hamming_codewords` | `fn() -> List<Int>` | Artan sırada tüm 16 kod sözcüğü |
+| `fano_lines` | `fn() -> List<Int>` | 7 bitlik ağırlık-3 kod sözcüğü maskeleri olarak `PG(2, 2)` içindeki yedi Fano doğrusu |
+| `fano_lines_points` | `fn() -> List<List<Int>>` | `{0..6}` kümesinin `{p, (p + 1) % 7, (p + 3) % 7}` 3-noktalı alt kümeleri olarak yedi Fano doğrusu |
+
+`core.math.coding` içinde kanıtlanmış teoremler (`proof by auto`):
+`hamming7_perfect_tiling` (16 kod sözcüğü etrafındaki yarıçap-1 toplar tüm
+128 adet 7 bitlik sözcüğü benzersiz biçimde döşer) ve `hamming7_weight_census`
+(tam ağırlık dağılımı `1, 0, 0, 7, 7, 0, 0, 1`).
+
+```verum
+mount core.math.coding.{
+    hamming_correct,
+    hamming_decode_data,
+    hamming_encode,
+    hamming_syndrome,
+};
+
+fn hamming_roundtrip() {
+    let cw = hamming_encode(0b1011);
+    let flipped = cw ^ (1 << 4);            // 5. koordinatı boz
+    assert_eq(hamming_syndrome(flipped), 5);
+    let repaired = hamming_correct(flipped);
+    assert_eq(repaired, cw);
+    assert_eq(hamming_decode_data(repaired), 0b1011);
+}
+```
 
 ### Kategorik modeller ve yasa kanıtları {#categorical-models-and-law-evidence}
 
@@ -1815,8 +2002,8 @@ model için başarı sonsuz bir kategori hakkındaki bir iddiayı kanıtlamaz.
 `core.math.analysis`’ten `MeasurableSpace` ve `core.math.category`’den
 `SymmetricMonoidalCategory` öğelerini yeniden dışa aktarır.
 
-- **`quantum_logic/`** — `EpistemicHilbertSpace`, ölçü, değişimleyici (commutator).
-- **`giry/`** — `ProbabilityMeasure`, Giry monadı, `LlmOracle`.
+- **`quantum_logic`** — `EpistemicHilbertSpace`, ölçü, değişimleyici (commutator).
+- **`giry`** — `ProbabilityMeasure`, Giry monadı, `LlmOracle`.
   Sözlük sırasında skorlar sağlamak için `FunctorProposal.new(name, log_prob)`
   kullanın. Kâhinin `softmax_probs(&proposals)` metodu aynı sırada öneri
   başına bir olasılık döndürür. Sıcaklık 2’de `2 * ln(3)`, sıfır ve eksi
@@ -1824,7 +2011,7 @@ model için başarı sonsuz bir kategori hakkındaki bir iddiayı kanıtlamaz.
   bir öneriyi maskeler. Boş bir liste boş bir liste üretir. Boş olmayan
   bir liste sonlu bir skor içermelidir. Metot NaN ve artı sonsuzu
   reddeder ve kâhin pozitif sonlu bir sıcaklık gerektirir.
-- **`epistemic/`** — sonlu iddia çizgeleri ve durum kapsaması.
+- **`epistemic`** — sonlu iddia çizgeleri ve durum kapsaması.
   `Theory.is_covered_by(&witnesses)` iddia kimliklerinden
   `EpistemicStatus`’a eşlemlerin bir listesini alır. Her hedef iddia
   en az bir eşlemde kendi durumunda veya üzerinde görünmelidir. Farklı
@@ -1833,11 +2020,13 @@ model için başarı sonsuz bir kategori hakkındaki bir iddiayı kanıtlamaz.
   kendi kimliği altında bir tanığa gereksinim duyar.
   [Kuram ve durum bildirimleri](https://github.com/verum-lang/verum/blob/main/core/math/epistemic.vr)
 
-- **`cohesive/`** — yapışkan (cohesive) yapı: Π ⊣ Disc ⊣ Γ ⊣ coDisc.
+- **`cohesive`** — yapışkan (cohesive) yapı: Π ⊣ Disc ⊣ Γ ⊣ coDisc.
 - **`day_convolution`** — sonlu Day konvolüsyonu, Yoneda birimi ve
   `CognitiveExtension`.
-- **`sdg/`** — sentetik diferansiyel geometri: `D`, `TangentBundle`,
-  `DifferentialForm`, `Connection`.
+- **`sdg`** — sentetik diferansiyel geometri: `D`, `TangentBundle`,
+  `JetBundle`, `DifferentialForm`, `DeRhamComplex`, `SdgConnection`
+  (`flat_connection`, `curvature`, `parallel_transport`) ve modal
+  sarmalayıcılar `ImModality` / `RhModality`.
 
 #### Beklenen değerler ve göreli entropi {#expectations-and-relative-entropy}
 
@@ -1949,12 +2138,12 @@ matematiksel kanıt gerektirir.
 
 ### Çeşitli {#miscellaneous}
 
-- **`complex/`** — karmaşık sayılar.
-- **`category_finite/`** — sonlu kategori sunumları: nesneler,
+- **`complex`** — karmaşık sayılar (`Complex<T>`).
+- **`category_finite`** — sonlu kategori sunumları: objects,
   morfizmalar, birim ve bileşke tabloları.
-- **`bitvec/`** — kriptografi için bit vektörleri.
-- **`observational/`** — gözlemsel tür kuramı.
-- **`examples/`** — cebir ve topoloji katmanlarını kapsayan çözümlü örnekler.
+- **`bitvec`** — doğrulanmış donanım ve kriptografi için sabit genişlikli bit vektörleri.
+- **`observational`** — gözlemsel tür kuramı (`OttType`, `OttValue`, `OttEqResult`).
+- **`examples`** — cebir, kategori, simpleksel ve topoloji katmanlarını kapsayan çözümlü referans uygulamaları.
 - **`internal`** — `core.math.bytecode.FunctionBody` skaler aritmetik,
   bit sayıları ve tensör meta verileri için düz hatlı VBC dışa aktarır.
   `core.math.mlir.MLIRBuilder` skaler MLIR dışa aktarır. `emit` sonuç
@@ -1983,7 +2172,7 @@ matematiksel kanıt gerektirir.
   çağırın. Bir VM tablo dizini satır içi (inline) sözcük olarak
   geçersizdir.
 
-- **`simple/` / `advanced/`** — kolaylık API’si / ince taneli API.
+- **`simple` / `advanced`** — kolaylık API’si / ince taneli API.
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)`
   mevcut bir `List<Byte>` aralığını ödünç alır. Aralık başlatılmış
   listeye sığdığında ve baytları ardışık adresleri kapladığında
@@ -2008,14 +2197,61 @@ matematiksel kanıt gerektirir.
   fonksiyona geçirin. `Maybe.Some`’dan çıkarılan yerel bir çalışma
   alanı üzerindeki ikinci bir doğrudan `alloc` çağrısı, ilk dilimin son
   kullanımından sonra bile `E312` bildirebilir.
-- **`tactics/`** — kanıt otomasyonu için taktik kütüphanesi.
+- **`tactics`** — kanıt otomasyonu için taktik kütüphanesi.
 
 ---
 
-## Çapraz başvurular {#cross-references}
+## Temel ve çerçeve paketleri {#foundational-and-framework-packages}
 
-- **[simd](/tr/docs/stdlib/simd)** — `math.tensor`’ün perde arkasında kullandığı SIMD vektörleri.
+Bilimsel hesaplama ve saf matematik katmanlarının yanı sıra `core.math`,
+biçimsel üst sınıflandırmayı, kanıt sınırı denetimini ve çerçeveler arası
+birlikte çalışabilirliği destekleyen dört alt dizine ve bir dizi üst düzey
+MSFS ile Diakrisis modülüne ev sahipliği yapar.
+
+:::info{title="Kanıtlanmış teoremleri @framework aksiyomlarından ayırma"}
+Bu daldaki modüller iki ayrı bildirim türünü bir araya getirir:
+
+- **Kanıtlanmış `theorem` bildirimleri** Verum'un doğrulama yığını
+  (`proof by auto`, `proof by cubical` vb.) tarafından çözümlenir ve atıfta
+  bulundukları semboller dışında yeni dış varsayımlar getirmez.
+- **`@framework(<corpus>, "<citation>")` `axiom` bildirimleri** dış
+  matematik literatüründeki sonuçlara atıfta bulunan açık güven sınırı
+  postulatlarıdır. Bir `@framework` aksiyomuna olan her geçişli bağımlılık
+  kanıt sertifikalarına kaydedilir ve `verum audit --framework-axioms` ile
+  listelenir.
+:::
+
+### `core/math/` alt dizinleri {#subdirectories-under-core-math}
+
+| Alt dizin | Halka | İçerik | Kanıtlanmış teoremler ve `@framework` aksiyomları |
+| --- | --- | --- | --- |
+| `frameworks/` | Ring 5 (`frameworks.msfs.key_symbols` Ring 2'de) | Dış atıf paketleri: `lurie_htt`, `schreiber_dcct`, `connes_reconstruction`, `petz_classification`, `arnold_catastrophe`, `baez_dolan`, `diakrisis` (üst sınıflandırıcı), `diakrisis_biadjunction`, `diakrisis_stack_model`, `diakrisis_extensions`, `diakrisis_acts`; iç içe alt dizinler `owl2_fs/` (`types`, `count`, `object_property`, `data_range`, `class_expr`, `class_axiom`, `object_property_axiom`, `data_property_axiom`, `datatype_definition`, `key`, `assertion` genelinde W3C OWL 2 Direct Semantics), `msfs/` (`baseline`, `key_symbols`, `self_containment`, `strcat`, `axis_surface`), `bounded_arithmetic/` (`v_0`, `v_1`, `s_2_1`, `v_np`, `v_ph`, `i_delta_0`); ve çalışma zamanı kataloğu `registry` (`FrameworkClass`, `FrameworkRecord`, `FrameworkRegistry`, `populate_canonical_standard`, `populate_diakrisis_extensions`, `populate_msfs_catalogue`, `populate_bounded_arithmetic_family`, `populate_full_canonical`, `registry_meta_classifier_unique`). | Neredeyse tamamen saf çalışma zamanı kayıt defteri yardımcıları (`registry.vr`) ile eşleştirilmiş `@framework` aksiyomları. |
+| `foundations/` | Ring 5 | `self_recognition` — Verum çekirdek kurallarının tanık-parametreli aynası (`k_refine_depth_strict_comprehension`, `k_univ_predicative_hierarchy`, `k_pos_strict_positivity_blocks_berardi`, `k_norm_strong_normalisation_under_prop_axioms`, `k_fwax_prop_only_admission`, `k_adj_unit_identity`, `k_adj_counit_identity`, `ladder_nu_strict_monotonicity`, `articulation_hygiene_no_overlap`). | Yalnızca `@framework(diakrisis, ...)` aksiyomları (kanıtlanmış `theorem` bildirimi yoktur). |
+| `rich_s/` | Ring 2 | Makul Zengin-Üstkuram `(R1)`–`(R5)` taşıyıcıları (`conditions`: `RichS`, `RobinsonQInterpretation`, `ModelInU2`, `GodelCoding`, `AccessibilityWitness`, `LambekScottAdjunction`), kurallı üyeler (`examples`: ZFC, NBG, MLTT, CIC, HoTT, Cubical HoTT, linear+!, Eff, Lurie ∞-topos, cohesive, NCG, motivic) ve bağımsızlık karşı tanıkları (`non_examples`). | Yalnızca `@framework(msfs, ...)` aksiyomları. |
+| `s_definable/` | Ring 2 | S-tanımlanabilir yapıların `S_S` sınıfı (`class_s_s`: `SSMembership`, `RefinedSSMembership`), Lemma 3.4 aksiyomları ve taşıyıcısı (`axioms`, `lemma_3_4`: `FormallySDefinable`) ve `theorems`. | Karma: `class_s_s`, `axioms` ve `lemma_3_4` `@framework(msfs, ...)` aksiyomları bildirir; `theorems.vr` kanıtlanmış `theorem` bildirimlerini (`msfs_ss_local_implies_global`, `msfs_ss_either_flag_implies_global`, `msfs_refined_ss_depth_nonneg`) içerir. |
+
+### Üst düzey Diakrisis ve MSFS modülleri {#top-level-diakrisis-and-msfs-modules}
+
+| Modül | Halka | Anahtar türler ve çalıştırılabilir taşıyıcılar | Kanıtlanmış `theorem` ve `@framework` `axiom` sınırı |
+| --- | --- | --- | --- |
+| `core.math.strata` | Ring 2 | `MathObject`, `Stratum` (`L_Fnd`, `L_Cls`, `L_Cls_top`, `L_Abs`), `math_stratum_tag`, kurucu tanıklar (`StratumDefinabilityWitness`, `StratumMembershipWitness`, `StratumExclusionWitness`, `EmptyStratumRefutation`, `NonCollapseWitness`, `StrictInclusionWitness`, `ConcreteStrictInclusionWitness`, `infty_cosmoi_no_max1_witness`, `strata_non_vacuity_witness`) | Yalnızca `@framework(msfs, ...)` aksiyomları (Önerme 2.2 / 2.3 ve `L_Abs = ∅` çürütmesi) |
+| `core.math.stack_model` | Ring 3 | `Universe`, `universe_as_text`, `universe_eq`, `universe_lt`, `StackArticulation` | Yalnızca `@framework(diakrisis, ...)` aksiyomları (evren yükselişi `κ_1 → κ_2`, Drake yansıması, temsil edilemezlik, sıkı 2-ulaşılmaz sınırı) |
+| `core.math.meta_cls` ve `core.math.meta_cls_theorems` | Ring 2 | `MetaClsWitness`, `MetaClsTopWitness`, `CanonicalMaxClassifierWitness`, `CanonicalPhiFWitness`, `EssentialSurjectivityPhiFWitness`, `FullFaithfulPhiFWitness`, `WhiteheadLiftWitness`, `MetaCategoricityWitness`, `StructuralMultiplicityWitness` | Bölünmüş: `meta_cls.vr` `@framework(msfs, ...)` adım aksiyomlarını bildirir; `meta_cls_theorems.vr` bu tanıklar üzerinde `msfs_theorem_9_3_meta_categoricity_full`, `msfs_theorem_9_4_structural_multiplicity_full` ve `msfs_theorem_9_6_meta_classification_stabilization_full` bildirimlerini `theorem` olarak kanıtlar |
+| `core.math.syn_mod_axioms` ve `core.math.syn_mod` | Ring 2 | `Syn(F)` / `Mod(F)` kategorik taşıyıcıları ve erişilebilirlik köprüsü | Bölünmüş: `syn_mod_axioms.vr` `@framework(msfs, ...)` aksiyomlarını bildirir; `syn_mod.vr` `msfs_definition_3_3_o2_via_accessibility` ve `syn_mod_lemma_3_4_steps_2_3` bildirimlerini `theorem` olarak kanıtlar |
+| `core.math.absolute_layer` | Ring 2 | `FSWitness`, `Pi4Witness`, `Pi3MaxWitness`, `RefinedLAbsWitness`, `sample_fs_non_vacuity_witness` | Yalnızca `@framework(msfs, ...)` aksiyomları (Tanım 4.4 ve AFN-T adım köprüleri) |
+| `core.math.dual_absolute_layer` ve `core.math.dual_absolute_layer_theorems` | Ring 2 | `DualConditionFS`, `DualConditionPi4`, `DualConditionPi3Max`, `DualLAbsCandidate`, `AcOcMoritaDualityWitness` ve tanık adım protokolleri | Bölünmüş: `dual_absolute_layer.vr` `@framework(msfs, ...)` aksiyomlarını bildirir; `dual_absolute_layer_theorems.vr` `msfs_theorem_10_4_ac_oc_morita_duality_full` bildirimini `theorem` olarak kanıtlar |
+| `core.math.diakrisis_primitive` | Ring 2 | `DiakrisisPrimitive`, `RefinedDiakrisisPrimitive`, `CanonicalDiakrisisPrimitive`, `canonical_diakrisis_primitive`, `canonical_refined_diakrisis_primitive` | Kanıtlanmış `theorem` (`diakrisis_refined_t_alpha_rank_nonneg`); sıfır `axiom` bildirimi |
+| `core.math.open_question` | Ring 2 | `OpenQuestionStatus` (`OqClosed`, `OqOpen`, `OqClosedByLP`), `OpenQuestion`, `ConcreteOpenQuestion`, `open_question_is_closed_status`, `open_question_is_open_status`, `msfs_open_question_q1`..`q5`, `msfs_open_questions_registry` | Kanıtlanmış `theorem` (`open_question_status_dichotomy`); sıfır `axiom` bildirimi |
+
+---
+
+## Ayrıca bkz. {#see-also}
+
+- **[simd](/tr/docs/stdlib/simd)** — `math.tensor` tarafından perde arkasında kullanılan SIMD vektörleri.
 - **[intrinsics](/tr/docs/stdlib/intrinsics)** — ham CPU/GPU ilkelleri.
-- **[theory_interop](/tr/docs/stdlib/theory-interop)** — kuram kayıt defteri + çeviri + tutarlılık denetimi; `math.infinity_topos` + `math.kan_extension` kullanır.
+- **[theory_interop](/tr/docs/stdlib/theory-interop)** — `math.infinity_topos`, `math.kan_extension` ve `math.giry` modüllerini tüketen kuram kayıt defteri, çeviri, tutarlılık denetimi ve MSFS koordinatları.
+- **[action](/tr/docs/stdlib/action)** — `core.math` ile eşleştirilen DC tarafı eylemler ve Kleisli monad kataloğu.
+- **[architecture](/tr/docs/stdlib/architecture)** — `@arch_module` temeli ve MSFS katman ek açıklamaları.
 - **[proof](/tr/docs/stdlib/proof)** — matematik modülü yükümlülüklerini doğrulayan kanıt sertifikaları.
-- **[Doğrulama → kübik ve HoTT](/tr/docs/verification/cubical-hott)** — `math.hott`’un kodladığı yol türleri.
+- **[Doğrulama → kübik ve HoTT](/tr/docs/verification/cubical-hott)** — `math.hott` ve `math.hott_theorems` tarafından modellenen kübik yol türleri.
+- **[Doğrulama → çerçeve aksiyomları](/tr/docs/verification/framework-axioms)** — `core.math.frameworks` içindeki `@framework` postulatlarını denetleme.

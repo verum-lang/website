@@ -1,44 +1,36 @@
 ---
 sidebar_position: 10
 title: "Geri basınç ve yük atma"
-description: "Üç katmanlı geri basınç (poll_ready / sınırlı kanallar / akış denetimi). ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, AdaptiveConcurrencyLayer (Vegas), CoDelLayer (bekleme süresi kabulü), kiracı duyarlı WFQ."
+description: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, AdaptiveConcurrencyLayer (Vegas), CoDelLayer (bekleme süresi kabulü) ve kiracı adil WfqLayer."
+status: unverified
+status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer ve AdaptiveConcurrencyLayer core.net.weft.{backpressure, adaptive} içinde uygulanmıştır; INVENTORY.md üzerinde alt modüle özgü ayrı bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "ed5dcd6d83f60e56"
+canonicalSha256: "f0d88d91b712ee5f"
 slug: "/tr/docs/stdlib/net/weft/backpressure"
 ---
 
-# `core.net.weft.backpressure` {#core-net-weft-backpressure}
+# `core.net.weft.backpressure` & `core.net.weft.adaptive` {#core-net-weft-backpressure-core-net-weft-adaptive}
 
-Hiçbiri gizlenemeyen, her biri türlendirilmiş ve açık üç geri basınç
-katmanı.
+Weft üç eksen boyunca açık, tipli geri basınç uygular:
 
-Kaynaklar:
+| Eksen | Katman | Mekanizma |
+| --- | --- | --- |
+| 1. Kabul ara katmanı | `core.net.weft.{backpressure, adaptive}` | Semafor, CAS belirteç kovası, Vegas sınırı, CoDel bekleme süresi kapısı veya kiracı WFQ üzerinden hızlı başarısız olan `WeftError.Overloaded` (HTTP 503) |
+| 2. Servis hazır olma durumu ve sınırlı kuyruklar | `core.net.weft.service`, `core.async` | `Service.poll_ready` / afin `Permit` ve sınırlı kanallar |
+| 3. Aktarım akış denetimi | `core.net.{tcp, http2, quic}` | TCP alım pencereleri, HTTP/2 `WINDOW_UPDATE`, QUIC akış/bağlantı kredileri |
 
-- `core/net/weft/backpressure.vr` — sabit sınırlı katmanlar ve
-  CoDel bekleme süresi kabulü.
-- `core/net/weft/adaptive.vr` — Vegas uyarlanabilir eşzamanlılık.
+`core.net.weft.backpressure` ve `core.net.weft.adaptive` içindeki tüm katmanlar
+`H: Handler` (`H.Error: From<WeftError>`) için `Layer<H>` uygular. Retler,
+`WeftErrorCategory.ErrTransient` taşıyan ve HTTP `503 Service Unavailable`
+olarak işlenen `WeftError.Overloaded` olarak yüzeye çıkar.
 
-## Üç eksenli model {#three-axis-model}
+## `ConcurrencyLimitLayer` {#concurrencylimitlayer}
 
-| Eksen | Konum | Mekanizma |
-|---|---|---|
-| 1. `Service.poll_ready` | Servis protokolü düzeyi | `Pending` (kapasite) veya `Err(Overloaded)` (reddetme) döndürür. |
-| 2. Sınırlı yuva (nursery) kanalları | Görevler arası iletişim | Aşağı akış kuyruğu dolduğunda üretici engellenir. |
-| 3. Aktarım akış denetimi | Tel düzeyi | HTTP/2 `WINDOW_UPDATE`, HTTP/3 akış kredileri, TCP alım penceresi. |
-
-Gizli kuyruklar (sınırsız `mpsc`, hevesli başlat-ve-unut görevleri) yapısal
-olarak **olanaksızdır** — Verum'un sınırlı kanalı varsayılandır ve sınırsız
-varyant herkese açık standart kütüphanede yer almaz.
-
-## Katman 1: `ConcurrencyLimitLayer` {#layer-1-concurrencylimitlayer}
-
-Kullanılabilir istekleri sabit bir tam sayıyla sınırlar.
+Bir `core.sync.Semaphore` kullanarak eşzamanlı uçuş halindeki `handle`
+çağrıları üzerinde kesin bir üst sınır uygular:
 
 ```verum
-// A live semaphore, not a stored bound: the layer holds the permits,
-// so the in-flight count is the semaphore's, with nothing to keep in
-// sync alongside it.
 public type ConcurrencyLimitLayer is { permits: Shared<Semaphore> };
 
 implement ConcurrencyLimitLayer {
@@ -46,98 +38,69 @@ implement ConcurrencyLimitLayer {
 }
 ```
 
-Davranış:
+`ConcurrencyLimitHandler.handle` engellemeyen `permits.try_acquire_guard()`
+çağırır. İzinler tükendiğinde süresiz kuyruklamaya almak yerine hızlıca
+`WeftError.Overloaded` ile başarısız olur. İç işleyici tamamlandığında
+semafor koruyucusu otomatik olarak serbest bırakılır.
 
-- Geçerli kullanılabilir sayıyı izler.
-- Üst sınıra ulaşıldığında `poll_ready` `Pending` döndürür.
-- `call` sevk öncesinde artırır ve sonrasında azaltır.
+## `RateLimitLayer` {#ratelimitlayer}
 
-Kullanım senaryosu: bilinen bir eşzamanlılık sınırına sahip aşağı akış
-servisini korumak (ör. küçük bir bağlantı havuzuna sahip bir veritabanı).
-
-## Katman 1: `RateLimitLayer` {#layer-1-ratelimitlayer}
-
-Jeton kovası (token-bucket) hız sınırlayıcı.
+Eşzamanlı istekler arasında paylaşılan kilitsiz atomik belirteç kovası
+hız sınırlayıcısı:
 
 ```verum
-// There is no `RateConfig`. The two numbers are constructor arguments
-// and what the layer keeps is the running bucket.
 public type RateLimitLayer is { state: Shared<TokenBucket> };
 
 implement RateLimitLayer {
     public fn new(rate_per_sec: Int, burst: Int) -> RateLimitLayer;
+    public fn try_consume(&self) -> Bool;
 }
 ```
 
-Davranış:
+- Alt belirteç rezervlerini (`tokens * 1000`) saklar ve eşzamanlı çekimlerin yeniden doldurma sırasında asla kaybolmaması için `MemoryOrdering.AcqRel` / `Acquire` kullanan CAS döngüleri aracılığıyla yeniden doldurur.
+- `try_consume()` `false` döndürdüğünde `RateLimitHandler` hızlıca `WeftError.Overloaded` ile başarısız olur.
+- Bir sınırlayıcı işleyici görevleri arasında paylaşıldığında her zaman (tek sahipli `&mut self` olan) `core.net.proxy.rate_limit.TokenBucket` yerine `RateLimitLayer` tercih edin.
 
-- Kovayı saniyede `rps` oranında jetonlarla doldurur.
-- Kovayı `burst` değerinde sınırlar.
-- Bir jeton kullanılabilir olana kadar `poll_ready` `Pending` döndürür.
-- `call` bir jeton tüketir.
+## `LoadShedLayer` {#loadshedlayer}
 
-`Pending` anlambilimi, geri basınç duyarlı bir istemcinin (veya yukarı akış
-katmanının) sınırı bir reddetme değil, bir kuyruk olarak görmesi anlamına
-gelir. Bunun yerine reddetmek için iç katmanı `LoadShedLayer` ile sarmalayın.
-
-## Katman 1: `LoadShedLayer` {#layer-1-loadshedlayer}
-
-İç katmandan gelen `Pending` değerini anında `Err(Overloaded)` sonucuna
-dönüştürür.
+Aşağı akış işleyicileri tarafından yayılan HTTP `503` yanıtlarına bir
+`retry-after` yanıt başlığı (saniye cinsinden) damgalar:
 
 ```verum
-// Not generic, and it does not wrap the inner service — it is a plain
-// policy value the stack consults, carrying the Retry-After it will
-// advertise when it sheds.
 public type LoadShedLayer is { retry_after_seconds: Int };
 
 implement LoadShedLayer {
-    public fn default() -> LoadShedLayer;                    // 1 second
+    public fn default() -> LoadShedLayer;                    // 1 saniye
     public fn with_retry_after(seconds: Int) -> LoadShedLayer;
 }
 ```
 
-İç servisten gelen bir `poll_ready == Pending` durumu anında
-`call(req) -> Err(Overloaded)` olarak çevrilir. Çerçevenin yanıtı,
-`Retry-After` başlığı olarak `retry_after_seconds` değerini taşıyan
-503 Service Unavailable olur.
+## `AdaptiveConcurrencyLayer` (Vegas) {#adaptiveconcurrencylayer-vegas}
 
-Kullanım senaryosu: süresiz kuyruklama yerine hızlı başarısızlığı
-(fast-fail) yeğleyen uç sunucular. İstemci önerilen gecikmeden sonra yeniden
-dener ve sunucuyu kuyruk derinliği tutmaktan kurtarır.
-
-## Katman 1: `AdaptiveConcurrencyLayer` (Vegas) {#layer-1-adaptiveconcurrencylayer-vegas}
-
-Netflix eşzamanlılık sınırları algoritmasının (Vegas) uyarlaması.
+`core.net.weft.adaptive` içinde TCP Vegas tıkanıklık algoritmasına dayalı
+kendi kendini ayarlayan eşzamanlılık sınırı:
 
 ```verum
-public type AdaptiveConcurrencyLayer is { /* opaque */ };
+public type AdaptiveConcurrencyLayer is { /* opak */ };
 
 implement AdaptiveConcurrencyLayer {
-    public fn vegas() -> AdaptiveConcurrencyLayer;
+    public fn vegas(initial: Int, min_limit: Int, max_limit: Int) -> AdaptiveConcurrencyLayer;
+    public fn default() -> AdaptiveConcurrencyLayer;
+    public fn current_limit(&self) -> Int;
+    public fn current_inflight(&self) -> Int;
 }
 ```
 
-Davranış:
+Gözlenen en küçük RTT'yi geçerli RTT ile izler: gecikme yükseldiğinde
+(aşağı akış kuyruklanmasına işaret ederek) eşzamanlılık sınırını `min_limit`
+yönüne daraltır; gecikme en küçük değere yakın kaldığında `max_limit` yönüne
+genişletir.
 
-- En düşük gidiş-dönüş süresini (min-RTT, `alpha`) ve geçerli RTT'yi sürekli ölçer.
-- Geçerli RTT, alpha'ya göre yükseliyorsa — aşağı akışta kuyruk birikmesine işaret
-  ediyorsa — eşzamanlılık sınırını daraltır.
-- Geçerli RTT, alpha düzeyinde veya altındaysa — kapasite darboğaz değildir —
-  sınırı genişletir.
-- Sınırlar sönümlü bir adımla bir üst sınıra kadar yükselir, bir tabana kadar iner.
+## `CoDelLayer` — bekleme süresi kabulü (RFC 8289) {#codellayer-sojourn-time-admission-rfc-8289}
 
-Kendi kendini ayarlar: elle ayarlanacak bir `max` yoktur. Aşırı yük altında
-kuyruklama yerine reddetmenin yeğlendiği uç kullanım senaryoları için
-`LoadShedLayer` ile eşleştirin.
-
-## Katman 1: `CoDelLayer` — bekleme süresi kabulü {#layer-1-codellayer-sojourn-time-admission}
-
-Uygulama katmanı FQ-CoDel.
+Uygulama katmanı Denetimli Gecikme (Controlled Delay) kabul denetimi:
 
 ```verum
-// There is no `CoDelConfig` and no `min_concurrency` floor. The two
-// tunables sit on the layer beside the running state.
 public type CoDelLayer is {
     target_ms:   Int,
     interval_ms: Int,
@@ -145,108 +108,76 @@ public type CoDelLayer is {
 };
 
 implement CoDelLayer {
-    public fn new() -> CoDelLayer;      // target 5 ms, interval 100 ms
+    public fn new() -> CoDelLayer;      // hedef 5 ms, aralık 100 ms
     public fn with_target_interval(target_ms: Int, interval_ms: Int) -> CoDelLayer;
+    public fn should_drop(&self, sojourn_ms: Int) -> Bool;
 }
 ```
 
-Davranış:
+- `CoDelHandler`, bekleme süresini milisaniye cinsinden hesaplamak için `x-weft-submitted-at` (`core.net.weft.connection.serve_http1` tarafından damgalanır) başlığını okur.
+- Her kayan `interval_ms` penceresi boyunca gözlenen en küçük bekleme süresini izler. Pencere minimumu `target_ms` değerini aştığında CoDel düşürme kipine girer ve pencere minimumu `target_ms` değerine veya altına dönene kadar `interval_ms / sqrt(drop_count)` alt doğrusal denetim aralığında istekleri `WeftError.Overloaded` ile reddeder.
 
-- İstek başına bekleme süresini hesaplamak için dinleyici tarafından
-  damgalanan `x-weft-submitted-at` başlığını okur.
-- p95 bekleme süresini izler.
-- p95 ardışık `interval_ms` saniye boyunca `target_ms` değerini aşarsa
-  iç eşzamanlılık sınırını %25 daraltır.
-- p95 `interval_ms` boyunca altında kalırsa iç katmanın izin verdiği
-  tavana kadar %25 genişletir.
+## `WfqLayer` — kiracı adil açık döngüsel dağıtım (deficit round-robin) {#wfqlayer-tenant-fair-deficit-round-robin}
 
-Kullanım senaryosu: çekirdek düzeyindeki kuyruk yönetiminden bağımsız olarak,
-uygulama katmanında uygulamayı arabellek şişmesine (bufferbloat) karşı korumak.
+`WfqLayer` kiracılar arasında O(1) açık döngüsel dağıtım kabulü sağlar:
 
-## Kiracı ağırlıklı kabul {#tenant-weighted-admission}
+- `WfqLayer.new()` `1000` µs varsayılan kuantum kullanır; `WfqLayer.with_quantum_us(quantum)` pozitif bir kuantum yapılandırır.
+- `register_tenant(name, weight)` birikmiş açık bakiyesini koruyarak bir kiracının pozitif ağırlığını ekler veya günceller.
+- `admit(tenant, cost_us)` `quantum_us * weight` kredisi ekler ve bakiye pozitif `cost_us` değerini karşılıyorsa isteği kabul ederek tek bir atomik CAS güncellemesinde `cost_us` düşer. Pozitif olmayan maliyetler reddedilir.
+- `WfqHandler`, `x-weft-tenant` (varsayılanı `_default`; hiçbir `_default` yuvası kayıtlı olmadığında pozitif maliyetli kayıtsız kiracılar geçer) ve `x-weft-cost-us` (varsayılanı `quantum_us`) başlıklarını okur, reddedildiğinde `WeftError.Overloaded` döndürür.
 
-`WfqLayer.with_quantum_us(quantum)` bir kabul denetleyicisi oluşturur.
-`WfqLayer.new()` işlevinin varsayılan kuantumu 1.000 mikrosaniyedir.
-`register_tenant(name, weight)` ile pozitif bir ağırlık kaydedin. Bir ağırlığı
-güncellemek kiracının birikmiş kredisini korur.
+## Bileşim örneği {#composition-example}
 
-Her `admit(tenant, cost_us)` çağrısı o kiracının kredisine `quantum × weight`
-ekler. Bakiye pozitif maliyeti karşılıyorsa denetleyici maliyeti düşer ve
-isteği kabul eder. Aksi hâlde krediyi bir sonraki deneme için saklar. Pozitif
-olmayan bir maliyet reddedilir. Kayıtlı olmayan kiracılar, bir varsayılan
-kaydedilmişse `_default` bakiyesini paylaşır. Varsayılan olmadan, pozitif
-maliyetli kayıtlı olmayan kiracıların istekleri kabul edilir.
+Her katmanı `ServiceBuilder.layer` yöntemine **referans olarak** (`&layer`) geçirin:
 
-İşleyici `x-weft-tenant` ve `x-weft-cost-us` başlıklarını okur. Eksik bir
-kiracı `_default` seçer. Eksik veya ayrıştırılamayan bir maliyet yapılandırılan
-kuantumu seçer. Bir ret, çağırana `WeftError.Overloaded` döndürür.
+```verum
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.backpressure.{WfqLayer, CoDelLayer, LoadShedLayer};
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+mount core.net.weft.handler.{Handler};
+mount core.net.weft.error.{WeftError};
 
-## İşleyici olay döngüsü için `select biased` {#select-biased-for-handler-event-loop}
+fn wrap_edge<H: Handler<Error = WeftError>>(handler: H) {
+    let wfq = WfqLayer.new();
+    wfq.register_tenant("gold", 4);
+    wfq.register_tenant("_default", 1);
 
-Bağlantı olay döngüsü yazan işleyici yazarları için:
+    let codel = CoDelLayer.new();
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 256);
+    let shed = LoadShedLayer.with_retry_after(2);
+
+    // Gelen yürütme sırası: shed -> vegas -> codel -> wfq -> handler.
+    let _svc = ServiceBuilder.new(handler)
+        .layer(&wfq)
+        .layer(&codel)
+        .layer(&vegas)
+        .layer(&shed)
+        .build();
+}
+```
+
+## Özel işleyici döngülerinde `select biased` {#select-biased-in-custom-handler-loops}
+
+Önceliklendirilmiş özel olay döngüleri yazarken `select biased` kolları
+bildirim sırasıyla yoklar (yalın `select` adalet için hazır kolları rastgele seçer):
 
 ```verum
 select biased {
     _ = shutdown_signal.await => return drain_and_stop(),
     req = high_priority_queue.recv().await => handle_critical(req).await,
     req = normal_queue.recv().await => handle(req).await,
-    req = low_priority_queue.recv().await => {
-        if admission_limit.try_acquire() {
-            handle(req).await
-        } else {
-            respond(503, "Retry-After: 5")
-        }
-    },
-    _ = timeout(100.millis()).await => continue,
+    _ = sleep_ms(100).await => continue,
 }
 ```
 
-`select biased` kolları bildirim sırasıyla denetler; `biased` olmadan
-çalışma zamanı açlığı önlemek için kol sırasını rastgeleleştirir. Açık
-önceliklendirme için `biased`, adillik için düz `select` kullanın.
+## Bilinen sınırlamalar {#known-limitations}
 
-## Birleştirme sırası {#composition-order}
+- İstek başlıkları aracılığıyla öncelik farkındalıklı yük atma `LoadShedLayer` içinde henüz uygulanmamıştır (tüm istekler tekdüze ele alınır).
+- Kiracılar arası SLA öncelik kesmesi (preemption) `WfqLayer` içinde uygulanmamıştır.
 
-Tipik bir uç sunucu geri basınç yığını:
-
-```verum
-let svc = ServiceBuilder.new(handler)
-    .layer(WfqLayer.new())                       // or .with_quantum_us(n)
-    .layer(CoDelLayer.new())                     // 5 ms target, 100 ms interval
-    .layer(AdaptiveConcurrencyLayer.vegas(16, 4, 256))   // initial/min/max
-    .layer(LoadShedLayer.default())              // converts Pending to Err
-    .build();
-```
-
-Dıştan içe:
-
-1. WFQ kiracılar arasında zamanlama yapar — adillik kapısı.
-2. CoDel arabellek şişmesi altında iç eşzamanlılığı daraltır — sağlık kapısı.
-3. Vegas eşzamanlılık sınırını uyarlar — kapasite kapısı.
-4. LoadShed kalan herhangi bir `Pending` durumunu 503'e çevirir — hızlı başarısızlık kapısı.
-
-## Yük atma ilkesi {#load-shedding-policy}
-
-`poll_ready() == Err(Overloaded)` olduğunda çerçeve şu yanıtı verir:
-
-- HTTP/1.1 / HTTP/2 / HTTP/3: `Retry-After` başlığı (saniye) ile
-  `503 Service Unavailable`.
-- WebSocket: 1013 (Daha Sonra Yeniden Deneyin) kodlu `Close` çerçevesi.
-- Connect / gRPC: `RESOURCE_EXHAUSTED` durumu ve eşdeğer yeniden deneme ipucu.
-
-Yeniden deneme süresi değeri başarısız olan katmanın ipucundan alınır ya da
-katmana özgü bir sabite varsayılan olarak atanır.
-
-## Durum {#status}
-
-- **Gerçekleştirim**: ConcurrencyLimit, RateLimit, LoadShed, Vegas
-  uyarlanabilir eşzamanlılık, CoDel ve WFQ gerçekleştirilmiştir; kiracılar arası
-  SLA önceliklendirmesi henüz gerçekleştirilmemiştir.
-- **Uyumluluk**: `backpressure_basic`, `adaptive_basic`,
-  `codel_wfq_admission`, `slow_loris_pool_exhaustion` testleri geçmektedir.
-
-## İlgili belgeler {#related-documentation}
+## Ayrıca bkz. {#see-also}
 
 - [Service / Layer / ServiceBuilder](./service)
-- [Connection — HTTP/1.1 ardışık düzeni](./connection)
+- [Bağlantı — HTTP/1.1 ardışık düzeni](./connection)
 - [Hata modeli](./error)
+- [`core.net.proxy`](/tr/docs/stdlib/proxy) — bağımsız hız sınırlayıcıları, devre kesici ve yeniden deneme bütçeleri.

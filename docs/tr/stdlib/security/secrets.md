@@ -2,13 +2,17 @@
 sidebar_position: 11
 title: "secrets — Vault / bulut sır depoları"
 description: "AWS Secrets Manager, GCP Secret Manager ve HashiCorp Vault arka uçlarıyla birleşik SecretStore protokolü."
+status: unverified
+status_detail: "Katman 5.5 (integration-client); paylaşılan AwsCredentials core.security.aws_credentials (Katman 5) içinde yer alır. core-tests/security/secrets/core_protocol envanterde doğrulanmamış durumdadır ve Vault/AWS/GCP istemcileri canlı veya yerel bir uç noktaya asenkron ağ erişimi gerektirir."
 locale: "tr"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "b16d3e203aabd78f"
+canonicalSha256: "d502a8f5a696bcd1"
 slug: "/tr/docs/stdlib/security/secrets"
 ---
 
 # `core.security.secrets` — sır depoları {#core-security-secrets-secret-stores}
+
+**Katman 5.5 (`integration-client`) — Saf Verum Vault, AWS ve GCP istemcileriyle birleşik `SecretStore` protokolü**
 
 :::note{title="Saf Verum HTTPS aktarımı ve yapılandırması"}
 
@@ -357,8 +361,11 @@ async fn load_prod_credentials() -> Result<Secret, SecretError> {
   rolü üstlenmesi için önerilen yoldur.
 - `Chain([Environment, InstanceMetadata])` yaygın bir örüntüdür —
   yerelde ortam değişkenlerini, üretimde örnek rolünü kullanın, aynı kod.
-- `assume_role` üzerinden hesaplar arası erişim gelecekteki bir geliştirmedir;
-  bugün istemciyi hedef hesapta zaten bulunan kimlik bilgileriyle yapılandırın.
+- `AwsCredentials`, `core.security.aws_credentials` (Katman 5, S3 SigV4
+  imzalamasıyla paylaşılan) içinde tanımlıdır ve `core.security.secrets.aws`
+  ile `core.security.secrets` tarafından yeniden dışa aktarılır.
+- Hesaplar arası rol üstlenme (`AssumeRole`) dahil değildir; istemciyi
+  zaten hedef hesaba kapsamlandırılmış kimlik bilgileriyle yapılandırın.
 
 ---
 
@@ -512,10 +519,11 @@ veya bir yapılandırma servisine aittir. İkisini karıştırmak denetimi zorla
 
 ### Geliştirme / test arka uçları {#dev-test-backends}
 
-Testler için yerel bir `InMemorySecretStore` sahte arka ucu (mock) gelecekteki
-bir geliştirmedir. Bugün testler ya yerel bir Vault geliştirme sunucusuna
-(`vault server -dev`) karşı çalışır ya da `SecretStore` gerçekleştiren bir
-sahte nesne enjekte eder.
+`core.security.secrets` içinde yerleşik bir bellek içi sahte (mock) depo
+sunulmaz. Yerel testler için istemcileri yerel bir Vault geliştirme sunucusuna
+(`vault server -dev`) yönlendirin, `AWS_ENDPOINT_URL_SECRETSMANAGER` /
+`GCP_SECRET_MANAGER_ENDPOINT` yapılandırın veya `SecretStore` protokolünü
+gerçekleştiren test tanımlı bir tür sağlayın.
 
 ---
 

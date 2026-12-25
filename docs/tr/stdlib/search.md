@@ -1,33 +1,58 @@
 ---
 sidebar_position: 24
 title: search
-description: "Tiplenmiş arama sorguları oluşturun, sonuçları tüketin ve bir dizini Meilisearch HTTP bağdaştırıcısına bağlayın."
+description: "Arka uçtan bağımsız tam metin ve fasetli arama protokolü (SearchIndex), türlü sorgu/filtre cebiri ve Meilisearch v1 REST bağdaştırıcısı."
 status: unverified
 locale: "tr"
 canonicalId: "stdlib/search"
-canonicalSha256: "6b8bd9e7a66b3623"
+canonicalSha256: "55a1776e21841325"
 slug: "/tr/docs/stdlib/search"
 ---
 
-# `core.search` {#core-search}
+# `core.search` — Tam metin ve fasetli arama {#core-search-full-text-and-faceted-search}
 
-Bir `SearchIndex`, tek bir dizini (index) temsil eder. Uygulama kodu bir `SearchQuery` sağlar ve `SearchResults` alır. Bir bağdaştırıcı (adapter), aynı protokolü bir arama hizmeti üzerinde uygular. Standart kütüphane, çağıran tarafından sağlanan bir `HttpClient` ile desteklenen bir Meilisearch bağdaştırıcısı sunar.
+`core.search`, **Halka 5 (domain)** düzeyinde arka uçtan bağımsız bir arama
+soyutlaması tanımlar. Uygulama kodu türlü `SearchQuery`, `SearchFilter` ve
+`SearchResults` değerlerini kullanarak `SearchIndex` protokolüne karşı
+programlanır ve oluşturma zamanında somut bir arka uç bağdaştırıcısı — şu
+anda çağıran tarafından sağlanan herhangi bir `core.net.http.HttpClient`
+üzerinde `core.search.meilisearch` içindeki `MeiliClient<C>` — seçer.
 
-## Belge modeli {#document-model}
+Protokol türlerini ve kurucuları kökten (`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`),
+Meilisearch bağdaştırıcısını ise `core.search.meilisearch` içinden bağlayın.
 
-Bir `Document` iki genel alana sahiptir. `id: Text` alanı, ekleme/güncelleme (upsert) ve silme sırasında belgeyi tanımlar. `fields: JsonValue` alanı ise yükü (payload) tutar. Bir Meilisearch belgesi için bir JSON nesnesi kullanın.
-
-## Sorgu modeli {#query-model}
-
-Aşağıdaki işlevler bir sorgu oluşturur ve ilk sonucu okur. Uygulamalar ve bağdaştırıcılar sorguyu oluşturabilir, filtre yüklerini eşleştirebilir ve modül sınırları boyunca sonuçları okuyabilir.
+## Hızlı başlangıç {#quick-start}
 
 ```verum
-mount core.encoding.json.JsonValue;
-mount core.search.types.{SearchFilter, SearchQuery, SearchResults, SortDirection, SortSpec};
+mount core.encoding.json.{JsonMap, JsonValue, json_object, json_string, json_bool};
+mount core.search.{
+    Document, SearchError, SearchFilter, SearchIndex, SearchQuery,
+    SearchResults, SortDirection, SortSpec, index_config_default,
+};
+mount core.search.meilisearch.{MeiliClient, meili_client, meili_config};
+mount core.net.http.HttpClient;
 
-fn release_query() -> SearchQuery {
-    SearchQuery {
-        q: "compiler",
+async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, SearchError> {
+    let cfg = meili_config("http://127.0.0.1:7700", "master-key", "packages");
+    let index: MeiliClient<C> = meili_client(cfg, http);
+
+    // Configure filterable and sortable attributes before querying.
+    let mut settings = index_config_default("id");
+    settings.filterable_attributes = ["stable", "language"];
+    settings.sortable_attributes = ["downloads"];
+    index.configure(&settings).await?;
+
+    // Upsert a document (fields must be a JSON object for Meilisearch).
+    let mut fields = JsonMap.new();
+    fields.insert("name", json_string("verum-http"));
+    fields.insert("language", json_string("verum"));
+    fields.insert("stable", json_bool(true));
+    let docs: List<Document> = [Document { id: "pkg-1", fields: json_object(fields) }];
+    index.upsert_documents(&docs).await?;
+
+    // Run a filtered, sorted, faceted query.
+    let query = SearchQuery {
+        q: "http",
         filter: Maybe.Some(SearchFilter.Eq { field: "stable", value: JsonValue.JsonBool(true) }),
         sort: [SortSpec { field: "downloads", direction: SortDirection.Desc }],
         facets: ["language"],
@@ -35,52 +60,201 @@ fn release_query() -> SearchQuery {
         offset: 0,
         fields: ["id", "name"],
         highlight: ["name"],
-    }
-}
-
-fn first_hit_id(results: &SearchResults) -> Maybe<Text> {
-    if results.hits.is_empty() { return Maybe.None; }
-    Maybe.Some(results.hits[0].id.clone())
+    };
+    index.search(&query).await
 }
 ```
 
-Boş bir sorgu dizesi tüm belgelerle eşleşir. `search_query_match_all(limit, offset)`, boş filtre, sıralama ve projeksiyon ayarlarıyla bu sorguyu oluşturur. Sayfa boyutu dâhilî olarak 1 ile 1000 arasındadır. Başlangıç konumu (offset) negatif olmayan bir tam sayıdır. Bağdaştırıcı her ikisini de JSON tam sayısı olarak kodlar.
+## Modül düzeni {#module-layout}
 
-| Sorgu alanı | Kullanımı |
+| Modül | Dışa aktarımlar |
 | --- | --- |
-| `filter` | Alanları `Eq`, `Gt`, `Gte`, `Lt` veya `Lte` ile karşılaştırın. Üyelik için `In`, gruplar için `And` ve `Or`, olumsuzlama için `Not(Heap.new(filter))` kullanın. `RawFilter`, bir arka uç ifadesini olduğu gibi geçirir. |
-| `sort` | Alan adları ve yönlerden oluşan sıralı liste. İlk girdi birincil sıralamadır. |
-| `facets` | Eşleşen değer sayımlarının isteneceği öznitelikler. |
-| `fields` | Alınacak öznitelikler. Meilisearch'ten kimliklendirilmiş eşleşmeler (hits) tüketirken açık bir projeksiyona `id` alanını dâhil edin. |
-| `highlight` | Vurgulanacak öznitelikler. Arka uç sağladığında biçimlendirilmiş sonuç her eşleşmeye eşlik eder. |
+| `core.search` | `core.search.types` içindeki tüm türlerin ve yardımcı işlevlerin kök yeniden dışa aktarımları. |
+| `core.search.types` | `SearchIndex` protokolü, `Document`, `SearchFilter`, `SortDirection`, `SortSpec`, `SearchQuery`, `SearchHit`, `FacetDistribution`, `SearchResults`, `IndexConfig`, `SearchError`, `search_query_match_all`, `index_config_default`. |
+| `core.search.meilisearch` | `MeiliConfig`, `MeiliClient`, `meili_config`, `meili_client`, `wait_for_task` öğelerini yeniden dışa aktarır. |
+| `core.search.meilisearch.client` | `SearchIndex` protokolünün Meilisearch v1 HTTP gerçeklemesi. |
 
-## Eşleşme (Hit) + Sonuçlar (Results) {#hit-results}
+## Belge ve sorgu modeli {#document-and-query-model}
 
-`SearchHit.id` belgeyi tanımlar. `document` döndürülen JSON'u korur, `score` isteğe bağlı bir kayan nokta sıralama puanıdır ve `formatted` isteğe bağlı JSON'dur. Meilisearch, metin tanımlayıcılarının yanı sıra tam sayı belge tanımlayıcılarını da kabul eder. Bağdaştırıcısı her ikisini de tiplenmiş eşleşmede metin olarak sunar ve özgün JSON'u `document` içinde korur. [Meilisearch arama API'si](https://www.meilisearch.com/docs/reference/api/search/search-with-post)
+### `Document` {#document}
 
-`SearchResults`; eşleşmeleri, tahmini toplamı, sayfa başlangıcını (offset), milisaniye cinsinden işleme süresini ve faset (facet) dağılımlarını taşır. Her `FacetDistribution` bir özniteliği adlandırır ve değer/sayım çiftlerinden oluşan bir liste tutar. Geçersiz yanıt sayımları ve kullanılabilir bir tanımlayıcısı olmayan eşleşmeler `SearchError.Backend` üretir.
+`Document`; `PartialEq`, `Clone` ve `Debug` türetir ve iki genel alan sunar:
 
-## IndexConfig {#indexconfig}
+| Alan | Tür | Rol |
+| --- | --- | --- |
+| `id` | `Text` | Ekleme/güncelleme (upsert) ve silme için kullanılan kararlı belge tanımlayıcısı. |
+| `fields` | `JsonValue` | Dizinlenen belge yükü (tam metin, faset ve sıralama öznitelikleri). Meilisearch hedeflerken bir `JsonValue.JsonObject` sağlayın. |
 
-`index_config_default(primary_key)`, varsayılan sıralama kurallarıyla bir dizin yapılandırması oluşturur. Genel alanları birincil anahtarı, aranabilir, filtrelenebilir ve sıralanabilir öznitelikleri, durdurma sözcüklerini (stop words), eş anlamlıları (synonyms), isteğe bağlı ayrık özniteliği (distinct attribute) ve sıralama kurallarını belirtir. Eş anlamlılar, bir terim ve alternatifler listesinden oluşan çiftlerdir.
+### `SearchFilter` {#searchfilter}
 
-## SearchIndex protokolü {#searchindex-protocol}
+`SearchFilter`; `Clone` ve `Debug` türetir ve açık bir arka uç kaçış kapısıyla
+birlikte türlü bir filtre cebiri modeller:
 
-| İşlem | Başarı durumunda sonuç |
+| Varyant | Yük | Anlambilim |
+| --- | --- | --- |
+| `Eq` | `{ public field: Text, public value: JsonValue }` | `field = value` |
+| `Gt` | `{ public field: Text, public value: JsonValue }` | `field > value` |
+| `Gte` | `{ public field: Text, public value: JsonValue }` | `field >= value` |
+| `Lt` | `{ public field: Text, public value: JsonValue }` | `field < value` |
+| `Lte` | `{ public field: Text, public value: JsonValue }` | `field <= value` |
+| `In` | `{ public field: Text, public values: List<JsonValue> }` | `field IN [values...]` |
+| `And` | `(List<SearchFilter>)` | Tüm alt yüklemlerin tümel evetlemesi (VE) |
+| `Or` | `(List<SearchFilter>)` | Tüm alt yüklemlerin tikel evetlemesi (VEYA) |
+| `Not` | `(Heap<SearchFilter>)` | Sarmalanan yüklemin değillemesi |
+| `RawFilter` | `(Text)` | Doğrudan geçirilen arka uca özgü filtre ifadesi (örneğin coğrafi veya vektör filtreleri) |
+
+### `SortDirection` ve `SortSpec` {#sortdirection-and-sortspec}
+
+- `SortDirection` (`Asc` veya `Desc`); `Eq`, `Clone` ve `Debug` türetir ve `reverse(&self) -> SortDirection` (`Asc.reverse() == Desc`, `Desc.reverse() == Asc`) sağlar.
+- `SortSpec` (`{ public field: Text, public direction: SortDirection }`); `Clone` ve `Debug` türetir.
+
+### `SearchQuery` {#searchquery}
+
+`SearchQuery`; `Clone` ve `Debug` türetir. Arıtma (refinement) türleri sayfalama
+sınırlarını statik olarak ve çalışma zamanı sınırlarında zorlar:
+
+| Alan | Tür | Anlamı |
+| --- | --- | --- |
+| `q` | `Text` | Serbest metin arama dizgesi; boş dizge tüm belgelerle eşleşir. |
+| `filter` | `Maybe<SearchFilter>` | Eşleşen belgeleri kısıtlayan isteğe bağlı filtre yüklemi. |
+| `sort` | `List<SortSpec>` | Sıralı sıralama anahtarları; ilk girdi birincil sıralamadır. |
+| `facets` | `List<Text>` | Faset değer sayımlarının hesaplanacağı öznitelikler. |
+| `limit` | `Int { >= 1, <= 1000 }` | Bu sayfada döndürülecek azami isabet sayısı (`1..=1000` kapsayıcı). |
+| `offset` | `Int { >= 0 }` | Negatif olmayan sayfalama kaydırması. |
+| `fields` | `List<Text>` | Döndürülecek özniteliklerin izdüşümü (boş = tüm alanlar). Meilisearch ile açık izdüşümler kullanırken isabet kod çözmenin tanımlayıcıyı okuyabilmesi için `"id"` ekleyin. |
+| `highlight` | `List<Text>` | Vurgulanacak öznitelikler; isabet başına `SearchHit.formatted` içinde döndürülür. |
+
+Boş `q`, `filter: Maybe.None` ve boş `sort`, `facets`, `fields` ile `highlight`
+listelerine sahip bir tümünü-eşle sayfası oluşturmak için
+`search_query_match_all(limit: Int { >= 1, <= 1000 }, offset: Int { >= 0 }) -> SearchQuery`
+kullanın.
+
+## Sonuçlar ve dizin yapılandırması {#results-and-index-configuration}
+
+### `SearchHit`, `FacetDistribution` ve `SearchResults` {#searchhit-facetdistribution-and-searchresults}
+
+Üç sonuç türünün tamamı genel alanlarla `Clone` ve `Debug` türetir:
+
+| Tür | Alanlar |
 | --- | --- |
-| `search` | Tiplenmiş arama sayfası. |
-| `upsert_documents` | Bir belge yığınının gönderimi. |
-| `delete_document` | Belge kimliğine göre bir silme işleminin gönderimi. |
-| `delete_by_filter` | Bir tam sayı. Meilisearch bağdaştırıcısı şu anda görev gönderiminde sıfır döndürür. Silme sayısı görev ayrıntılarında ayrıca kullanılabilir hâle gelir. |
-| `configure` | Dizin için ayarların gönderimi. |
-| `health` | Arka uç sağlık (health) isteğinin tamamlanması. |
+| `SearchHit` | `id: Text`, `document: JsonValue`, `score: Maybe<Float>`, `formatted: Maybe<JsonValue>` |
+| `FacetDistribution` | `field: Text`, `values: List<(Text, Int)>` |
+| `SearchResults` | `hits: List<SearchHit>`, `estimated_total_hits: Int { >= 0 }`, `offset: Int { >= 0 }`, `facets: List<FacetDistribution>`, `processing_ms: Int { >= 0 }` |
 
-Meilisearch dizin değişikliklerini asenkron olarak işler. Başarılı bir gönderim, aramada görünürlükten önce gerçekleşebilir. Bir görev UID'niz olduğunda, `wait_for_task` tamamlanana, başarısız olana, iptal edilene veya zaman aşımına uğrayana kadar yoklama (poll) yapar.
+### `IndexConfig` {#indexconfig}
 
-## Hata yüzeyi {#error-surface}
+`IndexConfig`, sekiz genel alanla `Clone` ve `Debug` türetir:
+`primary_key: Text`, `searchable_attributes: List<Text>`,
+`filterable_attributes: List<Text>`, `sortable_attributes: List<Text>`,
+`stop_words: List<Text>`, `synonyms: List<(Text, List<Text>)>`,
+`distinct_attribute: Maybe<Text>` ve `ranking_rules: List<Text>`.
 
-Her protokol işlemi `SearchError` içeren bir `Result` döndürür. Varyantlar; ağ ve arka uç hatalarını, geçersiz sorguları, eksik dizin veya belgeleri, şema çakışmalarını ve aşırı büyük yığınları birbirinden ayırır. `TooManyDocuments` gönderilen sayıyı ve sınırı gösterir.
+`index_config_default(primary_key: Text) -> IndexConfig`; boş öznitelik/etkisiz
+sözcük/eş anlamlı listelerini, `distinct_attribute: Maybe.None` değerini ve
+varsayılan `["words", "typo", "proximity", "attribute", "sort", "exactness"]`
+sıralama kurallarını başlatır.
 
-## Yeni arka uçlar için bağdaştırıcı sözleşmesi {#adapter-contract-for-new-backends}
+## `SearchIndex` protokolü {#searchindex-protocol}
 
-Bir dizine bağlı bir tür için `SearchIndex` protokolünü uygulayın. Sorgu filtrelerini, sıralamayı, projeksiyonu ve sayfalamayı arka uç isteğine çevirin. Desteklenmeyen filtreleri `SearchError.InvalidQuery` olarak bildirin ve arka uç hatalarını koruyun. Sonuç kod çözme işlemini hem geçerli yanıtlarla hem de bozuk verilerle sınayın.
+Her somut arama bağdaştırıcısı şu altı `async` yöntemi uygular:
+
+```verum
+public type SearchIndex is protocol {
+    async fn search(&self, query: &SearchQuery) -> Result<SearchResults, SearchError>;
+    async fn upsert_documents(&self, docs: &List<Document>) -> Result<(), SearchError>;
+    async fn delete_document(&self, id: &Text) -> Result<(), SearchError>;
+    async fn delete_by_filter(&self, filter: &SearchFilter) -> Result<Int, SearchError>;
+    async fn configure(&self, config: &IndexConfig) -> Result<(), SearchError>;
+    async fn health(&self) -> Result<(), SearchError>;
+};
+```
+
+| Yöntem | Başarı sözleşmesi |
+| --- | --- |
+| `search` | Türlü sorguyu yürütür ve doğrulanmış bir `SearchResults` sayfası döndürür. |
+| `upsert_documents` | Bir belge toplu işi gönderir; mevcut bir birincil anahtarla eşleşen belgeler değiştirilir. |
+| `delete_document` | Birincil anahtar `id` ile tek bir belgenin silinmesini gönderir. |
+| `delete_by_filter` | `filter` ile eşleşen belgeleri siler ve bir sayı döndürür (aşağıdaki Meilisearch asenkron notuna bakın). |
+| `configure` | Dizin ayarlarını uygular; desteklenmeyen ayarlar bağdaştırıcı kurallarına göre yoksayılır. |
+| `health` | Hafif bir gidiş-dönüş ile arka uç kullanılabilirliğini yoklar. |
+
+## Hata sınıflandırması {#error-taxonomy}
+
+`SearchError`; `Display`, `Debug`, `PartialEq` ve `Eq` uygular:
+
+| Varyant | Yük | Anlamı |
+| --- | --- | --- |
+| `Network` | `(Text)` | Arama hizmetine ulaşırken aktarım veya HTTP istemcisi hatası. |
+| `InvalidQuery` | `(Text)` | Hatalı biçimlendirilmiş veya arka uç tarafından desteklenmeyen sorgu ya da filtre. |
+| `IndexNotFound` | `(Text)` | Hedef dizin mevcut değil (Meilisearch tarafından HTTP 404'ten eşlenir). |
+| `DocumentNotFound` | `(Text)` | İstenen belge tanımlayıcısı mevcut değil. |
+| `SchemaConflict` | `(Text)` | Dizin şeması veya birincil anahtar çakışması. |
+| `TooManyDocuments` | `{ public count: Int, public limit: Int }` | Toplu ekleme/güncelleme arka uç belge sayısı üst sınırını aştı. |
+| `Backend` | `(Text)` | 2xx olmayan arka uç yanıtı, hatalı biçimlendirilmiş JSON, negatif yanıt sayımları, eksik isabet kimliği veya görev başarısızlığı/zaman aşımı. |
+
+## Meilisearch v1 bağdaştırıcısı (`core.search.meilisearch`) {#meilisearch-v1-adapter-core-search-meilisearch}
+
+`core.search.meilisearch`, herhangi bir `C: HttpClient` kullanarak
+[Meilisearch v1 REST API](https://www.meilisearch.com/docs/reference/api/search/search-with-post)
+üzerinde `SearchIndex` uygular. İstekler `Authorization: Bearer <api_key>`
+ile kimlik doğrular, `Accept: application/json` ayarlar ve
+`User-Agent: verum-meilisearch/0.1` taşır.
+
+| Öğe | İmza | Açıklama |
+| --- | --- | --- |
+| `MeiliConfig` | *(gizli alanlar; `@derive(Clone, Debug)`)* | Uç nokta `base_url`, `api_key`, `index_uid` ve `timeout_ms: Int { >= 1 }`. |
+| `meili_config` | `fn meili_config(base_url: Text, api_key: Text, index_uid: Text) -> MeiliConfig` | Varsayılan `timeout_ms = 10_000` ile bir yapılandırma oluşturur. |
+| `MeiliClient<C>` | `<C: HttpClient>` (`@derive(Clone, Debug)`) | `MeiliConfig` ve bir `HttpClient` sarmalayan somut `SearchIndex` bağdaştırıcısı. |
+| `meili_client` | `fn meili_client<C: HttpClient>(config: MeiliConfig, http: C) -> MeiliClient<C>` | Bir `MeiliClient` oluşturur. |
+| `wait_for_task` | `async fn wait_for_task<C: HttpClient>(client: &MeiliClient<C>, task_uid: Int, timeout_s: Int) -> Result<(), SearchError>` | Durum `"succeeded"` olana kadar her saniye `GET /tasks/{task_uid}` yoklar; `"failed"`, `"canceled"`, bilinmeyen durum veya zaman aşımında `SearchError.Backend` döndürür. |
+
+### İletim davranışı ve yanıt doğrulaması {#wire-behavior-and-response-validation}
+
+- `search`, `POST /indexes/{uid}/search` gönderir; `limit` ve `offset`
+  alanlarını JSON tamsayıları olarak, `sort` girdilerini `"field:asc"` /
+  `"field:desc"` olarak, `fields` alanını `attributesToRetrieve` olarak ve
+  `highlight` alanını `attributesToHighlight` olarak kodlar. Hem dizge hem
+  de tamsayı isabet `id` alanları kabul edilir ve ham isabet JSON'ını
+  `SearchHit.document` içinde korurken `Text` olarak sunulur. `_rankingScore`
+  `score` alanına, `_formatted` ise `formatted` alanına eşlenir. Negatif
+  sayımlar (`estimatedTotalHits`/`totalHits`, `offset`, `processingTimeMs`
+  veya faset sayımları) ve dizge ya da tamsayı `id` içermeyen isabetler
+  `SearchError.Backend` döndürür.
+- `upsert_documents`, `POST /indexes/{uid}/documents` gönderir (boş bir
+  `docs` listesi HTTP çağrısı olmadan yerel olarak başarılı olur).
+  `Document.fields` bir `JsonValue.JsonObject` olduğunda bağdaştırıcı
+  `Document.id` değerinden `"id"` ekler.
+- `delete_document`, `DELETE /indexes/{uid}/documents/{id}` gönderir;
+  `delete_by_filter`, `POST /indexes/{uid}/documents/delete` gönderir;
+  `configure`, boş olmayan ayar alanları için `PATCH /indexes/{uid}/settings`
+  gönderir; `health`, `GET /health` gönderir.
+
+:::warning{title="Geçerli Meilisearch bağdaştırıcısı sınırlamaları"}
+- **Asenkron görev UID'leri `SearchIndex` yöntemleri tarafından yüzeye çıkarılmaz:** Meilisearch dizinleme değiştirmelerini eşzamansız yürütür ve `{ "taskUid": ... }` döndürür. `upsert_documents`, `delete_document`, `delete_by_filter` ve `configure` şu anda bu yanıt gövdesini atar (`delete_by_filter` her zaman `Result.Ok(0)` döndürür). `wait_for_task` ile dizinleme görünürlüğünü beklemek için `task_uid` değerini Meilisearch'ün `/tasks` uç noktası üzerinden ayrıca edinin.
+- **`MeiliConfig.timeout_ms`, HTTP aktarımına bağlanmamıştır:** `MeiliClient`, istekleri `MeiliConfig.timeout_ms` üzerinden istek başına zaman aşımı eklemeden çağıranın `HttpClient` örneğine devreder. İstek zaman aşımlarını `meili_client` işlevine geçirdiğiniz `HttpClient` örneğinde yapılandırın.
+- **Yalnızca nesne belgeler:** `upsert_documents`, `Document.id` değerini yalnızca `Document.fields` bir `JsonValue.JsonObject` olduğunda ekler; nesne olmayan değerler değiştirilmeden geçirilir ve Meilisearch tarafından reddedilir.
+:::
+
+## Yeni bir arka uç bağdaştırıcısı gerçekleştirme {#implementing-a-new-backend-adapter}
+
+Başka bir arama motoru bağdaştırıcısı eklemek için tek bir dizine bağlı bir
+tür üzerinde `SearchIndex` uygulayın: `SearchFilter`, `SortSpec`, alan
+izdüşümü ve sayfalamayı arka uç isteklerine çevirin; desteklenmeyen
+filtreleri `SearchError.InvalidQuery` üzerinden bildirin; arka uç durumunu
+ve hata gövdelerini `SearchError.Backend` içinde koruyun; hem geçerli hem
+de hatalı biçimlendirilmiş yanıt yüklerini doğrulayın.
+
+## Durum {#status}
+
+| Dosya | Durum | Notlar |
+| --- | --- | --- |
+| `mod.vr` | **undocumented** | Yalnızca kök yeniden dışa aktarımlar. |
+| `types.vr` | **unverified** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — türlü sorgu, filtre, sonuç, yapılandırma ve hata tanımları. |
+| `meilisearch/client.vr` | **undocumented** | `HttpClient` üzerinde `SearchIndex` uygulayan Meilisearch v1 REST bağdaştırıcısı. |
+
+## Ayrıca bkz. {#see-also}
+
+- [`core.encoding`](/tr/docs/stdlib/encoding) — `JsonValue`, `JsonMap`, `encode` ve `decode`.
+- [`core.net`](/tr/docs/stdlib/net) — `HttpClient`, `Request`, `Response` ve `Method`.
+- [`core.storage`](/tr/docs/stdlib/storage) — aynı bağdaştırıcı örüntüsünü izleyen nesne depolama protokolü.
+- [`core.cache`](/tr/docs/stdlib/cache) — aynı bağdaştırıcı örüntüsünü izleyen önbellek protokolü.

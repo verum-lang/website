@@ -1,242 +1,370 @@
 ---
 sidebar_position: 22
 title: redis
-description: "Hệ thống con Redis đa năng — máy khách RESP3 + lệnh + pub/sub + stream + giao dịch + kịch bản."
+description: "Máy khách Redis đa năng ở Vành 5 — bộ mã hóa/giải mã RESP2/RESP3, máy khách TCP dùng pool với trình dựng RedisConfig dạng chuỗi, 46 lệnh có định kiểu, Streams, xuất bản Pub/Sub, giao dịch MULTI/EXEC và kịch bản Lua."
 status: regression-only
 locale: "vi"
 canonicalId: "stdlib/redis"
-canonicalSha256: "d35cd1e5e28c14c7"
+canonicalSha256: "f37a04cbb98100be"
 slug: "/vi/docs/stdlib/redis"
 ---
 
-# `core.redis` — Hệ thống con Redis đa năng {#core-redis-multi-purpose-redis-subsystem}
+# `core.redis` — Máy khách Redis đa năng {#core-redis-multi-purpose-redis-client}
 
-Máy khách Redis gửi các lệnh RESP2 và RESP3 qua TCP. Thư viện chuẩn
-cung cấp các hàm hỗ trợ lệnh cho bộ nhớ đệm (cache), pub/sub, stream,
-giao dịch và kịch bản (scripting).
+`core.redis` là máy khách Redis đa năng ở **Vành 5 (`domain`)** giao tiếp theo
+RESP3 (tự động lùi về RESP2 khi cần) qua TCP (`core.net.tcp`). Mô-đun này kết
+hợp một pool kết nối giới hạn bằng semaphore với các lớp bao có định kiểu cho
+chuỗi, khóa/TTL, danh sách, bảng băm (hash), tập hợp, tập hợp có thứ tự,
+stream, xuất bản pub/sub, giao dịch `MULTI`/`EXEC` chạy pipeline và kịch bản Lua
+phía máy chủ.
 
-## Cấu trúc kiến trúc {#architectural-composition}
+**Khi nào nên chọn `core.redis` thay cho `core.cache`:**
 
-Mô-đun giao thức mã hóa các lệnh và giải mã các phản hồi. Máy khách sử dụng
-một semaphore để giới hạn các yêu cầu đồng thời và một pool gồm các kết nối TCP nhàn rỗi.
-Mỗi lệnh hoặc pipeline giữ một giấy phép (permit) cho đến khi nhận được phản hồi cuối cùng. Lỗi đọc,
-ghi socket hoặc giải mã sẽ loại bỏ kết nối đó và giải phóng giấy phép của nó.
-Yêu cầu tiếp theo có thể mở một kết nối mới.
+- Dùng [`core.cache`](/vi/docs/stdlib/cache) (được hỗ trợ bởi `RedisCacheAdapter`)
+  khi mã ứng dụng chỉ cần bộ nhớ đệm khóa–giá trị không phụ thuộc backend kèm
+  TTL và bộ đếm.
+- Dùng trực tiếp `core.redis` (hoặc mượn `&RedisClient` qua
+  `RedisCacheAdapter.client()`) cho pipeline, stream, nhóm người tiêu thụ
+  (consumer group), hash, set, sorted set, `SCAN`, `MULTI`/`EXEC`, `PUBLISH`
+  hoặc Lua `EVAL`/`EVALSHA`.
 
-**Cấu thành dựa trên** các hệ thống con stdlib tầng thấp hơn:
-
-| Thành phần phụ thuộc | Chức năng cung cấp |
-|---|---|
-| `core.net.tcp` | Vận chuyển (Transport) |
-| `core.async` | Đồng thời (Concurrency) |
-| `core.sync.{rwlock, semaphore}` | Các nguyên thủy cho pool |
-
-Không có nguyên thủy cấp thấp mới — mọi vấn đề về giao thức đều ủy thác
-cho hệ thống con chuẩn tắc.
-
-## Bố cục thư mục {#layout}
-
-| Tệp | Nội dung bên trong |
-|---|---|
-| `protocol.vr` | Đóng khung RESP2 / RESP3 (`RespValue`, `RespError`, `encode`, `decode`) |
-| `client.vr` | `RedisClient`, `RedisConfig`, `RedisError`, `connect`, `connect_url`, `exec`, `exec_bytes`, `exec_pipeline` |
-| `commands.vr` | Các lớp bao có kiểu trên tập lệnh phổ biến |
-| `pubsub.vr` | `PubSubMessage`, `publish` + các vòng lặp người đăng ký |
-| `transaction.vr` | `TxResult`, kịch bản MULTI/EXEC |
-| `stream.vr` | `StreamEntry`, `xadd` / `xrange` / `xread` / `xreadgroup` / `xack` / `xgroup_create` |
-| `script.vr` | `script_load`, `eval`, `evalsha`, `script_exists`, `script_flush` |
-
-## Mô hình giao thức RESP {#resp-protocol-model}
+## Khởi đầu nhanh {#quick-start}
 
 ```verum
-// RESP3, không phải RESP2: mười sáu nhánh, và tính null là một biến thể riêng
-// thay vì dùng `Maybe` bên trong payload.
-public type RespValue is
-    | SimpleString(Text)                  // "+OK"
-    | Error_(Text)                        // "-ERR msg"  (dấu _ ở cuối)
-    | Integer(Int)                        // ":42"
-    | BulkString(List<Byte>)              // "$N\r\n..."
-    | NullBulk                            // "$-1"
-    | NullArray                           // "*-1"
-    | Array(List<RespValue>)              // "*N\r\n..."
-    | Boolean(Bool)                       // "#t" / "#f"
-    | Double(Float)                       // ","
-    | BigNumber(Text)                     // "("
-    | BulkError { code: Text, message: Text }
-    | VerbatimString { format: Text, content: Text }
-    | MapValue(List<(RespValue, RespValue)>)
-    | SetValue(List<RespValue>)
-    | Push(List<RespValue>)               // ngoài băng tần, pub/sub
-    | Nil_;
+mount core.redis.{
+    RedisConfig, RedisError, connect, exec_pipeline, redis_config_default,
+};
+mount core.redis.commands as cmd;
 
-public type RespError is
-    | UnexpectedEof
-    | InvalidPrefix(Byte)                 // mang theo byte vi phạm
-    | InvalidUtf8(Text)
-    | InvalidInteger(Text)
-    | InvalidBulkLength(Int)
-    | InvalidArrayLength(Int)
-    | TooDeep  { depth: Int, limit: Int }
-    | TooLarge { size: Int, limit: Int };
+async fn counter_and_pipeline() -> Result<Int, RedisError> {
+    let cfg: RedisConfig = redis_config_default()
+        .with_address("127.0.0.1:6379")
+        .with_db(0)
+        .with_pool_size(16)
+        .with_client_name("orders-worker");
+
+    let client = connect(cfg).await?;
+    cmd.ping(&client).await?;
+
+    cmd.set_ex(&client, &"session:1", "ready".as_bytes(), 60).await?;
+    let val = cmd.get_text(&client, &"session:1").await?;
+    assert_eq(val, Maybe.Some("ready"));
+
+    // Gửi nhiều lệnh trong một lượt khứ hồi trên một kết nối trong pool.
+    let batch: List<List<Text>> = [
+        ["INCRBY", "quota:1", "5"],
+        ["TTL", "session:1"],
+    ];
+    let _replies = exec_pipeline(&client, &batch).await?;
+    cmd.incr(&client, &"quota:1").await
+}
 ```
 
-`RespValue` triển khai `PartialEq`. Hai phản hồi được coi là bằng nhau khi các biến thể của chúng khớp nhau và payload của chúng bằng nhau. Mảng, tập hợp và ánh xạ so sánh các mục được lưu trữ theo đúng thứ tự. Một `Double` với payload NaN được coi là không bằng chính nó, kể cả khi nằm bên trong các phản hồi lồng nhau.
+## Bố cục mô-đun {#module-layout}
 
-Hai tên mang dấu gạch dưới ở cuối — `Error_` và `Nil_` — bởi vì
-các dạng trần của chúng xung đột với prelude.
+| Mô-đun | Nội dung |
+| --- | --- |
+| `core.redis` | Các tái xuất gốc: `RedisClient`, `RedisConfig`, `RedisError`, `redis_config_default`, `connect`, `connect_url`, `exec`, `exec_bytes`, `exec_pipeline`, `RespValue`, `RespError`, `PubSubMessage`, `publish`, `TxResult`, `transaction_run`, `StreamEntry`, `xadd`, `xrange`, `xread`, `xreadgroup`, `xack`, `xgroup_create`, `script_load`, `eval`, `evalsha`, `script_exists`, `script_flush`. |
+| `core.redis.protocol` | Bộ mã hóa/giải mã đường truyền RESP2/RESP3: `RespValue`, `RespError`, `encode`, `encode_command`, `encode_command_text`, `Cursor`, `cursor_new`, `decode`. |
+| `core.redis.client` | Máy khách TCP có pool, `RedisConfig` + các hàm dựng dạng chuỗi, `RedisError`, `connect`, `connect_url`, `exec`, `exec_bytes`, `exec_pipeline`. |
+| `core.redis.commands` | 46 lớp bao lệnh `async` có định kiểu cho chuỗi, khóa/TTL, danh sách, hash, set, sorted set và quản trị máy chủ. |
+| `core.redis.stream` | `StreamEntry` (kèm hàm truy cập `id()` / `fields()`), `xadd`, `xrange`, `xread`, `xreadgroup`, `xack`, `xgroup_create`. |
+| `core.redis.pubsub` | Kiểu dữ liệu đại số `PubSubMessage` và `publish`. |
+| `core.redis.transaction` | `TxResult` và `run_simple` (được tái xuất ở gốc dưới tên `transaction_run`). |
+| `core.redis.script` | `script_load`, `eval`, `evalsha`, `script_exists`, `script_flush`. |
 
-Tính null là một biến thể riêng, không phải là `Maybe` trong payload: `NullBulk` và
-`NullArray` tách biệt với một `BulkString` hoặc `Array` rỗng, đây là
-sự phân biệt mà Redis tạo ra và `Maybe<List<Byte>>` sẽ làm phẳng đi.
+## Cấu hình máy khách và nhóm kết nối {#client-configuration-and-connection-pool}
 
-Mỗi lỗi phân tích cú pháp đều chỉ rõ thứ mà nó gặp phải. `InvalidPrefix` mang theo byte lỗi,
-`TooDeep` và `TooLarge` mang theo cả giá trị lẫn giới hạn — nhờ đó bên gọi
-báo cáo lỗi mà không cần đọc lại khung dữ liệu. Không có lỗi gom chung
-`InvalidFrame` và không có `IntegerOverflow`.
+`RedisConfig` lưu giữ mọi trường ở phạm vi riêng tư và dẫn xuất `Clone` cùng
+`Debug`. Bắt đầu từ `redis_config_default()` (kết nối tới `127.0.0.1:6379`, cơ sở
+dữ liệu `0`, `pool_size = 16`, `command_timeout_ms = 5_000`,
+`connect_timeout_ms = 5_000`, `tls = false`, `cluster_mode = false`,
+`max_redirects = 6`) và nối chuỗi các hàm dựng `with_*`:
 
-Bộ giải mã an toàn nhị phân (binary-safe): `BulkString` lưu giữ `List<Byte>` và
-bảo toàn nguyên vẹn từng byte của payload không phải UTF-8. Việc chuyển đổi UTF-8 diễn ra tại
-ranh giới lệnh ở tầng trên.
+| Hàm dựng / Phương thức | Chữ ký | Ghi chú |
+| --- | --- | --- |
+| `redis_config_default` | `fn redis_config_default() -> RedisConfig` | Cấu hình mặc định chuẩn cho một nút đơn. |
+| `with_address` | `fn with_address(mut self, address: Text) -> RedisConfig` | Đặt điểm cuối `"host:port"`. |
+| `with_username` | `fn with_username(mut self, username: Text) -> RedisConfig` | Tên người dùng ACL tùy chọn của Redis 6+. |
+| `with_password` | `fn with_password(mut self, password: Text) -> RedisConfig` | Mật khẩu `AUTH` tùy chọn. |
+| `with_db` | `fn with_db(mut self, db: Int { >= 0, <= 15 }) -> RedisConfig` | Cơ sở dữ liệu logic được chọn qua `SELECT` sau bắt tay. |
+| `with_pool_size` | `fn with_pool_size(mut self, pool_size: Int { >= 1, <= 1024 }) -> RedisConfig` | Số lượng lệnh/pipeline đồng thời tối đa (giấy phép semaphore). |
+| `with_command_timeout_ms` | `fn with_command_timeout_ms(mut self, ms: Int { >= 1 }) -> RedisConfig` | Thời gian chờ đọc và ghi trên mỗi socket tính bằng mili-giây. |
+| `with_connect_timeout_ms` | `fn with_connect_timeout_ms(mut self, ms: Int { >= 1 }) -> RedisConfig` | Ngân sách thời gian chờ kết nối TCP tính bằng mili-giây. |
+| `with_tls` | `fn with_tls(mut self, enabled: Bool) -> RedisConfig` | Hiện bị từ chối với `RedisError.Network` trước khi mở socket (tầng vận chuyển TLS chưa được nối). |
+| `with_cluster_mode` | `fn with_cluster_mode(mut self, enabled: Bool) -> RedisConfig` | Đưa các phản hồi `MOVED` / `ASK` lên thành `RedisError.Backend` để bên gọi xử lý. |
+| `with_client_name` | `fn with_client_name(mut self, name: Text) -> RedisConfig` | Tên máy khách được gửi cùng `HELLO 3 ... SETNAME`. |
+| `address` | `fn address(&self) -> &Text` | Mượn chuỗi `"host:port"` đã cấu hình. |
 
-## RedisClient {#redisclient}
+### Kết nối và thực thi cấp thấp {#connecting-and-low-level-execution}
+
+| Hàm | Chữ ký | Hành vi |
+| --- | --- | --- |
+| `connect` | `async fn connect(config: RedisConfig) -> Result<RedisClient, RedisError>` | Mở kết nối TCP ban đầu, thương lượng `HELLO 3` (lùi về RESP2 `AUTH` nếu `HELLO` không được nhận diện), chọn `db` khác không và khởi tạo pool LIFO. |
+| `connect_url` | `async fn connect_url(url: &Text) -> Result<RedisClient, RedisError>` | Phân tích `redis://[user[:pass]@]host:port[/db]` (`db` trong `0..=15`). `rediss://` đặt `tls = true` và thất bại với `RedisError.Network` trước khi kết nối. |
+| `exec` | `async fn exec(client: &RedisClient, args: &[Text]) -> Result<RespValue, RedisError>` | Thực thi một lệnh tham số văn bản trên một kết nối trong pool. |
+| `exec_bytes` | `async fn exec_bytes(client: &RedisClient, args: &List<List<Byte>>) -> Result<RespValue, RedisError>` | Thực thi một lệnh đơn an toàn nhị phân. |
+| `exec_pipeline` | `async fn exec_pipeline(client: &RedisClient, commands: &List<List<Text>>) -> Result<List<RespValue>, RedisError>` | Ghi toàn bộ `commands` và đọc toàn bộ phản hồi theo đúng thứ tự trên một kết nối trong pool. |
+
+Mỗi lời gọi `exec`, `exec_bytes` hoặc `exec_pipeline` chiếm một giấy phép
+semaphore cho toàn bộ lượt khứ hồi; khi gặp lỗi I/O socket hoặc giải mã, kết
+nối bị loại bỏ thay vì trả về pool và giấy phép của nó được giải phóng.
+
+### `RedisError` {#rediserror}
+
+`RedisError` triển khai `Display` và `Debug`: `NotFound(Text)`,
+`Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`,
+`TypeMismatch { public expected: Text, public found: Text }`,
+`RedirectLoop { public hops: Int }` và `Backend(Text)`.
+
+## Các lệnh có định kiểu (`core.redis.commands`) {#typed-commands-core-redis-commands}
+
+Tất cả 46 hàm lệnh trong `core.redis.commands` đều là `pub async fn` nhận
+`client: &RedisClient` làm tham số đầu tiên và trả về `Result<T, RedisError>`.
+Các thao tác ghi an toàn nhị phân nhận `&[Byte]` hoặc `&[List<Byte>]` và đi
+qua `exec_bytes`.
+
+### Chuỗi (16 hàm) {#strings-16-functions}
+
+| Hàm | Tham số (sau `client`) | Kiểu trả về `T` |
+| --- | --- | --- |
+| `get` | `key: &Text` | `Maybe<List<Byte>>` |
+| `get_text` | `key: &Text` | `Maybe<Text>` |
+| `set` | `key: &Text, value: &[Byte]` | `()` |
+| `set_ex` | `key: &Text, value: &[Byte], ttl_seconds: Int` | `()` |
+| `set_px` | `key: &Text, value: &[Byte], ttl_ms: Int` | `()` |
+| `set_nx` | `key: &Text, value: &[Byte]` | `Bool` |
+| `del` | `keys: &[Text]` | `Int` |
+| `exists` | `keys: &[Text]` | `Int` |
+| `incr` | `key: &Text` | `Int` |
+| `incr_by` | `key: &Text, delta: Int` | `Int` |
+| `decr` | `key: &Text` | `Int` |
+| `append` | `key: &Text, value: &[Byte]` | `Int` |
+| `strlen` | `key: &Text` | `Int` |
+| `mget` | `keys: &[Text]` | `List<Maybe<List<Byte>>>` |
+| `mset` | `pairs: &[(Text, List<Byte>)]` | `()` |
+| `getdel` | `key: &Text` | `Maybe<List<Byte>>` |
+
+### Khóa và TTL (9 hàm) {#keys-and-ttl-9-functions}
+
+| Hàm | Tham số (sau `client`) | Kiểu trả về `T` |
+| --- | --- | --- |
+| `expire` | `key: &Text, seconds: Int` | `Bool` |
+| `pexpire` | `key: &Text, millis: Int` | `Bool` |
+| `persist` | `key: &Text` | `Bool` |
+| `ttl` | `key: &Text` | `Int` |
+| `pttl` | `key: &Text` | `Int` |
+| `type_of` | `key: &Text` | `Text` |
+| `rename` | `src: &Text, dst: &Text` | `()` |
+| `unlink` | `keys: &[Text]` | `Int` |
+| `scan` | `cursor: Int, match_pattern: Maybe<&Text>, count: Maybe<Int>` | `(Int, List<Text>)` |
+
+### Danh sách (6 hàm) {#lists-6-functions}
+
+| Hàm | Tham số (sau `client`) | Kiểu trả về `T` |
+| --- | --- | --- |
+| `lpush` | `key: &Text, values: &[List<Byte>]` | `Int` |
+| `rpush` | `key: &Text, values: &[List<Byte>]` | `Int` |
+| `lpop` | `key: &Text` | `Maybe<List<Byte>>` |
+| `rpop` | `key: &Text` | `Maybe<List<Byte>>` |
+| `lrange` | `key: &Text, start: Int, stop: Int` | `List<List<Byte>>` |
+| `llen` | `key: &Text` | `Int` |
+
+### Bảng băm (5 hàm) {#hashes-5-functions}
+
+| Hàm | Tham số (sau `client`) | Kiểu trả về `T` |
+| --- | --- | --- |
+| `hset` | `key: &Text, field: &Text, value: &[Byte]` | `Int` |
+| `hget` | `key: &Text, field: &Text` | `Maybe<List<Byte>>` |
+| `hdel` | `key: &Text, fields: &[Text]` | `Int` |
+| `hgetall` | `key: &Text` | `Map<Text, List<Byte>>` |
+| `hincr_by` | `key: &Text, field: &Text, delta: Int` | `Int` |
+
+### Tập hợp (4 hàm) {#sets-4-functions}
+
+| Hàm | Tham số (sau `client`) | Kiểu trả về `T` |
+| --- | --- | --- |
+| `sadd` | `key: &Text, members: &[List<Byte>]` | `Int` |
+| `srem` | `key: &Text, members: &[List<Byte>]` | `Int` |
+| `smembers` | `key: &Text` | `List<List<Byte>>` |
+| `sismember` | `key: &Text, member: &[Byte]` | `Bool` |
+
+### Tập hợp có thứ tự (3 hàm) {#sorted-sets-3-functions}
+
+| Hàm | Tham số (sau `client`) | Kiểu trả về `T` |
+| --- | --- | --- |
+| `zadd` | `key: &Text, member: &[Byte], score: Float` | `Int` |
+| `zrange` | `key: &Text, start: Int, stop: Int` | `List<List<Byte>>` |
+| `zscore` | `key: &Text, member: &[Byte]` | `Maybe<Float>` |
+
+### Máy chủ và quản trị (3 hàm) {#server-and-admin-3-functions}
+
+| Hàm | Tham số (sau `client`) | Kiểu trả về `T` |
+| --- | --- | --- |
+| `ping` | *(không có)* | `()` |
+| `flushdb` | *(không có)* | `()` |
+| `dbsize` | *(không có)* | `Int` |
+
+## Redis Streams (`core.redis.stream`) {#redis-streams-core-redis-stream}
+
+`StreamEntry` dẫn xuất `Eq`, `Clone` và `Debug`, giữ `id` và `fields` ở phạm vi
+riêng tư và phơi bày các hàm truy cập chỉ đọc:
+
+- `entry.id(&self) -> &Text` — ID stream do máy chủ gán (ví dụ `"1700000000000-0"`).
+- `entry.fields(&self) -> &List<(Text, List<Byte>)>` — các cặp trường/giá trị theo thứ tự chèn.
+
+| Hàm | Chữ ký chính xác | Mô tả |
+| --- | --- | --- |
+| `xadd` | `async fn xadd(client: &RedisClient, stream: &Text, id: &Text, fields: &[(Text, List<Byte>)]) -> Result<Text, RedisError>` | Nối thêm một mục; truyền `id = &"*"` để máy chủ tự gán ID. |
+| `xrange` | `async fn xrange(client: &RedisClient, stream: &Text, start: &Text, end: &Text, count: Maybe<Int>) -> Result<List<StreamEntry>, RedisError>` | Đọc các mục lịch sử giữa `start` và `end` (ví dụ từ `"-"` đến `"+"`). |
+| `xread` | `async fn xread(client: &RedisClient, streams: &[(Text, Text)], count: Maybe<Int>, block_ms: Maybe<Int>) -> Result<List<(Text, List<StreamEntry>)>, RedisError>` | Đọc một hoặc nhiều cặp `(stream_name, last_id)`; trả về danh sách rỗng khi hết thời gian chờ hoặc nhận phản hồi nil. |
+| `xgroup_create` | `async fn xgroup_create(client: &RedisClient, stream: &Text, group: &Text, start_id: &Text, mkstream: Bool) -> Result<(), RedisError>` | Tạo một nhóm người tiêu thụ, tùy chọn tạo mới stream (`MKSTREAM`). |
+| `xreadgroup` | `async fn xreadgroup(client: &RedisClient, group: &Text, consumer: &Text, streams: &[(Text, Text)], count: Maybe<Int>, block_ms: Maybe<Int>) -> Result<List<(Text, List<StreamEntry>)>, RedisError>` | Tiêu thụ các mục `(stream_name, id_or_">")` dưới tư cách `consumer` trong `group`. |
+| `xack` | `async fn xack(client: &RedisClient, stream: &Text, group: &Text, ids: &[Text]) -> Result<Int, RedisError>` | Xác nhận các ID mục đã xử lý; trả về số lượng đã xác nhận. |
+
+### Ví dụ nhóm người tiêu thụ Streams {#streams-consumer-group-example}
 
 ```verum
-public type RedisConfig is {
-    address:            Text,               // "host:port", một trường duy nhất
-    username:           Maybe<Text>,
-    password:           Maybe<Text>,
-    db:                 Int { >= 0, <= 15 },
-    pool_size:          Int { >= 1, <= 1024 },
-    command_timeout_ms: Int { >= 1 },
-    connect_timeout_ms: Int { >= 1 },
-    tls:                Bool,
-    cluster_mode:       Bool,
-    max_redirects:      Int { >= 1, <= 32 },
-    client_name:        Maybe<Text>,
+mount core.redis.{
+    RedisClient, RedisError, xack, xadd, xgroup_create, xreadgroup,
 };
 
-public async fn connect(config: RedisConfig) -> Result<RedisClient, RedisError>;
-public async fn connect_url(url: &Text) -> Result<RedisClient, RedisError>;
-public fn redis_config_default() -> RedisConfig;
+async fn process_one_event(client: &RedisClient) -> Result<(), RedisError> {
+    xgroup_create(client, &"events", &"workers", &"0", true).await?;
+
+    let fields: List<(Text, List<Byte>)> = [
+        ("kind", "order.created".as_bytes().to_list()),
+        ("order_id", "42".as_bytes().to_list()),
+    ];
+    let _msg_id = xadd(client, &"events", &"*", fields.as_slice()).await?;
+
+    let streams: List<(Text, Text)> = [("events", ">")];
+    let batches = xreadgroup(
+        client, &"workers", &"worker-1", streams.as_slice(),
+        Maybe.Some(10), Maybe.Some(1000),
+    ).await?;
+
+    let mut ack_ids: List<Text> = List.new();
+    for (_stream, entries) in batches.iter() {
+        for entry in entries.iter() {
+            assert(!entry.fields().is_empty());
+            ack_ids.push(entry.id().clone());
+        }
+    }
+    let _ = xack(client, &"events", &"workers", ack_ids.as_slice()).await?;
+    Result.Ok(())
+}
 ```
 
-`connect_timeout_ms` cung cấp một ngân sách thời gian kết nối duy nhất trên các điểm cuối
-đã phân giải. `command_timeout_ms` thiết lập riêng lẻ thời gian chờ đọc và ghi của socket
-chặn (blocking socket). Một pipeline có thể trải dài qua nhiều lần đọc.
+## Pub/Sub (`core.redis.pubsub`) {#pub-sub-core-redis-pubsub}
 
-Sử dụng `redis://` cho tầng vận chuyển TCP. Một URL `rediss://` hoặc `tls = true`
-trả về lỗi mạng trước khi máy khách mở socket hoặc truyền
-thông tin xác thực. Máy khách thương lượng RESP3 bằng lệnh `HELLO 3`. Máy chủ báo cáo
-`HELLO` là lệnh không xác định sẽ kích hoạt xác thực RESP2. Việc từ chối
-xác thực được trả về cho bên gọi.
-
-Khi bật `cluster_mode`, `exec` báo cáo phản hồi `MOVED` hoặc `ASK` của máy chủ
-dưới dạng `RedisError.Backend`. Bên gọi tự quyết định có đi theo chuyển hướng đó hay không.
-`RedisError.RedirectLoop` mang theo số đếm `hops` công khai.
-`RedisError.TypeMismatch` mang theo tên kiểu `expected` và `found` công khai.
-Cấu hình mặc định kết nối tới `127.0.0.1:6379`, chọn cơ sở dữ liệu
-0 và cho phép 16 lệnh đồng thời. Cả hai thiết lập thời gian chờ mặc định đều là
-5000 mili-giây.
-
-## Bề mặt thực thi lệnh {#command-execution-surface}
-
-| Hàm | Mục đích |
-|---|---|
-| `exec(client, args)` | Các đối số văn bản và một phản hồi `RespValue` đã giải mã |
-| `exec_bytes(client, args)` | Các đối số nhị phân dạng `List<List<Byte>>` và một phản hồi `RespValue` đã giải mã |
-| `exec_pipeline(client, batches)` | Danh sách phản hồi `List<RespValue>` theo thứ tự trên một kết nối trong pool |
-
-Các lớp bao có kiểu trong `commands.vr` là điểm vào được khuyến nghị —
-chúng đóng gói việc định dạng đối số và phân tích phản hồi cho
-tập lệnh phổ biến (`GET`, `SET`, `INCR`, `LPUSH`, `ZADD`,
-v.v.). Chỉ dùng xuống `exec` thô khi bạn cần một lệnh chưa được
-bao bọc hoặc một dạng phản hồi không chuẩn.
-
-## Streams (hàng đợi sự kiện) {#streams-event-queue}
+`core.redis.pubsub` định nghĩa kiểu tổng `PubSubMessage` và hàm `publish`:
 
 ```verum
-public type StreamEntry is { id: Text, fields: List<(Text, List<Byte>)> };
-```
-
-| hàm | tham số | giá trị trả về |
-|---|---|---|
-| `xadd` | `client, key, entry` | `Result<Text, RedisError>` |
-| `xrange` | `client, key, start, end` | `Result<List<StreamEntry>, RedisError>` |
-| `xread` | `client, keys, last_ids, count, block_ms` | `Result<Map<Text, List<StreamEntry>>, RedisError>` |
-| `xreadgroup` | `client, group, consumer, keys, ids, count, block_ms` | `Result<Map<Text, List<StreamEntry>>, RedisError>` |
-| `xack` | `client, key, group, ids` | `Result<Int, RedisError>` |
-| `xgroup_create` | `client, key, group, start_id, mkstream` | `Result<(), RedisError>` |
-
-
-Ngữ nghĩa của stream khớp với Redis 5+: nhật ký chỉ nối thêm (append-only log) định khóa theo từng stream,
-xác nhận từ nhóm người tiêu thụ (consumer-group acknowledgement), tùy chọn `MKSTREAM` khi tạo
-nhóm lần đầu. Các hàm có kiểu `xread` / `xreadgroup` chặn trên
-socket nền cho đến khi có phản hồi hoặc hết thời gian chờ của socket. Bên gọi dùng await để nhận kết quả.
-
-## Pub/Sub {#pub-sub}
-
-```verum
-// Là một kiểu tổng, không phải bản ghi: luồng dữ liệu mang các xác nhận
-// subscribe/unsubscribe đi kèm payload, và bên tiêu thụ phải khớp
-// xem mình nhận được loại nào.
+@derive(Eq, Clone, Debug)
 public type PubSubMessage is
-    | Message  { channel: Text, payload: List<Byte> }
+    | Message { channel: Text, payload: List<Byte> }
     | PMessage { pattern: Text, channel: Text, payload: List<Byte> }
-    | Subscribed    { channel: Text, total_subscriptions: Int }
-    | Unsubscribed  { channel: Text, total_subscriptions: Int }
-    | PSubscribed   { pattern: Text, total_subscriptions: Int }
+    | Subscribed { channel: Text, total_subscriptions: Int }
+    | Unsubscribed { channel: Text, total_subscriptions: Int }
+    | PSubscribed { pattern: Text, total_subscriptions: Int }
     | PUnsubscribed { pattern: Text, total_subscriptions: Int };
 
-public async fn publish(
+pub async fn publish(
     client:  &RedisClient,
     channel: &Text,
     payload: &[Byte],
 ) -> Result<Int, RedisError>;
 ```
 
-Việc đăng ký (subscription) tiêu thụ từ `RedisClient` qua một kết nối chuyên biệt
-(tách biệt khỏi pool lệnh — ngữ nghĩa pub/sub của Redis yêu cầu
-kết nối phải giữ ở chế độ đăng ký cho đến khi gọi UNSUBSCRIBE).
+`publish` gửi một lệnh `PUBLISH` an toàn nhị phân và trả về số lượng
+người đăng ký đã nhận được thông điệp.
 
-## Giao dịch {#transactions}
+:::warning{title="Chỉ hỗ trợ xuất bản — chưa có vòng lặp người đăng ký"}
+`core.redis.pubsub` hiện chỉ phơi bày `publish` và kiểu `PubSubMessage`. Một
+vòng lặp `Subscriber` / `SUBSCRIBE` / `PSUBSCRIBE` trên kết nối chuyên biệt
+chưa được triển khai, và `RedisClient` dùng pool bỏ qua các khung
+`RespValue.Push(_)` ngoài băng tần trong các lượt đọc yêu cầu/phản hồi thông thường.
+:::
 
-`MULTI` / `EXEC` thông qua `transaction.run_simple`, được tái xuất từ
-`core.redis` dưới tên **`transaction_run`** — bí danh này là thứ mà một câu lệnh
-`mount core.redis.{...}` nhìn thấy. Nó trả về một `TxResult`. Đối với tính đồng thời
-lạc quan (CAS dựa trên WATCH), hãy dùng xuống `exec` thô và điều phối
-thủ công — không có lớp bao có kiểu nào cho phần này.
+## Giao dịch (`core.redis.transaction`) {#transactions-core-redis-transaction}
 
-## Kịch bản (Lua) {#scripting-lua}
+`run_simple` — được tái xuất từ `core.redis` dưới tên **`transaction_run`** —
+gửi `WATCH` tùy chọn, `MULTI`, toàn bộ các lệnh đã xếp hàng và `EXEC` thành
+một lô pipeline trên một kết nối đơn trong pool:
 
 ```verum
-// Cả năm hàm đều là `async`.
-public async fn script_load(client, source) -> Result<Text, RedisError>;
-public async fn eval(client, source, keys, args) -> Result<RespValue, RedisError>;
-public async fn evalsha(client, sha1, keys, args) -> Result<RespValue, RedisError>;
-public async fn script_exists(client, sha: &Text) -> Result<Bool, RedisError>;
-public async fn script_flush(client) -> Result<(), RedisError>;
+@derive(Clone, Debug)
+public type TxResult is
+    | Committed(List<RespValue>)
+    | Aborted;
+
+pub async fn run_simple(
+    client:      &RedisClient,
+    watch_keys:  &[Text],
+    queued_cmds: &List<List<Text>>,
+) -> Result<TxResult, RedisError>;
 ```
 
-Chu trình khứ hồi SCRIPT LOAD / EVALSHA chuẩn; mã SHA của kịch bản được
-trả về bởi `script_load` và được sử dụng bởi `evalsha` cho
-đường dẫn nhanh đã tối ưu hóa.
+Vì `run_simple` gửi pipeline `WATCH`, `MULTI`, các lệnh và `EXEC` cùng nhau,
+hàm này không cho phép đọc các giá trị trung gian giữa `WATCH` và `MULTI`. Đối
+với các vòng lặp so sánh-và-tráo đổi (CAS) tương tác, hãy dùng kịch bản Lua
+(`eval` / `evalsha`) để đạt tính nguyên tử trong một lượt khứ hồi.
+
+## Kịch bản Lua (`core.redis.script`) {#lua-scripting-core-redis-script}
+
+Cả năm hàm trợ giúp đều là `async` và được tái xuất tại `core.redis`:
+
+| Hàm | Chữ ký chính xác | Mô tả |
+| --- | --- | --- |
+| `script_load` | `async fn script_load(client: &RedisClient, source: &Text) -> Result<Text, RedisError>` | Nạp một kịch bản Lua vào bộ nhớ đệm máy chủ và trả về mã băm hex SHA-1 của nó. |
+| `eval` | `async fn eval(client: &RedisClient, source: &Text, keys: &[Text], args: &[List<Byte>]) -> Result<RespValue, RedisError>` | Đánh giá `source` phía máy chủ với `KEYS` và `ARGV` an toàn nhị phân. |
+| `evalsha` | `async fn evalsha(client: &RedisClient, sha: &Text, keys: &[Text], args: &[List<Byte>]) -> Result<RespValue, RedisError>` | Thực thi một kịch bản đã nạp trước đó theo mã băm SHA-1. |
+| `script_exists` | `async fn script_exists(client: &RedisClient, sha: &Text) -> Result<Bool, RedisError>` | Kiểm tra xem `sha` có đang nằm trong bộ nhớ đệm trên máy chủ hay không. |
+| `script_flush` | `async fn script_flush(client: &RedisClient) -> Result<(), RedisError>` | Xóa sạch bộ nhớ đệm kịch bản phía máy chủ. |
+
+## Bộ mã hóa/giải mã đường truyền RESP2 / RESP3 (`core.redis.protocol`) {#resp2-resp3-wire-codec-core-redis-protocol}
+
+`core.redis.protocol` mô hình hóa toàn bộ 16 dạng khung RESP2/RESP3 dưới dạng
+`RespValue` (`@derive(PartialEq, Clone, Debug)`): `SimpleString(Text)`,
+`Error_(Text)`, `Integer(Int)`, `BulkString(List<Byte>)`, `NullBulk`,
+`NullArray`, `Array(List<RespValue>)`, `Boolean(Bool)`, `Double(Float)`,
+`BigNumber(Text)`, `BulkError { code: Text, message: Text }`,
+`VerbatimString { format: Text, content: Text }`,
+`MapValue(List<(RespValue, RespValue)>)`, `SetValue(List<RespValue>)`,
+`Push(List<RespValue>)` và `Nil_`.
+
+`Error_` và `Nil_` mang dấu gạch dưới ở cuối để tránh xung đột với prelude.
+`NullBulk` (`$-1\r\n`), `NullArray` (`*-1\r\n`) và `Nil_` (`_\r\n`) vẫn tách biệt
+với `BulkString` / `Array` rỗng.
+
+- **Mã hóa:** `encode(&RespValue) -> List<Byte>`,
+  `encode_command(&List<List<Byte>>) -> List<Byte>`,
+  `encode_command_text(&[Text]) -> List<Byte>`.
+- **Giải mã:** `cursor_new(bytes: List<Byte>) -> Cursor`,
+  `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` và
+  `Cursor.remaining_bytes(&self) -> List<Byte>`. Giới hạn độ sâu lồng nhau tối đa
+  là 64 và chuỗi bulk tối đa là 512 MiB.
+- **`RespError` (8 biến thể, `Display` + `Debug`):** `UnexpectedEof`,
+  `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`,
+  `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`,
+  `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Trạng thái {#status}
 
-| Tệp | Trạng thái |
-|---|---|
-| `protocol.vr` | **regression-only** — hoàn tất đóng khung RESP2 + RESP3 — [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) |
-| `client.vr` | Vận chuyển TCP, các lệnh theo pool và pipeline |
-| `commands.vr` | **undocumented** — các lệnh phổ biến đã được bao bọc; phần đuôi dài TBD — chưa có bộ kiểm thử tuân thủ |
-| `pubsub.vr` | **unverified** — publish + các vòng lặp người đăng ký — [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) |
-| `transaction.vr` | **unverified** — MULTI/EXEC đã được bao bọc; CAS dựa trên WATCH TBD — [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) |
-| `stream.vr` | **unverified** — đầy đủ bề mặt XADD/XREAD/XREADGROUP/XACK — [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) |
-| `script.vr` | **undocumented** — đầy đủ bề mặt SCRIPT LOAD/EVAL/EVALSHA — chưa có bộ kiểm thử tuân thủ |
+| Tệp | Trạng thái | Ghi chú |
+| --- | --- | --- |
+| `protocol.vr` | **regression-only** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) — độ phủ cho `RespValue` RESP3, `RespError` và định dạng. |
+| `client.vr` | **undocumented** | Vận chuyển TCP, bắt tay RESP3/RESP2, pool kết nối LIFO giới hạn bằng semaphore và pipeline. |
+| `commands.vr` | **undocumented** | 46 lớp bao lệnh có định kiểu cho chuỗi, khóa, danh sách, hash, set, sorted set và quản trị máy chủ. |
+| `pubsub.vr` | **unverified** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — `PubSubMessage` và `publish`. |
+| `transaction.vr` | **unverified** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` và `run_simple` dạng pipeline (`transaction_run`). |
+| `stream.vr` | **unverified** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — `StreamEntry`, `xadd`, `xrange`, `xread`, `xgroup_create`, `xreadgroup` và `xack`. |
+| `script.vr` | **undocumented** | `script_load`, `eval`, `evalsha`, `script_exists` và `script_flush`. |
 
-## Tích hợp với `core.cache` {#integration-with-core-cache}
+## Xem thêm {#see-also}
 
-`core.cache.adapters.redis` là bộ điều hợp bộ nhớ đệm trừu tượng nhằm
-tái xuất một tập con của `core.redis` thông qua giao thức `CacheBackend`.
-Áp dụng cùng kỷ luật cấu thành như mọi bộ điều hợp khác —
-ủy thác cho `core.redis` đối với các vấn đề ở mức giao thức, chỉ phơi bày
-các phương thức có hình dạng `CacheBackend` lên tầng trên.
+- [`core.cache`](/vi/docs/stdlib/cache) — lớp trừu tượng `CacheBackend` và `RedisCacheAdapter`.
+- [`core.net`](/vi/docs/stdlib/net) — tầng vận chuyển `TcpStream` làm nền cho `RedisClient`.
+- [`core.sync`](/vi/docs/stdlib/sync) — các nguyên thủy `RwLock` và `Semaphore` hỗ trợ pool kết nối.
+- [`core.async`](/vi/docs/stdlib/async) — mô hình runtime bất đồng bộ.

@@ -1,172 +1,227 @@
 ---
 sidebar_position: 9
 title: "random — sicuro vs deterministico"
-description: "Due tipi di casualità sotto un unico nome, affinché la scelta venga fatta una volta sola, deliberatamente, alla riga mount."
+description: "Entropia crittograficamente sicura del sistema operativo (core.random.secure) separata tramite percorso di mount dai PRNG funzionali e con stato riproducibili e dalle distribuzioni di probabilità (core.random.deterministic)."
 status: partial
 locale: "it"
 canonicalId: "stdlib/random"
-canonicalSha256: "5f83fa07291c77af"
+canonicalSha256: "ee14057713d01aa9"
 slug: "/it/docs/stdlib/random"
 ---
 
-# `core.random` — Casualità, suddivisa per la garanzia che offre {#core-random-randomness-split-by-the-guarantee-it-carries}
+# `core.random` — Casualità crittografica e deterministica {#core-random-cryptographic-and-deterministic-randomness}
 
-Qui convivono due tipi di casualità, e scegliere quello sbagliato è un
-fallimento silenzioso e totale: l'output appare ugualmente casuale sia in un
-test sia in un debugger. Siedono fianco a fianco, sotto un unico nome, affinché
-la scelta venga fatta una volta sola, deliberatamente, alla riga `mount`.
+`core.random` risiede al **Ring 1.5 (byte-primitive)** e suddivide deliberatamente la casualità in due sottomoduli **senza riesportazioni alla radice**, costringendo ogni chiamante a dichiarare la propria garanzia di sicurezza alla riga `mount`:
 
-| modulo | garanzia | usa per |
-|---|---|---|
-| `core.random.secure` | imprevedibile per un avversario che abbia osservato qualsiasi quantità di output precedente | ogni estrazione contenente segreti: chiavi, nonce, IV, salt, token di sessione, blinding per key-share, token di reset |
-| `core.random.deterministic` | un seme riproduce esattamente l'intero flusso | Monte Carlo, simulazioni, test basati su proprietà, shuffle, inizializzazione di tensori |
+| Modulo | Garanzia | Ripetibile con seme | Modalità di guasto | Da usare per |
+| --- | --- | --- | --- | --- |
+| `core.random.secure` | Imprevedibile per un avversario che osservi un numero arbitrario di output precedenti (CSPRNG del SO). | No | Fail-closed: il processo termina se l'entropia del SO fallisce (non ripiega mai su un PRNG). | Chiavi, nonce, IV, salt, token di sessione, blinding per key-share, token di reset password. |
+| `core.random.deterministic` | Riproduzione esatta del flusso da un seme `UInt64` esplicito; chiavi funzionali suddivisibili per task paralleli. | Sì | Calcolo puro (asserzioni su parametri di distribuzione non validi). | Simulazioni Monte Carlo, test basati su proprietà, giochi, shuffle, campionamento numerico riproducibile. |
 
-## La regola di scelta {#the-choice-rule}
+:::warning{title="La regola di scelta"}
+Se un avversario non deve prevedere l'output, usa `core.random.secure`. Se un'esecuzione deve essere riproducibile da un seme, usa `core.random.deterministic`. Osservare anche solo una manciata di output di `XorShift128` o `PCG` ne espone lo stato interno — non usare mai `core.random.deterministic` per chiavi, nonce, salt o token.
+:::
 
-Se un avversario non deve poter prevedere il valore, usa `secure`. Se
-un'esecuzione deve essere ripetibile a partire da un seme, usa
-`deterministic`. Nulla ha bisogno di entrambi — un'estrazione che deve essere
-imprevedibile non può mai essere riproducibile.
+## `core.random.secure` — CSPRNG del sistema operativo {#core-random-secure-operating-system-csprng}
 
-La velocità non è una ragione per ricorrere a `deterministic`: il CSPRNG
-della piattaforma costa una singola syscall ammortizzata su un buffer, e ogni
-protocollo reale estrae molta meno casualità di quanta ne sottoponga a hash.
+`core.random.secure` riempie i buffer di byte direttamente dal CSPRNG della piattaforma tramite `@intrinsic("random_u64")` (e le operazioni VBC di runtime `RandomU64` / `RandomFloat`):
 
-Osservare alcuni output di `deterministic` (PCG, XorShift128+, SplitMix64) ne
-rivela lo stato interno, ed è ciò che lo rende inutilizzabile per qualsiasi
-segreto — ed esattamente ciò che lo rende utile per una simulazione
-riproducibile.
+- **Linux:** syscall diretta `getrandom(2)` con retry su `EINTR` (nessuna libc).
+- **macOS:** `getentropy(3)` tramite `libSystem`.
+- **Windows:** `BCryptGenRandom` (interprete) / `ProcessPrng` (AOT nativo).
+- **Target non supportati:** interruzione immediata del processo (nessun ripiego con seme basato su orologio o in userland).
 
-## `core.random.secure` {#core-random-secure}
+Il codice di runtime a basso livello che necessita di un'estrazione fallibile su slice di byte usa `core.sys.common.random_bytes(buf: &mut [Byte]) -> Result<(), OSError>`.
 
-`core.random.secure` attinge dal CSPRNG del sistema operativo tramite le
-operazioni casuali VBC (bytecode Verum) del runtime (`RandomU64`, esposta via
-`@intrinsic("random_u64")`, e `RandomFloat`). Sia l'interpretazione di Livello 0
-sia l'AOT di Livello 1 abbassano queste estrazioni attraverso un'unica autorità
-CSPRNG del SO controllata:
+### Riferimento API sicura {#secure-api-reference}
 
-- **Linux** → syscall diretta `getrandom(2)` con ripetizione su `EINTR` (senza libc).
-- **macOS** → `getentropy(3)` attraverso `libSystem`.
-- **Windows** → `BCryptGenRandom` (Livello 0) / `ProcessPrng` (AOT di Livello 1).
-- **Altri target** → terminazione immediata del processo (nessun fallback a PRNG basato sull'orologio o in userland).
+| Funzione | Firma | Comportamento |
+| --- | --- | --- |
+| `fill_secure` | `fn fill_secure(buf: &mut List<Byte>)` | Sovrascrive tutti i `buf.len()` byte sul posto con nuovi byte dal CSPRNG del SO. Le liste di lunghezza zero sono no-op (usare `List.from_elem(0_u8, n)`, non soltanto `List.with_capacity(n)`). |
+| `fill_secure_array` | `fn fill_secure_array<const N: Int>(buf: &mut [Byte; N])` | Sovrascrive un array di byte a dimensione fissa allocato sullo stack con `buf.len()` byte dal CSPRNG. |
+| `secure_random_bytes` | `fn secure_random_bytes(n: Int) -> List<Byte>` | Alloca e restituisce una nuova `List<Byte>` di `n` byte dal CSPRNG. |
 
-Le estrazioni in virgola mobile ricavano un `Float` IEEE 754 uniforme in
-`[0.0, 1.0)` dai 53 bit più significativi di una parola crittografica a
-64 bit (`(bits >> 11) * 2^-53`), così ogni valore diadico rappresentabile in
-`[0.0, 1.0)` è equiprobabile e l'arrotondamento non produce mai `1.0`. Le
-estrazioni `RandomFloat` scalate su un intervallo convalidano gli estremi
-numerici `Float`/`Int` (rifiutando operandi non numerici con un errore di
-mancata corrispondenza di tipo) e preservano la tipizzazione dei registri
-floating-point sia nell'interprete sia nella codegen nativa.
-
-Il codice di runtime e dell'allocatore a basso livello che necessita di
-un'estrazione fallibile su slice di byte (come il seeding delle chiavi di
-codifica dei puntatori su heap in `core.mem.init_encoding_keys`) chiama
-`core.sys.common.random_bytes(buf: &mut [Byte]) -> Result<(), OSError>`.
-Su Linux emette syscall dirette `getrandom(2)`; su Windows chiama
-`BCryptGenRandom`; su macOS suddivide in blocchi tramite
-`core.sys.darwin.libsystem.safe_getentropy(buf, len)`, che smista tramite
-`@intrinsic("sys_getentropy", buf, len)` sia a Livello 0 sia nell'AOT di
-Livello 1 (validando `0 <= len <= 256` e `buf` non nullo per `len > 0`).
-Nell'AOT di Livello 1, `verum_sys_getentropy` usa l'entropia del SO in base
-alla tripla target (su Darwin `getentropy` + `__error`, su Linux syscall
-inline diretta `SYS_GETRANDOM` con ripetizione su `-EINTR`, su Windows
-`ProcessPrng` e `-ENOSYS` sui target non supportati) senza stub a riempimento
-di zeri e senza libc al di fuori delle ABI documentate del SO.
-
-Questi CSPRNG del SO si re-inizializzano dall'entropia hardware (RDRAND su
-x86, `arch_get_random_*` su ARM, casualità PMU, interrupt fisici) e
-soddisfano i requisiti `NIST SP 800-90B` per i generatori di bit casuali.
-
-### Quando servono byte casuali {#when-you-need-random-bytes}
-
-Nella maggior parte dei casi non servono direttamente — ci pensano le API
-di alto livello:
-
-- `X25519.generate_secret_key()` — utilizza il CSPRNG.
-- `ml_kem_keygen(variant)` — utilizza il CSPRNG.
-- `ml_dsa_sign(...)` — utilizza il CSPRNG per la firma hedged.
-
-Quando hai bisogno direttamente di byte casuali grezzi (ad esempio per
-generare un nonce per un protocollo personalizzato), usa gli helper in
-`core.random.secure`:
+Le API crittografiche di alto livello (`X25519.generate_secret_key()`, `ml_kem_keygen`, `ml_dsa_sign`) attingono internamente dal CSPRNG; chiamare direttamente `core.random.secure` quando si costruiscono nonce, salt o token personalizzati:
 
 ```verum
+mount core.collections.List;
 mount core.random.secure.{fill_secure, fill_secure_array, secure_random_bytes};
-mount core.collections.{List};
 
-fn generate_nonce() -> [Byte; 12] {
+fn mint_aead_nonce() -> [Byte; 12] {
     let mut nonce: [Byte; 12] = [0_u8; 12];
-    fill_secure_array<12>(&mut nonce);   // forma a dimensione fissa
+    fill_secure_array<12>(&mut nonce);
     nonce
 }
 
-let mut buf: List<Byte> = List.from_elem(0_u8, 32);
-fill_secure(&mut buf);                   // forma sul posto a dimensione dinamica
-
-let salt: List<Byte> = secure_random_bytes(16); // forma di comodo con allocazione
+fn mint_session_material() -> (List<Byte>, List<Byte>) {
+    let mut key_buf: List<Byte> = List.from_elem(0_u8, 32);
+    fill_secure(&mut key_buf);
+    let salt: List<Byte> = secure_random_bytes(16);
+    (key_buf, salt)
+}
 ```
 
-Tutte e tre sono funzioni libere in `core.random.secure`. Usa
-`List.from_elem(value, n)` per costruire una lista di lunghezza `n`, ed è la
-lunghezza ciò che `fill_secure` riempie (legge `buf.len()`, quindi una lista
-creata con `with_capacity` e lunghezza zero tornerebbe vuota).
+### Garanzie di runtime, entropia hardware e codifica su filo {#runtime-hardware-entropy-and-wire-encoding-guarantees}
 
-Usa `fill_secure_array<N>` per una chiave o un nonce a dimensione fissa e
-fornisci come `N` la sua lunghezza dichiarata. Usa `fill_secure` per
-riempire una lista esistente, oppure `secure_random_bytes(n)` per allocare
-una nuova `List<Byte>` di `n` byte casuali sicuri. Un'estrazione di entropia
-dal SO fallita termina il processo prima che una qualsiasi di queste funzioni
-possa restituire il controllo al chiamante. I generatori di chiavi e nonce
-pubblicano pertanto il risultato solo dopo che tutte le estrazioni richieste
-hanno avuto successo.
+- **CSPRNG del SO supportati dall'hardware:** i CSPRNG della piattaforma si reinizializzano da sorgenti di entropia hardware (RDRAND su x86, istruzioni di entropia ARM e pool di interrupt del SO) e soddisfano i requisiti NIST SP 800-90B.
+- **Estrazioni uniformi in virgola mobile IEEE 754:** le estrazioni `RandomFloat` di runtime calcolano `(bits >> 11) * 2^-53` da 53 bit crittografici, così ogni valore diadico rappresentabile in `[0.0, 1.0)` è uniforme e l'arrotondamento non produce mai `1.0`. Le estrazioni scalate su intervallo validano i limiti numerici sia nell'interprete sia nel lowering AOT nativo.
+- **Contratto fail-closed:** se non è possibile ottenere entropia dal SO, il runtime termina anziché restituire byte parziali o deboli.
+- **Involucro VBC sul filo con escape `0xFF`:** `RandomU64` e `RandomFloat` vengono codificati all'interno dell'involucro di opcode esteso con escape `0xFF` preceduto da lunghezza, rifiutando byte di operando finali e opcode legacy privi di escape prima dell'esecuzione.
 
-### Cosa NON usare {#what-not-to-use}
+## `core.random.deterministic` — PRNG riproducibili e distribuzioni {#core-random-deterministic-reproducible-prngs-and-distributions}
 
-**Non** usare `core.random.deterministic` né alcun altro PRNG in userland
-per scopi crittografici. Sono deterministici, riproducibili e ottimizzati per
-la velocità — perfetti per simulazioni e test, fatali per la crittografia.
+`core.random.deterministic` è in Verum puro e supporta due stili:
 
-Regola pratica: **se l'output verrà mai usato come chiave, nonce, IV, salt o
-casualità di firma**, deve provenire da `core.random.secure` (oppure da
-`core.sys.common.random_bytes` per estrazioni fallibili di entropia dal SO a
-basso livello).
+1. **Chiavi funzionali suddivisibili (`RandomKey`)** — chiavi a 128 bit in stile JAX che si dividono in sottochiavi indipendenti per il campionamento parallelo deterministico senza stato mutabile condiviso.
+2. **Generatori imperativi con stato (`XorShift128`, `PCG`, `Rng`)** — generatori mutabili per cicli sequenziali.
 
-### Il fallimento non è silenzioso {#failure-is-not-silent}
+*(Internamente, `RandomKey` e `XorShift128` usano una funzione di mescolamento privata SplitMix64 per l'espansione del seme e la divisione delle chiavi; SplitMix64 è un helper interno e non un tipo pubblico.)*
 
-Una richiesta di casualità sicura riesce oppure arresta il processo. Non
-esiste deliberatamente alcun fallback a PRNG né alcun percorso «best effort»:
-un chiamante chiede casualità sicura perché da essa dipendono una chiave, un
-nonce, un salt o un token di sessione, e una risposta prevedibile è peggiore
-di nessuna risposta — fallisce silenziosamente, supera ogni test e viene
-scoperta da un attaccante anziché da noi.
+### Generatori e chiavi {#generators-and-keys}
 
-### Codifica wire del bytecode e aritmetica senza segno controllata {#bytecode-wire-encoding-and-checked-unsigned-arithmetic}
+#### `RandomKey` (chiave funzionale a 128 bit) {#randomkey-functional-128-bit-key}
 
-- **Busta wire con escape `0xFF`.** `RandomU64` e `RandomFloat` sono
-  codificati all'interno della busta a opcode esteso con escape `0xFF` e
-  prefisso di lunghezza, e il decoder rifiuta byte operando finali in
-  eccesso dentro una busta. I vecchi opcode RNG nudi senza escape restano
-  decodificabili solo per la migrazione e vengono rifiutati prima
-  dell'esecuzione finché non vengono ricodificati.
-- **Divisione e modulo senza segno controllati.** Sia nell'interprete VBC
-  sia nel lowering AOT nativo, la divisione e il modulo su interi senza segno
-  (`UDivI` e `UModI`) verificano i tipi degli operandi tra interi inline,
-  interi boxed a 64 bit e interi a 128 bit. Mescolare un intero senza segno
-  stretto a 64 bit con un operando a 128 bit estende con zeri la
-  configurazione di bit a 64 bit (preservando il bit 63 invece di estendere
-  il segno), gli operandi non interi sollevano un errore di mancata
-  corrispondenza di tipo e un divisore zero solleva in modo pulito la
-  divisione per zero.
+| Metodo | Firma | Descrizione |
+| --- | --- | --- |
+| `RandomKey.new` | `fn new(seed: UInt64) -> Self` | Espande un seme a 64 bit in una `RandomKey` a 128 bit. |
+| `split` | `fn split(self) -> (RandomKey, RandomKey)` | Suddivide in due sottochiavi indipendenti. Dividere sempre prima di campionare; non passare mai la stessa chiave a due estrazioni. |
+| `split_n` | `fn split_n(self, n: USize) -> List<RandomKey>` | Produce `n` sottochiavi indipendenti (per worker paralleli o campioni vettorizzati). |
+| `fold_in` | `fn fold_in(self, data: UInt64) -> RandomKey` | Mescola deterministicamente un indice di passo o ID worker in una nuova sottochiave. |
 
-## `core.random.deterministic` {#core-random-deterministic}
+#### `XorShift128` (XorShift128+ con stato, periodo $2^{128} - 1$) {#xorshift128-stateful-xorshift128-period-2-128-1}
 
-Generatori riproducibili (PCG, XorShift128+, SplitMix64) e distribuzioni di
-probabilità (uniforme, normale, esponenziale), più utilità di shuffle e
-permutazione. Scritti in puro Verum; un `RandomKey` rende un flusso
-funzionale e parallelizzabile.
+| Metodo | Firma | Descrizione |
+| --- | --- | --- |
+| `XorShift128.new` | `fn new(seed: UInt64) -> Self` | Inizializza lo stato da un seme a 64 bit. |
+| `next_u64` | `fn next_u64(&mut self) -> UInt64` | Prossima parola senza segno a 64 bit. |
+| `next_f64` | `fn next_f64(&mut self) -> Float` | `Float` uniforme in `[0.0, 1.0)` (53 bit). |
+| `next_f32` | `fn next_f32(&mut self) -> Float32` | `Float32` uniforme in `[0.0, 1.0)` (24 bit). |
+| `next_bounded` | `fn next_bounded(&mut self, bound: UInt64) -> UInt64` | Intero senza distorsioni in `[0, bound)` mediante rejection sampling (restituisce `0` se `bound == 0`). |
+| `next_bool` | `fn next_bool(&mut self) -> Bool` | `Bool` uniforme dal bit più significativo. |
 
-## Vedi anche {#see-also}
+#### `PCG` (PCG-XSH-RR 32/64 con flussi indipendenti) {#pcg-pcg-xsh-rr-32-64-with-independent-streams}
 
-- [`core.subtle`](/it/docs/stdlib/subtle) — confronto a tempo costante e azzeramento
-- [`core.hash`](/it/docs/stdlib/hash) — digest, raggruppati per garanzia
+| Metodo | Firma | Descrizione |
+| --- | --- | --- |
+| `PCG.new` | `fn new(seed: UInt64, stream: UInt64) -> Self` | Inizializza un flusso PCG (`inc = (stream << 1) \| 1`). ID `stream` distinti producono sequenze statisticamente indipendenti anche a parità di `seed`. |
+| `next_u32` | `fn next_u32(&mut self) -> UInt32` | Prossimo output permutato a 32 bit. |
+| `next_u64` | `fn next_u64(&mut self) -> UInt64` | Parola a 64 bit assemblata da due estrazioni `next_u32()`. |
+| `next_f64` | `fn next_f64(&mut self) -> Float` | `Float` uniforme in `[0.0, 1.0)`. |
+
+#### `Rng` (wrapper imperativo su `RandomKey`) {#rng-imperative-wrapper-over-randomkey}
+
+`Rng` avvolge una `RandomKey` e la suddivide automaticamente a ogni estrazione:
+
+- Costruttori: `Rng.new(seed: UInt64) -> Self`, `Rng.from_key(key: RandomKey) -> Self`, `next_key(&mut self) -> RandomKey`.
+- Metodi di campionamento: `uniform_01(&mut self) -> Float`, `uniform(&mut self, low: Float, high: Float) -> Float`, `normal_01(&mut self) -> Float`, `normal(&mut self, mean: Float, std: Float) -> Float`, `exponential(&mut self, rate: Float) -> Float`, `bernoulli(&mut self, p: Float) -> Bool`, `uniform_int(&mut self, bound: UInt64) -> UInt64`, `permutation(&mut self, n: USize) -> List<USize>`, `shuffle<T: Copy>(&mut self, v: &mut List<T>)`.
+
+### Distribuzioni di probabilità {#probability-distributions}
+
+Tutti i 17 campionatori funzionali di distribuzione consumano una `RandomKey`:
+
+| Funzione | Firma | Distribuzione e note |
+| --- | --- | --- |
+| `uniform_01` | `fn uniform_01(key: RandomKey) -> Float` | Uniforme continua su `[0.0, 1.0)`. |
+| `uniform` | `fn uniform(key: RandomKey, low: Float, high: Float) -> Float` | Uniforme continua su `[low, high)`. |
+| `uniform_int` | `fn uniform_int(key: RandomKey, bound: UInt64) -> UInt64` | Uniforme discreta su `[0, bound)` tramite rejection sampling. |
+| `uniform_int_range` | `fn uniform_int_range(key: RandomKey, low: Int, high: Int) -> Int` | Uniforme discreta su `[low, high)`. |
+| `normal_01` | `fn normal_01(key: RandomKey) -> Float` | Normale standard $\mathcal{N}(0, 1)$ tramite trasformazione di Box-Muller. |
+| `normal` | `fn normal(key: RandomKey, mean: Float, std: Float) -> Float` | Normale $\mathcal{N}(\text{mean}, \text{std}^2)$. |
+| `truncated_normal` | `fn truncated_normal(key: RandomKey, mean: Float, std: Float, low: Float, high: Float, max_attempts: USize) -> Float` | Normale su `[low, high]` tramite rejection sampling; limita l'estrazione finale dopo `max_attempts`. |
+| `exponential` | `fn exponential(key: RandomKey, rate: Float) -> Float` | Esponenziale con tasso $\lambda$ (media $1/\lambda$). |
+| `bernoulli` | `fn bernoulli(key: RandomKey, p: Float) -> Bool` | Singola prova che restituisce `true` con probabilità `p`. |
+| `bernoulli_vec` | `fn bernoulli_vec(key: RandomKey, n: USize, p: Float) -> List<Bool>` | `n` prove di Bernoulli indipendenti. |
+| `geometric` | `fn geometric(key: RandomKey, p: Float) -> UInt64` | Fallimenti prima del primo successo; asserisce `0.0 < p && p <= 1.0`. |
+| `poisson` | `fn poisson(key: RandomKey, lambda: Float) -> UInt64` | Poisson($\lambda$); algoritmo di Knuth per $\lambda < 30$, rejection normale per $\lambda \ge 30$; asserisce `lambda >= 0.0`. |
+| `gamma_sample` | `fn gamma_sample(key: RandomKey, shape: Float, rate: Float) -> Float` | Gamma($\alpha, \beta$) tramite Ahrens-Dieter ($\alpha < 1$) e Marsaglia-Tsang ($\alpha \ge 1$); asserisce `shape > 0.0 && rate > 0.0`. Chiamata `gamma_sample` per evitare collisioni con `core.math.special.gamma`. |
+| `beta_sample` | `fn beta_sample(key: RandomKey, alpha: Float, beta_param: Float) -> Float` | Beta($\alpha, \beta$) su `[0, 1]` da due campioni gamma indipendenti. |
+| `chi_squared` | `fn chi_squared(key: RandomKey, k: Float) -> Float` | $\chi^2(k)$ tramite `gamma_sample(key, k / 2.0, 0.5)`. |
+| `student_t` | `fn student_t(key: RandomKey, nu: Float) -> Float` | $t$ di Student con $\nu$ gradi di libertà. |
+| `cauchy` | `fn cauchy(key: RandomKey, location: Float, scale: Float) -> Float` | Cauchy($x_0, \gamma$) tramite CDF inversa. |
+
+### Mescolamento, permutazioni e campionamento {#shuffling-permutations-and-sampling}
+
+| Funzione | Firma | Comportamento |
+| --- | --- | --- |
+| `permutation` | `fn permutation(key: RandomKey, n: USize) -> List<USize>` | Permutazione uniforme di Fisher-Yates di `0..n`. |
+| `shuffle_vec` | `fn shuffle_vec<T: Copy>(key: RandomKey, v: &mut List<T>)` | Mescolamento Fisher-Yates sul posto. |
+| `choice` | `fn choice<T: Copy>(key: RandomKey, v: &List<T>) -> T` | Singolo elemento uniforme da `v`. |
+| `choice_with_replacement` | `fn choice_with_replacement<T: Copy>(key: RandomKey, v: &List<T>, n: USize) -> List<T>` | `n` campioni indipendenti con reinserimento. |
+| `choice_without_replacement` | `fn choice_without_replacement<T: Copy>(key: RandomKey, v: &List<T>, n: USize) -> List<T>` | `n` campioni distinti tramite `permutation`; asserisce `n <= v.len()`. |
+
+### Esempio Monte Carlo riproducibile {#reproducible-monte-carlo-example}
+
+L'uso di `RandomKey.fold_in` assegna a ciascuna prova una sottochiave indipendente indipendentemente dall'ordine di esecuzione o dal parallelismo:
+
+```verum
+mount core.random.deterministic.{RandomKey, normal, uniform_01};
+
+fn estimate_pi(seed: UInt64, trials: Int) -> Float {
+    let base = RandomKey.new(seed);
+    let mut inside = 0;
+    let mut i = 0;
+    while i < trials {
+        let trial_key = base.fold_in(i as UInt64);
+        let (kx, ky) = trial_key.split();
+        let x = uniform_01(kx);
+        let y = uniform_01(ky);
+        if x * x + y * y <= 1.0 {
+            inside = inside + 1;
+        }
+        i = i + 1;
+    }
+    4.0 * (inside as Float) / (trials as Float)
+}
+
+fn main() {
+    let a = estimate_pi(42_u64, 10_000);
+    let b = estimate_pi(42_u64, 10_000);
+    assert_eq(a, b);  // identico bit per bit tra esecuzioni
+
+    let (k1, k2) = RandomKey.new(7_u64).split();
+    let sample_1 = normal(k1, 100.0, 15.0);
+    let sample_2 = normal(k2, 100.0, 15.0);
+    assert(sample_1 != sample_2);
+}
+```
+
+:::caution{title="Non riutilizzare mai una RandomKey"}
+I valori `RandomKey` sono semi deterministici, non cursori mutabili. Passare la stessa chiave a due estrazioni (`uniform_01(key)` e `uniform_01(key)`) produce numeri identici; derivare sempre nuove sottochiavi con `split()`, `split_n(n)` o `fold_in(tag)`.
+:::
+
+### `PCG` multi-stream imperativo e mescolamento con `Rng` {#imperative-multi-stream-pcg-and-rng-shuffling}
+
+Quando si scrivono cicli sequenziali o flussi worker indipendenti, usare `PCG` con ID `stream` distinti oppure `Rng` per gestire automaticamente la suddivisione delle chiavi:
+
+```verum
+mount core.random.deterministic.{PCG, Rng, choice_without_replacement, RandomKey};
+
+fn imperative_sampling() {
+    // Due flussi PCG indipendenti dallo stesso seme.
+    let mut stream_a = PCG.new(12345_u64, 1_u64);
+    let mut stream_b = PCG.new(12345_u64, 2_u64);
+    assert(stream_a.next_u64() != stream_b.next_u64());
+
+    // Rng con stato suddivide automaticamente la propria RandomKey interna a ogni estrazione.
+    let mut rng = Rng.new(99_u64);
+    let mut deck: List<Int> = [1, 2, 3, 4, 5, 6];
+    rng.shuffle(&mut deck);
+
+    let hand = choice_without_replacement(RandomKey.new(99_u64), &deck, 3);
+    assert_eq(hand.len(), 3);
+}
+```
+
+## Stato {#status}
+
+| File | Stato | Note |
+| --- | --- | --- |
+| `secure.vr` | **undocumented** | Helper per riempimento di byte dal CSPRNG del SO su `@intrinsic("random_u64")`. |
+| `deterministic.vr` | **complete** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — copre `RandomKey`, `XorShift128`, `PCG`, `Rng`, distribuzioni e mescolamento. |
+
+## Vedere anche {#see-also}
+
+- [`core.id`](/it/docs/stdlib/id) — generatori di identificatori UUID, ULID, NanoID e Snowflake.
+- [`core.subtle`](/it/docs/stdlib/subtle) — confronto a tempo costante e azzeramento dei segreti.
+- [`core.hash`](/it/docs/stdlib/hash) — digest crittografici e non crittografici.
+- [`core.math`](/it/docs/stdlib/math) — funzioni elementari, costanti e campionamento di tensori.

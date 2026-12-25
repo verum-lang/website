@@ -2,13 +2,17 @@
 sidebar_position: 8
 title: "pq — 양자 내성 암호 (ML-KEM, ML-DSA, SPHINCS+)"
 description: "NIST FIPS 203 (ML-KEM / Kyber), FIPS 204 (ML-DSA / Dilithium), FIPS 205 (SLH-DSA / SPHINCS+) — 양자 내성 KEM 및 전자서명."
+status: unverified
+status_detail: "Ring 5(도메인). 순수 Verum 기반 FIPS 203 ML-KEM, FIPS 204 ML-DSA 및 FIPS 205 SLH-DSA 구현이며, core-tests/security/pq/* 아래의 적합성 스위트는 적합성 인벤토리에서 아직 검증되지 않았습니다."
 locale: "ko"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "39d15f0660e63301"
+canonicalSha256: "bc6a1f13b2a46fa5"
 slug: "/ko/docs/stdlib/security/pq"
 ---
 
 # `core.security.pq` — 양자 내성 암호 {#core-security-pq-post-quantum-cryptography}
+
+**Ring 5 (`domain`) — 순수 Verum NIST 양자 내성 키 캡슐화 및 전자서명**
 
 :::info{title="순수 Verum 구현"}
 
@@ -37,7 +41,7 @@ Verum은 2024년 8월에 최종 확정된 세 가지 NIST PQ 표준을 모두 �
 
 ## 언제 PQ 암호화가 필요한가? {#when-do-i-need-pq-crypto}
 
-지금 당장 프로덕션 TLS 1.3 및 QUIC을 위해서는 키 교환에 **하이브리드** `X25519MLKEM768`을 사용하십시오. 이것이 `core.net.tls`가 기본적으로 협상하는 방식입니다(네트워크 프레임워크 명세 §6.11).
+지금 당장 프로덕션 TLS 1.3 및 QUIC을 위해서는 키 교환에 **하이브리드** `X25519MLKEM768`을 사용하십시오. 이는 `core.net.tls`가 고전적인 ECDHE와 함께 직접 지원하는 방식입니다.
 
 하이브리드란 X25519와 ML-KEM-768을 동시에 실행하고 두 공유 비밀을 HKDF를 통해 결합하는 것을 의미합니다. 두 스킴 중 **어느 하나라도** 안전하다면 전체가 안전합니다 — 다음 두 가지 모두에 대한 이중 안전장치(belt-and-braces) 역할을 합니다:
 
@@ -51,10 +55,8 @@ Verum은 2024년 8월에 최종 확정된 세 가지 NIST PQ 표준을 모두 �
 세 가지 양자 내성 모듈은 모두 C/C++ 중간 계층이나 외부 FFI 의존성 없이 순수 Verum으로 직접 구현됩니다:
 
 - `core/security/pq/ml_kem.vr` — `core.hash.crypto.sha3`(`Sha3_256`, `Sha3_512`, `Shake128`, `Shake256`) 및 `core.random.secure` 기반의 NTT 다항식 연산을 포함한 FIPS 203 ML-KEM-512/768/1024.
-- `core/security/pq/ml_dsa.vr` — NTT 연산, 거부 샘플링(rejection sampling) 및 헤지드 서명을 포함한 FIPS 204 ML-DSA-44/65/87.
+- `core/security/pq/ml_dsa.vr` — NTT 연산, 거부 샘플링(rejection sampling), 헤지드/결정론적 서명 및 컨텍스트 바인딩 서명/검증을 포함한 FIPS 204 ML-DSA-44/65/87.
 - `core/security/pq/sphincs_plus.vr` — 엄격히 반복적이고 재귀가 없는 트리해시(treehash) 구성을 사용하는 전체 12개 매개변수 세트(SHA-2 및 SHAKE, `s`/`f`)에 걸친 FIPS 205 SLH-DSA.
-
-네이티브 C 라이브러리를 추가하거나 호출자 코드를 변경하지 않고도 타겟 인식 컴파일러 인트린직을 통해 동일한 Verum API 아래에 하드웨어 가속 SIMD 경로를 계층화할 수 있습니다.
 
 ---
 
@@ -181,7 +183,7 @@ fn example() -> Result<(), Heap<Error>> {
 
     // alice_shared == bob_shared
     assert_eq(alice_shared.as_slice(), bob_shared.as_slice());
-    Ok(())
+    Result.Ok(())
 }
 ```
 
@@ -250,7 +252,10 @@ mount core.security.pq.ml_dsa.{
     // 연산
     ml_dsa_keygen,
     ml_dsa_sign,
+    ml_dsa_sign_deterministic,
+    ml_dsa_sign_with_context,
     ml_dsa_verify,
+    ml_dsa_verify_with_context,
 };
 
 public type MlDsaKeyPair is {
@@ -267,22 +272,31 @@ public type MlDsaSignature is {
 public fn ml_dsa_keygen(variant: MlDsaVariant) -> Result<MlDsaKeyPair, PqError>;
 public fn ml_dsa_sign(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
     -> Result<MlDsaSignature, PqError>;
+public fn ml_dsa_sign_deterministic(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
+    -> Result<MlDsaSignature, PqError>;
+public fn ml_dsa_sign_with_context(
+    variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte], context: &[Byte],
+) -> Result<MlDsaSignature, PqError>;
 public fn ml_dsa_verify(variant: MlDsaVariant, public_key: &[Byte],
                      message: &[Byte], signature: &[Byte]) -> Result<Bool, PqError>;
+public fn ml_dsa_verify_with_context(
+    variant: MlDsaVariant, public_key: &[Byte],
+    message: &[Byte], context: &[Byte], signature: &[Byte],
+) -> Result<Bool, PqError>;
 ```
 
 `ml_dsa_verify`가 `Result<Bool, PqError>`를 반환한다는 점에 유의하십시오:
 
-- `Ok(true)` — 서명이 유효함.
-- `Ok(false)` — 서명이 명백히 유효하지 않음.
-- `Err(…)` — 잘못된 형식의 입력(잘못된 키/서명 길이, 백엔드 오류).
+- `Result.Ok(true)` — 서명이 유효함.
+- `Result.Ok(false)` — 서명이 명백히 유효하지 않음.
+- `Result.Err(…)` — 잘못된 형식의 입력(잘못된 키/서명 길이).
 
 ### 빠른 예제 {#quick-example}
 
 ```verum
-mount core.security.pq.ml_dsa.{MlDsaVariant, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
+mount core.security.pq.ml_dsa.{MlDsaVariant, PqError, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
 
-fn example() -> Result<(), Heap<Error>> {
+fn example() -> Result<(), PqError> {
     let v = MlDsaVariant.MlDsa65;
 
     // 서명자
@@ -293,7 +307,7 @@ fn example() -> Result<(), Heap<Error>> {
     // 검증자 (이미 kp.public_key를 보유한 별도의 당사자)
     let ok = ml_dsa_verify(v, &kp.public_key, message, &sig.bytes)?;
     assert_eq(ok, true);
-    Ok(())
+    Result.Ok(())
 }
 ```
 
@@ -418,38 +432,17 @@ ML-DSA는 누가 메시지에 서명했는지에 대한 *부인 방지(non-repud
 
 ---
 
-## 성능 {#performance}
+## 성능 특성 {#performance-characteristics}
 
-### ML-KEM-768 {#ml-kem-768}
-
-| 연산 | 참조 런타임 | 가속됨 |
-|---|---|---|
-| keygen | ~50 µs | ~15 µs |
-| encapsulate | ~60 µs | ~18 µs |
-| decapsulate | ~70 µs | ~22 µs |
-
-실제 소요 시간 기준으로 X25519 ECDH보다 ~5–20배 느리지만 여전히 밀리초 미만입니다.
-
-### ML-DSA-65 {#ml-dsa-65}
-
-| 연산 | 참조 런타임 | 가속됨 |
-|---|---|---|
-| keygen | ~150 µs | ~50 µs |
-| sign (평균) | ~400 µs | ~120 µs |
-| verify | ~180 µs | ~55 µs |
-
-헤지드 서명의 거부 샘플링 루프 때문에 서명 지연 시간은 분산이 큽니다(최대 수 ms). 대량의 메시지를 처리할 때는 평균적으로 상쇄됩니다.
-
----
+세 가지 스킴 모두 외부 C 라이브러리 없이 순수 Verum NTT, SHA-2 및 SHA-3/SHAKE 구현을 통해 실행됩니다. 네이티브 코드에서 ML-KEM 연산은 밀리초 미만이며(X25519 ECDH보다 몇 배 느림), ML-DSA 서명은 거부 샘플링 루프로 인해 지연 시간의 변동성이 있습니다. SLH-DSA `f` 배리언트는 서명 크기가 커지는 대신 서명 지연 시간을 최적화하고, `s` 배리언트는 서명 크기를 최소화합니다.
 
 ## 테스트 벡터 {#test-vectors}
 
-NIST ACVP 테스트 벡터는 두 스킴을 포괄적으로 다룹니다. Verum의 런타임은 이에 대해 교차 검증됩니다:
+공개된 NIST ACVP 기지답안(known-answer) 벡터는 ML-KEM, ML-DSA 및 SLH-DSA를 다룹니다:
 
-- ML-KEM: [NIST KAT](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
-- ML-DSA: 동일 URL
+- [NIST ACVP post-quantum cryptography](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 
-ML-KEM 및 ML-DSA의 회귀 벡터는 `vcs/specs/L1-core/security/`의 암호화 명세와 함께 `core-tests/security/pq/ml_kem` 및 `core-tests/security/pq/ml_dsa`에서 다룹니다.
+적합성 테스트 디렉터리는 `core-tests/security/pq/ml_kem` 및 `core-tests/security/pq/ml_dsa` 아래에 있습니다(현재 적합성 인벤토리에서 `unverified` 상태).
 
 ---
 

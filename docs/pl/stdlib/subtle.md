@@ -3,112 +3,67 @@ sidebar_position: 8
 title: "subtle — operacje stałoczasowe, zerowanie"
 description: "Operacje zdefiniowane przez to, czego maszyna NIE może zrobić — ujawnić zależności czasowej ani pominąć czyszczenia pamięci."
 status: partial
+status_detail: "constant_time ma częściowe pokrycie w interpreterze i kodzie natywnym w core-tests/security/util/constant_time; zeroize pozostaje niezweryfikowane w core-tests/security/util/zeroize (przy zachowaniu ulotnego memset utrwalonym na poziomie generowania kodu)."
 locale: "pl"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "4b1e552f5ebb6f60"
+canonicalSha256: "c99480fe7cb30cf5"
 slug: "/pl/docs/stdlib/subtle"
 ---
 
 # `core.subtle` — operacje zdefiniowane przez to, co NIE może się wydarzyć {#core-subtle-operations-defined-by-what-must-not-happen}
 
-Zwykły kod jest specyfikowany przez wartość, jaką oblicza. Operacje
-tutaj są specyfikowane przez to, co **nie** może się wydarzyć podczas ich
-obliczania — dlatego pozornie oczywiste przepisanie cicho je psuje.
+**Ring 1.5 (`byte-primitive`) — porównanie świadome kanałów bocznych i ulotne wymazywanie pamięci**
 
-* `constant_time` — porównanie i selekcja, których czas wykonania nie
-  zależy od tajnych danych. Operator `==` na dwóch ciągach bajtów kończy
-  działanie przy pierwszej różnicy, więc jego czas wykonania ujawnia długość
-  poprawnego prefiksu: to wystarcza, aby podrobić znacznik MAC bajt po bajcie.
-* `zeroize` — czyszczenie pamięci, które przetrwa optymalizację. Kompilator
-  może usunąć zapis do pamięci, która nigdy więcej nie jest odczytywana —
-  a dokładnie tak wygląda wymazanie klucza przed zwolnieniem.
+Zwykły kod jest specyfikowany przez wartość, jaką oblicza. Prymitywy w
+`core.subtle` są specyfikowane przez to, co **nie** może się wydarzyć podczas
+jej obliczania — dlatego naiwne przepisanie przechodzi testy jednostkowe,
+jednocześnie powodując wyciek sekretów na produkcji.
+
+- `core.subtle.constant_time` — równość wycinków bajtów oraz porównanie
+  trójwartościowe skonstruowane za pomocą bezrozgałęzieniowego maskowania
+  bitowego zamiast skracającego `==`.
+- `core.subtle.zeroize` — ulotne czyszczenie pamięci (`secure_zero`,
+  `secure_zero_text`, `secure_zero_bytes`), które przetrwa eliminację martwych
+  zapisów na wszystkich poziomach optymalizacji.
 
 Losowość znajduje się w [`core.random`](/pl/docs/stdlib/random), gdzie
-wybór między CSPRNG (`core.random.secure`) a generatorem deterministycznym
+wybór między CSPRNG (`core.random.secure`) a generatorem odtwarzalnym
 (`core.random.deterministic`) odbywa się jawnie w linii `mount`.
 
-Tutaj znajdują się dwa małe prymitywy potrzebne każdemu programowi
-kryptograficznemu — użycie naiwnej alternatywy (zwykłego `==` lub prostego
-czyszczenia usuwanego przez eliminację martwych zapisów) przechodzi zwykłe
-testy, a jednocześnie powoduje wyciek sekretów na produkcji.
-
-## Dlaczego właśnie te dwie? {#why-these-two}
-
-| Potrzeba | Naiwna alternatywa, która zawodzi | Czego użyć |
+| Potrzeba | Naiwna alternatywa, która zawodzi | Czego użyć zamiast |
 |---|---|---|
-| Porównanie tajnego wycinka bajtów z wycinkiem podanym przez użytkownika | `==` | [`constant_time_eq`](#constant-time-equality) |
-| Wyczyszczenie tajnych bajtów lub `Text` z pamięci przed porzuceniem | `= 0` / zwykłe `memset` | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
-
-Motyw przewodni: każda z tych alternatyw wygląda poprawnie, działa w testach,
-lecz ujawnia sekrety na produkcji pod wpływem praktycznych ataków.
+| Porównanie tajnego znacznika lub klucza z niezaufanymi bajtami | `==` (przerywa na pierwszym różnym bajcie) | [`constant_time_eq`](#constant-time-equality) |
+| Porównanie dużych liczb całkowitych lub tajnych tablic bajtów o stałej długości | Pętla leksykograficzna `<` / `==` | [`constant_time_compare`](#constant-time-equality) |
+| Wymazanie tajnych bajtów lub `Text` przed porzuceniem | Zwykłe przypisanie lub nieulotne `memset` (usuwane przez DSE) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
 
 ---
 
 ## Równość stałoczasowa {#constant-time-equality}
 
-### Problem {#the-problem}
+### Dlaczego zwykłe `==` zawodzi {#why-ordinary-fails}
 
-Załóżmy, że weryfikujesz znacznik HMAC dołączony do żądania. Naiwne
-sprawdzenie wygląda tak:
+Porównywanie dwóch wycinków bajtów za pomocą `==` przerywa działanie przy
+pierwszej niezgodności. Czas wykonania skaluje się z długością pasującego
+prefiksu, co pozwala atakującemu wysyłającemu wielokrotne próby odzyskać
+tajny znacznik MAC lub token bajt po bajcie.
 
-```verum
-if received_tag == expected_tag {
-    accept();
-} else {
-    reject();
-}
-```
+### Bezrozgałęzieniowa implementacja na poziomie źródła {#source-level-branchless-implementation}
 
-Na współczesnych procesorach `==` dla wycinków bajtów przerywa działanie
-przy pierwszej niezgodności (short-circuit). Czas wykonania tej funkcji
-jest proporcjonalny do długości pasującego prefiksu:
+`core.subtle.constant_time` unika rozgałęzień zależnych od sekretów oraz
+odczytów pamięci indeksowanych sekretami na poziomie kodu źródłowego Verum:
 
-- 0 pasujących bajtów → ~1 ns.
-- 1 pasujący bajt → ~2 ns.
-- 2 pasujące bajty → ~3 ns.
-- ...
+- `constant_time_eq(a, b)` sprawdza najpierw publiczne długości, a następnie
+  iteruje po każdym bajcie, akumulując
+  `diff = diff | ((a[i] as UInt32) ^ (b[i] as UInt32))`
+  i testuje `diff == 0` jednokrotnie po zakończeniu pętli.
+- `constant_time_compare(a, b)` iteruje po każdym bajcie wycinków o równej
+  długości i używa bezrozgałęzieniowej maski zerowej
+  `let nonzero_mask = (diff | (0 - diff)) >> 63; let zero_mask = !nonzero_mask; diff = diff | (d & zero_mask);`
+  dzięki czemu pierwsza niezerowa różnica bajtów jest zatrzaskiwana bez
+  rozgałęziania wewnątrz pętli; na końcu klasyfikowana jest wyłącznie
+  ostateczna publiczna wartość zwracana (`-1`, `0` lub `1`).
 
-Atakujący mierzący czas odpowiedzi w wielu próbach poznaje znacznik
-bajt po bajcie, zaczynając od pierwszego bajtu i posuwając się dalej.
-32-bajtowy MAC (256 bitów bezpieczeństwa) pada po około 32 × 256 = 8192
-próbach wysłanych do zdalnego serwera — jest to wykonalne w praktyce.
-
-Ten atak nie jest czysto teoretyczny. [Odzyskanie klucza podpisującego
-Xbox 360](https://www.youtube.com/watch?v=9Jrht_UwA7o), [atak Lucky-13
-na TLS](https://en.wikipedia.org/wiki/Lucky_Thirteen_attack) oraz [ataki
-czasowe na OpenSSL ECDSA](https://eprint.iacr.org/2018/367) — wszystkie
-wykorzystują tę samą klasę czasowego kanału bocznego.
-
-### Rozwiązanie {#the-fix}
-
-`constant_time_eq(a, b)` wykonuje się w tym samym czasie niezależnie od
-tego, gdzie znajduje się pierwsza różnica. Implementacja:
-
-```verum
-public fn constant_time_eq(a: &[Byte], b: &[Byte]) -> Bool {
-    if a.len() != b.len() { return false; }
-    let mut diff: UInt32 = 0;
-    let mut i = 0;
-    while i < a.len() {
-        diff = diff | ((a[i] as UInt32) ^ (b[i] as UInt32));
-        i = i + 1;
-    }
-    diff == 0
-}
-```
-
-Kluczowe własności:
-
-1. **Brak wczesnego wyjścia.** Pętla wykonuje `a.len()` iteracji bez
-   względu na dane.
-2. **Akumulacja XOR do `diff`.** `diff` wynosi `0` wtedy i tylko wtedy,
-   gdy każdy bajt się zgadza. Odczyt `diff == 0` na końcu jest jedynym
-   miejscem, w którym wynik opuszcza domenę stałoczasową.
-3. **Sprawdzenie długości NIE jest tajne.** Atakujący już zna długość
-   swojej próby (sam ją wysłał), więc wczesny powrót przy niezgodności
-   długości nie ujawnia niczego, czego już by nie wiedział.
-
-### API {#api}
+### Powierzchnia API {#api-surface}
 
 ```verum
 mount core.subtle.constant_time.{
@@ -116,125 +71,90 @@ mount core.subtle.constant_time.{
     constant_time_compare,
 };
 
-/// Zwraca true wtedy i tylko wtedy, gdy oba wycinki mają równą długość ORAZ
-/// każdy bajt jest zgodny. Czas wykonania to O(n) niezależnie od zawartości wejścia.
 @verify(constant_time)
 public fn constant_time_eq(a: &[Byte], b: &[Byte]) -> Bool;
 
-/// Porównanie trójwartościowe (-1 / 0 / +1 jak strcmp) — stałoczasowe.
-/// Używane przez porównanie MPI w prymitywach kryptograficznych dużych liczb całkowitych.
 @verify(constant_time)
 public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 ```
 
-Atrybut `@verify(constant_time)` jest żądaniem skierowanym do backendu
-generacji kodu, aby **odrzucił** każdą optymalizację, która ponownie
-wprowadziłaby gałęzie lub odczyty pamięci zależne od danych. Kompilacje
-produkcyjne z tą adnotacją wymuszają to ograniczenie w czasie kompilacji.
+| Funkcja | Zwraca | Zachowanie przy nierównych długościach |
+|---|---|---|
+| `constant_time_eq(a: &[Byte], b: &[Byte])` | `Bool` | Natychmiast zwraca `false`; długość jest traktowana jako jawna |
+| `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int` (`-1`, `0`, `1`) | Natychmiast porównuje długości (`-1`, jeśli `a.len() < b.len()`, `1` w przeciwnym razie) |
 
-### Kiedy używać — za każdym razem, gdy porównujesz sekrety {#when-to-use-every-time-you-compare-secrets}
+:::warning{title="Bieżąca granica generowania kodu dla `@verify(constant_time)`"}
+Obie funkcje posiadają w kodzie źródłowym adnotację `@verify(constant_time)`
+dokumentującą intencję oraz wykorzystują napisane w czystym Verum algorytmy
+masek bitowych unikające rozgałęzień zależnych od sekretów na poziomie źródła.
+**Automatyczna weryfikacja kompilatora/generatora kodu dla stałoczasowego
+obniżania maszynowego nie jest jeszcze wymuszana**: przebiegi optymalizacyjne
+LLVM nie są obecnie bramkowane ani automatycznie audytowane przez
+`@verify(constant_time)` w celu udowodnienia, że żadna instrukcja docelowa
+nie wprowadza rozgałęzienia zależnego od sekretu. Tam, gdzie krytyczne są
+gwarancje czasowe na poziomie sprzętu, sprawdź wygenerowany asembler docelowy
+dla swojej platformy i poziomu optymalizacji.
+:::
 
-Zawsze używaj `constant_time_eq` (nigdy `==`), gdy:
+### Kiedy używać {#when-to-use}
 
-- Weryfikujesz wyjściowy znacznik HMAC / Poly1305 / HKDF.
-- Porównujesz znacznik AEAD z obliczoną wartością (własne `decrypt` w AEAD
-  robi to wewnętrznie; jeśli napisałeś własną złożoną kryptografię, musisz
-  zrobić to samo).
-- Weryfikujesz „składowe całkowite” podpisu ECDSA / Ed25519 / ML-DSA
-  względem oczekiwanego wzorca.
-- Weryfikujesz hasła (choć dla haseł bardziej odpowiednie niż HMAC jest
-  *haszowanie haseł*, np. Argon2).
-- Sprawdzasz odciski palców certyfikatów.
-- Porównujesz dowolny sekret kryptograficzny (klucz sesji, token bearer, …).
+Zawsze używaj `constant_time_eq` zamiast `==` przy porównywaniu:
 
-### Kiedy NIE używać {#when-not-to-use}
+- Znaczników uwierzytelniania HMAC, Poly1305 lub BLAKE3 z kluczem.
+- Skrótów haseł, tokenów nośnikowych (bearer), kluczy API oraz identyfikatorów sesji.
+- Odcisków certyfikatów i bajtowych składowych podpisu.
 
-- Dla **danych jawnych** — ścieżek plików, adresów URL, nazw nagłówków,
-  identyfikatorów protokołów. `==` jest w porządku i szybsze.
-- Dla nieprzezroczystych bloków binarnych **walidowanych prefiksem długości**,
-  gdzie sama długość jest sekretem — w takim przypadku najpierw dopełnij
-  dane wejściowe do wspólnego rozmiaru, a potem porównaj.
-
-### Szybki przykład — podpisywanie ciasteczka {#quick-example-signing-a-cookie}
+Wysokopoziomowe deszyfrowanie AEAD (`Aes128Gcm.decrypt`, `Aes256Gcm.decrypt`,
+`ChaCha20Poly1305.decrypt`) już wywołuje `constant_time_eq` wewnętrznie.
+Jeśli same długości są tajne, przed porównaniem dopełnij oba wejścia do
+wspólnej stałej długości.
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};
 mount core.subtle.constant_time.{constant_time_eq};
 
-fn verify_cookie(key: &[Byte], payload: &[Byte], tag: &[Byte; 32]) -> Bool {
+fn verify_tag(key: &[Byte], payload: &[Byte], tag: &[Byte; 32]) -> Bool {
     let expected = hmac_sha256(key, payload);
-    constant_time_eq(&expected, tag)    // ⚠ NIE `expected == *tag`
+    constant_time_eq(&expected, tag)
 }
 ```
 
-### Przykład — weryfikacja znacznika AEAD (zrobione za Ciebie) {#example-verifying-an-aead-tag-done-for-you}
-
-Wysokopoziomowe API AEAD (`Aes128Gcm.decrypt`, `ChaCha20Poly1305.decrypt`)
-już używają `constant_time_eq` wewnętrznie. Musisz ją wywoływać tylko
-wtedy, gdy pracujesz poniżej warstwy AEAD.
-
-### Algorytm — dlaczego `diff == 0` jest bezpieczne {#algorithm-why-diff-0-is-safe}
-
-Sprawdzenie `diff == 0` na końcu tworzy wartość `Bool` z 32-bitowej liczby
-całkowitej. Na większości architektur CPU instrukcje `CMP` + `SETE`
-kompilują to do pojedynczej sekwencji bez rozgałęzień. Na architekturach,
-na których kompilator mógłby wstawić skok warunkowy, atrybut
-`@verify(constant_time)` powoduje obniżenie w generacji kodu do operacji
-bitowych (`diff |= (diff >> 16); diff |= (diff >> 8); …`), aby zachować
-brak rozgałęzień.
-
 ---
 
-## Zerowanie — czyszczenie sekretów z pamięci {#zeroise-clearing-secrets-from-memory}
+## Zerowanie — usuwanie sekretów z pamięci {#zeroise-clearing-secrets-from-memory}
 
-### Problem {#the-problem-1}
+### Dlaczego zwykłe zerowanie zawodzi {#why-plain-zeroing-fails}
 
-Gdy wartość przechowująca sekret (klucz prywatny, klucz sesyjny, hasło)
-opuszcza zakres, bajty pozostają w pamięci, dopóki coś innego ich nie
-nadpisze. Stronicowana pamięć może trafić na dysk poprzez plik wymiany;
-zrzuty pamięci (core dumps) mogą ją uchwycić; atakujący po fakcie (analiza
-kryminalistyczna przejętego urządzenia) może je odzyskać.
+Zapisywanie zer do bufora tuż przed wyjściem z zakresu to martwy zapis:
+przebiegi optymalizujące (`DeadStoreElimination`, `MemCpyOpt`) mogą całkowicie
+pominąć nieulotne zapisy, pozostawiając klucze lub tekst jawny w pamięci
+procesu, przestrzeni wymiany lub zrzutach po awarii.
 
-Naiwne `buf = [0; 32]` nie pomaga — sprytny kompilator optymalizujący
-zauważa, że `buf` nie jest już później odczytywany i całkowicie usuwa
-czyszczenie w ramach „eliminacji martwych zapisów” (dead store elimination).
-Dotknęło to kod kryptograficzny w każdym języku — OpenSSL musiał wprowadzić
-`OPENSSL_cleanse`, libsodium ma `sodium_memzero`, a Rust ma skrzynkę `zeroize`.
+### Powierzchnia API — `core.subtle.zeroize` {#api-surface-core-subtle-zeroize}
 
-### Rozwiązanie {#the-fix-1}
-
-Funkcja `zeroise`, która:
-
-1. Zapisuje zera do pamięci.
-2. Ma widoczny dla kompilatora efekt uboczny zapobiegający eliminacji martwych zapisów (DSE).
-3. W idealnym przypadku korzysta z wywołania systemowego specyficznego dla platformy
-   (`explicit_bzero`, `memset_s`, `SecureZeroMemory`), gdy jest dostępne.
-
-### API — `core.subtle.zeroize` {#api-core-subtle-zeroize}
-
-`core.subtle.zeroize` kieruje wywołania przez prymityw kompilatora `secure_zero`,
-który obniża się do ulotnej instrukcji LLVM `memset` (`llvm.memset.p0.i64(..., i1 true)`).
-Ponieważ zapis jest ulotny (volatile), przebiegi optymalizacji — w tym eliminacja
-martwych zapisów oraz `MemCpyOpt` — zachowują go na poziomach od `-O0` do `-O3` oraz przy LTO.
+`core.subtle.zeroize` kieruje wywołania przez operację wbudowaną VBC `secure_zero`,
+która obniża się do ulotnego `memset` LLVM
+(`llvm.memset.p0.i64(..., i1 true)`). Ponieważ zapis jest ulotny, przebiegi
+optymalizacyjne od `-O0` do `-O3` oraz LTO zachowują nadpisanie.
 
 ```verum
 mount core.subtle.zeroize.{secure_zero, secure_zero_text, secure_zero_bytes};
 
-/// Zeruje wycinek bajtów przez ulotny memset. Puste wycinki nie robią nic.
+/// Zeruje wycinek bajtów poprzez ulotny memset. Puste wycinki nie robią nic.
 public fn secure_zero(slice: &mut [Byte]);
 
-/// Zastępuje każdy bajt w `text` znakiem NUL przy zachowaniu długości w bajtach.
-/// Pamięć będąca własnością wartości jest czyszczona ulotnymi zapisami; pamięć
-/// wspierana literałem lub współdzielona jest zastępowana nowym buforem wypełnionym zerami.
+/// Zastępuje każdy bajt w `text` znakiem NUL, zachowując długość w bajtach.
+/// Pamięć posiadana na własność jest wymazywana ulotnymi zapisami; pamięć
+/// oparta na literałach lub współdzielona jest zastępowana nowym buforem zer.
 public fn secure_zero_text(text: &mut Text);
 
-/// Zeruje `n` bajtów pod `ptr` przez ulotny memset.
-/// Bezpieczeństwo: `ptr` musi być niepusty (non-null) i wskazywać na zapisywalny,
+/// Zeruje `n` bajtów pod `ptr` poprzez ulotny memset.
+/// Bezpieczeństwo: `ptr` nie może być null i musi wskazywać na zapisywalny,
 /// wyłączny obszar o rozmiarze co najmniej `n` bajtów.
 public unsafe fn secure_zero_bytes(ptr: &mut Byte, n: USize);
 ```
 
-### Szybki przykład — czyszczenie tymczasowego bufora klucza {#quick-example-wiping-a-temporary-key-buffer}
+### Szybki przykład — wymazywanie ulotnego materiału klucza {#quick-example-wiping-ephemeral-key-material}
 
 ```verum
 mount core.subtle.zeroize.{secure_zero, secure_zero_text};
@@ -250,53 +170,32 @@ fn use_ephemeral_secret() {
 }
 ```
 
-Kluczowe niezmienniki i pułapki:
+### Niezmienniki i pułapki {#invariants-and-pitfalls}
 
-- **Nie zwalnia pamięci.** `secure_zero` nadpisuje bajty w miejscu i nie
-  dealokuje kontenera. Porzuć lub zwolnij wartość po wyczyszczeniu.
-- **Obejmuje wyłącznie podany bufor.** Kopie utworzone przed wywołaniem
-  `secure_zero` lub `secure_zero_text` zachowują swoje oryginalne bajty.
-- **Nadpisywanie w czasie stałym.** Każdy bajt wycinka jest zapisywany bez
-  gałęzi zależnych od danych.
-
-### Dobre praktyki — obrona w głąb {#best-practices-defence-in-depth}
-
-- **Krótko żyjące sekrety.** Trzymaj klucze w zakresie tak krótko, jak to
-  możliwe. Wczytuj z magazynu kluczy tuż przed użyciem, zeruj po użyciu.
-- **Zakaz wypisywania debugowego.** Nie implementuj formatowania `Debug` dla
-  typów sekretnych. Przyszły atrybut `@opaque_debug` wymusi to statycznie.
-- **Sprzętowe magazyny kluczy.** Dla kluczy długoterminowych idealnym miejscem
-  jest całkowity brak obecności w pamięci procesu — sprzętowy moduł bezpieczeństwa
-  (HSM), platformowy KMS lub obiekt zapieczętowany przez TPM deszyfrowany tylko
-  w momencie użycia.
-- **Unikaj pułapek Drop-on-panic.** Panika podczas porzucania może uniemożliwić
-  wykonanie zerowania. Preferuj wzorce [`ScopeGuard`](/pl/docs/stdlib/runtime),
-  które zerują pamięć przy wyjściu z zakresu niezależnie od okoliczności.
-
----
-
-## Powiązania z innymi modułami {#relationship-to-other-modules}
-
-- [`mac/hmac`](/pl/docs/stdlib/mac) — rodzina HMAC-SHA-2.
-  Zawsze weryfikuj znaczniki funkcją `constant_time_eq`.
-- [`aead`](/pl/docs/stdlib/security/aead) — deszyfrowanie AEAD już używa
-  `constant_time_eq` wewnętrznie.
-- [`random`](/pl/docs/stdlib/random) — kryptograficznie bezpieczne oraz
-  deterministyczne generatory liczb losowych (`core.random.secure` /
-  `core.random.deterministic`).
-
----
+- **Nie zwalnia pamięci.** `secure_zero` nadpisuje bajty w miejscu bez
+  zwalniania kontenera. Porzuć lub zwolnij obiekt po wymazaniu.
+- **Obejmuje wyłącznie dostarczony bufor.** Wszelkie sklonowane wcześniej
+  kopie zachowują swoje oryginalne bajty; unikaj przypadkowego klonowania
+  tajnych buforów.
+- **Wymagany dostęp wyłączny.** Zerowanie wycinków wymusza wyłączny mutowalny
+  dostęp; `secure_zero_bytes` wymaga od wywołującego zachowania ważności i
+  wyłączności dla `n` bajtów.
+- **Krótko żyjące sekrety i czyszczenie na ścieżkach błędów.** Wczytuj
+  materiał klucza tylko na minimalny potrzebny zakres i wymazuj go zarówno
+  na ścieżkach błędów, jak i przy normalnych powrotach. Unikaj wypisywania
+  tajnych buforów w dziennikach i komunikatach diagnostycznych.
 
 ## Układ plików {#file-layout}
 
 | Plik | Rola |
 |---|---|
-| `core/subtle/mod.vr` | Moduł parasolowy re-eksportujący `constant_time` i `zeroize` |
-| `core/subtle/constant_time.vr` | Bezpieczna czasowo równość (`constant_time_eq`) i porównanie trójwartościowe (`constant_time_compare`) |
-| `core/subtle/zeroize.vr` | Ulotne czyszczenie pamięci (`secure_zero`, `secure_zero_text`, `secure_zero_bytes`) |
+| `core/subtle/mod.vr` | Moduł parasolowy eksportujący `constant_time` oraz `zeroize` |
+| `core/subtle/constant_time.vr` | `constant_time_eq` i `constant_time_compare` |
+| `core/subtle/zeroize.vr` | `secure_zero`, `secure_zero_text` oraz `secure_zero_bytes` |
 
-## Odnośniki {#references}
+## Zobacz też {#see-also}
 
-- [Praca Bernsteina o atakach czasowych](http://cr.yp.to/antiforgery/cachetiming-20050414.pdf) — kanoniczny atak cache-timing na AES
-- [Zasady projektowe `libsodium`](https://libsodium.gitbook.io/doc/)
-- [Skrzynka `subtle` w języku Rust](https://docs.rs/subtle/) — podobne prymitywy stałoczasowe dla ekosystemu Rust
+- [`core.mac`](/pl/docs/stdlib/mac) — generowanie znaczników HMAC i Poly1305 (łącz weryfikację z `constant_time_eq`)
+- [`core.security.aead`](/pl/docs/stdlib/security/aead) — uwierzytelnione szyfrowanie wykorzystujące wewnętrznie `constant_time_eq`
+- [`core.security.spiffe`](/pl/docs/stdlib/security/spiffe) — poświadczenia tożsamości obciążenia wymazywane przez `secure_zero`
+- [`core.random`](/pl/docs/stdlib/random) — CSPRNG `core.random.secure` oraz `core.random.deterministic`

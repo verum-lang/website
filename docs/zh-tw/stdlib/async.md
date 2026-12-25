@@ -6,7 +6,7 @@ status: partial
 status_detail: "一致性涵蓋率依 API 與後端而異。部分非同步程式可編譯並在原生環境執行，但這並不代表每個執行器、期限、取消或資源清理路徑皆已達到同等支援。本頁所列的 LocalExecutor 呼叫順序一旦有任務需要驅動便會觸發 panic，且 block_on 亦會失敗；使用 spawn 並對控制代碼執行 await 則可正常運作——詳見 LocalExecutor 一節。"
 locale: "zh-tw"
 canonicalId: "stdlib/async"
-canonicalSha256: "f9cb314fd35ca4bc"
+canonicalSha256: "a19185e606f0a7ee"
 slug: "/zh-tw/docs/stdlib/async"
 ---
 
@@ -14,7 +14,7 @@ slug: "/zh-tw/docs/stdlib/async"
 
 **後端檢查：** 直譯器的 HTTP 檢查涵蓋二進位回應、標頭期限、讀取前取消，以及針對緩慢到達標頭的整體期限。這套完整的 HTTP 路徑目前缺乏原生 AOT 驗證。原生檢查涵蓋及早處理函式成功、具型別錯誤以及已捕捉的 panic；但它們並不保證一般取消或資源清理的正確性。請參閱[及早非同步求值](/zh-tw/docs/language/async-concurrency#async-functions)與[守衛生命週期](/zh-tw/docs/language/async-concurrency#mutex-rwlock)。
 
-完整的非同步工具組：`Future` 協定、執行器、通道、非同步串流、計時器、結構化並行（`nursery`）、競速（`select`）、斷路器、重試策略與平行輔助函式。
+位於 **Ring 3（`runtime`）**的完整非同步工具組：`Future` 協定、執行器、通道、非同步串流、計時器與間隔（interval）、結構化並行（`nursery`）、競速（`select`）、非同步 I/O 協定、panic 邊界、診斷資訊、斷路器、重試策略與平行輔助函式。
 
 ## 模組狀態 {#module-status}
 
@@ -32,12 +32,12 @@ slug: "/zh-tw/docs/stdlib/async"
 | 模組 | 狀態 | 一致性測試套件 |
 |---|---|---|
 | `poll.vr`          | **partial** | [core-tests/async/poll](https://github.com/verum-lang/verum/tree/main/core-tests/async/poll) — 單元、性質、整合與作為防護欄的迴歸測試套件涵蓋此雙態代數。 |
-| `waker.vr` | **partial** | [core-tests/async/waker](https://github.com/verum-lang/verum/tree/main/core-tests/async/waker) — `Waker.will_wake` 會比較資料位址與兩個喚醒回呼。複製出的副本與其來源比較結果為相等。兩個獨立建構的 `noop_waker()` 值在直譯器中可能比較為不相等。[Waker 身分識別測試](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/address_backed_waker.vr) |
+| `waker.vr` | **partial** | [core-tests/async/waker](https://github.com/verum-lang/verum/tree/main/core-tests/async/waker) — `Waker.will_wake` 會比較資料位址與兩個喚醒回呼。複製出的副本與其來源比較結果為相等。兩個獨立建構的 `noop_waker()` 值在直譯器中可能比較為不相等。 |
 | `future.vr`        | **partial**  | [core-tests/async/future](https://github.com/verum-lang/verum/tree/main/core-tests/async/future) — 建構、`SelectResult` 變體與 `Maybe` 互通。自我驅動的 Future 可回傳擁有權值或為呼叫端持有的參考。泛型 join 與 select 則有額外的所有權限制。 |
 | `backoff.vr`       | **partial**  | [core-tests/async/backoff](https://github.com/verum-lang/verum/tree/main/core-tests/async/backoff) — `BackoffStrategy` 變體、比對涵蓋率，以及由 `random_u64` 支撐的 `Backoff` 抖動延遲產生器（`exponential_no_jitter`、`exponential_full_jitter`、`exponential_decorrelated`、`fibonacci_full_jitter`）在 `--interp` 下通過測試。 |
 | `task.vr`          | **partial**  | [core-tests/async/task](https://github.com/verum-lang/verum/tree/main/core-tests/async/task) — 任務身分識別與 join-error 代數已有重點測試涵蓋；完整的排程器執行仍受限於執行期整合。 |
 | `diagnostics.vr`   | **partial**  | [core-tests/async/diagnostics](https://github.com/verum-lang/verum/tree/main/core-tests/async/diagnostics) — `TaskLifecycleState` 生命週期變體、分割、終止狀態分類與 `List` 直方圖。純資料型別模組——無執行期相依性。 |
-| `cancellation.vr` | **partial** | [core-tests/async/cancellation](https://github.com/verum-lang/verum/tree/main/core-tests/async/cancellation) — 處於待定狀態的觀察者可替換其 Waker 或在被丟棄時取消註冊。取消動作會在呼叫回呼前喚醒已註冊的觀察者並發布取消原因。[取消觀察者測試](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/observer_lifecycle.vr) |
+| `cancellation.vr` | **partial** | [core-tests/async/cancellation](https://github.com/verum-lang/verum/tree/main/core-tests/async/cancellation) — 處於待定狀態的觀察者可替換其 Waker 或在被丟棄時取消註冊。取消動作會在呼叫回呼前喚醒已註冊的觀察者並發布取消原因。 |
 | `channel.vr`       | **partial**  | [core-tests/async/channel](https://github.com/verum-lang/verum/tree/main/core-tests/async/channel) — `TrySendError` 與 `TryRecvError` 變體代數、酬載復原與重試訊號分類。 |
 | `broadcast.vr`     | **partial**  | [core-tests/async/broadcast](https://github.com/verum-lang/verum/tree/main/core-tests/async/broadcast) — `BroadcastRecvError`、`TryRecvResult<T>`、`LagPolicy` 與 `Maybe` 互通。 |
 | `select.vr`        | **partial**  | [core-tests/async/select](https://github.com/verum-lang/verum/tree/main/core-tests/async/select) — `Either<A,B>`、`SelectError` 與競速結果記錄。 |
@@ -47,10 +47,12 @@ slug: "/zh-tw/docs/stdlib/async"
 | `executor.vr`      | **partial**（組態介面） | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — 組態介面在 `--interp` 下通過：`RuntimeBuilder` 建構、其設定器與完整建構鏈、`AsyncRuntimeConfig` 預設組（`default` / `cpu_bound` / `io_bound`）及其設定器介面、建構器的批次容器，以及預設組所遵守的代數定律。即時 `block_on(future)` 來回測試則缺乏原生執行期同等支援。 |
 | `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — 單元、性質、整合與迴歸測試套件在 `--interp` 下通過，涵蓋 `size_hint` 在 empty / once / repeat 邊界的定律、輪詢迴圈耗盡後的黏著性、透過 `stream_from_fn` 由產生器驅動的終止、透過手動輪詢驅動器排空 `List`，以及複製泛型元素。對鏈式配接器（彼此套用的 `map` / `filter` / `take`）的涵蓋率仍受限於受約束的 `implement` 分派而維持為部分涵蓋。 |
 | `generator.vr`     | unverified   | — 與執行期綁定；需要執行器測試平台涵蓋 |
-| `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — `Sleep`、`SleepUntil` 與 `Delay` 的建構介面、`TimerInterval` 的立即與首次滴答（tick）分割、防彈跳（debounce）與節流（throttle）狀態機來回測試、拒絕非單調遞增的時間點、跨代表性間隔的重設後取得，以及 `TimeoutError` 相等性。迴歸測試亦固定了「已知限制」中所述的 `Duration.from_millis` 誤導路由問題。 |
+| `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — `Sleep`、`SleepUntil` 與 `Delay` 的建構介面、`TimerInterval` 的立即與首次滴答（tick）分割、防彈跳（debounce）與節流（throttle）狀態機來回測試、拒絕非單調遞增的時間點、跨代表性間隔的重設後取得，以及 `TimeoutError` 相等性。 |
+| `interval.vr`      | **stable**   | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — 阻塞式 `Interval.tick()` 的飄移補償與負週期夾限（clamp）；即時 `AsyncInterval` 串流輪詢需要作用中的執行器。 |
+| `io_protocols.vr`  | **partial**  | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — `AsyncRead`、`AsyncWrite`、`AsyncBufRead`，以及擁有權 `WriteFuture<W>` 在待定、部分進展、`WriteZero` 與 I/O 錯誤下的輪詢。 |
 | `parallel.vr` | **partial**（直譯器） | 集合輔助函式會依序處理元素。直譯器支援具有所有權的捕捉，並拒絕在訪客函式中捕捉可變的堆疊變數。[集合測試](https://github.com/verum-lang/verum/tree/main/core-tests/async/parallel) |
-| `panic_fence.vr` | **partial**（直譯器） | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — 使用 `panic_safe(future)` 包裝明確的 Future。待定狀態的輪詢可重試。就緒的輪詢會回傳 `Result.Ok(value)`，而內部輪詢期間發生的 panic 會回傳帶有訊息與選用位置的 `Result.Err(info)`。兩種結果都會結束該圍欄（fence）。再次輪詢將會觸發 panic。圍欄會保留其內部 Future 直到圍欄被丟棄，因此就緒的值可以借用該 Future。[Panic 圍欄生命週期測試](https://github.com/verum-lang/verum/blob/main/vcs/specs/core/async/panic_fence_lifecycle.vr) |
-| `semaphore.vr` | **許可生命週期**（直譯器） | 已針對標準程式庫測試佇列式取得、取消、許可歸還與關閉行為。[號誌生命週期測試](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/semaphore_waiters.rs) |
+| `panic_fence.vr` | **partial**（直譯器） | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — 使用 `panic_safe(future)` 包裝明確的 Future。待定狀態的輪詢可重試。就緒的輪詢會回傳 `Result.Ok(value)`，而內部輪詢期間發生的 panic 會回傳帶有訊息與選用位置的 `Result.Err(info)`。兩種結果都會結束該圍欄（fence）。再次輪詢將會觸發 panic。圍欄會保留其內部 Future 直到圍欄被丟棄，因此就緒的值可以借用該 Future。 |
+| `semaphore.vr` | **partial** | [core-tests/async/semaphore](https://github.com/verum-lang/verum/tree/main/core-tests/async/semaphore) — 佇列式取得、取消、許可歸還與關閉行為。 |
 | `async_iterator.vr`| **complete**（協定介面） | [core-tests/async/async_iterator](https://github.com/verum-lang/verum/tree/main/core-tests/async/async_iterator) — 單元、性質、整合與迴歸測試套件在直譯器下通過。涵蓋掛載 `AsyncIterator` 與 `IntoAsyncIterator`、具協定約束的泛型（`A: AsyncIterator`、`B: IntoAsyncIterator + Clone`）、`IntoAsyncIterator` 自我轉換的全面實作（blanket impl）、函式邊界上的關聯型別投射 `B.IntoAsyncIter`，以及 `List<A: AsyncIterator>` 來回簽章。目前不提供 `Stream`→`AsyncIterator` 的全面實作；每個 `Stream` 形狀的型別皆在其所屬模組中各自提供直接的 `AsyncIterator` 實作。 |
 | `intrinsics.vr`    | **partial**  | [輪詢測試](https://github.com/verum-lang/verum/tree/main/core-tests/async/intrinsics) 涵蓋就緒酬載、待定中的 Future 與呼叫端提供的喚醒通知。`spawn` 與 `sleep` 操作需要已組態的執行器。 |
 
@@ -243,7 +245,8 @@ select_either(fut1, fut2)      -> Either<A, B>
 race(fut1, fut2)               -> T                       // 勝出者；落敗者被取消
 select_all(futures).await      -> Result<SelectAllResult<T, F>, SelectError>
 try_first(futures).await       -> Result<T, TryFirstError<E>>
-timeout(fut, duration)         -> Result<T, TimeoutError>
+timeout(duration, future)      -> Timeout<F>             // Output = Result<F.Output, TimeoutError>
+timeout_ms(ms, future)         -> Timeout<F>
 ```
 
 `core.async.select.select_all` 會依輸入順序輪詢各 Future，直到其中一個就緒為止。其 `value` 與從零開始的 `index` 用來識別勝出者。`remaining` 清單會依原始順序將其餘的 Future 轉移給呼叫端。空輸入會回傳 `SelectError.EmptyInput`。
@@ -447,7 +450,7 @@ stream_repeat_n(item, n) -> StreamRepeatN<T>
 from_fn(|| produce_next()) -> StreamFromFn
 poll_fn(|cx| ...) -> StreamFromFn
 stream_unfold(initial, step) -> StreamUnfold
-interval(duration) -> Interval
+interval(period_ms: Int) -> StreamInterval   // 輕量級串流佔位型別；若需計時間隔請使用 core.async.interval.interval(Duration)
 ```
 
 `once_future(fut)` 會在 `Pending` 之後持續輪詢同一個 Future。完成時它會產生一個元素。後續的輪詢則回傳串流結束。所提供的 Future 會保持存活直到串流被丟棄為止。
@@ -478,7 +481,7 @@ s.take(n)                  s.skip(n)
 s.take_while(|x| pred)     s.skip_while(|x| pred)
 s.chain(other)             s.zip(other)              s.enumerate()
 s.peekable()               s.flatten()               s.fuse()
-s.throttle(rate)           s.debounce(duration)      s.chunks(n)
+s.throttle(count, per: Duration)   s.debounce(duration)   s.chunks(n)
 ```
 
 `flatten()` 會為每個外層元素呼叫一次 `into_stream()`。它會在 `Pending` 之間保留內層游標，並將其輪詢至完成後才推進外層串流。丟棄配接器也會一併丟棄其活躍的內層游標。`flat_map(f)` 會對每個外層元素套用 `f`、將其結果轉換為串流，並在 `Pending` 之間保留該游標。
@@ -492,17 +495,18 @@ s.throttle(rate)           s.debounce(duration)      s.chunks(n)
 ### 消費者（終端操作） {#consumers-terminal}
 
 ```verum
-s.next() -> Poll<Maybe<Item>>
-s.try_next() -> Poll<Maybe<Result<T, E>>>
+s.next(&mut self) -> StreamNext<Self>           // Future<Output = Maybe<Self.Item>>
 s.for_each(|x| side_effect(x))
-s.fold(init, |acc, x| ...) -> B
-s.reduce(|a, b| ...) -> Maybe<Item>
-s.collect<C>() -> C
-s.find(|x| pred) -> Maybe<Item>
+s.fold(init, |acc, x| ...) -> StreamFold<Self, B, F>
+s.reduce(|a, b| ...) -> StreamReduce<Self, F>
+s.collect<C>() -> StreamCollect<Self, C>
+s.find(|x| pred) -> StreamFind<Self, P>
 s.any(|x| pred) / s.all(|x| pred)
 s.count() / s.last() / s.nth(n)
-s.position(|x| pred) -> Maybe<Int>
+s.position(|x| pred) -> StreamPosition<Self, P>
 ```
+
+`StreamExt.next(&mut self)` 會回傳一個 `Output` 為 `Maybe<Self.Item>` 的 `StreamNext<Self>` Future（`StreamExt` 上沒有 `try_next` 方法；若要處理可失敗的串流，請對 `Maybe.Some` 內部回傳的 `Result<T, E>` 進行比對）。
 
 `for_each_concurrent(limit, f)` 會回傳一個 Future，該 Future 為每個元素呼叫 `f` 並輪詢產生的 Future。每個產生的 Future 都必須回傳 `()`。使用帶有正整數 `n` 的 `Maybe.Some(n)` 可限制未完成 Future 的數量；`Maybe.None` 則不設上限。
 
@@ -511,15 +515,19 @@ s.position(|x| pred) -> Maybe<Int>
 ### 範例 {#example}
 
 ```verum
+mount core.async.interval.interval;
+mount core.async.stream.StreamExt;
+
 async fn monitor(sensor: &Sensor) using [Logger] {
     let mut s = interval(1.secs())
         .map(|_| sensor.read())
         .filter(|r| r.is_ok())
         .map(|r| r.unwrap())
-        .throttle_filter(|v| v.delta() > 0.01);
+        .filter(|v| v.delta() > 0.01)
+        .throttle(1, 5.secs());
 
     while let Maybe.Some(reading) = s.next().await {
-        Logger.info(&f"reading: {reading}");
+        Logger.info(f"reading: {reading}");
     }
 }
 ```
@@ -721,7 +729,18 @@ token: CancellationToken
   .never() -> CancellationToken                       // 哨兵值；永不觸發
 ```
 
-`CancellationTokenSource.token()` 會回傳一個具有所有權的觀察者。你可以將它與其來源一同回傳，或在來源離開作用域後繼續保留它。由 `GracefulShutdown.token()` 回傳的權杖同樣共享該旗標而不借用控制器。
+`CancellationTokenSource.token()` 會回傳一個具有所有權的觀察者。你可以將它與其來源一同回傳，或在來源離開作用域後繼續保留它。由 `core.net.shutdown.GracefulShutdown.token()`（位於 [`core.net`](/zh-tw/docs/stdlib/net)，而非 `core.async.cancellation`）回傳的權杖同樣共享該旗標而不借用控制器。
+
+### 共用狀態 — `CancellationFlag` {#shared-state-cancellationflag}
+
+`CancellationFlag` 是透過 `Shared<CancellationFlag>` 在同一取消群組中的每個 `CancellationToken`、`CancellationTokenSource` 與 `CancelScope` 之間共用的公開原子狀態記錄：
+
+| 方法 | 簽章 | 行為 |
+|---|---|---|
+| `CancellationFlag.new` | `fn new() -> CancellationFlag` | 建立一個帶有空等待者、空回呼與空弱引用子登錄表的活躍（未取消）旗標。 |
+| `is_cancelled` | `fn is_cancelled(&self) -> Bool` | 對取消狀態字元執行無鎖的 `Acquire` 檢查。 |
+| `reason` | `fn reason(&self) -> Maybe<CancelReason>` | 回傳勝出之取消原因的複本；活躍時則回傳 `Maybe.None`。 |
+| `cancel_with` | `fn cancel_with(&self, r: CancelReason) -> Bool` | 從活躍狀態單次轉換為已取消，在鎖外排空等待者、同步回呼與弱引用子旗標，並僅對勝出的呼叫端回傳 `true`。 |
 
 `CancellationToken` 實作了 `Clone`。原始權杖與其複本共享同一個取消旗標，即使當權杖被複製在 `Maybe<CancellationToken>` 之中時也是如此。對其中任何一個控制代碼呼叫 `cancel()`，都會使它們全部的 `is_cancelled()` 變為 true。另外建立的 `CancellationToken.new()` 則擁有其獨立的旗標。
 
@@ -743,8 +762,8 @@ type CancelReason is
 
 ```verum
 select {
-    r   = work().await           => Ok(r),
-    res = token.cancelled().await => Err(res),
+    r   = work().await            => Result.Ok(r),
+    res = token.cancelled().await => Result.Err(res),
 }
 ```
 
@@ -805,26 +824,106 @@ async fn next_shutdown_signal() -> Result<Signal, SignalStreamError> {
 
 ## 計時器 {#timers}
 
+單調遞增的非同步計時器位於 `core.async.timer`，週期性間隔型別則位於 `core.async.interval`（以及 `core.async.timer` 中的 `TimerInterval`）。
+
+### Sleep、延遲與逾時（`core.async.timer`） {#sleep-delay-and-timeout-core-async-timer}
+
+請注意，**`delay` 與 `timeout` 的第一個參數是 `duration`，第二個參數才是 `future`**：
+
 ```verum
-sleep(duration) -> Sleep                   // await 以暫停
-sleep_ms(ms)                               sleep_secs(secs)
-sleep_until(deadline: Instant) -> SleepUntil
+sleep(duration: Duration) -> Sleep                     // Future<Output = ()>
+sleep_ms(ms: Int) -> Sleep
+sleep_secs(secs: Int) -> Sleep
+sleep_until(deadline: Instant) -> SleepUntil           // Future<Output = ()>
+poll_deadline(deadline: Instant, waker: &Waker) -> Poll<()>
 
-delay(future) -> Delay<F>                  // 將 Future 延遲一段時間
-timeout(future, duration) -> Timeout<F>    // -> Result<T, TimeoutError>
-debounce(future) -> Debounce<F>            // 抑制快速重複的呼叫
-throttle(future) -> Throttle<F>            // 速率限制
-
-interval(duration) -> Interval              // 依排程觸發的串流
+delay<F: Future>(duration: Duration, future: F) -> Delay<F>             // Output = F.Output
+timeout<F: Future>(duration: Duration, future: F) -> Timeout<F>         // Output = Result<F.Output, TimeoutError>
+timeout_ms<F: Future>(ms: Int, future: F) -> Timeout<F>
 ```
 
 ```verum
-let mut ticker = Interval.new(500.millis());
-loop {
-    ticker.tick().await;
-    update_ui();
+mount core.async.timer.{timeout, TimeoutError};
+mount core.time.Duration;
+
+async fn fetch_bounded() -> Result<Text, TimeoutError> {
+    timeout(Duration.from_secs(5), fetch_data()).await
 }
 ```
+
+### `Debounce` 與 `Throttle` 狀態結構（`core.async.timer`） {#debounce-and-throttle-state-structs-core-async-timer}
+
+`Debounce` 與 `Throttle` 是具備狀態的速率控制結構（而非包裝單一 Future 的自由函式）：
+
+| 型別 | 建構子與方法 | 語意 |
+|---|---|---|
+| `Debounce` | `Debounce.new(delay: Duration)`、`trigger(&mut self)`、`is_settled(&self) -> Bool`、`async fn settled(&self)`、`reset(&mut self)` | 每次 `trigger()` 都會將期限向後推延 `delay`；當經過 `delay` 時間且沒有更新的觸發時，`settled().await` 便會完成。 |
+| `Throttle` | `Throttle.new(interval: Duration)`、`try_acquire(&mut self) -> Bool`、`async fn acquire(&mut self)`、`reset(&mut self)` | 每個 `interval` 最多允許一次操作；第一次呼叫會立即成功，後續呼叫則會等待至 `last_allowed + interval`。 |
+
+```verum
+mount core.async.timer.{Debounce, Throttle};
+
+async fn debounced_search() {
+    let mut debouncer = Debounce.new(250.millis());
+    debouncer.trigger();
+    debouncer.settled().await;
+}
+
+async fn rate_limited_poll() {
+    let mut limiter = Throttle.new(100.millis());
+    limiter.acquire().await;   // 第一次呼叫時立即執行
+    limiter.acquire().await;   // 等待至前一次呼叫的 100 ms 之後
+}
+```
+
+### 間隔型別比較 {#interval-types-comparison}
+
+`core.async` 跨模組提供了四種間隔型別以對應不同的執行模型——請根據你需要的是阻塞式迴圈、非同步 `.tick().await` 或可組合的 `Stream` 來挑選：
+
+| 型別／工廠函式 | 模組 | API 形狀 | 行為 |
+|---|---|---|---|
+| `Interval` | `core.async.interval` | 阻塞式 `tick(&mut self) -> Int` | 透過 `Time.sleep` 讓**呼叫端執行緒**睡眠；回傳已流逝的週期數（正常為 `1`，若有漏掉的滴答則 `> 1`）並進行無飄移追趕。 |
+| `AsyncInterval`（`interval(period: Duration)`、`interval_ms(ms: Int)`） | `core.async.interval` | `Stream<Item = ()>` | 每隔 `period` 產出 `()` 的非阻塞串流（負週期會夾限為 `0`）；可與 `StreamExt` 組合子搭配使用。 |
+| `TimerInterval` | `core.async.timer` | 非同步 `tick(&mut self).await -> Instant` | 使用 `sleep_until` 回傳每次滴答之預定單調 `Instant` 的非同步方法。建構子：`TimerInterval.new(period)` 與 `TimerInterval.immediate(period)`。 |
+| `StreamInterval`（`interval(period_ms: Int)`） | `core.async.stream` | `Stream<Item = ()>` | 輕量級整數毫秒串流佔位型別，其 `poll_next` 目前會立即回傳 `Poll.Ready(Maybe.Some(()))`；若需實際定時節奏，請改用 `core.async.interval.interval(Duration)` 或 `TimerInterval`。 |
+
+### 週期性間隔（`core.async.interval`） {#periodic-intervals-core-async-interval}
+
+```verum
+mount core.async.interval.{Interval, AsyncInterval, interval, interval_ms};
+mount core.async.timer.TimerInterval;
+
+// 1. 阻塞式執行緒計時器（回傳已流逝的滴答次數）
+fn blocking_heartbeat() {
+    let mut ticker = Interval.new(500.millis());
+    let elapsed_ticks = ticker.tick();
+    if elapsed_ticks > 1 {
+        print(f"missed {elapsed_ticks - 1} tick(s)");
+    }
+}
+
+// 2. 非同步方法計時器（回傳預定的 Instant）
+async fn async_heartbeat() {
+    let mut ticker = TimerInterval.new(500.millis());
+    loop {
+        let _tick_at = ticker.tick().await;
+        update_ui();
+    }
+}
+
+// 3. 串流式計時器（可與 StreamExt 組合）
+async fn five_ticks() {
+    interval(100.millis())
+        .take(5)
+        .for_each(|_| { print("tick"); })
+        .await;
+}
+```
+
+| 型別 | 建構子與方法 |
+|---|---|
+| `Interval` | `Interval.new(period: Duration)`、`Interval.immediate(period: Duration)`、`tick(&mut self) -> Int`、`period(&self) -> Duration`、`reset(&mut self)` |
+| `AsyncInterval` | `AsyncInterval.new(period: Duration)`、`interval(period: Duration) -> AsyncInterval`、`interval_ms(ms: Int) -> AsyncInterval`、`reset(&mut self)`、`Stream<Item = ()>` |
 
 ---
 
@@ -993,16 +1092,24 @@ async_sleep_ms(ms) / async_sleep_ns(ns)     // 自 core.intrinsics.runtime.async
 ## `Waker` 與 `Context` {#waker-and-context}
 
 ```verum
-type Waker is { ... };
-type Context<'a> is { waker: &'a Waker };
-type RawWaker     is { ... };
-type RawWakerVTable is { ... };
+public type affine Waker is { raw: RawWaker };
+public type Context is { waker: &Waker };
+public type RawWaker is { data: &unsafe Byte, vtable: RawWakerVTable };
+public type RawWakerVTable is {
+    clone: fn(&unsafe Byte) -> RawWaker,
+    wake: fn(&unsafe Byte),
+    wake_by_ref: fn(&unsafe Byte),
+    drop: fn(&unsafe Byte),
+};
 
 noop_waker() -> Waker
-Context.from_waker(&waker) -> Context<'a>
+noop_context() -> Context
+Context.from_waker(waker: &Waker) -> Context
+cx.waker() -> &Waker
 
 waker.wake()         // 消耗並將任務排入佇列
 waker.wake_by_ref()  // 不消耗即排入佇列
+waker.will_wake(&other) -> Bool
 waker.clone()
 ```
 
@@ -1051,6 +1158,8 @@ async fn main() {
 
 ```verum
 mount core.async.backoff.{Backoff, BackoffStrategy};
+mount core.async.timer.sleep;
+mount core.time.Duration;
 
 let mut bo = Backoff.exponential_full_jitter(
     Duration.from_millis(100),
@@ -1059,10 +1168,10 @@ let mut bo = Backoff.exponential_full_jitter(
 
 loop {
     match try_operation() {
-        Ok(r)    => return r,
-        Err(_)   => match bo.next_delay() {
-            Some(d) => async_sleep(d).await,
-            None    => return Err(MaxAttemptsReached),
+        Result.Ok(r)  => return Result.Ok(r),
+        Result.Err(_) => match bo.next_delay() {
+            Maybe.Some(d) => sleep(d).await,
+            Maybe.None    => return Result.Err(MaxAttemptsReached),
         },
     }
 }
@@ -1078,6 +1187,95 @@ loop {
 | `FibonacciFullJitter` | 經抖動的 `base × F(n+1)` | 較平緩的爬升曲線 |
 
 以微秒為單位且具備溢位防護的整數運算。一旦 `base × 2^attempt` 即將使 `UInt64` 溢位，原始值便會飽和於 `cap_us`——過大的 `max_attempts` 值會在已組態的上限處趨於平緩，而不會發生迴繞（wrap）。
+
+---
+
+---
+
+## 非同步 I/O 協定（`core.async.io_protocols`） {#async-i-o-protocols-core-async-ioprotocols}
+
+以輪詢為基礎的非同步 I/O 協定與具有所有權的單次 Future 配接器（從 `core.io.protocols` 重新匯出 `IoResult`、`IoErrorKind` 與 `StreamError`）：
+
+```verum
+public type AsyncRead is protocol {
+    fn poll_read(&mut self, cx: &mut Context, buf: &mut List<Byte>) -> Poll<IoResult<Int>>;
+};
+
+public type AsyncWrite is protocol {
+    fn poll_write(&mut self, cx: &mut Context, buf: List<Byte>) -> Poll<IoResult<Int>>;
+    fn poll_flush(&mut self, cx: &mut Context) -> Poll<IoResult<()>>;
+    fn poll_shutdown(&mut self, cx: &mut Context) -> Poll<IoResult<()>>;
+};
+
+public type AsyncBufRead is protocol {
+    fn poll_fill_buf(&mut self, cx: &mut Context) -> Poll<IoResult<List<Byte>>>;
+    fn consume(&mut self, amt: Int);
+};
+```
+
+| 配接器／工廠函式 | 簽章 | 行為 |
+|---|---|---|
+| `ReadFuture<R>` / `read_async` | `fn read_async<R: AsyncRead>(reader: R, buf: List<Byte>) -> ReadFuture<R>` | `Future<Output = IoResult<Int>>`；輪詢 `reader.poll_read(cx, &mut self.buf)`。 |
+| `WriteFuture<W>` / `write_async` | `fn write_async<W: AsyncWrite>(writer: W, buf: List<Byte>) -> WriteFuture<W>` | `Future<Output = IoResult<Int>>`；跨部分寫入持續迴圈直到寫完所有位元組，若對非空輸入回傳零寫入則回報 `WriteZero`，若位元組計數超出範圍則回報 `InvalidData`。 |
+| `FlushFuture<W>` / `flush_async` | `fn flush_async<W: AsyncWrite>(writer: W) -> FlushFuture<W>` | `Future<Output = IoResult<()>>`；輪詢 `writer.poll_flush(cx)`。 |
+
+同步的 `Read`／`Write`／`Seek`／`BufRead` 協定與具體的檔案／串流包裝型別請參閱 [`core.io`](/zh-tw/docs/stdlib/io)。
+
+---
+
+## 非同步 panic 邊界（`core.async.panic_fence`） {#async-panic-boundary-core-async-panicfence}
+
+`PanicFence<F>` 會包裝一個明確的 `Future`，使 `F.poll` 期間拋出的 panic 被捕捉並轉換為 `Result.Err(IntrinsicPanicInfo)`，而非靜默地展開（unwind）執行器任務：
+
+```verum
+mount core.async.panic_fence.{PanicFence, panic_safe};
+mount core.intrinsics.control.IntrinsicPanicInfo;
+
+public type PanicFence<F: Future> is {
+    inner: F,
+    complete: Bool,
+};
+
+public fn panic_safe<F: Future>(future: F) -> PanicFence<F>;
+// implement<F: Future> Future for PanicFence<F> {
+//     type Output = Result<F.Output, IntrinsicPanicInfo>;
+// }
+```
+
+- **待定時可重試：** `Poll.Pending` 會重設完成旗標，使後續的輪詢能正常驅動內部 Future。
+- **單次完成：** `Poll.Ready(Result.Ok(value))` 與已捕捉到的 panic（`Poll.Ready(Result.Err(info))`）都會結束該圍欄；再次輪詢將會以 `"PanicFence polled after completion"` 觸發 panic。
+- **原地所有權：** 圍欄會保留 `inner` 直到圍欄本身被丟棄，讓就緒的結果得以借用 `inner` 或呼叫端上下文。
+- **明確的 `Future` 邊界：** 請傳入明確的 `Future` 值；一般的及早 `async fn` 呼叫會在叫用當下立即執行，因此需要呼叫端邊界。請將 `panic_safe` 保留給每個請求或每個連線的處理常式邊界，而非全面包裹執行器基礎設施。
+
+---
+
+## 執行期診斷（`core.async.diagnostics`） {#runtime-diagnostics-core-async-diagnostics}
+
+非同步任務狀態的唯讀內省快照，不具備任何修改介面且不允許續體逃逸（與 `core.mem.diagnostics` 及 `core.diagnostics` 互為配套）：
+
+### `TaskLifecycleState` {#tasklifecyclestate}
+
+實作 `Display`（小寫 `"pending"`..`"failed"`）、`Debug`、`PartialEq` 與 `Eq`：
+
+| 變體 | 是否為終止狀態？ | 意義 |
+|---|---|---|
+| `Pending` | 否 | 已生成但尚未輪詢。 |
+| `Running` | 否 | 目前正在執行器上執行。 |
+| `Parked` | 否 | 已回傳 `Poll.Pending`；正在等待 `Waker`。 |
+| `Completed` | 是 | 已正常完成並產出值。 |
+| `Cancelled` | 是 | 在產出值之前已明確取消。 |
+| `Failed` | 是 | 執行期間發生 panic（訊息位於 `last_error`）。 |
+
+### `TaskInfo` {#taskinfo}
+
+實作 `Display`（單行日誌摘要）與 `Debug`（多行事後傾印）：
+
+| 成員 | 簽章／型別 | 說明 |
+|---|---|---|
+| `TaskInfo.new` | `fn new(id: TaskId, state: TaskLifecycleState, name: Text, poll_count: Int, last_error: Text) -> TaskInfo` | 建構任務快照。 |
+| `id` | `fn id(&self) -> &TaskId` | 穩定的任務識別碼。 |
+| `is_terminal` | `fn is_terminal(&self) -> Bool` | 當狀態為 `Completed`、`Cancelled` 或 `Failed` 時為 `true`。 |
+| `format_panic_context` | `fn format_panic_context(&self) -> Text` | 雙空格縮排的 panic 上下文區塊，包含 `id`、`state`、`name`、`poll_count` 與選用的 `last_error`。 |
 
 ---
 

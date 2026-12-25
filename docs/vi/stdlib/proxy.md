@@ -1,98 +1,92 @@
 ---
 title: "core.net.proxy — Bộ công cụ reverse-proxy L7"
-description: "Nhóm kết nối thượng nguồn, kiểm tra sức khỏe chủ động, bộ cân bằng tải (round-robin, ngẫu nhiên, ít kết nối có trọng số), bộ ngắt mạch kiểu Hystrix, lớp thử lại có ngân sách và bộ giới hạn tốc độ token/leaky/sliding-window. Các khối xây dựng cho cổng API và mặt phẳng dữ liệu lưới dịch vụ."
+description: "Nhóm kết nối thượng nguồn, kiểm tra sức khỏe chủ động, bộ cân bằng tải (round-robin, ngẫu nhiên, ít kết nối có trọng số), bộ ngắt mạch kiểu Hystrix, lớp thử lại có ngân sách và bộ giới hạn tốc độ token/leaky/sliding-window."
 status: partial
+status_detail: "Các bộ kiểm thử umbrella, load-balancer, rate-limiter và upstream-pool chỉ ở mức regression-only dưới trình thông dịch; các bộ kiểm thử circuit-breaker, health-check và retry có độ phủ bán phần trong khi chờ đồng hồ trực tiếp và hạ tầng vận chuyển thượng nguồn."
 locale: "vi"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "122d11e494cfe518"
+canonicalSha256: "2c100717561bc111"
 slug: "/vi/docs/stdlib/proxy"
 ---
 
-# `core.net.proxy` — bộ công cụ reverse-proxy {#core-net-proxy-reverse-proxy-toolkit}
+# `core.net.proxy` — Bộ công cụ reverse-proxy L7 {#core-net-proxy-l7-reverse-proxy-toolkit}
 
-`core.net.proxy` là nửa *phần mềm trung gian có thể kết hợp* trong ngăn xếp
-reverse-proxy của Verum. Trong khi `core.net.weft` cung cấp khung phía máy chủ
-đầy đủ (định tuyến, đường ống phần mềm trung gian, các kiểu yêu cầu/phản hồi,
-quản lý arena), `core.net.proxy` cung cấp từng nguyên thủy phục hồi riêng lẻ
-vốn xuất hiện trong mọi proxy sản xuất: nhóm kết nối thượng nguồn, kiểm tra
-sức khỏe, bộ cân bằng tải, bộ ngắt mạch, lớp thử lại, bộ giới hạn tốc độ.
+`core.net.proxy` là nửa phục hồi khả năng kết hợp trong ngăn xếp reverse-proxy của Verum (**Vành 5 — domain** trong `core/rings.toml`). Trong khi [`core.net.weft`](/vi/docs/stdlib/net/weft/overview) cung cấp khung máy chủ HTTP (định tuyến, đường ống middleware, các kiểu yêu cầu/phản hồi, quản lý kết nối), `core.net.proxy` cung cấp các khối xây dựng khả năng phục hồi mà cổng API và mặt phẳng dữ liệu lưới dịch vụ cần: nhóm kết nối thượng nguồn, kiểm tra sức khỏe chủ động, bộ cân bằng tải, bộ ngắt mạch, lớp thử lại có ngân sách và các bộ giới hạn tốc độ độc lập.
 
-Mỗi mô-đun đều có thể dùng độc lập — bộ ngắt mạch có thể bọc một trình điều
-khiển cơ sở dữ liệu, bộ giới hạn tốc độ có thể phân khóa theo người dùng đã
-xác thực — nhưng tất cả chúng đều kết hợp mượt mà bên trong đường ống phần
-mềm trung gian Weft thông qua các giao thức dùng chung `Layer` / `Handler`.
-
-## Lý do thiết kế {#design-rationale}
-
-Cách chia thành sáu khối xây dựng (giới hạn tốc độ, thử lại, hết giờ, nhóm
-thượng nguồn, kiểm tra sức khỏe, ngắt mạch) là hình dạng hội tụ mà mọi
-proxy L7 sản xuất đều hướng tới — Envoy, HAProxy và Pingora đều bộc lộ cùng
-một tập hợp dưới các tên gọi khác nhau. Việc dùng chung từ vựng đó (trạng thái,
-ngưỡng, ngân sách) khiến các thành phần proxy của Verum có thể thay thế tương
-thích ngay ở cấp độ vận hành: người vận hành đọc sổ tay vận hành Envoy có thể
-điều khiển ngăn xếp Verum mà không cần học lại các khái niệm.
+Mỗi nguyên thủy có thể được dùng riêng lẻ — ví dụ bọc một máy khách backend bằng `CircuitBreakerLayer` hoặc áp hạn mức theo bên gọi bằng `TokenBucket` — và các kiểu lớp (layer) kết hợp trực tiếp bên trong ngăn xếp middleware Weft qua `core.net.weft.service.{Layer, ServiceBuilder}`.
 
 ## Bố cục mô-đun {#module-layout}
 
-| Mô-đun con | Mục đích |
-|-----------|---------|
-| `core.net.proxy.upstream_pool` | `Upstream`, `UpstreamPool`, `ConnectionLease` — tái sử dụng TCP theo từng gốc |
-| `core.net.proxy.health_check` | `ProxyHealthStatus`, `HealthProbe`, `ActiveHealthChecker` — kết quả thăm dò và chuyển đổi trạng thái sức khỏe |
-| `core.net.proxy.loadbalancer` | `LoadBalancer` (RoundRobin / Random / WeightedLeastConn), `UpstreamEntry` |
-| `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer` — máy trạng thái hữu hạn ba trạng thái kiểu Hystrix |
-| `core.net.proxy.retry` | `RetryLayer`, `RetryBudget` — lùi theo hàm mũ với ngân sách toàn cục |
-| `core.net.proxy.rate_limit` | Giao thức `RateLimiter` + `TokenBucket` / `LeakyBucket` / `SlidingWindow` |
+| Mô-đun con | Đường dẫn mount | Kiểu chính & vai trò |
+| --- | --- | --- |
+| Nhóm thượng nguồn | `core.net.proxy.upstream_pool` | `Upstream`, `UpstreamPool`, `ConnectionLease` — tái sử dụng TCP rảnh theo từng gốc |
+| Kiểm tra sức khỏe | `core.net.proxy.health_check` | `ProxyHealthStatus`, `HealthCheck`, `HealthProbe`, `ActiveHealthChecker`, `HealthCheckError` |
+| Cân bằng tải | `core.net.proxy.loadbalancer` | `LoadBalancer` (`RoundRobin`, `Random`, `WeightedLeastConn`), `UpstreamEntry`, `LbPool` |
+| Ngắt mạch | `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer`, `CircuitBreakerHandler` — bộ ngắt mạch ba trạng thái |
+| Thử lại | `core.net.proxy.retry` | `RetryLayer`, `RetryHandler`, `RetryBudget`, `NonIdempotentPolicy` |
+| Giới hạn tốc độ | `core.net.proxy.rate_limit` | `RateLimiter`, `RateDecision`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter` |
 
-## `Upstream` + nhóm kết nối {#upstream-pool}
+## Nhóm kết nối thượng nguồn (`upstream_pool`) {#upstream-connection-pool-upstreampool}
 
-`Upstream` định danh một gốc theo lược đồ, máy chủ và cổng. Nhãn và trọng số
-của nó có thể thay đổi mà không làm đổi khóa nhóm kết nối. `UpstreamPool.acquire`
-mở một luồng TCP, hoặc rút ra một luồng rảnh còn mới cho gốc đó. `ConnectionLease`
-trả về sở hữu độc quyền luồng đó cho tới khi được giải phóng.
+`Upstream` định danh một gốc theo `(scheme, host, port)` cùng với `name` dễ đọc và `weight` lập lịch tùy chọn (mặc định `1`). `PartialEq` so sánh `(scheme, host, port)` nên việc thay đổi `name` hay `weight` không làm đổi khóa của pool.
+
+`UpstreamPool.acquire(&upstream)` lấy ra một luồng TCP rảnh còn mới cho gốc đó hoặc quay số mở một `TcpStream` mới bất đồng bộ khi đã nhả mutex của pool. `ConnectionLease` affine trả về sở hữu độc quyền luồng đó cho tới khi bị hủy (drop) hoặc đóng tường minh.
 
 ```verum
-mount core.net.http.HttpPoolConfig;
+mount core.net.http.{HttpPoolConfig};
 mount core.net.proxy.upstream_pool.{Upstream, UpstreamPool};
 
-let origin = Upstream.new("http", "127.0.0.1", 8080);
-let pool = UpstreamPool.new(HttpPoolConfig.new().with_max_idle(20).with_max_per_host(4));
+async fn checkout_upstream() -> Result<(), Text> {
+    let origin = Upstream.new("http", "127.0.0.1", 8080)
+        .with_name("backend-a")
+        .with_weight(2);
+
+    let cfg = HttpPoolConfig.new()
+        .with_max_idle(20)
+        .with_max_per_host(4);
+    let pool = UpstreamPool.new(cfg);
+
+    let mut lease = pool.acquire(&origin).await?;
+    let _stream = lease.stream_mut();
+
+    // Hủy `lease` sẽ trả luồng về pool.
+    // Sau một lỗi giao thức, loại bỏ thay vì trả lại:
+    lease.close();
+    Result.Ok(())
+}
 ```
 
-### Giải phóng một luồng {#releasing-a-stream}
+### Ngữ nghĩa giữ lại trong pool {#pool-retention-semantics}
 
-Thả hợp đồng thuê (lease) sẽ khiến luồng của nó sẵn sàng để tái sử dụng. Sau
-một lỗi ứng dụng hoặc lỗi giao thức, hãy gọi `lease.close()` để loại bỏ luồng.
-`lease.stream_mut()` mượn luồng TCP trong khi hợp đồng thuê còn sống. Áp dụng
-TLS riêng khi một gốc yêu cầu kết nối được mã hóa.
+- `UpstreamPool.default()` giữ tối đa 100 luồng rảnh tổng cộng, 10 luồng mỗi gốc, và hết hạn các luồng rảnh sau 90 giây (tuổi đời tối đa không giới hạn khi `max_lifetime_ms <= 0`).
+- Dung lượng bằng không (`max_idle <= 0`, `max_per_host <= 0`, hoặc `idle_timeout_ms <= 0`) tắt tính năng giữ lại.
+- Khi một gốc đạt trần theo máy chủ, việc trả lại một kết nối sẽ đẩy luồng rảnh cũ nhất của gốc đó ra. Khi trần toàn cục đã đầy đối với một gốc còn dưới trần theo máy chủ, luồng đi vào sẽ bị đóng khi hủy.
+- `acquire` loại bỏ các mục có tuổi rảnh đạt `idle_timeout_ms` hoặc tuổi từ khi mở đạt `max_lifetime_ms` (cả hai đo trên `Instant` đơn điệu).
+- `idle_count(&origin)` báo cáo số luồng rảnh hiện đang lưu cho gốc đó. Áp dụng TLS riêng khi một gốc yêu cầu truyền tải mã hóa.
 
-Nhóm mặc định giữ tối đa 100 luồng rảnh trên tất cả các gốc và 10 luồng mỗi
-gốc. Dung lượng bằng 0 sẽ tắt tính năng giữ lại. Khi một gốc đầy, nhóm sẽ
-thay thế luồng rảnh cũ nhất của gốc đó. Khi tổng giới hạn đã đầy, việc giải
-phóng về một gốc đang dưới mức giới hạn sẽ đóng luồng vừa trả về.
-`idle_count(&origin)` báo cáo số mục đang lưu trữ. Khi rút ra, nhóm sẽ loại
-bỏ các mục có thời gian rảnh đạt `idle_timeout_ms` hoặc có tuổi từ khi mở đạt
-thời gian sống tối đa đã cấu hình. Cả hai tuổi đều sử dụng thời gian đơn điệu.
-Thời gian chờ rảnh mặc định là 90 giây và thời gian sống tối đa bằng 0 cho
-phép tuổi không giới hạn.
+## Kiểm tra sức khỏe (`health_check`) {#health-checks-healthcheck}
 
-## Kiểm tra sức khỏe {#health-checks}
+`ActiveHealthChecker` ghép cặp một `Upstream` và một `ProxyHealthStatus` dùng chung (được nhân bản qua `status.clone_handle()` để các bộ cân bằng tải quan sát cùng các biến nguyên tử) với một chính sách `HealthCheck` (`Disabled`, `Active { ... }`, hoặc `Passive { ... }`).
 
-`ActiveHealthChecker` ghép cặp một `Upstream` và một `ProxyHealthStatus` dùng
-chung với chính sách `HealthCheck`. Một lớp truyền tải triển khai phương thức
-bất đồng bộ `HealthProbe.probe(&self, upstream, path, timeout_ms)` và trả về
-`Result<Bool, HealthCheckError>`. Một lượt thăm dò thành công trả về
-`Ok(true)`, phản hồi không thành công trả về `Ok(false)` và lỗi truyền tải
-trả về `Err`.
+Bên gọi cung cấp một lớp truyền tải triển khai `HealthProbe`:
 
-`tick` đếm một lượt thử và ghi nhận phản hồi. Nó trả lỗi truyền tải về cho
-người gọi. Vòng lặp định kỳ `run` ghi nhận mỗi lỗi như vậy là một lần thăm
-dò thất bại và tiếp tục sau khoảng thời gian đã cấu hình.
-`HealthCheck.active(period_ms, path)` sử dụng thời gian chờ 1.000 ms, đánh dấu
-thượng nguồn không khỏe mạnh sau ba lần thất bại liên tiếp và khôi phục lại
-sau hai lần thành công liên tiếp. `stop()` yêu cầu kết thúc vòng lặp. Các chính
-sách bị tắt và thụ động trả về ngay lập tức từ `run`.
+```verum
+public type HealthProbe is protocol {
+    async fn probe(
+        &self,
+        upstream: &Upstream,
+        path: &Text,
+        timeout_ms: Int,
+    ) -> Result<Bool, HealthCheckError>;
+};
+```
 
-## Bộ cân bằng tải {#load-balancers}
+- Trả về `Result.Ok(true)` cho phản hồi 2xx khỏe mạnh, `Result.Ok(false)` cho mã trạng thái HTTP không khỏe mạnh, và `Result.Err(HealthCheckError)` (`Connect(Text)`, `Timeout`, `InvalidResponse`) cho lỗi ở tầng truyền tải.
+- `ActiveHealthChecker.tick(&probe)` tăng `probes_attempted()`, chạy một lần thăm dò, ghi nhận kết quả qua `record_outcome`, và trả lỗi truyền tải về cho bên gọi.
+- `ActiveHealthChecker.run(&probe)` lặp theo chu kỳ `period_ms`, coi lỗi truyền tải là thăm dò thất bại để lỗi mạng nhất thời không làm dừng vòng lặp. `stop()` yêu cầu tắt êm dịu. Các chính sách `Disabled` và `Passive` trả về ngay lập tức từ `run`.
+- `HealthCheck.active(period_ms, path)` dùng thời gian chờ `1000` ms, đánh dấu thượng nguồn không khỏe mạnh sau `3` lần thất bại liên tiếp và khôi phục sau `2` lần thành công liên tiếp.
+
+## Cân bằng tải (`loadbalancer`) {#load-balancing-loadbalancer}
 
 ```verum
 public type LoadBalancer is
@@ -107,194 +101,191 @@ public type UpstreamEntry is {
 };
 ```
 
-| Chính sách | Khi nào nên dùng |
-|--------|-------------|
-| `RoundRobin` | Tải đồng đều, các thượng nguồn đồng nhất — lựa chọn đơn giản nhất |
-| `Random` | Tải lệch; tránh chi phí điều phối và hiệu ứng bầy đàn trên bộ đếm "tiếp theo" |
-| `WeightedLeastConn` | Năng lực hỗn hợp; chọn `argmin(in_flight / weight)` — mặc định của Envoy / HAProxy |
+| Chính sách | Quy tắc lựa chọn | Khi nào nên dùng |
+| --- | --- | --- |
+| `RoundRobin` | Con trỏ nguyên tử modulo kích thước pool, quét tìm mục khỏe mạnh đầu tiên | Tải đồng đều trên các thượng nguồn đồng nhất |
+| `Random` | Độ lệch tất định từ `req_salt` do bên gọi cung cấp, quét tìm mục khỏe mạnh | Tải lệch mà không tranh chấp con trỏ dùng chung |
+| `WeightedLeastConn` | Tối thiểu hóa `(in_flight * 1000) / max(weight, 1)` trên các mục khỏe mạnh | Đội tàu năng lực hỗn hợp hoặc độ trễ yêu cầu biến thiên |
 
-`LbPool.pick(request_salt)` trả về chỉ số mục được chọn dưới dạng `Maybe<Int>`.
-Một nhóm rỗng hoặc không có mục khỏe mạnh nào sẽ trả về `Maybe.None`.
-`entry(index)` mượn mục tương ứng và trả về `Maybe.None` đối với chỉ số âm
-hoặc vượt quá giới hạn. Gọi `mark_acquire()` khi gán yêu cầu và `mark_release()`
-khi hoàn thành. Chế độ ít kết nối có trọng số coi các trọng số nhỏ hơn một
-là một. Trong trình thông dịch, việc đánh dấu một mục sẽ cập nhật lựa chọn kế
-tiếp. Việc xây dựng nhóm này cho macOS gốc có thể thất bại khi chuyên biệt hóa
-các bộ đếm nguyên tử dùng chung trong hàm tạo của nó.
+`LbPool.pick(req_salt)` trả về `Maybe<Int>` chỉ mục vào `entries`, hoặc `Maybe.None` khi pool rỗng hoặc không có mục khỏe mạnh. `LbPool.entry(index)` mượn `&UpstreamEntry` (trả về `Maybe.None` cho chỉ số vượt biên). Gọi `entry.mark_acquire()` khi điều phối một yêu cầu và `entry.mark_release()` khi hoàn tất.
 
-## Bộ ngắt mạch (ba trạng thái theo chuẩn RFC) {#circuit-breaker-rfc-shaped-three-state}
+:::note{title="Lưu ý chuyên biệt hóa mã gốc"}
+Dưới trình thông dịch, việc đánh dấu các mục cập nhật các lựa chọn có trọng số tiếp theo như kỳ vọng. Chuyên biệt hóa AOT gốc trên macOS đối với các bộ đếm nguyên tử dùng chung bên trong `LbPool.new` hiện gặp một giới hạn sinh mã.
+:::
+
+## Bộ ngắt mạch (`circuit_breaker`) {#circuit-breaker-circuitbreaker}
 
 ```mermaid
 stateDiagram-v2
     [*] --> Closed
-    Closed --> Open: consecutive_failures ≥ failure_threshold
-    Open --> HalfOpen: now - opened_at ≥ reset_timeout
-    HalfOpen --> Closed: consecutive_successes ≥ success_threshold
-    HalfOpen --> Open: bất kỳ thất bại nào
+    Closed --> Open: consecutive_failures >= failure_threshold
+    Open --> HalfOpen: now - opened_at >= reset_timeout_ms
+    HalfOpen --> Closed: probe succeeds
+    HalfOpen --> Open: failure count reaches threshold
 ```
 
 ```verum
 mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer};
 
 let breaker = CircuitBreakerLayer.new(
-    /* failure_threshold   */ 5,
-    /* reset_timeout_ms    */ 10_000,
-    /* success_threshold   */ 3,
+    5,       // failure_threshold
+    10_000,  // reset_timeout_ms
+    3,       // success_threshold
 );
 ```
 
 ### Phân loại thất bại {#failure-classification}
 
-Bộ ngắt mạch tính một lượt gọi là *thất bại* khi và chỉ khi **một trong hai**:
+`CircuitBreakerHandler` coi một lần gọi là thất bại khi và chỉ khi:
 
-- Trình xử lý bên trong trả về `Err(_)` VÀ `ErrorCategory` của lỗi đó là
-  `Transient` hoặc `Upstream` (theo ma trận khả năng thử lại §5.6 của đặc tả khung mạng).
-- Trạng thái phản hồi là `502 / 503 / 504`.
+- Trình xử lý bên trong trả về `Result.Err(e)` với `e.category().is_retryable()` là `true` (`Transient` hoặc `Upstream`), hoặc
+- Trạng thái phản hồi là `502`, `503` hoặc `504`.
 
-Các phản hồi 4xx **không** phải là thất bại — một yêu cầu máy khách sai định
-dạng không được phép làm nhảy bộ ngắt mạch cho mọi máy khách khác. Đây là điểm
-then chốt của đặc tả giúp tránh lớp lỗi "thử lại mù quáng khi gặp 400 Bad Request".
+Các phản hồi phía máy khách `4xx` **không** được tính là lỗi bộ ngắt mạch, ngăn các yêu cầu sai định dạng từ một máy khách làm nhảy bộ ngắt mạch cho các bên gọi khác. Khi đang mở, yêu cầu thất bại nhanh với `WeftError.Overloaded` mà không chạm vào trình xử lý bên trong.
 
-## Lớp thử lại có ngân sách {#retry-layer-with-budgets}
+## Lớp thử lại có ngân sách (`retry`) {#retry-layer-with-budgets-retry}
 
 ```verum
 mount core.net.proxy.retry.{RetryLayer, RetryBudget};
-mount core.time.duration.{Duration};
 
-let budget = RetryBudget.new(/* ceiling retries/sec */ 100);
-// `new` CHỈ nhận giới hạn số lần thử; backoff và budget là các bước
-// builder, không phải tham số của hàm tạo.
+let budget = RetryBudget.new(100);  // trần số lần thử lại mỗi cửa sổ nạp lại
+// RetryLayer.new chỉ nhận max_attempts; backoff và budget là các bước builder.
 let retry = RetryLayer.new(3)
-    .with_backoff(25, 1000)
-    .with_budget(budget.clone());
+    .with_backoff(25, 1_000)
+    .with_budget(budget);
 ```
 
-Lùi theo hàm mũ: lần thử lại thứ *i* chờ `2^i × backoff_base_ms`,
-giới hạn trần tại `backoff_max_ms`. `RetryBudget` tùy chọn là một thùng token
-dùng chung giúp ngăn chặn *bão thử lại* — khi mọi thượng nguồn đều suy giảm,
-việc thử lại chỉ khuếch đại sự cố. Một cấu hình điển hình là 10% của RPS trực
-tiếp làm khoảng dự phòng; ngân sách sẽ `refill` định kỳ qua một tác vụ định thời.
+- **Lùi theo hàm mũ**: lần thử *i* (bắt đầu từ `1` cho lần thử lại đầu tiên) chờ `2^i * backoff_base_ms`, chặn trần tại `backoff_max_ms` (mặc định: cơ sở `50` ms, tối đa `5_000` ms).
+- **Ngân sách thử lại**: `RetryBudget` dùng một bộ đếm nguyên tử dùng chung (`try_consume` / `refill`) để sự cố diện rộng không thể kích hoạt bão thử lại. Lập lịch một tác vụ định thời định kỳ để gọi `budget.refill()`. Nếu ngân sách cạn trước khi ngủ chờ thử lại, lớp trả về ngay lỗi thượng nguồn gần nhất (`WeftError.UpstreamIo("upstream 503")` cho HTTP 503, hoặc `WeftError.Overloaded` nếu chưa ghi nhận lỗi nào).
+- **Tính lũy đẳng**: mặc định (`NonIdempotentPolicy.Disabled`), chỉ các phương thức HTTP lũy đẳng (`Method.is_idempotent()`) được thử lại; các phương thức không lũy đẳng như `POST` chỉ chuyển tiếp một lần. Bật thử lại theo khóa lũy đẳng bằng `.with_idempotency_key_retry()` (kiểm tra `idempotency-key`) hoặc `.with_idempotency_header(name)`.
 
-### Khả năng thử lại {#retryability}
-
-Mặc định lớp này chuyển tiếp một yêu cầu không lũy đẳng như POST đúng một lần
-và trả về phản hồi thượng nguồn của nó, bao gồm cả trạng thái và phần thân.
-Đối với một yêu cầu lũy đẳng như GET, các mã HTTP 502, 503 và 504 cùng các lỗi
-thuộc danh mục `Transient` hoặc `Upstream` đủ điều kiện cho một lần thử khác.
-Lớp kiểm tra ngân sách dùng chung trước khi chờ lùi thời gian. Nếu ngân sách
-cạn, nó trả về lỗi thượng nguồn cuối cùng. Đối với HTTP 503 lỗi đó là
-`WeftError.UpstreamIo("upstream 503")`. Một lần thử lại thành công trả về phản
-hồi thượng nguồn mới.
-
-## Giới hạn tốc độ {#rate-limiting}
+## Giới hạn tốc độ (`rate_limit`) {#rate-limiting-ratelimit}
 
 ```verum
 public type RateDecision is
       Admit
-    | NotNow(Duration);  // retry-after cho phản hồi 429
+    | NotNow(Duration);
 
 public type RateLimiter is protocol {
     fn try_admit(&mut self, cost: UInt64, now: Instant) -> RateDecision;
 };
 ```
 
-Ba thuật toán kinh điển, tất cả đều triển khai `RateLimiter`:
+`core.net.proxy.rate_limit` cung cấp ba thuật toán giới hạn tốc độ đơn chủ sở hữu (`&mut self`) sử dụng số học nguyên micro-giây:
 
-| Bộ giới hạn | Ngữ nghĩa | Trường hợp sử dụng |
-|---------|-----------|----------|
-| `TokenBucket` | Dung lượng *C*, tốc độ nạp lại *R* — cho phép bùng nổ tới *C*, tốc độ dài hạn *R* | Giới hạn công bằng có dung sai bùng nổ (khóa API) |
-| `LeakyBucket` | Xả ở tốc độ cố định qua hàng đợi dung lượng *C* — làm mượt đầu ra thành đúng *R* req/s | Định hình lưu lượng ra, khớp tốc độ hướng ra |
-| `SlidingWindow` | *N* sự kiện trong *W* giây vừa qua với cuộn mượt mà | Hạn mức nghiêm ngặt "*N* mỗi phút", không bùng nổ |
-
-Tham số `cost` cho phép người gọi tính phí các thao tác không đồng nhất: ví dụ
-`try_admit(cost = 10)` cho một điểm cuối nặng cho phép một yêu cầu tiêu thụ
-mười token từ cùng một thùng.
-
-### Bộ giới hạn theo khóa {#keyed-limiters}
+| Bộ giới hạn | Hàm tạo | Ngữ nghĩa | Trường hợp sử dụng |
+| --- | --- | --- | --- |
+| `TokenBucket` | `TokenBucket.new(capacity, rate_per_s)` | Nạp lại ở tốc độ `rate_per_s` tới tối đa `capacity`; bùng nổ tới `capacity` | Giới hạn công bằng với bùng nổ có chặn (khóa API) |
+| `LeakyBucket` | `LeakyBucket.new(capacity, rate_per_s)` | Xả khối lượng đang chờ ở tốc độ cố định `rate_per_s` | Định hình lưu lượng ra và làm mượt đầu ra |
+| `SlidingWindow` | `SlidingWindow.new(limit, window_ms)` | Ước lượng cuộn có trọng số hai thùng trong không gian và thời gian O(1) | Hạn mức nghiêm ngặt theo từng cửa sổ không có đỉnh bùng nổ |
 
 ```verum
-public type KeyedRateLimiter<K> is { /* Map<K, Heap<RateLimiter>> */ };
+mount core.net.proxy.rate_limit.{
+    RateLimiter, RateDecision, TokenBucket, CHEAP_COST, HEAVY_COST,
+};
+mount core.time.instant.{Instant};
+
+fn check_quota(bucket: &mut TokenBucket) -> Bool {
+    let now = Instant.now();
+    match bucket.try_admit(HEAVY_COST, now) {
+        RateDecision.Admit => true,
+        RateDecision.NotNow(_retry_after) => false,
+    }
+}
 ```
 
-Phân nhánh một bộ giới hạn cho mỗi khóa — theo IP, theo người dùng đã xác thực,
-theo token API. Không gian khóa được giới hạn theo dung lượng trong ánh xạ kết
-hợp với chính sách loại bỏ LRU để kẻ gọi độc hại không thể làm cạn kiệt bộ nhớ
-bằng các khóa mới.
+:::note{title="Quyền sở hữu và đồng thời"}
+`TokenBucket`, `LeakyBucket` và `SlidingWindow` là các kiểu đơn chủ sở hữu `&mut self` không có biến nguyên tử hay khóa nội bộ. Khi chia sẻ một bộ giới hạn qua nhiều tác vụ đồng thời, hãy bọc nó trong `Shared<Mutex<TokenBucket>>`, hoặc dùng `core.net.weft.backpressure.RateLimitLayer` cho một lớp middleware thùng token nguyên tử không khóa.
+:::
+
+### Bộ giới hạn theo khóa (`KeyedRateLimiter`) {#keyed-limiters-keyedratelimiter}
+
+```verum
+public type LimiterFactory<L> is protocol {
+    fn build(&self) -> L;
+};
+
+public type KeyedRateLimiter<K: Hash + Eq, L> is {
+    limiters: Map<K, L>,
+    factory:  Heap<dyn LimiterFactory<L>>,
+};
+```
+
+`KeyedRateLimiter<K, L>` hiện là một khung `Map<K, L>` không giới hạn chỉ phơi bày `new(factory)`, `len(&self) -> Int` và `keys(&self) -> Int`. Nó **chưa** triển khai loại bỏ theo LRU/dung lượng hay phương thức điều phối `try_admit`. Đừng phơi bày một ánh xạ không giới hạn theo IP hoặc theo token cho các không gian khóa không đáng tin cậy mà không bọc nó trong một lớp giới hạn khóa hoặc loại bỏ tường minh.
 
 ## Kết hợp trong đường ống Weft {#composition-in-a-weft-pipeline}
 
-```verum
-mount core.net.weft.service.{Layer, ServiceBuilder};
-mount core.net.weft.backpressure.{RateLimitLayer};
-mount core.net.proxy.{circuit_breaker.CircuitBreakerLayer,
-                      retry.{RetryLayer, RetryBudget},
-                      upstream_pool.UpstreamPool};
+`ServiceBuilder.layer` nhận từng lớp **theo tham chiếu** (`&L`) và bọc các trình xử lý từ trong ra ngoài:
 
-fn build_proxy(pool: UpstreamPool) -> Service {
-    // `Service` là một GIAO THỨC (`core/net/weft/service.vr`) và không có
-    // `builder`; kiểu thực hiện kết hợp các lớp là `ServiceBuilder`, và nó
-    // bọc dịch vụ TRONG CÙNG — ở đây là trình xử lý, thứ SỞ HỮU nhóm kết nối —
-    // rồi gọi `build()`.
-    ServiceBuilder.new(proxy_handler(pool))
-        .layer(RateLimitLayer.new(1000, 1000))      // rate_per_sec, burst
-        .layer(CircuitBreakerLayer.new(5, 10_000, 3))
-        .layer(RetryLayer.new(3)
-                   .with_backoff(25, 1000)
-                   .with_budget(RetryBudget.new(100)))
+```verum
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.handler.{Handler};
+mount core.net.weft.backpressure.{RateLimitLayer, RateLimitHandler};
+mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer, CircuitBreakerHandler};
+mount core.net.proxy.retry.{RetryLayer, RetryHandler, RetryBudget};
+mount core.net.proxy.upstream_pool.{UpstreamPool};
+
+fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
+    inner: H,
+) -> RetryHandler<CircuitBreakerHandler<RateLimitHandler<H>>> {
+    let rate_limit = RateLimitLayer.new(1_000, 1_000);
+    let breaker = CircuitBreakerLayer.new(5, 10_000, 3);
+    let retry = RetryLayer.new(3)
+        .with_backoff(25, 1_000)
+        .with_budget(RetryBudget.new(100));
+
+    ServiceBuilder.new(inner)
+        .layer(&rate_limit)
+        .layer(&breaker)
+        .layer(&retry)
         .build()
 }
 ```
 
-Mỗi `Layer` triển khai cùng một giao thức (bọc một `Handler`, tạo ra một
-`Handler` mới), do đó thứ tự xếp chồng ở trên đọc từ *trong ra ngoài*:
-giới hạn tốc độ trước, sau đó ngắt mạch, rồi thử lại, và cuối cùng là trình
-xử lý chạm tới nhóm thượng nguồn.
+Các ranh giới kiến trúc chính khi kết hợp lớp:
 
-Các API lớp sử dụng những khai báo sau:
+- **Lớp giới hạn tốc độ so với giao thức**: `core.net.weft.backpressure.RateLimitLayer` (`RateLimitLayer.new(rate_per_sec, burst)`) là Weft `Layer` nguyên tử. `core.net.proxy.rate_limit.RateLimiter` là giao thức `&mut self` độc lập do `TokenBucket`, `LeakyBucket` và `SlidingWindow` triển khai.
+- **`ServiceBuilder.layer` mượn `&L`**: gắn biến cho từng lớp trước khi truyền `&layer` vào `.layer(&layer)`.
+- **`UpstreamPool` không phải là một lớp**: giữ `UpstreamPool` bên trong bản triển khai `Handler` trong cùng của bạn; các lớp middleware bọc lấy trình xử lý chứ không bọc pool.
 
-* lớp giới hạn tốc độ là **`RateLimitLayer`**
-  (`core/net/weft/backpressure.vr`), được khởi tạo bằng
-  `new(rate_per_sec, burst)`. `RateLimiter` là GIAO THỨC mà
-  `TokenBucket` và các kiểu tương tự triển khai, và nó không có hàm tạo
-  `token_bucket`;
-* `RetryLayer.new` nhận **một** tham số, `max_attempts`. Backoff và budget
-  là các phương thức builder — `.with_backoff(base_ms, max_ms)` và
-  `.with_budget(..)` — không phải tham số theo vị trí, và lớp bọc là
-  `Maybe.Some`, không bao giờ là `Some` trần;
-* **`UpstreamPool` không phải là một lớp.** Nó không có `as_layer`, và việc
-  đặt nó vào ngăn xếp là mô tả sai kiến trúc: nhóm kết nối là một tài nguyên
-  mà trình xử lý trong cùng nắm giữ, không phải một lớp bọc quanh trình xử lý.
-  Một lớp bọc lấy một `Handler`; nhóm kết nối là nơi trình xử lý được bọc cuối
-  cùng gửi các byte đi.
+## Hồ sơ đồng thời & chi phí {#concurrency-cost-profile}
 
-## Lưu ý về hiệu năng {#performance-notes}
+| Thành phần | Mô hình đồng bộ hóa | Chi phí trên đường dẫn nóng |
+| --- | --- | --- |
+| `TokenBucket` / `LeakyBucket` / `SlidingWindow` | Đơn chủ sở hữu `&mut self` (không dùng atomic) | Số học nguyên + `Instant` do bên gọi cung cấp |
+| `RateLimitLayer` (`weft.backpressure`) | Vòng lặp CAS nguyên tử không khóa (`AcqRel` / `Acquire`) | Nạp lại nguyên tử sub-token + rút bằng CAS |
+| `CircuitBreakerLayer` | Biến nguyên tử dùng chung (`Acquire` / `Release` / `AcqRel`) | Một lần nạp trạng thái nguyên tử khi `Closed` |
+| `RetryBudget.try_consume` | `AtomicInt` dùng chung (`AcqRel` fetch-sub, khôi phục khi tràn dưới) | Một phép RMW nguyên tử cho mỗi lần thử lại |
+| `UpstreamPool.acquire` (trúng) | `Mutex<IdlePool>` + pop ngăn xếp | Chiếm/nhả khóa + kiểm tra tuổi đơn điệu |
+| `UpstreamPool.acquire` (trượt) | Quay số chạy bên ngoài mutex | Giới hạn bởi kết nối TCP của HĐH |
+| `LbPool.pick` (`WeightedLeastConn`) | `AtomicInt` theo từng mục (`Acquire`) | Quét tuyến tính O(upstreams) |
 
-| Thao tác | Chi phí |
-|-----------|------|
-| `TokenBucket.try_admit` | 1 × fetch-sub nguyên tử + đọc đồng hồ — ~15 ns |
-| Cho qua tại `CircuitBreaker` (trạng thái Closed) | 1 × nạp nguyên tử — ~5 ns |
-| `UpstreamPool.acquire` (trúng) | 1 × Mutex + pop FIFO — ~80 ns |
-| `UpstreamPool.acquire` (trượt, mở TCP mới) | giới hạn bởi HĐH — 0,1 ms tới 100 ms |
-| `LoadBalancer.WeightedLeastConn.pick` | O(upstreams) — 1 nạp nguyên tử / mục |
+## Các giới hạn đã biết {#deferred}
 
-Mọi phép toán nguyên tử đều sử dụng `MemoryOrdering.AcqRel` trên đường dẫn tiêu
-thụ và `Release` trên đường dẫn nạp lại — đủ để ngăn việc sắp xếp lại thứ tự
-mà không làm chậm đường dẫn nóng bằng `SeqCst`.
+| Tính năng | Trạng thái hiện tại |
+| --- | --- |
+| Điều phối & loại bỏ của `KeyedRateLimiter` | Chỉ mới là khung ánh xạ không giới hạn (`new`, `len`, `keys`); chưa có `try_admit` hoặc loại bỏ LRU |
+| Băm nhất quán / Maglev & lựa chọn lũy thừa hai | Chưa triển khai |
+| Ghép kênh HTTP/2 trên mỗi kết nối thượng nguồn | Chưa triển khai — `UpstreamPool` cho thuê mỗi lần một luồng TCP |
+| Nâng cấp TLS bên trong `UpstreamPool` | Chỉ hỗ trợ TCP thuần; tự bọc các luồng đã thuê bằng `core.net.tls.TlsStream` |
+| Chuyển giao splice zero-copy KTLS / `io_uring` | Chưa triển khai |
+| Kiểm tra sức khỏe thụ động dựa trên trình quan sát | Đã có cấu hình dữ liệu (`HealthCheck.Passive`); việc nối trình quan sát lưu lượng trực tiếp chưa hoàn thiện |
 
-## Các giới hạn {#deferred}
+## Trạng thái {#status}
 
-| Tính năng | Trạng thái |
-|---------|--------|
-| Băm nhất quán / Maglev | Chưa triển khai |
-| Lựa chọn lũy thừa hai (Power-of-two-choices) | Chưa triển khai |
-| Ghép kênh HTTP/2 trên mỗi kết nối thượng nguồn | Chưa triển khai — một yêu cầu trên mỗi kết nối TCP |
-| Chuyển giao KTLS / `io_uring send-zc` | Chưa triển khai |
-| Sức khỏe thụ động dựa trên trình quan sát | Hook nội bộ đã nối; bề mặt công khai chưa ổn định |
+| Mô-đun con | Trạng thái | Bộ kiểm thử tuân thủ |
+| --- | --- | --- |
+| `core.net.proxy` (bao ngoài) | **regression-only** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| `core.net.proxy.upstream_pool` | **regression-only** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
+| `core.net.proxy.loadbalancer` | **regression-only** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
+| `core.net.proxy.rate_limit` | **regression-only** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit) |
+| `core.net.proxy.circuit_breaker` | **partial** | [core-tests/net/proxy/circuit_breaker](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/circuit_breaker) |
+| `core.net.proxy.health_check` | **partial** | [core-tests/net/proxy/health_check](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/health_check) |
+| `core.net.proxy.retry` | **partial** | [core-tests/net/proxy/retry](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/retry) |
 
 ## Xem thêm {#see-also}
 
-- [`stdlib/net/weft`](/vi/docs/stdlib/net/weft/overview) — khung reverse-proxy
-  rộng hơn mà các nguyên thủy này nằm bên trong.
-- [`stdlib/net`](/vi/docs/stdlib/net) — các lớp nền tảng TCP, TLS, HTTP.
-- [`stdlib/metrics`](/vi/docs/stdlib/metrics) — mỗi lớp ở đây đều bộc lộ các
-  bộ đếm / biểu đồ tần suất theo định dạng Prometheus phục vụ khả năng quan sát.
+- [`core.net.weft`](/vi/docs/stdlib/net/weft/overview) — khung máy chủ HTTP có định kiểu và middleware.
+- [`core.net.weft.backpressure`](/vi/docs/stdlib/net/weft/backpressure) — `ConcurrencyLimitLayer`, `RateLimitLayer` nguyên tử, `LoadShedLayer`, `CoDelLayer` và `WfqLayer`.
+- [`core.net`](/vi/docs/stdlib/net) — các tầng nền tảng TCP, UDP, DNS, TLS 1.3 và HTTP.
+- [`core.metrics`](/vi/docs/stdlib/metrics) — bộ đếm, đồng hồ đo và biểu đồ tần suất phục vụ đo lường proxy.

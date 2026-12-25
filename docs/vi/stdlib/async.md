@@ -6,7 +6,7 @@ status: partial
 status_detail: "Phạm vi kiểm thử tuân thủ khác nhau tùy theo API và backend. Một số chương trình bất đồng bộ biên dịch và chạy ở chế độ native, nhưng điều này không chứng minh sự tương đồng cho mọi bộ thực thi, thời hạn, đường dẫn hủy bỏ hay dọn dẹp tài nguyên. Chuỗi lệnh LocalExecutor được mô tả trên trang này sẽ gây panic ngay khi có tác vụ cần điều phối, và block_on cũng thất bại; sử dụng spawn kết hợp await trên handle thì hoạt động — xem mục LocalExecutor."
 locale: "vi"
 canonicalId: "stdlib/async"
-canonicalSha256: "f9cb314fd35ca4bc"
+canonicalSha256: "a19185e606f0a7ee"
 slug: "/vi/docs/stdlib/async"
 ---
 
@@ -21,9 +21,7 @@ không khẳng định tính đúng đắn chung cho việc hủy bỏ hoặc d�
 [đánh giá bất đồng bộ eager](/vi/docs/language/async-concurrency#async-functions)
 và [vòng đời guard](/vi/docs/language/async-concurrency#mutex-rwlock).
 
-Bộ công cụ bất đồng bộ đầy đủ: giao thức `Future`, bộ thực thi (executor), kênh truyền (channel), luồng bất đồng bộ (stream),
-bộ định thời (timer), đồng thời có cấu trúc (`nursery`), đua tranh (`select`),
-cầu dao ngắt mạch (circuit breaker), chính sách thử lại, các hàm hỗ trợ song song.
+Bộ công cụ bất đồng bộ đầy đủ trong **Ring 3 (`runtime`)**: giao thức `Future`, bộ thực thi (executor), kênh truyền (channel), luồng bất đồng bộ (stream), bộ định thời và chu kỳ (timer & interval), đồng thời có cấu trúc (`nursery`), đua tranh (`select`), giao thức I/O bất đồng bộ, hàng rào panic, chẩn đoán (diagnostics), cầu dao ngắt mạch (circuit breaker), chính sách thử lại, và các hàm hỗ trợ song song.
 
 ## Trạng thái mô-đun {#module-status}
 
@@ -45,12 +43,12 @@ và `verum test --aot` (LLVM AOT Tầng 1, `--test-threads 1`).
 | Mô-đun | Trạng thái | Bộ kiểm thử tuân thủ |
 |---|---|---|
 | `poll.vr`          | **partial** | [core-tests/async/poll](https://github.com/verum-lang/verum/tree/main/core-tests/async/poll) — các bộ kiểm thử đơn vị, thuộc tính, tích hợp và hồi quy làm hàng rào bảo vệ bao phủ đại số hai trạng thái. |
-| `waker.vr` | **partial** | [core-tests/async/waker](https://github.com/verum-lang/verum/tree/main/core-tests/async/waker) — `Waker.will_wake` so sánh địa chỉ dữ liệu và hai hàm callback đánh thức. Một bản sao (clone) so sánh bằng với bản gốc. Hai giá trị `noop_waker()` được khởi tạo độc lập có thể so sánh không bằng nhau trong trình thông dịch. [Kiểm thử định danh Waker](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/address_backed_waker.vr) |
+| `waker.vr` | **partial** | [core-tests/async/waker](https://github.com/verum-lang/verum/tree/main/core-tests/async/waker) — `Waker.will_wake` so sánh địa chỉ dữ liệu và hai hàm callback đánh thức. Một bản sao (clone) so sánh bằng với bản gốc. Hai giá trị `noop_waker()` được khởi tạo độc lập có thể so sánh không bằng nhau trong trình thông dịch. |
 | `future.vr`        | **partial**  | [core-tests/async/future](https://github.com/verum-lang/verum/tree/main/core-tests/async/future) — khởi tạo, các biến thể `SelectResult` và tương tác với `Maybe`. Các future tự điều phối có thể trả về một giá trị sở hữu hoặc một tham chiếu được giữ cho bên gọi. `join` và `select` tổng quát có thêm các ràng buộc về quyền sở hữu. |
 | `backoff.vr`       | **partial**  | [core-tests/async/backoff](https://github.com/verum-lang/verum/tree/main/core-tests/async/backoff) — các biến thể `BackoffStrategy`, độ bao phủ khớp mẫu `match`, và các bộ sinh độ trễ ngẫu nhiên `Backoff` (`exponential_no_jitter`, `exponential_full_jitter`, `exponential_decorrelated`, `fibonacci_full_jitter`) dựa trên `random_u64` vượt qua dưới `--interp`. |
 | `task.vr`          | **partial**  | [core-tests/async/task](https://github.com/verum-lang/verum/tree/main/core-tests/async/task) — định danh tác vụ và đại số lỗi join có độ bao phủ tập trung; thực thi bộ lập lịch hoàn chỉnh vẫn bị giới hạn bởi tích hợp runtime. |
 | `diagnostics.vr`   | **partial**  | [core-tests/async/diagnostics](https://github.com/verum-lang/verum/tree/main/core-tests/async/diagnostics) — các biến thể vòng đời `TaskLifecycleState`, phân hoạch, phân loại trạng thái kết thúc và biểu đồ tần suất `List`. Mô-đun kiểu dữ liệu thuần túy — không phụ thuộc runtime. |
-| `cancellation.vr` | **partial** | [core-tests/async/cancellation](https://github.com/verum-lang/verum/tree/main/core-tests/async/cancellation) — một trình quan sát đang chờ có thể thay thế waker của nó hoặc hủy đăng ký khi bị hủy (drop). Việc hủy bỏ sẽ đánh thức các trình quan sát đã đăng ký và công bố lý do trước khi gọi các callback. [Kiểm thử trình quan sát hủy bỏ](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/observer_lifecycle.vr) |
+| `cancellation.vr` | **partial** | [core-tests/async/cancellation](https://github.com/verum-lang/verum/tree/main/core-tests/async/cancellation) — một trình quan sát đang chờ có thể thay thế waker của nó hoặc hủy đăng ký khi bị hủy (drop). Việc hủy bỏ sẽ đánh thức các trình quan sát đã đăng ký và công bố lý do trước khi gọi các callback. |
 | `channel.vr`       | **partial**  | [core-tests/async/channel](https://github.com/verum-lang/verum/tree/main/core-tests/async/channel) — đại số biến thể `TrySendError` và `TryRecvError`, khôi phục tải trọng (payload), và phân loại tín hiệu thử lại. |
 | `broadcast.vr`     | **partial**  | [core-tests/async/broadcast](https://github.com/verum-lang/verum/tree/main/core-tests/async/broadcast) — `BroadcastRecvError`, `TryRecvResult<T>`, `LagPolicy`, và tương tác với `Maybe`. |
 | `select.vr`        | **partial**  | [core-tests/async/select](https://github.com/verum-lang/verum/tree/main/core-tests/async/select) — `Either<A,B>`, `SelectError`, và ghi nhận kết quả đua tranh. |
@@ -60,10 +58,12 @@ và `verum test --aot` (LLVM AOT Tầng 1, `--test-threads 1`).
 | `executor.vr`      | **partial** (bề mặt cấu hình) | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — bề mặt cấu hình vượt qua dưới `--interp`: khởi tạo `RuntimeBuilder`, các setter và chuỗi builder đầy đủ, các cấu hình mẫu `AsyncRuntimeConfig` (`default` / `cpu_bound` / `io_bound`) và bề mặt setter, các tập chứa số lượng lớn builder, và các định luật đại số mà các cấu hình mẫu tuân theo. Chu trình khép kín `block_on(future)` trực tiếp thiếu sự tương đồng ở runtime native. |
 | `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — các bộ kiểm thử đơn vị, thuộc tính, tích hợp và hồi quy vượt qua dưới `--interp`, bao phủ các định luật `size_hint` tại các biên empty / once / repeat, tính bền vững khi cạn kiệt của vòng lặp poll, kết thúc do bộ sinh điều khiển qua `stream_from_fn`, rút cạn một `List` qua trình điều khiển poll thủ công, và nhân bản các phần tử tổng quát. Phạm vi bao phủ cho các bộ điều hợp nối chuỗi (`map` / `filter` / `take` lồng nhau) vẫn còn một phần đằng sau cơ chế điều phối `implement` có ràng buộc. |
 | `generator.vr`     | unverified   | — gắn với runtime; đòi hỏi bao phủ trên môi trường kiểm thử bộ thực thi |
-| `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — bề mặt khởi tạo cho `Sleep`, `SleepUntil` và `Delay`, phân hoạch tức thời so với nhịp đầu tiên của `TimerInterval`, chu trình máy trạng thái debounce và throttle, từ chối thời điểm không đơn điệu, đặt lại rồi nhận trên các khoảng thời gian tiêu biểu, và đẳng thức `TimeoutError`. Các ghim hồi quy bao phủ lỗi định tuyến sai `Duration.from_millis` được mô tả trong mục Giới hạn đã biết. |
+| `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — bề mặt khởi tạo cho `Sleep`, `SleepUntil` và `Delay`, phân hoạch tức thời so với nhịp đầu tiên của `TimerInterval`, chu trình máy trạng thái debounce và throttle, từ chối thời điểm không đơn điệu, đặt lại rồi nhận trên các khoảng thời gian tiêu biểu, và đẳng thức `TimeoutError`. |
+| `interval.vr`      | **stable**   | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — bù trôi cho `Interval.tick()` dạng chặn và kẹp chu kỳ âm về 0; việc poll luồng `AsyncInterval` trực tiếp đòi hỏi một bộ thực thi đang hoạt động. |
+| `io_protocols.vr`  | **partial**  | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — `AsyncRead`, `AsyncWrite`, `AsyncBufRead`, và việc poll `WriteFuture<W>` thuộc quyền sở hữu qua các trạng thái pending, tiến triển từng phần, `WriteZero`, và lỗi I/O. |
 | `parallel.vr` | **partial** (trình thông dịch) | Các hàm hỗ trợ tập hợp xử lý các phần tử theo thứ tự. Trình thông dịch hỗ trợ bắt giữ theo quyền sở hữu và từ chối bắt giữ ngăn xếp khả biến trong một visitor. [Kiểm thử tập hợp](https://github.com/verum-lang/verum/tree/main/core-tests/async/parallel) |
-| `panic_fence.vr` | **partial** (trình thông dịch) | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — bọc một future tường minh bằng `panic_safe(future)`. Một lần poll trả về pending có thể được thử lại. Một lần poll sẵn sàng trả về `Result.Ok(value)`, và một panic xảy ra trong lần poll bên trong trả về `Result.Err(info)` kèm thông điệp và vị trí tùy chọn. Cả hai kết quả đều kết thúc hàng rào bảo vệ. Poll lại nó sẽ gây panic. Hàng rào giữ future bên trong cho đến khi hàng rào bị hủy, vì vậy một giá trị sẵn sàng có thể mượn từ nó. [Kiểm thử vòng đời hàng rào panic](https://github.com/verum-lang/verum/blob/main/vcs/specs/core/async/panic_fence_lifecycle.vr) |
-| `semaphore.vr` | **permit lifecycle** (trình thông dịch) | Việc nhận giấy phép theo hàng đợi, hủy bỏ, hoàn trả giấy phép và đóng semaphore được kiểm chứng trên thư viện chuẩn. [Kiểm thử vòng đời semaphore](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/semaphore_waiters.rs) |
+| `panic_fence.vr` | **partial** (trình thông dịch) | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — bọc một future tường minh bằng `panic_safe(future)`. Một lần poll trả về pending có thể được thử lại. Một lần poll sẵn sàng trả về `Result.Ok(value)`, và một panic xảy ra trong lần poll bên trong trả về `Result.Err(info)` kèm thông điệp và vị trí tùy chọn. Cả hai kết quả đều kết thúc hàng rào bảo vệ. Poll lại nó sẽ gây panic. Hàng rào giữ future bên trong cho đến khi hàng rào bị hủy, vì vậy một giá trị sẵn sàng có thể mượn từ nó. |
+| `semaphore.vr` | **partial** | [core-tests/async/semaphore](https://github.com/verum-lang/verum/tree/main/core-tests/async/semaphore) — việc nhận giấy phép theo hàng đợi, hủy bỏ, hoàn trả giấy phép và đóng semaphore. |
 | `async_iterator.vr`| **complete** (bề mặt giao thức) | [core-tests/async/async_iterator](https://github.com/verum-lang/verum/tree/main/core-tests/async/async_iterator) — các bộ kiểm thử đơn vị, thuộc tính, tích hợp và hồi quy vượt qua dưới trình thông dịch. Bao phủ việc gắn `AsyncIterator` và `IntoAsyncIterator`, các kiểu tổng quát ràng buộc giao thức (`A: AsyncIterator`, `B: IntoAsyncIterator + Clone`), triển khai phủ tự chuyển đổi `IntoAsyncIterator`, phép chiếu kiểu liên kết `B.IntoAsyncIter` tại biên hàm, và các chữ ký khứ hồi `List<A: AsyncIterator>`. Một triển khai phủ `Stream`→`AsyncIterator` không được cung cấp; mỗi kiểu có dạng `Stream` tự mang triển khai `AsyncIterator` trực tiếp trong mô-đun sở hữu nó. |
 | `intrinsics.vr`    | **partial**  | [Kiểm thử polling](https://github.com/verum-lang/verum/tree/main/core-tests/async/intrinsics) bao phủ các tải trọng sẵn sàng, một future đang chờ và thông báo đánh thức do bên gọi cung cấp. Các thao tác spawn và sleep đòi hỏi một bộ thực thi đã được cấu hình. |
 
@@ -302,7 +302,8 @@ select_either(fut1, fut2)      -> Either<A, B>
 race(fut1, fut2)               -> T                       // bên thắng; bên thua bị hủy
 select_all(futures).await      -> Result<SelectAllResult<T, F>, SelectError>
 try_first(futures).await       -> Result<T, TryFirstError<E>>
-timeout(fut, duration)         -> Result<T, TimeoutError>
+timeout(duration, future)      -> Timeout<F>             // Output = Result<F.Output, TimeoutError>
+timeout_ms(ms, future)         -> Timeout<F>
 ```
 
 `core.async.select.select_all` poll các future theo thứ tự đầu vào cho đến khi có một future
@@ -584,7 +585,7 @@ stream_repeat_n(item, n) -> StreamRepeatN<T>
 from_fn(|| produce_next()) -> StreamFromFn
 poll_fn(|cx| ...) -> StreamFromFn
 stream_unfold(initial, step) -> StreamUnfold
-interval(duration) -> Interval
+interval(period_ms: Int) -> StreamInterval   // chỗ giữ chỗ luồng gọn nhẹ; với chu kỳ định thời hãy dùng core.async.interval.interval(Duration)
 ```
 
 `once_future(fut)` tiếp tục poll cùng future đó sau `Pending`. Nó phát ra một phần tử khi hoàn thành. Các lần poll sau trả về điểm kết thúc của luồng. Future được cung cấp vẫn sống cho đến khi luồng bị hủy.
@@ -634,7 +635,7 @@ s.take(n)                  s.skip(n)
 s.take_while(|x| pred)     s.skip_while(|x| pred)
 s.chain(other)             s.zip(other)              s.enumerate()
 s.peekable()               s.flatten()               s.fuse()
-s.throttle(rate)           s.debounce(duration)      s.chunks(n)
+s.throttle(count, per: Duration)   s.debounce(duration)   s.chunks(n)
 ```
 
 `flatten()` gọi `into_stream()` một lần cho mỗi phần tử ngoài. Nó giữ con trỏ bên trong qua `Pending` và poll nó đến khi hoàn thành trước khi tiến tới luồng ngoài. Hủy bộ điều hợp cũng hủy con trỏ bên trong đang hoạt động của nó. `flat_map(f)` áp dụng `f` cho mỗi phần tử ngoài, chuyển đổi kết quả thành một luồng và giữ con trỏ đó qua `Pending`.
@@ -652,17 +653,20 @@ thời hạn cho từng phần tử, hãy bọc từng future trong một `timeo
 ### Bộ tiêu thụ (tác vụ kết thúc) {#consumers-terminal}
 
 ```verum
-s.next() -> Poll<Maybe<Item>>
-s.try_next() -> Poll<Maybe<Result<T, E>>>
+s.next(&mut self) -> StreamNext<Self>           // Future<Output = Maybe<Self.Item>>
 s.for_each(|x| side_effect(x))
-s.fold(init, |acc, x| ...) -> B
-s.reduce(|a, b| ...) -> Maybe<Item>
-s.collect<C>() -> C
-s.find(|x| pred) -> Maybe<Item>
+s.fold(init, |acc, x| ...) -> StreamFold<Self, B, F>
+s.reduce(|a, b| ...) -> StreamReduce<Self, F>
+s.collect<C>() -> StreamCollect<Self, C>
+s.find(|x| pred) -> StreamFind<Self, P>
 s.any(|x| pred) / s.all(|x| pred)
 s.count() / s.last() / s.nth(n)
-s.position(|x| pred) -> Maybe<Int>
+s.position(|x| pred) -> StreamPosition<Self, P>
 ```
+
+`StreamExt.next(&mut self)` trả về một future `StreamNext<Self>` có `Output`
+là `Maybe<Self.Item>` (không có phương thức `try_next` trên `StreamExt`; đối với
+các luồng có thể lỗi, hãy khớp mẫu `Result<T, E>` trả về bên trong `Maybe.Some`).
 
 `for_each_concurrent(limit, f)` trả về một future gọi `f` cho từng phần tử
 và poll các future kết quả. Mỗi future phải trả về `()`. Dùng `Maybe.Some(n)`
@@ -678,15 +682,19 @@ tới `StreamForEachConcurrent.poll` với lỗi `E312`. Logic poll nằm trong
 ### Ví dụ {#example}
 
 ```verum
+mount core.async.interval.interval;
+mount core.async.stream.StreamExt;
+
 async fn monitor(sensor: &Sensor) using [Logger] {
     let mut s = interval(1.secs())
         .map(|_| sensor.read())
         .filter(|r| r.is_ok())
         .map(|r| r.unwrap())
-        .throttle_filter(|v| v.delta() > 0.01);
+        .filter(|v| v.delta() > 0.01)
+        .throttle(1, 5.secs());
 
     while let Maybe.Some(reading) = s.next().await {
-        Logger.info(&f"reading: {reading}");
+        Logger.info(f"reading: {reading}");
     }
 }
 ```
@@ -923,7 +931,20 @@ token: CancellationToken
   .never() -> CancellationToken                       // giá trị canh; không bao giờ kích hoạt
 ```
 
-`CancellationTokenSource.token()` trả về một trình quan sát được sở hữu. Bạn có thể trả về nó cùng với nguồn của nó hoặc giữ nó sau khi nguồn đi ra khỏi phạm vi. Token do `GracefulShutdown.token()` trả về cũng dùng chung cờ đó mà không mượn bộ điều khiển.
+`CancellationTokenSource.token()` trả về một trình quan sát được sở hữu. Bạn có thể trả về nó cùng với nguồn của nó hoặc giữ nó sau khi nguồn đi ra khỏi phạm vi. Token do `core.net.shutdown.GracefulShutdown.token()` (trong [`core.net`](/vi/docs/stdlib/net), không phải `core.async.cancellation`) trả về cũng dùng chung cờ đó mà không mượn bộ điều khiển.
+
+### Trạng thái dùng chung — `CancellationFlag` {#shared-state-cancellationflag}
+
+`CancellationFlag` là bản ghi trạng thái nguyên tử công khai được chia sẻ qua
+`Shared<CancellationFlag>` giữa mọi `CancellationToken`,
+`CancellationTokenSource` và `CancelScope` trong một nhóm hủy bỏ:
+
+| Phương thức | Chữ ký | Hành vi |
+|---|---|---|
+| `CancellationFlag.new` | `fn new() -> CancellationFlag` | Tạo một cờ đang hoạt động (chưa hủy) với các sổ đăng ký tiến trình chờ, callback và con yếu (weak-child) rỗng. |
+| `is_cancelled` | `fn is_cancelled(&self) -> Bool` | Kiểm tra `Acquire` không khóa dựa trên từ trạng thái hủy bỏ. |
+| `reason` | `fn reason(&self) -> Maybe<CancelReason>` | Trả về bản sao của lý do hủy bỏ thắng cuộc, hoặc `Maybe.None` khi đang hoạt động. |
+| `cancel_with` | `fn cancel_with(&self, r: CancelReason) -> Bool` | Chuyển trạng thái một lần từ hoạt động sang đã hủy, rút cạn các tiến trình chờ, callback đồng bộ và cờ con yếu bên ngoài khóa của chúng, và chỉ trả về `true` cho bên gọi thắng cuộc. |
 
 `CancellationToken` triển khai `Clone`. Bản gốc và các bản sao của nó dùng chung một cờ hủy bỏ, kể cả khi một token được sao chép bên trong `Maybe<CancellationToken>`. Gọi `cancel()` trên bất kỳ handle nào trong số này làm cho `is_cancelled()` trở thành true đối với tất cả chúng. Một `CancellationToken.new()` riêng biệt có cờ riêng của nó.
 
@@ -947,8 +968,8 @@ của nguồn cha. Điều này làm cho khả năng truy vết có cấu trúc 
 
 ```verum
 select {
-    r   = work().await           => Ok(r),
-    res = token.cancelled().await => Err(res),
+    r   = work().await            => Result.Ok(r),
+    res = token.cancelled().await => Result.Err(res),
 }
 ```
 
@@ -1013,26 +1034,111 @@ async fn next_shutdown_signal() -> Result<Signal, SignalStreamError> {
 
 ## Bộ định thời (Timer) {#timers}
 
+Các bộ định thời bất đồng bộ đơn điệu nằm trong `core.async.timer`, và các kiểu chu kỳ
+định kỳ nằm trong `core.async.interval` (cũng như `TimerInterval` trong
+`core.async.timer`).
+
+### Ngủ, trì hoãn và hết thời gian chờ (`core.async.timer`) {#sleep-delay-and-timeout-core-async-timer}
+
+Lưu ý rằng **`delay` và `timeout` nhận `duration` TRƯỚC và `future` SAU**:
+
 ```verum
-sleep(duration) -> Sleep                   // await để tạm dừng
-sleep_ms(ms)                               sleep_secs(secs)
-sleep_until(deadline: Instant) -> SleepUntil
+sleep(duration: Duration) -> Sleep                     // Future<Output = ()>
+sleep_ms(ms: Int) -> Sleep
+sleep_secs(secs: Int) -> Sleep
+sleep_until(deadline: Instant) -> SleepUntil           // Future<Output = ()>
+poll_deadline(deadline: Instant, waker: &Waker) -> Poll<()>
 
-delay(future) -> Delay<F>                  // trì hoãn future theo một khoảng thời gian
-timeout(future, duration) -> Timeout<F>    // -> Result<T, TimeoutError>
-debounce(future) -> Debounce<F>            // triệt tiêu các lời gọi liên tiếp quá nhanh
-throttle(future) -> Throttle<F>            // giới hạn tốc độ
-
-interval(duration) -> Interval              // luồng kích hoạt theo lịch
+delay<F: Future>(duration: Duration, future: F) -> Delay<F>             // Output = F.Output
+timeout<F: Future>(duration: Duration, future: F) -> Timeout<F>         // Output = Result<F.Output, TimeoutError>
+timeout_ms<F: Future>(ms: Int, future: F) -> Timeout<F>
 ```
 
 ```verum
-let mut ticker = Interval.new(500.millis());
-loop {
-    ticker.tick().await;
-    update_ui();
+mount core.async.timer.{timeout, TimeoutError};
+mount core.time.Duration;
+
+async fn fetch_bounded() -> Result<Text, TimeoutError> {
+    timeout(Duration.from_secs(5), fetch_data()).await
 }
 ```
+
+### Các struct trạng thái `Debounce` và `Throttle` (`core.async.timer`) {#debounce-and-throttle-state-structs-core-async-timer}
+
+`Debounce` và `Throttle` là các struct kiểm soát tốc độ có trạng thái (không phải hàm tự do
+bọc một future đơn lẻ):
+
+| Kiểu | Hàm tạo & phương thức | Ngữ nghĩa |
+|---|---|---|
+| `Debounce` | `Debounce.new(delay: Duration)`, `trigger(&mut self)`, `is_settled(&self) -> Bool`, `async fn settled(&self)`, `reset(&mut self)` | Mỗi lần `trigger()` đẩy thời hạn ra thêm `delay`; `settled().await` hoàn tất khi `delay` trôi qua mà không có lần kích hoạt mới hơn. |
+| `Throttle` | `Throttle.new(interval: Duration)`, `try_acquire(&mut self) -> Bool`, `async fn acquire(&mut self)`, `reset(&mut self)` | Cho phép tối đa một thao tác mỗi `interval`; lần gọi đầu tiên thành công ngay lập tức, các lần gọi sau chờ đến `last_allowed + interval`. |
+
+```verum
+mount core.async.timer.{Debounce, Throttle};
+
+async fn debounced_search() {
+    let mut debouncer = Debounce.new(250.millis());
+    debouncer.trigger();
+    debouncer.settled().await;
+}
+
+async fn rate_limited_poll() {
+    let mut limiter = Throttle.new(100.millis());
+    limiter.acquire().await;   // chạy ngay ở lần gọi đầu tiên
+    limiter.acquire().await;   // chờ đến 100 ms sau lần gọi trước
+}
+```
+
+### So sánh các kiểu chu kỳ (Interval) {#interval-types-comparison}
+
+Có bốn kiểu chu kỳ trong `core.async` dành cho các mô hình thực thi khác nhau —
+hãy chọn kiểu phù hợp với nhu cầu dùng vòng lặp chặn, gọi `.tick().await` bất đồng bộ,
+hay một `Stream` có thể tổ hợp:
+
+| Kiểu / Hàm tạo | Mô-đun | Dạng API | Hành vi |
+|---|---|---|---|
+| `Interval` | `core.async.interval` | Hàm chặn `tick(&mut self) -> Int` | Cho **luồng đang gọi** ngủ qua `Time.sleep`; trả về số chu kỳ đã trôi qua (`1` bình thường, `> 1` nếu bỏ lỡ nhịp) và bắt kịp mà không bị trôi. |
+| `AsyncInterval` (`interval(period: Duration)`, `interval_ms(ms: Int)`) | `core.async.interval` | `Stream<Item = ()>` | Luồng không chặn phát ra `()` mỗi `period` (chu kỳ âm được kẹp về `0`); tổ hợp được với các bộ tổ hợp `StreamExt`. |
+| `TimerInterval` | `core.async.timer` | Hàm bất đồng bộ `tick(&mut self).await -> Instant` | Phương thức bất đồng bộ trả về `Instant` đơn điệu đã lên lịch của mỗi nhịp bằng `sleep_until`. Hàm tạo: `TimerInterval.new(period)` và `TimerInterval.immediate(period)`. |
+| `StreamInterval` (`interval(period_ms: Int)`) | `core.async.stream` | `Stream<Item = ()>` | Chỗ giữ chỗ luồng mili-giây số nguyên gọn nhẹ có `poll_next` hiện trả về `Poll.Ready(Maybe.Some(()))` ngay lập tức; hãy ưu tiên `core.async.interval.interval(Duration)` hoặc `TimerInterval` cho việc điều nhịp định thời thực thụ. |
+
+### Chu kỳ định kỳ (`core.async.interval`) {#periodic-intervals-core-async-interval}
+
+```verum
+mount core.async.interval.{Interval, AsyncInterval, interval, interval_ms};
+mount core.async.timer.TimerInterval;
+
+// 1. Bộ định nhịp luồng dạng chặn (trả về số nhịp đã trôi qua)
+fn blocking_heartbeat() {
+    let mut ticker = Interval.new(500.millis());
+    let elapsed_ticks = ticker.tick();
+    if elapsed_ticks > 1 {
+        print(f"missed {elapsed_ticks - 1} tick(s)");
+    }
+}
+
+// 2. Bộ định nhịp phương thức bất đồng bộ (trả về Instant đã lên lịch)
+async fn async_heartbeat() {
+    let mut ticker = TimerInterval.new(500.millis());
+    loop {
+        let _tick_at = ticker.tick().await;
+        update_ui();
+    }
+}
+
+// 3. Bộ định nhịp dựa trên Stream (tổ hợp với StreamExt)
+async fn five_ticks() {
+    interval(100.millis())
+        .take(5)
+        .for_each(|_| { print("tick"); })
+        .await;
+}
+```
+
+| Kiểu | Hàm tạo & phương thức |
+|---|---|
+| `Interval` | `Interval.new(period: Duration)`, `Interval.immediate(period: Duration)`, `tick(&mut self) -> Int`, `period(&self) -> Duration`, `reset(&mut self)` |
+| `AsyncInterval` | `AsyncInterval.new(period: Duration)`, `interval(period: Duration) -> AsyncInterval`, `interval_ms(ms: Int) -> AsyncInterval`, `reset(&mut self)`, `Stream<Item = ()>` |
 
 ---
 
@@ -1221,16 +1327,24 @@ khi một `AsyncRuntime` đang hoạt động trên luồng đó và `Maybe.None
 ## `Waker` và `Context` {#waker-and-context}
 
 ```verum
-type Waker is { ... };
-type Context<'a> is { waker: &'a Waker };
-type RawWaker     is { ... };
-type RawWakerVTable is { ... };
+public type affine Waker is { raw: RawWaker };
+public type Context is { waker: &Waker };
+public type RawWaker is { data: &unsafe Byte, vtable: RawWakerVTable };
+public type RawWakerVTable is {
+    clone: fn(&unsafe Byte) -> RawWaker,
+    wake: fn(&unsafe Byte),
+    wake_by_ref: fn(&unsafe Byte),
+    drop: fn(&unsafe Byte),
+};
 
 noop_waker() -> Waker
-Context.from_waker(&waker) -> Context<'a>
+noop_context() -> Context
+Context.from_waker(waker: &Waker) -> Context
+cx.waker() -> &Waker
 
 waker.wake()         // tiêu thụ, đưa tác vụ vào hàng đợi
 waker.wake_by_ref()  // đưa vào hàng đợi mà không tiêu thụ
+waker.will_wake(&other) -> Bool
 waker.clone()
 ```
 
@@ -1286,6 +1400,8 @@ Các mô hình triển khai tiêu biểu:
 
 ```verum
 mount core.async.backoff.{Backoff, BackoffStrategy};
+mount core.async.timer.sleep;
+mount core.time.Duration;
 
 let mut bo = Backoff.exponential_full_jitter(
     Duration.from_millis(100),
@@ -1294,10 +1410,10 @@ let mut bo = Backoff.exponential_full_jitter(
 
 loop {
     match try_operation() {
-        Ok(r)    => return r,
-        Err(_)   => match bo.next_delay() {
-            Some(d) => async_sleep(d).await,
-            None    => return Err(MaxAttemptsReached),
+        Result.Ok(r)  => return Result.Ok(r),
+        Result.Err(_) => match bo.next_delay() {
+            Maybe.Some(d) => sleep(d).await,
+            Maybe.None    => return Result.Err(MaxAttemptsReached),
         },
     }
 }
@@ -1316,6 +1432,99 @@ Số học nguyên có chống tràn trên đơn vị micro-giây. Một khi
 `base × 2^attempt` vượt ngưỡng tràn `UInt64`, giá trị thô
 sẽ bão hòa tại `cap_us` — các giá trị `max_attempts` quá lớn
 sẽ chững lại ở mức trần đã cấu hình thay vì bị quay vòng.
+
+---
+
+## Giao thức I/O bất đồng bộ (`core.async.io_protocols`) {#async-i-o-protocols-core-async-ioprotocols}
+
+Các giao thức I/O bất đồng bộ dựa trên poll và các bộ điều hợp future dùng một lần thuộc quyền sở hữu
+(xuất lại `IoResult`, `IoErrorKind` và `StreamError` từ `core.io.protocols`):
+
+```verum
+public type AsyncRead is protocol {
+    fn poll_read(&mut self, cx: &mut Context, buf: &mut List<Byte>) -> Poll<IoResult<Int>>;
+};
+
+public type AsyncWrite is protocol {
+    fn poll_write(&mut self, cx: &mut Context, buf: List<Byte>) -> Poll<IoResult<Int>>;
+    fn poll_flush(&mut self, cx: &mut Context) -> Poll<IoResult<()>>;
+    fn poll_shutdown(&mut self, cx: &mut Context) -> Poll<IoResult<()>>;
+};
+
+public type AsyncBufRead is protocol {
+    fn poll_fill_buf(&mut self, cx: &mut Context) -> Poll<IoResult<List<Byte>>>;
+    fn consume(&mut self, amt: Int);
+};
+```
+
+| Bộ điều hợp / Hàm tạo | Chữ ký | Hành vi |
+|---|---|---|
+| `ReadFuture<R>` / `read_async` | `fn read_async<R: AsyncRead>(reader: R, buf: List<Byte>) -> ReadFuture<R>` | `Future<Output = IoResult<Int>>`; poll `reader.poll_read(cx, &mut self.buf)`. |
+| `WriteFuture<W>` / `write_async` | `fn write_async<W: AsyncWrite>(writer: W, buf: List<Byte>) -> WriteFuture<W>` | `Future<Output = IoResult<Int>>`; lặp qua các lần ghi từng phần cho đến khi ghi hết toàn bộ byte, báo `WriteZero` nếu ghi được 0 byte trên đầu vào khác rỗng và `InvalidData` nếu số byte vượt phạm vi hợp lệ. |
+| `FlushFuture<W>` / `flush_async` | `fn flush_async<W: AsyncWrite>(writer: W) -> FlushFuture<W>` | `Future<Output = IoResult<()>>`; poll `writer.poll_flush(cx)`. |
+
+Xem [`core.io`](/vi/docs/stdlib/io) để biết các giao thức đồng bộ `Read`/`Write`/`Seek`/`BufRead`
+và các lớp bọc tệp/luồng cụ thể.
+
+---
+
+## Hàng rào panic bất đồng bộ (`core.async.panic_fence`) {#async-panic-boundary-core-async-panicfence}
+
+`PanicFence<F>` bọc một `Future` tường minh để các panic phát sinh trong `F.poll`
+được bắt lại và chuyển thành `Result.Err(IntrinsicPanicInfo)` thay vì
+làm bung ngăn xếp tác vụ của bộ thực thi một cách âm thầm:
+
+```verum
+mount core.async.panic_fence.{PanicFence, panic_safe};
+mount core.intrinsics.control.IntrinsicPanicInfo;
+
+public type PanicFence<F: Future> is {
+    inner: F,
+    complete: Bool,
+};
+
+public fn panic_safe<F: Future>(future: F) -> PanicFence<F>;
+// implement<F: Future> Future for PanicFence<F> {
+//     type Output = Result<F.Output, IntrinsicPanicInfo>;
+// }
+```
+
+- **Có thể thử lại khi đang pending:** `Poll.Pending` đặt lại cờ hoàn thành để các lần poll tiếp theo tiếp tục điều phối future bên trong bình thường.
+- **Hoàn thành một lần:** Cả `Poll.Ready(Result.Ok(value))` lẫn một panic bị bắt (`Poll.Ready(Result.Err(info))`) đều kết thúc hàng rào; poll lại sẽ gây panic với `"PanicFence polled after completion"`.
+- **Sở hữu tại chỗ:** Hàng rào giữ `inner` sống cho đến khi chính hàng rào bị hủy (drop), cho phép một giá trị sẵn sàng mượn từ `inner` hoặc ngữ cảnh của bên gọi.
+- **Biên `Future` tường minh:** Truyền vào một giá trị `Future` tường minh; các lời gọi `async fn` eager thông thường thực thi ngay tại thời điểm gọi và cần một biên tại điểm gọi. Chỉ nên dành `panic_safe` cho các biên xử lý từng yêu cầu hoặc từng kết nối thay vì bọc tràn lan hạ tầng bộ thực thi.
+
+---
+
+## Chẩn đoán runtime (`core.async.diagnostics`) {#runtime-diagnostics-core-async-diagnostics}
+
+Các ảnh chụp nội soi chỉ đọc về trạng thái tác vụ bất đồng bộ, không có bề mặt
+biến đổi dữ liệu và không làm rò rỉ continuation (bổ trợ cho `core.mem.diagnostics` và
+`core.diagnostics`):
+
+### `TaskLifecycleState` {#tasklifecyclestate}
+
+Triển khai `Display` (chữ thường `"pending"`..`"failed"`), `Debug`, `PartialEq` và `Eq`:
+
+| Biến thể | Kết thúc? | Ý nghĩa |
+|---|---|---|
+| `Pending` | Không | Đã khởi chạy nhưng chưa được poll. |
+| `Running` | Không | Đang thực thi trên một bộ thực thi. |
+| `Parked` | Không | Đã trả về `Poll.Pending`; đang chờ trên một `Waker`. |
+| `Completed` | Có | Đã kết thúc bình thường với một giá trị. |
+| `Cancelled` | Có | Bị hủy tường minh trước khi tạo ra giá trị. |
+| `Failed` | Có | Gây panic trong khi thực thi (thông điệp nằm trong `last_error`). |
+
+### `TaskInfo` {#taskinfo}
+
+Triển khai `Display` (tóm tắt log một dòng) và `Debug` (kết xuất hậu kiểm nhiều dòng):
+
+| Thành phần | Chữ ký / Kiểu | Mô tả |
+|---|---|---|
+| `TaskInfo.new` | `fn new(id: TaskId, state: TaskLifecycleState, name: Text, poll_count: Int, last_error: Text) -> TaskInfo` | Khởi tạo một ảnh chụp tác vụ. |
+| `id` | `fn id(&self) -> &TaskId` | Định danh tác vụ ổn định. |
+| `is_terminal` | `fn is_terminal(&self) -> Bool` | `true` đối với `Completed`, `Cancelled` hoặc `Failed`. |
+| `format_panic_context` | `fn format_panic_context(&self) -> Text` | Khối ngữ cảnh panic thụt lề hai dấu cách bao gồm `id`, `state`, `name`, `poll_count` và `last_error` tùy chọn. |
 
 ---
 

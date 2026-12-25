@@ -1,61 +1,31 @@
 ---
 title: "core.metrics — Instrumentasi yang kompatibel dengan Prometheus dan OTel"
-description: "Primitif Counter / UpDownCounter / Gauge / Histogram bebas-kunci, registri kardinalitas-terbatas, penyandi format teks Prometheus (0.0.4), protokol pengekspor yang dapat dipasang-lepas, serta meter EWMA bergaya Dropwizard."
+description: "Primitif Counter, UpDownCounter, Gauge, dan Histogram bebas-kunci, snapshot Registry berkardinalitas-terbatas, AtomicF64, penyandian format teks Prometheus (0.0.4), protokol MetricsExporter yang dapat dipasang-lepas, serta meter laju EWMA bergaya Dropwizard."
 status: regression-only
+status_detail: "Pengujian kesesuaian interpreter lulus untuk core.metrics.ewma (stable), mencakup core.metrics.label (regression-only), serta mencakup sebagian core.metrics.histogram dan core.metrics.value; registri, pengekspor, instrumen, dan penyandian teks Prometheus masih berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "4e6fbc4e795daab6"
+canonicalSha256: "410feb1d46b4cfcc"
 slug: "/id/docs/stdlib/metrics"
 ---
 
 # `core.metrics` — registri metrik {#core-metrics-metrics-registry}
 
-Registri mengelompokkan counter, gauge, dan histogram menurut nama metrik dan
-nilai label. Penyandi Prometheus menulis pengamatannya ke buffer teks.
-Instrumen skalar menggunakan operasi atomik. Pengamatan histogram memperbarui
-setiap ember kumulatif yang cocok, jumlah total nilai (sum), dan total hitungan
-(count).
+**Lapisan:** Ring 3 (`runtime`) · **Mount:** `mount core.metrics.*;` (dan `mount core.metrics.ewma.*;` / `mount core.metrics.value.AtomicF64;` untuk primitif khusus)
 
-## Tata letak modul {#module-layout}
+`core.metrics` menyediakan instrumentasi agregat bebas-kunci yang kompatibel
+dengan OpenTelemetry dan natif untuk Prometheus. Sebuah `Registry`
+mengelompokkan instrumen skalar (`Counter`, `UpDownCounter`, `Gauge`) serta
+distribusi `Histogram` kumulatif ke dalam keluarga bernama yang dikunci oleh
+tupel `LabelSet` terurut, menegakkan batas atas kardinalitas per keluarga
+(`MAX_LABEL_CARDINALITY_PER_FAMILY`), dan merender snapshot melalui penyandi
+teks Prometheus 0.0.4 atau implementasi `MetricsExporter` kustom.
 
-| Submodul | Tujuan |
-|-----------|---------|
-| `core.metrics` (mod) | Ekspor ulang datar untuk permukaan publik utama |
-| `core.metrics.label` | `LabelSet`, `LabelValue` — daftar terurut yang dikunci berdasarkan label keluarga |
-| `core.metrics.value` | `AtomicF64` — double IEEE-754 melalui pola bit `AtomicU64` |
-| `core.metrics.instrument` | `Counter`, `UpDownCounter`, `Gauge` |
-| `core.metrics.histogram` | `HistogramBuckets`, `Histogram`, `HistogramSnapshot`, `DEFAULT_BUCKETS` |
-| `core.metrics.registry` | `Registry`, `MetricFamily`, `MetricKind`, `MetricSample`, `MetricEntry`, `*Config`, `*Handle`, `MAX_LABEL_CARDINALITY_PER_FAMILY` |
-| `core.metrics.exporter` | Protokol `MetricsExporter`, `ExportResult` |
-| `core.metrics.prometheus` | Penyandi format teks 0.0.4 (`encode`, `encode_into`) |
-| `core.metrics.ewma` | `Ewma`, `TimeDecayingEwma`, `RateMeter`, `LOAD_AVG_1/5/15` — estimator laju yang dihaluskan |
+Pilih `core.metrics` untuk counter agregat, gauge, histogram latensi, dan
+rata-rata bergerak tertimbang eksponensial. Pilih [`core.tracing`](./tracing.md)
+untuk span terdistribusi per-permintaan dan propagasi W3C Trace Context.
 
-## Taksonomi instrumen {#instrument-taxonomy}
-
-| Instrumen | Semantik | `# TYPE` Prometheus | Instrumen OTel |
-|------------|-----------|---------------------|-----------------|
-| `Counter` | Monotonik; `inc()`, `add(v)` (panik jika `v < 0.0`; mengabaikan `NaN`/tak hingga), `value()` | `counter` | `Counter` |
-| `UpDownCounter` | Dua arah; `add(v)`, `sub(v)`, `inc()`, `dec()`, `value()` (mengabaikan `NaN`/tak hingga) | `gauge` | `UpDownCounter` |
-| `Gauge` | Sembarang `set(v)`, `add(v)`, `sub(v)`, `inc()`, `dec()`, `value()` (mengabaikan `NaN`/tak hingga) | `gauge` | `ObservableGauge` |
-| `Histogram` | Batas ember kumulatif tetap + sum + count; `observe(v)`, `snapshot()` | `histogram` | `Histogram` |
-
-Semua instrumen skalar didukung oleh `AtomicF64` (membungkus `AtomicU64` yang
-pola bitnya merepresentasikan double IEEE-754). Hitungan ember histogram
-menggunakan `AtomicU64` per ember; jumlah nilainya adalah `AtomicF64` dan total
-hitungannya adalah `AtomicU64`. Semua operasi atomik menggunakan
-`MemoryOrdering.Relaxed` — semantik scrape menoleransi sedikit penyimpangan baca.
-
-## Pendaftaran {#registration}
-
-Gunakan rekaman konfigurasi (`CounterConfig`, `UpDownCounterConfig`,
-`GaugeConfig`, atau `HistogramConfig`) untuk mendaftarkan setiap keluarga
-metrik. `labels` memberikan nama-nama label secara berurutan. Mendaftarkan
-ulang nama yang sudah ada dengan `MetricKind` yang sama akan mengembalikan
-keluarga yang ada; mendaftarkannya ulang dengan jenis berbeda akan memicu
-panik. Panggil `with` dengan nilai label dalam urutan yang sama, atau
-`unlabeled()` untuk keluarga tanpa label. `Shared<Instrument>` yang
-dikembalikan memiliki referensi ke instrumen bersama; panggil `get()` untuk
-mencatat nilai.
+## Mulai cepat {#quick-start}
 
 ```verum
 mount core.metrics.{Registry, CounterConfig, encode};
@@ -75,7 +45,7 @@ fn scrape() -> Text {
 }
 ```
 
-Teks yang dihasilkan adalah
+Keluaran tersandi:
 
 ```text
 # HELP http_requests_total Completed requests
@@ -83,174 +53,254 @@ Teks yang dihasilkan adalah
 http_requests_total{method="GET"} 3
 ```
 
-Menyelesaikan keluarga dan nilai label yang sama lagi akan mengembalikan
-instrumen yang sama. Menyimpan handle yang sudah diselesaikan menghindari
-pemindaian melalui entri-entri keluarga pada setiap pengamatan.
+## Tata letak modul {#module-layout}
 
-`LabelSet` juga menyediakan `LabelSet.new()`, `LabelSet.from_slice(&[&Text])`,
-`LabelSet.from_list(List<LabelValue>)`, `push`, `values`, `len`, `is_empty`,
-`equals`, dan `clone`.
+`mount core.metrics.*;` mengekspor ulang `LabelSet`, `LabelValue`, `Counter`, `UpDownCounter`, `Gauge`, `Histogram`, `HistogramBuckets`, `DEFAULT_BUCKETS`, `Registry`, `CounterConfig`, `UpDownCounterConfig`, `GaugeConfig`, `HistogramConfig`, `MetricFamily`, `MetricEntry`, `MetricSample`, `MetricKind`, `MetricsExporter`, `ExportResult`, `encode`, dan `encode_into`.
 
-## Ember histogram {#histogram-buckets}
+| Submodul | Permukaan publik |
+| --- | --- |
+| `core.metrics.label` | `LabelSet`, `LabelValue` (`Text`) — nilai label berurutan-penyisipan per deret waktu |
+| `core.metrics.value` | `AtomicF64` — double IEEE-754 bebas-kunci di atas pola bit `AtomicU64` |
+| `core.metrics.instrument` | `Counter`, `UpDownCounter`, `Gauge` |
+| `core.metrics.histogram` | `Histogram`, `HistogramBuckets`, `HistogramSnapshot`, `DEFAULT_BUCKETS` |
+| `core.metrics.registry` | `Registry`, `MetricFamily`, `MetricKind`, `MetricSample`, `MetricEntry`, `CounterConfig`, `UpDownCounterConfig`, `GaugeConfig`, `HistogramConfig`, `CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`, `MAX_LABEL_CARDINALITY_PER_FAMILY` |
+| `core.metrics.exporter` | Protokol `MetricsExporter`, `ExportResult` |
+| `core.metrics.prometheus` | Format eksposisi teks Prometheus 0.0.4 (`encode`, `encode_into`) |
+| `core.metrics.ewma` | `Ewma`, `TimeDecayingEwma`, `RateMeter`, `LOAD_AVG_1`, `LOAD_AVG_5`, `LOAD_AVG_15` |
 
-```text
-HistogramBuckets.defaults() -> HistogramBuckets                   // 11 batas atas dari 5 ms hingga 10 dtk
-HistogramBuckets.custom(bounds: &[Float]) -> HistogramBuckets     // diurutkan dan dideduplikasi saat konstruksi
-HistogramBuckets.linear(start: Float, width: Float, count: Int) -> HistogramBuckets
-HistogramBuckets.exponential(start: Float, factor: Float, count: Int) -> HistogramBuckets
-HistogramBuckets.bounds(&self) -> &List<Float>
-HistogramBuckets.len(&self) -> Int
-HistogramBuckets.clone(&self) -> HistogramBuckets
+## Taksonomi instrumen {#instrument-taxonomy}
+
+| Instrumen | Metode | Semantik | `# TYPE` Prometheus | Instrumen OTel |
+| --- | --- | --- | --- | --- |
+| `Counter` | `new()`, `inc()`, `add(v: Float)`, `value() -> Float` | Monotonik; mengalami panic jika `v < 0.0`; secara diam-diam mengabaikan masukan `NaN` dan tak terhingga | `counter` | `Counter` |
+| `UpDownCounter` | `new()`, `inc()`, `dec()`, `add(v: Float)`, `sub(v: Float)`, `value() -> Float` | Dua arah; secara diam-diam mengabaikan masukan `NaN` dan tak terhingga | `gauge` | `UpDownCounter` |
+| `Gauge` | `new()`, `set(v: Float)`, `inc()`, `dec()`, `add(v: Float)`, `sub(v: Float)`, `value() -> Float` | Nilai sembarang; secara diam-diam mengabaikan masukan `NaN` dan tak terhingga | `gauge` | `ObservableGauge` |
+| `Histogram` | `new(buckets)`, `observe(value: Float)`, `snapshot() -> HistogramSnapshot` | Hitungan `AtomicU64` per-ember kumulatif, total hitungan `AtomicU64`, jumlah `AtomicF64` | `histogram` | `Histogram` |
+
+Semua instrumen skalar menyimpan nilai di dalam `AtomicF64` menggunakan
+`MemoryOrdering.Relaxed`. Pembaruan ember histogram juga menggunakan
+`MemoryOrdering.Relaxed` sehingga pengamatan tetap bebas-kunci; pengambilan
+konkuren dapat mengamati sedikit kemiringan pembacaan lintas ember, hitungan,
+dan jumlah. Berbeda dengan instrumen skalar, `Histogram.observe` tidak
+menyaring masukan `NaN` atau tak terhingga.
+
+### Contoh `Gauge` dan `UpDownCounter` {#gauge-and-updowncounter-example}
+
+```verum
+mount core.metrics.{Registry, GaugeConfig, UpDownCounterConfig};
+
+fn track_pool_state(registry: &Registry) {
+    let active_conns = registry.up_down_counter(UpDownCounterConfig {
+        name: "db_connections_active",
+        help: "Active pooled database connections",
+        labels: ["pool"],
+    });
+    let queue_depth = registry.gauge(GaugeConfig {
+        name: "worker_queue_depth",
+        help: "Current queued jobs",
+        labels: [],
+    });
+
+    let primary: Text = "primary";
+    let conn_metric = active_conns.with(&[&primary]);
+    conn_metric.get().inc();
+    conn_metric.get().add(3.0);
+    conn_metric.get().dec();
+    assert_eq(conn_metric.get().value(), 3.0);
+
+    let depth = queue_depth.unlabeled();
+    depth.get().set(42.0);
+    depth.get().sub(2.0);
+    assert_eq(depth.get().value(), 40.0);
+}
 ```
 
-Set bawaan (`DEFAULT_BUCKETS`) adalah bawaan `client_golang` Prometheus:
-`[0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0]`. Setiap ember
-berhingga mencakup semua pengamatan yang kurang dari atau sama dengan batas
-atasnya. Ember `+Inf` berisi jumlah total pengamatan.
+### `Histogram`, `HistogramBuckets`, dan `HistogramSnapshot` {#histogram-histogrambuckets-and-histogramsnapshot}
 
-| Resep ember | Kapan digunakan |
-|---------------|-------------|
-| `defaults()` | Latensi HTTP/RPC, fenomena apa pun yang membentang dari beberapa milidetik hingga beberapa detik |
-| `exponential(start, factor, count)` | Rentang dinamis lebar (kedalaman antrean, ukuran berkas) |
-| `linear(start, width, count)` | Rentang seragam sempit (ember tingkat galat 0–100%) |
-| `custom(&bounds)` | Penyelarasan ember SLO (0.2 / 0.5 / 1.0 / … untuk dasbor P95/P99) |
+| Tipe | API | Catatan |
+| --- | --- | --- |
+| `HistogramBuckets` | `defaults()`, `custom(bounds: &[Float])`, `linear(start: Float, width: Float, count: Int)`, `exponential(start: Float, factor: Float, count: Int)`, `bounds(&self) -> &List<Float>`, `len(&self) -> Int`, `clone(&self)` | `custom` mengurutkan menaik dan menghapus duplikat; `DEFAULT_BUCKETS` memiliki 11 batas (`0.005` hingga `10.0`) |
+| `Histogram` | `new(buckets: HistogramBuckets)`, `observe(&self, value: Float)`, `snapshot(&self) -> HistogramSnapshot` | Menambah setiap ember di mana `value <= bound`, ditambah `count` dan `sum` |
+| `HistogramSnapshot` | `bounds(&self) -> &List<Float>`, `counts(&self) -> &List<UInt64>`, `count(&self) -> UInt64`, `sum(&self) -> Float` | Snapshot milik sendiri hanya-baca (`core.metrics.histogram.HistogramSnapshot`) |
 
-## `Registry` + `MetricKind` {#registry-metrickind}
+| Resep ember | Paling cocok untuk |
+| --- | --- |
+| `HistogramBuckets.defaults()` | Latensi HTTP/RPC yang membentang dari milidetik hingga detik |
+| `HistogramBuckets.exponential(start, factor, count)` | Rentang dinamis lebar seperti ukuran payload atau kedalaman antrean |
+| `HistogramBuckets.linear(start, width, count)` | Rentang seragam seperti rasio persentase |
+| `HistogramBuckets.custom(&bounds)` | Ambang SLO eksplisit untuk peringatan P95/P99 |
+
+```verum
+mount core.metrics.{Registry, HistogramConfig, HistogramBuckets};
+mount core.metrics.histogram.HistogramSnapshot;
+
+fn record_latency(registry: &Registry) -> HistogramSnapshot {
+    let latency = registry.histogram(HistogramConfig {
+        name: "http_request_duration_seconds",
+        help: "Request duration in seconds",
+        labels: ["route"],
+        buckets: HistogramBuckets.custom(&[0.01, 0.05, 0.25, 1.0]),
+    });
+
+    let route: Text = "/orders";
+    let hist = latency.with(&[&route]);
+    hist.get().observe(0.032);
+    hist.get().observe(0.180);
+
+    let snap: HistogramSnapshot = hist.get().snapshot();
+    assert_eq(snap.count(), 2_u64);
+    assert(snap.sum() > 0.21);
+    snap
+}
+```
+
+## Pendaftaran, `LabelSet`, dan snapshot (`core.metrics.registry`, `core.metrics.label`) {#registration-labelset-and-snapshots-core-metrics-registry-core-metrics-label}
+
+### Pendaftaran dan handle {#registration-and-handles}
+
+Daftarkan keluarga dengan `registry.counter(CounterConfig)`, `registry.up_down_counter(UpDownCounterConfig)`, `registry.gauge(GaugeConfig)`, dan `registry.histogram(HistogramConfig)`. Mendaftarkan ulang nama metrik yang sudah ada dengan `MetricKind` yang sama akan mengembalikan keluarga yang ada; mendaftarkan ulang dengan `MetricKind` berbeda akan memicu panic.
+
+Setiap pendaftaran mengembalikan handle (`CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`) dengan `.with(&[&Text]) -> Shared<Instrument>` dan `.unlabeled() -> Shared<Instrument>`. Penyelesaian nilai label yang sama mengembalikan instrumen bersama yang sama; simpan handle `Shared<Instrument>` di cache pada jalur panas untuk menghindari pengulangan pemindaian linear yang dilindungi mutex.
+
+### API `LabelSet` (`core.metrics.label`) {#labelset-api-core-metrics-label}
+
+`LabelSet` menyimpan nilai `List<LabelValue>` terurut (sesuai urutan `label_names` keluarga): `LabelSet.new()`, `LabelSet.from_slice(values: &[&Text])`, `LabelSet.from_list(values: List<LabelValue>)`, `push(&mut self, value: LabelValue)`, `values(&self) -> &List<LabelValue>`, `len(&self) -> Int`, `is_empty(&self) -> Bool`, `equals(&self, other: &LabelSet) -> Bool` (peka urutan), dan `clone(&self) -> LabelSet`.
+
+### `Registry.snapshot()` dan `MetricFamily` {#registry-snapshot-and-metricfamily}
 
 ```verum
 public type MetricKind is KCounter | KUpDownCounter | KGauge | KHistogram;
-
 public type MetricSample is Scalar(Float) | Distribution(HistogramSnapshot);
 public type MetricEntry is { public labels: LabelSet, public sample: MetricSample };
 ```
 
-`Registry.snapshot()` mengembalikan `List<Shared<MetricFamily>>`. Untuk setiap
-keluarga, `family.get().snapshot_entries()` membaca deret dan mengembalikan
-`List<MetricEntry>` milik sendiri. Setiap entri menyimpan nilai label
-terurutnya dan pengamatan yang diambil pada pembacaan tersebut. Pencatatan
-setelahnya membiarkan nilai entri tersebut tidak berubah. Setiap penghitung
-histogram dibaca secara terpisah, sehingga pengamatan konkuren dapat tumpang
-tindih dengan scrape.
-
-## Format teks Prometheus {#prometheus-text-format}
+`MetricFamily` memaparkan `name(&self) -> &Text`, `help(&self) -> &Text`, `kind(&self) -> MetricKind`, `label_names(&self) -> &List<Text>`, dan `snapshot_entries(&self) -> List<MetricEntry>`.
 
 ```verum
-mount core.metrics.{Registry, encode, encode_into};
+mount core.metrics.{Registry, MetricEntry, MetricSample};
 
-fn append_scrape(registry: &Registry, body: &mut Text) {
-    encode_into(registry, body);
+fn inspect_registry(registry: &Registry) {
+    for family_ref in registry.snapshot() {
+        let family = family_ref.get();
+        let entries: List<MetricEntry> = family.snapshot_entries();
+        for entry in entries {
+            match entry.sample {
+                MetricSample.Scalar(v) => print(f"{family.name()} = {v}\n"),
+                MetricSample.Distribution(h) => print(f"{family.name()} count={h.count()} sum={h.sum()}\n"),
+            }
+        }
+    }
 }
 ```
 
-`encode` mengembalikan teks lengkap. `encode_into` menambahkannya ke buffer
-yang diberikan. Penyandi menggunakan setiap nama terdaftar secara verbatim.
-Ia meng-escape garis miring terbalik dan baris baru pada teks bantuan, dan juga
-meng-escape tanda kutip pada nilai label. Karakter UTF-8 dipertahankan.
+## Format teks Prometheus dan `MetricsExporter` {#prometheus-text-format-and-metricsexporter}
 
-Histogram memancarkan baris `_bucket` kumulatif untuk setiap batas atas,
-sebuah ember `+Inf`, `_sum`, dan `_count`. Penghitung dua arah
-(`UpDownCounter`) menggunakan tipe `gauge` Prometheus.
+### Eksposisi Prometheus (`core.metrics.prometheus`) {#prometheus-exposition-core-metrics-prometheus}
 
-## Protokol pengekspor {#exporter-protocol}
+`encode(registry: &Registry) -> Text` mengalokasikan penyangga dan menyandikan semua keluarga terdaftar; `encode_into(registry: &Registry, out: &mut Text)` menambahkan langsung ke penyangga yang disediakan pemanggil. String bantuan meloloskan `\` dan `\n`; nilai label meloloskan `\`, `\n`, dan `"`. Karakter UTF-8 diteruskan apa adanya. Histogram memancarkan baris `<name>_bucket{...,le="..."}` kumulatif, sebuah ember `+Inf`, `<name>_sum`, dan `<name>_count`.
+
+### Pengekspor kustom (`core.metrics.exporter`) {#custom-exporters-core-metrics-exporter}
 
 ```verum
-public type ExportResult is Success | Failure(Text);
+mount core.metrics.{Registry, MetricsExporter, ExportResult, encode};
+mount core.time.duration.Duration;
 
-public type MetricsExporter is protocol {
-    fn export(&self, registry: &Registry) -> ExportResult;
-    fn shutdown(&self, timeout: Duration) -> ExportResult;
-};
+type StdoutPrometheusExporter is {};
+
+implement MetricsExporter for StdoutPrometheusExporter {
+    fn export(&self, registry: &Registry) -> ExportResult {
+        let payload = encode(registry);
+        print(payload);
+        ExportResult.Success
+    }
+
+    fn shutdown(&self, _timeout: Duration) -> ExportResult {
+        ExportResult.Success
+    }
+}
 ```
 
-Modul `core.metrics.prometheus` menyediakan penyandian teks. Aplikasi yang
-melayani permintaan dapat menempatkan teks tersebut dalam respons HTTP.
-Pengekspor lain dapat mengimplementasikan protokol ini untuk transpornya.
+`ExportResult` memiliki dua varian: `Success` dan `Failure(Text)`.
 
-## `core.metrics.ewma` — estimator laju yang dihaluskan {#core-metrics-ewma-smoothed-rate-estimators}
+## `AtomicF64` bebas-kunci (`core.metrics.value`) {#lock-free-atomicf64-core-metrics-value}
 
-Tiga primitif berlapis untuk kuantitas yang "memberatkan data terbaru" yang
-memerlukan memori konstan alih-alih histogram penuh. Digunakan oleh rata-rata
-beban Unix, estimator SRTT TCP (RFC 6298 α = 0.125), pelacakan waktu respons
-penyeimbang beban, dan pemantau amplifikasi tulis penyimpanan.
+`AtomicF64` menyimpan `Float` IEEE-754 sebagai pola bit `UInt64` di dalam `AtomicU64`, menyediakan operasi float atomik bebas-kunci di semua target:
 
-### `Ewma` α-tetap {#fixed-α-ewma}
-
-$$S_t = \alpha \cdot x_t + (1 - \alpha) \cdot S_{t-1}$$
+| Metode | Tanda tangan | Perilaku |
+| --- | --- | --- |
+| `new` | `fn(v: Float) -> AtomicF64` | Menyandikan pola bit float awal |
+| `load` | `fn(&self, ord: MemoryOrdering) -> Float` | Pemuatan bit atomik yang didekodekan ke `Float` |
+| `store` | `fn(&self, v: Float, ord: MemoryOrdering)` | Penyimpanan bit atomik bebas-tunggu |
+| `fetch_add` | `fn(&self, v: Float, ord: MemoryOrdering) -> Float` | Loop coba ulang CAS; mengembalikan `Float` sebelumnya |
+| `fetch_sub` | `fn(&self, v: Float, ord: MemoryOrdering) -> Float` | Setara dengan `fetch_add(-v, ord)` |
 
 ```verum
-mount core.metrics.ewma.{Ewma};
+mount core.metrics.value.AtomicF64;
+mount core.sync.atomic.MemoryOrdering;
 
-let mut srtt = Ewma.new(0.125);  // SRTT TCP sesuai RFC 6298
-srtt.update(rtt_ms);
-let smoothed = srtt.value();
+let total = AtomicF64.new(10.0);
+let prev = total.fetch_add(2.5, MemoryOrdering.Relaxed);
+assert_eq(prev, 10.0);
+assert_eq(total.load(MemoryOrdering.Relaxed), 12.5);
 ```
 
-`Ewma.new(alpha)` menjepit `alpha <= 0.0` menjadi `0.001` dan `alpha > 1.0`
-menjadi `1.0`. Prasetel selaras dengan rata-rata beban `uptime` Unix
-menggunakan `LOAD_AVG_1` (`0.9200`), `LOAD_AVG_5` (`0.9835`), dan
-`LOAD_AVG_15` (`0.9945`): `Ewma.one_minute()`, `Ewma.five_minute()`, dan
-`Ewma.fifteen_minute()`. Pemanggilan `update` pertama mengisi benih tanpa
-pencampuran; `is_seeded()` dan `reset()` mengekspos serta membersihkan state
-benih tersebut.
+## Estimator laju yang dihaluskan (`core.metrics.ewma`) {#smoothed-rate-estimators-core-metrics-ewma}
 
-### `TimeDecayingEwma` (bergaya Dropwizard) {#timedecayingewma-dropwizard-style}
+Tiga estimator bermemori konstan untuk rata-rata tertimbang terkini dan laju kejadian:
 
-Untuk pengamatan yang datang dengan irama tidak seragam, faktor peluruhan
-memperhitungkan waktu aktual yang berlalu di antara stempel waktu `Instant`
-yang diteruskan ke `update(x, now)`:
-
-$$\text{decay} = e^{-\Delta t / \tau}, \quad S_t = S_{t-1} \cdot \text{decay} + x_t \cdot (1 - \text{decay})$$
-
-Bangun dengan `TimeDecayingEwma.new(tau: Duration)` atau
-`TimeDecayingEwma.one_minute()`. Modul ini menghitung `exp(-x)` secara internal
-menggunakan reduksi rentang dan polinomial Taylor derajat kelima (akurat
-hingga ~1e-6 untuk $x \in [0, 20]$) tanpa bergantung pada intrinsik matematika
-eksternal.
-
-### `RateMeter` — laju 1/5/15-menit Dropwizard {#ratemeter-dropwizard-1-5-15-minute-rate}
+| Ekspor | API | Semantik |
+| --- | --- | --- |
+| `LOAD_AVG_1` / `LOAD_AVG_5` / `LOAD_AVG_15` | `0.9200`, `0.9835`, `0.9945` | Konstanta peluruhan 1, 5, dan 15 menit Unix untuk periode pencuplikan 5 detik |
+| `Ewma` | `new(alpha: Float)`, `one_minute()`, `five_minute()`, `fifteen_minute()`, `update(&mut self, x: Float)`, `value(&self) -> Float`, `is_seeded(&self) -> Bool`, `reset(&mut self)` | Penghalusan $\alpha$-tetap: $S_t = \alpha \cdot x_t + (1 - \alpha) \cdot S_{t-1}$. Membatasi $\alpha \le 0$ ke `0.001` dan $\alpha > 1$ ke `1.0`. `update` pertama mengisi benih langsung tanpa pencampuran. |
+| `TimeDecayingEwma` | `new(tau: Duration)`, `one_minute()`, `update(&mut self, x: Float, now: Instant)`, `value(&self) -> Float`, `is_seeded(&self) -> Bool`, `reset(&mut self)` | Peluruhan waktu dinding: $\text{decay} = e^{-\Delta t / \tau}$, $S_t = S_{t-1} \cdot \text{decay} + x_t \cdot (1 - \text{decay})$. Menghitung $e^{-x}$ secara internal melalui reduksi rentang dan polinomial Taylor derajat lima (akurat hingga ~1e-6 pada $[0, 20]$). |
+| `RateMeter` | `new()`, `mark(&mut self, n: UInt64)`, `one_minute_rate(&self) -> Float`, `five_minute_rate(&self) -> Float`, `fifteen_minute_rate(&self) -> Float`, `count(&self) -> UInt64` | Kejadian/detik bergaya Dropwizard di seluruh jendela 1, 5, dan 15 menit dengan periode tick 5 detik. `count()` langsung diperbarui; pengakses laju mengembalikan `0.0` hingga tick 5 detik pertama berlalu. |
 
 ```verum
-mount core.metrics.ewma.{RateMeter};
+mount core.metrics.ewma.{Ewma, TimeDecayingEwma, RateMeter};
+mount core.time.duration.Duration;
+mount core.time.instant.Instant;
 
-let mut meter = RateMeter.new();
-meter.mark(1_u64);
-let one_min: Float = meter.one_minute_rate();
-let five_min: Float = meter.five_minute_rate();
-let fifteen_min: Float = meter.fifteen_minute_rate();
-let total: UInt64 = meter.count();
+fn sample_estimators(rtt_ms: Float) {
+    let mut srtt = Ewma.new(0.125);  // RFC 6298 TCP SRTT
+    srtt.update(rtt_ms);
+    let _smoothed: Float = srtt.value();
+
+    let mut latency_ema = TimeDecayingEwma.new(Duration.from_secs(30));
+    latency_ema.update(rtt_ms, Instant.now());
+
+    let mut meter = RateMeter.new();
+    meter.mark(1_u64);
+    let _total: UInt64 = meter.count();
+    let _rate_1m: Float = meter.one_minute_rate();
+}
 ```
 
-`RateMeter` melacak peristiwa per detik di seluruh jendela 1, 5, dan 15 menit
-dengan periode detak bawaan 5 detik. `mark(n)` langsung memperbarui `count()`
-dan memicu detak jendela setelah periode detak berlalu; sebelum detak pertama
-selesai, ketiga pengakses laju mengembalikan `0.0`.
-
-## Catatan kinerja {#performance-notes}
+## Performa dan kendali kardinalitas label {#performance-and-label-cardinality-control}
 
 | Operasi | Profil biaya | Perilaku konkurensi |
-|-----------|--------------|----------------------|
-| `Counter.inc()` / `add(v)` | Satu loop CAS `AtomicF64` (`MemoryOrdering.Relaxed`) | Bebas-kunci; mengulang hanya pada pembaruan konkuren |
-| `Gauge.set(v)` | Satu penyimpanan `AtomicU64` (`MemoryOrdering.Relaxed`) | Bebas-tunggu (wait-free) |
-| `Histogram.observe(v)` | Pemindaian linear atas batas ember + penambahan `AtomicU64` per ember yang cocok + atomik count & sum | Bebas-kunci; tanpa mutex pada jalur pengamatan |
-| `family.with(&labels)` | Pemindaian linear `O(entries)` atas deret | Memperoleh `Mutex` milik keluarga |
-| `encode(&registry)` | Sebanding dengan total entri `(family × label-set)` | Mengambil snapshot daftar keluarga dan entri deret sebelum memformat |
+| --- | --- | --- |
+| `Counter.inc()` / `add(v)` | Loop CAS `AtomicF64` tunggal (`MemoryOrdering.Relaxed`) | Bebas-kunci; hanya mencoba ulang pada penulisan konkuren |
+| `Gauge.set(v)` | Penyimpanan `AtomicU64` tunggal (`MemoryOrdering.Relaxed`) | Bebas-tunggu |
+| `Histogram.observe(v)` | Pemindaian linear atas batas ember + atomik `AtomicU64` per-ember + atomik count/sum | Bebas-kunci; tanpa mutex saat pengamatan |
+| `family.with(&labels)` | Pemindaian linear `O(entries)` atas deret | Mengambil `Mutex` keluarga |
+| `encode(&registry)` | Proporsional terhadap total deret di seluruh keluarga | Mengambil snapshot daftar keluarga dan deret sebelum pemformatan |
 
-Pemindaian linear yang disengaja pada pencarian label menghindari overhead
-hashing untuk keluarga metrik berkardinalitas rendah yang tipikal (beberapa
-lusin set label). Simpan dalam tembolok handle `Shared<Instrument>` yang
-sudah diselesaikan pada jalur panas alih-alih memanggil `with` pada setiap
-peristiwa, dan jaga agar kardinalitas label tetap terbatas.
+Setiap `MetricFamily` membatasi deret tersimpan pada `MAX_LABEL_CARDINALITY_PER_FAMILY` (`4096` himpunan label berbeda). Setelah penuh, deret yang ada tetap aktif, sementara penyelesaian himpunan label baru mengembalikan `Shared<Instrument>` tak tertaut yang kenaikannya tetap lokal pada handle tersebut dan dihilangkan dari snapshot serta ekspor—mencegah pertumbuhan memori tak terbatas dari label yang dikendalikan peer tanpa mengalami panic pada jalur permintaan.
 
-## Kontrol kardinalitas label {#label-cardinality-control}
+## Status {#status}
 
-Setiap keluarga memberlakukan `MAX_LABEL_CARDINALITY_PER_FAMILY` (4096 set
-label yang berbeda). Setelah tabel penuh, deret yang ada tetap tersedia.
-Menyelesaikan set label baru akan mengembalikan instrumen tak tertaut yang
-nilainya tetap lokal pada handle dan dihilangkan dari ekspor. Pilih label
-dengan himpunan nilai terbatas kapan pun suatu deret harus tetap terlihat.
+| Submodul | Status | Rangkaian kesesuaian |
+| --- | --- | --- |
+| `core.metrics.ewma` | **stable** | [core-tests/metrics/ewma](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/ewma) |
+| `core.metrics.histogram` | **partial** | [core-tests/metrics/histogram](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/histogram) |
+| `core.metrics.value` | **partial** | [core-tests/metrics/value](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/value) |
+| `core.metrics.label` | **regression-only** | [core-tests/metrics/label](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/label) |
+| `core.metrics.exporter` | **unverified** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
+| `core.metrics.registry` | **unverified** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
+| `core.metrics.instrument`, `core.metrics.prometheus` | **unverified** | Belum ada direktori rangkaian mandiri |
 
 ## Lihat juga {#see-also}
 
-- [`stdlib/tracing`](/id/docs/stdlib/tracing) — rentang pelacakan terdistribusi; melengkapi metrik (per-peristiwa vs per-agregat).
-- [`stdlib/sync`](/id/docs/stdlib/sync) — `AtomicU64` dan `MemoryOrdering` yang digunakan oleh jalur cepat atomik.
-- [`stdlib/time`](/id/docs/stdlib/time) — `Duration` dan `Instant` yang digunakan oleh `shutdown(timeout)` pengekspor dan `core.metrics.ewma`.
+- [`core.tracing`](./tracing.md) — span jejak terdistribusi; pelengkap bagi metrik agregat.
+- [`core.sync`](./sync.md) — `AtomicU64`, `Mutex`, dan `MemoryOrdering` yang menopang jalur cepat atomik.
+- [`core.time`](./time.md) — `Duration` dan `Instant` yang digunakan oleh pengekspor `shutdown(timeout)` dan `core.metrics.ewma`.

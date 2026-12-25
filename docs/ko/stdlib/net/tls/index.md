@@ -1,243 +1,214 @@
 ---
 sidebar_position: 1
 title: "core.net.tls13 — TLS 1.3"
-description: "타입 지정 핸드셰이크 단계, 정제 타입으로 증명된 트랜스크립트 및 SMT로 검증된 세션 불변식을 갖춘 RFC 8446 + RFC 8449 + RFC 8879 순수 Verum 구현."
+description: "타입 지정 핸드셰이크 단계, 선형 HKDF 키 스케줄 및 순수 Verum X25519/Ed25519 프리미티브를 갖춘 RFC 8446, RFC 8449 및 RFC 8879 순수 Verum 구현."
+status: partial
+status_detail: "코드포인트 및 프레이밍 하위 모듈(alert, cipher_suite, named_group, sig_scheme, version)은 인터프리터에서 stable 상태이며, 핸드셰이크, 확장, 레코드 및 세션 스위트는 partial 또는 unverified 상태로 남아 있습니다."
 locale: "ko"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "95a4e41f6e6248be"
+canonicalSha256: "89f3d350746504ab"
 slug: "/ko/docs/stdlib/net/tls"
 ---
 
 # `core.net.tls13` — TLS 1.3 {#core-net-tls13-tls-1-3}
 
-완전한 타입 지정 및 정제 검증된 파이프라인을 통해 고수준
+`core.net.tls13`은 Verum의 순수 Verum TLS 1.3 프로토콜 엔진(`core/rings.toml`
+기준 **Ring 5 — domain**)입니다. 외부 C TLS 라이브러리 없이 고수준
 [`core.net.tls`](/ko/docs/stdlib/net#tls-transport) 스트림 퍼사드(`TlsStream`,
-`TlsConfig`, 그리고 `SSL_CERT_FILE` 및 플랫폼 CA 번들 로딩을 지원하는
-`SystemCerts`)를 뒷받침하는 순수 Verum 기반 TLS 1.3 구현입니다. 이 모듈은
-다음 명세를 따릅니다:
+`TlsConfig`, `TlsConnector`, `TlsAcceptor` 및 `SSL_CERT_FILE`과 플랫폼 CA 번들
+로딩을 지원하는 `SystemCerts`)를 뒷받침합니다.
+
+## 명세 준수 {#specification-alignment}
 
 | 명세 | 제목 | 범위 |
-|------|------|------|
-| [RFC 8446](https://datatracker.ietf.org/doc/html/rfc8446) | The Transport Layer Security (TLS) Protocol Version 1.3 | 레코드 계층, 핸드셰이크, 키 스케줄, 0-RTT |
-| [RFC 8448](https://datatracker.ietf.org/doc/html/rfc8448) | Example Handshake Traces | 바이트 수준 KAT 커버리지 |
-| [RFC 8449](https://datatracker.ietf.org/doc/html/rfc8449) | Record Size Limit | `max_fragment_length` 확장 |
-| [RFC 8879](https://datatracker.ietf.org/doc/html/rfc8879) | Certificate Compression | brotli / zstd 압축 상호 운용 |
-| [RFC 5869](https://datatracker.ietf.org/doc/html/rfc5869) | HKDF | 키 스케줄 프리미티브 |
-| [RFC 9147 §4.2](https://datatracker.ietf.org/doc/html/rfc9147) | DTLS 1.3 early-data semantics | QUIC 0-RTT에서 상호 참조 |
+| --- | --- | --- |
+| [RFC 8446](https://datatracker.ietf.org/doc/html/rfc8446) | Transport Layer Security (TLS) Protocol Version 1.3 | 레코드 계층, 핸드셰이크 상태 머신, HKDF 키 스케줄, 0-RTT |
+| [RFC 8448](https://datatracker.ietf.org/doc/html/rfc8448) | Example Handshake Traces | 와이어 수준 트레이스 정합 |
+| [RFC 8449](https://datatracker.ietf.org/doc/html/rfc8449) | Record Size Limit | `record_size_limit` 확장 |
+| [RFC 8701](https://datatracker.ietf.org/doc/html/rfc8701) | GREASE | 확장성 GREASE 헬퍼 |
+| [RFC 8879](https://datatracker.ietf.org/doc/html/rfc8879) | TLS Certificate Compression | `compress_certificate` 확장 및 압축된 인증서 메시지 |
+| [RFC 5869](https://datatracker.ietf.org/doc/html/rfc5869) | HKDF | 키 스케줄 유도 프리미티브 |
 
-Verum의 TLS 1.3 설계는 와이어 미러(wire-mirror) 구현과 의도적으로 두 가지
-차별점을 가집니다:
+Verum의 TLS 1.3은 두 가지 구조적 속성을 강조합니다:
 
-1. **타입 지정 핸드셰이크 단계** — 세션 값이 자신의 핸드셰이크 상태를 타입
-   매개변수로 보유합니다. `Handshaking`에서 `Established`로의 전이는 런타임
-   검사가 아니라 타입 전이입니다.
-2. **의존 매개변수로서의 트랜스크립트 해시** — 각 핸드셰이크 메시지는
-   추가되어야 하는 접두사 해시로 인덱싱되므로, 트랜스크립트 불일치 버그(예:
-   Lucky-13 유형)가 런타임 프로토콜 중단이 아니라 컴파일 타임 오류가 됩니다.
+1. **타입 지정 세션 및 핸드셰이크 단계** — `TlsClient<Phase>`와 `TlsServer<Phase>`는 생명주기 단계(`Handshaking`, `Established`, `Closed`)를 타입 수준에서 전달하며, `ClientSm` / `ServerSm`은 각 RFC 8446 핸드셰이크 단계를 명시적 상태 배리언트로 인코딩합니다.
+2. **단계별 키 스케줄 및 단조 트랜스크립트** — `EarlySecret`, `HandshakeSecret`, `MasterSecret` 및 `TrafficSecret`은 `Transcript`의 스냅샷을 소비하는 구별된 타입이므로 단계 간 비밀 오용을 방지합니다.
 
-## 모듈 구성 {#module-map}
+## 모듈 지도 {#module-map}
 
-| 관심사 | 모듈 | 핵심 타입 |
-|--------|------|-----------|
-| 레코드 계층 | `core.net.tls13.record` | `RecordAead`, `ContentType`, `ProtectedRecord` |
-| 키 스케줄 | `core.net.tls13.keyschedule.{derive_secret, schedule}` | `EarlySecret`, `HandshakeSecret`, `MasterSecret` |
-| 핸드셰이크 드라이버 | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `HandshakeDriver` |
-| 타입 지정 세션 | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Progress` |
-| 암호 스위트 | `core.net.tls13.cipher_suite` | `CipherSuite`, `AeadKind`, `HashKind` |
-| 명명된 그룹 | `core.net.tls13.named_group` | `NamedGroup`, `Curve25519`, `P256`, `P384`, `P521` |
-| 서명 스킴 | `core.net.tls13.sig_scheme` | `SignatureScheme`, `default_offer_list` |
-| 확장 | `core.net.tls13.handshake.extension` | `Extension`, SNI, ALPN, KeyShare, EarlyData, … |
-| 경고(Alert) | `core.net.tls13.alert` | `Alert`, `AlertLevel`, `AlertDescription` |
-| 0-RTT / 재개 | `core.net.tls13.handshake.{early_data, psk, ticket_issuer}` | `EarlyKeys`, `PskIdentity`, `ClientSession` |
-| 핸드셰이크 이후 인증 | `core.net.tls13.handshake.post_handshake_auth` | `PostHandshakeAuthExt`, CertificateRequest 트리거 |
-| 재전송 방지 | `core.net.tls13.handshake.zero_rtt_antireplay` | `AntiReplayCache`, 블룸 필터 + 스트라이크 레지스터 |
-| kTLS 오프로드 | `core.net.tls13.record.ktls` | Linux 5.x 커널 오프로드 레코드 계층 |
+| 관심사 | 모듈 | 주요 타입 및 함수 |
+| --- | --- | --- |
+| 레코드 계층 | `core.net.tls13.record` | `AeadState`, `ContentType`, `TlsPlaintext`, `Tls13RecordError`, `HandshakeReassembler`, `seal_all` |
+| 키 스케줄 | `core.net.tls13.keyschedule` | `SecretBytes`, `EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`, `TrafficKeys` |
+| 핸드셰이크 상태 머신 | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `Tls13ClientConfig`, `ServerConfig`, `Transcript`, `HandshakeMessage` |
+| 타입 지정 세션 | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Handshaking`, `Established`, `Closed`, `Progress`, `ServerProgress` |
+| 암호 스위트 | `core.net.tls13.cipher_suite` | `CipherSuite`, `AeadKind`, `HashKind`, `select_server_suite` |
+| 명명된 그룹 | `core.net.tls13.named_group` | `NamedGroup` (`X25519`, `Secp256r1`, `Secp384r1`, `Secp521r1`, `X448`, `Ffdhe2048`…) |
+| 서명 스킴 | `core.net.tls13.sig_scheme` | `SignatureScheme`, `default_offer_list`, `is_valid_for_certificate_verify` |
+| 확장 | `core.net.tls13.handshake.extension` | `Extension`, `ExtensionContext`, SNI, ALPN, KeyShare, EarlyData, PostHandshakeAuthExt, QUIC TP |
+| 경고 및 오류 | `core.net.tls13.{alert, error}` | `AlertRecord`, `AlertLevel`, `AlertDescription`, `TlsError` |
+| 0-RTT 및 재개 | `core.net.tls13.handshake.{early_data, psk, resumption, ticket_issuer, resume_verify}` | `EarlyKeys`, `PskIdentity`, `OfferedPsks`, `ClientSession`, `ResumedSession`, `issue_post_handshake_ticket` |
+| 재전송 방지 | `core.net.tls13.handshake.zero_rtt_antireplay` | `ReplayCache`, `ReplayConfig`, `ReplayStats`, `ReplayGuard`, `NoReplayGuard` |
+| SNI 라우팅 | `core.net.tls13.handshake.sni_resolver` | `ServerNameResolver`, `ServerIdentity`, `ExactMatchResolver`, `SniResolveError` |
+| 인증서 압축 | `core.net.tls13.cert_compress` | `CertCompressionAlgorithm`, `CompressCertificate`, `CompressedCertificate` |
+| GREASE | `core.net.tls13.handshake.grease` | `grease_extension` 및 RFC 8701 코드포인트 헬퍼 |
 
 ## 타입 지정 세션 흐름 {#typed-session-flow}
 
-애플리케이션 신뢰 저장소, ClientHello.random용 새로운 32바이트 CSPRNG 값,
-그리고 제안할 그룹, 암호 스위트, 서명 스킴 및 ALPN 프로토콜로 클라이언트
-구성을 빌드하십시오.
+애플리케이션 `TrustStore`, `ClientHello.random`용 새 32바이트 CSPRNG 값,
+그리고 제안할 명명된 그룹, 암호 스위트, 서명 스킴 및 ALPN 프로토콜로
+클라이언트 구성을 만듭니다:
 
 ```verum
-mount core.net.tls13.handshake.client_sm.Tls13ClientConfig;
-mount core.net.tls13.cipher_suite.CipherSuite;
-mount core.net.tls13.named_group.NamedGroup;
-mount core.net.tls13.sig_scheme.SignatureScheme;
-mount core.net.tls13.error.TlsError;
-mount core.security.x509.TrustStore;
+mount core.net.tls13.handshake.client_sm.{Tls13ClientConfig};
+mount core.net.tls13.cipher_suite.{CipherSuite};
+mount core.net.tls13.named_group.{NamedGroup};
+mount core.net.tls13.sig_scheme.{SignatureScheme};
+mount core.net.tls13.error.{TlsError};
+mount core.security.x509.{TrustStore};
 
-fn client_config(name: Text, trust: TrustStore, random: [Byte; 32])
-    -> Result<Tls13ClientConfig, TlsError> {
-    Tls13ClientConfig.new(name, trust, random, [NamedGroup.X25519],
-        [CipherSuite.TlsAes128GcmSha256], [SignatureScheme.Ed25519Scheme], [])
+fn client_config(
+    name: Text,
+    trust: TrustStore,
+    random: [Byte; 32],
+) -> Result<Tls13ClientConfig, TlsError> {
+    Tls13ClientConfig.new(
+        name,
+        trust,
+        random,
+        [NamedGroup.X25519],
+        [CipherSuite.TlsAes128GcmSha256],
+        [SignatureScheme.Ed25519Scheme],
+        [],
+    )
 }
 ```
 
-`TlsClient.new(config)`는 핸드셰이크를 시작하고 핸드셰이킹 세션과 송신용
-ClientHello 바이트를 반환합니다. 디코딩된 핸드셰이크 메시지 하나를 `progress`에
-전달하십시오. `Progress.Continue` 또는 `Progress.Done`이 반환한 세션에서
-`take_pending()`을 호출하십시오. 이 메서드는 대기 중인 핸드셰이크 메시지를 한
-번 전송합니다. 최종 클라이언트 플라이트에는 Finished가 포함됩니다. 레코드
-계층은 애플리케이션 데이터를 송신하기 전에 반드시 클라이언트 핸드셰이크 트래픽
-키로 해당 메시지를 보호해야 합니다.
-[RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)
+`TlsClient.new(config)`는 핸드셰이크를 시작하고 송신할 `ClientHello`
+핸드셰이크 바이트를 담은 `(TlsClient<Handshaking>, List<Byte>)`를 반환합니다.
+디코딩된 각 피어 핸드셰이크 메시지를 `progress(&inbound)`에 전달하십시오.
+`Progress.Continue` 또는 `Progress.Done` 내부에서 반환된 세션에 `take_pending()`을
+호출해 대기 중인 송신 핸드셰이크 바이트를 한 번 비워 내십시오. 최종 클라이언트
+플라이트(flight)는 `Finished`를 실어 나르며, 레코드 계층은 애플리케이션 데이터를
+보내기 전에 클라이언트 핸드셰이크 트래픽 키로 이를 보호합니다([RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)).
 
-수립된 클라이언트 또는 서버는 `write`와 `recv`를 노출합니다.
-`TlsServer<Closed>.connected_summary()`는 닫힌 서버의 수명 동안 협상 요약을
-대여합니다. X25519 키 공유 파생(`verum.x25519.scalar_mult`)과 Ed25519
-서명/검증(`core.security.ecc.ed25519`) 모두 외부 C 암호화 라이브러리 없이
-실행됩니다.
+수립된 `TlsClient<Established>` 또는 `TlsServer<Established>`는 `write(&mut self, data: &[Byte])`와
+`recv(&mut self, wire: &[Byte])`를 노출합니다. `TlsServer<Closed>.connected_summary()`는
+닫힌 서버의 수명 동안 협상 요약을 차용합니다. X25519 키 교환과 Ed25519
+서명/검증(`core.security.ecc.ed25519`) 모두 외부 C 암호화 라이브러리 없이 순수
+Verum으로 실행됩니다.
 
 ## 키 스케줄 (RFC 8446 §7.1) {#key-schedule-rfc-8446-7-1}
 
-키 스케줄은 선형 HKDF 체인입니다. 각 파생은 별도의 함수로 되어 있으므로
-비밀에 잘못된 레이블을 지정하는 실수(예: `server_handshake_secret`에서 `c hs
-traffic` 비밀을 파생하는 경우)는 타입 시스템에 의해 포착됩니다:
+키 스케줄은 단계 간 비밀 혼동이 컴파일 타임에 거부되도록 각 단계마다 구별된
+타입을 사용하는 선형 HKDF 체인입니다:
 
 ```text
-zero_salt                        PSK (또는 0)
+zero_salt                        PSK (or zero)
    │                               │
    └─── HKDF-Extract ──────────────┘
                  │
-              early_secret
+              EarlySecret
                  │
           ┌──────┼──────────┐
           │      │          │
-        c e      c hs        e exp
-     traffic   master       master
+     c e traffic │     e exp master
                  │
-          Derive-Secret
+          Derive-Secret("derived")
                  │
               ECDHE(e, s)
                  │
-       HKDF-Extract(., .)
+        HKDF-Extract(., .)
                  │
-          handshake_secret
-                 │
-          ┌──────┼──────────┐
-          │      │          │
-        c hs    s hs         ...
-       traffic traffic
-                 │
-              zero_salt
-                 │
-        HKDF-Extract
-                 │
-          master_secret
+           HandshakeSecret
                  │
           ┌──────┼──────────┐
           │      │          │
-     c ap     s ap        exp
-    traffic  traffic     master
+    c hs traffic │     s hs traffic
+                 │
+             zero_salt
+                 │
+        HKDF-Extract(., .)
+                 │
+            MasterSecret
+                 │
+          ┌──────┼──────────┐
+          │      │          │
+    c ap traffic │     exp / res master
+            s ap traffic
 ```
 
-세 진입점(`early_secret`, `handshake_secret`, `master_secret`)은 서로 다른
-타입이며, `derive_secret`은 해시(`Sha256`, `Sha384`)에 대해 모듈 매개변수화되어
-있습니다.
+`EarlySecret`, `HandshakeSecret`, `MasterSecret` 및 `TrafficSecret`은
+`core.net.tls13.keyschedule.schedule`에 위치하며 `HashKind.Sha256`과
+`HashKind.Sha384`를 모두 지원합니다.
 
-## 정제 계약 (V1–V9) {#refinement-contracts-v1-v9}
+## 프로토콜 불변식 {#protocol-invariants}
 
-타입 수준에서 인코딩되고 `verum verify`로 해소되는 불변식입니다:
+모듈 아키텍처는 타입과 코덱 전반에 걸쳐 다음 핵심 RFC 8446 불변식을 강제합니다:
 
-| # | 불변식 | 모듈 |
-|---|--------|------|
-| V1 | 레코드 시퀀스 단조 증가 (방향별) | `record` |
-| V2 | AEAD 논스 = 정적 IV xor 시퀀스 카운터 (§5.3) | `record` |
-| V3 | `SignatureScheme.default_offer_list()` 중복 없음 + 비어 있지 않음 | `sig_scheme` |
-| V4 | `CipherSuite.aead_kind()`가 해시 종류와 일치 (TLS 1.3 튜플 불변식) | `cipher_suite` |
-| V5 | 트랜스크립트 해시가 단조 확장됨 | `handshake.transcript` |
-| V6 | 핸드셰이크 이후 인증 CertificateRequest는 0개 이상의 위치에서 허용됨 | `handshake.post_handshake_auth` |
-| V7 | 재전송 방지 `(psk_id, ClientHello hash)` 윈도우가 절대 축소되지 않음 | `handshake.zero_rtt_antireplay` |
-| V8 | 경고 수준(`Warning`/`Fatal`)이 설명 열거형을 망라함 | `alert` |
-| V9 | 키 업데이트 경계 ≥ 기밀성 한계 | QUIC `key_update`와 공유 |
+| 불변식 | 강제 위치 |
+| --- | --- |
+| 방향별 AEAD 시퀀스 카운터는 단조 증가하며 `UInt64` 오버플로 시 fail-closed 처리됨 | `core.net.tls13.record.aead` (`AeadState`) |
+| 레코드별 AEAD 논스는 정적 12바이트 IV XOR 빅엔디안 64비트 시퀀스 카운터와 같음 (§5.3) | `core.net.tls13.record.aead` |
+| `SignatureScheme.default_offer_list()`는 중복 없이 비어 있지 않으며, `CertificateVerify`에서 SHA-1과 RSA PKCS#1 v1.5는 거부됨 | `core.net.tls13.sig_scheme` |
+| 각 `CipherSuite`는 RFC 8446 `(AeadKind, HashKind)` 쌍으로 깔끔하게 매핑됨 | `core.net.tls13.cipher_suite` |
+| `Transcript`는 단조 확장되며 HelloRetryRequest 시 합성 `message_hash`로 재시드됨 (§4.4.1) | `core.net.tls13.handshake.transcript` |
+| 다운그레이드 센티넬(`DOWNGRADE_SENTINEL_TLS12` / `DOWNGRADE_SENTINEL_TLS11`)이 다운그레이드된 핸드셰이크를 중단시킴 (§4.1.3) | `core.net.tls13.version` & `client_sm` |
+| 회전하는 2-버킷 블룸 필터 `ReplayCache`가 유예 중첩 구간을 포함한 전체 신선도 창을 다룸 (§8.2) | `core.net.tls13.handshake.zero_rtt_antireplay` |
+| `Finished` 및 PSK 바인더에 대한 상수 시간 MAC 검증 | `core.net.tls13.handshake.{client_sm, server_sm, psk}` |
 
-모든 불변식에는 `vcs/specs/L2-standard/net/tls13/` 아래에 정리 파일이
-있습니다. 증명은 HKDF가 RFC 5869 명세에 따라 공리화되어 있음에 의존합니다
-(`verum audit --framework-axioms`로 확인 가능).
+:::note{title="비밀 버퍼 처리"}
+`SecretBytes`는 `List<Byte>`를 타입 지정 비밀 캐리어로 감쌉니다. 드롭 시 자동
+영점화는 아직 컴파일러에 의해 생성되지 않으므로, 엄격한 메모리 삭제 요구
+사항이 있는 호출자는 드롭하기 전에 민감한 버퍼를 명시적으로 덮어써야 합니다.
+:::
 
-## 0-RTT / 재개 {#0-rtt-resumption}
+## 0-RTT 및 세션 재개 {#0-rtt-and-session-resumption}
 
-서버는 클라이언트의 Finished를 수신한 후 NewSessionTicket을 보낼 수 있습니다.
-수립된 클라이언트에서 `recv`는 `last_post_handshake()`를 통해 최신 핸드셰이크
-이후 이벤트를 사용할 수 있게 합니다. 해당 이벤트가 `NewSession(ticket)`이면
-호출자가 티켓을 소유합니다. 다음 핸드셰이크 이후 메시지를 처리하거나 세션을
-닫기 전에 티켓을 가져가십시오. `close`는 이 이벤트를 지웁니다.
-[RFC 8446 §4.6.1](https://www.rfc-editor.org/rfc/rfc8446#section-4.6.1)
+클라이언트의 `Finished`를 수신한 후 서버는 `core.net.tls13.handshake.ticket_issuer`를
+통해 하나 이상의 `NewSessionTicket` 메시지를 발급할 수 있습니다. 수립된
+클라이언트에서 `recv`는 `last_post_handshake()`를 통해 최신 핸드셰이크 후
+이벤트를 노출합니다. 이 메서드가 `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))`를
+반환하면 다음 핸드셰이크 후 메시지를 처리하거나 `close()`(대기 중인 이벤트를 지움)를
+호출하기 전에 티켓의 소유권을 가져가십시오.
 
-`TlsClient.new(config)`는 새로운 핸드셰이크를 시작합니다. 저장된 티켓을
-제시하고 초기 애플리케이션 데이터를 송신하려면 재개 클라이언트 생성자가
-필요한데, 공개 API는 이를 제공하지 않습니다.
+`TlsClient.new(config)`는 항상 새로운 1-RTT 핸드셰이크를 시작합니다. 저장된
+티켓을 제시하고 초기 애플리케이션 데이터를 보내는 공개 재개 클라이언트
+생성자는 아직 `TlsClient`에 노출되어 있지 않습니다. 서버 측 PSK
+검증(`core.net.tls13.handshake.resume_verify.verify_offered_psks`)과 0-RTT
+재전송 방지(`ReplayCache` 회전 블룸 필터 및 일회용 티켓 추적)는 sans-I/O
+구성 요소로 제공됩니다.
 
-서버는 반드시 재전송 방지를 강제해야 합니다. `zero_rtt_antireplay`는
-RFC 8446 §8에 따라 두 가지 전략, 즉 일회용 티켓(첫 사용 시 폐기)과 `(psk_id,
-ClientHello-hash)`에 대한 블룸 필터 중복 제거를 제공합니다.
+## 핸드셰이크 후 인증 및 kTLS 오프로드 {#post-handshake-authentication-ktls-offload}
 
-## 핸드셰이크 이후 인증 (RFC 8446 §4.6.2) {#post-handshake-authentication-rfc-8446-4-6-2}
+- **핸드셰이크 후 인증 (RFC 8446 §4.6.2)**: `core.net.tls13.handshake.extension`은 `Extension.PostHandshakeAuthExt` 와이어 확장(ID 49)을 모델링하고 `core.net.tls13.handshake.messages`는 `CertificateRequest`(타입 13)를 인코딩/디코딩합니다. 자동 핸드셰이크 후 클라이언트 재인증은 `TlsClient`/`TlsServer`에 연결되어 있지 않습니다.
+- **커널 TLS (kTLS) 오프로드**: kTLS는 `core.net.tls13.record` 내부가 아니라 스트림 래퍼 [`core.net.tls.TlsStream.enable_ktls(&mut self)`](/ko/docs/stdlib/net#tls-transport)에 노출됩니다. Linux 소켓에서 TLS 1.3 핸드셰이크가 완료되면 `enable_ktls`가 협상된 트래픽 키를 커널 소켓에 설치하므로, 핸드셰이크, 키 갱신 및 경고 로직은 Verum에 유지한 채 이후 읽기와 쓰기의 AEAD를 커널로 오프로드할 수 있습니다.
 
-`post_handshake_auth.PostHandshakeAuthExt`를 사용하면 서버가 핸드셰이크 완료
-후 언제든지 `CertificateRequest`를 발급할 수 있습니다. 타입 지정 세션은
-클라이언트가 핸드셰이크 이후 `Certificate` 메시지를 보낼 때 전환되는 팬텀
-매개변수 `HasClientAuth`를 보유하므로, 애플리케이션 계층은 정제 타입이 적용된
-컨텍스트에서 `client.is_authenticated()`를 단언(assert)할 수 있습니다.
+## 심층 가이드 페이지 {#deep-dive-pages}
 
-## kTLS 오프로드 {#ktls-offload}
-
-`core.net.tls13.record.ktls`는 Linux 5.x 커널 오프로드 레코드 계층을
-노출합니다: 핸드셰이크가 완료되면 `TlsClient<Established>`는
-`setsockopt(TLS_TX)` / `setsockopt(TLS_RX)`를 통해 트래픽 키를 커널에 넘길 수
-있습니다. 이후의 `write`/`read`는 일반 `TcpStream` I/O를 통해 수행되며 커널이
-AEAD를 적용합니다. 이를 통해 TLS 1.3 상태 머신 보장을 약화시키지 않으면서도
-데이터 평면에서 복사를 한 번 절약할 수 있습니다(핸드셰이크, 키 업데이트, 경고,
-핸드셰이크 이후 인증은 모두 Verum에 유지됩니다).
-
-## 테스트 {#testing}
-
-- 바이트 수준 RFC 8448 트레이스:
-  `vcs/specs/L2-standard/net/tls13/rfc8448_*.vr` (§3, §4, §5, §6, §7).
-- 경고 테스트는 두 수준 모두에서 모든 경고 설명을 검증합니다.
-- 재전송 방지 캐시 단위 테스트는 10⁶개 항목의 블룸 필터를 시뮬레이션하여
-  오탐률(false-positive rate)을 검증합니다.
-
-## 심층 문서 {#deep-dive-pages}
-
-- [핸드셰이크 상태 머신 (RFC 8446 §4)](/ko/docs/stdlib/net/tls/handshake) —
-  타입 지정 상태 기반 클라이언트/서버 진행, 10개 핸드셰이크 메시지 전체,
-  트랜스크립트 해시 폴딩 + HRR 재시드, Finished MAC, CertificateVerify 컨텍스트.
-- [확장 (RFC 8446 §4.2)](/ko/docs/stdlib/net/tls/extensions) — 와이어 레이아웃을
-  포함한 전체 목록: SNI, ALPN, key_share, supported_versions, PSK, early_data,
-  signature_algorithms(_cert), cookie, status_request, record_size_limit,
-  quic_transport_parameters.
-- [키 스케줄 (RFC 8446 §7)](/ko/docs/stdlib/net/tls/keyschedule) —
-  HKDF-Expand-Label, Derive-Secret, early → handshake → master 체인, V1/V2 정리.
-- [레코드 계층 (RFC 8446 §5)](/ko/docs/stdlib/net/tls/record-layer) —
-  TLSPlaintext 외부 헤더, TLSInnerPlaintext, AEAD 봉인/개봉, 논스 구성, V8
-  단조 증가성.
-
-## 관련 항목 {#see-also}
-
-- [`core.net.quic`](/ko/docs/stdlib/net/quic/) — QUIC은 CRYPTO 프레임을 통해
-  `tls13.handshake`를 사용하며 `session` 표면을 재사용합니다.
-- [`core.net.h3`](/ko/docs/stdlib/net/http3/) — ALPN으로 협상된 HTTP/3가 그
-  위에서 동작합니다.
-- [`core.security`](/ko/docs/stdlib/security/overview) — 인증서 체인 검증
-  (`TrustStore.verify(...)`) 및 키 스케줄이 사용하는 암호 / AEAD / KDF
-  프리미티브.
+- [핸드셰이크 상태 머신 (RFC 8446 §4)](/ko/docs/stdlib/net/tls/handshake) — `ClientSm` / `ServerSm` 진행, 핸드셰이크 메시지, 트랜스크립트 폴딩, HRR 재시드, `Finished` MAC, `CertificateVerify` 및 재개 티켓 검증.
+- [확장 (RFC 8446 §4.2)](/ko/docs/stdlib/net/tls/extensions) — 와이어 레이아웃, 전달자 컨텍스트, GREASE, PSK, 초기 데이터 및 QUIC 전송 매개변수를 포함한 확장 카탈로그.
+- [키 스케줄 (RFC 8446 §7)](/ko/docs/stdlib/net/tls/keyschedule) — `HKDF-Expand-Label`, `Derive-Secret`, 초기/핸드셰이크/마스터 유도, 트래픽 키 및 `KeyUpdate` 순환.
+- [레코드 계층 (RFC 8446 §5)](/ko/docs/stdlib/net/tls/record-layer) — `TlsPlaintext`, 내부 평문 패딩, `AeadState` 봉인/열기, 논스 구성 및 `HandshakeReassembler`.
 
 ## 상태 {#status}
 
-`core.net.tls13`은 순수 Verum 기반 X25519 및 Ed25519 프리미티브를 바탕으로
-RFC 8446 1-RTT 및 0-RTT 핸드셰이크 상태 머신, HKDF 키 스케줄,
-HelloRetryRequest, 서버 측 핸드셰이크 이후 인증, 재전송 방지 캐시(블룸 필터
-및 스트라이크 레지스터 전략), 레코드 보호 및 Linux kTLS 오프로드를 구현합니다.
+| 하위 모듈 | 상태 | 적합성 스위트 |
+| --- | --- | --- |
+| `core.net.tls13` (통합) | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| `core.net.tls13.alert` | **stable** | [core-tests/net/tls13/alert](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/alert) |
+| `core.net.tls13.cipher_suite` | **stable** | [core-tests/net/tls13/cipher_suite](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/cipher_suite) |
+| `core.net.tls13.named_group` | **stable** | [core-tests/net/tls13/named_group](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/named_group) |
+| `core.net.tls13.sig_scheme` | **stable** | [core-tests/net/tls13/sig_scheme](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/sig_scheme) |
+| `core.net.tls13.version` | **stable** | [core-tests/net/tls13/version](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/version) |
+| `core.net.tls13.cert_compress` | **unverified** | [core-tests/net/tls13/cert_compress](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/cert_compress) |
+| `core.net.tls13.error` | **unverified** | [core-tests/net/tls13/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/error) |
+| `core.net.tls13.handshake.{client_sm, extension, grease, messages}` | **unverified** | [core-tests/net/tls13/handshake](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/handshake) |
+| `core.net.tls13.record.content_type` | **unverified** | [core-tests/net/tls13/record/content_type](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/record/content_type) |
 
-`core.net.tls13` 하위 모듈 전반의 적합성(conformance) 커버리지는
-인터프리터에서 부분적이며, 저장된 티켓을 초기 애플리케이션 데이터와 함께
-제시하기 위한 재개 클라이언트 생성자는 공개 `TlsClient` API에 노출되어 있지
-않습니다. 하위 모듈별 적합성 상태는 `core-tests/INVENTORY.md`를, RFC 8448
-알려진 정답 트레이스 및 SMT로 해소된 정제 정리(`V1`, `V2`, `V8`)는
-`vcs/specs/L2-standard/net/tls13/`을 확인하십시오.
+## 참고 항목 {#see-also}
 
-모듈 전반의 보안 위생은 상수 시간 비밀 비교, 드롭 시 비밀 바이트 버퍼의 0으로
-초기화(zeroisation), 프로토콜 다운그레이드 방지, 플랫폼 CSPRNG 엔트로피,
-0-RTT 재전송 방지 및 잘못된 입력 거부를 적용합니다.
+- [`core.net.tls`](/ko/docs/stdlib/net#tls-transport) — 고수준 `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor` 및 `enable_ktls`.
+- [`core.net.quic`](/ko/docs/stdlib/net/quic/) — QUIC은 `CRYPTO` 프레임 내부에 `core.net.tls13.handshake`를 실어 나릅니다.
+- [`core.net.h3`](/ko/docs/stdlib/net/http3/) — QUIC 위에 계층화된 ALPN 협상 HTTP/3.
+- [`core.security`](/ko/docs/stdlib/security/overview) — X.509 `TrustStore.verify`, AEAD, 타원 곡선 및 HKDF 프리미티브.

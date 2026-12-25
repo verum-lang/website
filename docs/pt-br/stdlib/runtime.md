@@ -19,7 +19,7 @@ status_defects:
     summary: "Medir o tempo decorrido durante um sleep não é confiável no interpretador. Leia o relógio diretamente em ambos os lados em vez disso."
 locale: "pt-br"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "9b11ace0e15fe0a2"
+canonicalSha256: "cc81ad49c01eb345"
 slug: "/pt-br/docs/stdlib/runtime"
 ---
 
@@ -45,28 +45,29 @@ tipos concretos.
 ## Visão geral do status dos submódulos {#submodule-status-overview}
 
 A tabela abaixo resume o status de conformidade por submódulo em
-`core-tests/runtime/`.
+`core-tests/runtime/` (Anel 3, com `runtime.thread` e `runtime.pool`
+fornecendo as primitivas subjacentes de thread de SO e pool de workers para `core.async`):
 
-| Módulo | Status | Notas |
+| Módulo | Status | Suíte de conformidade e notas |
 |---|---|---|
-| `runtime.env` | partial | — |
-| `runtime.cbgr` | complete (interp) | reexportação canônica da superfície de segurança de memória |
-| `runtime.sync` | regression-only | reexporta as [APIs de sincronização](./sync.md); tempo de vida do guarda de mutex permanece incompleto |
-| `runtime.syscall` | complete (interp) | reexportação canônica fina |
-| `runtime.time` | complete (interp) | reexportação canônica; nomes qualificados vinculam corretamente |
-| `runtime.tls` | complete (interp) | viagens de ida e volta ativas em armazenamento local de thread |
-| `runtime.text` | partial | um par de categoria de caixa Unicode classificado incorretamente |
-| `runtime.async_ops` | partial | tempo decorrido medido durante um sleep não é confiável |
-| `runtime.ctx_bridge` | partial | escritas paralelas em um mesmo slot de contexto não são coerentes |
-| `runtime.pool` | partial | submit e join executam; obter um valor por meio de um handle não está implementado |
-| `runtime.thread` | partial | Explicitamente restrito a `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` (FreeBSD é excluído na fronteira do módulo). Threads nativas no macOS oferecem suporte a spawn, join e detach; o interpretador captura sua pilha de chamadas e recusa a criação de threads nativas. |
-| `runtime.config` | partial | dois caminhos de exibição incompletos |
-| `runtime.stack_alloc` | partial | Alocações de pilha, arena e pool executam em VBC compilado a partir do código-fonte e salvo; a busca em arquivo para métodos com genéricos constantes possui uma limitação separada. |
-| `runtime.recovery` | partial | uma implementação estrangeira de `Drop` em um guarda de escopo não é executada |
-| `runtime.spawn` | partial | tarefas desvinculadas configuradas exigem suporte do escalonador para suas opções |
-| `runtime.task_queue` | partial | As filas genéricas usam um mutex por anel. A concorrência nativa precisa de validação separada. |
-| `runtime.supervisor` | complete (interp) | o acesso nativo emprestado ao supervisor raiz pode falhar; veja abaixo |
-| `runtime.mod` | partial | escopos síncronos restauram o estado local de thread no interpretador; a entrada de callback nativo possui uma limitação pendente de posse |
+| `runtime.env` | `partial` | [`core-tests/runtime/env`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/env) — `ExecutionEnv`, `CapabilityContext`, `RecoveryContext` |
+| `runtime.cbgr` | `regression-only` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — reexportação canônica da superfície de runtime CBGR |
+| `runtime.sync` | `regression-only` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — reexportação fina apenas de `spin_loop_hint` (de `core.intrinsics.runtime.sync`) |
+| `runtime.syscall` | `regression-only` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — reexportação canônica fina de intrínsecas brutas de syscall |
+| `runtime.time` | `regression-only` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — reexportação fina de `core.intrinsics.runtime.time` |
+| `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — reexportações de slots locais de thread |
+| `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — um par de categoria de caixa Unicode classificado incorretamente |
+| `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — tempo decorrido medido durante um sleep não é confiável no interpretador |
+| `runtime.ctx_bridge` | `regression-only` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — escritas paralelas em um mesmo slot de contexto não são coerentes |
+| `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — submit e join executam; `ThreadPool` aceita callbacks `fn(Int) -> Int` / `fn(Int)` |
+| `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — restrito a `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`; threads nativas no macOS oferecem suporte a spawn/join/detach enquanto o interpretador recusa a criação de threads nativas |
+| `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — configuração de perfil (`RuntimeConfig`, `IoOp`); dois caminhos de exibição incompletos |
+| `runtime.stack_alloc` | `unverified` | [`core-tests/runtime/stack_alloc`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/stack_alloc) — alocadores de pilha, arena e pool executam em VBC compilado a partir do código-fonte e salvo; a busca em arquivo para métodos com genéricos constantes possui uma limitação separada |
+| `runtime.recovery` | `partial` | [`core-tests/runtime/recovery`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/recovery) — políticas de retentativa e circuit breakers; `Drop` estrangeiro em um guarda de escopo não é executado |
+| `runtime.spawn` | `partial` | [`core-tests/runtime/spawn`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/spawn) — tarefas desvinculadas configuradas exigem suporte do escalonador para suas opções |
+| `runtime.task_queue` | `partial` | [`core-tests/runtime/task_queue`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/task_queue) — filas genéricas usam um mutex por anel; concorrência nativa precisa de validação separada |
+| `runtime.supervisor` | `partial` | [`core-tests/runtime/supervisor`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/supervisor) — acesso ao supervisor raiz no interpretador passa; acesso nativo emprestado ao supervisor raiz pode falhar |
+| `runtime.mod` | `partial` | [`core-tests/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/mod) — escopos síncronos restauram o estado local de thread no interpretador; entrada de callback nativo possui uma limitação de posse |
 
 A cobertura de backend deve ser validada separadamente. Verificações
 bem-sucedidas no interpretador não estabelecem a corretude nativa de
@@ -102,7 +103,7 @@ próprios e a limpeza de guardas de trava permanecem incompletas. Veja
 | `runtime.stack_alloc` | `StackAllocator`, `ArenaAllocator` e `PoolAllocator` com buffer fixo. |
 | `runtime.task_queue` | Filas com roubo de trabalho e limitadas (`WorkDeque`, `Stealer`, `StealResult`, `WorkStealingPool`, `BoundedQueue`). |
 | `runtime.syscall` | Importações de intrínsecas `sys.*` da plataforma.                |
-| `runtime.sync`    | Conexão de sincronização (reexportações de `core.sync`).          |
+| `runtime.sync`    | Reexportação fina apenas de `spin_loop_hint` (de `core.intrinsics.runtime.sync`). |
 | `runtime.cbgr`    | Integração CBGR-runtime: rastreadores de geração / época.         |
 | `runtime.ctx_bridge` | Pontes entre acesso a contexto baseado em slots e a cláusula `using [...]` da linguagem. |
 | `runtime.text`    | Reexporta intrínsecas de texto do runtime.                        |
@@ -737,9 +738,19 @@ função. Um callback que captura um valor ou uma referência é recusado
 antes que o trabalho entre na fila.
 
 Um pool local reutiliza seus workers. O pool global do processo inicia em
-seu primeiro envio. `submit` e `global_submit` aceitam um callback do
-tipo `fn(Int) -> Int`. Cada um retorna um `PoolTaskHandle`, de modo que
-os trabalhos podem ser coletados em qualquer ordem.
+seu primeiro envio. `pool.submit(func, arg)` é um método de instância,
+enquanto `ThreadPool.global_submit(func, arg)` é um método **estático** em
+`ThreadPool`; ambos aceitam `fn(Int) -> Int` e retornam um
+`PoolTaskHandle`, de modo que os trabalhos podem ser coletados em qualquer ordem.
+
+| Método | Tipo | Assinatura |
+|---|---|---|
+| `ThreadPool.new` | Estático | `fn new(num_workers: Int) -> ThreadPool` (usa `4` como padrão quando `<= 0`) |
+| `ThreadPool.submit` | Instância | `fn submit(&self, func: fn(Int) -> Int, arg: Int) -> PoolTaskHandle` |
+| `ThreadPool.global_submit` | Estático | `fn global_submit(func: fn(Int) -> Int, arg: Int) -> PoolTaskHandle` |
+| `ThreadPool.dispatch` | Instância | `fn dispatch(&self, func: fn(Int), arg: Int)` |
+| `ThreadPool.global_dispatch` | Estático | `fn global_dispatch(func: fn(Int), arg: Int)` |
+| `PoolTaskHandle.join` | Instância | `fn join(&mut self) -> Int` (idempotente; chamadas subsequentes retornam `0`) |
 
 ```verum
 mount core.runtime.pool.ThreadPool;
@@ -785,21 +796,20 @@ resultado.
 
 ## Tempo — `runtime.time` {#time-runtime-time}
 
-`runtime.time` é uma REEXPORTAÇÃO FINA das declarações canônicas
+`runtime.time` é uma reexportação fina das declarações canônicas
 conectadas em `core.intrinsics.runtime.time` — uma única fonte de
 verdade para ambos os níveis, mantendo uma única definição canônica em
-vez de duplicar árvores de runtime. `Instant` / `Duration` e a
-superfície de calendário vivem em [`core.time`](/pt-br/docs/stdlib/time),
-não aqui.
+vez de duplicar árvores de runtime. `Instant`, `Duration` e tipos de
+calendário vivem em [`core.time`](/pt-br/docs/stdlib/time), não aqui.
 
 ```verum
 public mount core.intrinsics.runtime.time.{
-    monotonic_nanos,   // fn() -> Int — monotônico, ambos os níveis
-    realtime_secs,     // fn() -> Int — segundos Unix
-    realtime_nanos,    // fn() -> Int — nanossegundos Unix
-    num_cpus,          // fn() -> Int — contagem lógica de CPUs
-    sleep_ms,          // fn(Int)
-    sleep_ns,          // fn(Int)
+    monotonic_nanos,   // fn() -> UInt64 — nanossegundos monotônicos
+    realtime_secs,     // fn() -> Int64  — segundos Unix
+    realtime_nanos,    // fn() -> UInt64 — nanossegundos Unix
+    num_cpus,          // fn() -> Int    — contagem lógica de CPUs
+    sleep_ms,          // fn(ms: UInt64)
+    sleep_ns,          // fn(ns: UInt64)
 };
 ```
 
@@ -932,17 +942,51 @@ A imposição de perfis em tempo de compilação — como rejeitar
 `Heap.new(v)` sob `no_heap` — não está implementada; veja
 [níveis de runtime → perfis](/pt-br/docs/architecture/runtime-tiers#axis-3-runtime-profiles).
 
-## Processo / sessão — `core.concurrency` {#process-session-core-concurrency}
+## Ponte de contexto — `runtime.ctx_bridge` {#context-bridge-runtime-ctxbridge}
 
-Dois pequenos módulos fora de `runtime` propriamente dito, mas
-intimamente relacionados:
+`core.runtime.ctx_bridge` conecta `CtxGet`, `CtxProvide`, `CtxEnd` e
+trampolins de spawn emitidos por AOT ao armazenamento canônico de slots em
+`core.sys.common` (slots TLS da plataforma sob AOT; a `ContextStack` do
+interpretador no Nível 0).
 
-- `core.concurrency.process` — criação de processos filhos (`Command`,
-  `Child`, `ExitStatus`, pipes de stdin/stdout/stderr).
-- `core.concurrency.session` — utilitários de sessão de terminal
-  (alocação de PTY, propagação de sinais, controle de jobs).
+| Função | Assinatura | Comportamento |
+|---|---|---|
+| `env_ctx_get` | `fn env_ctx_get(slot_id: Int) -> Int` | Lê a palavra bruta do slot para `slot_id`, ou `0` se não definido ou fora do intervalo. |
+| `env_ctx_set` | `fn env_ctx_set(slot_id: Int, value: Int)` | Instala `value` no slot `slot_id`; entra em panic se `slot_id` estiver fora de `0..CONTEXT_SLOT_COUNT`. |
+| `env_ctx_end` | `fn env_ctx_end(slot_id: Int)` | Limpa o slot `slot_id` na saída de escopo; entra em panic se `slot_id` estiver fora de `0..CONTEXT_SLOT_COUNT`. |
+| `env_active_slot_count` | `fn env_active_slot_count() -> Int` | Conta os slots de contexto atualmente preenchidos em `0..CONTEXT_SLOT_COUNT`. |
+| `env_install_parent_contexts` | `fn env_install_parent_contexts(slots_ptr: Int, count: Int)` | Copia `count` entradas empacotadas de 16 bytes `(slot_id: Int64, value: Int64)` de um buffer de spawn do pai para os slots TLS da thread filha com guardas contra ponteiro nulo, contagem negativa e estouro. |
 
-Esses módulos estão documentados em **[stdlib → concorrência](/pt-br/docs/stdlib/concurrency)**.
+## Filas com roubo de trabalho e limitadas — `runtime.task_queue` {#work-stealing-and-bounded-queues-runtime-taskqueue}
+
+`core.runtime.task_queue` fornece deques genéricos com roubo de trabalho
+protegidos por mutex e uma fila FIFO MPMC limitada (distinta da
+`ChaseLevDeque` de tamanho fixo interna do executor). Proprietários
+removem sua tarefa mais recente (`pop_back`), enquanto stealers reivindicam
+a tarefa mais antiga (`pop_front`).
+
+| Tipo | Métodos principais | Semântica |
+|---|---|---|
+| `StealResult<T>` | `Success(T) \| Empty \| Retry`; `is_success()`, `is_empty()`, `into_option() -> Maybe<T>` | Desfecho de uma tentativa de roubo não bloqueante (`Retry` quando a trava da fila vítima está disputada). |
+| `WorkDeque<T: Send>` | `new()`, `with_capacity(cap)`, `stealer() -> Stealer<T>`, `push(value)`, `pop() -> Maybe<T>`, `try_pop()`, `len()`, `is_empty()`, `capacity()` | Deque do lado do proprietário (`DEFAULT_CAPACITY = 256`, `MIN_CAPACITY = 16`, `MAX_CAPACITY = 1 << 24`). Implementa `Send` + `Sync` quando `T: Send`. |
+| `Stealer<T: Send>` | `steal() -> StealResult<T>`, `steal_retry() -> Maybe<T>`, `steal_batch(&mut List<T>, max: Int) -> Int`, `len()`, `is_empty()`, `Clone` | Manipulador stealer clonável. `steal()` ignora anéis ocupados com `Retry`; `steal_retry()` e `steal_batch()` aguardam pela trava. |
+| `WorkStealingPool<T: Send>` | `new(worker_count)`, `deque(worker_id) -> &WorkDeque<T>`, `stealers_for(worker_id) -> &List<Stealer<T>>`, `try_steal(worker_id, start_index: &mut Int) -> Maybe<T>`, `total_tasks() -> Int` | Coleção de deques por worker com roubo entre pares em round-robin que avança `start_index` em caso de sucesso. |
+| `BoundedQueue<T: Send>` | `new(capacity)`, `try_push(value) -> Result<(), T>`, `try_pop() -> Maybe<T>`, `len()`, `is_empty()`, `is_full()`, `capacity()` | FIFO MPMC limitado (capacidade arredondada para cima até uma potência de dois, mínimo 2). Uma fila cheia retorna `Result.Err(value)` sem descartar o item. |
+
+## Concorrência tipada — `core.concurrency` {#typed-concurrency-core-concurrency}
+
+Para modelos de concorrência tipados de nível mais alto além de `core.async`
+e `core.sync`, veja **[`core.concurrency`](/pt-br/docs/stdlib/concurrency)**:
+
+- `core.concurrency.process` — álgebra de processos Hoare-CSP e cálculo π
+  em que processos concorrentes compõem sobre canais tipados.
+- `core.concurrency.session` — protocolos de canais com tipos de sessão
+  Honda-Vasconcelos-Kubo (`Send`, `Recv`, `End`) verificados em tempo de
+  compilação para evitar incompatibilidades de protocolo e deadlocks.
+
+Para execução de processos filhos do SO (`Command`, `Child`, `ExitStatus`,
+`Stdio`), veja **[`core.io`](/pt-br/docs/stdlib/io)** (`core.io.process`).
+Para controle de terminal e TTY, veja **[`core.term`](/pt-br/docs/stdlib/term)**.
 
 ## Veja também {#see-also}
 
@@ -952,8 +996,12 @@ Esses módulos estão documentados em **[stdlib → concorrência](/pt-br/docs/s
   — modo de execução, níveis de segurança CBGR e os seis perfis de runtime.
 - **[stdlib → async](/pt-br/docs/stdlib/async)** — `Future`, `Task`,
   `nursery`, `spawn_with`, canais, streams.
+- **[stdlib → concorrência](/pt-br/docs/stdlib/concurrency)** — álgebra de
+  processos em cálculo π e protocolos com tipos de sessão.
+- **[stdlib → io](/pt-br/docs/stdlib/io)** — arquivos, fluxos e processos filhos (`core.io.process`).
 - **[stdlib → sync](/pt-br/docs/stdlib/sync)** — mutexes, rwlocks,
   atômicos, barreiras.
+- **[stdlib → term](/pt-br/docs/stdlib/term)** — estilização de terminal, layout e primitivas TTY.
 - **[linguagem → async e concorrência](/pt-br/docs/language/async-concurrency)**
   — os construtos da linguagem voltados ao usuário.
 - **[linguagem → tratamento de erros](/pt-br/docs/language/error-handling)** —

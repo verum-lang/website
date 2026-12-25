@@ -1,11 +1,12 @@
 ---
 title: "Loom — SQLite 引擎深度解析"
-description: "core.database.sqlite.native 的分層架構——從 VFS 到公開 API，包含模組級拆解、資料流、不變量與規格章節連結。"
+description: "core.database.sqlite.native 的分層架構——從 VFS 到公開 API，包含模組級拆解、資料流與分層不變量。"
 status: partial
+status_detail: "Ring 5（領域層）。原生 SQLite 的 L0 至 L7 層皆以純 Verum 實作；單頁、varint 與選定的目錄／工作階段路徑已涵蓋測試，而完整的多頁與跨引擎 SQL 差異驗證仍屬部分支援。"
 sidebar_position: 2
 locale: "zh-tw"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "8b7e870282cbba1b"
+canonicalSha256: "c6210f4c2e5a839e"
 slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -52,8 +53,8 @@ slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
                 └──────────┬───────────┘
                            ▼
                 ┌──────────────────────┐
-                │  L4  VDBE            │  Program（89 個操作碼）、
-                │     （位元組碼 VM）  │  Register、游標表
+                │  L4  VDBE            │  Program、Register、
+                │     （位元組碼 VM）  │  游標表
                 └──────────┬───────────┘
                            ▼
                 ┌──────────────────────┐
@@ -87,17 +88,19 @@ slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
 模組都只會與 `VfsProtocol` 對話。此層並**不知曉**分頁、交易或 SQL——它只
 認識檔案與位元組。
 
-**檔案。** `core/database/sqlite/native/l0_vfs/`（9 個檔案）。
+**`core/database/sqlite/native/l0_vfs/` 中的模組**
 
 | 檔案 | 用途 |
 |------|---------|
 | `vfs_protocol.vr` | `VfsProtocol` 協定定義（open/delete/access/full_pathname/randomness/sleep/current_time），以及 `OpenFlags` 位元欄、`AccessKind` 列舉、`VfsError` |
-| `posix_vfs.vr` | 正式環境後端。`pread`/`pwrite`/`fsync`/`fdatasync`、POSIX 建議性鎖定；受 `core.sys.locking` 與 `core.sys.durability` 能力門控 |
+| `file_vfs.vr` | 支援各平台配接器的共用同步檔案型 VFS 實作 |
+| `posix_vfs.vr` | Linux 與 macOS 後端（`@cfg(any(target_os = "linux", target_os = "macos"))`）；透過 `core.sys.locking` 與 `core.sys.durability` 提供 `pread`/`pwrite`/`fsync`/`fdatasync` 與 POSIX 建議性鎖定 |
+| `win32_vfs.vr` | Windows 後端（`@cfg(target_os = "windows")`）；重新匯出 `file_vfs.{FileVfs as Win32Vfs, DatabaseFile as Win32File}` |
 | `memdb_vfs.vr` | 用於 `:memory:` 資料庫與確定性模擬測試（DST）執行的純記憶體實作。分頁對齊的區塊儲存；具確定性 |
 | `mock_vfs.vr` | 錯誤注入後端。`pwrite_returns_short`、`fsync_fails`、排程延遲——用於確定性模擬測試 |
 | `locking.vr` | SQLite 的五狀態檔案層級鎖定狀態機（UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE），以及知名位元組偏移量 `PENDING_BYTE = 0x40000000`、`RESERVED_BYTE = 0x40000001`、`SHARED_FIRST = 0x40000002`、`SHARED_SIZE = 510` |
 | `shm.vr` | 行程內（process-local）WAL 索引區段，支援區域映射與建議性鎖定 |
-| `clock.vr` | xCurrentTime / xCurrentTimeInt64 介面；見目錄 `vfs_xcurrenttime_api` |
+| `clock.vr` | `xCurrentTime` / `xCurrentTimeInt64` 介面；見目錄 `vfs_xcurrenttime_api` |
 | `registry.vr` | 具名 VFS 登錄表（`sqlite3_vfs_register`）；在開啟時解析 VFS 鏈 |
 | `mod.vr` | 公開重新匯出 |
 
@@ -119,10 +122,8 @@ slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
   `vfs_xrandomness_api` 會依品質對來源分類，使正式環境的 `PosixVfs` 得以
   拒絕模擬或低品質的熵來源。
 
-**已驗證的執行測試（Run-tests）。**
-- `vcs/specs/L2-standard/database/sqlite/l0_vfs/memdb_open_write_read.vr`
-  —— 開啟記憶體內檔案，在偏移量 0 與偏移量 4096 處寫入 128 位元組，將兩
-  者讀回並驗證位元組完全相符，最後關閉。
+**執行期冒煙測試。**
+- `memdb_open_write_read` —— 開啟記憶體內檔案，在偏移量 0 與偏移量 4096 處寫入 128 位元組，逐位元組讀回驗證後關閉。
 
 ## L1 — 分頁器（Actor） {#l1-pager-actor}
 
@@ -130,7 +131,7 @@ slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
 負責管理分頁快取、WAL 或回滾日誌，以及檢查點（checkpoint）迴圈。L1 以上
 的任何模組都只看到分頁——而不會看到位元組。
 
-**檔案。** `core/database/sqlite/native/l1_pager/`（12 個檔案）。
+**`core/database/sqlite/native/l1_pager/` 中的模組**
 
 | 檔案 | 用途 |
 |------|---------|
@@ -177,7 +178,7 @@ slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
 **職責。** 編碼與解碼 SQLite 的資料列記錄格式。讀取一段位元組序列並產生
 具型別暫存器值的清單；並將其寫回位元組。
 
-**檔案。** `core/database/sqlite/native/l2_record/`（7 個檔案）。
+**`core/database/sqlite/native/l2_record/` 中的模組**
 
 | 檔案 | 用途 |
 |------|---------|
@@ -193,9 +194,8 @@ slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
 `RecordBuilder`。L3 會將記錄儲存於 B-tree 單元（cell）內。
 
 **不變量。**
-- 來回一致性：對每筆格式正確的記錄皆滿足 `decode(encode(r)) ≡ r`。此性質
-  已在 `vcs/specs/L2-standard/database/sqlite/l2_record/` 中透過性質測試
-  驗證。
+- 來回一致性：對每筆格式正確的記錄皆滿足 `decode(encode(r)) ≡ r`
+  （由 L2 記錄性質測試套件涵蓋）。
 - Varint 絕不會產生超過 9 位元組的編碼；亦絕不會短於正規最小長度。
 - 嚴格模式拒絕某個值的條件，若且唯若親和性強制轉換原本會改變該值。
 
@@ -286,7 +286,7 @@ B-tree 設計具備以下不變量：
 **職責。** 執行 L5 所產生的位元組碼程式。這是一個暫存器 SSA 虛擬機器；
 `core/database/sqlite/native/l4_vdbe/opcode.vr` 定義了其指令集。
 
-**檔案。** `core/database/sqlite/native/l4_vdbe/`（7 個檔案）。
+**`core/database/sqlite/native/l4_vdbe/` 中的模組**
 
 | 檔案 | 用途 |
 |------|---------|
@@ -379,7 +379,7 @@ public type StepResult is
 **職責。** 將 SQL 文字轉換為 VDBE 程式。採用經典的六階段管線：
 **詞法分析器（lexer）→ 語法分析器（parser）→ AST → 解析器（resolver）→ 規劃器（planner）→ 程式碼產生器（codegen）**。
 
-**檔案。** `core/database/sqlite/native/l5_sql/`（15 個檔案）。
+**`core/database/sqlite/native/l5_sql/` 中的模組**
 
 | 檔案 | 用途 |
 |------|---------|
@@ -858,7 +858,7 @@ JSON 字串讀取即可還原原始文字，包括引號、反斜線、控制字
 | L2 | ✓（varint、親和性、定序規則……） | ✓ `varint_roundtrip.vr`、`crc32_vectors.vr` | varint 來回測試 | 對照 C 的位元組向量 |
 | L3 | ✓ | — | 已建立骨架 | — |
 | L4 | ✓（依操作碼） | — | — | — |
-| L5 | ✓（依 SQL 功能） | — | — | `vcs/differential/sqlite/cross-impl/sql/`（目前有 4 個 SQL 檔案） |
+| L5 | ✓（依 SQL 功能） | — | — | 對照 C-SQLite 的跨實作 SQL 差異夾具 |
 | L6 | ✓ | — | — | — |
 | L7 | ✓ | — | — | — |
 
@@ -883,8 +883,9 @@ equivalence）允許重新排序，但要求每筆資料列具有相同的出現
 
 ## 延伸閱讀 {#see-also}
 
-- [`core.database`](./database) —— 高階概覽、能力層級、公開 API。
-- [`core.database`](./database) —— 此引擎所暴露能力介面的高階概覽。
+- [`core.database`](./database) —— Spindle 框架概覽、能力層級、連線池與公開 SQLite API。
+- [`core.database.postgres`](./database-postgres) —— 純 Verum PostgreSQL 驅動程式。
+- [`core.database.mysql`](./database-mysql) —— 純 Verum MySQL 8 驅動程式。
 - 目錄命名防呆規範——一個會在每次執行時走訪
   `core/database/sqlite/native/` 的 CI 測試，用以防止目錄內部發生標準程
   式庫名稱遮蔽（`Result`、`Maybe`、`List`、`Map`、`Set`、`Bytes`……）。

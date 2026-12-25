@@ -4,8 +4,10 @@ title: Referência da API — layout
 description: Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout e Responsivo.
 locale: "pt-br"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "ad7094700fe21787"
+canonicalSha256: "44372f3b56c901c6"
 slug: "/pt-br/docs/stdlib/term/reference/api-layout"
+status: partial
+status_detail: "core-tests/term/layout/constraint possui cobertura parcial no interpretador; as suítes rect, flex e grid permanecem não verificadas."
 ---
 
 # Referência da API — layout {#api-reference-layout}

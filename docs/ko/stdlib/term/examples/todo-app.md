@@ -4,8 +4,10 @@ title: TODO 앱
 description: 입력, 목록, 키보드 탐색, 비동기 영속성을 갖춘 완전한 TODO 앱입니다.
 locale: "ko"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "673c3ba8758945ba"
+canonicalSha256: "5dc68c48530e1f25"
 slug: "/ko/docs/stdlib/term/examples/todo-app"
+status: unverified
+status_detail: "core.term 위젯과 비동기 커맨드를 결합한 단계별 예제이며, Layer 5 및 Layer 6 적합성 스위트는 INVENTORY.md에서 미검증 상태입니다."
 ---
 
 # TODO 앱 {#todo-app}

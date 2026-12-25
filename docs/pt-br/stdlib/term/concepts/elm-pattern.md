@@ -4,8 +4,10 @@ title: O padrão Elm
 description: Model / update / view / subscriptions em Verum, com integração assíncrona completa.
 locale: "pt-br"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "076ce13202322195"
+canonicalSha256: "53a9e2a5f7ed3e0a"
 slug: "/pt-br/docs/stdlib/term/concepts/elm-pattern"
+status: unverified
+status_detail: "Guia conceitual da arquitetura Model / Command / Subscription de core.term.app; as suítes de conformidade da Camada 6 permanecem não verificadas em INVENTORY.md."
 ---
 
 # O padrão Elm em Verum {#the-elm-pattern-in-verum}

@@ -4,7 +4,7 @@ title: Standart Kütüphane Genel Bakış
 description: "Tek ve tutarlı bir Verum standart kütüphanesi — 9 halkalı bağımlılık hiyerarşisinde düzenlenmiş 53 çekirdek modül, hızlı görev dizini, anlamsal türler ve çalışma zamanı kullanılabilirliği."
 locale: "tr"
 canonicalId: "stdlib/overview"
-canonicalSha256: "e7fc2eed554f78f4"
+canonicalSha256: "0e42e13cea911355"
 slug: "/tr/docs/stdlib/overview"
 ---
 
@@ -18,8 +18,8 @@ Verum, kütüphaneleri bir ayırıcı (allocator) sınırına göre bölmek yeri
 mount core.time.Duration;
 
 fn main() {
-    // Dil sözlük dağarcığı (Maybe, Result, List, Map, Set, Text, Heap, print, assert)
-    // core.prelude aracılığıyla otomatik olarak kullanılabilir.
+    // Dil sözlük dağarcığı (Maybe, Result, List, Map, Set, Text, Heap, assert)
+    // core.prelude aracılığıyla otomatik olarak kullanılabilir; `print` bir derleyici yerleşiğidir.
     let mut tags: List<Text> = List.new();
     tags.push("systems".clone());
     tags.push("verified".clone());
@@ -65,7 +65,7 @@ fn main() {
 | --- | --- |
 | [`core.base`](/tr/docs/stdlib/base) | `Maybe`, `Result`, `Ordering`, `Iterator`, operatör ve yetki protokolleri, `Heap`, `Shared`, `Cow`, `Cell`/`RefCell`, `panic`/`assert`, `env`, `serde`, `semver`, `glob`, `retry` |
 | [`core.collections`](/tr/docs/stdlib/collections) | `List`, `Map`, `Set`, `Deque`, `BTreeMap`, `BTreeSet`, `BinaryHeap`, `LruCache`, `BloomFilter`, `Graph` |
-| [`core.text`](/tr/docs/stdlib/text) | UTF-8 `Text`, `Char`, `TextBuilder`, biçimlendirme, saf-Verum `Regex`, etiketli değişmezler, büyük/küçük harf katlama, kesin sayısallar ([`Decimal`](/tr/docs/stdlib/decimal), `BigInt`, `BigDecimal`, `Rational`) |
+| [`core.text`](/tr/docs/stdlib/text) | UTF-8 `Text`, `Char`, `TextBuilder`, biçimlendirme, saf-Verum `Regex`, etiketli değişmezler, büyük/küçük harf katlama, kesin sayısallar ([`Decimal`](/tr/docs/stdlib/decimal), `BigInt`, `BigDecimal`, `Rational`, `modular`) |
 | [`core.mem`](/tr/docs/stdlib/mem) | CBGR ayırıcı, 32 baytlık `AllocationHeader`, `ThinRef`/`FatRef`, yetkiler, dönemler (epochs), tehlike işaretçileri (hazard pointers), arenalar |
 | [`core.intrinsics`](/tr/docs/stdlib/intrinsics) | Derleyici intrinsikleri: aritmetik, bit düzeyi, kayan nokta, bellek, atomikler, SIMD, çalışma zamanı ve `@llvm_only` mimariye özgü düşük düzey işlemler |
 
@@ -165,7 +165,7 @@ fn main() {
 | Modül | Amaç |
 | --- | --- |
 | [`core.types`](/tr/docs/stdlib/types) | Çok biçimli çeşitler (polymorphic kinds), nicel tür kuramı (QTT) ve iki düzeyli tür kuramı (2LTT) |
-| [`core.logic`](/tr/docs/stdlib/logic) | Modal (Kripke) ve doğrusal mantık çekirdekleri |
+| [`core.logic`](/tr/docs/stdlib/logic) | Modal (Kripke), doğrusal ve ayrım (separation) mantığı çekirdekleri |
 | [`core.concurrency`](/tr/docs/stdlib/concurrency) | Türlendirilmiş eşzamanlılık modelleri: π-kalkülüs süreçleri ve oturum türleri |
 | [`core.control`](/tr/docs/stdlib/control) | Sınırlandırılmış devamlılıklar (`shift` / `reset`) |
 | [`core.eval`](/tr/docs/stdlib/eval) | Değere göre itmeli çağrı (call-by-push-value / CBPV) terim cebiri |
@@ -173,8 +173,8 @@ fn main() {
 | [`core.theory_interop`](/tr/docs/stdlib/theory-interop) | Kuram kayıt defteri, Kan uzantısı çevirisi, iniş tutarlılığı denetimi ve JSON-RPC değişim protokolü |
 
 :::info{title="core.prelude ve core/target hakkında"}
-- **`core.prelude`**, `core/mod.vr` içinde satır içi tanımlanır ve her Verum modülüne otomatik olarak içe aktarılır (`@no_implicit_prelude` ile bastırılmadığı sürece). Katı bir **dil kapsama yasası** izler: yalnızca dilbilgisi, tür denetleyicisi ve `@derive(...)` tarafından gereksinim duyulanları yeniden dışa aktarır (`Maybe`, `Result`, `Ordering`, çekirdek protokoller/operatörler/hatalar, `Iterator` modeli ve aralık oluşturucuları, `panic`/`assert` yardımcıları, `Heap`/`Shared`/`Cow`/`Cell`/`RefCell`, ilkel yöntemler, dönüştürmeler, `Text`, `format_debug`/`format_debug_text` ve doğrudan Halka 0 tanımlayıcı modüllerinden `List`/`Map`/`Set`). `io`, `sync`, `time`, `math` gibi kütüphaneler ve standart `context` servisleri her zaman açıkça bağlanır (mount edilir).
-- **`core/target/`**, bir standart kütüphane modülü değil, yerel derleme ve denetim yapıtlarını tutar.
+- **`core.prelude`**, `core/mod.vr` içinde satır içi tanımlanır ve her Verum modülüne otomatik olarak içe aktarılır (`@no_implicit_prelude` ile bastırılmadığı sürece). Katı bir **dil kapsama yasası** izler: yalnızca dilbilgisi, tür denetleyicisi ve `@derive(...)` tarafından gereksinim duyulanları yeniden dışa aktarır (`Maybe`, `Result`, `Ordering`, çekirdek protokoller/operatörler/hatalar, `Iterator` modeli ve aralık oluşturucuları, `panic`/`assert` yardımcıları, `Heap`/`Shared`/`Cow`/`Cell`/`RefCell`, ilkel yöntemler, dönüştürmeler, `Text`, `format_debug`/`format_debug_text` ve doğrudan Halka 0 tanımlayıcı modüllerinden `List`/`Map`/`Set`). `print` bir prelude yeniden dışa aktarımı değil derleyici yerleşiğidir ve `io`, `sync`, `time`, `math` gibi kütüphaneler ile standart `context` servisleri her zaman açıkça bağlanır (mount edilir).
+- **`target`**, platform hedef tanımlayıcıları için `core/rings.toml` içinde Halka 1'e atanmıştır; disk üzerindeki `core/target/` dizini ise yayımlanmış bir üst düzey stdlib modülü değil, yerel derleme ve denetim yapıtlarını tutar.
 :::
 
 ## Katmanlı mimari {#layered-architecture}
@@ -189,24 +189,25 @@ Bir kök bağlama (`mount core.*;`), `core/mod.vr` içindeki tam yeniden dışa 
 
 | Halka | Katman adı | Üyeler (`core/rings.toml`) |
 | --- | --- | --- |
-| **0** | `primitive` *(bütünleşik)* | `base`, `types`, `intrinsics`, `collections.{list, map, set}`, `text.text` |
+| **0** | `primitive` *(bütünleşik)* | `base`, `types`, `intrinsics`, `collections.{list, map, set, slice}`, `text.{text, char, binary64}` |
 | **0.5** | `contract` | `context.random`, `base.serde` |
-| **1** | `platform` *(bütünleşik)* | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` |
+| **1** | `platform` *(bütünleşik)* | `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` |
 | **1.5** | `byte-primitive` | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.{hkdf, pbkdf2}`, `security.cipher`, `security.aead` |
-| **2** | `data` | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `id`, `math.frameworks.msfs.key_symbols`, `base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
-| **3** | `runtime` | `async`, `concurrency`, `runtime` (`runtime.thread`, `runtime.pool` dahil), `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.{distributed, random_vec, stack_model}`, `theory_interop.coord` |
+| **2** | `data` | `collections`, `text`, `encoding`, `math`, `simd.bytes`, `logic`, `io`, `time`, `sync`, `net.url`, `sys.interrupt`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
+| **3** | `runtime` | `async`, `concurrency`, `runtime` (`runtime.thread`, `runtime.pool` dahil), `context`, `control`, `tracing`, `metrics`, `signal`, `sys.signal`, `cache`, `action`, `eval`, `math.{distributed, random_vec, stack_model}`, `theory_interop.coord` |
 | **4** | `language-services` | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` |
-| **5** | `domain` | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop`, `math.{frameworks, foundations}`, `cache.adapters` |
+| **5** | `domain` | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `math.{frameworks, foundations}`, `cache.adapters`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop` |
 | **5.5** | `integration-client` | `security.spiffe.workload_api`, `security.x509.{crl_client, ocsp_client, verifier}`, `security.{sigstore, tuf, oidc, transparency_log, secrets}`, `mesh.xds.client`, `mesh.k8s` |
 
 **Halka yasası:** *N* halkasındaki bir modül yalnızca kesinlikle *N*'den küçük halkalara bağımlı olabilir. İki halka *bütünleşik (cohesive)* olarak işaretlenmiştir çünkü içlerindeki karşılıklı bağımlılıklar tesadüfi değil özseldir: Halka 0'da `Maybe` ↔ `Result` ve `base` ↔ `intrinsics` / `collections.list` ayrılmaz tek bir dil sözlük dağarcığı oluşturur; Halka 1'de futex destekli `sync.atomic` `sys`'i çağırırken `sys` ilklendirmesi atomikleri kullanır ve `intrinsics.lowlevel` `sys` CPU özellik tablolarını okurken `sys` intrinsikler üzerine inşa edilir.
 
-**Yerleşim konuya göre değil, ölçülen bağımlılıklara göre yapılır:**
+**Yerleşim konuya göre değil, gerçek bağımlılık kenarlarına göre yapılır:**
 
-- **Halka 0'daki dil sözlük dağarcığı:** `collections.{list, map, set}` ve `text.text`, `base` ve prelude doğrudan bunlara bağımlı olduğu için Halka 0'da yer alır; `collections`'ın geri kalanı (B-ağaçları, deque'lar, LRU önbellekler, Bloom filtreleri) ve `text` (regex, biçimlendiriciler) ise Halka 2'de kalır.
+- **Halka 0'daki dil sözlük dağarcığı:** `collections.{list, map, set, slice}` ve `text.{text, char, binary64}`, `base` ve prelude doğrudan bunlara bağımlı olduğu için Halka 0'da yer alır; `collections`'ın geri kalanı (B-ağaçları, deque'lar, LRU önbellekler, Bloom filtreleri) ve `text` (regex, biçimlendiriciler) ise Halka 2'de kalır.
 - **Halka 0.5'teki bağımlılıksız sözleşmeler:** `context.random` ve `base.serde`, yalnızca Halka 0 türleri üzerinde protokoller ve `context` imzaları bildirerek Halka 2 matematik ve kodlama modüllerinin Halka 3 servislerine yukarı yönlü bağımlı olmadan bunlara başvurmasını sağlar.
+- **Halka 1'deki platform sınırı:** `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, taşınabilir `simd`, değer düzeyinde `net.addr` ve `base.env` işletim sistemi ve donanım sınırını oluşturur; daha üst düzey bayt tarama `simd.bytes`, `net.url` ve `sys.interrupt` Halka 2'de, `sys.signal` ise Halka 3'te yer alır.
 - **Halka 1.5'teki bayt ilkelleri:** özetler, MAC'ler, entropi, sabit zamanlı işlemler, eğriler, KDF'ler (`hkdf`, `pbkdf2`), şifreler ve AEAD'ler Halka 2 ve Halka 5'in altında yer alır; böylece `collections`, `encoding`, `cog` ve TLS/QUIC hiçbir zaman tam `security` yığınına yukarı yönlü bağımlı olmaz.
-- **Halka 3'teki çalışma zamanı servisleri:** `runtime.thread` ve `runtime.pool`, `async` ve `runtime` ile birlikte Halka 3'te yer alırken ağ bağlantılı istemci yarıları (`sigstore`, `tuf`, `oidc`, `secrets`, `x509` iptal istemcileri, `spiffe.workload_api`, `mesh.xds.client`, `mesh.k8s`) `net`'in üzerinde Halka 5.5'te bulunur.
+- **Halka 3'teki çalışma zamanı servisleri:** `runtime.thread`, `runtime.pool`, `signal` ve `sys.signal`, `async` ve `runtime` ile birlikte Halka 3'te yer alırken ağ bağlantılı istemci yarıları (`sigstore`, `tuf`, `oidc`, `secrets`, `x509` iptal istemcileri, `spiffe.workload_api`, `mesh.xds.client`, `mesh.k8s`) `net`'in üzerinde Halka 5.5'te bulunur.
 
 Tam halka yasası, bildirilen istisnalar ve CI zorlama kuralları için [standart kütüphane halka mimarisine](/tr/docs/architecture/stdlib-ring-architecture) bakın.
 
@@ -274,7 +275,7 @@ Varsayılan `runtime.vbca` arşiv derlemesi, kalan profilleri birlikte derlerken
 
 ### Saf-Verum alan uygulamaları ve kalan kısmi indirgemeler {#pure-verum-domain-implementations-and-remaining-partial-lowerings}
 
-Daha önce harici bağlamaların arkasında taslak olarak bırakılan alan modülleri artık doğrudan `runtime.vbca` içine derlenmiş saf-Verum uygulamaları sunar:
+Doğrudan `runtime.vbca` içine derlenmiş saf-Verum alan uygulamaları şunları içerir:
 
 - **`core.security`**: Saf-Verum BLS12-381 eşleştirmeleri ve eşik imzaları, ML-KEM (FIPS 203), ML-DSA (FIPS 204), SLH-DSA / SPHINCS+ (FIPS 205), Halo2 + KZG10, STARK + FRI, SPIFFE Workload API (Unix alan soketleri üzerinden gRPC/HTTP/2) ve gizli anahtar istemcileri.
 - **`core.net`**: Saf-Verum QUIC (`core.net.quic`) ve HTTP/3 (`core.net.h3`, `core.net.http3`) aktarım yığınları, çerçeveleme, QPACK ve TLS 1.3 kayıt/el sıkışma katmanları.

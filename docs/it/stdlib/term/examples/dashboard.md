@@ -4,8 +4,10 @@ title: Dashboard
 description: Dashboard delle metriche in tempo reale con grafici, flussi di sottoscrizione asincroni e pannelli divisi.
 locale: "it"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "ee014a2519671782"
+canonicalSha256: "5430bf4f6feda99b"
 slug: "/it/docs/stdlib/term/examples/dashboard"
+status: unverified
+status_detail: "Esempio guidato con layout, widget e subscription di core.term; le suite di conformità Layer 5 e Layer 6 rimangono non verificate in INVENTORY.md."
 ---
 
 # Dashboard {#dashboard}

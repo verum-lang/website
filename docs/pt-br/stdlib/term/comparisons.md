@@ -2,26 +2,26 @@
 sidebar_position: 6
 title: Comparação
 description: Como o core.term se compara ao Ratatui, Textual, Ink e Bubble Tea.
+status: unverified
+status_detail: "Visão geral comparativa da arquitetura de core.term; a conformidade por submódulo é rastreada nas páginas de referência de core.term."
 locale: "pt-br"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "496676282783c349"
+canonicalSha256: "fa8e3a38f7949570"
 slug: "/pt-br/docs/stdlib/term/comparisons"
 ---
 
 # Comparação com outros frameworks TUI {#comparison-with-other-tui-frameworks}
 
-A pilha TUI do Verum chega mais tarde a um ecossistema com opções maduras. Ela
-incorpora livremente boas ideias de todas elas e diverge em alguns pontos de
-design bem definidos.
+A pilha TUI do Verum inspira-se em frameworks de terminal consolidados enquanto se integra diretamente ao runtime assíncrono do Verum, ao modelo de memória CBGR e ao sistema de protocolos.
 
 ## Visão geral {#at-a-glance}
 
 | Aspecto | Verum `core.term` | Ratatui (Rust) | Textual (Python) | Ink (Node) | Bubble Tea (Go) |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | Arquitetura | TEA — Elm | Imediata | Reativa / CSS | React + hooks | TEA — Elm |
 | Renderização | Buffer duplo + diff + salto de linhas + saída sincronizada | Buffer duplo + diff | Diff + regiões sujas | Diff de VDOM | Buffer duplo + diff |
 | Layout | Constraint + **Flex** + **Grid** | Apenas Constraint | CSS Grid / Flex | Yoga flex | Lip Gloss manual |
-| Widgets | 20 integrados | ~20 | ~40 | ~15 via Ink UI | Conjunto Bubbles (~15) |
+| Widgets | 19 integrados | ~20 | ~40 | ~15 via Ink UI | Conjunto Bubbles (~15) |
 | Assincronia | `task(future)` nativo | `tokio` conectado manualmente | `async def`, nativo | async/await | `tea.Cmd` = `func() Msg` |
 | Assinaturas | `Subscription` de primeira classe | Manual | Observadores CSS, reativo | `useEffect` | `tea.Sub` (substituído por `Cmd`) |
 | Cancelamento | Estruturado, automático | Manual | Automático | Manual | Manual |
@@ -30,54 +30,29 @@ design bem definidos.
 | Gráficos | Kitty + Sixel + iTerm2 + fallback em Braille | Via terceiros | Limitado | Não | Não |
 | Área de transferência | OSC 52 integrado | Via terceiros | Via `pyperclip` | `clipboardy` | `clipboard-go` |
 | Acessibilidade | Zonas OSC 133 | Não | Parcial | Não | Não |
-| Perfil de cores | Detecção automática + redução por CIELAB | Detecção automática (ingênua) | Variáveis CSS | Apenas Truecolor | Detecção automática |
+| Perfil de cores | Detecção automática + redução por CIELAB | Detecção automática (RGB) | Variáveis CSS | Apenas Truecolor | Detecção automática |
 | Testes | `update` puro, snapshot de `Buffer` | Terminal simulado | Snapshots com `pytest` | `ink-testing-library` | Teste de modelo |
 
 ## Onde o Verum se destaca {#what-verum-does-better}
 
-* **Gráficos prontos para uso.** Kitty + Sixel + iTerm + fallback em Braille em
-  uma única chamada de função (`create_graphics_renderer(caps, writer)`).
-* **Assincronia estruturada.** `task(future)` é executado no mesmo runtime que
-  sustenta `core.async`; o cancelamento é conectado automaticamente.
-* **Adaptação perceptual de cores.** A distância em CIELAB produz o fallback
-  correto em terminais de 16 cores; a distância RGB ingênua (Ratatui, Bubble
-  Tea) não consegue.
-* **Flex + Grid completos.** O Ratatui oferece apenas `Constraint`; o Verum traz
-  CSS Flex Level 1 além de CSS Grid Level 1 com unidades `fr` e `minmax()`.
-* **Tipagem forte de ponta a ponta.** `Command<Msg>` em Verum é parametrizado;
-  o do Bubble Tea é `func() tea.Msg` com payloads `interface{}`.
+- **Gráficos prontos para uso.** Kitty + Sixel + iTerm2 + fallback em Braille é selecionado automaticamente a partir de `TermCapabilities`.
+- **Assincronia estruturada.** `task(future)` executa no mesmo runtime que respalda `core.async`; o cancelamento é conectado automaticamente na saída.
+- **Adaptação perceptual de cores.** A distância CIELAB oferece um fallback fiel em shells de 16 cores onde a distância RGB ingênua falha.
+- **Flex + Grid completos.** Ao lado das restrições `TermLayout`, o Verum fornece CSS Flexbox Level 1 (`FlexLayout`) e CSS Grid Level 1 (`GridLayout`) com unidades `Fr` e `MinMax`.
+- **Tipagem forte de ponta a ponta.** `Command<Msg>` e `Subscription<Msg>` são parametrizados pelo tipo `Msg` da sua aplicação em vez de cargas úteis não tipadas.
 
 ## Onde o Textual oferece mais {#what-textual-does-better-today}
 
-* **CSS declarativo.** O TCSS do Textual é uma linguagem dedicada de estilização
-  para terminal. O construtor `Theme` + `Style` do Verum alcança o mesmo poder
-  expressivo com código mais explícito para temas estáticos — consulte o
-  [guia de temas](./guides/styling-theming.md).
-* **Mais de 40 widgets.** A biblioteca de widgets do Textual é a maior do setor.
-  O Verum entrega 20 widgets prontos para produção; a maioria dos que faltam
-  (`DataTable`, `Switch`, `TabbedContent`, `Markdown`, `DirectoryTree`) pode ser
-  montada a partir das primitivas existentes em menos de 200 linhas.
-* **Implantação na Web.** Aplicações Textual podem rodar no navegador via
-  `textual serve`. A implantação de TUIs Verum no navegador via WASM + xterm.js
-  não está implementada.
+- **CSS declarativo.** O TCSS do Textual é uma linguagem dedicada de estilização de terminal. Os construtores `Theme` + `Style` do Verum alcançam a mesma estilização explicitamente em código — consulte o [guia de temas](./guides/styling-theming.md).
+- **Catálogo maior de widgets integrados.** O Textual oferece mais de 40 widgets. O Verum oferece 19 widgets integrados; componentes compostos adicionais (`DataTable`, `Switch`, `Markdown`, `DirectoryTree`) podem ser compostos a partir das primitivas `Widget` / `StatefulWidget` existentes.
+- **Implantação na web.** Aplicações Textual podem executar em um navegador via `textual serve`. A implantação em navegador para TUIs Verum via WASM + xterm.js não está implementada.
 
-## Onde o estilo Ink/React se destaca {#what-ink-react-style-does-better}
+## Onde o estilo Ink / React se destaca {#what-ink-react-style-does-better}
 
-* **Reuso de componentes.** Os hooks do React tornam trivial compartilhar estado
-  por widget entre componentes. O `StatefulWidget` do Verum com um tipo
-  associado `State` é equivalente, porém com mais código repetitivo.
+- **Reutilização de componentes.** Hooks do React tornam leve o compartilhamento de estado por widget entre componentes. O `StatefulWidget` do Verum com um tipo associado `State` é explícito e estaticamente tipado, porém mais verboso.
 
 ## Notas de migração {#migration-notes}
 
-* **Do Ratatui.** A camada de renderização (`Buffer`, `Frame`, `Widget`) é quase
-  1 para 1 — `Cell`, `set_string`, `set_style`, `get_mut` — portanto portar
-  widgets é basicamente um exercício de sintaxe. A camada `app` é diferente
-  (TEA versus modo imediato); mas se sua aplicação Ratatui usava `tokio` + uma
-  máquina de estados, você já está na metade do caminho para TEA.
-* **Do Bubble Tea.** A arquitetura Elm mapeia diretamente.
-  `tea.Cmd` ↔ `Command`; `tea.Sub` ↔ `Subscription`; `tea.Model.Update`
-  ↔ `Model.update`; `tea.Model.View` ↔ `Model.view`. A maior diferença:
-  comandos em Verum são tipados por `Msg`, e não por `interface{}`.
-* **Do Textual.** Atributos reativos tornam-se transições explícitas de `Msg`
-  em `update`. Regras CSS tornam-se `Theme` + `Style` em tempo de renderização.
-  Observadores com temporizador tornam-se `Subscription.interval`.
+- **Do Ratatui.** A camada de renderização (`Buffer`, `Frame`, `Widget`) mapeia-se de perto (`Cell`, `set_string`, `set_style`, `get_mut`), enquanto a Camada 6 usa TEA (`Model` / `update` / `view`) em vez de um laço imediato de eventos.
+- **Do Bubble Tea.** A arquitetura Elm mapeia-se diretamente: `tea.Cmd` ↔ `Command<Msg>`, `tea.Sub` ↔ `Subscription<Msg>`, `tea.Model.Update` ↔ `Model.update`, `tea.Model.View` ↔ `Model.view`.
+- **Do Textual.** Atributos reativos tornam-se transições explícitas de `Msg` em `update`. Regras CSS tornam-se `Theme` + `Style` no momento da renderização. Observadores de temporizador tornam-se assinaturas em função livre como `interval(period, || Msg.Tick)` de `core.term.app`.

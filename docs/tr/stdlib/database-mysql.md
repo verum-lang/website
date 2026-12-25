@@ -1,14 +1,17 @@
 ---
 title: "core.database.mysql — saf Verum MySQL 8 sürücüsü"
-description: "MySQL 8 ikili protokolünün saf Verum gerçekleştirimi — libmysqlclient yok, FFI ara katmanı yok. Afin işlemler, COM_STMT_PREPARE/EXECUTE hazırlıklı deyimleri, caching_sha2_password kimlik doğrulaması, REPEATABLE READ varsayılan yalıtım düzeyi."
+description: "MySQL 8 ikili protokolünün saf Verum gerçekleştirimi — libmysqlclient yok, FFI ara katmanı yok. Afin işlemler, COM_STMT_PREPARE/EXECUTE hazırlıklı deyimleri, caching_sha2_password kimlik doğrulaması, GTID küme cebiri ve binlog CDC akışı."
 status: partial
+status_detail: "Katman 5 (alan). caching_sha2_password ve wire frame/types core-tests/database/mysql içinde yorumlayıcı kapsamına sahiptir; asenkron havuz, ikili JSON, türlenmiş hazırlıklı deyimler ve canlı ağ yolları envanterde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "1cc686e75a3f5729"
+canonicalSha256: "ce6baf3b6a1277f7"
 slug: "/tr/docs/stdlib/database-mysql"
 ---
 
 # `core.database.mysql` — saf Verum MySQL 8 sürücüsü {#core-database-mysql-pure-verum-mysql-8-driver}
+
+**Katman 5 (`domain`) — Saf Verum MySQL 8.0 ikili protokol sürücüsü**
 
 `core.database.mysql` — kod adı **spindle (mysql arka ucu)** —
 MySQL 8.0 ikili protokolünün saf Verum gerçekleştirimidir. Kodlayıcısı ve
@@ -131,9 +134,9 @@ mount core.database.mysql.{
 };
 
 with_transaction(&mut conn, |c| {
-    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
-    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
-    Ok(())
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)")?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1")?;
+    Result.Ok(())
 })?;
 ```
 
@@ -326,14 +329,50 @@ geçer (yield). Olaylar iletim sırasını korur. Yorumlayıcıda boşta duran b
 sunucu soketinden okuma yapmak yine de gönderen iş parçacığını meşgul
 edebilir.
 
-## Bu modülde (henüz) bulunmayanlar {#what-s-not-in-this-module-yet}
+## GTID küme cebiri ve göreli konumdan devam ettirilen çoğaltma {#gtid-set-algebra-and-resume-from-offset-replication}
+
+`core.database.mysql.gtid` (`core.database.mysql` üzerinden yeniden dışa
+aktarılır), `COM_BINLOG_DUMP_GTID` ve `ET_PREVIOUS_GTIDS` olayları için
+kurallı MySQL GTID kümesi ayrıştırmayı, biçimlendirmeyi, küme cebirini ve
+ikili tel serileştirmeyi uygular.
+
+```verum
+mount core.database.mysql.{
+    GtidSet, GnoInterval, GnoIntervalSet,
+    parse_gtid_set, format_gtid_set,
+    encode_gtid_wire, decode_gtid_wire,
+    BinlogConfig, BinlogStartFrom, BfGtidSet,
+};
+
+fn resume_binlog_from_gtid(server_id: Int, executed: &Text) -> Result<BinlogConfig, DbError> {
+    // Katı ayrıştırma: bozuk UUID veya aralıklarda DbError döndürür
+    let gtid_set: GtidSet = parse_gtid_set(executed)?;
+    Result.Ok(BinlogConfig.from_gtid_set(server_id, gtid_set))
+}
+```
+
+| Öğe | İmza / Yöntemler | Notlar |
+|---|---|---|
+| `GnoInterval` | `new(start, end)`, `singleton(gno)`, `contains(&self, gno)`, `count(&self)` | Bellek içi kapsayıcı `[start, end]` aralığı (`end >= start`); ikili telde yarı açık `[start, end + 1)` aralığına çevrilir |
+| `GnoIntervalSet` | `new()`, `is_empty()`, `arity()`, `count()`, `contains(gno)`, `add(iv)`, `clone()` | Kaynak UUID başına sıralı, çakışmayan, azami düzeyde birleştirilmiş aralıklar |
+| `GtidSet` | `new()`, `is_empty()`, `arity()`, `count()`, `contains(&uuid, gno)`, `add_gtid(uuid, gno)`, `add_interval(uuid, iv)`, `union(&other)`, `intersect(&other)`, `subtract(&other)`, `clone()` | Tam küme cebirine sahip kurallı UUID-sıralı küme |
+| `parse_gtid_set` / `format_gtid_set` | `fn(&Text) -> Result<GtidSet, DbError>` / `fn(&GtidSet) -> Text` | MySQL'in `uuid:1-100:200` metinsel biçimini gidiş-dönüş işler; `GTID_PARSE_BAD_UUID`, `GTID_PARSE_BAD_INTERVAL`, `GTID_PARSE_EMPTY_INTERVAL` ve `GTID_PARSE_MISSING_COLON` hatalarını yüzeye çıkarır |
+| `encode_wire` / `decode_wire` | `fn(&GtidSet) -> List<Byte>` / `fn(&[Byte]) -> Result<GtidSet, DbError>` | `COM_BINLOG_DUMP_GTID` ikili yükleri için `encode_gtid_wire` / `decode_gtid_wire` olarak yeniden dışa aktarılır (`GTID_DECODE_TRUNCATED`, `GTID_DECODE_BAD_INTERVAL`) |
+| `BinlogStartFrom.BfGtidSet` | `BfGtidSet { gtid_set: GtidSet }` | `BinlogConfig.from_gtid_set`, `BinlogConfig.try_from_gtid_text` ve `BinlogConfig.from_gtid` tarafından tüketilen yapılandırılmış başlangıç konumu |
+
+Kalıcı depolamadan denetim noktalarını yüklerken
+`BinlogConfig.try_from_gtid_text(server_id, text)` veya
+`BinlogConfig.from_gtid_set(server_id, set)` kullanmayı tercih edin;
+`BinlogConfig.from_gtid` ayrıştırma hatasında sessizce boş bir `GtidSet`
+değerine geri döner.
+
+## Güncel sınırlamalar {#current-limitations}
 
 * `MtmDisable` ile akış doğrudan TCP okur ve yazar. Bir TLS yükseltmesi
   bağlantıyı tüketir. Şifreli bağlantılar, el sıkışma ve kayıt işlemleri için
   bir çalışma zamanı sağlayıcısı gerektirir.
-* Grup çoğaltma topolojisi algılama — okuma tercihi iş yükleri için
-  birincil/ikincil yönlendirme. Spec §6.3.5.
-* Göreli konumdan devam ettirilen çoğaltma için GTID izleme.
+* Grup çoğaltma topolojisi algılama ve birincil/ikincil okuma yönlendirmesi
+  uygulanmamıştır.
 
 Ayrıca bkz.: satıcılar arası yüzey için
 [stdlib → database](./database.md) ve kardeş gerçekleştirim için

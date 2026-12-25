@@ -1,244 +1,249 @@
 ---
 title: "core.protobuf — Protocol Buffers 와이어 포맷 코덱"
-description: "표준 Protocol Buffers 와이어 포맷(Google의 google.protobuf)용 저수준 인코더/디코더. 스트리밍 Cursor 리더와 제로 카피 뷰 도우미를 갖춘 태그 / varint / 고정 길이 / 길이 구분 인코딩."
+description: "varint, ZigZag, 고정 너비 및 유계 길이 구분 프리미티브를 갖춘 저수준 Protocol Buffers 와이어 포맷 인코더 및 스트리밍 ProtobufCursor 디코더."
 status: regression-only
 locale: "ko"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "c78847b78dd5578a"
+canonicalSha256: "3850675744460df0"
 slug: "/ko/docs/stdlib/protobuf"
 ---
 
 # `core.protobuf` — Protocol Buffers 와이어 포맷 코덱 {#core-protobuf-protocol-buffers-wire-format-codec}
 
-표준 Protocol Buffers 와이어 포맷을 위한 저수준 인코더/디코더입니다.
-gRPC 또는 Connect 클라이언트와 서버용 메시지 레이아웃을 수동으로 구성하거나,
-protobuf를 사용하는 외부 서비스와 연동하거나, varint 및 길이 구분 프레이밍
-어휘를 재사용하는 임시 바이너리 프로토콜을 구현하기에 충분합니다.
+`core.protobuf`는 **Ring 5 (domain)**에서 [Protocol Buffers 와이어 포맷](https://protobuf.dev/programming-guides/encoding/)을
+위한 저수준 인코더 및 스트리밍 디코더를 제공합니다. 코드 생성을 끌어들이지 않고도
+gRPC/Connect 엔벨로프를 구축하거나, 외부 protobuf 서비스와 상호 운용하거나, 커스텀
+바이너리 프로토콜을 프레이밍하는 데 필요한 와이어 프리미티브를 제공합니다.
 
-`.proto` 파일 기반의 스키마 주도 코드 생성은 이 모듈에서 제공하지 않습니다.
-`core.protobuf`는 의도적으로 와이어 계층에만 머물러 호출자가 원하는 어떤
-ADT(대수적 데이터 타입)와도 자유롭게 조합할 수 있도록 합니다.
+스키마 주도 `.proto` 코드 생성은 의도적으로 이 모듈 밖에 두었습니다 — `core.protobuf`를
+일반 Verum 타입과 직접 조합하여 사용하십시오.
 
-## 명세 정합성 {#spec-alignment}
+## 빠른 시작: 메시지 인코딩 및 디코딩 {#quick-start-encode-and-decode-a-message}
 
-| 항목 | 근거 |
-|---------|-----------|
-| 와이어 포맷 | [Google Protocol Buffers 와이어 포맷 명세](https://protobuf.dev/programming-guides/encoding/) |
-| Varint 인코딩 | 리틀 엔디안 base-128; MSB = 연속 비트 |
-| ZigZag 부호 있는 정수 인코딩 | `(n << 1) ^ (n >> 31)` (32비트), `(n << 1) ^ (n >> 63)` (64비트) |
-| Fixed32 / Fixed64 | `float` / `double`용 IEEE 754 `bitcast`; 리틀 엔디안 |
-| 길이 구분(Length-delimited) | varint 길이 접두사 뒤에 `len`바이트 원시 데이터 |
-| 그룹 와이어 타입 (3, 4) | 거부됨 — proto2 전용이며 명세에서 폐기됨 |
-
-## 모듈 구성 {#module-layout}
-
-| 하위 모듈 | 용도 |
-|-----------|---------|
-| `core.protobuf.wire` | `WireType`, varint / ZigZag / 고정 길이 / 길이 구분 코덱, `Cursor` |
-| `core.protobuf.error` | `ProtobufError`, `DecodeResult<T> = Result<T, ProtobufError>` |
-
-## 와이어 타입 {#wire-types}
-
-| 와이어 값 | 배리언트 | 용도 |
-|------------|---------|----------|
-| 0 | `WireType.Varint` | `int32`, `int64`, `uint32`, `uint64`, `bool`, `enum`, `sint32`, `sint64` |
-| 1 | `WireType.Fixed64` | `fixed64`, `sfixed64`, `double` |
-| 2 | `WireType.LengthDelim` | `string`, `bytes`, 내장 메시지, packed 반복 필드 |
-| 3 | *(배리언트 없음 — 거부)* | proto2 그룹 시작; `WireType`은 이를 모델링하지 않으며 `WireType.from_u8`은 `ProtobufError.UnsupportedGroup`을 반환합니다 |
-| 4 | *(배리언트 없음 — 거부)* | proto2 그룹 끝; 위와 동일 |
-| 5 | `WireType.Fixed32` | `fixed32`, `sfixed32`, `float` |
+이 예제는 varint, ZigZag 부호 있는 정수, 문자열 및 fixed64 필드를 포함하는 메시지를
+인코딩한 다음, 알 수 없는 필드를 건너뛰면서 `Cursor`(`ProtobufCursor`의 재내보내기 별칭)로
+디코딩합니다:
 
 ```verum
-public type WireType is
-    | Varint
-    | Fixed64
-    | LengthDelim
-    | Fixed32;
-```
-
-## 태그 인코딩 {#tag-encoding}
-
-태그는 `(field_number << 3) | wire_type`와 같은 varint입니다.
-
-```verum
-public fn tag_value(field_number: UInt32, wire_type: WireType) -> UInt32;
-public fn write_tag(out: &mut List<Byte>, field_number: UInt32, wire_type: WireType);
-```
-
-필드 번호 `0`은 예약되어 있습니다(디코딩 시 `ProtobufError.InvalidFieldNumber(0)`으로 거부됩니다).
-
-## 인코더 API {#encoder-api}
-
-```verum
-public fn write_varint(out: &mut List<Byte>, value: UInt64);
-
-public fn write_sint32(out: &mut List<Byte>, value: Int32);   // ZigZag + varint
-public fn write_sint64(out: &mut List<Byte>, value: Int64);
-
-public fn write_fixed32(out: &mut List<Byte>, value: UInt32);
-public fn write_fixed64(out: &mut List<Byte>, value: UInt64);
-
-public fn write_float32(out: &mut List<Byte>, value: Float);
-public fn write_float64(out: &mut List<Byte>, value: Float);
-
-public fn write_bool(out: &mut List<Byte>, value: Bool);
-
-public fn write_string(out: &mut List<Byte>, value: &Text);
-public fn write_bytes(out: &mut List<Byte>, value: &[Byte]);
-```
-
-규칙:
-
-- `write_string` / `write_bytes`는 길이 varint를 앞에 붙인 뒤 원시 바이트를
-  추가합니다(`Text` 표면이 생성 시점에 UTF-8을 보장하므로 쓰기 시점에
-  UTF-8을 재검증하지 않습니다).
-- `write_float32` / `write_float64`는 `Text`를 거치는 왕복 변환 없이
-  `to_bits` + `write_fixed32 / _64`를 통해 제로 앨리어싱으로 IEEE 754
-  비트 패턴을 출력합니다.
-- 전체 메시지 구성은 엄격히 태그-페이로드 순서입니다.
-
-```verum
-// message M { int32 f1 = 1; string f2 = 2; fixed64 f3 = 3; }
-let mut out: List<Byte> = [];
-write_tag(&mut out, 1, WireType.Varint);       write_varint(&mut out, 150_u64);
-write_tag(&mut out, 2, WireType.LengthDelim);  write_string(&mut out, &"hello");
-write_tag(&mut out, 3, WireType.Fixed64);      write_fixed64(&mut out, 0xDEAD_BEEF_u64);
-```
-
-## ZigZag 부호 있는 varint 인코딩 {#zigzag-signed-varint-encoding}
-
-```text
-encoded = (n << 1) ^ (n >> 31)     // sint32
-encoded = (n << 1) ^ (n >> 63)     // sint64
-```
-
-네 개의 순수 도우미 함수로 구현됩니다.
-
-```verum
-public fn encode_zigzag_32(n: Int32) -> UInt32;
-public fn encode_zigzag_64(n: Int64) -> UInt64;
-public fn decode_zigzag_32(n: UInt32) -> Int32;
-public fn decode_zigzag_64(n: UInt64) -> Int64;
-```
-
-`write_sint32` / `write_sint64`는 `encode_zigzag_*`와 `write_varint`를
-조합하고, `read_sint32` / `read_sint64`는 그 역연산을 조합합니다.
-
-## 디코더 API(저수준) {#decoder-api-low-level}
-
-```verum
-public fn read_varint(buf: &[Byte], pos: Int) -> Result<(UInt64, Int), ProtobufError>;
-public fn read_sint32(buf: &[Byte], pos: Int) -> Result<(Int32, Int), ProtobufError>;
-public fn read_sint64(buf: &[Byte], pos: Int) -> Result<(Int64, Int), ProtobufError>;
-public fn read_fixed32(buf: &[Byte], pos: Int) -> Result<(UInt32, Int), ProtobufError>;
-public fn read_fixed64(buf: &[Byte], pos: Int) -> Result<(UInt64, Int), ProtobufError>;
-```
-
-각 함수는 `(decoded_value, new_pos)`를 반환하므로 호출자가 별도의 위치
-변수를 수동으로 관리하지 않고도 동일한 버퍼에서 읽기를 연쇄적으로 수행할 수
-있습니다. `new_pos - pos`가 소비된 바이트 수입니다.
-
-## 스트리밍 리더 — `Cursor` {#streaming-reader-cursor}
-
-```verum
-public type Cursor is {
-    buf: &[Byte],
-    pos: Int,
+mount core.protobuf.{
+    Cursor, DecodeResult, WireType,
+    write_fixed64, write_sint32, write_string, write_tag, write_varint,
 };
 
-let mut cursor = Cursor.new(&buf);
-while !cursor.at_end() {
-    let (field, wire_type) = cursor.read_tag()?;
-    match (field, wire_type) {
-        (1, WireType.Varint)      => handle_f1(cursor.read_varint()?),
-        (2, WireType.LengthDelim) => handle_f2(cursor.read_string()?),
-        (3, WireType.Fixed64)     => handle_f3(cursor.read_fixed64()?),
-        (_, wt)                   => cursor.skip(wt)?,   // 알 수 없는 필드 전달
+type Event is {
+    id: UInt64,
+    delta: Int32,
+    label: Text,
+    trace_bits: UInt64,
+};
+
+fn encode_event(ev: &Event) -> List<Byte> {
+    let mut out: List<Byte> = List.new();
+    write_tag(&mut out, 1_u32, WireType.Varint);       write_varint(&mut out, ev.id);
+    write_tag(&mut out, 2_u32, WireType.Varint);       write_sint32(&mut out, ev.delta);
+    write_tag(&mut out, 3_u32, WireType.LengthDelim);  write_string(&mut out, &ev.label);
+    write_tag(&mut out, 4_u32, WireType.Fixed64);      write_fixed64(&mut out, ev.trace_bits);
+    out
+}
+
+fn decode_event(wire: &[Byte]) -> DecodeResult<Event> {
+    let mut cursor = Cursor.new(wire);
+    let mut ev = Event { id: 0_u64, delta: 0_i32, label: "", trace_bits: 0_u64 };
+    while !cursor.at_end() {
+        let (field, wt) = cursor.read_tag()?;
+        match (field, wt) {
+            (1_u32, WireType.Varint)      => { ev.id = cursor.read_varint()?; }
+            (2_u32, WireType.Varint)      => { ev.delta = cursor.read_sint32()?; }
+            (3_u32, WireType.LengthDelim) => { ev.label = cursor.read_string()?; }
+            (4_u32, WireType.Fixed64)     => { ev.trace_bits = cursor.read_fixed64()?; }
+            (_, other_wt)                 => { cursor.skip(other_wt)?; }
+        }
     }
+    Result.Ok(ev)
 }
 ```
 
-Cursor 메서드 레퍼런스:
+## 모듈 구성 {#module-layout}
 
-| 메서드 | 반환값 |
-|--------|---------|
-| `read_tag()` | `(field_number: UInt32, wire_type: WireType)` |
-| `read_varint()` / `read_sint32` / `read_sint64` | 디코딩된 정수 |
-| `read_fixed32` / `read_fixed64` | 리틀 엔디안으로 디코딩된 값 |
-| `read_bool()` | varint로부터의 `Bool` (`0` ↔ `false`, 0이 아닌 값 ↔ `true`) |
-| `read_string()` | UTF-8 검증을 거친 `Text` (잘못된 입력 시 `InvalidUtf8` 생성) |
-| `read_bytes()` | 소유권을 가진 `List<Byte>` |
-| `read_length_delim_view()` | `(offset: Int, len: Int)` — `buf`에 대한 제로 카피 뷰 |
-| `skip(wire_type)` | 알 수 없는 형태의 필드를 건너뜀 |
-| `at_end()` | `Bool` — `pos == buf.len()`일 때 참 |
+| 모듈 | 내보내기 항목 |
+| --- | --- |
+| `core.protobuf` | 루트 재내보내기: `WireType`, `Cursor` (`ProtobufCursor` 별칭), `tag_value`, `write_tag`, `write_varint`, `write_sint32`, `write_sint64`, `write_fixed32`, `write_fixed64`, `write_float32`, `write_float64`, `write_bool`, `write_string`, `write_bytes`, `read_varint`, `read_sint32`, `read_sint64`, `read_fixed32`, `read_fixed64`, `encode_zigzag_32`, `encode_zigzag_64`, `decode_zigzag_32`, `decode_zigzag_64`, `ProtobufError`, `DecodeResult`. |
+| `core.protobuf.wire` | `ProtobufCursor`, `WireType`, **`MAX_LENGTH_DELIM`** 및 모든 인코더/디코더 함수의 정의 모듈. |
+| `core.protobuf.error` | `ProtobufError` 및 `DecodeResult<T> is Result<T, ProtobufError>`. |
 
-`read_length_delim_view` 형태는 제로 카피 gRPC / Connect 디코더에서
-성능상 핵심적인 경로입니다. 호출자는 새 `List<Byte>`를 할당하는 대신
-원본 버퍼를 직접 슬라이스할 수 있습니다.
+## 와이어 타입 및 태그 {#wire-types-and-tags}
+
+`WireType`은 네 가지 활성 protobuf 와이어 타입을 모델링하며 지원 중단된 proto2 그룹 태그(`3` 및 `4`)를 명시적으로 거부합니다:
+
+| 와이어 값 | `WireType` 배리언트 | Protobuf 필드 타입 |
+| --- | --- | --- |
+| `0` | `WireType.Varint` | `int32`, `int64`, `uint32`, `uint64`, `bool`, `enum`, `sint32`, `sint64` |
+| `1` | `WireType.Fixed64` | `fixed64`, `sfixed64`, `double` |
+| `2` | `WireType.LengthDelim` | `string`, `bytes`, 내장 메시지, packed 반복 필드 |
+| `3`, `4` | *(거부됨)* | 지원 중단된 proto2 그룹 시작/끝 — `WireType.from_u8`이 `ProtobufError.UnsupportedGroup`을 반환 |
+| `5` | `WireType.Fixed32` | `fixed32`, `sfixed32`, `float` |
+| `6+` | *(거부됨)* | `WireType.from_u8`이 `ProtobufError.InvalidWireType(b)`를 반환 |
+
+메서드 및 태그 헬퍼:
+
+- `WireType.to_u8(&self) -> UInt8`
+- `WireType.from_u8(b: UInt8) -> Result<WireType, ProtobufError>`
+- `tag_value(field_number: UInt32, wire_type: WireType) -> UInt32` — `(field_number << 3) | wire_type.to_u8()` 계산
+- `write_tag(out: &mut List<Byte>, field_number: UInt32, wire_type: WireType)` — `tag_value`를 varint로 방출
+
+필드 번호 `0`은 protobuf 명세에 의해 예약되어 있으며, `read_tag`는 이를 `ProtobufError.InvalidFieldNumber(0)`으로 거부합니다.
+
+## 인코더 API {#encoder-api}
+
+모든 인코더는 `out: &mut List<Byte>`에 리틀 엔디안 바이트를 추가합니다:
+
+| 함수 | 시그니처 | 와이어 인코딩 |
+| --- | --- | --- |
+| `write_varint` | `fn write_varint(out: &mut List<Byte>, value: UInt64)` | Base-128 부호 없는 varint (1–10바이트). |
+| `write_sint32` | `fn write_sint32(out: &mut List<Byte>, value: Int32)` | 32비트 ZigZag + varint. |
+| `write_sint64` | `fn write_sint64(out: &mut List<Byte>, value: Int64)` | 64비트 ZigZag + varint. |
+| `write_fixed32` | `fn write_fixed32(out: &mut List<Byte>, value: UInt32)` | 4바이트 리틀 엔디안 정수. |
+| `write_fixed64` | `fn write_fixed64(out: &mut List<Byte>, value: UInt64)` | 8바이트 리틀 엔디안 정수. |
+| `write_float32` | `fn write_float32(out: &mut List<Byte>, value: Float)` | `@intrinsic("f32_to_bits", value as Float32)`를 통한 IEEE 754 `f32` 비트 패턴 + `write_fixed32`. |
+| `write_float64` | `fn write_float64(out: &mut List<Byte>, value: Float)` | `@intrinsic("f64_to_bits", value)`를 통한 IEEE 754 `f64` 비트 패턴 + `write_fixed64`. |
+| `write_bool` | `fn write_bool(out: &mut List<Byte>, value: Bool)` | Varint `1_u64` 또는 `0_u64`. |
+| `write_string` | `fn write_string(out: &mut List<Byte>, value: &Text)` | Varint 바이트 길이 + 원시 UTF-8 바이트. |
+| `write_bytes` | `fn write_bytes(out: &mut List<Byte>, value: &[Byte])` | Varint 바이트 길이 + 원시 바이트. |
+
+순수 ZigZag 변환 헬퍼도 내보내집니다:
+
+- `encode_zigzag_32(n: Int32) -> UInt32` 및 `decode_zigzag_32(n: UInt32) -> Int32`
+- `encode_zigzag_64(n: Int64) -> UInt64` 및 `decode_zigzag_64(n: UInt64) -> Int64`
+
+## 무상태 디코더 함수 {#stateless-decoder-functions}
+
+각 저수준 디코더는 `buf: &[Byte]`와 바이트 오프셋 `pos: Int`를 받아 디코딩된 값과
+갱신된 커서 위치를 담은 `Result<(T, Int), ProtobufError>`를 반환합니다:
+
+| 함수 | 시그니처 | 검증 |
+| --- | --- | --- |
+| `read_varint` | `fn read_varint(buf: &[Byte], pos: Int) -> Result<(UInt64, Int), ProtobufError>` | 10바이트로 제한되며, 비표준 인코딩이 `UInt64` 값을 별칭화하지 못하도록 10번째 바이트의 오버플로 비트(`(b & 0x7F) > 1`)를 `ProtobufError.VarintOverflow`로 거부합니다. |
+| `read_sint32` | `fn read_sint32(buf: &[Byte], pos: Int) -> Result<(Int32, Int), ProtobufError>` | Varint + 32비트 ZigZag 디코딩. |
+| `read_sint64` | `fn read_sint64(buf: &[Byte], pos: Int) -> Result<(Int64, Int), ProtobufError>` | Varint + 64비트 ZigZag 디코딩. |
+| `read_fixed32` | `fn read_fixed32(buf: &[Byte], pos: Int) -> Result<(UInt32, Int), ProtobufError>` | 4바이트 리틀 엔디안 읽기; 남은 바이트가 4바이트 미만이면 `UnexpectedEof`. |
+| `read_fixed64` | `fn read_fixed64(buf: &[Byte], pos: Int) -> Result<(UInt64, Int), ProtobufError>` | 8바이트 리틀 엔디안 읽기; 남은 바이트가 8바이트 미만이면 `UnexpectedEof`. |
+
+:::note{title="read_float32 / read_float64 헬퍼는 아직 제공되지 않음"}
+`core.protobuf.wire`는 `write_float32`와 `write_float64`를 제공하지만, 이에 대응하는
+`read_float32` 및 `read_float64` 리더는 현재 제공되지 않습니다. IEEE 754 float/double
+필드는 `read_fixed32` 또는 `read_fixed64`(혹은 `Cursor.read_fixed32` / `Cursor.read_fixed64`)로
+원시 비트 패턴을 읽은 뒤 호출자 코드에서 비트를 변환하여 디코딩하십시오.
+:::
+
+## 스트리밍 리더 — `ProtobufCursor` (`Cursor`) {#streaming-reader-protobufcursor-cursor}
+
+`ProtobufCursor`(`core.protobuf`에서 `Cursor`로 재내보내기됨)는 복사된 `buf: List<Byte>`를
+소유하고 `pos: Int`를 추적합니다. **`buf`와 `pos`는 모두 비공개입니다** — `position()`과
+`at_end()`를 통해 커서 진행 상황을 확인하고, `read_length_delim_view()`를 통해 내장
+슬라이스를 읽으십시오.
+
+```verum
+// core.protobuf.wire에 정의됨 (필드는 비공개):
+public type ProtobufCursor is {
+    buf: List<Byte>,
+    pos: Int,
+};
+```
+
+| 메서드 | 시그니처 | 동작 |
+| --- | --- | --- |
+| `ProtobufCursor.new` | `fn new(buf: &[Byte]) -> ProtobufCursor` | `buf`를 내부 `List<Byte>` (`List.from_slice(buf)`)로 복사하고 `pos = 0`에서 시작합니다. |
+| `at_end` | `fn at_end(&self) -> Bool` | `position() >= buf.len()`일 때 `true`. |
+| `position` | `fn position(&self) -> Int` | 버퍼 시작점으로부터의 현재 바이트 오프셋. |
+| `read_tag` | `fn read_tag(&mut self) -> Result<(UInt32, WireType), ProtobufError>` | 태그 varint 디코딩, 와이어 타입 검증, 필드 번호 `0` 거부. |
+| `read_varint` | `fn read_varint(&mut self) -> Result<UInt64, ProtobufError>` | 부호 없는 64비트 varint 읽기. |
+| `read_sint32` / `read_sint64` | `fn read_sint32(&mut self) -> Result<Int32, ProtobufError>` / `-> Result<Int64, ProtobufError>` | ZigZag 부호 있는 varint 읽기. |
+| `read_fixed32` / `read_fixed64` | `fn read_fixed32(&mut self) -> Result<UInt32, ProtobufError>` / `-> Result<UInt64, ProtobufError>` | 4바이트 또는 8바이트 리틀 엔디안 정수 읽기. |
+| `read_bool` | `fn read_bool(&mut self) -> Result<Bool, ProtobufError>` | varint 읽기(`0`은 `false`, 0이 아니면 `true`). |
+| `read_length_delim_view` | `fn read_length_delim_view(&mut self) -> Result<(Int, Int), ProtobufError>` | `MAX_LENGTH_DELIM` 및 버퍼 경계에 대해 길이를 검증하고 `pos`를 전진시킨 뒤 복사본을 할당하지 않고 `(start, len)` 오프셋을 반환. |
+| `read_string` | `fn read_string(&mut self) -> Result<Text, ProtobufError>` | 길이 구분 슬라이스를 읽고 UTF-8을 검증(유효하지 않은 바이트 시 `InvalidUtf8`). |
+| `read_bytes` | `fn read_bytes(&mut self) -> Result<List<Byte>, ProtobufError>` | 길이 구분 슬라이스를 소유된 `List<Byte>`로 읽기. |
+| `skip` | `fn skip(&mut self, wire_type: WireType) -> Result<(), ProtobufError>` | 지정된 와이어 타입의 필드 하나만큼 건너뛰기. |
+
+### 악의적 입력 안전 상한 (`MAX_LENGTH_DELIM`) {#hostile-input-safety-cap-maxlengthdelim}
+
+`core.protobuf.wire.MAX_LENGTH_DELIM`은 **`32 * 1024 * 1024`** (32 MiB)이며 `core.protobuf.wire`에서
+마운트해야 합니다(`core.protobuf` 루트에서는 재내보내기되지 않습니다). `read_length_delim_view`는
+세 계층으로 OOM 및 정수 오버플로 공격을 방어합니다:
+
+1. `Int.MAX`를 초과하는 와이어 길이를 거부합니다(`declared: -1`, `limit: MAX_LENGTH_DELIM`인 `LengthTooLarge` 반환).
+2. 어떤 할당도 수행하기 전에 `MAX_LENGTH_DELIM`을 초과하는 와이어 길이를 거부합니다(`LengthTooLarge` 반환).
+3. `pos + len`에 대해 랩어라운드와 버퍼 경계를 검사합니다(`InvalidLength` 반환).
+
+## 내장 메시지 및 알 수 없는 필드 전달 {#embedded-messages-and-unknown-field-forwarding}
+
+`ProtobufCursor`의 버퍼와 오프셋 필드는 비공개이므로, 중첩 메시지를 디코딩하거나
+알 수 없는 필드를 바이트 단위로 보존할 때는 `cursor`와 함께 원본 `wire: &[Byte]`
+슬라이스를 유지하십시오:
+
+```verum
+mount core.protobuf.{Cursor, DecodeResult, WireType, write_tag};
+
+/// 슬라이스를 먼저 복사하지 않고 중첩된 길이 구분 메시지를 디코딩합니다.
+fn decode_embedded(wire: &[Byte], cursor: &mut Cursor) -> DecodeResult<Cursor> {
+    let (start, len) = cursor.read_length_delim_view()?;
+    Result.Ok(Cursor.new(&wire[start..start + len]))
+}
+
+/// 알 수 없는 필드를 나가는 protobuf 버퍼로 그대로 전달합니다.
+fn forward_unknown(
+    wire: &[Byte],
+    cursor: &mut Cursor,
+    out: &mut List<Byte>,
+    field: UInt32,
+    wt: WireType,
+) -> DecodeResult<()> {
+    let start = cursor.position();
+    cursor.skip(wt)?;
+    let end = cursor.position();
+    write_tag(out, field, wt);
+    out.extend_from_slice(&wire[start..end]);
+    Result.Ok(())
+}
+```
 
 ## 오류 모델 {#error-model}
+
+`ProtobufError`는 `Display`, `Debug`, `PartialEq`, `Eq`를 구현하며, `DecodeResult<T>`는 `Result<T, ProtobufError>`입니다:
 
 ```verum
 public type ProtobufError is
     | UnexpectedEof
     | VarintOverflow
     | InvalidWireType(UInt8)
-    | InvalidLength { declared: Int, available: Int }
+    | InvalidLength { public(in super) declared: Int, public(in super) available: Int }
+    | LengthTooLarge { public(in super) declared: Int, public(in super) limit: Int }
     | InvalidUtf8
     | InvalidFieldNumber(UInt64)
-    | LengthTooLarge { declared: Int, limit: Int }
     | UnsupportedGroup;
-
-public type DecodeResult<T> is Result<T, ProtobufError>;
 ```
 
-| 배리언트 | 발생 시점 |
-|---------|------|
-| `UnexpectedEof` | 리더가 필드 중간에서 버퍼 끝에 도달함 |
-| `VarintOverflow` | varint 연속 체인이 10바이트를 초과함 (명세 상한) |
-| `InvalidWireType { bits }` | 하위 3비트가 `{0,1,2,3,4,5}`에 속하지 않음 |
-| `InvalidLength { declared, available }` | 길이 구분 접두사가 남은 버퍼 크기보다 큼 |
-| `InvalidUtf8` | `read_string`이 유니코드 스칼라 값 검증에 실패함 |
-| `InvalidFieldNumber(0)` | 필드 번호 0 (명세상 예약됨) |
-| `UnsupportedGroup` | 와이어 타입 3 또는 4 (폐기된 proto2 그룹) |
+| 배리언트 | 페이로드 | 반환 시점 |
+| --- | --- | --- |
+| `UnexpectedEof` | *(없음)* | 태그, varint 또는 고정 필드 도중에 입력이 끝났을 때. |
+| `VarintOverflow` | *(없음)* | varint가 10바이트를 초과하거나 10번째 바이트에 유효하지 않은 상위 비트가 포함된 경우. |
+| `InvalidWireType` | `(UInt8)` | 태그의 하위 3비트가 `{0, 1, 2, 3, 4, 5}` 범위를 벗어난 경우(구체적으로 `6` 또는 `7`). |
+| `InvalidLength` | `{ declared: Int, available: Int }` *(패키지 범위 `public(in super)`)* | 길이 구분 페이로드가 남은 버퍼 바이트를 넘어서는 경우. |
+| `LengthTooLarge` | `{ declared: Int, limit: Int }` *(패키지 범위 `public(in super)`)* | 선언된 길이가 `MAX_LENGTH_DELIM` (32 MiB) 또는 `Int.MAX`를 초과하는 경우. |
+| `InvalidUtf8` | *(없음)* | `read_string`이 유효하지 않은 UTF-8 바이트를 만난 경우. |
+| `InvalidFieldNumber` | `(UInt64)` | 태그가 예약된 필드 번호 `0`으로 디코딩된 경우. |
+| `UnsupportedGroup` | *(없음)* | 지원 중단된 proto2 그룹 와이어 타입 `3` 또는 `4`. |
 
-## 성능 참고 사항 {#performance-notes}
+## 상태 {#status}
 
-- varint 읽기/쓰기는 10바이트로 상한이 제한된 타이트 루프입니다(`UInt64`
-  오버플로를 방지하는 명세 상한). 악의적인 입력이 10바이트를 넘어서도
-  연속 비트를 설정해 두면 `VarintOverflow`가 발생합니다.
-- 고정 너비 읽기/쓰기는 단일 리틀 엔디안 로드/스토어로 수행되며, x86-64에서는
-  `MOV`(AOT 경로) 또는 4/8바이트 memcpy(인터프리터)로 컴파일됩니다.
-- `read_length_delim_view`는 `(offset, len)` 쌍을 반환하므로 호출자가 복사
-  없이 입력 버퍼를 슬라이스할 수 있으며, 이는 제로 카피 gRPC의 핫 패스입니다.
-- `read_string`의 UTF-8 검증은 `core.text.text.from_utf8`과 동일한 DFA를
-  사용하며, 유효한 ASCII는 빠른 경로(fast-path)로 처리됩니다.
-
-## 알 수 없는 필드 전달 {#unknown-field-forwarding}
-
-스키마 버전 N을 구현하는 gRPC 서버는 들어오는 요청의 알 수 없는 필드를
-변경하지 않고 업스트림 서비스로 전달해야 합니다. `Cursor.skip(wire_type)`
-호출은 페이로드를 검사하지 않고 임의의 필드를 건너뛰며, 실행 중인 버퍼 범위
-캡처와 함께 사용하면 호출자가 응답에 원시 알 수 없는 바이트를 그대로 다시
-출력할 수 있습니다.
-
-```verum
-fn forward_unknown(cursor: &mut Cursor, out: &mut List<Byte>, field: UInt32, wt: WireType) -> DecodeResult<()> {
-    let start = cursor.pos;
-    cursor.skip(wt)?;
-    let raw = &cursor.buf[start..cursor.pos];
-    write_tag(out, field, wt);
-    for b in raw { out.push(*b); }
-    Ok(())
-}
-```
+| 파일 | 상태 | 비고 |
+| --- | --- | --- |
+| `mod.vr` | **undocumented** | 루트 재내보내기 전용. |
+| `error.vr` | **regression-only** | [core-tests/protobuf/error](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/error) — `ProtobufError` 배리언트, 동등성 행렬, `Display` 및 `Debug`. |
+| `wire.vr` | **stable** | [core-tests/protobuf/wire](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/wire) — 인터프리터에서의 `WireType`, 표준 10바이트 varint, ZigZag, 고정 너비, `ProtobufCursor`, `MAX_LENGTH_DELIM` 및 `skip`. |
 
 ## 함께 보기 {#see-also}
 
-- [`stdlib/encoding`](/ko/docs/stdlib/encoding) — 와이어 포맷이 protobuf가
-  아닐 때 사용하는 JSON / CBOR / MessagePack / Base64 / varint 코덱.
-- [`stdlib/http2`](/ko/docs/stdlib/http2) — gRPC / Connect가 동작하는 기반
-  전송 계층.
-- `.proto` 스키마 규약에 대해서는 Google의
-  [protobuf 언어 가이드](https://protobuf.dev/programming-guides/proto3/)를
-  참고하십시오.
+- [`core.encoding`](/ko/docs/stdlib/encoding) — JSON, Base64, hex 및 독립형 varint 코덱.
+- [`core.net` / HTTP/2](/ko/docs/stdlib/http2) — gRPC와 Connect 하부에서 사용되는 HTTP/2 프레이밍.
+- [`core.compress`](/ko/docs/stdlib/compress) — gzip 및 Zstd 메시지 압축.

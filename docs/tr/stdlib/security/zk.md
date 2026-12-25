@@ -2,13 +2,17 @@
 sidebar_position: 9
 title: "zk — Halo2 + STARK sıfır bilgi"
 description: "Halo2 + KZG10 (BLS12-381 üzerinde Plonk tarzı) ve STARK + FRI (kuantum sonrası güvenli, şeffaf kurulum). Ortak bir devre-DSL tasarımını paylaşan iki tamamlayıcı sıfır bilgi kanıt sistemi."
+status: unverified
+status_detail: "Halka 5 (alan). Saf Verum Halo2 + KZG10 ve STARK + FRI motorları; core-tests/security/zk/* altındaki uyumluluk paketleri uyumluluk envanterinde unverified olarak kalmaktadır."
 locale: "tr"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "ba5d3fbaefb11ec7"
+canonicalSha256: "8cc4f4e560db77a2"
 slug: "/tr/docs/stdlib/security/zk"
 ---
 
 # `core.security.zk` — sıfır bilgi kanıt sistemleri {#core-security-zk-zero-knowledge-proof-systems}
+
+**Halka 5 (`domain`) — Saf Verum Halo2 + KZG10 ve STARK + FRI kanıt motorları**
 
 Bu modül, sıfır C/C++ ara katmanı ve sıfır kayıtsız çalışma zamanı içsel
 işleviyle saf Verum içinde yazılmış **Halo2 + KZG10** ve **STARK + FRI**
@@ -20,7 +24,7 @@ sağlar. Aşağıdaki tablo temel kanıt sistemlerinin özelliklerini verir.
 | Sistem | Kurulum | Kuantum sonrası güvenli | Kanıt boyutu | Doğrulayıcı süresi | En uygun kullanım alanı |
 |---|---|:---:|---|---|---|
 | **Halo2 + KZG10** | evrensel SRS (tek tören, herhangi bir devre) | ✗ (BLS12-381 + DLog) | ~1–2 KB | ~3–5 ms | rollup kanıtları, özyinelemeli birleştirme, kısa ömürlü kanıtlar |
-| **STARK + FRI** | şeffaf (yalnızca cisim + özet seçimi) | ✓ (yalnızca çarpışma direnci) | ~50–200 KB | ~5–15 ms | uzun ömürlü onaylar, kuantum sonrası yol haritası dağıtımları |
+| **STARK + FRI** | şeffaf (yalnızca cisim + özet seçimi) | ✓ (yalnızca çarpışma direnci) | ~50–200 KB | ~5–15 ms | uzun ömürlü onaylar, kuantum sonrası dağıtımlar |
 
 Her iki sistem de **devre-DSL tasarım örüntüsünü** paylaşır: kullanıcı
 kanıtlanacak ilişkinin değişmez bir tanımını (Halo2 için `Circuit`, STARK

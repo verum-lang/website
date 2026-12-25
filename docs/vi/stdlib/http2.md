@@ -1,50 +1,51 @@
 ---
 title: "core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK"
-description: "Giao thức truyền tải HTTP/2 thuần Verum (tầng khung, SETTINGS, máy trạng thái luồng) và nén tiêu đề HPACK (bảng tĩnh/động, Huffman, các dạng literal). Nền tảng cho mọi client, server hoặc proxy HTTP/2."
+description: "Giao thức truyền tải HTTP/2 thuần Verum (tầng khung, SETTINGS, máy trạng thái luồng) và nén tiêu đề HPACK (bảng tĩnh/động, Huffman, các dạng literal). Nền tảng cho mọi máy khách, máy chủ hoặc proxy HTTP/2."
 status: partial
+status_detail: "Các bộ kiểm thử HPACK, bảng tĩnh, mã lỗi và máy trạng thái luồng ổn định dưới trình thông dịch; giải mã tải trọng khung đạt mức một phần và bộ kiểm thử tích hợp tổng hợp đang ở trạng thái chỉ hồi quy."
 locale: "vi"
 canonicalId: "stdlib/http2"
-canonicalSha256: "b6fd890d41203a47"
+canonicalSha256: "c47a744a72c04be2"
 slug: "/vi/docs/stdlib/http2"
 ---
 
 # `core.net.http2` — HTTP/2 + HPACK {#core-net-http2-http-2-hpack}
 
-Bản cài đặt thuần Verum của HTTP/2 (RFC 7540) và định dạng nén tiêu đề
-đi kèm HPACK (RFC 7541). `core.net.http2` cung cấp các phần tử nguyên thủy
-ở tầng truyền tải — mã hóa / giải mã khung, bộ mã hóa / giải mã HPACK,
-máy trạng thái luồng — làm nền tảng để xây dựng client, server hoặc
-proxy trong suốt.
+Bản cài đặt thuần Verum của HTTP/2 (RFC 7540 / RFC 9113) và định dạng nén
+tiêu đề đi kèm HPACK (RFC 7541), được đặt tại **Vòng 5 — domain** trong
+`core/rings.toml`. `core.net.http2` cung cấp các phần tử nguyên thủy ở tầng
+dây truyền — mã hóa/giải mã khung, bộ mã hóa/giải mã HPACK, xác thực
+SETTINGS, và máy trạng thái hữu hạn theo từng luồng — để từ đó lắp ghép
+thành một máy khách, máy chủ hoặc proxy trong suốt HTTP/2.
 
-## Tuân thủ đặc tả {#spec-alignment}
+## Căn chỉnh đặc tả {#spec-alignment}
 
 | Đặc tả | Tiêu đề | Phạm vi bao phủ |
-|--------|---------|-----------------|
+| --- | --- | --- |
 | [RFC 7540](https://datatracker.ietf.org/doc/html/rfc7540) | HTTP/2 | Tầng khung, SETTINGS, máy trạng thái luồng, GOAWAY, mã lỗi |
-| [RFC 7541](https://datatracker.ietf.org/doc/html/rfc7541) | HPACK | Bảng tĩnh (§A), bảng động, Huffman (§B), bộ mã hóa số nguyên (§5.1), các dạng literal (§6.1–§6.3) |
-| [RFC 9113](https://datatracker.ietf.org/doc/html/rfc9113) | HTTP/2 (thay thế 7540) | Toàn bộ các điểm làm rõ đều được kế thừa; cây ưu tiên luồng đã bị loại bỏ và không được cài đặt |
+| [RFC 7541](https://datatracker.ietf.org/doc/html/rfc7541) | HPACK | Bảng tĩnh (§A), bảng động, Huffman (§B), bộ mã hóa/giải mã số nguyên (§5.1), các dạng literal (§6.1–§6.3) |
+| [RFC 9113](https://datatracker.ietf.org/doc/html/rfc9113) | HTTP/2 (thay thế 7540) | Các điểm làm rõ được kế thừa; cây ưu tiên luồng đã bị loại bỏ không được cài đặt |
 
 ## Bố cục mô-đun {#module-layout}
 
 | Mô-đun con | Mục đích |
-|------------|----------|
-| `core.net.http2` (mod) | `PREFACE` (chuỗi định danh 24 byte), tái xuất phẳng toàn bộ bề mặt công khai bên dưới |
-| `core.net.http2.error` | Biến thể gắn phạm vi `Http2Error`, `ErrorCode` với đầy đủ 14 hằng số RFC §7 |
-| `core.net.http2.frame` | `FrameHeader`, ADT định kiểu `Frame`, `FrameType`, `FrameFlags`, mã hóa / `decode_payload` |
+| --- | --- |
+| `core.net.http2` (`mod`) | Hằng số `PREFACE` (chuỗi ma thuật 24 byte) và tái xuất phẳng bề mặt công khai bên dưới |
+| `core.net.http2.error` | Biến thể `Http2Error` gắn thẻ phạm vi, `ErrorCode` với toàn bộ 14 hằng số RFC §7, `connection_error`, `stream_error` |
+| `core.net.http2.frame` | `FrameHeader`, ADT định kiểu `Http2Frame`, `FrameType`, `FrameFlags`, `PriorityData`, `encode` / `decode_payload` |
 | `core.net.http2.settings` | `Settings`, `SettingId`, giá trị mặc định RFC §6.5.2, hàm `apply` kiểm tra biên |
-| `core.net.http2.huffman` | Mã hóa Huffman theo Phụ lục B RFC 7541 và giải mã có giới hạn dùng chung bảng giữa HPACK và QPACK |
+| `core.net.http2.huffman` | Mã hóa Huffman RFC 7541 Phụ lục B và giải mã có giới hạn dùng chung bởi HPACK và QPACK |
 | `core.net.http2.static_table` | Bảng tĩnh HPACK gồm 61 mục (RFC 7541 §A) |
 | `core.net.http2.hpack` | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable`, `HpackError` |
-| `core.net.http2.stream` | `StreamFsm`, `StreamState`, `StreamEvent`, `StreamTransitionError` |
+| `core.net.http2.stream` | `StreamFsm`, `StreamState`, `StreamEvent`, `StreamTransitionError`, bộ cấp phát ID luồng |
 
-## Lời mở đầu kết nối {#connection-preface}
+## Mở đầu kết nối {#connection-preface}
 
-Mỗi kết nối HTTP/2 mở đầu bằng việc client truyền chính xác
-24 byte này (RFC 7540 §3.5) ngay sau khi TLS thỏa thuận ALPN
-hoàn tất:
+Mọi kết nối HTTP/2 mở đầu bằng việc máy khách truyền chính xác 24 byte này
+(RFC 9113 §3.4) ngay sau khi bắt tay TLS thương lượng ALPN (`h2`) hoàn tất:
 
 ```verum
-mount core.net.http2.{PREFACE};
+mount core.net.http2.{PREFACE, Http2Error};
 
 // PREFACE: [Byte; 24] — "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
 stream.write_all(&PREFACE).await?;
@@ -52,30 +53,32 @@ stream.write_all(&PREFACE).await?;
 let mut got: [Byte; 24] = [0; 24];
 read_exact(&mut stream, &mut got).await?;
 if got != PREFACE {
-    return Err(Http2Error.BadClientPreface);
+    return Result.Err(Http2Error.BadClientPreface);
 }
 ```
 
-Sau lời mở đầu, mỗi bên gửi một khung `SETTINGS`; SETTINGS không phải
-tùy chọn và xuất hiện trước bất kỳ loại khung nào khác.
+Sau phần mở đầu, mỗi bên gửi một khung `SETTINGS`; khung `SETTINGS` là bắt buộc
+và xuất hiện trước bất kỳ loại khung nào khác.
 
-## Đường ống xử lý khung {#frame-pipeline}
+## Đường ống khung {#frame-pipeline}
 
 ```mermaid
 flowchart LR
-    R["Đọc phần đầu 9 byte"] --> D["FrameHeader.decode"]
-    D --> B{"length ≤ MAX_FRAME_SIZE?"}
-    B -->|"không"| G["GOAWAY + FRAME_SIZE_ERROR"]
-    B -->|"có"| P["Đọc phần tải"]
-    P --> F["Frame.decode_payload"]
-    F --> M["điều phối theo biến thể"]
+    R[Đọc tiêu đề 9 byte] --> D[FrameHeader.decode]
+    D --> B{"length <= MAX_FRAME_SIZE?"}
+    B -->|không| G[GOAWAY + FRAME_SIZE_ERROR]
+    B -->|có| P[Đọc tải trọng]
+    P --> F[Http2Frame.decode_payload]
+    F --> M[Điều phối theo biến thể]
 ```
 
-Một vòng lặp tối thiểu:
+Một vòng lặp khung tối giản:
 
 ```verum
-mount core.net.http2.{FrameHeader, Http2Frame, Settings, SettingId,
-                      Http2Error, ErrorCode, connection_error};
+mount core.net.tcp.{TcpStream};
+mount core.net.http2.{
+    FrameHeader, Http2Frame, Settings, Http2Error, ErrorCode, connection_error,
+};
 
 async fn run_frame_loop(
     mut stream: TcpStream,
@@ -84,61 +87,71 @@ async fn run_frame_loop(
     loop {
         let mut hdr_buf: [Byte; 9] = [0; 9];
         read_exact(&mut stream, &mut hdr_buf).await?;
-        let header = FrameHeader.decode(&hdr_buf)?;
+        let header = FrameHeader.decode(&hdr_buf[..])?;
 
         if (header.length as UInt32) > settings.max_frame_size {
-            return Err(connection_error(
-                ErrorCode.FRAME_SIZE_ERROR, &"over-limit".into(),
+            return Result.Err(connection_error(
+                ErrorCode.FRAME_SIZE_ERROR,
+                &"over-limit",
             ));
         }
         let payload = read_exact_owned(&mut stream, header.length).await?;
-        let frame = Frame.decode_payload(&header, &payload)?;
+        let frame = Http2Frame.decode_payload(&header, payload.as_slice())?;
 
         match frame {
-            Frame.SettingsFrame { ack, params } => {
+            Http2Frame.SettingsFrame { ack, params } => {
                 if !ack {
                     for (id, value) in params.iter() {
                         settings.apply(*id, *value)?;
                     }
                     send_settings_ack(&mut stream).await?;
                 }
-            }
-            Frame.HeadersFrame { stream_id, block_fragment, end_stream, .. } => {
-                // Giải mã HPACK + chuyển bước FSM luồng + điều phối ứng dụng.
-            }
-            Frame.DataFrame { stream_id, data, end_stream, .. } => {
-                // Hạch toán điều khiển luồng + ghép phần thân.
-            }
-            Frame.GoAwayFrame { .. } => { return Ok(()); }
-            _ => { /* PING, WINDOW_UPDATE, RST_STREAM do trình điều khiển kết nối xử lý */ }
+            },
+            Http2Frame.HeadersFrame { stream_id, block_fragment, end_stream, .. } => {
+                // Giải mã HPACK + bước StreamFsm + điều phối ứng dụng.
+            },
+            Http2Frame.DataFrame { stream_id, data, end_stream, .. } => {
+                // hạch toán điều khiển luồng + lắp ráp phần thân.
+            },
+            Http2Frame.GoAwayFrame { .. } => {
+                return Result.Ok(());
+            },
+            _ => {
+                // PING, WINDOW_UPDATE, RST_STREAM, PRIORITY, CONTINUATION, UnknownFrame
+            },
         }
     }
 }
 ```
 
-## Các loại khung (RFC 7540 §6) {#frame-types-rfc-7540-6}
+## Các loại khung (`Http2Frame`, RFC 9113 §6) {#frame-types-http2frame-rfc-9113-6}
 
-| Loại | Hex | Mục đích | Định danh luồng hợp lệ |
-|------|-----|----------|------------------------|
-| `DataFrame` | 0x0 | Dữ liệu ứng dụng; chịu điều khiển luồng | stream ≠ 0 |
-| `HeadersFrame` | 0x1 | Khối tiêu đề yêu cầu / phản hồi | stream ≠ 0 |
-| `PriorityFrame` | 0x2 | Mức ưu tiên tham khảo (bị loại bỏ trong 9113) | stream ≠ 0 |
-| `RstStreamFrame` | 0x3 | Chấm dứt một luồng đơn lẻ | stream ≠ 0 |
-| `SettingsFrame` | 0x4 | Tham số kết nối / ACK | stream = 0 |
-| `PushPromiseFrame` | 0x5 | Đặt chỗ đẩy từ server | stream ≠ 0 |
-| `PingFrame` | 0x6 | Giữ kết nối / thăm dò RTT | stream = 0 |
-| `GoAwayFrame` | 0x7 | Đóng kết nối có kiểm soát | stream = 0 |
-| `WindowUpdateFrame` | 0x8 | Cấp hạn mức điều khiển luồng | 0 hoặc định danh luồng |
-| `ContinuationFrame` | 0x9 | Phần nối tiếp của HEADERS / PUSH_PROMISE | stream ≠ 0 |
+| Biến thể `Http2Frame` | Byte dây truyền `FrameType` | Mục đích | ID luồng hợp lệ |
+| --- | --- | --- | --- |
+| `DataFrame` | `0x0` | Tải trọng ứng dụng; chịu điều khiển luồng | stream ≠ 0 |
+| `HeadersFrame` | `0x1` | Mảnh khối tiêu đề yêu cầu / phản hồi | stream ≠ 0 |
+| `PriorityFrame` | `0x2` | Độ ưu tiên khuyến cáo (đã lỗi thời trong RFC 9113) | stream ≠ 0 |
+| `RstStreamFrame` | `0x3` | Kết thúc một luồng đơn lẻ | stream ≠ 0 |
+| `SettingsFrame` | `0x4` | Tham số kết nối hoặc ACK | stream = 0 |
+| `PushPromiseFrame` | `0x5` | Đặt chỗ server-push | stream ≠ 0 |
+| `PingFrame` | `0x6` | Keepalive / thăm dò RTT (8 byte mờ) | stream = 0 |
+| `GoAwayFrame` | `0x7` | Đóng kết nối êm dịu | stream = 0 |
+| `WindowUpdateFrame` | `0x8` | Tăng tín dụng điều khiển luồng | 0 hoặc ID luồng |
+| `ContinuationFrame` | `0x9` | Mảnh nối tiếp của `HEADERS` / `PUSH_PROMISE` | stream ≠ 0 |
+| `UnknownFrame` | `> 0x9` | Khung mở rộng không nhận diện được giữ nguyên dạng thô | mọi ID 31-bit hợp lệ |
 
-Một khung đi trên sai định danh luồng sẽ biểu hiện thành `Http2Error.ConnectionError`
-với `ErrorCode.PROTOCOL_ERROR` — .1, `stream 0` được dành riêng
-cho các khung ở phạm vi kết nối và không thể mang dữ liệu yêu cầu/phản hồi.
+Một khung đến trên sai ID luồng sẽ nổi lên thành `Http2Error.ConnectionError`
+với `ErrorCode.PROTOCOL_ERROR` — theo RFC 9113 §5.1, `stream 0` dành riêng cho
+các khung phạm vi kết nối và không thể mang dữ liệu yêu cầu hoặc phản hồi.
+`Http2Frame.encode(&self, out: &mut List<Byte>)` xác thực ID luồng, giới hạn
+tải trọng và phụ thuộc ưu tiên trước khi nối bất kỳ byte nào vào `out`.
 
 ## `SettingId` và `Settings` {#settingid-and-settings}
 
 ```verum
-public type SettingId is { value: UInt16 };
+public type SettingId is {
+    value: UInt16,
+};
 
 implement SettingId {
     public const HEADER_TABLE_SIZE: UInt16      = 0x1;
@@ -152,35 +165,37 @@ implement SettingId {
 
 ### Giá trị mặc định và giới hạn {#default-values-and-bounds}
 
-| Tham số | Mặc định RFC | Giới hạn |
-|---------|--------------|----------|
-| HEADER_TABLE_SIZE | 4096 | số nguyên không dấu 32-bit, không có cận trên cứng |
-| ENABLE_PUSH | 1 (true) | 0 hoặc 1 — mọi giá trị khác đều là `PROTOCOL_ERROR` |
-| MAX_CONCURRENT_STREAMS | không giới hạn | 0 vô hiệu hóa các luồng mới (hợp lệ) |
-| INITIAL_WINDOW_SIZE | 65535 | ≤ 2³¹ − 1; tràn giới hạn là `FLOW_CONTROL_ERROR` |
-| MAX_FRAME_SIZE | 16384 | 2¹⁴ … 2²⁴ − 1; ngoài khoảng là `PROTOCOL_ERROR` |
-| MAX_HEADER_LIST_SIZE | không giới hạn | mang tính khuyến nghị — bên ngang hàng vẫn có thể vượt quá |
+| Tham số | Mặc định RFC | Giới hạn được áp đặt bởi `Settings.apply` |
+| --- | --- | --- |
+| `HEADER_TABLE_SIZE` | `4096` | Số nguyên 32-bit không dấu, không có cận trên cứng |
+| `ENABLE_PUSH` | `1` (`true`) | `0` hoặc `1` — bất kỳ giá trị nào khác trả về `PROTOCOL_ERROR` |
+| `MAX_CONCURRENT_STREAMS` | `0xFFFFFFFF` (không giới hạn) | `0` vô hiệu hóa các luồng mới (hợp lệ) |
+| `INITIAL_WINDOW_SIZE` | `65535` | `<= 2³¹ − 1` (`0x7FFFFFFF`); tràn trả về `FLOW_CONTROL_ERROR` |
+| `MAX_FRAME_SIZE` | `16384` | `16384` (`2¹⁴`) đến `16777215` (`2²⁴ − 1`); ngoài khoảng trả về `PROTOCOL_ERROR` |
+| `MAX_HEADER_LIST_SIZE` | `0xFFFFFFFF` (không giới hạn) | Mang tính khuyến cáo — bên ngang hàng vẫn có thể gửi danh sách lớn hơn |
 
 `Settings.apply(id, value)` thực hiện các kiểm tra biên này và trả về
-`Http2Error.ConnectionError` khi vi phạm, nhờ đó một bên ngang hàng hành xử sai
-không thể âm thầm làm hỏng trạng thái kết nối. Các `SettingId` không xác định
-bị bỏ qua (§6.5.2, MUST).
+`Http2Error.ConnectionError` khi vi phạm để một bên ngang hàng cư xử sai không
+thể âm thầm làm hỏng trạng thái kết nối. Các giá trị `SettingId` không xác định
+được bỏ qua theo RFC 9113 §6.5.2.
 
-## HPACK {#hpack}
+## HPACK (`core.net.http2.hpack`) {#hpack-core-net-http2-hpack}
 
-HPACK mã hóa một chuỗi các trường tiêu đề dưới dạng các *biểu diễn*:
+HPACK mã hóa một chuỗi trường tiêu đề thành các biểu diễn trên dây truyền:
 
-| Dạng | Tiền tố | § | Công dụng |
-|------|---------|---|-----------|
-| Trường tiêu đề theo chỉ mục | `0b1xxxxxxx` | 6.1 | Tham chiếu tới một mục trong bảng tĩnh/động |
-| Literal có lập chỉ mục tăng dần | `0b01xxxxxx` | 6.2.1 | Phát ra + chèn vào bảng động |
-| Literal không lập chỉ mục | `0b0000xxxx` | 6.2.2 | Phát ra mà không chèn |
-| Literal không bao giờ lập chỉ mục | `0b0001xxxx` | 6.2.3 | Phát ra; proxy bắt buộc chuyển tiếp nguyên trạng không lập chỉ mục |
-| Cập nhật kích thước bảng động | `0b001xxxxx` | 6.3 | Thu hẹp / mở rộng bảng động của bộ giải mã |
+| Dạng | Tiền tố | Mục RFC 7541 | Công dụng |
+| --- | --- | --- | --- |
+| Trường tiêu đề được lập chỉ mục | `0b1xxxxxxx` | §6.1 | Tham chiếu tới một mục bảng tĩnh hoặc bảng động |
+| Literal với lập chỉ mục tăng dần | `0b01xxxxxx` | §6.2.1 | Phát ra và chèn vào bảng động |
+| Literal không lập chỉ mục | `0b0000xxxx` | §6.2.2 | Phát ra mà không chèn |
+| Literal không bao giờ lập chỉ mục | `0b0001xxxx` | §6.2.3 | Phát ra; proxy phải bảo toàn mã hóa never-indexed (dùng cho bí mật) |
+| Cập nhật kích thước bảng động | `0b001xxxxx` | §6.3 | Thu nhỏ hoặc mở rộng bảng động của bộ giải mã |
 
 ### Cặp bộ mã hóa / bộ giải mã {#encoder-decoder-pair}
 
-Giữ một bộ mã hóa và một bộ giải mã cho mỗi chiều của kết nối. Ở đây literal thứ nhất đi vào bảng động. Literal thứ hai dùng biểu diễn không bao giờ lập chỉ mục.
+Giữ một `HpackEncoder` và một `HpackDecoder` cho mỗi chiều của kết nối. Trong ví
+dụ dưới đây, tiêu đề đầu tiên đi vào bảng động trong khi tiêu đề thứ hai dùng
+biểu diễn không bao giờ lập chỉ mục:
 
 ```verum
 mount core.net.http2.hpack.{HeaderField, HpackEncoder, HpackDecoder, HpackError};
@@ -189,52 +204,56 @@ fn encode_and_read() -> Result<List<HeaderField>, HpackError> {
     let mut enc = HpackEncoder.new();
     let mut headers: List<HeaderField> = List.new();
     headers.push(HeaderField.new("x-key", "second"));
+
     let mut block: List<Byte> = List.new();
     enc.encode(&headers, &mut block);
     enc.encode_never_indexed(&HeaderField.new("x-another", "third"), &mut block);
+
     let mut dec = HpackDecoder.new();
     dec.decode(block.as_slice())
 }
 ```
 
-Bộ giải mã trả về các trường theo đúng thứ tự trên dây truyền. Các phương thức `name()` và `value()` của mỗi trường mượn văn bản của trường đó. Chỉ mục không hợp lệ sinh ra `HpackError.InvalidIndex`.
+Bộ giải mã trả về các trường theo thứ tự trên dây truyền. `name()` và `value()`
+của mỗi trường mượn văn bản của nó. Chỉ mục không hợp lệ sinh ra
+`HpackError.InvalidIndex`.
 
 ### Định cỡ bảng động {#dynamic-table-sizing}
 
-Bảng động bắt đầu tại `DEFAULT_HEADER_TABLE_SIZE = 4096` byte.
-Khi SETTINGS của bên ngang hàng công bố một `HEADER_TABLE_SIZE` khác,
-bộ giải mã thay đổi kích thước ngay lập tức (§6.3). Bộ mã hóa có thể lên lịch đổi kích thước
-thông qua `schedule_resize(new_max)` — lần gọi `encode` tiếp theo sẽ phát ra một biểu diễn cập nhật §6.3
-ngay trước khối tiêu đề.
+Bảng động khởi đầu ở `DEFAULT_HEADER_TABLE_SIZE = 4096` byte. Khi `SETTINGS`
+của bên ngang hàng quảng bá một `HEADER_TABLE_SIZE` khác, bộ giải mã đổi kích
+thước ngay lập tức (§6.3). Bộ mã hóa lên lịch đổi kích thước qua
+`schedule_resize(new_max)`, phát ra một bản cập nhật kích thước §6.3 ngay trước
+khối tiêu đề được mã hóa tiếp theo.
 
-Mỗi mục tiêu tốn độ dài theo byte của tên và giá trị cộng thêm 32 byte.
-Một thao tác chèn lớn hơn mức tối đa sẽ xóa sạch bảng động. Trường quá cỡ
-vẫn xuất hiện trong danh sách tiêu đề đã giải mã.
+Mỗi mục tiêu tốn `name.len() + value.len() + 32` byte. Chèn một mục lớn hơn
+kích thước tối đa hiện tại sẽ xóa sạch bảng động trong khi vẫn phát ra trường
+tiêu đề đã giải mã.
 
-## Bảng tĩnh (RFC 7541 §A) {#static-table-rfc-7541-a}
+## Bảng tĩnh (`core.net.http2.static_table`) {#static-table-core-net-http2-statictable}
 
 `core.net.http2.static_table.entry(index)` trả về `Maybe<HpackStaticEntry>`.
-Các chỉ mục từ 1 đến 61 chọn các mục từ `:authority` đến
-`www-authenticate`. Mọi chỉ mục khác trả về `Maybe.None`. Cả `name()` và
-`value()` đều mượn văn bản tĩnh. Khi tra cứu kết hợp với `Http2DynamicTable.lookup`,
-chỉ mục 62 chọn mục động mới nhất.
+Các chỉ mục từ `1` đến `61` chọn các mục RFC 7541 Phụ lục A từ `:authority`
+đến `www-authenticate`; mọi chỉ mục khác trả về `Maybe.None`. Cả `name()` và
+`value()` đều mượn văn bản tĩnh. Trong phép tra cứu kết hợp với
+`Http2DynamicTable.lookup`, chỉ mục `62` chọn mục động mới nhất.
 
-## Máy trạng thái luồng (RFC 7540 §5.1) {#stream-state-machine-rfc-7540-5-1}
+## Máy trạng thái luồng (`core.net.http2.stream`) {#stream-state-machine-core-net-http2-stream}
 
 ```mermaid
 stateDiagram-v2
     [*] --> Idle
-    Idle --> ReservedLocal: gửi PUSH_PROMISE
-    Idle --> ReservedRemote: nhận PUSH_PROMISE
-    Idle --> Open: gửi/nhận HEADERS (không có END_STREAM)
-    Idle --> HalfClosedLocal: gửi HEADERS + END_STREAM
-    Idle --> HalfClosedRemote: nhận HEADERS + END_STREAM
-    ReservedLocal --> HalfClosedRemote: gửi HEADERS
-    ReservedRemote --> HalfClosedLocal: nhận HEADERS
-    Open --> HalfClosedLocal: gửi END_STREAM
-    Open --> HalfClosedRemote: nhận END_STREAM
-    HalfClosedLocal --> Closed: nhận END_STREAM hoặc RST_STREAM
-    HalfClosedRemote --> Closed: gửi END_STREAM hoặc RST_STREAM
+    Idle --> ReservedLocal: send PUSH_PROMISE
+    Idle --> ReservedRemote: recv PUSH_PROMISE
+    Idle --> Open: send/recv HEADERS (no END_STREAM)
+    Idle --> HalfClosedLocal: send HEADERS + END_STREAM
+    Idle --> HalfClosedRemote: recv HEADERS + END_STREAM
+    ReservedLocal --> HalfClosedRemote: send HEADERS
+    ReservedRemote --> HalfClosedLocal: recv HEADERS
+    Open --> HalfClosedLocal: send END_STREAM
+    Open --> HalfClosedRemote: recv END_STREAM
+    HalfClosedLocal --> Closed: recv END_STREAM or RST_STREAM
+    HalfClosedRemote --> Closed: send END_STREAM or RST_STREAM
     Open --> Closed: RST_STREAM
     ReservedLocal --> Closed: RST_STREAM
     ReservedRemote --> Closed: RST_STREAM
@@ -242,32 +261,38 @@ stateDiagram-v2
 ```
 
 ```verum
-mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState};
+mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState, StreamTransitionError};
 
-let mut fsm = StreamFsm.new(3);  // luồng của client là số lẻ
-fsm.step(&StreamEvent.SendHeaders { end_stream: false })?;  // Idle → Open
-fsm.step(&StreamEvent.SendData { end_stream: true })?;       // Open → HalfClosedLocal
-fsm.step(&StreamEvent.RecvHeaders { end_stream: true })?;    // HalfClosedLocal → Closed
-assert_eq(fsm.state(), StreamState.Closed);
+fn drive_client_stream() -> Result<(), StreamTransitionError> {
+    let mut fsm = StreamFsm.new(3);  // luồng của máy khách mang số lẻ
+    let send_hdrs = StreamEvent.SendHeaders { end_stream: false };
+    let send_data = StreamEvent.SendData { end_stream: true };
+    let recv_hdrs = StreamEvent.RecvHeaders { end_stream: true };
+
+    fsm.step(&send_hdrs)?;  // Idle -> Open
+    fsm.step(&send_data)?;  // Open -> HalfClosedLocal
+    fsm.step(&recv_hdrs)?;  // HalfClosedLocal -> Closed
+    assert_eq(fsm.state(), StreamState.Closed);
+    Result.Ok(())
+}
 ```
 
-Các chuyển trạng thái không hợp lệ biểu hiện thành `StreamTransitionError.InvalidTransition
-{ state, event }`; trình điều khiển kết nối dịch các lỗi này thành
-`RST_STREAM` ở mức luồng với `PROTOCOL_ERROR` hoặc `GOAWAY` ở mức kết nối
-tùy theo mức độ nghiêm trọng (§5.4.1 so với §5.4.2).
+Các chuyển trạng thái không hợp lệ nổi lên dưới dạng
+`StreamTransitionError.InvalidTransition { state, event }`; trình điều khiển
+kết nối chuyển đổi chúng thành `RST_STREAM` cấp luồng với `PROTOCOL_ERROR` hoặc
+`GOAWAY` cấp kết nối tùy theo mức độ nghiêm trọng (RFC 9113 §5.4).
 
-### Cấp phát định danh luồng {#stream-id-allocation}
+### Cấp phát ID luồng {#stream-id-allocation}
 
-| Vai trò | Tính chẵn lẻ | Hàm hỗ trợ |
-|---------|--------------|------------|
-| Do client khởi tạo | Lẻ | `next_client_stream_id(current) -> Maybe<UInt32>` |
-| Server đẩy | Chẵn | `next_server_stream_id(current) -> Maybe<UInt32>` |
+| Vai trò | Tính chẵn lẻ | Hàm trợ giúp |
+| --- | --- | --- |
+| Do máy khách khởi tạo | Lẻ | `next_client_stream_id(current) -> Maybe<UInt32>` |
+| Server push | Chẵn | `next_server_stream_id(current) -> Maybe<UInt32>` |
 
-Cả hai đều trả về `None` khi không gian định danh 31-bit (`0x7FFFFFFF`) bị
-cạn kiệt — khi đó trình điều khiển BẮT BUỘC phải gửi `GOAWAY` và đóng
-kết nối (RFC 7540 §5.1.1).
+Cả hai đều trả về `Maybe.None` một khi không gian ID 31-bit (`0x7FFFFFFF`) đã
+cạn — trình điều khiển BẮT BUỘC phải gửi `GOAWAY` và đóng kết nối (RFC 9113 §5.1.1).
 
-## Mô hình lỗi {#error-model}
+## Mô hình lỗi (`core.net.http2.error`) {#error-model-core-net-http2-error}
 
 ```verum
 public type Http2Error is
@@ -277,55 +302,68 @@ public type Http2Error is
     | BadClientPreface
     | MalformedFrame(Text)
     | HpackError(Text)
-    | FrameSizeExceeded { size: Int, limit: Int };
+    | FrameSizeExceeded { public size: Int, public limit: Int }
+    | IoFailure(Text)
+    | ExcessiveRstStream;
 ```
 
-### Các hằng số `ErrorCode` (RFC 7540 §7) {#errorcode-constants-rfc-7540-7}
+### Các hằng số `ErrorCode` (RFC 9113 §7) {#errorcode-constants-rfc-9113-7}
 
-| Hex | Tên | Ý nghĩa |
-|-----|-----|---------|
-| 0x00 | `NO_ERROR` | Đóng kết nối sạch |
-| 0x01 | `PROTOCOL_ERROR` | Vi phạm đặc tả chung |
-| 0x02 | `INTERNAL_ERROR` | Lỗi nội bộ của bên ngang hàng |
-| 0x03 | `FLOW_CONTROL_ERROR` | Hạch toán cửa sổ không nhất quán |
-| 0x04 | `SETTINGS_TIMEOUT` | Chờ SETTINGS ACK quá lâu |
-| 0x05 | `STREAM_CLOSED` | Nhận được khung trên một luồng đã đóng |
-| 0x06 | `FRAME_SIZE_ERROR` | Khung vượt quá MAX_FRAME_SIZE |
-| 0x07 | `REFUSED_STREAM` | Server từ chối xử lý luồng — an toàn để thử lại |
-| 0x08 | `CANCEL` | Yêu cầu không còn cần thiết |
-| 0x09 | `COMPRESSION_ERROR` | Trạng thái HPACK bị hỏng — lỗi nghiêm trọng mức kết nối |
-| 0x0A | `CONNECT_ERROR` | Đường hầm phương thức CONNECT thất bại |
-| 0x0B | `ENHANCE_YOUR_CALM` | Kiểm soát tiếp nhận — hãy giảm tốc |
-| 0x0C | `INADEQUATE_SECURITY` | Tham số TLS quá yếu |
-| 0x0D | `HTTP_1_1_REQUIRED` | Bên ngang hàng không thể giao tiếp HTTP/2 cho yêu cầu này |
+| Hex | Hằng số | Ý nghĩa |
+| --- | --- | --- |
+| `0x00` | `NO_ERROR` | Đóng kết nối sạch sẽ |
+| `0x01` | `PROTOCOL_ERROR` | Vi phạm giao thức chung |
+| `0x02` | `INTERNAL_ERROR` | Lỗi nội bộ của bên ngang hàng |
+| `0x03` | `FLOW_CONTROL_ERROR` | Hạch toán cửa sổ không nhất quán |
+| `0x04` | `SETTINGS_TIMEOUT` | ACK của `SETTINGS` quá lâu |
+| `0x05` | `STREAM_CLOSED` | Nhận được khung trên một luồng đã đóng |
+| `0x06` | `FRAME_SIZE_ERROR` | Khung vượt quá `MAX_FRAME_SIZE` |
+| `0x07` | `REFUSED_STREAM` | Máy chủ từ chối xử lý luồng — an toàn để thử lại |
+| `0x08` | `CANCEL` | Yêu cầu không còn cần thiết |
+| `0x09` | `COMPRESSION_ERROR` | Trạng thái HPACK bị hỏng — lỗi nghiêm trọng toàn kết nối |
+| `0x0A` | `CONNECT_ERROR` | Đường hầm `CONNECT` thất bại |
+| `0x0B` | `ENHANCE_YOUR_CALM` | Kiểm soát tiếp nhận — hãy giảm tốc (cũng đi kèm `ExcessiveRstStream`) |
+| `0x0C` | `INADEQUATE_SECURITY` | Tham số TLS quá yếu |
+| `0x0D` | `HTTP_1_1_REQUIRED` | Bên ngang hàng không thể dùng HTTP/2 cho yêu cầu này |
 
-`connection_error(code, reason)` và `stream_error(stream_id, code, reason)`
-là các hàm tạo chuẩn; chúng bọc mã u32 thô vào
-`ErrorCode.new` và nhân bản văn bản lý do.
+`connection_error(code, reason)` và `stream_error(stream_id, code, reason)` khởi
+tạo các giá trị `ConnectionError` và `StreamError` bằng cách bọc mã `UInt32` thô
+trong `ErrorCode.new` và sao chép (`clone`) `reason`.
 
 ## Điều khiển luồng {#flow-control}
 
-`INITIAL_WINDOW_SIZE` (mặc định 65535) giới hạn lượng dữ liệu DATA mỗi bên
-có thể truyền trước khi nhận được `WINDOW_UPDATE`. Mỗi khung DATA
-giảm đồng thời cả cửa sổ mức luồng và cửa sổ mức kết nối; một
-cửa sổ có nguy cơ âm là lỗi `FLOW_CONTROL_ERROR`. Tầng khung
-theo dõi các số nguyên hạn mức thô; phần điều phối ở tầng cao hơn
-(tự điều chỉnh theo BDP, phân mức ưu tiên từng luồng) nằm phía trên mô-đun
-này và thường được cài đặt tại tầng middleware của weft.
+`DEFAULT_INITIAL_WINDOW_SIZE` (`65535`) giới hạn lượng `DATA` mỗi bên có thể
+truyền đi trước khi nhận được `WINDOW_UPDATE`. Mỗi khung `DATA` trừ giảm cả cửa
+sổ cấp luồng lẫn cửa sổ cấp kết nối; cửa sổ âm là `FLOW_CONTROL_ERROR`. Tầng
+dây truyền theo dõi và xác thực các nguyên thủy khung; việc tự động tinh chỉnh
+cửa sổ theo BDP và lập lịch theo từng luồng thuộc về tầng trình điều khiển kết
+nối (như `core.net.weft.http2`).
 
-## Phần trì hoãn {#deferred}
+## Giới hạn đã biết {#known-limitations}
 
-- Toàn bộ cây ưu tiên RFC 7540 §5.3 (đã bị loại bỏ trong RFC 9113 để nhường chỗ
-  cho cơ chế ưu tiên mở rộng được dùng bởi HTTP/3).
-- Tự động điều chỉnh cửa sổ dựa trên BDP (nằm trong trình điều khiển kết nối,
-  không nằm ở tầng truyền tải).
-- Lớp gắn kết thỏa thuận ALPN — `core.net.tls` cung cấp ALPN đã chọn.
+- Cây phụ thuộc ưu tiên theo RFC 7540 §5.3 không được cài đặt (đã bị loại bỏ
+  trong RFC 9113 để thay bằng ưu tiên mở rộng).
+- Tự động điều chỉnh cửa sổ theo BDP và ghép kênh kết nối đầy đủ nằm ở tầng trên
+  mô-đun tầng dây truyền này.
+- Thương lượng ALPN (`h2`) được xử lý bởi `core.net.tls` và truyền vào trình
+  điều khiển HTTP/2.
+
+## Trạng thái {#status}
+
+| Mô-đun con | Trạng thái | Bộ kiểm thử tuân thủ |
+| --- | --- | --- |
+| `core.net.http2` (tổng hợp) | **regression-only** | [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
+| `core.net.http2.error` | **stable** | [core-tests/net/http2/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/error) |
+| `core.net.http2.hpack` | **stable** | [core-tests/net/http2/hpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/hpack) |
+| `core.net.http2.static_table` | **stable** | [core-tests/net/http2/static_table](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/static_table) |
+| `core.net.http2.stream` | **stable** | [core-tests/net/http2/stream](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/stream) |
+| `core.net.http2.frame` | **partial** | [core-tests/net/http2/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/frame) |
+| `core.net.http2.settings` | **unverified** | [core-tests/net/http2/settings](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/settings) |
+| `core.net.http2.huffman` | **unverified** | Được thực thi thông qua các kiểm thử bộ mã hóa/giải mã HPACK |
 
 ## Xem thêm {#see-also}
 
-- [`stdlib/net/http3`](/vi/docs/stdlib/net/http3/) — HTTP/3 + QPACK; dùng chung
-  triết lý bố cục bảng tĩnh.
-- [`stdlib/net/tls`](/vi/docs/stdlib/net/tls/) — Bắt tay TLS 1.3
-  mang định danh ALPN `h2`.
-- [`stdlib/compress`](/vi/docs/stdlib/compress) — các phần thân tùy chọn
-  kiểu `permessage-deflate` nằm phía trên HPACK, không nằm bên trong nó.
+- [`core.net.http3` / `core.net.h3`](/vi/docs/stdlib/net/http3/) — HTTP/3 + QPACK dùng chung bảng Huffman và mô hình bảng tĩnh.
+- [`core.net.tls13`](/vi/docs/stdlib/net/tls/) — bắt tay TLS 1.3 thương lượng định danh ALPN `h2`.
+- [`core.net.weft`](/vi/docs/stdlib/net/weft/overview) — framework máy chủ HTTP tích hợp các kết nối HTTP/2.
+- [`core.compress`](/vi/docs/stdlib/compress) — nén tải trọng nằm ở tầng trên đóng khung HTTP/2, không nằm trong HPACK.

@@ -2,13 +2,17 @@
 sidebar_position: 6
 title: "aead — Sandi AEAD (AES-GCM, ChaCha20-Poly1305)"
 description: "Enkripsi terautentikasi dengan data terkait. AES-128/256-GCM dan ChaCha20-Poly1305. Lapisan AEAD yang digunakan oleh TLS 1.3 dan QUIC."
+status: unverified
+status_detail: "Ring 1.5 (byte-primitive). Implementasi AES-GCM dan ChaCha20-Poly1305 pure-Verum. Rangkaian pengujian belum terverifikasi dalam inventaris kesesuaian; pengujian known-answer pada interpreter lulus sementara AOT native masih memiliki keterbatasan penurunan field array byte terkemas."
 locale: "id"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "a7e691fb0adaba02"
+canonicalSha256: "6a430e4c833ec084"
 slug: "/id/docs/stdlib/security/aead"
 ---
 
 # `core.security.aead` — enkripsi terautentikasi {#core-security-aead-authenticated-encryption}
+
+**Ring 1.5 (`byte-primitive`) — Enkripsi terautentikasi pure-Verum dengan data terkait**
 
 ## Apa itu AEAD dan mengapa hal ini penting? {#what-is-aead-and-why-does-it-matter}
 
@@ -45,12 +49,14 @@ Selalu gunakan AEAD.
 
 ## Dua AEAD, satu bentuk API {#two-aeads-one-api-shape}
 
-```
+```text
 ┌────────────────────────────────────────────────────────────────────┐
 │                    API AEAD (bentuk sama untuk keduanya)           │
 │                                                                    │
-│  seal(key, iv, aad, plaintext)  → (ciphertext, tag)               │
-│  open(key, iv, aad, ciphertext, tag) → Result<plaintext, Error>   │
+│  encrypt(iv, aad, pt, &mut ct, &mut tag)                           │
+│  decrypt(iv, aad, ct, &tag, &mut pt) -> Result<(), Error>          │
+│  *_seal(key, iv, aad, pt, &mut sealed)  // ciphertext || tag       │
+│  *_open(key, iv, aad, sealed, &mut pt)                             │
 └────────────────────────────────────────────────────────────────────┘
             │                                    │
             ▼                                    ▼
@@ -58,8 +64,8 @@ Selalu gunakan AEAD.
    │  AES-128/256-GCM   │              │  ChaCha20-Poly1305       │
    │                    │              │                          │
    │  NIST SP 800-38D   │              │  RFC 8439 §2.8           │
-   │  Akselerasi HW     │              │  Ramah perangkat lunak   │
-   │  Bawaan TLS/QUIC   │              │  Wajib TLS/QUIC seluler  │
+   │  Pure Verum        │              │  Pure Verum (ARX)        │
+   │  Bawaan TLS/QUIC   │              │  Perangkat lunak konstan │
    └────────────────────┘              └──────────────────────────┘
 ```
 
@@ -124,8 +130,11 @@ Distandardisasi di TLS sejak versi 1.2 dan wajib di TLS 1.3.
 mount core.security.aead.aes_gcm.{
     Aes128Gcm, Aes256Gcm,
     GcmError,
-    GCM_IV_LEN,        // 12
-    GCM_TAG_LEN,       // 16
+    GCM_IV_LEN,                 // 12
+    GCM_TAG_LEN,                // 16
+    GCM_MAX_PT_BYTES_PER_NONCE, // 68_719_476_704 (2^36 - 32)
+    aes128_gcm_seal, aes128_gcm_open,
+    aes256_gcm_seal, aes256_gcm_open,
 };
 
 public type GcmError is
@@ -199,7 +208,7 @@ fn round_trip(
     let mut recovered = List.with_capacity(ct.len());
     cipher.decrypt(iv, aad, ct.as_slice(), &tag, &mut recovered)?;
 
-    Ok(recovered)
+    Result.Ok(recovered)
 }
 ```
 
@@ -253,31 +262,23 @@ Perbandingan tag menggunakan
 mencegah serangan pewaktuan (timing attack) yang jika tidak akan memungkinkan penyerang memalsukan
 tag byte demi byte.
 
-### Bagian internal GHASH {#ghash-internals}
+### Bagian internal dan implementasi GHASH {#ghash-internals-and-implementation}
 
 GHASH adalah hash universal Wegman-Carter dalam GF(2^128). Untuk setiap
 blok 16-byte, lakukan XOR ke akumulator, lalu kalikan
 akumulator dengan `H` di GF(2^128). Polinomial reduksinya
 direpresentasikan terbalik secara bit sebagai `0xE1` pada byte tinggi blok
-16-byte — lihat `core/security/aead/aes_gcm.vr:gf_mul` untuk implementasi
-referensi bit-demi-bit.
+16-byte — lihat `core/security/aead/aes_gcm.vr` (`gf_mul`).
 
-`gf_mul` referensi ~5-10× lebih lambat daripada jalur berakselerasi
-PCLMULQDQ. `@cfg(feature = "crypto-accel")` menggantinya dengan
-perkalian berbasis perangkat keras — throughput GCM ujung-ke-ujung tipikal
-6-10 GiB/dtk vs. ~100 MiB/dtk referensi perangkat lunak murni.
+`core.security.aead.aes_gcm` adalah implementasi **pure-Verum** tanpa
+shim C FFI dan tanpa bendera fitur akselerasi perangkat keras terpisah.
+Karena sandi blok AES pure-Verum yang mendasarinya menggunakan tabel pencarian
+S-box, utamakan `ChaCha20Poly1305` bila eksekusi perangkat lunak murni dalam
+waktu konstan pada perangkat keras bersama diperlukan.
 
-### Karakteristik kinerja {#performance-characteristics}
-
-| Platform | Referensi | AES-NI + PCLMULQDQ |
-|---|---|---|
-| x86_64 Zen 4 | ~80 MiB/s | ~8 GiB/s |
-| x86_64 Tiger Lake (VAES+VPCLMUL) | — | ~20 GiB/s |
-| ARMv8 Apple M2 | ~60 MiB/s | ~10 GiB/s |
-| ARMv8 Neoverse N1 | ~50 MiB/s | ~6 GiB/s |
-
-Jalur tanpa akselerasi dapat diterima untuk volume jabat tangan (beberapa kilobyte per
-koneksi), bukan untuk beban massal (pusat data yang mengenkripsi GB/dtk).
+Untuk pembingkaian kawat pemanggilan tunggal (`ciphertext || tag`), modul ini
+juga menyediakan `aes128_gcm_seal`, `aes128_gcm_open`, `aes256_gcm_seal`, dan
+`aes256_gcm_open`.
 
 ---
 
@@ -305,9 +306,12 @@ Inilah yang menjadikannya AEAD pilihan utama untuk perangkat seluler dan sistem 
 mount core.security.aead.chacha20_poly1305.{
     ChaCha20Poly1305,
     AeadError,
-    KEY_SIZE,      // 32
-    NONCE_SIZE,    // 12
-    TAG_SIZE,      // 16
+    KEY_SIZE,                       // 32
+    NONCE_SIZE,                     // 12
+    TAG_SIZE,                       // 16
+    CHACHA_MAX_PT_BYTES_PER_NONCE,  // 274_877_906_880
+    chacha20_poly1305_seal,
+    chacha20_poly1305_open,
 };
 
 public type AeadError is
@@ -362,7 +366,7 @@ fn round_trip(
     let mut recovered = List.with_capacity(ct.len());
     aead.decrypt(nonce, aad, ct.as_slice(), &tag, &mut recovered)?;
 
-    Ok(recovered)
+    Result.Ok(recovered)
 }
 ```
 
@@ -389,22 +393,17 @@ Verifikasi: hitung ulang `tag` dari ciphertext+AAD yang diterima,
 bandingkan dengan tag dari jaringan menggunakan `constant_time_eq`, barulah
 dekripsi dengan ChaCha20_XOR.
 
-### Karakteristik kinerja {#performance-characteristics-1}
+### Catatan implementasi {#implementation-notes}
 
-| Platform | Referensi | Akselerasi AVX2 / NEON |
-|---|---|---|
-| x86_64 Zen 4 | ~250 MiB/s | ~3 GiB/s |
-| x86_64 Tiger Lake + AVX-512 | ~250 MiB/s | ~6 GiB/s |
-| ARMv8 Apple M2 | ~300 MiB/s | ~4 GiB/s |
-| ARMv8 Cortex-A53 (seluler hemat) | ~80 MiB/s | ~200 MiB/s |
-
-Referensi perangkat lunak murni mengungguli referensi AES-GCM di setiap
-platform. Dengan akselerasi vektor kedua skema bersaing; AES-GCM
-unggul pada mesin dengan VPCLMUL + VAES-512.
+`core.security.aead.chacha20_poly1305` berjalan sepenuhnya dalam pure-Verum
+di atas `core.security.cipher.chacha20` dan `core.mac.poly1305`, tanpa
+tabel pencarian dan tanpa bendera fitur akselerasi perangkat keras terpisah.
+Untuk pembingkaian pemanggilan tunggal `ciphertext || tag`, gunakan
+`chacha20_poly1305_seal` dan `chacha20_poly1305_open`.
 
 ### Vektor uji — RFC 8439 §2.8.2 {#test-vectors-rfc-8439-2-8-2}
 
-```
+```text
 key       = 80 81 82 83 84 85 86 87 88 89 8a 8b 8c 8d 8e 8f
             90 91 92 93 94 95 96 97 98 99 9a 9b 9c 9d 9e 9f
 nonce     = 07 00 00 00 40 41 42 43 44 45 46 47
@@ -421,8 +420,6 @@ ciphertext= d3 1a 8d 34 64 8e 60 db 7b 86 af bc 53 ef 7e c2
             61 16
 tag       = 1a e1 0b 59 4f 09 e2 6a 7e 90 2e cb d0 60 06 91
 ```
-
-VCS: `vcs/specs/L1-core/security/chacha20_poly1305.vr` (bentuk).
 
 ---
 

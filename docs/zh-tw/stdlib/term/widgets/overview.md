@@ -4,8 +4,10 @@ title: 元件目錄
 description: 所有內建元件一覽，並為每個元件提供最小範例。
 locale: "zh-tw"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "cc60a8d0570b3875"
+canonicalSha256: "296891debac9a3da"
 slug: "/zh-tw/docs/stdlib/term/widgets/overview"
+status: unverified
+status_detail: "core.term.widget 中 19 個內建元件的目錄總覽；core-tests/term/widget/ 下的元件測試套件目前於 INVENTORY.md 中尚未驗證。"
 ---
 
 # 元件目錄 {#widget-catalogue}

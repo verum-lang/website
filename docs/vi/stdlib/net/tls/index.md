@@ -1,250 +1,183 @@
 ---
 sidebar_position: 1
 title: core.net.tls13 — TLS 1.3
-description: Cài đặt thuần Verum của RFC 8446 + RFC 8449 + RFC 8879 với các pha bắt tay định kiểu, bản ghi tiến trình được chứng minh bằng kiểu tinh chỉnh và bất biến phiên được kiểm tra bởi SMT.
+description: "Cài đặt thuần Verum của RFC 8446, RFC 8449 và RFC 8879 với các pha bắt tay định kiểu, lịch trình khóa HKDF tuyến tính và các nguyên thủy X25519/Ed25519 thuần Verum."
+status: partial
+status_detail: "Các mô-đun con về codepoint và tạo khung (alert, cipher_suite, named_group, sig_scheme, version) ổn định dưới trình thông dịch; các bộ kiểm thử bắt tay, phần mở rộng, bản ghi và phiên vẫn ở trạng thái một phần hoặc chưa xác minh."
 locale: "vi"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "95a4e41f6e6248be"
+canonicalSha256: "89f3d350746504ab"
 slug: "/vi/docs/stdlib/net/tls"
 ---
 
 # `core.net.tls13` — TLS 1.3 {#core-net-tls13-tls-1-3}
 
-Một bản cài đặt thuần Verum của TLS 1.3 làm nền tảng cho lớp bọc luồng cấp cao
-[`core.net.tls`](/vi/docs/stdlib/net#tls-transport) (`TlsStream`, `TlsConfig`
-và `SystemCerts` với khả năng nạp `SSL_CERT_FILE` và gói CA của nền tảng) thông
-qua một đường ống được định kiểu đầy đủ và xác minh bằng kiểu tinh chỉnh. Mô-đun
-bám sát các đặc tả sau:
+`core.net.tls13` là bộ máy giao thức TLS 1.3 bằng Verum thuần túy (**Ring 5 — domain** trong `core/rings.toml`). Mô-đun này làm nền tảng cho mặt tiền luồng cấp cao [`core.net.tls`](/vi/docs/stdlib/net#tls-transport) (`TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor` và `SystemCerts` với khả năng nạp `SSL_CERT_FILE` và gói CA của nền tảng) mà không cần các thư viện TLS C bên ngoài.
+
+## Tuân thủ đặc tả {#specification-alignment}
 
 | Đặc tả | Tiêu đề | Phạm vi |
-|------|-------|-------|
-| [RFC 8446](https://datatracker.ietf.org/doc/html/rfc8446) | The Transport Layer Security (TLS) Protocol Version 1.3 | Tầng bản ghi, bắt tay, lịch trình khóa, 0-RTT |
-| [RFC 8448](https://datatracker.ietf.org/doc/html/rfc8448) | Example Handshake Traces | Độ bao phủ KAT ở mức byte |
-| [RFC 8449](https://datatracker.ietf.org/doc/html/rfc8449) | Record Size Limit | Phần mở rộng `max_fragment_length` |
-| [RFC 8879](https://datatracker.ietf.org/doc/html/rfc8879) | Certificate Compression | Tương tác với nén brotli / zstd |
-| [RFC 5869](https://datatracker.ietf.org/doc/html/rfc5869) | HKDF | Phần tử nguyên thủy của lịch trình khóa |
-| [RFC 9147 §4.2](https://datatracker.ietf.org/doc/html/rfc9147) | DTLS 1.3 early-data semantics | Tham chiếu chéo bởi QUIC 0-RTT |
+| --- | --- | --- |
+| [RFC 8446](https://datatracker.ietf.org/doc/html/rfc8446) | Transport Layer Security (TLS) Protocol Version 1.3 | Tầng bản ghi, máy trạng thái bắt tay, lịch trình khóa HKDF, 0-RTT |
+| [RFC 8448](https://datatracker.ietf.org/doc/html/rfc8448) | Example Handshake Traces | Đối chiếu vết bắt tay ở mức đường truyền |
+| [RFC 8449](https://datatracker.ietf.org/doc/html/rfc8449) | Record Size Limit | Phần mở rộng `record_size_limit` |
+| [RFC 8701](https://datatracker.ietf.org/doc/html/rfc8701) | GREASE | Các hàm trợ giúp làm trơn tính mở rộng |
+| [RFC 8879](https://datatracker.ietf.org/doc/html/rfc8879) | TLS Certificate Compression | Phần mở rộng `compress_certificate` và thông điệp chứng chỉ nén |
+| [RFC 5869](https://datatracker.ietf.org/doc/html/rfc5869) | HKDF | Nguyên thủy dẫn xuất lịch trình khóa |
 
-Thiết kế TLS 1.3 trong Verum có hai điểm khác biệt có chủ đích so với các bản
-cài đặt sao chép trực tiếp theo cấu trúc trên dây:
+TLS 1.3 trong Verum nhấn mạnh hai tính chất cấu trúc:
 
-1. **Các pha bắt tay định kiểu** — giá trị phiên mang trạng thái bắt tay dưới
-   dạng tham số kiểu. Chuyển từ `Handshaking` sang `Established` là một phép
-   chuyển đổi kiểu, không phải một kiểm tra lúc chạy.
-2. **Băm bản ghi tiến trình như một tham số phụ thuộc** — mỗi thông điệp bắt tay
-   được đánh chỉ số bởi giá trị băm tiền tố mà nó phải nối vào, nhờ đó các lỗi
-   lệch bản ghi tiến trình (ví dụ kiểu Lucky-13) trở thành lỗi tại thời điểm
-   biên dịch thay vì lỗi hủy giao thức lúc chạy.
+1. **Pha phiên và bắt tay định kiểu** — `TlsClient<Phase>` và `TlsServer<Phase>` mang pha vòng đời của chúng (`Handshaking`, `Established`, `Closed`) ở cấp độ kiểu, và `ClientSm` / `ServerSm` mã hóa từng bước bắt tay RFC 8446 thành một biến thể trạng thái tường minh.
+2. **Lịch trình khóa phân tầng và bản ghi phiên đơn điệu** — `EarlySecret`, `HandshakeSecret`, `MasterSecret` và `TrafficSecret` là các kiểu phân biệt tiêu thụ ảnh chụp của `Transcript`, ngăn chặn việc dùng nhầm bí mật giữa các giai đoạn.
 
 ## Bản đồ mô-đun {#module-map}
 
-| Mối quan tâm | Mô-đun | Các kiểu chính |
-|---------|--------|-----------|
-| Tầng bản ghi | `core.net.tls13.record` | `RecordAead`, `ContentType`, `ProtectedRecord` |
-| Lịch trình khóa | `core.net.tls13.keyschedule.{derive_secret, schedule}` | `EarlySecret`, `HandshakeSecret`, `MasterSecret` |
-| Trình điều khiển bắt tay | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `HandshakeDriver` |
-| Phiên định kiểu | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Progress` |
-| Bộ mật mã | `core.net.tls13.cipher_suite` | `CipherSuite`, `AeadKind`, `HashKind` |
-| Nhóm đặt tên | `core.net.tls13.named_group` | `NamedGroup`, `Curve25519`, `P256`, `P384`, `P521` |
-| Lược đồ chữ ký | `core.net.tls13.sig_scheme` | `SignatureScheme`, `default_offer_list` |
-| Phần mở rộng | `core.net.tls13.handshake.extension` | `Extension`, SNI, ALPN, KeyShare, EarlyData, … |
-| Cảnh báo | `core.net.tls13.alert` | `Alert`, `AlertLevel`, `AlertDescription` |
-| 0-RTT / nối lại phiên | `core.net.tls13.handshake.{early_data, psk, ticket_issuer}` | `EarlyKeys`, `PskIdentity`, `ClientSession` |
-| Xác thực hậu bắt tay | `core.net.tls13.handshake.post_handshake_auth` | `PostHandshakeAuthExt`, bộ kích hoạt CertificateRequest |
-| Chống phát lại | `core.net.tls13.handshake.zero_rtt_antireplay` | `AntiReplayCache`, bộ lọc Bloom + thanh ghi đánh dấu |
-| Chuyển giao kTLS | `core.net.tls13.record.ktls` | Tầng bản ghi giảm tải nhân Linux 5.x |
+| Mối quan tâm | Mô-đun | Các kiểu & hàm chính |
+| --- | --- | --- |
+| Tầng bản ghi | `core.net.tls13.record` | `AeadState`, `ContentType`, `TlsPlaintext`, `Tls13RecordError`, `HandshakeReassembler`, `seal_all` |
+| Lịch trình khóa | `core.net.tls13.keyschedule` | `SecretBytes`, `EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`, `TrafficKeys` |
+| Máy trạng thái bắt tay | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `Tls13ClientConfig`, `ServerConfig`, `Transcript`, `HandshakeMessage` |
+| Phiên định kiểu | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Handshaking`, `Established`, `Closed`, `Progress`, `ServerProgress` |
+| Bộ mã hóa | `core.net.tls13.cipher_suite` | `CipherSuite`, `AeadKind`, `HashKind`, `select_server_suite` |
+| Nhóm định danh | `core.net.tls13.named_group` | `NamedGroup` (`X25519`, `Secp256r1`, `Secp384r1`, `Secp521r1`, `X448`, `Ffdhe2048`…) |
+| Lược đồ chữ ký | `core.net.tls13.sig_scheme` | `SignatureScheme`, `default_offer_list`, `is_valid_for_certificate_verify` |
+| Phần mở rộng | `core.net.tls13.handshake.extension` | `Extension`, `ExtensionContext`, SNI, ALPN, KeyShare, EarlyData, PostHandshakeAuthExt, QUIC TP |
+| Cảnh báo & lỗi | `core.net.tls13.{alert, error}` | `AlertRecord`, `AlertLevel`, `AlertDescription`, `TlsError` |
+| 0-RTT & nối lại phiên | `core.net.tls13.handshake.{early_data, psk, resumption, ticket_issuer, resume_verify}` | `EarlyKeys`, `PskIdentity`, `OfferedPsks`, `ClientSession`, `ResumedSession`, `issue_post_handshake_ticket` |
+| Chống phát lại | `core.net.tls13.handshake.zero_rtt_antireplay` | `ReplayCache`, `ReplayConfig`, `ReplayStats`, `ReplayGuard`, `NoReplayGuard` |
+| Định tuyến SNI | `core.net.tls13.handshake.sni_resolver` | `ServerNameResolver`, `ServerIdentity`, `ExactMatchResolver`, `SniResolveError` |
+| Nén chứng chỉ | `core.net.tls13.cert_compress` | `CertCompressionAlgorithm`, `CompressCertificate`, `CompressedCertificate` |
+| GREASE | `core.net.tls13.handshake.grease` | `grease_extension` và các hàm trợ giúp codepoint RFC 8701 |
 
 ## Luồng phiên định kiểu {#typed-session-flow}
 
-Xây dựng cấu hình máy khách với kho tin cậy của ứng dụng, một giá trị CSPRNG
-32 byte mới cho `ClientHello.random`, cùng các nhóm, bộ mật mã, lược đồ chữ ký
-và giao thức ALPN sẽ chào mời.
+Xây dựng cấu hình client với một `TrustStore` của ứng dụng, một giá trị CSPRNG 32 byte mới cho `ClientHello.random`, cùng các nhóm định danh, bộ mã hóa, lược đồ chữ ký và giao thức ALPN được đề xuất:
 
 ```verum
-mount core.net.tls13.handshake.client_sm.Tls13ClientConfig;
-mount core.net.tls13.cipher_suite.CipherSuite;
-mount core.net.tls13.named_group.NamedGroup;
-mount core.net.tls13.sig_scheme.SignatureScheme;
-mount core.net.tls13.error.TlsError;
-mount core.security.x509.TrustStore;
+mount core.net.tls13.handshake.client_sm.{Tls13ClientConfig};
+mount core.net.tls13.cipher_suite.{CipherSuite};
+mount core.net.tls13.named_group.{NamedGroup};
+mount core.net.tls13.sig_scheme.{SignatureScheme};
+mount core.net.tls13.error.{TlsError};
+mount core.security.x509.{TrustStore};
 
-fn client_config(name: Text, trust: TrustStore, random: [Byte; 32])
-    -> Result<Tls13ClientConfig, TlsError> {
-    Tls13ClientConfig.new(name, trust, random, [NamedGroup.X25519],
-        [CipherSuite.TlsAes128GcmSha256], [SignatureScheme.Ed25519Scheme], [])
+fn client_config(
+    name: Text,
+    trust: TrustStore,
+    random: [Byte; 32],
+) -> Result<Tls13ClientConfig, TlsError> {
+    Tls13ClientConfig.new(
+        name,
+        trust,
+        random,
+        [NamedGroup.X25519],
+        [CipherSuite.TlsAes128GcmSha256],
+        [SignatureScheme.Ed25519Scheme],
+        [],
+    )
 }
 ```
 
-`TlsClient.new(config)` khởi động quá trình bắt tay và trả về phiên đang bắt
-tay cùng các byte ClientHello đi ra. Truyền từng thông điệp bắt tay đã giải mã
-vào `progress`. Gọi `take_pending()` trên phiên được trả về bởi
-`Progress.Continue` hoặc `Progress.Done`. Thao tác này chuyển giao hàng đợi
-thông điệp bắt tay một lần duy nhất. Lượt gửi cuối cùng của máy khách bao gồm
-Finished. Tầng bản ghi phải bảo vệ thông điệp đó bằng khóa lưu lượng bắt tay
-của máy khách trước khi gửi dữ liệu ứng dụng. [RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)
+`TlsClient.new(config)` bắt đầu bắt tay và trả về `(TlsClient<Handshaking>, List<Byte>)` chứa các byte bắt tay `ClientHello` gửi đi. Nạp từng thông điệp bắt tay giải mã được từ đồng cấp vào `progress(&inbound)`. Gọi `take_pending()` trên phiên được trả về bên trong `Progress.Continue` hoặc `Progress.Done` để rút các byte bắt tay gửi đi đang xếp hàng một lần; lượt gửi cuối của client mang `Finished`, vốn được tầng bản ghi bảo vệ dưới khóa lưu lượng bắt tay client trước khi gửi dữ liệu ứng dụng ([RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)).
 
-Một máy khách hoặc máy chủ đã thiết lập kết nối cung cấp `write` và `recv`.
-`TlsServer<Closed>.connected_summary()` cho mượn bản tóm tắt đàm phán trong
-vòng đời của máy chủ đã đóng. Cả phép dẫn xuất chia sẻ khóa X25519
-(`verum.x25519.scalar_mult`) lẫn việc ký/xác minh Ed25519
-(`core.security.ecc.ed25519`) đều thực thi mà không cần các thư viện mật mã C
-bên ngoài.
+Một `TlsClient<Established>` hoặc `TlsServer<Established>` đã thiết lập công khai `write(&mut self, data: &[Byte])` và `recv(&mut self, wire: &[Byte])`. `TlsServer<Closed>.connected_summary()` mượn tóm tắt thương lượng trong suốt vòng đời của máy chủ đã đóng. Cả trao đổi khóa X25519 lẫn ký/xác minh Ed25519 (`core.security.ecc.ed25519`) đều chạy bằng Verum thuần túy mà không cần thư viện mật mã C bên ngoài.
 
 ## Lịch trình khóa (RFC 8446 §7.1) {#key-schedule-rfc-8446-7-1}
 
-Lịch trình khóa là một chuỗi HKDF tuyến tính. Mỗi phép dẫn xuất là một hàm riêng
-biệt sao cho việc gắn nhầm nhãn bí mật (ví dụ: dẫn xuất bí mật `c hs traffic`
-từ `server_handshake_secret`) sẽ bị hệ thống kiểu bắt giữ:
+Lịch trình khóa là một chuỗi HKDF tuyến tính với các kiểu phân biệt cho từng giai đoạn để nhầm lẫn bí mật chéo giai đoạn bị từ chối ngay tại thời điểm biên dịch:
 
 ```text
 zero_salt                        PSK (or zero)
    │                               │
    └─── HKDF-Extract ──────────────┘
                  │
-              early_secret
+              EarlySecret
                  │
           ┌──────┼──────────┐
           │      │          │
-        c e      c hs        e exp
-     traffic   master       master
+     c e traffic │     e exp master
                  │
-          Derive-Secret
+          Derive-Secret("derived")
                  │
               ECDHE(e, s)
                  │
-       HKDF-Extract(., .)
+        HKDF-Extract(., .)
                  │
-          handshake_secret
-                 │
-          ┌──────┼──────────┐
-          │      │          │
-        c hs    s hs         ...
-       traffic traffic
-                 │
-              zero_salt
-                 │
-        HKDF-Extract
-                 │
-          master_secret
+           HandshakeSecret
                  │
           ┌──────┼──────────┐
           │      │          │
-     c ap     s ap        exp
-    traffic  traffic     master
+    c hs traffic │     s hs traffic
+                 │
+             zero_salt
+                 │
+        HKDF-Extract(., .)
+                 │
+            MasterSecret
+                 │
+          ┌──────┼──────────┐
+          │      │          │
+    c ap traffic │     exp / res master
+            s ap traffic
 ```
 
-Ba điểm vào (`early_secret`, `handshake_secret`, `master_secret`) là các kiểu
-phân biệt; `derive_secret` được tham số hóa theo mô-đun trên hàm băm
-(`Sha256`, `Sha384`).
+`EarlySecret`, `HandshakeSecret`, `MasterSecret` và `TrafficSecret` nằm trong `core.net.tls13.keyschedule.schedule` và hỗ trợ cả `HashKind.Sha256` lẫn `HashKind.Sha384`.
 
-## Hợp đồng tinh chỉnh (V1–V9) {#refinement-contracts-v1-v9}
+## Các bất biến giao thức {#protocol-invariants}
 
-Các bất biến được mã hóa ở mức kiểu và được giải phóng bởi `verum verify`:
+Kiến trúc mô-đun cưỡng chế các bất biến cốt lõi của RFC 8446 này trên các kiểu và codec của nó:
 
-| # | Bất biến | Mô-đun |
-|---|-----------|--------|
-| V1 | Số thứ tự bản ghi tăng đơn điệu (theo từng hướng) | `record` |
-| V2 | AEAD nonce = IV tĩnh xor bộ đếm tuần tự (§5.3) | `record` |
-| V3 | `SignatureScheme.default_offer_list()` phân biệt + không rỗng | `sig_scheme` |
-| V4 | `CipherSuite.aead_kind()` khớp với loại hàm băm (bất biến bộ TLS 1.3) | `cipher_suite` |
-| V5 | Băm bản ghi tiến trình mở rộng đơn điệu | `handshake.transcript` |
-| V6 | `CertificateRequest` xác thực hậu bắt tay được phép tại 0 hoặc nhiều vị trí | `handshake.post_handshake_auth` |
-| V7 | Cửa sổ chống phát lại `(psk_id, ClientHello hash)` không bao giờ thu hẹp | `handshake.zero_rtt_antireplay` |
-| V8 | Các mức cảnh báo (`Warning`/`Fatal`) vét cạn kiểu liệt kê mô tả | `alert` |
-| V9 | Các ranh giới cập nhật khóa ≥ giới hạn bảo mật | dùng chung với `key_update` của QUIC |
+| Bất biến | Được cưỡng chế trong |
+| --- | --- |
+| Bộ đếm thứ tự AEAD theo từng chiều tăng đơn điệu và đóng khi lỗi tại ngưỡng tràn `UInt64` | `core.net.tls13.record.aead` (`AeadState`) |
+| Nonce AEAD mỗi bản ghi bằng IV tĩnh 12 byte XOR với bộ đếm thứ tự 64 bit big-endian (§5.3) | `core.net.tls13.record.aead` |
+| `SignatureScheme.default_offer_list()` phân biệt và khác rỗng; SHA-1 và RSA PKCS#1 v1.5 bị từ chối cho `CertificateVerify` | `core.net.tls13.sig_scheme` |
+| Mỗi `CipherSuite` ánh xạ rõ ràng tới cặp `(AeadKind, HashKind)` RFC 8446 của nó | `core.net.tls13.cipher_suite` |
+| `Transcript` mở rộng đơn điệu và gieo lại qua `message_hash` tổng hợp khi gặp HelloRetryRequest (§4.4.1) | `core.net.tls13.handshake.transcript` |
+| Các giá trị canh hạ cấp (`DOWNGRADE_SENTINEL_TLS12` / `DOWNGRADE_SENTINEL_TLS11`) hủy bỏ các phiên bắt tay bị hạ cấp (§4.1.3) | `core.net.tls13.version` & `client_sm` |
+| `ReplayCache` bộ lọc Bloom xoay vòng hai ngăn bao phủ toàn bộ cửa sổ tươi mới với vùng chồng lấn ân hạn (§8.2) | `core.net.tls13.handshake.zero_rtt_antireplay` |
+| Xác minh MAC thời gian hằng cho `Finished` và các binder PSK | `core.net.tls13.handshake.{client_sm, server_sm, psk}` |
 
-Mỗi bất biến đều có một tệp định lý dưới `vcs/specs/L2-standard/net/tls13/`.
-Các chứng minh phụ thuộc vào việc HKDF được tiên đề hóa theo đặc tả RFC 5869
-(hiển thị qua `verum audit --framework-axioms`).
+:::note{title="Xử lý bộ đệm bí mật"}
+`SecretBytes` bọc `List<Byte>` như một vật mang bí mật có định kiểu; việc xóa về 0 tự động khi hủy (drop) chưa được trình biên dịch phát sinh, vì vậy các bên gọi có yêu cầu xóa sạch bộ nhớ nghiêm ngặt nên ghi đè các bộ đệm nhạy cảm một cách tường minh trước khi hủy chúng.
+:::
 
-## 0-RTT / nối lại phiên {#0-rtt-resumption}
+## 0-RTT và nối lại phiên {#0-rtt-and-session-resumption}
 
-Một máy chủ có thể gửi `NewSessionTicket` sau khi nhận được `Finished` của máy
-khách. Trên máy khách đã thiết lập kết nối, `recv` cung cấp sự kiện hậu bắt tay
-mới nhất thông qua `last_post_handshake()`. Khi sự kiện đó là
-`NewSession(ticket)`, phía gọi sở hữu vé đó. Hãy lấy nó ra trước khi xử lý
-thông điệp hậu bắt tay tiếp theo hoặc đóng phiên. `close` sẽ xóa sự kiện này.
-[RFC 8446 §4.6.1](https://www.rfc-editor.org/rfc/rfc8446#section-4.6.1)
+Sau khi nhận `Finished` của client, máy chủ có thể phát hành một hoặc nhiều thông điệp `NewSessionTicket` thông qua `core.net.tls13.handshake.ticket_issuer`. Trên một client đã thiết lập, `recv` phơi bày sự kiện hậu bắt tay mới nhất thông qua `last_post_handshake()`. Khi lời gọi đó trả về `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))`, hãy nhận quyền sở hữu ticket trước khi xử lý thông điệp hậu bắt tay tiếp theo hoặc gọi `close()` (lệnh này xóa các sự kiện đang chờ).
 
-`TlsClient.new(config)` bắt đầu một cuộc bắt tay mới hoàn toàn. Việc xuất trình
-một vé đã lưu và gửi dữ liệu ứng dụng sớm đòi hỏi một hàm dựng máy khách nối lại
-phiên, vốn không được phơi bày trên API công khai.
+`TlsClient.new(config)` luôn bắt đầu một phiên bắt tay 1-RTT mới; một hàm tạo client nối lại công khai trình bày ticket đã lưu và gửi dữ liệu ứng dụng sớm hiện chưa được công khai trên `TlsClient`. Xác minh PSK phía máy chủ (`core.net.tls13.handshake.resume_verify.verify_offered_psks`) và chống phát lại 0-RTT (`ReplayCache` bộ lọc Bloom xoay vòng và theo dõi ticket dùng một lần) khả dụng dưới dạng các thành phần sans-I/O.
 
-Máy chủ phải thực thi chống phát lại. `zero_rtt_antireplay` cung cấp hai chiến
-lược — vé dùng một lần (hủy ngay ở lần dùng đầu tiên) và khử trùng bằng bộ lọc
-Bloom trên `(psk_id, ClientHello-hash)` — theo RFC 8446 §8.
+## Xác thực hậu bắt tay & giảm tải kTLS {#post-handshake-authentication-ktls-offload}
 
-## Xác thực hậu bắt tay (RFC 8446 §4.6.2) {#post-handshake-authentication-rfc-8446-4-6-2}
-
-`post_handshake_auth.PostHandshakeAuthExt` cho phép máy chủ tạo một
-`CertificateRequest` tại bất kỳ thời điểm nào sau khi bắt tay hoàn tất. Phiên
-định kiểu mang một tham số ảo `HasClientAuth` chuyển trạng thái ngay khi máy
-khách gửi thông điệp `Certificate` hậu bắt tay của nó, nhờ đó tầng ứng dụng có
-thể khẳng định `client.is_authenticated()` trong một ngữ cảnh có kiểu tinh chỉnh.
-
-## Giảm tải kTLS {#ktls-offload}
-
-`core.net.tls13.record.ktls` phơi bày một tầng bản ghi giảm tải nhân Linux 5.x:
-sau khi bắt tay hoàn tất, `TlsClient<Established>` có thể chuyển giao các khóa
-lưu lượng của mình cho nhân thông qua `setsockopt(TLS_TX)` /
-`setsockopt(TLS_RX)`. Các thao tác `write`/`read` sau đó đi trực tiếp qua I/O
-`TcpStream` thuần túy — nhân hệ điều hành thực hiện AEAD. Điều này tiết kiệm một
-lần sao chép trên mặt phẳng dữ liệu mà không làm suy yếu các đảm bảo của máy
-trạng thái TLS 1.3 (quá trình bắt tay, cập nhật khóa, cảnh báo và xác thực hậu
-bắt tay đều vẫn nằm trong Verum).
-
-## Kiểm thử {#testing}
-
-- Các vết kiểm thử RFC 8448 ở mức byte:
-  `vcs/specs/L2-standard/net/tls13/rfc8448_*.vr` (§3, §4, §5, §6, §7).
-- Các bài kiểm thử cảnh báo kiểm tra mọi mô tả cảnh báo ở cả hai mức độ.
-- Các bài kiểm thử đơn vị bộ nhớ đệm chống phát lại mô phỏng các bộ lọc Bloom
-  10⁶ mục và xác minh tỷ lệ dương tính giả.
+- **Xác thực hậu bắt tay (RFC 8446 §4.6.2):** `core.net.tls13.handshake.extension` mô hình hóa phần mở rộng đường truyền `Extension.PostHandshakeAuthExt` (ID 49) và `core.net.tls13.handshake.messages` mã hóa/giải mã `CertificateRequest` (kiểu 13). Tái xác thực client hậu bắt tay tự động chưa được nối vào `TlsClient`/`TlsServer`.
+- **Giảm tải Kernel TLS (kTLS):** kTLS được phơi bày trên lớp bọc luồng [`core.net.tls.TlsStream.enable_ktls(&mut self)`](/vi/docs/stdlib/net#tls-transport) thay vì bên trong `core.net.tls13.record`. Sau khi bắt tay TLS 1.3 hoàn tất trên một socket Linux, `enable_ktls` cài đặt các khóa lưu lượng đã thương lượng vào socket nhân để các thao tác đọc và ghi sau đó chuyển giao AEAD cho nhân trong khi vẫn giữ logic bắt tay, cập nhật khóa và cảnh báo trong Verum.
 
 ## Các trang chuyên sâu {#deep-dive-pages}
 
-- [Máy trạng thái bắt tay (RFC 8446 §4)](/vi/docs/stdlib/net/tls/handshake) — tiến
-  trình máy khách / máy chủ có kiểu trạng thái, toàn bộ 10 thông điệp bắt tay,
-  gộp băm bản ghi tiến trình + khởi tạo lại hạt giống HRR, Finished MAC, ngữ
-  cảnh CertificateVerify.
-- [Phần mở rộng (RFC 8446 §4.2)](/vi/docs/stdlib/net/tls/extensions) — danh mục
-  đầy đủ kèm bố cục trên dây: SNI, ALPN, key_share, supported_versions, PSK,
-  early_data, signature_algorithms(_cert), cookie, status_request,
-  record_size_limit, quic_transport_parameters.
-- [Lịch trình khóa (RFC 8446 §7)](/vi/docs/stdlib/net/tls/keyschedule) —
-  HKDF-Expand-Label, Derive-Secret, chuỗi early → handshake → master, các định
-  lý V1/V2.
-- [Tầng bản ghi (RFC 8446 §5)](/vi/docs/stdlib/net/tls/record-layer) — phần đầu
-  ngoài TLSPlaintext, TLSInnerPlaintext, đóng/mở AEAD, cấu trúc nonce, tính đơn
-  điệu V8.
-
-## Xem thêm {#see-also}
-
-- [`core.net.quic`](/vi/docs/stdlib/net/quic/) — QUIC tiêu thụ `tls13.handshake`
-  thông qua các khung CRYPTO; bề mặt `session` được tái sử dụng.
-- [`core.net.h3`](/vi/docs/stdlib/net/http3/) — HTTP/3 được đàm phán qua ALPN
-  nằm phía trên.
-- [`core.security`](/vi/docs/stdlib/security/overview) — xác thực chuỗi chứng
-  chỉ (`TrustStore.verify(...)`) và các phần tử nguyên thủy mật mã / AEAD / KDF
-  mà lịch trình khóa sử dụng.
+- [Máy trạng thái bắt tay (RFC 8446 §4)](/vi/docs/stdlib/net/tls/handshake) — tiến trình `ClientSm` / `ServerSm`, thông điệp bắt tay, gập bản ghi phiên, gieo lại HRR, MAC `Finished`, `CertificateVerify` và xác minh ticket nối lại.
+- [Phần mở rộng (RFC 8446 §4.2)](/vi/docs/stdlib/net/tls/extensions) — danh mục phần mở rộng kèm bố cục đường truyền, ngữ cảnh vật mang, GREASE, PSK, dữ liệu sớm và tham số giao vận QUIC.
+- [Lịch trình khóa (RFC 8446 §7)](/vi/docs/stdlib/net/tls/keyschedule) — `HKDF-Expand-Label`, `Derive-Secret`, dẫn xuất early/handshake/master, khóa lưu lượng và xoay vòng `KeyUpdate`.
+- [Tầng bản ghi (RFC 8446 §5)](/vi/docs/stdlib/net/tls/record-layer) — `TlsPlaintext`, đệm văn bản thuần bên trong, đóng gói/mở `AeadState`, tạo nonce và `HandshakeReassembler`.
 
 ## Trạng thái {#status}
 
-`core.net.tls13` cài đặt máy trạng thái bắt tay 1-RTT và 0-RTT theo RFC 8446,
-lịch trình khóa HKDF, HelloRetryRequest, xác thực hậu bắt tay phía máy chủ,
-bộ nhớ đệm chống phát lại (chiến lược bộ lọc Bloom và thanh ghi đánh dấu), bảo
-vệ bản ghi và giảm tải kTLS trên Linux, được hỗ trợ bởi các phần tử nguyên thủy
-X25519 và Ed25519 thuần Verum.
+| Mô-đun con | Trạng thái | Bộ kiểm thử tuân thủ |
+| --- | --- | --- |
+| `core.net.tls13` (tổng thể) | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| `core.net.tls13.alert` | **stable** | [core-tests/net/tls13/alert](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/alert) |
+| `core.net.tls13.cipher_suite` | **stable** | [core-tests/net/tls13/cipher_suite](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/cipher_suite) |
+| `core.net.tls13.named_group` | **stable** | [core-tests/net/tls13/named_group](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/named_group) |
+| `core.net.tls13.sig_scheme` | **stable** | [core-tests/net/tls13/sig_scheme](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/sig_scheme) |
+| `core.net.tls13.version` | **stable** | [core-tests/net/tls13/version](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/version) |
+| `core.net.tls13.cert_compress` | **unverified** | [core-tests/net/tls13/cert_compress](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/cert_compress) |
+| `core.net.tls13.error` | **unverified** | [core-tests/net/tls13/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/error) |
+| `core.net.tls13.handshake.{client_sm, extension, grease, messages}` | **unverified** | [core-tests/net/tls13/handshake](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/handshake) |
+| `core.net.tls13.record.content_type` | **unverified** | [core-tests/net/tls13/record/content_type](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/record/content_type) |
 
-Độ bao phủ tuân thủ trên các mô-đun con của `core.net.tls13` mới đạt một phần
-trong trình thông dịch, và hàm dựng máy khách nối lại phiên để xuất trình vé đã
-lưu kèm dữ liệu ứng dụng sớm chưa được phơi bày trên API công khai của
-`TlsClient`. Kiểm tra `core-tests/INVENTORY.md` để biết trạng thái tuân thủ
-theo từng mô-đun con, và `vcs/specs/L2-standard/net/tls13/` để xem các vết đáp
-án biết trước RFC 8448 cùng các định lý tinh chỉnh được giải phóng bằng SMT
-(`V1`, `V2`, `V8`).
+## Xem thêm {#see-also}
 
-Vệ sinh bảo mật xuyên suốt mô-đun thực thi việc so sánh bí mật trong thời gian
-hằng số, xóa về không khi hủy đối với các bộ đệm byte bí mật, ngăn chặn hạ cấp
-giao thức, entropy CSPRNG của nền tảng, bảo vệ chống phát lại 0-RTT và từ chối
-đầu vào sai định dạng.
+- [`core.net.tls`](/vi/docs/stdlib/net#tls-transport) — `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor` và `enable_ktls` cấp cao.
+- [`core.net.quic`](/vi/docs/stdlib/net/quic/) — QUIC mang `core.net.tls13.handshake` bên trong các khung `CRYPTO`.
+- [`core.net.h3`](/vi/docs/stdlib/net/http3/) — HTTP/3 thương lượng qua ALPN xếp lớp trên QUIC.
+- [`core.security`](/vi/docs/stdlib/security/overview) — X.509 `TrustStore.verify`, AEAD, đường cong và nguyên thủy HKDF.

@@ -1,153 +1,101 @@
 ---
 sidebar_position: 5
 title: "HTTP/3 서버 푸시 (RFC 9114 §4.6 + §7.2.5)"
-description: "PUSH_PROMISE 생성, push_id 생명주기, MAX_PUSH_ID 예산 및 CANCEL_PUSH."
+description: "PushEmitter 예산 추적, PUSH_PROMISE 방출, 푸시 스트림 프레이밍, MAX_PUSH_ID 및 CANCEL_PUSH."
+status: unverified
+status_detail: "PushEmitter, PushReservation 및 푸시 프레임 코덱이 core.net.h3.{push, frame}에 구현되어 있습니다. core-tests/net/h3/push는 현재 INVENTORY.md에서 미검증(unverified) 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "c1b695626a431e12"
+canonicalSha256: "5a1a5147aad6b904"
 slug: "/ko/docs/stdlib/net/http3/server-push"
 ---
 
 # HTTP/3 서버 푸시 — RFC 9114 §4.6 + §7.2.5 {#http-3-server-push-rfc-9114-4-6-7-2-5}
 
-서버 푸시(Server push)를 사용하면 오리진(origin)이 클라이언트가 요청하기 전에
-클라이언트에게 필요할 응답을 선제적으로 전송할 수 있습니다. HTTP/3은 서버 푸시의
-범위를 명시적으로 제한합니다. 클라이언트는 `MAX_PUSH_ID` 상한을 알려 푸시를
-활성화(opt in)하며, 서버는 기존 요청 스트림에서 `PUSH_PROMISE`로 푸시를 알리고,
-전용 단방향 푸시 스트림을 통해 푸시된 응답을 전달합니다.
+HTTP/3 서버 푸시는 엄격히 선택(opt-in) 기반입니다. 클라이언트가 `MAX_PUSH_ID`를
+통해 푸시 예산을 알리면, 서버는 기존 요청 스트림에서 `PUSH_PROMISE`를 통해
+푸시를 예약 및 공지하고, 전용 단방향 푸시 스트림(`0x01`)으로 푸시된 응답을
+전달합니다.
 
 ## 생명주기 {#lifecycle}
 
-```
+```text
 Client                    Server
-──────                    ──────
-MAX_PUSH_ID(n) ────────►                          ← 예산 상한 증가
-                        ◄──── PUSH_PROMISE(id,H)   ← 요청 스트림에서 알림
-                        ◄──── push stream (id)   ← 단방향 스트림 열기 (타입 0x01)
-                              [push_id][HEADERS][DATA...]
-[optionally]
-CANCEL_PUSH(id) ───────►                          ← 미완료 푸시 거부
-                        ◄──── CANCEL_PUSH(id)    ← 서버 철회
+------                    ------
+MAX_PUSH_ID(n) --------->                           // 포함 상한(inclusive budget) 증가
+                        <----- PUSH_PROMISE(id, H)  // 요청 스트림에서 공지
+                        <----- push uni-stream (id) // 타입 0x01 + push_id + HEADERS + DATA
+[선택적으로]
+CANCEL_PUSH(id) -------->                           // 진행 중인 푸시 거부
+                        <----- CANCEL_PUSH(id)      // 서버가 푸시 철회
 ```
 
-## PushEmitter (RFC 9114 §4.6) {#pushemitter-rfc-9114-4-6}
+## `PushEmitter` (`core.net.h3.push`) {#pushemitter-core-net-h3-push}
 
-`core.net.h3.push`(`core.net.h3.*`에서 재내보내기됨)는 `PushEmitter`,
-`PushReservation`, `PushError` 및 `PUSH_STREAM_TYPE`을 제공합니다.
+`core.net.h3.push`(`core.net.h3`에서 재내보내기)는 `PushEmitter`,
+`PushReservation`, `PushError`, 및 `PUSH_STREAM_TYPE` (`0x01_u8`)을 제공합니다.
 
-`PushEmitter.new()`는 클라이언트 허용 없이 시작합니다. 허용을 받기 전에
-`reserve(headers)`를 호출하면 `PushError.BudgetExhausted { requested, limit }`가
-반환됩니다. `grant(0)`은 푸시 ID `0`에 대한 단일 예약을 허용하며, 더 높은 한도는
-통지된 ID를 포함합니다(inclusive). 허용을 반복하거나 더 낮은 값을 전달하면
-이미 수신된 가장 높은 한도가 유지됩니다.
-
-`reserve(encoded_headers)`가 성공하면 `PushReservation`을 반환합니다:
-
-- `id(&self) -> UInt64`는 할당된 푸시 ID를 반환합니다.
-- `into_frame(self) -> H3Frame`은 `reserve`에 전달된 푸시 ID와 QPACK으로
-  인코딩된 요청 헤더를 보유한 `H3Frame.PushPromiseFrame`을 반환합니다.
-
-원래 요청 스트림에서 `PUSH_PROMISE`를 직렬화하려면 결과 프레임을
-`core.net.h3.frame.encode_frame(&frame, &mut out)`에 전달하십시오:
+- `PushEmitter.new()`는 클라이언트의 허가 없이 시작하며, 허가 전에 `reserve(headers)`를 호출하면 `PushError.BudgetExhausted { requested, limit }`을 반환합니다.
+- `grant(max_id)`는 포함 상한(inclusive ceiling)을 설정합니다(`grant(0_u64)`는 푸시 ID `0`을 허용함). 더 낮거나 중복된 허가가 들어오면 수신된 최고 한도를 유지합니다.
+- `reserve(encoded_headers)`는 `Result<PushReservation, PushError>`를 반환하며, `id(&self) -> UInt64`와 `into_frame(self) -> H3Frame`(`H3Frame.PushPromiseFrame` 생성)을 노출합니다.
 
 ```verum
 mount core.collections.List;
 mount core.net.h3.frame.{encode_frame};
 mount core.net.h3.push.{PushEmitter, PushError};
 
-let mut emitter = PushEmitter.new();
-emitter.grant(3_u64);
+fn emit_push_promise() -> Result<List<Byte>, PushError> {
+    let mut emitter = PushEmitter.new();
+    emitter.grant(3_u64);
 
-let headers: List<Byte> = [0xD1_u8]; // QPACK indexed :method GET
-let reservation = emitter.reserve(headers)?;
-let push_id = reservation.id();
+    let headers: List<Byte> = [0xD1_u8]; // QPACK 인덱스된 :method GET
+    let reservation = emitter.reserve(headers)?;
+    let _push_id = reservation.id();
 
-let promise = reservation.into_frame();
-let mut wire: List<Byte> = List.new();
-encode_frame(&promise, &mut wire);
+    let promise = reservation.into_frame();
+    let mut wire: List<Byte> = List.new();
+    encode_frame(&promise, &mut wire);
+    Result.Ok(wire)
+}
 ```
 
-클라이언트가 푸시 ID를 취소하면 `mark_cancelled(push_id)`로 기록하고, 푸시
-스트림을 열거나 쓰기 전에 `is_cancelled(push_id)`로 확인하십시오.
-`mark_client_goneaway(max_push_id)`는 클라이언트의 `GOAWAY` 임계값을 기록하여,
-이후 `max_push_id` 이상에서의 예약이 `PushError.ClientGoneAway`로 실패하도록 합니다.
-또한 `PushError`는 통합 계층에서 취소 검사를 강제하는 호출자를 위해
-`AlreadyCancelled(UInt64)`를 정의합니다.
+- 푸시 스트림을 열기 전에 `mark_cancelled(push_id)`로 클라이언트 취소를 기록하고 `is_cancelled(push_id)`로 확인하십시오.
+- `mark_client_goneaway(max_push_id)`로 클라이언트 `GOAWAY` 제한을 기록하면 `max_push_id` 이상의 후속 예약이 `PushError.ClientGoneAway`를 반환합니다. 통합 계층의 취소 강제를 위해 `PushError.AlreadyCancelled(UInt64)`도 제공됩니다.
+- `PushEmitter`는 푸시 예산, 취소 및 `GOAWAY` 상한을 로컬에서 추적합니다. `H3Connection`은 제어 스트림에서 `MAX_PUSH_ID`와 `CANCEL_PUSH`를 처리하며, 종단 간 푸시 단방향 스트림을 열고 쓰는 작업은 서버 통합 계층이 구동합니다.
 
-`PushEmitter`는 서버 측 푸시 ID 예산, 취소 집합 및 `GOAWAY` 상한을 로컬에서
-관리합니다. `H3Connection`은 제어 스트림에서 `CANCEL_PUSH` 및 `MAX_PUSH_ID`
-프레임을 수락하며, 푸시 단방향 스트림을 종단 간(end-to-end)으로 열고 쓰는 작업은
-호출자 또는 서버 통합 계층에서 구동합니다.
+## 와이어 프레이밍 {#wire-framing}
 
-## PUSH_PROMISE 프레임 (§7.2.5) {#pushpromise-frame-7-2-5}
+### `PUSH_PROMISE` (`0x05`, §7.2.5) {#pushpromise-0x05-7-2-5}
 
-```
+```text
 PUSH_PROMISE Frame {
     Type (i) = 0x05,
     Length (i),
     Push ID (i),
-    Encoded Field Section (..)   ← QPACK 필드 섹션
+    Encoded Field Section (..),   // QPACK으로 인코딩된 시뮬레이션 요청 헤더
 }
 ```
 
-푸시 스트림이 아닌 *요청 스트림*에서 방출됩니다. `Push ID`는 어느 단방향 푸시
-스트림이 응답을 전달하는지 식별합니다. `Encoded Field Section`은 서버가
-시뮬레이션하는 *요청* 헤더에 대한 QPACK 필드 섹션입니다.
+### 푸시 단방향 스트림 (§4.6) {#push-unidirectional-stream-4-6}
 
-## 푸시 단방향 스트림 본문 (§4.6) {#push-uni-stream-body-4-6}
-
-```
-[varint 0x01]                   ← 스트림 타입 = Push Stream
-[varint push_id]                ← PUSH_PROMISE와 일치
-[HEADERS frame]                 ← 응답 상태 + 응답 헤더
-[DATA frame × N]                ← 응답 본문
-[optional TRAILERS]
+```text
+[varint 0x01]                     // STREAM_TYPE_PUSH / PUSH_STREAM_TYPE
+[varint push_id]                  // PUSH_PROMISE와 일치
+[HEADERS frame]                   // 푸시된 응답 상태 + 헤더
+[DATA frame * N]                  // 푸시된 응답 본문
+[선택적 후행 HEADERS]
 ```
 
-`core.net.h3.push.PUSH_STREAM_TYPE`은 스트림 타입 바이트 `0x01_u8`을 정의합니다.
-`core.net.h3.frame`은 단방향 스트림 접두사의 프레이밍 및 파싱을 위해
-`STREAM_TYPE_PUSH`, `UniStreamType.PushStream(UInt64)`, `encode_stream_type` 및
-`decode_stream_type`도 제공합니다.
+`core.net.h3.frame`은 `STREAM_TYPE_PUSH`, `UniStreamType.PushStream(UInt64)`,
+`encode_stream_type`, 및 `decode_stream_type`을 제공합니다.
 
-## MAX_PUSH_ID 프레임 (§7.2.7) {#maxpushid-frame-7-2-7}
+### `MAX_PUSH_ID` (`0x0D`) 및 `CANCEL_PUSH` (`0x03`) {#maxpushid-0x0d-and-cancelpush-0x03}
 
-```
-MAX_PUSH_ID Frame {
-    Type (i) = 0x0D,
-    Length (i),
-    Max Push ID (i),
-}
-```
+- **`H3Frame.MaxPushIdFrame(id)`**: 클라이언트가 제어 스트림을 통해 `id` 이하의 푸시 ID를 허용하기 위해 전송합니다. `MAX_PUSH_ID`를 생략하면 서버 푸시는 비활성화 상태로 남습니다.
+- **`H3Frame.CancelPushFrame(push_id)`**: 양측 피어 중 어느 쪽이든 진행 중인 푸시를 취소하기 위해 전송합니다. 서버가 이미 푸시 스트림을 열었다면 `H3ErrorCode.H3_REQUEST_CANCELLED` (`0x010C`)로 해당 스트림을 리셋합니다.
 
-클라이언트는 제어 스트림에서 `H3Frame.MaxPushIdFrame(id)`를 전송하여 상한을
-높입니다. 서버는 통지된 최댓값 이하(해당 값 포함)의 푸시 ID를 사용할 수 있습니다.
+## 함께 보기 {#see-also}
 
-## CANCEL_PUSH 프레임 (§7.2.3) {#cancelpush-frame-7-2-3}
-
-```
-CANCEL_PUSH Frame {
-    Type (i) = 0x03,
-    Length (i),
-    Push ID (i),
-}
-```
-
-양쪽 피어 모두 `H3Frame.CancelPushFrame(push_id)`를 보낼 수 있습니다.
-클라이언트는 미완료 프로미스를 거부하기 위해, 서버는 푸시 스트림을 열기 전에
-프로미스를 철회하기 위해 전송합니다. 서버가 이미 스트림을 열었다면
-`H3ErrorCode.H3_REQUEST_CANCELLED`(`0x010C`)로 스트림을 재설정(reset)합니다.
-
-## 설정 {#configuration}
-
-클라이언트는 `MAX_PUSH_ID`를 생략하여 서버 푸시를 비활성화 상태로 둘 수 있습니다.
-서버는 `PushError.BudgetExhausted` 또는 `PushError.ClientGoneAway` 예약 오류를
-무시하고 푸시 없이 원래 요청을 계속 처리할 수 있습니다.
-
-## 참고 자료 {#references}
-
-- `core/net/h3/push.vr`
-- `vcs/specs/L2-standard/net/h3/push_emitter_typecheck.vr`
-- `core/net/h3/frame.vr` — `PUSH_PROMISE` / `CANCEL_PUSH` / `MAX_PUSH_ID`
-  및 `UniStreamType` 인코더
-- `vcs/specs/L2-standard/net/h3/frame_encode_kat.vr` — `PUSH_PROMISE` +
-  `CANCEL_PUSH` + `MAX_PUSH_ID` 바이트 단위 정확한 KAT
+- [`core.net.h3` 개요](/ko/docs/stdlib/net/http3/) — 모듈 맵 및 적합성 상태.
+- [HTTP/3 프레임](/ko/docs/stdlib/net/http3/frames) — 제어 스트림 및 단방향 스트림 타입.
+- [QPACK](/ko/docs/stdlib/net/http3/qpack) — `PUSH_PROMISE`용 시뮬레이션 요청 헤더 인코딩.

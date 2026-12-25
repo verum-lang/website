@@ -4,8 +4,10 @@ title: "Kiểu dáng & chủ đề"
 description: "Màu sắc, thuộc tính bổ trợ, chủ đề và giảm mẫu theo nhận thức thị giác cho terminal 16 màu."
 locale: "vi"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "52c2065693221e4a"
+canonicalSha256: "9e9f2bf835d7c00d"
 slug: "/vi/docs/stdlib/term/guides/styling-theming"
+status: unverified
+status_detail: "Hướng dẫn về core.term.style; core-tests/term/style/color chỉ có độ bao phủ hồi quy, trong khi các bộ kiểm thử modifier, theme và profile vẫn chưa được xác minh."
 ---
 
 # Kiểu dáng & chủ đề {#styling-themes}

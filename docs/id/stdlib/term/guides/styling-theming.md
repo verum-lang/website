@@ -4,8 +4,10 @@ title: Penggayaan & tema
 description: Warna, pengubah (modifier), tema, dan penurunan sampel perseptual untuk terminal 16 warna.
 locale: "id"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "52c2065693221e4a"
+canonicalSha256: "9e9f2bf835d7c00d"
 slug: "/id/docs/stdlib/term/guides/styling-theming"
+status: unverified
+status_detail: "Panduan core.term.style; core-tests/term/style/color hanya memiliki cakupan regresi, sedangkan suite modifier, theme, dan profile masih belum terverifikasi."
 ---
 
 # Penggayaan & tema {#styling-themes}

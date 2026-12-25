@@ -4,8 +4,10 @@ title: Loop event
 description: "Bagaimana event mengalir dari termios hingga `update`, dan bagaimana perintah asinkron kembali memutar."
 locale: "id"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "79555814748ca44e"
+canonicalSha256: "88e482cebd73ee04"
 slug: "/id/docs/stdlib/term/concepts/event-loop"
+status: unverified
+status_detail: "Panduan konseptual untuk event loop core.term; suite konformans event dan app masih belum terverifikasi di INVENTORY.md."
 ---
 
 # Loop event {#the-event-loop}

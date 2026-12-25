@@ -4,8 +4,10 @@ title: "스타일링 및 테마"
 description: "16색 터미널을 위한 색상, 수정자(modifier), 테마 및 지각적 다운샘플링을 다룹니다."
 locale: "ko"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "52c2065693221e4a"
+canonicalSha256: "9e9f2bf835d7c00d"
 slug: "/ko/docs/stdlib/term/guides/styling-theming"
+status: unverified
+status_detail: "core.term.style 가이드이며, core-tests/term/style/color는 회귀 테스트 전용 커버리지만 갖추고 있고 modifier, theme, profile 스위트는 미검증 상태입니다."
 ---
 
 # 스타일링 및 테마 {#styling-themes}

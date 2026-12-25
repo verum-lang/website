@@ -1,82 +1,92 @@
 ---
 sidebar_position: 26
 title: "core.shell — viết script shell định kiểu"
-description: "Khung viết script shell của Verum — chuỗi thẻ sh#\"...\", Pipeline / Transducer định kiểu, các DSL GitCmd / DockerCmd, bộ mô tả tệp được quản lý bởi CBGR, ngữ cảnh shell định kiểu theo quyền."
+description: "Khung viết script shell định kiểu của Verum — chuỗi thẻ ShellCommand sh#\"...\", Executor với thử lại/hết hạn/hủy bỏ, kết hợp Pipeline và Transducer, các DSL GitCmd/DockerCmd/KubectlCmd, FD và khóa được quản lý bởi CBGR, hàm dựng sẵn thuần túy, tiện ích văn bản, lời nhắc, tiến trình, tín hiệu và hàm trợ giúp script."
 status: regression-only
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch bao phủ ShellResult/ShellError và thoát chuỗi ShellFlavour. Các hàm dựng sẵn, executor, tác vụ nền, truyền luồng, tiện ích văn bản và DSL có các bộ kiểm thử chưa được xác minh, và việc điều phối tiêm phụ thuộc ShellContext vào exec chưa được nối mạch."
 slug: "/vi/docs/stdlib/shell"
 locale: "vi"
 canonicalId: "stdlib/shell"
-canonicalSha256: "fe06e76bc5e63d33"
+canonicalSha256: "dbce575950f883dd"
 ---
 
 # `core.shell` — viết script shell định kiểu {#core-shell-typed-shell-scripting}
 
-`core.shell` là khung viết script shell của Verum. Nó tương đương về mặt thực
-tiễn với `bash` / `zsh` / `fish` cộng thêm kỷ luật định kiểu mà Verum mang lại
-cho các tác vụ hệ thống: mọi lệnh đều là một `ShellResult` định kiểu, mọi bộ mô
-tả tệp (file descriptor) đều là tài nguyên được quản lý bởi CBGR (tham chiếu thế
-hệ dựa trên quyền năng), mọi quyền đều là một năng lực định kiểu, và mọi lệnh
-ngoài đều chấp nhận một `MockLayer` cho kiểm thử.
+**Tầng:** Ring 5 (`domain`) · **Gắn kết:** `mount core.shell.*;`
 
-Khung này nhắm tới các script cấp shell (công việc thay thế `bash`) mà không
-đánh đổi những bảo đảm kiểm chứng làm nên bản sắc của Verum như một ngôn ngữ
-hệ thống. Một script `core.shell` dài 20 dòng có được các kiểu tinh chỉnh, kỷ
-luật năng lực và khả năng bật kiểm chứng hình thức song song với tính tiện dụng
-quen thuộc của shell.
+`core.shell` là khung viết script shell của Verum. Nó kết hợp tính tiện dụng của shell (chuỗi literal có thẻ `sh#"..."`, đường ống, mẫu glob, trình theo dõi tệp, lời nhắc tương tác, tín hiệu và các hàm dựng sẵn xử lý tệp/văn bản nội tiến trình) với các bảo đảm của ngôn ngữ hệ thống: nội suy lệnh tự động thoát ký tự, giá trị `ShellResult` / `ShellError` định kiểu, tài nguyên hệ điều hành affine được quản lý bởi CBGR (`ShellFd`, `TempFile`, `FileLock`), chính sách năng lực (`PermissionSet`), và các DSL lệnh định kiểu cho `git`, `docker` và `kubectl`.
 
-## 1. Bề mặt nhập một dòng {#1-single-import-surface}
+Hãy chọn `core.shell` cho các script tự động hóa, dựng phần mềm, triển khai và DevOps điều phối tiến trình và tệp. Chọn [`core.cli`](./cli.md) khi thiết kế giao diện tham số cờ/lệnh con phức tạp, và [`core.script`](./script.md) khi nhúng một trình thông dịch script thời gian chạy vào bên trong một ứng dụng chủ Verum.
+
+## Bắt đầu nhanh {#quick-start}
 
 ```verum
 mount core.shell.*;
+
+async fn main() -> Result<(), ShellError> {
+    let branch = git(GitCmd.Status { short: true, porcelain: true }).await?.ok()?;
+    if !branch.is_empty() {
+        print(f"Working tree changes:\n{branch.stdout()}");
+    }
+
+    let files = glob_files(&"src/**/*.vr")?;
+    let count = f"{files.len()}";
+    let summary = sh#"echo Found ${count} Verum sources".run_check().await?.ok()?;
+    print(f"{summary.text()}\n");
+    Result.Ok(())
+}
 ```
 
-Sau dòng `mount` duy nhất này, bên gọi có thể truy cập:
+## Bố cục mô-đun {#module-layout}
 
-- `sh#"..."` — điều phối shell bằng chuỗi thẻ (cấp bộ phân tích cú pháp)
-- `sh()` / `sh_check()` / `run()` — các hàm thực thi cấp hàm
-- `Executor` — trình chạy lệnh có nhận biết hết hạn / thử lại / hủy bỏ
-- `background()` / `parallel()` / `fanout()` / `fail_fast()` — xử lý đồng thời
-- `stream_lines()` / `stream_lines_bounded()` / `LineStream` — truyền luồng
-- `Pipeline<A,B>` — bộ dựng định kiểu cho các đường ống nối tiếp mạch lạc
-- `Transducer<A,B>` — các toán tử luồng có thể ghép hợp
-- `GitCmd` / `DockerCmd` — các DSL lệnh định kiểu
-- `cp` / `mv` / `rm` / `mkdir_p` / `cat` / `write` / `which` — các lệnh dựng sẵn
-- `ShellFd` / `TempFile` / `FileLock` / `SharedFd` — tài nguyên được quản lý bởi CBGR
-- `ShellContext` / `PermissionSet` / `MockLayer` — các nguyên thủy DI
-- `Escaper` / `ShellEscape` / `ShellRaw` — giao thức thoát ký tự
-- `ShellResult` / `ShellError` — các kiểu trả về / lỗi
+`mount core.shell.*;` tái xuất bề mặt API chính từ toàn bộ các mô-đun con:
 
-## 2. Ba hàm thực thi {#2-the-three-executor-functions}
+| Mô-đun con | Các thành phần xuất khẩu chính |
+| --- | --- |
+| `core.shell.command` | `ShellCommand` (kiểu giá trị của các chuỗi literal `sh#"..."`) |
+| `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel` |
+| `core.shell.executor` | `Executor`, `ShellRetryPolicy` |
+| `core.shell.result` | `ShellResult`, `ShellError`, `ExitStatus`, `ShellLinesIter` |
+| `core.shell.escape` | `ShellFlavour`, `ShellEscape`, `ShellRaw`, `Escaper`, `default_flavour`, `shell_join`, `shell_join_for`, `validate_sh` |
+| `core.shell.context` | `ShellContext`, `MockLayer`, `MockResponse`, `cd`, `set_env`, `cwd` |
+| `core.shell.permissions` | `PermissionSet`, `PermissionKind`, `parse_frontmatter` |
+| `core.shell.pipeline` | `Pipeline<A, B>`, `PipelineStage`, `pipeline` |
+| `core.shell.transducer` | `mapping`, `filtering`, `taking`, `dropping`, `taking_while`, `dropping_while`, `dedup_consecutive`, `flat_mapping`, `tap`, `compose`, `compose3`, `identity`, `list_appender`, `counter`, `drain`, `transduce_list`, `transduce_into`, `transduce_stateful` (cùng `Reducer`, `ReduceResult`, `Transducer`, `StatefulTransducer` từ `core.base.iterator`) |
+| `core.shell.jobs` | `JobHandle`, `JobWait`, `background`, `background_with_grace`, `wait_all`, `parallel`, `parallel_bounded`, `fail_fast`, `fanout` |
+| `core.shell.stream` | `OverflowPolicy`, `StreamConfig`, `LineStream`, `stream_lines`, `stream_lines_bounded` |
+| `core.shell.resources` | `ShellFd`, `TempFile`, `FileLock`, `LockKind`, `SharedFd` |
+| `core.shell.builtins` | `cp`, `mv`, `rm`, `rm_rf`, `mkdir`, `mkdir_p`, `cat`, `cat_bytes`, `write`, `write_str`, `append`, `path_exists`, `is_file`, `is_dir`, `which`, `command_exists`, `temp_dir`, `temp_file` |
+| `core.shell.glob` | `glob`, `glob_with_hidden`, `glob_in`, `glob_files`, `glob_dirs` |
+| `core.shell.watch` | `WatchEvent`, `WatchFilter`, `WatchHandle`, `watch`, `watch_with`, `watch_native` |
+| `core.shell.interactive` | `input`, `input_opt`, `input_default`, `input_required`, `input_validated`, `password`, `confirm`, `confirm_default_yes`, `select`, `multi_select` |
+| `core.shell.progress` | `Progress`, `ProgressStyle`, `Spinner`, `SpinnerStop` |
+| `core.shell.signal` | `SignalGuard`, `trap`, `on_interrupt`, `on_terminate`, `cleanup_on_exit`, `with_trap`, `with_interrupt_trap`, `with_signal_ignored` |
+| `core.shell.text_utils` | `grep`, `grep_i`, `grep_v`, `grep_re`, `grep_capture`, `sed_replace`, `sed_replace_re`, `sed_each_line`, `awk_field`, `awk_field_sep`, `sort`, `uniq`, `sort_unique`, `Counts`, `wc`, `column_format`, `t_grep`, `t_sed` |
+| `core.shell.verify` | `NonEmpty<T>`, `BoundedText`, `EnvName`, `EnvValue`, `SemVerRef`, `PortNumber`, `HostName`, `DeployConfig`, `S3Bucket` |
+| `core.shell.script` | `args`, `arg`, `args_count`, `exit`, `exit_success`, `exit_failure`, `die`, `bootstrap`, `bootstrap_from_file`, `script_main` |
+| `core.shell.dsl.git` | `GitCmd`, `GitUrl`, `GitRefspec`, `GitBranch`, `ForceMode`, `GitLogFormat`, `git` |
+| `core.shell.dsl.docker` | `DockerCmd`, `DockerImage`, `DockerTag`, `PortMapping`, `VolumeMount`, `docker` |
+| `core.shell.dsl.kubectl` | `KubectlCmd<R>`, `KubeResource`, `Pod`, `Deployment`, `K8sService`, `ConfigMap`, `Secret`, `Namespace`, `KubeName`, `KubeNamespace`, `KubeOutput`, `kubectl` |
+
+## Thực thi lệnh (`core.shell.exec`, `core.shell.command`, `core.shell.executor`) {#command-execution-core-shell-exec-core-shell-command-core-shell-executor}
+
+### Các hàm thực thi cốt lõi {#core-executor-functions}
 
 | Hàm | Kiểu trả về | Hành vi |
 | --- | --- | --- |
-| `sh(&command).await` | `ShellResult` | Chạy văn bản shell và thu thập stdout, stderr cùng mã thoát. Lỗi điều phối tạo ra kết quả với mã thoát 255. |
-| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | Chạy văn bản shell và trả các lỗi điều phối về cho bên gọi. Tiến trình con đã hoàn tất vẫn giữ mã thoát của nó. |
-| `run(&program, args).await` | `Result<ShellResult, ShellError>` | Truyền trực tiếp một `List<Text>` các đối số cho chương trình và thu thập đầu ra. |
+| `sh(&command).await` | `ShellResult` | Chạy văn bản lệnh qua `<shell> -c`; thu giữ stdout, stderr và trạng thái thoát. Lỗi điều phối tạo ra kết quả tổng hợp với mã thoát `255`. |
+| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | Chạy văn bản lệnh qua `<shell> -c`; đưa lỗi điều phối lên dạng `Result.Err`. Tiến trình con hoàn tất giữ nguyên trạng thái thoát (gọi `.ok()?` để từ chối mã thoát khác 0). |
+| `run(&program, args).await` | `Result<ShellResult, ShellError>` | Thực thi trực tiếp truyền `args: List<Text>` mà không qua diễn giải của shell. |
+| `sh_with_cancel(&command, &token, grace).await` | `Result<ShellResult, ShellError>` | Thực thi shell có thể hủy; gửi `SIGTERM` và sau thời gian ân hạn `grace` (`0` dùng mặc định 5 giây) gửi `SIGKILL`. |
+| `run_with_cancel(&program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | Thực thi trực tiếp có thể hủy với cơ chế kết thúc theo cửa sổ ân hạn tương tự. |
 
-Dùng `result.code()`, `result.stdout()` và `result.stderr()` để kiểm tra một
-tiến trình đã hoàn tất. Gọi `result.ok()` chuyển một lần thoát không thành công
-thành `ShellError.NonZeroExit` kèm lệnh, trạng thái và stderr.
+### `ShellResult` và `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
 
-### Thử lại một lệnh {#retrying-a-command}
+`ShellResult` bảo toàn các byte stdout và stderr thô (việc giải mã UTF-8 là tùy chọn): `.stdout()`, `.text()` (đã cắt khoảng trắng), `.lines()`, `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`, `.command_text()`, `.ok()` (chuyển mã thoát khác 0 thành `ShellError.NonZeroExit`), và `IntoIterator` trên các dòng stdout.
 
-`Executor.new().sh(&command).await` và `Executor.new().run(&program, args).await`
-trả về trạng thái của tiến trình con đã hoàn tất, bao gồm cả mã thoát khác
-không. Cấu hình `with_retry(policy)` để coi mã thoát đó là `ShellError.NonZeroExit`.
-Vị từ nhận lỗi khi vẫn còn lượt thử khác. Lần điều phối đầu tiên cũng được tính
-vào giới hạn. Một lần thử thành công sau đó trả về đầu ra của chính nó. Nếu
-việc thử lại bị từ chối hoặc cạn lượt, lỗi cuối cùng được trả về.
+Mọi biến thể của `ShellError` đều phơi bày một trường công khai `command: Text` (cũng có thể đọc qua `.command(&self) -> &Text`) và triển khai `Display`, `Debug`, `Clone`, và `Send`:
 
-`with_timeout(duration)` áp dụng một hạn chót duy nhất xuyên suốt các lần thử
-và khoảng lùi (backoff). `with_cancel(token)` cũng chấp nhận việc hủy từ bên
-gọi. Cả hai đều có thể ngắt quãng thời gian chờ thử lại. Khi một lệnh đang chạy
-bị hủy, trình thực thi dừng tiến trình con và trả về `ShellError.Cancelled`.
-
-Một bên gọi ở mô-đun khác có thể khởi tạo một biến thể `ShellError` hoặc gắn
-kết các trường có tên của nó trong `match`. Mọi biến thể đều xác định lệnh
-liên quan trong một trường công khai `command: Text`.
-
-| Biến thể | Các trường công khai khác |
+| Biến thể `ShellError` | Các trường công khai bổ sung |
 | --- | --- |
 | `NonZeroExit` | `status: ExitStatus`, `stderr: Text` |
 | `SpawnFailed` | `reason: Text` |
@@ -85,23 +95,7 @@ liên quan trong một trường công khai `command: Text`.
 | `ParseError` | `format: Text`, `cause: Text` |
 | `Cancelled` | `reason: Text` |
 
-### Khớp mẫu hệ thống tệp (globbing) {#filesystem-globbing}
-
-`core.shell.glob.glob_in(base, pattern, include_hidden)` trả về các giá trị
-`PathBuf` đã sắp xếp cho các kết quả khớp bên dưới một thư mục gốc tường minh.
-`glob`, `glob_files` và `glob_dirs` dùng thư mục làm việc của tiến trình và
-loại trừ các tên bắt đầu bằng dấu chấm. `glob_with_hidden` cho phép bên gọi bao
-gồm chúng. `glob_files` chọn các tệp thông thường và `glob_dirs` chọn các thư
-mục. Một liên kết có thể khớp theo loại của đích trỏ tới. Phép duyệt đi vào các
-thư mục thực và bỏ qua việc đi xuống qua các liên kết, bao gồm cả liên kết trỏ
-về tổ tiên. Một mẫu không hợp lệ trả về `ShellError.SpawnFailed`.
-
-`*` chỉ nằm trong một thành phần đường dẫn. Một `**` ở cuối có thể tiêu thụ
-toàn bộ phần đường dẫn còn lại, bao gồm các dấu phân cách. Trong `**/file`, tiền
-tố khớp không hoặc nhiều thành phần thư mục đầy đủ. Mẫu này khớp `file` và
-`src/file` và loại trừ `profile`. Ký tự đại diện `?` khớp đúng một byte.
-
-## 3. Điều phối shell bằng chuỗi thẻ {#3-tagged-literal-shell-dispatch}
+### `ShellCommand` và chuỗi literal có thẻ `sh#"..."` (`core.shell.command`) {#shellcommand-and-sh-tagged-literals-core-shell-command}
 
 ```verum
 let passwd = sh#"awk -F: '{print $1}' /etc/passwd".run_check().await?;
@@ -110,13 +104,44 @@ let count_str = f"{users.len()}";
 let summary = sh#"echo ${count_str} users".run_check().await?;
 ```
 
-`sh#"..."` khởi tạo một giá trị `ShellCommand` mà không chạy nó ngay lập tức;
-gọi `.run().await` hoặc `.run_check().await?` để thực thi. Mọi phép nội suy
-`${expr}` đều được thoát ký tự tự động qua `Escaper` / `ShellEscape` để các giá
-trị nhúng luôn là một token shell an toàn duy nhất. Chỉ dùng `$unsafe{expr}`
-bên trong khối `unsafe` khi cố ý ghép nối cú pháp shell đã tin cậy.
+`sh#"..."` khởi tạo một `ShellCommand` theo ngữ nghĩa giá trị mà không thực thi ngay lập tức. Mọi phép nội suy `${expr}` đều được tự động thoát ký tự qua `ShellEscape` để dữ liệu nội suy trở thành một token shell đơn an toàn; việc ghép nối thô không trích dẫn đòi hỏi `$unsafe{expr}` bên trong một khối `unsafe`.
 
-## 4. Đường ống định kiểu + bộ biến đổi (transducer) {#4-typed-pipelines-transducers}
+| Phương thức trên `ShellCommand` | Chữ ký | Hành vi |
+| --- | --- | --- |
+| `new` | `fn(text: Text) -> ShellCommand` | Bọc văn bản lệnh đã được thoát ký tự sẵn |
+| `as_text` | `fn(&self) -> &Text` | Mượn văn bản lệnh đã thu giữ cho mục đích chẩn đoán |
+| `run` | `async fn(&self) -> ShellResult` | Thực thi qua `sh` |
+| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | Thực thi qua `sh_check` |
+| `run_with_cancel` | `async fn(&self, token: &CancellationToken, grace: Duration) -> Result<ShellResult, ShellError>` | Thực thi qua `sh_with_cancel` |
+| `run_with_timeout` | `async fn(&self, after: Duration) -> Result<ShellResult, ShellError>` | Hủy sau `after` với thời gian ân hạn 5 giây |
+| `stream_lines` | `async fn*(&self) -> Result<Text, ShellError>` | Bộ sinh bất đồng bộ phát ra từng dòng stdout |
+| `stream_lines_bounded` | `async fn(&self, config: StreamConfig) -> Result<LineStream, ShellError>` | `LineStream` có nhận biết áp lực ngược |
+| `pipe_to` | `fn(self, other: ShellCommand) -> ShellCommand` | Nối thành `self \| other` trong một lần gọi shell |
+| `merge_stderr` | `fn(self) -> ShellCommand` | Nối thêm `2>&1` |
+| `redirect_stdout` | `fn(self, path: Text) -> ShellCommand` | Nối thêm `> path` (bên gọi phải tự thoát ký tự `path`) |
+
+### `Executor` và cơ chế thử lại (`core.shell.executor`) {#executor-and-retries-core-shell-executor}
+
+`Executor` là một bộ dựng bất biến (`new`, `with_timeout`, `with_retry`, `with_cancel`, `with_grace`, `sh`, `run`, `run_idempotent`). Khi không có chính sách thử lại, `Executor.sh` và `Executor.run` trả về trạng thái của tiến trình con đã hoàn tất bao gồm cả các mã thoát khác 0. Với `with_retry(policy)`, các mã thoát khác 0 được chuyển thành `ShellError.NonZeroExit` và truyền tới `policy.retry_on` khi vẫn còn lượt thử (`max_attempts` bao gồm cả lần thử đầu tiên).
+
+Các hàm tạo của `ShellRetryPolicy`: `simple(max)` (jitter toàn phần theo hàm mũ 1 giây–30 giây, thử lại mọi lỗi trừ `PermissionDenied`), `on_exit_codes(max, codes)` (jitter 500 ms–15 giây), và `custom(max, backoff, retry_on)`.
+
+`with_timeout(duration)` áp đặt một hạn chót tổng duy nhất xuyên suốt các lần thử và độ trễ chờ thử lại; `with_cancel(token)` kết hợp việc hủy từ bên ngoài với hạn chót đó. Cả hai đều ngắt quãng giấc ngủ chờ thử lại và chấm dứt tiến trình con đang chạy với `ShellError.Cancelled`.
+
+## Thoát ký tự shell (`core.shell.escape`) {#shell-escaping-core-shell-escape}
+
+`core.shell.escape` ngăn chặn tiêm nhiễm lệnh shell trên bốn phương ngữ shell:
+
+| Kiểu / Hàm | Bề mặt | Vai trò |
+| --- | --- | --- |
+| `ShellFlavour` | `Posix`, `Fish`, `Cmd`, `PowerShell`; `default_flavour()` (`Posix` trên Linux/macOS, `Cmd` trên Windows) | Chọn quy tắc trích dẫn cho shell đích |
+| `ShellEscape` | Giao thức với `fn shell_quote(&self, flavour: ShellFlavour) -> Text`. Các cài đặt sẵn có: `Text`, `Int`, `Bool`, `&T`, `List<T>` (nối bằng dấu cách), `Maybe<T>` (`""` khi `None`), `ShellRaw`. | Ràng buộc bắt buộc cho `${expr}` trong `sh#"..."` |
+| `ShellRaw` | `ShellRaw.new(s: Text)` (`@unsafe_required`) | Cơ chế tùy chọn không trích dẫn nguyên văn làm nền cho `$unsafe{...}` |
+| `Escaper` | `quote_for(&s, flavour)`, `posix(&s)`, `posix_safe_unquoted(&s)`, `single_quote(&s)`, `fish(&s)`, `powershell(&s)`, `cmd_exe(&s)` | Trích dẫn thuần túy một lượt theo từng phương ngữ |
+| `shell_join` / `shell_join_for` | `fn<T: ShellEscape>(&[T]) -> Text` / `(items, flavour)` | Nối các token đã trích dẫn bằng dấu cách |
+| `validate_sh` | `fn(s: &Text) -> Bool` | Kiểm tra cặp dấu nháy đơn/kép cân bằng và dấu gạch chéo ngược ở cuối |
+
+## Đường ống định kiểu và bộ chuyển đổi (`core.shell.pipeline`, `core.shell.transducer`) {#typed-pipelines-and-transducers-core-shell-pipeline-core-shell-transducer}
 
 ```verum
 let pipe = pipeline()
@@ -128,19 +153,17 @@ let pipe = pipeline()
 let result = pipe.run().await?;
 ```
 
-`pipeline()` trả về một `Pipeline<Text, Text>` mà các chặng lệnh của nó nối với
-nhau bằng ống dẫn shell (`|`) và các chặng dòng (`with_filter`, `with_map`,
-`with_take`, `with_drop`, `with_transducer`) chạy theo thứ tự đã khai báo trên
-stdout thu được. Một `core.base.iterator.Transducer<A, B>` biến đổi một bộ rút
-gọn (reducer) trên `B` thành một bộ rút gọn trên `A`. Mỗi lời gọi tự chọn kiểu
-bộ tích lũy của nó.
+`pipeline()` trả về một `Pipeline<Text, Text>` có các tầng `Command` nối với nhau bằng ống dẫn shell và các tầng xử lý dòng (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) chạy theo thứ tự khai báo trên stdout đã thu giữ.
 
-`core.shell.transducer.transduce_into(xs, transform, initial, sink)` tiêu thụ
-danh sách theo thứ tự đầu vào. Phép biến đổi đồng nhất truyền từng phần tử tới
-đích (sink). Trả về `ReduceResult.Reduced(acc)` sẽ dừng trước phần tử tiếp theo.
-Một danh sách rỗng trả về bộ tích lũy ban đầu mà không gọi đích.
+`core.shell.transducer` cung cấp các hàm nhà máy hướng shell trên nền `core.base.iterator.{Reducer, ReduceResult, Transducer, StatefulTransducer}`:
 
-Truyền `counter` làm đích để đếm số phần tử từ một số nguyên ban đầu.
+| Danh mục | Thành phần xuất khẩu |
+| --- | --- |
+| Toán tử không trạng thái | `mapping(f)`, `filtering(pred)`, `flat_mapping(f)`, `tap(f)`, `identity()` |
+| Toán tử có trạng thái | `taking(n)`, `dropping(n)`, `taking_while(pred)`, `dropping_while(pred)`, `dedup_consecutive()` |
+| Hợp thành | `compose(t1, t2)`, `compose3(t1, t2, t3)` |
+| Bộ thu (Sinks) | `list_appender()`, `counter(acc, item)`, `drain(acc, item)` |
+| Trình điều khiển | `transduce_list(xs, t)`, `transduce_into(xs, t, initial, sink)`, `transduce_stateful(xs, operation, &mut state, initial, sink)` |
 
 ```verum
 let inputs: List<Int> = [4, 8, 3];
@@ -148,256 +171,312 @@ let step: Reducer<Int, Int> = counter;
 let count = transduce_into(inputs, identity<Int>(), 70, step);  // 73
 ```
 
-`drain((), item)` giải phóng phần tử và trả về `ReduceResult.Continue(())`.
-Một bộ rút gọn đồng bộ đòi hỏi việc dọn dẹp đồng bộ cho kiểu đầu vào của nó.
+`transduce_into` tiêu thụ `xs` theo thứ tự và dừng ngay lập tức khi một tầng hoặc bộ thu trả về `ReduceResult.Reduced(acc)`. Đối với các phép gập có trạng thái, hãy ghép cặp `StatefulTransducer.new(initial_state, operation)` với `let (mut state, operation) = stage.into_parts();` rồi truyền `operation` và `&mut state` tới `transduce_stateful`.
 
-Đối với phép gập có trạng thái (stateful fold), truyền riêng phép toán và trạng
-thái của bên gọi vào `transduce_stateful(inputs, operation, &mut state, initial, sink)`.
-Phép toán nhận đích và tham chiếu khả biến tới trạng thái đúng một lần, trước
-phần tử đầu tiên. Bộ rút gọn trả về xử lý các phần tử theo thứ tự và dừng khi
-gặp `Reduced`. `StatefulTransducer.new(initial_state, operation)` ghép cặp
-chúng để lưu trữ. Dùng `let (mut state, operation) = stage.into_parts();` để thu
-hồi cả hai theo giá trị và kiểm tra trạng thái sau phép gập. Nếu bộ tích lũy giữ
-một tham chiếu, đối tượng được tham chiếu của nó phải còn sống trong khi kết quả
-đang được sử dụng.
+## Các DSL lệnh định kiểu (`git`, `docker`, `kubectl`) {#typed-command-dsls-git-docker-kubectl}
 
-## 5. Các DSL lệnh định kiểu — `GitCmd`, `DockerCmd` {#5-typed-command-dsls-gitcmd-dockercmd}
+Cả ba DSL đều mô hình hóa lệnh dưới dạng kiểu tổng đại số với các nguyên tử tinh chỉnh đã xác thực (`parse(Text) -> Result<T, ShellError>`), bộ kết xuất trích dẫn `.render() -> Text` / `.render_for(ShellFlavour) -> Text`, và một hàm thực thi bất đồng bộ hạng nhất (`git`, `docker`, `kubectl`) thực hiện kết xuất và điều phối qua `sh_check`.
 
-`GitCmd` và `DockerCmd` là các KIỂU TỔNG với các biến thể kiểu bản ghi, không
-phải các builder nối chuỗi: bạn chỉ tên lệnh con và điền các trường của nó.
-Chúng cũng không tự thực thi — `render()` tạo ra văn bản lệnh đã được trích dẫn
-an toàn, và `sh` chạy nó. Không có `.run()` trên cả hai kiểu, và không có hàm
-tạo `GitCmd.log()` / `DockerCmd.build(..)`.
+### `core.shell.dsl.git` {#core-shell-dsl-git}
+
+- **Các nguyên tử & enum đã xác thực:** `GitUrl.parse`, `GitRefspec.parse`, `GitBranch.parse`, `ForceMode` (`Force`, `ForceWithLease`), `GitLogFormat` (`Oneline`, `Short`, `Medium`, `Full`, `Custom(Text)`).
+- **Các biến thể của `GitCmd`:** `Clone`, `Commit`, `Log`, `Push`, `Pull`, `Checkout`, `Status`, `Add`, `Diff`.
+- **Hàm thực thi:** `public async fn git(cmd: GitCmd) -> Result<ShellResult, ShellError>`.
 
 ```verum
-mount core.shell.{GitCmd, GitLogFormat, DockerCmd, DockerImage, sh};
+mount core.shell.{GitCmd, GitLogFormat, git};
 
-let cmd = GitCmd.Log {
-    format:    GitLogFormat.Oneline,   // Oneline | Short | Medium | Full | Custom(Text)
-    max_count: Maybe.None,
+let log = git(GitCmd.Log {
+    format:    GitLogFormat.Oneline,
+    max_count: Maybe.Some(20),
     author:    Maybe.Some("alice"),
     since:     Maybe.Some("1 week ago"),
     until:     Maybe.None,
     path:      Maybe.None,
-};
-let log = sh(&cmd.render()).await.ok()?;
+}).await?.ok()?;
+```
 
-let build = DockerCmd.Build {
+### `core.shell.dsl.docker` {#core-shell-dsl-docker}
+
+- **Các nguyên tử & hàm trợ giúp đã xác thực:** `DockerImage.parse`, `DockerTag.parse`, `PortMapping.tcp(host, container)` / `udp(...)`, `VolumeMount.rw(host, container)` / `ro(...)`.
+- **Các biến thể của `DockerCmd`:** `Build`, `Run`, `Push`, `Pull`, `Stop`, `Logs`.
+- **Hàm thực thi:** `public async fn docker(cmd: DockerCmd) -> Result<ShellResult, ShellError>`.
+
+```verum
+mount core.shell.{DockerCmd, DockerImage, docker};
+mount core.io.path.PathBuf;
+
+let img = docker(DockerCmd.Build {
     context:    PathBuf.from("."),
     tag:        DockerImage.parse("myapp:latest")?,
     file:       Maybe.Some(PathBuf.from("./Dockerfile")),
     target:     Maybe.None,
     no_cache:   false,
-    build_args: [("VERSION", "1.2.3")],   // một TRƯỜNG, không phải bước `.build_arg`
-};
-let img = sh(&build.render()).await.ok()?;
+    build_args: [("VERSION", "1.2.3")],
+}).await?.ok()?;
 ```
 
-Giá trị của DSL nằm ở khâu KẾT XUẤT: mọi trường đều đi qua quy tắc trích dẫn
-của máy chủ (`render_for(flav)` chọn một `ShellFlavour` khác), nên một tên nhánh
-hoặc thẻ chứa khoảng trắng hay dấu ngoặc kép không thể thoát khỏi đối số của nó.
-Mỗi trường của biến thể ánh xạ tới một cờ hoặc toán hạng định kiểu, nên tên viết
-sai chính tả sẽ lộ ra ngay dưới dạng lỗi biên dịch.
+### `core.shell.dsl.kubectl` {#core-shell-dsl-kubectl}
 
-## 6. Tài nguyên được quản lý bởi CBGR {#6-cbgr-managed-resources}
+`KubectlCmd<R: KubeResource>` tham số hóa các lệnh bằng một kiểu đánh dấu triển khai `KubeResource`:
 
-`ShellFd`, `TempFile`, `FileLock` và `SharedFd` sở hữu các handle của hệ điều
-hành và tự động giải phóng chúng khi bị hủy (`close`, `unlink`, mở khóa tư vấn)
-mà không cần nghi thức `defer`.
+| Kiểu đánh dấu | `resource_name()` | `supports_logs()` | `supports_exec()` |
+| --- | --- | --- | --- |
+| `Pod` | `"pods"` | `true` | `true` |
+| `Deployment` | `"deployments"` | `true` | `false` |
+| `K8sService` | `"services"` | `false` | `false` |
+| `ConfigMap` | `"configmaps"` | `false` | `false` |
+| `Secret` | `"secrets"` | `false` | `false` |
+| `Namespace` | `"namespaces"` | `false` | `false` |
+
+- **Các nguyên tử & enum đã xác thực:** `KubeName.parse` (nhãn DNS-1123, ≤ 63 ký tự), `KubeNamespace.parse`, `KubeOutput` (`Wide`, `Json`, `Yaml`, `Name`, `Custom(Text)`).
+- **Các biến thể của `KubectlCmd<R>`:** `Apply`, `Get`, `Describe`, `Delete`, `Logs`, `Exec`, `RolloutStatus`, `PortForward`. Gọi `render` trên `Logs` hoặc `Exec` đối với một kiểu đánh dấu tài nguyên có `supports_logs()` / `supports_exec()` là `false` sẽ panic.
+- **Hàm thực thi:** `public async fn kubectl<R: KubeResource>(cmd: KubectlCmd<R>) -> Result<ShellResult, ShellError>`.
+
+```verum
+mount core.shell.{KubectlCmd, KubeNamespace, KubeOutput, Pod, kubectl};
+
+let pods = kubectl<Pod>(KubectlCmd.Get {
+    name:           Maybe.None,
+    namespace:      Maybe.Some(KubeNamespace.parse("prod")?),
+    output:         KubeOutput.Wide,
+    all_namespaces: false,
+}).await?.ok()?;
+```
+
+## Hàm dựng sẵn thuần túy và tiện ích hệ thống tệp (`builtins`, `glob`, `watch`) {#pure-built-ins-and-filesystem-utilities-builtins-glob-watch}
+
+### Các thao tác tệp và PATH dựng sẵn (`core.shell.builtins`) {#built-in-file-and-path-operations-core-shell-builtins}
+
+Các cài đặt thuần Verum trên nền `core.io.fs` và `core.base.env` tránh việc sinh tiến trình con và trả về các lỗi `Result<..., ShellError>` đồng nhất:
+
+| Nhóm | Các hàm |
+| --- | --- |
+| Sao chép / di chuyển / xóa | `cp(from, to) -> Result<Int, ShellError>`, `mv(from, to)` (dự phòng bằng sao chép+xóa khi khác phân vùng), `rm(path)`, `rm_rf(path)` (thành công ngay cả khi đường dẫn đã vắng mặt) |
+| Thư mục | `mkdir(path)`, `mkdir_p(path)` |
+| Đọc / ghi | `cat(path) -> Result<Text, ShellError>`, `cat_bytes(path) -> Result<List<Byte>, ShellError>`, `write(path, &[Byte])`, `write_str(path, &Text)`, `append(path, &[Byte])` |
+| Truy vấn & PATH | `path_exists(path)`, `is_file(path)`, `is_dir(path)`, `which(&program) -> Maybe<PathBuf>` (kiểm tra `.exe`/`.cmd`/`.bat` trên Windows), `command_exists(&program)` |
+| Trợ giúp tạm thời | `temp_dir() -> PathBuf`, `temp_file() -> Result<TempFile, ShellError>` |
+
+### Khớp mẫu đường dẫn hệ thống tệp (`core.shell.glob`) {#filesystem-globbing-core-shell-glob}
+
+`glob_in(base, pattern, include_hidden)` trả về các giá trị `PathBuf` đã sắp xếp theo thứ tự từ điển dưới một thư mục gốc tường minh. `glob`, `glob_files`, `glob_dirs`, và `glob_with_hidden` vận hành từ thư mục làm việc của tiến trình. `*` nằm trong một thành phần đường dẫn, `**` vượt qua các dấu phân tách, `?` khớp một byte không phải dấu phân tách, và `[abc]`/`[!abc]` khớp các lớp ký tự. Quá trình duyệt đi vào các thư mục thật và bỏ qua việc đi xuống qua liên kết tượng trưng; các mẫu không hợp lệ trả về `ShellError.SpawnFailed`.
+
+### Theo dõi đường dẫn (`core.shell.watch`) {#watching-paths-core-shell-watch}
+
+`watch(pattern)` thăm dò thư mục hiện tại mỗi 200 ms; `watch_with(pattern, interval, filter)` cấu hình chu kỳ và `WatchFilter` (`default()` bỏ qua các kết quả khớp ban đầu với độ trễ chống dội 100 ms; `with_initial`, `with_debounce`, `with_pattern`). `WatchEvent` có bốn biến thể: `Created { path }`, `Modified { path, prev_mtime, new_mtime }`, `Deleted { path }`, `Renamed { path }` (tất cả đều phơi bày `.path()`).
+
+Hãy khởi động các trình theo dõi bên trong một `AsyncRuntime` đang hoạt động, đọc sự kiện qua `handle.receiver.recv_fut().await` hoặc `handle.for_each(f).await`, và dừng qua `handle.job.kill().await`. Trên macOS, `watch_native(pattern)` sử dụng `kqueue` (đăng ký theo dõi các đường dẫn khớp ban đầu; `Modified` mang dấu thời gian `Maybe.None`). Trên Linux, việc biên dịch inotify gốc hiện thất bại; trên Windows, `watch_native` dự phòng về chế độ thăm dò.
+
+## Tiện ích văn bản thuần túy (`core.shell.text_utils`) {#pure-text-utilities-core-shell-textutils}
+
+Các lựa chọn thay thế thuần túy chạy nội tiến trình cho việc gọi `grep`, `sed`, `awk`, `sort`, `uniq`, và `wc`:
+
+| Hàm / Kiểu | Chữ ký | Hành vi |
+| --- | --- | --- |
+| `grep` / `grep_i` / `grep_v` | `(&Text, &List<Text>) -> List<Text>` | Lọc dòng theo chuỗi con chính xác, không phân biệt hoa thường, hoặc đảo ngược |
+| `grep_re` / `grep_capture` | `(&Regex, &List<Text>) -> List<Text>` | Lọc dòng theo regex / trích xuất kết quả khớp đầu tiên trên mỗi dòng khớp |
+| `sed_replace` / `sed_replace_re` | `(&Text, pattern/rx, &Text) -> Text` | Thay thế theo nghĩa đen hoặc regex (hỗ trợ tham chiếu ngược `$1`, `$2`) |
+| `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | Thay thế theo nghĩa đen trên từng dòng |
+| `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | Trích xuất trường đánh chỉ mục từ 0 theo khoảng trắng hoặc dấu phân tách tường minh (`""` nếu thiếu) |
+| `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | Sắp xếp từ điển và loại bỏ trùng lặp liên tiếp |
+| `wc` / `Counts` | `(&Text) -> Counts { lines, words, bytes }` | Đếm số dòng, số từ và số byte |
+| `column_format` | `(&List<List<Text>>) -> Text` | Trình định dạng bảng tự động tính độ rộng và đệm dấu cách |
+| `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | Các lớp bọc bộ chuyển đổi tương thích với đường ống |
+
+## Tài nguyên được quản lý bởi CBGR (`core.shell.resources`) {#cbgr-managed-resources-core-shell-resources}
+
+`ShellFd`, `TempFile`, và `FileLock` là các kiểu `affine` tự động giải phóng các handle hệ điều hành khi bị hủy (`drop`); `SharedFd` cung cấp khả năng chia sẻ đếm tham chiếu giữa các tác vụ bất đồng bộ.
+
+| Kiểu | API chính | Hành vi khi hủy (`drop`) |
+| --- | --- | --- |
+| `ShellFd` | `from_file(File)`, `unsafe from_raw(Int)`, `as_raw()`, `close()`, `is_closed()` | Đóng bộ mô tả `File` nền tảng |
+| `TempFile` | `new()`, `new_in(&PathBuf)`, `path()`, `file()`, `persist() -> PathBuf` | Đóng handle và hủy liên kết tệp trừ khi đã được lưu giữ bằng `persist` |
+| `FileLock` | `lock_exclusive(&Path)`, `lock_shared(&Path)`, `try_lock_exclusive(&Path) -> Result<Maybe<FileLock>, ShellError>`, `release()`; `LockKind` (`Shared`, `Exclusive`) | Giải phóng khóa tư vấn toàn tệp và đóng tệp |
+| `SharedFd` | `new(ShellFd)`, `clone()`, `as_raw()`, `is_unique()` | Đóng bộ mô tả khi bản sao cuối cùng bị hủy |
 
 ```verum
 {
     let lock: FileLock = FileLock.lock_exclusive(&Path.from_str("/var/lock/myapp"))?;
-    // khóa độc quyền được giữ trong suốt vòng đời của `lock`
     do_critical_work();
-}  // khóa được giải phóng tự động tại đây
+}  // khóa tư vấn tự động được giải phóng tại đây
 ```
 
-## 7. Quyền shell {#7-shell-permissions}
+## Ngữ cảnh, quyền và `MockLayer` (`context`, `permissions`) {#context-permissions-and-mocklayer-context-permissions}
 
-Một `PermissionSet` giữ các quy tắc riêng cho việc khởi chạy chương trình, đọc
-và ghi đường dẫn, liên hệ máy chủ và truy cập biến môi trường. Xây dựng chính
-sách bằng `PermissionSet.deny_all()` và bật từng năng lực mà nó cần. Mỗi phương
-thức `with_*` thay thế danh sách cho phép của năng lực đó. Một danh sách rỗng
-từ chối mọi yêu cầu cho năng lực đó.
+### `ShellContext` và các hàm trợ giúp tự do (`core.shell.context`) {#shellcontext-and-free-helpers-core-shell-context}
+
+`ShellContext` đóng gói thư mục làm việc, các ghi đè môi trường cộng thêm, phương ngữ shell, nhị phân shell, `PermissionSet`, `MockLayer` tùy chọn, `verbose`, và `dry_run`:
+
+- **Hàm tạo:** `ShellContext.default()`, `ShellContext.for_tests()` (mock rỗng nghiêm ngặt + `PermissionSet.deny_all()`), `ShellContext.at(path)`, `ShellContext.mock(responses)`, `ShellContext.lenient_mock(responses)`.
+- **Các bộ dựng nối chuỗi:** `with_cwd`, `with_env`, `with_flavour`, `with_shell`, `with_permissions`, `with_verbose`, `with_dry_run`.
+- **Các hàm trợ giúp phân giải:** `effective_cwd() -> Maybe<Text>`, `configure_command(&mut Command)`, `resolve_shell() -> Text`, `shell_command_flag() -> Text`.
+- **Các hàm trợ giúp tự do:** `cwd() -> Maybe<Text>`, `cd(path: &Text) -> ShellContext`, `set_env(key: &Text, value: &Text) -> ShellContext`.
+
+:::note{title="Nối mạch thực thi ShellContext hiện tại"}
+`core.shell.exec` hiện phân giải ngữ cảnh của nó bằng cách gọi nội bộ `ShellContext.default()`, và `cd` / `set_env` / `cwd` cũng khởi tạo từ `ShellContext.default()`. Phạm vi `provide ShellContext = ctx;` tùy chỉnh hiện chưa chặn được `sh()`, `sh_check()`, hoặc `run()`.
+:::
+
+### Quyền shell (`core.shell.permissions`) {#shell-permissions-core-shell-permissions}
+
+`PermissionSet` mang các danh sách cho phép tùy chọn độc lập (`run`, `fs_read`, `fs_write`, `net`, `env`) cùng kiểu tổng `PermissionKind` (`Run`, `FsRead`, `FsWrite`, `Net`, `Env`). Hãy bắt đầu từ `PermissionSet.deny_all()` và bật năng lực qua `with_run`, `with_fs_read`, `with_fs_write`, `with_net`, và `with_env`, hoặc dùng `PermissionSet.unrestricted()`.
 
 ```verum
 mount core.shell.context.PermissionSet;
 
 fn main() {
     let policy = PermissionSet.deny_all().with_env(["REGION"]).with_run(["build"]);
-    assert(policy.check_env("REGION").is_ok());
-    assert(policy.check_env("MODE").is_err());
-    assert(policy.check_run("/tools/build").is_ok());
+    assert(policy.check_env(&"REGION").is_ok());
+    assert(policy.check_env(&"MODE").is_err());
+    assert(policy.check_run(&"/tools/build").is_ok());
 }
 ```
 
-Truyền chính sách tới `ShellContext.with_permissions`. Trình chạy lệnh kiểm tra
-chương trình trước khi sinh tiến trình (spawn) và trả về
-`ShellError.PermissionDenied` khi kiểm tra thất bại. Quy tắc chương trình chấp
-nhận lệnh chính xác hoặc tên gốc (basename) của nó. Quy tắc môi trường khớp
-tên biến đầy đủ.
+- `check_run` khớp với một đường dẫn chương trình chính xác hoặc tên cơ sở của nó.
+- `check_fs_read` / `check_fs_write` so sánh các đường dẫn tuyệt đối đã chuẩn hóa theo từ vựng với các thư mục nguyên văn (bao gồm cả thư mục con cháu) hoặc các mẫu glob.
+- `check_net(host, port)` khớp chính xác tên máy chủ, tên miền ký tự đại diện (`*.example.invalid:443`), và các CIDR IPv4/IPv6 (`[::1]:22`); cổng `0` yêu cầu kiểm tra chỉ riêng máy chủ.
+- `check_env` khớp tên biến đầy đủ.
+- `parse_frontmatter(source)` phân tích các chỉ thị `// !@permission(...)` lên một đường cơ sở `deny_all()` (hoặc trả về `unrestricted()` khi không có chỉ thị nào).
 
-Dùng `with_fs_read` và `with_fs_write` cho quy tắc đường dẫn. Hai phép kiểm tra
-so sánh một đường dẫn tuyệt đối sau khi chuẩn hóa từ vựng. Một thư mục nguyên
-văn bao phủ các thành phần con cháu của nó. Các mẫu glob như
-`/project/out/*.log` chọn các đường dẫn khớp. Liên kết tượng trưng (symlink)
-được hệ thống tệp phân giải khi bên gọi sử dụng đường dẫn.
+### `MockLayer` — kiểm thử các script shell {#8-mocklayer-testable-shell-scripts}
 
-Dùng `with_net` cho máy chủ chính xác, miền đại diện (wildcard) và mạng IPv4
-hoặc IPv6. Nối thêm cổng để giới hạn một quy tắc, ví dụ `*.example.invalid:443`
-hoặc `[::1]:22`. Bên gọi truyền cổng bằng không yêu cầu phép kiểm tra chỉ theo
-máy chủ.
-
-`core.shell.permissions.parse_frontmatter` đọc các chỉ thị `// !@permission(...)`,
-bắt đầu với chính sách từ chối tất cả và thu thập các quyền được liệt kê. Một
-script không có chỉ thị nào nhận `PermissionSet.unrestricted()`. Đối với quyền
-script được CLI cưỡng chế trên cả Tầng 0 và Tầng 1 AOT, hãy dùng frontmatter
-`// /// script` TOML `permissions = [...]` và `verum run --allow` / `--deny-all`
-(xem [Chế độ script](../getting-started/script-mode.md#frontmatter)).
-
-## 8. MockLayer — các script shell có thể kiểm thử {#8-mocklayer-testable-shell-scripts}
-
-Lớp giả lập (mock layer) được dựng từ một danh sách các `MockResponse` và trao
-cho `ShellContext` bằng một hàm tạo tĩnh — không có builder nối chuỗi
-`.mock(pattern, output)`:
+Xây dựng một ngữ cảnh giả lập (mock) từ danh sách các giá trị `MockResponse` bằng `MockResponse.success(pattern, stdout)` và `MockResponse.failure(pattern, stderr, code)`:
 
 ```verum
 mount core.shell.context.{ShellContext, MockResponse};
 
 let ctx = ShellContext.mock([
-    MockResponse.success("git status".into(),
-                         "On branch main\nnothing to commit\n".into()),
-    MockResponse.success("docker ps".into(), "".into()),
+    MockResponse.success("git status", "On branch main\nnothing to commit\n"),
+    MockResponse.success("docker ps", ""),
 ]);
 ```
 
-`MockResponse.success(pattern, stdout)` và
-`MockResponse.failure(pattern, stderr, code)` là hai hàm tạo. Một mẫu khớp chính
-xác trước, sau đó theo chuỗi con; `"*"` là mẫu hứng tất cả.
-`ShellContext.lenient_mock([..])` làm điều tương tự nhưng tắt `strict_no_match`,
-nên một lệnh không khớp sẽ rơi xuống shell thật thay vì báo lỗi.
+`MockLayer.new(responses)` là nghiêm ngặt (`strict_no_match = true`, phát sinh `ShellError.SpawnFailed` khi gặp lệnh không khớp); `MockLayer.lenient(responses)` / `ShellContext.lenient_mock(...)` cho phép đi qua khi không khớp. Quá trình đối khớp kiểm tra lệnh chính xác trước, sau đó đến chuỗi con, rồi đến ký tự đại diện `"*"`; `recorded_calls()` trả về nhật ký các lệnh đã điều phối.
 
-:::caution{title="Chưa nối vào hệ thống ngữ cảnh"}
-`provide ShellContext = ctx;` hiện chưa tới được `sh()` / `sh_check()`. Cả hai
-tự giải quyết ngữ cảnh của chúng bằng cách gọi `ShellContext.default()` Ở BÊN
-TRONG (`core/shell/exec.vr`), nên một ngữ cảnh giả lập được cung cấp sẽ được
-khởi tạo rồi bị bỏ qua — lệnh vẫn sinh tiến trình thật.
-
-`vcs/specs/L2-standard/shell/mock_context_integration.vr` cũng nói điều tương
-tự trong phần chú thích của nó và là một đặc tả `typecheck-pass` chính vì lý do
-đó: nó ghim chặt bề mặt khởi tạo — thứ ĐÃ được phát hành — chứ không khẳng
-định phần điều phối — thứ chưa hoàn thiện.
-
-Cho đến khi phần nối mạch đó hoàn tất, hãy dùng lớp giả lập qua một
-`ShellContext` mà bạn truyền tường minh, và đọc kết quả từ `ShellResult` —
-`.stdout()`, `.text()`, `.lines()`, `.code()`, `.success()`.
+:::caution{title="Chưa được nối vào hệ thống ngữ cảnh"}
+Vì `core.shell.exec` hiện phân giải `ShellContext.default()` ở bên trong, `provide ShellContext = ctx;` hiện chưa chặn được `sh()` hoặc `sh_check()`. Cho đến khi việc nối mạch điều phối ngữ cảnh hoàn tất, hãy khởi tạo và gọi `MockLayer.dispatch(&cmd)` một cách tường minh trong các bài kiểm thử, đồng thời kiểm tra kết quả qua các hàm truy cập của `ShellResult`.
 :::
 
-## 9. Tác vụ nền {#9-background-jobs}
+## Tác vụ nền và truyền luồng (`jobs`, `stream`) {#background-jobs-and-streaming-jobs-stream}
 
-Gọi `background(command)` hoặc `background_with_grace(command, grace)` bên
-trong một tác vụ bất đồng bộ đang chạy. Tác vụ nhận quyền sở hữu văn bản lệnh
-và trả về ngay một `JobHandle`. Dùng `command()` để kiểm tra lệnh đã gửi và
-`is_finished()` để kiểm tra trạng thái của nó.
+### Tác vụ nền (`core.shell.jobs`) {#background-jobs-core-shell-jobs}
+
+Gọi `background(command)` hoặc `background_with_grace(command, grace)` bên trong một tác vụ bất đồng bộ đang hoạt động để nhận `JobHandle` (`command()`, `is_finished()`, `wait() -> JobWait`, `kill() -> JobWait`). Cả `wait()` và `kill()` đều tiêu thụ handle; việc await `JobWait` trả về `Result<ShellResult, ShellError>`.
+
+| Trình điều phối | Chữ ký | Ngữ nghĩa |
+| --- | --- | --- |
+| `wait_all` | `async fn(List<JobHandle>) -> List<Result<ShellResult, ShellError>>` | Await toàn bộ handle theo thứ tự đầu vào |
+| `parallel` | `async fn(List<Text>) -> List<Result<ShellResult, ShellError>>` | Chạy đồng thời mọi lệnh; lỗi không hủy bỏ các lệnh anh em |
+| `parallel_bounded` | `async fn(List<Text>, max_in_flight: Int) -> List<Result<ShellResult, ShellError>>` | Giới hạn số lệnh chạy đồng thời khi `max_in_flight > 0` |
+| `fail_fast` | `async fn(List<Text>) -> Result<List<ShellResult>, ShellError>` | Hủy các tác vụ đồng cấp ngay khi gặp lỗi hoặc mã thoát khác 0 đầu tiên; chờ dọn dẹp xong trước khi trả về lỗi đầu tiên |
+| `fanout` | `async fn(List<Text>, NurseryErrorBehavior) -> Result<List<Result<ShellResult, ShellError>>, ShellError>` | Thực thi nursery có cấu trúc; các mã thoát khác 0 ánh xạ thành `NonZeroExit` theo từng mục |
+
+### Truyền luồng dòng có cận (`core.shell.stream`) {#bounded-line-streaming-core-shell-stream}
+
+`stream_lines_bounded(&command, config).await` trả về một `LineStream` (`receiver: Receiver<Result<Text, ShellError>>`, `job: JobHandle`, các phương thức `collect()` và `for_each(f)`). `StreamConfig.default()` đặt `buffer = 256`, `on_overflow = OverflowPolicy.Block`, `read_chunk = 8192`, `max_memory = 16 MiB`; các cấu hình đặt sẵn `StreamConfig.lossy(cap)` (`DropOldest`) và `StreamConfig.sampled(cap, interval)` (`Sample(interval)`) cùng `OverflowPolicy.DropNewest` và `OverflowPolicy.Coalesce(fn(Text, Text) -> Text)` kiểm soát áp lực ngược. `stream_lines(&command)` bọc cơ chế này thành một bộ sinh bất đồng bộ với `max_memory = 0`.
+
+## Lời nhắc tương tác, tiến trình và tín hiệu (`interactive`, `progress`, `signal`) {#interactive-prompts-progress-and-signals-interactive-progress-signal}
+
+### Lời nhắc tương tác (`core.shell.interactive`) {#interactive-prompts-core-shell-interactive}
+
+| Hàm | Chữ ký | Hành vi |
+| --- | --- | --- |
+| `input` / `input_opt` | `(&Text) -> Text` / `(&Text) -> Maybe<Text>` | Hiển thị lời nhắc và đọc một dòng (`input_opt` trả về `Maybe.None` khi gặp EOF) |
+| `input_default` | `(&Text, &Text) -> Text` | Trả về `default` khi đầu vào rỗng |
+| `input_required` | `(&Text) -> Text` | Nhắc lại cho đến khi khác rỗng |
+| `input_validated<T>` | `(&Text, fn(Text) -> Result<T, Text>) -> T` | Nhắc lại và in `× <msg>` cho đến khi trình xác thực trả về `Result.Ok` |
+| `password` | `(&Text) -> Text` | Đọc một dòng mật khẩu (các lớp đệm tắt echo của nền tảng hiện chưa thực hiện thao tác gì, nên đầu vào vẫn hiển thị echo cho đến khi các hàm nội tại echo của terminal được nối mạch) |
+| `confirm` / `confirm_default_yes` | `(&Text) -> Bool` | `[y/N]` (mặc định `false`) hoặc `[Y/n]` (mặc định `true`) |
+| `select<T: Clone>` / `multi_select` | `(&Text, &[(Text, T)]) -> T` / `(&Text, &[Text]) -> List<Int>` | Chọn menu đánh số (hiển thị từ 1; `multi_select` trả về các chỉ số từ 0) |
+
+### Thanh tiến trình và vòng quay chờ (`core.shell.progress`) {#progress-bars-and-spinners-core-shell-progress}
+
+- `Progress` (`@must_consume`, triển khai `Drop`): `Progress.new(label, total)`, `.with_style(ProgressStyle)` (`Bar`, `Bar2`, `Counter`, `Percent`), `.advance()`, `.set(current)`, `.done(message)`. Kết xuất thời gian đã trôi qua và ETA thông qua ký tự về đầu dòng (`\r`).
+- `Spinner` (`@must_consume`, triển khai `Drop`): `Spinner.start(label)` sinh một hoạt ảnh bất đồng bộ trên thời gian chạy hiện tại sử dụng `SpinnerFrames.dots()`; `.stop(message) -> SpinnerStop` trả về một `Future` hủy tác vụ, xóa dòng và in thông điệp cuối cùng.
+
+### Bẫy tín hiệu (`core.shell.signal`) {#signal-traps-core-shell-signal}
+
+| Mục | Chữ ký | Hành vi |
+| --- | --- | --- |
+| `trap` | `fn(sig: Signal, handler: fn()) -> Result<(), SignalError>` | Cài đặt một trình xử lý tín hiệu tiến trình không phụ thuộc môi trường |
+| `on_interrupt` / `on_terminate` | `fn(handler: fn()) -> Result<(), SignalError>` | Cài đặt trình xử lý cho `Signal.Int` / `Signal.Term` |
+| `cleanup_on_exit` | `fn(handler: fn()) -> Result<(), SignalError>` | Đăng ký `handler` trên `Int`, `Term`, và `Hup` |
+| `with_trap<T>` / `with_interrupt_trap<T>` | `fn([sig,] handler: fn(), body: fn() -> T) -> T` | Cài đặt theo phạm vi với khôi phục RAII thông qua `SignalGuard` |
+| `with_signal_ignored<T>` | `fn(sig: Signal, body: fn() -> T) -> T` | Bỏ qua `sig` trong suốt `body`, sau đó đặt lại trạng thái xử lý |
+| `SignalGuard` | `affine`, `@must_consume`; `install(sig, handler) -> Result<SignalGuard, SignalError>`, `release(self)` | Khôi phục trạng thái xử lý tín hiệu trước đó của OS khi gọi `release()` hoặc `Drop` |
+
+## Cấu hình script định kiểu tinh chỉnh (`core.shell.verify`) {#refinement-typed-script-configuration-core-shell-verify}
+
+`core.shell.verify` cung cấp các nguyên tử cấu hình đã phân tích cú pháp giúp từ chối đầu vào không hợp lệ với `ShellError.SpawnFailed`:
+
+| Kiểu | Hợp đồng xác thực | Hàm truy cập |
+| --- | --- | --- |
+| `NonEmpty<T>` | `new(head)` / `from_list(xs)` — yêu cầu ít nhất một phần tử | `len()`, `first()`, `into_list()` |
+| `BoundedText` | `parse(value, min, max)` — kiểm tra `min <= len <= max`; triển khai `ShellEscape` | `as_text()` |
+| `EnvName` | `parse(s)` — khớp `^[A-Za-z_][A-Za-z0-9_]*$` | `as_text()` |
+| `EnvValue` | `parse(s)` — từ chối byte NUL (`\0`) nhúng bên trong | `as_text()` |
+| `SemVerRef` | `parse(s)` — chuỗi phiên bản ngữ nghĩa | `as_text()` |
+| `PortNumber` | `parse(n)` — số nguyên trong `1..=65535` | `as_int()` |
+| `HostName` | `parse(s)` — tên máy chủ RFC-1123, ≤ 253 ký tự | `as_text()` |
+| `S3Bucket` | `parse(s)` — 3–63 ký tự chữ thường/chữ số/dấu chấm/dấu gạch ngang, không chứa `..` | `as_text()` |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout_sec)` — kết hợp `KubeName`, `SemVerRef`, `KubeNamespace`, đường dẫn `.yaml`/`.yml`, và `PortNumber` | Các trường của bản ghi |
+
+## Hàm trợ giúp script (`core.shell.script`) {#script}
+
+Các tiện ích tập trung cho các script shell độc lập `#!/usr/bin/env verum`:
+
+| Hàm | Chữ ký | Hành vi |
+| --- | --- | --- |
+| `args` | `fn() -> List<Text>` | Trả về các đối số CLI do người dùng cung cấp (loại trừ `argv[0]`) |
+| `arg` | `fn(n: Int) -> Maybe<Text>` | Trả về đối số người dùng thứ `n` (đánh số từ 0) |
+| `args_count` | `fn() -> Int` | Số lượng đối số người dùng |
+| `exit` / `exit_success` / `exit_failure` | `fn(code: Int) -> !` / `fn() -> !` | Thoát ngay lập tức với mã `code`, `0`, hoặc `1` |
+| `die` | `fn(msg: &Text, code: Int) -> !` | In `msg` ra stderr và thoát với mã `code` |
+| `bootstrap` | `fn(source: &Text) -> Result<ShellContext, ShellError>` | Phân tích phần đầu `// !@permission(...)` thành một `ShellContext` |
+| `bootstrap_from_file` | `fn(path: &Path) -> Result<ShellContext, ShellError>` | Đọc `path` và gọi `bootstrap` |
+| `script_main` | `async fn(body_outcome: Result<(), ShellError>) -> !` | Thoát `0` khi `Result.Ok(())`, hoặc in `error: ...` ra stderr và thoát `1` khi `Result.Err` |
 
 ```verum
-mount core.shell.jobs.{JobWait, background_with_grace};
-mount core.time.duration.Duration;
+mount core.shell.script.{arg, die, script_main};
+mount core.shell.{sh_check, ShellError};
 
-fn start_background(command: Text, grace: Duration, cancel: Bool) -> JobWait {
-    let job = background_with_grace(command, grace);
-    if cancel { job.kill() } else { job.wait() }
+async fn run_task() -> Result<(), ShellError> {
+    let target = match arg(0) {
+        Maybe.Some(t) => t,
+        Maybe.None => die(&"usage: deploy.vr <environment>", 2),
+    };
+    let out = sh#"echo Deploying to ${target}".run_check().await?.ok()?;
+    print(f"{out.stdout()}");
+    Result.Ok(())
+}
+
+async fn main() {
+    script_main(run_task().await).await;
 }
 ```
 
-Cả `wait()` và `kill()` đều tiêu thụ handle và trả về một future `JobWait`.
-Await nó để nhận `Result<ShellResult, ShellError>`. Một lần thoát bình thường
-bảo toàn mã thoát của tiến trình, bao gồm cả mã khác không, cùng với stdout và
-stderr. Việc hủy có hiệu lực khi được yêu cầu. Một tiến trình đang chạy có
-khoảng thời gian ân hạn (grace period) đã chỉ định để kết thúc trước khi thời
-gian chạy cưỡng chế kết thúc và thu hồi nó.
+## Trạng thái {#status}
 
-`parallel(commands).await` trả về kết quả của từng lệnh theo thứ tự đầu vào.
-`parallel_bounded(commands, limit).await` giữ tối đa `limit` lệnh chạy đồng thời
-khi giới hạn dương. Cả hai đều bảo toàn trạng thái thoát của từng tiến trình đã
-hoàn tất.
+| Mô-đun con | Trạng thái | Bộ kiểm thử tuân thủ |
+| --- | --- | --- |
+| `core.shell.escape` | **partial** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape) (`ShellFlavour` & `default_flavour` đã được bao phủ; các phương thức duyệt ký tự của `Escaper` được kiểm thử riêng) |
+| `core.shell.result` | **regression-only** | [core-tests/shell/result](https://github.com/verum-lang/verum/tree/main/core-tests/shell/result) |
+| `core.shell.builtins` | **unverified** | [core-tests/shell/builtins](https://github.com/verum-lang/verum/tree/main/core-tests/shell/builtins) |
+| `core.shell.executor` | **unverified** | [core-tests/shell/executor](https://github.com/verum-lang/verum/tree/main/core-tests/shell/executor) |
+| `core.shell.jobs` | **unverified** | [core-tests/shell/jobs](https://github.com/verum-lang/verum/tree/main/core-tests/shell/jobs) |
+| `core.shell.stream` | **unverified** | [core-tests/shell/stream](https://github.com/verum-lang/verum/tree/main/core-tests/shell/stream) |
+| `core.shell.text_utils` | **unverified** | [core-tests/shell/text_utils](https://github.com/verum-lang/verum/tree/main/core-tests/shell/text_utils) |
+| `core.shell.dsl.git` | **unverified** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
+| `core.shell.dsl.docker` | **unverified** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
+| `core.shell.dsl.kubectl` | **unverified** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
+| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `pipeline`, `progress`, `resources`, `script`, `signal`, `transducer`, `verify`, `watch` | **unverified** | Chưa có thư mục bộ kiểm thử độc lập |
 
-`fail_fast(commands).await` trả về các kết quả thành công theo thứ tự đầu vào.
-Nếu một lệnh thất bại trong khi một lệnh trước đó vẫn đang chạy, nhóm sẽ hủy
-các lệnh ngang hàng và chờ dọn dẹp chúng trước khi trả về lỗi quan sát được đầu
-tiên. Một lần thoát khác không cho ra `ShellError.NonZeroExit` với trạng thái
-và stderr gốc.
+## Xem thêm {#see-also}
 
-`fanout(commands, NurseryErrorBehavior.WaitAll).await` chạy các lệnh trong một
-nursery và trả về một kết quả cho mỗi đầu vào. Một lệnh thoát không thành công
-đóng góp một `ShellError.NonZeroExit` tại vị trí của nó. Nursery tự báo cáo các
-lỗi tác vụ của riêng nó thông qua `Result` bên ngoài.
-
-## 10. Truyền luồng — bộ đọc dòng có giới hạn {#10-streaming-bounded-line-readers}
-
-Gọi `core.shell.stream.stream_lines_bounded(&command, config).await` từ một
-`AsyncRuntime` đang hoạt động. Nó khởi chạy lệnh shell và trả về
-`Result<LineStream, ShellError>`. Đầu nhận xuất ra các dòng stdout dạng UTF-8.
-Ký tự kết thúc dòng được loại bỏ, và dòng cuối cùng có thể kết thúc tại EOF.
-UTF-8 không hợp lệ tạo ra `ShellError.SpawnFailed` mang theo lệnh.
-
-`StreamConfig.default()` đệm tối đa 256 dòng, đọc tối đa 8192 byte mỗi lần và
-giới hạn tổng stdout ở mức 16 MiB bao gồm cả ký tự kết thúc dòng. Bộ đệm đầy
-khiến bên sản xuất phải chờ. `StreamConfig.lossy(capacity)` hủy bỏ dòng cũ nhất
-trong bộ đệm khi đầy. `StreamConfig.sampled(capacity, interval)` giữ dòng đầu
-tiên và sau đó một dòng sau mỗi `interval` vị trí. Dung lượng và khoảng cách
-phải dương.
-
-`stream.collect().await` rút cạn một `LineStream` thành
-`Result<List<Text>, ShellError>`. Await `stream.job.wait()` để lấy trạng thái
-thoát của lệnh. Bộ sinh bất đồng bộ `stream_lines(&command)` sử dụng nạp trước
-có giới hạn và không có giới hạn tổng số byte.
-
-### Theo dõi đường dẫn {#watching-paths}
-
-`core.shell.watch.watch(pattern)` thăm dò thư mục hiện tại mỗi 200 ms. Dùng
-`watch_with(pattern, interval, filter)` để đổi chu kỳ hoặc cấu hình một
-`WatchFilter`. Glob chính và mọi mẫu lọc đều khớp các đường dẫn tương đối với
-thư mục được theo dõi. Dùng `/` giữa các thành phần trong một glob.
-
-`WatchFilter.default()` bỏ qua các đường dẫn hiện có và dùng cửa sổ chống dội
-(debounce) 100 ms. `with_initial(true)` báo cáo các kết quả khớp hiện có dưới
-dạng `Created`. `with_pattern(pattern)` thu hẹp thêm các kết quả khớp.
-`with_debounce(window)` công bố các thay đổi ròng tại lần quét đầu tiên bằng
-hoặc sau khi cửa sổ hết hạn. Một thay đổi quay về trạng thái cũ trước lần quét
-đó sẽ không phát sinh sự kiện. Cửa sổ bằng không công bố thay đổi ngay tại lần
-quét quan sát thấy chúng. Việc thăm dò so sánh thời gian sửa đổi ở độ phân giải
-một giây.
-
-Khởi chạy trình theo dõi bên trong một `AsyncRuntime` đang hoạt động. Trên
-macOS, `watch_native(pattern)` dùng kqueue để đăng ký các đường dẫn khớp lúc
-khởi động. Một lần đổi tên gốc mang đường dẫn do hệ điều hành báo cáo. Các sửa
-đổi gốc mang `Maybe.None` cho cả hai dấu thời gian. Các sửa đổi do thăm dò mang
-`Maybe.Some` với dấu thời gian Unix trước đó và hiện tại.
-
-Đọc sự kiện bằng `handle.receiver.recv_fut().await`. Await `handle.job.kill()`
-yêu cầu hủy và trả về `ShellError.Cancelled` sau khi worker dừng. Đầu nhận sự
-kiện đóng lại khi worker thoát. Await `handle.job.wait()` để quan sát lỗi đăng
-ký hoặc lỗi hệ thống tệp.
-
-Backend gốc trên Linux chọn inotify và hiện biên dịch thất bại. Trên Windows,
-`watch_native` lùi về trình theo dõi thăm dò, sử dụng `core.io.fs.read_dir` và
-`core.io.fs.metadata` được hậu thuẫn bởi các handle tìm kiếm thư mục và truy vấn
-thông tin tệp gốc của Windows.
-
-## 11. Tham chiếu chéo {#11-cross-references}
-
-- [Sổ tay → Công cụ CLI](../cookbook/cli-tool.md) — xây dựng
-  một ứng dụng CLI hoàn chỉnh với `core.shell`.
-- [Sổ tay → Viết script shell](../cookbook/shell-scripting.md) —
-  các công thức với `core.shell`.
-- [Hướng dẫn thực hành → Công cụ CLI](../tutorials/cli-tool.md) — hướng dẫn
-  từng bước.
-- [Thư viện chuẩn → io](./io.md) — nền tảng tệp I/O.
-- [Thư viện chuẩn → context](./context.md) — cơ chế DI cho
-  `ShellContext`.
-- [Ngôn ngữ → hệ thống ngữ cảnh](../language/context-system.md) —
-  bề mặt ngôn ngữ nền tảng.
-- [Kiểu kiến trúc → Capability](../architecture-types/primitives/capability.md)
-  — thành phần kiến trúc tương ứng với `PermissionSet`.
+- [Sổ tay: viết script shell](../cookbook/shell-scripting.md) — các công thức thực tế với `core.shell`.
+- [Sổ tay: xây dựng công cụ CLI](../cookbook/cli-tool.md) — kết hợp `core.cli` và `core.shell`.
+- [Chế độ script](../getting-started/script-mode.md) — script độc lập, shebang và hộp cát `--allow` của CLI.
+- [`core.cli`](./cli.md) — phân tích cú pháp và xác minh tham số CLI khai báo.
+- [`core.script`](./script.md) — nhúng script Verum bên trong một chương trình chủ Verum.
+- [`core.io`](./io.md) — các nguyên thủy tệp và tiến trình nền tảng.
+- [`core.context`](./context.md) — lớp nền tiêm phụ thuộc cho `ShellContext`.

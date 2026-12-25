@@ -4,8 +4,10 @@ title: 레이아웃
 description: "Rect, LayoutConstraint, FlexLayout, GridLayout — 상호 보완적인 세 가지 레이아웃 엔진입니다."
 locale: "ko"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "fff7fd0aa48f1368"
+canonicalSha256: "d67c414fa57862cf"
 slug: "/ko/docs/stdlib/term/concepts/layout-system"
+status: unverified
+status_detail: "core.term.layout 개념 가이드이며, core-tests/term/layout/constraint는 부분 커버리지를 갖추고 있으나 rect, flex, grid 스위트는 미검증 상태입니다."
 ---
 
 # 레이아웃 {#layout}

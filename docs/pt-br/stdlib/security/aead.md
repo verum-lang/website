@@ -2,13 +2,17 @@
 sidebar_position: 6
 title: "aead — Cifras AEAD (AES-GCM, ChaCha20-Poly1305)"
 description: "Cifragem autenticada com dados associados. AES-128/256-GCM e ChaCha20-Poly1305. A camada AEAD usada por TLS 1.3 e QUIC."
+status: unverified
+status_detail: "Anel 1.5 (primitiva de bytes). Implementações em Verum puro de AES-GCM e ChaCha20-Poly1305. As suítes permanecem não verificadas no inventário de conformidade; testes de resposta conhecida passam no interpretador, enquanto AOT nativo compartilha limitações de lowering de campos de array de bytes compactados."
 locale: "pt-br"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "a7e691fb0adaba02"
+canonicalSha256: "6a430e4c833ec084"
 slug: "/pt-br/docs/stdlib/security/aead"
 ---
 
 # `core.security.aead` — cifragem autenticada {#core-security-aead-authenticated-encryption}
+
+**Anel 1.5 (`byte-primitive`) — Cifragem autenticada com dados associados em Verum puro**
 
 ## O que é AEAD e por que isso importa? {#what-is-aead-and-why-does-it-matter}
 
@@ -45,12 +49,14 @@ AEAD. Sempre.
 
 ## Dois AEADs, um único formato de API {#two-aeads-one-api-shape}
 
-```
+```text
 ┌──────────────────────────────────────────────────────────────────┐
 │                 API AEAD (mesmo formato para ambos)              │
 │                                                                  │
-│  seal(key, iv, aad, plaintext)  → (ciphertext, tag)             │
-│  open(key, iv, aad, ciphertext, tag) → Result<plaintext, Error> │
+│  encrypt(iv, aad, pt, &mut ct, &mut tag)                         │
+│  decrypt(iv, aad, ct, &tag, &mut pt) -> Result<(), Error>        │
+│  *_seal(key, iv, aad, pt, &mut sealed)  // ciphertext || tag     │
+│  *_open(key, iv, aad, sealed, &mut pt)                           │
 └──────────────────────────────────────────────────────────────────┘
             │                                    │
             ▼                                    ▼
@@ -58,8 +64,8 @@ AEAD. Sempre.
    │  AES-128/256-GCM   │              │  ChaCha20-Poly1305       │
    │                    │              │                          │
    │  NIST SP 800-38D   │              │  RFC 8439 §2.8           │
-   │  Acelerado por HW  │              │  Amigável a software puro│
-   │  Padrão TLS/QUIC   │              │  TLS/QUIC MTI móvel      │
+   │  Verum puro        │              │  Verum puro (ARX)        │
+   │  Padrão TLS/QUIC   │              │  Software em tempo const.│
    └────────────────────┘              └──────────────────────────┘
 ```
 
@@ -124,8 +130,11 @@ Padronizado no TLS a partir da versão 1.2 e obrigatório no TLS 1.3.
 mount core.security.aead.aes_gcm.{
     Aes128Gcm, Aes256Gcm,
     GcmError,
-    GCM_IV_LEN,        // 12
-    GCM_TAG_LEN,       // 16
+    GCM_IV_LEN,                 // 12
+    GCM_TAG_LEN,                // 16
+    GCM_MAX_PT_BYTES_PER_NONCE, // 68_719_476_704 (2^36 - 32)
+    aes128_gcm_seal, aes128_gcm_open,
+    aes256_gcm_seal, aes256_gcm_open,
 };
 
 public type GcmError is
@@ -199,7 +208,7 @@ fn round_trip(
     let mut recovered = List.with_capacity(ct.len());
     cipher.decrypt(iv, aad, ct.as_slice(), &tag, &mut recovered)?;
 
-    Ok(recovered)
+    Result.Ok(recovered)
 }
 ```
 
@@ -253,31 +262,23 @@ A comparação da tag usa
 evitar ataques de temporização que, de outra forma, permitiriam que um atacante forjasse
 tags byte a byte.
 
-### Aspectos internos do GHASH {#ghash-internals}
+### Aspectos internos e implementação do GHASH {#ghash-internals-and-implementation}
 
 GHASH é um hash universal de Wegman-Carter em GF(2^128). Para cada
 bloco de 16 bytes, aplica-se XOR dele no acumulador e, em seguida, multiplica-se o
 acumulador por `H` em GF(2^128). O polinômio de redução é
 representado com bits invertidos como `0xE1` no byte alto de um bloco de
-16 bytes — veja `core/security/aead/aes_gcm.vr:gf_mul` para a
-implementação de referência bit a bit.
+16 bytes — veja `core/security/aead/aes_gcm.vr` (`gf_mul`).
 
-O `gf_mul` de referência é ~5-10× mais lento do que um caminho acelerado
-por PCLMULQDQ. `@cfg(feature = "crypto-accel")` substitui-o por
-multiplicação baseada em hardware — vazão típica ponta a ponta de GCM de
-6-10 GiB/s contra ~100 MiB/s na referência em software puro.
+`core.security.aead.aes_gcm` é uma implementação em **Verum puro** sem
+shims em C FFI e sem flags separados de aceleração por hardware.
+Como a cifra de bloco AES subjacente em Verum puro usa tabelas de consulta
+S-box, prefira `ChaCha20Poly1305` quando for necessária execução em tempo
+constante puramente em software em hardware compartilhado.
 
-### Características de desempenho {#performance-characteristics}
-
-| Plataforma | Referência | AES-NI + PCLMULQDQ |
-|---|---|---|
-| x86_64 Zen 4 | ~80 MiB/s | ~8 GiB/s |
-| x86_64 Tiger Lake (VAES+VPCLMUL) | — | ~20 GiB/s |
-| ARMv8 Apple M2 | ~60 MiB/s | ~10 GiB/s |
-| ARMv8 Neoverse N1 | ~50 MiB/s | ~6 GiB/s |
-
-Sem aceleração é aceitável para volumes de handshake (poucos kbytes por
-conexão), mas não para volume em massa (data center cifrando GB/s).
+Para enquadramento na rede em chamada única (`ciphertext || tag`), o módulo
+também fornece `aes128_gcm_seal`, `aes128_gcm_open`, `aes256_gcm_seal` e
+`aes256_gcm_open`.
 
 ---
 
@@ -305,9 +306,12 @@ beleza desse projeto:
 mount core.security.aead.chacha20_poly1305.{
     ChaCha20Poly1305,
     AeadError,
-    KEY_SIZE,      // 32
-    NONCE_SIZE,    // 12
-    TAG_SIZE,      // 16
+    KEY_SIZE,                       // 32
+    NONCE_SIZE,                     // 12
+    TAG_SIZE,                       // 16
+    CHACHA_MAX_PT_BYTES_PER_NONCE,  // 274_877_906_880
+    chacha20_poly1305_seal,
+    chacha20_poly1305_open,
 };
 
 public type AeadError is
@@ -362,7 +366,7 @@ fn round_trip(
     let mut recovered = List.with_capacity(ct.len());
     aead.decrypt(nonce, aad, ct.as_slice(), &tag, &mut recovered)?;
 
-    Ok(recovered)
+    Result.Ok(recovered)
 }
 ```
 
@@ -389,22 +393,17 @@ Verificação: recalcule `tag` a partir do texto cifrado+AAD recebido,
 compare com a tag da rede usando `constant_time_eq` e só então
 decifre com `ChaCha20_XOR`.
 
-### Características de desempenho {#performance-characteristics-1}
+### Notas de implementação {#implementation-notes}
 
-| Plataforma | Referência | Acelerado por AVX2 / NEON |
-|---|---|---|
-| x86_64 Zen 4 | ~250 MiB/s | ~3 GiB/s |
-| x86_64 Tiger Lake + AVX-512 | ~250 MiB/s | ~6 GiB/s |
-| ARMv8 Apple M2 | ~300 MiB/s | ~4 GiB/s |
-| ARMv8 Cortex-A53 (móvel de entrada) | ~80 MiB/s | ~200 MiB/s |
-
-A referência em software puro supera AES-GCM de referência em todas as
-plataformas. Com aceleração vetorial ambos os esquemas são competitivos; AES-GCM
-vence em máquinas com VPCLMUL + VAES-512.
+`core.security.aead.chacha20_poly1305` executa inteiramente em Verum puro
+sobre `core.security.cipher.chacha20` e `core.mac.poly1305`, sem consultas
+a tabelas e sem flags separados de aceleração por hardware.
+Para enquadramento `ciphertext || tag` em chamada única, use
+`chacha20_poly1305_seal` e `chacha20_poly1305_open`.
 
 ### Vetores de teste — RFC 8439 §2.8.2 {#test-vectors-rfc-8439-2-8-2}
 
-```
+```text
 key       = 80 81 82 83 84 85 86 87 88 89 8a 8b 8c 8d 8e 8f
             90 91 92 93 94 95 96 97 98 99 9a 9b 9c 9d 9e 9f
 nonce     = 07 00 00 00 40 41 42 43 44 45 46 47
@@ -421,8 +420,6 @@ ciphertext= d3 1a 8d 34 64 8e 60 db 7b 86 af bc 53 ef 7e c2
             61 16
 tag       = 1a e1 0b 59 4f 09 e2 6a 7e 90 2e cb d0 60 06 91
 ```
-
-VCS: `vcs/specs/L1-core/security/chacha20_poly1305.vr` (formato).
 
 ---
 

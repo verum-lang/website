@@ -1,64 +1,104 @@
 ---
-title: "QUIC dan HTTP/3 — pengalihan"
-description: "Penunjuk ke bagian dokumentasi khusus untuk QUIC v1 Verum murni (RFC 9000/9001/9002), TLS 1.3, serta HTTP/3 (RFC 9114) + QPACK (RFC 9204)."
+title: "Tumpukan QUIC, HTTP/3 & TLS 1.3"
+description: "Ringkasan tumpukan transpor Verum murni untuk QUIC v1 (RFC 9000/9001/9002), TLS 1.3 (RFC 8446), serta HTTP/3 (RFC 9114) + QPACK (RFC 9204)."
 status: partial
+status_detail: "Kodek wire dan mesin status Verum murni untuk TLS 1.3, QUIC v1, dan HTTP/3/QPACK diimplementasikan di seluruh core.net.{tls13, quic, h3, http3}; kesesuaiannya membentang dari submodul konstanta/kodek wire berstatus stable hingga cakupan runtime regression-only dan partial."
 locale: "id"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "5d6701f2c1c46126"
+canonicalSha256: "49d12acadbae69d6"
 slug: "/id/docs/stdlib/quic-http3"
 ---
 
-# QUIC dan HTTP/3 {#quic-and-http-3}
+# Tumpukan QUIC, HTTP/3 & TLS 1.3 {#quic-http-3-tls-1-3-stack}
 
-Dokumentasi untuk tumpukan QUIC v1 (RFC 9000, RFC 9001, RFC 9002),
-TLS 1.3, dan HTTP/3 (RFC 9114) + QPACK (RFC 9204) Verum murni berada di
-bagian referensi khusus yang mencerminkan tata letak modul `core.net.*`:
+Verum menyertakan tumpukan transpor modern Verum murni yang lengkap pada **Ring 5 — domain** (`core/rings.toml`), dibangun di atas primitif kriptografi Ring 1.5 (`core.security.{aead, cipher, ecc, kdf}`, `core.hash`, `core.mac`) dan soket UDP/TCP V-LLSI tanpa pustaka TLS atau QUIC C eksternal.
 
-- **[`core.net.quic`](/id/docs/stdlib/net/quic)** — transport QUIC v1 (RFC
-  9000 / 9001 / 9002), dengan halaman khusus untuk
-  [bingkai (frames)](/id/docs/stdlib/net/quic/frames),
-  [paket](/id/docs/stdlib/net/quic/packets),
-  [kriptografi](/id/docs/stdlib/net/quic/crypto),
-  [parameter transport](/id/docs/stdlib/net/quic/transport-params), dan
-  [pemulihan](/id/docs/stdlib/net/quic/recovery).
-- **[`core.net.h3`](/id/docs/stdlib/net/http3)** — HTTP/3 (RFC 9114) dan
-  QPACK (RFC 9204) yang dilapiskan di atas QUIC, dengan halaman khusus untuk
-  [bingkai (frames)](/id/docs/stdlib/net/http3/frames),
-  [QPACK](/id/docs/stdlib/net/http3/qpack),
-  [prioritas](/id/docs/stdlib/net/http3/priority), dan
-  [server push](/id/docs/stdlib/net/http3/server-push).
-- **[`core.net.tls13`](/id/docs/stdlib/net/tls)** — jabat tangan TLS 1.3 yang
-  dibawa di dalam bingkai `CRYPTO` QUIC, dengan halaman khusus untuk
-  [mesin keadaan jabat tangan](/id/docs/stdlib/net/tls/handshake),
-  [katalog ekstensi](/id/docs/stdlib/net/tls/extensions),
-  [jadwal kunci](/id/docs/stdlib/net/tls/keyschedule), dan
-  [lapisan rekaman](/id/docs/stdlib/net/tls/record-layer).
+## Pelapisan protokol {#protocol-layering}
 
-## Ikhtisar arsitektur {#architecture-overview}
+```mermaid
+flowchart TB
+    APP["Aplikasi / Server Weft (core.net.weft.{http3, h3})"]
+    H3["HTTP/3 + QPACK (runtime core.net.http3 & mesin wire core.net.h3)"]
+    QUIC["Transpor QUIC v1 (core.net.quic: aliran, paket, pemulihan, CC)"]
+    TLS["Jabat Tangan & Jadwal Kunci TLS 1.3 (core.net.tls13)"]
+    UDP["Transpor UDP (core.net.udp / core.net.quic.transport)"]
+    SYS["Syscall Platform V-LLSI (core.sys)"]
 
-Transport, perlindungan paket, deteksi kehilangan dan pengendalian kemacetan
-(NewReno, CUBIC, BBR), jabat tangan TLS 1.3, serta kodek HTTP/3 + QPACK
-diimplementasikan dalam Verum murni tanpa shim pustaka QUIC C eksternal.
-Titik masuk runtime Verum murni aktif diekspor dari `core.net.quic`
-(`QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`) dan
-`core.net.http3` (`Http3Client`, `Http3Server`, `Http3Request`,
-`Http3Response`, `QpackEncoder`, `QpackDecoder`), bersama dengan fasad
-protokol bertipe di `core.net.quic.api` (`QuicClient`, `QuicServer`) dan
-`core.net.h3.{client, server}` (`H3Client`, `H3Server`).
+    APP --> H3
+    H3 --> QUIC
+    QUIC <--> TLS
+    QUIC --> UDP
+    UDP --> SYS
+```
 
-## Contoh buku resep {#cookbook-examples}
+Berbeda dengan TCP+TLS di mana TLS membingkai rekaman langsung di atas aliran bita, QUIC membawa pesan jabat tangan TLS 1.3 di dalam bingkai `CRYPTO` dan menggunakan jadwal kunci TLS 1.3 (`core.net.tls13.keyschedule`) untuk menurunkan kunci perlindungan-paket dan perlindungan-header QUIC (`core.net.quic.crypto`).
 
-Untuk contoh klien dan server yang dapat dijalankan, lihat:
+## Mulai cepat: permintaan klien HTTP/3 {#quick-start-http-3-client-request}
 
-- [`quic-client`](/id/docs/cookbook/quic-client)
-- [`quic-server`](/id/docs/cookbook/quic-server)
-- [`h3-client`](/id/docs/cookbook/h3-client)
-- [`h3-server`](/id/docs/cookbook/h3-server)
+`core.net.http3.Http3Client` membuka koneksi QUIC v1 (menegosiasikan ALPN `"h3"`), menjalin aliran kendali HTTP/3 dan aliran searah QPACK, lalu mengirimkan permintaan melalui aliran QUIC dua arah:
 
-## Status kesesuaian {#conformance-status}
+```verum
+mount core.net.addr.{SocketAddr};
+mount core.net.http.{Method};
+mount core.net.http2.hpack.{HeaderField};
+mount core.net.quic.{QuicConfig};
+mount core.net.http3.{Http3Client, Http3Error};
 
-Status kesesuaian per modul dan keterbatasan yang diketahui dilacak pada
-masing-masing halaman [`core.net.quic`](/id/docs/stdlib/net/quic),
-[`core.net.h3`](/id/docs/stdlib/net/http3), dan
-[`core.net.tls13`](/id/docs/stdlib/net/tls) serta di
-`core-tests/INVENTORY.md`.
+async fn fetch_h3(peer: &SocketAddr) -> Result<Text, Http3Error> {
+    let config = QuicConfig.client(&"example.com")
+        .with_alpn(&["h3"]);
+
+    let client = Http3Client.connect(peer, config).await?;
+    let headers: List<HeaderField> = List.new();
+    let resp = client.request(Method.Get, &"/health", &headers, b"").await?;
+    let body = Text.from_utf8_lossy(resp.body.as_slice());
+    client.close().await?;
+    Result.Ok(body)
+}
+```
+
+Untuk aliran QUIC termultipleks mentah tanpa pembingkaian HTTP/3, hubungkan dengan `core.net.quic.QuicConnection.connect(&peer, config)` dan buka aliran dengan `conn.open_bidi_stream().await` atau `conn.open_uni_stream().await`.
+
+## Bagian referensi {#reference-sections}
+
+Setiap lapisan protokol memiliki referensi multi-halaman khusus yang mencerminkan pohon modul `core.net.*`:
+
+| Lapisan | Modul | Bagian referensi | Subhalaman |
+| --- | --- | --- | --- |
+| **TLS 1.3** | `core.net.tls13` (dan pembungkus aliran `core.net.tls`) | [`core.net.tls13`](/id/docs/stdlib/net/tls/) | [Jabat tangan](/id/docs/stdlib/net/tls/handshake), [Ekstensi](/id/docs/stdlib/net/tls/extensions), [Jadwal kunci](/id/docs/stdlib/net/tls/keyschedule), [Lapisan rekaman](/id/docs/stdlib/net/tls/record-layer) |
+| **QUIC v1** | `core.net.quic` | [`core.net.quic`](/id/docs/stdlib/net/quic/) | [Bingkai](/id/docs/stdlib/net/quic/frames), [Paket](/id/docs/stdlib/net/quic/packets), [Kriptografi](/id/docs/stdlib/net/quic/crypto), [Parameter transpor](/id/docs/stdlib/net/quic/transport-params), [Pemulihan](/id/docs/stdlib/net/quic/recovery) |
+| **HTTP/3 & QPACK** | `core.net.h3` & `core.net.http3` | [`core.net.h3` / `core.net.http3`](/id/docs/stdlib/net/http3/) | [Bingkai](/id/docs/stdlib/net/http3/frames), [QPACK](/id/docs/stdlib/net/http3/qpack), [Prioritas](/id/docs/stdlib/net/http3/priority), [Server push](/id/docs/stdlib/net/http3/server-push) |
+
+## Runtime tingkat tinggi vs mesin protokol sans-I/O {#high-level-runtime-vs-sans-i-o-protocol-engines}
+
+| Lapisan | API runtime asinkron tingkat tinggi | Mesin wire & mesin status sans-I/O |
+| --- | --- | --- |
+| **TLS 1.3** | `core.net.tls.{TlsStream, TlsConnector, TlsAcceptor, TlsConfig}` | `core.net.tls13.{record, keyschedule, handshake, session}` |
+| **QUIC v1** | `core.net.quic.{QuicConnection, QuicListener, QuicStream, QuicConfig}` | `core.net.quic.{packet, frame, crypto, recovery, stream_sm, connection_sm, api, transport}` |
+| **HTTP/3** | `core.net.http3.{Http3Client, Http3Server}` | `core.net.h3.{connection, frame, settings, priority, push, streaming, webtransport, qpack, client, server}` |
+
+Pilih API runtime tingkat tinggi saat menulis aplikasi jaringan. Gunakan mesin protokol sans-I/O secara langsung saat menyematkan ke loop kejadian kustom, menulis pengujian simulasi deterministik, atau membangun proxy dan penganalisis protokol.
+
+## Contoh cookbook {#cookbook-examples}
+
+- [`quic-client`](/id/docs/cookbook/quic-client) — membuka koneksi QUIC v1 dan bertukar data aliran dua arah.
+- [`quic-server`](/id/docs/cookbook/quic-server) — mengikat `QuicListener` dan menerima aliran termultipleks.
+- [`h3-client`](/id/docs/cookbook/h3-client) — menerbitkan permintaan HTTP/3 di atas QUIC.
+- [`h3-server`](/id/docs/cookbook/h3-server) — melayani respons HTTP/3 dengan `Http3Server`.
+
+## Status {#status}
+
+| Lapisan / modul | Status | Rangkaian kesesuaian |
+| --- | --- | --- |
+| `core.net.tls` | **partial** | [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
+| `core.net.tls13` | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| `core.net.quic` | **regression-only** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.h3` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.http3` | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
+| `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |
+
+## Lihat juga {#see-also}
+
+- [`core.net`](/id/docs/stdlib/net) — ringkasan jaringan, TCP, UDP, DNS, HTTP/1.1, dan pembungkus aliran TLS.
+- [`core.net.http2`](/id/docs/stdlib/http2) — pembingkaian HTTP/2 dan HPACK di atas TCP+TLS.
+- [`core.net.weft`](/id/docs/stdlib/net/weft/overview) — kerangka kerja server HTTP dengan integrasi HTTP/1.1, HTTP/2, dan HTTP/3.

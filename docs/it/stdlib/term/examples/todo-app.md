@@ -4,8 +4,10 @@ title: App TODO
 description: Input, elenco, navigazione da tastiera, persistenza asincrona — un'app TODO completa.
 locale: "it"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "673c3ba8758945ba"
+canonicalSha256: "5dc68c48530e1f25"
 slug: "/it/docs/stdlib/term/examples/todo-app"
+status: unverified
+status_detail: "Esempio guidato che combina widget di core.term e comandi asincroni; le suite di conformità Layer 5 e Layer 6 rimangono non verificate in INVENTORY.md."
 ---
 
 # App TODO {#todo-app}

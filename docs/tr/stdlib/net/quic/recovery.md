@@ -1,39 +1,34 @@
 ---
 sidebar_position: 6
 title: "QUIC kurtarma (RFC 9002)"
-description: "Kayıp algılama, RTT kestirimi, PTO geri çekilmesi ve NewReno / CUBIC / BBR tıkanıklık denetleyicileri."
+description: "Kayıp algılama, RTT kestirimi, PTO geri çekilmesi, NewReno, CUBIC ve BBR tıkanıklık denetleyicileri, belirteç kovası hız düzenleme (pacing), ACK aralıkları ve DPLPMTUD."
+status: unverified
+status_detail: "Kayıp algılama, RTT kestirimi, tıkanıklık denetleyicileri (NewReno, CUBIC, BBR), hız düzenleyici (pacer) ve PmtuTracker core.net.quic.{recovery, pacer, path_mtu, ack_ranges} içinde uygulanmıştır; bu paketler INVENTORY.md içinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "562b54aa64236d7d"
+canonicalSha256: "05dffb52a96f7e37"
 slug: "/tr/docs/stdlib/net/quic/recovery"
 ---
 
 # QUIC kurtarma — RFC 9002 {#quic-recovery-rfc-9002}
 
-`core.net.quic.recovery`, QUIC’in kayıp algılama ve tıkanıklık kontrolü
-disiplinini uygular. Üç sorumluluk alanına ayrılır:
+`core.net.quic.recovery`; `core.net.quic.pacer` (RFC 9002 §7.7), `core.net.quic.ack_ranges` ve `core.net.quic.path_mtu` (RFC 8899 DPLPMTUD) ile tamamlanan QUIC kayıp algılama, RTT kestirimi, PTO zamanlama ve takılabilir tıkanıklık kontrolünü uygular.
 
-- **Kayıp algılama** — gönderilen hangi paketlerin kaybolduğuna karar verme.
-- **RTT kestirimi** — düzeltilmiş RTT + varyans + minimum RTT.
-- **Tıkanıklık kontrolü** — kullanılabilir bayt bütçesi ve hız düzenleme (pacing).
+| Alt modül | Belirtim | Rol |
+| --- | --- | --- |
+| `core.net.quic.recovery.pn_space` | RFC 9002 §2–§3 | Uzay başına `PnSpace` gönderilen/ACK takibi ve monotonik PN ayırma |
+| `core.net.quic.recovery.rtt` | RFC 9002 §5.3 | Üstel ağırlıklı `RttEstimator` |
+| `core.net.quic.recovery.loss_detection` | RFC 9002 §6 | `LossDetection` eşikleri ve PTO zamanlayıcısı |
+| `core.net.quic.recovery.cc` | RFC 9002 §7 | `CongestionCtrl` protokolü ve pencere sabitleri |
+| `core.net.quic.recovery.cc.new_reno` | RFC 9002 §7 | `NewReno` referans denetleyicisi |
+| `core.net.quic.recovery.cc.cubic` | RFC 9438 | `Cubic` tıkanıklık denetleyicisi |
+| `core.net.quic.recovery.cc.bbr` | draft-ietf-ccwg-bbr | `Bbr` tıkanıklık denetleyicisi |
+| `core.net.quic.pacer` | RFC 9002 §7.7 | Belirteç kovası `Pacer` |
+| `core.net.quic.path_mtu` | RFC 8899 | Bağımsız `PmtuTracker` DPLPMTUD durum makinesi |
 
-Modül yapısı belirtimi yansıtır:
+## Paket numarası uzayları (`pn_space`) {#packet-number-spaces-pnspace}
 
-| Dosya | Belirtim | Rol |
-|-------|----------|-----|
-| `recovery/pn_space.vr` | §2-§3 | Uzay başına `PnSpace` durumu, gönderilen/ACK takibi |
-| `recovery/rtt.vr` | §5.3 | Üstel ağırlıklı RTT kestiricisi |
-| `recovery/loss_detection.vr` | §6 | PTO zamanlayıcısı + kayıp paket algılama |
-| `recovery/cc/mod.vr` | §7 | `CongestionCtrl` protokolü + pencere sabitleri |
-| `recovery/cc/new_reno.vr` | §7 | RFC 9002 zorunlu algoritması |
-| `recovery/cc/cubic.vr` | RFC 9438 | İsteğe bağlı denetleyici |
-| `recovery/cc/bbr.vr` | draft-ietf-ccwg-bbr | İsteğe bağlı denetleyici |
-
-## Paket numarası uzayı {#packet-number-space}
-
-Her PN uzayı (`PnSpaceKind.Initial`, `PnSpaceKind.Handshake`,
-`PnSpaceKind.Application`), `PnSpace` (`core.net.quic.recovery.pn_space`)
-içinde bağımsız paket numarası ve ACK takibi yürütür:
+Her şifreleme uzayı (`PnSpaceKind.Initial`, `PnSpaceKind.Handshake`, `PnSpaceKind.Application`) gönderilen paketleri, alınan ACK aralıklarını, ECN sayaçlarını ve monotonik paket numaralarını bağımsız olarak izler:
 
 ```verum
 public type PnSpaceKind is Initial | Handshake | Application;
@@ -52,80 +47,35 @@ public type PnSpace is {
 };
 ```
 
-`PnSpace.next_packet_number()`, kesin artan paket numaraları ayırır ve
-`pn_monotonic_ok()` (`next_pn > largest_acked_sent`) koşulunu denetler. V4
-teoremi ([`v4_pn_monotonic_theorem`](#references)), `next_pn` değerini
-artırmanın her uzay için kesin monotonluğu koruduğunu doğrular.
-
-Bir el sıkışma aşaması tamamlandığında (Initial → Handshake, Handshake →
-Application), bağlantı durum makinesi ilgili paket koruma anahtarlarını
-düşürürken `LossDetection.on_keys_discarded(kind)` işlevi `PnSpace.discard()`
-çağrısını yapar; bu da `discarded = true` ayarlar, `sent_packets` listesini
-temizler, `ack_ranges` değerini `AckRanges.empty()` olarak sıfırlar ve uzayın
-zamanlayıcı durumunu temizler.
+`PnSpace.next_packet_number()` kesinlikle artan paket numaraları ayırır (`pn_monotonic_ok()`, `next_pn > largest_acked_sent` koşulunu doğrular). Initial veya Handshake anahtarları emekliye ayrıldığında `LossDetection.on_keys_discarded(kind)` işlevi `PnSpace.discard()` çağırarak `sent_packets` listesini temizler, `ack_ranges` aralıklarını sıfırlar ve o uzayın kurtarma zamanlayıcılarını bırakır.
 
 ## RTT kestiricisi (§5.3) {#rtt-estimator-5-3}
 
-```verum
-public type RttEstimator is {
-    latest_us:   UInt64,
-    smoothed_us: UInt64,
-    rttvar_us:   UInt64,
-    min_rtt_us:  UInt64,
-    has_sample:  Bool,
-};
+`RttEstimator.new()`, `smoothed_us = 333_000` (333 ms) ve `rttvar_us = 166_500` (166.5 ms) ile ilklendirir. İlk `on_rtt_sample(latest_us, ack_delay_us)` çağrısı `smoothed_us = latest_us`, `rttvar_us = latest_us >> 1` ve `min_rtt_us = latest_us` ayarlar. Sonraki örnekler `min_rtt_us` değerini günceller ve RFC 9002 §5.3 EWMA uygular:
+
+```text
+adjusted = if latest >= min_rtt + ack_delay { latest - ack_delay } else { latest }
+rttvar   = (3 * rttvar + |smoothed - adjusted|) / 4
+smoothed = (7 * smoothed + adjusted) / 8
 ```
 
-Başlangıç durumu (`RttEstimator.new()`): `smoothed_us = 333_000` (333 ms) ve
-`rttvar_us = 166_500` (166,5 ms). İlk `on_rtt_sample(latest_us, ack_delay_us)`
-çağrısı `smoothed_us = latest_us`, `rttvar_us = latest_us >> 1` ve
-`min_rtt_us = latest_us` atamasını yapar. Sonraki örnekler `min_rtt_us` değerini
-günceller ve standart EWMA’yı uygular:
+`smoothed()`, `rttvar()`, `min_rtt()` ve `latest()` erişicileri `Duration` döndürür; `has_first_sample()` herhangi bir örneğin kaydedilip kaydedilmediğini bildirir.
 
-```
-adjusted = if latest >= min_rtt + ack_delay then latest - ack_delay else latest
-rttvar   = 3/4 * rttvar   + 1/4 * |smoothed - adjusted|
-smoothed = 7/8 * smoothed + 1/8 * adjusted
-```
+## Kayıp algılama ve PTO (§6) {#loss-detection-and-pto-6}
 
-`smoothed()`, `rttvar()`, `min_rtt()` ve `latest()` alıcı yöntemleri
-mikrosaniye alanlarını `Duration` türüne dönüştürür; `has_first_sample()` ise
-bir örneğin kaydedilip kaydedilmediğini bildirir. Bkz.
-[`rtt_ewma_progression`](#references).
+`packet_number <= largest_acked` olan onaylanmamış bir paket, iki eşikten biri sağlandığında kayıp ilan edilir:
 
-## Kayıp algılama (§6) {#loss-detection-6}
+1. **Paket eşiği:** `largest_acked - packet.packet_number >= K_PACKET_THRESHOLD` (`3`).
+2. **Zaman eşiği:** `time_sent` anından beri geçen süre en az `max((max(smoothed_rtt, latest_rtt) * 9) / 8, K_GRANULARITY_US)` kadardır (`K_GRANULARITY_US = 1_000` µs).
 
-`packet_number <= largest_acked` koşulunu sağlayan ve henüz onaylanmamış bir
-paketi kayıp olarak işaretleyen iki sinyal vardır:
+Yoklama Zaman Aşımı (PTO):
 
-1. **Paket eşiği:** `largest_acked - packet.packet_number >=
-   K_PACKET_THRESHOLD` (`K_PACKET_THRESHOLD = 3`).
-2. **Zaman eşiği:** `packet.time_sent` anından itibaren geçen süre en az
-   `max((max(smoothed_rtt, latest_rtt) * K_TIME_THRESHOLD_NUM) /
-   K_TIME_THRESHOLD_DEN, K_GRANULARITY_US)` değerindedir; burada
-   `K_TIME_THRESHOLD_NUM = 9`, `K_TIME_THRESHOLD_DEN = 8` ve
-   `K_GRANULARITY_US = 1_000` (1 ms) şeklindedir.
-
-PTO (Probe Timeout — Yoklama Zaman Aşımı), beklenen RTT penceresi içinde hiçbir
-ACK ulaşmadığında tetiklenir:
-
-```
+```text
 pto_timeout  = smoothed_rtt + max(4 * rttvar, K_GRANULARITY_US) + max_ack_delay
 pto_deadline = time_of_last_ack_eliciting + pto_timeout * 2^pto_count
 ```
 
-Zamanlayıcı süresi dolduğunda `on_timer`, `pto_count` değerini artırır
-(`MAX_PTO_BACKOFF = 8` ile sınırlıdır), `cc.on_pto(now)` aracılığıyla
-tıkanıklık denetleyicisini bilgilendirir, zamanlayıcıyı yeniden kurar ve yoklama
-paketleri (örneğin bir `PING` çerçevesi) göndermesi gereken uzay için
-`Maybe.Some(kind)` döndürür. ACK tetikleyici bir paketi yeni onaylayan herhangi
-bir ACK, `pto_count = 0` sıfırlamasını yapar.
-
-API (dış çağırıcılar `AckRanges.empty().insert_pn(...)` aracılığıyla ACK aralık
-listeleri oluşturur ve `ranges.as_list()` değerini `on_ack_received` işlevine
-iletir; `SentPacketInfo` alanları `core.net.quic.recovery.pn_space` modülüne
-özeldir ve `on_packet_sent`, `core.net.quic` tarafından
-`SentPacketInfo.from_sent_frames` aracılığıyla sürülür):
+Zamanlayıcı dolduğunda `on_timer`, `pto_count` sayacını (`MAX_PTO_BACKOFF = 8` ile sınırlı) artırır, `cc.on_pto(now)` çağırır, zamanlayıcıyı yeniden kurar ve yoklama paketleri yaymak için `Maybe.Some(space)` döndürür. ACK tetikleyen bir paketin yeni onaylanması `pto_count` değerini `0`'a sıfırlar.
 
 ```verum
 mount core.time.instant.{Instant};
@@ -134,185 +84,76 @@ mount core.net.quic.recovery.loss_detection.{LossDetection};
 mount core.net.quic.recovery.pn_space.{PnSpaceKind};
 mount core.net.quic.recovery.cc.new_reno.{NewReno};
 
-let mut ld = LossDetection.new();
-let mut cc = NewReno.new();
-let now = Instant.now();
+fn step_recovery() {
+    let mut ld = LossDetection.new();
+    let mut cc = NewReno.new();
+    let now = Instant.now();
 
-let ranges = AckRanges.empty().insert_pn(1_u64);
-let retransmit = ld.on_ack_received(
-    PnSpaceKind.Application,
-    1_u64,
-    ranges.as_list(),
-    0_u64,
-    now.clone(),
-    &mut cc,
-);
-if let Maybe.Some(space) = ld.on_timer(now, &mut cc) {
-    // `space` uzayında yoklama paket(ler)i gönder
+    let ranges = AckRanges.empty().insert_pn(1_u64);
+    let _retransmit = ld.on_ack_received(
+        PnSpaceKind.Application,
+        1_u64,
+        ranges.as_list(),
+        0_u64,
+        now.clone(),
+        &mut cc,
+    );
+    if let Maybe.Some(_space) = ld.on_timer(now, &mut cc) {
+        // Belirtilen paket numarası uzayında yoklama paketleri yayınlayın.
+    }
 }
 ```
 
-Bkz. [`loss_detection_surface`](#references) ve
-[`loss_detection_pto`](#references).
-
-## Tıkanıklık kontrolü protokolü {#congestion-control-protocol}
-
-Üç uygulamanın tümü `core.net.quic.recovery.cc` içindeki `CongestionCtrl`
-protokolünü karşılar:
+## Tıkanıklık kontrolü (`CongestionCtrl`) {#congestion-control-congestionctrl}
 
 ```verum
 public type CongestionCtrl is protocol {
     fn on_packet_sent(&mut self, bytes: UInt32);
-    fn on_ack_received(&mut self, acked_bytes: UInt32,
-                       rtt: Duration, now: Instant);
+    fn on_ack_received(&mut self, acked_bytes: UInt32, rtt: Duration, now: Instant);
     fn on_packets_lost(&mut self, lost_bytes: UInt32, now: Instant);
     fn on_pto(&mut self, now: Instant);
-    fn window(&self) -> UInt32;          // kullanılabilir bayt bütçesi
+    fn window(&self) -> UInt32;
     fn bytes_in_flight(&self) -> UInt32;
     fn should_pace(&self) -> Bool;
-    fn pacing_rate(&self) -> UInt64;     // bayt/sn; 0 = sınırsız
+    fn pacing_rate(&self) -> UInt64;
 };
 ```
 
-`core.net.quic.connection_sm` varsayılan olarak `NewReno` örneği oluşturur.
-`NewReno.new()`, `Cubic.new()` ve `Bbr.new()` işlevlerinin tümü
-`CongestionCtrl` protokolünü uygular ve doğrudan `&mut dyn CongestionCtrl`
-olarak `LossDetection` ile `AssemblyBudget.from_caps` yapılarına sağlanabilir.
+`NewReno.new()`, `Cubic.new()` ve `Bbr.new()` türlerinin tümü `CongestionCtrl` uygular ve `LossDetection` ile `AssemblyBudget.from_caps` içine `&mut dyn CongestionCtrl` olarak geçirilebilir.
 
-### NewReno (§7) {#newreno-7}
+### `NewReno` (§7) {#newreno-7}
 
-`core.net.quic.recovery.cc` içindeki sabitler:
+`core.net.quic.recovery.cc` içindeki sabitler: `MAX_DATAGRAM_SIZE = 1200`, `INITIAL_WINDOW_BYTES = 12000` (`10 * MAX_DATAGRAM_SIZE`), `MIN_WINDOW_BYTES = 2400` (`2 * MAX_DATAGRAM_SIZE`) ve kayıp yarılanma faktörü `1/2`. Yavaş başlangıç `cwnd < ssthresh` iken `acked_bytes` ekler; kayıp `cwnd` değerini `MIN_WINDOW_BYTES` tabanına kadar yarıya indirir, `ssthresh = cwnd` ayarlar ve `exit_recovery_if_appropriate(acked_time_sent)` çıkana kadar kurtarmaya girer; tıkanıklık kaçınma `cwnd` değerini `max(1, MAX_DATAGRAM_SIZE * acked_bytes / cwnd)` kadar büyütür. `NewReno.window_min_ok()` RFC 9002 §7.2 taban değişmezini denetler.
 
-```
-MAX_DATAGRAM_SIZE         = 1200
-INITIAL_WINDOW_BYTES      = 10 * MAX_DATAGRAM_SIZE = 12000
-MIN_WINDOW_BYTES          = 2 * MAX_DATAGRAM_SIZE  = 2400
-LOSS_REDUCTION_FACTOR_NUM = 1
-LOSS_REDUCTION_FACTOR_DEN = 2
-```
+### `Cubic` (RFC 9438) ve `Bbr` {#cubic-rfc-9438-and-bbr}
 
-Durumlar: **yavaş başlangıç** (`slow start`), `cwnd < ssthresh` iken her ACK
-başına `cwnd += acked_bytes` şeklinde büyür. Paket kaybı, tabanı
-`MIN_WINDOW_BYTES` olmak üzere `cwnd` değerini yarıya indirir, `ssthresh = cwnd`
-olarak ayarlar ve **kurtarma** (`recovery`) durumuna girer (dış kurtarma
-döngüsü `exit_recovery_if_appropriate(acked_time_sent)` çağrısı yapana kadar
-yinelenen kayıp kesintilerini yoksayar). Kurtarmadan çıkıldığında **tıkanıklıktan
-kaçınma** (`congestion avoidance`), her ACK başına `cwnd` değerini
-`max(1, MAX_DATAGRAM_SIZE * acked_bytes / cwnd)` kadar artırır. `on_pto`, `cwnd`
-değerini değiştirmez; kalıcı tıkanıklık `on_packets_lost` üzerinden işlenir.
+- **`Cubic`**, `CUBIC_C = 0.4`, `CUBIC_BETA = 0.7` ve `CUBIC_FAST_CONV_FACTOR = 0.85` ile RFC 9438 kübik büyümeyi uygular.
+- **`Bbr`**, pencereli `BandwidthFilter`, `RttFilter` ve %2 RTT-dönemi kayıp muhasebesi kullanarak `Startup`, `Drain`, `ProbeBw(ProbeBwPhase)` (8 adımlı döngü: altı `Cruise(0..=5)`, bir `Up`, bir `Down`) ve `ProbeRtt` (en az `PROBE_RTT_DURATION = 200` ms tutulur) aşamalarını uygular. Durumu `phase()`, `estimated_bandwidth()` ve `estimated_min_rtt()` üzerinden sorgulayın.
 
-`NewReno.window_min_ok()`, `cwnd >= MIN_WINDOW_BYTES` koşulunu denetler. V5
-teoremi ([`v5_newreno_window_theorem`](#references)), oluşturma ve yarıya
-indirme boyunca `cwnd >= MIN_WINDOW_BYTES` koşulunun korunduğunu doğrular. İz
-KAT’ları ([`new_reno_state_machine`](#references),
-[`rfc9002_newreno_traces`](#references)) RFC 9002 Ek A senaryolarını sınar.
+## Hız düzenleme (`core.net.quic.pacer`) ve DPLPMTUD (`core.net.quic.path_mtu`) {#pacing-core-net-quic-pacer-and-dplpmtud-core-net-quic-pathmtu}
 
-### CUBIC (RFC 9438) {#cubic-rfc-9438}
-
-`Cubic` (`core.net.quic.recovery.cc.cubic`), `CUBIC_C = 0.4`, `CUBIC_BETA = 0.7`
-ve hızlı yakınsama çarpanı `CUBIC_FAST_CONV_FACTOR = 0.85` ile kübik büyüme
-işlevini uygular: `K = cbrt(W_max * (1 - β) / C)` olmak üzere
-`W_cubic(t) = C*(t-K)^3 + W_max`. Bkz. [`cubic_surface`](#references),
-[`cubic_typecheck`](#references) ve [`rfc9438_cubic_traces`](#references).
-
-### BBRv2 (draft-ietf-ccwg-bbr) {#bbrv2-draft-ietf-ccwg-bbr}
-
-`Bbr` (`core.net.quic.recovery.cc.bbr`), pencereli teslimat hızı
-(`BandwidthFilter`) ve min-RTT (`RttFilter`) kestirimlerinin yanı sıra
-`inflight_hi` değerini sınırlayan RTT dönemi kayıp muhasebesi
-(`LOSS_THRESH_NUM / LOSS_THRESH_DEN = %2`) ile sürülen bir `Startup` / `Drain` /
-`ProbeBw(ProbeBwPhase)` / `ProbeRtt` durum makinesi uygular. Bkz.
-[`bbr_state_machine`](#references), [`bbr_surface`](#references) ve
-[`bbr_typecheck`](#references).
-
-`Bbr.phase()`, sahip olunan bir `BbrPhase` anlık görüntüsü döndürür;
-`estimated_bandwidth()` ve `estimated_min_rtt()` geçerli filtre değerlerini
-dışa açar. `ProbeBw` sırasında 8 adımlı kazanç döngüsü altı `Cruise(0..=5)`
-konumu, bir `Up` konumu ve bir `Down` konumu ziyaret eder. Bant genişliği
-yoklaması `ProbeRtt` aşamasına girdiğinde denetleyici bu aşamayı en az 200
-milisaniye (`PROBE_RTT_DURATION`) korur. Bu aralıkta veya sonrasında gelen bir
-onay, denetleyiciyi `ProbeBw(ProbeBwPhase.Cruise(0))` aşamasına döndürür.
-
-`core.net.quic.path_mtu` içindeki ayrı bir `PmtuTracker` yapısı, RFC 8899
-DPLPMTUD (`BASE_PLPMTU = 1200`, `MAX_PROBES = 3`, `RAISE_TIMER_SECS = 600`)
-mekanizmasını uygular. İki yoklama kaybı boyunca önerilen datagram boyutunu
-korur ve üçüncü kayıpta `PmtuState.ErrorDown` durumuna geçer; bu sınırdan önce
-yoklamanın onaylanması onaylanmış `plpmtu()` değerini yükseltir. `PmtuTracker`
-bağımsız bir durum makinesidir ve henüz doğrudan bağlantı gönderim pompasına
-bağlanmamıştır.
-
-## Hız düzenleyici (§7.7) {#pacer-7-7}
-
-`core.net.quic.pacer` (`core.net.quic` tarafından yeniden dışa aktarılır),
-darboğazda ani patlama kaynaklı kuyruklamayı önlemek için "cwnd izin verir" ile
-"hemen şimdi gönder" kararlarını birbirinden ayıran jeton kovası tabanlı bir
-hız sınırlayıcısı sağlar.
+`Pacer`, tıkanıklık penceresi uygunluğunu patlamalı paket iletiminden ayırır:
 
 ```verum
 public type Pacer is {
     rate_bps:    UInt64,
     tokens:      UInt64,
-    capacity:    UInt64,        // ani patlama tavanı ve başlangıç jetonları
+    capacity:    UInt64,
     last_refill: Instant,
 };
 
 public type PacerDecision is Send | NotYet(Duration);
 ```
 
-Yöntemler (argüman sırasına dikkat edin — önce bayt, sonra `Instant`; `check`
-jeton tüketmez, `on_packet_sent` ise tüketir):
+- `Pacer.new(capacity_bytes)` veya `Pacer.with_mss(mss_bytes)` (`capacity = 2 * mss_bytes`) ile oluşturun, `set_rate(rate_bps)` (`0` = sınırsız) ile hızı yapılandırın, `check(bytes_requested, now)` ile tüketmeden hazırlığı sınayın ve `on_packet_sent(bytes_sent, now)` ile gönderilen baytları düşün.
+- `PmtuTracker` (`core.net.quic.path_mtu`), RFC 8899 DPLPMTUD (`BASE_PLPMTU = 1200`, `ETHERNET_PLPMTU = 1452`, `JUMBO_PLPMTU = 9000`, `MAX_PLPMTU = 65527`, `MAX_PROBES = 3`, `RAISE_TIMER_SECS = 600`) uygular. İki kayıp yoklama boyunca önerilen bir boyutu korur, üçüncü ardışık kayıpta `PmtuState.ErrorDown` durumuna geçer ve `on_probe_acked` başarılı olduğunda `plpmtu()` değerini yükseltir. `PmtuTracker` şu anda henüz doğrudan bağlantı gönderme pompasına bağlanmamış bağımsız bir durum makinesidir.
 
-```text
-Pacer.new(capacity_bytes: UInt64) -> Pacer       // dolu başlar, hız 0 (sınırsız)
-Pacer.with_mss(mss_bytes: UInt64) -> Pacer       // capacity = 2 * mss_bytes
-pacer.set_rate(rate_bps: UInt64)
-pacer.check(bytes_requested: UInt64, now: Instant) -> PacerDecision
-pacer.on_packet_sent(bytes_sent: UInt64, now: Instant)
-pacer.tokens() -> UInt64
-pacer.rate_bps() -> UInt64
-```
+## `AckRanges` (§19.3.1) {#ackranges-19-3-1}
 
-Bkz. [`pacer_surface`](#references) ve
-[`pacer_refill_progression`](#references).
+`core.net.quic.ack_ranges.AckRanges`, alınan paket numaralarını boşluk ≥ 2 olacak şekilde kesinlikle azalan, birleştirilmiş kapalı aralıklarda izler. `AckRanges.empty().insert_pn(pn)` bitişik numaraları ekler ve birleştirir (yinelenenler eşgüçlüdür); `contains(pn)`, `largest() -> Maybe<UInt64>` ve `is_valid() -> Bool` kümeyi inceler; `PnSpace.build_ack_frame(delay)` ise tel çerçevesini oluşturur (boşken `Maybe.None` döndürür).
 
-## ACK aralıkları (§19.3.1) {#ack-ranges-19-3-1}
+## Ayrıca bakınız {#see-also}
 
-`core.net.quic.ack_ranges`, `AckRanges` türünü sağlar. `AckRanges.empty()` boş
-bir paket numarası kümesi oluşturur. Tüketici `insert_pn(pn)` işlemi aralıkları
-azalan sırada tutar ve bitişik girdileri birleştirir. Yinelenen bir değer
-eklemek kümeyi korur. Örneğin, 9, 5, 6, 4 ve 5 eklemek `[9, 9]` ve `[4, 6]`
-kapalı aralıklarını üretir.
-
-`contains(pn)` üyeliği sınar, `largest()` `Maybe<UInt64>` döndürür ve
-`is_valid()` uç nokta sırasını, kesin azalan aralık sırasını ve komşular
-arasında en az 2’lik boşluğu denetler. `PnSpace.build_ack_frame(delay)` alınan
-aralıkların iletim için anlık görüntüsünü alır; boş bir küme `Maybe.None`
-üretir.
-[RFC 9000 §19.3.1](https://www.rfc-editor.org/rfc/rfc9000.html#section-19.3.1)
-
-## Başvurular {#references}
-
-- `vcs/specs/L2-standard/net/quic/recovery_typecheck.vr`
-- `vcs/specs/L2-standard/net/quic/rtt_ewma_progression.vr`
-- `vcs/specs/L2-standard/net/quic/loss_detection_surface.vr`
-- `vcs/specs/L2-standard/net/quic/loss_detection_pto.vr`
-- `vcs/specs/L2-standard/net/quic/pn_space_monotonic.vr`
-- `vcs/specs/L2-standard/net/quic/pn_space_ack_path.vr`
-- `vcs/specs/L2-standard/net/quic/pn_space_discard.vr`
-- `vcs/specs/L2-standard/net/quic/new_reno_state_machine.vr`
-- `vcs/specs/L2-standard/net/quic/new_reno_window_min.vr`
-- `vcs/specs/L2-standard/net/quic/rfc9002_newreno_traces.vr`
-- `vcs/specs/L2-standard/net/quic/v5_newreno_window_theorem.vr`
-- `vcs/specs/L2-standard/net/quic/cubic_surface.vr`
-- `vcs/specs/L2-standard/net/quic/cubic_typecheck.vr`
-- `vcs/specs/L2-standard/net/quic/rfc9438_cubic_traces.vr`
-- `vcs/specs/L2-standard/net/quic/bbr_state_machine.vr`
-- `vcs/specs/L2-standard/net/quic/bbr_surface.vr`
-- `vcs/specs/L2-standard/net/quic/bbr_typecheck.vr`
-- `vcs/specs/L2-standard/net/quic/pacer_surface.vr`
-- `vcs/specs/L2-standard/net/quic/pacer_refill_progression.vr`
-- `vcs/specs/L2-standard/net/quic/pacer_typecheck.vr`
-- `vcs/specs/L2-standard/net/quic/ack_ranges_invariant.vr`
-- `vcs/specs/L2-standard/net/quic/ack_ranges_insert_invariant.vr`
-- `vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr`
-- `vcs/specs/L2-standard/net/quic/v4_pn_monotonic_theorem.vr`
+- [`core.net.quic` genel bakış](/tr/docs/stdlib/net/quic/) — modül haritası ve uyumluluk durumu.
+- [QUIC çerçeveleri](/tr/docs/stdlib/net/quic/frames) — `ACK` çerçevesi tel yerleşimi ve ack-tetikleyici yüklemler.
+- [QUIC paketleri](/tr/docs/stdlib/net/quic/packets) — paket numarası kırpma ve kurtarma.

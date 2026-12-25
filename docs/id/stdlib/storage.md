@@ -1,65 +1,150 @@
 ---
 sidebar_position: 27
 title: storage
-description: Subsistem penyimpanan objek abstrak — protokol ObjectStore + adaptor konkret (kompatibel dengan S3 saat ini; GCS / Azure Blob / sistem berkas lokal di masa mendatang).
+description: "Subsistem penyimpanan objek agnostik-backend — protokol ObjectStore, metadata dan opsi permintaan, taksonomi StorageError, serta klien SigV4 kompatibel-S3."
 status: regression-only
 locale: "id"
 canonicalId: "stdlib/storage"
-canonicalSha256: "df5a54e15d4a0047"
+canonicalSha256: "58b1b6b06650ed2f"
 slug: "/id/docs/stdlib/storage"
 ---
 
-# `core.storage` — Subsistem penyimpanan objek abstrak {#core-storage-abstract-object-storage-subsystem}
+# `core.storage` — Penyimpanan objek {#core-storage-object-storage}
 
-`core.storage` menyediakan antarmuka penyimpanan objek yang agnostik terhadap backend
-(operasi get / put / head / delete / list / presign bergaya S3). Pengguna
-memprogram terhadap protokol `ObjectStore` dan memilih adaptor konkret
-pada saat konstruksi.
+`core.storage` menyediakan antarmuka penyimpanan objek agnostik-backend pada
+**Ring 5 (domain)** yang mencakup `put`, `get`, `head`, `delete` sekali-tembak,
+`list` terpaginasi-kelanjutan, kesiapan bucket `head_bucket`, dan `presign`
+lokal berbatas-waktu.
 
-Disiplin komposisi yang sama seperti `core.cache` dan `core.search`:
-urusan tingkat protokol (metadata objek, galat, opsi) berada di
-`types.vr`; adaptor mendelegasikan ke kode khusus mesin (`core.storage.s3`
-untuk backend apa pun yang kompatibel dengan S3: AWS S3, MinIO, Cloudflare R2,
-Wasabi, Backblaze B2; adaptor masa mendatang untuk GCS, Azure Blob,
-sistem berkas lokal).
+Kode aplikasi dikomposisikan terhadap protokol `ObjectStore` dan memilih
+adaptor konkret — saat ini `S3Client<C>` di `core.storage.s3` untuk AWS S3,
+MinIO, Cloudflare R2, Wasabi, Backblaze B2, dan gerbang kompatibel-S3
+lainnya — pada saat konstruksi.
 
-## Tata letak {#layout}
+Mount tipe protokol dan konstruktor opsi dari akar (`mount core.storage.{ObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`) dan primitif klien/penandatanganan S3 dari `core.storage.s3` atau `core.storage.s3.signing`.
 
-| Berkas | Isi |
-|---|---|
-| `mod.vr` | ekspor ulang |
-| `types.vr` | protokol `ObjectStore` + model Metadata / Error / Options |
-| `s3/` | adaptor kompatibel S3 (AWS sigv4, MinIO, R2, Wasabi, B2) |
+## Mulai cepat {#quick-start}
 
-## Metadata objek dan opsi permintaan {#object-metadata-and-request-options}
+```verum
+mount core.net.http.HttpClient;
+mount core.storage.{
+    GetOptions, ListOptions, ObjectStore, PutOptions, StorageError,
+    get_options_default, presign_options_get, put_options_default,
+};
+mount core.storage.s3.{AwsCredentials, S3Client, s3_client, s3_config};
 
-`ObjectMetadata.new(key, content_length, content_type, etag, last_modified, user_metadata)`
-mengembalikan `Result<ObjectMetadata, StorageError>`. Backend memasok jumlah byte sebesar
-nol atau lebih dan waktu modifikasi `Rfc3339Time`. Pemanggil membacanya dengan
-`content_length()` dan `last_modified()`. Pengakses lainnya adalah `key()`,
-`content_type()`, `etag()`, dan `user_metadata()`. Perlakukan ETag sebagai nilai buram (opaque)
-yang dipasok oleh backend.
+async fn upload_and_share<C: HttpClient>(http: C) -> Result<Text, StorageError> {
+    let creds = AwsCredentials.new("AKIAEXAMPLE", "secret-key");
+    let cfg = s3_config("https://minio.local:9000", "us-east-1", "artifacts", creds)
+        .with_path_style(true);
+    let store: S3Client<C> = s3_client(cfg, http);
 
-Daftar S3 membaca ukuran dan waktu modifikasi dari layanan. PUT, GET,
-dan HEAD saat ini melaporkan jam klien sebagai waktu modifikasi. GET berrentang (ranged GET)
-melaporkan jumlah byte dari badan respons. HEAD melaporkan nol ketika
-layanan menghilangkan Content-Length.
+    // 1. Verifikasi keterjangkauan bucket dan kredensial saat mulai.
+    store.head_bucket().await?;
 
-`UserMetadata` menyimpan nilai teks di bawah nama yang tidak peka huruf besar/kecil ASCII.
-`insert("Owner", "first")` dan `insert("OWNER", "second")` merujuk ke entri yang
-sama. Gunakan `get(&name)` untuk pencarian atau `as_map()` untuk iterasi baca-saja.
-Adaptor S3 menambahkan prefiks `x-amz-meta-` saat unggah.
+    // 2. Unggah dengan prakondisi buat-saja dan metadata pengguna tak-peka huruf besar-kecil.
+    let mut put_opts: PutOptions = put_options_default();
+    put_opts.content_type = "text/plain";
+    put_opts.if_none_match = true;
+    put_opts.user_metadata.insert("Owner", "release-bot");
 
-| Permintaan | Konstruksi dan batasan |
-|---|---|
-| PUT | `put_options_default()` memilih `application/octet-stream`. Atur `content_type`, `user_metadata`, `if_none_match` untuk penulisan khusus buat-baru, atau `if_match_etag` untuk penimpaan bersyarat. |
-| GET | `get_options_default()` meminta seluruh objek. `with_range(start, end_inclusive)` menerima `0 <= start <= end_inclusive` dan mengembalikan `Result`. Baca rentang dengan `byte_range()` dan atur `if_none_match` untuk kondisi ETag. |
-| LIST | `ListOptions.new(max_keys)` menerima 1 hingga 1000. Bidang opsionalnya adalah `prefix`, `delimiter`, dan `continuation_token`. `max_keys()` membaca kembali batas tersebut. |
-| Presign | `PresignOptions.new(method, expires_seconds)` menerima 1 hingga 604800 detik. Metodenya adalah `Get`, `Put`, `Head`, dan `Delete`. `presign_options_get(seconds)` mengembalikan hasil terperiksa yang sama untuk GET. Penimpaan kueri masuk ke `extra_query`. |
+    let payload: List<Byte> = "hello object store".as_bytes().to_list();
+    let meta = store.put(&"releases/v1/notes.txt", &payload, &put_opts).await?;
+    assert_eq(meta.content_length(), payload.len());
 
-`ListPage.objects` berisi metadata objek dan `ListPage.common_prefixes`
-berisi grup yang dipilih oleh pembatas (delimiter). Teruskan kembali `next_token`
-yang buram pada panggilan berikutnya. `None` mengakhiri daftar.
+    // 3. Unduhan berentang (offset byte inklusif).
+    let get_opts: GetOptions = get_options_default().with_range(0, 4)?;
+    let (_, slice) = store.get(&"releases/v1/notes.txt", &get_opts).await?;
+    assert_eq(slice.len(), 5);
+
+    // 4. URL GET ter-presign SigV4 lokal sinkron (berlaku selama 15 menit).
+    let presign_opts = presign_options_get(900)?;
+    store.presign(&"releases/v1/notes.txt", &presign_opts)
+}
+```
+
+## Tata letak modul {#module-layout}
+
+| Modul | Ekspor |
+| --- | --- |
+| `core.storage` | Ekspor ulang akar dari `ObjectStore`, `StorageError`, `ObjectMetadata`, `UserMetadata`, opsi, `ListPage`, dan konstruktor bawaan. |
+| `core.storage.types` | Definisi protokol, pembawa metadata, pembangun opsi tervalidasi, dan `StorageError`. |
+| `core.storage.s3` | Mengekspor ulang `S3Config`, `S3Client`, `s3_config`, `s3_client`, `sign_request`, `sigv4_presign`, dan `AwsCredentials`. |
+| `core.storage.s3.client` | `S3Config`, `S3Client<C: HttpClient>`, `s3_config`, `s3_client`, dan implementasi `ObjectStore`. |
+| `core.storage.s3.signing` | `SignedHeaders`, `sign_request`, `presign`, dan `AwsCredentials` yang diekspor ulang (dari `core.security.aws_credentials`). |
+
+## Protokol `ObjectStore` {#objectstore-protocol}
+
+```verum
+public type ObjectStore is protocol {
+    async fn put(
+        &self,
+        key:     &Text,
+        data:    &List<Byte>,
+        options: &PutOptions,
+    ) -> Result<ObjectMetadata, StorageError>;
+
+    async fn get(
+        &self,
+        key:     &Text,
+        options: &GetOptions,
+    ) -> Result<(ObjectMetadata, List<Byte>), StorageError>;
+
+    async fn head(&self, key: &Text) -> Result<ObjectMetadata, StorageError>;
+
+    async fn delete(&self, key: &Text) -> Result<(), StorageError>;
+
+    async fn list(&self, options: &ListOptions) -> Result<ListPage, StorageError>;
+
+    fn presign(
+        &self,
+        key:     &Text,
+        options: &PresignOptions,
+    ) -> Result<Text, StorageError>;
+
+    async fn head_bucket(&self) -> Result<(), StorageError>;
+};
+```
+
+:::note{title="presign bersifat sinkron"}
+Enam metode `ObjectStore` melakukan I/O jaringan dan berupa `async fn`, sedangkan `presign` adalah `fn` **sinkron**: ia menghitung URL tertandatangani berbatas-waktu secara lokal menggunakan SHA-256 dan HMAC-SHA-256 tanpa perjalanan bolak-balik jaringan.
+:::
+
+- `put` mengunggah `List<Byte>` terbuffer dalam satu permintaan.
+- `delete` bersifat idempoten dan berhasil bahkan jika kunci tidak ada.
+- `head_bucket` memeriksa keberadaan bucket dan kredensial (cocok untuk pemeriksaan kesiapan saat mulai).
+
+## Metadata dan opsi permintaan {#metadata-and-request-options}
+
+### `UserMetadata` dan `ObjectMetadata` {#usermetadata-and-objectmetadata}
+
+`UserMetadata` menurunkan `Eq` dan `Debug` (ditambah `Clone` manual) serta
+menormalisasi kunci metadata dengan pencarian huruf kecil ASCII:
+`insert("Owner", "a")` diikuti `insert("OWNER", "b")` memperbarui entri
+yang sama.
+
+| Tipe / Metode | Tanda tangan | Deskripsi |
+| --- | --- | --- |
+| `UserMetadata.new` | `fn new() -> UserMetadata` | Membuat peta metadata kosong tak-peka huruf besar-kecil. |
+| `UserMetadata.insert` | `fn insert(&mut self, name: Text, value: Text)` | Menyimpan `value` di bawah `name.to_ascii_lowercase()`. |
+| `UserMetadata.get` | `fn get(&self, name: &Text) -> Maybe<Text>` | Pencarian tak-peka huruf besar-kecil. |
+| `UserMetadata.as_map` | `fn as_map(&self) -> &Map<Text, Text>` | Meminjam peta kunci-nilai ternormalisasi. |
+| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Rfc3339Time, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | Memvalidasi `content_length >= 0` (menolak nilai negatif dengan `StorageError.Backend`). |
+| Pengakses `ObjectMetadata` | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> &Rfc3339Time`, `user_metadata() -> &UserMetadata` | Meminjam atau membaca bidang metadata tersimpan (`@derive(Eq, Clone, Debug)`). Perlakukan `etag` sebagai token backend opak. |
+
+### Tipe opsi dan paginasi {#option-types-and-pagination}
+
+| Tipe | Konstruktor / Metode | Bidang & batasan |
+| --- | --- | --- |
+| `PutOptions` | `put_options_default()` | Publik `content_type` (bawaan `"application/octet-stream"`), `user_metadata`, `if_none_match: Bool` (`If-None-Match: *` buat-saja), `if_match_etag: Maybe<Text>` (penimpaan konkurensi-optimistis). |
+| `GetOptions` | `get_options_default()`, `with_range(mut self, start: Int, end_inclusive: Int) -> Result<GetOptions, StorageError>`, `byte_range(&self) -> Maybe<(Int, Int)>` | Privat `range` (mensyaratkan `0 <= start <= end_inclusive`, selain itu `InvalidOptions`); publik `if_none_match: Maybe<Text>`. |
+| `ListOptions` | `ListOptions.new(max_keys: Int) -> Result<ListOptions, StorageError>`, `max_keys(&self) -> Int` | Publik `prefix: Maybe<Text>`, `delimiter: Maybe<Text>`, `continuation_token: Maybe<Text>`; privat `max_keys: Int { >= 1, <= 1000 }` (di luar rentang mengembalikan `InvalidOptions`). |
+| `ListPage` | *(literal rekaman)* | Publik `objects: List<ObjectMetadata>`, `common_prefixes: List<Text>`, `next_token: Maybe<Text>` (`Maybe.None` bila daftar habis). |
+| `PresignMethod` | `Get`, `Put`, `Head`, `Delete` | `@derive(Eq, Clone, Debug)`. |
+| `PresignOptions` | `PresignOptions.new(method: PresignMethod, expires_seconds: Int) -> Result<PresignOptions, StorageError>`, `presign_options_get(expires_seconds: Int)`, `expires_seconds(&self) -> Int` | Publik `method: PresignMethod`, `extra_query: Map<Text, Text>`; privat `expires_seconds: Int { >= 1, <= 604800 }` (1 detik hingga 7 hari). |
+
+Paginasi meneruskan `previous.next_token` secara langsung ke `ListOptions`
+berikutnya:
 
 ```verum
 mount core.storage.{ListOptions, ListPage, StorageError};
@@ -67,78 +152,88 @@ mount core.storage.{ListOptions, ListPage, StorageError};
 fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
     let mut options = ListOptions.new(1000)?;
     options.continuation_token = previous.next_token.clone();
-    Ok(options)
+    Result.Ok(options)
 }
 ```
 
-## Galat penyimpanan {#storage-errors}
+## Taksonomi galat {#error-taxonomy}
 
-`StorageError.InvalidOptions` membawa alasan mengapa rentang, ukuran halaman,
-atau kedaluwarsa yang tidak valid ditolak. Panjang objek negatif dari adaptor menghasilkan
-`StorageError.Backend`. Kasus lainnya adalah `NotFound`, `AccessDenied`,
-`Network`, `InvalidKey`, `TooLarge { size, limit }`, `Conflict`, dan
-`ChecksumMismatch { expected, computed }`. S3 memetakan HTTP 409 dan 412 pada
-PUT bersyarat ke `Conflict`.
+`StorageError` mengimplementasikan `Display` dan `Debug` (tidak
+mengimplementasikan `PartialEq` atau `Eq`):
 
-## Protokol ObjectStore {#objectstore-protocol}
+| Varian | Muatan | Makna |
+| --- | --- | --- |
+| `NotFound` | `(Text)` | Objek atau bucket tidak ada (S3 HTTP 404 pada `get`, `head`, `head_bucket`). |
+| `AccessDenied` | `(Text)` | Kegagalan otorisasi atau kredensial (S3 HTTP 403 pada `put`, `head_bucket`). |
+| `Network` | `(Text)` | Kegagalan transport atau `HttpClient`. |
+| `InvalidKey` | `(Text)` | Kunci melanggar batasan penamaan backend. |
+| `InvalidOptions` | `(Text)` | Rentang byte, `max_keys`, `expires_seconds`, URL titik ujung, atau nama bucket tidak valid. |
+| `TooLarge` | `{ public size: Int, public limit: Int }` | Muatan melebihi batas permintaan-tunggal backend. |
+| `Conflict` | `(Text)` | Prakondisi gagal (S3 HTTP 409 atau 412 pada `put` bersyarat). |
+| `ChecksumMismatch` | `{ public expected: Text, public computed: Text }` | Ketidakcocokan digest integritas. |
+| `Backend` | `(Text)` | Galat HTTP tak terpeta, kegagalan penandatanganan, panjang negatif, atau respons XML cacat. |
 
-```verum
-public type ObjectStore is protocol {
-    async fn put(&self, key: &Text, data: &List<Byte>, options: &PutOptions)
-        -> Result<ObjectMetadata, StorageError>;
-    async fn get(&self, key: &Text, options: &GetOptions)
-        -> Result<(ObjectMetadata, List<Byte>), StorageError>;
-    async fn head(&self, key: &Text)
-        -> Result<ObjectMetadata, StorageError>;
-    async fn delete(&self, key: &Text)
-        -> Result<(), StorageError>;
-    async fn list(&self, options: &ListOptions)
-        -> Result<ListPage, StorageError>;
-    fn presign(&self, key: &Text, options: &PresignOptions)
-        -> Result<Text, StorageError>;
-    async fn head_bucket(&self)
-        -> Result<(), StorageError>;
-};
-```
+## Adaptor kompatibel-S3 dan SigV4 (`core.storage.s3`) {#s3-compatible-adapter-and-sigv4-core-storage-s3}
 
-`put` menyangga `List<Byte>` dalam satu permintaan tunggal. `delete` bersifat idempoten pada
-S3. `head_bucket` mengeluarkan permintaan kesiapan tingkat bucket. `presign` menghitung
-URL berbatas waktu secara lokal menggunakan SHA-256 dan HMAC-SHA-256.
+### `S3Config`, `S3Client`, dan `AwsCredentials` {#s3config-s3client-and-awscredentials}
 
-Bangun klien S3 dengan `s3_config(endpoint, region, bucket, credentials)`
-dan `s3_client(config, http)`. Bawaannya menempatkan bucket di dalam nama host.
-Gunakan `config.with_path_style(true)` untuk menempatkan bucket di dalam jalur untuk sebuah
-gateway. Kunci objek adalah teks mentah. Klien menyandikan byte UTF-8-nya,
-mempertahankan garis miring, dan menggunakan jalur serta otoritas yang dihasilkan untuk
-URL maupun tanda tangannya. Tanda persen literal dalam kunci disandikan sebagai
-`%25`. Pengaturan transport dimiliki oleh `HttpClient` yang dipasok.
+| Item | Tanda tangan | Deskripsi |
+| --- | --- | --- |
+| `AwsCredentials.new` | `fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials` | Kredensial IAM berumur panjang (`Debug` merender `"AwsCredentials([redacted])"`). |
+| `AwsCredentials.with_session_token` | `fn with_session_token(mut self, t: Text) -> AwsCredentials` | Melampirkan token sesi STS / IRSA / IMDSv2 (`x-amz-security-token`). |
+| `AwsCredentials.access_key_id` | `fn access_key_id(&self) -> &Text` | Meminjam ID kunci akses. |
+| `s3_config` | `fn s3_config(endpoint: Text, region: Text, bucket: Text, creds: AwsCredentials) -> S3Config` | Membangun konfigurasi S3 dengan bawaan pengalamatan virtual-hosted (`<bucket>.<authority>`). |
+| `S3Config.with_path_style` | `fn with_path_style(mut self, enabled: Bool) -> S3Config` | Mengaktifkan pengalamatan gaya-path (`<endpoint>/<bucket>/<key>`) untuk MinIO atau gerbang S3. |
+| `s3_client` | `fn s3_client<C: HttpClient>(config: S3Config, http: C) -> S3Client<C>` | Membangun adaptor `ObjectStore` yang didukung oleh `http`. |
 
-Untuk permintaan kustom, `core.storage.s3.signing.sign_request` mengembalikan
-`SignedHeaders`. Gunakan `as_map()` untuk memeriksanya atau `apply_to(&mut headers)`
-untuk melampirkannya. Pasok header `host` huruf kecil dan stempel waktu UTC dalam
-bentuk `YYYYMMDDTHHMMSSZ`. `AwsCredentials.new(id, secret)` membangun
-kredensial tersebut. `with_session_token(token)` menambahkan token STS ke masukan
-penandatanganan. Tanda tangan header dan kueri diperiksa terhadap contoh S3 yang
-dipublikasikan. [Contoh header](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-header-based-auth.html)
-dan [contoh kueri](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sigv4-query-string-auth.html).
+Kunci objek diteruskan sebagai teks mentah: `S3Client` meng-percent-encode
+byte UTF-8 satu kali, mempertahankan pemisah `/`, mengodekan `%` literal
+sebagai `%25`, dan menerapkan otoritas serta path kanonis yang persis sama ke
+URL permintaan keluar dan tanda tangan SigV4. Saat unggahan, entri
+`UserMetadata` dikirim dengan awalan tajuk `x-amz-meta-`; saat `get` dan
+`head`, tajuk respons `x-amz-meta-*` dikupas dan dipulihkan ke dalam
+`ObjectMetadata.user_metadata()`.
+
+### Penandatanganan AWS Signature V4 tingkat rendah (`core.storage.s3.signing`) {#low-level-aws-signature-v4-signing-core-storage-s3-signing}
+
+Untuk permintaan REST AWS kustom di luar `ObjectStore`, panggil pembantu
+SigV4 secara langsung (terverifikasi terhadap vektor uji
+[autentikasi tajuk](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-header-based-auth.html)
+dan
+[autentikasi kueri](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-query-string-auth.html)
+AWS):
+
+| Item | Tanda tangan | Catatan |
+| --- | --- | --- |
+| `sign_request` | `fn sign_request(method: &Text, url_path: &Text, query_pairs: &List<(Text, Text)>, req_headers: &Map<Text, Text>, body: &List<Byte>, creds: &AwsCredentials, region: &Text, service: &Text, now_iso8601_basic: &Text) -> Result<SignedHeaders, Text>` | Mensyaratkan entri `"host"` huruf kecil di `req_headers` dan stempel waktu UTC `YYYYMMDDTHHMMSSZ`. Menghasilkan `authorization`, `x-amz-date`, `x-amz-content-sha256`, dan `x-amz-security-token` opsional. |
+| `SignedHeaders.as_map` / `apply_to` | `fn as_map(&self) -> &Map<Text, Text>`, `fn apply_to(&self, target: &mut Map<Text, Text>)` | Memeriksa atau menggabungkan tajuk bertandatangan ke peta tajuk keluar. |
+| `presign` *(diekspor ulang sebagai `sigv4_presign` di `core.storage.s3`)* | `fn presign(method: &Text, url_path: &Text, base_query_pairs: &List<(Text, Text)>, host: &Text, creds: &AwsCredentials, region: &Text, service: &Text, now_iso8601_basic: &Text, expires_seconds: Int) -> Result<List<(Text, Text)>, Text>` | Menghitung parameter kueri SigV4 (`UNSIGNED-PAYLOAD`, `host` penandatanganan) yang berlaku selama `1..=604800` detik. |
+
+## Keterbatasan saat ini {#current-limitations}
+
+- **`put` sekali-tembak:** `S3Client.put` membuffer seluruh `List<Byte>` dalam satu HTTP `PUT`; unggahan multipart belum diimplementasikan.
+- **Stempel waktu modifikasi:** `list` mengurai stempel waktu RFC 3339 `<LastModified>` layanan dari XML. `put`, `get`, dan `head` saat ini melaporkan jam UTC klien karena penguraian tajuk HTTP IMF-fixdate belum tersambung.
+- **Pelaporan Content-Length:** `get` berentang melaporkan panjang byte isi respons; `head` melaporkan `0` bila server tidak menyertakan `Content-Length`.
 
 ## Status {#status}
 
 | Berkas | Status | Catatan |
-|---|---|---|
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — memeriksa konstruksi publik, pencarian metadata, paginasi, dan masukan yang tidak valid. |
-| `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — vektor GET header dan prapenandatanganan, PUT biner bertanda tangan sesi, dan masukan penandatanganan yang tidak valid; status inventaris adalah `unverified`. |
+| --- | --- | --- |
+| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — konstruksi terperiksa, metadata tak-peka huruf besar-kecil, paginasi, `PresignMethod`, dan pemformatan `StorageError`. |
+| `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — tajuk SigV4, GET ter-presign, PUT sesi STS, dan vektor masukan tak valid. |
+| `s3/client.vr` | **unverified** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — pengalamatan target S3, pengkodean kunci, penandatanganan permintaan, dan perilaku adaptor `ObjectStore`. |
 
 ## Kontrak adaptor untuk backend baru {#adapter-contract-for-new-backends}
 
-1. Tambahkan `core/storage/<backend>/` beserta `mod.vr`.
-2. Implementasikan `ObjectStore` untuk `<Backend>Adapter`.
-3. Petakan galat asli backend → varian `StorageError`. Gunakan
-   `StorageError.Backend(msg)` untuk kasus yang tidak dapat dipetakan — jangan pernah
-   menelannya secara diam-diam.
-4. Sajikan paginasi berbasis kelanjutan melalui `ListPage.next_token`;
-   satu panggilan daftar backend penuh per pemanggilan `list()`. JANGAN PERNAH
-   menyangga seluruh set kunci di sisi server.
-5. Tambahkan pengujian regresi di bawah `core-tests/storage/<backend>/`
-   yang menguji seluruh permukaan protokol terhadap stub backend
-   yang mengembalikan respons berhasil maupun galat layanan.
+1. Tempatkan adaptor di bawah `core/storage/<backend>/` dengan `mod.vr` dan implementasikan `ObjectStore`.
+2. Petakan galat layanan native ke varian `StorageError`, menggunakan `StorageError.Backend(msg)` untuk galat yang tak terpeta alih-alih menelannya.
+3. Pertahankan paginasi berbasis kelanjutan melalui `ListPage.next_token` (satu pemanggilan daftar backend per pemanggilan `list()` — jangan pernah membuffer seluruh bucket di memori).
+4. Tambahkan suite regresi di bawah `core-tests/storage/<backend>/` yang menguji respons berhasil maupun galat terhadap stub backend.
+
+## Lihat juga {#see-also}
+
+- [`core.net`](/id/docs/stdlib/net) — `HttpClient`, `Request`, `Response`, dan pengkodean-persen URL.
+- [`core.security`](/id/docs/stdlib/security) — `AwsCredentials` dan primitif kriptografis.
+- [`core.time`](/id/docs/stdlib/time) — penguraian `Rfc3339Time` dan pemformatan dasar ISO 8601.
+- [`core.cache`](/id/docs/stdlib/cache) — protokol tembolok yang berbagi disiplin adaptor yang sama.
+- [`core.search`](/id/docs/stdlib/search) — protokol pencarian yang berbagi disiplin adaptor yang sama.

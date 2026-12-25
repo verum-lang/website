@@ -19,14 +19,33 @@ status_defects:
     summary: "Polling I/O asinkron melalui IoEngine.poll masih bersifat parsial di berbagai platform"
 locale: "id"
 canonicalId: "stdlib/io"
-canonicalSha256: "a695555ced21b13f"
+canonicalSha256: "6d957c8cb5fc2633"
 slug: "/id/docs/stdlib/io"
 ---
 
 # `core.io` — Berkas, path, aliran, proses {#core-io-files-paths-streams-processes}
 
-I/O berkas, manipulasi path, aliran standar, proses, dan keluarga protokol
-`Read`/`Write`/`Seek`/`BufRead`. Tersedia varian sinkron maupun asinkron.
+I/O berkas, manipulasi path, aliran standar, proses anak, aliran terbuffer,
+dan keluarga protokol `Read`/`Write`/`Seek`/`BufRead`. `core.io` berada di
+**Ring 2 (`data`)**; protokol I/O asinkron (`AsyncRead`, `AsyncWrite`,
+`AsyncBufRead`) berada di [`core.async.io_protocols`](/id/docs/stdlib/async) (Ring 3).
+
+### Preludium (`core.io.prelude`) {#prelude-core-io-prelude}
+
+```verum
+mount core.io.prelude.*;
+```
+
+`core.io.prelude` mengekspor ulang:
+
+- **Galat:** `IoError`, `IoResult`
+- **Protokol sinkron:** `Read`, `Write`, `BufRead` (`AsyncRead` dan `AsyncWrite` berada di `core.async.io_protocols`, bukan `core.io.prelude`)
+- **Tipe:** `File`, `BufReader`, `BufWriter`, `Path`, `PathBuf`
+- **Fungsi:** `print`, `println`, `eprint`, `eprintln`, `read_to_string`, `read_line`, `exists`, `is_file`, `is_dir`, dan (di Linux, macOS, serta Windows) `read_dir`
+
+Pada tingkat payung `core.io`, `core.io.copy` adalah pembantu salin-aliran dari
+`core.io.buffer` (gunakan `core.io.fs.copy` untuk penyalinan berkas-ke-berkas),
+dan `Cursor<T>` di-mount dari `core.io.buffer`.
 
 ## Status submodul {#submodule-status}
 
@@ -426,7 +445,7 @@ fn process_lines(path: &Path) -> IoResult<Int> {
         let line = line?;
         if line.starts_with("ERROR") { count = count + 1; }
     }
-    Ok(count)
+    Result.Ok(count)
 }
 ```
 
@@ -474,12 +493,12 @@ padanannya yang dapat diubah. Keduanya merupakan UTF-8 yang valid.
 
 ```verum
 Path.new(s: &Text) -> Path
-Path.from_str(s: &str) -> Path                     // literal string mentah
+Path.from_str(s: &Text) -> Path
 
 PathBuf.new() -> PathBuf
 PathBuf.with_capacity(capacity: Int) -> PathBuf
 PathBuf.from(s: &Text) -> PathBuf
-PathBuf.from_str(s: &str) -> PathBuf
+PathBuf.from_str(s: &Text) -> PathBuf
 PathBuf.default() -> PathBuf                       // == new()
 ```
 
@@ -507,7 +526,7 @@ p.ends_with(suffix: &Path) -> Bool                 // per komponen
 p.strip_prefix(prefix: &Path) -> Maybe<Path>
 
 p.exists() -> Bool                                 // mengakses fs
-p.is_file() -> Bool / is_dir() / is_symlink()
+p.is_file() -> Bool / p.is_dir() -> Bool           // gunakan fs.is_symlink(&p) untuk symlink
 ```
 
 ### Mutasi (PathBuf) {#mutation-pathbuf}
@@ -624,11 +643,11 @@ type FileType is
     | Unknown;
 ```
 
-| | |
+| Metode | Mengembalikan |
 |---|---|
-| `ft.is_file() -> Bool` |  |
-| `ft.is_dir() -> Bool` |  |
-| `ft.is_symlink() -> Bool` |  |
+| `ft.is_file()` | `Bool` |
+| `ft.is_dir()` | `Bool` |
+| `ft.is_symlink()` | `Bool` |
 
 
 > **Catatan:** `FileType` dengan 4 varian menyusutkan 8 tipe milik POSIX
@@ -729,11 +748,15 @@ run(program: Text, args: List<Text>) -> Result<Output, Text>
 
 ---
 
-## Mesin I/O (multiplekser asinkron) {#i-o-engine-async-multiplexer}
+## Mesin I/O (`core.io.engine`) {#i-o-engine-core-io-engine}
 
-I/O asinkron natif-platform melalui `kqueue` (macOS/BSD), `epoll` (Linux),
-atau IOCP (Windows). Digunakan secara internal oleh `core.net.*` dan jalur perutean
-I/O non-pemblokiran.
+Multipleksing I/O asinkron natif-platform melalui `kqueue` (macOS/BSD),
+`epoll` (Linux), atau IOCP (Windows), dipasangkan dengan konfigurasi soket
+tingkat rendah (`Socket`) dan operasi soket asinkron didukung mesin
+(`AsyncSocket`). Digunakan secara internal oleh `core.net.*` dan jalur
+perutean I/O non-pemblokiran.
+
+### `IoEngine` dan `IoEvent` {#ioengine-and-ioevent}
 
 ```verum
 type IoEngine is { handle: Int };
@@ -744,21 +767,45 @@ const IO_ENGINE_MAX_CAPACITY: Int = 65536;
 const IO_ENGINE_MAX_POLL_EVENTS: Int = 4096;
 
 IoEngine.new() -> IoEngine
-IoEngine.with_capacity(capacity: Int) -> IoEngine
+IoEngine.with_capacity(capacity: Int) -> IoEngine   // dijepit ke [default, MAX_CAPACITY]
 
-IoEvent.Read() -> IoEvent           // flags = 1
-IoEvent.Write() -> IoEvent          // flags = 2
-IoEvent.ReadWrite() -> IoEvent      // flags = 3 = Read | Write
+IoEvent.Read() -> IoEvent           // flags = 1 (EPOLLIN / EVFILT_READ)
+IoEvent.Write() -> IoEvent          // flags = 2 (EPOLLOUT / EVFILT_WRITE)
+IoEvent.ReadWrite() -> IoEvent      // flags = 3 (Read | Write)
 
 e.register(fd: Int, event: IoEvent) -> Int
 e.deregister(fd: Int) -> Int
 e.modify(fd: Int, event: IoEvent) -> Int
-e.poll(max: Int, timeout_ns: Int) -> Int
-e.is_ready(fd: Int, event: IoEvent) -> Bool
-e.take_ready(fd: Int, event: IoEvent) -> Bool
+e.poll(max: Int, timeout_ns: Int) -> Int            // timeout_ns: -1 blokir, 0 non-pemblokiran
+e.is_ready(fd: Int, event: IoEvent) -> Bool         // uji kesiapan non-konsumsi
+e.take_ready(fd: Int, event: IoEvent) -> Bool       // uji kesiapan konsumsi
 e.destroy()
 e.is_valid() -> Bool
 ```
+
+### `Socket` — pembantu opsi soket {#socket-socket-option-helpers}
+
+Metode statis namespace unit yang membungkus intrinsik opsi soket mentah pada deskriptor berkas:
+
+| Metode | Tanda tangan | Perilaku |
+|---|---|---|
+| `Socket.set_nonblocking` | `fn set_nonblocking(fd: Int) -> Int` | Mengaktifkan mode non-pemblokiran pada `fd`. |
+| `Socket.set_blocking` | `fn set_blocking(fd: Int) -> Int` | Mengembalikan mode pemblokiran pada `fd`. |
+| `Socket.set_reuseaddr` | `fn set_reuseaddr(fd: Int) -> Int` | Mengaktifkan `SO_REUSEADDR`. |
+| `Socket.set_nodelay` | `fn set_nodelay(fd: Int) -> Int` | Mengaktifkan `TCP_NODELAY` (menonaktifkan algoritma Nagle). |
+| `Socket.set_keepalive` | `fn set_keepalive(fd: Int) -> Int` | Mengaktifkan `SO_KEEPALIVE`. |
+| `Socket.get_error` | `fn get_error(fd: Int) -> Int` | Membaca galat soket yang tertunda (`SO_ERROR`). |
+
+### `AsyncSocket` — operasi soket didukung mesin {#asyncsocket-engine-backed-socket-operations}
+
+Membungkus pegangan `IoEngine` bersama untuk melakukan operasi accept, read, dan write berbasis kesiapan dengan batas waktu nanodetik (`-1` memblokir tanpa batas, `0` non-pemblokiran; pegangan, deskriptor, penyangga yang tidak valid, atau batas waktu negatif mengembalikan `-1`, sedangkan pembacaan atau penulisan berpanjang nol mengembalikan `0`):
+
+| Metode | Tanda tangan | Perilaku |
+|---|---|---|
+| `AsyncSocket.new` | `fn new(engine: IoEngine) -> AsyncSocket` | Mengikat operasi soket ke `engine`. |
+| `accept` | `fn accept(&self, listen_fd: Int, timeout_ns: Int) -> Int` | Menunggu koneksi masuk pada `listen_fd`; mengembalikan fd yang diterima atau `-1`. |
+| `read` | `fn read(&self, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int` | Menunggu kesiapan baca dan membaca hingga `len` byte ke alamat penyangga mentah `buf`. |
+| `write` | `fn write(&self, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int` | Menunggu kesiapan tulis dan menulis hingga `len` byte dari alamat penyangga mentah `buf`. |
 
 ---
 

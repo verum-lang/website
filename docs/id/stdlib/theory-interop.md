@@ -1,72 +1,71 @@
 ---
 sidebar_position: 3
 title: "interoperabilitas teori"
-description: "Registri teori, penerjemahan, audit koherensi, protokol pertukaran JSON-RPC."
+description: "Registri teori, translasi ekstensi-Kan, audit koherensi descent, protokol pertukaran JSON-RPC, koordinat MSFS, penutupan kongruensi Nieuwenhuis-Oliveras, dan jembatan Morita lintas kerangka kerja."
 status: partial
 locale: "id"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "dcfb0928aae1bc68"
+canonicalSha256: "295414a86889a8e1"
 slug: "/id/docs/stdlib/theory-interop"
 ---
 
 # `core.theory_interop` — primitif pertukaran teori {#core-theoryinterop-theory-interchange-primitives}
 
-Modul pustaka standar berorientasi riset yang mengorganisasi, menerjemahkan, dan
-mengaudit **teori yang direpresentasikan secara formal** sebagai objek dalam suatu
-∞-topos. Ditujukan bagi infrastruktur pembuktian dan perkakas eksternal
-yang perlu bertukar atau membandingkan teori antarperkakas
-(jembatan pembuktian teorema, plugin IDE, penerjemah berbasis LLM).
+`core.theory_interop` mengorganisasi, menerjemahkan, dan mengaudit **teori yang
+direpresentasikan secara formal** sebagai objek dalam suatu ∞-topos. Modul ini
+ditujukan bagi infrastruktur pembuktian dan perkakas eksternal (jembatan pembuktian
+teorema, plugin IDE, dan penerjemah berbantuan LLM) yang saling bertukar atau
+membandingkan teori formal antar sistem.
 
-:::note{title="Jalur modul kanonis"}
-Impor API interoperabilitas teori dari `core.theory_interop` (atau
-submodulnya `core.theory_interop.core`, `protocol`, `coord`,
-`congruence_closure`, dan `bridges`).
-:::
+- **Lapisan cincin:** Cincin 5 (`domain`) di `core/rings.toml`; submodul
+  `core.theory_interop.coord` yang ringan-ketergantungan berada lebih rendah pada
+  **Cincin 3 (`runtime`)** sehingga `core.math.frameworks.registry` dan perkakas
+  audit dapat menyelesaikan koordinat tanpa menarik seluruh lapisan ∞-topos atau
+  JSON-RPC.
+- **Jalur mount:** `core.theory_interop` (submodul `core`, `protocol`, `coord`,
+  `congruence_closure`, dan `bridges`).
 
 :::caution{title="Audiens"}
-Jika Anda menulis kode aplikasi, Anda tidak memerlukan modul ini.
-Jika Anda membangun pembukti teorema di atas Verum atau
-mengintegrasikan penalar otomatis eksternal, lanjutkan membaca.
+Jika Anda menulis kode aplikasi biasa, Anda tidak memerlukan modul ini.
+Jika Anda sedang membangun perkakas verifikasi, jembatan asisten-pembuktian,
+atau layanan perbandingan teori otomatis di atas Verum, lanjutkan membaca.
 :::
 
 ## Tata letak modul {#module-layout}
 
-| Modul | Operasi |
-|---|---|
-| `core` | Memuat teori, menerjemahkan klaim, memeriksa koherensi, dan mengaudit kebergantungan |
-| `protocol` | Menyalurkan permintaan dan menyandikan hasil JSON |
-| `coord` | Menyelesaikan kerangka kerja yang dipublikasikan menjadi koordinat |
-| `congruence_closure` | Memutuskan kesamaan antar-term dengan simbol fungsi tak terinterpretasi |
-| `bridges` | Menerjemahkan antar-representasi teori yang didukung |
+| Submodul | Cincin | Operasi |
+| --- | --- | --- |
+| `core.theory_interop.core` | Cincin 5 | Memuat teori, menerjemahkan klaim (manual atau berbantuan orakel), memeriksa koherensi descent, mengaudit graf ketergantungan, dan mengklasifikasikan putusan |
+| `core.theory_interop.protocol` | Cincin 5 | Tipe kawat JSON-RPC 2.0, pengurai parameter bertipe, server berstatus, dan penyalur (dispatcher) metode |
+| `core.theory_interop.coord` | Cincin 3 | Klasifikasi putusan obstruksi (`TranslationVerdict`), aljabar `Ordinal` terhitung, dan koordinat MSFS `(framework, ν, τ)` |
+| `core.theory_interop.congruence_closure` | Cincin 5 | Penutupan kongruensi Nieuwenhuis–Oliveras atas DAG term dasar (ground-term) berhingga |
+| `core.theory_interop.bridges` | Cincin 5 | Registri jembatan Morita lintas kerangka kerja (`MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT`) dan penanda translasi berarah |
 
 ## Tumpukan arsitektur {#architecture-stack}
 
-`core.theory_interop` adalah **lapisan aplikasi** dari tumpukan matematika
-yang jauh lebih besar di bawah [`math`](/id/docs/stdlib/math). Pemanggil memperoleh API
-satu baris; teori kategori tetap berada di luar titik pemanggilan.
+`core.theory_interop` adalah **lapisan aplikasi** di atas fondasi matematis di
+bawah [`core.math`](/id/docs/stdlib/math). Konsumen `core.math` lainnya —
+verifikasi, meta-teorema keabsahan kernel, dan logika pemisahan — tidak
+menanggung biaya impor server JSON-RPC maupun registri jembatan.
 
-Pemisahan ini disengaja. `core/math/` adalah rumah kanonis bagi
-primitif matematika dan dapat digunakan kembali dari mana saja; modul ini adalah
-antarmuka sempit yang berhadapan dengan pengguna untuk interoperabilitas teori. Hal lain yang
-dibangun di atas `core/math/` — verifikasi, metateorema kesahihan kernel,
-logika pemisahan — tidak menanggung biaya impor server JSON-RPC atau
-registri jembatan.
-
-```
-Lapisan aplikasi interoperabilitas teori (modul ini)
- ├── core.vr      — load_theory, translate, check_coherence, audit
- └── protocol.vr  — server JSON-RPC (theory/list, claim/translate, …)
+```text
+Lapisan aplikasi theory-interop (core.theory_interop)
+ ├── core.vr               — load_theory, translate, translate_with_oracle, check_coherence, audit
+ ├── protocol.vr           — server JSON-RPC (theory/list, theory/load, claim/translate, …)
+ ├── coord.vr              — TranslationVerdict, Ordinal, MsfsCoord, MsfsTheoremCoord (Cincin 3)
+ ├── congruence_closure.vr — penutupan kongruensi term dasar Nieuwenhuis-Oliveras
+ └── bridges/              — owl2_to_htt, htt_to_owl2, oc_dc_bridge, registri MoritaBridgePair
         │
         ▼
-Fondasi matematika (core/math/)
- ├── epistemic.vr       — EpistemicStatus, Theory, dan cakupan klaim berhingga
+Fondasi matematis (core.math)
+ ├── epistemic.vr       — EpistemicStatus, Theory, Claim, propagasi status
  ├── infinity_topos.vr  — ∞-topos, descent, pelanggaran koherensi
- ├── kan_extension.vr   — Lan/Ran, kategori koma, obstruksi
- ├── quantum_logic.vr   — keadaan epistemik kuantum, matriks densitas
- ├── giry.vr            — monad Giry, orakel LLM
- ├── cohesive.vr        — modalitas kohesif (Π ⊣ Disc ⊣ Γ ⊣ coDisc)
+ ├── kan_extension.vr  — Lan/Ran, kategori koma, obstruksi
+ ├── quantum_logic.vr  — status epistemik kuantum, matriks densitas
+ ├── giry.vr           — monad Giry, LlmOracle, sample_above
+ ├── cohesive.vr       — modalitas kohesif (Π ⊣ Disc ⊣ Γ ⊣ coDisc)
  ├── day_convolution.vr — Day ⊗, ekstensi kognitif
- └── hott.vr            — HoTT kubikal, tipe jalur, ekuivalensi
+ └── hott.vr           — HoTT kubikal, tipe jalur, ekuivalensi
 ```
 
 ## Mulai cepat {#quick-start}
@@ -78,271 +77,386 @@ mount core.theory_interop.core.{new_registry, load_theory};
 fn main() {
     let mut registry = new_registry();
     let mut theory = Theory.new("Geometry");
-    assert(theory.add_claim(Claim.new("point", ClaimType.Concept,
-        "An object in the plane", EpistemicStatus.Definition)));
+    assert(theory.add_claim(Claim.new(
+        "point",
+        ClaimType.Concept,
+        "An object in the plane",
+        EpistemicStatus.Definition,
+    )));
     let loaded = load_theory(&mut registry, theory).unwrap();
     assert_eq(loaded.claim_count(), 1);
     assert_eq(loaded.handle(), 1);
 }
 ```
 
-## Tipe inti {#core-types}
+## Operasi inti (`core.theory_interop.core`) {#core-operations-core-theoryinterop-core}
 
-### Registri {#registry}
+### Registri dan pemuatan teori {#registry-and-theory-loading}
 
-`new_registry()` mengembalikan registri kosong. `list_theories(&registry)` mengembalikan
-nama-nama dalam urutan pemuatan. `find_theory(&registry, &name)` mengembalikan entri
-pinjaman saat nama tersebut ada. `load_theory` mengembalikan `None` untuk nama yang kosong atau
-sudah terdaftar. Pemuatan berikutnya yang berhasil menerima handle berikutnya.
-
-### `LoadedTheory` {#loadedtheory}
-
-`handle()` mengidentifikasi entri. `claim_count()` menghitung pernyataan dan
-`dependency_count()` menghitung setiap tepi berarah secara individual. `snapshot()` mengembalikan
-graf milik sendiri untuk operasi seperti perambatan status.
-
-### Pemuatan {#loading}
+`new_registry()` mengembalikan `TheoryRegistry` kosong. `list_theories(&registry)`
+mengembalikan nama-nama terdaftar dalam urutan pemuatan. `find_theory(&registry, &name)`
+mengembalikan `Maybe<&LoadedTheory>`. `load_theory(&mut registry, theory)`
+mengembalikan `Maybe.None` untuk nama kosong atau duplikat tanpa menghabiskan
+handle; setiap teori yang diterima memperoleh handle bilangan bulat berurutan
+berikutnya dimulai dari `1`.
 
 `Theory.new(name)` membuat graf klaim bernama yang kosong. `add_claim(claim)`
-menerima setiap pengidentifikasi klaim tak kosong satu kali. Pengidentifikasi mempertahankan urutan
-penyisipannya, yang menentukan indeks yang digunakan dalam pemetaan klaim. `add_dependency(source,
-target)` mencatat tepi dari klaim yang diketahui ke suatu prasyarat. Metode ini menolak
-target kosong dan tepi duplikat, serta mempertahankan target yang hilang untuk auditor.
+menerima setiap pengenal klaim tak-kosong satu kali dalam urutan penyisipan
+(yang mendefinisikan indeks bilangan bulat dalam pemetaan klaim).
+`add_dependency(source, target)` mencatat tepi prasyarat dari klaim yang
+dikenal, menolak target kosong dan tepi duplikat sembari mempertahankan target
+yang hilang agar auditor dapat melaporkannya sebagai referensi menggantung.
 
-## Penerjemahan {#translation}
+| Tipe / Fungsi | Tanda tangan | Semantik |
+| --- | --- | --- |
+| `TheoryRegistry` | `{ theories: List<LoadedTheory>, translations: List<TranslationRecord>, next_handle: Int }` | Registri dalam memori untuk teori yang dimuat dan translasi yang dicatat |
+| `new_registry` | `fn() -> TheoryRegistry` | Membuat registri kosong (`next_handle: 1`) |
+| `LoadedTheory` | `{ theory: Theory, registry_handle: Int, claim_count: Int, dependency_count: Int }` | Metode: `handle(&self) -> Int`, `claim_count(&self) -> Int`, `dependency_count(&self) -> Int`, `snapshot(&self) -> Theory` |
+| `load_theory` | `fn(registry: &mut TheoryRegistry, theory: Theory) -> Maybe<LoadedTheory>` | Mendaftarkan nama teori yang unik dan tak-kosong |
+| `find_theory` | `fn(registry: &TheoryRegistry, name: &Text) -> Maybe<&LoadedTheory>` | Meminjam entri teori terdaftar berdasarkan nama |
+| `list_theories` | `fn(registry: &TheoryRegistry) -> List<Text>` | Nama terdaftar dalam urutan penerimaan |
+| `TheoryRegistry.has_translation` | `fn(&self, source: &Text, target: &Text) -> Bool` | `true` jhj terdapat catatan translasi untuk `(source, target)` |
+| `TheoryRegistry.translate_claims` | `fn(&mut self, source: &Text, target: &Text, mapping: &List<(Int, Int)>) -> Maybe<TranslationResult>` | Memvalidasi dan mencatat (atau mengganti secara atomik) pemetaan klaim; pemetaan tak valid mempertahankan catatan sebelumnya |
 
-### `TranslationResult` {#translationresult}
+### Translasi dan pemetaan berbantuan orakel {#translation-and-oracle-assisted-mapping}
 
-Setiap target memiliki tempat di dalam hasil. `optimistic_rank(index)` mengembalikan
-status terkuat di antara klaim yang dipetakan ke sana. `conservative_rank(index)`
-mengembalikan status terlemah. Keduanya mengembalikan `None` jika target tidak memiliki kontribusi atau
-indeks berada di luar jangkauan. `target_count()` mencakup target yang tidak dipetakan.
+Setiap klaim target menerima sebuah slot dalam `TranslationResult`.
+`optimistic_rank(index)` mengembalikan peringkat status sumber terkuat yang
+dipetakan ke target tersebut, dan `conservative_rank(index)` mengembalikan yang
+terlemah (keduanya mengembalikan `Maybe.None` untuk target tak terpetakan atau
+indeks di luar jangkauan). `target_count()` menghitung semua klaim target,
+termasuk yang tidak terpetakan.
 
-Untuk target yang dipetakan, obstruksinya adalah jarak mutlak antara
-peringkat status konservatif dan asli, dibagi dengan nilai terbesar antara satu dan
-peringkat asli, dibatasi maksimal satu. Target yang tidak dipetakan berkontribusi satu.
-`quality()` sama dengan satu dikurangi rata-rata obstruksi. Target kosong memiliki
-kualitas satu.
+Untuk setiap target terpetakan, obstruksi lokal adalah
+`min(|conservative - original| / max(original, 1), 1.0)`. Setiap target yang
+tidak terpetakan menyumbangkan `1.0`. `quality()` sama dengan
+`1.0 - average_obstruction()`, dan teori target yang kosong memiliki kualitas `1.0`.
 
-### Operasi {#operations}
+| Tipe / Fungsi | Tanda tangan | Semantik |
+| --- | --- | --- |
+| `TranslationRecord` | `{ source_name: Text, target_name: Text, mapping: List<(Text, Text)>, deviation: Float }` | Korespondensi tersimpan antara dua teori bernama |
+| `TranslationResult` | Metode: `target_count(&self) -> Int`, `optimistic_rank(&self, index: Int) -> Maybe<Int>`, `conservative_rank(&self, index: Int) -> Maybe<Int>`, `average_obstruction(&self) -> Float`, `maximum_obstruction(&self) -> Float`, `quality(&self) -> Float` | Batas status per-target dan statistik obstruksi agregat |
+| `translate` | `fn(source: &LoadedTheory, target: &LoadedTheory, partial_map: &List<(Int, Int)>) -> Maybe<TranslationResult>` | Mengevaluasi fungsi parsial dari pasangan `(source_idx, target_idx)`; mengembalikan `Maybe.None` pada indeks sumber berulang atau di luar jangkauan |
+| `translate_with_oracle` | `fn<C: InfinityCategory, D: InfinityCategory>(source: &LoadedTheory, target: &LoadedTheory, oracle: &LlmOracle<C, D>, confidence: Float{> 0.0 && <= 1.0}) -> Maybe<TranslationResult>` | Meminta `sample_above(oracle, &ctx, confidence)` untuk setiap klaim sumber menggunakan `ContextEmbedding` yang diturunkan dari ID klaim, menyelesaikan ID klaim target yang cocok, melewati entri di luar kosakata atau keyakinan rendah, lalu mendelegasikan ke `translate` |
+| `translation_verdict` | `fn(result: &TranslationResult) -> TranslationVerdict` | Mengklasifikasikan `result.average_obstruction()` melalui `verdict_of` |
+| `translation_admits` | `fn(result: &TranslationResult) -> Bool` | `true` untuk setiap putusan selain `TranslationVerdict.Untranslatable` |
 
-`translate(&source, &target, &mapping)` mengembalikan `Some(result)` untuk fungsi parsial
-yang valid. Setiap pasangan menghubungkan indeks sumber ke indeks target.
-Beberapa sumber dapat dipetakan ke satu target. Sumber yang berulang atau indeks
-di luar jangkauan mengembalikan `None`.
+### Pemeriksaan koherensi {#coherence-checking}
 
-`registry.translate_claims(&source_name, &target_name, &mapping)` juga
-mencatat korespondensi tersebut untuk pemeriksaan koherensi. Pemanggilan yang berhasil menggantikan
-korespondensi sebelumnya untuk pasangan terurut tersebut. Pemetaan yang tidak valid
-tetap mempertahankan catatan sebelumnya.
+`check_coherence(&registry, &pairs)` memeriksa translasi yang tercatat untuk
+pasangan nama teori berurutan yang diberikan. Catatan yang hilang menimbulkan
+pelanggaran; untuk pasangan yang dapat dikomposisikan, ia memeriksa bahwa klaim
+terpetakan berlanjut ke teori berikutnya serta membandingkan translasi langsung
+dengan translasi komposisi dan deviasinya.
 
-## Koherensi {#coherence}
+`CoherenceResult` mengimplementasikan `Display` dan `Debug` (`Eq` sengaja tidak
+disertakan karena `Obstruction` membawa `List<CoherenceViolation>`).
 
-### `CoherenceResult` {#coherenceresult}
+| Tipe / Fungsi | Tanda tangan | Semantik |
+| --- | --- | --- |
+| `CoherenceResult` | `Coherent { global_quality: Float } \| Obstruction { violations: List<CoherenceViolation>, severity: Float }` | Metode: `violation_count(&self) -> Int`, `obstruction_severity(&self) -> Maybe<Float>` |
+| `check_coherence` | `fn(registry: &TheoryRegistry, translation_pairs: &List<(Text, Text)>) -> CoherenceResult` | Pemeriksaan koherensi descent atas translasi yang tercatat |
+| `is_coherent` | `fn(result: &CoherenceResult) -> Bool` | `true` untuk `Coherent`, `false` untuk `Obstruction` (bahkan jika `severity == 0.0`) |
+| `coherence_quality` | `fn(result: &CoherenceResult) -> Float` | Mengembalikan `global_quality` ketika `Coherent`, atau `max(0.0, 1.0 - severity)` ketika `Obstruction` |
 
-`is_coherent(&result)` melaporkan putusannya. `coherence_quality(&result)`
-melaporkan kualitas global. Hasil yang terhalang juga mengekspos
-`violation_count()` dan `obstruction_severity()`.
+### Audit ketergantungan (`AuditResult`) {#dependency-auditing-auditresult}
 
-### Operasi {#operations-1}
+`audit_theory(&mut theory)` mempropagasi status di seluruh graf klaim
+(menurunkan status klaim yang prasyaratnya berstatus lebih lemah) dan menelusuri
+graf secara iteratif untuk mendeteksi siklus serta referensi menggantung.
+Kesehatan dihitung sebagai `1.0 - min(total_issues / claim_count, 1.0)` (atau
+`1.0` ketika `claim_count == 0`). `audit_meta()` mengaudit meta-teori bawaan
+tiga-klaim `T_meta`.
 
-`check_coherence(&registry, &pairs)` memeriksa penerjemahan yang tercatat untuk
-pasangan terurut nama teori yang diberikan. Catatan yang hilang menghasilkan pelanggaran.
-Untuk pasangan yang dapat dikomposisikan, fungsi ini memeriksa apakah klaim yang dipetakan dapat berlanjut ke
-teori berikutnya. Bila terdapat penerjemahan langsung, fungsi ini membandingkan target
-klaim aktual serta deviasi antara penerjemahan langsung dan penerjemahan terkomposisi.
+```verum
+public type AuditResult is {
+    theory_name:           Text,
+    claim_count:           Int,
+    dependency_count:      Int,
+    status_changes:        List<StatusChange>,
+    circular_dependencies: List<List<Text>>,
+    dangling_references:   List<(Text, Text)>,
+    health:                Float,
+};
+```
 
-## Pengauditan {#auditing}
+Metode pengakses pada `AuditResult`: `name(&self) -> Text`,
+`claim_count(&self) -> Int`, `dependency_count(&self) -> Int`,
+`status_change_count(&self) -> Int`, `cycle_count(&self) -> Int`,
+`dangling_count(&self) -> Int`, dan `health(&self) -> Float`.
 
-`audit_theory(&mut theory)` merambatkan status melalui graf klaim.
-Klaim dengan prasyarat yang lebih lemah dapat diturunkan peringkatnya. Hasilnya melaporkan
-jumlah perubahan status, siklus kebergantungan yang terdeteksi dan referensi menggantung,
-serta jumlah klaim dan tepi. Operasi RPC mengaudit cuplikan milik sendiri.
-`audit_meta()` mengaudit graf tiga-klaim bawaan.
+Teorema formal terbuktikan (`@verify(formal)`, `proof by auto`) di
+`core.theory_interop.core`: `yoneda_fully_faithful`,
+`translation_quality_bounded`, `coherent_translations_compose`,
+`meta_audit_succeeds`, dan `zero_obstruction_exact`.
 
-## Protokol JSON-RPC (`protocol.vr`) {#json-rpc-protocol-protocol-vr}
+## Protokol kawat JSON-RPC (`core.theory_interop.protocol`) {#json-rpc-wire-protocol-core-theoryinterop-protocol}
 
-### Tipe amplop {#envelope-types}
+### Tipe amplop dan pembantu respons {#envelope-types-and-response-helpers}
 
-Bangun permintaan dengan `JsonRpcRequest.new(id, method, params)`. ID berupa
-bilangan bulat dan parameternya berupa teks objek JSON. Respons mempertahankan
-ID tersebut. Respons yang berhasil membawa teks JSON di `result()`. Pada kegagalan,
-`error_code(&response)` mengembalikan kode numeriknya.
+| Tipe / Fungsi | Tanda tangan / Field | Semantik |
+| --- | --- | --- |
+| `JsonRpcRequest` | `{ id: Int, method: Text, params: Text }` | Konstruktor `JsonRpcRequest.new(id, method, params)`; `id = -1` menandai notifikasi |
+| `JsonRpcResponse` | `{ id: Int, result: Maybe<Text>, error: Maybe<JsonRpcError> }` | Pengakses `id(&self) -> Int`, `result(&self) -> Maybe<Text>`; tepat satu dari `result` atau `error` terisi |
+| `JsonRpcError` | `{ code: Int, message: Text }` | Mengimplementasikan `Display`, `Debug`, `PartialEq`, `Eq` |
+| `make_request` | `fn(method: Text, params: Text) -> JsonRpcRequest` | Konstruktor praktis yang menetapkan `id = 1` |
+| `is_ok` | `fn(resp: &JsonRpcResponse) -> Bool` | `true` jhj `resp.result` adalah `Maybe.Some(_)` |
+| `is_err` | `fn(resp: &JsonRpcResponse) -> Bool` | `true` jhj `resp.error` adalah `Maybe.Some(_)` |
+| `error_code` | `fn(resp: &JsonRpcResponse) -> Int` | Mengembalikan kode galat numerik, atau `0` bila tidak ada galat |
 
-### Rekaman parameter bertipe {#typed-parameter-records}
+### Rekaman parameter bertipe dan pengurai {#typed-parameter-records-and-parsers}
 
-Dekoder membaca dokumen JSON yang lengkap dan menolak kunci objek yang didekodekan secara
-duplikat. Badan pemuatan berisi larik opsional `claims` dan `dependencies`.
-Sebuah klaim menyediakan `id` uniknya, `claim_type`, teks `content`,
-dan `status` menggunakan nama varian dari `core.math.epistemic`. Setiap
-kebergantungan adalah pasangan pengidentifikasi klaim. Peta penerjemahan berisi pasangan
-indeks bilangan bulat. Permintaan koherensi berisi pasangan nama teori.
-Badan atau larik pasangan juga dapat diberikan sebagai string bersandi JSON.
+Pendekode parameter mengurai satu dokumen JSON lengkap melalui penguraian JSON
+ketat (`core.encoding.json.parse_strict`) dan menolak kunci objek duplikat,
+field tak dikenal di dalam badan teori, atau pengenal kosong. Muatan `body`
+atau array pasangan (`map` / `pairs`) dapat diteruskan langsung sebagai JSON
+maupun bersarang sebagai string terkode-JSON.
 
-### Server {#server}
+| Rekaman | Field | Fungsi pengurai |
+| --- | --- | --- |
+| `LoadParams` | `{ theory: Theory }` | `parse_load_params(params: &Text) -> Maybe<LoadParams>` — mengharapkan `name` dan `body` (`claims` dan/atau `dependencies`) |
+| `TranslateParams` | `{ source: Text, target: Text, mapping: List<(Int, Int)> }` | `parse_translate_params(params: &Text) -> Maybe<TranslateParams>` — mengharapkan `source`, `target`, dan `map` opsional |
+| `AuditParams` | `{ theory_name: Text }` | `parse_audit_params(params: &Text) -> Maybe<AuditParams>` — mengharapkan `theory` |
+| `CoherenceParams` | `{ pairs: List<(Text, Text)> }` | `parse_coherence_params(params: &Text) -> Maybe<CoherenceParams>` — mengharapkan `pairs` |
 
-`new_server()` mengembalikan server kosong. `handle_request(&mut server, request)`
-(juga diekspor ulang di akar payung sebagai `serve_request`)
-mengonsumsi sebuah permintaan dan mengembalikan responsnya. Klaim, pemetaan, atau kebergantungan yang
-cacat menghasilkan galat `-32602` sebelum server memublikasikan status baru.
-Memuat nama yang sudah ada juga merupakan galat. Teori yang tidak dikenal menghasilkan
-`1001`. Permintaan koherensi tanpa penerjemahan yang tercatat menghasilkan
-`1002`. Metode yang tidak dikenal menghasilkan `-32601`.
+Setiap objek klaim dalam `body.claims` harus membawa tepat empat field:
+`id`, `claim_type` (nama varian `ClaimType`), `content`, dan `status`
+(nama varian `EpistemicStatus`).
 
-### Katalog metode {#method-catalogue}
+### Server dan katalog metode {#server-and-method-catalogue}
 
-| Metode | Parameter | Hasil |
-|---|---|---|
-| `theory/list` | Objek | Nama teori terdaftar dalam urutan pemuatan |
-| `theory/load` | `name`, `body` | Nama terdaftar dan handle |
-| `theory/audit` | `theory` | Jumlah, perubahan status, jumlah siklus dan referensi menggantung, kesehatan |
-| `claim/translate` | `source`, `target`, `map` opsional | Jumlah ekstensi, obstruksi rata-rata dan maksimum, kualitas |
-| `theory/coherence` | `pairs` | Putusan koherensi dan kualitas global atau tingkat keparahan |
-| `meta/audit` | Objek | Hasil audit bawaan |
+`new_server()` mengembalikan `TheoryInteropServer` kosong.
+`handle_request(&mut server, req)` (diekspor ulang di akar payung sebagai
+`serve_request`) menyalurkan satu permintaan dan mengembalikan responsnya.
 
-## Contoh {#example}
+| Metode | Parameter | Hasil JSON berhasil |
+| --- | --- | --- |
+| `theory/list` | Objek JSON (`{}`) | Array nama teori terdaftar dalam urutan pemuatan |
+| `theory/load` | `name`, `body` | `{ "loaded": true, "name": "...", "handle": <Int> }` |
+| `theory/audit` | `theory` | Hitungan (`claims`, `dependencies`, `status_changes`, `circular_dependencies`, `dangling_references`) dan `health` (mengaudit cuplikan dimiliki) |
+| `claim/translate` | `source`, `target`, `map` opsional | `optimistic_count`, `conservative_count`, `obstruction_avg`, `obstruction_max`, `quality` |
+| `theory/coherence` | `pairs` | `{ "coherent": true, "global_quality": ..., "violations": [] }` atau `{ "coherent": false, "severity": ..., "violation_count": ... }` |
+| `meta/audit` | Objek JSON (`{}`) | Hasil audit `T_meta` bawaan |
 
-Permintaan pemuatan dapat membawa objek JSON biasa sebagai badannya.
+**Kode galat yang dikembalikan oleh penyalur:**
+
+| Kode | Arti |
+| --- | --- |
+| `-32601` | Metode tidak dikenal |
+| `-32602` | Parameter tidak valid atau cacat, nama teori duplikat, atau pemetaan klaim di luar jangkauan |
+| `1001` | Teori bernama tidak ditemukan dalam registri |
+| `1002` | Pasangan teori yang diminta tidak memiliki translasi tercatat selama `theory/coherence` |
+
+Contoh muatan parameter `theory/load`:
 
 ```json
 {"name":"Geometry","body":{"claims":[{"id":"point","claim_type":"Concept","content":"An object in the plane","status":"Definition"}],"dependencies":[]}}
 ```
 
-## Jembatan lintas kerangka kerja (`bridges/`) {#cross-framework-bridges-bridges}
+## Jembatan lintas kerangka kerja (`core.theory_interop.bridges`) {#cross-framework-bridges-core-theoryinterop-bridges}
 
-Penerjemahan konkret antar kerangka kerja eksternal bernama. Setiap
-jembatan merupakan artefak penopang beban yang didaftarkan dengan
-penanda `@framework(...)` dan diaudit oleh
+`core.theory_interop.bridges` mendaftarkan paket penanda translasi berarah
+sebagai entri `MoritaBridgePair` terpadu yang diaudit oleh
 `verum audit --bridge-discharge`.
 
-### `bridges/owl2_to_htt.vr` + `bridges/htt_to_owl2.vr` — pasangan Morita {#bridges-owl2tohtt-vr-bridges-htttoowl2-vr-morita-pair}
+| Item | Tanda tangan / Nilai | Semantik |
+| --- | --- | --- |
+| `MoritaBridgePair` | `{ forward_framework, inverse_framework, verdict: TranslationVerdict, forward_markers: Int, inverse_markers: Int }` | Rekaman metadata untuk pasangan jembatan dua arah |
+| `is_morita_equivalent` | `fn(pair: MoritaBridgePair) -> Bool` | `true` jhj `pair.verdict` adalah `TranslationVerdict.Morita` |
+| `bridge_admits_round_trip` | `fn(pair: MoritaBridgePair) -> Bool` | Mendelegasikan ke `verdict_admits(pair.verdict)` |
+| `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | `true` jhj `pair.forward_markers == pair.inverse_markers` |
+| `bridge_round_trip_property` | `@framework(diakrisis, ...)` `axiom` | Klaim keabsahan generik yang menegaskan pasangan seimbang dan round-trip yang dapat diterima |
+| `MORITA_PAIR_OC_DC` | `forward: "oc_articulation"`, `inverse: "dc_enactment"`, penanda `1` / `1` | Pasangan Morita AC/OC terdaftar |
+| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`, `inverse: "lurie_htt"`, penanda `31` / `31` (lihat catatan di bawah) | Pasangan Morita OWL 2 ↔ HTT terdaftar untuk fragmen yang dapat diputuskan DL |
+| `registered_morita_pairs` | `fn() -> List<MoritaBridgePair>` | Mengembalikan `[MORITA_PAIR_OC_DC, MORITA_PAIR_OWL2_HTT]` |
 
-**Pasangan ekuivalen Morita** OWL 2 Direct Semantics ↔ Higher Topos Theory.
-Jembatan maju (`owl2_to_htt.vr`) memetakan
-setiap operator OWL 2 ke citra kategorisnya dalam HTT
-(presheaf / monomorfisme / pasangan adjoin / kategori funktor);
-jembatan balik (`htt_to_owl2.vr`) memetakan setiap citra HTT kembali
-ke pra-citra OWL 2-nya. **31 penanda di setiap arah**, dipasangkan
-1-ke-1.
+### `bridges.owl2_to_htt` dan `bridges.htt_to_owl2` {#bridges-owl2tohtt-and-bridges-htttoowl2}
 
-**Entri registri tunggal.** Pasangan ini didaftarkan di
-`bridges/mod.vr` sebagai `MORITA_PAIR_OWL2_HTT`, menggunakan
-rekaman `MoritaBridgePair` terpadu yang merangkum setiap pasangan jembatan
-yang disertakan Verum. Tidak ada pengklasifikasi `Fidelity` per jembatan
-atau modul bolak-balik per jembatan: enum kanonis
-`TranslationVerdict` dari `core.theory_interop.coord`
-mengklasifikasikan setiap pasangan secara seragam, dan satu aksioma tunggal
-`bridge_round_trip_property` menopang klaim kesahihan setiap pasangan.
+Jembatan maju (`owl2_to_htt.vr`) memetakan operator OWL 2 Direct Semantics
+(`core.math.frameworks.owl2_fs`) ke citra kategoris Lurie HTT (presheaf,
+monomorfisme, pasangan adjoint, limit/kolimit, dan funktor diperkaya), dan
+jembatan balik (`htt_to_owl2.vr`) memetakan citra HTT tersebut kembali ke
+pra-citra OWL 2 untuk fragmen yang dapat diputuskan DL. Kedua berkas
+mendeklarasikan **30 aksioma publik** di enam tingkatan: 5 aksioma tingkat kelas,
+6 aksioma properti objek, 8 aksioma bendera karakteristik, 7 aksioma ekspresi
+kelas, 2 aksioma individu, dan 2 aksioma properti data.
 
-**Klaim kesahihan.** Penerjemahan setia sesuai W3C OWL 2 Direct
-Semantics §5.6 — tidak ada asumsi dunia-tertutup yang disisipkan secara
-diam-diam. Ekuivalensi Morita dikomitmenkan secara struktural melalui
-pemasangan penanda terpadu dan aksioma tunggal
-`bridge_round_trip_property` yang menopang setiap pasangan terdaftar.
+:::note{title="Catatan jembatan OWL 2 ↔ HTT saat ini"}
+1. **Metadata jumlah penanda:** baik `owl2_to_htt.vr` maupun `htt_to_owl2.vr`
+   mendeklarasikan **30** aksioma translasi publik, sementara konstanta metadata
+   `MORITA_PAIR_OWL2_HTT` di `bridges/mod.vr` saat ini mencatat
+   `forward_markers: 31` dan `inverse_markers: 31`.
+2. **Asimetri parameterisasi saksi:** `owl2_to_htt.vr` mendeklarasikan aksioma
+   berparameter saksi yang dikuantifikasi atas `Interpretation` dan ekspresi
+   sumber OWL 2, sedangkan `htt_to_owl2.vr` masih mendeklarasikan aksioma
+   placeholder tanpa parameter `() -> Bool ensures true` yang menunggu penguatan
+   berparameter saksi.
+3. **Cakupan fragmen:** translasi bersifat setia untuk fragmen OWL 2 DL
+   Direct Semantics tanpa menyuntikkan asumsi dunia tertutup; objek HTT lebih
+   tinggi di luar fragmen yang dapat diputuskan DL hanya diaproksimasi.
+:::
 
-**Referensi silang:**
+### `bridges.oc_dc_bridge` {#bridges-ocdcbridge}
 
-- [Verifikasi → Integrasi OWL 2](/id/docs/verification/owl2)
-  — tumpukan OWL 2 lengkap.
-- [Buku Resep → Penalaran OWL 2](/id/docs/cookbook/owl2-reasoning)
-  — demo ujung-ke-ujung bergaya Pizza.
-- [Paket kerangka kerja `owl2_fs`](/id/docs/verification/framework-axioms)
-  — inventaris aksioma kerangka kerja.
+Beroperasi pada `Articulation` dan `Enactment` dari `core.action`:
 
-### `bridges/oc_dc_bridge.vr` {#bridges-ocdcbridge-vr}
+| Item | Jenis / Tanda tangan | Semantik |
+| --- | --- | --- |
+| `translate` | `fn(alpha: Articulation) -> Enactment` | Adjoint kiri `epsilon(alpha)` |
+| `inverse` | `fn(e: Enactment) -> Articulation` | Adjoint kanan `alpha_of(e)` |
+| `canonicalize` | `fn(alpha: Articulation) -> Articulation` | Wakil kanonik identitas pada fragmen saat ini |
+| `GaugeDecision` | `Equivalent { canonical_rep } \| Distinct { left_normal, right_normal }` | Saksi ekuivalensi/pemisahan konstruktif |
+| `decide_gauge_on_fragment` | `fn(alpha_1: Articulation, alpha_2: Articulation) -> GaugeDecision` | Membandingkan artikulasi terkanonikalisasi secara konstruktif |
+| `GaugeVerdict` | `Decidable \| SemiDecidable \| Undecidable` | Klasifikasi keterputusan operasional |
+| `gauge_verdict_for` | `fn(_alpha_1: &Articulation, _alpha_2: &Articulation) -> GaugeVerdict` | Saat ini mengembalikan `GaugeVerdict.SemiDecidable` secara konservatif untuk setiap pasangan |
+| `RoundTripCertificate`, `Sigma1Certificate`, `UndecidabilityReduction` | Rekaman saksi | Saksi terstruktur untuk aksioma Diakrisis Bab 16 (`round_trip_property`, `gauge_decidability_finite`, `gauge_semi_decidability_recursive`, `gauge_undecidable_general`) |
 
-Jembatan ini beroperasi pada rekaman `Articulation` dan `Enactment` dari
-`core.action`. `translate(articulation)` membuat sebuah enactment yang berisi
-articulation yang diberikan. `inverse(enactment)` mengembalikan articulation
-tersimpan tersebut, dengan mempertahankan kerangka kerja, sitasi, dan silsilahnya.
+## Koordinat MSFS dan aljabar ordinal (`core.theory_interop.coord`) {#msfs-coordinates-and-ordinal-algebra-core-theoryinterop-coord}
 
-`canonicalize(articulation)` mengembalikan masukannya. `decide_gauge_on_fragment`
-membandingkan articulation yang dikanonisasi dan mengembalikan sebuah
-`GaugeDecision` konstruktif (`Equivalent { canonical_rep }` atau
-`Distinct { left_normal, right_normal }`). Predikat tolok
-`gauge_verdict_for(&left, &right)` menerima dua articulation dan mengembalikan
-`GaugeVerdict.SemiDecidable` untuk setiap pasangan. Modul ini juga mendefinisikan
-rekaman saksi `RoundTripCertificate`, `Sigma1Certificate`, dan
-`UndecidabilityReduction`, bersama dengan aksioma kerangka kerja Diakrisis atas
-tipe-tipe tersebut. `bridges/mod.vr` mendaftarkan baik `MORITA_PAIR_OC_DC` maupun
-`MORITA_PAIR_OWL2_HTT` dalam `registered_morita_pairs()`.
+### `Ordinal` {#ordinal}
 
----
+`Ordinal` mengodekan ordinal terhitung berbentuk `ω · n + k` di bawah `ε_0`
+menggunakan `{ omega_coefficient: Int, finite_offset: Int }`, diurutkan secara
+leksikografis.
 
-## Koordinat MSFS (`coord.vr`) {#msfs-coordinate-coord-vr}
+| Fungsi | Tanda tangan | Semantik |
+| --- | --- | --- |
+| `ord_zero` | `fn() -> Ordinal` | `0` (`omega_coefficient: 0, finite_offset: 0`) |
+| `ord_finite` | `fn(n: Int) -> Ordinal` | Ordinal berhingga `n` |
+| `ord_omega` | `fn() -> Ordinal` | `ω` (`omega_coefficient: 1, finite_offset: 0`) |
+| `ord_omega_plus` | `fn(k: Int) -> Ordinal` | `ω + k` |
+| `ord_omega_times` | `fn(n: Int) -> Ordinal` | `ω · n` |
+| `ord_omega_times_plus` | `fn(n: Int, k: Int) -> Ordinal` | `ω · n + k` |
+| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Urutan ketat leksikografis (`omega_coefficient` lalu `finite_offset`) |
+| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Kesetaraan per-komponen |
+| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | Maksimum leksikografis |
+| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient == 0` |
+| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient > 0` |
+| `ord_as_text` | `fn(o: Ordinal) -> Text` | Merender `"0"`, `"2"`, `"ω"`, `"ω+1"`, `"ω·2+1"`, dll. (offset satu digit dirender literal; offset di luar `0..=9` dirender sebagai `"n"`) |
 
-`coord_of(articulation)` mengembalikan `MsfsCoord` yang berisi nama kerangka
-kerjanya, suatu ordinal ν, dan nilai Boolean τ. Nilai τ benar dirender sebagai intensional
-dan τ salah dirender sebagai ekstensional. Nama kerangka kerja menentukan
-koordinatnya. Dua articulation dengan kerangka kerja yang sama dan sitasi
-berbeda memiliki koordinat yang sama.
+### `MsfsCoord` dan `MsfsTheoremCoord` {#msfscoord-and-msfstheoremcoord}
+
+`MsfsCoord { framework: Text, ordinal: Ordinal, tau: Bool }` mencatat peringkat
+kedalaman `ν` suatu kerangka kerja dan bendera intensionalitas `τ` (`true` =
+intensional, `false` = ekstensional). `coord_of(articulation)` menyelesaikan nama
+kerangka kerja terhadap tabel kanonik di bawah ini (mengabaikan sitasi/garis
+keturunan). `auto_induced_epsilon_coord(c)` mempertahankan tripel `(framework, ν, τ)`
+yang sama (diverifikasi oleh `auto_induced_epsilon_coord_preserves(c)`).
 
 | Kerangka kerja | ν | τ |
 | --- | --- | --- |
-| `actic.raw` | 0 | ekstensional |
-| `petz_classification` | 2 | ekstensional |
-| `arnold_catastrophe` | 2 | intensional |
-| `owl2_fs` | 1 | intensional |
-| `lurie_htt` | ω | intensional |
-| `connes_reconstruction` | ω | ekstensional |
-| `baez_dolan` | ω + 1 | intensional |
-| `schreiber_dcct` | ω + 2 | intensional |
-| Nama kerangka kerja lainnya | 0 | intensional |
+| `actic.raw` | `0` | ekstensional (`false`) |
+| `owl2_fs` | `1` | intensional (`true`) |
+| `petz_classification` | `2` | ekstensional (`false`) |
+| `arnold_catastrophe` | `2` | intensional (`true`) |
+| `lurie_htt` | `ω` | intensional (`true`) |
+| `connes_reconstruction` | `ω` | ekstensional (`false`) |
+| `baez_dolan` | `ω + 1` | intensional (`true`) |
+| `schreiber_dcct` | `ω + 2` | intensional (`true`) |
+| Nama kerangka kerja lainnya | `0` | intensional (`true`) |
 
-`Ordinal` menyimpan koefisien bilangan bulat dari ω dan suatu offset berhingga.
-`ord_omega_times_plus(n, k)` membangun ω·n + k. `ord_lt` membandingkan
-koefisien terlebih dahulu lalu offset-nya. `theorem_coord` mempertahankan nama
-kerangka kerja dalam urutan masukan dan mengambil ordinal terbesar. Nilai τ-nya intensional
-bila setiap masukan bersifat intensional. Masukan kosong memiliki ordinal nol dan
-τ intensional.
+`MsfsTheoremCoord { frameworks: List<Text>, ordinal: Ordinal, tau: Bool }`
+mengagregasi ketergantungan multi-kerangka-kerja suatu teorema melalui
+`theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord` dan merendernya
+melalui `theorem_coord_as_text(t)`:
 
-`verdict_of(obstruction)` mengklasifikasikan penerjemahan berdasarkan skor obstruksinya.
-`verdict_admits` menerima empat putusan pertama pada tabel.
+- `frameworks` mempertahankan nama kerangka kerja masukan dalam urutan penyisipan.
+- `ordinal` mengambil supremum melalui `ord_max` (`ord_zero()` bila kosong).
+- `tau` bernilai `true` (intensional) jhj setiap koordinat masukan bersifat
+  intensional (`true` secara hampa bila kosong).
 
-| Obstruksi | `TranslationVerdict` |
-| --- | --- |
-| ≤ 0 | `Morita` |
-| Di atas 0 hingga 0.05 | `Strong` |
-| Di atas 0.05 hingga 0.20 | `Moderate` |
-| Di atas 0.20 hingga 0.50 | `Weak` |
-| Di atas 0.50 | `Untranslatable` |
+Pembantu koordinat tambahan: `msfs_coord(framework, ordinal, tau)`,
+`coord_as_text(c)`, dan `coord_eq(a, b)`.
 
----
+### `TranslationVerdict` {#translationverdict}
 
-## Penutupan kongruensi (`congruence_closure.vr`) {#congruence-closure-congruenceclosure-vr}
+`TranslationVerdict` (`Morita`, `Strong`, `Moderate`, `Weak`, `Untranslatable`;
+mengimplementasikan `PartialEq`, `Eq`, `Clone`, `Copy`, `Display`, `Debug`)
+mengklasifikasikan skor obstruksi melalui `verdict_of(obstruction: Float)`.
+`verdict_as_text` merender tag huruf kecil (`"morita"`, `"strong"`, `"moderate"`,
+`"weak"`, `"untranslatable"`), dan `verdict_admits` mengembalikan `true` untuk
+setiap varian kecuali `Untranslatable`.
 
-Mekanisme penutupan kongruensi berbasis union-find untuk fragmen
-kesamaan dari teori yang diimpor. Digunakan oleh jalur pemutaran ulang SMT ketika
-basis tepercaya perlu mengenali kesamaan struktural yang diangkat
-dari objek bukti milik pembukti eksternal. Implementasinya adalah
-E-graph bergaya Nelson-Oppen standar beserta perwakilan
-kuosien.
+| Obstruksi | `TranslationVerdict` | `verdict_admits` |
+| --- | --- | --- |
+| `<= 0.0` | `TranslationVerdict.Morita` | `true` |
+| `(0.0, 0.05]` | `TranslationVerdict.Strong` | `true` |
+| `(0.05, 0.20]` | `TranslationVerdict.Moderate` | `true` |
+| `(0.20, 0.50]` | `TranslationVerdict.Weak` | `true` |
+| `> 0.50` | `TranslationVerdict.Untranslatable` | `false` |
 
----
+## Penutupan kongruensi (`core.theory_interop.congruence_closure`) {#congruence-closure-core-theoryinterop-congruenceclosure}
+
+`core.theory_interop.congruence_closure` mengimplementasikan prosedur penutupan
+kongruensi term dasar **Nieuwenhuis–Oliveras** di atas
+`core.collections.union_find.UnionFindInt`. Penyelesaian Knuth–Bendix sengaja
+dihindari karena dapat divergen; penutupan kongruensi tabel-tanda-tangan atas
+DAG term dasar berhingga selalu berhenti dalam paling banyak `O(|terms|)` putaran
+(setiap putaran meng-hash tanda tangan term non-konstan `"symbol|c0,c1,..."`
+dalam `O(|terms| · α(|terms|) · arity_avg · log|terms|)`).
+
+### Referensi API {#api-reference}
+
+| Tipe / Fungsi | Tanda tangan / Field | Semantik |
+| --- | --- | --- |
+| `Term` | `{ id: Int, symbol: Text, args: List<Int>, arity: Int }` | Simpul dalam DAG term dasar berindeks bilangan bulat (`0..n`) |
+| `term_new` | `fn(id: Int, symbol: Text, args: List<Int>) -> Term` | Mengonstruksi term dan menyimpan tembolok `arity` |
+| `term_is_constant` | `fn(t: Term) -> Bool` | `true` jhj `t.arity == 0` |
+| `term_syntactic_eq` | `fn(a: Term, b: Term) -> Bool` | Kesetaraan sintaktis pra-penutupan pada `symbol`, `arity`, dan `args` |
+| `Equation` | `{ lhs: Int, rhs: Int }` | Kesamaan masukan `lhs ≡ rhs` atas ID term |
+| `equation_new` | `fn(lhs: Int, rhs: Int) -> Equation` | Mengonstruksi persamaan |
+| `EquationSet` | `{ terms: List<Term>, equations: List<Equation> }` | Semesta term berhingga lengkap dan persamaan yang akan ditutup |
+| `equation_set_new` | `fn(terms: List<Term>, equations: List<Equation>) -> EquationSet` | Mengonstruksi himpunan persamaan |
+| `CongruenceClosure` | `{ uf: UnionFindInt, iterations_to_fixpoint: Int }` | Kelas ekuivalensi akhir dan jumlah iterasi konvergensi |
+| `congruence_close` | `fn(eqs: EquationSet) -> CongruenceClosure` | Menyemai `UnionFindInt` dengan `eqs.equations` dan mengiterasi penggabungan tabel-tanda-tangan hingga titik tetap |
+| `closure_representative` | `fn(c: &CongruenceClosure, t_id: Int) -> Int` | ID wakil kanonik dari kelas ekuivalensi `t_id` |
+| `closure_merged` | `fn(c: &CongruenceClosure, t1_id: Int, t2_id: Int) -> Bool` | `true` jhj `t1_id` dan `t2_id` berbagi wakil yang sama |
+
+Aksioma batas-tepercaya `@framework(diakrisis, ...)` di `congruence_closure.vr`:
+`congruence_close_terminates`, `congruence_close_sound`,
+`congruence_close_complete`, dan `gauge_decidability_via_congruence_closure`.
+
+### Contoh: menurunkan `f(a) ≡ f(b)` dari `a ≡ b` {#example-deriving-f-a-f-b-from-a-b}
+
+```verum
+mount core.theory_interop.congruence_closure.{
+    closure_merged,
+    congruence_close,
+    equation_new,
+    equation_set_new,
+    term_new,
+};
+
+fn main() {
+    let t_a  = term_new(0, "a", []);
+    let t_b  = term_new(1, "b", []);
+    let t_fa = term_new(2, "f", [0]);
+    let t_fb = term_new(3, "f", [1]);
+
+    let eqs = equation_set_new([t_a, t_b, t_fa, t_fb], [equation_new(0, 1)]);
+    let closure = congruence_close(eqs);
+    assert(closure_merged(&closure, 2, 3));
+}
+```
 
 ## Status {#status}
 
 | Berkas | Status | Catatan |
-|---|---|---|
-| `core.vr` | **undocumented** | load / translate / check_coherence / audit lengkap — belum ada rangkaian kesesuaian di `core-tests/` |
-| `protocol.vr` | **undocumented** | enam metode JSON-RPC (`theory/list`, `theory/load`, `theory/audit`, `claim/translate`, `theory/coherence`, `meta/audit`) — belum ada rangkaian kesesuaian di `core-tests/` |
-| `congruence_closure.vr` | **undocumented** | union-find + aturan kongruensi + saturasi — belum ada rangkaian kesesuaian di `core-tests/` |
-| `coord.vr` | **unverified** | registri lengkap + penyelesai koordinat ordinal — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) |
-| `bridges/` | **complete** / campuran | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) mencakup `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT`, dan `registered_morita_pairs()`; `htt_to_owl2` mencakup fragmen DL-decidable tanpa ∞-groupoid |
+| --- | --- | --- |
+| `core.vr` | **unverified** | Registri, translasi, penyaluran orakel, koherensi descent, dan audit — belum ada rangkaian `core-tests/` |
+| `protocol.vr` | **unverified** | Enam metode JSON-RPC dan pengurai parameter bertipe — belum ada rangkaian `core-tests/` |
+| `congruence_closure.vr` | **unverified** | Penutupan kongruensi tabel-tanda-tangan — belum ada rangkaian `core-tests/` |
+| `coord.vr` | **unverified** | Aljabar ordinal, koordinat MSFS, dan putusan — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) dan [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
+| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) mencakup `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT`, dan `registered_morita_pairs()`; `htt_to_owl2` hanya mencakup fragmen yang dapat diputuskan DL dan saat ini membawa aksioma placeholder |
 
 ## Lihat juga {#see-also}
 
-- **[math → infinity_topos](/id/docs/stdlib/math)** — konstruksi
-  ∞-topos yang mendasarinya.
-- **[math → kan_extension](/id/docs/stdlib/math)** — penerjemahan funktorial
-  yang mempertahankan teorema.
-- **[proof](/id/docs/stdlib/proof)** — sertifikat bukti untuk teorema yang
-  diterjemahkan.
-- **[Verifikasi → bukti](/id/docs/verification/proofs)** — bagaimana
-  teorema hasil terjemahan interoperabilitas menjadi deklarasi `theorem` Verum.
-- **[Verifikasi → koordinat MSFS](/id/docs/verification/msfs-coord)** —
-  mekanisme konsistensi koordinat operasional.
-- **[Verifikasi → OWL 2](/id/docs/verification/owl2)** — sisi OWL 2
-  dari jembatan `owl2_to_htt`.
-- **[Verifikasi → actic-dual](/id/docs/verification/actic-dual)** —
-  dualitas AC/OC yang diwujudkan oleh `oc_dc_bridge`.
+- **[Stdlib → math](/id/docs/stdlib/math)** — konstruksi ∞-topos, ekstensi-Kan, epistemik, dan Giry yang mendasarinya.
+- **[Stdlib → action](/id/docs/stdlib/action)** — tipe `Articulation` dan `Enactment` yang dikonsumsi oleh `oc_dc_bridge` dan `coord`.
+- **[Stdlib → proof](/id/docs/stdlib/proof)** — sertifikat bukti untuk teorema terjemahan.
+- **[Verifikasi → proofs](/id/docs/verification/proofs)** — bagaimana teorema terjemahan muncul sebagai deklarasi `theorem` Verum.
+- **[Verifikasi → MSFS coord](/id/docs/verification/msfs-coord)** — audit konsistensi koordinat operasional.
+- **[Verifikasi → OWL 2](/id/docs/verification/owl2)** — sisi OWL 2 dari jembatan `owl2_to_htt`.
+- **[Verifikasi → framework axioms](/id/docs/verification/framework-axioms)** — mengaudit batas `@framework` dan `@framework_translate`.
+- **[Verifikasi → actic-dual](/id/docs/verification/actic-dual)** — dualitas AC/OC yang diwujudkan oleh `oc_dc_bridge`.
+- **[Buku resep → OWL 2 reasoning](/id/docs/cookbook/owl2-reasoning)** — contoh penalaran ontologi ujung-ke-ujung.

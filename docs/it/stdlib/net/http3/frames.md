@@ -1,63 +1,60 @@
 ---
 sidebar_position: 2
-title: "Frame HTTP/3 (RFC 9114 §7)"
-description: "Layout wire esatto al byte di ogni tipo di frame HTTP/3 su flussi di richiesta, risposta e controllo."
+title: Frame HTTP/3 (RFC 9114 §7)
+description: Layout su filo di ogni tipo di frame HTTP/3, regole di legalità dei flussi, identificatori SETTINGS, prefissi dei flussi unidirezionali e semantica di GOAWAY.
+status: unverified
+status_detail: "I codec dei frame HTTP/3 e gli helper dei tipi di flusso sono implementati in core.net.h3.{frame, settings}; core-tests/net/h3/frame risulta attualmente non verificato in INVENTORY.md (i controlli di base su DATA, GOAWAY e sul prefisso del flusso di controllo vengono eseguiti in core-tests/net/h3)."
 locale: "it"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "144379506a04d945"
+canonicalSha256: "b0eef6387c63ed4d"
 slug: "/it/docs/stdlib/net/http3/frames"
 ---
 
 # Frame HTTP/3 — RFC 9114 §7 {#http-3-frames-rfc-9114-7}
 
-Ogni frame HTTP/3 ha la struttura comune:
+Ogni frame HTTP/3 condivide il formato su filo di RFC 9114 §7.1:
 
-```
+```text
 HTTP/3 Frame Format {
-    Type (i),              ← varint QUIC
-    Length (i),            ← varint QUIC: conteggio byte del payload
+    Type (i),              // intero a lunghezza variabile QUIC
+    Length (i),            // intero a lunghezza variabile QUIC: lunghezza in byte del payload
     Frame Payload (..),
 }
 ```
 
-I frame sono trasportati su:
+I frame viaggiano su tre categorie di flussi QUIC:
 
-- **Flusso di controllo** — flusso unidirezionale con prefisso del tipo di flusso `0x00`
-  aperto una volta da ciascun peer; trasporta `SETTINGS`, `CANCEL_PUSH`, `GOAWAY` e
-  `MAX_PUSH_ID`.
-- **Flussi di richiesta / risposta** — flussi QUIC bidirezionali avviati dal client
-  (ID di flusso `4 × N`, fino a `2⁶² − 4`); trasportano `DATA`, `HEADERS` e
-  (server → client) `PUSH_PROMISE`.
-- **Flusso di push** — flusso unidirezionale avviato dal server con prefisso del tipo di flusso
-  `0x01` seguito dal varint `push_id`; trasporta `HEADERS` e `DATA`.
+- **Flusso di controllo** — flusso unidirezionale con prefisso del tipo di flusso `0x00`, aperto una volta per peer; trasporta `SETTINGS`, `CANCEL_PUSH`, `GOAWAY` e `MAX_PUSH_ID`.
+- **Flussi di richiesta / risposta** — flussi bidirezionali avviati dal client (ID `4 * N`); trasportano `DATA`, `HEADERS` e (dal server al client) `PUSH_PROMISE`.
+- **Flussi di push** — flussi unidirezionali avviati dal server con prefisso del tipo di flusso `0x01` seguito da `push_id`; trasportano `HEADERS` e `DATA`.
 
-Sia Type sia Length sono interi a lunghezza variabile QUIC (RFC 9000 §16). I tipi di frame
-sconosciuti su flussi di richiesta o di controllo DEVONO essere ignorati (RFC 9114 §7.2.8).
-I tipi di frame GREASE `0x1F × N + 0x21` della RFC 8701 esercitano questa disciplina.
+I tipi di frame sconosciuti sui flussi di richiesta o di controllo vengono
+preservati come `H3Frame.ReservedFrame` e ignorati secondo RFC 9114 §7.2.8
+(inclusi i tipi GREASE `0x1F * N + 0x21`).
 
 ## Catalogo dei frame {#frame-catalogue}
 
 | Tipo | Nome | Controllo | Richiesta | Semantica |
-|-----:|------|:---------:|:---------:|-----------|
-| 0x00 | `DATA` | — | ✓ | Flusso di byte del corpo |
-| 0x01 | `HEADERS` | — | ✓ | Sezione di campi codificata QPACK |
-| 0x03 | `CANCEL_PUSH` | ✓ | — | Rifiuta un push del server (`push_id` varint) |
-| 0x04 | `SETTINGS` | ✓ | — | Lista di parametri in coppie varint `(id, value)` |
-| 0x05 | `PUSH_PROMISE` | — | ✓ | Annuncio di push del server (`push_id` + header) |
-| 0x07 | `GOAWAY` | ✓ | — | Arresto controllato (`stream_id` o `push_id`) |
-| 0x0D | `MAX_PUSH_ID` | ✓ | — | Aumenta il budget di push (`max_push_id`) |
-| qualsiasi | `ReservedFrame` | entrambi | entrambi | Pass-through; ignorato secondo RFC 9114 §7.2.8 |
+| ---: | --- | :---: | :---: | --- |
+| `0x00` | `DATA` | — | Sì | Flusso di byte del corpo |
+| `0x01` | `HEADERS` | — | Sì | Sezione di campi codificata QPACK |
+| `0x03` | `CANCEL_PUSH` | Sì | — | Rifiuta un server push (`push_id` varint) |
+| `0x04` | `SETTINGS` | Sì | — | Lista di parametri di coppie varint `(id, value)` |
+| `0x05` | `PUSH_PROMISE` | — | Sì | Annuncio di server push (`push_id` + header) |
+| `0x07` | `GOAWAY` | Sì | — | Arresto graduale (`stream_id` o `push_id`) |
+| `0x0D` | `MAX_PUSH_ID` | Sì | — | Innalza il tetto degli ID di server push |
+| altro | `ReservedFrame` | Sì | Sì | Estensione ignorata o frame GREASE (RFC 9114 §7.2.8) |
 
-In `core.net.h3.frame`, `encode_frame(&H3Frame, &mut List<Byte>)` e
-`decode_frame(&[Byte], Int) -> Result<(H3Frame, Int), H3FrameError>` serializzano
-e analizzano il tipo somma `H3Frame` (`DataFrame`, `HeadersFrame`,
-`CancelPushFrame`, `SettingsFrame`, `PushPromiseFrame`, `GoawayFrame`,
-`MaxPushIdFrame`, `ReservedFrame`). Gli errori di decodifica emergono come `H3FrameError`
-(`Truncated`, `VarintFailure` o `InvalidValue(Text)`).
+`core.net.h3.frame` fornisce `encode_frame(&H3Frame, &mut List<Byte>)` e
+`decode_frame(&[Byte], Int) -> Result<(H3Frame, Int), H3FrameError>` su `H3Frame`
+(`DataFrame`, `HeadersFrame`, `CancelPushFrame`, `SettingsFrame`,
+`PushPromiseFrame`, `GoawayFrame`, `MaxPushIdFrame`, `ReservedFrame`). Gli
+errori di decodifica segnalano `H3FrameError` (`Truncated`, `VarintFailure` o
+`InvalidValue(Text)`).
 
-## Corpo del frame SETTINGS (§7.2.4) {#settings-frame-body-7-2-4}
+## Frame `SETTINGS` (`0x04`, §7.2.4) {#settings-frame-0x04-7-2-4}
 
-```
+```text
 SETTINGS Frame {
     Type (i) = 0x04,
     Length (i),
@@ -70,124 +67,80 @@ SETTINGS Frame {
 
 Identificatori registrati (`core.net.h3.frame` e `core.net.h3.settings`):
 
-| ID | Nome | Predefinito | RFC |
-|---:|------|------------:|-----|
-| 0x01 | `QPACK_MAX_TABLE_CAPACITY` | 0 | RFC 9204 §5 |
-| 0x06 | `MAX_FIELD_SECTION_SIZE` | Non specificato | RFC 9114 §7.2.4.1 |
-| 0x07 | `QPACK_BLOCKED_STREAMS` | 0 | RFC 9204 §5 |
-| 0x08 | `ENABLE_CONNECT_PROTOCOL` | 0 (disattivo) | RFC 9220 |
-| 0x33 | `H3_DATAGRAM` | 0 (disattivo) | RFC 9297 |
+| ID | Costante | Predefinito | RFC |
+| ---: | --- | ---: | --- |
+| `0x01` | `SETTING_QPACK_MAX_TABLE_CAPACITY` | `0` | RFC 9204 §5 |
+| `0x06` | `SETTING_MAX_FIELD_SECTION_SIZE` | Non specificato | RFC 9114 §7.2.4.1 |
+| `0x07` | `SETTING_QPACK_BLOCKED_STREAMS` | `0` | RFC 9204 §5 |
+| `0x08` | `SETTING_ENABLE_CONNECT_PROTOCOL` | `0` (disattivato) | RFC 9220 |
+| `0x33` | `SETTING_H3_DATAGRAM` | `0` (disattivato) | RFC 9297 |
 
-`H3Settings.defaults()` omette l'identificatore `0x06`. Per annunciare un limite
-finito alla dimensione massima della sezione di campi non compressa, chiama `with_field_section_limit(n)`.
-Lo zero viene codificato esplicitamente. I valori superiori a `2⁶² − 1` (`QUIC_VARINT_MAX`) restituiscono
-`H3Error.SettingOutOfRange` perché non possono rientrare in un intero a lunghezza variabile
-QUIC. `field_section_limit()` restituisce `Maybe.None` quando il peer ha omesso
-l'impostazione e `Maybe.Some(n)` quando ha fornito un valore. Gli identificatori sconosciuti
-sono conservati in `H3Settings.extras`.
-Vedi [RFC 9114 §4.2.2](https://www.rfc-editor.org/rfc/rfc9114#section-4.2.2).
+`H3Settings.defaults()` omette `0x06`. Chiama `with_field_section_limit(n)` per
+annunciare un limite finito alla dimensione degli header non compressi (incluso
+`0`); valori superiori a `2⁶² − 1` restituiscono `H3Error.SettingOutOfRange`.
+`field_section_limit()` restituisce `Maybe.None` se omesso e `Maybe.Some(n)` se
+fornito. Gli identificatori sconosciuti vengono preservati in
+`H3Settings.extras`.
 
-`SETTINGS` esatto al byte con `qpack_max_table_capacity=4`,
-`max_field_section_size=8`:
+Esempio di frame `SETTINGS` con `qpack_max_table_capacity = 4` e
+`max_field_section_size = 8`:
 
-```
-[0x04]        ← tipo SETTINGS
-[0x04]        ← lunghezza = 4
-[0x01 0x04]   ← qpack_max_table_capacity = 4
-[0x06 0x08]   ← max_field_section_size = 8
+```text
+[0x04]        // tipo SETTINGS
+[0x04]        // lunghezza = 4 byte
+[0x01 0x04]   // qpack_max_table_capacity = 4
+[0x06 0x08]   // max_field_section_size = 8
 ```
 
-Vedi [`frame_encode_kat`](#references) e
-[`settings_codepoints`](#references).
+## Legalità dei flussi (§7.2) {#stream-legality-7-2}
 
-## Legittimità dei frame (§7.2) {#frame-legality-7-2}
+| Frame | Flusso di controllo | Flusso di richiesta | Flusso di push |
+| --- | :---: | :---: | :---: |
+| `DATA` | No | Sì | Sì |
+| `HEADERS` | No | Sì | Sì |
+| `CANCEL_PUSH` | Sì | No | No |
+| `SETTINGS` | Solo primo frame | No | No |
+| `PUSH_PROMISE` | No | Sì (dal server al client) | No |
+| `GOAWAY` | Sì | No | No |
+| `MAX_PUSH_ID` | Sì | No | No |
+| `ReservedFrame` | Sì | Sì | Sì |
 
-| Frame | Su controllo | Su richiesta | Su push |
-|-------|:------------:|:------------:|:-------:|
-| `DATA` | ✗ | ✓ | ✓ |
-| `HEADERS` | ✗ | ✓ | ✓ |
-| `CANCEL_PUSH` | ✓ | ✗ | ✗ |
-| `SETTINGS` | solo il primo | ✗ | ✗ |
-| `PUSH_PROMISE` | ✗ | ✓ (server → client) | ✗ |
-| `GOAWAY` | ✓ | ✗ | ✗ |
-| `MAX_PUSH_ID` | ✓ | ✗ | ✗ |
-| `ReservedFrame` | ✓ | ✓ | ✓ |
+`H3Frame` espone `is_control_stream_legal(&self) -> Bool` e
+`is_request_stream_legal(&self) -> Bool`. I frame fuori posto producono
+`H3Error.UnexpectedFrame { on_stream_kind, frame_type }`, e i frame `SETTINGS`
+duplicati producono `H3Error.SettingsRepeat`; entrambi mappano al codice wire
+`H3ErrorCode.H3_FRAME_UNEXPECTED` (`0x0105`).
 
-Il tipo `H3Frame` espone due metodi predicato:
+## Prefissi dei flussi unidirezionali (§6.2) {#unidirectional-stream-prefixes-6-2}
 
-```verum
-implement H3Frame {
-    public fn is_control_stream_legal(&self) -> Bool;
-    public fn is_request_stream_legal(&self) -> Bool;
-}
+Ciascun peer apre il proprio flusso di controllo con il prefisso varint `0x00`
+seguito immediatamente da `SETTINGS`:
+
+```text
+[0x00]                                // ControlStream
+[0x04] [len] [settings entries...]    // frame SETTINGS
+[frame di controllo successivi...]
 ```
 
-Un frame illegale sul flusso sbagliato produce
-`H3Error.UnexpectedFrame { on_stream_kind, frame_type }` (e un frame `SETTINGS`
-duplicato produce `H3Error.SettingsRepeat`); entrambi mappano al codice applicativo
-wire `H3ErrorCode.H3_FRAME_UNEXPECTED` (`0x0105`).
+`UniStreamType` (`encode_stream_type` / `decode_stream_type` in
+`core.net.h3.frame`) copre:
 
-## Stabilimento della connessione {#connection-establishment}
+- `0x00` — Flusso di controllo (`STREAM_TYPE_CONTROL`)
+- `0x01` — Flusso di push (`STREAM_TYPE_PUSH`, seguito dal varint `push_id`)
+- `0x02` — Flusso codificatore QPACK
+- `0x03` — Flusso decodificatore QPACK
 
-Ciascun peer apre il proprio flusso di controllo scrivendo il prefisso del tipo di flusso (varint
-`0x00` per il controllo), seguito immediatamente da un frame `SETTINGS`:
+## `GOAWAY` (`0x07`) {#goaway-0x07}
 
-```
-[0x00]                                ← tipo flusso di controllo (varint)
-[0x04] [len] [voci settings...]       ← frame SETTINGS
-[ulteriori frame di controllo...]
-```
+Segnale di arresto graduale sul flusso di controllo che trasporta un varint:
 
-Altri tipi di flusso unidirezionali (`UniStreamType`, codificati/decodificati da
-`encode_stream_type` e `decode_stream_type`):
+- **Dal server al client**: l'ultimo `stream_id` di richiesta avviata dal client che il server elaborerà.
+- **Dal client al server**: l'ultimo `push_id` che il client accetterà.
 
-- **Flusso di push** — tipo `0x01` (seguito dal varint `push_id`, avviato dal server)
-- **Flusso encoder QPACK** — tipo `0x02`
-- **Flusso decoder QPACK** — tipo `0x03`
+I flussi oltre tale soglia vengono rifiutati con `H3ErrorCode.H3_REQUEST_CANCELLED` (`0x010C`).
 
-Ogni endpoint emette i propri flussi unidirezionali di controllo, encoder e decoder.
-Vedi [QPACK](./qpack).
+## Vedi anche {#see-also}
 
-## Flusso di server push {#server-push-flow}
-
-Il client consente il push annunciando `MAX_PUSH_ID`; il server invia un
-`PUSH_PROMISE` su un flusso di richiesta referenziando un `push_id` della risorsa inviata in push,
-quindi apre un flusso unidirezionale di push che trasporta gli header e il corpo della risposta.
-
-Layout wire di `PUSH_PROMISE`:
-
-```
-[0x05]                          ← tipo
-[length]                        ← varint: push_id_len + encoded_headers_len
-[push_id]                       ← varint
-[encoded_headers ...]           ← sezione di campi QPACK
-```
-
-Controllo di flusso:
-
-- `CANCEL_PUSH(push_id)` — una delle due parti rifiuta un push pendente.
-- `MAX_PUSH_ID(id)` — il client aumenta la quota di push concessa al server.
-
-Vedi [server push](./server-push).
-
-## GOAWAY {#goaway}
-
-Segnale di arresto controllato sul flusso di controllo. Il payload è un singolo
-varint:
-
-- **Dal server:** l'ultimo `stream_id` di richiesta avviata dal client che il server
-  elaborerà.
-- **Dal client:** l'ultimo `push_id` che il client accetterà.
-
-Ulteriori flussi oltre quell'identificatore vengono rifiutati con
-`H3ErrorCode.H3_REQUEST_CANCELLED` (`0x010C`).
-
-## Riferimenti {#references}
-
-- `core/net/h3/frame.vr`
-- `vcs/specs/L2-standard/net/h3/frame_encode_kat.vr`
-- `vcs/specs/L2-standard/net/h3/frame_roundtrip.vr`
-- `vcs/specs/L2-standard/net/h3/frame_type_codepoints.vr`
-- `vcs/specs/L2-standard/net/h3/settings_codepoints.vr`
-- `vcs/specs/L2-standard/net/h3/frame_qpack_typecheck.vr`
-- `vcs/specs/L2-standard/net/h3/h3_error_variants.vr`
+- [Panoramica di `core.net.h3`](/it/docs/stdlib/net/http3/) — mappa dei moduli e stato di conformità.
+- [QPACK](/it/docs/stdlib/net/http3/qpack) — codifica della sezione dei campi dentro `HEADERS` e `PUSH_PROMISE`.
+- [Server push](/it/docs/stdlib/net/http3/server-push) — `PUSH_PROMISE`, `MAX_PUSH_ID` e `CANCEL_PUSH`.

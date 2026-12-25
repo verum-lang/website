@@ -2,13 +2,17 @@
 sidebar_position: 9
 title: "zk — dowody wiedzy zerowej Halo2 + STARK"
 description: "Halo2 + KZG10 (w stylu Plonk nad BLS12-381) oraz STARK + FRI (bezpieczeństwo postkwantowe, przezroczysta konfiguracja). Dwa uzupełniające się systemy dowodów wiedzy zerowej oparte na wspólnym wzorcu DSL dla obwodów."
+status: unverified
+status_detail: "Ring 5 (domain). Silniki Halo2 + KZG10 oraz STARK + FRI w czystym Verum; zestawy testów zgodności w core-tests/security/zk/* pozostają niezweryfikowane w inwentarzu zgodności."
 locale: "pl"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "ba5d3fbaefb11ec7"
+canonicalSha256: "8cc4f4e560db77a2"
 slug: "/pl/docs/stdlib/security/zk"
 ---
 
 # `core.security.zk` — systemy dowodów wiedzy zerowej {#core-security-zk-zero-knowledge-proof-systems}
+
+**Ring 5 (`domain`) — silniki dowodów Halo2 + KZG10 oraz STARK + FRI w czystym Verum**
 
 Moduł dostarcza napisane w czystym Verum silniki **Halo2 + KZG10** oraz **STARK + FRI**
 (`core/security/zk/halo2/engine.vr` i `core/security/zk/stark/engine.vr`),
@@ -19,7 +23,7 @@ tabela przedstawia charakterystykę bazowych systemów dowodowych.
 | System | Konfiguracja (setup) | Odporność postkwantowa | Rozmiar dowodu | Czas weryfikatora | Najlepsze zastosowania |
 |---|---|:---:|---|---|---|
 | **Halo2 + KZG10** | uniwersalne SRS (jedna ceremonia, dowolny obwód) | ✗ (BLS12-381 + DLog) | ~1–2 KB | ~3–5 ms | dowody rollupów, agregacja rekurencyjna, dowody krótkoterminowe |
-| **STARK + FRI** | przezroczysta (wyłącznie wybór ciała i funkcji skrótu) | ✓ (wyłącznie odporność na kolizje) | ~50–200 KB | ~5–15 ms | długoterminowe poświadczenia, wdrożenia z planem migracji postkwantowej |
+| **STARK + FRI** | przezroczysta (wyłącznie wybór ciała i funkcji skrótu) | ✓ (wyłącznie odporność na kolizje) | ~50–200 KB | ~5–15 ms | długoterminowe poświadczenia, wdrożenia postkwantowe |
 
 Oba systemy dzielą wspólny **wzorzec projektowy DSL obwodów**: użytkownik
 buduje niezmienny opis relacji do udowodnienia

@@ -1,14 +1,24 @@
 ---
 sidebar_position: 4
-title: kdf — HKDF 키 유도
-description: SHA-256 / SHA-384 / SHA-512 기반 HKDF(RFC 5869) — TLS 1.3, QUIC 및 현대 프로토콜을 위한 표준 키 유도 함수입니다.
+title: "kdf — HKDF, PBKDF2 및 Argon2id"
+description: "키 유도 함수 — HKDF(RFC 5869), PBKDF2-HMAC(RFC 8018) 및 메모리 집약적 Argon2id(RFC 9106)."
+status: unverified
+status_detail: "HKDF와 PBKDF2는 Ring 1.5(바이트 프리미티브)에, Argon2id는 Ring 5(도메인)에 위치합니다. 세 함수 모두 순수 Verum 구현이며 core-tests/security/kdf/* 아래의 스위트는 적합성 인벤토리에서 아직 검증되지 않았습니다."
 locale: "ko"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "edf9fcc4cf6f7ff3"
+canonicalSha256: "4ac34da95fe61115"
 slug: "/ko/docs/stdlib/security/kdf"
 ---
 
-# `core.security.kdf` — HKDF 키 유도 {#core-security-kdf-hkdf-key-derivation}
+# `core.security.kdf` — 키 유도 함수 {#core-security-kdf-key-derivation-functions}
+
+**Ring 1.5 (`hkdf`, `pbkdf2`) / Ring 5 (`argon2`) — 순수 Verum 키 유도 및 비밀번호 스트레칭 함수**
+
+| 하위 모듈 | 표준 | Ring | 입력 엔트로피 | 일반적 용도 |
+|---|---|---|---|---|
+| `core.security.kdf.hkdf` | RFC 5869 | Ring 1.5 | 고엔트로피 IKM (ECDH, CSPRNG, HSM) | TLS 1.3 / QUIC 키 스케줄, 도메인 분리 하위 키 |
+| `core.security.kdf.pbkdf2` | RFC 8018 §5.2 | Ring 1.5 | 저엔트로피 비밀번호 | FIPS 140 비밀번호 스트레칭, SCRAM-SHA-256, 레거시 KDF |
+| `core.security.kdf.argon2` | RFC 9106 (v0x13) | Ring 5 | 저엔트로피 비밀번호 | 현대적 메모리 집약적 비밀번호 해싱 및 키 유도 |
 
 ## KDF란 무엇이며 왜 필요한가요? {#what-is-a-kdf-and-why-do-we-need-one}
 
@@ -188,7 +198,7 @@ fn establish_session(my_sk: &X25519SecretKey, peer_pk: &X25519PublicKey)
     hkdf_sha256(salt, &shared.as_slice(), b"nonce iv",
                 12, &mut nonce_iv)?;
 
-    Ok(SessionKeys { aead: aead_key, mac: mac_key, iv: nonce_iv })
+    Result.Ok(SessionKeys { aead: aead_key, mac: mac_key, iv: nonce_iv })
 }
 ```
 
@@ -213,7 +223,7 @@ fn derive_suite_of_keys(master: &[Byte]) -> Result<SessionKeys, HkdfError> {
     hkdf_expand_sha256(&prk, b"mac", 32, &mut k2)?;
     hkdf_expand_sha256(&prk, b"iv",  16, &mut k3)?;
 
-    Ok(SessionKeys { enc: k1, mac: k2, iv: k3 })
+    Result.Ok(SessionKeys { enc: k1, mac: k2, iv: k3 })
 }
 ```
 
@@ -314,16 +324,13 @@ HMAC 한 번이 호출됩니다. 순수 Verum HMAC 참조 구현 기준:
 
 스팟 체크:
 
-```
+```text
 IKM  = 0x0b0b0b0b0b0b0b0b0b0b0b (11 * 0x0b)
 salt = 0x000102030405060708090a0b0c
 info = 0xf0f1f2f3f4f5f6f7f8f9
 L    = 42
 OKM  = 3cb25f25faacd57a90434f64d0362f2a 2d2d0a90cf1a5a4c5db02d56ecc4c5bf 34007208d5b887185865
 ```
-
-VCS 검증: `vcs/specs/L1-core/security/hmac_hkdf.vr`(형태 검사) 및
-`L1-core/security/run/` 아래의 RFC-5869 기반 실행 테스트.
 
 ## 보안 고려 사항 {#security-considerations}
 
@@ -362,51 +369,174 @@ VCS 검증: `vcs/specs/L1-core/security/hmac_hkdf.vr`(형태 검사) 및
 4. **두 번째 extract의 IKM으로 PRK 전달하기.** 이는 HKDF의 설계 방식이
    아닙니다. 대신 한 번 추출하고 여러 번 확장하십시오.
 
+## `pbkdf2` — 비밀번호 기반 KDF (RFC 8018 §5.2) {#pbkdf2-password-based-kdf-rfc-8018-5-2}
+
+`core.security.kdf.pbkdf2`(Ring 1.5)는 저엔트로피 비밀번호와
+FIPS 140 / SCRAM 상호 운용성을 위해 세 가지 SHA-2 HMAC 너비 전반에 걸쳐
+반복 기반 키 스트레칭을 구현합니다.
+
+```verum
+mount core.security.kdf.pbkdf2.{
+    MAX_PBKDF2_ITERATIONS, Pbkdf2Error,
+    pbkdf2_hmac_sha256, pbkdf2_hmac_sha384, pbkdf2_hmac_sha512,
+};
+
+public const MAX_PBKDF2_ITERATIONS: UInt32 = 10_000_000_u32;
+
+public type Pbkdf2Error is
+      OutputTooLong
+    | BadIterations
+    | BadOutputLength;
+
+public fn pbkdf2_hmac_sha256(
+    password: &[Byte], salt: &[Byte], iterations: UInt32, out_len: Int,
+) -> Result<List<Byte>, Pbkdf2Error>;
+
+public fn pbkdf2_hmac_sha384(
+    password: &[Byte], salt: &[Byte], iterations: UInt32, out_len: Int,
+) -> Result<List<Byte>, Pbkdf2Error>;
+
+public fn pbkdf2_hmac_sha512(
+    password: &[Byte], salt: &[Byte], iterations: UInt32, out_len: Int,
+) -> Result<List<Byte>, Pbkdf2Error>;
+```
+
+| 제약 조건 | 값 | 위반 시 오류 |
+|---|---|---|
+| `out_len` | `1..=1_048_576` (상한 1 MiB) | `Pbkdf2Error.BadOutputLength` |
+| `iterations` | `1..=MAX_PBKDF2_ITERATIONS` (`10_000_000_u32`) | `Pbkdf2Error.BadIterations` |
+
+`pbkdf2_hmac_sha256`은 내부적으로 `PreparedHmacSha256`을 사용하여
+비밀번호의 내부 및 외부 HMAC 패드를 반복마다 흡수하지 않고 유도당
+한 번만 흡수합니다.
+
+```verum
+mount core.security.kdf.pbkdf2.{pbkdf2_hmac_sha256, Pbkdf2Error};
+
+fn derive_fips_key(password: &[Byte], salt: &[Byte]) -> Result<List<Byte>, Pbkdf2Error> {
+    // NIST SP 800-63B는 HMAC-SHA-256에 대해 600,000회 이상 반복을 권장합니다
+    pbkdf2_hmac_sha256(password, salt, 600_000_u32, 32)
+}
+```
+
+강제된 최소 반복 하한(`MIN_PBKDF2_ITERATIONS = 100_000`)과 상수 시간
+검증을 갖춘 PHC 형식 비밀번호 저장에 대해서는
+[`core.security.password_hash`](/ko/docs/stdlib/security/auth-primitives#passwordhash-phc-modular-format)를
+참고하십시오.
+
+---
+
+## `argon2` — Argon2id 메모리 집약적 KDF (RFC 9106) {#argon2-argon2id-memory-hard-kdf-rfc-9106}
+
+`core.security.kdf.argon2`(Ring 5)는 RFC 7693 BLAKE2b, 가변 길이 `H'`,
+BlaMka `G`/`P` 압축, 그리고 데이터 비의존적 / 데이터 의존적 하이브리드
+블록 인덱싱을 기반으로 순수 Verum RFC 9106 Argon2id(버전 `0x13`)를
+구현합니다. 다음 두 가지를 모두 제공합니다:
+
+- **`Argon2idHasher`** — `PasswordHasher`를 구현하는(`core.security.password_hash`에서도 재내보내기됨) OWASP 하한이 적용된 비밀번호 해싱기로, 표준 PHC 문자열(`$argon2id$v=19$m=<m>,t=<t>,p=<p>$<salt_b64u>$<tag_b64u>`)을 생성하고 검증합니다.
+- **`derive_raw`** — 선택적 `secret`(페퍼) 및 `associated_data` 입력을 지원하는 직접 RFC 9106 키 유도 함수입니다.
+
+### 상수 및 명명된 프로필 {#constants-and-named-profiles}
+
+| 상수 / 프로필 | 값 | 비고 |
+|---|---|---|
+| `ARGON2_VERSION` | `0x13` (19) | 고정된 RFC 9106 버전 |
+| `ARGON2_MIN_SALT_BYTES` / `ARGON2_MAX_SALT_BYTES` | `16` / `256` | 기본 비밀번호 해시 솔트는 16바이트(`derive_raw`는 `8..=256` 허용) |
+| `ARGON2_MIN_TAG_BYTES` / `ARGON2_MAX_TAG_BYTES` | `16` / `64` | 기본 해시 태그 길이는 32바이트(`derive_raw`는 `4..=64` 허용) |
+| `ARGON2_OWASP_MIN_MEMORY_KIB` / `ARGON2_MAX_MEMORY_KIB` | `12_288` (12 MiB) / `4_194_304` (4 GiB) | `validate_params` 및 `Argon2idHasher`에서 강제 |
+| `ARGON2_OWASP_MIN_TIME` / `ARGON2_MAX_TIME` | `2` / `2_147_483_647` | `validate_params` 및 `Argon2idHasher`에서 강제 |
+| `ARGON2_MIN_PARALLELISM` / `ARGON2_MAX_PARALLELISM` | `1` / `64` | `memory_kib >= 8 * parallelism` 조건과 함께 강제 |
+| `Argon2idProfile.Sensitive` | `m = 19_456` KiB, `t = 2`, `p = 1` | OWASP sensitive 기본값 (`Argon2idHasher.owasp_sensitive()`) |
+| `Argon2idProfile.Interactive` | `m = 65_536` KiB, `t = 3`, `p = 4` | 대화형 로그인 프로필 |
+| `Argon2idProfile.Paranoid` | `m = 262_144` KiB, `t = 8`, `p = 1` | 고보안 오프라인 키 보호 |
+| `Argon2idProfile.Custom { memory_kib, iterations, parallelism }` | 운영자 지정 | 직접 생성하거나 `Argon2idProfile.custom(m, t, p)`로 생성 |
+
+### API 표면 {#api-surface}
+
+```verum
+mount core.security.kdf.argon2.{
+    ARGON2_VERSION,
+    ARGON2_MIN_SALT_BYTES, ARGON2_MAX_SALT_BYTES,
+    ARGON2_MIN_TAG_BYTES, ARGON2_MAX_TAG_BYTES,
+    ARGON2_OWASP_MIN_MEMORY_KIB, ARGON2_MAX_MEMORY_KIB,
+    ARGON2_OWASP_MIN_TIME, ARGON2_MAX_TIME,
+    ARGON2_MIN_PARALLELISM, ARGON2_MAX_PARALLELISM,
+    Argon2idProfile, Argon2idParams, Argon2idHasher,
+    params_from_profile, validate_params, derive_raw,
+};
+mount core.security.password_hash.{PasswordHasher, PasswordHashError};
+
+public type Argon2idParams is {
+    public memory_kib:  Int,
+    public iterations:  Int,
+    public parallelism: Int,
+};
+
+public fn params_from_profile(profile: &Argon2idProfile) -> Argon2idParams;
+public fn validate_params(p: &Argon2idParams) -> Result<(), PasswordHashError>;
+
+public fn derive_raw(
+    password:        &[Byte],
+    salt:            &[Byte],
+    secret:          &[Byte],
+    associated_data: &[Byte],
+    params:          &Argon2idParams,
+    tag_len:         Int,
+) -> Result<List<Byte>, PasswordHashError>;
+```
+
+### 빠른 예제 — PHC 비밀번호 해싱 및 원시 키 유도 {#quick-examples-phc-password-hashing-and-raw-key-derivation}
+
+```verum
+mount core.security.kdf.argon2.{
+    Argon2idHasher, Argon2idProfile, Argon2idParams, derive_raw,
+};
+mount core.security.password_hash.{PasswordHasher, PasswordHashError};
+
+fn hash_and_verify_password(password: &[Byte]) -> Result<Bool, PasswordHashError> {
+    // OWASP Sensitive 기본값: 19 MiB, 2회 반복, 1개 레인, 16바이트 CSPRNG 솔트, 32바이트 태그
+    let hasher = Argon2idHasher.owasp_sensitive();
+    let phc: Text = hasher.hash(password)?;
+    hasher.verify(password, &phc)
+}
+
+fn derive_vault_key(
+    passphrase: &[Byte],
+    salt: &[Byte],
+    pepper: &[Byte],
+) -> Result<List<Byte>, PasswordHashError> {
+    let params = Argon2idParams.new(65_536, 3, 4);
+    derive_raw(passphrase, salt, pepper, b"vault-v1", &params, 32)
+}
+```
+
+`derive_raw`는 RFC 9106 §3 명세 범위(`m >= 8 * p`, `t >= 1`, `1 <= p <= 64`,
+`8 <= salt.len() <= 256`, `4 <= tag_len <= 64`)를 강제하므로 RFC 9106 테스트
+벡터와 커스텀 KDF 호출자가 직접 사용할 수 있습니다. 사용자 비밀번호 저장에는
+`hash`와 `verify` 모두에서 더 높은 OWASP 메모리 및 반복 하한을 강제하는
+`Argon2idHasher`를 항상 우선 사용하십시오.
+
 ## 파일 배치 {#file-layout}
 
 | 파일 | 역할 |
 |---|---|
-| `core/security/kdf/hkdf.vr` | HKDF-SHA-{256, 384, 512} |
+| `core/security/kdf/hkdf.vr` | HKDF-SHA-{256, 384, 512} (RFC 5869, Ring 1.5) |
+| `core/security/kdf/pbkdf2.vr` | PBKDF2-HMAC-SHA-{256, 384, 512} (RFC 8018, Ring 1.5) |
+| `core/security/kdf/argon2.vr` | 순수 Verum Argon2id + BLAKE2b (RFC 9106, Ring 5) |
 
 ## 관련 모듈 {#related-modules}
 
-- [`core.mac.hmac`](/ko/docs/stdlib/mac) — 기반 PRF.
-- [`core.hash.crypto`](/ko/docs/stdlib/hash) — HMAC에 키로 결합되는 해시 함수.
+- [`core.mac.hmac`](/ko/docs/stdlib/mac) — HKDF 및 PBKDF2의 기반 PRF.
+- [`core.hash.crypto`](/ko/docs/stdlib/hash) — 기반 SHA-2 해시.
+- [`core.security.password_hash`](/ko/docs/stdlib/security/auth-primitives#passwordhash-phc-modular-format) — `PasswordHasher` 프로토콜 및 PHC 모듈형 포맷 래퍼.
 - [`core.net.tls`](/ko/docs/stdlib/net/tls/) — TLS 1.3 키 스케줄을 위해 HKDF를 사용합니다.
-
-## `pbkdf2` — 비밀번호 기반 KDF (RFC 8018 §5.2) {#pbkdf2-password-based-kdf-rfc-8018-5-2}
-
-HKDF는 이미 고엔트로피인 비밀(예: DH로 유도된 공유 비밀)을 위한 입력 키 재료
-확장기입니다. PBKDF2는 **저엔트로피 입력**인 비밀번호를 위한 반복 기반
-확장기입니다.
-
-```verum
-mount core.security.kdf.pbkdf2.{
-    pbkdf2_hmac_sha256, pbkdf2_hmac_sha384, pbkdf2_hmac_sha512,
-};
-
-let derived = pbkdf2_hmac_sha256(
-    password_bytes, salt_bytes,
-    600_000_u32,    // NIST SP 800-63B 2024 기준선
-    32,             // 출력 바이트
-)?;
-```
-
-출력 길이는 최대 1 MiB로 제한됩니다. 반복 횟수 0 입력은 거부됩니다.
-기존 HMAC 패밀리에 맞추어 세 가지 PRF 너비가 제공되므로, 하위 키 길이에
-맞는 너비를 선택하십시오.
-
-PHC 모듈형 포맷 문자열, 반복 횟수 하한, 상수 시간 검증을 갖춘 상위 수준의
-**비밀번호 해싱 프로토콜**에 대해서는
-[`password_hash`](/ko/docs/stdlib/security/auth-primitives#passwordhash-phc-modular-format)를
-참조하십시오.
 
 ## 참고 자료 {#references}
 
 - [RFC 5869 — HMAC-based Key Derivation Function (HKDF)](https://datatracker.ietf.org/doc/html/rfc5869)
 - [RFC 8018 §5.2 — PBKDF2](https://datatracker.ietf.org/doc/html/rfc8018#section-5.2)
+- [RFC 9106 — Argon2 Memory-Hard Function](https://www.rfc-editor.org/rfc/rfc9106.html)
 - [NIST SP 800-56C Rev.2](https://doi.org/10.6028/NIST.SP.800-56Cr2) — 키 재료 유도
-- [NIST SP 800-63B §5.1.1.2](https://pages.nist.gov/800-63-3/sp800-63b.html#memsecretver)
-  — 비밀번호 검증기 반복 횟수 지침 (2024년 개정판은 SHA-256에 대해 600k 이상 권장).
+- [NIST SP 800-63B §5.1.1.2](https://pages.nist.gov/800-63-3/sp800-63b.html#memsecretver) — 비밀번호 검증기 반복 횟수 지침
 - Krawczyk, "Cryptographic Extraction and Key Derivation" (2010) — HKDF 보안 증명.
 - [RFC 8446 §7.1](https://datatracker.ietf.org/doc/html/rfc8446#section-7.1) — TLS 1.3 `HKDF-Expand-Label`.

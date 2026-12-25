@@ -2,26 +2,28 @@
 sidebar_position: 6
 title: Karşılaştırma
 description: "core.term modülünün Ratatui, Textual, Ink ve Bubble Tea ile karşılaştırması."
+status: unverified
+status_detail: "core.term mimarisine karşılaştırmalı genel bakış; alt modül bazındaki uyumluluk core.term başvuru sayfalarında izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "496676282783c349"
+canonicalSha256: "fa8e3a38f7949570"
 slug: "/tr/docs/stdlib/term/comparisons"
 ---
 
 # Diğer TUI çatılarıyla karşılaştırma {#comparison-with-other-tui-frameworks}
 
-Verum'un TUI yığını, olgun seçeneklerin bulunduğu bir alana sonradan katılmıştır.
-Bu seçeneklerin tümünden serbestçe esinlenir ve birkaç bilinçli tasarım tercihiyle
-onlardan ayrılır.
+Verum'un TUI yığını, Verum'un eşzamansız çalışma zamanı, CBGR bellek modeli
+ve protokol sistemiyle doğrudan tümleşirken yerleşik uçbirim çatılarından
+yararlanır.
 
 ## Bir bakışta {#at-a-glance}
 
 | Özellik | Verum `core.term` | Ratatui (Rust) | Textual (Python) | Ink (Node) | Bubble Tea (Go) |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | Mimari | TEA — Elm | Doğrudan mod (Immediate) | Reaktif / CSS | React + hooks | TEA — Elm |
 | Çizim (Rendering) | Çift arabellek + fark (diff) + satır atlama + senkronize çıktı | Çift arabellek + fark | Fark + kirli bölgeler | VDOM farkı | Çift arabellek + fark |
 | Yerleşim (Layout) | Kısıt + **Flex** + **Grid** | Yalnızca Kısıt | CSS Grid / Flex | Yoga flex | Lip Gloss ile elle |
-| Bileşenler (Widgets) | 20 yerleşik | ~20 | ~40 | Ink UI üzerinden ~15 | Bubbles seti (~15) |
+| Bileşenler (Widgets) | 19 yerleşik | ~20 | ~40 | Ink UI üzerinden ~15 | Bubbles seti (~15) |
 | Eşzamansız (Async) | Doğal `task(future)` | Kendinizin bağladığı `tokio` | `async def`, doğal | async/await | `tea.Cmd` = `func() Msg` |
 | Abonelikler | Birinci sınıf `Subscription` | Elle | CSS izleyicileri, reaktif | `useEffect` | `tea.Sub` (yerini `Cmd` aldı) |
 | İptal | Yapısal, otomatik | Elle | Otomatik | Elle | Elle |
@@ -29,60 +31,30 @@ onlardan ayrılır.
 | Fare | SGR 1006 | SGR 1006 | SGR 1006 | SGR 1006 | SGR 1006 |
 | Grafikler | Kitty + Sixel + iTerm2 + Braille geri dönüşü | Üçüncü parti üzerinden | Sınırlı | Yok | Yok |
 | Pano | Yerleşik OSC 52 | Üçüncü parti üzerinden | `pyperclip` üzerinden | `clipboardy` | `clipboard-go` |
-| Erişilebilirlik | OSC 133 bölgeleri | Yok | Kısmi | Yok | Yok |
-| Renk profili | Otomatik algılama + CIELAB alt örnekleme | Otomatik algılama (basit) | CSS değişkenleri | Yalnızca Truecolor | Otomatik algılama |
-| Test | Saf `update`, anlık görüntü `Buffer` | Sahte (mock) terminal | `pytest` anlık görüntüleri | `ink-testing-library` | Model testi |
+| Erişilebilirlik | OSC 133 bölgeleri | Hayır | Kısmi | Hayır | Hayır |
+| Renk profili | Otomatik algılama + CIELAB alt örnekleme | Otomatik algılama (RGB) | CSS değişkenleri | Yalnızca Truecolor | Otomatik algılama |
+| Test etme | Saf `update`, anlık görüntü `Buffer` | Sahte uçbirim | `pytest` anlık görüntüleri | `ink-testing-library` | Model testi |
 
 ## Verum'un daha iyi yaptığı noktalar {#what-verum-does-better}
 
-* **Kutudan çıktığı haliyle grafikler.** Kitty + Sixel + iTerm + Braille geri
-  dönüşü tek bir işlev çağrısıdır (`create_graphics_renderer(caps, writer)`).
-* **Yapısal eşzamansızlık (async).** `task(future)` doğrudan `core.async`
-  altyapısını destekleyen aynı çalışma zamanı üzerinde başlatılır; iptal
-  otomatik olarak bağlanır.
-* **Algısal renk uyarlaması.** CIELAB uzaklığı, 16 renkli kabuklarda doğru
-  geri dönüş rengini verir; basit RGB uzaklığı (Ratatui, Bubble Tea) bunu
-  sağlamaz.
-* **Tam Flex + Grid.** Ratatui yalnızca `Constraint` sunar; Verum ise CSS
-  Flex Seviye 1 ile birlikte `fr` birimleri ve `minmax()` destekli CSS Grid
-  Seviye 1 içerir.
-* **Uçtan uca güçlü tür güvenliği.** Verum'un `Command<Msg>` türü
-  parametrelidir; Bubble Tea'deki karşılığı ise `interface{}` yükleri taşıyan
-  `func() tea.Msg` şeklindedir.
+- **Kutudan çıktığı haliyle grafikler.** Kitty + Sixel + iTerm2 + Braille geri dönüşü `TermCapabilities` üzerinden otomatik olarak seçilir.
+- **Yapısal eşzamansız çalışma.** `task(future)`, `core.async` modülünü destekleyen aynı çalışma zamanında çalışır; iptal çıkışta otomatik olarak bağlanır.
+- **Algısal renk uyarlaması.** CIELAB mesafesi, safça RGB mesafesinin saptığı 16 renkli kabuklarda aslına sadık geri dönüş sağlar.
+- **Tam Flex + Grid.** `TermLayout` kısıtlarının yanı sıra Verum, `Fr` birimleri ve `MinMax` ile CSS Flexbox Level 1 (`FlexLayout`) ve CSS Grid Level 1 (`GridLayout`) sunar.
+- **Uçtan uca güçlü tipleme.** `Command<Msg>` ve `Subscription<Msg>`, tipsiz yükler yerine uygulamanızın `Msg` türüyle parametrelendirilir.
 
-## Textual'ın bugün daha fazlasını sunduğu alanlar {#what-textual-does-better-today}
+## Textual'ın daha fazlasını sunduğu noktalar {#what-textual-does-better-today}
 
-* **Bildirimsel CSS.** Textual'ın TCSS'i terminale özel bir stil dilidir.
-  Verum'un `Theme` + `Style` oluşturucusu onun ifade gücüne ulaşır, ancak
-  statik temalar için daha açık kod gerektirir — bkz.
-  [tema rehberi](./guides/styling-theming.md).
-* **40+ bileşen (widget).** Textual'ın bileşen kütüphanesi sektördeki en
-  geniş kütüphanedir. Verum 20 adet üretime hazır bileşenle gelir; eksik
-  olanların çoğu (`DataTable`, `Switch`, `TabbedContent`, `Markdown`,
-  `DirectoryTree`) mevcut ilkelerden 200 satırdan kısa sürede oluşturulabilir.
-* **Web dağıtımı.** Textual uygulamaları `textual serve` aracılığıyla
-  tarayıcıda çalıştırılabilir. Verum TUI uygulamalarının WASM + xterm.js
-  üzerinden tarayıcıya dağıtımı henüz uygulanmamıştır.
+- **Bildirimsel CSS.** Textual'ın TCSS'si adanmış bir uçbirim biçimlendirme dilidir. Verum'un `Theme` + `Style` oluşturucusu aynı biçimlendirmeyi kodda açıkça sağlar — bkz. [tema kılavuzu](./guides/styling-theming.md).
+- **Daha geniş yerleşik bileşen kataloğu.** Textual 40+ bileşen sunar. Verum 19 yerleşik bileşen sunar; ek bileşikler (`DataTable`, `Switch`, `Markdown`, `DirectoryTree`) mevcut `Widget` / `StatefulWidget` ilkelerinden bileştirilebilir.
+- **Web dağıtımı.** Textual uygulamaları `textual serve` ile bir tarayıcıda çalışabilir. WASM + xterm.js üzerinden Verum TUI'leri için web dağıtımı uygulanmamıştır.
 
-## Ink/React tarzının daha iyi yaptığı noktalar {#what-ink-react-style-does-better}
+## Ink / React tarzının daha iyi yaptığı noktalar {#what-ink-react-style-does-better}
 
-* **Bileşen yeniden kullanımı.** React hook'ları, bileşen başına durumu
-  bileşenler arasında paylaşmayı zahmetsiz hale getirir. Verum'un ilişkili
-  bir `State` türüne sahip `StatefulWidget` yaklaşımı eşdeğerdir ancak daha
-  fazla şablon kod gerektirir.
+- **Bileşen yeniden kullanımı.** React kancaları (hooks) bileşen başına durumu bileşenler arasında paylaşmayı hafif kılar. Verum'un ilişkili bir `State` türüne sahip `StatefulWidget` yapısı açık ve statik tiplidir ancak daha ayrıntılıdır.
 
 ## Geçiş notları {#migration-notes}
 
-* **Ratatui'den.** Çizim (rendering) katmanı (`Buffer`, `Frame`, `Widget`)
-  neredeyse 1'e 1 aynıdır — `Cell`, `set_string`, `set_style`, `get_mut` — bu
-  nedenle bileşenleri taşımak büyük ölçüde bir sözdizimi alıştırmasıdır.
-  `app` katmanı farklıdır (doğrudan mod yerine TEA); ancak Ratatui
-  uygulamanızda `tokio` + bir durum makinesi kullandıysanız zaten TEA'ya
-  yarı yarıya yaklaşmışsınız demektir.
-* **Bubble Tea'den.** Elm mimarisi birebir eşlenir.
-  `tea.Cmd` ↔ `Command`; `tea.Sub` ↔ `Subscription`; `tea.Model.Update`
-  ↔ `Model.update`; `tea.Model.View` ↔ `Model.view`. En büyük fark: Verum
-  komutları `interface{}` değil, `Msg` ile türlendirilmiştir.
-* **Textual'dan.** Reaktif öznitelikler `update` içinde açık `Msg`
-  geçişlerine dönüşür. CSS kuralları çizim zamanında `Theme` + `Style`
-  haline gelir. Zamanlayıcı izleyicileri `Subscription.interval` olur.
+- **Ratatui'den.** Çizim katmanı (`Buffer`, `Frame`, `Widget`) yakından eşlenir (`Cell`, `set_string`, `set_style`, `get_mut`); Katman 6 ise doğrudan bir olay döngüsü yerine TEA (`Model` / `update` / `view`) kullanır.
+- **Bubble Tea'den.** Elm mimarisi birebir eşlenir: `tea.Cmd` ↔ `Command<Msg>`, `tea.Sub` ↔ `Subscription<Msg>`, `tea.Model.Update` ↔ `Model.update`, `tea.Model.View` ↔ `Model.view`.
+- **Textual'dan.** Reaktif öznitelikler `update` içinde açık `Msg` geçişlerine dönüşür. CSS kuralları çizim zamanında `Theme` + `Style` olur. Zamanlayıcı izleyicileri `core.term.app` içindeki `interval(period, || Msg.Tick)` gibi serbest işlev aboneliklerine dönüşür.

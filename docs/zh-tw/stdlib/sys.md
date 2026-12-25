@@ -5,7 +5,7 @@ description: "V-LLSI 核心啟動與系統介面 — 直接系統呼叫、I/O �
 status: partial
 locale: "zh-tw"
 canonicalId: "stdlib/sys"
-canonicalSha256: "f815735d06809981"
+canonicalSha256: "cdb7fee0c030d339"
 slug: "/zh-tw/docs/stdlib/sys"
 ---
 
@@ -24,19 +24,29 @@ slug: "/zh-tw/docs/stdlib/sys"
 
 大多數使用者程式碼永遠不需要直接匯入 `sys`。本頁適用於執行期作者、驅動程式開發者與核心工程師。
 
+### 環層架構 {#ring-layering}
+
+| 子模組 | 環層 | 角色 |
+|---|---|---|
+| `core.sys`（傘狀模組、`common`、`error`、`cabi`、`init`、`io_engine`、`bitfield`、`mmio`、`*_ops`、`process_native`、`fs_watch`、`locking`、`durability`、`linux/*`、`darwin/*`、`windows/*`、`embedded`、`no_runtime`） | **Ring 1（`platform`，內聚）** | 作業系統系統呼叫、ABI、TLS 與硬體邊界（與 `core.mem`、`core.sync.atomic`、`core.intrinsics.lowlevel`、`core.simd` 內聚）。 |
+| `core.sys.interrupt` | **Ring 2（`data`）** | 建構於 `core.sync` 之上的 `InterruptCell<T>` 與 `CriticalSection` 包裝器。 |
+| `core.sys.signal` | **Ring 3（`runtime`）** | `Signal` ADT、處置方式、`SignalFlag`、`SignalRegistration` 與非同步工作執行緒訊號派送（`core.signal` 直接建構於此模組之上）。 |
+
 | 領域 | 檔案 |
 |---|---|
-| 通用型別 | `common.vr` |
-| 原始系統呼叫繫結 | `core/intrinsics/runtime/os.vr`（遷移後的標準歸屬位置；`core/sys/raw.vr` 已不再存在）。 |
+| 通用型別與錯誤分類法 | `common.vr`、`error.vr`（`OSErrorKind`） |
+| C-ABI FFI 整數別名 | `cabi.vr`（`CInt`、`CUInt`、`CLong`、`CULong`、`CSize`、`CSSize`、`COff`、`CMode`、`CPid`、`CUid`、`CGid`、`CClockId`、`CSockLen`、`CFd`） |
+| 原始系統呼叫繫結 | `core/intrinsics/runtime/os.vr`（標準歸屬位置；`core/sys/raw.vr` 已不再存在）。 |
 | 封裝操作 | `file_ops.vr`、`time_ops.vr`、`net_ops.vr`、`process_ops.vr`、`context_ops.vr`（各自從 `core.intrinsics.runtime.os.{...}` 掛載原始內建函式）。 |
-| I/O 抽象層 | `io_engine.vr` |
-| 初始化 | `init.vr` |
-| 訊號 | `signal.vr` |
+| 原生 fork 安全行程產生 | `process_native.vr`（`SpawnResult`、`native_spawn`、`native_kill`、`native_fd_write_all`、`native_fd_read_chunk`） |
+| I/O 抽象層與檔案系統監控 | `io_engine.vr`、`fs_watch.vr` |
+| 初始化 | `init.vr`（`verum_init()`、`verum_shutdown()`、`InitError`） |
+| 訊號 | `signal.vr`（`Signal`、`SignalFlag`、`SignalRegistration`、`on_signal`、`ignore_signal`、`reset_signal`、`raise_signal`） |
 | 硬體控制 | `bitfield.vr`、`mmio.vr`、`interrupt.vr` |
 | 位元組範圍檔案鎖定 | `locking/mod.vr`（`LockHandle` 仿射 RAII） |
 | 防當機持久化 | `durability.vr`（`full_fsync`、`sync_directory`） |
 | 替代執行期 | `embedded.vr`、`no_runtime.vr` |
-| Linux（`@cfg(target_os="linux")`） | `syscall.vr`、`arch.vr`、`errno.vr`、`auxv.vr`、`io.vr`、`mem.vr`、`signal_watch.vr`、`thread.vr`、`time.vr`、`tls.vr`、`bpf/`（純 Verum 實作的 eBPF 映射與程式載入器，直接建構於 `SYS_BPF`、`SYS_PERF_EVENT_OPEN` 與 `SYS_IOCTL` 之上）。同時支援 x86_64 與 aarch64 — 架構特定的系統呼叫編號位於 `arch.vr` 並由 `syscall.vr` 重新匯出；僅限 x86_64 的舊版系統呼叫（`open`、`stat`、`mkdir` …）受 `@cfg(target_arch="x86_64")` 閘控，而可攜式的 `*at` 變體（`openat`、`newfstatat`、`mkdirat` …）在兩者上皆可使用。 |
+| Linux（`@cfg(target_os="linux")`） | `syscall.vr`、`arch.vr`、`errno.vr`、`auxv.vr`、`io.vr`、`mem.vr`、`signal_watch.vr`、`thread.vr`、`time.vr`、`tls.vr`、`bpf/`（`mod.vr`、`error.vr`、`map.vr`、`program.vr` — 純 Verum 實作的 eBPF 映射與程式載入器，直接建構於 `SYS_BPF`、`SYS_PERF_EVENT_OPEN` 與 `SYS_IOCTL` 之上）。同時支援 x86_64 與 aarch64 — 架構特定的系統呼叫編號位於 `arch.vr` 並由 `syscall.vr` 重新匯出；僅限 x86_64 的舊版系統呼叫（`open`、`stat`、`mkdir` …）受 `@cfg(target_arch="x86_64")` 閘控，而可攜式的 `*at` 變體（`openat`、`newfstatat`、`mkdirat` …）在兩者上皆可使用。 |
 | macOS（`@cfg(target_os="macos")`） | `libsystem.vr`、`mach.vr`、`io.vr`、`errno.vr`、`signal_watch.vr`、`thread.vr`、`time.vr`、`tls.vr` |
 | Windows（`@cfg(target_os="windows")`） | `kernel32.vr`、`ntdll.vr`、`io.vr`、`winerror.vr`、`bcrypt.vr`、`thread.vr`、`time.vr`、`tls.vr`、`ntstatus.vr`、`winsock2.vr` |
 
@@ -71,6 +81,49 @@ slug: "/zh-tw/docs/stdlib/sys"
 | `PageSize` | `USize` 的型別別名。 |
 | `MemProt` | 讀取、寫入與執行權限。在 `MemProt` 上使用 `NONE`、`READ`、`READ_WRITE`、`READ_EXEC` 或 `READ_WRITE_EXEC`。 |
 | `MapFlags` | 共享與配置旗標。`MapFlags.PRIVATE_ANON` 建立私有匿名映射。`MapFlags.SHARED` 共享檔案支援的映射。 |
+| `SysMemoryOrdering` | 位於 `core.sys.common` 的低階記憶體順序列舉，並重新匯出為 `core.sys.SysMemoryOrdering`（刻意加上前綴，以免遮蔽 `core.sync.atomic.MemoryOrdering`）。 |
+
+### 可攜式作業系統錯誤分類 — `core.sys.error` {#portable-os-error-taxonomy-core-sys-error}
+
+`core.sys.error` 會將目標平台的原始作業系統錯誤碼（Linux/macOS 上的 `errno`、Windows 上的 Win32/Winsock `WinError`）分類至 15 個變體的 `OSErrorKind` 列舉，而不會混淆跨平台的數值對應表：
+
+| 變體 | Linux / macOS `errno` | Windows `WinError` / Winsock |
+|---|---|---|
+| `WouldBlock` | `EAGAIN` | `ERROR_IO_PENDING`、`WSAEWOULDBLOCK` |
+| `Interrupted` | `EINTR` | `WSAEINTR` |
+| `NotFound` | `ENOENT` | `ERROR_FILE_NOT_FOUND`、`ERROR_PATH_NOT_FOUND` |
+| `AlreadyExists` | `EEXIST` | `ERROR_FILE_EXISTS`、`ERROR_ALREADY_EXISTS` |
+| `InvalidInput` | `EINVAL` | `ERROR_INVALID_PARAMETER`、`WSAEINVAL` |
+| `PermissionDenied` | `EACCES`、`EPERM` | `ERROR_ACCESS_DENIED`、`WSAEACCES` |
+| `ConnectionRefused` | `ECONNREFUSED` | `ERROR_CONNECTION_REFUSED`、`WSAECONNREFUSED` |
+| `ConnectionReset` | `ECONNRESET` | `WSAECONNRESET` |
+| `BrokenPipe` | `EPIPE` | `ERROR_BROKEN_PIPE` |
+| `TimedOut` | `ETIMEDOUT`、`ETIME` | `ERROR_SEM_TIMEOUT`、`WAIT_TIMEOUT`、`ERROR_TIMEOUT`、`WSAETIMEDOUT` |
+| `NotSupported` | `ENOSYS`、`ENOTSUP`、`EOPNOTSUPP` | `ERROR_NOT_SUPPORTED`、`WSAEOPNOTSUPP` |
+| `Cancelled` | `ECANCELED` | `ERROR_OPERATION_ABORTED` |
+| `NotConnected` | `ENOTCONN` | `WSAENOTCONN` |
+| `EndOfFile` | — | `ERROR_HANDLE_EOF` |
+| `Unknown` | 任何其他代碼或未宣告的目標平台 | 任何其他代碼 |
+
+### C-ABI 整數別名 — `core.sys.cabi` {#c-abi-integer-aliases-core-sys-cabi}
+
+`core/sys/{linux,darwin,windows}` 中的每個 `extern` 區塊皆使用來自 `core.sys.cabi` 的固定寬度 C-ABI 元組新型別，而非 Verum 預設的 64 位元 `Int`，以防止 FFI 邊界發生 ABI 不相符問題：
+
+| Verum 型別 | 底層型別 | C / POSIX 型別 | 常見用途 |
+|---|---|---|---|
+| `CInt` | `(Int32)` | `int` | 檔案描述子、訊號編號、`errno`、旗標 |
+| `CUInt` | `(UInt32)` | `unsigned int` | 無號計數與旗標 |
+| `CLong` | `(Int)` | `long`（POSIX 64 位元） | `time_t`、原生暫存器寬度長整數 |
+| `CULong` | `(UInt)` | `unsigned long`（POSIX 64 位元） | `ino_t`、`nlink_t`、大小 |
+| `CSize` | `(USize)` | `size_t` | 緩衝區長度、配置大小 |
+| `CSSize` | `(Int)` | `ssize_t` | `read`/`write`/`recv`/`send` 回傳計數（錯誤時為 `-1`） |
+| `COff` | `(Int)` | `off_t` | `lseek` 與 `mmap` 偏移量 |
+| `CMode` | `(UInt32)` | `mode_t` | `open`/`chmod`/`mkdir` 模式位元 |
+| `CPid` | `(Int32)` | `pid_t` | 行程與執行緒 ID（`getpid`、`fork`、`waitpid`） |
+| `CUid` / `CGid` | `(UInt32)` | `uid_t` / `gid_t` | 使用者與群組 ID |
+| `CClockId` | `(Int32)` | `clockid_t` | `clock_gettime` / `clock_settime` |
+| `CSockLen` | `(UInt32)` | `socklen_t` | `bind`/`connect`/`accept`/`getsockopt` 位址長度 |
+| `CFd` | `(Int32)` | POSIX fd（`int`） | 通用原始 fd 別名；哨兵值 `CFD_STDIN`（`0`）、`CFD_STDOUT`（`1`）、`CFD_STDERR`（`2`） |
 
 ### 常數 {#constants}
 
@@ -110,7 +163,7 @@ fn unlock_region(fd: FileDesc, start: Int, len: Int) -> Result<(), OSError>
 fn random_bytes(buf: &mut [Byte]) -> Result<(), OSError>
 ```
 
-所有封裝函式皆帶有 `IntrinsicHint.RequiresPermission`；權能檢查為呼叫端的責任（通常透過 `sys.permissions` 處理）。錯誤皆為**強型別的 `OSError`**，包含原始 errno 以及本地化訊息。
+所有封裝函式皆帶有 `IntrinsicHint.RequiresPermission`；權能閘控由呼叫端的上下文與編譯器權能檢查強制執行。錯誤皆為**強型別的 `OSError`**，包含原始平台錯誤碼以及本地化訊息。
 
 `random_bytes(buf)` 會從平台的 CSPRNG 填滿 `buf`：在 Linux 上透過直接 `getrandom(2)` 系統呼叫並在遇到 `EINTR` 時重試；在 macOS 上以 256 位元組為區塊呼叫 `core.sys.darwin.libsystem.safe_getentropy`；在 Windows 上則呼叫 `BCryptGenRandom`。`safe_getentropy(buf: &unsafe Byte, len: Int) -> Result<(), OSError>` 在 Tier 0 與 Tier 1 AOT 皆透過 `@intrinsic("sys_getentropy", buf, len)` 派送，驗證 `0 <= len <= 256`，且當 `len > 0` 時 `buf` 不得為空指標。在 Tier 1 AOT 中，`verum_sys_getentropy` 會從目標三元組的作業系統熵源汲取隨機性 — Darwin 使用搭配 `__error` 的 `getentropy`、Linux 使用會在 `-EINTR` 時重試的直接 `SYS_GETRANDOM` 內聯系統呼叫迴圈、Windows 使用 `ProcessPrng`，不支援的目標則回傳 `-ENOSYS` — 不含零填充後備機制，且在已文件化的作業系統 ABI 之外不使用任何 libc。
 
@@ -146,7 +199,13 @@ public fn get_thread_id() -> UInt64          // 作業系統原生 TID（core.sy
 public fn num_cpus() -> Int                  // 線上 CPU 核心數（core.sys）
 ```
 
-作業系統執行緒建立與同步原語位於目標專屬模組中（`core.sys.linux.thread`、`core.sys.darwin.thread`、`core.sys.windows.thread`），提供原生執行緒控制代碼（`Thread` / `DarwinThread`）、`spawn`、`yield_now`、`Mutex`、`Condvar` 與 `SpinLock`。
+作業系統執行緒建立與低階同步原語位於目標專屬模組中：
+
+| 平台模組 | 執行緒型別與輔助函式 | 同步型別 |
+|---|---|---|
+| `core.sys.linux.thread` | `Thread`（`LinuxThread` 別名）、`ThreadFn`、`ThreadError`、`spawn`（由 `core.sys` 重新匯出為 `spawn_thread`）、`yield_now`、`futex_wait`、`futex_wake`、`futex_requeue` | `LinuxMutex`、`LinuxCondvar`、`LinuxSpinLock` |
+| `core.sys.darwin.thread` | `Thread`（`DarwinThread` 別名）、`ThreadFn`、`ThreadError`、`spawn`、`yield_now`、`current_thread`、`current_tid`、`futex_wait`、`futex_wake` | `DarwinMutex`、`DarwinCondvar`、`DarwinSpinLock`、`DarwinOnce`、`FutexMutex`、`FutexCondvar` |
+| `core.sys.windows.thread` | `Thread`（`WindowsThread` 別名）、`ThreadFunc`、`ThreadError`、`spawn`、`yield_now`、`current_thread_id`、`futex_wait`、`futex_wake` | `WindowsMutex`（`Mutex`）、`WindowsCondvar`（`Condvar`）、`WindowsSpinLock`（`SpinLock`）、`WindowsOnce`（`Once`）、`Win32Semaphore`（`Semaphore`） |
 
 ### TLS（執行緒區域儲存） {#tls-thread-local-storage}
 
@@ -473,7 +532,7 @@ public mount core.sys.common.pwrite;
 ## 初始化 {#initialization}
 
 ```verum
-fn verum_init(cfg: InitConfig) -> Result<(), InitError>;
+fn verum_init() -> Result<(), InitError>;
 fn verum_shutdown();
 fn is_initialized() -> Bool;
 
@@ -503,7 +562,7 @@ type SysInitPanicInfo is {
 fn panic_impl(message: Text, file: Text, line: Int, column: Int) -> !;
 ```
 
-錯誤分支各自指明啟動失敗的子系統並附上 `reason` — 不存在 `InvalidConfig` 或 `PlatformError`。函式 `panic_impl` 永遠不會返回。
+`verum_init()` 不接受參數，並依序初始化 TLS、上下文系統、CBGR 配置器與 panic 處理常式（`verum_shutdown()` 則以反向順序拆解它們）。錯誤分支各自指明啟動失敗的子系統並附上 `reason`。函式 `panic_impl` 永遠不會返回。
 
 不安全函式 `core.sys.init.set_panic_handler` 接收單一回呼函式。該回呼函式接收 `&SysInitPanicInfo`、回傳 `()`，且絕不可觸發 panic。編譯器會檢查該回呼函式是否以同步方式執行，以及釋放（drop）每個捕獲值時能否在不暫停（suspend）的情況下完成。
 
@@ -617,6 +676,43 @@ public fn arg_unchecked(index: Int) -> Text
 
 ---
 
+## 原生 fork 安全行程產生 — `core.sys.process_native` {#native-fork-safe-process-spawn-core-sys-processnative}
+
+適用於 Linux 與 macOS 的直接系統呼叫 `pipe` + `fork` + `dup2`/`dup3` + `execve` 實作（零 libc、零 C 墊片），支撐 `core.io.process` 與 `core.shell`。為了在 `fork()` 之後嚴格維持非同步訊號安全（async-signal-safe），父行程會在 fork 前先預先具體化連續的 NUL 結尾 `argv` 位元組區塊與指標表；子行程絕不進行配置、取得鎖定或觸及執行期 TLS，若 `dup` 或 `execve` 失敗則直接以 `_exit(127)` / `exit_group(127)` 結束。
+
+```verum
+public type SpawnResult is {
+    public(in core) pid:       Int,
+    public(in core) stdin_fd:  Int,   // 若未接管線則為 -1
+    public(in core) stdout_fd: Int,   // 若未接管線則為 -1
+    public(in core) stderr_fd: Int,   // 若未接管線則為 -1
+};
+
+public fn native_spawn(
+    program: &Text,
+    args: &List<Text>,
+    capture_stdin: Bool,
+    capture_stdout: Bool,
+    capture_stderr: Bool,
+) -> Result<SpawnResult, Text>;
+
+public fn native_kill(pid: Int, sig: Int) -> Result<(), Text>;
+public fn native_fd_write_all(fd: Int, data: &[Byte]) -> Result<Int, Text>;
+public fn native_fd_read_chunk(fd: Int, max: Int) -> Result<List<Byte>, Text>;
+```
+
+`native_fd_write_all` 與 `native_fd_read_chunk` 使用 4096 位元組堆疊緩衝區運作，並在內部重試 `EINTR`。在 Windows 上，這四個函式皆會回傳 `Result.Err(...)`，引導呼叫端改用 `core.io.process`。
+
+---
+
+## 訊號原語 — `core.sys.signal` {#signal-primitives-core-sys-signal}
+
+`core.sys.signal`（Ring 3）擁有跨平台的 `Signal` ADT（18 個具備 `to_raw`、`from_raw`、`name` 與 `is_catchable` 的 POSIX 變體）、原始處置控制（`ignore_signal`、`reset_signal`、`raise_signal`）、原子 `SignalFlag`、非捕捉式自動程序回呼（`on_signal`）、作用域捕捉式註冊（`affine SignalRegistration`），以及 6 變體的 `SignalError` 分類法。平台核心監看機制位於 `core.sys.linux.signal_watch.SignalWatch` 與 `core.sys.darwin.signal_watch.SignalWatch`。
+
+完整訊號編號表、三層架構（`core.sys.signal` → `core.signal` → `core.shell.signal`）與非同步使用範例請參閱 **[`core.signal`](/zh-tw/docs/stdlib/signal)**。
+
+---
+
 ## 原始 TCP / UDP — `sys.net_ops` {#raw-tcp-udp-sys-netops}
 
 僅供 FFI 使用的後備 socket 型別。面向使用者的豐富 API 位於 [`core.net.tcp` / `core.net.udp`](/zh-tw/docs/stdlib/net) — 此處的 `RawTcpStream`、`RawTcpListener`、`RawUdpSocket` 屬於原始形態，除非明確需要繞過 IoEngine 非同步邊界（例如在低階測試治具中），否則使用者程式碼不應直接使用。
@@ -667,7 +763,8 @@ implement RawUdpSocket {
 
 | 模組 | 狀態 | 一致性測試套件 |
 |---|---|---|
-| `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — 已涵蓋型別層級介面：`PAGE_SIZE`、頁面對齊輔助函式、`OSError`、`FileDesc`、`IOVec`、`MemProt`、`MapFlags`、`SysContextError`、`FcntlLockKind` 與 `ACCESS_*` / `SEEK_*` / `F_*LCK` 常數家族，以及上下文槽位上限。 |
+| `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — 已涵蓋型別層級介面：`PAGE_SIZE`、頁面對齊輔助函式、`OSError`、`FileDesc`、`IOVec`、`MemProt`、`MapFlags`、`SysMemoryOrdering`、`SysContextError`、`FcntlLockKind` 與 `ACCESS_*` / `SEEK_*` / `F_*LCK` 常數家族，以及上下文槽位上限。 |
+| `error.vr`         | **unverified** | `OSErrorKind` 15 變體可攜式分類法與每目標錯誤碼分類（`native_error_kind`、`native_error_message`），透過 `core-tests/sys/common` 間接行使。 |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — 單元、性質與迴歸測試套件涵蓋所有 C ABI 別名（`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`）透過元組新型別建構的往返轉換，以及 `CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR` 哨兵值。 |
 | `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — 單元、性質、整合與迴歸測試套件涵蓋單一位元、遮罩、欄位遮罩與擷取／插入往返操作，包含跨模組自由函式呼叫。 |
 | `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — `BarrierKind` 變體與派送、`compiler_barrier`/`dmb`、`MemoryFlags` 位元欄位定律與 `MemoryRegion.end`/`.contains` 在 `--interp` 下通過測試。`MemoryFlags` 常數與 `MmioRegister<T, MODE>` / `VerifiedRegister` 硬體映射路徑仍為部分覆蓋。 |
@@ -715,9 +812,9 @@ implement RawUdpSocket {
 | **`windows/winsock2`** | **unverified** | [core-tests/sys/windows/winsock2](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/winsock2) — Windows socket 常數（`AF_INET6=23`、`SOL_SOCKET=0xFFFF`、`SO_ERROR=0x1007`、`INVALID_SOCKET`）以及 `WindowsSockaddrIn` / `WindowsSockaddrIn6` 佈局。`ws2_32.dll` FFI 繫結暫緩至 Windows 執行器驗證。 |
 | **`windows/io`** | **unverified** | [core-tests/sys/windows/io](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/io) — `MAX_EVENTS=256`、逾時常數與 `WindowsIoToken` 往返。`IocpDriver` 與非同步 I/O 操作暫緩至 Windows 執行器驗證。 |
 | **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — 跨 Windows 子模組的傘狀可達性與值保留測試 — 每個文件化的重新匯出項目（`NtStatus` + `STATUS_*` / `kernel32` `Handle` 常數 + `GENERIC_`/`CREATE_`/`INFINITE`/`WAIT_`/`STD_`/`INVALID_HANDLE_VALUE` / TLS 常數 / 時間尺度階梯 / winsock POSIX 相容性差異清單）皆能於編譯期解析並在執行期產生預期值。 |
-| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — 單元、性質、整合與迴歸測試套件。涵蓋 `BumpAllocator` 增量算術（對齊捨入、循序配置、OOM 時回傳哨兵值 0、重設語意）、`used() + remaining() == capacity()` 不變量、`remaining` 單調遞減、相對於緩衝區基底的對齊合約，以及 OOM 時**不**推進偏移量之缺陷類別釘選。`RingBuffer` 在正數與零容量下的空／滿／長度不變量。`PanicAction` 三變體窮舉派送。整合測試：`Maybe<Int>` OOM 漏斗、啟動載入器結構表模式、雙獨立配置器共存，以及 `List<Int>` 指標收集遞增順序。揮發性 MMIO 推入／彈出與受 `@cfg(runtime="embedded")` 閘控的路徑（`set_panic_action` / `embedded_panic` / `Custom` 處理器）則於 `vcs/specs/L0-critical/embedded/` 下追蹤。 |
+| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — 單元、性質、整合與迴歸測試套件。涵蓋 `BumpAllocator` 增量算術（對齊捨入、循序配置、OOM 時回傳哨兵值 0、重設語意）、`used() + remaining() == capacity()` 不變量、`remaining` 單調遞減、相對於緩衝區基底的對齊合約，以及 OOM 時**不**推進偏移量之缺陷類別釘選。`RingBuffer` 在正數與零容量下的空／滿／長度不變量。`PanicAction` 三變體窮舉派送。整合測試：`Maybe<Int>` OOM 漏斗、啟動載入器結構表模式、雙獨立配置器共存，以及 `List<Int>` 指標收集遞增順序。揮發性 MMIO 推入／彈出與受 `@cfg(runtime="embedded")` 閘控的路徑（`set_panic_action` / `embedded_panic` / `Custom` 處理器）則由語言層級的嵌入式一致性測試套件涵蓋。 |
 | `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — 單元、性質、整合與迴歸測試套件。涵蓋跨越 `Int`/`Text`/`Bool`/`Int.max`/`Int.min` 邊界的 `block_on` 恆等性；涵蓋 3 種函式形態的 `spawn_sync` 內聯執行恆等性；`SyncChannel<T>` 雙狀態生命週期（`Empty → Full(T) → Empty`）、於 `Full` 狀態傳送時保留既有值（缺陷類別釘選）、於 `Empty` 狀態接收回傳 `None` 以及 N 輪交替操作後回到 `Empty`；`NoOpMutex<T>` 涵蓋 `Int` 定義域的酬載恆等掃描與鎖定／解鎖保留數值。整合測試：`SyncChannel` 生產者／消費者管線將 `List<Int>` 汲取至累加器並將接收值收集回 `List` 以及 8 輪重傳模式；`NoOpMutex<IntPair>` 自訂記錄酬載。`@cfg(runtime="none")` 建置模式閘控驗證與編譯期 `select`/通道拒絕仍分別追蹤。 |
-| `mod.vr`（傘狀模組）| **complete** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — 單元、性質、整合與迴歸測試套件。路徑等價定律：`PAGE_SIZE ↔ common.PAGE_SIZE` / `MAX_CONTEXT_SLOTS ↔ common.MAX_CONTEXT_SLOTS` / `CONTEXT_STACK_DEPTH ↔ common.CONTEXT_STACK_DEPTH` / `USIZE_BITS ↔ bitfield.USIZE_BITS`。常數不變量（`PAGE_SIZE` 為正且為二的冪且 ≥ 4096；`MAX_CONTEXT_SLOTS` 為正且為二的冪；`USIZE_BITS` 為位元組倍數且 ≥ 32）。跨傘狀與直接子模組路徑的型別一致性保留（涵蓋 `OSError`、`Fd`、`MemoryRegion`、`BarrierKind`、`MemoryFlags`、`InitError`、`TimeSpec`、`SysContextError`、`MemProt`、`MemoryOrdering`、`MapFlags`）。平台條件式重新匯出（`linux`/`darwin`/`windows`）與 `@cfg(runtime=*)` 傘狀掛載暫緩至各平台 vcs 規格處理。 |
+| `mod.vr`（傘狀模組）| **partial** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — 跨越 `PAGE_SIZE`、`MAX_CONTEXT_SLOTS`、`CONTEXT_STACK_DEPTH`、`USIZE_BITS` 與重新匯出型別（`OSError`、`Fd`、`MemoryRegion`、`BarrierKind`、`MemoryFlags`、`InitError`、`TimeSpec`、`SysContextError`、`MemProt`、`SysMemoryOrdering`、`MapFlags`）的傘狀重新匯出路徑等價性與常數不變量。平台條件式重新匯出（`linux`/`darwin`/`windows`）與 `@cfg(runtime=*)` 掛載需要針對特定目標平台進行驗證。 |
 
 ---
 
@@ -985,12 +1082,18 @@ public fn futex_wake(uaddr: &Int32, n: Int) -> Result<Int, OSError>
 // IoUringDriver, EpollDriver
 
 // 同步原語（core.sys.linux.thread — 基於 futex）
-// Thread, Mutex, Condvar, SpinLock
+// Thread (LinuxThread), LinuxMutex, LinuxCondvar, LinuxSpinLock
 ```
 
-#### 純 Verum Linux eBPF 載入器（`sys.linux.bpf`） {#linux-ebpf-loader}
+#### 純 Verum Linux eBPF 載入器（`core.sys.linux.bpf`） {#linux-ebpf-loader}
 
-`core.sys.linux.bpf`（`mod.vr`、`program.vr`、`map.vr`、`error.vr`）直接以純 Verum 在原始 `SYS_BPF`、`SYS_PERF_EVENT_OPEN` 與 `SYS_IOCTL` 系統呼叫之上實作 Linux eBPF 程式載入、映射 CRUD（`lookup` / `update` / `delete`）與掛載（XDP、TC、socket filter、tracepoint、kprobe 與 cgroup），符合 x86_64 與 aarch64 `<linux/bpf.h>` UAPI — 不含任何 libc 與任何 C/C++ 墊片。
+`core.sys.linux.bpf`（`mod.vr`、`error.vr`、`map.vr`、`program.vr`）直接以純 Verum 在原始 `SYS_BPF`、`SYS_PERF_EVENT_OPEN` 與 `SYS_IOCTL` 系統呼叫之上實作 Linux eBPF 程式載入、映射 CRUD 與掛載，符合 x86_64 與 aarch64 `<linux/bpf.h>` UAPI — 不含任何 libc 與任何 C/C++ 墊片。
+
+| 子模組 | 型別 | 函式 |
+|---|---|---|
+| `bpf.error` | `BpfError`（`OsError { errno }`、`VerifierRejected { log }`、`InvalidAttachType { program, attach }`、`FeatureNotSupported(Text)`、`MapTypeMismatch { expected, actual }`、`SizeMismatch { expected, actual }`、`NotFound`、`UnsupportedHelper(UInt32)`） | `Display`、`Debug`、`PartialEq`、`Eq` |
+| `bpf.map` | `MapType`（`Hash`、`Array`、`ProgArray`、`PerfEventArray`、`PercpuHash`、`PercpuArray`、`StackTrace`、`CgroupArray`、`LruHash`、`LpmTrie`、`Sockmap`、`RingBuf`、`BloomFilter` …）、`MapConfig`、`MapDescriptor` | `create_map(config: &MapConfig)`、`map_lookup(map, key)`、`map_update(map, key, value, flags)`、`map_delete(map, key)`、`map_iterate(map)` |
+| `bpf.program` | `ProgramType`（`SocketFilter`、`Kprobe`、`SchedCls`、`SchedAct`、`Tracepoint`、`Xdp`、`PerfEvent`、`CgroupSkb`、`Tracing`、`Lsm`、`Syscall` …）、`AttachType`（`CgroupInetIngress`、`XdpDrv`、`PerfEvent`、`TraceFentry` …）、`ProgramBytecode`、`ProgramDescriptor`、`Link` | `load_program(bytecode: &ProgramBytecode)`、`attach_xdp`、`attach_tc`、`attach_cgroup`、`attach_tracepoint`、`attach_kprobe` |
 
 ### macOS（`@cfg(target_os = "macos")`） {#macos-cfg-targetos-macos}
 

@@ -1,103 +1,80 @@
 ---
 sidebar_position: 4
 title: "HTTP önceliği (RFC 9218)"
-description: "Structured-header Priority değeri, PRIORITY_UPDATE çerçeveleri ve zamanlayıcı entegrasyonu."
+description: "Türlendirilmiş H3Priority değerleri, Structured-Header Priority ayrıştırma, PRIORITY_UPDATE çerçeveleri ve zamanlayıcı sıralaması."
+status: unverified
+status_detail: "RFC 9218 öncelik ayrıştırma, kodlama ve PRIORITY_UPDATE türleri core.net.h3.priority içinde uygulanmıştır; core-tests/net/h3/priority şu anda INVENTORY.md içinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "d884a01e18ba6420"
+canonicalSha256: "2a08472b70115273"
 slug: "/tr/docs/stdlib/net/http3/priority"
 ---
 
 # HTTP önceliği — RFC 9218 {#http-priority-rfc-9218}
 
-RFC 9218, HTTP/2 akış bağımlılık ağacının yerini alan küçük, sürümler arası
-bir öncelik şeması tanımlar. Aynı şema HTTP/2 (RFC 9113 §5.3.2) ve HTTP/3
-(`core.net.h3.priority`) için de geçerlidir.
+RFC 9218, kullanımdan kaldırılmış HTTP/2 bağımlılık ağacının yerini alan
+sürümler arası bir HTTP önceliklendirme şeması tanımlar. `core.net.h3.priority`;
+aktarım ayrıştırıcısını, kodlayıcıyı, türlendirilmiş `H3Priority` modelini ve
+`PRIORITY_UPDATE` çerçeve veri yapılarını sağlar.
 
-## Türlendirilmiş öncelik {#typed-priority}
+## `H3Priority` {#h3priority}
 
-`DEFAULT_URGENCY` değeri `3_u8` ve `MAX_URGENCY` değeri `7_u8`'dir.
-`H3Priority.default()`, artımlı teslimatın devre dışı olduğu (`false`)
-`3_u8` aciliyetini döndürür. `H3Priority.new(urgency, incremental)` `7_u8`
-üzerindeki aciliyeti `7_u8`'e sıkıştırır; `0_u8` en yüksek öncelik, `7_u8`
-ise arka plan trafiği içindir. Değerleri okumak için `urgency()` ve
-`is_incremental()`, iki önceliği karşılaştırmak için ise `beats(&other)`
-kullanın (düşük aciliyet kazanır; eşitlik durumunda artımlı olmayan trafik
-tercih edilir).
+`DEFAULT_URGENCY` değeri `3_u8` ve `MAX_URGENCY` değeri `7_u8` şeklindedir.
 
-## Priority başlığı (§4) {#priority-header-4}
+- `H3Priority.default()`, artımlı teslimatın `false` olduğu `3_u8` aciliyetini döndürür.
+- `H3Priority.new(urgency: UInt8, incremental: Bool)`, `urgency > 7_u8` değerini `7_u8` düzeyine sıkıştırır (`0_u8` en yüksek aciliyet; `7_u8` arka plandır).
+- `p.urgency() -> UInt8` ve `p.is_incremental() -> Bool` özel alanları okur.
+- `p.beats(&other) -> Bool` zamanlayıcı tercih sırasını tanımlar: daha düşük aciliyet kazanır; eşit aciliyette artımlı olmayan (`false`) artımlı olanı (`true`) yener.
 
-Kablo biçimi, istek veya yanıt başlıklarında yayılan bir Structured Field
-sözlüğüdür:
+## `Priority` başlığı (§4) {#priority-header-4}
 
-```
+Aktarım başlığı bir Structured Field sözlüğüdür:
+
+```text
 priority: u=3, i
-priority: u=0               ← en yüksek aciliyet, artımlı değil
-priority: u=6, i=?0         ← açıkça "artımlı değil"
+priority: u=0               // en yüksek aciliyet, artımlı olmayan
+priority: u=6, i=?0         // açık artımlı olmayan
 ```
-
-Ayrıştırıcı ve kodlayıcı:
 
 ```verum
-mount core.net.h3.priority.{H3Priority, parse_header, encode_header};
+mount core.net.h3.priority.{H3Priority, parse_header, encode_header, PriorityParseError};
 
-fn roundtrip_priority() {
-    let p = parse_header("u=0, i".as_bytes()).unwrap();
-    assert(p.urgency() == 0_u8);
+fn roundtrip_priority() -> Result<(), PriorityParseError> {
+    let p = parse_header("u=0, i".as_bytes())?;
+    assert_eq(p.urgency(), 0_u8);
     assert(p.is_incremental());
 
-    let hdr_value = encode_header(&p);       // kodlanmış başlık baytları
-    assert(parse_header(hdr_value.as_slice()).unwrap().urgency() == 0_u8);
+    let hdr_value = encode_header(&p);
+    let reparsed = parse_header(hdr_value.as_slice())?;
+    assert_eq(reparsed.urgency(), 0_u8);
+    Result.Ok(())
 }
 ```
 
-`core.net.h3.priority.parse_header` içindeki ayrıştırma kuralları:
+### Ayrıştırma kuralları (`parse_header`) {#parsing-rules-parseheader}
 
-- Eksik `u` veya `i` anahtarları RFC 9218 varsayılanlarına geri döner
-  (`urgency = 3_u8`, `incremental = false`).
-- `0..=7` dışındaki tek basamaklı aciliyet değerleri (`u=8`, `u=9`)
-  `PriorityParseError.UrgencyOutOfRange(Int)` döndürür.
-- Ayrıştırıcı en küçük RFC 9218 alt kümesini (`u=<digit>`, `i`, `i=?1`,
-  `i=?0` ve boşlukla ayrılmış virgüller) uygular; bilinmeyen sözlük
-  anahtarları veya bozuk belirteçler `PriorityParseError.Malformed` döndürür.
-- Weft'in `core.net.weft.h3_priority.PrioritySlot` türü (`extract(&req)` /
-  `PrioritySlot.from_header_value(bytes)`), başlık bulunmadığında veya
-  `parse_header` başarısız olduğunda `PrioritySlot.default()` değerine geri
-  döner. Ayrıştırılmış bir başlığın kullanılıp kullanılmadığını denetlemek
-  için `is_explicit()`, `H3Priority` elde etmek için `into_h3_priority()` ve
-  yuvaları karşılaştırmak için `before(&other)` kullanın.
+- Atlanan `u` veya `i` anahtarları varsayılan olarak `urgency = 3_u8` ve `incremental = false` olur.
+- `0..=7` dışındaki tek basamaklı aciliyet değerleri (`u=8`, `u=9`) `PriorityParseError.UrgencyOutOfRange(Int)` döndürür.
+- Sıkıştırılmış RFC 9218 alt kümesini (`u=<rakam>`, `i`, `i=?1`, `i=?0`, virgül/boşluk ayırıcıları) destekler; bilinmeyen anahtarlar veya bozuk belirteçler `PriorityParseError.Malformed` döndürür.
+- Weft'in `core.net.weft.h3_priority.PrioritySlot` yapısı (`extract(&req)` / `PrioritySlot.from_header_value(bytes)`), başlık yokken veya ayrıştırma başarısız olduğunda `PrioritySlot.default()` değerine geri döner; `is_explicit()`, `into_h3_priority()` ve `before(&other)` sunar.
 
-Bkz. [`priority_rfc9218`](#references).
+## `PRIORITY_UPDATE` çerçevesi (§7) {#priorityupdate-frame-7}
 
-## PRIORITY_UPDATE çerçevesi (§7) {#priorityupdate-frame-7}
-
-İstemciler ve sunucular, bir denetim akışı çerçevesi aracılığıyla bekleyen
-bir akışın veya itmenin önceliğini istedikleri zaman güncelleyebilir:
-
-```
-PRIORITY_UPDATE (istek akışları) — çerçeve türü 0xF0700
-PRIORITY_UPDATE (itme kimlikleri) — çerçeve türü 0xF0701
-
-Frame Payload {
-    Prioritized Element ID (i),     ← stream_id veya push_id
-    Priority Field Value (..)       ← Structured-Header baytları
-}
-```
-
-Çerçeve türleri, desteklenmediğinde eşlerin yoksayabileceği bir uzantı
-çerçevesini işaret eden 4 baytlık QUIC değişken uzunluklu tamsayılardır
-(RFC 9114 §7.2.8).
-
-`core.net.h3.priority` içindeki türler ve sabitler:
+İstemciler ve sunucular, RFC 9218 uzantı çerçeve türleri `0xF0700`
+(istek akışları) ve `0xF0701` (itme kimlikleri) aracılığıyla denetim akışı
+üzerinde etkin bir akışı veya itmeyi yeniden önceliklendirebilir:
 
 ```verum
+public const PRIORITY_UPDATE_REQUEST: UInt64 = 0xF0700_u64;
+public const PRIORITY_UPDATE_PUSH:    UInt64 = 0xF0701_u64;
+
 public type PriorityUpdateTarget is
       RequestStream(UInt64)
     | PushId(UInt64);
 
 public type PriorityUpdate is {
     target: PriorityUpdateTarget,
-    field_value: List<Byte>,        // ham Priority alan-değeri baytları
+    field_value: List<Byte>,
 };
 
 implement PriorityUpdate {
@@ -105,40 +82,27 @@ implement PriorityUpdate {
     public fn with_priority(target: PriorityUpdateTarget, p: &H3Priority)
         -> PriorityUpdate;
 }
-
-public const PRIORITY_UPDATE_REQUEST: UInt64 = 0xF0700_u64;
-public const PRIORITY_UPDATE_PUSH:    UInt64 = 0xF0701_u64;
 ```
 
-## SETTINGS etkileşimi {#settings-interaction}
-
-RFC 9218 §5.1, HTTP/2 eşlerinin RFC 9218 lehine eski RFC 7540 akış
-bağımlılık ağacının devre dışı bırakıldığını bildirmesi için
-`SETTINGS_NO_RFC7540_PRIORITIES` (`0x09`, değer `1`) ayarını tanımlar.
-HTTP/3'te RFC 7540 akış bağımlılık ağacı yoktur; bu nedenle `core.net.h3.frame`
-`0x09` için özel bir sabit tanımlamaz; eş tarafından duyurulan herhangi bir
-`0x09` girdisi `H3Settings.extras` içinden geçirilir.
+HTTP/3'te RFC 7540 bağımlılık ağacı bulunmadığından `core.net.h3.frame`,
+HTTP/2'nin `SETTINGS_NO_RFC7540_PRIORITIES` (`0x09`) ayarı için ayrı bir
+sabit ayırmaz; eş tarafından sağlanan herhangi bir `0x09` girdisi
+`H3Settings.extras` içinden geçirilir.
 
 ## Zamanlayıcı entegrasyonu {#scheduler-integration}
 
-`core.net.h3.priority` bir kablo kodlayıcı/çözücüsü ve öncelik modelidir —
-gönderim kuyruğu zamanlamasını kendisi yapmaz. Sıralama `H3Priority.beats(&other)`
-tarafından ifade edilir (ve Weft işleyicileri için `PrioritySlot.before(&other)`
-ile sarmalanır):
+`core.net.h3.priority`, kendisi gönderme kuyruğunu yeniden sıralamadan
+öncelik sinyallerini modeller ve ayrıştırır. `core.net.h3.server` ve
+`core.net.h3.client` şu anda yanıtları tamamlanma sırasıyla yayar;
+zamanlayıcılar ve Weft ara yazılımı `H3Priority.beats(&other)` veya
+`PrioritySlot.before(&other)` işlevini açıkça tüketir:
 
-```
-1. Daha düşük aciliyet önce gönderilir.
-2. Aynı aciliyet içinde, artımlı olmayanlar artımlı olanlardan önce gönderilir.
-3. Eşit aciliyet ve artımlı bayrağı arasındaki eşitlikler zamanlayıcıya bırakılır (ör. round-robin).
-```
+1. Daha düşük aciliyet önce iletilir.
+2. Aynı aciliyet içinde artımlı olmayan akışlar artımlı akışlardan önce iletilir.
+3. Eşit aciliyet ve artımlılık bayrağı arasındaki eşitlikler çağıranın zamanlayıcı ilkesi tarafından bozulur (örneğin round-robin).
 
-`core.net.h3.server` ve `core.net.h3.client` şu anda yanıtları tamamlanma
-sırasıyla yayar ve giden akışları `H3Priority`'ye göre otomatik olarak
-yeniden sıralamaz; zamanlayıcılar ve Weft katmanları `H3Priority` /
-`PrioritySlot`'u açıkça tüketir.
+## Ayrıca bkz. {#see-also}
 
-## Kaynaklar {#references}
-
-- `core/net/h3/priority.vr`
-- `vcs/specs/L2-standard/net/h3/priority_rfc9218.vr`
-- `vcs/specs/L2-standard/net/h3/priority_typecheck.vr`
+- [`core.net.h3` genel bakış](/tr/docs/stdlib/net/http3/) — modül haritası ve uyumluluk durumu.
+- [HTTP/3 çerçeveleri](/tr/docs/stdlib/net/http3/frames) — denetim akışı uzantı çerçeveleri.
+- [`core.net.weft`](/tr/docs/stdlib/net/weft/overview) — `core.net.weft.h3_priority.PrioritySlot` entegrasyonu.

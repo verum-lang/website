@@ -1,17 +1,21 @@
 ---
 title: Các nguyên thủy xác thực
-description: "JWT, COSE, TOTP/HOTP, băm mật khẩu, tạo token, cây Merkle"
+description: "JWT, COSE, TOTP/HOTP, băm mật khẩu (Argon2id và PBKDF2), tạo token, HPKE và cây Merkle."
+status: unverified
+status_detail: "Vành 5 (domain). core-tests/security/jwt có độ phủ hồi quy trình thông dịch (regression-only); cose, otp, password_hash, token, hpke và merkle vẫn ở trạng thái chưa xác minh trong danh mục tuân thủ."
 locale: "vi"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "94c9954d18e235d0"
+canonicalSha256: "a052e8644fa1d0cb"
 slug: "/vi/docs/stdlib/security/auth-primitives"
 ---
 
 # Các nguyên thủy xác thực `core.security` {#core-security-auth-primitives}
 
-Các nguyên thủy xác thực và ủy quyền cấp cao được xếp tầng bên trên
-mật mã cấp thấp. Mọi dịch vụ web, ứng dụng di động và
-luồng xác thực 2 yếu tố (2FA) đều tìm đến một trong số các mô-đun này.
+**Vành 5 (`domain`) — Các nguyên thủy xác thực, ký số, băm mật khẩu và cam kết cấp cao**
+
+Các nguyên thủy xác thực và phân quyền cấp cao được xếp tầng bên trên
+mật mã cấp thấp. Mọi dịch vụ web, ứng dụng di động và luồng xác thực
+hai yếu tố (2FA) đều tìm đến một trong số các mô-đun này.
 
 ## Tổng quan nhanh {#at-a-glance}
 
@@ -29,94 +33,120 @@ luồng xác thực 2 yếu tố (2FA) đều tìm đến một trong số các 
 
 ```verum
 mount core.security.jwt.{
-    JwtAlgorithm, JwtKey, JwtHeader, VerifyOptions,
-    sign_compact, verify_compact,
+    JwtAlgorithm, JwtKey, JwtHeader, JwtPayload, JwtError, VerifyOptions,
+    MAX_JWT_TOKEN_BYTES, sign_compact, verify_compact, decode_header_only,
 };
 ```
 
 ### Ký {#sign}
 
 ```verum
-let key = JwtKey.HmacSecret(secret_bytes);
-let header = JwtHeader.new(JwtAlgorithm.HS256)
-    .with_kid(Text.from("k1"));
-let token = jwt.sign_compact(&header, &claims_json, &key)?;
+fn issue_token(secret_bytes: List<Byte>, claims_json: &Text) -> Result<Text, JwtError> {
+    let key = JwtKey.HmacSecret(secret_bytes);
+    let header = JwtHeader.new(JwtAlgorithm.HS256)
+        .with_kid(Text.from("k1"));
+    sign_compact(&header, claims_json, &key)
+}
 ```
 
 ### Kiểm chứng {#verify}
 
+`VerifyOptions` giữ các trường của nó ở phạm vi riêng tư; hãy khởi tạo bằng
+`VerifyOptions.new(allowed_algorithms, now_unix, clock_skew_sec)` —
+truyền số giây kỷ nguyên Unix dưới dạng `Int` — và nối chuỗi `.with_iss(...)`
+cùng `.with_aud(...)` khi cần:
+
 ```verum
-let opts = VerifyOptions {
-    allowed_algorithms: [JwtAlgorithm.HS256],
-    expected_iss: Some(Text.from("acme")),
-    expected_aud: None,
-    now_unix: Instant.now(),
-    clock_skew_sec: 5,
-};
-let parsed = jwt.verify_compact(&token, &key, &opts)?;
+fn validate_token(
+    token: &Text,
+    key: &JwtKey,
+    now_unix: Int,
+) -> Result<JwtPayload, JwtError> {
+    let opts = VerifyOptions.new([JwtAlgorithm.HS256], now_unix, 5)
+        .with_iss(Text.from("acme"))
+        .with_aud(Text.from("api.acme.example"));
+    verify_compact(token, key, &opts)
+}
 ```
+
+Dùng `decode_header_only(&token)` khi bạn cần kiểm tra `header.key_id()`
+hoặc `header.algorithm()` để chọn khóa kiểm chứng trước khi gọi
+`verify_compact` (không bao giờ tin cậy một tiêu đề chưa được kiểm chứng). Truy cập
+các claim đã kiểm chứng qua `parsed.claims()`. Các token vượt quá `MAX_JWT_TOKEN_BYTES`
+(64 KiB) bị từ chối với `JwtError.TokenTooLong` trước khi phân tích cú pháp.
 
 ### Các thuật toán được hỗ trợ {#supported-algorithms}
 
 | ID | Loại | Khóa |
-| -- | ---- | --- |
-| HS256 / HS384 / HS512 | HMAC | `JwtKey.HmacSecret` |
-| EdDSA | Ed25519 | `JwtKey.Ed25519Seeded` / `Ed25519Public` |
+| -- | ---- | ---- |
+| `HS256` / `HS384` / `HS512` | HMAC | `JwtKey.HmacSecret` |
+| `EdDSA` | Ed25519 | `JwtKey.Ed25519Seeded` / `JwtKey.Ed25519Public` |
+
+`JwtAlgorithm` cũng liệt kê các biến thể JOSE (`RS256`..`ES512`, `None`)
+phục vụ kiểm tra tiêu đề OIDC; `sign_compact` / `verify_compact` từ chối
+`None` (`JwtError.AlgNone`) và các biến thể RSA/ECDSA chưa được triển khai
+(`JwtError.WrongKeyKind`).
 
 ### Thế trận bảo mật {#security-posture}
 
-- **`"alg":"none"`** bị từ chối vô điều kiện (lỗ hổng vượt qua CVE-2015-2951
-  không thể được bật lại).
-- **Nhầm lẫn thuật toán** bị chặn bởi kiểu liệt kê `JwtKey` có kiểu rõ ràng —
-  một bí mật HMAC không thể truyền vào nơi đang kỳ vọng một
-  khóa bất đối xứng.
-- **`allowed_algorithms`** là bắt buộc khi kiểm chứng — không tồn tại thiết lập
-  ký tự đại diện kiểu "chấp nhận bất cứ thứ gì token khai báo".
+- **`"alg":"none"`** bị từ chối vô điều kiện (`JwtError.AlgNone`).
+- **Nhầm lẫn thuật toán** bị chặn bởi enum `JwtKey` có kiểu rõ ràng —
+  một bí mật HMAC không thể truyền vào nơi kỳ vọng một khóa bất đối xứng.
+- **`allowed_algorithms`** là bắt buộc khi kiểm chứng — không cho phép chấp nhận
+  thuật toán bằng ký tự đại diện.
 - **So sánh chữ ký** thông qua `constant_time_eq`.
-- **Cưỡng chế claim** — `exp` / `nbf` với độ lệch đồng hồ có thể cấu hình,
-  tùy chọn kiểm tra bằng nhau cho `iss` / `aud`.
+- **Cưỡng chế claim** — `exp` / `nbf` với `clock_skew_sec` cấu hình được
+  đối chiếu với kỷ nguyên Unix `now_unix: Int`, cộng với kiểm tra bằng nhau tùy chọn
+  cho `iss` / `aud`.
 
 ## `cose` — Ký đối tượng CBOR (RFC 9052) {#cose-cbor-object-signing-rfc-9052}
 
 ```verum
 mount core.security.cose.{
-    CoseAlg, CoseKey, CoseHeaders,
+    CoseAlg, CoseKey, CoseHeaders, CoseError,
     sign1, verify_sign1, mac0, verify_mac0,
 };
 ```
 
-Phong bì ký dựa trên CBOR đằng sau các passkey WebAuthn, CWT
+Phong bì ký dựa trên CBOR đứng sau passkey WebAuthn, CWT
 (CBOR Web Token, RFC 8392), bằng lái xe di động mDoc
-(ISO 18013-5) và các token ràng buộc OAuth DPoP.
+(ISO 18013-5) và các token ràng buộc OAuth DPoP. Các trường của `CoseHeaders` là
+riêng tư; khởi tạo tiêu đề qua `CoseHeaders.new(alg)` và gắn thêm
+key ID tùy chọn bằng `.with_kid(kid_bytes)`.
 
 ### Sign1 (một người ký) {#sign1-single-signer}
 
 ```verum
-let wire = cose.sign1(
-    &CoseHeaders { alg: CoseAlg.EdDSA, kid: Some(id_bytes) },
-    payload, external_aad, &CoseKey.Ed25519Seeded(sk),
-)?;
-
-// Kiểm chứng ở phía đối tác.
-let payload = cose.verify_sign1(
-    &wire, external_aad, &CoseKey.Ed25519Verify(pk),
-)?;
+fn roundtrip_sign1(
+    sk: Ed25519Seed,
+    pk: Ed25519PublicKey,
+    id_bytes: List<Byte>,
+    payload: &[Byte],
+    external_aad: &[Byte],
+) -> Result<List<Byte>, CoseError> {
+    let headers = CoseHeaders.new(CoseAlg.EdDSA).with_kid(id_bytes);
+    let wire = sign1(&headers, payload, external_aad, &CoseKey.Ed25519Seeded(sk))?;
+    verify_sign1(wire.as_slice(), external_aad, &CoseKey.Ed25519Verify(pk))
+}
 ```
 
 ### Mac0 (MAC một người nhận) {#mac0-single-recipient-mac}
 
 ```verum
-let wire = cose.mac0(
-    &CoseHeaders { alg: CoseAlg.HS256, kid: None },
-    payload, external_aad, &key,
-)?;
-
-let payload = cose.verify_mac0(&wire, external_aad, &key)?;
+fn roundtrip_mac0(
+    key: &CoseKey,
+    payload: &[Byte],
+    external_aad: &[Byte],
+) -> Result<List<Byte>, CoseError> {
+    let headers = CoseHeaders.new(CoseAlg.HS256);
+    let wire = mac0(&headers, payload, external_aad, key)?;
+    verify_mac0(wire.as_slice(), external_aad, key)
+}
 ```
 
 ### Bố cục trên đường truyền {#wire-layout}
 
-```
+```text
 COSE_Sign1 = [protected, {}, payload, signature]
 Sig_structure = ["Signature1", protected, external_aad, payload]
 
@@ -124,127 +154,145 @@ COSE_Mac0 = [protected, {}, payload, tag]
 MAC_structure = ["MAC0", protected, external_aad, payload]
 ```
 
-Các tiêu đề được bảo vệ ({1: alg, [4: kid]}) được tuần tự hóa qua
-`cbor.encode_canonical` để bên kiểm chứng và bên ký thấy các đầu vào
-giống nhau từng byte bất kể thứ tự chèn khóa vào ánh xạ CBOR.
+Các tiêu đề được bảo vệ (`{1: alg, [4: kid]}`) được tuần tự hóa qua
+`core.encoding.cbor.encode_canonical` để bên kiểm chứng và bên ký thấy các đầu vào
+giống nhau từng byte bất kể thứ tự chèn khóa trong ánh xạ CBOR.
 
 ## `otp` — HOTP + TOTP (RFC 4226 / 6238) {#otp-hotp-totp-rfc-4226-6238}
 
 ```verum
 mount core.security.otp.{
-    OtpHash, hotp, totp, totp_verify,
+    OtpHash, OtpError, hotp, totp, totp_verify,
     generate_secret, provisioning_uri,
-    DEFAULT_STEP_SEC, DEFAULT_DIGITS,
+    DEFAULT_STEP_SEC, DEFAULT_DIGITS, MIN_SECRET_BYTES,
+    DEFAULT_SECRET_BYTES, MAX_TOTP_WINDOW,
 };
 ```
 
 ### Tạo + kiểm chứng {#generate-verify}
 
+`totp` và `totp_verify` nhận số giây kỷ nguyên Unix dưới dạng `UInt64` (không phải
+`Instant.now()`). `step_sec == 0` trả về `OtpError.InvalidStep`, và
+`totp_verify` từ chối cửa sổ trôi âm hoặc cửa sổ vượt quá
+`MAX_TOTP_WINDOW` (`100` bước).
+
 ```verum
-// Bí mật dùng chung 32 byte.
-let secret = otp.generate_secret(otp.DEFAULT_SECRET_BYTES);
+fn demo_totp(now_unix: UInt64) -> Result<Bool, OtpError> {
+    // Bí mật dùng chung CSPRNG 32 byte (kẹp >= MIN_SECRET_BYTES = 20)
+    let secret = generate_secret(DEFAULT_SECRET_BYTES);
 
-// Bước 30 giây kinh điển, mã 6 chữ số, SHA-256 (khuyến nghị hơn SHA-1).
-let code = otp.totp(
-    secret.as_slice(), Instant.now(),
-    otp.DEFAULT_STEP_SEC, otp.DEFAULT_DIGITS, &OtpHash.Sha256,
-)?;
+    // Bước 30 giây, mã 6 chữ số, HMAC-SHA-256 (khuyến nghị hơn SHA-1)
+    let code = totp(
+        secret.as_slice(), now_unix,
+        DEFAULT_STEP_SEC, DEFAULT_DIGITS, &OtpHash.Sha256,
+    )?;
 
-// Kiểm chứng với dung sai trôi đồng hồ ±1 bước.
-let ok = otp.totp_verify(
-    secret.as_slice(), &candidate, Instant.now(),
-    otp.DEFAULT_STEP_SEC, otp.DEFAULT_DIGITS, &OtpHash.Sha256, 1,
-);
+    // Kiểm chứng với dung sai trôi đồng hồ ±1 bước (so sánh thời gian hằng)
+    let ok = totp_verify(
+        secret.as_slice(), &code, now_unix,
+        DEFAULT_STEP_SEC, DEFAULT_DIGITS, &OtpHash.Sha256, 1,
+    );
+    Result.Ok(ok)
+}
 ```
-
-Quá trình kiểm chứng sử dụng `constant_time_eq` — thời gian kiểm tra mã sai
-không thể phân biệt được với thời gian kiểm tra mã đúng.
 
 ### Mã QR đăng ký {#enrollment-qr}
 
 ```verum
-let uri = otp.provisioning_uri(
+let uri = provisioning_uri(
     &Text.from("ACME:alice@example.com"),
     &Text.from("ACME"),
     secret.as_slice(),
-    otp.DEFAULT_DIGITS, otp.DEFAULT_STEP_SEC, &OtpHash.Sha256,
+    DEFAULT_DIGITS, DEFAULT_STEP_SEC, &OtpHash.Sha256,
 );
-// otpauth://totp/ACME:alice@example.com?secret=BASE32&issuer=ACME&...
+// otpauth://totp/ACME:alice@example.com?secret=BASE32&issuer=ACME&algorithm=SHA256&digits=6&period=30
 ```
 
-Google Authenticator / Authy / FreeOTP / 1Password sử dụng trực tiếp
-URI này thông qua việc quét mã QR.
-
-### Tính đồng đều của chữ số {#digit-uniformity}
-
-`generate_numeric(digits)` sử dụng lấy mẫu loại bỏ (rejection sampling) trên một lần rút
-đồng đều 32-bit để loại bỏ sai lệch modulo — mọi chữ số ở mọi
-vị trí đều có xác suất ngang nhau, ngay cả đối với các bảng chữ cái có kích thước không phải lũy thừa của 10.
+Google Authenticator, Authy, FreeOTP và 1Password sử dụng trực tiếp
+URI này thông qua quét mã QR. `OtpHash.Sha1` khả dụng để tương thích với các
+trình xác thực cũ bên cạnh `OtpHash.Sha256` và `OtpHash.Sha512`.
 
 ## `password_hash` — Định dạng mô-đun PHC {#passwordhash-phc-modular-format}
 
-Giao thức `PasswordHasher` phơi bày `hash` và `verify`. Hãy chọn
-bản triển khai một cách tường minh. Một chuỗi PHC lưu trữ định danh thuật toán,
-các tham số, muối và thẻ.
+Giao thức `PasswordHasher` phơi bày `hash(&self, password: &[Byte]) -> Result<Text, PasswordHashError>`
+và `verify(&self, password: &[Byte], phc_hash: &Text) -> Result<Bool, PasswordHashError>`.
+Mỗi chuỗi PHC mang định danh thuật toán, các tham số đã thẩm định, muối và thẻ,
+và phép kiểm chứng so sánh thẻ trong thời gian hằng.
 
 ### Hỗ trợ Argon2id {#argon2id-support}
 
-**Verum không thể tạo hoặc kiểm chứng các giá trị băm Argon2id.** Thư viện phơi bày
-`Argon2idHasher` và thẩm định cấu hình của nó. Hàm dẫn xuất
-trả về `PasswordHashError.UnsupportedBackend` đối với các đầu vào hợp lệ.
-Do đó, việc khởi tạo một hasher hoặc thẩm định một hồ sơ cấu hình không nói lên bất cứ điều gì về
-tính khả dụng của thuật toán dẫn xuất. Hãy coi lỗi đó là một
-thao tác không khả dụng. Việc mật khẩu không khớp sẽ trả về `Result.Ok(false)`.
+**Argon2id** (phiên bản `0x13`) theo RFC 9106 thuần Verum dựa trên BLAKE2b
+RFC 7693 được triển khai trong `core.security.kdf.argon2` và tái xuất bởi
+`core.security.password_hash` (`Argon2idHasher`, `Argon2idProfile`,
+`Argon2idParams`, `params_from_profile`, `validate_params`,
+`ARGON2_OWASP_MIN_MEMORY_KIB`, `ARGON2_OWASP_MIN_TIME`). Để dẫn xuất khóa thô
+kèm bí mật tùy chọn (pepper) và dữ liệu liên kết, hãy gọi
+`core.security.kdf.argon2.derive_raw`.
 
-`Argon2idHasher.from_profile` thẩm định các tham số sau.
+```verum
+mount core.security.password_hash.{
+    Argon2idHasher, Argon2idProfile, PasswordHasher, PasswordHashError,
+};
+
+fn store_and_check(password: &[Byte]) -> Result<Bool, PasswordHashError> {
+    // Mặc định OWASP Sensitive: 19,456 KiB, 2 vòng lặp, 1 làn, muối 16 B, thẻ 32 B
+    let hasher = Argon2idHasher.owasp_sensitive();
+    let phc: Text = hasher.hash(password)?;
+    // "$argon2id$v=19$m=19456,t=2,p=1$<salt_b64u>$<tag_b64u>"
+
+    hasher.verify(password, &phc)
+}
+```
+
+`Argon2idHasher.from_profile(profile)` thẩm định các tham số hồ sơ đối chiếu
+với mức sàn OWASP và tạo một hasher với muối CSPRNG 16 byte và thẻ 32 byte:
 
 | Hồ sơ | Bộ nhớ (KiB) | Vòng lặp | Song song |
 | --- | ---: | ---: | ---: |
-| `Sensitive` | 19,456 | 2 | 1 |
-| `Interactive` | 65,536 | 3 | 4 |
-| `Paranoid` | 262,144 | 8 | 1 |
+| `Argon2idProfile.Sensitive` | 19,456 | 2 | 1 |
+| `Argon2idProfile.Interactive` | 65,536 | 3 | 4 |
+| `Argon2idProfile.Paranoid` | 262,144 | 8 | 1 |
 
-Một hồ sơ `Custom` nhận `memory_kib`, `iterations` và `parallelism`.
-Trình thẩm định chấp nhận từ 12,288 đến 4,194,304 KiB bộ nhớ, từ 2 đến 2,147,483,647
-vòng lặp và từ 1 đến 64 làn (lanes). Bộ nhớ cũng phải đạt tối thiểu 8 KiB trên mỗi
-làn. Các giá trị nằm ngoài khoảng sẽ tạo ra `PasswordHashError.WeakParameters`.
-Một chuỗi PHC sai định dạng có thể thất bại trong quá trình phân tích cú pháp trước khi phép dẫn xuất chạy.
+`Argon2idProfile.Custom { memory_kib, iterations, parallelism }` (hoặc
+`Argon2idProfile.custom(memory_kib, iterations, parallelism)`) được thẩm định theo
+cùng các giới hạn: bộ nhớ `12_288..=4_194_304` KiB, `2..=2_147_483_647` vòng lặp,
+`1..=64` làn và `memory_kib >= 8 * parallelism`. Các giá trị nằm ngoài khoảng
+trả về `PasswordHashError.WeakParameters`. Xem
+[`core.security.kdf`](/vi/docs/stdlib/security/kdf) để biết `derive_raw` và
+đầy đủ các hằng số tham số.
 
 ### `Pbkdf2Sha256Hasher` {#pbkdf2sha256hasher}
 
 ```verum
 mount core.security.password_hash.{
     Pbkdf2Sha256Hasher, PasswordHasher, PasswordHashError,
-    DEFAULT_PBKDF2_ITERATIONS, MIN_PBKDF2_ITERATIONS,
+    DEFAULT_PBKDF2_ITERATIONS, MIN_PBKDF2_ITERATIONS, MAX_PBKDF2_ITERATIONS,
 };
+
+fn pbkdf2_roundtrip(password_bytes: &[Byte]) -> Result<Bool, PasswordHashError> {
+    let hasher = Pbkdf2Sha256Hasher.with_defaults()
+        .with_iterations(600_000_u32);
+
+    let phc: Text = hasher.hash(password_bytes)?;
+    // "$pbkdf2-sha256$i=600000$<salt_b64u>$<hash_b64u>"
+
+    hasher.verify(password_bytes, &phc)
+}
 ```
 
-```verum
-let hasher = Pbkdf2Sha256Hasher.with_defaults()
-    .with_iterations(600_000);   // NIST SP 800-63B 2024
+| Giới hạn | Ngưỡng | Hành động khi ngoài khoảng |
+| ----- | ----- | -------------------- |
+| Sàn số vòng lặp | `MIN_PBKDF2_ITERATIONS` = `100_000_u32` | `PasswordHashError.WeakParameters` |
+| Trần số vòng lặp | `MAX_PBKDF2_ITERATIONS` = `10_000_000_u32` | `PasswordHashError.WeakParameters` |
+| Số byte muối | `>= 8` (mặc định `DEFAULT_SALT_BYTES = 16`) | `PasswordHashError.WeakParameters` |
+| Số byte đầu ra | `>= 16` (mặc định `DEFAULT_OUTPUT_BYTES = 32`) | `PasswordHashError.WeakParameters` |
 
-let phc: Text = hasher.hash(password_bytes)?;
-// "$pbkdf2-sha256$i=600000$<salt_b64u>$<hash_b64u>"
+`Argon2idHasher` và `Pbkdf2Sha256Hasher` không bao giờ âm thầm hạ cấp hay
+chuyển đổi thuật toán: kiểm chứng một chuỗi `$pbkdf2-sha256$...` bằng
+`Argon2idHasher` (hoặc ngược lại) trả về
+`PasswordHashError.UnsupportedBackend`.
 
-let ok = hasher.verify(password_bytes, &phc)?;
-```
-
-| Giới hạn | Ngưỡng | Hành động khi vi phạm |
-| ----- | ----- | ------------ |
-| Vòng lặp (sàn) | `MIN_PBKDF2_ITERATIONS` = 100,000 | `WeakParameters` |
-| Số byte muối | 8 | `WeakParameters` |
-| Số byte đầu ra | 16 | `WeakParameters` |
-| Vòng lặp (trần) | `MAX_PBKDF2_ITERATIONS` = 10,000,000 | `WeakParameters` |
-
-Chọn `Pbkdf2Sha256Hasher` một cách tường minh sẽ sử dụng bản triển khai PBKDF2.
-Một thao tác Argon2id không bao giờ tự chuyển đổi thuật toán khi gặp lỗi.
-
-Mọi cấu hình dưới ngưỡng sàn đều bị từ chối tại thời điểm băm — không có
-phương án dự phòng âm thầm. Chuỗi PHC mang theo mọi tham số, vì vậy
-quá trình kiểm chứng không cần biết thông tin bên ngoài về cách
-hasher đã được cấu hình.
-
-## `token` — các token phiên / CSRF / OTP {#token-session-csrf-otp-tokens}
+## `token` — các token phiên / CSRF / xác minh số {#token-session-csrf-numeric-verification-tokens}
 
 ```verum
 mount core.security.token.{
@@ -252,29 +300,32 @@ mount core.security.token.{
     compare_tokens, compare_token_bytes,
     MIN_TOKEN_BYTES, DEFAULT_TOKEN_BYTES,
 };
+
+// Mặc định OWASP — Base64 an toàn URL, entropy 256 bit (32 byte)
+let session = generate_urlsafe(DEFAULT_TOKEN_BYTES);
+
+// Token hex chữ thường (entropy 128 bit = 16 byte)
+let api_key = generate_hex(16);
+
+// Mã xác minh thập phân phân bố đều (lấy mẫu loại bỏ để khử sai lệch modulo)
+let email_code = generate_numeric(6);
+
+// So sánh thời gian hằng
+let ok = compare_tokens(&incoming, &stored_in_db);
 ```
 
-```verum
-// Mặc định OWASP — base64 an toàn URL, entropy 256 bit.
-let session = token.generate_urlsafe(DEFAULT_TOKEN_BYTES);
-
-// Dạng hex thân thiện hơn trong nhật ký.
-let api_key = token.generate_hex(16);
-
-// Kiểm tra xác minh với thời gian độc lập với số byte đầu khớp nhau.
-let ok = token.compare_tokens(&incoming, &stored_in_db);
-```
-
-Mọi hàm khởi tạo đều đi qua `fill_secure` (CSPRNG); không có
-phương án dự phòng PRNG yếu. `MIN_TOKEN_BYTES = 16` kẹp chặt mọi yêu cầu
-vô tình tạo token ngắn lên tối thiểu mức entropy 128-bit.
+Mọi hàm khởi tạo đều lấy nguồn từ `core.random.secure` (CSPRNG).
+`MIN_TOKEN_BYTES = 16` kẹp các yêu cầu độ dài byte ngắn lên tối thiểu 128 bit
+entropy. `generate_numeric(digits)` dùng lấy mẫu loại bỏ trên một lần rút
+đồng đều 32 bit để mọi chữ số thập phân ở mọi vị trí có xác suất bằng nhau
+mà không bị sai lệch modulo.
 
 ## `hpke` — Mã hóa khóa công khai lai (RFC 9180) {#hpke-hybrid-public-key-encryption-rfc-9180}
 
 ```verum
 mount core.security.hpke.{
     setup_base_s, setup_base_r,
-    SenderContext, ReceiverContext, Encapsulation,
+    SenderContext, ReceiverContext, Encapsulation, HpkeError,
 };
 ```
 
@@ -283,18 +334,18 @@ hệ thống triển khai đều hỗ trợ:
 
 | Vai trò | ID | Giá trị |
 | ---- | -- | ----- |
-| KEM | 0x0020 | DHKEM(X25519, HKDF-SHA256) |
-| KDF | 0x0001 | HKDF-SHA256 |
-| AEAD | 0x0003 | ChaCha20-Poly1305 |
-| Mode | 0 | Base |
+| KEM | `0x0020` | DHKEM(X25519, HKDF-SHA256) |
+| KDF | `0x0001` | HKDF-SHA256 |
+| AEAD | `0x0003` | ChaCha20-Poly1305 |
+| Mode | `0` | Base |
 
 Được sử dụng bởi ECH (Encrypted ClientHello, TLS 1.3), nhắn tin MLS,
-Privacy Pass, Oblivious DoH.
+Privacy Pass và Oblivious DoH.
 
 ### Bên gửi {#sender}
 
 ```verum
-let (enc, mut ctx) = hpke.setup_base_s(&recipient_pk, info)?;
+let (enc, mut ctx) = setup_base_s(&recipient_pk, info)?;
 let ct1 = ctx.seal(aad, pt1)?;
 let ct2 = ctx.seal(aad, pt2)?;
 let exported = ctx.export(b"binder", 32)?;
@@ -303,7 +354,7 @@ let exported = ctx.export(b"binder", 32)?;
 ### Bên nhận {#receiver}
 
 ```verum
-let mut ctx = hpke.setup_base_r(&enc, &our_sk, info)?;
+let mut ctx = setup_base_r(&enc, &our_sk, info)?;
 let pt1 = ctx.open(aad, &ct1)?;
 let pt2 = ctx.open(aad, &ct2)?;
 ```
@@ -336,7 +387,7 @@ nút anh em thừa hoặc thiếu sẽ khiến việc kiểm chứng thất bạ
 Đối với nhật ký chỉ nối thêm (append-only log), `core.security.transparency_log.consistency_proof`
 tạo ra một đường dẫn giữa hai kích thước tiền tố, bao gồm cả một đầu cây lịch sử.
 `verify_consistency` kiểm tra đường dẫn đó đối chiếu với cả hai đầu cây được cung cấp.
-Nó từ chối các độ dài giá trị băm sai định dạng, các gốc bị thay đổi đối với các tiền tố khác rỗng,
+Nó từ chối các độ dài giá trị băm sai định dạng, các gốc bị thay đổi đối với các tiền tố khác rỗng
 và các nút anh em thừa. Hãy kiểm chứng chữ ký của từng đầu cây bằng khóa nhà vận hành
 kỳ vọng trước khi tin cậy nó. [RFC 9162, chứng minh tính nhất quán Merkle](https://www.rfc-editor.org/rfc/rfc9162.html#section-2.1.4)
 

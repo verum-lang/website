@@ -1,64 +1,104 @@
 ---
-title: QUIC và HTTP/3 — chuyển hướng
-description: "Con trỏ tới các phần tài liệu chuyên biệt về QUIC v1 (RFC 9000/9001/9002), TLS 1.3 và HTTP/3 (RFC 9114) + QPACK (RFC 9204) thuần Verum."
+title: "Ngăn xếp QUIC, HTTP/3 & TLS 1.3"
+description: "Tổng quan về ngăn xếp giao vận QUIC v1 (RFC 9000/9001/9002), TLS 1.3 (RFC 8446) và HTTP/3 (RFC 9114) + QPACK (RFC 9204) bằng Verum thuần túy."
 status: partial
+status_detail: "Các bộ giải mã/mã hóa đường truyền và máy trạng thái TLS 1.3, QUIC v1 và HTTP/3/QPACK bằng Verum thuần túy được hiện thực xuyên suốt core.net.{tls13, quic, h3, http3}; mức độ tuân thủ trải dài từ các mô-đun con hằng số/codec đường truyền ổn định qua trạng thái regression-only đến độ bao phủ runtime một phần."
 locale: "vi"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "5d6701f2c1c46126"
+canonicalSha256: "49d12acadbae69d6"
 slug: "/vi/docs/stdlib/quic-http3"
 ---
 
-# QUIC và HTTP/3 {#quic-and-http-3}
+# Ngăn xếp QUIC, HTTP/3 & TLS 1.3 {#quic-http-3-tls-1-3-stack}
 
-Tài liệu cho ngăn xếp QUIC v1 (RFC 9000, RFC 9001, RFC 9002), TLS 1.3 và
-HTTP/3 (RFC 9114) + QPACK (RFC 9204) thuần Verum nằm trong các phần tham
-chiếu chuyên biệt phản ánh bố cục mô-đun `core.net.*`:
+Verum cung cấp một ngăn xếp giao vận hiện đại hoàn chỉnh bằng Verum thuần túy tại **Ring 5 — domain** (`core/rings.toml`), được xây dựng trên các nguyên thủy mật mã Ring 1.5 (`core.security.{aead, cipher, ecc, kdf}`, `core.hash`, `core.mac`) và các socket UDP/TCP V-LLSI mà không cần thư viện C TLS hay QUIC bên ngoài.
 
-- **[`core.net.quic`](/vi/docs/stdlib/net/quic)** — Giao vận QUIC v1 (RFC
-  9000 / 9001 / 9002), với các trang chuyên biệt cho
-  [khung](/vi/docs/stdlib/net/quic/frames),
-  [gói tin](/vi/docs/stdlib/net/quic/packets),
-  [mật mã học](/vi/docs/stdlib/net/quic/crypto),
-  [tham số giao vận](/vi/docs/stdlib/net/quic/transport-params), và
-  [khôi phục](/vi/docs/stdlib/net/quic/recovery).
-- **[`core.net.h3`](/vi/docs/stdlib/net/http3)** — HTTP/3 (RFC 9114) và
-  QPACK (RFC 9204) xếp lớp trên QUIC, với các trang chuyên biệt cho
-  [khung](/vi/docs/stdlib/net/http3/frames),
-  [QPACK](/vi/docs/stdlib/net/http3/qpack),
-  [độ ưu tiên](/vi/docs/stdlib/net/http3/priority), và
-  [đẩy từ máy chủ](/vi/docs/stdlib/net/http3/server-push).
-- **[`core.net.tls13`](/vi/docs/stdlib/net/tls)** — Quá trình bắt tay TLS 1.3
-  được mang bên trong các khung QUIC `CRYPTO`, với các trang chuyên biệt cho
-  [máy trạng thái bắt tay](/vi/docs/stdlib/net/tls/handshake),
-  [danh mục phần mở rộng](/vi/docs/stdlib/net/tls/extensions),
-  [lịch trình khóa](/vi/docs/stdlib/net/tls/keyschedule), và
-  [lớp bản ghi](/vi/docs/stdlib/net/tls/record-layer).
+## Phân tầng giao thức {#protocol-layering}
 
-## Tổng quan kiến trúc {#architecture-overview}
+```mermaid
+flowchart TB
+    APP["Application / Weft Server (core.net.weft.{http3, h3})"]
+    H3["HTTP/3 + QPACK (core.net.http3 runtime & core.net.h3 wire engine)"]
+    QUIC["QUIC v1 Transport (core.net.quic: streams, packets, recovery, CC)"]
+    TLS["TLS 1.3 Handshake & Key Schedule (core.net.tls13)"]
+    UDP["UDP Transport (core.net.udp / core.net.quic.transport)"]
+    SYS["V-LLSI Platform Syscalls (core.sys)"]
 
-Tầng giao vận, bảo vệ gói tin, phát hiện mất gói và kiểm soát tắc nghẽn
-(NewReno, CUBIC, BBR), bắt tay TLS 1.3 và bộ mã hóa/giải mã HTTP/3 + QPACK
-đều được triển khai bằng thuần Verum mà không có lớp đệm thư viện QUIC C
-bên ngoài. Các điểm vào thời gian chạy thuần Verum đang hoạt động được xuất
-từ `core.net.quic` (`QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`)
-và `core.net.http3` (`Http3Client`, `Http3Server`, `Http3Request`,
-`Http3Response`, `QpackEncoder`, `QpackDecoder`), cùng với các mặt tiền giao
-thức định kiểu trong `core.net.quic.api` (`QuicClient`, `QuicServer`) và
-`core.net.h3.{client, server}` (`H3Client`, `H3Server`).
+    APP --> H3
+    H3 --> QUIC
+    QUIC <--> TLS
+    QUIC --> UDP
+    UDP --> SYS
+```
 
-## Ví dụ hướng dẫn {#cookbook-examples}
+Khác với TCP+TLS nơi TLS đóng khung bản ghi trực tiếp trên luồng byte, QUIC mang các thông điệp bắt tay TLS 1.3 bên trong các khung `CRYPTO` và sử dụng lịch trình khóa TLS 1.3 (`core.net.tls13.keyschedule`) để dẫn xuất khóa bảo vệ gói tin và bảo vệ phần đầu QUIC (`core.net.quic.crypto`).
 
-Để xem các ví dụ máy khách và máy chủ chạy được, hãy xem:
+## Bắt đầu nhanh: yêu cầu HTTP/3 client {#quick-start-http-3-client-request}
 
-- [`quic-client`](/vi/docs/cookbook/quic-client)
-- [`quic-server`](/vi/docs/cookbook/quic-server)
-- [`h3-client`](/vi/docs/cookbook/h3-client)
-- [`h3-server`](/vi/docs/cookbook/h3-server)
+`core.net.http3.Http3Client` mở một kết nối QUIC v1 (thương lượng ALPN `"h3"`), thiết lập các luồng một chiều điều khiển HTTP/3 và QPACK, rồi gửi yêu cầu qua các luồng QUIC hai chiều:
 
-## Trạng thái tuân thủ {#conformance-status}
+```verum
+mount core.net.addr.{SocketAddr};
+mount core.net.http.{Method};
+mount core.net.http2.hpack.{HeaderField};
+mount core.net.quic.{QuicConfig};
+mount core.net.http3.{Http3Client, Http3Error};
 
-Trạng thái tuân thủ theo từng mô-đun và các giới hạn đã biết được theo dõi
-trên từng trang riêng lẻ của [`core.net.quic`](/vi/docs/stdlib/net/quic),
-[`core.net.h3`](/vi/docs/stdlib/net/http3), và
-[`core.net.tls13`](/vi/docs/stdlib/net/tls) cũng như trong
-`core-tests/INVENTORY.md`.
+async fn fetch_h3(peer: &SocketAddr) -> Result<Text, Http3Error> {
+    let config = QuicConfig.client(&"example.com")
+        .with_alpn(&["h3"]);
+
+    let client = Http3Client.connect(peer, config).await?;
+    let headers: List<HeaderField> = List.new();
+    let resp = client.request(Method.Get, &"/health", &headers, b"").await?;
+    let body = Text.from_utf8_lossy(resp.body.as_slice());
+    client.close().await?;
+    Result.Ok(body)
+}
+```
+
+Đối với các luồng QUIC ghép kênh thô không có khung HTTP/3, hãy kết nối bằng `core.net.quic.QuicConnection.connect(&peer, config)` và mở luồng bằng `conn.open_bidi_stream().await` hoặc `conn.open_uni_stream().await`.
+
+## Các phần tham chiếu {#reference-sections}
+
+Mỗi tầng giao thức có một phần tham chiếu nhiều trang chuyên biệt phản ánh cây mô-đun `core.net.*`:
+
+| Tầng | Mô-đun | Phần tham chiếu | Trang con |
+| --- | --- | --- | --- |
+| **TLS 1.3** | `core.net.tls13` (và lớp bọc luồng `core.net.tls`) | [`core.net.tls13`](/vi/docs/stdlib/net/tls/) | [Bắt tay](/vi/docs/stdlib/net/tls/handshake), [Phần mở rộng](/vi/docs/stdlib/net/tls/extensions), [Lịch trình khóa](/vi/docs/stdlib/net/tls/keyschedule), [Tầng bản ghi](/vi/docs/stdlib/net/tls/record-layer) |
+| **QUIC v1** | `core.net.quic` | [`core.net.quic`](/vi/docs/stdlib/net/quic/) | [Khung](/vi/docs/stdlib/net/quic/frames), [Gói tin](/vi/docs/stdlib/net/quic/packets), [Mật mã](/vi/docs/stdlib/net/quic/crypto), [Tham số giao vận](/vi/docs/stdlib/net/quic/transport-params), [Phục hồi](/vi/docs/stdlib/net/quic/recovery) |
+| **HTTP/3 & QPACK** | `core.net.h3` & `core.net.http3` | [`core.net.h3` / `core.net.http3`](/vi/docs/stdlib/net/http3/) | [Khung](/vi/docs/stdlib/net/http3/frames), [QPACK](/vi/docs/stdlib/net/http3/qpack), [Độ ưu tiên](/vi/docs/stdlib/net/http3/priority), [Đẩy từ máy chủ](/vi/docs/stdlib/net/http3/server-push) |
+
+## Runtime cấp cao so với bộ máy giao thức sans-I/O {#high-level-runtime-vs-sans-i-o-protocol-engines}
+
+| Tầng | API runtime bất đồng bộ cấp cao | Bộ máy đường truyền & máy trạng thái sans-I/O |
+| --- | --- | --- |
+| **TLS 1.3** | `core.net.tls.{TlsStream, TlsConnector, TlsAcceptor, TlsConfig}` | `core.net.tls13.{record, keyschedule, handshake, session}` |
+| **QUIC v1** | `core.net.quic.{QuicConnection, QuicListener, QuicStream, QuicConfig}` | `core.net.quic.{packet, frame, crypto, recovery, stream_sm, connection_sm, api, transport}` |
+| **HTTP/3** | `core.net.http3.{Http3Client, Http3Server}` | `core.net.h3.{connection, frame, settings, priority, push, streaming, webtransport, qpack, client, server}` |
+
+Chọn các API runtime cấp cao khi viết ứng dụng mạng. Dùng trực tiếp các bộ máy giao thức sans-I/O khi nhúng vào vòng lặp sự kiện tùy chỉnh, viết kiểm thử mô phỏng tất định, hoặc xây dựng proxy và bộ phân tích giao thức.
+
+## Ví dụ cookbook {#cookbook-examples}
+
+- [`quic-client`](/vi/docs/cookbook/quic-client) — mở kết nối QUIC v1 và trao đổi dữ liệu luồng hai chiều.
+- [`quic-server`](/vi/docs/cookbook/quic-server) — gắn kết `QuicListener` và chấp nhận các luồng ghép kênh.
+- [`h3-client`](/vi/docs/cookbook/h3-client) — gửi các yêu cầu HTTP/3 qua QUIC.
+- [`h3-server`](/vi/docs/cookbook/h3-server) — phục vụ phản hồi HTTP/3 bằng `Http3Server`.
+
+## Trạng thái {#status}
+
+| Tầng / mô-đun | Trạng thái | Bộ kiểm thử tuân thủ |
+| --- | --- | --- |
+| `core.net.tls` | **partial** | [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
+| `core.net.tls13` | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| `core.net.quic` | **regression-only** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.h3` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.http3` | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
+| `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |
+
+## Xem thêm {#see-also}
+
+- [`core.net`](/vi/docs/stdlib/net) — tổng quan mạng, TCP, UDP, DNS, HTTP/1.1 và lớp bọc luồng TLS.
+- [`core.net.http2`](/vi/docs/stdlib/http2) — đóng khung HTTP/2 và HPACK trên TCP+TLS.
+- [`core.net.weft`](/vi/docs/stdlib/net/weft/overview) — khung máy chủ HTTP tích hợp HTTP/1.1, HTTP/2 và HTTP/3.

@@ -1,245 +1,367 @@
 ---
 sidebar_position: 22
 title: redis
-description: "Çok amaçlı Redis alt sistemi — RESP3 istemcisi + komutlar + pub/sub + akışlar + işlemler + betik çalıştırma."
+description: "Halka 5'te çok amaçlı Redis istemcisi — RESP2/RESP3 kodeği, akıcı RedisConfig oluşturuculu havuzlanmış TCP istemcisi, 46 türlü komut, Akışlar (Streams), Pub/Sub yayımlama, MULTI/EXEC işlemleri ve Lua betik çalıştırma."
 status: regression-only
 locale: "tr"
 canonicalId: "stdlib/redis"
-canonicalSha256: "d35cd1e5e28c14c7"
+canonicalSha256: "f37a04cbb98100be"
 slug: "/tr/docs/stdlib/redis"
 ---
 
-# `core.redis` — Çok amaçlı Redis alt sistemi {#core-redis-multi-purpose-redis-subsystem}
+# `core.redis` — Çok amaçlı Redis istemcisi {#core-redis-multi-purpose-redis-client}
 
-Redis istemcisi, TCP üzerinden RESP2 ve RESP3 komutları gönderir. Standart
-kütüphane; önbellekler, pub/sub, akışlar (streams), işlemler (transactions) ve
-betik çalıştırma (scripting) için komut yardımcıları sunar.
+`core.redis`, TCP (`core.net.tcp`) üzerinden RESP3 (otomatik RESP2 geri
+dönüşüyle) konuşan **Halka 5 (domain)** düzeyinde çok amaçlı bir Redis
+istemcisidir. Semaforla sınırlanmış bir bağlantı havuzunu; dizgeler,
+anahtarlar/TTL'ler, listeler, özet eşlemler (hashes), kümeler, sıralı
+kümeler, akışlar, pub/sub yayımlama, ardışık düzene sokulmuş `MULTI`/`EXEC`
+işlemleri ve sunucu tarafı Lua betik çalıştırma için türlü sarmalayıcılarla
+birleştirir.
 
-## Mimari bileşim {#architectural-composition}
+**Ne zaman `core.redis`, ne zaman `core.cache` seçilmeli:**
 
-Protokol modülü komutları kodlar ve yanıtları çözer. İstemci, eşzamanlı
-istekleri sınırlamak için bir semafor ve boşta bekleyen TCP bağlantılarından
-oluşan bir havuz kullanır. Her komut veya ardışık düzen (pipeline), son
-yanıtına kadar bir izni elinde tutar. Soket okuma, yazma veya kod çözme
-hatası bağlantıyı sonlandırır ve izni serbest bırakır. Bir sonraki istek yeni
-bir bağlantı açabilir.
+- Uygulama kodu yalnızca TTL'ler ve sayaçlarla arka uçtan bağımsız
+  anahtar/değer önbelleklemeye gereksinim duyduğunda [`core.cache`](/tr/docs/stdlib/cache)
+  (`RedisCacheAdapter` tarafından desteklenir) kullanın.
+- Ardışık düzenler (pipelines), akışlar, tüketici grupları, özet eşlemler,
+  kümeler, sıralı kümeler, `SCAN`, `MULTI`/`EXEC`, `PUBLISH` veya Lua
+  `EVAL`/`EVALSHA` için doğrudan `core.redis` kullanın (ya da
+  `RedisCacheAdapter.client()` üzerinden `&RedisClient` ödünç alın).
 
-Alt stdlib alt sistemleri **üzerine kuruludur**:
-
-| Bağımlılık | Sağladığı özellik |
-|---|---|
-| `core.net.tcp` | Aktarım (Transport) |
-| `core.async` | Eşzamanlılık |
-| `core.sync.{rwlock, semaphore}` | Havuz temelleri |
-
-Sıfır yeni alt düzey temel — her protokol kaygısı kanonik alt sisteme
-devredilir.
-
-## Dosya yerleşimi {#layout}
-
-| Dosya | İçeriği |
-|---|---|
-| `protocol.vr` | RESP2 / RESP3 çerçeveleme (`RespValue`, `RespError`, `encode`, `decode`) |
-| `client.vr` | `RedisClient`, `RedisConfig`, `RedisError`, `connect`, `connect_url`, `exec`, `exec_bytes`, `exec_pipeline` |
-| `commands.vr` | Yaygın komut kümesi üzerinde tiplenmiş sarmalayıcılar |
-| `pubsub.vr` | `PubSubMessage`, `publish` + abone döngüleri |
-| `transaction.vr` | `TxResult`, MULTI/EXEC betik çalıştırma |
-| `stream.vr` | `StreamEntry`, `xadd` / `xrange` / `xread` / `xreadgroup` / `xack` / `xgroup_create` |
-| `script.vr` | `script_load`, `eval`, `evalsha`, `script_exists`, `script_flush` |
-
-## RESP protokol modeli {#resp-protocol-model}
+## Hızlı başlangıç {#quick-start}
 
 ```verum
-// RESP2 değil RESP3: on altı kol ve boşluk (nullity), yükün içinde
-// bir `Maybe` olmak yerine kendi başına bir varyanttır.
-public type RespValue is
-    | SimpleString(Text)                  // "+OK"
-    | Error_(Text)                        // "-ERR msg"  (sonda _)
-    | Integer(Int)                        // ":42"
-    | BulkString(List<Byte>)              // "$N\r\n..."
-    | NullBulk                            // "$-1"
-    | NullArray                           // "*-1"
-    | Array(List<RespValue>)              // "*N\r\n..."
-    | Boolean(Bool)                       // "#t" / "#f"
-    | Double(Float)                       // ","
-    | BigNumber(Text)                     // "("
-    | BulkError { code: Text, message: Text }
-    | VerbatimString { format: Text, content: Text }
-    | MapValue(List<(RespValue, RespValue)>)
-    | SetValue(List<RespValue>)
-    | Push(List<RespValue>)               // bant dışı, pub/sub
-    | Nil_;
+mount core.redis.{
+    RedisConfig, RedisError, connect, exec_pipeline, redis_config_default,
+};
+mount core.redis.commands as cmd;
 
-public type RespError is
-    | UnexpectedEof
-    | InvalidPrefix(Byte)                 // hatalı baytı taşır
-    | InvalidUtf8(Text)
-    | InvalidInteger(Text)
-    | InvalidBulkLength(Int)
-    | InvalidArrayLength(Int)
-    | TooDeep  { depth: Int, limit: Int }
-    | TooLarge { size: Int, limit: Int };
+async fn counter_and_pipeline() -> Result<Int, RedisError> {
+    let cfg: RedisConfig = redis_config_default()
+        .with_address("127.0.0.1:6379")
+        .with_db(0)
+        .with_pool_size(16)
+        .with_client_name("orders-worker");
+
+    let client = connect(cfg).await?;
+    cmd.ping(&client).await?;
+
+    cmd.set_ex(&client, &"session:1", "ready".as_bytes(), 60).await?;
+    let val = cmd.get_text(&client, &"session:1").await?;
+    assert_eq(val, Maybe.Some("ready"));
+
+    // Send multiple commands in one round-trip on a pooled connection.
+    let batch: List<List<Text>> = [
+        ["INCRBY", "quota:1", "5"],
+        ["TTL", "session:1"],
+    ];
+    let _replies = exec_pipeline(&client, &batch).await?;
+    cmd.incr(&client, &"quota:1").await
+}
 ```
 
-`RespValue`, `PartialEq` protokolünü uygular. İki yanıt, varyantları eşleştiğinde ve yükleri eşit karşılaştırıldığında eşit kabul edilir. Diziler (arrays), kümeler (sets) ve eşlemler (maps) depolanan girdilerini sırayla karşılaştırır. NaN yüküne sahip bir `Double`, iç içe geçmiş yanıtlar dâhil olmak üzere kendisine eşit değil olarak karşılaştırılır.
+## Modül düzeni {#module-layout}
 
-İki ad sonunda bir alt çizgi taşır — `Error_` ve `Nil_` — çünkü
-yalın biçimleri prelude ile çakışır.
+| Modül | İçerik |
+| --- | --- |
+| `core.redis` | Kök yeniden dışa aktarımlar: `RedisClient`, `RedisConfig`, `RedisError`, `redis_config_default`, `connect`, `connect_url`, `exec`, `exec_bytes`, `exec_pipeline`, `RespValue`, `RespError`, `PubSubMessage`, `publish`, `TxResult`, `transaction_run`, `StreamEntry`, `xadd`, `xrange`, `xread`, `xreadgroup`, `xack`, `xgroup_create`, `script_load`, `eval`, `evalsha`, `script_exists`, `script_flush`. |
+| `core.redis.protocol` | RESP2/RESP3 iletim kodeği: `RespValue`, `RespError`, `encode`, `encode_command`, `encode_command_text`, `Cursor`, `cursor_new`, `decode`. |
+| `core.redis.client` | Havuzlanmış TCP istemcisi, `RedisConfig` + akıcı oluşturucular, `RedisError`, `connect`, `connect_url`, `exec`, `exec_bytes`, `exec_pipeline`. |
+| `core.redis.commands` | Dizgeler, anahtarlar/TTL, listeler, özet eşlemler, kümeler, sıralı kümeler ve sunucu yönetimi genelinde 46 türlü `async` komut sarmalayıcısı. |
+| `core.redis.stream` | `StreamEntry` (`id()` / `fields()` erişimcileriyle), `xadd`, `xrange`, `xread`, `xreadgroup`, `xack`, `xgroup_create`. |
+| `core.redis.pubsub` | `PubSubMessage` ADT ve `publish`. |
+| `core.redis.transaction` | `TxResult` ve `run_simple` (kökte `transaction_run` olarak yeniden dışa aktarılır). |
+| `core.redis.script` | `script_load`, `eval`, `evalsha`, `script_exists`, `script_flush`. |
 
-Boşluk (nullity), yük içinde bir `Maybe` değil, bir varyanttır: `NullBulk` ve
-`NullArray`, boş bir `BulkString` veya `Array`'den farklıdır; bu Redis'in
-yaptığı ve `Maybe<List<Byte>>`'ın düzleştireceği bir ayrımdır.
+## İstemci yapılandırması ve bağlantı havuzu {#client-configuration-and-connection-pool}
 
-Her ayrıştırma hatası ne gördüğünü adlandırır. `InvalidPrefix` baytı taşır,
-`TooDeep` ve `TooLarge` hem değeri hem de sınırı taşır — böylece çağıran,
-çerçeveyi yeniden okumadan hatayı bildirir. Genel bir `InvalidFrame` yakalayıcısı
-ve `IntegerOverflow` yoktur.
+`RedisConfig` tüm alanları gizli tutar ve `Clone` ile `Debug` türetir.
+`redis_config_default()` (`127.0.0.1:6379` adresine bağlanır, veritabanı `0`,
+`pool_size = 16`, `command_timeout_ms = 5_000`, `connect_timeout_ms = 5_000`,
+`tls = false`, `cluster_mode = false`, `max_redirects = 6`) ile başlayın ve
+akıcı `with_*` oluşturucularını zincirleyin:
 
-Kod çözücü ikili (binary) güvenlidir: `BulkString`, `List<Byte>` tutar ve
-UTF-8 olmayan yükleri bayt bayt korur. UTF-8 dönüştürme işlemi üst katman
-komut sınırında gerçekleşir.
+| Oluşturucu / Yöntem | İmza | Notlar |
+| --- | --- | --- |
+| `redis_config_default` | `fn redis_config_default() -> RedisConfig` | Kurallı varsayılan tek düğüm yapılandırması. |
+| `with_address` | `fn with_address(mut self, address: Text) -> RedisConfig` | `"host:port"` uç noktasını ayarlar. |
+| `with_username` | `fn with_username(mut self, username: Text) -> RedisConfig` | İsteğe bağlı Redis 6+ ACL kullanıcı adı. |
+| `with_password` | `fn with_password(mut self, password: Text) -> RedisConfig` | İsteğe bağlı `AUTH` parolası. |
+| `with_db` | `fn with_db(mut self, db: Int { >= 0, <= 15 }) -> RedisConfig` | El sıkışmadan sonra `SELECT` ile seçilen mantıksal veritabanı. |
+| `with_pool_size` | `fn with_pool_size(mut self, pool_size: Int { >= 1, <= 1024 }) -> RedisConfig` | En fazla eşzamanlı komut/ardışık düzen sayısı (semafor izinleri). |
+| `with_command_timeout_ms` | `fn with_command_timeout_ms(mut self, ms: Int { >= 1 }) -> RedisConfig` | Milisaniye cinsinden soket başına okuma ve yazma zaman aşımı. |
+| `with_connect_timeout_ms` | `fn with_connect_timeout_ms(mut self, ms: Int { >= 1 }) -> RedisConfig` | Milisaniye cinsinden TCP bağlantı zaman aşımı bütçesi. |
+| `with_tls` | `fn with_tls(mut self, enabled: Bool) -> RedisConfig` | Şu anda soket açılmadan önce `RedisError.Network` ile reddedilir (TLS aktarımı henüz bağlanmamıştır). |
+| `with_cluster_mode` | `fn with_cluster_mode(mut self, enabled: Bool) -> RedisConfig` | Çağıranın işlemesi için `MOVED` / `ASK` yanıtlarını `RedisError.Backend` olarak yüzeye çıkarır. |
+| `with_client_name` | `fn with_client_name(mut self, name: Text) -> RedisConfig` | `HELLO 3 ... SETNAME` ile gönderilen istemci adı. |
+| `address` | `fn address(&self) -> &Text` | Yapılandırılan `"host:port"` dizgesini ödünç alır. |
 
-## RedisClient {#redisclient}
+### Bağlanma ve alt düzey yürütüm {#connecting-and-low-level-execution}
+
+| İşlev | İmza | Davranış |
+| --- | --- | --- |
+| `connect` | `async fn connect(config: RedisConfig) -> Result<RedisClient, RedisError>` | İlk TCP bağlantısını açar, `HELLO 3` anlaşması yapar (`HELLO` bilinmiyorsa RESP2 `AUTH` üzerine geri döner), sıfır olmayan `db` seçer ve LIFO havuzunu başlatır. |
+| `connect_url` | `async fn connect_url(url: &Text) -> Result<RedisClient, RedisError>` | `redis://[user[:pass]@]host:port[/db]` (`db` `0..=15` aralığında) URL'sini ayrıştırır. `rediss://` `tls = true` ayarlar ve bağlanmadan önce `RedisError.Network` ile başarısız olur. |
+| `exec` | `async fn exec(client: &RedisClient, args: &[Text]) -> Result<RespValue, RedisError>` | Havuzlanmış bir bağlantı üzerinde tek bir metin argümanlı komut yürütür. |
+| `exec_bytes` | `async fn exec_bytes(client: &RedisClient, args: &List<List<Byte>>) -> Result<RespValue, RedisError>` | İkili güvenli tek komut yürütümü. |
+| `exec_pipeline` | `async fn exec_pipeline(client: &RedisClient, commands: &List<List<Text>>) -> Result<List<RespValue>, RedisError>` | Tek bir havuzlanmış bağlantı üzerinde tüm `commands` komutlarını yazar ve tüm yanıtları sırayla okur. |
+
+Her `exec`, `exec_bytes` veya `exec_pipeline` çağrısı tam gidiş-dönüş
+süresince bir semafor izni edinir; soket G/Ç veya kod çözme hatası
+durumunda bağlantı havuza geri döndürülmek yerine atılır ve izni serbest
+bırakılır.
+
+### `RedisError` {#rediserror}
+
+`RedisError`, `Display` ve `Debug` uygular: `NotFound(Text)`, `Network(Text)`,
+`Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`,
+`RedirectLoop { public hops: Int }` ve `Backend(Text)`.
+
+## Türlü komutlar (`core.redis.commands`) {#typed-commands-core-redis-commands}
+
+`core.redis.commands` içindeki 46 komut işlevinin tamamı ilk parametre olarak
+`client: &RedisClient` alan ve `Result<T, RedisError>` döndüren `pub async fn`
+işlevleridir. İkili güvenli değiştirmeler `&[Byte]` veya `&[List<Byte>]`
+alır ve `exec_bytes` üzerinden yönlendirilir.
+
+### Dizgeler (16 işlev) {#strings-16-functions}
+
+| İşlev | Parametreler (`client` sonrasında) | Dönüş `T` |
+| --- | --- | --- |
+| `get` | `key: &Text` | `Maybe<List<Byte>>` |
+| `get_text` | `key: &Text` | `Maybe<Text>` |
+| `set` | `key: &Text, value: &[Byte]` | `()` |
+| `set_ex` | `key: &Text, value: &[Byte], ttl_seconds: Int` | `()` |
+| `set_px` | `key: &Text, value: &[Byte], ttl_ms: Int` | `()` |
+| `set_nx` | `key: &Text, value: &[Byte]` | `Bool` |
+| `del` | `keys: &[Text]` | `Int` |
+| `exists` | `keys: &[Text]` | `Int` |
+| `incr` | `key: &Text` | `Int` |
+| `incr_by` | `key: &Text, delta: Int` | `Int` |
+| `decr` | `key: &Text` | `Int` |
+| `append` | `key: &Text, value: &[Byte]` | `Int` |
+| `strlen` | `key: &Text` | `Int` |
+| `mget` | `keys: &[Text]` | `List<Maybe<List<Byte>>>` |
+| `mset` | `pairs: &[(Text, List<Byte>)]` | `()` |
+| `getdel` | `key: &Text` | `Maybe<List<Byte>>` |
+
+### Anahtarlar ve TTL (9 işlev) {#keys-and-ttl-9-functions}
+
+| İşlev | Parametreler (`client` sonrasında) | Dönüş `T` |
+| --- | --- | --- |
+| `expire` | `key: &Text, seconds: Int` | `Bool` |
+| `pexpire` | `key: &Text, millis: Int` | `Bool` |
+| `persist` | `key: &Text` | `Bool` |
+| `ttl` | `key: &Text` | `Int` |
+| `pttl` | `key: &Text` | `Int` |
+| `type_of` | `key: &Text` | `Text` |
+| `rename` | `src: &Text, dst: &Text` | `()` |
+| `unlink` | `keys: &[Text]` | `Int` |
+| `scan` | `cursor: Int, match_pattern: Maybe<&Text>, count: Maybe<Int>` | `(Int, List<Text>)` |
+
+### Listeler (6 işlev) {#lists-6-functions}
+
+| İşlev | Parametreler (`client` sonrasında) | Dönüş `T` |
+| --- | --- | --- |
+| `lpush` | `key: &Text, values: &[List<Byte>]` | `Int` |
+| `rpush` | `key: &Text, values: &[List<Byte>]` | `Int` |
+| `lpop` | `key: &Text` | `Maybe<List<Byte>>` |
+| `rpop` | `key: &Text` | `Maybe<List<Byte>>` |
+| `lrange` | `key: &Text, start: Int, stop: Int` | `List<List<Byte>>` |
+| `llen` | `key: &Text` | `Int` |
+
+### Özet eşlemler (5 işlev) {#hashes-5-functions}
+
+| İşlev | Parametreler (`client` sonrasında) | Dönüş `T` |
+| --- | --- | --- |
+| `hset` | `key: &Text, field: &Text, value: &[Byte]` | `Int` |
+| `hget` | `key: &Text, field: &Text` | `Maybe<List<Byte>>` |
+| `hdel` | `key: &Text, fields: &[Text]` | `Int` |
+| `hgetall` | `key: &Text` | `Map<Text, List<Byte>>` |
+| `hincr_by` | `key: &Text, field: &Text, delta: Int` | `Int` |
+
+### Kümeler (4 işlev) {#sets-4-functions}
+
+| İşlev | Parametreler (`client` sonrasında) | Dönüş `T` |
+| --- | --- | --- |
+| `sadd` | `key: &Text, members: &[List<Byte>]` | `Int` |
+| `srem` | `key: &Text, members: &[List<Byte>]` | `Int` |
+| `smembers` | `key: &Text` | `List<List<Byte>>` |
+| `sismember` | `key: &Text, member: &[Byte]` | `Bool` |
+
+### Sıralı kümeler (3 işlev) {#sorted-sets-3-functions}
+
+| İşlev | Parametreler (`client` sonrasında) | Dönüş `T` |
+| --- | --- | --- |
+| `zadd` | `key: &Text, member: &[Byte], score: Float` | `Int` |
+| `zrange` | `key: &Text, start: Int, stop: Int` | `List<List<Byte>>` |
+| `zscore` | `key: &Text, member: &[Byte]` | `Maybe<Float>` |
+
+### Sunucu ve yönetim (3 işlev) {#server-and-admin-3-functions}
+
+| İşlev | Parametreler (`client` sonrasında) | Dönüş `T` |
+| --- | --- | --- |
+| `ping` | *(yok)* | `()` |
+| `flushdb` | *(yok)* | `()` |
+| `dbsize` | *(yok)* | `Int` |
+
+## Redis Akışları (`core.redis.stream`) {#redis-streams-core-redis-stream}
+
+`StreamEntry`; `Eq`, `Clone` ve `Debug` türetir, `id` ve `fields` alanlarını
+gizli tutar ve salt okunur erişimciler sunar:
+
+- `entry.id(&self) -> &Text` — sunucu tarafından atanan akış kimliği (örneğin `"1700000000000-0"`).
+- `entry.fields(&self) -> &List<(Text, List<Byte>)>` — ekleme sırasıyla alan/değer çiftleri.
+
+| İşlev | Tam imza | Açıklama |
+| --- | --- | --- |
+| `xadd` | `async fn xadd(client: &RedisClient, stream: &Text, id: &Text, fields: &[(Text, List<Byte>)]) -> Result<Text, RedisError>` | Bir girdi ekler; sunucu tarafından atanan kimlikler için `id = &"*"` geçirin. |
+| `xrange` | `async fn xrange(client: &RedisClient, stream: &Text, start: &Text, end: &Text, count: Maybe<Int>) -> Result<List<StreamEntry>, RedisError>` | `start` ile `end` arasındaki (örneğin `"-"` ile `"+"`) tarihsel girdileri okur. |
+| `xread` | `async fn xread(client: &RedisClient, streams: &[(Text, Text)], count: Maybe<Int>, block_ms: Maybe<Int>) -> Result<List<(Text, List<StreamEntry>)>, RedisError>` | Bir veya daha fazla `(stream_name, last_id)` çiftini okur; zaman aşımı/nil yanıtta boş liste döndürür. |
+| `xgroup_create` | `async fn xgroup_create(client: &RedisClient, stream: &Text, group: &Text, start_id: &Text, mkstream: Bool) -> Result<(), RedisError>` | Bir tüketici grubu oluşturur, isteğe bağlı olarak akışı da oluşturur (`MKSTREAM`). |
+| `xreadgroup` | `async fn xreadgroup(client: &RedisClient, group: &Text, consumer: &Text, streams: &[(Text, Text)], count: Maybe<Int>, block_ms: Maybe<Int>) -> Result<List<(Text, List<StreamEntry>)>, RedisError>` | `group` içinde `consumer` olarak `(stream_name, id_or_">")` girdilerini tüketir. |
+| `xack` | `async fn xack(client: &RedisClient, stream: &Text, group: &Text, ids: &[Text]) -> Result<Int, RedisError>` | İşlenmiş girdi kimliklerini onaylar; onaylanan sayıyı döndürür. |
+
+### Akışlar tüketici grubu örneği {#streams-consumer-group-example}
 
 ```verum
-public type RedisConfig is {
-    address:            Text,               // "host:port", tek alan
-    username:           Maybe<Text>,
-    password:           Maybe<Text>,
-    db:                 Int { >= 0, <= 15 },
-    pool_size:          Int { >= 1, <= 1024 },
-    command_timeout_ms: Int { >= 1 },
-    connect_timeout_ms: Int { >= 1 },
-    tls:                Bool,
-    cluster_mode:       Bool,
-    max_redirects:      Int { >= 1, <= 32 },
-    client_name:        Maybe<Text>,
+mount core.redis.{
+    RedisClient, RedisError, xack, xadd, xgroup_create, xreadgroup,
 };
 
-public async fn connect(config: RedisConfig) -> Result<RedisClient, RedisError>;
-public async fn connect_url(url: &Text) -> Result<RedisClient, RedisError>;
-public fn redis_config_default() -> RedisConfig;
+async fn process_one_event(client: &RedisClient) -> Result<(), RedisError> {
+    xgroup_create(client, &"events", &"workers", &"0", true).await?;
+
+    let fields: List<(Text, List<Byte>)> = [
+        ("kind", "order.created".as_bytes().to_list()),
+        ("order_id", "42".as_bytes().to_list()),
+    ];
+    let _msg_id = xadd(client, &"events", &"*", fields.as_slice()).await?;
+
+    let streams: List<(Text, Text)> = [("events", ">")];
+    let batches = xreadgroup(
+        client, &"workers", &"worker-1", streams.as_slice(),
+        Maybe.Some(10), Maybe.Some(1000),
+    ).await?;
+
+    let mut ack_ids: List<Text> = List.new();
+    for (_stream, entries) in batches.iter() {
+        for entry in entries.iter() {
+            assert(!entry.fields().is_empty());
+            ack_ids.push(entry.id().clone());
+        }
+    }
+    let _ = xack(client, &"events", &"workers", ack_ids.as_slice()).await?;
+    Result.Ok(())
+}
 ```
 
-`connect_timeout_ms`, çözümlenen uç noktalar genelinde tek bir bağlantı bütçesi
-sağlar. `command_timeout_ms`, engelleyici (blocking) soketin okuma ve yazma
-zaman aşımlarını ayrı ayrı ayarlar. Bir ardışık düzen (pipeline) birden fazla
-okumaya yayılabilir.
+## Pub/Sub (`core.redis.pubsub`) {#pub-sub-core-redis-pubsub}
 
-TCP aktarımı için `redis://` kullanın. Bir `rediss://` URL'si veya `tls = true`
-ayarı, istemci bir soket açmadan veya kimlik bilgilerini iletmeden önce bir ağ
-hatası döndürür. İstemci, `HELLO 3` ile RESP3 anlaşması yapar. `HELLO` komutunun
-bilinmeyen bir komut olduğunu bildiren bir sunucu, RESP2 kimlik doğrulamasını
-tetikler. Kimlik doğrulama reddi çağıran tarafa döndürülür.
-
-`cluster_mode` etkinken, `exec` bir sunucunun `MOVED` veya `ASK` yanıtını
-`RedisError.Backend` olarak bildirir. İzleyip izlememeye çağıran karar verir.
-Bir `RedisError.RedirectLoop` genel `hops` sayısını taşır. Bir
-`RedisError.TypeMismatch` genel `expected` ve `found` tür adlarını taşır.
-Varsayılan yapılandırma `127.0.0.1:6379` adresine bağlanır, 0 numaralı
-veritabanını seçer ve 16 eşzamanlı komuta izin verir. Her iki zaman aşımı
-ayarı da varsayılan olarak 5000 milisaniyedir.
-
-## Komut yürütme yüzeyi {#command-execution-surface}
-
-| İşlev | Amaç |
-|---|---|
-| `exec(client, args)` | Metin argümanları ve kodu çözülmüş bir `RespValue` yanıtı |
-| `exec_bytes(client, args)` | `List<List<Byte>>` olarak ikili argümanlar ve kodu çözülmüş bir `RespValue` yanıtı |
-| `exec_pipeline(client, batches)` | Tek bir havuzlanmış bağlantı üzerinde sıralı `List<RespValue>` yanıtları |
-
-`commands.vr` içindeki tiplenmiş sarmalayıcılar önerilen giriş noktasıdır —
-yaygın komut kümesi (`GET`, `SET`, `INCR`, `LPUSH`, `ZADD`, vb.) için argüman
-biçimlendirmesini ve yanıt ayrıştırmasını kapsüllerler. Ham `exec` işlevine
-yalnızca henüz sarmalanmamış bir komuta veya standart dışı bir yanıt şekline
-ihtiyaç duyduğunuzda inin.
-
-## Akışlar (olay kuyruğu) {#streams-event-queue}
+`core.redis.pubsub`, `PubSubMessage` toplam türünü ve `publish` işlevini tanımlar:
 
 ```verum
-public type StreamEntry is { id: Text, fields: List<(Text, List<Byte>)> };
-```
-
-| işlev | parametreler | dönüş değeri |
-|---|---|---|
-| `xadd` | `client, key, entry` | `Result<Text, RedisError>` |
-| `xrange` | `client, key, start, end` | `Result<List<StreamEntry>, RedisError>` |
-| `xread` | `client, keys, last_ids, count, block_ms` | `Result<Map<Text, List<StreamEntry>>, RedisError>` |
-| `xreadgroup` | `client, group, consumer, keys, ids, count, block_ms` | `Result<Map<Text, List<StreamEntry>>, RedisError>` |
-| `xack` | `client, key, group, ids` | `Result<Int, RedisError>` |
-| `xgroup_create` | `client, key, group, start_id, mkstream` | `Result<(), RedisError>` |
-
-
-Akış (stream) semantiği Redis 5+ ile eşleşir: akış başına anahtarlanmış yalnızca
-eklemeli günlük (append-only log), tüketici grubu onayı (acknowledgement), ilk
-grup oluşturmada isteğe bağlı `MKSTREAM`. Tiplenmiş `xread` / `xreadgroup`
-işlevleri, bir yanıt gelene veya soket zaman aşımına uğrayana kadar alttaki
-sokette bekler (block). Çağıranlar sonucu await eder.
-
-## Pub/Sub {#pub-sub}
-
-```verum
-// Bir kayıt değil, bir toplam türü: akış, yüklerin yanında
-// subscribe/unsubscribe onaylarını da taşır ve bir tüketici
-// hangisini aldığına göre eşleştirme yapmalıdır.
+@derive(Eq, Clone, Debug)
 public type PubSubMessage is
-    | Message  { channel: Text, payload: List<Byte> }
+    | Message { channel: Text, payload: List<Byte> }
     | PMessage { pattern: Text, channel: Text, payload: List<Byte> }
-    | Subscribed    { channel: Text, total_subscriptions: Int }
-    | Unsubscribed  { channel: Text, total_subscriptions: Int }
-    | PSubscribed   { pattern: Text, total_subscriptions: Int }
+    | Subscribed { channel: Text, total_subscriptions: Int }
+    | Unsubscribed { channel: Text, total_subscriptions: Int }
+    | PSubscribed { pattern: Text, total_subscriptions: Int }
     | PUnsubscribed { pattern: Text, total_subscriptions: Int };
 
-public async fn publish(
+pub async fn publish(
     client:  &RedisClient,
     channel: &Text,
     payload: &[Byte],
 ) -> Result<Int, RedisError>;
 ```
 
-Abonelik, `RedisClient` üzerinden ayrılmış bir bağlantı aracılığıyla tüketim
-yapar (komut havuzundan ayrıdır — Redis pub/sub semantiği, UNSUBSCRIBE
-yapılana kadar bağlantının abone modunda kalmasını gerektirir).
+`publish`, ikili güvenli bir `PUBLISH` komutu gönderir ve iletiyi alan abone
+sayısını döndürür.
 
-## İşlemler (Transactions) {#transactions}
+:::warning{title="Yalnızca yayımlayıcı — abone döngüsü yok"}
+`core.redis.pubsub` şu anda yalnızca `publish` ve `PubSubMessage` türünü
+sunar. Adanmış bağlantılı bir `Subscriber` / `SUBSCRIBE` / `PSUBSCRIBE`
+döngüsü gerçekleştirilmemiştir ve havuzlanmış `RedisClient`, normal
+istek/yanıt okumaları sırasında bant dışı `RespValue.Push(_)` çerçevelerini
+atlar.
+:::
 
-`transaction.run_simple` aracılığıyla `MULTI` / `EXEC`, `core.redis`
-modülünden **`transaction_run`** adıyla yeniden dışa aktarılır — bir
-`mount core.redis.{...}` ifadesinin gördüğü takma ad budur. Bir `TxResult`
-döndürür. İyimser eşzamanlılık (WATCH tabanlı CAS) için ham `exec` düzeyine
-inin ve manuel olarak düzenleyin — tiplenmiş bir sarmalayıcı mevcut değildir.
+## İşlemler (`core.redis.transaction`) {#transactions-core-redis-transaction}
 
-## Betik çalıştırma (Lua) {#scripting-lua}
+`core.redis` üzerinden **`transaction_run`** olarak yeniden dışa aktarılan
+`run_simple`, tek bir havuzlanmış bağlantı üzerinde isteğe bağlı `WATCH`,
+`MULTI`, kuyruğa alınmış tüm komutları ve `EXEC` komutunu tek bir ardışık
+düzen toplu işi olarak gönderir:
 
 ```verum
-// Beşi de `async`'tir.
-public async fn script_load(client, source) -> Result<Text, RedisError>;
-public async fn eval(client, source, keys, args) -> Result<RespValue, RedisError>;
-public async fn evalsha(client, sha1, keys, args) -> Result<RespValue, RedisError>;
-public async fn script_exists(client, sha: &Text) -> Result<Bool, RedisError>;
-public async fn script_flush(client) -> Result<(), RedisError>;
+@derive(Clone, Debug)
+public type TxResult is
+    | Committed(List<RespValue>)
+    | Aborted;
+
+pub async fn run_simple(
+    client:      &RedisClient,
+    watch_keys:  &[Text],
+    queued_cmds: &List<List<Text>>,
+) -> Result<TxResult, RedisError>;
 ```
 
-Standart SCRIPT LOAD / EVALSHA gidiş-dönüşü; betik SHA değeri `script_load`
-tarafından döndürülür ve optimize edilmiş hızlı yol için `evalsha` tarafından
-tüketilir.
+`run_simple`, `WATCH`, `MULTI`, komutlar ve `EXEC` komutlarını birlikte
+ardışık düzene soktuğundan `WATCH` ile `MULTI` arasında ara değerlerin
+okunmasına izin vermez. Etkileşimli karşılaştır-ve-değiştir döngüleri için
+tek gidiş-dönüş atomikliği amacıyla Lua betik çalıştırma (`eval` / `evalsha`)
+kullanın.
+
+## Lua betik çalıştırma (`core.redis.script`) {#lua-scripting-core-redis-script}
+
+Beş yardımcının tamamı `async` işlevlerdir ve `core.redis` üzerinde yeniden
+dışa aktarılır:
+
+| İşlev | Tam imza | Açıklama |
+| --- | --- | --- |
+| `script_load` | `async fn script_load(client: &RedisClient, source: &Text) -> Result<Text, RedisError>` | Bir Lua betiğini sunucu önbelleğine yükler ve SHA-1 onaltılık özetini döndürür. |
+| `eval` | `async fn eval(client: &RedisClient, source: &Text, keys: &[Text], args: &[List<Byte>]) -> Result<RespValue, RedisError>` | `KEYS` ve ikili güvenli `ARGV` ile sunucu tarafında `source` değerlendirir. |
+| `evalsha` | `async fn evalsha(client: &RedisClient, sha: &Text, keys: &[Text], args: &[List<Byte>]) -> Result<RespValue, RedisError>` | Önceden yüklenmiş bir betiği SHA-1 özetiyle yürütür. |
+| `script_exists` | `async fn script_exists(client: &RedisClient, sha: &Text) -> Result<Bool, RedisError>` | `sha` betiğinin sunucuda önbellekte olup olmadığını denetler. |
+| `script_flush` | `async fn script_flush(client: &RedisClient) -> Result<(), RedisError>` | Sunucu tarafı betik önbelleğini temizler. |
+
+## RESP2 / RESP3 iletim kodeği (`core.redis.protocol`) {#resp2-resp3-wire-codec-core-redis-protocol}
+
+`core.redis.protocol`, 16 RESP2/RESP3 çerçeve şeklinin tamamını `RespValue`
+(`@derive(PartialEq, Clone, Debug)`) olarak modeller: `SimpleString(Text)`,
+`Error_(Text)`, `Integer(Int)`, `BulkString(List<Byte>)`, `NullBulk`,
+`NullArray`, `Array(List<RespValue>)`, `Boolean(Bool)`, `Double(Float)`,
+`BigNumber(Text)`, `BulkError { code: Text, message: Text }`,
+`VerbatimString { format: Text, content: Text }`,
+`MapValue(List<(RespValue, RespValue)>)`, `SetValue(List<RespValue>)`,
+`Push(List<RespValue>)` ve `Nil_`.
+
+`Error_` ve `Nil_`, başlangıç yüklemesi (prelude) çakışmalarını önlemek
+için sonda alt çizgi taşır. `NullBulk` (`$-1\r\n`), `NullArray` (`*-1\r\n`)
+ve `Nil_` (`_\r\n`), boş `BulkString` / `Array` değerlerinden ayrı kalır.
+
+- **Kodlama:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
+- **Kod çözme:** `cursor_new(bytes: List<Byte>) -> Cursor`, `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` ve `Cursor.remaining_bytes(&self) -> List<Byte>`. İç içe geçme derinliğini 64, toplu dizgeleri 512 MiB ile sınırlar.
+- **`RespError` (8 varyant, `Display` + `Debug`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Durum {#status}
 
-| Dosya | Durum |
-|---|---|
-| `protocol.vr` | **regression-only** — RESP2 + RESP3 çerçeveleme tamamlandı — [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) |
-| `client.vr` | TCP aktarımı, havuzlanmış komutlar ve ardışık düzenler (pipelines) |
-| `commands.vr` | **undocumented** — yaygın komutlar sarmalandı; uzun kuyruk belirlenecek — henüz uyumluluk paketi yok |
-| `pubsub.vr` | **unverified** — publish + abone döngüleri — [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) |
-| `transaction.vr` | **unverified** — MULTI/EXEC sarmalandı; WATCH tabanlı CAS belirlenecek — [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) |
-| `stream.vr` | **unverified** — tam XADD/XREAD/XREADGROUP/XACK yüzeyi — [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) |
-| `script.vr` | **undocumented** — tam SCRIPT LOAD/EVAL/EVALSHA yüzeyi — henüz uyumluluk paketi yok |
+| Dosya | Durum | Notlar |
+| --- | --- | --- |
+| `protocol.vr` | **regression-only** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) — RESP3 `RespValue`, `RespError` ve biçimlendirme kapsamı. |
+| `client.vr` | **undocumented** | TCP aktarımı, RESP3/RESP2 el sıkışması, semaforla sınırlanmış LIFO bağlantı havuzu ve ardışık düzenleme. |
+| `commands.vr` | **undocumented** | Dizgeler, anahtarlar, listeler, özet eşlemler, kümeler, sıralı kümeler ve sunucu yönetimi genelinde 46 türlü komut sarmalayıcısı. |
+| `pubsub.vr` | **unverified** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — `PubSubMessage` ve `publish`. |
+| `transaction.vr` | **unverified** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` ve ardışık düzene sokulmuş `run_simple` (`transaction_run`). |
+| `stream.vr` | **unverified** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — `StreamEntry`, `xadd`, `xrange`, `xread`, `xgroup_create`, `xreadgroup` ve `xack`. |
+| `script.vr` | **undocumented** | `script_load`, `eval`, `evalsha`, `script_exists` ve `script_flush`. |
 
-## `core.cache` ile tümleştirme {#integration-with-core-cache}
+## Ayrıca bkz. {#see-also}
 
-`core.cache.adapters.redis`, `core.redis`'in bir alt kümesini `CacheBackend`
-protokolü aracılığıyla yeniden sunan soyut önbellek bağdaştırıcısıdır (adapter).
-Diğer her bağdaştırıcıyla aynı bileşim disiplinine sahiptir — protokol
-düzeyindeki kaygıları `core.redis`'e devreder, yukarıya yalnızca
-`CacheBackend` biçimli yöntemler sunar.
+- [`core.cache`](/tr/docs/stdlib/cache) — `CacheBackend` soyutlaması ve `RedisCacheAdapter`.
+- [`core.net`](/tr/docs/stdlib/net) — `RedisClient` altındaki `TcpStream` aktarımı.
+- [`core.sync`](/tr/docs/stdlib/sync) — bağlantı havuzunu destekleyen `RwLock` ve `Semaphore` ilkelleri.
+- [`core.async`](/tr/docs/stdlib/async) — eşzamansız çalışma zamanı modeli.

@@ -4,8 +4,10 @@ title: "API 參考 — 元件"
 description: "`core.term.widget` 中每個元件的完整簽章參考。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "58b22415755c04bd"
+canonicalSha256: "8ae62d343819edb5"
 slug: "/zh-tw/docs/stdlib/term/reference/api-widgets"
+status: unverified
+status_detail: "所有 19 個內建元件均已於 core.term.widget 實作；core-tests/term/widget/ 下的元件測試套件目前於 INVENTORY.md 中尚未驗證。"
 ---
 
 # API 參考 — 元件 {#api-reference-widgets}

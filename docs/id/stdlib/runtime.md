@@ -19,7 +19,7 @@ status_defects:
     summary: "Pengukuran waktu berlalu melintasi jeda sleep tidak andal di bawah interpreter. Baca jam secara langsung di kedua sisi sebagai gantinya."
 locale: "id"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "9b11ace0e15fe0a2"
+canonicalSha256: "cc81ad49c01eb345"
 slug: "/id/docs/stdlib/runtime"
 ---
 
@@ -45,28 +45,29 @@ konkret.
 ## Ringkasan status submodul {#submodule-status-overview}
 
 Tabel di bawah ini merangkum status kesesuaian per submodul di seluruh
-`core-tests/runtime/`.
+`core-tests/runtime/` (Cincin 3, dengan `runtime.thread` dan `runtime.pool`
+menyediakan primitif thread OS dan pool pekerja yang mendasari `core.async`):
 
-| Modul | Status | Catatan |
+| Modul | Status | Rangkaian kesesuaian & catatan |
 |---|---|---|
-| `runtime.env` | sebagian | — |
-| `runtime.cbgr` | lengkap (interp) | ekspor ulang kanonik dari permukaan keamanan memori |
-| `runtime.sync` | khusus regresi | mengekspor ulang [API sinkronisasi](./sync.md); masa hidup penjaga mutex masih belum lengkap |
-| `runtime.syscall` | lengkap (interp) | ekspor ulang kanonik tipis |
-| `runtime.time` | lengkap (interp) | ekspor ulang kanonik; nama terkualifikasi terikat dengan benar |
-| `runtime.tls` | lengkap (interp) | round-trip penyimpanan lokal thread secara langsung |
-| `runtime.text` | sebagian | satu pasangan kategori huruf besar/kecil Unicode diklasifikasikan secara keliru |
-| `runtime.async_ops` | sebagian | waktu berlalu yang diukur melintasi sleep tidak andal |
-| `runtime.ctx_bridge` | sebagian | penulisan paralel ke satu slot konteks tidak koheren |
-| `runtime.pool` | sebagian | submit dan join berjalan; pengambilan nilai melalui handle belum diimplementasikan |
-| `runtime.thread` | sebagian | Dibatasi secara eksplisit pada `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` (FreeBSD dikecualikan pada batas modul). Thread native macOS mendukung spawn, join, dan detach; interpreter menangkap tumpukan panggilannya dan menolak pembuatan thread native. |
-| `runtime.config` | sebagian | dua jalur tampilan belum lengkap |
-| `runtime.stack_alloc` | sebagian | Alokasi tumpukan, arena, dan pool berjalan dalam VBC yang dikompilasi dari sumber maupun yang disimpan; pencarian arsip untuk metode const-generic memiliki keterbatasan terpisah. |
-| `runtime.recovery` | sebagian | implementasi `Drop` asing pada penjaga cakupan tidak dijalankan |
-| `runtime.spawn` | sebagian | tugas terlepas yang dikonfigurasi memerlukan dukungan penjadwal untuk opsinya |
-| `runtime.task_queue` | sebagian | Antrean generik menggunakan satu mutex per ring. Konkurensi native memerlukan validasi terpisah. |
-| `runtime.supervisor` | lengkap (interp) | akses root-supervisor pinjaman secara native dapat gagal; lihat di bawah |
-| `runtime.mod` | sebagian | cakupan sinkron memulihkan status lokal thread di interpreter; entri callback native memiliki keterbatasan kepemilikan yang belum terselesaikan |
+| `runtime.env` | `partial` | [`core-tests/runtime/env`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/env) — `ExecutionEnv`, `CapabilityContext`, `RecoveryContext` |
+| `runtime.cbgr` | `regression-only` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — ekspor ulang kanonik dari permukaan runtime CBGR |
+| `runtime.sync` | `regression-only` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — ekspor ulang tipis hanya dari `spin_loop_hint` (dari `core.intrinsics.runtime.sync`) |
+| `runtime.syscall` | `regression-only` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — ekspor ulang kanonik tipis dari intrinsik syscall mentah |
+| `runtime.time` | `regression-only` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — ekspor ulang tipis dari `core.intrinsics.runtime.time` |
+| `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — ekspor ulang slot lokal thread |
+| `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — satu pasangan kategori huruf besar/kecil Unicode diklasifikasikan secara keliru |
+| `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — waktu berlalu yang diukur melintasi sleep tidak andal di bawah interpreter |
+| `runtime.ctx_bridge` | `regression-only` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — penulisan paralel ke satu slot konteks tidak koheren |
+| `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — submit dan join berjalan; `ThreadPool` menerima callback `fn(Int) -> Int` / `fn(Int)` |
+| `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — dibatasi pada `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`; thread native macOS mendukung spawn/join/detach sedangkan interpreter menolak pembuatan thread native |
+| `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — konfigurasi profil (`RuntimeConfig`, `IoOp`); dua jalur tampilan belum lengkap |
+| `runtime.stack_alloc` | `unverified` | [`core-tests/runtime/stack_alloc`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/stack_alloc) — alokator tumpukan, arena, dan pool berjalan dalam VBC yang dikompilasi dari sumber maupun yang disimpan; pencarian arsip untuk metode const-generic memiliki keterbatasan terpisah |
+| `runtime.recovery` | `partial` | [`core-tests/runtime/recovery`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/recovery) — kebijakan coba ulang dan pemutus sirkuit; `Drop` asing pada penjaga cakupan tidak dijalankan |
+| `runtime.spawn` | `partial` | [`core-tests/runtime/spawn`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/spawn) — tugas terlepas yang dikonfigurasi memerlukan dukungan penjadwal untuk opsinya |
+| `runtime.task_queue` | `partial` | [`core-tests/runtime/task_queue`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/task_queue) — antrean generik menggunakan satu mutex per ring; konkurensi native memerlukan validasi terpisah |
+| `runtime.supervisor` | `partial` | [`core-tests/runtime/supervisor`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/supervisor) — akses root-supervisor di interpreter lulus; akses root-supervisor pinjaman secara native dapat gagal |
+| `runtime.mod` | `partial` | [`core-tests/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/mod) — cakupan sinkron memulihkan status lokal thread di interpreter; entri callback native memiliki keterbatasan kepemilikan |
 
 Cakupan backend harus divalidasi secara terpisah. Pemeriksaan interpreter
 yang berhasil tidak membuktikan kebenaran referensi yang dikembalikan atau
@@ -100,7 +101,7 @@ belum lengkap. Lihat [keterbatasan mutex](./sync.md#mutex) dan
 | `runtime.stack_alloc` | `StackAllocator`, `ArenaAllocator`, dan `PoolAllocator` berbuffer tetap. |
 | `runtime.task_queue` | Antrean pencurian kerja dan terbatas (`WorkDeque`, `Stealer`, `StealResult`, `WorkStealingPool`, `BoundedQueue`). |
 | `runtime.syscall` | Impor intrinsik `sys.*` platform.                                 |
-| `runtime.sync`    | Pengkabelan sinkronisasi (ekspor ulang dari `core.sync`).         |
+| `runtime.sync`    | Ekspor ulang tipis hanya dari `spin_loop_hint` (dari `core.intrinsics.runtime.sync`). |
 | `runtime.cbgr`    | Perekat CBGR-runtime: pelacak generasi / epoch.                   |
 | `runtime.ctx_bridge` | Menjembatani antara akses konteks berbasis slot dan klausa `using [...]` bahasa. |
 | `runtime.text`    | Mengekspor ulang intrinsik teks runtime.                          |
@@ -699,9 +700,19 @@ callable tersebut bahkan ketika ia datang melalui fungsi lain. Callback yang
 menangkap nilai atau referensi ditolak sebelum pekerjaan masuk ke antrean.
 
 Pool lokal menggunakan kembali pekerjanya. Pool seluruh proses dimulai pada pengiriman
-pertamanya. `submit` dan `global_submit` menerima callback bertipe
-`fn(Int) -> Int`. Masing-masing mengembalikan `PoolTaskHandle`, sehingga pekerjaan dapat dikumpulkan
-dalam urutan apa pun.
+pertamanya. `pool.submit(func, arg)` adalah metode instans sedangkan
+`ThreadPool.global_submit(func, arg)` adalah metode **statis** pada `ThreadPool`;
+keduanya menerima `fn(Int) -> Int` dan mengembalikan `PoolTaskHandle`, sehingga pekerjaan
+dapat dikumpulkan dalam urutan apa pun.
+
+| Metode | Jenis | Tanda tangan |
+|---|---|---|
+| `ThreadPool.new` | Statis | `fn new(num_workers: Int) -> ThreadPool` (bawaan `4` bila `<= 0`) |
+| `ThreadPool.submit` | Instans | `fn submit(&self, func: fn(Int) -> Int, arg: Int) -> PoolTaskHandle` |
+| `ThreadPool.global_submit` | Statis | `fn global_submit(func: fn(Int) -> Int, arg: Int) -> PoolTaskHandle` |
+| `ThreadPool.dispatch` | Instans | `fn dispatch(&self, func: fn(Int), arg: Int)` |
+| `ThreadPool.global_dispatch` | Statis | `fn global_dispatch(func: fn(Int), arg: Int)` |
+| `PoolTaskHandle.join` | Instans | `fn join(&mut self) -> Int` (idempoten; pemanggilan berikutnya mengembalikan `0`) |
 
 ```verum
 mount core.runtime.pool.ThreadPool;
@@ -741,20 +752,19 @@ hasilnya.
 
 ## Waktu — `runtime.time` {#time-runtime-time}
 
-`runtime.time` adalah EKSPOR ULANG TIPIS dari deklarasi kanonik yang terhubung
+`runtime.time` adalah ekspor ulang tipis dari deklarasi kanonik yang terhubung
 dalam `core.intrinsics.runtime.time` — satu sumber kebenaran
-untuk kedua tingkat, mempertahankan satu definisi kanonik alih-alih menggandakan pohon runtime. `Instant` /
-`Duration` dan permukaan kalender berada di
-[`core.time`](/id/docs/stdlib/time), bukan di sini.
+untuk kedua tingkat, mempertahankan satu definisi kanonik alih-alih menggandakan pohon runtime. `Instant`,
+`Duration`, dan tipe kalender berada di [`core.time`](/id/docs/stdlib/time), bukan di sini.
 
 ```verum
 public mount core.intrinsics.runtime.time.{
-    monotonic_nanos,   // fn() -> Int — monotone, both tiers
-    realtime_secs,     // fn() -> Int — Unix seconds
-    realtime_nanos,    // fn() -> Int — Unix nanoseconds
-    num_cpus,          // fn() -> Int — logical CPU count
-    sleep_ms,          // fn(Int)
-    sleep_ns,          // fn(Int)
+    monotonic_nanos,   // fn() -> UInt64 — nanodetik monotonik
+    realtime_secs,     // fn() -> Int64  — detik Unix
+    realtime_nanos,    // fn() -> UInt64 — nanodetik Unix
+    num_cpus,          // fn() -> Int    — jumlah CPU logis
+    sleep_ms,          // fn(ms: UInt64)
+    sleep_ns,          // fn(ns: UInt64)
 };
 ```
 
@@ -871,16 +881,50 @@ Penegakan profil pada waktu kompilasi — seperti menolak `Heap.new(v)` di bawah
 `no_heap` — belum diimplementasikan; lihat
 [tingkat runtime → profil](/id/docs/architecture/runtime-tiers#axis-3-runtime-profiles).
 
-## Proses / sesi — `core.concurrency` {#process-session-core-concurrency}
+## Jembatan konteks — `runtime.ctx_bridge` {#context-bridge-runtime-ctxbridge}
 
-Dua modul kecil di luar `runtime` itu sendiri tetapi berkaitan erat:
+`core.runtime.ctx_bridge` menjembatani `CtxGet`, `CtxProvide`,
+`CtxEnd`, dan trampolin spawn yang dipancarkan AOT ke penyimpanan slot kanonik di
+`core.sys.common` (slot TLS platform di bawah AOT; `ContextStack`
+milik interpreter di bawah Tingkat 0).
 
-- `core.concurrency.process` — pemunculan proses anak (`Command`,
-  `Child`, `ExitStatus`, pipa stdin/stdout/stderr).
-- `core.concurrency.session` — utilitas sesi terminal (alokasi PTY,
-  propagasi sinyal, kontrol pekerjaan).
+| Fungsi | Tanda tangan | Perilaku |
+|---|---|---|
+| `env_ctx_get` | `fn env_ctx_get(slot_id: Int) -> Int` | Membaca kata slot mentah untuk `slot_id`, atau `0` jika belum disetel atau di luar jangkauan. |
+| `env_ctx_set` | `fn env_ctx_set(slot_id: Int, value: Int)` | Memasang `value` ke slot `slot_id`; panic jika `slot_id` berada di luar `0..CONTEXT_SLOT_COUNT`. |
+| `env_ctx_end` | `fn env_ctx_end(slot_id: Int)` | Mengosongkan slot `slot_id` saat keluar dari cakupan; panic jika `slot_id` berada di luar `0..CONTEXT_SLOT_COUNT`. |
+| `env_active_slot_count` | `fn env_active_slot_count() -> Int` | Menghitung slot konteks yang saat ini terisi dalam `0..CONTEXT_SLOT_COUNT`. |
+| `env_install_parent_contexts` | `fn env_install_parent_contexts(slots_ptr: Int, count: Int)` | Menyalin `count` entri terkemas 16-byte `(slot_id: Int64, value: Int64)` dari buffer spawn induk ke slot TLS thread anak dengan penjaga null, hitungan negatif, dan luapan. |
 
-Keduanya didokumentasikan di bawah **[stdlib → konkurensi](/id/docs/stdlib/concurrency)**.
+## Antrean pencurian kerja dan antrean terbatas — `runtime.task_queue` {#work-stealing-and-bounded-queues-runtime-taskqueue}
+
+`core.runtime.task_queue` menyediakan deque pencurian kerja generik yang dijaga mutex
+dan antrean FIFO MPMC terbatas (berbeda dari `ChaseLevDeque` berukuran tetap internal
+milik eksekutor). Pemilik mengambil tugas terbarunya (`pop_back`) sementara pencuri
+mengambil tugas terlama (`pop_front`).
+
+| Tipe | Metode utama | Semantik |
+|---|---|---|
+| `StealResult<T>` | `Success(T) \| Empty \| Retry`; `is_success()`, `is_empty()`, `into_option() -> Maybe<T>` | Hasil dari percobaan pencurian non-pemblokir (`Retry` ketika kunci antrean korban sedang diperebutkan). |
+| `WorkDeque<T: Send>` | `new()`, `with_capacity(cap)`, `stealer() -> Stealer<T>`, `push(value)`, `pop() -> Maybe<T>`, `try_pop()`, `len()`, `is_empty()`, `capacity()` | Deque sisi pemilik (`DEFAULT_CAPACITY = 256`, `MIN_CAPACITY = 16`, `MAX_CAPACITY = 1 << 24`). Mengimplementasikan `Send` + `Sync` bila `T: Send`. |
+| `Stealer<T: Send>` | `steal() -> StealResult<T>`, `steal_retry() -> Maybe<T>`, `steal_batch(&mut List<T>, max: Int) -> Int`, `len()`, `is_empty()`, `Clone` | Handle pencuri yang dapat dikloning. `steal()` melewati ring yang sibuk dengan `Retry`; `steal_retry()` dan `steal_batch()` menunggu kunci. |
+| `WorkStealingPool<T: Send>` | `new(worker_count)`, `deque(worker_id) -> &WorkDeque<T>`, `stealers_for(worker_id) -> &List<Stealer<T>>`, `try_steal(worker_id, start_index: &mut Int) -> Maybe<T>`, `total_tasks() -> Int` | Kumpulan deque per-pekerja dengan pencurian rekan round-robin yang memajukan `start_index` saat berhasil. |
+| `BoundedQueue<T: Send>` | `new(capacity)`, `try_push(value) -> Result<(), T>`, `try_pop() -> Maybe<T>`, `len()`, `is_empty()`, `is_full()`, `capacity()` | FIFO MPMC terbatas (kapasitas dibulatkan ke atas ke pangkat dua, minimum 2). Antrean penuh mengembalikan `Result.Err(value)` tanpa menjatuhkan item. |
+
+## Konkurensi bertipe — `core.concurrency` {#typed-concurrency-core-concurrency}
+
+Untuk model konkurensi bertipe tingkat lebih tinggi di luar `core.async` dan
+`core.sync`, lihat **[`core.concurrency`](/id/docs/stdlib/concurrency)**:
+
+- `core.concurrency.process` — aljabar proses Hoare-CSP dan π-kalkulus
+  di mana proses konkuren tersusun melalui kanal bertipe.
+- `core.concurrency.session` — protokol kanal bertipe-sesi Honda-Vasconcelos-Kubo
+  (`Send`, `Recv`, `End`) yang diperiksa pada waktu kompilasi untuk
+  mencegah ketidakcocokan protokol dan kebuntuan (deadlock).
+
+Untuk eksekusi proses anak OS (`Command`, `Child`, `ExitStatus`,
+`Stdio`), lihat **[`core.io`](/id/docs/stdlib/io)** (`core.io.process`).
+Untuk kendali terminal dan TTY, lihat **[`core.term`](/id/docs/stdlib/term)**.
 
 ## Lihat juga {#see-also}
 
@@ -890,8 +934,12 @@ Keduanya didokumentasikan di bawah **[stdlib → konkurensi](/id/docs/stdlib/con
   — mode eksekusi, tingkat keamanan CBGR, dan enam profil runtime.
 - **[stdlib → asinkron](/id/docs/stdlib/async)** — `Future`, `Task`,
   `nursery`, `spawn_with`, kanal, aliran.
+- **[stdlib → konkurensi](/id/docs/stdlib/concurrency)** — aljabar proses
+  π-kalkulus dan protokol bertipe-sesi.
+- **[stdlib → io](/id/docs/stdlib/io)** — berkas, aliran, dan proses anak (`core.io.process`).
 - **[stdlib → sinkronisasi](/id/docs/stdlib/sync)** — mutex, rwlock,
   atomik, penghalang.
+- **[stdlib → term](/id/docs/stdlib/term)** — gaya terminal, tata letak, dan primitif TTY.
 - **[bahasa → asinkron & konkurensi](/id/docs/language/async-concurrency)**
   — konstruksi bahasa yang berhadapan dengan pengguna.
 - **[bahasa → penanganan galat](/id/docs/language/error-handling)** —

@@ -4,7 +4,7 @@ title: "標準程式庫總覽"
 description: "一個連貫一致的 Verum 標準程式庫——以 9 層環狀相依階層組織的 53 個核心模組、快速任務索引、語意型別與執行期可用性。"
 locale: "zh-tw"
 canonicalId: "stdlib/overview"
-canonicalSha256: "e7fc2eed554f78f4"
+canonicalSha256: "0e42e13cea911355"
 slug: "/zh-tw/docs/stdlib/overview"
 ---
 
@@ -18,8 +18,8 @@ Verum 並非依配置器邊界拆分子程式庫，而是透過 `@cfg(runtime = 
 mount core.time.Duration;
 
 fn main() {
-    // 語言詞彙（Maybe、Result、List、Map、Set、Text、Heap、print、assert）
-    // 會透過 core.prelude 自動提供。
+    // 語言詞彙（Maybe、Result、List、Map、Set、Text、Heap、assert）
+    // 會透過 core.prelude 自動提供；`print` 為編譯器內建函式。
     let mut tags: List<Text> = List.new();
     tags.push("systems".clone());
     tags.push("verified".clone());
@@ -65,7 +65,7 @@ fn main() {
 | --- | --- |
 | [`core.base`](/zh-tw/docs/stdlib/base) | `Maybe`、`Result`、`Ordering`、`Iterator`、運算子與權能協定、`Heap`、`Shared`、`Cow`、`Cell`/`RefCell`、`panic`/`assert`、`env`、`serde`、`semver`、`glob`、`retry` |
 | [`core.collections`](/zh-tw/docs/stdlib/collections) | `List`、`Map`、`Set`、`Deque`、`BTreeMap`、`BTreeSet`、`BinaryHeap`、`LruCache`、`BloomFilter`、`Graph` |
-| [`core.text`](/zh-tw/docs/stdlib/text) | UTF-8 `Text`、`Char`、`TextBuilder`、格式化、純 Verum `Regex`、標記字面值、大小寫摺疊、精確數值（[`Decimal`](/zh-tw/docs/stdlib/decimal)、`BigInt`、`BigDecimal`、`Rational`） |
+| [`core.text`](/zh-tw/docs/stdlib/text) | UTF-8 `Text`、`Char`、`TextBuilder`、格式化、純 Verum `Regex`、標記字面值、大小寫摺疊、精確數值（[`Decimal`](/zh-tw/docs/stdlib/decimal)、`BigInt`、`BigDecimal`、`Rational`、`modular`） |
 | [`core.mem`](/zh-tw/docs/stdlib/mem) | CBGR（基於權能與世代的參考）配置器、32 位元組 `AllocationHeader`、`ThinRef`/`FatRef`、權能、世代（epoch）、危害指標、區域（arena） |
 | [`core.intrinsics`](/zh-tw/docs/stdlib/intrinsics) | 編譯器內建函式：算術、位元運算、浮點數、記憶體、原子操作、SIMD、執行期，以及 `@llvm_only` 架構專屬低階操作 |
 
@@ -165,7 +165,7 @@ fn main() {
 | 模組 | 用途 |
 | --- | --- |
 | [`core.types`](/zh-tw/docs/stdlib/types) | 多型種類（kind）、量化型別論（QTT）與雙層型別論（2LTT） |
-| [`core.logic`](/zh-tw/docs/stdlib/logic) | 模態（Kripke）與線性邏輯核心 |
+| [`core.logic`](/zh-tw/docs/stdlib/logic) | 模態（Kripke）、線性與分離邏輯核心 |
 | [`core.concurrency`](/zh-tw/docs/stdlib/concurrency) | 具型別並行模型：π-演算行程與工作階段型別（session types） |
 | [`core.control`](/zh-tw/docs/stdlib/control) | 定界接續（`shift` / `reset`） |
 | [`core.eval`](/zh-tw/docs/stdlib/eval) | 按推值呼叫（CBPV）項代數 |
@@ -173,8 +173,8 @@ fn main() {
 | [`core.theory_interop`](/zh-tw/docs/stdlib/theory-interop) | 理論登錄檔、Kan 擴展轉譯、下降同調性稽核與 JSON-RPC 交換協定 |
 
 :::info{title="關於 core.prelude 與 core/target"}
-- **`core.prelude`** 內聯定義於 `core/mod.vr` 之中，並會自動匯入每一個 Verum 模組（除非使用 `@no_implicit_prelude` 抑制）。它遵循嚴格的**語言納入法則**：僅重新匯出文法、型別檢查器與 `@derive(...)` 所必需的項目（`Maybe`、`Result`、`Ordering`、核心協定/運算子/錯誤、`Iterator` 模型與範圍建構子、`panic`/`assert` 輔助函式、`Heap`/`Shared`/`Cow`/`Cell`/`RefCell`、基礎型別方法、隱式轉型、`Text`、`format_debug`/`format_debug_text`，以及直接來自其 Ring 0 定義模組的 `List`/`Map`/`Set`）。諸如 `io`、`sync`、`time`、`math` 與標準 `context` 服務等程式庫，則一律需明確掛載。
-- **`core/target/`** 用於存放本機建置與稽核產物，並非標準程式庫模組。
+- **`core.prelude`** 內聯定義於 `core/mod.vr` 之中，並會自動匯入每一個 Verum 模組（除非使用 `@no_implicit_prelude` 抑制）。它遵循嚴格的**語言納入法則**：僅重新匯出文法、型別檢查器與 `@derive(...)` 所必需的項目（`Maybe`、`Result`、`Ordering`、核心協定/運算子/錯誤、`Iterator` 模型與範圍建構子、`panic`/`assert` 輔助函式、`Heap`/`Shared`/`Cow`/`Cell`/`RefCell`、基礎型別方法、隱式轉型、`Text`、`format_debug`/`format_debug_text`，以及直接來自其 Ring 0 定義模組的 `List`/`Map`/`Set`）。`print` 為編譯器內建函式而非 prelude 重新匯出項目，且諸如 `io`、`sync`、`time`、`math` 與標準 `context` 服務等程式庫，一律需明確掛載。
+- **`target`** 在 `core/rings.toml` 中指派給 Ring 1 用於平台目標描述子，而磁碟上的 `core/target/` 目錄則用於存放本機建置與稽核產物，並非已發布的頂層標準程式庫模組。
 :::
 
 ## 分層架構 {#layered-architecture}
@@ -189,24 +189,25 @@ python3 scripts/ci/check_core_rings.py
 
 | 環層 | 層級名稱 | 成員（`core/rings.toml`） |
 | --- | --- | --- |
-| **0** | `primitive` *（內聚）* | `base`、`types`、`intrinsics`、`collections.{list, map, set}`、`text.text` |
+| **0** | `primitive` *（內聚）* | `base`、`types`、`intrinsics`、`collections.{list, map, set, slice}`、`text.{text, char, binary64}` |
 | **0.5** | `contract` | `context.random`、`base.serde` |
-| **1** | `platform` *（內聚）* | `sys`、`mem`、`sync.atomic`、`intrinsics.lowlevel`、`net.addr`、`base.env` |
+| **1** | `platform` *（內聚）* | `sys`、`mem`、`target`、`sync.atomic`、`intrinsics.lowlevel`、`simd`、`net.addr`、`base.env` |
 | **1.5** | `byte-primitive` | `hash`、`mac`、`random`、`subtle`、`security.ecc`、`security.kdf.{hkdf, pbkdf2}`、`security.cipher`、`security.aead` |
-| **2** | `data` | `collections`、`text`、`encoding`、`math`、`simd`、`logic`、`io`、`time`、`sync`、`configuration`、`id`、`math.frameworks.msfs.key_symbols`、`base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
-| **3** | `runtime` | `async`、`concurrency`、`runtime`（含 `runtime.thread`、`runtime.pool`）、`context`、`control`、`tracing`、`metrics`、`signal`、`cache`、`action`、`eval`、`math.{distributed, random_vec, stack_model}`、`theory_interop.coord` |
+| **2** | `data` | `collections`、`text`、`encoding`、`math`、`simd.bytes`、`logic`、`io`、`time`、`sync`、`net.url`、`sys.interrupt`、`configuration`、`math.frameworks.msfs.key_symbols`、`id`、`base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
+| **3** | `runtime` | `async`、`concurrency`、`runtime`（含 `runtime.thread`、`runtime.pool`）、`context`、`control`、`tracing`、`metrics`、`signal`、`sys.signal`、`cache`、`action`、`eval`、`math.{distributed, random_vec, stack_model}`、`theory_interop.coord` |
 | **4** | `language-services` | `meta`、`cog`、`proof`、`verify`、`archive`、`script`、`diagnostics` |
-| **5** | `domain` | `database`、`net`、`security`、`term`、`shell`、`cli`、`mesh`、`storage`、`redis`、`protobuf`、`search`、`compress`、`money`、`architecture`、`theory_interop`、`math.{frameworks, foundations}`、`cache.adapters` |
+| **5** | `domain` | `database`、`net`、`security`、`term`、`shell`、`cli`、`mesh`、`storage`、`math.{frameworks, foundations}`、`cache.adapters`、`redis`、`protobuf`、`search`、`compress`、`money`、`architecture`、`theory_interop` |
 | **5.5** | `integration-client` | `security.spiffe.workload_api`、`security.x509.{crl_client, ocsp_client, verifier}`、`security.{sigstore, tuf, oidc, transparency_log, secrets}`、`mesh.xds.client`、`mesh.k8s` |
 
 **環層法則：** 位於環層 *N* 的模組僅可相依於嚴格低於 *N* 的環層。有兩個環層標記為 *內聚（cohesive）*，因為其內部的互相相依屬於本質需求而非偶發相依：在 Ring 0 中，`Maybe` ↔ `Result` 與 `base` ↔ `intrinsics` / `collections.list` 構成單一不可分割的語言詞彙；在 Ring 1 中，基於 futex 的 `sync.atomic` 會呼叫 `sys` 而 `sys` 初始化會使用原子操作，且 `intrinsics.lowlevel` 會讀取 `sys` 的 CPU 特性表而 `sys` 則建構於內建函式之上。
 
-**配置依循實測相依性，而非主題分類：**
+**配置依循實際相依邊，而非主題分類：**
 
-- **位於 Ring 0 的語言詞彙：** `collections.{list, map, set}` 與 `text.text` 位於 Ring 0，因為 `base` 與 prelude 直接相依於它們；而 `collections` 的其餘部分（B 樹、雙端佇列、LRU 快取、布隆過濾器）與 `text`（正規表示式、格式化器）則留在 Ring 2。
+- **位於 Ring 0 的語言詞彙：** `collections.{list, map, set, slice}` 與 `text.{text, char, binary64}` 位於 Ring 0，因為 `base` 與 prelude 直接相依於它們；而 `collections` 的其餘部分（B 樹、雙端佇列、LRU 快取、布隆過濾器）與 `text`（正規表示式、格式化器）則留在 Ring 2。
 - **位於 Ring 0.5 的無相依契約：** `context.random` 與 `base.serde` 僅基於 Ring 0 型別宣告協定與 `context` 簽章，讓 Ring 2 的數學與編碼模組得以參考它們，而無需向上相依於 Ring 3 服務。
+- **位於 Ring 1 的平台邊界：** `sys`、`mem`、`target`、`sync.atomic`、`intrinsics.lowlevel`、可攜式 `simd`、值層級 `net.addr` 與 `base.env` 構成作業系統與硬體邊界；較高階的位元組掃描 `simd.bytes`、`net.url` 與 `sys.interrupt` 位於 Ring 2，而 `sys.signal` 則位於 Ring 3。
 - **位於 Ring 1.5 的位元組原語：** 摘要、MAC、熵、常數時間操作、曲線、KDF（`hkdf`、`pbkdf2`）、對稱加密與 AEAD 位於 Ring 2 與 Ring 5 之下，使 `collections`、`encoding`、`cog` 與 TLS/QUIC 永遠不需要向上相依於完整的 `security` 堆疊。
-- **位於 Ring 3 的執行期服務：** `runtime.thread` 與 `runtime.pool` 與 `async` 和 `runtime` 並列於 Ring 3，而網路化的用戶端元件（`sigstore`、`tuf`、`oidc`、`secrets`、`x509` 撤銷用戶端、`spiffe.workload_api`、`mesh.xds.client`、`mesh.k8s`）則位於 `net` 之上的 Ring 5.5。
+- **位於 Ring 3 的執行期服務：** `runtime.thread`、`runtime.pool`、`signal` 與 `sys.signal` 與 `async` 和 `runtime` 並列於 Ring 3，而網路化的用戶端元件（`sigstore`、`tuf`、`oidc`、`secrets`、`x509` 撤銷用戶端、`spiffe.workload_api`、`mesh.xds.client`、`mesh.k8s`）則位於 `net` 之上的 Ring 5.5。
 
 完整的環層法則、已宣告例外與 CI 強制檢查規則，請參閱[標準程式庫環層架構](/zh-tw/docs/architecture/stdlib-ring-architecture)。
 
@@ -274,7 +275,7 @@ python3 scripts/ci/check_core_rings.py
 
 ### 純 Verum 領域實作與剩餘的部分降級 {#pure-verum-domain-implementations-and-remaining-partial-lowerings}
 
-先前以外部繫結暫代的領域模組，現已提供直接編譯進 `runtime.vbca` 的純 Verum 實作：
+直接編譯進 `runtime.vbca` 的純 Verum 領域實作包括：
 
 - **`core.security`**：純 Verum BLS12-381 配對與門檻簽章、ML-KEM（FIPS 203）、ML-DSA（FIPS 204）、SLH-DSA / SPHINCS+（FIPS 205）、Halo2 + KZG10、STARK + FRI、SPIFFE Workload API（透過 Unix domain socket 的 gRPC/HTTP/2），以及密鑰用戶端。
 - **`core.net`**：純 Verum QUIC（`core.net.quic`）與 HTTP/3（`core.net.h3`、`core.net.http3`）傳輸堆疊、訊框處理、QPACK 與 TLS 1.3 記錄/交握層。

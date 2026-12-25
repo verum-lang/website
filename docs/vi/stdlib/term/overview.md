@@ -4,8 +4,10 @@ title: Tổng quan
 description: "Khung làm việc TUI của Verum — bảy tầng từ terminal thô đến runtime ứng dụng."
 locale: "vi"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "045490bd415b50cf"
+canonicalSha256: "f3ee2f41cc538da9"
 slug: "/vi/docs/stdlib/term/overview"
+status: partial
+status_detail: "core-tests/term/raw/escape và core-tests/term/layout/constraint có độ bao phủ một phần và core-tests/term/style/color chỉ có độ bao phủ hồi quy dưới trình thông dịch; các mô-đun con TUI còn lại chưa được xác minh."
 ---
 
 # `core.term` — Khung làm việc Terminal / TUI {#core-term-terminal-tui-framework}

@@ -4,8 +4,10 @@ title: "Riferimento API — terminale grezzo"
 description: "RawTerminal, EscapeWriter, TermCapabilities, CursorShape, appunti."
 locale: "it"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "78c52bb79142897d"
+canonicalSha256: "de07b8cf3759e521"
 slug: "/it/docs/stdlib/term/reference/api-raw"
+status: partial
+status_detail: "core-tests/term/raw/escape ha copertura parziale sotto l'interprete; le suite backend, capability e clipboard rimangono non verificate."
 ---
 
 # Riferimento API — terminale grezzo {#api-reference-raw-terminal}

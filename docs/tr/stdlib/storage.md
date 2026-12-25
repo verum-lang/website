@@ -1,66 +1,140 @@
 ---
 sidebar_position: 27
 title: storage
-description: "Soyut nesne deposu alt sistemi — ObjectStore protokolü + somut bağdaştırıcılar (bugün S3 uyumlu; gelecekte GCS / Azure Blob / yerel dosya sistemi)."
+description: "Arka uçtan bağımsız nesne depolama alt sistemi — ObjectStore protokolü, üst veri ve istek seçenekleri, StorageError taksonomisi ve S3 uyumlu SigV4 istemcisi."
 status: regression-only
 locale: "tr"
 canonicalId: "stdlib/storage"
-canonicalSha256: "df5a54e15d4a0047"
+canonicalSha256: "58b1b6b06650ed2f"
 slug: "/tr/docs/stdlib/storage"
 ---
 
-# `core.storage` — Soyut nesne depolama alt sistemi {#core-storage-abstract-object-storage-subsystem}
+# `core.storage` — Nesne depolama {#core-storage-object-storage}
 
-`core.storage`, arka uçtan bağımsız bir nesne deposu arayüzü
-(S3 tarzı get / put / head / delete / list / presign) sağlar. Tüketiciler
-`ObjectStore` protokolüne karşı programlama yapar ve oluşturma zamanında
-somut bir bağdaştırıcı seçer.
+`core.storage`, **Ring 5 (domain)** katmanında tek seferlik `put`, `get`, `head`, `delete`, devamlılık sayfalamalı `list`, kova hazırlığı `head_bucket` ve yerel süreli `presign` işlemlerini kapsayan arka uçtan bağımsız bir nesne depolama arayüzü sağlar.
 
-`core.cache` ve `core.search` ile aynı bileşim disiplini geçerlidir:
-protokol düzeyindeki konular (nesne üst verisi, hatalar, seçenekler)
-`types.vr` içinde yer alır; bağdaştırıcılar ise motora özgü koda devreder
-(herhangi bir S3 uyumlu arka uç için `core.storage.s3`: AWS S3, MinIO,
-Cloudflare R2, Wasabi, Backblaze B2; gelecekte GCS, Azure Blob ve yerel
-dosya sistemi bağdaştırıcıları).
+Uygulama kodu `ObjectStore` protokolüne karşı yazılır ve oluşturma zamanında somut bir bağdaştırıcı — şu anda AWS S3, MinIO, Cloudflare R2, Wasabi, Backblaze B2 ve diğer S3 uyumlu ağ geçitleri için `core.storage.s3` içindeki `S3Client<C>` — seçer.
 
-## Düzen {#layout}
+Protokol türlerini ve seçenek kurucularını kökten (`mount core.storage.{ObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`), S3 istemcisi ve imzalama ilkelerini ise `core.storage.s3` veya `core.storage.s3.signing` içinden bağlayın.
 
-| Dosya | İçeriği |
-|---|---|
-| `mod.vr` | yeniden dışa aktarımlar |
-| `types.vr` | `ObjectStore` protokolü + Üst Veri / Hata / Seçenekler modeli |
-| `s3/` | S3 uyumlu bağdaştırıcı (AWS sigv4, MinIO, R2, Wasabi, B2) |
+## Hızlı başlangıç {#quick-start}
 
-## Nesne üst verisi ve istek seçenekleri {#object-metadata-and-request-options}
+```verum
+mount core.net.http.HttpClient;
+mount core.storage.{
+    GetOptions, ListOptions, ObjectStore, PutOptions, StorageError,
+    get_options_default, presign_options_get, put_options_default,
+};
+mount core.storage.s3.{AwsCredentials, S3Client, s3_client, s3_config};
 
-`ObjectMetadata.new(key, content_length, content_type, etag, last_modified, user_metadata)`
-çağrısı `Result<ObjectMetadata, StorageError>` döndürür. Arka uç, sıfır veya
-daha büyük bir bayt sayısı ve bir `Rfc3339Time` değişiklik zamanı sağlar.
-Çağrıcılar bunları `content_length()` ve `last_modified()` ile okur. Diğer
-erişimciler `key()`, `content_type()`, `etag()` ve `user_metadata()` şeklindedir.
-ETag değerini arka uç tarafından sağlanan opak bir değer olarak ele alın.
+async fn upload_and_share<C: HttpClient>(http: C) -> Result<Text, StorageError> {
+    let creds = AwsCredentials.new("AKIAEXAMPLE", "secret-key");
+    let cfg = s3_config("https://minio.local:9000", "us-east-1", "artifacts", creds)
+        .with_path_style(true);
+    let store: S3Client<C> = s3_client(cfg, http);
 
-S3 listeleme işlemi boyutu ve değişiklik zamanını hizmetten okur. PUT, GET
-ve HEAD şu anda değişiklik zamanı olarak istemci saatini raporlar. Aralık
-belirtilmiş bir GET, yanıt gövdesinin bayt sayısını raporlar. Hizmet
-Content-Length bilgisini atladığında HEAD sıfır raporlar.
+    // 1. Başlangıçta kova erişilebilirliğini ve kimlik bilgilerini doğrula.
+    store.head_bucket().await?;
 
-`UserMetadata`, metin değerlerini ASCII büyük/küçük harfe duyarsız adlar
-altında saklar. `insert("Owner", "first")` ve `insert("OWNER", "second")`
-aynı girdiye karşılık gelir. Arama için `get(&name)` veya salt okunur
-yineleme için `as_map()` kullanın. S3 bağdaştırıcısı yükleme sırasında
-`x-amz-meta-` ön ekini ekler.
+    // 2. Yalnızca oluşturma ön koşulu ve büyük/küçük harfe duyarsız kullanıcı üst verisiyle yükle.
+    let mut put_opts: PutOptions = put_options_default();
+    put_opts.content_type = "text/plain";
+    put_opts.if_none_match = true;
+    put_opts.user_metadata.insert("Owner", "release-bot");
 
-| İstek | Oluşturma ve kısıtlar |
-|---|---|
-| PUT | `put_options_default()`, `application/octet-stream` değerini seçer. Yalnızca oluşturma amaçlı yazmalar için `content_type`, `user_metadata`, `if_none_match` veya koşullu üzerine yazma için `if_match_etag` ayarlayın. |
-| GET | `get_options_default()`, nesnenin tamamını ister. `with_range(start, end_inclusive)` yöntemi `0 <= start <= end_inclusive` aralığını kabul eder ve bir `Result` döndürür. Aralığı `byte_range()` ile okuyun ve bir ETag koşulu için `if_none_match` ayarlayın. |
-| LIST | `ListOptions.new(max_keys)`, 1 ile 1000 arasındaki değerleri kabul eder. İsteğe bağlı alanlar `prefix`, `delimiter` ve `continuation_token` şeklindedir. `max_keys()`, sınırı geri okur. |
-| Presign | `PresignOptions.new(method, expires_seconds)`, 1 ile 604800 saniye arasındaki değerleri kabul eder. Yöntemler `Get`, `Put`, `Head` ve `Delete` şeklindedir. `presign_options_get(seconds)`, GET için aynı denetlenmiş sonucu döndürür. Sorgu geçersiz kılmaları `extra_query` içine konur. |
+    let payload: List<Byte> = "hello object store".as_bytes().to_list();
+    let meta = store.put(&"releases/v1/notes.txt", &payload, &put_opts).await?;
+    assert_eq(meta.content_length(), payload.len());
 
-`ListPage.objects` nesne üst verisini, `ListPage.common_prefixes` ise bir
-sınırlayıcı (delimiter) ile seçilen grupları içerir. Opak `next_token`
-değerini sonraki çağrıda geri geçirin. `None` listelemeyi sonlandırır.
+    // 3. Aralıklı indirme (dahil bayt ofsetleri).
+    let get_opts: GetOptions = get_options_default().with_range(0, 4)?;
+    let (_, slice) = store.get(&"releases/v1/notes.txt", &get_opts).await?;
+    assert_eq(slice.len(), 5);
+
+    // 4. Eşzamanlı yerel SigV4 ön imzalı GET URL'si (15 dakika geçerli).
+    let presign_opts = presign_options_get(900)?;
+    store.presign(&"releases/v1/notes.txt", &presign_opts)
+}
+```
+
+## Modül düzeni {#module-layout}
+
+| Modül | Dışa aktarımlar |
+| --- | --- |
+| `core.storage` | `ObjectStore`, `StorageError`, `ObjectMetadata`, `UserMetadata`, seçenekler, `ListPage` ve varsayılan kurucuların kök yeniden dışa aktarmaları. |
+| `core.storage.types` | Protokol tanımı, üst veri taşıyıcıları, doğrulanmış seçenek oluşturucuları ve `StorageError`. |
+| `core.storage.s3` | `S3Config`, `S3Client`, `s3_config`, `s3_client`, `sign_request`, `sigv4_presign` ve `AwsCredentials` yeniden dışa aktarmaları. |
+| `core.storage.s3.client` | `S3Config`, `S3Client<C: HttpClient>`, `s3_config`, `s3_client` ve `ObjectStore` uygulaması. |
+| `core.storage.s3.signing` | `SignedHeaders`, `sign_request`, `presign` ve yeniden dışa aktarılan `AwsCredentials` (`core.security.aws_credentials` içinden). |
+
+## `ObjectStore` protokolü {#objectstore-protocol}
+
+```verum
+public type ObjectStore is protocol {
+    async fn put(
+        &self,
+        key:     &Text,
+        data:    &List<Byte>,
+        options: &PutOptions,
+    ) -> Result<ObjectMetadata, StorageError>;
+
+    async fn get(
+        &self,
+        key:     &Text,
+        options: &GetOptions,
+    ) -> Result<(ObjectMetadata, List<Byte>), StorageError>;
+
+    async fn head(&self, key: &Text) -> Result<ObjectMetadata, StorageError>;
+
+    async fn delete(&self, key: &Text) -> Result<(), StorageError>;
+
+    async fn list(&self, options: &ListOptions) -> Result<ListPage, StorageError>;
+
+    fn presign(
+        &self,
+        key:     &Text,
+        options: &PresignOptions,
+    ) -> Result<Text, StorageError>;
+
+    async fn head_bucket(&self) -> Result<(), StorageError>;
+};
+```
+
+:::note{title="presign eşzamanlıdır"}
+Altı `ObjectStore` yöntemi ağ G/Ç gerçekleştirir ve `async fn` iken, `presign` **eşzamanlı** bir `fn` işlevidir: ağ gidiş-dönüşü yapmadan SHA-256 ve HMAC-SHA-256 kullanarak yerel olarak süreli imzalı bir URL hesaplar.
+:::
+
+- `put`, arabelleğe alınmış bir `List<Byte>` değerini tek bir istekte yükler.
+- `delete` eşgüçlüdür (idempotent) ve anahtar mevcut olmasa bile başarılı olur.
+- `head_bucket`, kova varlığını ve kimlik bilgilerini yoklar (başlangıç hazırlık denetimleri için uygundur).
+
+## Üst veri ve istek seçenekleri {#metadata-and-request-options}
+
+### `UserMetadata` ve `ObjectMetadata` {#usermetadata-and-objectmetadata}
+
+`UserMetadata`, `Eq` ve `Debug` türetir (ayrıca elle `Clone`) ve üst veri anahtarlarını ASCII küçük harf aramasıyla normalleştirir: `insert("Owner", "a")` ardından `insert("OWNER", "b")` aynı girdiyi günceller.
+
+| Tür / Yöntem | İmza | Açıklama |
+| --- | --- | --- |
+| `UserMetadata.new` | `fn new() -> UserMetadata` | Büyük/küçük harfe duyarsız boş bir üst veri eşlemi oluşturur. |
+| `UserMetadata.insert` | `fn insert(&mut self, name: Text, value: Text)` | `value` değerini `name.to_ascii_lowercase()` altında saklar. |
+| `UserMetadata.get` | `fn get(&self, name: &Text) -> Maybe<Text>` | Büyük/küçük harfe duyarsız arama. |
+| `UserMetadata.as_map` | `fn as_map(&self) -> &Map<Text, Text>` | Normalleştirilmiş anahtar-değer eşlemini ödünç alır. |
+| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Rfc3339Time, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | `content_length >= 0` koşulunu doğrular (negatif değerleri `StorageError.Backend` ile reddeder). |
+| `ObjectMetadata` erişimcileri | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> &Rfc3339Time`, `user_metadata() -> &UserMetadata` | Saklanan üst veri alanlarını ödünç alır veya okur (`@derive(Eq, Clone, Debug)`). `etag` değerini opak bir arka uç belirteci olarak ele alın. |
+
+### Seçenek türleri ve sayfalama {#option-types-and-pagination}
+
+| Tür | Kurucu / Yöntemler | Alanlar ve kısıtlar |
+| --- | --- | --- |
+| `PutOptions` | `put_options_default()` | Genel `content_type` (varsayılan `"application/octet-stream"`), `user_metadata`, `if_none_match: Bool` (yalnızca oluşturma `If-None-Match: *`), `if_match_etag: Maybe<Text>` (iyimser eşzamanlılık üzerine yazma). |
+| `GetOptions` | `get_options_default()`, `with_range(mut self, start: Int, end_inclusive: Int) -> Result<GetOptions, StorageError>`, `byte_range(&self) -> Maybe<(Int, Int)>` | Özel `range` (`0 <= start <= end_inclusive` gerektirir, aksi halde `InvalidOptions`); genel `if_none_match: Maybe<Text>`. |
+| `ListOptions` | `ListOptions.new(max_keys: Int) -> Result<ListOptions, StorageError>`, `max_keys(&self) -> Int` | Genel `prefix: Maybe<Text>`, `delimiter: Maybe<Text>`, `continuation_token: Maybe<Text>`; özel `max_keys: Int { >= 1, <= 1000 }` (aralık dışı `InvalidOptions` döndürür). |
+| `ListPage` | *(kayıt sabiti)* | Genel `objects: List<ObjectMetadata>`, `common_prefixes: List<Text>`, `next_token: Maybe<Text>` (listeleme tükendiğinde `Maybe.None`). |
+| `PresignMethod` | `Get`, `Put`, `Head`, `Delete` | `@derive(Eq, Clone, Debug)`. |
+| `PresignOptions` | `PresignOptions.new(method: PresignMethod, expires_seconds: Int) -> Result<PresignOptions, StorageError>`, `presign_options_get(expires_seconds: Int)`, `expires_seconds(&self) -> Int` | Genel `method: PresignMethod`, `extra_query: Map<Text, Text>`; özel `expires_seconds: Int { >= 1, <= 604800 }` (1 saniye ile 7 gün arası). |
+
+Sayfalama `previous.next_token` değerini doğrudan bir sonraki `ListOptions` yapısına iletir:
 
 ```verum
 mount core.storage.{ListOptions, ListPage, StorageError};
@@ -68,82 +142,76 @@ mount core.storage.{ListOptions, ListPage, StorageError};
 fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
     let mut options = ListOptions.new(1000)?;
     options.continuation_token = previous.next_token.clone();
-    Ok(options)
+    Result.Ok(options)
 }
 ```
 
-## Depolama hataları {#storage-errors}
+## Hata taksonomisi {#error-taxonomy}
 
-`StorageError.InvalidOptions`, geçersiz bir aralığın, sayfa boyutunun veya
-süre sonunun neden reddedildiğini taşır. Bir bağdaştırıcıdan gelen negatif
-nesne uzunluğu `StorageError.Backend` üretir. Diğer durumlar `NotFound`,
-`AccessDenied`, `Network`, `InvalidKey`, `TooLarge { size, limit }`,
-`Conflict` ve `ChecksumMismatch { expected, computed }` şeklindedir. S3,
-koşullu bir PUT üzerindeki HTTP 409 ve 412 durumlarını `Conflict` olarak
-eşler.
+`StorageError`, `Display` ve `Debug` uygular (`PartialEq` veya `Eq` uygulamaz):
 
-## ObjectStore protokolü {#objectstore-protocol}
+| Varyant | Yük | Anlam |
+| --- | --- | --- |
+| `NotFound` | `(Text)` | Nesne veya kova mevcut değil (`get`, `head`, `head_bucket` üzerinde S3 HTTP 404). |
+| `AccessDenied` | `(Text)` | Yetkilendirme veya kimlik bilgisi hatası (`put`, `head_bucket` üzerinde S3 HTTP 403). |
+| `Network` | `(Text)` | Aktarım veya `HttpClient` hatası. |
+| `InvalidKey` | `(Text)` | Anahtar arka uç adlandırma kısıtlarını ihlal ediyor. |
+| `InvalidOptions` | `(Text)` | Geçersiz bayt aralığı, `max_keys`, `expires_seconds`, uç nokta URL'si veya kova adı. |
+| `TooLarge` | `{ public size: Int, public limit: Int }` | Yük arka uç tek-istek sınırını aşıyor. |
+| `Conflict` | `(Text)` | Ön koşul başarısız oldu (koşullu `put` üzerinde S3 HTTP 409 veya 412). |
+| `ChecksumMismatch` | `{ public expected: Text, public computed: Text }` | Bütünlük özeti uyuşmazlığı. |
+| `Backend` | `(Text)` | Eşlenmemiş HTTP hatası, imzalama başarısızlığı, negatif uzunluk veya hatalı biçimlendirilmiş XML yanıtı. |
 
-```verum
-public type ObjectStore is protocol {
-    async fn put(&self, key: &Text, data: &List<Byte>, options: &PutOptions)
-        -> Result<ObjectMetadata, StorageError>;
-    async fn get(&self, key: &Text, options: &GetOptions)
-        -> Result<(ObjectMetadata, List<Byte>), StorageError>;
-    async fn head(&self, key: &Text)
-        -> Result<ObjectMetadata, StorageError>;
-    async fn delete(&self, key: &Text)
-        -> Result<(), StorageError>;
-    async fn list(&self, options: &ListOptions)
-        -> Result<ListPage, StorageError>;
-    fn presign(&self, key: &Text, options: &PresignOptions)
-        -> Result<Text, StorageError>;
-    async fn head_bucket(&self)
-        -> Result<(), StorageError>;
-};
-```
+## S3 uyumlu bağdaştırıcı ve SigV4 (`core.storage.s3`) {#s3-compatible-adapter-and-sigv4-core-storage-s3}
 
-`put`, bir `List<Byte>` değerini tek bir istekte arabelleğe alır. `delete`,
-S3 üzerinde eşgüçlüdür (idempotent). `head_bucket`, kova düzeyinde bir
-hazırlık isteği gönderir. `presign`, SHA-256 ve HMAC-SHA-256 kullanarak
-yerel olarak süreli bir URL hesaplar.
+### `S3Config`, `S3Client` ve `AwsCredentials` {#s3config-s3client-and-awscredentials}
 
-`s3_config(endpoint, region, bucket, credentials)` ve
-`s3_client(config, http)` ile bir S3 istemcisi oluşturun. Varsayılan
-davranış kovayı ana bilgisayar adına koyar. Bir ağ geçidi için kovayı
-yola koymak üzere `config.with_path_style(true)` kullanın. Nesne
-anahtarları ham metindir. İstemci bunların UTF-8 baytlarını kodlar, eğik
-çizgileri korur ve ortaya çıkan yol ile yetki kısmını hem URL hem de
-imzası için kullanır. Anahtardaki gerçek bir yüzde işareti `%25` olarak
-kodlanır. Aktarım ayarları sağlanan `HttpClient` nesnesine aittir.
+| Öğe | İmza | Açıklama |
+| --- | --- | --- |
+| `AwsCredentials.new` | `fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials` | Uzun ömürlü IAM kimlik bilgileri (`Debug`, `"AwsCredentials([redacted])"` yazar). |
+| `AwsCredentials.with_session_token` | `fn with_session_token(mut self, t: Text) -> AwsCredentials` | Bir STS / IRSA / IMDSv2 oturum belirteci (`x-amz-security-token`) ekler. |
+| `AwsCredentials.access_key_id` | `fn access_key_id(&self) -> &Text` | Erişim anahtarı kimliğini ödünç alır. |
+| `s3_config` | `fn s3_config(endpoint: Text, region: Text, bucket: Text, creds: AwsCredentials) -> S3Config` | Varsayılan olarak sanal barındırıcılı adresleme (`<bucket>.<authority>`) kullanan bir S3 yapılandırması oluşturur. |
+| `S3Config.with_path_style` | `fn with_path_style(mut self, enabled: Bool) -> S3Config` | MinIO veya S3 ağ geçitleri için yol tarzı adreslemeyi (`<endpoint>/<bucket>/<key>`) etkinleştirir. |
+| `s3_client` | `fn s3_client<C: HttpClient>(config: S3Config, http: C) -> S3Client<C>` | `http` ile desteklenen bir `ObjectStore` bağdaştırıcısı oluşturur. |
 
-Özel istekler için `core.storage.s3.signing.sign_request`, `SignedHeaders`
-döndürür. Bunları incelemek için `as_map()`, eklemek için ise
-`apply_to(&mut headers)` kullanın. Küçük harfli bir `host` başlığı ve
-`YYYYMMDDTHHMMSSZ` biçiminde bir UTC zaman damgası sağlayın.
-`AwsCredentials.new(id, secret)` kimlik bilgilerini oluşturur.
-`with_session_token(token)`, imzalama girdilerine bir STS belirteci ekler.
-Başlık ve sorgu imzaları yayımlanmış S3 örneklerine karşı doğrulanır.
-[Başlık örneği](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-header-based-auth.html)
-ve [sorgu örneği](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sigv4-query-string-auth.html).
+Nesne anahtarları ham metin olarak iletilir: `S3Client` UTF-8 baytlarını bir kez yüzde-kodlar (percent-encode), `/` ayırıcılarını korur, düz `%` karakterini `%25` olarak kodlar ve hem giden istek URL'sine hem de SigV4 imzasına birebir aynı yetki ve kurallı yolu uygular. Yükleme sırasında `UserMetadata` girdileri `x-amz-meta-` başlık önekiyle gönderilir; `get` ve `head` işlemlerinde `x-amz-meta-*` yanıt başlıkları soyularak `ObjectMetadata.user_metadata()` içine geri yüklenir.
+
+### Düşük düzeyli AWS Signature V4 imzalama (`core.storage.s3.signing`) {#low-level-aws-signature-v4-signing-core-storage-s3-signing}
+
+`ObjectStore` dışındaki özel AWS REST istekleri için SigV4 yardımcılarını doğrudan çağırın (AWS [başlık kimlik doğrulama](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-header-based-auth.html) ve [sorgu kimlik doğrulama](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-query-string-auth.html) test vektörlerine karşı doğrulanmıştır):
+
+| Öğe | İmza | Notlar |
+| --- | --- | --- |
+| `sign_request` | `fn sign_request(method: &Text, url_path: &Text, query_pairs: &List<(Text, Text)>, req_headers: &Map<Text, Text>, body: &List<Byte>, creds: &AwsCredentials, region: &Text, service: &Text, now_iso8601_basic: &Text) -> Result<SignedHeaders, Text>` | `req_headers` içinde küçük harfli `"host"` girdisi ve UTC `YYYYMMDDTHHMMSSZ` zaman damgası gerektirir. `authorization`, `x-amz-date`, `x-amz-content-sha256` ve isteğe bağlı `x-amz-security-token` üretir. |
+| `SignedHeaders.as_map` / `apply_to` | `fn as_map(&self) -> &Map<Text, Text>`, `fn apply_to(&self, target: &mut Map<Text, Text>)` | İmzalı başlıkları inceler veya giden başlık eşlemine birleştirir. |
+| `presign` *(`core.storage.s3` içinde `sigv4_presign` olarak yeniden dışa aktarılır)* | `fn presign(method: &Text, url_path: &Text, base_query_pairs: &List<(Text, Text)>, host: &Text, creds: &AwsCredentials, region: &Text, service: &Text, now_iso8601_basic: &Text, expires_seconds: Int) -> Result<List<(Text, Text)>, Text>` | `1..=604800` saniye geçerli SigV4 sorgu parametrelerini (`UNSIGNED-PAYLOAD`, imzalayan `host`) hesaplar. |
+
+## Mevcut sınırlamalar {#current-limitations}
+
+- **Tek seferlik `put`:** `S3Client.put`, tüm `List<Byte>` değerini tek bir HTTP `PUT` isteğinde arabelleğe alır; çok parçalı yükleme (multipart upload) uygulanmamıştır.
+- **Değişiklik zaman damgaları:** `list`, hizmetin XML içindeki RFC 3339 `<LastModified>` zaman damgasını ayrıştırır. `put`, `get` ve `head`, HTTP IMF-fixdate başlık ayrıştırması henüz bağlanmadığı için şu anda istemci UTC saatini raporlar.
+- **Content-Length bildirimi:** Aralıklı bir `get` yanıt gövdesi bayt uzunluğunu raporlar; sunucu `Content-Length` başlığını atladığında `head` `0` raporlar.
 
 ## Durum {#status}
 
 | Dosya | Durum | Notlar |
-|---|---|---|
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — denetlenmiş genel oluşturma, üst veri araması, sayfalama ve geçersiz girdiler. |
-| `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — başlık ve ön imzalı GET vektörleri, oturum imzalı ikili PUT ve geçersiz imzalama girdileri; envanter durumu `unverified`. |
+| --- | --- | --- |
+| `types.vr` | **yalnızca gerileme** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — denetimli oluşturma, büyük/küçük harfe duyarsız üst veri, sayfalama, `PresignMethod` ve `StorageError` biçimlendirme. |
+| `s3/signing.vr` | **doğrulanmamış** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — SigV4 başlığı, ön imzalı GET, STS oturumu PUT ve geçersiz girdi vektörleri. |
+| `s3/client.vr` | **doğrulanmamış** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — S3 hedef adresleme, anahtar kodlama, istek imzalama ve `ObjectStore` bağdaştırıcı davranışı. |
 
 ## Yeni arka uçlar için bağdaştırıcı sözleşmesi {#adapter-contract-for-new-backends}
 
-1. `mod.vr` dosyasıyla `core/storage/<backend>/` dizinini ekleyin.
-2. `<Backend>Adapter` için `ObjectStore` protokolünü uygulayın.
-3. Arka uca özgü hataları → `StorageError` varyantlarına eşleyin.
-   Eşlenemeyen durumlar için `StorageError.Backend(msg)` kullanın — asla
-   sessizce yutmayın.
-4. Devamlılık tabanlı sayfalamayı `ListPage.next_token` üzerinden sunun;
-   her `list()` çağrısı başına bir tam arka uç liste çağrısı yapın. ASLA
-   tüm anahtar kümesini sunucu tarafında arabelleğe almayın.
-5. Hem başarılı yanıtlar hem de hizmet hataları döndüren bir arka uç
-   saplamasına (stub) karşı tüm protokol yüzeyini sınayan bir gerileme
-   testini `core-tests/storage/<backend>/` altına ekleyin.
+1. Bağdaştırıcıyı `mod.vr` ile birlikte `core/storage/<backend>/` altına yerleştirin ve `ObjectStore` protokolünü uygulayın.
+2. Yerel hizmet hatalarını `StorageError` varyantlarına eşleyin; eşlenemeyen hataları yutmak yerine `StorageError.Backend(msg)` kullanın.
+3. Devamlılık tabanlı sayfalamayı `ListPage.next_token` üzerinden koruyun (`list()` çağrısı başına bir arka uç liste çağrısı — hiçbir zaman tüm kovayı bellekte arabelleğe almayın).
+4. Bir arka uç saplamasına (stub) karşı hem başarılı hem de hatalı yanıtları çalıştıran bir gerileme paketini `core-tests/storage/<backend>/` altına ekleyin.
+
+## Ayrıca bkz. {#see-also}
+
+- [`core.net`](/tr/docs/stdlib/net) — `HttpClient`, `Request`, `Response` ve URL yüzde-kodlama.
+- [`core.security`](/tr/docs/stdlib/security) — `AwsCredentials` ve kriptografik ilkeller.
+- [`core.time`](/tr/docs/stdlib/time) — `Rfc3339Time` ayrıştırma ve ISO 8601 temel biçimlendirme.
+- [`core.cache`](/tr/docs/stdlib/cache) — aynı bağdaştırıcı disiplinini paylaşan önbellek protokolü.
+- [`core.search`](/tr/docs/stdlib/search) — aynı bağdaştırıcı disiplinini paylaşan arama protokolü.

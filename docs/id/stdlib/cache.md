@@ -1,99 +1,135 @@
 ---
 sidebar_position: 7
 title: cache
-description: "Subsistem cache abstrak — protokol CacheBackend, model nilai dan galat, pembantu bertipe, dan adaptor Redis."
+description: "Subsistem caching agnostik-backend — protokol CacheBackend, model CacheValue dan CacheTtl, pembantu asinkron bertipe, dan RedisCacheAdapter di atas core.redis."
 status: regression-only
 locale: "id"
 canonicalId: "stdlib/cache"
-canonicalSha256: "6f8fbade8891458c"
+canonicalSha256: "b4b1452954d3c45e"
 slug: "/id/docs/stdlib/cache"
 ---
 
 # `core.cache` — Subsistem cache abstrak {#core-cache-abstract-cache-subsystem}
 
-`core.cache` menyediakan antarmuka cache yang agnostik terhadap backend. Konsumen
-memprogram terhadap protokol `CacheBackend` dan memilih adaptor konkret
-(saat ini `RedisCacheAdapter` di atas `core.redis`) pada waktu konstruksi.
+`core.cache` mendefinisikan antarmuka caching yang agnostik terhadap backend
+yang terbagi rapi di dua ring:
 
-Hal ini memisahkan *apa* yang Anda simpan dalam cache (permukaan protokol) dari *di mana*
-ia berada (implementasi backend), sehingga kode pemanggil tetap independen
-terhadap penyimpanan tertentu.
+- **`core.cache` dan `core.cache.types`** berada pada **Ring 3 (runtime)** — menyediakan protokol `CacheBackend`, `CacheValue`, `CacheTtl`, `CacheError`, dan pembantu asinkron generik tanpa ketergantungan pada penyimpanan jaringan konkret mana pun.
+- **`core.cache.adapters`** berada pada **Ring 5 (domain)** — mengikat `CacheBackend` ke subsistem penyimpanan konkret (saat ini `RedisCacheAdapter` di atas [`core.redis`](/id/docs/stdlib/redis)).
 
-## Tata letak {#layout}
+Kode aplikasi memprogram terhadap `C: CacheBackend`, dengan memilih adaptor
+konkret saat startup. Adaptor tidak pernah mengimplementasikan ulang
+pembingkaian wire atau pooling koneksi; mereka mendelegasikan langsung ke
+subsistem yang mendasarinya.
 
-| Berkas | Isi |
-|---|---|
-| `mod.vr` | Ekspor ulang publik (`CacheBackend`, `CacheError`, `CacheValue`, `CacheTtl`, pembantu bertipe) |
-| `types.vr` | Protokol `CacheBackend`, model nilai/TTL/galat, dan fungsi pembantu generik |
-| `adapters/mod.vr` | Payung modul adaptor |
-| `adapters/redis.vr` | `RedisCacheAdapter` di atas `core.redis` |
+## Mulai cepat {#quick-start}
 
-Disiplin komposisi: adaptor tidak mengimplementasikan ulang urusan
-tingkat protokol. Mereka mendelegasikan ke subsistem serbaguna yang mendasarinya
-(seperti `core.redis` untuk Redis) dan hanya mengekspos permukaan berbentuk
-`CacheBackend`. Backend tambahan ditempatkan di bawah `core/cache/adapters/<name>.vr`
-tanpa memerlukan perubahan pada pemanggil.
-
-## Model nilai {#value-model}
+### Pembantu cache-aside generik di atas `CacheBackend` {#generic-cache-aside-helper-over-cachebackend}
 
 ```verum
-@derive(Eq, Clone, Debug)
-public type CacheValue is
-    | Bytes(List<Byte>)              // muatan bita mentah
-    | TextValue(Text)                // string UTF-8 (biasanya JSON)
-    | Counter(Int)                   // penghitung monoton — atomik INCR/DECR
-    | StringSet(List<Text>);         // himpunan string (penandaan / grup invalidasi)
+mount core.cache.{
+    CacheBackend, CacheError, CacheTtl, get_text, set_text,
+};
 
-@derive(Eq, Debug)
-public type CacheTtl is
-    | Persistent                     // tanpa kedaluwarsa
-    | Seconds(Int { >= 1 })          // kedaluwarsa setelah N detik
-    | Millis(Int { >= 1 });          // presisi sub-detik
+async fn cached_profile<C: CacheBackend>(
+    cache: &C,
+    user_id: &Text,
+) -> Result<Text, CacheError> {
+    let key = f"profile:{user_id}";
+    if let Maybe.Some(hit) = get_text(cache, &key).await? {
+        return Result.Ok(hit);
+    }
 
-implement Clone for CacheTtl {
-    fn clone(&self) -> Self { *self }
+    // Compute or fetch from primary storage, then cache for 5 minutes.
+    let fresh = f"{{\"id\":\"{user_id}\"}}";
+    set_text(cache, &key, fresh.clone(), &CacheTtl.Seconds(300)).await?;
+    Result.Ok(fresh)
 }
 ```
 
-`core.cache` juga mengekspor tiga pembantu inspeksi nilai/TTL:
-
-- `cache_value_kind(&CacheValue) -> Text` — mengembalikan `"Bytes"`, `"TextValue"`,
-  `"Counter"`, atau `"StringSet"`.
-- `ttl_to_seconds(&CacheTtl) -> Maybe<Int>` — mengembalikan `Maybe.None` untuk
-  `Persistent`, membulatkan `Millis` ke atas menjadi detik penuh melalui `(ms + 999) / 1000`.
-- `ttl_to_millis(&CacheTtl) -> Maybe<Int>` — mengembalikan `Maybe.None` untuk
-  `Persistent` atau durasi milidetik untuk selainnya.
-
-Catatan fidelitas backend: pada `RedisCacheAdapter`, `set` menyandikan `Bytes`,
-`TextValue` (UTF-8), dan `Counter` (teks desimal) menjadi nilai string Redis, serta
-`get` / `mget` mengembalikan nilai tersimpan sebagai `CacheValue.Bytes`. Meneruskan
-`CacheValue.StringSet` ke `RedisCacheAdapter.set` atau `set_if_absent` mengembalikan
-`CacheError.Encoding`; gunakan `core.redis.commands.sadd` secara langsung untuk set Redis.
-
-## Model galat {#error-model}
+### Menghubungkan `RedisCacheAdapter` dan turun ke `core.redis` {#connecting-rediscacheadapter-and-dropping-down-to-core-redis}
 
 ```verum
-public type CacheError is
-    | NotFound(Text)                                         // kunci tidak ada atau kedaluwarsa
-    | Network(Text)                                          // keterjangkauan backend
-    | Encoding(Text)                                         // serialisasi / deserialisasi
-    | TypeMismatch { public expected: Text, public found: Text }
-    | TooLarge { size: Int, limit: Int }                     // nilai melebihi batas backend
-    | InvalidKey(Text)                                       // kunci melanggar batasan backend
-    | Backend(Text);                                         // kegagalan khusus-backend umum
+mount core.cache.{CacheBackend, CacheError, CacheTtl, get_text, set_text};
+mount core.cache.adapters.redis.{RedisCacheAdapter, connect_url};
+mount core.redis.commands as redis_cmd;
+
+async fn session_flow() -> Result<(), CacheError> {
+    let cache: RedisCacheAdapter = connect_url(&"redis://127.0.0.1:6379/0").await?;
+    cache.ping().await?;
+
+    // set_text writes UTF-8 bytes; get_text decodes both TextValue and UTF-8 Bytes.
+    set_text(&cache, &"session:42", "active", &CacheTtl.Seconds(60)).await?;
+    let state = get_text(&cache, &"session:42").await?;
+    assert_eq(state, Maybe.Some("active"));
+
+    // Atomic counter increment via CacheBackend.
+    let hits = cache.incr_by(&"session:42:hits", 1).await?;
+    assert_eq(hits, 1);
+
+    // Borrow the underlying RedisClient for Redis-only commands such as SADD.
+    let members: List<List<Byte>> = ["tag:v1".as_bytes().to_list()];
+    let _ = redis_cmd.sadd(cache.client(), &"session:42:tags", members.as_slice()).await;
+    Result.Ok(())
+}
 ```
 
-Backend melaporkan tipe yang diminta dan yang tersimpan dalam bidang publik `expected` dan
-`found` milik `CacheError.TypeMismatch`. `RedisCacheAdapter` mengonversi
-`RedisError.TypeMismatch` dengan mempertahankan kedua bidangnya, memetakan `NotFound` dan
-`Network` secara langsung, serta membungkus kegagalan `Auth`, `InvalidReply`, `RedirectLoop`, dan
-`Backend` ke dalam `CacheError.Backend`.
+## Tata letak modul {#module-layout}
 
-`Display` dan `Debug` memformat setiap varian untuk pencatatan log.
+| Modul | Ring | Ekspor |
+| --- | --- | --- |
+| `core.cache` | 3 | Ekspor ulang akar dari `CacheBackend`, `CacheError`, `CacheValue`, `CacheTtl`, `get_text`, `get_bytes`, `set_text`, `set_bytes`, `get_and_delete`, `cache_value_kind`, `ttl_to_seconds`, `ttl_to_millis`. |
+| `core.cache.types` | 3 | Definisi protokol, nilai/TTL/galat, dan fungsi pembantu asinkron generik. |
+| `core.cache.adapters` | 5 | Mengekspor ulang `RedisCacheAdapter`, `from_client`, `connect_url`. |
+| `core.cache.adapters.redis` | 5 | `RedisCacheAdapter` yang mengimplementasikan `CacheBackend` di atas `core.redis.RedisClient`. |
 
-## Protokol CacheBackend {#cachebackend-protocol}
+## Model nilai dan TTL {#value-and-ttl-model}
 
-Setiap backend konkret mengimplementasikan delapan primitif `async` berikut:
+### `CacheValue` {#cachevalue}
+
+`CacheValue` menurunkan `Eq`, `Clone`, dan `Debug`:
+
+| Varian | Muatan | Penggunaan umum |
+| --- | --- | --- |
+| `Bytes` | `(List<Byte>)` | Payload biner mentah atau bita tingkat-wire yang dikembalikan oleh penyimpanan berorientasi bita. |
+| `TextValue` | `(Text)` | Teks UTF-8 (misalnya JSON terserialisasi). |
+| `Counter` | `(Int)` | Penghitung bilangan bulat bertanda yang dipasangkan dengan `incr_by` atomik. |
+| `StringSet` | `(List<Text>)` | Penandaan atau anggota grup pembatalan validasi. |
+
+`cache_value_kind(v: &CacheValue) -> Text` mengembalikan `"Bytes"`, `"TextValue"`, `"Counter"`, atau `"StringSet"`.
+
+### `CacheTtl` {#cachettl}
+
+`CacheTtl` menurunkan `Eq` dan `Debug` serta mengimplementasikan `Clone`. Muatan bilangan bulat terperhalus menolak durasi kedaluwarsa nonpositif:
+
+| Varian | Muatan | Arti |
+| --- | --- | --- |
+| `Persistent` | *(tidak ada)* | Tanpa kedaluwarsa; bertahan hingga ditimpa atau digusur. |
+| `Seconds` | `(Int { >= 1 })` | Kedaluwarsa setelah minimal 1 detik. |
+| `Millis` | `(Int { >= 1 })` | Kedaluwarsa setelah minimal 1 milidetik. |
+
+| Pembantu | Tanda tangan | Perilaku |
+| --- | --- | --- |
+| `ttl_to_seconds` | `fn ttl_to_seconds(t: &CacheTtl) -> Maybe<Int>` | `Maybe.None` untuk `Persistent`; membulatkan `Millis(ms)` ke atas melalui `(ms + 999) / 1000`. |
+| `ttl_to_millis` | `fn ttl_to_millis(t: &CacheTtl) -> Maybe<Int>` | `Maybe.None` untuk `Persistent`; mengalikan `Seconds(s)` dengan `1000`. |
+
+## Taksonomi galat {#error-taxonomy}
+
+`CacheError` mengimplementasikan `Display` dan `Debug` (tidak mengimplementasikan `PartialEq` atau `Eq`):
+
+| Varian | Bidang / Muatan | Arti |
+| --- | --- | --- |
+| `NotFound` | `(Text)` | Kunci tidak ada atau telah kedaluwarsa. |
+| `Network` | `(Text)` | Backend tidak dapat dijangkau atau kegagalan transpor. |
+| `Encoding` | `(Text)` | Nilai tidak dapat disandikan untuk backend atau bita tersimpan di cache bukan UTF-8 yang valid. |
+| `TypeMismatch` | `{ public expected: Text, public found: Text }` | Jenis nilai tersimpan tidak cocok dengan pembantu bertipe yang diminta atau tipe kunci Redis. |
+| `TooLarge` | `{ size: Int, limit: Int }` *(bidang privat)* | Nilai melampaui batas ukuran backend. |
+| `InvalidKey` | `(Text)` | Kunci melanggar batasan penamaan backend. |
+| `Backend` | `(Text)` | Galat backend umum atau yang belum dipetakan (kegagalan autentikasi, balasan cacat bentuk, loop pengalihan). |
+
+## Protokol `CacheBackend` {#cachebackend-protocol}
+
+Setiap backend konkret mengimplementasikan delapan primitif `async`:
 
 ```verum
 public type CacheBackend is protocol {
@@ -108,53 +144,94 @@ public type CacheBackend is protocol {
 };
 ```
 
-| Primitif | Tujuan |
-|---|---|
-| `get(&self, key)` | Ambil nilai berdasarkan kunci; `Maybe.None` jika tidak ada atau kedaluwarsa |
-| `set(&self, key, value, ttl)` | Simpan nilai dengan TTL; menggantikan entri yang ada |
-| `set_if_absent(&self, key, value, ttl)` | Simpan hanya jika kunci belum ada; mengembalikan `true` saat tersimpan |
-| `delete(&self, key)` | Hapus kunci; mengembalikan jumlah kunci yang dihapus (`0` atau `1`) |
-| `mget(&self, keys)` | Ambil beberapa kunci; mengembalikan satu entri per kunci sesuai urutan permintaan |
-| `incr_by(&self, key, delta)` | Penambahan penghitung atomik; membuat pada `0` jika belum ada |
-| `expire(&self, key, ttl)` | Perbarui TTL (`Persistent` menghapus kedaluwarsa); `false` jika kunci tidak ada |
-| `ping(&self)` | Perjalanan bolak-balik pemeriksaan kesehatan |
+| Primitif | Kembalian saat berhasil | Semantik |
+| --- | --- | --- |
+| `get` | `Maybe<CacheValue>` | `Maybe.None` bila kunci tidak ada atau telah kedaluwarsa. |
+| `set` | `()` | Menyimpan atau menimpa entri dengan `ttl`. |
+| `set_if_absent` | `Bool` | Menyimpan hanya jika kunci belum ada; `true` jika baru disimpan. |
+| `delete` | `Int` | Jumlah kunci yang dihapus (`0` atau `1`). |
+| `mget` | `List<Maybe<CacheValue>>` | Satu entri per kunci yang diminta sesuai urutan masukan. |
+| `incr_by` | `Int` | Menambahkan `delta` secara atomik (menginisialisasi kunci yang belum ada pada `0`); mengembalikan hitungan baru. |
+| `expire` | `Bool` | Memperbarui TTL (`Persistent` menghapus kedaluwarsa); `false` jika kunci tidak ada. |
+| `ping` | `()` | Round-trip pemeriksaan kesehatan backend. |
 
-Operasi tingkat lebih tinggi disediakan sebagai fungsi `async` generik mandiri di
-`core.cache` (alih-alih metode bawaan protokol):
+## Fungsi pembantu asinkron bertipe {#typed-async-helper-functions}
 
-- `get_text<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<Text>, CacheError>`
-- `get_bytes<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<List<Byte>>, CacheError>`
-- `set_text<C: CacheBackend>(c: &C, key: &Text, value: Text, ttl: &CacheTtl) -> Result<(), CacheError>`
-- `set_bytes<C: CacheBackend>(c: &C, key: &Text, value: List<Byte>, ttl: &CacheTtl) -> Result<(), CacheError>`
-- `get_and_delete<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<CacheValue>, CacheError>` (melakukan `get` diikuti `delete` bila ada)
+`core.cache` mengekspor lima fungsi `async` mandiri generik yang dibangun di atas `CacheBackend`:
 
-Bangun `RedisCacheAdapter` (`core.cache.adapters.redis`) dengan
-`from_client(client: RedisClient)` atau
-`connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError>`.
-Perhatikan bahwa `RedisCacheAdapter.set_if_absent` memanggil `set_nx` diikuti `pexpire`
-ketika TTL berhingga diminta (dua perintah Redis alih-alih satu perintah
-`SET ... NX PX`).
+| Fungsi | Tanda tangan | Perilaku |
+| --- | --- | --- |
+| `get_text` | `async fn get_text<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<Text>, CacheError>` | Menerima baik `CacheValue.TextValue` maupun `CacheValue.Bytes` UTF-8 valid (sehingga nilai yang disimpan melalui `RedisCacheAdapter` dapat melakukan round-trip langsung). Mengembalikan `CacheError.Encoding` pada UTF-8 tidak valid dan `CacheError.TypeMismatch` pada `Counter` atau `StringSet`. |
+| `get_bytes` | `async fn get_bytes<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<List<Byte>>, CacheError>` | Mengembalikan payload `CacheValue.Bytes` atau `CacheError.TypeMismatch` untuk varian lainnya. |
+| `set_text` | `async fn set_text<C: CacheBackend>(c: &C, key: &Text, value: Text, ttl: &CacheTtl) -> Result<(), CacheError>` | Membungkus `value` dalam `CacheValue.TextValue` dan mendelegasikan ke `c.set`. |
+| `set_bytes` | `async fn set_bytes<C: CacheBackend>(c: &C, key: &Text, value: List<Byte>, ttl: &CacheTtl) -> Result<(), CacheError>` | Membungkus `value` dalam `CacheValue.Bytes` dan mendelegasikan ke `c.set`. |
+| `get_and_delete` | `async fn get_and_delete<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<CacheValue>, CacheError>` | Memanggil `c.get(key).await?` diikuti `c.delete(key).await?` bila ada (dua operasi, bukan `GETDEL` sisi-server yang atomik). |
+
+## Adaptor Redis (`core.cache.adapters.redis`) {#redis-adapter-core-cache-adapters-redis}
+
+| Item | Tanda tangan | Deskripsi |
+| --- | --- | --- |
+| `RedisCacheAdapter` | `@derive(Debug)` *(privat `inner: RedisClient`)* | Implementasi `CacheBackend` yang mendelegasikan ke `core.redis.commands`. |
+| `from_client` | `fn from_client(client: RedisClient) -> RedisCacheAdapter` | Membungkus `RedisClient` yang sudah terhubung. |
+| `connect_url` | `async fn connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError>` | Terhubung melalui `core.redis.connect_url(url).await` dan membungkus dalam `RedisCacheAdapter`. |
+| `RedisCacheAdapter.client` | `fn client(&self) -> &RedisClient` | Meminjam `RedisClient` yang mendasarinya untuk perintah di luar `CacheBackend` (set, hash, sorted set, stream, pub/sub, skrip Lua). |
+
+### Kesetiaan nilai Redis dan catatan {#redis-value-fidelity-and-caveats}
+
+- **Penyandian nilai:** `set` dan `set_if_absent` menyimpan `Bytes`, `TextValue` (UTF-8), dan `Counter` (teks desimal) sebagai nilai string Redis. `get` dan `mget` selalu mengembalikan `CacheValue.Bytes`; gunakan `get_text` untuk mendekode string UTF-8 secara transparan.
+- **Penolakan `StringSet`:** Meneruskan `CacheValue.StringSet` ke `RedisCacheAdapter.set` atau `set_if_absent` mengembalikan `CacheError.Encoding`. Gunakan `adapter.client()` bersama `core.redis.commands.sadd` / `smembers` untuk set Redis natif.
+- **TTL non-atomik pada `set_if_absent`:** `RedisCacheAdapter.set_if_absent` menerbitkan `SET ... NX` diikuti oleh `PEXPIRE` ketika `ttl` terbatas (dua perintah Redis alih-alih satu `SET ... NX PX` atomik). Jika koneksi terputus di antara kedua perintah, kunci dapat bertahan tanpa TTL.
+- **Pemetaan galat:** `RedisError.NotFound`, `Network`, dan `TypeMismatch { expected, found }` dipetakan 1-ke-1; `Auth`, `InvalidReply`, `RedirectLoop`, dan `Backend` dipetakan ke `CacheError.Backend`.
+
+### Akuisisi sewa terdistribusi dan pencarian batch {#distributed-lease-acquisition-and-batch-lookups}
+
+`set_if_absent` dan `mget` mendukung akuisisi sewa (*lease*) sederhana dan pembacaan batch terhadap `CacheBackend` mana pun:
+
+```verum
+mount core.cache.{
+    CacheBackend, CacheError, CacheTtl, CacheValue,
+};
+
+async fn try_acquire_and_inspect<C: CacheBackend>(
+    cache: &C,
+    owner: &Text,
+) -> Result<Bool, CacheError> {
+    let lock_val = CacheValue.TextValue(owner.clone());
+    let acquired = cache
+        .set_if_absent(&"lock:billing-sweep", &lock_val, &CacheTtl.Millis(5000))
+        .await?;
+
+    if acquired {
+        let keys: List<Text> = ["job:last_run", "job:cursor"];
+        let _snapshots = cache.mget(&keys).await?;
+    }
+    Result.Ok(acquired)
+}
+```
+
+## Semantik konkurensi dan memori {#concurrency-and-memory-semantics}
+
+- **Akses bersama:** `RedisCacheAdapter` mendelegasikan ke `RedisClient`, yang menjaga pool koneksi TCP menganggur di balik `RwLock` dan membatasi permintaan dalam-penerbangan konkuren dengan `Semaphore`. Semua metode `CacheBackend` menerima `&self`, memungkinkan penggunaan konkuren bersama di seluruh tugas asinkron.
+- **Masukan pinjaman:** Kunci (`&Text`), nilai (`&CacheValue`), dan masa kedaluwarsa (`&CacheTtl`) diteruskan melalui referensi terperiksa CBGR sehingga pemanggilan yang gagal atau pencarian hanya-baca menghindari transfer kepemilikan yang tidak perlu.
 
 ## Status {#status}
 
 | Berkas | Status | Catatan |
-|---|---|---|
-| `mod.vr` | **belum didokumentasikan** | Hanya ekspor ulang |
-| `types.vr` | **hanya regresi** | Protokol, model nilai/galat, dan pembantu — [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) |
-| `adapters/redis.vr` | **belum didokumentasikan** | Mendelegasikan ke `core.redis` |
+| --- | --- | --- |
+| `mod.vr` | **undocumented** | Hanya ekspor ulang akar. |
+| `types.vr` | **regression-only** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — cakupan `CacheValue`, `CacheTtl`, `CacheError`, dan `Display`. |
+| `adapters/redis.vr` | **undocumented** | Adaptor tipis yang mendelegasikan ke `core.redis`. |
 
 ## Kontrak adaptor untuk backend baru {#adapter-contract-for-new-backends}
 
-Untuk menambahkan backend `XYZ`:
+1. Tambahkan `core/cache/adapters/<name>.vr` dan implementasikan `CacheBackend`.
+2. Delegasikan protokol wire, pooling, dan percobaan ulang ke modul penyimpanan yang mendasarinya alih-alih menduplikasi logika transpor di dalam adaptor.
+3. Petakan galat penyimpanan ke `CacheError` tanpa kehilangan nama bidang `TypeMismatch` atau menelan kegagalan.
+4. Tambahkan rangkaian regresi di bawah `core-tests/cache/<name>/` yang menguji kedelapan metode protokol terhadap stub backend.
 
-1. Tambahkan `core/cache/adapters/xyz.vr`.
-2. Implementasikan `CacheBackend` untuk `XyzAdapter`.
-3. Delegasikan ke `core.xyz` (subsistem serbaguna) untuk urusan tingkat
-   protokol — pengumpulan koneksi, percobaan ulang, penyuntingan.
-4. Sediakan hanya metode-metode berbentuk `CacheBackend`.
-5. Tambahkan uji regresi di bawah `core-tests/cache/xyz/` yang menguji
-   seluruh himpunan primitif terhadap stub backend.
+## Lihat juga {#see-also}
 
-Protokol `CacheBackend` adalah batasnya: pemanggil tetap terlepas dari
-adaptor yang dipilih, dan setiap adaptor tetap berfokus pada menerjemahkan pemanggilan
-`CacheBackend` ke klien yang mendasarinya.
+- [`core.redis`](/id/docs/stdlib/redis) — klien Redis lengkap, perintah bertipe, stream, transaksi, dan skrip Lua.
+- [`core.storage`](/id/docs/stdlib/storage) — protokol penyimpanan objek abstrak.
+- [`core.search`](/id/docs/stdlib/search) — protokol indeks pencarian abstrak.
+- [`core.async`](/id/docs/stdlib/async) — model eksekusi asinkron yang digunakan oleh `CacheBackend`.

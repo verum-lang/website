@@ -4,8 +4,10 @@ title: "API 레퍼런스 — 레이아웃"
 description: "Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout, Responsive 레퍼런스입니다."
 locale: "ko"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "ad7094700fe21787"
+canonicalSha256: "44372f3b56c901c6"
 slug: "/ko/docs/stdlib/term/reference/api-layout"
+status: partial
+status_detail: "인터프리터 환경에서 core-tests/term/layout/constraint는 부분 커버리지를 갖추고 있으며, rect, flex, grid 스위트는 미검증 상태입니다."
 ---
 
 # API 레퍼런스 — 레이아웃 {#api-reference-layout}

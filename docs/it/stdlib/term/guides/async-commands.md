@@ -4,8 +4,10 @@ title: Comandi asincroni e sottoscrizioni
 description: Effetti collaterali alla maniera di Verum — reificati, cancellabili, asincroni.
 locale: "it"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "e716fdcfc31123f9"
+canonicalSha256: "2149403bc1108a65"
 slug: "/it/docs/stdlib/term/guides/async-commands"
+status: unverified
+status_detail: "Guida a Command e Subscription in core.term.app; le suite di conformità Layer 6 rimangono non verificate in INVENTORY.md."
 ---
 
 # Comandi asincroni e sottoscrizioni {#async-commands-subscriptions}

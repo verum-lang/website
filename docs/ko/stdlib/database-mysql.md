@@ -1,14 +1,17 @@
 ---
 title: "core.database.mysql — 순수 Verum MySQL 8 드라이버"
-description: "libmysqlclient나 FFI 심(shim) 없이 구현한 순수 Verum 기반 MySQL 8 바이너리 프로토콜입니다. 아핀 트랜잭션, COM_STMT_PREPARE/EXECUTE 프리페어드 스테이트먼트, caching_sha2_password 인증, REPEATABLE READ 기본 격리 수준을 지원합니다."
+description: "libmysqlclient나 FFI 심(shim) 없이 구현한 순수 Verum 기반 MySQL 8 바이너리 프로토콜 드라이버입니다. 아핀 트랜잭션, COM_STMT_PREPARE/EXECUTE 프리페어드 스테이트먼트, caching_sha2_password 인증, GTID 집합 대수 및 binlog CDC 스트리밍을 지원합니다."
 status: partial
+status_detail: "Ring 5(도메인). caching_sha2_password와 와이어 프레임/타입은 core-tests/database/mysql에서 인터프리터 커버리지를 보유하며, 비동기 풀, 바이너리 JSON, 타입 지정 프리페어드 및 실제 네트워크 경로는 인벤토리에서 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "1cc686e75a3f5729"
+canonicalSha256: "ce6baf3b6a1277f7"
 slug: "/ko/docs/stdlib/database-mysql"
 ---
 
 # `core.database.mysql` — 순수 Verum MySQL 8 드라이버 {#core-database-mysql-pure-verum-mysql-8-driver}
+
+**Ring 5 (`domain`) — 순수 Verum MySQL 8.0 바이너리 프로토콜 드라이버**
 
 `core.database.mysql`(코드명 **spindle (mysql backend)**)은
 MySQL 8.0 바이너리 프로토콜의 순수 Verum 구현입니다. 인코더와 디코더는
@@ -121,9 +124,9 @@ mount core.database.mysql.{
 };
 
 with_transaction(&mut conn, |c| {
-    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
-    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
-    Ok(())
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)")?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1")?;
+    Result.Ok(())
 })?;
 ```
 
@@ -281,14 +284,48 @@ CLIENT_MULTI_RESULTS`.
 
 binlog 이벤트 큐가 가득 차면 워커는 리더가 공간을 확보할 때까지 양보(yield)합니다. 이벤트는 와이어 순서를 유지합니다. 인터프리터에서는 유휴 서버 소켓에서 읽는 작업이 여전히 제출 스레드를 점유할 수 있습니다.
 
-## 이 모듈에 아직 포함되지 않은 기능 {#what-s-not-in-this-module-yet}
+## GTID 집합 대수 및 오프셋 기반 복제 재개 {#gtid-set-algebra-and-resume-from-offset-replication}
+
+`core.database.mysql.gtid`(`core.database.mysql`에서 재내보내기됨)는
+`COM_BINLOG_DUMP_GTID` 및 `ET_PREVIOUS_GTIDS` 이벤트를 위한 정규 MySQL
+GTID 집합 파싱, 포맷팅, 집합 대수 및 바이너리 와이어 직렬화를 구현합니다.
+
+```verum
+mount core.database.mysql.{
+    GtidSet, GnoInterval, GnoIntervalSet,
+    parse_gtid_set, format_gtid_set,
+    encode_gtid_wire, decode_gtid_wire,
+    BinlogConfig, BinlogStartFrom, BfGtidSet,
+};
+
+fn resume_binlog_from_gtid(server_id: Int, executed: &Text) -> Result<BinlogConfig, DbError> {
+    // 엄격한 파싱: 잘못된 UUID 또는 구간에 대해 DbError 반환
+    let gtid_set: GtidSet = parse_gtid_set(executed)?;
+    Result.Ok(BinlogConfig.from_gtid_set(server_id, gtid_set))
+}
+```
+
+| 항목 | 시그니처 / 메서드 | 비고 |
+|---|---|---|
+| `GnoInterval` | `new(start, end)`, `singleton(gno)`, `contains(&self, gno)`, `count(&self)` | 인메모리 폐구간 `[start, end]`(`end >= start`); 바이너리 와이어에서는 반개구간 `[start, end + 1)`로 변환됩니다. |
+| `GnoIntervalSet` | `new()`, `is_empty()`, `arity()`, `count()`, `contains(gno)`, `add(iv)`, `clone()` | 소스 UUID당 정렬되고 겹치지 않으며 최대로 병합된 구간 집합입니다. |
+| `GtidSet` | `new()`, `is_empty()`, `arity()`, `count()`, `contains(&uuid, gno)`, `add_gtid(uuid, gno)`, `add_interval(uuid, iv)`, `union(&other)`, `intersect(&other)`, `subtract(&other)`, `clone()` | 전체 집합 대수를 지원하는 UUID 기준 정규 정렬 집합입니다. |
+| `parse_gtid_set` / `format_gtid_set` | `fn(&Text) -> Result<GtidSet, DbError>` / `fn(&GtidSet) -> Text` | MySQL의 `uuid:1-100:200` 텍스트 형식과 왕복 변환하며 `GTID_PARSE_BAD_UUID`, `GTID_PARSE_BAD_INTERVAL`, `GTID_PARSE_EMPTY_INTERVAL`, `GTID_PARSE_MISSING_COLON` 오류를 보고합니다. |
+| `encode_wire` / `decode_wire` | `fn(&GtidSet) -> List<Byte>` / `fn(&[Byte]) -> Result<GtidSet, DbError>` | `COM_BINLOG_DUMP_GTID` 바이너리 페이로드용으로 `encode_gtid_wire` / `decode_gtid_wire`로 재내보내기됩니다(`GTID_DECODE_TRUNCATED`, `GTID_DECODE_BAD_INTERVAL`). |
+| `BinlogStartFrom.BfGtidSet` | `BfGtidSet { gtid_set: GtidSet }` | `BinlogConfig.from_gtid_set`, `BinlogConfig.try_from_gtid_text` 및 `BinlogConfig.from_gtid`가 소비하는 구조화된 시작 위치입니다. |
+
+영속 저장소에서 체크포인트를 불러올 때는
+`BinlogConfig.try_from_gtid_text(server_id, text)` 또는
+`BinlogConfig.from_gtid_set(server_id, set)`을 사용하십시오.
+`BinlogConfig.from_gtid`는 파싱 오류 시 조용히 빈 `GtidSet`으로 폴백합니다.
+
+## 현재 제한 사항 {#current-limitations}
 
 * `MtmDisable`을 사용하면 스트림이 TCP를 직접 읽고 씁니다. TLS 업그레이드는
   연결을 소비합니다. 암호화된 연결에는 핸드셰이크 및 레코드 연산을 위한 런타임
   제공자가 필요합니다.
-* 그룹 복제(Group Replication) 토폴로지 감지 — 읽기 선호(read-preference)
-  워크로드를 위한 primary/secondary 라우팅 (Spec §6.3.5).
-* 오프셋 기반 복제 재개를 위한 GTID 추적.
+* 그룹 복제(Group Replication) 토폴로지 감지와 primary/secondary 읽기 라우팅은
+  구현되어 있지 않습니다.
 
 참고: 크로스 벤더 인터페이스는 [stdlib → database](./database.md)를,
 자매 구현은 [stdlib → database (postgres)](./database-postgres.md)를

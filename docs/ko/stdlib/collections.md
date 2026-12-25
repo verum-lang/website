@@ -5,14 +5,40 @@ description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — 모든 �
 status: partial
 locale: "ko"
 canonicalId: "stdlib/collections"
-canonicalSha256: "523ead1ba5c0afc6"
+canonicalSha256: "f4d3cc655e034a4e"
 slug: "/ko/docs/stdlib/collections"
 ---
 
 # `core.collections` — 리스트, 맵, 셋, 덱 {#core-collections-lists-maps-sets-deques}
 
-의미론적으로 정직한(semantic-honest) 자료구조입니다. 개발자는 프로토콜과 상호작용하고,
-컴파일러가 구현을 선택합니다.
+`core/rings.toml`의 두 의존성 링에 걸친 의미론적으로 정직한(semantic-honest) 자료구조입니다.
+`collections.{list, map, set, slice}`는 **Ring 0 (`primitive`)**에 위치하며(`List`, `Map`, `Set`은 `core.prelude`에서 자동으로 재내보내기됨), `core.collections` 통합 모듈과 나머지 모든 자료구조(덱, 멀티셋, 힙, B-트리, 캐시, 확률적 스케치, 트라이, 그래프, 서로소 집합 포레스트, 가중치 표본 추출기)는 **Ring 2 (`data`)**에 위치합니다.
+
+```verum
+mount core.collections.{Deque, BinaryHeap};
+
+fn main() {
+    // List, Map, Set은 core.prelude로 자동 제공되며, 다른 자료구조는 명시적으로 마운트합니다.
+    let mut queue: Deque<Int> = Deque.new();
+    queue.push_back(10);
+    queue.push_back(20);
+    assert_eq(queue.pop_front(), Maybe.Some(10));
+
+    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
+    assert_eq(heap.pop(), Maybe.Some(9));
+}
+```
+
+### 마운트 요약표 — 루트 재내보내기 vs 하위 모듈 마운트 {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
+
+`core/collections/mod.vr`은 핵심 컨테이너와 여러 스케치를 `core.collections` 루트에서 재내보내기하며, 특수 자료구조는 해당 정의 하위 모듈에서 직접 마운트해야 합니다:
+
+| 임포트 경로 | 제공 항목 |
+|---|---|
+| `core.prelude` *(자동)* | `List`, `Map`, `Set` |
+| `mount core.collections.prelude.*;` | `List`, `list`, `Map`, `map`, `Set`, `set`, `Deque`, `deque`, `BinaryHeap`, `BTreeMap`, `BTreeSet` |
+| `mount core.collections.{...};` *(루트 재내보내기)* | `List` (+ 이터레이터, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, 이터레이터, `map`), `Set` (+ 이터레이터, `set`), `Multiset` (+ 이터레이터), `Deque` (+ 이터레이터, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ 엔트리, 이터레이터, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`*_PRECISION`, `CountMinSketch`/`CountMinError`, 상수 `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
+| **하위 모듈 마운트 필요** *(루트에서 재내보내기되지 않음)* | `core.collections.lru.LruCache`, `core.collections.reservoir.Reservoir`, `core.collections.trie.Trie`, `core.collections.graph.{Edge, UEdge}`, `core.collections.adjacency_list.AdjacencyList`, `core.collections.toposort.{TopoGraph, TopoError}`, `core.collections.union_find.{UnionFindInt, UnionFind}`, `core.collections.alias_sampler.{AliasSampler, AliasError}` |
 
 ## 모듈 상태 {#module-status}
 
@@ -42,7 +68,7 @@ API별 백엔드 제한 사항을 참고하시기 바랍니다.
 |---|---|
 | **complete** | **stable**이 요구하는 모든 항목에 더해, 적합성 인벤토리가 최고 등급을 위해 설정한 커버리지 기준을 충족합니다. 즉, 속성 테스트로 대수적 법칙이 고정되어 있고, 표준 라이브러리 간 통합이 검증되었으며, 모듈의 감사 결과가 반영되었거나 추적 경로가 마련되어 있습니다. 완료 등급은 인터프리터와 네이티브 AOT 백엔드 모두에서의 종단 간(end-to-end) 검증을 요구하며, **stable**만으로는 이를 의미하지 않습니다. |
 | **stable** | 다루어진 스위트가 인터프리터에서 통과합니다. 네이티브 지원은 별도로 명시되어야 하며, 이 상태가 백엔드 동등성을 입증하지는 않습니다. [공유 상태 규약](./status-convention.md#status-keywords)을 참조하시기 바랍니다. |
-| **partial** | API의 일부 하위 집합만 측정된 커버리지를 보유합니다. 사용하기 전에 백엔드별 제한 사항을 확인하시기 바랍니다. 테스트가 통과하거나 무시되지 않았다는 사실만으로는 프로덕션 안전성이 보장되지 않습니다. |
+| **partial** | API의 일부 하위 집합만 적합성 커버리지를 보유합니다. 사용하기 전에 백엔드별 제한 사항을 확인하시기 바랍니다. 테스트가 통과하거나 무시되지 않았다는 사실만으로는 프로덕션 안전성이 보장되지 않습니다. |
 | **regression-only** | 상위 표준 라이브러리/언어 수준 결함으로 인해 모듈이 차단되어 있습니다. 공개 API 테스트는 비활성화 상태이며, `@ignore` 처리된 회귀 테스트만이 결함 형태를 고정합니다. 프로덕션에서 사용하지 마시기 바랍니다. |
 | **undocumented** | 이 레퍼런스의 문서가 공식 기준이며, 해당 모듈은 `core-tests/` 적합성 스위트를 거치지 않습니다. 현재 페이지는 소스를 기준으로 최선으로 정리한 스냅샷이므로 런타임 동작과 차이가 있을 수 있습니다. |
 | **unverified** | 이 모듈에 대해 적합성 스위트가 실행되지 않았으므로, 해당 행의 어떤 내용도 실제 측정치가 아닙니다. **undocumented**와 달리, 모듈이 `core-tests/`에 연결되어는 있으나 결과를 요구하기 시작한 생존성 검사 이후 기록된 결과가 없는 상태입니다. |
@@ -55,7 +81,7 @@ API별 백엔드 제한 사항을 참고하시기 바랍니다.
 | `multiset.vr` | **partial** | [core-tests/collections/multiset](https://github.com/verum-lang/verum/tree/main/core-tests/collections/multiset) — 생성자, 대여 기반 조회, 개수 대수(count algebra) 및 중단된 보존(interrupted retention)이 인터프리터에서 통과합니다. 네이티브 환경에서 아핀(affine) 키를 중복 삽입하면 잘못된 개수를 보고할 수 있습니다. [Multiset](#multiset-hash-bag-with-multiplicities). |
 | `deque.vr` | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — 인터프리터 커버리지에는 랩어라운드(wrap-around) 상황의 `get`, `get_mut`, `contains`, `clear` + 재채우기, `with_capacity`, 단일 원소 경계 사례, 반복 `push_front`, 완전 비우기 후 재채우기, 교대 push/pop이 포함됩니다. |
 | `heap.vr` | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — 생성, 모든 배리언트에서의 `push_pop` 및 `replace`, `try_push`, 단일 원소, 양방향 순서 삽입, 중복 원소, 리스트 변환, `clear`, 일괄 드레인이 안전한 인덱스 접근자를 통해 검증되었습니다. |
-| `btree.vr` | partial | 인터프리터는 원소가 채워진 맵에서의 삽입, 가변 조회 및 삭제를 지원합니다. 테스트는 루트 분할, 병합 및 사용자 정의 키 정렬을 검증합니다. [B-트리 테스트](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) |
+| `btree.vr` | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — 인터프리터는 삽입, 가변 조회, 삭제, 루트 분할, 병합 및 사용자 정의 키 정렬을 검증하며, 인벤토리 상태는 `regression-only`입니다. |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — 대여 접근, 키 기반 검색, 아핀 원소의 안정 정렬, 연속 청크, 그리고 window 및 split 이터레이터의 첫 번째 결과가 인터프리터에서 검증되었습니다. [슬라이스 유틸리티](#slice-utilities-slice-vr) |
 | `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — 최근 사용 순서, 해시 충돌 및 소유된 대체 값이 인터프리터에서 검증되었습니다. [캐시](#caches) |
 | `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — 유효 값 대여, 만료 기한 처리, 정리(purging) 및 용량 축출(eviction)이 인터프리터에서 검증되었으며, 인벤토리 상태는 `regression-only`입니다. [캐시](#caches) |
@@ -68,7 +94,7 @@ API별 백엔드 제한 사항을 참고하시기 바랍니다.
 | `alias_sampler.vr` | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — `AliasSampler` 생성은 RNG 및 래퍼 레코드 레이아웃 문제로 차단되어 있으며, `AliasError` 배리언트는 검증되었습니다. |
 | `toposort.vr` | **unverified** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — [그래프 컬렉션](#graph-collections)에서 의존성 순서, 충돌, 중복 간선, 순환 및 소비 순회를 설명합니다. 인벤토리 상태는 `unverified`입니다. |
 | `trie.vr` | **partial** | [core-tests/collections/trie](https://github.com/verum-lang/verum/tree/main/core-tests/collections/trie) — 정확한 조회, 접두사 열거, 빈 키 및 아핀 값 소유권이 인터프리터에서 검증되었습니다. [바이트 트라이](#byte-trie) |
-| `union_find.vr` | 밀집(Dense) 및 제네릭 포레스트 | [공유 조회, 경로 압축 및 키 충돌](#unionfindint-and-unionfind-disjoint-set-union) |
+| `union_find.vr` | **unverified** | [core-tests/collections/union_find](https://github.com/verum-lang/verum/tree/main/core-tests/collections/union_find) — 경로 압축과 충돌 처리를 갖춘 밀집(`UnionFindInt`) 및 제네릭(`UnionFind<T>`) 서로소 집합 포레스트이며, 인벤토리 상태는 `unverified`입니다. [서로소 집합 유니온](#unionfindint-and-unionfind-disjoint-set-union) |
 
 ### 바이트 트라이 {#byte-trie}
 
@@ -89,6 +115,24 @@ macOS arm64에서 2048바이트의 리스트 기반 키를 삽입, 열거 및 �
 바이트 슬라이스로 변환할 때 이를 거부할 수 있습니다.
 
 ### 그래프 컬렉션 {#graph-collections}
+
+#### 간선 어휘 (`core.collections.graph`) {#edge-vocabulary-core-collections-graph}
+
+`core.collections.graph`는 `core.collections.adjacency_list`와 `core.math.graph`가 공통으로 사용하는 방향 간선 타입을 정의합니다. `mount core.collections.graph.{Edge, UEdge};`로 직접 마운트하십시오(`core.collections`에서는 재내보내기되지 않습니다).
+
+```verum
+public type Edge<V, L> is {
+    public src: V,
+    public tgt: V,
+    public label: L,
+};
+
+public type UEdge<V> is Edge<V, ()>;  // 레이블이 없는 방향 간선
+```
+
+`Edge<V, L>`은 `V: Clone` 및 `L: Clone`일 때 `Clone`을 구현합니다.
+
+#### `AdjacencyList<V, L>` 및 `TopoGraph<N>` {#adjacencylist-and-topograph}
 
 `AdjacencyList<V, L>`는 정점 삽입 순서를 보존합니다. `add_edge`는 양 끝점을
 등록하고, 평행 간선을 삽입 순서대로 유지하며, 레이블을 간선 내부로 이동시킵니다.
@@ -136,6 +180,7 @@ macOS에서 평행 간선 레이블을 확인하는 네이티브 클라이언트
 | `count_min.vr` | `CountMinSketch` — "X가 얼마나 자주 나타났는가?" 빈도 추정 |
 | `reservoir.vr` | `Reservoir<T>` — Algorithm R 균등 스트리밍 표본 추출 |
 | `consistent_hash.vr` | `ConsistentHashRing` — Ketama 호환 분산 링 |
+| `alias_sampler.vr` | `AliasSampler`, `AliasError` — O(1) 가중치 표본 추출을 위한 Walker의 에일리어스(alias) 기법 |
 
 각 컬렉션은 원소 타입에 대해 사용 가능한 프로토콜을 선언합니다.
 예를 들어 `List<T>`는 `IntoIterator`를 구현하며, `list.iter()`는 `Iterator`를
@@ -881,11 +926,15 @@ implement<T: Hash + Eq + Debug> Debug for Multiset<T>;   // Multiset {a×2, b×3
 
 링 버퍼입니다. 양 끝에서의 push/pop이 O(1)입니다.
 
-| | |
+| 생성자 | 동작 |
 |---|---|
-| `Deque.new()` |  |
-| `Deque.with_capacity(cap)` |  |
-| `let q = [1, 2, 3]` |  |
+| `Deque.new()` | 빈 덱을 생성합니다. |
+| `Deque.with_capacity(cap)` | 최소 `cap`개의 원소를 위한 공간을 미리 할당합니다(할당 실패 시 패닉). |
+| `Deque.try_with_capacity(cap)` | `Maybe<Deque<T>>`를 반환하는 실패 가능한 사전 할당입니다. |
+| `Deque.from(list)` | 소유된 `List<T>`에서 원소를 이동시킵니다(`From<List<T>>`). |
+| `Deque.from_list(&list)` | 대여된 `List<T>`에서 원소를 복제합니다(`T: Clone`). |
+| `Deque.from_iter(iter)` | 임의의 `Iterator<Item = T>`를 소비하여 덱을 구성합니다. |
+| `deque(&[1, 2, 3])` | 슬라이스에서 원소를 복제하는 편의 헬퍼입니다(`core.collections`에서 재내보내기됨, `T: Clone`). |
 
 ```verum
 q.len()  q.is_empty()  q.capacity()
@@ -1276,21 +1325,30 @@ macOS에서는 네이티브 컴파일이 `binary_search_by_key`의 슬라이스 
 |---|---|---|
 | `List<T>` | 확장 가능한 연속 버퍼, 배율 = 2 | `@repr(contiguous, growth = N)`으로 재정의 가능 |
 | `Map<K,V>` | 소스의 Robin Hood 탐사; 별도의 인터프리터 저장소 | [Map 지원 현황](#map-support) 참조; 소스와 인터프리터가 서로 다른 엔트리 표현을 사용합니다. |
-| `Set<T>` | 스위스 셋(Swiss-set) | `Map`과 동일 |
+| `Set<T>` | Robin Hood `Map<T, ()>` | `Map<T, ()>`의 얇은 래퍼; 순서 독립적 `Eq`와 `Hash` 상속 |
+| `Multiset<T>` | Robin Hood `Map<T, Int>` | 총 `cardinality()`와 고유 개수 `distinct_len()` 캐싱 |
 | `BTreeMap<K,V>` | 최소 차수 6인 B-트리 | 노드당 최대 11개 키 |
 | `BTreeSet<T>` | `BTreeMap<T, ()>` | `T: Ord` 기준으로 정렬 |
 | `BinaryHeap<T>` | 배열 기반 이진 힙 | 이진 레이아웃 |
 | `Deque<T>` | 링 버퍼 | 회전(rotation)은 포인터 갱신만으로 수행 |
 
----
+## 복잡도 비교 {#complexity-comparison}
 
-## 함께 보기 {#see-also}
+| 컬렉션 | 조회 / 접근 | 삽입 | 삭제 | 양 끝 Push / Pop | 정렬 순회 |
+|---|---|---|---|---|---|
+| `List<T>` | 인덱스 `O(1)`; 검색 `O(n)` | 뒤 `O(1)`*, 중간 `O(n)` | 뒤 / `swap_remove` `O(1)`, 순서 유지 `O(n)` | 뒤 `O(1)`*, 앞 `O(n)` | 인덱스 순서 |
+| `Deque<T>` | 인덱스 `O(1)` | 앞/뒤 `O(1)`*, 중간 `O(n)` | 앞/뒤 `O(1)`, 중간 `O(n)` | 양 끝 `O(1)`* | 삽입 / 큐 순서 |
+| `Map<K, V>` | 평균 `O(1)` | 평균 `O(1)`* | 평균 `O(1)` | — | 지정되지 않음 |
+| `Set<T>` | 평균 `O(1)` | 평균 `O(1)`* | 평균 `O(1)` | — | 지정되지 않음 |
+| `Multiset<T>` | 평균 `O(1)` | 평균 `O(1)`* | 평균 `O(1)` | — | 지정되지 않음 |
+| `BTreeMap<K, V>` / `BTreeSet<T>` | `O(log n)` | `O(log n)` | `O(log n)` | 최솟값/최댓값 `O(log n)` (`pop_first`/`pop_last`) | 오름차순 `Ord` 순서 |
+| `BinaryHeap<T>` / `MinHeap<T>` | 최댓값/최솟값 peek `O(1)` | `O(log n)` | 최댓값/최솟값 pop `O(log n)` | `O(log n)` | `drain_sorted` / `into_sorted_list` (`O(n log n)`) |
+| `LruCache<K, V>` | 평균 `O(1)` | 평균 `O(1)` | 평균 `O(1)` | LRU 축출 `O(1)` | 최근 사용 순서 |
+| `Trie<V>` | 바이트 `O(\|key\|)` | 바이트 `O(\|key\|)` | 바이트 `O(\|key\|)` | — | 접두사 순회 |
+| `UnionFindInt` / `UnionFind<T>` | `O(α(n))`* (`find`), `O(log n)` (`representative`) | `O(1)` | — | — | — |
+| `AliasSampler` | 가중치 추출당 `O(1)` | 빌드 `O(n)` (`from_weights`) | — | — | — |
 
-- **[base](/ko/docs/stdlib/base)** — `Iterator` 프로토콜과 어댑터.
-- **[text](/ko/docs/stdlib/text)** — `Text` ("유니코드 스칼라의 컬렉션" 의미론).
-- **[math](/ko/docs/stdlib/math)** — 고정 너비 비트 벡터(`core.math.bitvec.BitVec`) 및 수학적 컬렉션.
-- **[sync](/ko/docs/stdlib/sync)** — 잠금 래퍼(`Mutex<List<T>>` 등).
-- **[언어 → 패턴](/ko/docs/language/patterns)** — 이 타입들에 대한 슬라이스, 레코드, 나머지(rest) 패턴.
+*\* 크기 조정 또는 경로 압축 단계에 걸친 분할 상환(amortized) 복잡도.*
 
 ---
 
@@ -1413,7 +1471,7 @@ let upper_bound = cms.estimate(b"user:alice");   // may over- but never under-re
 ```
 
 Cormode & Muthukrishnan 2005 방식입니다. 너비 w = ⌈e / ε⌉, 깊이 d = ⌈ln(1/δ)⌉.
-포화(saturating) u32 셀을 사용하므로 40억 회 이상 관측되는 핫 아이템에서도
+포화(saturating) `UInt32` 셀을 사용하므로 40억 회 이상 관측되는 핫 아이템에서도
 래핑(wraparound)이 발생하지 않습니다.
 
 ### `Reservoir<T>` {#reservoir}
@@ -1460,7 +1518,7 @@ let replicas: List<Text> = ring.nodes_for_key(b"key", 3);
 ```
 
 Ketama 호환 위치 유도 방식 — 가상 노드(virtual-node) 위치는
-`sha256(node_name + "-" + decimal(vnode_idx))[..8]`을 리틀 엔디안(LE) u64로
+`sha256(node_name + "-" + decimal(vnode_idx))[..8]`을 리틀 엔디안 `UInt64`로
 해석한 값입니다. memcached Ketama, Redis ring_hash, Envoy `ring_hash` 로드
 밸런서와 와이어 호환됩니다.
 
@@ -1468,6 +1526,45 @@ Ketama 호환 위치 유도 방식 — 가상 노드(virtual-node) 위치는
 이동합니다(일관된 해싱 속성). `nodes_for_key(key, N)`은 우선순위 순서대로 — 주
 노드(primary)가 먼저 오고 그다음 복제본(replica)이 오도록 — 서로 다른 N개의
 노드를 반환합니다.
+
+---
+
+## `AliasSampler` — O(1) 가중치 표본 추출 (`core.collections.alias_sampler`) {#aliassampler-o-1-weighted-sampling-core-collections-aliassampler}
+
+Walker의 에일리어스 기법(Vose의 `O(n)` 이중 큐 알고리즘으로 구성)은 임의의 유한 비음수 가중치로부터 이산 인덱스를 추출당 `O(1)` 시간에 뽑아냅니다. 이때 모듈로 편향(modulo bias)을 제거하기 위해 거절 표본 추출(rejection sampling)이 적용된 CSPRNG 엔트로피(`random_u64`)를 사용합니다. `core.collections.alias_sampler`에서 명시적으로 마운트하십시오(`core.collections`에서는 재내보내기되지 않습니다).
+
+```verum
+public type AliasError is
+    | EmptyWeights
+    | NonFiniteWeight(Int)
+    | NegativeWeight(Int);
+
+public type AliasSampler is { /* probability + alias tables */ };
+
+implement AliasSampler {
+    public fn from_weights(weights: &[Float]) -> Result<AliasSampler, AliasError>;
+    public fn sample(&self) -> Int;                           // 0..self.len() 범위의 인덱스
+    public fn sample_from<T: Clone>(&self, items: &[T]) -> T; // 추출된 항목의 복제본
+    public fn len(&self) -> Int;
+}
+```
+
+`AliasError`는 `Display`, `Debug`, `PartialEq`, `Eq`를 구현합니다. 가중치는 정규화되지 않아도 됩니다. 가중치가 0이면 절대 추출되지 않으며, 빈 슬라이스나 모든 가중치가 0인 벡터는 `AliasError.EmptyWeights`를 반환합니다.
+
+```verum
+mount core.collections.alias_sampler.{AliasSampler, AliasError};
+
+fn pick_backend() -> Result<Text, AliasError> {
+    let weights: [Float; 3] = [1.0, 3.0, 6.0];
+    let sampler = AliasSampler.from_weights(&weights[..])?;
+    let backends: [Text; 3] = ["canary".clone(), "eu-west".clone(), "us-east".clone()];
+    Result.Ok(sampler.sample_from(&backends[..]))
+}
+```
+
+:::note{title="현재 적합성 상태"}
+`core.collections.alias_sampler`는 적합성 인벤토리에서 **regression-only** 상태를 가집니다. `AliasError` 배리언트는 검증되었으며, `AliasSampler` 생성은 [컬렉션 아키텍처](#collection-architecture)에 명시된 모듈 간 해석 제한 사항으로 인해 차단되어 있습니다.
+:::
 
 ---
 
@@ -1625,3 +1722,13 @@ fn main() -> Int {
 홈 모듈을 직접 마운트하지 않고 추이적으로(transitively) 도달한 표준 라이브러리
 본문이 전혀 무관한 함수로 연결될 수 있습니다. 네 모듈 모두 이러한 모듈 간 호출
 해석 제한 사항을 공유합니다.
+
+---
+
+## 함께 보기 {#see-also}
+
+- **[base](/ko/docs/stdlib/base)** — `Iterator` 프로토콜과 어댑터.
+- **[text](/ko/docs/stdlib/text)** — `Text` ("유니코드 스칼라의 컬렉션" 의미론).
+- **[math](/ko/docs/stdlib/math)** — 고정 너비 비트 벡터(`core.math.bitvec.BitVec`) 및 수학적 컬렉션.
+- **[sync](/ko/docs/stdlib/sync)** — 잠금 래퍼(`Mutex<List<T>>` 등).
+- **[언어 → 패턴](/ko/docs/language/patterns)** — 이 타입들에 대한 슬라이스, 레코드, 나머지(rest) 패턴.

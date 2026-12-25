@@ -1,17 +1,19 @@
 ---
 sidebar_position: 2
 title: "Referensi API — kerangka kerja aplikasi"
-description: "Model, Command, Subscription, run, dan run_async."
+description: "Model, Command, Subscription, run, run_async, prompt interaktif, dan penanda aksesibilitas OSC 133."
+status: unverified
+status_detail: "Model, Command, Subscription, run, run_async, prompt, dan pembantu aksesibilitas OSC 133 diimplementasikan dalam core.term.app; core-tests/term/app/prompt saat ini berstatus unverified di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "48b344811306606c"
+canonicalSha256: "2e5a9a3b9762d095"
 slug: "/id/docs/stdlib/term/reference/api-app"
 ---
 
 # Referensi API — kerangka kerja aplikasi {#api-reference-application-framework}
 
-Semua simbol berada di `core.term.app`; sebagian besar diekspor ulang dari
-`core.term.app.*`.
+Semua tipe dan fungsi Lapisan 6 berada di `core.term.app` (diimplementasikan di
+seluruh `core.term.app.{app, command, subscription, prompt, accessibility}`).
 
 ## Protokol `Model` {#model-protocol}
 
@@ -19,10 +21,10 @@ Semua simbol berada di `core.term.app`; sebagian besar diekspor ulang dari
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { none() }
+    fn init(&self) -> Command<Self.Msg> { Command.Noop }
     fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
     fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
+    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
     fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
     fn on_quit(&mut self) {}
 };
@@ -40,20 +42,20 @@ public type Command<Msg> is
     | Tick(Duration, fn() -> Msg)
     | Quit;
 
-// pembangun
-public fn none<Msg>() -> Command<Msg>
-public fn perform<Msg>(f: fn() -> Msg) -> Command<Msg>
-public fn task<Msg, F: AppFuture<Msg>>(fut: F) -> Command<Msg>
-public fn batch<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>
-public fn sequence<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>
-public fn tick<Msg>(delay: Duration, f: fn() -> Msg) -> Command<Msg>
-public fn quit<Msg>() -> Command<Msg>
+// Pembangun fungsi bebas (diekspor ulang oleh core.term.app)
+public fn none<Msg>() -> Command<Msg>;
+public fn perform<Msg>(f: fn() -> Msg) -> Command<Msg>;
+public fn task<Msg, F: AppFuture<Msg>>(fut: F) -> Command<Msg>;
+public fn batch<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>;
+public fn sequence<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>;
+public fn tick<Msg>(delay: Duration, f: fn() -> Msg) -> Command<Msg>;
+public fn quit<Msg>() -> Command<Msg>;
 
-// kombinator
+// Kombinator
 implement<Msg> Command<Msg> {
-    fn is_noop(&self) -> Bool
-    fn and(self, other: Command<Msg>) -> Command<Msg>    // sebar paralel; menyerap Noop
-    fn then(self, other: Command<Msg>) -> Command<Msg>   // berurutan; meratakan Sequence
+    public fn is_noop(&self) -> Bool;
+    public fn and(self, other: Command<Msg>) -> Command<Msg>;   // fan-out; menyerap Noop
+    public fn then(self, other: Command<Msg>) -> Command<Msg>;  // serial; meratakan Sequence
 }
 ```
 
@@ -68,21 +70,29 @@ public type Subscription<Msg> is
     | StreamSub(Heap<dyn AppStream<Msg>>)
     | Batch(List<Subscription<Msg>>);
 
-public fn none<Msg>() -> Subscription<Msg>
-public fn interval<Msg>(period: Duration, f: fn() -> Msg) -> Subscription<Msg>
-public fn every<Msg>(period: Duration, f: fn(Instant) -> Msg) -> Subscription<Msg>
-public fn once<Msg>(delay: Duration, f: fn() -> Msg) -> Subscription<Msg>
-public fn from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>
-public fn batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>
+// Pembangun fungsi bebas yang diekspor ulang oleh `core.term.app`:
+public fn sub_none<Msg>() -> Subscription<Msg>;
+public fn interval<Msg>(period: Duration, f: fn() -> Msg) -> Subscription<Msg>;
+public fn every<Msg>(period: Duration, f: fn(Instant) -> Msg) -> Subscription<Msg>;
+public fn once<Msg>(delay: Duration, f: fn() -> Msg) -> Subscription<Msg>;
+public fn sub_from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>;
+public fn sub_batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>;
 ```
+
+:::note{title="Alias pembangun langganan di `core.term.app`"}
+`core.term.app.subscription` mendefinisikan `none`, `from_stream`, dan `batch`.
+Modul payung `core.term.app` mengekspor ulang ketiganya sebagai
+**`sub_none`**, **`sub_from_stream`**, dan **`sub_batch`** agar tidak
+bertabrakan dengan `core.term.app.command.{none, batch}`.
+:::
 
 ## Titik masuk {#entry-points}
 
 ```verum
-/// Titik masuk sinkron — memblokir pada runtime asinkron secara internal.
+/// Titik masuk sinkron — menggerakkan runtime asinkron secara internal.
 public fn run<M: Model>(model: M) -> IoResult<()>;
 
-/// Titik masuk asinkron — terintegrasi dengan future pengguna melalui select / join.
+/// Titik masuk asinkron — terintegrasi dengan future pemanggil melalui select / join.
 public async fn run_async<M: Model>(model: M) -> IoResult<()>;
 ```
 
@@ -96,27 +106,20 @@ public fn multi_select(message: Text, options: &List<Text>) -> IoResult<List<Int
 public fn password(message: Text) -> IoResult<Text>;
 ```
 
-Prompt interaktif merender satu frame sebelum membaca peristiwa tombol berikutnya
-dari masukan standar. Saat keluar, ia mencoba memulihkan terminal. Kegagalan
-penyiapan, penggambaran, dan masukan merambat melalui `IoResult`. Jika jawaban
-diterima atau dibatalkan, kegagalan pemulihan dikembalikan kepada pemanggil.
+Prompt interaktif merender sebuah frame sebelum membaca kejadian tombol dari
+masukan standar dan memulihkan terminal saat keluar. Kegagalan penyiapan,
+penggambaran, masukan, dan pemulihan terminal merambat melalui `IoResult`.
 
-Kedua fungsi seleksi mengembalikan indeks berbasis nol. Opsi kosong segera
-menghasilkan `Maybe.None` atau daftar kosong. Escape mengembalikan nilai yang
-sama. Pada `confirm`, Enter, Escape, dan `n` menjawab `false`, sedangkan `y`
-menjawab `true`. Kedua huruf tersebut juga menerima huruf kapital.
+- `select` dan `multi_select` mengembalikan indeks berbasis nol; daftar opsi kosong langsung mengembalikan `Maybe.None` atau daftar kosong tanpa membuka terminal. Menekan Escape membatalkan dengan hasil kosong yang sama.
+- Di `confirm`, Enter, Escape, `n`, dan `N` menjawab `false`; `y` dan `Y` menjawab `true`.
+- `input` dan `password` menggunakan pendekatan batas grafem (memindahkan dan menghapus karakter dasar bersama tanda penggabungnya, serta menampilkan satu glif topeng per klaster pada `password`). Enter menerima; Escape mengembalikan teks kosong.
+- Karena Escape, akor Alt, dan urutan panah berbagi byte awalan `0x1B`, pembaca prompt menunggu hingga 30 ms untuk byte lanjutan sebelum memperlakukan Escape tunggal sebagai pembatalan.
 
-`input` dan `password` menggunakan aproksimasi batas grafem dari widget teks.
-Misalnya, keduanya memindahkan dan menghapus huruf beserta aksen penggabungnya
-secara bersamaan, dan `password` menampilkan satu glif topeng untuk pasangan
-tersebut. Enter mengembalikan teks yang telah diedit dan peristiwa Escape
-mengembalikan teks kosong.
+## Aksesibilitas (`core.term.app.accessibility`) {#accessibility-core-term-app-accessibility}
 
-Terminal dapat mengirim byte awal yang sama untuk tombol Escape, Alt, dan panah.
-Pembaca peristiwa menunggu hingga 30 milidetik untuk byte berikutnya. Menekan
-Escape sendirian akan membatalkan prompt setelah interval tersebut.
-
-## Aksesibilitas {#accessibility}
+`core.term.app` mengekspor ulang `SemanticZone`, `Politeness`, dan
+`write_semantic_zone`. Keempat pembantu praktis `mark_*` di-mount langsung dari
+`core.term.app.accessibility`:
 
 ```verum
 public type SemanticZone is
@@ -130,12 +133,12 @@ public type SemanticZone is
 public type Politeness is Off | Polite | Assertive;
 
 public fn write_semantic_zone(writer: &mut (dyn EscapeWriter), zone: SemanticZone) -> IoResult<()>;
-public fn mark_prompt_start(writer: &mut (dyn EscapeWriter))      -> IoResult<()>;
-public fn mark_command_input(writer: &mut (dyn EscapeWriter))     -> IoResult<()>;
-public fn mark_command_output(writer: &mut (dyn EscapeWriter))    -> IoResult<()>;
+public fn mark_prompt_start(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
+public fn mark_command_input(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
+public fn mark_command_output(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
 public fn mark_command_end(writer: &mut (dyn EscapeWriter), exit_code: Int) -> IoResult<()>;
 ```
 
-Fungsi-fungsi ini memancarkan urutan OSC 133; shell yang terintegrasi (`iTerm`,
-`WezTerm`, `Ghostty`, `Kitty`) menggunakannya untuk semantik scrollback dan
-integrasi pembaca layar.
+Fungsi-fungsi ini memancarkan urutan OSC 133 yang dikonsumsi oleh shell dan
+emulator terminal (iTerm2, WezTerm, Ghostty, Kitty) untuk pelompatan prompt,
+pemilihan keluaran perintah, dan navigasi pembaca layar.

@@ -1,17 +1,18 @@
 ---
 sidebar_position: 2
 title: Dokumentacja API — framework aplikacji
-description: "Protokół Model, typy Command i Subscription oraz punkty wejścia run i run_async."
+description: "Model, Command, Subscription, run, run_async, interaktywne monity oraz znaczniki dostępności OSC 133."
+status: unverified
+status_detail: "Model, Command, Subscription, run, run_async, monity oraz pomocniki dostępności OSC 133 są zaimplementowane w core.term.app; core-tests/term/app/prompt jest obecnie niezweryfikowany w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "48b344811306606c"
+canonicalSha256: "2e5a9a3b9762d095"
 slug: "/pl/docs/stdlib/term/reference/api-app"
 ---
 
 # Dokumentacja API — framework aplikacji {#api-reference-application-framework}
 
-Wszystkie symbole znajdują się w `core.term.app`; większość jest reeksportowana z
-`core.term.app.*`.
+Wszystkie typy i funkcje warstwy 6 znajdują się w `core.term.app` (zaimplementowane w podmodułach `core.term.app.{app, command, subscription, prompt, accessibility}`).
 
 ## Protokół `Model` {#model-protocol}
 
@@ -19,10 +20,10 @@ Wszystkie symbole znajdują się w `core.term.app`; większość jest reeksporto
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { none() }
+    fn init(&self) -> Command<Self.Msg> { Command.Noop }
     fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
     fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
+    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
     fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
     fn on_quit(&mut self) {}
 };
@@ -40,20 +41,20 @@ public type Command<Msg> is
     | Tick(Duration, fn() -> Msg)
     | Quit;
 
-// konstruktory
-public fn none<Msg>() -> Command<Msg>
-public fn perform<Msg>(f: fn() -> Msg) -> Command<Msg>
-public fn task<Msg, F: AppFuture<Msg>>(fut: F) -> Command<Msg>
-public fn batch<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>
-public fn sequence<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>
-public fn tick<Msg>(delay: Duration, f: fn() -> Msg) -> Command<Msg>
-public fn quit<Msg>() -> Command<Msg>
+// Konstruktory jako wolne funkcje (reeksportowane przez core.term.app)
+public fn none<Msg>() -> Command<Msg>;
+public fn perform<Msg>(f: fn() -> Msg) -> Command<Msg>;
+public fn task<Msg, F: AppFuture<Msg>>(fut: F) -> Command<Msg>;
+public fn batch<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>;
+public fn sequence<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>;
+public fn tick<Msg>(delay: Duration, f: fn() -> Msg) -> Command<Msg>;
+public fn quit<Msg>() -> Command<Msg>;
 
-// kombinatory
+// Kombinatory
 implement<Msg> Command<Msg> {
-    fn is_noop(&self) -> Bool
-    fn and(self, other: Command<Msg>) -> Command<Msg>    // rozgałęzienie równoległe; pochłania Noop
-    fn then(self, other: Command<Msg>) -> Command<Msg>   // wykonanie szeregowe; spłaszcza Sequence
+    public fn is_noop(&self) -> Bool;
+    public fn and(self, other: Command<Msg>) -> Command<Msg>;   // rozgałęzienie; pochłania Noop
+    public fn then(self, other: Command<Msg>) -> Command<Msg>;  // szeregowo; spłaszcza Sequence
 }
 ```
 
@@ -68,25 +69,30 @@ public type Subscription<Msg> is
     | StreamSub(Heap<dyn AppStream<Msg>>)
     | Batch(List<Subscription<Msg>>);
 
-public fn none<Msg>() -> Subscription<Msg>
-public fn interval<Msg>(period: Duration, f: fn() -> Msg) -> Subscription<Msg>
-public fn every<Msg>(period: Duration, f: fn(Instant) -> Msg) -> Subscription<Msg>
-public fn once<Msg>(delay: Duration, f: fn() -> Msg) -> Subscription<Msg>
-public fn from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>
-public fn batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>
+// Konstruktory jako wolne funkcje reeksportowane przez `core.term.app`:
+public fn sub_none<Msg>() -> Subscription<Msg>;
+public fn interval<Msg>(period: Duration, f: fn() -> Msg) -> Subscription<Msg>;
+public fn every<Msg>(period: Duration, f: fn(Instant) -> Msg) -> Subscription<Msg>;
+public fn once<Msg>(delay: Duration, f: fn() -> Msg) -> Subscription<Msg>;
+public fn sub_from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>;
+public fn sub_batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>;
 ```
+
+:::note{title="Aliasy konstruktorów subskrypcji w `core.term.app`"}
+`core.term.app.subscription` definiuje `none`, `from_stream` oraz `batch`. Parasol `core.term.app` reeksportuje je jako **`sub_none`**, **`sub_from_stream`** i **`sub_batch`**, aby nie kolidowały z `core.term.app.command.{none, batch}`.
+:::
 
 ## Punkty wejścia {#entry-points}
 
 ```verum
-/// Wejście synchroniczne — wewnętrznie blokuje na środowisku asynchronicznym.
+/// Synchroniczne wejście — wewnętrznie napędza środowisko asynchroniczne.
 public fn run<M: Model>(model: M) -> IoResult<()>;
 
-/// Wejście asynchroniczne — integruje się z obiektami future użytkownika przez select / join.
+/// Asynchroniczne wejście — integruje się z futures wywołującego przez select / join.
 public async fn run_async<M: Model>(model: M) -> IoResult<()>;
 ```
 
-## Zapytania interaktywne {#prompts}
+## Monity interaktywne {#prompts}
 
 ```verum
 public fn confirm(message: Text) -> IoResult<Bool>;
@@ -96,27 +102,16 @@ public fn multi_select(message: Text, options: &List<Text>) -> IoResult<List<Int
 public fn password(message: Text) -> IoResult<Text>;
 ```
 
-Zapytanie interaktywne renderuje klatkę przed odczytaniem kolejnego zdarzenia klawiatury ze
-standardowego wejścia. Przy wyjściu próbuje przywrócić stan terminala. Błędy konfiguracji,
-rysowania oraz wejścia propagują przez `IoResult`. Jeśli odpowiedź
-została zaakceptowana lub anulowana, błąd przywracania jest zwracany do wywołującego.
+Interaktywny monit renderuje ramkę przed odczytaniem zdarzeń klawiatury ze standardowego wejścia i przywraca stan terminala przy wyjściu. Błędy konfiguracji, rysowania, wejścia oraz przywracania terminala propagują się przez `IoResult`.
 
-Obie funkcje wyboru zwracają indeksy liczone od zera. Pusta lista opcji daje
-natychmiastowo `Maybe.None` lub pustą listę. Escape zwraca te same
-wartości. W `confirm` klawisze Enter, Escape i `n` dają odpowiedź `false`, natomiast `y`
-odpowiada `true`. Obie litery akceptują także wielkie znaki.
+- `select` i `multi_select` zwracają indeksy liczone od zera; puste listy opcji natychmiast zwracają `Maybe.None` lub pustą listę bez otwierania terminala. Naciśnięcie Escape anuluje działanie z takim samym pustym wynikiem.
+- W `confirm` klawisze Enter, Escape, `n` oraz `N` odpowiadają `false`; `y` i `Y` odpowiadają `true`.
+- `input` oraz `password` używają przybliżenia granic grafemów (przesuwając i usuwając znak bazowy wraz z jego znakiem łączącym oraz wyświetlając jeden glif maski na klaster w `password`). Enter akceptuje; Escape zwraca pusty tekst.
+- Ponieważ Escape, akordy Alt oraz sekwencje strzałek współdzielą bajt wiodący `0x1B`, czytnik monitu czeka do 30 ms na kolejny bajt, zanim potraktuje sam Escape jako anulowanie.
 
-`input` i `password` korzystają z przybliżenia granic grafemów z widżetu
-tekstowego. Na przykład przesuwają i usuwają literę razem z jej
-łączącym akcentem, a `password` wyświetla jeden glif maskujący dla
-takiej pary. Enter zwraca edytowany tekst, a zdarzenie Escape zwraca pusty
-tekst.
+## Dostępność (`core.term.app.accessibility`) {#accessibility-core-term-app-accessibility}
 
-Terminal może wysłać ten sam początkowy bajt dla klawisza Escape, Alt i klawiszy strzałek.
-Czytnik zdarzeń czeka do 30 milisekund na kolejny bajt. Naciśnięcie
-samego klawisza Escape anuluje zapytanie po upływie tego czasu.
-
-## Dostępność {#accessibility}
+`core.term.app` reeksportuje `SemanticZone`, `Politeness` oraz `write_semantic_zone`. Cztery wygodne funkcje pomocnicze `mark_*` montuje się bezpośrednio z `core.term.app.accessibility`:
 
 ```verum
 public type SemanticZone is
@@ -130,12 +125,10 @@ public type SemanticZone is
 public type Politeness is Off | Polite | Assertive;
 
 public fn write_semantic_zone(writer: &mut (dyn EscapeWriter), zone: SemanticZone) -> IoResult<()>;
-public fn mark_prompt_start(writer: &mut (dyn EscapeWriter))      -> IoResult<()>;
-public fn mark_command_input(writer: &mut (dyn EscapeWriter))     -> IoResult<()>;
-public fn mark_command_output(writer: &mut (dyn EscapeWriter))    -> IoResult<()>;
+public fn mark_prompt_start(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
+public fn mark_command_input(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
+public fn mark_command_output(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
 public fn mark_command_end(writer: &mut (dyn EscapeWriter), exit_code: Int) -> IoResult<()>;
 ```
 
-Emitują one sekwencje OSC 133; integrujące się powłoki (`iTerm`, `WezTerm`,
-`Ghostty`, `Kitty`) wykorzystują je do semantyki bufora przewijania oraz integracji z czytnikami
-ekranu.
+Emitują one sekwencje OSC 133 wykorzystywane przez powłoki i emulatory terminali (iTerm2, WezTerm, Ghostty, Kitty) do przeskakiwania między znakami zachęty, zaznaczania wyjścia polecenia oraz nawigacji czytników ekranu.

@@ -2,9 +2,11 @@
 sidebar_position: 5
 title: "監聽器 — 接受迴圈、兩階段關閉、SO_REUSEPORT"
 description: "具備共用接受迴圈的 TCP 監聽器、支援純文字 HTTP/1.1 與 TLS 變體的 ConnectionRunner 協定、優雅排空與強制停止、每連線任務隔離，以及並行預算強制執行。"
+status: unverified
+status_detail: "接受迴圈、ConnectionRunner、PlainHttp1Runner、兩階段排空／關閉與 SO_REUSEPORT 綁定皆已實作於 core.net.weft.listener；完整的原生服務與關閉生命週期仍須另行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "4b7addbc1768e2bd"
+canonicalSha256: "a205b1d609e88321"
 slug: "/zh-tw/docs/stdlib/net/weft/listener"
 ---
 
@@ -118,7 +120,7 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     public fn shutdown_token(&self) -> CancellationToken
     public fn drain_handle(&self) -> Shared<AtomicBool>
 
-    /// 第一階段關閉：停止接受新連線，並通知 keep-alive 連線
+    /// 優雅排空：停止接受新連線，並通知 keep-alive 連線
     /// 在下一次回應標記 `Connection: close`。
     public fn begin_drain(&self)
 
@@ -137,13 +139,13 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
 
 ## 兩階段關閉 {#two-phase-shutdown}
 
-第一階段 — `begin_drain()`：
+階段 1 — `begin_drain()`：
 
 - `draining` 旗標切換為 `true`。
 - 接受迴圈會在每次迭代頂端檢查該旗標並跳出。
 - 現有的 keep-alive 連線會在下一則 HTTP/1.1 訊息時偵測到該旗標，並在回應上標記 `Connection: close`，讓用戶端在完成這最後一次往返後乾淨地斷開連線。
 
-第二階段 — `shutdown()`：
+階段 2 — `shutdown()`：
 
 - 呼叫 `begin_drain()`。
 - 取消該取消權杖。
@@ -176,11 +178,11 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
 
 監聽器的權杖會複製到每個產生的連線任務中。當監聽器層級的權杖被取消時，所有現有連線都會在下一個 `.await` 時看見取消訊號 — `read_cancellable`、`write_cancellable`、通道接收、計時器等待 — 全數都會檢查該權杖。這些是預期的傳播邊界；完整的原生關閉與清理正確性仍受限於前述的覆蓋率範圍。
 
-## 狀態 {#status}
+## 已知限制 {#known-limitations}
 
-- **實作介面**：接受迴圈、排空與 `SO_REUSEPORT` 綁定。
-- **一致性**：`graceful_shutdown` 與 `slow_loris_pool_exhaustion` 套件包含相關的生命週期控制測試。上述聚焦的原子操作與 HTTP 檢查尚不足以證明完整的原生服務或關閉正確性。
-- **目前版本範疇之外**：io_uring 多次觸發接受（multi-shot accept）、已註冊緩衝區與零拷貝傳送需要額外的核心內建函式（intrinsics）。
+- 聚焦的原子操作與直譯器 HTTP 控制測試並不足以證明完整的原生服務或關閉正確性（請參閱上方的注意區塊）。
+- Linux 上的 `io_uring` 多次觸發接受（multi-shot accept）、已註冊的固定緩衝區與零拷貝傳送需要額外的核心內建函式（intrinsics）。
+- 用於零中斷藍綠 UDP/QUIC 重啟的 eBPF 連線 ID 路由尚未實作。
 
 ## 相關文件 {#related-documentation}
 

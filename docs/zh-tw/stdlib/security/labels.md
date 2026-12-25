@@ -2,13 +2,17 @@
 sidebar_position: 12
 title: "labels — 執行時期分類標籤"
 description: "標籤值、明確的資料流比較，以及 Labeled 包裝器 API。"
+status: regression-only
+status_detail: "Ring 5（領域）。core-tests/security/labels 具備針對 Label 變體、Labeled 建構、flows_to 排序與 join 的直譯器迴歸測試覆蓋。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "e4d9378061f99f20"
+canonicalSha256: "19d0fd92dad5698a"
 slug: "/zh-tw/docs/stdlib/security/labels"
 ---
 
 # `core.security.labels` — 執行時期分類標籤 {#core-security-labels-runtime-classification-tags}
+
+**Ring 5（`domain`）— 執行時期資訊流分類標籤**
 
 `core.security.labels` 將值與分類標籤配對，並提供用於比較與組合這些標籤的函式。標籤是執行時期的值：攜帶 `Secret` 的 `Labeled<Text>` 與攜帶 `Public` 的 `Labeled<Text>` 具有相同的型別。此包裝器不會自動防止資訊流入日誌、回應或其他輸出。
 
@@ -39,7 +43,7 @@ Public ⊑ Internal ⊑ Secret ⊑ TopSecret
 
 ## `Labeled<T>` 包裝器 {#the-labeled-wrapper}
 
-`Labeled<T>` 儲存了 `label: Label` 與 `value: T`。兩個欄位在其宣告中皆為私有。公開 API 提供了 `labeled` 工廠函式與 `combine`；並未提供欄位存取器、提取方法或 `map` 函式。外部程式碼應使用匯出的操作，而非直接建構該記錄或讀取其欄位。
+`Labeled<T>` 儲存一個 `label: Label` 與一個 `value: T`。兩個欄位在其宣告中皆為私有。公開 API 提供 `labeled` 工廠函式與 `combine`；它不提供任何欄位存取子、提取方法或 `map` 函式。外部程式碼應使用匯出的操作，而非直接建構該記錄或讀取其欄位。
 
 ```verum
 public fn labeled<T>(label: Label, value: T) -> Labeled<T>;
@@ -51,9 +55,9 @@ public fn combine<T, U>(
 ) -> Labeled<T>;
 ```
 
-`labeled` 會直接附加所提供的標籤，而不驗證該值是如何取得的。`combine` 會以兩個原始值呼叫 `op`，然後回傳帶有經 `join` 組合後標籤的結果。該回呼會回傳 `T`，因此 `combine` 並非從 `Labeled<T>` 到 `Labeled<U>` 的通用轉換函式。
+`labeled` 會附加所提供的標籤，而不會驗證該值是如何取得的。`combine` 會以兩個原始值呼叫 `op`，接著將其結果搭配由 `join` 組合的標籤回傳。由於回呼函式回傳 `T`，因此 `combine` 並非從 `Labeled<T>` 到 `Labeled<U>` 的通用轉換。
 
-該回呼是一般的函式。標籤傳播不會限制其副作用，也不會阻止它揭露其引數。在機密性至關重要的任何地方，請檢視回呼行為與輸出操作；僅憑私有欄位並無法建立資訊流控制（information-flow control）。
+該回呼函式是一般函式。標籤傳播不會限制其副作用，也不會防止它將引數暴露出去。在機密性至關重要的任何地方，請檢視回呼行為與輸出操作；單憑私有欄位並不能建立資訊流控制（information-flow control）。
 
 ## 比較與組合標籤 {#comparing-and-combining-tags}
 
@@ -65,14 +69,14 @@ public fn join(a: Label, b: Label) -> Label;
 | 輸入 | `join` 結果 |
 |---|---|
 | 兩個標準標籤 | 標準排序中較高的標籤 |
-| 具有相同名稱的自訂標籤 | 該自訂標籤 |
+| 具相同名稱的自訂標籤 | 該自訂標籤 |
 | 不同的自訂標籤，或一個自訂標籤與一個標準標籤 | `TopSecret` |
 
-對於標準標籤，`join` 會計算最小上界（least upper bound）。對於無法比較的自訂標籤，`TopSecret` 回退值僅作為回傳值存在：`flows_to` 依然會拒絕從自訂標籤流向 `TopSecret` 的流向。請勿將此回退值視為在自訂策略下兩個輸入皆可流向該結果的證明。
+針對標準標籤，`join` 計算最小上界（least upper bound）。對於不可比較的自訂標籤回傳 `TopSecret` 僅為一個回傳值：`flows_to` 依然會拒絕從自訂標籤流向 `TopSecret`。切勿將此後備值視為證明兩個輸入在自訂策略下皆可流向該結果。
 
 ## 在應用程式中使用標籤 {#using-labels-in-an-application}
 
-當您的應用程式擁有相關標籤時，請使用 `Label` 與 `flows_to` 來進行明確的分類決策。在您想要強制執行策略的操作之前檢查結果。由於此包裝器沒有公開的檢視 API，它並未透過公開介面提供通用的已檢查日誌記錄或序列化配接器。
+在應用程式具備相關標籤的位置，請使用 `Label` 與 `flows_to` 進行明確的分類決策。在您想強制執行策略的操作之前檢查其結果。由於此包裝器沒有公開的檢視 API，它並未透過公開介面提供通用的受檢日誌或序列化配接器。
 
 ```verum
 mount core.security.labels.{Label, Labeled, labeled, flows_to, join, combine};
@@ -91,12 +95,12 @@ fn main() {
 }
 ```
 
-請透過產生這些輸出的應用程式程式碼，確保秘密不會進入日誌與公開回應中。建立 `Labeled<T>` 並不會讓日誌器追蹤其標籤，而普通的 `Text` 也不會因為經過此包裝器而變成靜態受限的型別。
+請透過產生這些輸出的應用程式碼，將機密資訊排除於日誌與公開回應之外。建立 `Labeled<T>` 並不會讓日誌記錄器追蹤其標籤，且普通的 `Text` 也不會僅因通過此包裝器而變成靜態受限型別。
 
-此模組不提供 `declassify(Labeled<T>)` 操作、自動標籤降級稽核，或 `verum analyze --label-lattice` 指令。編譯器分類註解是另一套獨立的機制；執行時期的 `Label` 欄位並不會設定它們。在依賴註解來授權操作之前，請參閱[權能限制](/zh-tw/docs/stdlib/security/capabilities)。
+此模組不提供 `declassify(Labeled<T>)` 操作、自動標籤降級稽核或 `verum analyze --label-lattice` 命令。編譯器分類註記是另一套獨立機制；執行時期 `Label` 欄位並不會設定它們。在依賴註記授權操作之前，請先參閱[權能限制](/zh-tw/docs/stdlib/security/capabilities)。
 
 ## 原始碼與相關指引 {#source-and-related-guidance}
 
 - [`core/security/labels.vr`](https://github.com/verum-lang/verum/blob/main/core/security/labels.vr) — 上述函式的宣告與實作。
-- [安全性指南](/zh-tw/docs/guides/security) — 應用程式安全性實務。
-- [區域（Regions）](/zh-tw/docs/stdlib/security/regions) — 記憶體區域 API 與限制。
+- [安全性指南](/zh-tw/docs/guides/security) — 應用程式安全實務。
+- [區域](/zh-tw/docs/stdlib/security/regions) — 記憶體區域 API 與限制。

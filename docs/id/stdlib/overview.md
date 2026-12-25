@@ -4,7 +4,7 @@ title: Ikhtisar Pustaka Standar
 description: "Satu pustaka standar Verum yang koheren — 53 modul inti yang disusun dalam hierarki ketergantungan 9-cincin, indeks tugas cepat, tipe semantik, dan ketersediaan runtime."
 locale: "id"
 canonicalId: "stdlib/overview"
-canonicalSha256: "e7fc2eed554f78f4"
+canonicalSha256: "0e42e13cea911355"
 slug: "/id/docs/stdlib/overview"
 ---
 
@@ -18,8 +18,8 @@ Alih-alih memisahkan pustaka di sepanjang batas alokator, Verum mengatur kapabil
 mount core.time.Duration;
 
 fn main() {
-    // Kosakata bahasa (Maybe, Result, List, Map, Set, Text, Heap, print, assert)
-    // tersedia secara otomatis melalui core.prelude.
+    // Kosakata bahasa (Maybe, Result, List, Map, Set, Text, Heap, assert)
+    // tersedia secara otomatis melalui core.prelude; `print` adalah bawaan kompilator.
     let mut tags: List<Text> = List.new();
     tags.push("systems".clone());
     tags.push("verified".clone());
@@ -65,7 +65,7 @@ fn main() {
 | --- | --- |
 | [`core.base`](/id/docs/stdlib/base) | `Maybe`, `Result`, `Ordering`, `Iterator`, protokol operator dan kapabilitas, `Heap`, `Shared`, `Cow`, `Cell`/`RefCell`, `panic`/`assert`, `env`, `serde`, `semver`, `glob`, `retry` |
 | [`core.collections`](/id/docs/stdlib/collections) | `List`, `Map`, `Set`, `Deque`, `BTreeMap`, `BTreeSet`, `BinaryHeap`, `LruCache`, `BloomFilter`, `Graph` |
-| [`core.text`](/id/docs/stdlib/text) | `Text` UTF-8, `Char`, `TextBuilder`, pemformatan, `Regex` Verum murni, literal bertag, pelipatan huruf (case-folding), numerik eksak ([`Decimal`](/id/docs/stdlib/decimal), `BigInt`, `BigDecimal`, `Rational`) |
+| [`core.text`](/id/docs/stdlib/text) | `Text` UTF-8, `Char`, `TextBuilder`, pemformatan, `Regex` Verum murni, literal bertag, pelipatan huruf (case-folding), numerik eksak ([`Decimal`](/id/docs/stdlib/decimal), `BigInt`, `BigDecimal`, `Rational`, `modular`) |
 | [`core.mem`](/id/docs/stdlib/mem) | Alokator CBGR (referensi generasional berbasis kapabilitas), `AllocationHeader` 32-byte, `ThinRef`/`FatRef`, kapabilitas, epoch, pointer bahaya (hazard pointers), arena |
 | [`core.intrinsics`](/id/docs/stdlib/intrinsics) | Intrinsik kompilator: aritmetika, bitwise, float, memori, atomik, SIMD, runtime, dan operasi tingkat rendah khusus arsitektur `@llvm_only` |
 
@@ -165,7 +165,7 @@ fn main() {
 | Modul | Tujuan |
 | --- | --- |
 | [`core.types`](/id/docs/stdlib/types) | Kind polimorfik, teori tipe kuantitatif (QTT), dan teori tipe dua tingkat (2LTT) |
-| [`core.logic`](/id/docs/stdlib/logic) | Kernel logika modal (Kripke) dan linear |
+| [`core.logic`](/id/docs/stdlib/logic) | Kernel logika modal (Kripke), linear, dan pemisahan (separation logic) |
 | [`core.concurrency`](/id/docs/stdlib/concurrency) | Model konkurensi bertipe: proses kalkulus-π dan tipe sesi |
 | [`core.control`](/id/docs/stdlib/control) | Kontinuasi terbatas (`shift` / `reset`) |
 | [`core.eval`](/id/docs/stdlib/eval) | Aljabar term call-by-push-value (CBPV) |
@@ -173,8 +173,8 @@ fn main() {
 | [`core.theory_interop`](/id/docs/stdlib/theory-interop) | Registri teori, translasi ekstensi-Kan, audit koherensi descent, dan protokol pertukaran JSON-RPC |
 
 :::info{title="Tentang core.prelude dan core/target"}
-- **`core.prelude`** didefinisikan secara sebaris (inline) di dalam `core/mod.vr` dan diimpor secara otomatis ke dalam setiap modul Verum (kecuali ditekan dengan `@no_implicit_prelude`). Modul ini mengikuti **hukum inklusi bahasa** yang ketat: hanya mengekspor ulang apa yang dibutuhkan oleh tata bahasa, pemeriksa tipe, dan `@derive(...)` (`Maybe`, `Result`, `Ordering`, protokol/operator/galat inti, model `Iterator` dan konstruktor rentang, pembantu `panic`/`assert`, `Heap`/`Shared`/`Cow`/`Cell`/`RefCell`, metode primitif, koersi, `Text`, `format_debug`/`format_debug_text`, dan `List`/`Map`/`Set` langsung dari modul pendefinisi Cincin 0-nya). Pustaka seperti `io`, `sync`, `time`, `math`, dan layanan `context` standar selalu di-mount secara eksplisit.
-- **`core/target/`** menyimpan artefak build dan audit lokal, bukan modul pustaka standar.
+- **`core.prelude`** didefinisikan secara sebaris (inline) di dalam `core/mod.vr` dan diimpor secara otomatis ke dalam setiap modul Verum (kecuali ditekan dengan `@no_implicit_prelude`). Modul ini mengikuti **hukum inklusi bahasa** yang ketat: hanya mengekspor ulang apa yang dibutuhkan oleh tata bahasa, pemeriksa tipe, dan `@derive(...)` (`Maybe`, `Result`, `Ordering`, protokol/operator/galat inti, model `Iterator` dan konstruktor rentang, pembantu `panic`/`assert`, `Heap`/`Shared`/`Cow`/`Cell`/`RefCell`, metode primitif, koersi, `Text`, `format_debug`/`format_debug_text`, dan `List`/`Map`/`Set` langsung dari modul pendefinisi Cincin 0-nya). `print` adalah bawaan kompilator alih-alih ekspor ulang prelude, dan pustaka seperti `io`, `sync`, `time`, `math`, dan layanan `context` standar selalu di-mount secara eksplisit.
+- **`target`** ditetapkan ke Cincin 1 di `core/rings.toml` untuk deskriptor target platform, sedangkan direktori `core/target/` pada disk menyimpan artefak build dan audit lokal alih-alih modul stdlib tingkat atas yang diterbitkan.
 :::
 
 ## Arsitektur berlapis {#layered-architecture}
@@ -189,24 +189,25 @@ Mount akar (`mount core.*;`) dihitung sebagai bergantung pada seluruh permukaan 
 
 | Cincin | Nama lapisan | Anggota (`core/rings.toml`) |
 | --- | --- | --- |
-| **0** | `primitive` *(kohesif)* | `base`, `types`, `intrinsics`, `collections.{list, map, set}`, `text.text` |
+| **0** | `primitive` *(kohesif)* | `base`, `types`, `intrinsics`, `collections.{list, map, set, slice}`, `text.{text, char, binary64}` |
 | **0.5** | `contract` | `context.random`, `base.serde` |
-| **1** | `platform` *(kohesif)* | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` |
+| **1** | `platform` *(kohesif)* | `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` |
 | **1.5** | `byte-primitive` | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.{hkdf, pbkdf2}`, `security.cipher`, `security.aead` |
-| **2** | `data` | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `id`, `math.frameworks.msfs.key_symbols`, `base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
-| **3** | `runtime` | `async`, `concurrency`, `runtime` (termasuk `runtime.thread`, `runtime.pool`), `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.{distributed, random_vec, stack_model}`, `theory_interop.coord` |
+| **2** | `data` | `collections`, `text`, `encoding`, `math`, `simd.bytes`, `logic`, `io`, `time`, `sync`, `net.url`, `sys.interrupt`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
+| **3** | `runtime` | `async`, `concurrency`, `runtime` (termasuk `runtime.thread`, `runtime.pool`), `context`, `control`, `tracing`, `metrics`, `signal`, `sys.signal`, `cache`, `action`, `eval`, `math.{distributed, random_vec, stack_model}`, `theory_interop.coord` |
 | **4** | `language-services` | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` |
-| **5** | `domain` | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop`, `math.{frameworks, foundations}`, `cache.adapters` |
+| **5** | `domain` | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `math.{frameworks, foundations}`, `cache.adapters`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop` |
 | **5.5** | `integration-client` | `security.spiffe.workload_api`, `security.x509.{crl_client, ocsp_client, verifier}`, `security.{sigstore, tuf, oidc, transparency_log, secrets}`, `mesh.xds.client`, `mesh.k8s` |
 
 **Hukum cincin:** sebuah modul pada cincin *N* hanya boleh bergantung pada cincin yang secara ketat berada di bawah *N*. Dua cincin ditandai *kohesif* karena ketergantungan timbal balik di dalamnya bersifat intrinsik dan bukan tidak disengaja: di Cincin 0, `Maybe` ↔ `Result` dan `base` ↔ `intrinsics` / `collections.list` membentuk satu kosakata bahasa yang tidak terpisahkan; di Cincin 1, `sync.atomic` yang didukung futex memanggil `sys` sementara inisialisasi `sys` menggunakan atomik, dan `intrinsics.lowlevel` membaca tabel fitur CPU `sys` sementara `sys` dibangun di atas intrinsik.
 
-**Penempatan mengikuti ketergantungan terukur, bukan topik:**
+**Penempatan mengikuti tepi ketergantungan aktual, bukan topik:**
 
-- **Kosakata bahasa di Cincin 0:** `collections.{list, map, set}` dan `text.text` berada di Cincin 0 karena `base` dan prelude bergantung langsung padanya, sementara sisa `collections` (B-tree, deque, cache LRU, filter Bloom) dan `text` (regex, pemformat) tetap di Cincin 2.
+- **Kosakata bahasa di Cincin 0:** `collections.{list, map, set, slice}` dan `text.{text, char, binary64}` berada di Cincin 0 karena `base` dan prelude bergantung langsung padanya, sementara sisa `collections` (B-tree, deque, cache LRU, filter Bloom) dan `text` (regex, pemformat) tetap di Cincin 2.
 - **Kontrak bebas-ketergantungan di Cincin 0.5:** `context.random` dan `base.serde` mendeklarasikan protokol dan tanda tangan `context` di atas tipe Cincin 0 saja, memungkinkan modul matematika dan pengodean Cincin 2 merujuknya tanpa bergantung ke atas pada layanan Cincin 3.
+- **Batas platform di Cincin 1:** `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd` portabel, `net.addr` tingkat-nilai, dan `base.env` membentuk batas OS dan perangkat keras; `simd.bytes` pemindaian-bita tingkat lebih tinggi, `net.url`, dan `sys.interrupt` berada di Cincin 2, serta `sys.signal` berada di Cincin 3.
 - **Primitif byte di Cincin 1.5:** intisari, MAC, entropi, operasi waktu-konstan, kurva, KDF (`hkdf`, `pbkdf2`), sandi, dan AEAD berada di bawah Cincin 2 dan Cincin 5 sehingga `collections`, `encoding`, `cog`, dan TLS/QUIC tidak pernah bergantung ke atas pada seluruh tumpukan `security`.
-- **Layanan runtime di Cincin 3:** `runtime.thread` dan `runtime.pool` berada di Cincin 3 bersama `async` dan `runtime`, sementara separuh klien berjaringan (`sigstore`, `tuf`, `oidc`, `secrets`, klien pencabutan `x509`, `spiffe.workload_api`, `mesh.xds.client`, `mesh.k8s`) berada di Cincin 5.5 di atas `net`.
+- **Layanan runtime di Cincin 3:** `runtime.thread`, `runtime.pool`, `signal`, dan `sys.signal` berada di Cincin 3 bersama `async` dan `runtime`, sementara separuh klien berjaringan (`sigstore`, `tuf`, `oidc`, `secrets`, klien pencabutan `x509`, `spiffe.workload_api`, `mesh.xds.client`, `mesh.k8s`) berada di Cincin 5.5 di atas `net`.
 
 Untuk hukum cincin lengkap, pengecualian yang dideklarasikan, dan aturan penegakan CI, lihat [arsitektur cincin pustaka standar](/id/docs/architecture/stdlib-ring-architecture).
 
@@ -274,7 +275,7 @@ Pembuatan (bake) arsip `runtime.vbca` default mengecualikan modul `embedded` dan
 
 ### Implementasi domain Verum murni dan penurunan parsial yang tersisa {#pure-verum-domain-implementations-and-remaining-partial-lowerings}
 
-Modul domain yang sebelumnya berupa stub di balik pengikatan eksternal kini menyediakan implementasi Verum murni yang dikompilasi langsung ke dalam `runtime.vbca`:
+Implementasi domain Verum murni yang dikompilasi langsung ke dalam `runtime.vbca` meliputi:
 
 - **`core.security`**: Pemasangan & tanda tangan ambang batas BLS12-381 Verum murni, ML-KEM (FIPS 203), ML-DSA (FIPS 204), SLH-DSA / SPHINCS+ (FIPS 205), Halo2 + KZG10, STARK + FRI, API Beban Kerja SPIFFE (gRPC/HTTP/2 melalui soket domain Unix), dan klien rahasia.
 - **`core.net`**: Tumpukan transport QUIC (`core.net.quic`) dan HTTP/3 (`core.net.h3`, `core.net.http3`) Verum murni, pembingkaian (framing), QPACK, serta lapisan rekaman/jabat tangan (handshake) TLS 1.3.

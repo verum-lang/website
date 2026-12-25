@@ -4,8 +4,10 @@ title: "레이아웃 레시피"
 description: "TermLayout, FlexLayout, GridLayout으로 해결하는 대표적인 레이아웃 패턴을 소개합니다."
 locale: "ko"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "d3ad7c06087765f5"
+canonicalSha256: "8259931366f80c6f"
 slug: "/ko/docs/stdlib/term/guides/layout-guide"
+status: unverified
+status_detail: "core.term.layout 레시피 가이드이며, core-tests/term/layout/constraint는 부분 커버리지를 갖추고 있으나 rect, flex, grid 스위트는 미검증 상태입니다."
 ---
 
 # 레이아웃 레시피 {#layout-recipes}

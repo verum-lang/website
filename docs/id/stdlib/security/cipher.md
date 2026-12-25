@@ -2,13 +2,17 @@
 sidebar_position: 5
 title: "cipher — AES + ChaCha20"
 description: "Primitif penyandi blok (AES) dan penyandi aliran (ChaCha20). Digunakan secara internal oleh konstruksi AEAD; jarang digunakan secara langsung."
+status: unverified
+status_detail: "Ring 1.5 (byte-primitive). Implementasi AES-128/256 dan ChaCha20 murni-Verum. Rangkaian kesesuaian tetap berstatus unverified dalam inventaris; vektor FIPS 197 AES blok-tunggal lulus di interpreter dan AOT, dan ChaCha20 lulus di bawah interpreter."
 locale: "id"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "14aa14cd22510693"
+canonicalSha256: "c416496b6a282dc9"
 slug: "/id/docs/stdlib/security/cipher"
 ---
 
 # `core.security.cipher` — penyandi simetris {#core-security-cipher-symmetric-ciphers}
+
+**Ring 1.5 (`byte-primitive`) — Penyandi blok AES-128/256 dan penyandi aliran ChaCha20 murni-Verum**
 
 ## Dua penyandi, keduanya digunakan melalui AEAD {#two-ciphers-both-used-through-aead}
 
@@ -280,9 +284,8 @@ yang hanya menggunakan operasi ARX *constant-time*.
 ### Vektor uji — FIPS 197 Lampiran C {#test-vectors-fips-197-appendix-c}
 
 Vektor bolak-balik (*round-trip*) enkripsi/dekripsi blok tunggal AES-128
-(FIPS 197 Appendix C.1) dan AES-256 (Appendix C.3) diverifikasi di
-`vcs/specs/L1-core/security/aes_block_kat.vr`, bersama pemeriksaan permukaan
-AES-GCM di `vcs/specs/L1-core/security/aes_gcm.vr`.
+(FIPS 197 Appendix C.1) dan AES-256 (Appendix C.3) cocok dengan keluaran
+FIPS 197 yang diterbitkan pada eksekusi interpreter maupun AOT.
 
 ---
 
@@ -412,7 +415,7 @@ menegakkan maksimum teks terang 2^32 × 64-byte per nonce sehingga pencacah
 tidak pernah mengalami wrap pada pasangan kunci/nonce yang sama). Nonce tetap
 konstan sepanjang pesan.
 
-### Saluran samping {#side-channels-1}
+### Profil saluran samping ChaCha20 {#chacha20-side-channel-profile}
 
 ChaCha20 secara bawaan bersifat *constant-time* dalam perangkat lunak — tanpa
 pencarian tabel, tanpa percabangan berdasarkan rahasia.
@@ -422,7 +425,7 @@ eksekusi *constant-time* dalam pure-Verum tanpa perangkat keras khusus.
 
 ### Vektor uji — RFC 8439 §2.3.2 {#test-vectors-rfc-8439-2-3-2}
 
-```
+```text
 key   = 00010203040506070809...1f (32 bytes, ascending)
 nonce = 000000090000004a00000000
 counter = 1
@@ -430,9 +433,6 @@ block =
     10f1e7e4d13b5915500fdd1fa32071c4 c7d1f4c733c068030422aa9ac3d46c4e
     d2826446079faa0914c2d705d98b02a2 b5129cd1de164eb9cbd083e8a2503c4e
 ```
-
-Lihat `vcs/specs/L1-core/security/chacha20_poly1305.vr` untuk pemeriksaan
-permukaan ChaCha20 dan ChaCha20-Poly1305.
 
 ---
 

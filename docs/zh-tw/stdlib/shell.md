@@ -1,76 +1,101 @@
 ---
 sidebar_position: 26
 title: "core.shell — 型別化 Shell 指令碼"
-description: "Verum 的 Shell 指令碼框架 — sh#\"...\" 標籤字面值、型別化 Pipeline / Transducer、GitCmd / DockerCmd DSL、CBGR 管理的檔案描述符，以及具權限型別的 Shell 上下文。"
+description: "Verum 的型別化 Shell 指令碼框架 — sh#\"...\" ShellCommand 字面值、具備重試／逾時／取消的 Executor、Pipeline 與 Transducer 組合、GitCmd/DockerCmd/KubectlCmd DSL、受 CBGR 管理的檔案描述子與鎖定、純內建操作、文字工具、互動提示、進度顯示、訊號與指令碼輔助函式。"
 status: regression-only
+status_detail: "直譯器一致性測試涵蓋 ShellResult/ShellError 與 ShellFlavour 跳脫處理。內建操作、執行器、背景工作、串流、文字工具與 DSL 的測試套件皆為 unverified，且 ShellContext 依賴注入分派至 exec 的接線尚未完成。"
 slug: "/zh-tw/docs/stdlib/shell"
 locale: "zh-tw"
 canonicalId: "stdlib/shell"
-canonicalSha256: "fe06e76bc5e63d33"
+canonicalSha256: "dbce575950f883dd"
 ---
 
 # `core.shell` — 型別化 Shell 指令碼 {#core-shell-typed-shell-scripting}
 
-`core.shell` 是 Verum 的 Shell 指令碼框架。它是 `bash` / `zsh` / `fish` 的實用對等方案，並結合了 Verum 帶給系統任務的型別化紀律：每個指令都是具備型別的 `ShellResult`，每個檔案描述符都是受 CBGR（基於權能與世代的參考）管理的資源，每項權限都是具型別的權能，且每個外部指令皆可接入 `MockLayer` 進行測試。
+**層級：** Ring 5（`domain`）· **掛載：** `mount core.shell.*;`
 
-此框架鎖定 Shell 等級的指令碼（取代 `bash` 的日常工作），同時不妥協 Verum 作為系統語言的驗證保證。一段 20 行的 `core.shell` 指令碼在擁有常見 Shell 便利性的同時，亦具備精化型別、權能紀律與可選的形式化驗證。
+`core.shell` 是 Verum 的 Shell 指令碼框架。它結合了 Shell 的人體工學（`sh#"..."` 標籤字面值、管線、glob 匹配、檔案監視器、互動提示、訊號以及行程內檔案／文字內建操作）與系統語言的保證：自動跳脫的指令插值、具型別的 `ShellResult` / `ShellError` 值、受 CBGR（基於權能與世代的參考）管理的仿射 OS 資源（`ShellFd`、`TempFile`、`FileLock`）、權能原則（`PermissionSet`），以及針對 `git`、`docker` 與 `kubectl` 的型別化指令 DSL。
 
-## 1. 單一匯入介面 {#1-single-import-surface}
+針對編排程序與檔案的自動化、建置、部署及 DevOps 指令碼，請選擇 `core.shell`。設計複雜的旗標／子命令引數介面時請選擇 [`core.cli`](./cli.md)，而要在 Verum 宿主應用程式中內嵌執行期指令碼直譯器時則請選擇 [`core.script`](./script.md)。
+
+## 快速入門 {#quick-start}
 
 ```verum
 mount core.shell.*;
+
+async fn main() -> Result<(), ShellError> {
+    let branch = git(GitCmd.Status { short: true, porcelain: true }).await?.ok()?;
+    if !branch.is_empty() {
+        print(f"Working tree changes:\n{branch.stdout()}");
+    }
+
+    let files = glob_files(&"src/**/*.vr")?;
+    let count = f"{files.len()}";
+    let summary = sh#"echo Found ${count} Verum sources".run_check().await?.ok()?;
+    print(f"{summary.text()}\n");
+    Result.Ok(())
+}
 ```
 
-透過這一行匯入，呼叫端即可存取：
+## 模組配置 {#module-layout}
 
-- `sh#"..."` — 標籤字面值 Shell 分派（剖析器層級）
-- `sh()` / `sh_check()` / `run()` — 函式層級的執行器
-- `Executor` — 支援逾時／重試／取消感知的指令執行器
-- `background()` / `parallel()` / `fanout()` / `fail_fast()` — 並行執行
-- `stream_lines()` / `stream_lines_bounded()` / `LineStream` — 串流處理
-- `Pipeline<A,B>` — 用於流暢管線的型別化建構器
-- `Transducer<A,B>` — 可組合的串流運算子
-- `GitCmd` / `DockerCmd` — 型別化指令 DSL
-- `cp` / `mv` / `rm` / `mkdir_p` / `cat` / `write` / `which` — 內建操作
-- `ShellFd` / `TempFile` / `FileLock` / `SharedFd` — CBGR 管理的資源
-- `ShellContext` / `PermissionSet` / `MockLayer` — 依賴注入（DI）原語
-- `Escaper` / `ShellEscape` / `ShellRaw` — 跳脫協定
-- `ShellResult` / `ShellError` — 回傳／錯誤型別
+`mount core.shell.*;` 會從所有子模組重新匯出主要 API 介面：
 
-## 2. 三個執行器函式 {#2-the-three-executor-functions}
+| 子模組 | 主要匯出項目 |
+| --- | --- |
+| `core.shell.command` | `ShellCommand`（`sh#"..."` 字面值的型別） |
+| `core.shell.exec` | `sh`、`sh_check`、`sh_with_cancel`、`run`、`run_with_cancel` |
+| `core.shell.executor` | `Executor`、`ShellRetryPolicy` |
+| `core.shell.result` | `ShellResult`、`ShellError`、`ExitStatus`、`ShellLinesIter` |
+| `core.shell.escape` | `ShellFlavour`、`ShellEscape`、`ShellRaw`、`Escaper`、`default_flavour`、`shell_join`、`shell_join_for`、`validate_sh` |
+| `core.shell.context` | `ShellContext`、`MockLayer`、`MockResponse`、`cd`、`set_env`、`cwd` |
+| `core.shell.permissions` | `PermissionSet`、`PermissionKind`、`parse_frontmatter` |
+| `core.shell.pipeline` | `Pipeline<A, B>`、`PipelineStage`、`pipeline` |
+| `core.shell.transducer` | `mapping`、`filtering`、`taking`、`dropping`、`taking_while`、`dropping_while`、`dedup_consecutive`、`flat_mapping`、`tap`、`compose`、`compose3`、`identity`、`list_appender`、`counter`、`drain`、`transduce_list`、`transduce_into`、`transduce_stateful`（以及來自 `core.base.iterator` 的 `Reducer`、`ReduceResult`、`Transducer`、`StatefulTransducer`） |
+| `core.shell.jobs` | `JobHandle`、`JobWait`、`background`、`background_with_grace`、`wait_all`、`parallel`、`parallel_bounded`、`fail_fast`、`fanout` |
+| `core.shell.stream` | `OverflowPolicy`、`StreamConfig`、`LineStream`、`stream_lines`、`stream_lines_bounded` |
+| `core.shell.resources` | `ShellFd`、`TempFile`、`FileLock`、`LockKind`、`SharedFd` |
+| `core.shell.builtins` | `cp`、`mv`、`rm`、`rm_rf`、`mkdir`、`mkdir_p`、`cat`、`cat_bytes`、`write`、`write_str`、`append`、`path_exists`、`is_file`、`is_dir`、`which`、`command_exists`、`temp_dir`、`temp_file` |
+| `core.shell.glob` | `glob`、`glob_with_hidden`、`glob_in`、`glob_files`、`glob_dirs` |
+| `core.shell.watch` | `WatchEvent`、`WatchFilter`、`WatchHandle`、`watch`、`watch_with`、`watch_native` |
+| `core.shell.interactive` | `input`、`input_opt`、`input_default`、`input_required`、`input_validated`、`password`、`confirm`、`confirm_default_yes`、`select`、`multi_select` |
+| `core.shell.progress` | `Progress`、`ProgressStyle`、`Spinner`、`SpinnerStop` |
+| `core.shell.signal` | `SignalGuard`、`trap`、`on_interrupt`、`on_terminate`、`cleanup_on_exit`、`with_trap`、`with_interrupt_trap`、`with_signal_ignored` |
+| `core.shell.text_utils` | `grep`、`grep_i`、`grep_v`、`grep_re`、`grep_capture`、`sed_replace`、`sed_replace_re`、`sed_each_line`、`awk_field`、`awk_field_sep`、`sort`、`uniq`、`sort_unique`、`Counts`、`wc`、`column_format`、`t_grep`、`t_sed` |
+| `core.shell.verify` | `NonEmpty<T>`、`BoundedText`、`EnvName`、`EnvValue`、`SemVerRef`、`PortNumber`、`HostName`、`DeployConfig`、`S3Bucket` |
+| `core.shell.script` | `args`、`arg`、`args_count`、`exit`、`exit_success`、`exit_failure`、`die`、`bootstrap`、`bootstrap_from_file`、`script_main` |
+| `core.shell.dsl.git` | `GitCmd`、`GitUrl`、`GitRefspec`、`GitBranch`、`ForceMode`、`GitLogFormat`、`git` |
+| `core.shell.dsl.docker` | `DockerCmd`、`DockerImage`、`DockerTag`、`PortMapping`、`VolumeMount`、`docker` |
+| `core.shell.dsl.kubectl` | `KubectlCmd<R>`、`KubeResource`、`Pod`、`Deployment`、`K8sService`、`ConfigMap`、`Secret`、`Namespace`、`KubeName`、`KubeNamespace`、`KubeOutput`、`kubectl` |
+
+## 指令執行（`core.shell.exec`、`core.shell.command`、`core.shell.executor`） {#command-execution-core-shell-exec-core-shell-command-core-shell-executor}
+
+### 核心執行器函式 {#core-executor-functions}
 
 | 函式 | 回傳型別 | 行為 |
 | --- | --- | --- |
-| `sh(&command).await` | `ShellResult` | 執行 Shell 文字並擷取 stdout、stderr 與結束狀態。若分派發生錯誤，會產生結束代碼為 255 的結果。 |
-| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | 執行 Shell 文字並將分派錯誤回傳給呼叫端。已完成的子程序會保留其結束狀態。 |
-| `run(&program, args).await` | `Result<ShellResult, ShellError>` | 直接將 `List<Text>` 引數傳遞給目標程式並擷取其輸出。 |
+| `sh(&command).await` | `ShellResult` | 透過 `<shell> -c` 執行指令文字；擷取 stdout、stderr 與結束狀態。分派錯誤會產生結束碼為 `255` 的合成結果。 |
+| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | 透過 `<shell> -c` 執行指令文字；將分派錯誤呈現為 `Result.Err`。已完成的子程序會保留其結束狀態（呼叫 `.ok()?` 可拒絕非零結束碼）。 |
+| `run(&program, args).await` | `Result<ShellResult, ShellError>` | 直接執行，傳入 `args: List<Text>` 而不經過 Shell 解譯。 |
+| `sh_with_cancel(&command, &token, grace).await` | `Result<ShellResult, ShellError>` | 可取消的 Shell 執行；送出 `SIGTERM`，並於 `grace`（`0` 使用預設 5 秒）後送出 `SIGKILL`。 |
+| `run_with_cancel(&program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | 具備相同寬限視窗終止行為的可取消直接執行。 |
 
-使用 `result.code()`、`result.stdout()` 與 `result.stderr()` 來檢視已完成的程序。呼叫 `result.ok()` 會將非成功結束轉換為包含指令、狀態與 stderr 的 `ShellError.NonZeroExit`。
+### `ShellResult` 與 `ShellError`（`core.shell.result`） {#shellresult-and-shellerror-core-shell-result}
 
-### 重試指令 {#retrying-a-command}
+`ShellResult` 會保留原始 stdout 與 stderr 位元組（UTF-8 解碼為選用）：`.stdout()`、`.text()`（去除前後空白）、`.lines()`、`.stderr()`、`.bytes()`、`.code()`、`.success()`、`.is_empty()`、`.elapsed()`、`.command_text()`、`.ok()`（將非零結束轉換為 `ShellError.NonZeroExit`），以及針對 stdout 行的 `IntoIterator`。
 
-`Executor.new().sh(&command).await` 與 `Executor.new().run(&program, args).await` 會傳回已完成子程序的狀態（包含非零結束狀態）。設定 `with_retry(policy)` 可將該非零結束視為 `ShellError.NonZeroExit`。只要仍有可用的重試次數，述詞便會收到該錯誤；第一次分派亦計入次數上限。後續成功的嘗試會傳回其自身的輸出；若重試被拒絕或次數耗盡，則傳回最後一次錯誤。
+每個 `ShellError` 變體皆公開 `command: Text` 欄位（亦可透過 `.command(&self) -> &Text` 讀取），並實作 `Display`、`Debug`、`Clone` 與 `Send`：
 
-`with_timeout(duration)` 會將單一期限套用至所有嘗試與退避（backoff）時間。`with_cancel(token)` 亦接受來自呼叫端的取消請求，兩者皆可中斷重試延遲。當正在執行的指令被取消時，執行器會停止子程序並傳回 `ShellError.Cancelled`。
-
-位於其他模組的呼叫端可以建構 `ShellError` 變體，或在 `match` 中繫結其具名欄位。每個變體皆會在公開的 `command: Text` 欄位中標明相關聯的指令。
-
-| 變體 | 其他公開欄位 |
+| `ShellError` 變體 | 額外公開欄位 |
 | --- | --- |
-| `NonZeroExit` | `status: ExitStatus`, `stderr: Text` |
+| `NonZeroExit` | `status: ExitStatus`、`stderr: Text` |
 | `SpawnFailed` | `reason: Text` |
 | `Timeout` | `after_ms: Int` |
 | `PermissionDenied` | `kind: Text` |
-| `ParseError` | `format: Text`, `cause: Text` |
+| `ParseError` | `format: Text`、`cause: Text` |
 | `Cancelled` | `reason: Text` |
 
-### 檔案系統 Glob 匹配 {#filesystem-globbing}
-
-`core.shell.glob.glob_in(base, pattern, include_hidden)` 會傳回明確基準目錄下符合條件且已排序的 `PathBuf` 值。`glob`、`glob_files` 與 `glob_dirs` 使用程序目前的工作目錄，並排除以點號開頭的名稱。`glob_with_hidden` 則允許呼叫端納入隱藏檔。`glob_files` 選擇一般檔案，`glob_dirs` 選擇目錄。符號連結可依其目標的種類進行匹配。走訪會進入真實目錄，並略過經由符號連結的向下走訪（包含指向祖先目錄的連結）。無效的模式會傳回 `ShellError.SpawnFailed`。
-
-`*` 僅限於單一路徑元件內匹配。結尾的 `**` 可消耗整個剩餘路徑，包含分隔符號。在 `**/file` 中，前綴會匹配零個或多個完整的目錄元件；此模式可匹配 `file` 與 `src/file`，並排除 `profile`。`?` 萬用字元則匹配單一位元組。
-
-## 3. 標籤字面值 Shell 分派 {#3-tagged-literal-shell-dispatch}
+### `ShellCommand` 與 `sh#"..."` 標籤字面值（`core.shell.command`） {#shellcommand-and-sh-tagged-literals-core-shell-command}
 
 ```verum
 let passwd = sh#"awk -F: '{print $1}' /etc/passwd".run_check().await?;
@@ -79,9 +104,44 @@ let count_str = f"{users.len()}";
 let summary = sh#"echo ${count_str} users".run_check().await?;
 ```
 
-`sh#"..."` 會建構一個 `ShellCommand` 值而不會立即執行；請呼叫 `.run().await` 或 `.run_check().await?` 來執行。每個 `${expr}` 內插運算式皆會自動透過 `Escaper` / `ShellEscape` 進行跳脫，使嵌入的值維持為單一安全的 Shell 權杖（token）。僅在刻意拼接受信任的 Shell 語法時，才於 `unsafe` 區塊內使用 `$unsafe{expr}`。
+`sh#"..."` 會建構具值語意的 `ShellCommand` 而不會立即執行。每個 `${expr}` 插值皆會透過 `ShellEscape` 自動跳脫，使插值資料成為單一安全的 Shell 權杖（token）；原始未加引號的拼接則需要在 `unsafe` 區塊內使用 `$unsafe{expr}`。
 
-## 4. 型別化管線與轉換器（Transducer） {#4-typed-pipelines-transducers}
+| `ShellCommand` 上的方法 | 簽章 | 行為 |
+| --- | --- | --- |
+| `new` | `fn(text: Text) -> ShellCommand` | 包裝已跳脫的指令文字 |
+| `as_text` | `fn(&self) -> &Text` | 借用所擷取的指令文字以供診斷 |
+| `run` | `async fn(&self) -> ShellResult` | 透過 `sh` 執行 |
+| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | 透過 `sh_check` 執行 |
+| `run_with_cancel` | `async fn(&self, token: &CancellationToken, grace: Duration) -> Result<ShellResult, ShellError>` | 透過 `sh_with_cancel` 執行 |
+| `run_with_timeout` | `async fn(&self, after: Duration) -> Result<ShellResult, ShellError>` | 於 `after` 後以 5 秒寬限期取消 |
+| `stream_lines` | `async fn*(&self) -> Result<Text, ShellError>` | 產出 stdout 行的非同步產生器 |
+| `stream_lines_bounded` | `async fn(&self, config: StreamConfig) -> Result<LineStream, ShellError>` | 具備背壓感知的 `LineStream` |
+| `pipe_to` | `fn(self, other: ShellCommand) -> ShellCommand` | 在單一 Shell 呼叫中串接為 `self \| other` |
+| `merge_stderr` | `fn(self) -> ShellCommand` | 附加 `2>&1` |
+| `redirect_stdout` | `fn(self, path: Text) -> ShellCommand` | 附加 `> path`（呼叫端須自行跳脫 `path`） |
+
+### `Executor` 與重試機制（`core.shell.executor`） {#executor-and-retries-core-shell-executor}
+
+`Executor` 是不可變建構器（`new`、`with_timeout`、`with_retry`、`with_cancel`、`with_grace`、`sh`、`run`、`run_idempotent`）。未設定重試原則時，`Executor.sh` 與 `Executor.run` 會回傳已完成子程序的狀態（包含非零結束碼）。設定 `with_retry(policy)` 時，非零結束碼會轉換為 `ShellError.NonZeroExit`，並在尚有剩餘嘗試次數時（`max_attempts` 包含首次嘗試）傳遞給 `policy.retry_on`。
+
+`ShellRetryPolicy` 建構子：`simple(max)`（指數全抖動 1 s–30 s，重試除 `PermissionDenied` 外的所有錯誤）、`on_exit_codes(max, codes)`（500 ms–15 s 抖動），以及 `custom(max, backoff, retry_on)`。
+
+`with_timeout(duration)` 會在所有嘗試與退避延遲之間強制執行單一總期限；`with_cancel(token)` 則將外部取消與該期限組合。任一者觸發時都會中斷重試休眠，並以 `ShellError.Cancelled` 終止活躍的子程序。
+
+## Shell 跳脫（`core.shell.escape`） {#shell-escaping-core-shell-escape}
+
+`core.shell.escape` 可跨四種 Shell 方言防止 Shell 注入攻擊：
+
+| 型別 / 函式 | 介面 | 角色 |
+| --- | --- | --- |
+| `ShellFlavour` | `Posix`、`Fish`、`Cmd`、`PowerShell`；`default_flavour()`（Linux/macOS 上為 `Posix`，Windows 上為 `Cmd`） | 選擇目標 Shell 的引號規則 |
+| `ShellEscape` | 具備 `fn shell_quote(&self, flavour: ShellFlavour) -> Text` 的協定。內建實作：`Text`、`Int`、`Bool`、`&T`、`List<T>`（以空白串接）、`Maybe<T>`（`None` 時為 `""`）、`ShellRaw`。 | `sh#"..."` 中 `${expr}` 的必要約束 |
+| `ShellRaw` | `ShellRaw.new(s: Text)`（`@unsafe_required`） | 支撐 `$unsafe{...}` 的原樣未加引號選擇退出機制 |
+| `Escaper` | `quote_for(&s, flavour)`、`posix(&s)`、`posix_safe_unquoted(&s)`、`single_quote(&s)`、`fish(&s)`、`powershell(&s)`、`cmd_exe(&s)` | 依方言進行單趟純引號跳脫 |
+| `shell_join` / `shell_join_for` | `fn<T: ShellEscape>(&[T]) -> Text` / `(items, flavour)` | 以空白串接已加引號的權杖 |
+| `validate_sh` | `fn(s: &Text) -> Bool` | 檢查單引號／雙引號是否平衡及尾端反斜線 |
+
+## 型別化管線與轉換器（`core.shell.pipeline`、`core.shell.transducer`） {#typed-pipelines-and-transducers-core-shell-pipeline-core-shell-transducer}
 
 ```verum
 let pipe = pipeline()
@@ -93,11 +153,17 @@ let pipe = pipeline()
 let result = pipe.run().await?;
 ```
 
-`pipeline()` 傳回一個 `Pipeline<Text, Text>`，其指令階段會以 Shell 管線（`|`）串接，而行處理階段（`with_filter`、`with_map`、`with_take`、`with_drop`、`with_transducer`）則依宣告順序對擷取到的 stdout 執行。`core.base.iterator.Transducer<A, B>` 會將針對 `B` 的化簡器（reducer）轉換為針對 `A` 的化簡器，每次呼叫可自行選擇其累加器型別。
+`pipeline()` 回傳一個 `Pipeline<Text, Text>`，其 `Command` 階段會以 Shell 管線串接，而行階段（`with_map`、`with_filter`、`with_take`、`with_drop`、`with_transducer`）則依宣告順序對擷取到的 stdout 執行。
 
-`core.shell.transducer.transduce_into(xs, transform, initial, sink)` 會依輸入順序消耗清單。恆等轉換（identity transformation）會將每個項目傳遞給 `sink`。傳回 `ReduceResult.Reduced(acc)` 會在下一個項目之前提早停止。空清單則會直接傳回初始累加器而不呼叫 `sink`。
+`core.shell.transducer` 針對 `core.base.iterator.{Reducer, ReduceResult, Transducer, StatefulTransducer}` 提供面向 Shell 的工廠函式：
 
-傳入 `counter` 作為 `sink` 即可從初始整數開始計數項目。
+| 類別 | 匯出項目 |
+| --- | --- |
+| 無狀態運算子 | `mapping(f)`、`filtering(pred)`、`flat_mapping(f)`、`tap(f)`、`identity()` |
+| 具狀態運算子 | `taking(n)`、`dropping(n)`、`taking_while(pred)`、`dropping_while(pred)`、`dedup_consecutive()` |
+| 組合 | `compose(t1, t2)`、`compose3(t1, t2, t3)` |
+| 接收槽（Sinks） | `list_appender()`、`counter(acc, item)`、`drain(acc, item)` |
+| 驅動器 | `transduce_list(xs, t)`、`transduce_into(xs, t, initial, sink)`、`transduce_stateful(xs, operation, &mut state, initial, sink)` |
 
 ```verum
 let inputs: List<Int> = [4, 8, 3];
@@ -105,149 +171,312 @@ let step: Reducer<Int, Int> = counter;
 let count = transduce_into(inputs, identity<Int>(), 70, step);  // 73
 ```
 
-`drain((), item)` 會釋放該項目並傳回 `ReduceResult.Continue(())`。同步化簡器要求其輸入型別具備同步清理能力。
+`transduce_into` 會依序消耗 `xs`，並在任何階段或接收槽回傳 `ReduceResult.Reduced(acc)` 時立即停止。對於具狀態的摺疊，請將 `StatefulTransducer.new(initial_state, operation)` 與 `let (mut state, operation) = stage.into_parts();` 配對使用，並將 `operation` 與 `&mut state` 傳遞給 `transduce_stateful`。
 
-若需有狀態的折疊（fold），請將操作與呼叫端的狀態分別傳遞給 `transduce_stateful(inputs, operation, &mut state, initial, sink)`。該操作會在第一個項目之前接收一次 `sink` 與可變狀態；傳回的化簡器會依序處理項目，並在遇到 `Reduced` 時停止。`StatefulTransducer.new(initial_state, operation)` 會將兩者配對以供儲存。使用 `let (mut state, operation) = stage.into_parts();` 可依值取回兩者並在折疊結束後檢視狀態。若累加器持有參考，其被參考對象在結果使用期間必須保持存活。
+## 型別化指令 DSL（`git`、`docker`、`kubectl`） {#typed-command-dsls-git-docker-kubectl}
 
-## 5. 型別化指令 DSL — `GitCmd`、`DockerCmd` {#5-typed-command-dsls-gitcmd-dockercmd}
+這三個 DSL 皆將指令建模為代數和型別，搭配經驗證的精化原子（`parse(Text) -> Result<T, ShellError>`）、`.render() -> Text` / `.render_for(ShellFlavour) -> Text` 引號轉譯器，以及透過 `sh_check` 轉譯並分派的第一級非同步執行器（`git`、`docker`、`kubectl`）。
 
-`GitCmd` 與 `DockerCmd` 是帶有記錄型變體的**和型別**，而非流暢建構器（fluent builder）：你指定子指令並填入其欄位即可。它們本身也不會執行指令——`render()` 會產生經過引號跳脫的指令文字，再由 `sh` 執行。兩個型別上都沒有 `.run()` 方法，也不存在 `GitCmd.log()` / `DockerCmd.build(..)` 建構函式。
+### `core.shell.dsl.git` {#core-shell-dsl-git}
+
+- **經驗證的原子與列舉：** `GitUrl.parse`、`GitRefspec.parse`、`GitBranch.parse`、`ForceMode`（`Force`、`ForceWithLease`）、`GitLogFormat`（`Oneline`、`Short`、`Medium`、`Full`、`Custom(Text)`）。
+- **`GitCmd` 變體：** `Clone`、`Commit`、`Log`、`Push`、`Pull`、`Checkout`、`Status`、`Add`、`Diff`。
+- **執行器：** `public async fn git(cmd: GitCmd) -> Result<ShellResult, ShellError>`。
 
 ```verum
-mount core.shell.{GitCmd, GitLogFormat, DockerCmd, DockerImage, sh};
+mount core.shell.{GitCmd, GitLogFormat, git};
 
-let cmd = GitCmd.Log {
-    format:    GitLogFormat.Oneline,   // Oneline | Short | Medium | Full | Custom(Text)
-    max_count: Maybe.None,
+let log = git(GitCmd.Log {
+    format:    GitLogFormat.Oneline,
+    max_count: Maybe.Some(20),
     author:    Maybe.Some("alice"),
     since:     Maybe.Some("1 week ago"),
     until:     Maybe.None,
     path:      Maybe.None,
-};
-let log = sh(&cmd.render()).await.ok()?;
+}).await?.ok()?;
+```
 
-let build = DockerCmd.Build {
+### `core.shell.dsl.docker` {#core-shell-dsl-docker}
+
+- **經驗證的原子與輔助函式：** `DockerImage.parse`、`DockerTag.parse`、`PortMapping.tcp(host, container)` / `udp(...)`、`VolumeMount.rw(host, container)` / `ro(...)`。
+- **`DockerCmd` 變體：** `Build`、`Run`、`Push`、`Pull`、`Stop`、`Logs`。
+- **執行器：** `public async fn docker(cmd: DockerCmd) -> Result<ShellResult, ShellError>`。
+
+```verum
+mount core.shell.{DockerCmd, DockerImage, docker};
+mount core.io.path.PathBuf;
+
+let img = docker(DockerCmd.Build {
     context:    PathBuf.from("."),
     tag:        DockerImage.parse("myapp:latest")?,
     file:       Maybe.Some(PathBuf.from("./Dockerfile")),
     target:     Maybe.None,
     no_cache:   false,
-    build_args: [("VERSION", "1.2.3")],   // 這是一個欄位，而非 `.build_arg` 步驟
-};
-let img = sh(&build.render()).await.ok()?;
+    build_args: [("VERSION", "1.2.3")],
+}).await?.ok()?;
 ```
 
-此 DSL 的核心價值在於**轉譯（RENDERING）**：每個欄位都會經過主機的引號跳脫規則（`render_for(flav)` 可選擇不同的 `ShellFlavour`），因此包含空白或引號的分支名稱或標籤絕不會突破其引數邊界。
-每個變體欄位皆對應一個具型別的旗標或運算元，拼寫錯誤的名稱會在編譯期直接報錯。
+### `core.shell.dsl.kubectl` {#core-shell-dsl-kubectl}
 
-## 6. CBGR 管理的資源 {#6-cbgr-managed-resources}
+`KubectlCmd<R: KubeResource>` 以實作 `KubeResource` 的標記型別參數化指令：
 
-`ShellFd`、`TempFile`、`FileLock` 與 `SharedFd` 擁有各自的作業系統控制代碼（handle），並在釋放（drop）時自動清理（`close`、`unlink`、建議性解鎖），無需繁瑣的 `defer` 樣板程式碼。
+| 標記型別 | `resource_name()` | `supports_logs()` | `supports_exec()` |
+| --- | --- | --- | --- |
+| `Pod` | `"pods"` | `true` | `true` |
+| `Deployment` | `"deployments"` | `true` | `false` |
+| `K8sService` | `"services"` | `false` | `false` |
+| `ConfigMap` | `"configmaps"` | `false` | `false` |
+| `Secret` | `"secrets"` | `false` | `false` |
+| `Namespace` | `"namespaces"` | `false` | `false` |
+
+- **經驗證的原子與列舉：** `KubeName.parse`（DNS-1123 標籤，≤ 63 字元）、`KubeNamespace.parse`、`KubeOutput`（`Wide`、`Json`、`Yaml`、`Name`、`Custom(Text)`）。
+- **`KubectlCmd<R>` 變體：** `Apply`、`Get`、`Describe`、`Delete`、`Logs`、`Exec`、`RolloutStatus`、`PortForward`。針對 `supports_logs()` / `supports_exec()` 為 `false` 的資源標記對 `Logs` 或 `Exec` 呼叫 `render` 會觸發 panic。
+- **執行器：** `public async fn kubectl<R: KubeResource>(cmd: KubectlCmd<R>) -> Result<ShellResult, ShellError>`。
+
+```verum
+mount core.shell.{KubectlCmd, KubeNamespace, KubeOutput, Pod, kubectl};
+
+let pods = kubectl<Pod>(KubectlCmd.Get {
+    name:           Maybe.None,
+    namespace:      Maybe.Some(KubeNamespace.parse("prod")?),
+    output:         KubeOutput.Wide,
+    all_namespaces: false,
+}).await?.ok()?;
+```
+
+## 純內建操作與檔案系統公用工具（`builtins`、`glob`、`watch`） {#pure-built-ins-and-filesystem-utilities-builtins-glob-watch}
+
+### 內建檔案與 PATH 操作（`core.shell.builtins`） {#built-in-file-and-path-operations-core-shell-builtins}
+
+建構於 `core.io.fs` 與 `core.base.env` 之上的純 Verum 實作，避免產生子程序，並呈現一致的 `Result<..., ShellError>` 錯誤：
+
+| 群組 | 函式 |
+| --- | --- |
+| 複製 / 移動 / 刪除 | `cp(from, to) -> Result<Int, ShellError>`、`mv(from, to)`（跨磁碟區時退回至複製加刪除）、`rm(path)`、`rm_rf(path)`（路徑已不存在時亦成功） |
+| 目錄 | `mkdir(path)`、`mkdir_p(path)` |
+| 讀取 / 寫入 | `cat(path) -> Result<Text, ShellError>`、`cat_bytes(path) -> Result<List<Byte>, ShellError>`、`write(path, &[Byte])`、`write_str(path, &Text)`、`append(path, &[Byte])` |
+| 查詢與 PATH | `path_exists(path)`、`is_file(path)`、`is_dir(path)`、`which(&program) -> Maybe<PathBuf>`（在 Windows 上檢查 `.exe`/`.cmd`/`.bat`）、`command_exists(&program)` |
+| 暫存輔助函式 | `temp_dir() -> PathBuf`、`temp_file() -> Result<TempFile, ShellError>` |
+
+### 檔案系統 glob 匹配（`core.shell.glob`） {#filesystem-globbing-core-shell-glob}
+
+`glob_in(base, pattern, include_hidden)` 會在指定的基底目錄下回傳依字典序排序的 `PathBuf` 值。`glob`、`glob_files`、`glob_dirs` 與 `glob_with_hidden` 則從程序工作目錄運作。`*` 停留於單一路徑元件內，`**` 可跨越多個分隔符號，`?` 比對一個非分隔符號位元組，而 `[abc]`/`[!abc]` 則比對字元類別。走訪會進入真實目錄並跳過沿著符號連結的向下走訪；無效模式會回傳 `ShellError.SpawnFailed`。
+
+### 監視路徑（`core.shell.watch`） {#watching-paths-core-shell-watch}
+
+`watch(pattern)` 每 200 ms 輪詢一次目前目錄；`watch_with(pattern, interval, filter)` 可設定輪詢間隔與 `WatchFilter`（`default()` 跳過初始比對並採用 100 ms 去彈跳；另有 `with_initial`、`with_debounce`、`with_pattern`）。`WatchEvent` 具四個變體：`Created { path }`、`Modified { path, prev_mtime, new_mtime }`、`Deleted { path }`、`Renamed { path }`（全部皆公開 `.path()`）。
+
+請在作用中的 `AsyncRuntime` 內啟動監視器，透過 `handle.receiver.recv_fut().await` 或 `handle.for_each(f).await` 讀取事件，並透過 `handle.job.kill().await` 停止。在 macOS 上，`watch_native(pattern)` 使用 `kqueue`（訂閱初始符合的路徑；`Modified` 攜帶 `Maybe.None` 時間戳記）。在 Linux 上，原生 inotify 編譯目前會失敗；在 Windows 上，`watch_native` 會退回至輪詢模式。
+
+## 純文字公用工具（`core.shell.text_utils`） {#pure-text-utilities-core-shell-textutils}
+
+在行程內取代產生 `grep`、`sed`、`awk`、`sort`、`uniq` 與 `wc` 的純函式替代方案：
+
+| 函式 / 型別 | 簽章 | 行為 |
+| --- | --- | --- |
+| `grep` / `grep_i` / `grep_v` | `(&Text, &List<Text>) -> List<Text>` | 精確子字串、不分大小寫或反向行篩選 |
+| `grep_re` / `grep_capture` | `(&Regex, &List<Text>) -> List<Text>` | 正規表示式行篩選 / 從每個符合行擷取第一個符合項 |
+| `sed_replace` / `sed_replace_re` | `(&Text, pattern/rx, &Text) -> Text` | 字面或正規表示式取代（支援 `$1`、`$2` 反向參考） |
+| `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | 逐行字面取代 |
+| `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | 依空白或顯式分隔符號進行從 0 起算的欄位擷取（缺少時為 `""`） |
+| `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | 字典序排序與連續去重複 |
+| `wc` / `Counts` | `(&Text) -> Counts { lines, words, bytes }` | 行數、字數與位元組數統計 |
+| `column_format` | `(&List<List<Text>>) -> Text` | 自動計算寬度並以空白填補的表格格式化器 |
+| `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | 相容於管線的轉換器包裝 |
+
+## 受 CBGR 管理的資源（`core.shell.resources`） {#cbgr-managed-resources-core-shell-resources}
+
+`ShellFd`、`TempFile` 與 `FileLock` 是 `affine` 型別，在卸除（drop）時會自動釋放 OS 控制代碼；`SharedFd` 則提供跨非同步任務的參考計數共享。
+
+| 型別 | 關鍵 API | 卸除行為 |
+| --- | --- | --- |
+| `ShellFd` | `from_file(File)`、`unsafe from_raw(Int)`、`as_raw()`、`close()`、`is_closed()` | 關閉底層的 `File` 描述子 |
+| `TempFile` | `new()`、`new_in(&PathBuf)`、`path()`、`file()`、`persist() -> PathBuf` | 關閉控制代碼並解除檔案連結，除非已呼叫 `persist` |
+| `FileLock` | `lock_exclusive(&Path)`、`lock_shared(&Path)`、`try_lock_exclusive(&Path) -> Result<Maybe<FileLock>, ShellError>`、`release()`；`LockKind`（`Shared`、`Exclusive`） | 釋放勸告性整檔鎖定並關閉檔案 |
+| `SharedFd` | `new(ShellFd)`、`clone()`、`as_raw()`、`is_unique()` | 當最後一個複本卸除時關閉描述子 |
 
 ```verum
 {
     let lock: FileLock = FileLock.lock_exclusive(&Path.from_str("/var/lock/myapp"))?;
-    // 在 `lock` 的生命週期內持有獨占鎖定
     do_critical_work();
-}  // 鎖定於此處自動釋放
+}  // 勸告性鎖定會在此處自動釋放
 ```
 
-## 7. Shell 權限 {#7-shell-permissions}
+## 上下文、權限與 `MockLayer`（`context`、`permissions`） {#context-permissions-and-mocklayer-context-permissions}
 
-`PermissionSet` 針對啟動程式、讀寫路徑、連線主機與存取環境變數分別持有獨立規則。請先以 `PermissionSet.deny_all()` 建立策略，再依需求啟用各項權能。每個 `with_*` 方法會取代該權能的允許清單；空清單則拒絕該權能的所有請求。
+### `ShellContext` 與自由輔助函式（`core.shell.context`） {#shellcontext-and-free-helpers-core-shell-context}
+
+`ShellContext` 封裝了工作目錄、附加環境覆寫、Shell 方言、Shell 執行檔、`PermissionSet`、可選的 `MockLayer`、`verbose` 與 `dry_run`：
+
+- **建構子：** `ShellContext.default()`、`ShellContext.for_tests()`（嚴格空模擬 + `PermissionSet.deny_all()`）、`ShellContext.at(path)`、`ShellContext.mock(responses)`、`ShellContext.lenient_mock(responses)`。
+- **可鏈接建構器：** `with_cwd`、`with_env`、`with_flavour`、`with_shell`、`with_permissions`、`with_verbose`、`with_dry_run`。
+- **解析輔助函式：** `effective_cwd() -> Maybe<Text>`、`configure_command(&mut Command)`、`resolve_shell() -> Text`、`shell_command_flag() -> Text`。
+- **自由輔助函式：** `cwd() -> Maybe<Text>`、`cd(path: &Text) -> ShellContext`、`set_env(key: &Text, value: &Text) -> ShellContext`。
+
+:::note{title="目前的 ShellContext 執行接線"}
+`core.shell.exec` 目前透過在內部呼叫 `ShellContext.default()` 來解析其上下文，而 `cd` / `set_env` / `cwd` 同樣從 `ShellContext.default()` 建構。自訂的 `provide ShellContext = ctx;` 作用域尚無法攔截 `sh()`、`sh_check()` 或 `run()`。
+:::
+
+### Shell 權限（`core.shell.permissions`） {#shell-permissions-core-shell-permissions}
+
+`PermissionSet` 攜帶各自獨立的可選允許清單（`run`、`fs_read`、`fs_write`、`net`、`env`）以及 `PermissionKind` 和型別（`Run`、`FsRead`、`FsWrite`、`Net`、`Env`）。請從 `PermissionSet.deny_all()` 開始，再透過 `with_run`、`with_fs_read`、`with_fs_write`、`with_net` 與 `with_env` 啟用權能，或使用 `PermissionSet.unrestricted()`。
 
 ```verum
 mount core.shell.context.PermissionSet;
 
 fn main() {
     let policy = PermissionSet.deny_all().with_env(["REGION"]).with_run(["build"]);
-    assert(policy.check_env("REGION").is_ok());
-    assert(policy.check_env("MODE").is_err());
-    assert(policy.check_run("/tools/build").is_ok());
+    assert(policy.check_env(&"REGION").is_ok());
+    assert(policy.check_env(&"MODE").is_err());
+    assert(policy.check_run(&"/tools/build").is_ok());
 }
 ```
 
-將該策略傳遞給 `ShellContext.with_permissions`。指令執行器在產生子程序之前會先檢查程式權限，若檢查失敗則傳回 `ShellError.PermissionDenied`。程式規則接受確切指令或其基底檔名（basename）；環境變數規則則比對完整的變數名稱。
+- `check_run` 比對精確程式路徑或其基底名稱（basename）。
+- `check_fs_read` / `check_fs_write` 將詞法正規化後的絕對路徑與字面目錄（涵蓋子代）或 glob 模式進行比較。
+- `check_net(host, port)` 比對精確主機、萬用字元網域（`*.example.invalid:443`）以及 IPv4/IPv6 CIDR（`[::1]:22`）；連接埠 `0` 表示請求僅檢查主機。
+- `check_env` 比對完整的變數名稱。
+- `parse_frontmatter(source)` 會將 `// !@permission(...)` 指示詞解析至 `deny_all()` 基線上（若無指示詞則回傳 `unrestricted()`）。
 
-使用 `with_fs_read` 與 `with_fs_write` 設定路徑規則。這兩項檢查會在經過詞法正規化後比對絕對路徑。字面目錄規則涵蓋其所有子孫路徑；如 `/project/out/*.log` 的 Glob 模式則選取符合的路徑。當呼叫端實際使用該路徑時，符號連結會由檔案系統解析。
+### `MockLayer` — 可測試的 Shell 指令碼 {#8-mocklayer-testable-shell-scripts}
 
-使用 `with_net` 設定確切主機、萬用字元網域，以及 IPv4 或 IPv6 網路。附加連接埠可進一步限制規則，例如 `*.example.invalid:443` 或 `[::1]:22`。傳入連接埠零的呼叫端表示請求僅檢查主機。
-
-`core.shell.permissions.parse_frontmatter` 會讀取 `// !@permission(...)` 指示，從全部拒絕策略開始並收集列出的授權；未包含指示的指令碼則會取得 `PermissionSet.unrestricted()`。若需在 Tier 0 與 Tier 1 AOT 之間取得 CLI 強制執行的指令碼權限，請使用 `// /// script` TOML 的 `permissions = [...]` frontmatter 以及 `verum run --allow` / `--deny-all`（詳見[指令碼模式](../getting-started/script-mode.md#frontmatter)）。
-
-## 8. MockLayer — 可測試的 Shell 指令碼 {#8-mocklayer-testable-shell-scripts}
-
-模擬層是透過一組 `MockResponse` 清單建立，並以靜態建構函式交給 `ShellContext`——不存在可串接的 `.mock(pattern, output)` 建構器：
+使用 `MockResponse.success(pattern, stdout)` 與 `MockResponse.failure(pattern, stderr, code)` 從 `MockResponse` 值列表建構模擬上下文：
 
 ```verum
 mount core.shell.context.{ShellContext, MockResponse};
 
 let ctx = ShellContext.mock([
-    MockResponse.success("git status".into(),
-                         "On branch main\nnothing to commit\n".into()),
-    MockResponse.success("docker ps".into(), "".into()),
+    MockResponse.success("git status", "On branch main\nnothing to commit\n"),
+    MockResponse.success("docker ps", ""),
 ]);
 ```
 
-`MockResponse.success(pattern, stdout)` 與 `MockResponse.failure(pattern, stderr, code)` 是兩個可用的建構函式。模式會先進行精確比對，其次為子字串比對；`"*"` 則是萬用匹配。`ShellContext.lenient_mock([..])` 行為相同，但關閉了 `strict_no_match`，因此未匹配的指令會落回真實 Shell 執行，而非拋出錯誤。
+`MockLayer.new(responses)` 採用嚴格模式（`strict_no_match = true`，遇未比對指令時引發 `ShellError.SpawnFailed`）；`MockLayer.lenient(responses)` / `ShellContext.lenient_mock(...)` 在未命中時會放行。比對會先檢查精確指令、再檢查子字串包含，最後檢查 `"*"` 萬用字元；`recorded_calls()` 回傳已分派指令的紀錄。
 
 :::caution{title="尚未接線至上下文系統"}
-`provide ShellContext = ctx;` 目前尚未傳遞至 `sh()` / `sh_check()`。
-兩者在內部（`core/shell/exec.vr`）皆透過呼叫 `ShellContext.default()` 來解析其上下文，因此透過 `provide` 提供的模擬上下文在建構後會被忽略——指令仍會實際啟動執行。
-
-`vcs/specs/L2-standard/shell/mock_context_integration.vr` 在其註解中也說明了相同情況，且出於同一原因它是一個 `typecheck-pass` 規格測試：它固定了已實作的建構介面，並未宣稱分派機制已接線完成。
-
-在該接線完成之前，請透過明確傳遞的 `ShellContext` 來使用模擬層，並從 `ShellResult` 讀取結果——`.stdout()`、`.text()`、`.lines()`、`.code()`、`.success()`。
+由於 `core.shell.exec` 目前在內部解析 `ShellContext.default()`，因此 `provide ShellContext = ctx;` 尚無法攔截 `sh()` 或 `sh_check()`。在上下文分派接線到位之前，請在測試中明確建構並調用 `MockLayer.dispatch(&cmd)`，並透過 `ShellResult` 存取子檢視結果。
 :::
 
-## 9. 背景工作 {#9-background-jobs}
+## 背景工作與串流（`jobs`、`stream`） {#background-jobs-and-streaming-jobs-stream}
 
-在執行中的非同步任務內呼叫 `background(command)` 或 `background_with_grace(command, grace)`。該工作會取得指令文字的所有權並立即傳回 `JobHandle`。使用 `command()` 檢視已提交的指令，並使用 `is_finished()` 檢查其狀態。
+### 背景工作（`core.shell.jobs`） {#background-jobs-core-shell-jobs}
+
+在活躍的非同步任務內呼叫 `background(command)` 或 `background_with_grace(command, grace)` 以取得 `JobHandle`（`command()`、`is_finished()`、`wait() -> JobWait`、`kill() -> JobWait`）。`wait()` 與 `kill()` 皆會消耗該控制代碼；對 `JobWait` 進行 await 會回傳 `Result<ShellResult, ShellError>`。
+
+| 編排器 | 簽章 | 語意 |
+| --- | --- | --- |
+| `wait_all` | `async fn(List<JobHandle>) -> List<Result<ShellResult, ShellError>>` | 依輸入順序 await 所有控制代碼 |
+| `parallel` | `async fn(List<Text>) -> List<Result<ShellResult, ShellError>>` | 並行執行所有指令；單一錯誤不會中止同儕 |
+| `parallel_bounded` | `async fn(List<Text>, max_in_flight: Int) -> List<Result<ShellResult, ShellError>>` | 當 `max_in_flight > 0` 時限制同時執行中的指令數量 |
+| `fail_fast` | `async fn(List<Text>) -> Result<List<ShellResult>, ShellError>` | 於第一個錯誤或非零結束碼時取消同儕；等待清理完成後回傳第一個錯誤 |
+| `fanout` | `async fn(List<Text>, NurseryErrorBehavior) -> Result<List<Result<ShellResult, ShellError>>, ShellError>` | 結構化 nursery 執行；非零結束碼映射為逐項 `NonZeroExit` |
+
+### 有界行串流（`core.shell.stream`） {#bounded-line-streaming-core-shell-stream}
+
+`stream_lines_bounded(&command, config).await` 回傳 `LineStream`（`receiver: Receiver<Result<Text, ShellError>>`、`job: JobHandle`，方法 `collect()` 與 `for_each(f)`）。`StreamConfig.default()` 設定 `buffer = 256`、`on_overflow = OverflowPolicy.Block`、`read_chunk = 8192`、`max_memory = 16 MiB`；預設組態 `StreamConfig.lossy(cap)`（`DropOldest`）與 `StreamConfig.sampled(cap, interval)`（`Sample(interval)`）加上 `OverflowPolicy.DropNewest` 及 `OverflowPolicy.Coalesce(fn(Text, Text) -> Text)` 可控制背壓。`stream_lines(&command)` 將此包裝為 `max_memory = 0` 的非同步產生器。
+
+## 互動提示、進度與訊號（`interactive`、`progress`、`signal`） {#interactive-prompts-progress-and-signals-interactive-progress-signal}
+
+### 互動提示（`core.shell.interactive`） {#interactive-prompts-core-shell-interactive}
+
+| 函式 | 簽章 | 行為 |
+| --- | --- | --- |
+| `input` / `input_opt` | `(&Text) -> Text` / `(&Text) -> Maybe<Text>` | 顯示提示並讀取一行（遇 EOF 時 `input_opt` 回傳 `Maybe.None`） |
+| `input_default` | `(&Text, &Text) -> Text` | 空白輸入時回傳 `default` |
+| `input_required` | `(&Text) -> Text` | 重複提示直到輸入非空值 |
+| `input_validated<T>` | `(&Text, fn(Text) -> Result<T, Text>) -> T` | 重複提示並印出 `× <msg>` 直到驗證器回傳 `Result.Ok` |
+| `password` | `(&Text) -> Text` | 讀取密碼行（平台的關閉回顯墊片目前為空操作，因此終端機回顯內建指令接線前輸入仍會顯示） |
+| `confirm` / `confirm_default_yes` | `(&Text) -> Bool` | `[y/N]`（預設 `false`）或 `[Y/n]`（預設 `true`） |
+| `select<T: Clone>` / `multi_select` | `(&Text, &[(Text, T)]) -> T` / `(&Text, &[Text]) -> List<Int>` | 編號選單選擇（以 1 起算顯示；`multi_select` 回傳以 0 起算的索引） |
+
+### 進度條與旋轉指示器（`core.shell.progress`） {#progress-bars-and-spinners-core-shell-progress}
+
+- `Progress`（`@must_consume`，實作 `Drop`）：`Progress.new(label, total)`、`.with_style(ProgressStyle)`（`Bar`、`Bar2`、`Counter`、`Percent`）、`.advance()`、`.set(current)`、`.done(message)`。透過歸位字元（carriage return）繪製經過時間與預估剩餘時間。
+- `Spinner`（`@must_consume`，實作 `Drop`）：`Spinner.start(label)` 使用 `SpinnerFrames.dots()` 在目前執行器上產生非同步動畫；`.stop(message) -> SpinnerStop` 回傳一個 `Future`，該 Future 會取消任務、清除該行並印出最終訊息。
+
+### 訊號攔截（`core.shell.signal`） {#signal-traps-core-shell-signal}
+
+| 項目 | 簽章 | 行為 |
+| --- | --- | --- |
+| `trap` | `fn(sig: Signal, handler: fn()) -> Result<(), SignalError>` | 安裝無環境捕捉的程序訊號處理常式 |
+| `on_interrupt` / `on_terminate` | `fn(handler: fn()) -> Result<(), SignalError>` | 為 `Signal.Int` / `Signal.Term` 安裝處理常式 |
+| `cleanup_on_exit` | `fn(handler: fn()) -> Result<(), SignalError>` | 在 `Int`、`Term` 與 `Hup` 上註冊 `handler` |
+| `with_trap<T>` / `with_interrupt_trap<T>` | `fn([sig,] handler: fn(), body: fn() -> T) -> T` | 透過 `SignalGuard` 進行作用域安裝並具 RAII 還原 |
+| `with_signal_ignored<T>` | `fn(sig: Signal, body: fn() -> T) -> T` | 在 `body` 執行期間忽略 `sig`，結束後重設處置方式 |
+| `SignalGuard` | `affine`、`@must_consume`；`install(sig, handler) -> Result<SignalGuard, SignalError>`、`release(self)` | 於 `release()` 或 `Drop` 時還原先前的 OS 訊號處置方式 |
+
+## 精化型別化的指令碼組態（`core.shell.verify`） {#refinement-typed-script-configuration-core-shell-verify}
+
+`core.shell.verify` 提供經解析的組態原子，若輸入無效則以 `ShellError.SpawnFailed` 拒絕：
+
+| 型別 | 驗證合約 | 存取子 |
+| --- | --- | --- |
+| `NonEmpty<T>` | `new(head)` / `from_list(xs)` — 至少需要一個元素 | `len()`、`first()`、`into_list()` |
+| `BoundedText` | `parse(value, min, max)` — 檢查 `min <= len <= max`；實作 `ShellEscape` | `as_text()` |
+| `EnvName` | `parse(s)` — 符合 `^[A-Za-z_][A-Za-z0-9_]*$` | `as_text()` |
+| `EnvValue` | `parse(s)` — 拒絕內嵌的 NUL（`\0`）位元組 | `as_text()` |
+| `SemVerRef` | `parse(s)` — 語意化版本字串 | `as_text()` |
+| `PortNumber` | `parse(n)` — 落於 `1..=65535` 之間的整數 | `as_int()` |
+| `HostName` | `parse(s)` — RFC-1123 主機名稱，≤ 253 字元 | `as_text()` |
+| `S3Bucket` | `parse(s)` — 3–63 個小寫字母／數字／點／連字號字元，不含 `..` | `as_text()` |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout_sec)` — 結合 `KubeName`、`SemVerRef`、`KubeNamespace`、`.yaml`/`.yml` 路徑與 `PortNumber` | 記錄欄位 |
+
+## 指令碼輔助函式（`core.shell.script`） {#script}
+
+為 `#!/usr/bin/env verum` 獨立 Shell 指令碼提供一站式公用工具：
+
+| 函式 | 簽章 | 行為 |
+| --- | --- | --- |
+| `args` | `fn() -> List<Text>` | 回傳使用者提供的 CLI 引數（不含 `argv[0]`） |
+| `arg` | `fn(n: Int) -> Maybe<Text>` | 回傳第 `n` 個使用者引數（從 0 起算） |
+| `args_count` | `fn() -> Int` | 使用者引數數量 |
+| `exit` / `exit_success` / `exit_failure` | `fn(code: Int) -> !` / `fn() -> !` | 立即以 `code`、`0` 或 `1` 結束程式 |
+| `die` | `fn(msg: &Text, code: Int) -> !` | 將 `msg` 印至 stderr 並以 `code` 結束程式 |
+| `bootstrap` | `fn(source: &Text) -> Result<ShellContext, ShellError>` | 將 `// !@permission(...)` 前置中繼資料解析為 `ShellContext` |
+| `bootstrap_from_file` | `fn(path: &Path) -> Result<ShellContext, ShellError>` | 讀取 `path` 並呼叫 `bootstrap` |
+| `script_main` | `async fn(body_outcome: Result<(), ShellError>) -> !` | `Result.Ok(())` 時以 `0` 結束，或於 `Result.Err` 時將 `error: ...` 印至 stderr 並以 `1` 結束 |
 
 ```verum
-mount core.shell.jobs.{JobWait, background_with_grace};
-mount core.time.duration.Duration;
+mount core.shell.script.{arg, die, script_main};
+mount core.shell.{sh_check, ShellError};
 
-fn start_background(command: Text, grace: Duration, cancel: Bool) -> JobWait {
-    let job = background_with_grace(command, grace);
-    if cancel { job.kill() } else { job.wait() }
+async fn run_task() -> Result<(), ShellError> {
+    let target = match arg(0) {
+        Maybe.Some(t) => t,
+        Maybe.None => die(&"usage: deploy.vr <environment>", 2),
+    };
+    let out = sh#"echo Deploying to ${target}".run_check().await?.ok()?;
+    print(f"{out.stdout()}");
+    Result.Ok(())
+}
+
+async fn main() {
+    script_main(run_task().await).await;
 }
 ```
 
-`wait()` 與 `kill()` 皆會消耗該控制代碼並傳回一個 `JobWait` future。等待它（await）即可取得 `Result<ShellResult, ShellError>`。正常結束會保留程序的結束代碼（包含非零代碼）以及 stdout 與 stderr。請求取消時會立即生效；執行中的程序會獲得指定的寬限期（grace period）以優雅終止，逾期後執行期會強制終止並回收該程序。
+## 狀態 {#status}
 
-`parallel(commands).await` 會依輸入順序傳回每個指令的結果。當上限為正數時，`parallel_bounded(commands, limit).await` 最多同時維持 `limit` 個指令執行中。兩者皆會保留每個已完成程序的結束狀態。
+| 子模組 | 狀態 | 一致性測試套件 |
+| --- | --- | --- |
+| `core.shell.escape` | **partial** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape)（已涵蓋 `ShellFlavour` 與 `default_flavour`；`Escaper` 字元迭代方法另行測試） |
+| `core.shell.result` | **regression-only** | [core-tests/shell/result](https://github.com/verum-lang/verum/tree/main/core-tests/shell/result) |
+| `core.shell.builtins` | **unverified** | [core-tests/shell/builtins](https://github.com/verum-lang/verum/tree/main/core-tests/shell/builtins) |
+| `core.shell.executor` | **unverified** | [core-tests/shell/executor](https://github.com/verum-lang/verum/tree/main/core-tests/shell/executor) |
+| `core.shell.jobs` | **unverified** | [core-tests/shell/jobs](https://github.com/verum-lang/verum/tree/main/core-tests/shell/jobs) |
+| `core.shell.stream` | **unverified** | [core-tests/shell/stream](https://github.com/verum-lang/verum/tree/main/core-tests/shell/stream) |
+| `core.shell.text_utils` | **unverified** | [core-tests/shell/text_utils](https://github.com/verum-lang/verum/tree/main/core-tests/shell/text_utils) |
+| `core.shell.dsl.git` | **unverified** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
+| `core.shell.dsl.docker` | **unverified** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
+| `core.shell.dsl.kubectl` | **unverified** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
+| `command`、`context`、`exec`、`glob`、`interactive`、`permissions`、`pipeline`、`progress`、`resources`、`script`、`signal`、`transducer`、`verify`、`watch` | **unverified** | 尚無獨立的測試套件目錄 |
 
-`fail_fast(commands).await` 依輸入順序傳回成功結果。若某個指令在較早的指令仍在執行時失敗，群組會取消其同儕指令並等待其清理完成，再傳回最先觀察到的錯誤。非零結束會產生帶有原始狀態與 stderr 的 `ShellError.NonZeroExit`。
+## 另請參閱 {#see-also}
 
-`fanout(commands, NurseryErrorBehavior.WaitAll).await` 會在 nursery 中執行指令，並為每個輸入傳回一個結果。非成功結束的指令會在其對應位置產生 `ShellError.NonZeroExit`。nursery 本身的任務失敗則透過外層 `Result` 回報。
-
-## 10. 串流 — 具邊界的行讀取器 {#10-streaming-bounded-line-readers}
-
-在作用中的 `AsyncRuntime` 內呼叫 `core.shell.stream.stream_lines_bounded(&command, config).await`。它會啟動 Shell 指令並傳回 `Result<LineStream, ShellError>`。接收端以 UTF-8 產生 stdout 的每一行；換行符號會被移除，最後一行亦可在 EOF 處結束。無效的 UTF-8 會產生帶有該指令的 `ShellError.SpawnFailed`。
-
-`StreamConfig.default()` 最多緩衝 256 行、每次讀取最多 8192 位元組，並將總 stdout（含換行符號）限制為 16 MiB。緩衝區滿時會使生產端等待。`StreamConfig.lossy(capacity)` 在緩衝區滿時會捨棄最舊的緩衝行。`StreamConfig.sampled(capacity, interval)` 會保留第一行，之後每間隔 `interval` 個位置保留一行。容量與間隔皆必須為正數。
-
-`stream.collect().await` 會將 `LineStream` 排空為 `Result<List<Text>, ShellError>`。等待 `stream.job.wait()` 可取得指令的結束狀態。`stream_lines(&command)` 非同步產生器使用有界預取（bounded prefetch），且沒有總位元組上限。
-
-### 監看路徑 {#watching-paths}
-
-`core.shell.watch.watch(pattern)` 每 200 ms 輪詢一次目前目錄。使用 `watch_with(pattern, interval, filter)` 可變更間隔或設定 `WatchFilter`。主 glob 與任何篩選模式皆比對相對於受監看目錄的路徑。在 glob 中請使用 `/` 分隔路徑元件。
-
-`WatchFilter.default()` 會略過既有的路徑並使用 100 ms 的防抖（debounce）視窗。`with_initial(true)` 會將既有符合項目回報為 `Created`。`with_pattern(pattern)` 會進一步限縮匹配項目。`with_debounce(window)` 會在視窗期滿時或之後的第一次掃描發布淨變更；若某變更在該次掃描前即已復原，則不會產生事件。零長度視窗會在觀察到變更的當次掃描立即發布事件。輪詢模式以一秒解析度比較修改時間。
-
-請在作用中的 `AsyncRuntime` 內啟動監看器。在 macOS 上，`watch_native(pattern)` 使用 kqueue 訂閱啟動時符合的路徑。原生重新命名事件攜帶作業系統回報的路徑；原生修改事件在兩個時間戳記欄位均攜帶 `Maybe.None`；輪詢修改事件則攜帶包含前一個與目前 Unix 時間戳記的 `Maybe.Some`。
-
-使用 `handle.receiver.recv_fut().await` 讀取事件。等待 `handle.job.kill()` 會請求取消，並在背景工作者停止後傳回 `ShellError.Cancelled`。當工作者結束時，事件接收端即會關閉。等待 `handle.job.wait()` 可觀察註冊或檔案系統錯誤。
-
-Linux 原生後端選擇 inotify 且目前無法編譯。在 Windows 上，`watch_native` 會退回使用輪詢監看器，其底層使用由原生 Windows 目錄搜尋控制代碼與檔案資訊查詢所支援的 `core.io.fs.read_dir` 與 `core.io.fs.metadata`。
-
-## 11. 交叉參考 {#11-cross-references}
-
-- [實戰手冊 → CLI 工具](../cookbook/cli-tool.md) — 使用 `core.shell` 建構完整的 CLI 應用程式。
-- [實戰手冊 → Shell 指令碼](../cookbook/shell-scripting.md) — `core.shell` 實用配方。
-- [教學 → CLI 工具](../tutorials/cli-tool.md) — 引導式步驟教學。
-- [標準程式庫 → io](./io.md) — 檔案 I/O 基礎。
-- [標準程式庫 → context](./context.md) — `ShellContext` 的依賴注入機制。
-- [語言 → 上下文系統](../language/context-system.md) — 底層語言介面。
-- [架構型別 → Capability](../architecture-types/primitives/capability.md) — 與 `PermissionSet` 相對應的架構設計。
+- [實戰指南：Shell 指令碼](../cookbook/shell-scripting.md) — 實用的 `core.shell` 食譜。
+- [實戰指南：建置 CLI 工具](../cookbook/cli-tool.md) — 結合使用 `core.cli` 與 `core.shell`。
+- [指令碼模式](../getting-started/script-mode.md) — 獨立指令碼、shebang 與 CLI `--allow` 沙盒隔離。
+- [`core.cli`](./cli.md) — 宣告式 CLI 引數剖析與驗證。
+- [`core.script`](./script.md) — 在 Verum 宿主程式中內嵌 Verum 指令碼。
+- [`core.io`](./io.md) — 底層檔案與程序原語。
+- [`core.context`](./context.md) — `ShellContext` 的依賴注入底層。

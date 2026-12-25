@@ -1,21 +1,23 @@
 ---
 sidebar_position: 4
 title: Key schedule TLS 1.3 (RFC 8446 §7)
-description: HKDF-Expand-Label, Derive-Secret e la catena di segreti early → handshake → master → traffico.
+description: HKDF-Expand-Label, Derive-Secret e la catena tipizzata EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret.
+status: unverified
+status_detail: "Le primitive del key schedule e i tipi di segreti a fasi sono implementati in core.net.tls13.keyschedule; una copertura dedicata in core-tests non è ancora stata registrata in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "987d812ed35cfcee"
+canonicalSha256: "0a59cf7da11443fb"
 slug: "/it/docs/stdlib/net/tls/keyschedule"
 ---
 
 # Key schedule TLS 1.3 — RFC 8446 §7 {#tls-1-3-key-schedule-rfc-8446-7}
 
-`core.net.tls13.keyschedule` implementa la catena completa dei segreti early →
-handshake → applicazione con fasi tipizzate. Il schedule attraversa quattro
-tipi di segreto (`EarlySecret`, `HandshakeSecret`, `MasterSecret`,
-`TrafficSecret`), memorizzando il materiale grezzo in `SecretBytes`:
+`core.net.tls13.keyschedule` implementa l'intera catena dei segreti
+early → handshake → applicazione della RFC 8446 §7.1 utilizzando tipi distinti
+per ogni fase (`EarlySecret`, `HandshakeSecret`, `MasterSecret`,
+`TrafficSecret`) supportati da `SecretBytes`:
 
-```
+```text
 PSK?                           DHE?
   │                             │
   ▼                             ▼
@@ -27,17 +29,17 @@ EarlySecret ──────► HandshakeSecret ──────► MasterSe
   │ e_exp_master                │                │ resumption_master
 ```
 
-Ogni transizione di fase è un metodo sul tipo della fase corrente: si deriva
-il salt per `HandshakeSecret.derive(...)` tramite
-`EarlySecret.to_handshake_input()` e il salt per `MasterSecret.derive(...)`
-tramite `HandshakeSecret.to_master_input()`. `SecretBytes` avvolge `List<Byte>`
-come trasportatore tipizzato di segreti; l'azzeramento automatico al rilascio
-non viene ancora emesso, quindi i chiamanti rilasciano o sovrascrivono
-esplicitamente i buffer sensibili quando richiesto.
+Le transizioni di fase sono metodi espliciti sul tipo della fase corrente:
+ottieni il salt di inoltro per `HandshakeSecret.derive(...)` tramite
+`EarlySecret.to_handshake_input()` e per `MasterSecret.derive(...)` tramite
+`HandshakeSecret.to_master_input()`. `SecretBytes` avvolge `List<Byte>` come
+contenitore tipizzato per segreti; l'azzeramento automatico al drop non è
+ancora emesso dal compilatore, pertanto i chiamanti devono sovrascrivere
+esplicitamente i buffer sensibili quando necessario.
 
-## HKDF-Expand-Label (§7.1) {#hkdf-expand-label-7-1}
+## `HKDF-Expand-Label` (§7.1) {#hkdf-expand-label-7-1}
 
-```
+```text
 HkdfLabel {
     uint16 length = Length;
     opaque label<7..255> = "tls13 " ++ Label;
@@ -47,201 +49,137 @@ HKDF-Expand-Label(Secret, Label, Context, Length) =
     HKDF-Expand(Secret, HkdfLabel, Length)
 ```
 
-API:
-
 ```verum
 mount core.net.tls13.cipher_suite.{HashKind};
 mount core.net.tls13.keyschedule.derive_secret.{LABEL_CLIENT_HS_TRAFFIC};
 mount core.net.tls13.keyschedule.hkdf_label.{hkdf_expand_label};
+mount core.security.kdf.hkdf.{HkdfError};
 
-let derived = hkdf_expand_label(
-    HashKind.Sha256,
-    secret_bytes,
-    &LABEL_CLIENT_HS_TRAFFIC,      // "c hs traffic"
-    transcript_hash.as_slice(),
-    32,
-)?;
+fn derive_client_hs(
+    secret_bytes: &[Byte],
+    transcript_hash: &List<Byte>,
+) -> Result<List<Byte>, HkdfError> {
+    hkdf_expand_label(
+        HashKind.Sha256,
+        secret_bytes,
+        &LABEL_CLIENT_HS_TRAFFIC,  // "c hs traffic"
+        transcript_hash.as_slice(),
+        32,
+    )
+}
 ```
 
-Formato wire `HkdfLabel` esatto al byte secondo RFC 8446 §7.1 per
-`"c hs traffic"`:
+Codifica wire di `HkdfLabel` per `"c hs traffic"` con un digest di trascrizione
+SHA-256 a 32 byte:
 
+```text
+[0x00 0x20]                                    // lunghezza = 32
+[0x12]                                         // len("tls13 c hs traffic") = 18
+["tls13 c hs traffic"]                         // 18 byte
+[0x20]                                         // lunghezza del contesto = 32
+[Hash(ClientHello || ServerHello)]             // 32 byte di contesto
 ```
-[0x00 0x20]                                    ← lunghezza = 32
-[0x12]                                         ← lunghezza di "tls13 " ++ etichetta (0x12 = 18)
-["tls13 c hs traffic"]                         ← 18 byte
-[0x20]                                         ← lunghezza del contesto = 32
-[Hash(ClientHello || ServerHello)]             ← byte del contesto
-```
 
-Vedere [`hkdf_expand_label_kat`](#references) e
-[`derive_secret_label_bytes`](#references).
+## `Derive-Secret` (§7.1) {#derive-secret-7-1}
 
-## Derive-Secret (§7.1) {#derive-secret-7-1}
-
-```
+```text
 Derive-Secret(Secret, Label, Messages) =
     HKDF-Expand-Label(Secret, Label, Transcript-Hash(Messages), Hash.length)
 ```
 
-Catalogo delle etichette (`core.net.tls13.keyschedule.derive_secret`):
+Etichette canoniche definite in `core.net.tls13.keyschedule.derive_secret`
+(tutte mutualmente distinte per la separazione di dominio):
 
 | Etichetta | Scopo |
-|-----------|-------|
+| --- | --- |
 | `"ext binder"` | Chiave binder PSK esterna |
 | `"res binder"` | Chiave binder PSK di ripresa |
-| `"c e traffic"` | Traffico iniziale del client (0-RTT) |
-| `"e exp master"` | Master esportatore iniziale |
+| `"c e traffic"` | Traffico early del client (0-RTT) |
+| `"e exp master"` | Master exporter early |
 | `"c hs traffic"` | Traffico handshake del client |
 | `"s hs traffic"` | Traffico handshake del server |
 | `"c ap traffic"` | Traffico applicativo del client |
 | `"s ap traffic"` | Traffico applicativo del server |
-| `"exp master"` | Segreto master esportatore |
+| `"exp master"` | Segreto master exporter |
 | `"res master"` | Segreto master di ripresa |
-| `"derived"` | Etichetta di inoltro tra fasi |
-| `"finished"` | Derivazione della chiave MAC Finished |
-| `"key"` / `"iv"` | Chiave / IV AEAD per singolo record |
-| `"traffic upd"` | Rotazione KeyUpdate |
-| `"resumption"` | Derivazione NST → PSK |
+| `"derived"` | Etichetta di inoltro tra fasi dello schedule |
+| `"finished"` | Derivazione della chiave MAC di `Finished` |
+| `"key"` / `"iv"` | Chiave AEAD per singolo record e IV statico |
+| `"traffic upd"` | Rotazione del segreto `KeyUpdate` |
+| `"resumption"` | Derivazione da `NewSessionTicket` a PSK |
 
-Vedere [`derive_secret_label_distinct`](#references) (supporto V1).
+## Segreti early, handshake e master (§7.1) {#early-handshake-and-master-secrets-7-1}
 
-## Segreto iniziale (§7.1) {#early-secret-7-1}
+### `EarlySecret` {#earlysecret}
 
+```text
+EarlySecret  = HKDF-Extract(0x00.., PSK?)          (PSK tutto a zero se assente)
+binder_key   = Derive-Secret(EarlySecret, "res binder" o "ext binder", "")
+c_e_traffic  = Derive-Secret(EarlySecret, "c e traffic", ClientHello)
+e_exp_master = Derive-Secret(EarlySecret, "e exp master", ClientHello)
+derived_es   = Derive-Secret(EarlySecret, "derived", "")
 ```
-EarlySecret = HKDF-Extract(0x00.., PSK?)         (PSK = 32/48 zeri se assente)
-binder_key    = Derive-Secret(EarlySecret, "{res|ext} binder", "")
-c_e_traffic   = Derive-Secret(EarlySecret, "c e traffic", ClientHello)
-e_exp_master  = Derive-Secret(EarlySecret, "e exp master", ClientHello)
-derived_es    = Derive-Secret(EarlySecret, "derived", "")
-```
 
-`early.early_exporter_master(&client_hello_hash)` accetta il digest del
-transcript fino al `ClientHello` completo, inclusi i binder PSK, e
-restituisce `Result<SecretBytes, HkdfError>`. Il suo output è di 32 byte per
-SHA-256 e 48 byte per SHA-384. L'helper per gli early data
-(`core.net.tls13.handshake.early_data.derive`) chiama questo metodo e deriva
-insieme `client_early_traffic`.
+- Costruisci con `EarlySecret.derive_no_psk(hash)` o `EarlySecret.derive_with_psk(hash, psk)`.
+- `early.early_exporter_master(&client_hello_hash)` accetta il digest della trascrizione fino al `ClientHello` completo (inclusi i binder PSK) e restituisce 32 byte per SHA-256 o 48 byte per SHA-384. `core.net.tls13.handshake.early_data.derive` calcola sia `client_early_traffic` sia `early_exporter_master`.
+- Deriva le chiavi binder PSK con `core.net.tls13.handshake.psk.derive_binder_key(&early, flavor)` utilizzando `BinderFlavor.ResumptionBinder` o `BinderFlavor.ExternalBinder`.
 
-Scegliere una chiave binder PSK con `derive_binder_key(&early, flavor)` da
-`core.net.tls13.handshake.psk`. Usare `BinderFlavor.ResumptionBinder` per un
-ticket di sessione e `BinderFlavor.ExternalBinder` per una PSK fornita
-esternamente. La scelta seleziona l'etichetta HKDF utilizzata dal key schedule
-e separa i due MAC binder per la stessa PSK e lo stesso transcript.
+### `HandshakeSecret` {#handshakesecret}
 
-`EarlySecret.derive_no_psk(hash)` produce la variante senza PSK in cui l'input
-PSK è il vettore di tutti zeri; `EarlySecret.derive_with_psk(hash, psk)`
-estrae da una PSK fornita. Vedere [`early_secret_paths`](#references) e
-[`early_data_budget`](#references).
-
-## Segreto di handshake (§7.1) {#handshake-secret-7-1}
-
-```
-HandshakeSecret = HKDF-Extract(derived_es, (EC)DHE shared)
+```text
+HandshakeSecret = HKDF-Extract(derived_es, segreto condiviso (EC)DHE)
 c_hs_traffic    = Derive-Secret(HandshakeSecret, "c hs traffic", CH..SH)
 s_hs_traffic    = Derive-Secret(HandshakeSecret, "s hs traffic", CH..SH)
 derived_hs      = Derive-Secret(HandshakeSecret, "derived", "")
 ```
 
-## Segreto master (§7.1) {#master-secret-7-1}
+### `MasterSecret` {#mastersecret}
 
+```text
+MasterSecret      = HKDF-Extract(derived_hs, 0x00..)
+c_ap_traffic      = Derive-Secret(MasterSecret, "c ap traffic", CH..SF)
+s_ap_traffic      = Derive-Secret(MasterSecret, "s ap traffic", CH..SF)
+exporter_master   = Derive-Secret(MasterSecret, "exp master", CH..SF)
+resumption_master = Derive-Secret(MasterSecret, "res master", CH..CF)
 ```
-MasterSecret       = HKDF-Extract(derived_hs, 0x00..)        (32/48 zeri)
-c_ap_traffic       = Derive-Secret(MasterSecret, "c ap traffic", CH..SF)
-s_ap_traffic       = Derive-Secret(MasterSecret, "s ap traffic", CH..SF)
-exporter_master    = Derive-Secret(MasterSecret, "exp master", CH..SF)
-resumption_master  = Derive-Secret(MasterSecret, "res master", CH..CF)
-```
 
-## Segreto di traffico → chiavi AEAD {#traffic-secret-aead-keys}
+## Dal segreto di traffico alle chiavi AEAD e `KeyUpdate` {#traffic-secret-to-aead-keys-and-keyupdate}
 
-La chiave e l'IV per singolo record sono derivati da
-`TrafficSecret.derive_keys(key_len, 12)` tramite `HKDF-Expand-Label`:
+`TrafficSecret.derive_keys(key_len, 12)` deriva la chiave AEAD per singolo
+record e l'IV statico a 12 byte:
 
-```
+```text
 key = HKDF-Expand-Label(traffic_secret, "key", "", key_len)
 iv  = HKDF-Expand-Label(traffic_secret, "iv",  "", 12)
 ```
 
-`AeadKind.key_len()` fornisce 16 byte per AES-128-GCM / AES-128-CCM e 32
-byte per AES-256-GCM / ChaCha20-Poly1305. `CipherSuite.is_supported()`
-negozia attivamente `TlsAes128GcmSha256`, `TlsAes256GcmSha384` e
-`TlsChaCha20Poly1305Sha256`.
+`AeadKind.key_len()` produce 16 byte per AES-128-GCM / AES-128-CCM e 32 byte
+per AES-256-GCM / ChaCha20-Poly1305. Le suite negoziate attivamente
+(`CipherSuite.is_supported()`) sono `TlsAes128GcmSha256`,
+`TlsAes256GcmSha384` e `TlsChaCha20Poly1305Sha256`.
 
-## Rotazione KeyUpdate (§4.6.3 + §7.1) {#keyupdate-rotation-4-6-3-7-1}
+### Rotazione `KeyUpdate` (§4.6.3) {#keyupdate-rotation-4-6-3}
 
-`TrafficSecret.next_generation()` fa avanzare il segreto di traffico
-applicativo:
+`TrafficSecret.next_generation()` fa avanzare un segreto di traffico applicativo:
 
-```
-next_traffic_secret = HKDF-Expand-Label(current_traffic_secret,
-                                        "traffic upd", "", Hash.len)
+```text
+next_traffic_secret = HKDF-Expand-Label(current_traffic_secret, "traffic upd", "", Hash.len)
 ```
 
-Il teorema V2 ([`v2_key_update_theorem`](#references)) verifica:
+Invarianti di aggiornamento delle chiavi in ciascuna direzione:
 
-- Monotonicità del contatore: `generation_{N+1} = generation_N + 1` per
-  direzione.
-- Limite di scarto tra peer: `|generation_tx - generation_rx| ≤ 1` in
-  qualsiasi momento.
-- Azzeramento della sequenza per record: `record_seq = 0` a ogni nuova
-  generazione.
+- Il contatore di generazione avanza monotonicamente (`generation + 1`) per ciascuna direzione.
+- Il divario tra la generazione di trasmissione e quella di ricezione rimane al massimo `1`.
+- Il contatore di sequenza per singolo record si azzera a `0` quando si installa il nuovo `AeadState` di generazione.
 
-## Chiave MAC Finished {#finished-mac-key}
+### Chiave MAC di `Finished` ed exporter (§4.4.4, §7.5) {#finished-mac-key-and-exporters-4-4-4-7-5}
 
-`TrafficSecret.finished_key()` deriva la chiave MAC per i messaggi `Finished`:
+- `TrafficSecret.finished_key()` espande `"finished"` per produrre la chiave HMAC per la verifica di `Finished`.
+- `MasterSecret.exporter_master(&transcript_after_server_fin)` ed `EarlySecret.early_exporter_master(&transcript_after_ch)` espongono i segreti master exporter RFC 8446 §7.5 per gli exporter di materiale chiave RFC 5705 (`derive_secret_with_empty_transcript` + `hkdf_expand_label`).
+- La protezione dei pacchetti QUIC **non** usa exporter RFC 5705: secondo RFC 9001 §5.1, `core.net.quic.connection_sm.keys.derive_space_keys` espande direttamente `TrafficSecret` di TLS 1.3 con `"quic key"`, `"quic iv"`, `"quic hp"` e `"quic ku"`.
 
-```
-finished_key = HKDF-Expand-Label(handshake_traffic_secret,
-                                 "finished", "", Hash.len)
-verify_data  = HMAC-Hash(finished_key, Transcript-Hash(everything))
-```
+## Vedi anche {#see-also}
 
-## Esportatore (RFC 5705 + §7.5) {#exporter-rfc-5705-7-5}
-
-```
-exporter(label, context, length) =
-    HKDF-Expand-Label(
-        Derive-Secret(exporter_master, label, ""),
-        "exporter", Hash(context), length
-    )
-```
-
-`MasterSecret.exporter_master(&transcript_after_server_fin)` ed
-`EarlySecret.early_exporter_master(&transcript_after_ch)` espongono i segreti
-master esportatori della RFC 8446 §7.5. I chiamanti che implementano
-esportatori RFC 5705 personalizzati li compongono con
-`derive_secret_with_empty_transcript` e `hkdf_expand_label`.
-
-QUIC **non** usa l'esportatore RFC 5705 per la protezione dei pacchetti: per la
-RFC 9001 §5.1, `core.net.quic.connection_sm.keys.derive_space_keys` espande
-direttamente il `TrafficSecret` TLS 1.3 con `HKDF-Expand-Label` utilizzando le
-etichette `"quic key"`, `"quic iv"`, `"quic hp"` e `"quic ku"` (per gli
-aggiornamenti delle chiavi).
-
-## Teorema V1 {#v1-theorem}
-
-`derive_secret` è iniettivo sulle etichette: etichette distinte producono
-byte di output distinti sotto l'assunzione HMAC standard. V1
-([`v1_derive_secret_theorem`](#references)) verifica staticamente la
-distinzione del catalogo delle etichette e il contratto sulla lunghezza
-dell'output tramite `verum verify`.
-
-## Riferimenti {#references}
-
-- `vcs/specs/L2-standard/net/tls13/hkdf_expand_label_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/derive_secret_label_bytes.vr`
-- `vcs/specs/L2-standard/net/tls13/derive_secret_label_distinct.vr`
-- `vcs/specs/L2-standard/net/tls13/early_secret_paths.vr`
-- `vcs/specs/L2-standard/net/tls13/early_exporter_master_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/keyschedule_typecheck.vr`
-- `vcs/specs/L2-standard/net/tls13/early_data_budget.vr`
-- `vcs/specs/L2-standard/net/tls13/traffic_directional_separation.vr`
-- `vcs/specs/L2-standard/net/tls13/traffic_phase_direction.vr`
-- `vcs/specs/L2-standard/net/tls13/key_update_rotation_distinct.vr`
-- `vcs/specs/L2-standard/net/tls13/v1_derive_secret_theorem.vr`
-- `vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr`
-- `vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr`
-- `vcs/specs/L2-standard/net/tls13/hash_kind_output_len.vr`
-- `vcs/specs/L2-standard/net/tls13/binder_flavor_label.vr`
-- `vcs/specs/L2-standard/net/kat/rfc8448_simple_1rtt.vr`
+- [Panoramica di `core.net.tls13`](/it/docs/stdlib/net/tls/) — mappa dei moduli e stato.
+- [Strato record](/it/docs/stdlib/net/tls/record-layer) — installazione di `TrafficKeys` in `AeadState`.
+- [Crittografia QUIC](/it/docs/stdlib/net/quic/crypto) — derivazione delle chiavi QUIC dai segreti di traffico TLS 1.3.

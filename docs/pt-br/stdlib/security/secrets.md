@@ -2,13 +2,17 @@
 sidebar_position: 11
 title: "secrets — Vault / cofres de segredos em nuvem"
 description: "Protocolo unificado SecretStore com backends para AWS Secrets Manager, GCP Secret Manager e HashiCorp Vault."
+status: unverified
+status_detail: "Ring 5.5 (integration-client); o tipo compartilhado AwsCredentials reside em core.security.aws_credentials (Ring 5). core-tests/security/secrets/core_protocol permanece não verificado no inventário, e os clientes Vault/AWS/GCP exigem acesso assíncrono de rede a um endpoint ao vivo ou local."
 locale: "pt-br"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "b16d3e203aabd78f"
+canonicalSha256: "d502a8f5a696bcd1"
 slug: "/pt-br/docs/stdlib/security/secrets"
 ---
 
 # `core.security.secrets` — cofres de segredos {#core-security-secrets-secret-stores}
+
+**Ring 5.5 (`integration-client`) — Protocolo unificado `SecretStore` com clientes Vault, AWS e GCP em Verum puro**
 
 :::note{title="Transporte HTTPS em Verum puro e configuração"}
 
@@ -358,9 +362,12 @@ async fn load_prod_credentials() -> Result<Secret, SecretError> {
   por meio de tokens de SA projetados.
 - `Chain([Environment, InstanceMetadata])` é um padrão comum —
   use variáveis de ambiente localmente, papel da instância em produção, mesmo código.
-- O acesso entre contas via `assume_role` é uma melhoria futura;
-  hoje, configure o cliente com credenciais que já estejam na
-  conta de destino.
+- `AwsCredentials` é definido em `core.security.aws_credentials` (Ring 5,
+  compartilhado com a assinatura S3 SigV4) e reexportado por
+  `core.security.secrets.aws` e `core.security.secrets`.
+- A assunção de papel entre contas (`AssumeRole`) não está incluída;
+  configure o cliente com credenciais já restritas ao escopo da conta
+  de destino.
 
 ---
 
@@ -516,10 +523,11 @@ auditoria.
 
 ### Backends de desenvolvimento / teste {#dev-test-backends}
 
-Um mock local `InMemorySecretStore` para testes é uma melhoria
-futura. Hoje, os testes são executados contra um servidor Vault dev
-local (`vault server -dev`) ou injetam um mock que implementa
-`SecretStore`.
+Nenhum mock em memória integrado acompanha `core.security.secrets`.
+Para testes locais, aponte os clientes para um servidor Vault dev local
+(`vault server -dev`), configure `AWS_ENDPOINT_URL_SECRETSMANAGER` /
+`GCP_SECRET_MANAGER_ENDPOINT`, ou forneça um tipo definido no teste que
+implemente `SecretStore`.
 
 ---
 

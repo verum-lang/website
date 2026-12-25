@@ -1,14 +1,18 @@
 ---
 sidebar_position: 7
 title: "ecc — kriptografi kurva eliptik"
-description: "Tanda tangan Ed25519, ECDH X25519, NIST P-256, ECVRF (RFC 9381), tanda tangan ambang ramah-pairing BLS12-381."
+description: "Tanda tangan Ed25519, ECDH X25519, ECDSA/ECDH NIST P-256, ECVRF (RFC 9381), dan tanda tangan ambang ramah-pairing BLS12-381."
+status: unverified
+status_detail: "Ring 1.5 (byte-primitive). Implementasi pure-Verum untuk Ed25519, NIST P-256, X25519, ECVRF, dan BLS12-381. Suite kesesuaian di bawah core-tests/security/ecc/* belum terverifikasi dalam inventaris; X25519 mereproduksi vektor RFC 7748 di bawah interpreter dan BLS12-381 berjalan secara natif di AOT Tingkat 1."
 locale: "id"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "d441de8fc6f84b75"
+canonicalSha256: "3671fdd4973d7c34"
 slug: "/id/docs/stdlib/security/ecc"
 ---
 
 # `core.security.ecc` — kriptografi kurva eliptik {#core-security-ecc-elliptic-curve-cryptography}
+
+**Ring 1.5 (`byte-primitive`) — Tanda tangan kurva eliptik, pertukaran kunci, VRF, dan pairing Verum murni**
 
 :::info{title="Implementasi kurva pure-Verum"}
 
@@ -31,12 +35,152 @@ Modul ini mendeklarasikan lima antarmuka kurva.
 | **`vrf`** | Edwards25519 (ECVRF, RFC 9381) | Verifiable Random Function — pemilihan pemimpin, sortisi, lotre, NSEC5. Menggunakan kembali pasangan kunci Ed25519. |
 | **`bls12_381`** | BLS12-381 (ramah-pairing) | Tanda tangan ambang + multi-sig + agregat, backend pairing ZK (Halo2 / KZG10). Diadopsi oleh Eth2 PoS, Drand, Filecoin, Zcash Sapling, sertifikat ringkas Algorand, Chia. |
 
-Pendalaman X25519 berikut ini secara historis menjadi jangkar halaman ini;
-bagian VRF dan BLS12-381 di bagian akhir mendokumentasikan primitif yang lebih baru.
+---
+
+## Ed25519 — `core.security.ecc.ed25519` (RFC 8032) {#ed25519-core-security-ecc-ed25519-rfc-8032}
+
+`core.security.ecc.ed25519` mengimplementasikan penandatanganan Ed25519
+deterministik dan verifikasi ketat RFC 8032 §5.1.7 dalam pure-Verum di atas
+GF(2^255 − 19). Ini adalah pilihan tanda tangan modern bawaan untuk SSH, JWT
+(`EdDSA`), COSE, sertifikat X.509, dan penandatanganan rilis.
+
+### Permukaan API {#api-surface}
+
+```verum
+mount core.security.ecc.ed25519.{
+    SEED_SIZE, PUBLIC_KEY_SIZE, SIGNATURE_SIZE,
+    Ed25519Seed, Ed25519PublicKey, Ed25519Signature,
+    Ed25519Error, Ed25519,
+    sign, public_key, verify,
+};
+
+public const SEED_SIZE: Int = 32;
+public const PUBLIC_KEY_SIZE: Int = 32;
+public const SIGNATURE_SIZE: Int = 64;
+
+public type Ed25519Seed is [Byte; 32];
+public type Ed25519PublicKey is [Byte; 32];
+public type Ed25519Signature is [Byte; 64];
+
+public type Ed25519Error is
+    | Malformed(Text)
+    | VerificationFailed
+    | BackendNotReady;
+```
+
+| Item | Tanda tangan | Catatan |
+|---|---|---|
+| `Ed25519.generate_seed` | `fn() -> Ed25519Seed` | Mengambil 32 byte dari `core.random.secure` |
+| `Ed25519.public_key` / `public_key` | `fn(seed: &[Byte; 32]) -> [Byte; 32]` | Penurunan kunci publik deterministik (`SHA-512(seed)`, clamping, `s * B`) |
+| `Ed25519.public_key_from_slice` / `public_key_bytes` | `fn(&[Byte]) -> Result<[Byte; 32] / List<Byte>, Ed25519Error>` | Masukan irisan divalidasi tepat 32 byte panjang seed |
+| `Ed25519.sign` / `sign` | `fn(seed: &[Byte; 32], message: &[Byte]) -> [Byte; 64]` | Penandatanganan deterministik RFC 8032 §5.1.6 (tanpa RNG saat menandatangani) |
+| `Ed25519.sign_from_slice` / `sign_bytes` | `fn(&[Byte], &[Byte]) -> Result<[Byte; 64] / List<Byte>, Ed25519Error>` | Penandatanganan berbasis irisan yang mengembalikan larik tetap atau `List<Byte>` |
+| `Ed25519.verify` / `verify` | `fn(public_key: &[Byte; 32], message: &[Byte], signature: &[Byte; 64]) -> Result<(), Ed25519Error>` | Verifikasi ketat RFC 8032 |
+| `Ed25519.verify_slices` | `fn(public_key: &[Byte], message: &[Byte], signature: &[Byte]) -> Result<(), Ed25519Error>` | Verifikasi ketat berbasis irisan |
+| `Ed25519.expanded_secret_key` | `fn(seed: &Ed25519Seed, public_key: &Ed25519PublicKey) -> [Byte; 64]` | Menghasilkan tata letak interop 64-byte `seed \|\| public_key` |
+
+### Semantik validasi ketat {#strict-validation-semantics}
+
+`verify` dan `verify_slices` menolak pengkodean non-kanonis serta titik
+berorde kecil sebelum memeriksa persamaan tanda tangan:
+
+- Skalar `S >= L` mengembalikan `Ed25519Error.Malformed`.
+- Pengkodean kunci publik terkompresi atau `R` yang non-kanonis, atau kunci
+  publik / `R` berorde kecil apa pun, mengembalikan `Ed25519Error.Malformed`.
+- Ketidakcocokan tanda tangan mengembalikan `Ed25519Error.VerificationFailed`
+  yang buta-nilai (tanpa rincian internal yang terekspos).
+
+### Contoh cepat — penandatanganan dan verifikasi Ed25519 {#quick-example-ed25519-sign-and-verify}
+
+```verum
+mount core.security.ecc.ed25519.{Ed25519, Ed25519Error};
+
+fn ed25519_roundtrip(msg: &[Byte]) -> Result<(), Ed25519Error> {
+    let seed = Ed25519.generate_seed();
+    let pk = Ed25519.public_key(&seed);
+    let sig = Ed25519.sign(&seed, msg);
+    Ed25519.verify(&pk, msg, &sig)
+}
+```
 
 ---
 
-## Apa itu ECDH dan mengapa kita membutuhkannya? {#what-is-ecdh-and-why-do-we-need-it}
+## NIST P-256 — `core.security.ecc.p256` (FIPS 186-5 / SEC 1) {#nist-p-256-core-security-ecc-p256-fips-186-5-sec-1}
+
+`core.security.ecc.p256` mengimplementasikan NIST P-256 (`secp256r1`) dalam
+pure-Verum dengan aritmetika Montgomery CIOS 8×32-bit, penjumlahan projektif
+lengkap Renes–Costello–Batina, penandatanganan ECDSA deterministik RFC 6979,
+penandatanganan ECDSA non-deterministik, kesepakatan kunci ECDH, dan konversi
+ASN.1 DER `ECDSA-Sig-Value` untuk interop X.509 / TLS / Sigstore.
+
+### Permukaan API {#api-surface-1}
+
+```verum
+mount core.security.ecc.p256.{
+    PRIVATE_KEY_SIZE, PUBLIC_KEY_UNCOMPRESSED_SIZE,
+    PUBLIC_KEY_COMPRESSED_SIZE, SHARED_SECRET_SIZE, SIGNATURE_SIZE,
+    P256PrivateKey, P256PublicKey, P256SharedSecret, P256Signature,
+    P256Error, P256,
+};
+
+public const PRIVATE_KEY_SIZE: Int = 32;
+public const PUBLIC_KEY_UNCOMPRESSED_SIZE: Int = 65;
+public const PUBLIC_KEY_COMPRESSED_SIZE: Int = 33;
+public const SHARED_SECRET_SIZE: Int = 32;
+public const SIGNATURE_SIZE: Int = 64;
+
+public type P256PrivateKey is [Byte; 32];
+public type P256PublicKey is { bytes: List<Byte> }; // 33 B terkompresi atau 65 B tak terkompresi SEC 1
+public type P256SharedSecret is [Byte; 32];
+public type P256Signature is [Byte; 64];            // r || s berlebar tetap
+
+public type P256Error is
+    | InvalidPrivateKey(Text)
+    | InvalidPublicKey(Text)
+    | InvalidSignature(Text)
+    | VerificationFailed
+    | DerDecodeError(Text)
+    | BackendNotReady;
+```
+
+| Kategori | Metode pada `P256` / `P256PublicKey` | Catatan |
+|---|---|---|
+| Pembuatan & impor kunci | `P256.generate_private_key()`, `P256.private_key_from_bytes(&[Byte; 32])`, `P256.public_key(&[Byte; 32])`, `P256.public_key_from_sk_slice(&[Byte])`, `P256.public_key_from_bytes(&[Byte])`, `P256PublicKey.into_bytes(self)` | Memvalidasi skalar privat dalam `[1, n - 1]` dan menolak titik SEC 1 di luar kurva atau identitas; `public_key` memancarkan SEC 1 tak terkompresi 65-byte (`0x04 \|\| x \|\| y`) |
+| Kesepakatan kunci ECDH | `P256.ecdh(&[Byte; 32], &P256PublicKey) -> Result<[Byte; 32], P256Error>`, `P256.ecdh_slices(&[Byte], &P256PublicKey) -> Result<List<Byte>, P256Error>` | Mengembalikan koordinat-`x` bersama big-endian 32-byte; teruskan melalui HKDF sebelum penggunaan simetris |
+| ECDSA deterministik (RFC 6979) | `P256.sign(&[Byte; 32], &[Byte])`, `P256.sign_slices(&[Byte], &[Byte])`, `P256.sign_prehashed(&[Byte; 32], &[Byte; 32])`, `P256.sign_prehashed_slices(&[Byte], &[Byte])` | Menurunkan nonce `k` secara deterministik melalui DRBG HMAC-SHA-256 (menghilangkan pemulihan kunci akibat penggunaan ulang nonce) |
+| ECDSA teracak | `P256.sign_random(&[Byte; 32], &[Byte])`, `P256.sign_random_slices(&[Byte], &[Byte])` | Menarik nonce CSPRNG segar `k` per tanda tangan |
+| Verifikasi ECDSA | `P256.verify(&P256PublicKey, &[Byte], &[Byte; 64])`, `P256.verify_slices(&P256PublicKey, &[Byte], &[Byte])`, `P256.verify_prehashed(&P256PublicKey, &[Byte; 32], &[Byte; 64])`, `P256.verify_prehashed_slices(&P256PublicKey, &[Byte], &[Byte])` | Pemeriksaan rentang ketat FIPS 186-5 §6.4.2 (`r, s` dalam `[1, n - 1]`) dan `VerificationFailed` yang buta-nilai |
+| Interop ASN.1 DER | `P256.signature_to_der(&[Byte; 64])`, `P256.signature_to_der_slice(&[Byte])`, `P256.signature_from_der(&[Byte])`, `P256.signature_from_der_bytes(&[Byte])` | Mengonversi antara `r \|\| s` berlebar tetap dan DER ketat `SEQUENCE { INTEGER r, INTEGER s }` (RFC 3279 §2.2.3) |
+
+### Contoh cepat — ECDSA P-256, pengkodean DER, dan ECDH {#quick-example-p-256-ecdsa-der-encoding-and-ecdh}
+
+```verum
+mount core.security.ecc.p256.{P256, P256Error};
+
+fn p256_sign_and_ecdh(msg: &[Byte]) -> Result<Bool, P256Error> {
+    let alice_sk = P256.generate_private_key();
+    let alice_pk = P256.public_key(&alice_sk)?;
+
+    // ECDSA RFC 6979 deterministik + round-trip DER untuk X.509 / TLS
+    let raw_sig = P256.sign(&alice_sk, msg)?;
+    let der_sig = P256.signature_to_der(&raw_sig);
+    let parsed_sig = P256.signature_from_der(der_sig.as_slice())?;
+    P256.verify(&alice_pk, msg, &parsed_sig)?;
+
+    // Kesepakatan kunci ECDH
+    let bob_sk = P256.generate_private_key();
+    let bob_pk = P256.public_key(&bob_sk)?;
+    let s1 = P256.ecdh(&alice_sk, &bob_pk)?;
+    let s2 = P256.ecdh(&bob_sk, &alice_pk)?;
+    Result.Ok(s1 == s2)
+}
+```
+
+---
+
+## X25519 — `core.security.ecc.x25519` (RFC 7748) {#x25519-core-security-ecc-x25519-rfc-7748}
+
+### Apa itu ECDH dan mengapa kita membutuhkannya? {#what-is-ecdh-and-why-do-we-need-it}
 
 Dua pihak ingin menyepakati rahasia bersama tanpa pernah mengirimkannya
 melalui jaringan. Solusi klasik: [pertukaran kunci Diffie–Hellman](https://en.wikipedia.org/wiki/Diffie%E2%80%93Hellman_key_exchange).
@@ -181,7 +325,7 @@ fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, _> {
         &mut aead_key,
     )?;
     // ... turunkan mac_key, nonce_iv dengan cara serupa ...
-    Ok(SessionKeys { aead: aead_key, /* ... */ })
+    Result.Ok(SessionKeys { aead: aead_key, /* ... */ })
 }
 ```
 
@@ -276,7 +420,7 @@ nol semua**. Hal ini dapat terjadi:
 
 RFC 8446 §7.4.2 dan RFC 7748 §6.1 keduanya mewajibkan penolakan rahasia bersama
 nol semua. `diffie_hellman` Verum melakukannya secara otomatis dan mengembalikan
-`Err(X25519Error.AllZeroOutput)`. Pemanggil harus memperlakukan galat ini sebagai
+`Result.Err(X25519Error.AllZeroOutput)`. Pemanggil harus memperlakukan galat ini sebagai
 kegagalan *handshake* yang fatal.
 
 ### Ukuran dan konversi {#sizes-and-conversions}
@@ -524,7 +668,7 @@ ambang + multi-sig (setiap rantai set-validator modern menggunakannya).
 Mencampur suite dalam satu agregat memicu `BlsError.AggregateMismatch` pada
 waktu eksekusi — aturan utama yang mencegah sebagian besar bug BLS di produksi.
 
-### Permukaan API {#api-surface}
+### Permukaan API {#api-surface-2}
 
 ```verum
 mount core.security.ecc.bls12_381.{

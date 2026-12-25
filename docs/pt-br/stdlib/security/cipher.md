@@ -2,13 +2,17 @@
 sidebar_position: 5
 title: cipher — AES + ChaCha20
 description: Primitivas de cifra de bloco (AES) e cifra de fluxo (ChaCha20). Usadas internamente pelas construções AEAD; raramente usadas diretamente.
+status: unverified
+status_detail: "Ring 1.5 (byte-primitive). Implementações de AES-128/256 e ChaCha20 em Verum puro. As suítes de conformidade permanecem não verificadas no inventário; vetores de bloco único do AES FIPS 197 passam no interpretador e em AOT, e ChaCha20 passa no interpretador."
 locale: "pt-br"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "14aa14cd22510693"
+canonicalSha256: "c416496b6a282dc9"
 slug: "/pt-br/docs/stdlib/security/cipher"
 ---
 
 # `core.security.cipher` — cifras simétricas {#core-security-cipher-symmetric-ciphers}
+
+**Ring 1.5 (`byte-primitive`) — Cifra de bloco AES-128/256 e cifra de fluxo ChaCha20 em Verum puro**
 
 ## Duas cifras, ambas usadas por meio de AEAD {#two-ciphers-both-used-through-aead}
 
@@ -290,9 +294,8 @@ que usa apenas operações ARX em tempo constante.
 ### Vetores de teste — FIPS 197 Apêndice C {#test-vectors-fips-197-appendix-c}
 
 Os vetores de ida e volta de cifragem/decifragem de bloco único AES-128
-(FIPS 197 Apêndice C.1) e AES-256 (Apêndice C.3) são verificados em
-`vcs/specs/L1-core/security/aes_block_kat.vr`, juntamente com verificações
-de superfície do AES-GCM em `vcs/specs/L1-core/security/aes_gcm.vr`.
+(FIPS 197 Apêndice C.1) e AES-256 (Apêndice C.3) correspondem às saídas
+publicadas da FIPS 197 tanto na execução no interpretador quanto em AOT.
 
 ---
 
@@ -425,7 +428,7 @@ QUIC impõem o máximo de 2^32 × 64 bytes de texto plano por nonce para que
 o contador nunca dê a volta sob o mesmo par chave/nonce). O nonce
 permanece fixo durante toda a mensagem.
 
-### Canais laterais {#side-channels-1}
+### Perfil de canais laterais do ChaCha20 {#chacha20-side-channel-profile}
 
 O ChaCha20 é nativamente em tempo constante por software — sem consultas
 em tabela, sem desvios sobre segredos. `core/security/cipher/chacha20.vr`
@@ -435,7 +438,7 @@ sem hardware especial.
 
 ### Vetores de teste — RFC 8439 §2.3.2 {#test-vectors-rfc-8439-2-3-2}
 
-```
+```text
 key   = 00010203040506070809...1f (32 bytes, crescente)
 nonce = 000000090000004a00000000
 counter = 1
@@ -443,9 +446,6 @@ block =
     10f1e7e4d13b5915500fdd1fa32071c4 c7d1f4c733c068030422aa9ac3d46c4e
     d2826446079faa0914c2d705d98b02a2 b5129cd1de164eb9cbd083e8a2503c4e
 ```
-
-Consulte `vcs/specs/L1-core/security/chacha20_poly1305.vr` para as
-verificações de superfície do ChaCha20 e do ChaCha20-Poly1305.
 
 ---
 

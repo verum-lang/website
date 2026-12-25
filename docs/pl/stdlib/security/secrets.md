@@ -2,13 +2,17 @@
 sidebar_position: 11
 title: "secrets — Vault / chmurowe magazyny sekretów"
 description: "Jednolity protokół SecretStore z backendami AWS Secrets Manager, GCP Secret Manager oraz HashiCorp Vault."
+status: unverified
+status_detail: "Pierścień 5.5 (integration-client); współdzielony typ AwsCredentials znajduje się w core.security.aws_credentials (Pierścień 5). core-tests/security/secrets/core_protocol pozostaje niezweryfikowane w inwentarzu, a klienci Vault/AWS/GCP wymagają asynchronicznego dostępu sieciowego do działającego lub lokalnego punktu końcowego."
 locale: "pl"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "b16d3e203aabd78f"
+canonicalSha256: "d502a8f5a696bcd1"
 slug: "/pl/docs/stdlib/security/secrets"
 ---
 
 # `core.security.secrets` — magazyny sekretów {#core-security-secrets-secret-stores}
+
+**Pierścień 5.5 (`integration-client`) — Jednolity protokół `SecretStore` z klientami Vault, AWS i GCP w czystym Verum**
 
 :::note{title="Transport HTTPS i konfiguracja w czystym języku Verum"}
 
@@ -357,9 +361,12 @@ async fn load_prod_credentials() -> Result<Secret, SecretError> {
   za pomocą projektowanych tokenów SA.
 - `Chain([Environment, InstanceMetadata])` to popularny wzorzec —
   używaj zmiennych środowiskowych lokalnie, roli instancji na produkcji, ten sam kod.
-- Dostęp między kontami przez `assume_role` jest planowanym rozszerzeniem;
-  obecnie konfiguruj klienta za pomocą poświadczeń już należących do
-  konta docelowego.
+- `AwsCredentials` jest zdefiniowany w `core.security.aws_credentials` (Pierścień 5,
+  współdzielony z podpisywaniem S3 SigV4) i re-eksportowany przez
+  `core.security.secrets.aws` oraz `core.security.secrets`.
+- Przejęcie roli między kontami (`AssumeRole`) nie jest uwzględnione;
+  konfiguruj klienta za pomocą poświadczeń ograniczonych już do konta
+  docelowego.
 
 ---
 
@@ -514,10 +521,11 @@ Sekrety należą do magazynu sekretów. **Nietajna** konfiguracja
 
 ### Backendy deweloperskie / testowe {#dev-test-backends}
 
-Lokalny mock `InMemorySecretStore` do testów jest planowanym
-rozszerzeniem. Obecnie testy uruchamia się wobec lokalnego serwera deweloperskiego
-Vault (`vault server -dev`) albo wstrzykuje się mock implementujący
-`SecretStore`.
+W `core.security.secrets` nie jest dostarczany żaden wbudowany mock magazynu
+w pamięci. Do testów lokalnych skieruj klientów na lokalny serwer deweloperski
+Vault (`vault server -dev`), skonfiguruj `AWS_ENDPOINT_URL_SECRETSMANAGER` /
+`GCP_SECRET_MANAGER_ENDPOINT` lub dostarcz typ zdefiniowany w testach
+implementujący `SecretStore`.
 
 ---
 

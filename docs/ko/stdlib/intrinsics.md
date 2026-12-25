@@ -1,11 +1,11 @@
 ---
 sidebar_position: 5
 title: 내장 함수
-description: 700개 이상의 컴파일러 내장 함수 — 산술, 비트 연산, 부동 소수점, 메모리, 원자적 연산, 텐서, GPU, 런타임, 저수준 연산.
+description: "컴파일러 내장 함수 — 산술, 비트 연산, 부동 소수점, 메모리, 원자적 연산, 텐서, GPU, 런타임 및 저수준 하드웨어 연산."
 status: partial
 locale: "ko"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "e514a24e00798f03"
+canonicalSha256: "49fc92b63e75fd0e"
 slug: "/ko/docs/stdlib/intrinsics"
 ---
 
@@ -13,24 +13,29 @@ slug: "/ko/docs/stdlib/intrinsics"
 
 컴파일러가 제공하는 Verum 코드와 CPU/런타임 연산 간의 브리지입니다. 상위 수준 표준 라이브러리 모듈은 이를 안전한 API로 감싸며, 이 페이지는 런타임 작성자, 드라이버 개발자, 미세 최적화 전문가를 위해 원시 인터페이스를 나열합니다.
 
-31개 파일에 걸쳐 **약 700개의 공개 내장 함수**가 범주별로 묶여 있습니다.
+### 링 계층: Ring 0 대 Ring 1 {#ring-layering-ring-0-vs-ring-1}
 
-| 범주 | 파일 | 대략적인 개수 |
+| 하위 트리 | 링 | 이유 |
 |---|---|---|
-| [산술 연산](#arithmetic) | `arithmetic.vr` | 100+ |
-| [비트 연산](#bitwise) | `bitwise.vr` | 40+ |
-| [부동 소수점](#float) | `float.vr` | 100+ |
-| [원자적 연산](#atomic) | `atomic.vr` | 80+ |
-| [메모리](#memory) | `memory.vr` | 50+ |
-| [타입 정보](#type-info) | `type_info.vr` | 2 |
-| [변환](#conversion) | `conversion.vr` | 40+ |
-| [제어](#control) | `control.vr` | 20 |
-| [플랫폼](#platform) | `platform.vr` | 10 |
-| [SIMD](#simd) | `simd.vr` | 30+ |
-| [텐서](#tensor) | `tensor.vr` | 70+ |
-| [GPU](#gpu) | `gpu.vr` | 50+ |
-| [런타임](#runtime) | `runtime/*.vr` | 80+ |
-| [저수준](#low-level) | `lowlevel/*.vr` | 90+ |
+| `core.intrinsics` (`arithmetic`, `bitwise`, `float`, `atomic`, `memory`, `type_info`, `conversion`, `control`, `platform`, `simd`, `tensor`, `gpu`, `runtime.*`) | **Ring 0 (`primitive`, cohesive)** | `core.base` (`Maybe`, `Result`) 및 `core.types`와 상호 의존하는 핵심 컴파일러 인식 프리미티브입니다. |
+| `core.intrinsics.lowlevel` (`x86_64`, `aarch64`, `kernel`, `mmio`) | **Ring 1 (`platform`, cohesive)** | 하드웨어 기능 프로빙(`lowlevel.aarch64`)은 `core.sys.linux.auxv`를 읽으며, `core.sys`는 이 내장 함수들 위에 직접 구축됩니다. |
+
+| 범주 | 모듈 / 파일 | 역할 |
+|---|---|---|
+| [산술 연산](#arithmetic) | `arithmetic.vr` | 검사, 래핑, 포화, 오버플로 보고 및 광폭 정수/수치 산술 |
+| [비트 연산](#bitwise) | `bitwise.vr` | 비트 조작, 시프트, 회전, 퍼널 시프트, 1/0 비트 계수, 바이트/비트 스왑 |
+| [부동 소수점](#float) | `float.vr` | 초등 수학, 반올림, FMA/FMS, IEEE 754 분류 및 비트 재해석 |
+| [원자적 연산](#atomic) | `atomic.vr` | 제네릭 및 폭 지정 원자적 로드, 스토어, CAS, RMW 연산 및 메모리/컴파일러 펜스 |
+| [메모리](#memory) | `memory.vr` | 일괄/타입 지정 복사, 원시 포인터, 슬라이스, `uninit`/`zeroed`, `list_storage_move`, volatile 블록 |
+| [타입 정보](#type-info) | `type_info.vr` | 컴파일 타임 레이아웃 속성(`size`, `alignment`, `stride`, `bits`, `id`, `name`), `needs_drop`, `min_align` |
+| [변환](#conversion) | `conversion.vr` | 수치 캐스트, `bitcast`, 엔디안 바이트 변환, IEEE 754 비트 코덱 |
+| [제어](#control) | `control.vr` | 분기 힌트(`likely`/`unlikely`/`expect`), `trap`/`abort`/`panic`, `catch_unwind`, OS RNG |
+| [플랫폼](#platform) | `platform.vr` | 대상 쿼리(`is_debug`, `target_os`/`arch`, `target_has_atomic`/`feature`), `rdtsc`/`rdtscp`, `spin_hint` |
+| [SIMD](#simd) | `simd.vr` | 레인 수준 벡터 스플랫, 추출/삽입, 셔플, 산술, 축소, 마스크 |
+| [텐서](#tensor) | `tensor.vr` | 불투명 핸들 텐서 생성, 형상, 선형대수, 축소, 합성곱, 정규화 |
+| [GPU](#gpu) | `gpu.vr` | 장치 관리, 할당, 전송, 스트림, 이벤트, 그래프 캡처, 커널 실행 |
+| [런타임](#runtime) | `runtime/*.vr` | 비동기 연산, CBGR, I/O 엔진, 원시 메모리, OS 시스템 콜, 스크립팅, 동기화, 텍스트, 계층, 시간, TLS용 `@requires_runtime` ABI |
+| [저수준](#low-level) | `lowlevel/*.vr` | Ring 1 아키텍처별 하드웨어 내장 함수(`x86_64`, `aarch64`, `kernel`, `mmio`) |
 
 자주 볼 수 있는 어노테이션은 다음과 같습니다.
 - `@vbc_direct_lowering` — VBC(Verum 바이트코드)에 전용 opcode가 있습니다.
@@ -52,30 +57,25 @@ slug: "/ko/docs/stdlib/intrinsics"
 ## 하위 모듈별 적합성 상태 {#conformance-status-by-submodule}
 
 상태는 [상태 규칙](./status-convention.md)을 따르며, 적합성 테스트 스위트는 `core-tests/intrinsics/<module>/` 아래에 있습니다.
-"양쪽 계층"은 `verum test --interp`와 `--aot` 모두에서 스위트가 통과함을 뜻합니다.
 
-| 하위 모듈 | 상태 | 현황 |
+| 하위 모듈 | 상태 | 적합성 스위트 및 비고 |
 |---|---|---|
-| `arithmetic` | partial | 정수 덧셈, 뺄셈, 곱셈에서 제네릭 검사(checked) 및 포화(saturating) 함수는 피연산자의 선언된 범위를 사용합니다. 다른 연산 계열은 별도의 검증이 필요합니다. |
-| `bitwise` | complete | 단위, 속성, 통합, 회귀 스위트가 양쪽 계층에서 통과합니다. |
-| `float` | partial | 초등 함수, 반올림(`RoundEvenF64`를 통한 `roundeven`/`rint`/`nearbyint`), 극값(`minimum`/`maximum`), 분류(`is_subnormal`, `is_sign_negative`, `is_sign_positive`) 도우미가 양쪽 계층에서 등록 및 로어링되며, 여기에는 `expm1`, `log1p`, `hypot`, `cbrt`, `powi`의 AOT 로어링이 포함됩니다. 다형성 부동 소수점 부호 반전(`fneg`/`fms`)은 AOT 로어링에서 여전히 제한적입니다. |
-| `memory` | partial | 값 수준 연산과 원시 포인터 브리지가 다뤄집니다. `memcpy`, `memmove`, `memset`, `memcmp`, `secure_zero`는 정수 주소 또는 포인터를 모두 허용하며, `ptr_is_aligned_to`를 사용할 수 있고, `uninit<T>()`와 `zeroed<T>()`는 양쪽 계층에서 제네릭 인스턴스화 전반에 걸쳐 선언된 저장소 레이아웃 메타데이터(`InitMemory`)를 보존하며, 직접 `@intrinsic("replace", slot, replacement)` 호출은 완전한 검사된 슬롯 쓰기 출처 및 소유권 규칙을 강제합니다. |
-| `atomic` | partial | 인터프리터 스위트는 통과합니다. AOT 비교-교환(compare-and-swap) `(observed, succeeded)` 튜플 처리와 원시 포인터 `List` 기반 원자적 저장소는 여전히 부분 지원입니다. |
-| `type_info` | partial | 타입 속성은 양쪽 실행 계층에서 선언 증거(witness)를 보존합니다. `needs_drop<T>()`는 선언된 소멸 계획을 읽으며, 불완전한 증거는 거부됩니다. |
-| `conversion` | partial | 엔디안 바이트 결과는 인터프리터와 AOT에서 표현 제한이 있습니다. [바이트 변환 제한 사항](#byte-conversion-limitations)을 참조하십시오. Float32 비트 재해석에도 AOT 제한이 있습니다. |
-| `control` | partial | 분기 힌트, no-op, OS 난수 도우미, 패닉 페이로드 복구가 양쪽 계층에서 통과합니다. 산술 연산에서의 제네릭 `expect<T>` 결과 언박싱은 알려진 제한 사항으로 남아 있습니다. |
-| `platform` | complete | 양쪽 계층에서 통과합니다. |
-| `tensor` | partial | 전체 표면이 실제 CPU 커널과 함께 인터프리터에서 실행됩니다. 이미터와 인터프리터 모두 하나의 `[dst][mode?][arg-registers]` 와이어 계약을 공유합니다. **AOT:** 핵심 연산(`new`, `fill`, `from_slice`, 원소 접근, `binop`, `unop`, `matmul`, `reduce`, `reshape`, `transpose`, `softmax`, `clone`)은 네이티브 IR로 로어링되며, 다른 연산은 링크 시점이 아니라 연산 이름을 알리는 명시적 런타임 오류로 실패합니다. |
-| `simd` / `gpu` | undocumented | 두 표면 모두 완전한 적합성 범위를 갖추지 못했습니다. `simd`는 다중 레인 벡터 인코딩이 없는 단일 레인 스칼라 VBC 로어링으로 제한되며, `gpu`는 피연산자 형상 정렬과 적합성 스위트가 부족합니다. 둘 다 사용할 수 없는 것으로 간주하십시오. |
-| `lowlevel/*` | partial | 아키텍처 파일(`x86_64`, `aarch64`, `kernel`, `mmio`)은 특권/`@llvm_only`입니다. 엄브렐러의 크로스 플랫폼 표면(`CpuCapabilities`, `detect_capabilities()`, SIMD 폭 상수)은 다뤄지며, `const` 항목의 `@cfg`는 폴백 분기를 선택합니다(예: `aarch64`에서 `MAX_SIMD_WIDTH`는 128로 평가됩니다). |
-| `runtime/tier,time,text,mem_raw,cbgr` | partial | 인터프리터 스위트는 통과하며, 일부 AOT 경로는 부분 지원입니다. |
-| `runtime/sync` | partial | 인터프리터 제어 테스트와 `--exact` 하의 대상 지정 AOT 검사가 선언된 참조 계층 및 가변성 시그니처를 다룹니다. |
-| `runtime/os` | partial | 단위, 통합 및 속성 법칙(UTF-8 왕복 항등성, 탐색 대수, 삭제 수명 주기)이 `--interp`에서 통과합니다. |
-| `runtime/io` | partial | 단위 테스트와 fd 비의존 엔진 대수 속성 법칙이 `--interp`에서 통과하며, 등록 표면은 네트워킹 스위트에서 테스트됩니다. |
-| `runtime/tls` | partial | 슬롯 대수와 부재 슬롯 동작이 다뤄집니다. 부재 슬롯을 읽으면 널 포인터를 반환합니다. |
-| `runtime/scripting` | partial | 인터프리터 제어 테스트는 결과 분류, 고정 `last_error_kind`, 전역 변수, 샌드박스 연료(fuel), `List` 마샬링을 다룹니다. AOT는 컴파일러 훅이 없으므로 실패 결과 종류 4를 보고합니다. |
-| `runtime/async_ops` / `runtime/syscall` | undocumented | 비동기 연산은 `core-tests/async/intrinsics/`에서 테스트되며, 원시 시스템 콜은 플랫폼별 저수준 바인딩입니다. |
-| `mod` umbrellas | partial | 명시적 재내보내기 목록은 안정적으로 통과합니다. 엄브렐러 중괄호 마운트를 통한 와일드카드 재내보내기는 실행마다 비결정적으로 해석될 수 있으므로, 명시적 재내보내기 목록을 사용하십시오. |
+| `arithmetic` | `partial` | [`core-tests/intrinsics/arithmetic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/arithmetic) — 제네릭 검사 및 포화 정수 연산은 선언된 피연산자 폭을 준수합니다. 다른 연산 계열은 별도의 검증이 필요합니다. |
+| `bitwise` | `partial` | [`core-tests/intrinsics/bitwise`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/bitwise) — 핵심 시프트, 회전, 비트 계수 및 스왑이 다뤄지며, 부분 집합 회귀 항목은 계속 추적됩니다. |
+| `float` | `partial` | [`core-tests/intrinsics/float`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/float) — 초등 함수, 반올림(`RoundEvenF64`를 통한 `roundeven`/`rint`/`nearbyint`), 극값(`minimum`/`maximum`) 및 분류 도우미가 양쪽 계층에서 다뤄집니다. 다형성 부동 소수점 부호 반전(`fneg`/`fms`)은 AOT 로어링에서 여전히 제한적입니다. |
+| `memory` | `partial` | [`core-tests/intrinsics/memory`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/memory) — 값 수준 연산 및 원시 포인터 브리지; `uninit<T>()`와 `zeroed<T>()`는 양쪽 계층에서 제네릭 인스턴스화 전반에 걸쳐 선언된 저장소 레이아웃 메타데이터(`InitMemory`)를 보존합니다. |
+| `atomic` | `partial` | [`core-tests/intrinsics/atomic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/atomic) — 인터프리터 스위트는 load/store/RMW/CAS/펜스를 테스트하며, AOT 비교-교환 `(observed, succeeded)` 튜플 처리 및 원시 포인터 `List` 기반 원자적 저장소는 여전히 부분 지원입니다. |
+| `type_info` | `partial` | [`core-tests/intrinsics/type_info`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/type_info) — 타입 속성은 양쪽 계층에서 선언 증거를 보존하며, `needs_drop<T>()`는 선언된 소멸 계획을 읽고 불완전한 증거를 거부합니다. |
+| `conversion` | `partial` | [`core-tests/intrinsics/conversion`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/conversion) — [바이트 변환 제한 사항](#byte-conversion-limitations)을 참조하십시오. Float32 비트 재해석에도 AOT 제한이 있습니다. |
+| `control` | `unverified` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) — 분기 힌트, no-op, OS 난수 도우미 및 패닉 페이로드 복구; 산술 연산에서의 제네릭 `expect<T>` 언박싱은 여전히 제한적입니다. |
+| `platform` | `unverified` | [`core-tests/intrinsics/platform`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/platform) — 대상 메타데이터, 원자적 연산 기능, CPU 기능 쿼리, `rdtsc`/`rdtscp`, `spin_hint`. |
+| `tensor` | `unverified` | [`core-tests/intrinsics/tensor`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/tensor) — 인터프리터는 전체 CPU 커널을 실행하며, AOT는 핵심 그룹을 로어링하고 지원되지 않는 연산에서는 명시적으로 트랩을 발생시킵니다. |
+| `simd` / `gpu` | `unverified` | [`core-tests/intrinsics/simd`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/simd) · [`core-tests/intrinsics/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/gpu) — `simd`는 현재 단일 레인 스칼라 폴백으로 로어링되며, `gpu`는 완전한 백엔드 적합성이 부족합니다. |
+| `lowlevel/*` | `unverified` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) — `x86_64`, `aarch64`, `kernel`은 특권/`@llvm_only`이며, `lowlevel.mmio`는 양쪽 계층에서 동작합니다. |
+| `runtime/tier,time,text,mem_raw,cbgr,sync,tls,io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — 계층 쿼리, 클록, 텍스트 코덱, 원시 메모리, CBGR, futex/스핀락, TLS 슬롯, I/O 엔진 및 OS 시스템 콜을 다루는 런타임 브리지 스위트입니다. |
+| `runtime/scripting` | `partial` | [`core-tests/intrinsics/runtime/scripting`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/scripting) — 인터프리터는 결과 분류, `last_error_kind`, 전역 변수, 샌드박스 연료 및 `List` 마샬링을 다루며, 컴파일러 훅이 없는 AOT는 오류 종류 `4`를 보고합니다. |
+| `runtime/async_ops` / `runtime/syscall` | `unverified` | [`core-tests/intrinsics/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/async_ops) · [`core-tests/intrinsics/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/syscall) — 원시 ABI 선언입니다. `core.async`와 `core.sys`의 타입 지정 래퍼를 우선 사용하십시오. |
+| `mod` umbrellas | `unverified` | [`core-tests/intrinsics/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/mod) · [`core-tests/intrinsics/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/mod) — 와일드카드 중괄호 마운트보다 명시적 재내보내기 목록을 우선 사용하십시오. |
 
 아직 열려 있는 공통 제한 사항은 다음과 같습니다: Tier 0 검사 하의 원시 포인터 역참조, 와일드카드 엄브렐러 중괄호 마운트의 비결정적 해석, 산술 스위트 외의 일부 사전 컴파일된 제네릭 내장 함수 본문, 사전 컴파일된 자유 함수에서 순수 `Int` 리터럴의 `USize`/`ISize` 매개변수 강제 변환, `const` 항목에서의 `@cfg` 폴백 선택, 그리고 고동시성 인터프리터 테스트 실행에서의 테스트 간 상태 격리.
 
@@ -184,9 +184,9 @@ byte_swap_bits<T>(a) -> T
 
 `byte_swap_bits`는 각 바이트 *내부*의 비트 순서를 뒤집습니다(바이트 위치는 그대로 유지) — 즉 항등식 `byte_swap_bits = bswap ∘ bitreverse`가 성립합니다. `ashr`은 부호 확장(sign-extend)하고, `lshr`은 0으로 채우며(zero-fill), 수식어 없는 `shr`은 산술 시프트입니다.
 
-### 적합성 상태 — 비트 연산(완전 지원) {#conformance-status-bitwise-complete}
+### 적합성 상태 — 비트 연산(부분 지원) {#conformance-status-bitwise-complete}
 
-스위트: `core-tests/intrinsics/bitwise/`. `verum test --interp`와 `verum test --aot` 모두 단위, 속성, 통합, 회귀 스위트 전반에서 통과합니다. 불 대수 법칙(교환 법칙, 결합 법칙, 드 모르간 법칙, 분배 법칙, 멱등 법칙), 비트 조작 불변식(대합, popcnt 보존, 회전 역원), 폭이 정확한 `clz_u32`/`ctz_u32`, 논리 및 산술 오른쪽 시프트(`lshr`/`ashr`), `byte_swap_bits`를 포함하여 모든 공개 함수가 테스트됩니다.
+스위트: `core-tests/intrinsics/bitwise/`. `verum test --interp`와 `verum test --aot` 모두 불 대수 법칙(교환 법칙, 결합 법칙, 드 모르간 법칙, 분배 법칙, 멱등 법칙), 비트 조작 불변식(대합, popcnt 보존, 회전 역원), 폭이 정확한 `clz_u32`/`ctz_u32`, 논리 및 산술 오른쪽 시프트(`lshr`/`ashr`), `byte_swap_bits`를 포함하여 공개 비트 연산 표면을 테스트합니다. 일부 회귀 항목은 적합성 인벤토리에서 계속 추적됩니다.
 
 일반 AOT 빌드 모드에서는 표준 라이브러리 `core` cog가 내장된 사전 컴파일 아카이브에서 제공되므로 네이티브 코드 생성기는 도달 가능한 함수만 컴파일합니다.
 
@@ -276,13 +276,15 @@ min_positive<T>() -> T    max_float<T>() -> T
 ### VBC 직접 폭 지정 프리미티브 {#vbc-direct-width-specific-primitives}
 
 ```verum
-atomic_load_u8/u16/u32/u64/i32/ptr(ptr, order)
-atomic_store_u8/u16/u32/u64/i32/ptr(ptr, value, order)
-atomic_cas_u32/u64/i32/ptr(ptr, old, new, s, f) -> Result<T, T>
-atomic_fetch_add_u32/u64/u16(ptr, delta, order) -> T
-atomic_fetch_sub_u32/u64
-atomic_fetch_and_u32/u64/u16         atomic_fetch_or_u64      atomic_fetch_xor_u64
-atomic_exchange_u32/u64/i32(ptr, new, order) -> T
+atomic_load_u8/u16/u32/u64/i32/i64/ptr(ptr, order: UInt8) -> T
+atomic_store_u8/u16/u32/u64/i32/i64/ptr(ptr, value, order: UInt8)
+atomic_cas_u8/u16/u32/u64/i32/i64/ptr(ptr, expected, desired, success_order: UInt8, failure_order: UInt8) -> (T, Bool)
+atomic_fetch_add_u8/u16/u32/u64/i64(ptr, delta, order: UInt8) -> T
+atomic_fetch_sub_u8/u16/u32/u64/i64(ptr, delta, order: UInt8) -> T
+atomic_fetch_and_u8/u16/u32/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_fetch_or_u8/u16/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_fetch_xor_u8/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_exchange_u8/u16/u32/u64/i32/i64(ptr, new, order: UInt8) -> T
 ```
 
 ### Int 크기(플랫폼 포인터 폭) {#int-sized-platform-pointer-width}
@@ -292,7 +294,7 @@ atomic_load_int / atomic_store_int
 atomic_cmpxchg_int / atomic_fetch_add_int
 ```
 
-`atomic_cas_*`는 `(observed_value, succeeded)` 쌍을 반환합니다. 성공 시 `observed == expected`이며 새 값이 기록되고, 실패 시 `observed`는 현재 값이며 셀은 변경되지 않습니다. `ORDERING_*` 상수는 폭 지정 내장 함수가 소비하는 `UInt8` 강도 단계(`Relaxed`=0 … `SeqCst`=4)이며, `MemoryOrder` ADT는 그 위에 구축된 타입 지정 표면입니다.
+모든 `atomic_cas_*` 내장 함수는 `(T, Bool)` — 즉 `(observed_value, succeeded)`를 반환합니다. 성공 시 `observed == expected`이며 `desired`가 기록되고(`succeeded == true`), 실패 시 `observed`는 현재 셀 값이며 셀은 변경되지 않습니다(`succeeded == false`). `ORDERING_*` 상수는 폭 지정 내장 함수가 소비하는 `UInt8` 강도 단계(`Relaxed` = `0` … `SeqCst` = `4`)이며, `MemoryOrder` ADT는 그 위에 구축된 타입 지정 표면입니다.
 
 ### 적합성 상태 — 원자적 연산(부분 지원) {#conformance-status-atomic-partial}
 
@@ -842,13 +844,13 @@ sleep_ms(ms) / sleep_ns(ns)
 원시 주소(`Int` 포인터) 메모리 연산으로, `core/intrinsics/memory.vr`의 타입 지정 포인터 아래에 있는 바이트 단위 계층입니다. 주소는 일반 정수(`cbgr_allocate` 또는 FFI에서 획득)이며, 모든 오프셋은 바이트 단위입니다.
 
 ```verum
-memcpy(dst: Int, src: Int, n: Int) -> Int      // 비중첩
-memmove(dst: Int, src: Int, n: Int) -> Int     // 중첩 안전
-memset(dst: Int, value: Int, n: Int) -> Int    // value % 256으로 채움
-memzero(dst: Int, n: Int) -> Int
-memcmp(a: Int, b: Int, n: Int) -> Int          // 0 / <0 / >0
+memcpy_addr(dst: Int, src: Int, n: Int) -> Int      // 비중첩 (@intrinsic("memcpy"))
+memmove_addr(dst: Int, src: Int, n: Int) -> Int     // 중첩 안전 (@intrinsic("memmove"))
+memset_addr(dst: Int, value: Int, n: Int) -> Int    // value % 256으로 채움 (@intrinsic("memset"))
+memzero(dst: Int, n: Int) -> Int                    // memset_addr(dst, 0, n) 래퍼
+memcmp_addr(a: Int, b: Int, n: Int) -> Int          // 0 / <0 / >0 (@intrinsic("memcmp"))
 
-strlen(s: Int) -> Int                          // 첫 번째 NUL까지
+strlen(s: Int) -> Int                               // 첫 번째 NUL까지
 strcmp(a: Int, b: Int) -> Int
 
 load_byte(addr: Int) -> Int      store_byte(addr: Int, value: Int) -> Int
@@ -856,7 +858,64 @@ load_i32(addr: Int) -> Int       store_i32(addr: Int, value: Int) -> Int
 load_i64(addr: Int) -> Int       store_i64(addr: Int, value: Int) -> Int
 ```
 
-적합성: `core-tests/intrinsics/runtime/mem_raw/`(양방향 중첩 법칙, 첫 번째 NUL 기준 strlen, 바이트 단위 주소 지정, 플랫폼 엔디안 교차 검사)가 양쪽 계층에서 활성 `cbgr_allocate` 블록 위에서 구동됩니다.
+`memcpy_addr`, `memmove_addr`, `memset_addr`, `memcmp_addr`의 `_addr` 접미사는 이 `Int` 주소 함수들을 `core.intrinsics.memory`의 타입 지정 포인터 선언인 `memcpy`, `memmove`, `memset`, `memcmp`와 구분합니다.
+
+### OS 시스템 콜(`runtime/os.vr`) {#os-syscalls-runtime-os-vr}
+
+`core.sys`, `core.io`, `core.net` 및 `core.base.panic`을 뒷받침하는 중앙 집중식 커널 경계 내장 함수입니다. 선언은 `__*_raw` 명명 규칙을 유지하며, Tier 0은 VBC 런타임 핸들러를 통해 디스패치하고 Tier 1은 대상 트리플(target-triple) LLVM IR(Linux에서는 `syscall`/`svc #0`, macOS에서는 `libSystem`, Windows에서는 `kernel32`/`ntdll`)을 방출합니다.
+
+| 그룹 | 함수 |
+|---|---|
+| **파일 I/O** | `__file_open_raw(path, flags, mode)`, `__file_close_raw(fd)`, `__file_read_raw(fd, buf, len)`, `__file_write_raw(fd, buf, len)`, `__file_seek_raw(fd, offset, whence)`, `__file_size_raw(fd)`, `__file_delete_raw(path)`, `__mkdir_raw(path, mode)`, `__file_read_to_string_raw(path)`, `__file_write_string_raw(path, content)`, `__file_write_text_raw(fd, content)` |
+| **TCP / UDP** | `__tcp_connect_raw`, `__tcp_listen_raw`, `__tcp_listen_v2_raw(host, port, backlog, flags)` (`TCP_LISTEN_FLAG_REUSEPORT = 1`), `__tcp_local_port_raw`, `__tcp_accept_raw`, `__tcp_send_raw`, `__tcp_recv_raw`, `__tcp_close_raw`, `__udp_bind_raw`, `__udp_send_raw`, `__udp_recv_raw`, `__udp_close_raw` |
+| **리액터 타임아웃 I/O** | `__io_wait_readable_raw(fd, timeout_ms)`, `__io_wait_writable_raw(fd, timeout_ms)`, `__tcp_accept_timeout_raw`, `__tcp_send_timeout_raw`, `__tcp_recv_timeout_raw`, `__tcp_connect_timeout_raw`, `__udp_recv_timeout_raw` (상태: `>0` 진행, `0` 비어 있음/없음, `-1` EOF, `-2` 타임아웃, `-3` 리액터 오류, `-4` I/O 오류) |
+| **시간 및 원시 할당** | `__time_monotonic_nanos_raw`, `__time_sleep_nanos_raw`, `__time_now_ms_raw`, `__alloc_raw(size, align)`, `__alloc_zeroed_raw(size, align)`, `__dealloc_raw(ptr, size, align)` |
+| **프로세스 및 환경** | `__process_spawn_raw(program, args, capture_stdout, capture_stderr)`, `__process_wait_raw(pid)`, `__fd_read_all_raw(fd)`, `__fd_close_raw(fd)`, `__ptr_read_i64(ptr, index)`, `__ptr_free(ptr)`, `__args_count_raw()`, `__arg_bytes_raw(index) -> &[Byte]`, `__environment_bytes_raw() -> List<Byte>` |
+| **컨텍스트, defer 및 동기화** | `__ctx_get_raw`, `__ctx_provide_raw`, `__ctx_end_raw`, `__defer_push_raw`, `__defer_pop_raw`, `__defer_run_to_raw`, `__defer_depth_raw`, `__mutex_{new,lock,unlock,trylock}_raw`, `__cond_{new,wait,timedwait,signal,broadcast}_raw`, `__gen_close_raw` |
+| **표준 오류 및 종료** | `write_stderr(s: &Text)` (`@intrinsic("verum.io.write_stderr")`), `exit_process(code: Int) -> !` (`@intrinsic("verum.process.exit")`) |
+
+### I/O 엔진 및 소켓(`runtime/io.vr`) {#i-o-engine-and-sockets-runtime-io-vr}
+
+`core.io.engine`(Linux의 `epoll`, macOS의 `kqueue`, Windows의 IOCP + WinSock)을 뒷받침하는 저수준 준비 상태 멀티플렉서 및 소켓 옵션 내장 함수입니다:
+
+```verum
+// 준비 상태 멀티플렉서
+__io_engine_new_raw(capacity: Int) -> Int
+__io_engine_destroy_raw(engine: Int) -> Int
+__io_submit_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_poll_raw(engine: Int, max: Int, timeout_ns: Int) -> Int
+__io_remove_raw(engine: Int, fd: Int) -> Int
+__io_modify_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_is_ready_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_take_ready_raw(engine: Int, fd: Int, events: Int) -> Int
+
+// 소켓 옵션
+__socket_set_nonblocking_raw(fd: Int) -> Int
+__socket_set_blocking_raw(fd: Int) -> Int
+__socket_set_reuseaddr_raw(fd: Int) -> Int
+__socket_set_nodelay_raw(fd: Int) -> Int
+__socket_set_keepalive_raw(fd: Int) -> Int
+__socket_get_error_raw(fd: Int) -> Int
+
+// 엔진 매개 비동기 소켓 I/O
+__async_accept_raw(engine: Int, listen_fd: Int, timeout_ns: Int) -> Int
+__async_read_raw(engine: Int, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int
+__async_write_raw(engine: Int, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int
+```
+
+### 임베디드 스크립팅(`runtime/scripting.vr`) {#embedded-scripting-runtime-scripting-vr}
+
+인체공학적인 [`core.script`](/ko/docs/stdlib/script) API 아래에 위치한 호스트-스크립트 VBC 인터프리터 바인딩입니다. 애플리케이션 코드에서는 `core.script`를 우선 사용하고, 이 내장 함수들은 사용자 정의 호스트 바인딩을 구축할 때만 사용하십시오. 소스 컴파일에는 설치된 컴파일러 훅(CLI와 REPL에서 사용 가능)이 필요하며, 컴파일러 훅이 제거된 AOT 바이너리는 오류 종류 `4`(`compiler-unavailable`)를 보고합니다.
+
+| 그룹 | 타입 / 함수 |
+|---|---|
+| **불투명 핸들** | `RawScriptEngine` (`(Int)`), `RawScriptOutcome` (`(*const Byte)`), `RawScriptSession` (`(*const Byte)`), `RawScriptWorld` (`(*const Byte)`) |
+| **엔진 및 샌드박스** | `script_engine_new()`, `script_engine_new_sandboxed(memory_limit: USize, instruction_limit: UInt64, time_limit_ms: UInt64)`, `script_engine_free(engine)` |
+| **평가 및 링크된 세션** | `script_engine_eval(engine, source)`, `script_engine_call(engine, source, fn_name)`, `script_engine_call_args<T>(engine, source, fn_name, args)`, `script_engine_link2(engine, a, b)`, `script_engine_link(engine, sources)`, `script_session_call(session, fn_name)`, `script_session_free(session)`, `script_engine_stdout`, `script_engine_last_error`, `script_engine_last_error_kind` (`0` 없음, `1` 컴파일, `2` 런타임, `3` 진입점 미발견, `4` 컴파일러 불가, `5` 내부 오류) |
+| **결과 검사** | `script_outcome_is_ok`, `script_outcome_kind` (`0` Nil, `1` Bool, `2` Int, `3` Float, `4` Text, `5` List, `6` Map, `7` 불투명), `script_outcome_as_{int,float,bool,text}`, `script_outcome_error`, `script_outcome_stdout`, `script_outcome_free` |
+| **컬렉션 마샬링** | `script_outcome_list_{len,elem_kind,elem_int,elem_float,elem_bool,elem_text,elem_sub}`, `script_outcome_map_{len,key_kind,value_kind,key_*,value_*,key_sub,value_sub}` |
+| **전역 변수 및 콜백** | 호스트 측: `script_engine_set_global_{int,text,bool,float,value}`, `script_engine_register(engine, name, f: fn(Int) -> Int)`. 스크립트 측: `script_global_{kind,int,text,bool,float,list,map}`, `script_host_call_int(name, arg)` |
+| **공유 월드** | `script_world_new()`, `script_world_eval(world, source)`, `script_world_free(world)`, `script_set_{int,text,bool,float,list,map}` |
 
 ### 동기화(`runtime/sync.vr`) {#sync-runtime-sync-vr}
 
@@ -925,9 +984,9 @@ tier_promote(func_id: UInt32)   // 계층 승격 힌트
 
 ---
 
-## 저수준(`@llvm_only`) {#low-level}
+## 저수준(Ring 1, `@llvm_only`) {#low-level}
 
-직접 하드웨어 내장 함수입니다. VBC 인터프리터에서는 사용할 수 **없습니다**.
+`core.intrinsics.lowlevel`은 하드웨어 감지가 `core.sys`와 상호작용하기 때문에(예: `lowlevel.aarch64`가 `core.sys.linux.auxv`를 검사함) Ring 0이 아닌 **Ring 1(`platform`)**에 위치합니다. `x86_64`, `aarch64`, `kernel`의 아키텍처별 내장 함수는 `@llvm_only`이며 VBC 인터프리터에서는 사용할 수 없고, `lowlevel.mmio`의 volatile 레지스터 프리미티브는 양쪽 계층에서 지원됩니다.
 
 ### `lowlevel/mod.vr` {#lowlevel-mod-vr}
 
@@ -940,11 +999,48 @@ type CpuCapabilities is {
 };
 ```
 
-| | |
-|---|---|
-| `detect_capabilities() -> CpuCapabilities` |  |
-| `const MAX_SIMD_WIDTH: Int` |  |
-| `const PREFERRED_SIMD_WIDTH: Int` |  |
+| 항목 | 시그니처 / 타입 | 설명 |
+|---|---|---|
+| `detect_capabilities` | `fn detect_capabilities() -> CpuCapabilities` | 이식 가능한 대상 CPU 기능 스냅샷입니다. |
+| `MAX_SIMD_WIDTH` | `const MAX_SIMD_WIDTH: Int` | 대상의 최대 SIMD 레지스터 폭(비트 단위)입니다. |
+| `PREFERRED_SIMD_WIDTH` | `const PREFERRED_SIMD_WIDTH: Int` | 대상의 권장 SIMD 레지스터 폭(비트 단위)입니다. |
+
+### `lowlevel/mmio.vr` {#lowlevel-mmio-vr}
+
+베어메탈 드라이버(`core.sys.mmio`)와 저수준 동기화 간에 공유되는 volatile 메모리 매핑 I/O(MMIO) 레지스터 접근 및 메모리 배리어입니다. 인터프리터와 네이티브 AOT 모두 레지스터 폭의 volatile 접근을 방출합니다(포인터는 살아 있고 자연 정렬된 저장소를 가리켜야 합니다).
+
+```verum
+// Volatile 레지스터 로드 및 스토어
+@intrinsic("volatile_load")
+public fn volatile_load<T: Copy>(ptr: *volatile T) -> T;
+
+@intrinsic("volatile_store")
+public fn volatile_store<T: Copy>(ptr: *volatile mut T, value: T);
+
+@intrinsic("volatile_load_acquire")
+public fn volatile_load_acquire<T: Copy>(ptr: *volatile T) -> T;
+
+@intrinsic("volatile_store_release")
+public fn volatile_store_release<T: Copy>(ptr: *volatile mut T, value: T);
+
+// 메모리 배리어 (BarrierKind는 core.sys.mmio에서 재내보내기됨)
+public type BarrierKind is
+    | Compiler    // 컴파일러 재배치만 방지
+    | Acquire     // 로드 배리어
+    | Release     // 스토어 배리어
+    | AcqRel      // Acquire + Release
+    | SeqCst;     // 완전 순차 일관성
+
+public fn barrier(kind: BarrierKind);
+
+@intrinsic("dsb")
+public fn dsb();   // 데이터 동기화 배리어
+
+@intrinsic("isb")
+public fn isb();   // 명령어 동기화 배리어
+```
+
+호스트 대상(인터프리터 및 AOT)에서 `barrier(kind)`는 현재 no-op 래퍼인 반면, `volatile_load_acquire` / `volatile_store_release` 및 원자적 내장 함수는 명시적인 순서 지정 의미론을 전달합니다. 커널 및 임베디드 빌드에서는 `volatile_*`를 `dsb()` 및 `isb()`와 함께 사용합니다.
 
 
 ### `lowlevel/x86_64.vr` (x86_64 전용) {#lowlevel-x8664-vr-x8664-only}

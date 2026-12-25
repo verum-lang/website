@@ -1,11 +1,12 @@
 ---
 title: "Loom — Pembahasan Mendalam Mesin SQLite"
-description: "Arsitektur per lapisan dari core.database.sqlite.native — dari VFS hingga API publik, dengan rincian tingkat modul, aliran data, invarian, dan tautan ke bagian spesifikasi."
+description: "Arsitektur per lapisan dari core.database.sqlite.native — dari VFS hingga API publik, dengan rincian tingkat modul, aliran data, dan invarian lapisan."
 status: partial
+status_detail: "Cincin 5 (domain). Lapisan SQLite native L0 hingga L7 diimplementasikan dalam Verum murni; halaman tunggal, varint, serta jalur katalog/sesi terpilih tercakup, sementara validasi diferensial SQL multi-halaman dan lintas-mesin secara penuh masih bersifat parsial."
 sidebar_position: 2
 locale: "id"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "8b7e870282cbba1b"
+canonicalSha256: "c6210f4c2e5a839e"
 slug: "/id/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -55,8 +56,8 @@ referensi eksternal apa pun):
                 └──────────┬───────────┘
                            ▼
                 ┌──────────────────────┐
-                │  L4  VDBE            │  Program (89 opcodes),
-                │    (VM bytecode)     │  Register, tabel Cursor
+                │  L4  VDBE            │  Program, Register,
+                │    (VM bytecode)     │  tabel Cursor
                 └──────────┬───────────┘
                            ▼
                 ┌──────────────────────┐
@@ -92,17 +93,19 @@ penyimpanan-byte-tahan-lama yang minimal. Segala sesuatu di atas L0 hanya
 berbicara dengan `VfsProtocol`. Lapisan ini TIDAK mengetahui tentang halaman,
 transaksi, atau SQL — hanya berkas dan byte.
 
-**Berkas.** `core/database/sqlite/native/l0_vfs/` (9 berkas).
+**Modul di `core/database/sqlite/native/l0_vfs/`**
 
 | Berkas | Tujuan |
 |--------|--------|
 | `vfs_protocol.vr` | Definisi protokol `VfsProtocol` (open/delete/access/full_pathname/randomness/sleep/current_time) beserta bidang bit `OpenFlags`, enum `AccessKind`, `VfsError` |
-| `posix_vfs.vr` | Backend produksi. `pread`/`pwrite`/`fsync`/`fdatasync`, penguncian advisori POSIX; dibatasi oleh `core.sys.locking` + `core.sys.durability` |
+| `file_vfs.vr` | Implementasi VFS berbasis berkas sinkron bersama yang menopang adaptor platform |
+| `posix_vfs.vr` | Backend Linux dan macOS (`@cfg(any(target_os = "linux", target_os = "macos"))`); `pread`/`pwrite`/`fsync`/`fdatasync`, penguncian advisori POSIX melalui `core.sys.locking` dan `core.sys.durability` |
+| `win32_vfs.vr` | Backend Windows (`@cfg(target_os = "windows")`); mengekspor ulang `file_vfs.{FileVfs as Win32Vfs, DatabaseFile as Win32File}` |
 | `memdb_vfs.vr` | Implementasi RAM-murni untuk basis data `:memory:` dan eksekusi DST. Penyimpan potongan selaras-halaman; deterministik |
 | `mock_vfs.vr` | Backend injeksi-kesalahan. `pwrite_returns_short`, `fsync_fails`, penundaan terjadwal — digunakan oleh pengujian simulasi deterministik |
 | `locking.vr` | Mesin status penguncian tingkat-berkas lima-status milik SQLite (UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE) beserta offset byte yang sudah dikenal `PENDING_BYTE = 0x40000000`, `RESERVED_BYTE = 0x40000001`, `SHARED_FIRST = 0x40000002`, `SHARED_SIZE = 510` |
 | `shm.vr` | Segmen indeks-WAL lokal-proses dengan pemetaan wilayah dan kunci advisori |
-| `clock.vr` | Permukaan xCurrentTime / xCurrentTimeInt64; lihat katalog `vfs_xcurrenttime_api` |
+| `clock.vr` | Permukaan `xCurrentTime` / `xCurrentTimeInt64`; lihat katalog `vfs_xcurrenttime_api` |
 | `registry.vr` | Registri VFS-bernama (`sqlite3_vfs_register`); menyelesaikan rantai VFS saat pembukaan |
 | `mod.vr` | Ekspor ulang publik |
 
@@ -127,10 +130,8 @@ menyimpannya selama masa hidup koneksi.
   kualitas sehingga `PosixVfs` produksi menolak entropi tiruan atau berkualitas
   rendah.
 
-**Run-test yang terbukti.**
-- `vcs/specs/L2-standard/database/sqlite/l0_vfs/memdb_open_write_read.vr`
-  — buka berkas dalam-memori, tulis 128 byte pada offset 0 dan offset 4096,
-  baca keduanya kembali, verifikasi tepat-byte, tutup.
+**Pemeriksaan asap runtime.**
+- `memdb_open_write_read` — membuka berkas dalam-memori, menulis 128 byte pada offset 0 dan offset 4096, membaca keduanya kembali byte-per-byte, lalu menutup.
 
 ## L1 — pager (aktor) {#l1-pager-actor}
 
@@ -139,7 +140,7 @@ transaksional yang tahan lama. Memiliki tembolok halaman, jurnal WAL atau
 rollback, dan loop checkpoint. Segala sesuatu di atas L1 melihat halaman —
 tidak pernah byte.
 
-**Berkas.** `core/database/sqlite/native/l1_pager/` (12 berkas).
+**Modul di `core/database/sqlite/native/l1_pager/`**
 
 | Berkas | Tujuan |
 |--------|--------|
@@ -191,7 +192,7 @@ Penulisan mencapai berkas basis data selama `pager_flush` atau `pager_commit`.
 urutan byte dan menghasilkan daftar nilai register bertipe; menuliskannya
 kembali.
 
-**Berkas.** `core/database/sqlite/native/l2_record/` (7 berkas).
+**Modul di `core/database/sqlite/native/l2_record/`**
 
 | Berkas | Tujuan |
 |--------|--------|
@@ -207,8 +208,8 @@ kembali.
 `RecordBuilder` untuk perakitan. L3 menyimpan rekaman di dalam sel b-tree.
 
 **Invarian.**
-- Bolak-balik: `decode(encode(r)) ≡ r` untuk setiap rekaman yang terbentuk baik.
-  Diuji propertinya di `vcs/specs/L2-standard/database/sqlite/l2_record/`.
+- Bolak-balik: `decode(encode(r)) ≡ r` untuk setiap rekaman yang terbentuk baik
+  (tercakup oleh rangkaian properti rekaman L2).
 - Varint tidak pernah menghasilkan pengodean yang lebih panjang dari 9 byte;
   tidak pernah lebih pendek dari minimum kanonis.
 - Mode ketat menolak nilai jika dan hanya jika koersi afinitas akan
@@ -319,7 +320,7 @@ Desain B-tree memiliki invarian berikut.
 adalah mesin virtual register-SSA; `core/database/sqlite/native/l4_vdbe/opcode.vr`
 mendefinisikan set instruksinya.
 
-**Berkas.** `core/database/sqlite/native/l4_vdbe/` (7 berkas).
+**Modul di `core/database/sqlite/native/l4_vdbe/`**
 
 | Berkas | Tujuan |
 |--------|--------|
@@ -428,7 +429,7 @@ public type StepResult is
 **Tanggung jawab.** Mengubah teks SQL menjadi program VDBE. Saluran enam-lintasan
 klasik: **lexer → parser → AST → resolver → planner → codegen**.
 
-**Berkas.** `core/database/sqlite/native/l5_sql/` (15 berkas).
+**Modul di `core/database/sqlite/native/l5_sql/`**
 
 | Berkas | Tujuan |
 |--------|--------|
@@ -993,7 +994,7 @@ cocok dengan kelas yang sudah dikenal — `DbConstraint`, `DbBusy`, `DbReadonly`
 | L2 | ✓ (varint, afinitas, kolasi, …) | ✓ `varint_roundtrip.vr`, `crc32_vectors.vr` | bolak-balik varint | vektor byte terhadap C |
 | L3 | ✓ | — | kerangka tersedia | — |
 | L4 | ✓ (per opcode) | — | — | — |
-| L5 | ✓ (per fitur SQL) | — | — | `vcs/differential/sqlite/cross-impl/sql/` (4 berkas SQL saat ini) |
+| L5 | ✓ (per fitur SQL) | — | — | Fikstur diferensial SQL lintas-implementasi vs C-SQLite |
 | L6 | ✓ | — | — | — |
 | L7 | ✓ | — | — | — |
 
@@ -1020,10 +1021,10 @@ tersebut. Pemeriksaan semantik yang gagal mencegah penerbitan arsip pustaka.
 
 ## Lihat juga {#see-also}
 
-- [`core.database`](./database) — gambaran umum tingkat tinggi, tingkat
-  kapabilitas, API publik.
-- [`core.database`](./database) — gambaran umum tingkat tinggi mengenai
-  permukaan kapabilitas yang diekspos mesin ini.
+- [`core.database`](./database) — gambaran umum kerangka kerja Spindle, tingkat
+  kapabilitas, pool koneksi, dan API SQLite publik.
+- [`core.database.postgres`](./database-postgres) — driver PostgreSQL Verum murni.
+- [`core.database.mysql`](./database-mysql) — driver MySQL 8 Verum murni.
 - Pagar pembatas penamaan-katalog — pengujian CI yang menelusuri
   `core/database/sqlite/native/` pada setiap eksekusi dan mencegah pembayangan
   nama stdlib di dalam katalog (`Result`, `Maybe`, `List`, `Map`, `Set`,

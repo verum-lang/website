@@ -1,235 +1,177 @@
 ---
 sidebar_position: 1
 title: core.net.quic — Giao vận QUIC v1
-description: Triển khai thuần Verum cho RFC 9000 / 9001 / 9002 với các bất biến kiểu tinh chỉnh và kiến trúc bơm đồng thời có cấu trúc.
+description: "Triển khai thuần Verum cho RFC 9000, RFC 9001 và RFC 9002 với các pha kết nối định kiểu, bơm đồng thời có cấu trúc và điều khiển tắc nghẽn có thể cắm ghép."
+status: regression-only
+status_detail: "Các mô-đun version, connection_id và error đã ổn định dưới trình thông dịch và frame codec ở mức một phần; bộ kiểm thử bao quát QUIC đang ở trạng thái regression-only trong khi các bộ kiểm thử packet, recovery và state-machine còn lại vẫn chưa được kiểm chứng."
 locale: "vi"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "a99d31014f2a664f"
+canonicalSha256: "c0997c8d666d3e21"
 slug: "/vi/docs/stdlib/net/quic"
 ---
 
 # `core.net.quic` — Giao vận QUIC v1 {#core-net-quic-quic-v1-transport}
 
-Một bản triển khai thuần Verum cho QUIC phiên bản 1 bao phủ các đặc tả
-giao vận, mật mã học và khôi phục:
+`core.net.quic` là ngăn xếp giao vận QUIC phiên bản 1 thuần Verum (**Vòng 5 — domain** trong `core/rings.toml`), được xây dựng không phụ thuộc vào thư viện C QUIC bên ngoài. Ngăn xếp kết hợp mặt tiền runtime bất đồng bộ cấp cao (`QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`) với một động cơ giao thức mô-đun hóa không phụ thuộc I/O (`packet`, `frame`, `crypto`, `recovery`, `stream_sm`, `connection_sm`, `transport`).
+
+## Đối chiếu đặc tả {#specification-alignment}
 
 | Đặc tả | Tên | Phạm vi |
-|--------|-----|---------|
-| [RFC 9000](https://datatracker.ietf.org/doc/html/rfc9000) | QUIC: Giao vận Đa luồng và Bảo mật trên nền UDP | Đóng khung gói tin, luồng, điều khiển luồng, xác thực đường dẫn, xoay vòng CID |
-| [RFC 9001](https://datatracker.ietf.org/doc/html/rfc9001) | Sử dụng TLS để Bảo mật QUIC | Bảo vệ gói tin Initial / Handshake / 1-RTT, cập nhật khóa |
-| [RFC 9002](https://datatracker.ietf.org/doc/html/rfc9002) | Phát hiện Mất mát và Điều khiển Tắc nghẽn QUIC | Hạch toán gói tin gợi ACK, PTO, NewReno, CUBIC, BBR |
-| [RFC 9218](https://datatracker.ietf.org/doc/html/rfc9218) | Lược đồ Ưu tiên Mở rộng cho HTTP | Được sử dụng bởi `core.net.h3.priority` |
-| [RFC 8999 §15](https://datatracker.ietf.org/doc/html/rfc8999) | Các Thuộc tính Độc lập Phiên bản của QUIC | Các hằng số `version.vr` và xử lý GREASE |
-
-Ngăn xếp hoàn toàn khép kín: không phụ thuộc C, không lối thoát nội tại
-(intrinsic escape hatch). `core.net.quic.transport` trừu tượng hóa trên một
-socket UDP, và `core.net.quic.connection_sm` điều phối máy trạng thái theo từng
-kết nối thông qua các actor trong phạm vi `nursery` sao cho TX, RX và bộ định giờ
-phát hiện mất mát không thể sống lâu hơn kết nối (quy tắc đồng thời có cấu trúc
-của Verum, đặc tả §4.4).
+| --- | --- | --- |
+| [RFC 9000](https://datatracker.ietf.org/doc/html/rfc9000) | QUIC: A UDP-Based Multiplexed and Secure Transport | Đóng khung gói tin, luồng, điều khiển luồng, xác thực đường dẫn, xoay vòng CID, thời gian chờ nhàn rỗi |
+| [RFC 9001](https://datatracker.ietf.org/doc/html/rfc9001) | Using TLS to Secure QUIC | Bảo vệ gói tin Initial / Handshake / 1-RTT, bảo vệ header, cập nhật khóa |
+| [RFC 9002](https://datatracker.ietf.org/doc/html/rfc9002) | QUIC Loss Detection and Congestion Control | Hạch toán gói tin gợi ACK, bộ ước lượng RTT, PTO, NewReno, bộ điều tốc (pacer) |
+| [RFC 9221](https://datatracker.ietf.org/doc/html/rfc9221) | Unreliable Datagram Extension to QUIC | Khung `DATAGRAM` (`0x30`/`0x31`) và `max_datagram_frame_size` |
+| [RFC 9438](https://datatracker.ietf.org/doc/html/rfc9438) | CUBIC for Fast Long-Distance Networks | Bộ điều khiển tắc nghẽn `Cubic` |
+| [RFC 8899](https://datatracker.ietf.org/doc/html/rfc8899) | Packetization Layer Path MTU Discovery | Máy trạng thái DPLPMTUD `PmtuTracker` |
+| [RFC 8999 §15](https://datatracker.ietf.org/doc/html/rfc8999) | Version-Independent Properties of QUIC | Các hằng số `version` và xử lý GREASE |
 
 ## Bản đồ mô-đun {#module-map}
 
-Mô-đun được tổ chức theo ranh giới các phần của RFC. Mỗi mô-đun đều có một
-[ngân sách bất biến](#refinement-contracts): khi hệ thống kiểu có thể biểu diễn
-một thuộc tính an toàn, nó thực hiện điều đó thông qua tinh chỉnh — các cột này
-là các điểm giải tỏa (discharge pointer) đã được biên dịch của `verum verify`.
-
-| Thành phần | Mô-đun | Kiểu chính |
-|------------|--------|------------|
-| Quản lý phiên bản | `core.net.quic.version` | `VERSION_1`, `VERSION_2`, `is_supported`, `is_greased` |
-| ID kết nối | `core.net.quic.connection_id` | `ConnectionId { bytes: [Byte; ≤ 20] }`, `CidError` |
-| Nhóm CID | `core.net.quic.cid_pool` | `CidPool`, `CidIssuer`, luồng NEW/RETIRE |
-| Tầng gói tin | `core.net.quic.packet` | `LongHeader`, `LongBody`, `ShortHeader`, `parse_long`, `parse_short` |
-| Bộ mã hóa/giải mã khung | `core.net.quic.frame` | `Frame` (27 biến thể), `decode_frame`, `encode_frame` |
-| Dải ACK | `core.net.quic.ack_ranges` | `AckRanges{ranges: List<Range> refined}` — không giao nhau, giảm dần |
-| Tham số giao vận | `core.net.quic.transport_params` | `TransportParams` (RFC §18), `encode`, `decode` |
-| Mật mã | `core.net.quic.crypto` | AEAD Initial/Handshake/1-RTT, bảo vệ tiêu đề, thẻ toàn vẹn Retry |
-| Xác thực đường dẫn | `core.net.quic.path` | `PathManager`, PATH_CHALLENGE / PATH_RESPONSE, chống khuếch đại |
-| Lập lịch đường dẫn | `core.net.quic.multipath` | `PathSet`, `PathId`, `WeightedScheduler` |
+| Mối quan tâm | Mô-đun | Kiểu & hàm chính |
+| --- | --- | --- |
+| Tay cầm runtime | `core.net.quic.{connection, stream}` | `QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`, `ConnectionEvent`, `StreamDirection` |
+| Lỗi | `core.net.quic.error` | `QuicError`, `TransportErrorCode`, `ApplicationErrorCode` |
+| Phiên bản | `core.net.quic.version` | `VERSION_1`, `VERSION_2`, `VERSION_NEGOTIATION`, `is_supported`, `is_greased` |
+| ID kết nối | `core.net.quic.connection_id` | `ConnectionId`, `MAX_CID_LEN`, `CidError` |
+| Nhóm CID | `core.net.quic.cid_pool` | `CidPool`, `CidEntry`, `CidIssuer`, `CidPoolError` |
+| CID bộ cân bằng tải | `core.net.quic.lb_cid` | `LbCidProfile`, `LbConfig`, `CidGenerator`, `CidDecoder`, `LbCidError` (định tuyến QUIC-LB) |
+| Tầng gói tin | `core.net.quic.packet` | `Packet`, `LongHeader`, `LongBody`, `ShortHeader`, `parse_long`, `parse_short` |
+| Bộ mã hóa/giải mã khung | `core.net.quic.frame` | `QuicFrame` (24 biến thể), `decode_frame`, `encode_frame`, `decode_all_frames` |
+| Dải ACK | `core.net.quic.ack_ranges` | `AckRanges` (không chồng lấn, giảm nghiêm ngặt, khoảng cách ≥ 2) |
+| Tham số giao vận | `core.net.quic.transport_params` | `TransportParams`, `PreferredAddress`, `encode`, `decode`, `bounds_ok` |
+| Mật mã học | `core.net.quic.crypto` | AEAD Initial/Handshake/1-RTT, bảo vệ header, thẻ toàn vẹn Retry |
+| Xác thực đường dẫn | `core.net.quic.path` | `PathManager`, `PATH_CHALLENGE`/`PATH_RESPONSE`, chống khuếch đại |
+| Khám phá Path MTU | `core.net.quic.path_mtu` | `PmtuTracker`, `PmtuState`, `BASE_PLPMTU`, `ETHERNET_PLPMTU`, `MAX_PLPMTU` |
+| Lập lịch đa đường | `core.net.quic.multipath` | `PathSet`, `PathId`, `PerPathState`, `MultipathScheduler`, `WeightedScheduler`, `LowestRttScheduler` |
 | Máy trạng thái luồng | `core.net.quic.stream_sm` | `SendStream`, `RecvStream`, `ConnFlowControl` |
-| Máy trạng thái kết nối | `core.net.quic.connection_sm` | Các pha có định kiểu (`Initial → Handshake → OneRtt → Closing`) |
-| Đặt lại phi trạng thái | `core.net.quic.stateless_reset` | `StatelessResetKey`, `ResetTokenSet` |
-| Mất mát & khôi phục | `core.net.quic.recovery` | `LossDetector`, lấy mẫu RTT, lập lịch PTO |
-| Điều khiển tắc nghẽn | `core.net.quic.recovery.cc.{new_reno,cubic,bbr}` | Giao thức `CongestionCtrl` + ba thuật toán cụ thể |
-| Cập nhật khóa (RFC 9001 §6) | `core.net.quic.key_update` | `KeyUpdateSm`, giới hạn bí mật/toàn vẹn |
-| Điều tốc (RFC 9002 §7.7) | `core.net.quic.pacer` | `Pacer` thùng token, `PacerDecision` |
-| Bộ định giờ nhàn rỗi (§10.1) | `core.net.quic.idle_timeout` | `IdleTimeoutTracker` |
-| Token địa chỉ (§8.1.3) | `core.net.quic.address_token` | `Token` mờ, được niêm phong AES-GCM |
-| Bơm giao vận / UDP | `core.net.quic.transport` | `UdpTransport`, `SimNetwork`, `ConnectionPump` |
-| Giao diện bậc cao | `core.net.quic.api` | `QuicClient`, `QuicServer`, các lớp dựng hướng người dùng |
-| Khả năng quan sát | `core.net.quic.stats`, `core.net.quic.stats_prometheus` | Bộ đếm, định dạng xuất |
+| Máy trạng thái kết nối | `core.net.quic.connection_sm` | Các pha định kiểu (`Initial` → `Handshake` → `OneRtt` → `Closing` / `Draining`), `HandshakeDriver`, `tx`, `rx`, `coalesce`, `retry` |
+| Đặt lại không trạng thái | `core.net.quic.stateless_reset` | `StatelessResetKey`, `ResetTokenSet`, `build_stateless_reset`, `try_match_stateless_reset` |
+| Mất mát & khôi phục | `core.net.quic.recovery` | `LossDetection`, `RttEstimator`, `PnSpace`, `PnSpaceKind` |
+| Điều khiển tắc nghẽn | `core.net.quic.recovery.cc.{new_reno, cubic, bbr}` | Giao thức `CongestionCtrl` + `NewReno`, `Cubic`, `Bbr` |
+| Cập nhật khóa (RFC 9001 §6) | `core.net.quic.key_update` | `KeyUpdateSm`, `KeyUpdateError`, `confidentiality_limit`, `integrity_limit` |
+| Bộ điều tốc (RFC 9002 §7.7) | `core.net.quic.pacer` | `Pacer` theo thùng token, `PacerDecision` |
+| Bộ định giờ nhàn rỗi (RFC 9000 §10.1) | `core.net.quic.idle_timeout` | `IdleTimeoutTracker`, `TickResult`, `IdleTimeoutError` |
+| Token địa chỉ (RFC 9000 §8.1.3) | `core.net.quic.address_token` | `AddressTokenKey`, `QuicTokenKind`, `TokenPlaintext`, `issue`, `verify` |
+| Giao vận / bơm UDP | `core.net.quic.transport` | `UdpTransport`, `RealUdpTransport`, `SimNetwork`, `ConnectionPump`, `ServerListener`, `batch_io` |
+| Mặt tiền cấp cao | `core.net.quic.api` | `QuicClient`, `QuicServer`, `QuicClientOptions`, `QuicApiStream`, `QuicSendStream`, `QuicRecvStream` |
+| Khả năng quan sát | `core.net.quic.{stats, stats_prometheus}` | `QuicStats`, `EndpointStats`, `render_connection`, `render_endpoint` |
 
-`WeightedScheduler.next_path(&paths)` trả về `Maybe<PathId>`. Nó chọn đường dẫn
-hợp lệ có tỷ lệ giữa số lần được chọn trước đó và trọng số thấp nhất. Trường hợp
-bằng nhau tuân theo thứ tự đường dẫn. Một bộ lập lịch dùng chung đếm mỗi lần
-chọn trước khi lần gọi tiếp theo chọn đường dẫn. Các đường dẫn đã thu hồi và
-đường dẫn có trọng số bằng không sẽ bị bỏ qua. Tập đường dẫn hợp lệ rỗng sẽ
-trả về `Maybe.None`.
+`WeightedScheduler.next_path(&paths)` trả về `Maybe<PathId>`, chọn đường dẫn hợp lệ có tỉ lệ giữa số lần chọn trước đó trên trọng số là nhỏ nhất (khi hòa sẽ theo thứ tự đường dẫn). Các đường dẫn đã thu hồi và đường dẫn có trọng số bằng 0 bị bỏ qua; tập hợp hợp lệ rỗng trả về `Maybe.None`.
 
 ## Kiến trúc {#architecture}
 
-Trên mỗi kết nối, QUIC chạy ba tác vụ đồng thời. Bộ bơm thuần Verum mô hình
-hóa chúng như các actor cộng tác bên trong một phạm vi `nursery` duy nhất —
-không gì khác có thể tồn tại lâu hơn kết nối một cách hợp lệ, đó chính là
-cơ sở giúp chứng minh đồng thời có cấu trúc hoàn tất.
+Mỗi kết nối điều phối ba tác vụ hợp tác — lắp ghép và điều tốc gói tin TX, giải mã và điều phối khung RX, cùng định thời phát hiện mất mát / PTO — bên trong một phạm vi `nursery` đồng thời có cấu trúc để không tác vụ nào có thể sống lâu hơn kết nối của nó:
 
 ```text
-┌──────────────────────── QuicConnection<Established> ───────────────────────┐
+┌──────────────────────── QuicConnection<OneRtt> ────────────────────────────┐
 │                                                                             │
 │                    ┌─────────────────────┐                                  │
-│                    │ loss-detection timer │◀─── callback PTO / OnAck        │
-│                    └──────────┬───────────┘                                 │
-│                               │                                              │
-│                               ▼                                              │
-│    app writes ──▶ ┌─────────────────┐   điều tốc ┌───────────────┐          │
-│                   │  TX: pump        │──────────▶│ UdpTransport   │          │
-│                   │  ┌─ gộp gói ─────│            │ .send(dgram)   │          │
-│                   │  ├─ bảo vệ t.đề  │            └───────────────┘          │
-│                   │  ├─ niêm phong   │                                       │
-│                   │  └─ build_packet │            ┌───────────────┐          │
-│                   └─────────────────┘            │ UdpTransport   │          │
-│                                                   │ .recv()        │          │
-│                                                   └───────┬────────┘          │
-│                                                           │                    │
-│                    ┌─────────────────┐                   │                    │
-│    app reads ◀── ──│  RX: pump        │◀─── datagram ────┘                    │
-│                   │  ┌─ mở tiêu đề   │                                       │
-│                   │  ├─ mở AEAD      │                                       │
-│                   │  ├─ giải mã khung│                                       │
-│                   │  └─ điều phối SM │                                       │
-│                   └────────┬─────────┘                                       │
-│                            │                                                  │
-│                            ▼                                                  │
-│          Connection SM (định kiểu) ──▶ FC luồng ──▶ {MAX_DATA, MAX_STREAM_DATA}│
-│                                                                              │
-└──────────────────────────────────────────────────────────────────────────────┘
+│                    │ loss-detection timer │<─── Callback PTO / OnAck        │
+│                    └──────────┬──────────┘                                  │
+│                               v                                             │
+│    app ghi    ──> ┌─────────────────┐   điều tốc ┌───────────────┐          │
+│                   │  TX: pump       │──────────> │ UdpTransport  │          │
+│                   │  - coalesce     │            │ .send(dgram)  │          │
+│                   │  - header prot. │            └───────────────┘          │
+│                   │  - AEAD seal    │                                       │
+│                   │  - build_packet │            ┌───────────────┐          │
+│                   └─────────────────┘            │ UdpTransport  │          │
+│                                                  │ .recv()       │          │
+│                    ┌─────────────────┐           └───────┬───────┘          │
+│    app đọc   <───  │  RX: pump       │<─── datagram ─────┘                  │
+│                    │  - header open  │                                      │
+│                    │  - AEAD open    │                                      │
+│                    │  - frame decode │                                      │
+│                    │  - SM dispatch  │                                      │
+│                    └────────┬────────┘                                      │
+│                             v                                               │
+│          Connection SM (định kiểu) ──> stream FC ──> {MAX_DATA, MAX_STREAM_DATA}│
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Ba cam kết thiết kế định hình mọi tầng:
 
-1. **Bất biến kiểu tinh chỉnh** ở bất cứ nơi nào máy có thể kiểm tra (§4.6
-   dải ACK, §8.1.3 chống khuếch đại, §5.1.1 giới hạn CID hoạt động,
-   RFC 9002 §7.2 sàn cwnd). Mọi vi phạm đều thất bại ngay tại hàm khởi tạo,
-   không phải ở phía đối tác.
-2. **Chuyển pha có định kiểu** (`Initial → Handshake → OneRtt →
-   Closing`) được mã hóa làm tham số kiểu của máy trạng thái kết nối —
-   trình biên dịch nghiêm cấm gửi các khung 1-RTT trước khi quá trình bắt tay
-   hoàn tất.
-3. **Không chia sẻ trạng thái khả biến bên ngoài một `nursery` duy nhất**. Hàng
-   đợi TX, bộ điều phối RX và bộ định giờ phát hiện mất mát là anh em trong
-   phạm vi của kết nối; việc hủy kết nối sẽ hủy cả ba một cách nguyên tử.
+1. **Các bất biến giao thức được kiểm tra** — hàm tạo và chuyển đổi trạng thái cưỡng chế tính rời rạc của dải ACK (`AckRanges`), giới hạn chống khuếch đại (`sent <= 3 * received` trước khi xác thực đường dẫn), trần CID hoạt động (`CidPool`), cửa sổ tắc nghẽn tối thiểu NewReno (`2 * MAX_DATAGRAM_SIZE`) và các biên tham số giao vận theo RFC 9000 §18.2.
+2. **Chuyển đổi pha định kiểu** — `QuicConnectionSm<S>` tiến qua `Initial`, `Handshake`, `OneRtt`, `Closing` và `Draining` bằng cách tiêu thụ trạng thái trước đó để các khung 1-RTT không thể phát ra trước khi hoàn tất bắt tay.
+3. **Đồng thời có cấu trúc** — TX, RX và các bộ định giờ khôi phục dùng chung một phạm vi kết nối và cùng bị hủy khi đóng.
 
-### Nhận luồng và xoay vòng ID kết nối {#receiving-streams-and-rotating-connection-ids}
+### Lắp ghép lại luồng và xoay vòng CID {#stream-reassembly-and-cid-rotation}
 
-`RecvStream.read()` trả về tiền tố liên tiếp bắt đầu từ byte chưa đọc tiếp
-theo và một cờ cho biết liệu nó đã chạm tới kích thước cuối cùng hay chưa. Một
-khoảng trống sẽ giữ lại các byte đến sau trong bộ đệm. Các phân mảnh chồng lấn
-và lặp lại chỉ chuyển giao mỗi byte một lần, kể cả khi một phân mảnh mới nối
-liền hai đoạn đã đệm.
+- `RecvStream.read()` trả về tiền tố liên tiếp bắt đầu từ byte chưa đọc kế tiếp cùng với một cờ cho biết luồng đã chạm tới kích thước cuối cùng hay chưa. Các khoảng trống giữ các đoạn sau trong bộ đệm, và các phân mảnh chồng lấn hoặc lặp lại chỉ giao mỗi byte đúng một lần.
+- `CidPool.on_new_connection_id(...)` kiểm tra giới hạn CID hoạt động sau khi tính các lượt thu hồi được đề xuất, trả về các số thứ tự cần thu hồi khi tiếp nhận và giữ nguyên các ID hoạt động cùng mực nước thu hồi khi từ chối.
 
-`CidPool.on_new_connection_id(...)` kiểm tra giới hạn hoạt động sau khi tính
-toán các lượt thu hồi được đề xuất. Một lần tiếp nhận thành công trả về các
-số thứ tự cần thu hồi. Một lần tiếp nhận bị từ chối bảo toàn các ID đang hoạt
-động và mức đánh dấu thu hồi.
+## Các bất biến giao thức {#protocol-invariants}
 
-## Hợp đồng tinh chỉnh {#refinement-contracts}
+Các bất biến chính của RFC 9000 / 9001 / 9002 được cưỡng chế xuyên suốt cây mô-đun:
 
-Mười bất biến (V1–V10) dẫn dắt đảm bảo tính đúng đắn của giao thức QUIC — loại
-trừ lẫn nhau giữa các phiên bản, cận độ dài ID kết nối, tính đơn điệu của dải
-ACK, tính đơn điệu của số hiệu gói tin, sàn cửa sổ NewReno, giới hạn CID hoạt
-động, tỷ lệ chống khuếch đại, tính hợp lệ và cận của địa chỉ đối tác trong tham
-số giao vận, và xác thực chuỗi X.509. Mỗi bất biến được mã hóa trong các kiểu
-và được giải tỏa bởi `verum verify`:
+| Bất biến | Được cưỡng chế trong |
+| --- | --- |
+| `VERSION_1`, `VERSION_2` và `VERSION_NEGOTIATION` đôi một phân biệt; phiên bản GREASE khớp `0x?A?A?A?A` | `core.net.quic.version` |
+| Độ dài `ConnectionId` nằm nghiêm ngặt trong `0..=20` byte | `core.net.quic.connection_id` |
+| `AckRanges` luôn không chồng lấn, giảm nghiêm ngặt, với khoảng cách ≥ 2 | `core.net.quic.ack_ranges` |
+| Cấp phát số thứ tự gói tin theo từng không gian là đơn điệu tăng nghiêm ngặt (`next_pn > largest_acked_sent`) | `core.net.quic.recovery.pn_space` |
+| Cửa sổ tắc nghẽn NewReno luôn từ `2 * MAX_DATAGRAM_SIZE` trở lên (RFC 9002 §7.2) | `core.net.quic.recovery.cc.new_reno` |
+| Số lượng CID đối tác hoạt động không bao giờ vượt quá `active_connection_id_limit` | `core.net.quic.cid_pool` |
+| Đầu ra máy chủ trước xác thực thỏa mãn chống khuếch đại (`sent <= 3 * received`) | `core.net.quic.path` |
+| Tham số giao vận thỏa mãn toàn bộ biên RFC 9000 §18.2 (`TransportParams.bounds_ok()`) | `core.net.quic.transport_params` |
+| Hạn chót thời gian chờ nhàn rỗi tăng đơn điệu theo RFC 9000 §10.1 | `core.net.quic.idle_timeout` |
 
-| # | Bất biến | Mô-đun | Tệp định lý |
-|---|----------|--------|-------------|
-| V1 | Các hằng số phiên bản loại trừ lẫn nhau | `version` | `v1_version_theorem.vr` |
-| V2 | `ConnectionId.bytes.len() ∈ [0, 20]` | `connection_id` | `v2_cid_len_theorem.vr` |
-| V3 | `AckRanges` không giao nhau, giảm dần nghiêm ngặt, gap ≥ 2 | `ack_ranges` | `v3_ackranges_theorem.vr` |
-| V4 | `next_pn > largest_acked_sent` (tính đơn điệu PN) | `recovery.pn_space` | `v4_pn_monotonic_theorem.vr` |
-| V5 | `cwnd ≥ 2·MAX_DATAGRAM_SIZE` (RFC 9002 §7.2) | `recovery.cc.new_reno` | `v5_newreno_window_theorem.vr` |
-| V6 | `active_cid_count ≤ active_connection_id_limit` | `cid_pool` | `v6_cid_cap_theorem.vr` |
-| V7 | `sent ≤ 3 · received` trước khi đường dẫn được xác thực | `path` | `v7_anti_amp_theorem.vr` |
-| V8 | Tham số giao vận peer_addr hợp lệ (IPv4/IPv6) | `transport_params` | `v8_peer_addr_theorem.vr` |
-| V9 | Cận tham số giao vận (§18.2) | `transport_params` | `v9_transport_params_theorem.vr` |
-| V10 | Bộ định giờ nhàn rỗi đơn điệu | `idle_timeout` | `v10_idle_monotonic_theorem.vr` |
+## API máy khách/máy chủ cấp cao và giao vận UDP {#high-level-client-server-api-and-udp-transport}
 
-Chạy `verum audit --framework-axioms` trên một dự án nhập bắc cầu `core.net.quic`
-để xem toàn bộ ranh giới tin cậy của các chứng minh này; mọi trích dẫn bên ngoài
-của từng định lý (số RFC, bộ chứng minh định lý được tham vấn) đều hiển thị
-trong cuộc kiểm toán đó.
+Đối với mã ứng dụng, `core.net.quic` xuất `QuicConfig`, `QuicConnection`, `QuicListener` và `QuicStream`:
 
-## Sử dụng lớp giao diện bậc cao {#using-the-high-level-facade}
+```verum
+mount core.net.addr.{SocketAddr};
+mount core.net.quic.{QuicConfig, QuicConnection, QuicError, ApplicationErrorCode};
 
-`core.net.quic.api` xuất ra các lớp dựng tùy chọn điểm cuối và các kiểu tay
-nắm luồng `QuicApiStream`, `QuicSendStream` và `QuicRecvStream`.
-`QuicApiStream.into_halves()` bảo toàn ID luồng trên cả hai nửa.
+async fn quic_echo(peer: &SocketAddr) -> Result<List<Byte>, QuicError> {
+    let config = QuicConfig.client(&"example.com")
+        .with_alpn(&["echo"])
+        .with_initial_max_data(1_048_576_u64);
 
-Cả hai lớp dựng tùy chọn đều cung cấp `transport_params()`, một góc nhìn chỉ đọc
-về các giới hạn nhận mà điểm cuối cục bộ quảng bá. Máy khách quảng bá cửa sổ
-kết nối 1 MiB và máy chủ quảng bá 10 MiB. Các tham số đã xác thực của đối tác
-thiết lập hạn mức ban đầu cho bên gửi.
+    let conn = QuicConnection.connect(peer, config).await?;
+    let stream = conn.open_bidi_stream().await?;
+    stream.write_all(b"ping").await?;
+    stream.finish().await?;
 
-Giao diện máy khách báo lỗi `QuicClientError.Handshake` sau khi phân giải tên
-thành công. Giao diện máy chủ báo lỗi `QuicServerError.Bind`. Để biết cách mã hóa
-quảng bá cục bộ, xem [Tham số giao vận QUIC](/vi/docs/stdlib/net/quic/transport-params).
+    let mut buf: [Byte; 64] = [0; 64];
+    let n = stream.read(&mut buf[..]).await?;
+    conn.close(ApplicationErrorCode.new(0_u64), &"done").await?;
+    Result.Ok(List.from_slice(&buf[..n]))
+}
+```
 
-Ở tầng UDP, `RealUdpTransport.bind` gắn kết một địa chỉ socket và
-`local_addr()` trả về cổng được gán, kể cả khi hàm gọi yêu cầu cổng số không.
-Mỗi lần gọi `recv()` thành công trả về một datagram hoàn chỉnh. Dùng
-`bytes()`, `peer_address()` và `ecn()` trên kết quả. Một datagram lớn hơn
-`max_datagram_size()` sẽ phát sinh `TransportError.TooLarge`. Gọi `close()`
-sẽ tiêu thụ điểm cuối và giải phóng cổng của nó.
+`core.net.quic.api` còn cung cấp thêm các bộ dựng tùy chọn điểm cuối (`QuicClientOptions`, `QuicServerOptions`) và các nửa luồng tách rời (`QuicApiStream.into_halves()` -> `(QuicSendStream, QuicRecvStream)` bảo toàn ID luồng). Các bộ dựng tùy chọn phơi bày `transport_params()` (cửa sổ kết nối máy khách 1 MiB, cửa sổ kết nối máy chủ 10 MiB).
 
-`ServerListener.bind` chia sẻ một điểm cuối UDP đã gắn kết cho các kết nối của nó.
-Gọi `receive_one().await` để xử lý một datagram. Một gói Initial máy khách đã
-xác thực sẽ tạo ra một kết nối khi còn dung lượng. ACK của nó xuất phát từ
-cổng đã gắn kết của bộ lắng nghe. Các gói Initial được truyền lại từ cùng một
-đối tác có thể định địa chỉ tới ID đích ban đầu hoặc ID của máy chủ trong khi
-quá trình bắt tay đang diễn ra. `accept().await` chờ TLS xác minh Finished.
-Việc giải phóng phiên cuối cùng có thể báo lỗi hủy cho một chứng thực TLS được
-đóng hộp sau khi cổng UDP đã được giải phóng.
+Ở tầng giao vận:
 
-## Làm việc trực tiếp với máy trạng thái kết nối {#dropping-down-to-the-connection-sm}
+- `RealUdpTransport.bind` gắn kết một địa chỉ UDP (`local_addr()` trả về cổng tạm được cấp phát khi gắn vào cổng `0`), trả về các datagram hoàn chỉnh (`bytes()`, `peer_address()`, `ecn()`), từ chối datagram vượt quá `max_datagram_size()` với `TransportError.TooLarge`, và giải phóng cổng khi `close()`. Trên Linux, `core.net.quic.transport.batch_io` phơi bày cơ chế gộp lô `recvmmsg`/`sendmmsg`.
+- `ServerListener.bind` ghép kênh một socket UDP qua các kết nối đến bằng `receive_one().await` và `accept().await`, định tuyến các gói Initial phát lại của máy khách gửi tới DCID ban đầu hoặc SCID do máy chủ chọn.
+- `SimNetwork` cung cấp một mạng datagram trên bộ nhớ tất định với độ mất gói, đảo thứ tự và độ trễ có thể cấu hình cho các bài kiểm thử mô phỏng.
 
-Máy trạng thái có định kiểu trong `core.net.quic.connection_sm` là điểm vào khi
-một lớp giao vận tùy chỉnh (như tầng datagram phi-UDP hoặc `SimNetwork` trong
-bộ nhớ) nằm bên dưới QUIC. `QuicConnectionSm<S>` mã hóa pha bắt tay trong tham
-số kiểu của nó — khởi đầu tại `QuicConnectionSm<Initial>` và tiêu thụ trạng thái
-trước đó khi chuyển đổi qua `promote_to_handshake`
-(`QuicConnectionSm<Handshake>`), `promote_to_app` (`QuicConnectionSm<OneRtt>`),
-`close` (`QuicConnectionSm<Closing>`), và `recv_peer_close`
-(`QuicConnectionSm<Draining>`). Vì mỗi lần chuyển trạng thái trả về một kiểu
-riêng biệt, trình biên dịch thực thi tiến trình bắt tay một cách tĩnh thay vì
-kiểm tra một cờ boolean khả biến trong vòng lặp.
+:::note{title="Ghi chú trình thông dịch cho chứng chỉ TLS động"}
+Việc giải phóng phiên máy chủ cuối cùng trên `ServerListener` hiện có thể báo lỗi hủy trên một chứng chỉ TLS đóng hộp (boxed) sau khi cổng UDP đã được giải phóng.
+:::
 
-Một vòng lặp sự kiện mượn `HandshakeDriver` sẽ nạp các byte TLS đã nhận bằng
-`driver.receive_crypto_chunk(chunk)`, khởi tạo từng phân mảnh qua
-`CryptoChunk.new(space, offset, bytes)` từ
-`core.net.quic.connection_sm.dispatch`. Mỗi không gian số hiệu gói tin duy trì
-các độ lệch byte độc lập; trình điều khiển đệm các thông điệp TLS chưa hoàn
-chỉnh, kỳ vọng thông điệp `Finished` của đối tác trong không gian `Handshake`,
-và cung cấp kết quả đã xác minh qua `driver.completion()` trong thời gian trình
-điều khiển còn tồn tại.
+## Hạ tầng xuống `connection_sm` {#dropping-down-to-connectionsm}
+
+Hãy dùng `core.net.quic.connection_sm` khi tích hợp QUIC với một tầng datagram tùy chỉnh hoặc `SimNetwork`. `QuicConnectionSm<S>` tiến lên qua các chuyển đổi tiêu thụ (`promote_to_handshake`, `promote_to_app`, `close`, `recv_peer_close`). `HandshakeDriver` tiếp nhận các phân mảnh TLS qua `receive_crypto_chunk(CryptoChunk.new(space, offset, bytes))` và phơi bày trạng thái hoàn tất đã xác thực qua `completion()`.
 
 | Bước vòng lặp sự kiện | Điểm vào |
-|---|---|
-| Phân tích gói tin đi vào | `parse_long_packet` / `parse_short_packet` (`core.net.quic.connection_sm.rx`) |
+| --- | --- |
+| Phân tích gói tin đến | `parse_long_packet` / `parse_short_packet` (`core.net.quic.connection_sm.rx`) |
 | Rút các khung đi ra | `HandshakeDriver.take_outbound()` -> `List<(PnSpaceKind, QuicFrame)>` |
 | Kiểm tra hoàn tất bắt tay | `HandshakeDriver.handshake_complete() -> Bool`, sau đó `promote_to_app` |
 | Thúc đẩy bộ định giờ đường dẫn | `path_control.on_timer(pm, now) -> TimerOutcome` |
 
-`SimNetwork` cung cấp bộ tiêm lỗi mất gói tất định trong bộ nhớ để kiểm thử đơn
-vị máy trạng thái dưới các mẫu mất gói tùy ý (`vcs/specs/L2-standard/net/quic/`
-— mọi điểm tuân thủ RFC đều có kịch bản chạy bằng SimNetwork).
-
 ## Điều khiển tắc nghẽn {#congestion-control}
 
-Ba thuật toán được cung cấp cùng triển khai giao thức `CongestionCtrl`:
+Cả ba bộ điều khiển đều triển khai `core.net.quic.recovery.cc.CongestionCtrl`:
 
 ```verum
-type CongestionCtrl is protocol {
+public type CongestionCtrl is protocol {
     fn on_packet_sent(&mut self, bytes: UInt32);
     fn on_ack_received(&mut self, acked_bytes: UInt32, rtt: Duration, now: Instant);
     fn on_packets_lost(&mut self, lost_bytes: UInt32, now: Instant);
@@ -241,98 +183,46 @@ type CongestionCtrl is protocol {
 };
 ```
 
-- **NewReno** (`core.net.quic.recovery.cc.new_reno`) — bộ điều khiển tham chiếu
-  của RFC 9002. Lựa chọn mặc định cho kiểm thử tuân thủ. Bất biến V5
-  (`cwnd ≥ 2·MAX_DATAGRAM_SIZE`) được máy kiểm tra tại mỗi lần cập nhật cửa sổ.
-- **CUBIC** (`core.net.quic.recovery.cc.cubic`) — bản triển khai RFC 9438, khớp
-  với thuật toán được triển khai trên BSD/Linux. Hàm cửa sổ tăng trưởng bậc ba
-  được tinh chỉnh sao cho đường tiếp tuyến chỉ được tính bằng số học dấu phẩy
-  cố định.
-- **BBR** (`core.net.quic.recovery.cc.bbr`) — các pha BBRv1 (Startup, Drain,
-  ProbeBw, ProbeRtt) với các bộ lọc băng thông / min-RTT.
-
-Chuyển đổi bộ điều khiển bằng cách khởi tạo máy trạng thái kết nối với một
-bản triển khai `CongestionCtrl` khác — máy trạng thái có tính tổng quát theo
-giao thức này.
+- **`NewReno`** (`core.net.quic.recovery.cc.new_reno`) — thuật toán tham chiếu RFC 9002, mặc định trong `connection_sm`.
+- **`Cubic`** (`core.net.quic.recovery.cc.cubic`) — bộ điều khiển tăng trưởng bậc ba theo RFC 9438.
+- **`Bbr`** (`core.net.quic.recovery.cc.bbr`) — máy trạng thái BBR (`Startup`, `Drain`, `ProbeBw`, `ProbeRtt`) với các bộ lọc băng thông theo cửa sổ và min-RTT.
 
 ## Khả năng quan sát {#observability}
 
-Ứng dụng điền vào `QuicStats` các số đo mà chúng thu thập được.
-Dùng `set_counter` cho tổng tích lũy và `set_gauge` cho các mẫu như RTT đã
-làm mịn. Cả hai thao tác đều nhận tên chỉ số có định kiểu từ
-`core.net.quic.stats`. Một ảnh chụp mới khởi đầu bằng không.
-
-`EndpointStats.merge_connection` cộng dồn các bộ đếm từ các ảnh chụp được truyền
-vào. Đối với mỗi thước đo (gauge), nó giữ lại giá trị khác không gần nhất. Do
-đó việc gộp cùng một ảnh chụp tích lũy hai lần sẽ đếm tổng của nó hai lần. Bộ
-đếm điểm cuối và thước đo kết nối đang hoạt động được ghi nhận riêng biệt.
+Điền dữ liệu cho `QuicStats` qua `set_counter` (tổng tích lũy) và `set_gauge` (giá trị tức thời như RTT đã làm mịn) bằng các tên chỉ số định kiểu từ `core.net.quic.stats`. `EndpointStats.merge_connection` cộng dồn các bộ đếm qua các ảnh chụp (tránh gộp cùng một ảnh chụp tích lũy hai lần) và giữ giá trị gauge khác không mới nhất.
 
 ```verum
-mount core.net.quic.stats.EndpointStats;
-mount core.net.quic.stats_prometheus.render_endpoint;
+mount core.net.quic.stats.{EndpointStats};
+mount core.net.quic.stats_prometheus.{render_endpoint};
 
 fn endpoint_metrics(endpoint: &EndpointStats) -> Text {
     render_endpoint(endpoint)
 }
 ```
 
-Các mẫu điểm cuối không có nhãn kết nối. Các mẫu kết nối tổng hợp sử dụng
-`conn="aggregate"`.
-
-## Khung hỗ trợ kiểm thử {#testing-scaffolding}
-
-- `core.net.quic.transport.SimNetwork` — bộ thay thế UDP tất định trong bộ nhớ
-  với tỷ lệ mất gói, cửa sổ đảo thứ tự và phân phối độ trễ có thể cấu hình.
-- Các bài kiểm thử đáp án chuẩn RFC 9001 §A.1–§A.5 (bí mật Initial, thẻ toàn vẹn
-  Retry, mặt nạ bảo vệ tiêu đề cho AES-128 và ChaCha20) đều nằm trong
-  `vcs/specs/L2-standard/net/quic/rfc9001_*_kat.vr`.
-- Kiểm thử khứ hồi mã hóa số nguyên độ dài thay đổi RFC 9000 §A.1 — xem
-  `vcs/specs/L2-standard/encoding/run_quic_varint.vr`.
-
-## Xem thêm {#see-also}
-
-- [`core.net.h3`](/vi/docs/stdlib/net/http3/) — HTTP/3 + QPACK nằm trên tầng này.
-- [`core.net.tls13`](/vi/docs/stdlib/net/tls/) — trình điều khiển bắt tay TLS 1.3
-  mà `connection_sm` sử dụng qua đường dẫn khung CRYPTO.
-- [`core.net.weft`](/vi/docs/stdlib/net/weft/overview) — nhóm kết nối, kiểm tra
-  sức khỏe và cầu dao ngắt mạch nằm trên tầng này (không phụ thuộc giao vận).
+Các mẫu điểm cuối không mang nhãn kết nối; các mẫu kết nối tổng hợp dùng `conn="aggregate"`.
 
 ## Các trang chuyên sâu {#deep-dive-pages}
 
-Bản đồ ở trên cung cấp tổng quan bề mặt; các trang chuyên biệt dưới đây trình
-bày từng hệ thống con kèm bố cục truyền tin chính xác từng byte, hợp đồng tinh
-chỉnh và tham chiếu tệp KAT:
-
-- [Khung (RFC 9000 §19)](/vi/docs/stdlib/net/quic/frames) — toàn bộ 20 loại khung +
-  DATAGRAM, các lớp kích thước varint, phân loại gợi ACK so với thăm dò.
-- [Gói tin (RFC 9000 §17)](/vi/docs/stdlib/net/quic/packets) — Tiêu đề dài Initial /
-  Handshake / 0-RTT / Retry, Tiêu đề ngắn 1-RTT, Đàm phán Phiên bản.
-- [Mật mã học (RFC 9001)](/vi/docs/stdlib/net/quic/crypto) — Bí mật Initial, bảo vệ
-  tiêu đề (AES-ECB + ChaCha20), thẻ toàn vẹn Retry.
-- [Tham số giao vận (RFC 9000 §18)](/vi/docs/stdlib/net/quic/transport-params) — 19
-  tham số truyền tin, định lý cận V9, quy tắc mã hóa/giải mã.
-- [Khôi phục (RFC 9002)](/vi/docs/stdlib/net/quic/recovery) — phát hiện mất mát,
-  bộ ước lượng RTT, lùi PTO, NewReno / CUBIC / BBR.
+- [Khung (RFC 9000 §19)](/vi/docs/stdlib/net/quic/frames) — toàn bộ 24 biến thể `QuicFrame`, mã hóa varint, quy tắc gợi ACK và thăm dò.
+- [Gói tin (RFC 9000 §17)](/vi/docs/stdlib/net/quic/packets) — Tiêu đề dài Initial / Handshake / 0-RTT / Retry, Tiêu đề ngắn 1-RTT, Thương lượng phiên bản, gộp gói tin.
+- [Mật mã học (RFC 9001)](/vi/docs/stdlib/net/quic/crypto) — Khóa bí mật Initial, niêm phong/mở AEAD, bảo vệ header, thẻ toàn vẹn Retry, cập nhật khóa.
+- [Tham số giao vận (RFC 9000 §18)](/vi/docs/stdlib/net/quic/transport-params) — danh mục tham số đầy đủ, kiểm tra biên, bố cục dây.
+- [Khôi phục (RFC 9002)](/vi/docs/stdlib/net/quic/recovery) — phát hiện mất mát, bộ ước lượng RTT, lùi PTO, NewReno / CUBIC / BBR, điều tốc, khám phá PMTU.
 
 ## Trạng thái {#status}
 
-Tất cả mô-đun được liệt kê trong bản đồ đều có bản triển khai thuần Verum,
-trong khi mức độ bao phủ tuân thủ khác nhau tùy theo mô-đun con (`stable`,
-`partial`, `regression-only` hoặc `unverified` trong bảng kiểm kê tuân thủ).
-Một hàng `unverified` không có kết quả tuân thủ được ghi nhận và không phải
-là đạt hay thất bại. Kiểm tra trực tiếp các hàng mô-đun trong `core-tests/INVENTORY.md`:
+| Mô-đun con | Trạng thái | Bộ kiểm thử tuân thủ |
+| --- | --- | --- |
+| `core.net.quic` (bao quát) | **regression-only** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic.version` | **stable** | [core-tests/net/quic/version](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/version) |
+| `core.net.quic.connection_id` | **stable** | [core-tests/net/quic/connection_id](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/connection_id) |
+| `core.net.quic.error` | **stable** | [core-tests/net/quic/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/error) |
+| `core.net.quic.frame` | **partial** | [core-tests/net/quic/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/frame) |
+| `core.net.quic.{packet, transport_params, recovery, connection_sm, stream_sm, crypto, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset}` | **unverified** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 
-```bash
-grep -E '^\| `net/quic' core-tests/INVENTORY.md
-```
+## Xem thêm {#see-also}
 
-Các tệp định lý tinh chỉnh cho nghĩa vụ V1–V10 nằm trên ba thư mục tuân thủ
-dưới `vcs/specs/L2-standard/`:
-
-- `net/quic/` — `v3`, `v4`, `v5`, `v6`, `v7`, `v9`
-- `net/tls13/` — `v1`, `v2`, `v8`
-- `security/x509/` — `v10`
-
-`SimNetwork` cung cấp khả năng phát lại tất định cho các kiểm thử tích hợp, và
-`core.net.quic.transport.batch_io` cung cấp `recvmmsg` và `sendmmsg` trên Linux.
-CUBIC và BBR tuân theo RFC 9438 và draft-ietf-ccwg-bbr.
+- [`core.net.h3` / `core.net.http3`](/vi/docs/stdlib/net/http3/) — HTTP/3 và QPACK xếp lớp trên QUIC.
+- [`core.net.tls13`](/vi/docs/stdlib/net/tls/) — Bắt tay TLS 1.3 được truyền bên trong các khung `CRYPTO` của QUIC.
+- [`core.net.weft`](/vi/docs/stdlib/net/weft/overview) — Khung máy chủ HTTP tích hợp các điểm cuối QUIC/HTTP/3.

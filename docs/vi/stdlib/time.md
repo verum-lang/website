@@ -1,26 +1,29 @@
 ---
 sidebar_position: 2
 title: thời gian
-description: "Duration, Instant, SystemTime, Interval — thời gian đơn điệu và thời gian đồng hồ thực."
+description: "Duration, Instant, SystemTime, RFC 3339, cron, phân tích chuỗi khoảng thời gian và Ngày Julian — thời gian đơn điệu và thời gian đồng hồ thực."
 status: partial
 locale: "vi"
 canonicalId: "stdlib/time"
-canonicalSha256: "10476b3a9e632421"
+canonicalSha256: "99211e86116beeda"
 slug: "/vi/docs/stdlib/time"
 ---
 
-# `core.time` — Khoảng thời gian, thời điểm, bộ định thời {#core-time-durations-instants-timers}
+# `core.time` — Khoảng thời gian, thời điểm, lịch biểu {#core-time-durations-instants-calendars}
 
-Thời gian đơn điệu (`Instant`), thời gian đồng hồ thực (`SystemTime`), khoảng thời gian,
-và các luồng nhịp định kỳ (interval stream).
+Thời gian đơn điệu (`Instant`), thời gian đồng hồ thực (`SystemTime`), khoảng thời gian
+nano-giây có dấu (`Duration`), dấu thời gian RFC 3339, lập lịch crontab POSIX,
+phân tích chuỗi khoảng thời gian dễ đọc cho người và chuyển đổi Ngày Julian.
+`core.time` nằm ở **Vành 2 (`data`)**; các bộ định thời lặp lại (`Interval` và
+`AsyncInterval`) nằm trong [`core.async.interval`](/vi/docs/stdlib/async#timers)
+(Vành 3) vì `AsyncInterval` triển khai `Stream`.
 
 | Tệp | Nội dung bên trong |
 |---|---|
-| `duration.vr` | `Duration` — khoảng thời gian |
+| `duration.vr` | `Duration` — khoảng thời gian nano-giây có dấu + các hàm tạo hậu tố cho `Int` |
 | `duration_parse.vr` | Bộ phân tích chuỗi khoảng thời gian dễ đọc cho người (`"1h30m"`, `"500ms"`, ISO 8601 `"PT…"`) |
 | `instant.vr` | `Instant` — thời điểm đơn điệu |
-| `system_time.vr` | `SystemTime`, `SystemTimeError` |
-| `interval.vr` | `Interval`, `AsyncInterval` — luồng nhịp định kỳ |
+| `system_time.vr` | `SystemTime`, `SystemTimeError`, các hàm trợ giúp kỷ nguyên Unix (`now_unix_*`, `epoch_seconds`) |
 | `rfc3339.vr` | Bộ phân tích và định dạng dấu thời gian RFC 3339 |
 | `cron.vr` | Bộ phân tích crontab 5 trường POSIX và bộ lập lịch lần kích hoạt tiếp theo |
 | `julian.vr` | Chuyển đổi Ngày Julian ↔ Unix / Gregory (Richards 1998) |
@@ -50,11 +53,10 @@ bảng chân trị trên API công khai của mô-đun được kiểm thử b�
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — đạt dưới trình thông dịch và bao phủ phân tích khoảng thời gian dễ đọc cho người và ISO 8601 cùng với các nhánh lỗi có cấu trúc; việc kiểm chứng tương đương AOT trên diện rộng vẫn đang được theo dõi. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` và `Time.monotonic` sử dụng `core.intrinsics.runtime.time.monotonic_nanos`. Phép toán có dấu và khứ hồi bản ghi có các đối chứng trọng tâm; sắp xếp bản ghi vẫn bị ghim hạn chế. Đồng hồ có tính chất tương đối theo tiến trình, nên các đối chứng phép trừ phải bắt đầu cách xa giá trị không. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — `checked_add`/`checked_sub` có dấu được chuẩn hóa nhớ (carry) bảo toàn `nanos ∈ [0, 1e9)`, ngữ nghĩa trục thời gian có dấu trong đó `Maybe.None` báo hiệu tràn `Int64` trong khi các dấu thời gian trước kỷ nguyên vẫn hợp lệ (nhất quán với `from_timestamp(-100)`), và đầu vào âm được chuẩn hóa sàn (floor) trong `from_timestamp_millis`. Sắp xếp bản ghi vẫn là hạn chế đã biết. |
-| `interval.vr` | **stable** | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — độ phủ trình thông dịch bao gồm tích hợp `tick()` chặn và kẹp chu kỳ âm. Thăm dò bất đồng bộ trực tiếp đòi hỏi độ phủ riêng từ bộ thực thi. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — độ phủ trình thông dịch bao gồm định dạng UTC và phần bù múi giờ, tách ngày Euclid trước năm 1970, và phân tích khứ hồi. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — độ phủ trình thông dịch bao gồm ngữ nghĩa làm tròn sàn của `decompose` và căn chỉnh phút cho các thời điểm trước kỷ nguyên. |
 | `julian.vr` | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — các chuyển đổi lịch thuần `Int`/`Float` đạt dưới trình thông dịch và bao phủ gần như mọi trường hợp dưới AOT. |
-| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — các đối chứng trình thông dịch trọng tâm bao phủ thời lượng ngủ âm, khứ hồi hàm tạo/truy cập đồng hồ thực, khoanh vùng đơn điệu/Instant và chặn `Interval.tick()`, hành vi lỡ nhịp và chu kỳ bằng không. |
+| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — các đối chứng trình thông dịch trọng tâm bao phủ thời lượng ngủ âm, khứ hồi hàm tạo/truy cập đồng hồ thực, và khoanh vùng đơn điệu/`Instant`. |
 
 Độ phủ trình thông dịch và độ phủ native tách biệt nhau. Các bản kiểm toán theo từng mô-đun
 ghi nhận những kiểm tra native đang chờ xử lý, bao gồm các nhánh lát cắt byte và điều phối phương thức.
@@ -78,15 +80,19 @@ Khoảng thời gian với độ phân giải nano-giây.
 Duration.new(secs: Int, nanos: Int) -> Duration
 ```
 
-| | |
-|---|---|
-| `Duration.from_secs(secs)` |  |
-| `Duration.from_millis(ms)` |  |
-| `Duration.from_micros(us)` |  |
-| `Duration.from_nanos(ns)` |  |
-| `Duration.from_secs_f64(f)` |  |
-| `Duration.ZERO` |  |
-| `Duration.MAX` |  |
+| Hàm tạo | Bí danh ngắn | Ý nghĩa |
+|---|---|---|
+| `Duration.zero()` | — | Khoảng thời gian bằng không (`0 ns`) |
+| `Duration.max_value()` | — | Khoảng thời gian có dấu lớn nhất có thể biểu diễn (`Int.max_value()` ns) |
+| `Duration.from_nanos(n)` | `Duration.nanos(n)` | `n` nano-giây (có dấu) |
+| `Duration.from_micros(n)` | `Duration.micros(n)` | `n` micro-giây (có dấu) |
+| `Duration.from_millis(n)` | `Duration.millis(n)` | `n` mili-giây (có dấu) |
+| `Duration.from_secs(n)` | `Duration.secs(n)` | `n` giây (có dấu) |
+| `Duration.from_minutes(n)` | `Duration.mins(n)` | `n` phút (có dấu) |
+| `Duration.from_hours(n)` | `Duration.hours(n)` | `n` giờ (có dấu) |
+| `Duration.from_days(n)` | — | `n` ngày 24 giờ (có dấu) |
+| `Duration.from_weeks(n)` | — | `n` tuần 7 ngày (có dấu) |
+| `Duration.from_secs_f64(f)` | — | Số giây thập phân cắt gọn về phía không tới nano-giây |
 
 `Duration` là kiểu **có dấu**, và mọi hàm tạo đều bảo toàn dấu:
 `Duration.from_nanos(-1).as_nanos()` là `-1`, không phải số không. Phép trừ
@@ -95,9 +101,10 @@ giữ nguyên kết quả âm thay vì kẹp về không — hãy dùng
 `duration_parse.parse(&Text.from("-15m"))` mang nghĩa mười lăm phút
 về trước, và nhất quán với Go, Java và C++ thay vì Rust.
 
-Mỗi hàm tạo có một bí danh ngắn không có tiền tố `from_` —
-`Duration.nanos(n)`, `.micros(n)`, `.millis(n)`, `.secs(n)` — và hai
-cách viết là cùng một hàm.
+`Duration.zero()` và `Duration.max_value()` là các phương thức tĩnh (không có
+hằng số liên kết `Duration.ZERO` hay `Duration.MAX`). Các hàm tạo ngắn
+(`Duration.nanos`, `.micros`, `.millis`, `.secs`, `.mins`, `.hours`) ủy quyền trực tiếp
+về cùng biểu diễn với các hàm `from_*` tương ứng của chúng.
 
 ### Cú pháp rút gọn trên số nguyên {#literal-sugar-on-any-integer}
 
@@ -177,10 +184,16 @@ Gắn với thời gian thế giới thực. Chịu ảnh hưởng của các đ
 
 ```verum
 SystemTime.now() -> SystemTime
-SystemTime.UNIX_EPOCH                    // 1970-01-01T00:00:00Z
+SystemTime.UNIX_EPOCH() -> SystemTime    // 1970-01-01T00:00:00Z (hàm tĩnh)
+SystemTime.from_timestamp(secs: Int) -> SystemTime
+SystemTime.from_timestamp_millis(ms: Int) -> SystemTime
 
 t.duration_since(&earlier) -> Result<Duration, SystemTimeError>
+t.duration_since_epoch() -> Duration
 t.elapsed() -> Result<Duration, SystemTimeError>
+t.timestamp() -> Int                     // số giây Unix nguyên
+t.timestamp_millis() -> Int              // mili-giây Unix
+t.timestamp_nanos() -> Int               // nano-giây Unix
 t.checked_add(duration) -> Maybe<SystemTime>
 t.checked_sub(duration) -> Maybe<SystemTime>
 t + duration        t - duration
@@ -193,12 +206,14 @@ type SystemTimeError is
 err.duration() -> Duration         // khoảng lùi ngược; bằng không đối với `Overflow`
 ```
 
+`core.time.system_time` cũng xuất các hàm tiện ích tự do cho dấu thời gian Unix theo đồng hồ thực: `now_unix_ns()`, `now_unix_us()`, `now_unix_ms()`, `now_unix_s()`, và `epoch_seconds()` (bí danh cho `now_unix_s()`).
+
 ### Trợ giúp kỷ nguyên Unix {#unix-epoch-helper}
 
 ```verum
 let now = SystemTime.now();
-let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH)
-    .unwrap_or(Duration.ZERO)
+let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH())
+    .unwrap_or(Duration.zero())
     .as_millis();
 ```
 
@@ -226,57 +241,15 @@ sleep_until(instant).await
 
 ---
 
-## `Interval` — bộ định thời lặp lại {#interval-repeating-timer}
+## Khoảng nhịp lặp lại (`core.async.interval`) {#repeating-intervals-core-async-interval}
 
-Có hai kiểu, và chọn nhầm kiểu là sai lầm phổ biến nhất: `Interval`
-**chặn luồng đang gọi**, còn `AsyncInterval` là một `Stream`.
-
-```verum
-Interval.new(period: Duration) -> Interval        // nhịp đầu tiên sau một chu kỳ
-Interval.immediate(period: Duration) -> Interval  // nhịp đầu tiên kích hoạt ngay
-
-iv.tick() -> Int          // CHẶN cho tới nhịp tiếp theo; xem bên dưới
-iv.period() -> Duration
-iv.reset()                // nhịp tiếp theo sau đúng một chu kỳ tính từ hiện tại
-```
-
-`tick()` trả về **số chu kỳ đã trôi qua**, thông thường là `1`. Bên gọi chậm
-bị lỡ nhịp sẽ nhận được số nhịp mà nó bị trễ, và lịch trình
-tiến qua các nhịp đó — nhờ vậy bộ định thời không bị tích lũy trôi lệch,
-và bạn tự quyết định một nhịp bị lỡ có ý nghĩa gì:
+`Interval` (chặn `tick() -> Int`) và `AsyncInterval` (`Stream` với `Item = ()`) nằm trong **`core.async.interval`** (Vành 3), không nằm trong `core.time`, vì `AsyncInterval` phụ thuộc vào `core.async.poll` và `core.async.stream`.
 
 ```verum
-let mut iv = Interval.new(1.secs());
-loop {
-    let missed = iv.tick() - 1;
-    if missed > 0 {
-        print(f"fell behind by {missed} tick(s)");
-    }
-    heartbeat();
-}
+mount core.async.interval.{Interval, AsyncInterval, interval, interval_ms};
 ```
 
-Không có núm chỉnh `MissedTickBehavior`: giá trị trả về là thông báo,
-và việc đuổi kịp lịch là chính sách cố định.
-
-### `AsyncInterval` — dạng luồng (stream) {#asyncinterval-the-stream-form}
-
-```verum
-interval(period: Duration) -> AsyncInterval
-interval_ms(ms: Int) -> AsyncInterval
-AsyncInterval.new(period) -> AsyncInterval
-aiv.reset()
-```
-
-Kiểu này triển khai `Stream` với `Item = ()`, nên nó kết hợp trực tiếp với các
-bộ tổ hợp luồng thay vì phải gọi `tick` thủ công:
-
-```verum
-interval(Duration.millis(100))
-    .take(5)
-    .for_each(|_| { print("tick"); })
-    .await;
-```
+Xem **[`core.async` → Bộ định thời và khoảng nhịp](/vi/docs/stdlib/async#timers)** để biết tài liệu tham chiếu API đầy đủ và bảng so sánh giữa `core.async.interval.Interval`, `core.async.interval.AsyncInterval`, `core.async.timer.TimerInterval` và `core.async.stream.StreamInterval`.
 
 ---
 
@@ -485,7 +458,6 @@ thay vì quay vòng kết quả. Các hạn chế còn lại được liệt kê
 |---|---|---|
 | `cron.vr` | Không hỗ trợ các phần mở rộng vixie-cron (`@hourly`/`W`/`L`/`#n`). | Chỉ phân tích các biểu thức crontab POSIX 5 trường tiêu chuẩn. |
 | `rfc3339.vr` | Phần thập phân rỗng, cắt gọn phần thập phân từ 10 chữ số trở lên, và kiểm tra biên phần bù múi giờ vượt phạm vi vẫn đang ở mức một phần. | Hãy kiểm định đầu vào không đáng tin tại ranh giới khi cần từ chối nghiêm ngặt. |
-| `interval.vr` | Thăm dò bất đồng bộ trực tiếp trên `AsyncInterval.poll_next` đòi hỏi một bộ thực thi bất đồng bộ đang hoạt động. | `Interval.tick()` dạng chặn được bao phủ trực tiếp dưới trình thông dịch. |
 
 ## Xem thêm {#see-also}
 

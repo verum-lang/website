@@ -2,13 +2,17 @@
 sidebar_position: 5
 title: cipher — AES + ChaCha20
 description: Các nguyên thủy mã khối (AES) và mã dòng (ChaCha20). Được dùng nội bộ bởi các cấu trúc AEAD; hiếm khi dùng trực tiếp.
+status: unverified
+status_detail: "Vòng 1.5 (byte-primitive). Triển khai AES-128/256 và ChaCha20 thuần Verum. Các bộ kiểm thử tuân thủ vẫn chưa được xác minh trong danh mục; các vector FIPS 197 một khối của AES đạt trên cả trình thông dịch và AOT, và ChaCha20 đạt dưới trình thông dịch."
 locale: "vi"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "14aa14cd22510693"
+canonicalSha256: "c416496b6a282dc9"
 slug: "/vi/docs/stdlib/security/cipher"
 ---
 
 # `core.security.cipher` — mã đối xứng {#core-security-cipher-symmetric-ciphers}
+
+**Vòng 1.5 (`byte-primitive`) — Mã khối AES-128/256 và mã dòng ChaCha20 thuần Verum**
 
 ## Hai bộ mã, đều được dùng qua AEAD {#two-ciphers-both-used-through-aead}
 
@@ -218,7 +222,7 @@ Khi cần thực thi phần mềm thời gian hằng trên phần cứng dùng c
 
 ### Vector kiểm thử — FIPS 197 Phụ lục C {#test-vectors-fips-197-appendix-c}
 
-Các vector kiểm thử khứ hồi mã hóa/giải mã một khối AES-128 (FIPS 197 Phụ lục C.1) và AES-256 (Phụ lục C.3) được kiểm chứng trong `vcs/specs/L1-core/security/aes_block_kat.vr`, cùng với các kiểm tra bề mặt AES-GCM trong `vcs/specs/L1-core/security/aes_gcm.vr`.
+Các vector kiểm thử khứ hồi mã hóa/giải mã một khối AES-128 (FIPS 197 Phụ lục C.1) và AES-256 (Phụ lục C.3) khớp với các đầu ra FIPS 197 đã công bố trên cả thực thi trình thông dịch và AOT.
 
 ---
 
@@ -338,13 +342,13 @@ Tổng cộng 20 vòng (= 10 cột + 10 đường chéo). Sau các vòng lặp, 
 
 Trên mỗi khối, `counter` tăng thêm 1 (có cuộn tròn; các bên gọi như TLS và QUIC áp đặt giới hạn tối đa 2^32 × 64-byte bản rõ trên mỗi nonce để bộ đếm không bao giờ bị cuộn vòng dưới cùng một cặp khóa/nonce). Nonce giữ nguyên cố định cho toàn bộ thông điệp.
 
-### Kênh kề {#side-channels-1}
+### Hồ sơ kênh kề của ChaCha20 {#chacha20-side-channel-profile}
 
 ChaCha20 tự nhiên đạt thời gian hằng trong phần mềm — không tra bảng, không rẽ nhánh dựa trên bí mật. `core/security/cipher/chacha20.vr` triển khai các vòng lặp thuần túy bằng phép cộng cuộn 32-bit, XOR và xoay bit, bảo toàn thực thi thời gian hằng trong Verum thuần túy mà không cần phần cứng đặc biệt.
 
 ### Vector kiểm thử — RFC 8439 §2.3.2 {#test-vectors-rfc-8439-2-3-2}
 
-```
+```text
 key   = 00010203040506070809...1f (32 bytes, ascending)
 nonce = 000000090000004a00000000
 counter = 1
@@ -352,8 +356,6 @@ block =
     10f1e7e4d13b5915500fdd1fa32071c4 c7d1f4c733c068030422aa9ac3d46c4e
     d2826446079faa0914c2d705d98b02a2 b5129cd1de164eb9cbd083e8a2503c4e
 ```
-
-Xem `vcs/specs/L1-core/security/chacha20_poly1305.vr` để biết các kiểm tra bề mặt ChaCha20 và ChaCha20-Poly1305.
 
 ---
 

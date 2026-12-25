@@ -4,8 +4,10 @@ title: Renderowanie
 description: Komórki, bufory, diff, wyjście zsynchronizowane — jak klatka staje się bajtami terminala.
 locale: "pl"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "e0f5436ee5c5fc28"
+canonicalSha256: "06ceef18858f04e0"
 slug: "/pl/docs/stdlib/term/concepts/rendering"
+status: unverified
+status_detail: "Przewodnik koncepcyjny po core.term.render; core-tests/term/render/{diff, graphics, viewport} pozostają niezweryfikowane w INVENTORY.md."
 ---
 
 # Renderowanie {#rendering}

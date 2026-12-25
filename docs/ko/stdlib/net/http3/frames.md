@@ -1,51 +1,53 @@
 ---
 sidebar_position: 2
 title: "HTTP/3 프레임 (RFC 9114 §7)"
-description: "요청, 응답 및 제어 스트림에 있는 모든 HTTP/3 프레임 타입의 바이트 단위 와이어 레이아웃."
+description: "모든 HTTP/3 프레임 타입의 와이어 레이아웃, 스트림 적법성 규칙, SETTINGS 식별자, 단방향 스트림 접두사 및 GOAWAY 의미론입니다."
+status: unverified
+status_detail: "HTTP/3 프레임 코덱과 스트림 타입 헬퍼는 core.net.h3.{frame, settings}에 구현되어 있습니다. core-tests/net/h3/frame은 현재 INVENTORY.md에서 미검증 상태입니다(기본 DATA, GOAWAY 및 제어 스트림 접두사 검사는 core-tests/net/h3에서 실행됨)."
 locale: "ko"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "144379506a04d945"
+canonicalSha256: "b0eef6387c63ed4d"
 slug: "/ko/docs/stdlib/net/http3/frames"
 ---
 
 # HTTP/3 프레임 — RFC 9114 §7 {#http-3-frames-rfc-9114-7}
 
-모든 HTTP/3 프레임은 공통된 형태를 가집니다.
+모든 HTTP/3 프레임은 RFC 9114 §7.1 와이어 포맷을 공유합니다:
 
-```
+```text
 HTTP/3 Frame Format {
-    Type (i),              ← QUIC varint
-    Length (i),            ← QUIC varint: 페이로드 바이트 수
+    Type (i),              // QUIC 가변 길이 정수
+    Length (i),            // QUIC 가변 길이 정수: 페이로드 바이트 길이
     Frame Payload (..),
 }
 ```
 
-프레임은 다음 스트림을 통해 전달됩니다.
+프레임은 세 가지 QUIC 스트림 범주 위에서 전송됩니다:
 
-- **제어 스트림(Control stream)** — 각 피어가 한 번 여는 스트림 타입 접두사 `0x00`의 단방향 스트림으로, `SETTINGS`, `CANCEL_PUSH`, `GOAWAY`, `MAX_PUSH_ID`를 전달합니다.
-- **요청 / 응답 스트림(Request / response streams)** — 클라이언트가 시작하는 양방향 QUIC 스트림(스트림 ID `4 × N`, 최대 `2⁶² − 4`)으로, `DATA`, `HEADERS` 및 (서버 → 클라이언트) `PUSH_PROMISE`를 전달합니다.
-- **푸시 스트림(Push stream)** — 서버가 시작하는 스트림 타입 접두사 `0x01`과 뒤따르는 `push_id` varint로 구성된 단방향 스트림으로, `HEADERS`와 `DATA`를 전달합니다.
+- **제어 스트림(Control stream)** — 스트림 타입 `0x00` 접두사가 붙은 단방향 스트림으로 피어당 한 번 열리며, `SETTINGS`, `CANCEL_PUSH`, `GOAWAY`, `MAX_PUSH_ID`를 전달합니다.
+- **요청 / 응답 스트림(Request / response streams)** — 클라이언트가 시작하는 양방향 스트림(ID `4 * N`)으로 `DATA`, `HEADERS` 및 (서버에서 클라이언트로) `PUSH_PROMISE`를 전달합니다.
+- **푸시 스트림(Push streams)** — 서버가 시작하는 단방향 스트림으로 스트림 타입 `0x01` 접두사 뒤에 `push_id`가 이어지며 `HEADERS`와 `DATA`를 전달합니다.
 
-Type과 Length는 모두 QUIC 가변 길이 정수(RFC 9000 §16)입니다. 요청 또는 제어 스트림의 알 수 없는 프레임 타입은 반드시 무시해야 합니다(RFC 9114 §7.2.8). RFC 8701의 GREASE 프레임 타입 `0x1F × N + 0x21`이 이 규칙을 검증하는 데 사용됩니다.
+요청 또는 제어 스트림의 알 수 없는 프레임 타입은 `H3Frame.ReservedFrame`으로 보존되며 RFC 9114 §7.2.8에 따라 무시됩니다(GREASE 타입 `0x1F * N + 0x21` 포함).
 
 ## 프레임 카탈로그 {#frame-catalogue}
 
 | 타입 | 이름 | 제어 | 요청 | 의미론 |
-|-----:|------|:-------:|:-------:|-----------|
-| 0x00 | `DATA` | — | ✓ | 본문 바이트 스트림 |
-| 0x01 | `HEADERS` | — | ✓ | QPACK으로 인코딩된 필드 섹션 |
-| 0x03 | `CANCEL_PUSH` | ✓ | — | 서버 푸시 거부 (`push_id` varint) |
-| 0x04 | `SETTINGS` | ✓ | — | 매개변수 목록 `(id, value)` varint 쌍 |
-| 0x05 | `PUSH_PROMISE` | — | ✓ | 서버 푸시 예고 (`push_id` + 헤더) |
-| 0x07 | `GOAWAY` | ✓ | — | 정상 종료(Graceful shutdown) (`stream_id` 또는 `push_id`) |
-| 0x0D | `MAX_PUSH_ID` | ✓ | — | 푸시 허용량 상향 (`max_push_id`) |
-| 임의 | `ReservedFrame` | 둘 다 | 둘 다 | 패스스루; RFC 9114 §7.2.8에 따라 무시됨 |
+| ---: | --- | :---: | :---: | --- |
+| `0x00` | `DATA` | — | 예 | 본문 바이트 스트림 |
+| `0x01` | `HEADERS` | — | 예 | QPACK으로 인코딩된 필드 섹션 |
+| `0x03` | `CANCEL_PUSH` | 예 | — | 서버 푸시 거부 (`push_id` varint) |
+| `0x04` | `SETTINGS` | 예 | — | `(id, value)` varint 쌍의 매개변수 목록 |
+| `0x05` | `PUSH_PROMISE` | — | 예 | 서버 푸시 예고 (`push_id` + 헤더) |
+| `0x07` | `GOAWAY` | 예 | — | 우아한 종료 (`stream_id` 또는 `push_id`) |
+| `0x0D` | `MAX_PUSH_ID` | 예 | — | 서버 푸시 ID 상한 상향 |
+| 기타 | `ReservedFrame` | 예 | 예 | 무시되는 확장 또는 GREASE 프레임 (RFC 9114 §7.2.8) |
 
-`core.net.h3.frame`에서 `encode_frame(&H3Frame, &mut List<Byte>)`와 `decode_frame(&[Byte], Int) -> Result<(H3Frame, Int), H3FrameError>`는 `H3Frame` 합 타입(`DataFrame`, `HeadersFrame`, `CancelPushFrame`, `SettingsFrame`, `PushPromiseFrame`, `GoawayFrame`, `MaxPushIdFrame`, `ReservedFrame`)을 직렬화하고 파싱합니다. 디코드 오류는 `H3FrameError`(`Truncated`, `VarintFailure` 또는 `InvalidValue(Text)`)로 반환됩니다.
+`core.net.h3.frame`은 `H3Frame`(`DataFrame`, `HeadersFrame`, `CancelPushFrame`, `SettingsFrame`, `PushPromiseFrame`, `GoawayFrame`, `MaxPushIdFrame`, `ReservedFrame`)에 대해 `encode_frame(&H3Frame, &mut List<Byte>)`와 `decode_frame(&[Byte], Int) -> Result<(H3Frame, Int), H3FrameError>`를 제공합니다. 디코드 오류는 `H3FrameError`(`Truncated`, `VarintFailure`, 또는 `InvalidValue(Text)`)를 보고합니다.
 
-## SETTINGS 프레임 본문 (§7.2.4) {#settings-frame-body-7-2-4}
+## `SETTINGS` 프레임 (`0x04`, §7.2.4) {#settings-frame-0x04-7-2-4}
 
-```
+```text
 SETTINGS Frame {
     Type (i) = 0x04,
     Length (i),
@@ -58,104 +60,68 @@ SETTINGS Frame {
 
 등록된 식별자(`core.net.h3.frame` 및 `core.net.h3.settings`):
 
-| ID | 이름 | 기본값 | RFC |
-|---:|------|--------:|-----|
-| 0x01 | `QPACK_MAX_TABLE_CAPACITY` | 0 | RFC 9204 §5 |
-| 0x06 | `MAX_FIELD_SECTION_SIZE` | 미지정 | RFC 9114 §7.2.4.1 |
-| 0x07 | `QPACK_BLOCKED_STREAMS` | 0 | RFC 9204 §5 |
-| 0x08 | `ENABLE_CONNECT_PROTOCOL` | 0 (끄기) | RFC 9220 |
-| 0x33 | `H3_DATAGRAM` | 0 (끄기) | RFC 9297 |
+| ID | 상수 | 기본값 | RFC |
+| ---: | --- | ---: | --- |
+| `0x01` | `SETTING_QPACK_MAX_TABLE_CAPACITY` | `0` | RFC 9204 §5 |
+| `0x06` | `SETTING_MAX_FIELD_SECTION_SIZE` | 지정 안 됨 | RFC 9114 §7.2.4.1 |
+| `0x07` | `SETTING_QPACK_BLOCKED_STREAMS` | `0` | RFC 9204 §5 |
+| `0x08` | `SETTING_ENABLE_CONNECT_PROTOCOL` | `0` (꺼짐) | RFC 9220 |
+| `0x33` | `SETTING_H3_DATAGRAM` | `0` (꺼짐) | RFC 9297 |
 
-`H3Settings.defaults()`는 식별자 `0x06`을 생략합니다. 유한한 최대 비압축 필드 섹션 크기를 알리려면 `with_field_section_limit(n)`을 호출하십시오. 0은 명시적으로 인코딩됩니다. `2⁶² − 1`(`QUIC_VARINT_MAX`)을 초과하는 값은 QUIC 가변 길이 정수에 들어갈 수 없으므로 `H3Error.SettingOutOfRange`를 반환합니다. `field_section_limit()`은 피어가 설정을 생략한 경우 `Maybe.None`을, 값을 제공한 경우 `Maybe.Some(n)`을 반환합니다. 알 수 없는 식별자는 `H3Settings.extras`에 보존됩니다. [RFC 9114 §4.2.2](https://www.rfc-editor.org/rfc/rfc9114#section-4.2.2)를 참조하십시오.
+`H3Settings.defaults()`는 `0x06`을 생략합니다. 유한한 비압축 헤더 크기 제한(`0` 포함)을 알리려면 `with_field_section_limit(n)`을 호출하십시오. `2⁶² − 1`을 초과하는 값은 `H3Error.SettingOutOfRange`를 반환합니다. `field_section_limit()`은 생략 시 `Maybe.None`, 제공 시 `Maybe.Some(n)`을 반환합니다. 알 수 없는 식별자는 `H3Settings.extras`에 보존됩니다.
 
-`qpack_max_table_capacity=4`, `max_field_section_size=8`인 경우의 바이트 단위 `SETTINGS`:
+`qpack_max_table_capacity = 4`와 `max_field_section_size = 8`을 가진 `SETTINGS` 프레임 예제:
 
+```text
+[0x04]        // SETTINGS 타입
+[0x04]        // 길이 = 4바이트
+[0x01 0x04]   // qpack_max_table_capacity = 4
+[0x06 0x08]   // max_field_section_size = 8
 ```
-[0x04]        ← SETTINGS 타입
-[0x04]        ← 길이 = 4
-[0x01 0x04]   ← qpack_max_table_capacity = 4
-[0x06 0x08]   ← max_field_section_size = 8
-```
 
-[`frame_encode_kat`](#references) 및 [`settings_codepoints`](#references)를 참조하십시오.
-
-## 프레임 적법성 (§7.2) {#frame-legality-7-2}
+## 스트림 적법성 (§7.2) {#stream-legality-7-2}
 
 | 프레임 | 제어 스트림 | 요청 스트림 | 푸시 스트림 |
-|-------|:---:|:---:|:---:|
-| `DATA` | ✗ | ✓ | ✓ |
-| `HEADERS` | ✗ | ✓ | ✓ |
-| `CANCEL_PUSH` | ✓ | ✗ | ✗ |
-| `SETTINGS` | 첫 프레임만 | ✗ | ✗ |
-| `PUSH_PROMISE` | ✗ | ✓ (서버 → 클라이언트) | ✗ |
-| `GOAWAY` | ✓ | ✗ | ✗ |
-| `MAX_PUSH_ID` | ✓ | ✗ | ✗ |
-| `ReservedFrame` | ✓ | ✓ | ✓ |
+| --- | :---: | :---: | :---: |
+| `DATA` | 아니오 | 예 | 예 |
+| `HEADERS` | 아니오 | 예 | 예 |
+| `CANCEL_PUSH` | 예 | 아니오 | 아니오 |
+| `SETTINGS` | 첫 번째 프레임만 가능 | 아니오 | 아니오 |
+| `PUSH_PROMISE` | 아니오 | 예 (서버 → 클라이언트) | 아니오 |
+| `GOAWAY` | 예 | 아니오 | 아니오 |
+| `MAX_PUSH_ID` | 예 | 아니오 | 아니오 |
+| `ReservedFrame` | 예 | 예 | 예 |
 
-`H3Frame` 타입은 두 가지 술어 메서드를 제공합니다.
+`H3Frame`은 `is_control_stream_legal(&self) -> Bool`과 `is_request_stream_legal(&self) -> Bool`을 노출합니다. 잘못 배치된 프레임은 `H3Error.UnexpectedFrame { on_stream_kind, frame_type }`를 생성하고, 중복 `SETTINGS` 프레임은 `H3Error.SettingsRepeat`를 생성하며, 둘 다 와이어 코드 `H3ErrorCode.H3_FRAME_UNEXPECTED`(`0x0105`)로 매핑됩니다.
 
-```verum
-implement H3Frame {
-    public fn is_control_stream_legal(&self) -> Bool;
-    public fn is_request_stream_legal(&self) -> Bool;
-}
+## 단방향 스트림 접두사 (§6.2) {#unidirectional-stream-prefixes-6-2}
+
+각 피어는 varint 접두사 `0x00`과 바로 뒤따르는 `SETTINGS`로 제어 스트림을 엽니다:
+
+```text
+[0x00]                                // ControlStream
+[0x04] [len] [settings entries...]    // SETTINGS 프레임
+[후속 제어 프레임...]
 ```
 
-잘못된 스트림에 나타난 불법 프레임은 `H3Error.UnexpectedFrame { on_stream_kind, frame_type }`를 발생시키며(중복된 `SETTINGS` 프레임은 `H3Error.SettingsRepeat`를 발생시킴), 둘 다 와이어 애플리케이션 코드 `H3ErrorCode.H3_FRAME_UNEXPECTED`(`0x0105`)로 매핑됩니다.
+`UniStreamType`(`core.net.h3.frame`의 `encode_stream_type` / `decode_stream_type`)이 다루는 스트림 타입:
 
-## 연결 수립 {#connection-establishment}
+- `0x00` — 제어 스트림 (`STREAM_TYPE_CONTROL`)
+- `0x01` — 푸시 스트림 (`STREAM_TYPE_PUSH`, 뒤에 `push_id` varint가 이어짐)
+- `0x02` — QPACK 인코더 스트림
+- `0x03` — QPACK 디코더 스트림
 
-각 피어는 스트림 타입 접두사(제어 스트림의 경우 varint `0x00`)를 기록한 뒤 즉시 `SETTINGS` 프레임을 기록하여 제어 스트림을 엽니다.
+## `GOAWAY` (`0x07`) {#goaway-0x07}
 
-```
-[0x00]                                ← 제어 스트림 타입 (varint)
-[0x04] [len] [settings entries...]    ← SETTINGS 프레임
-[further control frames...]
-```
+하나의 varint를 전달하는 제어 스트림 상의 우아한 종료 신호입니다:
 
-기타 단방향 스트림 타입(`UniStreamType`, `encode_stream_type` 및 `decode_stream_type`으로 인코딩/디코딩):
+- **서버 → 클라이언트**: 서버가 처리할 마지막 클라이언트 시작 요청 `stream_id`.
+- **클라이언트 → 서버**: 클라이언트가 수락할 마지막 `push_id`.
 
-- **푸시 스트림** — 타입 `0x01` (뒤에 `push_id` varint가 따름, 서버 시작)
-- **QPACK 인코더 스트림** — 타입 `0x02`
-- **QPACK 디코더 스트림** — 타입 `0x03`
+해당 임계값을 넘어서는 스트림은 `H3ErrorCode.H3_REQUEST_CANCELLED`(`0x010C`)로 거부됩니다.
 
-각 엔드포인트는 자체 제어, 인코더 및 디코더 단방향 스트림을 송출합니다. [QPACK](./qpack)을 참조하십시오.
+## 함께 보기 {#see-also}
 
-## 서버 푸시 흐름 {#server-push-flow}
-
-클라이언트는 `MAX_PUSH_ID`를 광고하여 푸시를 허용합니다. 서버는 푸시되는 리소스의 `push_id`를 참조하는 `PUSH_PROMISE`를 요청 스트림에 전송한 다음, 응답 헤더와 본문을 전달하는 푸시 단방향 스트림을 엽니다.
-
-`PUSH_PROMISE` 와이어 레이아웃:
-
-```
-[0x05]                          ← 타입
-[length]                        ← varint: push_id_len + encoded_headers_len
-[push_id]                       ← varint
-[encoded_headers ...]           ← QPACK 필드 섹션
-```
-
-흐름 제어:
-
-- `CANCEL_PUSH(push_id)` — 양측 중 어느 쪽이든 진행 중인 푸시를 거부합니다.
-- `MAX_PUSH_ID(id)` — 클라이언트가 서버의 푸시 허용량을 높입니다.
-
-[서버 푸시](./server-push)를 참조하십시오.
-
-## GOAWAY {#goaway}
-
-제어 스트림 상의 정상 종료(Graceful-shutdown) 신호입니다. 페이로드는 단일 varint입니다.
-
-- **서버에서 보낼 때:** 서버가 처리할 마지막 클라이언트 시작 요청 `stream_id`.
-- **클라이언트에서 보낼 때:** 클라이언트가 수락할 마지막 `push_id`.
-
-해당 식별자보다 큰 추가 스트림은 `H3ErrorCode.H3_REQUEST_CANCELLED`(`0x010C`)로 거부됩니다.
-
-## 참고 자료 {#references}
-
-- `core/net/h3/frame.vr`
-- `vcs/specs/L2-standard/net/h3/frame_encode_kat.vr`
-- `vcs/specs/L2-standard/net/h3/frame_roundtrip.vr`
-- `vcs/specs/L2-standard/net/h3/frame_type_codepoints.vr`
-- `vcs/specs/L2-standard/net/h3/settings_codepoints.vr`
-- `vcs/specs/L2-standard/net/h3/frame_qpack_typecheck.vr`
-- `vcs/specs/L2-standard/net/h3/h3_error_variants.vr`
+- [`core.net.h3` 개요](/ko/docs/stdlib/net/http3/) — 모듈 맵 및 적합성 상태.
+- [QPACK](/ko/docs/stdlib/net/http3/qpack) — `HEADERS` 및 `PUSH_PROMISE` 내부의 필드 섹션 인코딩.
+- [서버 푸시](/ko/docs/stdlib/net/http3/server-push) — `PUSH_PROMISE`, `MAX_PUSH_ID` 및 `CANCEL_PUSH`.

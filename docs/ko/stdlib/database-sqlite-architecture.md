@@ -1,11 +1,12 @@
 ---
 title: "Loom — SQLite 엔진 심층 분석"
-description: "VFS에서 공개 API까지 core.database.sqlite.native의 계층별 아키텍처 — 모듈 단위 구성, 데이터 흐름, 불변성 및 명세 섹션 링크를 제공합니다."
+description: "VFS에서 공개 API까지 core.database.sqlite.native의 계층별 아키텍처 — 모듈 단위 구성, 데이터 흐름 및 계층 불변성을 제공합니다."
 status: partial
+status_detail: "Ring 5 (domain). 네이티브 SQLite L0부터 L7까지의 계층이 순수 Verum으로 구현되어 있습니다. 단일 페이지, varint 및 일부 카탈로그/세션 경로가 검증되었으며, 전체 다중 페이지 및 엔진 간 SQL 차분 검증은 부분적입니다."
 sidebar_position: 2
 locale: "ko"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "8b7e870282cbba1b"
+canonicalSha256: "c6210f4c2e5a839e"
 slug: "/ko/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -55,8 +56,8 @@ slug: "/ko/docs/stdlib/database-sqlite-architecture"
                 └────────────┬─────────────┘
                              ▼
                 ┌──────────────────────────┐
-                │  L4  VDBE                │  Program (89개 옵코드),
-                │     (바이트코드 VM)      │  Register, Cursor 테이블
+                │  L4  VDBE                │  Program, Register,
+                │     (바이트코드 VM)      │  Cursor 테이블
                 └────────────┬─────────────┘
                              ▼
                 ┌──────────────────────────┐
@@ -92,17 +93,19 @@ INSERT가 실제로 어떤 동작을 수행하는지 파악하려면 아래에�
 계층은 페이지, 트랜잭션 또는 SQL에 대해 알지 못하며 오직 파일과 바이트만
 다룹니다.
 
-**파일.** `core/database/sqlite/native/l0_vfs/` (9개 파일).
+**`core/database/sqlite/native/l0_vfs/`의 모듈**
 
 | 파일 | 목적 |
 |------|---------|
 | `vfs_protocol.vr` | `VfsProtocol` 프로토콜 정의(`open`/`delete`/`access`/`full_pathname`/`randomness`/`sleep`/`current_time`) 및 `OpenFlags` 비트 필드, `AccessKind` 열거형, `VfsError` |
-| `posix_vfs.vr` | 프로덕션 백엔드. `pread`/`pwrite`/`fsync`/`fdatasync`, POSIX 권고 잠금; `core.sys.locking` + `core.sys.durability`에 의해 게이팅됨 |
+| `file_vfs.vr` | 플랫폼 어댑터를 뒷받침하는 공유 동기식 파일 기반 VFS 구현 |
+| `posix_vfs.vr` | Linux 및 macOS 백엔드(`@cfg(any(target_os = "linux", target_os = "macos"))`); `pread`/`pwrite`/`fsync`/`fdatasync`, `core.sys.locking` 및 `core.sys.durability`를 통한 POSIX 권고 잠금 |
+| `win32_vfs.vr` | Windows 백엔드(`@cfg(target_os = "windows")`); `file_vfs.{FileVfs as Win32Vfs, DatabaseFile as Win32File}` 재내보내기 |
 | `memdb_vfs.vr` | `:memory:` 데이터베이스와 DST 실행을 위한 순수 RAM 구현. 페이지 정렬 청크 저장소; 결정론적임 |
 | `mock_vfs.vr` | 결함 주입 백엔드. `pwrite_returns_short`, `fsync_fails`, 예약된 지연 — 결정론적 시뮬레이션 테스트에 사용됨 |
 | `locking.vr` | SQLite의 5상태 파일 수준 잠금 상태 머신(UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE)과 잘 알려진 바이트 오프셋 `PENDING_BYTE = 0x40000000`, `RESERVED_BYTE = 0x40000001`, `SHARED_FIRST = 0x40000002`, `SHARED_SIZE = 510` |
 | `shm.vr` | 리전 매핑 및 권고 잠금을 갖춘 프로세스 로컬 WAL-인덱스 세그먼트 |
-| `clock.vr` | xCurrentTime / xCurrentTimeInt64 표면; 카탈로그 `vfs_xcurrenttime_api` 참조 |
+| `clock.vr` | `xCurrentTime` / `xCurrentTimeInt64` 표면; 카탈로그 `vfs_xcurrenttime_api` 참조 |
 | `registry.vr` | 명명된 VFS 레지스트리(`sqlite3_vfs_register`); 열기 시점에 VFS 체인을 해석함 |
 | `mod.vr` | 공개 재내보내기 |
 
@@ -126,10 +129,9 @@ INSERT가 실제로 어떤 동작을 수행하는지 파악하려면 아래에�
   카탈로그 `vfs_xrandomness_api`는 소스를 품질별로 분류하여 프로덕션
   `PosixVfs`가 모의(mock) 또는 저품질 엔트로피를 거부하도록 합니다.
 
-**검증된 실행 테스트.**
-- `vcs/specs/L2-standard/database/sqlite/l0_vfs/memdb_open_write_read.vr`
-  — 인메모리 파일을 열고 오프셋 0과 오프셋 4096에 128바이트를 쓴 뒤
-  둘 다 다시 읽어 바이트 단위 일치를 검증하고 닫습니다.
+**런타임 스모크 검사.**
+- `memdb_open_write_read` — 인메모리 파일을 열고 오프셋 0과 오프셋 4096에
+  128바이트를 쓴 뒤 둘 다 바이트 단위로 다시 읽고 닫습니다.
 
 ## L1 — 페이저(액터) {#l1-pager-actor}
 
@@ -137,7 +139,7 @@ INSERT가 실제로 어떤 동작을 수행하는지 파악하려면 아래에�
 변환합니다. 페이지 캐시, WAL 또는 롤백 저널, 그리고 체크포인트 루프를
 소유합니다. L1 위의 모든 계층은 바이트가 아니라 페이지만 봅니다.
 
-**파일.** `core/database/sqlite/native/l1_pager/` (12개 파일).
+**`core/database/sqlite/native/l1_pager/`의 모듈**
 
 | 파일 | 목적 |
 |------|---------|
@@ -187,7 +189,7 @@ AES-256-GCM과 ChaCha20-Poly1305는 12바이트 논스(nonce), 암호화된 페�
 **책임.** SQLite의 행 레코드 포맷을 인코딩/디코딩합니다. 바이트
 시퀀스를 읽어 타입화된 레지스터 값의 목록을 생성하고, 다시 기록합니다.
 
-**파일.** `core/database/sqlite/native/l2_record/` (7개 파일).
+**`core/database/sqlite/native/l2_record/`의 모듈**
 
 | 파일 | 목적 |
 |------|---------|
@@ -204,8 +206,7 @@ B-트리 셀 내부에 레코드를 저장합니다.
 
 **불변성.**
 - 왕복: 올바른 형식의 모든 레코드에 대해 `decode(encode(r)) ≡ r`이
-  성립합니다. `vcs/specs/L2-standard/database/sqlite/l2_record/`에서
-  속성 테스트를 거칩니다.
+  성립합니다(L2 레코드 속성 스위트에서 다룹니다).
 - Varint는 결코 9바이트보다 긴 인코딩을 생성하지 않으며, 정식 최소
   길이보다 짧은 인코딩도 생성하지 않습니다.
 - 엄격 모드는 친화도 강제 변환이 값을 변경했을 경우에 한하여 값을
@@ -314,7 +315,7 @@ B-트리 설계에는 다음과 같은 불변성이 있습니다.
 가상 머신이며, `core/database/sqlite/native/l4_vdbe/opcode.vr`이
 명령어 집합을 정의합니다.
 
-**파일.** `core/database/sqlite/native/l4_vdbe/` (7개 파일).
+**`core/database/sqlite/native/l4_vdbe/`의 모듈**
 
 | 파일 | 목적 |
 |------|---------|
@@ -419,7 +420,7 @@ public type StepResult is
 패스 파이프라인입니다: **lexer → parser → AST → resolver → planner →
 codegen**.
 
-**파일.** `core/database/sqlite/native/l5_sql/` (15개 파일).
+**`core/database/sqlite/native/l5_sql/`의 모듈**
 
 | 파일 | 목적 |
 |------|---------|
@@ -975,7 +976,7 @@ L1..L4에서 무언가 실패하면 오류는 `ExecError(code, msg)`로 전파�
 | L2 | ✓ (varint, 친화도, 콜레이션, …) | ✓ `varint_roundtrip.vr`, `crc32_vectors.vr` | varint 왕복 | C 대비 바이트 벡터 |
 | L3 | ✓ | — | 스캐폴딩됨 | — |
 | L4 | ✓ (옵코드별) | — | — | — |
-| L5 | ✓ (SQL 기능별) | — | — | `vcs/differential/sqlite/cross-impl/sql/` (현재 SQL 파일 4개) |
+| L5 | ✓ (SQL 기능별) | — | — | C-SQLite 대비 크로스 구현 SQL 차분 픽스처 |
 | L6 | ✓ | — | — | — |
 | L7 | ✓ | — | — | — |
 
@@ -1003,9 +1004,9 @@ VBC(Verum 바이트코드) 정책 아래에서 메서드 본문을 로어링합�
 
 ## 참고 자료 {#see-also}
 
-- [`core.database`](./database) — 상위 수준 개요, 권한 수준, 공개 API.
-- [`core.database`](./database) — 이 엔진이 노출하는 권한 표면에 대한
-  상위 수준 개요.
+- [`core.database`](./database) — Spindle 프레임워크 개요, 권한 수준, 연결 풀링 및 공개 SQLite API.
+- [`core.database.postgres`](./database-postgres) — 순수 Verum PostgreSQL 드라이버.
+- [`core.database.mysql`](./database-mysql) — 순수 Verum MySQL 8 드라이버.
 - 카탈로그 명명 가드레일 — 매 실행마다 `core/database/sqlite/native/`를
   순회하며 카탈로그 내부에서 표준 라이브러리 이름 섀도잉(`Result`,
   `Maybe`, `List`, `Map`, `Set`, `Bytes`, …)을 방지하는 CI 테스트.

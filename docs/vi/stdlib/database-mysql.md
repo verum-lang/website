@@ -1,14 +1,17 @@
 ---
 title: "core.database.mysql — trình điều khiển MySQL 8 thuần Verum"
-description: "Triển khai thuần Verum cho giao thức nhị phân MySQL 8 — không dùng libmysqlclient, không lớp đệm FFI. Giao dịch affine, câu lệnh chuẩn bị trước COM_STMT_PREPARE/EXECUTE, xác thực caching_sha2_password, mức cô lập mặc định REPEATABLE READ."
+description: "Triển khai thuần Verum cho giao thức nhị phân MySQL 8 — không dùng libmysqlclient, không lớp đệm FFI. Giao dịch affine, câu lệnh chuẩn bị trước COM_STMT_PREPARE/EXECUTE, xác thực caching_sha2_password, đại số tập hợp GTID và truyền luồng binlog CDC."
 status: partial
+status_detail: "Ring 5 (miền ứng dụng). caching_sha2_password và khung/kiểu truyền dẫn có độ bao phủ trình thông dịch trong core-tests/database/mysql; pool bất đồng bộ, JSON nhị phân, câu lệnh chuẩn bị định kiểu và các đường dẫn mạng trực tiếp vẫn ở trạng thái chưa xác minh trong bảng kiểm kê."
 locale: "vi"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "1cc686e75a3f5729"
+canonicalSha256: "ce6baf3b6a1277f7"
 slug: "/vi/docs/stdlib/database-mysql"
 ---
 
 # `core.database.mysql` — trình điều khiển MySQL 8 thuần Verum {#core-database-mysql-pure-verum-mysql-8-driver}
+
+**Ring 5 (`domain`) — Trình điều khiển giao thức nhị phân MySQL 8.0 bằng Verum thuần túy**
 
 `core.database.mysql` — tên mã **spindle (mysql backend)** — là một triển khai
 thuần Verum cho giao thức nhị phân MySQL 8.0. Bộ mã hóa và bộ giải mã của nó
@@ -95,9 +98,9 @@ mount core.database.mysql.{
 };
 
 with_transaction(&mut conn, |c| {
-    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
-    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
-    Ok(())
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)")?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1")?;
+    Result.Ok(())
 })?;
 ```
 
@@ -213,10 +216,45 @@ Một `AsyncMysqlBinlogStream` và các bản sao của nó tiêu thụ một lu
 
 Khi hàng đợi sự kiện binlog đầy, worker nhường quyền (yield) cho đến khi trình đọc tạo ra chỗ trống. Các sự kiện giữ nguyên thứ tự trên đường truyền. Trong trình thông dịch, việc đọc từ một socket máy chủ đang rảnh vẫn có thể chiếm dụng luồng gửi yêu cầu.
 
-## Những gì CHƯA có trong mô-đun này {#what-s-not-in-this-module-yet}
+## Đại số tập hợp GTID và sao chép tiếp tục từ vị trí lệch {#gtid-set-algebra-and-resume-from-offset-replication}
+
+`core.database.mysql.gtid` (được xuất lại từ `core.database.mysql`)
+hiện thực phân tích cú pháp, định dạng, đại số tập hợp và tuần tự hóa nhị phân
+trên đường truyền cho tập hợp GTID MySQL chuẩn tắc đối với các sự kiện
+`COM_BINLOG_DUMP_GTID` và `ET_PREVIOUS_GTIDS`.
+
+```verum
+mount core.database.mysql.{
+    GtidSet, GnoInterval, GnoIntervalSet,
+    parse_gtid_set, format_gtid_set,
+    encode_gtid_wire, decode_gtid_wire,
+    BinlogConfig, BinlogStartFrom, BfGtidSet,
+};
+
+fn resume_binlog_from_gtid(server_id: Int, executed: &Text) -> Result<BinlogConfig, DbError> {
+    // Phân tích nghiêm ngặt: trả về DbError khi UUID hoặc khoảng không hợp lệ
+    let gtid_set: GtidSet = parse_gtid_set(executed)?;
+    Result.Ok(BinlogConfig.from_gtid_set(server_id, gtid_set))
+}
+```
+
+| Thành phần | Chữ ký / Phương thức | Ghi chú |
+|---|---|---|
+| `GnoInterval` | `new(start, end)`, `singleton(gno)`, `contains(&self, gno)`, `count(&self)` | Khoảng đóng trong bộ nhớ `[start, end]` (`end >= start`); chuyển thành nửa mở `[start, end + 1)` trên đường truyền nhị phân |
+| `GnoIntervalSet` | `new()`, `is_empty()`, `arity()`, `count()`, `contains(gno)`, `add(iv)`, `clone()` | Các khoảng đã sắp xếp, không chồng lấn, gộp tối đa theo từng UUID nguồn |
+| `GtidSet` | `new()`, `is_empty()`, `arity()`, `count()`, `contains(&uuid, gno)`, `add_gtid(uuid, gno)`, `add_interval(uuid, iv)`, `union(&other)`, `intersect(&other)`, `subtract(&other)`, `clone()` | Tập hợp sắp xếp theo UUID chuẩn tắc với đại số tập hợp đầy đủ |
+| `parse_gtid_set` / `format_gtid_set` | `fn(&Text) -> Result<GtidSet, DbError>` / `fn(&GtidSet) -> Text` | Khứ hồi dạng văn bản `uuid:1-100:200` của MySQL; báo các lỗi `GTID_PARSE_BAD_UUID`, `GTID_PARSE_BAD_INTERVAL`, `GTID_PARSE_EMPTY_INTERVAL` và `GTID_PARSE_MISSING_COLON` |
+| `encode_wire` / `decode_wire` | `fn(&GtidSet) -> List<Byte>` / `fn(&[Byte]) -> Result<GtidSet, DbError>` | Được xuất lại thành `encode_gtid_wire` / `decode_gtid_wire` cho tải trọng nhị phân `COM_BINLOG_DUMP_GTID` (`GTID_DECODE_TRUNCATED`, `GTID_DECODE_BAD_INTERVAL`) |
+| `BinlogStartFrom.BfGtidSet` | `BfGtidSet { gtid_set: GtidSet }` | Vị trí bắt đầu có cấu trúc được tiêu thụ bởi `BinlogConfig.from_gtid_set`, `BinlogConfig.try_from_gtid_text` và `BinlogConfig.from_gtid` |
+
+Hãy ưu tiên `BinlogConfig.try_from_gtid_text(server_id, text)` hoặc
+`BinlogConfig.from_gtid_set(server_id, set)` khi tải các điểm kiểm tra (checkpoint)
+từ bộ lưu trữ bền vững; `BinlogConfig.from_gtid` âm thầm lùi về một
+`GtidSet` rỗng khi gặp lỗi phân tích cú pháp.
+
+## Các giới hạn hiện tại {#current-limitations}
 
 * Với `MtmDisable`, luồng đọc và ghi TCP trực tiếp. Việc nâng cấp TLS tiêu thụ kết nối. Kết nối được mã hóa yêu cầu một trình cung cấp runtime cho quá trình bắt tay và các thao tác bản ghi.
-* Phát hiện tô-pô sao chép nhóm (Group replication topology detection) — định tuyến chính/phụ cho các khối lượng công việc ưu tiên đọc. Đặc tả §6.3.5.
-* Theo dõi GTID để sao chép tiếp tục từ vị trí lệch (resume-from-offset).
+* Phát hiện tô-pô sao chép nhóm (group replication) và định tuyến đọc chính/phụ chưa được hiện thực.
 
 Xem thêm: [stdlib → database](./database.md) cho bề mặt liên nhà cung cấp, và [stdlib → database (postgres)](./database-postgres.md) cho triển khai tương ứng.

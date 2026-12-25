@@ -1,217 +1,232 @@
 ---
 title: "core.protobuf — kodek formatu binarnego Protocol Buffers"
-description: "Niskopoziomowy koder i dekoder dla kanonicznego formatu binarnego Protocol Buffers (google.protobuf). Kodowanie znaczników (tag), varint, wartości stałoprzecinkowych i pól o określonej długości ze strumieniowym czytnikiem Cursor oraz pomocnikami widoków bez kopiowania."
+description: "Niskopoziomowy koder formatu binarnego Protocol Buffers i strumieniowy dekoder ProtobufCursor z prymitywami varint, ZigZag, stałej szerokości oraz ograniczonymi polami o określonej długości."
 status: regression-only
 locale: "pl"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "c78847b78dd5578a"
+canonicalSha256: "3850675744460df0"
 slug: "/pl/docs/stdlib/protobuf"
 ---
 
 # `core.protobuf` — kodek formatu binarnego Protocol Buffers {#core-protobuf-protocol-buffers-wire-format-codec}
 
-Niskopoziomowy koder / dekoder dla kanonicznego formatu binarnego (wire format) Protocol Buffers. Wystarczający do ręcznego budowania układów komunikatów dla klientów i serwerów gRPC lub Connect, integracji z zewnętrznymi usługami obsługującymi protobuf oraz implementacji niestandardowych protokołów binarnych wykorzystujących słownictwo ramkowania opartego na `varint` i długości pola.
+`core.protobuf` dostarcza niskopoziomowy koder oraz strumieniowy dekoder dla [formatu binarnego Protocol Buffers](https://protobuf.dev/programming-guides/encoding/) na poziomie **Ring 5 (domain)**. Udostępnia prymitywy przewodowe potrzebne do budowania kopert gRPC/Connect, współpracy z zewnętrznymi usługami protobuf lub ramkowania własnych protokołów binarnych bez wciągania generowania kodu.
 
-Ten moduł nie zapewnia generowania kodu na podstawie schematów z plików `.proto`; `core.protobuf` celowo pozostaje na warstwie binarnej, aby wywołujący mogli komponować go z dowolnymi algebraicznymi typami danych (ADT).
+Generowanie kodu na podstawie schematów `.proto` celowo znajduje się poza tym modułem — komponuj `core.protobuf` bezpośrednio ze zwykłymi typami Verum.
 
-## Zgodność ze specyfikacją {#spec-alignment}
+## Szybki start: kodowanie i dekodowanie komunikatu {#quick-start-encode-and-decode-a-message}
 
-| Zagadnienie | Autorytatywne źródło |
-|---------|-----------|
-| Format binarny (wire format) | [Specyfikacja formatu binarnego Google Protocol Buffers](https://protobuf.dev/programming-guides/encoding/) |
-| Kodowanie varint | Little-endian o podstawie 128; MSB = bit kontynuacji |
-| Kodowanie ZigZag dla liczb ze znakiem | `(n << 1) ^ (n >> 31)` (32-bitowe), `(n << 1) ^ (n >> 63)` (64-bitowe) |
-| Fixed32 / Fixed64 | IEEE 754 `bitcast` dla `float` / `double`; porządek little-endian |
-| Pola o określonej długości (length-delimited) | Prefiks długości w formacie varint, a następnie `len` surowych bajtów |
-| Typy binarne grup (3, 4) | Odrzucane — wyłącznie w proto2, wycofane przez specyfikację |
-
-## Struktura modułu {#module-layout}
-
-| Podmoduł | Przeznaczenie |
-|-----------|---------|
-| `core.protobuf.wire` | `WireType`, kodeki varint / ZigZag / fixed / length-delimited, `Cursor` |
-| `core.protobuf.error` | `ProtobufError`, `DecodeResult<T> = Result<T, ProtobufError>` |
-
-## Typy binarne (wire types) {#wire-types}
-
-| Wartość binarna | Wariant | Zastosowanie |
-|------------|---------|----------|
-| 0 | `WireType.Varint` | `int32`, `int64`, `uint32`, `uint64`, `bool`, `enum`, `sint32`, `sint64` |
-| 1 | `WireType.Fixed64` | `fixed64`, `sfixed64`, `double` |
-| 2 | `WireType.LengthDelim` | `string`, `bytes`, osadzony komunikat, spakowane pola powtarzalne (`packed repeat`) |
-| 3 | *(brak wariantu — odrzucane)* | początek grupy proto2; `WireType` go nie modeluje, a `WireType.from_u8` zwraca `ProtobufError.UnsupportedGroup` |
-| 4 | *(brak wariantu — odrzucane)* | koniec grupy proto2; jak wyżej |
-| 5 | `WireType.Fixed32` | `fixed32`, `sfixed32`, `float` |
+Ten przykład koduje komunikat z polami varint, liczbą całkowitą ze znakiem ZigZag, tekstem oraz fixed64, a następnie dekoduje go za pomocą `Cursor` (reeksportowany alias dla `ProtobufCursor`), pomijając nieznane pola:
 
 ```verum
-public type WireType is
-    | Varint
-    | Fixed64
-    | LengthDelim
-    | Fixed32;
-```
-
-## Kodowanie znaczników (tag) {#tag-encoding}
-
-Znacznik (tag) to wartość varint równa `(field_number << 3) | wire_type`:
-
-```verum
-public fn tag_value(field_number: UInt32, wire_type: WireType) -> UInt32;
-public fn write_tag(out: &mut List<Byte>, field_number: UInt32, wire_type: WireType);
-```
-
-Numer pola `0` jest zarezerwowany (dekodowanie odrzuca go z błędem `ProtobufError.InvalidFieldNumber(0)`).
-
-## Interfejs API kodera {#encoder-api}
-
-```verum
-public fn write_varint(out: &mut List<Byte>, value: UInt64);
-
-public fn write_sint32(out: &mut List<Byte>, value: Int32);   // ZigZag + varint
-public fn write_sint64(out: &mut List<Byte>, value: Int64);
-
-public fn write_fixed32(out: &mut List<Byte>, value: UInt32);
-public fn write_fixed64(out: &mut List<Byte>, value: UInt64);
-
-public fn write_float32(out: &mut List<Byte>, value: Float);
-public fn write_float64(out: &mut List<Byte>, value: Float);
-
-public fn write_bool(out: &mut List<Byte>, value: Bool);
-
-public fn write_string(out: &mut List<Byte>, value: &Text);
-public fn write_bytes(out: &mut List<Byte>, value: &[Byte]);
-```
-
-Reguły:
-
-- `write_string` / `write_bytes` poprzedzają dane prefiksem długości w formacie varint, a następnie dopisują surowe bajty (bez ponownej walidacji UTF-8 przy zapisie — typ `Text` gwarantuje poprawność UTF-8 przez konstrukcję).
-- `write_float32` / `write_float64` zapisują wzorzec bitowy IEEE 754 poprzez `to_bits` + `write_fixed32 / _64` — bez aliasowania i bez konwersji okrężnej przez `Text`.
-- Budowanie całego komunikatu polega ściśle na zapisie znacznika, a po nim ładunku danych:
-
-```verum
-// message M { int32 f1 = 1; string f2 = 2; fixed64 f3 = 3; }
-let mut out: List<Byte> = [];
-write_tag(&mut out, 1, WireType.Varint);       write_varint(&mut out, 150_u64);
-write_tag(&mut out, 2, WireType.LengthDelim);  write_string(&mut out, &"hello");
-write_tag(&mut out, 3, WireType.Fixed64);      write_fixed64(&mut out, 0xDEAD_BEEF_u64);
-```
-
-## Kodowanie ZigZag dla liczb ze znakiem w varint {#zigzag-signed-varint-encoding}
-
-```text
-encoded = (n << 1) ^ (n >> 31)     // sint32
-encoded = (n << 1) ^ (n >> 63)     // sint64
-```
-
-Implementowane przez cztery czyste funkcje pomocnicze:
-
-```verum
-public fn encode_zigzag_32(n: Int32) -> UInt32;
-public fn encode_zigzag_64(n: Int64) -> UInt64;
-public fn decode_zigzag_32(n: UInt32) -> Int32;
-public fn decode_zigzag_64(n: UInt64) -> Int64;
-```
-
-Funkcje `write_sint32` / `write_sint64` łączą `encode_zigzag_*` z `write_varint`; `read_sint32` / `read_sint64` wykonują złożenie odwrotne.
-
-## Interfejs API dekodera (niskopoziomowy) {#decoder-api-low-level}
-
-```verum
-public fn read_varint(buf: &[Byte], pos: Int) -> Result<(UInt64, Int), ProtobufError>;
-public fn read_sint32(buf: &[Byte], pos: Int) -> Result<(Int32, Int), ProtobufError>;
-public fn read_sint64(buf: &[Byte], pos: Int) -> Result<(Int64, Int), ProtobufError>;
-public fn read_fixed32(buf: &[Byte], pos: Int) -> Result<(UInt32, Int), ProtobufError>;
-public fn read_fixed64(buf: &[Byte], pos: Int) -> Result<(UInt64, Int), ProtobufError>;
-```
-
-Każda z nich zwraca parę `(decoded_value, new_pos)`, dzięki czemu wywołujący mogą łączyć kolejne odczyty z tego samego bufora bez ręcznego zarządzania zmienną pozycji. Różnica `new_pos - pos` to liczba odczytanych bajtów.
-
-## Czytnik strumieniowy — `Cursor` {#streaming-reader-cursor}
-
-```verum
-public type Cursor is {
-    buf: &[Byte],
-    pos: Int,
+mount core.protobuf.{
+    Cursor, DecodeResult, WireType,
+    write_fixed64, write_sint32, write_string, write_tag, write_varint,
 };
 
-let mut cursor = Cursor.new(&buf);
-while !cursor.at_end() {
-    let (field, wire_type) = cursor.read_tag()?;
-    match (field, wire_type) {
-        (1, WireType.Varint)      => handle_f1(cursor.read_varint()?),
-        (2, WireType.LengthDelim) => handle_f2(cursor.read_string()?),
-        (3, WireType.Fixed64)     => handle_f3(cursor.read_fixed64()?),
-        (_, wt)                   => cursor.skip(wt)?,   // przekazywanie nieznanych pól dalej
+type Event is {
+    id: UInt64,
+    delta: Int32,
+    label: Text,
+    trace_bits: UInt64,
+};
+
+fn encode_event(ev: &Event) -> List<Byte> {
+    let mut out: List<Byte> = List.new();
+    write_tag(&mut out, 1_u32, WireType.Varint);       write_varint(&mut out, ev.id);
+    write_tag(&mut out, 2_u32, WireType.Varint);       write_sint32(&mut out, ev.delta);
+    write_tag(&mut out, 3_u32, WireType.LengthDelim);  write_string(&mut out, &ev.label);
+    write_tag(&mut out, 4_u32, WireType.Fixed64);      write_fixed64(&mut out, ev.trace_bits);
+    out
+}
+
+fn decode_event(wire: &[Byte]) -> DecodeResult<Event> {
+    let mut cursor = Cursor.new(wire);
+    let mut ev = Event { id: 0_u64, delta: 0_i32, label: "", trace_bits: 0_u64 };
+    while !cursor.at_end() {
+        let (field, wt) = cursor.read_tag()?;
+        match (field, wt) {
+            (1_u32, WireType.Varint)      => { ev.id = cursor.read_varint()?; }
+            (2_u32, WireType.Varint)      => { ev.delta = cursor.read_sint32()?; }
+            (3_u32, WireType.LengthDelim) => { ev.label = cursor.read_string()?; }
+            (4_u32, WireType.Fixed64)     => { ev.trace_bits = cursor.read_fixed64()?; }
+            (_, other_wt)                 => { cursor.skip(other_wt)?; }
+        }
     }
+    Result.Ok(ev)
 }
 ```
 
-Przegląd metod `Cursor`:
+## Układ modułu {#module-layout}
 
-| Metoda | Zwracana wartość |
-|--------|---------|
-| `read_tag()` | `(field_number: UInt32, wire_type: WireType)` |
-| `read_varint()` / `read_sint32` / `read_sint64` | zdekodowana liczba całkowita |
-| `read_fixed32` / `read_fixed64` | zdekodowana w porządku little-endian |
-| `read_bool()` | `Bool` z wartości varint (`0` ↔ `false`, niezerowa ↔ `true`) |
-| `read_string()` | zwalidowany pod kątem UTF-8 obiekt `Text` (zwraca `InvalidUtf8` przy błędnych danych) |
-| `read_bytes()` | posiadana lista `List<Byte>` |
-| `read_length_delim_view()` | `(offset: Int, len: Int)` — widok w `buf` bez kopiowania (zero-copy) |
-| `skip(wire_type)` | przesuwa kursor poza pole o nieznanym kształcie |
-| `at_end()` | `Bool` — prawda, gdy `pos == buf.len()` |
+| Moduł | Eksporty |
+| --- | --- |
+| `core.protobuf` | Reeksporty główne: `WireType`, `Cursor` (alias dla `ProtobufCursor`), `tag_value`, `write_tag`, `write_varint`, `write_sint32`, `write_sint64`, `write_fixed32`, `write_fixed64`, `write_float32`, `write_float64`, `write_bool`, `write_string`, `write_bytes`, `read_varint`, `read_sint32`, `read_sint64`, `read_fixed32`, `read_fixed64`, `encode_zigzag_32`, `encode_zigzag_64`, `decode_zigzag_32`, `decode_zigzag_64`, `ProtobufError`, `DecodeResult`. |
+| `core.protobuf.wire` | Moduł definiujący `ProtobufCursor`, `WireType`, **`MAX_LENGTH_DELIM`** oraz wszystkie funkcje kodera/dekodera. |
+| `core.protobuf.error` | `ProtobufError` oraz `DecodeResult<T> is Result<T, ProtobufError>`. |
 
-Postać `read_length_delim_view` stanowi krytyczną wydajnościowo ścieżkę dla dekoderów gRPC / Connect działających bez kopiowania — wywołujący tworzą wycinek bezpośrednio na buforze źródłowym zamiast alokować nową listę `List<Byte>`.
+## Typy binarne i znaczniki {#wire-types-and-tags}
+
+`WireType` modeluje cztery aktywne typy przewodowe protobuf i jawnie odrzuca przestarzałe znaczniki grup proto2 (`3` i `4`):
+
+| Wartość binarna | Wariant `WireType` | Typy pól protobuf |
+| --- | --- | --- |
+| `0` | `WireType.Varint` | `int32`, `int64`, `uint32`, `uint64`, `bool`, `enum`, `sint32`, `sint64` |
+| `1` | `WireType.Fixed64` | `fixed64`, `sfixed64`, `double` |
+| `2` | `WireType.LengthDelim` | `string`, `bytes`, zagnieżdżony komunikat, upakowane pole powtarzalne |
+| `3`, `4` | *(odrzucane)* | Przestarzałe start/koniec grupy proto2 — `WireType.from_u8` zwraca `ProtobufError.UnsupportedGroup` |
+| `5` | `WireType.Fixed32` | `fixed32`, `sfixed32`, `float` |
+| `6+` | *(odrzucane)* | `WireType.from_u8` zwraca `ProtobufError.InvalidWireType(b)` |
+
+Metody i pomocniki znaczników:
+
+- `WireType.to_u8(&self) -> UInt8`
+- `WireType.from_u8(b: UInt8) -> Result<WireType, ProtobufError>`
+- `tag_value(field_number: UInt32, wire_type: WireType) -> UInt32` — oblicza `(field_number << 3) | wire_type.to_u8()`
+- `write_tag(out: &mut List<Byte>, field_number: UInt32, wire_type: WireType)` — emituje `tag_value` jako varint
+
+Numer pola `0` jest zarezerwowany przez specyfikację protobuf; `read_tag` odrzuca go z błędem `ProtobufError.InvalidFieldNumber(0)`.
+
+## API kodera {#encoder-api}
+
+Wszystkie kodery dopisują bajty little-endian do `out: &mut List<Byte>`:
+
+| Funkcja | Sygnatura | Kodowanie przewodowe |
+| --- | --- | --- |
+| `write_varint` | `fn write_varint(out: &mut List<Byte>, value: UInt64)` | Liczba varint bez znaku o podstawie 128 (1–10 bajtów). |
+| `write_sint32` | `fn write_sint32(out: &mut List<Byte>, value: Int32)` | 32-bitowy ZigZag + varint. |
+| `write_sint64` | `fn write_sint64(out: &mut List<Byte>, value: Int64)` | 64-bitowy ZigZag + varint. |
+| `write_fixed32` | `fn write_fixed32(out: &mut List<Byte>, value: UInt32)` | 4-bajtowa liczba całkowita little-endian. |
+| `write_fixed64` | `fn write_fixed64(out: &mut List<Byte>, value: UInt64)` | 8-bajtowa liczba całkowita little-endian. |
+| `write_float32` | `fn write_float32(out: &mut List<Byte>, value: Float)` | Wzorzec bitowy IEEE 754 `f32` przez `@intrinsic("f32_to_bits", value as Float32)` + `write_fixed32`. |
+| `write_float64` | `fn write_float64(out: &mut List<Byte>, value: Float)` | Wzorzec bitowy IEEE 754 `f64` przez `@intrinsic("f64_to_bits", value)` + `write_fixed64`. |
+| `write_bool` | `fn write_bool(out: &mut List<Byte>, value: Bool)` | Varint `1_u64` lub `0_u64`. |
+| `write_string` | `fn write_string(out: &mut List<Byte>, value: &Text)` | Długość w bajtach jako varint + surowe bajty UTF-8. |
+| `write_bytes` | `fn write_bytes(out: &mut List<Byte>, value: &[Byte])` | Długość w bajtach jako varint + surowe bajty. |
+
+Eksportowane są również czyste funkcje pomocnicze konwersji ZigZag:
+
+- `encode_zigzag_32(n: Int32) -> UInt32` oraz `decode_zigzag_32(n: UInt32) -> Int32`
+- `encode_zigzag_64(n: Int64) -> UInt64` oraz `decode_zigzag_64(n: UInt64) -> Int64`
+
+## Bezstanowe funkcje dekodera {#stateless-decoder-functions}
+
+Każdy niskopoziomowy dekoder przyjmuje `buf: &[Byte]` oraz przesunięcie bajtowe `pos: Int`, zwracając `Result<(T, Int), ProtobufError>` ze zdekodowaną wartością i zaktualizowaną pozycją kursora:
+
+| Funkcja | Sygnatura | Walidacja |
+| --- | --- | --- |
+| `read_varint` | `fn read_varint(buf: &[Byte], pos: Int) -> Result<(UInt64, Int), ProtobufError>` | Ograniczone do 10 bajtów; odrzuca bity przepełnienia w 10. bajcie (`(b & 0x7F) > 1`) z błędem `ProtobufError.VarintOverflow`, aby niekanoniczne kodowania nie mogły aliasować wartości `UInt64`. |
+| `read_sint32` | `fn read_sint32(buf: &[Byte], pos: Int) -> Result<(Int32, Int), ProtobufError>` | Varint + 32-bitowe dekodowanie ZigZag. |
+| `read_sint64` | `fn read_sint64(buf: &[Byte], pos: Int) -> Result<(Int64, Int), ProtobufError>` | Varint + 64-bitowe dekodowanie ZigZag. |
+| `read_fixed32` | `fn read_fixed32(buf: &[Byte], pos: Int) -> Result<(UInt32, Int), ProtobufError>` | 4-bajtowy odczyt little-endian; `UnexpectedEof`, jeśli pozostały mniej niż 4 bajty. |
+| `read_fixed64` | `fn read_fixed64(buf: &[Byte], pos: Int) -> Result<(UInt64, Int), ProtobufError>` | 8-bajtowy odczyt little-endian; `UnexpectedEof`, jeśli pozostało mniej niż 8 bajtów. |
+
+:::note{title="Brak jeszcze funkcji pomocniczych read_float32 / read_float64"}
+`core.protobuf.wire` dostarcza `write_float32` i `write_float64`, ale pasujące czytniki `read_float32` i `read_float64` nie są obecnie udostępniane. Dekoduj pola float/double IEEE 754 przez odczyt surowego wzorca bitowego za pomocą `read_fixed32` lub `read_fixed64` (albo `Cursor.read_fixed32` / `Cursor.read_fixed64`) i konwersję bitów w kodzie wywołującego.
+:::
+
+## Czytnik strumieniowy — `ProtobufCursor` (`Cursor`) {#streaming-reader-protobufcursor-cursor}
+
+`ProtobufCursor` (reeksportowany w `core.protobuf` jako `Cursor`) posiada skopiowany bufor `buf: List<Byte>` i śledzi `pos: Int`. **Zarówno `buf`, jak i `pos` są prywatne** — badaj postęp kursora przez `position()` i `at_end()` oraz odczytuj zagnieżdżone wycinki przez `read_length_delim_view()`.
+
+```verum
+// Zdefiniowane w core.protobuf.wire (pola są prywatne):
+public type ProtobufCursor is {
+    buf: List<Byte>,
+    pos: Int,
+};
+```
+
+| Metoda | Sygnatura | Zachowanie |
+| --- | --- | --- |
+| `ProtobufCursor.new` | `fn new(buf: &[Byte]) -> ProtobufCursor` | Kopiuje `buf` do wewnętrznej `List<Byte>` (`List.from_slice(buf)`), zaczynając od `pos = 0`. |
+| `at_end` | `fn at_end(&self) -> Bool` | `true`, gdy `position() >= buf.len()`. |
+| `position` | `fn position(&self) -> Int` | Bieżące przesunięcie bajtowe od początku bufora. |
+| `read_tag` | `fn read_tag(&mut self) -> Result<(UInt32, WireType), ProtobufError>` | Dekoduje varint znacznika, waliduje typ przewodowy, odrzuca numer pola `0`. |
+| `read_varint` | `fn read_varint(&mut self) -> Result<UInt64, ProtobufError>` | Odczytuje 64-bitowy varint bez znaku. |
+| `read_sint32` / `read_sint64` | `fn read_sint32(&mut self) -> Result<Int32, ProtobufError>` / `-> Result<Int64, ProtobufError>` | Odczytuje varint ze znakiem ZigZag. |
+| `read_fixed32` / `read_fixed64` | `fn read_fixed32(&mut self) -> Result<UInt32, ProtobufError>` / `-> Result<UInt64, ProtobufError>` | Odczytuje 4- lub 8-bajtową liczbę całkowitą little-endian. |
+| `read_bool` | `fn read_bool(&mut self) -> Result<Bool, ProtobufError>` | Odczytuje varint (`0` to `false`, niezerowa to `true`). |
+| `read_length_delim_view` | `fn read_length_delim_view(&mut self) -> Result<(Int, Int), ProtobufError>` | Waliduje długość względem `MAX_LENGTH_DELIM` i granic bufora, przesuwa `pos` i zwraca przesunięcia `(start, len)` bez alokacji kopii. |
+| `read_string` | `fn read_string(&mut self) -> Result<Text, ProtobufError>` | Odczytuje wycinek o określonej długości i waliduje UTF-8 (`InvalidUtf8` przy błędnych bajtach). |
+| `read_bytes` | `fn read_bytes(&mut self) -> Result<List<Byte>, ProtobufError>` | Odczytuje wycinek o określonej długości do posiadanej na własność `List<Byte>`. |
+| `skip` | `fn skip(&mut self, wire_type: WireType) -> Result<(), ProtobufError>` | Przechodzi poza jedno pole podanego typu przewodowego. |
+
+### Limit bezpieczeństwa wrogiego wejścia (`MAX_LENGTH_DELIM`) {#hostile-input-safety-cap-maxlengthdelim}
+
+`core.protobuf.wire.MAX_LENGTH_DELIM` wynosi **`32 * 1024 * 1024`** (32 MiB) i musi być montowane z `core.protobuf.wire` (nie jest reeksportowane w korzeniu `core.protobuf`). `read_length_delim_view` broni się przed atakami OOM i przepełnienia liczb całkowitych w trzech warstwach:
+
+1. Odrzuca długości przewodowe przekraczające `Int.MAX` (zwraca `LengthTooLarge` z `declared: -1` i `limit: MAX_LENGTH_DELIM`).
+2. Odrzuca długości przewodowe przekraczające `MAX_LENGTH_DELIM` przed jakąkolwiek alokacją (zwraca `LengthTooLarge`).
+3. Sprawdza `pos + len` pod kątem zawinięcia oraz granic bufora (zwraca `InvalidLength`).
+
+## Komunikaty zagnieżdżone i przekazywanie nieznanych pól {#embedded-messages-and-unknown-field-forwarding}
+
+Ponieważ pola bufora i przesunięcia w `ProtobufCursor` są prywatne, przechowuj oryginalny wycinek `wire: &[Byte]` obok `cursor` podczas dekodowania zagnieżdżonych komunikatów lub zachowywania nieznanych pól bajt po bajcie:
+
+```verum
+mount core.protobuf.{Cursor, DecodeResult, WireType, write_tag};
+
+/// Dekoduje zagnieżdżony komunikat o określonej długości bez uprzedniego kopiowania wycinka.
+fn decode_embedded(wire: &[Byte], cursor: &mut Cursor) -> DecodeResult<Cursor> {
+    let (start, len) = cursor.read_length_delim_view()?;
+    Result.Ok(Cursor.new(&wire[start..start + len]))
+}
+
+/// Przekazuje nieznane pole dosłownie do wychodzącego bufora protobuf.
+fn forward_unknown(
+    wire: &[Byte],
+    cursor: &mut Cursor,
+    out: &mut List<Byte>,
+    field: UInt32,
+    wt: WireType,
+) -> DecodeResult<()> {
+    let start = cursor.position();
+    cursor.skip(wt)?;
+    let end = cursor.position();
+    write_tag(out, field, wt);
+    out.extend_from_slice(&wire[start..end]);
+    Result.Ok(())
+}
+```
 
 ## Model błędów {#error-model}
+
+`ProtobufError` implementuje `Display`, `Debug`, `PartialEq` oraz `Eq`, a `DecodeResult<T>` to `Result<T, ProtobufError>`:
 
 ```verum
 public type ProtobufError is
     | UnexpectedEof
     | VarintOverflow
     | InvalidWireType(UInt8)
-    | InvalidLength { declared: Int, available: Int }
+    | InvalidLength { public(in super) declared: Int, public(in super) available: Int }
+    | LengthTooLarge { public(in super) declared: Int, public(in super) limit: Int }
     | InvalidUtf8
     | InvalidFieldNumber(UInt64)
-    | LengthTooLarge { declared: Int, limit: Int }
     | UnsupportedGroup;
-
-public type DecodeResult<T> is Result<T, ProtobufError>;
 ```
 
-| Wariant | Kiedy występuje |
-|---------|------|
-| `UnexpectedEof` | Czytnik napotkał koniec bufora w trakcie odczytu pola |
-| `VarintOverflow` | Łańcuch bitów kontynuacji wartości varint przekroczył 10 bajtów (limit ze specyfikacji) |
-| `InvalidWireType { bits }` | 3 najniższe bity spoza zbioru `{0,1,2,3,4,5}` |
-| `InvalidLength { declared, available }` | Zadeklarowana długość pola length-delimited jest większa niż pozostały bufor |
-| `InvalidUtf8` | Funkcja `read_string` nie przeszła walidacji skalarnych wartości Unicode |
-| `InvalidFieldNumber(0)` | Numer pola 0 (zarezerwowany przez specyfikację) |
-| `UnsupportedGroup` | Typ binarny 3 lub 4 (wycofane grupy proto2) |
+| Wariant | Ładunek | Kiedy zwracany |
+| --- | --- | --- |
+| `UnexpectedEof` | *(brak)* | Wejście skończyło się w środku znacznika, varint lub pola stałego. |
+| `VarintOverflow` | *(brak)* | Varint przekroczył 10 bajtów lub niósł nieprawidłowe starsze bity w 10. bajcie. |
+| `InvalidWireType` | `(UInt8)` | Młodsze 3 bity znacznika znalazły się poza `{0, 1, 2, 3, 4, 5}` (dokładnie `6` lub `7`). |
+| `InvalidLength` | `{ declared: Int, available: Int }` *(zakres pakietowy `public(in super)`)* | Ładunek o określonej długości wykracza poza pozostałe bajty bufora. |
+| `LengthTooLarge` | `{ declared: Int, limit: Int }` *(zakres pakietowy `public(in super)`)* | Zadeklarowana długość przekracza `MAX_LENGTH_DELIM` (32 MiB) lub `Int.MAX`. |
+| `InvalidUtf8` | *(brak)* | `read_string` napotkało nieprawidłowe bajty UTF-8. |
+| `InvalidFieldNumber` | `(UInt64)` | Znacznik zdekodował się do zastrzeżonego numeru pola `0`. |
+| `UnsupportedGroup` | *(brak)* | Przestarzały typ przewodowy grupy proto2 `3` lub `4`. |
 
-## Uwagi o wydajności {#performance-notes}
+## Status {#status}
 
-- Odczyt i zapis varint to ciasna pętla ograniczona do 10 bajtów (limit specyfikacji zapobiegający przepełnieniu `UInt64`). Błąd `VarintOverflow` jest zgłaszany, jeśli złośliwe dane wejściowe utrzymują bit kontynuacji poza 10. bajtem.
-- Odczyty i zapisy o stałej szerokości to pojedyncze operacje ładowania / zapisu little-endian; na architekturze x86-64 kompilują się do instrukcji `MOV` (ścieżka AOT) lub 4/8-bajtowego `memcpy` (interpreter).
-- `read_length_delim_view` zwraca pary `(offset, len)`, dzięki czemu wywołujący może wyciąć fragment bufora wejściowego bez kopiowania — to gorąca ścieżka dla bezkopiowego gRPC.
-- Walidacja UTF-8 w `read_string` korzysta z tego samego automatu skończonego (DFA), co `core.text.text.from_utf8`, z szybką ścieżką dla poprawnego ASCII.
+| Plik | Status | Uwagi |
+| --- | --- | --- |
+| `mod.vr` | **undocumented** | Wyłącznie reeksporty główne. |
+| `error.vr` | **regression-only** | [core-tests/protobuf/error](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/error) — warianty `ProtobufError`, macierz równości, `Display` oraz `Debug`. |
+| `wire.vr` | **stable** | [core-tests/protobuf/wire](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/wire) — `WireType`, kanoniczne 10-bajtowe varinty, ZigZag, pola stałej szerokości, `ProtobufCursor`, `MAX_LENGTH_DELIM` i `skip` w interpreterze. |
 
-## Przekazywanie nieznanych pól {#unknown-field-forwarding}
+## Zobacz też {#see-also}
 
-Serwer gRPC implementujący schemat w wersji N musi przekazywać nieznane pola z przychodzących żądań w niezmienionej postaci do usług nadrzędnych (upstream). Wywołanie `Cursor.skip(wire_type)` przesuwa pozycję poza dowolne pole bez analizowania jego ładunku — w połączeniu z rejestrowaniem zakresu bufora pozwala to wywołującemu ponownie wyemitować surowe nieznane bajty w odpowiedzi.
-
-```verum
-fn forward_unknown(cursor: &mut Cursor, out: &mut List<Byte>, field: UInt32, wt: WireType) -> DecodeResult<()> {
-    let start = cursor.pos;
-    cursor.skip(wt)?;
-    let raw = &cursor.buf[start..cursor.pos];
-    write_tag(out, field, wt);
-    for b in raw { out.push(*b); }
-    Ok(())
-}
-```
-
-## Zobacz także {#see-also}
-
-- [`stdlib/encoding`](/pl/docs/stdlib/encoding) — kodeki JSON / CBOR / MessagePack / Base64 / varint, gdy formatem binarnym nie jest protobuf.
-- [`stdlib/http2`](/pl/docs/stdlib/http2) — warstwa transportowa wykorzystywana przez gRPC / Connect.
-- [Przewodnik po języku protobuf](https://protobuf.dev/programming-guides/proto3/) firmy Google opisujący konwencje schematów `.proto`.
+- [`core.encoding`](/pl/docs/stdlib/encoding) — JSON, Base64, hex oraz samodzielne kodeki varint.
+- [`core.net` / HTTP/2](/pl/docs/stdlib/http2) — ramkowanie HTTP/2 używane pod spodem gRPC i Connect.
+- [`core.compress`](/pl/docs/stdlib/compress) — kompresja komunikatów gzip i Zstd.

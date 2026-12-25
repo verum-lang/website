@@ -1,100 +1,81 @@
 ---
 title: "core.tracing — dağıtık izleme (OpenTelemetry uyumlu)"
-description: "Tanımlayıcılar, span bağlamları, span'ler, örnekleyiciler, işlemciler, dışa aktarıcılar ve W3C Trace Context yayılımı — Verum çerçevelerinin ve sürücülerinin enstrümantasyon için dayandığı temel katman."
+description: "OpenTelemetry uyumlu tanımlayıcılar, span bağlamları, canlı span'ler, örnekleyiciler, işlemciler, dışa aktarıcılar (noop, stdout, in-memory, file), W3C Trace Context yayılımı ve TracingTracer bağlam sağlayıcısı."
 status: partial
+status_detail: "Tanımlayıcılar, öznitelikler, bağlam, kaynak, span, örnekleyici, dışa aktarıcı, işlemci ve uçtan uca teslimat iş hattı için yorumlayıcı uyumluluk paketleri geçmektedir. Özel protokol nesnesi aşamaları, toplu iş çalışanı çalışma zamanı yolları ve tam yerel AOT eşdeğerliği kısmi kalır."
 locale: "tr"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "8216ada8e674812d"
+canonicalSha256: "0dcd60378cd4ee6d"
 slug: "/tr/docs/stdlib/tracing"
 ---
 
 # `core.tracing` — dağıtık izleme {#core-tracing-distributed-tracing}
 
-OpenTelemetry uyumlu izleme temel birimleri. `core.tracing` modülü;
-tanımlayıcılar, span bağlamları, span'ler, örnekleyiciler, işlemciler,
-dışa aktarıcılar ve W3C Trace Context kablo biçimini (wire format)
-sağlar. Platform için tek izleme alt katmanı olarak tasarlanmıştır:
-her katmandan gelen span'lerin tek bir izde (trace) birleşebilmesi için
-sunucu ara yazılımının (Weft), veritabanı sürücülerinin ve RPC
-katmanlarının bu arayüz üzerinden enstrümantasyon yapması beklenir.
+**Katman:** Halka 3 (`runtime`) · **Bağlama:** `mount core.tracing.*;` veya alt modül bazında `mount core.tracing.<submodule>.*;`
 
-Modül, OpenTelemetry'nin **API** (enstrümantasyon kodunun dokunduğu
-türler: `Span`, `SpanContext`, öznitelikler) ve **SDK** (yapılandırılabilir
-iş hattı: örnekleyici → işlemci → dışa aktarıcı, bir `TracerProvider`
-üzerinden bağlanır) ayrımını izler.
+`core.tracing`, Verum'un OpenTelemetry uyumlu izleme alt katmanını sağlar: 128 bit/64 bit tanımlayıcılar, W3C Trace Context yayılımı, canlı `Span` tutamaçları, baş tabanlı örnekleyiciler, eşzamanlı ve toplu iş (batched) işlemciler, ağaç içi dışa aktarıcılar (`NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter`) ve `core.context.standard.Tracer` için üretim `TracingTracer` sağlayıcısı.
 
-İş hattı aşamaları **tutamak numaralandırmaları (handle enums)** —
-`SamplerHandle`, `ProcessorHandle`, `ExporterHandle`,
-`IdGeneratorHandle`, `TracerHandle` — aracılığıyla seçilir; bunlar
-ağaç içi her gerçeklemeyi kapsayan kapalı varyant türleridir ve her
-birinin karşılık gelen açık protokolün (`Sampler`, `SpanProcessor`,
-`SpanExporter`, `IdGenerator`) kullanıcı gerçeklemesini taşıyan bir
-`…Custom` varyantı vardır. Tutamaklar statik olarak dağıtılır;
-`…Custom` varyantları, protokol nesnesi dağıtımı için ileriye dönük
-uyumluluk ek yeridir (bkz. [Sınırlamalar](#current-limitations)).
+Modül, **API** (enstrümantasyonun dokunduğu türler: `Span`, `SpanContext`, `AttributeSet`, `AttributeValue`, `SpanKind`, `SpanStatus`) ile **SDK** (`TracerProvider` aracılığıyla yapılandırılan örnekleyici → işlemci → dışa aktarıcı iş hattı) ayrımını gözetir. İş hattı aşamaları, her biri kullanıcı protokolü uygulamaları için bir `*Custom` kaçış varyantı taşıyan kapalı tutamaç numaralandırmaları (`SamplerHandle`, `ProcessorHandle`, `ExporterHandle`, `IdGeneratorHandle`, `TracerHandle`) üzerinden statik olarak dağıtılır (bkz. [Sınırlamalar](#current-limitations)).
 
 ## Belirtim uyumu {#spec-alignment}
 
 | Belirtim | Kapsam |
-|----------|--------|
-| [OTel Trace API](https://opentelemetry.io/docs/specs/otel/trace/api/) | `Span` API'si, `SpanKind`, durum, öznitelikler, olaylar, bağlantılar |
-| [OTel Trace SDK](https://opentelemetry.io/docs/specs/otel/trace/sdk/) | Örnekleyici / işlemci / dışa aktarıcı iş hattı |
-| [W3C Trace Context](https://www.w3.org/TR/trace-context/) | `traceparent` / `tracestate` HTTP başlık kodlaması |
-| [OTel Resource](https://opentelemetry.io/docs/specs/otel/resource/sdk/) | Süreç genelindeki öznitelikler (`service.name`, `service.version`) |
+| --- | --- |
+| [OTel Trace API](https://opentelemetry.io/docs/specs/otel/trace/api/) | `Span` API'si, `SpanKind`, durum kafesi, öznitelikler, olaylar, bağlantılar |
+| [OTel Trace SDK](https://opentelemetry.io/docs/specs/otel/trace/sdk/) | Örnekleyici, işlemci, dışa aktarıcı ve `TracerProvider` iş hattı |
+| [W3C Trace Context](https://www.w3.org/TR/trace-context/) | `traceparent` / `tracestate` HTTP başlık kodeği |
+| [OTel Resource](https://opentelemetry.io/docs/specs/otel/resource/sdk/) | Süreç genelindeki öznitelikler (`service.name`, `service.version`, `schema_url`) |
 
 ## Modül düzeni {#module-layout}
 
-| Alt modül | Açık arayüz |
-|-----------|-------------|
+| Alt modül | Genel yüzey |
+| --- | --- |
 | `core.tracing.id` | `TraceId`, `SpanId`, `generate_trace_id`, `generate_span_id`, `IdGenerator` protokolü, `DefaultIdGenerator`, `IdGeneratorHandle`, `default_id_generator`, `custom_id_generator` |
-| `core.tracing.context` | `SpanContext`, `TraceFlags`, `TraceState` |
+| `core.tracing.context` | `SpanContext`, `TraceFlags`, `TraceState`, `TRACESTATE_MAX_MEMBERS`, `TRACESTATE_MAX_KEY_LEN`, `TRACESTATE_MAX_VALUE_LEN` |
 | `core.tracing.attribute` | `AttributeValue`, `AttributeKind`, `AttributeSet`, `ATTRIBUTE_COUNT_LIMIT` |
-| `core.tracing.resource` | `Resource` — süreç genelindeki öznitelikler |
-| `core.tracing.data` | Donmuş veri katmanı: `SpanKind`, `SpanStatus`, `SpanStatusCode`, `SpanEvent`, `SpanLink`, `SpanData`, `TraceExportResult`, `ExportError`, `ExportErrorKind` |
-| `core.tracing.sampler` | `Sampler` protokolü, `SamplingDecision`, `SamplingResult`, `SamplerHandle`, `AlwaysOn`, `AlwaysOff`, `TraceIdRatio`, `ParentBased`, fabrika işlevleri |
-| `core.tracing.exporter` | `SpanExporter` protokolü, `ExporterHandle`, `NoopExporter`, `StdoutExporter`, `InMemoryExporter` |
+| `core.tracing.resource` | `Resource` — süreç genelindeki telemetri öznitelikleri |
+| `core.tracing.data` | Dondurulmuş veri katmanı ve çekirdek uygulamalar: `SpanKind`, `SpanStatus`, `SpanStatusCode`, `SpanEvent`, `SpanLink`, `SpanData`, `TraceExportResult`, `ExportError`, `ExportErrorKind`, `clone_event_list`, `clone_link_list` |
+| `core.tracing.sampler` | `Sampler` protokolü, `SamplingDecision`, `SamplingResult`, `SamplerHandle`, `AlwaysOn`, `AlwaysOff`, `TraceIdRatio`, `ParentBased`, `always_on`, `always_off`, `trace_id_ratio`, `parent_based`, `custom_sampler` |
+| `core.tracing.exporter` | `SpanExporter` protokolü, `ExporterHandle`, `NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter` |
 | `core.tracing.processor` | `SpanProcessor` protokolü, `ProcessorHandle`, `SimpleProcessor`, `BatchProcessor`, `BatchConfig`, `CompositeProcessor` |
-| `core.tracing.span` | `Span` (canlı tutamak), `SpanInner`, `SPAN_EVENT_LIMIT`, `SPAN_LINK_LIMIT` |
+| `core.tracing.span` | `Span` (canlı tutamaç), `SpanInner`, `SPAN_EVENT_LIMIT`, `SPAN_LINK_LIMIT` |
 | `core.tracing.tracer` | `Tracer` protokolü, `TracerHandle`, `SdkTracer`, `NoopTracer`, `TracerProvider`, `TracerProviderBuilder`, `get_tracer`, `set_global_tracer_provider`, `global_tracer_provider` |
+| `core.tracing.provider` | `TracingTracer` — `core.context.standard.Tracer` arayüzünü küresel `TracerProvider` ile köprüleyen üretim sağlayıcısı |
 | `core.tracing.propagation` | `TextMapPropagator` protokolü, `W3CTraceContext`, `inject_traceparent`, `extract_traceparent` |
 
-Düz `core.tracing.*` ad alanı bu arayüzün tamamını yeniden dışa aktarır;
-yukarıdaki alt modül yolları bu sayfada kullanılan kanonik biçimdir.
+Şemsiye `core.tracing.*` ad alanı, `FileExporter` ve `TracingTracer` dahil olmak üzere bu birincil yüzeyi yeniden dışa aktarır.
 
 ## İş hattı {#pipeline}
 
 ```mermaid
 flowchart LR
-    I["Enstrümantasyon"] -->|start_span| T[TracerHandle]
+    I[Enstrümantasyon] -->|start_span| T[TracerHandle]
     T -->|should_sample| S[SamplerHandle]
     S -->|SamplingDecision| T
     T -->|on_start| P[ProcessorHandle]
     Sp[Span.end] -->|on_end SpanData| P
-    P -->|toplu dışa aktarım| E[ExporterHandle]
-    E --> Back[("Arka Uç")]
+    P -->|toplu dışa aktar| E[ExporterHandle]
+    E --> Back[(Arka uç)]
 ```
 
-SDK, her birinin bağımsız olarak değiştirilebilmesi için *karar*
-(örnekleyici), *yaşam döngüsü* (işlemci) ve *gönderim* (dışa aktarıcı)
-aşamalarını ayırır. Bir `TracerProvider`, bir örnekleyiciye, bir
-işlemci listesine (birden fazla olduğunda bir bileşik üzerinden dağıtılır),
-bir kimlik üretecine ve bir `Resource` nesnesine sahiptir; dağıttığı her
-izleyici bunları paylaşır. `Span.end()`, span'i bir `SpanData` içinde
-dondurur ve bağlı işlemciye iletir — bir span'i dışa aktarılabilir kılan
-şey onun sonlandırılmasıdır; bir span'i `end()` çağrılmadan düşürmek
-tasarım gereği onu kaybeder.
+Bir `TracerProvider`, bir örnekleyiciye, isteğe bağlı bir işlemciye (birden çok işlemci kaydedildiğinde `CompositeProcessor` aracılığıyla dağıtılır), bir kimlik üretecine ve paylaşılan bir `Resource` nesnesine sahiptir. `Span.end()` ile bir span'i sonlandırmak onu `SpanData` olarak dondurur ve bağlı işlemciye teslim eder; `end()` çağırmadan bir span'i düşürmek tasarım gereği onu atar.
 
 ## Kurulum {#setup}
 
 ```verum
-mount core.tracing.tracer.{TracerProvider, set_global_tracer_provider, global_tracer_provider, get_tracer};
-mount core.tracing.resource.{Resource};
+mount core.tracing.tracer.{
+    TracerProvider, set_global_tracer_provider, global_tracer_provider, get_tracer,
+};
+mount core.tracing.resource.Resource;
 mount core.tracing.sampler.{always_on, parent_based};
-mount core.tracing.processor.{ProcessorHandle};
-mount core.tracing.exporter.{ExporterHandle};
+mount core.tracing.processor.ProcessorHandle;
+mount core.tracing.exporter.ExporterHandle;
+mount core.time.duration.Duration;
+
 let service_name = "weft-edge".to_text();
 let scope_name = "edge.handler".to_text();
 let version = "1.0".to_text();
+
 set_global_tracer_provider(
     TracerProvider.builder()
         .with_resource(Resource.service(&service_name, &version))
@@ -104,59 +85,28 @@ set_global_tracer_provider(
 );
 
 let tracer = get_tracer(&scope_name, &version);
-
+// ...
+let _ = global_tracer_provider().shutdown(Duration.from_secs(5));
 ```
 
-Başlangıçta sağlayıcıyı bir kez kurun ve her bileşen için bir izleyici
-çözümleyin. Düzenli çıkışta `global_tracer_provider().shutdown(timeout)`
-çağrısına bir zaman aşımı geçirin. Küresel kayıt defteri, kurulu
-sağlayıcıya paylaşılan bir tutamak tutar. `global_tracer_provider()`
-çağrılarının yinelenmesi aynı sağlayıcıya tutamaklar döndürür. Her
-`get_tracer(name, version)` çağrısı, mutex altında seçilen sağlayıcıyı
-kullanarak o kapsam ve sürüm için bir izleyici oluşturur.
+Başlangıçta bir kez sağlayıcı kurun ve bileşen başına bir kez izleyici çözümleyin:
 
-* Yerine yeni bir sağlayıcı kurmak, önceki sağlayıcıyı ve izleyicilerini
-  hâlâ tutan çağırıcılar için kullanılabilir bırakır. Arabelleğe alınmış
-  span'leri boşaltmak için önceki sağlayıcıda `shutdown` çağırın.
-* Kurulumdan önce `global_tracer_provider()` yeni bir boş (no-op)
-  sağlayıcı döndürür. Boş işlemci listesine sahip bir sağlayıcı, üst
-  bağlamları yayan boş izleyiciler oluşturur. Yapılandırılmış bir işlemci
-  bir SDK izleyicisi seçer.
-* `ProcessorHandle.batch(...)` işçisini `spawn_detached` ile başlatır;
-  dolayısıyla toplu dışa aktarım asenkron çalışma zamanını gerektirir.
-  `ProcessorHandle.simple(...)` tamamen eşzamanlıdır.
+- Yerine yenisini kurmak önceki sağlayıcıyı ve önceden verilmiş tüm izleyicileri kullanılabilir bırakır; arabelleğe alınmış span'ler tutuyorsa önce önceki sağlayıcı üzerinde `shutdown(timeout)` çağırın.
+- Herhangi bir sağlayıcı kurulmadan önce `global_tracer_provider()` yeni bir etkisiz (no-op) sağlayıcı döndürür. Sıfır işlemcili bir sağlayıcı, geçerli üst bağlamları yine de yayan `NoopTracer` tutamaçları oluşturur.
+- `ProcessorHandle.batch(...)` ve `ProcessorHandle.batch_with(...)`, `spawn_detached` ile bir arka plan çalışanı başlatır ve bu nedenle etkin bir asenkron çalışma zamanı gerektirir. `ProcessorHandle.simple(...)` eşzamanlıdır.
 
-## Tanımlayıcılar {#identifiers}
+## Tanımlayıcılar (`core.tracing.id`) {#identifiers-core-tracing-id}
 
-| Tür | Bayt | Onaltılık basamak | Geçersiz nöbetçi (sentinel) |
-|-----|------|-------------------|-----------------------------|
-| `TraceId` | 16 | 32 | tamamı sıfır |
-| `SpanId`  |  8 | 16 | tamamı sıfır |
+| Tür | Bayt | Hex basamağı | Geçersiz nöbetçi |
+| --- | ---: | ---: | --- |
+| `TraceId` | 16 | 32 | tümü sıfır |
+| `SpanId` | 8 | 16 | tümü sıfır |
 
-Her iki tanımlayıcı da `from_bytes` ile oluşturulan, `as_bytes()` ile
-incelenen, `is_invalid()` ile denetlenen ve `Eq` / `Hash` / `Display`
-protokol gerçeklemeleriyle karşılaştırılan düz sabit boyutlu bayt
-dizileridir (`bytes: [UInt8; 16]` / `[UInt8; 8]`); `Display` kanonik
-küçük harfli onaltılık gösterimi üretir.
+Her iki tür de sabit boyutlu bayt dizilerini (`[UInt8; 16]` ve `[UInt8; 8]`) sarmalar, `from_bytes` veya `invalid()` ile oluşturulur, `as_bytes()` ve `is_invalid()` ile incelenir, `to_hex()` (küçük harf) ve `from_hex(&[Byte]) -> Maybe<Self>` (büyük/küçük harf duyarsız hex; yanlış uzunlukta veya hex olmayan baytlarda `Maybe.None` döndürür) ile dönüştürülür ve `PartialEq`, `Eq`, `Hash`, `Display` (kanonik küçük harfli hex) ve `Debug` uygular.
 
-Onaltılık kodek:
+### Kimlik üretimi {#id-generation}
 
-* `to_hex()`, `traceparent` başlığı tarafından kullanılan kanonik küçük
-  harfli biçimi (32 / 16 karakter) üretir.
-* `from_hex(&[Byte]) -> Maybe<TraceId | SpanId>` büyük veya küçük harfli
-  basamakları kabul eder ve yanlış uzunlukta ya da onaltılık olmayan
-  herhangi bir baytta `Maybe.None` döndürür.
-
-Üretim — `generate_trace_id()` / `generate_span_id()`:
-
-* Tanımlayıcılar platform CSPRNG içselinden (intrinsic) 64 bitlik
-  sözcükler çeker — RFC 9562 UUID'lerinin kullandığı kaynakla aynıdır —
-  bu nedenle gerçekten rastgeledir, W3C Trace Context Level 2 rastgelelik
-  beklentisini karşılar ve `TraceIdRatio`'nun anahtar olarak kullandığı
-  düşük bitlere düzgün şekilde yayılır.
-* Yine de bir iz veya span kimliğini asla bir güvenlik belirteci (token)
-  olarak kullanmayın. Farklı bir şemaya (X-Ray biçimleri, tohumlanmış
-  test akışları) gereksinim duyan dağıtımlar özel bir üreteç kurar:
+`generate_trace_id()` ve `generate_span_id()`, platform CSPRNG içkinliğinden (`@intrinsic("random_u64")`) — RFC 9562 UUID'leri tarafından kullanılan aynı entropi kaynağı — 64 bit sözcükler çekerek sıfır olmayan çıktı ve `TraceIdRatio` tarafından kullanılan düşük 63 bit boyunca tekdüze dağılım garanti eder. Yine de iz veya span kimliklerini güvenlik belirteci olarak değerlendirmeyin.
 
 ```verum
 public type IdGenerator is protocol {
@@ -166,14 +116,9 @@ public type IdGenerator is protocol {
 };
 ```
 
-`IdGeneratorHandle` kaynağı seçer:
-`default_id_generator()` (SplitMix64 akışı) veya
-`custom_id_generator(Shared.new(MyGen {}) as Shared<dyn IdGenerator>)`
-([Sınırlamalar](#current-limitations) altındaki özel aşama notuna bakın).
+`IdGeneratorHandle`, `default_id_generator()` (platform CSPRNG `generate_trace_id()` / `generate_span_id()` işlevlerine devreden `DefaultIdGenerator`) veya `custom_id_generator(Shared<dyn IdGenerator>)` seçer (aşağıdaki özel aşama sınırlamasına tabidir).
 
-## `SpanContext`, `TraceFlags`, `TraceState` {#spancontext-traceflags-tracestate}
-
-`SpanContext`, bir span'in yayılıma uygun kimliğidir:
+## `SpanContext`, `TraceFlags` ve `TraceState` (`core.tracing.context`) {#spancontext-traceflags-and-tracestate-core-tracing-context}
 
 ```verum
 public type SpanContext is {
@@ -185,519 +130,229 @@ public type SpanContext is {
 };
 ```
 
-* `SpanContext.invalid()` — "üst yok" nöbetçisi (tamamı sıfır kimlikler).
-* `is_valid()` — yalnızca ve yalnızca her iki kimlik de sıfırdan farklıysa `true`.
-* `is_remote()` — bağlam süreç içinde oluşturulmak yerine gelen
-  başlıklardan çıkarıldığında `true`.
-* `is_sampled()` — `flags.is_sampled()` için kısaltma.
-* `clone()` kimlikleri ve bayrakları kopyalar ve `trace_state` girdilerini
-  derin kopyalar (yaygın boş durumda ucuzdur).
+- `SpanContext.invalid()` tümü sıfır "üst yok" nöbetçi değeridir; `is_valid()` ancak ve ancak hem `trace_id` hem `span_id` sıfır değilse `true` olur.
+- Erişimciler (`trace_id()`, `span_id()`, `flags()`, `trace_state()`, `is_remote()`, `is_sampled()`) sahiplenilmiş kopyalar döndürür.
+- `TraceFlags`, W3C bayrak baytını sarmalar (`new`, `default`, `sampled`, `is_sampled`, `with_sampled(Bool)`, `to_byte()`).
+- `TraceState`, değişmez tarzda bir W3C §3.3 satıcı listesidir (`empty`, `len`, `is_empty`, `get(&key) -> Maybe<Text>`, `with(key, value) -> TraceState`, `entries()`, `clone()`). `with`, W3C kurallarına göre yeni/güncellenmiş anahtarları başa ekler ve boş anahtarları ya da `TRACESTATE_MAX_KEY_LEN` (256), `TRACESTATE_MAX_VALUE_LEN` (256) veya `TRACESTATE_MAX_MEMBERS` (32) sınırlarını aşan girdileri reddeder.
 
-`TraceFlags` tek W3C bayrak baytını sarmalar: bit 0 *örneklendi*
-(sampled), 1–7. bitler ayrılmıştır. `with_sampled(Bool)` güncellenmiş bir
-kopya döndürür; `to_byte()` başlık kodlayıcısını besler.
+## Öznitelikler ve `Resource` (`core.tracing.attribute`, `core.tracing.resource`) {#attributes-and-resource-core-tracing-attribute-core-tracing-resource}
 
-`TraceState`, W3C §3.3 satıcı listesidir — değiştirme anında belirtim
-sınırlarının uygulandığı sıralı `key=value` üyeleri:
+`AttributeValue`, sekiz OpenTelemetry değer varyantını kapsar: `Text(Text)`, `Bool(Bool)`, `Int(Int)`, `Float(Float)`, `TextArray(List<Text>)`, `BoolArray(List<Bool>)`, `IntArray(List<Int>)` ve `FloatArray(List<Float>)`; `.kind() -> AttributeKind` (`KText` .. `KFloatArray`) ve değer tabanlı `Eq` içerir.
 
-| Sınır | Değer |
-|-------|-------|
-| `TRACESTATE_MAX_MEMBERS` | 32 |
-| `TRACESTATE_MAX_KEY_LEN` | 256 |
-| `TRACESTATE_MAX_VALUE_LEN` | 256 |
+`AttributeSet` (`new`, `with_capacity`, `len`, `is_empty`, `get(&key) -> Maybe<AttributeValue>`, `set(key, value) -> Bool`, `entries()`, `clone()`) ekleme sırasını korur (eşitlik sıraya duyarlıdır). `set` var olan anahtarları yerinde değiştirir ve `ATTRIBUTE_COUNT_LIMIT` (`128`) girdiye ulaşıldığında yeni eklemeleri sessizce düşürerek enstrümantasyonun izlenen bir isteği asla bozmaması için `false` döndürür.
 
-`TraceState` değişmez (immutable) tarzdadır: `with(key, value)` aynı
-anahtara sahip önceki üyeyi değiştirerek üyenin **başına eklendiği**
-(W3C uyarınca en son değiştiren ilk sırada gelir) yeni bir durum döndürür.
-Aşırı büyük anahtarlar/değerler veya dolu bir liste durumu değiştirmeden
-bırakır. `get(&key)` ilk eşleşmeyi döndürür.
-
-## Öznitelikler {#attributes}
-
-`AttributeValue`, OpenTelemetry değer biçimlerini kapsar — dört skaler
-artı dört homojen dizi:
+`Resource`, her span'e süreç genelindeki paylaşımlı öznitelikleri ekler:
 
 ```verum
-public type AttributeValue is
-    | Text(Text)
-    | Bool(Bool)
-    | Int(Int)
-    | Float(Float)
-    | TextArray(List<Text>)
-    | BoolArray(List<Bool>)
-    | IntArray(List<Int>)
-    | FloatArray(List<Float>);
+mount core.tracing.resource.Resource;
+mount core.tracing.attribute.AttributeValue;
+
+let res = Resource.service(&"checkout".to_text(), &"2.3".to_text())
+    .with_attribute("deployment.environment", AttributeValue.Text("prod"))
+    .with_schema_url("https://opentelemetry.io/schemas/1.21.0");
 ```
 
-`kind()`, yapı bozumu (destructuring) yapmadan biçime göre dağıtım yapan
-dışa aktarıcılar için eşleşen `AttributeKind` etiketini (`KText`, `KBool`,
-…) döndürür. `AttributeValue` ve `AttributeSet`, `Eq` gerçekler (küme
-için sıraya duyarlıdır — ekleme sırası sözleşmesinin parçasıdır).
+Kurucular ve yöntemler: `Resource.empty()`, `Resource.service(&name, &version)`, `Resource.from_attributes(set)`, `.with_attribute(key, value)`, `.with_schema_url(url)`, `.merge(&other)` (anahtar çakışmalarında ve boş olmayan `schema_url` değerinde `other` kazanır), `.attributes()`, `.schema_url()`, `.attributes_count()`, `.clone()` ve `Eq`.
 
-`AttributeSet`, ekleme sıralı bir anahtar/değer derlemidir:
+## Span'ler (`core.tracing.span`, `core.tracing.data`) {#spans-core-tracing-span-core-tracing-data}
 
-* `set(key, value) -> Bool`, anahtar varsa yerinde değiştirir, yoksa sona
-  ekler. `ATTRIBUTE_COUNT_LIMIT` (128) girdiye ulaşıldığında `false`
-  döndürür ve eklemeyi **sessizce düşürür**: izleme, enstrümantasyon bir
-  öznitelik kümesini yanlış boyutlandırdığı için hiçbir isteği başarısız
-  kılmaz. Göstergesi, düşürme sayılarını izleyen çağırıcılar içindir.
-* `get(&key)` doğrusal ilk-eşleşme taramasıdır — amaçlanan ölçek genel
-  amaçlı bir harita değil, OTel span başına öznitelik bütçesidir.
-* `entries()` dışa aktarıcılar için sıralı `(Text, AttributeValue)`
-  çiftlerini açığa çıkarır.
+### `SpanKind` ve `SpanStatus` {#spankind-and-spanstatus}
 
-## `Resource` {#resource}
+- `SpanKind`: `KindInternal`, `KindClient`, `KindServer`, `KindProducer`, `KindConsumer`.
+- `SpanStatusCode`: `Unset`, `Ok`, `Error`.
+- `SpanStatus`: `SpanStatus.unset()`, `SpanStatus.ok()`, `SpanStatus.error(description)`, `.code()`, `.description()`.
 
-Bir `Resource`, telemetri üreten varlığı tanımlar ve sağlayıcının
-izleyicilerinin başlattığı her span'e eklenir (kopyalanmaz, paylaşılır).
+`Span.set_status`, OpenTelemetry geçiş kafesini zorunlu kılar:
 
-```verum
-let res = Resource.service(&"checkout".into(), &"2.3".into())
-    .with_attribute("deployment.environment".into(), AttributeValue.Text("prod".into()))
-    .with_schema_url("https://opentelemetry.io/schemas/1.21.0".into());
-```
-
-* `Resource.service(name, version)` — yaygın `service.name` +
-  `service.version` çifti.
-* `Resource.empty()`, `Resource.from_attributes(set)` — açık biçimler.
-* `merge(&other)` — anahtar çakışmasında `other`'ın özniteliklerinin
-  kazandığı ve `other`'ın `schema_url` alanı mevcutsa öncelik aldığı
-  birleştirilmiş bir kaynak döndürür (OTel SDK birleştirme kuralı uyarınca).
-* `Eq`, öznitelik kümelerini değere göre (ekleme sırasıyla anahtarlar VE
-  değerler) artı `schema_url` alanını karşılaştırır.
-
-## Span'ler {#spans}
-
-### `SpanKind` {#spankind}
-
-```verum
-public type SpanKind is
-    | KindInternal   // varsayılan — belirli bir rol yok
-    | KindClient     // giden istek
-    | KindServer     // gelen istek
-    | KindProducer   // asenkron teslimat için ileti yayma
-    | KindConsumer;  // asenkron teslimattan ileti alma
-```
-
-### `SpanStatus` / `SpanStatusCode` {#spanstatus-spanstatuscode}
-
-```verum
-public type SpanStatusCode is Unset | Ok | Error;
-
-public type SpanStatus is {
-    code: SpanStatusCode,
-    description: Maybe<Text>,
-};
-```
-
-Kurucular: `SpanStatus.unset()`, `SpanStatus.ok()`,
-`SpanStatus.error(description)`. Sonuç kesin olarak bilinmedikçe `Unset`
-bırakın — aksi hâlde arka uçlar durumu protokol anlambiliminden çıkarır.
-`set_status`, OTel geçiş kafesini (lattice) uygular:
-
-| Mevcut | `Ok` istendi | `Error` istendi |
-|--------|--------------|-----------------|
+| Geçerli durum | `Ok` istendi | `Error` istendi |
+| --- | --- | --- |
 | `Unset` | uygulanır | uygulanır |
-| `Ok`    | yoksayılır | uygulanır |
-| `Error` | yoksayılır | yoksayılır (nihai) |
+| `Ok` | yok sayılır | uygulanır |
+| `Error` | yok sayılır | yok sayılır (son durum) |
 
-### Bir span başlatma {#starting-a-span}
-
-`start_span` tam argüman kümesini alır — ad, tür (kind), başlangıç
-öznitelikleri, bağlantılar ve açık bir üst bağlam. Varsayılanlanmış
-parametre yoktur; boş değerleri açıkça geçirin:
+### Bir span'i başlatma, değiştirme ve sonlandırma {#starting-mutating-and-ending-a-span}
 
 ```verum
 mount core.tracing.data.{SpanKind, SpanStatus, SpanLink};
 mount core.tracing.attribute.{AttributeSet, AttributeValue};
-mount core.tracing.context.{SpanContext};
+mount core.tracing.context.SpanContext;
 
-let parent = SpanContext.invalid();   // veya gelen başlıklardan çıkarılmış
+let parent = SpanContext.invalid();
 let mut attrs = AttributeSet.new();
-let _ = attrs.set("http.method".into(), AttributeValue.Text("GET".into()));
+let _ = attrs.set("http.method", AttributeValue.Text("GET"));
 let links: List<SpanLink> = List.new();
 
 let span = tracer.start_span(
-    &"handle_request".into(),
+    &"handle_request".to_text(),
     SpanKind.KindServer,
     attrs,
     links,
     &parent,
 );
-```
 
-Kaydeden bir span için SDK izleyicisi:
-
-1. üst bağlam geçerliyse üstün `TraceId` değerini devralır, aksi hâlde
-   yeni bir tane üretir;
-2. yeni bir `SpanId` üretir;
-3. örnekleyiciye danışır;
-4. karar `RecordAndSample` ise *örneklendi* bayrağını ayarlar ve
-   örnekleyicinin döndürdüğü `TraceState` değerini benimser;
-5. `Drop` durumunda, **geçerli bağlamı hâlâ taşıyan, kayıt yapmayan bir
-   span** döndürür — `traceparent` sürekliliği örneklenmeyen atlamalar
-   boyunca korunur;
-6. üst bağlam geçerliyse `parent_span_id` değerini kaydeder;
-7. hem monotonik başlangıç anını hem de duvar saati (wall-clock) başlangıç
-   zamanını (dışa aktarım çapası) yakalar;
-8. paylaşılan `Resource` nesnesini ve izleyicinin enstrümantasyon
-   kapsamını/sürümünü damgalar;
-9. sağlayıcının işlemcilerinde `on_start(&context, parent)` çağrısını yapar.
-
-### Canlı bir span'i değiştirme {#mutating-a-live-span}
-
-```verum
-span.set_attribute("http.status_code".into(), AttributeValue.Int(200));
-span.add_event_now("request.validated".into());
-span.add_event("cache.miss".into(), event_attrs);   // özniteliklerle
-span.add_link(SpanLink.new(other_ctx, AttributeSet.new()));
-span.update_name("handle_request GET /orders".into());
-span.record_exception(&"TimeoutError".into(), &"upstream timed out".into());
+span.set_attribute("http.status_code", AttributeValue.Int(200));
+span.add_event_now("request.validated");
+span.add_link(SpanLink.new(parent, AttributeSet.new()));
+span.update_name("handle_request GET /orders");
+span.record_exception(&"TimeoutError".to_text(), &"upstream timed out".to_text());
 span.set_status(SpanStatus.ok());
+span.end();
 ```
 
-Eşzamanlılık ve yaşam döngüsü anlambilimi:
+Temel yaşam döngüsü garantileri:
 
-* `Span.clone()` aynı kayda başka bir tutamak döndürür. Her tutamak
-  yayılım için değişmez bağlamı taşır. Kaydeden bir span'i biçimlendirmek,
-  geçerli adını okumak için durumunu kısaca kilitler.
-* Her tutamak yeniden adlandırmaları ve tamamlanmayı gözlemler. Bir
-  span'i sonlandırmak verileri kilidi altında mühürler. Öznitelik, ad ve
-  olay kaydetmeye yönelik sonraki girişimlerin hiçbir etkisi olmaz.
-* `is_recording()` kilitsizdir.
-* Span başına sınırlar: `SPAN_EVENT_LIMIT` = 128 olay,
-  `SPAN_LINK_LIMIT` = 128 bağlantı, öznitelik sınırı `ATTRIBUTE_COUNT_LIMIT`.
-  Sınır aşan eklemeler sessizce düşürülür.
-* `record_exception(type, message)`, `exception.type` ve
-  `exception.message` öznitelikleriyle bir `"exception"` olayı yayar.
-* `span.context()`, span'in yaşamının herhangi bir noktasında kilitleme
-  olmadan `SpanContext` kopyasını döndürür.
+- Örnekleme dışı bırakılan (`SamplingDecision.Drop`) span'ler, giden `traceparent` başlıklarının iz sürekliliğini koruması için geçerli bir `SpanContext` taşıyan kaydetmeyen bir `Span` döndürür.
+- `Span.clone()` aynı kayıt ve tamamlanma durumunu paylaşır. `context()` ve `is_recording()` kilitsizdir.
+- Üst sınırlar sessizce uygulanır: `ATTRIBUTE_COUNT_LIMIT` (128), `SPAN_EVENT_LIMIT` (128), `SPAN_LINK_LIMIT` (128).
+- `end()` ve `end_at(instant)` eşgüçlüdür (idempotent): ilk çağrı span'i kilit altında mühürler ve değişmez `SpanData` verisini işlemciye teslim etmeden önce kilidi serbest bırakır. Sonraki değişiklikler ve `end()` çağrıları etkisizdir.
+- `SpanData`; `name()`, `context()`, `parent_span_id()`, `kind()`, `start_time()`, `start_system_time()`, `end_time()`, `duration()`, `end_system_time()`, `attributes()`, `events()`, `links()`, `status()`, `resource()`, `instrumentation_scope()` ve `instrumentation_version()` için sahiplenilmiş erişimciler sunar.
 
-### Bir span'i sonlandırma {#ending-a-span}
+## Örnekleyiciler (`core.tracing.sampler`) {#samplers-core-tracing-sampler}
 
-```verum
-span.end();                    // şimdi dondur + işlemciye teslim et
-span.end_at(explicit_instant); // yeniden oynatma / testler
+`SamplingDecision` üç varyanta sahiptir: `Drop` (kaydedilmez, dışa aktarılmaz, bağlam yine de yayılır), `RecordOnly` (yerel olarak kaydedilir, asla dışa aktarılmaz) ve `RecordAndSample` (kaydedilir ve dışa aktarılır, örneklendi bayrağını ayarlar).
+
+| Fabrika (`SamplerHandle`) | Karar kuralı |
+| --- | --- |
+| `always_on()` | Koşulsuz `RecordAndSample` |
+| `always_off()` | Koşulsuz `Drop` |
+| `trace_id_ratio(r: Float)` | `TraceId`'nin düşük 63 bitinde deterministiktir: `key < r * 2^63` ise örneklenir (`r >= 1.0` taşma olmadan tümünü örnekler) |
+| `parent_based(root)` | Kök span'ler `root` örnekleyicisine danışır; alt span'ler üstün örneklendi bayrağını izler (varsayılan `TracerProvider` örnekleyicisi `parent_based(always_on())` değeridir) |
+| `custom_sampler(Shared<dyn Sampler>)` | Kullanıcı `Sampler` uygulaması (bkz. [Sınırlamalar](#current-limitations)) |
+
+## İşlemciler (`core.tracing.processor`) {#processors-core-tracing-processor}
+
+| Tutamaç (`ProcessorHandle`) | Kip | Notlar |
+| --- | --- | --- |
+| `ProcessorHandle.simple(exporter)` | Eşzamanlı (`SimpleProcessor`) | Örneklenen her span'i `on_end` sırasında 1 öğeli toplu iş olarak dışa aktarır |
+| `ProcessorHandle.batch(exporter)` / `batch_with(exporter, config)` | Asenkron çalışan (`BatchProcessor`) | Sınırlı kanal + ayrılmış çalışan görevi; dolu kuyrukta düşürür ve `dropped_spans()` sayacını artırır |
+| `ProcessorHandle.composite(children)` | Dağıtım (`CompositeProcessor`) | `SpanData` verisini her alt öğeye klonlar (sonuncusu sahipliği alır); `force_flush` / `shutdown` ilk-hata-kazanır kuralıyla birleştirir |
+| `ProcessorHandle.noop()` | Etkisiz | Tüm span'leri atar |
+| `ProcessorHandle.custom(Shared<dyn SpanProcessor>)` | Özel | Kullanıcı `SpanProcessor` uygulaması (bkz. [Sınırlamalar](#current-limitations)) |
+
+`BatchConfig.default()`, `max_queue_size = 2048`, `scheduled_delay = 5 s`, `max_export_batch_size = 512` ve `export_timeout = 30 s` ayarlar (oluşturucular: `with_queue_size`, `with_scheduled_delay`, `with_max_export_batch_size`, `with_export_timeout`). Hem `SimpleProcessor` hem `BatchProcessor` örneklenmemiş (`RecordOnly`) span'leri atlar. `force_flush(timeout)` ve `shutdown(timeout)` kuyruğa ekleme ve çalışan onayı boyunca tek bir paylaşılan son tarihe sahip boşaltma bariyerleri olarak çalışır ve başarısızlıkta `QueueFull`, `Timeout` veya `ShutDown` döndürür.
+
+## Dışa aktarıcılar (`core.tracing.exporter`) {#exporters-core-tracing-exporter}
+
+`SpanExporter`, `Send + Sync` protokollerini `export(&self, spans: &List<SpanData>) -> TraceExportResult`, `force_flush(&self, timeout: Duration) -> TraceExportResult` ve `shutdown(&self, timeout: Duration) -> TraceExportResult` ile genişletir.
+
+| Tutamaç (`ExporterHandle`) | Somut tür | Davranış |
+| --- | --- | --- |
+| `ExporterHandle.noop()` | `NoopExporter` | Tüm span'leri atar |
+| `ExporterHandle.stdout()` | `StdoutExporter` | Span başına stdout'a muteks ile serileştirilmiş insan tarafından okunabilir satır |
+| `ExporterHandle.in_memory(exp)` | `InMemoryExporter` | Testler için paylaşımlı bellek içi arabellek (`lines_len()`, `take_text()`, `clone()`) |
+| `ExporterHandle.file(path: Text)` | `FileExporter` | `path` dosyasına satır sonuyla ayrılmış span satırları ekler (toplu iş başına oku-ekle-yaz; geliştirme/test hacimleri için uygundur; G/Ç hataları `ExportErrorKind.Transport` döndürür) |
+| `ExporterHandle.custom(Shared<dyn SpanExporter>)` | Özel | Kullanıcı `SpanExporter` uygulaması (bkz. [Sınırlamalar](#current-limitations)) |
+
+`StdoutExporter`, `InMemoryExporter` ve `FileExporter` tarafından üretilen işlenmiş satır biçimi:
+
+```text
+[<trace_id>:<span_id>] <name> kind=SERVER status=OK sampled=true parent=- events=0 dur_ns=1523000 attrs={http.method="GET", http.status_code=200}
 ```
-
-`end()` geçerli anı kaydeder. `end_at(instant)` sağlanan anı kullanır.
-Herhangi bir tutamaktan gelen ilk çağrı span'i mühürler ve değişmez
-`SpanData` nesnesini işlemciye aktarmadan önce kilidini serbest bırakır.
-Bir klon üzerinden yapılan çağrılar dahil sonraki çağrılar hemen döner.
-Son ad biçimlendirme için erişilebilir kalır.
-
-`SpanData` dışa aktarılan biçimdir: ad, bağlam, `parent_span_id`, tür,
-monotonik başlangıç/bitiş anları (`duration()` türetilir), duvar saati
-`start_system_time()` / `end_system_time()` çapaları, öznitelikler,
-olaylar, bağlantılar, son durum, paylaşılan `Resource` ve enstrümantasyon
-kapsamı/sürümü. İşlemciler ve dışa aktarıcılar yalnızca `SpanData`
-tüketir.
-
-## Örnekleyiciler {#samplers}
-
-Başlangıç tabanlı (head-based) örnekleme, `start_span` anında span'in
-kaydedilip kaydedilmeyeceğine ve dışa aktarılıp aktarılmayacağına karar
-verir.
-
-```verum
-public type SamplingDecision is
-    | Drop             // kaydedilmez, dışa aktarılmaz (bağlam yine de yayılır)
-    | RecordOnly       // yerel inceleme için kaydedilir, asla dışa aktarılmaz
-    | RecordAndSample; // kaydedilir VE dışa aktarılır (örneklendi bayrağını ayarlar)
-
-public type SamplingResult is {
-    decision: SamplingDecision,
-    trace_state: TraceState,   // yeni span'in bağlamı tarafından benimsenir
-};
-```
-
-`SamplerHandle` örnekleyiciyi seçer; fabrika işlevleri standart olanları
-oluşturur:
-
-```verum
-mount core.tracing.sampler.{always_on, always_off, trace_id_ratio, parent_based};
-
-let sampler = parent_based(trace_id_ratio(0.05));
-```
-
-| Tutamak | Karar kuralı |
-|---------|--------------|
-| `always_on()` | Her zaman `RecordAndSample` |
-| `always_off()` | Her zaman `Drop` |
-| `trace_id_ratio(r)` | İz kimliğine göre belirlenimci: kimliğin düşük 63 biti `r · 2^63` değerinin altına ölçekleniyorsa örneklenir; özdeş iz kimlikleri her zaman anlaşır ve `r = 1.0` tamdır (taşma köşe durumu yoktur) |
-| `parent_based(root)` | Kök span'ler `root`'a danışır; alt span'ler üstün örneklendi bayrağını izler (OTel varsayılan bağlantısı: örneklenen üstler → açık, örneklenmeyenler → kapalı) |
-| `custom_sampler(shared_dyn)` | Kullanıcı `Sampler` gerçeklemesi — özel aşama notuna bakın |
-
-`with_sampler` çağrılmadığında kurucunun varsayılanı
-`parent_based(always_on())` olur — üstü izle, tüm yerel kökleri örnekle.
-
-`Sampler` protokol sözleşmesi **saftır (pure)**: `should_sample`, span'i
-hangi iş parçacığı başlatırsa başlatsın satır içi çalıştığı için yan
-etkisiz olmalıdır. `TraceIdRatio`, OTel tutarlı olasılık rehberliği
-uyarınca iz kimliğinin DÜŞÜK 8 baytını (63 bite maskelenmiş) anahtar
-olarak kullanır — bunlar W3C Trace Context Level 2'nin rastgele olarak
-belirlediği ve varsayılan kimlik üretecinin rastgeleleştirdiği aynı
-baytlardır.
-
-## İşlemciler {#processors}
-
-```verum
-public type SpanProcessor is protocol {
-    fn on_start(&self, context: &SpanContext, parent: &SpanContext);
-    fn on_end(&self, span: SpanData);
-    fn force_flush(&self, timeout: Duration) -> TraceExportResult;
-    fn shutdown(&self, timeout: Duration) -> TraceExportResult;
-};
-```
-
-`ProcessorHandle` aşamayı seçer:
-
-| Tutamak | Kip | Ne zaman kullanılır |
-|---------|-----|---------------------|
-| `ProcessorHandle.simple(exporter)` | Eşzamanlı — `on_end` örneklenen her span'i tekli bir toplu iş olarak dışa aktarır | Geliştirme, testler, düşük hacimli araçlar |
-| `ProcessorHandle.batch(exporter)` / `batch_with(exporter, config)` | Sınırlı kanal + ayrılmış işçi görevi | Üretim iş yükleri |
-| `ProcessorHandle.composite(children)` | Dağıtım (fan-out); her alt öğe kendi `SpanData` kopyasını alır; sonuçlar ilk-hata-kazanır biçiminde birleştirilir | Çoklu havuzlar (sinks) |
-| `ProcessorHandle.noop()` | Her şeyi atar | Yapısal varsayılan |
-| `ProcessorHandle.custom(shared_dyn)` | Kullanıcı `SpanProcessor` gerçeklemesi — özel aşama notuna bakın | — |
-
-Dışa aktarıcılar yalnızca **örneklenmiş** span'leri alır: hem `simple` hem
-de `batch`, OTel SDK sözleşmesi uyarınca `on_end` içinde örneklenmemiş
-(`RecordOnly`) span'leri atlar.
-
-`BatchProcessor` yapılandırması:
-
-```verum
-public type BatchConfig is {
-    max_queue_size: Int,           // sınırlı kanal kapasitesi; varsayılan 2048
-    scheduled_delay: Duration,     // boşaltma aralığı; varsayılan 5 sn
-    max_export_batch_size: Int,    // dışa aktarım eşiği; varsayılan 512
-    export_timeout: Duration,      // dışa aktarıcı flush/shutdown için teslim süresi; varsayılan 30 sn
-};
-
-let bp = ProcessorHandle.batch_with(
-    ExporterHandle.stdout(),
-    BatchConfig.default()
-        .with_queue_size(4096)
-        .with_max_export_batch_size(256)
-        .with_scheduled_delay(Duration.millis(500)),
-);
-```
-
-`on_end`, örneklenen bir span'i çağırıcısını engellemeden kuyruğa alır.
-Dolu bir kuyruk `BatchProcessor.dropped_spans()` değerini artırır. Arka
-plan görevi `max_export_batch_size` değerinde veya `scheduled_delay`
-süresi dolduğunda dışa aktarım yapar. İşlemcinin süresi boyunca bir
-alıcıyı elinde tutar.
-
-`force_flush(timeout)` ve `shutdown(timeout)` bir istek kuyruğa alır ve
-dışa aktarıcının bunu onaylamasını bekler. Çağırıcı iş parçacığı beklerken
-bu işlemciyi ilerletebilir. Her iki işlem de kuyruğa alma ve onay
-arasında tek bir son tarih (deadline) kullanır. Bu son tarihte dolu olan
-bir kuyruk `QueueFull`, yanıtlanmamış bir istek `Timeout` ve kapalı bir
-işlemci `ShutDown` döndürür.
-
-## Dışa aktarıcılar {#exporters}
-
-```verum
-public type SpanExporter is protocol extends Send + Sync {
-    fn export(&self, spans: &List<SpanData>) -> TraceExportResult;
-    fn force_flush(&self, timeout: Duration) -> TraceExportResult;
-    fn shutdown(&self, timeout: Duration) -> TraceExportResult;
-};
-```
-
-`ExporterHandle` havuzu seçer:
-
-| Tutamak | Davranış |
-|---------|----------|
-| `ExporterHandle.noop()` | Her şeyi atar |
-| `ExporterHandle.stdout()` | Span başına bir insan tarafından okunabilir satır; bir mutex eşzamanlı toplu işleri sıraya sokar |
-| `ExporterHandle.in_memory(exp)` | Klonlar bir çıktı arabelleğini paylaşır. `lines_len()` girdilerini sayar ve `take_text()` bunları boşaltır. |
-| `ExporterHandle.custom(shared_dyn)` | Kullanıcı `SpanExporter` gerçeklemesi — özel aşama notuna bakın |
-
-`ExporterHandle.stdout()` satır biçimi:
-
-```
-[<trace_id>:<span_id>] <name> kind=SERVER status=OK dur_ns=1523000 attrs={http.method="GET", http.status_code=200}
-```
-
-`shutdown` sonrasındaki dışa aktarımlar `ExportErrorKind.ShutDown` ile
-başarısız olur. Kablo protokolü dışa aktarıcıları (OTLP/gRPC, OTLP/HTTP,
-Jaeger, Zipkin, satıcı biçimleri) tasarım gereği ağaç dışındadır:
-`core.tracing` içinde dağıtılmak yerine ayrı `cog`'larda yaşarlar ve bu
-üç yöntemli protokolü gerçeklerler.
 
 ### Yapılandırılmış iş hattı hataları {#structured-pipeline-errors}
 
-Her aşama `TraceExportResult` üzerinden rapor verir:
+`TraceExportResult`, `is_success()`, `is_failure()` ve ilk-hata `combine(other)` yöntemleriyle `Success | Failure(ExportError)` toplam türüdür. `ExportError`, `kind: ExportErrorKind` (`Timeout`, `Transport`, `Serialization`, `QueueFull`, `ShutDown`, `Internal`), `message: Text` ve `retryable: Bool` alanlarını taşır (`timeout`, `transport` ve `queue_full` kurucuları `retryable = true`; `serialization`, `shut_down` ve `internal` kurucuları `retryable = false` ayarlar).
 
-```verum
-public type TraceExportResult is Success | Failure(ExportError);
+## W3C Trace Context yayılımı (`core.tracing.propagation`) {#w3c-trace-context-propagation-core-tracing-propagation}
 
-public type ExportErrorKind is
-    Timeout | Transport | Serialization | QueueFull | ShutDown | Internal;
-
-public type ExportError is {
-    kind: ExportErrorKind,
-    message: Text,
-    retryable: Bool,
-};
-```
-
-Kurucular yeniden denenebilirlik sözleşmesini sabitler (`timeout` /
-`transport` / `queue_full` yeniden denenebilir; `serialization` /
-`shut_down` / `internal` kalıcıdır). `TraceExportResult.combine(other)`
-çok aşamalı sonuçları ilk-hata-kazanır biçiminde birleştirir —
-sağlayıcının `force_flush` / `shutdown` yöntemleri ve bileşik işlemci
-bunu kullanır.
-
-## W3C Trace Context yayılımı {#w3c-trace-context-propagation}
-
-```verum
-public type TextMapPropagator is protocol {
-    fn inject(&self, context: &SpanContext, headers: &mut List<(Text, Text)>);
-    fn extract(&self, headers: &List<(Text, Text)>) -> SpanContext;
-    fn fields(&self) -> List<Text>;
-};
-```
-
-`W3CTraceContext`, `traceparent` / `tracestate` başlık çifti üzerindeki
-kanonik gerçeklemedir:
+`W3CTraceContext.new()`, HTTP başlık listeleri `List<(Text, Text)>` üzerinde `TextMapPropagator` (`inject`, `extract`, `fields`) uygular ve tek başlıklı yardımcılar `inject_traceparent(&ctx) -> Text` ile `extract_traceparent(&raw) -> SpanContext` tarafından tamamlanır.
 
 ```verum
 mount core.tracing.propagation.{W3CTraceContext, TextMapPropagator};
 
 let prop = W3CTraceContext.new();
+let parent = prop.extract(&request_headers);   // geçerliyse is_remote == true
 
-// Sunucu tarafı — gelen başlıklar → üst SpanContext
-let parent = prop.extract(&request_headers);   // is_remote == true
-
-// İstemci tarafı — giden başlıklar
-let mut headers: List<(Text, Text)> = List.new();
-prop.inject(&child_span.context(), &mut headers);
+let mut outbound: List<(Text, Text)> = List.new();
+prop.inject(&child_span.context(), &mut outbound);
 ```
 
-Başlık biçimi:
+- `traceparent` biçimi: `00-<32-hex-trace-id>-<16-hex-span-id>-<2-hex-flags>` (kesinlikle 55 bayt, sürüm `"00"`, çıkarımda büyük/küçük harf duyarsız hex, tümü sıfır iz/span kimlikleri reddedilir).
+- `tracestate` ayrıştırma isteğe bağlı boşlukları kırpar, bozuk girdileri atlar, 32 üye ile sınırlar ve 4096 baytı aşan başlıkları yok sayar.
 
-```
-traceparent: 00-<trace_id:32hex>-<span_id:16hex>-<flags:2hex>
-tracestate:  vendor1=value1,vendor2=value2
-```
+## Bağlam sistemi entegrasyonu (`core.tracing.provider`) {#context-system-integration-core-tracing-provider}
 
-Kodek anlambilimi:
-
-* **Inject**, geçersiz bir bağlam için hiçbir şey yazmaz; `tracestate`
-  yalnızca boş olmadığında yayılır.
-* **Extract**, başlık adlarını ASCII-büyük/küçük-harf-duyarsız olarak
-  eşleştirir, katı şekilde ayrıştırır (tam olarak 55 bayt, sürüm
-  bire bir `"00"`, sabit konumlarda tireler, büyük/küçük harf duyarsız
-  onaltılık basamaklar), W3C zorunluluğu gereği tamamı sıfır olan iz
-  veya span kimliklerini reddeder ve herhangi bir biçim bozukluğunda
-  `SpanContext.invalid()` döndürür — çağırıcılar yalnızca `is_valid()`
-  üzerinden dallanır. Çıkarılan bağlamlar `is_remote = true` olarak
-  işaretlenir.
-* **`tracestate` ayrıştırması**, her üyenin etrafındaki isteğe bağlı
-  boşlukları kırpar, başlığı başarısız kılmak yerine bozuk üyeleri
-  atlar, kabul edilen üyeleri kesin olarak 32 ile sınırlar ve kötü
-  niyetli bir üst akışın sınırsız durum kaçırmasını önlemek için 4096
-  bayttan uzun başlıkları doğrudan yoksayar.
-
-Tam bir başlık haritasının devrede olmadığı uç noktalarda yararlı olan
-tek başlıklı kolaylık işlevleri:
+`core.context.standard`, `context Tracer` bildirimini yapar ve `core.tracing.provider.TracingTracer` (`core.tracing.TracingTracer` olarak yeniden dışa aktarılır) bu DI dikişini küresel `TracerProvider` ile köprüleyen yerleşik üretim sağlayıcısıdır:
 
 ```verum
-mount core.tracing.propagation.{inject_traceparent, extract_traceparent};
+mount core.tracing.{
+    TracerProvider, set_global_tracer_provider, TracingTracer,
+    ProcessorHandle, ExporterHandle, Resource,
+};
+mount core.context.standard.Tracer;
 
-let value: Text = inject_traceparent(&ctx);   // ctx geçersiz olduğunda ""
-let ctx2 = extract_traceparent(&value);       // ayrıştırma hatasında geçersiz bağlam
-```
-
-## Bağlam sistemi entegrasyonu {#context-system-integration}
-
-`core.context.standard`, somut bir izleyici adı vermeden izleme isteyen
-kodlar için bağımlılık enjeksiyonu ek yeri olan bir `Tracer` **bağlamı**
-bildirir:
-
-```verum
-fn process_order(order: Order) using [Tracer, Database] {
+fn process_order(order_id: Text) using [Tracer] {
     let span = Tracer.start_span("process_order");
     defer Tracer.end_span(span);
 
-    Tracer.add_attribute("order.id", order.id.to_string());
-    // ...
+    Tracer.add_attribute("order.id", order_id);
+    Tracer.add_event("order.validated");
+    let _tid: Maybe<Text> = Tracer.current_trace_id();
+}
+
+fn main() {
+    set_global_tracer_provider(
+        TracerProvider.builder()
+            .with_resource(Resource.service(&"order-service".to_text(), &"1.0.0".to_text()))
+            .with_processor(ProcessorHandle.simple(ExporterHandle.file("/tmp/orders.trace")))
+            .build()
+    );
+
+    provide Tracer = TracingTracer.new("order-service", "1.0.0") {
+        process_order("ord-42");
+    }
 }
 ```
 
-Bağlamın `Span` türü **bizzat** `core.tracing.span.Span` türüdür —
-paralel bir tanım yoktur. Testler bir taklit (mock) sağlar; üretim ise
-`core.tracing.get_tracer(...)` işlevine devreden bir sağlayıcı kurar.
-`core.tracing` içinde bağlamı küresel `TracerProvider`'a bağlayan hazır
-bir üretim sağlayıcısı gelmez; bu nedenle uygulamalar bu devri doğrudan
-bağlar. Bağlam sisteminin kendisi için [`stdlib/context`](/tr/docs/stdlib/context)
-sayfasına bakın.
+### `TracingTracer` API'si {#tracingtracer-api}
 
-## Sınırlar referansı {#limits-reference}
+| Yöntem | İmza | Davranış |
+| --- | --- | --- |
+| `new` | `fn(name: Text, version: Text) -> TracingTracer` | Boş bir açık-span yığınıyla küresel sağlayıcıdan adlandırılmış bir `TracerHandle` çözümler |
+| `start_span` | `fn(&mut self, name: Text) -> Span` | En içteki açık span'i (veya yığın boşsa yeni bir kökü) otomatik olarak üstlenerek bir span başlatır ve LIFO yığınına iter |
+| `end_span` | `fn(&mut self, span: Span)` | `span.end()` çağırır ve `span.context().span_id()` ile eşleşen en içteki yığın girdisini kaldırır (sıra dışı sonlandırmalar iç span'leri açık bırakır) |
+| `add_attribute` | `fn(&mut self, key: Text, value: Text)` | En içteki açık span üzerinde bir `Text` özniteliği ayarlar |
+| `add_event` | `fn(&mut self, name: Text)` | En içteki açık span'e zaman damgalı bir olay ekler |
+| `current_trace_id` | `fn(&self) -> Maybe<Text>` | En içteki açık span'in 32-hex W3C iz kimliğini veya `Maybe.None` döndürür |
 
-| Sabit | Modül | Değer |
-|-------|-------|-------|
+## Sınırlar ve başarım bütçeleri {#limits-and-performance-budgets}
+
+| Sabit / Sınır | Modül | Değer |
+| --- | --- | --- |
 | `ATTRIBUTE_COUNT_LIMIT` | `attribute` | `AttributeSet` başına 128 |
-| `SPAN_EVENT_LIMIT` | `span` | 128 |
-| `SPAN_LINK_LIMIT` | `span` | 128 |
+| `SPAN_EVENT_LIMIT` | `span` | `Span` başına 128 |
+| `SPAN_LINK_LIMIT` | `span` | `Span` başına 128 |
 | `TRACESTATE_MAX_MEMBERS` | `context` | 32 |
 | `TRACESTATE_MAX_KEY_LEN` / `TRACESTATE_MAX_VALUE_LEN` | `context` | 256 / 256 |
-| Toplu iş kuyruğu / toplu iş boyutu / gecikme / dışa aktarım zaman aşımı | `processor` | 2048 / 512 / 5 sn / 30 sn (varsayılanlar) |
+| `BatchConfig.default()` kuyruk / toplu iş / gecikme / zaman aşımı | `processor` | 2048 / 512 / 5 s / 30 s |
 
-Tüm sınır uygulamaları *sessiz düşürme* biçimindedir — enstrümantasyon
-asla istisna fırlatmaz, asla engellemez, izlenen isteği asla başarısız
-kılmaz. Gözlemlenebilir tek göstergeler `AttributeSet.set`'in Bool dönüş
-değeri ve `BatchProcessor.dropped_spans()` işlevidir.
-
-## Başarım notları {#performance-notes}
-
-Sıcak yol (hot path) için tasarım bütçeleri:
-
-| İşlem | Maliyet modeli |
-|-------|----------------|
-| `generate_trace_id` / `generate_span_id` | platform içseli üzerinden iki / bir CSPRNG sözcük çekimi |
-| Kaydetmeyen / sonlanmış bir span üzerinde değiştirici | bir Bool denetimi + bir gevşek (relaxed) atomik okuma, anında dönüş — kilit yok |
-| Kaydeden bir span üzerinde değiştirici | mutex edinme + yazmada kopyala (copy-on-write) durum güncellemesi (span başına sınırlarla kısıtlı) |
-| `tracer.start_span` | bir `SpanInner` + bir `Shared<Mutex<…>>` ayırması + satır içi örnekleyici eşleşmesi + bir duvar saati okuması |
-| Toplu `on_end` | sınırlı bir kanalda tek `try_send` |
-| Tutamak dağıtımı (örnekleyici / işlemci / dışa aktarıcı) | bir varyant eşleşmesi — dinamik arama yok |
-| `W3CTraceContext.inject` | iki başlık dizesine sabit genişlikli onaltılık kodlama |
-| `SpanContext.clone()` | kimlikleri + bayrakları kopyalar; trace-state girdilerini derin kopyalar (genellikle sıfır) |
+Tüm sınır zorlamaları, izlenen isteği fırlatmadan veya engellemeden sessizce düşürür. Sıcak yolda kaydetmeyen veya sonlanmış span'ler tek bir `Bool` denetimi ve tek bir atomik yükleme ile kısa devre yapar; kayıt değişiklikleri span başına muteksi alır ve yukarıdaki sınırlarla kısıtlı yazmada-kopyalama (copy-on-write) gerçekleştirir; tutamaç dağıtımı doğrudan bir varyant eşlemesine derlenir.
 
 ## Sınırlamalar {#current-limitations}
 
-1. **Özel (`…Custom`) iş hattı aşamaları çağrılamaz.**
-   Protokol nesnesi dağıtımı (`Shared<dyn Sampler>` ve benzerleri) VBC
-   yorumlayıcısında henüz gerçeklenmemiştir: özel bir aşamayı oluşturmak
-   ve yapılandırmak çalışır ancak ona yapılan ilk çağrı panikler. Kapalı
-   dünya tutamak varyantları ağaç içi her aşamayı kapsar; üçüncü taraf
-   örnekleyiciler, işlemciler ve dışa aktarıcılar çalışabilmeden önce
-   protokol nesnesi dağıtımını gerektirir.
-2. **`SpanProcessor.on_start` canlı `Span` yerine span'in bağlamını
-   alır** — özel işlemciler span başlangıçlarını gözlemleyebilir ancak
-   span'i yerinde zenginleştiremez.
-3. **Ağaç içi dışa aktarıcılar `noop`, `stdout` ve `in_memory` ile
-   sınırlıdır.** OTLP ve satıcı dışa aktarıcıları `SpanExporter`
-   protokolünün arkasındaki ayrı `cog`'lardır ve 1. sınırlamayı
-   devralır.
-4. **Süreç içi "geçerli span" yayılımı yoktur.** Üst-alt ilişkilendirme
-   açıktır — üst `SpanContext`'i `start_span` çağrısına geçirin; W3C
-   başlıkları üzerinden süreçler arası yayılım tam olarak desteklenir.
-5. **`Tracer` DI bağlamının yerleşik bir üretim sağlayıcısı yoktur** —
-   uygulamalar bunu doğrudan `get_tracer`'a köprüler.
-6. **Toplu işçi çalışma zamanı davranışı ve AOT katmanının bazı bölümleri
-   kısmi uyumluluk kapsamına sahiptir.** Tanımlayıcı, bağlam, span ve
-   örnekleyici paketleri AOT altında geçer; kalan paketler kısmi
-   durumunu korur.
+1. **Özel (`*Custom`) iş hattı aşamaları henüz çağrılamaz.** Protokol-nesnesi dağıtımı (`Shared<dyn Sampler>`, `Shared<dyn SpanProcessor>`, `Shared<dyn SpanExporter>`, `Shared<dyn IdGenerator>`) VBC yorumlayıcısında henüz çalışmamaktadır: özel bir aşamayı oluşturmak ve yapılandırmak başarılı olur ancak çağırmak panikler. Protokol-nesnesi dağıtımı gelene kadar kapalı-dünya ağaç içi tutamaçları kullanın.
+2. **`SpanProcessor.on_start` canlı `Span` yerine `&SpanContext` alır.** İşlemciler span başlangıçlarını gözlemleyebilir ancak `on_start` sırasında span özniteliklerini yerinde değiştiremez.
+3. **Ağaç içi dışa aktarıcılar `noop`, `stdout`, `in_memory` ve `file` şeklindedir.** Aktarım protokolü dışa aktarıcıları (OTLP/gRPC, OTLP/HTTP, Jaeger, Zipkin) ağaç dışında `SpanExporter` arkasında yer alır ve 1. sınırlamayı miras alır. `FileExporter` toplu iş başına oku-ekle-yaz kullanır ve yüksek hacimli üretim akışlarından ziyade geliştirme/test hacimleri için tasarlanmıştır.
+4. **`TracerHandle.start_span` üzerinde açık üst belirleme.** Doğrudan `TracerHandle.start_span` çağrıları açık bir `&SpanContext` üstü gerektirir; bir görev içinde otomatik LIFO geçerli-span üstlenmesi için `Tracer` DI bağlamı aracılığıyla `TracingTracer` kullanın.
+5. **Kısmi yerel AOT eşdeğerliği ve toplu iş çalışanı kapsamı.** Tanımlayıcı, bağlam, span ve örnekleyici paketleri AOT altında geçer; tam yerel eşdeğerlik ve asenkron toplu iş çalışanı kapsamı kısmi kalır.
 
-## Ayrıca bakınız {#see-also}
+## Durum {#status}
 
-- [`stdlib/metrics`](/tr/docs/stdlib/metrics) — toplu enstrümantasyon;
-  olay başına izleri tamamlar.
-- [`stdlib/context`](/tr/docs/stdlib/context) — `Tracer` DI ek yerini
-  barındıran bağlam sistemi.
-- [`stdlib/net/weft`](/tr/docs/stdlib/net/weft/overview) — bu modülün
-  enstrümantasyon için tasarlandığı sunucu tarafı ara yazılım katmanı.
+| Alt modül | Durum | Uyumluluk paketi |
+| --- | --- | --- |
+| `core.tracing.id` | **stable** | [core-tests/tracing/id](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/id) |
+| `core.tracing.attribute` | **stable** | [core-tests/tracing/attribute](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/attribute) |
+| `core.tracing.context` | **stable** | [core-tests/tracing/context](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/context) |
+| `core.tracing.resource` | **stable** | [core-tests/tracing/resource](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/resource) |
+| `core.tracing.span` | **stable** | [core-tests/tracing/span](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/span) |
+| `core.tracing.sampler` | **stable** | [core-tests/tracing/sampler](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/sampler) |
+| `core.tracing.exporter` | **stable** | [core-tests/tracing/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/exporter) |
+| `core.tracing.processor` | **stable** | [core-tests/tracing/processor](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/processor) |
+| Uçtan uca teslimat iş hattı | **stable** | [core-tests/tracing/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/pipeline) |
+| `core.tracing.provider`, `core.tracing.propagation`, `core.tracing.tracer` | **unverified** | Henüz ayrı bir paket dizini yok |
+
+## Ayrıca bkz. {#see-also}
+
+- [`core.metrics`](./metrics.md) — olay bazlı izlemeyi tamamlayan toplu enstrümantasyon.
+- [`core.context`](./context.md) — `Tracer` bağlam dikişini barındıran bağımlılık enjeksiyonu sistemi.
+- [`core.net`](./net.md) — W3C Trace Context başlıklarının servisler arasında yayıldığı ağ yığını.

@@ -4,8 +4,10 @@ title: "API 레퍼런스 — 스타일"
 description: "Color, Rgb, Hsl, Style, Modifier, Theme, ColorProfile 레퍼런스입니다."
 locale: "ko"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "bdd10a6a1dfcd678"
+canonicalSha256: "b1e777acfb277ea2"
 slug: "/ko/docs/stdlib/term/reference/api-style"
+status: regression-only
+status_detail: "인터프리터 환경에서 core-tests/term/style/color는 회귀 테스트 전용 커버리지를 갖추고 있으며, modifier, theme, profile 스위트는 미검증 상태입니다."
 ---
 
 # API 레퍼런스 — 스타일 및 색상 {#api-reference-style-color}

@@ -2,9 +2,11 @@
 sidebar_position: 5
 title: "Listener — kabul döngüsü, iki aşamalı kapatma, SO_REUSEPORT"
 description: "Paylaşılan kabul döngüsüne sahip TCP dinleyici, düz HTTP/1.1 ve TLS varyantları için ConnectionRunner protokolü, zarif boşaltma ve sert durdurma, bağlantı başına görev yalıtımı, eşzamanlılık bütçesi uygulaması."
+status: unverified
+status_detail: "Kabul döngüsü, ConnectionRunner, PlainHttp1Runner, iki aşamalı boşaltma/kapatma ve SO_REUSEPORT bağlaması core.net.weft.listener içinde gerçekleştirilmiştir; tam yerel sunum ve kapatma yaşam döngüsü ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "4b7addbc1768e2bd"
+canonicalSha256: "a205b1d609e88321"
 slug: "/tr/docs/stdlib/net/weft/listener"
 ---
 
@@ -148,7 +150,7 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     public fn shutdown_token(&self) -> CancellationToken
     public fn drain_handle(&self) -> Shared<AtomicBool>
 
-    /// Phase-1 shutdown: stop accepting new connections, signal
+    /// Graceful drain: stop accepting new connections and signal
     /// keep-alive connections to stamp `Connection: close` next.
     public fn begin_drain(&self)
 
@@ -226,15 +228,11 @@ kanal alımları, zamanlayıcı beklemeleri — hepsi belirteci denetler. Bunlar
 amaçlanan yayılım sınırlarıdır; tam yerel kapatma ve temizlik doğruluğu
 yukarıdaki kapsam sınırlarına tabidir.
 
-## Durum {#status}
+## Bilinen sınırlamalar {#known-limitations}
 
-- **Gerçekleştirim yüzeyi**: kabul döngüsü, boşaltma ve `SO_REUSEPORT` bağlaması.
-- **Uyumluluk**: `graceful_shutdown` ve `slow_loris_pool_exhaustion` test
-  paketleri yaşam döngüsü kontrollerini içerir. Yukarıdaki odaklanmış atomik
-  ve HTTP denetimleri tam yerel sunum veya kapatma doğruluğu tesis etmez.
-- **Geçerli sürüm kapsamı dışında**: `io_uring` çoklu kabul (multi-shot accept),
-  kayıtlı arabellekler ve sıfır kopyalı gönderim ek çekirdek iç işlevleri
-  (intrinsics) gerektirir.
+- Odaklanmış atomik ve yorumlayıcı HTTP kontrolleri tam yerel sunum veya kapatma doğruluğu tesis etmez (yukarıdaki uyarıya bakın).
+- Linux üzerinde `io_uring` çoklu kabul (multi-shot accept), kayıtlı sabit arabellekler ve sıfır kopyalı gönderim ek çekirdek iç işlevleri (intrinsics) gerektirir.
+- Sıfır düşürmeli mavi/yeşil UDP/QUIC yeniden başlatmaları için eBPF bağlantı kimliği yönlendirmesi gerçekleştirilmemiştir.
 
 ## İlgili belgeler {#related-documentation}
 

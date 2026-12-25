@@ -4,8 +4,10 @@ title: Elm 패턴
 description: "완전한 비동기 통합을 갖춘 Verum의 Model / update / view / 구독 구조입니다."
 locale: "ko"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "076ce13202322195"
+canonicalSha256: "53a9e2a5f7ed3e0a"
 slug: "/ko/docs/stdlib/term/concepts/elm-pattern"
+status: unverified
+status_detail: "core.term.app의 Model / Command / Subscription 아키텍처 개념 가이드이며, Layer 6 적합성 스위트는 INVENTORY.md에서 미검증 상태입니다."
 ---
 
 # Verum의 Elm 패턴 {#the-elm-pattern-in-verum}

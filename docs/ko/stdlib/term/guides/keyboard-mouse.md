@@ -4,8 +4,10 @@ title: "키보드 및 마우스"
 description: "KeyCode 패턴 매칭부터 SGR 마우스까지 모든 계층의 입력을 처리하는 방법을 설명합니다."
 locale: "ko"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "458f6e5f83d9212a"
+canonicalSha256: "18ee3b7d2337a064"
 slug: "/ko/docs/stdlib/term/guides/keyboard-mouse"
+status: unverified
+status_detail: "core.term.event 키보드 및 SGR 마우스 처리 가이드이며, core-tests/term/event/{keys, types}는 INVENTORY.md에서 미검증 상태입니다."
 ---
 
 # 키보드 및 마우스 {#keyboard-mouse}

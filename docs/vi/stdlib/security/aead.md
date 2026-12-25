@@ -2,13 +2,17 @@
 sidebar_position: 6
 title: "aead — Mã hóa AEAD (AES-GCM, ChaCha20-Poly1305)"
 description: "Mã hóa có xác thực với dữ liệu liên kết. AES-128/256-GCM và ChaCha20-Poly1305. Tầng AEAD được TLS 1.3 và QUIC sử dụng."
+status: unverified
+status_detail: "Ring 1.5 (nguyên thủy byte). Các bản cài đặt thuần Verum cho AES-GCM và ChaCha20-Poly1305. Các bộ kiểm thử vẫn chưa được xác minh trong bảng kiểm kê tuân thủ; kiểm thử vector đáp án chuẩn trên trình thông dịch đạt trong khi AOT gốc gặp chung giới hạn hạ bậc trường mảng byte đóng gói."
 locale: "vi"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "a7e691fb0adaba02"
+canonicalSha256: "6a430e4c833ec084"
 slug: "/vi/docs/stdlib/security/aead"
 ---
 
 # `core.security.aead` — mã hóa có xác thực {#core-security-aead-authenticated-encryption}
+
+**Ring 1.5 (`byte-primitive`) — Mã hóa có xác thực với dữ liệu liên kết thuần Verum**
 
 ## AEAD là gì và tại sao nó lại quan trọng? {#what-is-aead-and-why-does-it-matter}
 
@@ -42,12 +46,14 @@ Hãy dùng AEAD. Mọi lúc.
 
 ## Hai AEAD, một hình dạng API {#two-aeads-one-api-shape}
 
-```
+```text
 ┌──────────────────────────────────────────────────────────────────┐
 │                 API AEAD (cùng hình dạng cho cả hai)             │
 │                                                                  │
-│  seal(key, iv, aad, plaintext)  → (ciphertext, tag)              │
-│  open(key, iv, aad, ciphertext, tag) → Result<plaintext, Error>  │
+│  encrypt(iv, aad, pt, &mut ct, &mut tag)                         │
+│  decrypt(iv, aad, ct, &tag, &mut pt) -> Result<(), Error>        │
+│  *_seal(key, iv, aad, pt, &mut sealed)  // ciphertext || tag     │
+│  *_open(key, iv, aad, sealed, &mut pt)                           │
 └──────────────────────────────────────────────────────────────────┘
             │                                    │
             ▼                                    ▼
@@ -55,8 +61,8 @@ Hãy dùng AEAD. Mọi lúc.
    │  AES-128/256-GCM   │              │  ChaCha20-Poly1305       │
    │                    │              │                          │
    │  NIST SP 800-38D   │              │  RFC 8439 §2.8           │
-   │  Tăng tốc phần cứng│              │  Thân thiện thuần phần mềm│
-   │  Mặc định TLS/QUIC │              │  Bắt buộc TLS/QUIC di động│
+   │  Thuần Verum       │              │  Thuần Verum (ARX)       │
+   │  Mặc định TLS/QUIC │              │  Phần mềm thời gian hằng │
    └────────────────────┘              └──────────────────────────┘
 ```
 
@@ -121,8 +127,11 @@ AES-GCM kết hợp AES ở **chế độ Counter** (để bảo mật tính bí
 mount core.security.aead.aes_gcm.{
     Aes128Gcm, Aes256Gcm,
     GcmError,
-    GCM_IV_LEN,        // 12
-    GCM_TAG_LEN,       // 16
+    GCM_IV_LEN,                 // 12
+    GCM_TAG_LEN,                // 16
+    GCM_MAX_PT_BYTES_PER_NONCE, // 68_719_476_704 (2^36 - 32)
+    aes128_gcm_seal, aes128_gcm_open,
+    aes256_gcm_seal, aes256_gcm_open,
 };
 
 public type GcmError is
@@ -196,7 +205,7 @@ fn round_trip(
     let mut recovered = List.with_capacity(ct.len());
     cipher.decrypt(iv, aad, ct.as_slice(), &tag, &mut recovered)?;
 
-    Ok(recovered)
+    Result.Ok(recovered)
 }
 ```
 
@@ -250,31 +259,23 @@ Phép so sánh thẻ sử dụng
 ngăn chặn các cuộc tấn công định thời vốn có thể cho phép kẻ tấn công giả mạo
 thẻ từng byte một.
 
-### Chi tiết nội bộ GHASH {#ghash-internals}
+### Chi tiết nội bộ và cài đặt GHASH {#ghash-internals-and-implementation}
 
 GHASH là một hàm băm phổ quát Wegman-Carter trong GF(2^128). Với mỗi
 khối 16 byte, XOR nó vào bộ tích lũy, sau đó nhân bộ tích lũy
 với `H` trong GF(2^128). Đa thức rút gọn được
 biểu diễn đảo ngược bit là `0xE1` ở byte cao của một khối 16 byte
-— xem `core/security/aead/aes_gcm.vr:gf_mul` cho
-bản triển khai tham chiếu từng bit.
+— xem `core/security/aead/aes_gcm.vr` (`gf_mul`).
 
-Hàm `gf_mul` tham chiếu chậm hơn ~5-10× so với đường dẫn tăng tốc
-PCLMULQDQ. `@cfg(feature = "crypto-accel")` thay thế nó bằng
-phép nhân dựa trên phần cứng — thông lượng GCM đầu cuối điển hình
-đạt 6-10 GiB/s so với ~100 MiB/s ở bản tham chiếu thuần phần mềm.
+`core.security.aead.aes_gcm` là một bản cài đặt **thuần Verum** không có
+lớp đệm C FFI và không có các cờ tính năng tăng tốc phần cứng riêng biệt.
+Vì bộ mã khối AES thuần Verum nền tảng sử dụng bảng tra cứu S-box, hãy ưu
+tiên `ChaCha20Poly1305` khi cần thực thi phần mềm thuần túy theo thời gian
+hằng trên phần cứng dùng chung.
 
-### Đặc tính hiệu năng {#performance-characteristics}
-
-| Nền tảng | Tham chiếu | AES-NI + PCLMULQDQ |
-|---|---|---|
-| x86_64 Zen 4 | ~80 MiB/s | ~8 GiB/s |
-| x86_64 Tiger Lake (VAES+VPCLMUL) | — | ~20 GiB/s |
-| ARMv8 Apple M2 | ~60 MiB/s | ~10 GiB/s |
-| ARMv8 Neoverse N1 | ~50 MiB/s | ~6 GiB/s |
-
-Bản không tăng tốc phần cứng là chấp nhận được cho khối lượng bắt tay (vài kbyte mỗi
-kết nối), không phù hợp cho truyền tải hàng loạt (trung tâm dữ liệu mã hóa hàng GB/s).
+Để đóng khung trên đường truyền trong một lời gọi (`ciphertext || tag`),
+mô-đun cũng cung cấp `aes128_gcm_seal`, `aes128_gcm_open`, `aes256_gcm_seal`,
+và `aes256_gcm_open`.
 
 ---
 
@@ -302,9 +303,12 @@ của thiết kế này:
 mount core.security.aead.chacha20_poly1305.{
     ChaCha20Poly1305,
     AeadError,
-    KEY_SIZE,      // 32
-    NONCE_SIZE,    // 12
-    TAG_SIZE,      // 16
+    KEY_SIZE,                       // 32
+    NONCE_SIZE,                     // 12
+    TAG_SIZE,                       // 16
+    CHACHA_MAX_PT_BYTES_PER_NONCE,  // 274_877_906_880
+    chacha20_poly1305_seal,
+    chacha20_poly1305_open,
 };
 
 public type AeadError is
@@ -359,7 +363,7 @@ fn round_trip(
     let mut recovered = List.with_capacity(ct.len());
     aead.decrypt(nonce, aad, ct.as_slice(), &tag, &mut recovered)?;
 
-    Ok(recovered)
+    Result.Ok(recovered)
 }
 ```
 
@@ -386,22 +390,17 @@ Kiểm chứng: tính lại `tag` từ bản mã+AAD nhận được,
 so sánh với thẻ trên đường truyền bằng `constant_time_eq`, sau đó và chỉ sau đó
 mới giải mã bằng ChaCha20_XOR.
 
-### Đặc tính hiệu năng {#performance-characteristics-1}
+### Ghi chú triển khai {#implementation-notes}
 
-| Nền tảng | Tham chiếu | Tăng tốc AVX2 / NEON |
-|---|---|---|
-| x86_64 Zen 4 | ~250 MiB/s | ~3 GiB/s |
-| x86_64 Tiger Lake + AVX-512 | ~250 MiB/s | ~6 GiB/s |
-| ARMv8 Apple M2 | ~300 MiB/s | ~4 GiB/s |
-| ARMv8 Cortex-A53 (di động phổ thông) | ~80 MiB/s | ~200 MiB/s |
-
-Bản tham chiếu thuần phần mềm vượt trội hơn AES-GCM tham chiếu trên mọi
-nền tảng. Với tăng tốc vector, cả hai lược đồ đều cạnh tranh ngang ngửa; AES-GCM
-thắng trên các máy có VPCLMUL + VAES-512.
+`core.security.aead.chacha20_poly1305` chạy hoàn toàn bằng Verum thuần túy
+trên nền `core.security.cipher.chacha20` và `core.mac.poly1305`, không dùng
+tra cứu bảng và không có các cờ tính năng tăng tốc phần cứng riêng biệt. Để
+đóng khung `ciphertext || tag` trong một lời gọi, hãy dùng
+`chacha20_poly1305_seal` và `chacha20_poly1305_open`.
 
 ### Vector kiểm thử — RFC 8439 §2.8.2 {#test-vectors-rfc-8439-2-8-2}
 
-```
+```text
 key       = 80 81 82 83 84 85 86 87 88 89 8a 8b 8c 8d 8e 8f
             90 91 92 93 94 95 96 97 98 99 9a 9b 9c 9d 9e 9f
 nonce     = 07 00 00 00 40 41 42 43 44 45 46 47
@@ -418,8 +417,6 @@ ciphertext= d3 1a 8d 34 64 8e 60 db 7b 86 af bc 53 ef 7e c2
             61 16
 tag       = 1a e1 0b 59 4f 09 e2 6a 7e 90 2e cb d0 60 06 91
 ```
-
-VCS: `vcs/specs/L1-core/security/chacha20_poly1305.vr` (hình dạng).
 
 ---
 

@@ -4,8 +4,10 @@ title: Mẫu kiến trúc Elm
 description: "Model / update / view / subscriptions trong Verum, với tích hợp bất đồng bộ đầy đủ."
 locale: "vi"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "076ce13202322195"
+canonicalSha256: "53a9e2a5f7ed3e0a"
 slug: "/vi/docs/stdlib/term/concepts/elm-pattern"
+status: unverified
+status_detail: "Hướng dẫn khái niệm về kiến trúc Model / Command / Subscription của core.term.app; các bộ kiểm thử tuân thủ Layer 6 vẫn chưa được xác minh trong INVENTORY.md."
 ---
 
 # Mẫu kiến trúc Elm trong Verum {#the-elm-pattern-in-verum}

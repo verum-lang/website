@@ -1,224 +1,229 @@
 ---
 sidebar_position: 1
 title: "security — 개요"
-description: "Verum의 보안 프리미티브 — 암호화, 런타임 분류 태그, 리전, 기능 권한, 신원, 비밀 정보. 통합 산업 표준 라이브러리입니다."
+description: "Verum의 보안 프리미티브 — 암호화, PKI, 공급망 검증, 런타임 분류 태그, 리전, 권한 게이팅, 워크로드 신원 및 비밀 정보 관리."
+status: partial
+status_detail: "Ring 1.5(aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5(도메인 보안) 및 Ring 5.5(통합 클라이언트)를 아우릅니다. sig/rsa는 부분 이중 계층 커버리지를 보유하며, labels와 jwt는 regression-only 상태입니다. 나머지 암호화, PKI, 공급망 및 클라이언트 하위 트리는 적합성 인벤토리에서 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "c90a33ee16833964"
+canonicalSha256: "b2214e02ecbc98c3"
 slug: "/ko/docs/stdlib/security/overview"
 ---
 
 # `core.security` — 개요 {#core-security-overview}
 
+**Ring 1.5 (`byte-primitive`) / Ring 5 (`domain`) / Ring 5.5 (`integration-client`) — 통합 순수 Verum 보안 라이브러리**
+
 `core.security` 하위 트리는 Verum의 통합 보안 계층입니다.
-여기에는 런타임 분류 태그와 명시적 흐름 비교가 포함되며, 애플리케이션은 이러한 비교를 어떻게 적용할지 결정합니다. 병렬 암호화 스택이나 우회성 FFI 래퍼는 존재하지 않습니다 — TLS, QUIC, SPIFFE, gRPC 토큰 및 애플리케이션 수준 AEAD 토큰 아래에 있는 계층은 **동일한 코드**입니다.
+병렬 암호화 스택이나 C FFI 심(shim)이 존재하지 않으며, TLS 1.3, QUIC,
+SPIFFE, WebAuthn, Sigstore, TUF 및 애플리케이션 수준 토큰이 모두 동일한
+순수 Verum 구현 위에 구축됩니다.
+
+신뢰 정책 의존성이 없는 바이트 수준 프리미티브는 이 하위 트리 아래의
+Ring 1.5(`core.hash`, `core.mac`, `core.random`, `core.subtle`)에
+위치하며, `core.security` 내부의 순수 암호화 알고리즘(`cipher`, `aead`,
+`ecc`, `kdf.hkdf`, `kdf.pbkdf2`) 역시 `core.net`과 `core.cog`가 상향
+의존성 없이 소비할 수 있도록 Ring 1.5에 위치합니다. 네트워크 클라이언트
+(`spiffe.workload_api`, `x509.{crl_client, ocsp_client, verifier}`,
+`sigstore`, `tuf`, `oidc`, `transparency_log`, `secrets`)는 `core.net`
+위의 Ring 5.5에 위치합니다.
 
 ## 설계 원칙 {#design-principles}
 
 ### 1. 단일 수평 계층, 중복 제로 {#1-single-horizontal-layer-zero-duplication}
 
-핵심 아키텍처 결정은 암호화 프리미티브가 `core.security`에 단 한 번만 정의되고 모든 프로토콜에서 이를 소비한다는 것입니다. QUIC 패킷에 AEAD가 필요할 때 TLS 1.3 레코드 계층이 사용하는 것과 동일한 `aead.chacha20_poly1305`를 호출하며, 애플리케이션 자체가 쿠키를 봉인할 때도 동일한 함수를 사용할 수 있습니다.
+암호화 프리미티브는 한 곳에만 정의되며 프로토콜과 사용자 코드 전반에서
+공유됩니다. QUIC이 패킷을 봉인할 때, TLS 1.3 및 애플리케이션 토큰 암호화가
+사용하는 것과 동일한 `core.security.aead.chacha20_poly1305`를 호출합니다.
 
-"이번 한 번의 사용 사례"만을 위해 다른 암호화 라이브러리를 래핑하고 싶어진다면 이는 버그입니다. 이슈를 등록해 주시기 바랍니다.
+### 2. 고정 크기 키와 논스 {#2-fixed-size-keys-and-nonces}
 
-### 2. 정제 타입이 적용된 키와 논스 {#2-refinement-typed-keys-and-nonces}
-
-모든 키와 논스 타입은 고정 크기 바이트 배열입니다. `AesKey128`은 `[Byte; 16]`, `AesKey256`은 `[Byte; 32]`, `ChaChaKey`는 `[Byte; 32]`이며, 모든 AEAD 논스는 `[Byte; 12]`입니다(RFC 8446 / RFC 9001 관례). 잘못된 크기의 키나 논스는 런타임 조건이 아니라 **타입 오류**입니다. 다른 생태계의 암호화 API를 괴롭히는 논스 재사용 버그는 구조적으로 작성하기 어렵게 설계되어 있습니다.
+키와 논스 타입은 고정 크기 바이트 배열입니다. `AesKey128`은 `[Byte; 16]`,
+`AesKey256`은 `[Byte; 32]`, `ChaChaKey`는 `[Byte; 32]`이며, AEAD 논스는
+`[Byte; 12]`입니다. 크기가 잘못된 키나 논스는 런타임에 조용히 잘리거나
+패닉하는 대신 타입 검사 단계에서 실패합니다.
 
 ### 3. 구조적 상수 시간 실행 {#3-constant-time-by-construction-with-hardware-accel-for-perf}
 
-이 계층의 모든 프리미티브는 순수 Verum으로 구현되며 알고리즘 수준에서 상수 시간 실행을 목표로 설계되었습니다:
+이 계층의 프리미티브는 순수 Verum으로 구현되며 소스 수준에서 비밀 값에
+의존하는 타이밍 누출을 피하도록 구조화되어 있습니다:
 
-- 비밀 데이터에 의존하는 데이터 분기 없음;
-- 비밀 바이트로 인덱싱되는 메모리 접근 없음(S-box 조회를 사용하는 AES는 예외로 명시됨 — [`cipher`](/ko/docs/stdlib/security/cipher#side-channels) 참조);
-- 고정 횟수 반복;
-- [`core.subtle.constant_time.constant_time_eq`](/ko/docs/stdlib/subtle)를 통한 상수 시간 비교.
+- 비밀 값에 의존하는 제어 흐름 분기 없음;
+- 비밀 값으로 인덱싱되는 메모리 조회 없음(단, AES S-box 테이블 조회는
+  예외 — [`cipher`](/ko/docs/stdlib/security/cipher#side-channels) 참조);
+- 고정된 반복 경계;
+- [`core.subtle.constant_time.constant_time_eq`](/ko/docs/stdlib/subtle)를
+  통한 타이밍 안전 비교.
 
-모든 암호화 알고리즘은 외부 C 라이브러리나 별도의 하드웨어 가속 심(shim) 없이 VBC(Verum 바이트코드) 및 네이티브 LLVM 로어링을 통해 직접 컴파일됩니다.
+모든 암호화 알고리즘은 외부 C 라이브러리나 별도의 하드웨어 가속 심 없이
+VBC 및 네이티브 LLVM 로어링을 통해 직접 컴파일됩니다. 컴파일러가 강제하는
+자동 상수 시간 코드 생성 검증은 아직 활성화되어 있지 않습니다.
+[`core.subtle`](/ko/docs/stdlib/subtle)을 참조하십시오.
 
-### 4. 프로덕션 우선, 표준 준수 {#4-production-first-standards-aligned}
+### 4. 표준 준수 {#4-standards-aligned}
 
-알고리즘 표준은 예상 동작과 테스트 벡터를 정의합니다. Verum에서 이러한 벡터와 일치하려면 특정 API와 백엔드의 성공적인 실행이 필요합니다. 알려진 제한 사항은 [런타임 상태](#runtime-status)를 참조하십시오.
+구현체는 공개된 표준과 기지 답안(known-answer) 테스트 벡터를 따릅니다
+(인터프리터 및 AOT 계층 전반의 알고리즘별 실행 상태는 [런타임 상태](#runtime-status)에
+요약되어 있습니다):
 
-- FIPS 180-4 (SHA-2 계열)
-- FIPS 197 (AES)
-- NIST SP 800-38D (AES-GCM)
-- NIST FIPS 203 / 204 / 205 (ML-KEM / ML-DSA / SLH-DSA 양자 내성)
-- RFC 2104 (HMAC), 4231 (HMAC 테스트 벡터)
-- RFC 5869 (HKDF)
-- RFC 7748 (Curve25519 / X25519)
-- RFC 8032 (Ed25519)
-- RFC 8439 (ChaCha20-Poly1305)
-- RFC 8446 (TLS 1.3), 9001 (QUIC), 9113 (HTTP/2)
-- RFC 9381 (ECVRF — 검증 가능한 랜덤 함수)
-- IETF draft-irtf-cfrg-bls-signature (BLS12-381 서명 + 임계치 집계)
-- IETF draft-irtf-cfrg-pairing-friendly-curves (BLS12-381 매개변수 고정)
-- BLAKE3 명세 (O'Connor / Aumasson / Neves / Wilcox-O'Hearn 2020)
-- Halo2 명세 (Zcash Foundation, Bowe / Grigg / Hopwood 2019 기반)
-- Ben-Sasson 등 STARK + FRI (2018)
+- FIPS 180-4 (SHA-2), FIPS 202 (SHA-3 / SHAKE), FIPS 197 (AES), SP 800-38D (AES-GCM)
+- FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), FIPS 205 (SLH-DSA / SPHINCS+)
+- RFC 2104 / 4231 (HMAC), RFC 5869 (HKDF), RFC 8018 (PBKDF2), RFC 9106 (Argon2id)
+- RFC 7748 (X25519), RFC 8032 (Ed25519), FIPS 186-4 (P-256), RFC 8017 (RSA PKCS#1 v1.5 / PSS / OAEP)
+- RFC 8439 (ChaCha20-Poly1305), RFC 9180 (HPKE), RFC 9381 (ECVRF)
+- RFC 5280 (X.509), RFC 7515 / 7519 (JWS / JWT), RFC 9052 (COSE), RFC 4226 / 6238 (HOTP / TOTP)
+- RFC 6962 / 9162 (인증서 / 투명성 로그), TUF, SLSA / in-toto / DSSE, Sigstore, WebAuthn / FIDO2, OIDC
+- IETF draft-irtf-cfrg-bls-signature (BLS12-381), Halo2 + KZG10, STARK + FRI
 
 ## 모듈 맵 {#module-map}
 
-아래 트리는 `core/security/`와 정확히 매핑됩니다 — 모든 파일 이름은 전용 문서 페이지로 연결됩니다.
-
-```
-# 다이제스트, MAC, 엔트로피 및 상수 시간 프리미티브는 여기에 위치하지 않습니다: 이들은
-# 바이트에 대한 연산이며 `core`에만 의존하므로, 블룸 필터가 암호화 스택에 의존하지
-# 않고도 해시를 얻을 수 있도록 이 모듈 아래에 위치합니다.
-#
-#   core/hash/    — 체크섬 / 고속 / 암호화 / 레거시    (참조: stdlib/hash)
-#   core/mac/     — HMAC, Poly1305                      (참조: stdlib/mac)
-#   core/random/  — 보안 vs 결정론적                    (참조: stdlib/random)
-#   core/subtle/  — 상수 시간 비교, 영점화(zeroization) (참조: stdlib/subtle)
-#
-# 아래에 남은 것들은 신뢰에 대해 실질적으로 추론하는 구성 요소입니다.
+```text
+# core.security 아래의 Ring 1.5 바이트 프리미티브:
+#   core/hash/    — 체크섬 / 고속 / 암호화 / 레거시 (stdlib/hash)
+#   core/mac/     — HMAC-SHA-{1,256,384,512}, Poly1305 (stdlib/mac)
+#   core/random/  — 보안 CSPRNG vs 결정론적 PRNG (stdlib/random)
+#   core/subtle/  — 상수 시간 비교, 제로화(zeroization) (stdlib/subtle)
 
 core/security/
 ├── kdf/
-│   └── hkdf.vr         — HKDF-{SHA-256, SHA-384, SHA-512}
+│   ├── hkdf.vr             — HKDF-SHA-{256, 384, 512} (Ring 1.5)
+│   ├── pbkdf2.vr           — PBKDF2-HMAC-SHA-{256, 384, 512} (Ring 1.5)
+│   └── argon2.vr           — Argon2id + BLAKE2b (RFC 9106, Ring 5)
 ├── cipher/
-│   ├── aes.vr          — AES-128 / AES-256 블록 암호
-│   └── chacha20.vr     — ChaCha20 스트림 암호
+│   ├── aes.vr              — AES-128 / AES-256 블록 암호 (Ring 1.5)
+│   └── chacha20.vr         — ChaCha20 스트림 암호 (Ring 1.5)
 ├── aead/
-│   ├── aes_gcm.vr      — AES-128-GCM / AES-256-GCM AEAD
-│   └── chacha20_poly1305.vr — ChaCha20-Poly1305 AEAD
+│   ├── aes_gcm.vr          — AES-128-GCM / AES-256-GCM (Ring 1.5)
+│   └── chacha20_poly1305.vr — ChaCha20-Poly1305 (Ring 1.5)
 ├── ecc/
-│   ├── ed25519.vr      — Ed25519 서명 (RFC 8032)
-│   ├── p256.vr         — NIST P-256 (FIPS 186-4)
-│   ├── x25519.vr       — Curve25519 ECDH (RFC 7748)
-│   ├── vrf.vr          — ECVRF-EDWARDS25519-SHA512-TAI (RFC 9381)
-│   └── bls12_381.vr    — BLS12-381 페어링 곡선, 임계치 + 집계 서명
+│   ├── ed25519.vr          — Ed25519 서명 (RFC 8032, Ring 1.5)
+│   ├── p256.vr             — NIST P-256 ECDSA + ECDH (Ring 1.5)
+│   ├── x25519.vr           — Curve25519 ECDH (RFC 7748, Ring 1.5)
+│   ├── vrf.vr              — ECVRF-EDWARDS25519-SHA512-TAI (RFC 9381, Ring 1.5)
+│   └── bls12_381.vr        — BLS12-381 페어링, 집계 및 임계값 서명 (Ring 1.5)
+├── sig/
+│   └── rsa.vr              — RSASSA-PKCS1-v1_5 및 RSA-PSS 검증 (Ring 5)
+├── encrypt/
+│   └── rsa_oaep.vr         — RSA-OAEP 공개 키 암호화 (Ring 5)
 ├── pq/
-│   ├── ml_kem.vr       — ML-KEM-512/768/1024 (FIPS 203)
-│   ├── ml_dsa.vr       — ML-DSA (FIPS 204)
-│   └── sphincs_plus.vr — SLH-DSA / SPHINCS+ (FIPS 205) — 12개 매개변수 세트
+│   ├── ml_kem.vr           — ML-KEM-512/768/1024 (FIPS 203, Ring 5)
+│   ├── ml_dsa.vr           — ML-DSA-44/65/87 (FIPS 204, Ring 5)
+│   └── sphincs_plus.vr     — SLH-DSA / SPHINCS+ (FIPS 205, Ring 5)
 ├── zk/
-│   ├── halo2/          — Halo2 + KZG10 (BLS12-381 기반 Plonk 스타일)
-│   │   ├── circuit.vr  —   회로 DSL (Column / Selector / Gate / Lookup)
-│   │   ├── srs.vr      —   범용 SRS + 세레머니
-│   │   ├── prover.vr   —   precompute + prove + prove_with_aux
-│   │   └── verifier.vr —   verify + verify_batch
-│   └── stark/          — STARK + FRI (양자 내성, 투명 설정)
-│       ├── air.vr      —   AIR DSL (Expr / TransitionConstraint / BoundaryConstraint)
-│       ├── prover.vr   —   prove
-│       └── verifier.vr —   AirVk + verify + verify_batch
+│   ├── halo2/              — BLS12-381 위의 Halo2 + KZG10 (circuit, srs, prover, verifier, engine)
+│   └── stark/              — STARK + FRI 투명 증명 (air, prover, verifier, engine)
+├── x509/                   — X.509 DER 인증서, 확장, 체인/경로 검증,
+│                             신뢰 저장소, SPKI, SCT, CRL/OCSP 클라이언트 및 검증기 (Ring 5 / 5.5)
+├── jwt.vr                  — JSON Web Tokens (RFC 7519 / 7515)
+├── cose.vr                 — CBOR Object Signing and Encryption (RFC 9052)
+├── otp.vr                  — HOTP (RFC 4226) 및 TOTP (RFC 6238)
+├── password_hash.vr        — PHC 모듈러 형식 (PBKDF2-HMAC-SHA256 + Argon2id)
+├── token.vr                — 암호학적 무작위 토큰 (URL 안전, 16진수, 숫자)
+├── hpke/                   — 하이브리드 공개 키 암호화 (RFC 9180)
+├── merkle.vr               — RFC 6962 이진 머클 트리 및 포함 증명
+├── transparency_log.vr     — 추가 전용 투명성 로그, 체크포인트, 일관성 증명 (Ring 5.5)
+├── provenance.vr           — DSSE 봉투, in-toto 명세서, SLSA Build L3 증명
+├── tuf/                    — The Update Framework (클라이언트, 저장소, 역할 검증; Ring 5.5)
+├── sigstore/               — 키리스 서명 검증 (Fulcio, Rekor, 체크포인트; Ring 5.5)
+├── webauthn/               — FIDO2 / WebAuthn 등록 및 인증 절차
+├── oidc.vr                 — OpenID Connect 검색, JWKS 캐시, 토큰 검증 (Ring 5.5)
 ├── spiffe/
-│   ├── id.vr           — SPIFFE URI 파싱
-│   ├── svid.vr         — X.509-SVID + JWT-SVID 타입
-│   └── workload_api.vr — SPIRE 클라이언트
+│   ├── id.vr               — SPIFFE URI 파싱 (Ring 5)
+│   ├── svid.vr             — X.509-SVID 및 JWT-SVID 타입 (Ring 5)
+│   └── workload_api.vr     — SPIRE Workload API 클라이언트 (Ring 5.5)
 ├── secrets/
-│   ├── core_protocol.vr — 비밀 저장소 백엔드 추상화
-│   ├── aws.vr          — AWS Secrets Manager
-│   ├── gcp.vr          — GCP Secret Manager
-│   └── vault.vr        — HashiCorp Vault
-├── labels.vr           — 런타임 분류 태그
-└── regions.vr          — 리전 기반 격리
+│   ├── core_protocol.vr    — SecretStore 프로토콜 (Ring 5.5)
+│   ├── aws.vr              — AWS Secrets Manager 클라이언트 (Ring 5.5)
+│   ├── gcp.vr              — GCP Secret Manager 클라이언트 (Ring 5.5)
+│   └── vault.vr            — HashiCorp Vault KV v2 클라이언트 (Ring 5.5)
+├── aws_credentials.vr      — 공유 AWS IAM / STS 자격 증명 자료 (Ring 5)
+├── permission.vr           — 런타임 권한 라우터 게이팅 (`PermissionScope`, `check_permission`)
+├── labels.vr               — 런타임 분류 태그 (`Label`, `Labeled<T>`, `flows_to`, `join`)
+└── regions.vr              — Tofte-Talpin 리전 계산 모델
 ```
+
+엄브렐러 `core.security`는 `Sha256`, `Sha1`, `Blake3`, `blake3`, `blake3_keyed`,
+`blake3_derive_key`, `HmacSha256`, `hmac_sha256`, `hkdf_extract_sha256`,
+`hkdf_expand_sha256`, `hkdf_sha256`, `HkdfError`, `constant_time_eq`, 및
+`constant_time_compare`를 다시 내보냅니다.
 
 ## 문서 맵 {#documentation-map}
 
 ### 암호화 프리미티브 {#cryptographic-primitives}
 
-- [**`kdf`**](/ko/docs/stdlib/security/kdf) — HKDF (Extract/Expand)
-- [**`cipher`**](/ko/docs/stdlib/security/cipher) — AES, ChaCha20
-- [**`aead`**](/ko/docs/stdlib/security/aead) — AES-GCM, ChaCha20-Poly1305
-- [**`ecc`**](/ko/docs/stdlib/security/ecc) — Ed25519, P-256, X25519, ECVRF (RFC 9381), BLS12-381 (페어링 + 임계치 서명)
-- [**`pq`**](/ko/docs/stdlib/security/pq) — ML-KEM, ML-DSA, SPHINCS+ 양자 내성
-- [**`zk`**](/ko/docs/stdlib/security/zk) — Halo2 + KZG10 (BLS12-381) 및 STARK + FRI (양자 내성)
+- [**`kdf`**](/ko/docs/stdlib/security/kdf) — HKDF, PBKDF2-HMAC 및 Argon2id
+- [**`cipher`**](/ko/docs/stdlib/security/cipher) — AES-128 / AES-256 및 ChaCha20
+- [**`aead`**](/ko/docs/stdlib/security/aead) — AES-GCM 및 ChaCha20-Poly1305
+- [**`ecc`**](/ko/docs/stdlib/security/ecc) — Ed25519, NIST P-256, X25519, ECVRF 및 BLS12-381
+- [**`pq`**](/ko/docs/stdlib/security/pq) — ML-KEM, ML-DSA 및 SLH-DSA (SPHINCS+)
+- [**`zk`**](/ko/docs/stdlib/security/zk) — Halo2 + KZG10 및 STARK + FRI
 
-### 이 모듈 아래 — 보안 정책이 아닌 바이트 프리미티브 {#below-this-module-byte-primitives-not-security-policy}
+### 인증, 토큰 및 상위 수준 프리미티브 {#authentication-tokens-and-higher-level-primitives}
 
-- [**`core.hash`**](/ko/docs/stdlib/hash) — 보장 수준별로 분류된 다이제스트: 체크섬 / 고속 / 암호화 / 레거시
-- [**`core.mac`**](/ko/docs/stdlib/mac) — HMAC-SHA 계열 + Poly1305
-- [**`core.random`**](/ko/docs/stdlib/random) — 보안 (CSPRNG) vs 결정론적 (재현 가능)
-- [**`core.subtle`**](/ko/docs/stdlib/subtle) — 상수 시간 비교, 영점화
+- [**`auth-primitives`**](/ko/docs/stdlib/security/auth-primitives) — JWT, COSE, HOTP/TOTP, `token`, PHC `password_hash` (PBKDF2 + Argon2id), HPKE 및 머클 증명
 
-### 신원, 비밀 정보, 정책 {#identity-secrets-policy}
+### 이 모듈 아래의 바이트 프리미티브 {#below-this-module-byte-primitives}
 
-- [**`spiffe`**](/ko/docs/stdlib/security/spiffe) — 워크로드 신원 (SPIFFE/SPIRE)
-- [**`secrets`**](/ko/docs/stdlib/security/secrets) — 클라우드 / Vault 비밀 저장소 백엔드
-- [**`labels`**](/ko/docs/stdlib/security/labels) — 런타임 태그 및 흐름 비교
-- [**`regions`**](/ko/docs/stdlib/security/regions) — 리전 기반 격리
-- [**`capabilities`**](/ko/docs/stdlib/security/capabilities) — 기능 권한 제한 및 어노테이션 한계
+- [**`core.hash`**](/ko/docs/stdlib/hash) — 보장 수준별로 묶인 다이제스트: 체크섬 / 고속 / 암호화 / 레거시
+- [**`core.mac`**](/ko/docs/stdlib/mac) — HMAC-SHA-{1, 256, 384, 512} 및 Poly1305
+- [**`core.random`**](/ko/docs/stdlib/random) — 보안 CSPRNG vs 결정론적 PRNG
+- [**`core.subtle`**](/ko/docs/stdlib/subtle) — 상수 시간 비교 및 volatile 제로화
+
+### 신원, 비밀 정보 및 정책 {#identity-secrets-and-policy}
+
+- [**`spiffe`**](/ko/docs/stdlib/security/spiffe) — 워크로드 신원 (SPIFFE / SPIRE)
+- [**`secrets`**](/ko/docs/stdlib/security/secrets) — AWS, GCP 및 Vault 비밀 백엔드
+- [**`capabilities`**](/ko/docs/stdlib/security/capabilities) — `core.security.permission`, 값 수준 캐퍼빌리티 및 컴파일러 어노테이션 경계
+- [**`labels`**](/ko/docs/stdlib/security/labels) — 런타임 분류 태그 및 흐름 비교
+- [**`regions`**](/ko/docs/stdlib/security/regions) — Tofte-Talpin 리전 계산 모델
 
 ## TLS 1.3 / QUIC 암호 스위트 지원 범위 {#tls-1-3-quic-cipher-suite-coverage}
 
-이 매트릭스는 "단일 수평 계층"이라는 주장의 구체적인 근거입니다. QUIC이 협상하는 모든 TLS 1.3 암호 스위트는 이 하위 트리의 모듈만으로 구현할 수 있습니다.
+QUIC이 협상하는 모든 TLS 1.3 암호 스위트는 Ring 1.5 프리미티브로부터 직접
+구성됩니다:
 
-| 암호 스위트 | 해시 | KDF | AEAD | KEX |
-|--------------|------|-----|------|-----|
-| `TLS_AES_128_GCM_SHA256` | [`sha256`](/ko/docs/stdlib/hash) | [`hkdf_sha256`](/ko/docs/stdlib/security/kdf) | [`aes_gcm-128`](/ko/docs/stdlib/security/aead) | [`x25519`](/ko/docs/stdlib/security/ecc) |
-| `TLS_AES_256_GCM_SHA384` | [`sha384`](/ko/docs/stdlib/hash) | [`hkdf_sha384`](/ko/docs/stdlib/security/kdf) | [`aes_gcm-256`](/ko/docs/stdlib/security/aead) | [`x25519`](/ko/docs/stdlib/security/ecc) |
+| 암호 스위트 | 해시 | KDF | AEAD | 키 교환 |
+|---|---|---|---|---|
+| `TLS_AES_128_GCM_SHA256` | [`sha256`](/ko/docs/stdlib/hash) | [`hkdf_sha256`](/ko/docs/stdlib/security/kdf) | [`aes_gcm` (128)](/ko/docs/stdlib/security/aead) | [`x25519`](/ko/docs/stdlib/security/ecc) |
+| `TLS_AES_256_GCM_SHA384` | [`sha384`](/ko/docs/stdlib/hash) | [`hkdf_sha384`](/ko/docs/stdlib/security/kdf) | [`aes_gcm` (256)](/ko/docs/stdlib/security/aead) | [`x25519`](/ko/docs/stdlib/security/ecc) |
 | `TLS_CHACHA20_POLY1305_SHA256` | [`sha256`](/ko/docs/stdlib/hash) | [`hkdf_sha256`](/ko/docs/stdlib/security/kdf) | [`chacha20_poly1305`](/ko/docs/stdlib/security/aead) | [`x25519`](/ko/docs/stdlib/security/ecc) |
-| `X25519MLKEM768` (PQ 하이브리드) | — | — | — | [`x25519`](/ko/docs/stdlib/security/ecc) + [`ml_kem-768`](/ko/docs/stdlib/security/pq) |
+| `X25519MLKEM768` (PQ 하이브리드) | — | — | — | [`x25519`](/ko/docs/stdlib/security/ecc) + [`ml_kem` (768)](/ko/docs/stdlib/security/pq) |
 
-:::caution{title="이 매트릭스가 주장하는 바, 그리고 주장하지 않는 바"}
+## 위협 모델 및 경계 {#threat-model-and-boundaries}
 
-`X25519`, `ML-KEM`, `ML-DSA`, `SLH-DSA`, `BLS12-381`, `Halo2` 및 `STARK`는 외부 C 심이나 미등록 인트린직 없이 순수 Verum으로 구현됩니다. 종단 간 프로토콜 적합성은 여전히 알고리즘 및 실행 티어별로 별도 검증이 필요합니다. 프리미티브별 티어 상태는 아래 표를 참조하십시오.
-
-:::
-
-## 위협 모델과 이 계층이 다루지 않는 영역 {#threat-model-and-what-the-layer-does-not-cover}
-
-- **엔드포인트 침해.** 프로세스가 이미 침해된 경우, 이 라이브러리의 어떤 기능도 키 탈취를 방지하지 못합니다. 고가치 키에는 하드웨어 기반 키 저장소([`secrets`](/ko/docs/stdlib/security/secrets)를 통한 플랫폼 KMS, HSM)를 사용하십시오.
-
-- **물리적 부채널.** 전력 분석, 전자기 방사, 음향 공격은 범위 밖입니다. 이러한 공격에 대한 내성이 필요하다면 TEE(Intel SGX / TDX, AMD SEV-SNP, ARM CCA) 내부에서 비밀 정보를 실행하십시오. 이 라이브러리의 상수 시간 규율은 *타이밍* 부채널로부터만 보호합니다.
-
-- **암호학적 해독.** 프리미티브가 해독되면 라이브러리의 완화 조치는 컴파일 타임 지원 중단(deprecation) 경고를 발생시키고 마이그레이션 경로를 제공하는 것입니다.
-  공개 설정을 가진 하위 프로토콜(TLS 1.3 암호 스위트 협상)은 해독된 프리미티브를 기본값에서 제거하되 명시적 옵트인(opt-in) 플래그 아래에서는 계속 사용할 수 있도록 유지합니다.
-
-- **일회용 키 오용.** Poly1305의 보안은 MAC 키가 **정확히 한 번만** 사용되는지에 달려 있습니다. [`aead`](/ko/docs/stdlib/security/aead) 구조는 모든 메시지마다 ChaCha20으로부터 새로운 Poly1305 키를 파생합니다 — 맞춤형 스킴을 구축할 때도 동일한 패턴을 따르십시오.
-
-- **취약한 RNG.** 이 라이브러리의 모든 무작위성은 플랫폼 CSPRNG(`getrandom(2)`, `arc4random_buf`, `BCryptGenRandom`)에서 나옵니다. 감사받은 CSPRNG에서 유래한 것이 아니라면 자체적인 "무작위" 바이트를 공급하지 마십시오.
-
-## 다른 Verum 문서와의 관계 {#relationship-to-other-verum-docs}
-
-- **[guides/security](/ko/docs/guides/security)** — 실무자를 위한 고수준 가이드: Verum이 구조적으로 방지하는 것과 프로그래머의 규율이 필요한 것.
-- **[language/cbgr](/ko/docs/language/cbgr)** — 메모리 안전성.
-- **[verification/contracts](/ko/docs/verification/contracts)** — 암호화 함수에 대한 정형 계약(상수 시간 정제 및 논스 비재사용 불변식).
-- **[stdlib/net](/ko/docs/stdlib/net)** — TLS 1.3 레코드 계층, QUIC, HTTP/3가 모두 여기의 프리미티브를 소비합니다.
+- **종단점 침해.** 프로세스 내 암호화는 침해된 호스트나 프로세스 메모리 덤프로부터
+  방어할 수 없습니다. 루트 키는 [`secrets`](/ko/docs/stdlib/security/secrets)를
+  통해 외부 KMS/HSM 백엔드에 보관하십시오.
+- **물리적 부채널.** 전력, 전자기파(EM) 및 결함 주입 공격은 소프트웨어 범위 밖입니다.
+- **일회성 키와 논스.** Poly1305 키 또는 AEAD `(key, nonce)` 쌍을 절대 재사용하지 마십시오.
+- **엔트로피 원천.** 암호학적 난수는 반드시
+  [`core.random.secure`](/ko/docs/stdlib/random)에서 가져와야 하며,
+  `core.random.deterministic`을 사용해서는 안 됩니다.
 
 ## 런타임 상태 {#runtime-status}
 
 | 프리미티브 | 상태 | 비고 |
 |---|---|---|
-| SHA-256, SHA-384, SHA-512 | 부분 지원 | 순수 Verum 구현. `Sha256.digest`는 인터프리터에서 FIPS 180-4 테스트 벡터와 일치합니다. 네이티브 AOT 다이제스트 실행은 여전히 고정 배열 표현 제한 사항이 있으며 알고리즘별 별도 검증이 필요합니다. [`core.hash`](/ko/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests) 참조. |
-| SHA-3 / SHAKE | 순수 Verum | SHA3-256/384/512 및 SHAKE128/256을 지원하는 순수 Verum Keccak-f[1600] 스펀지(ML-KEM, ML-DSA 및 SLH-DSA와 공유). |
-| SHA-1 (레거시) | 인터프리터 | 순수 Verum. 인터프리터에서 기지 답안 벡터(`abc` → `a9993e36…`)와 일치합니다. 네이티브 AOT 실행은 여전히 고정 바이트 배열 필드 로어링에 의해 제한됩니다. |
-| BLAKE3 | 인터프리터 | 순수 Verum. 인터프리터에서 기지 답안 벡터(`abc` → `6437b3ac…`)와 일치합니다. 네이티브 AOT 실행은 여전히 고정 바이트 배열 필드 로어링에 의해 제한됩니다. |
-| HMAC-SHA-{256,384,512} | 부분 지원 | 순수 Verum. `hmac_sha256`은 인터프리터에서 RFC 4231 테스트 벡터를 통과합니다. 네이티브 AOT 실행은 별도 검증이 필요합니다. [HMAC](/ko/docs/stdlib/mac#hmac) 참조. |
-| HKDF-SHA-{256,384,512} | 부분 지원 | 순수 Verum. `hkdf_sha256`은 인터프리터에서 종단 간 실행됩니다. 네이티브 AOT 실행은 별도 검증이 필요합니다. [HKDF](/ko/docs/stdlib/security/kdf) 참조. |
-| AES-128 (블록 암호) | 양쪽 티어 지원 | Tier 0 및 Tier 1 AOT 모두에서 FIPS-197 C.1 벡터에 대해 검증된 순수 Verum 참조 구현(키 `2b7e151628aed2a6abf7158809cf4f3c`, 평문 `3243f6a8885a308d313198a2e0370734`, 암호문 `3925841d02dc09fbdc118597196a0b32`). |
-| AES-256 (블록 암호) | 양쪽 티어 지원 | Tier 0 및 Tier 1 AOT 모두에서 FIPS-197 C.3 벡터에 대해 검증된 순수 Verum 구현(키 `000102…1f`, 평문 `00112233445566778899aabbccddeeff`, 암호문 `8ea2b7ca516745bfeafc49904b496089`). |
-| AES-GCM | 인터프리터 | TLS/QUIC에서 사용하는 12바이트 IV 경로가 인터프리터에서 통과합니다. 네이티브 AOT는 패킹된 바이트 배열 필드 참조를 통해 GHASH 서브키를 읽을 때 `gcm_encrypt_common` 내부에서 폴트가 발생합니다. |
-| ChaCha20 | 인터프리터 | 인터프리터에서 검증된 순수 Verum RFC 8439 암호. 네이티브 AOT는 반환된 패킹된 `[Byte; 64]` 블록을 인덱싱할 때 폴트가 발생합니다. |
-| Poly1305 | 인터프리터 | 인터프리터에서 검증된 5 × 26비트 림(limb). 네이티브 AOT는 `Poly1305.update` 내부에서 패킹된 `[Byte; N]` 버퍼 필드를 읽을 때 폴트가 발생합니다. |
-| ChaCha20-Poly1305 AEAD | 인터프리터 | 인터프리터에서 검증된 순수 Verum RFC 8439 AEAD. 네이티브 AOT는 위의 ChaCha20 및 Poly1305 패킹 배열 로어링 제한을 공유합니다. |
-| X25519 | 인터프리터 | 공개 키 파생 및 키 합의가 소스 및 직렬화된 바이트코드에서 RFC 7748 벡터를 재현합니다. 네이티브 스칼라 연산은 몽고메리 래더(Montgomery ladder)를 구현하지만, 공개 메서드의 네이티브 빌드는 여전히 고정 배열 로어링 한계에 부딪힐 수 있습니다. |
-| ML-KEM | 순수 Verum | NTT 연산과 암묵적 거부 역캡슐화를 갖춘 SHA-3 / SHAKE 기반 순수 Verum(`core/security/pq/ml_kem.vr`)으로 구현된 FIPS 203 ML-KEM-512 / 768 / 1024. |
-| ML-DSA | 순수 Verum | 헤지드 서명 및 검증을 갖춘 순수 Verum(`core/security/pq/ml_dsa.vr`)으로 구현된 FIPS 204 ML-DSA-44 / 65 / 87. |
-| SLH-DSA (SPHINCS+) | 순수 Verum | 반복적 트리해시(treehash)를 갖춘 순수 Verum(`core/security/pq/sphincs_plus.vr`)으로 구현된 FIPS 205 전체 12개 매개변수 세트(SHA-2 및 SHAKE, `s`/`f`). |
-| BLS12-381 | 순수 Verum | 32비트 림 CIOS 몽고메리 연산, 타워 `F_{p^2} -> F_{p^6} -> F_{p^12}`, 점 압축 해제, 최적 Ate 페어링, 다중 페어링, 쌍선형성, RFC 9380 SSWU 해시-투-커브, IETF draft-05 서명, 집계 및 임계치 샤미르 결합(`core/security/ecc/bls12_381.vr`). 문서화된 OS ABI 외에 libc 없이 Tier 1 AOT 및 Tier 0에서 네이티브로 실행됩니다. |
-| Halo2 + KZG10 & STARK + FRI | 순수 Verum | BLS12-381 기반 순수 Verum Plonkish + KZG10 엔진(`core/security/zk/halo2/engine.vr`) 및 Goldilocks/BabyBear/Mersenne31/사용자 정의 체 기반 STARK + FRI 엔진(`core/security/zk/stark/engine.vr`). |
-| Ed25519 | 순수 Verum | `core/security/ecc/ed25519.vr`의 RFC 8032 서명(ECVRF와 공유). |
-| P-256 (ECDSA + ECDHE) | 순수 Verum | `core/security/ecc/p256.vr`의 FIPS 186-4 NIST P-256 곡선 연산, ECDH 및 ECDSA. |
-| RSA (PKCS#1 v1.5 / PSS / OAEP) | 순수 Verum | 순수 Verum으로 구현된 검증(`core/security/sig/rsa.vr`) 및 OAEP 암호화(`core/security/encrypt/rsa_oaep.vr`). |
-| AES-GCM-SIV | 부분 지원 | 논스 오용 내성 AEAD. |
+| SHA-256, SHA-384, SHA-512 | Partial | 순수 Verum; `Sha256.digest`는 인터프리터에서 FIPS 180-4 벡터와 일치합니다. 네이티브 AOT 실행은 고정 배열 표현 제한을 가지며 알고리즘별 별도 검증이 필요합니다. [`core.hash`](/ko/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests)를 참조하십시오. |
+| SHA-3 / SHAKE | Pure Verum | `Sha3_256`, `Sha3_512`, `Shake128`, `Shake256`을 지원하는 순수 Verum Keccak-f[1600] 스펀지 (ML-KEM, ML-DSA, SLH-DSA와 공유). |
+| SHA-1 (레거시) | Interpreter | 순수 Verum (`core.hash.legacy.sha1`); 레거시 프로토콜 상호운용 전용. |
+| BLAKE3 | Interpreter | 순수 Verum (`core.hash.crypto.blake3`); 키 없는 모드, 키 지정 모드, KDF 및 XOF 모드. |
+| HMAC-SHA-{1, 256, 384, 512} | Partial | 순수 Verum; `hmac_sha256`은 인터프리터에서 RFC 4231 벡터를 통과하며, 네이티브 AOT는 별도 검증이 필요합니다. [HMAC](/ko/docs/stdlib/mac#hmac)을 참조하십시오. |
+| HKDF, PBKDF2, Argon2id | Partial / Pure Verum | `hkdf.vr`, `pbkdf2.vr`, `argon2.vr` 전반에 걸친 순수 Verum 구현 (RFC 9106 Argon2id + BLAKE2b); [`kdf`](/ko/docs/stdlib/security/kdf) 참조. |
+| AES-128 / AES-256 (블록 암호) | Both tiers | 인터프리터와 AOT에서 FIPS 197 C.1 / C.3 벡터에 대해 검증된 순수 Verum 참조 구현. |
+| AES-GCM | Interpreter | 12바이트 논스 경로가 인터프리터에서 검증됨. 네이티브 AOT는 현재 패킹된 바이트 배열 필드 로어링 제한에 걸립니다. |
+| ChaCha20 / Poly1305 / ChaCha20-Poly1305 | Interpreter | 인터프리터에서 검증된 순수 Verum RFC 8439 구현. 네이티브 AOT는 패킹 배열 로어링 제한을 공유합니다. |
+| Ed25519 / P-256 / X25519 / ECVRF | Pure Verum | `core/security/ecc/`의 순수 Verum 곡선 구현; X25519는 인터프리터에서 RFC 7748 벡터를 재현합니다. |
+| BLS12-381 | Pure Verum | 순수 Verum CIOS 몽고메리 산술, 타워 `F_{p^2} → F_{p^6} → F_{p^12}`, 최적 Ate 페어링, RFC 9380 SSWU hash-to-curve, 집계 및 Shamir 임계값 결합 (`core/security/ecc/bls12_381.vr`). |
+| RSA (PKCS#1 v1.5 / PSS / OAEP) | Partial | 검증(`core/security/sig/rsa.vr`)은 부분 이중 계층 커버리지를 보유하며, OAEP 암호화는 `core/security/encrypt/rsa_oaep.vr`에 있습니다. |
+| ML-KEM / ML-DSA / SLH-DSA | Pure Verum | `core/security/pq/` 아래의 FIPS 203, FIPS 204, FIPS 205 순수 Verum 구현. |
+| Halo2 + KZG10 & STARK + FRI | Pure Verum | `core/security/zk/halo2/` 및 `core/security/zk/stark/` 아래의 순수 Verum 엔진. |
+| X.509 / TUF / Sigstore / WebAuthn / OIDC / Provenance / Transparency Log | Unverified | `core/security/` 아래에 순수 Verum 모듈이 존재하지만, 적합성 스위트는 인벤토리에서 아직 미검증 상태입니다. |
+| Labels / JWT | Regression-only | `core-tests/security/labels`와 `core-tests/security/jwt`가 인터프리터 회귀 커버리지를 보유합니다. |
 
-## 인용 {#citations}
+## 함께 보기 {#see-also}
 
-논문이나 감사 보고서에서 이 라이브러리를 인용할 때는 다음을 사용하십시오:
-
-```
-Verum Security Library, core.security/*.vr,
-Verum Language Platform, 2026.
-```
-
-구현은 다음 표준을 따릅니다:
-
-- NIST FIPS 180-4 (Secure Hash Standard)
-- NIST FIPS 197 (Advanced Encryption Standard)
-- NIST FIPS 203 (Module-Lattice-Based Key-Encapsulation)
-- NIST FIPS 204 (Module-Lattice-Based Digital Signature)
-- NIST SP 800-38D (Galois/Counter Mode)
-- IETF RFC 2104, 4231, 5869, 7748, 8439, 8446, 9001
+- [보안 가이드](/ko/docs/guides/security) — 애플리케이션 보안 실무
+- [CBGR 메모리 안전성](/ko/docs/language/cbgr) — 3계층 참조 모델
+- [계약과 검증](/ko/docs/verification/contracts) — 정형 계약 어노테이션
+- [`core.net`](/ko/docs/stdlib/net) — TLS 1.3, QUIC 및 HTTP/3 소비자

@@ -1,55 +1,42 @@
 ---
 sidebar_position: 12
 title: "Belirlenimli Benzetim Testi"
-description: "TigerBeetle düzeyinde kalite mühendisliği. Tohumlanmış saat, RNG, kaos enjeksiyonlu benzetimli ağ, tek bir tohumdan bit düzeyinde birebir yeniden oynatma. Birim testlerinin yakalayamadığı mantık hatalarını yakalar."
+description: "Weft sunucuları için tohumlanmış saat, belirlenimli PRNG, hata enjeksiyonlu ağ olay akışı, belirlenimli görev zamanlayıcıları ve değişmez denetleyicisi."
+status: unverified
+status_detail: "TestClock, SeededRng, SimNetworkConfig, NetworkEventStream, TaskSchedule, SimConfig ve WeftSimulator core.net.weft.dst içinde uygulanmıştır; INVENTORY.md üzerinde alt modüle özgü ayrı bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "ddb3bb8d62d7b2eb"
+canonicalSha256: "3c95734604de3160"
 slug: "/tr/docs/stdlib/net/weft/dst"
 ---
 
 # `core.net.weft.dst` {#core-net-weft-dst}
 
-Belirlenimli Benzetim Testi (DST), TigerBeetle'ın günde 2 benzetimli binyıl
-çalıştıran 1000 çekirdekli VOPR'sinin, FoundationDB'nin neredeyse sıfır
-müşteriye sızan hata sayısının ve Antithesis'in ticari belirlenimli
-hipervizörünün arkasındaki hakkı yeterince teslim edilmemiş kalite
-mekanizmasıdır.
+`core.net.weft.dst`, protokol ve sunucu mantığının yeniden üretilebilir zaman,
+rastgelelik, hata enjeksiyonu ve görev serpiştirmesi altında sınanabilmesi için
+Belirlenimli Benzetim Testi (DST) yapı taşları sağlar.
 
-Weft gibi yapısal olarak doğrulanabilir bir çerçeve için SMT gerçekleştirim
-hatalarını, DST ise belirtimdeki mantık hatalarını yakalar.
+## Neden DST {#why-dst}
 
-Kaynak: `core/net/weft/dst.vr`.
+Birim testleri öngörülen senaryoları kapsarken, tohumlanmış benzetim nadir
+serpiştirmeleri keşfeder:
 
-## Neden DST? {#why-dst}
+- Eşzamanlı alt görev arızaları altında gözetmen (supervisor) yeniden başlatma sırası.
+- Duraklamış aşağı akış eşleriyle etkileşen iptal ek süresi (grace) dolumu.
+- Yüksek geliş hızları ve yavaş yukarı akışlar altında geri basınç doyumu.
+- Boşta kalma zaman aşımları ve eş sıfırlamalarıyla yarışan bağlantı havuzu tahliyesi.
 
-Birim testleri, gerçekleştirimin test yazarının yazmayı düşündüğü durumlarda
-belirtimle eşleştiğini kanıtlar. Şunları kaçırırlar:
+`core.net.weft.dst` dört belirsizlik kaynağını tohumlanmış ilkellerle değiştirir:
 
-- Gözetmen (supervisor) ağacındaki yarış durumları (eşzamanlı arıza altında
-  OneForAll'un çocukları "yanlış" sırada yeniden başlatması).
-- Kaos gecikmesi altında iptal ek süresi dolduğunda görev sızıntısı.
-- Yukarı akış çok yavaş ve varış hızı çok yüksek olduğunda geri basınç
-  yolunda bellek tükenmesi (OOM).
-- Eşzamanlı zaman aşımı ve kapatma altında bağlantı havuzu yeniden
-  kullanımında tutarsızlık.
+1. **Zaman** — `TestClock` nanosaniye cinsinden belirlenimli olarak ilerler.
+2. **Rastgelelik** — `SeededRng` yeniden üretilebilir tamsayı ve yazı-tura dizileri üretir.
+3. **Ağ hataları** — `SimNetworkConfig` + `NetworkEventStream` yeniden üretilebilir gecikme, paket kaybı, yeniden sıralama, bölünme ve sıfırlama olayları yayar.
+4. **Zamanlama** — `TaskSchedule` (`RoundRobinSchedule`, `RandomSchedule`) çalıştırılabilir görev yoklama sırasını denetler.
 
-DST, üç belirlenimsizlik kaynağını tohumlanmış alternatiflerle değiştirir:
-
-1. **Zaman** — `TestClock` duvar saatini değil, benzetim zamanını döndürür.
-2. **Rastgelelik** — `SeededRng` her rastgele tüketiciyi besler (LB titremesi,
-   geri çekilme, alt protokol seçimi, HPACK kararları).
-3. **Ağ** — `SimNetwork`, `TcpStream` yerine gecikme, paket düşürme, yeniden
-   sıralama, bölünme için enjeksiyon düğmelerine sahip benzetimli bir boru koyar.
-
-Artı her yoklama / bırakma (poll / yield) olay sırasını tohumlanmış bir iç
-içe geçmeye uymaya zorlayan bir `TaskSchedule` — iki özdeş tohum birebir
-aynı yürütmeyi bit düzeyinde yeniden üretir.
-
-## `TestClock` — tohumlanmış zaman {#testclock-seeded-time}
+## `TestClock` {#testclock}
 
 ```verum
-public type TestClock is { /* opaque */ };
+public type TestClock is { /* opak */ };
 
 implement TestClock {
     public fn seeded(seed: UInt64) -> TestClock;
@@ -58,62 +45,46 @@ implement TestClock {
 }
 ```
 
-Bir DST testi içinde her `Instant.now()` çağrısı benzetim zamanını döndürür.
-`TestClock.advance` benzetimi ileri taşır ve son süresi ilerletme penceresi
-içine düşen tüm zamanlayıcıları tetikler.
-
 ```verum
-let clk = TestClock.seeded(0x1234abcd);
-clk.advance(Duration.from_millis(250));
-assert(clk.now_ns() == 250_000_000);
+mount core.net.weft.dst.{TestClock};
+mount core.time.duration.{Duration};
+
+fn advance_clock() {
+    let clk = TestClock.seeded(0x1234abcd_u64);
+    clk.advance(Duration.from_millis(250));
+    assert_eq(clk.now_ns(), 250_000_000);
+}
 ```
 
-## `SeededRng` — belirlenimli rastgelelik {#seededrng-deterministic-randomness}
+## `SeededRng` {#seededrng}
 
 ```verum
-public type SeededRng is { /* opaque */ };
+public type SeededRng is { /* opak */ };
 
 implement SeededRng {
     public fn new(seed: UInt64) -> SeededRng;
     public fn next_u64(&self) -> UInt64;
     public fn next_u32(&self) -> UInt32;
-    public fn next_bounded(&self, max: Int) -> Int;
+    public fn next_bounded(&self, bound: Int) -> Int;
     public fn flip(&self) -> Bool;
 }
 ```
 
-Yeniden üretilebilirlik garantisi: aynı tohum çalıştırmalar, derlemeler ve
-platformlar arasında aynı bayt akışını verir. Benzetici tek bir RNG örneği
-kullanır ve bunu her tüketiciden geçirir; dolayısıyla rastgele tüketim sırası
-belirlenimli zamanlamanın bir parçasıdır.
+Tek bir tohum çalıştırmalar ve platformlar arasında aynı diziyi üretir.
 
-## `NetworkEvent` — kaos ilkelleri {#networkevent-chaos-primitives}
+## `NetworkEvent`, `SimNetworkConfig` ve `NetworkEventStream` {#networkevent-simnetworkconfig-and-networkeventstream}
 
 ```verum
-// An event is what happens to ONE operation, not a rule with a
-// probability attached — the probabilities live in SimNetworkConfig and
-// the stream has already rolled them.
 public type NetworkEvent is
     | NoEvent
     | LatencyDelay(Duration)
-    | PacketLoss                      // drop this send or receive
-    | Reorder                         // swap with the next pending op
-    | LatencySpike(Duration)          // one-off long delay
-    | PeerPartition { until_ms: Int } // fully partition from the peer
-    | PeerReset;                      // force RST from peer
-```
+    | PacketLoss
+    | Reorder
+    | LatencySpike(Duration)
+    | PeerPartition { until_ms: Int }
+    | PeerReset;
 
-`PacketLoss` ve `Reorder` ek veri taşımaz: bir olay var olduğunda bu işlem
-için zar çoktan atılmıştır. `PeerPartition` adlandırılmış bir uç nokta kümesini
-bölmek yerine eşi bir son süreye kadar yalıtır — benzetici tek bir bağlantıyı
-modeller, bu nedenle `side_a` / `side_b` listeleri yoktur.
-
-Ağ olayları benzeticiye akıtılır. Benzetici bunları kullanılabilir baytlara
-sırayla, belirlenimli olarak uygular.
-
-```verum
-// Per-mille integers, not Float rates: a deterministic simulator that
-// takes a seed must not compare floats to decide whether to drop.
+// Binde tam sayıları (1000'de parça), platformlar arası kayan nokta kaymasını önler.
 public type SimNetworkConfig is {
     packet_loss_permille: Int,
     mean_latency_us:      Int,
@@ -122,19 +93,18 @@ public type SimNetworkConfig is {
 };
 
 implement SimNetworkConfig {
-    public fn default() -> SimNetworkConfig;    // quiet: 100 us, no loss
-    public fn chaos() -> SimNetworkConfig {
-        SimNetworkConfig {
-            packet_loss_permille: 5,      // 0.5%
-            mean_latency_us: 1_000,       // 1 ms
-            reorder_permille: 10,         // 1%
-            partition_permille: 1,        // 0.1%
-        }
-    }
+    public fn default() -> SimNetworkConfig;   // 100 us gecikme, 0 kayıp/yeniden sıralama/bölünme
+    public fn chaos() -> SimNetworkConfig;     // %0,5 kayıp, 1 ms gecikme, %1 yeniden sıralama, %0,1 bölünme
     public fn with_packet_loss_permille(self, permille: Int) -> SimNetworkConfig;
+    public fn with_mean_latency_us(self, us: Int) -> SimNetworkConfig;
+    public fn with_reorder_permille(self, permille: Int) -> SimNetworkConfig;
+    public fn with_partition_permille(self, permille: Int) -> SimNetworkConfig;
 }
 
-public type NetworkEventStream is { /* opaque */ };
+public type NetworkEventStream is {
+    config: SimNetworkConfig,
+    rng:    SeededRng,
+};
 
 implement NetworkEventStream {
     public fn new(rng: SeededRng, config: SimNetworkConfig) -> NetworkEventStream;
@@ -142,13 +112,13 @@ implement NetworkEventStream {
 }
 ```
 
-## Zamanlayıcılar {#schedulers}
+Weft'in `SimNetworkConfig` türünün `core.net.quic.transport.SimNetwork` (bellek içi QUIC UDP datagram benzetimcisi) türünden ayrı olduğunu unutmayın.
 
-`TaskSchedule`, bir sonraki `poll` yuvasını hangi görevin alacağını tanımlar:
+## Belirlenimli zamanlayıcılar (`TaskSchedule`) {#deterministic-schedulers-taskschedule}
 
 ```verum
 public type TaskSchedule is protocol {
-    fn pick_next(&self, ready_count: Int) -> Int;
+    fn pick_next(&self, n_ready: Int) -> Int;
 };
 
 public type RoundRobinSchedule is { /* ... */ };
@@ -156,23 +126,16 @@ public type RandomSchedule is { rng: SeededRng };
 
 implement RoundRobinSchedule {
     public fn new() -> RoundRobinSchedule;
-    public fn pick_next(&self, ready_count: Int) -> Int;
 }
 
 implement RandomSchedule {
     public fn new(rng: SeededRng) -> RandomSchedule;
-    public fn pick_next(&self, ready_count: Int) -> Int;
 }
 ```
 
-Bir test, tüm iç içe geçmeyi yönlendirmek için zamanlamayı (adillik için
-round-robin, kaos için random) ve tohumu seçebilir.
-
-## `WeftSimulator` — giriş noktası {#weftsimulator-the-entry-point}
+## `SimConfig` ve `WeftSimulator` {#simconfig-and-weftsimulator}
 
 ```verum
-// No `scheduler` field — determinism comes from the seeded clock and
-// rng, and there is no TaskSchedule to hand in.
 public type SimConfig is {
     clock:   TestClock,
     rng:     SeededRng,
@@ -180,153 +143,76 @@ public type SimConfig is {
 };
 
 implement SimConfig {
-    public fn from_seed(seed: UInt64) -> SimConfig;        // quiet network
-    public fn chaos_from_seed(seed: UInt64) -> SimConfig;  // chaos network
+    public fn from_seed(seed: UInt64) -> SimConfig;
+    public fn chaos_from_seed(seed: UInt64) -> SimConfig;
 }
 
-public type WeftSimulator is { /* opaque */ };
+public type WeftSimulator is { /* opak */ };
 
 implement WeftSimulator {
-    public fn new(cfg: SimConfig) -> WeftSimulator;
-    public fn run<App>(app: App);                        // run the user app inside the sim
-    public fn advance(&self, by: Duration);              // step simulation
-    public fn check<F>(&self, predicate: F);             // record a property to check
-    public fn invariants_ok(&self) -> Bool;              // all checks held throughout
-    public fn assert_invariant<F>(&self, predicate: F);  // single-shot assertion
+    public fn new(config: SimConfig) -> WeftSimulator;
+    public fn clock(&self) -> TestClock;
+    public fn rng(&self) -> SeededRng;
+    public fn advance(&self, by: Duration);
+    public fn check<F: fn() -> Bool>(&self, invariant: F);
+    public fn invariants_ok(&self) -> Bool;
+    public fn ticks(&self) -> Int;
 }
 ```
 
-## Özellik testi deseni {#property-test-pattern}
+`SimConfig` yalnızca `clock`, `rng` ve `network` tutar (`scheduler` alanı yoktur; `RoundRobinSchedule` veya `RandomSchedule` örneklerini ayrı oluşturun). `WeftSimulator` çağıran güdümlüdür: sanal zamanı `advance(by)` ile ilerletin, `check(|| ...)` işlevine geçirilen sıfır argümanlı kapanışlarla değişmezleri kaydedin ve sonunda `sim.invariants_ok()` doğrulayın.
 
 ```verum
-@test(dst, seed = 0x1234abcd, iterations = 1_000_000)
-async fn property_no_connection_leak(
-    events: Gen<List<NetworkEvent>>,
-    schedule: Gen<TaskSchedule>,
-) {
-    // `SimConfig` has exactly three fields — clock, rng, network — and
-    // one seed drives all three, which is what makes a run replayable:
-    let sim = WeftSimulator.new(SimConfig.from_seed(seed));
-    // ...or `SimConfig.chaos_from_seed(seed)` for the loss + latency +
-    // reorder + partition preset. To tune it by hand:
-    //
-    //   SimConfig {
-    //       clock:   TestClock.seeded(seed),
-    //       rng:     SeededRng.new(seed),
-    //       network: SimNetworkConfig.default()
-    //                    .with_packet_loss_permille(5)
-    //                    .with_mean_latency_us(800)
-    //                    .with_reorder_permille(2)
-    //                    .with_partition_permille(1),
-    //   }
-    // There is no `run` and no `assert_invariant`. The CALLER drives:
-    // `advance(by: Duration)` moves the seeded clock and bumps the tick
-    // counter, and `check` records a violation without aborting.
-    //
-    // `check<F: fn() -> Bool>(&self, invariant: F)` takes a NULLARY
-    // closure — it is not handed the simulator, so the predicate closes
-    // over whatever state it needs.
-    for _ in range(0, 10_000) {
-        step_my_server_app(&sim);
-        sim.check(|| my_app_connections_all_properly_closed());
+mount core.net.weft.dst.{SimConfig, WeftSimulator, NetworkEventStream, RandomSchedule};
+mount core.time.duration.{Duration};
+
+fn run_simulation_seed(seed: UInt64) {
+    let cfg = SimConfig.chaos_from_seed(seed);
+    let events = NetworkEventStream.new(cfg.rng.clone(), cfg.network.clone());
+    let _sched = RandomSchedule.new(cfg.rng.clone());
+    let sim = WeftSimulator.new(cfg);
+
+    let mut step = 0;
+    while step < 1_000 {
+        let _ev = events.next_event();
+        sim.advance(Duration.from_millis(1));
+        sim.check(|| true);
+        step = step + 1;
     }
 
-    // `check` only RECORDS; ask at the end, and report the tick count
-    // so a failing seed is replayable to the step.
-    assert(sim.invariants_ok(), &f"invariant broke after {sim.ticks()} ticks");
+    assert(sim.invariants_ok(), &f"invariant violated after {sim.ticks()} ticks (seed={seed})");
 }
 ```
 
-Benzetici yapılandırması şu türleri ve yöntemleri kullanır:
+## Standart özellik adları {#standard-property-names}
 
-* ağ alanı bir `SimNetwork` değil, **`SimNetworkConfig`** alır.
-  `SimNetwork`, farklı bir alt sistemde (`core/net/quic/transport/abstraction.vr`,
-  QUIC datagram benzetici) yer alan farklı bir türdür ve `with_events`
-  yöntemine sahip değildir. Weft DST düğmesi, `default()` / `chaos()` ön
-  ayarları ve boyut başına oluşturucularıyla `SimNetworkConfig` türüdür;
-* `SimConfig` **hiçbir `scheduler` alanına sahip değildir**. Zamanlama ilkesi
-  ayrı bir nesnedir — `RoundRobinSchedule.new()` veya
-  `RandomSchedule.new(rng)` — ve oluşturulan `TaskSchedule` yapılandırmaya değil,
-  çalıştırmaya verilir.
-
-Her yineleme:
-
-1. Yeni bir tohum üretir.
-2. Tohumdan bir olay listesi ve zamanlama üretir.
-3. Kullanıcının sunucu uygulamasını benzetici içinde başlatır.
-4. Benzetimi tamamlanana kadar sürer (boşalmış kuyruklar, bekleyen zamanlayıcı
-   yok, başlatılan tüm görevler tamamlanır).
-5. Değişmezi değerlendirir. Başarısızlık, yeniden oynatma için tohumu döker.
-
-## Özellik kataloğu {#property-catalogue}
-
-DST modülü, CI çiftliğinin başarısızlık oranlarını toplayabilmesi için
-çerçevenin normatif özelliklerini sembolik adla önceden kaydeder:
+`core.net.weft.dst` test raporlaması için kanonik özellik tanımlayıcılarını dışa aktarır:
 
 ```verum
 public const PROPERTY_NO_TASK_LEAK: Text = "no_task_leak";
 public const PROPERTY_NO_MESSAGE_LOSS: Text = "no_message_loss";
-public const PROPERTY_GRACEFUL_SHUTDOWN_ZERO_DROP: Text =
-    "graceful_shutdown_zero_drop";
-public const PROPERTY_SUPERVISOR_EVENTUALLY_RECOVERS: Text =
-    "supervisor_eventually_recovers";
-public const PROPERTY_BACKPRESSURE_NEVER_OOM: Text =
-    "backpressure_never_OOM";
+public const PROPERTY_GRACEFUL_SHUTDOWN_ZERO_DROP: Text = "graceful_shutdown_zero_drop";
+public const PROPERTY_SUPERVISOR_EVENTUALLY_RECOVERS: Text = "supervisor_eventually_recovers";
+public const PROPERTY_BACKPRESSURE_NEVER_OOM: Text = "backpressure_never_OOM";
 public const PROPERTY_CANCEL_REACHES_ALL_CHILDREN: Text =
     "cancel_signal_reaches_all_children_within_grace";
 ```
 
-Yeni bir değişmez buraya eklenerek kataloğa katılır — "kayıt" adımı budur.
+## DST ve canlı kaos mühendisliği {#dst-vs-live-chaos-engineering}
 
-## Tohumdan yeniden oynatma {#replay-from-seed}
+| Yön | Canlı kaos testi | Belirlenimli benzetim (`dst`) |
+| --- | --- | --- |
+| Saat hızı | Gerçek duvar saati | Sanal `TestClock` (kat kat daha hızlı) |
+| Yeniden üretilebilirlik | Belirlenimsiz | Tek bir `UInt64` tohumundan bit düzeyinde birebir yeniden oynatma |
+| Kaynak ayak izi | Çok düğümlü küme | Tek süreç |
+| Birincil değer | İşletimsel ve altyapı doğrulaması | Protokol, eşzamanlılık ve durum makinesi değişmezleri |
 
-Bir özellik başarısız olduğunda benzetici şunları döker:
+## Bilinen sınırlamalar {#known-limitations}
 
-- tohum,
-- zamanlama izi,
-- ağ olayları akışı,
-- son durum anlık görüntüsü.
+- Otomatik karşı-örnek küçültme (shrinking) ve dağıtılmış tohum çalıştırıcısı orkestrasyonu `core.net.weft.dst` içinde uygulanmamıştır; çağıranlar benzetim döngülerini doğrudan yürütür ve başarısız tohumları kaydeder.
 
-Aynı tohumla yapılan ikinci bir çağrı başarısızlığı bit düzeyinde birebir
-yeniden üretir. Benzetici, özellik ihlalini korurken olay listesini
-belirlenimli olarak en aza indiren bir küçültme (shrinking) geçişi içerir.
-
-## CI ölçek hedefleri {#ci-scale-targets}
-
-Hedeflenen tempo:
-
-| Ardışık düzen | Yinelemeler | Duvar saati süresi | Tempo |
-|---|---|---|---|
-| PR başına | Özellik başına 1 000 benzersiz tohum | ~10 dakika | Her PR |
-| Gecelik | Özellik başına 1 000 000 tohum | 64 çekirdekli bir çiftlikte ~6 saat | Gecelik |
-| Sürekli | sınırsız, 1000 çekirdekli bir çiftliğe dağıtılmış | 7/24 arka plan | Her zaman açık |
-
-Karşı örnekler bir gerileme külliyatına işlenir; böylece gelecekteki derlemeler
-önce başarısızlığa yatkın tohumları yeniden çalıştırır.
-
-## Kaos mühendisliğinden farkları {#differences-from-chaos-engineering}
-
-| Boyut | Gerçek kaos (ör. Jepsen) | DST |
-|---|---|---|
-| Hız | Gerçek duvar saati | 1000 kat daha hızlı (G/Ç yok) |
-| Belirlenimlilik | Belirlenimsiz, yeniden oynatması zor | Bit düzeyinde birebir yeniden oynatma |
-| Kaynak maliyeti | Düğümlerden oluşan küme | Tek süreç |
-| Kapsam | Dağıtık sistem düzeyi | Tek süreç doğruluğu |
-| En iyi kullanım alanı | İşletimsel davranış, gerçek dünya gecikmesi | Mantık değişmezleri, yarış durumları |
-
-Her ikisi de değerlidir. DST yukarı akıştadır — herhangi bir kaos
-çalıştırması üzerinde harcanmadan önce birim testlerinin kaçırdıklarını yakalar.
-
-## Durum {#status}
-
-- **Gerçekleştirim**: benzetici ilkelleri (`TestClock`, `SeededRng`,
-  `SimNetworkConfig`, `TaskSchedule`, `WeftSimulator`) gerçekleştirilmiştir;
-  dağıtık çok düğümlü CI yürütmesi, özellik başına külliyat otomatik bakımı ve
-  karşı örnek küçültme henüz gerçekleştirilmemiştir.
-- **Uyumluluk**: `dst_basic` testi geçmektedir.
-
-## İlgili belgeler {#related-documentation}
+## Ayrıca bkz. {#see-also}
 
 - [Service / Layer / ServiceBuilder](./service)
-- [Listener](./listener)
-- [Geri basınç](./backpressure)
+- [Dinleyici](./listener)
+- [Geri basınç ve yük atma](./backpressure)

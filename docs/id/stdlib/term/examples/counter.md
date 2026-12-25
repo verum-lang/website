@@ -4,8 +4,10 @@ title: Penghitung
 description: "\"Hello world\" dari TEA — penghitung interaktif yang bertambah."
 locale: "id"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "60404df3b528cc8d"
+canonicalSha256: "ce52bacf023a2073"
 slug: "/id/docs/stdlib/term/examples/counter"
+status: unverified
+status_detail: "Contoh langkah demi langkah yang menggunakan core.term.app dan core.term.widget; suite konformans Layer 5 dan Layer 6 masih belum terverifikasi di INVENTORY.md."
 ---
 
 # Penghitung {#counter}

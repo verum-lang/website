@@ -2,13 +2,17 @@
 sidebar_position: 5
 title: cipher — AES + ChaCha20
 description: "Blok şifreleme (AES) ve akış şifreleme (ChaCha20) temel yapı taşları. AEAD yapıları tarafından dahili olarak kullanılır; doğrudan kullanımı nadirdir."
+status: unverified
+status_detail: "Halka 1.5 (bayt-ilkel). Saf Verum AES-128/256 ve ChaCha20 uygulamaları. Uyumluluk paketleri envanterde unverified olarak kalmaktadır; tek bloklu AES FIPS 197 vektörleri yorumlayıcı ve AOT üzerinde geçer ve ChaCha20 yorumlayıcı altında geçer."
 locale: "tr"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "14aa14cd22510693"
+canonicalSha256: "c416496b6a282dc9"
 slug: "/tr/docs/stdlib/security/cipher"
 ---
 
 # `core.security.cipher` — simetrik şifreleyiciler {#core-security-cipher-symmetric-ciphers}
+
+**Halka 1.5 (`byte-primitive`) — Saf Verum AES-128/256 blok şifreleyici ve ChaCha20 akış şifreleyici**
 
 ## İki şifreleyici, ikisi de AEAD üzerinden kullanılır {#two-ciphers-both-used-through-aead}
 
@@ -218,7 +222,7 @@ Donanım AES yönergeleri olmayan paylaşılan veya güvenilmeyen donanımda sab
 
 ### Test vektörleri — FIPS 197 Ek C {#test-vectors-fips-197-appendix-c}
 
-Tek bloklu AES-128 (FIPS 197 Ek C.1) ve AES-256 (Ek C.3) şifreleme/şifre çözme gidiş-dönüş vektörleri, `vcs/specs/L1-core/security/aes_gcm.vr` içindeki AES-GCM yüzey denetimleriyle birlikte `vcs/specs/L1-core/security/aes_block_kat.vr` içinde doğrulanır.
+Tek bloklu AES-128 (FIPS 197 Ek C.1) ve AES-256 (Ek C.3) şifreleme/şifre çözme gidiş-dönüş vektörleri, hem yorumlayıcı hem de AOT yürütmesinde yayımlanan FIPS 197 çıktılarıyla eşleşir.
 
 ---
 
@@ -338,13 +342,13 @@ Toplam 20 tur (= 10 sütun + 10 köşegen). Turlardan sonra başlangıç durumun
 
 Blok başına `counter` 1 artar (sarmalayarak; TLS ve QUIC gibi çağıranlar, bir sayacın aynı anahtar/nonce çifti altında asla sarmalanmaması için nonce başına 2^32 × 64 baytlık azami düz metin sınırını zorunlu kılar). Nonce tüm ileti boyunca sabit kalır.
 
-### Yan kanallar {#side-channels-1}
+### ChaCha20 yan kanal profili {#chacha20-side-channel-profile}
 
 ChaCha20 yazılımda doğal olarak sabit zamanlıdır — tablo araması yoktur, sırlar üzerinde dallanma yoktur. `core/security/cipher/chacha20.vr`, özel donanım olmadan saf Verum içinde sabit zamanlı yürütmeyi koruyarak turları tamamen 32 bitlik sarmalayan toplama, XOR ve bit döndürme ile uygular.
 
 ### Test vektörleri — RFC 8439 §2.3.2 {#test-vectors-rfc-8439-2-3-2}
 
-```
+```text
 key   = 00010203040506070809...1f (32 bytes, ascending)
 nonce = 000000090000004a00000000
 counter = 1
@@ -352,8 +356,6 @@ block =
     10f1e7e4d13b5915500fdd1fa32071c4 c7d1f4c733c068030422aa9ac3d46c4e
     d2826446079faa0914c2d705d98b02a2 b5129cd1de164eb9cbd083e8a2503c4e
 ```
-
-ChaCha20 ve ChaCha20-Poly1305 yüzey denetimleri için `vcs/specs/L1-core/security/chacha20_poly1305.vr` dosyasına bakın.
 
 ---
 

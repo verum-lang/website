@@ -1,11 +1,12 @@
 ---
 title: "Loom — Khám phá sâu kiến trúc engine SQLite"
-description: "Kiến trúc theo từng tầng của core.database.sqlite.native — từ VFS đến API công khai, kèm phân rã theo mô-đun, luồng dữ liệu, các bất biến và liên kết đến các mục đặc tả."
+description: "Kiến trúc theo từng tầng của core.database.sqlite.native — từ VFS đến API công khai, kèm phân rã theo mô-đun, luồng dữ liệu và các bất biến từng tầng."
 status: partial
+status_detail: "Vành 5 (domain). Các tầng L0 đến L7 của SQLite thuần Verum được triển khai hoàn toàn bằng Verum; các luồng đơn trang, varint và một số luồng danh mục/phiên đã được bao phủ trong khi xác thực vi phân SQL đa trang và liên engine đầy đủ vẫn ở mức bán phần."
 sidebar_position: 2
 locale: "vi"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "8b7e870282cbba1b"
+canonicalSha256: "c6210f4c2e5a839e"
 slug: "/vi/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -55,8 +56,8 @@ tham khảo bên ngoài nào khác):
                 └──────────────┬───────────────┘
                                ▼
                 ┌──────────────────────────────┐
-                │  L4  VDBE                    │  Program (89 opcode),
-                │     (máy ảo mã byte)         │  Register, bảng Cursor
+                │  L4  VDBE                    │  Program, Register,
+                │     (máy ảo mã byte)         │  bảng Cursor
                 └──────────────┬───────────────┘
                                ▼
                 ┌──────────────────────────────┐
@@ -91,17 +92,19 @@ bền vững tối thiểu. Mọi thành phần phía trên L0 chỉ giao tiếp
 `VfsProtocol`. Tầng này KHÔNG biết gì về trang, giao dịch,
 hay SQL — chỉ có tệp và byte.
 
-**Các tệp.** `core/database/sqlite/native/l0_vfs/` (9 tệp).
+**Các mô-đun trong `core/database/sqlite/native/l0_vfs/`**
 
 | Tệp | Mục đích |
 |-----|----------|
 | `vfs_protocol.vr` | Định nghĩa giao thức `VfsProtocol` (open/delete/access/full_pathname/randomness/sleep/current_time) cùng trường bit `OpenFlags`, enum `AccessKind`, `VfsError` |
-| `posix_vfs.vr` | Backend sản xuất. `pread`/`pwrite`/`fsync`/`fdatasync`, khóa tư vấn POSIX; được kiểm soát bởi `core.sys.locking` + `core.sys.durability` |
+| `file_vfs.vr` | Bản triển khai VFS đồng bộ dựa trên tệp dùng chung làm nền cho các bộ điều hợp nền tảng |
+| `posix_vfs.vr` | Backend Linux và macOS (`@cfg(any(target_os = "linux", target_os = "macos"))`); `pread`/`pwrite`/`fsync`/`fdatasync`, khóa tư vấn POSIX qua `core.sys.locking` và `core.sys.durability` |
+| `win32_vfs.vr` | Backend Windows (`@cfg(target_os = "windows")`); tái xuất `file_vfs.{FileVfs as Win32Vfs, DatabaseFile as Win32File}` |
 | `memdb_vfs.vr` | Hiện thực thuần RAM cho cơ sở dữ liệu `:memory:` và các lần chạy DST. Kho lưu trữ khối căn chỉnh theo trang; tất định |
 | `mock_vfs.vr` | Backend chèn lỗi. `pwrite_returns_short`, `fsync_fails`, độ trễ được lập lịch — dùng cho kiểm thử mô phỏng tất định |
 | `locking.vr` | Máy trạng thái khóa mức tệp năm trạng thái của SQLite (UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE) cùng các độ lệch byte quen thuộc `PENDING_BYTE = 0x40000000`, `RESERVED_BYTE = 0x40000001`, `SHARED_FIRST = 0x40000002`, `SHARED_SIZE = 510` |
 | `shm.vr` | Các phân đoạn WAL-index cục bộ theo tiến trình kèm ánh xạ vùng và khóa tư vấn |
-| `clock.vr` | Các bề mặt xCurrentTime / xCurrentTimeInt64; xem danh mục `vfs_xcurrenttime_api` |
+| `clock.vr` | Các bề mặt `xCurrentTime` / `xCurrentTimeInt64`; xem danh mục `vfs_xcurrenttime_api` |
 | `registry.vr` | Sổ đăng ký VFS theo tên (`sqlite3_vfs_register`); phân giải chuỗi VFS tại thời điểm mở |
 | `mod.vr` | Các tái xuất công khai |
 
@@ -120,10 +123,9 @@ trong suốt vòng đời của kết nối.
   danh mục `vfs_xrandomness_api` phân loại các nguồn theo chất lượng để
   `PosixVfs` dùng cho sản xuất từ chối nguồn entropy giả lập hoặc chất lượng thấp.
 
-**Các run-test đã kiểm chứng.**
-- `vcs/specs/L2-standard/database/sqlite/l0_vfs/memdb_open_write_read.vr`
-  — mở tệp trong bộ nhớ, ghi 128 byte tại offset 0 và offset 4096,
-  đọc lại cả hai, xác minh khớp từng byte, đóng tệp.
+**Các kiểm tra smoke lúc chạy.**
+- `memdb_open_write_read` — mở tệp trong bộ nhớ, ghi 128 byte tại offset 0 và offset 4096,
+  đọc lại cả hai khớp từng byte rồi đóng tệp.
 
 ## L1 — pager (actor) {#l1-pager-actor}
 
@@ -131,7 +133,7 @@ trong suốt vòng đời của kết nối.
 bền vững. Sở hữu bộ đệm trang, nhật ký WAL hoặc rollback, và vòng lặp
 checkpoint. Mọi thành phần phía trên L1 chỉ nhìn thấy trang — không bao giờ thấy byte.
 
-**Các tệp.** `core/database/sqlite/native/l1_pager/` (12 tệp).
+**Các mô-đun trong `core/database/sqlite/native/l1_pager/`**
 
 | Tệp | Mục đích |
 |-----|----------|
@@ -180,7 +182,7 @@ cơ sở dữ liệu trong quá trình `pager_flush` hoặc `pager_commit`.
 chuỗi byte và tạo ra danh sách các giá trị thanh ghi định kiểu; ghi ngược
 chúng trở lại.
 
-**Các tệp.** `core/database/sqlite/native/l2_record/` (7 tệp).
+**Các mô-đun trong `core/database/sqlite/native/l2_record/`**
 
 | Tệp | Mục đích |
 |-----|----------|
@@ -196,8 +198,8 @@ chúng trở lại.
 `RecordBuilder` để lắp ghép. L3 lưu trữ các bản ghi bên trong các ô (cell) của b-tree.
 
 **Các bất biến.**
-- Khứ hồi: `decode(encode(r)) ≡ r` với mọi bản ghi hợp lệ về cấu trúc.
-  Được kiểm thử thuộc tính trong `vcs/specs/L2-standard/database/sqlite/l2_record/`.
+- Khứ hồi: `decode(encode(r)) ≡ r` với mọi bản ghi hợp lệ về cấu trúc
+  (được bao phủ bởi bộ kiểm thử thuộc tính L2 record).
 - Varint không bao giờ tạo ra bản mã dài hơn 9 byte; không bao giờ
   ngắn hơn dạng tối thiểu chuẩn tắc.
 - Chế độ Strict từ chối một giá trị khi và chỉ khi phép ép kiểu ái lực
@@ -296,7 +298,7 @@ Thiết kế B-tree có các bất biến sau.
 máy ảo thanh ghi SSA; `core/database/sqlite/native/l4_vdbe/opcode.vr`
 định nghĩa tập lệnh của nó.
 
-**Các tệp.** `core/database/sqlite/native/l4_vdbe/` (7 tệp).
+**Các mô-đun trong `core/database/sqlite/native/l4_vdbe/`**
 
 | Tệp | Mục đích |
 |-----|----------|
@@ -396,7 +398,7 @@ public type StepResult is
 sáu lượt cổ điển: **lexer → parser → AST → resolver → planner →
 codegen**.
 
-**Các tệp.** `core/database/sqlite/native/l5_sql/` (15 tệp).
+**Các mô-đun trong `core/database/sqlite/native/l5_sql/`**
 
 | Tệp | Mục đích |
 |-----|----------|
@@ -934,7 +936,7 @@ khớp với một lớp quen thuộc — `DbConstraint`, `DbBusy`,
 | L2 | ✓ (varint, ái lực, đối chiếu, …) | ✓ `varint_roundtrip.vr`, `crc32_vectors.vr` | khứ hồi varint | các vector byte đối chiếu với C |
 | L3 | ✓ | — | đã dựng khung | — |
 | L4 | ✓ (theo từng opcode) | — | — | — |
-| L5 | ✓ (theo từng tính năng SQL) | — | — | `vcs/differential/sqlite/cross-impl/sql/` (4 tệp SQL hiện nay) |
+| L5 | ✓ (theo từng tính năng SQL) | — | — | Các mẫu đối chứng vi phân SQL liên hiện thực so với C-SQLite |
 | L6 | ✓ | — | — | — |
 | L7 | ✓ | — | — | — |
 
@@ -950,10 +952,10 @@ Trình tiền biên dịch thư viện chuẩn kiểm tra các mô-đun nguồn 
 
 ## Xem thêm {#see-also}
 
-- [`core.database`](./database) — tổng quan cấp cao, các mức
-  năng lực, API công khai.
-- [`core.database`](./database) — tổng quan cấp cao về
-  bề mặt năng lực mà engine này bộc lộ.
+- [`core.database`](./database) — tổng quan framework Spindle, các mức
+  năng lực, nhóm kết nối (pool) và API SQLite công khai.
+- [`core.database.postgres`](./database-postgres) — trình điều khiển PostgreSQL thuần Verum.
+- [`core.database.mysql`](./database-mysql) — trình điều khiển MySQL 8 thuần Verum.
 - Rào bảo vệ đặt tên danh mục — một kiểm thử CI duyệt qua
   `core/database/sqlite/native/` trong mỗi lần chạy và ngăn chặn
   việc che khuất tên thư viện chuẩn bên trong các danh mục

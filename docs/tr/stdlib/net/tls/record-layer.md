@@ -1,55 +1,51 @@
 ---
 sidebar_position: 5
 title: "TLS 1.3 kayıt katmanı (RFC 8446 §5)"
-description: "Dış düz metin çerçeveleme, iç düz metin dolgusu, AEAD mühürleme/açma ve sıra sayacı monotonluğu."
+description: "Dış düz metin çerçeveleme, iç düz metin dolgusu, AEAD mühürleme/açma, sıra sayacı monotonluğu ve el sıkışma parçası yeniden birleştirme."
+status: unverified
+status_detail: "Kayıt çerçeveleme, AeadState ve HandshakeReassembler core.net.tls13.record içinde uygulanmıştır; core-tests/net/tls13/record/content_type şu anda INVENTORY.md içinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "814922ff03a0554c"
+canonicalSha256: "517b77cb07d2653f"
 slug: "/tr/docs/stdlib/net/tls/record-layer"
 ---
 
 # TLS 1.3 kayıt katmanı — RFC 8446 §5 {#tls-1-3-record-layer-rfc-8446-5}
 
-`core.net.tls13.record`, el sıkışma mesajı yayımı ile ağ arasında yer alan
-kayıt sarmalamasını gerçekleştirir. İki taşıyıcıya sahiptir:
+`core.net.tls13.record`, TLS 1.3 el sıkışma/uygulama yükleri ile aktarım
+akışı arasında yer alan kayıt çerçevelemesini uygular. İki RFC 8446
+taşıyıcısını modeller:
 
-- **TLSPlaintext** — şifreleme öncesi kayıtlar (erken el sıkışma, ara kutu
-  uyumluluğu için sahte ChangeCipherSpec).
-- **TLSCiphertext** — anahtar kurulumundan sonraki AEAD ile mühürlenmiş kayıtlar.
+- **`TlsPlaintext`** — şifreleme öncesi kayıtlar (ilk el sıkışma uçuşları ve eski `ChangeCipherSpec` uyumluluk kayıtları).
+- **`TLSCiphertext`** — trafik anahtarları kurulduktan sonra `AeadState` tarafından mühürlenen ve açılan AEAD korumalı kayıtlar.
 
-## Dış kayıt (TLSPlaintext, §5.1) {#outer-record-tlsplaintext-5-1}
+## Dış kayıt (`TlsPlaintext`, §5.1) {#outer-record-tlsplaintext-5-1}
 
-```
-struct {
-    ContentType type;            ← u8, one of {20, 21, 22, 23}
-    ProtocolVersion legacy_record_version = 0x0303;
-    uint16 length;
-    opaque fragment[TLSPlaintext.length];
-} TLSPlaintext;
+```text
+TLSPlaintext {
+    ContentType     type;                      // {20, 21, 22, 23} içinde u8
+    ProtocolVersion legacy_record_version;     // aktarımda her zaman 0x0303
+    uint16          length;
+    opaque          fragment[length];
+}
 ```
 
 `ContentType` kod noktaları (`core.net.tls13.record.content_type`):
 
-| Kod | Ad | Kullanım |
-|:---:|------|-----|
-| 0 | `Invalid` | Hiçbir zaman yazılmaz; alındığında reddedilir |
-| 20 | `ChangeCipherSpec` | Eski sahte kayıt, §D.4 ara kutu uyumluluğu |
-| 21 | `Alert` | Uyarı/ölümcül alarmlar (RFC 8446 §6) |
-| 22 | `Handshake` | ClientHello, ServerHello, ... |
-| 23 | `ApplicationData` | Tüm şifreli kayıtların dış türü |
-| other | `Unknown(UInt8)` | Tanınmayan tel kod noktası |
+| Kod | Varyant | Kullanım |
+| :---: | --- | --- |
+| `0` | `Invalid` | Asla yazılmaz; alındığında reddedilir |
+| `20` | `ChangeCipherSpec` | Eski ara kutu uyumluluğu (§D.4) |
+| `21` | `Alert` | Uyarı ve ölümcül uyarılar (RFC 8446 §6) |
+| `22` | `Handshake` | `ClientHello`, `ServerHello` ve diğer el sıkışma iletileri |
+| `23` | `ApplicationData` | Şifrelenmiş tüm TLS 1.3 kayıtları için dış kayıt türü |
+| diğer | `Unknown(UInt8)` | Tanınmayan aktarım kod noktası |
 
-Sabitler: `legacy_record_version` tel üzerinde her zaman `0x0303` değerindedir
-(TLS 1.2 nöbetçi değeri — gerçek sürüm `supported_versions` üzerinden
-müzakere edilir).
-
-`core.net.tls13.record.plaintext` içindeki parça uzunluğu üst sınırları:
+`core.net.tls13.record.plaintext` içindeki uzunluk sınırları:
 `MAX_PLAINTEXT_SIZE = 16384` (2¹⁴) ve `MAX_CIPHERTEXT_SIZE = 16640`
-(2¹⁴ + 256). `TlsPlaintext.encode`, `MAX_PLAINTEXT_SIZE` değerinden büyük
+(2¹⁴ + 256). `TlsPlaintext.encode`, `MAX_PLAINTEXT_SIZE` değerini aşan
 parçaları `RecordEncodeError.FragmentTooLarge(Int)` ile reddeder.
-`TlsPlaintext` alanları `public(in core.net)` görünürlüğündedir; bu nedenle
-düz metin kayıtları `core.net` içindeki el sıkışma ve oturum katmanları
-tarafından oluşturulur:
+`TlsPlaintext` alanları `public(in core.net)` görünürlüğü taşır:
 
 ```verum
 public type TlsPlaintext is {
@@ -61,66 +57,54 @@ public type RecordEncodeError is
       FragmentTooLarge(Int);
 ```
 
-Boş bir Handshake kaydı için bayt düzeyinde kesin yerleşim:
+Boş bir `Handshake` kaydı 5 baytlık `[0x16, 0x03, 0x03, 0x00, 0x00]` başlığı
+olarak kodlanır.
 
-```
-[0x16] [0x03 0x03] [0x00 0x00]
-  ^^   ^^^^^^^^^^^ ^^^^^^^^^^^
-  type legacy ver. length = 0
-```
+## İç düz metin (`TLSInnerPlaintext`, §5.2) {#inner-plaintext-tlsinnerplaintext-5-2}
 
-Bkz. [`tls_plaintext_encode_kat`](#references).
+Şifrelenmiş kayıtlar her zaman dış içerik türü olarak `ApplicationData` (`23`)
+taşır. AEAD şifreli metninin içinde, şifresi çözülmüş iç yük şu düzene
+sahiptir:
 
-## İç düz metin (TLSInnerPlaintext, §5.2) {#inner-plaintext-tlsinnerplaintext-5-2}
-
-Anahtar kurulumundan sonra tel şifreli metin taşır; şifresi çözülen iç veri
-bloğu şu biçimdedir:
-
-```
-struct {
-    opaque     content[TLSPlaintext.length];
-    ContentType type;                          ← real type
-    uint8      zeros[length_of_padding];
-} TLSInnerPlaintext;
+```text
+TLSInnerPlaintext {
+    opaque      content[len];
+    ContentType type;                  // gerçek iç ContentType
+    uint8       zeros[padding_len];
+}
 ```
 
-İç tür ne olursa olsun *dış* ContentType her zaman `ApplicationData` (23) olur.
-Şifre çözme sonrasında `parse_inner_plaintext`, gerçek `ContentType` baytını
-bulmak için sondaki sıfır baytlarını geriye doğru tarar:
+`parse_inner_plaintext`, gerçek `ContentType` değerini bulmak için sondaki
+sıfır dolgu baytlarını geriye doğru tarar:
 
 ```verum
-mount core.net.tls13.record.content_type.ContentType;
+mount core.net.tls13.record.content_type.{ContentType};
 mount core.net.tls13.record.plaintext.{
-    build_inner_plaintext, parse_inner_plaintext,
+    build_inner_plaintext, parse_inner_plaintext, RecordDecodeError,
 };
 
-fn roundtrip_inner() {
+fn roundtrip_inner() -> Result<(), RecordDecodeError> {
     let inner = build_inner_plaintext(
         &[0x41_u8, 0x42_u8],
         ContentType.ApplicationData,
         4,
     );
-    let (content_type, payload) = parse_inner_plaintext(inner.as_slice()).unwrap();
+    let (content_type, payload) = parse_inner_plaintext(inner.as_slice())?;
     assert(content_type is ContentType.ApplicationData);
     assert_eq(payload.len(), 2);
+    Result.Ok(())
 }
 ```
 
-Reddetme koşulları (`core.net.tls13.record.plaintext` içindeki `RecordDecodeError`):
+`RecordDecodeError` içindeki hata varyantları:
 
-- **`RecordDecodeError.NoContentType`** — boş veya tamamen sıfırlardan oluşan
-  veri bloğu (dolgudan başka bir şey yok; sıfır olmayan bir content-type baytı
-  mevcut değil).
-- **`RecordDecodeError.InvalidInnerType`** — çözülen iç içerik türü
-  `ContentType.Invalid` (`0`) olduğunda ayrılmış hata varyantı.
+- `RecordDecodeError.NoContentType` — sıfır olmayan içerik türü baytı bulunmayan boş veya tümü sıfır çözülmüş arabellek.
+- `RecordDecodeError.InvalidInnerType` — çözülen iç içerik türü `ContentType.Invalid` (`0`).
 
-Bkz. [`inner_plaintext_roundtrip`](#references).
+## AEAD mühürleme ve açma (`AeadState`, §5.2–§5.3) {#aead-seal-and-open-aeadstate-5-2-5-3}
 
-## AEAD mühürleme / açma (§5.2) {#aead-seal-open-5-2}
-
-Yön başına `AeadState`, trafik anahtarını, statik IV'yi ve monoton olarak artan
-sıra sayacını tutar (alanlar özeldir; `AeadState.new(kind, key, iv)` ile
-oluşturun ve sayacı `seq(&self)` ile inceleyin):
+Her trafik yönü `AeadState.new(kind, key, iv)` ile başlatılan bir `AeadState`
+sahibidir (sıra sayacını `seq(&self) -> UInt64` ile inceleyin):
 
 ```verum
 public type AeadState is {
@@ -131,49 +115,30 @@ public type AeadState is {
 };
 ```
 
-Kayıt başına tek seferlik sayı (nonce) (§5.3):
+Kayıt başına 12 baytlık tek kullanımlık sayı (nonce, §5.3):
 
-```
+```text
 nonce = iv XOR pad_left_64(seq, 12 bytes)
 ```
 
-`seq`, big-endian bayt sırasıyla `iv`'nin *son 8 baytına* XOR uygulanarak
-birleştirilir; `iv`'nin ilk 4 baytı değişmeden geçer.
+`seq`, big-endian bayt sırasıyla `iv`'nin son 8 baytına XOR'lanır; `iv`'nin
+ilk 4 baytı değişmeden geçer.
 
 `AeadState.seal(&mut self, content: &[Byte], content_type: ContentType, padding_len: Int) -> Result<List<Byte>, Tls13RecordError>`:
 
-1. `seq >= 0xFFFFFFFFFFFFFFFF_u64` ise `Tls13RecordError.SequenceOverflow` döndürün.
-2. İç düz metni oluşturun (`content || content_type || zeros[padding_len]`).
-   `inner.len() > MAX_PLAINTEXT_SIZE` ise `Tls13RecordError.PlaintextTooLarge(inner.len())`
-   ile reddedin (dolayısıyla dolgusuz bir kayıt en fazla `MAX_PLAINTEXT_SIZE - 1`
-   içerik baytı taşır).
-3. `ct_len = inner.len() + tag_len` olmak üzere AAD = 5 baytlık dış başlık
-   `[23, 0x03, 0x03, ct_len_hi, ct_len_lo]` değerini hesaplayın.
-4. Yukarıdaki gibi nonce değerini hesaplayın ve `inner` verisini `(key, nonce, aad)`
-   ile mühürleyin.
-5. `seq += 1` artırımı yapın ve dış başlık + şifreli metni yayın.
+1. `seq >= 0xFFFFFFFFFFFFFFFF_u64` ise `Tls13RecordError.SequenceOverflow` döndürür.
+2. İç düz metni oluşturur (`content || content_type || zeros[padding_len]`). `inner.len() > MAX_PLAINTEXT_SIZE` ise `Tls13RecordError.PlaintextTooLarge(inner.len())` döndürür (dolgusuz bir kayıt en fazla `MAX_PLAINTEXT_SIZE - 1` içerik baytı tutar).
+3. AAD olarak 5 baytlık dış başlığı `[23, 0x03, 0x03, ct_len_hi, ct_len_lo]` (`ct_len = inner.len() + tag_len`) oluşturur.
+4. `inner` verisini `(key, nonce, aad)` altında mühürler, `seq += 1` artırır ve `header || ciphertext` döndürür.
 
 `AeadState.open(&mut self, record: &[Byte]) -> Result<(ContentType, List<Byte>), Tls13RecordError>`:
 
-1. `seq >= 0xFFFFFFFFFFFFFFFF_u64` ise `SequenceOverflow`, `record.len() < 5 + tag_len`
-   ise `CiphertextTooShort` ile reddedin.
-2. Dış tür olarak `ApplicationData` gerektirir (aksi hâlde `BadContentType`).
-   16 bitlik başlık uzunluğunun `ct_len <= MAX_CIPHERTEXT_SIZE` ve
-   `record.len() == 5 + ct_len` olduğunu doğrulayın (aksi hâlde `CiphertextTooShort`).
-3. Statik IV ve geçerli sıra numarasından nonce türetin ve şifreli metni AAD olarak
-   5 baytlık dış başlıkla doğrulayın. Geçersiz bir etiket veya yanlış anahtar
-   `Tls13RecordError.AeadFailure` döndürür ve `seq` değerini değiştirilmeden bırakır.
-4. Doğrulama başarılı olduktan sonra `seq += 1` artırımı yapın ve iç içerik türü ile
-   yükü ayrıştırın. Bozuk bir iç düz metin, artırımdan sonra
-   `Tls13RecordError.InnerPlaintextMalformed` döndürür.
+1. `UInt64` azamisinde `SequenceOverflow` ile veya `record.len() < 5 + tag_len` ise `CiphertextTooShort` ile reddeder.
+2. Dış tür olarak `ApplicationData` (aksi halde `BadContentType`), `ct_len <= MAX_CIPHERTEXT_SIZE` ve `record.len() == 5 + ct_len` (aksi halde `CiphertextTooShort`) gerektirir.
+3. 5 baytlık dış başlığı AAD olarak kullanarak AEAD etiketini doğrular; etiket hatası `seq` değerini ilerletmeden `Tls13RecordError.AeadFailure` döndürür.
+4. `seq += 1` ilerletir ve iç dolgu/türü soyar; bozuk iç düz metin `Tls13RecordError.InnerPlaintextMalformed` döndürür.
 
-Sıra sayacı monotonluk sözleşmesi [`v8_aead_seq_theorem`](#references) içinde
-denetlenir.
-
-## Hata kataloğu {#error-catalogue}
-
-Kayıt katmanı hatalarını eşleştirmek için `core.net.tls13` (veya
-`core.net.tls13.record`) modülünden `Tls13RecordError` türünü bağlayın:
+## Hata kataloğu (`Tls13RecordError`) {#error-catalogue-tls13recorderror}
 
 ```verum
 public type Tls13RecordError is
@@ -185,69 +150,36 @@ public type Tls13RecordError is
     | InnerPlaintextMalformed;
 ```
 
-- `SequenceOverflow` — sıra sayacı `UInt64` üst sınırına (`2⁶⁴ − 1`) ulaştı;
-  çağıran anahtarı yenilemeli veya bağlantıyı kapatmalıdır.
-- `AeadFailure` — etiket doğrulaması başarısız oldu, anahtar uzunluğu `AeadKind`
-  ile uyuşmadı veya şifre ailesi mühürleme/açma için desteklenmiyor. Hem kurcalama
-  hem de yanlış anahtar durumları [`aead_state_roundtrip`](#references) içinde
-  kapsanmaktadır.
-- `PlaintextTooLarge(Int)` — iç düz metin uzunluğu `MAX_PLAINTEXT_SIZE` sınırını aştı.
-- `CiphertextTooShort` — kayıt `5 + tag_len` değerinden kısa, uzunluk alanı
-  `MAX_CIPHERTEXT_SIZE` üstünde veya dış uzunluk arabellek uzunluğuyla uyuşmuyor.
-- `BadContentType` — anahtar kurulumundan sonra alınan dış kaydın türü
-  ≠ `ApplicationData`.
-- `InnerPlaintextMalformed` — doğrulanan yük geçerli bir iç `ContentType`
-  içermiyordu.
+| Varyant | Neden |
+| --- | --- |
+| `SequenceOverflow` | Sıra sayacı `2⁶⁴ − 1` değerine ulaştı; çağıran anahtar yenilemeli (`KeyUpdate`) veya kapatmalıdır |
+| `AeadFailure` | AEAD etiket doğrulaması başarısız oldu, anahtar uzunluğu `AeadKind` ile uyuşmadı veya desteklenmeyen şifre ailesi |
+| `PlaintextTooLarge(Int)` | İç düz metin `MAX_PLAINTEXT_SIZE` (`16384`) sınırını aştı |
+| `CiphertextTooShort` | Kayıt `5 + tag_len` değerinden kısa, uzunluk `MAX_CIPHERTEXT_SIZE` üzerinde veya dış uzunluk uyuşmuyor |
+| `BadContentType` | Şifreleme etkinleştirildikten sonra dış kayıt türü `ApplicationData` (`23`) değildi |
+| `InnerPlaintextMalformed` | Kimliği doğrulanmış düz metin geçerli bir iç `ContentType` içermiyordu |
 
-## AEAD şifre aileleri {#aead-cipher-families}
+## AEAD şifre aileleri (`AeadKind`) {#aead-cipher-families-aeadkind}
 
 ```verum
 public type AeadKind is
-      Aes128Gcm                  // key 16, tag 16 — mandatory §9.1
-    | Aes256Gcm                  // key 32, tag 16 — recommended §9.1
-    | ChaCha20Poly1305           // key 32, tag 16 — mandatory §9.1
-    | Aes128Ccm                  // key 16, tag 16 — parsed, not negotiated
-    | Aes128Ccm8                 // key 16, tag 8  — parsed, not negotiated
+      Aes128Gcm                  // anahtar 16, etiket 16 — zorunlu §9.1
+    | Aes256Gcm                  // anahtar 32, etiket 16 — önerilen §9.1
+    | ChaCha20Poly1305           // anahtar 32, etiket 16 — zorunlu §9.1
+    | Aes128Ccm                  // anahtar 16, etiket 16 — ayrıştırılır, uzlaşılmaz
+    | Aes128Ccm8                 // anahtar 16, etiket 8  — ayrıştırılır, uzlaşılmaz
     | Unknown;
 ```
 
-`AeadKind`; `key_len()`, `iv_len()` (her zaman `12`) ve `tag_len()` (`Aes128Ccm8`
-için `8`, aksi durumda `16`) yöntemlerini sunar; bkz. [`aead_kind_sizes`](#references).
-`AeadState.seal` ve `AeadState.open`, `Aes128Gcm`, `Aes256Gcm` ve
-`ChaCha20Poly1305` algoritmalarını gerçekleştirir; `Aes128Ccm`, `Aes128Ccm8` ve
-`Unknown` şifre paketi tanılaması için ayrıştırılır ve `seal` veya `open` işlevlerine
-iletildiğinde `Tls13RecordError.AeadFailure` döndürür.
+`AeadKind`; `key_len()`, `iv_len()` (`12`) ve `tag_len()` (`Aes128Ccm8` için `8`, diğerleri için `16`) sunar. `AeadState.seal` ve `AeadState.open`; `Aes128Gcm`, `Aes256Gcm` ve `ChaCha20Poly1305` ailelerini çalıştırır; `Aes128Ccm`, `Aes128Ccm8` ve `Unknown` ise `Tls13RecordError.AeadFailure` döndürür.
 
-## Parçalama (§5.1) {#fragmentation-5-1}
+## Parçalama ve el sıkışma yeniden birleştirme (`record.fragment`) {#fragmentation-and-handshake-reassembly-record-fragment}
 
-`core.net.tls13.record.fragment` iki yardımcı sunar:
+- `seal_all(aead: &mut AeadState, content_type: ContentType, data: &[Byte]) -> Result<List<Byte>, Tls13RecordError>` — `data` dilimini parçalara böler ve her parçayı sıfır dolguyla mühürler (boş bir dilim sıfır bayt yayar ve `seq` değerini değiştirmez). `AeadState.seal`, 1 baytlık iç `ContentType` eklendikten sonra `inner.len() <= MAX_PLAINTEXT_SIZE` kuralını zorladığı için tam `MAX_PLAINTEXT_SIZE` baytlık parçalar `PlaintextTooLarge` tetikler.
+- `HandshakeReassembler` — şifresi çözülmüş `Handshake` kayıt parçalarını `push(&mut self, bytes: &[Byte])` ile arabelleğe alır, arabellekteki uzunluğu `buffered(&self) -> Int` ile bildirir ve `take_next(&mut self) -> Maybe<List<Byte>>` ile 4 baytlık çerçevelenmiş tam el sıkışma iletilerini çıkarır.
 
-- `seal_all(aead: &mut AeadState, content_type: ContentType, data: &[Byte]) -> Result<List<Byte>, Tls13RecordError>` —
-  `data` verisini en fazla `MAX_PLAINTEXT_SIZE` baytlık parçalara böler ve her
-  birini sıfır dolguyla mühürler (boş bir dilim sıfır bayt üretir ve `seq`
-  sayacını ilerletmez). `AeadState.seal` işlevinin 1 baytlık iç `ContentType`
-  eklendikten sonra `inner.len() <= MAX_PLAINTEXT_SIZE` koşulunu denetlediğine
-  dikkat edin; bu nedenle tek bir dolgusuz kayıt en fazla `MAX_PLAINTEXT_SIZE - 1`
-  içerik baytı barındırır ve tam `MAX_PLAINTEXT_SIZE` baytlık parçalar
-  `PlaintextTooLarge` hatasını tetikler.
-- `HandshakeReassembler` — açılmış `Handshake` kayıt yüklerini
-  `push(&mut self, bytes: &[Byte])` aracılığıyla arabelleğe alır, arabelleğe
-  alınan uzunluğu `buffered(&self) -> Int` ile bildirir ve tam 4 bayt çerçeveli
-  el sıkışma mesajlarını (1 bayt tür + 24 bit big-endian uzunluk + gövde)
-  `take_next(&mut self) -> Maybe<List<Byte>>` ile boşaltır.
+## Ayrıca bkz. {#see-also}
 
-Bkz. [`fragment_reassembler`](#references) ve
-[`seal_all_fragmenting`](#references).
-
-## Kaynaklar {#references}
-
-- `vcs/specs/L2-standard/net/tls13/tls_plaintext_encode_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/inner_plaintext_roundtrip.vr`
-- `vcs/specs/L2-standard/net/tls13/aead_state_roundtrip.vr`
-- `vcs/specs/L2-standard/net/tls13/aead_kind_sizes.vr`
-- `vcs/specs/L2-standard/net/tls13/content_type_roundtrip.vr`
-- `vcs/specs/L2-standard/net/tls13/fragment_reassembler.vr`
-- `vcs/specs/L2-standard/net/tls13/seal_all_fragmenting.vr`
-- `vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr`
-- `vcs/specs/L2-standard/net/tls13/alert_roundtrip.vr`
-- `vcs/specs/L2-standard/net/tls13/alert_close_notify.vr`
+- [`core.net.tls13` genel bakış](/tr/docs/stdlib/net/tls/) — modül haritası ve uyumluluk durumu.
+- [Anahtar çizelgesi](/tr/docs/stdlib/net/tls/keyschedule) — `AeadState` için anahtar ve IV türetme.
+- [`core.net.tls`](/tr/docs/stdlib/net#tls-transport) — `TlsStream` ve Linux kTLS yük boşaltma (`enable_ktls`).

@@ -5,7 +5,7 @@ description: "V-LLSI çekirdek önyüklemesi — doğrudan sistem çağrıları,
 status: partial
 locale: "tr"
 canonicalId: "stdlib/sys"
-canonicalSha256: "f815735d06809981"
+canonicalSha256: "cdb7fee0c030d339"
 slug: "/tr/docs/stdlib/sys"
 ---
 
@@ -30,19 +30,29 @@ Bkz. [AOT libc’siz durum ve ana bilgisayar uyumluluk sınırı](/tr/docs/archi
 Çoğu kullanıcı kodu `sys` modülünü doğrudan içe aktarmaz. Bu sayfa çalışma
 zamanı yazarları, sürücü geliştiricileri ve çekirdek mühendisleri içindir.
 
+### Halka katmanlaması {#ring-layering}
+
+| Alt modül | Halka | Rol |
+|---|---|---|
+| `core.sys` (şemsiye, `common`, `error`, `cabi`, `init`, `io_engine`, `bitfield`, `mmio`, `*_ops`, `process_native`, `fs_watch`, `locking`, `durability`, `linux/*`, `darwin/*`, `windows/*`, `embedded`, `no_runtime`) | **Halka 1 (`platform`, bütünleşik)** | İşletim sistemi sistem çağrısı, ABI, TLS ve donanım sınırı (`core.mem`, `core.sync.atomic`, `core.intrinsics.lowlevel`, `core.simd` ile bütünleşik). |
+| `core.sys.interrupt` | **Halka 2 (`data`)** | `core.sync` üzerine kurulu `InterruptCell<T>` ve `CriticalSection` sarmalayıcıları. |
+| `core.sys.signal` | **Halka 3 (`runtime`)** | `Signal` ADT, düzenlemeler (dispositions), `SignalFlag`, `SignalRegistration` ve asenkron çalışan sinyal dağıtımı (`core.signal` doğrudan bu modül üzerine kuruludur). |
+
 | Alan | Dosyalar |
 |---|---|
-| Ortak türler | `common.vr` |
-| Ham sistem çağrısı bağlamaları | `core/intrinsics/runtime/os.vr` (taşıma sonrası kurallı konum; `core/sys/raw.vr` artık mevcut değildir). |
+| Ortak türler ve hata taksonomisi | `common.vr`, `error.vr` (`OSErrorKind`) |
+| C-ABI FFI tamsayı takma adları | `cabi.vr` (`CInt`, `CUInt`, `CLong`, `CULong`, `CSize`, `CSSize`, `COff`, `CMode`, `CPid`, `CUid`, `CGid`, `CClockId`, `CSockLen`, `CFd`) |
+| Ham sistem çağrısı bağlamaları | `core/intrinsics/runtime/os.vr` (kurallı konum; `core/sys/raw.vr` artık mevcut değildir). |
 | Sarmalanmış işlemler | `file_ops.vr`, `time_ops.vr`, `net_ops.vr`, `process_ops.vr`, `context_ops.vr` (her biri `core.intrinsics.runtime.os.{...}` içindeki ham içkinlikleri bağlar). |
-| G/Ç soyutlaması | `io_engine.vr` |
-| Başlatma | `init.vr` |
-| Sinyaller | `signal.vr` |
+| Yerel fork-güvenli süreç başlatma | `process_native.vr` (`SpawnResult`, `native_spawn`, `native_kill`, `native_fd_write_all`, `native_fd_read_chunk`) |
+| G/Ç soyutlaması ve DS izleme | `io_engine.vr`, `fs_watch.vr` |
+| Başlatma | `init.vr` (`verum_init()`, `verum_shutdown()`, `InitError`) |
+| Sinyaller | `signal.vr` (`Signal`, `SignalFlag`, `SignalRegistration`, `on_signal`, `ignore_signal`, `reset_signal`, `raise_signal`) |
 | Donanım denetimi | `bitfield.vr`, `mmio.vr`, `interrupt.vr` |
 | Bayt aralığı dosya kilitleme | `locking/mod.vr` (`LockHandle` afin RAII) |
 | Çökmeye karşı güvenli kalıcılık | `durability.vr` (`full_fsync`, `sync_directory`) |
 | Alternatif çalışma zamanları | `embedded.vr`, `no_runtime.vr` |
-| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (doğrudan `SYS_BPF`, `SYS_PERF_EVENT_OPEN` ve `SYS_IOCTL` üzerinde saf Verum eBPF harita+program yükleyicisi). Hem x86_64 hem de aarch64’ü destekler — mimariye özgü sistem çağrısı numaraları `arch.vr` içinde bulunur ve `syscall.vr` tarafından yeniden dışa aktarılır; yalnızca x86_64’e özgü eski sistem çağrıları (`open`, `stat`, `mkdir`, …) `@cfg(target_arch="x86_64")` arkasında kapılanmıştır; taşınabilir `*at` varyantları (`openat`, `newfstatat`, `mkdirat`, …) ise her ikisinde de kullanılabilir. |
+| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (`mod.vr`, `error.vr`, `map.vr`, `program.vr` — doğrudan `SYS_BPF`, `SYS_PERF_EVENT_OPEN` ve `SYS_IOCTL` üzerinde saf Verum eBPF harita+program yükleyicisi). Hem x86_64 hem de aarch64’ü destekler — mimariye özgü sistem çağrısı numaraları `arch.vr` içinde bulunur ve `syscall.vr` tarafından yeniden dışa aktarılır; yalnızca x86_64’e özgü eski sistem çağrıları (`open`, `stat`, `mkdir`, …) `@cfg(target_arch="x86_64")` arkasında kapılanmıştır; taşınabilir `*at` varyantları (`openat`, `newfstatat`, `mkdirat`, …) ise her ikisinde de kullanılabilir. |
 | macOS (`@cfg(target_os="macos")`) | `libsystem.vr`, `mach.vr`, `io.vr`, `errno.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr` |
 | Windows (`@cfg(target_os="windows")`) | `kernel32.vr`, `ntdll.vr`, `io.vr`, `winerror.vr`, `bcrypt.vr`, `thread.vr`, `time.vr`, `tls.vr`, `ntstatus.vr`, `winsock2.vr` |
 
@@ -103,6 +113,49 @@ kullanılabilir kalır. Tanılama metni kategoriyi belirlemez.
 | `PageSize` | `USize` takma adı. |
 | `MemProt` | Okuma, yazma ve yürütme izinleri. `MemProt` üzerinde `NONE`, `READ`, `READ_WRITE`, `READ_EXEC` veya `READ_WRITE_EXEC` kullanın. |
 | `MapFlags` | Paylaşım ve yerleştirme bayrakları. `MapFlags.PRIVATE_ANON` özel anonim bir eşleme oluşturur. `MapFlags.SHARED` dosya destekli bir eşlemeyi paylaşır. |
+| `SysMemoryOrdering` | `core.sys.common` içinde yer alan ve `core.sys.SysMemoryOrdering` olarak yeniden dışa aktarılan düşük düzey bellek sıralaması numaralandırması (`core.sync.atomic.MemoryOrdering` türünü gölgelememesi için kasıtlı olarak ön eklenmiştir). |
+
+### Taşınabilir işletim sistemi hata taksonomisi — `core.sys.error` {#portable-os-error-taxonomy-core-sys-error}
+
+`core.sys.error`, ham hedef işletim sistemi hata kodlarını (Linux/macOS üzerinde `errno`, Windows üzerinde Win32/Winsock `WinError`) platformlar arasında sayısal tabloları karıştırmadan 15 varyantlı `OSErrorKind` numaralandırmasına sınıflandırır:
+
+| Varyant | Linux / macOS `errno` | Windows `WinError` / Winsock |
+|---|---|---|
+| `WouldBlock` | `EAGAIN` | `ERROR_IO_PENDING`, `WSAEWOULDBLOCK` |
+| `Interrupted` | `EINTR` | `WSAEINTR` |
+| `NotFound` | `ENOENT` | `ERROR_FILE_NOT_FOUND`, `ERROR_PATH_NOT_FOUND` |
+| `AlreadyExists` | `EEXIST` | `ERROR_FILE_EXISTS`, `ERROR_ALREADY_EXISTS` |
+| `InvalidInput` | `EINVAL` | `ERROR_INVALID_PARAMETER`, `WSAEINVAL` |
+| `PermissionDenied` | `EACCES`, `EPERM` | `ERROR_ACCESS_DENIED`, `WSAEACCES` |
+| `ConnectionRefused` | `ECONNREFUSED` | `ERROR_CONNECTION_REFUSED`, `WSAECONNREFUSED` |
+| `ConnectionReset` | `ECONNRESET` | `WSAECONNRESET` |
+| `BrokenPipe` | `EPIPE` | `ERROR_BROKEN_PIPE` |
+| `TimedOut` | `ETIMEDOUT`, `ETIME` | `ERROR_SEM_TIMEOUT`, `WAIT_TIMEOUT`, `ERROR_TIMEOUT`, `WSAETIMEDOUT` |
+| `NotSupported` | `ENOSYS`, `ENOTSUP`, `EOPNOTSUPP` | `ERROR_NOT_SUPPORTED`, `WSAEOPNOTSUPP` |
+| `Cancelled` | `ECANCELED` | `ERROR_OPERATION_ABORTED` |
+| `NotConnected` | `ENOTCONN` | `WSAENOTCONN` |
+| `EndOfFile` | — | `ERROR_HANDLE_EOF` |
+| `Unknown` | Diğer herhangi bir kod veya bildirilmemiş hedef | Diğer herhangi bir kod |
+
+### C-ABI tamsayı takma adları — `core.sys.cabi` {#c-abi-integer-aliases-core-sys-cabi}
+
+`core/sys/{linux,darwin,windows}` içindeki her `extern` bloğu, FFI sınırlarındaki ABI uyuşmazlıklarını önlemek için Verum’un doğal 64 bit `Int` türü yerine `core.sys.cabi` modülündeki genişlik sınırlı C-ABI demet yeni türlerini (tuple newtypes) kullanır:
+
+| Verum türü | Alttaki tür | C / POSIX türü | Yaygın kullanımlar |
+|---|---|---|---|
+| `CInt` | `(Int32)` | `int` | Dosya tanımlayıcıları, sinyal numaraları, `errno`, bayraklar |
+| `CUInt` | `(UInt32)` | `unsigned int` | İşaretsiz sayımlar ve bayraklar |
+| `CLong` | `(Int)` | `long` (POSIX 64 bit) | `time_t`, yerel yazmaç genişliğinde long değerleri |
+| `CULong` | `(UInt)` | `unsigned long` (POSIX 64 bit) | `ino_t`, `nlink_t`, boyutlar |
+| `CSize` | `(USize)` | `size_t` | Arabellek uzunlukları, ayırma boyutları |
+| `CSSize` | `(Int)` | `ssize_t` | `read`/`write`/`recv`/`send` dönüş sayımları (hatada `-1`) |
+| `COff` | `(Int)` | `off_t` | `lseek` ve `mmap` ofsetleri |
+| `CMode` | `(UInt32)` | `mode_t` | `open`/`chmod`/`mkdir` kip bitleri |
+| `CPid` | `(Int32)` | `pid_t` | Süreç ve iş parçacığı kimlikleri (`getpid`, `fork`, `waitpid`) |
+| `CUid` / `CGid` | `(UInt32)` | `uid_t` / `gid_t` | Kullanıcı ve grup kimlikleri |
+| `CClockId` | `(Int32)` | `clockid_t` | `clock_gettime` / `clock_settime` |
+| `CSockLen` | `(UInt32)` | `socklen_t` | `bind`/`connect`/`accept`/`getsockopt` adres uzunlukları |
+| `CFd` | `(Int32)` | POSIX fd (`int`) | Evrensel ham fd takma adı; nöbetçi değerler `CFD_STDIN` (`0`), `CFD_STDOUT` (`1`), `CFD_STDERR` (`2`) |
 
 ### Sabitler {#constants}
 
@@ -145,10 +198,10 @@ fn unlock_region(fd: FileDesc, start: Int, len: Int) -> Result<(), OSError>
 fn random_bytes(buf: &mut [Byte]) -> Result<(), OSError>
 ```
 
-Tüm sarmalayıcılar `IntrinsicHint.RequiresPermission` taşır; yetki denetimi
-çağıranın sorumluluğundadır (genellikle `sys.permissions` aracılığıyla).
-Hatalar, ham errno ve yerelleştirilmiş ileti içeren **türlendirilmiş `OSError`**
-değerleridir.
+Tüm sarmalayıcılar `IntrinsicHint.RequiresPermission` taşır; yetki
+kapılaması çağıranın bağlam ve derleyici yetki denetimleri tarafından
+zorunlu kılınır. Hatalar, ham platform kodu ve yerelleştirilmiş ileti
+içeren **türlendirilmiş `OSError`** değerleridir.
 
 `random_bytes(buf)`, `buf` arabelleğini platform CSPRNG’sinden doldurur:
 Linux’ta `EINTR` durumunda yeniden deneyen doğrudan `getrandom(2)` sistem
@@ -202,11 +255,13 @@ public fn get_thread_id() -> UInt64          // işletim sistemine özgü TID (c
 public fn num_cpus() -> Int                  // çevrimiçi CPU sayısı (core.sys)
 ```
 
-İşletim sistemi iş parçacığı oluşturma ve eşzamanlama, yerel iş parçacığı
-tanıtıcıları (`Thread` / `DarwinThread`), `spawn`, `yield_now`, `Mutex`,
-`Condvar` ve `SpinLock` sağlayan hedefe özgü modüllerde
-(`core.sys.linux.thread`, `core.sys.darwin.thread`, `core.sys.windows.thread`)
-bulunur.
+İşletim sistemi iş parçacığı oluşturma ve düşük düzey eşzamanlama, hedefe özgü modüllerde bulunur:
+
+| Platform modülü | İş parçacığı türleri ve yardımcılar | Eşzamanlama türleri |
+|---|---|---|
+| `core.sys.linux.thread` | `Thread` (`LinuxThread` takma adı), `ThreadFn`, `ThreadError`, `spawn` (`core.sys` tarafından `spawn_thread` olarak yeniden dışa aktarılır), `yield_now`, `futex_wait`, `futex_wake`, `futex_requeue` | `LinuxMutex`, `LinuxCondvar`, `LinuxSpinLock` |
+| `core.sys.darwin.thread` | `Thread` (`DarwinThread` takma adı), `ThreadFn`, `ThreadError`, `spawn`, `yield_now`, `current_thread`, `current_tid`, `futex_wait`, `futex_wake` | `DarwinMutex`, `DarwinCondvar`, `DarwinSpinLock`, `DarwinOnce`, `FutexMutex`, `FutexCondvar` |
+| `core.sys.windows.thread` | `Thread` (`WindowsThread` takma adı), `ThreadFunc`, `ThreadError`, `spawn`, `yield_now`, `current_thread_id`, `futex_wait`, `futex_wake` | `WindowsMutex` (`Mutex`), `WindowsCondvar` (`Condvar`), `WindowsSpinLock` (`SpinLock`), `WindowsOnce` (`Once`), `Win32Semaphore` (`Semaphore`) |
 
 ### TLS (iş parçacığı yerel depolaması) {#tls-thread-local-storage}
 
@@ -618,7 +673,7 @@ tarafından atomik yaz-ve-yeniden-adlandır kalıcılığı için kullanılır.
 ## Başlatma {#initialization}
 
 ```verum
-fn verum_init(cfg: InitConfig) -> Result<(), InitError>;
+fn verum_init() -> Result<(), InitError>;
 fn verum_shutdown();
 fn is_initialized() -> Bool;
 
@@ -648,9 +703,10 @@ type SysInitPanicInfo is {
 fn panic_impl(message: Text, file: Text, line: Int, column: Int) -> !;
 ```
 
-Hata kolları başlatılamayan alt sistemi her biri bir `reason` ile adlandırır
-— `InvalidConfig` veya `PlatformError` yoktur. `panic_impl` işlevi asla
-dönmez.
+`verum_init()` hiçbir parametre almaz ve TLS, bağlam sistemi, CBGR
+ayırıcısı ile panik işleyicisini sırayla başlatır (`verum_shutdown()`
+bunları ters sırada sonlandırır). Hata kolları başlatılamayan alt sistemi
+her biri bir `reason` ile adlandırır. `panic_impl` işlevi asla dönmez.
 
 Güvensiz (`unsafe`) `core.sys.init.set_panic_handler` işlevi tek bir geri
 çağrı alır. Geri çağrı `&SysInitPanicInfo` alır, `()` döndürür ve asla
@@ -801,6 +857,61 @@ eşzamanlamalıdır.
 
 ---
 
+## Yerel fork-güvenli süreç başlatma — `core.sys.process_native` {#native-fork-safe-process-spawn-core-sys-processnative}
+
+`core.io.process` ve `core.shell` modüllerini destekleyen, Linux ve macOS için
+doğrudan sistem çağrılı `pipe` + `fork` + `dup2`/`dup3` + `execve` gerçeklenimi
+(sıfır libc, sıfır C ara katmanı). `fork()` sonrasında kesinlikle asenkron sinyal
+güvenli kalmak için üst süreç çatallanmadan önce bitişik bir NUL sonlandırmalı
+`argv` bayt yığını ve işaretçi tablosunu önceden oluşturur; alt süreç asla
+ayırma yapmaz, kilit almaz veya çalışma zamanı TLS’sine dokunmaz ve `dup` veya
+`execve` başarısız olursa doğrudan `_exit(127)` / `exit_group(127)` ile çıkar.
+
+```verum
+public type SpawnResult is {
+    public(in core) pid:       Int,
+    public(in core) stdin_fd:  Int,   // borulanmamışsa -1
+    public(in core) stdout_fd: Int,   // borulanmamışsa -1
+    public(in core) stderr_fd: Int,   // borulanmamışsa -1
+};
+
+public fn native_spawn(
+    program: &Text,
+    args: &List<Text>,
+    capture_stdin: Bool,
+    capture_stdout: Bool,
+    capture_stderr: Bool,
+) -> Result<SpawnResult, Text>;
+
+public fn native_kill(pid: Int, sig: Int) -> Result<(), Text>;
+public fn native_fd_write_all(fd: Int, data: &[Byte]) -> Result<Int, Text>;
+public fn native_fd_read_chunk(fd: Int, max: Int) -> Result<List<Byte>, Text>;
+```
+
+`native_fd_write_all` ve `native_fd_read_chunk` 4096 baytlık yığın
+arabelleklerinde çalışır ve `EINTR` durumunu dahili olarak yeniden dener.
+Windows üzerinde dört işlevin tümü, çağıranları `core.io.process` modülüne
+yönlendiren `Result.Err(...)` döndürür.
+
+---
+
+## Sinyal ilkelleri — `core.sys.signal` {#signal-primitives-core-sys-signal}
+
+`core.sys.signal` (Halka 3), çapraz platform `Signal` ADT’sini (`to_raw`,
+`from_raw`, `name` ve `is_catchable` ile 18 POSIX varyantı), ham düzenleme
+denetimini (`ignore_signal`, `reset_signal`, `raise_signal`), atomik
+`SignalFlag` türünü, yakalamayan otomatik süreç geri çağrılarını (`on_signal`),
+kapsamlı yakalama kayıtlarını (`affine SignalRegistration`) ve 6 varyantlı
+`SignalError` taksonomisini sahiplenir. Platform çekirdek izlemeleri
+`core.sys.linux.signal_watch.SignalWatch` ve
+`core.sys.darwin.signal_watch.SignalWatch` içinde yer alır.
+
+Tam sinyal numarası tablosu, üç katmanlı mimari (`core.sys.signal` →
+`core.signal` → `core.shell.signal`) ve asenkron kullanım örnekleri için
+**[`core.signal`](/tr/docs/stdlib/signal)** sayfasına bakın.
+
+---
+
 ## Ham TCP / UDP — `sys.net_ops` {#raw-tcp-udp-sys-netops}
 
 Yalnızca FFI geri dönüş soket türleri. Kullanıcıya dönük zengin API
@@ -862,7 +973,8 @@ yüzeyi üzerindeki doğruluk tablosudur.
 
 | Modül | Durum | Uyumluluk paketi |
 |---|---|---|
-| `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — tür düzeyi yüzeyi kapsanmıştır: `PAGE_SIZE`, sayfa hizalama yardımcıları, `OSError`, `FileDesc`, `IOVec`, `MemProt`, `MapFlags`, `SysContextError`, `FcntlLockKind` ve `ACCESS_*` / `SEEK_*` / `F_*LCK` sabit aileleri artı bağlam yuvası sınırları. |
+| `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — tür düzeyi yüzeyi kapsanmıştır: `PAGE_SIZE`, sayfa hizalama yardımcıları, `OSError`, `FileDesc`, `IOVec`, `MemProt`, `MapFlags`, `SysMemoryOrdering`, `SysContextError`, `FcntlLockKind` ve `ACCESS_*` / `SEEK_*` / `F_*LCK` sabit aileleri artı bağlam yuvası sınırları. |
+| `error.vr`         | **unverified** | `OSErrorKind` 15 varyantlı taşınabilir taksonomi ve hedef başına kod sınıflandırması (`native_error_kind`, `native_error_message`), `core-tests/sys/common` üzerinden geçişli olarak çalıştırılır. |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — birim, özellik ve regresyon paketleri, demet-yeni-tür (tuple-newtype) oluşturma üzerinden gidiş-dönüş yapan her C ABI takma adını (`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`) ve `CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR` nöbetçi değerlerini kapsar. |
 | `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — birim, özellik, entegrasyon ve regresyon paketleri; modüller arası serbest işlev çağrıları dahil olmak üzere tek bit, maske, alan maskesi ve çıkar-ekle gidiş-dönüşlerini kapsar. |
 | `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — `BarrierKind` varyantları ve dağıtımı, `compiler_barrier`/`dmb`, `MemoryFlags` bit alanı yasaları ve `MemoryRegion.end`/`.contains` `--interp` altında geçer. `MemoryFlags` sabitleri ve `MmioRegister<T, MODE>` / `VerifiedRegister` donanım eşlemeli yolları kısmi kalır. |
@@ -910,9 +1022,9 @@ yüzeyi üzerindeki doğruluk tablosudur.
 | **`windows/winsock2`** | **unverified** | [core-tests/sys/windows/winsock2](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/winsock2) — Windows soket sabitleri (`AF_INET6=23`, `SOL_SOCKET=0xFFFF`, `SO_ERROR=0x1007`, `INVALID_SOCKET`) ve `WindowsSockaddrIn` / `WindowsSockaddrIn6` düzenleri. `ws2_32.dll` FFI bağlamaları Windows çalıştırıcısına ertelenmiştir. |
 | **`windows/io`** | **unverified** | [core-tests/sys/windows/io](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/io) — `MAX_EVENTS=256`, zaman aşımı sabitleri ve `WindowsIoToken` gidiş-dönüşleri. `IocpDriver` ve asenkron G/Ç işlemleri Windows çalıştırıcısına ertelenmiştir. |
 | **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — Windows alt modülleri arasında şemsiye erişilebilirliği ve değer koruması — belgelenmiş her yeniden dışa aktarım (`NtStatus` + `STATUS_*` / `kernel32` `Handle` sabitleri + `GENERIC_`/`CREATE_`/`INFINITE`/`WAIT_`/`STD_*`/`INVALID_HANDLE_VALUE` / TLS sabitleri / zaman ölçeği merdiveni / winsock POSIX-uyumluluk ayrışma kataloğu) derleme zamanında çözümlenir ve çalışma zamanında beklenen değeri üretir. |
-| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — Birim, özellik, entegrasyon ve regresyon paketleri. `BumpAllocator` artım aritmetiği (hizalama yuvarlaması, ardışık ayırmalar, OOM nöbetçi değeri 0 döndürür, sıfırlama anlambilimi) + `used() + remaining() == capacity()` değişmezi + monoton azalan kalan + arabellek tabanına göre hizalama sözleşmesi + OOM-ofseti-ilerletmez kusur sınıfı sabitlemesi. Pozitif + sıfır kapasiteler üzerinde `RingBuffer` boş/dolu/uzunluk değişmezleri. `PanicAction` 3 varyantlı kapsamlı dağıtım. Entegrasyon: `Maybe<Int>` OOM hunisi + önyükleyici yapı tablosu örüntüsü + iki bağımsız ayırıcının birlikte yaşaması + `List<Int>` işaretçi toplama artan sırası. Uçucu (volatile) MMIO it/çek + `@cfg(runtime="embedded")` kapılı yollar (`set_panic_action` / `embedded_panic` / `Custom` işleyici) `vcs/specs/L0-critical/embedded/` altında izlenir. |
+| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — Birim, özellik, entegrasyon ve regresyon paketleri. `BumpAllocator` artım aritmetiği (hizalama yuvarlaması, ardışık ayırmalar, OOM nöbetçi değeri 0 döndürür, sıfırlama anlambilimi) + `used() + remaining() == capacity()` değişmezi + monoton azalan kalan + arabellek tabanına göre hizalama sözleşmesi + OOM-ofseti-ilerletmez kusur sınıfı sabitlemesi. Pozitif + sıfır kapasiteler üzerinde `RingBuffer` boş/dolu/uzunluk değişmezleri. `PanicAction` 3 varyantlı kapsamlı dağıtım. Entegrasyon: `Maybe<Int>` OOM hunisi + önyükleyici yapı tablosu örüntüsü + iki bağımsız ayırıcının birlikte yaşaması + `List<Int>` işaretçi toplama artan sırası. Uçucu (volatile) MMIO it/çek ve `@cfg(runtime="embedded")` kapılı yollar (`set_panic_action` / `embedded_panic` / `Custom` işleyici) dil düzeyindeki gömülü uyumluluk paketi tarafından kapsanır. |
 | `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — Birim, özellik, entegrasyon ve regresyon paketleri. `Int`/`Text`/`Bool`/`Int.max`/`Int.min` sınırları üzerinde `block_on` özdeşliği; 3 işlev biçimi üzerinde `spawn_sync` satır içi yürütme özdeşliği; `SyncChannel<T>` iki durumlu yaşam döngüsü (`Empty → Full(T) → Empty`) + `Full` üzerine gönderim mevcut olanı korur (kusur sınıfı sabitlemesi) + `Empty` üzerinde alım `None` döndürür + N döngülü değişim `Empty` durumuna döner; `Int` etki alanı üzerinde `NoOpMutex<T>` yük özdeşliği taraması + kilitle/kilidi aç değeri korur. Entegrasyon: `List<Int>`’i toplayıcıya boşaltan + alınanları `List` içine geri toplayan `SyncChannel` üretici/tüketici boru hattı + 8 döngülü yeniden iletim örüntüsü; `NoOpMutex<IntPair>` özel kayıt yükü. `@cfg(runtime="none")` derleme kipi kapı doğrulaması ve derleme zamanı `select`/kanal reddi ayrı olarak izlenir. |
-| `mod.vr` (şemsiye)| **complete** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — Birim, özellik, entegrasyon ve regresyon paketleri. Yol eşdeğerliği yasaları: `PAGE_SIZE ↔ common.PAGE_SIZE` / `MAX_CONTEXT_SLOTS ↔ common.MAX_CONTEXT_SLOTS` / `CONTEXT_STACK_DEPTH ↔ common.CONTEXT_STACK_DEPTH` / `USIZE_BITS ↔ bitfield.USIZE_BITS`. Sabit değişmezleri (`PAGE_SIZE` pozitif + ikinin kuvveti + ≥ 4096; `MAX_CONTEXT_SLOTS` pozitif + ikinin kuvveti; `USIZE_BITS` bayt katı + ≥ 32). `OSError`, `Fd`, `MemoryRegion`, `BarrierKind`, `MemoryFlags`, `InitError`, `TimeSpec`, `SysContextError`, `MemProt`, `MemoryOrdering`, `MapFlags` için şemsiye + doğrudan alt modül yolları boyunca tür kimliği koruması. Platform koşullu yeniden dışa aktarımlar (`linux`/`darwin`/`windows`) + `@cfg(runtime=*)` şemsiye bağlamaları platform başına vcs belirtimlerine ertelenmiştir. |
+| `mod.vr` (şemsiye)| **partial** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — `PAGE_SIZE`, `MAX_CONTEXT_SLOTS`, `CONTEXT_STACK_DEPTH`, `USIZE_BITS` ve yeniden dışa aktarılan türler (`OSError`, `Fd`, `MemoryRegion`, `BarrierKind`, `MemoryFlags`, `InitError`, `TimeSpec`, `SysContextError`, `MemProt`, `SysMemoryOrdering`, `MapFlags`) boyunca şemsiye yeniden dışa aktarım yolu eşdeğerliği ve sabit değişmezleri. Platform koşullu yeniden dışa aktarımlar (`linux`/`darwin`/`windows`) ve `@cfg(runtime=*)` bağlamaları hedefe özgü doğrulama gerektirir. |
 
 ---
 
@@ -1241,17 +1353,22 @@ public fn futex_wake(uaddr: &Int32, n: Int) -> Result<Int, OSError>
 // IoUringDriver, EpollDriver
 
 // Eşzamanlama ilkelleri (core.sys.linux.thread — futex tabanlı)
-// Thread, Mutex, Condvar, SpinLock
+// Thread (LinuxThread), LinuxMutex, LinuxCondvar, LinuxSpinLock
 ```
 
-#### Saf Verum Linux eBPF yükleyicisi (`sys.linux.bpf`) {#linux-ebpf-loader}
+#### Saf Verum Linux eBPF yükleyicisi (`core.sys.linux.bpf`) {#linux-ebpf-loader}
 
-`core.sys.linux.bpf` (`mod.vr`, `program.vr`, `map.vr`, `error.vr`),
-Linux eBPF program yüklemeyi, harita CRUD işlemlerini (`lookup` / `update` /
-`delete`) ve bağlamayı (XDP, TC, soket filtresi, izleme noktası, kprobe ve
-cgroup) doğrudan saf Verum’da, x86_64 ve aarch64 `<linux/bpf.h>` UAPI’si ile
-eşleşen ham `SYS_BPF`, `SYS_PERF_EVENT_OPEN` ve `SYS_IOCTL` sistem
-çağrıları üzerinden — sıfır libc ve sıfır C/C++ ara katmanıyla — uygular.
+`core.sys.linux.bpf` (`mod.vr`, `error.vr`, `map.vr`, `program.vr`),
+Linux eBPF program yüklemeyi, harita CRUD işlemlerini ve bağlamayı doğrudan
+saf Verum’da, x86_64 ve aarch64 `<linux/bpf.h>` UAPI’si ile eşleşen ham
+`SYS_BPF`, `SYS_PERF_EVENT_OPEN` ve `SYS_IOCTL` sistem çağrıları üzerinden —
+sıfır libc ve sıfır C/C++ ara katmanıyla — uygular.
+
+| Alt modül | Türler | İşlevler |
+|---|---|---|
+| `bpf.error` | `BpfError` (`OsError { errno }`, `VerifierRejected { log }`, `InvalidAttachType { program, attach }`, `FeatureNotSupported(Text)`, `MapTypeMismatch { expected, actual }`, `SizeMismatch { expected, actual }`, `NotFound`, `UnsupportedHelper(UInt32)`) | `Display`, `Debug`, `PartialEq`, `Eq` |
+| `bpf.map` | `MapType` (`Hash`, `Array`, `ProgArray`, `PerfEventArray`, `PercpuHash`, `PercpuArray`, `StackTrace`, `CgroupArray`, `LruHash`, `LpmTrie`, `Sockmap`, `RingBuf`, `BloomFilter`, …), `MapConfig`, `MapDescriptor` | `create_map(config: &MapConfig)`, `map_lookup(map, key)`, `map_update(map, key, value, flags)`, `map_delete(map, key)`, `map_iterate(map)` |
+| `bpf.program` | `ProgramType` (`SocketFilter`, `Kprobe`, `SchedCls`, `SchedAct`, `Tracepoint`, `Xdp`, `PerfEvent`, `CgroupSkb`, `Tracing`, `Lsm`, `Syscall`, …), `AttachType` (`CgroupInetIngress`, `XdpDrv`, `PerfEvent`, `TraceFentry`, …), `ProgramBytecode`, `ProgramDescriptor`, `Link` | `load_program(bytecode: &ProgramBytecode)`, `attach_xdp`, `attach_tc`, `attach_cgroup`, `attach_tracepoint`, `attach_kprobe` |
 
 ### macOS (`@cfg(target_os = "macos")`) {#macos-cfg-targetos-macos}
 

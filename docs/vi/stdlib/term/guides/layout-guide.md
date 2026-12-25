@@ -4,8 +4,10 @@ title: Công thức bố cục
 description: "Các mẫu bố cục phổ biến được giải quyết với TermLayout, FlexLayout và GridLayout."
 locale: "vi"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "d3ad7c06087765f5"
+canonicalSha256: "8259931366f80c6f"
 slug: "/vi/docs/stdlib/term/guides/layout-guide"
+status: unverified
+status_detail: "Hướng dẫn các mẫu bố cục của core.term.layout; core-tests/term/layout/constraint có độ bao phủ một phần, trong khi các bộ kiểm thử rect, flex và grid vẫn chưa được xác minh."
 ---
 
 # Công thức bố cục {#layout-recipes}

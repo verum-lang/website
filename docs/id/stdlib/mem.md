@@ -5,17 +5,35 @@ description: Referensi Generasional Berbasis Kapabilitas — Heap, Shared, aloka
 status: partial
 locale: "id"
 canonicalId: "stdlib/mem"
-canonicalSha256: "20456ec176a4e1e1"
+canonicalSha256: "417f97548e4a9ae1"
 slug: "/id/docs/stdlib/mem"
 ---
 
 # `core.mem` — Manajemen memori {#core-mem-memory-management}
 
-Implementasi CBGR (referensi generasional berbasis kapabilitas),
-model referensi tiga tingkat, dan tumpukan alokator. Kode pengguna
-umumnya berinteraksi dengan `Heap`, `Shared`, dan referensi melalui
-[`base`](/id/docs/stdlib/base); halaman ini mendokumentasikan API `mem` lengkap
-bagi pemrogram sistem.
+`core.mem` adalah lapisan manajemen memori **Cincin 1 (`platform`)** yang mengimplementasikan CBGR (Capability-Based Generational References / Referensi Generasional Berbasis Kapabilitas), representasi referensi tiga tingkat (`ThinRef`, `FatRef`), atenuasi kapabilitas, reklamasi epoch dan pointer bahaya (hazard-pointer), arena bump generasional, serta tumpukan alokator bergaya Mimalloc (`Segment`, 73 kelas ukuran, `LocalHeap` lokal-thread).
+
+- **Jalur mount:** `mount core.mem.{...};` (untuk ekspor ulang akar) atau submodul eksplisit seperti `core.mem.hazard`, `core.mem.capability`, `core.mem.allocator`, dan `core.mem.arena`.
+- **Kapan menggunakan `core.mem` vs `core.base`:** Kode aplikasi umumnya mengalokasikan melalui `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>`, dan referensi bertipe dari [`core.base`](/id/docs/stdlib/base) (di dalam `core.prelude`). Gunakan `core.mem` saat menulis alokator kustom, arena bercakupan, pembaca bebas-kunci yang dilindungi pointer bahaya, logika atenuasi kapabilitas, atau diagnostik runtime.
+
+```verum
+mount core.mem.{
+    GenerationalArena, ArenaConfig,
+    CAP_OWNED, CAP_READ_ONLY, delegate_capability, validate_read, validate_write,
+};
+
+fn main() {
+    let mut arena = GenerationalArena.with_config(ArenaConfig.default());
+    let addr = arena.alloc(64);
+    assert(addr != 0 && arena.contains_ptr(addr));
+
+    let read_only = delegate_capability(CAP_OWNED, CAP_READ_ONLY).unwrap();
+    assert(validate_read(read_only) && !validate_write(read_only));
+
+    arena.reset();
+    arena.destroy();
+}
+```
 
 ## Status modul {#module-status}
 
@@ -79,9 +97,9 @@ untuk cakupan pastinya.
 | `header.vr` | `AllocationHeader` (metadata CBGR 32-byte), alias `MemValidationError` / `ValidationError`, bit `FLAG_*` |
 | `thin_ref.vr` | `ThinRef<T>` (16 byte), `ThinRefGuard<T>`, `deref_thin` |
 | `fat_ref.vr` | `FatRef<T>` (32 byte) |
-| `hazard.vr` | `HazardGuard` — perlindungan untuk alokasi yang dipensiunkan secara eksplisit |
+| `hazard.vr` | `HazardGuard`, `HazardDomain`, `GLOBAL_HAZARD_DOMAIN`, `HazardStats`, `acquire_hazard`, `retire_hazard`, `retire_cbgr_raw`, `retire_cbgr_with_drop`, `force_reclaim_all`, `cleanup_thread_hazards` |
 | `epoch.vr` | `EpochManager` — pelacakan epoch dan callback invalidasi |
-| `capability.vr` | bit `Capability` — read/write/execute/delegate/revoke/borrowed/mutable/no-escape; `pack_epoch_caps` / `unpack_*` |
+| `capability.vr` | `MemCapability` + bit `CAP_*`, pembantu containment/atenuasi/delegasi/pencabutan/validasi, `pack_epoch_caps` / `unpack_epoch` / `unpack_caps` |
 | `arena.vr` | `GenerationalArena`, `ArenaConfig`, `ArenaSnapshot`, `ArenaError` — arena bump byte dengan pertumbuhan penyemat berpotongan dan invalidasi generasi O(1) |
 | `segment.vr` | `Segment` — wilayah virtual 32 MiB, bergaya mimalloc |
 | `size_class.vr` | tabel kelas ukuran 73-bin (bergaya Mimalloc); `size_to_bin` / `bin_to_size` / `aligned_size` |
@@ -480,11 +498,54 @@ Tidak ada `is_aligned(value, align)` — ujilah sebagai
 
 ## Pointer bahaya {#hazard-pointers}
 
-Pembaca memanggil `acquire_hazard(ptr)`, memeriksa ulang sumber bersama yang menyuplai pointer tersebut, dan menjaga `HazardGuard` yang dikembalikan tetap hidup sepanjang akses. Setiap thread dapat memegang delapan pelindung (guard). Melepaskan (drop) pelindung membebaskan slotnya untuk segera digunakan kembali, dalam urutan apa pun. Metode pengonsumsi `guard.release()` mengakhiri perlindungan secara eksplisit.
+Pembaca memanggil `acquire_hazard(ptr)`, memeriksa ulang sumber bersama yang menyuplai pointer tersebut, dan menjaga `HazardGuard` yang dikembalikan tetap hidup sepanjang akses. Setiap thread dapat memegang delapan pelindung (guard). Melepaskan (drop) pelindung membebaskan slotnya untuk segera digunakan kembali, dalam urutan apa pun. Metode pengonsumsi `guard.release()` mengakhiri perlindungan secara eksplisit, dan `guard.release_in_place()` menghapus publikasi secara idempoten (digunakan oleh drop pembungkus seperti `ThinRefGuard<T>`).
 
-Thread pemilik menghapus alokasi dari publikasi bersama sebelum memanggil `unsafe { retire_hazard(ptr, size); }` tepat satu kali. Teruskan blok yang diperoleh dari `cbgr_alloc` atau `cbgr_allocate` beserta ukuran positif aslinya. Pemindaian melepaskan penyimpanan CBGR yang mendasarinya setelah pelindung terakhir yang melindungi alamat tersebut dilepaskan. `force_reclaim_all()` memindai pemensiunan tertunda dari semua thread. `cleanup_thread_hazards()` melepaskan pendaftaran thread pemanggil. Pelindung yang tetap hidup terus melindungi alokasinya.
+Thread pemilik menghapus alokasi dari publikasi bersama sebelum memanggil `unsafe { retire_hazard(ptr, size); }` tepat satu kali. Teruskan blok yang diperoleh dari `core.mem.allocator.cbgr_alloc` atau intrinsik tingkat rendah `core.intrinsics.runtime.cbgr.cbgr_allocate` beserta ukuran positif aslinya. Pemindaian melepaskan penyimpanan CBGR yang mendasarinya setelah pelindung terakhir yang melindungi alamat tersebut dilepaskan. `force_reclaim_all()` memindai pemensiunan tertunda dari semua thread. `cleanup_thread_hazards()` melepaskan pendaftaran thread pemanggil. Pelindung yang tetap hidup terus melindungi alokasinya.
 
 Dereferensi terperiksa melalui `ThinRef<T>.try_deref(&self) -> Result<ThinRefGuard<T>, UseAfterFreeError>` atau `deref_thin<T>(thin: &ThinRef<T>) -> Result<ThinRefGuard<T>, UseAfterFreeError>` mengembalikan `ThinRefGuard<T>` `affine` tercakup (mengimplementasikan `Deref<Target = T>`, `as_ref`, `as_ptr`, `release`, dan `Drop`). Setelah menolak pointer null dan kapabilitas baca yang hilang, `try_deref` mempublikasikan pointer bahaya dengan pengurutan `SeqCst` sebelum menjalankan validasi generasi dan epoch penuh pada setiap tingkat eksekusi termasuk AOT (tanpa pintasan null-saja), dan mempertahankan slot bahaya terpublikasi di dalam `ThinRefGuard<T>` di seluruh pembacaan hingga pelindung dilepaskan. Peminjaman yang diturunkan melalui `*guard` atau `guard.as_ref()` terikat secara statis pada cakupan pelindung (`E312` menolak peminjaman yang lolos). `Heap<T>.drop` dan `cbgr_dealloc` mengoordinasikan pemensiunan melalui `core.mem.hazard`: generasi dicabut segera sementara penghancuran payload dan dealokasi fisik ditangguhkan hingga semua pelindung bahaya aktif dilepaskan, mengambil kembali secara deterministik ketika pelindung pelindung terakhir dilepaskan.
+
+### Domain bahaya, pelindung, dan API pemensiunan CBGR {#hazard-domain-guard-and-cbgr-retirement-api}
+
+`HazardGuard`, `HazardStats`, `acquire_hazard`, `retire_hazard`, `hazard_stats`, dan `force_reclaim_all` diekspor ulang di `core.mem`. Pasang `HazardDomain`, `GLOBAL_HAZARD_DOMAIN`, `hazard_domain_active`, `retire_cbgr_raw`, `retire_cbgr_with_drop`, `cleanup_thread_hazards`, dan konstanta penyetelan langsung dari `core.mem.hazard`.
+
+```verum
+// Handle domain bahaya di seluruh proses (pasang dari core.mem.hazard)
+public type HazardDomain is {};
+public const GLOBAL_HAZARD_DOMAIN: HazardDomain = HazardDomain {};
+
+implement HazardDomain {
+    public fn advance_epoch(&self) -> Int;   // fetch-add AcqRel; mengembalikan epoch sebelumnya
+    public fn current_epoch(&self) -> Int;   // pemuatan Acquire
+}
+
+// Pemeriksaan jalur cepat: true setelah ada thread yang mempublikasikan pointer bahaya
+public fn hazard_domain_active() -> Bool;
+
+// Pelindung publikasi slot-tunggal affine
+public type affine HazardGuard is { ... };
+
+implement HazardGuard {
+    public fn ptr(&self) -> &unsafe Byte;
+    public fn is_protecting(&self, ptr: &unsafe Byte) -> Bool;
+    public fn release(self);
+    public fn release_in_place(&mut self);   // idempoten; memicu reklamasi jika ada pemensiunan tertunda
+}
+
+// Akuisisi, pemensiunan, reklamasi, dan pembongkaran thread
+public fn acquire_hazard(ptr: &unsafe Byte) -> HazardGuard;
+public unsafe fn retire_hazard(ptr: &unsafe Byte, size: Int);
+public unsafe fn retire_cbgr_raw(ptr: &unsafe Byte);
+public unsafe fn retire_cbgr_with_drop(ptr: &unsafe mut Byte, drop_fn: async fn(&unsafe mut Byte));
+public fn force_reclaim_all();
+public fn cleanup_thread_hazards();
+```
+
+| Fungsi | Perilaku |
+|---|---|
+| `retire_hazard(ptr, size)` | Membatalkan validitas generasi CBGR dan mengantrekan `ptr` (dari `cbgr_alloc` atau `core.intrinsics.runtime.cbgr.cbgr_allocate`) untuk `cbgr_deallocate` tertunda; memicu `force_reclaim_all()` setelah `RETIRED_THRESHOLD` tercapai. Panik jika `ptr` null atau `size <= 0`. |
+| `retire_cbgr_raw(ptr)` | Digunakan oleh `cbgr_dealloc`. Mengambil jalur cepat langsung ke `cbgr_deallocate` ketika tidak ada domain bahaya yang aktif; jika tidak, mencabut generasi (`SeqCst`) dan membebaskan segera jika tidak terlindungi, atau mengantrekan jika ada `HazardGuard` hidup yang menyematkan `ptr`. |
+| `retire_cbgr_with_drop(ptr, drop_fn)` | Digunakan oleh `Heap<T>.drop`. Mencabut generasi (`SeqCst`) terlebih dahulu, lalu menjalankan `drop_fn(ptr)` dan `cbgr_deallocate` segera saat tidak terlindungi, atau menunda penghancuran payload maupun dealokasi hingga pelindung terakhir yang melindungi dilepaskan. |
+| `GLOBAL_HAZARD_DOMAIN.advance_epoch()` / `current_epoch()` | Memajukan atau membaca penghitung epoch domain bahaya secara atomik (`AcqRel` / `Acquire`). |
 
 ### Observabilitas — `HazardStats` {#observability-hazardstats}
 
@@ -580,6 +641,8 @@ fn invalidate_epoch_cache();
 
 ## Kapabilitas {#capabilities}
 
+`core.mem.capability` (diekspor ulang sepenuhnya di `core.mem`) mendefinisikan kisi kapabilitas monotonik yang dibawa dalam 16 bit rendah dari setiap `ThinRef` dan `FatRef`. Kapabilitas hanya dapat dipersempit (atenuasi) — setelah dihapus, hak tidak dapat dipulihkan tanpa membuat referensi baru dari pemilik berhak lebih tinggi.
+
 ```verum
 // Bitflag mentah, satu per kapabilitas.
 const CAP_READ:      UInt16 = 1 << 0;
@@ -602,14 +665,61 @@ const CAP_BORROW_MUT:    UInt16 = CAP_READ | CAP_WRITE | CAP_BORROWED
                                 | CAP_MUTABLE;
 const CAP_EXECUTABLE:    UInt16 = CAP_READ | CAP_EXECUTE;
 
-// Dan pembungkus aman-tipe atas delapan bit yang sama.
-type Capability is
+// Pembungkus aman-tipe atas delapan bit kapabilitas memori.
+public type MemCapability is
     | Read | Write | Execute | Delegate
     | Revoke | Borrowed | Mutable | NoEscape
     ;
 
-implement Capability {
-    fn to_bit(&self) -> UInt16;
+implement MemCapability {
+    public fn to_bit(&self) -> UInt16;
+    public fn is_present(&self, flags: UInt16) -> Bool;
+}
+```
+
+### Pembantu kapabilitas (`core.mem.capability`) {#capability-helpers-core-mem-capability}
+
+Semua fungsi pembantu di bawah ini diekspor ulang dari `core.mem`:
+
+| Kategori | Fungsi | Semantik |
+|---|---|---|
+| **Containment** | `has_capability(flags: UInt16, cap: UInt16) -> Bool` | `true` ketika `(flags & cap) != 0`. |
+| **Containment** | `has_all_capabilities(flags: UInt16, required: UInt16) -> Bool` | `true` ketika setiap bit di dalam `required` ada pada `flags`. |
+| **Atenuasi** | `attenuate(flags: UInt16, mask: UInt16) -> UInt16` | Hanya mempertahankan bit pada `flags & mask` (penyempitan monotonik). |
+| **Atenuasi** | `remove_capability(flags: UInt16, to_remove: UInt16) -> UInt16` | Menghapus bit yang ditentukan (`flags & !to_remove`). |
+| **Predikat** | `can_delegate(flags: UInt16) -> Bool` | Menguji `CAP_DELEGATE`. |
+| **Predikat** | `can_revoke(flags: UInt16) -> Bool` | Menguji `CAP_REVOKE`. |
+| **Predikat** | `is_borrowed(flags: UInt16) -> Bool` | Menguji `CAP_BORROWED`. |
+| **Predikat** | `can_mutate(flags: UInt16) -> Bool` | Mensyaratkan **baik** `CAP_MUTABLE` maupun `CAP_WRITE`. |
+| **Predikat** | `can_execute(flags: UInt16) -> Bool` | Menguji `CAP_EXECUTE`. |
+| **Delegasi** | `delegate_capability(parent_caps: UInt16, requested: UInt16) -> Maybe<UInt16>` | Mengembalikan `Maybe.Some(requested)` jhj `can_delegate(parent_caps)` dan `has_all_capabilities(parent_caps, requested)`; jika tidak `Maybe.None`. |
+| **Pencabutan** | `revoke_capability(caps: UInt16, to_revoke: UInt16) -> Maybe<UInt16>` | Mengembalikan `Maybe.Some(caps & !to_revoke)` jhj `can_revoke(caps)`; jika tidak `Maybe.None`. |
+| **Preset** | `owned_capabilities() -> UInt16` | Mengembalikan `CAP_OWNED`. |
+| **Preset** | `shared_borrow_capabilities() -> UInt16` | Mengembalikan `CAP_BORROW_SHARED`. |
+| **Preset** | `mutable_borrow_capabilities() -> UInt16` | Mengembalikan `CAP_BORROW_MUT`. |
+| **Validasi** | `validate_read(flags: UInt16) -> Bool` | Mensyaratkan `CAP_READ`. |
+| **Validasi** | `validate_write(flags: UInt16) -> Bool` | Mensyaratkan baik `CAP_WRITE` maupun `CAP_MUTABLE`. |
+| **Validasi** | `validate_execute(flags: UInt16) -> Bool` | Mensyaratkan `CAP_EXECUTE`. |
+| **Pengemasan** | `pack_epoch_caps(epoch: UInt16, capabilities: UInt16) -> UInt32` | Mengemas epoch pada bit 16..31 dan kapabilitas pada bit 0..15. |
+| **Pengemasan** | `unpack_epoch(epoch_and_caps: UInt32) -> UInt16` | Mengekstrak epoch 16-bit atas dari word referensi. |
+| **Pengemasan** | `unpack_caps(epoch_and_caps: UInt32) -> UInt16` | Mengekstrak kapabilitas 16-bit bawah dari word referensi. |
+
+```verum
+mount core.mem.{
+    MemCapability, CAP_OWNED, CAP_READ_ONLY, CAP_WRITE,
+    delegate_capability, revoke_capability, pack_epoch_caps, unpack_epoch, unpack_caps,
+};
+
+fn main() {
+    let sub = delegate_capability(CAP_OWNED, CAP_READ_ONLY).unwrap();
+    assert(MemCapability.Read.is_present(sub));
+    assert(!MemCapability.Write.is_present(sub));
+    assert(delegate_capability(sub, CAP_READ_ONLY).is_none()); // tidak ada CAP_DELEGATE
+
+    let ro_owner = revoke_capability(CAP_OWNED, CAP_WRITE).unwrap();
+    let packed = pack_epoch_caps(7_u16, ro_owner);
+    assert_eq(unpack_epoch(packed), 7_u16);
+    assert_eq(unpack_caps(packed), ro_owner);
 }
 ```
 
@@ -892,15 +1002,41 @@ Setiap halaman slab mencadangkan 128 byte untuk header-nya. Penyimpanan bloknya 
 
 ## Tipe galat CBGR {#cbgr-error-types}
 
-Permukaan validasi referensi mengembalikan dua tipe jumlah galat:
+Permukaan validasi referensi mengembalikan dua tipe galat: rekaman `UseAfterFreeError` dan tipe jumlah 4-varian `RevocationError`.
 
-### `UseAfterFreeError` {#useafterfreeerror}
+### `UseAfterFreeError` — tipe rekaman {#useafterfreeerror-record-type}
+
+```verum
+public type UseAfterFreeError is {
+    expected_gen:   UInt32,
+    expected_epoch: UInt16,
+    actual:         Maybe<(UInt32, UInt16)>,
+    type_name:      Text,
+    description:    Text,
+};
+
+implement UseAfterFreeError {
+    public fn new(
+        expected_gen: UInt32, actual_gen: UInt32,
+        expected_epoch: UInt16, actual_epoch: UInt16,
+        type_name: Text,
+    ) -> UseAfterFreeError;
+    public fn null_pointer(type_name: Text) -> UseAfterFreeError;
+    public fn capability_violation(capability: Text, type_name: Text) -> UseAfterFreeError;
+
+    public fn expected_snapshot(&self) -> (UInt32, UInt16);
+    public fn actual_snapshot(&self) -> Maybe<(UInt32, UInt16)>;
+    public fn type_name(&self) -> &Text;
+    public fn message(&self) -> Text;
+}
+```
 
 `expected_snapshot()` mengembalikan generasi dan epoch yang tersimpan di dalam referensi.
 `actual_snapshot()` mengembalikan `Maybe.Some((generation, epoch))` ketika pemeriksaan
 mengamati kedua nilai tersebut. Referensi null, penolakan kapabilitas, ketidakcocokan pemilik,
 atau pemeriksaan alokasi yang hanya mengembalikan boolean membawa `Maybe.None`.
 `type_name()` mengidentifikasi tipe nilai. `message()` mendeskripsikan penolakan tersebut.
+Mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq`.
 
 ```verum
 mount core.base.memory.Heap;
@@ -913,7 +1049,7 @@ fn main() {
     let (mut owner, snapshot) = unsafe { thin_ref_from_heap(Heap.new(41), CAP_READ) };
     let err = snapshot.try_with_mut(&mut owner, set_value).unwrap_err();
     assert(err.actual_snapshot().is_none());
-    assert(err.message().contains("write"));
+    assert(err.message().contains(&"write"));
     assert(*owner.as_ref() == 41);
 }
 ```
@@ -926,7 +1062,7 @@ ketika kedua nilai yang diamati tersedia. `null_pointer(type_name)` dan
 ### `RevocationError` — tipe jumlah 4-varian {#revocationerror-4-variant-sum}
 
 ```verum
-type RevocationError is
+public type RevocationError is
     | NullPointer          { type_name: Text }
     | CapabilityViolation  { type_name: Text }
     | AlreadyRevoked       { type_name: Text }
@@ -934,12 +1070,15 @@ type RevocationError is
     ;
 
 implement RevocationError {
-    fn null_pointer(type_name: Text) -> RevocationError;
-    fn capability_violation(type_name: Text) -> RevocationError;
-    fn already_revoked(type_name: Text) -> RevocationError;
-    fn internal_error(type_name: Text, reason: Text) -> RevocationError;
+    public fn null_pointer(type_name: Text) -> RevocationError;
+    public fn capability_violation(type_name: Text) -> RevocationError;
+    public fn already_revoked(type_name: Text) -> RevocationError;
+    public fn internal_error(type_name: Text, reason: Text) -> RevocationError;
+    public fn message(&self) -> Text;
 }
 ```
+
+Mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq`.
 
 ---
 
@@ -1209,7 +1348,7 @@ cadangan yang tidak dipilih maupun dikembalikan — perlakukan tingkat bukan-nol
 
 ---
 
-## Referensi silang {#cross-references}
+## Lihat juga {#cross-references}
 
 - **[Bahasa → model memori](/id/docs/language/memory-model)** — penjelasan tingkat pengguna.
 - **[Bahasa → referensi](/id/docs/language/references)** — `&T` / `&checked T` / `&unsafe T`.

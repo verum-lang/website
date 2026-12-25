@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` là mô-đun yếu nhất trong cây mã nguồn — phép phủ định dấu trên một receiver kiểu số nguyên không điều phối (dispatch) được, và các lỗi phía sau đều bắt nguồn từ đó. `bigint` đã hoàn chỉnh."
 locale: "vi"
 canonicalId: "stdlib/text"
-canonicalSha256: "41c6139ab2528a82"
+canonicalSha256: "f5c60aceb6bb37c6"
 slug: "/vi/docs/stdlib/text"
 ---
 
@@ -29,37 +29,55 @@ slug: "/vi/docs/stdlib/text"
 > được đánh dấu `@ignore`. Khi một khiếm khuyết được đóng lại, việc gỡ bỏ `@ignore` sẽ
 > lập tức chuyển bài kiểm thử sang trạng thái đạt.
 
-`Text` là kiểu chuỗi của Verum: mã hóa UTF-8, có thể thay đổi tại chỗ thông qua `&mut`, với
+`Text` là kiểu chuỗi UTF-8 của Verum: có thể thay đổi tại chỗ thông qua `&mut`, với
 lưu trữ chuỗi ngắn (small-string storage) cho các giá trị ngắn. Các trường nguồn của nó là
 `{ptr: &unsafe Byte, len: Int, cap: Int}`. Hệ thống thời gian chạy (runtime) cũng theo dõi quyền sở hữu
 vùng nhớ; chỉ riêng dung lượng (capacity) không xác định được bộ cấp phát hoặc cho phép giải phóng
 bộ đệm. Các trường này không định nghĩa một ABI ngoại tuyến khả chuyển.
 
+- **Vị trí Ring (`core/rings.toml`):** `text.text`, `text.char` và `text.binary64` (phân tích thập phân sang binary64 theo IEEE 754) nằm ở **Ring 0 (`primitive`)**, và `Text` được tái xuất tự động bởi `core.prelude`. Mô-đun gộp `core.text` cùng `format`, `regex`, `builder`, `case_fold`, `tagged_literals` và `numeric` nằm ở **Ring 2 (`data`)**.
+- **Đường dẫn gắn kết (`mount`):** `Text` khả dụng không cần `mount`; có thể gắn thêm các hàm trợ giúp từ `core.text.{...}`, `core.text.prelude.*`, hoặc các mô-đun con cụ thể (`core.text.regex`, `core.text.builder`, `core.text.case_fold`, `core.text.numeric.*`).
+
+```verum
+mount core.text.builder.TextBuilder;
+mount core.text.regex.Regex;
+
+fn main() {
+    let mut b = TextBuilder.with_capacity(32);
+    b.push(&"hello, ");
+    b.push(&"verum");
+    let greeting = b.into_text();
+
+    let re = Regex.new("v[a-z]+").unwrap();
+    assert_eq(re.find(&greeting), Maybe.Some("verum".clone()));
+}
+```
+
 | Tệp | Nội dung bên trong | Trạng thái |
 |---|---|---|
-| [`text.vr`](#text) | `Text` + bề mặt API hơn 100 phương thức | **partial** — [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) |
-| [`char.vr`](#char) | `Char` + phân loại, chuyển đổi, `CharPattern`, `GeneralCategory` | **partial** — [core-tests/text/char](https://github.com/verum-lang/verum/tree/main/core-tests/text/char) |
-| [`format.vr`](#formatting-write) | `Formatter`, `FormatSpec`, `Alignment`, `Sign`, `DebugStruct`/`Tuple`/`List`/`Map`, `Write`, `print`/`println`/`eprint`/`eprintln`, `dbg`, `format_display`, `format_debug` | **stable** — [core-tests/text/format](https://github.com/verum-lang/verum/tree/main/core-tests/text/format) |
-| [`regex.vr`](#regex) | `Regex`, `RegexError` — 7 thao tác trên bộ máy thuần Verum (`regex_engine.vr`), độc lập với tầng thực thi | **stable** — [core-tests/text/regex](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex) |
+| [`text.vr`](#text) | API UTF-8 của `Text`, các trình lặp (`Chars`, `ByteIter`, `CharIndices`, `Lines`, `TextMatches`, `TextMatchIndices`), `Utf8Error`, `Utf16Error` | **partial** — [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) |
+| [`char.vr`](#char) | Phân loại `Char`, mã hóa UTF-16, `CharPattern`, `GeneralCategory` | **partial** — [core-tests/text/char](https://github.com/verum-lang/verum/tree/main/core-tests/text/char) |
+| [`format.vr`](#formatting-write) | `Formatter`, `FormatSpec`, `TextAlignment`, `Sign`, `FmtResult`, `DebugStruct`/`Tuple`/`List`/`Map`, `WriteError`/`WriteErrorKind`, `LowerHex`/`UpperHex`/`Binary`/`Octal`/`LowerExp`/`UpperExp`, `int_to_text`/`int_to_text_radix`, `print`/`println`/`eprint`/`eprintln`, `dbg`, `format_display`, `format_debug` | **stable** — [core-tests/text/format](https://github.com/verum-lang/verum/tree/main/core-tests/text/format) |
+| [`regex.vr`](#regex) | `Regex`, `RegexError` — bảy thao tác trên bộ máy thuần Verum (`regex_engine.vr`), độc lập với tầng thực thi | **stable** — [core-tests/text/regex](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex) |
 | [`tagged_literals.vr`](#tagged-literals) | Các trình xác thực thời gian chạy `validate_json` / `validate_sql` / `validate_uri` | **stable** — [core-tests/text/tagged_literals](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals) |
-| [`case_fold.vr`](#case-folded-comparison) | `fold_char_ascii` / `fold_byte_ascii` / `fold_text_ascii` / `compare_ascii_nocase` / `equal_ascii_nocase` (SQLite NOCASE) | **stable** — [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) |
+| [`case_fold.vr`](#case-folded-comparison) | `fold_char_ascii` / `fold_byte_ascii` / `fold_text_ascii` / `compare_ascii_nocase` / `equal_ascii_nocase` (chỉ ASCII theo SQLite `NOCASE`) | **stable** — [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) |
 | [`builder.vr`](#textbuilder) | `TextBuilder` — xây dựng chuỗi gia tăng | **stable** — [core-tests/text/builder](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder) |
-| [`numeric/`](#numeric-text-representations) | `Decimal`, `BigInt`, `BigDecimal`, `Rational`, `Modular` | **unverified** — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
+| [`numeric/`](#numeric-text-representations) | `Decimal`, `BigInt`, `BigDecimal`, `Rational`, `modular` | **unverified** — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
 
-Từ vựng trạng thái — giống với bộ từ vựng mà `core-tests/` sử dụng. Lưu ý rằng các hàng trên không mang liên kết tới thư mục tuân thủ, nên khác với các trang thư viện chuẩn khác, không có mục nào ở đây có thể đối chiếu với hồ sơ riêng của bộ kiểm thử:
+Từ vựng trạng thái — dùng chung với bảng kiểm kê tuân thủ (`core-tests/INVENTORY.md`); mọi hàng mô-đun ở trên và trong [Tuân thủ và các hạn chế đã biết](#conformance-defects) đều liên kết trực tiếp tới thư mục bộ kiểm thử tuân thủ của nó:
 
 | Trạng thái | Ý nghĩa |
 |---|---|
 | **complete** | Bao gồm mọi yêu cầu của **stable**, cộng thêm ngưỡng bao phủ mà bảng kiểm kê tuân thủ đặt ra cho mức cao nhất: các quy luật đại số được ghim bằng kiểm thử thuộc tính (property test), tích hợp chéo thư viện chuẩn được xác minh, và các phát hiện kiểm toán của mô-đun đã được xử lý hoặc định tuyến. Một mô-đun **stable** nâng cấp lên **complete** khi các điều kiện đó hoàn tất — hai trạng thái này không đồng nghĩa. |
 | **stable** | Mọi phương thức công khai đều được kiểm thử tuân thủ. Các quy luật đại số được ghim bằng kiểm thử thuộc tính vét cạn hoặc trên miền lớn. Tích hợp chéo thư viện chuẩn đã được xác minh. Trình thông dịch và AOT đồng nhất trên mọi bài kiểm thử. An toàn để phụ thuộc trong môi trường sản xuất. |
-| **partial** | Một tập con của API công khai được kiểm thử tuân thủ và ổn định. Phần còn lại được kiểm tra trong `regression_test.vr` thông qua các bài kiểm thử gắn `@ignore` nhằm ghim những khiếm khuyết cụ thể đang chặn mức độ bao phủ. Bề mặt API không bị bỏ qua đều an toàn; mọi phần khác được ghi chép theo từng mô-đun dưới mục "Open defects" (Các khiếm khuyết đang mở). |
+| **partial** | Một tập con của API công khai được kiểm thử tuân thủ và ổn định. Phần còn lại được kiểm tra trong `regression_test.vr` thông qua các bài kiểm thử gắn `@ignore` nhằm ghim những khiếm khuyết cụ thể đang chặn mức độ bao phủ. Bề mặt API không bị bỏ qua đều an toàn; mọi phần khác được ghi chép theo từng mô-đun dưới mục "Tuân thủ và các hạn chế đã biết". |
 | **regression-only** | Mô-đun bị chặn bởi các khiếm khuyết cấp thư viện chuẩn thượng nguồn hoặc cấp ngôn ngữ. Các bài kiểm thử API công khai chưa vượt qua — chỉ tồn tại các kiểm thử hồi quy `@ignore` để khóa hình thái lỗi. Tránh dùng trong sản xuất cho đến khi được nâng hạng. |
 | **undocumented** | Tài liệu trong tham chiếu này có tính chuẩn tắc, nhưng mô-đun chưa được đưa qua bộ kiểm thử tuân thủ `core-tests/`. Trang hiện tại là ảnh chụp nỗ lực tối đa từ mã nguồn; nó có thể lệch so với hành vi thời gian chạy. |
 | **unverified** | Bộ kiểm thử tuân thủ chưa được chạy trên mô-đun này, nên không có thông tin nào trên hàng của nó là kết quả đo đạc. Khác với **undocumented**: mô-đun ĐÃ được định tuyến vào `core-tests/`, nhưng chưa có kết quả nào được ghi nhận kể từ khi phép kiểm tra hoạt động bắt đầu yêu cầu một kết quả. |
 
-`Text` triển khai các giao thức: `Clone`, `Drop`, `Eq`, `Ord`, `Hash`, `Default`,
-`Length`, `Debug`, `Display`, `AsRef<[Byte]>`, `Add`, `Add<&Text>`,
-`AddAssign<Text>`, `AddAssign<&Text>`, `From<&str>`, `From<Char>`,
+`Text` triển khai các giao thức: `Clone`, `Drop`, `PartialEq`, `Eq`, `Ord`, `Hash`, `Default`,
+`Length`, `Debug`, `Display`, `AsRef<[Byte]>`, `Unpin`, `Add`, `Add<&Text>`,
+`AddAssign<Text>`, `AddAssign<&Text>`, `From<&Text>`, `From<Char>`,
 `FromStr` (và `FromStr` cho mọi kiểu nguyên thủy thông qua `Text`), `FromIterator<Char>`,
 `Extend<Char>`, `Extend<Text>`.
 
@@ -268,10 +286,10 @@ s.lines() -> Lines
 ```
 
 > **Hợp đồng thứ tự của `rsplit`.**
-> `"a,b,c".rsplit(",")` → `["c", "b", "a"]` và
-> `"a,b,c,d".rsplitn(2, ",")` → `["d", "a,b,c"]` — thứ tự từ phải sang trái
-> theo chuẩn công nghiệp. Được ghim bởi
-> `core-tests/text/text/regression_test.vr::regression_z_rsplit*`.
+> `"a,b,c".rsplit(&",")` → `["c", "b", "a"]` và
+> `"a,b,c,d".rsplitn(2, &",")` → `["d", "a,b,c"]` — thứ tự từ phải sang trái
+> theo chuẩn công nghiệp, được ghim bởi các kiểm thử `regression_z_rsplit*`
+> trong `core-tests/text/text/regression_test.vr`.
 
 ### Cắt tỉa & Gọt bỏ {#trimming-stripping}
 
@@ -282,6 +300,9 @@ s.trim_end() -> Text
 s.trim_matches(pattern: &Text) -> Text
 s.trim_start_matches(pattern: &Text) -> Text
 s.trim_end_matches(pattern: &Text) -> Text
+s.trim_matches_char(ch: Char) -> Text          // một Char đơn lẻ không cấp phát Text 1 ký tự
+s.trim_start_matches_char(ch: Char) -> Text
+s.trim_end_matches_char(ch: Char) -> Text
 s.strip_prefix(prefix: &Text) -> Maybe<Text>   // Some(phần_còn_lại) nếu khớp, ngược lại None
 s.strip_suffix(suffix: &Text) -> Maybe<Text>
 s.remove_prefix(prefix: &Text) -> Text         // phần còn lại nếu khớp, ngược lại self
@@ -515,7 +536,7 @@ Các vị từ theo nhóm: `is_letter()`, `is_mark()`, `is_number()`,
 `is_punctuation()`, `is_symbol()`, `is_separator()`, `is_other()`.
 Triển khai `Debug`.
 
-### `CharPattern` — trait vị từ {#charpattern-predicate-trait}
+### `CharPattern` — giao thức vị từ ký tự {#charpattern-character-predicate-protocol}
 
 `CharPattern` được triển khai bởi `Char` (khớp chính nó), `fn(Char) -> Bool`
 (vị từ tùy ý), `AnyChar` (tạo từ `char_any_of(&[c1, c2, ...])`),
@@ -531,8 +552,13 @@ public fn char_range(start: Char, end: Char) -> CharRange;
 
 pattern.matches(c: Char) -> Bool
 
-// Được sử dụng bởi Text.trim_matches, Text.split, v.v.
-s.trim_matches(char_any_of(&[' ', '\t', '\n']))
+// Kiểm thử từng ký tự riêng lẻ bằng CharPattern:
+let ws = char_any_of(&[' ', '\t', '\n']);
+assert(ws.matches('\t'));
+
+// Text.trim_matches nhận &Text; hãy dùng trim_matches_char cho một Char đơn lẻ:
+let clean = "---hello---".trim_matches(&"-");
+let trimmed = "///path///".trim_matches_char('/');
 ```
 
 ---
@@ -581,20 +607,11 @@ f"{name:.5}"       // cắt ngắn còn 5 ký tự
 
 ---
 
-## Định dạng & `Write` {#formatting-write}
+## Định dạng {#formatting-write}
 
-### Giao thức `Write` {#write-protocol}
-
-Nơi mà thao tác định dạng ghi dữ liệu tới.
-
-```verum
-public type Write is protocol {
-    fn write(&mut self, bytes: &[Byte]) -> IoResult<Int>;
-    fn write_str(&mut self, s: &Text)   -> IoResult<()>;       // triển khai mặc định
-    fn write_char(&mut self, c: Char)   -> IoResult<()>;       // triển khai mặc định
-    fn flush(&mut self)                 -> IoResult<()>;
-};
-```
+:::note{title="Giao thức bộ nhận byte Write"}
+`core.text.format` không định nghĩa một giao thức `Write` riêng — [`core.io.protocols.Write`](/vi/docs/stdlib/io) là giao thức bộ nhận byte duy nhất trên toàn thư viện chuẩn. `core.text.format` cung cấp `WriteError` / `WriteErrorKind`, tái xuất các kiểu định dạng chuẩn tắc từ `core.base.protocols`, và định nghĩa các giao thức định dạng số chuyên biệt cùng các hàm trợ giúp in.
+:::
 
 ### `WriteError` & `WriteErrorKind` {#writeerror-writeerrorkind}
 
@@ -602,12 +619,14 @@ public type Write is protocol {
 public type WriteError      is { kind: WriteErrorKind };
 public type WriteErrorKind  is Io | BufferFull | Encoding;
 
-WriteError.io()           -> WriteError
-WriteError.buffer_full()  -> WriteError
+implement WriteError {
+    public fn io()           -> WriteError;
+    public fn buffer_full()  -> WriteError;
+}
 ```
 
-`WriteErrorKind` triển khai `Eq`, `Display`, `Debug`. `WriteError`
-triển khai `Eq`, `Display`, `Debug`.
+`WriteError.io()` và `WriteError.buffer_full()` là các hàm tạo công khai.
+`WriteErrorKind` và `WriteError` đều triển khai `PartialEq`, `Eq`, `Display`, và `Debug`.
 
 ### `TextAlignment` / `Sign` {#textalignment-sign}
 
@@ -647,15 +666,39 @@ Mỗi phương thức xây dựng đều trả về đặc tả đã cập nhậ
 
 ### `Formatter` / `TextFormatter` {#formatter-textformatter}
 
-Receiver trong mọi phần triển khai `Display` / `Debug`. Triển khai `Write`.
+Receiver trong mọi phần triển khai `Display` / `Debug` (`TextFormatter` là bí danh cho `Formatter`, được định nghĩa trong `core.base.protocols` và tái xuất bởi `core.text.format`). `Formatter` cung cấp các phương thức ghi nội tại (`write_str`, `write_char`, `write_bytes`, `write_int`, `write_float`), các hàm truy cập đặc tả (`width`, `precision`, `align`, `fill`, `alternate`), và các trình xây dựng debug có cấu trúc (`debug`, `debug_struct`, `debug_tuple`, `debug_list`, `debug_map`).
 
 ```verum
 implement Display for Point {
-    fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+    fn fmt(&self, f: &mut Formatter) -> FmtResult {
         f.write_str(&f"({self.x}, {self.y})")
     }
 }
+```
 
+### Các giao thức định dạng chuyên biệt {#specialized-formatting-protocols}
+
+`core.text.format` định nghĩa sáu giao thức định dạng chuyên biệt cho các biểu diễn số thay thế:
+
+| Giao thức | Đặc tả định dạng | Phương thức | Triển khai tích hợp |
+|---|---|---|---|
+| `LowerHex` | `{:x}` | `fn fmt_lower_hex(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `UpperHex` | `{:X}` | `fn fmt_upper_hex(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `Binary` | `{:b}` | `fn fmt_binary(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `Octal` | `{:o}` | `fn fmt_octal(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `LowerExp` | `{:e}` | `fn fmt_lower_exp(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Float` |
+| `UpperExp` | `{:E}` | `fn fmt_upper_exp(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Float` |
+
+Các hàm định dạng tiện ích trong `core.text.format`:
+
+```verum
+int_to_text(n: Int) -> Text                      // thập phân; xử lý an toàn Int.MIN
+int_to_text_radix(n: Int, radix: Int) -> Text    // cơ số 2..=36, chữ số viết thường
+format_hex(value: &Int) -> Text
+format_binary(value: &Int) -> Text
+format_octal(value: &Int) -> Text
+format_lower_exp(value: &Float) -> Text          // độ chính xác mặc định 6
+format_upper_exp(value: &Float) -> Text          // độ chính xác mặc định 6
 ```
 
 ### Trình trợ giúp Debug {#debug-helpers}
@@ -703,12 +746,25 @@ eprint(s: &Text)
 eprintln(s: &Text)
 
 format_debug<T: Debug>(value: &T) -> Text             // thuần túy
+format_debug_text(s: &Text) -> Text                   // thuần túy; Text được trích dẫn/thoát ký tự
 format_display<T: Display>(value: &T) -> Text         // thuần túy
 dbg<T: Debug>(value: T) -> T                          // in ra stderr, truyền qua giá trị
 ```
 
-`FormatResult` là `Result<(), FormatError>` — kiểu trả về chuẩn tắc của
+`FmtResult` là `Result<(), FormatError>` — kiểu trả về chuẩn tắc của
 `Display.fmt` và `Debug.fmt_debug`.
+
+### Các hằng số mô-đun và `core.text.prelude` {#module-constants-and-core-text-prelude}
+
+Được định nghĩa trong `core/text/mod.vr`:
+
+```verum
+public const SSO_CAPACITY: Int = 23;                // dung lượng byte chuỗi ngắn nội tuyến
+public const MAX_UTF8_BYTES: Int = 4;               // số byte UTF-8 tối đa cho mỗi Char
+public const REPLACEMENT_CHARACTER: Char = '\u{FFFD}';
+```
+
+Đối với các tệp thực hiện nhiều thao tác định dạng và xuất ra stdout/stderr, `mount core.text.prelude.*;` sẽ đưa `Text`, `Chars`, `print`, `println`, `eprint`, `eprintln`, `dbg`, `Formatter`, và `FormatSpec` vào phạm vi chỉ với một câu lệnh `mount`.
 
 ---
 
@@ -737,7 +793,7 @@ Trình đối khớp hỗ trợ các cấu trúc sau.
 |---------|-------|
 | literal, `\.` `\$` `\\` `\n` `\t` `\r` | các literal đã thoát |
 | `[a-z]`, `[^…]` | các dải + ký tự thoát trong lớp |
-| `\d \w \s` / `\D \W \S` | ngữ nghĩa ASCII (v1) |
+| `\d \w \s` / `\D \W \S` | ngữ nghĩa ASCII |
 | `.` | bất kỳ byte nào trừ `\n` |
 | `*` `+` `?` `{m}` `{m,}` `{m,n}` | tham lam (greedy), áp dụng cho MỌI nguyên tử bao gồm cả nhóm |
 | `(…)` | bắt nhóm theo vị trí; lượng từ trên nhóm dùng phần bắt của lần lặp cuối |
@@ -881,7 +937,7 @@ Năm mô-đun con dưới `core.text.numeric`:
 
 | Mô-đun | Kiểu | Mục đích |
 |---|---|---|
-| `decimal` | `Decimal { coefficient: Int, scale: Int }` | Độ chính xác cố định (scale 0..=18, hệ số i64). Bộ giải mã PG `NUMERIC`. Khối lượng công việc tài chính. |
+| `decimal` | `Decimal { coefficient: Int, scale: Int }` | Độ chính xác cố định (scale 0..=18, hệ số `Int` 64-bit có dấu). Bộ giải mã PG `NUMERIC`. Khối lượng công việc tài chính. |
 | `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | Số nguyên có dấu độ chính xác tùy ý (các đoạn cơ số `10^9`, little-endian). |
 | `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | Người anh em của Decimal với hệ số BigInt. Scale lên tới 1024. |
 | `rational` | `Rational { num: BigInt, den: BigInt }` | Số học hữu tỷ chính xác ở dạng rút gọn chuẩn tắc (GCD Euclid). |
@@ -1001,20 +1057,20 @@ fn word_freq(text: &Text) -> Map<Text, Int> {
 
 Bộ kiểm thử `core-tests/text/` ghim hợp đồng trên từng mô-đun con:
 
-| Mô-đun con | Trạng thái | Ghi chú hiện tại |
+| Mô-đun con | Trạng thái | Bộ kiểm thử tuân thủ & ghi chú hiện tại |
 |---|---|---|
-| `text/text` | **partial** | Việc phân giải tên theo phạm vi `mount` cho `core.text.ParseError` so với `core.cli.error.ParseError` vẫn còn hạn chế trong mã người dùng AOT. |
-| `text/char` | **partial** | Các phép phân loại và mã hóa Unicode cốt lõi đạt dưới trình thông dịch; các hồi quy trường hợp biên nhỏ vẫn đang được theo dõi. |
-| `text/case_fold` | **stable** | Tuân thủ gập chữ hoa/thường Unicode đầy đủ đạt dưới trình thông dịch. |
-| `text/builder` | **stable** | — |
-| `text/format` | **stable** | Sử dụng các gắn kết giải tham chiếu cục bộ tường minh cho các hàm trợ giúp định dạng `&Primitive` (xem bên dưới). |
-| `text/regex` | **stable** | — |
-| `text/tagged_literals` | **stable** | — |
-| `text/numeric/decimal` | **partial** | Phép phủ định số học và các phép toán phụ thuộc vẫn ở trạng thái một phần. |
-| `text/numeric/bigint` | **stable** | — |
-| `text/numeric/bigdecimal` | **partial** | Các hàm tạo và bộ bảo vệ dấu đạt; phép cộng và phép nhân vẫn ở trạng thái một phần. |
-| `text/numeric/rational` | **stable** | — |
-| `text/numeric/modular` | **stable** | — |
+| `text/text` | **partial** | [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) — việc phân giải tên theo phạm vi `mount` cho `core.text.ParseError` so với `core.cli.error.ParseError` vẫn còn hạn chế trong mã người dùng AOT. |
+| `text/char` | **partial** | [core-tests/text/char](https://github.com/verum-lang/verum/tree/main/core-tests/text/char) — các phép phân loại và mã hóa Unicode cốt lõi đạt dưới trình thông dịch; các hồi quy trường hợp biên nhỏ vẫn đang được theo dõi. |
+| `text/case_fold` | **stable** | [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) — gập chữ hoa/thường chỉ ASCII (ngữ nghĩa SQLite `NOCASE`; các byte không phải ASCII đi qua nguyên vẹn) đạt dưới trình thông dịch. |
+| `text/builder` | **stable** | [core-tests/text/builder](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder) — xây dựng văn bản gia tăng đạt dưới trình thông dịch. |
+| `text/format` | **stable** | [core-tests/text/format](https://github.com/verum-lang/verum/tree/main/core-tests/text/format) — sử dụng các gắn kết giải tham chiếu cục bộ tường minh cho các hàm trợ giúp định dạng `&Primitive` (xem bên dưới). |
+| `text/regex` | **stable** | [core-tests/text/regex](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex) — biên dịch, tìm kiếm, bắt nhóm, tách chuỗi và thay thế regex thuần Verum đạt dưới trình thông dịch. |
+| `text/tagged_literals` | **stable** | [core-tests/text/tagged_literals](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals) — các trình xác thực cấu trúc cho literal có thẻ JSON, SQL và URI đạt dưới trình thông dịch. |
+| `text/numeric/decimal` | **partial** | [core-tests/text/numeric/decimal](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/decimal) — phép phủ định số học và các phép toán phụ thuộc vẫn ở trạng thái một phần. |
+| `text/numeric/bigint` | **stable** | [core-tests/text/numeric/bigint](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigint) — số học số nguyên độ chính xác tùy ý đạt dưới trình thông dịch. |
+| `text/numeric/bigdecimal` | **partial** | [core-tests/text/numeric/bigdecimal](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigdecimal) — các hàm tạo và bộ bảo vệ dấu đạt; phép cộng và phép nhân vẫn ở trạng thái một phần. |
+| `text/numeric/rational` | **stable** | [core-tests/text/numeric/rational](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/rational) — số học hữu tỷ rút gọn chính xác đạt dưới trình thông dịch. |
+| `text/numeric/modular` | **stable** | [core-tests/text/numeric/modular](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/modular) — GCD, lũy thừa/nghịch đảo/căn bậc hai mô-đun, tính nguyên tố và định lý số dư Trung Hoa (CRT) đạt dưới trình thông dịch. |
 
 ### Các hạn chế chính của trình biên dịch và thời gian chạy {#highest-leverage-open-defects}
 

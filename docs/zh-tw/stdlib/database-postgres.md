@@ -2,13 +2,16 @@
 title: "core.database.postgres — 純 Verum 實作的 PostgreSQL 驅動程式"
 description: "純 Verum 實作的 PostgreSQL v3 線路協定 — 不依賴 libpq，無需 FFI 墊片。支援仿射（affine）交易、查詢取消、LISTEN/NOTIFY、COPY 串流傳輸、SCRAM-SHA-256 驗證，以及具備預備陳述式快取的擴展協定。"
 status: partial
+status_detail: "Ring 5（領域層）。SCRAM-SHA-256 在 core-tests/database/postgres/auth/scram 中具備迴歸覆蓋測試；連線、連線池、複寫與遷移套件在清單中仍未驗證，明文直譯器查詢與驗證流程已另行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "af167eee0b6ad1c3"
+canonicalSha256: "c127e068e7340115"
 slug: "/zh-tw/docs/stdlib/database-postgres"
 ---
 
 # `core.database.postgres` — 純 Verum 實作的 PostgreSQL 驅動程式 {#core-database-postgres-pure-verum-postgresql-driver}
+
+**Ring 5（`domain`）— 純 Verum PostgreSQL v3 線路協定驅動程式**
 
 `core.database.postgres` — 代號 **spindle (postgres backend)** — 是 PostgreSQL v3 線路協定的純 Verum 實作。協定編碼器與解碼器皆以 Verum 撰寫，無需 `libpq` FFI 墊片（shim）。這並不會移除底層[網路執行期](./net.md)的相依性。
 
@@ -215,7 +218,7 @@ let chunks = copy_out(&"users".into())
 
 ## 二進位型別編解碼器 {#binary-type-codecs}
 
-`core.database.postgres.codec` 承載了每個 PostgreSQL 內建純量、陣列與複合型別的線路層級二進位編解碼器。編解碼器將編碼與解碼路徑分離，使參數繫結（Verum 值 → PG 位元組）與資料列解碼（PG 位元組 → Verum 值）能依各型別獨立演進。
+`core.database.postgres.wire.codec` 承載了 PostgreSQL 內建純量、陣列、範圍與複合型別的線路層級二進位編解碼器。編解碼器將編碼與解碼路徑分離，使參數繫結（Verum 值 → PG 位元組）與資料列解碼（PG 位元組 → Verum 值）能依各型別獨立演進。
 
 分派表 `supports_binary` 針對二進位路徑所能承載的每個型別皆傳回 `true`；不在表中的型別會退回文字 `FmtText` 表示法，使連線不至於卡在冷門 OID 上。
 
@@ -290,38 +293,46 @@ fn is_title_match(hit: &PgTsPosition) -> Bool {
 
 `core.database.postgres.typed_row.TypedRow` 會讀取 `TypedValue` 的共用切片與選用的資料列描述。若要解碼單一欄位，請呼叫 `decode_field<T>(cells, index, desc)`。索引從零開始。解碼器會收到原始資料列的單一欄位檢視與所提供的描述。索引小於零或超過最後一個欄位時，會傳回錯誤碼為 `TYPED_ROW_DECODE` 的 `DbError.Adapter`。
 
-## 型別化資料列外觀 — `core.database.postgres.row.Row` {#typed-row-façade-core-database-postgres-row-row}
+## 型別化資料列外觀 — `PgRow`（重新匯出為 `core.database.postgres.Row`） {#typed-row-façade-pgrow-re-exported-as-core-database-postgres-row}
 
-`Row` 是針對 `PgConnection.simple_query` / `execute_prepared_typed` 所傳回線路層級 `(RowDescription, List<WireValue>)` 配對的欄位名稱索引檢視。八個型別化 getter 涵蓋了已註冊的 postgres 純量 / 陣列家族，並在每條路徑上提供個別 OID 防護、NULL 紀律，以及 TEXT + BINARY 線路格式支援。
+`PgRow`（定義於 `core.database.postgres.row`，並從傘狀模組重新匯出為 `core.database.postgres.Row`）是針對 `PgConnection.simple_query` 與 `execute_prepared_typed` 所傳回線路層級 `(RowDescription, List<WireValue>)` 配對的欄位名稱索引檢視。十一個型別化 getter 涵蓋了已註冊的 PostgreSQL 純量與文字陣列家族，並在每條路徑上提供個別 OID 防護、嚴格 NULL 紀律，以及 TEXT + BINARY 線路格式支援。
 
 ```verum
-mount core.database.postgres.row.PgRow;
+mount core.database.postgres.{Row};
+// Equivalent defining path: mount core.database.postgres.row.PgRow;
 
 let guard = pool.acquire().await?;
 let row_result = guard.query_one(
-    &"SELECT id, name, active, created_at FROM users WHERE id = $1".into(),
+    &"SELECT id, name, active, verified, payload, created_at FROM users WHERE id = $1",
     [Maybe.Some(TvInt4(42))],
 ).await;
 guard.release().await;
-let row: PgRow = row_result?;
+let row: Row = row_result?;
 
-let id:         Int          = row.get_int("id")?;
-let name:       Text         = row.get_text("name")?;
-let active:     Bool         = row.get_bool("active")?;
-let nickname:   Maybe<Text>  = row.get_text_opt("nickname")?;  // 可為空的欄位
-let created_at: Rfc3339Time  = row.get_timestamp("created_at")?;
+let id:         Int               = row.get_int("id")?;
+let name:       Text              = row.get_text("name")?;
+let active:     Bool              = row.get_bool("active")?;
+let verified:   Maybe<Bool>       = row.get_bool_opt("verified")?;    // 可為空的 BOOL
+let nickname:   Maybe<Text>       = row.get_text_opt("nickname")?;    // 可為空的 TEXT
+let payload:    Maybe<List<Byte>> = row.get_bytes_opt("payload")?;    // 可為空的 BYTEA
+let created_at: Rfc3339Time       = row.get_timestamp("created_at")?;
 ```
 
-Getter 涵蓋範圍：
+全部十一個型別化 getter：
 
-| 方法 | OID 家族 | 線路格式 | NULL 處理 |
-|---|---|---|---|
-| `get_text` / `get_text_opt` | `TEXT`、`VARCHAR`、`BPCHAR` | UTF-8（TEXT + BINARY 匯流處理） | `_opt` 傳回 `Result.Ok(Maybe.None)` |
-| `get_bool` | `BOOL` | `t`/`f`（TEXT）或 `0x00`/`0x01`（BINARY） | 錯誤 |
-| `get_int` / `get_int_opt` | `INT2`、`INT4`、`INT8` | `parse_int`（TEXT）或符號擴展大端序（BINARY） | `_opt` 傳回 `Result.Ok(Maybe.None)` |
-| `get_bytes` | `BYTEA` | 依 `bytea_output=hex` 呈現 `\x<hex>`（TEXT）或原始位元組（BINARY） | 錯誤 |
-| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`、`TIMESTAMPTZ` | postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt` 傳回 `Result.Ok(Maybe.None)` |
-| `get_text_array` | `_text` (1009)、`_varchar` (1015)、`_bpchar` (1014) | `{a,b,"c"}` 字面值（TEXT）或一維陣列（BINARY）。空的二進位陣列可有零個維度。 | SQL NULL 元素產生 `""`。加引號的元素 `"NULL"` 保留其文字。 |
+| 方法 | 回傳型別 | OID 家族 | 線路格式 | NULL 處理 |
+|---|---|---|---|---|
+| `get_text` | `Result<Text, DbError>` | `TEXT`、`VARCHAR`、`BPCHAR` | UTF-8（TEXT + BINARY 匯流處理） | `DbError.DecodeFailed` |
+| `get_text_opt` | `Result<Maybe<Text>, DbError>` | `TEXT`、`VARCHAR`、`BPCHAR` | UTF-8（TEXT + BINARY 匯流處理） | `Result.Ok(Maybe.None)` |
+| `get_bool` | `Result<Bool, DbError>` | `BOOL` | `t`/`f`（TEXT）或 `0x00`/`0x01`（BINARY） | `DbError.DecodeFailed` |
+| `get_bool_opt` | `Result<Maybe<Bool>, DbError>` | `BOOL` | `t`/`f`（TEXT）或 `0x00`/`0x01`（BINARY） | `Result.Ok(Maybe.None)` |
+| `get_int` | `Result<Int, DbError>` | `INT2`、`INT4`、`INT8` | 十進位文字（TEXT）或符號擴展大端序（BINARY） | `DbError.DecodeFailed` |
+| `get_int_opt` | `Result<Maybe<Int>, DbError>` | `INT2`、`INT4`、`INT8` | 十進位文字（TEXT）或符號擴展大端序（BINARY） | `Result.Ok(Maybe.None)` |
+| `get_bytes` | `Result<List<Byte>, DbError>` | `BYTEA` | 依 `bytea_output=hex` 呈現 `\x<hex>`（TEXT）或原始位元組（BINARY） | `DbError.DecodeFailed` |
+| `get_bytes_opt` | `Result<Maybe<List<Byte>>, DbError>` | `BYTEA` | 依 `bytea_output=hex` 呈現 `\x<hex>`（TEXT）或原始位元組（BINARY） | `Result.Ok(Maybe.None)` |
+| `get_timestamp` | `Result<Rfc3339Time, DbError>` | `TIMESTAMP`、`TIMESTAMPTZ` | 正規化 PostgreSQL 文字或自 PG 紀元起之 int64 微秒（BINARY） | `DbError.DecodeFailed` |
+| `get_timestamp_opt` | `Result<Maybe<Rfc3339Time>, DbError>` | `TIMESTAMP`、`TIMESTAMPTZ` | 正規化 PostgreSQL 文字或自 PG 紀元起之 int64 微秒（BINARY） | `Result.Ok(Maybe.None)` |
+| `get_text_array` | `Result<List<Text>, DbError>` | `_text` (1009)、`_varchar` (1015)、`_bpchar` (1014) | `{a,b,"c"}` 字面值（TEXT）或一維二進位陣列（空陣列可有 0 個維度） | 欄位 NULL 回傳 `DbError.DecodeFailed`；NULL 元素摺疊為 `""`，而加引號的 `"NULL"` 保留其文字 |
 
 此外還提供內省方法：`column_count()`、`column_index(name) -> Maybe<Int>`、`is_null(name) -> Bool`，以及用於配接器接線的 `PgRow.new(description, values)`。型別家族不符時透過 `DbError.DecodeFailed { fault: DecodeFault { column_index, column_name, expected_type, found_oid, detail } }` 回報錯誤；未知欄位名稱則回報 `DbError.Adapter("PG_ROW_COL_NOT_FOUND")`。
 

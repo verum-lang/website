@@ -4,8 +4,10 @@ title: Kết xuất
 description: "Ô (cell), bộ đệm, diff, xuất đồng bộ — cách một khung hình trở thành byte trên terminal."
 locale: "vi"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "e0f5436ee5c5fc28"
+canonicalSha256: "06ceef18858f04e0"
 slug: "/vi/docs/stdlib/term/concepts/rendering"
+status: unverified
+status_detail: "Hướng dẫn khái niệm về core.term.render; core-tests/term/render/{diff, graphics, viewport} vẫn chưa được xác minh trong INVENTORY.md."
 ---
 
 # Kết xuất {#rendering}

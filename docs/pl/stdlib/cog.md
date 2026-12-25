@@ -1,74 +1,72 @@
 ---
 sidebar_position: 9
 title: Cog
-description: "Biblioteczne API języka Verum do obsługi manifestów, inspekcji skompilowanych archiwów, podpisów i rozwiązywania zależności."
+description: "Biblioteczne API języka Verum do obsługi manifestów cogów (verum.toml), inspekcji skompilowanych archiwów .vbca, kopert podpisów Ed25519 oraz rozwiązywania zależności PubGrub."
 status: regression-only
+status_detail: "Testy jednostkowe interpretera pokrywają wyliczenia i warianty błędów core.cog.manifest. Dekodowanie archiwów, podpisywanie Ed25519 i rozwiązywanie zależności PubGrub posiadają niezweryfikowane zestawy, a te biblioteczne API pozostają odrębne od implementacji w języku Rust w CLI hosta."
 locale: "pl"
 canonicalId: "stdlib/cog"
-canonicalSha256: "b2b010f2b4e0866e"
+canonicalSha256: "2105a65f93e00824"
 slug: "/pl/docs/stdlib/cog"
 ---
 
 # `core.cog` — podsystem narzędziowy Cog {#core-cog-cog-tooling-subsystem}
 
-`core.cog` udostępnia biblioteczne API języka Verum do parsowania manifestów,
-inspekcji skompilowanych archiwów `.vbca`, podpisywania bajtów manifestu i źródeł
-oraz rozwiązywania zależności.
+**Warstwa:** Ring 4 (`language-services`) · **Import (`mount`):** `mount core.cog.*;` lub dla podmodułów `mount core.cog.{manifest, archive, sign, resolve}.*;`
 
-Hostowy interfejs CLI pakietów wykorzystuje implementacje w języku Rust w
-[`crates/verum_cli`](https://github.com/verum-lang/verum/tree/main/crates/verum_cli).
-Publikuje on źródłowe archiwa tar poprzez
+`core.cog` udostępnia biblioteczne API w czystym Verum do parsowania i formatowania
+manifestów cogów, inspekcji skompilowanych archiwów kodu bajtowego `.vbca`,
+tworzenia i weryfikowania kopert podpisów Ed25519 dla manifestów i archiwów
+źródłowych oraz uruchamiania mechanizmu rozwiązywania zależności w stylu PubGrub.
+
+Hostowe CLI pakietów wykorzystuje implementacje w języku Rust w
+[`crates/verum_cli`](https://github.com/verum-lang/verum/tree/main/crates/verum_cli)
+i publikuje źródłowe archiwa tar poprzez
 [przepływ pracy pakietów](/pl/docs/tooling/cog-packages). Te biblioteczne API
-mają odrębne schematy oraz granice integracji; ich obecność nie oznacza, że
-korzysta z nich polecenie CLI ani usługa rejestru.
+mają niezależne schematy i granice integracji; ich obecność nie oznacza, że
+wywołuje je bezpośrednio polecenie CLI ani usługa rejestru.
 
-## Struktura modułu {#layout}
+## Szybki start {#quick-start}
 
-| Plik | Zawartość |
-|---|---|
-| `mod.vr` | re-eksporty |
-| `manifest.vr` | parser i formater `CogManifest` |
-| `archive.vr` | nagłówek `.vbca`, indeks modułów i inspekcja ładunku |
-| `sign.vr` | podpisy Ed25519 nad skrótami manifestu i źródeł |
-| `resolve.vr` | rozwiązywanie zależności w stylu Pubgrub |
+```verum
+mount core.cog.manifest.{parse_text, format_text, is_valid_cog_name};
+
+fn inspect_manifest(source: &Text) -> Result<Text, core.cog.manifest.ManifestError> {
+    let manifest = parse_text(source)?;
+    assert(is_valid_cog_name(&manifest.cog.name));
+    format_text(&manifest)
+}
+```
+
+## Struktura modułu {#module-layout}
+
+| Podmoduł | Przeznaczenie |
+| --- | --- |
+| `core.cog` (`mod.vr`) | Płaskie reeksporty `manifest`, `archive`, `sign` i `resolve` |
+| `core.cog.manifest` | Parser, walidator i formater TOML/`ConfigValue` dla `CogManifest` |
+| `core.cog.archive` | Inspekcja nagłówka `.vbca`, indeksu modułów, ładunku i grafu zależności |
+| `core.cog.sign` | Koperty podpisów Ed25519 nad skrótami SHA-256 manifestu i archiwum źródłowego |
+| `core.cog.resolve` | Rozwiązywacz zależności PubGrub, algebra zbiorów przedziałów wersji i wyjaśnienia konfliktów |
 
 ## Manifest {#manifest}
 
-Tablica tożsamości to `[cog]`, a nie `[package]`, a zależności są MAPĄ z nazwy
-do specyfikacji zamiast listy niosącej własną nazwę. Nie ma pól `build`,
+Tablica tożsamości to `[cog]` (a nie `[package]`), a zależności są mapami z
+nazwy pakietu na `DependencySpec`. Nie ma pól najwyższego poziomu `build`,
 `publish` ani `workspace`.
 
 ```verum
-public type CogManifest is {
-    cog:                CogIdentity,               // tablica `[cog]`
-    language:           LanguageConfig,            // `[language]`
-    dependencies:       Map<Text, DependencySpec>, // `[dependencies]`
-    dev_dependencies:   Map<Text, DependencySpec>,
-    build_dependencies: Map<Text, DependencySpec>,
-    features:           Map<Text, List<Text>>,
-    default_features:   List<Text>,
-    meta:               ConfigValue,               // dowolna tablica `[meta]`
-};
+public type CogName is Text { is_valid_cog_name(&self) };
 
-public type CogIdentity is {
-    name:          CogName,
-    version:       SemVer,
-    authors:       List<Text>,
-    description:   Maybe<Text>,
-    license:       Maybe<Text>,      // wyrażenie SPDX
-    repository:    Maybe<Text>,
-    homepage:      Maybe<Text>,
-    documentation: Maybe<Text>,
-    keywords:      List<Text>,
-    categories:    List<Text>,
-    edition:       Text,             // np. "2025"
-};
+public type LanguageProfile is Application | Systems | Research;
 
-public type LanguageConfig is { profile: LanguageProfile };
+public type GitRevision is Branch(Text) | Tag(Text) | Commit(Text) | Default;
 
-// Nazwa jest KLUCZEM MAPY, więc specyfikacja jej nie powtarza, a ograniczenie
-// wersji jest opcjonalne, ponieważ źródło path/git/workspace niesie swoją
-// wersję niejawnie.
+public type DependencySource is
+    | Registry { registry_url: Maybe<Text> }
+    | Path     { rel_path: Text }
+    | Git      { url: Text, revision: GitRevision }
+    | Workspace;
+
 public type DependencySpec is {
     constraint:       Maybe<SemVerConstraint>,
     source:           DependencySource,
@@ -76,172 +74,283 @@ public type DependencySpec is {
     optional:         Bool,
     default_features: Bool,
 };
+
+public type LanguageConfig is { profile: LanguageProfile };
+
+public type CogIdentity is {
+    name:          CogName,
+    version:       SemVer,
+    authors:       List<Text>,
+    description:   Maybe<Text>,
+    license:       Maybe<Text>,
+    repository:    Maybe<Text>,
+    homepage:      Maybe<Text>,
+    documentation: Maybe<Text>,
+    keywords:      List<Text>,
+    categories:    List<Text>,
+    edition:       Text,
+};
+
+public type CogManifest is {
+    cog:                CogIdentity,
+    language:           LanguageConfig,
+    dependencies:       Map<Text, DependencySpec>,
+    dev_dependencies:   Map<Text, DependencySpec>,
+    build_dependencies: Map<Text, DependencySpec>,
+    features:           Map<Text, List<Text>>,
+    default_features:   List<Text>,
+    meta:               ConfigValue,
+};
 ```
 
-`parse_text(&source)` parsuje TOML do `Result<CogManifest, ManifestError>`;
-`parse_value(&value)` przyjmuje istniejące `ConfigValue`. `format_text(&manifest)`
-zwraca `Result<Text, ManifestError>`, a `format_value(&manifest)` tworzy
-`ConfigValue`. Brakujące wymagane pola zwracają `ManifestError.MissingField`.
-`default_features` jest wypełniane na podstawie klucza `"default"` wewnątrz
-`[features]`, pominięte lub nierozpoznane wartości `[language].profile`
-przyjmują domyślnie `LanguageProfile.Application`, a `is_valid_cog_name(&name)`
-sprawdza składnię `CogName` jawnie (`parse_text` nie uruchamia jej na
-sparsowanych nazwach).
+### Funkcje i błędy manifestu {#manifest-functions-and-errors}
 
-Biblioteka odczytuje `[dev-dependencies]` oraz `[build-dependencies]`, podczas
-gdy [manifest hostowego CLI](/pl/docs/reference/verum-toml#dependencies-devdependencies-builddependencies)
-używa podkreśleń. Biblioteka reprezentuje również źródła rejestru i przestrzeni
-roboczej na poziomie pojedynczej zależności, które parser zależności CLI
-odrzuca. Traktuj je jako odrębne schematy podczas tworzenia narzędzi; konwersja
-między nimi wymaga jawnej walidacji każdego pola.
+| Funkcja | Sygnatura | Zachowanie |
+| --- | --- | --- |
+| `parse_text` | `fn(source: &Text) -> Result<CogManifest, ManifestError>` | Parsuje tekst TOML przez `core.configuration.toml` i deleguje do `parse_value` |
+| `parse_value` | `fn(value: &ConfigValue) -> Result<CogManifest, ManifestError>` | Dekoduje istniejącą tablicę `ConfigValue` do `CogManifest` |
+| `format_text` | `fn(m: &CogManifest) -> Result<Text, ManifestError>` | Formatuje `CogManifest` jako czytelny TOML (komentarze nie są zachowywane) |
+| `format_value` | `fn(m: &CogManifest) -> ConfigValue` | Serializuje `CogManifest` do `ConfigValue` (używa krótkiej formy tekstowej dla kanonicznych specyfikacji rejestru) |
+| `is_valid_cog_name` | `fn(name: &Text) -> Bool` | Sprawdza jawnie `^(@[a-z0-9][a-z0-9-]{0,63}/)?[a-z][a-z0-9_-]{0,63}$` (`parse_text` nie uruchamia tego automatycznie) |
+| `language_profile_tag` | `fn(p: &LanguageProfile) -> Text` | Zwraca `"application"`, `"systems"` lub `"research"` |
+| `parse_language_profile` | `fn(s: &Text) -> Maybe<LanguageProfile>` | Parsuje znacznik profilu (`parse_value` przyjmuje domyślnie `LanguageProfile.Application` dla brakujących lub nieznanych znaczników) |
+
+| Wariant `ManifestError` | Przyczyna |
+| --- | --- |
+| `InvalidToml(Text)` | Błąd składni TOML lub serializacji |
+| `MissingField(Text)` | Brak wymaganej tablicy lub pola (`cog`, `cog.name`, `cog.version`) |
+| `TypeMismatch { field, expected, found }` | Wartość ma niewłaściwy typ `ConfigValue` |
+| `InvalidName(Text)` | Nieprawidłowa nazwa coga |
+| `InvalidVersion(Text)` | Błąd `SemVer.parse` dla `cog.version` |
+| `InvalidConstraint(Text)` | Nieprawidłowy `SemVerConstraint` w zależności |
+| `InvalidLanguageProfile(Text)` | Nieprawidłowy profil języka |
+| `InvalidDependencySource(Text)` | Nieprawidłowe źródło zależności |
+| `InvalidLicense(Text)` | Nieprawidłowe wyrażenie licencji SPDX |
+
+Uwagi dotyczące semantyki parsowania:
+
+- `default_features` jest wyodrębniane z klucza `"default"` wewnątrz `[features]`.
+- W specyfikacjach zależności w formie tablicy pierwszeństwo źródeł to `path` > `git` (`branch` > `tag` > `rev` > `Default`) > `workspace = true` > `registry`.
+- Biblioteka odczytuje `[dev-dependencies]` oraz `[build-dependencies]` (z myślnikiem), podczas gdy [manifest CLI hosta](/pl/docs/reference/verum-toml#dependencies-devdependencies-builddependencies) używa podkreśleń i odrzuca pola `registry`/`workspace` dla poszczególnych zależności. Podczas łączenia narzędzi należy traktować je jako odrębne schematy.
 
 Źródło: [`core/cog/manifest.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/manifest.vr).
 
-## Format archiwum (`.vbca`) {#archive-format-vbca}
+## Format archiwum (`.vbca`, `core.cog.archive`) {#archive-format-vbca-core-cog-archive}
 
-32-bajtowy nagłówek little-endian zawiera magiczny ciąg `VBCA`, wersję główną
-i poboczną, flagi, liczbę modułów, przesunięcie indeksu oraz rozmiar indeksu.
-Wersja 1.0 przechowuje ładunki modułów między nagłówkiem a indeksem. Starsze
-programy zapisujące 1.0 pozostawiały rozmiar indeksu równy zero. Czytniki mogą
-wyznaczyć jego zasięg na podstawie długości pliku.
+Archiwum VBCA v1.0 składa się z 32-bajtowego nagłówka little-endian, zapisanych
+ładunków modułów oraz końcowego indeksu modułów. Każdy wpis indeksu przechowuje
+32-bitową długość nazwy UTF-8 i bajty nazwy, trzy 64-bitowe pola bez znaku
+(przesunięcie ładunku, zapisany rozmiar, skrót zawartości — pierwsze 8 bajtów
+skrótu BLAKE3 interpretowane jako little-endian `UInt64`) oraz 32-bitową liczbę
+zależności, po której następują 32-bitowe indeksy modułów. Starsze programy
+zapisujące v1.0 pozostawiały `index_size` równe `0`, w którym to przypadku indeks
+sięga do EOF.
 
-Każdy wpis indeksu zawiera nazwę UTF-8 poprzedzoną jej 32-bitową długością w
-bajtach, trzy 64-bitowe pola bez znaku (przesunięcie ładunku, zapisany rozmiar
-oraz skrót zawartości) i 32-bitową liczbę zależności, po której następują
-32-bitowe indeksy modułów. Program zapisujący oblicza skrót modułu z pierwszych
-ośmiu bajtów skrótu BLAKE3 oryginalnego modułu, interpretowanych jako `UInt64`
-w porządku little-endian.
+### Stałe i flagi {#constants-and-flags}
 
-| Flaga nagłówka | Wartość |
+| Stała | Wartość | Znaczenie |
+| --- | --- | --- |
+| `ARCHIVE_MAGIC` | `[0x56, 0x42, 0x43, 0x41]` | ASCII `"VBCA"` |
+| `ARCHIVE_VERSION_MAJOR` | `1` | Obsługiwana główna wersja formatu |
+| `ARCHIVE_VERSION_MINOR` | `0` | Obsługiwana poboczna wersja formatu |
+| `ARCHIVE_HEADER_SIZE` | `32` | Stały rozmiar nagłówka w bajtach |
+| `FLAG_IS_STDLIB` | `0x01` | Archiwum biblioteki standardowej |
+| `FLAG_COMPRESSED` | `0x02` | Ładunki posiadają ramkowanie kompresji |
+| `FLAG_HAS_DEBUG_INFO` | `0x04` | Dołączono metadane debugowania |
+| `FLAG_HAS_SOURCE_MAP` | `0x08` | Dołączono mapę źródeł |
+| `FLAG_STRIP_FIELD_NAMES` | `0x10` | Usunięto nazwy pól rekordów |
+| `FLAG_STRIP_VARIANT_NAMES` | `0x20` | Usunięto nazwy wariantów sumy |
+| `FLAG_STRIP_CONSTRAINTS` | `0x40` | Usunięto ograniczenia |
+| `FLAG_STRIP_PROTOCOL_DETAILS` | `0x80` | Usunięto szczegóły protokołów |
+
+### Typy i warianty błędów {#types-and-error-variants}
+
+| Typ | Pola / Metody |
 | --- | --- |
-| Biblioteka standardowa | 0x01 |
-| Skompresowane ładunki | 0x02 |
-| Informacje debugowania | 0x04 |
-| Mapa źródeł | 0x08 |
-| Usunięte nazwy pól | 0x10 |
-| Usunięte nazwy wariantów | 0x20 |
-| Usunięte ograniczenia | 0x40 |
-| Usunięte szczegóły protokołów | 0x80 |
+| `ArchiveHeader` | `magic: [Byte; 4]`, `version_major: Int { >= 0, <= 65535 }`, `version_minor: Int { >= 0, <= 65535 }`, `flags: Int { >= 0, <= 4294967295 }`, `module_count: Int { >= 0 }`, `index_offset: Int { >= 0 }`, `index_size: Int { >= 0 }` (`Debug`, `Eq`, `Clone`) |
+| `ModuleEntry` | `name: Text`, `data_offset: Int { >= 0 }`, `data_size: Int { >= 0 }`, `content_hash: UInt64`, `dependencies: List<Int>` (`Debug`, `Eq`, `Clone`) |
+| `CogArchive` | `header(&self) -> &ArchiveHeader`, `sha256(&self) -> &Text` (64-znakowy zapis szesnastkowy małymi literami SHA-256 całego archiwum) (`Debug`, `Clone`) |
+| `ArchiveError` | `InvalidMagic { expected, found }`, `UnsupportedVersion { major, minor }`, `TruncatedHeader { expected, found }`, `TruncatedIndex { offset, size, total }`, `TruncatedModule { module, offset, size, total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`) |
 
-`read_header(&bytes)` zwraca `Result<ArchiveHeader, ArchiveError>`.
-`read_archive_bytes(&bytes)` waliduje indeks, w tym nazwy UTF-8, zduplikowane
-nazwy, indeksy zależności oraz granice ładunków, zwracając
-`Result<CogArchive, ArchiveError>`. Wynikowe `CogArchive` udostępnia
-`header()` oraz `sha256()`, będące szesnastkowym skrótem SHA-256 całego
-wejścia pisanym małymi literami. `find_module` zwraca `Maybe<&ModuleEntry>`,
-a `module_bytes` zwraca `Maybe<&List<Byte>>` zapożyczające przechowywane bajty,
-w tym przedrostek kompresji w skompresowanym archiwum. `total_payload_size`
-sumuje zapisane rozmiary. Funkcje pomocnicze flag nagłówka `is_stdlib`,
-`is_compressed`, `has_debug_info`, `has_source_map` i `is_stripped` odczytują
-`ArchiveHeader.flags`.
+### Funkcje archiwum {#archive-functions}
 
-`dependency_graph` odwzorowuje nazwy modułów na nazwy ich zależności.
-`topological_order` zwraca `Result<List<Text>, Text>` w kolejności zaczynającej
-od zależności i zgłasza cykle. Asynchroniczna funkcja `read_archive(&path)`
-czyta poprzez `core.io.file.read_async`. Błędy plików przenoszą swój oryginalny
-`StreamError` w `ArchiveError.IoFailure`, dzięki czemu wywołujący mogą sprawdzić
-jego `kind()`.
+| Funkcja | Sygnatura | Zachowanie |
+| --- | --- | --- |
+| `read_header` | `fn(bytes: &List<Byte>) -> Result<ArchiveHeader, ArchiveError>` | Tania walidacja samego nagłówka (magic, wersja, limit liczby modułów) |
+| `read_archive_bytes` | `fn(bytes: &List<Byte>) -> Result<CogArchive, ArchiveError>` | Waliduje pełny indeks (UTF-8, zduplikowane nazwy, granice zależności, granice ładunków), kopiuje zapisane ładunki, oblicza SHA-256 archiwum |
+| `read_archive` | `async fn(path: &Path) -> Result<CogArchive, ArchiveError>` | Czyta plik asynchronicznie przez `core.io.file.read_async` i dekoduje; błędy wejścia/wyjścia pojawiają się w `ArchiveError.IoFailure` |
+| `find_module` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&ModuleEntry>` | Wyszukiwanie liniowe po pełnej kwalifikowanej nazwie modułu |
+| `module_bytes` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&List<Byte>>` | Pożycza zapisane bajty ładunku (włącznie z prefiksem kompresji, jeśli ustawiono `FLAG_COMPRESSED`) |
+| `total_payload_size` | `fn(archive: &CogArchive) -> Int` | Sumuje `data_size` po wszystkich wpisach modułów |
+| `dependency_graph` | `fn(archive: &CogArchive) -> Map<Text, List<Text>>` | Rozwiązuje zależności oparte na indeksach do nazw modułów |
+| `topological_order` | `fn(archive: &CogArchive) -> Result<List<Text>, Text>` | Sortowanie topologiczne z zależnościami na początku; zwraca `Result.Err` podający nazwę ewentualnego cyklu |
+| Pomocniki flag | `is_stdlib`, `is_compressed`, `has_debug_info`, `has_source_map`, `is_stripped` (`(&ArchiveHeader) -> Bool`) | Sprawdzenia masek bitowych na `ArchiveHeader.flags` |
 
-[Czytnik w Verum](https://github.com/verum-lang/verum/blob/main/core/cog/archive.vr)
-oraz [program zapisujący archiwa](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/archive.rs).
+Źródło: [`core/cog/archive.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/archive.vr) oraz [`crates/verum_vbc/src/archive.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/archive.rs).
 
-## Podpisywanie Ed25519 {#ed25519-signing}
+## Podpisywanie Ed25519 (`core.cog.sign`) {#ed25519-signing-core-cog-sign}
 
-Moduł podpisujący przyjmuje osobno kanoniczne bajty JSON manifestu oraz bajty
-archiwum źródłowego:
+`core.cog.sign` wiąże manifest i archiwum źródłowe pojedynczym podpisem Ed25519
+nad 64-bajtową konkatenacją `SHA-256(manifest_canonical_json) || SHA-256(source_archive)`.
+Wywołujący dostarczają kanoniczną reprezentację JSON; `sign_cog` nie wykonuje
+kanonizacji JSON. Znacznik czasu `signed_at` jest metadaną przechowywaną w
+kopercie i nie stanowi części podpisywanego komunikatu.
+
+### Typy {#types}
 
 ```verum
-public fn sign_cog(
-    seed: &Ed25519Seed,
-    manifest_canonical_json: &List<Byte>,
-    source_archive: &List<Byte>,
-) -> Result<CogSignature, CogSignatureError>;
-
-public fn verify_cog(
-    sig: &CogSignature,
-    manifest_canonical_json: &List<Byte>,
-    source_archive: &List<Byte>,
-) -> Result<(), CogSignatureError>;
+@derive(Serialize, Deserialize, Eq)
+public type CogSignature is {
+    public_key:      Text { self.len() == 64 },   // klucz publiczny Ed25519 (hex)
+    signature:       Text { self.len() == 128 },  // podpis Ed25519 (hex)
+    manifest_sha256: Text { self.len() == 64 },   // SHA-256 kanonicznego JSON manifestu
+    source_sha256:   Text { self.len() == 64 },   // SHA-256 archiwum źródłowego
+    signed_at:       Rfc3339Time,
+};
 ```
 
-`CogSignature` zawiera `public_key`, `signature`, `manifest_sha256`,
-`source_sha256` oraz `signed_at`. Podpisywanym komunikatem jest konkatenacja
-dwóch surowych skrótów SHA-256, ze skrótem manifestu na początku. Kanoniczną
-reprezentację JSON dostarcza wywołujący; funkcja podpisująca nie kanonizuje
-JSON-a. Znacznik czasu jest zapisywany w kopercie i nie wchodzi w skład
-podpisywanego komunikatu.
+| Wariant `CogSignatureError` | Znaczenie |
+| --- | --- |
+| `InvalidPublicKey(Text)` | Klucz hex o niewłaściwej długości lub nieprawidłowy hex |
+| `InvalidSignature(Text)` | Podpis hex o niewłaściwej długości lub nieprawidłowy hex |
+| `InvalidManifestHash(Text)` | Nieprawidłowy skrót manifestu |
+| `InvalidSourceHash(Text)` | Nieprawidłowy skrót źródeł |
+| `HashMismatch { expected, computed }` | Ponownie obliczony lub podany skrót nie zgadza się z kopertą |
+| `SignatureFailed(Ed25519Error)` | Bazowy błąd podpisywania Ed25519 |
+| `VerificationFailed` | Kryptograficzna weryfikacja Ed25519 nie powiodła się |
+| `EncodingError(Text)` | Błąd kodowania koperty |
 
-`verify_cog` przelicza oba skróty, porównuje je z kopertą i sprawdza podpis
-za pomocą klucza publicznego z koperty. Wywołujący musi osobno ustalić, że
-ten klucz należy do upoważnionego wydawcy. `verify_cog_precomputed_hashes`
-przyjmuje dwa istniejące skróty `&[Byte; 32]` i pomija haszowanie bajtów
-wejściowych; wywołujący odpowiada za pochodzenie tych skrótów.
-`signing_message` oblicza i zwraca 64-bajtowy ładunek połączonych skrótów
-podpisywany przez `sign_cog`.
+### Funkcje {#functions}
 
-Te podpisy biblioteczne nie są akceptowane przez
-[protokół publikacji źródeł](/pl/docs/tooling/cog-packages#source-archive).
+| Funkcja | Sygnatura | Zachowanie |
+| --- | --- | --- |
+| `sign_cog` | `fn(seed: &Ed25519Seed, manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> Result<CogSignature, CogSignatureError>` | Oblicza oba skróty SHA-256, podpisuje ich 64-bajtową konkatenację i wpisuje `now_utc()` |
+| `verify_cog` | `fn(sig: &CogSignature, manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> Result<(), CogSignatureError>` | Niezależnie ponownie oblicza oba skróty, sprawdza `HashMismatch`, dekoduje klucz/podpis hex i uruchamia ścisłą weryfikację Ed25519 |
+| `verify_cog_precomputed_hashes` | `fn(sig: &CogSignature, manifest_sha256: &[Byte; 32], source_sha256: &[Byte; 32]) -> Result<(), CogSignatureError>` | Weryfikuje kopertę względem 32-bajtowych skrótów dostarczonych przez wywołującego bez ponownego haszowania bajtów wejściowych |
+| `signing_message` | `fn(manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> List<Byte>` | Zwraca dokładny 64-bajtowy połączony ładunek skrótów podpisywany przez `sign_cog` |
+
+Wywołujący muszą niezależnie zweryfikować, czy `sig.public_key` należy do
+autoryzowanego wydawcy. Te biblioteczne koperty są odrębne od
+[protokołu publikacji źródeł](/pl/docs/tooling/cog-packages#source-archive).
 
 Źródło: [`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/sign.vr).
 
-## Rozwiązywanie zależności {#dependency-resolution}
+## Rozwiązywanie zależności (`core.cog.resolve`) {#dependency-resolution-core-cog-resolve}
 
-Rozwiązywanie jest asynchroniczne i pozyskuje informacje o pakietach z
-`DependencyProvider`:
+`core.cog.resolve` implementuje asynchroniczny rozwiązywacz ograniczeń PubGrub:
+kanoniczną algebrę zbiorów przedziałów wersji, termy dodatnie i ujemne,
+wyprowadzanie niezgodności sterowane konfliktami z powrotami (backjumping) oraz
+strukturalne wyjaśnienia konfliktów.
 
-```verum
-public async fn resolve<P: DependencyProvider>(
-    provider: &P,
-    root_package: PackageName,
-    root_version: SemVer,
-) -> Result<Lockfile, ResolveError>;
+### Podstawowe typy i protokół {#core-types-and-protocol}
 
-public type Lockfile is {
-    packages: Map<PackageName, SemVer>,
-};
+| Typ | Kształt / Warianty | Rola |
+| --- | --- | --- |
+| `PackageName` | `(Text)` (`Eq`, `Hash`, `Clone`, `Debug`, `Display`) | Nieprzezroczysty identyfikator pakietu (zwykły lub `@scope/name`) |
+| `Bound` | `Included(SemVer)`, `Excluded(SemVer)`, `Unbounded` | Koniec przedziału |
+| `Interval` | `{ lo: Bound, hi: Bound }` | Pojedynczy ciągły przedział wersji |
+| `VersionRange` | `{ intervals: List<Interval> }` | Kanoniczna posortowana lista rozłącznych, niesąsiadujących przedziałów |
+| `Term` | `{ package: PackageName, range: VersionRange, positive: Bool }` | Ograniczenie dodatnie (musi należeć do `range`) lub ujemne (musi być poza `range`) |
+| `Cause` | `Root`, `NoVersions { package, term }`, `DependencyOf { dependent, dependent_version }`, `Derived { left: Heap<Incompatibility>, right: Heap<Incompatibility> }` | Węzeł drzewa wyprowadzeń dla czytelnych dla człowieka wyjaśnień konfliktów |
+| `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` | Klauzula konfliktu (koniunkcja termów, które nie mogą zachodzić jednocześnie) |
+| `Assignment` | `Decision { package, version, level }`, `Derivation { term, level, cause: Heap<Incompatibility> }` | Wpis na stosie rozwiązania częściowego |
+| `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` | Bieżący zapis decyzji rozwiązywacza i wyprowadzeń propagacji jednostkowej |
+| `Dependency` | `{ package: PackageName, constraint: VersionRange }` | Pojedyncza krawędź zależności zwrócona przez dostawcę |
+| `Dependencies` | `Available(List<Dependency>)`, `Unknown`, `Unavailable(Text)` | Odpowiedź dostawcy dla `package@version` |
+| `ProviderError` | `NetworkError(Text)`, `NotFound { package }`, `Internal(Text)` | Błąd dostawcy ujawniany wewnątrz `ResolveError.Provider` |
+| `DependencyProvider` | Protokół: `async fn list_versions(&self, &PackageName) -> Result<List<SemVer>, ProviderError>`, `async fn get_dependencies(&self, &PackageName, &SemVer) -> Result<Dependencies, ProviderError>`, domyślne `fn priority(&self, &PackageName, &VersionRange) -> Int` (`0`), domyślne `fn choose_version(&self, &PackageName, &List<SemVer>) -> Maybe<SemVer>` (najwyższa dozwolona) | Granica między czystą logiką rozwiązywacza a indeksami/pamięciami podręcznymi pakietów |
+| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` | Rozwiązana przechodnia mapa pakiet-wersja (z wyłączeniem korzenia) |
+| `ResolveError` | `NoSolution { explanation: List<Text> }`, `Provider(ProviderError)` (`Display`, `Debug`) | Niespełnialny graf zależności lub błąd dostawcy |
 
-public type ResolveError is
-    | NoSolution { explanation: List<Text> }
-    | Provider(ProviderError);
-```
+### Algebra i funkcje rozwiązywacza {#algebra-and-solver-functions}
 
-Dostawca implementuje `list_versions` oraz `get_dependencies`. Może również
-sterować priorytetem pakietów i wyborem wersji. Solver używa przedziałów wersji,
-propagacji ograniczeń oraz wyjaśnień konfliktów, aby dobrać konkretne wersje.
-Nie pobiera ani nie uwierzytelnia bajtów archiwum.
+| Grupa | Funkcje |
+| --- | --- |
+| Konstruktory przedziałów | `range_empty()`, `range_full()`, `range_exact(v)`, `range_higher_than(v)` (`>= v`), `range_strictly_higher(v)` (`> v`), `range_lower_than(v)` (`< v`), `range_at_most(v)` (`<= v`), `range_between(lo, hi)` (`[lo, hi)`), `range_from_constraint(&c, available: List<SemVer>)` |
+| Predykaty i operacje przedziałów | `range_to_text(&r)`, `range_is_empty(&r)`, `range_is_full(&r)`, `range_contains(&r, &v)`, `range_intersect(&a, &b)`, `range_union(&a, &b)`, `range_complement(&r)`, `range_subtract(&a, &b)` |
+| Termy | `term_positive(pkg, r)`, `term_negative(pkg, r)`, `term_negate(&t)`, `term_satisfies(&a, &b)`, `term_intersect(&a, &b) -> Maybe<Term>`, `term_allowed(&t) -> VersionRange` |
+| Niezgodności | `incompat_root(t)`, `incompat_no_versions(pkg, term)`, `incompat_dependency(dependent, dependent_version, self_term, dep_term)` |
+| Rozwiązania częściowe | `partial_solution_empty()`, `partial_solution_decide(&mut sol, pkg, ver)`, `partial_solution_derive(&mut sol, term, cause)`, `partial_solution_backtrack(&mut sol, target_level)`, `partial_solution_term(&sol, &pkg) -> Maybe<Term>`, `partial_solution_satisfies(&sol, &t)`, `partial_solution_has_decision(&sol, &pkg)` |
+| Rozwiązywacz najwyższego poziomu | `public async fn resolve<P: DependencyProvider>(provider: &P, root_package: PackageName, root_version: SemVer) -> Result<Lockfile, ResolveError>` |
 
 `range_from_constraint(&requirement, available)` przyjmuje katalog dostawcy
-przez wartość. Zwraca po jednym jednoelementowym przedziale dla każdego
-odrębnego pierwszeństwa wersji akceptowanego przez `matches_default`. Katalog
-może być nieposortowany i zawierać duplikaty. Dla wymagania takiego jak
-`1.2.*` katalog zawierający jedynie `1.2.1` i `1.2.3` daje te dwa punkty.
-Późniejsze wydanie `1.2.2` staje się możliwe do wybrania, gdy wywołujący oceni
-wymaganie względem zaktualizowanego katalogu. Dopuszczenie wersji wstępnych
-(prerelease) następuje zgodnie z każdą alternatywą w sparsowanym wymaganiu.
+przez wartość (nieposortowane listy i duplikaty są normalizowane) i wytwarza po
+jednym jednoelementowym przedziale dla każdej odrębnej kolejności akceptowanej
+przez `matches_default`, zachowując reguły wersji wstępnych dla każdej gałęzi.
 
-Rekord `Dependency` zawiera wyłącznie pakiet oraz przedział wersji. Aktywacja
-cech (features) oraz polityka zależności deweloperskich muszą zostać obsłużone
-przed utworzeniem tych krawędzi; nie są one reprezentowane w zwracanym
-`Lockfile`. Ta wartość biblioteczna różni się także od dyskowego schematu pliku
-blokady (lockfile) używanego przez hostowy interfejs CLI.
+```verum
+mount core.cog.resolve.{
+    DependencyProvider, Dependency, Dependencies, Lockfile,
+    PackageName, ProviderError, ResolveError,
+    range_higher_than, resolve,
+};
+mount core.base.semver.SemVer;
+
+type SimpleProvider is {};
+
+implement DependencyProvider for SimpleProvider {
+    async fn list_versions(&self, package: &PackageName) -> Result<List<SemVer>, ProviderError> {
+        if package.0 == "http" {
+            Result.Ok(List.from([SemVer.new(1, 0, 0), SemVer.new(1, 2, 0)]))
+        } else {
+            Result.Ok(List.new())
+        }
+    }
+
+    async fn get_dependencies(
+        &self,
+        package: &PackageName,
+        _version: &SemVer,
+    ) -> Result<Dependencies, ProviderError> {
+        if package.0 == "app" {
+            Result.Ok(Dependencies.Available(List.from([
+                Dependency {
+                    package: PackageName("http"),
+                    constraint: range_higher_than(SemVer.new(1, 0, 0)),
+                },
+            ])))
+        } else {
+            Result.Ok(Dependencies.Available(List.new()))
+        }
+    }
+}
+
+async fn solve_app() -> Result<Lockfile, ResolveError> {
+    let provider = SimpleProvider {};
+    resolve(&provider, PackageName("app"), SemVer.new(0, 1, 0)).await
+}
+```
+
+`Dependency` przenosi wyłącznie nazwę pakietu i `VersionRange`: unifikację cech
+oraz filtrowanie zależności deweloperskich musi wykonać wywołujący przed
+wygenerowaniem krawędzi, a `Lockfile` nie pobiera ani nie weryfikuje bajtów
+archiwum.
 
 Źródło: [`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/resolve.vr).
 
 ## Status {#status}
 
-| Plik | Status |
-|---|---|
-| `mod.vr` | **undocumented** — re-eksporty — brak jeszcze zestawu testów zgodności |
-| `manifest.vr` | **regression-only** — parsowanie i formatowanie manifestów — [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
-| `archive.vr` | **unverified** — odczyt archiwów — [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) |
-| `sign.vr` | **unverified** — podpis i weryfikacja Ed25519 — [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
-| `resolve.vr` | **unverified** — rozwiązywanie sterowane przez dostawcę; polityka cech i krawędzi deweloperskich leży po stronie wywołującego — [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) |
+| Podmoduł | Status | Zestaw testów zgodności |
+| --- | --- | --- |
+| `core.cog` (`mod.vr`) | **undocumented** | Wyłącznie reeksporty; brak samodzielnego zestawu |
+| `core.cog.manifest` | **regression-only** | [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
+| `core.cog.archive` | **unverified** | [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) oraz [core-tests/cog/archive_error](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive_error) |
+| `core.cog.sign` | **unverified** | [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
+| `core.cog.resolve` | **unverified** | [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) |
 
 ## Granice integracji {#integration-boundaries}
 
-Podczas pracy z CLI korzystaj z [dokumentacji manifestu hostowego](/pl/docs/reference/verum-toml)
-oraz [poleceń pakietów](/pl/docs/tooling/cog-packages).
-Podczas implementacji narzędzi w języku Verum korzystaj z typów i deklaracji
-źródłowych tej biblioteki. To, że parser, czytnik archiwów, solver lub funkcja
-pomocnicza podpisów przechodzi własne testy, nie dowodzi kompletnego przepływu
-publikacji, instalacji i budowania.
+Korzystaj z [dokumentacji manifestu hosta](/pl/docs/reference/verum-toml) oraz
+[poleceń pakietów](/pl/docs/tooling/cog-packages), gdy używasz CLI `verum`.
+Korzystaj z `core.cog` podczas budowania natywnych narzędzi, rejestrów lub
+walidatorów w języku Verum. Przejście testów jednostkowych na pojedynczym
+parserze, czytniku archiwum, pomocniku podpisu lub rozwiązywaczu nie dowodzi
+kompletnego przepływu publikacji, instalacji i budowania.
+
+## Zobacz także {#see-also}
+
+- [Dokumentacja manifestu coga (`verum.toml`)](/pl/docs/reference/verum-toml) — schemat manifestu CLI hosta.
+- [Pakiety cog](/pl/docs/tooling/cog-packages) — przepływ pracy publikacji i instalacji CLI.
+- [`core.configuration`](/pl/docs/stdlib/configuration) — `ConfigValue` oraz adapter TOML używany przez `core.cog.manifest`.
+- [`core.security`](/pl/docs/stdlib/security) — prymitywy Ed25519 używane przez `core.cog.sign`.
+- [`core.hash`](/pl/docs/stdlib/hash) — haszowanie SHA-256 używane przez `core.cog.archive` i `core.cog.sign`.

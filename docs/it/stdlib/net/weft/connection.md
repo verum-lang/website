@@ -2,9 +2,11 @@
 sidebar_position: 8
 title: Connessione — pipeline HTTP/1.1
 description: Ciclo keep-alive HTTP/1.1 per connessione con decodifica dell'input chunked, scadenze di fase, limite alla dimensione del payload, negoziazione della chiusura consapevole del drenaggio e cancellazione a ogni lettura.
+status: unverified
+status_detail: "Keep-alive HTTP/1.1, decodifica dell'input chunked, scadenze e hook di cancellazione sono implementati in core.net.weft.connection; non esiste una riga di conformità dedicata per sottomodulo in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "858215eb25ad2d8e"
+canonicalSha256: "9e7da3568ca8b02a"
 slug: "/it/docs/stdlib/net/weft/connection"
 ---
 
@@ -128,15 +130,16 @@ emerge.
 
 ## Marcatura del tempo di permanenza {#sojourn-time-stamping}
 
-La marca è un timestamp in millisecondi acquisito nel momento in cui il
-listener inizia a leggere la richiesta. Il layer CoDel la legge e
-calcola `now - stamp` per ottenere il tempo di coda. Se il tempo di permanenza p95
-supera `target` (predefinito 100 ms) per 5 secondi consecutivi, il layer
-restringe il limite di concorrenza — FQ-CoDel a livello applicativo.
+La marca è un timestamp in millisecondi acquisito quando la connessione inizia
+a leggere la richiesta. `CoDelLayer` (`core.net.weft.backpressure`) legge
+`x-weft-submitted-at` e calcola `now - stamp` come tempo di permanenza della
+richiesta. Quando il tempo di permanenza minimo osservato in una finestra
+mobile `interval_ms` (predefinito `100` ms) supera `target_ms` (predefinito `5` ms),
+CoDel entra in modalità di scarto e rifiuta le richieste in eccesso con
+`WeftError.Overloaded`.
 
 La marca è utile anche per il tracing: la durata dall'accept all'avvio
-dell'handler fornisce la profondità della coda senza dover strumentare ogni
-layer intermedio.
+dell'handler fornisce la profondità della coda senza strumentare i layer intermedi.
 
 ## Codifica di trasferimento chunked {#chunked-transfer-encoding}
 
@@ -203,17 +206,11 @@ la cancellazione al poll successivo o entro `idle_deadline_ms` / `header_deadlin
 mentre un `write_frame` attivo termina la trasmissione della propria risposta a meno che il
 trasporto non fallisca o sia chiuso a metà.
 
-## Stato {#status}
+## Limitazioni note {#known-limitations}
 
-- **Implementazione**: keep-alive, decodifica dell'input chunked, scadenze di header/body/idle,
-  negoziazione della chiusura consapevole del drenaggio, risposte 408/413/400/500,
-  collegamento opzionale a `BufferPool` e `ArenaPool` e cancellazione a ogni lettura.
-- **Conformità**: coperta dalle suite `hello_world`, `slow_loris_pool_exhaustion`
-  e `graceful_shutdown`.
-- **Limitazioni**: output chunked della risposta (streaming lato server),
-  pipelining HTTP/1.1 (più richieste simultanee su una singola connessione)
-  e gestione out-of-band dell'upgrade HTTP (l'upgrade WebSocket è gestito da un
-  `WsRunner` separato).
+- Le risposte lato server usano il framing a `Content-Length` fisso; lo streaming chunked della risposta non è implementato in `serve_http1`.
+- Il pipelining delle richieste HTTP/1.1 (più richieste contemporaneamente in volo su un singolo flusso TCP) non è supportato.
+- Gli upgrade del protocollo HTTP (come WebSocket) sono gestiti separatamente da `WsServer` anziché essere aggiornati sul posto da `serve_http1`.
 
 ## Documentazione correlata {#related-documentation}
 

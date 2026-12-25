@@ -4,8 +4,10 @@ title: "API başvurusu — yerleşim"
 description: "Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout, Duyarlı yerleşim."
 locale: "tr"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "ad7094700fe21787"
+canonicalSha256: "44372f3b56c901c6"
 slug: "/tr/docs/stdlib/term/reference/api-layout"
+status: partial
+status_detail: "core-tests/term/layout/constraint yorumlayıcı altında kısmi kapsama sahiptir; rect, flex ve grid paketleri doğrulanmamış durumdadır."
 ---
 
 # API başvurusu — yerleşim {#api-reference-layout}

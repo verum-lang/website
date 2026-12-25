@@ -19,13 +19,34 @@ status_defects:
     summary: "IoEngine.poll을 통한 비동기 I/O 폴링은 여러 플랫폼에서 여전히 부분적으로만 지원됩니다"
 locale: "ko"
 canonicalId: "stdlib/io"
-canonicalSha256: "a695555ced21b13f"
+canonicalSha256: "6d957c8cb5fc2633"
 slug: "/ko/docs/stdlib/io"
 ---
 
 # `core.io` — 파일, 경로, 스트림, 프로세스 {#core-io-files-paths-streams-processes}
 
-파일 I/O, 경로 조작, 표준 스트림, 프로세스 및 `Read`/`Write`/`Seek`/`BufRead` 프로토콜 패밀리입니다. 동기식과 비동기식 배리언트가 모두 제공됩니다.
+파일 I/O, 경로 조작, 표준 스트림, 자식 프로세스, 버퍼링된 스트림 및
+`Read`/`Write`/`Seek`/`BufRead` 프로토콜 패밀리입니다. `core.io`는
+**Ring 2(`data`)**에 위치하며, 비동기 I/O 프로토콜(`AsyncRead`, `AsyncWrite`,
+`AsyncBufRead`)은 [`core.async.io_protocols`](/ko/docs/stdlib/async)(Ring 3)에
+위치합니다.
+
+### 프렐류드 (`core.io.prelude`) {#prelude-core-io-prelude}
+
+```verum
+mount core.io.prelude.*;
+```
+
+`core.io.prelude`는 다음을 다시 내보냅니다:
+
+- **오류:** `IoError`, `IoResult`
+- **동기 프로토콜:** `Read`, `Write`, `BufRead` (`AsyncRead`와 `AsyncWrite`는 `core.io.prelude`가 아닌 `core.async.io_protocols`에 위치)
+- **타입:** `File`, `BufReader`, `BufWriter`, `Path`, `PathBuf`
+- **함수:** `print`, `println`, `eprint`, `eprintln`, `read_to_string`, `read_line`, `exists`, `is_file`, `is_dir`, 그리고 (Linux, macOS, Windows에서) `read_dir`
+
+`core.io` 엄브렐러 수준에서 `core.io.copy`는 `core.io.buffer`의 스트림 복사
+도우미이며(파일 간 복사는 `core.io.fs.copy` 사용), `Cursor<T>`는
+`core.io.buffer`에서 마운트됩니다.
 
 ## 하위 모듈 상태 {#submodule-status}
 
@@ -372,7 +393,7 @@ fn process_lines(path: &Path) -> IoResult<Int> {
         let line = line?;
         if line.starts_with("ERROR") { count = count + 1; }
     }
-    Ok(count)
+    Result.Ok(count)
 }
 ```
 
@@ -419,12 +440,12 @@ read_float() -> IoResult<Float>
 
 ```verum
 Path.new(s: &Text) -> Path
-Path.from_str(s: &str) -> Path                     // 원시 문자열 리터럴
+Path.from_str(s: &Text) -> Path
 
 PathBuf.new() -> PathBuf
 PathBuf.with_capacity(capacity: Int) -> PathBuf
 PathBuf.from(s: &Text) -> PathBuf
-PathBuf.from_str(s: &str) -> PathBuf
+PathBuf.from_str(s: &Text) -> PathBuf
 PathBuf.default() -> PathBuf                       // == new()
 ```
 
@@ -452,7 +473,7 @@ p.ends_with(suffix: &Path) -> Bool                 // 구성 요소 단위
 p.strip_prefix(prefix: &Path) -> Maybe<Path>
 
 p.exists() -> Bool                                 // 파일시스템 접근
-p.is_file() -> Bool / is_dir() / is_symlink()
+p.is_file() -> Bool / p.is_dir() -> Bool           // 심볼릭 링크는 fs.is_symlink(&p) 사용
 ```
 
 ### 변경 (PathBuf) {#mutation-pathbuf}
@@ -560,11 +581,11 @@ type FileType is
     | Unknown;
 ```
 
-| | |
+| 메서드 | 반환 타입 |
 |---|---|
-| `ft.is_file() -> Bool` |  |
-| `ft.is_dir() -> Bool` |  |
-| `ft.is_symlink() -> Bool` |  |
+| `ft.is_file()` | `Bool` |
+| `ft.is_dir()` | `Bool` |
+| `ft.is_symlink()` | `Bool` |
 
 
 > **참고:** 4-배리언트 `FileType`은 POSIX의 8가지 타입을 축약합니다(블록 / 문자 장치 / FIFO / 소켓은 `Unknown`으로 합쳐집니다). 전체 집합이 필요한 소비자는 저수준 stat 인터페이스를 통해 플랫폼의 파일 모드 비트를 직접 검사해야 합니다. POSIX `S_IS*` 검사는 비트 분류를 기술하는 것이며, 그 자체로 libc 링크를 필요로 하지는 않습니다.
@@ -659,9 +680,11 @@ run(program: Text, args: List<Text>) -> Result<Output, Text>
 
 ---
 
-## I/O 엔진 (비동기 멀티플렉서) {#i-o-engine-async-multiplexer}
+## I/O 엔진 (`core.io.engine`) {#i-o-engine-core-io-engine}
 
-`kqueue`(macOS/BSD), `epoll`(Linux) 또는 IOCP(Windows)를 통한 플랫폼 네이티브 비동기 I/O입니다. `core.net.*` 및 논블로킹 I/O 라우팅 경로에서 내부적으로 사용됩니다.
+`kqueue`(macOS/BSD), `epoll`(Linux) 또는 IOCP(Windows)를 통한 플랫폼 네이티브 비동기 I/O 멀티플렉싱으로, 저수준 소켓 구성(`Socket`) 및 엔진 기반 비동기 소켓 연산(`AsyncSocket`)과 함께 동작합니다. `core.net.*` 및 논블로킹 I/O 라우팅 경로에서 내부적으로 사용됩니다.
+
+### `IoEngine` 및 `IoEvent` {#ioengine-and-ioevent}
 
 ```verum
 type IoEngine is { handle: Int };
@@ -672,21 +695,45 @@ const IO_ENGINE_MAX_CAPACITY: Int = 65536;
 const IO_ENGINE_MAX_POLL_EVENTS: Int = 4096;
 
 IoEngine.new() -> IoEngine
-IoEngine.with_capacity(capacity: Int) -> IoEngine
+IoEngine.with_capacity(capacity: Int) -> IoEngine   // [default, MAX_CAPACITY] 범위로 고정
 
-IoEvent.Read() -> IoEvent           // flags = 1
-IoEvent.Write() -> IoEvent          // flags = 2
-IoEvent.ReadWrite() -> IoEvent      // flags = 3 = Read | Write
+IoEvent.Read() -> IoEvent           // flags = 1 (EPOLLIN / EVFILT_READ)
+IoEvent.Write() -> IoEvent          // flags = 2 (EPOLLOUT / EVFILT_WRITE)
+IoEvent.ReadWrite() -> IoEvent      // flags = 3 (Read | Write)
 
 e.register(fd: Int, event: IoEvent) -> Int
 e.deregister(fd: Int) -> Int
 e.modify(fd: Int, event: IoEvent) -> Int
-e.poll(max: Int, timeout_ns: Int) -> Int
-e.is_ready(fd: Int, event: IoEvent) -> Bool
-e.take_ready(fd: Int, event: IoEvent) -> Bool
+e.poll(max: Int, timeout_ns: Int) -> Int            // timeout_ns: -1 블로킹, 0 논블로킹
+e.is_ready(fd: Int, event: IoEvent) -> Bool         // 비소비(non-consuming) 준비 상태 프로브
+e.take_ready(fd: Int, event: IoEvent) -> Bool       // 소비(consuming) 준비 상태 프로브
 e.destroy()
 e.is_valid() -> Bool
 ```
+
+### `Socket` — 소켓 옵션 도우미 {#socket-socket-option-helpers}
+
+파일 디스크립터에서 원시 소켓 옵션 인트린직을 감싸는 유닛 네임스페이스 정적 메서드입니다:
+
+| 메서드 | 시그니처 | 동작 |
+|---|---|---|
+| `Socket.set_nonblocking` | `fn set_nonblocking(fd: Int) -> Int` | `fd`에서 논블로킹 모드를 활성화합니다. |
+| `Socket.set_blocking` | `fn set_blocking(fd: Int) -> Int` | 블로킹 모드를 복원합니다. |
+| `Socket.set_reuseaddr` | `fn set_reuseaddr(fd: Int) -> Int` | `SO_REUSEADDR`를 활성화합니다. |
+| `Socket.set_nodelay` | `fn set_nodelay(fd: Int) -> Int` | `TCP_NODELAY`를 활성화합니다(Nagle 알고리즘 비활성화). |
+| `Socket.set_keepalive` | `fn set_keepalive(fd: Int) -> Int` | `SO_KEEPALIVE`를 활성화합니다. |
+| `Socket.get_error` | `fn get_error(fd: Int) -> Int` | 대기 중인 소켓 오류(`SO_ERROR`)를 읽습니다. |
+
+### `AsyncSocket` — 엔진 기반 소켓 연산 {#asyncsocket-engine-backed-socket-operations}
+
+공유 `IoEngine` 핸들을 감싸 나노초 타임아웃(`-1`은 무기한 대기, `0`은 논블로킹; 유효하지 않은 핸들, 디스크립터, 버퍼 또는 음수 타임아웃은 `-1`을 반환하며 길이 0인 읽기 또는 쓰기는 `0`을 반환)으로 준비 상태 기반의 accept, read, write 연산을 수행합니다:
+
+| 메서드 | 시그니처 | 동작 |
+|---|---|---|
+| `AsyncSocket.new` | `fn new(engine: IoEngine) -> AsyncSocket` | 소켓 연산을 `engine`에 바인딩합니다. |
+| `accept` | `fn accept(&self, listen_fd: Int, timeout_ns: Int) -> Int` | `listen_fd`에서 들어오는 연결을 대기하고 수락된 fd 또는 `-1`을 반환합니다. |
+| `read` | `fn read(&self, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int` | 읽기 가능 상태를 대기하고 최대 `len`바이트를 원시 버퍼 주소 `buf`로 읽습니다. |
+| `write` | `fn write(&self, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int` | 쓰기 가능 상태를 대기하고 원시 버퍼 주소 `buf`에서 최대 `len`바이트를 씁니다. |
 
 ---
 

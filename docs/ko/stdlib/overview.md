@@ -4,7 +4,7 @@ title: "표준 라이브러리 개요"
 description: "하나의 일관된 Verum 표준 라이브러리 — 9계층 링 의존성 계층으로 구성된 53개 핵심 모듈, 빠른 작업 색인, 시맨틱 타입, 런타임 가용성."
 locale: "ko"
 canonicalId: "stdlib/overview"
-canonicalSha256: "e7fc2eed554f78f4"
+canonicalSha256: "0e42e13cea911355"
 slug: "/ko/docs/stdlib/overview"
 ---
 
@@ -18,8 +18,8 @@ Verum은 Verum으로 작성되어 내장 사전 컴파일 VBC(Verum 바이트코
 mount core.time.Duration;
 
 fn main() {
-    // 언어 어휘(Maybe, Result, List, Map, Set, Text, Heap, print, assert)는
-    // core.prelude를 통해 자동으로 사용할 수 있습니다.
+    // 언어 어휘(Maybe, Result, List, Map, Set, Text, Heap, assert)는
+    // core.prelude를 통해 자동으로 사용할 수 있으며, `print`는 컴파일러 내장 함수입니다.
     let mut tags: List<Text> = List.new();
     tags.push("systems".clone());
     tags.push("verified".clone());
@@ -65,7 +65,7 @@ fn main() {
 | --- | --- |
 | [`core.base`](/ko/docs/stdlib/base) | `Maybe`, `Result`, `Ordering`, `Iterator`, 연산자 및 기능 프로토콜, `Heap`, `Shared`, `Cow`, `Cell`/`RefCell`, `panic`/`assert`, `env`, `serde`, `semver`, `glob`, `retry` |
 | [`core.collections`](/ko/docs/stdlib/collections) | `List`, `Map`, `Set`, `Deque`, `BTreeMap`, `BTreeSet`, `BinaryHeap`, `LruCache`, `BloomFilter`, `Graph` |
-| [`core.text`](/ko/docs/stdlib/text) | UTF-8 `Text`, `Char`, `TextBuilder`, 포매팅, 순수 Verum `Regex`, 태그 리터럴, 대소문자 폴딩, 정확 수치([`Decimal`](/ko/docs/stdlib/decimal), `BigInt`, `BigDecimal`, `Rational`) |
+| [`core.text`](/ko/docs/stdlib/text) | UTF-8 `Text`, `Char`, `TextBuilder`, 포매팅, 순수 Verum `Regex`, 태그 리터럴, 대소문자 폴딩, 정확 수치([`Decimal`](/ko/docs/stdlib/decimal), `BigInt`, `BigDecimal`, `Rational`, `modular`) |
 | [`core.mem`](/ko/docs/stdlib/mem) | CBGR(권한 기반 세대 참조) 할당자, 32바이트 `AllocationHeader`, `ThinRef`/`FatRef`, 권한(capability), 에포크(epoch), 해저드 포인터, 아레나 |
 | [`core.intrinsics`](/ko/docs/stdlib/intrinsics) | 컴파일러 내장 함수(intrinsic): 산술, 비트, 부동소수점, 메모리, 원자적 연산, SIMD, 런타임 및 `@llvm_only` 아키텍처별 저수준 연산 |
 
@@ -165,7 +165,7 @@ fn main() {
 | 모듈 | 용도 |
 | --- | --- |
 | [`core.types`](/ko/docs/stdlib/types) | 다형성 카인드(kind), 양적 타입 이론 (QTT), 2단계 타입 이론 (2LTT) |
-| [`core.logic`](/ko/docs/stdlib/logic) | 양상 (Kripke) 논리 및 선형 논리 커널 |
+| [`core.logic`](/ko/docs/stdlib/logic) | 양상 (Kripke), 선형 및 분리 논리 커널 |
 | [`core.concurrency`](/ko/docs/stdlib/concurrency) | 타입 지정 동시성 모델: π-계산 프로세스 및 세션 타입 |
 | [`core.control`](/ko/docs/stdlib/control) | 구분된 연속(delimited continuation) (`shift` / `reset`) |
 | [`core.eval`](/ko/docs/stdlib/eval) | Call-by-push-value (CBPV) 항 대수 |
@@ -173,8 +173,8 @@ fn main() {
 | [`core.theory_interop`](/ko/docs/stdlib/theory-interop) | 이론 레지스트리, Kan 확장 변환, 하강 일관성 감사, JSON-RPC 상호운용 프로토콜 |
 
 :::info{title="core.prelude와 core/target에 대하여"}
-- **`core.prelude`** 는 `core/mod.vr` 내부에 인라인으로 정의되어 있으며(`@no_implicit_prelude`로 억제하지 않는 한) 모든 Verum 모듈에 자동으로 임포트됩니다. 이는 엄격한 **언어 포함 법칙**을 따릅니다. 즉, 문법, 타입 검사기, `@derive(...)`가 요구하는 항목만 다시 내보냅니다(`Maybe`, `Result`, `Ordering`, 핵심 프로토콜/연산자/오류, `Iterator` 모델과 범위 생성자, `panic`/`assert` 도우미, `Heap`/`Shared`/`Cow`/`Cell`/`RefCell`, 기본 타입 메서드, 강제 변환, `Text`, `format_debug`/`format_debug_text`, 그리고 Ring 0 정의 모듈에서 직접 가져오는 `List`/`Map`/`Set`). `io`, `sync`, `time`, `math`, 표준 `context` 서비스와 같은 라이브러리는 항상 명시적으로 마운트합니다.
-- **`core/target/`** 은 표준 라이브러리 모듈이 아니라 로컬 빌드 및 감사 아티팩트를 보관합니다.
+- **`core.prelude`** 는 `core/mod.vr` 내부에 인라인으로 정의되어 있으며(`@no_implicit_prelude`로 억제하지 않는 한) 모든 Verum 모듈에 자동으로 임포트됩니다. 이는 엄격한 **언어 포함 법칙**을 따릅니다. 즉, 문법, 타입 검사기, `@derive(...)`가 요구하는 항목만 다시 내보냅니다(`Maybe`, `Result`, `Ordering`, 핵심 프로토콜/연산자/오류, `Iterator` 모델과 범위 생성자, `panic`/`assert` 도우미, `Heap`/`Shared`/`Cow`/`Cell`/`RefCell`, 기본 타입 메서드, 강제 변환, `Text`, `format_debug`/`format_debug_text`, 그리고 Ring 0 정의 모듈에서 직접 가져오는 `List`/`Map`/`Set`). `print`는 프렐류드 재내보내기가 아니라 컴파일러 내장 함수이며, `io`, `sync`, `time`, `math`, 표준 `context` 서비스와 같은 라이브러리는 항상 명시적으로 마운트합니다.
+- **`target`** 은 플랫폼 타겟 기술자를 위해 `core/rings.toml`에서 Ring 1에 배정되어 있으며, 디스크상의 `core/target/` 디렉터리는 공개된 최상위 표준 라이브러리 모듈이 아니라 로컬 빌드 및 감사 아티팩트를 보관합니다.
 :::
 
 ## 계층형 아키텍처 {#layered-architecture}
@@ -189,24 +189,25 @@ python3 scripts/ci/check_core_rings.py
 
 | 링 | 계층 이름 | 구성원 (`core/rings.toml`) |
 | --- | --- | --- |
-| **0** | `primitive` *(응집)* | `base`, `types`, `intrinsics`, `collections.{list, map, set}`, `text.text` |
+| **0** | `primitive` *(응집)* | `base`, `types`, `intrinsics`, `collections.{list, map, set, slice}`, `text.{text, char, binary64}` |
 | **0.5** | `contract` | `context.random`, `base.serde` |
-| **1** | `platform` *(응집)* | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` |
+| **1** | `platform` *(응집)* | `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` |
 | **1.5** | `byte-primitive` | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.{hkdf, pbkdf2}`, `security.cipher`, `security.aead` |
-| **2** | `data` | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `id`, `math.frameworks.msfs.key_symbols`, `base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
-| **3** | `runtime` | `async`, `concurrency`, `runtime` (`runtime.thread`, `runtime.pool` 포함), `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.{distributed, random_vec, stack_model}`, `theory_interop.coord` |
+| **2** | `data` | `collections`, `text`, `encoding`, `math`, `simd.bytes`, `logic`, `io`, `time`, `sync`, `net.url`, `sys.interrupt`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
+| **3** | `runtime` | `async`, `concurrency`, `runtime` (`runtime.thread`, `runtime.pool` 포함), `context`, `control`, `tracing`, `metrics`, `signal`, `sys.signal`, `cache`, `action`, `eval`, `math.{distributed, random_vec, stack_model}`, `theory_interop.coord` |
 | **4** | `language-services` | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` |
-| **5** | `domain` | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop`, `math.{frameworks, foundations}`, `cache.adapters` |
+| **5** | `domain` | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `math.{frameworks, foundations}`, `cache.adapters`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop` |
 | **5.5** | `integration-client` | `security.spiffe.workload_api`, `security.x509.{crl_client, ocsp_client, verifier}`, `security.{sigstore, tuf, oidc, transparency_log, secrets}`, `mesh.xds.client`, `mesh.k8s` |
 
 **링 법칙:** 링 *N*에 있는 모듈은 엄격히 *N*보다 낮은 링에만 의존할 수 있습니다. 두 개의 링은 내부의 상호 의존성이 우발적인 것이 아니라 본질적이기 때문에 *응집(cohesive)*으로 표시됩니다. Ring 0에서는 `Maybe` ↔ `Result`와 `base` ↔ `intrinsics` / `collections.list`가 하나의 분리 불가능한 언어 어휘를 형성하며, Ring 1에서는 futex 기반 `sync.atomic`이 `sys`를 호출하는 한편 `sys` 초기화는 원자적 연산을 사용하고, `intrinsics.lowlevel`이 `sys` CPU 기능 테이블을 읽는 한편 `sys`는 내장 함수 위에서 구축됩니다.
 
-**배치는 주제가 아니라 측정된 의존성을 따릅니다.**
+**배치는 주제가 아니라 실제 의존성 간선을 따릅니다.**
 
-- **Ring 0의 언어 어휘:** `collections.{list, map, set}`과 `text.text`는 `base`와 프렐류드가 이에 직접 의존하므로 Ring 0에 위치하는 반면, 나머지 `collections`(B-트리, 덱, LRU 캐시, 블룸 필터)와 `text`(정규 표현식, 포매터)는 Ring 2에 머무릅니다.
+- **Ring 0의 언어 어휘:** `collections.{list, map, set, slice}`와 `text.{text, char, binary64}`는 `base`와 프렐류드가 이에 직접 의존하므로 Ring 0에 위치하는 반면, 나머지 `collections`(B-트리, 덱, LRU 캐시, 블룸 필터)와 `text`(정규 표현식, 포매터)는 Ring 2에 머무릅니다.
 - **Ring 0.5의 의존성 없는 계약:** `context.random`과 `base.serde`는 Ring 0 타입만을 사용하여 프로토콜과 `context` 시그니처를 선언하므로, Ring 2의 수학 및 인코딩 모듈이 Ring 3 서비스에 위쪽 방향으로 의존하지 않고도 이를 참조할 수 있습니다.
+- **Ring 1의 플랫폼 경계:** `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, 이식 가능한 `simd`, 값 수준 `net.addr`, `base.env`가 OS 및 하드웨어 경계를 형성하며, 상위 수준의 바이트 스캐닝 `simd.bytes`, `net.url`, `sys.interrupt`는 Ring 2에, `sys.signal`은 Ring 3에 위치합니다.
 - **Ring 1.5의 바이트 프리미티브:** 다이제스트, MAC, 엔트로피, 상수 시간 연산, 타원 곡선, KDF(`hkdf`, `pbkdf2`), 암호, AEAD는 Ring 2와 Ring 5 아래에 위치하므로 `collections`, `encoding`, `cog`, TLS/QUIC가 전체 `security` 스택에 위쪽 방향으로 의존하지 않습니다.
-- **Ring 3의 런타임 서비스:** `runtime.thread`와 `runtime.pool`은 `async` 및 `runtime`과 함께 Ring 3에 위치하고, 네트워크 클라이언트 절반(`sigstore`, `tuf`, `oidc`, `secrets`, `x509` 폐기 클라이언트, `spiffe.workload_api`, `mesh.xds.client`, `mesh.k8s`)은 `net` 위인 Ring 5.5에 위치합니다.
+- **Ring 3의 런타임 서비스:** `runtime.thread`, `runtime.pool`, `signal`, `sys.signal`은 `async` 및 `runtime`과 함께 Ring 3에 위치하고, 네트워크 클라이언트 절반(`sigstore`, `tuf`, `oidc`, `secrets`, `x509` 폐기 클라이언트, `spiffe.workload_api`, `mesh.xds.client`, `mesh.k8s`)은 `net` 위인 Ring 5.5에 위치합니다.
 
 전체 링 법칙, 선언된 예외 사항, CI 강제 규칙에 대해서는 [표준 라이브러리 링 아키텍처](/ko/docs/architecture/stdlib-ring-architecture)를 참고하십시오.
 
@@ -274,7 +275,7 @@ python3 scripts/ci/check_core_rings.py
 
 ### 순수 Verum 도메인 구현 및 남은 부분 로어링 {#pure-verum-domain-implementations-and-remaining-partial-lowerings}
 
-이전에 외부 바인딩 뒤에서 스텁으로 처리되던 도메인 모듈들은 이제 `runtime.vbca`에 직접 컴파일되는 순수 Verum 구현을 제공합니다.
+`runtime.vbca`에 직접 컴파일되는 순수 Verum 도메인 구현은 다음과 같습니다:
 
 - **`core.security`**: 순수 Verum BLS12-381 페어링 및 임계값 서명, ML-KEM (FIPS 203), ML-DSA (FIPS 204), SLH-DSA / SPHINCS+ (FIPS 205), Halo2 + KZG10, STARK + FRI, SPIFFE Workload API (Unix 도메인 소켓 위 gRPC/HTTP/2) 및 시크릿 클라이언트.
 - **`core.net`**: 순수 Verum QUIC (`core.net.quic`) 및 HTTP/3 (`core.net.h3`, `core.net.http3`) 전송 스택, 프레이밍, QPACK 및 TLS 1.3 레코드/핸드셰이크 계층.

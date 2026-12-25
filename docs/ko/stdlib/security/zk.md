@@ -2,20 +2,24 @@
 sidebar_position: 9
 title: "zk — Halo2 + STARK 영지식 증명"
 description: "Halo2 + KZG10(BLS12-381 기반 Plonk 스타일)과 STARK + FRI(양자 내성 보안, 투명 설정)입니다. 회로 DSL 설계를 공유하는 두 가지 상호 보완적인 영지식 증명 시스템입니다."
+status: unverified
+status_detail: "Ring 5 (domain). 순수 Verum Halo2 + KZG10 및 STARK + FRI 엔진입니다. core-tests/security/zk/* 하위 적합성 스위트는 적합성 인벤토리에서 unverified 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "ba5d3fbaefb11ec7"
+canonicalSha256: "8cc4f4e560db77a2"
 slug: "/ko/docs/stdlib/security/zk"
 ---
 
 # `core.security.zk` — 영지식 증명 시스템 {#core-security-zk-zero-knowledge-proof-systems}
+
+**Ring 5 (`domain`) — 순수 Verum Halo2 + KZG10 및 STARK + FRI 증명 엔진**
 
 이 모듈은 C/C++ 심(shim)과 미등록 런타임 인트린직 없이 순수 Verum으로 구현된 **Halo2 + KZG10** 및 **STARK + FRI** 엔진(`core/security/zk/halo2/engine.vr` 및 `core/security/zk/stark/engine.vr`)을 제공합니다. 두 엔진 모두 회로/AIR 빌더, 반복적 평가기, 증명 생성 및 검증 기능을 제공합니다. 아래 표는 기반 증명 시스템의 특성을 보여줍니다.
 
 | 시스템 | 설정(Setup) | 양자 내성 | 증명 크기 | 검증 시간 | 적합한 용도 |
 |---|---|:---:|---|---|---|
 | **Halo2 + KZG10** | 범용 SRS(단일 세리머니, 임의의 회로) | ✗ (BLS12-381 + DLog) | ~1–2 KB | ~3–5 ms | 롤업 증명, 재귀적 집계, 단명 증명 |
-| **STARK + FRI** | 투명(체와 해시 선택만 필요) | ✓ (충돌 저항성만 의존) | ~50–200 KB | ~5–15 ms | 장기 증명(attestation), 양자 내성 로드맵 배포 |
+| **STARK + FRI** | 투명(체와 해시 선택만 필요) | ✓ (충돌 저항성만 의존) | ~50–200 KB | ~5–15 ms | 장기 증명(attestation), 양자 내성 배포 |
 
 두 시스템 모두 **회로 DSL 설계 패턴**을 공유합니다: 사용자는 증명하려는 관계에 대한 불변 기술(Halo2의 경우 `Circuit`, STARK의 경우 `Air`)을 구성한 다음, 위트니스(witness) 입력과 함께 증명기(prover)를 호출합니다. 검증기 측 아티팩트(`VerifyingKey` / `AirVk`)는 콘텐츠 주소 지정 방식(content-addressed)을 따릅니다.
 

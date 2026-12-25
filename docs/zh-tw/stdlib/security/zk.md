@@ -2,13 +2,17 @@
 sidebar_position: 9
 title: "zk — Halo2 + STARK 零知識證明"
 description: "Halo2 + KZG10（基於 BLS12-381 的 Plonk 風格）與 STARK + FRI（後量子安全、透明設定）。兩種共享電路 DSL 設計的互補零知識證明系統。"
+status: unverified
+status_detail: "Ring 5 (domain)。純 Verum 實作的 Halo2 + KZG10 與 STARK + FRI 引擎；core-tests/security/zk/* 下的一致性測試套件在一致性清單中仍為未驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "ba5d3fbaefb11ec7"
+canonicalSha256: "8cc4f4e560db77a2"
 slug: "/zh-tw/docs/stdlib/security/zk"
 ---
 
 # `core.security.zk` — 零知識證明系統 {#core-security-zk-zero-knowledge-proof-systems}
+
+**Ring 5（`domain`）— 純 Verum 實作的 Halo2 + KZG10 與 STARK + FRI 證明引擎**
 
 此模組提供純 Verum 實作的 **Halo2 + KZG10** 與 **STARK + FRI** 引擎
 （`core/security/zk/halo2/engine.vr` 與 `core/security/zk/stark/engine.vr`），
@@ -18,7 +22,7 @@ slug: "/zh-tw/docs/stdlib/security/zk"
 | 系統 | 設定（Setup） | 後量子安全 | 證明大小 | 驗證者時間 | 最適用情境 |
 |---|---|:---:|---|---|---|
 | **Halo2 + KZG10** | 通用 SRS（單次儀式，適用任意電路） | ✗（BLS12-381 + DLog） | 約 1–2 KB | 約 3–5 ms | Rollup 證明、遞迴聚合、短生命週期證明 |
-| **STARK + FRI** | 透明設定（僅需選擇體與雜湊） | ✓（僅依賴抗碰撞性） | 約 50–200 KB | 約 5–15 ms | 長期有效的證明、後量子演進路線圖部署 |
+| **STARK + FRI** | 透明設定（僅需選擇體與雜湊） | ✓（僅依賴抗碰撞性） | 約 50–200 KB | 約 5–15 ms | 長期有效的證明、後量子部署 |
 
 兩種系統共享相同的**電路 DSL 設計模式**：使用者先建構待證明關係的不可變描述
 （Halo2 使用 `Circuit`，STARK 使用 `Air`），再以見證（witness）輸入呼叫證明者。

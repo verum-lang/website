@@ -2,13 +2,17 @@
 sidebar_position: 9
 title: "zk — bukti tanpa pengetahuan Halo2 + STARK"
 description: "Halo2 + KZG10 (bergaya Plonk di atas BLS12-381) dan STARK + FRI (aman pascakuantum, penyiapan transparan). Dua sistem bukti tanpa pengetahuan yang saling melengkapi dengan desain circuit-DSL yang sama."
+status: unverified
+status_detail: "Ring 5 (domain). Mesin Halo2 + KZG10 dan STARK + FRI murni-Verum; rangkaian kesesuaian di bawah core-tests/security/zk/* tetap berstatus unverified dalam inventaris kesesuaian."
 locale: "id"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "ba5d3fbaefb11ec7"
+canonicalSha256: "8cc4f4e560db77a2"
 slug: "/id/docs/stdlib/security/zk"
 ---
 
 # `core.security.zk` — sistem bukti tanpa pengetahuan {#core-security-zk-zero-knowledge-proof-systems}
+
+**Ring 5 (`domain`) — Mesin bukti Halo2 + KZG10 dan STARK + FRI murni-Verum**
 
 Modul ini menyertakan mesin **Halo2 + KZG10** dan **STARK + FRI** dalam Verum murni
 (`core/security/zk/halo2/engine.vr` dan `core/security/zk/stark/engine.vr`)
@@ -19,7 +23,7 @@ berikut merangkum karakteristik sistem bukti yang mendasarinya.
 | Sistem | Penyiapan | Aman pascakuantum | Ukuran bukti | Waktu verifikator | Paling cocok untuk |
 |---|---|:---:|---|---|---|
 | **Halo2 + KZG10** | SRS universal (satu seremoni, sirkuit apa pun) | ✗ (BLS12-381 + DLog) | ~1–2 KB | ~3–5 ms | bukti rollup, agregasi rekursif, bukti berumur pendek |
-| **STARK + FRI** | transparan (hanya pilihan medan + hash) | ✓ (hanya ketahanan tumbukan) | ~50–200 KB | ~5–15 ms | atestasi berumur panjang, deployment berorientasi pascakuantum |
+| **STARK + FRI** | transparan (hanya pilihan medan + hash) | ✓ (hanya ketahanan tumbukan) | ~50–200 KB | ~5–15 ms | atestasi berumur panjang, deployment pascakuantum |
 
 Kedua sistem berbagi **pola desain circuit-DSL**: pengguna
 membangun deskripsi imutabel dari relasi yang akan dibuktikan

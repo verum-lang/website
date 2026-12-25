@@ -1,77 +1,199 @@
 ---
 sidebar_position: 14
-title: capabilities — 지원되는 경계
-description: 값 수준의 역량 제한, 런타임 권한 게이팅, 지원되지 않는 인가 애너테이션, 그리고 런타임 분류 레이블과의 구분.
+title: "capabilities — 권한 게이팅과 분류 경계"
+description: "core.security.permission을 통한 런타임 권한 게이팅, 값 수준 역량 제한, 컴파일러 분류 애너테이션의 한계 및 런타임 레이블과의 구분입니다."
+status: unverified
+status_detail: "Ring 5 (도메인). 적합성 인벤토리에서 core-tests/security/permission은 아직 미검증(unverified) 상태이며, 값 수준 역량 제한과 컴파일러 분류 애너테이션은 서로 별개의 메커니즘으로 동작합니다."
 locale: "ko"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "adc0aa766d09b70d"
+canonicalSha256: "871bc97272dc4cd2"
 slug: "/ko/docs/stdlib/security/capabilities"
 ---
 
-# 역량과 분류 경계 {#capabilities-and-classification-boundaries}
+# 역량, 권한 게이팅 및 분류 경계 {#capabilities-permission-gating-and-classification-boundaries}
 
-`core.security.capabilities`는 사용 가능한 표준 라이브러리 모듈이 아니며,
-`@cap(...)` 또한 내장 인가 계약이 아닙니다. 누가 함수를 호출하거나
-민감한 데이터를 공개할 수 있는지 결정하기 위해 이를 사용하지 마십시오.
-인식되지 않은 속성은 경고와 함께 허용될 수 있으며, 컴파일이
-성공하더라도 해당 애너테이션이 정책을 강제한다는 것을 의미하지는 않습니다.
-[속성 레지스트리](/ko/docs/reference/attribute-registry)를 참조하십시오.
+**Ring 5 (`domain`) — `core.security.permission` 런타임 게이팅 및 언어 수준 역량 경계**
 
-시스템 콜 및 리소스 스코프에 대한 명시적인 런타임 권한 검사를 위해
-표준 라이브러리는 별도의 모듈인 `core.security.permission`
-(`check_permission`, `PermissionScope`, `PermissionDenied`)을 제공하며,
-이는 값 수준의 역량 타입 및 컴파일러 분류 애너테이션과는 독립적으로 동작합니다.
+Verum은 보안 검토에서 종종 혼동되는 네 가지 메커니즘을 명확히 분리합니다. 각 메커니즘이 실제로 무엇을 강제하는지 이해하면 지원되지 않는 애너테이션에 잘못 의존하는 일을 방지할 수 있습니다:
 
-## 값에 대한 역량 제한 {#capability-restrictions-on-values}
+| 메커니즘 | 모듈 / 구문 | 실제 동작 |
+|---|---|---|
+| **런타임 권한 라우터** | `core.security.permission` | 캐시된 판정과 텔레메트리 카운터를 갖춘 호스트/인터프리터 `PermissionRouter`를 통해 명시적 런타임 권한 검사 `(PermissionScope, target_id)`를 라우팅함 |
+| **값 수준 역량 제한** | `T with [Read, Write]` | 타입 수준에서 값에 허용되는 연산을 축소함(절대 새로운 권한을 부여하지 않음) |
+| **런타임 분류 태그** | `core.security.labels` | 런타임 `Label` 값과 명시적 `flows_to` / `join` 비교를 전달함 |
+| **컴파일러 분류 애너테이션** | `@classification`, `@declassify` | 높아진 `mls_level` 아래에서 정적 선언 및 컨텍스트 경계 검사를 수행함; 런타임 레이블과는 별개 |
 
-언어에는 별도의 역량 제한 타입 형식인 `T with [Read, Write]`가 있습니다.
-이는 함수에 권한을 부여하는 것이 아니라 값에 대한 제한을 기술합니다.
-지원되는 타입 관계와 그 한계에 대해서는
-[역량 감쇠(capability attenuation)](/ko/docs/architecture/overview#9-a-capability-may-be-given-away-never-acquired)를
-참조하십시오.
+:::warning{title="`core.security.capabilities` 모듈이나 `@cap(...)` 계약은 존재하지 않습니다"}
+`core.security.capabilities`는 표준 라이브러리 모듈이 **아니며**, `@cap(...)` 또한 내장 인가 애너테이션이 **아닙니다**. 인식되지 않은 애너테이션은 어떤 정책도 강제하지 않은 채 경고만 내고 컴파일될 수 있습니다. 인식되는 애너테이션은 [애너테이션 레지스트리](/ko/docs/reference/attribute-registry)를 참조하고, 런타임 권한 검사에는 `core.security.permission`을 사용하십시오.
+:::
 
-이러한 제한은 사용자 인증을 구현하거나 런타임 보안 레이블로부터
-권한을 도출하지 않습니다. 애플리케이션 코드는 보호된 연산을 수행하기 전에
-반드시 자격 증명을 검증하고 자체 인가 정책을 적용해야 합니다.
+---
 
-## 런타임 레이블과 등급 해제 {#runtime-labels-and-declassification}
+## `core.security.permission` — 런타임 권한 라우터 {#core-security-permission-runtime-permission-router}
 
-[`core.security.labels`](/ko/docs/stdlib/security/labels)는 런타임
-분류 태그를 제공합니다. `Labeled<T>`는 레이블 타입 매개변수가 아니라
-런타임 `Label` 필드를 가집니다. 해당 API에는 `declassify(Labeled<T>)` 함수,
-역량 기반 추출기, 또는 레이블 변경에 대한 자동 감사 기능이 없습니다.
+`core.security.permission`은 런타임 `PermissionRouter`로 연결되는 표준 라이브러리 브리지를 노출합니다. 게이팅된 시스템 연산—원시 시스템 호출, 파일시스템 접근, 네트워크 바인드/연결, 프로세스 제어, 원시 메모리 연산, 암호화 호스트 RNG/HSM 호출, 특권 시계—은 실행 전에 `(scope, target_id)` 쌍을 이 라우터로 보냅니다. `Deny` 판정이 나오면 연산이 단락 평가되어 구조화된 `PermissionDenied` 오류로 종료됩니다.
 
-이 모듈의 `combine` 콜백은 원시 값을 전달받습니다. 출력 태그는
-콜백이 로그나 다른 출력으로 무엇을 보낼 수 있는지 제약하지 않습니다.
-`@cap` 애너테이션이나 추론된 등급 해제 보고서에 의존하는 대신
-해당 연산을 직접 검토하십시오.
+### 빠른 시작 — 파일시스템 및 네트워크 연산 게이팅 {#quick-start-gating-filesystem-and-network-operations}
+
+```verum
+mount core.security.permission.{
+    PermissionScope, PermissionDenied,
+    check_permission, stable_path_id, stable_address_id,
+};
+
+fn guard_config_read(path: &Text) -> Result<(), Text> {
+    let target = stable_path_id(path);
+    match check_permission(PermissionScope.FileSystem, target) {
+        Result.Ok(()) => Result.Ok(()),
+        Result.Err(denied) => Result.Err(denied.message()),
+    }
+}
+
+fn guard_outbound_tcp(host: &Text, port: UInt16) -> Result<(), PermissionDenied> {
+    let target = stable_address_id(host, port);
+    check_permission(PermissionScope.Network, target)
+}
+```
+
+### `PermissionScope` {#permissionscope}
+
+스코프는 대상 식별자 네임스페이스를 분할하므로 한 네임스페이스에서의 판정이 다른 네임스페이스를 별칭화하거나 오염시킬 수 없습니다(예: `(PermissionScope.Syscall, 99)`와 `(PermissionScope.FileSystem, 99)`는 서로 다른 캐시 키를 차지합니다).
+
+```verum
+mount core.security.permission.{PermissionScope};
+
+public type PermissionScope is
+    | Syscall
+    | FileSystem
+    | Network
+    | Process
+    | Memory
+    | Cryptography
+    | Time;
+```
+
+| 배리언트 | 와이어 태그 | 일반적인 `target_id` 규약 |
+|---|---|---|
+| `PermissionScope.Syscall` | `0_u32` | 플랫폼 시스템 호출 번호 |
+| `PermissionScope.FileSystem` | `1_u32` | 해석된 경로의 안정 해시 (`stable_path_id`) |
+| `PermissionScope.Network` | `2_u32` | `"host:port"`의 안정 해시 (`stable_address_id`) |
+| `PermissionScope.Process` | `3_u32` | 프로세스 / 시그널 연산 종류 |
+| `PermissionScope.Memory` | `4_u32` | 원시 메모리 영역 종류 또는 크기 클래스 |
+| `PermissionScope.Cryptography` | `5_u32` | 암호화 알고리즘 또는 호스트 RNG / HSM 태그 |
+| `PermissionScope.Time` | `6_u32` | 특권 시계 식별자 (예: `clock_settime`) |
+
+`PermissionScope` 메서드:
+
+- `name(self) -> Text` — 안정적인 배리언트 이름(`"Syscall"`, `"FileSystem"`, …)을 반환합니다.
+- `to_wire_tag(self) -> UInt32` — 스코프를 `0..=6` 와이어 태그로 매핑합니다.
+- `from_wire_tag(tag: UInt32) -> Maybe<PermissionScope>` — 역매핑으로, 인식되지 않은 태그에 대해서는 `Maybe.None`을 반환합니다.
+
+### `PermissionDecision` 및 `PermissionDenied` {#permissiondecision-and-permissiondenied}
+
+```verum
+mount core.security.permission.{PermissionDecision, PermissionDenied, PermissionScope};
+
+public type PermissionDecision is
+    | Allow
+    | Deny;
+
+public type PermissionDenied is {
+    scope: PermissionScope,
+    target_id: UInt64,
+    policy: Maybe<Text>,
+};
+```
+
+| 타입 | 메서드 | 시그니처 | 동작 |
+|---|---|---|---|
+| `PermissionDecision` | `is_allow` | `fn(self) -> Bool` | `Allow`이면 `true`, `Deny`이면 `false` |
+| `PermissionDecision` | `is_deny` | `fn(self) -> Bool` | `Deny`이면 `true`, `Allow`이면 `false` |
+| `PermissionDenied` | `new` | `fn(scope: PermissionScope, target_id: UInt64) -> PermissionDenied` | `policy: Maybe.None`으로 거부 객체 생성 |
+| `PermissionDenied` | `with_policy` | `fn(scope: PermissionScope, target_id: UInt64, policy: Text) -> PermissionDenied` | 명명된 정책 규칙을 귀속시켜 거부 객체 생성 |
+| `PermissionDenied` | `message` | `fn(self) -> Text` | `"permission denied: <Scope>(<target_id>)"` 형식으로 포맷하며 규칙 귀속이 있으면 함께 출력 |
+
+### 검사 라우팅 및 대상 ID 헬퍼 {#routing-checks-and-target-id-helpers}
+
+| 함수 | 시그니처 | 용도 |
+|---|---|---|
+| `check_permission` | `fn(scope: PermissionScope, target_id: UInt64) -> Result<(), PermissionDenied>` | 관용적인 `?`-호환 권한 게이트 |
+| `permission_decision` | `fn(scope: PermissionScope, target_id: UInt64) -> PermissionDecision` | `PermissionDenied`를 생성하지 않는 타입 지정 `Allow` / `Deny` 결과 |
+| `is_permitted` | `fn(scope: PermissionScope, target_id: UInt64) -> Bool` | 오류 컨텍스트가 필요 없을 때의 불리언 빠른 검사 |
+| `permission_check_wire` | `fn(scope_tag: UInt32, target_id: UInt64) -> UInt32` | `0_u32`(Allow) 또는 `1_u32`(Deny)를 반환하는 저수준 `@intrinsic("permission_check_wire")` |
+| `stable_path_id` | `fn(path: &Text) -> UInt64` | 경로 문자열의 결정론적 비암호화 FNV-1a 64비트 해시 |
+| `stable_address_id` | `fn(host: &Text, port: UInt16) -> UInt64` | `"host:port"`의 무할당 FNV-1a 64비트 해시 |
+
+### 라우터 관측성 — `PermissionStats` {#router-observability-permissionstats}
+
+`PermissionStats`는 할당 없이 라우터로부터 다섯 개의 런타임 카운터를 읽어, 테스트와 프로덕션 감사가 캐시 동작을 검증하고 호스트 정책이 실제로 실행되었는지 확인할 수 있게 해줍니다.
+
+```verum
+mount core.security.permission.{
+    PermissionStats, PermissionScope,
+    permission_stats, permission_clear_stats,
+    permission_decision, is_permitted, stable_path_id,
+};
+
+public type PermissionStats is {
+    total: UInt64,
+    last_entry_hits: UInt64,
+    map_hits: UInt64,
+    policy_invocations: UInt64,
+    denials: UInt64,
+};
+
+fn audit_permission_checks(path: &Text) -> Bool {
+    permission_clear_stats();
+    let target = stable_path_id(path);
+    let _decision = permission_decision(PermissionScope.FileSystem, target);
+    let _allowed = is_permitted(PermissionScope.FileSystem, target);
+
+    let stats: PermissionStats = permission_stats();
+    let _hits: UInt64 = stats.cache_hits();
+    let _rate_bps: UInt64 = stats.cache_hit_rate_bps(); // 0..=10000 베이시스 포인트
+    stats.observed_active_policy()
+}
+```
+
+| 항목 | 시그니처 | 비고 |
+|---|---|---|
+| `permission_stats` | `fn() -> PermissionStats` | `total`, `last_entry_hits`, `map_hits`, `policy_invocations`, `denials` 읽기 |
+| `permission_clear_stats` | `fn()` | `(scope, target_id)` 판정 캐시는 보존하면서 5개 카운터를 모두 0으로 리셋 |
+| `PermissionStats.cache_hits` | `fn(self) -> UInt64` | `last_entry_hits + map_hits` 반환 |
+| `PermissionStats.cache_hit_rate_bps` | `fn(self) -> UInt64` | 베이시스 포인트 단위의 캐시 적중률 (`0..=10000`; `total == 0`이면 `0` 반환) |
+| `PermissionStats.observed_active_policy` | `fn(self) -> Bool` | `policy_invocations > 0` 또는 `denials > 0`일 때 `true` |
+| `permission_stats_read_wire` / `permission_stats_clear_wire` | `@intrinsic` 와이어 헬퍼 | 저수준 카운터 선택기 (`0..=4`; 범위 초과는 `0` 반환) 및 리셋 |
+
+### 의미론 및 주의 사항 {#semantics-and-pitfalls}
+
+- **기본 라우터는 모두 허용(allow-all)입니다.** 임베더나 호스트 런타임이 명시적인 정책을 설치하지 않는 한 `check_permission`은 `Result.Ok(())`를 반환합니다. 호스트 정책을 구성하지 않은 채 `check_permission`이 연산을 거부할 것이라고 가정하지 마십시오.
+- **웜 패스 캐싱.** 동일한 `(scope, target_id)`에 대한 반복 검사는 단일 항목 빠른 캐시 또는 백킹 맵에 적중합니다. `permission_clear_stats()`를 호출하면 카운터만 리셋되며 캐시된 판정은 활성 상태로 유지됩니다.
+- **비암호화 대상 해시.** `stable_path_id`와 `stable_address_id`는 빠른 결정론적 캐시 키를 위해 64비트 FNV-1a를 사용합니다. 동등한 경로들이 동일한 `target_id`로 매핑되도록 해싱하기 전에 경로를 정규화(`. `, `..`, 심볼릭 링크 해석)하십시오.
+
+---
+
+## 값 수준 역량 제한 {#capability-restrictions-on-values}
+
+언어는 함수에 권한을 부여하는 대신 기존 값에 대한 제한을 기술하는 별도의 역량 제한 타입 형식 `T with [Read, Write]`를 제공합니다. [역량 감쇠](/ko/docs/architecture/overview#9-a-capability-may-be-given-away-never-acquired) 및 [역량 제한 타입](/ko/docs/language/types#capability-restricted-types)을 참조하십시오.
+
+값 수준 역량 제한은 사용자를 인증하거나 런타임 보안 레이블로부터 권한을 도출하지 않습니다. 애플리케이션 코드는 특권 연산을 실행하기 전에 자격 증명을 검증하고 인가 정책을 명시적으로 강제해야 합니다.
+
+## 런타임 레이블 및 기밀 해제 {#runtime-labels-and-declassification}
+
+[`core.security.labels`](/ko/docs/stdlib/security/labels)는 런타임 분류 태그를 제공합니다. `Labeled<T>`는 타입 수준 레이블 매개변수 대신 런타임 `Label` 필드를 보유하며, `declassify` 추출기나 자동 감사 훅을 내보내지 않습니다. `combine` 콜백은 원시 값을 전달받으며 해당 값을 로깅하거나 내보내는 것이 제약되지 않으므로 콜백의 부수 효과를 직접 검토하십시오.
 
 ## 컴파일러 분류 애너테이션 {#compiler-classification-annotations}
 
-`@classification` 및 `@declassify`에 대한 컴파일러 처리는 런타임
-`Labeled<T>` 태그와 분리되어 있습니다. 분류 하향 흐름 워커(down-flow walker)에서
-함수에 `@declassify`가 지정되면 해당 함수의 본문이 건너뛰어집니다.
-이는 `Labeled<T>`를 추출하거나, `@cap` 부여를 요구하거나,
-데이터 공개가 안전함을 증명하지 않습니다.
+`@classification`과 `@declassify`에 대한 컴파일러 처리는 `core.security.permission` 및 런타임 `Labeled<T>` 태그 모두와 별개입니다. 분류 하향 흐름 워커(down-flow walker)에서 함수의 `@declassify`는 해당 함수 본문을 건너뛰게 만들 뿐이며, `Labeled<T>`를 언래핑하거나 런타임 권한 검사를 요구하거나 데이터 공개가 안전함을 증명하지 않습니다.
 
-일반 컴파일 파이프라인은 상승된 `mls_level` 하에서 선언 및 컨텍스트 경계
-검사를 강제합니다. 호출 분류 워커(call-classification walker)는 해당
-파이프라인에 통합되어 있지 않으며, 그 분류 사이드카는 어휘적 추적이나
-가져온 시그니처 추적을 제공하지 않습니다. 따라서 선언 검사를 통과하더라도
-비간섭(noninterference)이 입증되거나 모든 프로시저 간 유출이
-방지되는 것은 아닙니다.
+일반 컴파일 파이프라인은 높아진 `mls_level` 아래에서 선언 및 컨텍스트 경계 검사를 강제합니다. 호출 분류 워커는 해당 파이프라인에 통합되어 있지 않으며, 그 분류 사이드카(sidecar)는 어휘적 또는 임포트된 시그니처 추적을 제공하지 않습니다. 따라서 선언 검사를 통과하더라도 비간섭성(noninterference)이 확립되거나 모든 프로시저 간 유출이 방지되는 것은 아닙니다.
 
-애너테이션 리더와 워커는
-[`verum_types::infer`](https://github.com/verum-lang/verum/blob/main/crates/verum_types/src/infer/mod.rs)와
-[`infer/env.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_types/src/infer/env.rs)에
-정의되어 있습니다. 런타임 레이블은 이 분석을 자동으로 구성하지 않습니다.
-데이터 흐름을 검토할 때는 애너테이션 처리, 애플리케이션 인가, 런타임 레이블
-비교를 별개의 관심사로 취급하십시오.
+애너테이션 리더와 워커는 [`verum_types::infer`](https://github.com/verum-lang/verum/blob/main/crates/verum_types/src/infer/mod.rs)와 [`infer/env.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_types/src/infer/env.rs)에 위치합니다. 보안 검토 시 런타임 권한 라우팅(`core.security.permission`), 값 수준 역량 타입, 런타임 `Label` 비교, 그리고 컴파일러 분류 애너테이션을 서로 별개의 메커니즘으로 취급하십시오.
 
-## 관련 안내 {#related-guidance}
+## 함께 보기 {#see-also}
 
-- [Labels](/ko/docs/stdlib/security/labels) — 내보낸 API, 태그 순서 및
-  콜백 제한 사항.
-- [보안 가이드](/ko/docs/guides/security) — 애플리케이션 보안 모범 사례.
-- [역량 제한 타입](/ko/docs/language/types#capability-restricted-types)
-  — 값 수준의 타입 구문.
+- [`core.security.labels`](/ko/docs/stdlib/security/labels) — 런타임 분류 태그, `flows_to` 및 `join`
+- [`core.security.regions`](/ko/docs/stdlib/security/regions) — Tofte-Talpin 리전 계산법 모델
+- [보안 가이드](/ko/docs/guides/security) — 애플리케이션 보안 모범 사례
+- [역량 제한 타입](/ko/docs/language/types#capability-restricted-types) — 값 수준 `T with [...]` 타입 구문
+- [애너테이션 레지스트리](/ko/docs/reference/attribute-registry) — 인식되는 컴파일러 애너테이션

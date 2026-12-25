@@ -4,8 +4,10 @@ title: "Tham chiếu API — bố cục"
 description: "Các kiểu bố cục terminal: Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout và Responsive."
 locale: "vi"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "ad7094700fe21787"
+canonicalSha256: "44372f3b56c901c6"
 slug: "/vi/docs/stdlib/term/reference/api-layout"
+status: partial
+status_detail: "core-tests/term/layout/constraint có độ bao phủ một phần dưới trình thông dịch; các bộ kiểm thử rect, flex và grid vẫn chưa được xác minh."
 ---
 
 # Tham chiếu API — bố cục {#api-reference-layout}

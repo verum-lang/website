@@ -1,70 +1,57 @@
 ---
 sidebar_position: 3
 title: "이론 상호운용"
-description: "이론 레지스트리, 번역, 일관성 감사, JSON-RPC 교환 프로토콜입니다."
+description: "이론 레지스트리, Kan 확장 번역, 하강 일관성 감사, JSON-RPC 상호교환 프로토콜, MSFS 좌표, Nieuwenhuis-Oliveras 합동 폐포 및 프레임워크 간 Morita 브리지."
 status: partial
 locale: "ko"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "dcfb0928aae1bc68"
+canonicalSha256: "295414a86889a8e1"
 slug: "/ko/docs/stdlib/theory-interop"
 ---
 
 # `core.theory_interop` — 이론 상호교환 프리미티브 {#core-theoryinterop-theory-interchange-primitives}
 
-**형식적으로 표현된 이론**을 ∞-토포스의 대상으로 구성·번역·감사하는
-연구 지향 표준 라이브러리 모듈입니다. 도구 간에 이론을 교환하거나 비교해야
-하는 증명 인프라 및 외부 도구(정리 증명기 브리지, IDE 플러그인, LLM 기반
-번역기)를 위해 설계되었습니다.
+`core.theory_interop`는 **형식적으로 표현된 이론**을 ∞-토포스의 대상으로 구성, 번역 및 감사합니다. 시스템 간에 형식 이론을 교환하거나 비교하는 증명 인프라 및 외부 도구(정리 증명기 브리지, IDE 플러그인, LLM 보조 번역기)를 위해 설계되었습니다.
 
-:::note{title="표준 모듈 경로"}
-이론 상호운용 API는 `core.theory_interop`(또는 하위 모듈
-`core.theory_interop.core`, `protocol`, `coord`,
-`congruence_closure`, `bridges`)에서 임포트하십시오.
-:::
+- **링 계층:** `core/rings.toml`의 Ring 5 (`domain`); 의존성이 가벼운 `core.theory_interop.coord` 하위 모듈은 `core.math.frameworks.registry`와 감사 도구가 전체 ∞-토포스나 JSON-RPC 계층을 끌어들이지 않고도 좌표를 해석할 수 있도록 더 아래인 **Ring 3 (`runtime`)**에 위치합니다.
+- **마운트 경로:** `core.theory_interop` (하위 모듈 `core`, `protocol`, `coord`, `congruence_closure`, `bridges`).
 
 :::caution{title="대상 독자"}
-일반 애플리케이션 코드를 작성하는 경우 이 모듈은 필요하지 않습니다. Verum
-위에 정리 증명기를 구축하거나 외부 자동 추론기를 연동하는 경우에 계속
-읽으십시오.
+일반적인 애플리케이션 코드를 작성하고 있다면 이 모듈은 필요하지 않습니다. Verum 위에서 검증 도구, 증명 보조기 브리지 또는 자동화된 이론 비교 서비스를 구축하고 있다면 계속 읽어 보십시오.
 :::
 
 ## 모듈 구성 {#module-layout}
 
-| 모듈 | 연산 |
-|---|---|
-| `core` | 이론 로드, 주장(claim) 번역, 일관성 검사 및 의존성 감사 |
-| `protocol` | 요청 디스패치 및 JSON 결과 인코딩 |
-| `coord` | 공개된 프레임워크를 좌표로 해석 |
-| `congruence_closure` | 비해석 함수 기호가 포함된 항 간의 동치 판정 |
-| `bridges` | 지원되는 이론 표현 간의 번역 |
+| 하위 모듈 | 링 | 연산 |
+| --- | --- | --- |
+| `core.theory_interop.core` | Ring 5 | 이론 로드, 명제 번역(수동 또는 오라클 보조), 하강 일관성 검사, 의존성 그래프 감사 및 판정 분류 |
+| `core.theory_interop.protocol` | Ring 5 | JSON-RPC 2.0 와이어 타입, 타입 지정 매개변수 파서, 상태 유지 서버 및 메서드 디스패처 |
+| `core.theory_interop.coord` | Ring 3 | 장애(obstruction) 판정 분류(`TranslationVerdict`), 가산 `Ordinal` 대수 및 MSFS `(framework, ν, τ)` 좌표 |
+| `core.theory_interop.congruence_closure` | Ring 5 | 유한 기저 항 DAG 위의 Nieuwenhuis–Oliveras 합동 폐포 |
+| `core.theory_interop.bridges` | Ring 5 | 프레임워크 간 Morita 브리지 레지스트리(`MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT`) 및 방향성 번역 마커 |
 
 ## 아키텍처 스택 {#architecture-stack}
 
-`core.theory_interop`은 [`math`](/ko/docs/stdlib/math) 아래에 자리한 훨씬 더
-거대한 수학적 스택의 **애플리케이션 계층**입니다. 호출자는 한 줄짜리 API를
-사용할 수 있으며, 범주론의 세부 사항은 호출 지점 밖에 머뭅니다.
+`core.theory_interop`는 [`core.math`](/ko/docs/stdlib/math) 아래의 수학적 기초 위에 놓인 **애플리케이션 계층**입니다. 검증, 커널 건전성 메타 정리, 분리 논리 등 `core.math`의 다른 소비자는 JSON-RPC 서버나 브리지 레지스트리의 임포트 비용을 부담하지 않습니다.
 
-이러한 분리는 의도적인 설계입니다. `core/math/`는 수학적 프리미티브의
-표준 본거지로서 어디서나 재사용 가능하며, 이 모듈은 이론 상호운용을 위한
-좁은 사용자 대면 인터페이스 역할을 합니다. `core/math/` 위에 구축된 다른
-기능들(검증, 커널 건전성 메타 정리, 분리 논리 등)은 JSON-RPC 서버나
-브리지 레지스트리의 임포트 비용을 부담하지 않습니다.
-
-```
-이론 상호운용 애플리케이션 계층 (본 모듈)
- ├── core.vr      — load_theory, translate, check_coherence, audit
- └── protocol.vr  — JSON-RPC 서버 (theory/list, claim/translate, …)
+```text
+이론 상호운용 애플리케이션 계층 (core.theory_interop)
+ ├── core.vr               — load_theory, translate, translate_with_oracle, check_coherence, audit
+ ├── protocol.vr           — JSON-RPC 서버 (theory/list, theory/load, claim/translate, …)
+ ├── coord.vr              — TranslationVerdict, Ordinal, MsfsCoord, MsfsTheoremCoord (Ring 3)
+ ├── congruence_closure.vr — Nieuwenhuis-Oliveras 기저 항 합동 폐포
+ └── bridges/              — owl2_to_htt, htt_to_owl2, oc_dc_bridge, MoritaBridgePair 레지스트리
         │
         ▼
-수학적 기반 (core/math/)
- ├── epistemic.vr       — EpistemicStatus, Theory 및 유한 주장 커버리지
- ├── infinity_topos.vr  — ∞-토포스, 강하(descent), 일관성 위반
- ├── kan_extension.vr   — Lan/Ran, 콤마 범주, 장애물(obstruction)
+수학적 기초 (core.math)
+ ├── epistemic.vr       — EpistemicStatus, Theory, Claim, 상태 전파
+ ├── infinity_topos.vr  — ∞-토포스, 하강(descent), 일관성 위반
+ ├── kan_extension.vr   — Lan/Ran, 쉼표 범주(comma categories), 장애(obstruction)
  ├── quantum_logic.vr   — 양자 인식 상태, 밀도 행렬
- ├── giry.vr            — Giry 모나드, LLM 오라클
- ├── cohesive.vr        — 응집 양상 (Π ⊣ Disc ⊣ Γ ⊣ coDisc)
+ ├── giry.vr            — Giry 모나드, LlmOracle, sample_above
+ ├── cohesive.vr        — 응집 양상(cohesive modalities: Π ⊣ Disc ⊣ Γ ⊣ coDisc)
  ├── day_convolution.vr — Day ⊗, 인지 확장
- └── hott.vr            — 입방 HoTT, 경로 타입, 동치
+ └── hott.vr            — 입방(cubical) HoTT, 경로 타입, 동치(equivalence)
 ```
 
 ## 빠른 시작 {#quick-start}
@@ -76,257 +63,301 @@ mount core.theory_interop.core.{new_registry, load_theory};
 fn main() {
     let mut registry = new_registry();
     let mut theory = Theory.new("Geometry");
-    assert(theory.add_claim(Claim.new("point", ClaimType.Concept,
-        "An object in the plane", EpistemicStatus.Definition)));
+    assert(theory.add_claim(Claim.new(
+        "point",
+        ClaimType.Concept,
+        "An object in the plane",
+        EpistemicStatus.Definition,
+    )));
     let loaded = load_theory(&mut registry, theory).unwrap();
     assert_eq(loaded.claim_count(), 1);
     assert_eq(loaded.handle(), 1);
 }
 ```
 
-## 핵심 타입 {#core-types}
+## 핵심 연산 (`core.theory_interop.core`) {#core-operations-core-theoryinterop-core}
 
-### 레지스트리 {#registry}
+### 레지스트리와 이론 로딩 {#registry-and-theory-loading}
 
-`new_registry()`는 빈 레지스트리를 반환합니다. `list_theories(&registry)`는
-로드된 순서대로 이름 목록을 반환합니다. `find_theory(&registry, &name)`은
-해당 이름이 존재할 때 빌려온 항목을 반환합니다. `load_theory`는 이름이
-비어 있거나 이미 등록되어 있으면 `None`을 반환하며, 다음 성공적인 로드에는
-다음 핸들이 부여됩니다.
+`new_registry()`는 빈 `TheoryRegistry`를 반환합니다. `list_theories(&registry)`는 등록된 이름을 로드 순서대로 반환합니다. `find_theory(&registry, &name)`은 `Maybe<&LoadedTheory>`를 반환합니다. `load_theory(&mut registry, theory)`는 비어 있거나 중복된 이름에 대해 핸들을 소비하지 않고 `Maybe.None`을 반환하며, 수락된 각 이론은 `1`부터 시작하는 다음 순차 정수 핸들을 부여받습니다.
 
-### `LoadedTheory` {#loadedtheory}
+`Theory.new(name)`은 비어 있는 명명된 명제 그래프를 생성합니다. `add_claim(claim)`은 비어 있지 않은 각 명제 식별자를 삽입 순서(명제 매핑에 사용되는 정수 인덱스를 정의함)대로 한 번만 수락합니다. `add_dependency(source, target)`는 알려진 명제로부터 선수 조건 간선을 기록하며, 비어 있는 대상과 중복 간선은 거부하지만 감사기(auditor)가 매달린 참조로 보고할 수 있도록 누락된 대상은 유지합니다.
 
-`handle()`은 항목을 식별합니다. `claim_count()`는 진술의 수를 세고
-`dependency_count()`는 개별 방향성 간선의 수를 셉니다. `snapshot()`은 상태
-전파와 같은 연산을 위해 소유된 그래프를 반환합니다.
+| 타입 / 함수 | 시그니처 | 의미 |
+| --- | --- | --- |
+| `TheoryRegistry` | `{ theories: List<LoadedTheory>, translations: List<TranslationRecord>, next_handle: Int }` | 로드된 이론과 기록된 번역의 인메모리 레지스트리 |
+| `new_registry` | `fn() -> TheoryRegistry` | 빈 레지스트리 생성 (`next_handle: 1`) |
+| `LoadedTheory` | `{ theory: Theory, registry_handle: Int, claim_count: Int, dependency_count: Int }` | 메서드: `handle(&self) -> Int`, `claim_count(&self) -> Int`, `dependency_count(&self) -> Int`, `snapshot(&self) -> Theory` |
+| `load_theory` | `fn(registry: &mut TheoryRegistry, theory: Theory) -> Maybe<LoadedTheory>` | 고유하고 비어 있지 않은 이론 이름 등록 |
+| `find_theory` | `fn(registry: &TheoryRegistry, name: &Text) -> Maybe<&LoadedTheory>` | 이름으로 등록된 이론 항목 대여 |
+| `list_theories` | `fn(registry: &TheoryRegistry) -> List<Text>` | 수락 순서대로 등록된 이름 반환 |
+| `TheoryRegistry.has_translation` | `fn(&self, source: &Text, target: &Text) -> Bool` | `(source, target)`에 대한 번역 레코드가 존재할 때만 `true` |
+| `TheoryRegistry.translate_claims` | `fn(&mut self, source: &Text, target: &Text, mapping: &List<(Int, Int)>) -> Maybe<TranslationResult>` | 명제 매핑을 검증하고 기록(또는 원자적으로 교체); 유효하지 않은 매핑은 이전 레코드를 보존 |
 
-### 로딩 {#loading}
+### 번역 및 오라클 보조 매핑 {#translation-and-oracle-assisted-mapping}
 
-`Theory.new(name)`은 비어 있는 이름 있는 주장 그래프를 생성합니다.
-`add_claim(claim)`은 비어 있지 않은 각 주장 식별자를 한 번만 허용합니다.
-식별자는 삽입 순서를 유지하며, 이 순서가 주장 매핑에서 사용되는 인덱스를
-정의합니다. `add_dependency(source, target)`은 알려진 주장으로부터 선행
-조건으로 향하는 간선을 기록합니다. 빈 대상과 중복 간선은 거부되며,
-누락된 대상은 감사기(auditor)를 위해 유지됩니다.
+각 대상 명제는 `TranslationResult`에 하나의 슬롯을 할당받습니다. `optimistic_rank(index)`는 해당 대상에 매핑된 가장 강한 소스 상태 순위를 반환하고, `conservative_rank(index)`는 가장 약한 순위를 반환합니다(매핑되지 않은 대상이나 범위를 벗어난 인덱스에 대해서는 둘 다 `Maybe.None` 반환). `target_count()`는 매핑되지 않은 명제를 포함한 모든 대상 명제의 수를 셉니다.
 
-## 번역 {#translation}
+매핑된 각 대상에 대해 지역 장애(local obstruction)는 `min(|conservative - original| / max(original, 1), 1.0)`입니다. 매핑되지 않은 각 대상은 `1.0`을 기여합니다. `quality()`는 `1.0 - average_obstruction()`과 같으며, 비어 있는 대상 이론의 품질은 `1.0`입니다.
 
-### `TranslationResult` {#translationresult}
+| 타입 / 함수 | 시그니처 | 의미 |
+| --- | --- | --- |
+| `TranslationRecord` | `{ source_name: Text, target_name: Text, mapping: List<(Text, Text)>, deviation: Float }` | 두 명명된 이론 간의 저장된 대응 관계 |
+| `TranslationResult` | 메서드: `target_count(&self) -> Int`, `optimistic_rank(&self, index: Int) -> Maybe<Int>`, `conservative_rank(&self, index: Int) -> Maybe<Int>`, `average_obstruction(&self) -> Float`, `maximum_obstruction(&self) -> Float`, `quality(&self) -> Float` | 대상별 상태 경계 및 집계 장애 통계 |
+| `translate` | `fn(source: &LoadedTheory, target: &LoadedTheory, partial_map: &List<(Int, Int)>) -> Maybe<TranslationResult>` | `(source_idx, target_idx)` 쌍의 부분 함수 평가; 중복 소스 인덱스나 범위 초과 인덱스에 대해 `Maybe.None` 반환 |
+| `translate_with_oracle` | `fn<C: InfinityCategory, D: InfinityCategory>(source: &LoadedTheory, target: &LoadedTheory, oracle: &LlmOracle<C, D>, confidence: Float{> 0.0 && <= 1.0}) -> Maybe<TranslationResult>` | 명제 ID로부터 파생된 `ContextEmbedding`을 사용해 각 소스 명제에 대해 `sample_above(oracle, &ctx, confidence)`를 질의하고, 일치하는 대상 명제 ID를 해석하며, 어휘 외 또는 저신뢰 항목을 건너뛴 뒤 `translate`에 위임 |
+| `translation_verdict` | `fn(result: &TranslationResult) -> TranslationVerdict` | `verdict_of`를 통해 `result.average_obstruction()` 분류 |
+| `translation_admits` | `fn(result: &TranslationResult) -> Bool` | `TranslationVerdict.Untranslatable`을 제외한 모든 판정에 대해 `true` |
 
-각 대상(target)은 결과 내에 자신의 자리를 가집니다.
-`optimistic_rank(index)`는 해당 위치로 매핑된 주장들 중 가장 강한 상태를
-반환하고, `conservative_rank(index)`는 가장 약한 상태를 반환합니다. 대상에
-기여하는 주장이 없거나 인덱스가 범위를 벗어나면 둘 다 `None`을 반환합니다.
-`target_count()`에는 매핑되지 않은 대상도 포함됩니다.
+### 일관성 검사 {#coherence-checking}
 
-매핑된 대상의 장애물(obstruction)은 보수적 상태 순위와 원래 상태 순위
-사이의 절대 거리를 `1`과 원래 순위 중 큰 값으로 나눈 뒤 `1`을 상한으로
-제한한 값입니다. 매핑되지 않은 대상은 `1`을 기여합니다. `quality()`는 `1`에서
-평균 장애물을 뺀 값과 같습니다. 대상이 비어 있으면 품질은 `1`입니다.
+`check_coherence(&registry, &pairs)`는 전달된 순서 있는 이론 이름 쌍에 대해 기록된 번역을 검사합니다. 누락된 레코드는 위반을 생성하며, 합성 가능한 쌍에 대해서는 매핑된 명제가 다음 이론으로 이어지는지 확인하고 직접 번역과 합성된 번역 및 편차를 비교합니다.
 
-### 연산 {#operations}
+`CoherenceResult`는 `Display`와 `Debug`를 구현합니다(`Obstruction`이 `List<CoherenceViolation>`을 가지므로 `Eq`는 의도적으로 생략되어 있습니다).
 
-`translate(&source, &target, &mapping)`은 유효한 부분 함수에 대해
-`Some(result)`를 반환합니다. 각 쌍은 원본 인덱스를 대상 인덱스에 연결하며,
-여러 원본이 하나의 대상에 매핑될 수 있습니다. 중복된 원본 인덱스나 범위를
-벗어난 인덱스가 있으면 `None`을 반환합니다.
+| 타입 / 함수 | 시그니처 | 의미 |
+| --- | --- | --- |
+| `CoherenceResult` | `Coherent { global_quality: Float } \| Obstruction { violations: List<CoherenceViolation>, severity: Float }` | 메서드: `violation_count(&self) -> Int`, `obstruction_severity(&self) -> Maybe<Float>` |
+| `check_coherence` | `fn(registry: &TheoryRegistry, translation_pairs: &List<(Text, Text)>) -> CoherenceResult` | 기록된 번역에 대한 하강 일관성 검사 |
+| `is_coherent` | `fn(result: &CoherenceResult) -> Bool` | `Coherent`이면 `true`, (`severity == 0.0`이더라도) `Obstruction`이면 `false` |
+| `coherence_quality` | `fn(result: &CoherenceResult) -> Float` | `Coherent`일 때 `global_quality`, `Obstruction`일 때 `max(0.0, 1.0 - severity)` 반환 |
 
-`registry.translate_claims(&source_name, &target_name, &mapping)`은
-일관성 검사를 위해 해당 대응 관계도 함께 기록합니다. 호출에 성공하면 해당
-순서 쌍에 대한 이전 대응 관계가 대체되며, 유효하지 않은 매핑을 전달하면
-이전 기록이 그대로 유지됩니다.
+### 의존성 감사 (`AuditResult`) {#dependency-auditing-auditresult}
 
-## 일관성 {#coherence}
+`audit_theory(&mut theory)`는 명제 그래프 전체에 상태를 전파하고(선수 조건의 상태가 더 약한 명제의 상태를 하향 조정), 그래프를 반복적으로 순회하여 순환과 매달린 참조(dangling reference)를 탐지합니다. 건전성(health)은 `1.0 - min(total_issues / claim_count, 1.0)`로 계산됩니다(`claim_count == 0`일 때는 `1.0`). `audit_meta()`는 내장된 3-명제 메타 이론 `T_meta`를 감사합나다.
 
-### `CoherenceResult` {#coherenceresult}
+```verum
+public type AuditResult is {
+    theory_name:           Text,
+    claim_count:           Int,
+    dependency_count:      Int,
+    status_changes:        List<StatusChange>,
+    circular_dependencies: List<List<Text>>,
+    dangling_references:   List<(Text, Text)>,
+    health:                Float,
+};
+```
 
-`is_coherent(&result)`는 판정 결과를 보고합니다.
-`coherence_quality(&result)`는 전역 품질을 보고합니다. 장애물이 발생한
-결과는 `violation_count()`와 `obstruction_severity()`도 함께 노출합니다.
+`AuditResult`의 접근자 메서드: `name(&self) -> Text`, `claim_count(&self) -> Int`, `dependency_count(&self) -> Int`, `status_change_count(&self) -> Int`, `cycle_count(&self) -> Int`, `dangling_count(&self) -> Int`, `health(&self) -> Float`.
 
-### 연산 {#operations-1}
+`core.theory_interop.core`에서 증명된 형식 정리(`@verify(formal)`, `proof by auto`): `yoneda_fully_faithful`, `translation_quality_bounded`, `coherent_translations_compose`, `meta_audit_succeeds`, `zero_obstruction_exact`.
 
-`check_coherence(&registry, &pairs)`는 전달된 순서 있는 이론 이름 쌍들에
-대해 기록된 번역을 검사합니다. 기록이 누락되어 있으면 위반을 생성합니다.
-합성 가능한 쌍에 대해서는 매핑된 주장이 다음 이론으로 이어질 수 있는지
-검사합니다. 직접 번역이 존재하는 경우에는 실제 주장 대상과 직접 번역 및
-합성 번역 간의 편차를 비교합니다.
+## JSON-RPC 와이어 프로토콜 (`core.theory_interop.protocol`) {#json-rpc-wire-protocol-core-theoryinterop-protocol}
 
-## 감사 {#auditing}
+### 엔벨로프 타입 및 응답 헬퍼 {#envelope-types-and-response-helpers}
 
-`audit_theory(&mut theory)`는 주장 그래프 전반에 걸쳐 상태를 전파합니다.
-선행 조건이 더 약한 주장은 등급이 하향 조정될 수 있습니다. 결과는 상태
-변경 횟수, 탐지된 의존성 순환(cycle) 및 매달린(dangling) 참조 수와 함께
-주장 수 및 간선 수를 보고합니다. RPC 연산은 소유된 스냅샷을 감사하며,
-`audit_meta()`는 내장된 3-주장 그래프를 감사합니다.
+| 타입 / 함수 | 시그니처 / 필드 | 의미 |
+| --- | --- | --- |
+| `JsonRpcRequest` | `{ id: Int, method: Text, params: Text }` | 생성자 `JsonRpcRequest.new(id, method, params)`; `id = -1`은 알림(notification) 표시 |
+| `JsonRpcResponse` | `{ id: Int, result: Maybe<Text>, error: Maybe<JsonRpcError> }` | 접근자 `id(&self) -> Int`, `result(&self) -> Maybe<Text>`; `result`와 `error` 중 정확히 하나만 채워짐 |
+| `JsonRpcError` | `{ code: Int, message: Text }` | `Display`, `Debug`, `PartialEq`, `Eq` 구현 |
+| `make_request` | `fn(method: Text, params: Text) -> JsonRpcRequest` | `id = 1`을 할당하는 편의 생성자 |
+| `is_ok` | `fn(resp: &JsonRpcResponse) -> Bool` | `resp.result`가 `Maybe.Some(_)`일 때만 `true` |
+| `is_err` | `fn(resp: &JsonRpcResponse) -> Bool` | `resp.error`가 `Maybe.Some(_)`일 때만 `true` |
+| `error_code` | `fn(resp: &JsonRpcResponse) -> Int` | 숫자 오류 코드 반환, 오류가 없으면 `0` |
 
-## JSON-RPC 프로토콜 (`protocol.vr`) {#json-rpc-protocol-protocol-vr}
+### 타입 지정 매개변수 레코드 및 파서 {#typed-parameter-records-and-parsers}
 
-### 엔벨로프 타입 {#envelope-types}
+매개변수 디코더는 엄격한 JSON 파싱(`core.encoding.json.parse_strict`)을 통해 완전한 JSON 문서 하나를 파싱하며 중복 객체 키, 이론 본문 내부의 알 수 없는 필드, 빈 식별자를 거부합니다. 로드 `body` 또는 쌍 배열(`map` / `pairs`)은 JSON으로 직접 전달하거나 JSON으로 인코딩된 문자열로 중첩하여 전달할 수 있습니다.
 
-`JsonRpcRequest.new(id, method, params)`로 요청을 생성합니다. ID는
-정수이고 매개변수는 JSON 객체 텍스트입니다. 응답은 이 ID를 보존합니다.
-성공한 응답은 `result()`에 JSON 텍스트를 담으며, 실패 시에는
-`error_code(&response)`가 숫자 오류 코드를 반환합니다.
+| 레코드 | 필드 | 파서 함수 |
+| --- | --- | --- |
+| `LoadParams` | `{ theory: Theory }` | `parse_load_params(params: &Text) -> Maybe<LoadParams>` — `name` 및 `body` (`claims` 및/또는 `dependencies`) 기대 |
+| `TranslateParams` | `{ source: Text, target: Text, mapping: List<(Int, Int)> }` | `parse_translate_params(params: &Text) -> Maybe<TranslateParams>` — `source`, `target` 및 선택적 `map` 기대 |
+| `AuditParams` | `{ theory_name: Text }` | `parse_audit_params(params: &Text) -> Maybe<AuditParams>` — `theory` 기대 |
+| `CoherenceParams` | `{ pairs: List<(Text, Text)> }` | `parse_coherence_params(params: &Text) -> Maybe<CoherenceParams>` — `pairs` 기대 |
 
-### 타입 지정 매개변수 레코드 {#typed-parameter-records}
+`body.claims`의 각 명제 객체는 정확히 네 개의 필드를 가져야 합니다: `id`, `claim_type`(`ClaimType` 배리언트 이름), `content`, `status`(`EpistemicStatus` 배리언트 이름).
 
-디코더는 완전한 JSON 문서를 읽으며 디코딩된 객체에 중복 키가 있으면
-거부합니다. 로드 본문에는 선택적 `claims` 및 `dependencies` 배열이
-포함됩니다. 주장은 `core.math.epistemic`의 배리언트 이름을 사용하여 고유한
-`id`, `claim_type`, 텍스트 `content`, `status`를 제공합니다. 각 의존성은
-주장 식별자 쌍입니다. 번역 맵은 정수 인덱스 쌍을 포함합니다. 일관성 요청은
-이론 이름 쌍을 포함합니다. 본문이나 쌍 배열은 JSON으로 인코딩된 문자열로도
-제공할 수 있습니다.
+### 서버 및 메서드 카탈로그 {#server-and-method-catalogue}
 
-### 서버 {#server}
+`new_server()`는 빈 `TheoryInteropServer`를 반환합니다. `handle_request(&mut server, req)`(엄브렐러 루트에서 `serve_request`로 재내보내기됨)는 하나의 요청을 디스패치하고 그 응답을 반환합니다.
 
-`new_server()`는 빈 서버를 반환합니다. `handle_request(&mut server,
-request)`(우산 모듈 루트에서 `serve_request`로도 재내보내짐)는 요청을
-소비하여 응답을 반환합니다. 잘못된 주장, 매핑 또는 의존성은 서버가 새
-상태를 게시하기 전에 오류 `-32602`를 발생시킵니다. 이미 존재하는 이름을
-로드하는 것도 오류입니다. 알 수 없는 이론은 `1001`을, 기록된 번역이 없는
-일관성 요청은 `1002`를, 알 수 없는 메서드는 `-32601`을 생성합니다.
+| 메서드 | 매개변수 | 성공 시 JSON 결과 |
+| --- | --- | --- |
+| `theory/list` | JSON 객체 (`{}`) | 로드 순서대로 등록된 이론 이름 배열 |
+| `theory/load` | `name`, `body` | `{ "loaded": true, "name": "...", "handle": <Int> }` |
+| `theory/audit` | `theory` | 개수(`claims`, `dependencies`, `status_changes`, `circular_dependencies`, `dangling_references`) 및 `health` (소유된 스냅샷을 감사) |
+| `claim/translate` | `source`, `target`, 선택적 `map` | `optimistic_count`, `conservative_count`, `obstruction_avg`, `obstruction_max`, `quality` |
+| `theory/coherence` | `pairs` | `{ "coherent": true, "global_quality": ..., "violations": [] }` 또는 `{ "coherent": false, "severity": ..., "violation_count": ... }` |
+| `meta/audit` | JSON 객체 (`{}`) | 내장 `T_meta` 감사 결과 |
 
-### 메서드 카탈로그 {#method-catalogue}
+**디스패처가 반환하는 오류 코드:**
 
-| 메서드 | 매개변수 | 결과 |
-|---|---|---|
-| `theory/list` | 객체 | 로드 순서대로 정렬된 등록 이론 이름 목록 |
-| `theory/load` | `name`, `body` | 등록된 이름 및 핸들 |
-| `theory/audit` | `theory` | 개수, 상태 변경 횟수, 순환 및 매달린 참조 수, 건전성 |
-| `claim/translate` | `source`, `target`, 선택적 `map` | 확장 개수, 평균 및 최대 장애물, 품질 |
-| `theory/coherence` | `pairs` | 일관성 판정 및 전역 품질 또는 심각도 |
-| `meta/audit` | 객체 | 내장 감사 결과 |
+| 코드 | 의미 |
+| --- | --- |
+| `-32601` | 알 수 없는 메서드 |
+| `-32602` | 유효하지 않거나 잘못된 형식의 매개변수, 중복 이론 이름, 또는 범위를 벗어난 명제 매핑 |
+| `1001` | 레지스트리에서 명명된 이론을 찾을 수 없음 |
+| `1002` | `theory/coherence` 중 요청된 이론 쌍에 기록된 번역이 없음 |
 
-## 예제 {#example}
-
-로드 요청은 본문으로 일반 JSON 객체를 전달할 수 있습니다.
+`theory/load` 매개변수 페이로드 예시:
 
 ```json
 {"name":"Geometry","body":{"claims":[{"id":"point","claim_type":"Concept","content":"An object in the plane","status":"Definition"}],"dependencies":[]}}
 ```
 
-## 프레임워크 간 브리지 (`bridges/`) {#cross-framework-bridges-bridges}
+## 프레임워크 간 브리지 (`core.theory_interop.bridges`) {#cross-framework-bridges-core-theoryinterop-bridges}
 
-이름이 지정된 외부 프레임워크 간의 구체적인 번역입니다. 각 브리지는
-`@framework(...)` 마커로 등록되고 `verum audit --bridge-discharge`로 감사되는
-핵심 아티팩트입니다.
+`core.theory_interop.bridges`는 방향성 번역 마커 패키지를 `verum audit --bridge-discharge`로 감사되는 통합 `MoritaBridgePair` 항목으로 등록합니다.
 
-### `bridges/owl2_to_htt.vr` + `bridges/htt_to_owl2.vr` — Morita 쌍 {#bridges-owl2tohtt-vr-bridges-htttoowl2-vr-morita-pair}
+| 항목 | 시그니처 / 값 | 의미 |
+| --- | --- | --- |
+| `MoritaBridgePair` | `{ forward_framework, inverse_framework, verdict: TranslationVerdict, forward_markers: Int, inverse_markers: Int }` | 양방향 브리지 쌍을 위한 메타데이터 레코드 |
+| `is_morita_equivalent` | `fn(pair: MoritaBridgePair) -> Bool` | `pair.verdict`가 `TranslationVerdict.Morita`일 때만 `true` |
+| `bridge_admits_round_trip` | `fn(pair: MoritaBridgePair) -> Bool` | `verdict_admits(pair.verdict)`에 위임 |
+| `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | `pair.forward_markers == pair.inverse_markers`일 때만 `true` |
+| `bridge_round_trip_property` | `@framework(diakrisis, ...)` `axiom` | 균형 잡힌 쌍과 허용 가능한 왕복을 단언하는 제네릭 건전성 명제 |
+| `MORITA_PAIR_OC_DC` | `forward: "oc_articulation"`, `inverse: "dc_enactment"`, `1` / `1` 마커 | 등록된 AC/OC Morita 쌍 |
+| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`, `inverse: "lurie_htt"`, `31` / `31` 마커 (아래 참고 참조) | DL-결정 가능 단편을 위한 등록된 OWL 2 ↔ HTT Morita 쌍 |
+| `registered_morita_pairs` | `fn() -> List<MoritaBridgePair>` | `[MORITA_PAIR_OC_DC, MORITA_PAIR_OWL2_HTT]` 반환 |
 
-OWL 2 Direct Semantics ↔ Higher Topos Theory **Morita 동치 쌍**입니다.
-정방향 브리지(`owl2_to_htt.vr`)는 모든 OWL 2 연산자를 HTT의 범주론적
-상(준층 / 단사 사상 / 수반 쌍 / 함자 범주)으로 매핑하며, 역방향 브리지
-(`htt_to_owl2.vr`)는 모든 HTT 상을 다시 OWL 2 원상으로 매핑합니다.
-**각 방향으로 31개의 마커**가 1대1로 쌍을 이룹니다.
+### `bridges.owl2_to_htt` 및 `bridges.htt_to_owl2` {#bridges-owl2tohtt-and-bridges-htttoowl2}
 
-**단일 레지스트리 항목.** 이 쌍은 `bridges/mod.vr`에 `MORITA_PAIR_OWL2_HTT`로
-등록되어 있으며, Verum이 제공하는 모든 브리지 쌍을 아우르는 통합
-`MoritaBridgePair` 레코드를 사용합니다. 브리지별 `Fidelity` 분류기나
-브리지별 왕복(round-trip) 모듈은 따로 존재하지 않으며,
-`core.theory_interop.coord`의 표준 `TranslationVerdict` 열거형이 모든 쌍을
-균일하게 분류하고 단일 `bridge_round_trip_property` 공리가 등록된 모든 쌍의
-건전성 주장을 뒷받침합니다.
+정방향 브리지(`owl2_to_htt.vr`)는 OWL 2 직접 의미론 연산자(`core.math.frameworks.owl2_fs`)를 Lurie HTT 범주론적 상(프레시프, 단사 사상, 수반 쌍, 극한/여극한, 풍부화된 함자)으로 매핑하고, 역방향 브리지(`htt_to_owl2.vr`)는 DL-결정 가능 단편에 대해 해당 HTT 상을 OWL 2 원상으로 되돌려 매핑합니다. 두 파일 모두 6개 계층에 걸쳐 **30개의 공개 공리**를 선언합니다: 클래스 수준 공리 5개, 객체 프로퍼티 공리 6개, 특성 플래그 공리 8개, 클래스 표현식 공리 7개, 개체 공리 2개, 데이터 프로퍼티 공리 2개.
 
-**건전성 주장.** W3C OWL 2 Direct Semantics §5.6을 따르는 충실한 번역이며,
-닫힌 세계 가정(closed-world assumption)을 암묵적으로 주입하지 않습니다.
-Morita 동치는 통합 마커 쌍과 등록된 모든 쌍을 뒷받침하는 단일
-`bridge_round_trip_property` 공리를 통해 구조적으로 보장됩니다.
+:::note{title="현재 OWL 2 ↔ HTT 브리지 주의 사항"}
+1. **마커 개수 메타데이터:** `owl2_to_htt.vr`와 `htt_to_owl2.vr`는 모두 **30**개의 공개 번역 공리를 선언하고 있지만, `bridges/mod.vr`의 `MORITA_PAIR_OWL2_HTT` 메타데이터 상수는 현재 `forward_markers: 31`, `inverse_markers: 31`을 기록하고 있습니다.
+2. **증거 매개변수화 비대칭:** `owl2_to_htt.vr`는 `Interpretation`과 OWL 2 소스 표현식에 대해 양화된 증거 매개변수화 공리를 선언하는 반면, `htt_to_owl2.vr`는 여전히 증거 매개변수화 보강을 기다리는 매개변수 없는 `() -> Bool ensures true` 자리표시자 공리를 선언하고 있습니다.
+3. **단편 범위:** 번역은 폐쇄 세계 가정(closed-world assumption)을 주입하지 않고 OWL 2 DL 직접 의미론 단편에 대해 충실합니다. DL-결정 가능 단편 바깥의 고차 HTT 대상은 근사적으로만 다뤄집니다.
+:::
 
-**상호 참조:**
+### `bridges.oc_dc_bridge` {#bridges-ocdcbridge}
 
-- [검증 → OWL 2 통합](/ko/docs/verification/owl2)
-  — 전체 OWL 2 스택.
-- [쿡북 → OWL 2 추론](/ko/docs/cookbook/owl2-reasoning)
-  — 피자 온톨로지 스타일의 종단간 데모.
-- [`owl2_fs` 프레임워크 패키지](/ko/docs/verification/framework-axioms)
-  — 프레임워크 공리 목록.
+`core.action`의 `Articulation` 및 `Enactment`에서 동작합니다:
 
-### `bridges/oc_dc_bridge.vr` {#bridges-ocdcbridge-vr}
+| 항목 | 종류 / 시그니처 | 의미 |
+| --- | --- | --- |
+| `translate` | `fn(alpha: Articulation) -> Enactment` | 좌수반 함자 `epsilon(alpha)` |
+| `inverse` | `fn(e: Enactment) -> Articulation` | 우수반 함자 `alpha_of(e)` |
+| `canonicalize` | `fn(alpha: Articulation) -> Articulation` | 현재 단편에서의 항등 정규 대표원 |
+| `GaugeDecision` | `Equivalent { canonical_rep } \| Distinct { left_normal, right_normal }` | 구성적 동치/분리 증거 |
+| `decide_gauge_on_fragment` | `fn(alpha_1: Articulation, alpha_2: Articulation) -> GaugeDecision` | 정규화된 articulation을 구성적으로 비교 |
+| `GaugeVerdict` | `Decidable \| SemiDecidable \| Undecidable` | 조작적 결정 가능성 분류 |
+| `gauge_verdict_for` | `fn(_alpha_1: &Articulation, _alpha_2: &Articulation) -> GaugeVerdict` | 현재 모든 쌍에 대해 보수적으로 `GaugeVerdict.SemiDecidable` 반환 |
+| `RoundTripCertificate`, `Sigma1Certificate`, `UndecidabilityReduction` | 증거 레코드 | Diakrisis 16장 공리(`round_trip_property`, `gauge_decidability_finite`, `gauge_semi_decidability_recursive`, `gauge_undecidable_general`)를 위한 구조화된 증거 |
 
-이 브리지는 `core.action`의 `Articulation`과 `Enactment` 레코드에 대해
-동작합니다. `translate(articulation)`은 전달된 발화(articulation)를 담은
-실행(enactment)을 생성합니다. `inverse(enactment)`는 저장된 발화를
-반환하며, 프레임워크·인용(citation)·계보(lineage)를 보존합니다.
+## MSFS 좌표 및 순서수 대수 (`core.theory_interop.coord`) {#msfs-coordinates-and-ordinal-algebra-core-theoryinterop-coord}
 
-`canonicalize(articulation)`는 입력값을 그대로 반환합니다.
-`decide_gauge_on_fragment`는 정규화된 발화들을 비교하여 구성적
-`GaugeDecision`(`Equivalent { canonical_rep }` 또는
-`Distinct { left_normal, right_normal }`)을 반환합니다. 게이지 술어
-`gauge_verdict_for(&left, &right)`는 두 발화를 받아 모든 쌍에 대해
-`GaugeVerdict.SemiDecidable`을 반환합니다. 또한 이 모듈은 이러한 타입들에 대한
-Diakrisis 프레임워크 공리와 함께 증거 레코드 `RoundTripCertificate`,
-`Sigma1Certificate`, `UndecidabilityReduction`을 정의합니다.
-`bridges/mod.vr`은 `registered_morita_pairs()`에 `MORITA_PAIR_OC_DC`와
-`MORITA_PAIR_OWL2_HTT`를 모두 등록합니다.
+### `Ordinal` {#ordinal}
 
----
+`Ordinal`은 사전순으로 정렬된 `{ omega_coefficient: Int, finite_offset: Int }`를 사용하여 `ε_0` 미만의 `ω · n + k` 형식의 가산 순서수를 인코딩합니다.
 
-## MSFS 좌표 (`coord.vr`) {#msfs-coordinate-coord-vr}
+| 함수 | 시그니처 | 의미 |
+| --- | --- | --- |
+| `ord_zero` | `fn() -> Ordinal` | `0` (`omega_coefficient: 0, finite_offset: 0`) |
+| `ord_finite` | `fn(n: Int) -> Ordinal` | 유한 순서수 `n` |
+| `ord_omega` | `fn() -> Ordinal` | `ω` (`omega_coefficient: 1, finite_offset: 0`) |
+| `ord_omega_plus` | `fn(k: Int) -> Ordinal` | `ω + k` |
+| `ord_omega_times` | `fn(n: Int) -> Ordinal` | `ω · n` |
+| `ord_omega_times_plus` | `fn(n: Int, k: Int) -> Ordinal` | `ω · n + k` |
+| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | 사전순 엄격 순서 (`omega_coefficient` 다음 `finite_offset`) |
+| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | 성분별 동등성 |
+| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | 사전순 최댓값 |
+| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient == 0` |
+| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient > 0` |
+| `ord_as_text` | `fn(o: Ordinal) -> Text` | `"0"`, `"2"`, `"ω"`, `"ω+1"`, `"ω·2+1"` 등으로 렌더링 (한 자리 오프셋은 그대로, `0..=9` 바깥의 오프셋은 `"n"`으로 렌더링) |
 
-`coord_of(articulation)`은 프레임워크 이름, 서수 ν 및 불리언 τ를 담은
-`MsfsCoord`를 반환합니다. τ가 참이면 내포적(intensional)으로, 거짓이면
-외연적(extensional)으로 표현됩니다. 좌표는 프레임워크 이름에 의해 결정됩니다.
-프레임워크가 같고 인용(citation)만 다른 두 발화는 동일한 좌표를 가집니다.
+### `MsfsCoord` 및 `MsfsTheoremCoord` {#msfscoord-and-msfstheoremcoord}
+
+`MsfsCoord { framework: Text, ordinal: Ordinal, tau: Bool }`는 프레임워크의 깊이 순위 `ν`와 내포성(intensionality) 플래그 `τ`(`true` = 내포적, `false` = 외연적)를 기록합니다. `coord_of(articulation)`은 아래의 정식 표에 대해 프레임워크 이름을 해석합니다(인용/계보는 무시). `auto_induced_epsilon_coord(c)`는 동일한 `(framework, ν, τ)` 세 쌍을 보존합니다(`auto_induced_epsilon_coord_preserves(c)`로 검증됨).
 
 | 프레임워크 | ν | τ |
 | --- | --- | --- |
-| `actic.raw` | 0 | extensional |
-| `petz_classification` | 2 | extensional |
-| `arnold_catastrophe` | 2 | intensional |
-| `owl2_fs` | 1 | intensional |
-| `lurie_htt` | ω | intensional |
-| `connes_reconstruction` | ω | extensional |
-| `baez_dolan` | ω + 1 | intensional |
-| `schreiber_dcct` | ω + 2 | intensional |
-| 그 외 모든 프레임워크 이름 | 0 | intensional |
+| `actic.raw` | `0` | 외연적 (`false`) |
+| `owl2_fs` | `1` | 내포적 (`true`) |
+| `petz_classification` | `2` | 외연적 (`false`) |
+| `arnold_catastrophe` | `2` | 내포적 (`true`) |
+| `lurie_htt` | `ω` | 내포적 (`true`) |
+| `connes_reconstruction` | `ω` | 외연적 (`false`) |
+| `baez_dolan` | `ω + 1` | 내포적 (`true`) |
+| `schreiber_dcct` | `ω + 2` | 내포적 (`true`) |
+| 기타 프레임워크 이름 | `0` | 내포적 (`true`) |
 
-`Ordinal`은 ω의 정수 계수와 유한 오프셋을 저장합니다.
-`ord_omega_times_plus(n, k)`는 ω·n + k를 생성합니다. `ord_lt`는 계수를 먼저
-비교한 뒤 오프셋을 비교합니다. `theorem_coord`는 프레임워크 이름을 입력
-순서대로 유지하고 가장 큰 서수를 취합니다. 모든 입력이 내포적일 때 τ는
-내포적이 되며, 빈 입력은 서수 0과 내포적 τ를 가집니다.
+`MsfsTheoremCoord { frameworks: List<Text>, ordinal: Ordinal, tau: Bool }`는 `theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord`를 통해 정리의 다중 프레임워크 의존성을 집계하고 `theorem_coord_as_text(t)`를 통해 렌더링합니다:
 
-`verdict_of(obstruction)`은 장애물 점수에 따라 번역을 분류합니다.
-`verdict_admits`는 표에서 처음 네 가지 판정을 허용합니다.
+- `frameworks`는 입력 프레임워크 이름을 삽입 순서대로 유지합니다.
+- `ordinal`은 `ord_max`를 통해 상한(supremum)을 취합니다(비어 있으면 `ord_zero()`).
+- `tau`는 모든 입력 좌표가 내포적일 때만 `true`(내포적)입니다(비어 있으면 공허하게 `true`).
 
-| 장애물(Obstruction) | `TranslationVerdict` |
-| --- | --- |
-| ≤ 0 | `Morita` |
-| 0 초과 ~ 0.05 이하 | `Strong` |
-| 0.05 초과 ~ 0.20 이하 | `Moderate` |
-| 0.20 초과 ~ 0.50 이하 | `Weak` |
-| 0.50 초과 | `Untranslatable` |
+추가 좌표 헬퍼: `msfs_coord(framework, ordinal, tau)`, `coord_as_text(c)`, `coord_eq(a, b)`.
 
----
+### `TranslationVerdict` {#translationverdict}
 
-## 합동 폐포 (`congruence_closure.vr`) {#congruence-closure-congruenceclosure-vr}
+`TranslationVerdict` (`Morita`, `Strong`, `Moderate`, `Weak`, `Untranslatable`; `PartialEq`, `Eq`, `Clone`, `Copy`, `Display`, `Debug` 구현)는 `verdict_of(obstruction: Float)`를 통해 장애 점수를 분류합니다. `verdict_as_text`는 소문자 태그(`"morita"`, `"strong"`, `"moderate"`, `"weak"`, `"untranslatable"`)를 렌더링하며, `verdict_admits`는 `Untranslatable`을 제외한 모든 배리언트에 대해 `true`를 반환합니다.
 
-임포트된 이론의 등식 단편(equality fragment)을 다루기 위한 유니온-파인드
-기반 합동 폐포(congruence-closure) 장치입니다. 신뢰 기반(trusted base)이
-외부 증명기의 증명 객체에서 끌어올린 구조적 동치를 인식해야 할 때 SMT
-리플레이 경로에서 사용됩니다. 구현은 표준 Nelson-Oppen 스타일의 E-그래프와
-몫 대표자(quotient representative)를 따릅니다.
+| 장애(Obstruction) | `TranslationVerdict` | `verdict_admits` |
+| --- | --- | --- |
+| `<= 0.0` | `TranslationVerdict.Morita` | `true` |
+| `(0.0, 0.05]` | `TranslationVerdict.Strong` | `true` |
+| `(0.05, 0.20]` | `TranslationVerdict.Moderate` | `true` |
+| `(0.20, 0.50]` | `TranslationVerdict.Weak` | `true` |
+| `> 0.50` | `TranslationVerdict.Untranslatable` | `false` |
 
----
+## 합동 폐포 (`core.theory_interop.congruence_closure`) {#congruence-closure-core-theoryinterop-congruenceclosure}
+
+`core.theory_interop.congruence_closure`는 `core.collections.union_find.UnionFindInt` 위에서 **Nieuwenhuis–Oliveras** 기저 항 합동 폐포(congruence closure) 절차를 구현합니다. Knuth–Bendix 완비는 발산할 수 있으므로 의도적으로 피했으며, 유한 기저 항 DAG 위의 시그니처 테이블 합동 폐포는 항상 최대 `O(|terms|)` 라운드 내에 종료됩니다(각 라운드는 `O(|terms| · α(|terms|) · arity_avg · log|terms|)`에 비상수 항 시그니처 `"symbol|c0,c1,..."`를 해싱합니다).
+
+### API 레퍼런스 {#api-reference}
+
+| 타입 / 함수 | 시그니처 / 필드 | 의미 |
+| --- | --- | --- |
+| `Term` | `{ id: Int, symbol: Text, args: List<Int>, arity: Int }` | 정수 인덱스 기저 항 DAG (`0..n`)의 노드 |
+| `term_new` | `fn(id: Int, symbol: Text, args: List<Int>) -> Term` | 항 생성 및 `arity` 캐싱 |
+| `term_is_constant` | `fn(t: Term) -> Bool` | `t.arity == 0`일 때만 `true` |
+| `term_syntactic_eq` | `fn(a: Term, b: Term) -> Bool` | `symbol`, `arity` 및 `args`에 대한 폐포 전 구문적 동등성 |
+| `Equation` | `{ lhs: Int, rhs: Int }` | 항 ID 간의 입력 등식 `lhs ≡ rhs` |
+| `equation_new` | `fn(lhs: Int, rhs: Int) -> Equation` | 등식 생성 |
+| `EquationSet` | `{ terms: List<Term>, equations: List<Equation> }` | 닫을 전체 유한 항 우주와 등식 집합 |
+| `equation_set_new` | `fn(terms: List<Term>, equations: List<Equation>) -> EquationSet` | 등식 집합 생성 |
+| `CongruenceClosure` | `{ uf: UnionFindInt, iterations_to_fixpoint: Int }` | 최종 동치류 및 수렴 반복 횟수 |
+| `congruence_close` | `fn(eqs: EquationSet) -> CongruenceClosure` | `eqs.equations`로 `UnionFindInt`를 초기화하고 고정점에 도달할 때까지 시그니처 테이블 병합을 반복 |
+| `closure_representative` | `fn(c: &CongruenceClosure, t_id: Int) -> Int` | `t_id`의 동치류에 대한 정규 대표원 ID |
+| `closure_merged` | `fn(c: &CongruenceClosure, t1_id: Int, t2_id: Int) -> Bool` | `t1_id`와 `t2_id`가 같은 대표원을 공유할 때만 `true` |
+
+`congruence_closure.vr`의 신뢰 경계 `@framework(diakrisis, ...)` 공리: `congruence_close_terminates`, `congruence_close_sound`, `congruence_close_complete`, `gauge_decidability_via_congruence_closure`.
+
+### 예제: `a ≡ b`로부터 `f(a) ≡ f(b)` 도출하기 {#example-deriving-f-a-f-b-from-a-b}
+
+```verum
+mount core.theory_interop.congruence_closure.{
+    closure_merged,
+    congruence_close,
+    equation_new,
+    equation_set_new,
+    term_new,
+};
+
+fn main() {
+    let t_a  = term_new(0, "a", []);
+    let t_b  = term_new(1, "b", []);
+    let t_fa = term_new(2, "f", [0]);
+    let t_fb = term_new(3, "f", [1]);
+
+    let eqs = equation_set_new([t_a, t_b, t_fa, t_fb], [equation_new(0, 1)]);
+    let closure = congruence_close(eqs);
+    assert(closure_merged(&closure, 2, 3));
+}
+```
 
 ## 상태 {#status}
 
 | 파일 | 상태 | 비고 |
-|---|---|---|
-| `core.vr` | **undocumented** | 전체 load / translate / check_coherence / audit 지원 — `core-tests/`에 적합성 스위트 없음 |
-| `protocol.vr` | **undocumented** | 6개 JSON-RPC 메서드(`theory/list`, `theory/load`, `theory/audit`, `claim/translate`, `theory/coherence`, `meta/audit`) — `core-tests/`에 적합성 스위트 없음 |
-| `congruence_closure.vr` | **undocumented** | 유니온-파인드 + 합동 규칙 + 포화(saturation) — `core-tests/`에 적합성 스위트 없음 |
-| `coord.vr` | **unverified** | 전체 레지스트리 + 서수 좌표 해석기 — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) |
-| `bridges/` | **complete** / 혼재 | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges)가 `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` 및 `registered_morita_pairs()`를 포괄함; `htt_to_owl2`는 ∞-군준동(∞-groupoid) 없는 DL-판정 가능 단편을 포괄함 |
+| --- | --- | --- |
+| `core.vr` | **unverified** | 레지스트리, 번역, 오라클 디스패치, 하강 일관성 및 감사 — `core-tests/` 스위트 없음 |
+| `protocol.vr` | **unverified** | 6개 JSON-RPC 메서드 및 타입 지정 매개변수 파서 — `core-tests/` 스위트 없음 |
+| `congruence_closure.vr` | **unverified** | 시그니처 테이블 합동 폐포 — `core-tests/` 스위트 없음 |
+| `coord.vr` | **unverified** | 순서수 대수, MSFS 좌표 및 판정 — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) 및 [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
+| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges)가 `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` 및 `registered_morita_pairs()`를 커버; `htt_to_owl2`는 DL-결정 가능 단편만 다루며 현재 자리표시자 공리를 포함함 |
 
 ## 함께 보기 {#see-also}
 
-- **[math → infinity_topos](/ko/docs/stdlib/math)** — 기반이 되는 ∞-토포스 구성.
-- **[math → kan_extension](/ko/docs/stdlib/math)** — 정리를 보존하는 함자적 번역.
-- **[proof](/ko/docs/stdlib/proof)** — 번역된 정리를 위한 증명 인증서.
-- **[검증 → 증명](/ko/docs/verification/proofs)** — 상호운용으로 번역된 정리가 Verum `theorem` 선언이 되는 방식.
-- **[검증 → MSFS 좌표](/ko/docs/verification/msfs-coord)** — 운영 수준의 좌표 일관성 장치.
-- **[검증 → OWL 2](/ko/docs/verification/owl2)** — `owl2_to_htt` 브리지의 OWL 2 측 구성.
-- **[검증 → actic-dual](/ko/docs/verification/actic-dual)** — `oc_dc_bridge`가 실현하는 AC/OC 쌍대성.
+- **[표준 라이브러리 → math](/ko/docs/stdlib/math)** — 기반이 되는 ∞-토포스, Kan 확장, 인식 논리 및 Giry 구성.
+- **[표준 라이브러리 → action](/ko/docs/stdlib/action)** — `oc_dc_bridge`와 `coord`가 사용하는 `Articulation` 및 `Enactment` 타입.
+- **[표준 라이브러리 → proof](/ko/docs/stdlib/proof)** — 번역된 정리를 위한 증명 인증서.
+- **[검증 → proofs](/ko/docs/verification/proofs)** — 번역된 정리가 Verum `theorem` 선언으로 노출되는 방식.
+- **[검증 → MSFS coord](/ko/docs/verification/msfs-coord)** — 조작적 좌표 일관성 감사.
+- **[검증 → OWL 2](/ko/docs/verification/owl2)** — `owl2_to_htt` 브리지의 OWL 2 측면.
+- **[검증 → framework axioms](/ko/docs/verification/framework-axioms)** — `@framework` 및 `@framework_translate` 경계 감사.
+- **[검증 → actic-dual](/ko/docs/verification/actic-dual)** — `oc_dc_bridge`로 구현되는 AC/OC 이중성.
+- **[쿡북 → OWL 2 reasoning](/ko/docs/cookbook/owl2-reasoning)** — 종단 간 온톨로지 추론 예제.

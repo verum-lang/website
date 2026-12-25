@@ -1,59 +1,121 @@
 ---
 sidebar_position: 7
-title: Memvalidasi parameter jalur
-description: Memeriksa parameter jalur bilangan bulat dan teks dalam permintaan Weft dan mengembalikan respons HTTP 400 ketika nilai gagal validasi.
+title: "Memvalidasi parameter jalur"
+description: "Ekstraksi parameter jalur bilangan bulat dan teks terperiksa-predikat dengan PathRefinement<T>, pabrik aturan bawaan, serta penolakan HTTP 400 otomatis."
+status: unverified
+status_detail: "PathRefinement<T>, pabrik aturan, dan refined_path_int/refined_path_text diimplementasikan di core.net.weft.refined_routes; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "c2b2a858cfc1b3e9"
+canonicalSha256: "45993a57caf8b91a"
 slug: "/id/docs/stdlib/net/weft/refined_routes"
 ---
 
 # `core.net.weft.refined_routes` {#core-net-weft-refinedroutes}
 
-Sebuah handler dapat memvalidasi segmen URL yang ditangkap dengan `refined_path_int` atau `refined_path_text`. Kedua fungsi membaca parameter bernama dari `WeftRequest` dan mengembalikan `Result<T, ExtractRejection>`. Router mengisi parameter tersebut ketika mencocokkan jalur permintaan.
+`core.net.weft.refined_routes` memvalidasi segmen jalur URL yang ditangkap dari `WeftRequest` terhadap predikat bertipe sebelum kode domain berjalan. Semua item publik diekspor ulang dari payung `core.net.weft`.
 
-Semua item publik di `core.net.weft.refined_routes` juga diekspor ulang dari modul payung `core.net.weft`.
-
-## Aturan bilangan bulat dan teks {#integer-and-text-rules}
+## Pabrik aturan bawaan {#built-in-rule-factories}
 
 | Pabrik | Tanda tangan | Nilai yang diterima |
 | --- | --- | --- |
-| `int_between` | `int_between(name: Text, min: Int, max: Int) -> PathRefinement<Int>` | Bilangan bulat desimal bertanda antara `min` dan `max`, termasuk kedua titik akhir. |
-| `text_one_of` | `text_one_of(name: Text, allowed: List<Text>) -> PathRefinement<Text>` | Kecocokan persis dalam `List<Text>` yang disediakan, termasuk teks Unicode. |
-| `slug` | `slug(name: Text) -> PathRefinement<Text>` | Satu hingga 64 huruf ASCII, angka, atau tanda hubung (`[0-9a-zA-Z-]`). |
+| `int_between` | `int_between(name: Text, min: Int, max: Int) -> PathRefinement<Int>` | Bilangan bulat desimal bertanda `min <= n <= max` (inklusif) |
+| `text_one_of` | `text_one_of(name: Text, allowed: List<Text>) -> PathRefinement<Text>` | Anggota persis dari `allowed` (termasuk teks Unicode) |
+| `slug` | `slug(name: Text) -> PathRefinement<Text>` | 1 hingga 64 huruf ASCII, angka, atau tanda hubung (`[0-9a-zA-Z-]`) |
 
-Gunakan `refined_path_int(&req, &rule)` untuk memperoleh `Int`. Gunakan `refined_path_text(&req, &rule)` untuk memperoleh `Text` yang dimiliki. Setiap ekstraktor membaca permintaan melalui referensi bersama.
+## Fungsi ekstraksi {#extraction-functions}
 
 ```verum
-mount core.net.weft.error.{ExtractRejection};
-mount core.net.weft.handler.{WeftRequest};
-mount core.net.weft.refined_routes.{int_between, refined_path_int, slug, refined_path_text};
+public fn refined_path_int(
+    req: &WeftRequest,
+    rule: &PathRefinement<Int>,
+) -> Result<Int, ExtractRejection>;
 
-fn user_id(req: &WeftRequest) -> Result<Int, ExtractRejection> {
-    let rule = int_between("id", 2, 4);
-    refined_path_int(req, &rule)
-}
-
-fn article_slug(req: &WeftRequest) -> Result<Text, ExtractRejection> {
-    let rule = slug("slug");
-    refined_path_text(req, &rule)
-}
+public fn refined_path_text(
+    req: &WeftRequest,
+    rule: &PathRefinement<Text>,
+) -> Result<Text, ExtractRejection>;
 ```
 
-Untuk tangkapan bernama `id`, `02` mengembalikan `Result.Ok(2)`. Tangkapan yang hilang mengembalikan `ExtractRejection.MissingParam(name)`. Sintaks bilangan bulat yang tidak valid dan nilai yang gagal predikat mengembalikan `ExtractRejection.InvalidParam { name, value, expected }`. Kedua penolakan mengimplementasikan `IntoResponse` dan menghasilkan status HTTP 400. Kesalahan tersebut mempertahankan ejaan segmen asli, sehingga `0005` muncul sebagai `0005` dalam pesan yang dikembalikan oleh `public_message()`.
+Kedua ekstraktor meminjam `&WeftRequest` dan `&PathRefinement<T>`:
+
+- Untuk tangkapan bilangan bulat seperti `02`, `refined_path_int` mengurai teks desimal dan memeriksa predikat, mengembalikan `Result.Ok(2)`.
+- Tangkapan yang hilang mengembalikan `ExtractRejection.MissingParam(name)`.
+- Sintaksis non-bilangan bulat atau predikat yang gagal mengembalikan `ExtractRejection.InvalidParam { name, value, expected }`, mempertahankan ejaan segmen URL asli (misalnya `0005` di `public_message()`).
+- `ExtractRejection` mengimplementasikan `IntoResponse` dan merender kedua varian kegagalan sebagai HTTP `400 Bad Request`.
 
 ## Predikat kustom {#custom-predicates}
 
-`PathRefinement.new(name: Text, expected: Text, check: fn(T) -> Bool)` menyimpan predikat bertipe `fn(T) -> Bool`. Ekstraktor memberikan nilai yang dimiliki kepada predikat tersebut. Predikat teks dapat menyimpan teks tersebut, dan ekstraksi yang berhasil mengembalikan ejaan aslinya. Sediakan deskripsi `expected` singkat untuk pesan kesalahan publik.
+Definisikan aturan jalur khusus-domain dengan `PathRefinement.new(name, expected, check)`:
 
 ```verum
 mount core.net.weft.refined_routes.{PathRefinement};
 
-fn even(n: Int) -> Bool { n % 2 == 0 }
+fn is_even_positive(n: Int) -> Bool {
+    n > 0 && (n % 2 == 0)
+}
 
-fn even_id() -> PathRefinement<Int> {
-    PathRefinement.new("id", "even integer", even)
+fn even_bucket_rule() -> PathRefinement<Int> {
+    PathRefinement.new("bucket", "positive even integer", is_even_positive)
 }
 ```
 
-Lihat [router](./router) untuk pencocokan jalur dan [referensi handler](./handler) untuk ekstraktor jalur dan kueri biasa.
+Ekstraktor meneruskan `T` yang dimiliki ke `check: fn(T) -> Bool` dan mengembalikan ejaan asli untuk tangkapan teks yang diterima. Jaga `expected` tetap ringkas dan aman bagi klien karena muncul dalam `ExtractRejection.public_message()`.
+
+## Contoh server lengkap {#worked-server-example}
+
+Contoh lengkap ini mendaftarkan rute berparameter pada `Router`, memvalidasi `:version` dan `:slug` di dalam `Handler`, mengonversi setiap `ExtractRejection` menjadi respons HTTP 400, lalu mengikat server dengan `WeftApp`:
+
+```verum
+mount core.net.http.{Method, Response};
+mount core.net.weft.app.{WeftApp};
+mount core.net.weft.error.{IntoResponse, WeftError};
+mount core.net.weft.handler.{Handler, WeftRequest};
+mount core.net.weft.refined_routes.{
+    int_between, text_one_of, slug,
+    refined_path_int, refined_path_text,
+};
+mount core.net.weft.response_ext.{resp_json};
+mount core.net.weft.router.{Router};
+
+type ArticleHandler is ();
+
+implement Handler for ArticleHandler {
+    type Error = WeftError;
+
+    async fn handle(&self, req: WeftRequest) -> Result<Response, WeftError> {
+        let ver_rule = text_one_of("version", ["v1", "v2"]);
+        let id_rule = int_between("org_id", 1, 1_000_000);
+        let slug_rule = slug("slug");
+
+        let version = match refined_path_text(&req, &ver_rule) {
+            Result.Ok(v)    => v,
+            Result.Err(rej) => return Result.Ok(rej.into_response()),
+        };
+        let org_id = match refined_path_int(&req, &id_rule) {
+            Result.Ok(id)   => id,
+            Result.Err(rej) => return Result.Ok(rej.into_response()),
+        };
+        let article_slug = match refined_path_text(&req, &slug_rule) {
+            Result.Ok(s)    => s,
+            Result.Err(rej) => return Result.Ok(rej.into_response()),
+        };
+
+        let body = f"{{\"version\":\"{version}\",\"org\":{org_id},\"slug\":\"{article_slug}\"}}";
+        Result.Ok(resp_json(body))
+    }
+}
+
+async fn run_article_server() -> Result<(), Text> {
+    let router = Router.new()
+        .route("/api/:version/orgs/:org_id/articles/:slug", Method.Get, ArticleHandler);
+
+    let server = WeftApp.new(router).bind("127.0.0.1:8080")?;
+    server.serve().await
+}
+```
+
+## Lihat juga {#see-also}
+
+- [Router](./router) — sintaksis pola jalur (`:param`, `*wildcard`) dan prioritas pencocokan.
+- [Ekstraktor Handler & FromRequest](./handler) — `path_text`, `path_int`, `query_*`, dan `Json<T>`.
+- [Model galat](./error) — `ExtractRejection` dan `IntoResponse`.

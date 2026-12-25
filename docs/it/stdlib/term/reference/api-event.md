@@ -4,8 +4,10 @@ title: "Riferimento API — eventi"
 description: "Tipi e parser per gli eventi: Event, KeyEvent, MouseEvent, ResizeEvent, EventStream, AsyncEventStream, InputParser, Modifiers."
 locale: "it"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "0c0bcf4ea14dea4f"
+canonicalSha256: "684093b61640e366"
 slug: "/it/docs/stdlib/term/reference/api-event"
+status: unverified
+status_detail: "I tipi di evento, InputParser ANSI e gli stream di eventi sincroni/asincroni sono implementati in core.term.event; core-tests/term/event/{keys, types} rimangono non verificati in INVENTORY.md."
 ---
 
 # Riferimento API — eventi {#api-reference-events}

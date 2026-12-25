@@ -1,14 +1,18 @@
 ---
 sidebar_position: 7
-title: ecc — mật mã đường cong elliptic
-description: Chữ ký Ed25519, trao đổi khóa X25519 ECDH, NIST P-256, ECVRF (RFC 9381), chữ ký ngưỡng thân thiện với ghép cặp BLS12-381.
+title: "ecc — mật mã đường cong elliptic"
+description: "Chữ ký Ed25519, trao đổi khóa X25519 ECDH, NIST P-256 ECDSA/ECDH, ECVRF (RFC 9381) và chữ ký ngưỡng thân thiện với ghép cặp BLS12-381."
+status: unverified
+status_detail: "Ring 1.5 (nguyên thủy byte). Các bản cài đặt thuần Verum cho Ed25519, NIST P-256, X25519, ECVRF và BLS12-381. Các bộ kiểm thử tuân thủ dưới core-tests/security/ecc/* vẫn chưa được xác minh trong bảng kiểm kê; X25519 tái tạo lại các vector RFC 7748 dưới trình thông dịch và BLS12-381 thực thi nguyên bản trong AOT Tầng 1."
 locale: "vi"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "d441de8fc6f84b75"
+canonicalSha256: "3671fdd4973d7c34"
 slug: "/vi/docs/stdlib/security/ecc"
 ---
 
 # `core.security.ecc` — mật mã đường cong elliptic {#core-security-ecc-elliptic-curve-cryptography}
+
+**Ring 1.5 (`byte-primitive`) — Chữ ký, trao đổi khóa, VRF và ghép cặp đường cong elliptic thuần Verum**
 
 :::info{title="Các triển khai đường cong thuần Verum"}
 
@@ -26,11 +30,152 @@ Mô-đun này khai báo năm giao diện đường cong.
 | **`vrf`** | Edwards25519 (ECVRF, RFC 9381) | Hàm ngẫu nhiên có thể kiểm chứng (Verifiable Random Function) — bầu chọn nút dẫn đầu, phân bổ ngẫu nhiên (sortition), xổ số, NSEC5. Tái sử dụng cặp khóa Ed25519. |
 | **`bls12_381`** | BLS12-381 (thân thiện với ghép cặp) | Chữ ký ngưỡng + đa chữ ký + chữ ký tổng hợp, phần phụ trợ ghép cặp ZK (Halo2 / KZG10). Được áp dụng bởi Eth2 PoS, Drand, Filecoin, Zcash Sapling, chứng chỉ nén Algorand, Chia. |
 
-Phần phân tích chuyên sâu về X25519 ngay sau đây theo truyền thống là trọng tâm của trang này; các phần VRF và BLS12-381 ở cuối tài liệu mô tả những nguyên thủy mới hơn.
+---
+
+## Ed25519 — `core.security.ecc.ed25519` (RFC 8032) {#ed25519-core-security-ecc-ed25519-rfc-8032}
+
+`core.security.ecc.ed25519` cài đặt chữ ký Ed25519 tất định và phép xác minh
+nghiêm ngặt theo RFC 8032 §5.1.7 bằng Verum thuần túy trên trường GF(2^255 − 19).
+Đây là lựa chọn chữ ký hiện đại mặc định cho SSH, JWT (`EdDSA`), COSE, chứng
+chỉ X.509 và ký phát hành.
+
+### Bề mặt API {#api-surface}
+
+```verum
+mount core.security.ecc.ed25519.{
+    SEED_SIZE, PUBLIC_KEY_SIZE, SIGNATURE_SIZE,
+    Ed25519Seed, Ed25519PublicKey, Ed25519Signature,
+    Ed25519Error, Ed25519,
+    sign, public_key, verify,
+};
+
+public const SEED_SIZE: Int = 32;
+public const PUBLIC_KEY_SIZE: Int = 32;
+public const SIGNATURE_SIZE: Int = 64;
+
+public type Ed25519Seed is [Byte; 32];
+public type Ed25519PublicKey is [Byte; 32];
+public type Ed25519Signature is [Byte; 64];
+
+public type Ed25519Error is
+    | Malformed(Text)
+    | VerificationFailed
+    | BackendNotReady;
+```
+
+| Mục | Chữ ký | Ghi chú |
+|---|---|---|
+| `Ed25519.generate_seed` | `fn() -> Ed25519Seed` | Lấy 32 byte từ `core.random.secure` |
+| `Ed25519.public_key` / `public_key` | `fn(seed: &[Byte; 32]) -> [Byte; 32]` | Dẫn xuất khóa công khai tất định (`SHA-512(seed)`, kẹp bit, `s * B`) |
+| `Ed25519.public_key_from_slice` / `public_key_bytes` | `fn(&[Byte]) -> Result<[Byte; 32] / List<Byte>, Ed25519Error>` | Đầu vào lát cắt được xác thực đúng độ dài hạt giống 32 byte |
+| `Ed25519.sign` / `sign` | `fn(seed: &[Byte; 32], message: &[Byte]) -> [Byte; 64]` | Ký tất định RFC 8032 §5.1.6 (không dùng RNG tại thời điểm ký) |
+| `Ed25519.sign_from_slice` / `sign_bytes` | `fn(&[Byte], &[Byte]) -> Result<[Byte; 64] / List<Byte>, Ed25519Error>` | Ký dựa trên lát cắt trả về mảng cố định hoặc `List<Byte>` |
+| `Ed25519.verify` / `verify` | `fn(public_key: &[Byte; 32], message: &[Byte], signature: &[Byte; 64]) -> Result<(), Ed25519Error>` | Xác minh nghiêm ngặt RFC 8032 |
+| `Ed25519.verify_slices` | `fn(public_key: &[Byte], message: &[Byte], signature: &[Byte]) -> Result<(), Ed25519Error>` | Xác minh nghiêm ngặt dựa trên lát cắt |
+| `Ed25519.expanded_secret_key` | `fn(seed: &Ed25519Seed, public_key: &Ed25519PublicKey) -> [Byte; 64]` | Tạo bố cục tương tác 64 byte `seed \|\| public_key` |
+
+### Ngữ nghĩa xác thực nghiêm ngặt {#strict-validation-semantics}
+
+`verify` và `verify_slices` từ chối các mã hóa không chuẩn tắc và các điểm bậc
+nhỏ trước khi kiểm tra phương trình chữ ký:
+
+- Vô hướng `S >= L` trả về `Ed25519Error.Malformed`.
+- Khóa công khai nén hoặc mã hóa `R` không chuẩn tắc, hoặc bất kỳ khóa công
+  khai / `R` bậc nhỏ nào, đều trả về `Ed25519Error.Malformed`.
+- Sai lệch chữ ký trả về `Ed25519Error.VerificationFailed` mù giá trị (không
+  làm lộ chi tiết nội bộ).
+
+### Ví dụ nhanh — ký và xác minh Ed25519 {#quick-example-ed25519-sign-and-verify}
+
+```verum
+mount core.security.ecc.ed25519.{Ed25519, Ed25519Error};
+
+fn ed25519_roundtrip(msg: &[Byte]) -> Result<(), Ed25519Error> {
+    let seed = Ed25519.generate_seed();
+    let pk = Ed25519.public_key(&seed);
+    let sig = Ed25519.sign(&seed, msg);
+    Ed25519.verify(&pk, msg, &sig)
+}
+```
 
 ---
 
-## ECDH là gì và vì sao chúng ta cần nó? {#what-is-ecdh-and-why-do-we-need-it}
+## NIST P-256 — `core.security.ecc.p256` (FIPS 186-5 / SEC 1) {#nist-p-256-core-security-ecc-p256-fips-186-5-sec-1}
+
+`core.security.ecc.p256` cài đặt NIST P-256 (`secp256r1`) bằng Verum thuần túy
+với số học Montgomery CIOS 8×32-bit, phép cộng xạ ảnh hoàn toàn
+Renes–Costello–Batina, ký ECDSA tất định theo RFC 6979, ký ECDSA không tất
+định, thỏa thuận khóa ECDH và chuyển đổi `ECDSA-Sig-Value` ASN.1 DER cho
+tương tác X.509 / TLS / Sigstore.
+
+### Bề mặt API {#api-surface-1}
+
+```verum
+mount core.security.ecc.p256.{
+    PRIVATE_KEY_SIZE, PUBLIC_KEY_UNCOMPRESSED_SIZE,
+    PUBLIC_KEY_COMPRESSED_SIZE, SHARED_SECRET_SIZE, SIGNATURE_SIZE,
+    P256PrivateKey, P256PublicKey, P256SharedSecret, P256Signature,
+    P256Error, P256,
+};
+
+public const PRIVATE_KEY_SIZE: Int = 32;
+public const PUBLIC_KEY_UNCOMPRESSED_SIZE: Int = 65;
+public const PUBLIC_KEY_COMPRESSED_SIZE: Int = 33;
+public const SHARED_SECRET_SIZE: Int = 32;
+public const SIGNATURE_SIZE: Int = 64;
+
+public type P256PrivateKey is [Byte; 32];
+public type P256PublicKey is { bytes: List<Byte> }; // 33 B nén hoặc 65 B không nén SEC 1
+public type P256SharedSecret is [Byte; 32];
+public type P256Signature is [Byte; 64];            // r || s độ rộng cố định
+
+public type P256Error is
+    | InvalidPrivateKey(Text)
+    | InvalidPublicKey(Text)
+    | InvalidSignature(Text)
+    | VerificationFailed
+    | DerDecodeError(Text)
+    | BackendNotReady;
+```
+
+| Nhóm | Phương thức trên `P256` / `P256PublicKey` | Ghi chú |
+|---|---|---|
+| Sinh và nhập khóa | `P256.generate_private_key()`, `P256.private_key_from_bytes(&[Byte; 32])`, `P256.public_key(&[Byte; 32])`, `P256.public_key_from_sk_slice(&[Byte])`, `P256.public_key_from_bytes(&[Byte])`, `P256PublicKey.into_bytes(self)` | Xác thực vô hướng riêng tư trong `[1, n - 1]` và từ chối các điểm SEC 1 nằm ngoài đường cong hoặc điểm đơn vị; `public_key` phát ra dạng SEC 1 không nén 65 byte (`0x04 \|\| x \|\| y`) |
+| Thỏa thuận khóa ECDH | `P256.ecdh(&[Byte; 32], &P256PublicKey) -> Result<[Byte; 32], P256Error>`, `P256.ecdh_slices(&[Byte], &P256PublicKey) -> Result<List<Byte>, P256Error>` | Trả về tọa độ `x` chung 32 byte big-endian; đưa qua HKDF trước khi dùng cho mã hóa đối xứng |
+| ECDSA tất định (RFC 6979) | `P256.sign(&[Byte; 32], &[Byte])`, `P256.sign_slices(&[Byte], &[Byte])`, `P256.sign_prehashed(&[Byte; 32], &[Byte; 32])`, `P256.sign_prehashed_slices(&[Byte], &[Byte])` | Dẫn xuất nonce `k` tất định qua HMAC-SHA-256 DRBG (loại bỏ khôi phục khóa do tái sử dụng nonce) |
+| ECDSA ngẫu nhiên | `P256.sign_random(&[Byte; 32], &[Byte])`, `P256.sign_random_slices(&[Byte], &[Byte])` | Lấy nonce `k` mới từ CSPRNG cho mỗi chữ ký |
+| Xác minh ECDSA | `P256.verify(&P256PublicKey, &[Byte], &[Byte; 64])`, `P256.verify_slices(&P256PublicKey, &[Byte], &[Byte])`, `P256.verify_prehashed(&P256PublicKey, &[Byte; 32], &[Byte; 64])`, `P256.verify_prehashed_slices(&P256PublicKey, &[Byte], &[Byte])` | Kiểm tra khoảng nghiêm ngặt theo FIPS 186-5 §6.4.2 (`r, s` trong `[1, n - 1]`) và lỗi `VerificationFailed` mù giá trị |
+| Tương tác ASN.1 DER | `P256.signature_to_der(&[Byte; 64])`, `P256.signature_to_der_slice(&[Byte])`, `P256.signature_from_der(&[Byte])`, `P256.signature_from_der_bytes(&[Byte])` | Chuyển đổi qua lại giữa `r \|\| s` độ rộng cố định và DER nghiêm ngặt `SEQUENCE { INTEGER r, INTEGER s }` (RFC 3279 §2.2.3) |
+
+### Ví dụ nhanh — ECDSA P-256, mã hóa DER và ECDH {#quick-example-p-256-ecdsa-der-encoding-and-ecdh}
+
+```verum
+mount core.security.ecc.p256.{P256, P256Error};
+
+fn p256_sign_and_ecdh(msg: &[Byte]) -> Result<Bool, P256Error> {
+    let alice_sk = P256.generate_private_key();
+    let alice_pk = P256.public_key(&alice_sk)?;
+
+    // ECDSA tất định RFC 6979 + khứ hồi DER cho X.509 / TLS
+    let raw_sig = P256.sign(&alice_sk, msg)?;
+    let der_sig = P256.signature_to_der(&raw_sig);
+    let parsed_sig = P256.signature_from_der(der_sig.as_slice())?;
+    P256.verify(&alice_pk, msg, &parsed_sig)?;
+
+    // Thỏa thuận khóa ECDH
+    let bob_sk = P256.generate_private_key();
+    let bob_pk = P256.public_key(&bob_sk)?;
+    let s1 = P256.ecdh(&alice_sk, &bob_pk)?;
+    let s2 = P256.ecdh(&bob_sk, &alice_pk)?;
+    Result.Ok(s1 == s2)
+}
+```
+
+---
+
+## X25519 — `core.security.ecc.x25519` (RFC 7748) {#x25519-core-security-ecc-x25519-rfc-7748}
+
+### ECDH là gì và vì sao chúng ta cần nó? {#what-is-ecdh-and-why-do-we-need-it}
 
 Hai bên muốn thống nhất một bí mật chung mà không bao giờ phải gửi nó qua đường truyền mạng. Giải pháp cổ điển: [trao đổi khóa Diffie–Hellman](https://en.wikipedia.org/wiki/Diffie%E2%80%93Hellman_key_exchange).
 
@@ -146,7 +291,7 @@ fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, _> {
         &mut aead_key,
     )?;
     // ... dẫn xuất mac_key, nonce_iv tương tự ...
-    Ok(SessionKeys { aead: aead_key, /* ... */ })
+    Result.Ok(SessionKeys { aead: aead_key, /* ... */ })
 }
 ```
 
@@ -222,7 +367,7 @@ Khi đối tác gửi một "điểm bậc thấp" (một trong 12 điểm bậc
 - **Vô tình** — các triển khai lỗi tạo ra khóa rác.
 - **Có chủ đích xấu** — trong một số kịch bản tấn công bắt tay TLS, `all-zero shared secret` cho phép kẻ tấn công ép các khóa phiên về một giá trị đã biết.
 
-Cả RFC 8446 §7.4.2 và RFC 7748 §6.1 đều bắt buộc từ chối bí mật chung toàn số không. Hàm `diffie_hellman` của Verum thực hiện việc này tự động và trả về `Err(X25519Error.AllZeroOutput)`. Bên gọi nên coi lỗi này là một lỗi bắt tay nghiêm trọng.
+Cả RFC 8446 §7.4.2 và RFC 7748 §6.1 đều bắt buộc từ chối bí mật chung toàn số không. Hàm `diffie_hellman` của Verum thực hiện việc này tự động và trả về `Result.Err(X25519Error.AllZeroOutput)`. Bên gọi nên coi lỗi này là một lỗi bắt tay nghiêm trọng.
 
 ### Kích thước và chuyển đổi {#sizes-and-conversions}
 
@@ -411,7 +556,7 @@ Bản nháp IETF cố định cả hai. `MinPk` là chuẩn cho đồng thuận 
 
 Trộn lẫn các bộ mã trong cùng một phép tổng hợp sẽ phát sinh `BlsError.AggregateMismatch` tại runtime — quy tắc cốt lõi giúp ngăn chặn hầu hết các lỗi BLS trong thực tế sản xuất.
 
-### Bề mặt API {#api-surface}
+### Bề mặt API {#api-surface-2}
 
 ```verum
 mount core.security.ecc.bls12_381.{

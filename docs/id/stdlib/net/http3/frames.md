@@ -1,65 +1,53 @@
 ---
 sidebar_position: 2
 title: "Bingkai HTTP/3 (RFC 9114 §7)"
-description: "Tata letak wire tepat-byte untuk setiap tipe bingkai HTTP/3 pada aliran permintaan, respons, dan kontrol."
+description: "Tata letak wire setiap tipe bingkai HTTP/3, aturan legalitas aliran, pengenal SETTINGS, awalan aliran searah, dan semantik GOAWAY."
+status: unverified
+status_detail: "Kodek bingkai HTTP/3 dan pembantu tipe-aliran diimplementasikan di core.net.h3.{frame, settings}; core-tests/net/h3/frame saat ini belum terverifikasi di INVENTORY.md (pemeriksaan dasar DATA, GOAWAY, dan awalan aliran-kontrol berjalan di core-tests/net/h3)."
 locale: "id"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "144379506a04d945"
+canonicalSha256: "b0eef6387c63ed4d"
 slug: "/id/docs/stdlib/net/http3/frames"
 ---
 
 # Bingkai HTTP/3 — RFC 9114 §7 {#http-3-frames-rfc-9114-7}
 
-Setiap bingkai HTTP/3 memiliki bentuk umum:
+Setiap bingkai HTTP/3 berbagi format wire RFC 9114 §7.1:
 
-```
+```text
 HTTP/3 Frame Format {
-    Type (i),              ← varint QUIC
-    Length (i),            ← varint QUIC: jumlah byte payload
+    Type (i),              // Bilangan bulat panjang-variabel QUIC
+    Length (i),            // Bilangan bulat panjang-variabel QUIC: panjang byte payload
     Frame Payload (..),
 }
 ```
 
-Bingkai dibawa pada:
+Bingkai berjalan pada tiga kategori aliran QUIC:
 
-- **Aliran kontrol** — aliran searah dengan awalan tipe-aliran `0x00` yang
-  dibuka sekali oleh setiap peer; membawa `SETTINGS`, `CANCEL_PUSH`, `GOAWAY`,
-  dan `MAX_PUSH_ID`.
-- **Aliran permintaan / respons** — aliran QUIC dua arah yang diinisiasi
-  klien (ID aliran `4 × N`, hingga `2⁶² − 4`); membawa `DATA`, `HEADERS`, dan
-  (server → klien) `PUSH_PROMISE`.
-- **Aliran push** — aliran searah yang diinisiasi server dengan awalan
-  tipe-aliran `0x01` diikuti oleh varint `push_id`; membawa `HEADERS` dan
-  `DATA`.
+- **Aliran kontrol** — aliran searah berawalan tipe aliran `0x00`, dibuka sekali per peer; membawa `SETTINGS`, `CANCEL_PUSH`, `GOAWAY`, dan `MAX_PUSH_ID`.
+- **Aliran permintaan / respons** — aliran dua arah yang diinisiasi klien (ID `4 * N`); membawa `DATA`, `HEADERS`, dan (server ke klien) `PUSH_PROMISE`.
+- **Aliran push** — aliran searah yang diinisiasi server berawalan tipe aliran `0x01` diikuti oleh `push_id`; membawa `HEADERS` dan `DATA`.
 
-Baik Type maupun Length adalah bilangan bulat panjang-variabel QUIC (RFC 9000
-§16). Tipe bingkai yang tidak dikenal pada aliran permintaan atau kontrol
-HARUS diabaikan (RFC 9114 §7.2.8). Tipe bingkai GREASE `0x1F × N + 0x21` dari
-RFC 8701 melatih disiplin tersebut.
+Tipe bingkai tidak dikenal pada aliran permintaan atau kontrol dipertahankan sebagai `H3Frame.ReservedFrame` dan diabaikan sesuai RFC 9114 §7.2.8 (termasuk tipe GREASE `0x1F * N + 0x21`).
 
 ## Katalog bingkai {#frame-catalogue}
 
 | Tipe | Nama | Kontrol | Permintaan | Semantik |
-|-----:|------|:-------:|:-------:|-----------|
-| 0x00 | `DATA` | — | ✓ | Aliran byte badan |
-| 0x01 | `HEADERS` | — | ✓ | Bagian bidang bersandi QPACK |
-| 0x03 | `CANCEL_PUSH` | ✓ | — | Menolak push server (varint `push_id`) |
-| 0x04 | `SETTINGS` | ✓ | — | Daftar parameter pasangan varint `(id, value)` |
-| 0x05 | `PUSH_PROMISE` | — | ✓ | Pengumuman push server (`push_id` + header) |
-| 0x07 | `GOAWAY` | ✓ | — | Penutupan anggun (`stream_id` atau `push_id`) |
-| 0x0D | `MAX_PUSH_ID` | ✓ | — | Menaikkan anggaran push (`max_push_id`) |
-| sembarang | `ReservedFrame` | keduanya | keduanya | Lewat-terus; diabaikan sesuai RFC 9114 §7.2.8 |
+| ---: | --- | :---: | :---: | --- |
+| `0x00` | `DATA` | — | Ya | Aliran byte badan |
+| `0x01` | `HEADERS` | — | Ya | Bagian bidang berkode QPACK |
+| `0x03` | `CANCEL_PUSH` | Ya | — | Menolak push server (varint `push_id`) |
+| `0x04` | `SETTINGS` | Ya | — | Daftar parameter pasangan varint `(id, value)` |
+| `0x05` | `PUSH_PROMISE` | — | Ya | Pengumuman push server (`push_id` + header) |
+| `0x07` | `GOAWAY` | Ya | — | Penghentian anggun (`stream_id` atau `push_id`) |
+| `0x0D` | `MAX_PUSH_ID` | Ya | — | Menaikkan batas atas ID push server |
+| lainnya | `ReservedFrame` | Ya | Ya | Bingkai ekstensi atau GREASE yang diabaikan (RFC 9114 §7.2.8) |
 
-Di `core.net.h3.frame`, `encode_frame(&H3Frame, &mut List<Byte>)` dan
-`decode_frame(&[Byte], Int) -> Result<(H3Frame, Int), H3FrameError>`
-menserialisasi dan mengurai tipe jumlah `H3Frame` (`DataFrame`, `HeadersFrame`,
-`CancelPushFrame`, `SettingsFrame`, `PushPromiseFrame`, `GoawayFrame`,
-`MaxPushIdFrame`, `ReservedFrame`). Galat penguraian muncul sebagai
-`H3FrameError` (`Truncated`, `VarintFailure`, atau `InvalidValue(Text)`).
+`core.net.h3.frame` menyediakan `encode_frame(&H3Frame, &mut List<Byte>)` dan `decode_frame(&[Byte], Int) -> Result<(H3Frame, Int), H3FrameError>` atas `H3Frame` (`DataFrame`, `HeadersFrame`, `CancelPushFrame`, `SettingsFrame`, `PushPromiseFrame`, `GoawayFrame`, `MaxPushIdFrame`, `ReservedFrame`). Galat dekode melaporkan `H3FrameError` (`Truncated`, `VarintFailure`, atau `InvalidValue(Text)`).
 
-## Badan bingkai SETTINGS (§7.2.4) {#settings-frame-body-7-2-4}
+## Bingkai `SETTINGS` (`0x04`, §7.2.4) {#settings-frame-0x04-7-2-4}
 
-```
+```text
 SETTINGS Frame {
     Type (i) = 0x04,
     Length (i),
@@ -72,124 +60,68 @@ SETTINGS Frame {
 
 Pengenal terdaftar (`core.net.h3.frame` dan `core.net.h3.settings`):
 
-| ID | Nama | Bawaan | RFC |
-|---:|------|--------:|-----|
-| 0x01 | `QPACK_MAX_TABLE_CAPACITY` | 0 | RFC 9204 §5 |
-| 0x06 | `MAX_FIELD_SECTION_SIZE` | Tidak ditentukan | RFC 9114 §7.2.4.1 |
-| 0x07 | `QPACK_BLOCKED_STREAMS` | 0 | RFC 9204 §5 |
-| 0x08 | `ENABLE_CONNECT_PROTOCOL` | 0 (mati) | RFC 9220 |
-| 0x33 | `H3_DATAGRAM` | 0 (mati) | RFC 9297 |
+| ID | Konstanta | Bawaan | RFC |
+| ---: | --- | ---: | --- |
+| `0x01` | `SETTING_QPACK_MAX_TABLE_CAPACITY` | `0` | RFC 9204 §5 |
+| `0x06` | `SETTING_MAX_FIELD_SECTION_SIZE` | Tidak ditentukan | RFC 9114 §7.2.4.1 |
+| `0x07` | `SETTING_QPACK_BLOCKED_STREAMS` | `0` | RFC 9204 §5 |
+| `0x08` | `SETTING_ENABLE_CONNECT_PROTOCOL` | `0` (nonaktif) | RFC 9220 |
+| `0x33` | `SETTING_H3_DATAGRAM` | `0` (nonaktif) | RFC 9297 |
 
-`H3Settings.defaults()` menghilangkan pengenal `0x06`. Untuk mengiklankan batas
-maksimum ukuran bagian-bidang tak terkompresi yang berhingga, panggil
-`with_field_section_limit(n)`. Nol disandikan secara eksplisit. Nilai di atas
-`2⁶² − 1` (`QUIC_VARINT_MAX`) mengembalikan `H3Error.SettingOutOfRange` karena
-tidak dapat muat dalam bilangan bulat panjang-variabel QUIC.
-`field_section_limit()` mengembalikan `Maybe.None` ketika peer menghilangkan
-pengaturan tersebut dan `Maybe.Some(n)` ketika peer memberikannya. Pengenal
-yang tidak dikenal dipertahankan dalam `H3Settings.extras`.
-Lihat [RFC 9114 §4.2.2](https://www.rfc-editor.org/rfc/rfc9114#section-4.2.2).
+`H3Settings.defaults()` menghilangkan `0x06`. Panggil `with_field_section_limit(n)` untuk mengumumkan batas ukuran header tak terkompresi yang terbatas (termasuk `0`); nilai di atas `2⁶² − 1` mengembalikan `H3Error.SettingOutOfRange`. `field_section_limit()` mengembalikan `Maybe.None` bila dihilangkan dan `Maybe.Some(n)` bila dipasok. Pengenal tidak dikenal dipertahankan dalam `H3Settings.extras`.
 
-`SETTINGS` tepat-byte dengan `qpack_max_table_capacity=4`,
-`max_field_section_size=8`:
+Contoh bingkai `SETTINGS` dengan `qpack_max_table_capacity = 4` dan `max_field_section_size = 8`:
 
-```
-[0x04]        ← tipe SETTINGS
-[0x04]        ← panjang = 4
-[0x01 0x04]   ← qpack_max_table_capacity = 4
-[0x06 0x08]   ← max_field_section_size = 8
+```text
+[0x04]        // tipe SETTINGS
+[0x04]        // panjang = 4 byte
+[0x01 0x04]   // qpack_max_table_capacity = 4
+[0x06 0x08]   // max_field_section_size = 8
 ```
 
-Lihat [`frame_encode_kat`](#references) dan
-[`settings_codepoints`](#references).
+## Legalitas aliran (§7.2) {#stream-legality-7-2}
 
-## Legalitas bingkai (§7.2) {#frame-legality-7-2}
+| Bingkai | Aliran kontrol | Aliran permintaan | Aliran push |
+| --- | :---: | :---: | :---: |
+| `DATA` | Tidak | Ya | Ya |
+| `HEADERS` | Tidak | Ya | Ya |
+| `CANCEL_PUSH` | Ya | Tidak | Tidak |
+| `SETTINGS` | Bingkai pertama saja | Tidak | Tidak |
+| `PUSH_PROMISE` | Tidak | Ya (server ke klien) | Tidak |
+| `GOAWAY` | Ya | Tidak | Tidak |
+| `MAX_PUSH_ID` | Ya | Tidak | Tidak |
+| `ReservedFrame` | Ya | Ya | Ya |
 
-| Bingkai | Pada kontrol | Pada permintaan | Pada push |
-|-------|:---:|:---:|:---:|
-| `DATA` | ✗ | ✓ | ✓ |
-| `HEADERS` | ✗ | ✓ | ✓ |
-| `CANCEL_PUSH` | ✓ | ✗ | ✗ |
-| `SETTINGS` | pertama saja | ✗ | ✗ |
-| `PUSH_PROMISE` | ✗ | ✓ (server → klien) | ✗ |
-| `GOAWAY` | ✓ | ✗ | ✗ |
-| `MAX_PUSH_ID` | ✓ | ✗ | ✗ |
-| `ReservedFrame` | ✓ | ✓ | ✓ |
+`H3Frame` memaparkan `is_control_stream_legal(&self) -> Bool` dan `is_request_stream_legal(&self) -> Bool`. Bingkai yang salah tempat menghasilkan `H3Error.UnexpectedFrame { on_stream_kind, frame_type }`, dan bingkai `SETTINGS` duplikat menghasilkan `H3Error.SettingsRepeat`; keduanya dipetakan ke kode wire `H3ErrorCode.H3_FRAME_UNEXPECTED` (`0x0105`).
 
-Tipe `H3Frame` mengekspos dua metode predikat:
+## Awalan aliran searah (§6.2) {#unidirectional-stream-prefixes-6-2}
 
-```verum
-implement H3Frame {
-    public fn is_control_stream_legal(&self) -> Bool;
-    public fn is_request_stream_legal(&self) -> Bool;
-}
+Setiap peer membuka aliran kontrolnya dengan awalan varint `0x00` diikuti langsung oleh `SETTINGS`:
+
+```text
+[0x00]                                // ControlStream
+[0x04] [len] [entri settings...]      // bingkai SETTINGS
+[bingkai kontrol berikutnya...]
 ```
 
-Bingkai ilegal pada aliran yang salah menghasilkan
-`H3Error.UnexpectedFrame { on_stream_kind, frame_type }` (dan bingkai
-`SETTINGS` duplikat menghasilkan `H3Error.SettingsRepeat`); keduanya dipetakan
-ke kode aplikasi wire `H3ErrorCode.H3_FRAME_UNEXPECTED` (`0x0105`).
+`UniStreamType` (`encode_stream_type` / `decode_stream_type` di `core.net.h3.frame`) mencakup:
 
-## Pembentukan koneksi {#connection-establishment}
+- `0x00` — Aliran kontrol (`STREAM_TYPE_CONTROL`)
+- `0x01` — Aliran push (`STREAM_TYPE_PUSH`, diikuti oleh varint `push_id`)
+- `0x02` — Aliran encoder QPACK
+- `0x03` — Aliran decoder QPACK
 
-Setiap peer membuka aliran kontrolnya dengan menulis awalan tipe-aliran
-(varint `0x00` untuk kontrol), segera diikuti oleh bingkai `SETTINGS`:
+## `GOAWAY` (`0x07`) {#goaway-0x07}
 
-```
-[0x00]                                ← tipe aliran kontrol (varint)
-[0x04] [len] [settings entries...]    ← bingkai SETTINGS
-[bingkai kontrol selanjutnya...]
-```
+Sinyal penghentian anggun pada aliran kontrol yang membawa satu varint:
 
-Tipe aliran searah lainnya (`UniStreamType`, disandikan/diuraikan oleh
-`encode_stream_type` dan `decode_stream_type`):
+- **Server ke klien**: `stream_id` permintaan yang diinisiasi klien terakhir yang akan diproses server.
+- **Klien ke server**: `push_id` terakhir yang akan diterima klien.
 
-- **Aliran push** — tipe `0x01` (diikuti varint `push_id`, diinisiasi server)
-- **Aliran penyandi QPACK** — tipe `0x02`
-- **Aliran pengurai QPACK** — tipe `0x03`
+Aliran di luar ambang batas tersebut ditolak dengan `H3ErrorCode.H3_REQUEST_CANCELLED` (`0x010C`).
 
-Setiap titik akhir memancarkan aliran searah kontrol, penyandi, dan pengurainya
-sendiri. Lihat [QPACK](./qpack).
+## Lihat juga {#see-also}
 
-## Alur push server {#server-push-flow}
-
-Klien mengizinkan push dengan mengiklankan `MAX_PUSH_ID`; server mengirim
-`PUSH_PROMISE` pada aliran permintaan yang merujuk `push_id` sumber daya yang
-di-push, lalu membuka aliran searah push yang membawa header dan badan respons.
-
-Tata letak wire `PUSH_PROMISE`:
-
-```
-[0x05]                          ← tipe
-[length]                        ← varint: push_id_len + encoded_headers_len
-[push_id]                       ← varint
-[encoded_headers ...]           ← bagian bidang QPACK
-```
-
-Kontrol aliran:
-
-- `CANCEL_PUSH(push_id)` — salah satu pihak menolak push yang tertunda.
-- `MAX_PUSH_ID(id)` — klien menaikkan jatah push server.
-
-Lihat [server push](./server-push).
-
-## GOAWAY {#goaway}
-
-Sinyal penutupan anggun pada aliran kontrol. Payload berupa satu varint:
-
-- **Dari server:** `stream_id` permintaan yang diinisiasi klien terakhir yang
-  akan diproses server.
-- **Dari klien:** `push_id` terakhir yang akan diterima klien.
-
-Aliran berikutnya di atas pengenal tersebut ditolak dengan
-`H3ErrorCode.H3_REQUEST_CANCELLED` (`0x010C`).
-
-## Referensi {#references}
-
-- `core/net/h3/frame.vr`
-- `vcs/specs/L2-standard/net/h3/frame_encode_kat.vr`
-- `vcs/specs/L2-standard/net/h3/frame_roundtrip.vr`
-- `vcs/specs/L2-standard/net/h3/frame_type_codepoints.vr`
-- `vcs/specs/L2-standard/net/h3/settings_codepoints.vr`
-- `vcs/specs/L2-standard/net/h3/frame_qpack_typecheck.vr`
-- `vcs/specs/L2-standard/net/h3/h3_error_variants.vr`
+- [Ikhtisar `core.net.h3`](/id/docs/stdlib/net/http3/) — peta modul dan status kesesuaian.
+- [QPACK](/id/docs/stdlib/net/http3/qpack) — pengodean bagian bidang di dalam `HEADERS` dan `PUSH_PROMISE`.
+- [Push server](/id/docs/stdlib/net/http3/server-push) — `PUSH_PROMISE`, `MAX_PUSH_ID`, dan `CANCEL_PUSH`.

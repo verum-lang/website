@@ -4,8 +4,10 @@ title: Danh mục widget
 description: Tổng quan nhanh mọi widget tích hợp sẵn, kèm ví dụ tối giản cho từng widget.
 locale: "vi"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "cc60a8d0570b3875"
+canonicalSha256: "296891debac9a3da"
 slug: "/vi/docs/stdlib/term/widgets/overview"
+status: unverified
+status_detail: "Danh mục 19 widget tích hợp sẵn trong core.term.widget; các bộ kiểm thử widget dưới core-tests/term/widget/ hiện chưa được xác minh trong INVENTORY.md."
 ---
 
 # Danh mục widget {#widget-catalogue}

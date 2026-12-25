@@ -2,9 +2,11 @@
 sidebar_position: 8
 title: "Connection — HTTP/1.1 ardışık düzeni"
 description: "Parçalı girdi kod çözme, aşama son süreleri, yük boyutu üst sınırı, boşaltma duyarlı bağlantı kapatma uzlaşması ve her okumada iptal ile bağlantı başına HTTP/1.1 keep-alive döngüsü."
+status: unverified
+status_detail: "HTTP/1.1 keep-alive, parçalı girdi kod çözme, son süreler ve iptal kancaları core.net.weft.connection içinde uygulanmıştır; INVENTORY.md içinde alt modüle özel bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "858215eb25ad2d8e"
+canonicalSha256: "9e7da3568ca8b02a"
 slug: "/tr/docs/stdlib/net/weft/connection"
 ---
 
@@ -128,14 +130,16 @@ için iç sınıflandırmalardır. Hata yüzeye çıktığında tel yanıtı ço
 
 ## Bekleme süresi damgalama {#sojourn-time-stamping}
 
-Damga, dinleyicinin isteği okumaya başladığı anda yakalanan bir milisaniye
-zaman damgasıdır. CoDel katmanı bunu okur ve kuyruk süresini elde etmek için
-`now - stamp` hesaplar. p95 bekleme süresi kesintisiz 5 saniye boyunca
-`target` (varsayılan 100 ms) değerini aşarsa katman eşzamanlılık sınırını
-daraltır — uygulama katmanı FQ-CoDel.
+Damga, bağlantının isteği okumaya başladığı anda yakalanan bir milisaniye
+zaman damgasıdır. `CoDelLayer` (`core.net.weft.backpressure`),
+`x-weft-submitted-at` başlığını okur ve isteğin bekleme (sojourn) süresi
+olarak `now - stamp` hesaplar. Kayan bir `interval_ms` penceresi (varsayılan
+`100` ms) boyunca gözlenen en küçük bekleme süresi `target_ms` (varsayılan
+`5` ms) değerini aştığında CoDel düşürme kipine geçer ve fazla istekleri
+`WeftError.Overloaded` ile reddeder.
 
 Damga izleme için de yararlıdır: kabulden işleyici başlangıcına kadar geçen
-süre, aradaki her katmanı ölçümlemeden size kuyruk derinliğini verir.
+süre, ara katmanları ölçümlemeden size kuyruk derinliğini verir.
 
 ## Parçalı aktarım kodlaması {#chunked-transfer-encoding}
 
@@ -198,18 +202,14 @@ yoklamasında veya `idle_deadline_ms` / `header_deadline_ms` içinde iptali
 gözlemler; etkin bir `write_frame` ise aktarım başarısız olmadıkça veya yarı
 kapalı olmadıkça yanıtını iletmeyi tamamlar.
 
-## Durum {#status}
+## Bilinen sınırlamalar {#known-limitations}
 
-- **Gerçekleştirim**: keep-alive, parçalı girdi kod çözme, başlık/gövde/boşta
-  kalma son süreleri, boşaltma duyarlı kapatma uzlaşması, 408/413/400/500
-  yanıtları, isteğe bağlı `BufferPool` ve `ArenaPool` bağlantısı ve okuma
-  başına iptal.
-- **Uyumluluk**: `hello_world`, `slow_loris_pool_exhaustion` ve
-  `graceful_shutdown` test paketleri tarafından kapsanmaktadır.
-- **Sınırlamalar**: parçalı yanıt çıktısı (sunucu tarafı akış), HTTP/1.1
-  ardışık düzenleme (pipelining — tek bir bağlantıda aynı anda birden fazla istek)
-  ve HTTP yükseltme yan bant işlemesi (WebSocket yükseltmesi ayrı bir `WsRunner`
-  tarafından işlenir).
+- Sunucu tarafı yanıtları sabit `Content-Length` çerçevelemesi kullanır;
+  parçalı yanıt akışı `serve_http1` içinde uygulanmamıştır.
+- HTTP/1.1 istek ardışık düzenlemesi (pipelining — tek bir TCP akışında aynı
+  anda birden fazla isteğin yürürlükte olması) desteklenmez.
+- HTTP protokol yükseltmeleri (WebSocket gibi), `serve_http1` içinden yerinde
+  yükseltilmek yerine `WsServer` tarafından ayrı olarak işlenir.
 
 ## İlgili belgeler {#related-documentation}
 

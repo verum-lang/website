@@ -2,9 +2,11 @@
 sidebar_position: 8
 title: "연결 — HTTP/1.1 파이프라인"
 description: "청크 입력 디코딩, 단계별 마감 시한, 페이로드 크기 상한, 드레인 인식 연결 종료 협상 및 모든 읽기 시 취소 처리를 갖춘 연결별 HTTP/1.1 keep-alive 루프."
+status: unverified
+status_detail: "HTTP/1.1 keep-alive, 청크 입력 디코딩, 마감 시한 및 취소 훅이 core.net.weft.connection에 구현되어 있습니다. INVENTORY.md에 별도의 하위 모듈별 적합성 행은 없습니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "858215eb25ad2d8e"
+canonicalSha256: "9e7da3568ca8b02a"
 slug: "/ko/docs/stdlib/net/weft/connection"
 ---
 
@@ -119,13 +121,9 @@ public type ConnError is
 
 ## 체류 시간 스탬핑 {#sojourn-time-stamping}
 
-스탬프는 리스너가 요청 읽기를 시작한 순간에 캡처된 밀리초 타임스탬프입니다.
-CoDel 계층은 이를 읽고 `now - stamp`를 계산하여 큐 대기 시간을 구합니다. p95 체류 시간이
-5초 연속으로 `target`(기본값 100 ms)을 초과하면 해당 계층은 동시성 제한을 축소합니다 —
-애플리케이션 계층 FQ-CoDel입니다.
+스탬프는 연결이 요청 읽기를 시작할 때 캡처된 밀리초 타임스탬프입니다. `CoDelLayer`(`core.net.weft.backpressure`)는 `x-weft-submitted-at`을 읽고 `now - stamp`를 요청의 체류 시간(sojourn time)으로 계산합니다. 슬라이딩 `interval_ms` 윈도우(기본값 `100` ms) 동안 관측된 최소 체류 시간이 `target_ms`(기본값 `5` ms)를 초과하면 CoDel이 드롭 모드로 전환하여 초과 요청을 `WeftError.Overloaded`로 거부합니다.
 
-이 스탬프는 추적(tracing)에도 유용합니다. 수락(accept)부터 핸들러 시작까지의 기간을 통해
-사이에 있는 모든 계층을 계측(instrument)하지 않고도 큐 깊이를 알 수 있습니다.
+이 스탬프는 추적(tracing)에도 유용합니다. 수락(accept)부터 핸들러 시작까지의 기간을 통해 중간 계층을 계측(instrument)하지 않고도 큐 깊이를 알 수 있습니다.
 
 ## 청크 전송 인코딩 {#chunked-transfer-encoding}
 
@@ -177,13 +175,11 @@ fn decide_keep_alive(
 `idle_deadline_ms` / `header_deadline_ms` 이내에 취소를 관찰하며, 활성 상태의 `write_frame`은
 전송이 실패하거나 절반 닫힘(half-closed) 상태가 되지 않는 한 응답 전송을 마칩니다.
 
-## 상태 {#status}
+## 알려진 제한 사항 {#known-limitations}
 
-- **구현**: keep-alive, 청크 입력 디코딩, 헤더/본문/유휴 마감 시한, 드레인 인식 종료 협상,
-  408/413/400/500 응답, 선택적 `BufferPool` 및 `ArenaPool` 연결, 그리고 모든 읽기 시 취소 처리.
-- **적합성**: `hello_world`, `slow_loris_pool_exhaustion`, `graceful_shutdown` 스위트에서 다룹니다.
-- **제한 사항**: 청크 응답 출력(서버 측 스트리밍), HTTP/1.1 파이프라이닝(단일 연결에서
-  동시에 여러 요청 처리), 및 HTTP 업그레이드 사이드밴드 처리(WebSocket 업그레이드는 별도의 `WsRunner`가 처리).
+- 서버 측 응답은 고정 `Content-Length` 프레이밍을 사용하며, `serve_http1`에는 청크 응답 스트리밍이 구현되어 있지 않습니다.
+- HTTP/1.1 요청 파이프라이닝(단일 TCP 스트림에서 동시에 여러 요청을 처리하는 기능)은 지원되지 않습니다.
+- WebSocket과 같은 HTTP 프로토콜 업그레이드는 `serve_http1` 내부에서 제자리 업그레이드되는 대신 별도의 `WsServer`에서 처리됩니다.
 
 ## 관련 문서 {#related-documentation}
 

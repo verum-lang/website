@@ -1,14 +1,18 @@
 ---
 sidebar_position: 7
 title: ecc — eliptik eğri kriptografisi
-description: "Ed25519 imzaları, X25519 ECDH, NIST P-256, ECVRF (RFC 9381), BLS12-381 eşleme dostu eşik imzaları."
+description: "Ed25519 imzaları, X25519 ECDH, NIST P-256 ECDSA/ECDH, ECVRF (RFC 9381) ve BLS12-381 eşleme dostu eşik imzaları."
+status: unverified
+status_detail: "Ring 1.5 (bayt ilkeli). Saf Verum Ed25519, NIST P-256, X25519, ECVRF ve BLS12-381 uygulamaları. core-tests/security/ecc/* altındaki uyumluluk paketleri envanterde henüz doğrulanmamıştır; X25519 yorumlayıcı altında RFC 7748 vektörlerini yeniden üretir ve BLS12-381 Katman 1 AOT'de yerel olarak yürütülür."
 locale: "tr"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "d441de8fc6f84b75"
+canonicalSha256: "3671fdd4973d7c34"
 slug: "/tr/docs/stdlib/security/ecc"
 ---
 
 # `core.security.ecc` — eliptik eğri kriptografisi {#core-security-ecc-elliptic-curve-cryptography}
+
+**Ring 1.5 (`byte-primitive`) — Saf Verum eliptik eğri imzaları, anahtar değişimi, VRF ve eşlemeler**
 
 :::info{title="Saf Verum eğri uygulamaları"}
 
@@ -26,11 +30,142 @@ Modül beş eğri arayüzü bildirir.
 | **`vrf`** | Edwards25519 (ECVRF, RFC 9381) | Doğrulanabilir Rastgele İşlev — lider seçimi, kura (sortition), çekiliş, NSEC5. Ed25519 anahtar çiftini yeniden kullanır. |
 | **`bls12_381`** | BLS12-381 (eşleme dostu) | Eşik + çoklu imza + toplu imzalar, ZK eşleme arka ucu (Halo2 / KZG10). Eth2 PoS, Drand, Filecoin, Zcash Sapling, Algorand kompakt sertifikaları, Chia tarafından benimsenmiştir. |
 
-Aşağıdaki X25519 derinlemesine incelemesi tarihsel olarak bu sayfayı oluşturmuştur; sondaki VRF ve BLS12-381 bölümleri ise daha yeni temel yapı taşlarını belgeler.
+---
+
+## Ed25519 — `core.security.ecc.ed25519` (RFC 8032) {#ed25519-core-security-ecc-ed25519-rfc-8032}
+
+`core.security.ecc.ed25519`, GF(2^255 − 19) üzerinde saf Verum ile deterministik Ed25519 imzalama ve katı RFC 8032 §5.1.7 doğrulama işlemlerini gerçekleştirir. SSH, JWT (`EdDSA`), COSE, X.509 sertifikaları ve sürüm imzalama için varsayılan modern imza seçimidir.
+
+### API yüzeyi {#api-surface}
+
+```verum
+mount core.security.ecc.ed25519.{
+    SEED_SIZE, PUBLIC_KEY_SIZE, SIGNATURE_SIZE,
+    Ed25519Seed, Ed25519PublicKey, Ed25519Signature,
+    Ed25519Error, Ed25519,
+    sign, public_key, verify,
+};
+
+public const SEED_SIZE: Int = 32;
+public const PUBLIC_KEY_SIZE: Int = 32;
+public const SIGNATURE_SIZE: Int = 64;
+
+public type Ed25519Seed is [Byte; 32];
+public type Ed25519PublicKey is [Byte; 32];
+public type Ed25519Signature is [Byte; 64];
+
+public type Ed25519Error is
+    | Malformed(Text)
+    | VerificationFailed
+    | BackendNotReady;
+```
+
+| Öğe | İmza | Notlar |
+|---|---|---|
+| `Ed25519.generate_seed` | `fn() -> Ed25519Seed` | `core.random.secure` üzerinden 32 bayt çeker |
+| `Ed25519.public_key` / `public_key` | `fn(seed: &[Byte; 32]) -> [Byte; 32]` | Deterministik açık anahtar türetme (`SHA-512(seed)`, kıskaçlama, `s * B`) |
+| `Ed25519.public_key_from_slice` / `public_key_bytes` | `fn(&[Byte]) -> Result<[Byte; 32] / List<Byte>, Ed25519Error>` | Dilim girdileri tam 32 baytlık tohum uzunluğu için doğrulanır |
+| `Ed25519.sign` / `sign` | `fn(seed: &[Byte; 32], message: &[Byte]) -> [Byte; 64]` | Deterministik RFC 8032 §5.1.6 imzalama (imza anında RNG yok) |
+| `Ed25519.sign_from_slice` / `sign_bytes` | `fn(&[Byte], &[Byte]) -> Result<[Byte; 64] / List<Byte>, Ed25519Error>` | Sabit dizi veya `List<Byte>` döndüren dilim tabanlı imzalama |
+| `Ed25519.verify` / `verify` | `fn(public_key: &[Byte; 32], message: &[Byte], signature: &[Byte; 64]) -> Result<(), Ed25519Error>` | Katı RFC 8032 doğrulaması |
+| `Ed25519.verify_slices` | `fn(public_key: &[Byte], message: &[Byte], signature: &[Byte]) -> Result<(), Ed25519Error>` | Dilim tabanlı katı doğrulama |
+| `Ed25519.expanded_secret_key` | `fn(seed: &Ed25519Seed, public_key: &Ed25519PublicKey) -> [Byte; 64]` | 64 baytlık `seed \|\| public_key` birlikte çalışabilirlik düzenini üretir |
+
+### Katı doğrulama anlambilimi {#strict-validation-semantics}
+
+`verify` ve `verify_slices`, imza denklemini denetlemeden önce kurallı olmayan kodlamaları ve küçük mertebeli noktaları reddeder:
+
+- `S >= L` skaleri `Ed25519Error.Malformed` döndürür.
+- Kurallı olmayan sıkıştırılmış açık anahtar veya `R` kodlaması ya da herhangi bir küçük mertebeli açık anahtar / `R`, `Ed25519Error.Malformed` döndürür.
+- İmza uyuşmazlığı, değere duyarsız `Ed25519Error.VerificationFailed` döndürür (hiçbir iç ayrıntı açığa çıkarılmaz).
+
+### Hızlı örnek — Ed25519 imzalama ve doğrulama {#quick-example-ed25519-sign-and-verify}
+
+```verum
+mount core.security.ecc.ed25519.{Ed25519, Ed25519Error};
+
+fn ed25519_roundtrip(msg: &[Byte]) -> Result<(), Ed25519Error> {
+    let seed = Ed25519.generate_seed();
+    let pk = Ed25519.public_key(&seed);
+    let sig = Ed25519.sign(&seed, msg);
+    Ed25519.verify(&pk, msg, &sig)
+}
+```
 
 ---
 
-## ECDH nedir ve neden ihtiyacımız vardır? {#what-is-ecdh-and-why-do-we-need-it}
+## NIST P-256 — `core.security.ecc.p256` (FIPS 186-5 / SEC 1) {#nist-p-256-core-security-ecc-p256-fips-186-5-sec-1}
+
+`core.security.ecc.p256`; 8×32-bit CIOS Montgomery aritmetiği, Renes–Costello–Batina tam projektif toplama, RFC 6979 deterministik ECDSA imzalama, deterministik olmayan ECDSA imzalama, ECDH anahtar anlaşması ve X.509 / TLS / Sigstore birlikte çalışabilirliği için ASN.1 DER `ECDSA-Sig-Value` dönüştürmesi ile saf Verum olarak NIST P-256 (`secp256r1`) uygular.
+
+### API yüzeyi {#api-surface-1}
+
+```verum
+mount core.security.ecc.p256.{
+    PRIVATE_KEY_SIZE, PUBLIC_KEY_UNCOMPRESSED_SIZE,
+    PUBLIC_KEY_COMPRESSED_SIZE, SHARED_SECRET_SIZE, SIGNATURE_SIZE,
+    P256PrivateKey, P256PublicKey, P256SharedSecret, P256Signature,
+    P256Error, P256,
+};
+
+public const PRIVATE_KEY_SIZE: Int = 32;
+public const PUBLIC_KEY_UNCOMPRESSED_SIZE: Int = 65;
+public const PUBLIC_KEY_COMPRESSED_SIZE: Int = 33;
+public const SHARED_SECRET_SIZE: Int = 32;
+public const SIGNATURE_SIZE: Int = 64;
+
+public type P256PrivateKey is [Byte; 32];
+public type P256PublicKey is { bytes: List<Byte> }; // 33 B sıkıştırılmış veya 65 B sıkıştırılmamış SEC 1
+public type P256SharedSecret is [Byte; 32];
+public type P256Signature is [Byte; 64];            // sabit genişlikli r || s
+
+public type P256Error is
+    | InvalidPrivateKey(Text)
+    | InvalidPublicKey(Text)
+    | InvalidSignature(Text)
+    | VerificationFailed
+    | DerDecodeError(Text)
+    | BackendNotReady;
+```
+
+| Kategori | `P256` / `P256PublicKey` yöntemleri | Notlar |
+|---|---|---|
+| Anahtar üretimi ve içe aktarma | `P256.generate_private_key()`, `P256.private_key_from_bytes(&[Byte; 32])`, `P256.public_key(&[Byte; 32])`, `P256.public_key_from_sk_slice(&[Byte])`, `P256.public_key_from_bytes(&[Byte])`, `P256PublicKey.into_bytes(self)` | Özel skalerleri `[1, n - 1]` aralığında doğrular ve eğri dışı veya birim SEC 1 noktalarını reddeder; `public_key` 65 baytlık sıkıştırılmamış SEC 1 (`0x04 \|\| x \|\| y`) üretir |
+| ECDH anahtar anlaşması | `P256.ecdh(&[Byte; 32], &P256PublicKey) -> Result<[Byte; 32], P256Error>`, `P256.ecdh_slices(&[Byte], &P256PublicKey) -> Result<List<Byte>, P256Error>` | 32 baytlık big-endian paylaşılan `x`-koordinatını döndürür; simetrik kullanım öncesinde HKDF'den geçirin |
+| Deterministik ECDSA (RFC 6979) | `P256.sign(&[Byte; 32], &[Byte])`, `P256.sign_slices(&[Byte], &[Byte])`, `P256.sign_prehashed(&[Byte; 32], &[Byte; 32])`, `P256.sign_prehashed_slices(&[Byte], &[Byte])` | HMAC-SHA-256 DRBG üzerinden deterministik olarak `k` tek kullanımlık sayısını türetir (nonce yeniden kullanımıyla anahtar kurtarma saldırısını ortadan kaldırır) |
+| Rastgeleleştirilmiş ECDSA | `P256.sign_random(&[Byte; 32], &[Byte])`, `P256.sign_random_slices(&[Byte], &[Byte])` | Her imza için yeni bir CSPRNG `k` tek kullanımlık sayısı çeker |
+| ECDSA doğrulama | `P256.verify(&P256PublicKey, &[Byte], &[Byte; 64])`, `P256.verify_slices(&P256PublicKey, &[Byte], &[Byte])`, `P256.verify_prehashed(&P256PublicKey, &[Byte; 32], &[Byte; 64])`, `P256.verify_prehashed_slices(&P256PublicKey, &[Byte], &[Byte])` | Katı FIPS 186-5 §6.4.2 aralık denetimleri (`r, s` ∈ `[1, n - 1]`) ve değere duyarsız `VerificationFailed` |
+| ASN.1 DER birlikte çalışabilirliği | `P256.signature_to_der(&[Byte; 64])`, `P256.signature_to_der_slice(&[Byte])`, `P256.signature_from_der(&[Byte])`, `P256.signature_from_der_bytes(&[Byte])` | Sabit genişlikli `r \|\| s` ile katı DER `SEQUENCE { INTEGER r, INTEGER s }` (RFC 3279 §2.2.3) arasında dönüşüm yapar |
+
+### Hızlı örnek — P-256 ECDSA, DER kodlaması ve ECDH {#quick-example-p-256-ecdsa-der-encoding-and-ecdh}
+
+```verum
+mount core.security.ecc.p256.{P256, P256Error};
+
+fn p256_sign_and_ecdh(msg: &[Byte]) -> Result<Bool, P256Error> {
+    let alice_sk = P256.generate_private_key();
+    let alice_pk = P256.public_key(&alice_sk)?;
+
+    // X.509 / TLS için deterministik RFC 6979 ECDSA + DER gidiş-dönüşü
+    let raw_sig = P256.sign(&alice_sk, msg)?;
+    let der_sig = P256.signature_to_der(&raw_sig);
+    let parsed_sig = P256.signature_from_der(der_sig.as_slice())?;
+    P256.verify(&alice_pk, msg, &parsed_sig)?;
+
+    // ECDH anahtar anlaşması
+    let bob_sk = P256.generate_private_key();
+    let bob_pk = P256.public_key(&bob_sk)?;
+    let s1 = P256.ecdh(&alice_sk, &bob_pk)?;
+    let s2 = P256.ecdh(&bob_sk, &alice_pk)?;
+    Result.Ok(s1 == s2)
+}
+```
+
+---
+
+## X25519 — `core.security.ecc.x25519` (RFC 7748) {#x25519-core-security-ecc-x25519-rfc-7748}
+
+### ECDH nedir ve neden ihtiyacımız vardır? {#what-is-ecdh-and-why-do-we-need-it}
 
 İki taraf, paylaşılan bir sırrı ağ üzerinden hiç göndermeden üzerinde anlaşmak ister. Klasik çözüm: [Diffie–Hellman anahtar değişimi](https://en.wikipedia.org/wiki/Diffie%E2%80%93Hellman_key_exchange).
 
@@ -146,7 +281,7 @@ fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, _> {
         &mut aead_key,
     )?;
     // ... mac_key, nonce_iv vb. benzer şekilde türetilir ...
-    Ok(SessionKeys { aead: aead_key, /* ... */ })
+    Result.Ok(SessionKeys { aead: aead_key, /* ... */ })
 }
 ```
 
@@ -222,7 +357,7 @@ Eş bir "düşük mertebeli nokta" (Curve25519 üzerindeki küçük mertebeli 12
 - **Kazara** — bozuk anahtarlar üreten hatalı uygulamalar.
 - **Kötü niyetli** — TLS el sıkışmalarındaki belirli saldırı senaryolarında, `tümü sıfır paylaşılan sır`, saldırganın oturum anahtarlarını bilinen bir değere zorlamasına olanak tanır.
 
-RFC 8446 §7.4.2 ve RFC 7748 §6.1, tümü sıfır paylaşılan sırların reddedilmesini zorunlu kılar. Verum'un `diffie_hellman` işlevi bunu otomatik olarak yapar ve `Err(X25519Error.AllZeroOutput)` döndürür. Çağıranlar bu hatayı ölümcül bir el sıkışma hatası olarak ele almalıdır.
+RFC 8446 §7.4.2 ve RFC 7748 §6.1, tümü sıfır paylaşılan sırların reddedilmesini zorunlu kılar. Verum'un `diffie_hellman` işlevi bunu otomatik olarak yapar ve `Result.Err(X25519Error.AllZeroOutput)` döndürür. Çağıranlar bu hatayı ölümcül bir el sıkışma hatası olarak ele almalıdır.
 
 ### Boyutlar ve dönüşümler {#sizes-and-conversions}
 
@@ -411,7 +546,7 @@ IETF taslağı her ikisini de sabitler. `MinPk` eşik + çoklu imza doğrulayıc
 
 Bir toplu imza içinde paketleri karıştırmak çalışma zamanında `BlsError.AggregateMismatch` yükseltir — üretimdeki çoğu BLS hatasını önleyen yük taşıyıcı kural budur.
 
-### API yüzeyi {#api-surface}
+### API yüzeyi {#api-surface-2}
 
 ```verum
 mount core.security.ecc.bls12_381.{

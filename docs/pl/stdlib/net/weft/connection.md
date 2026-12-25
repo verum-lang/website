@@ -2,9 +2,11 @@
 sidebar_position: 8
 title: "Connection — potok HTTP/1.1"
 description: "Pętla keep-alive HTTP/1.1 dla pojedynczego połączenia z dekodowaniem wejścia chunked, terminami faz, limitem rozmiaru ładunku, negocjacją zamykania połączenia świadomą opróżniania oraz anulowaniem przy każdym odczycie."
+status: unverified
+status_detail: "Obsługa keep-alive HTTP/1.1, dekodowanie wejścia chunked, terminy faz oraz punkty zaczepienia anulowania są zaimplementowane w core.net.weft.connection; w INVENTORY.md nie ma osobnego wiersza zgodności dla tego podmodułu."
 locale: "pl"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "858215eb25ad2d8e"
+canonicalSha256: "9e7da3568ca8b02a"
 slug: "/pl/docs/stdlib/net/weft/connection"
 ---
 
@@ -130,15 +132,17 @@ zapisana (albo nie mogła zostać zapisana) zanim błąd wypłynie na powierzchn
 
 ## Znakowanie czasem przebywania {#sojourn-time-stamping}
 
-Znacznik to milisekundowy stempel czasowy uchwycony w momencie, gdy nasłuch
-rozpoczyna odczyt żądania. Warstwa CoDel odczytuje go i oblicza `now - stamp`,
-aby uzyskać czas kolejkowania. Jeśli 95. percentyl (p95) czasu przebywania
-przekracza `target` (domyślnie 100 ms) przez 5 sekund z rzędu, warstwa zawęża
-limit współbieżności — jest to FQ-CoDel w warstwie aplikacji.
+Znacznik to milisekundowy stempel czasowy uchwycony w momencie, gdy połączenie
+rozpoczyna odczyt żądania. Warstwa `CoDelLayer` (`core.net.weft.backpressure`)
+odczytuje `x-weft-submitted-at` i oblicza `now - stamp` jako czas przebywania
+żądania w kolejce. Gdy minimalny czas przebywania zaobserwowany w ruchomym
+oknie `interval_ms` (domyślnie `100` ms) przekroczy `target_ms` (domyślnie
+`5` ms), CoDel przechodzi w tryb odrzucania i odrzuca nadmiarowe żądania
+błędem `WeftError.Overloaded`.
 
 Znacznik jest przydatny również do śledzenia (tracingu): czas od akceptacji do
-startu procedury obsługi daje głębokość kolejki bez oprzyrządowywania każdej
-warstwy pośredniej.
+startu procedury obsługi daje głębokość kolejki bez oprzyrządowywania warstw
+pośrednich.
 
 ## Kodowanie transferu chunked {#chunked-transfer-encoding}
 
@@ -202,18 +206,11 @@ anulowanie przy kolejnym odpytaniu albo w czasie `idle_deadline_ms` /
 `header_deadline_ms`, podczas gdy aktywne `write_frame` kończy wysyłanie
 swojej odpowiedzi, chyba że transport zawiedzie lub jest w połowie zamknięty.
 
-## Status {#status}
+## Znane ograniczenia {#known-limitations}
 
-- **Implementacja**: keep-alive, dekodowanie wejścia chunked, terminy
-  nagłówka/ciała/bezczynności, negocjacja zamykania świadoma opróżniania,
-  odpowiedzi 408/413/400/500, opcjonalne podłączenie `BufferPool` i
-  `ArenaPool` oraz anulowanie przy każdym odczycie.
-- **Zgodność**: objęta zestawami `hello_world`, `slow_loris_pool_exhaustion`
-  oraz `graceful_shutdown`.
-- **Ograniczenia**: wyjście odpowiedzi chunked (strumieniowanie po stronie
-  serwera), potokowanie HTTP/1.1 (wiele żądań w locie na jednym połączeniu)
-  oraz obsługa pasma bocznego uaktualnienia HTTP (uaktualnienie do WebSocket
-  jest obsługiwane przez osobny moduł `WsRunner`).
+- Odpowiedzi po stronie serwera używają ramkowania ze stałym nagłówkiem `Content-Length`; strumieniowanie odpowiedzi chunked nie jest zaimplementowane w `serve_http1`.
+- Potokowanie żądań HTTP/1.1 (wiele żądań w locie jednocześnie w jednym strumieniu TCP) nie jest obsługiwane.
+- Uaktualnienia protokołu HTTP (takie jak WebSocket) są obsługiwane osobno przez `WsServer`, zamiast uaktualniania w miejscu z poziomu `serve_http1`.
 
 ## Powiązana dokumentacja {#related-documentation}
 

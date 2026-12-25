@@ -5,7 +5,7 @@ description: "Cakupan, penyedia, lapisan, 10 konteks standar, propagasi asinkron
 status: partial
 locale: "id"
 canonicalId: "stdlib/context"
-canonicalSha256: "16b674b070db8cad"
+canonicalSha256: "f224b31023591376"
 slug: "/id/docs/stdlib/context"
 ---
 
@@ -16,8 +16,20 @@ melalui `using [...]` dan `provide ... = ... in { ... }`; tipe-tipe di
 sini adalah hasil penurunan konstruksi tersebut oleh kompilator, ditambah
 API bertipe untuk membangun penyedia, lapisan, dan cakupan.
 
-Modul payung mengekspor ulang cakupan, penyedia, galat konteks, dan tipe
-konteks standar. Komposisi lapisan ditangani oleh kompilator.
+Modul payung (`core.context`, Cincin 3) mengekspor ulang cakupan,
+penyedia, galat konteks, dan tipe konteks standar. Komposisi lapisan
+ditangani oleh kompilator.
+
+### Pelapisan cincin: Cincin 0.5 vs Cincin 3 {#ring-layering-ring-0-5-vs-ring-3}
+
+Pustaka standar memisahkan kontrak `Random` yang bebas ketergantungan
+dari konteks standar lainnya agar modul di cincin yang lebih rendah dapat
+mensyaratkan keacakan tanpa menimbulkan ketergantungan ke atas:
+
+| Modul | Cincin | Ketergantungan | Isi |
+|---|---|---|---|
+| `core.context.random` | **Cincin 0.5 (`contract`)** | Tipe fondasional saja (`Int`, `Float`, `Bool`, `List<Byte>`) | Kontrak konteks `Random`. Memungkinkan modul Cincin 2 (seperti `core.math`) mendeklarasikan `using [Random]`. |
+| `core.context` / `core.context.standard` | **Cincin 3 (`runtime`)** | `core.time`, `core.io`, `core.tracing`, `core.sys` | `Scope`, `ContextScope`, `ContextError`, `Provider<T>`, `LazyProvider<T>`, `ScopedProvider<T>`, 9 konteks standar sadar-platform, dan ekspor ulang `Random` dari `core.context.random`. |
 
 Lihat **[Bahasa → sistem konteks](/id/docs/language/context-system)** untuk
 panduan yang menghadap pengguna. Untuk konteks meta waktu kompilasi, lihat
@@ -56,18 +68,18 @@ fn process(req: Request) {
 ### Dinamis — `provide` / `using` {#dynamic-provide-using}
 
 ```verum
-context Logger { fn info(&self, msg: Text); ... }
+context Logger { fn info(msg: Text); ... }
 
 fn handle(req: Request) using [Logger, Database] {
     Logger.info(f"handling {req.path}");
-    Database.query("SELECT ...")?
+    Database.query("SELECT ...", List.new())?
 }
 
 fn main() {
     provide Logger = ConsoleLogger.new(),
             Database = connect_db() {
         handle(request);
-    };
+    }
 }
 ```
 
@@ -171,16 +183,24 @@ ini — keduanya berada di lapisan yang berbeda.
 implement<T: Clone> Provider<T> {
     fn new(factory: fn() -> T) -> Self;   // buat dari pabrik
     fn of(value: T) -> Self;              // buat dari nilai yang sudah dihitung
-    fn get(&mut self) -> T;               // selesaikan (malas; menyimpan hasil di cache)
+    fn get(@noescape &mut self) -> T;     // selesaikan (malas; menyimpan hasil di cache)
     fn get_ref(&mut self) -> &T;          // selesaikan + pinjam tanpa kloning
     fn is_resolved(&self) -> Bool;
-    fn reset(&mut self);
+    fn reset(@noescape &mut self);
 
     // Komposisi funktor / monad (bersemangat: selesaikan self, lalu terapkan f).
-    fn map<U: Clone, F: fn(T) -> U>(&mut self, f: F) -> Provider<U>;
-    fn flat_map<U: Clone, F: fn(T) -> Provider<U>>(&mut self, f: F) -> Provider<U>;
+    fn map<U: Clone, F: fn(T) -> U>(@noescape &mut self, f: F) -> Provider<U>;
+    fn flat_map<U: Clone, F: fn(T) -> Provider<U>>(@noescape &mut self, f: F) -> Provider<U>;
 }
 ```
+
+### `LazyProvider<T>` — alias kompatibilitas {#lazyprovider-compatibility-alias}
+
+```verum
+public type LazyProvider<T> is Provider<T>;
+```
+
+`LazyProvider<T>` adalah alias tipe publik untuk `Provider<T>` yang diekspor ulang dari `core.context.provider` maupun modul payung `core.context`. Tipe ini memaparkan API pabrik, singgahan, dan penyetelan ulang yang persis sama seperti `Provider<T>`.
 
 `reset()` menandai penyedia sebagai belum terselesaikan. Untuk
 `Provider.new(factory)`, pemanggilan ini melepaskan nilai yang di-cache dan
@@ -337,8 +357,15 @@ implement ContextLogLevel {
 `Maybe.None` untuk ordinal apa pun di luar rentang — berguna untuk
 menserialisasi tingkat log sebagai ordinalnya (misalnya label Prometheus).
 
-`ContextLogRecord` memaparkan `level`, `message`, `target`, `timestamp`, dan
-`fields`. Bidang terakhir menyimpan daftar pasangan kunci–nilai bertipe `(Text, Text)`.
+`ContextLogRecord` membawa metadata terstruktur untuk `Logger.log_record` dan mengimplementasikan `Debug` serta `Display`:
+
+| Bidang | Tipe | Deskripsi |
+|---|---|---|
+| `level` | `ContextLogLevel` | Tingkat keparahan (`Trace`..`Fatal`). |
+| `message` | `Text` | Pesan log yang dapat dibaca manusia. |
+| `target` | `Text` | Label target subsistem atau modul. |
+| `timestamp` | `SystemTime` | Stempel waktu jam dinding rekaman tersebut. |
+| `fields` | `List<(Text, Text)>` | Pasangan kunci-nilai terurut yang dilampirkan ke entri log. |
 
 ### `Database` — akses relasional (6 metode) {#database-relational-access-6-methods}
 
@@ -353,11 +380,16 @@ context Database {
 }
 ```
 
-`QueryResult` memaparkan `rows` dan `rows_affected`. Setiap `QueryRow` memiliki
-`columns` dan `values`. Nama kolom pertama yang cocok menentukan indeks untuk
-`get`. Baik `get` maupun `get_index` mengembalikan nilai pinjaman bila
-tersedia. Kolom yang hilang, nilai yang hilang pada indeks tersebut, atau
-nilai null basis data menghasilkan `Maybe.None`.
+`QueryRow` dan `QueryResult` membawa hasil kueri tabular (keduanya mengimplementasikan `Debug` dan `Display`):
+
+| Tipe | Anggota | Tanda tangan / Tipe | Deskripsi |
+|---|---|---|---|
+| `QueryRow` | `columns` | `public columns: List<Text>` | Nama kolom dalam urutan hasil. |
+| `QueryRow` | `values` | `public values: List<Maybe<Text>>` | Nilai sel (`Maybe.None` merepresentasikan SQL `NULL`). |
+| `QueryRow` | `get` | `fn get(&self, column: &Text) -> Maybe<&Text>` | Meminjam nilai untuk kolom pertama yang cocok dengan `column`, atau `Maybe.None` jika hilang atau `NULL`. |
+| `QueryRow` | `get_index` | `fn get_index(&self, index: Int) -> Maybe<&Text>` | Meminjam nilai pada `index`, atau `Maybe.None` jika di luar batas atau `NULL`. |
+| `QueryResult` | `rows` | `public rows: List<QueryRow>` | Baris termaterialisasi yang dikembalikan oleh `Database.query`. |
+| `QueryResult` | `rows_affected` | `public rows_affected: Int` | Jumlah baris yang dimodifikasi oleh pernyataan. |
 
 ### `Auth` — autentikasi & otorisasi (4 metode) {#auth-authentication-authorisation-4-methods}
 
@@ -370,8 +402,14 @@ context Auth {
 }
 ```
 
-`AuthUser` memaparkan `id`, `name`, dan `roles`. Panggil `has_role` untuk
-menguji keanggotaan dalam daftar peran.
+`AuthUser` mendeskripsikan prinsipal yang terautentikasi (mengimplementasikan `Debug` dan `Display`):
+
+| Anggota | Tanda tangan / Tipe | Deskripsi |
+|---|---|---|
+| `id` | `public id: Text` | Pengenal prinsipal yang stabil. |
+| `name` | `public name: Text` | Nama tampilan pengguna yang terautentikasi. |
+| `roles` | `public roles: List<Text>` | Peran otorisasi yang ditetapkan. |
+| `has_role` | `fn has_role(&self, role: &Text) -> Bool` | Mengembalikan `true` jika `roles` berisi `role`. |
 
 ### `Config` — konfigurasi aplikasi (5 metode) {#config-application-configuration-5-methods}
 
@@ -413,8 +451,8 @@ context Metrics {
 
 ```verum
 context Tracer {
-    fn start_span(name: Text) -> Span;
-    fn end_span(span: Span);
+    fn start_span(name: Text) -> core.tracing.span.Span;
+    fn end_span(span: core.tracing.span.Span);
     fn add_attribute(key: Text, value: Text);
     fn add_event(name: Text);
     fn current_trace_id() -> Maybe<Text>;
@@ -433,7 +471,9 @@ context Clock {
 
 Dapat di-*mock*: dalam pengujian, `provide Clock = FakeClock.at(epoch())`.
 
-### `Random` — keacakan yang dapat diuji (5 metode) {#random-testable-randomness-5-methods}
+### `Random` — keacakan yang dapat diuji (5 metode, Cincin 0.5) {#random-testable-randomness-5-methods-ring-0-5}
+
+Didefinisikan dalam `core.context.random` (Cincin 0.5) agar pustaka numerik cincin lebih rendah dapat bergantung pada `Random` tanpa menarik `core.time` atau `core.io`; diekspor ulang oleh `core.context.standard` dan `core.context`.
 
 ```verum
 context Random {

@@ -1,74 +1,81 @@
 ---
 title: "core.tracing — 分散式追蹤（相容於 OpenTelemetry）"
-description: "識別碼、span 上下文、span、取樣器、處理器、匯出器與 W3C Trace Context 傳播 —— Verum 框架與驅動程式進行儀表化追蹤的基礎設施。"
+description: "相容於 OpenTelemetry 的識別碼、span 上下文、作用中 span、取樣器、處理器、匯出器（noop、stdout、記憶體內、檔案）、W3C Trace Context 傳播，以及 TracingTracer 上下文提供者。"
 status: partial
+status_detail: "識別碼、屬性、上下文、資源、span、取樣器、匯出器、處理器與端對端傳遞管線的直譯器一致性測試套件均已通過。自訂協定物件階段、批次背景工作執行期路徑與完整原生 AOT 對等性仍為部分涵蓋。"
 locale: "zh-tw"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "8216ada8e674812d"
+canonicalSha256: "0dcd60378cd4ee6d"
 slug: "/zh-tw/docs/stdlib/tracing"
 ---
 
 # `core.tracing` — 分散式追蹤 {#core-tracing-distributed-tracing}
 
-相容於 OpenTelemetry 的追蹤原語。`core.tracing` 提供識別碼、span 上下文、span、取樣器、處理器、匯出器以及 W3C Trace Context 線路格式。它被設計為整個平台的單一追蹤基礎設施：伺服器中介軟體（Weft）、資料庫驅動程式與 RPC 層都應針對此介面進行儀表化追蹤，使每一層產生的 span 都能串接成同一條追蹤鏈（trace）。
+**層級：** Ring 3（`runtime`） · **掛載：** `mount core.tracing.*;` 或逐子模組 `mount core.tracing.<submodule>.*;`
 
-此模組遵循 OpenTelemetry 將介面劃分為 **API**（儀表化程式碼會接觸到的型別：`Span`、`SpanContext`、屬性）與 **SDK**（可設定的管線：取樣器 → 處理器 → 匯出器，透過 `TracerProvider` 串接）的架構設計。
+`core.tracing` 提供 Verum 相容於 OpenTelemetry 的追蹤基礎設施：128 位元／64 位元識別碼、W3C Trace Context 傳播、作用中 `Span` 控制代碼、頭部取樣器（head-based samplers）、同步與批次處理器、內建匯出器（`NoopExporter`、`StdoutExporter`、`InMemoryExporter`、`FileExporter`），以及用於 `core.context.standard.Tracer` 的正式環境 `TracingTracer` 提供者。
 
-管線各階段是透過**控制代碼列舉（handle enum）**來選取 — `SamplerHandle`、`ProcessorHandle`、`ExporterHandle`、`IdGeneratorHandle`、`TracerHandle` — 這些封閉式變體型別涵蓋了所有內建實作，且各自都包含一個 `…Custom` 變體，用以攜帶使用者對對應公開協定（`Sampler`、`SpanProcessor`、`SpanExporter`、`IdGenerator`）的實作。這些控制代碼採用靜態派送；而 `…Custom` 變體則是為了未來支援協定物件派送（protocol-object dispatch）所預留的相容性接縫（請參閱[限制說明](#current-limitations)）。
+此模組將 **API**（儀表化程式碼接觸的型別：`Span`、`SpanContext`、`AttributeSet`、`AttributeValue`、`SpanKind`、`SpanStatus`）與 **SDK**（透過 `TracerProvider` 設定的可組態取樣器 → 處理器 → 匯出器管線）明確分離。管線各階段透過封閉式控制代碼列舉（`SamplerHandle`、`ProcessorHandle`、`ExporterHandle`、`IdGeneratorHandle`、`TracerHandle`）進行靜態派送，且各自都帶有一個 `*Custom` 跳脫變體以支援使用者協定實作（請參閱[限制說明](#current-limitations)）。
 
 ## 規格對齊 {#spec-alignment}
 
 | 規格 | 涵蓋範圍 |
-|------|------|
-| [OTel Trace API](https://opentelemetry.io/docs/specs/otel/trace/api/) | `Span` API、`SpanKind`、狀態、屬性、事件、連結 |
-| [OTel Trace SDK](https://opentelemetry.io/docs/specs/otel/trace/sdk/) | 取樣器／處理器／匯出器管線 |
-| [W3C Trace Context](https://www.w3.org/TR/trace-context/) | `traceparent` / `tracestate` HTTP 標頭編碼 |
-| [OTel Resource](https://opentelemetry.io/docs/specs/otel/resource/sdk/) | 行程層級屬性（`service.name`、`service.version`） |
+| --- | --- |
+| [OTel Trace API](https://opentelemetry.io/docs/specs/otel/trace/api/) | `Span` API、`SpanKind`、狀態格（lattice）、屬性、事件、連結 |
+| [OTel Trace SDK](https://opentelemetry.io/docs/specs/otel/trace/sdk/) | 取樣器、處理器、匯出器與 `TracerProvider` 管線 |
+| [W3C Trace Context](https://www.w3.org/TR/trace-context/) | `traceparent` / `tracestate` HTTP 標頭編解碼器 |
+| [OTel Resource](https://opentelemetry.io/docs/specs/otel/resource/sdk/) | 行程層級屬性（`service.name`、`service.version`、`schema_url`） |
 
 ## 模組配置 {#module-layout}
 
 | 子模組 | 公開介面 |
-|-----------|----------------|
+| --- | --- |
 | `core.tracing.id` | `TraceId`、`SpanId`、`generate_trace_id`、`generate_span_id`、`IdGenerator` 協定、`DefaultIdGenerator`、`IdGeneratorHandle`、`default_id_generator`、`custom_id_generator` |
-| `core.tracing.context` | `SpanContext`、`TraceFlags`、`TraceState` |
+| `core.tracing.context` | `SpanContext`、`TraceFlags`、`TraceState`、`TRACESTATE_MAX_MEMBERS`、`TRACESTATE_MAX_KEY_LEN`、`TRACESTATE_MAX_VALUE_LEN` |
 | `core.tracing.attribute` | `AttributeValue`、`AttributeKind`、`AttributeSet`、`ATTRIBUTE_COUNT_LIMIT` |
-| `core.tracing.resource` | `Resource` — 行程層級屬性 |
-| `core.tracing.data` | 凍結資料層：`SpanKind`、`SpanStatus`、`SpanStatusCode`、`SpanEvent`、`SpanLink`、`SpanData`、`TraceExportResult`、`ExportError`、`ExportErrorKind` |
-| `core.tracing.sampler` | `Sampler` 協定、`SamplingDecision`、`SamplingResult`、`SamplerHandle`、`AlwaysOn`、`AlwaysOff`、`TraceIdRatio`、`ParentBased`、工廠函式 |
-| `core.tracing.exporter` | `SpanExporter` 協定、`ExporterHandle`、`NoopExporter`、`StdoutExporter`、`InMemoryExporter` |
+| `core.tracing.resource` | `Resource` — 行程層級遙測屬性 |
+| `core.tracing.data` | 凍結資料層與核心實作：`SpanKind`、`SpanStatus`、`SpanStatusCode`、`SpanEvent`、`SpanLink`、`SpanData`、`TraceExportResult`、`ExportError`、`ExportErrorKind`、`clone_event_list`、`clone_link_list` |
+| `core.tracing.sampler` | `Sampler` 協定、`SamplingDecision`、`SamplingResult`、`SamplerHandle`、`AlwaysOn`、`AlwaysOff`、`TraceIdRatio`、`ParentBased`、`always_on`、`always_off`、`trace_id_ratio`、`parent_based`、`custom_sampler` |
+| `core.tracing.exporter` | `SpanExporter` 協定、`ExporterHandle`、`NoopExporter`、`StdoutExporter`、`InMemoryExporter`、`FileExporter` |
 | `core.tracing.processor` | `SpanProcessor` 協定、`ProcessorHandle`、`SimpleProcessor`、`BatchProcessor`、`BatchConfig`、`CompositeProcessor` |
-| `core.tracing.span` | `Span`（即時控制代碼）、`SpanInner`、`SPAN_EVENT_LIMIT`、`SPAN_LINK_LIMIT` |
+| `core.tracing.span` | `Span`（作用中控制代碼）、`SpanInner`、`SPAN_EVENT_LIMIT`、`SPAN_LINK_LIMIT` |
 | `core.tracing.tracer` | `Tracer` 協定、`TracerHandle`、`SdkTracer`、`NoopTracer`、`TracerProvider`、`TracerProviderBuilder`、`get_tracer`、`set_global_tracer_provider`、`global_tracer_provider` |
+| `core.tracing.provider` | `TracingTracer` — 將 `core.context.standard.Tracer` 橋接至全域 `TracerProvider` 的正式環境提供者 |
 | `core.tracing.propagation` | `TextMapPropagator` 協定、`W3CTraceContext`、`inject_traceparent`、`extract_traceparent` |
 
-扁平化的 `core.tracing.*` 命名空間會重新匯出上述完整介面；上表中的子模組路徑則是本頁所使用的標準形式。
+傘狀命名空間 `core.tracing.*` 會重新匯出這套主要介面，包括 `FileExporter` 與 `TracingTracer`。
 
-## 管線架構 {#pipeline}
+## 管線 {#pipeline}
 
 ```mermaid
 flowchart LR
-    I["儀表化程式碼"] -->|start_span| T[TracerHandle]
+    I[儀表化程式碼] -->|start_span| T[TracerHandle]
     T -->|should_sample| S[SamplerHandle]
     S -->|SamplingDecision| T
     T -->|on_start| P[ProcessorHandle]
     Sp[Span.end] -->|on_end SpanData| P
     P -->|export batch| E[ExporterHandle]
-    E --> Back[("後端")]
+    E --> Back[(後端)]
 ```
 
-SDK 將*決策*（取樣器）、*生命週期*（處理器）與*傳送*（匯出器）加以分離，使每一層都能獨立替換。一個 `TracerProvider` 擁有一組取樣器、一份處理器清單（當數量超過一個時透過複合處理器進行扇出）、一個識別碼產生器以及一個 `Resource`；它所分發出去的每個追蹤器（tracer）皆共享這些元件。`Span.end()` 會將 span 凍結為 `SpanData` 並交付給附加的處理器 — 結束一個 span 才會使其變得可匯出；若未呼叫 `end()` 就丟棄 span，依照設計該筆資料將會遺失。
+一個 `TracerProvider` 擁有一個取樣器、一個選用的處理器（當登錄多個處理器時會透過 `CompositeProcessor` 扇出）、一個 ID 產生器，以及一個共用的 `Resource`。透過 `Span.end()` 結束 span 會將其凍結為 `SpanData` 並遞交給附掛的處理器；未呼叫 `end()` 即捨棄 span 會依設計予以丟棄。
 
-## 初始設定 {#setup}
+## 設定 {#setup}
 
 ```verum
-mount core.tracing.tracer.{TracerProvider, set_global_tracer_provider, global_tracer_provider, get_tracer};
-mount core.tracing.resource.{Resource};
+mount core.tracing.tracer.{
+    TracerProvider, set_global_tracer_provider, global_tracer_provider, get_tracer,
+};
+mount core.tracing.resource.Resource;
 mount core.tracing.sampler.{always_on, parent_based};
-mount core.tracing.processor.{ProcessorHandle};
-mount core.tracing.exporter.{ExporterHandle};
+mount core.tracing.processor.ProcessorHandle;
+mount core.tracing.exporter.ExporterHandle;
+mount core.time.duration.Duration;
+
 let service_name = "weft-edge".to_text();
 let scope_name = "edge.handler".to_text();
 let version = "1.0".to_text();
+
 set_global_tracer_provider(
     TracerProvider.builder()
         .with_resource(Resource.service(&service_name, &version))
@@ -78,33 +85,28 @@ set_global_tracer_provider(
 );
 
 let tracer = get_tracer(&scope_name, &version);
-
+// ...
+let _ = global_tracer_provider().shutdown(Duration.from_secs(5));
 ```
 
-在啟動時安裝一次提供者（provider），並為每個元件解析一個追蹤器。在依序終止時，請將逾時時間傳入 `global_tracer_provider().shutdown(timeout)`。全域登錄表會持有已安裝提供者的共享控制代碼。重複呼叫 `global_tracer_provider()` 會回傳指向同一個提供者的控制代碼。每次呼叫 `get_tracer(name, version)` 都會在互斥鎖保護下選取目前的提供者，並為該作用域與版本建立一個追蹤器。
+在啟動時安裝一次提供者，並為每個元件解析一次追蹤器：
 
-* 安裝替代提供者時，先前的提供者及其追蹤器對於仍持有它們的呼叫端依然可用。若要清倉緩衝的 span，請在先前的提供者上呼叫 `shutdown`。
-* 在安裝之前，`global_tracer_provider()` 會回傳一個全新的無操作（no-op）提供者。處理器清單為空的提供者會建立無操作追蹤器，僅負責傳播父上下文；已設定處理器時則會選取 SDK 追蹤器。
-* `ProcessorHandle.batch(...)` 會使用 `spawn_detached` 生成背景工作任務，因此批次匯出需要非同步執行時期。`ProcessorHandle.simple(...)` 則是完全同步的。
+- 安裝替代提供者時，先前的提供者與任何已發出的追蹤器仍可繼續使用；若先前的提供者尚有緩衝中的 span，請先對其呼叫 `shutdown(timeout)`。
+- 在尚未安裝任何提供者之前，`global_tracer_provider()` 會回傳一個全新的無操作提供者。未設定任何處理器的提供者會建立 `NoopTracer` 控制代碼，該控制代碼仍會傳播有效的上層上下文。
+- `ProcessorHandle.batch(...)` 與 `ProcessorHandle.batch_with(...)` 會以 `spawn_detached` 啟動背景工作任務，因此需要作用中的非同步執行期。`ProcessorHandle.simple(...)` 則為同步運作。
 
-## 識別碼 {#identifiers}
+## 識別碼（`core.tracing.id`） {#identifiers-core-tracing-id}
 
 | 型別 | 位元組數 | 十六進位字元數 | 無效哨兵值 |
-|------|-------|------------|------------------|
+| --- | ---: | ---: | --- |
 | `TraceId` | 16 | 32 | 全零 |
-| `SpanId`  |  8 | 16 | 全零 |
+| `SpanId` | 8 | 16 | 全零 |
 
-這兩種識別碼皆為純固定大小的位元組陣列（`bytes: [UInt8; 16]` / `[UInt8; 8]`），透過 `from_bytes` 建構、以 `as_bytes()` 檢視、以 `is_invalid()` 檢查，並支援 `Eq` / `Hash` / `Display` 協定實作（`Display` 會輸出標準小寫十六進位字串）。
+兩個型別皆封裝固定大小的位元組陣列（`[UInt8; 16]` 與 `[UInt8; 8]`），可透過 `from_bytes` 或 `invalid()` 建構、透過 `as_bytes()` 與 `is_invalid()` 檢視、透過 `to_hex()`（小寫）與 `from_hex(&[Byte]) -> Maybe<Self>`（不區分大小寫的十六進位，長度錯誤或含非十六進位位元組時回傳 `Maybe.None`）轉換，並實作 `PartialEq`、`Eq`、`Hash`、`Display`（標準小寫十六進位）與 `Debug`。
 
-十六進位編解碼器：
+### ID 產生 {#id-generation}
 
-* `to_hex()` 產生供 `traceparent` 標頭使用的標準小寫格式（32 / 16 個字元）。
-* `from_hex(&[Byte]) -> Maybe<TraceId | SpanId>` 接受大寫或小寫十六進位字元，並在長度錯誤或出現任何非十六進位位元組時回傳 `Maybe.None`。
-
-產生方式 — `generate_trace_id()` / `generate_span_id()`：
-
-* 識別碼透過平台 CSPRNG 內建函式抽取 64 位元字組 — 與 RFC 9562 UUID 所使用相同的來源 — 因此它們具備真正的隨機性、符合 W3C Trace Context Level 2 的隨機性期望，並在 `TraceIdRatio` 所依據的低位元上均勻分布。
-* 即便如此，切勿將 trace id 或 span id 視為安全性權杖（security token）。需要不同格式方案（例如 X-Ray 格式、固定種子的測試串流）的部署環境可安裝自訂產生器：
+`generate_trace_id()` 與 `generate_span_id()` 從平台 CSPRNG 內建函式（`@intrinsic("random_u64")`）抽取 64 位元字組——與 RFC 9562 UUID 所使用的熵來源相同——確保非零輸出以及在 `TraceIdRatio` 所使用之低 63 位元上的均勻分布。即便如此，仍請勿將追蹤或 span ID 當作安全權杖使用。
 
 ```verum
 public type IdGenerator is protocol {
@@ -114,12 +116,9 @@ public type IdGenerator is protocol {
 };
 ```
 
-`IdGeneratorHandle` 用於選取來源：
-`default_id_generator()`（SplitMix64 串流）或 `custom_id_generator(Shared.new(MyGen {}) as Shared<dyn IdGenerator>)`（請參閱[限制說明](#current-limitations)中關於自訂階段的說明）。
+`IdGeneratorHandle` 可選擇 `default_id_generator()`（`DefaultIdGenerator`，委派給平台 CSPRNG `generate_trace_id()` / `generate_span_id()`）或 `custom_id_generator(Shared<dyn IdGenerator>)`（受限於下方自訂階段限制）。
 
-## `SpanContext`、`TraceFlags`、`TraceState` {#spancontext-traceflags-tracestate}
-
-`SpanContext` 是可安全跨界傳播的 span 身分識別：
+## `SpanContext`、`TraceFlags` 與 `TraceState`（`core.tracing.context`） {#spancontext-traceflags-and-tracestate-core-tracing-context}
 
 ```verum
 public type SpanContext is {
@@ -131,393 +130,229 @@ public type SpanContext is {
 };
 ```
 
-* `SpanContext.invalid()` — 「無父節點」的哨兵值（全零識別碼）。
-* `is_valid()` — 若且唯若兩個識別碼皆非零時為 true。
-* `is_remote()` — 當上下文是從傳入標頭擷取而非於行程內建立時為 true。
-* `is_sampled()` — `flags.is_sampled()` 的簡寫。
-* `clone()` 會複製識別碼與旗標，並深度複製 `trace_state` 項目（在常見的空狀態下開銷極低）。
+- `SpanContext.invalid()` 是全零的「無上層」哨兵值；當且僅當 `trace_id` 與 `span_id` 皆為非零時，`is_valid()` 為 `true`。
+- 存取子（`trace_id()`、`span_id()`、`flags()`、`trace_state()`、`is_remote()`、`is_sampled()`）皆回傳具備所有權的複本。
+- `TraceFlags` 封裝 W3C 旗標位元組（`new`、`default`、`sampled`、`is_sampled`、`with_sampled(Bool)`、`to_byte()`）。
+- `TraceState` 為不可變風格的 W3C §3.3 廠商清單（`empty`、`len`、`is_empty`、`get(&key) -> Maybe<Text>`、`with(key, value) -> TraceState`、`entries()`、`clone()`）。`with` 依 W3C 規則將新增或更新的鍵置於前端，並拒絕空鍵或超過 `TRACESTATE_MAX_KEY_LEN`（256）、`TRACESTATE_MAX_VALUE_LEN`（256）或 `TRACESTATE_MAX_MEMBERS`（32）的項目。
 
-`TraceFlags` 封裝單一 W3C 旗標位元組：第 0 位元為 *sampled*，第 1–7 位元保留。`with_sampled(Bool)` 回傳更新後的複本；`to_byte()` 則提供給標頭編碼器使用。
+## 屬性與 `Resource`（`core.tracing.attribute`、`core.tracing.resource`） {#attributes-and-resource-core-tracing-attribute-core-tracing-resource}
 
-`TraceState` 是 W3C §3.3 廠商清單 — 有序的 `key=value` 成員集合，並在變更時強制套用規格上限：
+`AttributeValue` 涵蓋八種 OpenTelemetry 值變體：`Text(Text)`、`Bool(Bool)`、`Int(Int)`、`Float(Float)`、`TextArray(List<Text>)`、`BoolArray(List<Bool>)`、`IntArray(List<Int>)` 與 `FloatArray(List<Float>)`，並支援 `.kind() -> AttributeKind`（`KText` .. `KFloatArray`）與基於數值的 `Eq`。
 
-| 上限 | 數值 |
-|-------|-------|
-| `TRACESTATE_MAX_MEMBERS` | 32 |
-| `TRACESTATE_MAX_KEY_LEN` | 256 |
-| `TRACESTATE_MAX_VALUE_LEN` | 256 |
+`AttributeSet`（`new`、`with_capacity`、`len`、`is_empty`、`get(&key) -> Maybe<AttributeValue>`、`set(key, value) -> Bool`、`entries()`、`clone()`）保留插入順序（等價比較區分順序）。`set` 會原地替換既有鍵，且一旦達到 `ATTRIBUTE_COUNT_LIMIT`（`128`）個項目便會靜默捨棄新插入項目並回傳 `false`，使儀表化永遠不會導致受追蹤的請求失敗。
 
-`TraceState` 採用不可變風格：`with(key, value)` 會回傳一個新狀態，將該成員**置於最前方**（依 W3C 規範，最新的變更者排在最前面），並取代任何具有相同鍵值的舊成員。若鍵／值超過長度上限或清單已滿，狀態將維持不變。`get(&key)` 回傳第一個符合的項目。
-
-## 屬性 {#attributes}
-
-`AttributeValue` 涵蓋 OpenTelemetry 的值形狀 — 四種純量外加四種同質陣列：
+`Resource` 為每個 span 附掛共用的行程層級屬性：
 
 ```verum
-public type AttributeValue is
-    | Text(Text)
-    | Bool(Bool)
-    | Int(Int)
-    | Float(Float)
-    | TextArray(List<Text>)
-    | BoolArray(List<Bool>)
-    | IntArray(List<Int>)
-    | FloatArray(List<Float>);
+mount core.tracing.resource.Resource;
+mount core.tracing.attribute.AttributeValue;
+
+let res = Resource.service(&"checkout".to_text(), &"2.3".to_text())
+    .with_attribute("deployment.environment", AttributeValue.Text("prod"))
+    .with_schema_url("https://opentelemetry.io/schemas/1.21.0");
 ```
 
-`kind()` 回傳對應的 `AttributeKind` 標籤（`KText`、`KBool` 等），供匯出器在不解構的情況下依型態分派。`AttributeValue` 與 `AttributeSet` 實作了 `Eq`（集合對順序敏感 — 插入順序是其契約的一部分）。
+建構子與方法：`Resource.empty()`、`Resource.service(&name, &version)`、`Resource.from_attributes(set)`、`.with_attribute(key, value)`、`.with_schema_url(url)`、`.merge(&other)`（鍵衝突與非空 `schema_url` 時以 `other` 優先）、`.attributes()`、`.schema_url()`、`.attributes_count()`、`.clone()` 與 `Eq`。
 
-`AttributeSet` 是依插入順序排列的鍵／值集合：
+## Span（`core.tracing.span`、`core.tracing.data`） {#spans-core-tracing-span-core-tracing-data}
 
-* `set(key, value) -> Bool` 在鍵已存在時就地取代，否則附加於尾端。一旦達到 `ATTRIBUTE_COUNT_LIMIT`（128）筆上限，它會回傳 `false` 並**靜默捨棄**該次插入：追蹤機制絕不會因為儀表化程式碼誤設屬性數量而導致請求失敗。此布林回傳值僅供追蹤捨棄次數的呼叫端使用。
-* `get(&key)` 採用線性首次比對掃描 — 其設計規模是針對 OTel 單一 span 的屬性預算，而非通用型映射表。
-* `entries()` 暴露有序的 `(Text, AttributeValue)` 配對清單供匯出器使用。
+### `SpanKind` 與 `SpanStatus` {#spankind-and-spanstatus}
 
-## `Resource` {#resource}
+- `SpanKind`：`KindInternal`、`KindClient`、`KindServer`、`KindProducer`、`KindConsumer`。
+- `SpanStatusCode`：`Unset`、`Ok`、`Error`。
+- `SpanStatus`：`SpanStatus.unset()`、`SpanStatus.ok()`、`SpanStatus.error(description)`、`.code()`、`.description()`。
 
-`Resource` 用以識別產生遙測資料的實體，並附加（以共享而非複製的方式）至該提供者的追蹤器所啟動的每一個 span。
-
-```verum
-let res = Resource.service(&"checkout".into(), &"2.3".into())
-    .with_attribute("deployment.environment".into(), AttributeValue.Text("prod".into()))
-    .with_schema_url("https://opentelemetry.io/schemas/1.21.0".into());
-```
-
-* `Resource.service(name, version)` — 常見的 `service.name` + `service.version` 配對。
-* `Resource.empty()`、`Resource.from_attributes(set)` — 明確建構形式。
-* `merge(&other)` — 回傳合併後的資源，在鍵衝突時以 `other` 的屬性優先，且當 `other` 具有 `schema_url` 時亦以之為準（依循 OTel SDK 合併規則）。
-* `Eq` 依值比較屬性集合（包含鍵與值，且依插入順序）以及 `schema_url`。
-
-## Span {#spans}
-
-### `SpanKind` {#spankind}
-
-```verum
-public type SpanKind is
-    | KindInternal   // 預設 — 無特定角色
-    | KindClient     // 傳出請求
-    | KindServer     // 傳入請求
-    | KindProducer   // 發送非同步傳遞訊息
-    | KindConsumer;  // 接收非同步傳遞訊息
-```
-
-### `SpanStatus` / `SpanStatusCode` {#spanstatus-spanstatuscode}
-
-```verum
-public type SpanStatusCode is Unset | Ok | Error;
-
-public type SpanStatus is {
-    code: SpanStatusCode,
-    description: Maybe<Text>,
-};
-```
-
-建構子：`SpanStatus.unset()`、`SpanStatus.ok()`、`SpanStatus.error(description)`。除非已明確得知結果，否則請保留為 `Unset` — 如此後端才能依據協定語意推斷狀態。`set_status` 強制執行 OTel 狀態轉移晶格：
+`Span.set_status` 強制執行 OpenTelemetry 狀態轉換格：
 
 | 目前狀態 | 請求設為 `Ok` | 請求設為 `Error` |
-|---------|----------------|-------------------|
+| --- | --- | --- |
 | `Unset` | 套用 | 套用 |
-| `Ok`    | 忽略 | 套用 |
+| `Ok` | 忽略 | 套用 |
 | `Error` | 忽略 | 忽略（最終狀態） |
 
-### 啟動 Span {#starting-a-span}
-
-`start_span` 接收完整引數集 — 名稱、種類、初始屬性、連結以及明確的父上下文。此處沒有預設參數；請明確傳入空值：
+### 啟動、變更與結束 span {#starting-mutating-and-ending-a-span}
 
 ```verum
 mount core.tracing.data.{SpanKind, SpanStatus, SpanLink};
 mount core.tracing.attribute.{AttributeSet, AttributeValue};
-mount core.tracing.context.{SpanContext};
+mount core.tracing.context.SpanContext;
 
-let parent = SpanContext.invalid();   // 或從傳入標頭擷取
+let parent = SpanContext.invalid();
 let mut attrs = AttributeSet.new();
-let _ = attrs.set("http.method".into(), AttributeValue.Text("GET".into()));
+let _ = attrs.set("http.method", AttributeValue.Text("GET"));
 let links: List<SpanLink> = List.new();
 
 let span = tracer.start_span(
-    &"handle_request".into(),
+    &"handle_request".to_text(),
     SpanKind.KindServer,
     attrs,
     links,
     &parent,
 );
-```
 
-對於需要記錄的 span，SDK 追蹤器會執行以下步驟：
-
-1. 當父上下文有效時繼承父節點的 `TraceId`，否則產生一個新的；
-2. 產生一個新的 `SpanId`；
-3. 諮詢取樣器；
-4. 若且唯若決策為 `RecordAndSample` 時設定 *sampled* 旗標，並採用取樣器回傳的 `TraceState`；
-5. 若決策為 `Drop`，則回傳一個**仍攜帶有效上下文的非記錄 span** — 如此即使經過未被取樣的節點，`traceparent` 的連續性仍可維持；
-6. 當父上下文有效時記錄 `parent_span_id`；
-7. 擷取單調遞增的起始瞬間（instant）與掛鐘起始時間（匯出錨點）；
-8. 標記共享的 `Resource` 以及追蹤器的儀表化作用域／版本；
-9. 在提供者的處理器上呼叫 `on_start(&context, parent)`。
-
-### 變更執行中的 Span {#mutating-a-live-span}
-
-```verum
-span.set_attribute("http.status_code".into(), AttributeValue.Int(200));
-span.add_event_now("request.validated".into());
-span.add_event("cache.miss".into(), event_attrs);   // 附帶屬性
-span.add_link(SpanLink.new(other_ctx, AttributeSet.new()));
-span.update_name("handle_request GET /orders".into());
-span.record_exception(&"TimeoutError".into(), &"upstream timed out".into());
+span.set_attribute("http.status_code", AttributeValue.Int(200));
+span.add_event_now("request.validated");
+span.add_link(SpanLink.new(parent, AttributeSet.new()));
+span.update_name("handle_request GET /orders");
+span.record_exception(&"TimeoutError".to_text(), &"upstream timed out".to_text());
 span.set_status(SpanStatus.ok());
+span.end();
 ```
 
-並行與生命週期語意：
+關鍵生命週期保證：
 
-* `Span.clone()` 回傳指向同一筆記錄的另一個控制代碼。每個控制代碼皆攜帶不可變的上下文以供傳播。格式化記錄中的 span 時會短暫鎖定其狀態以讀取目前名稱。
-* 每個控制代碼都能觀察到重新命名與完成狀態。結束 span 會在鎖定下封存資料；之後再嘗試記錄屬性、名稱與事件皆不會產生任何效果。
-* `is_recording()` 為無鎖（lock-free）操作。
-* 單一 span 上限：`SPAN_EVENT_LIMIT` = 128 筆事件、`SPAN_LINK_LIMIT` = 128 筆連結，屬性上限取自 `ATTRIBUTE_COUNT_LIMIT`。超過上限的新增項目會被靜默捨棄。
-* `record_exception(type, message)` 會發出名為 `"exception"` 的事件，並附帶 `exception.type` 與 `exception.message` 屬性。
-* `span.context()` 可在 span 生命週期的任何時間點回傳 `SpanContext` 的複本，且無需上鎖。
+- 未被取樣（`SamplingDecision.Drop`）的 span 會回傳一個帶有有效 `SpanContext` 的非記錄用 `Span`，使外寄的 `traceparent` 標頭仍可維持追蹤連續性。
+- `Span.clone()` 共享相同的記錄與完成狀態。`context()` 與 `is_recording()` 皆為無鎖操作。
+- 上限會以靜默方式強制執行：`ATTRIBUTE_COUNT_LIMIT`（128）、`SPAN_EVENT_LIMIT`（128）、`SPAN_LINK_LIMIT`（128）。
+- `end()` 與 `end_at(instant)` 皆具冪等性：第一次呼叫會在鎖定保護下封存 span，並在將不可變的 `SpanData` 遞交給處理器前釋放鎖定。後續的變更與 `end()` 呼叫皆為無操作。
+- `SpanData` 公開具備所有權的存取子：`name()`、`context()`、`parent_span_id()`、`kind()`、`start_time()`、`start_system_time()`、`end_time()`、`duration()`、`end_system_time()`、`attributes()`、`events()`、`links()`、`status()`、`resource()`、`instrumentation_scope()` 與 `instrumentation_version()`。
 
-### 結束 Span {#ending-a-span}
+## 取樣器（`core.tracing.sampler`） {#samplers-core-tracing-sampler}
 
-```verum
-span.end();                    // 立即凍結並交付給處理器
-span.end_at(explicit_instant); // 重播／測試用途
+`SamplingDecision` 具有三個變體：`Drop`（不記錄、不匯出，上下文仍會傳遞）、`RecordOnly`（僅在本地記錄，永不匯出），以及 `RecordAndSample`（記錄並匯出，設定已取樣旗標）。
+
+| 工廠函式（`SamplerHandle`） | 決策規則 |
+| --- | --- |
+| `always_on()` | 無條件為 `RecordAndSample` |
+| `always_off()` | 無條件為 `Drop` |
+| `trace_id_ratio(r: Float)` | 依據 `TraceId` 的低 63 位元決定：當且僅當 `key < r * 2^63` 時取樣（`r >= 1.0` 時取樣全部且不會溢位） |
+| `parent_based(root)` | 根 span 詢問 `root`；子 span 跟隨上層的已取樣旗標（`TracerProvider` 預設取樣器為 `parent_based(always_on())`） |
+| `custom_sampler(Shared<dyn Sampler>)` | 使用者 `Sampler` 實作（請參閱[限制說明](#current-limitations)） |
+
+## 處理器（`core.tracing.processor`） {#processors-core-tracing-processor}
+
+| 控制代碼（`ProcessorHandle`） | 模式 | 備註 |
+| --- | --- | --- |
+| `ProcessorHandle.simple(exporter)` | 同步（`SimpleProcessor`） | 在 `on_end` 時將每個已取樣 span 作為單元素批次匯出 |
+| `ProcessorHandle.batch(exporter)` / `batch_with(exporter, config)` | 非同步背景工作（`BatchProcessor`） | 有界通道 + 分離背景工作任務；佇列已滿時捨棄並遞增 `dropped_spans()` |
+| `ProcessorHandle.composite(children)` | 扇出（`CompositeProcessor`） | 將 `SpanData` 複製給每個子處理器（最後一個取得所有權）；`force_flush` / `shutdown` 採首次失敗優先合併 |
+| `ProcessorHandle.noop()` | 無操作 | 捨棄所有 span |
+| `ProcessorHandle.custom(Shared<dyn SpanProcessor>)` | 自訂 | 使用者 `SpanProcessor` 實作（請參閱[限制說明](#current-limitations)） |
+
+`BatchConfig.default()` 設定 `max_queue_size = 2048`、`scheduled_delay = 5 s`、`max_export_batch_size = 512` 與 `export_timeout = 30 s`（建構器：`with_queue_size`、`with_scheduled_delay`、`with_max_export_batch_size`、`with_export_timeout`）。`SimpleProcessor` 與 `BatchProcessor` 皆會略過未取樣（`RecordOnly`）的 span。`force_flush(timeout)` 與 `shutdown(timeout)` 作為排空屏障運作，在入列與背景工作確認之間共用單一期限，失敗時回傳 `QueueFull`、`Timeout` 或 `ShutDown`。
+
+## 匯出器（`core.tracing.exporter`） {#exporters-core-tracing-exporter}
+
+`SpanExporter` 擴展了 `Send + Sync`，包含 `export(&self, spans: &List<SpanData>) -> TraceExportResult`、`force_flush(&self, timeout: Duration) -> TraceExportResult` 與 `shutdown(&self, timeout: Duration) -> TraceExportResult`。
+
+| 控制代碼（`ExporterHandle`） | 具體型別 | 行為 |
+| --- | --- | --- |
+| `ExporterHandle.noop()` | `NoopExporter` | 捨棄所有 span |
+| `ExporterHandle.stdout()` | `StdoutExporter` | 由互斥鎖序列化的每 span 人類可讀單行輸出至標準輸出 |
+| `ExporterHandle.in_memory(exp)` | `InMemoryExporter` | 供測試使用的共享記憶體內緩衝區（`lines_len()`、`take_text()`、`clone()`） |
+| `ExporterHandle.file(path: Text)` | `FileExporter` | 將換行分隔的 span 行附加至 `path`（每批次執行讀取-附加-寫入；適合開發／測試資料量；I/O 錯誤回傳 `ExportErrorKind.Transport`） |
+| `ExporterHandle.custom(Shared<dyn SpanExporter>)` | 自訂 | 使用者 `SpanExporter` 實作（請參閱[限制說明](#current-limitations)） |
+
+`StdoutExporter`、`InMemoryExporter` 與 `FileExporter` 產生的輸出行格式如下：
+
+```text
+[<trace_id>:<span_id>] <name> kind=SERVER status=OK sampled=true parent=- events=0 dur_ns=1523000 attrs={http.method="GET", http.status_code=200}
 ```
-
-`end()` 會記錄當下瞬間。`end_at(instant)` 則使用傳入的瞬間。來自任何控制代碼的首次呼叫會封存該 span，並在將不可變的 `SpanData` 傳遞給處理器之前先釋放鎖。後續的呼叫（包含透過複本控制代碼的呼叫）皆會立即返回。最終名稱仍可保留供格式化之用。
-
-`SpanData` 是匯出用的形態：名稱、上下文、`parent_span_id`、種類、單調起訖瞬間（`duration()` 由其推導）、掛鐘 `start_system_time()` / `end_system_time()` 時間錨點、屬性、事件、連結、最終狀態、共享的 `Resource` 以及儀表化作用域／版本。處理器與匯出器僅消耗 `SpanData`。
-
-## 取樣器 {#samplers}
-
-頭部取樣（head-based sampling）在 `start_span` 時決定是否記錄以及是否匯出該 span。
-
-```verum
-public type SamplingDecision is
-    | Drop             // 不記錄、不匯出（上下文仍會傳播）
-    | RecordOnly       // 僅記錄供本地檢視，永不匯出
-    | RecordAndSample; // 記錄並匯出（設定 sampled 旗標）
-
-public type SamplingResult is {
-    decision: SamplingDecision,
-    trace_state: TraceState,   // 由新 span 的上下文採用
-};
-```
-
-`SamplerHandle` 用於選取取樣器；工廠函式則用來建構標準取樣器：
-
-```verum
-mount core.tracing.sampler.{always_on, always_off, trace_id_ratio, parent_based};
-
-let sampler = parent_based(trace_id_ratio(0.05));
-```
-
-| 控制代碼 | 決策規則 |
-|--------|---------------|
-| `always_on()` | 永遠為 `RecordAndSample` |
-| `always_off()` | 永遠為 `Drop` |
-| `trace_id_ratio(r)` | 依 trace id 決定：若且唯若該識別碼的低 63 位元縮放後小於 `r · 2^63` 時進行取樣；相同的 trace id 永遠得到一致結果，且 `r = 1.0` 為精確值（無溢位邊界問題） |
-| `parent_based(root)` | 根 span 諮詢 `root`；子 span 追隨父節點的 sampled 旗標（OTel 預設接線：已取樣的父節點 → 開啟，未取樣的父節點 → 關閉） |
-| `custom_sampler(shared_dyn)` | 使用者 `Sampler` 實作 — 請參閱自訂階段說明 |
-
-當未呼叫 `with_sampler` 時，建構器的預設值為 `parent_based(always_on())` — 追隨父節點，並對所有本地根節點進行取樣。
-
-`Sampler` 協定契約要求必須是**純函式（pure）**：`should_sample` 必須不具副作用，因為它會在啟動 span 的任何執行緒上內聯執行。`TraceIdRatio` 依據 OTel 一致機率指引，取用 trace id 的低 8 個位元組（遮罩為 63 位元）進行判斷 — 這正是 W3C Trace Context Level 2 指定為隨機的位元組，也是預設識別碼產生器所隨機化的位元組。
-
-## 處理器 {#processors}
-
-```verum
-public type SpanProcessor is protocol {
-    fn on_start(&self, context: &SpanContext, parent: &SpanContext);
-    fn on_end(&self, span: SpanData);
-    fn force_flush(&self, timeout: Duration) -> TraceExportResult;
-    fn shutdown(&self, timeout: Duration) -> TraceExportResult;
-};
-```
-
-`ProcessorHandle` 用於選取此階段：
-
-| 控制代碼 | 模式 | 適用時機 |
-|--------|------|-------------|
-| `ProcessorHandle.simple(exporter)` | 同步 — `on_end` 將每個已取樣的 span 以單筆批次方式匯出 | 開發、測試、低流量工具 |
-| `ProcessorHandle.batch(exporter)` / `batch_with(exporter, config)` | 有界通道 + 分離背景工作任務 | 正式環境工作負載 |
-| `ProcessorHandle.composite(children)` | 扇出；每個子處理器取得各自的 `SpanData` 複本；結果以首次失敗優先方式彙整 | 多重輸出目的地 |
-| `ProcessorHandle.noop()` | 捨棄所有資料 | 結構預設值 |
-| `ProcessorHandle.custom(shared_dyn)` | 使用者 `SpanProcessor` 實作 — 請參閱自訂階段說明 | — |
-
-匯出器僅接收**已取樣**的 span：依據 OTel SDK 契約，`simple` 與 `batch` 兩者在 `on_end` 中都會略過未取樣（`RecordOnly`）的 span。
-
-`BatchProcessor` 設定：
-
-```verum
-public type BatchConfig is {
-    max_queue_size: Int,           // 有界通道容量；預設 2048
-    scheduled_delay: Duration,     // 清倉週期；預設 5 秒
-    max_export_batch_size: Int,    // 匯出門檻；預設 512
-    export_timeout: Duration,      // 交給匯出器執行清倉／關閉的期限；預設 30 秒
-};
-
-let bp = ProcessorHandle.batch_with(
-    ExporterHandle.stdout(),
-    BatchConfig.default()
-        .with_queue_size(4096)
-        .with_max_export_batch_size(256)
-        .with_scheduled_delay(Duration.millis(500)),
-);
-```
-
-`on_end` 會在不阻塞呼叫端的情況下將已取樣的 span 放入佇列。當佇列已滿時，會遞增 `BatchProcessor.dropped_spans()`。背景任務會在達到 `max_export_batch_size` 或 `scheduled_delay` 到期時進行匯出，並在處理器的整個生命週期內持有單一接收端。
-
-`force_flush(timeout)` 與 `shutdown(timeout)` 會將請求排入佇列並等待匯出器確認。呼叫端執行緒在等待期間可推進此處理器的執行。這兩個操作在排入佇列與確認之間共用同一份期限（deadline）。在該期限到達時若佇列仍滿則回傳 `QueueFull`，未獲回應的請求回傳 `Timeout`，而已關閉的處理器則回傳 `ShutDown`。
-
-## 匯出器 {#exporters}
-
-```verum
-public type SpanExporter is protocol extends Send + Sync {
-    fn export(&self, spans: &List<SpanData>) -> TraceExportResult;
-    fn force_flush(&self, timeout: Duration) -> TraceExportResult;
-    fn shutdown(&self, timeout: Duration) -> TraceExportResult;
-};
-```
-
-`ExporterHandle` 用於選取輸出端：
-
-| 控制代碼 | 行為 |
-|--------|-----------|
-| `ExporterHandle.noop()` | 捨棄所有資料 |
-| `ExporterHandle.stdout()` | 每個 span 輸出一行人類可讀的文字；使用互斥鎖序列化並行批次 |
-| `ExporterHandle.in_memory(exp)` | 複本共享同一份輸出緩衝區。`lines_len()` 計算其項目數，`take_text()` 則將其排空。 |
-| `ExporterHandle.custom(shared_dyn)` | 使用者 `SpanExporter` 實作 — 請參閱自訂階段說明 |
-
-`ExporterHandle.stdout()` 輸出行格式：
-
-```
-[<trace_id>:<span_id>] <name> kind=SERVER status=OK dur_ns=1523000 attrs={http.method="GET", http.status_code=200}
-```
-
-在 `shutdown` 之後進行匯出會失敗並回傳 `ExportErrorKind.ShutDown`。線路協定匯出器（OTLP/gRPC、OTLP/HTTP、Jaeger、Zipkin、各廠商格式）依照設計置於主樹之外：它們位於獨立的 cog 中並實作此三方法協定，而不隨附於 `core.tracing` 內部。
 
 ### 結構化管線錯誤 {#structured-pipeline-errors}
 
-每個階段皆透過 `TraceExportResult` 回報結果：
+`TraceExportResult` 為 `Success | Failure(ExportError)`，具備 `is_success()`、`is_failure()` 與首次失敗優先的 `combine(other)`。`ExportError` 攜帶 `kind: ExportErrorKind`（`Timeout`、`Transport`、`Serialization`、`QueueFull`、`ShutDown`、`Internal`）、`message: Text` 與 `retryable: Bool`（`timeout`、`transport` 與 `queue_full` 建構子設為 `retryable = true`；`serialization`、`shut_down` 與 `internal` 設為 `retryable = false`）。
 
-```verum
-public type TraceExportResult is Success | Failure(ExportError);
+## W3C Trace Context 傳播（`core.tracing.propagation`） {#w3c-trace-context-propagation-core-tracing-propagation}
 
-public type ExportErrorKind is
-    Timeout | Transport | Serialization | QueueFull | ShutDown | Internal;
-
-public type ExportError is {
-    kind: ExportErrorKind,
-    message: Text,
-    retryable: Bool,
-};
-```
-
-建構子已固定可重試性契約（`timeout` / `transport` / `queue_full` 可重試；`serialization` / `shut_down` / `internal` 為永久性錯誤）。`TraceExportResult.combine(other)` 會以首次失敗優先的方式彙整多階段結果 — 提供者的 `force_flush` / `shutdown` 以及複合處理器皆使用此函式。
-
-## W3C Trace Context 傳播 {#w3c-trace-context-propagation}
-
-```verum
-public type TextMapPropagator is protocol {
-    fn inject(&self, context: &SpanContext, headers: &mut List<(Text, Text)>);
-    fn extract(&self, headers: &List<(Text, Text)>) -> SpanContext;
-    fn fields(&self) -> List<Text>;
-};
-```
-
-`W3CTraceContext` 是針對 `traceparent` / `tracestate` 標頭組的標準實作：
+`W3CTraceContext.new()` 在 HTTP 標頭串列 `List<(Text, Text)>` 上實作 `TextMapPropagator`（`inject`、`extract`、`fields`），並輔以單標頭輔助函式 `inject_traceparent(&ctx) -> Text` 與 `extract_traceparent(&raw) -> SpanContext`。
 
 ```verum
 mount core.tracing.propagation.{W3CTraceContext, TextMapPropagator};
 
 let prop = W3CTraceContext.new();
+let parent = prop.extract(&request_headers);   // 有效時 is_remote == true
 
-// 伺服器端 — 傳入標頭 → 父級 SpanContext
-let parent = prop.extract(&request_headers);   // is_remote == true
-
-// 客戶端 — 傳出標頭
-let mut headers: List<(Text, Text)> = List.new();
-prop.inject(&child_span.context(), &mut headers);
+let mut outbound: List<(Text, Text)> = List.new();
+prop.inject(&child_span.context(), &mut outbound);
 ```
 
-標頭格式：
+- `traceparent` 格式：`00-<32-hex-trace-id>-<16-hex-span-id>-<2-hex-flags>`（嚴格為 55 位元組，版本 `"00"`，擷取時不區分大小寫的十六進位，拒絕全零的追蹤／span ID）。
+- `tracestate` 剖析會修剪選用空白、略過格式錯誤項目、上限為 32 個成員，並忽略超過 4096 位元組的標頭。
 
-```
-traceparent: 00-<trace_id:32hex>-<span_id:16hex>-<flags:2hex>
-tracestate:  vendor1=value1,vendor2=value2
-```
+## 上下文系統整合（`core.tracing.provider`） {#context-system-integration-core-tracing-provider}
 
-編解碼語意：
-
-* **Inject（注入）** 遇到無效上下文時不寫入任何內容；僅當 `tracestate` 非空時才會輸出。
-* **Extract（擷取）** 以不區分 ASCII 大小寫的方式比對標頭名稱、進行嚴格剖析（精確為 55 位元組、版本字面為 `"00"`、固定偏移處為連字號、十六進位字元不區分大小寫）、依據 W3C 規範拒絕全零的 trace id 或 span id，並在出現任何格式錯誤時回傳 `SpanContext.invalid()` — 呼叫端只需針對 `is_valid()` 進行分支判斷即可。擷取出的上下文會標記為 `is_remote = true`。
-* **`tracestate` 剖析** 會修剪每個成員周圍的可選空白、略過格式錯誤的成員而非讓整個標頭失敗、硬性限制最多接受 32 個成員，並直接忽略長度超過 4096 位元組的標頭，使惡意上游無法夾帶無界狀態。
-
-單一標頭便利函式，適用於未涉及完整標頭映射表的邊界場景：
+`core.context.standard` 宣告了 `context Tracer`，而 `core.tracing.provider.TracingTracer`（重新匯出為 `core.tracing.TracingTracer`）則是將該依賴注入接縫橋接至全域 `TracerProvider` 的正式環境提供者：
 
 ```verum
-mount core.tracing.propagation.{inject_traceparent, extract_traceparent};
+mount core.tracing.{
+    TracerProvider, set_global_tracer_provider, TracingTracer,
+    ProcessorHandle, ExporterHandle, Resource,
+};
+mount core.context.standard.Tracer;
 
-let value: Text = inject_traceparent(&ctx);   // 當 ctx 無效時為 ""
-let ctx2 = extract_traceparent(&value);       // 剖析失敗時為無效上下文
-```
-
-## 上下文系統整合 {#context-system-integration}
-
-`core.context.standard` 宣告了一個 `Tracer` **上下文（context）** — 這是針對希望在不指定具體追蹤器的情況下進行追蹤的程式碼所設計的相依性注入接縫：
-
-```verum
-fn process_order(order: Order) using [Tracer, Database] {
+fn process_order(order_id: Text) using [Tracer] {
     let span = Tracer.start_span("process_order");
     defer Tracer.end_span(span);
 
-    Tracer.add_attribute("order.id", order.id.to_string());
-    // ...
+    Tracer.add_attribute("order.id", order_id);
+    Tracer.add_event("order.validated");
+    let _tid: Maybe<Text> = Tracer.current_trace_id();
+}
+
+fn main() {
+    set_global_tracer_provider(
+        TracerProvider.builder()
+            .with_resource(Resource.service(&"order-service".to_text(), &"1.0.0".to_text()))
+            .with_processor(ProcessorHandle.simple(ExporterHandle.file("/tmp/orders.trace")))
+            .build()
+    );
+
+    provide Tracer = TracingTracer.new("order-service", "1.0.0") {
+        process_order("ord-42");
+    }
 }
 ```
 
-此上下文的 `Span` 型別**就是** `core.tracing.span.Span` — 並不存在平行的雙重定義。測試可提供模擬（mock）實作；正式環境則安裝委派給 `core.tracing.get_tracer(...)` 的提供者。`core.tracing` 並未內建將此上下文橋接至全域 `TracerProvider` 的現成正式環境提供者，因此應用程式需直接撰寫該委派橋接。關於上下文系統本身，請參閱 [`stdlib/context`](/zh-tw/docs/stdlib/context)。
+### `TracingTracer` API {#tracingtracer-api}
 
-## 上限參考 {#limits-reference}
+| 方法 | 簽章 | 行為 |
+| --- | --- | --- |
+| `new` | `fn(name: Text, version: Text) -> TracingTracer` | 從全域提供者解析具名 `TracerHandle`，初始為空的開啟 span 堆疊 |
+| `start_span` | `fn(&mut self, name: Text) -> Span` | 啟動一個自動以最內層開啟 span 為上層（堆疊為空時則為新根 span）的 span，並推入 LIFO 堆疊 |
+| `end_span` | `fn(&mut self, span: Span)` | 呼叫 `span.end()` 並移除符合 `span.context().span_id()` 的最內層堆疊項目（非依序結束時會保留內層 span 為開啟狀態） |
+| `add_attribute` | `fn(&mut self, key: Text, value: Text)` | 在最內層開啟 span 上設定 `Text` 屬性 |
+| `add_event` | `fn(&mut self, name: Text)` | 在最內層開啟 span 上新增帶時間戳記的事件 |
+| `current_trace_id` | `fn(&self) -> Maybe<Text>` | 回傳最內層開啟 span 的 32 位元組十六進位 W3C 追蹤 ID，或回傳 `Maybe.None` |
 
-| 常數 | 模組 | 數值 |
-|----------|--------|-------|
-| `ATTRIBUTE_COUNT_LIMIT` | `attribute` | 每個 `AttributeSet` 128 筆 |
-| `SPAN_EVENT_LIMIT` | `span` | 128 |
-| `SPAN_LINK_LIMIT` | `span` | 128 |
+## 限制與效能預算 {#limits-and-performance-budgets}
+
+| 常數 / 限制 | 模組 | 值 |
+| --- | --- | --- |
+| `ATTRIBUTE_COUNT_LIMIT` | `attribute` | 每個 `AttributeSet` 128 項 |
+| `SPAN_EVENT_LIMIT` | `span` | 每個 `Span` 128 項 |
+| `SPAN_LINK_LIMIT` | `span` | 每個 `Span` 128 項 |
 | `TRACESTATE_MAX_MEMBERS` | `context` | 32 |
 | `TRACESTATE_MAX_KEY_LEN` / `TRACESTATE_MAX_VALUE_LEN` | `context` | 256 / 256 |
-| 批次佇列／批次大小／延遲／匯出逾時 | `processor` | 2048 / 512 / 5 秒 / 30 秒（預設值） |
+| `BatchConfig.default()` 佇列 / 批次 / 延遲 / 逾時 | `processor` | 2048 / 512 / 5 s / 30 s |
 
-所有上限強制執行皆採*靜默捨棄（silent drop）*策略 — 儀表化程式碼絕不會拋出例外、不會阻塞，也不會導致被追蹤的請求失敗。唯一可觀測的指標是 `AttributeSet.set` 的布林回傳值以及 `BatchProcessor.dropped_spans()`。
-
-## 效能說明 {#performance-notes}
-
-熱路徑（hot path）的設計預算：
-
-| 操作 | 成本模型 |
-|-----------|-----------|
-| `generate_trace_id` / `generate_span_id` | 透過平台內建函式抽取兩次／一次 CSPRNG 字組 |
-| 對未記錄／已結束的 span 執行變更操作 | 一次布林檢查 + 一次 relaxed 原子載入，立即返回 — 無需上鎖 |
-| 對記錄中的 span 執行變更操作 | 取得互斥鎖 + 寫入時複製（copy-on-write）狀態更新（受單一 span 上限約束） |
-| `tracer.start_span` | 一次 `SpanInner` + 一次 `Shared<Mutex<…>>` 配置 + 內聯取樣器比對 + 一次掛鐘讀取 |
-| 批次 `on_end` | 對有界通道執行單次 `try_send` |
-| 控制代碼派送（取樣器／處理器／匯出器） | 單次變體比對 — 無動態查找 |
-| `W3CTraceContext.inject` | 固定寬度十六進位編碼至兩個標頭字串 |
-| `SpanContext.clone()` | 複製識別碼與旗標；深度複製 trace-state 項目（通常為零筆） |
+所有上限強制執行皆採靜默捨棄，不會拋出錯誤或阻塞受追蹤的請求。在熱路徑上，非記錄中或已結束的 span 僅需一次 `Bool` 檢查與一次原子載入即可短路；記錄中的變更會取得每 span 互斥鎖並執行受上述上限約束的寫入時複製（copy-on-write）；控制代碼派送則編譯為直接的變體比對。
 
 ## 限制說明 {#current-limitations}
 
-1. **自訂（`…Custom`）管線階段目前無法呼叫。**
-   VBC（Verum 位元組碼）直譯器尚未實作協定物件派送（`Shared<dyn Sampler>` 及其同類）：建構與設定自訂階段可以成功，但首次呼叫進入該階段時會觸發 panic。封閉世界的控制代碼變體已涵蓋所有內建階段；第三方取樣器、處理器與匯出器仍需等待協定物件派送完成實作後方可執行。
-2. **`SpanProcessor.on_start` 接收的是 span 的上下文，而非執行中的 `Span`** — 自訂處理器可以觀測 span 啟動，但無法就地豐富 span 的內容。
-3. **內建匯出器包含 `noop`、`stdout` 與 `in_memory`。** OTLP 與各廠商匯出器屬於實作 `SpanExporter` 協定的獨立 cog，並受限於第 1 點限制。
-4. **尚無行程內「目前 span（current span）」自動傳播機制。** 父子關係必須明確指定 — 請將父級 `SpanContext` 傳入 `start_span`；透過 W3C 標頭進行的跨行程傳播則已完整支援。
-5. **`Tracer` DI 上下文沒有內建的正式環境提供者** — 應用程式需自行將其橋接至 `get_tracer`。
-6. **批次背景工作執行時期行為與部分 AOT 層級目前僅具備部分一致性測試覆蓋率。** 識別碼、上下文、span 與取樣器測試套件在 AOT 下已通過；其餘測試套件仍為部分覆蓋狀態。
+1. **尚無法呼叫自訂（`*Custom`）管線階段。** 協定物件派送（`Shared<dyn Sampler>`、`Shared<dyn SpanProcessor>`、`Shared<dyn SpanExporter>`、`Shared<dyn IdGenerator>`）在 VBC 直譯器中尚未可運作：建構與設定自訂階段雖可成功，但呼叫它會觸發 panic。在協定物件派送就緒前，請使用封閉式的內建控制代碼。
+2. **`SpanProcessor.on_start` 接收的是 `&SpanContext`，而非作用中的 `Span`。** 處理器可觀測 span 啟動，但無法在 `on_start` 期間原地變更 span 屬性。
+3. **內建匯出器包含 `noop`、`stdout`、`in_memory` 與 `file`。** 線路協定匯出器（OTLP/gRPC、OTLP/HTTP、Jaeger、Zipkin）作為外部元件實作於 `SpanExporter` 之後並受限於限制 1。`FileExporter` 每批次執行讀取-附加-寫入，主要適用於開發／測試資料量，而非高吞吐量正式環境串流。
+4. **`TracerHandle.start_span` 需要明確的上層上下文。** 直接呼叫 `TracerHandle.start_span` 必須提供明確的 `&SpanContext` 上層；若要在任務內自動以 LIFO 方式對目前 span 建立父子關係，請透過 `Tracer` DI 上下文使用 `TracingTracer`。
+5. **原生 AOT 對等性與批次背景工作涵蓋仍為部分。** 識別碼、上下文、span 與取樣器測試套件在 AOT 下通過；完整原生對等性與非同步批次背景工作涵蓋仍為部分狀態。
 
-## 延伸閱讀 {#see-also}
+## 狀態 {#status}
 
-- [`stdlib/metrics`](/zh-tw/docs/stdlib/metrics) — 聚合指標儀表化；與逐一事件追蹤相輔相成。
-- [`stdlib/context`](/zh-tw/docs/stdlib/context) — 承載 `Tracer` DI 接縫的上下文系統。
-- [`stdlib/net/weft`](/zh-tw/docs/stdlib/net/weft/overview) — 本模組所設計用於儀表化追蹤的伺服器端中介軟體層。
+| 子模組 | 狀態 | 一致性測試套件 |
+| --- | --- | --- |
+| `core.tracing.id` | **stable** | [core-tests/tracing/id](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/id) |
+| `core.tracing.attribute` | **stable** | [core-tests/tracing/attribute](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/attribute) |
+| `core.tracing.context` | **stable** | [core-tests/tracing/context](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/context) |
+| `core.tracing.resource` | **stable** | [core-tests/tracing/resource](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/resource) |
+| `core.tracing.span` | **stable** | [core-tests/tracing/span](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/span) |
+| `core.tracing.sampler` | **stable** | [core-tests/tracing/sampler](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/sampler) |
+| `core.tracing.exporter` | **stable** | [core-tests/tracing/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/exporter) |
+| `core.tracing.processor` | **stable** | [core-tests/tracing/processor](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/processor) |
+| 端對端傳遞管線 | **stable** | [core-tests/tracing/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/pipeline) |
+| `core.tracing.provider`、`core.tracing.propagation`、`core.tracing.tracer` | **unverified** | 尚無獨立測試套件目錄 |
+
+## 另請參閱 {#see-also}
+
+- [`core.metrics`](./metrics.md) — 與逐事件追蹤互補的彙總儀表化指標。
+- [`core.context`](./context.md) — 承載 `Tracer` 上下文接縫的依賴注入系統。
+- [`core.net`](./net.md) — 在服務之間傳播 W3C Trace Context 標頭的網路堆疊。

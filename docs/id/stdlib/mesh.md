@@ -1,171 +1,238 @@
 ---
 title: mesh
-description: "Integrasi service-mesh (Envoy xDS, Kubernetes Gateway API)"
+description: Integrasi service-mesh Verum murni — Envoy xDS v3 Aggregated Discovery Service (SotW dan Delta) melalui HTTP/2 + protobuf, serta klien REST Kubernetes + Gateway API v1 CRD melalui HTTP/1.1 + TLS + JSON.
 status: partial
+status_detail: "Pengujian unit data-murni mencakup enum sumber daya Envoy xDS dan ADT Gateway/HTTPRoute Kubernetes di bawah interpreter. xds/error, xds/types, dan k8s/config masih bersifat parsial, sementara aliran klien gRPC/HTTP langsung masih memiliki rangkaian yang belum terverifikasi."
 locale: "id"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "5a982b84de3e2d2e"
+canonicalSha256: "c158166c0c419dd5"
 slug: "/id/docs/stdlib/mesh"
 ---
 
-# `core.mesh` {#core-mesh}
+# `core.mesh` — integrasi service-mesh {#core-mesh-service-mesh-integration}
 
-**Lapisan 5.5 — Integrasi service-mesh**
+**Lapisan:** Cincin 5 (`domain` untuk tipe data murni) dan Cincin 5.5 (`integration-client` untuk `core.mesh.xds.client` dan `core.mesh.k8s`) · **Mount:** `mount core.mesh.xds.*;` atau `mount core.mesh.k8s.*;`
 
-Primitif service-mesh tanpa proksi (proxyless). Saat ini mencakup:
+`core.mesh` menyediakan primitif service-mesh tanpa proksi (proxyless) dalam Verum murni yang dibangun langsung di atas `core.net`, `core.protobuf`, dan `core.encoding.json` tanpa shim klien C/C++:
 
-- **`mesh.xds`** — klien Envoy xDS v3 (Aggregated Discovery Service) untuk
-  konfigurasi listener / klaster / rute / titik akhir / rahasia yang dinamis.
-- **`mesh.k8s`** — klien server API Kubernetes beserta tampilan bertipe untuk
-  CRD Gateway API v1 (Gateway, GatewayClass, HTTPRoute, TLSRoute).
+- **`core.mesh.xds`** — Klien Envoy xDS v3 Aggregated Discovery Service (ADS) yang mendukung mode State-of-the-World (`StreamAggregatedResources`) maupun Delta (`DeltaAggregatedResources`) melalui gRPC/HTTP/2 dua arah, dengan tampilan bertipe untuk sumber daya LDS, CDS, RDS, dan EDS.
+- **`core.mesh.k8s`** — Klien REST server API Kubernetes generik-sumber-daya (`list`, `get`, `create`, `patch`, `delete`, `watch`) dengan autentikasi kubeconfig dan dalam-klaster ditambah skema Gateway API v1 bertipe (`Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute`).
 
-## `mesh.xds` — Envoy xDS v3 ADS {#mesh-xds-envoy-xds-v3-ads}
+## `core.mesh.xds` — Envoy xDS v3 ADS {#core-mesh-xds-envoy-xds-v3-ads}
 
-Aggregated Discovery Service memultipleks langganan sumber daya LDS / CDS / RDS
-/ EDS / SDS melalui satu aliran gRPC (HTTP/2) dua arah baik dalam mode SotW
-(`StreamAggregatedResources`) maupun Delta (`DeltaAggregatedResources`). Ia
-diimplementasikan langsung dalam **Verum murni** di atas `core.net.tcp`,
-`core.net.tls`, `core.net.http2`, dan `core.protobuf.wire`—tanpa shim C/C++
-dan tanpa intrinsik xDS eksternal.
+`mount core.mesh.xds.*;` mengekspor ulang `XdsError`, `TypeUrl`, `ResourceName`, `Node` (`XdsNode`), `AdsAuth`, `AdsConfig`, `Listener` (`XdsListener`), `Cluster`, `RouteConfiguration`, `ClusterLoadAssignment`, `XdsResource`, `ParsedResource`, `AdsClient`, `Subscription` (`XdsSubscription`), `DiscoveryResponse`, `DiscoveryDelta`, dan `DiscoveryEvent`.
 
-### Tata letak modul {#module-layout}
-
-| Submodul | Tujuan |
-|-----------|---------|
-| `xds.error` | `XdsError` (koneksi / autentikasi / sumber daya tidak valid / NACK / melebihi batas / dibatalkan / ditutup) |
-| `xds.types` | Konstanta `TypeUrl`, `ResourceName` (+ penamaan `xdstp://`), `Node`, `AdsConfig` + `AdsAuth` |
-| `xds.resources` | Tampilan bertipe dari `Listener`, `Cluster`, `RouteConfiguration`, `ClusterLoadAssignment` |
-| `xds.client` | `AdsClient` — manajemen aliran, subscribe / unsubscribe, ACK / NACK, iterasi discovery-event |
-
-### Menghubungkan dan berlangganan {#connect-and-subscribe}
+### Mulai cepat: hubungkan, berlangganan, dan loop penemuan {#quick-start-connect-subscribe-and-discovery-loop}
 
 ```verum
 mount core.mesh.xds.*;
-mount core.mesh.xds.types.AdsAuth;
 mount core.time.duration.Duration;
 
-let node = Node.new("sidecar-0".into(), "my-cluster".into())
-    .with_locality("us-east".into(), "us-east-1a".into(), None)
-    .with_user_agent("verum-envoy".into(), "0.1".into());
+async fn watch_listeners() -> Result<(), XdsError> {
+    let node = Node.new("sidecar-0", "my-cluster")
+        .with_locality("us-east", "us-east-1a", Maybe.None)
+        .with_user_agent("verum-envoy", "0.1");
 
-let config = AdsConfig.new("istiod:15010".into(), node)
-    .with_auth(AdsAuth.Bearer("token".into()))
-    .with_use_delta(true)                         // Envoy 1.15+ / Istio 1.8+
-    .with_keepalive(Duration.from_secs(10));
+    let config = AdsConfig.new("istiod.istio-system:15010", node)
+        .with_auth(AdsAuth.Bearer("token"))
+        .with_use_delta(true)
+        .with_keepalive(Duration.from_secs(10));
 
-let client = AdsClient.connect(config).await?;
+    let client = AdsClient.connect(config).await?;
+    let wildcard: [ResourceName; 0] = [];
+    let sub = client.subscribe(
+        TypeUrl.new(TypeUrl.LISTENER.to_text()),
+        &wildcard,
+    ).await?;
 
-let names: [ResourceName; 0] = [];
-let sub = client.subscribe(
-    TypeUrl.new(TypeUrl.LISTENER.into()),
-    &names,
-).await?;
-```
-
-### Loop penemuan {#discovery-loop}
-
-```verum
-loop {
-    match client.next_response().await? {
-        DiscoveryEvent.Sotw(resp)  => apply_sotw(resp),
-        DiscoveryEvent.Delta(delta) => apply_delta(delta),
-        DiscoveryEvent.Reconnected { .. } => continue,
-        DiscoveryEvent.Disconnected(_) => break,
+    loop {
+        match client.next_response().await? {
+            DiscoveryEvent.Sotw(resp) => {
+                for res in resp.resources {
+                    match res.parsed {
+                        ParsedResource.L(listener) => print(f"LDS {listener.name}:{listener.port}\n"),
+                        _ => {},
+                    }
+                }
+                client.ack(resp.type_url, &resp.version, &resp.nonce).await?;
+            }
+            DiscoveryEvent.Delta(delta) => {
+                client.ack(delta.type_url, &delta.system_version_info, &delta.nonce).await?;
+            }
+            DiscoveryEvent.Reconnected { .. } => continue,
+            DiscoveryEvent.Disconnected(_) => break,
+        }
     }
+
+    client.unsubscribe(sub).await?;
+    client.close().await
 }
 ```
 
-### Sumber daya bertipe {#typed-resources}
+### Referensi API `core.mesh.xds.types` {#core-mesh-xds-types-api-reference}
 
-- `Listener` — nama + alamat + port + rantai filter + konteks TLS
-- `Cluster` — `ClusterDiscoveryType` (Static/Eds/Dns/OriginalDst),
-  `LbPolicy` (RoundRobin/LeastRequest/Random/Maglev/RingHash),
-  `UpstreamTlsContext`, `Http2Options`
-- `RouteConfiguration` — `VirtualHost`, `Route`, `RouteMatch`
-  (Prefix/Path/Regex/Connect), `RouteAction` (ForwardCluster /
-  WeightedClusters / Redirect / DirectResponse)
-- `ClusterLoadAssignment` — `LocalityLbEndpoints` + `HealthStatus` per titik
-  akhir
+| Tipe | Konstanta / Varian / Metode |
+| --- | --- |
+| `TypeUrl` | `LISTENER` (`type.googleapis.com/envoy.config.listener.v3.Listener`), `CLUSTER` (`...cluster.v3.Cluster`), `ROUTE_CONFIGURATION` (`...route.v3.RouteConfiguration`), `CLUSTER_LOAD_ASSIGNMENT` (`...endpoint.v3.ClusterLoadAssignment`), `SECRET` (`...tls.v3.Secret`), `SCOPED_ROUTE_CONFIGURATION` (`...route.v3.ScopedRouteConfiguration`), `VIRTUAL_HOST` (`...route.v3.VirtualHost`), `RUNTIME` (`...runtime.v3.Runtime`); `new(url: Text)`, `value(&self) -> &Text` |
+| `ResourceName` | `new(name: Text)`, `value(&self) -> &Text`, `xdstp(authority: &Text, type_: &Text, path: &Text) -> ResourceName` (memformat `xdstp://<authority>/<type>/<path>`) |
+| `XdsNode` (`Node`) | Field publik `id`, `cluster`, `locality_region`, `locality_zone`, `locality_subzone`, `user_agent_name` (`"verum-xds"`), `user_agent_version` (`"0.1"`), `metadata_json` (`"{}"`); pembangun `new(id, cluster)`, `with_locality(region, zone, subzone)`, `with_user_agent(name, version)`, `with_metadata_json(json)` |
+| `AdsAuth` | `None` (teks polos kecuali skema `https://` atau `grpcs://`), `MutualTls { cert_chain_pem, private_key_pem, ca_bundle_pem }` (menegakkan TLS dengan identitas klien dan ALPN `h2`), `Bearer(Text)` (mengirim `authorization: Bearer ...` tak-terindeks melalui HPACK) |
+| `AdsConfig` | Field publik `address`, `node`, `auth` (`AdsAuth.None`), `use_delta` (`true`), `initial_reconnect_backoff` (`500 ms`), `max_reconnect_backoff` (`30 s`), `keepalive_interval` (`15 s`), `initial_request_timeout` (`30 s`); pembangun `new(address, node)`, `with_auth`, `with_use_delta`, `with_keepalive` |
 
-Byte protobuf mentah dipertahankan melalui `Resource.raw_bytes` untuk
-penerusan ekstensi opaq.
+### Referensi API `core.mesh.xds.error` {#core-mesh-xds-error-api-reference}
 
-## `mesh.k8s` — API Kubernetes + CRD Gateway API {#mesh-k8s-kubernetes-api-gateway-api-crds}
+`XdsError` mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq`:
 
-Klien REST kube-apiserver yang generik terhadap sumber daya: `list<T>` /
-`get<T>` / `create<T>` / `patch<T>` / `delete` / `watch<T>`, diimplementasikan
-langsung dalam **Verum murni** di atas `core.net.http1_client`, `core.net.tls`,
-`core.net.tcp`, dan `core.encoding.json`. Mencakup skema CRD bertipe untuk
-Gateway API v1 (`Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute`).
+| Varian `XdsError` | Arti |
+| --- | --- |
+| `ConnectionLost(Text)` | Putusnya transpor TCP/TLS/HTTP/2, GOAWAY, atau reset aliran |
+| `AuthFailed(Text)` | Kegagalan autentikasi atau TLS/mTLS (`Display` sengaja menghilangkan string detail agar tidak membocorkan detail orakel mTLS/SPIFFE; `Debug` mempertahankannya) |
+| `InvalidResource { type_url, reason }` | Kegagalan dekode protobuf, ketidakcocokan `type_url`, atau handle langganan tak dikenal |
+| `Nack { message, detail }` | Pengakuan negatif (negative acknowledgement) dari control plane |
+| `OverLimit { limit }` | Respons melampaui batas jumlah sumber daya (`65536`) atau ukuran pesan gRPC (`32 MiB`) |
+| `UnsupportedType(Text)` | URL tipe sumber daya yang tidak ditangani |
+| `Cancelled` | Aliran dibatalkan oleh pemanggil |
+| `Closed` | Aliran ditutup dengan bersih oleh rekan |
 
-### Tata letak modul {#module-layout-1}
+### Referensi API `core.mesh.xds.resources` {#core-mesh-xds-resources-api-reference}
 
-| Submodul | Tujuan |
-|-----------|---------|
-| `k8s.config` | `KubeConfig` dengan `load_default` / `load_context` / `from_endpoint`; `AuthInfo` (Token / ClientCertificate / ExecPlugin / InCluster) |
-| `k8s.client` | Generik `KubeClient`, pembangun `ListOptions`, `WatchEvent<T>`, `Patch` (StrategicMerge / JsonMerge / JsonPatch / Apply) |
-| `k8s.gateway` | `Gateway` + `GatewayClass` + `Listener` + `ListenerTls` + `AllowedRoutes` |
-| `k8s.httproute` | `HTTPRoute` + `HttpRouteRule` + keenam varian filter Gateway API v1 |
-| `k8s.tlsroute` | `TLSRoute` (cocok berdasarkan SNI) + `TlsRouteRule` |
+Bita protobuf mentah selalu dipertahankan di `XdsResource.raw_bytes` untuk penerusan ekstensi buram (opaque extension passthrough).
 
-### Bootstrap klien + watch {#client-bootstrap-watch}
+| Tipe | Field / Varian |
+| --- | --- |
+| `XdsResource` | `type_url: Text`, `name: Text`, `version: Text`, `raw_bytes: List<Byte>`, `parsed: ParsedResource` |
+| `ParsedResource` | `L(XdsListener)`, `C(Cluster)`, `R(RouteConfiguration)`, `E(ClusterLoadAssignment)`, `Opaque` |
+| `XdsListener` (`Listener`) | `name`, `address`, `port: UInt16`, `filter_chains: List<FilterChain>`, `use_original_dst: Bool`, `transparent: Bool` (`FilterChain` membawa `name`, `server_names`, `transport_protocol`, `filters: List<NetworkFilter>`, `tls_context: Maybe<DownstreamTlsContext>`) |
+| `Cluster` | `name`, `type_: ClusterDiscoveryType` (`Static`, `StrictDns`, `LogicalDns`, `Eds`, `OriginalDst`), `lb_policy: LbPolicy` (`RoundRobin`, `LeastRequest`, `Random`, `Maglev`, `RingHash`, `ClusterProvided`), `connect_timeout: Duration`, `tls_context: Maybe<UpstreamTlsContext>`, `http2_options: Maybe<Http2Options>` |
+| `RouteConfiguration` | `name`, `virtual_hosts: List<VirtualHost>` (`VirtualHost` memuat `name`, `domains`, `routes: List<Route>`, `require_tls`; `Route` memuat `match_: RouteMatch` [`Prefix`, `Path`, `RegexMatch`, `Connect`], `action: RouteAction` [`ForwardCluster(Text)`, `WeightedClusters(List<WeightedCluster>)`, `Redirect(Text)`, `DirectResponse { code, body }`], `metadata_json`) |
+| `ClusterLoadAssignment` | `cluster_name`, `endpoints: List<LocalityLbEndpoints>` (`region`, `zone`, `sub_zone`, `priority`, `lb_weight`, `endpoints: List<LbEndpoint>` dengan `address`, `port`, `weight`, `health_status: HealthStatus` [`Unknown`, `Healthy`, `Unhealthy`, `Draining`, `Degraded`]) |
+
+### Referensi API `core.mesh.xds.client` {#core-mesh-xds-client-api-reference}
+
+| Tipe / Metode | Tanda tangan | Perilaku |
+| --- | --- | --- |
+| `AdsClient.connect` | `async fn(config: AdsConfig) -> Result<AdsClient, XdsError>` | Menghubungi TCP/TLS, melakukan mukadimah HTTP/2 + jabat tangan SETTINGS, dan membuka aliran ADS dua arah |
+| `AdsClient.subscribe` | `async fn(&self, type_url: TypeUrl, resource_names: &[ResourceName]) -> Result<XdsSubscription, XdsError>` | Berlangganan `type_url` (irisan kosong = wildcard) |
+| `AdsClient.update_watch` | `async fn(&self, subscription: &XdsSubscription, resource_names: &[ResourceName]) -> Result<(), XdsError>` | Mengganti himpunan pantauan (menghitung penambahan/penghapusan delta dalam mode Delta) |
+| `AdsClient.unsubscribe` | `async fn(&self, subscription: XdsSubscription) -> Result<(), XdsError>` | Membatalkan pantauan aktif |
+| `AdsClient.next_response` | `async fn(&self) -> Result<DiscoveryEvent, XdsError>` | Membaca dan mendekode pesan SotW atau Delta berikutnya |
+| `AdsClient.ack` | `async fn(&self, type_url: TypeUrl, version: &Text, nonce: &Text) -> Result<(), XdsError>` | Mengakui respons penemuan |
+| `AdsClient.nack` | `async fn(&self, type_url: TypeUrl, version: &Text, nonce: &Text, reason: &Text) -> Result<(), XdsError>` | Menolak respons penemuan dengan detail galat |
+| `AdsClient.close` | `async fn(&self) -> Result<(), XdsError>` | Menutup separuh aliran dan mengirim `GOAWAY` HTTP/2 |
+| `DiscoveryEvent` | `Sotw(DiscoveryResponse)`, `Delta(DiscoveryDelta)`, `Reconnected { at: Instant }`, `Disconnected(Text)` | Tipe aliran peristiwa terpadu |
+
+## `core.mesh.k8s` — REST Kubernetes + CRD Gateway API {#core-mesh-k8s-kubernetes-rest-gateway-api-crds}
+
+`mount core.mesh.k8s.*;` mengekspor ulang `KubeConfig`, `ClusterEndpoint`, `AuthInfo`, `KubeConfigError`, `KubeClient`, `KubeError`, `K8sJsonResource`, `ListOptions`, `WatchEvent`, `Patch`, `Gateway`, `GatewayClass`, `Listener` (`K8sListener`), `ListenerAddress`, `ListenerTls`, `HTTPRoute`, `HttpRouteRule`, `HttpRouteMatch`, `HttpBackendRef`, `TLSRoute`, dan `TlsRouteRule`. (`WatchStream<T>` berada di `core.mesh.k8s.client`; `HttpRouteFilter` dan tipe rute pendamping berada di `core.mesh.k8s.httproute`.)
+
+### Bootstrap klien, watch, dan server-side apply {#client-bootstrap-watch-and-server-side-apply}
 
 ```verum
 mount core.mesh.k8s.*;
 mount core.async.cancellation.CancellationToken;
 
-let cfg = KubeConfig.load_default().await?;
-let client = KubeClient.connect(cfg).await?;
+async fn reconcile_routes() -> Result<(), KubeError> {
+    let cfg = KubeConfig.load_default().await
+        .map_err(|e| KubeError.Unauthorized(f"{e}"))?;
+    let client = KubeClient.connect(cfg).await?;
 
-let ns = &"istio-system".into();
-let token = CancellationToken.new();
-let mut stream = client.watch<HTTPRoute>(
-    &"gateway.networking.k8s.io/v1".into(),
-    &"httproutes".into(),
-    Some(ns),
-    &ListOptions.new().with_labels("app=api".into()),
-    &token,
-);
+    let ns: Text = "istio-system";
+    let token = CancellationToken.new();
+    let mut stream = client.watch<HTTPRoute>(
+        &"gateway.networking.k8s.io/v1",
+        &"httproutes",
+        Maybe.Some(&ns),
+        &ListOptions.new().with_labels("app=api"),
+        &token,
+    );
 
-loop {
-    match stream.next().await {
-        Some(WatchEvent.Added(route))    => apply(route),
-        Some(WatchEvent.Modified(route)) => reconcile(route),
-        Some(WatchEvent.Deleted(route))  => retire(route),
-        Some(WatchEvent.Bookmark { resource_version })
-            => persist_rv(resource_version),
-        Some(WatchEvent.Expired(_))     => re_list().await?,
-        Some(WatchEvent.StreamError(_)) | None => break,
+    loop {
+        match stream.next().await {
+            Maybe.Some(WatchEvent.Added(route))    => print(f"added {route.name}\n"),
+            Maybe.Some(WatchEvent.Modified(route)) => print(f"modified {route.name}\n"),
+            Maybe.Some(WatchEvent.Deleted(route))  => print(f"deleted {route.name}\n"),
+            Maybe.Some(WatchEvent.Bookmark { resource_version }) =>
+                print(f"bookmark rv={resource_version}\n"),
+            Maybe.Some(WatchEvent.Expired(_)) => break,
+            Maybe.Some(WatchEvent.StreamError(_)) => break,
+            Maybe.None => break,
+        }
     }
+
+    // Patch server-side apply:
+    let _gw = client.patch<Gateway>(
+        &"gateway.networking.k8s.io/v1",
+        &"gateways",
+        Maybe.Some(&ns),
+        &"main",
+        &Patch.Apply {
+            field_manager: "verum-operator",
+            body: "apiVersion: gateway.networking.k8s.io/v1\nkind: Gateway\nmetadata:\n  name: main\n",
+        },
+    ).await?;
+
+    client.close().await
 }
 ```
 
-### Penerapan sisi server {#server-side-apply}
+### Konfigurasi dan autentikasi (`core.mesh.k8s.config`) {#configuration-and-authentication-core-mesh-k8s-config}
 
-```verum
-client.patch<Gateway>(
-    &"gateway.networking.k8s.io/v1".into(),
-    &"gateways".into(),
-    Some(ns),
-    &"main".into(),
-    &Patch.Apply {
-        field_manager: "verum-operator".into(),
-        body: "apiVersion: gateway.networking.k8s.io/v1\n...".into(),
-    },
-).await?;
-```
+| Tipe | API / Varian | Catatan |
+| --- | --- | --- |
+| `KubeConfig` | `load_default() -> Result<KubeConfig, KubeConfigError>` (`$KUBECONFIG` → `~/.kube/config` → akun layanan dalam-klaster), `load_context(&path, &context)`, `from_endpoint(cluster, auth)`, `with_namespace(ns)`, `cluster()`, `auth()`, `namespace()` | Mengurai kubeconfig YAML dan JSON dalam Verum murni |
+| `ClusterEndpoint` | `server: Text`, `ca_bundle_pem: Maybe<Text>`, `insecure_skip_verify: Bool` | Titik akhir server API target dan kepercayaan TLS |
+| `AuthInfo` | `Token(Text)`, `ClientCertificate { cert_pem, key_pem }`, `ExecPlugin { command, args, env_json }`, `InCluster` | `KubeClient.connect` tidak mengeksekusi biner `ExecPlugin` secara langsung — ia mengembalikan `KubeError.Unauthorized` agar pemanggil melakukan pertukaran token eksternal |
+| `KubeConfigError` | `NotFound(Text)`, `InvalidYaml(Text)`, `ContextNotFound(Text)`, `NoAuth(Text)`, `IoFailure(Text)` (`Display`, `Debug`, `Eq`) | Galat pemuatan konfigurasi |
 
-## Backend mendatang {#future-backends}
+### CRUD klien, watch, dan galat (`core.mesh.k8s.client`) {#client-crud-watch-and-errors-core-mesh-k8s-client}
 
-Payung `mesh` sengaja dirancang agar dapat diperluas. Backend yang dilacak di
-luar xDS + K8s:
+| Tipe / Protokol | API / Varian |
+| --- | --- |
+| `KubeError` | `NotFound(Text)`, `Unauthorized(Text)`, `Forbidden(Text)`, `Conflict(Text)`, `ServerError { status, message }`, `InvalidResource(Text)`, `RequestTimeout`, `RateLimited { retry_after: Duration }`, `BadApiResponse(Text)`, `Cancelled` (`Display`, `Debug`, `Eq`) |
+| `K8sJsonResource` | Protokol dengan `fn from_kube_json(value: JsonValue) -> Result<Self, KubeError>` dan `fn to_kube_json(&self) -> JsonValue`. Implementasi bawaan: `JsonValue`, `Text`, `GatewayClass`, `Gateway`, `HTTPRoute`, `TLSRoute`. |
+| `ListOptions` | `new()`, `with_labels(selector)`, `with_fields(selector)`, `with_resource_version(v)`, `with_limit(n: UInt32)`, `with_continue(token)`, `with_timeout(Duration)` |
+| `Patch` | `StrategicMerge(Text)` (`application/strategic-merge-patch+json`), `JsonMerge(Text)` (`application/merge-patch+json`), `JsonPatch(Text)` (`application/json-patch+json`), `Apply { field_manager, body }` (`application/apply-patch+yaml` dengan `force=true`) |
+| `WatchEvent<T>` | `Added(T)`, `Modified(T)`, `Deleted(T)`, `Bookmark { resource_version }`, `Expired(Text)` (HTTP 410), `StreamError(KubeError)` |
+| `WatchStream<T>` | Streaming NDJSON melalui HTTP/1.1 (mentah atau chunked, batas baris 8 MiB) yang mengimplementasikan `AsyncIterator<Item = WatchEvent<T>>` (gunakan `.next().await`) dan `Stream<Item = WatchEvent<T>>` non-pemblokiran |
+| `KubeClient` | `connect(config)`, `namespace(&self) -> &Maybe<Text>`, `list<T>(api_version, resource, namespace, options)`, `get<T>(api_version, resource, namespace, name)`, `create<T>(api_version, resource, namespace, body)`, `patch<T>(api_version, resource, namespace, name, patch)`, `delete(api_version, resource, namespace, name)`, `watch<T>(api_version, resource, namespace, options, token) -> WatchStream<T>`, `close(&self)` |
 
-- Integrasi bidang kontrol Istio (dibangun di atas xDS)
-- Consul Connect
-- API tujuan Linkerd
-- Open Service Mesh (OSM)
+### Skema CRD Gateway API v1 (`gateway`, `httproute`, `tlsroute`) {#gateway-api-v1-crd-schemas-gateway-httproute-tlsroute}
 
-Semuanya berbagi filosofi tingkat Verum yang sama: objek protokol bertipe,
-galat bertipe, aliran asinkron untuk loop rotasi / rekonsiliasi, serta jaringan
-Verum murni di atas `core.net` dan `core.protobuf` tanpa pustaka klien C/C++
-eksternal.
+| Submodul | Tipe & Varian |
+| --- | --- |
+| `core.mesh.k8s.gateway` | `GatewayClass` (`name`, `controller_name`, `parameters_ref: Maybe<ParametersRef>`), `Gateway` (`name`, `namespace`, `gateway_class_name`, `listeners: List<K8sListener>`, `addresses: List<ListenerAddress>`), `K8sListener` (`Listener`: `name`, `port`, `protocol: ListenerProtocol` [`Http`, `Https`, `Tcp`, `Tls`, `Udp`, `Grpc`], `hostname`, `tls: Maybe<ListenerTls>`, `allowed_routes: AllowedRoutes`), `ListenerTls` (`mode: TlsMode` [`Terminate`, `Passthrough`], `certificate_refs: List<SecretObjectReference>`), `AddressType` (`IPAddress`, `Hostname`, `NamedAddress`), `FromNamespaces` (`All`, `Selector(Text)`, `Same`), `RouteGroupKind` |
+| `core.mesh.k8s.httproute` | `HTTPRoute` (`name`, `namespace`, `parent_refs: List<ParentReference>`, `hostnames`, `rules: List<HttpRouteRule>`), `HttpRouteRule` (`name`, `matches: List<HttpRouteMatch>`, `filters: List<HttpRouteFilter>`, `backend_refs: List<HttpBackendRef>`, `timeouts: Maybe<HttpTimeouts>`, `session_persistence: Maybe<SessionPersistence>`), `PathMatchType` (`Exact`, `PathPrefix`, `RegularExpression`), `HeaderMatchType` (`HExact`, `HRegularExpression`), `HttpPathModifier` (`ReplaceFullPath(Text)`, `ReplacePrefixMatch(Text)`), `SessionType` (`Cookie`, `HeaderStrategy`) |
+| `core.mesh.k8s.tlsroute` | `TLSRoute` (`name`, `namespace`, `parent_refs: List<ParentReference>`, `hostnames`, `rules: List<TlsRouteRule>`), `TlsRouteRule` (`name`, `backend_refs: List<TlsBackendRef>`), `TlsBackendRef` (`group`, `kind`, `name`, `namespace`, `port`, `weight`) |
+
+#### Keenam varian `HttpRouteFilter` (`core.mesh.k8s.httproute`) {#all-six-httproutefilter-variants-core-mesh-k8s-httproute}
+
+| Varian | Field publik |
+| --- | --- |
+| `RequestHeaderModifier` | `set: List<(Text, Text)>`, `add: List<(Text, Text)>`, `remove: List<Text>` |
+| `ResponseHeaderModifier` | `set: List<(Text, Text)>`, `add: List<(Text, Text)>`, `remove: List<Text>` |
+| `RequestRedirect` | `scheme: Maybe<Text>`, `hostname: Maybe<Text>`, `path: Maybe<HttpPathModifier>`, `port: Maybe<UInt16>`, `status_code: Maybe<UInt16>` |
+| `RequestMirror` | `backend: HttpBackendRef`, `percent: Maybe<UInt32>` |
+| `URLRewrite` | `hostname: Maybe<Text>`, `path: Maybe<HttpPathModifier>` |
+| `ExtensionRef` | `group: Text`, `kind: Text`, `name: Text` |
+
+## Status {#status}
+
+| Submodul | Status | Rangkaian kesesuaian |
+| --- | --- | --- |
+| `core.mesh.xds.error` | **partial** | [core-tests/mesh/xds/error](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/error) |
+| `core.mesh.xds.types` | **partial** | [core-tests/mesh/xds/types](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/types) |
+| `core.mesh.xds.resources` | **regression-only** | [core-tests/mesh/xds/resources](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/resources) |
+| `core.mesh.xds.client` | **unverified** | [core-tests/mesh/xds/client](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/client) |
+| `core.mesh.k8s.config` | **partial** | [core-tests/mesh/k8s/config](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/config) |
+| `core.mesh.k8s.gateway` | **regression-only** | [core-tests/mesh/k8s/gateway](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/gateway) |
+| `core.mesh.k8s.httproute` | **regression-only** | [core-tests/mesh/k8s/httproute](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/httproute) |
+| `core.mesh.k8s.client` | **unverified** | [core-tests/mesh/k8s/client](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/client) |
+| `core.mesh.k8s.tlsroute` | **unverified** | Belum ada direktori rangkaian tersendiri |
+
+## Lihat juga {#see-also}
+
+- [`core.net`](./net.md) — transpor klien TCP, TLS 1.3, dan HTTP/1.1 yang digunakan oleh `core.mesh`.
+- [`core.http2`](./http2.md) — pembingkaian HTTP/2 dan kodek HPACK yang menopang `AdsClient`.
+- [`core.protobuf`](./protobuf.md) — kodek kawat protobuf Verum murni yang digunakan oleh pengodean/pendekodean xDS v3.
+- [`core.security`](./security.md) — primitif SPIFFE/X.509 dan TLS untuk identitas mesh mTLS.
+- [`core.async`](./async.md) — `AsyncIterator`, `Stream`, dan `CancellationToken` yang menggerakkan `WatchStream<T>`.

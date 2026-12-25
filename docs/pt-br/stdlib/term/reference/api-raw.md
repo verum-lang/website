@@ -4,8 +4,10 @@ title: Referência da API — terminal bruto
 description: RawTerminal, EscapeWriter, TermCapabilities, CursorShape, área de transferência.
 locale: "pt-br"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "78c52bb79142897d"
+canonicalSha256: "de07b8cf3759e521"
 slug: "/pt-br/docs/stdlib/term/reference/api-raw"
+status: partial
+status_detail: "core-tests/term/raw/escape possui cobertura parcial no interpretador; as suítes backend, capability e clipboard permanecem não verificadas."
 ---
 
 # Referência da API — terminal bruto {#api-reference-raw-terminal}

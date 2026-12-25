@@ -5,14 +5,40 @@ description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — anlam ba
 status: partial
 locale: "tr"
 canonicalId: "stdlib/collections"
-canonicalSha256: "523ead1ba5c0afc6"
+canonicalSha256: "f4d3cc655e034a4e"
 slug: "/tr/docs/stdlib/collections"
 ---
 
 # `core.collections` — Listeler, Eşlemler, Kümeler, Çift Uçlu Kuyruklar {#core-collections-lists-maps-sets-deques}
 
-Anlam bakımından dürüst veri yapıları. Siz protokolle konuşursunuz; derleyici
-gerçekleşimi seçer.
+`core/rings.toml` içinde iki bağımlılık halkasına yayılan anlam bakımından dürüst veri yapıları:
+`collections.{list, map, set, slice}` **Halka 0 (`primitive`)** içinde yaşarken (`List`, `Map` ve `Set`, `core.prelude` tarafından otomatik olarak yeniden dışa aktarılır), `core.collections` şemsiyesi ve kalan tüm yapılar (çift uçlu kuyruklar, çoklu kümeler, yığınlar, B-ağaçları, önbellekler, olasılıksal özetler, trie yapıları, çizgeler, ayrık-küme ormanları ve ağırlıklı örnekleme) **Halka 2 (`data`)** içinde yer alır.
+
+```verum
+mount core.collections.{Deque, BinaryHeap};
+
+fn main() {
+    // List, Map ve Set core.prelude üzerinden kullanılabilir; diğer yapıları açıkça bağlayın.
+    let mut queue: Deque<Int> = Deque.new();
+    queue.push_back(10);
+    queue.push_back(20);
+    assert_eq(queue.pop_front(), Maybe.Some(10));
+
+    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
+    assert_eq(heap.pop(), Maybe.Some(9));
+}
+```
+
+### İçe aktarma (mount) özet tablosu — kök yeniden dışa aktarımları ve alt modül bağlantıları {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
+
+`core/collections/mod.vr` temel kapsayıcıları ve çeşitli özetleri `core.collections` kökünde yeniden dışa aktarırken, özelleşmiş yapılar tanımlandıkları alt modülden bağlanmalıdır:
+
+| İçe aktarma yüzeyi | Kullanılabilir öğeler |
+|---|---|
+| `core.prelude` *(otomatik)* | `List`, `Map`, `Set` |
+| `mount core.collections.prelude.*;` | `List`, `list`, `Map`, `map`, `Set`, `set`, `Deque`, `deque`, `BinaryHeap`, `BTreeMap`, `BTreeSet` |
+| `mount core.collections.{...};` *(kök yeniden dışa aktarımları)* | `List` (+ yineleyiciler, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, yineleyiciler, `map`), `Set` (+ yineleyiciler, `set`), `Multiset` (+ yineleyiciler), `Deque` (+ yineleyiciler, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ girdiler, yineleyiciler, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`*_PRECISION`, `CountMinSketch`/`CountMinError`, sabitler `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
+| **Alt modül bağlantısı gerekli** *(kökte yeniden dışa aktarılmaz)* | `core.collections.lru.LruCache`, `core.collections.reservoir.Reservoir`, `core.collections.trie.Trie`, `core.collections.graph.{Edge, UEdge}`, `core.collections.adjacency_list.AdjacencyList`, `core.collections.toposort.{TopoGraph, TopoError}`, `core.collections.union_find.{UnionFindInt, UnionFind}`, `core.collections.alias_sampler.{AliasSampler, AliasError}` |
 
 ## Modül durumu {#module-status}
 
@@ -43,7 +69,7 @@ veya başka bir koleksiyonu kapsamaz.
 |---|---|
 | **complete** | **stable** durumunun gerektirdiği her şey ve buna ek olarak uyumluluk envanterinin en üst düzey işareti için belirlediği kapsam çıtası: özellik testleriyle sabitlenmiş cebirsel yasalar, doğrulanmış standart kütüphane çapraz tümleşimi ve modülün denetim bulgularının çözüme kavuşturulmuş veya yönlendirilmiş olması. Tamamlanma ayrıca hem yorumlayıcıda hem de yerel AOT arka ucunda uçtan uca denetimler gerektirir; tek başına **stable** bunu ima etmez. |
 | **stable** | Kapsanan test paketi yorumlayıcı altında geçer. Yerel kapsam ayrıca belirtilmelidir; bu durum arka uç denkliğini tesis etmez. Bkz. [ortak durum kuralı](./status-convention.md#status-keywords). |
-| **partial** | API'nin yalnızca bir alt kümesi ölçülmüş kapsama sahiptir. Kullanmadan önce arka uca özgü sınırlamalara başvurun; tek başına geçen veya yoksayılmamış bir test üretim güvenliği garantisi değildir. |
+| **partial** | API'nin yalnızca bir alt kümesi uyumluluk kapsamına sahiptir. Kullanmadan önce arka uca özgü sınırlamalara başvurun; tek başına geçen veya yoksayılmamış bir test üretim güvenliği garantisi değildir. |
 | **regression-only** | Modül, üst düzey standart kütüphane / dil düzeyindeki kusurlar nedeniyle kapılıdır. Genel API testleri devre dışı bırakılmıştır; yalnızca `@ignore` ile işaretlenmiş gerileme testleri kusur biçimlerini kilitler. Üretimde kullanmayın. |
 | **undocumented** | Bu başvurudaki dokümantasyon yetkilidir ve modül `core-tests/` uyumluluk paketi üzerinden yönlendirilmez. Geçerli sayfa kaynağın en iyi çabayla alınmış bir anlık görüntüsüdür; çalışma zamanı davranışından sapabilir. |
 | **unverified** | Uyumluluk paketi bu modüle karşı çalıştırılmamıştır; dolayısıyla satırındaki hiçbir şey bir ölçüm değildir. **undocumented** durumundan farklıdır: modül `core-tests/` içine yönlendirilmiştir, ancak bir sonuç talep etmeye başlayan canlılık denetiminden bu yana hiçbir sonuç kaydedilmemiştir. |
@@ -56,7 +82,7 @@ veya başka bir koleksiyonu kapsamaz.
 | `multiset.vr` | **partial** | [core-tests/collections/multiset](https://github.com/verum-lang/verum/tree/main/core-tests/collections/multiset) — yapıcılar, ödünç alınmış sorgular, sayı cebiri ve kesintiye uğrayan tutma (`retain`) yorumlayıcıda geçer. Afin bir anahtarla yerel yinelemeli ekleme yanlış sayı bildirebilir. [Multiset](#multiset-hash-bag-with-multiplicities). |
 | `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — yorumlayıcı kapsamı sarma sınırında `get`, `get_mut`, `contains`, `clear` + yeniden doldurma, `with_capacity`, tekil uç durumları, tekrarlı `push_front`, boşalana kadar tüketip yeniden doldurma ve dönüşümlü ekleme/çıkarmayı içerir. |
 | `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — oluşturma, her varyantta `push_pop` ve `replace`, `try_push`, tekiller, her iki sırada ekleme, yinelenenler, liste dönüşümleri, `clear` ve toplu boşaltma güvenli dizinli erişiciler kullanılarak kapsanmıştır. |
-| `btree.vr` | partial | Yorumlayıcı dolu eşlemlerde ekleme, değiştirilebilir arama ve silmeyi destekler. Testler kök bölünmelerini, birleştirmeyi ve kullanıcı tanımlı anahtarların sıralanmasını sınar. [B-ağacı testleri](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) |
+| `btree.vr` | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — yorumlayıcı ekleme, değiştirilebilir arama, silme, kök bölünmeleri, birleştirme ve kullanıcı tanımlı anahtarların sıralanmasını sınar; envanter durumu `regression-only`dir. |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — ödünç alınmış erişim, anahtara göre arama, afin elemanların kararlı sıralanması, ardışık parçalar (`chunks`) ve pencere ile bölme yineleyicilerinin ilk sonucu yorumlayıcıda kapsanmıştır. [Dilim yardımcıları](#slice-utilities-slice-vr) |
 | `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — yenilik sırası, çakışmalar ve sahiplenilmiş değiştirme değerleri yorumlayıcıda kapsanmıştır. [Önbellekler](#caches) |
 | `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — canlı değer ödünç alma, son tarih dolumu, temizleme ve kapasite tahliyesi yorumlayıcıda sınanır; envanter durumu `regression-only`dir. [Önbellekler](#caches) |
@@ -69,7 +95,7 @@ veya başka bir koleksiyonu kapsamaz.
 | `alias_sampler.vr`  | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — `AliasSampler` oluşturma RNG ve sarmalayıcı-kayıt yerleşimine bağlı kapılıdır; `AliasError` varyantları kapsanmıştır. |
 | `toposort.vr` | **unverified** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — [Çizge koleksiyonları](#graph-collections) bağımlılık sırasını, çakışmaları, yinelenen kenarları, döngüleri ve tüketen gezinmeyi açıklar; envanter durumu `unverified`dır. |
 | `trie.vr` | **partial** | [core-tests/collections/trie](https://github.com/verum-lang/verum/tree/main/core-tests/collections/trie) — tam arama, ön ek sıralama, boş anahtarlar ve afin değer sahipliği yorumlayıcıda kapsanmıştır. [Bayt trie](#byte-trie) |
-| `union_find.vr` | Yoğun ve jenerik ormanlar | [Paylaşılan sorgular, sıkıştırma ve anahtar çakışmaları](#unionfindint-and-unionfind-disjoint-set-union) |
+| `union_find.vr` | **unverified** | [core-tests/collections/union_find](https://github.com/verum-lang/verum/tree/main/core-tests/collections/union_find) — yol sıkıştırma ve çakışma işlemeli yoğun (`UnionFindInt`) ve jenerik (`UnionFind<T>`) ayrık-küme ormanları; envanter durumu `unverified`dır. [Ayrık küme birleşimi](#unionfindint-and-unionfind-disjoint-set-union) |
 
 ### Bayt trie {#byte-trie}
 
@@ -89,6 +115,24 @@ sonra yapılan bir en uzun ön ek araması hata verebilir. Yerel derleyici ayrı
 sabit boyutlu dizi anahtarlarını bayt dilimlerine dönüştürürken reddedebilir.
 
 ### Çizge koleksiyonları {#graph-collections}
+
+#### Kenar sözlüğü (`core.collections.graph`) {#edge-vocabulary-core-collections-graph}
+
+`core.collections.graph`, hem `core.collections.adjacency_list` hem de `core.math.graph` tarafından kullanılan paylaşılan yönlü kenar türlerini tanımlar. Doğrudan `mount core.collections.graph.{Edge, UEdge};` yoluyla bağlayın (`core.collections` üzerinde yeniden dışa aktarılmaz).
+
+```verum
+public type Edge<V, L> is {
+    public src: V,
+    public tgt: V,
+    public label: L,
+};
+
+public type UEdge<V> is Edge<V, ()>;  // etiketsiz yönlü kenar
+```
+
+`Edge<V, L>`, `V: Clone` ve `L: Clone` olduğunda `Clone` uygular.
+
+#### `AdjacencyList<V, L>` ve `TopoGraph<N>` {#adjacencylist-and-topograph}
 
 `AdjacencyList<V, L>` köşe ekleme sırasını korur. `add_edge` her iki uç noktayı
 da kaydeder, paralel kenarları ekleme sırasıyla korur ve etiketi kenarın içine
@@ -135,6 +179,7 @@ farklı sonuçlar döndürebilir.
 | `count_min.vr` | `CountMinSketch` — "X ne sıklıkla görüldü?" frekansı |
 | `reservoir.vr` | `Reservoir<T>` — Algorithm R tekdüze akış örneklemi |
 | `consistent_hash.vr` | `ConsistentHashRing` — Ketama uyumlu dağılım |
+| `alias_sampler.vr` | `AliasSampler`, `AliasError` — O(1) ağırlıklı örnekleme için Walker'ın takma ad yöntemi |
 
 Her koleksiyon, eleman türleri için kullanılabilir olan protokolleri bildirir.
 Örneğin `List<T>`, `IntoIterator` uygular ve `list.iter()`, `Iterator` uygulayan
@@ -923,11 +968,15 @@ eşit karşılaştırılır.
 
 Halka arabellek. Her iki uçta O(1) ekleme/çıkarma.
 
-| | |
+| Yapıcı | Davranış |
 |---|---|
-| `Deque.new()` |  |
-| `Deque.with_capacity(cap)` |  |
-| `let q = [1, 2, 3]` |  |
+| `Deque.new()` | Boş bir çift uçlu kuyruk oluşturur. |
+| `Deque.with_capacity(cap)` | En az `cap` eleman için önceden yer ayırır (tahsis hatasında panikler). |
+| `Deque.try_with_capacity(cap)` | `Maybe<Deque<T>>` döndüren hata verebilir ön tahsis. |
+| `Deque.from(list)` | Sahiplenilmiş bir `List<T>` içinden elemanları taşır (`From<List<T>>`). |
+| `Deque.from_list(&list)` | Ödünç alınmış bir `List<T>` içinden elemanları klonlar (`T: Clone`). |
+| `Deque.from_iter(iter)` | Herhangi bir `Iterator<Item = T>` tüketerek bir çift uçlu kuyruk oluşturur. |
+| `deque(&[1, 2, 3])` | Bir dilimden (`T: Clone`) klonlayan kolaylık yardımcısı (`core.collections` üzerinde yeniden dışa aktarılır). |
 
 ```verum
 q.len()  q.is_empty()  q.capacity()
@@ -1336,21 +1385,30 @@ hedefini veya `sort_by` içindeki karşılaştırıcı çağrısını reddedebil
 |---|---|---|
 | `List<T>` | büyüyebilir ardışık arabellek, çarpan = 2 | `@repr(contiguous, growth = N)` geçersiz kılınabilir |
 | `Map<K,V>` | kaynakta Robin Hood yoklaması; ayrı yorumlayıcı depolaması | Bkz. [Map desteği](#map-support); kaynak ve yorumlayıcı ayrı girdi temsilleri kullanır. |
-| `Set<T>` | Swiss-set | `Map` ile aynı |
+| `Set<T>` | Robin Hood `Map<T, ()>` | `Map<T, ()>` üzerinde ince sarmalayıcı; sıradan bağımsız `Eq` ve `Hash` miras alır |
+| `Multiset<T>` | Robin Hood `Map<T, Int>` | önbellekli toplam `cardinality()` ve farklı sayı `distinct_len()` |
 | `BTreeMap<K,V>` | minimum derecesi 6 olan B-ağacı | düğüm başına en fazla on bir anahtar |
 | `BTreeSet<T>` | `BTreeMap<T, ()>` | `T: Ord` ile sıralı |
 | `BinaryHeap<T>` | dizi destekli ikili yığın | ikili yerleşim |
 | `Deque<T>` | halka arabellek | döndürme yalnızca işaretçi güncellemesidir |
 
----
+## Karmaşıklık karşılaştırması {#complexity-comparison}
 
-## Ayrıca bkz. {#see-also}
+| Koleksiyon | Arama / Erişim | Ekleme | Silme | Uçlardan ekleme / çıkarma | Sıralı yineleme |
+|---|---|---|---|---|---|
+| `List<T>` | Dizine göre `O(1)`; arama `O(n)` | Sona `O(1)`*, ortaya `O(n)` | Sondan / `swap_remove` `O(1)`, sıralı `O(n)` | Sona `O(1)`*, başa `O(n)` | Dizin sırası |
+| `Deque<T>` | Dizine göre `O(1)` | Başa/sona `O(1)`*, ortaya `O(n)` | Baştan/sondan `O(1)`, ortadan `O(n)` | Her iki uç `O(1)`* | Ekleme / kuyruk sırası |
+| `Map<K, V>` | Ort. `O(1)` | Ort. `O(1)`* | Ort. `O(1)` | — | Belirtilmemiş |
+| `Set<T>` | Ort. `O(1)` | Ort. `O(1)`* | Ort. `O(1)` | — | Belirtilmemiş |
+| `Multiset<T>` | Ort. `O(1)` | Ort. `O(1)`* | Ort. `O(1)` | — | Belirtilmemiş |
+| `BTreeMap<K, V>` / `BTreeSet<T>` | `O(log n)` | `O(log n)` | `O(log n)` | Min/maks `O(log n)` (`pop_first`/`pop_last`) | Artan `Ord` sırası |
+| `BinaryHeap<T>` / `MinHeap<T>` | Maks/min bakma `O(1)` | `O(log n)` | Maks/min çıkarma `O(log n)` | `O(log n)` | `drain_sorted` / `into_sorted_list` üzerinden (`O(n log n)`) |
+| `LruCache<K, V>` | Ort. `O(1)` | Ort. `O(1)` | Ort. `O(1)` | LRU tahliyesi `O(1)` | Yenilik sırası |
+| `Trie<V>` | `O(\|key\|)` bayt | `O(\|key\|)` bayt | `O(\|key\|)` bayt | — | Ön ek gezintisi |
+| `UnionFindInt` / `UnionFind<T>` | `O(α(n))`* (`find`), `O(log n)` (`representative`) | `O(1)` | — | — | — |
+| `AliasSampler` | Ağırlıklı çekim başına `O(1)` | Kurulum `O(n)` (`from_weights`) | — | — | — |
 
-- **[base](/tr/docs/stdlib/base)** — `Iterator` protokolü ve bağdaştırıcılar.
-- **[text](/tr/docs/stdlib/text)** — `Text` (anlamsal olarak "Unicode skalerleri koleksiyonu").
-- **[math](/tr/docs/stdlib/math)** — sabit genişlikli bit vektörleri (`core.math.bitvec.BitVec`) ve matematiksel koleksiyonlar.
-- **[sync](/tr/docs/stdlib/sync)** — kilitleme sarmalayıcıları (`Mutex<List<T>>`, vb.).
-- **[Dil → örüntüler](/tr/docs/language/patterns)** — bu türler üzerinde dilim, kayıt, kalan örüntüleri.
+*\* Yeniden boyutlandırma veya yol sıkıştırma adımları boyunca amortize karmaşıklık.*
 
 ---
 
@@ -1475,7 +1533,7 @@ let upper_bound = cms.estimate(b"user:alice");   // fazla bildirebilir ama asla 
 ```
 
 Cormode ve Muthukrishnan 2005. Genişlik w = ⌈e / ε⌉, derinlik d =
-⌈ln(1/δ)⌉. Doygunlaşan u32 hücreleri — 4 milyarı aşan sıcak öğelerde bile
+⌈ln(1/δ)⌉. Doygunlaşan `UInt32` hücreleri — 4 milyarı aşan sıcak öğelerde bile
 taşma sarması olmaz.
 
 ### `Reservoir<T>` {#reservoir}
@@ -1523,8 +1581,8 @@ let primary: Maybe<Text> = ring.node_for_key(b"session:42");
 let replicas: List<Text> = ring.nodes_for_key(b"key", 3);
 ```
 
-Ketama uyumlu konum türetme — sanal düğüm konumları LE u64 olarak
-`sha256(node_name + "-" + decimal(vnode_idx))[..8]` şeklindedir. Memcached
+Ketama uyumlu konum türetme — sanal düğüm konumları küçük sonlu (little-endian)
+`UInt64` olarak `sha256(node_name + "-" + decimal(vnode_idx))[..8]` şeklindedir. Memcached
 Ketama, Redis ring_hash, Envoy `ring_hash` yük dengeleyicisi ile kablo
 uyumludur.
 
@@ -1532,6 +1590,45 @@ Tek bir düğüm eklemek/kaldırmak yalnızca `key_count / node_count` kadar
 girdiyi taşır (tutarlı karma alma özelliği). `nodes_for_key(key, N)`
 tercih sırasıyla N farklı düğüm döndürür — önce birincil, ardından
 kopyalar.
+
+---
+
+## `AliasSampler` — O(1) ağırlıklı örnekleme (`core.collections.alias_sampler`) {#aliassampler-o-1-weighted-sampling-core-collections-aliassampler}
+
+Walker'ın takma ad yöntemi (Vose'un `O(n)` iki kuyruklu algoritmasıyla oluşturulur), modulo yanlılığını ortadan kaldırmak için reddetme örneklemeli CSPRNG entropisi (`random_u64`) kullanarak sonlu, negatif olmayan keyfi ağırlıklardan çekim başına `O(1)` sürede ayrık dizinler çeker. Açıkça `core.collections.alias_sampler` üzerinden bağlayın (`core.collections` üzerinde yeniden dışa aktarılmaz).
+
+```verum
+public type AliasError is
+    | EmptyWeights
+    | NonFiniteWeight(Int)
+    | NegativeWeight(Int);
+
+public type AliasSampler is { /* olasılık + takma ad tabloları */ };
+
+implement AliasSampler {
+    public fn from_weights(weights: &[Float]) -> Result<AliasSampler, AliasError>;
+    public fn sample(&self) -> Int;                           // 0..self.len() aralığında dizin
+    public fn sample_from<T: Clone>(&self, items: &[T]) -> T; // örneklenen öğenin klonu
+    public fn len(&self) -> Int;
+}
+```
+
+`AliasError`, `Display`, `Debug`, `PartialEq` ve `Eq` uygular. Ağırlıklar normalize edilmemiş olabilir; sıfır ağırlık hiçbir zaman örneklenmezken, boş bir dilim veya tümü sıfır olan bir ağırlık vektörü `AliasError.EmptyWeights` döndürür.
+
+```verum
+mount core.collections.alias_sampler.{AliasSampler, AliasError};
+
+fn pick_backend() -> Result<Text, AliasError> {
+    let weights: [Float; 3] = [1.0, 3.0, 6.0];
+    let sampler = AliasSampler.from_weights(&weights[..])?;
+    let backends: [Text; 3] = ["canary".clone(), "eu-west".clone(), "us-east".clone()];
+    Result.Ok(sampler.sample_from(&backends[..]))
+}
+```
+
+:::note{title="Geçerli uyumluluk durumu"}
+`core.collections.alias_sampler`, uyumluluk envanterinde **regression-only** durumunu taşır: `AliasError` varyantları kapsanmıştır; `AliasSampler` oluşturma ise [Koleksiyon mimarisi](#collection-architecture) altında belirtilen modüller arası çözümleme sınırlaması nedeniyle kapılı kalmaktadır.
+:::
 
 ---
 
@@ -1693,3 +1790,13 @@ dolayısıyla geçişli olarak ulaşılan bir standart kütüphane gövdesi — 
 modülünü programın hiçbir zaman doğrudan bağlamadığı (`mount`) bir gövde —
 ilgisiz bir işleve düşebilir. Dördü de bu modüller arası çağrı çözümleme
 sınırlamasını paylaşır.
+
+---
+
+## Ayrıca bkz. {#see-also}
+
+- **[base](/tr/docs/stdlib/base)** — `Iterator` protokolü ve bağdaştırıcılar.
+- **[text](/tr/docs/stdlib/text)** — `Text` (anlamsal olarak "Unicode skalerleri koleksiyonu").
+- **[math](/tr/docs/stdlib/math)** — sabit genişlikli bit vektörleri (`core.math.bitvec.BitVec`) ve matematiksel koleksiyonlar.
+- **[sync](/tr/docs/stdlib/sync)** — kilitleme sarmalayıcıları (`Mutex<List<T>>`, vb.).
+- **[Dil → örüntüler](/tr/docs/language/patterns)** — bu türler üzerinde dilim, kayıt, kalan örüntüleri.

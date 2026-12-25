@@ -2,13 +2,17 @@
 sidebar_position: 13
 title: "regions — phép tính vùng Tofte-Talpin"
 description: "Các kiểu dữ liệu đại số và hàm kiểm tra thoát để mô hình hóa vùng Tofte-Talpin, môi trường thời gian sống và tập hợp vùng."
+status: unverified
+status_detail: "Vòng 5 (domain). core-tests/security/regions vẫn chưa được kiểm chứng trong danh mục tuân thủ; các arena thế hệ thời gian chạy nằm trong core.mem.arena."
 locale: "vi"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "5a0776447d782ed6"
+canonicalSha256: "25e8b737b05c1dbe"
 slug: "/vi/docs/stdlib/security/regions"
 ---
 
 # `core.security.regions` — phép tính vùng {#core-security-regions-region-calculus}
+
+**Vòng 5 (`domain`) — Mô hình phép tính vùng Tofte-Talpin đại số**
 
 ## Mô-đun này thực sự là gì? {#what-is-this-module-really}
 

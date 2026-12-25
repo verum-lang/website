@@ -1,195 +1,321 @@
 ---
 sidebar_position: 22
-title: "redis（Redis 子系統）"
-description: "多用途 Redis 子系統 — RESP3 客戶端 + 指令 + 發布/訂閱 + 串流 + 交易 + 指令碼。"
+title: "redis（Redis 用戶端）"
+description: "位於 Ring 5 的多用途 Redis 用戶端 — RESP2/RESP3 編解碼器、具備流暢 RedisConfig 建構器的連線池化 TCP 用戶端、46 個具型別指令、Streams、Pub/Sub 發佈、MULTI/EXEC 交易與 Lua 指令碼。"
 status: regression-only
 locale: "zh-tw"
 canonicalId: "stdlib/redis"
-canonicalSha256: "d35cd1e5e28c14c7"
+canonicalSha256: "f37a04cbb98100be"
 slug: "/zh-tw/docs/stdlib/redis"
 ---
 
-# `core.redis` — 多用途 Redis 子系統 {#core-redis-multi-purpose-redis-subsystem}
+# `core.redis` — 多用途 Redis 用戶端 {#core-redis-multi-purpose-redis-client}
 
-Redis 客戶端透過 TCP 傳送 RESP2 與 RESP3 指令。標準程式庫提供快取、發布/訂閱（pub/sub）、串流（streams）、交易（transactions）與指令碼（scripting）的指令輔助函式。
+`core.redis` 是位於 **Ring 5（領域層）** 的多用途 Redis 用戶端，透過 TCP（`core.net.tcp`）以 RESP3（支援自動降級為 RESP2）通訊。它結合了受號誌（semaphore）限制的連線池與具型別包裝函式，涵蓋字串、鍵與 TTL、串列、雜湊表、集合、有序集合、Streams、Pub/Sub 發佈、管線化 `MULTI`/`EXEC` 交易以及伺服器端 Lua 指令碼。
 
-## 架構組成 {#architectural-composition}
+**何時選用 `core.redis` 與 `core.cache`：**
 
-協定模組負責編碼指令並解碼回覆。客戶端使用信號量（semaphore）來限制並行請求數，並維護閒置 TCP 連線集區。每個指令或管線（pipeline）都會持有一個許可，直到收到最終回覆為止。若發生 socket 讀取、寫入或解碼失敗，系統會捨棄該連線並釋放其許可，下一個請求即可開啟新連線。
+- 當應用程式碼僅需與後端無關、具備 TTL 與計數器的鍵值快取時，請使用 [`core.cache`](/zh-tw/docs/stdlib/cache)（由 `RedisCacheAdapter` 支援）。
+- 當需要使用管線（pipeline）、Streams、消費者群組（consumer groups）、雜湊表、集合、有序集合、`SCAN`、`MULTI`/`EXEC`、`PUBLISH` 或 Lua `EVAL`/`EVALSHA` 時，請直接使用 `core.redis`（或透過 `RedisCacheAdapter.client()` 借用 `&RedisClient`）。
 
-**建構於**底層標準程式庫子系統之上：
-
-| 相依項目 | 提供功能 |
-|---|---|
-| `core.net.tcp` | 傳輸層 |
-| `core.async` | 並行機制 |
-| `core.sync.{rwlock, semaphore}` | 連線集區原語 |
-
-完全不引入新的低階原語 — 每個協定層面的處理皆委派給正準子系統。
-
-## 檔案配置 {#layout}
-
-| 檔案 | 內容 |
-|---|---|
-| `protocol.vr` | RESP2 / RESP3 訊框封裝（`RespValue`、`RespError`、`encode`、`decode`） |
-| `client.vr` | `RedisClient`、`RedisConfig`、`RedisError`、`connect`、`connect_url`、`exec`、`exec_bytes`、`exec_pipeline` |
-| `commands.vr` | 常見指令集的強型別包裝函式 |
-| `pubsub.vr` | `PubSubMessage`、`publish` + 訂閱者迴圈 |
-| `transaction.vr` | `TxResult`、MULTI/EXEC 交易指令碼 |
-| `stream.vr` | `StreamEntry`、`xadd` / `xrange` / `xread` / `xreadgroup` / `xack` / `xgroup_create` |
-| `script.vr` | `script_load`、`eval`、`evalsha`、`script_exists`、`script_flush` |
-
-## RESP 協定模型 {#resp-protocol-model}
+## 快速開始 {#quick-start}
 
 ```verum
-// RESP3（而非 RESP2）：共十六個分支，且空值以獨立變體表示，
-// 而非在承載資料中使用 `Maybe`。
-public type RespValue is
-    | SimpleString(Text)                  // "+OK"
-    | Error_(Text)                        // "-ERR msg"  (trailing _)
-    | Integer(Int)                        // ":42"
-    | BulkString(List<Byte>)              // "$N\r\n..."
-    | NullBulk                            // "$-1"
-    | NullArray                           // "*-1"
-    | Array(List<RespValue>)              // "*N\r\n..."
-    | Boolean(Bool)                       // "#t" / "#f"
-    | Double(Float)                       // ","
-    | BigNumber(Text)                     // "("
-    | BulkError { code: Text, message: Text }
-    | VerbatimString { format: Text, content: Text }
-    | MapValue(List<(RespValue, RespValue)>)
-    | SetValue(List<RespValue>)
-    | Push(List<RespValue>)               // out-of-band, pub/sub
-    | Nil_;
+mount core.redis.{
+    RedisConfig, RedisError, connect, exec_pipeline, redis_config_default,
+};
+mount core.redis.commands as cmd;
 
-public type RespError is
-    | UnexpectedEof
-    | InvalidPrefix(Byte)                 // carries the offending byte
-    | InvalidUtf8(Text)
-    | InvalidInteger(Text)
-    | InvalidBulkLength(Int)
-    | InvalidArrayLength(Int)
-    | TooDeep  { depth: Int, limit: Int }
-    | TooLarge { size: Int, limit: Int };
+async fn counter_and_pipeline() -> Result<Int, RedisError> {
+    let cfg: RedisConfig = redis_config_default()
+        .with_address("127.0.0.1:6379")
+        .with_db(0)
+        .with_pool_size(16)
+        .with_client_name("orders-worker");
+
+    let client = connect(cfg).await?;
+    cmd.ping(&client).await?;
+
+    cmd.set_ex(&client, &"session:1", "ready".as_bytes(), 60).await?;
+    let val = cmd.get_text(&client, &"session:1").await?;
+    assert_eq(val, Maybe.Some("ready"));
+
+    // 在單一連線池連線上於一次往返內傳送多個指令。
+    let batch: List<List<Text>> = [
+        ["INCRBY", "quota:1", "5"],
+        ["TTL", "session:1"],
+    ];
+    let _replies = exec_pipeline(&client, &batch).await?;
+    cmd.incr(&client, &"quota:1").await
+}
 ```
 
-`RespValue` 實作了 `PartialEq`。當兩個回覆的變體相符且其承載資料相等時，兩者比較為相等。陣列、集合與映射會依序比較其儲存的項目。帶有 NaN 承載資料的 `Double` 與自身比較為不相等，包括巢狀回覆內的情況。
+## 模組配置 {#module-layout}
 
-有兩個名稱帶有尾隨底線 — `Error_` 與 `Nil_` — 因為不帶底線的名稱會與序言（prelude）衝突。
+| 模組 | 匯出內容 |
+| --- | --- |
+| `core.redis` | 根目錄重新匯出：`RedisClient`、`RedisConfig`、`RedisError`、`redis_config_default`、`connect`、`connect_url`、`exec`、`exec_bytes`、`exec_pipeline`、`RespValue`、`RespError`、`PubSubMessage`、`publish`、`TxResult`、`transaction_run`、`StreamEntry`、`xadd`、`xrange`、`xread`、`xreadgroup`、`xack`、`xgroup_create`、`script_load`、`eval`、`evalsha`、`script_exists`、`script_flush`。 |
+| `core.redis.protocol` | RESP2/RESP3 線路編解碼器：`RespValue`、`RespError`、`encode`、`encode_command`、`encode_command_text`、`Cursor`、`cursor_new`、`decode`。 |
+| `core.redis.client` | 連線池化 TCP 用戶端、`RedisConfig` 與流暢建構器、`RedisError`、`connect`、`connect_url`、`exec`、`exec_bytes`、`exec_pipeline`。 |
+| `core.redis.commands` | 46 個具型別 `async` 指令包裝函式，涵蓋字串、鍵與 TTL、串列、雜湊表、集合、有序集合與伺服器管理。 |
+| `core.redis.stream` | `StreamEntry`（具 `id()` / `fields()` 存取子）、`xadd`、`xrange`、`xread`、`xreadgroup`、`xack`、`xgroup_create`。 |
+| `core.redis.pubsub` | `PubSubMessage` 代數資料型別與 `publish`。 |
+| `core.redis.transaction` | `TxResult` 與 `run_simple`（在根目錄重新匯出為 `transaction_run`）。 |
+| `core.redis.script` | `script_load`、`eval`、`evalsha`、`script_exists`、`script_flush`。 |
 
-空值是一個獨立變體，而不是承載資料中的 `Maybe`：`NullBulk` 與 `NullArray` 不同於空的 `BulkString` 或 `Array`，這是 Redis 本身區分的語意，若使用 `Maybe<List<Byte>>` 則會將其扁平化而失去區別。
+## 用戶端組態與連線池 {#client-configuration-and-connection-pool}
 
-每個剖析錯誤都會明確指出所見的異常。`InvalidPrefix` 攜帶該位元組，`TooDeep` 與 `TooLarge` 則同時攜帶實際值與上限 — 因此呼叫端無需重新讀取訊框即可回報失敗。這裡沒有籠統的 `InvalidFrame`，也沒有 `IntegerOverflow`。
+`RedisConfig` 將所有欄位保持私有，並衍生 `Clone` 與 `Debug`。請從 `redis_config_default()` 開始（預設連線至 `127.0.0.1:6379`、資料庫 `0`、`pool_size = 16`、`command_timeout_ms = 5_000`、`connect_timeout_ms = 5_000`、`tls = false`、`cluster_mode = false`、`max_redirects = 6`），再鏈式呼叫流暢的 `with_*` 建構器：
 
-解碼器具備二進位安全性：`BulkString` 持有 `List<Byte>` 並逐位元組保留非 UTF-8 承載資料。UTF-8 轉換發生在上層指令邊界。
+| 建構器／方法 | 簽章 | 備註 |
+| --- | --- | --- |
+| `redis_config_default` | `fn redis_config_default() -> RedisConfig` | 標準的單節點預設組態。 |
+| `with_address` | `fn with_address(mut self, address: Text) -> RedisConfig` | 設定 `"host:port"` 端點。 |
+| `with_username` | `fn with_username(mut self, username: Text) -> RedisConfig` | 選用的 Redis 6+ ACL 使用者名稱。 |
+| `with_password` | `fn with_password(mut self, password: Text) -> RedisConfig` | 選用的 `AUTH` 密碼。 |
+| `with_db` | `fn with_db(mut self, db: Int { >= 0, <= 15 }) -> RedisConfig` | 交握後透過 `SELECT` 選取的邏輯資料庫編號。 |
+| `with_pool_size` | `fn with_pool_size(mut self, pool_size: Int { >= 1, <= 1024 }) -> RedisConfig` | 最大並行指令／管線數（號誌許可數）。 |
+| `with_command_timeout_ms` | `fn with_command_timeout_ms(mut self, ms: Int { >= 1 }) -> RedisConfig` | 每個通訊端讀寫逾時時間（毫秒）。 |
+| `with_connect_timeout_ms` | `fn with_connect_timeout_ms(mut self, ms: Int { >= 1 }) -> RedisConfig` | TCP 連線逾時預算（毫秒）。 |
+| `with_tls` | `fn with_tls(mut self, enabled: Bool) -> RedisConfig` | 目前會在開啟通訊端前以 `RedisError.Network` 拒絕（TLS 傳輸尚未接線）。 |
+| `with_cluster_mode` | `fn with_cluster_mode(mut self, enabled: Bool) -> RedisConfig` | 將 `MOVED` / `ASK` 回覆作為 `RedisError.Backend` 浮現，供呼叫端處理。 |
+| `with_client_name` | `fn with_client_name(mut self, name: Text) -> RedisConfig` | 隨 `HELLO 3 ... SETNAME` 傳送的用戶端名稱。 |
+| `address` | `fn address(&self) -> &Text` | 借用已設定的 `"host:port"` 字串。 |
 
-## RedisClient {#redisclient}
+### 連線與底層執行 {#connecting-and-low-level-execution}
+
+| 函式 | 簽章 | 行為 |
+| --- | --- | --- |
+| `connect` | `async fn connect(config: RedisConfig) -> Result<RedisClient, RedisError>` | 開啟初始 TCP 連線、協商 `HELLO 3`（若伺服器不認識 `HELLO` 則退回 RESP2 `AUTH`）、選取非零 `db`，並初始化 LIFO 連線池。 |
+| `connect_url` | `async fn connect_url(url: &Text) -> Result<RedisClient, RedisError>` | 剖析 `redis://[user[:pass]@]host:port[/db]`（`db` 介於 `0..=15`）。`rediss://` 會將 `tls = true` 並在連線前以 `RedisError.Network` 失敗。 |
+| `exec` | `async fn exec(client: &RedisClient, args: &[Text]) -> Result<RespValue, RedisError>` | 在連線池連線上執行單一文字引數指令。 |
+| `exec_bytes` | `async fn exec_bytes(client: &RedisClient, args: &List<List<Byte>>) -> Result<RespValue, RedisError>` | 位元組安全的單一指令執行。 |
+| `exec_pipeline` | `async fn exec_pipeline(client: &RedisClient, commands: &List<List<Text>>) -> Result<List<RespValue>, RedisError>` | 在單一連線池連線上寫入所有 `commands` 並依序讀取所有回覆。 |
+
+每次 `exec`、`exec_bytes` 或 `exec_pipeline` 呼叫都會為整個往返持有一個號誌許可；若發生通訊端 I/O 或解碼失敗，系統會捨棄該連線而非歸還至連線池，並釋放其許可。
+
+### `RedisError` {#rediserror}
+
+`RedisError` 實作 `Display` 與 `Debug`：`NotFound(Text)`、`Network(Text)`、`Auth(Text)`、`InvalidReply(Text)`、`TypeMismatch { public expected: Text, public found: Text }`、`RedirectLoop { public hops: Int }` 以及 `Backend(Text)`。
+
+## 具型別指令（`core.redis.commands`） {#typed-commands-core-redis-commands}
+
+`core.redis.commands` 中的所有 46 個指令函式皆為 `pub async fn`，以 `client: &RedisClient` 作為第一個參數，並回傳 `Result<T, RedisError>`。位元組安全的變更操作接收 `&[Byte]` 或 `&[List<Byte>]`，並經由 `exec_bytes` 派送。
+
+### 字串（16 個函式） {#strings-16-functions}
+
+| 函式 | 參數（接在 `client` 之後） | 回傳 `T` |
+| --- | --- | --- |
+| `get` | `key: &Text` | `Maybe<List<Byte>>` |
+| `get_text` | `key: &Text` | `Maybe<Text>` |
+| `set` | `key: &Text, value: &[Byte]` | `()` |
+| `set_ex` | `key: &Text, value: &[Byte], ttl_seconds: Int` | `()` |
+| `set_px` | `key: &Text, value: &[Byte], ttl_ms: Int` | `()` |
+| `set_nx` | `key: &Text, value: &[Byte]` | `Bool` |
+| `del` | `keys: &[Text]` | `Int` |
+| `exists` | `keys: &[Text]` | `Int` |
+| `incr` | `key: &Text` | `Int` |
+| `incr_by` | `key: &Text, delta: Int` | `Int` |
+| `decr` | `key: &Text` | `Int` |
+| `append` | `key: &Text, value: &[Byte]` | `Int` |
+| `strlen` | `key: &Text` | `Int` |
+| `mget` | `keys: &[Text]` | `List<Maybe<List<Byte>>>` |
+| `mset` | `pairs: &[(Text, List<Byte>)]` | `()` |
+| `getdel` | `key: &Text` | `Maybe<List<Byte>>` |
+
+### 鍵與 TTL（9 個函式） {#keys-and-ttl-9-functions}
+
+| 函式 | 參數（接在 `client` 之後） | 回傳 `T` |
+| --- | --- | --- |
+| `expire` | `key: &Text, seconds: Int` | `Bool` |
+| `pexpire` | `key: &Text, millis: Int` | `Bool` |
+| `persist` | `key: &Text` | `Bool` |
+| `ttl` | `key: &Text` | `Int` |
+| `pttl` | `key: &Text` | `Int` |
+| `type_of` | `key: &Text` | `Text` |
+| `rename` | `src: &Text, dst: &Text` | `()` |
+| `unlink` | `keys: &[Text]` | `Int` |
+| `scan` | `cursor: Int, match_pattern: Maybe<&Text>, count: Maybe<Int>` | `(Int, List<Text>)` |
+
+### 串列（6 個函式） {#lists-6-functions}
+
+| 函式 | 參數（接在 `client` 之後） | 回傳 `T` |
+| --- | --- | --- |
+| `lpush` | `key: &Text, values: &[List<Byte>]` | `Int` |
+| `rpush` | `key: &Text, values: &[List<Byte>]` | `Int` |
+| `lpop` | `key: &Text` | `Maybe<List<Byte>>` |
+| `rpop` | `key: &Text` | `Maybe<List<Byte>>` |
+| `lrange` | `key: &Text, start: Int, stop: Int` | `List<List<Byte>>` |
+| `llen` | `key: &Text` | `Int` |
+
+### 雜湊表（5 個函式） {#hashes-5-functions}
+
+| 函式 | 參數（接在 `client` 之後） | 回傳 `T` |
+| --- | --- | --- |
+| `hset` | `key: &Text, field: &Text, value: &[Byte]` | `Int` |
+| `hget` | `key: &Text, field: &Text` | `Maybe<List<Byte>>` |
+| `hdel` | `key: &Text, fields: &[Text]` | `Int` |
+| `hgetall` | `key: &Text` | `Map<Text, List<Byte>>` |
+| `hincr_by` | `key: &Text, field: &Text, delta: Int` | `Int` |
+
+### 集合（4 個函式） {#sets-4-functions}
+
+| 函式 | 參數（接在 `client` 之後） | 回傳 `T` |
+| --- | --- | --- |
+| `sadd` | `key: &Text, members: &[List<Byte>]` | `Int` |
+| `srem` | `key: &Text, members: &[List<Byte>]` | `Int` |
+| `smembers` | `key: &Text` | `List<List<Byte>>` |
+| `sismember` | `key: &Text, member: &[Byte]` | `Bool` |
+
+### 有序集合（3 個函式） {#sorted-sets-3-functions}
+
+| 函式 | 參數（接在 `client` 之後） | 回傳 `T` |
+| --- | --- | --- |
+| `zadd` | `key: &Text, member: &[Byte], score: Float` | `Int` |
+| `zrange` | `key: &Text, start: Int, stop: Int` | `List<List<Byte>>` |
+| `zscore` | `key: &Text, member: &[Byte]` | `Maybe<Float>` |
+
+### 伺服器與管理（3 個函式） {#server-and-admin-3-functions}
+
+| 函式 | 參數（接在 `client` 之後） | 回傳 `T` |
+| --- | --- | --- |
+| `ping` | *（無）* | `()` |
+| `flushdb` | *（無）* | `()` |
+| `dbsize` | *（無）* | `Int` |
+
+## Redis Streams（`core.redis.stream`） {#redis-streams-core-redis-stream}
+
+`StreamEntry` 衍生了 `Eq`、`Clone` 與 `Debug`，將 `id` 與 `fields` 保持私有，並提供唯讀存取子：
+
+- `entry.id(&self) -> &Text` — 伺服器指派的串流 ID（例如 `"1700000000000-0"`）。
+- `entry.fields(&self) -> &List<(Text, List<Byte>)>` — 依插入順序排列的欄位／值配對。
+
+| 函式 | 精確簽章 | 說明 |
+| --- | --- | --- |
+| `xadd` | `async fn xadd(client: &RedisClient, stream: &Text, id: &Text, fields: &[(Text, List<Byte>)]) -> Result<Text, RedisError>` | 附加一筆項目；傳入 `id = &"*"` 由伺服器指派 ID。 |
+| `xrange` | `async fn xrange(client: &RedisClient, stream: &Text, start: &Text, end: &Text, count: Maybe<Int>) -> Result<List<StreamEntry>, RedisError>` | 讀取 `start` 與 `end` 之間（例如 `"-"` 至 `"+"`）的歷史項目。 |
+| `xread` | `async fn xread(client: &RedisClient, streams: &[(Text, Text)], count: Maybe<Int>, block_ms: Maybe<Int>) -> Result<List<(Text, List<StreamEntry>)>, RedisError>` | 讀取一或多對 `(stream_name, last_id)`；逾時或 nil 回覆時回傳空串列。 |
+| `xgroup_create` | `async fn xgroup_create(client: &RedisClient, stream: &Text, group: &Text, start_id: &Text, mkstream: Bool) -> Result<(), RedisError>` | 建立消費者群組，並可選擇是否一併建立串流（`MKSTREAM`）。 |
+| `xreadgroup` | `async fn xreadgroup(client: &RedisClient, group: &Text, consumer: &Text, streams: &[(Text, Text)], count: Maybe<Int>, block_ms: Maybe<Int>) -> Result<List<(Text, List<StreamEntry>)>, RedisError>` | 以 `group` 中的 `consumer` 身分消費 `(stream_name, id_or_">")` 項目。 |
+| `xack` | `async fn xack(client: &RedisClient, stream: &Text, group: &Text, ids: &[Text]) -> Result<Int, RedisError>` | 確認已處理的項目 ID；回傳已確認的數量。 |
+
+### Streams 消費者群組範例 {#streams-consumer-group-example}
 
 ```verum
-public type RedisConfig is {
-    address:            Text,               // "host:port", one field
-    username:           Maybe<Text>,
-    password:           Maybe<Text>,
-    db:                 Int { >= 0, <= 15 },
-    pool_size:          Int { >= 1, <= 1024 },
-    command_timeout_ms: Int { >= 1 },
-    connect_timeout_ms: Int { >= 1 },
-    tls:                Bool,
-    cluster_mode:       Bool,
-    max_redirects:      Int { >= 1, <= 32 },
-    client_name:        Maybe<Text>,
+mount core.redis.{
+    RedisClient, RedisError, xack, xadd, xgroup_create, xreadgroup,
 };
 
-public async fn connect(config: RedisConfig) -> Result<RedisClient, RedisError>;
-public async fn connect_url(url: &Text) -> Result<RedisClient, RedisError>;
-public fn redis_config_default() -> RedisConfig;
+async fn process_one_event(client: &RedisClient) -> Result<(), RedisError> {
+    xgroup_create(client, &"events", &"workers", &"0", true).await?;
+
+    let fields: List<(Text, List<Byte>)> = [
+        ("kind", "order.created".as_bytes().to_list()),
+        ("order_id", "42".as_bytes().to_list()),
+    ];
+    let _msg_id = xadd(client, &"events", &"*", fields.as_slice()).await?;
+
+    let streams: List<(Text, Text)> = [("events", ">")];
+    let batches = xreadgroup(
+        client, &"workers", &"worker-1", streams.as_slice(),
+        Maybe.Some(10), Maybe.Some(1000),
+    ).await?;
+
+    let mut ack_ids: List<Text> = List.new();
+    for (_stream, entries) in batches.iter() {
+        for entry in entries.iter() {
+            assert(!entry.fields().is_empty());
+            ack_ids.push(entry.id().clone());
+        }
+    }
+    let _ = xack(client, &"events", &"workers", ack_ids.as_slice()).await?;
+    Result.Ok(())
+}
 ```
 
-`connect_timeout_ms` 為解析後的端點提供單一連線逾時預算。`command_timeout_ms` 則分別設定阻塞式 socket 的讀取與寫入逾時。一個管線可能會跨越多個讀取操作。
+## Pub/Sub（`core.redis.pubsub`） {#pub-sub-core-redis-pubsub}
 
-TCP 傳輸請使用 `redis://`。使用 `rediss://` URL 或設定 `tls = true` 會在客戶端開啟 socket 或傳送憑證之前直接回傳網路錯誤。客戶端會使用 `HELLO 3` 協商 RESP3。若伺服器回報 `HELLO` 為未知指令，則會觸發 RESP2 驗證。驗證被拒時會將錯誤回傳給呼叫端。
-
-啟用 `cluster_mode` 時，`exec` 會將伺服器的 `MOVED` 或 `ASK` 回覆回報為 `RedisError.Backend`，由呼叫端自行決定是否跟隨重導向。`RedisError.RedirectLoop` 攜帶公開的 `hops` 計數。`RedisError.TypeMismatch` 攜帶公開的 `expected` 與 `found` 型別名稱。預設組態會連線至 `127.0.0.1:6379`，選擇資料庫 0，並允許 16 個並行指令。兩個逾時設定預設皆為 5000 毫秒。
-
-## 指令執行介面 {#command-execution-surface}
-
-| 函式 | 用途 |
-|---|---|
-| `exec(client, args)` | 文字引數與已解碼的 `RespValue` 回覆 |
-| `exec_bytes(client, args)` | 以 `List<List<Byte>>` 傳入二進位引數與已解碼的 `RespValue` 回覆 |
-| `exec_pipeline(client, batches)` | 在單一集區連線上取得有序的 `List<RespValue>` 回覆 |
-
-建議以 `commands.vr` 中的強型別包裝函式作為進入點 — 它們封裝了常見指令集（`GET`、`SET`、`INCR`、`LPUSH`、`ZADD` 等）的引數格式化與回覆剖析。僅當您需要尚未包裝的指令或非標準回覆格式時，才需降階使用原始的 `exec`。
-
-## Streams（事件佇列） {#streams-event-queue}
+`core.redis.pubsub` 定義了 `PubSubMessage` 和型別與 `publish` 函式：
 
 ```verum
-public type StreamEntry is { id: Text, fields: List<(Text, List<Byte>)> };
-```
-
-| 函式 | 參數 | 回傳型別 |
-|---|---|---|
-| `xadd` | `client, key, entry` | `Result<Text, RedisError>` |
-| `xrange` | `client, key, start, end` | `Result<List<StreamEntry>, RedisError>` |
-| `xread` | `client, keys, last_ids, count, block_ms` | `Result<Map<Text, List<StreamEntry>>, RedisError>` |
-| `xreadgroup` | `client, group, consumer, keys, ids, count, block_ms` | `Result<Map<Text, List<StreamEntry>>, RedisError>` |
-| `xack` | `client, key, group, ids` | `Result<Int, RedisError>` |
-| `xgroup_create` | `client, key, group, start_id, mkstream` | `Result<(), RedisError>` |
-
-
-串流語意符合 Redis 5+：依串流鍵值區分的僅附加日誌（append-only log）、消費者群組確認機制（consumer-group acknowledgement），以及首次建立群組時可選用的 `MKSTREAM`。強型別的 `xread` / `xreadgroup` 會在底層 socket 上阻塞等待，直到收到回覆或 socket 逾時；呼叫端則對結果進行 await。
-
-## Pub/Sub（發布/訂閱） {#pub-sub}
-
-```verum
-// 使用和型別而非記錄型別：串流除了承載資料外，還會傳送訂閱/取消訂閱的確認訊息，
-// 消費者必須針對收到的訊息進行模式比對。
+@derive(Eq, Clone, Debug)
 public type PubSubMessage is
-    | Message  { channel: Text, payload: List<Byte> }
+    | Message { channel: Text, payload: List<Byte> }
     | PMessage { pattern: Text, channel: Text, payload: List<Byte> }
-    | Subscribed    { channel: Text, total_subscriptions: Int }
-    | Unsubscribed  { channel: Text, total_subscriptions: Int }
-    | PSubscribed   { pattern: Text, total_subscriptions: Int }
+    | Subscribed { channel: Text, total_subscriptions: Int }
+    | Unsubscribed { channel: Text, total_subscriptions: Int }
+    | PSubscribed { pattern: Text, total_subscriptions: Int }
     | PUnsubscribed { pattern: Text, total_subscriptions: Int };
 
-public async fn publish(
+pub async fn publish(
     client:  &RedisClient,
     channel: &Text,
     payload: &[Byte],
 ) -> Result<Int, RedisError>;
 ```
 
-訂閱操作會透過專用連線（與指令連線集區分開）從 `RedisClient` 消費訊息 — Redis 發布/訂閱語意要求該連線在收到 UNSUBSCRIBE 之前持續維持於訂閱模式。
+`publish` 會發送位元組安全的 `PUBLISH` 指令，並回傳收到該訊息的訂閱者數量。
 
-## 交易 {#transactions}
+:::warning{title="僅支援發佈端 — 無訂閱者迴圈"}
+`core.redis.pubsub` 目前僅公開 `publish` 與 `PubSubMessage` 型別。獨立連線的 `Subscriber` / `SUBSCRIBE` / `PSUBSCRIBE` 迴圈尚未實作，且連線池化的 `RedisClient` 在一般請求／回覆讀取期間會略過頻外（out-of-band）的 `RespValue.Push(_)` 訊框。
+:::
 
-透過 `transaction.run_simple` 執行 `MULTI` / `EXEC`，該函式在 `core.redis` 中以 **`transaction_run`** 別名重新匯出 — `mount core.redis.{...}` 所見的即為此別名，其回傳 `TxResult`。若需樂觀並行控制（基於 WATCH 的 CAS），請降階使用原始 `exec` 並手動編排 — 目前沒有對應的強型別包裝函式。
+## 交易（`core.redis.transaction`） {#transactions-core-redis-transaction}
 
-## 指令碼（Lua） {#scripting-lua}
+`run_simple`（在 `core.redis` 重新匯出為 **`transaction_run`**）會在單一連線池連線上將選用的 `WATCH`、`MULTI`、所有排入佇列的指令與 `EXEC` 作為單一管線批次送出：
 
 ```verum
-// 以下五個函式皆為 `async`。
-public async fn script_load(client, source) -> Result<Text, RedisError>;
-public async fn eval(client, source, keys, args) -> Result<RespValue, RedisError>;
-public async fn evalsha(client, sha1, keys, args) -> Result<RespValue, RedisError>;
-public async fn script_exists(client, sha: &Text) -> Result<Bool, RedisError>;
-public async fn script_flush(client) -> Result<(), RedisError>;
+@derive(Clone, Debug)
+public type TxResult is
+    | Committed(List<RespValue>)
+    | Aborted;
+
+pub async fn run_simple(
+    client:      &RedisClient,
+    watch_keys:  &[Text],
+    queued_cmds: &List<List<Text>>,
+) -> Result<TxResult, RedisError>;
 ```
 
-標準的 SCRIPT LOAD / EVALSHA 往返流程；`script_load` 會回傳指令碼的 SHA，並由 `evalsha` 接收以執行最佳化的快速路徑。
+由於 `run_simple` 將 `WATCH`、`MULTI`、指令與 `EXEC` 一起管線化送出，因此無法在 `WATCH` 與 `MULTI` 之間讀取中間值。若需互動式的比較並交換（compare-and-swap）迴圈，請使用 Lua 指令碼（`eval` / `evalsha`）以達到單次往返的原子性。
 
-## 實作狀態 {#status}
+## Lua 指令碼（`core.redis.script`） {#lua-scripting-core-redis-script}
 
-| 檔案 | 狀態 |
-|---|---|
-| `protocol.vr` | **僅迴歸測試（regression-only）** — RESP2 + RESP3 訊框封裝已完成 — [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) |
-| `client.vr` | TCP 傳輸、連線集區指令與管線 |
-| `commands.vr` | **未完整記錄（undocumented）** — 常見指令已包裝；長尾指令待補 — 尚無一致性測試套件 |
-| `pubsub.vr` | **未驗證（unverified）** — publish + 訂閱者迴圈 — [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) |
-| `transaction.vr` | **未驗證（unverified）** — 已包裝 MULTI/EXEC；基於 WATCH 的 CAS 待補 — [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) |
-| `stream.vr` | **未驗證（unverified）** — 完整的 XADD/XREAD/XREADGROUP/XACK 介面 — [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) |
-| `script.vr` | **未完整記錄（undocumented）** — 完整的 SCRIPT LOAD/EVAL/EVALSHA 介面 — 尚無一致性測試套件 |
+五個輔助函式皆為 `async` 並於 `core.redis` 重新匯出：
 
-## 與 `core.cache` 整合 {#integration-with-core-cache}
+| 函式 | 精確簽章 | 說明 |
+| --- | --- | --- |
+| `script_load` | `async fn script_load(client: &RedisClient, source: &Text) -> Result<Text, RedisError>` | 將 Lua 指令碼載入伺服器快取並回傳其 SHA-1 十六進位摘要。 |
+| `eval` | `async fn eval(client: &RedisClient, source: &Text, keys: &[Text], args: &[List<Byte>]) -> Result<RespValue, RedisError>` | 在伺服器端搭配 `KEYS` 與位元組安全的 `ARGV` 執行 `source`。 |
+| `evalsha` | `async fn evalsha(client: &RedisClient, sha: &Text, keys: &[Text], args: &[List<Byte>]) -> Result<RespValue, RedisError>` | 依 SHA-1 摘要執行先前已載入的指令碼。 |
+| `script_exists` | `async fn script_exists(client: &RedisClient, sha: &Text) -> Result<Bool, RedisError>` | 檢查 `sha` 是否已快取於伺服器上。 |
+| `script_flush` | `async fn script_flush(client: &RedisClient) -> Result<(), RedisError>` | 清除伺服器端的指令碼快取。 |
 
-`core.cache.adapters.redis` 是抽象快取配接器，透過 `CacheBackend` 協定重新暴露 `core.redis` 的一個子集。與其他所有配接器遵循相同的組合原則 — 將協定層面的處理委派給 `core.redis`，僅向上層暴露符合 `CacheBackend` 形狀的方法。
+## RESP2 / RESP3 線路編解碼器（`core.redis.protocol`） {#resp2-resp3-wire-codec-core-redis-protocol}
+
+`core.redis.protocol` 將全部 16 種 RESP2/RESP3 訊框形狀塑模為 `RespValue`（`@derive(PartialEq, Clone, Debug)`）：`SimpleString(Text)`、`Error_(Text)`、`Integer(Int)`、`BulkString(List<Byte>)`、`NullBulk`、`NullArray`、`Array(List<RespValue>)`、`Boolean(Bool)`、`Double(Float)`、`BigNumber(Text)`、`BulkError { code: Text, message: Text }`、`VerbatimString { format: Text, content: Text }`、`MapValue(List<(RespValue, RespValue)>)`、`SetValue(List<RespValue>)`、`Push(List<RespValue>)` 與 `Nil_`。
+
+`Error_` 與 `Nil_` 帶有結尾底線以避免與前導模組衝突。`NullBulk`（`$-1\r\n`）、`NullArray`（`*-1\r\n`）與 `Nil_`（`_\r\n`）仍與空的 `BulkString` / `Array` 維持區分。
+
+- **編碼**：`encode(&RespValue) -> List<Byte>`、`encode_command(&List<List<Byte>>) -> List<Byte>`、`encode_command_text(&[Text]) -> List<Byte>`。
+- **解碼**：`cursor_new(bytes: List<Byte>) -> Cursor`、`decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` 以及 `Cursor.remaining_bytes(&self) -> List<Byte>`。巢狀深度上限為 64，大量字串上限為 512 MiB。
+- **`RespError`（8 個變體，`Display` + `Debug`）**：`UnexpectedEof`、`InvalidPrefix(Byte)`、`InvalidUtf8(Text)`、`InvalidInteger(Text)`、`InvalidBulkLength(Int)`、`InvalidArrayLength(Int)`、`TooDeep { depth: Int, limit: Int }`、`TooLarge { size: Int, limit: Int }`。
+
+## 狀態 {#status}
+
+| 檔案 | 狀態 | 備註 |
+| --- | --- | --- |
+| `protocol.vr` | **regression-only** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) — RESP3 `RespValue`、`RespError` 與格式化覆蓋測試。 |
+| `client.vr` | **undocumented** | TCP 傳輸、RESP3/RESP2 交握、受號誌限制的 LIFO 連線池與管線化。 |
+| `commands.vr` | **undocumented** | 46 個具型別指令包裝函式，涵蓋字串、鍵、串列、雜湊表、集合、有序集合與伺服器管理。 |
+| `pubsub.vr` | **unverified** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — `PubSubMessage` 與 `publish`。 |
+| `transaction.vr` | **unverified** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` 與管線化 `run_simple`（`transaction_run`）。 |
+| `stream.vr` | **unverified** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — `StreamEntry`、`xadd`、`xrange`、`xread`、`xgroup_create`、`xreadgroup` 與 `xack`。 |
+| `script.vr` | **undocumented** | `script_load`、`eval`、`evalsha`、`script_exists` 與 `script_flush`。 |
+
+## 延伸閱讀 {#see-also}
+
+- [`core.cache`](/zh-tw/docs/stdlib/cache) — `CacheBackend` 抽象與 `RedisCacheAdapter`。
+- [`core.net`](/zh-tw/docs/stdlib/net) — 支撐 `RedisClient` 的 `TcpStream` 傳輸層。
+- [`core.sync`](/zh-tw/docs/stdlib/sync) — 支撐連線池的 `RwLock` 與 `Semaphore` 原語。
+- [`core.async`](/zh-tw/docs/stdlib/async) — 非同步執行期模型。

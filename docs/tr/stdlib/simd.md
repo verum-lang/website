@@ -5,13 +5,21 @@ description: "Taşınabilir SIMD — Vec<T,N>, Mask<N>, aritmetik, indirgeme, ka
 status: regression-only
 locale: "tr"
 canonicalId: "stdlib/simd"
-canonicalSha256: "dac8cece0cbaecb0"
+canonicalSha256: "5e696b30df8a1a77"
 slug: "/tr/docs/stdlib/simd"
 ---
 
 # `core.simd` — Taşınabilir SIMD {#core-simd-portable-simd}
 
-Platform gönderimli vektörleştirilmiş veri türleri.
+Platform yönlendirmeli vektörleştirilmiş veri türleri, GPU çekirdek üstverisi
+ve içsel işlevleri ile taşınabilir bayt tarama yardımcıları.
+
+### Halka katmanlaması {#ring-layering}
+
+| Modül | Halka | Bağımlılıklar | İçerik |
+|---|---|---|---|
+| `core.simd` (`mod.vr`, `gpu.vr`) | **Halka 1 (`platform`, bütünleşik)** | Yalnızca temel ve içsel işlevler | `SimdElement`, `Vec<T, N>`, `Mask<N>`, CPU özellik sabitleri ve `core.simd.gpu` çekirdek türleri ile aygıt içsel işlevleri. |
+| `core.simd.bytes` | **Halka 2 (`data`)** | `core.collections.slice`, `core.encoding.{base64, hex}`, `core.hash.checksum` | Üst düzey bayt taramaları (`find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`), CRC-32C ve Base64/Hex arabellek yardımcıları. |
 
 :::caution{title="Yürütme desteği"}
 Yorumlayıcı, bir `Vec<T, N>` türünün tüm şeritlerini sabit dizisi
@@ -21,11 +29,11 @@ depolamasını kanıtlarken durabilir. Aşağıdaki oluşturma ve indirgeme
 bölümlerine bakın.
 :::
 
-| Dosya | İçindekiler |
-|---|---|
-| `mod.vr` | `SimdElement`, `Vec<T,N>`, `Mask<N>`, aritmetik, indirgeme, karşılaştırma, karıştırma, toplama/dağıtma, CPU bayrakları |
-| `gpu.vr` | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `Grid`, `GpuBlock`, aygıt içsel işlevleri |
-| `bytes.vr` | `find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`, `crc32c`, Base64/Hex yardımcıları |
+| Dosya | Halka | İçindekiler |
+|---|---|---|
+| `mod.vr` | Halka 1 | `SimdElement`, `Vec<T, N>`, `Mask<N>`, aritmetik, indirgeme, karşılaştırma, karıştırma, toplama/dağıtma, CPU özellik sabitleri |
+| `gpu.vr` | Halka 1 | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `TransferKind`, `Grid`, `GpuBlock`, aygıt ve paylaşılan bellek içsel işlevleri |
+| `bytes.vr` | Halka 2 | `find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`, `crc32c`, Base64/Hex yardımcıları |
 
 ---
 
@@ -42,7 +50,7 @@ type SimdElement is protocol {
 type Vec<T: SimdElement, N: meta USize> is { lanes: [T; N] };
 ```
 
-### Takma adlar (en sık kullanılan genişlikler) {#aliases-most-commonly-used-widths}
+### Takma adlar (en yaygın kullanılan genişlikler) {#aliases-most-commonly-used-widths}
 
 ```verum
 // 128-bit
@@ -53,7 +61,7 @@ type Vec2l  is Vec<Int64, 2>;
 type Vec16b is Vec<UInt8, 16>;
 type Vec8s  is Vec<Int16, 8>;
 
-// 256-bit — aynı eleman türleri, iki kat şerit
+// 256-bit — same element types, twice the lanes
 type Vec8f  is Vec<Float32, 8>;
 type Vec4d  is Vec<Float64, 4>;
 type Vec8i  is Vec<Int32, 8>;
@@ -73,20 +81,20 @@ type Vec32s is Vec<Int16, 32>;
 ### Oluşturma {#construction}
 
 ```verum
-Vec<T, N>.splat(value: T) -> Vec<T, N>                   // skaler yayınlama
+Vec<T, N>.splat(value: T) -> Vec<T, N>                   // broadcast scalar
 Vec<T, N>.from_array(arr: [T; N]) -> Vec<T, N>
 v.to_array() -> [T; N]
 
-Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>       // hizalı
+Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>       // aligned
 Vec<T, N>.load_unaligned(ptr: *const T) -> Vec<T, N>
 v.store_aligned(ptr: *mut T)
 v.store_unaligned(ptr: *mut T)
 ```
 
-Şerit dizisi özeldir. `from_array` tam olarak `T` türünde `N` eleman alır
-ve `to_array` vektörü tüketir. `splat` argümanını bir kez değerlendirir
-ve tüm `N` konumuna yayınlar. Örneğin yorumlayıcı, binary32 negatif
-sıfırının işaret bitini dört şeridin her birinde korur.
+Şerit dizisi özeldir. `from_array`, `T` türünde tam olarak `N` öğe alır ve
+`to_array` vektörü tüketir. `splat` argümanını bir kez değerlendirir ve tüm
+`N` konumlara yayar. Örneğin, yorumlayıcı dört şeridin her birinde binary32
+negatif sıfırın işaret bitini korur.
 
 ```verum
 mount core.simd.{Vec, Vec4f};
@@ -104,7 +112,7 @@ fn main() {
 
 ```verum
 v.add(other)     v.sub(other)     v.mul(other)     v.div(other)
-v.fma(b, c)                             // (self * b) + c, tek yuvarlama
+v.fma(b, c)                             // (self * b) + c, single rounding
 v.abs()          v.neg()
 v.min(other)     v.max(other)
 ```
@@ -116,17 +124,17 @@ v.reduce_add() -> T        v.reduce_mul() -> T
 v.reduce_min() -> T        v.reduce_max() -> T
 ```
 
-:::danger{title="Çok şeritli aritmetik ve indirgemeler"}
-`10.0f32`, `20.0f32`, `30.0f32` ve `40.0f32` içeren dört şeritli bir
-vektörün skaler indirgemesi gereken `100.0f32` sonucunu üretemez.
-`3.0f32` ve `4.0f32` dört şeritli yayınlarının toplanması, sonuç okunurken
-türlendirilmiş bir depolama denetiminde başarısız olabilir. Toplam
-gerektiren yorumlayıcı kodları için girdiyi `to_array()` ile tüketin ve
-elemanları açıkça toplayın.
+:::warning{title="Çok şeritli aritmetik ve indirgemeler"}
+`10.0f32`, `20.0f32`, `30.0f32` ve `40.0f32` içeren dört şeritli bir vektörün
+skaler indirgemesi gereken `100.0f32` değerini üretemez. `3.0f32` ve
+`4.0f32` değerlerinin dört şeritli yayınlarını (broadcast) toplamak, sonucu
+okurken türlenmiş bir depolama denetiminde başarısız olabilir. Toplam
+gerektiren yorumlayıcı kodunda girdiyi `to_array()` ile tüketin ve öğeleri
+açıkça toplayın.
 
-macOS'ta yerel arka uç sabit dizi yayınlama işlemini alçaltabilir (lower).
-Ardından herkese açık vektör API'si üzerinden döndürülen bir diziyi okuyan
-bir program, yerel alçaltma sırasında `UnprovenArrayStorage` ile durabilir.
+macOS üzerinde yerel arka uç, sabit dizi yayın işlemini alçaltabilir.
+Ardından döndürülen bir diziyi genel vektör API'si üzerinden okuyan bir
+program, yerel alçaltma sırasında `UnprovenArrayStorage` ile durabilir.
 :::
 
 ### Karşılaştırma → `Mask<N>` {#comparison-mask}
@@ -169,62 +177,76 @@ v.masked_scatter(base: *mut T, indices: Vec<Int32, N>, mask: Mask<N>)
 ```verum
 type Mask<N: meta USize> is { lanes: [Bool; N] };
 
-// Takma adlar
+// Aliases
 type Mask4  is Mask<4>;
 type Mask8  is Mask<8>;
 type Mask16 is Mask<16>;
 ```
 
-| maske işlemi |
-|---|
-| `Mask<N>.all()` |
-| `Mask<N>.none()` |
-| `m.count() -> USize` |
-| `m.any() -> Bool` |
-| `m.all_active() -> Bool` |
-| `m.and(other)` |
-| `m.or(other)` |
-| `m.not()` |
-
+| Maske işlemi | Davranış |
+|---|---|
+| `Mask<N>.all() -> Mask<N>` | Tüm `N` şeritler etkin (`true`) |
+| `Mask<N>.none() -> Mask<N>` | Hiçbir şerit etkin değil (`false`) |
+| `m.count() -> USize` | Etkin şerit sayısı |
+| `m.any() -> Bool` | En az bir şerit etkinse `true` |
+| `m.all_active() -> Bool` | Her şerit etkinse `true` |
+| `m.and(other: Mask<N>) -> Mask<N>` | Şerit bazında mantıksal VE |
+| `m.or(other: Mask<N>) -> Mask<N>` | Şerit bazında mantıksal VEYA |
+| `m.not() -> Mask<N>` | Şerit bazında mantıksal DEĞİL |
 
 ---
 
 ## CPU özellik bayrakları (derleme zamanı sabitleri) {#cpu-feature-flags-compile-time-constants}
 
-| yetkinlik sabiti | |
-|---|---|
-| `HAS_SSE42` | `Bool` |
-| `HAS_AVX` | `Bool` |
-| `HAS_AVX2` | `Bool` |
-| `HAS_AVX512` | `Bool` |
-| `HAS_NEON` | `Bool` |
+| Sabit | Tür | Hedef koşulu |
+|---|---|---|
+| `HAS_SSE42` | `Bool` | `@cfg(target_feature = "sse4.2")` |
+| `HAS_AVX` | `Bool` | `@cfg(target_feature = "avx")` |
+| `HAS_AVX2` | `Bool` | `@cfg(target_feature = "avx2")` |
+| `HAS_AVX512` | `Bool` | `@cfg(target_feature = "avx512f")` |
+| `HAS_NEON` | `Bool` | `@cfg(target_arch = "aarch64")` |
 
-Koşullu derleme için `@cfg` ile kullanılır:
+Mimariye özgü yolları `@cfg(target_feature = "...")` ile kapılayın (veya
+çalışma zamanında/derleme zamanında boole sabitlerini inceleyin) ve
+`load_aligned` işlevine ham `*const T` işaretçileri geçirin:
 
 ```verum
-@cfg(HAS_AVX2)
+mount core.simd.Vec8f;
+
+@cfg(target_feature = "avx2")
 fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
     let mut acc = Vec8f.splat(0.0);
-    for chunk in (0..a.len()).step_by(8) {
-        let va = Vec8f.load_aligned(&a[chunk]);
-        let vb = Vec8f.load_aligned(&b[chunk]);
+    let mut i = 0;
+    while i + 8 <= a.len() && i + 8 <= b.len() {
+        let va = Vec8f.load_aligned(&a[i] as *const Float32);
+        let vb = Vec8f.load_aligned(&b[i] as *const Float32);
         acc = va.fma(vb, acc);
+        i = i + 8;
     }
     acc.reduce_add()
 }
 ```
 
-`@multiversion` özniteliği, çok sürümlü gövdeler veya çalışma zamanı CPUID
-gönderimi üretilmeden bildirimler üzerinde ayrıştırılır ve korunur; bu
-nedenle işlev yalnızca yazıldığı tek gövdeye derlenir. Tek bir komut
-kümesine sabitlenmiş bir derleme için `@target_feature` kullanın — bkz.
-[içsel işlevler → platform](/tr/docs/stdlib/intrinsics#platform).
+`@multiversion` özniteliği çok sürümlü gövdeler veya çalışma zamanı CPUID
+dağıtımı üretmeden bildirimler üzerinde ayrıştırılır ve korunur; bu nedenle
+işlev tek yazılı gövdesine derlenir. Tek bir komut kümesine sabitlenmiş bir
+derleme için `@target_feature` kullanın — bkz.
+[intrinsics → platform](/tr/docs/stdlib/intrinsics#platform).
 
 ---
 
 ## GPU (`simd.gpu`) {#gpu-simd-gpu}
 
-`@kernel` işlevleri ve aygıt orkestrasyonu için SIMT ilkelleri.
+`core.simd.gpu` (Halka 1) içindeki SIMT derleme üstverisi, başlatma geometrisi
+tanımlayıcıları ve aygıt tarafı içsel işlevleri.
+
+`GpuBackend` **derleme hedeflerini** (`Cuda | Rocm | Metal | Vulkan`)
+sıralar ve `core.math.gpu.GPUBackend` (aygıt kullanılabilirliği; `SYCL` ve
+`None` içerir) türünden bilinçli olarak ayrıdır. `GpuDevice` ve
+`GpuBuffer<T>` düz tanımlayıcı kayıtlarıdır — `GpuDevice` bir `context`
+bildirimi **değildir** ve `GpuBuffer<T>`, `core.simd.gpu` içinde konak
+tarafı ayırma veya aktarım yöntemleri olmadan ham aygıt işaretçisi
+üstverisi taşır.
 
 ### Türler {#types}
 
@@ -261,21 +283,24 @@ type GpuBlock is { x: Int, y: Int, z: Int };
 
 ### Grid ve GpuBlock yardımcıları {#grid-gpublock-helpers}
 
-| başlatma geometrisi |
-|---|
-| `Grid.d1(x)` |
-| `Grid.d2(x, y)` |
-| `Grid.d3(x, y, z)` |
-| `GpuBlock.d1(x) GpuBlock.d2(x, y) GpuBlock.d3(x, y, z)` |
-| `block.total_threads() -> Int` |
-
+| Kurucu / Yöntem | İmza | Açıklama |
+|---|---|---|
+| `Grid.d1` | `fn d1(x: Int) -> Grid` | 1B ızgara `(x, 1, 1)` |
+| `Grid.d2` | `fn d2(x: Int, y: Int) -> Grid` | 2B ızgara `(x, y, 1)` |
+| `Grid.d3` | `fn d3(x: Int, y: Int, z: Int) -> Grid` | 3B ızgara `(x, y, z)` |
+| `GpuBlock.d1` | `fn d1(x: Int) -> GpuBlock` | 1B iş parçacığı bloğu `(x, 1, 1)` |
+| `GpuBlock.d2` | `fn d2(x: Int, y: Int) -> GpuBlock` | 2B iş parçacığı bloğu `(x, y, 1)` |
+| `GpuBlock.d3` | `fn d3(x: Int, y: Int, z: Int) -> GpuBlock` | 3B iş parçacığı bloğu `(x, y, z)` |
+| `GpuBlock.total_threads` | `fn total_threads(&self) -> Int` | `self.x * self.y * self.z` değerini döndürür |
 
 ### Yapılandırma fabrikaları {#config-factories}
 
 ```verum
-GpuConfig.metal() -> GpuConfig          GpuConfig.cuda(sm_version: Int)
-GpuConfig.rocm() -> GpuConfig           GpuConfig.vulkan() -> GpuConfig
-GpuConfig.auto() -> GpuConfig            // yokla ve seç
+GpuConfig.metal() -> GpuConfig              // Apple Silicon (32 KiB shared, block 256)
+GpuConfig.cuda(sm_version: Int) -> GpuConfig // NVIDIA CUDA (tensor cores >= SM 70, async copy >= SM 80)
+GpuConfig.rocm() -> GpuConfig               // AMD ROCm (64 KiB shared, block 256)
+GpuConfig.vulkan() -> GpuConfig             // Vulkan SPIR-V (32 KiB shared, block 256)
+GpuConfig.auto() -> GpuConfig               // macOS -> metal(), Linux/Windows -> cuda(80)
 ```
 
 ### İş parçacığı içsel işlevleri (`@device(gpu)` kapsamı içinde) {#thread-intrinsics-inside-device-gpu-scope}
@@ -292,30 +317,29 @@ global_thread_id() -> Int
 global_thread_id_2d() -> (Int, Int)
 ```
 
-### Paylaşılan bellek {#shared-memory}
+### Paylaşılan bellek içsel işlevleri {#shared-memory-intrinsics}
 
 ```verum
 shared_alloc(size_bytes: Int) -> Int
-shared_load_i64(ptr, offset) -> Int
-shared_store_i64(ptr, offset, value: Int)
-shared_load_f64(ptr, offset) -> Float
-shared_store_f64(ptr, offset, value: Float)
+shared_load_i64(ptr: Int, offset: Int) -> Int
+shared_store_i64(ptr: Int, offset: Int, value: Int)
+shared_load_f64(ptr: Int, offset: Int) -> Float
+shared_store_f64(ptr: Int, offset: Int, value: Float)
 
-shared_atomic_add_i64(ptr, offset, value) -> Int
-shared_atomic_add_f64(ptr, offset, value) -> Float
+shared_atomic_add_i64(ptr: Int, offset: Int, value: Int) -> Int
+shared_atomic_add_f64(ptr: Int, offset: Int, value: Float) -> Float
 ```
 
-### Örnek — eleman bazlı vektör toplama {#example-element-wise-vector-addition}
-
-:::caution{title="Aşağıdaki başlatma satırı derlenmez"}
-
-Bu bloktaki `<<<…>>>` çağrısı dışındaki her şey ayrıştırılır: `@kernel`
-gövdeleri ayrıştırılır ve denetlenirken, konak tarafı üçlü şivron
-başlatma sözdizimi desteklenmez.
-:::
+### Örnek — çekirdek tanımı ve başlatma yapılandırması {#example-kernel-definition-and-launch-configuration}
 
 ```verum
-@kernel
+mount core.simd.gpu.{
+    GpuConfig, Grid, GpuBlock,
+    global_thread_id, sync_threads,
+    shared_alloc, shared_load_f64, shared_store_f64,
+};
+
+@device(gpu)
 fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
     let i = global_thread_id();
     if i < n {
@@ -323,20 +347,23 @@ fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
     }
 }
 
-fn main() using [GpuDevice] {
+fn plan_launch(len: Int) -> (GpuConfig, Grid, GpuBlock) {
     let cfg = GpuConfig.auto();
-    let a = GpuBuffer.from_slice(&[1.0, 2.0, 3.0, 4.0]);
-    let b = GpuBuffer.from_slice(&[10.0, 20.0, 30.0, 40.0]);
-    let mut c = GpuBuffer<Float>.allocate(4);
-
-    // DERLEME HATASI: desteklenmeyen sözdizimi. Üçlü şivron başlatma (`<<<grid, block>>>`)
-    // `grammar/verum.ebnf` parçası değildir.
-    vec_add<<<Grid.d1(1), GpuBlock.d1(4)>>>(&a, &b, &mut c, 4);
-
-    let host = c.to_host();
-    print(f"{host:?}");    // [11.0, 22.0, 33.0, 44.0]
+    let block = GpuBlock.d1(cfg.default_block_size);
+    let blocks = (len + block.total_threads() - 1) / block.total_threads();
+    (cfg, Grid.d1(blocks), block)
 }
 ```
+
+:::note{title="Konak tarafı aygıt belleği ve çekirdek dağıtımı"}
+`core.simd.gpu` yalnızca derleme hedeflerini, başlatma geometrisini ve
+aygıt tarafı iş parçacığı/paylaşılan bellek içsel işlevlerini tanımlar —
+konak tarafı arabellek ayırma (`GpuBuffer` kurucu veya aktarım yöntemlerine
+sahip değildir) ya da üçlü köşeli ayraç (`<<<...>>>`) başlatma sözdizimi
+(`grammar/verum.ebnf` parçası değildir) sağlamaz. Alt düzey konak GPU
+belleği, akış ve grafik içsel işlevleri için
+[`core.intrinsics.gpu`](/tr/docs/stdlib/intrinsics#gpu) sayfasına bakın.
+:::
 
 ---
 
@@ -346,74 +373,71 @@ Bayt taramaları skaler döngüler kullanır. Sağlama toplamı ve kodlama
 yardımcıları, sağlama toplamı ve kodlama modüllerindeki taşınabilir
 gerçeklemeleri paylaşır.
 
-`crc32c_update` çağrısını sıfırla başlatın ve her yeni çağrıya önceki
-sonucunu geçin. Kodlayıcılar `out` sonuna ekleme yapar ve eklenen bayt
-sayısını döndürür. Kod çözme, başarılı olduğunda bu sayıyı döndürür.
-Hatalı biçimlendirilmiş bir girdi `out` değerini değiştirmeden bırakır ve
-bayt cinsinden ölçülen bir hata konumu döndürür. Doldurulmuş (padded)
-standart Base64 ve onaltılık girdi için büyük veya küçük harf kullanın.
+`crc32c_update` çağrısına sıfırla başlayın ve önceki sonucunu her yeni
+çağrıya geçirin. Kodlayıcılar `out` sonuna ekler ve eklenen bayt sayısını
+döndürür. Kod çözme başarı durumunda bu sayımı döndürür. Hatalı biçimlendirilmiş
+bir girdi `out` içeriğini değiştirmeden bırakır ve bayt cinsinden ölçülen
+bir hata konumu döndürür. Doldurulmuş standart Base64 ve onaltılık girdi
+için herhangi bir harf büyüklüğü kullanın.
 
 ```verum
-// Tek bayt arama
+// Single-byte search
 find_byte(haystack: &[Byte], needle: Byte) -> Maybe<Int>
 
-// Birçok bayttan herhangi biri
+// Any-of-many bytes
 find_any_of(haystack: &[Byte], needles: &[Byte]) -> Maybe<(Int, Int)>
-  // (dizin, hangi-iğne)
+  // (index, which-needle)
 
-// HTTP başlık sonlandırıcısı (\r\n\r\n veya \n\n)
+// HTTP header terminator (\r\n\r\n or \n\n)
 find_header_terminator(haystack: &[Byte]) -> Maybe<Int>
 
-// Alt dize — iki yönlü + SIMD blok taraması
+// Substring — two-way + SIMD block-scan
 find_subslice(haystack: &[Byte], needle: &[Byte]) -> Maybe<Int>
 
-// UTF-8 doğrulaması
+// UTF-8 validation
 is_valid_utf8(bytes: &[Byte]) -> Bool
 
-// JSON yapısal karakter / boşluk atlama
+// JSON structural-char / whitespace skip
 skip_whitespace(bytes: &[Byte]) -> Int
 
 // CRC-32C (Castagnoli)
-crc32c(bytes: &[Byte]) -> u32
-crc32c_update(prev: u32, bytes: &[Byte]) -> u32
+crc32c(bytes: &[Byte]) -> UInt32
+crc32c_update(prev: UInt32, bytes: &[Byte]) -> UInt32
 
-// Base64 kodlama/kod çözme
+// Base64 encode/decode
 base64_encode(input: &[Byte], out: &mut List<Byte>) -> Int
 base64_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 
-// Hex kodlama/kod çözme
+// Hex encode/decode
 hex_encode(input: &[Byte], out: &mut List<Byte>) -> Int
 hex_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 ```
 
 Kullanım senaryoları:
 
-| İlkel | Çerçeve kullanımı |
+| İlkel | Çatı kullanımı |
 |---|---|
-| `find_byte` | HTTP/1.1 başlık ayrıştırıcısı — `\r\n`, `:`, `;` bulma |
-| `find_any_of` | JSON — herhangi bir yapısal karakteri bulma (`{`, `}`, `[`, `]`, `,`, `:`, `"`) |
-| `find_header_terminator` | HTTP başlık sonunu algılama (tek çağrı) |
-| `find_subslice` | Yönlendirici öneki eşleştirme, arabellekte yol bulma |
+| `find_byte` | HTTP/1.1 üstbilgi ayrıştırıcısı — `\r\n`, `:`, `;` bul |
+| `find_any_of` | JSON — herhangi bir yapısal karakteri bul (`{`, `}`, `[`, `]`, `,`, `:`, `"`) |
+| `find_header_terminator` | HTTP üstbilgilerinin sonu algılaması (tek çağrı) |
+| `find_subslice` | Yönlendirici-önek eşleşmesi, arabellekte yol bulma |
 | `is_valid_utf8` | Ağ sınırında metin kod çözme |
-| `skip_whitespace` | JSON ayrıştırıcısı ön geçişi |
-| `crc32c` | QUIC başlık bütünlüğü, DB blok sağlama toplamları |
-| `base64_encode/decode` | HTTP Basic kimlik doğrulaması, JWT, ikili aktarım |
-| `hex_encode/decode` | Özet (hash-digest) görüntüleme, bytea iletim biçimi |
+| `skip_whitespace` | JSON ayrıştırıcı ön geçişi |
+| `crc32c` | QUIC üstbilgi bütünlüğü, DB blok sağlama toplamları |
+| `base64_encode/decode` | HTTP Basic auth, JWT, ikili aktarım |
+| `hex_encode/decode` | Özet gösterimi, bytea iletim biçimi |
 
 ## Gerçekleştirim durumu {#implementation-status}
 
-| Katman | Durum |
-|---|---|
-| `Vec<T, N>` / `Mask<N>` türleri | Herkese açık vektör ve maske işlemleriyle bildirildi (`lanes: [T; N]` / `lanes: [Bool; N]`) |
-| Tüm tam/kayan nokta ilkelleri için `SimdElement` `implement` blokları | Gerçeklendi |
-| `@intrinsic("simd_*")` bildirimleri | `simd_cmp_lt`/`le`/`gt`/`ge`/`eq`/`ne` dahil bildirildi |
-| **LLVM arka ucunun `<N x T>` vektör işlemlerine alçaltılması** | **Tek şeritli skaler geri dönüş** — `SimdExtended`, VBC (Verum bayt kodu) iletim biçiminin eleman türü `T` veya şerit sayısı `N` bilgisini taşımaması nedeniyle skaler `f64` geri dönüş işlemlerine alçalır; çok şeritli vektör depolamaları yazmaları sessizce düşürmek yerine işlemi iptal eder |
-| `@multiversion` çalışma zamanı CPU özelliği gönderimi | Gerçeklenmedi (yalnızca ayrıştırılan öznitelik; yazılan tek gövde derlenir) |
-| SIMD olmayan hedefler için SWAR geri dönüşü | Gerçeklenmedi (`core.simd.bytes` içinde skaler bayt döngüleri) |
-| Üst düzey bayt tarama yardımcıları (`core.simd.bytes`) | Taşınabilir skaler döngülerle gerçeklendi |
+| Katman | Durum | Test paketi |
+|---|---|---|
+| `core.simd` (`Vec<T, N>`, `Mask<N>`, `SimdElement`) | `unverified` — genel vektör/maske işlemleriyle bildirilmiştir; LLVM arka ucu şu anda `SimdExtended` işlemlerini tek şeritli skaler geri dönüşle alçaltır | — |
+| `core.simd.gpu` | `regression-only` — saf veri ADT'leri, yapılandırma fabrikaları ve aygıt içsel işlev bildirimleri | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
+| `core.simd.bytes` (Halka 2) | `stable` — taşınabilir skaler bayt taramaları, UTF-8 doğrulaması, CRC-32C, Base64/Hex yardımcıları | [`core-tests/simd/bytes`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/bytes) |
+| `@multiversion` çalışma zamanı CPU özelliği dağıtımı | Gerçekleştirilmemiştir — bildirimlerde ayrıştırılır ve korunur; tek yazılı gövde derlenir | — |
 
 ## Çapraz başvurular {#cross-references}
 
 - **[math → tensör](/tr/docs/stdlib/math)** — SIMD/GPU üzerine kurulu tensör işlemleri.
-- **[içsel işlevler → simd / gpu / düşük düzey](/tr/docs/stdlib/intrinsics)** — alt düzey içsel işlevler.
+- **[intrinsics → simd / gpu / lowlevel](/tr/docs/stdlib/intrinsics)** — daha alt düzey içsel işlevler.
 - **[Dil → öznitelikler](/tr/docs/language/attributes)** — `@multiversion`, `@vectorize`, `@kernel`.

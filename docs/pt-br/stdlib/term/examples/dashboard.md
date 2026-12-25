@@ -4,8 +4,10 @@ title: Painel
 description: Painel de métricas em tempo real com gráficos, streams de assinatura assíncronos e painéis divididos.
 locale: "pt-br"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "ee014a2519671782"
+canonicalSha256: "5430bf4f6feda99b"
 slug: "/pt-br/docs/stdlib/term/examples/dashboard"
+status: unverified
+status_detail: "Exemplo guiado usando layout, widgets e subscriptions de core.term; as suítes de conformidade da Camada 5 e da Camada 6 permanecem não verificadas em INVENTORY.md."
 ---
 
 # Painel {#dashboard}

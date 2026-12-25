@@ -1,17 +1,18 @@
 ---
 sidebar_position: 2
 title: "Tham chiếu API — khung làm việc ứng dụng"
-description: "Các thành phần Model, Command, Subscription, run và run_async."
+description: "Model, Command, Subscription, run, run_async, lời nhắc tương tác và các điểm đánh dấu trợ năng OSC 133."
+status: unverified
+status_detail: "Model, Command, Subscription, run, run_async, lời nhắc và các hàm trợ giúp trợ năng OSC 133 được cài đặt trong core.term.app; core-tests/term/app/prompt hiện chưa được xác minh trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "48b344811306606c"
+canonicalSha256: "2e5a9a3b9762d095"
 slug: "/vi/docs/stdlib/term/reference/api-app"
 ---
 
 # Tham chiếu API — khung làm việc ứng dụng {#api-reference-application-framework}
 
-Tất cả các ký hiệu đều nằm trong `core.term.app`; phần lớn được tái xuất từ
-`core.term.app.*`.
+Mọi kiểu và hàm của Tầng 6 đều nằm trong `core.term.app` (được cài đặt xuyên suốt `core.term.app.{app, command, subscription, prompt, accessibility}`).
 
 ## Giao thức `Model` {#model-protocol}
 
@@ -19,10 +20,10 @@ Tất cả các ký hiệu đều nằm trong `core.term.app`; phần lớn đư
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { none() }
+    fn init(&self) -> Command<Self.Msg> { Command.Noop }
     fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
     fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
+    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
     fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
     fn on_quit(&mut self) {}
 };
@@ -40,20 +41,20 @@ public type Command<Msg> is
     | Tick(Duration, fn() -> Msg)
     | Quit;
 
-// các hàm tạo
-public fn none<Msg>() -> Command<Msg>
-public fn perform<Msg>(f: fn() -> Msg) -> Command<Msg>
-public fn task<Msg, F: AppFuture<Msg>>(fut: F) -> Command<Msg>
-public fn batch<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>
-public fn sequence<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>
-public fn tick<Msg>(delay: Duration, f: fn() -> Msg) -> Command<Msg>
-public fn quit<Msg>() -> Command<Msg>
+// Các hàm tạo tự do (được tái xuất bởi core.term.app)
+public fn none<Msg>() -> Command<Msg>;
+public fn perform<Msg>(f: fn() -> Msg) -> Command<Msg>;
+public fn task<Msg, F: AppFuture<Msg>>(fut: F) -> Command<Msg>;
+public fn batch<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>;
+public fn sequence<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>;
+public fn tick<Msg>(delay: Duration, f: fn() -> Msg) -> Command<Msg>;
+public fn quit<Msg>() -> Command<Msg>;
 
-// các bộ tổ hợp
+// Các bộ tổ hợp
 implement<Msg> Command<Msg> {
-    fn is_noop(&self) -> Bool
-    fn and(self, other: Command<Msg>) -> Command<Msg>    // phân nhánh song song; hấp thụ Noop
-    fn then(self, other: Command<Msg>) -> Command<Msg>   // tuần tự; làm phẳng Sequence
+    public fn is_noop(&self) -> Bool;
+    public fn and(self, other: Command<Msg>) -> Command<Msg>;   // phân nhánh song song; hấp thụ Noop
+    public fn then(self, other: Command<Msg>) -> Command<Msg>;  // tuần tự; làm phẳng Sequence
 }
 ```
 
@@ -68,21 +69,26 @@ public type Subscription<Msg> is
     | StreamSub(Heap<dyn AppStream<Msg>>)
     | Batch(List<Subscription<Msg>>);
 
-public fn none<Msg>() -> Subscription<Msg>
-public fn interval<Msg>(period: Duration, f: fn() -> Msg) -> Subscription<Msg>
-public fn every<Msg>(period: Duration, f: fn(Instant) -> Msg) -> Subscription<Msg>
-public fn once<Msg>(delay: Duration, f: fn() -> Msg) -> Subscription<Msg>
-public fn from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>
-public fn batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>
+// Các hàm tạo tự do được tái xuất bởi `core.term.app`:
+public fn sub_none<Msg>() -> Subscription<Msg>;
+public fn interval<Msg>(period: Duration, f: fn() -> Msg) -> Subscription<Msg>;
+public fn every<Msg>(period: Duration, f: fn(Instant) -> Msg) -> Subscription<Msg>;
+public fn once<Msg>(delay: Duration, f: fn() -> Msg) -> Subscription<Msg>;
+public fn sub_from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>;
+public fn sub_batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>;
 ```
+
+:::note{title="Bí danh hàm dựng Subscription trong `core.term.app`"}
+`core.term.app.subscription` định nghĩa `none`, `from_stream`, và `batch`. Mô-đun tổng `core.term.app` tái xuất chúng dưới tên **`sub_none`**, **`sub_from_stream`**, và **`sub_batch`** để tránh xung đột với `core.term.app.command.{none, batch}`.
+:::
 
 ## Điểm vào {#entry-points}
 
 ```verum
-/// Điểm vào đồng bộ — chặn trên runtime bất đồng bộ bên trong.
+/// Điểm vào đồng bộ — điều khiển runtime bất đồng bộ ở bên trong.
 public fn run<M: Model>(model: M) -> IoResult<()>;
 
-/// Điểm vào bất đồng bộ — tích hợp với các future của người dùng qua select / join.
+/// Điểm vào bất đồng bộ — tích hợp với future của bên gọi qua select / join.
 public async fn run_async<M: Model>(model: M) -> IoResult<()>;
 ```
 
@@ -96,26 +102,16 @@ public fn multi_select(message: Text, options: &List<Text>) -> IoResult<List<Int
 public fn password(message: Text) -> IoResult<Text>;
 ```
 
-Một lời nhắc tương tác kết xuất một khung hình trước khi đọc sự kiện phím tiếp
-theo từ đầu vào chuẩn. Khi thoát, nó cố gắng khôi phục lại terminal. Các lỗi
-thiết lập, vẽ và nhập liệu được lan truyền qua `IoResult`. Nếu câu trả lời đã
-được chấp nhận hoặc bị hủy, một lỗi khi khôi phục vẫn được trả về cho bên gọi.
+Một lời nhắc tương tác kết xuất một khung hình trước khi đọc các sự kiện phím từ đầu vào chuẩn và khôi phục terminal khi thoát. Các lỗi thiết lập, vẽ, nhập liệu và khôi phục terminal được lan truyền qua `IoResult`.
 
-Cả hai hàm lựa chọn đều trả về chỉ số đánh số từ 0. Danh sách tùy chọn rỗng trả
-về `Maybe.None` hoặc một danh sách rỗng ngay lập tức. Phím Escape trả về các
-giá trị tương tự. Trong `confirm`, Enter, Escape và `n` trả lời `false`, trong
-khi `y` trả lời `true`. Cả hai chữ cái cũng chấp nhận chữ hoa.
+- `select` và `multi_select` trả về các chỉ mục đánh số từ 0; danh sách tùy chọn rỗng trả về `Maybe.None` hoặc danh sách rỗng ngay lập tức mà không mở terminal. Nhấn Escape sẽ hủy với cùng kết quả rỗng đó.
+- Trong `confirm`, Enter, Escape, `n`, và `N` trả lời `false`; `y` và `Y` trả lời `true`.
+- `input` và `password` sử dụng phép xấp xỉ ranh giới cụm ký tự grapheme (di chuyển và xóa một ký tự cơ sở cùng dấu kết hợp của nó cùng lúc, và hiển thị một ký tự che cho mỗi cụm trong `password`). Enter chấp nhận; Escape trả về văn bản rỗng.
+- Vì Escape, tổ hợp phím Alt và chuỗi phím mũi tên dùng chung byte mở đầu `0x1B`, trình đọc lời nhắc chờ tối đa 30 ms cho byte tiếp theo trước khi coi một phím Escape đơn lẻ là lệnh hủy.
 
-`input` và `password` sử dụng phép xấp xỉ ranh giới cụm ký tự của widget văn
-bản. Ví dụ, chúng di chuyển và xóa một chữ cái cùng với dấu kết hợp của nó
-cùng lúc, và `password` hiển thị một ký tự che cho cặp đó. Enter trả về văn
-bản đã chỉnh sửa và sự kiện Escape trả về văn bản rỗng.
+## Trợ năng (`core.term.app.accessibility`) {#accessibility-core-term-app-accessibility}
 
-Một terminal có thể gửi cùng một byte mở đầu cho Escape, Alt và các phím mũi
-tên. Trình đọc sự kiện chờ tối đa 30 mili giây cho byte tiếp theo. Nhấn riêng
-phím Escape sẽ hủy lời nhắc sau khoảng thời gian đó.
-
-## Trợ năng {#accessibility}
+`core.term.app` tái xuất `SemanticZone`, `Politeness`, và `write_semantic_zone`. Bốn hàm trợ giúp tiện lợi `mark_*` được mount trực tiếp từ `core.term.app.accessibility`:
 
 ```verum
 public type SemanticZone is
@@ -129,12 +125,10 @@ public type SemanticZone is
 public type Politeness is Off | Polite | Assertive;
 
 public fn write_semantic_zone(writer: &mut (dyn EscapeWriter), zone: SemanticZone) -> IoResult<()>;
-public fn mark_prompt_start(writer: &mut (dyn EscapeWriter))      -> IoResult<()>;
-public fn mark_command_input(writer: &mut (dyn EscapeWriter))     -> IoResult<()>;
-public fn mark_command_output(writer: &mut (dyn EscapeWriter))    -> IoResult<()>;
+public fn mark_prompt_start(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
+public fn mark_command_input(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
+public fn mark_command_output(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
 public fn mark_command_end(writer: &mut (dyn EscapeWriter), exit_code: Int) -> IoResult<()>;
 ```
 
-Các hàm này phát ra chuỗi OSC 133; các shell tích hợp (`iTerm`, `WezTerm`,
-`Ghostty`, `Kitty`) sử dụng chúng cho ngữ nghĩa bộ đệm cuộn lại (scrollback) và
-tích hợp trình đọc màn hình.
+Các hàm này phát ra chuỗi OSC 133 được các shell và trình giả lập terminal (iTerm2, WezTerm, Ghostty, Kitty) sử dụng cho việc nhảy giữa các dấu nhắc, chọn vùng đầu ra lệnh và điều hướng bằng trình đọc màn hình.

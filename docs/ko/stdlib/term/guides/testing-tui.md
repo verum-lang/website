@@ -4,8 +4,10 @@ title: "TUI 앱 테스트"
 description: "`update` 단위 테스트, `view` 스냅샷 테스트, 가상 터미널을 활용한 통합 테스트를 다룹니다."
 locale: "ko"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "800d6be12a655feb"
+canonicalSha256: "a4d9d1a7eba5d18f"
 slug: "/ko/docs/stdlib/term/guides/testing-tui"
+status: unverified
+status_detail: "core.term 모델 및 Buffer 스냅샷 테스트 가이드이며, Layer 3 및 Layer 6 적합성 스위트는 INVENTORY.md에서 미검증 상태입니다."
 ---
 
 # TUI 애플리케이션 테스트 {#testing-tui-applications}

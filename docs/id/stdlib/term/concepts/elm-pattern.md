@@ -4,8 +4,10 @@ title: Pola Elm
 description: Model / update / view / subscriptions di Verum, dengan integrasi asinkron penuh.
 locale: "id"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "076ce13202322195"
+canonicalSha256: "53a9e2a5f7ed3e0a"
 slug: "/id/docs/stdlib/term/concepts/elm-pattern"
+status: unverified
+status_detail: "Panduan konseptual untuk arsitektur Model / Command / Subscription pada core.term.app; suite konformans Layer 6 masih belum terverifikasi di INVENTORY.md."
 ---
 
 # Pola Elm di Verum {#the-elm-pattern-in-verum}

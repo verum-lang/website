@@ -1,28 +1,30 @@
 ---
 sidebar_position: 6
 title: Perbandingan
-description: "Perbandingan core.term terhadap Ratatui, Textual, Ink, dan Bubble Tea."
+description: "Bagaimana core.term dibandingkan dengan Ratatui, Textual, Ink, dan Bubble Tea."
+status: unverified
+status_detail: "Ikhtisar perbandingan arsitektur core.term; kesesuaian per-submodul dilacak pada halaman referensi core.term."
 locale: "id"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "496676282783c349"
+canonicalSha256: "fa8e3a38f7949570"
 slug: "/id/docs/stdlib/term/comparisons"
 ---
 
 # Perbandingan dengan kerangka kerja TUI lainnya {#comparison-with-other-tui-frameworks}
 
-Tumpukan TUI Verum merupakan pendatang baru di industri yang telah memiliki
-pilihan matang. Ia meminjam secara bebas dari semuanya, dan berbeda dalam
-beberapa aspek yang beropini kuat.
+Tumpukan TUI Verum mengambil inspirasi dari kerangka kerja terminal yang sudah
+mapan sembari terintegrasi langsung dengan runtime asinkron Verum, model
+memori CBGR, dan sistem protokolnya.
 
 ## Sekilas pandang {#at-a-glance}
 
 | Aspek | Verum `core.term` | Ratatui (Rust) | Textual (Python) | Ink (Node) | Bubble Tea (Go) |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | Arsitektur | TEA — Elm | Immediate | Reaktif / CSS | React + hooks | TEA — Elm |
 | Rendering | Penyangga ganda + diff + lewati baris + keluaran tersinkronisasi | Penyangga ganda + diff | Diff + wilayah kotor | Diff VDOM | Penyangga ganda + diff |
 | Tata letak | Constraint + **Flex** + **Grid** | Hanya Constraint | CSS Grid / Flex | Yoga flex | Lip Gloss manual |
-| Widget | 20 bawaan | ~20 | ~40 | ~15 melalui Ink UI | Set Bubbles (~15) |
-| Asinkron | `task(future)` asli | `tokio` yang Anda hubungkan sendiri | `async def`, asli | async/await | `tea.Cmd` = `func() Msg` |
+| Widget | 19 bawaan | ~20 | ~40 | ~15 melalui Ink UI | Set Bubbles (~15) |
+| Asinkron | `task(future)` asli | `tokio` dihubungkan manual | `async def`, asli | async/await | `tea.Cmd` = `func() Msg` |
 | Langganan | `Subscription` kelas satu | Manual | Pengamat CSS, reaktif | `useEffect` | `tea.Sub` (digantikan oleh `Cmd`) |
 | Pembatalan | Terstruktur, otomatis | Manual | Otomatis | Manual | Manual |
 | Unicode | Sadar grafem; emoji ZWJ, bendera | Melalui `unicode-width` | Penuh | Penuh | `runewidth` |
@@ -30,52 +32,29 @@ beberapa aspek yang beropini kuat.
 | Grafis | Kitty + Sixel + iTerm2 + fallback Braille | Melalui pihak ketiga | Terbatas | Tidak | Tidak |
 | Papan klip | OSC 52 bawaan | Melalui pihak ketiga | Melalui `pyperclip` | `clipboardy` | `clipboard-go` |
 | Aksesibilitas | Zona OSC 133 | Tidak | Parsial | Tidak | Tidak |
-| Profil warna | Deteksi otomatis + downsampling CIELAB | Deteksi otomatis (naif) | Variabel CSS | Hanya truecolor | Deteksi otomatis |
+| Profil warna | Deteksi otomatis + downsampling CIELAB | Deteksi otomatis (RGB) | Variabel CSS | Hanya truecolor | Deteksi otomatis |
 | Pengujian | `update` murni, `Buffer` cuplikan | Terminal tiruan | Cuplikan `pytest` | `ink-testing-library` | Pengujian model |
 
 ## Keunggulan Verum {#what-verum-does-better}
 
-* **Grafis siap pakai.** Kitty + Sixel + iTerm + fallback Braille cukup dengan
-  satu pemanggilan fungsi (`create_graphics_renderer(caps, writer)`).
-* **Asinkron terstruktur.** `task(future)` dijalankan pada runtime yang sama
-  yang mendukung `core.async`; pembatalan terhubung secara otomatis.
-* **Adaptasi warna perseptual.** Jarak CIELAB memberikan fallback yang tepat
-  pada shell 16-warna; jarak RGB naif (Ratatui, Bubble Tea) tidak demikian.
-* **Flex + Grid lengkap.** Ratatui hanya menyertakan `Constraint`; Verum memiliki
-  CSS Flex Level 1 ditambah CSS Grid Level 1 dengan satuan `fr` dan `minmax()`.
-* **Pengetikan kuat ujung ke ujung.** `Command<Msg>` milik Verum terparameterisasi;
-  milik Bubble Tea adalah `func() tea.Msg` dengan muatan `interface{}`.
+- **Grafis siap pakai.** Fallback Kitty + Sixel + iTerm2 + Braille dipilih secara otomatis dari `TermCapabilities`.
+- **Asinkron terstruktur.** `task(future)` dijalankan pada runtime yang sama dengan yang mendukung `core.async`; pembatalan terhubung otomatis saat keluar.
+- **Adaptasi warna perseptual.** Jarak CIELAB memberikan fallback yang setia pada shell 16-warna tempat jarak RGB naif meleset.
+- **Flex + Grid penuh.** Bersama batasan `TermLayout`, Verum menyertakan CSS Flexbox Level 1 (`FlexLayout`) dan CSS Grid Level 1 (`GridLayout`) dengan satuan `Fr` dan `MinMax`.
+- **Pengetikan kuat ujung-ke-ujung.** `Command<Msg>` dan `Subscription<Msg>` diparameterkan oleh tipe `Msg` aplikasi Anda, bukan payload tak bertipe.
 
-## Keunggulan Textual saat ini {#what-textual-does-better-today}
+## Tempat Textual menawarkan lebih banyak {#what-textual-does-better-today}
 
-* **CSS deklaratif.** TCSS milik Textual adalah bahasa penataan gaya terminal
-  khusus. Pembangun `Theme` + `Style` milik Verum menyamai daya ekspresinya
-  dengan kode yang lebih eksplisit untuk tampilan statis — lihat [panduan tema](./guides/styling-theming.md).
-* **40+ widget.** Pustaka widget Textual adalah yang terbesar di industri.
-  Verum menyertakan 20 widget siap produksi; sebagian besar yang belum ada
-  (`DataTable`, `Switch`, `TabbedContent`, `Markdown`, `DirectoryTree`)
-  dapat dirakit dari primitif yang ada dalam < 200 baris.
-* **Deployment web.** Aplikasi Textual dapat berjalan di peramban melalui
-  `textual serve`. Deployment peramban untuk TUI Verum melalui WASM + xterm.js
-  belum diimplementasikan.
+- **CSS deklaratif.** TCSS milik Textual adalah bahasa penataan gaya terminal khusus. Pembangun `Theme` + `Style` milik Verum mencapai penataan gaya yang sama secara eksplisit dalam kode — lihat [panduan penemaan](./guides/styling-theming.md).
+- **Katalog widget bawaan lebih besar.** Textual menyertakan 40+ widget. Verum menyertakan 19 widget bawaan; komposit tambahan (`DataTable`, `Switch`, `Markdown`, `DirectoryTree`) dapat disusun dari primitif `Widget` / `StatefulWidget` yang ada.
+- **Deployment web.** Aplikasi Textual dapat berjalan di peramban melalui `textual serve`. Deployment peramban untuk TUI Verum melalui WASM + xterm.js belum diimplementasikan.
 
-## Keunggulan gaya Ink/React {#what-ink-react-style-does-better}
+## Keunggulan Ink / bergaya React {#what-ink-react-style-does-better}
 
-* **Penggunaan ulang komponen.** Hook React membuat state per-widget mudah
-  dibagikan antarkomponen. `StatefulWidget` Verum dengan tipe `State`
-  terkait setara, tetapi memerlukan lebih banyak kode pelengkap.
+- **Penggunaan ulang komponen.** Hook React membuat status per-widget ringan untuk dibagikan antar-komponen. `StatefulWidget` milik Verum dengan tipe terkait `State` bersifat eksplisit dan bertipe statis tetapi lebih panjang.
 
 ## Catatan migrasi {#migration-notes}
 
-* **Dari Ratatui.** Lapisan rendering (`Buffer`, `Frame`, `Widget`) hampir
-  1:1 — `Cell`, `set_string`, `set_style`, `get_mut` — sehingga memindahkan
-  widget sebagian besar hanyalah latihan sintaks. Lapisan `app` berbeda (TEA
-  vs immediate); tetapi jika aplikasi Ratatui Anda menggunakan `tokio` + mesin
-  status, Anda sudah setengah jalan menuju TEA.
-* **Dari Bubble Tea.** Arsitektur Elm memetakan langsung secara sejajar.
-  `tea.Cmd` ↔ `Command`; `tea.Sub` ↔ `Subscription`; `tea.Model.Update`
-  ↔ `Model.update`; `tea.Model.View` ↔ `Model.view`. Perbedaan terbesar:
-  perintah Verum bertipe `Msg`, bukan `interface{}`.
-* **Dari Textual.** Atribut reaktif menjadi transisi `Msg` eksplisit di
-  `update`. Aturan CSS menjadi `Theme` + `Style` saat waktu render. Pengamat
-  pewaktu menjadi `Subscription.interval`.
+- **Dari Ratatui.** Lapisan rendering (`Buffer`, `Frame`, `Widget`) memetakan secara dekat (`Cell`, `set_string`, `set_style`, `get_mut`), sedangkan Lapisan 6 menggunakan TEA (`Model` / `update` / `view`) alih-alih perulangan kejadian langsung.
+- **Dari Bubble Tea.** Arsitektur Elm memetakan secara langsung: `tea.Cmd` ↔ `Command<Msg>`, `tea.Sub` ↔ `Subscription<Msg>`, `tea.Model.Update` ↔ `Model.update`, `tea.Model.View` ↔ `Model.view`.
+- **Dari Textual.** Atribut reaktif menjadi transisi `Msg` eksplisit di `update`. Aturan CSS menjadi `Theme` + `Style` pada waktu render. Pengamat timer menjadi langganan fungsi bebas seperti `interval(period, || Msg.Tick)` dari `core.term.app`.

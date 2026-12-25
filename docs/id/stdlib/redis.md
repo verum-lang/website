@@ -1,241 +1,321 @@
 ---
 sidebar_position: 22
 title: redis
-description: "Subsistem Redis serbaguna — klien RESP3 + perintah + pub/sub + stream + transaksi + skrip."
+description: "Klien Redis serbaguna pada Cincin 5 — kodek RESP2/RESP3, pool klien TCP dengan pembangun fasih RedisConfig, 46 perintah bertipe, Streams, publikasi Pub/Sub, transaksi MULTI/EXEC, dan skrip Lua."
 status: regression-only
 locale: "id"
 canonicalId: "stdlib/redis"
-canonicalSha256: "d35cd1e5e28c14c7"
+canonicalSha256: "f37a04cbb98100be"
 slug: "/id/docs/stdlib/redis"
 ---
 
-# `core.redis` — Subsistem Redis serbaguna {#core-redis-multi-purpose-redis-subsystem}
+# `core.redis` — Klien Redis serbaguna {#core-redis-multi-purpose-redis-client}
 
-Klien Redis mengirimkan perintah RESP2 dan RESP3 melalui TCP. Pustaka standar
-menyediakan fungsi bantu perintah untuk cache, pub/sub, stream, transaksi,
-dan skrip.
+`core.redis` adalah klien Redis serbaguna pada **Cincin 5 (domain)** yang berbicara RESP3 (dengan fallback RESP2 otomatis) melalui TCP (`core.net.tcp`). Modul ini memadukan pool koneksi yang dibatasi semafor dengan pembungkus bertipe untuk string, kunci/TTL, daftar, hash, himpunan, himpunan terurut, stream, publikasi pub/sub, transaksi `MULTI`/`EXEC` ter-pipeline, dan skrip Lua sisi server.
 
-## Komposisi arsitektural {#architectural-composition}
+**Kapan memilih `core.redis` vs `core.cache`:**
 
-Modul protokol mengodekan perintah dan mendekodekan balasan. Klien menggunakan
-semafor untuk membatasi permintaan konkuren dan pool koneksi TCP yang menganggur.
-Setiap perintah atau pipeline memegang satu izin (permit) hingga balasan terakhirnya.
-Kegagalan pembacaan, penulisan, atau pendekodean soket akan membuang koneksi
-tersebut dan melepaskan izinnya. Permintaan berikutnya dapat membuka koneksi baru.
+- Gunakan [`core.cache`](/id/docs/stdlib/cache) (yang ditopang oleh `RedisCacheAdapter`) apabila kode aplikasi hanya memerlukan singgahan kunci/nilai yang agnostik-backend beserta TTL dan penghitung.
+- Gunakan `core.redis` secara langsung (atau pinjam `&RedisClient` melalui `RedisCacheAdapter.client()`) untuk pipeline, stream, grup konsumen, hash, himpunan, himpunan terurut, `SCAN`, `MULTI`/`EXEC`, `PUBLISH`, atau Lua `EVAL`/`EVALSHA`.
 
-**Disusun di atas** subsistem pustaka standar tingkat lebih rendah:
-
-| Dependensi | Apa yang disediakan |
-|---|---|
-| `core.net.tcp` | Transportasi |
-| `core.async` | Konkurensi |
-| `core.sync.{rwlock, semaphore}` | Primitif pool |
-
-Nol primitif tingkat rendah baru — setiap urusan protokol didelegasikan
-ke subsistem kanonisnya.
-
-## Tata letak {#layout}
-
-| Berkas | Isi |
-|---|---|
-| `protocol.vr` | Pembingkaian RESP2 / RESP3 (`RespValue`, `RespError`, `encode`, `decode`) |
-| `client.vr` | `RedisClient`, `RedisConfig`, `RedisError`, `connect`, `connect_url`, `exec`, `exec_bytes`, `exec_pipeline` |
-| `commands.vr` | Pembungkus bertipe untuk kumpulan perintah umum |
-| `pubsub.vr` | `PubSubMessage`, `publish` + loop pelanggan (subscriber) |
-| `transaction.vr` | `TxResult`, eksekusi transaksi MULTI/EXEC |
-| `stream.vr` | `StreamEntry`, `xadd` / `xrange` / `xread` / `xreadgroup` / `xack` / `xgroup_create` |
-| `script.vr` | `script_load`, `eval`, `evalsha`, `script_exists`, `script_flush` |
-
-## Model protokol RESP {#resp-protocol-model}
+## Mulai cepat {#quick-start}
 
 ```verum
-// RESP3, bukan RESP2: enam belas cabang, dan nilai null menjadi variannya sendiri
-// alih-alih `Maybe` di dalam muatan.
-public type RespValue is
-    | SimpleString(Text)                  // "+OK"
-    | Error_(Text)                        // "-ERR msg"  (akhiran _)
-    | Integer(Int)                        // ":42"
-    | BulkString(List<Byte>)              // "$N\r\n..."
-    | NullBulk                            // "$-1"
-    | NullArray                           // "*-1"
-    | Array(List<RespValue>)              // "*N\r\n..."
-    | Boolean(Bool)                       // "#t" / "#f"
-    | Double(Float)                       // ","
-    | BigNumber(Text)                     // "("
-    | BulkError { code: Text, message: Text }
-    | VerbatimString { format: Text, content: Text }
-    | MapValue(List<(RespValue, RespValue)>)
-    | SetValue(List<RespValue>)
-    | Push(List<RespValue>)               // out-of-band, pub/sub
-    | Nil_;
+mount core.redis.{
+    RedisConfig, RedisError, connect, exec_pipeline, redis_config_default,
+};
+mount core.redis.commands as cmd;
 
-public type RespError is
-    | UnexpectedEof
-    | InvalidPrefix(Byte)                 // membawa byte yang bermasalah
-    | InvalidUtf8(Text)
-    | InvalidInteger(Text)
-    | InvalidBulkLength(Int)
-    | InvalidArrayLength(Int)
-    | TooDeep  { depth: Int, limit: Int }
-    | TooLarge { size: Int, limit: Int };
+async fn counter_and_pipeline() -> Result<Int, RedisError> {
+    let cfg: RedisConfig = redis_config_default()
+        .with_address("127.0.0.1:6379")
+        .with_db(0)
+        .with_pool_size(16)
+        .with_client_name("orders-worker");
+
+    let client = connect(cfg).await?;
+    cmd.ping(&client).await?;
+
+    cmd.set_ex(&client, &"session:1", "ready".as_bytes(), 60).await?;
+    let val = cmd.get_text(&client, &"session:1").await?;
+    assert_eq(val, Maybe.Some("ready"));
+
+    // Kirim beberapa perintah dalam satu perjalanan bolak-balik pada koneksi ter-pool.
+    let batch: List<List<Text>> = [
+        ["INCRBY", "quota:1", "5"],
+        ["TTL", "session:1"],
+    ];
+    let _replies = exec_pipeline(&client, &batch).await?;
+    cmd.incr(&client, &"quota:1").await
+}
 ```
 
-`RespValue` mengimplementasikan `PartialEq`. Dua balasan bernilai sama ketika variannya cocok dan muatannya bernilai sama. Array, himpunan, dan peta membandingkan entri tersimpannya secara berurutan. Sebuah `Double` dengan muatan NaN bernilai tidak sama dengan dirinya sendiri, termasuk di dalam balasan bersarang.
+## Tata letak modul {#module-layout}
 
-Dua nama memakai garis bawah di akhir — `Error_` dan `Nil_` — karena
-bentuk polosnya bertabrakan dengan prelude.
+| Modul | Isi |
+| --- | --- |
+| `core.redis` | Ekspor ulang akar: `RedisClient`, `RedisConfig`, `RedisError`, `redis_config_default`, `connect`, `connect_url`, `exec`, `exec_bytes`, `exec_pipeline`, `RespValue`, `RespError`, `PubSubMessage`, `publish`, `TxResult`, `transaction_run`, `StreamEntry`, `xadd`, `xrange`, `xread`, `xreadgroup`, `xack`, `xgroup_create`, `script_load`, `eval`, `evalsha`, `script_exists`, `script_flush`. |
+| `core.redis.protocol` | Kodek wire RESP2/RESP3: `RespValue`, `RespError`, `encode`, `encode_command`, `encode_command_text`, `Cursor`, `cursor_new`, `decode`. |
+| `core.redis.client` | Klien TCP ter-pool, `RedisConfig` + pembangun fasih, `RedisError`, `connect`, `connect_url`, `exec`, `exec_bytes`, `exec_pipeline`. |
+| `core.redis.commands` | 46 pembungkus perintah `async` bertipe di seluruh string, kunci/TTL, daftar, hash, himpunan, himpunan terurut, dan administrasi server. |
+| `core.redis.stream` | `StreamEntry` (dengan pengakses `id()` / `fields()`), `xadd`, `xrange`, `xread`, `xreadgroup`, `xack`, `xgroup_create`. |
+| `core.redis.pubsub` | ADT `PubSubMessage` dan `publish`. |
+| `core.redis.transaction` | `TxResult` dan `run_simple` (diekspor ulang di akar sebagai `transaction_run`). |
+| `core.redis.script` | `script_load`, `eval`, `evalsha`, `script_exists`, `script_flush`. |
 
-Nilai null adalah varian tersendiri, bukan `Maybe` di dalam muatan: `NullBulk` dan
-`NullArray` berbeda dari `BulkString` atau `Array` yang kosong, yang merupakan
-pembedaan yang dibuat oleh Redis dan akan diratakan oleh `Maybe<List<Byte>>`.
+## Konfigurasi klien dan pool koneksi {#client-configuration-and-connection-pool}
 
-Setiap galat penguraian menyebutkan apa yang dilihatnya. `InvalidPrefix` membawa byte-nya,
-`TooDeep` dan `TooLarge` membawa nilai sekaligus batasnya — sehingga pemanggil
-dapat melaporkan kegagalan tanpa membaca ulang bingkai. Tidak ada varian penampung
-umum `InvalidFrame` dan tidak ada `IntegerOverflow`.
+`RedisConfig` menyimpan semua bidang secara privat serta menurunkan `Clone` dan `Debug`. Mulailah dari `redis_config_default()` (terhubung ke `127.0.0.1:6379`, basis data `0`, `pool_size = 16`, `command_timeout_ms = 5_000`, `connect_timeout_ms = 5_000`, `tls = false`, `cluster_mode = false`, `max_redirects = 6`) lalu rantaikan pembangun fasih `with_*`:
 
-Dekodernya aman secara biner: `BulkString` menyimpan `List<Byte>` dan
-mempertahankan muatan non-UTF8 byte demi byte. Konversi UTF-8 terjadi pada
-batas perintah lapisan atas.
+| Pembangun / Metode | Tanda tangan | Catatan |
+| --- | --- | --- |
+| `redis_config_default` | `fn redis_config_default() -> RedisConfig` | Konfigurasi simpul tunggal bawaan kanonik. |
+| `with_address` | `fn with_address(mut self, address: Text) -> RedisConfig` | Tetapkan titik akhir `"host:port"`. |
+| `with_username` | `fn with_username(mut self, username: Text) -> RedisConfig` | Nama pengguna ACL Redis 6+ opsional. |
+| `with_password` | `fn with_password(mut self, password: Text) -> RedisConfig` | Kata sandi `AUTH` opsional. |
+| `with_db` | `fn with_db(mut self, db: Int { >= 0, <= 15 }) -> RedisConfig` | DB logis yang dipilih melalui `SELECT` setelah jabat tangan. |
+| `with_pool_size` | `fn with_pool_size(mut self, pool_size: Int { >= 1, <= 1024 }) -> RedisConfig` | Jumlah maksimum perintah/pipeline konkuren (izin semafor). |
+| `with_command_timeout_ms` | `fn with_command_timeout_ms(mut self, ms: Int { >= 1 }) -> RedisConfig` | Batas waktu baca dan tulis per soket dalam milidetik. |
+| `with_connect_timeout_ms` | `fn with_connect_timeout_ms(mut self, ms: Int { >= 1 }) -> RedisConfig` | Anggaran batas waktu sambung TCP dalam milidetik. |
+| `with_tls` | `fn with_tls(mut self, enabled: Bool) -> RedisConfig` | Saat ini ditolak dengan `RedisError.Network` sebelum membuka soket (transpor TLS belum terpasang). |
+| `with_cluster_mode` | `fn with_cluster_mode(mut self, enabled: Bool) -> RedisConfig` | Munculkan balasan `MOVED` / `ASK` sebagai `RedisError.Backend` untuk ditangani pemanggil. |
+| `with_client_name` | `fn with_client_name(mut self, name: Text) -> RedisConfig` | Nama klien yang dikirim dengan `HELLO 3 ... SETNAME`. |
+| `address` | `fn address(&self) -> &Text` | Pinjam string `"host:port"` yang dikonfigurasi. |
 
-## RedisClient {#redisclient}
+### Penyambungan dan eksekusi tingkat rendah {#connecting-and-low-level-execution}
+
+| Fungsi | Tanda tangan | Perilaku |
+| --- | --- | --- |
+| `connect` | `async fn connect(config: RedisConfig) -> Result<RedisClient, RedisError>` | Membuka koneksi TCP awal, menegosiasikan `HELLO 3` (beralih kembali ke RESP2 `AUTH` jika `HELLO` tidak dikenal), memilih `db` bukan nol, dan menginisialisasi pool LIFO. |
+| `connect_url` | `async fn connect_url(url: &Text) -> Result<RedisClient, RedisError>` | Mengurai `redis://[user[:pass]@]host:port[/db]` (`db` dalam `0..=15`). `rediss://` menyetel `tls = true` dan gagal dengan `RedisError.Network` sebelum terhubung. |
+| `exec` | `async fn exec(client: &RedisClient, args: &[Text]) -> Result<RespValue, RedisError>` | Menjalankan satu perintah berargumen teks pada koneksi ter-pool. |
+| `exec_bytes` | `async fn exec_bytes(client: &RedisClient, args: &List<List<Byte>>) -> Result<RespValue, RedisError>` | Eksekusi perintah tunggal yang aman-biner. |
+| `exec_pipeline` | `async fn exec_pipeline(client: &RedisClient, commands: &List<List<Text>>) -> Result<List<RespValue>, RedisError>` | Menulis semua `commands` dan membaca semua balasan secara berurutan pada satu koneksi ter-pool. |
+
+Setiap pemanggilan `exec`, `exec_bytes`, atau `exec_pipeline` memperoleh satu izin semafor untuk seluruh perjalanan bolak-baliknya; pada kegagalan I/O soket atau pendekodean, koneksi tersebut dibuang alih-alih dikembalikan ke pool dan izinnya dilepaskan.
+
+### `RedisError` {#rediserror}
+
+`RedisError` mengimplementasikan `Display` dan `Debug`: `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }`, dan `Backend(Text)`.
+
+## Perintah bertipe (`core.redis.commands`) {#typed-commands-core-redis-commands}
+
+Semua 46 fungsi perintah di `core.redis.commands` adalah `pub async fn` yang menerima `client: &RedisClient` sebagai parameter pertamanya dan mengembalikan `Result<T, RedisError>`. Mutasi aman-biner menerima `&[Byte]` atau `&[List<Byte>]` dan diarahkan melalui `exec_bytes`.
+
+### String (16 fungsi) {#strings-16-functions}
+
+| Fungsi | Parameter (setelah `client`) | Kembalian `T` |
+| --- | --- | --- |
+| `get` | `key: &Text` | `Maybe<List<Byte>>` |
+| `get_text` | `key: &Text` | `Maybe<Text>` |
+| `set` | `key: &Text, value: &[Byte]` | `()` |
+| `set_ex` | `key: &Text, value: &[Byte], ttl_seconds: Int` | `()` |
+| `set_px` | `key: &Text, value: &[Byte], ttl_ms: Int` | `()` |
+| `set_nx` | `key: &Text, value: &[Byte]` | `Bool` |
+| `del` | `keys: &[Text]` | `Int` |
+| `exists` | `keys: &[Text]` | `Int` |
+| `incr` | `key: &Text` | `Int` |
+| `incr_by` | `key: &Text, delta: Int` | `Int` |
+| `decr` | `key: &Text` | `Int` |
+| `append` | `key: &Text, value: &[Byte]` | `Int` |
+| `strlen` | `key: &Text` | `Int` |
+| `mget` | `keys: &[Text]` | `List<Maybe<List<Byte>>>` |
+| `mset` | `pairs: &[(Text, List<Byte>)]` | `()` |
+| `getdel` | `key: &Text` | `Maybe<List<Byte>>` |
+
+### Kunci dan TTL (9 fungsi) {#keys-and-ttl-9-functions}
+
+| Fungsi | Parameter (setelah `client`) | Kembalian `T` |
+| --- | --- | --- |
+| `expire` | `key: &Text, seconds: Int` | `Bool` |
+| `pexpire` | `key: &Text, millis: Int` | `Bool` |
+| `persist` | `key: &Text` | `Bool` |
+| `ttl` | `key: &Text` | `Int` |
+| `pttl` | `key: &Text` | `Int` |
+| `type_of` | `key: &Text` | `Text` |
+| `rename` | `src: &Text, dst: &Text` | `()` |
+| `unlink` | `keys: &[Text]` | `Int` |
+| `scan` | `cursor: Int, match_pattern: Maybe<&Text>, count: Maybe<Int>` | `(Int, List<Text>)` |
+
+### Daftar (6 fungsi) {#lists-6-functions}
+
+| Fungsi | Parameter (setelah `client`) | Kembalian `T` |
+| --- | --- | --- |
+| `lpush` | `key: &Text, values: &[List<Byte>]` | `Int` |
+| `rpush` | `key: &Text, values: &[List<Byte>]` | `Int` |
+| `lpop` | `key: &Text` | `Maybe<List<Byte>>` |
+| `rpop` | `key: &Text` | `Maybe<List<Byte>>` |
+| `lrange` | `key: &Text, start: Int, stop: Int` | `List<List<Byte>>` |
+| `llen` | `key: &Text` | `Int` |
+
+### Hash (5 fungsi) {#hashes-5-functions}
+
+| Fungsi | Parameter (setelah `client`) | Kembalian `T` |
+| --- | --- | --- |
+| `hset` | `key: &Text, field: &Text, value: &[Byte]` | `Int` |
+| `hget` | `key: &Text, field: &Text` | `Maybe<List<Byte>>` |
+| `hdel` | `key: &Text, fields: &[Text]` | `Int` |
+| `hgetall` | `key: &Text` | `Map<Text, List<Byte>>` |
+| `hincr_by` | `key: &Text, field: &Text, delta: Int` | `Int` |
+
+### Himpunan (4 fungsi) {#sets-4-functions}
+
+| Fungsi | Parameter (setelah `client`) | Kembalian `T` |
+| --- | --- | --- |
+| `sadd` | `key: &Text, members: &[List<Byte>]` | `Int` |
+| `srem` | `key: &Text, members: &[List<Byte>]` | `Int` |
+| `smembers` | `key: &Text` | `List<List<Byte>>` |
+| `sismember` | `key: &Text, member: &[Byte]` | `Bool` |
+
+### Himpunan terurut (3 fungsi) {#sorted-sets-3-functions}
+
+| Fungsi | Parameter (setelah `client`) | Kembalian `T` |
+| --- | --- | --- |
+| `zadd` | `key: &Text, member: &[Byte], score: Float` | `Int` |
+| `zrange` | `key: &Text, start: Int, stop: Int` | `List<List<Byte>>` |
+| `zscore` | `key: &Text, member: &[Byte]` | `Maybe<Float>` |
+
+### Server dan admin (3 fungsi) {#server-and-admin-3-functions}
+
+| Fungsi | Parameter (setelah `client`) | Kembalian `T` |
+| --- | --- | --- |
+| `ping` | *(tidak ada)* | `()` |
+| `flushdb` | *(tidak ada)* | `()` |
+| `dbsize` | *(tidak ada)* | `Int` |
+
+## Redis Streams (`core.redis.stream`) {#redis-streams-core-redis-stream}
+
+`StreamEntry` menurunkan `Eq`, `Clone`, dan `Debug`, menjaga `id` dan `fields` tetap privat, serta memaparkan pengakses baca-saja:
+
+- `entry.id(&self) -> &Text` — ID stream yang ditetapkan server (misalnya `"1700000000000-0"`).
+- `entry.fields(&self) -> &List<(Text, List<Byte>)>` — pasangan bidang/nilai dalam urutan penyisipan.
+
+| Fungsi | Tanda tangan persis | Deskripsi |
+| --- | --- | --- |
+| `xadd` | `async fn xadd(client: &RedisClient, stream: &Text, id: &Text, fields: &[(Text, List<Byte>)]) -> Result<Text, RedisError>` | Tambahkan entri; teruskan `id = &"*"` untuk ID yang ditetapkan server. |
+| `xrange` | `async fn xrange(client: &RedisClient, stream: &Text, start: &Text, end: &Text, count: Maybe<Int>) -> Result<List<StreamEntry>, RedisError>` | Baca entri historis antara `start` dan `end` (misalnya `"-"` hingga `"+"`). |
+| `xread` | `async fn xread(client: &RedisClient, streams: &[(Text, Text)], count: Maybe<Int>, block_ms: Maybe<Int>) -> Result<List<(Text, List<StreamEntry>)>, RedisError>` | Baca satu atau lebih pasangan `(stream_name, last_id)`; mengembalikan daftar kosong saat batas waktu habis / balasan nil. |
+| `xgroup_create` | `async fn xgroup_create(client: &RedisClient, stream: &Text, group: &Text, start_id: &Text, mkstream: Bool) -> Result<(), RedisError>` | Buat grup konsumen, secara opsional membuat stream-nya (`MKSTREAM`). |
+| `xreadgroup` | `async fn xreadgroup(client: &RedisClient, group: &Text, consumer: &Text, streams: &[(Text, Text)], count: Maybe<Int>, block_ms: Maybe<Int>) -> Result<List<(Text, List<StreamEntry>)>, RedisError>` | Konsumsi entri `(stream_name, id_or_">")` sebagai `consumer` di dalam `group`. |
+| `xack` | `async fn xack(client: &RedisClient, stream: &Text, group: &Text, ids: &[Text]) -> Result<Int, RedisError>` | Akui ID entri yang sudah diproses; mengembalikan jumlah yang diakui. |
+
+### Contoh grup konsumen Streams {#streams-consumer-group-example}
 
 ```verum
-public type RedisConfig is {
-    address:            Text,               // "host:port", satu bidang
-    username:           Maybe<Text>,
-    password:           Maybe<Text>,
-    db:                 Int { >= 0, <= 15 },
-    pool_size:          Int { >= 1, <= 1024 },
-    command_timeout_ms: Int { >= 1 },
-    connect_timeout_ms: Int { >= 1 },
-    tls:                Bool,
-    cluster_mode:       Bool,
-    max_redirects:      Int { >= 1, <= 32 },
-    client_name:        Maybe<Text>,
+mount core.redis.{
+    RedisClient, RedisError, xack, xadd, xgroup_create, xreadgroup,
 };
 
-public async fn connect(config: RedisConfig) -> Result<RedisClient, RedisError>;
-public async fn connect_url(url: &Text) -> Result<RedisClient, RedisError>;
-public fn redis_config_default() -> RedisConfig;
+async fn process_one_event(client: &RedisClient) -> Result<(), RedisError> {
+    xgroup_create(client, &"events", &"workers", &"0", true).await?;
+
+    let fields: List<(Text, List<Byte>)> = [
+        ("kind", "order.created".as_bytes().to_list()),
+        ("order_id", "42".as_bytes().to_list()),
+    ];
+    let _msg_id = xadd(client, &"events", &"*", fields.as_slice()).await?;
+
+    let streams: List<(Text, Text)> = [("events", ">")];
+    let batches = xreadgroup(
+        client, &"workers", &"worker-1", streams.as_slice(),
+        Maybe.Some(10), Maybe.Some(1000),
+    ).await?;
+
+    let mut ack_ids: List<Text> = List.new();
+    for (_stream, entries) in batches.iter() {
+        for entry in entries.iter() {
+            assert(!entry.fields().is_empty());
+            ack_ids.push(entry.id().clone());
+        }
+    }
+    let _ = xack(client, &"events", &"workers", ack_ids.as_slice()).await?;
+    Result.Ok(())
+}
 ```
 
-`connect_timeout_ms` menyediakan satu anggaran koneksi di seluruh titik akhir
-yang teresolusi. `command_timeout_ms` menetapkan batas waktu baca dan tulis soket
-pemblokir secara terpisah. Sebuah pipeline dapat membentang di beberapa pembacaan.
+## Pub/Sub (`core.redis.pubsub`) {#pub-sub-core-redis-pubsub}
 
-Gunakan `redis://` untuk transportasi TCP. URL `rediss://` atau `tls = true`
-mengembalikan galat jaringan sebelum klien membuka soket atau mengirimkan
-kredensial. Klien menegosiasikan RESP3 dengan `HELLO 3`. Server yang melaporkan
-bahwa `HELLO` adalah perintah yang tidak dikenal memicu autentikasi RESP2. Penolakan
-autentikasi dikembalikan ke pemanggil.
-
-Dengan `cluster_mode` diaktifkan, `exec` melaporkan balasan `MOVED` atau `ASK` dari server
-sebagai `RedisError.Backend`. Pemanggil memilih apakah akan mengikutinya.
-`RedisError.RedirectLoop` membawa hitungan `hops` publik.
-`RedisError.TypeMismatch` membawa nama tipe `expected` dan `found` publik.
-Konfigurasi bawaan terhubung ke `127.0.0.1:6379`, memilih basis data
-0, dan mengizinkan 16 perintah konkuren. Kedua pengaturan batas waktu memiliki nilai bawaan
-5000 milidetik.
-
-## Antarmuka eksekusi perintah {#command-execution-surface}
-
-| Fungsi | Tujuan |
-|---|---|
-| `exec(client, args)` | Argumen teks dan balasan `RespValue` yang didekodekan |
-| `exec_bytes(client, args)` | Argumen biner sebagai `List<List<Byte>>` dan balasan `RespValue` yang didekodekan |
-| `exec_pipeline(client, batches)` | Balasan `List<RespValue>` berurutan pada satu koneksi dalam pool |
-
-Pembungkus bertipe di `commands.vr` adalah titik masuk yang direkomendasikan —
-mereka mengenkapsulasi pemformatan argumen dan penguraian balasan untuk
-kumpulan perintah umum (`GET`, `SET`, `INCR`, `LPUSH`, `ZADD`,
-dll.). Turun ke `exec` mentah hanya jika Anda membutuhkan perintah yang belum
-dibungkus atau bentuk balasan non-standar.
-
-## Stream (antrean kejadian) {#streams-event-queue}
+`core.redis.pubsub` mendefinisikan tipe jumlah `PubSubMessage` dan fungsi `publish`:
 
 ```verum
-public type StreamEntry is { id: Text, fields: List<(Text, List<Byte>)> };
-```
-
-| fungsi | parameter | nilai balik |
-|---|---|---|
-| `xadd` | `client, key, entry` | `Result<Text, RedisError>` |
-| `xrange` | `client, key, start, end` | `Result<List<StreamEntry>, RedisError>` |
-| `xread` | `client, keys, last_ids, count, block_ms` | `Result<Map<Text, List<StreamEntry>>, RedisError>` |
-| `xreadgroup` | `client, group, consumer, keys, ids, count, block_ms` | `Result<Map<Text, List<StreamEntry>>, RedisError>` |
-| `xack` | `client, key, group, ids` | `Result<Int, RedisError>` |
-| `xgroup_create` | `client, key, group, start_id, mkstream` | `Result<(), RedisError>` |
-
-
-Semantik stream mengikuti Redis 5+: log append-only yang dikunci per stream,
-pengakuan (acknowledgement) grup konsumen, `MKSTREAM` opsional pada pembuatan
-grup pertama. Fungsi bertipe `xread` / `xreadgroup` memblokir pada
-soket yang mendasarinya hingga ada balasan atau batas waktu soket habis. Pemanggil menunggu hasilnya dengan `await`.
-
-## Pub/Sub {#pub-sub}
-
-```verum
-// Tipe jumlah, bukan rekaman: stream membawa pengakuan subscribe/unsubscribe
-// di samping muatannya, dan konsumen harus mencocokkan varian yang diterima.
+@derive(Eq, Clone, Debug)
 public type PubSubMessage is
-    | Message  { channel: Text, payload: List<Byte> }
+    | Message { channel: Text, payload: List<Byte> }
     | PMessage { pattern: Text, channel: Text, payload: List<Byte> }
-    | Subscribed    { channel: Text, total_subscriptions: Int }
-    | Unsubscribed  { channel: Text, total_subscriptions: Int }
-    | PSubscribed   { pattern: Text, total_subscriptions: Int }
+    | Subscribed { channel: Text, total_subscriptions: Int }
+    | Unsubscribed { channel: Text, total_subscriptions: Int }
+    | PSubscribed { pattern: Text, total_subscriptions: Int }
     | PUnsubscribed { pattern: Text, total_subscriptions: Int };
 
-public async fn publish(
+pub async fn publish(
     client:  &RedisClient,
     channel: &Text,
     payload: &[Byte],
 ) -> Result<Int, RedisError>;
 ```
 
-Langganan (subscription) membaca dari `RedisClient` melalui koneksi khusus
-(terpisah dari pool perintah — semantik pub/sub Redis mensyaratkan
-koneksi tetap dalam mode subscribe hingga UNSUBSCRIBE).
+`publish` mengirimkan perintah `PUBLISH` aman-biner dan mengembalikan jumlah pelanggan yang menerima pesan tersebut.
 
-## Transaksi {#transactions}
+:::warning{title="Hanya penerbit — tanpa perulangan pelanggan"}
+`core.redis.pubsub` saat ini hanya memaparkan `publish` dan tipe `PubSubMessage`. Perulangan `Subscriber` / `SUBSCRIBE` / `PSUBSCRIBE` dengan koneksi khusus belum diimplementasikan, dan `RedisClient` ter-pool melewati frame `RespValue.Push(_)` di luar jalur selama pembacaan permintaan/balasan normal.
+:::
 
-`MULTI` / `EXEC` melalui `transaction.run_simple`, yang diekspor ulang dari
-`core.redis` dengan nama **`transaction_run`** — alias itulah yang dilihat oleh
-`mount core.redis.{...}`. Fungsi ini mengembalikan `TxResult`. Untuk konkurensi
-optimistis (CAS berbasis WATCH), turun ke `exec` mentah dan orkestrasi
-secara manual — belum ada pembungkus bertipe.
+## Transaksi (`core.redis.transaction`) {#transactions-core-redis-transaction}
 
-## Skrip (Lua) {#scripting-lua}
+`run_simple` — diekspor ulang dari `core.redis` sebagai **`transaction_run`** — mengirimkan `WATCH` opsional, `MULTI`, semua perintah yang diantrekan, dan `EXEC` sebagai satu batch pipeline pada satu koneksi ter-pool:
 
 ```verum
-// Kelimanya adalah fungsi `async`.
-public async fn script_load(client, source) -> Result<Text, RedisError>;
-public async fn eval(client, source, keys, args) -> Result<RespValue, RedisError>;
-public async fn evalsha(client, sha1, keys, args) -> Result<RespValue, RedisError>;
-public async fn script_exists(client, sha: &Text) -> Result<Bool, RedisError>;
-public async fn script_flush(client) -> Result<(), RedisError>;
+@derive(Clone, Debug)
+public type TxResult is
+    | Committed(List<RespValue>)
+    | Aborted;
+
+pub async fn run_simple(
+    client:      &RedisClient,
+    watch_keys:  &[Text],
+    queued_cmds: &List<List<Text>>,
+) -> Result<TxResult, RedisError>;
 ```
 
-Bolak-balik standar SCRIPT LOAD / EVALSHA; SHA skrip
-dikembalikan oleh `script_load` dan dikonsumsi oleh `evalsha` untuk
-jalur cepat yang dioptimalkan.
+Karena `run_simple` mem-pipeline `WATCH`, `MULTI`, perintah, dan `EXEC` bersama-sama, ia tidak mengizinkan pembacaan nilai perantara antara `WATCH` dan `MULTI`. Untuk perulangan compare-and-swap interaktif, gunakan skrip Lua (`eval` / `evalsha`) demi atomisitas satu perjalanan bolak-balik.
+
+## Skrip Lua (`core.redis.script`) {#lua-scripting-core-redis-script}
+
+Kelima pembantu bersifat `async` dan diekspor ulang di `core.redis`:
+
+| Fungsi | Tanda tangan persis | Deskripsi |
+| --- | --- | --- |
+| `script_load` | `async fn script_load(client: &RedisClient, source: &Text) -> Result<Text, RedisError>` | Muat skrip Lua ke dalam singgahan server dan kembalikan ringkasan heksadesimal SHA-1-nya. |
+| `eval` | `async fn eval(client: &RedisClient, source: &Text, keys: &[Text], args: &[List<Byte>]) -> Result<RespValue, RedisError>` | Evaluasi `source` di sisi server dengan `KEYS` dan `ARGV` aman-biner. |
+| `evalsha` | `async fn evalsha(client: &RedisClient, sha: &Text, keys: &[Text], args: &[List<Byte>]) -> Result<RespValue, RedisError>` | Jalankan skrip yang sebelumnya dimuat berdasarkan ringkasan SHA-1. |
+| `script_exists` | `async fn script_exists(client: &RedisClient, sha: &Text) -> Result<Bool, RedisError>` | Periksa apakah `sha` tersimpan di singgahan server. |
+| `script_flush` | `async fn script_flush(client: &RedisClient) -> Result<(), RedisError>` | Kosongkan singgahan skrip sisi server. |
+
+## Kodek wire RESP2 / RESP3 (`core.redis.protocol`) {#resp2-resp3-wire-codec-core-redis-protocol}
+
+`core.redis.protocol` memodelkan seluruh 16 bentuk frame RESP2/RESP3 sebagai `RespValue` (`@derive(PartialEq, Clone, Debug)`): `SimpleString(Text)`, `Error_(Text)`, `Integer(Int)`, `BulkString(List<Byte>)`, `NullBulk`, `NullArray`, `Array(List<RespValue>)`, `Boolean(Bool)`, `Double(Float)`, `BigNumber(Text)`, `BulkError { code: Text, message: Text }`, `VerbatimString { format: Text, content: Text }`, `MapValue(List<(RespValue, RespValue)>)`, `SetValue(List<RespValue>)`, `Push(List<RespValue>)`, dan `Nil_`.
+
+`Error_` dan `Nil_` memiliki garis bawah di akhir untuk menghindari tabrakan dengan prelud. `NullBulk` (`$-1\r\n`), `NullArray` (`*-1\r\n`), dan `Nil_` (`_\r\n`) tetap dibedakan dari `BulkString` / `Array` kosong.
+
+- **Pengodean:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
+- **Pendekodean:** `cursor_new(bytes: List<Byte>) -> Cursor`, `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`, dan `Cursor.remaining_bytes(&self) -> List<Byte>`. Membatasi kedalaman persarangan pada 64 dan string massal pada 512 MiB.
+- **`RespError` (8 varian, `Display` + `Debug`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Status {#status}
 
-| Berkas | Status |
-|---|---|
-| `protocol.vr` | **regression-only** — pembingkaian RESP2 + RESP3 lengkap — [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) |
-| `client.vr` | Transportasi TCP, perintah dalam pool, dan pipeline |
-| `commands.vr` | **undocumented** — perintah umum telah dibungkus; daftar panjang sisanya masih menunggu — belum ada rangkaian uji kesesuaian |
-| `pubsub.vr` | **unverified** — publish + loop pelanggan — [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) |
-| `transaction.vr` | **unverified** — MULTI/EXEC dibungkus; CAS berbasis WATCH masih menunggu — [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) |
-| `stream.vr` | **unverified** — antarmuka XADD/XREAD/XREADGROUP/XACK lengkap — [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) |
-| `script.vr` | **undocumented** — antarmuka SCRIPT LOAD/EVAL/EVALSHA lengkap — belum ada rangkaian uji kesesuaian |
+| Berkas | Status | Catatan |
+| --- | --- | --- |
+| `protocol.vr` | **regression-only** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) — cakupan RESP3 `RespValue`, `RespError`, dan pemformatan. |
+| `client.vr` | **undocumented** | Transpor TCP, jabat tangan RESP3/RESP2, pool koneksi LIFO yang dibatasi semafor, dan pipelining. |
+| `commands.vr` | **undocumented** | 46 pembungkus perintah bertipe di seluruh string, kunci, daftar, hash, himpunan, himpunan terurut, dan admin server. |
+| `pubsub.vr` | **unverified** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — `PubSubMessage` dan `publish`. |
+| `transaction.vr` | **unverified** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` dan `run_simple` ter-pipeline (`transaction_run`). |
+| `stream.vr` | **unverified** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — `StreamEntry`, `xadd`, `xrange`, `xread`, `xgroup_create`, `xreadgroup`, dan `xack`. |
+| `script.vr` | **undocumented** | `script_load`, `eval`, `evalsha`, `script_exists`, dan `script_flush`. |
 
-## Integrasi dengan `core.cache` {#integration-with-core-cache}
+## Lihat juga {#see-also}
 
-`core.cache.adapters.redis` adalah adaptor cache abstrak yang
-mengekspos ulang sebagian `core.redis` melalui protokol
-`CacheBackend`. Disiplin komposisi yang sama seperti setiap adaptor lainnya —
-mendelegasikan ke `core.redis` untuk urusan tingkat protokol, dan hanya mengekspos
-metode berbentuk `CacheBackend` ke lapisan atas.
+- [`core.cache`](/id/docs/stdlib/cache) — abstraksi `CacheBackend` dan `RedisCacheAdapter`.
+- [`core.net`](/id/docs/stdlib/net) — transpor `TcpStream` yang mendasari `RedisClient`.
+- [`core.sync`](/id/docs/stdlib/sync) — primitif `RwLock` dan `Semaphore` yang menopang pool koneksi.
+- [`core.async`](/id/docs/stdlib/async) — model runtime asinkron.

@@ -3,400 +3,138 @@ sidebar_position: 6
 title: "hash — digest, dikelompokkan berdasarkan jaminan"
 description: "checksum / fast / crypto / legacy. Keempatnya tidak dapat dipertukarkan, dan baris mount menyatakan jaminan mana yang Anda andalkan."
 status: unverified
+status_detail: "Implementasi murni-Verum di submodul checksum, fast, crypto, dan legacy. Rangkaian algoritma individual tetap berstatus unverified dalam inventaris kesesuaian; pemeriksaan known-answer interpreter mencakup SHA-256."
 locale: "id"
 canonicalId: "stdlib/hash"
-canonicalSha256: "f84b4b37991587a6"
+canonicalSha256: "053c896c8ee0fcfc"
 slug: "/id/docs/stdlib/hash"
 ---
 
 # `core.hash` — fungsi hash, dikelompokkan berdasarkan jaminan yang diberikan {#core-hash-hash-functions-grouped-by-the-guarantee-they-give}
 
-Fungsi hash dipilih berdasarkan properti yang Anda butuhkan, dan keempat properti di bawah ini **tidak** dapat dipertukarkan. Modul ini dipisahkan berdasarkan jaminan — bukan berdasarkan keluarga algoritme, bukan berdasarkan era — sehingga baris `mount` di lokasi pemanggilan sudah menyatakan apa yang diandalkan pemanggil, dan pilihan yang salah terlihat saat peninjauan tanpa perlu membuka berkasnya.
+**Ring 1.5 (`byte-primitive`) — Digest byte murni-Verum tanpa dependensi platform atau syscall**
 
-| modul | jaminan | gunakan untuk | jangan pernah gunakan untuk |
+Fungsi hash dipilih berdasarkan properti yang Anda butuhkan, dan keempat
+properti di bawah ini **tidak** dapat dipertukarkan. `core.hash` dipisahkan
+berdasarkan jaminan — bukan berdasarkan keluarga algoritma atau era — sehingga
+baris `mount` di lokasi pemanggilan sudah menyatakan apa yang diandalkan
+pemanggil, dan substitusi yang tidak aman terlihat dalam peninjauan kode tanpa
+harus membuka implementasinya.
+
+| Submodul | Jaminan | Gunakan untuk | Jangan pernah gunakan untuk |
 |---|---|---|---|
-| `core.hash.checksum` | mendeteksi kerusakan TAK DISENGAJA | integritas kawat/penyimpanan terhadap derau | apa pun yang disentuh penyerang |
-| `core.hash.fast` | cepat, terdistribusi baik, NON-kriptografis | tabel hash, sketsa, sharding, kunci cache | pengalamatan konten, dedup, tanda tangan |
-| `core.hash.crypto` | tahan tabrakan dan prapeta | komitmen, tanda tangan, jadwal kunci, pengalamatan konten | — |
-| `core.hash.legacy` | kriptografis secara desain, RUSAK dalam praktik | hanya jika protokol kawat mewajibkan byte-nya | properti keamanan apa pun |
+| `core.hash.checksum` | Mendeteksi kerusakan tak disengaja | Integritas jaringan dan penyimpanan terhadap derau | Apa pun yang disentuh oleh penyerang |
+| `core.hash.fast` | Cepat, terdistribusi merata, non-kriptografis | Tabel hash, sketsa, sharding, kunci cache | Pengalamatan konten, deduplikasi, tanda tangan |
+| `core.hash.crypto` | Tahan tabrakan dan tahan prapeta | Komitmen, tanda tangan, jadwal kunci, pengalamatan konten | — |
+| `core.hash.legacy` | Kriptografis secara desain, rusak dalam praktik | Hanya jika protokol kawat mewajibkan digest persis tersebut | Properti keamanan apa pun |
 
-Autentikasi berkunci bukanlah hash — lihat [`core.mac`](/id/docs/stdlib/mac).
+Autentikasi berkunci bukanlah hash — gunakan [`core.mac`](/id/docs/stdlib/mac).
 
-## `core.hash.checksum` — crc32, crc32c {#core-hash-checksum-crc32-crc32c}
-
-Checksum mendeteksi pembalikan bit, penulisan terpotong, dan sektor rusak. Mereka sama sekali tidak memberikan properti keamanan: menghasilkan input kedua dengan CRC yang sama adalah latihan aljabar linear, bukan serangan. Gunakan ketika lawannya adalah derau.
-
-## `core.hash.fast` — fnv, murmur3, xxhash {#core-hash-fast-fnv-murmur3-xxhash}
-
-Cepat, tanpa kunci, non-kriptografis. Bawaan yang tepat untuk tabel hash, sketsa kardinalitas, sharding, dan kunci cache.
-
-**Satu-satunya bahaya:** fungsi-fungsi ini tidak berkunci dan bagian internalnya bersifat publik, sehingga penyerang yang memilih input dapat menghitung tabrakan dan menurunkan tabel hash menjadi daftar — penolakan layanan kompleksitas algoritmik. Ketika input melintasi batas kepercayaan, beri kunci hash dengan [`core.mac.hmac`](/id/docs/stdlib/mac), atau beri benih sketsa dari [`core.random.secure`](/id/docs/stdlib/random).
-
-## `core.hash.legacy` — sha1 {#core-hash-legacy-sha1}
-
-Tidak ada pilihan bebas di sini. Ketahanan tabrakan SHA-1 sudah mati (SHAttered, 2017; tabrakan awalan-terpilih sejak 2020). Ketahanan prapeta masih bertahan, yang menjadi alasan RFC 6455 dapat terus menggunakannya: kunci-terima WebSocket adalah gema jabat tangan yang tidak menurunkan properti keamanan apa pun dari digest tersebut. Jangan pernah menggunakan SHA-1 untuk tanda tangan, sertifikat, komitmen, atau deduplikasi.
-
-## `core.hash.crypto` — digest tahan-tabrakan {#core-hash-crypto-the-collision-resistant-digests}
-
-:::caution{title="Validasi SHA-256 bergantung pada backend"}
-
-Pada macOS arm64, pemanggilan `Sha256.digest` interpreter biasa selesai dan mencocokkan setiap byte digest yang diharapkan untuk input jawaban-diketahui yang melintasi satu blok. Hal ini menguji pembaruan, kompresi, pengisian, dan finalisasi dalam [implementasi `Sha256`](https://github.com/verum-lang/verum/blob/main/core/hash/crypto/sha256.vr), termasuk konversi panjang `UInt64.to_be_bytes()` yang disimpulkan.
-
-Hasil ini tidak menetapkan kesesuaian algoritme penuh, implementasi hash lainnya, atau eksekusi digest native. Konsumen array native tetap mempertahankan [batas penyimpanan dan alur kontrol](/id/docs/architecture/codegen#storage-of-array-call-results). Pemeriksaan konversi LLVM/JIT yang terfokus tidak memvalidasi program digest AOT yang lengkap. Setiap algoritme dan backend memerlukan validasinya sendiri.
-
-:::
-
-Tiga keluarga hash hadir sebagai primitif kelas satu:
-
-* **SHA-2** (`sha256`, `sha384`, `sha512`) — FIPS PUB 180-4. Bawaan TLS 1.3, ekosistem tanda tangan, dan digest kawat standar.
-* **SHA-3 & SHAKE** (`sha3`) — spons Keccak-f[1600] FIPS PUB 202 (`Sha3_256`, `Sha3_512`, `Shake128`, `Shake256`). Digunakan oleh skema pasca-kuantum (ML-KEM, ML-DSA, SLH-DSA) dan beban kerja XOF.
-* **BLAKE3** (`blake3`) — hash cepat modern dengan tiga mode (tanpa kunci / berkunci / KDF pengikat-konteks) dan mode XOF keluaran yang dapat diperpanjang. Bawaan untuk pengalamatan konten, komitmen Merkle modern, dan streaming cepat.
-
-| Varian | Ukuran blok / laju | Ukuran keluaran | Penggunaan umum |
-|---|---|---|---|
-| SHA-256 | 64 B | 32 B | Bawaan HKDF TLS 1.3, sebagian besar tanda tangan, checksum, ID entri Rekor v1 |
-| SHA-384 | 128 B | 48 B | Suite `TLS_AES_256_GCM_SHA384`, ML-DSA-65 |
-| SHA-512 | 128 B | 64 B | Hash internal Ed25519, HKDF-SHA512, varian keluaran-lebar |
-| SHA3-256 | 136 B (laju) | 32 B | Digest spons FIPS 202, jadwal kunci pasca-kuantum |
-| SHA3-512 | 72 B (laju) | 64 B | Digest spons lebar FIPS 202 |
-| SHAKE128 / SHAKE256 | 168 B / 136 B (laju) | sembarang (XOF) | Ekspansi matriks dan benih ML-KEM / ML-DSA |
-| BLAKE3 | 64 B | 32 B (bawaan) / sembarang (XOF) | Pengalamatan konten, IPFS CIDv1, komitmen Merkle, streaming cepat |
-
-Ketiga keluarga — SHA-2 (`sha256`, `sha384`, `sha512`), SHA-3 / SHAKE (`sha3`), dan BLAKE3 (`blake3`) — diimplementasikan dalam Verum murni menggunakan aritmetika bilangan bulat waktu-konstan tanpa cabang, tanpa dependensi C eksternal dan tanpa pengiriman intrinsik-kripto host terpisah.
-
-## Permukaan API {#api-surface}
-
-### Tipe + konstruktor {#type-constructors}
-
-```verum
-mount core.hash.crypto.sha256.{Sha256, BLOCK_SIZE, OUTPUT_SIZE};
-mount core.hash.crypto.sha384.{Sha384};
-mount core.hash.crypto.sha512.{Sha512};
-
-// Status streaming
-let mut s: Sha256 = Sha256.new();
-
-// Sekali jalan
-let digest: [Byte; 32] = Sha256.digest(data);
-```
-
-### Operasi streaming {#streaming-operations}
-
-Gunakan `update` untuk memasukkan byte dan `finalize` untuk mengonsumsi status streaming. Untuk SHA-256, `fork()` menyalin kata berantai, jumlah byte, dan blok parsial. Ketika beberapa pesan berbagi awalan, serap awalan itu sekali lalu panggil `fork` sebelum menambahkan setiap akhiran. Menjalankan finalisasi pada satu cabang membiarkan cabang lainnya tetap tersedia. Program jawaban-diketahui memeriksa kedua digest setelah melakukan fork di dalam sebuah blok. [Pengujian fork SHA-256](https://github.com/verum-lang/verum/blob/main/vcs/specs/L1-core/security/run_pbkdf2_sha256_kat.vr).
-
-### Konstanta ukuran {#size-constants}
-
-```verum
-core.hash.crypto.sha256.BLOCK_SIZE   // 64
-core.hash.crypto.sha256.OUTPUT_SIZE  // 32
-
-core.hash.crypto.sha384.BLOCK_SIZE   // 128 (diwarisi dari SHA-512)
-core.hash.crypto.sha384.OUTPUT_SIZE  // 48
-
-core.hash.crypto.sha512.BLOCK_SIZE   // 128
-core.hash.crypto.sha512.OUTPUT_SIZE  // 64
-```
-
-### Primitif kompresi tingkat rendah (SHA-512) {#low-level-compression-primitive-sha-512}
-
-Diekspos untuk SHA-384, SHA-512/256, dan skema berbasis SHA-512 lainnya yang berbagi fungsi kompresi:
-
-```verum
-public fn compress_block(
-    h: &mut [UInt64; 8],
-    block: &[Byte; 128],
-);
-```
-
-## Penggunaan dasar {#basic-usage}
-
-### Hash sekali jalan {#one-shot-hash}
+## Mulai cepat {#quick-start}
 
 ```verum
 mount core.hash.crypto.sha256.{Sha256};
+mount core.hash.crypto.blake3.{blake3};
+mount core.hash.checksum.crc32c.{crc32c};
+mount core.hash.fast.xxhash.{xxh64};
 
-fn example_one_shot() {
-    let data = b"The quick brown fox jumps over the lazy dog";
-    let digest: [Byte; 32] = Sha256.digest(data);
-    // digest == d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592
+fn compute_digests(payload: &[Byte]) {
+    let sha_digest: [Byte; 32] = Sha256.digest(payload);
+    let b3_digest: [Byte; 32] = blake3(payload);
+    let frame_crc: UInt32 = crc32c(payload);
+    let shard_key: UInt64 = xxh64(payload, 0_u64);
+    assert(sha_digest.len() == 32 && b3_digest.len() == 32);
+    assert(frame_crc >= 0_u32 && shard_key >= 0_u64);
 }
 ```
 
-### Streaming (untuk input besar) {#streaming-for-large-inputs}
+## `core.hash.checksum` — `crc32`, `crc32c` {#core-hash-checksum-crc32-crc32c}
+
+Checksum mendeteksi pembalikan bit, penulisan terpotong, dan kerusakan media.
+Checksum tidak memberikan properti keamanan: menghitung masukan kedua dengan
+CRC yang sama merupakan aljabar linear biasa. Gunakan hanya apabila model
+ancamannya adalah derau tak disengaja.
+
+### `crc32` — IEEE 802.3 / RFC 1952 {#crc32-ieee-802-3-rfc-1952}
+
+Polinomial terefleksi standar `0xEDB88320` (`POLY`) dengan pra-XOR `0xFFFFFFFF`
+dan XOR akhir `0xFFFFFFFF`, cocok dengan zlib, gzip, dan PNG.
 
 ```verum
-fn hash_file<R: Read>(reader: &mut R) -> Result<[Byte; 32], IoError> {
-    let mut s = Sha256.new();
-    let mut buf: [Byte; 8192] = [0; 8192];
-    loop {
-        let n = reader.read(&mut buf)?;
-        if n == 0 { break; }
-        s.update(&buf[..n]);
-    }
-    Ok(s.finalize())
-}
-```
+mount core.hash.checksum.crc32.{Crc32, POLY, crc32, crc32_continue};
 
-### SHA-512 untuk keluaran yang lebih lebar {#sha-512-for-wider-outputs}
-
-```verum
-mount core.hash.crypto.sha512.{Sha512};
-
-fn pbkdf2_wide_key(password: &[Byte], salt: &[Byte]) -> [Byte; 64] {
-    // Misalkan Anda menginginkan kunci 512-bit untuk menurunkan dua sub-kunci 256-bit.
-    Sha512.digest(&concat(password, salt))
-}
-```
-
-## Detail algoritme {#algorithm-details}
-
-### SHA-256 (FIPS 180-4 §6.2) {#sha-256-fips-180-4-6-2}
-
-- Memproses blok 512-bit (64-byte).
-- 64 putaran per blok.
-- Delapan register kerja 32-bit (H[0..8]).
-- Serialisasi big-endian untuk digest akhir.
-- Nilai H awal — 32 bit pertama dari bagian pecahan akar kuadrat 8 bilangan prima pertama (2..19).
-- Konstanta putaran K[0..64] — 32 bit pertama dari bagian pecahan akar pangkat tiga 64 bilangan prima pertama.
-
-### SHA-512 (FIPS 180-4 §6.4) {#sha-512-fips-180-4-6-4}
-
-- Memproses blok 1024-bit (128-byte).
-- 80 putaran per blok.
-- Delapan register kerja 64-bit.
-- Bidang panjang 128-bit pada pengisian (perambatan bawaan melintasi `length_hi` + `length_lo` dalam status aliran).
-
-### SHA-384 (FIPS 180-4 §5.3.4) {#sha-384-fips-180-4-5-3-4}
-
-Kompresi yang identik dengan SHA-512, hanya berbeda pada:
-
-- Nilai H awal (FIPS §5.3.4, diambil dari bagian pecahan akar kuadrat bilangan prima 23..53).
-- Keluaran akhir dipotong hingga H[0..6] (384 bit = 48 byte).
-
-Oleh karena itu modul `sha384.vr` adalah pembungkus streaming tipis yang langsung menggunakan kembali `sha512.compress_block`.
-
-## Vektor uji {#test-vectors}
-
-Tabel di bawah memberikan keluaran standar yang diharapkan untuk memeriksa suatu implementasi. Tabel ini tidak menetapkan bahwa setiap varian dan backend telah lulus rangkaian kesesuaian FIPS atau NIST CAVP secara lengkap.
-
-| Input | Keluaran SHA-256 (hex) |
-|---|---|
-| `""` (kosong) | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
-| `"abc"` | `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad` |
-| `"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"` | `248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1` |
-
-| Input | Keluaran SHA-384 (hex) |
-|---|---|
-| `""` | `38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b` |
-| `"abc"` | `cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7` |
-
-| Input | Keluaran SHA-512 (hex) |
-|---|---|
-| `""` | `cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e` |
-| `"abc"` | `ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f` |
-
-Pelepasan VCS: `vcs/specs/L1-core/security/sha2_kat.vr` (bentuk) dan eksekusi berbasis CAVP di bawah `L1-core/security/run/` (tepat per byte).
-
----
-
-## SHA-3 dan SHAKE (FIPS PUB 202) {#sha-3-and-shake-fips-pub-202}
-
-`core.hash.crypto.sha3` mengimplementasikan spons Keccak-f[1600] dalam Verum murni untuk digest panjang-tetap (`Sha3_256`, `Sha3_512`) dan fungsi keluaran yang dapat diperpanjang (`Shake128`, `Shake256`). Setiap hasher mendukung streaming `update` / `update_byte` serta berbagi awalan melalui `fork()`.
-
-```verum
-mount core.hash.crypto.sha3.{
-    Sha3_256, Sha3_512, Shake128, Shake256,
-    sha3_256, sha3_512, shake128, shake256,
-};
-
-// Digest panjang-tetap sekali jalan
-let d256: [Byte; 32] = sha3_256(b"abc");
-let d512: [Byte; 64] = sha3_512(b"abc");
-
-// Streaming SHA3-256
-let mut s = Sha3_256.new();
-s.update(b"hello ");
-s.update(b"world");
-let digest: [Byte; 32] = s.finalize();
-
-// Keluaran yang dapat diperpanjang (XOF) melalui SHAKE256
-let mut xof = Shake256.new();
-xof.update(b"domain-seed");
-let first_32: List<Byte> = xof.squeeze(32);
-let next_64: List<Byte> = xof.squeeze(64);
-```
-
-Konstanta laju dan keluaran: `SHA3_256_RATE` (136), `SHA3_256_OUTPUT_SIZE` (32), `SHA3_512_RATE` (72), `SHA3_512_OUTPUT_SIZE` (64), `SHAKE128_RATE` (168), dan `SHAKE256_RATE` (136). Memanggil `update` atau `update_byte` pada instans `Shake128` atau `Shake256` setelah melakukan squeeze akan memicu panik.
-
----
-
-## BLAKE3 {#blake3}
-
-BLAKE3 (O'Connor / Aumasson / Neves / Wilcox-O'Hearn 2020) adalah hash cepat modern. Tiga mode dari satu primitif, kompresi berstruktur pohon yang dapat diparalelkan, serta XOF opsional untuk panjang keluaran sembarang.
-
-### Kapan memilih BLAKE3 dibandingkan SHA-2 {#when-to-choose-blake3-over-sha-2}
-
-| Properti | BLAKE3 | SHA-2 |
-|---|---|---|
-| Throughput (x86 modern + AVX-512) | 2–4 GiB/d/inti | 0,5–1,5 GiB/d/inti (dengan SHA-NI) |
-| Throughput (ARM NEON) | 1–2 GiB/d/inti | ~1 GiB/d/inti |
-| Berstruktur pohon (paralel) | ✓ | ✗ |
-| Mode hash berkunci (menggantikan HMAC) | ✓ | memerlukan pembungkus HMAC |
-| KDF pengikat-konteks | ✓ (`derive_key`) | memerlukan pembungkus HKDF |
-| Keluaran dapat diperpanjang (XOF) | ✓ | ✗ |
-| FIPS 180-4 / NIST | ✗ | ✓ |
-| ID ciphersuite TLS 1.3 | ✗ | ✓ |
-
-Gunakan BLAKE3 untuk pengalamatan konten, komitmen Merkle modern, dan streaming cepat. Gunakan SHA-2 apabila FIPS / NIST / TLS 1.3 mewajibkannya.
-
-### Permukaan API {#api-surface-1}
-
-```verum
-mount core.hash.crypto.blake3.{
-    Blake3, blake3, blake3_keyed, blake3_derive_key,
-    BLOCK_SIZE, CHUNK_SIZE, OUTPUT_SIZE, KEY_LEN,
-};
-
-// Hash tanpa kunci sekali jalan.
-let h: [Byte; 32] = blake3(b"hello world");
-
-// Hash berkunci (mode MAC) — menggantikan HMAC-BLAKE2.
-let mac: [Byte; 32] = blake3_keyed(&key32, b"message");
-
-// KDF pengikat-konteks — sub-kunci independen per tag penggunaan.
-let subkey: [Byte; 32] = blake3_derive_key(
-    &"my-app v1 token-signing".into(),
-    &master_key,
-);
-
-// Streaming.
-let mut s = Blake3.new();
-s.update(chunk_a);
-s.update(chunk_b);
-let h: [Byte; 32] = s.finalize();
-
-// XOF — keluaran dengan panjang sembarang.
-let mut s = Blake3.new();
-s.update(seed);
-let mut output: [Byte; 1024] = [0; 1024];
-s.finalize_xof(&mut output);
-```
-
-### Tiga mode — pemisahan domain {#three-modes-domain-separation}
-
-Ketiga mode berbagi satu fungsi kompresi dan hanya berbeda pada **byte flag** yang dicampurkan ke dalam IV:
-
-| Mode | Konstruktor | Flag domain | Kasus penggunaan |
-|---|---|---|---|
-| hash tanpa kunci | `Blake3.new()` | (tidak ada) | pengalamatan konten, digest generik |
-| hash berkunci | `Blake3.new_keyed(&key32)` | `KEYED_HASH` | MAC; menggantikan HMAC-BLAKE2 |
-| derive_key | `Blake3.new_derive_key(&context_text)` | `DERIVE_KEY_*` | KDF; menggantikan HKDF untuk skema yang disematkan ke BLAKE3 |
-
-Pemisahan byte-flag menjamin bahwa `blake3(x) ≠ blake3_keyed(k, x) ≠ blake3_derive_key(ctx, x)` untuk input apa pun — penggunaan mode yang salah untuk kunci tertentu dapat dideteksi secara struktural.
-
-### Struktur pohon {#tree-structure}
-
-Input dipecah menjadi **potongan** (*chunk*) 1024-byte. Setiap potongan memproses 16 × blok 64-byte melalui fungsi kompresi dan menghasilkan chunk-CV (nilai berantai) 32-byte. Chunk-CV yang berdekatan digabungkan berpasangan melalui panggilan **kompresi induk** menjadi parent-CV; pohon diseimbangkan dengan tata letak kanonik bergaya Bao. `finalize` menelusuri tepi kanan untuk menghasilkan digest akar 32-byte (atau, dalam mode XOF, aliran dengan panjang tak terbatas).
-
-Pohon bersifat *dapat diparalelkan*: potongan-potongan independen dikompresi secara paralel, dan tahap penggabungan adalah lipatan logaritmik.
-
-### Implementasi {#backend-dispatch}
-
-`core.hash.crypto.blake3` menggunakan satu implementasi Verum murni (`compress`) untuk kompresi blok, perantaian potongan, penggabungan induk, dan ekstraksi keluaran XOF. Modul ini tidak melakukan pengiriman ke intrinsik `verum.crypto.blake3_*` maupun pustaka C/SIMD eksternal.
-
-Seluruh pohon BLAKE3 dan fungsi kompresi tujuh-putaran dieksekusi secara sekuensial dalam aritmetika `UInt32` waktu-konstan, sehingga kode Verum murni yang identik berjalan baik di bawah interpreter VBC maupun backend AOT native.
-
-### Konstanta {#constants}
-
-```verum
-core.hash.crypto.blake3.BLOCK_SIZE   // 64
-core.hash.crypto.blake3.CHUNK_SIZE   // 1024
-core.hash.crypto.blake3.OUTPUT_SIZE  // 32
-core.hash.crypto.blake3.KEY_LEN      // 32
-```
-
-### Waktu-konstan / saluran samping {#constant-time-side-channels}
-
-Kompresi BLAKE3 secara konstruksi bebas dari percabangan dan akses memori yang bergantung pada data rahasia (semua pencampuran berbasis aritmetika pada `UInt32`). Implementasi ini menghormati properti tersebut; pasangkan lokasi *perbandingan keluaran* dengan `core.subtle.constant_time_eq` saat menggunakan BLAKE3 sebagai MAC (`keyed_hash`).
-
-### Referensi {#reference}
-
-* Spesifikasi BLAKE3, "BLAKE3: one function, fast everywhere", O'Connor / Aumasson / Neves / Wilcox-O'Hearn, 2020-01-09. [github.com/BLAKE3-team/BLAKE3-specs](https://github.com/BLAKE3-team/BLAKE3-specs/blob/master/blake3.pdf)
-* IETF draft-aumasson-blake3-01 (informasional).
-
-## Kinerja {#performance}
-
-SHA-2, SHA-3/SHAKE, dan BLAKE3 dieksekusi melalui implementasi Verum murninya tanpa pustaka C atau kripto-perangkat-keras eksternal. Throughput referensi Verum murni yang representatif:
-
-| Platform | SHA-256 | SHA-384/512 |
-|---|---|---|
-| x86_64 (Zen 4, 4,5 GHz) | ~300 MB/d | ~200 MB/d |
-| ARM Neoverse N1 | ~200 MB/d | ~150 MB/d |
-
-Gunakan `update` streaming untuk input yang tidak muat dengan nyaman di memori; kemudahan `digest` sekali jalan mengalokasikan nol buffer tambahan di luar irisan input.
-
-## Catatan saluran samping {#side-channel-notes}
-
-- **Keamanan pewaktuan.** Implementasi referensi bebas cabang terhadap byte input: loop putaran memiliki jumlah iterasi yang tetap, dan tidak ada pencarian tabel yang diindeks oleh data rahasia (semua operasi bit dan akses `H[]` / `K[]` berindeks tetap).
-
-- **Perluasan panjang (*length-extension*).** SHA-256 dan SHA-512 adalah hash Merkle-Damgård dan karenanya rentan terhadap serangan perluasan panjang jika digunakan langsung sebagai MAC berkunci (`hash(key || message)`). Ini BUKAN cacat dari hash tersebut — melainkan kesalahan protokol. Untuk autentikasi, selalu gunakan [`core.mac.hmac`](/id/docs/stdlib/mac) yang dirancang untuk menahan perluasan panjang.
-
-- **Ketahanan tabrakan.** SHA-256 masih tahan tabrakan secara kriptografis; serangan prapeta dan prapeta-kedua publik tetap di luar jangkauan. SHA-1 sudah tidak direkomendasikan untuk tanda tangan tetapi tetap tersedia di `core.hash.legacy.sha1` untuk protokol yang mewajibkannya (Git SHA-1, HMAC-SHA1 warisan pada TOTP, dll.).
-
-## Hubungan dengan modul lain {#relation-to-other-modules}
-
-- [`core.mac.hmac`](/id/docs/stdlib/mac) menggunakan SHA-2 sebagai fungsi kompresinya.
-- [`core.security.kdf.hkdf`](/id/docs/stdlib/security/kdf) dibangun di atas HMAC-SHA-{256, 384, 512}.
-- [`core.net.tls`](/id/docs/stdlib/net/tls/) menggunakan SHA-256/SHA-384 dalam jadwal kunci TLS 1.3 dan hash transkrip.
-
-## Tata letak berkas {#file-layout}
-
-| Berkas | Peran |
-|---|---|
-| `core/hash/checksum/crc32.vr` | CRC-32 / IEEE 802.3 — checksum non-kriptografis |
-| `core/hash/checksum/crc32c.vr` | CRC-32C / Castagnoli — checksum non-kriptografis |
-| `core/hash/fast/fnv.vr` | FNV-1 dan FNV-1a (32-bit dan 64-bit) — hash cepat non-kriptografis |
-| `core/hash/fast/murmur3.vr` | MurmurHash3 (32-bit dan 128-bit) — hash cepat non-kriptografis |
-| `core/hash/fast/xxhash.vr` | XXH64 — hash cepat non-kriptografis |
-| `core/hash/crypto/sha256.vr` | SHA-256 (FIPS 180-4) |
-| `core/hash/crypto/sha384.vr` | SHA-384 (FIPS 180-4, berbagi `sha512.compress_block`) |
-| `core/hash/crypto/sha512.vr` | SHA-512 (FIPS 180-4, mengekspos `compress_block`) |
-| `core/hash/crypto/sha3.vr` | SHA3-256, SHA3-512, SHAKE128, SHAKE256 (Keccak-f[1600] FIPS 202) |
-| `core/hash/crypto/blake3.vr` | BLAKE3 (digest tanpa kunci, MAC berkunci, KDF, XOF) |
-| `core/hash/legacy/sha1.vr` | SHA-1 (khusus kompatibilitas kawat warisan) |
-
-Payung modul berada di `core/hash/mod.vr` dan `core/hash/{checksum,fast,crypto,legacy}/mod.vr`.
-
-
-## `crc32` — checksum non-kriptografis {#crc32-non-cryptographic-checksum}
-
-Dikemas bersama keluarga SHA-2 karena merupakan digest berorientasi-byte, namun **ini bukan hash kriptografis** — penyerang dapat dengan mudah mereproduksi checksum target mana pun. Gunakan SHA-256 atau HMAC apabila pemeriksaan integritas harus tahan terhadap manipulasi.
-
-```verum
-mount core.hash.checksum.crc32.{Crc32, crc32, crc32_continue};
-
-// sekali jalan
+// Sekali panggil
 let digest: UInt32 = crc32(b"hello world");
 
-// streaming
+// Streaming dengan peek non-destruktif dan kelanjutan
 let mut h = Crc32.new();
-h.update(chunk1);
-h.update(chunk2);
-let digest: UInt32 = h.finalize();
+h.update(b"hello ");
+let partial: UInt32 = h.peek();
+h.update(b"world");
+let final_crc: UInt32 = h.finalize();
+
+// Lanjutkan dari digest yang telah difinalisasi sebelumnya
+let continued: UInt32 = crc32_continue(partial, b"world");
+assert_eq(continued, final_crc);
 ```
 
-Polinomial standar IEEE 802.3 / RFC 1952 (gzip) `0xEDB88320` dengan input terpantul, keluaran terpantul, pra-XOR `0xFFFFFFFF`, dan XOR akhir `0xFFFFFFFF`. Cocok dengan `crc32` zlib, CLI `crc32`, `binascii.crc32` Python, dan `crc32fast.hash` Rust.
+| Item | Tanda tangan | Catatan |
+|---|---|---|
+| `POLY` | `const UInt32 = 0xEDB88320` | Polinomial terefleksi IEEE 802.3 |
+| `Crc32.new` | `fn() -> Crc32` | Menginisialisasi status pra-XOR `0xFFFFFFFF` |
+| `Crc32.from_state` | `fn(s: UInt32) -> Crc32` | Memberi benih status internal mentah (pra-XOR akhir) |
+| `Crc32.update` | `fn(&mut self, chunk: &[Byte])` | Menyerap byte ke dalam CRC yang sedang berjalan |
+| `Crc32.peek` | `fn(&self) -> UInt32` | Mengembalikan nilai ter-XOR yang difinalisasi tanpa mengonsumsi akumulator |
+| `Crc32.finalize` | `fn(&self) -> UInt32` | Mengembalikan digest 32-bit akhir (`state ^ 0xFFFFFFFF`) |
+| `crc32` | `fn(data: &[Byte]) -> UInt32` | CRC-32 sekali panggil |
+| `crc32_continue` | `fn(prev: UInt32, data: &[Byte]) -> UInt32` | Melanjutkan dari nilai CRC-32 yang telah difinalisasi sebelumnya |
 
-## `crc32c` — polinomial Castagnoli {#crc32c-castagnoli-polynomial}
+### `crc32c` — Polinomial Castagnoli {#crc32c-castagnoli-polynomial}
+
+Polinomial terefleksi `0x82F63B78_u32` (`CRC32C_POLYNOMIAL`). Memberikan deteksi
+galat jarak-Hamming yang lebih kuat daripada CRC-32 IEEE pada frame pendek;
+digunakan oleh SCTP (RFC 4960 §6.8), iSCSI (RFC 7143), ext4/btrfs/XFS, serta
+checksum objek cloud.
 
 ```verum
-mount core.hash.checksum.crc32c.{Crc32c, crc32c};
-let digest: UInt32 = crc32c(b"123456789");   // 0xE3069283 (RFC 3720)
+mount core.hash.checksum.crc32c.{Crc32c, CRC32C_POLYNOMIAL, crc32c};
+
+let digest: UInt32 = crc32c(b"123456789"); // 0xE3069283 (RFC 3720)
+
+let mut h = Crc32c.new();
+h.update(b"12345");
+h.update(b"6789");
+let out: UInt32 = h.finalize_into();
+assert_eq(out, digest);
 ```
 
-Polinomial terpantul `0x82F63B78` (Castagnoli). Properti deteksi kesalahan yang lebih baik daripada CRC-32/IEEE pada payload 27..127-bit (Koopman & Chakravarty 2004). Digunakan oleh SCTP (RFC 4960 §6.8), digest data iSCSI (RFC 7143 §10.4.3), sistem berkas ext4/btrfs/f2fs/XFS, serta checksum objek Google Cloud Storage. Instruksi perangkat keras SSE4.2 / ARMv8 CRC32C dapat mempercepat ~10× di balik intrinsik lanjutan.
+| Item | Tanda tangan | Catatan |
+|---|---|---|
+| `CRC32C_POLYNOMIAL` | `const UInt32 = 0x82F63B78_u32` | Polinomial terefleksi Castagnoli |
+| `Crc32c.new` | `fn() -> Crc32c` | Menginisialisasi status pra-XOR |
+| `Crc32c.update` | `fn(&mut self, data: &[Byte])` | Menyerap byte |
+| `Crc32c.finalize` | `fn(&self) -> UInt32` | Finalisasi non-konsumtif |
+| `Crc32c.finalize_into` | `fn(self) -> UInt32` | Finalisasi konsumtif |
+| `crc32c` | `fn(data: &[Byte]) -> UInt32` | CRC-32C sekali panggil |
 
-## `xxhash` — hash non-kripto cepat XXH64 {#xxhash-xxh64-fast-non-crypto-hash}
+## `core.hash.fast` — `fnv`, `murmur3`, `xxhash` {#core-hash-fast-fnv-murmur3-xxhash}
+
+Hash yang cepat, tanpa kunci, dan non-kriptografis untuk tabel hash, sketsa
+kardinalitas, sharding, serta kunci cache.
+
+:::warning{title="Bahaya hash-flooding"}
+Karena hash ini tidak berkunci dan bersifat publik, penyerang yang mengendalikan
+kunci dapat memicu tabrakan secara sengaja dan menurunkan pencarian tabel hash
+menjadi waktu linear. Di seluruh batas tidak tepercaya, beri kunci hash dengan
+[`core.mac.hmac`](/id/docs/stdlib/mac) atau beri benih dari
+[`core.random.secure`](/id/docs/stdlib/random).
+:::
+
+### `xxhash` — XXH64 {#xxhash-xxh64}
+
+Hash 64-bit milik Yann Collet yang menggunakan akumulator 4-jalur untuk masukan
+minimal 32 byte dan finalisator longsoran (avalanche) 3-ronde. Jalur streaming
+dan sekali-panggil menghasilkan digest yang identik.
 
 ```verum
 mount core.hash.fast.xxhash.{XxHash64, xxh64};
@@ -406,41 +144,344 @@ let h: UInt64 = xxh64(data, seed);
 let mut hasher = XxHash64.new(seed);
 hasher.update(chunk1);
 hasher.update(chunk2);
-let h: UInt64 = hasher.finalize();
+let streamed: UInt64 = hasher.finalize();
 ```
 
-XXH64 karya Yann Collet. Juara kecepatan non-kripto: ~3 GB/d dalam Verum murni (akumulator paralel 4-jalur untuk input ≥ 32 byte; `seed + PRIME64_5` untuk input lebih kecil; avalanche 3-putaran akhir). Keluaran streaming selalu sama dengan sekali jalan — jalur `update` / `finalize` menyangga bagian ekor secara identik.
+### `murmur3` — MurmurHash3 (32-bit dan 128-bit x64) {#murmur3-murmurhash3-32-bit-and-128-bit-x64}
 
-Digunakan oleh integritas berkas-blob RocksDB Facebook, checksum konten format-bingkai LZ4, hashing kolom analitik ClickHouse, rax Redis, dan Ceph. **Bukan** kriptografis — input adversarial mudah bertabrakan.
-
-## `murmur3` — MurmurHash3 (32-bit + 128-bit) {#murmur3-murmurhash3-32-bit-128-bit}
+Kompatibel secara kawat dengan `Murmur3Partitioner` Cassandra, Guava, dan
+partisi Apache Spark.
 
 ```verum
 mount core.hash.fast.murmur3.{murmur3_32, murmur3_128, Murmur3Hash128};
 
-let h32: UInt32 = murmur3_32(key_bytes, seed);
+public type Murmur3Hash128 is {
+    high: UInt64,
+    low: UInt64,
+};
 
-let h128: Murmur3Hash128 = murmur3_128(key_bytes, seed);
-// { high: UInt64, low: UInt64 }
+let h32: UInt32 = murmur3_32(key_bytes, seed_u32);
+let h128: Murmur3Hash128 = murmur3_128(key_bytes, seed_u64);
+let hi: UInt64 = h128.high();
+let lo: UInt64 = h128.low();
 ```
 
-Karya Austin Appleby 2011. Kompatibel kawat dengan Murmur3Partitioner Cassandra, `Hashing.murmur3_*` Guava, pemartisian Apache Spark, Apache Commons Codec, dan `fastmurmur3` Rust. Dua varian — 32-bit untuk tabel hash, 128-bit (varian x64) ketika tabrakan ulang tahun pada skala besar menjadi penting.
+`Murmur3Hash128` menyimpan `high: UInt64` dan `low: UInt64`, yang dapat diakses
+melalui `high(&self) -> UInt64` dan `low(&self) -> UInt64`.
 
-Peringatan "bukan kriptografis" yang sama dengan XXH64 — hanya untuk kunci partisi, sidik jari BloomFilter, dan sidik jari dedup. Gunakan SHA-256 atau HMAC terhadap rekan yang tidak tepercaya.
+### `fnv` — FNV-1 dan FNV-1a (32-bit dan 64-bit) {#fnv-fnv-1-and-fnv-1a-32-bit-and-64-bit}
 
-## `fnv` — FNV-1 dan FNV-1a (32-bit + 64-bit) {#fnv-fnv-1-and-fnv-1a-32-bit-64-bit}
+Hash Fowler–Noll–Vo bebas-tabel dengan status minimal, cocok untuk kunci
+pendek. Utamakan FNV-1a (XOR-lalu-kali) daripada FNV-1 kecuali format kawat
+secara khusus mewajibkan FNV-1.
 
 ```verum
-mount core.hash.fast.fnv.{fnv1_32, fnv1a_32, fnv1_64, fnv1a_64};
+mount core.hash.fast.fnv.{
+    FNV_OFFSET_32, FNV_PRIME_32, FNV_OFFSET_64, FNV_PRIME_64,
+    fnv1_32, fnv1a_32, fnv1_64, fnv1a_64,
+    Fnv1a32, Fnv1a64,
+};
 
-let h32: UInt32 = fnv1a_32(b"short-key");
-let h64: UInt64 = fnv1a_64(b"short-key");
+let one_shot: UInt64 = fnv1a_64(b"short-key");
+
+let mut h = Fnv1a64.new();
+h.update(b"short-");
+h.update(b"key");
+assert_eq(h.finalize(), one_shot);
 ```
 
-Hash non-kriptografis Fowler–Noll–Vo tanpa tabel pencarian dan overhead pengaktifan minimal, cocok untuk kunci pendek dan target ringkas. Utamakan `fnv1a_*` (XOR-lalu-kali) dibandingkan `fnv1_*` kecuali suatu format kawat secara khusus mensyaratkan FNV-1.
+| Item | Tanda tangan | Catatan |
+|---|---|---|
+| `FNV_OFFSET_32`, `FNV_PRIME_32` | Konstanta `UInt32` (`0x811C9DC5`, `0x01000193`) | Basis dan prima FNV 32-bit standar |
+| `FNV_OFFSET_64`, `FNV_PRIME_64` | Konstanta `UInt64` (`0xCBF29CE484222325`, `0x100000001B3`) | Basis dan prima FNV 64-bit standar |
+| `fnv1_32`, `fnv1a_32` | `fn(data: &[Byte]) -> UInt32` | FNV-1 / FNV-1a 32-bit sekali panggil |
+| `fnv1_64`, `fnv1a_64` | `fn(data: &[Byte]) -> UInt64` | FNV-1 / FNV-1a 64-bit sekali panggil |
+| `Fnv1a32`, `Fnv1a64` | `new()`, `update(&mut self, &[Byte])`, `finalize(&self)` | Penghash streaming FNV-1a |
 
-## Referensi {#references}
+## `core.hash.legacy` — `sha1` {#core-hash-legacy-sha1}
 
-- [FIPS PUB 180-4](https://doi.org/10.6028/NIST.FIPS.180-4) — Secure Hash Standard
-- [RFC 6234](https://datatracker.ietf.org/doc/html/rfc6234) — SHA-2 informasional
-- [Vektor uji NIST CAVP](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program)
+:::caution{title="Rusak secara kriptografis untuk ketahanan tabrakan"}
+Ketahanan tabrakan SHA-1 telah rusak dalam praktik (termasuk tabrakan
+awalan-terpilih). Jangan pernah menggunakan `core.hash.legacy.sha1` untuk tanda
+tangan digital, sertifikat, komitmen, atau deduplikasi beralamat konten. Gunakan
+hanya jika protokol kawat eksternal mewajibkan byte SHA-1 (seperti jabat tangan
+`Sec-WebSocket-Accept` WebSocket RFC 6455 atau interoperabilitas objek Git
+lama).
+:::
+
+```verum
+mount core.hash.legacy.sha1.{Sha1, SHA1_DIGEST_SIZE, SHA1_BLOCK_SIZE};
+
+let one_shot: [Byte; 20] = Sha1.digest(b"abc");
+
+let mut h = Sha1.new();
+h.update(b"ab");
+h.update(b"c");
+let streamed: [Byte; 20] = h.finalize();
+```
+
+| Item | Tanda tangan | Catatan |
+|---|---|---|
+| `SHA1_DIGEST_SIZE` | `const Int = 20` | Ukuran digest 160-bit |
+| `SHA1_BLOCK_SIZE` | `const Int = 64` | Ukuran blok 512-bit |
+| `Sha1.new` | `fn() -> Sha1` | Membuat status streaming baru |
+| `Sha1.update` | `fn(&mut self, data: &[Byte])` | Menyerap byte masukan |
+| `Sha1.finalize` | `fn(mut self) -> [Byte; 20]` | Mengonsumsi status dan mengembalikan digest 20-byte |
+| `Sha1.digest` | `fn(data: &[Byte]) -> [Byte; 20]` | SHA-1 sekali panggil |
+
+## `core.hash.crypto` — digest tahan-tabrakan {#core-hash-crypto-the-collision-resistant-digests}
+
+:::caution{title="Validasi SHA-256 bersifat khusus backend"}
+Di bawah interpreter VBC pada macOS arm64, `Sha256.digest` selesai dan cocok
+dengan masukan known-answer yang merentang blok penuh, melatih padding,
+kompresi, dan pengodean panjang di `core/hash/crypto/sha256.vr`.
+
+Hal ini tidak menetapkan kesesuaian CAVP penuh di setiap algoritma atau
+eksekusi AOT native; konsumen array tetap native mempertahankan
+[batasan penyimpanan dan alur kendali](/id/docs/architecture/codegen#storage-of-array-call-results).
+Validasi setiap algoritma target dan backend secara terpisah.
+:::
+
+Tiga keluarga hash tahan-tabrakan tersedia dalam Verum murni menggunakan
+aritmetika bilangan bulat bebas-percabangan tanpa dependensi C eksternal:
+
+- **SHA-2** (`sha256`, `sha384`, `sha512`) — FIPS PUB 180-4. Bawaan untuk TLS
+  1.3, tanda tangan, dan digest kawat standar.
+- **SHA-3 dan SHAKE** (`sha3`) — Spons Keccak-f[1600] FIPS PUB 202
+  (`Sha3_256`, `Sha3_512`, `Shake128`, `Shake256`). Digunakan oleh skema
+  pascakuantum (ML-KEM, ML-DSA, SLH-DSA) dan beban kerja XOF.
+- **BLAKE3** (`blake3`) — hash berstruktur pohon yang cepat dengan mode tanpa
+  kunci, MAC berkunci, KDF pengikat-konteks, dan XOF.
+
+| Algoritma | Blok / laju | Keluaran | Penggunaan umum |
+|---|---|---|---|
+| SHA-256 | 64 B | 32 B | Bawaan HKDF TLS 1.3, tanda tangan, ID entri Rekor |
+| SHA-384 | 128 B | 48 B | `TLS_AES_256_GCM_SHA384`, ML-DSA-65 |
+| SHA-512 | 128 B | 64 B | Hash internal Ed25519, HKDF-SHA512 |
+| SHA3-256 | 136 B (laju) | 32 B | Digest spons FIPS 202, jadwal kunci pascakuantum |
+| SHA3-512 | 72 B (laju) | 64 B | Digest spons lebar FIPS 202 |
+| SHAKE128 / SHAKE256 | 168 B / 136 B (laju) | Sebarang (XOF) | Ekspansi matriks dan benih ML-KEM / ML-DSA |
+| BLAKE3 | 64 B | 32 B / sebarang (XOF) | Pengalamatan konten, komitmen Merkle, streaming cepat |
+
+### Permukaan API SHA-2 {#sha-2-api-surface}
+
+```verum
+mount core.hash.crypto.sha256.{Sha256, BLOCK_SIZE, OUTPUT_SIZE, H_INIT, K, digest};
+mount core.hash.crypto.sha384.{Sha384};
+mount core.hash.crypto.sha512.{Sha512, compress_block};
+
+// Status streaming
+let mut s: Sha256 = Sha256.new();
+s.update(b"prefix");
+
+// Fork menyalin kata berantai, hitungan byte, dan blok parsial untuk berbagi prefiks
+let mut branch = s.fork();
+branch.update(b"-a");
+let digest_a: [Byte; 32] = branch.finalize();
+
+s.update(b"-b");
+let digest_b: [Byte; 32] = s.finalize();
+
+// Sekali panggil
+let one_shot: [Byte; 32] = Sha256.digest(b"abc");
+```
+
+| Modul | Konstanta | Metode streaming | Sekali panggil / pembantu |
+|---|---|---|---|
+| `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`, `OUTPUT_SIZE = 32`, `H_INIT`, `K` | `Sha256.new()`, `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`, `digest(&[Byte])` bebas |
+| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])` |
+| `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 64` | `Sha512.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`, `digest(&[Byte])` bebas, `compress_block(&mut [UInt64; 8], &[Byte; 128])` |
+
+`Sha384` menggunakan ulang `core.hash.crypto.sha512.compress_block` secara
+langsung dengan nilai awal FIPS 180-4 §5.3.4 dan memotong keluarannya menjadi
+48 byte.
+
+```verum
+mount core.hash.crypto.sha256.{Sha256};
+mount core.io.{Read, IoError};
+
+fn hash_stream<R: Read>(reader: &mut R) -> Result<[Byte; 32], IoError> {
+    let mut s = Sha256.new();
+    let mut buf: [Byte; 8192] = [0; 8192];
+    loop {
+        let n = reader.read(&mut buf)?;
+        if n == 0 { break; }
+        s.update(&buf[..n]);
+    }
+    Result.Ok(s.finalize())
+}
+```
+
+### Vektor uji SHA-2 standar {#standard-sha-2-test-vectors}
+
+Keluaran FIPS 180-4 referensi yang diharapkan untuk pemeriksaan mandiri (bukan
+klaim sertifikasi CAVP penuh di setiap backend):
+
+| Masukan | Keluaran SHA-256 (hex) |
+|---|---|
+| `""` | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+| `"abc"` | `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad` |
+| `"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"` | `248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1` |
+
+| Masukan | Keluaran SHA-384 (hex) |
+|---|---|
+| `""` | `38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b` |
+| `"abc"` | `cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7` |
+
+| Masukan | Keluaran SHA-512 (hex) |
+|---|---|
+| `""` | `cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e` |
+| `"abc"` | `ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f` |
+
+---
+
+## SHA-3 dan SHAKE (FIPS PUB 202) {#sha-3-and-shake-fips-pub-202}
+
+`core.hash.crypto.sha3` mengimplementasikan spons Keccak-f[1600] dalam Verum
+murni untuk digest panjang-tetap (`Sha3_256`, `Sha3_512`) dan fungsi
+keluaran-dapat-diperpanjang (`Shake128`, `Shake256`).
+
+```verum
+mount core.hash.crypto.sha3.{
+    Sha3_256, Sha3_512, Shake128, Shake256,
+    sha3_256, sha3_512, shake128, shake256,
+    SHA3_256_RATE, SHA3_256_OUTPUT_SIZE,
+    SHA3_512_RATE, SHA3_512_OUTPUT_SIZE,
+    SHAKE128_RATE, SHAKE256_RATE,
+};
+
+// Digest panjang-tetap sekali panggil (array atau List<Byte>)
+let d256: [Byte; 32] = sha3_256(b"abc");
+let d256_list: List<Byte> = Sha3_256.digest_list(b"abc");
+let d512: [Byte; 64] = sha3_512(b"abc");
+
+// Streaming SHA3-256
+let mut s = Sha3_256.new();
+s.update(b"hello ");
+s.update_byte(0x77_u8);
+let out_list: List<Byte> = s.finalize_list();
+
+// Keluaran dapat diperpanjang (XOF) melalui SHAKE256
+let mut xof = Shake256.new();
+xof.update(b"domain-seed");
+let first_32: List<Byte> = xof.squeeze(32);
+let next_byte: Byte = xof.squeeze_byte();
+let mut buf: List<Byte> = List.new();
+xof.squeeze_into(&mut buf, 64);
+
+// XOF sekali panggil
+let derived: List<Byte> = Shake256.xof(b"domain-seed", 64);
+```
+
+| Tipe / Fungsi | API | Catatan |
+|---|---|---|
+| `Sha3_256` | `new()`, `fork(&self)`, `update(&mut self, &[Byte])`, `update_byte(&mut self, Byte)`, `finalize(mut self) -> [Byte; 32]`, `finalize_list(&mut self) -> List<Byte>`, `digest(&[Byte]) -> [Byte; 32]`, `digest_list(&[Byte]) -> List<Byte>` | Laju `SHA3_256_RATE` (136 B), keluaran `SHA3_256_OUTPUT_SIZE` (32 B) |
+| `Sha3_512` | Permukaan yang sama dengan keluaran `[Byte; 64]` | Laju `SHA3_512_RATE` (72 B), keluaran `SHA3_512_OUTPUT_SIZE` (64 B) |
+| `Shake128`, `Shake256` | `new()`, `fork(&self)`, `update(&mut self, &[Byte])`, `update_byte(&mut self, Byte)`, `squeeze(&mut self, out_len: Int) -> List<Byte>`, `squeeze_into(&mut self, dst: &mut List<Byte>, out_len: Int)`, `squeeze_byte(&mut self) -> Byte`, `xof(data: &[Byte], out_len: Int) -> List<Byte>` | Laju `SHAKE128_RATE` (168 B) dan `SHAKE256_RATE` (136 B) |
+| Singkatan bebas | `sha3_256`, `sha3_512`, `shake128`, `shake256` | Pembungkus tingkat modul atas `.digest` dan `.xof` |
+
+Memanggil `update` atau `update_byte` pada instans `Shake128` atau `Shake256`
+setelah pemerasan (squeezing) dimulai akan memicu panic.
+
+---
+
+## BLAKE3 {#blake3}
+
+BLAKE3 menyediakan satu primitif kompresi berstruktur-pohon 7-ronde yang
+mendukung tiga mode berpemisah domain (digest tanpa kunci, MAC berkunci, dan KDF
+pengikat-konteks) ditambah keluaran XOF panjang-sebarang.
+
+### Memilih BLAKE3 vs SHA-2 {#choosing-blake3-vs-sha-2}
+
+| Properti | BLAKE3 | SHA-2 |
+|---|---|---|
+| Kompresi berstruktur pohon | Ya | Tidak |
+| Mode MAC berkunci-hash native | Ya (`blake3_keyed`) | Memerlukan pembungkus HMAC |
+| KDF pengikat-konteks native | Ya (`blake3_derive_key`) | Memerlukan pembungkus HKDF |
+| Keluaran dapat diperpanjang (XOF) | Ya (`finalize_xof`) | Tidak |
+| Suite sandi FIPS 180-4 / TLS 1.3 | Tidak | Ya |
+
+### Permukaan API {#api-surface}
+
+```verum
+mount core.hash.crypto.blake3.{
+    Blake3, blake3, blake3_keyed, blake3_derive_key,
+    BLOCK_SIZE, CHUNK_SIZE, OUTPUT_SIZE, KEY_LEN,
+};
+
+// Hash tanpa kunci sekali panggil
+let h: [Byte; 32] = blake3(b"hello world");
+
+// Berkunci-hash (mode MAC)
+let mac: [Byte; 32] = blake3_keyed(&key32, b"message");
+
+// KDF pengikat-konteks
+let ctx = Text.from("my-app v1 token-signing");
+let subkey: [Byte; 32] = blake3_derive_key(&ctx, &master_key);
+
+// Streaming
+let mut s = Blake3.new();
+s.update(chunk_a);
+s.update(chunk_b);
+let digest: [Byte; 32] = s.finalize();
+
+// XOF — keluaran panjang-sebarang
+let mut xof = Blake3.new();
+xof.update(seed);
+let mut output: [Byte; 1024] = [0; 1024];
+xof.finalize_xof(&mut output);
+```
+
+| Mode | Konstruktor | Pemisahan domain | Kasus penggunaan |
+|---|---|---|---|
+| Digest tanpa kunci | `Blake3.new()` | IV bawaan | Pengalamatan konten, pohon Merkle, digest umum |
+| MAC berkunci | `Blake3.new_keyed(key: &[Byte; 32])` | Flag `KEYED_HASH` | Tag terautentikasi |
+| Penurunan kunci | `Blake3.new_derive_key(context: &Text)` | Flag `DERIVE_KEY_*` | Subkunci independen per string konteks |
+
+Konstanta: `BLOCK_SIZE = 64`, `CHUNK_SIZE = 1024`, `OUTPUT_SIZE = 32`,
+`KEY_LEN = 32`. Fungsi kompresi tingkat rendah juga diekspos sebagai
+`compress_reference`.
+
+### Implementasi {#backend-dispatch}
+
+`core.hash.crypto.blake3` menjalankan satu implementasi murni-Verum sekuensial
+atas chunk 1024-byte dan penggabungan induk berimbang menggunakan aritmetika
+`UInt32` waktu-konstan. Kode murni-Verum yang identik dieksekusi di bawah
+interpreter VBC maupun backend AOT native tanpa dependensi C eksternal atau
+pustaka SIMD.
+
+### Catatan saluran samping {#side-channel-notes}
+
+- **Verifikasi tag MAC:** Saat menggunakan `blake3_keyed` sebagai MAC, selalu
+  bandingkan tag dengan
+  [`core.subtle.constant_time.constant_time_eq`](/id/docs/stdlib/subtle),
+  jangan pernah `==`.
+- **Ekstensi panjang:** SHA-256 dan SHA-512 adalah hash Merkle–Damgård dan
+  rentan terhadap serangan ekstensi panjang apabila disalahgunakan sebagai
+  `hash(key || msg)`. Selalu gunakan [`core.mac.hmac`](/id/docs/stdlib/mac)
+  untuk autentikasi SHA-2 berkunci. (SHA-3, SHAKE, dan BLAKE3 kebal terhadap
+  ekstensi panjang secara konstruksi.)
+
+## Tata letak berkas {#file-layout}
+
+| Berkas | Peran |
+|---|---|
+| `core/hash/checksum/crc32.vr` | Checksum CRC-32 / IEEE 802.3 |
+| `core/hash/checksum/crc32c.vr` | Checksum CRC-32C / Castagnoli |
+| `core/hash/fast/fnv.vr` | FNV-1 dan FNV-1a (32-bit dan 64-bit, sekali panggil dan streaming) |
+| `core/hash/fast/murmur3.vr` | MurmurHash3 (32-bit dan 128-bit x64) |
+| `core/hash/fast/xxhash.vr` | Hash non-kriptografis cepat XXH64 |
+| `core/hash/crypto/sha256.vr` | SHA-256 (FIPS 180-4) |
+| `core/hash/crypto/sha384.vr` | SHA-384 (FIPS 180-4, berbagi `sha512.compress_block`) |
+| `core/hash/crypto/sha512.vr` | SHA-512 (FIPS 180-4, mengekspos `compress_block`) |
+| `core/hash/crypto/sha3.vr` | SHA3-256, SHA3-512, SHAKE128, SHAKE256 (Keccak-f[1600] FIPS 202) |
+| `core/hash/crypto/blake3.vr` | BLAKE3 (tanpa kunci, berkunci, KDF, XOF) |
+| `core/hash/legacy/sha1.vr` | SHA-1 (kompatibilitas kawat lama saja) |
+
+## Lihat juga {#see-also}
+
+- [`core.mac`](/id/docs/stdlib/mac) — HMAC-SHA-{1, 256, 384, 512} berkunci dan Poly1305
+- [`core.subtle`](/id/docs/stdlib/subtle) — `core.subtle.constant_time.constant_time_eq` dan penghapusan nol volatil
+- [`core.security.kdf`](/id/docs/stdlib/security/kdf) — penurunan kunci HKDF, PBKDF2, dan Argon2id
+- [`core.random`](/id/docs/stdlib/random) — generator CSPRNG dan PRNG berbenih
+- [FIPS PUB 180-4](https://doi.org/10.6028/NIST.FIPS.180-4), [FIPS PUB 202](https://doi.org/10.6028/NIST.FIPS.202), dan [spesifikasi BLAKE3](https://github.com/BLAKE3-team/BLAKE3-specs/blob/master/blake3.pdf)

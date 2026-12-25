@@ -4,8 +4,10 @@ title: Resep tata letak
 description: Pola tata letak umum yang diselesaikan dengan TermLayout, FlexLayout, dan GridLayout.
 locale: "id"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "d3ad7c06087765f5"
+canonicalSha256: "8259931366f80c6f"
 slug: "/id/docs/stdlib/term/guides/layout-guide"
+status: unverified
+status_detail: "Panduan resep core.term.layout; core-tests/term/layout/constraint memiliki cakupan parsial, sedangkan suite rect, flex, dan grid masih belum terverifikasi."
 ---
 
 # Resep tata letak {#layout-recipes}

@@ -4,8 +4,10 @@ title: Wzorzec Elm
 description: Model / update / view / subscriptions w języku Verum z pełną integracją asynchroniczności.
 locale: "pl"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "076ce13202322195"
+canonicalSha256: "53a9e2a5f7ed3e0a"
 slug: "/pl/docs/stdlib/term/concepts/elm-pattern"
+status: unverified
+status_detail: "Przewodnik koncepcyjny po architekturze Model / Command / Subscription modułu core.term.app; zestawy testów zgodności dla Layer 6 pozostają niezweryfikowane w INVENTORY.md."
 ---
 
 # Wzorzec Elm w języku Verum {#the-elm-pattern-in-verum}

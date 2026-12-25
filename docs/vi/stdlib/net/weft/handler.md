@@ -4,8 +4,10 @@ title: "Handler & bộ trích xuất FromRequest"
 description: "WeftRequest, Handler, Middleware, Next, catch_panic, FromRequest và các bộ trích xuất tích hợp sẵn bao gồm PathParam<T>, QueryParam<T>, BodyBytes, BodyText và Json<T>."
 locale: "vi"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "42ae7b1b5a879ccb"
+canonicalSha256: "a11918c416f509b2"
 slug: "/vi/docs/stdlib/net/weft/handler"
+status: unverified
+status_detail: "WeftRequest, Handler, Middleware, affine Next, catch_panic, FromRequest và các trình trích xuất Json<T> đã được triển khai trong core.net.weft.{handler, json_extractor}; chưa có dòng kiểm tra tuân thủ riêng cho từng mô-đun con trong INVENTORY.md."
 ---
 
 # `core.net.weft.handler` + `core.net.weft.json_extractor` {#core-net-weft-handler-core-net-weft-jsonextractor}

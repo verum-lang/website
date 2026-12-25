@@ -1,72 +1,68 @@
 ---
 title: "core.tracing — tracciamento distribuito (compatibile con OpenTelemetry)"
-description: "Identificatori, contesti di span, span, campionatori, processori, esportatori e propagazione W3C Trace Context — il substrato su cui si strumentano i framework e i driver Verum."
+description: "Identificatori compatibili con OpenTelemetry, contesti di span, span attivi, campionatori, processori, esportatori (noop, stdout, in-memory, file), propagazione W3C Trace Context e il provider di contesto TracingTracer."
 status: partial
+status_detail: "Le suite di conformità sotto interprete superano i test per identificatori, attributi, contesto, risorsa, span, campionatore, esportatore, processore e pipeline di consegna end-to-end. Gli stadi personalizzati tramite protocol-object, i percorsi a runtime del worker batch e la piena parità nativa AOT restano parziali."
 locale: "it"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "8216ada8e674812d"
+canonicalSha256: "0dcd60378cd4ee6d"
 slug: "/it/docs/stdlib/tracing"
 ---
 
 # `core.tracing` — tracciamento distribuito {#core-tracing-distributed-tracing}
 
-Primitive di tracciamento compatibili con OpenTelemetry. `core.tracing`
-fornisce identificatori, contesti di span, span, campionatori, processori,
-esportatori e il formato di trasmissione W3C Trace Context. È progettato
-come l'unico substrato di tracciamento della piattaforma: middleware server
-(Weft), driver di database e livelli RPC devono strumentarsi su questa
-superficie affinché gli span provenienti da ogni livello si ricompongano
-in un'unica traccia.
+**Livello:** Anello 3 (`runtime`) · **Mount:** `mount core.tracing.*;` oppure per singolo sottomodulo `mount core.tracing.<submodule>.*;`
 
-Il modulo segue la separazione OpenTelemetry tra un'**API** (tipi toccati
-dal codice di strumentazione: `Span`, `SpanContext`, attributi) e un
-**SDK** (la pipeline configurabile: campionatore → processore → esportatore,
-collegata attraverso un `TracerProvider`).
+`core.tracing` fornisce il substrato di tracciamento compatibile con
+OpenTelemetry di Verum: identificatori a 128 bit/64 bit, propagazione W3C Trace
+Context, handle `Span` attivi, campionatori head-based, processori sincroni e in
+batch, esportatori integrati (`NoopExporter`, `StdoutExporter`, `InMemoryExporter`,
+`FileExporter`) e il provider di produzione `TracingTracer` per
+`core.context.standard.Tracer`.
 
-Le fasi della pipeline sono selezionate tramite **enumerazioni di handle** —
-`SamplerHandle`, `ProcessorHandle`, `ExporterHandle`, `IdGeneratorHandle`,
-`TracerHandle` — tipi variante chiusi che coprono ogni implementazione
-inclusa nell'albero, ciascuno con una variante `…Custom` che trasporta
-un'implementazione utente del corrispondente protocollo pubblico (`Sampler`,
-`SpanProcessor`, `SpanExporter`, `IdGenerator`). Gli handle eseguono il
-dispatch in modo statico; le varianti `…Custom` sono il punto di giunzione
-per la compatibilità futura con il dispatch tramite oggetti di protocollo
-(vedere [Limitazioni](#current-limitations)).
+Il modulo separa l'**API** (i tipi toccati dal codice di strumentazione: `Span`,
+`SpanContext`, `AttributeSet`, `AttributeValue`, `SpanKind`, `SpanStatus`)
+dall'**SDK** (la pipeline configurabile campionatore → processore → esportatore
+configurata tramite `TracerProvider`). Gli stadi della pipeline smistano
+staticamente tramite enum di handle chiusi (`SamplerHandle`, `ProcessorHandle`,
+`ExporterHandle`, `IdGeneratorHandle`, `TracerHandle`), ciascuno dotato di una
+variante di escape `*Custom` per implementazioni di protocollo dell'utente (vedi
+[Limitazioni](#current-limitations)).
 
 ## Allineamento alle specifiche {#spec-alignment}
 
 | Specifica | Ambito |
-|------|-------|
-| [OTel Trace API](https://opentelemetry.io/docs/specs/otel/trace/api/) | API `Span`, `SpanKind`, stato, attributi, eventi, collegamenti |
-| [OTel Trace SDK](https://opentelemetry.io/docs/specs/otel/trace/sdk/) | Pipeline campionatore / processore / esportatore |
-| [W3C Trace Context](https://www.w3.org/TR/trace-context/) | Codifica degli header HTTP `traceparent` / `tracestate` |
-| [OTel Resource](https://opentelemetry.io/docs/specs/otel/resource/sdk/) | Attributi a livello di processo (`service.name`, `service.version`) |
+| --- | --- |
+| [OTel Trace API](https://opentelemetry.io/docs/specs/otel/trace/api/) | API `Span`, `SpanKind`, reticolo di stato, attributi, eventi, collegamenti |
+| [OTel Trace SDK](https://opentelemetry.io/docs/specs/otel/trace/sdk/) | Pipeline di campionatore, processore, esportatore e `TracerProvider` |
+| [W3C Trace Context](https://www.w3.org/TR/trace-context/) | Codec per gli header HTTP `traceparent` / `tracestate` |
+| [OTel Resource](https://opentelemetry.io/docs/specs/otel/resource/sdk/) | Attributi a livello di processo (`service.name`, `service.version`, `schema_url`) |
 
 ## Struttura del modulo {#module-layout}
 
 | Sottomodulo | Superficie pubblica |
-|-----------|----------------|
+| --- | --- |
 | `core.tracing.id` | `TraceId`, `SpanId`, `generate_trace_id`, `generate_span_id`, protocollo `IdGenerator`, `DefaultIdGenerator`, `IdGeneratorHandle`, `default_id_generator`, `custom_id_generator` |
-| `core.tracing.context` | `SpanContext`, `TraceFlags`, `TraceState` |
+| `core.tracing.context` | `SpanContext`, `TraceFlags`, `TraceState`, `TRACESTATE_MAX_MEMBERS`, `TRACESTATE_MAX_KEY_LEN`, `TRACESTATE_MAX_VALUE_LEN` |
 | `core.tracing.attribute` | `AttributeValue`, `AttributeKind`, `AttributeSet`, `ATTRIBUTE_COUNT_LIMIT` |
-| `core.tracing.resource` | `Resource` — attributi a livello di processo |
-| `core.tracing.data` | Livello dati congelato: `SpanKind`, `SpanStatus`, `SpanStatusCode`, `SpanEvent`, `SpanLink`, `SpanData`, `TraceExportResult`, `ExportError`, `ExportErrorKind` |
-| `core.tracing.sampler` | protocollo `Sampler`, `SamplingDecision`, `SamplingResult`, `SamplerHandle`, `AlwaysOn`, `AlwaysOff`, `TraceIdRatio`, `ParentBased`, funzioni factory |
-| `core.tracing.exporter` | protocollo `SpanExporter`, `ExporterHandle`, `NoopExporter`, `StdoutExporter`, `InMemoryExporter` |
-| `core.tracing.processor` | protocollo `SpanProcessor`, `ProcessorHandle`, `SimpleProcessor`, `BatchProcessor`, `BatchConfig`, `CompositeProcessor` |
-| `core.tracing.span` | `Span` (l'handle attivo), `SpanInner`, `SPAN_EVENT_LIMIT`, `SPAN_LINK_LIMIT` |
-| `core.tracing.tracer` | protocollo `Tracer`, `TracerHandle`, `SdkTracer`, `NoopTracer`, `TracerProvider`, `TracerProviderBuilder`, `get_tracer`, `set_global_tracer_provider`, `global_tracer_provider` |
-| `core.tracing.propagation` | protocollo `TextMapPropagator`, `W3CTraceContext`, `inject_traceparent`, `extract_traceparent` |
+| `core.tracing.resource` | `Resource` — attributi di telemetria a livello di processo |
+| `core.tracing.data` | Livello dati congelato e implementazioni principali: `SpanKind`, `SpanStatus`, `SpanStatusCode`, `SpanEvent`, `SpanLink`, `SpanData`, `TraceExportResult`, `ExportError`, `ExportErrorKind`, `clone_event_list`, `clone_link_list` |
+| `core.tracing.sampler` | Protocollo `Sampler`, `SamplingDecision`, `SamplingResult`, `SamplerHandle`, `AlwaysOn`, `AlwaysOff`, `TraceIdRatio`, `ParentBased`, `always_on`, `always_off`, `trace_id_ratio`, `parent_based`, `custom_sampler` |
+| `core.tracing.exporter` | Protocollo `SpanExporter`, `ExporterHandle`, `NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter` |
+| `core.tracing.processor` | Protocollo `SpanProcessor`, `ProcessorHandle`, `SimpleProcessor`, `BatchProcessor`, `BatchConfig`, `CompositeProcessor` |
+| `core.tracing.span` | `Span` (handle attivo), `SpanInner`, `SPAN_EVENT_LIMIT`, `SPAN_LINK_LIMIT` |
+| `core.tracing.tracer` | Protocollo `Tracer`, `TracerHandle`, `SdkTracer`, `NoopTracer`, `TracerProvider`, `TracerProviderBuilder`, `get_tracer`, `set_global_tracer_provider`, `global_tracer_provider` |
+| `core.tracing.provider` | `TracingTracer` — provider di produzione che collega `core.context.standard.Tracer` al `TracerProvider` globale |
+| `core.tracing.propagation` | Protocollo `TextMapPropagator`, `W3CTraceContext`, `inject_traceparent`, `extract_traceparent` |
 
-Il namespace piatto `core.tracing.*` riesporta l'intera superficie;
-i percorsi dei sottomoduli sopra indicati sono la forma canonica usata
-in questa pagina.
+Il namespace ombrello `core.tracing.*` riesporta questa superficie primaria,
+inclusi `FileExporter` e `TracingTracer`.
 
 ## Pipeline {#pipeline}
 
 ```mermaid
 flowchart LR
-    I["Strumentazione"] -->|start_span| T[TracerHandle]
+    I[Strumentazione] -->|start_span| T[TracerHandle]
     T -->|should_sample| S[SamplerHandle]
     S -->|SamplingDecision| T
     T -->|on_start| P[ProcessorHandle]
@@ -75,26 +71,28 @@ flowchart LR
     E --> Back[(Backend)]
 ```
 
-L'SDK separa *decisione* (campionatore), *ciclo di vita* (processore) e
-*spedizione* (esportatore) così da poter sostituire ciascuno in modo
-indipendente. Un `TracerProvider` possiede un campionatore, una lista di
-processori (distribuiti tramite un composito quando ve ne è più di uno),
-un generatore di id e un `Resource`; ogni tracer che distribuisce li
-condivide. `Span.end()` congela lo span in un `SpanData` e lo consegna
-al processore collegato — terminare uno span è ciò che lo rende esportabile;
-abbandonare uno span senza chiamare `end()` lo perde, per progettazione.
+Un `TracerProvider` possiede un campionatore, un processore opzionale (distribuito
+a ventaglio tramite `CompositeProcessor` quando sono registrati più processori),
+un generatore di ID e una `Resource` condivisa. La chiusura di uno span tramite
+`Span.end()` lo congela in `SpanData` e lo consegna al processore associato; il
+drop di uno span senza chiamare `end()` lo scarta per progettazione.
 
-## Configurazione iniziale {#setup}
+## Configurazione {#setup}
 
 ```verum
-mount core.tracing.tracer.{TracerProvider, set_global_tracer_provider, global_tracer_provider, get_tracer};
-mount core.tracing.resource.{Resource};
+mount core.tracing.tracer.{
+    TracerProvider, set_global_tracer_provider, global_tracer_provider, get_tracer,
+};
+mount core.tracing.resource.Resource;
 mount core.tracing.sampler.{always_on, parent_based};
-mount core.tracing.processor.{ProcessorHandle};
-mount core.tracing.exporter.{ExporterHandle};
+mount core.tracing.processor.ProcessorHandle;
+mount core.tracing.exporter.ExporterHandle;
+mount core.time.duration.Duration;
+
 let service_name = "weft-edge".to_text();
 let scope_name = "edge.handler".to_text();
 let version = "1.0".to_text();
+
 set_global_tracer_provider(
     TracerProvider.builder()
         .with_resource(Resource.service(&service_name, &version))
@@ -104,59 +102,45 @@ set_global_tracer_provider(
 );
 
 let tracer = get_tracer(&scope_name, &version);
-
+// ...
+let _ = global_tracer_provider().shutdown(Duration.from_secs(5));
 ```
 
-Installare un provider una volta all'avvio e risolvere un tracer per ogni
-componente. Alla chiusura ordinata, passare un timeout a
-`global_tracer_provider().shutdown(timeout)`. Il registro globale mantiene
-un handle condiviso verso il provider installato. Chiamate ripetute a
-`global_tracer_provider()` restituiscono handle allo stesso provider. Ogni
-chiamata a `get_tracer(name, version)` crea un tracer per quell'ambito e
-quella versione, utilizzando il provider selezionato sotto mutex.
+Installa un provider una volta all'avvio e risolvi un tracer una volta per
+componente:
 
-* L'installazione di un sostituto lascia utilizzabili il provider precedente e
-  i relativi tracer per i chiamanti che li detengono ancora. Per svuotare
-  gli span bufferizzati, chiamare `shutdown` sul provider precedente.
-* Prima dell'installazione, `global_tracer_provider()` restituisce un nuovo
-  provider no-op. Un provider con una lista di processori vuota crea tracer
-  no-op che propagano i contesti padre. Un processore configurato seleziona
-  un tracer SDK.
-* `ProcessorHandle.batch(...)` avvia il proprio worker con `spawn_detached`,
-  pertanto l'esportazione in batch richiede il runtime asincrono.
-  `ProcessorHandle.simple(...)` è completamente sincrono.
+- L'installazione di un provider sostitutivo lascia utilizzabili il provider
+  precedente e gli eventuali tracer già distribuiti; chiama prima
+  `shutdown(timeout)` sul provider precedente se detiene span in buffer.
+- Prima che qualsiasi provider venga installato, `global_tracer_provider()`
+  restituisce un nuovo provider no-op. Un provider con zero processori crea
+  handle `NoopTracer` che propagano comunque contesti padre validi.
+- `ProcessorHandle.batch(...)` e `ProcessorHandle.batch_with(...)` avviano un
+  worker in background con `spawn_detached` e pertanto richiedono un runtime
+  asincrono attivo. `ProcessorHandle.simple(...)` è sincrono.
 
-## Identificatori {#identifiers}
+## Identificatori (`core.tracing.id`) {#identifiers-core-tracing-id}
 
 | Tipo | Byte | Cifre esadecimali | Sentinella non valida |
-|------|-------|------------|------------------|
-| `TraceId` | 16 | 32 | tutto zeri |
-| `SpanId`  |  8 | 16 | tutto zeri |
+| --- | ---: | ---: | --- |
+| `TraceId` | 16 | 32 | tutto-zero |
+| `SpanId` | 8 | 16 | tutto-zero |
 
-Entrambi gli identificatori sono semplici array di byte a dimensione fissa
-(`bytes: [UInt8; 16]` / `[UInt8; 8]`), costruiti con `from_bytes`,
-ispezionati con `as_bytes()`, verificati con `is_invalid()` e confrontati
-con le implementazioni dei protocolli `Eq` / `Hash` / `Display` (`Display`
-produce la rappresentazione esadecimale minuscola canonica).
+Entrambi i tipi avvolgono array di byte a dimensione fissa (`[UInt8; 16]` e
+`[UInt8; 8]`), si costruiscono tramite `from_bytes` o `invalid()`, si ispezionano
+tramite `as_bytes()` e `is_invalid()`, convertono tramite `to_hex()` (minuscolo)
+e `from_hex(&[Byte]) -> Maybe<Self>` (esadecimale insensibile alle maiuscole,
+restituisce `Maybe.None` su lunghezza errata o byte non esadecimali) e implementano
+`PartialEq`, `Eq`, `Hash`, `Display` (esadecimale minuscolo canonico) e `Debug`.
 
-Codec esadecimale:
+### Generazione degli ID {#id-generation}
 
-* `to_hex()` produce la forma canonica minuscola (32 / 16 caratteri)
-  usata dall'header `traceparent`.
-* `from_hex(&[Byte]) -> Maybe<TraceId | SpanId>` accetta cifre maiuscole
-  o minuscole e restituisce `Maybe.None` in caso di lunghezza errata o
-  di qualsiasi byte non esadecimale.
-
-Generazione — `generate_trace_id()` / `generate_span_id()`:
-
-* Gli identificatori estraggono parole a 64 bit dall'intrinsic CSPRNG della
-  piattaforma — la stessa sorgente usata dagli UUID RFC 9562 — quindi sono
-  veramente casuali, soddisfano il requisito di casualità di W3C Trace
-  Context Level 2 e si distribuiscono uniformemente sui bit bassi su cui
-  si basa `TraceIdRatio`.
-* Ciononostante, non trattare mai un id di traccia o di span come un token
-  di sicurezza. I deployment che necessitano di uno schema diverso (formati
-  X-Ray, flussi di test con seed) installano un generatore personalizzato:
+`generate_trace_id()` e `generate_span_id()` estraggono parole a 64 bit
+dall'intrinseco CSPRNG della piattaforma (`@intrinsic("random_u64")`) — la
+stessa sorgente di entropia utilizzata dagli UUID RFC 9562 — garantendo un
+output non nullo e una distribuzione uniforme sui 63 bit bassi usati da
+`TraceIdRatio`. Ciò nonostante, non trattare gli ID di traccia o di span come
+token di sicurezza.
 
 ```verum
 public type IdGenerator is protocol {
@@ -166,15 +150,12 @@ public type IdGenerator is protocol {
 };
 ```
 
-`IdGeneratorHandle` seleziona la sorgente:
-`default_id_generator()` (il flusso SplitMix64) oppure
-`custom_id_generator(Shared.new(MyGen {}) as Shared<dyn IdGenerator>)`
-(vedere la nota sulle fasi personalizzate in
-[Limitazioni](#current-limitations)).
+`IdGeneratorHandle` seleziona `default_id_generator()` (`DefaultIdGenerator`, che
+delega alle funzioni CSPRNG di piattaforma `generate_trace_id()` /
+`generate_span_id()`) oppure `custom_id_generator(Shared<dyn IdGenerator>)`
+(soggetto alla limitazione degli stadi personalizzati riportata sotto).
 
-## `SpanContext`, `TraceFlags`, `TraceState` {#spancontext-traceflags-tracestate}
-
-`SpanContext` è l'identità sicura per la propagazione di uno span:
+## `SpanContext`, `TraceFlags` e `TraceState` (`core.tracing.context`) {#spancontext-traceflags-and-tracestate-core-tracing-context}
 
 ```verum
 public type SpanContext is {
@@ -186,525 +167,290 @@ public type SpanContext is {
 };
 ```
 
-* `SpanContext.invalid()` — la sentinella «nessun padre» (id tutti a zero).
-* `is_valid()` — vero se e solo se entrambi gli id sono non nulli.
-* `is_remote()` — vero quando il contesto è stato estratto da header in
-  ingresso anziché essere creato nel processo.
-* `is_sampled()` — scorciatoia per `flags.is_sampled()`.
-* `clone()` copia gli id e i flag ed esegue una copia profonda delle voci
-  di `trace_state` (economico nel caso comune vuoto).
+- `SpanContext.invalid()` è la sentinella tutto-zero «nessun genitore»;
+  `is_valid()` è `true` sse sia `trace_id` sia `span_id` sono non nulli.
+- Gli accessor (`trace_id()`, `span_id()`, `flags()`, `trace_state()`,
+  `is_remote()`, `is_sampled()`) restituiscono copie di proprietà.
+- `TraceFlags` avvolge il byte dei flag W3C (`new`, `default`, `sampled`,
+  `is_sampled`, `with_sampled(Bool)`, `to_byte()`).
+- `TraceState` è un elenco di vendor W3C §3.3 in stile immutabile (`empty`,
+  `len`, `is_empty`, `get(&key) -> Maybe<Text>`, `with(key, value) -> TraceState`,
+  `entries()`, `clone()`). `with` prepone chiavi nuove/aggiornate secondo le
+  regole W3C e rifiuta chiavi vuote o voci che superano `TRACESTATE_MAX_KEY_LEN`
+  (256), `TRACESTATE_MAX_VALUE_LEN` (256) o `TRACESTATE_MAX_MEMBERS` (32).
 
-`TraceFlags` racchiude il singolo byte dei flag W3C: il bit 0 è *sampled*,
-i bit 1–7 sono riservati. `with_sampled(Bool)` restituisce una copia
-aggiornata; `to_byte()` alimenta il codificatore dell'header.
+## Attributi e `Resource` (`core.tracing.attribute`, `core.tracing.resource`) {#attributes-and-resource-core-tracing-attribute-core-tracing-resource}
 
-`TraceState` è la lista dei vendor W3C §3.3 — membri ordinati `key=value`
-con i limiti di specifica applicati al momento della mutazione:
+`AttributeValue` copre otto varianti di valori OpenTelemetry: `Text(Text)`,
+`Bool(Bool)`, `Int(Int)`, `Float(Float)`, `TextArray(List<Text>)`,
+`BoolArray(List<Bool>)`, `IntArray(List<Int>)` e `FloatArray(List<Float>)`, con
+`.kind() -> AttributeKind` (`KText` .. `KFloatArray`) ed `Eq` basata sul valore.
 
-| Limite | Valore |
-|-------|-------|
-| `TRACESTATE_MAX_MEMBERS` | 32 |
-| `TRACESTATE_MAX_KEY_LEN` | 256 |
-| `TRACESTATE_MAX_VALUE_LEN` | 256 |
+`AttributeSet` (`new`, `with_capacity`, `len`, `is_empty`, `get(&key) -> Maybe<AttributeValue>`,
+`set(key, value) -> Bool`, `entries()`, `clone()`) preserva l'ordine di
+inserimento (l'uguaglianza è sensibile all'ordine). `set` sostituisce le chiavi
+esistenti sul posto e scarta silenziosamente gli inserimenti una volta raggiunto
+`ATTRIBUTE_COUNT_LIMIT` (`128`) voci, restituendo `false` affinché la
+strumentazione non faccia mai fallire una richiesta tracciata.
 
-`TraceState` è in stile immutabile: `with(key, value)` restituisce un nuovo
-stato con il membro **anteposto** (l'ultimo modificatore viene per primo,
-secondo W3C), sostituendo qualsiasi membro precedente con la stessa chiave.
-Chiavi/valori fuori misura o una lista piena lasciano lo stato invariato.
-`get(&key)` restituisce la prima corrispondenza.
-
-## Attributi {#attributes}
-
-`AttributeValue` copre le forme di valore OpenTelemetry — quattro scalari
-più quattro array omogenei:
+`Resource` allega attributi condivisi a livello di processo a ogni span:
 
 ```verum
-public type AttributeValue is
-    | Text(Text)
-    | Bool(Bool)
-    | Int(Int)
-    | Float(Float)
-    | TextArray(List<Text>)
-    | BoolArray(List<Bool>)
-    | IntArray(List<Int>)
-    | FloatArray(List<Float>);
+mount core.tracing.resource.Resource;
+mount core.tracing.attribute.AttributeValue;
+
+let res = Resource.service(&"checkout".to_text(), &"2.3".to_text())
+    .with_attribute("deployment.environment", AttributeValue.Text("prod"))
+    .with_schema_url("https://opentelemetry.io/schemas/1.21.0");
 ```
 
-`kind()` restituisce il tag `AttributeKind` corrispondente (`KText`,
-`KBool`, …) per gli esportatori che eseguono il dispatch sulla forma
-senza destrutturare. `AttributeValue` e `AttributeSet` implementano `Eq`
-(sensibile all'ordine per l'insieme — l'ordine di inserimento fa parte
-del contratto).
+Costruttori e metodi: `Resource.empty()`, `Resource.service(&name, &version)`,
+`Resource.from_attributes(set)`, `.with_attribute(key, value)`,
+`.with_schema_url(url)`, `.merge(&other)` (`other` prevale sui conflitti di
+chiave e su `schema_url` non vuoto), `.attributes()`, `.schema_url()`,
+`.attributes_count()`, `.clone()` ed `Eq`.
 
-`AttributeSet` è una collezione chiave/valore ordinata per inserimento:
+## Span (`core.tracing.span`, `core.tracing.data`) {#spans-core-tracing-span-core-tracing-data}
 
-* `set(key, value) -> Bool` sostituisce sul posto se la chiave esiste,
-  altrimenti accoda. Restituisce `false` — e **scarta silenziosamente**
-  l'inserimento — una volta raggiunte `ATTRIBUTE_COUNT_LIMIT` (128) voci:
-  il tracciamento non fa mai fallire una richiesta perché la strumentazione
-  ha sovradimensionato un insieme di attributi. L'indicatore serve ai
-  chiamanti che tengono traccia dei conteggi degli scarti.
-* `get(&key)` è una scansione lineare alla prima corrispondenza — la scala
-  prevista è il budget di attributi per span di OTel, non una mappa
-  generica.
-* `entries()` espone le coppie ordinate `(Text, AttributeValue)` per gli
-  esportatori.
+### `SpanKind` e `SpanStatus` {#spankind-and-spanstatus}
 
-## `Resource` {#resource}
+- `SpanKind`: `KindInternal`, `KindClient`, `KindServer`, `KindProducer`, `KindConsumer`.
+- `SpanStatusCode`: `Unset`, `Ok`, `Error`.
+- `SpanStatus`: `SpanStatus.unset()`, `SpanStatus.ok()`, `SpanStatus.error(description)`, `.code()`, `.description()`.
 
-Un `Resource` identifica l'entità che produce la telemetria ed è allegato
-(condiviso, non copiato) a ogni span avviato dai tracer del provider.
+`Span.set_status` applica il reticolo di transizione OpenTelemetry:
 
-```verum
-let res = Resource.service(&"checkout".into(), &"2.3".into())
-    .with_attribute("deployment.environment".into(), AttributeValue.Text("prod".into()))
-    .with_schema_url("https://opentelemetry.io/schemas/1.21.0".into());
-```
-
-* `Resource.service(name, version)` — la coppia comune
-  `service.name` + `service.version`.
-* `Resource.empty()`, `Resource.from_attributes(set)` — forme esplicite.
-* `merge(&other)` — restituisce una risorsa unita in cui gli attributi
-  di `other` prevalgono in caso di conflitto di chiavi e `schema_url` di
-  `other` ha la precedenza quando presente (secondo la regola di fusione
-  dell'SDK OTel).
-* `Eq` confronta gli insiemi di attributi per valore (chiavi E valori,
-  in ordine di inserimento) più `schema_url`.
-
-## Span {#spans}
-
-### `SpanKind` {#spankind}
-
-```verum
-public type SpanKind is
-    | KindInternal   // predefinito — nessun ruolo specifico
-    | KindClient     // richiesta in uscita
-    | KindServer     // richiesta in ingresso
-    | KindProducer   // emetti un messaggio per la consegna asincrona
-    | KindConsumer;  // ricevi un messaggio da consegna asincrona
-```
-
-### `SpanStatus` / `SpanStatusCode` {#spanstatus-spanstatuscode}
-
-```verum
-public type SpanStatusCode is Unset | Ok | Error;
-
-public type SpanStatus is {
-    code: SpanStatusCode,
-    description: Maybe<Text>,
-};
-```
-
-Costruttori: `SpanStatus.unset()`, `SpanStatus.ok()`,
-`SpanStatus.error(description)`. Lasciare `Unset` a meno che l'esito
-non sia noto in modo definitivo — altrimenti i backend inferiscono lo
-stato dalla semantica del protocollo. `set_status` applica il reticolo
-di transizione OTel:
-
-| Corrente | `Ok` richiesto | `Error` richiesto |
-|---------|----------------|-------------------|
+| Stato attuale | `Ok` richiesto | `Error` richiesto |
+| --- | --- | --- |
 | `Unset` | applicato | applicato |
-| `Ok`    | ignorato | applicato |
-| `Error` | ignorato | ignorato (definitivo) |
+| `Ok` | ignorato | applicato |
+| `Error` | ignorato | ignorato (finale) |
 
-### Avvio di uno span {#starting-a-span}
-
-`start_span` accetta l'insieme completo di argomenti — nome, tipo,
-attributi iniziali, collegamenti e un contesto padre esplicito. Non ci
-sono parametri con valori predefiniti; passare esplicitamente i valori
-vuoti:
+### Avvio, mutazione e chiusura di uno span {#starting-mutating-and-ending-a-span}
 
 ```verum
 mount core.tracing.data.{SpanKind, SpanStatus, SpanLink};
 mount core.tracing.attribute.{AttributeSet, AttributeValue};
-mount core.tracing.context.{SpanContext};
+mount core.tracing.context.SpanContext;
 
-let parent = SpanContext.invalid();   // oppure estratto dagli header in ingresso
+let parent = SpanContext.invalid();
 let mut attrs = AttributeSet.new();
-let _ = attrs.set("http.method".into(), AttributeValue.Text("GET".into()));
+let _ = attrs.set("http.method", AttributeValue.Text("GET"));
 let links: List<SpanLink> = List.new();
 
 let span = tracer.start_span(
-    &"handle_request".into(),
+    &"handle_request".to_text(),
     SpanKind.KindServer,
     attrs,
     links,
     &parent,
 );
-```
 
-Per uno span registrante il tracer SDK:
-
-1. eredita il `TraceId` del padre quando il padre è valido, altrimenti ne
-   genera uno nuovo;
-2. genera un nuovo `SpanId`;
-3. consulta il campionatore;
-4. imposta il flag *sampled* se e solo se la decisione era `RecordAndSample`
-   e adotta il `TraceState` restituito dal campionatore;
-5. in caso di `Drop`, restituisce uno **span non registrante che trasporta
-   comunque il contesto valido** — la continuità di `traceparent`
-   sopravvive ai salti esclusi dal campionamento;
-6. registra `parent_span_id` quando il padre è valido;
-7. acquisisce sia l'istante di avvio monotono sia l'ora di inizio
-   dell'orologio di sistema (l'ancora di esportazione);
-8. imprime il `Resource` condiviso e l'ambito/versione di strumentazione
-   del tracer;
-9. invoca `on_start(&context, parent)` sui processori del provider.
-
-### Mutazione di uno span attivo {#mutating-a-live-span}
-
-```verum
-span.set_attribute("http.status_code".into(), AttributeValue.Int(200));
-span.add_event_now("request.validated".into());
-span.add_event("cache.miss".into(), event_attrs);   // con attributi
-span.add_link(SpanLink.new(other_ctx, AttributeSet.new()));
-span.update_name("handle_request GET /orders".into());
-span.record_exception(&"TimeoutError".into(), &"upstream timed out".into());
+span.set_attribute("http.status_code", AttributeValue.Int(200));
+span.add_event_now("request.validated");
+span.add_link(SpanLink.new(parent, AttributeSet.new()));
+span.update_name("handle_request GET /orders");
+span.record_exception(&"TimeoutError".to_text(), &"upstream timed out".to_text());
 span.set_status(SpanStatus.ok());
+span.end();
 ```
 
-Semantica di concorrenza e ciclo di vita:
+Garanzie chiave sul ciclo di vita:
 
-* `Span.clone()` restituisce un altro handle alla stessa registrazione.
-  Ogni handle trasporta il contesto immutabile per la propagazione. La
-  formattazione di uno span registrante acquisisce brevemente il lock del
-  suo stato per leggere il nome corrente.
-* Ogni handle osserva le ridenominazioni e il completamento. Terminare
-  uno span ne sigilla i dati sotto lock. Tentativi successivi di
-  registrare attributi, nomi ed eventi non hanno alcun effetto.
-* `is_recording()` è privo di lock.
-* Limiti per span: `SPAN_EVENT_LIMIT` = 128 eventi,
-  `SPAN_LINK_LIMIT` = 128 collegamenti, limite sugli attributi da
-  `ATTRIBUTE_COUNT_LIMIT`. Le aggiunte oltre il limite vengono scartate
-  silenziosamente.
-* `record_exception(type, message)` emette un evento `"exception"` con
-  gli attributi `exception.type` ed `exception.message`.
-* `span.context()` restituisce una copia dello `SpanContext` in qualsiasi
-  momento della vita dello span, senza acquisire lock.
+- Gli span esclusi dal campionamento (`SamplingDecision.Drop`) restituiscono uno
+  `Span` non registrante dotato di un `SpanContext` valido in modo che gli header
+  `traceparent` in uscita preservino la continuità della traccia.
+- `Span.clone()` condivide lo stesso stato di registrazione e completamento.
+  `context()` e `is_recording()` sono lock-free.
+- I limiti sono applicati silenziosamente: `ATTRIBUTE_COUNT_LIMIT` (128),
+  `SPAN_EVENT_LIMIT` (128), `SPAN_LINK_LIMIT` (128).
+- `end()` ed `end_at(instant)` sono idempotenti: la prima chiamata sigilla lo
+  span sotto lock e rilascia il lock prima di consegnare `SpanData` immutabile
+  al processore. Le mutazioni successive e le chiamate a `end()` sono no-op.
+- `SpanData` espone accessor di proprietà per `name()`, `context()`,
+  `parent_span_id()`, `kind()`, `start_time()`, `start_system_time()`,
+  `end_time()`, `duration()`, `end_system_time()`, `attributes()`, `events()`,
+  `links()`, `status()`, `resource()`, `instrumentation_scope()` e
+  `instrumentation_version()`.
 
-### Chiusura di uno span {#ending-a-span}
+## Campionatori (`core.tracing.sampler`) {#samplers-core-tracing-sampler}
 
-```verum
-span.end();                    // congela ora + consegna al processore
-span.end_at(explicit_instant); // replay / test
+`SamplingDecision` ha tre varianti: `Drop` (non registrato, non esportato, il
+contesto si propaga comunque), `RecordOnly` (registrato localmente, mai
+esportato) e `RecordAndSample` (registrato ed esportato, imposta il flag sampled).
+
+| Factory (`SamplerHandle`) | Regola di decisione |
+| --- | --- |
+| `always_on()` | `RecordAndSample` incondizionatamente |
+| `always_off()` | `Drop` incondizionatamente |
+| `trace_id_ratio(r: Float)` | Deterministico sui 63 bit bassi di `TraceId`: campionato sse `key < r * 2^63` (`r >= 1.0` campiona tutto senza overflow) |
+| `parent_based(root)` | Gli span radice consultano `root`; gli span figli seguono il flag sampled del genitore (il campionatore predefinito di `TracerProvider` è `parent_based(always_on())`) |
+| `custom_sampler(Shared<dyn Sampler>)` | Implementazione utente di `Sampler` (vedi [Limitazioni](#current-limitations)) |
+
+## Processori (`core.tracing.processor`) {#processors-core-tracing-processor}
+
+| Handle (`ProcessorHandle`) | Modalità | Note |
+| --- | --- | --- |
+| `ProcessorHandle.simple(exporter)` | Sincrona (`SimpleProcessor`) | Esporta ogni span campionato come batch da 1 elemento in `on_end` |
+| `ProcessorHandle.batch(exporter)` / `batch_with(exporter, config)` | Worker asincrono (`BatchProcessor`) | Canale limitato + task worker distaccato; scarta su coda piena e incrementa `dropped_spans()` |
+| `ProcessorHandle.composite(children)` | Fan-out (`CompositeProcessor`) | Clona `SpanData` verso ciascun figlio (l'ultimo ne assume la proprietà); `force_flush` / `shutdown` combinano con logica primo-fallimento-vince |
+| `ProcessorHandle.noop()` | No-op | Scarta tutti gli span |
+| `ProcessorHandle.custom(Shared<dyn SpanProcessor>)` | Personalizzata | Implementazione utente di `SpanProcessor` (vedi [Limitazioni](#current-limitations)) |
+
+`BatchConfig.default()` imposta `max_queue_size = 2048`, `scheduled_delay = 5 s`,
+`max_export_batch_size = 512` ed `export_timeout = 30 s` (builder:
+`with_queue_size`, `with_scheduled_delay`, `with_max_export_batch_size`,
+`with_export_timeout`). Sia `SimpleProcessor` sia `BatchProcessor` saltano gli
+span non campionati (`RecordOnly`). `force_flush(timeout)` e `shutdown(timeout)`
+fungono da barriere di svuotamento con un'unica scadenza condivisa tra
+accodamento e conferma del worker, restituendo `QueueFull`, `Timeout` o
+`ShutDown` in caso di fallimento.
+
+## Esportatori (`core.tracing.exporter`) {#exporters-core-tracing-exporter}
+
+`SpanExporter` estende `Send + Sync` con
+`export(&self, spans: &List<SpanData>) -> TraceExportResult`,
+`force_flush(&self, timeout: Duration) -> TraceExportResult` e
+`shutdown(&self, timeout: Duration) -> TraceExportResult`.
+
+| Handle (`ExporterHandle`) | Tipo concreto | Comportamento |
+| --- | --- | --- |
+| `ExporterHandle.noop()` | `NoopExporter` | Scarta tutti gli span |
+| `ExporterHandle.stdout()` | `StdoutExporter` | Riga leggibile dall'uomo serializzata con mutex per ogni span su stdout |
+| `ExporterHandle.in_memory(exp)` | `InMemoryExporter` | Buffer condiviso in memoria per i test (`lines_len()`, `take_text()`, `clone()`) |
+| `ExporterHandle.file(path: Text)` | `FileExporter` | Accoda righe di span delimitate da newline in `path` (lettura-accodamento-scrittura per batch; adatto a volumi di sviluppo/test; gli errori I/O restituiscono `ExportErrorKind.Transport`) |
+| `ExporterHandle.custom(Shared<dyn SpanExporter>)` | Personalizzato | Implementazione utente di `SpanExporter` (vedi [Limitazioni](#current-limitations)) |
+
+Formato della riga resa prodotta da `StdoutExporter`, `InMemoryExporter` e
+`FileExporter`:
+
+```text
+[<trace_id>:<span_id>] <name> kind=SERVER status=OK sampled=true parent=- events=0 dur_ns=1523000 attrs={http.method="GET", http.status_code=200}
 ```
-
-`end()` registra l'istante corrente. `end_at(instant)` utilizza l'istante
-fornito. La prima chiamata da qualsiasi handle sigilla lo span e rilascia
-il lock prima di passare lo `SpanData` immutabile al processore. Ulteriori
-chiamate ritornano immediatamente, incluse le chiamate attraverso un clone.
-Il nome finale rimane disponibile per la formattazione.
-
-`SpanData` è la forma esportata: nome, contesto, `parent_span_id`,
-tipo, istanti monotoni di inizio/fine (`duration()` è derivato), le ancore
-di orologio di sistema `start_system_time()` / `end_system_time()`,
-attributi, eventi, collegamenti, stato finale, il `Resource` condiviso e
-l'ambito/versione di strumentazione. Processori ed esportatori consumano
-esclusivamente `SpanData`.
-
-## Campionatori {#samplers}
-
-Il campionamento head-based decide al momento di `start_span` se lo span
-viene
-registrato e se viene esportato.
-
-```verum
-public type SamplingDecision is
-    | Drop             // non registrato, non esportato (il contesto si propaga comunque)
-    | RecordOnly       // registrato per ispezione locale, mai esportato
-    | RecordAndSample; // registrato ED esportato (imposta il flag sampled)
-
-public type SamplingResult is {
-    decision: SamplingDecision,
-    trace_state: TraceState,   // adottato dal contesto del nuovo span
-};
-```
-
-`SamplerHandle` seleziona il campionatore; le funzioni factory costruiscono
-quelli standard:
-
-```verum
-mount core.tracing.sampler.{always_on, always_off, trace_id_ratio, parent_based};
-
-let sampler = parent_based(trace_id_ratio(0.05));
-```
-
-| Handle | Regola decisionale |
-|--------|---------------|
-| `always_on()` | `RecordAndSample` sempre |
-| `always_off()` | `Drop` sempre |
-| `trace_id_ratio(r)` | Deterministico per id di traccia: campionato se e solo se i 63 bit bassi dell'id scalano sotto `r · 2^63`; id di traccia identici concordano sempre, e `r = 1.0` è esatto (nessun caso limite di overflow) |
-| `parent_based(root)` | Gli span radice consultano `root`; gli span figli seguono il flag sampled del padre (configurazione predefinita OTel: padri campionati → attivo, non campionati → spento) |
-| `custom_sampler(shared_dyn)` | Implementazione utente di `Sampler` — vedere la nota sulle fasi personalizzate |
-
-Il valore predefinito del builder, quando `with_sampler` non viene chiamato,
-è `parent_based(always_on())` — segue il padre, campiona tutte le radici
-locali.
-
-Il contratto del protocollo `Sampler` è **puro**: `should_sample` deve
-essere privo di effetti collaterali, poiché viene eseguito inline su
-qualunque thread avvii lo span. `TraceIdRatio` si basa sugli 8 byte BASSI
-dell'id di traccia (mascherati a 63 bit) secondo la guida sulla probabilità
-coerente di OTel — gli stessi byte che W3C Trace Context Level 2 designa
-come casuali, e i byte che il generatore di id predefinito randomizza.
-
-## Processori {#processors}
-
-```verum
-public type SpanProcessor is protocol {
-    fn on_start(&self, context: &SpanContext, parent: &SpanContext);
-    fn on_end(&self, span: SpanData);
-    fn force_flush(&self, timeout: Duration) -> TraceExportResult;
-    fn shutdown(&self, timeout: Duration) -> TraceExportResult;
-};
-```
-
-`ProcessorHandle` seleziona la fase:
-
-| Handle | Modalità | Quando usarlo |
-|--------|------|-------------|
-| `ProcessorHandle.simple(exporter)` | Sincrono — `on_end` esporta ogni span campionato come batch singolo | Sviluppo, test, strumenti a basso volume |
-| `ProcessorHandle.batch(exporter)` / `batch_with(exporter, config)` | Canale limitato + task worker distaccato | Carichi di lavoro in produzione |
-| `ProcessorHandle.composite(children)` | Fan-out; ogni figlio riceve la propria copia di `SpanData`; i risultati si aggregano con politica first-failure-wins | Destinazioni multiple |
-| `ProcessorHandle.noop()` | Scarta tutto | Valore predefinito strutturale |
-| `ProcessorHandle.custom(shared_dyn)` | Implementazione utente di `SpanProcessor` — vedere la nota sulle fasi personalizzate | — |
-
-Gli esportatori ricevono solo gli span **campionati**: sia `simple` sia
-`batch` saltano gli span non campionati (`RecordOnly`) in `on_end`,
-secondo il contratto dell'SDK OTel.
-
-Configurazione di `BatchProcessor`:
-
-```verum
-public type BatchConfig is {
-    max_queue_size: Int,           // capacità del canale limitato; predefinito 2048
-    scheduled_delay: Duration,     // cadenza di svuotamento; predefinito 5 s
-    max_export_batch_size: Int,    // soglia di esportazione; predefinito 512
-    export_timeout: Duration,      // scadenza passata a flush/shutdown dell'esportatore; predefinito 30 s
-};
-
-let bp = ProcessorHandle.batch_with(
-    ExporterHandle.stdout(),
-    BatchConfig.default()
-        .with_queue_size(4096)
-        .with_max_export_batch_size(256)
-        .with_scheduled_delay(Duration.millis(500)),
-);
-```
-
-`on_end` accoda uno span campionato senza bloccare il chiamante. Una coda
-piena incrementa `BatchProcessor.dropped_spans()`. Il task in background
-esporta al raggiungimento di `max_export_batch_size` o allo scadere di
-`scheduled_delay`. Mantiene un solo ricevitore per tutta la durata del
-processore.
-
-`force_flush(timeout)` e `shutdown(timeout)` accodano una richiesta e
-attendono che l'esportatore la confermi. Il thread chiamante può far
-avanzare questo processore mentre attende. Entrambe le operazioni usano
-un'unica scadenza tra accodamento e conferma. Una coda piena a tale
-scadenza restituisce `QueueFull`, una richiesta senza risposta restituisce
-`Timeout` e un processore chiuso restituisce `ShutDown`.
-
-## Esportatori {#exporters}
-
-```verum
-public type SpanExporter is protocol extends Send + Sync {
-    fn export(&self, spans: &List<SpanData>) -> TraceExportResult;
-    fn force_flush(&self, timeout: Duration) -> TraceExportResult;
-    fn shutdown(&self, timeout: Duration) -> TraceExportResult;
-};
-```
-
-`ExporterHandle` seleziona la destinazione:
-
-| Handle | Comportamento |
-|--------|-----------|
-| `ExporterHandle.noop()` | Scarta tutto |
-| `ExporterHandle.stdout()` | Una riga leggibile per span; un mutex serializza i batch concorrenti |
-| `ExporterHandle.in_memory(exp)` | I cloni condividono un buffer di output. `lines_len()` conta le sue voci e `take_text()` le svuota. |
-| `ExporterHandle.custom(shared_dyn)` | Implementazione utente di `SpanExporter` — vedere la nota sulle fasi personalizzate |
-
-Formato di riga di `ExporterHandle.stdout()`:
-
-```
-[<trace_id>:<span_id>] <name> kind=SERVER status=OK dur_ns=1523000 attrs={http.method="GET", http.status_code=200}
-```
-
-Le esportazioni dopo `shutdown` falliscono con `ExportErrorKind.ShutDown`.
-Gli esportatori per protocolli di rete (OTLP/gRPC, OTLP/HTTP, Jaeger, Zipkin,
-formati dei fornitori) sono esclusi dall'albero per progettazione: vivono
-in cog separati e implementano il protocollo a tre metodi anziché essere
-distribuiti all'interno di `core.tracing`.
 
 ### Errori strutturati della pipeline {#structured-pipeline-errors}
 
-Ogni fase segnala gli errori tramite `TraceExportResult`:
+`TraceExportResult` è `Success | Failure(ExportError)` con `is_success()`,
+`is_failure()` e `combine(other)` basato sul primo fallimento. `ExportError`
+contiene `kind: ExportErrorKind` (`Timeout`, `Transport`, `Serialization`,
+`QueueFull`, `ShutDown`, `Internal`), `message: Text` e `retryable: Bool` (i
+costruttori `timeout`, `transport` e `queue_full` impostano `retryable = true`;
+`serialization`, `shut_down` e `internal` impostano `retryable = false`).
 
-```verum
-public type TraceExportResult is Success | Failure(ExportError);
+## Propagazione W3C Trace Context (`core.tracing.propagation`) {#w3c-trace-context-propagation-core-tracing-propagation}
 
-public type ExportErrorKind is
-    Timeout | Transport | Serialization | QueueFull | ShutDown | Internal;
-
-public type ExportError is {
-    kind: ExportErrorKind,
-    message: Text,
-    retryable: Bool,
-};
-```
-
-I costruttori fissano il contratto di ripetibilità (`timeout` / `transport` /
-`queue_full` sono ripetibili; `serialization` / `shut_down` / `internal`
-sono permanenti). `TraceExportResult.combine(other)` aggrega i risultati
-di più fasi con politica first-failure-wins — la usano `force_flush` /
-`shutdown` del provider e il processore composito.
-
-## Propagazione W3C Trace Context {#w3c-trace-context-propagation}
-
-```verum
-public type TextMapPropagator is protocol {
-    fn inject(&self, context: &SpanContext, headers: &mut List<(Text, Text)>);
-    fn extract(&self, headers: &List<(Text, Text)>) -> SpanContext;
-    fn fields(&self) -> List<Text>;
-};
-```
-
-`W3CTraceContext` è l'implementazione canonica sulla coppia di header
-`traceparent` / `tracestate`:
+`W3CTraceContext.new()` implementa `TextMapPropagator` (`inject`, `extract`,
+`fields`) su liste di header HTTP `List<(Text, Text)>`, completato dagli helper a
+singolo header `inject_traceparent(&ctx) -> Text` ed
+`extract_traceparent(&raw) -> SpanContext`.
 
 ```verum
 mount core.tracing.propagation.{W3CTraceContext, TextMapPropagator};
 
 let prop = W3CTraceContext.new();
+let parent = prop.extract(&request_headers);   // is_remote == true quando valido
 
-// Lato server — header in ingresso → SpanContext padre
-let parent = prop.extract(&request_headers);   // is_remote == true
-
-// Lato client — header in uscita
-let mut headers: List<(Text, Text)> = List.new();
-prop.inject(&child_span.context(), &mut headers);
+let mut outbound: List<(Text, Text)> = List.new();
+prop.inject(&child_span.context(), &mut outbound);
 ```
 
-Formato degli header:
+- Formato di `traceparent`: `00-<32-hex-trace-id>-<16-hex-span-id>-<2-hex-flags>`
+  (rigorosamente 55 byte, versione `"00"`, esadecimale insensibile alle maiuscole
+  in estrazione, ID di traccia/span tutto-zero rifiutati).
+- Il parsing di `tracestate` rimuove gli spazi bianchi opzionali, salta le voci
+  malformate, limita a 32 membri e ignora gli header oltre i 4096 byte.
 
-```
-traceparent: 00-<trace_id:32hex>-<span_id:16hex>-<flags:2hex>
-tracestate:  vendor1=value1,vendor2=value2
-```
+## Integrazione con il sistema di contesti (`core.tracing.provider`) {#context-system-integration-core-tracing-provider}
 
-Semantica del codec:
-
-* **Inject** non scrive nulla per un contesto non valido; `tracestate`
-  viene emesso solo quando non è vuoto.
-* **Extract** confronta i nomi degli header in ASCII senza distinzione tra
-  maiuscole e minuscole, analizza in modo rigoroso (esattamente 55 byte,
-  versione letteralmente `"00"`, trattini agli offset fissi, cifre
-  esadecimali senza distinzione tra maiuscole e minuscole), rifiuta id di
-  traccia o span tutti a zero come imposto da W3C e restituisce
-  `SpanContext.invalid()` per qualsiasi malformazione — i chiamanti
-  devono solo diramare su `is_valid()`. I contesti estratti sono marcati
-  con `is_remote = true`.
-* **Analisi di `tracestate`** rimuove gli spazi bianchi opzionali attorno
-  a ciascun membro, salta i membri malformati anziché far fallire
-  l'intero header, limita rigidamente i membri accettati a 32 e ignora
-  del tutto gli header più lunghi di 4096 byte, in modo che un upstream
-  ostile non possa introdurre stato illimitato.
-
-Funzioni di comodità per singolo header, utili ai margini dove non è
-coinvolta una mappa completa di header:
+`core.context.standard` dichiara `context Tracer`, e `core.tracing.provider.TracingTracer`
+(riesportato come `core.tracing.TracingTracer`) è il provider di produzione
+distribuito che collega tale punto di iniezione delle dipendenze al
+`TracerProvider` globale:
 
 ```verum
-mount core.tracing.propagation.{inject_traceparent, extract_traceparent};
+mount core.tracing.{
+    TracerProvider, set_global_tracer_provider, TracingTracer,
+    ProcessorHandle, ExporterHandle, Resource,
+};
+mount core.context.standard.Tracer;
 
-let value: Text = inject_traceparent(&ctx);   // "" quando ctx non è valido
-let ctx2 = extract_traceparent(&value);       // contesto non valido in caso di errore di parsing
-```
-
-## Integrazione con il sistema di contesti {#context-system-integration}
-
-`core.context.standard` dichiara un **contesto** `Tracer` — il punto di
-giunzione per la dependency injection destinato al codice che desidera
-il tracciamento senza nominare un tracer concreto:
-
-```verum
-fn process_order(order: Order) using [Tracer, Database] {
+fn process_order(order_id: Text) using [Tracer] {
     let span = Tracer.start_span("process_order");
     defer Tracer.end_span(span);
 
-    Tracer.add_attribute("order.id", order.id.to_string());
-    // ...
+    Tracer.add_attribute("order.id", order_id);
+    Tracer.add_event("order.validated");
+    let _tid: Maybe<Text> = Tracer.current_trace_id();
+}
+
+fn main() {
+    set_global_tracer_provider(
+        TracerProvider.builder()
+            .with_resource(Resource.service(&"order-service".to_text(), &"1.0.0".to_text()))
+            .with_processor(ProcessorHandle.simple(ExporterHandle.file("/tmp/orders.trace")))
+            .build()
+    );
+
+    provide Tracer = TracingTracer.new("order-service", "1.0.0") {
+        process_order("ord-42");
+    }
 }
 ```
 
-Il tipo `Span` del contesto **è** `core.tracing.span.Span` — non esiste
-alcuna definizione parallela. I test forniscono un mock; la produzione
-installa un provider che delega a `core.tracing.get_tracer(...)`. In
-`core.tracing` non è incluso alcun provider pronto per la produzione che
-colleghi il contesto al `TracerProvider` globale, quindi le applicazioni
-collegano direttamente tale delega. Vedere
-[`stdlib/context`](/it/docs/stdlib/context) per il sistema di contesti stesso.
+### API di `TracingTracer` {#tracingtracer-api}
 
-## Riferimento ai limiti {#limits-reference}
+| Metodo | Firma | Comportamento |
+| --- | --- | --- |
+| `new` | `fn(name: Text, version: Text) -> TracingTracer` | Risolve un `TracerHandle` con nome dal provider globale con uno stack vuoto di span aperti |
+| `start_span` | `fn(&mut self, name: Text) -> Span` | Avvia uno span automaticamente agganciato allo span aperto più interno (o una nuova radice se lo stack è vuoto) e lo inserisce sullo stack LIFO |
+| `end_span` | `fn(&mut self, span: Span)` | Chiama `span.end()` e rimuove la voce più interna dello stack corrispondente a `span.context().span_id()` (chiusure fuori ordine lasciano aperti gli span interni) |
+| `add_attribute` | `fn(&mut self, key: Text, value: Text)` | Imposta un attributo `Text` sullo span aperto più interno |
+| `add_event` | `fn(&mut self, name: Text)` | Aggiunge un evento con timestamp allo span aperto più interno |
+| `current_trace_id` | `fn(&self) -> Maybe<Text>` | Restituisce l'ID di traccia W3C a 32 cifre esadecimali dello span aperto più interno, oppure `Maybe.None` |
 
-| Costante | Modulo | Valore |
-|----------|--------|-------|
+## Limiti e budget prestazionali {#limits-and-performance-budgets}
+
+| Costante / Limite | Modulo | Valore |
+| --- | --- | --- |
 | `ATTRIBUTE_COUNT_LIMIT` | `attribute` | 128 per `AttributeSet` |
-| `SPAN_EVENT_LIMIT` | `span` | 128 |
-| `SPAN_LINK_LIMIT` | `span` | 128 |
+| `SPAN_EVENT_LIMIT` | `span` | 128 per `Span` |
+| `SPAN_LINK_LIMIT` | `span` | 128 per `Span` |
 | `TRACESTATE_MAX_MEMBERS` | `context` | 32 |
 | `TRACESTATE_MAX_KEY_LEN` / `TRACESTATE_MAX_VALUE_LEN` | `context` | 256 / 256 |
-| Coda batch / dimensione batch / ritardo / timeout esportazione | `processor` | 2048 / 512 / 5 s / 30 s (predefiniti) |
+| Coda / batch / ritardo / timeout di `BatchConfig.default()` | `processor` | 2048 / 512 / 5 s / 30 s |
 
-Tutte le applicazioni dei limiti avvengono mediante *scarto silenzioso* —
-la strumentazione non lancia mai eccezioni, non blocca mai e non fa mai
-fallire la richiesta tracciata. Gli unici indicatori osservabili sono il
-valore di ritorno Bool di `AttributeSet.set` e `BatchProcessor.dropped_spans()`.
-
-## Note sulle prestazioni {#performance-notes}
-
-Budget di progettazione per il percorso critico:
-
-| Operazione | Modello di costo |
-|-----------|-----------|
-| `generate_trace_id` / `generate_span_id` | due / una estrazione di parola CSPRNG tramite l'intrinsic della piattaforma |
-| Mutatore su uno span non registrante / terminato | un controllo Bool + un caricamento atomico relaxed, ritorno immediato — nessun lock |
-| Mutatore su uno span registrante | acquisizione del mutex + aggiornamento copy-on-write dello stato (limitato dai limiti per span) |
-| `tracer.start_span` | una allocazione `SpanInner` + una `Shared<Mutex<…>>` + match inline del campionatore + una lettura dell'orologio di sistema |
-| `on_end` batch | singolo `try_send` su un canale limitato |
-| Dispatch dell'handle (campionatore / processore / esportatore) | un match sulla variante — nessuna ricerca dinamica |
-| `W3CTraceContext.inject` | codifica esadecimale a larghezza fissa in due stringhe di header |
-| `SpanContext.clone()` | copia id + flag; copia profonda delle voci di trace-state (di solito zero) |
+Ogni applicazione dei limiti scarta silenziosamente senza lanciare errori né
+bloccare la richiesta tracciata. Sul percorso caldo, gli span non registranti o
+terminati eseguono un corto circuito con un controllo `Bool` e un caricamento
+atomico; le mutazioni in registrazione acquisiscono il mutex per singolo span ed
+eseguono una copy-on-write limitata dalle soglie sopra indicate; lo smistamento
+degli handle compila in un match diretto sulle varianti.
 
 ## Limitazioni {#current-limitations}
 
-1. **Le fasi personalizzate (`…Custom`) della pipeline non possono essere invocate.**
-   Il dispatch degli oggetti di protocollo (`Shared<dyn Sampler>` e simili)
-   non è implementato nell'interprete VBC: costruire e configurare una fase
-   personalizzata funziona, ma la prima chiamata verso di essa va in panic.
-   Le varianti di handle a mondo chiuso coprono ogni fase inclusa nell'albero;
-   campionatori, processori ed esportatori di terze parti richiedono il
-   dispatch degli oggetti di protocollo prima di poter essere eseguiti.
-2. **`SpanProcessor.on_start` riceve il contesto dello span, non lo `Span` attivo** —
-   i processori personalizzati possono osservare l'avvio degli span ma non
-   possono arricchire lo span sul posto.
-3. **Gli esportatori inclusi nell'albero sono `noop`, `stdout` e `in_memory`.**
-   OTLP e gli esportatori dei fornitori sono cog separati dietro il
-   protocollo `SpanExporter` e ereditano la limitazione 1.
-4. **Nessuna propagazione in-process dello «span corrente».** La relazione
-   padre-figlio è esplicita — passare lo `SpanContext` padre a `start_span`;
-   la propagazione tra processi tramite header W3C è completamente supportata.
-5. **Il contesto DI `Tracer` non ha un provider predefinito integrato per la produzione** —
-   le applicazioni lo collegano direttamente a `get_tracer`.
-6. **Il comportamento a runtime del worker batch e parti del livello AOT
-   hanno una copertura di conformità parziale.** Le suite di identificatori,
-   contesto, span e campionatore passano in AOT; le suite rimanenti restano
-   parziali.
+1. **Gli stadi di pipeline personalizzati (`*Custom`) non possono ancora essere invocati.** Il dispatch tramite protocol-object (`Shared<dyn Sampler>`, `Shared<dyn SpanProcessor>`, `Shared<dyn SpanExporter>`, `Shared<dyn IdGenerator>`) non è ancora operativo nell'interprete VBC: la costruzione e la configurazione di uno stadio personalizzato riescono, ma la sua invocazione genera panic. Usa gli handle a mondo chiuso integrati finché non sarà disponibile il dispatch su protocol-object.
+2. **`SpanProcessor.on_start` riceve `&SpanContext`, non lo `Span` attivo.** I processori possono osservare l'avvio degli span ma non possono mutare gli attributi dello span sul posto durante `on_start`.
+3. **Gli esportatori integrati sono `noop`, `stdout`, `in_memory` e `file`.** Gli esportatori su protocollo wire (OTLP/gRPC, OTLP/HTTP, Jaeger, Zipkin) risiedono all'esterno dietro `SpanExporter` ed ereditano la limitazione 1. `FileExporter` esegue lettura-accodamento-scrittura per ogni batch ed è destinato a volumi di sviluppo/test anziché a flussi di produzione ad alto throughput.
+4. **Genitorialità esplicita su `TracerHandle.start_span`.** Le chiamate dirette a `TracerHandle.start_span` richiedono un genitore `&SpanContext` esplicito; per la genitorialità LIFO automatica dello span corrente all'interno di un task, usa `TracingTracer` tramite il contesto DI `Tracer`.
+5. **Parità nativa AOT e copertura del worker batch parziali.** Le suite per identificatori, contesto, span e campionatore superano i test sotto AOT; la piena parità nativa e la copertura del worker batch asincrono restano parziali.
+
+## Stato {#status}
+
+| Sottomodulo | Stato | Suite di conformità |
+| --- | --- | --- |
+| `core.tracing.id` | **stabile** | [core-tests/tracing/id](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/id) |
+| `core.tracing.attribute` | **stabile** | [core-tests/tracing/attribute](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/attribute) |
+| `core.tracing.context` | **stabile** | [core-tests/tracing/context](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/context) |
+| `core.tracing.resource` | **stabile** | [core-tests/tracing/resource](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/resource) |
+| `core.tracing.span` | **stabile** | [core-tests/tracing/span](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/span) |
+| `core.tracing.sampler` | **stabile** | [core-tests/tracing/sampler](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/sampler) |
+| `core.tracing.exporter` | **stabile** | [core-tests/tracing/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/exporter) |
+| `core.tracing.processor` | **stabile** | [core-tests/tracing/processor](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/processor) |
+| Pipeline di consegna end-to-end | **stabile** | [core-tests/tracing/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/tracing/pipeline) |
+| `core.tracing.provider`, `core.tracing.propagation`, `core.tracing.tracer` | **non verificato** | Nessuna directory di suite autonoma al momento |
 
 ## Vedi anche {#see-also}
 
-- [`stdlib/metrics`](/it/docs/stdlib/metrics) — strumentazione aggregata;
-  complementare alle tracce per singolo evento.
-- [`stdlib/context`](/it/docs/stdlib/context) — il sistema di contesti
-  che ospita il punto di giunzione DI `Tracer`.
-- [`stdlib/net/weft`](/it/docs/stdlib/net/weft/overview) — il livello
-  middleware lato server che questo modulo è progettato per strumentare.
+- [`core.metrics`](./metrics.md) — strumentazione aggregata complementare al tracciamento per singolo evento.
+- [`core.context`](./context.md) — sistema di dependency injection che ospita l'interfaccia di contesto `Tracer`.
+- [`core.net`](./net.md) — stack di rete in cui gli header W3C Trace Context si propagano tra servizi.

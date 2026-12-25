@@ -5,7 +5,7 @@ description: Bootstrap kernel V-LLSI — syscall langsung, mesin I/O, abstraksi 
 status: partial
 locale: "id"
 canonicalId: "stdlib/sys"
-canonicalSha256: "f815735d06809981"
+canonicalSha256: "cdb7fee0c030d339"
 slug: "/id/docs/stdlib/sys"
 ---
 
@@ -29,19 +29,29 @@ libc/pustaka sistem, dengan tetap tunduk pada portabilitas CLI dan semantik API 
 Sebagian besar kode pengguna tidak pernah mengimpor `sys` secara langsung. Halaman ini ditujukan bagi
 penulis runtime, penulis driver, dan insinyur kernel.
 
+### Pelapisan cincin {#ring-layering}
+
+| Submodul | Cincin | Peran |
+|---|---|---|
+| `core.sys` (payung, `common`, `error`, `cabi`, `init`, `io_engine`, `bitfield`, `mmio`, `*_ops`, `process_native`, `fs_watch`, `locking`, `durability`, `linux/*`, `darwin/*`, `windows/*`, `embedded`, `no_runtime`) | **Cincin 1 (`platform`, kohesif)** | Batas syscall OS, ABI, TLS, dan perangkat keras (kohesif dengan `core.mem`, `core.sync.atomic`, `core.intrinsics.lowlevel`, `core.simd`). |
+| `core.sys.interrupt` | **Cincin 2 (`data`)** | Pembungkus `InterruptCell<T>` dan `CriticalSection` yang dibangun di atas `core.sync`. |
+| `core.sys.signal` | **Cincin 3 (`runtime`)** | ADT `Signal`, disposisi, `SignalFlag`, `SignalRegistration`, dan dispatch sinyal pekerja asinkron (`core.signal` dibangun langsung di atas modul ini). |
+
 | Area | Berkas |
 |---|---|
-| Tipe umum | `common.vr` |
-| Binding syscall mentah | `core/intrinsics/runtime/os.vr` (lokasi kanonis pasca-migrasi; `core/sys/raw.vr` tidak lagi ada). |
+| Tipe umum & taksonomi galat | `common.vr`, `error.vr` (`OSErrorKind`) |
+| Alias bilangan bulat FFI C-ABI | `cabi.vr` (`CInt`, `CUInt`, `CLong`, `CULong`, `CSize`, `CSSize`, `COff`, `CMode`, `CPid`, `CUid`, `CGid`, `CClockId`, `CSockLen`, `CFd`) |
+| Binding syscall mentah | `core/intrinsics/runtime/os.vr` (lokasi kanonis; `core/sys/raw.vr` tidak lagi ada). |
 | Operasi terbungkus | `file_ops.vr`, `time_ops.vr`, `net_ops.vr`, `process_ops.vr`, `context_ops.vr` (masing-masing melakukan mount intrinsik mentah dari `core.intrinsics.runtime.os.{...}`). |
-| Abstraksi I/O | `io_engine.vr` |
-| Inisialisasi | `init.vr` |
-| Sinyal | `signal.vr` |
+| Pembuatan proses native aman-fork | `process_native.vr` (`SpawnResult`, `native_spawn`, `native_kill`, `native_fd_write_all`, `native_fd_read_chunk`) |
+| Abstraksi I/O & pemantauan FS | `io_engine.vr`, `fs_watch.vr` |
+| Inisialisasi | `init.vr` (`verum_init()`, `verum_shutdown()`, `InitError`) |
+| Sinyal | `signal.vr` (`Signal`, `SignalFlag`, `SignalRegistration`, `on_signal`, `ignore_signal`, `reset_signal`, `raise_signal`) |
 | Kontrol perangkat keras | `bitfield.vr`, `mmio.vr`, `interrupt.vr` |
 | Penguncian berkas rentang-bita | `locking/mod.vr` (RAII afine `LockHandle`) |
 | Persistensi aman-kerusakan | `durability.vr` (`full_fsync`, `sync_directory`) |
 | Runtime alternatif | `embedded.vr`, `no_runtime.vr` |
-| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (pemuat peta+program eBPF Verum murni langsung di atas `SYS_BPF`, `SYS_PERF_EVENT_OPEN`, dan `SYS_IOCTL`). Mendukung x86_64 dan aarch64 — nomor syscall khusus arsitektur berada di `arch.vr` dan diekspor ulang oleh `syscall.vr`; syscall lawas khusus x86_64 (`open`, `stat`, `mkdir`, …) dibatasi di balik `@cfg(target_arch="x86_64")`, dengan varian `*at` portabel (`openat`, `newfstatat`, `mkdirat`, …) tersedia di kedua arsitektur. |
+| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (`mod.vr`, `error.vr`, `map.vr`, `program.vr` — pemuat peta+program eBPF Verum murni langsung di atas `SYS_BPF`, `SYS_PERF_EVENT_OPEN`, dan `SYS_IOCTL`). Mendukung x86_64 dan aarch64 — nomor syscall khusus arsitektur berada di `arch.vr` dan diekspor ulang oleh `syscall.vr`; syscall lawas khusus x86_64 (`open`, `stat`, `mkdir`, …) dibatasi di balik `@cfg(target_arch="x86_64")`, dengan varian `*at` portabel (`openat`, `newfstatat`, `mkdirat`, …) tersedia di kedua arsitektur. |
 | macOS (`@cfg(target_os="macos")`) | `libsystem.vr`, `mach.vr`, `io.vr`, `errno.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr` |
 | Windows (`@cfg(target_os="windows")`) | `kernel32.vr`, `ntdll.vr`, `io.vr`, `winerror.vr`, `bcrypt.vr`, `thread.vr`, `time.vr`, `tls.vr`, `ntstatus.vr`, `winsock2.vr` |
 
@@ -103,6 +113,49 @@ menentukan kategorinya.
 | `PageSize` | Alias dari `USize`. |
 | `MemProt` | Izin baca, tulis, dan eksekusi. Gunakan `NONE`, `READ`, `READ_WRITE`, `READ_EXEC`, atau `READ_WRITE_EXEC` pada `MemProt`. |
 | `MapFlags` | Bendera berbagi dan penempatan. `MapFlags.PRIVATE_ANON` membuat pemetaan anonim privat. `MapFlags.SHARED` berbagi pemetaan berbasis berkas. |
+| `SysMemoryOrdering` | Enum pengurutan memori tingkat rendah di `core.sys.common`, diekspor ulang sebagai `core.sys.SysMemoryOrdering` (sengaja diberi awalan agar tidak menutupi `core.sync.atomic.MemoryOrdering`). |
+
+### Taksonomi galat OS portabel — `core.sys.error` {#portable-os-error-taxonomy-core-sys-error}
+
+`core.sys.error` mengklasifikasikan kode galat OS target mentah (`errno` di Linux/macOS, Win32/Winsock `WinError` di Windows) ke dalam enum 15-varian `OSErrorKind` tanpa mencampuradukkan tabel numerik lintas platform:
+
+| Varian | Linux / macOS `errno` | Windows `WinError` / Winsock |
+|---|---|---|
+| `WouldBlock` | `EAGAIN` | `ERROR_IO_PENDING`, `WSAEWOULDBLOCK` |
+| `Interrupted` | `EINTR` | `WSAEINTR` |
+| `NotFound` | `ENOENT` | `ERROR_FILE_NOT_FOUND`, `ERROR_PATH_NOT_FOUND` |
+| `AlreadyExists` | `EEXIST` | `ERROR_FILE_EXISTS`, `ERROR_ALREADY_EXISTS` |
+| `InvalidInput` | `EINVAL` | `ERROR_INVALID_PARAMETER`, `WSAEINVAL` |
+| `PermissionDenied` | `EACCES`, `EPERM` | `ERROR_ACCESS_DENIED`, `WSAEACCES` |
+| `ConnectionRefused` | `ECONNREFUSED` | `ERROR_CONNECTION_REFUSED`, `WSAECONNREFUSED` |
+| `ConnectionReset` | `ECONNRESET` | `WSAECONNRESET` |
+| `BrokenPipe` | `EPIPE` | `ERROR_BROKEN_PIPE` |
+| `TimedOut` | `ETIMEDOUT`, `ETIME` | `ERROR_SEM_TIMEOUT`, `WAIT_TIMEOUT`, `ERROR_TIMEOUT`, `WSAETIMEDOUT` |
+| `NotSupported` | `ENOSYS`, `ENOTSUP`, `EOPNOTSUPP` | `ERROR_NOT_SUPPORTED`, `WSAEOPNOTSUPP` |
+| `Cancelled` | `ECANCELED` | `ERROR_OPERATION_ABORTED` |
+| `NotConnected` | `ENOTCONN` | `WSAENOTCONN` |
+| `EndOfFile` | — | `ERROR_HANDLE_EOF` |
+| `Unknown` | Kode lain atau target tak dideklarasikan | Kode lainnya |
+
+### Alias bilangan bulat C-ABI — `core.sys.cabi` {#c-abi-integer-aliases-core-sys-cabi}
+
+Setiap blok `extern` di `core/sys/{linux,darwin,windows}` menggunakan newtype tuple C-ABI terikat-lebar dari `core.sys.cabi` alih-alih `Int` 64-bit alami Verum, guna mencegah ketidakcocokan ABI di batas FFI:
+
+| Tipe Verum | Tipe dasar | Tipe C / POSIX | Penggunaan umum |
+|---|---|---|---|
+| `CInt` | `(Int32)` | `int` | Deskriptor berkas, nomor sinyal, `errno`, bendera |
+| `CUInt` | `(UInt32)` | `unsigned int` | Hitungan dan bendera tak bertanda |
+| `CLong` | `(Int)` | `long` (POSIX 64-bit) | `time_t`, long selebar register natif |
+| `CULong` | `(UInt)` | `unsigned long` (POSIX 64-bit) | `ino_t`, `nlink_t`, ukuran |
+| `CSize` | `(USize)` | `size_t` | Panjang penyangga, ukuran alokasi |
+| `CSSize` | `(Int)` | `ssize_t` | Hitungan kembalian `read`/`write`/`recv`/`send` (`-1` saat galat) |
+| `COff` | `(Int)` | `off_t` | Offset `lseek` dan `mmap` |
+| `CMode` | `(UInt32)` | `mode_t` | Bit mode `open`/`chmod`/`mkdir` |
+| `CPid` | `(Int32)` | `pid_t` | ID proses dan utas (`getpid`, `fork`, `waitpid`) |
+| `CUid` / `CGid` | `(UInt32)` | `uid_t` / `gid_t` | ID pengguna dan grup |
+| `CClockId` | `(Int32)` | `clockid_t` | `clock_gettime` / `clock_settime` |
+| `CSockLen` | `(UInt32)` | `socklen_t` | Panjang alamat `bind`/`connect`/`accept`/`getsockopt` |
+| `CFd` | `(Int32)` | fd POSIX (`int`) | Alias fd mentah universal; sentinel `CFD_STDIN` (`0`), `CFD_STDOUT` (`1`), `CFD_STDERR` (`2`) |
 
 ### Konstanta {#constants}
 
@@ -145,9 +198,9 @@ fn unlock_region(fd: FileDesc, start: Int, len: Int) -> Result<(), OSError>
 fn random_bytes(buf: &mut [Byte]) -> Result<(), OSError>
 ```
 
-Semua pembungkus membawa `IntrinsicHint.RequiresPermission`; pemeriksaan kapabilitas
-merupakan tanggung jawab pemanggil (biasanya melalui
-`sys.permissions`). Galat berbentuk **`OSError` bertipe** dengan errno mentah
+Semua pembungkus membawa `IntrinsicHint.RequiresPermission`; pembatasan
+kapabilitas diberlakukan oleh konteks pemanggil dan pemeriksaan kapabilitas
+kompilator. Galat berbentuk **`OSError` bertipe** dengan kode platform mentah
 ditambah pesan terlokalisasi.
 
 `random_bytes(buf)` mengisi `buf` dari CSPRNG platform: syscall `getrandom(2)` langsung
@@ -198,10 +251,13 @@ public fn get_thread_id() -> UInt64          // TID native OS (core.sys.common)
 public fn num_cpus() -> Int                  // jumlah CPU online (core.sys)
 ```
 
-Pembuatan dan sinkronisasi utas OS berada di modul khusus target
-(`core.sys.linux.thread`, `core.sys.darwin.thread`, `core.sys.windows.thread`),
-yang menyediakan handle utas native (`Thread` / `DarwinThread`), `spawn`,
-`yield_now`, `Mutex`, `Condvar`, dan `SpinLock`.
+Pembuatan utas OS dan sinkronisasi tingkat rendah berada di modul khusus target:
+
+| Modul platform | Tipe utas & pembantu | Tipe sinkronisasi |
+|---|---|---|
+| `core.sys.linux.thread` | `Thread` (alias untuk `LinuxThread`), `ThreadFn`, `ThreadError`, `spawn` (diekspor ulang oleh `core.sys` sebagai `spawn_thread`), `yield_now`, `futex_wait`, `futex_wake`, `futex_requeue` | `LinuxMutex`, `LinuxCondvar`, `LinuxSpinLock` |
+| `core.sys.darwin.thread` | `Thread` (alias untuk `DarwinThread`), `ThreadFn`, `ThreadError`, `spawn`, `yield_now`, `current_thread`, `current_tid`, `futex_wait`, `futex_wake` | `DarwinMutex`, `DarwinCondvar`, `DarwinSpinLock`, `DarwinOnce`, `FutexMutex`, `FutexCondvar` |
+| `core.sys.windows.thread` | `Thread` (alias untuk `WindowsThread`), `ThreadFunc`, `ThreadError`, `spawn`, `yield_now`, `current_thread_id`, `futex_wait`, `futex_wake` | `WindowsMutex` (`Mutex`), `WindowsCondvar` (`Condvar`), `WindowsSpinLock` (`SpinLock`), `WindowsOnce` (`Once`), `Win32Semaphore` (`Semaphore`) |
 
 ### TLS (penyimpanan lokal utas) {#tls-thread-local-storage}
 
@@ -602,7 +658,7 @@ secara atomik.
 ## Inisialisasi {#initialization}
 
 ```verum
-fn verum_init(cfg: InitConfig) -> Result<(), InitError>;
+fn verum_init() -> Result<(), InitError>;
 fn verum_shutdown();
 fn is_initialized() -> Bool;
 
@@ -632,9 +688,11 @@ type SysInitPanicInfo is {
 fn panic_impl(message: Text, file: Text, line: Int, column: Int) -> !;
 ```
 
-Varian galatnya menamai subsistem yang gagal dinyalakan, masing-masing dengan
-`reason` — tidak ada `InvalidConfig` ataupun `PlatformError`. Fungsi `panic_impl`
-tidak pernah kembali.
+`verum_init()` tidak menerima parameter dan menginisialisasi TLS, sistem konteks,
+alokator CBGR, dan penangan panik secara berurutan (`verum_shutdown()`
+membongkarnya dalam urutan terbalik). Varian galatnya menamai subsistem yang
+gagal dinyalakan, masing-masing dengan `reason`. Fungsi `panic_impl` tidak
+pernah kembali.
 
 Fungsi tak aman `core.sys.init.set_panic_handler` menerima satu callback.
 Callback tersebut menerima `&SysInitPanicInfo`, mengembalikan `()`, dan tidak boleh panik.
@@ -781,6 +839,60 @@ pemanggil harus menyinkronkan akses dengan perubahan terhadap lingkungan tersebu
 
 ---
 
+## Pembuatan proses native aman-fork — `core.sys.process_native` {#native-fork-safe-process-spawn-core-sys-processnative}
+
+Implementasi `pipe` + `fork` + `dup2`/`dup3` + `execve` melalui syscall langsung
+untuk Linux dan macOS (nol libc, nol shim C), yang menopang `core.io.process`
+dan `core.shell`. Agar tetap aman terhadap sinyal asinkron secara ketat setelah
+`fork()`, induk mematerialisasi blob byte `argv` berakhiran NUL yang bersebelahan
+serta tabel pointer terlebih dahulu sebelum melakukan fork; anak tidak pernah
+mengalokasikan, memperoleh kunci, atau menyentuh TLS runtime, dan langsung keluar
+dengan `_exit(127)` / `exit_group(127)` jika `dup` atau `execve` gagal.
+
+```verum
+public type SpawnResult is {
+    public(in core) pid:       Int,
+    public(in core) stdin_fd:  Int,   // -1 jika tidak dipipa
+    public(in core) stdout_fd: Int,   // -1 jika tidak dipipa
+    public(in core) stderr_fd: Int,   // -1 jika tidak dipipa
+};
+
+public fn native_spawn(
+    program: &Text,
+    args: &List<Text>,
+    capture_stdin: Bool,
+    capture_stdout: Bool,
+    capture_stderr: Bool,
+) -> Result<SpawnResult, Text>;
+
+public fn native_kill(pid: Int, sig: Int) -> Result<(), Text>;
+public fn native_fd_write_all(fd: Int, data: &[Byte]) -> Result<Int, Text>;
+public fn native_fd_read_chunk(fd: Int, max: Int) -> Result<List<Byte>, Text>;
+```
+
+`native_fd_write_all` dan `native_fd_read_chunk` beroperasi dalam penyangga stack
+4096-bita dan mencoba ulang `EINTR` secara internal. Di Windows, keempat fungsi
+tersebut mengembalikan `Result.Err(...)` yang mengarahkan pemanggil ke `core.io.process`.
+
+---
+
+## Primitif sinyal — `core.sys.signal` {#signal-primitives-core-sys-signal}
+
+`core.sys.signal` (Cincin 3) memiliki ADT `Signal` lintas platform (18 varian
+POSIX dengan `to_raw`, `from_raw`, `name`, dan `is_catchable`), kontrol
+disposisi mentah (`ignore_signal`, `reset_signal`, `raise_signal`),
+`SignalFlag` atomik, callback proses otomatis tak-menangkap (`on_signal`),
+registrasi penangkap bercakupan (`affine SignalRegistration`), serta taksonomi
+6-varian `SignalError`. Pemantauan kernel platform berada di
+`core.sys.linux.signal_watch.SignalWatch` dan
+`core.sys.darwin.signal_watch.SignalWatch`.
+
+Lihat **[`core.signal`](/id/docs/stdlib/signal)** untuk tabel nomor sinyal
+lengkap, arsitektur tiga lapis (`core.sys.signal` → `core.signal` →
+`core.shell.signal`), dan contoh penggunaan asinkron.
+
+---
+
 ## TCP / UDP mentah — `sys.net_ops` {#raw-tcp-udp-sys-netops}
 
 Tipe soket cadangan khusus FFI. API kaya yang menghadap pengguna berada di
@@ -841,7 +953,8 @@ Tingkat 0) maupun `verum test --aot` (AOT LLVM Tingkat 1).
 
 | Modul | Status | Rangkaian kesesuaian |
 |---|---|---|
-| `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — permukaan tingkat tipe tercakup: `PAGE_SIZE`, pembantu perataan halaman, `OSError`, `FileDesc`, `IOVec`, `MemProt`, `MapFlags`, `SysContextError`, `FcntlLockKind` dan keluarga konstanta `ACCESS_*` / `SEEK_*` / `F_*LCK`, ditambah batas slot konteks.  |
+| `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — permukaan tingkat tipe tercakup: `PAGE_SIZE`, pembantu perataan halaman, `OSError`, `FileDesc`, `IOVec`, `MemProt`, `MapFlags`, `SysMemoryOrdering`, `SysContextError`, `FcntlLockKind` dan keluarga konstanta `ACCESS_*` / `SEEK_*` / `F_*LCK`, ditambah batas slot konteks.  |
+| `error.vr`         | **unverified** | Taksonomi portabel 15-varian `OSErrorKind` dan klasifikasi kode per-target (`native_error_kind`, `native_error_message`), diuji secara transitif melalui `core-tests/sys/common`. |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — rangkaian unit, properti, dan regresi mencakup setiap alias ABI C (`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`) melakukan round-trip melalui konstruksi tuple-newtype dan sentinel `CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR`. |
 | `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — rangkaian unit, properti, integrasi, dan regresi mencakup single-bit, mask, field-mask, dan round-trip extract-insert, termasuk panggilan fungsi bebas lintas modul. |
 | `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — varian `BarrierKind` dan dispatch, `compiler_barrier`/`dmb`, hukum bitfield `MemoryFlags`, dan `MemoryRegion.end`/`.contains` lulus di bawah `--interp`. Konstanta `MemoryFlags` dan jalur terpetakan perangkat keras `MmioRegister<T, MODE>` / `VerifiedRegister` masih parsial. |
@@ -889,9 +1002,9 @@ Tingkat 0) maupun `verum test --aot` (AOT LLVM Tingkat 1).
 | **`windows/winsock2`** | **unverified** | [core-tests/sys/windows/winsock2](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/winsock2) — konstanta soket Windows (`AF_INET6=23`, `SOL_SOCKET=0xFFFF`, `SO_ERROR=0x1007`, `INVALID_SOCKET`) dan tata letak `WindowsSockaddrIn` / `WindowsSockaddrIn6`. Binding FFI `ws2_32.dll` ditunda ke runner Windows. |
 | **`windows/io`** | **unverified** | [core-tests/sys/windows/io](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/io) — `MAX_EVENTS=256`, konstanta batas waktu, dan round-trip `WindowsIoToken`. `IocpDriver` dan operasi I/O asinkron ditunda ke runner Windows. |
 | **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — Keterjangkauan payung dan pelestarian nilai di seluruh submodul Windows — setiap ekspor ulang yang terdokumentasi (NtStatus + konstanta Handle STATUS_* / kernel32 + GENERIC_/CREATE_/INFINITE/WAIT_/STD_*/INVALID_HANDLE_VALUE / konstanta TLS / tangga skala waktu / katalog divergensi kompatibilitas-POSIX winsock) terselesaikan pada waktu kompilasi dan menghasilkan nilai yang diharapkan saat runtime. |
-| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — Rangkaian unit, properti, integrasi, dan regresi. Aritmetika bump `BumpAllocator` (pembulatan perataan, alokasi berurutan, sentinel OOM mengembalikan 0, semantik reset) + invarian `used() + remaining() == capacity()` + remaining menurun secara monotonik + kontrak perataan-relatif-terhadap-basis-penyangga + penguncian kelas-cacat OOM-TIDAK-memajukan-offset. Invarian empty/full/len `RingBuffer` atas kapasitas positif + nol. Dispatch menyeluruh 3-varian `PanicAction`. Integrasi: corong OOM `Maybe<Int>` + pola tabel-struktur bootloader + koeksistensi dua-alokator-independen + urutan-menaik pengumpulan-pointer `List<Int>`. Push/pop MMIO volatil + jalur berpagar `@cfg(runtime="embedded")` (`set_panic_action` / `embedded_panic` / handler `Custom`) dilacak di bawah `vcs/specs/L0-critical/embedded/`. |
-| `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — Rangkaian unit, properti, integrasi, dan regresi. Identitas block_on atas batas Int/Text/Bool/Int.max/Int.min; identitas eksekusi-inline spawn_sync atas 3 bentuk fungsi; siklus hidup dua-status SyncChannel<T> (Empty → Full(T) → Empty) + send-pada-Full mempertahankan yang ada (penguncian kelas-cacat) + recv-pada-Empty bernilai None + pergantian N-siklus kembali ke Empty; sapuan identitas-muatan NoOpMutex<T> atas domain Int + lock/unlock mempertahankan nilai. Integrasi: pipeline produsen/konsumen SyncChannel menguras List<Int> ke akumulator + mengumpulkan kembali yang diterima ke List + pola kirim-ulang 8-siklus; muatan rekaman-kustom NoOpMutex<IntPair>. Verifikasi gerbang mode-build @cfg(runtime="none") dan penolakan `select`/kanal waktu-kompilasi tetap dilacak terpisah. |
-| `mod.vr` (payung)| **complete** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — Rangkaian unit, properti, integrasi, dan regresi. Hukum kesetaraan path: PAGE_SIZE ↔ common.PAGE_SIZE / MAX_CONTEXT_SLOTS ↔ common.MAX_CONTEXT_SLOTS / CONTEXT_STACK_DEPTH ↔ common.CONTEXT_STACK_DEPTH / USIZE_BITS ↔ bitfield.USIZE_BITS. Invarian konstanta (PAGE_SIZE positif + pangkat-dua + ≥ 4096; MAX_CONTEXT_SLOTS positif + pangkat-dua; USIZE_BITS kelipatan-bita + ≥ 32). Pelestarian identitas-tipe di seluruh jalur payung + submodul langsung untuk OSError, Fd, MemoryRegion, BarrierKind, MemoryFlags, InitError, TimeSpec, SysContextError, MemProt, MemoryOrdering, MapFlags. Ekspor ulang kondisional-platform (linux/darwin/windows) + mount payung @cfg(runtime=*) ditunda ke spesifikasi vcs per platform. |
+| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — Rangkaian unit, properti, integrasi, dan regresi. Aritmetika bump `BumpAllocator` (pembulatan perataan, alokasi berurutan, sentinel OOM mengembalikan 0, semantik reset) + invarian `used() + remaining() == capacity()` + remaining menurun secara monotonik + kontrak perataan-relatif-terhadap-basis-penyangga + penguncian kelas-cacat OOM-TIDAK-memajukan-offset. Invarian empty/full/len `RingBuffer` atas kapasitas positif + nol. Dispatch menyeluruh 3-varian `PanicAction`. Integrasi: corong OOM `Maybe<Int>` + pola tabel-struktur bootloader + koeksistensi dua-alokator-independen + urutan-menaik pengumpulan-pointer `List<Int>`. Push/pop MMIO volatil dan jalur berpagar `@cfg(runtime="embedded")` (`set_panic_action` / `embedded_panic` / handler `Custom`) dicakup oleh rangkaian kesesuaian embedded tingkat bahasa. |
+| `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — Rangkaian unit, properti, integrasi, dan regresi. Identitas block_on atas batas Int/Text/Bool/Int.max/Int.min; identitas eksekusi-inline spawn_sync atas 3 bentuk fungsi; siklus hidup dua-status SyncChannel<T> (Empty → Full(T) → Empty) + send-pada-Full mempertahankan yang ada (penguncian kelas-cacat) + recv-pada-Empty bernilai None + pergantian N-siklus kembali ke Empty; sapuan identitas-muatan NoOpMutex<T> atas domain Int + lock/unlock mempertahankan nilai. Integrasi: pipeline produsen/konsumen SyncChannel menguras List<Int> ke akumulator + mengumpulkan kembali yang diterima ke List + pola kirim-ulang 8-siklus; muatan rekaman-kustom NoOpMutex<IntPair>. Verifikasi gerbang mode-build `@cfg(runtime="none")` dan penolakan `select`/kanal waktu-kompilasi tetap dilacak terpisah. |
+| `mod.vr` (payung)| **partial** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — Kesetaraan jalur ekspor ulang payung dan invarian konstanta di seluruh `PAGE_SIZE`, `MAX_CONTEXT_SLOTS`, `CONTEXT_STACK_DEPTH`, `USIZE_BITS`, serta tipe yang diekspor ulang (`OSError`, `Fd`, `MemoryRegion`, `BarrierKind`, `MemoryFlags`, `InitError`, `TimeSpec`, `SysContextError`, `MemProt`, `SysMemoryOrdering`, `MapFlags`). Ekspor ulang kondisional-platform (`linux`/`darwin`/`windows`) dan mount `@cfg(runtime=*)` memerlukan validasi khusus target. |
 
 ---
 
@@ -1205,17 +1318,22 @@ public fn futex_wake(uaddr: &Int32, n: Int) -> Result<Int, OSError>
 // IoUringDriver, EpollDriver
 
 // Primitif sinkronisasi (core.sys.linux.thread — berbasis futex)
-// Thread, Mutex, Condvar, SpinLock
+// Thread (LinuxThread), LinuxMutex, LinuxCondvar, LinuxSpinLock
 ```
 
-#### Pemuat eBPF Linux Verum murni (`sys.linux.bpf`) {#linux-ebpf-loader}
+#### Pemuat eBPF Linux Verum murni (`core.sys.linux.bpf`) {#linux-ebpf-loader}
 
-`core.sys.linux.bpf` (`mod.vr`, `program.vr`, `map.vr`, `error.vr`) mengimplementasikan
-pemuatan program eBPF Linux, CRUD peta (`lookup` / `update` / `delete`), dan
-pemasangan (XDP, TC, socket filter, tracepoint, kprobe, dan cgroup) secara langsung dalam
+`core.sys.linux.bpf` (`mod.vr`, `error.vr`, `map.vr`, `program.vr`) mengimplementasikan
+pemuatan program eBPF Linux, CRUD peta, dan pemasangan secara langsung dalam
 Verum murni di atas syscall mentah `SYS_BPF`, `SYS_PERF_EVENT_OPEN`, dan `SYS_IOCTL`
-yang sesuai dengan UAPI `<linux/bpf.h>` x86_64 dan aarch64—tanpa libc dan tanpa
+yang sesuai dengan UAPI `<linux/bpf.h>` x86_64 dan aarch64 — tanpa libc dan tanpa
 shim C/C++.
+
+| Submodul | Tipe | Fungsi |
+|---|---|---|
+| `bpf.error` | `BpfError` (`OsError { errno }`, `VerifierRejected { log }`, `InvalidAttachType { program, attach }`, `FeatureNotSupported(Text)`, `MapTypeMismatch { expected, actual }`, `SizeMismatch { expected, actual }`, `NotFound`, `UnsupportedHelper(UInt32)`) | `Display`, `Debug`, `PartialEq`, `Eq` |
+| `bpf.map` | `MapType` (`Hash`, `Array`, `ProgArray`, `PerfEventArray`, `PercpuHash`, `PercpuArray`, `StackTrace`, `CgroupArray`, `LruHash`, `LpmTrie`, `Sockmap`, `RingBuf`, `BloomFilter`, …), `MapConfig`, `MapDescriptor` | `create_map(config: &MapConfig)`, `map_lookup(map, key)`, `map_update(map, key, value, flags)`, `map_delete(map, key)`, `map_iterate(map)` |
+| `bpf.program` | `ProgramType` (`SocketFilter`, `Kprobe`, `SchedCls`, `SchedAct`, `Tracepoint`, `Xdp`, `PerfEvent`, `CgroupSkb`, `Tracing`, `Lsm`, `Syscall`, …), `AttachType` (`CgroupInetIngress`, `XdpDrv`, `PerfEvent`, `TraceFentry`, …), `ProgramBytecode`, `ProgramDescriptor`, `Link` | `load_program(bytecode: &ProgramBytecode)`, `attach_xdp`, `attach_tc`, `attach_cgroup`, `attach_tracepoint`, `attach_kprobe` |
 
 ### macOS (`@cfg(target_os = "macos")`) {#macos-cfg-targetos-macos}
 

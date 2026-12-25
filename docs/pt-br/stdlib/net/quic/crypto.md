@@ -1,23 +1,28 @@
 ---
 sidebar_position: 4
 title: "Criptografia QUIC (RFC 9001)"
-description: "Derivação de segredo inicial, selagem/abertura AEAD por pacote, proteção de cabeçalho, tag de integridade Retry e atualização de chaves."
+description: "Derivação de segredo inicial, selagem e abertura AEAD por pacote, proteção de cabeçalho, tag de integridade Retry, atualização de chaves e remontagem de CRYPTO."
+status: unverified
+status_detail: "Primitivas criptográficas QUIC, derivação de chaves e remontagem de CryptoStream estão implementadas em core.net.quic.{crypto, key_update, connection_sm}; suítes de rótulos criptográficos e AEAD permanecem atualmente não verificadas em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "ad9376a46c3df12e"
+canonicalSha256: "6fcf89b2a632b890"
 slug: "/pt-br/docs/stdlib/net/quic/crypto"
 ---
 
 # Criptografia QUIC — RFC 9001 {#quic-cryptography-rfc-9001}
 
-O escalonamento de chaves do QUIC v1 deriva chaves distintas para cada direção
-de tráfego. As operações de pacote aceitam um valor opaco `QuicSpaceKeys`.
+`core.net.quic.crypto` e `core.net.quic.connection_sm.keys` derivam chaves
+distintas de proteção de pacote e de proteção de cabeçalho para cada nível de
+criptografia e direção de tráfego, expostas por meio do handle opaco
+`QuicSpaceKeys`.
 
 ## Derivação de segredo inicial (§5.2) {#initial-secret-derivation-5-2}
 
-O CID de destino do cliente inicializa o escalonamento de chaves Initial:
+O ID de conexão de destino original do cliente semeia o escalonamento de chaves
+Initial do QUIC v1:
 
-```
+```text
 initial_salt = 0x38762cf7f55934b34d179ae6a4c80cadccbb7f0a
 
 initial_secret          = HKDF-Extract(initial_salt, client_dst_cid)
@@ -29,179 +34,126 @@ client_iv  / server_iv  = HKDF-Expand-Label(role_secret, "quic iv",  "", 12)
 client_hp  / server_hp  = HKDF-Expand-Label(role_secret, "quic hp",  "", 16)
 ```
 
-Resposta conhecida da RFC 9001 §A.1 para DCID de cliente `0x8394c8f03e515708`:
+Vetor de teste da RFC 9001 §A.1 para o DCID de cliente `0x8394c8f03e515708`:
 
-| Saída | Esperado |
-|-------|----------|
-| `client_initial_secret` | `c00cf151ca5be075ed0ebfb5c80323c4 2d6b7db67881289af4008f1f6c357aea` |
+| Saída | Hex esperado |
+| --- | --- |
+| `client_initial_secret` | `c00cf151ca5be075ed0ebfb5c80323c42d6b7db67881289af4008f1f6c357aea` |
 | `client_initial_key` | `1f369613dd76d5467730efcbe3b1a22d` |
 | `client_initial_iv` | `fa044b2f42a3fd3b46fb255c` |
 | `client_initial_hp` | `9f50449e04a0e810283a1e9933adedd2` |
 
-`derive_initial_secrets(dcid)` aceita o ID de conexão de destino original do
-Initial do cliente. Chame `client_packet_keys()` sobre o resultado para pacotes
-enviados pelo cliente, ou `server_packet_keys()` para pacotes enviados pelo
-servidor. Ambos os métodos retornam `Result<QuicSpaceKeys, QuicKeyError>`.
-
-Consulte [`rfc9001_initial_secret_kat`](#references) e
-[`initial_salt_label_kat`](#references).
+`derive_initial_secrets(dcid)` aceita o DCID original; chame
+`client_packet_keys()` ou `server_packet_keys()` para obter
+`Result<QuicSpaceKeys, QuicKeyError>` direcional.
 
 ## AEAD por pacote (§5.3) {#per-packet-aead-5-3}
 
-A conexão usa AES-128-GCM para pacotes Initial. Para tráfego de handshake e
-de aplicação, `derive_space_keys(secret, suite)` recebe um `TrafficSecret` TLS
-e seu `AeadKind` negociado. Ele oferece suporte a AES-128-GCM, AES-256-GCM e
-ChaCha20-Poly1305. Outras suítes retornam `QuicKeyError.UnsupportedAlgorithm`.
+Pacotes Initial sempre usam `AES-128-GCM`. Para tráfego Handshake e 1-RTT,
+`derive_space_keys(secret, suite)` recebe um `TrafficSecret` do TLS 1.3 e um
+`AeadKind` negociado, dando suporte a `Aes128Gcm`, `Aes256Gcm` e
+`ChaCha20Poly1305` (outros algoritmos retornam
+`QuicKeyError.UnsupportedAlgorithm`).
 
-Após cada pacote recebido, a bomba de conexão instala quaisquer chaves Handshake
-disponibilizadas pelo TLS antes de abrir o próximo pacote no mesmo datagrama.
-O cliente envia com o segredo de tráfego de handshake do cliente e o servidor
-envia com o segredo de tráfego de handshake do servidor.
-
-```
-nonce       = iv XOR pad_left_64(packet_number, 12 bytes)
-aad         = plaintext header bytes (up through PN field)
-ciphertext  = AEAD_seal(key, nonce, aad, payload)
-tag         = últimos 16 bytes de ciphertext
+```text
+nonce      = iv XOR pad_left_64(packet_number, 12 bytes)
+aad        = bytes de cabeçalho em texto claro (até o campo de número do pacote inclusive)
+ciphertext = AEAD_seal(key, nonce, aad, payload)
+tag        = 16 bytes finais de ciphertext
 ```
 
-O contador de sequência é estritamente monotonicamente crescente — toda
-operação `seal` / `open` bem-sucedida incrementa o contador `next-PN` do
-espaço em exatamente um (teorema V8, [`v8_aead_seq_theorem`](#references)).
-Cruzar fronteiras de PN entre espaços de PN não os vincula entre si: Initial,
-Handshake e Application são independentes (teorema V4,
-[`v4_pn_monotonic_theorem`](#references)).
+Após cada pacote de entrada, a bomba de conexão instala chaves Handshake
+recém-disponíveis antes de processar pacotes coalescidos subsequentes no mesmo
+datagrama. Espaços de números de pacote (`Initial`, `Handshake`, `Application`)
+mantêm números de sequência estritamente independentes e monotonicamente
+crescentes.
 
 ## Proteção de cabeçalho (§5.4) {#header-protection-5-4}
 
-Após selar a carga útil, o QUIC protege o primeiro byte e os bytes do número de
-pacote com uma máscara derivada da amostra do texto cifrado:
+Após a selagem AEAD, o QUIC mascara o primeiro byte do cabeçalho e os bytes do
+número do pacote usando uma máscara de 5 bytes derivada de uma amostra de
+texto cifrado de 16 bytes:
 
-```
-sample = ciphertext[offset_of_PN_start + 4 ..= offset_of_PN_start + 19]   (16 bytes)
+```text
+sample = ciphertext[pn_offset + 4 .. pn_offset + 20]   // 16 bytes
 mask   = primeiros 5 bytes de:
-           * AES-128-ECB / AES-256-ECB(hp_key, sample) — suíte AES-128 / AES-256
-           * ChaCha20(hp_key, counter = u32_le(sample[0..4]),
-                              nonce   = sample[4..16],
-                              zeros)                  — suíte ChaCha20
+           AES-128-ECB / AES-256-ECB(hp_key, sample)   // suítes AES
+           ChaCha20(hp_key, counter = u32_le(sample[0..4]),
+                    nonce = sample[4..16], zeros)       // suíte ChaCha20
 ```
 
-Bits aplicados:
+- **Primeiro byte**: os 4 bits inferiores (`0x0F`, cabeçalho longo) ou os 5 bits inferiores (`0x1F`, cabeçalho curto) sofrem XOR com `mask[0]`.
+- **Bytes do número do pacote**: cada byte em `pn_offset + i` sofre XOR com `mask[1 + i]`.
 
-- **Primeiro byte:** os 4 bits inferiores (cabeçalho longo) ou os 5 bits
-  inferiores (cabeçalho curto) passam por XOR com `mask[0]`.
-- **Bytes do número de pacote:** cada byte no campo PN passa por XOR com
-  `mask[1 + i]`.
-
-A variante de chave HP é codificada como `HpKey.AesEcb128([Byte;16])`,
-`HpKey.AesEcb256([Byte;32])` ou `HpKey.ChaCha20Block([Byte;32])` — construída
-no momento da derivação de chaves com base na família AEAD.
-
-API:
+`HpKey` carrega `AesEcb128([Byte; 16])`, `AesEcb256([Byte; 32])` ou
+`ChaCha20Block([Byte; 32])`:
 
 ```verum
 mount core.net.quic.crypto.header_protection.{
     HpKey, HpMask, compute_hp_mask, apply_hp_mask,
 };
 
-let mask: HpMask = compute_hp_mask(&hp_key, &sample);
-apply_hp_mask(&mut wire, /* is_long */ true, pn_offset, pn_len, &mask);
+fn protect_header(
+    hp_key: &HpKey,
+    sample: &[Byte; 16],
+    wire: &mut List<Byte>,
+    pn_offset: Int,
+    pn_len: Int,
+) {
+    let mask: HpMask = compute_hp_mask(hp_key, sample);
+    apply_hp_mask(wire, true, pn_offset, pn_len, &mask);
+}
 ```
-
-KATs:
-
-- [`hp_mask_aes_roundtrip`](#references) — máscaras AES-128 / AES-256
-  determinísticas + aplicação é inversa de XOR + restrição do primeiro byte
-  (0x0F longo, 0x1F curto).
-- [`rfc9001_chacha20_hp_kat`](#references) — derivação de HP ChaCha20.
 
 ## Tag de integridade Retry (§5.8) {#retry-integrity-tag-5-8}
 
-O pacote Retry não transporta carga útil criptografada; seus 16 bytes finais
-autenticam todo o cabeçalho Retry mais o DCID original:
+Os 16 bytes finais de um pacote Retry autenticam o DCID original e o cabeçalho
+Retry usando constantes fixas AES-128-GCM da RFC 9001 §5.8:
 
-```
-pseudo_packet  = len(odcid) || odcid || retry_packet_without_tag
-integrity_tag  = AEAD_AES_128_GCM_tag(
-                   key    = RETRY_INTEGRITY_KEY_V1,
-                   nonce  = RETRY_INTEGRITY_NONCE_V1,
-                   aad    = pseudo_packet,
-                   plain  = [])
-```
-
-Constantes fixas:
-
-```
+```text
 RETRY_INTEGRITY_KEY_V1   = 0xbe0c690b9f66575a1d766b54e368c84e
 RETRY_INTEGRITY_NONCE_V1 = 0x461599d35d632bf2239825bb
+
+pseudo_packet = len(odcid) || odcid || retry_packet_without_tag
+integrity_tag = AEAD_AES_128_GCM_tag(key, nonce, aad = pseudo_packet, plain = [])
 ```
 
-Passe o ID de destino original prefixado pelo comprimento e os bytes recebidos
-do Retry que precedem a tag como uma única fatia para
-`compute_retry_integrity_tag(pseudo)`, que retorna diretamente a tag
-`[Byte; 16]`. `verify_retry_integrity_tag(pseudo, &wire_tag)` retorna `Bool`
-após verificar a tag de 16 bytes.
-
-Na camada de conexão (`core.net.quic.connection_sm.retry`), chame
-`accept_retry(wire, original_dcid, client_scid)` com o pacote inteiro recebido.
-Ela retorna `Result<RetryAcceptOutcome, RetryError>`, verificando o ID de
-destino e autenticando os bytes do cabeçalho original, incluindo os quatro
-bits inferiores do primeiro byte. Em caso de sucesso, `into_parts()` retorna
-`(ConnectionId, List<Byte>, QuicSpaceKeys, QuicSpaceKeys)` — o ID de origem do
-servidor, o token de retry, as chaves de escrita do cliente e as chaves de
-escrita do servidor. Use esse ID como destino para o próximo Initial. Os
-manipuladores de chave opacos dão suporte à proteção de pacotes QUIC em suas
-respectivas direções. [RFC 9001 Apêndice A.4](https://www.rfc-editor.org/rfc/rfc9001#appendix-A.4)
+`compute_retry_integrity_tag(pseudo)` retorna `[Byte; 16]`, e
+`verify_retry_integrity_tag(pseudo, &wire_tag)` retorna `Bool`. Na camada de
+conexão, `core.net.quic.connection_sm.retry.accept_retry(wire, original_dcid, client_scid)`
+valida o CID de destino e a tag e retorna
+`Result<RetryAcceptOutcome, RetryError>`, cujo `into_parts()` produz
+`(server_scid, retry_token, client_keys, server_keys)`.
 
 ## Atualização de chaves (§6) {#key-update-6}
 
-A RFC 9001 §6 rotaciona as chaves de tráfego 1-RTT por meio da cadeia de
-segredos de tráfego de aplicação do TLS 1.3:
+As chaves de tráfego 1-RTT rotacionam por meio da cadeia de segredos de
+aplicação do TLS 1.3:
 
+```text
+secret_{N+1} = HKDF-Expand-Label(secret_N, "quic ku", "", Hash.len)
+key_{N+1}    = HKDF-Expand-Label(secret_{N+1}, "quic key", "", key_len)
+iv_{N+1}     = HKDF-Expand-Label(secret_{N+1}, "quic iv",  "", 12)
 ```
-current_secret_N+1 = HKDF-Expand-Label(current_secret_N, "quic ku", "", Hash.len)
-key_N+1            = HKDF-Expand-Label(current_secret_N+1, "quic key", "", key_len)
-iv_N+1             = HKDF-Expand-Label(current_secret_N+1, "quic iv",  "", 12)
-```
 
-`rotate_space_keys(secret, current_keys)` (`core.net.quic.connection_sm.keys`)
-retorna `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>` contendo o
-próximo segredo de tráfego direcional, a chave de pacote e o IV. As chaves de
-pacote retornadas preservam a chave de proteção de cabeçalho. O bit Key Phase
-de um cabeçalho curto distingue gerações sucessivas. O remetente pode iniciar
-outra atualização depois que um ACK confirmar um pacote da geração atual.
-[RFC 9001 §6](https://www.rfc-editor.org/rfc/rfc9001.html#section-6)
+`core.net.quic.connection_sm.keys.rotate_space_keys(secret, current_keys)`
+retorna `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>` preservando a
+chave de proteção de cabeçalho. `core.net.quic.key_update.KeyUpdateSm` rastreia
+`KeyPhaseUsage`, limites de confidencialidade e limites de integridade conforme
+RFC 9001 §6.6.
 
-## Remontagem do fluxo CRYPTO {#crypto-stream-reassembly}
+## Remontagem do fluxo `CRYPTO` {#crypto-stream-reassembly}
 
-Cada nível de criptografia possui um `CryptoStream` separado em
-`core.net.quic.connection_sm.handshake_driver`. Seu método
-`insert(offset, bytes)` retorna um resultado. Ele armazena em buffer
-intervalos fora de ordem, une intervalos adjacentes e aceita retransmissões
-correspondentes. Sobreposições conflitantes no buffer e deslocamentos além do
-limite de fluxo de 62 bits retornam `TlsError.IllegalParameter`. Bytes abaixo
-do cursor de leitura já foram entregues. `drain_readable()` retorna o prefixo
-contíguo, e `reserve_outbound(n)` reserva um intervalo verificado para bytes de
-saída.
+Cada nível de criptografia mantém um `CryptoStream` independente em
+`core.net.quic.connection_sm.handshake_driver`. `insert(offset, bytes)` coloca
+intervalos fora de ordem em buffer, mescla segmentos contíguos, tolera
+retransmissões idênticas e rejeita bytes conflitantes em buffer ou deslocamentos
+além do limite de 62 bits com `TlsError.IllegalParameter`. `drain_readable()`
+produz bytes contíguos para a análise do handshake TLS, e
+`reserve_outbound(n)` aloca deslocamentos de saída verificados.
 
-O driver de handshake aguarda o cabeçalho e o corpo completos do handshake TLS
-antes de avançar o estado TLS. `completion()` toma por empréstimo o resultado
-concluído do handshake do cliente ou do servidor. A bomba deriva as chaves de
-envio e recebimento da aplicação de acordo com o papel da extremidade.
+## Veja também {#see-also}
 
-## Referências {#references}
-
-- `vcs/specs/L2-standard/net/kat/rfc9001_client_initial.vr`
-- `vcs/specs/L2-standard/net/kat/rfc9001_server_initial.vr`
-- `vcs/specs/L2-standard/net/quic/initial_salt_label_kat.vr`
-- `vcs/specs/L2-standard/net/quic/rfc9001_initial_secret_kat.vr`
-- `vcs/specs/L2-standard/net/quic/rfc9001_retry_integrity_kat.vr`
-- `vcs/specs/L2-standard/net/quic/rfc9001_chacha20_hp_kat.vr`
-- `vcs/specs/L2-standard/net/quic/hp_mask_aes_roundtrip.vr`
-- `vcs/specs/L2-standard/net/quic/retry_constants_surface.vr`
-- `vcs/specs/L2-standard/net/quic/key_update_actions.vr`
-- `vcs/specs/L2-standard/net/quic/key_update_limits.vr`
-- `vcs/specs/L2-standard/net/quic/key_update_typecheck.vr`
-- `vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr`
-- `vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr`
-- `vcs/specs/L2-standard/net/quic/v4_pn_monotonic_theorem.vr`
+- [Visão geral de `core.net.quic`](/pt-br/docs/stdlib/net/quic/) — mapa de módulos e status.
+- [Escalonamento de chaves TLS 1.3](/pt-br/docs/stdlib/net/tls/keyschedule) — entradas `TrafficSecret` para derivação de chaves QUIC.
+- [Pacotes QUIC](/pt-br/docs/stdlib/net/quic/packets) — como AEAD e proteção de cabeçalho encapsulam cabeçalhos longos e curtos.

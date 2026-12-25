@@ -1,29 +1,34 @@
 ---
 title: "core.compress — 압축 코덱"
-description: "Gzip, 원시 DEFLATE, zlib, LZ4, Brotli, Zstd 압축, 상한이 있는 디코딩 및 코덱 선택을 다룹니다."
+description: "상한이 지정된 디코딩, 압축 폭탄 방어 및 런타임 알고리즘 디스패치를 갖춘 순수 Verum Gzip, 원시 DEFLATE, zlib, Brotli, Zstd(사전 포함) 및 LZ4 코덱입니다."
 status: regression-only
 locale: "ko"
 canonicalId: "stdlib/compress"
-canonicalSha256: "4a47c0ada1a1a414"
+canonicalSha256: "1b97a9dd87e413c7"
 slug: "/ko/docs/stdlib/compress"
 ---
 
 # `core.compress` — 압축 코덱 {#core-compress-compression-codecs}
 
-Gzip, 원시 DEFLATE, zlib, LZ4, Brotli 및 Zstd는 Verum으로 작성된 인코더와 상한이 있는 디코더를 제공합니다. `Identity`는 압축 없이 바이트를 그대로 복사합니다.
+`core.compress`는 **Ring 5 (domain)**에서 **Gzip** (RFC 1952), **원시 DEFLATE** (RFC 1951), **zlib** (RFC 1950), **Brotli** (RFC 7932), **Zstandard** (RFC 8878, 원시 및 학습된 사전 포함), **LZ4** (프레임 및 원시 블록), 그리고 **Identity** (무변환 통과)를 다루는 순수 Verum 단발성 인코더 및 상한 디코더를 제공합니다.
 
-## 단일 gzip 멤버 디코딩 {#decode-one-gzip-member}
+모든 디코더는 압축 폭탄(decompression bomb)을 막기 위해 명시적인 양수 `max_output_bytes` 상한을 강제하며, 디코딩된 바이트를 트랜잭션 방식으로 스테이징하므로 오류가 발생해도 호출자의 대상 버퍼는 손상되지 않은 상태로 유지됩니다.
 
-이 완전한 프로그램은 고정된 gzip 멤버를 디코딩하고 출력을 검증합니다.
-프로젝트에서 `verum run --tier interpret`로 실행해 보시기 바랍니다.
+## 빠른 시작 {#quick-start}
+
+### gzip 멤버 디코딩 {#decode-a-gzip-member}
+
+이 완전한 프로그램은 고정된 gzip 멤버를 디코딩하고 출력을 검증합니다(`verum run --tier interpret`로 실행):
 
 ```verum
 mount core.compress.mod_gzip.Gzip;
 
 fn main() {
-    // "hello\n"의 UTF-8 바이트를 담은 완전한 단일 gzip 멤버입니다.
+    // "hello\n"의 UTF-8 바이트를 담은 완전한 gzip 멤버 하나.
     let wire: List<Byte> = [
-        31_u8, 139_u8, 8_u8, 0_u8, 0_u8, 0_u8, 0_u8, 0_u8, 2_u8, 19_u8, 203_u8, 72_u8, 205_u8, 201_u8, 201_u8, 231_u8, 2_u8, 0_u8, 32_u8, 48_u8, 58_u8, 54_u8, 6_u8, 0_u8, 0_u8, 0_u8,
+        31_u8, 139_u8, 8_u8, 0_u8, 0_u8, 0_u8, 0_u8, 0_u8, 2_u8, 19_u8,
+        203_u8, 72_u8, 205_u8, 201_u8, 201_u8, 231_u8, 2_u8, 0_u8,
+        32_u8, 48_u8, 58_u8, 54_u8, 6_u8, 0_u8, 0_u8, 0_u8,
     ];
     let mut output: List<Byte> = List.new();
     let count = Gzip.decode_single(wire.as_slice(), 1024, &mut output).unwrap();
@@ -33,111 +38,175 @@ fn main() {
 }
 ```
 
-이 예제는 인터프리터 실행을 검증합니다. 모든 압축 연산에 대한 네이티브 AOT 지원을 보장하지는 않습니다.
+### 런타임 `Content-Encoding` 디스패치 및 Zstd 사전 {#runtime-content-encoding-dispatch-and-zstd-dictionaries}
 
-## 디코딩 계약 {#decoding-contract}
+```verum
+mount core.compress.{Algorithm, CompressError, decode, encode};
+mount core.compress.mod_zstd.Zstd;
 
-아래 디코딩 메서드는 `input: &[Byte]`, 양수인 `max_output_bytes: Int`, 그리고 `out: &mut List<Byte>`를 받습니다. 성공 시 추가된 바이트 수를 담은 `Result<Int, CompressError>`를 반환합니다.
+fn roundtrip_http_body(header: &Text, payload: &[Byte]) -> Result<List<Byte>, CompressError> {
+    let algo = Algorithm.from_content_encoding(header).unwrap_or(Algorithm.Identity);
+    let mut compressed: List<Byte> = List.new();
+    let _ = encode(algo, payload, 6, &mut compressed)?;
 
-| 메서드 | 허용되는 입력 |
-|---|---|
-| `Gzip.decode` | 하나 이상의 연속된 완전한 gzip 멤버입니다. |
-| `Gzip.decode_single` | 정확히 하나의 완전한 gzip 멤버입니다. |
-| `Deflate.decode` | 컨테이너가 없는 하나의 완전한 원시 DEFLATE 스트림입니다. |
-| `Zlib.decode` | 유효한 윈도우, 헤더 및 Adler-32 체크섬을 갖춘 단일 zlib 스트림입니다. |
-| `Lz4.decode` | 건너뛸 수 있는 프레임(skippable frames)과 의존 블록(dependent blocks)을 포함한 완전한 LZ4 프레임입니다. |
-| `Lz4.decode_raw` | 단일 원시 LZ4 블록입니다. |
-| `Brotli.decode` | 정확히 하나의 완전한 Brotli 스트림입니다. |
-| `Zstd.decode` | 연결된 프레임 및 건너뛸 수 있는 프레임을 포함한 완전한 Zstandard 프레임입니다. |
-| `Zstd.decode_with_dict` | 공유 기록 접두사(shared history prefix) 또는 학습된 딕셔너리를 사용하는 Zstandard 프레임입니다. |
+    let mut restored: List<Byte> = List.new();
+    let _ = decode(algo, compressed.as_slice(), 1024 * 1024, &mut restored)?;
+    Result.Ok(restored)
+}
 
-출력 제한은 모든 멤버 또는 프레임에 걸쳐 추가된 바이트의 합계에 적용됩니다.
-기존에 있던 출력 바이트는 그대로 유지됩니다. 앞선 멤버가 정상적으로 디코딩된 후 뒤따르는 멤버에서 실패한 경우를 포함하여, 실패 시 `out`은 변경되지 않습니다.
-디코더는 출력을 대상에 추가하기 전에 먼저 스테이징하므로, 이 API를 스트리밍 리더로 취급하지 말고 디코딩된 버퍼와 대상 버퍼 모두에 필요한 메모리를 산정하시기 바랍니다.
+fn roundtrip_zstd_dict(payload: &[Byte], dict: &[Byte]) -> Result<List<Byte>, CompressError> {
+    let mut wire: List<Byte> = List.new();
+    let _ = Zstd.encode_with_dict(payload, dict, 3, &mut wire)?;
 
-Gzip 디코딩은 헤더, 선택적 헤더 필드, 헤더 CRC(있는 경우), 페이로드 CRC32 및 ISIZE를 검증합니다. DEFLATE는 비압축(stored), 고정 허프만(fixed-Huffman) 및 동적 허프만(dynamic-Huffman) 블록을 지원합니다. 잘못된 코드 트리, 예약된 심볼, 불가능한 역참조(back-reference) 및 잘린 입력은 거부됩니다. 0 패딩을 포함한 후행 바이트는 거부되며, `decode_single`은 두 번째 gzip 멤버도 거부합니다.
-CRC 및 길이 검사는 손상을 탐지할 뿐, 송신자를 인증하지는 않습니다.
+    let mut plain: List<Byte> = List.new();
+    let _ = Zstd.decode_with_dict(wire.as_slice(), dict, 1024 * 1024, &mut plain)?;
+    Result.Ok(plain)
+}
+```
 
-## Brotli 스트림 {#brotli-streams}
+### LZ4 프레임 대 원시 블록 {#lz4-frames-vs-raw-blocks}
 
-`br`로 인코딩된 HTTP 콘텐츠에는 `Algorithm.Brotli`를 사용합니다. 디코더는 [RFC 7932 정적 딕셔너리](https://www.rfc-editor.org/rfc/rfc7932.html#section-8)를 자동으로 사용합니다. 역참조는 스트림 윈도우 내에서 메타 블록 경계를 넘나들 수 있습니다. 이미 `out`에 들어 있던 바이트는 해당 기록에 포함되지 않습니다.
+블록 및 콘텐츠 XXH32 체크섬을 갖춘 자기 서술형 프레임 스트림에는 `Lz4.encode` / `Lz4.decode`를 사용하고, 감싸는 컨테이너가 이미 프레이밍과 무결성 검사를 제공할 때는 `Lz4.encode_raw` / `Lz4.decode_raw`를 사용하십시오:
 
-`max_output_bytes` 제한은 모든 메타 블록의 합산 출력 크기를 제한합니다.
-`Brotli.decode`는 바이트를 추가하기 전에 최종 패딩을 검사합니다.
-입력 잘림, 0이 아닌 패딩 비트, 그리고 두 번째 스트림을 포함한 후행 데이터는 `CorruptInput`을 발생시킵니다. 오류 발생 시 `out`은 원래 내용을 유지합니다.
+```verum
+mount core.compress.CompressError;
+mount core.compress.mod_lz4.Lz4;
 
-인터프리터는 참조 Brotli 도구가 생성한 스트림을 읽고 해당 도구가 디코딩할 수 있는 스트림을 작성할 수 있습니다. 소스에서 디코더를 컴파일할 때 LLVM 백엔드는 [`br_compressed`](https://github.com/verum-lang/verum/blob/main/core/compress/mod_brotli.vr)의 패킹된 배열 읽기에 대해 `Unproven native array storage` 진단을 보고할 수 있습니다.
-이 진단을 마주친다면 `verum run --tier interpret`로 프로젝트를 실행하시기 바랍니다.
+fn roundtrip_lz4(payload: &[Byte]) -> Result<(List<Byte>, List<Byte>), CompressError> {
+    let mut framed: List<Byte> = List.new();
+    let _ = Lz4.encode(payload, 1, &mut framed)?;
+    let mut from_frame: List<Byte> = List.new();
+    let _ = Lz4.decode(framed.as_slice(), 1024 * 1024, &mut from_frame)?;
 
-## Zstandard 프레임과 딕셔너리 {#zstandard-frames-and-dictionaries}
+    let mut raw: List<Byte> = List.new();
+    let _ = Lz4.encode_raw(payload, &mut raw)?;
+    let mut from_raw: List<Byte> = List.new();
+    let _ = Lz4.decode_raw(raw.as_slice(), 1024 * 1024, &mut from_raw)?;
 
-일반 프레임에는 `Algorithm.Zstd`를 사용합니다. 디코더는 원시(raw), 반복 바이트(repeated-byte) 및 압축 블록을 허용합니다. 선언된 콘텐츠 크기를 확인하며, XXH64 체크섬이 있는 경우 하위 32비트를 검증합니다. 각 프레임은 새로운 기록으로 시작합니다. 대상 버퍼의 이전 내용은 역참조를 충족하는 데 사용될 수 없습니다.
+    Result.Ok((from_frame, from_raw))
+}
+```
 
-딕셔너리 압축에는 `Zstd.encode_with_dict(input, dict, level, out)`과 `Zstd.decode_with_dict(input, dict, max_output_bytes, out)`를 호출합니다. 양쪽에 동일한 바이트 슬라이스를 `dict`로 전달해야 합니다. 학습된 [Zstandard 딕셔너리](https://www.rfc-editor.org/rfc/rfc8878.html#section-5)에는 식별자, 엔트로피 테이블 및 초기 일치 거리가 포함됩니다. 프레임이 0이 아닌 딕셔너리 식별자를 지정한 경우, 식별자가 누락되거나 다르면 `DictionaryMismatch`가 발생합니다. 원시 기록(raw history)에는 식별자가 없습니다. 디코더가 다른 원시 접두사를 안정적으로 감지할 수 없으므로 올바른 접두사를 별도로 추적하시기 바랍니다.
+## 코덱 선택하기 {#choosing-a-codec}
 
-## 제한과 오류 {#limits-and-errors}
-
-디코더를 호출하기 전에 압축된 입력의 크기를 제한하고 애플리케이션에 현실적인 출력 예산을 설정하시기 바랍니다. 양수 확장 제한이 있더라도 들어오는 요청 크기, 동시 요청 수 또는 디코딩된 바이트 내부 형식에 대한 제한을 대체할 수 없습니다. gzip으로 압축된 tar 아카이브의 경우 먼저 디코딩한 다음 자체 리소스 정책과 함께 [엄격한 tar 리더](/ko/docs/stdlib/archive#strict-complete-stream-reading)를 호출하시기 바랍니다.
-
-| 오류 | 의미 |
-|---|---|
-| `CorruptInput(Text)` | 잘못된 프레이밍, 입력 잘림, 체크섬 불일치 또는 손상된 압축 데이터입니다. |
-| `OutputTooLarge { limit }` | 양수가 아닌 출력 제한이거나 예산을 초과한 확장입니다. |
-| `UnsupportedAlgorithm(Algorithm)` | 사용할 수 없는 알고리즘에 대해 선언된 오류입니다. |
-| `BufferTooSmall { need, have }` | 고정 출력 저장 공간이 부족할 때 선언된 오류입니다. |
-| `InvalidLevel { algo, level }` | 잘못된 인코더 레벨에 대해 선언된 오류입니다. |
-| `DictionaryMismatch` | 호환되지 않거나 사용할 수 없는 딕셔너리입니다. |
-| `IoFailure(Text)` | I/O 오류 또는 크기 오버플로 전달자입니다(예: `Zstd.encode` 크기 검사). |
-
-zlib 및 LZ4 인터페이스는 사전 설정 딕셔너리를 받지 않습니다. 딕셔너리를 선언한 스트림은 `DictionaryMismatch`로 실패합니다.
-
-## 압축 레벨 선택 {#choose-a-compression-level}
-
-`Gzip.encode`, `Deflate.encode` 및 `Zlib.encode`에서 레벨 0은 압축 없이 블록을 저장합니다. 레벨 1부터 9까지는 반복 시퀀스 탐색 깊이를 설정합니다. 인코더는 비압축(stored) 또는 고정 허프만(fixed-Huffman) 블록을 기록합니다. 범위를 벗어난 레벨을 지정하면 6이 선택됩니다.
-
-`Lz4.encode`는 블록 및 콘텐츠 체크섬과 함께 최대 64 KiB 크기의 독립 블록을 기록합니다. 레벨 1부터 12까지가 탐색 강도를 제어합니다. 그 외의 값은 레벨 1을 선택합니다. 둘러싼 형식이 이미 프레이밍을 제공하고 리더가 단일 블록을 기대하는 경우 `Lz4.encode_raw`를 사용하시기 바랍니다.
-
-`Brotli.encode`는 레벨 0부터 11까지를 허용하며 22비트 윈도우를 사용합니다.
-레벨이 높을수록 더 큰 탐색 테이블과 더 짧은 일치를 허용합니다. 범위를 벗어난 레벨은 4를 선택합니다. 윈도우를 10비트에서 24비트 사이로 설정하려면 `Brotli.encode_with(input, level, window_bits, out)`를 사용하시기 바랍니다. 그 외의 윈도우 설정은 22를 선택합니다.
-
-`Zstd.encode`는 원시 블록, 반복 바이트 실행(runs) 및 이전 바이트와의 일치를 사용합니다. 압축 블록당 최대 하나의 일치를 기록합니다. 레벨 1–5와 6–22는 두 가지 탐색 테이블 크기를 선택합니다. −131072까지의 음수 레벨은 탐색 보폭(stride)이 64바이트로 제한된 더 작은 테이블을 선택합니다. 레벨 0 및 이 범위를 벗어나는 값은 레벨 3을 선택합니다. 인코더는 선택적 콘텐츠 체크섬을 생략합니다. 레벨 숫자가 다른 인코더와 동일한 압축률을 의미하지는 않습니다.
+| 코덱 | 무결성 검사 | 사전 | 주요 사용 사례 |
+| --- | --- | --- | --- |
+| `Gzip` | CRC-32 + ISIZE (선택적 헤더 CRC-16 포함) | 아니오 | HTTP `Content-Encoding: gzip`, `.tar.gz` 아카이브, 이식 가능한 도구 상호 운용. |
+| `Deflate` | 없음 | 아니오 | 상위 수준 컨테이너 내부의 원시 RFC 1951 스트림(WebSocket permessage-deflate, zip). |
+| `Zlib` | Adler-32 | 거부 (`DictionaryMismatch`) | PNG `IDAT` 스트림 및 RFC 1950 프레이밍된 페이로드. |
+| `Brotli` | 비트스트림 검증 | 내장 RFC 7932 정적 사전 | HTML, CSS, JavaScript, JSON 애셋용 HTTP `Content-Encoding: br`. |
+| `Zstd` | 선택적 XXH64 (디코딩 시 검증) | 원시 이력 접두사 또는 학습된 RFC 8878 사전 | `.tar.zst` 번들, RPC 페이로드, 데이터베이스 페이지, 소형 메시지 사전. |
+| `Lz4` | XXH32 (프레임 모드) / 없음 (원시 모드) | 거부 (`DictionaryMismatch`) | 지연 시간에 민감한 파이프라인, IPC/RDMA 버퍼, 로그 블록. |
+| `Identity` | 없음 | 아니오 | 동일한 `max_output_bytes` 가드를 적용하는 통과(pass-through) 협상 폴백. |
 
 ## 모듈 구성 {#module-layout}
 
-| 모듈 | 타입 및 연산 |
-|---|---|
-| `core.compress` | `Algorithm`, `CompressError`, `Codec`, `encode`, `decode`. |
-| `core.compress.mod_gzip` | `Gzip`, `Deflate`, `Zlib`. gzip 및 zlib 프레이밍을 지원하는 공유 DEFLATE 인코더 및 디코더. |
-| `core.compress.mod_brotli` | `Brotli.encode`, `Brotli.encode_with` 및 `Brotli.decode`. |
-| `core.compress.mod_zstd` | Zstandard 프레임, 원시 기록 및 학습된 딕셔너리. |
-| `core.compress.mod_lz4` | LZ4 프레임 및 원시 블록. |
+| 모듈 | 내보내는 항목 | 체크섬 / 프레이밍 |
+| --- | --- | --- |
+| `core.compress` | `Algorithm`, `CompressError`, `Codec` 프로토콜, 자유 함수 `encode` 및 `decode`. | 모든 코덱 + `Identity` 전반의 런타임 디스패처. |
+| `core.compress.mod_gzip` | `Gzip`, `Deflate`, `Zlib`. | 공유 DEFLATE 코덱; gzip은 CRC-32 + ISIZE, zlib는 Adler-32. |
+| `core.compress.mod_brotli` | `Brotli` (`encode`, `encode_with`, `decode`). | RFC 7932 비트스트림 + 내장 정적 사전. |
+| `core.compress.mod_zstd` | `Zstd` (`encode`, `decode`, `encode_with_dict`, `decode_with_dict`). | RFC 8878 프레임, XXH64 콘텐츠 체크섬 검증, 원시 및 학습된 사전. |
+| `core.compress.mod_lz4` | `Lz4` (`encode`, `decode`, `encode_raw`, `decode_raw`). | LZ4 표준/건너뛰기 가능 프레임(XXH32 블록 및 콘텐츠 체크섬) + 원시 블록. |
 
-Verum 구현은 gzip에 CRC32를, zlib에 Adler-32를, LZ4에 XXH32를, Zstandard 프레임에 XXH64를 사용합니다. 각 네이티브 실행 파일의 의존성은 별도로 확인하시기 바랍니다.
+## `Algorithm` 및 HTTP 협상 {#algorithm-and-http-negotiation}
 
-## 알고리즘 선택 {#algorithm-selection}
+`Algorithm`은 7개의 배리언트를 가지며 `Display`, `Debug`, `PartialEq` 및 `Eq`를 구현합니다:
 
-`Algorithm`에는 `Gzip`, `Deflate`, `Zlib`, `Brotli`, `Zstd`, `Lz4` 및 `Identity`가 포함됩니다. `content_encoding()`은 HTTP 토큰을 반환하며, `Algorithm.from_content_encoding(&Text)`는 토큰을 대소문자 구분 없이 파싱하고 알 수 없는 토큰에 대해서는 `Maybe.None`을 반환합니다.
+| 배리언트 | `content_encoding(self)` | `Algorithm.from_content_encoding(token)` | 비고 |
+| --- | --- | --- | --- |
+| `Algorithm.Gzip` | `"gzip"` | `"gzip"` 일치 (ASCII 대소문자 무관) | DEFLATE를 감싼 RFC 1952 컨테이너. |
+| `Algorithm.Deflate` | `"deflate"` | `"deflate"` 일치 | 원시 RFC 1951 DEFLATE (래퍼 없음). |
+| `Algorithm.Zlib` | `"deflate"` | *(명시적으로 `Algorithm.Zlib` 선택)* | RFC 1950 zlib 컨테이너; `Deflate`와 HTTP 토큰 공유. |
+| `Algorithm.Brotli` | `"br"` | `"br"` 일치 | RFC 7932 고밀도 텍스트 최적화 코덱. |
+| `Algorithm.Zstd` | `"zstd"` | `"zstd"` 일치 | RFC 8878 속도/압축률 조절 가능 코덱. |
+| `Algorithm.Lz4` | `"lz4"` | `"lz4"` 일치 | 고속 프레임/블록 코덱. |
+| `Algorithm.Identity` | `"identity"` | `"identity"` 일치 | 무변환 통과(no-op passthrough). |
 
-| 알고리즘 | 토큰 |
-|---|---|
-| `Gzip` | `gzip` |
-| `Deflate`, `Zlib` | `deflate` |
-| `Brotli` | `br` |
-| `Zstd` | `zstd` |
-| `Lz4` | `lz4` |
-| `Identity` | `identity` |
+알 수 없는 토큰은 `Maybe.None`을 반환합니다. HTTP의 `"deflate"` 토큰은 모호하므로 `from_content_encoding`은 이를 원시 `Algorithm.Deflate`로 매핑합니다. 피어가 zlib 프레이밍을 사용할 때는 `Algorithm.Zlib`을 명시적으로 선택하십시오.
 
-이 헬퍼는 모호한 `deflate` 토큰을 원시 `Deflate`에 매핑합니다. 프로토콜이 zlib 프레이밍을 요구하는 경우 `Algorithm.Zlib`를 명시적으로 선택하시기 바랍니다.
+## `Codec` 프로토콜 대 유닛 코덱 구조체 {#codec-protocol-vs-unit-codec-structs}
 
-## 프로토콜과 디스패치 {#protocol-and-dispatch}
+`core.compress`는 자유 런타임 디스패치 함수와 함께 단발성 `Codec` 프로토콜을 정의합니다:
 
-`Codec`은 `ALGORITHM` 연관 상수와 `encode` 및 `decode` 메서드를 선언합니다. 인코딩은 레벨을 받고 디코딩은 출력 제한을 받습니다. 두 메서드 모두 바이트 슬라이스와 가변 출력 리스트를 받아 `Result<Int, CompressError>`를 통해 추가된 바이트 수를 반환합니다. 내장 코덱 유닛 타입(`Gzip`, `Deflate`, `Zlib`, `Brotli`, `Zstd`, `Lz4`)은 `implement Codec for ...` 블록이 아니라 고유 항목(inherent items)으로 `ALGORITHM`, `encode`, `decode`를 노출합니다.
+```verum
+public type Codec is protocol {
+    const ALGORITHM: Algorithm;
+    fn encode(input: &[Byte], level: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+    fn decode(input: &[Byte], max_output_bytes: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+};
 
-런타임에 코덱을 선택하려면 자유 함수 `encode`와 `decode`에 `Algorithm`을 전달하십시오. `Algorithm.Identity`를 사용하면 두 함수 모두 기존 대상에 입력 바이트를 그대로 추가합니다. 디코딩에는 양수 제한이 필요합니다. 입력이 제한을 초과하면 `CompressError.OutputTooLarge { limit }`을 매칭하여 전달된 제한 값을 읽을 수 있습니다. 대상 버퍼에는 여전히 이전 바이트만 그대로 남아 있습니다.
+public fn encode(algo: Algorithm, input: &[Byte], level: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+public fn decode(algo: Algorithm, input: &[Byte], max_output_bytes: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+```
 
-## 참고 항목 {#see-also}
+:::note{title="내장 유닛 코덱 구조체의 고유 메서드"}
+내장 코덱 유닛 타입(`Gzip`, `Deflate`, `Zlib`, `Brotli`, `Zstd`, `Lz4`)은 `implement Codec for ...` 블록 대신 고유 항목(inherent item)으로 `ALGORITHM`, `encode`, `decode` 및 코덱별 확장을 노출합니다. 알고리즘이 정적으로 알려진 경우에는 직접 호출하고(예: `Gzip.encode(...)`), 런타임 디스패치에는 `core.compress.encode(algo, ...)`와 `core.compress.decode(algo, ...)`를 사용하십시오.
+:::
 
-- [아카이브 패키징](/ko/docs/stdlib/archive) — 디코딩된 바이트 내부의 이름 있는 엔트리
-- [인코딩 형식](/ko/docs/stdlib/encoding) — JSON 및 Base64를 포함한 데이터 표현
-- [네트워킹](/ko/docs/stdlib/net) — HTTP 통합 및 전송 계층
-- [디코더 구현](https://github.com/verum-lang/verum/blob/main/core/compress/mod_gzip.vr)
+## 코덱 메서드 및 압축 레벨 {#codec-methods-and-compression-levels}
+
+모든 인코더는 `out`에 추가된 바이트 수를 담은 `Result<Int, CompressError>`를 반환합니다. 모든 디코더는 `input: &[Byte]`, 양수 `max_output_bytes: Int`, `out: &mut List<Byte>`를 받아 추가된 디코딩 바이트 수를 반환합니다.
+
+| 코덱 | 메서드 | 레벨 (기본값 / 범위 초과 폴백) | 디코딩 동작 |
+| --- | --- | --- | --- |
+| `Gzip` | `encode`, `decode`, `decode_single` | `0` 무압축 저장, `1..=9` 탐색 깊이 (기본값 및 폴백 `6`). | `decode`는 1개 이상의 연속된 완전한 gzip 멤버를 읽음; `decode_single`은 정확히 하나의 멤버만 수락. 헤더 CRC16(있는 경우), 페이로드 CRC-32 및 ISIZE 검증. 0 패딩을 포함한 후행 바이트 거부. |
+| `Deflate` | `encode`, `decode` | `0` 무압축 저장, `1..=9` 탐색 깊이 (기본값 및 폴백 `6`). | 하나의 완전한 원시 DEFLATE 스트림(비압축, 고정 허프만, 동적 허프만 블록) 디코딩; 후행 바이트 거부. |
+| `Zlib` | `encode`, `decode` | `0` 무압축 저장, `1..=9` 탐색 깊이 (기본값 및 폴백 `6`). | CMF/FLG 검사 비트와 Adler-32 트레일러를 검증하며 하나의 zlib 스트림 디코딩. 사전 설정(preset-dictionary) 스트림은 `DictionaryMismatch`로 실패. |
+| `Brotli` | `encode`, `encode_with(input, level, window_bits, out)`, `decode` | `0..=11` (기본값 및 폴백 `4`); `window_bits` `10..=24` (기본값 및 폴백 `22`). | 내장 정적 사전을 사용하여 하나의 완전한 RFC 7932 스트림 디코딩; 0이 아닌 최종 패딩 비트와 후행 바이트 거부. |
+| `Zstd` | `encode`, `decode`, `encode_with_dict`, `decode_with_dict` | `1..=22` 및 음수 고속 레벨 `-131072..=-1` (기본값, `0` 및 폴백 `3`). | 연결된 표준 및 건너뛰기 가능 프레임을 디코딩하고 선언된 콘텐츠 크기와 (있는 경우) XXH64 체크섬 검증. 인코더는 압축 블록당 최대 하나의 매치만 기록하며 선택적 체크섬은 생략함. |
+| `Lz4` | `encode`, `decode`, `encode_raw`, `decode_raw` | `1..=12` (기본값 및 폴백 `1`). | `encode`는 블록 및 콘텐츠 XXH32 체크섬을 갖춘 독립 64 KiB 블록 기록. `decode`는 표준 및 건너뛰기 가능 프레임(종속 블록 포함) 읽기; 사전 설정 ID는 `DictionaryMismatch`로 실패. `encode_raw`/`decode_raw`는 프레이밍 없는 단일 블록에서 동작. |
+
+### Zstandard 사전 {#zstandard-dictionaries}
+
+`Zstd.encode_with_dict(input, dict, level, out)`와 `Zstd.decode_with_dict(input, dict, max_output_bytes, out)`는 학습된 [RFC 8878 사전](https://www.rfc-editor.org/rfc/rfc8878.html#section-5)(매직 `0xec30a437`, 0이 아닌 사전 ID, 엔트로피 테이블 및 반복 오프셋 포함) 또는 원시 이력 접두사를 모두 수락합니다:
+
+- 학습된 사전은 프레임 헤더에 자신의 ID를 내장하며, ID가 누락되거나 일치하지 않으면 `CompressError.DictionaryMismatch`가 발생합니다.
+- 원시 접두사는 ID를 포함하지 않으므로, 호출자는 인코딩과 디코딩 모두에서 정확히 일치하는 바이트 슬라이스를 제공해야 합니다.
+
+## 압축 폭탄 방어 및 트랜잭션 의미론 {#decompression-bomb-protection-and-transactional-semantics}
+
+모든 디코더는 세 가지 안전 불변식을 강제합니다:
+
+1. **필수 양수 상한:** `max_output_bytes <= 0`이면 즉시 `CompressError.OutputTooLarge { limit: max_output_bytes }`로 실패합니다. 이 상한은 연결된 모든 멤버나 프레임에 걸쳐 추가되는 총 바이트 수를 제한합니다.
+2. **트랜잭션 출력:** 디코더는 내부 버퍼에 디코딩된 바이트를 스테이징한 뒤 모든 프레이밍, 체크섬 및 후행 바이트 검사가 성공한 후에만 `out`에 추가합니다. 이전 멤버가 성공한 뒤 두 번째 멤버에서 실패하더라도 실패 시 `out`의 기존 바이트는 전혀 건드리지 않습니다.
+3. **격리된 이력:** 호출 전에 `out`에 이미 존재하던 바이트는 LZ77 역참조에 절대 노출되지 않습니다.
+
+:::caution{title="메모리 예산 및 계층화된 제한"}
+디코더가 `out`에 추가하기 전에 디코딩된 출력을 스테이징하므로 디코딩 중 최대 메모리 사용량은 디코딩된 페이로드 크기의 최대 2배가 됩니다. 디코딩 전에 항상 압축된 입력 크기에 상한을 두고 현실적인 `max_output_bytes`를 선택하며, `.tar.gz`와 같은 압축 아카이브의 경우 압축 해제 후 자체 `TarReadLimits`를 갖춘 [엄격한 tar 리더](/ko/docs/stdlib/archive#strict-complete-stream-reading)를 이어서 사용하십시오. 체크섬(CRC-32, Adler-32, XXH32, XXH64)은 손상 여부만 탐지할 뿐 신뢰할 수 없는 송신자를 인증하지 않습니다.
+:::
+
+## 오류 분류 체계 {#error-taxonomy}
+
+`CompressError`는 `Display`, `Debug`, `PartialEq` 및 `Eq`를 구현합니다:
+
+| 배리언트 | 공개 필드 / 페이로드 | 반환 조건 |
+| --- | --- | --- |
+| `CorruptInput` | `(Text)` | 잘못된 매직, 유효하지 않은 헤더/트리/역참조, 잘림, 체크섬 불일치, 0이 아닌 패딩 또는 후행 바이트. |
+| `OutputTooLarge` | `{ public limit: Int }` | `max_output_bytes <= 0`, `max_output_bytes`를 초과하는 팽창 또는 출력 리스트 크기 오버플로. |
+| `DictionaryMismatch` | *(없음)* | 누락/불일치 Zstd 사전 ID, 또는 zlib이나 LZ4 스트림에 설정된 사전 설정 플래그. |
+| `UnsupportedAlgorithm` | `(Algorithm)` | 사용할 수 없는 알고리즘에 대해 선언된 오류. |
+| `BufferTooSmall` | `{ public need: Int, public have: Int }` | 고정 출력 저장소가 부족할 때 선언된 오류. |
+| `InvalidLevel` | `{ public algo: Algorithm, public level: Int }` | 유효하지 않은 인코더 레벨에 대해 선언된 오류. |
+| `IoFailure` | `(Text)` | I/O 오류 또는 크기 경계 오버플로 (예: `Zstd.encode` 크기 검사). |
+
+## 현재 제한 사항 {#current-limitations}
+
+- **Brotli 네이티브 AOT 소스 빌드 진단:** 인터프리터에서는 `Brotli`가 참조 스트림을 깔끔하게 인코딩 및 디코딩합니다. LLVM 백엔드를 통해 `core/compress/mod_brotli.vr`의 `br_compressed`를 컴파일하면 `Unproven native array storage`가 보고될 수 있으므로, 영향을 받는 프로젝트는 `verum run --tier interpret`로 실행하십시오.
+- **단발성 버퍼링 API:** 스트리밍 `Read`/`Write` 래퍼 어댑터는 아직 제공되지 않으며, 코덱은 완전한 인메모리 슬라이스와 `List<Byte>` 버퍼에서 동작합니다.
+
+## 상태 {#status}
+
+| 파일 | 상태 | 비고 |
+| --- | --- | --- |
+| `mod.vr` | **regression-only** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — `Algorithm` 토큰, 대소문자 구분 없는 파싱 및 `CompressError` 커버리지. |
+| `mod_gzip.vr` | **stable** | [core-tests/compress/mod_gzip](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_gzip) — 인터프리터에서의 원시 DEFLATE, 다중 멤버 gzip, CRC/ISIZE 실패 및 zlib. |
+| `mod_lz4.vr` | **stable** | [core-tests/compress/mod_lz4](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_lz4) — 인터프리터에서의 원시 블록, 프레임 스트림, 상한, 손상된 오프셋 및 XXH32 체크섬. |
+| `mod_brotli.vr` | **stable** | [core-tests/compress/mod_brotli](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_brotli) — 인터프리터에서의 정적 사전 변환, 블록 컨텍스트, 디코딩 상한 및 잘못된 형식의 스트림. |
+| `mod_zstd.vr` | **stable** | [core-tests/compress/mod_zstd](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_zstd) — 인터프리터에서의 체크섬, 원시/학습된 사전, 연결된 프레임, 허프만/FSE 디코딩 및 상한. |
+
+## 함께 보기 {#see-also}
+
+- [`core.archive`](/ko/docs/stdlib/archive) — `core.compress` 위에 구성된 tar 패키징.
+- [`core.encoding`](/ko/docs/stdlib/encoding) — JSON, Base64, hex 및 varint 코덱.
+- [`core.net`](/ko/docs/stdlib/net) — HTTP `Content-Encoding` 전송 통합.

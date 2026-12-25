@@ -4,8 +4,10 @@ title: Kiểm thử ứng dụng TUI
 description: "Kiểm thử đơn vị cho `update`, kiểm thử ảnh chụp cho `view`, và kiểm thử tích hợp với terminal ảo."
 locale: "vi"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "800d6be12a655feb"
+canonicalSha256: "a4d9d1a7eba5d18f"
 slug: "/vi/docs/stdlib/term/guides/testing-tui"
+status: unverified
+status_detail: "Hướng dẫn kiểm thử các mô hình core.term và ảnh chụp nhanh Buffer; các bộ kiểm thử tuân thủ Layer 3 và Layer 6 vẫn chưa được xác minh trong INVENTORY.md."
 ---
 
 # Kiểm thử ứng dụng TUI {#testing-tui-applications}

@@ -4,8 +4,10 @@ title: Tastiera e mouse
 description: "Gestione dell'input a ogni livello — dal pattern matching su KeyCode al mouse SGR."
 locale: "it"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "458f6e5f83d9212a"
+canonicalSha256: "18ee3b7d2337a064"
 slug: "/it/docs/stdlib/term/guides/keyboard-mouse"
+status: unverified
+status_detail: "Guida alla gestione di tastiera e mouse SGR in core.term.event; core-tests/term/event/{keys, types} rimangono non verificati in INVENTORY.md."
 ---
 
 # Tastiera e mouse {#keyboard-mouse}

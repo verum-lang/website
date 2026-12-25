@@ -1,11 +1,11 @@
 ---
 sidebar_position: 5
 title: "intrinsics — Yerleşik işlevler"
-description: "700'den fazla derleyici yerleşik işlevi — aritmetik, bit düzeyi, kayan nokta, bellek, atomik, tensör, GPU, çalışma zamanı, alt düzey."
+description: "Derleyici yerleşik işlevleri — aritmetik, bit düzeyi, kayan nokta, bellek, atomik, tensör, GPU, çalışma zamanı ve alt düzey donanım işlemleri."
 status: partial
 locale: "tr"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "e514a24e00798f03"
+canonicalSha256: "49fc92b63e75fd0e"
 slug: "/tr/docs/stdlib/intrinsics"
 ---
 
@@ -16,24 +16,29 @@ sağlanan köprüdür. Daha üst düzey standart kütüphane modülleri bunları
 API'lerle sarmalar; bu sayfa ise çalışma zamanı yazarları, sürücü geliştiricileri
 ve mikro-eniyileme uzmanları için ham arayüzü listeler.
 
-Kategoriye göre gruplandırılmış, 31 dosyada **~700 açık yerleşik işlev**.
+### Halka katmanlaması: Ring 0 ve Ring 1 {#ring-layering-ring-0-vs-ring-1}
 
-| Kategori | Dosya | Yaklaşık sayı |
+| Alt ağaç | Halka | Neden |
 |---|---|---|
-| [Aritmetik](#arithmetic) | `arithmetic.vr` | 100+ |
-| [Bit düzeyi](#bitwise) | `bitwise.vr` | 40+ |
-| [Kayan nokta](#float) | `float.vr` | 100+ |
-| [Atomik](#atomic) | `atomic.vr` | 80+ |
-| [Bellek](#memory) | `memory.vr` | 50+ |
-| [Tür bilgisi](#type-info) | `type_info.vr` | 2 |
-| [Dönüşüm](#conversion) | `conversion.vr` | 40+ |
-| [Denetim](#control) | `control.vr` | 20 |
-| [Platform](#platform) | `platform.vr` | 10 |
-| [SIMD](#simd) | `simd.vr` | 30+ |
-| [Tensör](#tensor) | `tensor.vr` | 70+ |
-| [GPU](#gpu) | `gpu.vr` | 50+ |
-| [Çalışma zamanı](#runtime) | `runtime/*.vr` | 80+ |
-| [Alt düzey](#low-level) | `lowlevel/*.vr` | 90+ |
+| `core.intrinsics` (`arithmetic`, `bitwise`, `float`, `atomic`, `memory`, `type_info`, `conversion`, `control`, `platform`, `simd`, `tensor`, `gpu`, `runtime.*`) | **Ring 0 (`primitive`, yapışkan)** | `core.base` (`Maybe`, `Result`) ve `core.types` ile karşılıklı bağımlı olan çekirdek derleyici tanımlı ilkeller. |
+| `core.intrinsics.lowlevel` (`x86_64`, `aarch64`, `kernel`, `mmio`) | **Ring 1 (`platform`, yapışkan)** | Donanım özelliği yoklaması (`lowlevel.aarch64`), `core.sys.linux.auxv` okur ve `core.sys` doğrudan bu yerleşik işlevler üzerine kuruludur. |
+
+| Kategori | Modül / Dosyalar | Görev |
+|---|---|---|
+| [Aritmetik](#arithmetic) | `arithmetic.vr` | Denetimli, sarmalayan, doygun, taşma bildiren ve genişleyen tamsayı/sayısal aritmetik |
+| [Bit düzeyi](#bitwise) | `bitwise.vr` | Bit işleme, kaydırmalar, döndürmeler, huni kaydırmalar, popülasyon/sıfır sayımları, bayt/bit takasları |
+| [Kayan nokta](#float) | `float.vr` | Temel matematik, yuvarlama, FMA/FMS, IEEE 754 sınıflandırma ve bit yeniden yorumlama |
+| [Atomik](#atomic) | `atomic.vr` | Genel ve genişliğe göre türlenmiş atomik yükleme, depolama, CAS, RMW işlemleri ve bellek/derleyici bariyerleri |
+| [Bellek](#memory) | `memory.vr` | Yığın/türlenmiş kopyalama, ham işaretçiler, dilimler, `uninit`/`zeroed`, `list_storage_move`, uçucu bloklar |
+| [Tür bilgisi](#type-info) | `type_info.vr` | Derleme zamanı yerleşim özellikleri (`size`, `alignment`, `stride`, `bits`, `id`, `name`), `needs_drop`, `min_align` |
+| [Dönüşüm](#conversion) | `conversion.vr` | Sayısal dönüşümler, `bitcast`, bayt sırası bayt dönüşümleri, IEEE 754 bit kodekleri |
+| [Denetim](#control) | `control.vr` | Dallanma ipuçları (`likely`/`unlikely`/`expect`), `trap`/`abort`/`panic`, `catch_unwind`, işletim sistemi RNG |
+| [Platform](#platform) | `platform.vr` | Hedef sorguları (`is_debug`, `target_os`/`arch`, `target_has_atomic`/`feature`), `rdtsc`/`rdtscp`, `spin_hint` |
+| [SIMD](#simd) | `simd.vr` | Şerit düzeyinde vektör yayma (splat), çıkarma/ekleme, karıştırma, aritmetik, indirgemeler, maskeler |
+| [Tensör](#tensor) | `tensor.vr` | Opak tutamaçlı tensör oluşturma, şekil, doğrusal cebir, indirgemeler, evrişimler, normalizasyon |
+| [GPU](#gpu) | `gpu.vr` | Aygıt yönetimi, bellek ayırma, aktarımlar, akışlar, olaylar, çizge yakalama, çekirdek başlatma |
+| [Çalışma zamanı](#runtime) | `runtime/*.vr` | Eşzamansız işlemler, CBGR, G/Ç motoru, ham bellek, OS sistem çağrıları, betikleme, eşzamanlama, metin, katman, zaman ve TLS için `@requires_runtime` ABI'si |
+| [Alt düzey](#low-level) | `lowlevel/*.vr` | Ring 1 mimariye özgü donanım yerleşik işlevleri (`x86_64`, `aarch64`, `kernel`, `mmio`) |
 
 Karşınıza çıkacak öznitelikler:
 - `@vbc_direct_lowering` — VBC'de özel bir işlem kodu (opcode) bulunur.
@@ -73,32 +78,26 @@ hedef için derlemeye özgü yerleşik işlev tanılarını raporlar.
 ## Alt modüle göre uyumluluk durumu {#conformance-status-by-submodule}
 
 Durumlar, `core-tests/intrinsics/<module>/` altındaki uyumluluk paketleriyle
-birlikte [durum kuralını](./status-convention.md) izler. "Her iki katman"
-ifadesi, paketin hem `verum test --interp` hem de `--aot` altında geçtiği
-anlamına gelir.
+birlikte [durum kuralını](./status-convention.md) izler.
 
-| Alt modül | Durum | Ayrıntı |
+| Alt modül | Durum | Uyumluluk paketi ve notlar |
 |---|---|---|
-| `arithmetic` | partial | Tamsayı toplama, çıkarma ve çarpma için genel denetimli (`checked`) ve doygun (`saturating`) işlevler işlenenlerin bildirilen aralığını kullanır. Diğer işlem aileleri ayrı doğrulama gerektirir. |
-| `bitwise` | complete | Birim, özellik, tümleştirme ve gerileme paketleri her iki katmanda da geçer. |
-| `float` | partial | Temel, yuvarlama (`RoundEvenF64` üzerinden `roundeven`/`rint`/`nearbyint`), uç değer (`minimum`/`maximum`) ve sınıflandırma (`is_subnormal`, `is_sign_negative`, `is_sign_positive`) yardımcıları her iki katmanda da kayıtlıdır ve indirgenir; buna `expm1`, `log1p`, `hypot`, `cbrt` ve `powi` için AOT indirgemesi dahildir. Çok biçimli kayan nokta işaret tersleme (`fneg`/`fms`) AOT indirgemesinde hâlâ sınırlıdır. |
-| `memory` | partial | Değer düzeyindeki işlemler ve ham işaretçi köprüsü kapsanır. `memcpy`, `memmove`, `memset`, `memcmp` ve `secure_zero` bir tamsayı adresi ya da işaretçi kabul eder; `ptr_is_aligned_to` kullanılabilir; `uninit<T>()` ve `zeroed<T>()` her iki katmanda genel örnekleme boyunca bildirilen depolama yerleşim meta verilerini (`InitMemory`) taşır ve doğrudan `@intrinsic("replace", slot, replacement)` tam denetimli yuva yazma kökeni ve sahiplik kurallarını uygular. |
-| `atomic` | partial | Yorumlayıcı paketi geçer; AOT karşılaştır-ve-takas `(observed, succeeded)` demet işlemesi ve `List` destekli ham işaretçi atomik depolaması kısmi kalmaktadır. |
-| `type_info` | partial | Tür özellikleri her iki yürütme katmanında da bildirim tanıklarını korur. `needs_drop<T>()` bildirilen yok etme planını okur; eksik tanıklar reddedilir. |
-| `conversion` | partial | Bayt sırası (endian) bayt sonuçlarının yorumlayıcıda ve AOT'de gösterim sınırlamaları vardır; bkz. [bayt dönüşümü sınırlamaları](#byte-conversion-limitations). Float32 bit yeniden yorumlamasında da bir AOT sınırlaması vardır. |
-| `control` | partial | Dallanma ipuçları, boş işlemler (no-op), işletim sistemi rastgele sayı yardımcıları ve panik yükü kurtarma her iki katmanda da geçer; aritmetik altında genel `expect<T>` sonucu kutudan çıkarma bilinen bir sınırlama olmaya devam eder. |
-| `platform` | complete | Her iki katmanda da geçer. |
-| `tensor` | partial | Arayüzün tamamı gerçek CPU çekirdekleriyle yorumlayıcı altında çalışır. Hem yayıcı hem de yorumlayıcı tek bir `[dst][mode?][arg-registers]` kablo sözleşmesini paylaşır. **Önceden derleme (AOT):** çekirdek işlemler (`new`, `fill`, `from_slice`, eleman erişimi, `binop`, `unop`, `matmul`, `reduce`, `reshape`, `transpose`, `softmax`, `clone`) yerel IR'ye indirgenir; diğer işlemler bağlantı zamanı yerine işlemi adlandıran açık bir çalışma zamanı hatasıyla başarısız olur. |
-| `simd` / `gpu` | undocumented | İki arayüzün de tam uyumluluk kapsamı yoktur. `simd`, çok şeritli vektör kodlamaları olmadan tek şeritli skaler VBC indirgemesiyle sınırlı kalmaya devam eder; `gpu` ise işlenen-şekil hizalamasından ve uyumluluk paketinden yoksundur. İkisini de kullanılamaz kabul edin. |
-| `lowlevel/*` | partial | Mimari dosyaları (`x86_64`, `aarch64`, `kernel`, `mmio`) ayrıcalıklıdır / `@llvm_only` kapsamındadır. Şemsiye modülün çapraz platform arayüzü (`CpuCapabilities`, `detect_capabilities()`, SIMD genişlik sabitleri) kapsanmıştır; `const` öğelerindeki `@cfg` geri dönüş dalını seçer (örneğin `MAX_SIMD_WIDTH`, `aarch64` üzerinde 128 olarak değerlendirilir). |
-| `runtime/tier,time,text,mem_raw,cbgr` | partial | Yorumlayıcı paketleri geçer; seçili AOT yolları kısmi kalır. |
-| `runtime/sync` | partial | Yorumlayıcı denetimleri ve `--exact` altındaki hedefli AOT denetimleri, bildirilen referans katmanı ve değişebilirlik imzalarını kapsar. |
-| `runtime/os` | partial | Birim, tümleştirme ve özellik yasaları (UTF-8 gidiş-dönüş özdeşliği, arama cebiri, silme yaşam döngüsü) `--interp` altında geçer. |
-| `runtime/io` | partial | Birim ve dosya tanımlayıcısız motor cebiri özellik yasaları `--interp` altında geçer; kayıt arayüzleri ağ paketleri tarafından çalıştırılır. |
-| `runtime/tls` | partial | Yuva cebiri ve eksik yuva davranışı kapsanır: eksik bir yuvayı okumak null işaretçi döndürür. |
-| `runtime/scripting` | partial | Yorumlayıcı denetimleri sonuç sınıflandırmasını, yapışkan `last_error_kind` değerini, genelleri, korumalı alan yakıtını (sandbox fuel) ve `List` düzenlemesini (marshaling) kapsar. AOT, derleyici kancası olmadığı için başarısız sonuç türü 4 bildirir. |
-| `runtime/async_ops` / `runtime/syscall` | undocumented | Eşzamansız işlemler `core-tests/async/intrinsics/` tarafından çalıştırılır; ham sistem çağrıları platforma özgü alt düzey bağlamalardır. |
-| `mod` şemsiyeleri | partial | Açık yeniden dışa aktarma listeleri güvenilir biçimde geçer. Şemsiye küme-bağlamaları (`brace-mount`) üzerinden joker karakterli yeniden dışa aktarmalar çalıştırmalar arasında deterministik olmayan biçimde çözümlenebilir; açık yeniden dışa aktarma listelerini tercih edin. |
+| `arithmetic` | `partial` | [`core-tests/intrinsics/arithmetic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/arithmetic) — genel denetimli ve doygun tamsayı işlemleri bildirilen işlenen genişliklerine uyar; diğer işlem aileleri ayrı doğrulama gerektirir. |
+| `bitwise` | `partial` | [`core-tests/intrinsics/bitwise`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/bitwise) — temel kaydırmalar, döndürmeler, bit sayımları ve takaslar kapsanır; alt küme gerilemeleri izlenmeye devam etmektedir. |
+| `float` | `partial` | [`core-tests/intrinsics/float`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/float) — temel, yuvarlama (`RoundEvenF64` üzerinden `roundeven`/`rint`/`nearbyint`), uç değer (`minimum`/`maximum`) ve sınıflandırma yardımcıları her iki katmanda da kapsanır; çok biçimli kayan nokta işaret tersleme (`fneg`/`fms`) AOT indirmesinde sınırlı kalmaktadır. |
+| `memory` | `partial` | [`core-tests/intrinsics/memory`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/memory) — değer düzeyindeki işlemler ve ham işaretçi köprüsü; `uninit<T>()` ve `zeroed<T>()` her iki katmanda genel örnekleme boyunca bildirilen depolama yerleşim meta verilerini (`InitMemory`) korur. |
+| `atomic` | `partial` | [`core-tests/intrinsics/atomic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/atomic) — yorumlayıcı paketi yükleme/depolama/RMW/CAS/bariyer işlemlerini çalıştırır; AOT karşılaştır-ve-takas `(observed, succeeded)` demet işlemesi ve `List` destekli ham işaretçi atomik depolaması kısmi kalmaktadır. |
+| `type_info` | `partial` | [`core-tests/intrinsics/type_info`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/type_info) — tür özellikleri her iki katmanda da bildirim tanıklarını korur; `needs_drop<T>()` bildirilen yok etme planını okur ve eksik tanıkları reddeder. |
+| `conversion` | `partial` | [`core-tests/intrinsics/conversion`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/conversion) — bkz. [bayt dönüşümü sınırlamaları](#byte-conversion-limitations); Float32 bit yeniden yorumlamasında da bir AOT sınırlaması vardır. |
+| `control` | `unverified` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) — dallanma ipuçları, boş işlemler, işletim sistemi rastgele sayı yardımcıları ve panik yükü kurtarma; aritmetik altında genel `expect<T>` kutudan çıkarma sınırlı kalmaktadır. |
+| `platform` | `unverified` | [`core-tests/intrinsics/platform`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/platform) — hedef meta verileri, atomik yeteneği, CPU özellik sorguları, `rdtsc`/`rdtscp`, `spin_hint`. |
+| `tensor` | `unverified` | [`core-tests/intrinsics/tensor`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/tensor) — yorumlayıcı tam CPU çekirdeklerini çalıştırır; AOT çekirdek grubu indirger ve desteklenmeyen işlemlerde açıkça tuzak (trap) üretir. |
+| `simd` / `gpu` | `unverified` | [`core-tests/intrinsics/simd`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/simd) · [`core-tests/intrinsics/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/gpu) — `simd` şu anda tek şeritli skaler geri dönüşe indirgenir; `gpu` tam arka uç uyumluluğundan yoksundur. |
+| `lowlevel/*` | `unverified` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) — `x86_64`, `aarch64` ve `kernel` ayrıcalıklı/`@llvm_only` kapsamındadır; `lowlevel.mmio` her iki katmanda da çalışır. |
+| `runtime/tier,time,text,mem_raw,cbgr,sync,tls,io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — katman sorgularını, saatleri, metin kodeklerini, ham belleği, CBGR'yi, futex/spinlock'u, TLS yuvalarını, G/Ç motorunu ve işletim sistemi sistem çağrılarını kapsayan çalışma zamanı köprüsü paketleri. |
+| `runtime/scripting` | `partial` | [`core-tests/intrinsics/runtime/scripting`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/scripting) — yorumlayıcı sonuç sınıflandırmasını, `last_error_kind` değerini, genelleri, korumalı alan yakıtını ve `List` düzenlemesini kapsar; derleyici kancası olmayan AOT, hata türü `4` bildirir. |
+| `runtime/async_ops` / `runtime/syscall` | `unverified` | [`core-tests/intrinsics/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/async_ops) · [`core-tests/intrinsics/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/syscall) — ham ABI bildirimleri; `core.async` ve `core.sys` içindeki türlenmiş sarmalayıcıları tercih edin. |
+| `mod` şemsiyeleri | `unverified` | [`core-tests/intrinsics/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/mod) · [`core-tests/intrinsics/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/mod) — joker karakterli küme-bağlamaları yerine açık yeniden dışa aktarma listelerini tercih edin. |
 
 Açık kesişen sınırlamalar: Katman 0 denetimleri altında ham işaretçi
 dereferansı, joker karakterli şemsiye küme-bağlamalarının deterministik
@@ -265,15 +264,15 @@ sözcüğün `64` değil `32` üretmesi için bir koruma biti koyar
 konumları değişmez) — `byte_swap_bits = bswap ∘ bitreverse` özdeşliği geçerlidir.
 `ashr` işaret genişletir; `lshr` sıfır doldurur; yalın `shr` aritmetiktir.
 
-### Uyumluluk durumu — bit düzeyi (tam) {#conformance-status-bitwise-complete}
+### Uyumluluk durumu — bit düzeyi (kısmi) {#conformance-status-bitwise-complete}
 
 Paket: `core-tests/intrinsics/bitwise/`. Hem `verum test --interp` hem de
-`verum test --aot`; birim, özellik, tümleştirme ve gerileme paketlerinin
-tamamında geçer. Boole cebiri yasaları (değişme, birleşme, De Morgan, dağılma,
-eşgüçlülük), bit işleme değişmezleri (involüsyonlar, popcnt korunumu, döndürme
-tersi), genişlik açısından doğru `clz_u32`/`ctz_u32`, mantıksal ve aritmetik
-sağa kaydırmalar (`lshr`/`ashr`) ve `byte_swap_bits` dahil her açık işlev
-çalıştırılır.
+`verum test --aot`, Boole cebiri yasaları (değişme, birleşme, De Morgan,
+dağılma, eşgüçlülük), bit işleme değişmezleri (involüsyonlar, popcnt
+korunumu, döndürme tersi), genişlik açısından doğru `clz_u32`/`ctz_u32`,
+mantıksal ve aritmetik sağa kaydırmalar (`lshr`/`ashr`) ve `byte_swap_bits`
+dahil açık bit düzeyi yüzeyini çalıştırır. Seçili gerilemeler uyumluluk
+envanterinde izlenmeye devam etmektedir.
 
 Normal AOT derleme kipinde, `core` standart kütüphane cog'u gömülü önceden
 derlenmiş arşivden sunulur; böylece yerel kod üretimi yalnızca ulaşılabilir
@@ -394,13 +393,15 @@ olarak genel sarmalayıcı yolundadır. Bkz.
 ### Doğrudan VBC genişliğe özgü temel işlevler {#vbc-direct-width-specific-primitives}
 
 ```verum
-atomic_load_u8/u16/u32/u64/i32/ptr(ptr, order)
-atomic_store_u8/u16/u32/u64/i32/ptr(ptr, value, order)
-atomic_cas_u32/u64/i32/ptr(ptr, old, new, s, f) -> Result<T, T>
-atomic_fetch_add_u32/u64/u16(ptr, delta, order) -> T
-atomic_fetch_sub_u32/u64
-atomic_fetch_and_u32/u64/u16         atomic_fetch_or_u64      atomic_fetch_xor_u64
-atomic_exchange_u32/u64/i32(ptr, new, order) -> T
+atomic_load_u8/u16/u32/u64/i32/i64/ptr(ptr, order: UInt8) -> T
+atomic_store_u8/u16/u32/u64/i32/i64/ptr(ptr, value, order: UInt8)
+atomic_cas_u8/u16/u32/u64/i32/i64/ptr(ptr, expected, desired, success_order: UInt8, failure_order: UInt8) -> (T, Bool)
+atomic_fetch_add_u8/u16/u32/u64/i64(ptr, delta, order: UInt8) -> T
+atomic_fetch_sub_u8/u16/u32/u64/i64(ptr, delta, order: UInt8) -> T
+atomic_fetch_and_u8/u16/u32/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_fetch_or_u8/u16/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_fetch_xor_u8/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_exchange_u8/u16/u32/u64/i32/i64(ptr, new, order: UInt8) -> T
 ```
 
 ### Int boyutlu (platform işaretçi genişliğinde) {#int-sized-platform-pointer-width}
@@ -410,12 +411,13 @@ atomic_load_int / atomic_store_int
 atomic_cmpxchg_int / atomic_fetch_add_int
 ```
 
-`atomic_cas_*` bir `(observed_value, succeeded)` çifti döndürür: başarı
-durumunda `observed == expected` olur ve yeni değer yerleştirilir; başarısızlık
-durumunda `observed` geçerli değerdir ve hücreye dokunulmaz. `ORDERING_*`
+Her `atomic_cas_*` yerleşik işlevi `(T, Bool)` — `(observed_value, succeeded)`
+döndürür: başarı durumunda `observed == expected` olur ve `desired`
+yerleştirilir (`succeeded == true`); başarısızlık durumunda `observed` geçerli
+hücre değeridir ve hücreye dokunulmaz (`succeeded == false`). `ORDERING_*`
 sabitleri, genişlik türündeki yerleşik işlevlerin tükettiği `UInt8` güç
-merdivenidir (`Relaxed`=0 … `SeqCst`=4); `MemoryOrder` ADT'si ise bunların
-üzerindeki türlenmiş arayüzdür.
+merdivenidir (`Relaxed` = `0` … `SeqCst` = `4`); `MemoryOrder` ADT'si ise
+bunların üzerindeki türlenmiş arayüzdür.
 
 ### Uyumluluk durumu — atomik (kısmi) {#conformance-status-atomic-partial}
 
@@ -1174,17 +1176,17 @@ olarak raporlanır.
 
 Ham adres (`Int`-işaretçi) bellek işlemleri — `core/intrinsics/memory.vr`'nin
 türlenmiş işaretçilerinin altındaki bayt taneli katmandır. Adresler yalın
-tamsayılardır (`cbgr_allocate` veya FFI'dan alınır); tüm ofsetler BAYT
+tamsayılardır (`cbgr_allocate` veya FFI'dan alınır); tüm ofsetler bayt
 cinsindendir.
 
 ```verum
-memcpy(dst: Int, src: Int, n: Int) -> Int      // örtüşmeyen
-memmove(dst: Int, src: Int, n: Int) -> Int     // örtüşmeye güvenli
-memset(dst: Int, value: Int, n: Int) -> Int    // value % 256 ile doldurur
-memzero(dst: Int, n: Int) -> Int
-memcmp(a: Int, b: Int, n: Int) -> Int          // 0 / <0 / >0
+memcpy_addr(dst: Int, src: Int, n: Int) -> Int      // örtüşmeyen (@intrinsic("memcpy"))
+memmove_addr(dst: Int, src: Int, n: Int) -> Int     // örtüşmeye güvenli (@intrinsic("memmove"))
+memset_addr(dst: Int, value: Int, n: Int) -> Int    // value % 256 ile doldurur (@intrinsic("memset"))
+memzero(dst: Int, n: Int) -> Int                    // memset_addr(dst, 0, n) üzerinde sarmalayıcı
+memcmp_addr(a: Int, b: Int, n: Int) -> Int          // 0 / <0 / >0 (@intrinsic("memcmp"))
 
-strlen(s: Int) -> Int                          // ilk NUL'a kadar
+strlen(s: Int) -> Int                               // ilk NUL'a kadar
 strcmp(a: Int, b: Int) -> Int
 
 load_byte(addr: Int) -> Int      store_byte(addr: Int, value: Int) -> Int
@@ -1192,10 +1194,79 @@ load_i32(addr: Int) -> Int       store_i32(addr: Int, value: Int) -> Int
 load_i64(addr: Int) -> Int       store_i64(addr: Int, value: Int) -> Int
 ```
 
-Uyumluluk: `core-tests/intrinsics/runtime/mem_raw/` (her iki yönde örtüşme
-yasaları, ilk-NUL `strlen`, bayt taneli adresleme, platform bayt sırası
-çapraz denetimi), her iki katmanda da canlı `cbgr_allocate` blokları üzerinde
-çalıştırılır.
+`memcpy_addr`, `memmove_addr`, `memset_addr` ve `memcmp_addr` adlarındaki
+`_addr` son eki, bu `Int`-adres işlevlerini `core.intrinsics.memory`
+içindeki türlenmiş işaretçili `memcpy`, `memmove`, `memset` ve `memcmp`
+bildirimlerinden ayırır.
+
+### İşletim sistemi sistem çağrıları (`runtime/os.vr`) {#os-syscalls-runtime-os-vr}
+
+`core.sys`, `core.io`, `core.net` ve `core.base.panic` modüllerini
+destekleyen merkezî çekirdek sınırı yerleşik işlevleri. Bildirimler
+`__*_raw` adlandırma kuralını korur; Katman 0, VBC çalışma zamanı işleyicileri
+üzerinden dağıtım yaparken Katman 1 hedef üçlüsüne (target-triple) özgü LLVM
+IR yayar (Linux'ta `syscall`/`svc #0`, macOS'ta `libSystem`, Windows'ta
+`kernel32`/`ntdll`).
+
+| Grup | İşlevler |
+|---|---|
+| **Dosya G/Ç** | `__file_open_raw(path, flags, mode)`, `__file_close_raw(fd)`, `__file_read_raw(fd, buf, len)`, `__file_write_raw(fd, buf, len)`, `__file_seek_raw(fd, offset, whence)`, `__file_size_raw(fd)`, `__file_delete_raw(path)`, `__mkdir_raw(path, mode)`, `__file_read_to_string_raw(path)`, `__file_write_string_raw(path, content)`, `__file_write_text_raw(fd, content)` |
+| **TCP / UDP** | `__tcp_connect_raw`, `__tcp_listen_raw`, `__tcp_listen_v2_raw(host, port, backlog, flags)` (`TCP_LISTEN_FLAG_REUSEPORT = 1`), `__tcp_local_port_raw`, `__tcp_accept_raw`, `__tcp_send_raw`, `__tcp_recv_raw`, `__tcp_close_raw`, `__udp_bind_raw`, `__udp_send_raw`, `__udp_recv_raw`, `__udp_close_raw` |
+| **Reaktör zaman aşımlı G/Ç** | `__io_wait_readable_raw(fd, timeout_ms)`, `__io_wait_writable_raw(fd, timeout_ms)`, `__tcp_accept_timeout_raw`, `__tcp_send_timeout_raw`, `__tcp_recv_timeout_raw`, `__tcp_connect_timeout_raw`, `__udp_recv_timeout_raw` (durum: `>0` ilerleme, `0` boş/yok, `-1` EOF, `-2` zaman aşımı, `-3` reaktör hatası, `-4` G/Ç hatası) |
+| **Zaman ve ham bellek ayırma** | `__time_monotonic_nanos_raw`, `__time_sleep_nanos_raw`, `__time_now_ms_raw`, `__alloc_raw(size, align)`, `__alloc_zeroed_raw(size, align)`, `__dealloc_raw(ptr, size, align)` |
+| **Süreç ve ortam** | `__process_spawn_raw(program, args, capture_stdout, capture_stderr)`, `__process_wait_raw(pid)`, `__fd_read_all_raw(fd)`, `__fd_close_raw(fd)`, `__ptr_read_i64(ptr, index)`, `__ptr_free(ptr)`, `__args_count_raw()`, `__arg_bytes_raw(index) -> &[Byte]`, `__environment_bytes_raw() -> List<Byte>` |
+| **Bağlam, erteleme ve eşzamanlama** | `__ctx_get_raw`, `__ctx_provide_raw`, `__ctx_end_raw`, `__defer_push_raw`, `__defer_pop_raw`, `__defer_run_to_raw`, `__defer_depth_raw`, `__mutex_{new,lock,unlock,trylock}_raw`, `__cond_{new,wait,timedwait,signal,broadcast}_raw`, `__gen_close_raw` |
+| **Stderr ve çıkış** | `write_stderr(s: &Text)` (`@intrinsic("verum.io.write_stderr")`), `exit_process(code: Int) -> !` (`@intrinsic("verum.process.exit")`) |
+
+### G/Ç motoru ve soketler (`runtime/io.vr`) {#i-o-engine-and-sockets-runtime-io-vr}
+
+`core.io.engine` modülünü destekleyen düşük düzeyli hazırlık çoklayıcısı ve
+soket seçeneği yerleşik işlevleri (Linux'ta `epoll`, macOS'ta `kqueue`,
+Windows'ta IOCP + WinSock):
+
+```verum
+// Hazırlık çoklayıcısı
+__io_engine_new_raw(capacity: Int) -> Int
+__io_engine_destroy_raw(engine: Int) -> Int
+__io_submit_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_poll_raw(engine: Int, max: Int, timeout_ns: Int) -> Int
+__io_remove_raw(engine: Int, fd: Int) -> Int
+__io_modify_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_is_ready_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_take_ready_raw(engine: Int, fd: Int, events: Int) -> Int
+
+// Soket seçenekleri
+__socket_set_nonblocking_raw(fd: Int) -> Int
+__socket_set_blocking_raw(fd: Int) -> Int
+__socket_set_reuseaddr_raw(fd: Int) -> Int
+__socket_set_nodelay_raw(fd: Int) -> Int
+__socket_set_keepalive_raw(fd: Int) -> Int
+__socket_get_error_raw(fd: Int) -> Int
+
+// Motor aracılı eşzamansız soket G/Ç
+__async_accept_raw(engine: Int, listen_fd: Int, timeout_ns: Int) -> Int
+__async_read_raw(engine: Int, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int
+__async_write_raw(engine: Int, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int
+```
+
+### Gömülü betikleme (`runtime/scripting.vr`) {#embedded-scripting-runtime-scripting-vr}
+
+Ergonomik [`core.script`](/tr/docs/stdlib/script) API'sinin altındaki
+konaktan betiğe VBC yorumlayıcı bağlamaları. Uygulama kodu `core.script`
+modülünü tercih etmelidir; bu yerleşik işlevleri yalnızca özel konak
+bağlamaları oluştururken kullanın. Kaynak derlemesi yüklü bir derleyici
+kancası gerektirir (CLI ve REPL'de mevcuttur); derleyici kancası olmayan
+soyulmuş AOT ikilileri hata türü `4` (`compiler-unavailable`) bildirir.
+
+| Grup | Türler / İşlevler |
+|---|---|
+| **Opak tutamaçlar** | `RawScriptEngine` (`(Int)`), `RawScriptOutcome` (`(*const Byte)`), `RawScriptSession` (`(*const Byte)`), `RawScriptWorld` (`(*const Byte)`) |
+| **Motor ve korumalı alan** | `script_engine_new()`, `script_engine_new_sandboxed(memory_limit: USize, instruction_limit: UInt64, time_limit_ms: UInt64)`, `script_engine_free(engine)` |
+| **Değerlendirme ve bağlı oturumlar** | `script_engine_eval(engine, source)`, `script_engine_call(engine, source, fn_name)`, `script_engine_call_args<T>(engine, source, fn_name, args)`, `script_engine_link2(engine, a, b)`, `script_engine_link(engine, sources)`, `script_session_call(session, fn_name)`, `script_session_free(session)`, `script_engine_stdout`, `script_engine_last_error`, `script_engine_last_error_kind` (`0` yok, `1` derleme, `2` çalışma zamanı, `3` giriş-bulunamadı, `4` derleyici-yok, `5` dahili) |
+| **Sonuç inceleme** | `script_outcome_is_ok`, `script_outcome_kind` (`0` Nil, `1` Bool, `2` Int, `3` Float, `4` Text, `5` List, `6` Map, `7` opak), `script_outcome_as_{int,float,bool,text}`, `script_outcome_error`, `script_outcome_stdout`, `script_outcome_free` |
+| **Koleksiyon düzenleme (marshaling)** | `script_outcome_list_{len,elem_kind,elem_int,elem_float,elem_bool,elem_text,elem_sub}`, `script_outcome_map_{len,key_kind,value_kind,key_*,value_*,key_sub,value_sub}` |
+| **Geneller ve geri çağrılar** | Konak tarafı: `script_engine_set_global_{int,text,bool,float,value}`, `script_engine_register(engine, name, f: fn(Int) -> Int)`. Betik tarafı: `script_global_{kind,int,text,bool,float,list,map}`, `script_host_call_int(name, arg)` |
+| **Paylaşılan dünyalar** | `script_world_new()`, `script_world_eval(world, source)`, `script_world_free(world)`, `script_set_{int,text,bool,float,list,map}` |
 
 ### Eşzamanlama (`runtime/sync.vr`) {#sync-runtime-sync-vr}
 
@@ -1269,9 +1340,15 @@ derler. CBGR referans güvenliği katmanları (`ExecutionTier`),
 
 ---
 
-## Alt düzey (`@llvm_only`) {#low-level}
+## Alt düzey (Ring 1, `@llvm_only`) {#low-level}
 
-Doğrudan donanım yerleşik işlevleri. VBC yorumlayıcısında **kullanılamaz**.
+`core.intrinsics.lowlevel`, donanım algılama `core.sys` ile etkileşime
+girdiği için Ring 0 yerine **Ring 1 (`platform`)** katmanında yer alır
+(örneğin `lowlevel.aarch64`, `core.sys.linux.auxv` modülünü inceler).
+`x86_64`, `aarch64` ve `kernel` içindeki mimariye özgü yerleşik işlevler
+`@llvm_only` kapsamındadır ve VBC yorumlayıcısında kullanılamaz;
+`lowlevel.mmio` içindeki uçucu yazmaç ilkelleri her iki katmanda da
+desteklenir.
 
 ### `lowlevel/mod.vr` {#lowlevel-mod-vr}
 
@@ -1284,11 +1361,56 @@ type CpuCapabilities is {
 };
 ```
 
-| | |
-|---|---|
-| `detect_capabilities() -> CpuCapabilities` |  |
-| `const MAX_SIMD_WIDTH: Int` |  |
-| `const PREFERRED_SIMD_WIDTH: Int` |  |
+| Öğe | İmza / Tür | Açıklama |
+|---|---|---|
+| `detect_capabilities` | `fn detect_capabilities() -> CpuCapabilities` | Taşınabilir hedef CPU yetenek anlık görüntüsü. |
+| `MAX_SIMD_WIDTH` | `const MAX_SIMD_WIDTH: Int` | Bit cinsinden azami hedef SIMD yazmaç genişliği. |
+| `PREFERRED_SIMD_WIDTH` | `const PREFERRED_SIMD_WIDTH: Int` | Bit cinsinden tercih edilen hedef SIMD yazmaç genişliği. |
+
+### `lowlevel/mmio.vr` {#lowlevel-mmio-vr}
+
+Çıplak donanım sürücüleri (`core.sys.mmio`) ile düşük düzeyli eşzamanlama
+arasında paylaşılan uçucu bellek eşlemeli G/Ç yazmaç erişimleri ve bellek
+bariyerleri. Hem yorumlayıcı hem de yerel AOT, yazmacın genişliğinde uçucu
+erişimler yayar (işaretçiler canlı, doğal olarak hizalanmış depolamayı
+adreslemelidir).
+
+```verum
+// Uçucu yazmaç yükleme ve depolamaları
+@intrinsic("volatile_load")
+public fn volatile_load<T: Copy>(ptr: *volatile T) -> T;
+
+@intrinsic("volatile_store")
+public fn volatile_store<T: Copy>(ptr: *volatile mut T, value: T);
+
+@intrinsic("volatile_load_acquire")
+public fn volatile_load_acquire<T: Copy>(ptr: *volatile T) -> T;
+
+@intrinsic("volatile_store_release")
+public fn volatile_store_release<T: Copy>(ptr: *volatile mut T, value: T);
+
+// Bellek bariyerleri (BarrierKind, core.sys.mmio tarafından yeniden dışa aktarılır)
+public type BarrierKind is
+    | Compiler    // Yalnızca derleyici yeniden sıralamasını önle
+    | Acquire     // Yükleme bariyeri
+    | Release     // Depolama bariyeri
+    | AcqRel      // Acquire + release
+    | SeqCst;     // Tam sıralı tutarlılık
+
+public fn barrier(kind: BarrierKind);
+
+@intrinsic("dsb")
+public fn dsb();   // Veri eşzamanlama bariyeri
+
+@intrinsic("isb")
+public fn isb();   // Yönerge eşzamanlama bariyeri
+```
+
+Barındırılan hedeflerde (yorumlayıcı ve AOT), `volatile_load_acquire` /
+`volatile_store_release` ve atomik yerleşik işlevler açık sıralama
+anlambilimi taşırken `barrier(kind)` şu anda boş işlem (no-op)
+sarmalayıcısıdır; çekirdek ve gömülü derlemeler `volatile_*` işlemlerini
+`dsb()` ve `isb()` ile eşleştirir.
 
 
 ### `lowlevel/x86_64.vr` (yalnızca x86_64) {#lowlevel-x8664-vr-x8664-only}

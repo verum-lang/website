@@ -1,31 +1,44 @@
 ---
 sidebar_position: 2
 title: Service / Layer / ServiceBuilder
-description: Bir Weft servisini hazırlık için yoklayın, bir izinle istek gönderin ve ödünç alan katmanları birleştirin.
+description: "Bir Weft servisini hazırlık için yoklayın, afin Permit ile istek gönderin, ödünç alan ara katman katmanlarını birleştirin ve istek başına zaman aşımları uygulayın."
+status: unverified
+status_detail: "Service, Permit, Layer, ServiceBuilder, Identity ve TimeoutLayer core.net.weft.{service, timeout} içinde uygulanmıştır; INVENTORY.md içinde alt modüle özel bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "b74fd39e15df6c38"
+canonicalSha256: "f051096753b574c3"
 slug: "/tr/docs/stdlib/net/weft/service"
 ---
 
-# `core.net.weft.service` {#core-net-weft-service}
+# `core.net.weft.service` ve `core.net.weft.timeout` {#core-net-weft-service-core-net-weft-timeout}
 
-Bir `Service<Req, Resp>`, `Req` türündeki istekleri işler ve `Result<Resp, Self.Error>` döndürür. Uygulayıcılar `poll_ready` ve `call` yöntemlerini sağlar. Uygulama kodu, her çağrıdan önce kapasite beklemek için `ready` ve `Permit.dispatch` kullanabilir.
+`core.net.weft.service`, Weft'in birleştirilebilir istek işleme protokollerini (`Service<Req, Resp>` ve `Layer<Inner>`), afin hazırlık belirtecini (`Permit`) ve akıcı ara katman oluşturucusunu (`ServiceBuilder<S>`) tanımlar. `core.net.weft.timeout` ise `Layer` üzerine istek başına son süre zorunluluğu (`TimeoutLayer`) inşa eder.
 
-## Hazırlık için bekleme ve dağıtım {#wait-for-readiness-and-dispatch}
+## `Service<Req, Resp>` ve afin `Permit` {#service-and-affine-permit}
 
-| `poll_ready` sonucu | `ready` ne yapar |
+`Service<Req, Resp>`, geri basınç yoklamasını (`poll_ready`) istek yürütümünden (`call`) ayırır:
+
+```verum
+public type Service<Req, Resp> is protocol {
+    type Error;
+
+    fn poll_ready(&mut self, cx: &mut Context) -> Poll<Result<(), Self.Error>>;
+    async fn call(&mut self, req: Req) -> Result<Resp, Self.Error>;
+};
+```
+
+Uygulama kodu `poll_ready` ve `call` yöntemlerini elle çağırmak yerine `ready(&mut service).await?` aracılığıyla afin bir `Permit<S, Req, Resp>` edinmelidir. Afin tür kuralları, her hazırlık izninin en fazla bir `permit.dispatch(req).await` çağrısına yetki vermesini statik olarak garanti eder.
+
+| `poll_ready` sonucu | `ready(&mut svc)` davranışı |
 | --- | --- |
-| `Poll.Pending` | Uyandırıcıyı (waker) bekler ve servisi yeniden yoklar. |
-| `Poll.Ready(Result.Ok(()))` | Tek bir istek için bir izin (permit) döndürür. |
-| `Poll.Ready(Result.Err(error))` | Bu hatayı döndürür ve future'ı tamamlar. |
-
-`Poll.Pending` döndüren bir servis, başka bir yoklama ilerleme kaydedebildiğinde bir uyandırma ayarlar. Bu örnek ilk yoklamasında anında yeniden deneme planlar. Kuyruk destekli bir servis, yer açılana kadar uyandırıcıyı tutabilir.
+| `Poll.Pending` | Kayıtlı uyandırıcı bildirimde bulunana dek askıya alır ve yeniden yoklar |
+| `Poll.Ready(Result.Ok(()))` | Tek bir `dispatch` yetkisi veren `Result.Ok(permit)` olarak çözümlenir |
+| `Poll.Ready(Result.Err(error))` | `Result.Err(error)` ile tamamlanır |
 
 ```verum
 mount core.net.weft.service.{Service, Permit, ready};
-mount core.async.poll.Poll;
-mount core.async.waker.Context;
+mount core.async.poll.{Poll};
+mount core.async.waker.{Context};
 
 type Counter is { polls: Int, total: Int };
 
@@ -53,13 +66,35 @@ async fn add(counter: &mut Counter, amount: Int) -> Result<Int, Int> {
 }
 ```
 
-`Permit` ve `PollReadyFuture` doğrusal (`affine`) türlerdir ve `dispatch` iznini tüketir. Aynı servisten yeni bir izin istemeden önce elinizdeki izni kullanmayı bitirin. Derleyici, taşınmış bir izin üzerinden ikinci bir dağıtımı reddeder. Çağırıcılar ayrıca ayrı `await` ifadeleri boyunca özel erişimi korumalıdır. Tamamlanmış bir hazırlık future'ını yeniden yoklamak paniğe yol açar.
+- `Permit` ve `PollReadyFuture` `affine` türlerdir; `dispatch` içinde `permit` tüketmek `&mut S` ödüncünü serbest bırakır, böylece sonrasında yeni bir izin istenebilir.
+- Zaten `Poll.Ready` döndürmüş bir `PollReadyFuture` üzerinde yeniden yoklama yapmak paniğe yol açar.
 
-## Bir servisi katmanla sarmalama {#wrap-a-service-with-a-layer}
+## `Layer<Inner>`, `ServiceBuilder<S>` ve `Identity` {#layer-servicebuilder-and-identity}
 
-`ServiceBuilder.new(inner)` iç değerin sahipliğini alır. `layer` yöntemi `self` ve `L: Layer<S>` olmak üzere `&L` türünde bir katman argümanı alır. `layer.wrap(inner)` çağrısını yapar ve bir `ServiceBuilder<L.Wrapped>` döndürür. Ardışık her çağrı bir önceki sonucu sarmalar. `build()` son değeri döndürür.
+```verum
+public type Layer<Inner> is protocol {
+    type Wrapped;
+    fn wrap(&self, inner: Inner) -> Self.Wrapped;
+};
 
-Bir katman kendi durumuna bir referans döndürebilir. Çağırıcı, sonuç kullanımda olduğu sürece o katmanı canlı tutmalıdır.
+public type ServiceBuilder<S> is {
+    inner: S,
+};
+
+implement<S> ServiceBuilder<S> {
+    public fn new(svc: S) -> ServiceBuilder<S>;
+    public fn layer<L: Layer<S>>(self, layer: &L) -> ServiceBuilder<L.Wrapped>;
+    public fn build(self) -> S;
+}
+```
+
+Temel bileşim kuralları:
+
+- **`ServiceBuilder.layer`, `&L` ödünç alır**: `layer` değerini taşımak yerine `&layer` geçirin. Özel bir `Layer`, `&self` ödünç alan bir sarmalayıcı döndürürse, çağıran o katmanı oluşturulan servisin ömrü boyunca canlı tutmalıdır. Standart Weft katmanları (`TimeoutLayer`, `RateLimitLayer`, `ConcurrencyLimitLayer`, `CircuitBreakerLayer`, `RetryLayer`, `SpiffeAuthLayer`) `wrap(&self, inner)` içinde dahili `Shared<...>` tutamaçlarını klonlar; böylece sarmalanmış işleyicileri sahipli ve `'static` olur.
+- **İçten dışa sarmalama**: `.layer(&a).layer(&b)`, `inner` değerini önce `a` ile, sonra o sonucu `b` ile sarmalar; böylece gelen isteklerde önce `b` çalışır ve `a` en içteki işleyiciye daha yakın koşar.
+- **`Identity.new()`**: iç servisi değiştirmeden geçirir; koşullu ara katman yığınları için kullanışlıdır.
+
+### Ödünç alan katman örneği {#borrowing-layer-example}
 
 ```verum
 mount core.net.weft.service.{Layer, ServiceBuilder};
@@ -68,7 +103,7 @@ type Setting is { value: Int };
 
 implement Layer<Int> for Setting {
     type Wrapped = &Int;
-    fn wrap(&self, inner: Int) -> &Int { &self.value }
+    fn wrap(&self, _inner: Int) -> &Int { &self.value }
 }
 
 fn setting_value(layer: &Setting) -> &Int {
@@ -77,17 +112,62 @@ fn setting_value(layer: &Setting) -> &Int {
 }
 ```
 
-`Identity.new()`, `wrap` yöntemi iç değeri değiştirmeden döndüren bir katman sağlar.
+## Çözümlü sunucu örneği: `TimeoutLayer` ile ara katman bileşimi {#worked-server-example-composing-middleware-with-timeoutlayer}
 
-## Bir istek son süresi ayarlama {#set-a-request-deadline}
+Bu örnek bir `Router` yapısını `RateLimitLayer`, `TimeoutLayer` ve `LoadShedLayer` ile sarmalar, ardından `WeftApp` ile bağlar:
 
-Bir `Handler` ile `core.net.weft.timeout` içindeki `TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)` veya `TimeoutLayer.new(duration)` katmanını kullanın. Katmanı referansla `ServiceBuilder.layer`'a geçirin ve `TimeoutHandler` (iç işleyiciyi `Shared<H>` içinde sarmalar) elde etmek için `build()` çağrısı yapın. Her istek yeni bir son süre alır. Pozitif olmayan bir bütçe dağıtımdan önce `WeftError.Timeout` döndürür. Pozitif bir süre gerektiğinde bir sonraki tam milisaniyeye yukarı yuvarlanır.
+```verum
+mount core.net.http.{Method, Response};
+mount core.net.weft.app.{WeftApp};
+mount core.net.weft.backpressure.{RateLimitLayer, LoadShedLayer};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{Handler, WeftRequest};
+mount core.net.weft.response_ext.{resp_text};
+mount core.net.weft.router.{Router};
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.timeout.{TimeoutLayer};
 
-Başarılı bir işleyici yanıtı durumunu ve gövdesini korur. `WeftError.BadRequest` döndüren bir işleyici iletisini korur çünkü `WeftError`'ın `IntoResponse.into_route_result` uygulaması çatı hatalarını `Result.Err` olarak saklar. Özel bir hata kendi `IntoResponse` uygulamasını kullanır; dolayısıyla 422 durum kodlu bir yanıt o durumu korur. Süresi dolan bir istek `WeftError.Timeout` döndürür ve bu da HTTP 504'e eşlenir.
+type PingHandler is ();
 
-Yorumlayıcı, istek görevinin ve alt görevlerinin bitmesini bekler. Askıya alma noktaları bekleyen bir işleyiciyi kesebilir. Engelleyici kod veya kesintiyi yakalayan bir işleyici beklemeyi uzatabilir. Genel istek görevinin yerel (native) indirmesi kullanılamaz.
+implement Handler for PingHandler {
+    type Error = WeftError;
 
-## İlgili belgeler {#related-documentation}
+    async fn handle(&self, _req: WeftRequest) -> Result<Response, WeftError> {
+        Result.Ok(resp_text("pong"))
+    }
+}
 
-- Weft istek işleme ve çıkarıcılar. [İşleyici](./handler)
-- Rota eşleme ve dağıtım. [Yönlendirici](./router)
+async fn run_server() -> Result<(), Text> {
+    let router = Router.new()
+        .route("/ping", Method.Get, PingHandler);
+
+    let rate_limit = RateLimitLayer.new(500, 50);
+    let timeout = TimeoutLayer.ms(2_000);
+    let load_shed = LoadShedLayer.with_retry_after(2);
+
+    // Gelen sıra: load_shed -> timeout -> rate_limit -> router.
+    let app = ServiceBuilder.new(router)
+        .layer(&rate_limit)
+        .layer(&timeout)
+        .layer(&load_shed)
+        .build();
+
+    let server = WeftApp.new(app).bind("127.0.0.1:8080")?;
+    server.serve().await
+}
+```
+
+## İstek başına son süreler (`core.net.weft.timeout`) {#set-a-request-deadline}
+
+`TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)` ve `TimeoutLayer.new(duration)`, herhangi bir `Handler` türünü `TimeoutHandler<H>` içinde sarmalar (iç işleyiciyi `Shared<H>` içinde saklar).
+
+- Her istek yeni bir son süre alır; pozitif olmayan süreler dağıtımdan önce hemen `WeftError.Timeout` döndürür. Pozitif süreler gerektiğinde bir sonraki tam milisaniyeye yukarı yuvarlanır.
+- `WeftError` döndüren bir işleyici (`WeftError.BadRequest` gibi) hatasını `IntoResponse.into_route_result` üzerinden korur. Özel bir hata kendi `IntoResponse` uygulaması aracılığıyla işlenir (örneğin HTTP 422 korunur). Süresi dolmuş bir son süre `WeftError.Timeout` (HTTP 504) döndürür.
+- Yorumlayıcı altında zaman aşımı katmanı istek görevinin ve alt görevlerinin bitmesini bekler; askıya alma noktaları kesintiyi gözlemlerken verimsiz (non-yielding) engelleyici kod beklemeyi uzatabilir. Genel zaman aşımı görevinin yerel indirmesi şu anda kullanılamaz.
+
+## Ayrıca bkz. {#see-also}
+
+- [İşleyici ve FromRequest çıkarıcıları](./handler)
+- [Yönlendirici](./router)
+- [Geri basınç ve yük atma](./backpressure)
+- [Hata modeli](./error)

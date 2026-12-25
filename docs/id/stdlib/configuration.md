@@ -1,49 +1,76 @@
 ---
 sidebar_position: 11
 title: konfigurasi
-description: "Subsistem konfigurasi agnostik-format — model ConfigValue, FormatRegistry, adaptor TOML dan JSON, konversi lintas format dengan pemeriksaan kapabilitas, dan taksonomi ConfigError."
+description: "Subsistem konfigurasi agnostik-format — pusat ConfigValue, FormatRegistry, adaptor TOML 1.0 dan JSON, konversi lintas format dengan pemeriksaan kapabilitas, serta taksonomi ConfigError."
 status: regression-only
 locale: "id"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "3fe6590c9ca0398f"
+canonicalSha256: "21dbb9d503dc7154"
 slug: "/id/docs/stdlib/configuration"
 ---
 
 # `core.configuration` — Subsistem konfigurasi universal {#core-configuration-universal-configuration-subsystem}
 
-Antarmuka terpadu untuk mengurai, menserialisasi, dan mengonversi dokumen konfigurasi lintas format yang terdaftar melalui representasi `ConfigValue` bersama.
+`core.configuration` menyediakan permukaan terpadu pada **Ring 2 (data)** untuk mengurai, menserialisasi, dan mengonversi dokumen konfigurasi lintas format melalui representasi `ConfigValue` bersama. Adaptor bawaan mencakup **TOML 1.0** (`core.configuration.toml`) dan **JSON** (`core.configuration.json`), sedangkan format kustom terhubung ke `FormatRegistry` yang sama melalui protokol `ConfigFormat`.
 
-## Ringkasan arsitektur {#architecture-summary}
+**Kapan memilih `core.configuration` vs `core.encoding`:**
 
-```text
-┌──────────────────────────────────────────────────────────────────────┐
-│ Lapisan 3 — titik masuk: load_text, dump_text, convert, registry     │
-├──────────────────────────────────────────────────────────────────────┤
-│ Lapisan 2 — protokol format + registri, konversi, taksonomi galat    │
-├──────────────────────────────────────────────────────────────────────┤
-│ Lapisan 1 — adaptor format bawaan (TOML dan JSON)                    │
-├──────────────────────────────────────────────────────────────────────┤
-│ Lapisan 0 — nilai (ADT ConfigValue — pusat universal)                │
-└──────────────────────────────────────────────────────────────────────┘
-```
+- Gunakan `core.configuration` untuk berkas konfigurasi yang ditulis manusia (manifes, setelan layanan, dokumen TOML), deteksi otomatis format menurut jalur/ekstensi/MIME, dan konversi lintas format dengan pemeriksaan kapabilitas beserta kebijakan kehilangan (*loss policy*) eksplisit.
+- Gunakan [`core.encoding`](/id/docs/stdlib/encoding) secara langsung untuk pertukaran mesin format-wire (JSON, Base64, hex, varint, JSON Pointer) tanpa abstraksi pusat konfigurasi.
 
-Setiap format konfigurasi mengimplementasikan `ConfigFormat`, mengurai teks menjadi `ConfigValue` dan menserialisasi `ConfigValue` kembali menjadi teks. Konversi antara dua format mana pun disusun melalui `ConfigValue` dan divalidasi terhadap `FormatCapabilities` yang dideklarasikan oleh format tujuan.
-
-## Tata letak {#layout}
-
-| Berkas | Isi di dalamnya |
-|---|---|
-| `mod.vr` | Ekspor ulang, `builtin_registry`, `load_text`, `load_text_for_path`, `dump_text`, `convert` |
-| `value.vr` | ADT `ConfigValue`, predikat (`is_*`), pengakses (`as_*`), `type_name`, pembantu konstruktor |
-| `format.vr` | `ConfigFormat`, `ConfigFormatOptions`, `FormatCapabilities`, `FormatRegistry` |
-| `convert.vr` | `LossPolicy`, `ConversionWarning`, `ConvertedDocument`, `convert_value_to_text`, `convert_text`, `validate_conversion` |
-| `error.vr` | `FormatId`, `ConfigError`, `ConfigErrorKind`, `ConfigErrorCategory`, `config_err`, `with_path`, `category` |
-| `toml.vr` | Pengurai TOML 1.0 (`parse`, `parse_table`), penulis (`stringify`, `stringify_pretty`), dan adaptor `TomlFormat` |
-| `json.vr` | Adaptor JSON (`JsonFormat`) yang dibangun di atas `core.encoding.json` (`to_config_value`, `from_config_value`, `from_json_error`) |
-
-## ConfigValue — pusat kategoris {#configvalue-the-categorical-hub}
+## Mulai cepat {#quick-start}
 
 ```verum
+mount core.configuration.{
+    ConfigError, LossPolicy, convert, format_id_json, format_id_toml, load_text_for_path,
+};
+mount core.configuration.value.{as_int, as_string, as_table};
+
+fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
+    // Auto-detect format from filename extension via builtin_registry().
+    let doc = load_text_for_path(toml_source, &"Verum.toml")?;
+    let root = as_table(&doc).unwrap();
+    let name = as_string(root.get(&"name").unwrap()).unwrap();
+    let port = as_int(root.get(&"port").unwrap()).unwrap();
+    assert(!name.is_empty());
+    assert(port > 0);
+
+    // Convert TOML -> JSON, rejecting any lossy coercion.
+    let converted = convert(toml_source, &format_id_toml(), &format_id_json(), LossPolicy.Reject)?;
+    Result.Ok(converted.text)
+}
+```
+
+## Tata letak modul {#module-layout}
+
+| Berkas | Isi |
+| --- | --- |
+| `mod.vr` | Ekspor ulang akar, `builtin_registry`, `load_text`, `load_text_for_path`, `dump_text`, `convert`. |
+| `value.vr` | ADT 14-varian `ConfigValue`, predikat (`is_*`), pengakses (`as_*`), `type_name`, konstruktor. |
+| `format.vr` | `ConfigFormat`, `ConfigFormatOptions`, `FormatCapabilities`, `FormatRegistry`, pembantu pencarian & deteksi. |
+| `convert.vr` | `LossPolicy`, `ConversionWarning`, `ConvertedDocument`, `convert_value_to_text`, `convert_text`, `validate_conversion`. |
+| `error.vr` | `FormatId`, `ConfigError`, `ConfigErrorKind`, `ConfigErrorCategory`, `config_err`, `with_path`, `category`, `config_error_kind_name`, dan pembantu `format_id_*` kanonis. |
+| `toml.vr` | Parser TOML 1.0 (`parse`, `parse_table`), penyerialisasi (`stringify`, `stringify_pretty`), `TomlValue`, `TomlError`, `TomlErrorKind`, `to_config_value`, `from_config_value`, `TomlFormat`, `toml_format`, `register`. |
+| `json.vr` | Adaptor JSON (`JsonFormat`, `json_format`) di atas `core.encoding.json` dengan `json_to_config_value`, `json_from_config_value`, `from_json_error`, dan `register_json_format`. |
+
+## Titik masuk tingkat atas (`core.configuration`) {#top-level-entry-points-core-configuration}
+
+Akar modul memelihara registri singleton yang diinisialisasi secara malas (`builtin_registry()`) yang memublikasikan adaptor TOML dan JSON pada akses pertama.
+
+| Fungsi | Tanda tangan | Perilaku |
+| --- | --- | --- |
+| `builtin_registry` | `fn builtin_registry() -> &'static FormatRegistry` | Mengembalikan registri bersama yang telah diisi terlebih dahulu dengan TOML dan JSON. |
+| `load_text` | `fn load_text(text: &Text, format_id: &FormatId) -> Result<ConfigValue, ConfigError>` | Mengurai `text` menggunakan adaptor terdaftar untuk `format_id`. |
+| `load_text_for_path` | `fn load_text_for_path(text: &Text, filename: &Text) -> Result<ConfigValue, ConfigError>` | Mendeteksi otomatis format dari ekstensi `filename` dan mengurai `text`. |
+| `dump_text` | `fn dump_text(value: &ConfigValue, format_id: &FormatId) -> Result<Text, ConfigError>` | Menserialisasi `value` menggunakan adaptor terdaftar untuk `format_id`. |
+| `convert` | `fn convert(text: &Text, src_id: &FormatId, dst_id: &FormatId, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | Mengurai dengan `src_id`, menerapkan pemeriksaan kapabilitas di bawah `policy`, dan menserialisasi dengan `dst_id`. |
+
+## `ConfigValue` — Pusat nilai universal {#configvalue-universal-value-hub}
+
+`ConfigValue` menurunkan `Clone` serta mengimplementasikan `PartialEq` dan `Eq` struktural. Setiap adaptor format mengurai ke dalam `ConfigValue` dan menserialisasi varian yang didukung kembali menjadi teks.
+
+```verum
+@derive(Clone)
 public type ConfigValue is
       ConfigNull
     | ConfigBool(Bool)
@@ -61,45 +88,135 @@ public type ConfigValue is
     | ConfigTagged(Text, Heap<ConfigValue>);
 ```
 
-`core.configuration.value` juga menyediakan predikat tipe (`is_null`, `is_bool`, `is_int`, `is_float`, `is_number`, `is_string`, `is_bytes`, `is_datetime`, `is_duration`, `is_array`, `is_table`, `is_tagged`), pengakses yang mengembalikan `Maybe` (`as_bool`, `as_int`, `as_float`, `as_string`, `as_bytes`, `as_array`, `as_table`), `type_name`, serta pintasan konstruktor (`null`, `bool_v`, `int_v`, `float_v`, `string_v`, `array_v`, `table_v`, `empty_table`, `empty_array`).
+### Predikat, pengakses, dan konstruktor {#predicates-accessors-and-constructors}
 
-`FormatRegistry` menyimpan setiap adaptor terdaftar di balik `Shared<dyn ConfigFormat>`. `get_format` mencari pengidentifikasi terdaftarnya dan mengembalikan pegangan ke adaptor yang sama. Deteksi jalur, ekstensi, dan MIME (`detect_by_path`, `detect_by_extension`, `detect_by_mime`) membandingkan secara tidak peka huruf besar/kecil dan memanggil adaptor setelah melepaskan kunci baca registri. Pengidentifikasi, ekstensi, atau tipe MIME yang tidak ada menghasilkan `Maybe.None`. Mendaftarkan pengidentifikasi yang sama dua kali mengembalikan `Result.Err`.
+Seluruh fungsi di bawah didefinisikan di `core.configuration.value` dan diekspor ulang pada `core.configuration`:
 
-Interpreter saat ini melaporkan galat ketika pemilik bersama terakhir dari `dyn ConfigFormat` terdaftar dihancurkan, setelah pencarian dan pemanggilan adaptor yang berhasil.
+| Kelompok | Fungsi | Catatan |
+| --- | --- | --- |
+| Predikat (`&ConfigValue -> Bool`) | `is_null`, `is_bool`, `is_int`, `is_float`, `is_number`, `is_string`, `is_bytes`, `is_datetime`, `is_duration`, `is_array`, `is_table`, `is_tagged` | `is_number` cocok dengan `ConfigInt` atau `ConfigFloat`; `is_datetime` cocok dengan keempat varian temporal. |
+| Pengakses nilai | `as_bool(&ConfigValue) -> Maybe<Bool>`, `as_int(&ConfigValue) -> Maybe<Int>`, `as_float(&ConfigValue) -> Maybe<Float>` | `as_float` juga memperlebar `ConfigInt` menjadi `Float`. |
+| Pengakses pinjaman | `as_string -> Maybe<&Text>`, `as_bytes -> Maybe<&List<Byte>>`, `as_array -> Maybe<&List<ConfigValue>>`, `as_table -> Maybe<&Map<Text, ConfigValue>>` | Meminjam muatan tanpa mengklona. |
+| Diagnostik | `type_name(&ConfigValue) -> Text` | Mengembalikan `"null"`, `"bool"`, `"int"`, `"float"`, `"string"`, `"bytes"`, `"offset-datetime"`, `"local-datetime"`, `"local-date"`, `"local-time"`, `"duration"`, `"array"`, `"table"`, atau `"tagged:<tag>"`. |
+| Konstruktor | `null()`, `bool_v(Bool)`, `int_v(Int)`, `float_v(Float)`, `string_v(Text)`, `array_v(List<ConfigValue>)`, `table_v(Map<Text, ConfigValue>)`, `empty_table()`, `empty_array()` | Pembangun nilai ringkas untuk konstruksi terprogram. |
 
-Adaptor mengurai teks sumber menjadi `ConfigValue` dan menserialisasi nilai yang didukung kembali menjadi teks. Pemanggil dapat meneruskan nilai yang dihasilkan oleh satu adaptor ke adaptor lainnya.
+## `ConfigFormat`, `FormatCapabilities`, dan `FormatRegistry` {#configformat-formatcapabilities-and-formatregistry}
 
-## Protokol format dan opsi {#format-protocol-and-options}
+### Protokol `ConfigFormat` dan `ConfigFormatOptions` {#configformat-protocol-and-configformatoptions}
 
-`ConfigFormat` memperluas `Send + Sync` dan mengidentifikasi adaptor melalui `format_id()`, `display_name()`, `extensions()`, dan `mime_types()`. Metode `parse` dan `stringify` miliknya mengonversi antara teks dan `ConfigValue`. Metode padanannya `parse_with_options` dan `stringify_with_options` menerima argumen `&ConfigFormatOptions`.
+`ConfigFormat` memperluas `Send + Sync` sehingga adaptor dapat dibagikan secara aman lintas thread di dalam `FormatRegistry`:
 
-`ConfigFormatOptions.payload` adalah `ConfigValue` publik. `empty_options()` membangun tabel kosong. Adaptor yang hanya menerima nilai bawaan ini memanggil `options.require_empty(format_id)`. Tabel tidak kosong atau nilai lainnya mengembalikan `ConfigErrorKind.UnsupportedFeature` dengan pengidentifikasi format tersebut, koordinat sumber bernilai nol, dan `Maybe.None` sebagai jalurnya.
-
-`capabilities()` mengembalikan `FormatCapabilities` dengan bidang publik yang dapat diperiksa pemanggil sebelum konversi. `default_capabilities()` menyetel `has_null`, `has_heterogeneous_arrays`, dan `single_root` ke `true`. Pelestarian komentar, bita, tanggal-waktu dengan offset dan lokal, durasi, referensi, serta pelestarian urutan kunci bernilai bawaan `false`. Setiap adaptor menyediakan kapabilitas yang didukung oleh kodeknya.
-
-Adaptor TOML (`toml_format()`) melaporkan `has_heterogeneous_arrays` sebagai `true`. Sebagai contoh, `parse_table` membaca `items = [1, true, "two"]` sebagai bilangan bulat, boolean, dan string secara berurutan. Tabel TOML menggunakan `Map`, sehingga `preserves_key_order` bernilai `false`. Penulis TOML mengeluarkan nama tabel dan kunci dalam urutan terurut serta mempertahankan urutan entri larik, termasuk larik tabel.
-
-Adaptor JSON (`json_format()`) mempertahankan bilangan bulat, nilai titik-ambang, string, boolean, null, larik, dan objek. Penulisnya mengembalikan `ConfigErrorKind.InvalidNumber` untuk bilangan titik-ambang tidak hingga dan `ConfigErrorKind.UnsupportedFeature` untuk nilai seperti bita, tanggal, dan durasi. Dokumen yang rusak membawa nomor baris, kolom, dan offset bita dari pengurai JSON.
-
-Untuk konversi lintas format, `convert_value_to_text` dan `convert_text` menerapkan kapabilitas yang dideklarasikan oleh tujuan (dan `validate_conversion(value, dst_caps)` melaporkan fitur yang akan hilang tanpa menulis keluaran). Dengan `LossPolicy.AcceptWithWarnings`, nilai bita yang ditujukan untuk JSON menjadi string dalam alfabet Base64 standar dengan pengisian (*padded*). `ConvertedDocument` yang dikembalikan memaparkan `text` dan `warnings`. Setiap `ConversionWarning` mengidentifikasi `feature` asli, representasi `coerced_to`-nya, dan `path` pada dokumen sumber. Gunakan `LossPolicy.Reject` untuk mengembalikan galat `ConfigErrorKind.LossyConversion` ketika tujuan tidak dapat merepresentasikan nilai secara langsung, atau `LossPolicy.Accept` untuk memaksa konversi secara diam-diam.
-
-## Titik masuk tingkat atas {#top-level-entry-points}
-
-`core.configuration` mengekspor registri bawaan yang diinisialisasi secara malas (`builtin_registry()`) yang sudah diisi dengan adaptor TOML dan JSON, bersama empat fungsi bantu:
-
-```text
-builtin_registry() -> &'static FormatRegistry
-load_text(text: &Text, format_id: &FormatId) -> Result<ConfigValue, ConfigError>
-load_text_for_path(text: &Text, filename: &Text) -> Result<ConfigValue, ConfigError>
-dump_text(value: &ConfigValue, format_id: &FormatId) -> Result<Text, ConfigError>
-convert(text: &Text, src_id: &FormatId, dst_id: &FormatId, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>
+```verum
+public type ConfigFormat is protocol extends Send + Sync {
+    fn format_id(&self) -> FormatId;
+    fn display_name(&self) -> Text;
+    fn extensions(&self) -> List<Text>;
+    fn mime_types(&self) -> List<Text>;
+    fn capabilities(&self) -> FormatCapabilities;
+    fn parse(&self, source: &Text) -> Result<ConfigValue, ConfigError>;
+    fn parse_with_options(&self, source: &Text, options: &ConfigFormatOptions) -> Result<ConfigValue, ConfigError>;
+    fn stringify(&self, value: &ConfigValue) -> Result<Text, ConfigError>;
+    fn stringify_with_options(&self, value: &ConfigValue, options: &ConfigFormatOptions) -> Result<Text, ConfigError>;
+};
 ```
 
-Adaptor kustom yang mengimplementasikan `ConfigFormat` dapat ditambahkan ke registri privat yang dibuat dengan `registry_new()` atau ke `builtin_registry()` melalui `register_format`.
+`ConfigFormatOptions` membawa `payload: ConfigValue` publik. `empty_options()` membangun tabel kosong; adaptor tanpa opsi yang dapat dikonfigurasi memanggil `options.require_empty(format_id)`, yang mengembalikan `ConfigErrorKind.UnsupportedFeature` pada payload yang tidak kosong.
+
+### `FormatCapabilities` {#formatcapabilities}
+
+Setiap bidang `FormatCapabilities` adalah `Bool` publik. `default_capabilities()` mengaktifkan `has_null`, `has_heterogeneous_arrays`, dan `single_root` serta menyetel semua bidang lain ke `false`:
+
+| Bidang | `default_capabilities()` / `JsonFormat` | `TomlFormat` |
+| --- | --- | --- |
+| `preserves_comments` | `false` | `false` |
+| `has_null` | `true` | `false` |
+| `has_bytes` | `false` | `false` |
+| `has_offset_datetime` | `false` | `true` |
+| `has_local_datetime` | `false` | `true` |
+| `has_duration` | `false` | `false` |
+| `has_references` | `false` | `false` |
+| `has_heterogeneous_arrays` | `true` | `true` |
+| `preserves_key_order` | `false` | `false` |
+| `single_root` | `true` | `true` |
+
+### `FormatRegistry` {#formatregistry}
+
+`FormatRegistry` menyimpan entri `Shared<dyn ConfigFormat>` di bawah `RwLock`. Pencarian mengklona handle `Shared` dan melepaskan kunci baca sebelum menjalankan kode adaptor. Pencarian ekstensi, jalur, dan MIME bersifat tidak peka huruf besar/kecil ASCII (*case-insensitive*).
+
+| Fungsi | Tanda tangan | Deskripsi |
+| --- | --- | --- |
+| `registry_new` | `fn registry_new() -> FormatRegistry` | Membuat registri privat kosong. |
+| `register_format` | `fn register_format(reg: &FormatRegistry, fmt: Shared<dyn ConfigFormat>) -> Result<(), Text>` | Mendaftarkan adaptor; menolak `format_id` ganda. |
+| `get_format` | `fn get_format(reg: &FormatRegistry, id: &FormatId) -> Maybe<Shared<dyn ConfigFormat>>` | Mencari berdasarkan `FormatId` persis. |
+| `detect_by_extension` | `fn detect_by_extension(reg: &FormatRegistry, ext: &Text) -> Maybe<Shared<dyn ConfigFormat>>` | Mencocokkan ekstensi (tanpa titik awal), tidak peka huruf besar/kecil. |
+| `detect_by_path` | `fn detect_by_path(reg: &FormatRegistry, path: &Text) -> Maybe<Shared<dyn ConfigFormat>>` | Mengekstrak ekstensi segmen jalur akhir lalu mencocokkannya. |
+| `detect_by_mime` | `fn detect_by_mime(reg: &FormatRegistry, mime: &Text) -> Maybe<Shared<dyn ConfigFormat>>` | Mencocokkan tipe MIME terdaftar, tidak peka huruf besar/kecil. |
+| `registered_ids` | `fn registered_ids(reg: &FormatRegistry) -> List<FormatId>` | Mengambil snapshot seluruh nilai `FormatId` yang terdaftar. |
+
+:::note{title="Catatan destruktor interpreter"}
+Di bawah interpreter, menghancurkan pemilik `Shared<dyn ConfigFormat>` terakhir setelah pencarian registri dan pemanggilan adaptor yang berhasil saat ini melaporkan galat pembersihan.
+:::
+
+## Konversi lintas format dan `LossPolicy` {#cross-format-conversion-and-losspolicy}
+
+`core.configuration.convert` menggabungkan penguraian, pemeriksaan kapabilitas, koersi, dan serialisasi:
+
+| Item | Tanda tangan / Bidang | Deskripsi |
+| --- | --- | --- |
+| `LossPolicy` | `Reject`, `Accept`, `AcceptWithWarnings` | Memilih apakah fitur tujuan yang tidak didukung akan gagal (`ConfigErrorKind.LossyConversion`), dikoersi secara diam-diam, atau dikoersi dengan peringatan terstruktur. |
+| `ConversionWarning` | `{ public feature: Text, public coerced_to: Text, public path: Text }` | Menjelaskan satu nilai yang dikoersi dan jalur titik/indeksnya (`""` pada akar). |
+| `ConvertedDocument` | `{ public text: Text, public warnings: List<ConversionWarning> }` | Teks tujuan ditambah peringatan yang dikumpulkan (kosong di bawah `Reject` dan `Accept`). |
+| `validate_conversion` | `fn validate_conversion(value: &ConfigValue, dst_caps: &FormatCapabilities) -> List<Text>` | Penelusuran uji-coba yang mengembalikan entri `"<path>: <feature>"` untuk setiap nilai yang akan hilang; daftar kosong berarti nirkehilangan (*lossless*). |
+| `convert_value_to_text` | `fn convert_value_to_text(value: &ConfigValue, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | Mengkoersi `value` ke `dst.capabilities()` di bawah `policy` lalu mengubahnya menjadi string. |
+| `convert_text` | `fn convert_text(source: &Text, src: &dyn ConfigFormat, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | Mengurai `source` dengan `src`, lalu menjalankan `convert_value_to_text` ke dalam `dst`. |
+
+Ketika `policy` bernilai `Accept` atau `AcceptWithWarnings`, fitur yang tidak ada pada `FormatCapabilities` tujuan dikoersi sebagai berikut:
+
+| Varian sumber | Kapabilitas tujuan yang diperiksa | Representasi hasil koersi |
+| --- | --- | --- |
+| `ConfigNull` | `has_null` | String kosong `""` (`coerced_to: "empty-string"`). |
+| `ConfigBytes` | `has_bytes` | String Base64 ber-padding standar (`coerced_to: "base64-string"`). |
+| `ConfigOffsetDateTime` | `has_offset_datetime` | String RFC 3339 (`coerced_to: "string"`). |
+| `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | String RFC 3339 (`coerced_to: "string"`). |
+| `ConfigDuration` | `has_duration` | Teks durasi ringkas (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`). |
+| `ConfigTagged(tag, payload)` | *(selalu lossy)* | Melepas tag dan secara rekursif mengkoersi `payload` (`coerced_to: "untagged-payload"`). |
+| `ConfigArray` heterogen | `has_heterogeneous_arrays` | Larik string `type_name` elemen (`coerced_to: "string-array"`). |
+
+## Adaptor format bawaan {#built-in-format-adapters}
+
+### `core.configuration.toml` — TOML 1.0 {#core-configuration-toml-toml-1-0}
+
+`core.configuration.toml` mengimplementasikan parser dan penyerialisasi [TOML 1.0.0](https://toml.io/en/v1.0.0) yang ketat dengan batas sumber daya bawaan (kedalaman 128, string 32 MiB, larik 1.000.000 elemen, tabel 1.000.000 kunci).
+
+- **`TomlValue` (10 varian):** `TomlString(Text)`, `TomlInt(Int)`, `TomlFloat(Float)`, `TomlBool(Bool)`, `TomlOffsetDateTime(Rfc3339Time)`, `TomlLocalDateTime(Rfc3339Time)`, `TomlLocalDate(Rfc3339Time)`, `TomlLocalTime(Rfc3339Time)`, `TomlArray(List<TomlValue>)`, `TomlTable(Map<Text, TomlValue>)`.
+- **`TomlError` & `TomlErrorKind`:** `TomlError` memaparkan `kind(&self) -> &TomlErrorKind` dan `position(&self) -> (Int, Int)` (baris berindeks-1 dan kolom bita UTF-8) serta mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq`. `TomlErrorKind` memiliki 16 varian (`UnexpectedEof`, `UnexpectedChar`, `InvalidEscape`, `InvalidNumber`, `InvalidUnicode`, `InvalidDateTime`, `DuplicateKey`, `DepthLimit`, `StringTooLong`, `TableTooLarge`, `ArrayTooLarge`, `TrailingGarbage`, `EmptyKey`, `KeyAfterValue`, `RedefineSuperTable`, `TypeMismatchInArray`).
+
+| Fungsi | Tanda tangan | Deskripsi |
+| --- | --- | --- |
+| `parse` | `fn parse(source: &Text) -> Result<TomlValue, TomlError>` | Mengurai dokumen TOML sebagai `TomlValue.TomlTable`. |
+| `parse_table` | `fn parse_table(source: &Text) -> Result<Map<Text, TomlValue>, TomlError>` | Mengurai langsung ke dalam peta tabel akar. |
+| `stringify` | `fn stringify(value: &TomlValue) -> Text` | Representasi sebaris yang ringkas. |
+| `stringify_pretty` | `fn stringify_pretty(value: &TomlValue) -> Text` | Tata letak tabel multi-baris dengan kunci/subtabel terurut sambil mempertahankan urutan elemen array-of-tables. |
+| `to_config_value` | `fn to_config_value(t: &TomlValue) -> ConfigValue` | Penyematan nirkehilangan ke dalam `ConfigValue`. |
+| `from_config_value` | `fn from_config_value(v: &ConfigValue) -> Result<TomlValue, ConfigError>` | Inversi parsial; menolak `ConfigNull`, `ConfigBytes`, `ConfigDuration`, dan `ConfigTagged` dengan `UnsupportedFeature`. |
+| `toml_format` / `TomlFormat` | `fn toml_format() -> TomlFormat` | Adaptor `ConfigFormat` (`format_id = "toml"`, ekstensi `"toml"`, MIME `"application/toml"` dan `"text/x-toml"`). |
+| `register` | `fn register(reg: &FormatRegistry) -> Result<(), Text>` | Mendaftarkan `TomlFormat` ke dalam `reg`. |
+
+### `core.configuration.json` — JSON {#core-configuration-json-json}
+
+`core.configuration.json` membungkus `core.encoding.json` sebagai adaptor `ConfigFormat` (`format_id = "json"`, ekstensi `"json"`, MIME `"application/json"`). Berbeda dengan `core.configuration.toml`, pembantu konversinya membawa awalan `json_`:
+
+| Fungsi | Tanda tangan | Deskripsi |
+| --- | --- | --- |
+| `json_format` / `JsonFormat` | `fn json_format() -> JsonFormat` | Mengonstruksi adaptor `ConfigFormat` JSON. |
+| `json_to_config_value` | `fn json_to_config_value(value: &JsonValue) -> ConfigValue` | Penyematan nirkehilangan yang mempertahankan `JsonInt`, `JsonFloat`, `JsonNull`, larik, dan objek. |
+| `json_from_config_value` | `fn json_from_config_value(value: &ConfigValue) -> Result<JsonValue, ConfigError>` | Menolak float tak-berhingga (`InvalidNumber`) dan varian non-JSON seperti bita, datetime, durasi, serta nilai bertag (`UnsupportedFeature`). |
+| `from_json_error` | `fn from_json_error(error: JsonError) -> ConfigError` | Menerjemahkan `JsonError` sambil mempertahankan baris, kolom, offset bita, dan pesan. |
+| `register_json_format` | `fn register_json_format(registry: &FormatRegistry) -> Result<(), Text>` | Mendaftarkan `JsonFormat` ke dalam `registry`. |
 
 ## Taksonomi galat {#error-taxonomy}
 
-`ConfigError` membawa format yang melaporkannya, jenis terstruktur, dan pesan. Pemanggil dapat membaca setiap bidang secara langsung. Untuk galat yang berlokasi di sumber, `line` dan `column` dimulai dari satu. Kolom menghitung bita UTF-8 dari awal baris. `byte_offset` menghitung bita dari awal dokumen, dimulai dari nol.
+Sebuah `ConfigError` membawa `format_id` asal, `kind` terstruktur, koordinat sumber (`line` dan `column` berindeks-1 dengan kolom bita UTF-8; `byte_offset` berindeks-0), `message` yang dapat dibaca manusia, dan `path` dokumen opsional:
 
 ```verum
 public type ConfigError is {
@@ -113,26 +230,31 @@ public type ConfigError is {
 };
 ```
 
-`config_err` membangun galat dengan `path` disetel ke `Maybe.None`. `with_path(error, path)` mengembalikan galat dengan jalur dokumen tersebut dan mempertahankan format, jenis, posisi sumber, serta pesannya. `config_error_kind_name(&kind)` mengembalikan nama varian kanonis, dan `category(&kind)` memetakan setiap `ConfigErrorKind` ke dalam lima tingkat `ConfigErrorCategory` (`EcClient`, `EcUpstream`, `EcResource`, `EcConversion`, `EcInternal`).
+- `config_err(format_id, kind, line, column, byte_offset, message) -> ConfigError` menyetel `path` ke `Maybe.None`.
+- `with_path(err: ConfigError, path: Text) -> ConfigError` melampirkan `Maybe.Some(path)` sambil mempertahankan seluruh bidang lainnya.
+- `category(k: &ConfigErrorKind) -> ConfigErrorCategory` memetakan setiap jenis ke `ConfigErrorCategory` lima tingkat (`EcClient`, `EcUpstream`, `EcResource`, `EcConversion`, `EcInternal`).
+- `core.configuration.error.config_error_kind_name(k: &ConfigErrorKind) -> Text` mengembalikan nama varian kanonis. Perhatikan bahwa `config_error_kind_name` berada di **`core.configuration.error`** dan **tidak** diekspor ulang pada akar `core.configuration`.
 
-`core.configuration.error` menyediakan pembantu `FormatId` kanonis (`format_id_toml`, `format_id_json`, `format_id_yaml`, `format_id_jsonc`, `format_id_json5`, `format_id_ini`, `format_id_properties`, `format_id_hcl`, `format_id_hocon`, `format_id_nestedtext`, `format_id_kdl`, `format_id_cue`, `format_id_dhall`). Hanya TOML dan JSON yang menyertakan adaptor bawaan; pengidentifikasi lainnya tersedia untuk adaptor kustom atau eksternal. `core.configuration.json.from_json_error` menerjemahkan `JsonError` menjadi `ConfigError` sambil mempertahankan koordinat dan pesan yang dilaporkannya.
+### `FormatId` dan pembantu kanonis {#formatid-and-canonical-helpers}
 
-`FormatId` menerima 1–32 bita ASCII: bita pertama harus berupa huruf kecil `a`–`z`, dan sisanya dapat berupa huruf kecil, angka, `_`, atau `-`. Tipe ini adalah `Text` yang disempurnakan dengan implementasi eksplisit `PartialEq`, `Eq`, `Clone`, `Hash`, dan `Debug`. Perbandingan dan hashing mengamati teks di balik layar melalui pinjaman baca-saja; pengidentifikasi yang sama memiliki hash yang sama dengan pembawa teksnya. Pemformatan debug membungkus pengidentifikasi yang tervalidasi langsung dalam tanda kutip ganda karena alfabet ASCII yang diizinkan tidak mengandung karakter yang memerlukan pelolosan (*escaping*).
+`FormatId` adalah `Text` terperhalus yang menerima 1–32 bita ASCII: bita pertama harus huruf kecil `a`–`z`, dan bita sisanya boleh `a`–`z`, `0`–`9`, `_`, atau `-`. Tipe ini mengimplementasikan `PartialEq`, `Eq`, `Clone`, `Hash`, dan `Debug` langsung di atas pembawa `Text` dasarnya.
 
-`kind` mengidentifikasi kegagalan tertentu:
+`core.configuration.error` (diekspor ulang pada akar) mendefinisikan 13 pabrik `FormatId` kanonis: `format_id_toml`, `format_id_json`, `format_id_yaml`, `format_id_jsonc`, `format_id_json5`, `format_id_ini`, `format_id_properties`, `format_id_hcl`, `format_id_hocon`, `format_id_nestedtext`, `format_id_kdl`, `format_id_cue`, dan `format_id_dhall`. Hanya TOML dan JSON yang menyertakan adaptor bawaan; pengidentifikasi sisanya dicadangkan untuk adaptor kustom yang didaftarkan dengan `FormatRegistry`.
 
-| Kelompok | Jenis |
-|---|---|
-| Sintaktis | `UnexpectedEof` `UnexpectedChar` `InvalidEscape` `InvalidNumber` `InvalidUnicode` `InvalidDateTime` `InvalidDuration` `InvalidIndent` `InvalidEncoding` `TrailingGarbage` |
-| Struktural | `EmptyKey` `DuplicateKey` `KeyAfterValue` `RedefineSuperTable` `TypeMismatchInArray` `UnclosedBlock` |
-| Batas sumber daya | `DepthLimit` `StringTooLong` `TableTooLarge` `ArrayTooLarge` `TotalSizeExceeded` |
-| Semantik / skema | `SchemaViolation` `RefinementViolation` `UnknownField` `ValueOutOfRange` `InvalidReference` `CircularReference` |
-| Konversi | `LossyConversion` `UnsupportedFeature` |
-| I/O | `IoFileNotFound` `IoPermissionDenied` `IoOther` |
+### Varian `ConfigErrorKind` {#configerrorkind-variants}
 
-## Contoh komposisi {#composition-example}
+| Kelompok | `ConfigErrorCategory` | Varian |
+| --- | --- | --- |
+| Sintaktis | `EcClient` | `UnexpectedEof`, `UnexpectedChar`, `InvalidEscape`, `InvalidNumber`, `InvalidUnicode`, `InvalidDateTime`, `InvalidDuration`, `InvalidIndent`, `InvalidEncoding`, `TrailingGarbage` |
+| Struktural | `EcClient` | `EmptyKey`, `DuplicateKey`, `KeyAfterValue`, `RedefineSuperTable`, `TypeMismatchInArray`, `UnclosedBlock` |
+| Semantik / skema | `EcClient` | `SchemaViolation`, `RefinementViolation`, `UnknownField`, `ValueOutOfRange`, `InvalidReference`, `CircularReference` |
+| Batas sumber daya | `EcResource` | `DepthLimit`, `StringTooLong`, `TableTooLarge`, `ArrayTooLarge`, `TotalSizeExceeded` |
+| Konversi | `EcConversion` | `LossyConversion`, `UnsupportedFeature` |
+| I/O | `EcUpstream` | `IoFileNotFound`, `IoPermissionDenied`, `IoOther` |
 
-Fungsi ini mengonversi dokumen TOML yang berisi nilai-nilai kompatibel JSON. Misalnya, `answer = 42` menghasilkan `{"answer":42}`. Pemanggil menerima galat penguraian atau serialisasi jika salah satu operasi gagal.
+## Contoh terapan TOML ↔ JSON {#worked-toml-json-examples}
+
+### Komposisi adaptor langsung (himpunan bagian nirkehilangan) {#direct-adapter-composition-lossless-subset}
 
 ```verum
 mount core.configuration.error.ConfigError;
@@ -146,14 +268,60 @@ fn toml_to_json(source: &Text) -> Result<Text, ConfigError> {
 }
 ```
 
-Gunakan `core.base.env.vars()` untuk membaca cuplikan (*snapshot*) lingkungan proses. Setiap iterasi menghasilkan pasangan `(Text, Text)` yang berisi nama dan nilainya.
+### Konversi dengan pemeriksaan kapabilitas beserta peringatan {#capability-checked-conversion-with-warnings}
+
+Ketika dokumen TOML berisi datetime natif (yang tidak dimiliki JSON), `LossPolicy.AcceptWithWarnings` mengkoersinya menjadi string RFC 3339 dan melaporkan jalur dokumen yang tepat:
 
 ```verum
-mount core.base.env.{vars};
+mount core.configuration.{
+    ConfigError, ConvertedDocument, LossPolicy, convert_text,
+};
+mount core.configuration.json.json_format;
+mount core.configuration.toml.toml_format;
 
-for (key, value) in vars() {
-    // lipat ke dalam hamparan Anda sendiri sesuai strategi penggabungan yang diinginkan
+fn export_manifest_json(toml_doc: &Text) -> Result<ConvertedDocument, ConfigError> {
+    let src = toml_format();
+    let dst = json_format();
+    let converted = convert_text(toml_doc, &src, &dst, LossPolicy.AcceptWithWarnings)?;
+    for w in converted.warnings.iter() {
+        print(f"coerced {w.path}: {w.feature} -> {w.coerced_to}");
+    }
+    Result.Ok(converted)
 }
 ```
 
-Tidak ada pemuat skema bertipe bawaan, penggabung hamparan rekursif, atau interpolator lingkungan di dalam `core.configuration`. Kode aplikasi merakit nilai bawaan, dokumen terurai, dan hamparan lingkungan secara langsung dari `ConfigValue`, `ConfigFormat`, dan `core.base.env.vars()`.
+### Melapiskan variabel lingkungan {#layering-environment-variables}
+
+`core.configuration` tidak menyertakan pengikat skema bertipe bawaan, penggabung lapisan rekursif, atau interpolator lingkungan. Gabungkan tabel `ConfigValue` yang telah diurai dengan `core.base.env.vars()` secara eksplisit:
+
+```verum
+mount core.base.env.vars;
+mount core.configuration.{ConfigValue, string_v};
+
+fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
+    for (key, value) in vars() {
+        if key.starts_with(prefix) {
+            let trimmed = key.substring(prefix.len(), key.len()).to_lowercase();
+            table.insert(trimmed, string_v(value));
+        }
+    }
+}
+```
+
+## Status {#status}
+
+| Berkas | Status | Catatan |
+| --- | --- | --- |
+| `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`, `ConfigErrorKind`, `ConfigErrorCategory`, `category`, `config_err`, dan `with_path`. |
+| `value.vr` | **unverified** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — predikat, pengakses, dan kesetaraan `ConfigValue`. |
+| `format.vr` | **unverified** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) dan [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — opsi protokol, kapabilitas, dan pencarian registri. |
+| `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — validasi dan koersi `LossPolicy`. |
+| `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — parser, penulis, dan fiksatur manifes TOML 1.0. |
+| `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — round-trip adaptor JSON dan penerjemahan galat. |
+
+## Lihat juga {#see-also}
+
+- [`core.encoding`](/id/docs/stdlib/encoding) — kodek JSON dan Base64 yang mendasarinya.
+- [`core.time`](/id/docs/stdlib/time) — pembawa `Rfc3339Time` dan `Duration` yang disematkan di dalam `ConfigValue`.
+- [`core.cog`](/id/docs/stdlib/cog) — manifes paket yang diurai dengan `core.configuration.toml`.
+- [`core.base`](/id/docs/stdlib/base) — `core.base.env.vars()` untuk lapisan lingkungan proses.

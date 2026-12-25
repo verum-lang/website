@@ -1,65 +1,62 @@
 ---
 sidebar_position: 9
 title: "코그 (cog)"
-description: "매니페스트, 컴파일된 아카이브 검사, 서명 및 의존성 해결을 위한 Verum 라이브러리 API입니다."
+description: "코그 매니페스트(verum.toml), 컴파일된 .vbca 아카이브 검사, Ed25519 서명 봉투 및 PubGrub 의존성 해결을 위한 Verum 라이브러리 API."
 status: regression-only
+status_detail: "인터프리터 단위 테스트가 core.cog.manifest 열거형과 오류 배리언트를 다룹니다. 아카이브 디코딩, Ed25519 서명 및 PubGrub 해결은 미검증(unverified) 스위트를 보유하고 있으며, 이 라이브러리 API들은 호스트 CLI의 Rust 구현과는 별개입니다."
 locale: "ko"
 canonicalId: "stdlib/cog"
-canonicalSha256: "b2b010f2b4e0866e"
+canonicalSha256: "2105a65f93e00824"
 slug: "/ko/docs/stdlib/cog"
 ---
 
 # `core.cog` — Cog 도구 하위 시스템 {#core-cog-cog-tooling-subsystem}
 
-`core.cog`는 매니페스트 파싱, 컴파일된 `.vbca` 아카이브 검사, 매니페스트 및 소스 바이트 서명, 그리고 의존성 해결을 위한 Verum 라이브러리 API를 제공합니다.
+**계층:** Ring 4 (`language-services`) · **마운트:** `mount core.cog.*;` 또는 하위 모듈별 `mount core.cog.{manifest, archive, sign, resolve}.*;`
 
-호스트 패키지 CLI는 [`crates/verum_cli`](https://github.com/verum-lang/verum/tree/main/crates/verum_cli)에 있는 Rust 구현을 사용합니다. 이 CLI는 [패키지 워크플로](/ko/docs/tooling/cog-packages)를 통해 소스 타르볼(tarball)을 배포합니다. 이러한 라이브러리 API들은 별도의 스키마와 통합 한계를 가지며, 이들의 존재가 CLI 명령이나 레지스트리 서비스가 이를 사용한다는 것을 입증하지는 않습니다.
+`core.cog`는 코그 매니페스트 파싱 및 포매팅, 컴파일된 `.vbca` 바이트코드 아카이브 검사, 매니페스트와 소스 아카이브에 대한 Ed25519 서명 봉투 생성 및 검증, 그리고 PubGrub 스타일 의존성 해결기(resolver) 실행을 위한 순수 Verum 라이브러리 API를 제공합니다.
 
-## 구조 {#layout}
+호스트 패키지 CLI는 [`crates/verum_cli`](https://github.com/verum-lang/verum/tree/main/crates/verum_cli)에 있는 Rust 구현을 사용하며 [패키지 워크플로](../tooling/cog-packages.md)를 통해 소스 타르볼(tarball)을 게시합니다. 이러한 라이브러리 API들은 독립적인 스키마와 통합 경계를 가지며, 이들의 존재가 CLI 명령이나 레지스트리 서비스가 이를 직접 호출함을 의미하지는 않습니다.
 
-| 파일 | 포함된 내용 |
-|---|---|
-| `mod.vr` | 재내보내기 |
-| `manifest.vr` | `CogManifest` 파서 및 포매터 |
-| `archive.vr` | `.vbca` 헤더, 모듈 인덱스 및 페이로드 검사 |
-| `sign.vr` | 매니페스트 및 소스 해시에 대한 Ed25519 서명 |
-| `resolve.vr` | Pubgrub 스타일 의존성 해결 |
+## 빠른 시작 {#quick-start}
+
+```verum
+mount core.cog.manifest.{parse_text, format_text, is_valid_cog_name};
+
+fn inspect_manifest(source: &Text) -> Result<Text, core.cog.manifest.ManifestError> {
+    let manifest = parse_text(source)?;
+    assert(is_valid_cog_name(&manifest.cog.name));
+    format_text(&manifest)
+}
+```
+
+## 모듈 구조 {#module-layout}
+
+| 하위 모듈 | 용도 |
+| --- | --- |
+| `core.cog` (`mod.vr`) | `manifest`, `archive`, `sign`, `resolve`의 평탄한 재내보내기 |
+| `core.cog.manifest` | `CogManifest` TOML/`ConfigValue` 파서, 검증기 및 포매터 |
+| `core.cog.archive` | `.vbca` 헤더, 모듈 인덱스, 페이로드 및 의존성 그래프 검사 |
+| `core.cog.sign` | 매니페스트 및 소스 아카이브의 SHA-256 다이제스트에 대한 Ed25519 서명 봉투 |
+| `core.cog.resolve` | PubGrub 의존성 솔버, 버전 범위 집합 대수 및 충돌 설명 |
 
 ## 매니페스트 {#manifest}
 
-식별 테이블은 `[package]`가 아니라 `[cog]`이며, 의존성은 자신의 이름을 포함하는 리스트가 아니라 이름에서 명세로 가는 맵(map)입니다. `build`, `publish` 또는 `workspace` 필드는 없습니다.
+식별 테이블은 `[package]`가 아니라 `[cog]`이며, 의존성은 패키지 이름에서 `DependencySpec`으로 가는 맵입니다. `build`, `publish`, `workspace` 최상위 필드는 없습니다.
 
 ```verum
-public type CogManifest is {
-    cog:                CogIdentity,               // `[cog]` 테이블
-    language:           LanguageConfig,            // `[language]`
-    dependencies:       Map<Text, DependencySpec>, // `[dependencies]`
-    dev_dependencies:   Map<Text, DependencySpec>,
-    build_dependencies: Map<Text, DependencySpec>,
-    features:           Map<Text, List<Text>>,
-    default_features:   List<Text>,
-    meta:               ConfigValue,               // 자유 형식 `[meta]`
-};
+public type CogName is Text { is_valid_cog_name(&self) };
 
-public type CogIdentity is {
-    name:          CogName,
-    version:       SemVer,
-    authors:       List<Text>,
-    description:   Maybe<Text>,
-    license:       Maybe<Text>,      // SPDX 표현식
-    repository:    Maybe<Text>,
-    homepage:      Maybe<Text>,
-    documentation: Maybe<Text>,
-    keywords:      List<Text>,
-    categories:    List<Text>,
-    edition:       Text,             // 예: "2025"
-};
+public type LanguageProfile is Application | Systems | Research;
 
-public type LanguageConfig is { profile: LanguageProfile };
+public type GitRevision is Branch(Text) | Tag(Text) | Commit(Text) | Default;
 
-// 이름이 맵의 키이므로 명세는 이름을 반복하지 않으며,
-// path/git/workspace 소스는 버전을 암묵적으로 수반하므로
-// 버전 제약 조건은 선택 사항입니다.
+public type DependencySource is
+    | Registry { registry_url: Maybe<Text> }
+    | Path     { rel_path: Text }
+    | Git      { url: Text, revision: GitRevision }
+    | Workspace;
+
 public type DependencySpec is {
     constraint:       Maybe<SemVerConstraint>,
     source:           DependencySource,
@@ -67,101 +64,256 @@ public type DependencySpec is {
     optional:         Bool,
     default_features: Bool,
 };
+
+public type LanguageConfig is { profile: LanguageProfile };
+
+public type CogIdentity is {
+    name:          CogName,
+    version:       SemVer,
+    authors:       List<Text>,
+    description:   Maybe<Text>,
+    license:       Maybe<Text>,
+    repository:    Maybe<Text>,
+    homepage:      Maybe<Text>,
+    documentation: Maybe<Text>,
+    keywords:      List<Text>,
+    categories:    List<Text>,
+    edition:       Text,
+};
+
+public type CogManifest is {
+    cog:                CogIdentity,
+    language:           LanguageConfig,
+    dependencies:       Map<Text, DependencySpec>,
+    dev_dependencies:   Map<Text, DependencySpec>,
+    build_dependencies: Map<Text, DependencySpec>,
+    features:           Map<Text, List<Text>>,
+    default_features:   List<Text>,
+    meta:               ConfigValue,
+};
 ```
 
-`parse_text(&source)`는 TOML을 `Result<CogManifest, ManifestError>`로 파싱하며, `parse_value(&value)`는 기존의 `ConfigValue`를 받습니다. `format_text(&manifest)`는 `Result<Text, ManifestError>`를 반환하고 `format_value(&manifest)`는 `ConfigValue`를 생성합니다. 필수 필드가 누락되면 `ManifestError.MissingField`를 반환합니다. `default_features`는 `[features]` 내부의 `"default"` 키에서 채워지고, 생략되거나 인식되지 않은 `[language].profile` 값은 기본적으로 `LanguageProfile.Application`이 되며, `is_valid_cog_name(&name)`은 `CogName` 구문을 명시적으로 검사합니다(`parse_text`는 파싱된 이름에 대해 이 검사를 실행하지 않습니다).
+### 매니페스트 함수 및 오류 {#manifest-functions-and-errors}
 
-라이브러리는 `[dev-dependencies]`와 `[build-dependencies]`를 읽는 반면, [호스트 CLI 매니페스트](/ko/docs/reference/verum-toml#dependencies-devdependencies-builddependencies)는 밑줄(`_`)을 사용합니다. 또한 라이브러리는 CLI 의존성 파서가 거부하는 의존성별 레지스트리 및 워크스페이스 소스를 표현합니다. 도구를 구축할 때는 이들을 별개의 스키마로 취급하십시오. 둘 사이의 변환에는 모든 필드에 대한 명시적 검증이 필요합니다.
+| 함수 | 시그니처 | 동작 |
+| --- | --- | --- |
+| `parse_text` | `fn(source: &Text) -> Result<CogManifest, ManifestError>` | `core.configuration.toml`을 통해 TOML 텍스트를 파싱하고 `parse_value`에 위임합니다 |
+| `parse_value` | `fn(value: &ConfigValue) -> Result<CogManifest, ManifestError>` | 기존 `ConfigValue` 테이블을 `CogManifest`로 디코딩합니다 |
+| `format_text` | `fn(m: &CogManifest) -> Result<Text, ManifestError>` | `CogManifest`를 보기 좋게 인쇄된 TOML로 포매팅합니다(주석은 보존되지 않음) |
+| `format_value` | `fn(m: &CogManifest) -> ConfigValue` | `CogManifest`를 `ConfigValue`로 직렬화합니다(표준 레지스트리 명세에는 짧은 문자열 형식 사용) |
+| `is_valid_cog_name` | `fn(name: &Text) -> Bool` | `^(@[a-z0-9][a-z0-9-]{0,63}/)?[a-z][a-z0-9_-]{0,63}$`를 명시적으로 검사합니다(`parse_text`가 자동으로 실행하지는 않음) |
+| `language_profile_tag` | `fn(p: &LanguageProfile) -> Text` | `"application"`, `"systems"` 또는 `"research"`를 반환합니다 |
+| `parse_language_profile` | `fn(s: &Text) -> Maybe<LanguageProfile>` | 프로파일 태그를 파싱합니다(`parse_value`는 누락되거나 알 수 없는 태그를 `LanguageProfile.Application`으로 기본 설정함) |
+
+| `ManifestError` 배리언트 | 트리거 |
+| --- | --- |
+| `InvalidToml(Text)` | TOML 구문 또는 직렬화 실패 |
+| `MissingField(Text)` | 필수 테이블 또는 필드 부재 (`cog`, `cog.name`, `cog.version`) |
+| `TypeMismatch { field, expected, found }` | 값이 잘못된 `ConfigValue` 타입을 가짐 |
+| `InvalidName(Text)` | 잘못된 형식의 코그 이름 |
+| `InvalidVersion(Text)` | `cog.version`에서 `SemVer.parse` 실패 |
+| `InvalidConstraint(Text)` | 의존성의 유효하지 않은 `SemVerConstraint` |
+| `InvalidLanguageProfile(Text)` | 유효하지 않은 언어 프로파일 |
+| `InvalidDependencySource(Text)` | 잘못된 형식의 의존성 소스 |
+| `InvalidLicense(Text)` | 유효하지 않은 SPDX 라이선스 표현식 |
+
+파싱 시맨틱 참고 사항:
+
+- `default_features`는 `[features]` 내부의 `"default"` 키에서 추출됩니다.
+- 테이블 형식 의존성 명세에서 소스 우선순위는 `path` > `git`(`branch` > `tag` > `rev` > `Default`) > `workspace = true` > `registry`입니다.
+- 라이브러리는 하이픈이 들어간 `[dev-dependencies]` 및 `[build-dependencies]`를 읽는 반면, [호스트 CLI 매니페스트](../reference/verum-toml.md#dependencies-devdependencies-builddependencies)는 밑줄을 사용하며 의존성별 레지스트리/워크스페이스 필드를 거부합니다. 도구를 연동할 때는 이들을 별개의 스키마로 취급하십시오.
 
 소스: [`core/cog/manifest.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/manifest.vr).
 
-## 아카이브 형식 (`.vbca`) {#archive-format-vbca}
+## 아카이브 형식 (`.vbca`, `core.cog.archive`) {#archive-format-vbca-core-cog-archive}
 
-32바이트 리틀 엔디안 헤더는 `VBCA` 매직 넘버, 주(major) 및 부(minor) 버전, 플래그, 모듈 수, 인덱스 오프셋 및 인덱스 크기를 포함합니다. 버전 1.0은 모듈 페이로드를 헤더와 인덱스 사이에 저장합니다. 이전 1.0 작성기는 인덱스 크기를 0으로 남겨 두었습니다. 리더는 파일 길이로부터 그 범위를 결정할 수 있습니다.
+VBCA v1.0 아카이브는 32바이트 리틀 엔디안 헤더, 저장된 모듈 페이로드 및 후행 모듈 인덱스로 구성됩니다. 각 인덱스 항목은 32비트 UTF-8 이름 길이와 이름 바이트, 세 개의 64비트 부호 없는 필드(페이로드 오프셋, 저장된 크기, 콘텐츠 해시 — 리틀 엔디안 `UInt64`로 해석된 BLAKE3 다이제스트의 첫 8바이트), 그리고 32비트 의존성 개수와 뒤따르는 32비트 모듈 인덱스들을 저장합니다. 구형 v1.0 작성기는 `index_size`를 `0`으로 남겼으며, 이 경우 인덱스는 EOF까지 이어집니다.
 
-각 인덱스 엔트리는 32비트 바이트 길이가 접두사로 붙은 UTF-8 이름, 세 개의 부호 없는 64비트 필드(페이로드 오프셋, 저장된 크기, 콘텐츠 해시), 그리고 32비트 의존성 개수에 뒤이은 32비트 모듈 인덱스들을 포함합니다. 작성기는 리틀 엔디안 `UInt64`로 해석된 원본 모듈의 처음 8개 BLAKE3 다이제스트 바이트로부터 모듈 해시를 계산합니다.
+### 상수 및 플래그 {#constants-and-flags}
 
-| 헤더 플래그 | 값 |
+| 상수 | 값 | 의미 |
+| --- | --- | --- |
+| `ARCHIVE_MAGIC` | `[0x56, 0x42, 0x43, 0x41]` | ASCII `"VBCA"` |
+| `ARCHIVE_VERSION_MAJOR` | `1` | 지원되는 주 형식 버전 |
+| `ARCHIVE_VERSION_MINOR` | `0` | 지원되는 부 형식 버전 |
+| `ARCHIVE_HEADER_SIZE` | `32` | 고정 헤더 크기(바이트) |
+| `FLAG_IS_STDLIB` | `0x01` | 표준 라이브러리 아카이브 |
+| `FLAG_COMPRESSED` | `0x02` | 페이로드에 압축 프레이밍 포함 |
+| `FLAG_HAS_DEBUG_INFO` | `0x04` | 디버그 메타데이터 포함 |
+| `FLAG_HAS_SOURCE_MAP` | `0x08` | 소스 맵 포함 |
+| `FLAG_STRIP_FIELD_NAMES` | `0x10` | 레코드 필드 이름 제거됨 |
+| `FLAG_STRIP_VARIANT_NAMES` | `0x20` | 합 타입 배리언트 이름 제거됨 |
+| `FLAG_STRIP_CONSTRAINTS` | `0x40` | 제약 조건 제거됨 |
+| `FLAG_STRIP_PROTOCOL_DETAILS` | `0x80` | 프로토콜 세부 정보 제거됨 |
+
+### 타입 및 오류 배리언트 {#types-and-error-variants}
+
+| 타입 | 필드 / 메서드 |
 | --- | --- |
-| 표준 라이브러리 | 0x01 |
-| 압축된 페이로드 | 0x02 |
-| 디버그 정보 | 0x04 |
-| 소스 맵 | 0x08 |
-| 필드 이름 제거됨 | 0x10 |
-| 배리언트 이름 제거됨 | 0x20 |
-| 제약 조건 제거됨 | 0x40 |
-| 프로토콜 세부 정보 제거됨 | 0x80 |
+| `ArchiveHeader` | `magic: [Byte; 4]`, `version_major: Int { >= 0, <= 65535 }`, `version_minor: Int { >= 0, <= 65535 }`, `flags: Int { >= 0, <= 4294967295 }`, `module_count: Int { >= 0 }`, `index_offset: Int { >= 0 }`, `index_size: Int { >= 0 }` (`Debug`, `Eq`, `Clone`) |
+| `ModuleEntry` | `name: Text`, `data_offset: Int { >= 0 }`, `data_size: Int { >= 0 }`, `content_hash: UInt64`, `dependencies: List<Int>` (`Debug`, `Eq`, `Clone`) |
+| `CogArchive` | `header(&self) -> &ArchiveHeader`, `sha256(&self) -> &Text` (전체 아카이브의 64자 소문자 16진수 SHA-256) (`Debug`, `Clone`) |
+| `ArchiveError` | `InvalidMagic { expected, found }`, `UnsupportedVersion { major, minor }`, `TruncatedHeader { expected, found }`, `TruncatedIndex { offset, size, total }`, `TruncatedModule { module, offset, size, total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`) |
 
-`read_header(&bytes)`는 `Result<ArchiveHeader, ArchiveError>`를 반환합니다. `read_archive_bytes(&bytes)`는 UTF-8 이름, 중복 이름, 의존성 인덱스 및 페이로드 경계를 포함하여 인덱스를 검증하고 `Result<CogArchive, ArchiveError>`를 반환합니다. 결과 `CogArchive`는 `header()`와 전체 입력의 소문자 16진수 SHA-256인 `sha256()`을 노출합니다. `find_module`은 `Maybe<&ModuleEntry>`를 반환하며, `module_bytes`는 압축된 아카이브의 압축 접두사를 포함하여 저장된 바이트를 차용하는 `Maybe<&List<Byte>>`를 반환합니다. `total_payload_size`는 저장된 크기들을 합산합니다. 헤더 플래그 헬퍼 `is_stdlib`, `is_compressed`, `has_debug_info`, `has_source_map` 및 `is_stripped`는 `ArchiveHeader.flags`를 검사합니다.
+### 아카이브 함수 {#archive-functions}
 
-`dependency_graph`는 모듈 이름을 해당 의존성들의 이름에 매핑합니다. `topological_order`는 의존성 우선 순서로 `Result<List<Text>, Text>`를 반환하며 순환을 보고합니다. 비동기 함수 `read_archive(&path)`는 `core.io.file.read_async`를 통해 읽습니다. 파일 오류는 `ArchiveError.IoFailure` 안에 원래의 `StreamError`를 전달하므로 호출자는 `kind()`를 검사할 수 있습니다.
+| 함수 | 시그니처 | 동작 |
+| --- | --- | --- |
+| `read_header` | `fn(bytes: &List<Byte>) -> Result<ArchiveHeader, ArchiveError>` | 비용이 적은 헤더 전용 검증 (매직 넘버, 버전, 모듈 개수 상한) |
+| `read_archive_bytes` | `fn(bytes: &List<Byte>) -> Result<CogArchive, ArchiveError>` | 전체 인덱스(UTF-8, 중복 이름, 의존성 경계, 페이로드 경계)를 검증하고, 저장된 페이로드를 복사하며, 아카이브 SHA-256을 계산합니다 |
+| `read_archive` | `async fn(path: &Path) -> Result<CogArchive, ArchiveError>` | `core.io.file.read_async`를 통해 파일을 비동기로 읽고 디코딩합니다. I/O 오류는 `ArchiveError.IoFailure`로 표면화됩니다 |
+| `find_module` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&ModuleEntry>` | 정규화된 모듈 이름으로 선형 조회합니다 |
+| `module_bytes` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&List<Byte>>` | 저장된 페이로드 바이트를 대여합니다(`FLAG_COMPRESSED`가 설정된 경우 압축 접두사 포함) |
+| `total_payload_size` | `fn(archive: &CogArchive) -> Int` | 모든 모듈 항목의 `data_size` 합계를 구합니다 |
+| `dependency_graph` | `fn(archive: &CogArchive) -> Map<Text, List<Text>>` | 인덱스 기반 의존성을 모듈 이름으로 해석합니다 |
+| `topological_order` | `fn(archive: &CogArchive) -> Result<List<Text>, Text>` | 의존성 우선 위상 정렬을 수행하며, 순환이 있으면 해당 순환을 명시한 `Result.Err`를 반환합니다 |
+| 플래그 도우미 | `is_stdlib`, `is_compressed`, `has_debug_info`, `has_source_map`, `is_stripped` (`(&ArchiveHeader) -> Bool`) | `ArchiveHeader.flags`에 대한 비트마스크 검사 |
 
-[Verum 리더](https://github.com/verum-lang/verum/blob/main/core/cog/archive.vr) 및 [아카이브 작성기](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/archive.rs).
+소스: [`core/cog/archive.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/archive.vr) 및 [`crates/verum_vbc/src/archive.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/archive.rs).
 
-## Ed25519 서명 {#ed25519-signing}
+## Ed25519 서명 (`core.cog.sign`) {#ed25519-signing-core-cog-sign}
 
-서명 모듈은 정규 매니페스트 JSON 바이트와 소스 아카이브 바이트를 별도로 받습니다.
+`core.cog.sign`은 64바이트 연결 값 `SHA-256(manifest_canonical_json) || SHA-256(source_archive)`에 대한 단일 Ed25519 서명으로 매니페스트와 소스 아카이브를 함께 묶습니다. 호출자가 정규 JSON(canonical JSON) 표현을 제공해야 하며, `sign_cog`는 JSON을 정규화하지 않습니다. `signed_at` 타임스탬프는 봉투에 저장되는 메타데이터이며 서명된 메시지의 일부가 아닙니다.
+
+### 타입 {#types}
 
 ```verum
-public fn sign_cog(
-    seed: &Ed25519Seed,
-    manifest_canonical_json: &List<Byte>,
-    source_archive: &List<Byte>,
-) -> Result<CogSignature, CogSignatureError>;
-
-public fn verify_cog(
-    sig: &CogSignature,
-    manifest_canonical_json: &List<Byte>,
-    source_archive: &List<Byte>,
-) -> Result<(), CogSignatureError>;
+@derive(Serialize, Deserialize, Eq)
+public type CogSignature is {
+    public_key:      Text { self.len() == 64 },   // Ed25519 공개 키 (16진수)
+    signature:       Text { self.len() == 128 },  // Ed25519 서명 (16진수)
+    manifest_sha256: Text { self.len() == 64 },   // 정규 매니페스트 JSON의 SHA-256
+    source_sha256:   Text { self.len() == 64 },   // 소스 아카이브의 SHA-256
+    signed_at:       Rfc3339Time,
+};
 ```
 
-`CogSignature`는 `public_key`, `signature`, `manifest_sha256`, `source_sha256` 및 `signed_at`을 포함합니다. 서명되는 메시지는 매니페스트 다이제스트가 먼저 오는 두 원시 SHA-256 다이제스트의 연결입니다. 호출자가 정규 JSON 표현을 제공해야 하며, 서명 함수는 JSON을 정규화하지 않습니다. 타임스탬프는 엔벨로프(envelope)에 기록되며 서명되는 메시지의 일부가 아닙니다.
+| `CogSignatureError` 배리언트 | 의미 |
+| --- | --- |
+| `InvalidPublicKey(Text)` | 16진수 키의 길이가 잘못되었거나 유효하지 않은 16진수 |
+| `InvalidSignature(Text)` | 16진수 서명의 길이가 잘못되었거나 유효하지 않은 16진수 |
+| `InvalidManifestHash(Text)` | 잘못된 형식의 매니페스트 다이제스트 |
+| `InvalidSourceHash(Text)` | 잘못된 형식의 소스 다이제스트 |
+| `HashMismatch { expected, computed }` | 재계산되거나 제공된 다이제스트가 봉투와 일치하지 않음 |
+| `SignatureFailed(Ed25519Error)` | 기반 Ed25519 서명 오류 |
+| `VerificationFailed` | 암호학적 Ed25519 검증 실패 |
+| `EncodingError(Text)` | 봉투 인코딩 오류 |
 
-`verify_cog`는 두 다이제스트를 재계산하여 엔벨로프와 비교한 뒤 공개 키를 사용해 서명을 검증합니다. 호출자는 이 키가 인가된 배포자의 것임을 별도로 입증해야 합니다. `verify_cog_precomputed_hashes`는 두 개의 기존 `&[Byte; 32]` 다이제스트를 받아 입력 바이트 해싱을 건너뛰며, 해당 다이제스트의 출처에 대한 책임은 호출자에게 있습니다. `signing_message`는 `sign_cog`가 서명하는 64바이트 연결 다이제스트 페이로드를 계산하여 반환합니다.
+### 함수 {#functions}
 
-이러한 라이브러리 서명은 [소스 배포 프로토콜](/ko/docs/tooling/cog-packages#source-archive)에서 허용되지 않습니다.
+| 함수 | 시그니처 | 동작 |
+| --- | --- | --- |
+| `sign_cog` | `fn(seed: &Ed25519Seed, manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> Result<CogSignature, CogSignatureError>` | 두 SHA-256 다이제스트를 모두 계산하고, 64바이트 연결 값에 서명하며, `now_utc()`를 기록합니다 |
+| `verify_cog` | `fn(sig: &CogSignature, manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> Result<(), CogSignatureError>` | 두 다이제스트를 독립적으로 재계산하고, `HashMismatch`를 확인하며, 16진수 키/서명을 디코딩하고 엄격한 Ed25519 검증을 실행합니다 |
+| `verify_cog_precomputed_hashes` | `fn(sig: &CogSignature, manifest_sha256: &[Byte; 32], source_sha256: &[Byte; 32]) -> Result<(), CogSignatureError>` | 입력 바이트를 다시 해싱하지 않고 호출자가 제공한 32바이트 다이제스트와 봉투를 대조 검증합니다 |
+| `signing_message` | `fn(manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> List<Byte>` | `sign_cog`가 서명하는 정확한 64바이트 연결 다이제스트 페이로드를 반환합니다 |
+
+호출자는 `sig.public_key`가 인가된 게시자에게 속하는지 독립적으로 확인해야 합니다. 이러한 라이브러리 봉투는 [소스 게시 프로토콜](../tooling/cog-packages.md#source-archive)과는 별개입니다.
 
 소스: [`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/sign.vr).
 
-## 의존성 해결 {#dependency-resolution}
+## 의존성 해결 (`core.cog.resolve`) {#dependency-resolution-core-cog-resolve}
 
-해결은 비동기적으로 수행되며 `DependencyProvider`로부터 패키지 정보를 얻습니다.
+`core.cog.resolve`는 비동기 PubGrub 제약 조건 솔버를 구현합니다: 정규 버전 범위 집합 대수, 긍정/부정 항, 백점핑(backjumping)을 갖춘 충돌 기반 비양립성(incompatibility) 도출, 그리고 구조화된 충돌 설명을 포함합니다.
+
+### 핵심 타입 및 프로토콜 {#core-types-and-protocol}
+
+| 타입 | 형태 / 배리언트 | 역할 |
+| --- | --- | --- |
+| `PackageName` | `(Text)` (`Eq`, `Hash`, `Clone`, `Debug`, `Display`) | 불투명 패키지 식별자 (단일 이름 또는 `@scope/name`) |
+| `Bound` | `Included(SemVer)`, `Excluded(SemVer)`, `Unbounded` | 구간 끝점 |
+| `Interval` | `{ lo: Bound, hi: Bound }` | 단일 연속 버전 구간 |
+| `VersionRange` | `{ intervals: List<Interval> }` | 서로소이며 인접하지 않은 구간들의 정규 정렬 리스트 |
+| `Term` | `{ package: PackageName, range: VersionRange, positive: Bool }` | 긍정(`range` 안에 있어야 함) 또는 부정(`range` 밖에 있어야 함) 제약 조건 |
+| `Cause` | `Root`, `NoVersions { package, term }`, `DependencyOf { dependent, dependent_version }`, `Derived { left: Heap<Incompatibility>, right: Heap<Incompatibility> }` | 사람이 읽을 수 있는 충돌 설명을 위한 도출 트리 노드 |
+| `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` | 충돌 절 (동시에 성립할 수 없는 항들의 연언) |
+| `Assignment` | `Decision { package, version, level }`, `Derivation { term, level, cause: Heap<Incompatibility> }` | 부분 해 스택의 항목 |
+| `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` | 솔버 결정 및 단위 전파된 도출의 실행 중 기록 |
+| `Dependency` | `{ package: PackageName, constraint: VersionRange }` | 프로바이더가 반환하는 단일 의존성 간선 |
+| `Dependencies` | `Available(List<Dependency>)`, `Unknown`, `Unavailable(Text)` | `package@version`에 대한 프로바이더 응답 |
+| `ProviderError` | `NetworkError(Text)`, `NotFound { package }`, `Internal(Text)` | `ResolveError.Provider` 내부에 표면화되는 프로바이더 실패 |
+| `DependencyProvider` | 프로토콜: `async fn list_versions(&self, &PackageName) -> Result<List<SemVer>, ProviderError>`, `async fn get_dependencies(&self, &PackageName, &SemVer) -> Result<Dependencies, ProviderError>`, 기본 구현 `fn priority(&self, &PackageName, &VersionRange) -> Int` (`0`), 기본 구현 `fn choose_version(&self, &PackageName, &List<SemVer>) -> Maybe<SemVer>` (허용된 최고 버전) | 순수 솔버 로직과 패키지 인덱스/캐시 간의 경계 |
+| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` | 해결된 전이적 패키지-버전 맵 (루트 제외) |
+| `ResolveError` | `NoSolution { explanation: List<Text> }`, `Provider(ProviderError)` (`Display`, `Debug`) | 충족 불가능한 의존성 그래프 또는 프로바이더 실패 |
+
+### 대수 및 솔버 함수 {#algebra-and-solver-functions}
+
+| 그룹 | 함수 |
+| --- | --- |
+| 범위 생성자 | `range_empty()`, `range_full()`, `range_exact(v)`, `range_higher_than(v)` (`>= v`), `range_strictly_higher(v)` (`> v`), `range_lower_than(v)` (`< v`), `range_at_most(v)` (`<= v`), `range_between(lo, hi)` (`[lo, hi)`), `range_from_constraint(&c, available: List<SemVer>)` |
+| 범위 술어 및 연산 | `range_to_text(&r)`, `range_is_empty(&r)`, `range_is_full(&r)`, `range_contains(&r, &v)`, `range_intersect(&a, &b)`, `range_union(&a, &b)`, `range_complement(&r)`, `range_subtract(&a, &b)` |
+| 항(Term) | `term_positive(pkg, r)`, `term_negative(pkg, r)`, `term_negate(&t)`, `term_satisfies(&a, &b)`, `term_intersect(&a, &b) -> Maybe<Term>`, `term_allowed(&t) -> VersionRange` |
+| 비양립성 | `incompat_root(t)`, `incompat_no_versions(pkg, term)`, `incompat_dependency(dependent, dependent_version, self_term, dep_term)` |
+| 부분 해 | `partial_solution_empty()`, `partial_solution_decide(&mut sol, pkg, ver)`, `partial_solution_derive(&mut sol, term, cause)`, `partial_solution_backtrack(&mut sol, target_level)`, `partial_solution_term(&sol, &pkg) -> Maybe<Term>`, `partial_solution_satisfies(&sol, &t)`, `partial_solution_has_decision(&sol, &pkg)` |
+| 최상위 솔버 | `public async fn resolve<P: DependencyProvider>(provider: &P, root_package: PackageName, root_version: SemVer) -> Result<Lockfile, ResolveError>` |
+
+`range_from_constraint(&requirement, available)`은 프로바이더의 카탈로그를 값으로 받아(정렬되지 않은 리스트와 중복 항목은 정규화됨) 분기별 프리릴리스 규칙을 보존하면서 `matches_default`가 수락하는 서로 다른 우선순위당 하나의 단일 원소 구간을 생성합니다.
 
 ```verum
-public async fn resolve<P: DependencyProvider>(
-    provider: &P,
-    root_package: PackageName,
-    root_version: SemVer,
-) -> Result<Lockfile, ResolveError>;
-
-public type Lockfile is {
-    packages: Map<PackageName, SemVer>,
+mount core.cog.resolve.{
+    DependencyProvider, Dependency, Dependencies, Lockfile,
+    PackageName, ProviderError, ResolveError,
+    range_higher_than, resolve,
 };
+mount core.base.semver.SemVer;
 
-public type ResolveError is
-    | NoSolution { explanation: List<Text> }
-    | Provider(ProviderError);
+type SimpleProvider is {};
+
+implement DependencyProvider for SimpleProvider {
+    async fn list_versions(&self, package: &PackageName) -> Result<List<SemVer>, ProviderError> {
+        if package.0 == "http" {
+            Result.Ok(List.from([SemVer.new(1, 0, 0), SemVer.new(1, 2, 0)]))
+        } else {
+            Result.Ok(List.new())
+        }
+    }
+
+    async fn get_dependencies(
+        &self,
+        package: &PackageName,
+        _version: &SemVer,
+    ) -> Result<Dependencies, ProviderError> {
+        if package.0 == "app" {
+            Result.Ok(Dependencies.Available(List.from([
+                Dependency {
+                    package: PackageName("http"),
+                    constraint: range_higher_than(SemVer.new(1, 0, 0)),
+                },
+            ])))
+        } else {
+            Result.Ok(Dependencies.Available(List.new()))
+        }
+    }
+}
+
+async fn solve_app() -> Result<Lockfile, ResolveError> {
+    let provider = SimpleProvider {};
+    resolve(&provider, PackageName("app"), SemVer.new(0, 1, 0)).await
+}
 ```
 
-제공자는 `list_versions`와 `get_dependencies`를 구현합니다. 또한 패키지 우선순위와 버전 선택을 제어할 수 있습니다. 솔버는 버전 범위, 제약 전파 및 충돌 설명을 사용하여 구체적인 버전을 선택합니다. 솔버는 아카이브 바이트를 가져오거나 인증하지 않습니다.
-
-`range_from_constraint(&requirement, available)`은 제공자의 카탈로그를 값으로 받습니다. 이는 `matches_default`가 허용하는 각 고유 버전 우선순위마다 하나의 단일 원소 구간(singleton interval)을 반환합니다. 카탈로그는 정렬되어 있지 않아도 되며 중복을 포함할 수 있습니다. 예를 들어 `1.2.*`와 같은 요구 사항에 대해 `1.2.1`과 `1.2.3`만 포함된 카탈로그는 그 두 지점을 산출합니다. 이후 `1.2.2`가 릴리스되면 호출자가 갱신된 카탈로그에 대해 요구 사항을 평가할 때 선택 가능해집니다. 시험판(prerelease) 허용 여부는 파싱된 요구 사항의 각 대안을 따릅니다.
-
-`Dependency` 레코드는 패키지와 버전 범위만 포함합니다. 피처 활성화와 개발 의존성 정책은 해당 간선들을 생성하기 전에 처리되어야 하며, 반환된 `Lockfile`에는 표현되지 않습니다. 이 라이브러리 값 역시 호스트 CLI의 디스크 상 락파일(lockfile) 스키마와 다릅니다.
+`Dependency`는 패키지 이름과 `VersionRange`만 담고 있습니다. 기능(feature) 통합과 개발 의존성 필터링은 간선을 생성하기 전에 호출자가 적용해야 하며, `Lockfile`은 아카이브 바이트를 가져오거나 검증하지 않습니다.
 
 소스: [`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/resolve.vr).
 
 ## 상태 {#status}
 
-| 파일 | 상태 |
-|---|---|
-| `mod.vr` | **미문서화(undocumented)** — 재내보내기 — 적합성 스위트 아직 없음 |
-| `manifest.vr` | **회귀 테스트 전용(regression-only)** — 매니페스트 파싱 및 포매팅 — [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
-| `archive.vr` | **미검증(unverified)** — 아카이브 읽기 — [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) |
-| `sign.vr` | **미검증(unverified)** — Ed25519 서명 + 검증 — [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
-| `resolve.vr` | **미검증(unverified)** — 제공자 주도 해결; 피처 및 개발 간선 정책은 호출자 책임 — [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) |
+| 하위 모듈 | 상태 | 적합성 스위트 |
+| --- | --- | --- |
+| `core.cog` (`mod.vr`) | **undocumented** | 재내보내기 전용; 독립 스위트 없음 |
+| `core.cog.manifest` | **regression-only** | [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
+| `core.cog.archive` | **unverified** | [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) 및 [core-tests/cog/archive_error](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive_error) |
+| `core.cog.sign` | **unverified** | [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
+| `core.cog.resolve` | **unverified** | [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) |
 
 ## 통합 경계 {#integration-boundaries}
 
-CLI로 작업할 때는 [호스트 매니페스트 참조](/ko/docs/reference/verum-toml)와 [패키지 명령](/ko/docs/tooling/cog-packages)을 사용하십시오. Verum 도구를 구현할 때는 이 라이브러리의 타입과 소스 선언을 사용하십시오. 파서, 아카이브 리더, 리졸버 또는 서명 헬퍼가 자체 검사를 통과하더라도 완전한 배포, 설치 및 빌드 워크플로가 입증되는 것은 아닙니다.
+`verum` CLI를 다룰 때는 [호스트 매니페스트 레퍼런스](../reference/verum-toml.md)와 [패키지 명령](../tooling/cog-packages.md)을 사용하십시오. Verum 네이티브 도구, 레지스트리 또는 검증기를 구축할 때는 `core.cog`를 사용하십시오. 개별 파서, 아카이브 리더, 서명 도우미 또는 해결기에 대한 단위 검사를 통과하는 것이 종단 간 게시, 설치 및 빌드 워크플로를 입증하는 것은 아닙니다.
+
+## 함께 보기 {#see-also}
+
+- [코그 매니페스트 레퍼런스 (`verum.toml`)](../reference/verum-toml.md) — 호스트 CLI 매니페스트 스키마.
+- [코그 패키지](../tooling/cog-packages.md) — CLI 게시 및 설치 워크플로.
+- [`core.configuration`](./configuration.md) — `core.cog.manifest`가 사용하는 `ConfigValue` 및 TOML 어댑터.
+- [`core.security`](./security.md) — `core.cog.sign`이 사용하는 Ed25519 프리미티브.
+- [`core.hash`](./hash.md) — `core.cog.archive`와 `core.cog.sign`이 사용하는 SHA-256 해싱.

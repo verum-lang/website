@@ -1,18 +1,30 @@
 ---
 sidebar_position: 11
 title: "SPIFFE 워크로드 신원"
-description: "Weft의 공유 신뢰 번들 소스를 구성하고 HTTP 자격 증명 거부를 해석합니다."
+description: "Weft의 TrustBundleProvider와 SpiffeAuthLayer를 구성하고, HTTP 자격 증명 거부를 해석하며, Principal 매칭 의미론을 살펴봅니다."
+status: unverified
+status_detail: "SpiffeAuthLayer, TrustBundleProvider, Principal 및 AuthRejection이 core.net.weft.spiffe에 구현되어 있습니다. SVID 암호화 검증은 검증기 통합 전까지 현재 안전 측으로 실패(fail closed)하며, INVENTORY.md에 전용 적합성 행은 아직 없습니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "312d4a5c64c36d97"
+canonicalSha256: "4b8f98e2ecf6ac7a"
 slug: "/ko/docs/stdlib/net/weft/spiffe"
 ---
 
 # `core.net.weft.spiffe` {#core-net-weft-spiffe}
 
-`SpiffeAuthLayer.jwt(provider)`와 `SpiffeAuthLayer.mtls(provider)`는 Weft 핸들러를 감쌉니다. 두 생성자 모두 하나의 `TrustBundleProvider` 소유권을 `Shared<P>` 내부로 가져갑니다. `Layer.wrap`을 통해 동일한 레이어로 빌드된 핸들러들은 해당 제공자(provider)를 공유하므로 신뢰 번들 캐시를 제자리(in-place)에서 갱신할 수 있습니다. 제공자는 `TrustBundleProvider + Send + Sync + 'static`을 구현해야 합니다.
+`core.net.weft.spiffe`는 `SpiffeAuthLayer<P>`와 `TrustBundleProvider`를 통해 Weft 미들웨어
+파이프라인에 SPIFFE 워크로드 신원을 통합합니다. 모든 공개 항목은 `core.net.weft` 통합
+모듈에서 재내보내기됩니다.
 
-`core.net.weft.spiffe`의 모든 공개 항목은 `core.net.weft` 통합 모듈에서도 다시 내보냅니다.
+:::warning{title="현재 fail-closed SVID 검증 제한 사항"}
+두 런타임 검증 진입점(`core/net/weft/spiffe.vr`의 `runtime_validate_jwt_svid` 및
+`runtime_validate_x509_svid`)은 현재 일치하는 신뢰 번들이 있을 때마다 **안전 측으로 실패(fail closed)**하여
+`AuthRejection.InvalidCredential`을 반환합니다. 결과적으로 `SpiffeAuthLayer`는 현재 모든 요청을
+HTTP 401(신뢰 번들이 로드되지 않은 경우 403)로 거부하며, 암호화 SVID 검증이 연결될 때까지
+인증된 `Principal`이 내부 핸들러에 도달하지 않습니다.
+:::
+
+## 핵심 타입 {#core-types}
 
 ```verum
 public type AuthMode is
@@ -24,28 +36,7 @@ public type AuthRejection is
     | InvalidCredential(Text)
     | Expired
     | UntrustedSource;
-```
 
-## 요청 처리 {#request-handling}
-
-JWT 레이어는 `authorization` 헤더를 읽고 `Bearer ` 접두사를 요구합니다. mTLS 레이어는 `x-weft-client-cert`에 제공된 인증서 텍스트를 읽으며, 이 텍스트는 검증되지 않은 입력으로 취급합니다.
-
-두 모드 모두에서 현재 Weft 검증 함수(`core/net/weft/spiffe.vr`의 `runtime_validate_jwt_svid` 및 `runtime_validate_x509_svid`)는 번들이 존재할 때마다 안전 측으로 실패(fail closed)하여 `AuthRejection.InvalidCredential`을 반환합니다. 따라서 모든 요청은 거부를 받게 되며, 내부 애플리케이션은 인증된 주체(principal)를 전달받지 못합니다. 검증이 성공하면 `SpiffeAuthHandler`는 내부 핸들러를 호출하기 전에 `x-weft-spiffe-id`에 `principal.spiffe_id().to_uri()`를 기록합니다.
-
-| 입력 | 거부 배리언트 | HTTP 상태 | 응답 본문 |
-|---|---|---|---|
-| 필수 자격 증명 없음 | `MissingCredential` | 401 | `missing credential` |
-| JWT 헤더에 `Bearer ` 접두사가 없음 | `InvalidCredential` | 401 | `invalid credential` |
-| 자격 증명은 있으나 해당하는 신뢰 번들이 없음 | `UntrustedSource` | 403 | `untrusted issuer` |
-| 자격 증명과 일치하는 종류의 번들이 모두 있음 | `InvalidCredential` | 401 | `invalid credential` |
-
-`AuthRejection.Expired`는 `credential expired` 본문과 함께 HTTP 상태 401로 매핑됩니다. `AuthRejection`은 `http_status(&self) -> Int`와 `public_message(&self) -> Text`를 노출하며 `IntoResponse`를 구현합니다.
-
-거부는 완료된 HTTP 응답입니다. `SpiffeAuthHandler<P, H>`는 `Handler`를 구현하며, 연관 타입 `Error`는 내부 핸들러의 `H.Error`를 그대로 유지합니다.
-
-## 신뢰 번들 {#trust-bundles}
-
-```verum
 public type TrustBundleProvider is protocol {
     fn x509_bundle(&self) -> Maybe<X509Bundle>;
     fn jwt_bundle(&self) -> Maybe<JwtBundle>;
@@ -53,19 +44,91 @@ public type TrustBundleProvider is protocol {
 };
 ```
 
-레이어는 예상 형식의 자격 증명을 제공하는 각 요청마다 제공자에게 해당 번들을 요청합니다. 제공자는 자체 캐시, 갱신 정책 및 모든 백그라운드 갱신 작업을 소유합니다. `JwtBundle`과 `X509Bundle`은 `core.security.spiffe.svid`에 선언되어 있습니다.
+- `SpiffeAuthLayer.jwt(provider)`와 `SpiffeAuthLayer.mtls(provider)`는 `Shared<P>` 내부에서 하나의 `TrustBundleProvider` 소유권을 가져옵니다. `ServiceBuilder.layer(&auth)`를 통해 핸들러를 감싸면 동일한 제공자 핸들을 공유하므로 신뢰 번들을 제자리(in-place)에서 새로 고칠 수 있습니다.
+- `JwtBundle`과 `X509Bundle`은 `core.security.spiffe.svid`에서 가져옵니다.
 
-## 주체(Principal) 데이터 {#principal-data}
+## 요청 처리 및 HTTP 거부 매핑 {#request-handling-and-http-rejection-mapping}
 
-`Principal`은 검증된 SPIFFE 신원을 나타내는 레코드이며 다음 접근자(accessor)를 제공합니다:
+- **`AuthMode.Jwt`**: `authorization` 헤더를 읽고 `Bearer ` 접두사를 요구합니다.
+- **`AuthMode.Mtls`**: `x-weft-client-cert`에서 피어 인증서 텍스트를 읽습니다(신뢰할 수 있는 TLS 종단기가 기존 헤더를 제거하고 독점적으로 채우는 경우가 아니라면 이 헤더를 검증되지 않은 입력으로 취급하십시오).
+- 검증에 성공하면 `SpiffeAuthHandler`는 내부 핸들러를 호출하기 전에 `x-weft-spiffe-id`에 `principal.spiffe_id().to_uri()`를 기록합니다.
+- 거부 시 `SpiffeAuthHandler<P, H>`는 완료된 HTTP `Response`를 반환합니다(`Handler.Error = H.Error` 유지):
 
-```text
-Principal.spiffe_id(&self) -> &SpiffeId
-Principal.expires_at(&self) -> Instant
-Principal.claims(&self) -> &Map<Text, Text>
-Principal.matches(&self, pattern: &Text) -> Bool
+| 요청 조건 | `AuthRejection` 배리언트 | HTTP 상태 | 응답 본문 |
+| --- | --- | :---: | --- |
+| 필수 헤더 누락 | `MissingCredential` | `401` | `missing credential` |
+| JWT 헤더에 `Bearer ` 접두사 없음 | `InvalidCredential` | `401` | `invalid credential` |
+| 자격 증명은 있으나 일치하는 신뢰 번들 없음 | `UntrustedSource` | `403` | `untrusted issuer` |
+| 자격 증명과 일치하는 신뢰 번들이 모두 있음(현재 fail-closed 경로) | `InvalidCredential` | `401` | `invalid credential` |
+| 만료된 SVID | `Expired` | `401` | `credential expired` |
+
+`AuthRejection`은 `http_status(&self) -> Int`, `public_message(&self) -> Text`를 노출하고 `IntoResponse`를 구현합니다.
+
+## `Principal` 검사 {#principal-inspection}
+
+`Principal`은 검증된 SPIFFE 신원을 나타내며 다음을 노출합니다:
+
+| 메서드 | 시그니처 | 의미론 |
+| --- | --- | --- |
+| `spiffe_id` | `spiffe_id(&self) -> &SpiffeId` | 파싱된 SPIFFE ID 대여 |
+| `expires_at` | `expires_at(&self) -> Instant` | 자격 증명 만료 타임스탬프 반환 |
+| `claims` | `claims(&self) -> &Map<Text, Text>` | 검증된 JWT/SVID 클레임 대여 |
+| `matches` | `matches(&self, pattern: &Text) -> Bool` | `spiffe_id.to_uri()`를 세그먼트 단위로(`/` 구분) 비교; `*`는 `/`를 넘지 않고 하나의 전체 세그먼트와 일치 |
+
+## 동작하는 서버 예제 {#worked-server-example}
+
+```verum
+mount core.net.http.{Method, Response};
+mount core.net.weft.app.{WeftApp};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{Handler, WeftRequest};
+mount core.net.weft.response_ext.{resp_text};
+mount core.net.weft.router.{Router};
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.spiffe.{SpiffeAuthLayer, TrustBundleProvider};
+mount core.security.spiffe.svid.{JwtBundle, X509Bundle};
+
+type StaticBundles is {
+    jwt: Maybe<JwtBundle>,
+    x509: Maybe<X509Bundle>,
+};
+
+implement TrustBundleProvider for StaticBundles {
+    fn x509_bundle(&self) -> Maybe<X509Bundle> { self.x509.clone() }
+    fn jwt_bundle(&self) -> Maybe<JwtBundle> { self.jwt.clone() }
+    fn reload(&self) -> Result<(), Text> { Result.Ok(()) }
+}
+
+type WhoAmIHandler is ();
+
+implement Handler for WhoAmIHandler {
+    type Error = WeftError;
+
+    async fn handle(&self, req: WeftRequest) -> Result<Response, WeftError> {
+        let caller = match req.header(&"x-weft-spiffe-id") {
+            Maybe.Some(id) => id.clone(),
+            Maybe.None     => "unauthenticated",
+        };
+        Result.Ok(resp_text(f"caller={caller}"))
+    }
+}
+
+async fn run_spiffe_server(bundles: StaticBundles) -> Result<(), Text> {
+    let router = Router.new()
+        .route("/whoami", Method.Get, WhoAmIHandler);
+
+    let auth = SpiffeAuthLayer.jwt(bundles);
+    let app = ServiceBuilder.new(router)
+        .layer(&auth)
+        .build();
+
+    let server = WeftApp.new(app).bind("127.0.0.1:8443")?;
+    server.serve().await
+}
 ```
 
-`Principal.matches(pattern)`는 `spiffe_id.to_uri()`의 URI를 `/`로 구분된 세그먼트 단위로 비교합니다. `*`는 하나의 완전한 세그먼트와 일치하며 `/`를 넘지 못합니다. 요청 게이트는 자격 증명 검증이 성공하기 전까지는 `Principal`을 생성할 수 없습니다.
+## 함께 보기 {#see-also}
 
-[Weft 핸들러 계약](./handler) 및 [레이어 합성](./service)을 참고하십시오.
+- [Handler 및 FromRequest 추출기](./handler)
+- [Service / Layer / ServiceBuilder](./service)
+- [오류 모델](./error)

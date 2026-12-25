@@ -4,8 +4,10 @@ title: "非同步命令與訂閱"
 description: "以 Verum 方式處理副作用 — 具象化、可取消、非同步。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "e716fdcfc31123f9"
+canonicalSha256: "2149403bc1108a65"
 slug: "/zh-tw/docs/stdlib/term/guides/async-commands"
+status: unverified
+status_detail: "core.term.app 中 Command 與 Subscription 的使用指南；Layer 6 一致性測試套件於 INVENTORY.md 中仍未驗證。"
 ---
 
 # 非同步命令與訂閱 {#async-commands-subscriptions}

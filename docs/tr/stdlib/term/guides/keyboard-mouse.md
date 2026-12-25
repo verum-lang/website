@@ -4,8 +4,10 @@ title: Klavye ve fare
 description: "KeyCode desen eşleştirmeden SGR fare desteğine kadar her düzeyde girdi işleme."
 locale: "tr"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "458f6e5f83d9212a"
+canonicalSha256: "18ee3b7d2337a064"
 slug: "/tr/docs/stdlib/term/guides/keyboard-mouse"
+status: unverified
+status_detail: "core.term.event klavye ve SGR fare işleme kılavuzu; core-tests/term/event/{keys, types} INVENTORY.md'de doğrulanmamış durumdadır."
 ---
 
 # Klavye ve fare {#keyboard-mouse}

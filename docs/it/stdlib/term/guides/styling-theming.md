@@ -4,8 +4,10 @@ title: Stili e temi
 description: "Colori, modificatori, temi e riduzione cromatica percettiva per terminali a 16 colori."
 locale: "it"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "52c2065693221e4a"
+canonicalSha256: "9e9f2bf835d7c00d"
 slug: "/it/docs/stdlib/term/guides/styling-theming"
+status: unverified
+status_detail: "Guida a core.term.style; core-tests/term/style/color ha copertura solo di regressione, mentre le suite modifier, theme e profile rimangono non verificate."
 ---
 
 # Stili e temi {#styling-themes}

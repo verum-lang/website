@@ -1,24 +1,24 @@
 ---
 sidebar_position: 4
 title: "QUIC kriptografisi (RFC 9001)"
-description: "Initial sırrı türetme, paket başına AEAD mühürleme/açma, başlık koruması, Retry bütünlük etiketi ve anahtar güncellemesi."
+description: "Initial sırrı türetme, paket başına AEAD mühürleme ve açma, başlık koruması, Retry bütünlük etiketi, anahtar güncellemesi ve CRYPTO akışı yeniden birleştirme."
+status: unverified
+status_detail: "QUIC kriptografik ilkelleri, anahtar türetme ve CryptoStream yeniden birleştirme core.net.quic.{crypto, key_update, connection_sm} içinde uygulanmıştır; kripto etiket ve AEAD paketleri şu anda INVENTORY.md içinde doğrulanmamıştır."
 locale: "tr"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "ad9376a46c3df12e"
+canonicalSha256: "6fcf89b2a632b890"
 slug: "/tr/docs/stdlib/net/quic/crypto"
 ---
 
 # QUIC kriptografisi — RFC 9001 {#quic-cryptography-rfc-9001}
 
-QUIC v1 anahtar çizelgesi, her trafik yönü için ayrı anahtarlar türetir. Paket
-işlemleri opak bir `QuicSpaceKeys` değeri kabul eder.
+`core.net.quic.crypto` ve `core.net.quic.connection_sm.keys`, her şifreleme düzeyi ve trafik yönü için opak `QuicSpaceKeys` tutamacı aracılığıyla sunulan ayrı paket koruma ve başlık koruma anahtarları türetir.
 
 ## Initial sırrı türetme (§5.2) {#initial-secret-derivation-5-2}
 
-İstemcinin hedef bağlantı kimliği (DCID), Initial anahtar çizelgesini
-tohumlar:
+İstemcinin özgün hedef bağlantı kimliği (DCID), QUIC v1 Initial anahtar çizelgesini tohumlar:
 
-```
+```text
 initial_salt = 0x38762cf7f55934b34d179ae6a4c80cadccbb7f0a
 
 initial_secret          = HKDF-Extract(initial_salt, client_dst_cid)
@@ -30,179 +30,96 @@ client_iv  / server_iv  = HKDF-Expand-Label(role_secret, "quic iv",  "", 12)
 client_hp  / server_hp  = HKDF-Expand-Label(role_secret, "quic hp",  "", 16)
 ```
 
-İstemci DCID `0x8394c8f03e515708` için RFC 9001 §A.1 bilinen yanıt değerleri:
+İstemci DCID `0x8394c8f03e515708` için RFC 9001 §A.1 test vektörü:
 
-| Çıktı | Beklenen |
-|--------|----------|
-| `client_initial_secret` | `c00cf151ca5be075ed0ebfb5c80323c4 2d6b7db67881289af4008f1f6c357aea` |
+| Çıktı | Beklenen onaltılık |
+| --- | --- |
+| `client_initial_secret` | `c00cf151ca5be075ed0ebfb5c80323c42d6b7db67881289af4008f1f6c357aea` |
 | `client_initial_key` | `1f369613dd76d5467730efcbe3b1a22d` |
 | `client_initial_iv` | `fa044b2f42a3fd3b46fb255c` |
 | `client_initial_hp` | `9f50449e04a0e810283a1e9933adedd2` |
 
-`derive_initial_secrets(dcid)` istemcinin Initial paketindeki özgün hedef
-bağlantı kimliğini kabul eder. İstemci tarafından gönderilen paketler için
-sonucu üzerinde `client_packet_keys()`, sunucu tarafından gönderilen paketler
-için ise `server_packet_keys()` yöntemini çağırın. Her iki yöntem de
-`Result<QuicSpaceKeys, QuicKeyError>` döndürür.
-
-Bkz. [`rfc9001_initial_secret_kat`](#references) ve
-[`initial_salt_label_kat`](#references).
+`derive_initial_secrets(dcid)` özgün DCID değerini kabul eder; yönlü `Result<QuicSpaceKeys, QuicKeyError>` elde etmek için `client_packet_keys()` veya `server_packet_keys()` çağırın.
 
 ## Paket başına AEAD (§5.3) {#per-packet-aead-5-3}
 
-Bağlantı, Initial paketleri için AES-128-GCM kullanır. El sıkışma (handshake)
-ve uygulama trafiği için `derive_space_keys(secret, suite)` bir TLS
-`TrafficSecret` ve üzerinde anlaşılan `AeadKind` değerini alır. AES-128-GCM,
-AES-256-GCM ve ChaCha20-Poly1305 desteklenir. Diğer algoritmalar
-`QuicKeyError.UnsupportedAlgorithm` döndürür.
+Initial paketleri her zaman `AES-128-GCM` kullanır. Handshake ve 1-RTT trafiği için `derive_space_keys(secret, suite)`, `Aes128Gcm`, `Aes256Gcm` ve `ChaCha20Poly1305` algoritmalarını destekleyen bir TLS 1.3 `TrafficSecret` ile üzerinde anlaşılan `AeadKind` değerini alır (diğer algoritmalar `QuicKeyError.UnsupportedAlgorithm` döndürür).
 
-Alınan her paketin ardından bağlantı pompası, aynı datagramdaki bir sonraki
-paketi açmadan önce TLS tarafından kullanıma sunulan tüm Handshake
-anahtarlarını yükler. İstemci, istemci el sıkışma trafik sırrıyla gönderir;
-sunucu ise sunucu el sıkışma trafik sırrıyla gönderir.
-
-```
-nonce       = iv XOR pad_left_64(packet_number, 12 bytes)
-aad         = düz metin başlık baytları (PN alanına kadar ve PN alanı dahil)
-ciphertext  = AEAD_seal(key, nonce, aad, payload)
-tag         = şifreli metnin son 16 baytı
+```text
+nonce      = iv XOR pad_left_64(packet_number, 12 bytes)
+aad        = düz metin başlık baytları (paket numarası alanına kadar)
+ciphertext = AEAD_seal(key, nonce, aad, payload)
+tag        = şifreli metnin sondaki 16 baytı
 ```
 
-Sıra sayacı kesin olarak monoton artandır — her başarılı `seal` / `open`
-işlemi, alanın bir sonraki PN sayacını tam olarak bir artırır (V8 teoremi,
-[`v8_aead_seq_theorem`](#references)). PN alanları arasında PN sınırlarını
-aşmak bunları birbirine bağlamaz: Initial, Handshake ve Application birbirinden
-bağımsızdır (V4 teoremi, [`v4_pn_monotonic_theorem`](#references)).
+Her gelen paketin ardından bağlantı pompası, aynı datagramdaki sonraki birleştirilmiş paketleri işlemeden önce yeni kullanılabilir olan Handshake anahtarlarını yükler. Paket numarası uzayları (`Initial`, `Handshake`, `Application`) kesin olarak bağımsız, monoton artan sıra numaraları tutar.
 
 ## Başlık koruması (§5.4) {#header-protection-5-4}
 
-Yükü mühürledikten sonra QUIC, ilk baytı ve paket numarası baytlarını şifreli
-metin örneğinden türetilen bir maske ile korur:
+AEAD mühürlemesinin ardından QUIC, 16 baytlık şifreli metin örneğinden türetilen 5 baytlık bir maske kullanarak ilk başlık baytını ve paket numarası baytlarını maskeler:
 
-```
-sample = ciphertext[offset_of_PN_start + 4 ..= offset_of_PN_start + 19]   (16 bayt)
+```text
+sample = ciphertext[pn_offset + 4 .. pn_offset + 20]   // 16 bayt
 mask   = aşağıdakinin ilk 5 baytı:
-           * AES-128-ECB / AES-256-ECB(hp_key, sample) — AES-128 / AES-256 paketi
-           * ChaCha20(hp_key, counter = u32_le(sample[0..4]),
-                              nonce   = sample[4..16],
-                              zeros)                  — ChaCha20 paketi
+           AES-128-ECB / AES-256-ECB(hp_key, sample)   // AES paketleri
+           ChaCha20(hp_key, counter = u32_le(sample[0..4]),
+                    nonce = sample[4..16], zeros)       // ChaCha20 paketi
 ```
 
-Uygulanan bitler:
+- **İlk bayt**: düşük 4 bit (`0x0F`, uzun başlık) veya düşük 5 bit (`0x1F`, kısa başlık) XOR `mask[0]`.
+- **Paket numarası baytları**: `pn_offset + i` konumundaki her bayt XOR `mask[1 + i]`.
 
-- **İlk bayt:** düşük 4 bit (uzun başlık) veya düşük 5 bit (kısa başlık) XOR
-  `mask[0]`.
-- **Paket numarası baytları:** PN alanındaki her bayt `mask[1 + i]` ile
-  XOR'lanır.
-
-HP anahtar çeşidi `HpKey.AesEcb128([Byte;16])`, `HpKey.AesEcb256([Byte;32])`
-veya `HpKey.ChaCha20Block([Byte;32])` olarak kodlanır ve anahtar türetme
-sırasında AEAD ailesine göre oluşturulur.
-
-API:
+`HpKey`, `AesEcb128([Byte; 16])`, `AesEcb256([Byte; 32])` veya `ChaCha20Block([Byte; 32])` taşır:
 
 ```verum
 mount core.net.quic.crypto.header_protection.{
     HpKey, HpMask, compute_hp_mask, apply_hp_mask,
 };
 
-let mask: HpMask = compute_hp_mask(&hp_key, &sample);
-apply_hp_mask(&mut wire, /* is_long */ true, pn_offset, pn_len, &mask);
+fn protect_header(
+    hp_key: &HpKey,
+    sample: &[Byte; 16],
+    wire: &mut List<Byte>,
+    pn_offset: Int,
+    pn_len: Int,
+) {
+    let mask: HpMask = compute_hp_mask(hp_key, sample);
+    apply_hp_mask(wire, true, pn_offset, pn_len, &mask);
+}
 ```
-
-KAT'lar:
-
-- [`hp_mask_aes_roundtrip`](#references) — AES-128 / AES-256 maskeleri
-  deterministik + uygulama XOR tersidir + ilk bayt kırpması (0x0F uzun,
-  0x1F kısa).
-- [`rfc9001_chacha20_hp_kat`](#references) — ChaCha20 HP türetimi.
 
 ## Retry bütünlük etiketi (§5.8) {#retry-integrity-tag-5-8}
 
-Retry paketi şifreli yük taşımaz; sondaki 16 bayt, tüm Retry başlığını ve
-özgün DCID'yi doğrular:
+Bir Retry paketinin sondaki 16 baytı, sabit RFC 9001 §5.8 AES-128-GCM sabitlerini kullanarak özgün DCID'yi ve Retry başlığını doğrular:
 
-```
-pseudo_packet  = len(odcid) || odcid || retry_packet_without_tag
-integrity_tag  = AEAD_AES_128_GCM_tag(
-                   key    = RETRY_INTEGRITY_KEY_V1,
-                   nonce  = RETRY_INTEGRITY_NONCE_V1,
-                   aad    = pseudo_packet,
-                   plain  = [])
-```
-
-Sabit değerler:
-
-```
+```text
 RETRY_INTEGRITY_KEY_V1   = 0xbe0c690b9f66575a1d766b54e368c84e
 RETRY_INTEGRITY_NONCE_V1 = 0x461599d35d632bf2239825bb
+
+pseudo_packet = len(odcid) || odcid || retry_packet_without_tag
+integrity_tag = AEAD_AES_128_GCM_tag(key, nonce, aad = pseudo_packet, plain = [])
 ```
 
-Uzunluk ön ekli özgün hedef kimliği ve alınan Retry baytlarının etiketten
-önceki kısmını tek bir dilim olarak `compute_retry_integrity_tag(pseudo)`
-işlevine iletin; bu işlev doğrudan `[Byte; 16]` etiketini döndürür.
-`verify_retry_integrity_tag(pseudo, &wire_tag)` 16 baytlık etiketi denetledikten
-sonra `Bool` döndürür.
-
-Bağlantı katmanında (`core.net.quic.connection_sm.retry`), alınan paketin
-tamamı ile `accept_retry(wire, original_dcid, client_scid)` çağrısı yapın.
-Bu işlev, hedef kimliği denetleyerek ve ilk baytın düşük dört biti dahil
-özgün başlık baytlarını doğrulayarak `Result<RetryAcceptOutcome, RetryError>`
-döndürür. Başarı durumunda `into_parts()`,
-`(ConnectionId, List<Byte>, QuicSpaceKeys, QuicSpaceKeys)` döndürür — sunucunun
-kaynak kimliği, retry belirteci (token), istemci yazma anahtarları ve sunucu
-yazma anahtarları. Sonraki Initial için hedef olarak bu kimliği kullanın. Opak
-anahtar tutamaçları kendi yönlerinde QUIC paket korumasını destekler.
-[RFC 9001 Ek A.4](https://www.rfc-editor.org/rfc/rfc9001#appendix-A.4)
+`compute_retry_integrity_tag(pseudo)` `[Byte; 16]` ve `verify_retry_integrity_tag(pseudo, &wire_tag)` `Bool` döndürür. Bağlantı katmanında `core.net.quic.connection_sm.retry.accept_retry(wire, original_dcid, client_scid)` hedef CID'yi ve etiketi doğrulayarak `Result<RetryAcceptOutcome, RetryError>` döndürür; bunun `into_parts()` yöntemi `(server_scid, retry_token, client_keys, server_keys)` verir.
 
 ## Anahtar güncellemesi (§6) {#key-update-6}
 
-RFC 9001 §6, 1-RTT trafik anahtarlarını TLS 1.3 uygulama-trafik sırrı
-zinciri üzerinden döndürür:
+1-RTT trafik anahtarları TLS 1.3 uygulama gizli anahtar zinciri üzerinden döndürülür:
 
+```text
+secret_{N+1} = HKDF-Expand-Label(secret_N, "quic ku", "", Hash.len)
+key_{N+1}    = HKDF-Expand-Label(secret_{N+1}, "quic key", "", key_len)
+iv_{N+1}     = HKDF-Expand-Label(secret_{N+1}, "quic iv",  "", 12)
 ```
-current_secret_N+1 = HKDF-Expand-Label(current_secret_N, "quic ku", "", Hash.len)
-key_N+1            = HKDF-Expand-Label(current_secret_N+1, "quic key", "", key_len)
-iv_N+1             = HKDF-Expand-Label(current_secret_N+1, "quic iv",  "", 12)
-```
 
-`rotate_space_keys(secret, current_keys)` (`core.net.quic.connection_sm.keys`),
-bir sonraki yönlü trafik sırrını, paket anahtarını ve IV'yi içeren
-`Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>` döndürür. Döndürülen
-paket anahtarları başlık koruma anahtarını korur. Kısa bir başlıktaki Key
-Phase biti, ardışık nesilleri ayırt eder. Gönderici, bir ACK geçerli nesilden
-bir paketi onayladıktan sonra yeni bir güncelleme başlatabilir.
-[RFC 9001 §6](https://www.rfc-editor.org/rfc/rfc9001.html#section-6)
+`core.net.quic.connection_sm.keys.rotate_space_keys(secret, current_keys)`, başlık koruma anahtarını koruyarak `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>` döndürür. `core.net.quic.key_update.KeyUpdateSm`, RFC 9001 §6.6 uyarınca `KeyPhaseUsage`, gizlilik sınırlarını ve bütünlük sınırlarını izler.
 
-## CRYPTO akışı yeniden birleştirme {#crypto-stream-reassembly}
+## `CRYPTO` akışı yeniden birleştirme {#crypto-stream-reassembly}
 
-`core.net.quic.connection_sm.handshake_driver` içinde her şifreleme düzeyi
-ayrı bir `CryptoStream`'e sahiptir. `insert(offset, bytes)` yöntemi bir sonuç
-döndürür. Sırasız aralıkları arabelleğe alır, bitişik aralıkları birleştirir
-ve eşleşen yeniden iletimleri kabul eder. Çakışan arabellek örtüşmeleri ve
-62 bitlik akış sınırının ötesindeki konumlar `TlsError.IllegalParameter`
-döndürür. Okuma imlecinin altındaki baytlar zaten teslim edilmiştir.
-`drain_readable()` bitişik ön eki döndürür ve `reserve_outbound(n)` giden
-baytlar için denetlenmiş bir aralık ayırır.
+Her şifreleme düzeyi `core.net.quic.connection_sm.handshake_driver` içinde bağımsız bir `CryptoStream` tutar. `insert(offset, bytes)` sırasız aralıkları arabelleğe alır, bitişik kesimleri birleştirir, özdeş yeniden iletimleri kabul eder ve çakışan arabelleğe alınmış baytları veya 62 bitlik sınırı aşan ofsetleri `TlsError.IllegalParameter` ile reddeder. `drain_readable()` TLS el sıkışma ayrıştırması için bitişik baytları üretir ve `reserve_outbound(n)` denetimli giden ofsetleri ayırır.
 
-El sıkışma sürücüsü, TLS durumunu ilerletmeden önce eksiksiz TLS el sıkışma
-başlığını ve gövdesini bekler. `completion()`, tamamlanmış istemci veya sunucu
-el sıkışma sonucunu ödünç alır. Pompa, uç nokta rolüne göre uygulama
-gönderme ve alma anahtarlarını türetir.
+## Ayrıca bkz. {#see-also}
 
-## Kaynaklar {#references}
-
-- `vcs/specs/L2-standard/net/kat/rfc9001_client_initial.vr`
-- `vcs/specs/L2-standard/net/kat/rfc9001_server_initial.vr`
-- `vcs/specs/L2-standard/net/quic/initial_salt_label_kat.vr`
-- `vcs/specs/L2-standard/net/quic/rfc9001_initial_secret_kat.vr`
-- `vcs/specs/L2-standard/net/quic/rfc9001_retry_integrity_kat.vr`
-- `vcs/specs/L2-standard/net/quic/rfc9001_chacha20_hp_kat.vr`
-- `vcs/specs/L2-standard/net/quic/hp_mask_aes_roundtrip.vr`
-- `vcs/specs/L2-standard/net/quic/retry_constants_surface.vr`
-- `vcs/specs/L2-standard/net/quic/key_update_actions.vr`
-- `vcs/specs/L2-standard/net/quic/key_update_limits.vr`
-- `vcs/specs/L2-standard/net/quic/key_update_typecheck.vr`
-- `vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr`
-- `vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr`
-- `vcs/specs/L2-standard/net/quic/v4_pn_monotonic_theorem.vr`
+- [`core.net.quic` genel bakış](/tr/docs/stdlib/net/quic/) — modül haritası ve durum.
+- [TLS 1.3 anahtar çizelgesi](/tr/docs/stdlib/net/tls/keyschedule) — QUIC anahtar türetmesine `TrafficSecret` girdileri.
+- [QUIC paketleri](/tr/docs/stdlib/net/quic/packets) — AEAD ve başlık korumasının uzun ve kısa başlıkları nasıl sarmaladığı.

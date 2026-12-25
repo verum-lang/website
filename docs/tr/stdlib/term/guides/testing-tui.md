@@ -4,8 +4,10 @@ title: TUI uygulamalarını test etme
 description: "`update` için birim testleri, `view` için anlık görüntü testleri ve sanal terminal ile entegrasyon testleri."
 locale: "tr"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "800d6be12a655feb"
+canonicalSha256: "a4d9d1a7eba5d18f"
 slug: "/tr/docs/stdlib/term/guides/testing-tui"
+status: unverified
+status_detail: "core.term modellerini ve Buffer anlık görüntülerini test etme kılavuzu; Layer 3 ve Layer 6 uyumluluk paketleri INVENTORY.md'de doğrulanmamış durumdadır."
 ---
 
 # TUI uygulamalarını test etme {#testing-tui-applications}

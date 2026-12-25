@@ -1,31 +1,44 @@
 ---
 sidebar_position: 2
 title: "Service / Layer / ServiceBuilder"
-description: "Thăm dò mức sẵn sàng của dịch vụ Weft, điều phối yêu cầu bằng giấy phép và kết hợp các lớp mượn tham chiếu."
+description: "Thăm dò mức sẵn sàng của một dịch vụ Weft, điều phối yêu cầu với Permit affine, lắp ghép các lớp middleware mượn tham chiếu và áp dụng thời hạn cho từng yêu cầu."
+status: unverified
+status_detail: "Service, Permit, Layer, ServiceBuilder, Identity và TimeoutLayer đã được cài đặt trong core.net.weft.{service, timeout}; chưa có hàng tuân thủ riêng theo mô-đun con trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "b74fd39e15df6c38"
+canonicalSha256: "f051096753b574c3"
 slug: "/vi/docs/stdlib/net/weft/service"
 ---
 
-# `core.net.weft.service` {#core-net-weft-service}
+# `core.net.weft.service` & `core.net.weft.timeout` {#core-net-weft-service-core-net-weft-timeout}
 
-Một `Service<Req, Resp>` xử lý các yêu cầu kiểu `Req` và trả về `Result<Resp, Self.Error>`. Các kiểu triển khai cung cấp `poll_ready` và `call`. Mã ứng dụng có thể dùng `ready` và `Permit.dispatch` để chờ có năng lực xử lý trước mỗi lần gọi.
+`core.net.weft.service` định nghĩa các giao thức xử lý yêu cầu có thể lắp ghép của Weft (`Service<Req, Resp>` và `Layer<Inner>`), thẻ sẵn sàng affine (`Permit`) và bộ lắp ghép middleware fluent (`ServiceBuilder<S>`). `core.net.weft.timeout` xây dựng cơ chế áp đặt hạn chót theo từng yêu cầu (`TimeoutLayer`) trên nền `Layer`.
 
-## Chờ sẵn sàng và điều phối {#wait-for-readiness-and-dispatch}
+## `Service<Req, Resp>` và `Permit` affine {#service-and-affine-permit}
 
-| Kết quả từ `poll_ready` | Việc `ready` thực hiện |
+`Service<Req, Resp>` tách biệt việc thăm dò áp lực ngược (`poll_ready`) khỏi việc thực thi yêu cầu (`call`):
+
+```verum
+public type Service<Req, Resp> is protocol {
+    type Error;
+
+    fn poll_ready(&mut self, cx: &mut Context) -> Poll<Result<(), Self.Error>>;
+    async fn call(&mut self, req: Req) -> Result<Resp, Self.Error>;
+};
+```
+
+Mã ứng dụng nên lấy một `Permit<S, Req, Resp>` affine thông qua `ready(&mut service).await?` thay vì gọi `poll_ready` và `call` thủ công. Các quy tắc kiểu affine bảo đảm tĩnh rằng mỗi lần cấp quyền sẵn sàng chỉ cho phép tối đa một lần gọi `permit.dispatch(req).await`.
+
+| Kết quả từ `poll_ready` | Hành vi của `ready(&mut svc)` |
 | --- | --- |
-| `Poll.Pending` | Chờ waker và thăm dò lại dịch vụ. |
-| `Poll.Ready(Result.Ok(()))` | Trả về một giấy phép cho một yêu cầu. |
-| `Poll.Ready(Result.Err(error))` | Trả về lỗi đó và hoàn tất future. |
-
-Một dịch vụ trả về `Poll.Pending` sẽ sắp xếp đánh thức khi một lần thăm dò khác có thể tiến triển. Ví dụ này lập lịch thử lại ngay lập tức ở lần thăm dò đầu tiên. Một dịch vụ dùng hàng đợi có thể giữ lại waker cho đến khi có chỗ trống.
+| `Poll.Pending` | Tạm dừng cho đến khi waker đã đăng ký thông báo và thăm dò lại |
+| `Poll.Ready(Result.Ok(()))` | Phân giải thành `Result.Ok(permit)` cho phép một lần `dispatch` |
+| `Poll.Ready(Result.Err(error))` | Hoàn tất với `Result.Err(error)` |
 
 ```verum
 mount core.net.weft.service.{Service, Permit, ready};
-mount core.async.poll.Poll;
-mount core.async.waker.Context;
+mount core.async.poll.{Poll};
+mount core.async.waker.{Context};
 
 type Counter is { polls: Int, total: Int };
 
@@ -53,13 +66,35 @@ async fn add(counter: &mut Counter, amount: Int) -> Result<Int, Int> {
 }
 ```
 
-`Permit` và `PollReadyFuture` là các kiểu `affine`, và `dispatch` tiêu thụ giấy phép của nó. Hãy dùng xong giấy phép đó trước khi yêu cầu một giấy phép khác từ cùng một dịch vụ. Trình biên dịch từ chối lần điều phối thứ hai thông qua một giấy phép đã bị di chuyển. Bên gọi cũng phải duy trì quyền truy cập độc quyền xuyên suốt các biểu thức `await` tách biệt. Thăm dò lại một future sẵn sàng đã hoàn tất sẽ gây panic.
+- `Permit` và `PollReadyFuture` mang tính `affine`; việc tiêu thụ `permit` trong `dispatch` giải phóng khoản mượn `&mut S` để có thể yêu cầu một giấy phép mới ngay sau đó.
+- Việc thăm dò một `PollReadyFuture` sau khi nó đã trả về `Poll.Ready` sẽ gây panic.
 
-## Bọc một dịch vụ bằng một lớp {#wrap-a-service-with-a-layer}
+## `Layer<Inner>`, `ServiceBuilder<S>` và `Identity` {#layer-servicebuilder-and-identity}
 
-`ServiceBuilder.new(inner)` nhận quyền sở hữu giá trị bên trong. Phương thức `layer` của nó nhận `self` và một đối số lớp có kiểu `&L`, trong đó `L: Layer<S>`. Nó gọi `layer.wrap(inner)` và trả về `ServiceBuilder<L.Wrapped>`. Mỗi lần gọi tiếp theo bọc lấy kết quả trước đó. `build()` trả về giá trị cuối cùng.
+```verum
+public type Layer<Inner> is protocol {
+    type Wrapped;
+    fn wrap(&self, inner: Inner) -> Self.Wrapped;
+};
 
-Một lớp có thể trả về tham chiếu tới trạng thái của chính nó. Bên gọi phải giữ cho lớp đó còn sống trong suốt thời gian kết quả đang được sử dụng.
+public type ServiceBuilder<S> is {
+    inner: S,
+};
+
+implement<S> ServiceBuilder<S> {
+    public fn new(svc: S) -> ServiceBuilder<S>;
+    public fn layer<L: Layer<S>>(self, layer: &L) -> ServiceBuilder<L.Wrapped>;
+    public fn build(self) -> S;
+}
+```
+
+Các quy tắc lắp ghép chính:
+
+- **`ServiceBuilder.layer` mượn `&L`**: hãy truyền `&layer` thay vì di chuyển `layer` theo giá trị. Nếu một `Layer` tùy chỉnh trả về lớp bọc mượn `&self`, bên gọi phải giữ lớp đó còn sống trong suốt thời gian sống của dịch vụ đã dựng. Các lớp Weft chuẩn (`TimeoutLayer`, `RateLimitLayer`, `ConcurrencyLimitLayer`, `CircuitBreakerLayer`, `RetryLayer`, `SpiffeAuthLayer`) nhân bản các handle `Shared<...>` nội bộ bên trong `wrap(&self, inner)` để các handler được bọc là sở hữu và `'static`.
+- **Bọc từ trong ra ngoài**: `.layer(&a).layer(&b)` bọc `inner` bằng `a` trước rồi bọc kết quả đó bằng `b`, do đó `b` thực thi trước đối với các yêu cầu đi vào và `a` chạy gần handler trong cùng hơn.
+- **`Identity.new()`**: truyền nguyên vẹn dịch vụ bên trong qua, hữu ích cho các ngăn xếp middleware có điều kiện.
+
+### Ví dụ lớp mượn tham chiếu {#borrowing-layer-example}
 
 ```verum
 mount core.net.weft.service.{Layer, ServiceBuilder};
@@ -68,7 +103,7 @@ type Setting is { value: Int };
 
 implement Layer<Int> for Setting {
     type Wrapped = &Int;
-    fn wrap(&self, inner: Int) -> &Int { &self.value }
+    fn wrap(&self, _inner: Int) -> &Int { &self.value }
 }
 
 fn setting_value(layer: &Setting) -> &Int {
@@ -77,17 +112,62 @@ fn setting_value(layer: &Setting) -> &Int {
 }
 ```
 
-`Identity.new()` cung cấp một lớp mà `wrap` trả về giá trị bên trong không thay đổi.
+## Ví dụ máy chủ hoàn chỉnh: lắp ghép middleware với `TimeoutLayer` {#worked-server-example-composing-middleware-with-timeoutlayer}
 
-## Đặt hạn chót cho yêu cầu {#set-a-request-deadline}
+Ví dụ này bọc một `Router` trong `RateLimitLayer`, `TimeoutLayer`, và `LoadShedLayer`, rồi gắn nó với `WeftApp`:
 
-Dùng `TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)`, hoặc `TimeoutLayer.new(duration)` từ `core.net.weft.timeout` cùng với một `Handler`. Truyền lớp dưới dạng tham chiếu cho `ServiceBuilder.layer` và gọi `build()` để thu được `TimeoutHandler` (lớp này bọc handler bên trong bằng `Shared<H>`). Mỗi yêu cầu nhận một hạn chót mới. Ngân sách thời gian không dương trả về `WeftError.Timeout` trước khi điều phối. Thời lượng dương được làm tròn lên đến mili-giây nguyên tiếp theo khi cần thiết.
+```verum
+mount core.net.http.{Method, Response};
+mount core.net.weft.app.{WeftApp};
+mount core.net.weft.backpressure.{RateLimitLayer, LoadShedLayer};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{Handler, WeftRequest};
+mount core.net.weft.response_ext.{resp_text};
+mount core.net.weft.router.{Router};
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.timeout.{TimeoutLayer};
 
-Một phản hồi handler thành công giữ nguyên mã trạng thái và phần thân của nó. Một handler trả về `WeftError.BadRequest` giữ nguyên thông điệp vì `IntoResponse.into_route_result` của `WeftError` bảo toàn các lỗi khung dưới dạng `Result.Err`. Một lỗi tùy chỉnh sử dụng phần triển khai `IntoResponse` của riêng nó, vì vậy phản hồi với mã trạng thái 422 giữ nguyên trạng thái đó. Một yêu cầu hết hạn trả về `WeftError.Timeout`, ánh xạ tới HTTP 504.
+type PingHandler is ();
 
-Trình thông dịch chờ tác vụ yêu cầu và các tác vụ con của nó hoàn tất. Các điểm tạm dừng có thể ngắt một handler đang chờ xử lý. Mã chạy chặn (blocking), hoặc một handler bắt lấy tín hiệu ngắt, có thể kéo dài thời gian chờ. Hạ tầng hạ cấp mã gốc (native lowering) cho tác vụ yêu cầu tổng quát hiện chưa khả dụng.
+implement Handler for PingHandler {
+    type Error = WeftError;
 
-## Tài liệu liên quan {#related-documentation}
+    async fn handle(&self, _req: WeftRequest) -> Result<Response, WeftError> {
+        Result.Ok(resp_text("pong"))
+    }
+}
 
-- Xử lý yêu cầu Weft và các trình trích xuất. [Handler](./handler)
-- Khớp tuyến và điều phối. [Router](./router)
+async fn run_server() -> Result<(), Text> {
+    let router = Router.new()
+        .route("/ping", Method.Get, PingHandler);
+
+    let rate_limit = RateLimitLayer.new(500, 50);
+    let timeout = TimeoutLayer.ms(2_000);
+    let load_shed = LoadShedLayer.with_retry_after(2);
+
+    // Thứ tự đi vào: load_shed -> timeout -> rate_limit -> router.
+    let app = ServiceBuilder.new(router)
+        .layer(&rate_limit)
+        .layer(&timeout)
+        .layer(&load_shed)
+        .build();
+
+    let server = WeftApp.new(app).bind("127.0.0.1:8080")?;
+    server.serve().await
+}
+```
+
+## Hạn chót theo từng yêu cầu (`core.net.weft.timeout`) {#set-a-request-deadline}
+
+`TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)`, và `TimeoutLayer.new(duration)` bọc bất kỳ `Handler` nào trong `TimeoutHandler<H>` (lưu trữ handler bên trong dưới dạng `Shared<H>`).
+
+- Mỗi yêu cầu nhận một hạn chót mới; các khoảng thời gian không dương lập tức trả về `WeftError.Timeout` trước khi điều phối. Các khoảng thời gian dương được làm tròn lên mili giây nguyên kế tiếp khi cần.
+- Một handler trả về `WeftError` (như `WeftError.BadRequest`) bảo toàn lỗi của nó thông qua `IntoResponse.into_route_result`. Một lỗi tùy chỉnh được kết xuất qua phần triển khai `IntoResponse` của nó (ví dụ: giữ nguyên HTTP 422). Một hạn chót đã hết hạn trả về `WeftError.Timeout` (HTTP 504).
+- Dưới trình thông dịch, tầng timeout chờ tác vụ yêu cầu và các tác vụ con của nó hoàn tất; các điểm tạm dừng quan sát thấy tín hiệu ngắt, trong khi mã chặn không nhường quyền có thể kéo dài thời gian chờ. Việc hạ bậc mã gốc cho tác vụ timeout tổng quát hiện chưa khả dụng.
+
+## Xem thêm {#see-also}
+
+- [Handler & trình trích xuất FromRequest](./handler)
+- [Router](./router)
+- [Áp lực ngược & xả tải](./backpressure)
+- [Mô hình lỗi](./error)

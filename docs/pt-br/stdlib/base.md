@@ -5,37 +5,68 @@ description: "O prelúdio de Verum — Maybe, Result, Iterator, protocolos de op
 status: partial
 locale: "pt-br"
 canonicalId: "stdlib/base"
-canonicalSha256: "06c0e52e372a8d2f"
+canonicalSha256: "f417acfb92a41329"
 slug: "/pt-br/docs/stdlib/base"
 ---
 
 # `core.base` — Tipos e protocolos fundamentais {#core-base-foundational-types-and-protocols}
 
-Tudo em `core.base` é carregado pelo prelúdio — você não precisa fazer
-`mount` dele. Ele contém os tipos e protocolos que todo outro módulo
-pressupõe.
+`core.base` fornece o vocabulário fundamental, protocolos de operadores e capacidades, modelo de iteração, células de mutabilidade interior, ponteiros inteligentes, auxiliares de pânico e asserção, acesso ao ambiente, dados JSON dinâmicos, contratos de serialização, registro de logs, versionamento, correspondência de padrões, combinadores de retentativa e algoritmos de distância entre strings.
 
-Esta página enumera **todos** os itens públicos.
+### Layout em múltiplos anéis e `core.prelude` {#multi-ring-layout-and-core-prelude}
 
-| Arquivo | O que contém |
-|---|---|
-| `maybe.vr` | `Maybe<T>`, `MaybeIter<T>`, `collect_maybe`, `flatten_maybe` |
-| `result.vr` | `Result<T,E>`, `ResultIter<T>`, `Error` |
-| `ordering.vr` | `Ordering` |
-| `ops.vr` | `ControlFlow<B,C>`, `Try`, `FromResidual`, `Never`, `Drop` |
-| `protocols.vr` | os protocolos de operadores e capacidades (Eq, Ord, Hash, Clone, Copy, Default, Debug, Display, Send, Sync, Add..Shr, From/Into, Deref/AsRef, Numeric, …) |
-| `iterator.vr` | protocolo `Iterator` + mais de 30 adaptadores |
-| `cell.vr` | `Cell`, `RefCell`, `OnceCell`, `LazyCell`, `Ref`, `RefMut` |
-| `memory.vr` | `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>`, `Pin<P>`, `ManuallyDrop<T>`, `MaybeUninit<T>` |
-| `panic.vr` | `panic`, `assert`, `unreachable`, `todo`, `catch_unwind`, `PanicInfo` |
-| *(uuid, ulid, nanoid, snowflake)* | **movido** Geradores de identificadores agora vivem em [`core.id`](/pt-br/docs/stdlib/id). Eles leem o relógio de parede e coletam entropia, portanto não são primitivas da linguagem — `core.base.snowflake` alegava que um ID Snowflake pertence ao lado de `Maybe` e `Result`. |
-| `env.vr`             | **parcial** Argumentos de processo, variáveis de ambiente, status de saída e locais padrão. [Testes de conformidade de ambiente](https://github.com/verum-lang/verum/tree/main/core-tests/base/env). |
-| `data.vr` | `Data` (valor dinâmico estilo JSON), `parse_json` |
-| `serde.vr` | `Serialize`, `Deserialize`, `Serializer`, `Deserializer` |
-| `error.vr` | `StackFrame`, `Backtrace`, `ErrorProtocol`, `ErrorChain` |
-| `log.vr` | `LogLevel`, `Logger`, `LogRecord`, `trace`/`debug`/`info`/`warn`/`error` |
-| `coinductive.vr` | análise correcursiva (`CorecursiveCall`, `check_productivity`, `bisimilar_up_to`) |
-| `primitives.vr` | métodos inerentes em `Int`, `Float`, `Bool`, `Char`, `Byte` |
+`core.base` abrange quatro anéis de dependência em `core/rings.toml`:
+
+| Anel | Camada | Membros de `core.base` |
+|---|---|---|
+| **0** | `primitive` | `maybe`, `result`, `ordering`, `ops`, `protocols`, `iterator`, `cell`, `memory`, `panic`, `error`, `primitives`, `coercion` |
+| **0.5** | `contract` | `base.serde` (protocolos de serialização sem dependências) |
+| **1** | `platform` | `base.env` (argumentos de processo, variáveis de ambiente, consultas ao SO) |
+| **2** | `data` | `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` |
+
+:::info{title="O que core.prelude importa automaticamente"}
+`core.prelude` (definido inline em `core/mod.vr`) é **estritamente selecionado** sob a Lei de Inclusão da Linguagem — ele **não** é um glob de diretório de `core.base.*`. Ele traz automaticamente para o escopo apenas o que a gramática, o verificador de tipos e `@derive(...)` exigem: `maybe`, `result`, `ordering`, `protocols`, `ops`, `error`, os protocolos/intervalos/construtores centrais de `iterator` (não todos os nomes de estruturas adaptadoras), `panic`, `memory`, `cell`, `primitives`, `coercion`, além de `Text`, `List`, `Map` e `Set` de seus módulos definidores do Anel 0. Submódulos fora do Anel 0 (`base.serde`, `base.env`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) são montados explicitamente no local de uso.
+:::
+
+```verum
+mount core.base.semver.SemVer;
+
+fn main() {
+    // Maybe, Result, Ordering, List e assert estão em core.prelude;
+    // submódulos de anéis superiores como core.base.semver são montados explicitamente.
+    let current = SemVer.parse(&"1.2.0").unwrap();
+    let target  = SemVer.parse(&"1.3.0").unwrap();
+    assert(current.cmp(&target) is Ordering.Less);
+}
+```
+
+### Índice de submódulos {#submodule-index}
+
+| Arquivo | Anel | O que contém |
+|---|---|---|
+| `maybe.vr` | 0 | `Maybe<T>`, `MaybeIter<T>`, `collect_maybe`, `flatten_maybe`, `flatten_maybe_iter` |
+| `result.vr` | 0 | `Result<T, E>`, `ResultIter<T>`, `Error` |
+| `ordering.vr` | 0 | `Ordering` (`Less`, `Equal`, `Greater`) |
+| `ops.vr` | 0 | `ControlFlow<B, C>`, `Try`, `FromResidual`, `Never`, `Residual`, `Drop` |
+| `protocols.vr` | 0 | Protocolos de operadores, comparação, formatação, numéricos, atômicos e de capacidade (`Eq`, `Ord`, `Hash`, `Clone`, `Copy`, `Default`, `Debug`, `Display`, `Send`, `Sync`, `Add`..`Shr`, `From`/`Into`, `Deref`/`AsRef`, `Numeric`, `Atomic`, `Formatter`, …) |
+| `iterator.vr` | 0 | `Iterator`, `DoubleEndedIterator`, `ExactSizeIterator`, `FusedIterator`, `IntoIterator`, `FromIterator`, `Extend`, adaptadores preguiçosos, intervalos e transdutores (`Transducer`, `StatefulTransducer`, `Reducer`, `ReduceResult`) |
+| `cell.vr` | 0 | `Cell`, `RefCell`, `OnceCell`, `LazyCell`, `Ref`, `RefMut`, `BorrowError`, `BorrowMutError` |
+| `memory.vr` | 0 | `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>`, `Pin<T>`, `ManuallyDrop<T>`, `MaybeUninit<T>`, auxiliares de ponteiro bruto e alocação |
+| `panic.vr` | 0 | `panic`, `abort`, `exit`, `assert*`, `debug_assert*`, `unreachable`, `todo`, `catch_unwind`, `catch_unwind_async`, `PanicInfo`, `Location` |
+| `error.vr` | 0 | `StackFrame`, `Backtrace`, `ErrorProtocol`, `ErrorChain`, `format_error_chain` |
+| `primitives.vr` | 0 | Constantes e métodos inerentes em `Int`, `Float`, `Bool`, `Char`, `Byte` e primitivos inteiros/flutuantes de tamanho fixo |
+| `coercion.vr` | 0 | Protocolos marcadores de coerção do unificador (`IntCoercible`, `TensorLike`, `Indexable`, `RangeLike`, `BytewiseFfi`, `SizedNumeric`, `ArrayCoercible`) |
+| `serde.vr` | 0.5 | `Serialize`, `Deserialize`, `Serializer`, `Deserializer`, `SerdeError`, `SerdeResult<T>` |
+| `env.vr` | 1 | Argumentos de processo, variáveis de ambiente (`var`, `set_var`, `VarError`), status de saída, consultas de plataforma e locais padrão |
+| `data.vr` | 2 | Árvore de valor dinâmico estilo JSON `Data`, `DataBuilder`, `DataError`, `parse_json`, `to_json` |
+| `log.vr` | 2 | `LogLevel`, protocolo de contexto `Logger`, `LogRecord`, `LogRecordBuilder`, `NullLogger`, `trace`/`debug`/`info`/`warn`/`error` |
+| `retry.vr` | 2 | `RetryBackoff`, `RetryOptions<E>`, `retry_with_strategy`, `retry`, `retry_linear`, `retry_immediate`, `retry_jittered` |
+| `semver.vr` | 2 | Analisador e comparador de precedência `SemVer` para Versionamento Semântico 2.0.0 |
+| `semver_constraint.vr` | 2 | `SemVerConstraint`, `parse_cargo`, `parse_extended`, `parse`, correspondência de intervalos ciente de pré-lançamento |
+| `glob.vr` | 2 | Correspondência de padrões estilo shell (`compile`, `compile_with`, `matches`, `GlobPattern`, `GlobError`) |
+| `string_distance.vr` | 2 | `levenshtein`, `levenshtein_bounded`, `jaro`, `jaro_winkler`, `closest`, `closest_text`, `closest_n` |
+| `coinductive.vr` | 2 | Análise de produtividade correcursiva e bissimulação (`CorecursiveCall`, `check_productivity`, `ObservationTrace`, `bisimilar_up_to`) |
+| *(identificadores)* | 2 | Geradores de identificadores únicos (`Uuid`, `Ulid`, `NanoId`, `Snowflake`) vivem em [`core.id`](/pt-br/docs/stdlib/id). |
 
 ## Status do módulo {#module-status}
 
@@ -85,14 +116,83 @@ para o contrato de descoberta).
 
 A tabela de status reflete a cobertura de conformidade em tempo de execução, enquanto os metadados de código-fonte de cada módulo (`lifecycle: Lifecycle.Definition`) registram seu ciclo de vida de declaração na biblioteca padrão. Consulte a tabela acima para a cobertura atual dos backends.
 
-## Comportamento de retry {#retry-behavior}
+## Retry com backoff (`core.base.retry`) {#retry-behavior}
 
-O argumento `max_attempts` inclui a primeira chamada e deve ser pelo menos um.
-`retry_with_strategy` chama o predicado com uma referência ao erro atual
+Anel 2 (`data`). Monte explicitamente com `mount core.base.retry.{...};`.
+
+### `RetryBackoff` {#retrybackoff}
+
+```verum
+public type RetryBackoff is
+    | None
+    | Linear { delay_ms: Int }
+    | Exponential { initial_ms: Int, max_ms: Int, multiplier: Float }
+    | ExponentialJitter { initial_ms: Int, max_ms: Int, multiplier: Float, jitter_factor: Float }
+    | Immediate
+    | Jittered { base_ms: Int, max_ms: Int };
+
+implement RetryBackoff {
+    public fn delay_for_attempt(&self, attempt: Int) -> Int;  // tentativa indexada em 0
+}
+```
+
+| Variante | Fórmula de atraso (milissegundos) |
+|---|---|
+| `None` / `Immediate` | `0` (sem espera entre tentativas) |
+| `Linear { delay_ms }` | `delay_ms` constante |
+| `Exponential { initial_ms, max_ms, multiplier }` | `min(initial_ms * multiplier^attempt, max_ms)` |
+| `ExponentialJitter { initial_ms, max_ms, multiplier, jitter_factor }` | `min(base + base * jitter_factor * random_float(), max_ms)` |
+| `Jittered { base_ms, max_ms }` | Backoff exponencial `2.0^attempt` com fator de jitter `0.5`, limitado a `max_ms` |
+
+### `RetryOptions<E>` e combinadores {#retryoptions-and-combinators}
+
+```verum
+public type RetryOptions<E> is {
+    max_attempts: Int,
+    strategy: RetryBackoff,
+    should_retry: fn(&E) -> Bool,
+};
+
+implement<E> RetryOptions<E> {
+    public fn simple(max_attempts: Int) -> RetryOptions<E>;
+    public fn exponential(max_attempts: Int, initial_delay_ms: Int, max_delay_ms: Int) -> RetryOptions<E>;
+    public fn linear(max_attempts: Int, delay_ms: Int) -> RetryOptions<E>;
+    public fn with_should_retry(self, predicate: fn(&E) -> Bool) -> RetryOptions<E>;
+}
+
+public fn retry_with_strategy<T, E, F: fn() -> Result<T, E>>(operation: F, config: RetryOptions<E>) -> Result<T, E>;
+public fn retry<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, operation: F, initial_delay_ms: Int = 100, max_delay_ms: Int = 5000) -> Result<T, E>;
+public fn retry_linear<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, delay_ms: Int, operation: F) -> Result<T, E>;
+public fn retry_immediate<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, operation: F) -> Result<T, E>;
+public fn retry_jittered<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, initial_delay_ms: Int, max_delay_ms: Int, operation: F) -> Result<T, E>;
+```
+
+```verum
+mount core.base.retry.{RetryOptions, retry_with_strategy};
+
+type RpcError is Transient | Fatal;
+
+fn fetch_with_retry(mut remaining_failures: Int) -> Result<Int, RpcError> {
+    let opts: RetryOptions<RpcError> = RetryOptions.linear(4, 10)
+        .with_should_retry(|err: &RpcError| *err is RpcError.Transient);
+    retry_with_strategy(|| {
+        if remaining_failures > 0 {
+            remaining_failures -= 1;
+            Result.Err(RpcError.Transient)
+        } else {
+            Result.Ok(200)
+        }
+    }, opts)
+}
+```
+
+O argumento `max_attempts` inclui a primeira chamada e deve ser pelo menos um (verificado na entrada).
+`retry_with_strategy` chama `should_retry` com uma referência ao erro atual
 quando outra tentativa está disponível. Um resultado falso retorna esse erro
-imediatamente. Um resultado verdadeiro aplica o atraso configurado e chama a
-operação novamente. O primeiro atraso usa o índice de tentativa zero. Na
-última tentativa com falha, o auxiliar retorna o erro dessa tentativa diretamente.
+imediatamente sem pausar. Um resultado verdadeiro pausa por `delay_for_attempt(attempt)`
+milissegundos (começando no índice de tentativa `0`) e chama a operação novamente.
+Na última tentativa com falha, o auxiliar retorna o erro dessa tentativa diretamente;
+`E` não precisa implementar `Clone`.
 
 A compilação nativa de uma operação de retry pode falhar quando o compilador
 perde a convenção de chamada do callback durante a especialização.
@@ -116,7 +216,7 @@ de «method not found» em tempo de execução.
 | **Corpo numérico declarado** | Um método numérico resolvido exatamente com um corpo no código-fonte mantém o contrato de sua declaração antes do despacho por largura primitiva. | `USize` e `UInt64` podem declarar tipos de retorno diferentes para o mesmo nome de método. |
 | **Inline de Nível 0** | Métodos primitivos embutidos (`Int.cmp`, `Bool.lt`, `Float.partial_cmp`, `Text.eq`, `List.len`, `Map.get`, ...) tratados pelo interpretador quando nenhum corpo numérico selecionado no código-fonte tem precedência. | `42.cmp(&43) == Less` |
 | **Busca qualificada pelo tipo do receptor** | `<TypeName>.<method>` na tabela de funções; usa o TypeId do cabeçalho de heap do receptor para recuperar o nome do tipo. | `MyError.message(&err)` |
-| **Fallback de TypeId embutido → nome canônico** | Quando o receptor carrega um TypeId embutido fixo (Range/List/Map/Set/Maybe/Result/...) mas nenhum `TypeDescriptor` existe em `self.types`, o despachante mapeia o TypeId para o nome canônico (`Range` para `TypeId(517)` etc.) e tenta a busca novamente. | `range.collect()` onde `range` tem TypeId::RANGE |
+| **Fallback de TypeId embutido → nome canônico** | Quando o receptor carrega um TypeId embutido fixo (Range/List/Map/Set/Maybe/Result/...) mas nenhum `TypeDescriptor` existe em `self.types`, o despachante mapeia o TypeId para o nome canônico (`Range` para `TypeId(517)` etc.) e tenta a busca novamente. | `range.collect()` onde `range` tem o `TypeId` de intervalo |
 | **Sobrescrita pelo tipo do receptor (incompatibilidade qualificada)** | Quando a geração de código emite `T.method` mas o receptor em tempo de execução é na verdade de um tipo diferente (desvio de alias/inferência), o despachante tenta novamente com `<actual>.<bare>`. | `r.is_err()` gerado como `Text.is_err` em um receptor `Result` |
 | **Fallback de método padrão de protocolo** | Percorre `TypeDescriptor.protocols` do receptor; para cada impl, tenta o corpo padrão do protocolo (`<ProtocolName>.<method>`). | `err.message()` em um `MyError` do usuário que faz `implement ErrorProtocol` sem sobrescrever `message` |
 | **Auto-desreferência pelo protocolo Deref** | Quando o despacho de método falha em um receptor no heap, percorre a cadeia de Deref (profundidade limitada a 4) chamando `deref()` para desembrulhar valores internos e, em seguida, tenta novamente o despacho pelo nome qualificado. | `refmut.push(item)` em `RefMut<List<T>>` |
@@ -154,7 +254,8 @@ O equivalente em Verum de `Option`. Usado sempre que um valor pode estar ausente
 let a: Maybe<Int> = Maybe.Some(42);
 let b: Maybe<Int> = Maybe.None;
 
-let parsed = "42".parse_int();  // retorna Maybe<Int>
+let parsed: Result<Int, ParseError> = "42".parse_int();  // Result<Int, ParseError>
+let maybe_n: Maybe<Int> = "42".parse_int().ok();         // ou "42".try_to_int()
 ```
 
 ### Inspeção {#inspecting}
@@ -269,7 +370,7 @@ uma mensagem precisa) para que o panic carregue valor diagnóstico.
 type Result<T, E> is Ok(T) | Err(E);
 ```
 
-O tipo de erro canônico. Por convenção `E` é uma enumeração de erro dedicada
+O tipo de erro canônico. Por convenção `E` é um tipo soma de erro dedicado
 (`type ParseError is …`) ou, para código rápido, `Text`.
 
 ### Construção {#constructing-1}
@@ -282,10 +383,12 @@ let r: Result<Int, Text> = Result.Err("bad");
 ### Inspeção {#inspecting-1}
 
 ```verum
+type FetchError is NotFound | Timeout;
+
 r.is_ok() -> Bool
 r.is_err() -> Bool
 r.is_ok_and(|v| *v > 0)
-r.is_err_and(|e| matches(e, Error.Timeout))
+r.is_err_and(|e| *e is FetchError.Timeout)
 ```
 
 ### Conversão {#conversion}
@@ -347,8 +450,8 @@ let e = Error.new("something broke");
 ```
 
 Implementa `Debug + Display + Describable + Eq + Clone`. Útil antes de
-introduzir uma hierarquia tipada de erros. Substitua por uma enumeração
-dedicada de erros (`type MyError is | NotFound | Timeout(Duration)`) assim que
+introduzir uma hierarquia tipada de erros. Substitua por um tipo soma
+dedicado de erros (`type MyError is | NotFound | Timeout(Duration)`) assim que
 os modos de falha se estabilizarem.
 
 ### Operador `?` {#operator-1}
@@ -858,6 +961,61 @@ let by_len: Map<Int, List<Text>> = words.iter()
     });
 ```
 
+### Transdutores (`Transducer`, `StatefulTransducer`, `Reducer`, `ReduceResult`) {#transducers-transducer-statefultransducer-reducer-reduceresult}
+
+Transdutores compõem transformações de sequência independentemente da fonte ou do acumulador subjacente, executando em uma única passagem com funções de passo polimórficas de rank-2 (`fn<R>(...)`). Todos os quatro tipos — além dos construtores `Continue` e `Reduced` — são reexportados de `core.base`.
+
+```verum
+public type Reducer<A, R> is fn(R, A) -> ReduceResult<R>;
+
+public type ReduceResult<R> is Continue(R) | Reduced(R);
+// Métodos: unwrap(self) -> R, is_reduced(&self) -> Bool, map<S>(self, f: fn(R) -> S) -> ReduceResult<S>
+
+public type Transducer<A, B> is { /* transformação de passo polimórfica de rank-2 */ };
+public type StatefulTransducer<A, B, S> is { /* estado inicial + transformação com estado de rank-2 */ };
+```
+
+#### Fábricas de transdutores sem estado e com estado (módulo `Transducer`) {#stateless-and-stateful-transducer-factories-transducer-module}
+
+| Fábrica | Tipo de resultado | Comportamento |
+|---|---|---|
+| `Transducer.new(transform)` | `Transducer<A, B>` | Encapsula uma transformação de passo de rank-2 personalizada. |
+| `Transducer.identity()` | `Transducer<A, A>` | Repassa todos os elementos inalterados. |
+| `Transducer.map(f)` | `Transducer<A, B>` | Aplica `f: fn(A) -> B` a cada elemento. |
+| `Transducer.filter(pred)` | `Transducer<A, A>` | Mantém os elementos em que `pred(&item)` é `true`. |
+| `Transducer.filter_map(f)` | `Transducer<A, B>` | Mapeia com `f: fn(A) -> Maybe<B>` e descarta `Maybe.None`. |
+| `Transducer.take_while(pred)` | `Transducer<A, A>` | Repassa os elementos enquanto `pred(&item)` for verdadeiro e então sinaliza `ReduceResult.Reduced`. |
+| `Transducer.inspect(f)` | `Transducer<A, A>` | Invoca `f(&item)` sem alterar o fluxo. |
+| `Transducer.compose2(first, second)` | `Transducer<A, C>` | Compõe `first: Transducer<A, B>` seguido de `second: Transducer<B, C>`. |
+| `Transducer.compose(transducers)` | `Transducer<A, A>` | Dobra um `List<Transducer<A, A>>` da esquerda para a direita. |
+| `Transducer.take(n)` | `StatefulTransducer<A, A, Int>` | Produz no máximo `n` elementos e então para antecipadamente. |
+| `Transducer.drop(n)` | `StatefulTransducer<A, A, Int>` | Ignora os primeiros `n` elementos. |
+| `Transducer.drop_while(pred)` | `StatefulTransducer<A, A, Bool>` | Ignora elementos iniciais que satisfaçam `pred`. |
+| `Transducer.dedupe()` | `StatefulTransducer<A, A, Maybe<A>>` | Descarta duplicatas consecutivas (`A: Eq + Clone`). |
+| `Transducer.enumerate()` | `StatefulTransducer<A, (Int, A), Int>` | Emparelha cada elemento com seu índice baseado em zero. |
+
+Transdutores personalizados com estado podem ser construídos com `StatefulTransducer.new(initial, transform)` e desempacotados com `into_parts()`. Acione transdutores por meio de `Iterator`:
+
+- `iter.transduce(xform: Transducer<Self.Item, B>) -> TransducedIter<Self, B>`
+- `iter.transduce_stateful(xform: StatefulTransducer<Self.Item, B, S>) -> StatefulTransducedIter<Self, B, S>`
+- `iter.reduce_with(init: R, reducer: fn(R, Self.Item) -> ReduceResult<R>) -> R` (faz curto-circuito em `ReduceResult.Reduced`; observe que receptores `Iterator` entre módulos atualmente exigem um adaptador intermediário antes de chamar `reduce_with`)
+
+```verum
+mount core.base.iterator.{Transducer, ReduceResult};
+
+fn main() {
+    let pipeline = Transducer.compose2(
+        Transducer.filter(|x: &Int| *x % 2 == 0),
+        Transducer.map(|x: Int| x * 10),
+    );
+    let out: List<Int> = (1..7).transduce(pipeline).collect();
+    assert_eq(out, [20, 40, 60]);
+
+    let first_two: List<Int> = (10..20).transduce_stateful(Transducer.take(2)).collect();
+    assert_eq(first_two, [10, 11]);
+}
+```
+
 ### Armadilha — reutilizar um iterador consumido {#pitfall-re-using-a-consumed-iterator}
 
 Iteradores são de uso único, a menos que implementem `Clone`. Use `.by_ref()`
@@ -925,8 +1083,7 @@ let result = computed.force();   // computa na primeira chamada, armazena em cac
 `Cell` e `RefCell` deliberadamente **omitem `Hash`** — a mutabilidade
 interior permitiria que o valor contido (e, portanto, o hash) mudasse
 entre inserções e buscas em um `Map<Cell<T>, V>`, quebrando o invariante
-do mapa. A mesma política de `Cell<T>: !Hash` / `RefCell<T>: !Hash`.
-`OnceCell<T>` é de escrita única: uma vez que `set()` tenha sucesso, tanto
+do mapa. `OnceCell<T>` é de escrita única: uma vez que `set()` tenha sucesso, tanto
 `Eq` quanto `Hash` veem o mesmo valor para sempre, portanto o invariante
 Hash–Eq se mantém e `Map<OnceCell<T>, V>` é sólido.
 
@@ -939,7 +1096,7 @@ concorrentemente com um empréstimo mutável violaria a verificação
 dinâmica de empréstimos; imprimir o sentinela é preferível a entrar em
 panic dentro da maquinaria do formatador).
 
-Para equivalentes seguros entre threads, consulte [`sync`](/pt-br/docs/stdlib/sync) (`AtomicCell`,
+Para equivalentes seguros entre threads, consulte [`core.sync`](/pt-br/docs/stdlib/sync) (`AtomicInt`,
 `Mutex`, `RwLock`, `OnceLock`).
 
 ---
@@ -1103,9 +1260,9 @@ deliberada entre **Display** e **Debug**:
     distingue «com propriedade no heap» de um valor na pilha
     durante a análise de incidentes.
 
-Essa divisão espelha a convenção de `Display` vs. `Debug` em ponteiros de caixa
-e se alinha com o [contrato da tripla Display + Debug + Eq](#the-display-debug-eq-triple-error-type-contract)
-acima — todo tipo público de ponteiro da stdlib agora fornece
+Essa divisão se alinha com o
+[contrato da tripla Display + Debug + Eq](#the-display-debug-eq-triple-error-type-contract)
+acima — todo tipo público de ponteiro da stdlib fornece
 `Display + Debug + Eq + Hash + Clone + Default + Ord` (condicionado pelas
 restrições do tipo interno).
 
@@ -1394,8 +1551,9 @@ type Deserialize is protocol {
 
 O formato é fornecido por uma implementação dos protocolos duais `Serializer` /
 `Deserializer` (um por formato: JSON, TOML, YAML, …). A maioria dos tipos de
-usuário apenas usa `@derive(Serialize, Deserialize)` e deixa um cog externo
-(por exemplo, equivalente a `toml`, `serde_json`) conduzir o formato.
+usuário simplesmente usa `@derive(Serialize, Deserialize)` e deixa um driver de formato
+em [`core.encoding`](/pt-br/docs/stdlib/encoding) ou
+[`core.configuration`](/pt-br/docs/stdlib/configuration) conduzir a serialização.
 
 Construtores auxiliares:
 
@@ -1529,7 +1687,7 @@ let rec = LogRecordBuilder.new()
     .message("disk full".to_text())
     .field("disk".to_text(),    "/var".to_text())
     .field("free_gb".to_text(), "0".to_text())
-    .module_path("daemon::disk".to_text())
+    .module_path("daemon.disk".to_text())
     .file("disk.vr".to_text())
     .line(142)
     .build();
@@ -1588,10 +1746,31 @@ fn main() { assert(probe_first_difference() == 1); }
 
 ---
 
+## Protocolos marcadores de coerção (`core.base.coercion`) {#coercion-marker-protocols-core-base-coercion}
+
+Anel 0 (`primitive`, reexportado por `core.prelude`). `core.base.coercion` substitui listas fixas de nomes de tipos no verificador de tipos por protocolos marcadores vazios aos quais os tipos aderem por meio de blocos `implement`.
+
+| Protocolo | Regra de coerção do unificador | Implementadores típicos |
+|---|---|---|
+| `IntCoercible` | Coerção bidirecional `Self ↔ Int` em contextos de aritmética, comparação e indexação (a conversão em tempo de execução ainda depende de `Cast` / `From<Int>`). | Manipuladores FFI, `FileDesc`, `Duration`, bitflags |
+| `TensorLike` | Coerção bidirecional `Float ↔ Tensor<Float>` em expressões matemáticas. | `DynTensor<T>`, `Vector<T>`, `Tangent<T>`, `Cotangent<T>` |
+| `Indexable` | **Apenas marcador declarativo** — não lido pelo unificador; documenta o suporte a indexação `[i: Int]` para os leitores. | `List<T>`, fatias, `Range` |
+| `RangeLike` | Aceita valores de intervalo onde uma forma de intervalo de fatia `(Maybe<USize>, Maybe<USize>)` é esperada. | `Range`, `RangeInclusive`, `RangeFrom`, `RangeTo` |
+| `BytewiseFfi` | Coerção bidirecional `[Byte]` ↔ registro FFI empacotado através de fronteiras de SO/ABI. | `Sockaddr`, `SockaddrIn`, registros `sockaddr` da plataforma |
+| `SizedNumeric` | Coerção cruzada entre tipos numéricos de tamanho fixo e invólucros escalares; **distinto de `Numeric`** (nenhum método aritmético exigido). | `UInt8`..`Int128`, `Float32`/`Float64`, `Duration`, `Instant` |
+| `ArrayCoercible` | Admite literais de array de tamanho fixo `[T; N]` onde um contêiner ordenado de parâmetro único `C<T>` é esperado. | `List<T>` (**não** implemente para conjuntos/mapas não ordenados) |
+
+```verum
+type Port is (UInt16);
+implement IntCoercible for Port {}
+```
+
+---
+
 ## Métodos primitivos (`primitives.vr`) {#primitive-methods-primitives-vr}
 
-Métodos inerentes nos tipos numéricos e de caracteres embutidos. Destaques
-selecionados — consulte o código-fonte para a lista completa.
+Métodos inerentes nos tipos numéricos, booleanos e de caracteres embutidos (`core/base/primitives.vr`). Destaques
+selecionados — consulte o código-fonte para a matriz completa de inteiros de tamanho fixo (`Int8`..`Int128`, `UInt8`..`UInt128`, `ISize`, `USize`, `Float32`).
 
 Para receptores inteiros com e sem sinal, `x.min(y)` e `x.max(y)` selecionam
 o operando menor ou maior usando a ordenação inteira do receptor. Com
@@ -1615,141 +1794,103 @@ exatamente o número de bytes exigido pelo tipo do receptor.
 
 ### `Int` (64 bits com sinal) {#int-64-bit-signed}
 
-```
+```text
 constants:    Int.MIN  Int.MAX  Int.BITS
-predicates:   is_positive, is_negative, is_zero, is_power_of_two
-arithmetic:   abs, signum, pow(n), min, max, clamp
-checked:      checked_add, checked_sub, checked_mul, checked_div, ...
-wrapping:     wrapping_add, wrapping_sub, wrapping_mul, ...
-saturating:   saturating_add, saturating_sub, saturating_mul
-overflowing:  overflowing_add (-> (T, Bool)), ...
+predicates:   is_positive, is_negative, is_zero, is_power_of_two, in_range
+arithmetic:   abs, unsigned_abs (-> UInt64), signum, pow(exp), min, max, clamp,
+              midpoint, abs_diff, ilog2, ilog10
+checked:      checked_add, checked_sub, checked_mul, checked_div, checked_rem,
+              checked_neg, checked_shl, checked_shr, checked_pow
+wrapping:     wrapping_add, wrapping_sub, wrapping_mul, wrapping_div, wrapping_rem,
+              wrapping_neg, wrapping_shl, wrapping_shr
+saturating:   saturating_add, saturating_sub, saturating_mul, saturating_pow
+overflowing:  overflowing_add, overflowing_sub, overflowing_mul,
+              overflowing_shl, overflowing_shr (-> (Int, Bool))
 bits:         leading_zeros, trailing_zeros, count_ones, count_zeros,
-              swap_bytes, reverse_bits, rotate_left, rotate_right
-bytes:        to_le_bytes, to_be_bytes, from_le_bytes, from_be_bytes
-conversion:   to_float, to_binary, to_hex, to_octal, to_text, parse_int
+              swap_bytes, reverse_bits, rotate_left, rotate_right, to_bits
+bytes:        to_le_bytes, to_be_bytes, from_le_bytes, from_be_bytes ([Byte; 8]),
+              to_ne_bytes, from_ne_bytes (List<Byte>)
 euclidean:    div_euclid, rem_euclid
-range:        in_range, ilog2, ilog10, abs_diff
+conversion:   to_float, to_binary, to_hex, to_octal, to_text, format_width,
+              Int.from_str_radix(&Text, radix) -> Result<Int, ParseError>
 ```
 
 Use `n.unsigned_abs()` quando a magnitude precisar caber para todo `Int`.
 Seu resultado `UInt64` representa a magnitude de `Int.MIN` exatamente como
-`9223372036854775808_u64`.
+`9223372036854775808_u64`. Para analisar texto em base 10, use `text.parse_int()` (em `core.text`) ou `FromStr`.
 
-### `Float` (64 bits) {#float-64-bit}
+### `Float` (64 bits IEEE 754) {#float-64-bit-ieee-754}
 
-```
-constants:    Float.MIN  Float.MAX  Float.MIN_POSITIVE  Float.NAN
-              Float.INFINITY  Float.NEG_INFINITY
-classify:     is_nan, is_infinite, is_finite, is_normal,
-              is_sign_positive, is_sign_negative
-arithmetic:   abs, signum, trunc, fract, round, ceil, floor,
-              sqrt, cbrt, pow(n), exp, log, log10, log2
-trig:         sin, cos, tan, asin, acos, atan, atan2
+```text
+constants:    Float.MIN  Float.MAX  Float.MIN_POSITIVE  Float.EPSILON
+              Float.INFINITY  Float.NEG_INFINITY  Float.NAN  Float.BITS
+              Float.PI  Float.E
+constructors: Float.infinity(), Float.neg_infinity(), Float.nan()
+classify:     is_nan, is_infinite, is_finite, is_normal, is_subnormal,
+              is_positive, is_negative, is_sign_positive, is_sign_negative, is_zero
+arithmetic:   abs, signum, recip, trunc, fract, round, ceil, floor,
+              sqrt, cbrt, pow(exp), powi(n), exp, exp_m1, exp2,
+              ln, ln_1p, log10, log2, log_base(base), div_euclid, rem_euclid
+trig:         sin, cos, tan, asin, acos, atan, atan2, Float.from_atan2, sin_cos,
+              to_degrees, to_radians
 hyper:        sinh, cosh, tanh, asinh, acosh, atanh
-ops:          min, max, clamp, copysign, fma, hypot
-conversion:   to_int, to_bits, from_bits, to_string, parse_float
+ops:          min, max, clamp, mul_add, copysign, hypot, midpoint, lerp, total_cmp
+bytes/bits:   to_bits, Float.from_bits, to_le_bytes, to_be_bytes, to_ne_bytes,
+              from_le_bytes, from_be_bytes, from_ne_bytes ([Byte; 8])
+conversion:   to_int, to_text, to_precision(n), format_width
 ```
+
+Para analisar texto decimal em `Float`, use `text.parse_float()` (em `core.text`) ou `FromStr`.
 
 `Float32` usa precisão IEEE 754 binary32. Uma conversão a partir de `Float`, um
-literal `f32` e um literal atribuído a uma ligação `Float32` arredondam todos para essa
+literal `_f32` e um literal atribuído a uma ligação `Float32` arredondam todos para essa
 precisão. Por exemplo, `16777217.0 as Float32` alarga de volta para
 `16777216.0`. `Float32.to_bits()` retorna um `UInt32`. A codificação de
-`1.0f32` é `0x3f800000`, e `1e-40` é subnormal em binary32.
+`1.0_f32` é `0x3f800000`, e `1e-40` é subnormal em binary32.
 
 ### `Bool` {#bool}
 
+```text
+and_then(other: Bool) -> Bool
+or_else(other: Bool) -> Bool
+xor(other: Bool) -> Bool
+to_int() -> Int                        // 0 ou 1
+select<T>(if_true: T, if_false: T) -> T
 ```
-.count()                // contagem de `true` em uma fatia (idioma de extensão)
-.to_int()               // 0 ou 1
-.to_text()              // "true" / "false"
-parse_bool(text)
-```
+
+`Bool` implementa `Display`, `Debug` e `ToString` (produzindo `"true"` / `"false"`). Para analisar um booleano a partir de texto, chame `text.parse_bool()` (em `core.text`).
 
 ### `Char` {#char}
 
-```
-classify: is_alphabetic, is_numeric, is_whitespace, is_control,
-          is_uppercase, is_lowercase
+```text
+classify: is_ascii, is_alphabetic, is_numeric, is_alphanumeric, is_whitespace,
+          is_control, is_digit(radix), is_uppercase, is_lowercase
 case:     to_uppercase, to_lowercase
-encoding: encode_utf8, escape_debug
-constants:Char.MIN  Char.MAX  Char.UNICODE_LIMIT
+digits:   to_digit(radix) -> Maybe<Int>, Char.from_digit(digit, radix) -> Maybe<Char>
+encoding: len_utf8, len_utf16, encode_utf8(&mut [Byte]) -> Int, escape_debug, to_text
 ```
 
-### `Byte` {#byte}
+Classificação Unicode adicional (`general_category`, `GeneralCategory`, `is_valid_unicode`, `encode_utf16`, `escape_unicode`, `escape_default`, auxiliares ASCII e `CharPattern`) reside em [`core.text`](/pt-br/docs/stdlib/text#char).
 
+### `Byte` (alias para `UInt8`) {#byte-alias-for-uint8}
+
+```text
+ascii:      is_ascii_alphabetic, is_ascii_digit, is_ascii_alphanumeric,
+            is_ascii_whitespace, to_ascii_uppercase, to_ascii_lowercase
+arithmetic: checked_add, saturating_add, wrapping_add,
+            checked_sub, saturating_sub, wrapping_sub
+conversion: to_int (-> Int)
 ```
-is_ascii, is_ascii_digit, is_ascii_alphabetic, is_ascii_whitespace
-to_int, to_char, to_text
-Byte.from_int(n)
-```
+
+Como `Byte` é um alias de tipo para `UInt8`, toda constante de `UInt8` (`MIN = 0`, `MAX = 255`, `BITS = 8`) e todo método numérico/bit a bit (`min`, `max`, `clamp`, `checked_*`, `wrapping_*`, `saturating_*`, `overflowing_*`, `count_ones`, `leading_zeros`, `to_hex`, `UInt8.from_str_radix` etc.) também está disponível. Converta a partir de `Int` usando uma conversão explícita (`n as Byte`) ou `TryFrom` verificado.
 
 ---
 
-## IDs e versionamento {#ids-and-versioning}
+## Versionamento, correspondência de padrões e distância entre strings {#ids-and-versioning}
 
-### `uuid` — RFC 4122 / 9562 {#uuid-rfc-4122-9562}
-
-```verum
-let v4 = Uuid.new_v4();                // 122 bits aleatórios
-let v7 = Uuid.new_v7();                // unix-ms de 48 bits + 74 bits aleatórios
-let text: Text = v7.to_text();
-let back = Uuid.parse(&text)?;
-```
-
-v7 é ordenado por tempo — a ordenação lexicográfica corresponde à
-ordenação cronológica, ideal para chaves primárias de banco de dados (sem fragmentação de B-tree). O
-prefixo de carimbo de tempo de 48 bits vem de
-`core.time.system_time.SystemTime.now().timestamp_millis()`
-(relógio de parede, `clock_gettime(CLOCK_REALTIME)` em Unix); os
-74 bits aleatórios restantes vêm do CSPRNG da plataforma por meio de
-`core.sys.common.random_bytes`.
-
-### `snowflake` — IDs de 64 bits do Twitter {#snowflake-twitter-64-bit-ids}
-
-```verum
-let mut gen = Snowflake.new(DEFAULT_EPOCH_MS, worker_id)?;
-let id: UInt64 = gen.next_id()?;
-
-// Decompor.
-let parts = snowflake.parse(id, DEFAULT_EPOCH_MS);
-// { timestamp_ms, worker_id, sequence }
-```
-
-Layout de bits: `[ 0 | 41-bit unix-ms | 10-bit worker | 12-bit seq ]`.
-Cresce monotonicamente dentro de um worker; o gerador expõe
-dois erros distintos de regressão de relógio para que relógios de parede não monotônicos
-nunca produzam IDs não monotônicos silenciosamente:
-
-- `ClockRegressed(delta_ms)` — o relógio de parede voltou atrás em relação
-  ao último ID emitido por este gerador.
-- `ClockBeforeEpoch(delta_ms)` — o relógio de parede está **anterior** à
-  época configurada (por exemplo, sistemas embarcados com RTC não configurado
-  lendo 1970 contra a época do Twitter de 2010, ou testes usando uma época
-  futura), evitando *underflow* silencioso na subtração de `UInt64`
-  e IDs corrompidos não ordenáveis.
-
-A fonte de relógio de parede é `core.time.system_time.SystemTime.now()
-.timestamp_millis()` — `clock_gettime(CLOCK_REALTIME)` em
-Linux/macOS, `GetSystemTimePreciseAsFileTime` no Windows.
-
-Satura em 4 M IDs/s por worker (a sequência de 12 bits dá a volta a cada
-ms).
-
-Escolha UUID v4/v7 para interoperabilidade entre sistemas, Snowflake para chaves
-primárias compactas de banco de dados com particionamento explícito por worker.
-
-### `nanoid` — IDs curtos seguros para URL {#nanoid-url-safe-short-ids}
-
-```verum
-let id = nanoid.generate();                                 // 21 caracteres ≈ 126 bits
-let short = nanoid.generate_len(10);
-let hex = nanoid.generate_with_alphabet(b"0123456789abcdef", 16);
-```
-
-Compatível byte a byte com as bibliotecas `nanoid` de JS/Go/Rust/Python.
-A amostragem por rejeição sobre a menor máscara de potência de dois que cobre o
-alfabeto elimina o viés de módulo. Colisão de aniversário ≈ 1 em 2,4 × 10¹⁸ IDs
-no comprimento padrão.
+:::info{title="Identificadores únicos vivem em core.id"}
+Geradores de identificadores UUID (RFC 9562 v4/v7), ULID, NanoID e Snowflake pertencem ao Anel 2 [`core.id`](/pt-br/docs/stdlib/id) (`mount core.id.{uuid, ulid, nanoid, snowflake};`).
+:::
 
 ### `semver` — Versionamento Semântico 2.0.0 {#semver-semantic-versioning-2-0-0}
 
@@ -1798,24 +1939,69 @@ Metadados de compilação não têm efeito na correspondência.
 
 ### `glob` — correspondência de padrões estilo shell {#glob-shell-style-pattern-matching}
 
-```verum
-glob.matches("src/**/*.rs", "src/foo/bar.rs")    // true
-glob.matches("*.rs", "src/lib.rs")               // false — * não cruza /
+Anel 2 (`data`). Monte com `mount core.base.glob;`.
 
-let pat = glob.compile("target/**")?;
-pat.matches_path("target/debug/verum")           // true
+```verum
+mount core.base.glob;
+
+fn main() {
+    assert(glob.matches(&"src/**/*.vr", &"src/foo/bar.vr"));
+    assert(!glob.matches(&"*.vr", &"src/lib.vr"));       // * não cruza /
+
+    let pat = glob.compile(&"target/**").unwrap();
+    assert(pat.matches_path(&"target/debug/verum"));
+
+    let ci = glob.compile_with(&"README.*", false).unwrap();
+    assert(ci.matches_path(&"readme.md"));
+}
 ```
+
+| Função / Tipo | Assinatura / Variantes |
+|---|---|
+| `compile` | `fn(pattern: &Text) -> Result<GlobPattern, GlobError>` (sensível a maiúsculas/minúsculas) |
+| `compile_with` | `fn(pattern: &Text, case_sensitive: Bool) -> Result<GlobPattern, GlobError>` |
+| `matches` | `fn(pattern: &Text, path: &Text) -> Bool` (compila e testa em uma chamada; retorna `false` em padrão inválido) |
+| `GlobPattern.matches_path` | `fn(&self, path: &Text) -> Bool` |
+| `GlobError` | `UnclosedClass \| EmptyClass \| TrailingEscape` (`Display`, `Debug`, `Eq`) |
 
 | Forma | Corresponde a |
 | ---- | ------- |
 | `*` | sequência de caracteres que não são separadores |
 | `**` | qualquer número de segmentos de caminho |
 | `?` | único caractere que não é separador |
-| `[abc]` / `[a-z]` / `[!abc]` | classe / intervalo / negado |
+| `[abc]` / `[a-z]` / `[!abc]` | classe / intervalo / negado (`^` também é aceito) |
 | `\c` | literal `c` |
 
-`**` segue `fnmatch(FNM_PATHNAME \| FNM_LEADING_DIR)` — a
-convenção de Bazel / Cargo / Jest / `.gitignore`.
+`**` segue `fnmatch(FNM_PATHNAME \| FNM_LEADING_DIR)` — a convenção padrão de `.gitignore` / manifestos de workspace. A correspondência executa de forma iterativa sobre uma única linha booleana com tempo de pior caso `O(|pattern| * |path|)` e sem retrocesso recursivo.
+
+### `string_distance` — Levenshtein e Jaro-Winkler (`core.base.string_distance`) {#stringdistance-levenshtein-jaro-winkler-core-base-stringdistance}
+
+Anel 2 (`data`). Auxiliares de distância de edição e similaridade em nível de byte para sugestões de erro de digitação, busca aproximada e vinculação de registros. Monte com `mount core.base.string_distance;`.
+
+| Função | Assinatura | Notas |
+|---|---|---|
+| `levenshtein` | `fn(a: &[Byte], b: &[Byte]) -> Int` | Distância de edição exata (inserção/remoção/substituição); tempo `O(m * n)`, espaço `O(min(m, n))` por meio de linha rolante. |
+| `levenshtein_bounded` | `fn(a: &[Byte], b: &[Byte], max: Int) -> Maybe<Int>` | Interrompe antecipadamente com `Maybe.None` assim que toda célula em uma linha excede `max`. |
+| `jaro` | `fn(a: &[Byte], b: &[Byte]) -> Float` | Similaridade de Jaro em `[0.0, 1.0]`. |
+| `jaro_winkler` | `fn(a: &[Byte], b: &[Byte]) -> Float` | Jaro com reforço de prefixo comum de até 4 bytes (`0.1 * prefix * (1 - jaro)`) quando a similaridade base é pelo menos `0.7`. |
+| `closest` | `fn(query: &[Byte], candidates: &[&[Byte]], max_distance: Int = 3) -> Maybe<(Int, Int)>` | Retorna `(best_index, distance)` dentro de `max_distance`. |
+| `levenshtein_text` | `fn(a: &Text, b: &Text) -> Int` | Invólucro de conveniência para `Text` sobre `levenshtein`. |
+| `jaro_text` | `fn(a: &Text, b: &Text) -> Float` | Invólucro de conveniência para `Text` sobre `jaro`. |
+| `jaro_winkler_text` | `fn(a: &Text, b: &Text) -> Float` | Invólucro de conveniência para `Text` sobre `jaro_winkler`. |
+| `closest_text` | `fn(query: &Text, candidates: &List<Text>, max_distance: Int = 3) -> Maybe<Text>` | Retorna um clone do candidato mais próximo dentro de `max_distance`. |
+| `closest_n` | `fn(query: &Text, candidates: &List<Text>, n: Int) -> List<(Text, Int)>` | Os `n` melhores pares `(candidate, distance)` ordenados crescentemente por distância (empates resolvidos pela ordem de entrada). |
+
+```verum
+mount core.base.string_distance.{levenshtein_text, jaro_winkler_text, closest_text};
+
+fn main() {
+    assert_eq(levenshtein_text(&"kitten", &"sitting"), 3);
+    assert(jaro_winkler_text(&"martha", &"marhta") > 0.95);
+
+    let cmds: List<Text> = ["commit".clone(), "branch".clone(), "checkout".clone()];
+    assert_eq(closest_text(&"cmmit", &cmds, 2), Maybe.Some("commit".clone()));
+}
+```
 
 ---
 

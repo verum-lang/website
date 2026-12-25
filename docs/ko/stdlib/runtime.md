@@ -19,7 +19,7 @@ status_defects:
     summary: "슬립 전후로 경과 시간을 측정하는 동작은 인터프리터에서 신뢰할 수 없습니다. 대신 양쪽에서 클록을 직접 읽으십시오."
 locale: "ko"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "9b11ace0e15fe0a2"
+canonicalSha256: "cc81ad49c01eb345"
 slug: "/ko/docs/stdlib/runtime"
 ---
 
@@ -43,28 +43,30 @@ slug: "/ko/docs/stdlib/runtime"
 
 ## 하위 모듈 상태 개요 {#submodule-status-overview}
 
-아래 표는 `core-tests/runtime/` 전반에 걸친 하위 모듈별 적합성 상태를 요약합니다.
+아래 표는 `core-tests/runtime/` 전반에 걸친 하위 모듈별 적합성 상태를
+요약합니다(`Ring 3`, `runtime.thread`와 `runtime.pool`이 `core.async`의 기반이
+되는 OS 스레드 및 워커 풀 프리미티브를 제공함):
 
-| 모듈 | 상태 | 비고 |
+| 모듈 | 상태 | 적합성 스위트 및 비고 |
 |---|---|---|
-| `runtime.env` | partial | — |
-| `runtime.cbgr` | complete (interp) | 메모리 안전성 인터페이스의 정식 재내보내기 |
-| `runtime.sync` | regression-only | [동기화 API](./sync.md)를 재내보냄; 뮤텍스 가드 수명은 아직 불완전함 |
-| `runtime.syscall` | complete (interp) | 얇은 정식 재내보내기 |
-| `runtime.time` | complete (interp) | 정식 재내보내기; 정규화된 이름이 올바르게 바인딩됨 |
-| `runtime.tls` | complete (interp) | 실시간 스레드 로컬 왕복 동작 |
-| `runtime.text` | partial | 하나의 유니코드 대소문자 범주 쌍이 잘못 분류됨 |
-| `runtime.async_ops` | partial | 슬립 전후로 측정한 경과 시간을 신뢰할 수 없음 |
-| `runtime.ctx_bridge` | partial | 단일 컨텍스트 슬롯에 대한 병렬 쓰기의 일관성이 보장되지 않음 |
-| `runtime.pool` | partial | 제출과 join은 실행됨; 핸들을 통한 값 조회는 미구현 |
-| `runtime.thread` | partial | `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`로 명시적 범위 지정(FreeBSD는 모듈 경계에서 제외됨). macOS 네이티브 스레드는 생성, join, detach를 지원하며, 인터프리터는 자체 호출 스택을 캡처하고 네이티브 스레드 생성을 거부함. |
-| `runtime.config` | partial | 두 개의 표시 경로가 불완전함 |
-| `runtime.stack_alloc` | partial | 스택, 아레나, 풀 할당은 소스 컴파일 및 저장된 VBC(Verum 바이트코드)에서 실행됨; const 제네릭 메서드에 대한 아카이브 조회에는 별도의 제한이 있음. |
-| `runtime.recovery` | partial | 스코프 가드의 외부 `Drop` 구현이 실행되지 않음 |
-| `runtime.spawn` | partial | 옵션이 구성된 분리(detached) 태스크는 스케줄러의 옵션 지원이 필요함 |
-| `runtime.task_queue` | partial | 제네릭 큐는 링마다 뮤텍스를 사용함. 네이티브 동시성은 별도 검증이 필요함. |
-| `runtime.supervisor` | complete (interp) | 네이티브에서 빌린 루트 슈퍼바이저 접근이 실패할 수 있음; 아래 참고 |
-| `runtime.mod` | partial | 동기 스코프는 인터프리터에서 스레드 로컬 상태를 복원함; 네이티브 콜백 진입에는 미해결 소유권 제한이 있음 |
+| `runtime.env` | `partial` | [`core-tests/runtime/env`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/env) — `ExecutionEnv`, `CapabilityContext`, `RecoveryContext` |
+| `runtime.cbgr` | `regression-only` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — CBGR(권한 기반 세대 참조) 런타임 인터페이스의 정식 재내보내기 |
+| `runtime.sync` | `regression-only` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — `spin_loop_hint`만 얇게 재내보냄(`core.intrinsics.runtime.sync`에서) |
+| `runtime.syscall` | `regression-only` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — 원시 시스템 콜 인트린직의 얇은 정식 재내보내기 |
+| `runtime.time` | `regression-only` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — `core.intrinsics.runtime.time`의 얇은 재내보내기 |
+| `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — 스레드 로컬 슬롯 재내보내기 |
+| `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — 하나의 유니코드 대소문자 범주 쌍이 잘못 분류됨 |
+| `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — 슬립 전후로 측정한 경과 시간을 인터프리터에서 신뢰할 수 없음 |
+| `runtime.ctx_bridge` | `regression-only` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — 단일 컨텍스트 슬롯에 대한 병렬 쓰기의 일관성이 보장되지 않음 |
+| `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — 제출과 join은 실행됨; `ThreadPool`은 `fn(Int) -> Int` / `fn(Int)` 콜백을 받음 |
+| `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`로 범위 지정; macOS 네이티브 스레드는 생성/join/detach를 지원하는 반면 인터프리터는 네이티브 스레드 생성을 거부함 |
+| `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — 프로파일 구성(`RuntimeConfig`, `IoOp`); 두 개의 표시 경로가 불완전함 |
+| `runtime.stack_alloc` | `unverified` | [`core-tests/runtime/stack_alloc`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/stack_alloc) — 스택, 아레나, 풀 할당기는 소스 컴파일 및 저장된 VBC(Verum 바이트코드)에서 실행됨; const 제네릭 메서드에 대한 아카이브 조회에는 별도의 제한이 있음 |
+| `runtime.recovery` | `partial` | [`core-tests/runtime/recovery`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/recovery) — 재시도 정책 및 서킷 브레이커; 스코프 가드의 외부 `Drop`이 실행되지 않음 |
+| `runtime.spawn` | `partial` | [`core-tests/runtime/spawn`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/spawn) — 옵션이 구성된 분리(detached) 태스크는 스케줄러의 옵션 지원이 필요함 |
+| `runtime.task_queue` | `partial` | [`core-tests/runtime/task_queue`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/task_queue) — 제네릭 큐는 링마다 뮤텍스를 사용함; 네이티브 동시성은 별도 검증이 필요함 |
+| `runtime.supervisor` | `partial` | [`core-tests/runtime/supervisor`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/supervisor) — 인터프리터 루트 슈퍼바이저 접근은 통과; 네이티브에서 빌린 루트 슈퍼바이저 접근은 실패할 수 있음 |
+| `runtime.mod` | `partial` | [`core-tests/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/mod) — 동기 스코프는 인터프리터에서 스레드 로컬 상태를 복원함; 네이티브 콜백 진입에는 소유권 제한이 있음 |
 
 백엔드 지원 범위는 별도로 검증해야 합니다. 인터프리터 검사가 통과하더라도
 네이티브에서의 반환 참조나 리소스 수명의 정확성이 보장되지는 않습니다.
@@ -97,7 +99,7 @@ slug: "/ko/docs/stdlib/runtime"
 | `runtime.stack_alloc` | 고정 버퍼 기반 `StackAllocator`, `ArenaAllocator`, `PoolAllocator`. |
 | `runtime.task_queue` | 작업 훔치기(work-stealing) 및 제한된 큐(`WorkDeque`, `Stealer`, `StealResult`, `WorkStealingPool`, `BoundedQueue`). |
 | `runtime.syscall` | 플랫폼 `sys.*` 인트린직 임포트.                                   |
-| `runtime.sync`    | 동기화 연결(`core.sync`에서 재내보내기).                           |
+| `runtime.sync`    | `core.intrinsics.runtime.sync`에서 `spin_loop_hint`만 얇게 재내보냄. |
 | `runtime.cbgr`    | CBGR(권한 기반 세대 참조)-런타임 연결: 세대 / 에포크 추적기.      |
 | `runtime.ctx_bridge` | 슬롯 기반 컨텍스트 접근과 언어의 `using [...]` 절 사이의 브리지.  |
 | `runtime.text`    | 런타임 텍스트 인트린직 재내보내기.                                |
@@ -697,8 +699,18 @@ macOS 프레임은 반환 주소를 포함합니다. 심볼 및 소스 필드는
 작업이 큐에 들어가기 전에 거부됩니다.
 
 로컬 풀은 워커를 재사용합니다. 프로세스 전역 풀은 첫 번째 제출 시 시작됩니다.
-`submit`과 `global_submit`은 `fn(Int) -> Int` 타입의 콜백을 받습니다. 각각은
+`pool.submit(func, arg)`는 인스턴스 메서드인 반면 `ThreadPool.global_submit(func, arg)`는
+`ThreadPool`의 **정적** 메서드입니다. 두 메서드 모두 `fn(Int) -> Int`를 받아
 `PoolTaskHandle`을 반환하므로 작업을 임의의 순서로 수집할 수 있습니다.
+
+| 메서드 | 종류 | 시그니처 |
+|---|---|---|
+| `ThreadPool.new` | 정적 | `fn new(num_workers: Int) -> ThreadPool` (`<= 0`일 때 기본값 `4`) |
+| `ThreadPool.submit` | 인스턴스 | `fn submit(&self, func: fn(Int) -> Int, arg: Int) -> PoolTaskHandle` |
+| `ThreadPool.global_submit` | 정적 | `fn global_submit(func: fn(Int) -> Int, arg: Int) -> PoolTaskHandle` |
+| `ThreadPool.dispatch` | 인스턴스 | `fn dispatch(&self, func: fn(Int), arg: Int)` |
+| `ThreadPool.global_dispatch` | 정적 | `fn global_dispatch(func: fn(Int), arg: Int)` |
+| `PoolTaskHandle.join` | 인스턴스 | `fn join(&mut self) -> Int` (멱등적; 이후 호출은 `0` 반환) |
 
 ```verum
 mount core.runtime.pool.ThreadPool;
@@ -738,19 +750,19 @@ Darwin에서 `dispatch`는 큐가 작업을 수락할 때 반환됩니다. 가�
 ## 시간 — `runtime.time` {#time-runtime-time}
 
 `runtime.time`은 `core.intrinsics.runtime.time`에 있는 정식의 연결된 선언들에
-대한 얇은 재내보내기(thin re-export)입니다 — 런타임 트리를 중복하지 않고 단일
-정식 정의를 유지함으로써 두 티어 모두를 위한 단일 진실 공급원(single source of
-truth) 역할을 합니다. `Instant` / `Duration` 및 달력 API는 여기가 아니라
+대한 얇은 재내보내기입니다 — 런타임 트리를 중복하지 않고 단일 정식 정의를
+유지함으로써 두 티어 모두를 위한 단일 진실 공급원(single source of truth)
+역할을 합니다. `Instant`, `Duration` 및 달력 타입은 여기가 아니라
 [`core.time`](/ko/docs/stdlib/time)에 위치합니다.
 
 ```verum
 public mount core.intrinsics.runtime.time.{
-    monotonic_nanos,   // fn() -> Int — 단조 시간, 두 티어 모두 지원
-    realtime_secs,     // fn() -> Int — Unix 초
-    realtime_nanos,    // fn() -> Int — Unix 나노초
-    num_cpus,          // fn() -> Int — 논리 CPU 수
-    sleep_ms,          // fn(Int)
-    sleep_ns,          // fn(Int)
+    monotonic_nanos,   // fn() -> UInt64 — 단조 나노초
+    realtime_secs,     // fn() -> Int64  — Unix 초
+    realtime_nanos,    // fn() -> UInt64 — Unix 나노초
+    num_cpus,          // fn() -> Int    — 논리 CPU 수
+    sleep_ms,          // fn(ms: UInt64)
+    sleep_ns,          // fn(ns: UInt64)
 };
 ```
 
@@ -875,17 +887,49 @@ implement<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> ArenaAllocator<CHUNK_SIZ
 [런타임 티어 → 프로파일](/ko/docs/architecture/runtime-tiers#axis-3-runtime-profiles)을
 참고하십시오.
 
-## 프로세스 / 세션 — `core.concurrency` {#process-session-core-concurrency}
+## 컨텍스트 브리지 — `runtime.ctx_bridge` {#context-bridge-runtime-ctxbridge}
 
-`runtime` 자체 외부에 있지만 밀접하게 관련된 두 개의 작은 모듈이 있습니다:
+`core.runtime.ctx_bridge`는 AOT에서 방출되는 `CtxGet`, `CtxProvide`, `CtxEnd` 및
+스폰 트램폴린을 `core.sys.common`의 정식 슬롯 저장소(AOT에서는 플랫폼 TLS 슬롯,
+Tier 0에서는 인터프리터의 `ContextStack`)에 연결합니다.
 
-- `core.concurrency.process` — 자식 프로세스 생성(`Command`, `Child`,
-  `ExitStatus`, stdin/stdout/stderr 파이프).
-- `core.concurrency.session` — 터미널 세션 유틸리티(PTY 할당, 시그널 전파,
-  작업 제어).
+| 함수 | 시그니처 | 동작 |
+|---|---|---|
+| `env_ctx_get` | `fn env_ctx_get(slot_id: Int) -> Int` | `slot_id`의 원시 슬롯 워드를 읽으며, 설정되지 않았거나 범위를 벗어나면 `0`을 반환합니다. |
+| `env_ctx_set` | `fn env_ctx_set(slot_id: Int, value: Int)` | `slot_id` 슬롯에 `value`를 설치합니다. `slot_id`가 `0..CONTEXT_SLOT_COUNT` 밖이면 패닉합니다. |
+| `env_ctx_end` | `fn env_ctx_end(slot_id: Int)` | 스코프 종료 시 `slot_id` 슬롯을 비웁니다. `slot_id`가 `0..CONTEXT_SLOT_COUNT` 밖이면 패닉합니다. |
+| `env_active_slot_count` | `fn env_active_slot_count() -> Int` | `0..CONTEXT_SLOT_COUNT`에서 현재 채워진 컨텍스트 슬롯 수를 셉니다. |
+| `env_install_parent_contexts` | `fn env_install_parent_contexts(slots_ptr: Int, count: Int)` | 널, 음수 개수, 오버플로 가드와 함께 부모 스폰 버퍼에서 자식 스레드의 TLS 슬롯으로 16바이트로 패킹된 `(slot_id: Int64, value: Int64)` 항목 `count`개를 복사합니다. |
 
-이들은 **[표준 라이브러리 → 동시성](/ko/docs/stdlib/concurrency)** 아래에
-문서화되어 있습니다.
+## 작업 훔치기 및 제한된 큐 — `runtime.task_queue` {#work-stealing-and-bounded-queues-runtime-taskqueue}
+
+`core.runtime.task_queue`는 뮤텍스로 보호되는 제네릭 작업 훔치기 덱(deque)과
+제한된 MPMC FIFO 큐를 제공합니다(실행기의 내부 고정 크기 `ChaseLevDeque`와는
+별개입니다). 소유자는 가장 최신 태스크(`pop_back`)를 팝하는 반면, 훔치는
+쪽(stealer)은 가장 오래된 태스크(`pop_front`)를 가져갑니다.
+
+| 타입 | 주요 메서드 | 의미론 |
+|---|---|---|
+| `StealResult<T>` | `Success(T) \| Empty \| Retry`; `is_success()`, `is_empty()`, `into_option() -> Maybe<T>` | 논블로킹 훔치기 시도의 결과(대상 큐의 잠금이 경합 중일 때 `Retry`). |
+| `WorkDeque<T: Send>` | `new()`, `with_capacity(cap)`, `stealer() -> Stealer<T>`, `push(value)`, `pop() -> Maybe<T>`, `try_pop()`, `len()`, `is_empty()`, `capacity()` | 소유자 측 덱(`DEFAULT_CAPACITY = 256`, `MIN_CAPACITY = 16`, `MAX_CAPACITY = 1 << 24`). `T: Send`일 때 `Send` + `Sync`를 구현합니다. |
+| `Stealer<T: Send>` | `steal() -> StealResult<T>`, `steal_retry() -> Maybe<T>`, `steal_batch(&mut List<T>, max: Int) -> Int`, `len()`, `is_empty()`, `Clone` | 복제 가능한 스틸러 핸들. `steal()`은 바쁜 링을 `Retry`로 건너뛰며, `steal_retry()`와 `steal_batch()`는 잠금을 대기합니다. |
+| `WorkStealingPool<T: Send>` | `new(worker_count)`, `deque(worker_id) -> &WorkDeque<T>`, `stealers_for(worker_id) -> &List<Stealer<T>>`, `try_steal(worker_id, start_index: &mut Int) -> Maybe<T>`, `total_tasks() -> Int` | 성공 시 `start_index`를 전진시키는 라운드 로빈 피어 훔치기를 갖춘 워커별 덱 모음. |
+| `BoundedQueue<T: Send>` | `new(capacity)`, `try_push(value) -> Result<(), T>`, `try_pop() -> Maybe<T>`, `len()`, `is_empty()`, `is_full()`, `capacity()` | 제한된 MPMC FIFO(용량은 최소 2 이상인 2의 거듭제곱으로 올림됨). 가득 찬 큐는 항목을 버리지 않고 `Result.Err(value)`를 반환합니다. |
+
+## 타입 지정 동시성 — `core.concurrency` {#typed-concurrency-core-concurrency}
+
+`core.async` 및 `core.sync` 너머의 고수준 타입 지정 동시성 모델은
+**[`core.concurrency`](/ko/docs/stdlib/concurrency)**를 참고하십시오:
+
+- `core.concurrency.process` — 동시성 프로세스들이 타입 지정 채널 위에서
+  합성되는 Hoare-CSP 및 π-미적분(π-calculus) 프로세스 대수.
+- `core.concurrency.session` — 프로토콜 불일치와 교착 상태를 방지하기 위해
+  컴파일 타임에 검사되는 Honda-Vasconcelos-Kubo 세션 타입 채널
+  프로토콜(`Send`, `Recv`, `End`).
+
+OS 자식 프로세스 실행(`Command`, `Child`, `ExitStatus`, `Stdio`)은
+**[`core.io`](/ko/docs/stdlib/io)**(`core.io.process`)를 참고하십시오.
+터미널 및 TTY 제어는 **[`core.term`](/ko/docs/stdlib/term)**을 참고하십시오.
 
 ## 참고 자료 {#see-also}
 
@@ -895,8 +939,12 @@ implement<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> ArenaAllocator<CHUNK_SIZ
   — 실행 모드, CBGR(권한 기반 세대 참조) 안전성 티어 및 6개 런타임 프로파일.
 - **[표준 라이브러리 → 비동기](/ko/docs/stdlib/async)** — `Future`, `Task`,
   `nursery`, `spawn_with`, 채널, 스트림.
+- **[표준 라이브러리 → 동시성](/ko/docs/stdlib/concurrency)** — π-미적분
+  프로세스 대수와 세션 타입 프로토콜.
+- **[표준 라이브러리 → io](/ko/docs/stdlib/io)** — 파일, 스트림 및 자식 프로세스 (`core.io.process`).
 - **[표준 라이브러리 → 동기화](/ko/docs/stdlib/sync)** — 뮤텍스, rwlock,
   원자적 연산, 배리어.
+- **[표준 라이브러리 → term](/ko/docs/stdlib/term)** — 터미널 스타일링, 레이아웃 및 TTY 프리미티브.
 - **[언어 → 비동기 및 동시성](/ko/docs/language/async-concurrency)**
   — 사용자 대상 언어 구문.
 - **[언어 → 오류 처리](/ko/docs/language/error-handling)** —

@@ -1,141 +1,130 @@
 ---
 sidebar_position: 1
 title: "Weft — kerangka kerja server yang dapat diverifikasi"
-description: "Service / Layer / Handler / Router, transport, rute bertipe penyempurnaan, integrasi supervisor, simulasi deterministik, filter WASM, identitas SPIFFE. Kerangka kerja server Verum."
+description: "Service / Layer / Handler / Router, transport, rute bertipe penyempurnaan, integrasi supervisor, simulasi deterministik, filter WASM, dan identitas SPIFFE."
+status: regression-only
+status_detail: "Payung core-tests/net/weft menyimpan cakupan khusus-regresi; suite submodul Weft individual masih belum terverifikasi, dan penyajian listener/penghentian native ujung-ke-ujung memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "1b631d6780e2e25e"
+canonicalSha256: "4f2027619f856b43"
 slug: "/id/docs/stdlib/net/weft/overview"
 ---
 
-# `core.net.weft` {#core-net-weft}
+# `core.net.weft` — Kerangka Kerja Server Weft {#core-net-weft-weft-server-framework}
 
-Weft (dari istilah penenun *weft* atau benang pakan — benang melintang yang mengikat lungsin menjadi
-kain) adalah kerangka kerja server Verum. Kerangka kerja ini menggabungkan lapisan layanan yang dapat dikomposisikan
-dan perutean dengan rute bertipe penyempurnaan, pemeriksaan properti komputasional pada
-middleware, mesin status protokol bertipe dependen, supervisi bergaya OTP,
-dan nurseri koneksi yang konkuren secara struktural.
+Weft (**Ring 5 — domain** di `core/rings.toml`) adalah kerangka kerja server
+HTTP dan middleware bertipe milik Verum. Kerangka kerja ini memadukan
+pipeline `Service`/`Layer` yang dapat dikomposisikan dan perutean pohon-radiks
+dengan validasi path berpemeriksa-predikat (`refined_routes`), properti
+komputasional yang disimpulkan kompilator pada middleware, supervisi bergaya
+OTP (`core.runtime.supervisor`), serta nurseri koneksi yang konkuren secara
+struktural.
 
 :::caution{title="Cakupan listener dan penghentian"}
+Kontrol interpreter dan native yang terfokus mempertahankan keadaan tersimpan melalui `Shared<AtomicBool>` dan `Shared<AtomicInt>`. Pemeriksaan atomik ini tidak membuktikan siklus hidup listener, pembatalan, atau penghentian yang lengkap.
 
-Kontrol interpreter dan native yang terfokus mempertahankan nilai yang disimpan melalui
-`Shared<AtomicBool>` dan `Shared<AtomicInt>`. Pemeriksaan atomik ini tidak
-membuktikan siklus hidup listener, pembatalan, atau penghentian yang lengkap.
-
-Kontrol HTTP interpreter mencakup respons biner, tenggat header, dan
-pembatalan sebelum pembacaan. Masa hidup penjaga mutex masih belum lengkap, dan
-propagasi pembatalan native serta penyajian ujung-ke-ujung memerlukan validasi
-terpisah. Perlakukan API di bawah ini sebagai kontrak yang tunduk pada batasan tersebut; lihat
-[cakupan backend asinkron](/id/docs/stdlib/async#backend-coverage) dan
-[masa hidup penjaga](/id/docs/language/async-concurrency#mutex-rwlock).
+Kontrol HTTP interpreter mencakup respons biner, tenggat header, dan pembatalan sebelum pembacaan. Masa hidup penjaga mutex masih belum lengkap, dan propagasi pembatalan native serta penyajian ujung-ke-ujung memerlukan validasi terpisah. Perlakukan API di bawah ini sebagai kontrak yang tunduk pada batasan tersebut; lihat [cakupan backend asinkron](/id/docs/stdlib/async#backend-coverage) dan [masa hidup penjaga](/id/docs/language/async-concurrency#mutex-rwlock).
 :::
 
-Halaman ini adalah referensi navigasi kerangka kerja. Setiap bagian
-memetakan satu area fitur ke modul `core/net/weft/*.vr` yang mengimplementasikannya.
+## Piramida arsitektural {#architectural-pyramid}
 
-## Piramida arsitektur {#architectural-pyramid}
-
-```
+```text
 +-------------------------------------------------------------+
-| L6  APPLICATION       kode pengguna: handler, DI, bisnis    |
+| L6  APLIKASI          kode pengguna: handler, DI, bisnis    |
 +-------------------------------------------------------------+
-| L5  HANDLER / EXTRACT async fn(...) using [...] + ekstraktor|
+| L5  HANDLER / EKSTRAK async fn(...) using [...] + ekstraktor|
 +-------------------------------------------------------------+
 | L4  SERVICE           Service<Req, Resp> + Layer            |
 +-------------------------------------------------------------+
-| L3  PROTOCOL          HTTP/1.1 / HTTP/2 / HTTP/3 / WS / RPC |
+| L3  PROTOKOL          HTTP/1.1 / HTTP/2 / HTTP/3 / WS / RPC |
 +-------------------------------------------------------------+
-| L2  CONNECTION        nurseri membungkus Transport + FSM    |
+| L2  KONEKSI           nurseri membungkus Transport + FSM    |
 +-------------------------------------------------------------+
 | L1  TRANSPORT         TcpStream / TlsStream / QuicStream    |
 +-------------------------------------------------------------+
-| L0  REACTOR           IoEngine: io_uring / kqueue / IOCP    |
+| L0  REAKTOR           IoEngine: io_uring / kqueue / IOCP    |
 +-------------------------------------------------------------+
-| S   SUPERVISION       pohon supervisor membungkus L0..L5    |
+| S   SUPERVISI         pohon-supervisor membungkus L0..L5    |
 +-------------------------------------------------------------+
 ```
 
-Lapisan `S` bukanlah strata lain melainkan sumbu ortogonal: simpul mana pun
-dari L0 (reaktor) hingga L6 (bisnis) dapat menjadi anak yang disupervisi dari sebuah
-pohon OTP. Pohon tersebut dideskripsikan secara deklaratif di `fn main()` akar
-dan divalidasi oleh tipe pada waktu kompilasi.
+Supervisi (`S`) bersifat ortogonal: simpul mana pun dari L0 (reaktor) hingga
+L6 (aplikasi) dapat menjadi anak tersupervisi dari pohon OTP yang
+dideklarasikan dalam `fn main()`.
 
 ## Peta modul {#module-map}
 
-| Modul | Berkas | Tujuan |
-|---|---|---|
-| `service` | `core/net/weft/service.vr` | `Service<Req,Resp>` + `Layer<Inner>` + `ServiceBuilder<S>` + lapisan `Identity`. |
-| `error` | `core/net/weft/error.vr` | Protokol `IntoResponse`, taksonomi `WeftError`, `WeftErrorCategory`, `ExtractRejection`. |
-| `response_ext` | `core/net/weft/response_ext.vr` | Pembangun respons fungsi bebas: `resp_status`, `resp_ok`, `resp_text`, `resp_json`, `resp_not_found`, `resp_bad_request`, `resp_internal_error`, `resp_with_header`, `resp_with_body_text`, `resp_with_body_bytes`. |
-| `handler` | `core/net/weft/handler.vr` | `WeftRequest`, protokol `Handler`, ekstraktor (`PathParam<T>`, `QueryParam<T>`, `BodyBytes`, `BodyText`), `ClosureHandler`. |
-| `json_extractor` | `core/net/weft/json_extractor.vr` | Ekstraktor `Json<T>` dengan lima gerbang (tipe-konten / batas ukuran / UTF-8 / penguraian / materialisasi) ditambah protokol `JsonDeserialize<T>`. |
-| `router` | `core/net/weft/router.vr` | Router pohon radix: `route()`, `get()`, `post()`, `put()`, `delete()`, `patch()`, `nest()`, `fallback()`. |
-| `transport` | `core/net/weft/transport.vr` | Protokol dupleks-bita `WeftTransport`, `WeftReadError`, `WeftReadFuture<T>`, `read_until`, dan implementasi menyeluruh `TcpStream`. |
-| `connection` | `core/net/weft/connection.vr` | Pipeline HTTP/1.1 per koneksi (keep-alive, input terpotong/chunked, tenggat waktu, pengurasan/drain, `serve_http1`). |
-| `listener` | `core/net/weft/listener.vr` | `Server<H>` ditambah loop penerimaan, protokol `ConnectionRunner`, `PlainHttp1Runner`, `SO_REUSEPORT`, penghentian dua fase. |
-| `io_uring_accept` | `core/net/weft/io_uring_accept.vr` | `IoUringAcceptConfig`, `IoUringAcceptStrategy`, `BlockingAcceptStrategy`, `MultiShotAcceptStrategy`, `select_accept_strategy`. |
-| `app` | `core/net/weft/app.vr` | `WeftApp.new(handler).bind(addr)` ditambah `child_spec()` untuk integrasi supervisor. |
-| `tls` | `core/net/weft/tls.vr` | `TlsTransport` + `TlsHttp1Runner` + `Server<H>.serve_tls(cfg)`, menggunakan kembali `core.net.tls`. |
-| `http2` | `core/net/weft/http2.vr` | `Http2Limits` (default ketat Rapid-Reset), `Http2cRunner`, `Server.serve_h2c()`. |
-| `http3` | `core/net/weft/http3.vr` | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, default TLS hibrida pasca-kuantum. |
-| `h3` | `core/net/weft/h3.vr` | `WarpQuicConfig`, `WarpH3Server<H>`, `WarpRequestHandler<H>` — adaptor server HTTP/3 di atas `core.net.h3.server`. |
-| `h3_conversion` | `core/net/weft/h3_conversion.vr` | Pembantu konversi HTTP/3 independen-transport (`h3_to_weft_request`, `weft_to_h3_response`, `error_to_h3_response`). |
-| `h3_priority` | `core/net/weft/h3_priority.vr` | Extensible Priorities RFC 9218 — urgensi 0..7 + flag inkremental (`PrioritySlot`, `extract`, `header_is_valid`). |
-| `zero_rtt_gate` | `core/net/weft/zero_rtt_gate.vr` | `ZeroRttGateLayer` menerapkan kebijakan pada permintaan yang ditandai sebagai data awal. Permintaan yang ditolak menerima HTTP 425 secara default. Permintaan yang diteruskan mempertahankan tipe kesalahan handler dalam. |
-| `websocket` | `core/net/weft/websocket.vr` | Handshake penuh RFC 6455, perakitan ulang CONT, auto-PONG, Close-echo, `WsServer<H>`. |
-| `rpc` | `core/net/weft/rpc.vr` | Connect-RPC (kompatibel di level wire dengan gRPC) — 17 kode status ditambah pemetaan HTTP ditambah `rpc_unary()`. |
-| `arena_pool` | `core/net/weft/arena_pool.vr` | Sewa arena per permintaan dengan reset-saat-drop RAII; invalidasi generasional O(1) yang didukung CBGR (referensi generasional berbasis kapabilitas). |
-| `bufpool` | `core/net/weft/bufpool.vr` | Kumpulan buffer bita berslot tetap (`BufferPool`, `BufferHandle` afinitas) dengan dukungan `register_with_iouring` / `unregister_iouring` Linux dan slot pool biasa pada target lain. |
-| `backpressure` | `core/net/weft/backpressure.vr` | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer` (penerimaan waktu-singgah), `WfqLayer` yang adil antar penyewa. |
-| `adaptive` | `core/net/weft/adaptive.vr` | `AdaptiveConcurrencyLayer` — port algoritma Vegas. |
-| `timeout` | `core/net/weft/timeout.vr` | `TimeoutLayer.ms(N)` propagasi tenggat per permintaan. |
-| `tracing` | `core/net/weft/tracing.vr` | Propagasi W3C Trace Context, `TracingLayer`. |
-| `metrics` | `core/net/weft/metrics.vr` | Registri teks Prometheus, metrik standar RPS / histogram latensi / jumlah koneksi. |
-| `metrics_otlp` | `core/net/weft/metrics_otlp.vr` | Pengekspor dorong OTLP/gRPC + OTLP/HTTP+JSON, hook pengambilan sampel berbasis ekor, penyematan exemplar. |
-| `health` | `core/net/weft/health.vr` | Keaktifan (liveness), pemeriksaan kesiapan (readiness) terdaftar, dan token penghentian. |
-| `refined_routes` | `core/net/weft/refined_routes.vr` | `PathRefinement<T>` ditambah pabrik (`int_between`, `text_one_of`, `slug`) dan ekstraktor (`refined_path_int`, `refined_path_text`). |
-| `spiffe` | `core/net/weft/spiffe.vr` | `Principal`, `SpiffeAuthLayer<P>` (JWT / mTLS), `TrustBundleProvider`. |
-| `dst` | `core/net/weft/dst.vr` | Primitif Pengujian Simulasi Deterministik — `TestClock`, `SeededRng`, `SimNetworkConfig`, `TaskSchedule`, `WeftSimulator`. |
-| `wasm_filter` | `core/net/weft/wasm_filter.vr` | `WasmFilter.load_from_bytes` memeriksa panjang header minimum dan magic Wasm. Lapisan ini menghitung pemanggilan dan meneruskan setiap permintaan ke handler dalamnya, mempertahankan tipe kesalahannya. Eksekusi modul dan penegakan batas sumber daya tidak tersedia. |
+Semua submodul di bawah diekspor ulang dari payung `core.net.weft` (bersama
+`core.net.http.{Response, StatusCode, Method, Headers, Version}`):
 
-**Total:** 33 submodul weft yang diekspor ulang oleh `core/net/weft/mod.vr`, ditambah `core/net/proxy/` — kit
-proksi terbalik L7 (lihat di bawah).
+### Modul permintaan, perutean & pipeline inti {#core-request-routing-pipeline-modules}
 
-## Keaktifan dan kesiapan {#liveness-and-readiness}
+| Submodul | Halaman khusus | Tipe & fungsi kunci |
+| --- | --- | --- |
+| `core.net.weft.service` | [Service & Layer](./service) | `Service<Req, Resp>`, `Permit` afin, `ready()`, `Layer<Inner>`, `ServiceBuilder<S>`, `Identity` |
+| `core.net.weft.error` | [Model galat](./error) | `IntoResponse`, `WeftError`, `WeftErrorCategory`, `ExtractRejection` |
+| `core.net.weft.handler` | [Handler & ekstraktor](./handler) | `WeftRequest`, `Handler`, `Middleware`, `Next` afin, `catch_panic`, `FromRequest`, `PathParam<T>`, `QueryParam<T>`, `BodyBytes`, `BodyText`, `ClosureHandler` |
+| `core.net.weft.router` | [Router](./router) | `Router` pohon-radiks: `route()`, `get()`/`post()`/`put()`/`delete()`/`patch()`, `nest()`, `fallback()`, `match_request()` |
+| `core.net.weft.refined_routes` | [Rute penyempurnaan](./refined_routes) | `PathRefinement<T>`, `int_between`, `text_one_of`, `slug`, `refined_path_int`, `refined_path_text` |
+| `core.net.weft.transport` | [Transport](./transport) | `WeftTransport`, `WeftReadError`, `WeftReadFuture<T>`, `read_until`, implementasi selimut `TcpStream` |
+| `core.net.weft.connection` | [Connection](./connection) | `ConnectionConfig`, `ConnError`, pipeline keep-alive / chunked HTTP/1.1 (`serve_http1`) |
+| `core.net.weft.listener` | [Listener](./listener) | `ListenerConfig`, `ConnectionRunner`, `PlainHttp1Runner`, `accept_loop`, `Server<H>` |
+| `core.net.weft.backpressure` | [Tekanan balik](./backpressure) | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer`, `WfqLayer` |
+| `core.net.weft.adaptive` | [Tekanan balik](./backpressure) | `AdaptiveConcurrencyLayer` (algoritma Vegas) |
+| `core.net.weft.spiffe` | [Identitas SPIFFE](./spiffe) | `Principal`, `SpiffeAuthLayer<P>`, `TrustBundleProvider`, `AuthMode`, `AuthRejection` |
+| `core.net.weft.dst` | [Pengujian simulasi](./dst) | `TestClock`, `SeededRng`, `SimNetworkConfig`, `TaskSchedule`, `SimConfig`, `WeftSimulator` |
 
-`health_handlers(readiness)` membuat handler keaktifan (liveness) dan handler kesiapan (readiness). Keaktifan mengembalikan HTTP 200 dengan `ok`. Kesiapan mengembalikan 200 ketika semua pemeriksaan terdaftar berhasil dan setiap token pembatalan yang terikat aktif. Kesiapan mengembalikan 503 ketika suatu pemeriksaan gagal atau penghentian dimulai.
+### Modul aplikasi, protokol, telemetri & sumber daya {#application-protocol-telemetry-resource-modules}
 
-Daftarkan dependensi dengan `readiness.add(check)`. Pemeriksaan mengimplementasikan `ReadinessCheck`, dengan `is_ready()` untuk statusnya saat ini dan `name()` untuk diagnostik. Respons kesiapan mengambil sampel setiap pemeriksaan satu kali. Badan teksnya mencantumkan nama dan hasil setiap pemeriksaan sesuai urutan pendaftaran. Pemeriksaan yang ditambahkan selama penyelidikan (probe) ikut serta pada penyelidikan berikutnya. Registri melepaskan mutex-nya sebelum memanggil pemeriksaan, sehingga pemeriksaan aplikasi yang tertangguhkan dapat hidup berdampingan dengan pendaftaran baru.
+| Submodul | Peran | API publik kunci |
+| --- | --- | --- |
+| `core.net.weft.app` | Pembangun aplikasi tersupervisi | `WeftApp.new(handler)`, `with_max_connections`, `with_connection_config`, `bind(addr)`, `child_spec(name)` |
+| `core.net.weft.response_ext` | Pembangun respons | `resp_status`, `resp_ok`, `resp_text`, `resp_json`, `resp_not_found`, `resp_bad_request`, `resp_internal_error`, `resp_with_header`, `resp_with_body_text`, `resp_with_body_bytes` |
+| `core.net.weft.json_extractor` | Ekstraksi JSON bertipe | `Json<T>`, `JsonExtractorConfig`, `JsonDeserialize<T>`, `JsonExtractError`, `extract_json` |
+| `core.net.weft.timeout` | Tenggat waktu permintaan | `TimeoutLayer.{ms, secs, new}`, `TimeoutHandler<H>` |
+| `core.net.weft.tls` | Penyajian TLS 1.3 | `TlsTransport`, `TlsHttp1Runner`, `Server<H>.serve_tls(cfg)` di atas `core.net.tls` |
+| `core.net.weft.http2` | HTTP/2 teks-biasa / pembingkaian | `Http2Limits` (batas Rapid-Reset), `Http2cRunner`, `Server.serve_h2c()` |
+| `core.net.weft.http3` / `h3` | Penyajian HTTP/3 & QUIC | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, `WarpQuicConfig`, `WarpH3Server<H>`, `h3_conversion`, `h3_priority` (`PrioritySlot`) |
+| `core.net.weft.zero_rtt_gate` | Pertahanan replay 0-RTT | `ZeroRttGateLayer` yang menolak permintaan early-data dengan HTTP 425 secara bawaan sambil mempertahankan galat handler dalam |
+| `core.net.weft.websocket` | Server WebSocket | Jabat tangan RFC 6455, perakitan ulang lanjutan, PONG otomatis, Close-echo, `WsServer<H>`, `WsHandler`, `WsSession` |
+| `core.net.weft.rpc` | RPC kompatibel Connect / gRPC | 17 kode status dengan pemetaan HTTP, `rpc_unary()` |
+| `core.net.weft.health` | Uji keaktifan & kesiapan | `ReadinessCheck`, `ReadinessRegistry`, `health_handlers(readiness)` |
+| `core.net.weft.tracing` | Pelacakan terdistribusi | Propagasi Konteks Pelacakan W3C, `TracingLayer` |
+| `core.net.weft.metrics` / `metrics_otlp` | Metrik & ekspor OTLP | Registri teks Prometheus, metrik RPS / latensi / koneksi standar, pengekspor dorong OTLP/HTTP+JSON |
+| `core.net.weft.arena_pool` | Sewa arena per permintaan | `ArenaPool.acquire()` -> `ArenaLease` RAII yang mengatur ulang dan memajukan generasi CBGR saat di-drop |
+| `core.net.weft.bufpool` | Lempeng byte slot-tetap | `BufferPool`, `BufferHandle` afin, `build_iovecs()`, registrasi buffer-tetap `io_uring` Linux opsional |
+| `core.net.weft.io_uring_accept` | Pemilihan strategi accept | `IoUringAcceptConfig`, `BlockingAcceptStrategy`, `MultiShotAcceptStrategy`, `select_accept_strategy` |
+| `core.net.weft.wasm_filter` | Hook filter WebAssembly | `WasmFilter.load_from_bytes` memvalidasi panjang header serta magic Wasm dan meneruskan permintaan; eksekusi modul dan batas sumber daya belum tersedia |
 
-`clone_handle()` berbagi pendaftaran dan status penghentian. `bind_to_shutdown(&token)` langsung mulai mengamati token tersebut, termasuk ketika token tersebut sudah dibatalkan. Respons pengurasan (draining) diawali dengan `draining=true`. Implementasi yang terdaftar harus memiliki data yang dibutuhkannya setelah fungsi pendaftar kembali.
+Untuk primitif ketahanan proksi terbalik (`UpstreamPool`, `ActiveHealthChecker`,
+`LbPool`, `CircuitBreakerLayer`, `RetryLayer`, `RateLimiter`), lihat
+[`core.net.proxy`](/id/docs/stdlib/proxy).
 
-## `core.net.proxy` — Kit proksi terbalik L7 {#core-net-proxy-l7-reverse-proxy-kit}
+## Keaktifan dan kesiapan (`core.net.weft.health`) {#liveness-and-readiness-core-net-weft-health}
 
-| Berkas | Tujuan |
-|---|---|
-| `core/net/proxy/upstream_pool.vr` | Kumpulan penggunaan ulang koneksi dengan kebijakan penghentian (retire). |
-| `core/net/proxy/health_check.vr` | Penyelidikan aktif dan pasif melalui `HEAD /healthz`. |
-| `core/net/proxy/loadbalancer.vr` | Round-robin / Acak / Weighted Least-Conn. |
-| `core/net/proxy/circuit_breaker.vr` | Pemutus sirkuit tiga status bergaya Hystrix. |
-| `core/net/proxy/retry.vr` | Percobaan ulang terbatas dengan anggaran. |
-| `core/net/proxy/rate_limit.vr` | Ember token sadar-penyewa (tenant-aware token bucket). |
+`health_handlers(readiness)` mengembalikan handler keaktifan dan kesiapan.
+Keaktifan mengembalikan HTTP 200 dengan isi `ok`. Kesiapan mengembalikan
+HTTP 200 ketika setiap `ReadinessCheck` terdaftar (`is_ready()`, `name()`)
+lulus dan setiap token penghentian terikat masih aktif; jika tidak, ia
+mengembalikan HTTP 503 berisi nama dan status setiap pemeriksaan sesuai urutan
+pendaftaran (diawali `draining=true` selama penghentian).
 
-## Hello world dalam 20 baris {#hello-world-in-20-lines}
+`readiness.add(check)` mendaftarkan ketergantungan (mutex dilepaskan sebelum
+melakukan polling pemeriksaan agar uji yang tertunda tidak memblokir
+pendaftaran). `clone_handle()` berbagi keadaan, dan
+`bind_to_shutdown(&token)` segera mulai mengamati `token`.
+
+## Halo dunia {#hello-world}
 
 ```verum
 @runtime(work_stealing)
 mount core.net.weft.{Router, Method, WeftApp, WeftRequest, resp_ok, resp_text};
-mount core.net.http.{Response, StatusCode};
+mount core.net.http.{Response};
 
 async fn hello(_req: WeftRequest) -> Response {
-    // `resp_ok()` dan `resp_text(...)` berada di `core.net.weft.response_ext`
-    // dan membungkus `Response.new(StatusCode.ok())`.
     resp_ok()
 }
 
-// Parameter jalur dibaca dari `WeftRequest` (`path_param`, `path_param_int`,
-// `query_param`) atau melalui ekstraktor pembantu di `core.net.weft.handler`
-// (`path_text`, `path_int`).
 async fn echo_name(req: WeftRequest) -> Response {
     match req.path_param(&"name") {
         Maybe.Some(name) => resp_text(f"Hello, {name}!"),
@@ -148,43 +137,29 @@ async fn main() {
         .route("/", Method.Get, hello)
         .route("/hello/:name", Method.Get, echo_name);
 
-    // `bind` mengembalikan `Result<Server<H>, Text>` — buka bungkusannya sebelum memanggil `serve`.
     let outcome = match WeftApp.new(app).bind("0.0.0.0:8080") {
         Result.Ok(server) => server.serve().await,
         Result.Err(e)     => Result.Err(e),
     };
     if let Result.Err(e) = outcome {
-        eprintln(&f"server stopped: {e}");
+        print(f"server stopped: {e}");
     }
 }
 ```
 
-:::note{title="Jenis `Response` yang dikembalikan handler weft"}
-
-`core/net/weft/mod.vr` mengekspor ulang `core.net.http`:
-
-```verum
-public mount core.net.http.{Response, StatusCode, Method, Headers, Version};
-```
-
-Buat respons baik dengan metode pembangun `core.net.http.Response` —
-`Response.new(status)`, `.status(code)`, `.body(bytes)`, `.header(name, value)`
-dengan `StatusCode.ok()` — maupun dengan fungsi bebas `core.net.weft.response_ext`
-(`resp_ok()`, `resp_text(body)`, `resp_json(body)`, `resp_status(status)`,
-`resp_with_header`, `resp_with_body_text`, `resp_with_body_bytes`). `Response`
-sendiri tidak memiliki konstruktor statis `Response.ok(...)` atau `Response.text(...)`;
-jangan samakan dengan `H3Response.ok(body)` di `core.net.h3.request`, yang
-merupakan tipe respons HTTP/3 terpisah yang menerima `List<Byte>`.
+:::note{title="Membangun respons HTTP di Weft"}
+`core.net.weft` mengekspor ulang `core.net.http.{Response, StatusCode, Method, Headers, Version}`. Bangun respons dengan `Response.new(status)` ditambah `.status(...)` / `.body(...)` / `.header(...)`, atau dengan fungsi bebas `core.net.weft.response_ext` (`resp_ok()`, `resp_text(body)`, `resp_json(body)`, `resp_status(status)`, `resp_with_header`, `resp_with_body_text`, `resp_with_body_bytes`). `Response` sendiri tidak memiliki konstruktor statis `Response.ok(...)` atau `Response.text(...)` (jangan tertukar dengan `core.net.h3.request.H3Response`).
 :::
 
-## REST API dengan DI, validasi, kesalahan {#rest-api-with-di-validation-errors}
+## REST API dengan DI, validasi, dan middleware {#rest-api-with-di-validation-and-middleware}
+
+`ServiceBuilder.layer` menerima setiap lapisan middleware **melalui referensi**
+(`&L`), jadi ikat lapisan di dalam cakupan sebelum meneruskan `&layer`:
 
 ```verum
 @runtime(work_stealing)
 mount core.net.weft.*;
 mount core.runtime.{SupervisorHandle, ChildSpec};
-// `SupervisorConfig` adalah tipe parameter dari `SupervisorHandle.root`;
-// pasang dari `core.runtime.supervisor`.
 mount core.runtime.supervisor.{SupervisorConfig};
 mount core.database.postgres.{PgAdapter, PgConfig};
 
@@ -196,14 +171,15 @@ context Database {
 }
 
 type ApiError is
-    | NotFound | Validation(Text) | Internal(Text) | Unauthorized;
+    | NotFound
+    | Validation(Text)
+    | Internal(Text)
+    | Unauthorized;
 
 implement IntoResponse for ApiError {
     fn into_response(self) -> Response {
         match self {
             ApiError.NotFound      => resp_not_found(),
-            // `resp_bad_request()` tidak menerima argumen; lampirkan badan melalui
-            // `resp_with_body_text`.
             ApiError.Validation(m) => resp_with_body_text(resp_bad_request(), m),
             _                      => resp_internal_error(),
         }
@@ -219,8 +195,7 @@ async fn get_user(req: WeftRequest)
         _ => return Result.Err(ApiError.Validation("id must be >= 1")),
     };
     let id: UserId = raw_id;
-    let user = find_user(id)
-        .map_err(|e| ApiError.Internal(f"{e}"))?;
+    let user = Database.find(id).await;
     match user {
         Maybe.Some(u) => Result.Ok(Json { inner: u }),
         Maybe.None    => Result.Err(ApiError.NotFound),
@@ -228,20 +203,21 @@ async fn get_user(req: WeftRequest)
 }
 
 async fn main() using [Config] {
-    // `layer` milik `ServiceBuilder`, bukan `Router`: router adalah
-    // layanan terdalam dan pembangun membungkusnya.
     let router = Router.new()
         .route("/users/:id", Method.Get, get_user);
 
+    let tracing = TracingLayer.new();
+    let timeout = TimeoutLayer.ms(5_000);
+    let rate_limit = RateLimitLayer.new(1_000, 100);
+    let spiffe = SpiffeAuthLayer.jwt(load_trust_bundles());
+
     let app = ServiceBuilder.new(router)
-        .layer(TracingLayer.new())
-        .layer(TimeoutLayer.ms(5000))
-        .layer(RateLimitLayer.new(1000, 100))     // rps, burst
-        .layer(SpiffeAuthLayer.jwt(load_trust_bundles()))
+        .layer(&tracing)
+        .layer(&timeout)
+        .layer(&rate_limit)
+        .layer(&spiffe)
         .build();
 
-    // `SupervisorHandle` adalah pegangan supervisor konkret (`root` untuk
-    // puncak pohon, `new` untuk subpohon).
     let root = SupervisorHandle.root(SupervisorConfig.one_for_one("api"));
 
     root.supervise(
@@ -268,14 +244,11 @@ async fn main() using [Config] {
 
 ## Lima kapabilitas pembeda {#five-distinguishing-capabilities}
 
-Kelima pilar arsitektur ini berpadu dalam satu kerangka kerja server:
+### 1. Validasi path bertipe penyempurnaan {#1-refinement-typed-path-validation}
 
-### 1. Rute bertipe penyempurnaan {#1-refinement-typed-routes}
-
-`core.net.weft.refined_routes` menjembatani ekstraksi penangkapan URL ke
-tipe penyempurnaan Verum dengan `PathRefinement<T>`, konstruktor pabrik
-(`int_between`, `text_one_of`, `slug`), dan ekstraktor terperiksa
-(`refined_path_int`, `refined_path_text`):
+`core.net.weft.refined_routes` memasangkan aturan `PathRefinement<T>`
+(`int_between`, `text_one_of`, `slug`, atau predikat kustom) dengan
+`refined_path_int` dan `refined_path_text`:
 
 ```verum
 mount core.net.weft.{
@@ -291,121 +264,70 @@ async fn get_user(req: WeftRequest) -> Result<Response, ExtractRejection> {
     let id_rule  = int_between("id", 1, 1_000_000_000);
     let version: ValidApiVersion = refined_path_text(&req, &ver_rule)?;
     let id: UserId               = refined_path_int(&req, &id_rule)?;
-    // Setelah diekstrak, kode hilir yang mengandalkan `ValidApiVersion` dan
-    // `UserId` memenuhi predikat penyempurnaan secara statis.
     serve_user(version, id).await
 }
 ```
 
-### 2. Middleware bertipe efek {#2-effect-typed-middleware}
+### 2. Middleware berpemeriksa-properti {#2-property-checked-middleware}
 
-Properti komputasional (`Pure`, `IO`, `Async`, `Fallible`,
-`Mutates`, `Spawns`, `FFI`) disimpulkan oleh kompiler. `TracingLayer`
-harus `Pure` dalam logika komposisinya — melakukan panggilan DB secara diam-diam
-di dalam `wrap` bocor ke dalam himpunan properti komputasional dan ditolak pada
-waktu kompilasi.
+Properti komputasional (`Pure`, `IO`, `Async`, `Fallible`, `Mutates`, `Spawns`,
+`FFI`) disimpulkan oleh kompilator. Logika komposisi middleware seperti
+`TracingLayer.wrap` tetap `Pure` — melakukan I/O tersembunyi di dalam `wrap`
+memperluas himpunan properti komputasionalnya dan tertangkap pada waktu
+kompilasi.
 
-### 3. Sewa arena permintaan {#3-request-arena-leases}
+### 3. Sewa arena permintaan dan pool buffer tetap {#3-request-arena-leases-and-fixed-buffer-pools}
 
-`ArenaPool.acquire()` mengembalikan `ArenaLease`. Klon dari pool berbagi
-daftar bebas dan penghitung yang sama. Sewa memiliki arenanya, dan `arena_mut()`
-meminjamnya selama masa hidup sewa tersebut.
-
-Menjatuhkan (drop) sewa mereset ruang terpakainya dan memajukan generasinya. Jika
-daftar bebas masih memiliki ruang, permintaan berikutnya dapat menggunakan ulang arena tersebut. Memperoleh saat
-daftar kosong akan membuat arena lain dan menambah `bursts_total()`.
-Pool menghancurkan arena berlebih saat sewanya kembali.
-
-#### Sewa buffer tetap {#fixed-buffer-leases}
-
-`BufferPool` memiliki satu alokasi bita tetap yang diinisialisasi nol. Jumlah
-slot yang dikonfigurasi harus positif, setiap slot harus menampung sedikitnya 4096 bita, dan
-ukuran totalnya harus muat dalam `Int`. `acquire()` mengembalikan `Maybe.None` setelah semua slot
-disewakan. Menjatuhkan pegangan membuat slotnya tersedia lagi.
-
-Pool menerbitkan satu `BufferHandle` afinitas untuk setiap slot yang diperoleh. Menugaskan
-pegangan ke pengikatan lain memindahkan sewanya. Pinjam pegangan tersebut untuk memeriksa slot
-atau menulis ke dalamnya. Ketika pemiliknya meninggalkan cakupan, slot menjadi tersedia kembali.
-
-`BufferHandle.slot()` memberikan offset dan panjang bita dalam alokasi.
-`handle.write_at(data)` menyalin dari irisan input ke awal
-slot dan mengembalikan jumlah bita yang disalin, hingga panjang slot. Metode ini menerima
-referensi bersama ke pegangan. Pemanggil dapat menggunakan ulang atau mengubah input
-setelah penyalinan. `build_iovecs()` mengembalikan satu deskriptor per slot dalam urutan
-offset menaik. Pertahankan pool tetap hidup selama I/O yang menggunakan deskriptor tersebut aktif.
-Pada Linux, batalkan pendaftaran buffer tetap dari driver yang sama sebelum melepaskan
-pool.
+- **`ArenaPool`**: `ArenaPool.acquire()` mengembalikan `ArenaLease` yang `arena_mut()`-nya meminjam arena selama masa sewa. Men-drop sewa mengatur ulang byte terpakai, memajukan generasi CBGR-nya, dan mengembalikannya ke daftar bebas (atau membebaskan arena lonjakan di atas kapasitas).
+- **`BufferPool`**: memiliki lempeng byte tetap terinisialisasi-nol (jumlah slot positif, setiap slot ≥ 4096 byte) dan membagikan sewa `BufferHandle` afin (`acquire()` mengembalikan `Maybe.None` saat habis; men-drop mengembalikan slot). `handle.slot()` melaporkan offset byte dan panjang, `handle.write_at(data)` menyalin ke dalam slot, dan `build_iovecs()` mengembalikan deskriptor dalam urutan offset menaik untuk I/O buffer-tetap.
 
 ### 4. Pohon supervisi sebagai arsitektur akar {#4-supervision-tree-as-the-root-architecture}
 
-`core.runtime.supervisor` menyediakan strategi OTP penuh (OneForOne /
-OneForAll / RestForOne) dengan API `ChildSpec` yang aman-tipe. Di luar
-ekosistem BEAM, sebagian besar kerangka kerja server bergantung pada pemulihan panik manual (seperti
-`JoinError::Panic` milik Tokio di Rust; varian milik Verum sendiri adalah
-`JoinError.Panicked`).
+`core.runtime.supervisor` menyediakan strategi OTP (`OneForOne`, `OneForAll`,
+`RestForOne`) dengan definisi `ChildSpec` bertipe, menghindari pemulihan panik
+ad-hoc di sekitar loop pekerja (`JoinError.Panicked`).
 
-### 5. Koneksi bercakupan nurseri {#5-nursery-scoped-connections}
+### 5. Koneksi bercakupan-nurseri {#5-nursery-scoped-connections}
 
-Sebuah koneksi adalah `core.async.nursery`. Semua tugas terkait (pembaca,
-penulis, detak jantung, multipleks per aliran) adalah anak-anaknya. Pohon
-pembatalan mencegah tugas yang terlepas hidup lebih lama daripada koneksi secara
-konstruksi.
+Koneksi berjalan di dalam cakupan `core.async.nursery` sehingga tugas pembaca,
+penulis, detak jantung, dan aliran berbagi satu pohon pembatalan dan tidak
+dapat hidup melebihi koneksi induknya.
 
-## Target performa {#performance-targets}
+## Target kinerja {#performance-targets}
 
 | Beban kerja | Target |
-|---|---|
-| RPS Teks Biasa (1 inti, 1 kon) | >= 180k RPS |
-| RPS Teks Biasa (56 inti, 5000 kon) | >= 20 M RPS |
-| Latensi TCP Echo p50 / p99 | <= 20 us / <= 80 us |
-| Handshake TLS 1.3 (dingin) | <= 2.5 ms |
-| Pelanjutan TLS 1.3 (0-RTT) | <= 500 us |
-| Multipleks HTTP/2 (1000 aliran) | >= 1.5 M req/s |
-| Fan-out WebSocket (100k pelanggan, 1 pesan/det) | <= 50 ms p99 ujung-ke-ujung |
+| --- | --- |
+| RPS teks biasa (1 core, 1 koneksi) | >= 180k RPS |
+| RPS teks biasa (56 core, 5000 koneksi) | >= 20 M RPS |
+| Latensi echo TCP p50 / p99 | <= 20 µs / <= 80 µs |
+| Jabat tangan TLS 1.3 (dingin) | <= 2,5 ms |
+| Pelanjutan TLS 1.3 (0-RTT) | <= 500 µs |
+| Multipleks HTTP/2 (1000 aliran) | >= 1,5 M req/dtk |
+| Fan-out WebSocket (100k pelanggan, 1 pesan/dtk) | <= 50 ms p99 ujung-ke-ujung |
 | Memori per koneksi menganggur | <= 8 KB |
-| Mulai ulang anggun di bawah 1M req/s | 0 terputus |
+| Mulai ulang mulus di bawah 1M req/dtk | 0 terbuang |
 
 ## Status kesesuaian {#conformance-status}
 
-Cakupan dicatat berdasarkan API dan backend di
-[panduan verifikasi jaringan](/id/docs/verification/networking) dan
-[inventaris kesesuaian](https://github.com/verum-lang/verum/blob/main/core-tests/INVENTORY.md).
-Rangkaian protokol Weft, QUIC, TLS, dan HTTP memiliki jalur terbuka yang berbeda; satu
-persentase kelulusan kerangka kerja akan menyembunyikan perbedaan tersebut. Gunakan batasan
-listener dan penghentian di atas saat menilai contoh-contoh di halaman ini.
+Suite payung Weft dilacak di
+[core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft)
+(**regression-only**). Lihat [panduan verifikasi jejaring](/id/docs/verification/networking)
+untuk batasan per backend dan per protokol.
 
-## Jaringan interpreter Tingkat 0 {#tier-0-interpreter-networking}
+## Catatan jejaring interpreter Tingkat-0 {#tier-0-interpreter-networking-note}
 
-Interpreter mengimplementasikan `__tcp_*_raw` dan `__udp_*_raw` dengan soket OS
-yang disimpan dalam registri fd-sintetis lokal-utas. Sebuah skrip dapat mengikat
-port dan melayani lalu lintas melalui intrinsik ini:
+Interpreter mengekspos intrinsik `__tcp_*_raw` dan `__udp_*_raw` yang
+didukung oleh soket OS di dalam registri fd sintetis untuk skrip Tingkat-0
+sederhana. Tumpukan Weft penuh melalui `core.net.tcp` dan mesin I/O asinkron
+menargetkan kompilasi AOT; emulasi syscall Tingkat-0 (`accept4`/`read`/`write`
+melalui `syscall_raw`) tidak tersedia.
 
-```verum
-mount core.intrinsics.runtime.os.{
-    __tcp_listen_raw, __tcp_accept_raw,
-    __tcp_recv_raw, __tcp_send_raw, __tcp_close_raw,
-};
-
-fn main() {
-    let listen_fd = __tcp_listen_raw(7878);
-    let conn_fd   = __tcp_accept_raw(listen_fd);
-    let req       = __tcp_recv_raw(conn_fd, 4096);
-    let _         = __tcp_send_raw(conn_fd, "HTTP/1.0 200 OK\r\n\r\nhello");
-    __tcp_close_raw(conn_fd);
-    __tcp_close_raw(listen_fd);
-}
-```
-
-Tumpukan Weft lengkap — melalui `core/net/tcp.vr` ditambah lapisan asinkron
-io-engine — dieksekusi melalui kompilasi AOT; emulasi syscall Tingkat 0
-(`accept4`, `read`, `write` melalui `syscall_raw`) tidak tersedia.
-
-## Dokumentasi terkait {#related-documentation}
+## Lihat juga {#see-also}
 
 - [Service / Layer / ServiceBuilder](./service)
 - [Handler & ekstraktor FromRequest](./handler)
 - [Router](./router)
-- [`stdlib/net/quic/`](/id/docs/stdlib/net/quic/)
-- [`stdlib/net/tls/`](/id/docs/stdlib/net/tls/)
-- [`stdlib/net/http2/`](/id/docs/stdlib/http2)
-- [`stdlib/net/http3/`](/id/docs/stdlib/net/http3/)
+- [Memvalidasi parameter path](./refined_routes)
+- [Tekanan balik & pelepasan beban](./backpressure)
+- [`core.net.proxy`](/id/docs/stdlib/proxy)
+- [`core.net.quic`](/id/docs/stdlib/net/quic/), [`core.net.tls13`](/id/docs/stdlib/net/tls/), [`core.net.http2`](/id/docs/stdlib/http2), [`core.net.http3`](/id/docs/stdlib/net/http3/)

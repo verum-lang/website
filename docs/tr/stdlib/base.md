@@ -5,35 +5,68 @@ description: "Verum başlangıç yüklemesi (prelude) — Maybe, Result, Iterato
 status: partial
 locale: "tr"
 canonicalId: "stdlib/base"
-canonicalSha256: "06c0e52e372a8d2f"
+canonicalSha256: "f417acfb92a41329"
 slug: "/tr/docs/stdlib/base"
 ---
 
 # `core.base` — Temel türler ve protokoller {#core-base-foundational-types-and-protocols}
 
-`core.base` içindeki her şey başlangıç yüklemesi (prelude) tarafından otomatik olarak yüklenir — ayrıca `mount` etmeniz gerekmez. Diğer her modülün varsaydığı temel türleri ve protokolleri içerir.
+`core.base`, temel söz dağarcığını, işleç ve yetenek protokollerini, yineleme modelini, içsel değiştirilebilirlik hücrelerini, akıllı işaretçileri, panik/doğrulama yardımcılarını, ortam erişimini, dinamik JSON verisini, serileştirme sözleşmelerini, günlüklemeyi, sürümlemeyi, örüntü eşlemeyi, yeniden deneme birleştiricilerini ve dizge uzaklığı algoritmalarını sağlar.
 
-Bu sayfa **her** genel öğeyi sıralar.
+### Çok halkalı düzen ve `core.prelude` {#multi-ring-layout-and-core-prelude}
 
-| Dosya | İçeriği |
-|---|---|
-| `maybe.vr` | `Maybe<T>`, `MaybeIter<T>`, `collect_maybe`, `flatten_maybe` |
-| `result.vr` | `Result<T,E>`, `ResultIter<T>`, `Error` |
-| `ordering.vr` | `Ordering` |
-| `ops.vr` | `ControlFlow<B,C>`, `Try`, `FromResidual`, `Never`, `Drop` |
-| `protocols.vr` | işleç ve yetenek protokolleri (Eq, Ord, Hash, Clone, Copy, Default, Debug, Display, Send, Sync, Add..Shr, From/Into, Deref/AsRef, Numeric, …) |
-| `iterator.vr` | `Iterator` protokolü + 30’dan fazla bağdaştırıcı |
-| `cell.vr` | `Cell`, `RefCell`, `OnceCell`, `LazyCell`, `Ref`, `RefMut` |
-| `memory.vr` | `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>`, `Pin<P>`, `ManuallyDrop<T>`, `MaybeUninit<T>` |
-| `panic.vr` | `panic`, `assert`, `unreachable`, `todo`, `catch_unwind`, `PanicInfo` |
-| *(uuid, ulid, nanoid, snowflake)* | **taşındı** Tanımlayıcı üreteçleri artık [`core.id`](/tr/docs/stdlib/id) içinde yer almaktadır. Duvar saatini okuyup entropi çektikleri için dilin ilkel öğeleri değildir — `core.base.snowflake`, bir Snowflake kimliğinin `Maybe` ve `Result` yanında yer almasını gereksiz yere iddia ediyordu. |
-| `env.vr`             | **kısmi** Süreç argümanları, ortam değişkenleri, çıkış durumu ve standart konumlar. [Ortam uyumluluk testleri](https://github.com/verum-lang/verum/tree/main/core-tests/base/env). |
-| `data.vr` | `Data` (dinamik JSON benzeri değer), `parse_json` |
-| `serde.vr` | `Serialize`, `Deserialize`, `Serializer`, `Deserializer` |
-| `error.vr` | `StackFrame`, `Backtrace`, `ErrorProtocol`, `ErrorChain` |
-| `log.vr` | `LogLevel`, `Logger`, `LogRecord`, `trace`/`debug`/`info`/`warn`/`error` |
-| `coinductive.vr` | eş-özyinelemeli analiz (`CorecursiveCall`, `check_productivity`, `bisimilar_up_to`) |
-| `primitives.vr` | `Int`, `Float`, `Bool`, `Char`, `Byte` üzerindeki içkin yöntemler |
+`core.base`, `core/rings.toml` içinde dört bağımlılık halkasına yayılır:
+
+| Halka | Katman | `core.base` üyeleri |
+|---|---|---|
+| **0** | `primitive` | `maybe`, `result`, `ordering`, `ops`, `protocols`, `iterator`, `cell`, `memory`, `panic`, `error`, `primitives`, `coercion` |
+| **0.5** | `contract` | `base.serde` (bağımlılıksız serileştirme protokolleri) |
+| **1** | `platform` | `base.env` (süreç argümanları, ortam değişkenleri, işletim sistemi sorguları) |
+| **2** | `data` | `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` |
+
+:::info{title="core.prelude neleri otomatik olarak içe aktarır"}
+`core.prelude` (`core/mod.vr` içinde satır içi tanımlıdır) Dil Dahil Etme Yasası (Language Inclusion Law) uyarınca **titizlikle seçilmiştir** — `core.base.*` için bir dizin glob'u **değildir**. Kapsama yalnızca dilbilgisinin, tür denetleyicisinin ve `@derive(...)` yapısının gerektirdiği öğeleri otomatik olarak getirir: `maybe`, `result`, `ordering`, `protocols`, `ops`, `error`, çekirdek `iterator` protokolleri/aralıkları/kurucuları (tüm bağdaştırıcı yapı adları değil), `panic`, `memory`, `cell`, `primitives`, `coercion` ve ayrıca Halka 0 tanımlayıcı modüllerinden `Text`, `List`, `Map` ile `Set`. Halka 0 dışındaki alt modüller (`base.serde`, `base.env`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) kullanım noktasında açıkça bağlanır (`mount`).
+:::
+
+```verum
+mount core.base.semver.SemVer;
+
+fn main() {
+    // Maybe, Result, Ordering, List, and assert are in core.prelude;
+    // higher-ring submodules such as core.base.semver are mounted explicitly.
+    let current = SemVer.parse(&"1.2.0").unwrap();
+    let target  = SemVer.parse(&"1.3.0").unwrap();
+    assert(current.cmp(&target) is Ordering.Less);
+}
+```
+
+### Alt modül dizini {#submodule-index}
+
+| Dosya | Halka | İçeriği |
+|---|---|---|
+| `maybe.vr` | 0 | `Maybe<T>`, `MaybeIter<T>`, `collect_maybe`, `flatten_maybe`, `flatten_maybe_iter` |
+| `result.vr` | 0 | `Result<T, E>`, `ResultIter<T>`, `Error` |
+| `ordering.vr` | 0 | `Ordering` (`Less`, `Equal`, `Greater`) |
+| `ops.vr` | 0 | `ControlFlow<B, C>`, `Try`, `FromResidual`, `Never`, `Residual`, `Drop` |
+| `protocols.vr` | 0 | İşleç, karşılaştırma, biçimlendirme, sayısal, atomik ve yetenek protokolleri (`Eq`, `Ord`, `Hash`, `Clone`, `Copy`, `Default`, `Debug`, `Display`, `Send`, `Sync`, `Add`..`Shr`, `From`/`Into`, `Deref`/`AsRef`, `Numeric`, `Atomic`, `Formatter`, …) |
+| `iterator.vr` | 0 | `Iterator`, `DoubleEndedIterator`, `ExactSizeIterator`, `FusedIterator`, `IntoIterator`, `FromIterator`, `Extend`, tembel bağdaştırıcılar, aralıklar ve dönüştürücüler (`Transducer`, `StatefulTransducer`, `Reducer`, `ReduceResult`) |
+| `cell.vr` | 0 | `Cell`, `RefCell`, `OnceCell`, `LazyCell`, `Ref`, `RefMut`, `BorrowError`, `BorrowMutError` |
+| `memory.vr` | 0 | `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>`, `Pin<T>`, `ManuallyDrop<T>`, `MaybeUninit<T>`, ham işaretçi ve bellek ayırma yardımcıları |
+| `panic.vr` | 0 | `panic`, `abort`, `exit`, `assert*`, `debug_assert*`, `unreachable`, `todo`, `catch_unwind`, `catch_unwind_async`, `PanicInfo`, `Location` |
+| `error.vr` | 0 | `StackFrame`, `Backtrace`, `ErrorProtocol`, `ErrorChain`, `format_error_chain` |
+| `primitives.vr` | 0 | `Int`, `Float`, `Bool`, `Char`, `Byte` ve boyutlandırılmış tamsayı/kayan nokta ilkel türleri üzerindeki içkin sabitler ve yöntemler |
+| `coercion.vr` | 0 | Birleştirici zorlama işaretçi protokolleri (`IntCoercible`, `TensorLike`, `Indexable`, `RangeLike`, `BytewiseFfi`, `SizedNumeric`, `ArrayCoercible`) |
+| `serde.vr` | 0.5 | `Serialize`, `Deserialize`, `Serializer`, `Deserializer`, `SerdeError`, `SerdeResult<T>` |
+| `env.vr` | 1 | Süreç argümanları, ortam değişkenleri (`var`, `set_var`, `VarError`), çıkış durumu, platform sorguları ve standart konumlar |
+| `data.vr` | 2 | `Data` dinamik JSON benzeri değer ağacı, `DataBuilder`, `DataError`, `parse_json`, `to_json` |
+| `log.vr` | 2 | `LogLevel`, `Logger` bağlam protokolü, `LogRecord`, `LogRecordBuilder`, `NullLogger`, `trace`/`debug`/`info`/`warn`/`error` |
+| `retry.vr` | 2 | `RetryBackoff`, `RetryOptions<E>`, `retry_with_strategy`, `retry`, `retry_linear`, `retry_immediate`, `retry_jittered` |
+| `semver.vr` | 2 | Anlamsal Sürümleme 2.0.0 `SemVer` ayrıştırıcısı ve öncelik karşılaştırıcısı |
+| `semver_constraint.vr` | 2 | `SemVerConstraint`, `parse_cargo`, `parse_extended`, `parse`, ön sürüme duyarlı aralık eşleştirme |
+| `glob.vr` | 2 | Kabuk tarzı glob örüntü eşleme (`compile`, `compile_with`, `matches`, `GlobPattern`, `GlobError`) |
+| `string_distance.vr` | 2 | `levenshtein`, `levenshtein_bounded`, `jaro`, `jaro_winkler`, `closest`, `closest_text`, `closest_n` |
+| `coinductive.vr` | 2 | Eş-özyinelemeli üretkenlik ve eşbenzerlik analizi (`CorecursiveCall`, `check_productivity`, `ObservationTrace`, `bisimilar_up_to`) |
+| *(tanımlayıcılar)* | 2 | Benzersiz tanımlayıcı üreteçleri (`Uuid`, `Ulid`, `NanoId`, `Snowflake`) [`core.id`](/tr/docs/stdlib/id) içinde yer alır. |
 
 ## Modül durumu {#module-status}
 
@@ -76,10 +109,78 @@ Her `core.base.*` modülü, nelerin doğrulandığını ve nelerin kısmi kaldı
 
 Durum tablosu çalışma zamanı uyumluluk kapsamını yansıtırken, her modülün kaynak üstverisi (`lifecycle: Lifecycle.Definition`) standart kütüphanedeki bildirim yaşam döngüsünü kaydeder. Güncel arka uç kapsamı için yukarıdaki tabloya başvurun.
 
-## Yeniden deneme davranışı {#retry-behavior}
+## Geri çekilmeli yeniden deneme (`core.base.retry`) {#retry-behavior}
 
-`max_attempts` argümanı ilk çağrıyı da içerir ve en az bir olmalıdır.
-`retry_with_strategy`, başka bir deneme mevcut olduğunda yüklemi geçerli hataya bir referansla çağırır. Yanlış (`false`) bir sonuç bu hatayı hemen döndürür. Doğru (`true`) bir sonuç yapılandırılmış gecikmeyi uygular ve işlemi yeniden çağırır. İlk gecikme sıfır numaralı deneme dizinini kullanır. Başarısız olan son denemede yardımcı, doğrudan o denemenin hatasını döndürür.
+Halka 2 (`data`). `mount core.base.retry.{...};` ile açıkça bağlayın.
+
+### `RetryBackoff` {#retrybackoff}
+
+```verum
+public type RetryBackoff is
+    | None
+    | Linear { delay_ms: Int }
+    | Exponential { initial_ms: Int, max_ms: Int, multiplier: Float }
+    | ExponentialJitter { initial_ms: Int, max_ms: Int, multiplier: Float, jitter_factor: Float }
+    | Immediate
+    | Jittered { base_ms: Int, max_ms: Int };
+
+implement RetryBackoff {
+    public fn delay_for_attempt(&self, attempt: Int) -> Int;  // 0-indexed attempt
+}
+```
+
+| Varyant | Gecikme formülü (milisaniye) |
+|---|---|
+| `None` / `Immediate` | `0` (denemeler arasında bekleme yok) |
+| `Linear { delay_ms }` | Sabit `delay_ms` |
+| `Exponential { initial_ms, max_ms, multiplier }` | `min(initial_ms * multiplier^attempt, max_ms)` |
+| `ExponentialJitter { initial_ms, max_ms, multiplier, jitter_factor }` | `min(base + base * jitter_factor * random_float(), max_ms)` |
+| `Jittered { base_ms, max_ms }` | `max_ms` ile sınırlandırılmış, `0.5` titreşim çarpanlı `2.0^attempt` üstel geri çekilme |
+
+### `RetryOptions<E>` ve birleştiriciler {#retryoptions-and-combinators}
+
+```verum
+public type RetryOptions<E> is {
+    max_attempts: Int,
+    strategy: RetryBackoff,
+    should_retry: fn(&E) -> Bool,
+};
+
+implement<E> RetryOptions<E> {
+    public fn simple(max_attempts: Int) -> RetryOptions<E>;
+    public fn exponential(max_attempts: Int, initial_delay_ms: Int, max_delay_ms: Int) -> RetryOptions<E>;
+    public fn linear(max_attempts: Int, delay_ms: Int) -> RetryOptions<E>;
+    public fn with_should_retry(self, predicate: fn(&E) -> Bool) -> RetryOptions<E>;
+}
+
+public fn retry_with_strategy<T, E, F: fn() -> Result<T, E>>(operation: F, config: RetryOptions<E>) -> Result<T, E>;
+public fn retry<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, operation: F, initial_delay_ms: Int = 100, max_delay_ms: Int = 5000) -> Result<T, E>;
+public fn retry_linear<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, delay_ms: Int, operation: F) -> Result<T, E>;
+public fn retry_immediate<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, operation: F) -> Result<T, E>;
+public fn retry_jittered<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, initial_delay_ms: Int, max_delay_ms: Int, operation: F) -> Result<T, E>;
+```
+
+```verum
+mount core.base.retry.{RetryOptions, retry_with_strategy};
+
+type RpcError is Transient | Fatal;
+
+fn fetch_with_retry(mut remaining_failures: Int) -> Result<Int, RpcError> {
+    let opts: RetryOptions<RpcError> = RetryOptions.linear(4, 10)
+        .with_should_retry(|err: &RpcError| *err is RpcError.Transient);
+    retry_with_strategy(|| {
+        if remaining_failures > 0 {
+            remaining_failures -= 1;
+            Result.Err(RpcError.Transient)
+        } else {
+            Result.Ok(200)
+        }
+    }, opts)
+}
+```
+
+`max_attempts` argümanı ilk çağrıyı da içerir ve en az bir olmalıdır (girişte doğrulanır).
+`retry_with_strategy`, başka bir deneme mevcut olduğunda `should_retry` işlevini geçerli hataya bir referansla çağırır. Yanlış (`false`) bir sonuç uyumadan o hatayı hemen döndürür. Doğru (`true`) bir sonuç (`0` numaralı deneme dizininden başlayarak) `delay_for_attempt(attempt)` milisaniye uyur ve işlemi yeniden çağırır. Başarısız olan son denemede yardımcı, doğrudan o denemenin hatasını döndürür; `E` türünün `Clone` uygulaması gerekmez.
 
 Derleyici özelleştirme sırasında geri çağrının çağrı kuralını (calling convention) kaybettiğinde, bir yeniden deneme işleminin yerel derlemesi başarısız olabilir.
 
@@ -96,7 +197,7 @@ Yorumlayıcının yöntem yönlendirme akışı birkaç mekanizmayı birleştiri
 | **Bildirilmiş sayısal gövde** | Kaynak gövdesine sahip tam olarak çözümlenmiş bir sayısal yöntem, ilkel genişlik yönlendirmesinden önce kendi bildiriminin sözleşmesini korur. | `USize` ve `UInt64` aynı yöntem adı için farklı dönüş türleri bildirebilir. |
 | **Katman-0 satır içi** | Seçilmiş bir sayısal kaynak gövdesi öncelik almadığında yorumlayıcı tarafından işlenen yerleşik ilkel yöntemler (`Int.cmp`, `Bool.lt`, `Float.partial_cmp`, `Text.eq`, `List.len`, `Map.get`, ...). | `42.cmp(&43) == Less` |
 | **Alıcı türü nitelemeli arama** | İşlev tablosuna karşı `<TypeName>.<method>`; tür adını kurtarmak için alıcı yığın başlığının `TypeId` değerini kullanır. | `MyError.message(&err)` |
-| **Yerleşik TypeId → kurallı ad geri dönüşü** | Alıcı sabit kodlanmış bir yerleşik `TypeId` (Range/List/Map/Set/Maybe/Result/...) taşıdığında ancak `self.types` içinde bir `TypeDescriptor` bulunmadığında, yönlendirici `TypeId` değerini kurallı ada (`TypeId(517)` için `Range` vb.) eşler ve aramayı yeniden dener. | `range` değerinin `TypeId::RANGE` taşıdığı `range.collect()` |
+| **Yerleşik TypeId → kurallı ad geri dönüşü** | Alıcı sabit kodlanmış bir yerleşik `TypeId` (Range/List/Map/Set/Maybe/Result/...) taşıdığında ancak `self.types` içinde bir `TypeDescriptor` bulunmadığında, yönlendirici `TypeId` değerini kurallı ada (`TypeId(517)` için `Range` vb.) eşler ve aramayı yeniden dener. | `range` değerinin aralık `TypeId`’sini taşıdığı `range.collect()` |
 | **Alıcı türü geçersiz kılma (nitelemeli uyuşmazlık)** | Kod üretimi `T.method` ürettiğinde ancak çalışma zamanı alıcısı gerçekte farklı bir tür olduğunda (takma ad/çıkarım kayması), yönlendirici `<actual>.<bare>` ile yeniden dener. | Bir `Result` alıcısı üzerinde `Text.is_err` olarak üretilmiş `r.is_err()` |
 | **Protokol varsayılan yöntem geri dönüşü** | Alıcının `TypeDescriptor.protocols` listesini gezer; her uygulama için protokolün varsayılan gövdesini (`<ProtocolName>.<method>`) dener. | `message` yöntemini geçersiz kılmadan `implement ErrorProtocol` yapan kullanıcı tanımlı bir `MyError` üzerinde `err.message()` |
 | **Deref protokolü otomatik dereferansı** | Bir yığın alıcısı üzerinde yöntem yönlendirmesi başarısız olduğunda, iç değerleri açmak için `deref()` çağırarak `Deref` zincirini (sınırlı derinlik 4) gezer, ardından nitelemeli adla yönlendirmeyi yeniden dener. | `RefMut<List<T>>` üzerinde `refmut.push(item)` |
@@ -123,7 +224,8 @@ type Maybe<T> is None | Some(T);
 let a: Maybe<Int> = Maybe.Some(42);
 let b: Maybe<Int> = Maybe.None;
 
-let parsed = "42".parse_int();  // returns Maybe<Int>
+let parsed: Result<Int, ParseError> = "42".parse_int();  // Result<Int, ParseError>
+let maybe_n: Maybe<Int> = "42".parse_int().ok();         // or "42".try_to_int()
 ```
 
 ### İnceleme {#inspecting}
@@ -239,10 +341,12 @@ let r: Result<Int, Text> = Result.Err("bad");
 ### İnceleme {#inspecting-1}
 
 ```verum
+type FetchError is NotFound | Timeout;
+
 r.is_ok() -> Bool
 r.is_err() -> Bool
 r.is_ok_and(|v| *v > 0)
-r.is_err_and(|e| matches(e, Error.Timeout))
+r.is_err_and(|e| *e is FetchError.Timeout)
 ```
 
 ### Dönüşüm {#conversion}
@@ -473,7 +577,7 @@ type ToString is protocol { fn to_string(&self) -> Text; }
 
 ### Standart kütüphanenin sağladığı uygulamalar {#implementations-the-stdlib-provides}
 
-| Protokol / Özellik | Türler |
+| Protokol | Türler |
 |---|---|
 | `Numeric` | her ilkel tamsayı + her `Float*` |
 | `Integer` | her ilkel tamsayı |
@@ -763,6 +867,61 @@ let by_len: Map<Int, List<Text>> = words.iter()
     });
 ```
 
+### Dönüştürücüler (`Transducer`, `StatefulTransducer`, `Reducer`, `ReduceResult`) {#transducers-transducer-statefultransducer-reducer-reduceresult}
+
+Dönüştürücüler, dizi dönüşümlerini alttaki kaynaktan veya biriktiriciden bağımsız olarak birleştirir ve rank-2 çok biçimli adım işlevleriyle (`fn<R>(...)`) tek geçişte yürütür. Dört türün tamamı — artı `Continue` ve `Reduced` kurucuları — `core.base` içinden yeniden dışa aktarılır.
+
+```verum
+public type Reducer<A, R> is fn(R, A) -> ReduceResult<R>;
+
+public type ReduceResult<R> is Continue(R) | Reduced(R);
+// Methods: unwrap(self) -> R, is_reduced(&self) -> Bool, map<S>(self, f: fn(R) -> S) -> ReduceResult<S>
+
+public type Transducer<A, B> is { /* rank-2 polymorphic step transformation */ };
+public type StatefulTransducer<A, B, S> is { /* initial state + stateful rank-2 transform */ };
+```
+
+#### Durumsuz ve durumlu dönüştürücü fabrikaları (`Transducer` modülü) {#stateless-and-stateful-transducer-factories-transducer-module}
+
+| Fabrika | Sonuç türü | Davranış |
+|---|---|---|
+| `Transducer.new(transform)` | `Transducer<A, B>` | Özel bir rank-2 adım dönüşümünü sarmalar. |
+| `Transducer.identity()` | `Transducer<A, A>` | Tüm öğeleri değiştirmeden geçirir. |
+| `Transducer.map(f)` | `Transducer<A, B>` | Her öğeye `f: fn(A) -> B` uygular. |
+| `Transducer.filter(pred)` | `Transducer<A, A>` | `pred(&item)` değerinin `true` olduğu öğeleri tutar. |
+| `Transducer.filter_map(f)` | `Transducer<A, B>` | `f: fn(A) -> Maybe<B>` ile eşler ve `Maybe.None` değerlerini atar. |
+| `Transducer.take_while(pred)` | `Transducer<A, A>` | `pred(&item)` sağlandığı sürece öğeleri geçirir, ardından `ReduceResult.Reduced` bildirir. |
+| `Transducer.inspect(f)` | `Transducer<A, A>` | Akışı değiştirmeden `f(&item)` çağırır. |
+| `Transducer.compose2(first, second)` | `Transducer<A, C>` | Önce `first: Transducer<A, B>`, ardından `second: Transducer<B, C>` uygular. |
+| `Transducer.compose(transducers)` | `Transducer<A, A>` | Bir `List<Transducer<A, A>>` listesini soldan sağa katlar. |
+| `Transducer.take(n)` | `StatefulTransducer<A, A, Int>` | En fazla `n` öğe üretir ve erken durur. |
+| `Transducer.drop(n)` | `StatefulTransducer<A, A, Int>` | İlk `n` öğeyi atlar. |
+| `Transducer.drop_while(pred)` | `StatefulTransducer<A, A, Bool>` | `pred` koşulunu sağlayan baştaki öğeleri atlar. |
+| `Transducer.dedupe()` | `StatefulTransducer<A, A, Maybe<A>>` | Ardışık yinelenenleri düşürür (`A: Eq + Clone`). |
+| `Transducer.enumerate()` | `StatefulTransducer<A, (Int, A), Int>` | Her öğeyi sıfır tabanlı diziniyle eşler. |
+
+Özel durumlu dönüştürücüler `StatefulTransducer.new(initial, transform)` ile oluşturulabilir ve `into_parts()` ile açılabilir. Dönüştürücüleri `Iterator` üzerinden sürün:
+
+- `iter.transduce(xform: Transducer<Self.Item, B>) -> TransducedIter<Self, B>`
+- `iter.transduce_stateful(xform: StatefulTransducer<Self.Item, B, S>) -> StatefulTransducedIter<Self, B, S>`
+- `iter.reduce_with(init: R, reducer: fn(R, Self.Item) -> ReduceResult<R>) -> R` (`ReduceResult.Reduced` üzerinde kısa devre yapar; modüller arası `Iterator` alıcılarının şu anda `reduce_with` çağrısından önce ara bir bağdaştırıcı gerektirdiğine dikkat edin)
+
+```verum
+mount core.base.iterator.{Transducer, ReduceResult};
+
+fn main() {
+    let pipeline = Transducer.compose2(
+        Transducer.filter(|x: &Int| *x % 2 == 0),
+        Transducer.map(|x: Int| x * 10),
+    );
+    let out: List<Int> = (1..7).transduce(pipeline).collect();
+    assert_eq(out, [20, 40, 60]);
+
+    let first_two: List<Int> = (10..20).transduce_stateful(Transducer.take(2)).collect();
+    assert_eq(first_two, [10, 11]);
+}
+```
+
 ### Tuzak — tüketilmiş bir yineleyiciyi yeniden kullanma {#pitfall-re-using-a-consumed-iterator}
 
 Yineleyiciler `Clone` uygulamadıkları sürece tek kullanımlıktır. Bir yineleyicinin yalnızca bir kısmını tüketmek ve daha sonra yinelemeye devam etmek istediğinizde `.by_ref()` kullanın.
@@ -825,11 +984,11 @@ let result = computed.force();   // computes on first call, caches
 | `RefCell<T>` | `T: Eq` | — | — (içsel değiştirilebilirlik) | `T: Clone` | `T: Default` | `T: Debug` | `T: Display` |
 | `OnceCell<T>` | `T: Clone+Eq` | — | `T: Clone+Hash` | `T: Clone` | evet | `T: Clone+Debug` | `T: Clone+Display` |
 
-`Cell` ve `RefCell` bilinçli olarak **`Hash` uygulamaz** — içsel değiştirilebilirlik, içerilen değerin (ve dolayısıyla özetin) bir `Map<Cell<T>, V>` içine eklemeler ve aramalar arasında değişmesine izin vererek eşlem değişmezini bozardı. Rust’ın `Cell<T>: !Hash` / `RefCell<T>: !Hash` politikasıyla aynıdır. `OnceCell<T>` tek yazımlıktır: `set()` bir kez başarılı olduğunda hem `Eq` hem de `Hash` sonsuza dek aynı değeri görür; dolayısıyla Hash–Eq değişmezi korunur ve `Map<OnceCell<T>, V>` sağlamdır.
+`Cell` ve `RefCell` bilinçli olarak **`Hash` uygulamaz** — içsel değiştirilebilirlik, içerilen değerin (ve dolayısıyla özetin) bir `Map<Cell<T>, V>` içine eklemeler ve aramalar arasında değişmesine izin vererek eşlem değişmezini bozardı. `OnceCell<T>` tek yazımlıktır: `set()` bir kez başarılı olduğunda hem `Eq` hem de `Hash` sonsuza dek aynı değeri görür; dolayısıyla Hash–Eq değişmezi korunur ve `Map<OnceCell<T>, V>` sağlamdır.
 
 `Cell` / `OnceCell` için `Display` şeffaf biçimde iç değerin `Display` uygulamasına devreder; sarmalayıcı kullanıcıya dönük işlemede görünmezdir. `RefCell` için `Display`, etkin bir değiştirilebilir ödünç alma olmadığında aynısını yapar, aksi durumda `<borrowed>` nöbetçi değerine geri döner (çünkü değiştirilebilir bir ödünç almayla eşzamanlı olarak `fmt` için paylaşılan bir ödünç alma vermek dinamik ödünç alma denetimini ihlal eder; biçimlendirici düzeneği içinde paniklemektense nöbetçi değerini yazdırmak tercih edilir).
 
-İş parçacığı güvenli karşılıklar için [`sync`](/tr/docs/stdlib/sync) belgesine bakın (`AtomicCell`, `Mutex`, `RwLock`, `OnceLock`).
+İş parçacığı güvenli karşılıklar için [`core.sync`](/tr/docs/stdlib/sync) belgesine bakın (`AtomicInt`, `Mutex`, `RwLock`, `OnceLock`).
 
 ---
 
@@ -967,7 +1126,7 @@ ptr_offset(p, n)
 
   * `Debug` **yapılandırılmış günlük yükü** içindir — `core.base.log.{trace,debug,info,warn,error}`, `f"…{x:?}…"`, gdb tarzı dökümler, anlık görüntü serileştiricileri. Burada sarmalayıcının kendisi BİLGİDİR: `Heap("hello")` ile ham `"hello"` arasındaki farkı bilmek, olay analizi sırasında "yığın üzerinde sahiplenilmiş" olanı bir yığıt değerinden ayırt eder.
 
-Bu ayrım Rust’ın `Display for Box<T>` / `Debug for Box<T>` kuralını yansıtır ve yukarıdaki daha geniş [Display + Debug + Eq üçlü sözleşmesiyle](#the-display-debug-eq-triple-error-type-contract) uyumludur — her genel standart kütüphane işaretçi türü artık (iç türün kısıtlarıyla kapılı olarak) `Display + Debug + Eq + Hash + Clone + Default + Ord` sağlar.
+Bu ayrım yukarıdaki daha geniş [Display + Debug + Eq üçlü sözleşmesiyle](#the-display-debug-eq-triple-error-type-contract) uyumludur — her genel standart kütüphane işaretçi türü (iç türün kısıtlarıyla kapılı olarak) `Display + Debug + Eq + Hash + Clone + Default + Ord` sağlar.
 
 Tam bellek ilkel öğeleri için [`mem`](/tr/docs/stdlib/mem) belgesine bakın.
 
@@ -1220,7 +1379,7 @@ type Deserialize is protocol {
 }
 ```
 
-Biçim, ikili `Serializer` / `Deserializer` protokollerinin bir uygulaması tarafından sağlanır (biçim başına bir tane: JSON, TOML, YAML, …). Çoğu kullanıcı türü yalnızca `@derive(Serialize, Deserialize)` ekler ve harici bir cog’un (örneğin `toml`, `serde_json` eşdeğeri) biçimi sürmesine izin verir.
+Biçim, ikili `Serializer` / `Deserializer` protokollerinin bir uygulaması tarafından sağlanır (biçim başına bir tane: JSON, TOML, YAML, …). Çoğu kullanıcı türü yalnızca `@derive(Serialize, Deserialize)` ekler ve [`core.encoding`](/tr/docs/stdlib/encoding) veya [`core.configuration`](/tr/docs/stdlib/configuration) içindeki bir biçim sürücüsünün serileştirmeyi yürütmesine izin verir.
 
 Yardımcı oluşturucular:
 
@@ -1338,7 +1497,7 @@ let rec = LogRecordBuilder.new()
     .message("disk full".to_text())
     .field("disk".to_text(),    "/var".to_text())
     .field("free_gb".to_text(), "0".to_text())
-    .module_path("daemon::disk".to_text())
+    .module_path("daemon.disk".to_text())
     .file("disk.vr".to_text())
     .line(142)
     .build();
@@ -1392,9 +1551,30 @@ fn main() { assert(probe_first_difference() == 1); }
 
 ---
 
+## Zorlama işaretçi protokolleri (`core.base.coercion`) {#coercion-marker-protocols-core-base-coercion}
+
+Halka 0 (`primitive`, `core.prelude` tarafından yeniden dışa aktarılır). `core.base.coercion`, tür denetleyicisindeki sabit kodlanmış tür adı listelerini türlerin `implement` blokları aracılığıyla dahil olduğu boş işaretçi protokolleriyle değiştirir.
+
+| Protokol | Birleştirici zorlama kuralı | Tipik uygulayıcılar |
+|---|---|---|
+| `IntCoercible` | Aritmetik, karşılaştırma ve dizinleme bağlamlarında çift yönlü `Self ↔ Int` zorlaması (çalışma zamanı dönüşümü yine `Cast` / `From<Int>` uygulamasına bağlıdır). | FFI tutamaçları, `FileDesc`, `Duration`, bit bayrakları |
+| `TensorLike` | Matematik ifadelerinde çift yönlü `Float ↔ Tensor<Float>` zorlaması. | `DynTensor<T>`, `Vector<T>`, `Tangent<T>`, `Cotangent<T>` |
+| `Indexable` | **Yalnızca bildirimsel işaretçi** — birleştirici tarafından okunmaz; okuyucular için `[i: Int]` dizinleme desteğini belgeler. | `List<T>`, dilimler, `Range` |
+| `RangeLike` | `(Maybe<USize>, Maybe<USize>)` dilim-aralık şeklinin beklendiği yerlerde aralık değerlerini kabul eder. | `Range`, `RangeInclusive`, `RangeFrom`, `RangeTo` |
+| `BytewiseFfi` | İşletim sistemi/ABI sınırları boyunca çift yönlü `[Byte]` ↔ paketlenmiş FFI kaydı zorlaması. | `Sockaddr`, `SockaddrIn`, platform `sockaddr` kayıtları |
+| `SizedNumeric` | Boyutlandırılmış sayısal türler ve skaler sarmalayıcılar arasında çapraz zorlama; **`Numeric` protokolünden ayrıdır** (aritmetik yöntemler gerekmez). | `UInt8`..`Int128`, `Float32`/`Float64`, `Duration`, `Instant` |
+| `ArrayCoercible` | Sıralı tek parametreli bir `C<T>` kabının beklendiği yerlerde sabit boyutlu dizi değişmezlerini `[T; N]` kabul eder. | `List<T>` (sırasız kümeler/eşlemler için **uygulamayın**) |
+
+```verum
+type Port is (UInt16);
+implement IntCoercible for Port {}
+```
+
+---
+
 ## İlkel yöntemler (`primitives.vr`) {#primitive-methods-primitives-vr}
 
-Yerleşik sayısal / karakter türleri üzerindeki içkin yöntemler. Seçilmiş öne çıkanlar — tam liste için kaynağa bakın.
+Yerleşik sayısal, boole ve karakter türleri (`core/base/primitives.vr`) üzerindeki içkin yöntemler. Seçilmiş öne çıkanlar — tam boyutlandırılmış tamsayı (`Int8`..`Int128`, `UInt8`..`UInt128`, `ISize`, `USize`, `Float32`) matrisi için kaynağa bakın.
 
 İşaretli ve işaretsiz tamsayı alıcıları için `x.min(y)` ve `x.max(y)`, alıcının tamsayı sıralamasını kullanarak daha küçük veya daha büyük işleneni seçer. `lo <= hi` koşuluyla `x.clamp(lo, hi)` aralığın altında `lo`, üstünde `hi` ve içinde `x` döndürür. Her üç yöntem de `Int128` ve `UInt128` dahil olmak üzere tam tamsayı genişliğini korur.
 
@@ -1404,115 +1584,97 @@ Sayısal `value.format_width(width, fill)` varsayılan ondalık metni işler ve 
 
 ### `Int` (64 bit işaretli) {#int-64-bit-signed}
 
-```
+```text
 constants:    Int.MIN  Int.MAX  Int.BITS
-predicates:   is_positive, is_negative, is_zero, is_power_of_two
-arithmetic:   abs, signum, pow(n), min, max, clamp
-checked:      checked_add, checked_sub, checked_mul, checked_div, ...
-wrapping:     wrapping_add, wrapping_sub, wrapping_mul, ...
-saturating:   saturating_add, saturating_sub, saturating_mul
-overflowing:  overflowing_add (-> (T, Bool)), ...
+predicates:   is_positive, is_negative, is_zero, is_power_of_two, in_range
+arithmetic:   abs, unsigned_abs (-> UInt64), signum, pow(exp), min, max, clamp,
+              midpoint, abs_diff, ilog2, ilog10
+checked:      checked_add, checked_sub, checked_mul, checked_div, checked_rem,
+              checked_neg, checked_shl, checked_shr, checked_pow
+wrapping:     wrapping_add, wrapping_sub, wrapping_mul, wrapping_div, wrapping_rem,
+              wrapping_neg, wrapping_shl, wrapping_shr
+saturating:   saturating_add, saturating_sub, saturating_mul, saturating_pow
+overflowing:  overflowing_add, overflowing_sub, overflowing_mul,
+              overflowing_shl, overflowing_shr (-> (Int, Bool))
 bits:         leading_zeros, trailing_zeros, count_ones, count_zeros,
-              swap_bytes, reverse_bits, rotate_left, rotate_right
-bytes:        to_le_bytes, to_be_bytes, from_le_bytes, from_be_bytes
-conversion:   to_float, to_binary, to_hex, to_octal, to_text, parse_int
+              swap_bytes, reverse_bits, rotate_left, rotate_right, to_bits
+bytes:        to_le_bytes, to_be_bytes, from_le_bytes, from_be_bytes ([Byte; 8]),
+              to_ne_bytes, from_ne_bytes (List<Byte>)
 euclidean:    div_euclid, rem_euclid
-range:        in_range, ilog2, ilog10, abs_diff
+conversion:   to_float, to_binary, to_hex, to_octal, to_text, format_width,
+              Int.from_str_radix(&Text, radix) -> Result<Int, ParseError>
 ```
 
-Büyüklüğün her `Int` için sığması gerektiğinde `n.unsigned_abs()` kullanın. `UInt64` sonucu `Int.MIN` büyüklüğünü tam olarak `9223372036854775808_u64` olarak temsil eder.
+Büyüklüğün her `Int` için sığması gerektiğinde `n.unsigned_abs()` kullanın. `UInt64` sonucu `Int.MIN` büyüklüğünü tam olarak `9223372036854775808_u64` olarak temsil eder. 10 tabanlı metni ayrıştırmak için (`core.text` içindeki) `text.parse_int()` işlevini veya `FromStr` protokolünü kullanın.
 
-### `Float` (64 bit) {#float-64-bit}
+### `Float` (64 bit IEEE 754) {#float-64-bit-ieee-754}
 
-```
-constants:    Float.MIN  Float.MAX  Float.MIN_POSITIVE  Float.NAN
-              Float.INFINITY  Float.NEG_INFINITY
-classify:     is_nan, is_infinite, is_finite, is_normal,
-              is_sign_positive, is_sign_negative
-arithmetic:   abs, signum, trunc, fract, round, ceil, floor,
-              sqrt, cbrt, pow(n), exp, log, log10, log2
-trig:         sin, cos, tan, asin, acos, atan, atan2
+```text
+constants:    Float.MIN  Float.MAX  Float.MIN_POSITIVE  Float.EPSILON
+              Float.INFINITY  Float.NEG_INFINITY  Float.NAN  Float.BITS
+              Float.PI  Float.E
+constructors: Float.infinity(), Float.neg_infinity(), Float.nan()
+classify:     is_nan, is_infinite, is_finite, is_normal, is_subnormal,
+              is_positive, is_negative, is_sign_positive, is_sign_negative, is_zero
+arithmetic:   abs, signum, recip, trunc, fract, round, ceil, floor,
+              sqrt, cbrt, pow(exp), powi(n), exp, exp_m1, exp2,
+              ln, ln_1p, log10, log2, log_base(base), div_euclid, rem_euclid
+trig:         sin, cos, tan, asin, acos, atan, atan2, Float.from_atan2, sin_cos,
+              to_degrees, to_radians
 hyper:        sinh, cosh, tanh, asinh, acosh, atanh
-ops:          min, max, clamp, copysign, fma, hypot
-conversion:   to_int, to_bits, from_bits, to_string, parse_float
+ops:          min, max, clamp, mul_add, copysign, hypot, midpoint, lerp, total_cmp
+bytes/bits:   to_bits, Float.from_bits, to_le_bytes, to_be_bytes, to_ne_bytes,
+              from_le_bytes, from_be_bytes, from_ne_bytes ([Byte; 8])
+conversion:   to_int, to_text, to_precision(n), format_width
 ```
 
-`Float32`, IEEE 754 binary32 duyarlılığını kullanır. `Float` türünden bir dönüşüm, bir `f32` değişmezi ve bir `Float32` bağlamasına atanan bir değişmez tümü o duyarlılığa yuvarlanır. Örneğin `16777217.0 as Float32` yeniden `16777216.0` değerine genişler. `Float32.to_bits()` bir `UInt32` döndürür. `1.0f32` kodlaması `0x3f800000` olur ve `1e-40` binary32 içinde normal altı (subnormal) değerdir.
+Ondalık metni `Float` türüne ayrıştırmak için (`core.text` içindeki) `text.parse_float()` işlevini veya `FromStr` protokolünü kullanın.
+
+`Float32`, IEEE 754 binary32 duyarlılığını kullanır. `Float` türünden bir dönüşüm, bir `_f32` değişmezi ve bir `Float32` bağlamasına atanan bir değişmez tümü o duyarlılığa yuvarlanır. Örneğin `16777217.0 as Float32` yeniden `16777216.0` değerine genişler. `Float32.to_bits()` bir `UInt32` döndürür. `1.0_f32` kodlaması `0x3f800000` olur ve `1e-40` binary32 içinde normal altı (subnormal) değerdir.
 
 ### `Bool` {#bool}
 
+```text
+and_then(other: Bool) -> Bool
+or_else(other: Bool) -> Bool
+xor(other: Bool) -> Bool
+to_int() -> Int                        // 0 or 1
+select<T>(if_true: T, if_false: T) -> T
 ```
-.count()                // count of `true` in a slice (extension idiom)
-.to_int()               // 0 or 1
-.to_text()              // "true" / "false"
-parse_bool(text)
-```
+
+`Bool`; `Display`, `Debug` ve `ToString` uygular (`"true"` / `"false"` üretir). Metinden boole ayrıştırmak için (`core.text` içindeki) `text.parse_bool()` işlevini çağırın.
 
 ### `Char` {#char}
 
-```
-classify: is_alphabetic, is_numeric, is_whitespace, is_control,
-          is_uppercase, is_lowercase
+```text
+classify: is_ascii, is_alphabetic, is_numeric, is_alphanumeric, is_whitespace,
+          is_control, is_digit(radix), is_uppercase, is_lowercase
 case:     to_uppercase, to_lowercase
-encoding: encode_utf8, escape_debug
-constants:Char.MIN  Char.MAX  Char.UNICODE_LIMIT
+digits:   to_digit(radix) -> Maybe<Int>, Char.from_digit(digit, radix) -> Maybe<Char>
+encoding: len_utf8, len_utf16, encode_utf8(&mut [Byte]) -> Int, escape_debug, to_text
 ```
 
-### `Byte` {#byte}
+Ek Unicode sınıflandırması (`general_category`, `GeneralCategory`, `is_valid_unicode`, `encode_utf16`, `escape_unicode`, `escape_default`, ASCII yardımcıları ve `CharPattern`) [`core.text`](/tr/docs/stdlib/text#char) içinde yer alır.
 
+### `Byte` (`UInt8` takma adı) {#byte-alias-for-uint8}
+
+```text
+ascii:      is_ascii_alphabetic, is_ascii_digit, is_ascii_alphanumeric,
+            is_ascii_whitespace, to_ascii_uppercase, to_ascii_lowercase
+arithmetic: checked_add, saturating_add, wrapping_add,
+            checked_sub, saturating_sub, wrapping_sub
+conversion: to_int (-> Int)
 ```
-is_ascii, is_ascii_digit, is_ascii_alphabetic, is_ascii_whitespace
-to_int, to_char, to_text
-Byte.from_int(n)
-```
+
+`Byte` bir `UInt8` tür takma adı olduğundan, her `UInt8` sabiti (`MIN = 0`, `MAX = 255`, `BITS = 8`) ve sayısal/bit düzeyinde yöntemi (`min`, `max`, `clamp`, `checked_*`, `wrapping_*`, `saturating_*`, `overflowing_*`, `count_ones`, `leading_zeros`, `to_hex`, `UInt8.from_str_radix`, vb.) de kullanılabilir. `Int` türünden dönüştürmek için açık bir tür dönüştürme (`n as Byte`) veya denetlenen `TryFrom` kullanın.
 
 ---
 
-## Kimlikler ve sürümleme {#ids-and-versioning}
+## Sürümleme, örüntü eşleme ve dizge uzaklığı {#ids-and-versioning}
 
-### `uuid` — RFC 4122 / 9562 {#uuid-rfc-4122-9562}
-
-```verum
-let v4 = Uuid.new_v4();                // 122 bits random
-let v7 = Uuid.new_v7();                // 48-bit unix-ms + 74 random bits
-let text: Text = v7.to_text();
-let back = Uuid.parse(&text)?;
-```
-
-v7 zaman sıralıdır — sözlüksel sıralama kronolojik sıralamayla eşleşir; veritabanı birincil anahtarları için idealdir (B-ağacı parçalanması olmaz). 48 bitlik zaman damgası öneki `core.time.system_time.SystemTime.now().timestamp_millis()` işlevinden (duvar saati, Unix üzerinde `clock_gettime(CLOCK_REALTIME)`) gelir; kalan 74 rastgele bit ise `core.sys.common.random_bytes` üzerinden platform CSPRNG’sinden gelir.
-
-### `snowflake` — Twitter 64 bitlik kimlikler {#snowflake-twitter-64-bit-ids}
-
-```verum
-let mut gen = Snowflake.new(DEFAULT_EPOCH_MS, worker_id)?;
-let id: UInt64 = gen.next_id()?;
-
-// Decompose.
-let parts = snowflake.parse(id, DEFAULT_EPOCH_MS);
-// { timestamp_ms, worker_id, sequence }
-```
-
-Bit yerleşimi: `[ 0 | 41-bit unix-ms | 10-bit worker | 12-bit seq ]`.
-Bir işçi (worker) içinde monoton olarak artar; üreteç, monoton olmayan duvar saatlerinin sessizce monoton olmayan kimlikler üretmemesi için iki ayrı saat gerilemesi hatası yüzeye çıkarır:
-
-- `ClockRegressed(delta_ms)` — duvar saati bu üretecin yaydığı son kimliğe göre geriye gitmiştir.
-- `ClockBeforeEpoch(delta_ms)` — duvar saati yapılandırılmış başlangıç zamanından (epoch) **daha erkendir** (örneğin 2010 Twitter başlangıcına karşı 1970 okuyan ayarlanmamış RTC’li gömülü sistemler veya gelecek bir başlangıç kullanan testler); sessiz `UInt64` çıkarma altı taşmasını ve bozuk sıralanamaz kimlikleri önler.
-
-Duvar saati kaynağı `core.time.system_time.SystemTime.now().timestamp_millis()` olup Linux/macOS üzerinde `clock_gettime(CLOCK_REALTIME)`, Windows üzerinde `GetSystemTimePreciseAsFileTime` işlevidir.
-
-İşçi başına saniyede 4 M kimlikte doyuma ulaşır (12 bitlik sıra her ms’de başa döner).
-
-Sistemler arası birlikte çalışabilirlik için UUID v4/v7, açık işçi bölümlemeli (sharding) kompakt veritabanı birincil anahtarları için Snowflake seçin.
-
-### `nanoid` — URL güvenli kısa kimlikler {#nanoid-url-safe-short-ids}
-
-```verum
-let id = nanoid.generate();                                 // 21 chars ≈ 126 bits
-let short = nanoid.generate_len(10);
-let hex = nanoid.generate_with_alphabet(b"0123456789abcdef", 16);
-```
-
-`nanoid` JS/Go/Rust/Python kütüphaneleriyle bayt düzeyinde tam uyumludur. Alfabeyi kapsayan en küçük ikinin kuvveti maske üzerinden ret örneklemesi modulo yanlılığını ortadan kaldırır. Varsayılan uzunlukta doğum günü çakışması ≈ 2,4 × 10¹⁸ kimlikte 1’dir.
+:::info{title="Benzersiz tanımlayıcılar core.id içinde yer alır"}
+UUID (RFC 9562 v4/v7), ULID, NanoID ve Snowflake kimlik üreteçleri Halka 2 [`core.id`](/tr/docs/stdlib/id) modülüne aittir (`mount core.id.{uuid, ulid, nanoid, snowflake};`).
+:::
 
 ### `semver` — Anlamsal Sürümleme 2.0.0 {#semver-semantic-versioning-2-0-0}
 
@@ -1544,23 +1706,69 @@ Her iki ayrıştırıcı da `Result<SemVerConstraint, SemVerConstraintError>` d�
 
 ### `glob` — kabuk tarzı örüntü eşleme {#glob-shell-style-pattern-matching}
 
-```verum
-glob.matches("src/**/*.rs", "src/foo/bar.rs")    // true
-glob.matches("*.rs", "src/lib.rs")               // false — * doesn't cross /
+Halka 2 (`data`). `mount core.base.glob;` ile bağlayın.
 
-let pat = glob.compile("target/**")?;
-pat.matches_path("target/debug/verum")           // true
+```verum
+mount core.base.glob;
+
+fn main() {
+    assert(glob.matches(&"src/**/*.vr", &"src/foo/bar.vr"));
+    assert(!glob.matches(&"*.vr", &"src/lib.vr"));       // * does not cross /
+
+    let pat = glob.compile(&"target/**").unwrap();
+    assert(pat.matches_path(&"target/debug/verum"));
+
+    let ci = glob.compile_with(&"README.*", false).unwrap();
+    assert(ci.matches_path(&"readme.md"));
+}
 ```
+
+| İşlev / Tür | İmza / Varyantlar |
+|---|---|
+| `compile` | `fn(pattern: &Text) -> Result<GlobPattern, GlobError>` (büyük/küçük harfe duyarlı) |
+| `compile_with` | `fn(pattern: &Text, case_sensitive: Bool) -> Result<GlobPattern, GlobError>` |
+| `matches` | `fn(pattern: &Text, path: &Text) -> Bool` (tek seferlik derle + eşleştir; geçersiz örüntüde `false` döndürür) |
+| `GlobPattern.matches_path` | `fn(&self, path: &Text) -> Bool` |
+| `GlobError` | `UnclosedClass \| EmptyClass \| TrailingEscape` (`Display`, `Debug`, `Eq`) |
 
 | Biçim | Eşleştiği |
 | ---- | ------- |
 | `*` | ayırıcı olmayan karakter dizisi |
 | `**` | herhangi bir sayıda yol parçası |
 | `?` | ayırıcı olmayan tek karakter |
-| `[abc]` / `[a-z]` / `[!abc]` | sınıf / aralık / olumsuzlanmış |
+| `[abc]` / `[a-z]` / `[!abc]` | sınıf / aralık / olumsuzlanmış (`^` de kabul edilir) |
 | `\c` | düz `c` karakteri |
 
-`**`, `fnmatch(FNM_PATHNAME \| FNM_LEADING_DIR)` — Bazel / Cargo / Jest / `.gitignore` kuralını izler.
+`**`, `fnmatch(FNM_PATHNAME \| FNM_LEADING_DIR)` — standart `.gitignore` / çalışma alanı bildirimi (workspace-manifest) kuralını izler. Eşleştirme, özyinelemeli geri izleme (backtracking) olmadan `O(|pattern| * |path|)` en kötü durum zamanıyla tek bir boole satırı üzerinde yinelemeli olarak çalışır.
+
+### `string_distance` — Levenshtein ve Jaro-Winkler (`core.base.string_distance`) {#stringdistance-levenshtein-jaro-winkler-core-base-stringdistance}
+
+Halka 2 (`data`). Yazım önerileri, bulanık arama ve kayıt eşleştirme için bayt düzeyinde düzenleme uzaklığı ve benzerlik yardımcıları. `mount core.base.string_distance;` ile bağlayın.
+
+| İşlev | İmza | Notlar |
+|---|---|---|
+| `levenshtein` | `fn(a: &[Byte], b: &[Byte]) -> Int` | Tam düzenleme uzaklığı (ekleme/silme/değiştirme); kayan satır üzerinden `O(m * n)` zaman, `O(min(m, n))` alan. |
+| `levenshtein_bounded` | `fn(a: &[Byte], b: &[Byte], max: Int) -> Maybe<Int>` | Bir satırdaki her hücre `max` değerini aştığında `Maybe.None` ile erken sonlanır. |
+| `jaro` | `fn(a: &[Byte], b: &[Byte]) -> Float` | `[0.0, 1.0]` aralığında Jaro benzerliği. |
+| `jaro_winkler` | `fn(a: &[Byte], b: &[Byte]) -> Float` | Temel benzerlik en az `0.7` olduğunda 4 bayta kadar ortak önek artırması (`0.1 * prefix * (1 - jaro)`) ile Jaro. |
+| `closest` | `fn(query: &[Byte], candidates: &[&[Byte]], max_distance: Int = 3) -> Maybe<(Int, Int)>` | `max_distance` içindeki `(best_index, distance)` çiftini döndürür. |
+| `levenshtein_text` | `fn(a: &Text, b: &Text) -> Int` | `levenshtein` üzerinde kullanışlı `Text` sarmalayıcısı. |
+| `jaro_text` | `fn(a: &Text, b: &Text) -> Float` | `jaro` üzerinde kullanışlı `Text` sarmalayıcısı. |
+| `jaro_winkler_text` | `fn(a: &Text, b: &Text) -> Float` | `jaro_winkler` üzerinde kullanışlı `Text` sarmalayıcısı. |
+| `closest_text` | `fn(query: &Text, candidates: &List<Text>, max_distance: Int = 3) -> Maybe<Text>` | `max_distance` içindeki en yakın adayın bir klonunu döndürür. |
+| `closest_n` | `fn(query: &Text, candidates: &List<Text>, n: Int) -> List<(Text, Int)>` | Uzaklığa göre artan sırada sıralanmış ilk `n` `(candidate, distance)` çifti (eşitlikler giriş sırasına göre bozulur). |
+
+```verum
+mount core.base.string_distance.{levenshtein_text, jaro_winkler_text, closest_text};
+
+fn main() {
+    assert_eq(levenshtein_text(&"kitten", &"sitting"), 3);
+    assert(jaro_winkler_text(&"martha", &"marhta") > 0.95);
+
+    let cmds: List<Text> = ["commit".clone(), "branch".clone(), "checkout".clone()];
+    assert_eq(closest_text(&"cmmit", &cmds, 2), Maybe.Some("commit".clone()));
+}
+```
 
 ---
 

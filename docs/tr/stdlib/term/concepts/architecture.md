@@ -4,8 +4,10 @@ title: Mimari
 description: "Verum TUI çatısının yedi katmanlı mimarisi ve bu şekilde düzenlenmesinin nedenleri."
 locale: "tr"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "532ec3e7e4e35eb8"
+canonicalSha256: "e8167b110310da3f"
 slug: "/tr/docs/stdlib/term/concepts/architecture"
+status: unverified
+status_detail: "core.term için mimari kavram kılavuzu; modül başına uyumluluk core.term başvuru sayfalarında takip edilmektedir."
 ---
 
 # Mimari {#architecture}

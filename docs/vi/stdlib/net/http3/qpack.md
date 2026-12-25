@@ -1,228 +1,129 @@
 ---
 sidebar_position: 3
-title: Nén tiêu đề QPACK (RFC 9204)
-description: Bảng tĩnh + bảng động, mã hóa số nguyên có tiền tố, bộ mã hóa/giải mã Huffman, chỉ thị luồng bộ mã hóa / bộ giải mã và các phần trường.
+title: "Nén tiêu đề QPACK (RFC 9204)"
+description: "Bảng tĩnh và bảng động, mã hóa số nguyên có tiền tố, bộ mã hóa/giải mã Huffman, chỉ thị luồng bộ mã hóa/giải mã và các API phần trường."
+status: unverified
+status_detail: "Các bộ điều hợp phiên core.net.http3.qpack ổn định trong core-tests/net/http3/qpack; các bộ kiểm thử chi tiết core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} vẫn ở trạng thái chưa xác minh trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "c073ecae076223b2"
+canonicalSha256: "534a4e5c69128bc3"
 slug: "/vi/docs/stdlib/net/http3/qpack"
 ---
 
 # QPACK — RFC 9204 {#qpack-rfc-9204}
 
-QPACK là biến thể của HPACK được điều chỉnh cho cơ chế truyền luồng không theo thứ tự
-của HTTP/3. Khác với việc cập nhật bảng động ngay trong luồng của HPACK, QPACK
-tách biệt các thao tác biến đổi bảng sang các luồng *bộ mã hóa (encoder)* và *bộ giải mã (decoder)*
-riêng biệt để các phần trường trên luồng yêu cầu có thể tham chiếu bảng mà không
-gây ra tắc nghẽn đầu hàng (head-of-line blocking).
+QPACK điều chỉnh HPACK cho các luồng QUIC không theo thứ tự của HTTP/3. Thay vì biến đổi bảng động trực tiếp bên trong các khối tiêu đề yêu cầu, QPACK cô lập các cập nhật bảng sang các luồng một chiều chuyên dụng là *bộ mã hóa (encoder)* và *bộ giải mã (decoder)* nhằm tránh tắc nghẽn đầu hàng (head-of-line blocking) giữa các yêu cầu độc lập.
 
-Cấu trúc mô-đun của `core.net.h3.qpack`:
+## Bố cục mô-đun con (`core.net.h3.qpack`) {#submodule-layout-core-net-h3-qpack}
 
 | Mô-đun | Vai trò |
-|--------|---------|
-| `qpack.static_table` | RFC 9204 Phụ lục A — 99 mục tĩnh |
-| `qpack.dynamic_table` | Bảng giới hạn dung lượng theo byte với cơ chế loại bỏ mục cũ nhất trước |
-| `qpack.integer` | Bộ mã hóa/giải mã số nguyên có tiền tố (§4.1.1) |
-| `qpack.huffman` | Bộ mã hóa / bộ giải mã Huffman (RFC 7541 Phụ lục B) |
-| `qpack.encoder` | Bộ phát phần trường |
-| `qpack.decoder` | Bộ phân tích phần trường + `QpackHeaderField` |
-| `qpack.instructions` | Các mã thao tác (opcode) trên luồng bộ mã hóa + bộ giải mã |
-| `qpack.session` | Lớp bao gắn kết bộ mã hóa/bộ giải mã với các luồng tương ứng |
+| --- | --- |
+| `core.net.h3.qpack.static_table` | RFC 9204 Phụ lục A — 99 mục tĩnh (`STATIC_TABLE_SIZE`, `get`, `find`) |
+| `core.net.h3.qpack.dynamic_table` | Bảng động giới hạn theo byte với cơ chế loại bỏ mục cũ nhất trước có theo dõi tham chiếu |
+| `core.net.h3.qpack.integer` | Bộ mã hóa/giải mã số nguyên có tiền tố (RFC 9204 §4.1.1) |
+| `core.net.h3.qpack.huffman` | Bộ mã hóa và giải mã Huffman chuẩn tắc RFC 7541 Phụ lục B |
+| `core.net.h3.qpack.encoder` | Bộ mã hóa phần trường không trạng thái và động |
+| `core.net.h3.qpack.decoder` | Bộ giải mã phần trường và `QpackHeaderField` |
+| `core.net.h3.qpack.instructions` | Bộ mã hóa/giải mã chỉ thị luồng bộ mã hóa và luồng bộ giải mã |
+| `core.net.h3.qpack.session` | `QpackSession` có trạng thái điều phối cả hai luồng điều khiển |
 
 ## Số nguyên có tiền tố (§4.1.1) {#prefixed-integers-4-1-1}
 
-Số nguyên được mã hóa với một tiền tố có độ dài thay đổi ở các bit thấp
-của byte đầu tiên cùng các byte tiếp nối có bit cao nhất được bật:
+Các số nguyên được đóng gói vào `N` bit thấp của một byte mã lệnh, tràn sang các byte tiếp nối 7-bit (bit cao được bật) khi `value >= 2^N - 1`:
 
-```
+```text
 if value < 2^N - 1:
-    emit [opcode | value]           ← tiền tố N-bit + opcode
+    emit [opcode | value]
 else:
-    emit [opcode | (2^N - 1)]       ← mặt nạ tràn
+    emit [opcode | (2^N - 1)]
     remaining = value - (2^N - 1)
     while remaining >= 128:
-        emit [(remaining % 128) | 0x80]   ← bit tiếp nối được bật
+        emit [(remaining % 128) | 0x80]
         remaining /= 128
-    emit [remaining]                ← byte cuối, bit cao nhất bằng 0
+    emit [remaining]
 ```
 
-Ví dụ (tiền tố 5-bit với opcode 0x00):
+Ví dụ với tiền tố 5-bit:
 
-| Giá trị | Định dạng truyền |
-|--------:|------------------|
-| 10 | `0x0A` |
-| 31 | `0x1F 0x00` (mức trần nội tuyến rồi 0 byte tiếp nối) |
-| 32 | `0x1F 0x01` |
-| 1337 | `0xDF 0x9A 0x0A` (với opcode 0xC0, tiền tố 5-bit) |
+| Giá trị | Các byte đường truyền |
+| ---: | --- |
+| `10` | `0x0A` (mã lệnh `0x00`) |
+| `31` | `0x1F 0x00` (cực đại nội tuyến + tiếp nối 0) |
+| `32` | `0x1F 0x01` |
+| `1337` | `0xDF 0x9A 0x0A` (mã lệnh `0xC0`) |
 
-Xem [`qpack_integer_kat`](#references).
+## Bảng tĩnh và bảng động (§3.2) {#static-and-dynamic-tables-3-2}
 
-## Bảng tĩnh (§3.2.2) {#static-table-3-2-2}
+### Bảng tĩnh (`static_table`) {#static-table-statictable}
 
-99 mục được cố định theo đặc tả. Một số hàng tiêu biểu:
+99 mục bất biến (`0..=98`), bao gồm `:authority` (`0`), `:path: /` (`1`), `:method: GET` (`17`), `:method: OPTIONS` (`19`), `:scheme: https` (`23`), `:status: 200` (`25`), `:status: 500` (`71`) và `user-agent` (`95`).
 
-| Chỉ mục | Tên | Giá trị |
-|--------:|-----|---------|
-| 0 | `:authority` | `""` |
-| 1 | `:path` | `/` |
-| 17 | `:method` | `GET` |
-| 19 | `:method` | `OPTIONS` |
-| 23 | `:scheme` | `https` |
-| 25 | `:status` | `200` |
-| 71 | `:status` | `500` |
-| 95 | `user-agent` | `""` |
+Dùng `core.net.h3.qpack.static_table.get(index)` để đọc một mục. Một trường chỉ mục tĩnh có chỉ số `>= 99` trả về `QpackDecodeError.InvalidIndex(index)`. Truyền một trường chỉ mục động cho `decode_field_section` không trạng thái sẽ trả về `DynamicTableNotSupported`; hãy dùng `QpackSession` hoặc `core.net.http3.qpack.QpackDecoder` cho các tham chiếu động.
 
-Dùng `core.net.h3.qpack.static_table.get(index)` để đọc một mục. Bộ giải mã
-trường trả về tên và giá trị theo chỉ mục đúng thứ tự. Một trường chỉ mục tĩnh
-có chỉ mục 99 sẽ trả về `QpackDecodeError.InvalidIndex(99)`. Một trường chỉ mục
-động trong bộ giải mã phần trường sẽ trả về `DynamicTableNotSupported`.
-Hãy dùng một phiên (session) để giải mã các phần có tham chiếu đến mục động.
+### Bảng động (`dynamic_table`) {#dynamic-table-dynamictable}
 
-## Bảng động (§3.2.1) {#dynamic-table-3-2-1}
+`DynamicTable.new(max_capacity)` thiết lập trần theo byte và bắt đầu ở dung lượng hoạt động bằng `0`. `set_capacity` từ chối các giá trị vượt quá `max_capacity` với `DynamicTableError.CapacityExceedsSettings`. Mỗi mục tiêu tốn `name.len() + value.len() + 32` byte. Quá trình loại bỏ ưu tiên xóa mục cũ nhất chưa được tham chiếu trước và từ chối loại bỏ các mục đang có tham chiếu luồng chưa hoàn tất. `insert` và `duplicate` trả về các chỉ số `UInt64` tuyệt đối, được tra cứu qua `get_by_absolute`.
 
-`DynamicTable.new(max_capacity)` thiết lập giới hạn trên theo byte. Bảng
-khởi đầu với dung lượng bằng không. `set_capacity` từ chối các giá trị vượt
-quá giới hạn với lỗi `DynamicTableError.CapacityExceedsSettings`. Mỗi mục tiêu
-tốn độ dài byte UTF-8 của tên và giá trị cộng thêm 32 byte. Quá trình loại bỏ
-bắt đầu từ mục cũ nhất và dừng lại tại mục vẫn còn tham chiếu.
+## Chỉ thị luồng bộ mã hóa và bộ giải mã (§4.3) {#encoder-and-decoder-stream-instructions-4-3}
 
-`insert` và `duplicate` trả về chỉ mục tuyệt đối kiểu `UInt64`.
-`get_by_absolute` trả về `Maybe<DynEntry>`. Các phần trường sử dụng chỉ mục
-tương đối so với cơ sở của phần (section base), bao gồm cả chỉ mục hậu cơ sở
-(post-base) cho các mục mới hơn.
+### Luồng bộ mã hóa (§4.3.1) {#encoder-stream-4-3-1}
 
-Xem [`qpack_dynamic_table`](#references).
-
-## Chỉ thị luồng bộ mã hóa (§4.3.1) {#encoder-stream-instructions-4-3-1}
-
-Phân loại opcode (các bit cao của byte đầu tiên):
-
-| Opcode | Chỉ thị | Độ rộng tiền tố |
-|:------:|---------|:---------------:|
+| Bit cao | Chỉ thị | Độ rộng tiền tố |
+| :---: | --- | :---: |
 | `001` | Set Dynamic Table Capacity | 5 bit |
-| `1T`  | Insert with Name Reference (T = cờ tĩnh) | 6 bit |
-| `01H` | Insert with Literal Name (H = cờ Huffman) | 5 bit |
-| `000` | Duplicate (tham chiếu mục hiện có) | 5 bit |
+| `1T` | Insert with Name Reference (`T=1` tĩnh, `T=0` động) | 6 bit |
+| `01H` | Insert with Literal Name (`H=1` Huffman) | 5 bit |
+| `000` | Duplicate mục động hiện có | 5 bit |
 
-Bố cục byte opcode:
+### Luồng bộ giải mã (§4.3.2) {#decoder-stream-4-3-2}
 
-```
-Set Capacity:            0 0 1 x x x x x
-Insert w/ Name Ref:      1 T x x x x x x     (T=1 → tĩnh, T=0 → động)
-Insert w/ Literal Name:  0 1 H x x x x x
-Duplicate:               0 0 0 x x x x x
-```
-
-Xem [`qpack_instructions_kat`](#references).
-
-## Chỉ thị luồng bộ giải mã (§4.3.2) {#decoder-stream-instructions-4-3-2}
-
-| Opcode | Chỉ thị | Độ rộng tiền tố |
-|:------:|---------|:---------------:|
-| `1`    | Section Acknowledgement | 7 bit |
-| `01`   | Stream Cancellation | 6 bit |
-| `00`   | Insert Count Increment | 6 bit |
-
-```
-Section Ack:             1 x x x x x x x     (stream_id)
-Stream Cancel:           0 1 x x x x x x     (stream_id)
-Insert Count Increment:  0 0 x x x x x x     (delta)
-```
+| Bit cao | Chỉ thị | Độ rộng tiền tố |
+| :---: | --- | :---: |
+| `1` | Section Acknowledgement (`stream_id`) | 7 bit |
+| `01` | Stream Cancellation (`stream_id`) | 6 bit |
+| `00` | Insert Count Increment (`delta`) | 6 bit |
 
 ## Phần trường (§4.5) {#field-sections-4-5}
 
-Phần trường (field section) là phần tải (payload) của khung `HEADERS` hoặc
-`PUSH_PROMISE`. Tiền tố:
+Mọi tải trọng `HEADERS` hoặc `PUSH_PROMISE` đều bắt đầu bằng tiền tố 2 trường:
 
-```
-[Encoded Required Insert Count (tiền tố 8-bit, varint)]
-[Bit dấu + Delta Base (tiền tố 7-bit, varint)]
-[các dòng trường...]
-```
-
-Một phần chỉ dùng bảng tĩnh bắt đầu bằng `0x00 0x00`. Các bit cao của byte tiếp
-theo xác định dạng biểu diễn. `T` chọn bảng tĩnh khi được bật, `N` đánh dấu
-trường không bao giờ được lập chỉ mục và `H` biểu thị tên mã hóa Huffman.
-
-| Opcode | Dòng trường | Tiền tố |
-|:------:|-------------|:-------:|
-| `1T` | Chỉ mục (Indexed) | 6 bit |
-| `01NT` | Giá trị nguyên văn có tham chiếu tên | 4 bit |
-| `001NH` | Giá trị nguyên văn với tên nguyên văn | 3 bit |
-| `0001` | Chỉ mục, hậu cơ sở (post-base) | 4 bit |
-| `0000N` | Giá trị nguyên văn với tham chiếu tên hậu cơ sở | 3 bit |
-
-Ví dụ — `:method: GET` (chỉ mục tĩnh 17):
-
-```
-[0x00 0x00]        ← RIC + Delta Base
-[0xD1]             ← 0xC0 | 17 — dòng trường chỉ mục, tĩnh
+```text
+[Encoded Required Insert Count (8-bit prefix)]
+[Sign-bit + Delta Base (7-bit prefix)]
+[field lines...]
 ```
 
-Ví dụ — dòng yêu cầu ba trường cho `GET https://example.com/`:
+Một khối chỉ dùng bảng tĩnh bắt đầu bằng `0x00 0x00`. Các mã lệnh dòng trường (`T` = tĩnh, `N` = không bao giờ lập chỉ mục, `H` = Huffman):
 
-```
-[0x00 0x00]
-[0xD1]             ← :method GET (tĩnh 17)
-[0xD7]             ← :scheme https (tĩnh 23)
-[0xC1]             ← :path / (tĩnh 1)
-```
+| Bit cao | Biểu diễn dòng trường | Tiền tố |
+| :---: | --- | :---: |
+| `1T` | Dòng trường theo chỉ mục | 6 bit |
+| `01NT` | Dòng trường nguyên văn có tham chiếu tên | 4 bit |
+| `001NH` | Dòng trường nguyên văn có tên nguyên văn | 3 bit |
+| `0001` | Dòng trường theo chỉ mục, hậu cơ sở (post-base) | 4 bit |
+| `0000N` | Dòng trường nguyên văn có tham chiếu tên hậu cơ sở | 3 bit |
 
-Xem [`qpack_field_section_kat`](#references).
+Ví dụ, các giả tiêu đề tĩnh `GET https://example.com/` được mã hóa thành `[0x00, 0x00, 0xD1, 0xD7, 0xC1]` (`:method GET` = `0xC0 | 17`, `:scheme https` = `0xC0 | 23`, `:path /` = `0xC0 | 1`).
 
-## Bộ mã hóa/giải mã Huffman (RFC 7541 Phụ lục B) {#huffman-codec-rfc-7541-appendix-b}
+## Bộ giải mã/mã hóa Huffman (RFC 7541 Phụ lục B) {#huffman-codec-rfc-7541-appendix-b}
 
-QPACK tái sử dụng bảng Huffman của HPACK. Các chuỗi bên trong dòng trường
-mang một bit dẫn đầu biểu thị mã hóa Huffman hay nguyên văn:
+Chuỗi ký tự nguyên văn mang một cờ `H` đứng đầu và độ dài byte có tiền tố 7-bit. Bộ mã hóa chỉ chọn mã hóa Huffman khi kết quả ngắn hơn hẳn các byte thô. Bộ giải mã chấp nhận 0–7 bit `1` đệm EOS ở cuối và từ chối mã EOS hoàn chỉnh, phần đệm dài hơn 7 bit hoặc từ mã bị cắt cụt.
 
-```
-[H x x x x x x x]   ← H = cờ Huffman, tiền tố 7-bit cho độ dài
-[các byte đã mã hóa...]
-```
+:::note{title="Lưu ý về biên dịch native trên macOS"}
+Trình thông dịch thực hiện khứ hồi đầy đủ bảng chữ cái Huffman 256 byte. Quá trình biên dịch AOT native trên macOS hiện dừng lại khi hạ thấp mảng làm việc kích thước cố định của bộ giải mã.
+:::
 
-Bộ mã hóa chỉ chọn Huffman khi độ dài sau mã hóa ngắn hơn hẳn so với
-độ dài byte thô. Xem [`qpack_huffman_roundtrip`](#references)
-và [`rfc9204_qpack_huffman`](#references).
+## API phiên có trạng thái (`core.net.http3.qpack`) {#stateful-session-api-core-net-http3-qpack}
 
-Bộ giải mã công khai chấp nhận từ không đến bảy bit 1 ở cuối từ tiền tố
-EOS. Nó từ chối mã EOS hoàn chỉnh trong đầu vào, phần đệm dài hơn và các
-từ mã chưa hoàn chỉnh. Với bảng mã RFC, `www.example.com` dùng 89 bit nội
-dung và chiếm 12 byte. Trình thông dịch cũng thực hiện khứ hồi (round-trip)
-toàn bộ bảng chữ cái 256 byte. Biên dịch gốc trên macOS hiện dừng lại khi
-hạ tầng (lowering) mảng làm việc kích thước cố định của bộ giải mã.
+Dùng `core.net.h3.qpack.{encode_field_section, decode_field_section}` cho các phần trường không trạng thái trên `QpackHeaderField`. Đối với nén động có trạng thái trên các giá trị `HeaderField` của HTTP/2, hãy khởi tạo `core.net.http3.qpack.{QpackEncoder, QpackDecoder}` với dung lượng bảng và giới hạn luồng bị chặn đã thương lượng:
 
-## Bề mặt API {#api-surface}
+1. Gọi `encode` trên một `QpackEncoder` khả biến, nối phần trường và mọi chỉ thị luồng bộ mã hóa vào các bộ đệm đầu ra riêng biệt.
+2. Nạp các byte luồng bộ mã hóa theo đúng thứ tự vào `QpackDecoder.feed_encoder_stream` (các chỉ thị chưa hoàn chỉnh được đệm qua nhiều lần gọi), sau đó gọi `decode` với `stream_id` và phần trường hoàn chỉnh.
+3. Khi gặp `DecodeOutput.Blocked`, hãy giữ lại phần đã mã hóa và thử lại sau khi có thêm cập nhật từ bộ mã hóa, hoặc gọi `cancel_stream` khi từ bỏ luồng. Vượt quá giới hạn luồng bị chặn đã thương lượng sẽ trả về `BlockedStreamLimitExceeded`.
+4. Rút phản hồi của bộ giải mã bằng `take_decoder_stream` và nạp cho `feed_decoder_stream` của đồng cấp để các tham chiếu bảng động đang chờ có thể được giải phóng.
 
-Dùng `core.net.h3.qpack.encode_field_section` và `decode_field_section`
-cho các phần phi trạng thái với `QpackHeaderField`. Đối với các giá trị
-`HeaderField` của HTTP/2, `core.net.http3.qpack` cung cấp `QpackEncoder` và
-`QpackDecoder`. Mỗi thực thể sở hữu trạng thái phiên khả biến. Hãy khởi tạo
-cả hai với dung lượng bảng và giới hạn luồng bị chặn đã thỏa thuận.
+## Xem thêm {#see-also}
 
-1. Gọi `encode` trên một bộ mã hóa khả biến. Phương thức này nối phần trường
-   và mọi cập nhật luồng bộ mã hóa vào các bộ đệm đầu ra riêng biệt.
-2. Nạp các cập nhật theo thứ tự vào `feed_encoder_stream`. Một lần gọi có thể
-   chỉ cung cấp một phần của chỉ thị. Gọi `decode` trên bộ giải mã khả biến
-   với ID luồng và phần trường hoàn chỉnh.
-3. Khi gặp `DecodeOutput.Blocked`, hãy giữ lại đầu vào và thử lại trên cùng
-   luồng đó sau khi có thêm cập nhật đến. Nếu hủy bỏ luồng, gọi `cancel_stream`.
-   Việc vượt quá giới hạn đã đàm phán trả về `BlockedStreamLimitExceeded`.
-4. Gửi các byte từ `take_decoder_stream` tới `feed_decoder_stream` của phía
-   đối tác. Phản hồi bao gồm các xác nhận, mức tăng bộ đếm chèn và các lệnh hủy
-   giải phóng những tham chiếu còn tồn đọng.
-
-## Tài liệu tham chiếu {#references}
-
-- `vcs/specs/L2-standard/net/h3/qpack_integer_kat.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_static_table_rfc9204.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_static_table_coverage.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_dynamic_table.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_dynamic_table_surface.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_encode_decode_roundtrip.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_encoder_decoder_roundtrip.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_huffman_roundtrip.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_field_section_kat.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_instructions_kat.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_session_typecheck.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_error_variants.vr`
-- `vcs/specs/L2-standard/net/kat/rfc9204_qpack_huffman.vr`
+- [Tổng quan `core.net.h3`](/vi/docs/stdlib/net/http3/) — bản đồ mô-đun và bảng tuân thủ.
+- [Các khung HTTP/3](/vi/docs/stdlib/net/http3/frames) — `HEADERS`, `PUSH_PROMISE` và các tiền tố luồng QPACK.
+- [`core.net.http2`](/vi/docs/stdlib/http2) — HPACK dùng chung bảng Huffman RFC 7541.

@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` ağaçtaki en zayıf modüldür — bir tam sayı alıcısı üzerindeki negasyon dağıtılmaz ve bunun ardından gelen hatalar bundan kaynaklanır. `bigint` tamdır."
 locale: "tr"
 canonicalId: "stdlib/text"
-canonicalSha256: "41c6139ab2528a82"
+canonicalSha256: "f5c60aceb6bb37c6"
 slug: "/tr/docs/stdlib/text"
 ---
 
@@ -30,38 +30,56 @@ slug: "/tr/docs/stdlib/text"
 > kapatıldığında `@ignore` işaretinin kaldırılması testi doğrudan yeşile
 > döndürmelidir.
 
-`Text`, Verum'un dizgi türüdür: UTF-8 kodlamalıdır, `&mut` üzerinden yerinde
+`Text`, Verum'un UTF-8 dizgi türüdür: `&mut` üzerinden yerinde
 değiştirilebilir ve kısa değerler için küçük-dizgi (small-string) depolamasına
 sahiptir. Kaynak alanları `{ptr: &unsafe Byte, len: Int, cap: Int}` biçimindedir.
 Çalışma zamanı ayrıca depolama sahipliğini de izler; kapasite tek başına
 ayırıcıyı (allocator) tanımlamaz ve arabelleğin serbest bırakılmasına izin
 vermez. Bu alanlar taşınabilir bir harici ABI tanımlamaz.
 
+- **Halka yerleşimi (`core/rings.toml`):** `text.text`, `text.char` ve `text.binary64` (IEEE 754 ondalık-binary64 ayrıştırması) **Ring 0 (`primitive`)** katmanında yer alır ve `Text`, `core.prelude` tarafından otomatik olarak yeniden dışa aktarılır. `core.text` şemsiyesi ile `format`, `regex`, `builder`, `case_fold`, `tagged_literals` ve `numeric` **Ring 2 (`data`)** katmanındadır.
+- **Bağlama (mount) yolu:** `Text` herhangi bir `mount` olmadan kullanılabilir; ek yardımcıları `core.text.{...}`, `core.text.prelude.*` veya belirli alt modüllerden (`core.text.regex`, `core.text.builder`, `core.text.case_fold`, `core.text.numeric.*`) bağlayın.
+
+```verum
+mount core.text.builder.TextBuilder;
+mount core.text.regex.Regex;
+
+fn main() {
+    let mut b = TextBuilder.with_capacity(32);
+    b.push(&"hello, ");
+    b.push(&"verum");
+    let greeting = b.into_text();
+
+    let re = Regex.new("v[a-z]+").unwrap();
+    assert_eq(re.find(&greeting), Maybe.Some("verum".clone()));
+}
+```
+
 | Dosya | İçeriği | Durum |
 |---|---|---|
-| [`text.vr`](#text) | `Text` + 100'den fazla yöntem içeren API yüzeyi | **kısmi** — [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) |
-| [`char.vr`](#char) | `Char` + sınıflandırma, dönüştürme, `CharPattern`, `GeneralCategory` | **kısmi** — [core-tests/text/char](https://github.com/verum-lang/verum/tree/main/core-tests/text/char) |
-| [`format.vr`](#formatting-write) | `Formatter`, `FormatSpec`, `Alignment`, `Sign`, `DebugStruct`/`Tuple`/`List`/`Map`, `Write`, `print`/`println`/`eprint`/`eprintln`, `dbg`, `format_display`, `format_debug` | **kararlı** — [core-tests/text/format](https://github.com/verum-lang/verum/tree/main/core-tests/text/format) |
-| [`regex.vr`](#regex) | `Regex`, `RegexError` — saf-Verum motoru (`regex_engine.vr`) üzerinde 7 işlem, katmandan bağımsız | **kararlı** — [core-tests/text/regex](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex) |
+| [`text.vr`](#text) | `Text` UTF-8 API'si, yineleyiciler (`Chars`, `ByteIter`, `CharIndices`, `Lines`, `TextMatches`, `TextMatchIndices`), `Utf8Error`, `Utf16Error` | **kısmi** — [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) |
+| [`char.vr`](#char) | `Char` sınıflandırması, UTF-16 kodlaması, `CharPattern`, `GeneralCategory` | **kısmi** — [core-tests/text/char](https://github.com/verum-lang/verum/tree/main/core-tests/text/char) |
+| [`format.vr`](#formatting-write) | `Formatter`, `FormatSpec`, `TextAlignment`, `Sign`, `FmtResult`, `DebugStruct`/`Tuple`/`List`/`Map`, `WriteError`/`WriteErrorKind`, `LowerHex`/`UpperHex`/`Binary`/`Octal`/`LowerExp`/`UpperExp`, `int_to_text`/`int_to_text_radix`, `print`/`println`/`eprint`/`eprintln`, `dbg`, `format_display`, `format_debug` | **kararlı** — [core-tests/text/format](https://github.com/verum-lang/verum/tree/main/core-tests/text/format) |
+| [`regex.vr`](#regex) | `Regex`, `RegexError` — saf-Verum motoru (`regex_engine.vr`) üzerinde yedi işlem, katmandan bağımsız | **kararlı** — [core-tests/text/regex](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex) |
 | [`tagged_literals.vr`](#tagged-literals) | `validate_json` / `validate_sql` / `validate_uri` çalışma zamanı doğrulayıcıları | **kararlı** — [core-tests/text/tagged_literals](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals) |
-| [`case_fold.vr`](#case-folded-comparison) | `fold_char_ascii` / `fold_byte_ascii` / `fold_text_ascii` / `compare_ascii_nocase` / `equal_ascii_nocase` (SQLite NOCASE) | **kararlı** — [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) |
+| [`case_fold.vr`](#case-folded-comparison) | `fold_char_ascii` / `fold_byte_ascii` / `fold_text_ascii` / `compare_ascii_nocase` / `equal_ascii_nocase` (yalnızca ASCII SQLite `NOCASE`) | **kararlı** — [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) |
 | [`builder.vr`](#textbuilder) | `TextBuilder` — artımlı dizgi oluşturma | **kararlı** — [core-tests/text/builder](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder) |
-| [`numeric/`](#numeric-text-representations) | `Decimal`, `BigInt`, `BigDecimal`, `Rational`, `Modular` | **doğrulanmamış** — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
+| [`numeric/`](#numeric-text-representations) | `Decimal`, `BigInt`, `BigDecimal`, `Rational`, `modular` | **doğrulanmamış** — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
 
-Durum sözlüğü — `core-tests/` tarafından kullanılanla aynıdır. Yukarıdaki satırların bir uyumluluk klasörüne bağlantı taşımadığına dikkat edin; bu nedenle diğer standart kütüphane sayfalarının aksine buradaki hiçbir şey paketin kendi kaydıyla karşılaştırılarak doğrulanamaz:
+Durum sözlüğü — uyumluluk envanteri (`core-tests/INVENTORY.md`) ile paylaşılır; yukarıdaki ve [Uyumluluk ve bilinen kısıtlamalar](#conformance-defects) bölümündeki her modül satırı doğrudan kendi uyumluluk paketi klasörüne bağlanır:
 
 | Durum | Anlamı |
 |---|---|
 | **tamamlanmış** | **Kararlı** durumunun gerektirdiği her şeye ek olarak uyumluluk envanterinin en üst düzey için belirlediği kapsam çıtası: özellik testleriyle sabitlenmiş cebirsel yasalar, doğrulanmış standart kütüphane içi entegrasyon ve modülün denetim bulgularının uygulanması veya yönlendirilmesi. **Kararlı** bir modül, bunlar tamamlandığında **tamamlanmış** düzeyine yükselir — ikisi eş anlamlı değildir. |
 | **kararlı** | Her genel yöntem uyumluluk testinden geçmiştir. Cebirsel yasalar kapsamlı veya geniş alanlı özellik testleriyle sabitlenmiştir. Standart kütüphane içi entegrasyon doğrulanmıştır. Yorumlayıcı ve AOT her testte mutabıktır. Üretim ortamında güvenle kullanılabilir. |
-| **kısmi** | Genel API'nin bir alt kümesi uyumluluk testinden geçmiş ve kararlıdır. Kalanı `regression_test.vr` içinde kapsamı engelleyen belirli hataları sabitleyen `@ignore` işaretli testlerle çalıştırılır. Yoksayılmayan API yüzeyi güvenlidir; diğer her şey modül bazında "Açık hatalar" altında belgelenir. |
+| **kısmi** | Genel API'nin bir alt kümesi uyumluluk testinden geçmiş ve kararlıdır. Kalanı `regression_test.vr` içinde kapsamı engelleyen belirli hataları sabitleyen `@ignore` işaretli testlerle çalıştırılır. Yoksayılmayan API yüzeyi güvenlidir; diğer her şey modül bazında "Uyumluluk ve bilinen kısıtlamalar" altında belgelenir. |
 | **yalnızca gerileme** | Modül, yukarı akış standart kütüphane / dil düzeyindeki hatalar tarafından engellenmektedir. Genel API testleri henüz geçmez — yalnızca hata biçimlerini kilitlemek için `@ignore` işaretli gerileme testleri bulunur. Yükseltilinceye kadar üretimde kullanmaktan kaçının. |
 | **belgelenmemiş** | Bu başvurudaki belgeler yetkilidir, ancak modül henüz `core-tests/` uyumluluk paketinden geçirilmemiştir. Mevcut sayfa kaynağın en iyi çabayla alınmış bir anlık görüntüsüdür; çalışma zamanı davranışından sapabilir. |
 | **doğrulanmamış** | Uyumluluk paketi bu modüle karşı çalıştırılmamıştır; dolayısıyla satırındaki hiçbir veri bir ölçüm değildir. **Belgelenmemiş** durumundan farklıdır: modül `core-tests/` içine yönlendirilmiştir, ancak canlılık denetiminin sonuç istemeye başlamasından bu yana hiçbir sonuç kaydedilmemiştir. |
 
-`Text` şu protokolleri uygular: `Clone`, `Drop`, `Eq`, `Ord`, `Hash`, `Default`,
-`Length`, `Debug`, `Display`, `AsRef<[Byte]>`, `Add`, `Add<&Text>`,
-`AddAssign<Text>`, `AddAssign<&Text>`, `From<&str>`, `From<Char>`,
+`Text` şu protokolleri uygular: `Clone`, `Drop`, `PartialEq`, `Eq`, `Ord`, `Hash`, `Default`,
+`Length`, `Debug`, `Display`, `AsRef<[Byte]>`, `Unpin`, `Add`, `Add<&Text>`,
+`AddAssign<Text>`, `AddAssign<&Text>`, `From<&Text>`, `From<Char>`,
 `FromStr` (ve `Text` üzerinden her ilkel tür için `FromStr`), `FromIterator<Char>`,
 `Extend<Char>`, `Extend<Text>`.
 
@@ -274,10 +292,10 @@ s.lines() -> Lines
 ```
 
 > **`rsplit` sıra sözleşmesi.**
-> `"a,b,c".rsplit(",")` → `["c", "b", "a"]` ve
-> `"a,b,c,d".rsplitn(2, ",")` → `["d", "a,b,c"]` — endüstri standardı olan
-> en sağdan başa doğru sıralama.
-> `core-tests/text/text/regression_test.vr::regression_z_rsplit*` ile sabitlenmiştir.
+> `"a,b,c".rsplit(&",")` → `["c", "b", "a"]` ve
+> `"a,b,c,d".rsplitn(2, &",")` → `["d", "a,b,c"]` — endüstri standardı olan
+> en sağdan başa doğru sıralama; `core-tests/text/text/regression_test.vr`
+> içindeki `regression_z_rsplit*` kontrolleri tarafından sabitlenmiştir.
 
 ### Kırpma ve Soyma {#trimming-stripping}
 
@@ -288,6 +306,9 @@ s.trim_end() -> Text
 s.trim_matches(pattern: &Text) -> Text
 s.trim_start_matches(pattern: &Text) -> Text
 s.trim_end_matches(pattern: &Text) -> Text
+s.trim_matches_char(ch: Char) -> Text          // 1 karakterlik Text ayırmadan tek Char kırpma
+s.trim_start_matches_char(ch: Char) -> Text
+s.trim_end_matches_char(ch: Char) -> Text
 s.strip_prefix(prefix: &Text) -> Maybe<Text>   // eşleşirse Some(rest), aksi halde None
 s.strip_suffix(suffix: &Text) -> Maybe<Text>
 s.remove_prefix(prefix: &Text) -> Text         // eşleşirse rest, aksi halde self
@@ -520,7 +541,7 @@ Grup yüklemleri: `is_letter()`, `is_mark()`, `is_number()`,
 `is_punctuation()`, `is_symbol()`, `is_separator()`, `is_other()`.
 `Debug` protokolünü uygular.
 
-### `CharPattern` — yüklem arayüzü {#charpattern-predicate-trait}
+### `CharPattern` — karakter yüklem protokolü {#charpattern-character-predicate-protocol}
 
 `CharPattern`, `Char` (kendisiyle eşleşir), `fn(Char) -> Bool` (keyfi yüklem),
 `AnyChar` (`char_any_of(&[c1, c2, ...])` ile oluşturulur) ve `CharRange`
@@ -536,8 +557,13 @@ public fn char_range(start: Char, end: Char) -> CharRange;
 
 pattern.matches(c: Char) -> Bool
 
-// Text.trim_matches, Text.split vb. tarafından kullanılır
-s.trim_matches(char_any_of(&[' ', '\t', '\n']))
+// CharPattern ile tek tek karakterleri sınama:
+let ws = char_any_of(&[' ', '\t', '\n']);
+assert(ws.matches('\t'));
+
+// Text.trim_matches &Text alır; tek bir Char için trim_matches_char kullanın:
+let clean = "---hello---".trim_matches(&"-");
+let trimmed = "///path///".trim_matches_char('/');
 ```
 
 ---
@@ -586,20 +612,11 @@ f"{name:.5}"       // 5 karaktere kısalt
 
 ---
 
-## Biçimlendirme ve `Write` {#formatting-write}
+## Biçimlendirme {#formatting-write}
 
-### `Write` protokolü {#write-protocol}
-
-Biçimlendirmenin nereye yazdığı.
-
-```verum
-public type Write is protocol {
-    fn write(&mut self, bytes: &[Byte]) -> IoResult<Int>;
-    fn write_str(&mut self, s: &Text)   -> IoResult<()>;       // varsayılan uygulama
-    fn write_char(&mut self, c: Char)   -> IoResult<()>;       // varsayılan uygulama
-    fn flush(&mut self)                 -> IoResult<()>;
-};
-```
+:::note{title="Bayt alıcısı Write protokolü"}
+`core.text.format` ayrı bir `Write` protokolü tanımlamaz — [`core.io.protocols.Write`](/tr/docs/stdlib/io) standart kütüphane genelindeki tek bayt alıcısı protokolüdür. `core.text.format`; `WriteError` / `WriteErrorKind` türlerini sağlar, kurallı biçimlendirme türlerini `core.base.protocols` içinden yeniden dışa aktarır ve özelleşmiş sayısal biçimlendirme protokolleri ile yazdırma yardımcılarını tanımlar.
+:::
 
 ### `WriteError` ve `WriteErrorKind` {#writeerror-writeerrorkind}
 
@@ -607,12 +624,14 @@ public type Write is protocol {
 public type WriteError      is { kind: WriteErrorKind };
 public type WriteErrorKind  is Io | BufferFull | Encoding;
 
-WriteError.io()           -> WriteError
-WriteError.buffer_full()  -> WriteError
+implement WriteError {
+    public fn io()           -> WriteError;
+    public fn buffer_full()  -> WriteError;
+}
 ```
 
-`WriteErrorKind`, `Eq`, `Display`, `Debug` protokollerini uygular. `WriteError`,
-`Eq`, `Display`, `Debug` protokollerini uygular.
+`WriteError.io()` ve `WriteError.buffer_full()` genel kuruculardır.
+`WriteErrorKind` ve `WriteError`, ikisi de `PartialEq`, `Eq`, `Display` ve `Debug` protokollerini uygular.
 
 ### `TextAlignment` / `Sign` {#textalignment-sign}
 
@@ -652,15 +671,39 @@ sıfır için `0x0` ve `Int.MIN` için `-0x8000000000000000` yazar.
 
 ### `Formatter` / `TextFormatter` {#formatter-textformatter}
 
-Her `Display` / `Debug` uygulamasındaki alıcı. `Write` protokolünü uygular.
+Her `Display` / `Debug` uygulamasındaki alıcı (`TextFormatter`, `core.base.protocols` içinde tanımlanan ve `core.text.format` tarafından yeniden dışa aktarılan `Formatter` için bir takma addır). `Formatter`, kendi yazma yöntemlerini (`write_str`, `write_char`, `write_bytes`, `write_int`, `write_float`), belirtim erişimcilerini (`width`, `precision`, `align`, `fill`, `alternate`) ve yapılandırılmış hata ayıklama oluşturucularını (`debug`, `debug_struct`, `debug_tuple`, `debug_list`, `debug_map`) sağlar.
 
 ```verum
 implement Display for Point {
-    fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+    fn fmt(&self, f: &mut Formatter) -> FmtResult {
         f.write_str(&f"({self.x}, {self.y})")
     }
 }
+```
 
+### Özelleşmiş biçimlendirme protokolleri {#specialized-formatting-protocols}
+
+`core.text.format`, alternatif sayısal gösterimler için altı özelleşmiş biçimlendirme protokolü tanımlar:
+
+| Protokol | Biçim belirtimi | Yöntem | Yerleşik uygulama |
+|---|---|---|---|
+| `LowerHex` | `{:x}` | `fn fmt_lower_hex(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `UpperHex` | `{:X}` | `fn fmt_upper_hex(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `Binary` | `{:b}` | `fn fmt_binary(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `Octal` | `{:o}` | `fn fmt_octal(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `LowerExp` | `{:e}` | `fn fmt_lower_exp(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Float` |
+| `UpperExp` | `{:E}` | `fn fmt_upper_exp(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Float` |
+
+`core.text.format` içindeki kolaylık biçimlendirme işlevleri:
+
+```verum
+int_to_text(n: Int) -> Text                      // ondalık; Int.MIN değerini güvenle işler
+int_to_text_radix(n: Int, radix: Int) -> Text    // taban 2..=36, küçük harf basamaklar
+format_hex(value: &Int) -> Text
+format_binary(value: &Int) -> Text
+format_octal(value: &Int) -> Text
+format_lower_exp(value: &Float) -> Text          // varsayılan duyarlık 6
+format_upper_exp(value: &Float) -> Text          // varsayılan duyarlık 6
 ```
 
 ### Hata ayıklama yardımcıları {#debug-helpers}
@@ -709,12 +752,25 @@ eprint(s: &Text)
 eprintln(s: &Text)
 
 format_debug<T: Debug>(value: &T) -> Text             // saf
+format_debug_text(s: &Text) -> Text                   // saf; alıntılanmış/kaçışlanmış Text
 format_display<T: Display>(value: &T) -> Text         // saf
 dbg<T: Debug>(value: T) -> T                          // stderr'e yazdırır, değeri geçirir
 ```
 
-`FormatResult`, `Result<(), FormatError>` türüdür — `Display.fmt` ve
+`FmtResult`, `Result<(), FormatError>` türüdür — `Display.fmt` ve
 `Debug.fmt_debug` yöntemlerinin kurallı dönüş türü.
+
+### Modül sabitleri ve `core.text.prelude` {#module-constants-and-core-text-prelude}
+
+`core/text/mod.vr` içinde tanımlıdır:
+
+```verum
+public const SSO_CAPACITY: Int = 23;                // satır içi küçük dizgi bayt kapasitesi
+public const MAX_UTF8_BYTES: Int = 4;               // Char başına en fazla UTF-8 baytı
+public const REPLACEMENT_CHARACTER: Char = '\u{FFFD}';
+```
+
+Yoğun biçimlendirme ve stdout/stderr çıktısı üreten dosyalar için `mount core.text.prelude.*;` tek bir `mount` ile `Text`, `Chars`, `print`, `println`, `eprint`, `eprintln`, `dbg`, `Formatter` ve `FormatSpec` öğelerini kapsama alır.
 
 ---
 
@@ -743,7 +799,7 @@ Eşleştirici aşağıdaki yapıları destekler.
 |---------|-------|
 | sabitler, `\.` `\$` `\\` `\n` `\t` `\r` | kaçışlı sabitler |
 | `[a-z]`, `[^…]` | aralıklar + sınıf içi kaçışlar |
-| `\d \w \s` / `\D \W \S` | ASCII anlambilimi (v1) |
+| `\d \w \s` / `\D \W \S` | ASCII anlambilimi |
 | `.` | `\n` dışındaki herhangi bir bayt |
 | `*` `+` `?` `{m}` `{m,}` `{m,n}` | açgözlü, gruplar dahil HERHANGİ BİR atom üzerinde |
 | `(…)` | konumsal yakalamalar; grup niceleyicileri son yineleme yakalamasını kullanır |
@@ -887,7 +943,7 @@ Yerel SQLite uyarlamasının hazır olarak sunduğu harmanlama olan
 
 | Modül | Tür | Amaç |
 |---|---|---|
-| `decimal` | `Decimal { coefficient: Int, scale: Int }` | Sabit duyarlıklı (ölçek 0..=18, i64 katsayı). PG `NUMERIC` kodeki. Finansal iş yükleri. |
+| `decimal` | `Decimal { coefficient: Int, scale: Int }` | Sabit duyarlıklı (ölçek 0..=18, 64 bit işaretli `Int` katsayı). PG `NUMERIC` kodeki. Finansal iş yükleri. |
 | `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | Keyfi duyarlıklı işaretli tam sayı (`10^9` tabanlı parçalar, little-endian). |
 | `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | `BigInt` katsayılı `Decimal` kardeşi. 1024'e kadar ölçek. |
 | `rational` | `Rational { num: BigInt, den: BigInt }` | Kurallı indirgenmiş biçimde tam rasyonel aritmetik (Öklid EBOB). |
@@ -1009,20 +1065,20 @@ fn word_freq(text: &Text) -> Map<Text, Int> {
 
 `core-tests/text/` paketi sözleşmeyi her alt modül genelinde sabitler:
 
-| Alt modül | Durum | Mevcut notlar |
+| Alt modül | Durum | Uyumluluk paketi ve mevcut notlar |
 |---|---|---|
-| `text/text` | **kısmi** | `core.text.ParseError` ile `core.cli.error.ParseError` arasındaki `mount` kapsamlı ad belirsizliği giderme, AOT kullanıcı kodunda kısıtlı kalmaktadır. |
-| `text/char` | **kısmi** | Temel Unicode sınıflandırma ve kodlama yorumlayıcı altında geçer; küçük uç durum gerilemeleri izlenmeye devam etmektedir. |
-| `text/case_fold` | **kararlı** | Tam Unicode büyük/küçük harf katlama uyumluluğu yorumlayıcı altında geçer. |
-| `text/builder` | **kararlı** | — |
-| `text/format` | **kararlı** | `&Primitive` biçimlendirme yardımcıları için açık yerel başvuru çözme bağlamaları kullanır (aşağıya bakın). |
-| `text/regex` | **kararlı** | — |
-| `text/tagged_literals` | **kararlı** | — |
-| `text/numeric/decimal` | **kısmi** | Aritmetik negasyon ve bağımlı işlemler kısmi kalmaktadır. |
-| `text/numeric/bigint` | **kararlı** | — |
-| `text/numeric/bigdecimal` | **kısmi** | Kurucular ve işaret korumaları geçer; toplama ve çarpma kısmi kalmaktadır. |
-| `text/numeric/rational` | **kararlı** | — |
-| `text/numeric/modular` | **kararlı** | — |
+| `text/text` | **kısmi** | [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) — `core.text.ParseError` ile `core.cli.error.ParseError` arasındaki `mount` kapsamlı ad belirsizliği giderme, AOT kullanıcı kodunda kısıtlı kalmaktadır. |
+| `text/char` | **kısmi** | [core-tests/text/char](https://github.com/verum-lang/verum/tree/main/core-tests/text/char) — temel Unicode sınıflandırma ve kodlama yorumlayıcı altında geçer; küçük uç durum gerilemeleri izlenmeye devam etmektedir. |
+| `text/case_fold` | **kararlı** | [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) — yalnızca ASCII büyük/küçük harf katlama (SQLite `NOCASE` anlambilimi; ASCII olmayan baytlar değişmeden geçer) yorumlayıcı altında geçer. |
+| `text/builder` | **kararlı** | [core-tests/text/builder](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder) — artımlı metin oluşturma yorumlayıcı altında geçer. |
+| `text/format` | **kararlı** | [core-tests/text/format](https://github.com/verum-lang/verum/tree/main/core-tests/text/format) — `&Primitive` biçimlendirme yardımcıları için açık yerel başvuru çözme bağlamaları kullanır (aşağıya bakın). |
+| `text/regex` | **kararlı** | [core-tests/text/regex](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex) — saf Verum düzenli ifade derlemesi, arama, yakalama, bölme ve değiştirme yorumlayıcı altında geçer. |
+| `text/tagged_literals` | **kararlı** | [core-tests/text/tagged_literals](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals) — JSON, SQL ve URI etiketli sabitleri için yapısal doğrulayıcılar yorumlayıcı altında geçer. |
+| `text/numeric/decimal` | **kısmi** | [core-tests/text/numeric/decimal](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/decimal) — aritmetik negasyon ve bağımlı işlemler kısmi kalmaktadır. |
+| `text/numeric/bigint` | **kararlı** | [core-tests/text/numeric/bigint](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigint) — keyfi duyarlıklı tamsayı aritmetiği yorumlayıcı altında geçer. |
+| `text/numeric/bigdecimal` | **kısmi** | [core-tests/text/numeric/bigdecimal](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigdecimal) — kurucular ve işaret korumaları geçer; toplama ve çarpma kısmi kalmaktadır. |
+| `text/numeric/rational` | **kararlı** | [core-tests/text/numeric/rational](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/rational) — tam indirgenmiş rasyonel aritmetik yorumlayıcı altında geçer. |
+| `text/numeric/modular` | **kararlı** | [core-tests/text/numeric/modular](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/modular) — EBOB, modüler üs alma/ters/karekök, asallık ve CRT yorumlayıcı altında geçer. |
 
 ### Temel derleyici ve çalışma zamanı kısıtlamaları {#highest-leverage-open-defects}
 

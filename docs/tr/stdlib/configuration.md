@@ -1,55 +1,76 @@
 ---
 sidebar_position: 11
 title: configuration
-description: "Biçimden bağımsız yapılandırma alt sistemi — ConfigValue modeli, FormatRegistry, TOML ve JSON bağdaştırıcıları, yetki denetimli biçimler arası dönüştürme ve ConfigError taksonomisi."
+description: "Biçimden bağımsız yapılandırma alt sistemi — ConfigValue merkezi, FormatRegistry, TOML 1.0 ve JSON bağdaştırıcıları, yetenek denetimli biçimler arası dönüştürme ve ConfigError taksonomisi."
 status: regression-only
 locale: "tr"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "3fe6590c9ca0398f"
+canonicalSha256: "21dbb9d503dc7154"
 slug: "/tr/docs/stdlib/configuration"
 ---
 
 # `core.configuration` — Evrensel yapılandırma alt sistemi {#core-configuration-universal-configuration-subsystem}
 
-Paylaşılan bir `ConfigValue` gösterimi aracılığıyla kayıtlı biçimler arasında
-yapılandırma belgelerini ayrıştırmak, serileştirmek ve dönüştürmek için
-birleştirilmiş bir yüzey.
+`core.configuration`, paylaşılan bir `ConfigValue` gösterimi aracılığıyla biçimler arasında yapılandırma belgelerini ayrıştırmak, serileştirmek ve dönüştürmek için **Katman 2 (data)** düzeyinde birleşik bir yüzey sağlar. Yerleşik bağdaştırıcılar **TOML 1.0** (`core.configuration.toml`) ve **JSON** (`core.configuration.json`) biçimlerini kapsar; özel biçimler ise `ConfigFormat` protokolü aracılığıyla aynı `FormatRegistry` kayıt defterine takılır.
 
-## Mimari özeti {#architecture-summary}
+**`core.configuration` ve `core.encoding` seçimi:**
 
-```text
-┌────────────────────────────────────────────────────────────────────────┐
-│ Katman 3 — giriş noktaları: load_text, dump_text, convert, registry    │
-├────────────────────────────────────────────────────────────────────────┤
-│ Katman 2 — biçim protokolü + kayıt defteri, dönüştürme, hata sınıfları │
-├────────────────────────────────────────────────────────────────────────┤
-│ Katman 1 — yerleşik biçim bağdaştırıcıları (TOML ve JSON)              │
-├────────────────────────────────────────────────────────────────────────┤
-│ Katman 0 — değer (ConfigValue ADT — evrensel merkez)                   │
-└────────────────────────────────────────────────────────────────────────┘
-```
+- İnsan tarafından yazılan yapılandırma dosyaları (bildirimler, servis ayarları, TOML belgeleri), yol/uzantı/MIME üzerinden otomatik biçim algılama ve açık kayıp politikalarıyla yetenek denetimli biçimler arası dönüştürme için `core.configuration` kullanın.
+- Yapılandırma merkezi soyutlamaları olmadan iletim biçimli makine alışverişi (JSON, Base64, onaltılık, varint, JSON Pointer) için doğrudan [`core.encoding`](/tr/docs/stdlib/encoding) kullanın.
 
-Her yapılandırma biçimi `ConfigFormat` protokolünü gerçekler; metni
-`ConfigValue` değerine ayrıştırır ve `ConfigValue` değerini tekrar metne
-serileştirir. Herhangi iki biçim arasındaki dönüştürmeler `ConfigValue`
-üzerinden birleştirilir ve hedef biçimin bildirdiği `FormatCapabilities`
-değerlerine göre doğrulanır.
-
-## Düzen {#layout}
-
-| Dosya | İçeriği |
-|---|---|
-| `mod.vr` | Yeniden dışa aktarımlar, `builtin_registry`, `load_text`, `load_text_for_path`, `dump_text`, `convert` |
-| `value.vr` | `ConfigValue` ADT, yüklemler (`is_*`), erişimciler (`as_*`), `type_name`, yapıcı yardımcıları |
-| `format.vr` | `ConfigFormat`, `ConfigFormatOptions`, `FormatCapabilities`, `FormatRegistry` |
-| `convert.vr` | `LossPolicy`, `ConversionWarning`, `ConvertedDocument`, `convert_value_to_text`, `convert_text`, `validate_conversion` |
-| `error.vr` | `FormatId`, `ConfigError`, `ConfigErrorKind`, `ConfigErrorCategory`, `config_err`, `with_path`, `category` |
-| `toml.vr` | TOML 1.0 ayrıştırıcısı (`parse`, `parse_table`), yazıcısı (`stringify`, `stringify_pretty`) ve `TomlFormat` bağdaştırıcısı |
-| `json.vr` | `core.encoding.json` üzerine kurulu JSON bağdaştırıcısı (`JsonFormat`) (`to_config_value`, `from_config_value`, `from_json_error`) |
-
-## ConfigValue — kategorik merkez {#configvalue-the-categorical-hub}
+## Hızlı başlangıç {#quick-start}
 
 ```verum
+mount core.configuration.{
+    ConfigError, LossPolicy, convert, format_id_json, format_id_toml, load_text_for_path,
+};
+mount core.configuration.value.{as_int, as_string, as_table};
+
+fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
+    // builtin_registry() üzerinden dosya adı uzantısından biçimi otomatik algıla.
+    let doc = load_text_for_path(toml_source, &"Verum.toml")?;
+    let root = as_table(&doc).unwrap();
+    let name = as_string(root.get(&"name").unwrap()).unwrap();
+    let port = as_int(root.get(&"port").unwrap()).unwrap();
+    assert(!name.is_empty());
+    assert(port > 0);
+
+    // Kayıplı zorlamaları reddederek TOML -> JSON dönüştür.
+    let converted = convert(toml_source, &format_id_toml(), &format_id_json(), LossPolicy.Reject)?;
+    Result.Ok(converted.text)
+}
+```
+
+## Modül düzeni {#module-layout}
+
+| Dosya | İçerik |
+| --- | --- |
+| `mod.vr` | Kök yeniden dışa aktarmalar, `builtin_registry`, `load_text`, `load_text_for_path`, `dump_text`, `convert`. |
+| `value.vr` | 14 varyantlı `ConfigValue` ADT, yüklemler (`is_*`), erişiciler (`as_*`), `type_name`, yapıcılar. |
+| `format.vr` | `ConfigFormat`, `ConfigFormatOptions`, `FormatCapabilities`, `FormatRegistry`, arama ve algılama yardımcıları. |
+| `convert.vr` | `LossPolicy`, `ConversionWarning`, `ConvertedDocument`, `convert_value_to_text`, `convert_text`, `validate_conversion`. |
+| `error.vr` | `FormatId`, `ConfigError`, `ConfigErrorKind`, `ConfigErrorCategory`, `config_err`, `with_path`, `category`, `config_error_kind_name` ve kurallı `format_id_*` yardımcıları. |
+| `toml.vr` | TOML 1.0 ayrıştırıcısı (`parse`, `parse_table`), serileştirici (`stringify`, `stringify_pretty`), `TomlValue`, `TomlError`, `TomlErrorKind`, `to_config_value`, `from_config_value`, `TomlFormat`, `toml_format`, `register`. |
+| `json.vr` | `core.encoding.json` üzerinde `json_to_config_value`, `json_from_config_value`, `from_json_error` ve `register_json_format` ile JSON bağdaştırıcısı (`JsonFormat`, `json_format`). |
+
+## Üst düzey giriş noktaları (`core.configuration`) {#top-level-entry-points-core-configuration}
+
+Modül kökü, ilk erişimde TOML ve JSON bağdaştırıcılarını yayımlayan tembel ilklendirilmiş bir tekil kayıt defterini (`builtin_registry()`) sürdürür.
+
+| İşlev | İmza | Davranış |
+| --- | --- | --- |
+| `builtin_registry` | `fn builtin_registry() -> &'static FormatRegistry` | TOML ve JSON ile önceden doldurulmuş paylaşılan kayıt defterini döndürür. |
+| `load_text` | `fn load_text(text: &Text, format_id: &FormatId) -> Result<ConfigValue, ConfigError>` | `format_id` için kayıtlı bağdaştırıcıyı kullanarak `text` girdisini ayrıştırır. |
+| `load_text_for_path` | `fn load_text_for_path(text: &Text, filename: &Text) -> Result<ConfigValue, ConfigError>` | `filename` uzantısından biçimi otomatik algılar ve `text` girdisini ayrıştırır. |
+| `dump_text` | `fn dump_text(value: &ConfigValue, format_id: &FormatId) -> Result<Text, ConfigError>` | `format_id` için kayıtlı bağdaştırıcıyı kullanarak `value` değerini serileştirir. |
+| `convert` | `fn convert(text: &Text, src_id: &FormatId, dst_id: &FormatId, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | `src_id` ile ayrıştırır, `policy` altında yetenek denetimlerini uygular ve `dst_id` ile serileştirir. |
+
+## `ConfigValue` — Evrensel değer merkezi {#configvalue-universal-value-hub}
+
+`ConfigValue`, `Clone` türetir ve yapısal `PartialEq` ile `Eq` uygular. Her biçim bağdaştırıcısı `ConfigValue` içine ayrıştırır ve desteklenen varyantları yeniden metne serileştirir.
+
+```verum
+@derive(Clone)
 public type ConfigValue is
       ConfigNull
     | ConfigBool(Bool)
@@ -67,103 +88,135 @@ public type ConfigValue is
     | ConfigTagged(Text, Heap<ConfigValue>);
 ```
 
-`core.configuration.value` ayrıca tür yüklemleri (`is_null`, `is_bool`,
-`is_int`, `is_float`, `is_number`, `is_string`, `is_bytes`, `is_datetime`,
-`is_duration`, `is_array`, `is_table`, `is_tagged`), `Maybe` döndüren
-erişimciler (`as_bool`, `as_int`, `as_float`, `as_string`, `as_bytes`,
-`as_array`, `as_table`), `type_name` ve yapıcı kısayolları (`null`, `bool_v`,
-`int_v`, `float_v`, `string_v`, `array_v`, `table_v`, `empty_table`,
-`empty_array`) sağlar.
+### Yüklemler, erişiciler ve yapıcılar {#predicates-accessors-and-constructors}
 
-Bir `FormatRegistry`, kayıtlı her bağdaştırıcıyı `Shared<dyn ConfigFormat>`
-arkasında tutar. `get_format`, kayıtlı tanımlayıcısını arar ve aynı
-bağdaştırıcıya bir tutamaç döndürür. Yol, uzantı ve MIME algılaması
-(`detect_by_path`, `detect_by_extension`, `detect_by_mime`) büyük/küçük harfe
-duyarsız olarak karşılaştırır ve kayıt defteri okuma kilidini serbest
-bıraktıktan sonra bağdaştırıcıları çağırır. Eksik bir tanımlayıcı, uzantı veya
-MIME türü `Maybe.None` üretir. Aynı tanımlayıcıyı iki kez kaydetmek `Result.Err`
-döndürür.
+Aşağıdaki tüm işlevler `core.configuration.value` içinde tanımlanır ve `core.configuration` düzeyinde yeniden dışa aktarılır:
 
-Yorumlayıcı, başarılı bir arama ve bağdaştırıcı çağrısının ardından kayıtlı
-bir `dyn ConfigFormat` değerinin son paylaşılan sahibi yok edildiğinde şu anda
-bir hata bildirmektedir.
+| Grup | İşlevler | Notlar |
+| --- | --- | --- |
+| Yüklemler (`&ConfigValue -> Bool`) | `is_null`, `is_bool`, `is_int`, `is_float`, `is_number`, `is_string`, `is_bytes`, `is_datetime`, `is_duration`, `is_array`, `is_table`, `is_tagged` | `is_number` `ConfigInt` veya `ConfigFloat` ile eşleşir; `is_datetime` dört zamansal varyantın tamamıyla eşleşir. |
+| Değer erişicileri | `as_bool(&ConfigValue) -> Maybe<Bool>`, `as_int(&ConfigValue) -> Maybe<Int>`, `as_float(&ConfigValue) -> Maybe<Float>` | `as_float` ayrıca `ConfigInt` değerini `Float` türüne genişletir. |
+| Ödünç alınan erişiciler | `as_string -> Maybe<&Text>`, `as_bytes -> Maybe<&List<Byte>>`, `as_array -> Maybe<&List<ConfigValue>>`, `as_table -> Maybe<&Map<Text, ConfigValue>>` | Yükü klonlamadan ödünç alır. |
+| Tanılama | `type_name(&ConfigValue) -> Text` | `"null"`, `"bool"`, `"int"`, `"float"`, `"string"`, `"bytes"`, `"offset-datetime"`, `"local-datetime"`, `"local-date"`, `"local-time"`, `"duration"`, `"array"`, `"table"` veya `"tagged:<tag>"` döndürür. |
+| Yapıcılar | `null()`, `bool_v(Bool)`, `int_v(Int)`, `float_v(Float)`, `string_v(Text)`, `array_v(List<ConfigValue>)`, `table_v(Map<Text, ConfigValue>)`, `empty_table()`, `empty_array()` | Programatik oluşturma için özlü değer yapıcıları. |
 
-Bağdaştırıcılar kaynak metni `ConfigValue` içine ayrıştırır ve desteklenen
-değerleri tekrar metne serileştirir. Bir çağırıcı, bir bağdaştırıcının ürettiği
-değeri başka bir bağdaştırıcıya geçirebilir.
+## `ConfigFormat`, `FormatCapabilities` ve `FormatRegistry` {#configformat-formatcapabilities-and-formatregistry}
 
-## Biçim protokolü ve seçenekler {#format-protocol-and-options}
+### `ConfigFormat` protokolü ve `ConfigFormatOptions` {#configformat-protocol-and-configformatoptions}
 
-`ConfigFormat`, `Send + Sync` protokolünü genişletir ve bir bağdaştırıcıyı
-`format_id()`, `display_name()`, `extensions()` ve `mime_types()` aracılığıyla
-tanımlar. `parse` ve `stringify` yöntemleri metin ile `ConfigValue` arasında
-dönüştürme yapar. Karşılık gelen `parse_with_options` ve
-`stringify_with_options` yöntemleri bir `&ConfigFormatOptions` argümanı alır.
+Bağdaştırıcıların `FormatRegistry` içinde iş parçacıkları arasında güvenle paylaşılabilmesi için `ConfigFormat`, `Send + Sync` protokolünü genişletir:
 
-`ConfigFormatOptions.payload`, genel (public) bir `ConfigValue` alanıdır.
-`empty_options()` boş bir tablo oluşturur. Yalnızca bu varsayılanı kabul eden
-bağdaştırıcılar `options.require_empty(format_id)` çağrısı yapar. Boş olmayan
-bir tablo veya başka herhangi bir değer; o biçim tanımlayıcısı, sıfır kaynak
-koordinatları ve yol olarak `Maybe.None` ile `ConfigErrorKind.UnsupportedFeature`
-döndürür.
-
-`capabilities()`, çağırıcıların dönüştürme öncesinde inceleyebileceği genel
-alanlara sahip `FormatCapabilities` döndürür. `default_capabilities()`,
-`has_null`, `has_heterogeneous_arrays` ve `single_root` alanlarını `true`
-olarak ayarlar. Yorum koruma, baytlar, göreli ve yerel tarih-saatler, süreler,
-başvurular ve anahtar sırası koruma varsayılan olarak `false` değerindedir.
-Her bağdaştırıcı, kodeğinin desteklediği yetenekleri sağlar.
-
-TOML bağdaştırıcısı (`toml_format()`), `has_heterogeneous_arrays` alanını `true`
-olarak bildirir. Örneğin, `parse_table` işlevi `items = [1, true, "two"]`
-ifadesini sırasıyla bir tam sayı, bir mantıksal değer ve bir metin olarak okur.
-TOML tabloları `Map` kullandığından `preserves_key_order` değeri `false` olur.
-TOML yazıcısı tablo adlarını ve anahtarlarını sıralı düzende yazar ve tablo
-dizileri dahil dizi girdilerinin sırasını korur.
-
-JSON bağdaştırıcısı (`json_format()`) tam sayıları, kayan noktalı sayıları,
-metinleri, mantıksal değerleri, null değerini, dizileri ve nesneleri korur.
-Yazıcısı, sonlu olmayan kayan noktalı sayılar için
-`ConfigErrorKind.InvalidNumber`; baytlar, tarihler ve süreler gibi değerler için
-`ConfigErrorKind.UnsupportedFeature` döndürür. Hatalı biçimlendirilmiş bir
-belge, JSON ayrıştırıcısının satır, sütun ve bayt konumunu taşır.
-
-Biçimler arası dönüştürme için `convert_value_to_text` ve `convert_text`
-hedefin bildirdiği yetenekleri uygular (ve `validate_conversion(value, dst_caps)`
-çıktı yazmadan kaybolacak özellikleri bildirir). `LossPolicy.AcceptWithWarnings`
-ile JSON'a giden bir bayt değeri, standart dolgulu Base64 alfabesinde bir metne
-dönüşür. Döndürülen `ConvertedDocument`, `text` ve `warnings` alanlarını sunar.
-Her `ConversionWarning` özgün `feature` özelliğini, onun `coerced_to`
-dönüştürülmüş gösterimini ve kaynak belgedeki `path` yolunu tanımlar. Hedef
-değeri doğrudan temsil edemediğinde `ConfigErrorKind.LossyConversion` hatası
-döndürmek için `LossPolicy.Reject` veya sessizce zorlamak (coerce) için
-`LossPolicy.Accept` kullanın.
-
-## Üst düzey giriş noktaları {#top-level-entry-points}
-
-`core.configuration`, TOML ve JSON bağdaştırıcılarıyla önceden doldurulmuş,
-tembel başlatılan bir yerleşik kayıt defteri (`builtin_registry()`) ile dört
-kolaylık işlevi dışa aktarır:
-
-```text
-builtin_registry() -> &'static FormatRegistry
-load_text(text: &Text, format_id: &FormatId) -> Result<ConfigValue, ConfigError>
-load_text_for_path(text: &Text, filename: &Text) -> Result<ConfigValue, ConfigError>
-dump_text(value: &ConfigValue, format_id: &FormatId) -> Result<Text, ConfigError>
-convert(text: &Text, src_id: &FormatId, dst_id: &FormatId, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>
+```verum
+public type ConfigFormat is protocol extends Send + Sync {
+    fn format_id(&self) -> FormatId;
+    fn display_name(&self) -> Text;
+    fn extensions(&self) -> List<Text>;
+    fn mime_types(&self) -> List<Text>;
+    fn capabilities(&self) -> FormatCapabilities;
+    fn parse(&self, source: &Text) -> Result<ConfigValue, ConfigError>;
+    fn parse_with_options(&self, source: &Text, options: &ConfigFormatOptions) -> Result<ConfigValue, ConfigError>;
+    fn stringify(&self, value: &ConfigValue) -> Result<Text, ConfigError>;
+    fn stringify_with_options(&self, value: &ConfigValue, options: &ConfigFormatOptions) -> Result<Text, ConfigError>;
+};
 ```
 
-`ConfigFormat` gerçekleyen özel bağdaştırıcılar, `registry_new()` ile
-oluşturulan özel bir kayıt defterine veya `register_format` aracılığıyla
-`builtin_registry()` içine eklenebilir.
+`ConfigFormatOptions` herkese açık bir `payload: ConfigValue` taşır. `empty_options()` boş bir tablo oluşturur; yapılandırılabilir seçenekleri olmayan bağdaştırıcılar `options.require_empty(format_id)` çağırır ve bu da boş olmayan herhangi bir yükte `ConfigErrorKind.UnsupportedFeature` döndürür.
+
+### `FormatCapabilities` {#formatcapabilities}
+
+`FormatCapabilities` türünün her alanı herkese açık bir `Bool` değeridir. `default_capabilities()`, `has_null`, `has_heterogeneous_arrays` ve `single_root` alanlarını etkinleştirir ve diğer tüm alanları `false` yapar:
+
+| Alan | `default_capabilities()` / `JsonFormat` | `TomlFormat` |
+| --- | --- | --- |
+| `preserves_comments` | `false` | `false` |
+| `has_null` | `true` | `false` |
+| `has_bytes` | `false` | `false` |
+| `has_offset_datetime` | `false` | `true` |
+| `has_local_datetime` | `false` | `true` |
+| `has_duration` | `false` | `false` |
+| `has_references` | `false` | `false` |
+| `has_heterogeneous_arrays` | `true` | `true` |
+| `preserves_key_order` | `false` | `false` |
+| `single_root` | `true` | `true` |
+
+### `FormatRegistry` {#formatregistry}
+
+`FormatRegistry`, bir `RwLock` altında `Shared<dyn ConfigFormat>` girdilerini saklar. Aramalar bağdaştırıcı kodunu çalıştırmadan önce `Shared` tutamacını klonlar ve okuma kilidini serbest bırakır. Uzantı, yol ve MIME aramaları ASCII büyük/küçük harf duyarsızdır.
+
+| İşlev | İmza | Açıklama |
+| --- | --- | --- |
+| `registry_new` | `fn registry_new() -> FormatRegistry` | Boş bir özel kayıt defteri oluşturur. |
+| `register_format` | `fn register_format(reg: &FormatRegistry, fmt: Shared<dyn ConfigFormat>) -> Result<(), Text>` | Bir bağdaştırıcıyı kaydeder; yinelenen `format_id` değerlerini reddeder. |
+| `get_format` | `fn get_format(reg: &FormatRegistry, id: &FormatId) -> Maybe<Shared<dyn ConfigFormat>>` | Tam `FormatId` ile arama. |
+| `detect_by_extension` | `fn detect_by_extension(reg: &FormatRegistry, ext: &Text) -> Maybe<Shared<dyn ConfigFormat>>` | Uzantıyı (başta nokta olmadan) büyük/küçük harf duyarsız eşleştirir. |
+| `detect_by_path` | `fn detect_by_path(reg: &FormatRegistry, path: &Text) -> Maybe<Shared<dyn ConfigFormat>>` | Son yol bölümünün uzantısını çıkarır ve eşleştirir. |
+| `detect_by_mime` | `fn detect_by_mime(reg: &FormatRegistry, mime: &Text) -> Maybe<Shared<dyn ConfigFormat>>` | Kayıtlı MIME türünü büyük/küçük harf duyarsız eşleştirir. |
+| `registered_ids` | `fn registered_ids(reg: &FormatRegistry) -> List<FormatId>` | Tüm kayıtlı `FormatId` değerlerinin anlık görüntüsünü alır. |
+
+:::note{title="Yorumlayıcı yıkıcı uyarısı"}
+Yorumlayıcı altında, başarılı bir kayıt defteri araması ve bağdaştırıcı çağrısının ardından son `Shared<dyn ConfigFormat>` sahibinin yok edilmesi şu anda bir temizleme hatası bildirmektedir.
+:::
+
+## Biçimler arası dönüştürme ve `LossPolicy` {#cross-format-conversion-and-losspolicy}
+
+`core.configuration.convert` ayrıştırmayı, yetenek denetimini, zorlamayı (coercion) ve serileştirmeyi birleştirir:
+
+| Öğe | İmza / Alanlar | Açıklama |
+| --- | --- | --- |
+| `LossPolicy` | `Reject`, `Accept`, `AcceptWithWarnings` | Desteklenmeyen hedef özelliklerin başarısız olmasını (`ConfigErrorKind.LossyConversion`), sessizce zorlanmasını veya yapılandırılmış uyarılarla zorlanmasını seçer. |
+| `ConversionWarning` | `{ public feature: Text, public coerced_to: Text, public path: Text }` | Zorlanan tek bir değeri ve nokta/dizin yolunu (kökte `""`) açıklar. |
+| `ConvertedDocument` | `{ public text: Text, public warnings: List<ConversionWarning> }` | Hedef metin artı toplanan uyarılar (`Reject` ve `Accept` altında boştur). |
+| `validate_conversion` | `fn validate_conversion(value: &ConfigValue, dst_caps: &FormatCapabilities) -> List<Text>` | Kaybolacak her değer için `"<path>: <feature>"` girdileri döndüren deneme (dry-run) dolaşımı; boş liste kayıpsız demektir. |
+| `convert_value_to_text` | `fn convert_value_to_text(value: &ConfigValue, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | `value` değerini `policy` altında `dst.capabilities()` özelliklerine zorlar ve dizgeye çevirir. |
+| `convert_text` | `fn convert_text(source: &Text, src: &dyn ConfigFormat, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | `source` girdisini `src` ile ayrıştırır, ardından `dst` içine `convert_value_to_text` çalıştırır. |
+
+`policy` değeri `Accept` veya `AcceptWithWarnings` olduğunda, hedefin `FormatCapabilities` yapısında bulunmayan özellikler şu şekilde zorlanır:
+
+| Kaynak varyant | Denetlenen hedef yeteneği | Zorlanan gösterim |
+| --- | --- | --- |
+| `ConfigNull` | `has_null` | Boş dizge `""` (`coerced_to: "empty-string"`). |
+| `ConfigBytes` | `has_bytes` | Standart dolgulu Base64 dizgesi (`coerced_to: "base64-string"`). |
+| `ConfigOffsetDateTime` | `has_offset_datetime` | RFC 3339 dizgesi (`coerced_to: "string"`). |
+| `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | RFC 3339 dizgesi (`coerced_to: "string"`). |
+| `ConfigDuration` | `has_duration` | Sıkışık süre metni (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`). |
+| `ConfigTagged(tag, payload)` | *(her zaman kayıplı)* | Etiketi soyar ve `payload` yükünü özyinelemeli olarak zorlar (`coerced_to: "untagged-payload"`). |
+| Heterojen `ConfigArray` | `has_heterogeneous_arrays` | Öğe `type_name` dizgelerinden oluşan dizi (`coerced_to: "string-array"`). |
+
+## Yerleşik biçim bağdaştırıcıları {#built-in-format-adapters}
+
+### `core.configuration.toml` — TOML 1.0 {#core-configuration-toml-toml-1-0}
+
+`core.configuration.toml`, yerleşik kaynak sınırlarıyla (derinlik 128, dizge 32 MiB, dizi 1.000.000 öğe, tablo 1.000.000 anahtar) katı bir [TOML 1.0.0](https://toml.io/en/v1.0.0) ayrıştırıcısı ve serileştiricisi uygular.
+
+- **`TomlValue` (10 varyant):** `TomlString(Text)`, `TomlInt(Int)`, `TomlFloat(Float)`, `TomlBool(Bool)`, `TomlOffsetDateTime(Rfc3339Time)`, `TomlLocalDateTime(Rfc3339Time)`, `TomlLocalDate(Rfc3339Time)`, `TomlLocalTime(Rfc3339Time)`, `TomlArray(List<TomlValue>)`, `TomlTable(Map<Text, TomlValue>)`.
+- **`TomlError` ve `TomlErrorKind`:** `TomlError`; `kind(&self) -> &TomlErrorKind` ve `position(&self) -> (Int, Int)` (1 tabanlı satır ve UTF-8 bayt sütunu) sunar ve `Display`, `Debug`, `PartialEq` ile `Eq` uygular. `TomlErrorKind` 16 varyanta sahiptir (`UnexpectedEof`, `UnexpectedChar`, `InvalidEscape`, `InvalidNumber`, `InvalidUnicode`, `InvalidDateTime`, `DuplicateKey`, `DepthLimit`, `StringTooLong`, `TableTooLarge`, `ArrayTooLarge`, `TrailingGarbage`, `EmptyKey`, `KeyAfterValue`, `RedefineSuperTable`, `TypeMismatchInArray`).
+
+| İşlev | İmza | Açıklama |
+| --- | --- | --- |
+| `parse` | `fn parse(source: &Text) -> Result<TomlValue, TomlError>` | Bir TOML belgesini `TomlValue.TomlTable` olarak ayrıştırır. |
+| `parse_table` | `fn parse_table(source: &Text) -> Result<Map<Text, TomlValue>, TomlError>` | Doğrudan kök tablo eşlemesine ayrıştırır. |
+| `stringify` | `fn stringify(value: &TomlValue) -> Text` | Sıkışık satır içi gösterim. |
+| `stringify_pretty` | `fn stringify_pretty(value: &TomlValue) -> Text` | Tablo dizilerinin öğe sırasını korurken anahtarları/alt tabloları sıralayan çok satırlı tablo düzeni. |
+| `to_config_value` | `fn to_config_value(t: &TomlValue) -> ConfigValue` | `ConfigValue` içine kayıpsız gömme. |
+| `from_config_value` | `fn from_config_value(v: &ConfigValue) -> Result<TomlValue, ConfigError>` | Kısmi ters işlem; `ConfigNull`, `ConfigBytes`, `ConfigDuration` ve `ConfigTagged` türlerini `UnsupportedFeature` ile reddeder. |
+| `toml_format` / `TomlFormat` | `fn toml_format() -> TomlFormat` | `ConfigFormat` bağdaştırıcısı (`format_id = "toml"`, uzantı `"toml"`, MIME `"application/toml"` ve `"text/x-toml"`). |
+| `register` | `fn register(reg: &FormatRegistry) -> Result<(), Text>` | `TomlFormat` bağdaştırıcısını `reg` içine kaydeder. |
+
+### `core.configuration.json` — JSON {#core-configuration-json-json}
+
+`core.configuration.json`, `core.encoding.json` modülünü bir `ConfigFormat` bağdaştırıcısı (`format_id = "json"`, uzantı `"json"`, MIME `"application/json"`) olarak sarar. `core.configuration.toml` modülünden farklı olarak dönüştürme yardımcıları `json_` ön ekini taşır:
+
+| İşlev | İmza | Açıklama |
+| --- | --- | --- |
+| `json_format` / `JsonFormat` | `fn json_format() -> JsonFormat` | JSON `ConfigFormat` bağdaştırıcısını oluşturur. |
+| `json_to_config_value` | `fn json_to_config_value(value: &JsonValue) -> ConfigValue` | `JsonInt`, `JsonFloat`, `JsonNull`, dizileri ve nesneleri koruyan kayıpsız gömme. |
+| `json_from_config_value` | `fn json_from_config_value(value: &ConfigValue) -> Result<JsonValue, ConfigError>` | Sonlu olmayan kayan noktalıları (`InvalidNumber`) ve baytlar, tarih-saatler, süreler ile etiketli değerler gibi JSON dışı varyantları (`UnsupportedFeature`) reddeder. |
+| `from_json_error` | `fn from_json_error(error: JsonError) -> ConfigError` | Satır, sütun, bayt konumu ve iletiyi koruyarak `JsonError` hatasını çevirir. |
+| `register_json_format` | `fn register_json_format(registry: &FormatRegistry) -> Result<(), Text>` | `JsonFormat` bağdaştırıcısını `registry` içine kaydeder. |
 
 ## Hata taksonomisi {#error-taxonomy}
 
-Bir `ConfigError`; hatayı bildiren biçimi, yapılandırılmış bir türü ve bir
-iletiyi taşır. Çağırıcılar her alanı doğrudan okuyabilir. Kaynak içinde
-konumlandırılmış bir hata için `line` ve `column` birden başlar. Sütun,
-satırın başından itibaren UTF-8 baytlarını sayar. `byte_offset`, sıfırdan
-başlayarak belgenin başından itibaren baytları sayar.
+Bir `ConfigError`; kaynak `format_id`, yapılandırılmış `kind`, kaynak koordinatları (`line` ve `column` UTF-8 bayt sütunlarıyla 1 tabanlıdır; `byte_offset` 0 tabanlıdır), okunabilir `message` ve isteğe bağlı belge `path` bilgisini taşır:
 
 ```verum
 public type ConfigError is {
@@ -177,47 +230,31 @@ public type ConfigError is {
 };
 ```
 
-`config_err`, `path` alanı `Maybe.None` olarak ayarlanmış bir hata oluşturur.
-`with_path(error, path)` bu belge yoluna sahip bir hata döndürür ve biçim,
-tür, kaynak konumu ve iletiyi korur. `config_error_kind_name(&kind)` kurallı
-varyant adını döndürür ve `category(&kind)` her `ConfigErrorKind` değerini beş
-düzeyli `ConfigErrorCategory` (`EcClient`, `EcUpstream`, `EcResource`,
-`EcConversion`, `EcInternal`) içine eşler.
+- `config_err(format_id, kind, line, column, byte_offset, message) -> ConfigError`, `path` alanını `Maybe.None` olarak ayarlar.
+- `with_path(err: ConfigError, path: Text) -> ConfigError`, diğer tüm alanları korurken `Maybe.Some(path)` ekler.
+- `category(k: &ConfigErrorKind) -> ConfigErrorCategory`, her türü beş düzeyli `ConfigErrorCategory` (`EcClient`, `EcUpstream`, `EcResource`, `EcConversion`, `EcInternal`) içine eşler.
+- `core.configuration.error.config_error_kind_name(k: &ConfigErrorKind) -> Text`, kurallı varyant adını döndürür. `config_error_kind_name` işlevinin **`core.configuration.error`** içinde yer aldığına ve `core.configuration` kökünde yeniden dışa **aktarılmadığına** dikkat edin.
 
-`core.configuration.error` kurallı `FormatId` yardımcılarını
-(`format_id_toml`, `format_id_json`, `format_id_yaml`, `format_id_jsonc`,
-`format_id_json5`, `format_id_ini`, `format_id_properties`, `format_id_hcl`,
-`format_id_hocon`, `format_id_nestedtext`, `format_id_kdl`, `format_id_cue`,
-`format_id_dhall`) sağlar. Yalnızca TOML ve JSON yerleşik bağdaştırıcılarla
-sunulur; kalan tanımlayıcılar özel veya harici bağdaştırıcılar için mevcuttur.
-`core.configuration.json.from_json_error`, bir `JsonError` hatasını bildirilen
-koordinatlarını ve iletisini koruyarak `ConfigError` hatasına çevirir.
+### `FormatId` ve kurallı yardımcılar {#formatid-and-canonical-helpers}
 
-`FormatId` 1–32 ASCII baytı kabul eder: ilki küçük harf `a`–`z` olmalıdır ve
-geri kalanı küçük harfler, rakamlar, `_` veya `-` olabilir. Açık `PartialEq`,
-`Eq`, `Clone`, `Hash` ve `Debug` gerçeklenimlerine sahip iyileştirilmiş
-(refined) bir `Text` türüdür. Karşılaştırma ve karma (hash) hesaplama,
-alttaki metni salt okunur ödünç almalar üzerinden gözlemler; eşit
-tanımlayıcılar metin taşıyıcılarıyla aynı karma değerine sahiptir. İzin
-verilen ASCII alfabesi kaçış gerektiren karakter içermediğinden, hata ayıklama
-biçimlendirmesi doğrulanmış tanımlayıcıyı doğrudan çift tırnak içine alır.
+`FormatId`, 1–32 ASCII baytı kabul eden iyileştirilmiş bir `Text` türüdür: ilk bayt küçük `a`–`z` olmalı, kalan baytlar ise `a`–`z`, `0`–`9`, `_` veya `-` olmalıdır. Doğrudan alttaki `Text` taşıyıcısı üzerinde `PartialEq`, `Eq`, `Clone`, `Hash` ve `Debug` uygular.
 
-`kind`, belirli başarısızlığı tanımlar:
+`core.configuration.error` (kökte yeniden dışa aktarılır) 13 kurallı `FormatId` üreticisi tanımlar: `format_id_toml`, `format_id_json`, `format_id_yaml`, `format_id_jsonc`, `format_id_json5`, `format_id_ini`, `format_id_properties`, `format_id_hcl`, `format_id_hocon`, `format_id_nestedtext`, `format_id_kdl`, `format_id_cue` ve `format_id_dhall`. Yalnızca TOML ve JSON yerleşik bağdaştırıcılarla gelir; kalan tanımlayıcılar `FormatRegistry` ile kaydedilen özel bağdaştırıcılar için ayrılmıştır.
 
-| Grup | Türler |
-|---|---|
-| Sözdizimsel | `UnexpectedEof` `UnexpectedChar` `InvalidEscape` `InvalidNumber` `InvalidUnicode` `InvalidDateTime` `InvalidDuration` `InvalidIndent` `InvalidEncoding` `TrailingGarbage` |
-| Yapısal | `EmptyKey` `DuplicateKey` `KeyAfterValue` `RedefineSuperTable` `TypeMismatchInArray` `UnclosedBlock` |
-| Kaynak sınırları | `DepthLimit` `StringTooLong` `TableTooLarge` `ArrayTooLarge` `TotalSizeExceeded` |
-| Anlamsal / şema | `SchemaViolation` `RefinementViolation` `UnknownField` `ValueOutOfRange` `InvalidReference` `CircularReference` |
-| Dönüştürme | `LossyConversion` `UnsupportedFeature` |
-| G/Ç | `IoFileNotFound` `IoPermissionDenied` `IoOther` |
+### `ConfigErrorKind` varyantları {#configerrorkind-variants}
 
-## Birleştirme örneği {#composition-example}
+| Grup | `ConfigErrorCategory` | Varyantlar |
+| --- | --- | --- |
+| Sözdizimsel | `EcClient` | `UnexpectedEof`, `UnexpectedChar`, `InvalidEscape`, `InvalidNumber`, `InvalidUnicode`, `InvalidDateTime`, `InvalidDuration`, `InvalidIndent`, `InvalidEncoding`, `TrailingGarbage` |
+| Yapısal | `EcClient` | `EmptyKey`, `DuplicateKey`, `KeyAfterValue`, `RedefineSuperTable`, `TypeMismatchInArray`, `UnclosedBlock` |
+| Anlamsal / şema | `EcClient` | `SchemaViolation`, `RefinementViolation`, `UnknownField`, `ValueOutOfRange`, `InvalidReference`, `CircularReference` |
+| Kaynak sınırları | `EcResource` | `DepthLimit`, `StringTooLong`, `TableTooLarge`, `ArrayTooLarge`, `TotalSizeExceeded` |
+| Dönüştürme | `EcConversion` | `LossyConversion`, `UnsupportedFeature` |
+| G/Ç | `EcUpstream` | `IoFileNotFound`, `IoPermissionDenied`, `IoOther` |
 
-Bu işlev, JSON uyumlu değerler içeren bir TOML belgesini dönüştürür. Örneğin,
-`answer = 42` girdisi `{"answer":42}` üretir. İşlemlerden herhangi biri
-başarısız olursa çağırıcı ayrıştırma veya serileştirme hatasını alır.
+## İşlenmiş TOML ↔ JSON örnekleri {#worked-toml-json-examples}
+
+### Doğrudan bağdaştırıcı bileşimi (kayıpsız alt küme) {#direct-adapter-composition-lossless-subset}
 
 ```verum
 mount core.configuration.error.ConfigError;
@@ -231,20 +268,60 @@ fn toml_to_json(source: &Text) -> Result<Text, ConfigError> {
 }
 ```
 
-Süreç ortamının bir anlık görüntüsünü okumak için `core.base.env.vars()`
-kullanın. Her yineleme, bir ad ve değerini içeren bir `(Text, Text)` çifti
-üretir.
+### Uyarılarla yetenek denetimli dönüştürme {#capability-checked-conversion-with-warnings}
+
+Bir TOML belgesi (JSON'da bulunmayan) yerel bir tarih-saat içerdiğinde `LossPolicy.AcceptWithWarnings` bunu bir RFC 3339 dizgesine zorlar ve tam belge yolunu bildirir:
 
 ```verum
-mount core.base.env.{vars};
+mount core.configuration.{
+    ConfigError, ConvertedDocument, LossPolicy, convert_text,
+};
+mount core.configuration.json.json_format;
+mount core.configuration.toml.toml_format;
 
-for (key, value) in vars() {
-    // birleştirme stratejinize göre kendi katmanınıza (overlay) katlayın
+fn export_manifest_json(toml_doc: &Text) -> Result<ConvertedDocument, ConfigError> {
+    let src = toml_format();
+    let dst = json_format();
+    let converted = convert_text(toml_doc, &src, &dst, LossPolicy.AcceptWithWarnings)?;
+    for w in converted.warnings.iter() {
+        print(f"coerced {w.path}: {w.feature} -> {w.coerced_to}");
+    }
+    Result.Ok(converted)
 }
 ```
 
-`core.configuration` içinde yerleşik bir türlenmiş şema yükleyici, özyinelemeli
-katman birleştirici veya ortam değişkeni ara değerleyici (interpolator)
-yoktur. Uygulama kodu varsayılanları, ayrıştırılmış belgeleri ve ortam
-katmanlarını doğrudan `ConfigValue`, `ConfigFormat` ve `core.base.env.vars()`
-kullanarak bir araya getirir.
+### Ortam değişkenlerini katmanlama {#layering-environment-variables}
+
+`core.configuration` yerleşik bir türlenmiş şema bağlayıcısı, özyinelemeli katman birleştirici veya ortam ara değerleyicisi içermez. Ayrıştırılmış `ConfigValue` tablolarını `core.base.env.vars()` ile açıkça birleştirin:
+
+```verum
+mount core.base.env.vars;
+mount core.configuration.{ConfigValue, string_v};
+
+fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
+    for (key, value) in vars() {
+        if key.starts_with(prefix) {
+            let trimmed = key.substring(prefix.len(), key.len()).to_lowercase();
+            table.insert(trimmed, string_v(value));
+        }
+    }
+}
+```
+
+## Durum {#status}
+
+| Dosya | Durum | Notlar |
+| --- | --- | --- |
+| `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`, `ConfigErrorKind`, `ConfigErrorCategory`, `category`, `config_err` ve `with_path`. |
+| `value.vr` | **unverified** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — `ConfigValue` yüklemleri, erişicileri ve eşitliği. |
+| `format.vr` | **unverified** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) ve [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — protokol seçenekleri, yetenekler ve kayıt defteri araması. |
+| `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — `LossPolicy` doğrulaması ve zorlaması. |
+| `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — TOML 1.0 ayrıştırıcısı, yazıcısı ve bildirim fikstürleri. |
+| `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — JSON bağdaştırıcısı gidiş-dönüşü ve hata çevirisi. |
+
+## Ayrıca bakınız {#see-also}
+
+- [`core.encoding`](/tr/docs/stdlib/encoding) — alttaki JSON ve Base64 kodekleri.
+- [`core.time`](/tr/docs/stdlib/time) — `ConfigValue` içine gömülen `Rfc3339Time` ve `Duration` taşıyıcıları.
+- [`core.cog`](/tr/docs/stdlib/cog) — `core.configuration.toml` ile ayrıştırılan paket bildirimleri.
+- [`core.base`](/tr/docs/stdlib/base) — süreç ortamı katmanları için `core.base.env.vars()`.

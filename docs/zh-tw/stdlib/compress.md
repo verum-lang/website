@@ -1,20 +1,24 @@
 ---
 title: "core.compress — 壓縮編解碼器"
-description: "Gzip、原始 DEFLATE、zlib、LZ4、Brotli 與 Zstd 壓縮、受限解碼以及編解碼器選擇。"
+description: "純 Verum Gzip、原始 DEFLATE、zlib、Brotli、Zstd（支援字典）與 LZ4 編解碼器，具備受限解碼、解壓縮炸彈防護與執行時期演算法派送。"
 status: regression-only
 locale: "zh-tw"
 canonicalId: "stdlib/compress"
-canonicalSha256: "4a47c0ada1a1a414"
+canonicalSha256: "1b97a9dd87e413c7"
 slug: "/zh-tw/docs/stdlib/compress"
 ---
 
 # `core.compress` — 壓縮編解碼器 {#core-compress-compression-codecs}
 
-Gzip、原始 DEFLATE、zlib、LZ4、Brotli 與 Zstd 提供以 Verum 撰寫的編碼器與受限解碼器。`Identity` 則在不壓縮的情況下直接複製位元組。
+`core.compress` 在 **Ring 5（domain）** 提供純 Verum 的單次編碼器與受限解碼器，涵蓋 **Gzip**（RFC 1952）、**原始 DEFLATE**（RFC 1951）、**zlib**（RFC 1950）、**Brotli**（RFC 7932）、**Zstandard**（RFC 8878，含原始與經訓練字典）、**LZ4**（有幀與原始區塊），以及 **Identity**（無操作直通）。
 
-## 解碼單一 gzip 成員 {#decode-one-gzip-member}
+每個解碼器皆強制執行明確的正數 `max_output_bytes` 上限以阻擋解壓縮炸彈（decompression bomb），並以交易式方式暫存解碼後的位元組，使任何錯誤皆不會異動呼叫端的目標緩衝區。
 
-這個完整程式會解碼一個固定的 gzip 成員並驗證其輸出。在專案中可使用 `verum run --tier interpret` 執行。
+## 快速入門 {#quick-start}
+
+### 解碼 gzip 成員 {#decode-a-gzip-member}
+
+這個完整程式會解碼一個固定的 gzip 成員並驗證輸出（以 `verum run --tier interpret` 執行）：
 
 ```verum
 mount core.compress.mod_gzip.Gzip;
@@ -22,7 +26,9 @@ mount core.compress.mod_gzip.Gzip;
 fn main() {
     // 包含 "hello\n" UTF-8 位元組的單一完整 gzip 成員。
     let wire: List<Byte> = [
-        31_u8, 139_u8, 8_u8, 0_u8, 0_u8, 0_u8, 0_u8, 0_u8, 2_u8, 19_u8, 203_u8, 72_u8, 205_u8, 201_u8, 201_u8, 231_u8, 2_u8, 0_u8, 32_u8, 48_u8, 58_u8, 54_u8, 6_u8, 0_u8, 0_u8, 0_u8,
+        31_u8, 139_u8, 8_u8, 0_u8, 0_u8, 0_u8, 0_u8, 0_u8, 2_u8, 19_u8,
+        203_u8, 72_u8, 205_u8, 201_u8, 201_u8, 231_u8, 2_u8, 0_u8,
+        32_u8, 48_u8, 58_u8, 54_u8, 6_u8, 0_u8, 0_u8, 0_u8,
     ];
     let mut output: List<Byte> = List.new();
     let count = Gzip.decode_single(wire.as_slice(), 1024, &mut output).unwrap();
@@ -32,104 +38,175 @@ fn main() {
 }
 ```
 
-此範例僅驗證直譯器執行，並不代表每個壓縮操作皆具備原生 AOT 支援。
+### 執行時期 `Content-Encoding` 派送與 Zstd 字典 {#runtime-content-encoding-dispatch-and-zstd-dictionaries}
 
-## 解碼契約 {#decoding-contract}
+```verum
+mount core.compress.{Algorithm, CompressError, decode, encode};
+mount core.compress.mod_zstd.Zstd;
 
-下方的解碼方法接收 `input: &[Byte]`、正數 `max_output_bytes: Int` 與 `out: &mut List<Byte>`，並回傳 `Result<Int, CompressError>`，成功時包含附加的位元組數量。
+fn roundtrip_http_body(header: &Text, payload: &[Byte]) -> Result<List<Byte>, CompressError> {
+    let algo = Algorithm.from_content_encoding(header).unwrap_or(Algorithm.Identity);
+    let mut compressed: List<Byte> = List.new();
+    let _ = encode(algo, payload, 6, &mut compressed)?;
 
-| 方法 | 接受的輸入 |
-|---|---|
-| `Gzip.decode` | 一個或多個連續的完整 gzip 成員。 |
-| `Gzip.decode_single` | 恰好一個完整的 gzip 成員。 |
-| `Deflate.decode` | 一個無容器封裝的完整原始 DEFLATE 串流。 |
-| `Zlib.decode` | 具備有效視窗、標頭與 Adler-32 總和檢查碼的單一 zlib 串流。 |
-| `Lz4.decode` | 完整的 LZ4 訊框，包含可略過訊框（skippable frames）與相依區塊（dependent blocks）。 |
-| `Lz4.decode_raw` | 單一原始 LZ4 區塊。 |
-| `Brotli.decode` | 恰好一個完整的 Brotli 串流。 |
-| `Zstd.decode` | 完整的 Zstandard 訊框，包含串接訊框與可略過訊框。 |
-| `Zstd.decode_with_dict` | 具備共享歷史前綴或已訓練字典的 Zstandard 訊框。 |
+    let mut restored: List<Byte> = List.new();
+    let _ = decode(algo, compressed.as_slice(), 1024 * 1024, &mut restored)?;
+    Result.Ok(restored)
+}
 
-此上限套用於跨所有成員或訊框所附加的位元組總和。先前已存在的輸出位元組會予以保留。失敗時會維持 `out` 不變，即使較早的成員解碼正確而後續成員失敗亦同。解碼器在附加至目的端前會先暫存其輸出，因此應同時為解碼緩衝區與目的端編列記憶體預算，而不應將此 API 視為串流讀取器。
+fn roundtrip_zstd_dict(payload: &[Byte], dict: &[Byte]) -> Result<List<Byte>, CompressError> {
+    let mut wire: List<Byte> = List.new();
+    let _ = Zstd.encode_with_dict(payload, dict, 3, &mut wire)?;
 
-Gzip 解碼會驗證標頭、選用的標頭欄位、標頭 CRC（若存在）、酬載 CRC32 與 ISIZE。DEFLATE 支援未壓縮（stored）、固定霍夫曼（fixed-Huffman）與動態霍夫曼（dynamic-Huffman）區塊。無效的編碼樹、保留符號、不可能的反向參考以及截斷輸入都會遭到拒絕。尾隨位元組（包含零填充）均會被拒絕；`decode_single` 亦會拒絕第二個 gzip 成員。CRC 與長度檢查可偵測資料損毀，但不驗證傳送端身分。
+    let mut plain: List<Byte> = List.new();
+    let _ = Zstd.decode_with_dict(wire.as_slice(), dict, 1024 * 1024, &mut plain)?;
+    Result.Ok(plain)
+}
+```
 
-## Brotli 串流 {#brotli-streams}
+### LZ4 框架與原始區塊 {#lz4-frames-vs-raw-blocks}
 
-對於以 `br` 編碼的 HTTP 內容，請使用 `Algorithm.Brotli`。解碼器會自動使用 [RFC 7932 靜態字典](https://www.rfc-editor.org/rfc/rfc7932.html#section-8)。在串流的視窗內，反向參考可跨越後設區塊（meta-block）邊界。早已存在於 `out` 中的位元組永遠不會進入該歷史記錄。
+當需要帶有區塊與內容 XXH32 核對和的自描述有幀串流時，請使用 `Lz4.encode` / `Lz4.decode`；當外層容器已自行提供分幀與完整性檢查時，則使用 `Lz4.encode_raw` / `Lz4.decode_raw`：
 
-`max_output_bytes` 上限會限制所有後設區塊的合併輸出大小。`Brotli.decode` 會在附加任何位元組前檢查最終填充。截斷、非零填充位元與尾隨資料（包含第二個串流）都會產生 `CorruptInput`。發生錯誤時，`out` 會保留其原始內容。
+```verum
+mount core.compress.CompressError;
+mount core.compress.mod_lz4.Lz4;
 
-直譯器可讀取來自參考 Brotli 工具的串流，並寫出這些工具可解碼的串流。從原始碼編譯解碼器時，LLVM 後端可能會針對 [`br_compressed`](https://github.com/verum-lang/verum/blob/main/core/compress/mod_brotli.vr) 中的緊湊陣列讀取回報 `Unproven native array storage`。若遇到此診斷訊息，請改用 `verum run --tier interpret` 執行專案。
+fn roundtrip_lz4(payload: &[Byte]) -> Result<(List<Byte>, List<Byte>), CompressError> {
+    let mut framed: List<Byte> = List.new();
+    let _ = Lz4.encode(payload, 1, &mut framed)?;
+    let mut from_frame: List<Byte> = List.new();
+    let _ = Lz4.decode(framed.as_slice(), 1024 * 1024, &mut from_frame)?;
 
-## Zstandard 訊框與字典 {#zstandard-frames-and-dictionaries}
+    let mut raw: List<Byte> = List.new();
+    let _ = Lz4.encode_raw(payload, &mut raw)?;
+    let mut from_raw: List<Byte> = List.new();
+    let _ = Lz4.decode_raw(raw.as_slice(), 1024 * 1024, &mut from_raw)?;
 
-一般訊框請使用 `Algorithm.Zstd`。解碼器接受原始區塊、重複位元組區塊與壓縮區塊。它會檢查宣告的內容大小，並在 XXH64 總和檢查碼存在時驗證其低 32 位元。每個訊框皆從全新的歷史記錄開始；目的端先前的內容無法用來滿足反向參考。
+    Result.Ok((from_frame, from_raw))
+}
+```
 
-針對字典壓縮，請呼叫 `Zstd.encode_with_dict(input, dict, level, out)` 與 `Zstd.decode_with_dict(input, dict, max_output_bytes, out)`，並在兩端傳入相同的位元組切片作為 `dict`。已訓練的 [Zstandard 字典](https://www.rfc-editor.org/rfc/rfc8878.html#section-5) 包含識別碼、熵表與初始比對距離。當訊框指定了非零字典識別碼時，缺少識別碼或識別碼不符會產生 `DictionaryMismatch`。原始歷史記錄沒有識別碼，因此請自行追蹤正確的前綴，因為解碼器無法可靠地偵測不同的原始前綴。
+## 選擇編解碼器 {#choosing-a-codec}
 
-## 限制與錯誤 {#limits-and-errors}
-
-在呼叫解碼器前應限制已壓縮輸入的大小，並為應用程式選擇切合實際的輸出預算。正數的展開上限並不能取代對傳入請求大小、並行請求數或解碼位元組內部格式的限制。針對 gzip 壓縮的 tar 封存檔，請先解碼，再搭配其自身的資源策略呼叫[嚴格 tar 讀取器](/zh-tw/docs/stdlib/archive#strict-complete-stream-reading)。
-
-| 錯誤 | 含義 |
-|---|---|
-| `CorruptInput(Text)` | 無效的訊框格式、截斷、總和檢查碼錯誤或壓縮資料損毀。 |
-| `OutputTooLarge { limit }` | 非正數的輸出上限，或展開後超過預算。 |
-| `UnsupportedAlgorithm(Algorithm)` | 為不可用演算法宣告的錯誤。 |
-| `BufferTooSmall { need, have }` | 為固定輸出儲存空間不足宣告的錯誤。 |
-| `InvalidLevel { algo, level }` | 為無效編碼器層級宣告的錯誤。 |
-| `DictionaryMismatch` | 不相容或不可用的字典。 |
-| `IoFailure(Text)` | I/O 錯誤或大小溢位承載（例如 `Zstd.encode` 的大小檢查）。 |
-
-zlib 與 LZ4 介面不接受預設字典；宣告使用字典的串流會以 `DictionaryMismatch` 失敗。
-
-## 選擇壓縮層級 {#choose-a-compression-level}
-
-對 `Gzip.encode`、`Deflate.encode` 與 `Zlib.encode` 而言，層級 0 會不經壓縮直接儲存區塊。層級 1 至 9 設定重複序列的搜尋深度。編碼器會寫出未壓縮或固定霍夫曼區塊。超出範圍的層級將選用層級 6。
-
-`Lz4.encode` 會寫出上限為 64 KiB 的獨立區塊，並附帶區塊與內容總和檢查碼。層級 1 至 12 控制搜尋投入程度；其他值則選用層級 1。當外圍格式已提供訊框封裝且讀取器預期單一區塊時，請使用 `Lz4.encode_raw`。
-
-`Brotli.encode` 接受層級 0 至 11，並使用 22 位元視窗。較高的層級允許使用更大的搜尋表與更短的比對。超出範圍的層級將選用層級 4。請使用 `Brotli.encode_with(input, level, window_bits, out)` 將視窗設為 10 至 24 位元；其他視窗設定將選用 22。
-
-`Zstd.encode` 使用原始區塊、重複位元組區段，以及針對較早位元組的比對。每個壓縮區塊至多寫入一次比對。層級 1–5 與 6–22 分別選用兩種搜尋表大小。低至 −131072 的負數層級會選用較小的表，且搜尋步幅上限為 64 位元組。層級 0 與超出此範圍的值會選用層級 3。該編碼器會省略選用的內容總和檢查碼。層級數字並不代表與其他編碼器相同的壓縮率。
+| 編解碼器 | 完整性檢查 | 字典支援 | 典型使用情境 |
+| --- | --- | --- | --- |
+| `Gzip` | CRC-32 + ISIZE（加上選用標頭 CRC-16） | 無 | HTTP `Content-Encoding: gzip`、`.tar.gz` 封存檔、可攜式工具互通。 |
+| `Deflate` | 無 | 無 | 置於較高層容器內的原始 RFC 1951 串流（WebSocket permessage-deflate、zip）。 |
+| `Zlib` | Adler-32 | 拒絕（`DictionaryMismatch`） | PNG `IDAT` 串流與 RFC 1950 分幀酬載。 |
+| `Brotli` | 位元串流驗證 | 內嵌 RFC 7932 靜態字典 | 用於 HTML、CSS、JavaScript 與 JSON 資源的 HTTP `Content-Encoding: br`。 |
+| `Zstd` | 選用 XXH64（解碼時驗證） | 原始歷史前綴或經訓練的 RFC 8878 字典 | `.tar.zst` 封裝、RPC 酬載、資料庫頁面、小型訊息字典。 |
+| `Lz4` | XXH32（有幀模式）／無（原始模式） | 拒絕（`DictionaryMismatch`） | 延遲敏感管線、IPC/RDMA 緩衝區、日誌區塊。 |
+| `Identity` | 無 | 無 | 具備相同 `max_output_bytes` 防護的直通協商後備方案。 |
 
 ## 模組配置 {#module-layout}
 
-| 模組 | 型別與操作 |
-|---|---|
-| `core.compress` | `Algorithm`、`CompressError`、`Codec`、`encode`、`decode`。 |
-| `core.compress.mod_gzip` | `Gzip`、`Deflate`、`Zlib`。具 gzip 與 zlib 訊框封裝的共用 DEFLATE 編碼器與解碼器。 |
-| `core.compress.mod_brotli` | `Brotli.encode`、`Brotli.encode_with` 與 `Brotli.decode`。 |
-| `core.compress.mod_zstd` | Zstandard 訊框、原始歷史記錄與已訓練字典。 |
-| `core.compress.mod_lz4` | LZ4 訊框與原始區塊。 |
+| 模組 | 匯出內容 | 核對和 / 分幀 |
+| --- | --- | --- |
+| `core.compress` | `Algorithm`、`CompressError`、`Codec` 協定、自由函式 `encode` 與 `decode`。 | 橫跨所有編解碼器與 `Identity` 的執行時期派送器。 |
+| `core.compress.mod_gzip` | `Gzip`、`Deflate`、`Zlib`。 | 共用 DEFLATE 編解碼器；gzip 使用 CRC-32 + ISIZE，zlib 使用 Adler-32。 |
+| `core.compress.mod_brotli` | `Brotli`（`encode`、`encode_with`、`decode`）。 | RFC 7932 位元串流 + 內嵌靜態字典。 |
+| `core.compress.mod_zstd` | `Zstd`（`encode`、`decode`、`encode_with_dict`、`decode_with_dict`）。 | RFC 8878 訊框、XXH64 內容核對和驗證、原始與經訓練字典。 |
+| `core.compress.mod_lz4` | `Lz4`（`encode`、`decode`、`encode_raw`、`decode_raw`）。 | LZ4 標準／可略過訊框（XXH32 區塊與內容核對和）+ 原始區塊。 |
 
-Verum 實作在 gzip 使用 CRC32、在 zlib 使用 Adler-32、在 LZ4 使用 XXH32，並在 Zstandard 訊框使用 XXH64。請分別檢查每個原生可執行檔的相依性。
+## `Algorithm` 與 HTTP 協商 {#algorithm-and-http-negotiation}
 
-## 演算法選擇 {#algorithm-selection}
+`Algorithm` 具有七個變體，並實作 `Display`、`Debug`、`PartialEq` 與 `Eq`：
 
-`Algorithm` 包含 `Gzip`、`Deflate`、`Zlib`、`Brotli`、`Zstd`、`Lz4` 與 `Identity`。`content_encoding()` 會回傳 HTTP 權杖；`Algorithm.from_content_encoding(&Text)` 會不區分大小寫地解析權杖，對未知權杖則回傳 `Maybe.None`。
+| 變體 | `content_encoding(self)` | `Algorithm.from_content_encoding(token)` | 備註 |
+| --- | --- | --- | --- |
+| `Algorithm.Gzip` | `"gzip"` | 符合 `"gzip"`（ASCII 不區分大小寫） | 包裝 DEFLATE 的 RFC 1952 容器。 |
+| `Algorithm.Deflate` | `"deflate"` | 符合 `"deflate"` | 原始 RFC 1951 DEFLATE（無包裝器）。 |
+| `Algorithm.Zlib` | `"deflate"` | *（請明確選用 `Algorithm.Zlib`）* | RFC 1950 zlib 容器；與 `Deflate` 共用 HTTP 權杖。 |
+| `Algorithm.Brotli` | `"br"` | 符合 `"br"` | RFC 7932 高密度文字最佳化編解碼器。 |
+| `Algorithm.Zstd` | `"zstd"` | 符合 `"zstd"` | RFC 8878 可調速度／壓縮比編解碼器。 |
+| `Algorithm.Lz4` | `"lz4"` | 符合 `"lz4"` | 高速訊框／區塊編解碼器。 |
+| `Algorithm.Identity` | `"identity"` | 符合 `"identity"` | 無操作直通。 |
 
-| 演算法 | 權杖 |
-|---|---|
-| `Gzip` | `gzip` |
-| `Deflate`, `Zlib` | `deflate` |
-| `Brotli` | `br` |
-| `Zstd` | `zstd` |
-| `Lz4` | `lz4` |
-| `Identity` | `identity` |
+未知權杖會回傳 `Maybe.None`。由於 HTTP 的 `"deflate"` 權杖具有歧義，`from_content_encoding` 會將其對應至原始 `Algorithm.Deflate`；當對端使用 zlib 分幀時，請明確選用 `Algorithm.Zlib`。
 
-此輔助函式會將模稜兩可的 `deflate` 權杖對應至原始 `Deflate`。當協定需要 zlib 訊框封裝時，請明確選擇 `Algorithm.Zlib`。
+## `Codec` 協定與單元編解碼器結構 {#codec-protocol-vs-unit-codec-structs}
 
-## 協定與分派 {#protocol-and-dispatch}
+`core.compress` 定義了一個單次使用的 `Codec` 協定以及自由執行時期派送函式：
 
-`Codec` 宣告了一個 `ALGORITHM` 關聯常數以及 `encode` 與 `decode` 方法。編碼接受一個層級；解碼接受一個輸出上限。兩者皆接受一個位元組切片與可變輸出列表，並透過 `Result<Int, CompressError>` 回傳附加的位元組數量。內建編解碼器單元型別（`Gzip`、`Deflate`、`Zlib`、`Brotli`、`Zstd`、`Lz4`）將 `ALGORITHM`、`encode` 與 `decode` 公開為固有項目（inherent items），而非 `implement Codec for ...` 區塊。
+```verum
+public type Codec is protocol {
+    const ALGORITHM: Algorithm;
+    fn encode(input: &[Byte], level: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+    fn decode(input: &[Byte], max_output_bytes: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+};
 
-將 `Algorithm` 傳入自由函式 `encode` 與 `decode` 可於執行時期選擇編解碼器。使用 `Algorithm.Identity` 時，兩個函式都會將輸入位元組附加至既有的目的端。解碼需要正數上限；若輸入超過該上限，可比對 `CompressError.OutputTooLarge { limit }` 以讀取所提供的上限值，目的端仍會完整保留其先前的位元組。
+public fn encode(algo: Algorithm, input: &[Byte], level: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+public fn decode(algo: Algorithm, input: &[Byte], max_output_bytes: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+```
 
-## 延伸閱讀 {#see-also}
+:::note{title="內建單元編解碼器結構上的固有方法"}
+內建編解碼器單元型別（`Gzip`、`Deflate`、`Zlib`、`Brotli`、`Zstd`、`Lz4`）將 `ALGORITHM`、`encode`、`decode` 與編解碼器專屬擴充功能公開為固有項目（inherent items），而非透過 `implement Codec for ...` 區塊。當演算法於編譯期已知時請直接呼叫（例如 `Gzip.encode(...)`），若需執行時期派送則請使用 `core.compress.encode(algo, ...)` 與 `core.compress.decode(algo, ...)`。
+:::
 
-- [封存打包](/zh-tw/docs/stdlib/archive) — 已解碼位元組內的具名項目。
-- [編碼格式](/zh-tw/docs/stdlib/encoding) — 資料表示法，包含 JSON 與 Base64。
-- [網路通訊](/zh-tw/docs/stdlib/net) — HTTP 整合與傳輸。
-- [解碼器實作](https://github.com/verum-lang/verum/blob/main/core/compress/mod_gzip.vr)
+## 編解碼器方法與壓縮等級 {#codec-methods-and-compression-levels}
+
+所有編碼器皆回傳 `Result<Int, CompressError>`，攜帶附加至 `out` 的位元組數。所有解碼器皆接收 `input: &[Byte]`、正數 `max_output_bytes: Int` 與 `out: &mut List<Byte>`，並回傳附加的已解碼位元組計數。
+
+| 編解碼器 | 方法 | 等級（預設 / 超出範圍後備值） | 解碼行為 |
+| --- | --- | --- | --- |
+| `Gzip` | `encode`、`decode`、`decode_single` | `0` 為儲存、`1..=9` 為搜尋深度（預設與後備值為 `6`）。 | `decode` 讀取 1 個以上連續完整的 gzip 成員；`decode_single` 僅接受單一成員。驗證標頭 CRC16（若有）、酬載 CRC-32 與 ISIZE。拒絕包含零填補在內的尾隨位元組。 |
+| `Deflate` | `encode`、`decode` | `0` 為儲存、`1..=9` 為搜尋深度（預設與後備值為 `6`）。 | 解碼單一完整的原始 DEFLATE 串流（儲存、固定霍夫曼與動態霍夫曼區塊）；拒絕尾隨位元組。 |
+| `Zlib` | `encode`、`decode` | `0` 為儲存、`1..=9` 為搜尋深度（預設與後備值為 `6`）。 | 解碼單一 zlib 串流，驗證 CMF/FLG 檢查位元與 Adler-32 尾部。帶有預設字典的串流會以 `DictionaryMismatch` 失敗。 |
+| `Brotli` | `encode`、`encode_with(input, level, window_bits, out)`、`decode` | `0..=11`（預設與後備值為 `4`）；`window_bits` `10..=24`（預設與後備值為 `22`）。 | 使用內嵌靜態字典解碼單一完整的 RFC 7932 串流；拒絕非零最終填補位元與尾隨位元組。 |
+| `Zstd` | `encode`、`decode`、`encode_with_dict`、`decode_with_dict` | `1..=22` 與負數快速等級 `-131072..=-1`（預設、`0` 與後備值為 `3`）。 | 解碼串接的標準與可略過訊框，當存在時驗證宣告的內容大小與 XXH64 核對和。編碼器每個壓縮區塊至多寫入一個比對並省略選用核對和。 |
+| `Lz4` | `encode`、`decode`、`encode_raw`、`decode_raw` | `1..=12`（預設與後備值為 `1`）。 | `encode` 寫入帶有區塊與內容 XXH32 核對和的獨立 64 KiB 區塊。`decode` 讀取標準與可略過訊框（含相依區塊）；預設字典 ID 會以 `DictionaryMismatch` 失敗。`encode_raw`/`decode_raw` 操作於單一無幀區塊。 |
+
+### Zstandard 字典 {#zstandard-dictionaries}
+
+`Zstd.encode_with_dict(input, dict, level, out)` 與 `Zstd.decode_with_dict(input, dict, max_output_bytes, out)` 同時接受經訓練的 [RFC 8878 字典](https://www.rfc-editor.org/rfc/rfc8878.html#section-5)（帶有魔數 `0xec30a437`、非零字典 ID、熵表與重複偏移量）或原始歷史前綴：
+
+- 經訓練字典會將其 ID 嵌入訊框標頭；遺失或不匹配的 ID 會產生 `CompressError.DictionaryMismatch`。
+- 原始前綴不攜帶 ID；呼叫端必須在編碼與解碼兩端提供完全相符的位元組切片。
+
+## 解壓縮炸彈防護與交易式語意 {#decompression-bomb-protection-and-transactional-semantics}
+
+每個解碼器皆強制執行三項安全不變量：
+
+1. **強制性正數上限：** `max_output_bytes <= 0` 會立即以 `CompressError.OutputTooLarge { limit: max_output_bytes }` 失敗。此上限限制跨所有串接成員或訊框所附加的總位元組數。
+2. **交易式輸出：** 解碼器會先在內部緩衝區暫存解碼後的位元組，唯有在所有分幀、核對和與尾隨位元組檢查皆成功後才附加至 `out`。任何失敗——即使發生在先前成員已成功之後的第二個成員上——皆會維持 `out` 原有位元組不變。
+3. **隔離的歷史記錄：** 呼叫前已存在於 `out` 中的位元組對 LZ77 反向參考（back-reference）永遠不可見。
+
+:::caution{title="記憶體預算與分層限制"}
+由於解碼器會在附加至 `out` 前暫存解碼輸出，解碼期間的峰值記憶體用量最高可達已解碼酬載大小的兩倍。解碼前請務必限制壓縮輸入的大小、選擇切合實際的 `max_output_bytes`，且針對如 `.tar.gz` 等壓縮封存檔，在解壓縮後請搭配[嚴格 tar 讀取器](/zh-tw/docs/stdlib/archive#strict-complete-stream-reading)及其自身的 `TarReadLimits`。核對和（CRC-32、Adler-32、XXH32、XXH64）僅能偵測資料損毀，無法鑑別不可信的傳送端。
+:::
+
+## 錯誤分類 {#error-taxonomy}
+
+`CompressError` 實作 `Display`、`Debug`、`PartialEq` 與 `Eq`：
+
+| 變體 | 公開欄位 / 酬載 | 回傳時機 |
+| --- | --- | --- |
+| `CorruptInput` | `(Text)` | 錯誤的魔數、無效的標頭／樹／反向參考、截斷、核對和不符、非零填補或尾隨位元組。 |
+| `OutputTooLarge` | `{ public limit: Int }` | `max_output_bytes <= 0`、解壓後超過 `max_output_bytes` 或輸出串列大小溢位。 |
+| `DictionaryMismatch` | *（無）* | 遺失／不匹配的 Zstd 字典 ID，或 zlib／LZ4 串流中設定了預設字典旗標。 |
+| `UnsupportedAlgorithm` | `(Algorithm)` | 為不可用的演算法宣告的錯誤。 |
+| `BufferTooSmall` | `{ public need: Int, public have: Int }` | 為固定輸出儲存空間不足宣告的錯誤。 |
+| `InvalidLevel` | `{ public algo: Algorithm, public level: Int }` | 為無效編碼器等級宣告的錯誤。 |
+| `IoFailure` | `(Text)` | I/O 錯誤或大小上限溢位（例如 `Zstd.encode` 大小檢查）。 |
+
+## 目前限制 {#current-limitations}
+
+- **Brotli 原生 AOT 原始碼建置診斷：** 在直譯器下，`Brotli` 可正常編解碼參考串流。透過 LLVM 後端編譯 `core/compress/mod_brotli.vr` 中的 `br_compressed` 時可能會回報 `Unproven native array storage`；受影響的專案請以 `verum run --tier interpret` 執行。
+- **單次緩衝 API：** 尚未提供串流式 `Read`/`Write` 包裝配接器；編解碼器操作於完整的記憶體內切片與 `List<Byte>` 緩衝區。
+
+## 狀態 {#status}
+
+| 檔案 | 狀態 | 備註 |
+| --- | --- | --- |
+| `mod.vr` | **regression-only** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — `Algorithm` 權杖、不區分大小寫剖析與 `CompressError` 涵蓋。 |
+| `mod_gzip.vr` | **stable** | [core-tests/compress/mod_gzip](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_gzip) — 直譯器下的原始 DEFLATE、多成員 gzip、CRC/ISIZE 失敗與 zlib。 |
+| `mod_lz4.vr` | **stable** | [core-tests/compress/mod_lz4](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_lz4) — 直譯器下的原始區塊、有幀串流、上限、損毀偏移量與 XXH32 核對和。 |
+| `mod_brotli.vr` | **stable** | [core-tests/compress/mod_brotli](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_brotli) — 直譯器下的靜態字典轉換、區塊上下文、解碼上限與畸形串流。 |
+| `mod_zstd.vr` | **stable** | [core-tests/compress/mod_zstd](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_zstd) — 直譯器下的核對和、原始／經訓練字典、串接訊框、霍夫曼／FSE 解碼與上限。 |
+
+## 另請參閱 {#see-also}
+
+- [`core.archive`](/zh-tw/docs/stdlib/archive) — 建構於 `core.compress` 之上的 tar 封裝。
+- [`core.encoding`](/zh-tw/docs/stdlib/encoding) — JSON、Base64、hex 與 varint 編解碼器。
+- [`core.net`](/zh-tw/docs/stdlib/net) — HTTP `Content-Encoding` 傳輸整合。

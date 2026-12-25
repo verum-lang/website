@@ -1,41 +1,28 @@
 ---
 sidebar_position: 1
 title: "Weft — khung máy chủ có thể kiểm chứng"
-description: "Service / Layer / Handler / Router, tầng truyền tải, định tuyến theo kiểu tinh chỉnh, tích hợp bộ giám sát, mô phỏng tất định, bộ lọc WASM, định danh SPIFFE. Khung máy chủ Verum."
+description: "Service / Layer / Handler / Router, tầng truyền tải, định tuyến theo kiểu tinh chỉnh, tích hợp bộ giám sát, mô phỏng tất định, bộ lọc WASM và định danh SPIFFE."
+status: regression-only
+status_detail: "Nhánh gộp core-tests/net/weft chỉ giữ mức bao phủ regression-only; các bộ kiểm thử mô-đun con riêng lẻ của Weft vẫn chưa được xác minh, và việc phục vụ listener/tắt máy đầu-cuối ở mã gốc cần xác thực riêng biệt."
 locale: "vi"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "1b631d6780e2e25e"
+canonicalSha256: "4f2027619f856b43"
 slug: "/vi/docs/stdlib/net/weft/overview"
 ---
 
-# `core.net.weft` {#core-net-weft}
+# `core.net.weft` — Khung máy chủ Weft {#core-net-weft-weft-server-framework}
 
-Weft (lấy từ *weft* của người thợ dệt — sợi ngang đan các sợi dọc thành
-tấm vải) là khung máy chủ của Verum. Nó kết hợp các lớp dịch vụ có thể lắp ghép
-và định tuyến với các tuyến đường dẫn theo kiểu tinh chỉnh, kiểm tra thuộc tính tính toán trên
-middleware, máy trạng thái giao thức định kiểu phụ thuộc, giám sát theo phong cách OTP,
-và các nursery kết nối đồng thời có cấu trúc.
+Weft (**Ring 5 — domain** trong `core/rings.toml`) là khung máy chủ HTTP và middleware định kiểu của Verum. Nó kết hợp các đường ống `Service`/`Layer` có thể lắp ghép và định tuyến cây cơ số (radix-tree) với xác thực đường dẫn kiểm tra vị từ (`refined_routes`), các thuộc tính tính toán được trình biên dịch suy diễn trên middleware, cơ chế giám sát theo phong cách OTP (`core.runtime.supervisor`) và các nursery kết nối đồng thời có cấu trúc.
 
 :::caution{title="Phạm vi bao phủ của listener và tắt máy"}
+Các cơ chế kiểm soát chuyên biệt của trình thông dịch và mã gốc bảo toàn trạng thái đã lưu thông qua `Shared<AtomicBool>` và `Shared<AtomicInt>`. Các kiểm tra nguyên tử này không thiết lập được một vòng đời listener, hủy bỏ hay tắt máy hoàn chỉnh.
 
-Các cơ chế kiểm soát chuyên biệt của trình thông dịch và mã gốc bảo toàn giá trị đã lưu thông qua
-`Shared<AtomicBool>` và `Shared<AtomicInt>`. Các kiểm tra nguyên tử này không
-chứng minh được một vòng đời listener, hủy bỏ hay tắt máy hoàn chỉnh.
-
-Các cơ chế kiểm soát HTTP của trình thông dịch bao phủ phản hồi nhị phân, hạn chót tiêu đề và
-việc hủy trước khi đọc. Thời gian sống của guard mutex vẫn chưa hoàn chỉnh, và
-việc lan truyền hủy bỏ ở mã gốc cùng việc phục vụ đầu-cuối (end-to-end) đòi hỏi xác thực
-riêng biệt. Hãy coi các API bên dưới như các hợp đồng chịu các giới hạn đó; xem
-[phạm vi bao phủ backend bất đồng bộ](/vi/docs/stdlib/async#backend-coverage) và
-[thời gian sống của guard](/vi/docs/language/async-concurrency#mutex-rwlock).
+Các cơ chế kiểm soát HTTP của trình thông dịch bao phủ phản hồi nhị phân, hạn chót tiêu đề và việc hủy trước khi đọc. Thời gian sống của guard mutex vẫn chưa hoàn chỉnh, và việc lan truyền hủy bỏ ở mã gốc cùng việc phục vụ đầu-cuối đòi hỏi xác thực riêng biệt. Hãy coi các API bên dưới như các hợp đồng chịu các giới hạn đó; xem [phạm vi bao phủ backend bất đồng bộ](/vi/docs/stdlib/async#backend-coverage) và [thời gian sống của guard](/vi/docs/language/async-concurrency#mutex-rwlock).
 :::
-
-Trang này là tài liệu tra cứu điều hướng của khung. Mỗi mục
-ánh xạ một nhóm tính năng tới mô-đun `core/net/weft/*.vr` triển khai nó.
 
 ## Kim tự tháp kiến trúc {#architectural-pyramid}
 
-```
+```text
 +-------------------------------------------------------------+
 | L6  ỨNG DỤNG          mã người dùng: handler, DI, nghiệp vụ |
 +-------------------------------------------------------------+
@@ -45,96 +32,80 @@ Trang này là tài liệu tra cứu điều hướng của khung. Mỗi mục
 +-------------------------------------------------------------+
 | L3  GIAO THỨC         HTTP/1.1 / HTTP/2 / HTTP/3 / WS / RPC |
 +-------------------------------------------------------------+
-| L2  KẾT NỐI           nursery bao bọc Transport + FSM       |
+| L2  KẾT NỐI           nursery bọc Transport + FSM           |
 +-------------------------------------------------------------+
 | L1  TRUYỀN TẢI        TcpStream / TlsStream / QuicStream    |
 +-------------------------------------------------------------+
 | L0  REACTOR           IoEngine: io_uring / kqueue / IOCP    |
 +-------------------------------------------------------------+
-| S   GIÁM SÁT          cây giám sát bao bọc L0..L5           |
+| S   GIÁM SÁT          cây supervisor bọc L0..L5             |
 +-------------------------------------------------------------+
 ```
 
-Tầng `S` không phải là một lớp xếp chồng khác mà là một trục trực giao: bất kỳ nút nào
-từ L0 (reactor) đến L6 (nghiệp vụ) đều có thể là một tiến trình con được giám sát trong một
-cây OTP. Cây này được mô tả theo lối khai báo trong `fn main()` gốc
-và được xác thực bằng kiểu tại thời điểm biên dịch.
+Giám sát (`S`) là trực giao: bất kỳ nút nào từ L0 (reactor) đến L6 (ứng dụng) đều có thể là một tiến trình con được giám sát trong cây OTP khai báo tại `fn main()`.
 
 ## Bản đồ mô-đun {#module-map}
 
-| Mô-đun | Tệp | Mục đích |
-|---|---|---|
-| `service` | `core/net/weft/service.vr` | `Service<Req,Resp>` + `Layer<Inner>` + `ServiceBuilder<S>` + lớp `Identity`. |
-| `error` | `core/net/weft/error.vr` | Giao thức `IntoResponse`, hệ thống phân loại `WeftError`, `WeftErrorCategory`, `ExtractRejection`. |
-| `response_ext` | `core/net/weft/response_ext.vr` | Các hàm tự do tạo phản hồi: `resp_status`, `resp_ok`, `resp_text`, `resp_json`, `resp_not_found`, `resp_bad_request`, `resp_internal_error`, `resp_with_header`, `resp_with_body_text`, `resp_with_body_bytes`. |
-| `handler` | `core/net/weft/handler.vr` | `WeftRequest`, giao thức `Handler`, các trình trích xuất (`PathParam<T>`, `QueryParam<T>`, `BodyBytes`, `BodyText`), `ClosureHandler`. |
-| `json_extractor` | `core/net/weft/json_extractor.vr` | Trình trích xuất `Json<T>` với năm cổng kiểm tra (content-type / giới hạn kích thước / UTF-8 / phân tích cú pháp / hiện thực hóa) cộng với giao thức `JsonDeserialize<T>`. |
-| `router` | `core/net/weft/router.vr` | Bộ định tuyến cây radix: `route()`, `get()`, `post()`, `put()`, `delete()`, `patch()`, `nest()`, `fallback()`. |
-| `transport` | `core/net/weft/transport.vr` | Giao thức song công theo byte `WeftTransport`, `WeftReadError`, `WeftReadFuture<T>`, `read_until`, và bản triển khai bao phủ cho `TcpStream`. |
-| `connection` | `core/net/weft/connection.vr` | Đường ống HTTP/1.1 theo từng kết nối (keep-alive, đầu vào phân đoạn chunked, hạn chót, xả kết nối, `serve_http1`). |
-| `listener` | `core/net/weft/listener.vr` | `Server<H>` cùng vòng lặp chấp nhận kết nối, giao thức `ConnectionRunner`, `PlainHttp1Runner`, `SO_REUSEPORT`, tắt máy hai pha. |
-| `io_uring_accept` | `core/net/weft/io_uring_accept.vr` | `IoUringAcceptConfig`, `IoUringAcceptStrategy`, `BlockingAcceptStrategy`, `MultiShotAcceptStrategy`, `select_accept_strategy`. |
-| `app` | `core/net/weft/app.vr` | `WeftApp.new(handler).bind(addr)` cộng với `child_spec()` để tích hợp bộ giám sát. |
-| `tls` | `core/net/weft/tls.vr` | `TlsTransport` + `TlsHttp1Runner` + `Server<H>.serve_tls(cfg)`, tái sử dụng `core.net.tls`. |
-| `http2` | `core/net/weft/http2.vr` | `Http2Limits` (giá trị mặc định nghiêm ngặt chống Rapid-Reset), `Http2cRunner`, `Server.serve_h2c()`. |
-| `http3` | `core/net/weft/http3.vr` | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, giá trị mặc định TLS lai hậu lượng tử. |
-| `h3` | `core/net/weft/h3.vr` | `WarpQuicConfig`, `WarpH3Server<H>`, `WarpRequestHandler<H>` — bộ thích ứng máy chủ HTTP/3 trên `core.net.h3.server`. |
-| `h3_conversion` | `core/net/weft/h3_conversion.vr` | Các hàm trợ giúp chuyển đổi HTTP/3 độc lập tầng truyền tải (`h3_to_weft_request`, `weft_to_h3_response`, `error_to_h3_response`). |
-| `h3_priority` | `core/net/weft/h3_priority.vr` | Mức ưu tiên mở rộng RFC 9218 — độ khẩn 0..7 + cờ tăng dần (`PrioritySlot`, `extract`, `header_is_valid`). |
-| `zero_rtt_gate` | `core/net/weft/zero_rtt_gate.vr` | `ZeroRttGateLayer` áp dụng một chính sách lên các yêu cầu được đánh dấu là dữ liệu sớm (early data). Các yêu cầu bị từ chối nhận HTTP 425 theo mặc định. Các yêu cầu được chuyển tiếp giữ nguyên kiểu lỗi của handler bên trong. |
-| `websocket` | `core/net/weft/websocket.vr` | Bắt tay đầy đủ RFC 6455, tái lắp ghép CONT, tự động PONG, phản hồi Close, `WsServer<H>`. |
-| `rpc` | `core/net/weft/rpc.vr` | Connect-RPC (tương thích dây truyền với gRPC) — 17 mã trạng thái cộng ánh xạ HTTP cộng `rpc_unary()`. |
-| `arena_pool` | `core/net/weft/arena_pool.vr` | Thuê arena theo từng yêu cầu với đặt lại khi thả theo RAII; vô hiệu hóa theo thế hệ O(1) được hỗ trợ bởi CBGR. |
-| `bufpool` | `core/net/weft/bufpool.vr` | Bể bộ đệm byte khe cố định (`BufferPool`, `BufferHandle` affine) hỗ trợ `register_with_iouring` / `unregister_iouring` trên Linux và các khe bể thông thường trên các mục tiêu khác. |
-| `backpressure` | `core/net/weft/backpressure.vr` | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer` (chấp nhận theo thời gian lưu trú), `WfqLayer` công bằng theo đối tượng thuê (tenant). |
-| `adaptive` | `core/net/weft/adaptive.vr` | `AdaptiveConcurrencyLayer` — bản chuyển thể thuật toán Vegas. |
-| `timeout` | `core/net/weft/timeout.vr` | `TimeoutLayer.ms(N)` lan truyền hạn chót theo từng yêu cầu. |
-| `tracing` | `core/net/weft/tracing.vr` | Lan truyền W3C Trace Context, `TracingLayer`. |
-| `metrics` | `core/net/weft/metrics.vr` | Sổ đăng ký định dạng văn bản Prometheus, các chỉ số chuẩn RPS / biểu đồ tần suất độ trễ / số kết nối. |
-| `metrics_otlp` | `core/net/weft/metrics_otlp.vr` | Trình xuất đẩy OTLP/gRPC + OTLP/HTTP+JSON, móc lấy mẫu dựa trên phần đuôi (tail-based sampling), gắn exemplar. |
-| `health` | `core/net/weft/health.vr` | Trạng thái sống (liveness), các kiểm tra sẵn sàng (readiness) đã đăng ký và token tắt máy. |
-| `refined_routes` | `core/net/weft/refined_routes.vr` | `PathRefinement<T>` cùng các hàm khởi tạo (`int_between`, `text_one_of`, `slug`) và các trình trích xuất (`refined_path_int`, `refined_path_text`). |
-| `spiffe` | `core/net/weft/spiffe.vr` | `Principal`, `SpiffeAuthLayer<P>` (JWT / mTLS), `TrustBundleProvider`. |
-| `dst` | `core/net/weft/dst.vr` | Các hàm gốc Kiểm thử Mô phỏng Tất định — `TestClock`, `SeededRng`, `SimNetworkConfig`, `TaskSchedule`, `WeftSimulator`. |
-| `wasm_filter` | `core/net/weft/wasm_filter.vr` | `WasmFilter.load_from_bytes` kiểm tra độ dài tiêu đề tối thiểu và chuỗi magic Wasm. Lớp này đếm số lần gọi và chuyển tiếp từng yêu cầu tới handler bên trong, bảo toàn kiểu lỗi của nó. Việc thực thi mô-đun và áp đặt giới hạn tài nguyên chưa khả dụng. |
+Tất cả các mô-đun con dưới đây đều được tái xuất từ mô-đun gộp `core.net.weft` (cùng với `core.net.http.{Response, StatusCode, Method, Headers, Version}`):
 
-**Tổng cộng:** 33 mô-đun con của weft được tái xuất khẩu bởi `core/net/weft/mod.vr`, cộng với `core/net/proxy/` — bộ công cụ reverse-proxy tầng L7 (xem bên dưới).
+### Các mô-đun yêu cầu, định tuyến & đường ống cốt lõi {#core-request-routing-pipeline-modules}
 
-## Trạng thái sống và sẵn sàng {#liveness-and-readiness}
+| Mô-đun con | Trang chuyên biệt | Các kiểu & hàm chính |
+| --- | --- | --- |
+| `core.net.weft.service` | [Service & Layer](./service) | `Service<Req, Resp>`, `Permit` affine, `ready()`, `Layer<Inner>`, `ServiceBuilder<S>`, `Identity` |
+| `core.net.weft.error` | [Mô hình lỗi](./error) | `IntoResponse`, `WeftError`, `WeftErrorCategory`, `ExtractRejection` |
+| `core.net.weft.handler` | [Handler & extractors](./handler) | `WeftRequest`, `Handler`, `Middleware`, `Next` affine, `catch_panic`, `FromRequest`, `PathParam<T>`, `QueryParam<T>`, `BodyBytes`, `BodyText`, `ClosureHandler` |
+| `core.net.weft.router` | [Router](./router) | `Router` cây cơ số: `route()`, `get()`/`post()`/`put()`/`delete()`/`patch()`, `nest()`, `fallback()`, `match_request()` |
+| `core.net.weft.refined_routes` | [Định tuyến tinh chỉnh](./refined_routes) | `PathRefinement<T>`, `int_between`, `text_one_of`, `slug`, `refined_path_int`, `refined_path_text` |
+| `core.net.weft.transport` | [Transport](./transport) | `WeftTransport`, `WeftReadError`, `WeftReadFuture<T>`, `read_until`, cài đặt bao quát `TcpStream` |
+| `core.net.weft.connection` | [Connection](./connection) | `ConnectionConfig`, `ConnError`, đường ống HTTP/1.1 keep-alive / chunked (`serve_http1`) |
+| `core.net.weft.listener` | [Listener](./listener) | `ListenerConfig`, `ConnectionRunner`, `PlainHttp1Runner`, `accept_loop`, `Server<H>` |
+| `core.net.weft.backpressure` | [Áp lực ngược](./backpressure) | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer`, `WfqLayer` |
+| `core.net.weft.adaptive` | [Áp lực ngược](./backpressure) | `AdaptiveConcurrencyLayer` (thuật toán Vegas) |
+| `core.net.weft.spiffe` | [Định danh SPIFFE](./spiffe) | `Principal`, `SpiffeAuthLayer<P>`, `TrustBundleProvider`, `AuthMode`, `AuthRejection` |
+| `core.net.weft.dst` | [Kiểm thử mô phỏng](./dst) | `TestClock`, `SeededRng`, `SimNetworkConfig`, `TaskSchedule`, `SimConfig`, `WeftSimulator` |
 
-`health_handlers(readiness)` tạo một handler kiểm tra sống (liveness) và một handler kiểm tra sẵn sàng (readiness). Liveness trả về HTTP 200 với `ok`. Readiness trả về 200 khi tất cả các kiểm tra đã đăng ký đều thành công và mọi token hủy được ràng buộc đều đang hoạt động. Nó trả về 503 khi một kiểm tra thất bại hoặc quá trình tắt máy bắt đầu.
+### Các mô-đun ứng dụng, giao thức, đo từ xa & tài nguyên {#application-protocol-telemetry-resource-modules}
 
-Đăng ký một phụ thuộc bằng `readiness.add(check)`. Kiểm tra triển khai `ReadinessCheck`, với `is_ready()` cho trạng thái hiện tại và `name()` cho chẩn đoán. Một phản hồi readiness lấy mẫu mỗi kiểm tra một lần. Phần thân văn bản của nó liệt kê tên và kết quả của từng kiểm tra theo thứ tự đăng ký. Một kiểm tra được thêm trong khi đang thăm dò sẽ tham gia vào lần thăm dò tiếp theo. Sổ đăng ký nhả mutex của nó trước khi gọi các kiểm tra, vì vậy một kiểm tra ứng dụng đang bị tạm dừng có thể tồn tại song song với các lượt đăng ký mới.
+| Mô-đun con | Vai trò | API công khai chính |
+| --- | --- | --- |
+| `core.net.weft.app` | Trình dựng ứng dụng được giám sát | `WeftApp.new(handler)`, `with_max_connections`, `with_connection_config`, `bind(addr)`, `child_spec(name)` |
+| `core.net.weft.response_ext` | Hàm dựng phản hồi | `resp_status`, `resp_ok`, `resp_text`, `resp_json`, `resp_not_found`, `resp_bad_request`, `resp_internal_error`, `resp_with_header`, `resp_with_body_text`, `resp_with_body_bytes` |
+| `core.net.weft.json_extractor` | Trích xuất JSON định kiểu | `Json<T>`, `JsonExtractorConfig`, `JsonDeserialize<T>`, `JsonExtractError`, `extract_json` |
+| `core.net.weft.timeout` | Hạn chót yêu cầu | `TimeoutLayer.{ms, secs, new}`, `TimeoutHandler<H>` |
+| `core.net.weft.tls` | Phục vụ TLS 1.3 | `TlsTransport`, `TlsHttp1Runner`, `Server<H>.serve_tls(cfg)` trên `core.net.tls` |
+| `core.net.weft.http2` | HTTP/2 văn bản rõ / đóng khung | `Http2Limits` (giới hạn Rapid-Reset), `Http2cRunner`, `Server.serve_h2c()` |
+| `core.net.weft.http3` / `h3` | Phục vụ HTTP/3 & QUIC | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, `WarpQuicConfig`, `WarpH3Server<H>`, `h3_conversion`, `h3_priority` (`PrioritySlot`) |
+| `core.net.weft.zero_rtt_gate` | Phòng chống phát lại 0-RTT | `ZeroRttGateLayer` từ chối các yêu cầu dữ liệu sớm mặc định bằng HTTP 425 trong khi bảo toàn lỗi của handler bên trong |
+| `core.net.weft.websocket` | Máy chủ WebSocket | Bắt tay RFC 6455, lắp ráp lại khung tiếp nối, tự động PONG, phản hồi Close, `WsServer<H>`, `WsHandler`, `WsSession` |
+| `core.net.weft.rpc` | RPC tương thích Connect / gRPC | 17 mã trạng thái kèm ánh xạ HTTP, `rpc_unary()` |
+| `core.net.weft.health` | Thăm dò sự sống & mức sẵn sàng | `ReadinessCheck`, `ReadinessRegistry`, `health_handlers(readiness)` |
+| `core.net.weft.tracing` | Truy vết phân tán | Lan truyền Ngữ cảnh Truy vết W3C, `TracingLayer` |
+| `core.net.weft.metrics` / `metrics_otlp` | Chỉ số & xuất OTLP | Sổ đăng ký văn bản Prometheus, các chỉ số chuẩn RPS / độ trễ / kết nối, trình xuất đẩy OTLP/HTTP+JSON |
+| `core.net.weft.arena_pool` | Cho thuê arena theo từng yêu cầu | `ArenaPool.acquire()` -> `ArenaLease` RAII đặt lại và tăng thế hệ CBGR khi hủy |
+| `core.net.weft.bufpool` | Tấm byte khe cố định | `BufferPool`, `BufferHandle` affine, `build_iovecs()`, tùy chọn đăng ký bộ đệm cố định `io_uring` trên Linux |
+| `core.net.weft.io_uring_accept` | Chọn chiến lược accept | `IoUringAcceptConfig`, `BlockingAcceptStrategy`, `MultiShotAcceptStrategy`, `select_accept_strategy` |
+| `core.net.weft.wasm_filter` | Hook bộ lọc WebAssembly | `WasmFilter.load_from_bytes` xác thực độ dài tiêu đề và số ma thuật Wasm rồi chuyển tiếp yêu cầu; thực thi mô-đun và giới hạn tài nguyên hiện chưa khả dụng |
 
-`clone_handle()` dùng chung danh sách đăng ký và trạng thái tắt máy. `bind_to_shutdown(&token)` bắt đầu theo dõi token đó ngay lập tức, kể cả khi nó đã bị hủy trước đó. Một phản hồi đang xả kết nối (draining) bắt đầu bằng `draining=true`. Một bản triển khai đã đăng ký phải tự sở hữu dữ liệu nó cần sau khi hàm đăng ký trả về.
+Đối với các nguyên thủy phục hồi của proxy ngược (`UpstreamPool`, `ActiveHealthChecker`, `LbPool`, `CircuitBreakerLayer`, `RetryLayer`, `RateLimiter`), xem [`core.net.proxy`](/vi/docs/stdlib/proxy).
 
-## `core.net.proxy` — bộ công cụ reverse-proxy tầng L7 {#core-net-proxy-l7-reverse-proxy-kit}
+## Kiểm tra sự sống và mức sẵn sàng (`core.net.weft.health`) {#liveness-and-readiness-core-net-weft-health}
 
-| Tệp | Mục đích |
-|---|---|
-| `core/net/proxy/upstream_pool.vr` | Bể tái sử dụng kết nối có chính sách loại bỏ (retire). |
-| `core/net/proxy/health_check.vr` | Thăm dò chủ động và thụ động thông qua `HEAD /healthz`. |
-| `core/net/proxy/loadbalancer.vr` | Round-robin / Ngẫu nhiên / Ít kết nối nhất có trọng số (Weighted Least-Conn). |
-| `core/net/proxy/circuit_breaker.vr` | Bộ ngắt mạch ba trạng thái kiểu Hystrix. |
-| `core/net/proxy/retry.vr` | Thử lại có giới hạn kèm ngân sách thử lại. |
-| `core/net/proxy/rate_limit.vr` | Xô token nhận biết đối tượng thuê (tenant-aware token bucket). |
+`health_handlers(readiness)` trả về các handler kiểm tra sự sống (liveness) và mức sẵn sàng (readiness). Liveness trả về HTTP 200 với thân `ok`. Readiness trả về HTTP 200 khi mọi `ReadinessCheck` đã đăng ký (`is_ready()`, `name()`) đều đạt và mọi token tắt máy đã gắn đều đang hoạt động; nếu không, nó trả về HTTP 503 kèm tên và trạng thái của từng kiểm tra theo thứ tự đăng ký (có tiền tố `draining=true` trong quá trình xả tải).
 
-## Hello world trong 20 dòng {#hello-world-in-20-lines}
+`readiness.add(check)` đăng ký một phụ thuộc (mutex được giải phóng trước khi thăm dò các kiểm tra để các phép thăm dò bị tạm dừng không chặn việc đăng ký). `clone_handle()` chia sẻ trạng thái, và `bind_to_shutdown(&token)` lập tức bắt đầu quan sát `token`.
+
+## Xin chào thế giới {#hello-world}
 
 ```verum
 @runtime(work_stealing)
 mount core.net.weft.{Router, Method, WeftApp, WeftRequest, resp_ok, resp_text};
-mount core.net.http.{Response, StatusCode};
+mount core.net.http.{Response};
 
 async fn hello(_req: WeftRequest) -> Response {
-    // `resp_ok()` và `resp_text(...)` nằm trong `core.net.weft.response_ext`
-    // và bọc `Response.new(StatusCode.ok())`.
     resp_ok()
 }
 
-// Tham số đường dẫn được đọc từ `WeftRequest` (`path_param`, `path_param_int`,
-// `query_param`) hoặc qua các trình trích xuất trợ giúp trong `core.net.weft.handler`
-// (`path_text`, `path_int`).
 async fn echo_name(req: WeftRequest) -> Response {
     match req.path_param(&"name") {
         Maybe.Some(name) => resp_text(f"Hello, {name}!"),
@@ -147,43 +118,28 @@ async fn main() {
         .route("/", Method.Get, hello)
         .route("/hello/:name", Method.Get, echo_name);
 
-    // `bind` trả về `Result<Server<H>, Text>` — mở gói trước khi gọi `serve`.
     let outcome = match WeftApp.new(app).bind("0.0.0.0:8080") {
         Result.Ok(server) => server.serve().await,
         Result.Err(e)     => Result.Err(e),
     };
     if let Result.Err(e) = outcome {
-        eprintln(&f"server stopped: {e}");
+        print(f"server stopped: {e}");
     }
 }
 ```
 
-:::note{title="Kiểu `Response` mà một handler weft trả về"}
-
-`core/net/weft/mod.vr` tái xuất khẩu `core.net.http`:
-
-```verum
-public mount core.net.http.{Response, StatusCode, Method, Headers, Version};
-```
-
-Tạo phản hồi bằng các phương thức builder của `core.net.http.Response` —
-`Response.new(status)`, `.status(code)`, `.body(bytes)`, `.header(name, value)`
-với `StatusCode.ok()` — hoặc bằng các hàm tự do trong `core.net.weft.response_ext`
-(`resp_ok()`, `resp_text(body)`, `resp_json(body)`, `resp_status(status)`,
-`resp_with_header`, `resp_with_body_text`, `resp_with_body_bytes`). Bản thân `Response`
-không có các hàm khởi tạo tĩnh `Response.ok(...)` hay `Response.text(...)`;
-đừng nhầm lẫn nó với `H3Response.ok(body)` trong `core.net.h3.request`, vốn
-là một kiểu phản hồi HTTP/3 tách biệt nhận `List<Byte>`.
+:::note{title="Khởi tạo phản hồi HTTP trong Weft"}
+`core.net.weft` tái xuất `core.net.http.{Response, StatusCode, Method, Headers, Version}`. Khởi tạo phản hồi bằng `Response.new(status)` kết hợp `.status(...)` / `.body(...)` / `.header(...)`, hoặc dùng các hàm tự do `core.net.weft.response_ext` (`resp_ok()`, `resp_text(body)`, `resp_json(body)`, `resp_status(status)`, `resp_with_header`, `resp_with_body_text`, `resp_with_body_bytes`). Bản thân `Response` không có các hàm tạo tĩnh `Response.ok(...)` hay `Response.text(...)` (đừng nhầm lẫn với `core.net.h3.request.H3Response`).
 :::
 
-## REST API với DI, kiểm tra hợp lệ và xử lý lỗi {#rest-api-with-di-validation-errors}
+## REST API với DI, xác thực và middleware {#rest-api-with-di-validation-and-middleware}
+
+`ServiceBuilder.layer` nhận từng lớp middleware **theo tham chiếu** (`&L`), vì vậy hãy gắn kết các lớp trong phạm vi trước khi truyền `&layer`:
 
 ```verum
 @runtime(work_stealing)
 mount core.net.weft.*;
 mount core.runtime.{SupervisorHandle, ChildSpec};
-// `SupervisorConfig` là kiểu tham số của `SupervisorHandle.root`;
-// nạp nó từ `core.runtime.supervisor`.
 mount core.runtime.supervisor.{SupervisorConfig};
 mount core.database.postgres.{PgAdapter, PgConfig};
 
@@ -195,14 +151,15 @@ context Database {
 }
 
 type ApiError is
-    | NotFound | Validation(Text) | Internal(Text) | Unauthorized;
+    | NotFound
+    | Validation(Text)
+    | Internal(Text)
+    | Unauthorized;
 
 implement IntoResponse for ApiError {
     fn into_response(self) -> Response {
         match self {
             ApiError.NotFound      => resp_not_found(),
-            // `resp_bad_request()` không nhận đối số; gắn phần thân qua
-            // `resp_with_body_text`.
             ApiError.Validation(m) => resp_with_body_text(resp_bad_request(), m),
             _                      => resp_internal_error(),
         }
@@ -218,8 +175,7 @@ async fn get_user(req: WeftRequest)
         _ => return Result.Err(ApiError.Validation("id must be >= 1")),
     };
     let id: UserId = raw_id;
-    let user = find_user(id)
-        .map_err(|e| ApiError.Internal(f"{e}"))?;
+    let user = Database.find(id).await;
     match user {
         Maybe.Some(u) => Result.Ok(Json { inner: u }),
         Maybe.None    => Result.Err(ApiError.NotFound),
@@ -227,20 +183,21 @@ async fn get_user(req: WeftRequest)
 }
 
 async fn main() using [Config] {
-    // `layer` thuộc về `ServiceBuilder`, không thuộc `Router`: bộ định tuyến là
-    // dịch vụ trong cùng và builder bọc lấy nó.
     let router = Router.new()
         .route("/users/:id", Method.Get, get_user);
 
+    let tracing = TracingLayer.new();
+    let timeout = TimeoutLayer.ms(5_000);
+    let rate_limit = RateLimitLayer.new(1_000, 100);
+    let spiffe = SpiffeAuthLayer.jwt(load_trust_bundles());
+
     let app = ServiceBuilder.new(router)
-        .layer(TracingLayer.new())
-        .layer(TimeoutLayer.ms(5000))
-        .layer(RateLimitLayer.new(1000, 100))     // rps, burst
-        .layer(SpiffeAuthLayer.jwt(load_trust_bundles()))
+        .layer(&tracing)
+        .layer(&timeout)
+        .layer(&rate_limit)
+        .layer(&spiffe)
         .build();
 
-    // `SupervisorHandle` là handle bộ giám sát cụ thể (`root` cho
-    // đỉnh cây, `new` cho cây con).
     let root = SupervisorHandle.root(SupervisorConfig.one_for_one("api"));
 
     root.supervise(
@@ -267,14 +224,9 @@ async fn main() using [Config] {
 
 ## Năm năng lực nổi bật {#five-distinguishing-capabilities}
 
-Năm trụ cột kiến trúc sau đây kết hợp lại trong cùng một khung máy chủ:
+### 1. Xác thực đường dẫn định kiểu tinh chỉnh {#1-refinement-typed-path-validation}
 
-### 1. Định tuyến theo kiểu tinh chỉnh {#1-refinement-typed-routes}
-
-`core.net.weft.refined_routes` kết nối việc trích xuất phần bắt URL với các kiểu
-tinh chỉnh của Verum thông qua `PathRefinement<T>`, các hàm khởi tạo
-(`int_between`, `text_one_of`, `slug`), và các trình trích xuất có kiểm tra
-(`refined_path_int`, `refined_path_text`):
+`core.net.weft.refined_routes` ghép cặp các quy tắc `PathRefinement<T>` (`int_between`, `text_one_of`, `slug`, hoặc các vị từ tùy chỉnh) với `refined_path_int` và `refined_path_text`:
 
 ```verum
 mount core.net.weft.{
@@ -290,121 +242,55 @@ async fn get_user(req: WeftRequest) -> Result<Response, ExtractRejection> {
     let id_rule  = int_between("id", 1, 1_000_000_000);
     let version: ValidApiVersion = refined_path_text(&req, &ver_rule)?;
     let id: UserId               = refined_path_int(&req, &id_rule)?;
-    // Sau khi trích xuất, mã phía sau dựa vào `ValidApiVersion` và
-    // `UserId` thỏa mãn các vị từ tinh chỉnh một cách tĩnh.
     serve_user(version, id).await
 }
 ```
 
-### 2. Middleware định kiểu hiệu ứng {#2-effect-typed-middleware}
+### 2. Middleware kiểm tra thuộc tính {#2-property-checked-middleware}
 
-Các thuộc tính tính toán (`Pure`, `IO`, `Async`, `Fallible`,
-`Mutates`, `Spawns`, `FFI`) được trình biên dịch suy luận. `TracingLayer`
-phải là `Pure` trong logic kết hợp của nó — việc âm thầm thực hiện một lời gọi CSDL
-bên trong `wrap` sẽ rò rỉ vào tập thuộc tính tính toán và bị từ chối tại
-thời điểm biên dịch.
+Các thuộc tính tính toán (`Pure`, `IO`, `Async`, `Fallible`, `Mutates`, `Spawns`, `FFI`) được trình biên dịch suy diễn tự động. Logic lắp ghép middleware như `TracingLayer.wrap` giữ nguyên trạng thái `Pure` — việc thực hiện I/O ẩn bên trong `wrap` sẽ làm mở rộng tập thuộc tính tính toán của nó và bị bắt ngay tại thời điểm biên dịch.
 
-### 3. Thuê arena theo yêu cầu {#3-request-arena-leases}
+### 3. Cho thuê arena theo yêu cầu và nhóm bộ đệm cố định {#3-request-arena-leases-and-fixed-buffer-pools}
 
-`ArenaPool.acquire()` trả về một `ArenaLease`. Các bản sao của bể dùng chung
-cùng danh sách trống và các bộ đếm. Lượt thuê sở hữu arena của nó, và `arena_mut()`
-mượn arena đó trong suốt thời gian sống của lượt thuê.
-
-Khi thả một lượt thuê, không gian đã dùng của nó được đặt lại và thế hệ của nó được tăng lên. Nếu
-danh sách trống còn chỗ, yêu cầu tiếp theo có thể tái sử dụng arena đó. Việc lấy thuê trong khi
-danh sách đang rỗng sẽ tạo một arena mới và tăng `bursts_total()`.
-Bể sẽ hủy các arena dư thừa khi các lượt thuê của chúng được trả về.
-
-#### Thuê bộ đệm cố định {#fixed-buffer-leases}
-
-`BufferPool` sở hữu một vùng cấp phát byte cố định, được khởi tạo bằng không. Số khe
-đã cấu hình của nó phải là số dương, mỗi khe phải chứa ít nhất 4096 byte, và
-tổng kích thước phải vừa trong `Int`. `acquire()` trả về `Maybe.None` một khi mọi khe
-đều đã được cho thuê. Thả một handle sẽ làm cho khe của nó khả dụng trở lại.
-
-Bể cấp phát một `BufferHandle` affine cho mỗi khe được cấp. Việc gán một
-handle cho biến ràng buộc khác sẽ chuyển giao lượt thuê. Hãy mượn nó để kiểm tra khe
-hoặc ghi vào đó. Khi chủ sở hữu của nó rời khỏi phạm vi, khe trở lại trạng thái khả dụng.
-
-`BufferHandle.slot()` trả về độ lệch byte và độ dài trong vùng cấp phát.
-`handle.write_at(data)` sao chép từ lát cắt đầu vào vào phần đầu của
-khe và trả về số byte đã sao chép, tối đa bằng độ dài khe. Nó nhận
-một tham chiếu dùng chung tới handle. Bên gọi có thể tái sử dụng hoặc thay đổi đầu vào
-sau khi sao chép. `build_iovecs()` trả về một bộ mô tả cho mỗi khe theo thứ tự
-độ lệch tăng dần. Hãy giữ cho bể còn sống trong khi các thao tác I/O dùng các bộ mô tả đó đang hoạt động.
-Trên Linux, hãy hủy đăng ký các bộ đệm cố định khỏi cùng driver trước khi giải phóng
-bể.
+- **`ArenaPool`**: `ArenaPool.acquire()` trả về một `ArenaLease` mà `arena_mut()` mượn arena trong suốt thời gian sống của hợp đồng thuê. Khi hủy hợp đồng thuê, số byte đã dùng được đặt lại, thế hệ CBGR tăng tiến và arena được trả về danh sách rỗng (hoặc giải phóng các arena bùng phát vượt dung lượng).
+- **`BufferPool`**: sở hữu một tấm byte cố định, khởi tạo bằng không (số lượng khe dương, mỗi khe ≥ 4096 byte) và cấp phát các hợp đồng thuê `BufferHandle` affine (`acquire()` trả về `Maybe.None` khi cạn kiệt; khi hủy sẽ trả lại khe). `handle.slot()` báo cáo độ lệch byte và độ dài, `handle.write_at(data)` sao chép vào khe, và `build_iovecs()` trả về các bộ mô tả theo thứ tự độ lệch tăng dần cho I/O bộ đệm cố định.
 
 ### 4. Cây giám sát làm kiến trúc gốc {#4-supervision-tree-as-the-root-architecture}
 
-`core.runtime.supervisor` cung cấp đầy đủ các chiến lược OTP (OneForOne /
-OneForAll / RestForOne) cùng API `ChildSpec` an toàn kiểu. Ngoài hệ sinh thái
-BEAM, hầu hết các khung máy chủ đều dựa vào cơ chế phục hồi panic thủ công (chẳng hạn như
-`JoinError::Panic` của Tokio trong Rust; biến thể tương ứng của Verum là
-`JoinError.Panicked`).
+`core.runtime.supervisor` cung cấp các chiến lược OTP (`OneForOne`, `OneForAll`, `RestForOne`) với các định nghĩa `ChildSpec` định kiểu, tránh việc phải tự viết khôi phục hoảng loạn rời rạc quanh các vòng lặp worker (`JoinError.Panicked`).
 
-### 5. Kết nối có phạm vi nursery {#5-nursery-scoped-connections}
+### 5. Kết nối giới hạn trong phạm vi nursery {#5-nursery-scoped-connections}
 
-Một kết nối là một `core.async.nursery`. Mọi tác vụ liên quan (đọc,
-ghi, nhịp tim, ghép kênh theo từng luồng) đều là tác vụ con của nó. Cây
-hủy bỏ ngăn các tác vụ tách rời sống lâu hơn kết nối ngay từ
-cấu trúc thiết kế.
+Các kết nối chạy bên trong phạm vi `core.async.nursery` để các tác vụ đọc, ghi, nhịp tim và luồng dùng chung một cây hủy bỏ và không thể sống lâu hơn kết nối cha của chúng.
 
 ## Mục tiêu hiệu năng {#performance-targets}
 
 | Khối lượng công việc | Mục tiêu |
-|---|---|
-| RPS văn bản thuần (1 nhân, 1 kết nối) | >= 180k RPS |
-| RPS văn bản thuần (56 nhân, 5000 kết nối) | >= 20 M RPS |
-| Độ trễ TCP Echo p50 / p99 | <= 20 us / <= 80 us |
+| --- | --- |
+| RPS văn bản thuần (1 lõi, 1 kết nối) | >= 180k RPS |
+| RPS văn bản thuần (56 lõi, 5000 kết nối) | >= 20 M RPS |
+| Độ trễ TCP Echo p50 / p99 | <= 20 µs / <= 80 µs |
 | Bắt tay TLS 1.3 (lạnh) | <= 2.5 ms |
-| Khôi phục phiên TLS 1.3 (0-RTT) | <= 500 us |
+| Tiếp tục TLS 1.3 (0-RTT) | <= 500 µs |
 | Ghép kênh HTTP/2 (1000 luồng) | >= 1.5 M req/s |
-| Phát tán WebSocket (100k thuê bao, 1 msg/sec) | <= 50 ms p99 đầu-cuối |
-| Bộ nhớ cho mỗi kết nối nhàn rỗi | <= 8 KB |
-| Khởi động lại êm dịu dưới tải 1M req/s | 0 yêu cầu bị rơi |
+| Phân tán WebSocket (100k thuê bao, 1 msg/giây) | <= 50 ms p99 đầu-cuối |
+| Bộ nhớ mỗi kết nối nhàn rỗi | <= 8 KB |
+| Khởi động lại êm ái dưới tải 1M req/s | 0 gói bị rơi |
 
 ## Trạng thái tuân thủ {#conformance-status}
 
-Phạm vi bao phủ được ghi nhận theo từng API và backend trong
-[hướng dẫn kiểm chứng mạng](/vi/docs/verification/networking) và
-[danh mục tuân thủ](https://github.com/verum-lang/verum/blob/main/core-tests/INVENTORY.md).
-Các bộ kiểm thử giao thức Weft, QUIC, TLS và HTTP có các nhánh mở khác nhau; một tỷ lệ phần trăm đạt chung cho toàn khung
-sẽ che lấp các khác biệt đó. Hãy áp dụng các giới hạn về listener
-và tắt máy ở trên khi đánh giá các ví dụ trên trang này.
+Bộ kiểm thử gộp của Weft được theo dõi tại [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) (**regression-only**). Xem [hướng dẫn kiểm chứng mạng](/vi/docs/verification/networking) để biết các giới hạn theo từng backend và từng giao thức.
 
-## Kết nối mạng trên trình thông dịch Tầng 0 {#tier-0-interpreter-networking}
+## Ghi chú mạng trình thông dịch Tầng 0 {#tier-0-interpreter-networking-note}
 
-Trình thông dịch triển khai `__tcp_*_raw` và `__udp_*_raw` bằng các socket hệ điều hành
-được lưu trong sổ đăng ký fd tổng hợp cục bộ theo luồng. Một kịch bản có thể gắn kết
-một cổng và phục vụ lưu lượng thông qua các hàm nội tại này:
+Trình thông dịch phơi bày các hàm nội tại `__tcp_*_raw` và `__udp_*_raw` được nâng đỡ bởi các socket hệ điều hành trong một sổ đăng ký fd tổng hợp cho các script Tầng 0 đơn giản. Toàn bộ ngăn xếp Weft thông qua `core.net.tcp` và động cơ I/O bất đồng bộ nhắm tới biên dịch AOT; giả lập syscall Tầng 0 (`accept4`/`read`/`write` qua `syscall_raw`) hiện chưa khả dụng.
 
-```verum
-mount core.intrinsics.runtime.os.{
-    __tcp_listen_raw, __tcp_accept_raw,
-    __tcp_recv_raw, __tcp_send_raw, __tcp_close_raw,
-};
-
-fn main() {
-    let listen_fd = __tcp_listen_raw(7878);
-    let conn_fd   = __tcp_accept_raw(listen_fd);
-    let req       = __tcp_recv_raw(conn_fd, 4096);
-    let _         = __tcp_send_raw(conn_fd, "HTTP/1.0 200 OK\r\n\r\nhello");
-    __tcp_close_raw(conn_fd);
-    __tcp_close_raw(listen_fd);
-}
-```
-
-Toàn bộ ngăn xếp Weft — thông qua `core/net/tcp.vr` cộng với lớp bất đồng bộ
-io-engine — thực thi thông qua biên dịch AOT; việc giả lập lời gọi hệ thống Tầng 0
-(`accept4`, `read`, `write` qua `syscall_raw`) hiện chưa khả dụng.
-
-## Tài liệu liên quan {#related-documentation}
+## Xem thêm {#see-also}
 
 - [Service / Layer / ServiceBuilder](./service)
 - [Handler & trình trích xuất FromRequest](./handler)
 - [Router](./router)
-- [`stdlib/net/quic/`](/vi/docs/stdlib/net/quic/)
-- [`stdlib/net/tls/`](/vi/docs/stdlib/net/tls/)
-- [`stdlib/net/http2/`](/vi/docs/stdlib/http2)
-- [`stdlib/net/http3/`](/vi/docs/stdlib/net/http3/)
+- [Xác thực tham số đường dẫn](./refined_routes)
+- [Áp lực ngược & xả tải](./backpressure)
+- [`core.net.proxy`](/vi/docs/stdlib/proxy)
+- [`core.net.quic`](/vi/docs/stdlib/net/quic/), [`core.net.tls13`](/vi/docs/stdlib/net/tls/), [`core.net.http2`](/vi/docs/stdlib/http2), [`core.net.http3`](/vi/docs/stdlib/net/http3/)

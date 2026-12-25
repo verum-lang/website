@@ -1,14 +1,18 @@
 ---
 sidebar_position: 12
 title: labels — znaczniki klasyfikacji czasu wykonania
-description: Wartości etykiet, jawne porównania przepływu oraz API opakowania Labeled.
+description: "Wartości etykiet, jawne porównania przepływu oraz API opakowania Labeled."
+status: regression-only
+status_detail: "Ring 5 (domena). Zestaw core-tests/security/labels posiada pokrycie regresyjne interpretera obejmujące warianty Label, konstrukcję Labeled, porządek flows_to oraz join."
 locale: "pl"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "e4d9378061f99f20"
+canonicalSha256: "19d0fd92dad5698a"
 slug: "/pl/docs/stdlib/security/labels"
 ---
 
 # `core.security.labels` — znaczniki klasyfikacji czasu wykonania {#core-security-labels-runtime-classification-tags}
+
+**Ring 5 (`domain`) — Znaczniki klasyfikacji przepływu informacji w czasie wykonania**
 
 `core.security.labels` łączy wartości ze znacznikami klasyfikacji i udostępnia
 funkcje do porównywania oraz łączenia tych znaczników. Etykieta jest wartością
@@ -31,30 +35,30 @@ public type Label is
     | Custom { name: Text };
 ```
 
-`flows_to(lo, hi)` zwraca wartość `Bool` zgodnie z następującym porządkiem
-kanonicznym:
+`flows_to(lo, hi)` zwraca wartość `Bool` zgodnie z następującym porządkiem kanonicznym:
 
 ```text
 Public ⊑ Internal ⊑ Secret ⊑ TopSecret
 ```
 
-Funkcja porównuje znaczniki; wywołujący decyduje, jak użyć jej odpowiedzi.
-Na przykład porównanie z `Secret` do `Public` zwraca `false`, natomiast
-porównanie w odwrotnym kierunku zwraca `true`.
+Funkcja porównuje znaczniki; to wywołujący decyduje, jak wykorzystać jej wynik.
+Na przykład porównanie od `Secret` do `Public` zwraca `false`, podczas gdy
+porównanie w odwrotną stronę zwraca `true`.
 
 Etykieta niestandardowa (`Custom`) przepływa wyłącznie do etykiety
-niestandardowej o tej samej nazwie. Nie przepływa do ani z żadnej etykiety
-kanonicznej, w tym `Public` i `TopSecret`. Moduł nie ma API do deklarowania
-dodatkowych relacji porządku. Jeśli aplikacja potrzebuje innego porządku,
-musi zaimplementować i stosować tę politykę oddzielnie.
+niestandardowej o tej samej nazwie. Nie przepływa do żadnej etykiety
+kanonicznej ani z żadnej z nich, włącznie z `Public` i `TopSecret`. Moduł nie
+udostępnia API do deklarowania dodatkowych relacji porządku. Jeśli Twoja
+aplikacja potrzebuje innego porządku, musi zaimplementować i stosować tę
+politykę osobno.
 
 ## Opakowanie `Labeled<T>` {#the-labeled-wrapper}
 
 `Labeled<T>` przechowuje pola `label: Label` oraz `value: T`. Oba pola są
-prywatne w jego deklaracji. Publiczne API udostępnia fabrykę `labeled` oraz
-funkcję `combine`; nie udostępnia akcesorów pól, metody wydobycia ani funkcji
-`map`. Kod zewnętrzny powinien korzystać z eksportowanych operacji, zamiast
-bezpośrednio konstruować rekord lub odczytywać jego pola.
+prywatne w deklaracji tego typu. Publiczne API udostępnia fabrykę `labeled`
+oraz `combine`; nie udostępnia akcesorów pól, metody wyodrębniającej ani
+funkcji `map`. Kod zewnętrzny powinien używać eksportowanych operacji zamiast
+bezpośredniego konstruowania rekordu lub odczytywania jego pól.
 
 ```verum
 public fn labeled<T>(label: Label, value: T) -> Labeled<T>;
@@ -66,17 +70,15 @@ public fn combine<T, U>(
 ) -> Labeled<T>;
 ```
 
-`labeled` dołącza dostarczony znacznik bez sprawdzania, w jaki sposób
-uzyskano wartość. `combine` wywołuje `op` z dwiema surowymi wartościami,
-a następnie zwraca wynik ze znacznikami połączonymi przez `join`. Wywołanie
-zwrotne zwraca `T`, więc `combine` nie jest ogólną konwersją z `Labeled<T>`
-na `Labeled<U>`.
+`labeled` dołącza podany znacznik bez walidacji sposobu pozyskania wartości.
+`combine` wywołuje `op` z dwiema surowymi wartościami, a następnie zwraca wynik
+ze znacznikami połączonymi przez `join`. Funkcja zwrotna zwraca `T`, więc
+`combine` nie jest ogólną konwersją z `Labeled<T>` na `Labeled<U>`.
 
-Wywołanie zwrotne jest zwykłą funkcją. Propagacja etykiet nie ogranicza
-jej efektów ubocznych ani nie uniemożliwia ujawnienia jej argumentów.
-Wszędzie tam, gdzie istotna jest poufność, należy sprawdzać zachowanie
-wywołania zwrotnego i operacje wyjściowe; same pola prywatne nie stanowią
-kontroli przepływu informacji.
+Funkcja zwrotna jest zwykłą funkcją. Propagacja etykiet nie ogranicza jej
+efektów ubocznych ani nie uniemożliwia ujawnienia argumentów. Weryfikuj
+zachowanie funkcji zwrotnych i operacji wyjścia wszędzie tam, gdzie liczy się
+poufność; same prywatne pola nie ustanawiają kontroli przepływu informacji.
 
 ## Porównywanie i łączenie znaczników {#comparing-and-combining-tags}
 
@@ -92,18 +94,18 @@ public fn join(a: Label, b: Label) -> Label;
 | Różne etykiety niestandardowe albo etykieta niestandardowa i kanoniczna | `TopSecret` |
 
 Dla etykiet kanonicznych `join` oblicza kres górny (least upper bound).
-Wartość zapasowa `TopSecret` dla nieporównywalnych etykiet niestandardowych
-jest wyłącznie zwracaną wartością: `flows_to` nadal odrzuca przepływ z etykiety
-niestandardowej do `TopSecret`. Nie należy traktować tej wartości zapasowej jako
-dowodu, że oba wejścia mogą przepływać do wyniku w ramach polityki niestandardowej.
+Zastępczy wynik `TopSecret` dla nieporównywalnych etykiet niestandardowych jest
+jedynie wartością zwracaną: `flows_to` nadal odrzuca przepływ od etykiety
+niestandardowej do `TopSecret`. Nie traktuj tego wyniku zastępczego jako dowodu,
+że oba wejścia mogą przepływać do wyniku w niestandardowej polityce.
 
 ## Używanie etykiet w aplikacji {#using-labels-in-an-application}
 
 Używaj `Label` i `flows_to` do jawnych decyzji klasyfikacyjnych tam, gdzie
-aplikacja dysponuje odpowiednimi znacznikami. Sprawdź wynik przed operacją,
-której politykę chcesz egzekwować. Ponieważ opakowanie nie ma publicznego API
-inspekcji, nie udostępnia w swoim publicznym interfejsie ogólnego adaptera
-do weryfikowanego logowania ani serializacji.
+aplikacja posiada odpowiednie znaczniki. Sprawdź wynik przed operacją, której
+politykę chcesz wymusić. Ponieważ opakowanie nie ma publicznego API inspekcji,
+nie udostępnia ogólnego sprawdzanego adaptera logowania ani serializacji poprzez
+swój interfejs publiczny.
 
 ```verum
 mount core.security.labels.{Label, Labeled, labeled, flows_to, join, combine};
@@ -122,23 +124,21 @@ fn main() {
 }
 ```
 
-Chroń sekrety przed przedostaniem się do dzienników i odpowiedzi publicznych
-poprzez kod aplikacji wytwarzający te wyjścia. Utworzenie `Labeled<T>` nie
-sprawia, że logger śledzi jego znacznik, a zwykły `Text` nie staje się typem
-statycznie ograniczonym tylko dlatego, że przeszedł przez to opakowanie.
+Utrzymuj sekrety z dala od dzienników i odpowiedzi publicznych poprzez kod
+aplikacji wytwarzający te wyjścia. Utworzenie `Labeled<T>` nie sprawia, że
+rejestrator zdarzeń (logger) śledzi jego znacznik, a zwykły `Text` nie staje
+się typem ograniczonym statycznie tylko dlatego, że przeszedł przez to opakowanie.
 
 Moduł nie udostępnia operacji `declassify(Labeled<T>)`, automatycznego audytu
-obniżenia etykiety ani polecenia `verum analyze --label-lattice`. Adnotacje
-klasyfikacji kompilatora są odrębnym mechanizmem; pole `Label` czasu wykonania
-nie konfiguruje ich. Zobacz
-[ograniczenia uprawnień](/pl/docs/stdlib/security/capabilities), zanim oprzesz
+obniżania etykiet ani polecenia `verum analyze --label-lattice`. Adnotacje
+klasyfikacji kompilatora są osobnym mechanizmem; pole `Label` czasu wykonania
+ich nie konfiguruje. Zobacz
+[ograniczenia zdolności](/pl/docs/stdlib/security/capabilities), zanim oprzesz
 autoryzację operacji na adnotacjach.
 
 ## Źródła i powiązane wskazówki {#source-and-related-guidance}
 
 - [`core/security/labels.vr`](https://github.com/verum-lang/verum/blob/main/core/security/labels.vr)
   — deklaracje i implementacje powyższych funkcji.
-- [Przewodnik bezpieczeństwa](/pl/docs/guides/security) — praktyki
-  bezpieczeństwa aplikacji.
-- [Regiony](/pl/docs/stdlib/security/regions) — interfejsy API regionów
-  pamięci i ich ograniczenia.
+- [Przewodnik bezpieczeństwa](/pl/docs/guides/security) — praktyki bezpieczeństwa aplikacji.
+- [Regiony](/pl/docs/stdlib/security/regions) — API regionów pamięci i ich ograniczenia.

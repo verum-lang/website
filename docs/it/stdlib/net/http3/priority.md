@@ -1,100 +1,90 @@
 ---
 sidebar_position: 4
 title: "Priorità HTTP (RFC 9218)"
-description: "Valore Priority in Structured Header, frame PRIORITY_UPDATE e integrazione con lo scheduler."
+description: "Valori H3Priority tipizzati, parsing di Structured-Header Priority, frame PRIORITY_UPDATE e ordinamento dello scheduler."
+status: unverified
+status_detail: "Il parsing e la codifica delle priorità RFC 9218 e i tipi PRIORITY_UPDATE sono implementati in core.net.h3.priority; core-tests/net/h3/priority è attualmente non verificato in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "d884a01e18ba6420"
+canonicalSha256: "2a08472b70115273"
 slug: "/it/docs/stdlib/net/http3/priority"
 ---
 
 # Priorità HTTP — RFC 9218 {#http-priority-rfc-9218}
 
-RFC 9218 definisce un piccolo schema di priorità trasversale alle versioni che
-sostituisce l'albero delle dipendenze dei flussi di HTTP/2. Lo stesso schema si applica
-a HTTP/2 (RFC 9113 §5.3.2) e HTTP/3 (`core.net.h3.priority`).
+RFC 9218 definisce uno schema di priorità HTTP trasversale alle versioni che
+sostituisce l'albero delle dipendenze deprecato di HTTP/2. `core.net.h3.priority`
+fornisce il parser wire, l'encoder, il modello tipizzato `H3Priority` e le
+strutture dati dei frame `PRIORITY_UPDATE`.
 
-## Priorità tipizzata {#typed-priority}
+## `H3Priority` {#h3priority}
 
 `DEFAULT_URGENCY` è `3_u8` e `MAX_URGENCY` è `7_u8`.
-`H3Priority.default()` restituisce urgenza `3_u8` con consegna incrementale
-disabilitata (`false`). `H3Priority.new(urgency, incremental)` forza le urgenze
-superiori a `7_u8` a `7_u8`, con `0_u8` come priorità massima e `7_u8` per il
-traffico in background. Usa `urgency()` e `is_incremental()` per leggere i valori,
-e `beats(&other)` per confrontare due priorità (vince l'urgenza minore; i pareggi favoriscono
-il traffico non incrementale).
 
-## Header Priority (§4) {#priority-header-4}
+- `H3Priority.default()` restituisce urgenza `3_u8` con consegna incrementale `false`.
+- `H3Priority.new(urgency: UInt8, incremental: Bool)` limita `urgency > 7_u8` a
+  `7_u8` (`0_u8` è l'urgenza massima; `7_u8` è il traffico in background).
+- `p.urgency() -> UInt8` e `p.is_incremental() -> Bool` leggono i campi privati.
+- `p.beats(&other) -> Bool` definisce l'ordine di preferenza dello scheduler:
+  vince l'urgenza minore; a parità di urgenza, il traffico non incrementale
+  (`false`) batte quello incrementale (`true`).
 
-La forma wire è un dizionario Structured Field emesso negli header di richiesta o
-di risposta:
+## Header `Priority` (§4) {#priority-header-4}
 
-```
+L'header wire è un dizionario Structured Field:
+
+```text
 priority: u=3, i
-priority: u=0               ← massima urgenza, non incrementale
-priority: u=6, i=?0         ← esplicito "non incrementale"
+priority: u=0               // massima urgenza, non incrementale
+priority: u=6, i=?0         // esplicitamente non incrementale
 ```
-
-Parser e codificatore:
 
 ```verum
-mount core.net.h3.priority.{H3Priority, parse_header, encode_header};
+mount core.net.h3.priority.{H3Priority, parse_header, encode_header, PriorityParseError};
 
-fn roundtrip_priority() {
-    let p = parse_header("u=0, i".as_bytes()).unwrap();
-    assert(p.urgency() == 0_u8);
+fn roundtrip_priority() -> Result<(), PriorityParseError> {
+    let p = parse_header("u=0, i".as_bytes())?;
+    assert_eq(p.urgency(), 0_u8);
     assert(p.is_incremental());
 
-    let hdr_value = encode_header(&p);       // byte dell'header codificati
-    assert(parse_header(hdr_value.as_slice()).unwrap().urgency() == 0_u8);
+    let hdr_value = encode_header(&p);
+    let reparsed = parse_header(hdr_value.as_slice())?;
+    assert_eq(reparsed.urgency(), 0_u8);
+    Result.Ok(())
 }
 ```
 
-Regole di parsing in `core.net.h3.priority.parse_header`:
+### Regole di parsing (`parse_header`) {#parsing-rules-parseheader}
 
-- Le chiavi `u` o `i` mancanti ricadono sui valori predefiniti RFC 9218 (`urgency = 3_u8`,
-  `incremental = false`).
-- I valori di urgenza a cifra singola fuori da `0..=7` (`u=8`, `u=9`) restituiscono
-  `PriorityParseError.UrgencyOutOfRange(Int)`.
-- Il parser implementa il sottoinsieme minimo RFC 9218 (`u=<digit>`, `i`, `i=?1`,
-  `i=?0` e virgole separate da spazi); chiavi di dizionario sconosciute o
-  token malformati restituiscono `PriorityParseError.Malformed`.
+- Le chiavi `u` o `i` omesse assumono i valori predefiniti `urgency = 3_u8` e
+  `incremental = false`.
+- I valori di urgenza a singola cifra fuori da `0..=7` (`u=8`, `u=9`)
+  restituiscono `PriorityParseError.UrgencyOutOfRange(Int)`.
+- Supporta il sottoinsieme compatto RFC 9218 (`u=<digit>`, `i`, `i=?1`,
+  `i=?0`, separatori virgola/spazio bianco); chiavi sconosciute o token
+  malformati restituiscono `PriorityParseError.Malformed`.
 - `core.net.weft.h3_priority.PrioritySlot` di Weft (`extract(&req)` /
-  `PrioritySlot.from_header_value(bytes)`) ricade su `PrioritySlot.default()`
-  ogni volta che l'header è assente o `parse_header` fallisce. Usa `is_explicit()` per
-  verificare se è stato utilizzato un header analizzato, `into_h3_priority()` per ottenere
-  `H3Priority` e `before(&other)` per confrontare gli slot.
+  `PrioritySlot.from_header_value(bytes)`) ripiega su `PrioritySlot.default()`
+  ogni volta che l'header è assente o fallisce il parsing, esponendo
+  `is_explicit()`, `into_h3_priority()` e `before(&other)`.
 
-Vedi [`priority_rfc9218`](#references).
+## Frame `PRIORITY_UPDATE` (§7) {#priorityupdate-frame-7}
 
-## Frame PRIORITY_UPDATE (§7) {#priorityupdate-frame-7}
-
-Client e server possono aggiornare in qualsiasi momento la priorità di un flusso o
-di un push pendente tramite un frame sul flusso di controllo:
-
-```
-PRIORITY_UPDATE (flussi di richiesta) — tipo frame 0xF0700
-PRIORITY_UPDATE (push ID)             — tipo frame 0xF0701
-
-Frame Payload {
-    Prioritized Element ID (i),     ← stream_id o push_id
-    Priority Field Value (..)       ← byte Structured-Header
-}
-```
-
-I tipi di frame sono interi a lunghezza variabile QUIC a 4 byte che segnalano un
-frame di estensione che i peer possono ignorare se non supportato (RFC 9114 §7.2.8).
-
-Tipi e costanti in `core.net.h3.priority`:
+Client e server possono riprioritizzare uno stream attivo o un push sullo stream
+di controllo tramite i tipi di frame di estensione RFC 9218 `0xF0700` (stream di
+richiesta) e `0xF0701` (ID push):
 
 ```verum
+public const PRIORITY_UPDATE_REQUEST: UInt64 = 0xF0700_u64;
+public const PRIORITY_UPDATE_PUSH:    UInt64 = 0xF0701_u64;
+
 public type PriorityUpdateTarget is
       RequestStream(UInt64)
     | PushId(UInt64);
 
 public type PriorityUpdate is {
     target: PriorityUpdateTarget,
-    field_value: List<Byte>,        // byte grezzi del valore del campo Priority
+    field_value: List<Byte>,
 };
 
 implement PriorityUpdate {
@@ -102,39 +92,29 @@ implement PriorityUpdate {
     public fn with_priority(target: PriorityUpdateTarget, p: &H3Priority)
         -> PriorityUpdate;
 }
-
-public const PRIORITY_UPDATE_REQUEST: UInt64 = 0xF0700_u64;
-public const PRIORITY_UPDATE_PUSH:    UInt64 = 0xF0701_u64;
 ```
 
-## Interazione con SETTINGS {#settings-interaction}
-
-RFC 9218 §5.1 definisce `SETTINGS_NO_RFC7540_PRIORITIES` (`0x09`, valore `1`) affinché
-i peer HTTP/2 segnalino che il precedente albero delle dipendenze dei flussi RFC 7540 è
-disabilitato a favore di RFC 9218. HTTP/3 non possiede un albero delle dipendenze dei flussi RFC 7540,
-quindi `core.net.h3.frame` non definisce una costante dedicata per `0x09`; qualsiasi
-voce `0x09` annunciata dal peer passa attraverso `H3Settings.extras`.
+HTTP/3 non ha alcun albero delle dipendenze RFC 7540, quindi `core.net.h3.frame`
+non riserva una costante dedicata per `SETTINGS_NO_RFC7540_PRIORITIES` (`0x09`)
+di HTTP/2; qualsiasi voce `0x09` fornita dal peer passa attraverso
+`H3Settings.extras`.
 
 ## Integrazione con lo scheduler {#scheduler-integration}
 
-`core.net.h3.priority` è un codec wire e un modello di priorità — non
-esegue autonomamente la pianificazione delle code di invio. L'ordinamento è espresso da
-`H3Priority.beats(&other)` (e incapsulato per i gestori Weft da
-`PrioritySlot.before(&other)`):
+`core.net.h3.priority` modella ed esegue il parsing dei segnali di priorità
+senza riordinare autonomamente la coda di invio. `core.net.h3.server` e
+`core.net.h3.client` emettono attualmente le risposte in ordine di
+completamento; gli scheduler e il middleware Weft consumano esplicitamente
+`H3Priority.beats(&other)` oppure `PrioritySlot.before(&other)`:
 
-```
-1. L'urgenza minore invia per prima.
-2. A parità di urgenza, il traffico non incrementale invia prima di quello incrementale.
-3. I pareggi tra urgenza e flag incrementale uguali sono lasciati allo scheduler (es. round-robin).
-```
+1. L'urgenza minore trasmette per prima.
+2. All'interno della stessa urgenza, gli stream non incrementali trasmettono prima
+   degli stream incrementali.
+3. I pareggi tra uguale urgenza e flag incrementale sono risolti dalla policy
+   dello scheduler del chiamante (ad esempio, round-robin).
 
-`core.net.h3.server` e `core.net.h3.client` attualmente emettono le risposte in
-ordine di completamento e non riordinano automaticamente i flussi in uscita in base a `H3Priority`;
-gli scheduler e gli strati Weft consumano `H3Priority` / `PrioritySlot`
-esplicitamente.
+## Vedi anche {#see-also}
 
-## Riferimenti {#references}
-
-- `core/net/h3/priority.vr`
-- `vcs/specs/L2-standard/net/h3/priority_rfc9218.vr`
-- `vcs/specs/L2-standard/net/h3/priority_typecheck.vr`
+- [Panoramica `core.net.h3`](/it/docs/stdlib/net/http3/) — mappa dei moduli e stato di conformità.
+- [Frame HTTP/3](/it/docs/stdlib/net/http3/frames) — frame di estensione dello stream di controllo.
+- [`core.net.weft`](/it/docs/stdlib/net/weft/overview) — integrazione di `core.net.weft.h3_priority.PrioritySlot`.

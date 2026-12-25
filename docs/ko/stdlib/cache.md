@@ -1,80 +1,136 @@
 ---
 sidebar_position: 7
 title: "캐시 (cache)"
-description: "추상 캐시 하위 시스템 — CacheBackend 프로토콜, 값 및 오류 모델, 타입 지정 헬퍼, Redis 어댑터를 다룹니다."
+description: "백엔드에 비종속적인 캐싱 하위 시스템 — CacheBackend 프로토콜, CacheValue 및 CacheTtl 모델, 타입 지정 비동기 헬퍼 및 core.redis 기반 RedisCacheAdapter를 다룹니다."
 status: regression-only
 locale: "ko"
 canonicalId: "stdlib/cache"
-canonicalSha256: "6f8fbade8891458c"
+canonicalSha256: "b4b1452954d3c45e"
 slug: "/ko/docs/stdlib/cache"
 ---
 
 # `core.cache` — 추상 캐시 하위 시스템 {#core-cache-abstract-cache-subsystem}
 
-`core.cache`는 백엔드에 비종속적인 캐시 인터페이스를 제공합니다. 소비자는 `CacheBackend` 프로토콜을 기준으로 프로그래밍하고 생성 시점에 구체 어댑터(현재는 `core.redis` 위의 `RedisCacheAdapter`)를 선택합니다.
+`core.cache`는 두 개의 Ring 계층에 걸쳐 깔끔하게 분리된 백엔드 비종속적 캐싱
+인터페이스를 정의합니다:
 
-이를 통해 캐시하는 *대상*(프로토콜 표면)과 데이터가 존재하는 *위치*(백엔드 구현)를 분리하여 호출자 코드가 특정 저장소로부터 독립적으로 유지될 수 있습니다.
+- **`core.cache`와 `core.cache.types`**는 **Ring 3(runtime)**에 위치하며, 구체 네트워크 저장소에 대한 의존성 없이 `CacheBackend` 프로토콜, `CacheValue`, `CacheTtl`, `CacheError` 및 제네릭 비동기 헬퍼를 제공합니다.
+- **`core.cache.adapters`**는 **Ring 5(domain)**에 위치하며, `CacheBackend`를 구체 저장소 하위 시스템(현재는 [`core.redis`](/ko/docs/stdlib/redis) 위의 `RedisCacheAdapter`)에 바인딩합니다.
 
-## 구조 {#layout}
+애플리케이션 코드는 `C: CacheBackend`에 맞춰 작성하고 시작 시점에 구체
+어댑터를 선택합니다. 어댑터는 와이어 프레이밍이나 커넥션 풀링을 재구현하지
+않고 기반 하위 시스템에 직접 위임합니다.
 
-| 파일 | 내용 |
-|---|---|
-| `mod.vr` | 공개 재내보내기 (`CacheBackend`, `CacheError`, `CacheValue`, `CacheTtl`, 타입 지정 헬퍼) |
-| `types.vr` | `CacheBackend` 프로토콜, 값/TTL/오류 모델 및 제네릭 헬퍼 함수 |
-| `adapters/mod.vr` | 어댑터 모듈 통합 |
-| `adapters/redis.vr` | `core.redis` 기반의 `RedisCacheAdapter` |
+## 빠른 시작 {#quick-start}
 
-합성 규율: 어댑터는 프로토콜 수준의 관심사를 재구현하지 않습니다. 어댑터는 기저의 범용 하위 시스템(예: Redis의 경우 `core.redis`)에 위임하고 `CacheBackend` 형태의 표면만 노출합니다. 추가 백엔드는 호출자 변경 없이 `core/cache/adapters/<name>.vr` 아래에 배치합니다.
-
-## 값 모델 {#value-model}
+### `CacheBackend` 기반 제네릭 캐시 어사이드(cache-aside) 헬퍼 {#generic-cache-aside-helper-over-cachebackend}
 
 ```verum
-@derive(Eq, Clone, Debug)
-public type CacheValue is
-    | Bytes(List<Byte>)              // 원시 바이트 페이로드
-    | TextValue(Text)                // UTF-8 문자열 (일반적으로 JSON)
-    | Counter(Int)                   // 단조 카운터 — INCR/DECR 원자적 연산
-    | StringSet(List<Text>);         // 문자열 집합 (태깅 / 무효화 그룹)
+mount core.cache.{
+    CacheBackend, CacheError, CacheTtl, get_text, set_text,
+};
 
-@derive(Eq, Debug)
-public type CacheTtl is
-    | Persistent                     // 만료 없음
-    | Seconds(Int { >= 1 })          // N초 후 만료
-    | Millis(Int { >= 1 });          // 밀리초 단위 정밀도
+async fn cached_profile<C: CacheBackend>(
+    cache: &C,
+    user_id: &Text,
+) -> Result<Text, CacheError> {
+    let key = f"profile:{user_id}";
+    if let Maybe.Some(hit) = get_text(cache, &key).await? {
+        return Result.Ok(hit);
+    }
 
-implement Clone for CacheTtl {
-    fn clone(&self) -> Self { *self }
+    // 주 저장소에서 계산하거나 가져온 뒤 5분간 캐시합니다.
+    let fresh = f"{{\"id\":\"{user_id}\"}}";
+    set_text(cache, &key, fresh.clone(), &CacheTtl.Seconds(300)).await?;
+    Result.Ok(fresh)
 }
 ```
 
-`core.cache`는 세 가지 값/TTL 검사 헬퍼도 내보냅니다.
-
-- `cache_value_kind(&CacheValue) -> Text` — `"Bytes"`, `"TextValue"`, `"Counter"` 또는 `"StringSet"`을 반환합니다.
-- `ttl_to_seconds(&CacheTtl) -> Maybe<Int>` — `Persistent`에 대해 `Maybe.None`을 반환하고, `Millis`는 `(ms + 999) / 1000`을 통해 정수 초 단위로 올림합니다.
-- `ttl_to_millis(&CacheTtl) -> Maybe<Int>` — `Persistent`에 대해 `Maybe.None`을, 그 외에는 밀리초 기간을 반환합니다.
-
-백엔드 충실도 참고 사항: `RedisCacheAdapter`에서 `set`은 `Bytes`, `TextValue`(UTF-8) 및 `Counter`(10진수 텍스트)를 Redis 문자열 값으로 인코딩하며, `get` / `mget`은 저장된 값을 `CacheValue.Bytes`로 반환합니다. `CacheValue.StringSet`을 `RedisCacheAdapter.set` 또는 `set_if_absent`에 전달하면 `CacheError.Encoding`을 반환하므로 Redis 집합에는 `core.redis.commands.sadd`를 직접 사용하십시오.
-
-## 오류 모델 {#error-model}
+### `RedisCacheAdapter` 연결 및 `core.redis`로 내려가기 {#connecting-rediscacheadapter-and-dropping-down-to-core-redis}
 
 ```verum
-public type CacheError is
-    | NotFound(Text)                                         // 키가 없거나 만료됨
-    | Network(Text)                                          // 백엔드 도달 가능성 문제
-    | Encoding(Text)                                         // 직렬화 / 역직렬화
-    | TypeMismatch { public expected: Text, public found: Text }
-    | TooLarge { size: Int, limit: Int }                     // 값이 백엔드 제한을 초과함
-    | InvalidKey(Text)                                       // 키가 백엔드 제약을 위반함
-    | Backend(Text);                                         // 일반 백엔드별 실패
+mount core.cache.{CacheBackend, CacheError, CacheTtl, get_text, set_text};
+mount core.cache.adapters.redis.{RedisCacheAdapter, connect_url};
+mount core.redis.commands as redis_cmd;
+
+async fn session_flow() -> Result<(), CacheError> {
+    let cache: RedisCacheAdapter = connect_url(&"redis://127.0.0.1:6379/0").await?;
+    cache.ping().await?;
+
+    // set_text는 UTF-8 바이트를 기록하고, get_text는 TextValue와 UTF-8 Bytes를 모두 디코딩합니다.
+    set_text(&cache, &"session:42", "active", &CacheTtl.Seconds(60)).await?;
+    let state = get_text(&cache, &"session:42").await?;
+    assert_eq(state, Maybe.Some("active"));
+
+    // CacheBackend를 통한 원자적 카운터 증가.
+    let hits = cache.incr_by(&"session:42:hits", 1).await?;
+    assert_eq(hits, 1);
+
+    // SADD와 같은 Redis 전용 명령을 위해 기반 RedisClient를 차용합니다.
+    let members: List<List<Byte>> = ["tag:v1".as_bytes().to_list()];
+    let _ = redis_cmd.sadd(cache.client(), &"session:42:tags", members.as_slice()).await;
+    Result.Ok(())
+}
 ```
 
-백엔드는 `CacheError.TypeMismatch`의 공개 `expected` 및 `found` 필드에 요청된 타입과 저장된 타입을 보고합니다. `RedisCacheAdapter`는 두 필드를 모두 보존하여 `RedisError.TypeMismatch`를 변환하고, `NotFound` 및 `Network`를 직접 매핑하며, `Auth`, `InvalidReply`, `RedirectLoop` 및 `Backend` 실패를 `CacheError.Backend`로 감쌉니다.
+## 모듈 구조 {#module-layout}
 
-`Display`와 `Debug`는 로깅을 위해 각 배리언트를 포매팅합니다.
+| 모듈 | Ring | 내보내기 |
+| --- | --- | --- |
+| `core.cache` | 3 | `CacheBackend`, `CacheError`, `CacheValue`, `CacheTtl`, `get_text`, `get_bytes`, `set_text`, `set_bytes`, `get_and_delete`, `cache_value_kind`, `ttl_to_seconds`, `ttl_to_millis`의 루트 재내보내기. |
+| `core.cache.types` | 3 | 프로토콜, 값/TTL/오류 정의 및 제네릭 비동기 헬퍼 함수. |
+| `core.cache.adapters` | 5 | `RedisCacheAdapter`, `from_client`, `connect_url` 재내보내기. |
+| `core.cache.adapters.redis` | 5 | `core.redis.RedisClient` 위에서 `CacheBackend`를 구현하는 `RedisCacheAdapter`. |
 
-## CacheBackend 프로토콜 {#cachebackend-protocol}
+## 값 및 TTL 모델 {#value-and-ttl-model}
 
-모든 구체 백엔드는 다음 여덟 가지 `async` 기본 연산을 구현합니다.
+### `CacheValue` {#cachevalue}
+
+`CacheValue`는 `Eq`, `Clone` 및 `Debug`를 파생합니다:
+
+| 배리언트 | 페이로드 | 일반적 용도 |
+| --- | --- | --- |
+| `Bytes` | `(List<Byte>)` | 원시 바이너리 페이로드 또는 바이트 지향 저장소가 반환하는 와이어 수준 바이트. |
+| `TextValue` | `(Text)` | UTF-8 텍스트 (예: 직렬화된 JSON). |
+| `Counter` | `(Int)` | 원자적 `incr_by`와 짝을 이루는 부호 있는 정수 카운터. |
+| `StringSet` | `(List<Text>)` | 태깅 또는 무효화 그룹 멤버. |
+
+`cache_value_kind(v: &CacheValue) -> Text`는 `"Bytes"`, `"TextValue"`,
+`"Counter"` 또는 `"StringSet"`을 반환합니다.
+
+### `CacheTtl` {#cachettl}
+
+`CacheTtl`은 `Eq`와 `Debug`를 파생하고 `Clone`을 구현합니다. 정제된 정수
+페이로드는 양수가 아닌 만료 기간을 거부합니다:
+
+| 배리언트 | 페이로드 | 의미 |
+| --- | --- | --- |
+| `Persistent` | *(없음)* | 만료 없음; 덮어쓰거나 축출될 때까지 유지됩니다. |
+| `Seconds` | `(Int { >= 1 })` | 최소 1초 후에 만료됩니다. |
+| `Millis` | `(Int { >= 1 })` | 최소 1밀리초 후에 만료됩니다. |
+
+| 헬퍼 | 시그니처 | 동작 |
+| --- | --- | --- |
+| `ttl_to_seconds` | `fn ttl_to_seconds(t: &CacheTtl) -> Maybe<Int>` | `Persistent`에 대해 `Maybe.None`; `Millis(ms)`는 `(ms + 999) / 1000`으로 올림합니다. |
+| `ttl_to_millis` | `fn ttl_to_millis(t: &CacheTtl) -> Maybe<Int>` | `Persistent`에 대해 `Maybe.None`; `Seconds(s)`에 `1000`을 곱합니다. |
+
+## 오류 분류 체계 {#error-taxonomy}
+
+`CacheError`는 `Display`와 `Debug`를 구현합니다(`PartialEq`와 `Eq`는 구현하지 않습니다):
+
+| 배리언트 | 필드 / 페이로드 | 의미 |
+| --- | --- | --- |
+| `NotFound` | `(Text)` | 키가 없거나 만료되었습니다. |
+| `Network` | `(Text)` | 백엔드에 연결할 수 없거나 전송 실패가 발생했습니다. |
+| `Encoding` | `(Text)` | 값을 백엔드용으로 인코딩할 수 없거나 캐시된 바이트가 유효한 UTF-8이 아닙니다. |
+| `TypeMismatch` | `{ public expected: Text, public found: Text }` | 저장된 값의 종류가 요청된 타입 지정 헬퍼 또는 Redis 키 타입과 일치하지 않습니다. |
+| `TooLarge` | `{ size: Int, limit: Int }` *(비공개 필드)* | 값이 백엔드 크기 상한을 초과했습니다. |
+| `InvalidKey` | `(Text)` | 키가 백엔드 명명 제약을 위반했습니다. |
+| `Backend` | `(Text)` | 일반 또는 매핑되지 않은 백엔드 오류 (인증 실패, 잘못된 형식의 응답, 리디렉션 루프). |
+
+## `CacheBackend` 프로토콜 {#cachebackend-protocol}
+
+모든 구체 백엔드는 여덟 가지 `async` 프리미티브를 구현합니다:
 
 ```verum
 public type CacheBackend is protocol {
@@ -89,43 +145,96 @@ public type CacheBackend is protocol {
 };
 ```
 
-| 기본 연산 | 용도 |
-|---|---|
-| `get(&self, key)` | 키로 값을 조회합니다. 없거나 만료된 경우 `Maybe.None`입니다. |
-| `set(&self, key, value, ttl)` | TTL과 함께 값을 저장하며 기존 항목을 대체합니다. |
-| `set_if_absent(&self, key, value, ttl)` | 키가 없을 때만 저장하며 저장된 경우 `true`를 반환합니다. |
-| `delete(&self, key)` | 키를 삭제하고 제거된 키의 개수(`0` 또는 `1`)를 반환합니다. |
-| `mget(&self, keys)` | 여러 키를 조회하고 요청 순서대로 키당 하나의 항목을 반환합니다. |
-| `incr_by(&self, key, delta)` | 원자적 카운터 증가입니다. 키가 없으면 `0`에서 시작해 생성합니다. |
-| `expire(&self, key, ttl)` | TTL을 갱신합니다(`Persistent`는 만료를 제거). 키가 없으면 `false`입니다. |
-| `ping(&self)` | 상태 확인 왕복 검사입니다. |
+| 프리미티브 | 성공 시 반환 | 의미론 |
+| --- | --- | --- |
+| `get` | `Maybe<CacheValue>` | 키가 없거나 만료된 경우 `Maybe.None`. |
+| `set` | `()` | `ttl`과 함께 엔트리를 저장하거나 덮어씁니다. |
+| `set_if_absent` | `Bool` | 키가 없을 때만 저장합니다. 새로 저장되었을 때만 `true`. |
+| `delete` | `Int` | 제거된 키의 개수 (`0` 또는 `1`). |
+| `mget` | `List<Maybe<CacheValue>>` | 입력 순서대로 요청된 키당 하나의 엔트리. |
+| `incr_by` | `Int` | 원자적으로 `delta`를 더합니다(없는 키는 `0`으로 초기화). 새 카운트를 반환합니다. |
+| `expire` | `Bool` | TTL을 갱신합니다(`Persistent`는 만료를 제거). 키가 존재하지 않으면 `false`. |
+| `ping` | `()` | 백엔드 상태 확인 왕복. |
 
-고수준 연산은 프로토콜 기본 메서드가 아닌 `core.cache`의 독립형 제네릭 `async` 함수로 제공됩니다.
+## 타입 지정 비동기 헬퍼 함수 {#typed-async-helper-functions}
 
-- `get_text<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<Text>, CacheError>`
-- `get_bytes<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<List<Byte>>, CacheError>`
-- `set_text<C: CacheBackend>(c: &C, key: &Text, value: Text, ttl: &CacheTtl) -> Result<(), CacheError>`
-- `set_bytes<C: CacheBackend>(c: &C, key: &Text, value: List<Byte>, ttl: &CacheTtl) -> Result<(), CacheError>`
-- `get_and_delete<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<CacheValue>, CacheError>` (값이 존재할 때 `get` 수행 후 `delete` 실행)
+`core.cache`는 `CacheBackend` 위에 구축된 다섯 가지 제네릭 독립형 `async` 함수를
+내보냅니다:
 
-`RedisCacheAdapter`(`core.cache.adapters.redis`)는 `from_client(client: RedisClient)` 또는 `connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError>`로 생성합니다. 유한 TTL이 요청될 때 `RedisCacheAdapter.set_if_absent`는 단일 `SET ... NX PX` 명령 대신 `set_nx`에 이어 `pexpire`를 호출합니다(두 개의 Redis 명령).
+| 함수 | 시그니처 | 동작 |
+| --- | --- | --- |
+| `get_text` | `async fn get_text<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<Text>, CacheError>` | `CacheValue.TextValue`와 유효한 UTF-8 `CacheValue.Bytes`를 모두 허용하므로(`RedisCacheAdapter`를 통해 저장된 값이 직접 왕복됨), 유효하지 않은 UTF-8에서는 `CacheError.Encoding`, `Counter`나 `StringSet`에서는 `CacheError.TypeMismatch`를 반환합니다. |
+| `get_bytes` | `async fn get_bytes<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<List<Byte>>, CacheError>` | `CacheValue.Bytes` 페이로드를 반환하거나 다른 배리언트에 대해 `CacheError.TypeMismatch`를 반환합니다. |
+| `set_text` | `async fn set_text<C: CacheBackend>(c: &C, key: &Text, value: Text, ttl: &CacheTtl) -> Result<(), CacheError>` | `value`를 `CacheValue.TextValue`로 감싸고 `c.set`에 위임합니다. |
+| `set_bytes` | `async fn set_bytes<C: CacheBackend>(c: &C, key: &Text, value: List<Byte>, ttl: &CacheTtl) -> Result<(), CacheError>` | `value`를 `CacheValue.Bytes`로 감싸고 `c.set`에 위임합니다. |
+| `get_and_delete` | `async fn get_and_delete<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<CacheValue>, CacheError>` | `c.get(key).await?`를 호출한 뒤 값이 존재하면 `c.delete(key).await?`를 이어서 호출합니다 (원자적 서버 측 `GETDEL`이 아닌 두 번의 연산입니다). |
+
+## Redis 어댑터 (`core.cache.adapters.redis`) {#redis-adapter-core-cache-adapters-redis}
+
+| 항목 | 시그니처 | 설명 |
+| --- | --- | --- |
+| `RedisCacheAdapter` | `@derive(Debug)` *(비공개 `inner: RedisClient`)* | `core.redis.commands`에 위임하는 `CacheBackend` 구현체. |
+| `from_client` | `fn from_client(client: RedisClient) -> RedisCacheAdapter` | 이미 연결된 `RedisClient`를 감쌉니다. |
+| `connect_url` | `async fn connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError>` | `core.redis.connect_url(url).await`로 연결하고 `RedisCacheAdapter`로 감쌉니다. |
+| `RedisCacheAdapter.client` | `fn client(&self) -> &RedisClient` | `CacheBackend` 외부의 명령(set, hash, sorted set, stream, pub/sub, Lua 스크립트)을 위해 기반 `RedisClient`를 차용합니다. |
+
+### Redis 값 충실도 및 주의 사항 {#redis-value-fidelity-and-caveats}
+
+- **값 인코딩:** `set`과 `set_if_absent`는 `Bytes`, `TextValue`(UTF-8) 및 `Counter`(10진수 텍스트)를 Redis 문자열 값으로 저장합니다. `get`과 `mget`은 항상 `CacheValue.Bytes`를 반환하므로, UTF-8 문자열을 투명하게 디코딩하려면 `get_text`를 사용하십시오.
+- **`StringSet` 거부:** `RedisCacheAdapter.set` 또는 `set_if_absent`에 `CacheValue.StringSet`을 전달하면 `CacheError.Encoding`을 반환합니다. 네이티브 Redis set에는 `adapter.client()`와 함께 `core.redis.commands.sadd` / `smembers`를 사용하십시오.
+- **`set_if_absent`의 비원자적 TTL:** `RedisCacheAdapter.set_if_absent`는 `ttl`이 유한할 때 단일 원자적 `SET ... NX PX` 대신 `SET ... NX` 다음에 `PEXPIRE`를 실행합니다(두 개의 Redis 명령). 명령 사이에 연결이 끊기면 키가 TTL 없이 남을 수 있습니다.
+- **오류 매핑:** `RedisError.NotFound`, `Network` 및 `TypeMismatch { expected, found }`는 1대1로 매핑되며, `Auth`, `InvalidReply`, `RedirectLoop` 및 `Backend`는 `CacheError.Backend`로 매핑됩니다.
+
+### 분산 리스(lease) 획득 및 일괄 조회 {#distributed-lease-acquisition-and-batch-lookups}
+
+`set_if_absent`와 `mget`은 모든 `CacheBackend`에서 간단한 리스 획득과
+일괄 읽기를 지원합니다:
+
+```verum
+mount core.cache.{
+    CacheBackend, CacheError, CacheTtl, CacheValue,
+};
+
+async fn try_acquire_and_inspect<C: CacheBackend>(
+    cache: &C,
+    owner: &Text,
+) -> Result<Bool, CacheError> {
+    let lock_val = CacheValue.TextValue(owner.clone());
+    let acquired = cache
+        .set_if_absent(&"lock:billing-sweep", &lock_val, &CacheTtl.Millis(5000))
+        .await?;
+
+    if acquired {
+        let keys: List<Text> = ["job:last_run", "job:cursor"];
+        let _snapshots = cache.mget(&keys).await?;
+    }
+    Result.Ok(acquired)
+}
+```
+
+## 동시성 및 메모리 의미론 {#concurrency-and-memory-semantics}
+
+- **공유 접근:** `RedisCacheAdapter`는 유휴 TCP 커넥션 풀을 `RwLock`으로 보호하고 동시 비행 중(in-flight) 요청을 `Semaphore`로 제한하는 `RedisClient`에 위임합니다. 모든 `CacheBackend` 메서드는 `&self`를 받으므로 비동기 태스크 전반에서 안전하게 공유해 사용할 수 있습니다.
+- **차용된 입력:** 키(`&Text`), 값(`&CacheValue`) 및 만료 시간(`&CacheTtl`)은 CBGR로 검사된 참조로 전달되므로 실패한 호출이나 읽기 전용 조회에서 불필요한 소유권 이전을 피할 수 있습니다.
 
 ## 상태 {#status}
 
 | 파일 | 상태 | 비고 |
-|---|---|---|
-| `mod.vr` | **미문서화(undocumented)** | 재내보내기 전용 |
-| `types.vr` | **회귀 테스트 전용(regression-only)** | 프로토콜, 값/오류 모델 및 헬퍼 — [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) |
-| `adapters/redis.vr` | **미문서화(undocumented)** | `core.redis`에 위임 |
+| --- | --- | --- |
+| `mod.vr` | **undocumented** | 루트 재내보내기 전용. |
+| `types.vr` | **regression-only** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — `CacheValue`, `CacheTtl`, `CacheError` 및 `Display` 커버리지. |
+| `adapters/redis.vr` | **undocumented** | `core.redis`에 위임하는 얇은 어댑터. |
 
 ## 새 백엔드를 위한 어댑터 계약 {#adapter-contract-for-new-backends}
 
-새 백엔드 `XYZ`를 추가하려면 다음 절차를 따르십시오.
+1. `core/cache/adapters/<name>.vr`을 추가하고 `CacheBackend`를 구현합니다.
+2. 어댑터 내부에 전송 로직을 중복 구현하지 말고 와이어 프로토콜, 풀링 및 재시도를 기반 저장소 모듈에 위임합니다.
+3. `TypeMismatch` 필드 이름을 잃거나 실패를 삼키지 않고 저장소 오류를 `CacheError`로 매핑합니다.
+4. 백엔드 스텁에 대해 여덟 가지 프로토콜 메서드를 모두 검증하는 회귀 스위트를 `core-tests/cache/<name>/` 아래에 추가합니다.
 
-1. `core/cache/adapters/xyz.vr`을 추가합니다.
-2. `XyzAdapter`에 대해 `CacheBackend`를 구현합니다.
-3. 연결 풀링, 재시도, 마스킹(redaction) 등 프로토콜 수준의 관심사는 범용 하위 시스템인 `core.xyz`에 위임합니다.
-4. `CacheBackend` 형태의 메서드만 외부에 노출합니다.
-5. 백엔드 스텁(stub)을 대상으로 전체 기본 연산 집합을 검증하는 회귀 테스트를 `core-tests/cache/xyz/` 아래에 추가합니다.
+## 참고 항목 {#see-also}
 
-`CacheBackend` 프로토콜이 경계 역할을 합니다. 호출자는 선택된 어댑터로부터 분리된 상태를 유지하며, 각 어댑터는 `CacheBackend` 호출을 기저 클라이언트로 변환하는 데 집중합니다.
+- [`core.redis`](/ko/docs/stdlib/redis) — 전체 Redis 클라이언트, 타입 지정 명령, 스트림, 트랜잭션 및 Lua 스크립팅.
+- [`core.storage`](/ko/docs/stdlib/storage) — 추상 객체 스토리지 프로토콜.
+- [`core.search`](/ko/docs/stdlib/search) — 추상 검색 인덱스 프로토콜.
+- [`core.async`](/ko/docs/stdlib/async) — `CacheBackend`가 사용하는 비동기 실행 모델.

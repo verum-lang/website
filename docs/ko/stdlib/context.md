@@ -5,7 +5,7 @@ description: "스코프, 프로바이더, 레이어, 10가지 표준 컨텍스�
 status: partial
 locale: "ko"
 canonicalId: "stdlib/context"
-canonicalSha256: "16b674b070db8cad"
+canonicalSha256: "f224b31023591376"
 slug: "/ko/docs/stdlib/context"
 ---
 
@@ -13,7 +13,16 @@ slug: "/ko/docs/stdlib/context"
 
 언어 수준의 컨텍스트 시스템의 런타임 측면입니다. 사용자는 `using [...]`과 `provide ... = ... in { ... }`을 통해 상호작용하며, 여기에 있는 타입들은 컴파일러가 해당 구문을 로어링(lowering)하는 대상이자 프로바이더, 레이어 및 스코프를 구축하기 위한 타입 지정 API입니다.
 
-우산(umbrella) 모듈은 스코프, 프로바이더, 컨텍스트 오류 및 표준 컨텍스트 타입을 다시 내보냅니다. 레이어 합성은 컴파일러가 처리합니다.
+우산(umbrella) 모듈(`core.context`, Ring 3)은 스코프, 프로바이더, 컨텍스트 오류 및 표준 컨텍스트 타입을 다시 내보냅니다. 레이어 합성은 컴파일러가 처리합니다.
+
+### 링 계층화: Ring 0.5 대 Ring 3 {#ring-layering-ring-0-5-vs-ring-3}
+
+표준 라이브러리는 의존성이 없는 `Random` 계약을 나머지 표준 컨텍스트와 분리하여, 하위 링 모듈이 상위 링에 대한 의존성을 만들지 않고도 무작위성을 요구할 수 있도록 합니다:
+
+| 모듈 | 링 | 의존성 | 내용 |
+|---|---|---|---|
+| `core.context.random` | **Ring 0.5 (`contract`)** | 기초 타입만 포함 (`Int`, `Float`, `Bool`, `List<Byte>`) | `Random` 컨텍스트 계약. `core.math` 같은 Ring 2 모듈이 `using [Random]`을 선언할 수 있게 합니다. |
+| `core.context` / `core.context.standard` | **Ring 3 (`runtime`)** | `core.time`, `core.io`, `core.tracing`, `core.sys` | `Scope`, `ContextScope`, `ContextError`, `Provider<T>`, `LazyProvider<T>`, `ScopedProvider<T>`, 9가지 플랫폼 인식 표준 컨텍스트, 그리고 `core.context.random`에서 가져온 `Random`의 재내보내기. |
 
 사용자용 가이드는 **[언어 → 컨텍스트 시스템](/ko/docs/language/context-system)**을 참조하시기 바랍니다. 컴파일 타임 메타 컨텍스트는 **[stdlib → meta](/ko/docs/stdlib/meta)**를 참조하시기 바랍니다.
 
@@ -44,18 +53,18 @@ fn process(req: Request) {
 ### 동적 — `provide` / `using` {#dynamic-provide-using}
 
 ```verum
-context Logger { fn info(&self, msg: Text); ... }
+context Logger { fn info(msg: Text); ... }
 
 fn handle(req: Request) using [Logger, Database] {
     Logger.info(f"handling {req.path}");
-    Database.query("SELECT ...")?
+    Database.query("SELECT ...", List.new())?
 }
 
 fn main() {
     provide Logger = ConsoleLogger.new(),
             Database = connect_db() {
         handle(request);
-    };
+    }
 }
 ```
 
@@ -146,16 +155,24 @@ public type ContextError is
 implement<T: Clone> Provider<T> {
     fn new(factory: fn() -> T) -> Self;   // 팩토리로부터 생성
     fn of(value: T) -> Self;              // 미리 계산된 값으로부터 생성
-    fn get(&mut self) -> T;               // 해석 (지연 실행, 결과 캐싱)
+    fn get(@noescape &mut self) -> T;     // 해석 (지연 실행, 결과 캐싱)
     fn get_ref(&mut self) -> &T;          // 복제 없이 해석 + 대여
     fn is_resolved(&self) -> Bool;
-    fn reset(&mut self);
+    fn reset(@noescape &mut self);
 
     // 펑터 / 모나드 합성 (조급한 실행: self를 해석한 뒤 f 적용).
-    fn map<U: Clone, F: fn(T) -> U>(&mut self, f: F) -> Provider<U>;
-    fn flat_map<U: Clone, F: fn(T) -> Provider<U>>(&mut self, f: F) -> Provider<U>;
+    fn map<U: Clone, F: fn(T) -> U>(@noescape &mut self, f: F) -> Provider<U>;
+    fn flat_map<U: Clone, F: fn(T) -> Provider<U>>(@noescape &mut self, f: F) -> Provider<U>;
 }
 ```
+
+### `LazyProvider<T>` — 호환성 별칭 {#lazyprovider-compatibility-alias}
+
+```verum
+public type LazyProvider<T> is Provider<T>;
+```
+
+`LazyProvider<T>`는 `core.context.provider`와 우산 모듈 `core.context` 양쪽에서 재내보내는 `Provider<T>`의 공개 타입 별칭입니다. `Provider<T>`와 완전히 동일한 팩토리, 캐싱 및 재설정(reset) API를 제공합니다.
 
 `reset()`은 프로바이더를 미해석 상태로 표시합니다. `Provider.new(factory)`의 경우 캐시된 값을 해제하고 다음 읽기 시 팩토리를 다시 호출합니다. `Provider.of(value)`의 경우 제공된 값을 유지하며 다음 읽기 시 다시 해석된 상태로 표시합니다. `get()`은 소유된 복제본(owned clone)을 반환합니다. `get_ref()`를 통해 대여된 값은 프로바이더가 재설정(reset)되기 전에 사용을 마쳐야 합니다.
 
@@ -271,7 +288,15 @@ implement ContextLogLevel {
 
 `from_severity`는 `0..=5` 범위에서 `severity()`와 왕복 변환이 성립하며(`from_severity(l.severity()) == Some(l)`), 범위를 벗어난 서수(ordinal)에 대해서는 `Maybe.None`을 반환합니다 — 레벨을 서수로 직렬화할 때(예: Prometheus 레이블) 유용합니다.
 
-`ContextLogRecord`는 `level`, `message`, `target`, `timestamp` 및 `fields`를 노출합니다. 마지막 필드는 `(Text, Text)` 타입의 키-값 쌍 리스트를 보유합니다.
+`ContextLogRecord`는 `Logger.log_record`를 위한 구조화된 메타데이터를 담고 있으며 `Debug`와 `Display`를 구현합니다:
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `level` | `ContextLogLevel` | 심각도 수준(`Trace`..`Fatal`). |
+| `message` | `Text` | 사람이 읽을 수 있는 로그 메시지. |
+| `target` | `Text` | 하위 시스템 또는 모듈 대상 레이블. |
+| `timestamp` | `SystemTime` | 레코드의 벽시계 타임스탬프. |
+| `fields` | `List<(Text, Text)>` | 로그 항목에 첨부된 정렬된 키-값 쌍. |
 
 ### `Database` — 관계형 접근 (6개 메서드) {#database-relational-access-6-methods}
 
@@ -286,7 +311,16 @@ context Database {
 }
 ```
 
-`QueryResult`는 `rows`와 `rows_affected`를 노출합니다. 각 `QueryRow`는 `columns`와 `values`를 가집니다. 첫 번째로 일치하는 열 이름이 `get`의 인덱스를 결정합니다. `get`과 `get_index` 모두 가능한 경우 대여된 값(borrowed value)을 반환합니다. 누락된 열, 해당 인덱스에 없는 값 또는 데이터베이스 null은 `Maybe.None`을 산출합니다.
+`QueryRow`와 `QueryResult`는 표 형식의 쿼리 결과를 담습니다(둘 다 `Debug`와 `Display`를 구현합니다):
+
+| 타입 | 멤버 | 시그니처 / 타입 | 설명 |
+|---|---|---|---|
+| `QueryRow` | `columns` | `public columns: List<Text>` | 결과 순서의 컬럼 이름. |
+| `QueryRow` | `values` | `public values: List<Maybe<Text>>` | 셀 값(`Maybe.None`은 SQL `NULL`을 나타냄). |
+| `QueryRow` | `get` | `fn get(&self, column: &Text) -> Maybe<&Text>` | `column`과 일치하는 첫 번째 컬럼의 값을 대여하거나, 없거나 `NULL`인 경우 `Maybe.None`을 반환합니다. |
+| `QueryRow` | `get_index` | `fn get_index(&self, index: Int) -> Maybe<&Text>` | `index` 위치의 값을 대여하거나, 범위를 벗어나거나 `NULL`인 경우 `Maybe.None`을 반환합니다. |
+| `QueryResult` | `rows` | `public rows: List<QueryRow>` | `Database.query`가 반환한 구체화된(materialised) 행들. |
+| `QueryResult` | `rows_affected` | `public rows_affected: Int` | 구문에 의해 변경된 행의 수. |
 
 ### `Auth` — 인증 및 권한 부여 (4개 메서드) {#auth-authentication-authorisation-4-methods}
 
@@ -299,7 +333,14 @@ context Auth {
 }
 ```
 
-`AuthUser`는 `id`, `name` 및 `roles`를 노출합니다. 역할 리스트에 포함되어 있는지 검사하려면 `has_role`을 호출하시기 바랍니다.
+`AuthUser`는 인증된 주체(principal)를 설명합니다(`Debug`와 `Display`를 구현합니다):
+
+| 멤버 | 시그니처 / 타입 | 설명 |
+|---|---|---|
+| `id` | `public id: Text` | 안정적인 주체 식별자. |
+| `name` | `public name: Text` | 인증된 사용자의 표시 이름. |
+| `roles` | `public roles: List<Text>` | 할당된 인가 역할 목록. |
+| `has_role` | `fn has_role(&self, role: &Text) -> Bool` | `roles`에 `role`이 포함되어 있으면 `true`를 반환합니다. |
 
 ### `Config` — 애플리케이션 구성 (5개 메서드) {#config-application-configuration-5-methods}
 
@@ -341,8 +382,8 @@ context Metrics {
 
 ```verum
 context Tracer {
-    fn start_span(name: Text) -> Span;
-    fn end_span(span: Span);
+    fn start_span(name: Text) -> core.tracing.span.Span;
+    fn end_span(span: core.tracing.span.Span);
     fn add_attribute(key: Text, value: Text);
     fn add_event(name: Text);
     fn current_trace_id() -> Maybe<Text>;
@@ -361,7 +402,9 @@ context Clock {
 
 모킹 가능합니다. 테스트에서는 `provide Clock = FakeClock.at(epoch())`를 사용하시기 바랍니다.
 
-### `Random` — 테스트 가능한 무작위성 (5개 메서드) {#random-testable-randomness-5-methods}
+### `Random` — 테스트 가능한 무작위성 (5개 메서드, Ring 0.5) {#random-testable-randomness-5-methods-ring-0-5}
+
+하위 링 수치 라이브러리가 `core.time`이나 `core.io`를 끌어들이지 않고도 `Random`에 의존할 수 있도록 `core.context.random`(Ring 0.5)에 정의되어 있으며, `core.context.standard`와 `core.context`에서 다시 내보냅니다.
 
 ```verum
 context Random {

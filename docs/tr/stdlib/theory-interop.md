@@ -1,71 +1,71 @@
 ---
 sidebar_position: 3
 title: "Teori birlikte çalışabilirliği"
-description: "Teori kayıt defteri, çeviri, tutarlılık denetimi ve JSON-RPC değişim protokolü."
+description: "Teori kayıt defteri, Kan uzantısı çevirisi, iniş tutarlılığı denetimi, JSON-RPC değişim protokolü, MSFS koordinatları, Nieuwenhuis-Oliveras denklik kapanışı ve çerçeveler arası Morita köprüleri."
 status: partial
 locale: "tr"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "dcfb0928aae1bc68"
+canonicalSha256: "295414a86889a8e1"
 slug: "/tr/docs/stdlib/theory-interop"
 ---
 
 # `core.theory_interop` — teori değişim ilkelleri {#core-theoryinterop-theory-interchange-primitives}
 
-**Biçimsel olarak temsil edilen teorileri** bir ∞-topos içindeki nesneler
-olarak düzenleyen, çeviren ve denetleyen araştırma odaklı bir standart
-kütüphane modülüdür. Teorileri araçlar arasında değiş tokuş etmesi veya
-karşılaştırması gereken kanıt altyapısı ve dış araçlar (teorem kanıtlayıcı
-köprüleri, IDE eklentileri, LLM güdümlü çeviriciler) için tasarlanmıştır.
+`core.theory_interop`, **biçimsel olarak temsil edilen teorileri** bir ∞-topos
+içindeki nesneler olarak düzenler, çevirir ve denetler. Sistemler arasında
+biçimsel teorileri değiş tokuş eden veya karşılaştıran kanıt altyapısı ve dış
+araçlar (teorem kanıtlayıcı köprüleri, IDE eklentileri ve LLM destekli
+çeviriciler) için tasarlanmıştır.
 
-:::note{title="Kanonik modül yolu"}
-Teori birlikte çalışabilirliği API'lerini `core.theory_interop` (veya
-alt modülleri `core.theory_interop.core`, `protocol`, `coord`,
-`congruence_closure` ve `bridges`) üzerinden içe aktarın.
-:::
+- **Halka katmanı:** `core/rings.toml` içinde Halka 5 (`domain`); bağımlılığı
+  hafif `core.theory_interop.coord` alt modülü, `core.math.frameworks.registry`
+  ve denetim araçlarının tam ∞-topos veya JSON-RPC katmanını çekmeden
+  koordinatları çözümleyebilmesi için daha altta, **Halka 3 (`runtime`)**
+  düzeyinde yer alır.
+- **Bağlama yolu:** `core.theory_interop` (`core`, `protocol`, `coord`,
+  `congruence_closure` ve `bridges` alt modülleri).
 
 :::caution{title="Hedef kitle"}
-Uygulama kodu yazıyorsanız bu modüle ihtiyacınız yoktur.
-Verum üzerine bir teorem kanıtlayıcı inşa ediyorsanız veya
-dış otomatik akıl yürütücüleri entegre ediyorsanız okumaya devam edin.
+Sıradan uygulama kodu yazıyorsanız bu modüle ihtiyacınız yoktur. Verum
+üzerinde doğrulama araçları, kanıt yardımcısı köprüleri veya otomatik
+teori karşılaştırma servisleri geliştiriyorsanız okumaya devam edin.
 :::
 
-## Modül yerleşimi {#module-layout}
+## Modül düzeni {#module-layout}
 
-| Modül | İşlemler |
-|---|---|
-| `core` | Teorileri yükler, savları çevirir, tutarlılığı sınar ve bağımlılıkları denetler |
-| `protocol` | İstekleri dağıtır ve JSON sonuçlarını kodlar |
-| `coord` | Yayımlanmış çerçeveleri koordinatlara çözümler |
-| `congruence_closure` | Yorumlanmamış işlev sembolleri içeren terimler arasındaki eşitliği karara bağlar |
-| `bridges` | Desteklenen teori temsilleri arasında çeviri yapar |
+| Alt modül | Halka | İşlemler |
+| --- | --- | --- |
+| `core.theory_interop.core` | Halka 5 | Teorileri yükleme, iddiaları çevirme (elle veya kâhin destekli), iniş tutarlılığını denetleme, bağımlılık graflarını denetleme ve hükümleri sınıflandırma |
+| `core.theory_interop.protocol` | Halka 5 | JSON-RPC 2.0 aktarım türleri, türlendirilmiş parametre ayrıştırıcıları, durumlu sunucu ve yöntem dağıtıcısı |
+| `core.theory_interop.coord` | Halka 3 | Engel hükmü sınıflandırması (`TranslationVerdict`), sayılabilir `Ordinal` cebiri ve MSFS `(framework, ν, τ)` koordinatları |
+| `core.theory_interop.congruence_closure` | Halka 5 | Sonlu temel-terim DAG'ları üzerinde Nieuwenhuis–Oliveras denklik kapanışı |
+| `core.theory_interop.bridges` | Halka 5 | Çerçeveler arası Morita köprü kayıt defteri (`MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT`) ve yönlü çeviri işaretçileri |
 
-## Mimari yığın {#architecture-stack}
+## Mimari yığını {#architecture-stack}
 
-`core.theory_interop`, [`math`](/tr/docs/stdlib/math) altındaki çok daha büyük
-bir matematiksel yığının **uygulama katmanıdır**. Çağırıcı tek satırlık bir
-API alır; kategori teorisi çağrı noktasının dışında tutulur.
+`core.theory_interop`, [`core.math`](/tr/docs/stdlib/math) altındaki
+matematiksel temelin üzerindeki **uygulama katmanıdır**. `core.math`
+modülünün diğer tüketicileri — doğrulama, çekirdek sağlamlığı meta-teoremleri
+ve ayrım mantığı — bir JSON-RPC sunucusu veya köprü kayıt defterinin içe
+aktarım maliyetini ödemez.
 
-Bu ayrım kasıtlıdır. `core/math/` matematiksel ilkelerin kanonik yuvasıdır ve
-her yerden yeniden kullanılabilir; bu modül ise teori birlikte çalışabilirliği
-için dar, kullanıcıya dönük yüzeydir. `core/math/` üzerine inşa edilen diğer
-bileşenler — doğrulama, çekirdek sağlamlığı meta-teoremleri, ayrım mantığı —
-bir JSON-RPC sunucusunun veya köprü kayıt defterinin içe aktarma maliyetini
-ödemez.
-
-```
-Teori birlikte çalışabilirliği uygulama katmanı (bu modül)
- ├── core.vr      — load_theory, translate, check_coherence, audit
- └── protocol.vr  — JSON-RPC sunucusu (theory/list, claim/translate, …)
+```text
+Teori birlikte çalışabilirliği uygulama katmanı (core.theory_interop)
+ ├── core.vr               — load_theory, translate, translate_with_oracle, check_coherence, audit
+ ├── protocol.vr           — JSON-RPC sunucusu (theory/list, theory/load, claim/translate, …)
+ ├── coord.vr              — TranslationVerdict, Ordinal, MsfsCoord, MsfsTheoremCoord (Halka 3)
+ ├── congruence_closure.vr — Nieuwenhuis-Oliveras temel-terim denklik kapanışı
+ └── bridges/              — owl2_to_htt, htt_to_owl2, oc_dc_bridge, MoritaBridgePair kayıt defteri
         │
         ▼
-Matematiksel temel (core/math/)
- ├── epistemic.vr       — EpistemicStatus, Theory ve sonlu sav kapsamı
+Matematiksel temel (core.math)
+ ├── epistemic.vr       — EpistemicStatus, Theory, Claim, durum yayılımı
  ├── infinity_topos.vr  — ∞-topos, iniş (descent), tutarlılık ihlalleri
- ├── kan_extension.vr   — Lan/Ran, virgül kategorileri, engel (obstruction)
- ├── quantum_logic.vr   — kuantum epistemik durumlar, yoğunluk matrisleri
- ├── giry.vr            — Giry monadı, LLM kâhini
- ├── cohesive.vr        — bağdaşık kiplikler (Π ⊣ Disc ⊣ Γ ⊣ coDisc)
- ├── day_convolution.vr — Day ⊗, bilişsel genişleme
+ ├── kan_extension.vr   — Lan/Ran, virgül kategorileri, engel
+ ├── quantum_logic.vr   — kuantum epistemik durumları, yoğunluk matrisleri
+ ├── giry.vr            — Giry monadı, LlmOracle, sample_above
+ ├── cohesive.vr        — bütünleşik kiplikler (Π ⊣ Disc ⊣ Γ ⊣ coDisc)
+ ├── day_convolution.vr — Day ⊗, bilişsel uzantı
  └── hott.vr            — kübik HoTT, yol türleri, denklikler
 ```
 
@@ -78,275 +78,382 @@ mount core.theory_interop.core.{new_registry, load_theory};
 fn main() {
     let mut registry = new_registry();
     let mut theory = Theory.new("Geometry");
-    assert(theory.add_claim(Claim.new("point", ClaimType.Concept,
-        "An object in the plane", EpistemicStatus.Definition)));
+    assert(theory.add_claim(Claim.new(
+        "point",
+        ClaimType.Concept,
+        "An object in the plane",
+        EpistemicStatus.Definition,
+    )));
     let loaded = load_theory(&mut registry, theory).unwrap();
     assert_eq(loaded.claim_count(), 1);
     assert_eq(loaded.handle(), 1);
 }
 ```
 
-## Temel türler {#core-types}
+## Temel işlemler (`core.theory_interop.core`) {#core-operations-core-theoryinterop-core}
 
-### Kayıt defteri {#registry}
+### Kayıt defteri ve teori yükleme {#registry-and-theory-loading}
 
-`new_registry()` boş bir kayıt defteri döndürür. `list_theories(&registry)`
-adları yükleme sırasıyla döndürür. `find_theory(&registry, &name)` bu ad
-mevcut olduğunda ödünç alınmış bir girdi döndürür. `load_theory` boş veya
-zaten kayıtlı bir ad için `None` döndürür. Bir sonraki başarılı yükleme
-bir sonraki tanıtıcıyı (handle) alır.
+`new_registry()` boş bir `TheoryRegistry` döndürür. `list_theories(&registry)`
+kayıtlı adları yükleme sırasıyla döndürür. `find_theory(&registry, &name)`
+`Maybe<&LoadedTheory>` döndürür. `load_theory(&mut registry, theory)` boş
+veya yinelenen bir ad için tutamaç tüketmeden `Maybe.None` döndürür; kabul
+edilen her teori `1`'den başlayan bir sonraki ardışık tamsayı tutamacını alır.
 
-### `LoadedTheory` {#loadedtheory}
+`Theory.new(name)` boş, adlandırılmış bir iddia grafı oluşturur.
+`add_claim(claim)` boş olmayan her iddia tanımlayıcısını ekleme sırasıyla
+bir kez kabul eder (bu sıra iddia eşlemelerinde kullanılan tamsayı dizinlerini
+tanımlar). `add_dependency(source, target)` bilinen bir iddiadan önkoşul
+kenarı kaydeder; boş hedefleri ve yinelenen kenarları reddederken, denetçinin
+bunları askıda başvuru olarak bildirebilmesi için eksik hedefleri korur.
 
-`handle()` girdiyi tanımlar. `claim_count()` ifadeleri sayar ve
-`dependency_count()` tekil yönlü kenarları sayar. `snapshot()` durum yayılımı
-gibi işlemler için sahiplenilmiş bir çizge döndürür.
+| Tür / İşlev | İmza | Anlambilim |
+| --- | --- | --- |
+| `TheoryRegistry` | `{ theories: List<LoadedTheory>, translations: List<TranslationRecord>, next_handle: Int }` | Yüklü teorilerin ve kaydedilmiş çevirilerin bellek içi kayıt defteri |
+| `new_registry` | `fn() -> TheoryRegistry` | Boş bir kayıt defteri oluşturur (`next_handle: 1`) |
+| `LoadedTheory` | `{ theory: Theory, registry_handle: Int, claim_count: Int, dependency_count: Int }` | Yöntemler: `handle(&self) -> Int`, `claim_count(&self) -> Int`, `dependency_count(&self) -> Int`, `snapshot(&self) -> Theory` |
+| `load_theory` | `fn(registry: &mut TheoryRegistry, theory: Theory) -> Maybe<LoadedTheory>` | Benzersiz, boş olmayan bir teori adını kaydeder |
+| `find_theory` | `fn(registry: &TheoryRegistry, name: &Text) -> Maybe<&LoadedTheory>` | Kayıtlı bir teori girdisini ada göre ödünç alır |
+| `list_theories` | `fn(registry: &TheoryRegistry) -> List<Text>` | Kabul sırasına göre kayıtlı adlar |
+| `TheoryRegistry.has_translation` | `fn(&self, source: &Text, target: &Text) -> Bool` | `(source, target)` için bir çeviri kaydı varsa `true` |
+| `TheoryRegistry.translate_claims` | `fn(&mut self, source: &Text, target: &Text, mapping: &List<(Int, Int)>) -> Maybe<TranslationResult>` | Bir iddia eşlemesini doğrular ve kaydeder (veya atomik olarak değiştirir); geçersiz eşlemeler önceki kayıtları korur |
 
-### Yükleme {#loading}
+### Çeviri ve kâhin destekli eşleme {#translation-and-oracle-assisted-mapping}
 
-`Theory.new(name)` adlandırılmış boş bir sav çizgesi oluşturur.
-`add_claim(claim)` boş olmayan her sav tanımlayıcısını bir kez kabul eder.
-Tanımlayıcılar ekleme sıralarını korur; bu sıra bir sav eşlemesinde
-kullanılan dizinleri tanımlar. `add_dependency(source, target)` bilinen bir
-savdan bir ön koşula giden bir kenar kaydeder. Boş hedefleri ve yinelenen
-kenarları reddeder. Denetçi için eksik bir hedefi saklar.
+Her hedef iddia `TranslationResult` içinde bir yuva alır.
+`optimistic_rank(index)` o hedefe eşlenen en güçlü kaynak durum derecesini,
+`conservative_rank(index)` ise en zayıfını döndürür (her ikisi de eşlenmemiş
+hedefler veya aralık dışı dizinler için `Maybe.None` döndürür). `target_count()`
+eşlenmemiş olanlar dahil tüm hedef iddiaları sayar.
 
-## Çeviri {#translation}
+Eşlenen her hedef için yerel engel
+`min(|conservative - original| / max(original, 1), 1.0)` şeklindedir.
+Eşlenmemiş her hedef `1.0` katkısı yapar. `quality()`, `1.0 - average_obstruction()`
+değerine eşittir ve boş bir hedef teorinin kalitesi `1.0` değerindedir.
 
-### `TranslationResult` {#translationresult}
+| Tür / İşlev | İmza | Anlambilim |
+| --- | --- | --- |
+| `TranslationRecord` | `{ source_name: Text, target_name: Text, mapping: List<(Text, Text)>, deviation: Float }` | Adlandırılmış iki teori arasındaki saklanan karşılık |
+| `TranslationResult` | Yöntemler: `target_count(&self) -> Int`, `optimistic_rank(&self, index: Int) -> Maybe<Int>`, `conservative_rank(&self, index: Int) -> Maybe<Int>`, `average_obstruction(&self) -> Float`, `maximum_obstruction(&self) -> Float`, `quality(&self) -> Float` | Hedef başına durum sınırları ve toplu engel istatistikleri |
+| `translate` | `fn(source: &LoadedTheory, target: &LoadedTheory, partial_map: &List<(Int, Int)>) -> Maybe<TranslationResult>` | `(source_idx, target_idx)` çiftlerinden oluşan kısmi işlevi değerlendirir; yinelenen kaynak dizinleri veya aralık dışı dizinlerde `Maybe.None` döndürür |
+| `translate_with_oracle` | `fn<C: InfinityCategory, D: InfinityCategory>(source: &LoadedTheory, target: &LoadedTheory, oracle: &LlmOracle<C, D>, confidence: Float{> 0.0 && <= 1.0}) -> Maybe<TranslationResult>` | Her kaynak iddiası için iddia kimliğinden türetilmiş bir `ContextEmbedding` kullanarak `sample_above(oracle, &ctx, confidence)` sorgular, eşleşen hedef iddia kimliklerini çözümler, sözlük dışı veya düşük güvenli girdileri atlar ve `translate` işlevine devreder |
+| `translation_verdict` | `fn(result: &TranslationResult) -> TranslationVerdict` | `verdict_of` aracılığıyla `result.average_obstruction()` değerini sınıflandırır |
+| `translation_admits` | `fn(result: &TranslationResult) -> Bool` | `TranslationVerdict.Untranslatable` dışındaki her hüküm için `true` |
 
-Her hedefin sonuçta bir yeri vardır. `optimistic_rank(index)` oraya eşlenen
-savlar arasındaki en güçlü durumu döndürür. `conservative_rank(index)` en
-zayıf olanı döndürür. Hedefin hiç katkısı yoksa veya dizin aralık dışındaysa
-ikisi de `None` döndürür. `target_count()` eşlenmemiş hedefleri de içerir.
+### Tutarlılık denetimi {#coherence-checking}
 
-Eşlenen bir hedef için engel (obstruction), muhafazakâr ve özgün durum
-sıralamaları arasındaki mutlak uzaklığın bir ile özgün sıralamanın büyük
-olanına bölünmesiyle elde edilir ve bire sabitlenir. Eşlenmemiş bir hedef
-bir katkı yapar. `quality()` bir eksi ortalama engele eşittir. Boş bir
-hedef bir kalitesine sahiptir.
+`check_coherence(&registry, &pairs)`, sağlanan sıralı teori-adı çiftleri için
+kaydedilmiş çevirileri inceler. Eksik kayıtlar ihlal üretir; birleştirilebilir
+çiftler için eşlenen iddiaların bir sonraki teoriye devam ettiğini denetler ve
+doğrudan çevirileri birleştirilmiş çeviriler ve sapmalarla karşılaştırır.
 
-### İşlemler {#operations}
+`CoherenceResult`, `Display` ve `Debug` uygular (`Obstruction` bir
+`List<CoherenceViolation>` taşıdığı için `Eq` bilerek dışarıda bırakılmıştır).
 
-`translate(&source, &target, &mapping)` geçerli bir kısmi işlev için
-`Some(result)` döndürür. Her çift bir kaynak dizinini bir hedef dizinine
-bağlar. Birden fazla kaynak tek bir hedefe eşlenebilir. Yinelenen bir
-kaynak veya aralık dışı bir dizin `None` döndürür.
+| Tür / İşlev | İmza | Anlambilim |
+| --- | --- | --- |
+| `CoherenceResult` | `Coherent { global_quality: Float } \| Obstruction { violations: List<CoherenceViolation>, severity: Float }` | Yöntemler: `violation_count(&self) -> Int`, `obstruction_severity(&self) -> Maybe<Float>` |
+| `check_coherence` | `fn(registry: &TheoryRegistry, translation_pairs: &List<(Text, Text)>) -> CoherenceResult` | Kaydedilmiş çeviriler üzerinde iniş-tutarlılığı denetimi |
+| `is_coherent` | `fn(result: &CoherenceResult) -> Bool` | `Coherent` için `true`, `Obstruction` için `false` (`severity == 0.0` olsa bile) |
+| `coherence_quality` | `fn(result: &CoherenceResult) -> Float` | `Coherent` olduğunda `global_quality`, `Obstruction` olduğunda `max(0.0, 1.0 - severity)` döndürür |
 
-`registry.translate_claims(&source_name, &target_name, &mapping)` ayrıca
-tutarlılık denetimleri için karşılığı kaydeder. Başarılı bir çağrı, o sıralı
-çift için önceki karşılığın yerini alır. Geçersiz bir eşleme önceki kaydı
-kullanılabilir durumda bırakır.
+### Bağımlılık denetimi (`AuditResult`) {#dependency-auditing-auditresult}
 
-## Tutarlılık {#coherence}
+`audit_theory(&mut theory)`, iddia grafı boyunca durumları yayar (önkoşulları
+daha zayıf durumlara sahip iddiaların derecesini düşürür) ve döngülerle
+askıda başvuruları algılamak için grafı yinelemeli olarak gezer. Sağlık puanı
+`1.0 - min(total_issues / claim_count, 1.0)` (veya `claim_count == 0` olduğunda
+`1.0`) olarak hesaplanır. `audit_meta()` yerleşik üç iddialı meta-teori `T_meta`'yı
+denetler.
 
-### `CoherenceResult` {#coherenceresult}
+```verum
+public type AuditResult is {
+    theory_name:           Text,
+    claim_count:           Int,
+    dependency_count:      Int,
+    status_changes:        List<StatusChange>,
+    circular_dependencies: List<List<Text>>,
+    dangling_references:   List<(Text, Text)>,
+    health:                Float,
+};
+```
 
-`is_coherent(&result)` kararı bildirir. `coherence_quality(&result)` küresel
-kaliteyi bildirir. Engellenmiş bir sonuç ayrıca `violation_count()` ve
-`obstruction_severity()` yöntemlerini de sunar.
+`AuditResult` üzerindeki erişimci yöntemler: `name(&self) -> Text`,
+`claim_count(&self) -> Int`, `dependency_count(&self) -> Int`,
+`status_change_count(&self) -> Int`, `cycle_count(&self) -> Int`,
+`dangling_count(&self) -> Int` ve `health(&self) -> Float`.
 
-### İşlemler {#operations-1}
+`core.theory_interop.core` içindeki kanıtlanmış biçimsel teoremler
+(`@verify(formal)`, `proof by auto`): `yoneda_fully_faithful`,
+`translation_quality_bounded`, `coherent_translations_compose`,
+`meta_audit_succeeds` ve `zero_obstruction_exact`.
 
-`check_coherence(&registry, &pairs)` sağlanan sıralı teori adı çiftleri için
-kayıtlı çevirileri inceler. Eksik kayıtlar ihlal üretir. Bileştirilebilir bir
-çift için, eşlenen savların bir sonraki teoriye devam edip edemeyeceğini
-denetler. Doğrudan bir çevirinin bulunduğu yerde, gerçek sav hedeflerini
-ve doğrudan ile bileşik çevirilerin sapmasını karşılaştırır.
+## JSON-RPC aktarım protokolü (`core.theory_interop.protocol`) {#json-rpc-wire-protocol-core-theoryinterop-protocol}
 
-## Denetim {#auditing}
+### Zarf türleri ve yanıt yardımcıları {#envelope-types-and-response-helpers}
 
-`audit_theory(&mut theory)` durumları sav çizgesi boyunca yayar. Daha
-zayıf bir ön koşula sahip bir savın düzeyi düşürülebilir. Sonuç; durum
-değişikliği sayısını, saptanan bağımlılık döngülerini ve askıda kalan
-referansları olduğu kadar sav ve kenar sayılarını da bildirir. RPC işlemi
-sahiplenilmiş bir anlık görüntüyü denetler. `audit_meta()` yerleşik üç
-savlı çizgeyi denetler.
+| Tür / İşlev | İmza / Alanlar | Anlambilim |
+| --- | --- | --- |
+| `JsonRpcRequest` | `{ id: Int, method: Text, params: Text }` | Kurucu `JsonRpcRequest.new(id, method, params)`; `id = -1` bildirimleri işaretler |
+| `JsonRpcResponse` | `{ id: Int, result: Maybe<Text>, error: Maybe<JsonRpcError> }` | Erişimciler `id(&self) -> Int`, `result(&self) -> Maybe<Text>`; `result` veya `error` alanlarından tam olarak biri doludur |
+| `JsonRpcError` | `{ code: Int, message: Text }` | `Display`, `Debug`, `PartialEq`, `Eq` uygular |
+| `make_request` | `fn(method: Text, params: Text) -> JsonRpcRequest` | `id = 1` atayan kolaylık kurucusu |
+| `is_ok` | `fn(resp: &JsonRpcResponse) -> Bool` | `resp.result` `Maybe.Some(_)` ise `true` |
+| `is_err` | `fn(resp: &JsonRpcResponse) -> Bool` | `resp.error` `Maybe.Some(_)` ise `true` |
+| `error_code` | `fn(resp: &JsonRpcResponse) -> Int` | Sayısal hata kodunu veya hata yoksa `0` döndürür |
 
-## JSON-RPC protokolü (`protocol.vr`) {#json-rpc-protocol-protocol-vr}
+### Türlendirilmiş parametre kayıtları ve ayrıştırıcıları {#typed-parameter-records-and-parsers}
 
-### Zarf türleri {#envelope-types}
+Parametre çözücüleri katı JSON ayrıştırma (`core.encoding.json.parse_strict`)
+aracılığıyla tam bir JSON belgesini ayrıştırır ve yinelenen nesne anahtarlarını,
+teori gövdeleri içindeki bilinmeyen alanları veya boş tanımlayıcıları reddeder.
+Bir yükleme `body` alanı veya çift dizisi (`map` / `pairs`) doğrudan JSON
+olarak ya da JSON kodlu bir dizge içinde iç içe geçirilerek geçirilebilir.
 
-`JsonRpcRequest.new(id, method, params)` ile bir istek oluşturun. Kimlik
-bir tam sayıdır ve parametreler JSON nesne metnidir. Yanıt kimliği korur.
-Başarılı yanıtlar `result()` içinde JSON metni taşır. Başarısızlıkta
-`error_code(&response)` sayısal kodu döndürür.
+| Kayıt | Alanlar | Ayrıştırıcı işlevi |
+| --- | --- | --- |
+| `LoadParams` | `{ theory: Theory }` | `parse_load_params(params: &Text) -> Maybe<LoadParams>` — `name` ve `body` (`claims` ve/veya `dependencies`) bekler |
+| `TranslateParams` | `{ source: Text, target: Text, mapping: List<(Int, Int)> }` | `parse_translate_params(params: &Text) -> Maybe<TranslateParams>` — `source`, `target` ve isteğe bağlı `map` bekler |
+| `AuditParams` | `{ theory_name: Text }` | `parse_audit_params(params: &Text) -> Maybe<AuditParams>` — `theory` bekler |
+| `CoherenceParams` | `{ pairs: List<(Text, Text)> }` | `parse_coherence_params(params: &Text) -> Maybe<CoherenceParams>` — `pairs` bekler |
 
-### Tiplendirilmiş parametre kayıtları {#typed-parameter-records}
+`body.claims` içindeki her iddia nesnesi tam olarak dört alan taşımalıdır:
+`id`, `claim_type` (bir `ClaimType` varyant adı), `content` ve `status`
+(bir `EpistemicStatus` varyant adı).
 
-Kod çözücü eksiksiz bir JSON belgesini okur ve yinelenen çözümlenmiş
-nesne anahtarlarını reddeder. Bir yükleme gövdesi isteğe bağlı `claims` ve
-`dependencies` dizilerini içerir. Bir sav; `core.math.epistemic` içindeki
-varyant adlarını kullanarak benzersiz `id`, `claim_type`, metin `content`
-ve `status` alanlarını sağlar. Her bağımlılık bir sav tanımlayıcı çiftidir.
-Bir çeviri eşlemi tam sayı dizin çiftleri içerir. Bir tutarlılık isteği
-teori adı çiftleri içerir. Bir gövde veya çift dizisi JSON ile kodlanmış
-bir dizge olarak da sağlanabilir.
+### Sunucu ve yöntem kataloğu {#server-and-method-catalogue}
 
-### Sunucu {#server}
+`new_server()` boş bir `TheoryInteropServer` döndürür.
+`handle_request(&mut server, req)` (şemsiye kökünde `serve_request` olarak
+yeniden dışa aktarılır) bir isteği dağıtır ve yanıtını döndürür.
 
-`new_server()` boş bir sunucu döndürür. `handle_request(&mut server, request)`
-(şemsiye kökünde `serve_request` olarak da yeniden dışa aktarılır) bir
-isteği tüketir ve yanıtını döndürür. Hatalı biçimlendirilmiş bir sav,
-eşleme veya bağımlılık, sunucu yeni durumu yayımlamadan önce `-32602`
-hatasını verir. Mevcut bir adı yüklemek de bir hatadır. Bilinmeyen bir
-teori `1001` üretir. Kayıtlı bir çevirisi olmayan bir tutarlılık isteği
-`1002` üretir. Bilinmeyen yöntemler `-32601` üretir.
+| Yöntem | Parametreler | Başarılı JSON sonucu |
+| --- | --- | --- |
+| `theory/list` | JSON nesnesi (`{}`) | Yükleme sırasına göre kayıtlı teori adları dizisi |
+| `theory/load` | `name`, `body` | `{ "loaded": true, "name": "...", "handle": <Int> }` |
+| `theory/audit` | `theory` | Sayımlar (`claims`, `dependencies`, `status_changes`, `circular_dependencies`, `dangling_references`) ve `health` (sahiplenilmiş bir anlık görüntüyü denetler) |
+| `claim/translate` | `source`, `target`, isteğe bağlı `map` | `optimistic_count`, `conservative_count`, `obstruction_avg`, `obstruction_max`, `quality` |
+| `theory/coherence` | `pairs` | `{ "coherent": true, "global_quality": ..., "violations": [] }` veya `{ "coherent": false, "severity": ..., "violation_count": ... }` |
+| `meta/audit` | JSON nesnesi (`{}`) | Yerleşik `T_meta` denetim sonucu |
 
-### Yöntem kataloğu {#method-catalogue}
+**Dağıtıcı tarafından döndürülen hata kodları:**
 
-| Yöntem | Parametreler | Sonuç |
-|---|---|---|
-| `theory/list` | Nesne | Yükleme sırasıyla kayıtlı teori adları |
-| `theory/load` | `name`, `body` | Kayıtlı ad ve tanıtıcı |
-| `theory/audit` | `theory` | Sayımlar, durum değişiklikleri, döngü ve askıda referans sayıları, sağlık |
-| `claim/translate` | `source`, `target`, isteğe bağlı `map` | Genişleme sayımları, ortalama ve en büyük engel, kalite |
-| `theory/coherence` | `pairs` | Tutarlılık kararı ve küresel kalite veya şiddet |
-| `meta/audit` | Nesne | Yerleşik denetim sonucu |
+| Kod | Anlam |
+| --- | --- |
+| `-32601` | Bilinmeyen yöntem |
+| `-32602` | Geçersiz veya bozuk parametreler, yinelenen teori adı ya da aralık dışı iddia eşlemesi |
+| `1001` | Adlandırılmış teori kayıt defterinde bulunamadı |
+| `1002` | `theory/coherence` sırasında istenen teori çifti için kayıtlı çeviri yok |
 
-## Örnek {#example}
-
-Bir yükleme isteği gövdesi olarak sıradan bir JSON nesnesi taşıyabilir.
+Örnek `theory/load` parametre yükü:
 
 ```json
 {"name":"Geometry","body":{"claims":[{"id":"point","claim_type":"Concept","content":"An object in the plane","status":"Definition"}],"dependencies":[]}}
 ```
 
-## Çerçeveler arası köprüler (`bridges/`) {#cross-framework-bridges-bridges}
+## Çerçeveler arası köprüler (`core.theory_interop.bridges`) {#cross-framework-bridges-core-theoryinterop-bridges}
 
-Adlandırılmış dış çerçeveler arasındaki somut çeviriler. Her köprü
-`@framework(...)` işaretleyicileriyle kaydedilen ve
-`verum audit --bridge-discharge` tarafından denetlenen yük taşıyan
-bir yapıttır.
+`core.theory_interop.bridges`, yönlü çeviri-işaretçi paketlerini
+`verum audit --bridge-discharge` tarafından denetlenen birleşik
+`MoritaBridgePair` girdileri olarak kaydeder.
 
-### `bridges/owl2_to_htt.vr` + `bridges/htt_to_owl2.vr` — Morita çifti {#bridges-owl2tohtt-vr-bridges-htttoowl2-vr-morita-pair}
+| Öğe | İmza / Değer | Anlambilim |
+| --- | --- | --- |
+| `MoritaBridgePair` | `{ forward_framework, inverse_framework, verdict: TranslationVerdict, forward_markers: Int, inverse_markers: Int }` | Çift yönlü bir köprü çifti için üst veri kaydı |
+| `is_morita_equivalent` | `fn(pair: MoritaBridgePair) -> Bool` | `pair.verdict` `TranslationVerdict.Morita` ise `true` |
+| `bridge_admits_round_trip` | `fn(pair: MoritaBridgePair) -> Bool` | `verdict_admits(pair.verdict)` işlevine devreder |
+| `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | `pair.forward_markers == pair.inverse_markers` ise `true` |
+| `bridge_round_trip_property` | `@framework(diakrisis, ...)` `axiom` | Dengeli eşleşmeyi ve kabul edilebilir gidiş-dönüşü ileri süren genel sağlamlık iddiası |
+| `MORITA_PAIR_OC_DC` | `forward: "oc_articulation"`, `inverse: "dc_enactment"`, `1` / `1` işaretçi | Kayıtlı AC/OC Morita çifti |
+| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`, `inverse: "lurie_htt"`, `31` / `31` işaretçi (aşağıdaki nota bakın) | DL-karar verilebilir parça için kayıtlı OWL 2 ↔ HTT Morita çifti |
+| `registered_morita_pairs` | `fn() -> List<MoritaBridgePair>` | `[MORITA_PAIR_OC_DC, MORITA_PAIR_OWL2_HTT]` döndürür |
 
-OWL 2 Direct Semantics ↔ Higher Topos Theory **Morita denk çifti**. İleri
-köprü (`owl2_to_htt.vr`), her OWL 2 işleçini HTT'deki kategorik imgesine
-(öndemetler / monomorfizmler / eşlenik çiftler / funktör kategorileri)
-eşler; ters köprü (`htt_to_owl2.vr`), her HTT imgesini OWL 2 ön-imgesine
-geri eşler. **Her iki yönde 31 işaretleyici**, 1'e 1 eşleştirilmiştir.
+### `bridges.owl2_to_htt` ve `bridges.htt_to_owl2` {#bridges-owl2tohtt-and-bridges-htttoowl2}
 
-**Tek kayıt defteri girdisi.** Çift, `bridges/mod.vr` içinde
-`MORITA_PAIR_OWL2_HTT` olarak kayıtlıdır ve Verum'un sunduğu her köprü
-çiftini yakalayan birleşik `MoritaBridgePair` kaydını tüketir. Köprü
-başına bir `Fidelity` sınıflandırıcısı veya köprü başına bir gidiş-dönüş
-modülü yoktur: `core.theory_interop.coord` içindeki kanonik
-`TranslationVerdict` numaralandırması her çifti tekdüze biçimde sınıflandırır
-ve tek bir `bridge_round_trip_property` aksiyomu her çiftin sağlamlık
-iddiasını destekler.
+İleri köprü (`owl2_to_htt.vr`), OWL 2 Doğrudan Anlambilim işleçlerini
+(`core.math.frameworks.owl2_fs`) Lurie HTT kategorik imgelerine (ön-demetler,
+monomorfizmalar, ekli çiftler, limitler/kolimitler ve zenginleştirilmiş
+işleçler/functorlar) eşler; ters köprü (`htt_to_owl2.vr`) ise DL-karar
+verilebilir parça için bu HTT imgelerini OWL 2 ön-imgelerine geri eşler.
+Her iki dosya da altı katman boyunca **30 genel aksiyom** bildirir: 5 sınıf
+düzeyi aksiyomu, 6 nesne-özelliği aksiyomu, 8 karakteristik-bayrak aksiyomu,
+7 sınıf-ifadesi aksiyomu, 2 birey aksiyomu ve 2 veri-özelliği aksiyomu.
 
-**Sağlamlık iddiası.** W3C OWL 2 Direct Semantics §5.6 uyarınca sadık
-çeviri — sessizce hiçbir kapalı dünya varsayımı enjekte edilmez. Morita
-denkliği, birleşik işaretleyici eşleştirmesi ve kayıtlı her çifti
-destekleyen tek `bridge_round_trip_property` aksiyomu aracılığıyla
-yapısal olarak güvence altına alınır.
+:::note{title="Güncel OWL 2 ↔ HTT köprü uyarıları"}
+1. **İşaretçi sayısı üst verisi:** hem `owl2_to_htt.vr` hem de
+   `htt_to_owl2.vr` **30** genel çeviri aksiyomu bildirirken,
+   `bridges/mod.vr` içindeki `MORITA_PAIR_OWL2_HTT` üst veri sabiti şu anda
+   `forward_markers: 31` ve `inverse_markers: 31` kaydetmektedir.
+2. **Tanık-parametreleme asimetrisi:** `owl2_to_htt.vr`, `Interpretation` ve
+   OWL 2 kaynak ifadeleri üzerinde nicelemeli tanık-parametreli aksiyomlar
+   bildirirken `htt_to_owl2.vr` hâlâ tanık-parametreli güçlendirmeyi bekleyen
+   parametresiz `() -> Bool ensures true` yer tutucu aksiyomları bildirmektedir.
+3. **Parça kapsamı:** çeviri, kapalı dünya varsayımı enjekte etmeksizin OWL 2 DL
+   Doğrudan Anlambilim parçası için sadıktır; DL-karar verilebilir parça
+   dışındaki daha yüksek HTT nesneleri yalnızca yaklaşıklanır.
+:::
 
-**Çapraz referanslar:**
+### `bridges.oc_dc_bridge` {#bridges-ocdcbridge}
 
-- [Doğrulama → OWL 2 entegrasyonu](/tr/docs/verification/owl2)
-  — tam OWL 2 yığını.
-- [Tarif Kitabı → OWL 2 akıl yürütme](/tr/docs/cookbook/owl2-reasoning)
-  — Pizza tarzı uçtan uca demo.
-- [`owl2_fs` çerçeve paketi](/tr/docs/verification/framework-axioms)
-  — çerçeve aksiyomu envanteri.
+`core.action` modülünden `Articulation` ve `Enactment` üzerinde çalışır:
 
-### `bridges/oc_dc_bridge.vr` {#bridges-ocdcbridge-vr}
+| Öğe | Tür / İmza | Anlambilim |
+| --- | --- | --- |
+| `translate` | `fn(alpha: Articulation) -> Enactment` | Sol ekli `epsilon(alpha)` |
+| `inverse` | `fn(e: Enactment) -> Articulation` | Sağ ekli `alpha_of(e)` |
+| `canonicalize` | `fn(alpha: Articulation) -> Articulation` | Geçerli parça üzerinde özdeşlik kanonik temsilcisi |
+| `GaugeDecision` | `Equivalent { canonical_rep } \| Distinct { left_normal, right_normal }` | Yapıcı denklik/ayrım tanığı |
+| `decide_gauge_on_fragment` | `fn(alpha_1: Articulation, alpha_2: Articulation) -> GaugeDecision` | Kanonikleştirilmiş eklemlenmeleri yapıcı olarak karşılaştırır |
+| `GaugeVerdict` | `Decidable \| SemiDecidable \| Undecidable` | İşlemsel karar verilebilirlik sınıflandırması |
+| `gauge_verdict_for` | `fn(_alpha_1: &Articulation, _alpha_2: &Articulation) -> GaugeVerdict` | Şu anda her çift için ihtiyatlı biçimde `GaugeVerdict.SemiDecidable` döndürür |
+| `RoundTripCertificate`, `Sigma1Certificate`, `UndecidabilityReduction` | Tanık kayıtları | Diakrisis Bölüm 16 aksiyomları (`round_trip_property`, `gauge_decidability_finite`, `gauge_semi_decidability_recursive`, `gauge_undecidable_general`) için yapılandırılmış tanıklar |
 
-Köprü, `core.action` içindeki `Articulation` ve `Enactment` kayıtları
-üzerinde çalışır. `translate(articulation)` sağlanan eklemlenmeyi
-(articulation) içeren bir yürürlüğe koyma (enactment) oluşturur.
-`inverse(enactment)` saklanan bu eklemlenmeyi çerçevesini, atfını ve
-soyunu koruyarak döndürür.
+## MSFS koordinatları ve sıra sayısı cebiri (`core.theory_interop.coord`) {#msfs-coordinates-and-ordinal-algebra-core-theoryinterop-coord}
 
-`canonicalize(articulation)` kendi girdisini döndürür.
-`decide_gauge_on_fragment` kanonikleştirilmiş eklemlenmeleri karşılaştırır
-ve yapıcı bir `GaugeDecision` (`Equivalent { canonical_rep }` veya
-`Distinct { left_normal, right_normal }`) döndürür. Ayar yüklemi
-`gauge_verdict_for(&left, &right)` iki eklemlenmeyi kabul eder ve her
-çift için `GaugeVerdict.SemiDecidable` döndürür. Modül ayrıca bu türler
-üzerindeki Diakrisis çerçeve aksiyomlarıyla birlikte `RoundTripCertificate`,
-`Sigma1Certificate` ve `UndecidabilityReduction` tanık kayıtlarını tanımlar.
-`bridges/mod.vr` hem `MORITA_PAIR_OC_DC` hem de `MORITA_PAIR_OWL2_HTT`
-çiftlerini `registered_morita_pairs()` içinde kaydeder.
+### `Ordinal` {#ordinal}
 
----
+`Ordinal`, `{ omega_coefficient: Int, finite_offset: Int }` kullanarak
+`ε_0` altındaki `ω · n + k` biçimindeki sayılabilir sıra sayılarını sözlük
+sırasıyla kodlar.
 
-## MSFS koordinatı (`coord.vr`) {#msfs-coordinate-coord-vr}
+| İşlev | İmza | Anlambilim |
+| --- | --- | --- |
+| `ord_zero` | `fn() -> Ordinal` | `0` (`omega_coefficient: 0, finite_offset: 0`) |
+| `ord_finite` | `fn(n: Int) -> Ordinal` | Sonlu sıra sayısı `n` |
+| `ord_omega` | `fn() -> Ordinal` | `ω` (`omega_coefficient: 1, finite_offset: 0`) |
+| `ord_omega_plus` | `fn(k: Int) -> Ordinal` | `ω + k` |
+| `ord_omega_times` | `fn(n: Int) -> Ordinal` | `ω · n` |
+| `ord_omega_times_plus` | `fn(n: Int, k: Int) -> Ordinal` | `ω · n + k` |
+| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Sözlük sırasına göre kesin küçüklük (`omega_coefficient`, ardından `finite_offset`) |
+| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Bileşen bazlı eşitlik |
+| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | Sözlük sırasına göre en büyük |
+| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient == 0` |
+| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient > 0` |
+| `ord_as_text` | `fn(o: Ordinal) -> Text` | `"0"`, `"2"`, `"ω"`, `"ω+1"`, `"ω·2+1"` vb. olarak işler (tek basamaklı ofsetler birebir; `0..=9` dışındaki ofsetler `"n"` olarak işlenir) |
 
-`coord_of(articulation)` çerçeve adını, bir ν ordinalini ve Boolean τ
-değerini içeren bir `MsfsCoord` döndürür. Doğru bir τ içlemsel (intensional),
-yanlış bir τ ise kaplamsal (extensional) olarak işlenir. Çerçeve adı
-koordinatı belirler. Aynı çerçeveye ve farklı atıflara sahip iki
-eklemlenme aynı koordinata sahiptir.
+### `MsfsCoord` ve `MsfsTheoremCoord` {#msfscoord-and-msfstheoremcoord}
+
+`MsfsCoord { framework: Text, ordinal: Ordinal, tau: Bool }` bir çerçevenin
+derinlik derecesi `ν` ile içlemsellik bayrağı `τ` (`true` = içlemsel,
+`false` = dışlamsal) bilgisini kaydeder. `coord_of(articulation)` çerçeve
+adını aşağıdaki kanonik tabloya göre çözümler (atıf/soy çizgisini yok sayar).
+`auto_induced_epsilon_coord(c)` aynı `(framework, ν, τ)` üçlüsünü korur
+(`auto_induced_epsilon_coord_preserves(c)` ile doğrulanır).
 
 | Çerçeve | ν | τ |
 | --- | --- | --- |
-| `actic.raw` | 0 | kaplamsal (extensional) |
-| `petz_classification` | 2 | kaplamsal (extensional) |
-| `arnold_catastrophe` | 2 | içlemsel (intensional) |
-| `owl2_fs` | 1 | içlemsel (intensional) |
-| `lurie_htt` | ω | içlemsel (intensional) |
-| `connes_reconstruction` | ω | kaplamsal (extensional) |
-| `baez_dolan` | ω + 1 | içlemsel (intensional) |
-| `schreiber_dcct` | ω + 2 | içlemsel (intensional) |
-| Başka herhangi bir çerçeve adı | 0 | içlemsel (intensional) |
+| `actic.raw` | `0` | dışlamsal (`false`) |
+| `owl2_fs` | `1` | içlemsel (`true`) |
+| `petz_classification` | `2` | dışlamsal (`false`) |
+| `arnold_catastrophe` | `2` | içlemsel (`true`) |
+| `lurie_htt` | `ω` | içlemsel (`true`) |
+| `connes_reconstruction` | `ω` | dışlamsal (`false`) |
+| `baez_dolan` | `ω + 1` | içlemsel (`true`) |
+| `schreiber_dcct` | `ω + 2` | içlemsel (`true`) |
+| Diğer herhangi bir çerçeve adı | `0` | içlemsel (`true`) |
 
-`Ordinal` ω'nın tam sayı katsayısını ve sonlu bir kaydırmayı saklar.
-`ord_omega_times_plus(n, k)` ω·n + k değerini oluşturur. `ord_lt` önce
-katsayıyı, ardından kaydırmayı karşılaştırır. `theorem_coord` çerçeve
-adlarını girdi sırasıyla korur ve en büyük ordinali alır. Her girdi
-içlemsel olduğunda τ değeri içlemseldir. Boş bir girdi sıfır ordinaline
-ve içlemsel bir τ değerine sahiptir.
+`MsfsTheoremCoord { frameworks: List<Text>, ordinal: Ordinal, tau: Bool }`,
+bir teoremin çok çerçeveli bağımlılıklarını
+`theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord` aracılığıyla
+birleştirir ve `theorem_coord_as_text(t)` ile işler:
 
-`verdict_of(obstruction)` çeviriyi engel puanına göre sınıflandırır.
-`verdict_admits` tablodaki ilk dört kararı kabul eder.
+- `frameworks` girdi çerçeve adlarını ekleme sırasıyla korur.
+- `ordinal` `ord_max` üzerinden üst sınırı (supremum) alır (boşsa `ord_zero()`).
+- `tau`, ancak ve ancak her girdi koordinatı içlemsel olduğunda `true`
+  (içlemsel) olur (boş olduğunda boşluktan `true`).
 
-| Engel | `TranslationVerdict` |
-| --- | --- |
-| ≤ 0 | `Morita` |
-| 0'ın üstünden 0.05'e kadar | `Strong` |
-| 0.05'in üstünden 0.20'ye kadar | `Moderate` |
-| 0.20'nin üstünden 0.50'ye kadar | `Weak` |
-| 0.50'nin üstü | `Untranslatable` |
+Ek koordinat yardımcıları: `msfs_coord(framework, ordinal, tau)`,
+`coord_as_text(c)` ve `coord_eq(a, b)`.
 
----
+### `TranslationVerdict` {#translationverdict}
 
-## Denklik kapanışı (`congruence_closure.vr`) {#congruence-closure-congruenceclosure-vr}
+`TranslationVerdict` (`Morita`, `Strong`, `Moderate`, `Weak`,
+`Untranslatable`; `PartialEq`, `Eq`, `Clone`, `Copy`, `Display`, `Debug`
+uygular) bir engel puanını `verdict_of(obstruction: Float)` üzerinden
+sınıflandırır. `verdict_as_text` küçük harfli etiketler (`"morita"`, `"strong"`,
+`"moderate"`, `"weak"`, `"untranslatable"`) işler ve `verdict_admits`
+`Untranslatable` dışındaki her varyant için `true` döndürür.
 
-İçe aktarılan teorilerin eşitlik parçası için birleşim-bulma (union-find)
-tabanlı bir denklik-kapanışı düzeneğidir. Güvenilir tabanın dış
-kanıtlayıcının kanıt nesnesinden yükseltilen yapısal eşitlikleri tanıması
-gerektiğinde SMT-yeniden oynatma yolu tarafından kullanılır. Uygulama,
-standart Nelson-Oppen tarzı E-çizgesi artı bölüm (quotient)
-temsilcileridir.
+| Engel | `TranslationVerdict` | `verdict_admits` |
+| --- | --- | --- |
+| `<= 0.0` | `TranslationVerdict.Morita` | `true` |
+| `(0.0, 0.05]` | `TranslationVerdict.Strong` | `true` |
+| `(0.05, 0.20]` | `TranslationVerdict.Moderate` | `true` |
+| `(0.20, 0.50]` | `TranslationVerdict.Weak` | `true` |
+| `> 0.50` | `TranslationVerdict.Untranslatable` | `false` |
 
----
+## Denklik kapanışı (`core.theory_interop.congruence_closure`) {#congruence-closure-core-theoryinterop-congruenceclosure}
+
+`core.theory_interop.congruence_closure`, `core.collections.union_find.UnionFindInt`
+üzerinde **Nieuwenhuis–Oliveras** temel-terim denklik kapanışı yordamını
+uygular. Knuth–Bendix tamamlamasından ıraksayabileceği için bilerek kaçınılır;
+sonlu bir temel-terim DAG'ı üzerindeki imza tablosu denklik kapanışı her zaman
+en fazla `O(|terms|)` turda sonlanır (her tur sabit olmayan terim imzalarını
+`"symbol|c0,c1,..."` biçiminde `O(|terms| · α(|terms|) · arity_avg · log|terms|)`
+sürede özetler).
+
+### API başvurusu {#api-reference}
+
+| Tür / İşlev | İmza / Alanlar | Anlambilim |
+| --- | --- | --- |
+| `Term` | `{ id: Int, symbol: Text, args: List<Int>, arity: Int }` | Tamsayı dizinli temel-terim DAG'ında (`0..n`) düğüm |
+| `term_new` | `fn(id: Int, symbol: Text, args: List<Int>) -> Term` | Bir terim oluşturur ve `arity` değerini önbellekler |
+| `term_is_constant` | `fn(t: Term) -> Bool` | `t.arity == 0` ise `true` |
+| `term_syntactic_eq` | `fn(a: Term, b: Term) -> Bool` | `symbol`, `arity` ve `args` üzerinde kapanış öncesi sözdizimsel eşitlik |
+| `Equation` | `{ lhs: Int, rhs: Int }` | Terim kimlikleri üzerinde girdi eşitliği `lhs ≡ rhs` |
+| `equation_new` | `fn(lhs: Int, rhs: Int) -> Equation` | Bir denklem oluşturur |
+| `EquationSet` | `{ terms: List<Term>, equations: List<Equation> }` | Kapatılacak eksiksiz sonlu terim evreni ve denklemler |
+| `equation_set_new` | `fn(terms: List<Term>, equations: List<Equation>) -> EquationSet` | Bir denklem kümesi oluşturur |
+| `CongruenceClosure` | `{ uf: UnionFindInt, iterations_to_fixpoint: Int }` | Son denklik sınıfları ve yakınsama yineleme sayısı |
+| `congruence_close` | `fn(eqs: EquationSet) -> CongruenceClosure` | `UnionFindInt` yapısını `eqs.equations` ile tohumlar ve imza tablosu birleştirmelerini sabit noktaya dek yineler |
+| `closure_representative` | `fn(c: &CongruenceClosure, t_id: Int) -> Int` | `t_id` teriminin denklik sınıfının kanonik temsilci kimliği |
+| `closure_merged` | `fn(c: &CongruenceClosure, t1_id: Int, t2_id: Int) -> Bool` | `t1_id` ve `t2_id` aynı temsilciyi paylaşıyorsa `true` |
+
+`congruence_closure.vr` içindeki güvenilen sınır `@framework(diakrisis, ...)`
+aksiyomları: `congruence_close_terminates`, `congruence_close_sound`,
+`congruence_close_complete` ve `gauge_decidability_via_congruence_closure`.
+
+### Örnek: `a ≡ b` üzerinden `f(a) ≡ f(b)` türetme {#example-deriving-f-a-f-b-from-a-b}
+
+```verum
+mount core.theory_interop.congruence_closure.{
+    closure_merged,
+    congruence_close,
+    equation_new,
+    equation_set_new,
+    term_new,
+};
+
+fn main() {
+    let t_a  = term_new(0, "a", []);
+    let t_b  = term_new(1, "b", []);
+    let t_fa = term_new(2, "f", [0]);
+    let t_fb = term_new(3, "f", [1]);
+
+    let eqs = equation_set_new([t_a, t_b, t_fa, t_fb], [equation_new(0, 1)]);
+    let closure = congruence_close(eqs);
+    assert(closure_merged(&closure, 2, 3));
+}
+```
 
 ## Durum {#status}
 
 | Dosya | Durum | Notlar |
-|---|---|---|
-| `core.vr` | **undocumented** | tam load / translate / check_coherence / audit — `core-tests/` içinde uyumluluk paketi yok |
-| `protocol.vr` | **undocumented** | altı JSON-RPC yöntemi (`theory/list`, `theory/load`, `theory/audit`, `claim/translate`, `theory/coherence`, `meta/audit`) — `core-tests/` içinde uyumluluk paketi yok |
-| `congruence_closure.vr` | **undocumented** | birleşim-bulma + denklik kuralı + doygunluk — `core-tests/` içinde uyumluluk paketi yok |
-| `coord.vr` | **unverified** | tam kayıt defteri + ordinal koordinat çözümleyici — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) |
-| `bridges/` | **complete** / karma | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` ve `registered_morita_pairs()` kapsamını kapsar; `htt_to_owl2` ∞-grupsular olmadan DL-karar verilebilir parçasını kapsar |
+| --- | --- | --- |
+| `core.vr` | **unverified** | Kayıt defteri, çeviri, kâhin dağıtımı, iniş tutarlılığı ve denetim — `core-tests/` paketi yok |
+| `protocol.vr` | **unverified** | Altı JSON-RPC yöntemi ve türlendirilmiş parametre ayrıştırıcıları — `core-tests/` paketi yok |
+| `congruence_closure.vr` | **unverified** | İmza tablosu denklik kapanışı — `core-tests/` paketi yok |
+| `coord.vr` | **unverified** | Sıra sayısı cebiri, MSFS koordinatları ve hükümler — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) ve [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
+| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges), `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` ve `registered_morita_pairs()` öğelerini kapsar; `htt_to_owl2` yalnızca DL-karar verilebilir parçayı kapsar ve şu anda yer tutucu aksiyomlar taşır |
 
-## Ayrıca bakınız {#see-also}
+## Ayrıca bkz. {#see-also}
 
-- **[math → infinity_topos](/tr/docs/stdlib/math)** — altta yatan
-  ∞-topos yapıları.
-- **[math → kan_extension](/tr/docs/stdlib/math)** — teorem koruyucu
-  funktöriyel çeviri.
-- **[proof](/tr/docs/stdlib/proof)** — çevrilen teoremler için kanıt
-  sertifikaları.
-- **[Doğrulama → kanıtlar](/tr/docs/verification/proofs)** — birlikte
-  çalışabilirlik yoluyla çevrilen teoremlerin nasıl Verum `theorem`
-  bildirimlerine dönüştüğü.
-- **[Doğrulama → MSFS coord](/tr/docs/verification/msfs-coord)** —
-  işlemsel koordinat tutarlılığı düzeneği.
-- **[Doğrulama → OWL 2](/tr/docs/verification/owl2)** — `owl2_to_htt`
-  köprüsünün OWL 2 tarafı.
-- **[Doğrulama → actic-dual](/tr/docs/verification/actic-dual)** —
-  `oc_dc_bridge` köprüsünün gerçekleştirdiği AC/OC ikiliği.
+- **[Stdlib → math](/tr/docs/stdlib/math)** — alttaki ∞-topos, Kan uzantısı, epistemik ve Giry yapıları.
+- **[Stdlib → action](/tr/docs/stdlib/action)** — `oc_dc_bridge` ve `coord` tarafından tüketilen `Articulation` ve `Enactment` türleri.
+- **[Stdlib → proof](/tr/docs/stdlib/proof)** — çevrilen teoremler için kanıt sertifikaları.
+- **[Doğrulama → proofs](/tr/docs/verification/proofs)** — çevrilen teoremlerin Verum `theorem` bildirimleri olarak nasıl yüzeye çıktığı.
+- **[Doğrulama → MSFS coord](/tr/docs/verification/msfs-coord)** — işlemsel koordinat-tutarlılık denetimleri.
+- **[Doğrulama → OWL 2](/tr/docs/verification/owl2)** — `owl2_to_htt` köprüsünün OWL 2 tarafı.
+- **[Doğrulama → framework axioms](/tr/docs/verification/framework-axioms)** — `@framework` ve `@framework_translate` sınırlarını denetleme.
+- **[Doğrulama → actic-dual](/tr/docs/verification/actic-dual)** — `oc_dc_bridge` tarafından gerçekleştirilen AC/OC ikiliği.
+- **[Tarif kitabı → OWL 2 akıl yürütme](/tr/docs/cookbook/owl2-reasoning)** — uçtan uca ontoloji akıl yürütme örneği.

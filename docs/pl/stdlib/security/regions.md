@@ -2,13 +2,17 @@
 sidebar_position: 13
 title: "regions — rachunek regionów Tofte'a-Talpina"
 description: "Algebraiczne typy danych i funkcje sprawdzania ucieczki do modelowania regionów Tofte'a-Talpina, środowisk czasów życia oraz zbiorów regionów."
+status: unverified
+status_detail: "Pierścień 5 (domain). core-tests/security/regions pozostaje niezweryfikowany w inwentarzu zgodności; generacyjne areny czasu wykonania znajdują się w core.mem.arena."
 locale: "pl"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "5a0776447d782ed6"
+canonicalSha256: "25e8b737b05c1dbe"
 slug: "/pl/docs/stdlib/security/regions"
 ---
 
 # `core.security.regions` — rachunek regionów {#core-security-regions-region-calculus}
+
+**Pierścień 5 (`domain`) — Algebraiczny model rachunku regionów Tofte'a-Talpina**
 
 ## Czym naprawdę jest ten moduł? {#what-is-this-module-really}
 

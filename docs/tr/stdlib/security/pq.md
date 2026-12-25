@@ -2,13 +2,17 @@
 sidebar_position: 8
 title: "pq — kuantum sonrası (ML-KEM, ML-DSA, SPHINCS+)"
 description: "NIST FIPS 203 (ML-KEM / Kyber), FIPS 204 (ML-DSA / Dilithium), FIPS 205 (SLH-DSA / SPHINCS+) — kuantum sonrası KEM ve imzalar."
+status: unverified
+status_detail: "Katman 5 (alan). Saf Verum FIPS 203 ML-KEM, FIPS 204 ML-DSA ve FIPS 205 SLH-DSA gerçekleştirimleri; core-tests/security/pq/* altındaki uyumluluk paketleri uyumluluk envanterinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "39d15f0660e63301"
+canonicalSha256: "bc6a1f13b2a46fa5"
 slug: "/tr/docs/stdlib/security/pq"
 ---
 
 # `core.security.pq` — kuantum sonrası kriptografi {#core-security-pq-post-quantum-cryptography}
+
+**Katman 5 (`domain`) — Saf Verum NIST kuantum sonrası anahtar kapsülleme ve imzalar**
 
 :::info{title="Saf Verum gerçekleştirimi"}
 
@@ -49,8 +53,8 @@ Verum, Ağustos 2024'te kesinleştirilen üç NIST PQ standardının tamamını 
 ## PQ kriptoya ne zaman ihtiyacım var? {#when-do-i-need-pq-crypto}
 
 Şu anda, üretim TLS 1.3 ve QUIC için: anahtar değişimi için **hibrit**
-`X25519MLKEM768` kullanın. `core.net.tls` varsayılan olarak bunu
-müzakere eder (ağ çerçevesi belirtiminin §6.11 bölümü).
+`X25519MLKEM768` kullanın; `core.net.tls` bunu klasik ECDHE ile birlikte
+doğrudan destekler.
 
 Hibrit şu anlama gelir: X25519 VE ML-KEM-768'i aynı anda çalıştırın, iki
 paylaşılan sırrı HKDF üzerinden birleştirin. İKİ şemadan BİRİ sağlam kaldığı
@@ -71,12 +75,8 @@ kullanın; CA ekosistemi yetişene kadar genel PKI için erteleyin.
 bağımlılıkları olmadan doğrudan saf Verum ile gerçekleştirilmiştir:
 
 - `core/security/pq/ml_kem.vr` — `core.hash.crypto.sha3` (`Sha3_256`, `Sha3_512`, `Shake128`, `Shake256`) ve `core.random.secure` üzerinde NTT polinom aritmetiği ile FIPS 203 ML-KEM-512/768/1024.
-- `core/security/pq/ml_dsa.vr` — NTT aritmetiği, reddetme örneklemesi (rejection sampling) ve korumalı (hedged) imzalama ile FIPS 204 ML-DSA-44/65/87.
+- `core/security/pq/ml_dsa.vr` — NTT aritmetiği, reddetme örneklemesi (rejection sampling), korumalı/deterministik imzalama ve bağlam-bağlı imzalama/doğrulama ile FIPS 204 ML-DSA-44/65/87.
 - `core/security/pq/sphincs_plus.vr` — Kesinlikle yinelemeli, sıfır özyinelemeli treehash yapısı kullanan tüm 12 parametre kümesinde (SHA-2 ve SHAKE, `s`/`f`) FIPS 205 SLH-DSA.
-
-Donanım hızlandırmalı SIMD yolları, çağıran kodu değiştirmeden veya yerel C
-kütüphaneleri eklemeden hedefe duyarlı derleyici içsel işlevleri aracılığıyla
-aynı Verum API'sinin altına katmanlanabilir.
 
 ---
 
@@ -212,7 +212,7 @@ fn example() -> Result<(), Heap<Error>> {
 
     // alice_shared == bob_shared
     assert_eq(alice_shared.as_slice(), bob_shared.as_slice());
-    Ok(())
+    Result.Ok(())
 }
 ```
 
@@ -286,7 +286,10 @@ mount core.security.pq.ml_dsa.{
     // İşlemler
     ml_dsa_keygen,
     ml_dsa_sign,
+    ml_dsa_sign_deterministic,
+    ml_dsa_sign_with_context,
     ml_dsa_verify,
+    ml_dsa_verify_with_context,
 };
 
 public type MlDsaKeyPair is {
@@ -303,22 +306,31 @@ public type MlDsaSignature is {
 public fn ml_dsa_keygen(variant: MlDsaVariant) -> Result<MlDsaKeyPair, PqError>;
 public fn ml_dsa_sign(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
     -> Result<MlDsaSignature, PqError>;
+public fn ml_dsa_sign_deterministic(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
+    -> Result<MlDsaSignature, PqError>;
+public fn ml_dsa_sign_with_context(
+    variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte], context: &[Byte],
+) -> Result<MlDsaSignature, PqError>;
 public fn ml_dsa_verify(variant: MlDsaVariant, public_key: &[Byte],
                      message: &[Byte], signature: &[Byte]) -> Result<Bool, PqError>;
+public fn ml_dsa_verify_with_context(
+    variant: MlDsaVariant, public_key: &[Byte],
+    message: &[Byte], context: &[Byte], signature: &[Byte],
+) -> Result<Bool, PqError>;
 ```
 
 `ml_dsa_verify` işlevinin `Result<Bool, PqError>` döndürdüğüne dikkat edin:
 
-- `Ok(true)` — imza geçerli.
-- `Ok(false)` — imza temiz biçimde geçersiz.
-- `Err(…)` — bozuk biçimli girdi (yanlış anahtar/imza uzunluğu, arka uç hatası).
+- `Result.Ok(true)` — imza geçerli.
+- `Result.Ok(false)` — imza temiz biçimde geçersiz.
+- `Result.Err(…)` — bozuk biçimli girdi (yanlış anahtar/imza uzunluğu).
 
 ### Hızlı örnek {#quick-example}
 
 ```verum
-mount core.security.pq.ml_dsa.{MlDsaVariant, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
+mount core.security.pq.ml_dsa.{MlDsaVariant, PqError, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
 
-fn example() -> Result<(), Heap<Error>> {
+fn example() -> Result<(), PqError> {
     let v = MlDsaVariant.MlDsa65;
 
     // İmzalayan
@@ -329,7 +341,7 @@ fn example() -> Result<(), Heap<Error>> {
     // Doğrulayan (ayrı taraf, zaten kp.public_key değerine sahip)
     let ok = ml_dsa_verify(v, &kp.public_key, message, &sig.bytes)?;
     assert_eq(ok, true);
-    Ok(())
+    Result.Ok(())
 }
 ```
 
@@ -490,43 +502,25 @@ damgası, sıra numarası) ekleyin.
 
 ---
 
-## Başarım {#performance}
+## Başarım özellikleri {#performance-characteristics}
 
-### ML-KEM-768 {#ml-kem-768}
-
-| İşlem | Referans çalışma zamanı | Hızlandırılmış |
-|---|---|---|
-| keygen | ~50 µs | ~15 µs |
-| encapsulate | ~60 µs | ~18 µs |
-| decapsulate | ~70 µs | ~22 µs |
-
-Duvar saatinde X25519 ECDH'den ~5–20× daha yavaş, ancak yine de milisaniye altındadır.
-
-### ML-DSA-65 {#ml-dsa-65}
-
-| İşlem | Referans çalışma zamanı | Hızlandırılmış |
-|---|---|---|
-| keygen | ~150 µs | ~50 µs |
-| sign (ortalama) | ~400 µs | ~120 µs |
-| verify | ~180 µs | ~55 µs |
-
-Korumalı imzalamanın reddetme örneklemesi döngüsü nedeniyle imzalama gecikmesi
-yüksek varyansa sahiptir (birkaç ms'ye kadar). Büyük ileti hacimleri üzerinde iyi
-şekilde amorti edilir.
-
----
+Üç şemanın tamamı harici C kütüphaneleri olmadan saf Verum NTT, SHA-2 ve
+SHA-3/SHAKE gerçekleştirimleri üzerinden çalışır. ML-KEM işlemleri yerel
+kodda milisaniye altındadır (X25519 ECDH'den birkaç kat daha yavaştır);
+ML-DSA imzalaması reddetme örneklemesi döngüsü nedeniyle değişken gecikmeye
+sahiptir; SLH-DSA `f` varyantları daha büyük imzalar pahasına imzalama
+gecikmesini optimize ederken `s` varyantları imza boyutunu en aza indirir.
 
 ## Test vektörleri {#test-vectors}
 
-NIST ACVP test vektörleri her iki şemayı da kapsamlı biçimde ele alır.
-Verum'un çalışma zamanı bunlara karşı çapraz doğrulanmıştır:
+Yayımlanan NIST ACVP bilinen yanıt vektörleri ML-KEM, ML-DSA ve SLH-DSA'yı
+kapsar:
 
-- ML-KEM: [NIST KAT](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
-- ML-DSA: aynı URL
+- [NIST ACVP kuantum sonrası kriptografi](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 
-ML-KEM ve ML-DSA için regresyon vektörleri, `vcs/specs/L1-core/security/` içindeki
-kriptografik belirtimlerin yanında `core-tests/security/pq/ml_kem` ve
-`core-tests/security/pq/ml_dsa` altında kapsanmaktadır.
+Uyumluluk test dizinleri `core-tests/security/pq/ml_kem` ve
+`core-tests/security/pq/ml_dsa` altında yer alır (şu anda uyumluluk
+envanterinde `unverified` durumundadır).
 
 ---
 

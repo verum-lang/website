@@ -6,7 +6,7 @@ status: partial
 status_detail: "Uyumluluk kapsamı API'ye ve arka uca göre değişir. Bazı asenkron programlar yerel (native) olarak derlenip çalışır; ancak bu durum her yürütücü, son tarih, iptal veya temizleme yolu için eşitlik sağlamaz. Bu sayfanın önerdiği LocalExecutor dizisi sürülecek bir görev alır almaz panik verir ve block_on da başarısız olur; spawn ve ardından tutamacı await etmek çalışır — LocalExecutor bölümüne bakın."
 locale: "tr"
 canonicalId: "stdlib/async"
-canonicalSha256: "f9cb314fd35ca4bc"
+canonicalSha256: "a19185e606f0a7ee"
 slug: "/tr/docs/stdlib/async"
 ---
 
@@ -21,10 +21,11 @@ kapsar; genel iptal veya kaynak temizleme doğruluğunu kanıtlamaz. Bkz.
 [hevesli asenkron değerlendirme](/tr/docs/language/async-concurrency#async-functions)
 ve [koruma yaşam süresi](/tr/docs/language/async-concurrency#mutex-rwlock).
 
-Tam asenkron araç seti: `Future` protokolü, yürütücüler, kanallar,
-asenkron akışlar, zamanlayıcılar, yapısal eşzamanlılık (`nursery`),
-yarıştırma (`select`), devre kesiciler, yeniden deneme politikaları ve
-paralel yardımcılar.
+**Katman 3 (`runtime`)** içinde tam asenkron araç seti: `Future` protokolü,
+yürütücüler, kanallar, asenkron akışlar, zamanlayıcılar ve aralıklar,
+yapısal eşzamanlılık (`nursery`), yarıştırma (`select`), asenkron G/Ç
+protokolleri, panik sınırları, tanılama, devre kesiciler, yeniden deneme
+politikaları ve paralel yardımcılar.
 
 ## Modül durumu {#module-status}
 
@@ -47,12 +48,12 @@ hem de `verum test --aot` (Katman 1 LLVM AOT, `--test-threads 1`) altında
 | Modül | Durum | Uyumluluk paketi |
 |---|---|---|
 | `poll.vr`          | **partial** | [core-tests/async/poll](https://github.com/verum-lang/verum/tree/main/core-tests/async/poll) — birim, özellik, entegrasyon ve korkuluk-olarak-regresyon paketleri iki durumlu cebiri kapsar. |
-| `waker.vr` | **partial** | [core-tests/async/waker](https://github.com/verum-lang/verum/tree/main/core-tests/async/waker) — `Waker.will_wake`, veri adresini ve iki uyandırma geri çağırımını karşılaştırır. Bir klon, kaynağıyla eşit olarak karşılaştırılır. Bağımsız olarak oluşturulan iki `noop_waker()` değeri yorumlayıcıda eşit olmayan şekilde karşılaştırılabilir. [Waker kimlik testleri](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/address_backed_waker.vr) |
+| `waker.vr` | **partial** | [core-tests/async/waker](https://github.com/verum-lang/verum/tree/main/core-tests/async/waker) — `Waker.will_wake`, veri adresini ve iki uyandırma geri çağırımını karşılaştırır. Bir klon, kaynağıyla eşit olarak karşılaştırılır. Bağımsız olarak oluşturulan iki `noop_waker()` değeri yorumlayıcıda eşit olmayan şekilde karşılaştırılabilir. |
 | `future.vr`        | **partial**  | [core-tests/async/future](https://github.com/verum-lang/verum/tree/main/core-tests/async/future) — oluşturma, `SelectResult` varyantları ve `Maybe` birlikte çalışabilirliği. Kendi kendini süren future'lar sahip olunan bir değer veya çağıran için tutulan bir referans döndürebilir. Genel `join` ve `select` ek sahiplik kısıtlamalarına sahiptir. |
 | `backoff.vr`       | **partial**  | [core-tests/async/backoff](https://github.com/verum-lang/verum/tree/main/core-tests/async/backoff) — `BackoffStrategy` varyantları, `match` kapsamı ve `random_u64` destekli `Backoff` titreşimli gecikme üreteçleri (`exponential_no_jitter`, `exponential_full_jitter`, `exponential_decorrelated`, `fibonacci_full_jitter`) `--interp` altında geçer. |
 | `task.vr`          | **partial**  | [core-tests/async/task](https://github.com/verum-lang/verum/tree/main/core-tests/async/task) — görev kimlikleri ve `join` hatası cebiri odaklanmış kapsama sahiptir; tam zamanlayıcı yürütmesi çalışma zamanı entegrasyonu ile sınırlı kalmaktadır. |
 | `diagnostics.vr`   | **partial**  | [core-tests/async/diagnostics](https://github.com/verum-lang/verum/tree/main/core-tests/async/diagnostics) — `TaskLifecycleState` yaşam döngüsü varyantları, bölümleme, son durum sınıflandırması ve `List` histogramları. Saf veri türü modülüdür — çalışma zamanı bağımlılığı yoktur. |
-| `cancellation.vr` | **partial** | [core-tests/async/cancellation](https://github.com/verum-lang/verum/tree/main/core-tests/async/cancellation) — bekleyen bir gözlemci uyandırıcısını (waker) değiştirebilir veya bırakıldığında (drop) kaydını silebilir. İptal etme, geri çağırımları çağırmadan önce kayıtlı gözlemcileri uyandırır ve nedeni yayımlar. [İptal gözlemci testleri](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/observer_lifecycle.vr) |
+| `cancellation.vr` | **partial** | [core-tests/async/cancellation](https://github.com/verum-lang/verum/tree/main/core-tests/async/cancellation) — bekleyen bir gözlemci uyandırıcısını (waker) değiştirebilir veya bırakıldığında (drop) kaydını silebilir. İptal etme, geri çağırımları çağırmadan önce kayıtlı gözlemcileri uyandırır ve nedeni yayımlar. |
 | `channel.vr`       | **partial**  | [core-tests/async/channel](https://github.com/verum-lang/verum/tree/main/core-tests/async/channel) — `TrySendError` ve `TryRecvError` varyant cebiri, yük (payload) kurtarma ve yeniden deneme sinyali sınıflandırması. |
 | `broadcast.vr`     | **partial**  | [core-tests/async/broadcast](https://github.com/verum-lang/verum/tree/main/core-tests/async/broadcast) — `BroadcastRecvError`, `TryRecvResult<T>`, `LagPolicy` ve `Maybe` birlikte çalışabilirliği. |
 | `select.vr`        | **partial**  | [core-tests/async/select](https://github.com/verum-lang/verum/tree/main/core-tests/async/select) — `Either<A,B>`, `SelectError` ve yarış sonucu kayıt tutma. |
@@ -62,10 +63,12 @@ hem de `verum test --aot` (Katman 1 LLVM AOT, `--test-threads 1`) altında
 | `executor.vr`      | **partial** (yapılandırma yüzeyi) | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — yapılandırma yüzeyi `--interp` altında geçer: `RuntimeBuilder` oluşturma, ayarlayıcıları (setter) ve tam oluşturucu zincirleri, `AsyncRuntimeConfig` ön ayarları (`default` / `cpu_bound` / `io_bound`) ve ayarlayıcı yüzeyi, yığın oluşturucu konteynerleri ve ön ayarların uyduğu cebirsel yasalar. Canlı `block_on(future)` gidiş-dönüşleri yerel çalışma zamanı eşitliğinden yoksundur. |
 | `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — birim, özellik, entegrasyon ve regresyon paketleri `--interp` altında geçer; `empty` / `once` / `repeat` sınırlarındaki `size_hint` yasalarını, yoklama döngüsü tükenme yapışkanlığını, `stream_from_fn` aracılığıyla üreteç güdümlü sonlanmayı, elle bir yoklama sürücüsü üzerinden bir `List`'in boşaltılmasını ve genel öğelerin klonlanmasını kapsar. Zincirlenmiş bağdaştırıcıların (birbiri üzerine `map` / `filter` / `take`) kapsamı kısıtlı `implement` yönlendirmesi arkasında kısmi kalmaktadır. |
 | `generator.vr`     | **unverified** | — çalışma zamanına bağlıdır; yürütücü test düzeneği kapsamı gerektirir |
-| `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — `Sleep`, `SleepUntil` ve `Delay` için oluşturma yüzeyi, `TimerInterval`'ın anlık-karşılık-ilk-tik ayrımı, sıçrama önleme (debounce) ve hız sınırlama (throttle) durum makinesi gidiş-dönüşleri, monotonik olmayan bir anın reddedilmesi, temsili aralıklar boyunca sıfırlayıp-edinme ve `TimeoutError` eşitliği. Regresyon sabitlemeleri, Bilinen sınırlamalar altında açıklanan `Duration.from_millis` yanlış yönlendirmesini kapsar. |
+| `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — `Sleep`, `SleepUntil` ve `Delay` için oluşturma yüzeyi, `TimerInterval`'ın anlık-karşılık-ilk-tik ayrımı, sıçrama önleme (debounce) ve hız sınırlama (throttle) durum makinesi gidiş-dönüşleri, monotonik olmayan bir anın reddedilmesi, temsili aralıklar boyunca sıfırlayıp-edinme ve `TimeoutError` eşitliği. |
+| `interval.vr`      | **stable**   | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — engelleyici `Interval.tick()` kayma telafisi ve negatif periyot sıkıştırması; canlı `AsyncInterval` akış yoklaması etkin bir yürütücü gerektirir. |
+| `io_protocols.vr`  | **partial**  | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — bekleme, kısmi ilerleme, `WriteZero` ve G/Ç hataları boyunca `AsyncRead`, `AsyncWrite`, `AsyncBufRead` ve sahip olunan `WriteFuture<W>` yoklaması. |
 | `parallel.vr` | **partial** (yorumlayıcı) | Koleksiyon yardımcıları öğeleri sırayla işler. Yorumlayıcı sahip olunan yakalamaları destekler ve bir ziyaretçideki değiştirilebilir yığın (stack) yakalamalarını reddeder. [Koleksiyon testleri](https://github.com/verum-lang/verum/tree/main/core-tests/async/parallel) |
-| `panic_fence.vr` | **partial** (yorumlayıcı) | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — açık bir future'ı `panic_safe(future)` ile sarın. Bekleyen (pending) bir yoklama yeniden denenebilir. Hazır (ready) bir yoklama `Result.Ok(value)` döndürür ve iç yoklama sırasındaki bir panik, mesajı ve isteğe bağlı konumuyla `Result.Err(info)` döndürür. Her iki sonuç da çiti (fence) tamamlar. Tekrar yoklamak paniğe yol açar. Çit, bırakılana kadar iç future'ını korur; böylece hazır bir değer onu ödünç alabilir. [Panik çiti yaşam döngüsü testi](https://github.com/verum-lang/verum/blob/main/vcs/specs/core/async/panic_fence_lifecycle.vr) |
-| `semaphore.vr` | **permit lifecycle** (yorumlayıcı) | Kuyruğa alınmış edinim, iptal, izin iadesi ve kapatma standart kütüphaneye karşı test edilir. [Semafor yaşam döngüsü testi](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/semaphore_waiters.rs) |
+| `panic_fence.vr` | **partial** (yorumlayıcı) | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — açık bir future'ı `panic_safe(future)` ile sarın. Bekleyen (pending) bir yoklama yeniden denenebilir. Hazır (ready) bir yoklama `Result.Ok(value)` döndürür ve iç yoklama sırasındaki bir panik, mesajı ve isteğe bağlı konumuyla `Result.Err(info)` döndürür. Her iki sonuç da çiti (fence) tamamlar. Tekrar yoklamak paniğe yol açar. Çit, bırakılana kadar iç future'ını korur; böylece hazır bir değer onu ödünç alabilir. |
+| `semaphore.vr` | **partial** | [core-tests/async/semaphore](https://github.com/verum-lang/verum/tree/main/core-tests/async/semaphore) — kuyruğa alınmış edinim, iptal, izin iadesi ve kapatma. |
 | `async_iterator.vr`| **complete** (protokol yüzeyi) | [core-tests/async/async_iterator](https://github.com/verum-lang/verum/tree/main/core-tests/async/async_iterator) — birim, özellik, entegrasyon ve regresyon paketleri yorumlayıcı altında geçer. `AsyncIterator` ve `IntoAsyncIterator` bağlamayı, protokol kısıtlı genelleri (`A: AsyncIterator`, `B: IntoAsyncIterator + Clone`), `IntoAsyncIterator` kendi-kendine dönüştürme genel uygulamasını, fonksiyon sınırlarında ilişkili tür projeksiyonu `B.IntoAsyncIter`'i ve `List<A: AsyncIterator>` gidiş-dönüş imzalarını kapsar. Bir `Stream`→`AsyncIterator` genel uygulaması (blanket impl) sağlanmaz; `Stream` biçimli her tür, kendi sahip olduğu modülde doğrudan `AsyncIterator` uygulamasını taşır. |
 | `intrinsics.vr`    | **partial**  | [Yoklama testleri](https://github.com/verum-lang/verum/tree/main/core-tests/async/intrinsics) hazır yükleri, bekleyen bir future'ı ve çağıran tarafından sağlanan uyandırma bildirimini kapsar. `spawn` ve `sleep` işlemleri yapılandırılmış bir yürütücü gerektirir. |
 
@@ -316,7 +319,8 @@ select_either(fut1, fut2)      -> Either<A, B>
 race(fut1, fut2)               -> T                       // kazanan; kaybeden iptal edilir
 select_all(futures).await      -> Result<SelectAllResult<T, F>, SelectError>
 try_first(futures).await       -> Result<T, TryFirstError<E>>
-timeout(fut, duration)         -> Result<T, TimeoutError>
+timeout(duration, future)      -> Timeout<F>             // Output = Result<F.Output, TimeoutError>
+timeout_ms(ms, future)         -> Timeout<F>
 ```
 
 `core.async.select.select_all`, biri hazır olana kadar future'ları girdi
@@ -619,7 +623,7 @@ stream_repeat_n(item, n) -> StreamRepeatN<T>
 from_fn(|| produce_next()) -> StreamFromFn
 poll_fn(|cx| ...) -> StreamFromFn
 stream_unfold(initial, step) -> StreamUnfold
-interval(duration) -> Interval
+interval(period_ms: Int) -> StreamInterval   // hafif akış yer tutucusu; zamanlı aralıklar için core.async.interval.interval(Duration) kullanın
 ```
 
 `once_future(fut)`, `Pending` sonrasında aynı future'ı yoklamayı sürdürür.
@@ -682,7 +686,7 @@ s.take(n)                  s.skip(n)
 s.take_while(|x| pred)     s.skip_while(|x| pred)
 s.chain(other)             s.zip(other)              s.enumerate()
 s.peekable()               s.flatten()               s.fuse()
-s.throttle(rate)           s.debounce(duration)      s.chunks(n)
+s.throttle(count, per: Duration)   s.debounce(duration)   s.chunks(n)
 ```
 
 `flatten()` her dış öğe için `into_stream()` çağrısını bir kez yapar. İç
@@ -709,17 +713,21 @@ sarın.
 ### Tüketiciler (sonlandırıcı) {#consumers-terminal}
 
 ```verum
-s.next() -> Poll<Maybe<Item>>
-s.try_next() -> Poll<Maybe<Result<T, E>>>
+s.next(&mut self) -> StreamNext<Self>           // Future<Output = Maybe<Self.Item>>
 s.for_each(|x| side_effect(x))
-s.fold(init, |acc, x| ...) -> B
-s.reduce(|a, b| ...) -> Maybe<Item>
-s.collect<C>() -> C
-s.find(|x| pred) -> Maybe<Item>
+s.fold(init, |acc, x| ...) -> StreamFold<Self, B, F>
+s.reduce(|a, b| ...) -> StreamReduce<Self, F>
+s.collect<C>() -> StreamCollect<Self, C>
+s.find(|x| pred) -> StreamFind<Self, P>
 s.any(|x| pred) / s.all(|x| pred)
 s.count() / s.last() / s.nth(n)
-s.position(|x| pred) -> Maybe<Int>
+s.position(|x| pred) -> StreamPosition<Self, P>
 ```
+
+`StreamExt.next(&mut self)` çağrısı, `Output` türü `Maybe<Self.Item>` olan
+bir `StreamNext<Self>` future'ı döndürür (`StreamExt` üzerinde `try_next`
+yöntemi yoktur; hata döndürebilen akışlar için `Maybe.Some` içinde dönen
+`Result<T, E>` değerini eşleyin).
 
 `for_each_concurrent(limit, f)`, her öğe için `f`'yi çağıran ve ortaya
 çıkan future'ları yoklayan bir future döndürür. Her biri `()` döndürmelidir.
@@ -735,15 +743,19 @@ tamamlanır. Bazı geri çağırımlarla derleyici `StreamForEachConcurrent.poll
 ### Örnek {#example}
 
 ```verum
+mount core.async.interval.interval;
+mount core.async.stream.StreamExt;
+
 async fn monitor(sensor: &Sensor) using [Logger] {
     let mut s = interval(1.secs())
         .map(|_| sensor.read())
         .filter(|r| r.is_ok())
         .map(|r| r.unwrap())
-        .throttle_filter(|v| v.delta() > 0.01);
+        .filter(|v| v.delta() > 0.01)
+        .throttle(1, 5.secs());
 
     while let Maybe.Some(reading) = s.next().await {
-        Logger.info(&f"reading: {reading}");
+        Logger.info(f"reading: {reading}");
     }
 }
 ```
@@ -988,8 +1000,22 @@ token: CancellationToken
 
 `CancellationTokenSource.token()` sahip olunan bir gözlemci döndürür. Onu
 kaynağıyla birlikte döndürebilir veya kaynak kapsam dışına çıktıktan sonra
-tutabilirsiniz. `GracefulShutdown.token()` tarafından döndürülen belirteç
-de denetleyiciyi ödünç almadan bayrağı paylaşır.
+tutabilirsiniz. `core.net.shutdown.GracefulShutdown.token()` (`core.async.cancellation`
+değil, [`core.net`](/tr/docs/stdlib/net) içinde) tarafından döndürülen
+belirteç de denetleyiciyi ödünç almadan bayrağı paylaşır.
+
+### Paylaşılan durum — `CancellationFlag` {#shared-state-cancellationflag}
+
+`CancellationFlag`, bir iptal grubundaki her `CancellationToken`,
+`CancellationTokenSource` ve `CancelScope` arasında `Shared<CancellationFlag>`
+aracılığıyla paylaşılan herkese açık atomik durum kaydıdır:
+
+| Yöntem | İmza | Davranış |
+|---|---|---|
+| `CancellationFlag.new` | `fn new() -> CancellationFlag` | Boş bekleyen, geri çağırım ve zayıf-alt kayıt defterleriyle etkin (iptal edilmemiş) bir bayrak oluşturur. |
+| `is_cancelled` | `fn is_cancelled(&self) -> Bool` | İptal durum sözcüğüne karşı kilitsiz `Acquire` denetimi. |
+| `reason` | `fn reason(&self) -> Maybe<CancelReason>` | Kazanan iptal nedeninin bir klonunu veya etkinken `Maybe.None` döndürür. |
+| `cancel_with` | `fn cancel_with(&self, r: CancelReason) -> Bool` | Etkin durumdan iptal edilmiş duruma bir kez geçiş yapar; bekleyenleri, senkron geri çağırımları ve zayıf alt bayrakları kilitleri dışında boşaltır ve yalnızca kazanan çağıran için `true` döndürür. |
 
 `CancellationToken`, `Clone` uygular. Özgün olan ve kopyaları, bir belirteç
 `Maybe<CancellationToken>` içinde kopyalandığında bile tek bir iptal
@@ -1017,8 +1043,8 @@ type CancelReason is
 
 ```verum
 select {
-    r   = work().await           => Ok(r),
-    res = token.cancelled().await => Err(res),
+    r   = work().await            => Result.Ok(r),
+    res = token.cancelled().await => Result.Err(res),
 }
 ```
 
@@ -1093,26 +1119,112 @@ gelişleri birleşebilir (coalesce). Bkz.
 
 ## Zamanlayıcılar {#timers}
 
+Monotonik asenkron zamanlayıcılar `core.async.timer` içinde, periyodik aralık
+türleri ise `core.async.interval` içinde (ayrıca `core.async.timer` içindeki
+`TimerInterval` ile birlikte) yer alır.
+
+### Uyku, gecikme ve zaman aşımı (`core.async.timer`) {#sleep-delay-and-timeout-core-async-timer}
+
+**`delay` ve `timeout` işlevlerinin ilk parametre olarak `duration` ve ikinci
+parametre olarak `future` aldığına** dikkat edin:
+
 ```verum
-sleep(duration) -> Sleep                   // askıya almak için await edin
-sleep_ms(ms)                               sleep_secs(secs)
-sleep_until(deadline: Instant) -> SleepUntil
+sleep(duration: Duration) -> Sleep                     // Future<Output = ()>
+sleep_ms(ms: Int) -> Sleep
+sleep_secs(secs: Int) -> Sleep
+sleep_until(deadline: Instant) -> SleepUntil           // Future<Output = ()>
+poll_deadline(deadline: Instant, waker: &Waker) -> Poll<()>
 
-delay(future) -> Delay<F>                  // future'ı bir süre geciktir
-timeout(future, duration) -> Timeout<F>    // -> Result<T, TimeoutError>
-debounce(future) -> Debounce<F>            // hızlı çağrıları bastır
-throttle(future) -> Throttle<F>            // hız sınırla
-
-interval(duration) -> Interval              // zamanlamaya göre tetiklenen akış
+delay<F: Future>(duration: Duration, future: F) -> Delay<F>             // Output = F.Output
+timeout<F: Future>(duration: Duration, future: F) -> Timeout<F>         // Output = Result<F.Output, TimeoutError>
+timeout_ms<F: Future>(ms: Int, future: F) -> Timeout<F>
 ```
 
 ```verum
-let mut ticker = Interval.new(500.millis());
-loop {
-    ticker.tick().await;
-    update_ui();
+mount core.async.timer.{timeout, TimeoutError};
+mount core.time.Duration;
+
+async fn fetch_bounded() -> Result<Text, TimeoutError> {
+    timeout(Duration.from_secs(5), fetch_data()).await
 }
 ```
+
+### `Debounce` ve `Throttle` durum yapıları (`core.async.timer`) {#debounce-and-throttle-state-structs-core-async-timer}
+
+`Debounce` ve `Throttle` durumlu hız denetimi yapılarıdır (tek bir future'ı
+saran serbest işlevler değildir):
+
+| Tür | Yapıcılar ve yöntemler | Anlambilim |
+|---|---|---|
+| `Debounce` | `Debounce.new(delay: Duration)`, `trigger(&mut self)`, `is_settled(&self) -> Bool`, `async fn settled(&self)`, `reset(&mut self)` | Her `trigger()` son süreyi `delay` kadar ileri iter; `settled().await`, daha yeni bir tetikleme olmadan `delay` süresi geçtiğinde tamamlanır. |
+| `Throttle` | `Throttle.new(interval: Duration)`, `try_acquire(&mut self) -> Bool`, `async fn acquire(&mut self)`, `reset(&mut self)` | Her `interval` başına en fazla bir işleme izin verir; ilk çağrı hemen başarılı olur, sonraki çağrılar `last_allowed + interval` anına kadar bekler. |
+
+```verum
+mount core.async.timer.{Debounce, Throttle};
+
+async fn debounced_search() {
+    let mut debouncer = Debounce.new(250.millis());
+    debouncer.trigger();
+    debouncer.settled().await;
+}
+
+async fn rate_limited_poll() {
+    let mut limiter = Throttle.new(100.millis());
+    limiter.acquire().await;   // ilk çağrıda hemen çalışır
+    limiter.acquire().await;   // önceki çağrıdan 100 ms sonrasına kadar bekler
+}
+```
+
+### Aralık türleri karşılaştırması {#interval-types-comparison}
+
+Farklı yürütme modelleri için `core.async` genelinde dört aralık türü bulunur
+— engelleyici bir döngü, asenkron `.tick().await` veya birleştirilebilir bir
+`Stream` isteyip istemediğinize göre uygun olanı seçin:
+
+| Tür / Üretici | Modül | API biçimi | Davranış |
+|---|---|---|---|
+| `Interval` | `core.async.interval` | Engelleyici `tick(&mut self) -> Int` | **Çağıran iş parçacığını** `Time.sleep` ile uyutur; geçen periyot sayısını döndürür (normalde `1`, tikler kaçırıldıysa `> 1`) ve kayma olmadan yakalar. |
+| `AsyncInterval` (`interval(period: Duration)`, `interval_ms(ms: Int)`) | `core.async.interval` | `Stream<Item = ()>` | Her `period` aralığında `()` üreten engellemesiz akış (negatif periyotlar `0`'a sabitlenir); `StreamExt` birleştiricileriyle birleşir. |
+| `TimerInterval` | `core.async.timer` | Asenkron `tick(&mut self).await -> Instant` | `sleep_until` kullanarak her tikin zamanlanmış monotonik `Instant` değerini döndüren asenkron yöntem. Yapıcılar: `TimerInterval.new(period)` ve `TimerInterval.immediate(period)`. |
+| `StreamInterval` (`interval(period_ms: Int)`) | `core.async.stream` | `Stream<Item = ()>` | `poll_next` yöntemi şu anda hemen `Poll.Ready(Maybe.Some(()))` döndüren hafif tamsayı-milisaniye akış yer tutucusu; gerçek zamanlı aralıklar için `core.async.interval.interval(Duration)` veya `TimerInterval` tercih edin. |
+
+### Periyodik aralıklar (`core.async.interval`) {#periodic-intervals-core-async-interval}
+
+```verum
+mount core.async.interval.{Interval, AsyncInterval, interval, interval_ms};
+mount core.async.timer.TimerInterval;
+
+// 1. Engelleyici iş parçacığı tikleyicisi (geçen tik sayısını döndürür)
+fn blocking_heartbeat() {
+    let mut ticker = Interval.new(500.millis());
+    let elapsed_ticks = ticker.tick();
+    if elapsed_ticks > 1 {
+        print(f"missed {elapsed_ticks - 1} tick(s)");
+    }
+}
+
+// 2. Asenkron yöntem tikleyicisi (zamanlanmış Instant döndürür)
+async fn async_heartbeat() {
+    let mut ticker = TimerInterval.new(500.millis());
+    loop {
+        let _tick_at = ticker.tick().await;
+        update_ui();
+    }
+}
+
+// 3. Akış tabanlı tikleyici (StreamExt ile birleşir)
+async fn five_ticks() {
+    interval(100.millis())
+        .take(5)
+        .for_each(|_| { print("tick"); })
+        .await;
+}
+```
+
+| Tür | Yapıcılar ve yöntemler |
+|---|---|
+| `Interval` | `Interval.new(period: Duration)`, `Interval.immediate(period: Duration)`, `tick(&mut self) -> Int`, `period(&self) -> Duration`, `reset(&mut self)` |
+| `AsyncInterval` | `AsyncInterval.new(period: Duration)`, `interval(period: Duration) -> AsyncInterval`, `interval_ms(ms: Int) -> AsyncInterval`, `reset(&mut self)`, `Stream<Item = ()>` |
 
 ---
 
@@ -1337,16 +1449,24 @@ döndüren, ardından bir sonraki yoklamada `Poll.Ready(())` döndüren bir
 ## `Waker` ve `Context` {#waker-and-context}
 
 ```verum
-type Waker is { ... };
-type Context<'a> is { waker: &'a Waker };
-type RawWaker     is { ... };
-type RawWakerVTable is { ... };
+public type affine Waker is { raw: RawWaker };
+public type Context is { waker: &Waker };
+public type RawWaker is { data: &unsafe Byte, vtable: RawWakerVTable };
+public type RawWakerVTable is {
+    clone: fn(&unsafe Byte) -> RawWaker,
+    wake: fn(&unsafe Byte),
+    wake_by_ref: fn(&unsafe Byte),
+    drop: fn(&unsafe Byte),
+};
 
 noop_waker() -> Waker
-Context.from_waker(&waker) -> Context<'a>
+noop_context() -> Context
+Context.from_waker(waker: &Waker) -> Context
+cx.waker() -> &Waker
 
 waker.wake()         // tüket, görevi kuyruğa ekle
 waker.wake_by_ref()  // tüketmeden kuyruğa ekle
+waker.will_wake(&other) -> Bool
 waker.clone()
 ```
 
@@ -1404,6 +1524,8 @@ Tipik kullanımlar:
 
 ```verum
 mount core.async.backoff.{Backoff, BackoffStrategy};
+mount core.async.timer.sleep;
+mount core.time.Duration;
 
 let mut bo = Backoff.exponential_full_jitter(
     Duration.from_millis(100),
@@ -1412,10 +1534,10 @@ let mut bo = Backoff.exponential_full_jitter(
 
 loop {
     match try_operation() {
-        Ok(r)    => return r,
-        Err(_)   => match bo.next_delay() {
-            Some(d) => async_sleep(d).await,
-            None    => return Err(MaxAttemptsReached),
+        Result.Ok(r)  => return Result.Ok(r),
+        Result.Err(_) => match bo.next_delay() {
+            Maybe.Some(d) => sleep(d).await,
+            Maybe.None    => return Result.Err(MaxAttemptsReached),
         },
     }
 }
@@ -1434,6 +1556,100 @@ Mikrosaniyeler üzerinde taşma korumalı tam sayı aritmetiği.
 `base × 2^attempt` değeri `UInt64`'ü aşacak duruma geldiğinde, ham değer
 `cap_us` değerinde doyar — patolojik `max_attempts` değerleri taşmak yerine
 yapılandırılan tavanda sabitlenir.
+
+---
+
+## Asenkron G/Ç protokolleri (`core.async.io_protocols`) {#async-i-o-protocols-core-async-ioprotocols}
+
+Yoklama tabanlı asenkron G/Ç protokolleri ve sahip olunan tek seferlik
+future bağdaştırıcıları (`core.io.protocols` modülünden `IoResult`,
+`IoErrorKind` ve `StreamError` türlerini yeniden dışa aktarır):
+
+```verum
+public type AsyncRead is protocol {
+    fn poll_read(&mut self, cx: &mut Context, buf: &mut List<Byte>) -> Poll<IoResult<Int>>;
+};
+
+public type AsyncWrite is protocol {
+    fn poll_write(&mut self, cx: &mut Context, buf: List<Byte>) -> Poll<IoResult<Int>>;
+    fn poll_flush(&mut self, cx: &mut Context) -> Poll<IoResult<()>>;
+    fn poll_shutdown(&mut self, cx: &mut Context) -> Poll<IoResult<()>>;
+};
+
+public type AsyncBufRead is protocol {
+    fn poll_fill_buf(&mut self, cx: &mut Context) -> Poll<IoResult<List<Byte>>>;
+    fn consume(&mut self, amt: Int);
+};
+```
+
+| Bağdaştırıcı / Üretici | İmza | Davranış |
+|---|---|---|
+| `ReadFuture<R>` / `read_async` | `fn read_async<R: AsyncRead>(reader: R, buf: List<Byte>) -> ReadFuture<R>` | `Future<Output = IoResult<Int>>`; `reader.poll_read(cx, &mut self.buf)` yöntemini yoklar. |
+| `WriteFuture<W>` / `write_async` | `fn write_async<W: AsyncWrite>(writer: W, buf: List<Byte>) -> WriteFuture<W>` | `Future<Output = IoResult<Int>>`; tüm baytlar yazılana kadar kısmi yazmalar boyunca döngü yapar, boş olmayan girdi için sıfır yazmada `WriteZero` ve aralık dışı bayt sayısında `InvalidData` bildirir. |
+| `FlushFuture<W>` / `flush_async` | `fn flush_async<W: AsyncWrite>(writer: W) -> FlushFuture<W>` | `Future<Output = IoResult<()>>`; `writer.poll_flush(cx)` yöntemini yoklar. |
+
+Eşzamanlı `Read`/`Write`/`Seek`/`BufRead` protokolleri ve somut dosya/akış
+sarmalayıcıları için [`core.io`](/tr/docs/stdlib/io) sayfasına bakın.
+
+---
+
+## Asenkron panik sınırı (`core.async.panic_fence`) {#async-panic-boundary-core-async-panicfence}
+
+`PanicFence<F>`, `F.poll` sırasında yükseltilen paniklerin yürütücü görevini
+sessizce çözmesi (unwind) yerine yakalanıp `Result.Err(IntrinsicPanicInfo)`
+değerine dönüştürülmesi için açık bir `Future`'ı sarar:
+
+```verum
+mount core.async.panic_fence.{PanicFence, panic_safe};
+mount core.intrinsics.control.IntrinsicPanicInfo;
+
+public type PanicFence<F: Future> is {
+    inner: F,
+    complete: Bool,
+};
+
+public fn panic_safe<F: Future>(future: F) -> PanicFence<F>;
+// implement<F: Future> Future for PanicFence<F> {
+//     type Output = Result<F.Output, IntrinsicPanicInfo>;
+// }
+```
+
+- **Beklerken yeniden denenebilir:** `Poll.Pending` tamamlanma bayrağını sıfırlar; böylece sonraki yoklamalar iç future'ı normal şekilde sürer.
+- **Tek seferlik tamamlanma:** Hem `Poll.Ready(Result.Ok(value))` hem de yakalanan bir panik (`Poll.Ready(Result.Err(info))`) çiti tamamlar; tekrar yoklamak `"PanicFence polled after completion"` ile panik verir.
+- **Yerinde sahiplik:** Çit, kendisi bırakılana kadar `inner`'ı canlı tutar; böylece hazır bir değer `inner`'dan veya çağıranın bağlamından ödünç alabilir.
+- **Açık `Future` sınırı:** Açık bir `Future` değeri geçirin; sıradan hevesli `async fn` çağrıları çağrı anında yürütülür ve bir çağrı noktası sınırı gerektirir. `panic_safe` işlevini yürütücü altyapısını toptan sarmak yerine istek başına veya bağlantı başına işleyici sınırları için ayırın.
+
+---
+
+## Çalışma zamanı tanılaması (`core.async.diagnostics`) {#runtime-diagnostics-core-async-diagnostics}
+
+Değişiklik yüzeyi ve süreklilik kaçışı olmayan asenkron görev durumunun salt
+okunur içgözlem anlık görüntüleri (`core.mem.diagnostics` ve
+`core.diagnostics` eşleniği):
+
+### `TaskLifecycleState` {#tasklifecyclestate}
+
+`Display` (küçük harf `"pending"`..`"failed"`), `Debug`, `PartialEq` ve `Eq` uygular:
+
+| Varyant | Soncul mu? | Anlam |
+|---|---|---|
+| `Pending` | Hayır | Başlatıldı ancak henüz yoklanmadı. |
+| `Running` | Hayır | Şu anda bir yürütücü üzerinde çalışıyor. |
+| `Parked` | Hayır | `Poll.Pending` döndürdü; bir `Waker` üzerinde bekliyor. |
+| `Completed` | Evet | Bir değerle normal şekilde tamamlandı. |
+| `Cancelled` | Evet | Bir değer üretmeden önce açıkça iptal edildi. |
+| `Failed` | Evet | Yürütme sırasında panik verdi (ileti `last_error` içinde). |
+
+### `TaskInfo` {#taskinfo}
+
+`Display` (tek satırlık günlük özeti) ve `Debug` (çok satırlık ölüm sonrası döküm) uygular:
+
+| Üye | İmza / Tür | Açıklama |
+|---|---|---|
+| `TaskInfo.new` | `fn new(id: TaskId, state: TaskLifecycleState, name: Text, poll_count: Int, last_error: Text) -> TaskInfo` | Bir görev anlık görüntüsü oluşturur. |
+| `id` | `fn id(&self) -> &TaskId` | Kararlı görev tanımlayıcısı. |
+| `is_terminal` | `fn is_terminal(&self) -> Bool` | `Completed`, `Cancelled` veya `Failed` için `true`. |
+| `format_panic_context` | `fn format_panic_context(&self) -> Text` | `id`, `state`, `name`, `poll_count` ve isteğe bağlı `last_error` içeren iki boşluk girintili panik bağlamı bloğu. |
 
 ---
 

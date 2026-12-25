@@ -4,8 +4,10 @@ title: "위젯 카탈로그"
 description: "모든 내장 위젯의 한눈에 보기와 최소 사용 예제입니다."
 locale: "ko"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "cc60a8d0570b3875"
+canonicalSha256: "296891debac9a3da"
 slug: "/ko/docs/stdlib/term/widgets/overview"
+status: unverified
+status_detail: "core.term.widget의 19개 내장 위젯 카탈로그이며, core-tests/term/widget/ 하위의 위젯 테스트 스위트는 현재 INVENTORY.md에서 미검증 상태입니다."
 ---
 
 # 위젯 카탈로그 {#widget-catalogue}

@@ -4,8 +4,10 @@ title: "佈局"
 description: "Rect、LayoutConstraint、FlexLayout、GridLayout — 三種互補的佈局引擎。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/concepts/layout-system"
-canonicalSha256: "fff7fd0aa48f1368"
+canonicalSha256: "d67c414fa57862cf"
 slug: "/zh-tw/docs/stdlib/term/concepts/layout-system"
+status: unverified
+status_detail: "core.term.layout 的概念指南；core-tests/term/layout/constraint 具部分涵蓋率，而 rect、flex 與 grid 測試套件仍未驗證。"
 ---
 
 # 佈局 {#layout}

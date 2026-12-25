@@ -5,7 +5,7 @@ description: "Inicjalizacja jądra V-LLSI — bezpośrednie wywołania systemowe
 status: partial
 locale: "pl"
 canonicalId: "stdlib/sys"
-canonicalSha256: "f815735d06809981"
+canonicalSha256: "cdb7fee0c030d339"
 slug: "/pl/docs/stdlib/sys"
 ---
 
@@ -24,19 +24,29 @@ Są to wymagania dla generowanego kodu, a nie deklaracja, że każda obecna ści
 
 Większość kodu użytkownika nigdy nie importuje `sys` bezpośrednio. Ta strona jest przeznaczona dla autorów środowisk uruchomieniowych, twórców sterowników oraz inżynierów jądra.
 
+### Warstwowanie pierścieniowe {#ring-layering}
+
+| Podmoduł | Pierścień | Rola |
+|---|---|---|
+| `core.sys` (parasolowy, `common`, `error`, `cabi`, `init`, `io_engine`, `bitfield`, `mmio`, `*_ops`, `process_native`, `fs_watch`, `locking`, `durability`, `linux/*`, `darwin/*`, `windows/*`, `embedded`, `no_runtime`) | **Pierścień 1 (`platform`, spójny)** | Granica wywołań systemowych OS, ABI, TLS oraz sprzętu (spójny z `core.mem`, `core.sync.atomic`, `core.intrinsics.lowlevel`, `core.simd`). |
+| `core.sys.interrupt` | **Pierścień 2 (`data`)** | Opakowania `InterruptCell<T>` oraz `CriticalSection` zbudowane nad `core.sync`. |
+| `core.sys.signal` | **Pierścień 3 (`runtime`)** | ADT `Signal`, dyspozycje, `SignalFlag`, `SignalRegistration` oraz asynchroniczna obsługa sygnałów (`core.signal` buduje bezpośrednio na tym module). |
+
 | Obszar | Pliki |
 |---|---|
-| Typy wspólne | `common.vr` |
-| Surowe powiązania wywołań systemowych | `core/intrinsics/runtime/os.vr` (kanoniczna lokalizacja po migracji; `core/sys/raw.vr` już nie istnieje). |
+| Typy wspólne i taksonomia błędów | `common.vr`, `error.vr` (`OSErrorKind`) |
+| Aliasy całkowite C-ABI FFI | `cabi.vr` (`CInt`, `CUInt`, `CLong`, `CULong`, `CSize`, `CSSize`, `COff`, `CMode`, `CPid`, `CUid`, `CGid`, `CClockId`, `CSockLen`, `CFd`) |
+| Surowe powiązania wywołań systemowych | `core/intrinsics/runtime/os.vr` (kanoniczna lokalizacja; `core/sys/raw.vr` już nie istnieje). |
 | Opakowane operacje | `file_ops.vr`, `time_ops.vr`, `net_ops.vr`, `process_ops.vr`, `context_ops.vr` (każdy montuje surowe operacje wbudowane z `core.intrinsics.runtime.os.{...}`). |
-| Abstrakcja I/O | `io_engine.vr` |
-| Inicjalizacja | `init.vr` |
-| Sygnały | `signal.vr` |
+| Natywne uruchamianie procesów bezpieczne przy fork | `process_native.vr` (`SpawnResult`, `native_spawn`, `native_kill`, `native_fd_write_all`, `native_fd_read_chunk`) |
+| Abstrakcja I/O i obserwacja systemu plików | `io_engine.vr`, `fs_watch.vr` |
+| Inicjalizacja | `init.vr` (`verum_init()`, `verum_shutdown()`, `InitError`) |
+| Sygnały | `signal.vr` (`Signal`, `SignalFlag`, `SignalRegistration`, `on_signal`, `ignore_signal`, `reset_signal`, `raise_signal`) |
 | Sterowanie sprzętem | `bitfield.vr`, `mmio.vr`, `interrupt.vr` |
 | Blokowanie zakresów bajtów w plikach | `locking/mod.vr` (afiniczny typ RAII `LockHandle`) |
 | Trwałość odporna na awarie | `durability.vr` (`full_fsync`, `sync_directory`) |
 | Alternatywne środowiska uruchomieniowe | `embedded.vr`, `no_runtime.vr` |
-| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (ładowarka map i programów eBPF w czystym Verum bezpośrednio nad `SYS_BPF`, `SYS_PERF_EVENT_OPEN` i `SYS_IOCTL`). Obsługuje zarówno x86_64, jak i aarch64 — numery wywołań systemowych specyficzne dla architektury znajdują się w `arch.vr` i są reeksportowane przez `syscall.vr`; starsze wywołania specyficzne wyłącznie dla x86_64 (`open`, `stat`, `mkdir`, …) są chronione przez `@cfg(target_arch="x86_64")`, natomiast przenośne warianty `*at` (`openat`, `newfstatat`, `mkdirat`, …) są dostępne na obu architekturach. |
+| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (`mod.vr`, `error.vr`, `map.vr`, `program.vr` — ładowarka map i programów eBPF w czystym Verum bezpośrednio nad `SYS_BPF`, `SYS_PERF_EVENT_OPEN` i `SYS_IOCTL`). Obsługuje zarówno x86_64, jak i aarch64 — numery wywołań systemowych specyficzne dla architektury znajdują się w `arch.vr` i są reeksportowane przez `syscall.vr`; starsze wywołania specyficzne wyłącznie dla x86_64 (`open`, `stat`, `mkdir`, …) są chronione przez `@cfg(target_arch="x86_64")`, natomiast przenośne warianty `*at` (`openat`, `newfstatat`, `mkdirat`, …) są dostępne na obu architekturach. |
 | macOS (`@cfg(target_os="macos")`) | `libsystem.vr`, `mach.vr`, `io.vr`, `errno.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr` |
 | Windows (`@cfg(target_os="windows")`) | `kernel32.vr`, `ntdll.vr`, `io.vr`, `winerror.vr`, `bcrypt.vr`, `thread.vr`, `time.vr`, `tls.vr`, `ntstatus.vr`, `winsock2.vr` |
 
@@ -71,6 +81,49 @@ Klasyfikacja wykorzystuje stałe errno systemu Linux, errno systemu macOS lub Wi
 | `PageSize` | Alias typu `USize`. |
 | `MemProt` | Uprawnienia odczytu, zapisu i wykonania. Użyj `NONE`, `READ`, `READ_WRITE`, `READ_EXEC` lub `READ_WRITE_EXEC` na `MemProt`. |
 | `MapFlags` | Flagi współdzielenia i umieszczania odwzorowań. `MapFlags.PRIVATE_ANON` tworzy prywatne odwzorowanie anonimowe. `MapFlags.SHARED` współdzieli odwzorowanie oparte na pliku. |
+| `SysMemoryOrdering` | Niskopoziomowy typ wyliczeniowy porządkowania pamięci w `core.sys.common`, reeksportowany jako `core.sys.SysMemoryOrdering` (celowo opatrzony prefiksem, aby nie przesłaniać `core.sync.atomic.MemoryOrdering`). |
+
+### Przenośna taksonomia błędów systemu operacyjnego — `core.sys.error` {#portable-os-error-taxonomy-core-sys-error}
+
+`core.sys.error` klasyfikuje surowe kody błędów docelowego systemu operacyjnego (`errno` na Linuksie/macOS, Win32/Winsock `WinError` na Windows) do 15-wariantowego typu wyliczeniowego `OSErrorKind` bez utożsamiania tablic liczbowych między platformami:
+
+| Wariant | Linux / macOS `errno` | Windows `WinError` / Winsock |
+|---|---|---|
+| `WouldBlock` | `EAGAIN` | `ERROR_IO_PENDING`, `WSAEWOULDBLOCK` |
+| `Interrupted` | `EINTR` | `WSAEINTR` |
+| `NotFound` | `ENOENT` | `ERROR_FILE_NOT_FOUND`, `ERROR_PATH_NOT_FOUND` |
+| `AlreadyExists` | `EEXIST` | `ERROR_FILE_EXISTS`, `ERROR_ALREADY_EXISTS` |
+| `InvalidInput` | `EINVAL` | `ERROR_INVALID_PARAMETER`, `WSAEINVAL` |
+| `PermissionDenied` | `EACCES`, `EPERM` | `ERROR_ACCESS_DENIED`, `WSAEACCES` |
+| `ConnectionRefused` | `ECONNREFUSED` | `ERROR_CONNECTION_REFUSED`, `WSAECONNREFUSED` |
+| `ConnectionReset` | `ECONNRESET` | `WSAECONNRESET` |
+| `BrokenPipe` | `EPIPE` | `ERROR_BROKEN_PIPE` |
+| `TimedOut` | `ETIMEDOUT`, `ETIME` | `ERROR_SEM_TIMEOUT`, `WAIT_TIMEOUT`, `ERROR_TIMEOUT`, `WSAETIMEDOUT` |
+| `NotSupported` | `ENOSYS`, `ENOTSUP`, `EOPNOTSUPP` | `ERROR_NOT_SUPPORTED`, `WSAEOPNOTSUPP` |
+| `Cancelled` | `ECANCELED` | `ERROR_OPERATION_ABORTED` |
+| `NotConnected` | `ENOTCONN` | `WSAENOTCONN` |
+| `EndOfFile` | — | `ERROR_HANDLE_EOF` |
+| `Unknown` | Dowolny inny kod lub niezadeklarowany cel | Dowolny inny kod |
+
+### Aliasy całkowite C-ABI — `core.sys.cabi` {#c-abi-integer-aliases-core-sys-cabi}
+
+Każdy blok `extern` w `core/sys/{linux,darwin,windows}` używa krotkowych nowych typów C-ABI o określonej szerokości z `core.sys.cabi` zamiast naturalnego 64-bitowego typu `Int` w Verum, co zapobiega niezgodnościom ABI na granicach FFI:
+
+| Typ Verum | Typ bazowy | Typ C / POSIX | Typowe zastosowania |
+|---|---|---|---|
+| `CInt` | `(Int32)` | `int` | Deskryptory plików, numery sygnałów, `errno`, flagi |
+| `CUInt` | `(UInt32)` | `unsigned int` | Liczniki i flagi bez znaku |
+| `CLong` | `(Int)` | `long` (64-bitowy POSIX) | `time_t`, liczby `long` o szerokości rejestru natywnego |
+| `CULong` | `(UInt)` | `unsigned long` (64-bitowy POSIX) | `ino_t`, `nlink_t`, rozmiary |
+| `CSize` | `(USize)` | `size_t` | Długości buforów, rozmiary alokacji |
+| `CSSize` | `(Int)` | `ssize_t` | Zwracane liczniki `read`/`write`/`recv`/`send` (`-1` przy błędzie) |
+| `COff` | `(Int)` | `off_t` | Przesunięcia dla `lseek` i `mmap` |
+| `CMode` | `(UInt32)` | `mode_t` | Bity trybu `open`/`chmod`/`mkdir` |
+| `CPid` | `(Int32)` | `pid_t` | Identyfikatory procesów i wątków (`getpid`, `fork`, `waitpid`) |
+| `CUid` / `CGid` | `(UInt32)` | `uid_t` / `gid_t` | Identyfikatory użytkownika i grupy |
+| `CClockId` | `(Int32)` | `clockid_t` | `clock_gettime` / `clock_settime` |
+| `CSockLen` | `(UInt32)` | `socklen_t` | Długości adresów dla `bind`/`connect`/`accept`/`getsockopt` |
+| `CFd` | `(Int32)` | POSIX fd (`int`) | Uniwersalny alias surowego fd; wartowniki `CFD_STDIN` (`0`), `CFD_STDOUT` (`1`), `CFD_STDERR` (`2`) |
 
 ### Stałe {#constants}
 
@@ -110,7 +163,7 @@ fn unlock_region(fd: FileDesc, start: Int, len: Int) -> Result<(), OSError>
 fn random_bytes(buf: &mut [Byte]) -> Result<(), OSError>
 ```
 
-Wszystkie nakładki niosą wskazówkę `IntrinsicHint.RequiresPermission`; sprawdzanie uprawnień leży po stronie wywołującego (zazwyczaj przez `sys.permissions`). Błędy mają **otypowaną postać `OSError`** z surowym kodem errno oraz zlokalizowanym komunikatem.
+Wszystkie nakładki niosą wskazówkę `IntrinsicHint.RequiresPermission`; bramkowanie uprawnień jest wymuszane przez kontekst wywołującego oraz kontrole uprawnień kompilatora. Błędy mają **otypowaną postać `OSError`** z surowym kodem platformowym oraz zlokalizowanym komunikatem.
 
 `random_bytes(buf)` wypełnia `buf` z platformowego CSPRNG: bezpośrednie wywołania systemowe `getrandom(2)` ponawiające przy `EINTR` na systemie Linux, `core.sys.darwin.libsystem.safe_getentropy` w 256-bajtowych porcjach na macOS oraz `BCryptGenRandom` na Windows. `safe_getentropy(buf: &unsafe Byte, len: Int) -> Result<(), OSError>` wywołuje `@intrinsic("sys_getentropy", buf, len)` zarówno na Poziomie 0, jak i Poziomie 1 AOT, walidując `0 <= len <= 256` oraz niepusty (nie-null) `buf` dla `len > 0`. Na Poziomie 1 AOT funkcja `verum_sys_getentropy` pobiera entropię z OS właściwego dla trójki docelowej — `getentropy` z `__error` na Darwinie, bezpośrednia pętla wstawki wywołania systemowego `SYS_GETRANDOM` ponawiająca przy `-EINTR` na Linuksie, `ProcessPrng` na Windows oraz `-ENOSYS` na nieobsługiwanych celach — bez awaryjnego wypełniania zerami i bez libc poza udokumentowanymi ABI systemów operacyjnych.
 
@@ -146,7 +199,13 @@ public fn get_thread_id() -> UInt64          // natywny dla OS identyfikator TID
 public fn num_cpus() -> Int                  // liczba dostępnych (online) CPU (core.sys)
 ```
 
-Tworzenie wątków systemu operacyjnego i synchronizacja znajdują się w modułach specyficznych dla celu (`core.sys.linux.thread`, `core.sys.darwin.thread`, `core.sys.windows.thread`), które dostarczają natywne uchwyty wątków (`Thread` / `DarwinThread`), `spawn`, `yield_now`, `Mutex`, `Condvar` oraz `SpinLock`.
+Tworzenie wątków systemu operacyjnego i niskopoziomowa synchronizacja znajdują się w modułach specyficznych dla celu:
+
+| Moduł platformy | Typy wątków i funkcje pomocnicze | Typy synchronizacji |
+|---|---|---|
+| `core.sys.linux.thread` | `Thread` (alias dla `LinuxThread`), `ThreadFn`, `ThreadError`, `spawn` (reeksportowane przez `core.sys` jako `spawn_thread`), `yield_now`, `futex_wait`, `futex_wake`, `futex_requeue` | `LinuxMutex`, `LinuxCondvar`, `LinuxSpinLock` |
+| `core.sys.darwin.thread` | `Thread` (alias dla `DarwinThread`), `ThreadFn`, `ThreadError`, `spawn`, `yield_now`, `current_thread`, `current_tid`, `futex_wait`, `futex_wake` | `DarwinMutex`, `DarwinCondvar`, `DarwinSpinLock`, `DarwinOnce`, `FutexMutex`, `FutexCondvar` |
+| `core.sys.windows.thread` | `Thread` (alias dla `WindowsThread`), `ThreadFunc`, `ThreadError`, `spawn`, `yield_now`, `current_thread_id`, `futex_wait`, `futex_wake` | `WindowsMutex` (`Mutex`), `WindowsCondvar` (`Condvar`), `WindowsSpinLock` (`SpinLock`), `WindowsOnce` (`Once`), `Win32Semaphore` (`Semaphore`) |
 
 ### TLS (pamięć lokalna wątku) {#tls-thread-local-storage}
 
@@ -478,7 +537,7 @@ Używane przez [`core.database`](/pl/docs/stdlib/database) pomiędzy opróżnien
 ## Inicjalizacja {#initialization}
 
 ```verum
-fn verum_init(cfg: InitConfig) -> Result<(), InitError>;
+fn verum_init() -> Result<(), InitError>;
 fn verum_shutdown();
 fn is_initialized() -> Bool;
 
@@ -508,7 +567,7 @@ type SysInitPanicInfo is {
 fn panic_impl(message: Text, file: Text, line: Int, column: Int) -> !;
 ```
 
-Warianty błędów wskazują podsystem, który nie zdołał się uruchomić, każdy z polem `reason` — nie ma wariantów `InvalidConfig` ani `PlatformError`. Funkcja `panic_impl` nigdy nie zwraca sterowania.
+`verum_init()` nie przyjmuje parametrów i kolejno inicjalizuje TLS, system kontekstów, alokator CBGR oraz obsługę paniki (`verum_shutdown()` zwalnia je w odwrotnej kolejności). Warianty błędów wskazują podsystem, który nie zdołał się uruchomić, każdy z polem `reason`. Funkcja `panic_impl` nigdy nie zwraca sterowania.
 
 Niebezpieczna funkcja `core.sys.init.set_panic_handler` przyjmuje jedną funkcję zwrotną. Funkcja zwrotna otrzymuje `&SysInitPanicInfo`, zwraca `()` i nigdy nie może panikować. Kompilator sprawdza, czy funkcja zwrotna wykonuje się synchronicznie oraz czy zwalnianie (drop) każdej przechwyconej wartości może zakończyć się bez zawieszania wykonania.
 
@@ -622,6 +681,43 @@ Niskopoziomowe wejście `init_process_args(argc, argv)` w `core.sys.common` oraz
 
 ---
 
+## Natywne uruchamianie procesów bezpieczne przy rozwidleniu (fork) — `core.sys.process_native` {#native-fork-safe-process-spawn-core-sys-processnative}
+
+Implementacja `pipe` + `fork` + `dup2`/`dup3` + `execve` oparta na bezpośrednich wywołaniach systemowych dla Linuksa i macOS (zero libc, zero warstw pośrednich w C), stanowiąca zaplecze dla `core.io.process` oraz `core.shell`. Aby zachować ścisłe bezpieczeństwo asynchroniczne sygnałów (async-signal-safety) po `fork()`, proces macierzysty przed rozwidleniem materializuje ciągły bufor bajtów `argv` zakończony bajtami NUL oraz tablicę wskaźników; proces potomny nigdy nie alokuje, nie przejmuje blokad ani nie dotyka TLS środowiska uruchomieniowego, kończąc działanie bezpośrednio przez `_exit(127)` / `exit_group(127)`, jeśli `dup` lub `execve` zawiedzie.
+
+```verum
+public type SpawnResult is {
+    public(in core) pid:       Int,
+    public(in core) stdin_fd:  Int,   // -1, jeśli nie przekierowano potokiem
+    public(in core) stdout_fd: Int,   // -1, jeśli nie przekierowano potokiem
+    public(in core) stderr_fd: Int,   // -1, jeśli nie przekierowano potokiem
+};
+
+public fn native_spawn(
+    program: &Text,
+    args: &List<Text>,
+    capture_stdin: Bool,
+    capture_stdout: Bool,
+    capture_stderr: Bool,
+) -> Result<SpawnResult, Text>;
+
+public fn native_kill(pid: Int, sig: Int) -> Result<(), Text>;
+public fn native_fd_write_all(fd: Int, data: &[Byte]) -> Result<Int, Text>;
+public fn native_fd_read_chunk(fd: Int, max: Int) -> Result<List<Byte>, Text>;
+```
+
+`native_fd_write_all` oraz `native_fd_read_chunk` działają na 4096-bajtowych buforach stosowych i wewnętrznie ponawiają po `EINTR`. Na systemie Windows wszystkie cztery funkcje zwracają `Result.Err(...)`, kierując wywołujących do `core.io.process`.
+
+---
+
+## Prymitywy sygnałów — `core.sys.signal` {#signal-primitives-core-sys-signal}
+
+`core.sys.signal` (Pierścień 3) jest właścicielem wieloplatformowego typu ADT `Signal` (18 wariantów POSIX z `to_raw`, `from_raw`, `name` oraz `is_catchable`), surowej kontroli dyspozycji (`ignore_signal`, `reset_signal`, `raise_signal`), atomowego `SignalFlag`, bezprzechwytowych automatycznych wywołań zwrotnych procesu (`on_signal`), zakresowych rejestracji z przechwytywaniem (`affine SignalRegistration`) oraz 6-wariantowej taksonomii `SignalError`. Platformowe obserwacje jądra znajdują się w `core.sys.linux.signal_watch.SignalWatch` oraz `core.sys.darwin.signal_watch.SignalWatch`.
+
+Zobacz **[`core.signal`](/pl/docs/stdlib/signal)**, aby zapoznać się z pełną tabelą numerów sygnałów, architekturą trójwarstwową (`core.sys.signal` → `core.signal` → `core.shell.signal`) oraz przykładami użycia asynchronicznego.
+
+---
+
 ## Surowe TCP / UDP — `sys.net_ops` {#raw-tcp-udp-sys-netops}
 
 Awaryjne typy gniazd przeznaczone wyłącznie dla FFI. Bogaty interfejs użytkownika znajduje się w [`core.net.tcp` / `core.net.udp`](/pl/docs/stdlib/net) — `RawTcpStream`, `RawTcpListener` oraz `RawUdpSocket` są tutaj surowymi postaciami, po które kod użytkownika NIE powinien sięgać, chyba że świadomie omija asynchroniczną granicę `IoEngine` (np. w niskopoziomowych zestawach testowych).
@@ -672,7 +768,8 @@ Każdy moduł `core.sys.*` ma przypisany jawny status zgodności, aby można by�
 
 | Moduł | Status | Zestaw zgodności |
 |---|---|---|
-| `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — pokryta jest warstwa typów: `PAGE_SIZE`, funkcje pomocnicze wyrównania stron, `OSError`, `FileDesc`, `IOVec`, `MemProt`, `MapFlags`, `SysContextError`, `FcntlLockKind` oraz rodziny stałych `ACCESS_*` / `SEEK_*` / `F_*LCK`, a także limity slotów kontekstu.  |
+| `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — pokryta jest warstwa typów: `PAGE_SIZE`, funkcje pomocnicze wyrównania stron, `OSError`, `FileDesc`, `IOVec`, `MemProt`, `MapFlags`, `SysMemoryOrdering`, `SysContextError`, `FcntlLockKind` oraz rodziny stałych `ACCESS_*` / `SEEK_*` / `F_*LCK`, a także limity slotów kontekstu.  |
+| `error.vr`         | **unverified** | 15-wariantowa przenośna taksonomia `OSErrorKind` oraz klasyfikacja kodów dla poszczególnych celów (`native_error_kind`, `native_error_message`), sprawdzana przechodnio przez `core-tests/sys/common`. |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — zestawy jednostkowe, własnościowe i regresyjne pokrywają każdy alias C ABI (`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`) przechodzący cykl przez konstrukcję krotkowego nowego typu oraz wartowników `CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR`. |
 | `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — zestawy jednostkowe, własnościowe, integracyjne i regresyjne pokrywają operacje jednobitowe, maski, maski pól oraz cykle ekstrakcji i wstawiania, włącznie z wywołaniami funkcji wolnostojących między modułami. |
 | `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — warianty i dyspozycja `BarrierKind`, `compiler_barrier`/`dmb`, prawa pól bitowych `MemoryFlags` oraz `MemoryRegion.end`/`.contains` przechodzą pod `--interp`. Stałe `MemoryFlags` oraz ścieżki mapowane sprzętowo `MmioRegister<T, MODE>` / `VerifiedRegister` pozostają częściowe. |
@@ -720,9 +817,9 @@ Każdy moduł `core.sys.*` ma przypisany jawny status zgodności, aby można by�
 | **`windows/winsock2`** | **unverified** | [core-tests/sys/windows/winsock2](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/winsock2) — stałe gniazd Windows (`AF_INET6=23`, `SOL_SOCKET=0xFFFF`, `SO_ERROR=0x1007`, `INVALID_SOCKET`) oraz układy `WindowsSockaddrIn` / `WindowsSockaddrIn6`. Powiązania FFI `ws2_32.dll` odroczone do uruchomienia na Windows. |
 | **`windows/io`** | **unverified** | [core-tests/sys/windows/io](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/io) — `MAX_EVENTS=256`, stałe limitów czasu oraz cykle `WindowsIoToken`. `IocpDriver` i operacje asynchronicznego I/O odroczone do uruchomienia na Windows. |
 | **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — osiągalność parasolowa i zachowanie wartości w podmodułach Windows — każdy udokumentowany reeksport (`NtStatus` + `STATUS_*` / stałe `Handle` `kernel32` + `GENERIC_`/`CREATE_`/`INFINITE`/`WAIT_`/`STD_*`/`INVALID_HANDLE_VALUE` / stałe TLS / drabina skali czasu / katalog rozbieżności zgodności POSIX winsock) rozwiązuje się w czasie kompilacji i daje oczekiwaną wartość w czasie wykonania. |
-| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — zestawy jednostkowe, własnościowe, integracyjne i regresyjne. Arytmetyka przesunięcia w `BumpAllocator` (zaokrąglanie wyrównania, kolejne alokacje, wartownik OOM zwraca 0, semantyka `reset`) + niezmiennik `used() + remaining() == capacity()` + monotonicznie malejące `remaining` + kontrakt wyrównania względem bazy bufora + przypięcie klasy defektów gwarantujące, że OOM NIE przesuwa przesunięcia. Niezmienniki `empty`/`full`/`len` dla `RingBuffer` przy pojemnościach dodatnich i zerowych. Wyczerpująca dyspozycja 3-wariantowego `PanicAction`. Integracja: lejek OOM `Maybe<Int>` + wzorzec tablicy struktur bootloadera + współistnienie dwóch niezależnych alokatorów + rosnąca kolejność kolekcji wskaźników `List<Int>`. Ulotne (volatile) `push`/`pop` MMIO + ścieżki chronione przez `@cfg(runtime="embedded")` (`set_panic_action` / `embedded_panic` / obsługa `Custom`) są śledzone w `vcs/specs/L0-critical/embedded/`. |
+| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — zestawy jednostkowe, własnościowe, integracyjne i regresyjne. Arytmetyka przesunięcia w `BumpAllocator` (zaokrąglanie wyrównania, kolejne alokacje, wartownik OOM zwraca 0, semantyka `reset`) + niezmiennik `used() + remaining() == capacity()` + monotonicznie malejące `remaining` + kontrakt wyrównania względem bazy bufora + przypięcie klasy defektów gwarantujące, że OOM NIE przesuwa przesunięcia. Niezmienniki `empty`/`full`/`len` dla `RingBuffer` przy pojemnościach dodatnich i zerowych. Wyczerpująca dyspozycja 3-wariantowego `PanicAction`. Integracja: lejek OOM `Maybe<Int>` + wzorzec tablicy struktur bootloadera + współistnienie dwóch niezależnych alokatorów + rosnąca kolejność kolekcji wskaźników `List<Int>`. Ulotne (volatile) `push`/`pop` MMIO oraz ścieżki chronione przez `@cfg(runtime="embedded")` (`set_panic_action` / `embedded_panic` / obsługa `Custom`) są objęte zestawem zgodności wbudowanej na poziomie języka. |
 | `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — zestawy jednostkowe, własnościowe, integracyjne i regresyjne. Tożsamość `block_on` na granicach `Int`/`Text`/`Bool`/`Int.max`/`Int.min`; tożsamość wykonania liniowego (inline) `spawn_sync` dla 3 kształtów funkcji; dwustanowy cykl życia `SyncChannel<T>` (`Empty → Full(T) → Empty`) + `send` na `Full` zachowuje istniejącą wartość (przypięcie klasy defektów) + `recv` na `Empty` daje `None` + N-cykliczna naprzemienność wraca do `Empty`; przemiatanie tożsamości ładunku `NoOpMutex<T>` nad domeną `Int` + `lock`/`unlock` zachowuje wartość. Integracja: potok producent/konsument `SyncChannel` opróżniający `List<Int>` do akumulatora + zbierający odebrane z powrotem do `List` + wzorzec retransmisji 8-cyklowej; ładunek własnego rekordu `NoOpMutex<IntPair>`. Weryfikacja bramy trybu budowania `@cfg(runtime="none")` oraz odrzucanie w czasie kompilacji dla `select`/kanałów pozostają śledzone osobno. |
-| `mod.vr` (parasolowy)| **complete** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — zestawy jednostkowe, własnościowe, integracyjne i regresyjne. Prawa równoważności ścieżek: `PAGE_SIZE ↔ common.PAGE_SIZE` / `MAX_CONTEXT_SLOTS ↔ common.MAX_CONTEXT_SLOTS` / `CONTEXT_STACK_DEPTH ↔ common.CONTEXT_STACK_DEPTH` / `USIZE_BITS ↔ bitfield.USIZE_BITS`. Niezmienniki stałych (`PAGE_SIZE` dodatnie + potęga dwójki + ≥ 4096; `MAX_CONTEXT_SLOTS` dodatnie + potęga dwójki; `USIZE_BITS` wielokrotność bajtu + ≥ 32). Zachowanie tożsamości typów między ścieżkami parasolowymi a bezpośrednimi ścieżkami podmodułów dla `OSError`, `Fd`, `MemoryRegion`, `BarrierKind`, `MemoryFlags`, `InitError`, `TimeSpec`, `SysContextError`, `MemProt`, `MemoryOrdering`, `MapFlags`. Warunkowe dla platformy reeksporty (`linux`/`darwin`/`windows`) + montowania parasolowe `@cfg(runtime=*)` odroczone do per-platformowych specyfikacji vcs. |
+| `mod.vr` (parasolowy)| **partial** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — równoważność ścieżek reeksportów parasolowych i niezmienniki stałych dla `PAGE_SIZE`, `MAX_CONTEXT_SLOTS`, `CONTEXT_STACK_DEPTH`, `USIZE_BITS` oraz reeksportowanych typów (`OSError`, `Fd`, `MemoryRegion`, `BarrierKind`, `MemoryFlags`, `InitError`, `TimeSpec`, `SysContextError`, `MemProt`, `SysMemoryOrdering`, `MapFlags`). Warunkowe dla platformy reeksporty (`linux`/`darwin`/`windows`) oraz montowania `@cfg(runtime=*)` wymagają walidacji specyficznej dla celu. |
 
 ---
 
@@ -990,12 +1087,22 @@ public fn futex_wake(uaddr: &Int32, n: Int) -> Result<Int, OSError>
 // IoUringDriver, EpollDriver
 
 // Prymitywy synchronizacji (core.sys.linux.thread — oparte na futex)
-// Thread, Mutex, Condvar, SpinLock
+// Thread (LinuxThread), LinuxMutex, LinuxCondvar, LinuxSpinLock
 ```
 
-#### Ładowarka eBPF dla systemu Linux w czystym Verum (`sys.linux.bpf`) {#linux-ebpf-loader}
+#### Ładowarka eBPF dla systemu Linux w czystym Verum (`core.sys.linux.bpf`) {#linux-ebpf-loader}
 
-`core.sys.linux.bpf` (`mod.vr`, `program.vr`, `map.vr`, `error.vr`) implementuje ładowanie programów Linux eBPF, operacje CRUD na mapach (`lookup` / `update` / `delete`) oraz dołączanie (XDP, TC, socket filter, tracepoint, kprobe i cgroup) bezpośrednio w czystym Verum nad surowymi wywołaniami systemowymi `SYS_BPF`, `SYS_PERF_EVENT_OPEN` i `SYS_IOCTL`, zgodnie z UAPI `<linux/bpf.h>` dla x86_64 oraz aarch64 — bez libc i bez nakładek w C/C++.
+`core.sys.linux.bpf` (`mod.vr`, `error.vr`, `map.vr`, `program.vr`) implementuje
+ładowanie programów Linux eBPF, operacje CRUD na mapach oraz dołączanie
+bezpośrednio w czystym Verum nad surowymi wywołaniami systemowymi `SYS_BPF`,
+`SYS_PERF_EVENT_OPEN` i `SYS_IOCTL`, zgodnie z UAPI `<linux/bpf.h>` dla
+x86_64 oraz aarch64 — bez libc i bez nakładek w C/C++.
+
+| Podmoduł | Typy | Funkcje |
+|---|---|---|
+| `bpf.error` | `BpfError` (`OsError { errno }`, `VerifierRejected { log }`, `InvalidAttachType { program, attach }`, `FeatureNotSupported(Text)`, `MapTypeMismatch { expected, actual }`, `SizeMismatch { expected, actual }`, `NotFound`, `UnsupportedHelper(UInt32)`) | `Display`, `Debug`, `PartialEq`, `Eq` |
+| `bpf.map` | `MapType` (`Hash`, `Array`, `ProgArray`, `PerfEventArray`, `PercpuHash`, `PercpuArray`, `StackTrace`, `CgroupArray`, `LruHash`, `LpmTrie`, `Sockmap`, `RingBuf`, `BloomFilter`, …), `MapConfig`, `MapDescriptor` | `create_map(config: &MapConfig)`, `map_lookup(map, key)`, `map_update(map, key, value, flags)`, `map_delete(map, key)`, `map_iterate(map)` |
+| `bpf.program` | `ProgramType` (`SocketFilter`, `Kprobe`, `SchedCls`, `SchedAct`, `Tracepoint`, `Xdp`, `PerfEvent`, `CgroupSkb`, `Tracing`, `Lsm`, `Syscall`, …), `AttachType` (`CgroupInetIngress`, `XdpDrv`, `PerfEvent`, `TraceFentry`, …), `ProgramBytecode`, `ProgramDescriptor`, `Link` | `load_program(bytecode: &ProgramBytecode)`, `attach_xdp`, `attach_tc`, `attach_cgroup`, `attach_tracepoint`, `attach_kprobe` |
 
 ### macOS (`@cfg(target_os = "macos")`) {#macos-cfg-targetos-macos}
 

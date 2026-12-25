@@ -1,33 +1,52 @@
 ---
 sidebar_position: 24
 title: search
-description: "Susun kueri pencarian bertipe, konsumsi hasil, dan hubungkan indeks ke adaptor HTTP Meilisearch."
+description: "Protokol pencarian teks penuh dan berfaset yang agnostik-backend (SearchIndex), aljabar kueri/filter bertipe, dan adaptor REST Meilisearch v1."
 status: unverified
 locale: "id"
 canonicalId: "stdlib/search"
-canonicalSha256: "6b8bd9e7a66b3623"
+canonicalSha256: "55a1776e21841325"
 slug: "/id/docs/stdlib/search"
 ---
 
-# `core.search` {#core-search}
+# `core.search` — Pencarian teks penuh dan berfaset {#core-search-full-text-and-faceted-search}
 
-Sebuah `SearchIndex` merepresentasikan satu indeks. Kode aplikasi menyediakan `SearchQuery` dan menerima `SearchResults`. Sebuah adaptor mengimplementasikan protokol yang sama di atas layanan pencarian. Pustaka standar menyediakan adaptor Meilisearch yang didukung oleh `HttpClient` yang disediakan pemanggil.
+`core.search` mendefinisikan abstraksi pencarian yang agnostik-backend pada **Cincin 5 (domain)**. Kode aplikasi memprogram terhadap protokol `SearchIndex` menggunakan nilai `SearchQuery`, `SearchFilter`, dan `SearchResults` bertipe, lalu memilih adaptor backend konkret — saat ini `MeiliClient<C>` di `core.search.meilisearch` di atas `core.net.http.HttpClient` apa pun yang disediakan pemanggil — pada waktu konstruksi.
 
-## Model dokumen {#document-model}
+Mount tipe protokol dan konstruktor dari akar (`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`) dan adaptor Meilisearch dari `core.search.meilisearch`.
 
-Sebuah `Document` memiliki dua bidang publik. Bidang `id: Text` mengidentifikasi dokumen saat upsert dan penghapusan. Bidang `fields: JsonValue` menyimpan muatannya. Gunakan objek JSON untuk dokumen Meilisearch.
-
-## Model kueri {#query-model}
-
-Fungsi-fungsi berikut membangun kueri dan membaca hasil pertama. Aplikasi dan adaptor dapat menyusun kueri, mencocokkan muatan filter, dan membaca hasil di seluruh batas modul.
+## Mulai cepat {#quick-start}
 
 ```verum
-mount core.encoding.json.JsonValue;
-mount core.search.types.{SearchFilter, SearchQuery, SearchResults, SortDirection, SortSpec};
+mount core.encoding.json.{JsonMap, JsonValue, json_object, json_string, json_bool};
+mount core.search.{
+    Document, SearchError, SearchFilter, SearchIndex, SearchQuery,
+    SearchResults, SortDirection, SortSpec, index_config_default,
+};
+mount core.search.meilisearch.{MeiliClient, meili_client, meili_config};
+mount core.net.http.HttpClient;
 
-fn release_query() -> SearchQuery {
-    SearchQuery {
-        q: "compiler",
+async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, SearchError> {
+    let cfg = meili_config("http://127.0.0.1:7700", "master-key", "packages");
+    let index: MeiliClient<C> = meili_client(cfg, http);
+
+    // Konfigurasikan atribut yang dapat difilter dan diurutkan sebelum melakukan kueri.
+    let mut settings = index_config_default("id");
+    settings.filterable_attributes = ["stable", "language"];
+    settings.sortable_attributes = ["downloads"];
+    index.configure(&settings).await?;
+
+    // Upsert sebuah dokumen (fields harus berupa objek JSON untuk Meilisearch).
+    let mut fields = JsonMap.new();
+    fields.insert("name", json_string("verum-http"));
+    fields.insert("language", json_string("verum"));
+    fields.insert("stable", json_bool(true));
+    let docs: List<Document> = [Document { id: "pkg-1", fields: json_object(fields) }];
+    index.upsert_documents(&docs).await?;
+
+    // Jalankan kueri berfilter, terurut, dan berfaset.
+    let query = SearchQuery {
+        q: "http",
         filter: Maybe.Some(SearchFilter.Eq { field: "stable", value: JsonValue.JsonBool(true) }),
         sort: [SortSpec { field: "downloads", direction: SortDirection.Desc }],
         facets: ["language"],
@@ -35,52 +54,165 @@ fn release_query() -> SearchQuery {
         offset: 0,
         fields: ["id", "name"],
         highlight: ["name"],
-    }
-}
-
-fn first_hit_id(results: &SearchResults) -> Maybe<Text> {
-    if results.hits.is_empty() { return Maybe.None; }
-    Maybe.Some(results.hits[0].id.clone())
+    };
+    index.search(&query).await
 }
 ```
 
-String kueri kosong cocok dengan semua dokumen. `search_query_match_all(limit, offset)` menyusun kueri tersebut dengan pengaturan filter, pengurutan, dan proyeksi yang kosong. Ukuran halaman berkisar dari 1 hingga 1000 inklusif. Offset berupa bilangan bulat nonnegatif. Adaptor mengodekan keduanya sebagai bilangan bulat JSON.
+## Tata letak modul {#module-layout}
 
-| Bidang kueri | Kegunaan |
+| Modul | Ekspor |
 | --- | --- |
-| `filter` | Bandingkan bidang dengan `Eq`, `Gt`, `Gte`, `Lt`, atau `Lte`. Gunakan `In` untuk keanggotaan, `And` dan `Or` untuk pengelompokan, serta `Not(Heap.new(filter))` untuk negasi. `RawFilter` meneruskan ekspresi backend apa adanya. |
-| `sort` | Daftar berurutan nama bidang dan arah pengurutan. Entri pertama adalah pengurutan utama. |
-| `facets` | Atribut yang dimintai jumlah nilai yang cocok. |
-| `fields` | Atribut yang diambil. Sertakan `id` dalam proyeksi eksplisit saat mengonsumsi hasil temu beridentitas dari Meilisearch. |
-| `highlight` | Atribut yang disorot. Hasil terformat menyertai setiap hasil temu ketika backend menyediakannya. |
+| `core.search` | Ekspor ulang akar untuk semua tipe dan fungsi pembantu dari `core.search.types`. |
+| `core.search.types` | Protokol `SearchIndex`, `Document`, `SearchFilter`, `SortDirection`, `SortSpec`, `SearchQuery`, `SearchHit`, `FacetDistribution`, `SearchResults`, `IndexConfig`, `SearchError`, `search_query_match_all`, `index_config_default`. |
+| `core.search.meilisearch` | Mengekspor ulang `MeiliConfig`, `MeiliClient`, `meili_config`, `meili_client`, `wait_for_task`. |
+| `core.search.meilisearch.client` | Implementasi HTTP Meilisearch v1 untuk `SearchIndex`. |
 
-## Hit + Results {#hit-results}
+## Model dokumen dan kueri {#document-and-query-model}
 
-`SearchHit.id` mengidentifikasi dokumen. `document` menyimpan JSON yang dikembalikan, `score` adalah skor peringkat titik-ambang opsional, dan `formatted` adalah JSON opsional. Meilisearch menerima pengidentifikasi dokumen bilangan bulat maupun teks. Adaptornya mengekspos keduanya sebagai teks dalam hit bertipe dan mempertahankan JSON asli di `document`. [API pencarian Meilisearch](https://www.meilisearch.com/docs/reference/api/search/search-with-post)
+### `Document` {#document}
 
-`SearchResults` membawa daftar hasil temu (hits), perkiraan total, offset halaman, waktu pemrosesan dalam milidetik, dan distribusi faset. Setiap `FacetDistribution` menamai sebuah atribut dan menyimpan daftar pasangan nilai/jumlah. Jumlah respons yang tidak valid dan hasil temu tanpa pengidentifikasi yang dapat digunakan menghasilkan `SearchError.Backend`.
+`Document` menurunkan `PartialEq`, `Clone`, dan `Debug`, serta memaparkan dua bidang publik:
 
-## IndexConfig {#indexconfig}
+| Bidang | Tipe | Peran |
+| --- | --- | --- |
+| `id` | `Text` | Pengenal dokumen stabil yang digunakan untuk upsert dan penghapusan. |
+| `fields` | `JsonValue` | Muatan dokumen terindeks (atribut teks penuh, faset, dan pengurutan). Berikan `JsonValue.JsonObject` saat menargetkan Meilisearch. |
 
-`index_config_default(primary_key)` membuat konfigurasi indeks dengan aturan peringkat bawaan. Bidang publiknya menentukan kunci utama, atribut yang dapat dicari, dapat difilter, dan dapat diurutkan, stop word, sinonim, atribut distinct opsional, serta aturan peringkat. Sinonim berupa pasangan istilah dan daftar alternatifnya.
+### `SearchFilter` {#searchfilter}
 
-## Protokol SearchIndex {#searchindex-protocol}
+`SearchFilter` menurunkan `Clone` dan `Debug` serta memodelkan aljabar filter bertipe dengan jalan keluar (escape hatch) backend eksplisit:
 
-| Operasi | Hasil saat berhasil |
+| Varian | Muatan | Semantik |
+| --- | --- | --- |
+| `Eq` | `{ public field: Text, public value: JsonValue }` | `field = value` |
+| `Gt` | `{ public field: Text, public value: JsonValue }` | `field > value` |
+| `Gte` | `{ public field: Text, public value: JsonValue }` | `field >= value` |
+| `Lt` | `{ public field: Text, public value: JsonValue }` | `field < value` |
+| `Lte` | `{ public field: Text, public value: JsonValue }` | `field <= value` |
+| `In` | `{ public field: Text, public values: List<JsonValue> }` | `field IN [values...]` |
+| `And` | `(List<SearchFilter>)` | Konjungsi dari semua predikat anak |
+| `Or` | `(List<SearchFilter>)` | Disjungsi dari semua predikat anak |
+| `Not` | `(Heap<SearchFilter>)` | Negasi dari predikat terbungkus |
+| `RawFilter` | `(Text)` | Ekspresi filter asli backend yang diteruskan apa adanya (misalnya, filter geo atau vektor) |
+
+### `SortDirection` dan `SortSpec` {#sortdirection-and-sortspec}
+
+- `SortDirection` (`Asc` atau `Desc`) menurunkan `Eq`, `Clone`, dan `Debug`, serta menyediakan `reverse(&self) -> SortDirection` (`Asc.reverse() == Desc`, `Desc.reverse() == Asc`).
+- `SortSpec` (`{ public field: Text, public direction: SortDirection }`) menurunkan `Clone` dan `Debug`.
+
+### `SearchQuery` {#searchquery}
+
+`SearchQuery` menurunkan `Clone` dan `Debug`. Tipe refinement menegakkan batas paginasi secara statis maupun pada batas waktu jalan:
+
+| Bidang | Tipe | Arti |
+| --- | --- | --- |
+| `q` | `Text` | String pencarian teks bebas; string kosong cocok dengan semua dokumen. |
+| `filter` | `Maybe<SearchFilter>` | Predikat filter opsional yang membatasi dokumen yang cocok. |
+| `sort` | `List<SortSpec>` | Kunci pengurutan terurut; entri pertama adalah pengurutan utama. |
+| `facets` | `List<Text>` | Atribut yang dihitung jumlah nilai fasetnya. |
+| `limit` | `Int { >= 1, <= 1000 }` | Hit maksimum yang dikembalikan pada halaman ini (`1..=1000` inklusif). |
+| `offset` | `Int { >= 0 }` | Offset paginasi nonnegatif. |
+| `fields` | `List<Text>` | Proyeksi atribut yang dikembalikan (kosong = semua bidang). Sertakan `"id"` saat menggunakan proyeksi eksplisit dengan Meilisearch agar pendekodean hit dapat membaca pengenalnya. |
+| `highlight` | `List<Text>` | Atribut yang disorot; dikembalikan per hit di dalam `SearchHit.formatted`. |
+
+Gunakan `search_query_match_all(limit: Int { >= 1, <= 1000 }, offset: Int { >= 0 }) -> SearchQuery` untuk membangun halaman cocok-semua dengan `q` kosong, `filter: Maybe.None`, serta daftar `sort`, `facets`, `fields`, dan `highlight` kosong.
+
+## Hasil dan konfigurasi indeks {#results-and-index-configuration}
+
+### `SearchHit`, `FacetDistribution`, dan `SearchResults` {#searchhit-facetdistribution-and-searchresults}
+
+Ketiga tipe hasil menurunkan `Clone` dan `Debug` dengan bidang publik:
+
+| Tipe | Bidang |
 | --- | --- |
-| `search` | Halaman pencarian bertipe. |
-| `upsert_documents` | Pengiriman sekumpulan dokumen. |
-| `delete_document` | Pengiriman penghapusan berdasarkan ID dokumen. |
-| `delete_by_filter` | Bilangan bulat. Adaptor Meilisearch saat ini mengembalikan nol saat pengiriman tugas. Jumlah penghapusan tersedia secara terpisah di detail tugas. |
-| `configure` | Pengiriman pengaturan untuk indeks. |
-| `health` | Penyelesaian permintaan kesehatan backend. |
+| `SearchHit` | `id: Text`, `document: JsonValue`, `score: Maybe<Float>`, `formatted: Maybe<JsonValue>` |
+| `FacetDistribution` | `field: Text`, `values: List<(Text, Int)>` |
+| `SearchResults` | `hits: List<SearchHit>`, `estimated_total_hits: Int { >= 0 }`, `offset: Int { >= 0 }`, `facets: List<FacetDistribution>`, `processing_ms: Int { >= 0 }` |
 
-Meilisearch memproses perubahan indeks secara asinkron. Pengiriman yang berhasil dapat mendahului keterlihatan dalam pencarian. Ketika Anda memiliki UID tugas, `wait_for_task` melakukan polling hingga selesai, gagal, dibatalkan, atau batas waktu habis.
+### `IndexConfig` {#indexconfig}
 
-## Permukaan galat {#error-surface}
+`IndexConfig` menurunkan `Clone` dan `Debug` dengan delapan bidang publik: `primary_key: Text`, `searchable_attributes: List<Text>`, `filterable_attributes: List<Text>`, `sortable_attributes: List<Text>`, `stop_words: List<Text>`, `synonyms: List<(Text, List<Text>)>`, `distinct_attribute: Maybe<Text>`, dan `ranking_rules: List<Text>`.
 
-Setiap operasi protokol mengembalikan `Result` dengan `SearchError`. Variannya membedakan kegagalan jaringan dan backend, kueri tidak valid, indeks atau dokumen yang hilang, konflik skema, dan batch berukuran terlalu besar. `TooManyDocuments` mengekspos jumlah yang dikirimkan dan batasnya.
+`index_config_default(primary_key: Text) -> IndexConfig` menginisialisasi daftar atribut/stop-word/sinonim kosong, `distinct_attribute: Maybe.None`, serta aturan pemeringkatan bawaan `["words", "typo", "proximity", "attribute", "sort", "exactness"]`.
 
-## Kontrak adaptor untuk backend baru {#adapter-contract-for-new-backends}
+## Protokol `SearchIndex` {#searchindex-protocol}
 
-Implementasikan `SearchIndex` untuk tipe yang terikat ke suatu indeks. Terjemahkan filter kueri, urutan, proyeksi, dan paginasi ke dalam permintaan backend. Laporkan filter yang tidak didukung sebagai `SearchError.InvalidQuery` dan pertahankan galat backend. Uji pendekodean hasil dengan balasan yang valid maupun data yang rusak.
+Setiap adaptor pencarian konkret mengimplementasikan keenam metode `async` ini:
+
+```verum
+public type SearchIndex is protocol {
+    async fn search(&self, query: &SearchQuery) -> Result<SearchResults, SearchError>;
+    async fn upsert_documents(&self, docs: &List<Document>) -> Result<(), SearchError>;
+    async fn delete_document(&self, id: &Text) -> Result<(), SearchError>;
+    async fn delete_by_filter(&self, filter: &SearchFilter) -> Result<Int, SearchError>;
+    async fn configure(&self, config: &IndexConfig) -> Result<(), SearchError>;
+    async fn health(&self) -> Result<(), SearchError>;
+};
+```
+
+| Metode | Kontrak keberhasilan |
+| --- | --- |
+| `search` | Mengeksekusi kueri bertipe dan mengembalikan halaman `SearchResults` tervalidasi. |
+| `upsert_documents` | Mengirimkan batch dokumen; dokumen yang cocok dengan kunci utama yang ada akan diganti. |
+| `delete_document` | Mengirimkan penghapusan satu dokumen berdasarkan kunci utama `id`. |
+| `delete_by_filter` | Menghapus dokumen yang cocok dengan `filter` dan mengembalikan jumlahnya (lihat catatan asinkron Meilisearch di bawah). |
+| `configure` | Menerapkan pengaturan indeks; pengaturan yang tidak didukung diabaikan sesuai aturan adaptor. |
+| `health` | Memeriksa ketersediaan backend dengan perjalanan bolak-balik ringan. |
+
+## Taksonomi galat {#error-taxonomy}
+
+`SearchError` mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq`:
+
+| Varian | Muatan | Arti |
+| --- | --- | --- |
+| `Network` | `(Text)` | Kegagalan transpor atau klien HTTP saat menjangkau layanan pencarian. |
+| `InvalidQuery` | `(Text)` | Kueri atau filter salah bentuk atau tidak didukung backend. |
+| `IndexNotFound` | `(Text)` | Indeks target tidak ada (dipetakan dari HTTP 404 oleh Meilisearch). |
+| `DocumentNotFound` | `(Text)` | Pengenal dokumen yang diminta tidak ada. |
+| `SchemaConflict` | `(Text)` | Konflik skema indeks atau kunci utama. |
+| `TooManyDocuments` | `{ public count: Int, public limit: Int }` | Upsert batch melebihi batas jumlah dokumen backend. |
+| `Backend` | `(Text)` | Respons backend non-2xx, JSON salah bentuk, hitungan respons negatif, ID hit hilang, atau kegagalan/batas waktu tugas habis. |
+
+## Adaptor Meilisearch v1 (`core.search.meilisearch`) {#meilisearch-v1-adapter-core-search-meilisearch}
+
+`core.search.meilisearch` mengimplementasikan `SearchIndex` di atas [Meilisearch v1 REST API](https://www.meilisearch.com/docs/reference/api/search/search-with-post) menggunakan `C: HttpClient` apa pun. Permintaan diautentikasi dengan `Authorization: Bearer <api_key>`, menetapkan `Accept: application/json`, dan membawa `User-Agent: verum-meilisearch/0.1`.
+
+| Item | Tanda tangan | Deskripsi |
+| --- | --- | --- |
+| `MeiliConfig` | *(bidang privat; `@derive(Clone, Debug)`)* | Titik akhir `base_url`, `api_key`, `index_uid`, dan `timeout_ms: Int { >= 1 }`. |
+| `meili_config` | `fn meili_config(base_url: Text, api_key: Text, index_uid: Text) -> MeiliConfig` | Membangun konfigurasi dengan `timeout_ms = 10_000` bawaan. |
+| `MeiliClient<C>` | `<C: HttpClient>` (`@derive(Clone, Debug)`) | Adaptor `SearchIndex` konkret yang membungkus `MeiliConfig` dan `HttpClient`. |
+| `meili_client` | `fn meili_client<C: HttpClient>(config: MeiliConfig, http: C) -> MeiliClient<C>` | Membangun `MeiliClient`. |
+| `wait_for_task` | `async fn wait_for_task<C: HttpClient>(client: &MeiliClient<C>, task_uid: Int, timeout_s: Int) -> Result<(), SearchError>` | Melakukan polling `GET /tasks/{task_uid}` setiap detik hingga statusnya `"succeeded"`, mengembalikan `SearchError.Backend` pada `"failed"`, `"canceled"`, status tidak dikenal, atau batas waktu habis. |
+
+### Perilaku wire dan validasi respons {#wire-behavior-and-response-validation}
+
+- `search` mengirimkan `POST /indexes/{uid}/search`, mengodekan `limit` dan `offset` sebagai bilangan bulat JSON, entri `sort` sebagai `"field:asc"` / `"field:desc"`, `fields` sebagai `attributesToRetrieve`, dan `highlight` sebagai `attributesToHighlight`. Baik bidang `id` hit bertipe string maupun bilangan bulat diterima dan dipaparkan sebagai `Text` sambil mempertahankan JSON hit mentah di `SearchHit.document`. `_rankingScore` dipetakan ke `score` dan `_formatted` dipetakan ke `formatted`. Hitungan negatif (`estimatedTotalHits`/`totalHits`, `offset`, `processingTimeMs`, atau hitungan faset) serta hit yang tidak memiliki `id` string atau bilangan bulat mengembalikan `SearchError.Backend`.
+- `upsert_documents` mengirimkan `POST /indexes/{uid}/documents` (daftar `docs` kosong berhasil secara lokal tanpa pemanggilan HTTP). Ketika `Document.fields` berupa `JsonValue.JsonObject`, adaptor menyisipkan `"id"` dari `Document.id`.
+- `delete_document` mengirimkan `DELETE /indexes/{uid}/documents/{id}`; `delete_by_filter` mengirimkan `POST /indexes/{uid}/documents/delete`; `configure` mengirimkan `PATCH /indexes/{uid}/settings` untuk bidang pengaturan tidak kosong; `health` mengirimkan `GET /health`.
+
+:::warning{title="Keterbatasan adaptor Meilisearch saat ini"}
+- **UID tugas asinkron tidak dimunculkan oleh metode `SearchIndex`:** Meilisearch mengeksekusi mutasi pengindeksan secara asinkron dan mengembalikan `{ "taskUid": ... }`. `upsert_documents`, `delete_document`, `delete_by_filter`, dan `configure` saat ini membuang badan respons tersebut (`delete_by_filter` selalu mengembalikan `Result.Ok(0)`). Untuk memblokir hingga visibilitas pengindeksan menggunakan `wait_for_task`, peroleh `task_uid` secara terpisah melalui titik akhir `/tasks` Meilisearch.
+- **`MeiliConfig.timeout_ms` belum terhubung ke transpor HTTP:** `MeiliClient` mendelegasikan permintaan ke `HttpClient` milik pemanggil tanpa melampirkan batas waktu per permintaan dari `MeiliConfig.timeout_ms`. Konfigurasikan batas waktu permintaan pada instans `HttpClient` yang Anda teruskan ke `meili_client`.
+- **Hanya dokumen objek:** `upsert_documents` menyisipkan `Document.id` hanya ketika `Document.fields` berupa `JsonValue.JsonObject`; nilai non-objek diteruskan tanpa modifikasi dan akan ditolak oleh Meilisearch.
+:::
+
+## Mengimplementasikan adaptor backend baru {#implementing-a-new-backend-adapter}
+
+Untuk menambahkan adaptor mesin pencari lain, implementasikan `SearchIndex` bagi tipe yang terikat pada satu indeks: terjemahkan `SearchFilter`, `SortSpec`, proyeksi bidang, dan paginasi menjadi permintaan backend; laporkan filter yang tidak didukung melalui `SearchError.InvalidQuery`; pertahankan status dan badan galat backend di `SearchError.Backend`; serta validasi muatan respons yang valid maupun yang salah bentuk.
+
+## Status {#status}
+
+| Berkas | Status | Catatan |
+| --- | --- | --- |
+| `mod.vr` | **undocumented** | Ekspor ulang akar saja. |
+| `types.vr` | **unverified** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — definisi kueri, filter, hasil, konfigurasi, dan galat bertipe. |
+| `meilisearch/client.vr` | **undocumented** | Adaptor REST Meilisearch v1 yang mengimplementasikan `SearchIndex` di atas `HttpClient`. |
+
+## Lihat juga {#see-also}
+
+- [`core.encoding`](/id/docs/stdlib/encoding) — `JsonValue`, `JsonMap`, `encode`, dan `decode`.
+- [`core.net`](/id/docs/stdlib/net) — `HttpClient`, `Request`, `Response`, dan `Method`.
+- [`core.storage`](/id/docs/stdlib/storage) — protokol penyimpanan objek yang mengikuti pola adaptor yang sama.
+- [`core.cache`](/id/docs/stdlib/cache) — protokol cache yang mengikuti pola adaptor yang sama.

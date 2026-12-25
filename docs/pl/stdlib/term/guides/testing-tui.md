@@ -4,8 +4,10 @@ title: Testowanie aplikacji TUI
 description: "Testy jednostkowe funkcji `update`, testy migawkowe funkcji `view` oraz testy integracyjne z wirtualnym terminalem."
 locale: "pl"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "800d6be12a655feb"
+canonicalSha256: "a4d9d1a7eba5d18f"
 slug: "/pl/docs/stdlib/term/guides/testing-tui"
+status: unverified
+status_detail: "Przewodnik po testowaniu modeli core.term oraz migawek Buffer; zestawy testów zgodności dla Layer 3 i Layer 6 pozostają niezweryfikowane w INVENTORY.md."
 ---
 
 # Testowanie aplikacji TUI {#testing-tui-applications}

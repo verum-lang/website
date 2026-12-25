@@ -4,8 +4,10 @@ title: 版面配置範本
 description: 使用 TermLayout、FlexLayout 與 GridLayout 解決常見的版面配置模式。
 locale: "zh-tw"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "d3ad7c06087765f5"
+canonicalSha256: "8259931366f80c6f"
 slug: "/zh-tw/docs/stdlib/term/guides/layout-guide"
+status: unverified
+status_detail: "core.term.layout 實用配置指南；core-tests/term/layout/constraint 具部分涵蓋率，而 rect、flex 與 grid 測試套件仍未驗證。"
 ---
 
 # 版面配置範本 {#layout-recipes}

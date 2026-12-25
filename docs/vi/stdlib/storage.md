@@ -1,65 +1,140 @@
 ---
 sidebar_position: 27
 title: storage
-description: "Hệ thống con lưu trữ đối tượng trừu tượng — giao thức ObjectStore cùng các bộ điều hợp cụ thể (hiện hỗ trợ tương thích S3; tương lai hỗ trợ GCS / Azure Blob / hệ thống tệp cục bộ)."
+description: "Hệ thống con lưu trữ đối tượng độc lập với backend — giao thức ObjectStore, siêu dữ liệu và tùy chọn yêu cầu, phân loại StorageError và máy khách SigV4 tương thích S3."
 status: regression-only
 locale: "vi"
 canonicalId: "stdlib/storage"
-canonicalSha256: "df5a54e15d4a0047"
+canonicalSha256: "58b1b6b06650ed2f"
 slug: "/vi/docs/stdlib/storage"
 ---
 
-# `core.storage` — Hệ thống con lưu trữ đối tượng trừu tượng {#core-storage-abstract-object-storage-subsystem}
+# `core.storage` — Lưu trữ đối tượng {#core-storage-object-storage}
 
-`core.storage` cung cấp một giao diện kho lưu trữ đối tượng độc lập với backend
-(theo phong cách S3: get / put / head / delete / list / presign). Bên sử dụng
-lập trình theo giao thức `ObjectStore` và chọn một bộ điều hợp cụ thể
-tại thời điểm khởi tạo.
+`core.storage` cung cấp một giao diện lưu trữ đối tượng độc lập với backend ở **Ring 5 (domain)** bao gồm các thao tác đơn lượt `put`, `get`, `head`, `delete`, liệt kê phân trang theo con trỏ tiếp nối `list`, kiểm tra sẵn sàng bucket `head_bucket`, và ký URL giới hạn thời gian cục bộ `presign`.
 
-Tuân theo cùng kỷ luật cấu trúc như `core.cache` và `core.search`:
-các mối quan tâm ở mức giao thức (siêu dữ liệu đối tượng, lỗi, tùy chọn) nằm trong
-`types.vr`; các bộ điều hợp ủy quyền cho mã đặc thù của từng engine (`core.storage.s3`
-cho mọi backend tương thích S3: AWS S3, MinIO, Cloudflare R2,
-Wasabi, Backblaze B2; các bộ điều hợp tương lai cho GCS, Azure Blob,
-hệ thống tệp cục bộ).
+Mã ứng dụng lập trình theo giao thức `ObjectStore` và chọn một bộ điều hợp cụ thể — hiện là `S3Client<C>` trong `core.storage.s3` cho AWS S3, MinIO, Cloudflare R2, Wasabi, Backblaze B2 và các cổng tương thích S3 khác — tại thời điểm khởi tạo.
 
-## Bố cục {#layout}
+Gắn kết các kiểu giao thức và hàm tạo tùy chọn từ gốc (`mount core.storage.{ObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`) và các nguyên thủy máy khách/ký S3 từ `core.storage.s3` hoặc `core.storage.s3.signing`.
 
-| Tệp | Nội dung |
-|---|---|
-| `mod.vr` | tái xuất (re-exports) |
-| `types.vr` | giao thức `ObjectStore` + mô hình Siêu dữ liệu / Lỗi / Tùy chọn |
-| `s3/` | bộ điều hợp tương thích S3 (AWS sigv4, MinIO, R2, Wasabi, B2) |
+## Bắt đầu nhanh {#quick-start}
 
-## Siêu dữ liệu đối tượng và tùy chọn yêu cầu {#object-metadata-and-request-options}
+```verum
+mount core.net.http.HttpClient;
+mount core.storage.{
+    GetOptions, ListOptions, ObjectStore, PutOptions, StorageError,
+    get_options_default, presign_options_get, put_options_default,
+};
+mount core.storage.s3.{AwsCredentials, S3Client, s3_client, s3_config};
 
-`ObjectMetadata.new(key, content_length, content_type, etag, last_modified, user_metadata)`
-trả về `Result<ObjectMetadata, StorageError>`. Một backend cung cấp số byte lớn hơn
-hoặc bằng không và thời gian sửa đổi `Rfc3339Time`. Bên gọi đọc chúng bằng
-`content_length()` và `last_modified()`. Các hàm truy cập khác gồm `key()`,
-`content_type()`, `etag()` và `user_metadata()`. Hãy xem ETag là một giá trị mờ
-do backend cung cấp.
+async fn upload_and_share<C: HttpClient>(http: C) -> Result<Text, StorageError> {
+    let creds = AwsCredentials.new("AKIAEXAMPLE", "secret-key");
+    let cfg = s3_config("https://minio.local:9000", "us-east-1", "artifacts", creds)
+        .with_path_style(true);
+    let store: S3Client<C> = s3_client(cfg, http);
 
-Thao tác liệt kê S3 đọc kích thước và thời gian sửa đổi từ dịch vụ. PUT, GET
-và HEAD hiện báo cáo đồng hồ phía client làm thời gian sửa đổi. Thao tác GET theo phạm vi
-báo cáo số byte của phần thân phản hồi. HEAD báo cáo bằng không khi dịch vụ
-bỏ qua Content-Length.
+    // 1. Xác minh khả năng truy cập bucket và thông tin xác thực khi khởi động.
+    store.head_bucket().await?;
 
-`UserMetadata` lưu trữ các giá trị văn bản dưới các tên không phân biệt chữ hoa chữ thường ASCII.
-`insert("Owner", "first")` và `insert("OWNER", "second")` trỏ tới cùng một
-mục. Dùng `get(&name)` để tra cứu hoặc `as_map()` để duyệt chỉ đọc.
-Bộ điều hợp S3 tự động thêm tiền tố `x-amz-meta-` khi tải lên.
+    // 2. Tải lên với tiền điều kiện chỉ tạo mới và siêu dữ liệu người dùng không phân biệt hoa thường.
+    let mut put_opts: PutOptions = put_options_default();
+    put_opts.content_type = "text/plain";
+    put_opts.if_none_match = true;
+    put_opts.user_metadata.insert("Owner", "release-bot");
 
-| Yêu cầu | Khởi tạo và ràng buộc |
-|---|---|
-| PUT | `put_options_default()` chọn `application/octet-stream`. Đặt `content_type`, `user_metadata`, `if_none_match` cho thao tác ghi chỉ tạo mới, hoặc `if_match_etag` cho thao tác ghi đè có điều kiện. |
-| GET | `get_options_default()` yêu cầu toàn bộ đối tượng. `with_range(start, end_inclusive)` chấp nhận `0 <= start <= end_inclusive` và trả về một `Result`. Đọc phạm vi bằng `byte_range()` và đặt `if_none_match` cho điều kiện ETag. |
-| LIST | `ListOptions.new(max_keys)` chấp nhận từ 1 đến 1000. Các trường tùy chọn là `prefix`, `delimiter` và `continuation_token`. `max_keys()` đọc lại giới hạn. |
-| Presign | `PresignOptions.new(method, expires_seconds)` chấp nhận từ 1 đến 604800 giây. Các phương thức gồm `Get`, `Put`, `Head` và `Delete`. `presign_options_get(seconds)` trả về cùng kết quả đã kiểm tra cho GET. Các tham số truy vấn ghi đè đi vào `extra_query`. |
+    let payload: List<Byte> = "hello object store".as_bytes().to_list();
+    let meta = store.put(&"releases/v1/notes.txt", &payload, &put_opts).await?;
+    assert_eq(meta.content_length(), payload.len());
 
-`ListPage.objects` chứa siêu dữ liệu đối tượng và `ListPage.common_prefixes`
-chứa các nhóm được chọn bởi ký tự phân tách. Truyền lại `next_token` mờ
-ở lần gọi tiếp theo. `None` kết thúc quá trình liệt kê.
+    // 3. Tải xuống theo dải byte (độ lệch byte bao gồm cả hai đầu mút).
+    let get_opts: GetOptions = get_options_default().with_range(0, 4)?;
+    let (_, slice) = store.get(&"releases/v1/notes.txt", &get_opts).await?;
+    assert_eq(slice.len(), 5);
+
+    // 4. URL GET được ký trước SigV4 cục bộ đồng bộ (hợp lệ trong 15 phút).
+    let presign_opts = presign_options_get(900)?;
+    store.presign(&"releases/v1/notes.txt", &presign_opts)
+}
+```
+
+## Bố cục mô-đun {#module-layout}
+
+| Mô-đun | Thành phần xuất khẩu |
+| --- | --- |
+| `core.storage` | Tái xuất ở gốc gồm `ObjectStore`, `StorageError`, `ObjectMetadata`, `UserMetadata`, các tùy chọn, `ListPage` và các hàm tạo mặc định. |
+| `core.storage.types` | Định nghĩa giao thức, các vật mang siêu dữ liệu, bộ dựng tùy chọn có xác thực và `StorageError`. |
+| `core.storage.s3` | Tái xuất `S3Config`, `S3Client`, `s3_config`, `s3_client`, `sign_request`, `sigv4_presign` và `AwsCredentials`. |
+| `core.storage.s3.client` | `S3Config`, `S3Client<C: HttpClient>`, `s3_config`, `s3_client` và phần triển khai `ObjectStore`. |
+| `core.storage.s3.signing` | `SignedHeaders`, `sign_request`, `presign` và tái xuất `AwsCredentials` (từ `core.security.aws_credentials`). |
+
+## Giao thức `ObjectStore` {#objectstore-protocol}
+
+```verum
+public type ObjectStore is protocol {
+    async fn put(
+        &self,
+        key:     &Text,
+        data:    &List<Byte>,
+        options: &PutOptions,
+    ) -> Result<ObjectMetadata, StorageError>;
+
+    async fn get(
+        &self,
+        key:     &Text,
+        options: &GetOptions,
+    ) -> Result<(ObjectMetadata, List<Byte>), StorageError>;
+
+    async fn head(&self, key: &Text) -> Result<ObjectMetadata, StorageError>;
+
+    async fn delete(&self, key: &Text) -> Result<(), StorageError>;
+
+    async fn list(&self, options: &ListOptions) -> Result<ListPage, StorageError>;
+
+    fn presign(
+        &self,
+        key:     &Text,
+        options: &PresignOptions,
+    ) -> Result<Text, StorageError>;
+
+    async fn head_bucket(&self) -> Result<(), StorageError>;
+};
+```
+
+:::note{title="presign là hàm đồng bộ"}
+Sáu phương thức của `ObjectStore` thực hiện I/O mạng và là `async fn`, trong khi `presign` là một `fn` **đồng bộ**: nó tính toán URL đã ký có giới hạn thời gian ngay tại chỗ bằng SHA-256 và HMAC-SHA-256 mà không cần khứ hồi mạng.
+:::
+
+- `put` tải lên một `List<Byte>` đã đệm trong một yêu cầu duy nhất.
+- `delete` mang tính lũy đẳng và thành công ngay cả khi khóa không tồn tại.
+- `head_bucket` thăm dò sự tồn tại của bucket và thông tin xác thực (phù hợp cho kiểm tra sẵn sàng khi khởi động).
+
+## Siêu dữ liệu và tùy chọn yêu cầu {#metadata-and-request-options}
+
+### `UserMetadata` và `ObjectMetadata` {#usermetadata-and-objectmetadata}
+
+`UserMetadata` dẫn xuất `Eq` và `Debug` (cùng `Clone` thủ công) và chuẩn hóa các khóa siêu dữ liệu bằng tra cứu chữ thường ASCII: `insert("Owner", "a")` theo sau bởi `insert("OWNER", "b")` sẽ cập nhật cùng một mục.
+
+| Kiểu / Phương thức | Chữ ký | Mô tả |
+| --- | --- | --- |
+| `UserMetadata.new` | `fn new() -> UserMetadata` | Tạo một ánh xạ siêu dữ liệu rỗng không phân biệt hoa thường. |
+| `UserMetadata.insert` | `fn insert(&mut self, name: Text, value: Text)` | Lưu `value` dưới khóa `name.to_ascii_lowercase()`. |
+| `UserMetadata.get` | `fn get(&self, name: &Text) -> Maybe<Text>` | Tra cứu không phân biệt hoa thường. |
+| `UserMetadata.as_map` | `fn as_map(&self) -> &Map<Text, Text>` | Mượn ánh xạ khóa-giá trị đã chuẩn hóa. |
+| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Rfc3339Time, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | Xác thực `content_length >= 0` (từ chối giá trị âm bằng `StorageError.Backend`). |
+| Các hàm truy cập `ObjectMetadata` | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> &Rfc3339Time`, `user_metadata() -> &UserMetadata` | Mượn hoặc đọc các trường siêu dữ liệu đã lưu (`@derive(Eq, Clone, Debug)`). Hãy coi `etag` là một token backend mờ đục. |
+
+### Các kiểu tùy chọn và phân trang {#option-types-and-pagination}
+
+| Kiểu | Hàm tạo / Phương thức | Các trường & ràng buộc |
+| --- | --- | --- |
+| `PutOptions` | `put_options_default()` | Công khai: `content_type` (mặc định `"application/octet-stream"`), `user_metadata`, `if_none_match: Bool` (chỉ tạo mới `If-None-Match: *`), `if_match_etag: Maybe<Text>` (ghi đè kiểm soát đồng thời lạc quan). |
+| `GetOptions` | `get_options_default()`, `with_range(mut self, start: Int, end_inclusive: Int) -> Result<GetOptions, StorageError>`, `byte_range(&self) -> Maybe<(Int, Int)>` | Riêng tư: `range` (yêu cầu `0 <= start <= end_inclusive`, nếu không trả về `InvalidOptions`); công khai: `if_none_match: Maybe<Text>`. |
+| `ListOptions` | `ListOptions.new(max_keys: Int) -> Result<ListOptions, StorageError>`, `max_keys(&self) -> Int` | Công khai: `prefix: Maybe<Text>`, `delimiter: Maybe<Text>`, `continuation_token: Maybe<Text>`; riêng tư: `max_keys: Int { >= 1, <= 1000 }` (ngoài phạm vi trả về `InvalidOptions`). |
+| `ListPage` | *(literal bản ghi)* | Công khai: `objects: List<ObjectMetadata>`, `common_prefixes: List<Text>`, `next_token: Maybe<Text>` (`Maybe.None` khi danh sách đã hết). |
+| `PresignMethod` | `Get`, `Put`, `Head`, `Delete` | `@derive(Eq, Clone, Debug)`. |
+| `PresignOptions` | `PresignOptions.new(method: PresignMethod, expires_seconds: Int) -> Result<PresignOptions, StorageError>`, `presign_options_get(expires_seconds: Int)`, `expires_seconds(&self) -> Int` | Công khai: `method: PresignMethod`, `extra_query: Map<Text, Text>`; riêng tư: `expires_seconds: Int { >= 1, <= 604800 }` (1 giây đến 7 ngày). |
+
+Phân trang chuyển tiếp trực tiếp `previous.next_token` vào `ListOptions` kế tiếp:
 
 ```verum
 mount core.storage.{ListOptions, ListPage, StorageError};
@@ -67,77 +142,76 @@ mount core.storage.{ListOptions, ListPage, StorageError};
 fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
     let mut options = ListOptions.new(1000)?;
     options.continuation_token = previous.next_token.clone();
-    Ok(options)
+    Result.Ok(options)
 }
 ```
 
-## Lỗi lưu trữ {#storage-errors}
+## Phân loại lỗi {#error-taxonomy}
 
-`StorageError.InvalidOptions` mang lý do khiến phạm vi, kích thước trang
-hoặc thời hạn không hợp lệ bị từ chối. Độ dài đối tượng âm từ bộ điều hợp tạo ra
-`StorageError.Backend`. Các trường hợp khác gồm `NotFound`, `AccessDenied`,
-`Network`, `InvalidKey`, `TooLarge { size, limit }`, `Conflict` và
-`ChecksumMismatch { expected, computed }`. S3 ánh xạ HTTP 409 và 412 trên
-thao tác PUT có điều kiện thành `Conflict`.
+`StorageError` triển khai `Display` và `Debug` (nó không triển khai `PartialEq` hay `Eq`):
 
-## Giao thức ObjectStore {#objectstore-protocol}
+| Biến thể | Tải trọng | Ý nghĩa |
+| --- | --- | --- |
+| `NotFound` | `(Text)` | Đối tượng hoặc bucket không tồn tại (S3 HTTP 404 trên `get`, `head`, `head_bucket`). |
+| `AccessDenied` | `(Text)` | Lỗi ủy quyền hoặc thông tin xác thực (S3 HTTP 403 trên `put`, `head_bucket`). |
+| `Network` | `(Text)` | Lỗi tầng truyền tải hoặc `HttpClient`. |
+| `InvalidKey` | `(Text)` | Khóa vi phạm ràng buộc đặt tên của backend. |
+| `InvalidOptions` | `(Text)` | Dải byte, `max_keys`, `expires_seconds`, URL điểm cuối hoặc tên bucket không hợp lệ. |
+| `TooLarge` | `{ public size: Int, public limit: Int }` | Tải trọng vượt quá giới hạn đơn yêu cầu của backend. |
+| `Conflict` | `(Text)` | Tiền điều kiện thất bại (S3 HTTP 409 hoặc 412 trên `put` có điều kiện). |
+| `ChecksumMismatch` | `{ public expected: Text, public computed: Text }` | Sai lệch mã kiểm tra toàn vẹn. |
+| `Backend` | `(Text)` | Lỗi HTTP chưa ánh xạ, lỗi ký, độ dài âm hoặc phản hồi XML sai định dạng. |
 
-```verum
-public type ObjectStore is protocol {
-    async fn put(&self, key: &Text, data: &List<Byte>, options: &PutOptions)
-        -> Result<ObjectMetadata, StorageError>;
-    async fn get(&self, key: &Text, options: &GetOptions)
-        -> Result<(ObjectMetadata, List<Byte>), StorageError>;
-    async fn head(&self, key: &Text)
-        -> Result<ObjectMetadata, StorageError>;
-    async fn delete(&self, key: &Text)
-        -> Result<(), StorageError>;
-    async fn list(&self, options: &ListOptions)
-        -> Result<ListPage, StorageError>;
-    fn presign(&self, key: &Text, options: &PresignOptions)
-        -> Result<Text, StorageError>;
-    async fn head_bucket(&self)
-        -> Result<(), StorageError>;
-};
-```
+## Bộ điều hợp tương thích S3 và SigV4 (`core.storage.s3`) {#s3-compatible-adapter-and-sigv4-core-storage-s3}
 
-`put` đệm một `List<Byte>` trong một yêu cầu duy nhất. `delete` có tính lũy đẳng trên
-S3. `head_bucket` gửi yêu cầu kiểm tra mức độ sẵn sàng ở cấp bucket. `presign` tính toán
-URL giới hạn thời gian cục bộ bằng SHA-256 và HMAC-SHA-256.
+### `S3Config`, `S3Client` và `AwsCredentials` {#s3config-s3client-and-awscredentials}
 
-Khởi tạo S3 client bằng `s3_config(endpoint, region, bucket, credentials)`
-và `s3_client(config, http)`. Mặc định đặt tên bucket vào trong hostname.
-Dùng `config.with_path_style(true)` để đặt bucket vào trong đường dẫn cho
-gateway. Khóa đối tượng là văn bản thô. Client mã hóa các byte UTF-8 của chúng,
-giữ nguyên dấu gạch chéo, và dùng đường dẫn cùng authority thu được cho cả
-URL lẫn chữ ký của nó. Dấu phần trăm nguyên bản trong khóa được mã hóa thành
-`%25`. Các thiết lập truyền tải thuộc về `HttpClient` được truyền vào.
+| Mục | Chữ ký | Mô tả |
+| --- | --- | --- |
+| `AwsCredentials.new` | `fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials` | Thông tin xác thực IAM dài hạn (`Debug` kết xuất `"AwsCredentials([redacted])"`). |
+| `AwsCredentials.with_session_token` | `fn with_session_token(mut self, t: Text) -> AwsCredentials` | Gắn token phiên STS / IRSA / IMDSv2 (`x-amz-security-token`). |
+| `AwsCredentials.access_key_id` | `fn access_key_id(&self) -> &Text` | Mượn access key ID. |
+| `s3_config` | `fn s3_config(endpoint: Text, region: Text, bucket: Text, creds: AwsCredentials) -> S3Config` | Dựng cấu hình S3 mặc định định địa chỉ kiểu virtual-hosted (`<bucket>.<authority>`). |
+| `S3Config.with_path_style` | `fn with_path_style(mut self, enabled: Bool) -> S3Config` | Bật định địa chỉ kiểu path-style (`<endpoint>/<bucket>/<key>`) cho MinIO hoặc các cổng S3. |
+| `s3_client` | `fn s3_client<C: HttpClient>(config: S3Config, http: C) -> S3Client<C>` | Khởi tạo bộ điều hợp `ObjectStore` được nâng đỡ bởi `http`. |
 
-Đối với các yêu cầu tùy chỉnh, `core.storage.s3.signing.sign_request` trả về
-`SignedHeaders`. Dùng `as_map()` để kiểm tra hoặc `apply_to(&mut headers)`
-để đính kèm chúng. Cung cấp header `host` viết thường và dấu thời gian UTC ở
-dạng `YYYYMMDDTHHMMSSZ`. `AwsCredentials.new(id, secret)` khởi tạo
-thông tin xác thực. `with_session_token(token)` thêm STS token vào các đầu vào
-ký. Chữ ký header và truy vấn được đối chiếu với các ví dụ S3 đã công bố. [Ví dụ header](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-header-based-auth.html)
-và [ví dụ truy vấn](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sigv4-query-string-auth.html).
+Khóa đối tượng được truyền dưới dạng văn bản thô: `S3Client` mã hóa phần trăm các byte UTF-8 một lần, giữ nguyên dấu phân tách `/`, mã hóa ký tự `%` nguyên văn thành `%25`, và áp dụng chính xác cùng một authority và đường dẫn chuẩn tắc cho cả URL yêu cầu đi lẫn chữ ký SigV4. Khi tải lên, các mục `UserMetadata` được gửi kèm tiền tố tiêu đề `x-amz-meta-`; khi `get` và `head`, các tiêu đề phản hồi `x-amz-meta-*` được tách tiền tố và khôi phục vào `ObjectMetadata.user_metadata()`.
+
+### Ký AWS Signature V4 cấp thấp (`core.storage.s3.signing`) {#low-level-aws-signature-v4-signing-core-storage-s3-signing}
+
+Đối với các yêu cầu AWS REST tùy chỉnh bên ngoài `ObjectStore`, hãy gọi trực tiếp các hàm trợ giúp SigV4 (được xác minh đối chiếu với các vector kiểm thử [xác thực qua header](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-header-based-auth.html) và [xác thực qua query](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-query-string-auth.html) của AWS):
+
+| Mục | Chữ ký | Ghi chú |
+| --- | --- | --- |
+| `sign_request` | `fn sign_request(method: &Text, url_path: &Text, query_pairs: &List<(Text, Text)>, req_headers: &Map<Text, Text>, body: &List<Byte>, creds: &AwsCredentials, region: &Text, service: &Text, now_iso8601_basic: &Text) -> Result<SignedHeaders, Text>` | Yêu cầu một mục `"host"` viết thường trong `req_headers` và dấu thời gian UTC `YYYYMMDDTHHMMSSZ`. Tạo ra `authorization`, `x-amz-date`, `x-amz-content-sha256`, và tùy chọn `x-amz-security-token`. |
+| `SignedHeaders.as_map` / `apply_to` | `fn as_map(&self) -> &Map<Text, Text>`, `fn apply_to(&self, target: &mut Map<Text, Text>)` | Kiểm tra hoặc gộp các tiêu đề đã ký vào một ánh xạ tiêu đề đi. |
+| `presign` *(tái xuất dưới tên `sigv4_presign` trong `core.storage.s3`)* | `fn presign(method: &Text, url_path: &Text, base_query_pairs: &List<(Text, Text)>, host: &Text, creds: &AwsCredentials, region: &Text, service: &Text, now_iso8601_basic: &Text, expires_seconds: Int) -> Result<List<(Text, Text)>, Text>` | Tính toán các tham số truy vấn SigV4 (`UNSIGNED-PAYLOAD`, ký `host`) hợp lệ trong `1..=604800` giây. |
+
+## Các giới hạn hiện tại {#current-limitations}
+
+- **`put` một lượt:** `S3Client.put` đệm toàn bộ `List<Byte>` trong một yêu cầu HTTP `PUT`; tải lên nhiều phần (multipart upload) chưa được cài đặt.
+- **Dấu thời gian sửa đổi:** `list` phân tích dấu thời gian RFC 3339 `<LastModified>` của dịch vụ từ XML. `put`, `get`, và `head` hiện báo cáo đồng hồ UTC của máy khách vì việc phân tích tiêu đề HTTP IMF-fixdate chưa được nối mạch.
+- **Báo cáo `Content-Length`:** Một thao tác `get` theo dải báo cáo độ dài byte thân phản hồi; `head` báo cáo `0` khi máy chủ bỏ qua `Content-Length`.
 
 ## Trạng thái {#status}
 
 | Tệp | Trạng thái | Ghi chú |
-|---|---|---|
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — kiểm tra khởi tạo công khai, tra cứu siêu dữ liệu, phân trang và các đầu vào không hợp lệ. |
-| `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — các vector kiểm thử cho header và presigned GET, PUT nhị phân có chữ ký phiên và đầu vào ký không hợp lệ; trạng thái kiểm kê là `unverified`. |
+| --- | --- | --- |
+| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — khởi tạo có kiểm tra, siêu dữ liệu không phân biệt hoa thường, phân trang, `PresignMethod`, và định dạng `StorageError`. |
+| `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — các vector tiêu đề SigV4, presigned GET, phiên STS PUT, và đầu vào không hợp lệ. |
+| `s3/client.vr` | **unverified** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — định địa chỉ đích S3, mã hóa khóa, ký yêu cầu, và hành vi bộ điều hợp `ObjectStore`. |
 
-## Hợp đồng bộ điều hợp cho backend mới {#adapter-contract-for-new-backends}
+## Hợp đồng bộ điều hợp cho các backend mới {#adapter-contract-for-new-backends}
 
-1. Thêm `core/storage/<backend>/` cùng `mod.vr`.
-2. Triển khai `ObjectStore` cho `<Backend>Adapter`.
-3. Ánh xạ các lỗi gốc của backend → các biến thể `StorageError`. Dùng
-   `StorageError.Backend(msg)` cho các trường hợp không ánh xạ được — không bao giờ
-   nuốt lỗi âm thầm.
-4. Hiển thị phân trang dựa trên token tiếp tục qua `ListPage.next_token`;
-   một lần gọi liệt kê đầy đủ tới backend cho mỗi lần gọi `list()`. KHÔNG BAO GIỜ
-   đệm toàn bộ tập khóa ở phía máy chủ.
-5. Thêm bài kiểm thử hồi quy tại `core-tests/storage/<backend>/`
-   kiểm tra toàn bộ bề mặt giao thức trên một stub backend
-   trả về cả phản hồi thành công lẫn lỗi dịch vụ.
+1. Đặt bộ điều hợp dưới `core/storage/<backend>/` cùng với `mod.vr` và cài đặt `ObjectStore`.
+2. Ánh xạ các lỗi dịch vụ gốc sang các biến thể `StorageError`, sử dụng `StorageError.Backend(msg)` cho các lỗi không thể ánh xạ thay vì nuốt lỗi.
+3. Bảo toàn phân trang dựa trên con trỏ tiếp nối thông qua `ListPage.next_token` (một lệnh gọi liệt kê backend cho mỗi lần gọi `list()` — không bao giờ đệm toàn bộ một bucket trong bộ nhớ).
+4. Thêm một bộ kiểm thử hồi quy dưới `core-tests/storage/<backend>/` kiểm nghiệm cả phản hồi thành công lẫn phản hồi lỗi đối với một stub backend.
+
+## Xem thêm {#see-also}
+
+- [`core.net`](/vi/docs/stdlib/net) — `HttpClient`, `Request`, `Response`, và mã hóa phần trăm URL.
+- [`core.security`](/vi/docs/stdlib/security) — `AwsCredentials` và các nguyên thủy mật mã.
+- [`core.time`](/vi/docs/stdlib/time) — phân tích cú pháp `Rfc3339Time` và định dạng cơ bản ISO 8601.
+- [`core.cache`](/vi/docs/stdlib/cache) — giao thức bộ nhớ đệm chia sẻ cùng kỷ luật bộ điều hợp.
+- [`core.search`](/vi/docs/stdlib/search) — giao thức tìm kiếm chia sẻ cùng kỷ luật bộ điều hợp.

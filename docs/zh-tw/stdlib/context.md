@@ -5,7 +5,7 @@ description: "作用域、提供者、層（Layer）、10 個標準上下文、�
 status: partial
 locale: "zh-tw"
 canonicalId: "stdlib/context"
-canonicalSha256: "16b674b070db8cad"
+canonicalSha256: "f224b31023591376"
 slug: "/zh-tw/docs/stdlib/context"
 ---
 
@@ -13,7 +13,16 @@ slug: "/zh-tw/docs/stdlib/context"
 
 語言層級上下文系統的執行時期面。使用者透過 `using [...]` 與 `provide ... = ... in { ... }` 進行互動；此處的型別即為編譯器將這些語法建構降階後的目標，外加一套用於建構提供者、層與作用域的具型別 API。
 
-傘狀模組（umbrella module）會重新匯出作用域、提供者、上下文錯誤與標準上下文型別。層的組合則由編譯器負責處理。
+傘狀模組（`core.context`，Ring 3）會重新匯出作用域、提供者、上下文錯誤與標準上下文型別。層的組合則由編譯器負責處理。
+
+### 環層級分層：Ring 0.5 與 Ring 3 {#ring-layering-ring-0-5-vs-ring-3}
+
+標準程式庫將無相依性的 `Random` 合約與其餘標準上下文分離，使較低環層級的模組能夠宣告需要隨機性而不會產生向上相依：
+
+| 模組 | 環層級 | 相依項目 | 內容 |
+|---|---|---|---|
+| `core.context.random` | **Ring 0.5 (`contract`)** | 僅基礎型別（`Int`、`Float`、`Bool`、`List<Byte>`） | `Random` 上下文合約。讓 Ring 2 模組（例如 `core.math`）能夠宣告 `using [Random]`。 |
+| `core.context` / `core.context.standard` | **Ring 3 (`runtime`)** | `core.time`、`core.io`、`core.tracing`、`core.sys` | `Scope`、`ContextScope`、`ContextError`、`Provider<T>`、`LazyProvider<T>`、`ScopedProvider<T>`、9 個平台感知的標準上下文，以及重新匯出源自 `core.context.random` 的 `Random`。 |
 
 使用者指南請參閱 **[語言 → 上下文系統](/zh-tw/docs/language/context-system)**。編譯時期的中繼上下文（meta contexts）請參閱 **[標準程式庫 → meta](/zh-tw/docs/stdlib/meta)**。
 
@@ -44,18 +53,18 @@ fn process(req: Request) {
 ### 動態 — `provide` / `using` {#dynamic-provide-using}
 
 ```verum
-context Logger { fn info(&self, msg: Text); ... }
+context Logger { fn info(msg: Text); ... }
 
 fn handle(req: Request) using [Logger, Database] {
     Logger.info(f"handling {req.path}");
-    Database.query("SELECT ...")?
+    Database.query("SELECT ...", List.new())?
 }
 
 fn main() {
     provide Logger = ConsoleLogger.new(),
             Database = connect_db() {
         handle(request);
-    };
+    }
 }
 ```
 
@@ -145,16 +154,24 @@ public type ContextError is
 implement<T: Clone> Provider<T> {
     fn new(factory: fn() -> T) -> Self;   // 從工廠函式建立
     fn of(value: T) -> Self;              // 從預先計算的值建立
-    fn get(&mut self) -> T;               // 解析（惰性；會快取結果）
+    fn get(@noescape &mut self) -> T;     // 解析（惰性；會快取結果）
     fn get_ref(&mut self) -> &T;          // 解析並借用而不複製
     fn is_resolved(&self) -> Bool;
-    fn reset(&mut self);
+    fn reset(@noescape &mut self);
 
     // 函子 / 單子組合（急切求值：先解析 self，再套用 f）。
-    fn map<U: Clone, F: fn(T) -> U>(&mut self, f: F) -> Provider<U>;
-    fn flat_map<U: Clone, F: fn(T) -> Provider<U>>(&mut self, f: F) -> Provider<U>;
+    fn map<U: Clone, F: fn(T) -> U>(@noescape &mut self, f: F) -> Provider<U>;
+    fn flat_map<U: Clone, F: fn(T) -> Provider<U>>(@noescape &mut self, f: F) -> Provider<U>;
 }
 ```
+
+### `LazyProvider<T>` — 相容性別名 {#lazyprovider-compatibility-alias}
+
+```verum
+public type LazyProvider<T> is Provider<T>;
+```
+
+`LazyProvider<T>` 是 `Provider<T>` 的公開型別別名，同時從 `core.context.provider` 與傘狀模組 `core.context` 重新匯出。它暴露與 `Provider<T>` 完全相同的工廠、快取與重設 API。
 
 `reset()` 會將提供者標記為未解析。對於 `Provider.new(factory)`，它會釋放快取的值，下次讀取時會重新呼叫工廠函式。對於 `Provider.of(value)`，它會保留所提供的值，下次讀取時會再次將其標記為已解析。`get()` 會回傳一個擁有所有權的複本（clone）。透過 `get_ref()` 借用的值必須在提供者可被重設前使用完畢。
 
@@ -270,7 +287,15 @@ implement ContextLogLevel {
 
 `from_severity` 在 `0..=5` 範圍內可與 `severity()` 往返轉換（`from_severity(l.severity()) == Some(l)`），超出範圍的序數則會回傳 `Maybe.None`——在將等級序列化為序數時（例如作為 Prometheus 標籤）相當實用。
 
-`ContextLogRecord` 公開了 `level`、`message`、`target`、`timestamp` 與 `fields`。最後一個欄位保存著型別為 `(Text, Text)` 的鍵值對列表。
+`ContextLogRecord` 攜帶供 `Logger.log_record` 使用的結構化中繼資料，並實作 `Debug` 與 `Display`：
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `level` | `ContextLogLevel` | 嚴重等級（`Trace`..`Fatal`）。 |
+| `message` | `Text` | 人類可讀的日誌訊息。 |
+| `target` | `Text` | 子系統或模組目標標籤。 |
+| `timestamp` | `SystemTime` | 記錄的掛鐘時間戳記。 |
+| `fields` | `List<(Text, Text)>` | 附加至日誌項目的有序鍵值對。 |
 
 ### `Database` — 關聯式存取（6 個方法） {#database-relational-access-6-methods}
 
@@ -285,7 +310,16 @@ context Database {
 }
 ```
 
-`QueryResult` 公開了 `rows` 與 `rows_affected`。每個 `QueryRow` 具備 `columns` 與 `values`。第一個相符的欄位名稱決定了 `get` 的索引位置。當值存在時，`get` 與 `get_index` 都會回傳借用的值。缺少欄位、該索引處缺少值或資料庫 null 皆會產生 `Maybe.None`。
+`QueryRow` 與 `QueryResult` 承載表格式查詢結果（兩者皆實作 `Debug` 與 `Display`）：
+
+| 型別 | 成員 | 簽章／型別 | 說明 |
+|---|---|---|---|
+| `QueryRow` | `columns` | `public columns: List<Text>` | 依結果順序排列的欄位名稱。 |
+| `QueryRow` | `values` | `public values: List<Maybe<Text>>` | 儲存格值（`Maybe.None` 代表 SQL `NULL`）。 |
+| `QueryRow` | `get` | `fn get(&self, column: &Text) -> Maybe<&Text>` | 借用第一個符合 `column` 的欄位值，若缺少欄位或為 `NULL` 則回傳 `Maybe.None`。 |
+| `QueryRow` | `get_index` | `fn get_index(&self, index: Int) -> Maybe<&Text>` | 借用 `index` 處的值，若超出邊界或為 `NULL` 則回傳 `Maybe.None`。 |
+| `QueryResult` | `rows` | `public rows: List<QueryRow>` | 由 `Database.query` 具體化傳回的資料列。 |
+| `QueryResult` | `rows_affected` | `public rows_affected: Int` | 受陳述式修改的資料列數量。 |
 
 ### `Auth` — 驗證與授權（4 個方法） {#auth-authentication-authorisation-4-methods}
 
@@ -298,7 +332,14 @@ context Auth {
 }
 ```
 
-`AuthUser` 公開了 `id`、`name` 與 `roles`。呼叫 `has_role` 可測試是否屬於角色列表成員。
+`AuthUser` 描述通過驗證的主體（實作 `Debug` 與 `Display`）：
+
+| 成員 | 簽章／型別 | 說明 |
+|---|---|---|
+| `id` | `public id: Text` | 穩定的主體識別碼。 |
+| `name` | `public name: Text` | 已驗證使用者的顯示名稱。 |
+| `roles` | `public roles: List<Text>` | 指派的授權角色。 |
+| `has_role` | `fn has_role(&self, role: &Text) -> Bool` | 若 `roles` 包含 `role` 則回傳 `true`。 |
 
 ### `Config` — 應用程式組態（5 個方法） {#config-application-configuration-5-methods}
 
@@ -340,8 +381,8 @@ context Metrics {
 
 ```verum
 context Tracer {
-    fn start_span(name: Text) -> Span;
-    fn end_span(span: Span);
+    fn start_span(name: Text) -> core.tracing.span.Span;
+    fn end_span(span: core.tracing.span.Span);
     fn add_attribute(key: Text, value: Text);
     fn add_event(name: Text);
     fn current_trace_id() -> Maybe<Text>;
@@ -360,7 +401,9 @@ context Clock {
 
 可進行模擬測試：在測試中可使用 `provide Clock = FakeClock.at(epoch())`。
 
-### `Random` — 可測試的隨機性（5 個方法） {#random-testable-randomness-5-methods}
+### `Random` — 可測試的隨機性（5 個方法，Ring 0.5） {#random-testable-randomness-5-methods-ring-0-5}
+
+定義於 `core.context.random`（Ring 0.5），使較低環層級的數值程式庫能夠相依於 `Random` 而無須引入 `core.time` 或 `core.io`；並由 `core.context.standard` 與 `core.context` 重新匯出。
 
 ```verum
 context Random {

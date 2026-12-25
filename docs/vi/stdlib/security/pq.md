@@ -2,13 +2,17 @@
 sidebar_position: 8
 title: "pq — hậu lượng tử (ML-KEM, ML-DSA, SPHINCS+)"
 description: "NIST FIPS 203 (ML-KEM / Kyber), FIPS 204 (ML-DSA / Dilithium), FIPS 205 (SLH-DSA / SPHINCS+) — đóng gói khóa (KEM) và chữ ký số hậu lượng tử."
+status: unverified
+status_detail: "Ring 5 (miền ứng dụng). Các triển khai bằng Verum thuần túy cho FIPS 203 ML-KEM, FIPS 204 ML-DSA và FIPS 205 SLH-DSA; các bộ kiểm thử tuân thủ dưới core-tests/security/pq/* vẫn ở trạng thái chưa xác minh trong bảng kiểm kê tuân thủ."
 locale: "vi"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "39d15f0660e63301"
+canonicalSha256: "bc6a1f13b2a46fa5"
 slug: "/vi/docs/stdlib/security/pq"
 ---
 
 # `core.security.pq` — mật mã học hậu lượng tử {#core-security-pq-post-quantum-cryptography}
+
+**Ring 5 (`domain`) — Đóng gói khóa và chữ ký số hậu lượng tử NIST bằng Verum thuần túy**
 
 :::info{title="Hiện thực bằng Verum thuần túy"}
 
@@ -50,8 +54,8 @@ Verum cung cấp sẵn cả ba chuẩn PQ của NIST được hoàn thiện vào
 ## Khi nào tôi cần mật mã PQ? {#when-do-i-need-pq-crypto}
 
 Ngay bây giờ, đối với TLS 1.3 và QUIC trong sản xuất: hãy dùng chế độ **lai** (hybrid)
-`X25519MLKEM768` để trao đổi khóa. Đây là cấu hình mà `core.net.tls`
-thương lượng theo mặc định (§6.11 của đặc tả net-framework).
+`X25519MLKEM768` để trao đổi khóa, được `core.net.tls` hỗ trợ
+trực tiếp song song với ECDHE cổ điển.
 
 Lai có nghĩa là: chạy đồng thời X25519 VÀ ML-KEM-768, kết hợp
 hai bí mật chia sẻ thông qua HKDF. An toàn miễn là MỘT TRONG HAI lược đồ còn đứng vững —
@@ -72,12 +76,8 @@ Cả ba mô-đun hậu lượng tử đều được hiện thực trực tiếp
 tầng trung gian C/C++ và không có phụ thuộc FFI bên ngoài:
 
 - `core/security/pq/ml_kem.vr` — FIPS 203 ML-KEM-512/768/1024 với số học đa thức NTT trên `core.hash.crypto.sha3` (`Sha3_256`, `Sha3_512`, `Shake128`, `Shake256`) và `core.random.secure`.
-- `core/security/pq/ml_dsa.vr` — FIPS 204 ML-DSA-44/65/87 với số học NTT, lấy mẫu loại bỏ (rejection sampling) và ký có trộn ngẫu nhiên.
+- `core/security/pq/ml_dsa.vr` — FIPS 204 ML-DSA-44/65/87 với số học NTT, lấy mẫu loại bỏ (rejection sampling), ký có trộn ngẫu nhiên / tất định và ký/xác minh gắn ngữ cảnh.
 - `core/security/pq/sphincs_plus.vr` — FIPS 205 SLH-DSA trên đầy đủ 12 bộ tham số (SHA-2 và SHAKE, `s`/`f`) dùng cấu trúc treehash lặp chặt chẽ, không đệ quy.
-
-Các nhánh SIMD tăng tốc phần cứng có thể được xếp tầng bên dưới cùng API Verum
-thông qua các intrinsic trình biên dịch nhận biết đích mà không làm thay đổi mã bên gọi hay thêm
-thư viện C gốc.
 
 ---
 
@@ -213,7 +213,7 @@ fn example() -> Result<(), Heap<Error>> {
 
     // alice_shared == bob_shared
     assert_eq(alice_shared.as_slice(), bob_shared.as_slice());
-    Ok(())
+    Result.Ok(())
 }
 ```
 
@@ -288,7 +288,10 @@ mount core.security.pq.ml_dsa.{
     // Các thao tác
     ml_dsa_keygen,
     ml_dsa_sign,
+    ml_dsa_sign_deterministic,
+    ml_dsa_sign_with_context,
     ml_dsa_verify,
+    ml_dsa_verify_with_context,
 };
 
 public type MlDsaKeyPair is {
@@ -305,22 +308,31 @@ public type MlDsaSignature is {
 public fn ml_dsa_keygen(variant: MlDsaVariant) -> Result<MlDsaKeyPair, PqError>;
 public fn ml_dsa_sign(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
     -> Result<MlDsaSignature, PqError>;
+public fn ml_dsa_sign_deterministic(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
+    -> Result<MlDsaSignature, PqError>;
+public fn ml_dsa_sign_with_context(
+    variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte], context: &[Byte],
+) -> Result<MlDsaSignature, PqError>;
 public fn ml_dsa_verify(variant: MlDsaVariant, public_key: &[Byte],
                      message: &[Byte], signature: &[Byte]) -> Result<Bool, PqError>;
+public fn ml_dsa_verify_with_context(
+    variant: MlDsaVariant, public_key: &[Byte],
+    message: &[Byte], context: &[Byte], signature: &[Byte],
+) -> Result<Bool, PqError>;
 ```
 
 Lưu ý `ml_dsa_verify` trả về `Result<Bool, PqError>`:
 
-- `Ok(true)` — chữ ký hợp lệ.
-- `Ok(false)` — chữ ký không hợp lệ rõ ràng.
-- `Err(…)` — đầu vào sai định dạng (sai độ dài khóa/chữ ký, lỗi backend).
+- `Result.Ok(true)` — chữ ký hợp lệ.
+- `Result.Ok(false)` — chữ ký không hợp lệ rõ ràng.
+- `Result.Err(…)` — đầu vào sai định dạng (sai độ dài khóa/chữ ký).
 
 ### Ví dụ nhanh {#quick-example}
 
 ```verum
-mount core.security.pq.ml_dsa.{MlDsaVariant, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
+mount core.security.pq.ml_dsa.{MlDsaVariant, PqError, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
 
-fn example() -> Result<(), Heap<Error>> {
+fn example() -> Result<(), PqError> {
     let v = MlDsaVariant.MlDsa65;
 
     // Bên ký
@@ -331,7 +343,7 @@ fn example() -> Result<(), Heap<Error>> {
     // Bên xác minh (bên tách biệt, đã nắm giữ kp.public_key)
     let ok = ml_dsa_verify(v, &kp.public_key, message, &sig.bytes)?;
     assert_eq(ok, true);
-    Ok(())
+    Result.Ok(())
 }
 ```
 
@@ -497,44 +509,26 @@ mối lo ngại.
 
 ---
 
-## Hiệu năng {#performance}
+## Đặc tính hiệu năng {#performance-characteristics}
 
-### ML-KEM-768 {#ml-kem-768}
-
-| Thao tác | Thời gian chạy tham chiếu | Tăng tốc |
-|---|---|---|
-| keygen | ~50 µs | ~15 µs |
-| encapsulate | ~60 µs | ~18 µs |
-| decapsulate | ~70 µs | ~22 µs |
-
-Chậm hơn X25519 ECDH khoảng ~5–20× theo thời gian thực, nhưng vẫn ở mức
-dưới một mili-giây.
-
-### ML-DSA-65 {#ml-dsa-65}
-
-| Thao tác | Thời gian chạy tham chiếu | Tăng tốc |
-|---|---|---|
-| keygen | ~150 µs | ~50 µs |
-| sign (trung bình) | ~400 µs | ~120 µs |
-| verify | ~180 µs | ~55 µs |
-
-Độ trễ khi ký có phương sai cao (lên tới vài ms) do
-vòng lặp lấy mẫu loại bỏ của ký có trộn ngẫu nhiên. Chi phí được khấu hao tốt trên
-khối lượng thông điệp lớn.
-
----
+Cả ba lược đồ đều thực thi thông qua các triển khai NTT, SHA-2 và
+SHA-3/SHAKE thuần Verum không có thư viện C bên ngoài. Các thao tác ML-KEM
+đạt mức dưới một mili-giây trong mã native (chậm hơn vài lần
+so với X25519 ECDH); việc ký ML-DSA có độ trễ biến thiên do
+vòng lặp lấy mẫu loại bỏ; các biến thể SLH-DSA `f` tối ưu hóa độ trễ khi ký
+để đổi lấy chữ ký lớn hơn, trong khi các biến thể `s` tối thiểu hóa
+kích thước chữ ký.
 
 ## Vector kiểm thử {#test-vectors}
 
-Các vector kiểm thử NIST ACVP bao phủ toàn diện cả hai lược đồ.
-Thời gian chạy của Verum được kiểm chứng chéo với chúng:
+Các vector kiểm thử đáp án biết trước NIST ACVP bao phủ ML-KEM, ML-DSA và
+SLH-DSA:
 
-- ML-KEM: [NIST KAT](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
-- ML-DSA: cùng URL
+- [NIST ACVP post-quantum cryptography](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 
-Các vector hồi quy cho ML-KEM và ML-DSA được bao phủ tại
-`core-tests/security/pq/ml_kem` và `core-tests/security/pq/ml_dsa`,
-cùng với các đặc tả mật mã trong `vcs/specs/L1-core/security/`.
+Các thư mục kiểm thử tuân thủ nằm dưới `core-tests/security/pq/ml_kem`
+và `core-tests/security/pq/ml_dsa` (hiện đang ở trạng thái `unverified` trong
+bảng kiểm kê tuân thủ).
 
 ---
 

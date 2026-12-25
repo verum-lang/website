@@ -2,13 +2,17 @@
 sidebar_position: 8
 title: "pq — 後量子密碼學（ML-KEM、ML-DSA、SPHINCS+）"
 description: "NIST FIPS 203（ML-KEM / Kyber）、FIPS 204（ML-DSA / Dilithium）、FIPS 205（SLH-DSA / SPHINCS+）——後量子 KEM 與數位簽章。"
+status: unverified
+status_detail: "Ring 5（領域層）。純 Verum 實作的 FIPS 203 ML-KEM、FIPS 204 ML-DSA 與 FIPS 205 SLH-DSA；core-tests/security/pq/* 底下的一致性測試套件在一致性清單中仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "39d15f0660e63301"
+canonicalSha256: "bc6a1f13b2a46fa5"
 slug: "/zh-tw/docs/stdlib/security/pq"
 ---
 
 # `core.security.pq` — 後量子密碼學 {#core-security-pq-post-quantum-cryptography}
+
+**Ring 5（`domain`）— 純 Verum NIST 後量子金鑰封裝與數位簽章**
 
 :::info{title="純 Verum 實作"}
 
@@ -37,7 +41,7 @@ Verum 內建 2024 年 8 月定案的全部三項 NIST 後量子標準：
 
 ## 何時需要後量子密碼學？ {#when-do-i-need-pq-crypto}
 
-就目前的生產環境 TLS 1.3 與 QUIC 而言：請使用**混合式**的 `X25519MLKEM768` 進行金鑰交換。這正是 `core.net.tls` 預設協商的機制（網路框架規範第 6.11 節）。
+就目前的生產環境 TLS 1.3 與 QUIC 而言：請使用**混合式**的 `X25519MLKEM768` 進行金鑰交換，`core.net.tls` 直接支援此機制並與傳統 ECDHE 並用。
 
 混合式意味著：同時執行 X25519 與 ML-KEM-768，並透過 HKDF 結合兩者的共享秘密。只要其中**任一**方案依然安全，整體通訊即具備安全性——提供雙重保險以同時抵禦：
 
@@ -51,10 +55,8 @@ Verum 內建 2024 年 8 月定案的全部三項 NIST 後量子標準：
 全部三個後量子模組皆直接以純 Verum 實作，無任何 C/C++ 中介層或外部 FFI 相依性：
 
 - `core/security/pq/ml_kem.vr` — FIPS 203 ML-KEM-512/768/1024，於 `core.hash.crypto.sha3`（`Sha3_256`、`Sha3_512`、`Shake128`、`Shake256`）與 `core.random.secure` 之上實作 NTT 多項式算術。
-- `core/security/pq/ml_dsa.vr` — FIPS 204 ML-DSA-44/65/87，具備 NTT 算術、拒絕取樣（rejection sampling）與避險簽章（hedged signing）。
+- `core/security/pq/ml_dsa.vr` — FIPS 204 ML-DSA-44/65/87，具備 NTT 算術、拒絕取樣（rejection sampling）、避險／決定性簽章，以及具上下文繫結的簽章／驗證。
 - `core/security/pq/sphincs_plus.vr` — FIPS 205 SLH-DSA，涵蓋全部 12 組參數集（SHA-2 與 SHAKE、`s`/`f`），採用嚴格疊代式、零遞迴的 treehash 建構。
-
-未來可透過目標感知（target-aware）的編譯器內建原語，在相同的 Verum API 之下疊加硬體加速 SIMD 路徑，而無需修改呼叫端程式碼或引入原生 C 程式庫。
 
 ---
 
@@ -181,7 +183,7 @@ fn example() -> Result<(), Heap<Error>> {
 
     // alice_shared == bob_shared
     assert_eq(alice_shared.as_slice(), bob_shared.as_slice());
-    Ok(())
+    Result.Ok(())
 }
 ```
 
@@ -250,7 +252,10 @@ mount core.security.pq.ml_dsa.{
     // 操作函式
     ml_dsa_keygen,
     ml_dsa_sign,
+    ml_dsa_sign_deterministic,
+    ml_dsa_sign_with_context,
     ml_dsa_verify,
+    ml_dsa_verify_with_context,
 };
 
 public type MlDsaKeyPair is {
@@ -267,22 +272,31 @@ public type MlDsaSignature is {
 public fn ml_dsa_keygen(variant: MlDsaVariant) -> Result<MlDsaKeyPair, PqError>;
 public fn ml_dsa_sign(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
     -> Result<MlDsaSignature, PqError>;
+public fn ml_dsa_sign_deterministic(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
+    -> Result<MlDsaSignature, PqError>;
+public fn ml_dsa_sign_with_context(
+    variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte], context: &[Byte],
+) -> Result<MlDsaSignature, PqError>;
 public fn ml_dsa_verify(variant: MlDsaVariant, public_key: &[Byte],
                      message: &[Byte], signature: &[Byte]) -> Result<Bool, PqError>;
+public fn ml_dsa_verify_with_context(
+    variant: MlDsaVariant, public_key: &[Byte],
+    message: &[Byte], context: &[Byte], signature: &[Byte],
+) -> Result<Bool, PqError>;
 ```
 
 請注意 `ml_dsa_verify` 回傳 `Result<Bool, PqError>`：
 
-- `Ok(true)` — 簽章有效。
-- `Ok(false)` — 簽章無效（格式正確但驗證未通過）。
-- `Err(…)` — 輸入格式錯誤（金鑰/簽章長度不符、後端錯誤）。
+- `Result.Ok(true)` — 簽章有效。
+- `Result.Ok(false)` — 簽章無效（格式正確但驗證未通過）。
+- `Result.Err(…)` — 輸入格式錯誤（金鑰/簽章長度不符）。
 
 ### 快速範例 {#quick-example}
 
 ```verum
-mount core.security.pq.ml_dsa.{MlDsaVariant, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
+mount core.security.pq.ml_dsa.{MlDsaVariant, PqError, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
 
-fn example() -> Result<(), Heap<Error>> {
+fn example() -> Result<(), PqError> {
     let v = MlDsaVariant.MlDsa65;
 
     // 簽章端
@@ -293,7 +307,7 @@ fn example() -> Result<(), Heap<Error>> {
     // 驗證端（獨立的另一方，已持有 kp.public_key）
     let ok = ml_dsa_verify(v, &kp.public_key, message, &sig.bytes)?;
     assert_eq(ok, true);
-    Ok(())
+    Result.Ok(())
 }
 ```
 
@@ -417,38 +431,17 @@ ML-DSA 提供的是簽署者身分的*不可否認性*，但**不**具備防重�
 
 ---
 
-## 效能 {#performance}
+## 效能特性 {#performance-characteristics}
 
-### ML-KEM-768 {#ml-kem-768}
-
-| 操作 | 參考執行期實作 | 硬體加速版 |
-|---|---|---|
-| 金鑰產生（keygen） | 約 50 µs | 約 15 µs |
-| 封裝（encapsulate） | 約 60 µs | 約 18 µs |
-| 解封裝（decapsulate） | 約 70 µs | 約 22 µs |
-
-執行時間約比 X25519 ECDH 慢 5–20 倍，但仍處於亞毫秒等級。
-
-### ML-DSA-65 {#ml-dsa-65}
-
-| 操作 | 參考執行期實作 | 硬體加速版 |
-|---|---|---|
-| 金鑰產生（keygen） | 約 150 µs | 約 50 µs |
-| 簽章（平均） | 約 400 µs | 約 120 µs |
-| 驗證（verify） | 約 180 µs | 約 55 µs |
-
-由於避險簽章中的拒絕取樣迴圈，簽章延遲的變異度較大（最高可達數毫秒）。在大量訊息簽署場景下可獲得良好的攤銷效能。
-
----
+這三種方案皆透過純 Verum 的 NTT、SHA-2 與 SHA-3/SHAKE 實作執行，不依賴任何外部 C 程式庫。ML-KEM 操作在原生程式碼中屬於亞毫秒等級（比 X25519 ECDH 慢數倍）；ML-DSA 簽章因拒絕取樣迴圈而具有可變延遲；SLH-DSA `f` 變體以較大的簽章體積換取較低的簽章延遲，而 `s` 變體則將簽章大小最小化。
 
 ## 測試向量 {#test-vectors}
 
-NIST ACVP 測試向量全面涵蓋了這兩種方案。Verum 的執行期實作已針對這些向量進行交叉驗證：
+已發布的 NIST ACVP 已知答案測試向量涵蓋了 ML-KEM、ML-DSA 與 SLH-DSA：
 
-- ML-KEM：[NIST KAT](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
-- ML-DSA：同上網址
+- [NIST ACVP post-quantum cryptography](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 
-ML-KEM 與 ML-DSA 的回歸測試向量涵蓋於 `core-tests/security/pq/ml_kem` 與 `core-tests/security/pq/ml_dsa`，並與 `vcs/specs/L1-core/security/` 中的密碼學規範並行。
+一致性測試目錄位於 `core-tests/security/pq/ml_kem` 與 `core-tests/security/pq/ml_dsa`（目前在一致性清單中為 `unverified`）。
 
 ---
 

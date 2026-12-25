@@ -2,9 +2,11 @@
 sidebar_position: 9
 title: "Transport — çift yönlü bayt protokolü"
 description: "WeftTransport — iptal duyarlı okumalar, aşama son süreleri ve genel TcpStream uygulamasıyla List<Byte> üzerinde soyut çift yönlü bayt protokolü."
+status: unverified
+status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline ve TcpStream genel uygulaması core.net.weft.transport içinde yer alır; INVENTORY.md dosyasında alt modül başına özel bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "9aa3516251634965"
+canonicalSha256: "f3253ef7d79af55b"
 slug: "/tr/docs/stdlib/net/weft/transport"
 ---
 
@@ -42,19 +44,19 @@ public type WeftTransport is protocol {
     /// Bir çerçevenin sahipliğini alın ve her bayt yazıldığında başarı döndürün.
     async fn write_frame(&mut self, bytes: List<Byte>) -> Result<(), IoError>;
 
-    /// Yazma yönünü yarı kapatın (half-close). Anlamlı bir kapatması olmayan
-    /// aktarımlar (vsock loopback, bellek içi taklitler) için no-op izin verilir.
+    /// Yazma yönünü yarı kapatın. Anlamlı bir kapatması olmayan taşıyıcılar
+    /// (vsock geri döngüsü, bellek içi sahte nesneler) için etkisiz işlem izin verilir.
     async fn shutdown_write(&mut self) -> Result<(), IoError>;
 };
 ```
 
-Uygulayıcılar `read_cancellable` üzerinde **mutlaka** iptal duyarlı olmalıdır — dinleyicinin kapatma belirtecinin kullanılabilir okumalara sınırlı sürede ulaşmasını sağlayan şey budur.
+Uygulayıcılar `read_cancellable` üzerinde iptal duyarlı **olmalıdır** — dinleyicinin kapatma belirtecinin kullanılabilir okumalara sınırlı sürede ulaşmasını sağlayan şey budur.
 
-`write_async` ve `write_frame` iptali **yoksayabilir** — bir kez başlayan yanıtların yazımı tamamlanmalıdır. Düzgün kapatmanın (graceful shutdown) sert durdurma aşaması, takılı kalan yazmalar için emniyet sübabıdır.
+`write_async` ve `write_frame` iptali **görmezden gelebilir** — yanıtlar bir kez başladıktan sonra yazmayı tamamlamalıdır. Zarif kapatmanın sert durdurma aşaması, takılı kalan yazmalar için emniyet vanasıdır.
 
 ## Aşama son süreleri ve `WeftReadFuture` {#phase-deadlines-and-weftreadfuture}
 
-`core.net.weft.transport`, `WeftTransport` yanında açıkça son süre duyarlı, iptal edilebilir yoklama temel öğeleri de sağlar:
+`WeftTransport` yanında `core.net.weft.transport`, açık son süre duyarlı ve iptal edilebilir yoklama ilkelleri sağlar:
 
 ```verum
 public type WeftReadError is
@@ -86,7 +88,7 @@ public async fn transport_read_cancellable<T: WeftTransport>(
 ) -> Result<Result<Int, IoError>, CancellationError>;
 ```
 
-`read_deadline(ms)` pozitif bir milisaniye bütçesini mutlak tekdüze bir `Instant` değerine dönüştürür (`0` veya negatif değerler bütçeyi devre dışı bırakarak `Maybe.None` döndürür). `read_until` aracılığıyla `WeftReadFuture` oluşturmak hiçbir G/Ç gerçekleştirmez. Her `poll` çağrısında önce `token.throw_if_cancelled()` yöntemini, ardından `read_deadline_elapsed(deadline, Instant.now())` yöntemini denetler ve yalnızca bundan sonra `poll_transport_read` yöntemini çağırır — böylece hazırlık veya son süre dolumuyla çakışması durumunda iptal öncelik kazanır. `transport_read_cancellable`, `Maybe.None` ile `read_until` çağrısını iç içe `Result<Result<Int, IoError>, CancellationError>` biçimine uyarlar.
+`read_deadline(ms)` pozitif bir milisaniye bütçesini mutlak monotonik bir `Instant` değerine dönüştürür (`0` veya negatif değerler `Maybe.None` döndürerek bütçeyi devre dışı bırakır). `read_until` aracılığıyla `WeftReadFuture` oluşturmak hiçbir G/Ç gerçekleştirmez. Her `poll` çağrısında önce `token.throw_if_cancelled()`, ardından `read_deadline_elapsed(deadline, Instant.now())` denetler ve ancak ondan sonra `poll_transport_read` çağırır — böylece iptal, hazırlık veya son süre dolumuyla çakışırsa öncelik alır. `transport_read_cancellable`, `Maybe.None` ile `read_until` çağrısını iç içe `Result<Result<Int, IoError>, CancellationError>` biçimine uyarlar.
 
 ## `TcpStream` için genel uygulama {#blanket-impl-for-tcpstream}
 
@@ -124,7 +126,7 @@ implement WeftTransport for TcpStream {
 }
 ```
 
-Protokolü `core.net.tcp` modülünden ayrı tanımlamak, `TcpStream` türünün genel bir uygulamayla `WeftTransport` protokolünü benimsemesini sağlarken TLS bağdaştırıcılarına ve özel aktarımlara tek bir bağlama noktası sunar.
+Protokolü `core.net.tcp` modülünden ayrı tanımlamak, `TcpStream` türünün genel bir uygulamayla `WeftTransport` edinmesine olanak tanırken TLS bağdaştırıcılarına ve özel taşıyıcılara tek bir bağlanma noktası verir.
 
 ## Diğer uygulayıcılar {#other-implementors}
 
@@ -132,26 +134,26 @@ Protokolü `core.net.tcp` modülünden ayrı tanımlamak, `TcpStream` türünün
 |---|---|---|
 | `TcpStream` | `core.net.tcp` | `core.net.weft.transport` içinde genel uygulama. |
 | `TlsTransport` | `core.net.weft.tls` | Kurulmuş bir `TlsStream` akışını HTTP ve WebSocket çalıştırıcılarına sunar. |
-| Özel / taklit aktarımlar | Kullanıcı veya test kodu | `WeftTransport` uygulayan herhangi bir tür (örneğin testler için bellek içi boru) `serve_http1` ve `WsSession` ile çalışır. |
+| Özel / sahte taşıyıcılar | Kullanıcı veya test kodu | `WeftTransport` uygulayan herhangi bir tür (örneğin testler için bellek içi boru) `serve_http1` ve `WsSession` ile çalışır. |
 
 Unix etki alanı soketi (`UnixStream`), vsock ve QUIC çift yönlü akış `WeftTransport` uygulamaları `core.net.weft` içine dahil değildir.
 
-## Bayt türündeki arabellekler {#byte-typed-buffers}
+## Bayt türündeki tamponlar {#byte-typed-buffers}
 
-`WeftTransport`, `poll_transport_read`, `read_cancellable`, `write_async` ve `write_frame` boyunca uçtan uca `List<Byte>` geçirerek `AsyncRead` ve `AsyncWrite` ile `await` başına sıfır öğe dönüşümüyle doğrudan eşleşir.
+`WeftTransport`; `poll_transport_read`, `read_cancellable`, `write_async` ve `write_frame` boyunca uçtan uca `List<Byte>` geçirir; her `await` noktasında sıfır öğe dönüşümüyle `AsyncRead` ve `AsyncWrite` ile doğrudan eşleşir.
 
 ## İptal sözleşmesi {#cancellation-contract}
 
-`read_cancellable` içinde dış `Result<_, CancellationError>` iptali taşır: belirteç tetiklendiğinde `WeftReadFuture.poll`, `WeftReadError.Cancelled(reason)` döndürür ve `transport_read_cancellable` bunu `Result.Err(reason)` değerine eşler. İç `Result<Int, IoError>` normal okuma sonucunu taşır: okunan bayt sayısı veya bir G/Ç hatası; `0` değeri EOF / temiz kapanış anlamına gelir.
+`read_cancellable` içinde dış `Result<_, CancellationError>` iptali taşır: belirteç tetiklendiğinde `WeftReadFuture.poll` `WeftReadError.Cancelled(reason)` döndürür ve `transport_read_cancellable` bunu `Result.Err(reason)` değerine eşler. İç `Result<Int, IoError>` normal okuma sonucunu taşır: okunan bayt sayısı veya bir G/Ç hatası (`0`, EOF / temiz kapanışı gösterir).
 
-Bekleyen yoklamalar arasında `WeftReadFuture` çağırıcının `Waker` nesnesini uyandırır; böylece bir aktarım hazırlık olayı gelmese bile iptal ve aşama son süreleri işbirlikçi yoklama altında gözlemlenebilir kalır; bu işbirlikçi yeniden yoklama, park edilmiş bir reaktör uyandırması değildir ve belirli bir uyandırma gecikmesi garanti etmez.
+Bekleyen yoklamalar arasında `WeftReadFuture` çağıranın `Waker` nesnesini uyandırır; böylece bir taşıyıcı hazırlık olayı gelmese bile iptal ve aşama son süreleri işbirlikçi yoklama altında gözlemlenebilir kalır; bu işbirlikçi yeniden yoklama park edilmiş bir reaktör uyandırması değildir ve belirli bir uyandırma gecikmesi garanti etmez.
 
-`write_async` ve `write_frame` bir dış iptal kanalı sunmaz — çalışma zamanı bir arabelleği çekirdeğe teslim ettiğinde onu geri çekmek yarış durumuna yol açar. Sert kapatma sırasında bir yazmanın kesilmesi gerektiğinde, dinleyici sonraki yazmaların başarısız olması ve bağlantı görevinin çıkabilmesi için soketi yarı kapatmak üzere `shutdown_write` çağırır.
+`write_async` ve `write_frame` dış bir iptal kanalı sunmaz — çalışma zamanı bir tamponu çekirdeğe teslim ettikten sonra geri çekmek yarış durumuna açıktır. Sert kapatma sırasında bir yazmanın kesilmesi gerektiğinde, dinleyici soketi yarı kapatmak için `shutdown_write` çağırır; böylece sonraki yazmalar başarısız olur ve bağlantı görevi sonlanabilir.
 
-## Durum {#status}
+## Bilinen sınırlamalar {#known-limitations}
 
-- **Uygulama**: `WeftTransport` protokolü, `WeftReadFuture` / `read_until` / `read_deadline` yardımcıları, genel `TcpStream` uygulaması ve `TlsTransport` bağdaştırıcısı.
-- **Sınırlamalar**: Unix etki alanı soketleri, vsock ve QUIC çift yönlü akışlar için yerleşik `WeftTransport` bağdaştırıcıları kullanılamaz; `WeftReadFuture` reaktör park etme yerine işbirlikçi yeniden yoklamaya dayanır.
+- Unix etki alanı soketleri, vsock ve QUIC çift yönlü akışları için yerleşik `WeftTransport` bağdaştırıcıları `core.net.weft` içinde yer almaz.
+- `WeftReadFuture`, bekleyen okumalar arasında son süreleri ve iptali denetlerken park edilmiş reaktör uyandırmaları yerine işbirlikçi yeniden yoklamaya dayanır.
 
 ## İlgili belgeler {#related-documentation}
 

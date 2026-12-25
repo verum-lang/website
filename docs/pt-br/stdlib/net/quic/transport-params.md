@@ -1,62 +1,63 @@
 ---
 sidebar_position: 5
 title: "Parâmetros de transporte QUIC (RFC 9000 §18)"
-description: "Layout na rede, catálogo completo de parâmetros, teorema de limites V9 e disciplina de codificação/decodificação."
+description: "Layout na rede, catálogo completo de parâmetros de transporte da RFC 9000, validação de limites e API de codificação/decodificação."
+status: unverified
+status_detail: "A codificação, decodificação e verificações de limites da RFC 9000 §18.2 para parâmetros de transporte estão implementadas em core.net.quic.transport_params; core-tests/net/quic/transport_params permanece atualmente não verificada em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "811f0058c02de8df"
+canonicalSha256: "389899b7b7dfe4f8"
 slug: "/pt-br/docs/stdlib/net/quic/transport-params"
 ---
 
 # Parâmetros de transporte QUIC — RFC 9000 §18 {#quic-transport-parameters-rfc-9000-18}
 
 Os parâmetros de transporte são trocados dentro da extensão TLS 1.3
-`quic_transport_parameters` (ID 57). Cada parâmetro é:
+`quic_transport_parameters` (ID `57`). Cada parâmetro é codificado como uma
+tripla `(id, length, value)`:
 
-```
+```text
 Transport Parameter {
     Parameter ID (i),
-    Parameter Length (i),     ← comprimento em bytes do valor
+    Parameter Length (i),     // comprimento em bytes do valor
     Parameter Value (..),
 }
 ```
 
-Parâmetros escalares codificam seu valor como um varint QUIC dentro da
-região de valor; parâmetros de sinalizador (flag) têm valor de comprimento zero; parâmetros
-complexos (`preferred_address`) carregam uma subestrutura.
+Parâmetros escalares carregam um varint QUIC dentro da região de valor;
+parâmetros de sinalizador (flag) carregam um valor de comprimento zero;
+`preferred_address` carrega um registro binário composto.
 
-Uma nova conexão impõe seus limites locais de recebimento imediatamente. O crédito
-remoto de envio começa em zero. Após autenticar os parâmetros de transporte do par,
-chame `install_peer_parameters(params)` em `QuicConnectionSm<Handshaking>` para
-instalar os limites iniciais de bytes e fluxos do par. O método retorna
-`Result<(), QuicError>`, rejeitando uma chamada repetida ou um conjunto de parâmetros que falhe
-na verificação de limites.
+Uma conexão impõe seus limites locais de recebimento imediatamente enquanto o
+crédito remoto de envio começa em zero. Após autenticar os parâmetros de
+transporte do par, chame `install_peer_parameters(params)` em
+`QuicConnectionSm<Handshake>` para instalar os limites iniciais de bytes e
+fluxos; chamadas repetidas ou limites inválidos retornam
+`Result.Err(QuicError)`.
 
 ## Catálogo de parâmetros {#parameter-catalogue}
 
-| ID | Nome | Tipo | Padrão | Portador |
-|----:|------|------|--------|----------|
-| 0x00 | `original_destination_connection_id` | CID (≤ 20 bytes) | ausente | apenas servidor |
-| 0x01 | `max_idle_timeout` | varint ms | 0 (desabilitado) | ambos |
-| 0x02 | `stateless_reset_token` | 16 bytes | ausente | apenas servidor |
-| 0x03 | `max_udp_payload_size` | varint | 65527 | ambos (≥ 1200) |
-| 0x04 | `initial_max_data` | varint | 0 | ambos |
-| 0x05 | `initial_max_stream_data_bidi_local` | varint | 0 | ambos |
-| 0x06 | `initial_max_stream_data_bidi_remote` | varint | 0 | ambos |
-| 0x07 | `initial_max_stream_data_uni` | varint | 0 | ambos |
-| 0x08 | `initial_max_streams_bidi` | varint | 0 | ambos (≤ 2⁶⁰) |
-| 0x09 | `initial_max_streams_uni` | varint | 0 | ambos (≤ 2⁶⁰) |
-| 0x0A | `ack_delay_exponent` | varint u8 | 3 | ambos (≤ 20) |
-| 0x0B | `max_ack_delay` | varint ms | 25 | ambos (< 16384) |
-| 0x0C | `disable_active_migration` | flag | ausente | ambos |
-| 0x0D | `preferred_address` | struct | ausente | apenas servidor |
-| 0x0E | `active_connection_id_limit` | varint | 2 | ambos (≥ 2) |
-| 0x0F | `initial_source_connection_id` | CID | obrigatório | ambos |
-| 0x10 | `retry_source_connection_id` | CID | ausente | apenas servidor após Retry |
-| 0x20 | `max_datagram_frame_size` | varint | ausente | ambos (RFC 9221) |
-| 0x2AB2 | `grease_quic_bit` | flag | ausente | ambos (RFC 9287) |
-
-O tipo é `core.net.quic.transport_params.TransportParams`:
+| ID | Nome | Tipo na rede | Padrão | Portador |
+| ---: | --- | --- | --- | --- |
+| `0x00` | `original_destination_connection_id` | CID (≤ 20 B) | ausente | Somente servidor |
+| `0x01` | `max_idle_timeout` | varint ms | `0` (desabilitado) | Ambos |
+| `0x02` | `stateless_reset_token` | 16 bytes | ausente | Somente servidor |
+| `0x03` | `max_udp_payload_size` | varint | `65527` | Ambos (≥ `1200`) |
+| `0x04` | `initial_max_data` | varint | `0` | Ambos |
+| `0x05` | `initial_max_stream_data_bidi_local` | varint | `0` | Ambos |
+| `0x06` | `initial_max_stream_data_bidi_remote` | varint | `0` | Ambos |
+| `0x07` | `initial_max_stream_data_uni` | varint | `0` | Ambos |
+| `0x08` | `initial_max_streams_bidi` | varint | `0` | Ambos (≤ `2⁶⁰`) |
+| `0x09` | `initial_max_streams_uni` | varint | `0` | Ambos (≤ `2⁶⁰`) |
+| `0x0A` | `ack_delay_exponent` | varint `UInt8` | `3` | Ambos (≤ `20`) |
+| `0x0B` | `max_ack_delay` | varint ms | `25` | Ambos (`< 16384`) |
+| `0x0C` | `disable_active_migration` | flag | ausente | Ambos |
+| `0x0D` | `preferred_address` | registro composto | ausente | Somente servidor |
+| `0x0E` | `active_connection_id_limit` | varint | `2` | Ambos (≥ `2`) |
+| `0x0F` | `initial_source_connection_id` | CID | obrigatório | Ambos |
+| `0x10` | `retry_source_connection_id` | CID | ausente | Somente servidor após Retry |
+| `0x20` | `max_datagram_frame_size` | varint | ausente | Ambos (RFC 9221) |
+| `0x2AB2` | `grease_quic_bit` | flag | ausente | Ambos (RFC 9287) |
 
 ```verum
 public type TransportParams is {
@@ -82,106 +83,82 @@ public type TransportParams is {
 };
 ```
 
-`TransportParams.defaults()` retorna os padrões da RFC 9000 §18.2. Os campos do registro
-têm escopo restrito a `core.net.quic`; chamadores externos constroem valores por meio de
-`defaults()`, `client_defaults()`, `server_defaults()` ou `decode(...)`.
+Os campos têm escopo restrito a `core.net.quic`; chamadores externos constroem
+instâncias via `defaults()`, `client_defaults()`, `server_defaults()` ou
+`decode(...)`.
 
-## Teorema de limites (V9) {#bounds-theorem-v9}
+## Validação de limites da RFC 9000 §18.2 {#rfc-9000-18-2-bounds-validation}
 
-`core.net.quic.transport_params.TransportParams.bounds_ok()` impõe
-as restrições da §18.2 que DEVEM valer para todo conjunto válido de parâmetros:
+`TransportParams.bounds_ok(&self) -> Bool` verifica todos os limites
+normativos:
 
-```
-initial_max_streams_bidi     ≤ 2^60    (MAX_STREAMS_LIMIT)
-initial_max_streams_uni      ≤ 2^60
-ack_delay_exponent           ≤ 20      (MAX_ACK_DELAY_EXPONENT)
-max_ack_delay                < 16384 ms
-active_connection_id_limit   ≥ 2       (MIN_ACTIVE_CID_LIMIT)
-max_udp_payload_size         ≥ 1200    (MIN_MAX_UDP_PAYLOAD_SIZE)
-```
-
-O decodificador público verifica esses limites antes de retornar `TransportParams`. O maior atraso de confirmação aceito é de 16383 milissegundos.
-
-A decodificação rejeita um ID de parâmetro repetido, incluindo um ID desconhecido. Um único parâmetro desconhecido é ignorado. Se o comprimento declarado exceder os bytes disponíveis, a decodificação retorna `TpError.Truncated`. Varints malformados retornam `TpError.VarintFailure`; comprimentos fixos ou de flag incorretos (ou bytes excedentes dentro de um valor varint) retornam `TpError.InvalidLength`; valores numéricos inválidos ou IDs duplicados retornam `TpError.InvalidValue`.
-
-## Codificação na rede {#wire-encoding}
-
-Cada parâmetro escalar consiste em três varints aninhados: identificador, comprimento e valor.
-Exemplo exato em bytes de um bloco mínimo de parâmetros de servidor com
-`max_idle_timeout=0 ms`, `max_udp_payload_size=1200 B` e
-`initial_max_data=5`:
-
-```
-0x01 0x01 0x00                ← max_idle_timeout = 0
-0x03 0x02 0x44 0xB0           ← max_udp_payload_size = 1200
-0x04 0x01 0x05                ← initial_max_data = 5
+```text
+initial_max_streams_bidi   <= 2^60   (MAX_STREAMS_LIMIT)
+initial_max_streams_uni    <= 2^60
+ack_delay_exponent         <= 20     (MAX_ACK_DELAY_EXPONENT)
+max_ack_delay_ms           <  16384  (valor máximo aceito: 16383 ms)
+active_connection_id_limit >= 2      (MIN_ACTIVE_CID_LIMIT)
+max_udp_payload_size       >= 1200   (MIN_MAX_UDP_PAYLOAD_SIZE)
 ```
 
-O `max_udp_payload_size` de 1200 bytes transborda para um varint de 2 bytes:
-2 bits superiores `01` (prefixo de 14 bits) + valor de 14 bits 0x4B0 → bytes na rede
-`0x44 0xB0` (0x4000 | 0x04B0).
+`decode` verifica `bounds_ok()` antes de retornar `Result.Ok(params)` e
+impõe higiene estrita na rede:
 
-Parâmetros de corpo vazio (`disable_active_migration`, `grease_quic_bit`)
-emitem `[id_varint, 0x00]`:
+- IDs de parâmetro duplicados (incluindo IDs desconhecidos) são rejeitados com `TpError.InvalidValue`; uma única ocorrência de um ID desconhecido é ignorada conforme RFC 9000 §18.1.
+- Comprimentos declarados além do fim do buffer retornam `TpError.Truncated`.
+- Varints malformados retornam `TpError.VarintFailure`; comprimentos fixos/de flag inválidos ou bytes residuais dentro de um valor varint retornam `TpError.InvalidLength`.
 
+## Exemplos de codificação na rede {#wire-encoding-examples}
+
+Parâmetros escalares são codificados como três varints (`id`, `length`,
+`value`):
+
+```text
+0x01 0x01 0x00           // max_idle_timeout = 0
+0x03 0x02 0x44 0xB0      // max_udp_payload_size = 1200 (0x4000 | 0x04B0)
+0x04 0x01 0x05           // initial_max_data = 5
 ```
-0x0C 0x00                     ← disable_active_migration presente
-0x6A 0xB2 0x00                ← grease_quic_bit (id 0x2AB2 → varint de 2 bytes)
+
+Parâmetros de sinalizador são codificados com um byte de comprimento zero:
+
+```text
+0x0C 0x00                // disable_active_migration
+0x6A 0xB2 0x00           // grease_quic_bit (ID 0x2AB2 como varint de 2 bytes)
 ```
 
-O ID aplicado por GREASE `grease_quic_bit` (0x2AB2) é codificado como um varint QUIC
-de 2 bytes: 2 bits superiores `01` (prefixo de 14 bits) mais o valor 0x2AB2 → bytes na rede
-`0x6A 0xB2`. Veja [`transport_params_encode_kat`](#references)
-e [`rfc9000_transport_params_roundtrip`](#references).
+### `PreferredAddress` (`0x0D`) {#preferredaddress-0x0d}
 
-## Endereço preferencial {#preferred-address}
-
-Parâmetro 0x0D exclusivo do servidor que transporta uma sugestão de migração:
-
-```
-PreferredAddress {
+```verum
+public type PreferredAddress is {
     ipv4_addr: [Byte; 4],
     ipv4_port: UInt16,
     ipv6_addr: [Byte; 16],
     ipv6_port: UInt16,
-    connection_id: ConnectionId,            ← byte de comprimento + bytes do CID
+    connection_id: ConnectionId,
     stateless_reset_token: [Byte; 16],
-}
+};
 ```
 
-Tanto IPv4 quanto IPv6 podem ser preenchidos com zeros para indicar "não oferecido". O comprimento
-do CID é um único byte seguido pelos bytes do CID. Veja
-[`preferred_address_roundtrip`](#references).
+Um endereço IPv4 ou IPv6 todo zerado indica que essa família não é oferecida.
 
-## API {#api}
-
-`TransportParams.defaults()` constrói os padrões da RFC para parâmetros ausentes.
-`TransportParams.client_defaults()` e `TransportParams.server_defaults()`
-constroem os anúncios locais usados pelos construtores de endpoint, incluindo
-suas janelas de conexão e por fluxo. `encode(params: &TransportParams, out: &mut List<Byte>)`
-aceita qualquer um dos perfis ou o empréstimo retornado pelo método `transport_params()` das opções.
-`decode(buf: &[Byte])` retorna `Result<TransportParams, TpError>`.
+## Exemplo de codificação / decodificação {#encode-decode-example}
 
 ```verum
 mount core.collections.list.{List};
 mount core.net.quic.api.{QuicClientOptions};
-mount core.net.quic.transport_params.{encode, decode};
+mount core.net.quic.transport_params.{encode, decode, TpError};
 
-fn main() {
+fn roundtrip_params() -> Result<(), TpError> {
     let opts = QuicClientOptions.default();
     let mut wire: List<Byte> = [];
     encode(opts.transport_params(), &mut wire);
-    let parsed = decode(wire.as_slice()).unwrap();
+    let parsed = decode(wire.as_slice())?;
     assert(parsed.bounds_ok());
+    Result.Ok(())
 }
 ```
 
-## Referências {#references}
+## Veja também {#see-also}
 
-- `vcs/specs/L2-standard/net/quic/transport_params_defaults.vr`
-- `vcs/specs/L2-standard/net/quic/transport_params_bounds.vr`
-- `vcs/specs/L2-standard/net/quic/transport_params_encode_kat.vr`
-- `vcs/specs/L2-standard/net/quic/transport_params_optionals_roundtrip.vr`
-- `vcs/specs/L2-standard/net/quic/rfc9000_transport_params_roundtrip.vr`
-- `vcs/specs/L2-standard/net/quic/preferred_address_roundtrip.vr`
-- `vcs/specs/L2-standard/net/quic/v9_transport_params_theorem.vr`
+- [Visão geral de `core.net.quic`](/pt-br/docs/stdlib/net/quic/) — mapa de módulos e status.
+- [Extensões TLS 1.3](/pt-br/docs/stdlib/net/tls/extensions) — extensão ID `57` carregando os parâmetros de transporte codificados.

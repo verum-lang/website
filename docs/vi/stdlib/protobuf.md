@@ -1,245 +1,232 @@
 ---
 title: "core.protobuf — Bộ mã hóa/giải mã định dạng dây Protocol Buffers"
-description: "Bộ mã hóa / giải mã cấp thấp cho định dạng dây Protocol Buffers chuẩn tắc (google.protobuf của Google). Mã hóa tag / varint / cố định / phân định độ dài với trình đọc dạng luồng Cursor và các hàm trợ giúp xem không sao chép."
+description: "Bộ mã hóa định dạng dây Protocol Buffers cấp thấp và bộ giải mã luồng ProtobufCursor với các nguyên thủy varint, ZigZag, độ rộng cố định và phân định độ dài có giới hạn."
 status: regression-only
 locale: "vi"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "c78847b78dd5578a"
+canonicalSha256: "3850675744460df0"
 slug: "/vi/docs/stdlib/protobuf"
 ---
 
 # `core.protobuf` — Bộ mã hóa/giải mã định dạng dây Protocol Buffers {#core-protobuf-protocol-buffers-wire-format-codec}
 
-Bộ mã hóa / giải mã cấp thấp cho định dạng dây Protocol Buffers chuẩn tắc.
-Đủ để tự xây dựng thủ công bố cục thông điệp cho máy khách và máy chủ gRPC
-hoặc Connect, tích hợp với các dịch vụ bên ngoài giao tiếp bằng protobuf,
-hoặc triển khai các giao thức nhị phân chuyên biệt tái sử dụng từ vựng đóng
-khung varint / phân định độ dài.
+`core.protobuf` cung cấp một bộ mã hóa cấp thấp và bộ giải mã dạng luồng cho [định dạng dây Protocol Buffers](https://protobuf.dev/programming-guides/encoding/) ở **Vòng 5 (domain)**. Mô-đun này mang lại cho bạn các nguyên thủy tầng dây cần thiết để dựng phong bì gRPC/Connect, tương tác liên thông với các dịch vụ protobuf bên ngoài, hoặc đóng khung giao thức nhị phân tùy chỉnh mà không cần kéo theo bộ sinh mã.
 
-Mô-đun này không cung cấp tính năng sinh mã theo lược đồ từ tệp `.proto`;
-`core.protobuf` chủ ý dừng lại ở tầng dây để người gọi có thể kết hợp nó với
-bất kỳ ADT nào mình chọn.
+Việc sinh mã `.proto` theo lược đồ được giữ có chủ ý bên ngoài mô-đun này — hãy kết hợp trực tiếp `core.protobuf` với các kiểu Verum thông thường.
 
-## Căn chỉnh đặc tả {#spec-alignment}
+## Khởi động nhanh: mã hóa và giải mã một thông điệp {#quick-start-encode-and-decode-a-message}
 
-| Khía cạnh | Tài liệu gốc |
-|---------|-----------|
-| Định dạng dây | [Đặc tả định dạng dây Protocol Buffers của Google](https://protobuf.dev/programming-guides/encoding/) |
-| Mã hóa Varint | Cơ số 128 little-endian; MSB = bit tiếp nối |
-| Mã hóa số nguyên có dấu ZigZag | `(n << 1) ^ (n >> 31)` (32-bit), `(n << 1) ^ (n >> 63)` (64-bit) |
-| Fixed32 / Fixed64 | `bitcast` IEEE 754 cho `float` / `double`; little-endian |
-| Phân định độ dài | Tiền tố độ dài varint, sau đó là `len` byte thô |
-| Kiểu dây nhóm (3, 4) | Bị từ chối — chỉ dành cho proto2, đã bị loại bỏ theo đặc tả |
-
-## Bố cục mô-đun {#module-layout}
-
-| Mô-đun con | Mục đích |
-|-----------|---------|
-| `core.protobuf.wire` | `WireType`, bộ mã hóa/giải mã varint / ZigZag / cố định / phân định độ dài, `Cursor` |
-| `core.protobuf.error` | `ProtobufError`, `DecodeResult<T> = Result<T, ProtobufError>` |
-
-## Các kiểu dây {#wire-types}
-
-| Giá trị dây | Biến thể | Dùng cho |
-|------------|---------|----------|
-| 0 | `WireType.Varint` | `int32`, `int64`, `uint32`, `uint64`, `bool`, `enum`, `sint32`, `sint64` |
-| 1 | `WireType.Fixed64` | `fixed64`, `sfixed64`, `double` |
-| 2 | `WireType.LengthDelim` | `string`, `bytes`, thông điệp nhúng, lặp đóng gói |
-| 3 | *(không có biến thể — bị từ chối)* | bắt đầu nhóm proto2; `WireType` không mô hình hóa nó và `WireType.from_u8` trả về `ProtobufError.UnsupportedGroup` |
-| 4 | *(không có biến thể — bị từ chối)* | kết thúc nhóm proto2; như trên |
-| 5 | `WireType.Fixed32` | `fixed32`, `sfixed32`, `float` |
+Ví dụ này mã hóa một thông điệp gồm các trường varint, số nguyên có dấu ZigZag, chuỗi và fixed64, sau đó giải mã nó bằng `Cursor` (bí danh tái xuất của `ProtobufCursor`) đồng thời bỏ qua các trường chưa biết:
 
 ```verum
-public type WireType is
-    | Varint
-    | Fixed64
-    | LengthDelim
-    | Fixed32;
-```
-
-## Mã hóa thẻ (Tag) {#tag-encoding}
-
-Một thẻ là một varint bằng `(field_number << 3) | wire_type`:
-
-```verum
-public fn tag_value(field_number: UInt32, wire_type: WireType) -> UInt32;
-public fn write_tag(out: &mut List<Byte>, field_number: UInt32, wire_type: WireType);
-```
-
-Số hiệu trường `0` được dành riêng (quá trình giải mã từ chối nó bằng
-`ProtobufError.InvalidFieldNumber(0)`).
-
-## API bộ mã hóa {#encoder-api}
-
-```verum
-public fn write_varint(out: &mut List<Byte>, value: UInt64);
-
-public fn write_sint32(out: &mut List<Byte>, value: Int32);   // ZigZag + varint
-public fn write_sint64(out: &mut List<Byte>, value: Int64);
-
-public fn write_fixed32(out: &mut List<Byte>, value: UInt32);
-public fn write_fixed64(out: &mut List<Byte>, value: UInt64);
-
-public fn write_float32(out: &mut List<Byte>, value: Float);
-public fn write_float64(out: &mut List<Byte>, value: Float);
-
-public fn write_bool(out: &mut List<Byte>, value: Bool);
-
-public fn write_string(out: &mut List<Byte>, value: &Text);
-public fn write_bytes(out: &mut List<Byte>, value: &[Byte]);
-```
-
-Quy tắc:
-
-- `write_string` / `write_bytes` gắn thêm varint độ dài ở đầu, sau đó nối
-  các byte thô (không xác thực lại UTF-8 khi ghi — bề mặt `Text` bảo đảm
-  UTF-8 ngay từ khi khởi tạo).
-- `write_float32` / `write_float64` phát ra mẫu bit IEEE 754 thông qua
-  `to_bits` + `write_fixed32 / _64` — không chồng lấn (zero-aliasing),
-  không chuyển đổi vòng qua `Text`.
-- Việc cấu thành một thông điệp đầy đủ tuân thủ nghiêm ngặt thứ tự thẻ-trước-tải-sau:
-
-```verum
-// message M { int32 f1 = 1; string f2 = 2; fixed64 f3 = 3; }
-let mut out: List<Byte> = [];
-write_tag(&mut out, 1, WireType.Varint);       write_varint(&mut out, 150_u64);
-write_tag(&mut out, 2, WireType.LengthDelim);  write_string(&mut out, &"hello");
-write_tag(&mut out, 3, WireType.Fixed64);      write_fixed64(&mut out, 0xDEAD_BEEF_u64);
-```
-
-## Mã hóa varint có dấu ZigZag {#zigzag-signed-varint-encoding}
-
-```text
-encoded = (n << 1) ^ (n >> 31)     // sint32
-encoded = (n << 1) ^ (n >> 63)     // sint64
-```
-
-Được triển khai bởi bốn hàm trợ giúp thuần túy:
-
-```verum
-public fn encode_zigzag_32(n: Int32) -> UInt32;
-public fn encode_zigzag_64(n: Int64) -> UInt64;
-public fn decode_zigzag_32(n: UInt32) -> Int32;
-public fn decode_zigzag_64(n: UInt64) -> Int64;
-```
-
-`write_sint32` / `write_sint64` kết hợp `encode_zigzag_*` với
-`write_varint`; `read_sint32` / `read_sint64` kết hợp phép nghịch đảo.
-
-## API bộ giải mã (cấp thấp) {#decoder-api-low-level}
-
-```verum
-public fn read_varint(buf: &[Byte], pos: Int) -> Result<(UInt64, Int), ProtobufError>;
-public fn read_sint32(buf: &[Byte], pos: Int) -> Result<(Int32, Int), ProtobufError>;
-public fn read_sint64(buf: &[Byte], pos: Int) -> Result<(Int64, Int), ProtobufError>;
-public fn read_fixed32(buf: &[Byte], pos: Int) -> Result<(UInt32, Int), ProtobufError>;
-public fn read_fixed64(buf: &[Byte], pos: Int) -> Result<(UInt64, Int), ProtobufError>;
-```
-
-Mỗi hàm trả về `(decoded_value, new_pos)` để người gọi có thể nối tiếp
-các lượt đọc từ cùng một bộ đệm mà không cần tự quản lý biến vị trí tường minh.
-`new_pos - pos` là số byte đã tiêu thụ.
-
-## Trình đọc dạng luồng — `Cursor` {#streaming-reader-cursor}
-
-```verum
-public type Cursor is {
-    buf: &[Byte],
-    pos: Int,
+mount core.protobuf.{
+    Cursor, DecodeResult, WireType,
+    write_fixed64, write_sint32, write_string, write_tag, write_varint,
 };
 
-let mut cursor = Cursor.new(&buf);
-while !cursor.at_end() {
-    let (field, wire_type) = cursor.read_tag()?;
-    match (field, wire_type) {
-        (1, WireType.Varint)      => handle_f1(cursor.read_varint()?),
-        (2, WireType.LengthDelim) => handle_f2(cursor.read_string()?),
-        (3, WireType.Fixed64)     => handle_f3(cursor.read_fixed64()?),
-        (_, wt)                   => cursor.skip(wt)?,   // chuyển tiếp các trường không xác định
+type Event is {
+    id: UInt64,
+    delta: Int32,
+    label: Text,
+    trace_bits: UInt64,
+};
+
+fn encode_event(ev: &Event) -> List<Byte> {
+    let mut out: List<Byte> = List.new();
+    write_tag(&mut out, 1_u32, WireType.Varint);       write_varint(&mut out, ev.id);
+    write_tag(&mut out, 2_u32, WireType.Varint);       write_sint32(&mut out, ev.delta);
+    write_tag(&mut out, 3_u32, WireType.LengthDelim);  write_string(&mut out, &ev.label);
+    write_tag(&mut out, 4_u32, WireType.Fixed64);      write_fixed64(&mut out, ev.trace_bits);
+    out
+}
+
+fn decode_event(wire: &[Byte]) -> DecodeResult<Event> {
+    let mut cursor = Cursor.new(wire);
+    let mut ev = Event { id: 0_u64, delta: 0_i32, label: "", trace_bits: 0_u64 };
+    while !cursor.at_end() {
+        let (field, wt) = cursor.read_tag()?;
+        match (field, wt) {
+            (1_u32, WireType.Varint)      => { ev.id = cursor.read_varint()?; }
+            (2_u32, WireType.Varint)      => { ev.delta = cursor.read_sint32()?; }
+            (3_u32, WireType.LengthDelim) => { ev.label = cursor.read_string()?; }
+            (4_u32, WireType.Fixed64)     => { ev.trace_bits = cursor.read_fixed64()?; }
+            (_, other_wt)                 => { cursor.skip(other_wt)?; }
+        }
     }
+    Result.Ok(ev)
 }
 ```
 
-Bảng tham chiếu phương thức của Cursor:
+## Bố cục mô-đun {#module-layout}
 
-| Phương thức | Trả về |
-|--------|---------|
-| `read_tag()` | `(field_number: UInt32, wire_type: WireType)` |
-| `read_varint()` / `read_sint32` / `read_sint64` | số nguyên đã giải mã |
-| `read_fixed32` / `read_fixed64` | đã giải mã theo little-endian |
-| `read_bool()` | `Bool` từ varint (`0` ↔ `false`, khác 0 ↔ `true`) |
-| `read_string()` | `Text` đã xác thực UTF-8 (sinh `InvalidUtf8` khi đầu vào lỗi) |
-| `read_bytes()` | `List<Byte>` được sở hữu |
-| `read_length_delim_view()` | `(offset: Int, len: Int)` — chế độ xem không sao chép vào `buf` |
-| `skip(wire_type)` | tiến qua một trường có hình dạng không xác định |
-| `at_end()` | `Bool` — đúng khi `pos == buf.len()` |
+| Mô-đun | Thành phần xuất ra |
+| --- | --- |
+| `core.protobuf` | Tái xuất ở gốc: `WireType`, `Cursor` (bí danh của `ProtobufCursor`), `tag_value`, `write_tag`, `write_varint`, `write_sint32`, `write_sint64`, `write_fixed32`, `write_fixed64`, `write_float32`, `write_float64`, `write_bool`, `write_string`, `write_bytes`, `read_varint`, `read_sint32`, `read_sint64`, `read_fixed32`, `read_fixed64`, `encode_zigzag_32`, `encode_zigzag_64`, `decode_zigzag_32`, `decode_zigzag_64`, `ProtobufError`, `DecodeResult`. |
+| `core.protobuf.wire` | Mô-đun định nghĩa cho `ProtobufCursor`, `WireType`, **`MAX_LENGTH_DELIM`**, và mọi hàm mã hóa/giải mã. |
+| `core.protobuf.error` | `ProtobufError` và `DecodeResult<T> is Result<T, ProtobufError>`. |
 
-Dạng `read_length_delim_view` là đường dẫn tối quan trọng về hiệu năng
-cho các bộ giải mã gRPC / Connect không sao chép — người gọi cắt lát trực tiếp
-vào bộ đệm nguồn thay vì cấp phát một `List<Byte>` mới.
+## Các kiểu dây và thẻ {#wire-types-and-tags}
+
+`WireType` mô hình hóa bốn kiểu dây protobuf đang hoạt động và từ chối tường minh các thẻ nhóm proto2 đã lỗi thời (`3` và `4`):
+
+| Giá trị dây | Biến thể `WireType` | Kiểu trường Protobuf |
+| --- | --- | --- |
+| `0` | `WireType.Varint` | `int32`, `int64`, `uint32`, `uint64`, `bool`, `enum`, `sint32`, `sint64` |
+| `1` | `WireType.Fixed64` | `fixed64`, `sfixed64`, `double` |
+| `2` | `WireType.LengthDelim` | `string`, `bytes`, thông điệp nhúng, trường lặp đóng gói |
+| `3`, `4` | *(bị từ chối)* | Bắt đầu/kết thúc nhóm proto2 lỗi thời — `WireType.from_u8` trả về `ProtobufError.UnsupportedGroup` |
+| `5` | `WireType.Fixed32` | `fixed32`, `sfixed32`, `float` |
+| `6+` | *(bị từ chối)* | `WireType.from_u8` trả về `ProtobufError.InvalidWireType(b)` |
+
+Các phương thức và hàm trợ giúp thẻ:
+
+- `WireType.to_u8(&self) -> UInt8`
+- `WireType.from_u8(b: UInt8) -> Result<WireType, ProtobufError>`
+- `tag_value(field_number: UInt32, wire_type: WireType) -> UInt32` — tính `(field_number << 3) | wire_type.to_u8()`
+- `write_tag(out: &mut List<Byte>, field_number: UInt32, wire_type: WireType)` — phát ra `tag_value` dưới dạng varint
+
+Số trường `0` được đặc tả protobuf dành riêng; `read_tag` từ chối nó với `ProtobufError.InvalidFieldNumber(0)`.
+
+## API bộ mã hóa {#encoder-api}
+
+Mọi bộ mã hóa đều nối các byte little-endian vào `out: &mut List<Byte>`:
+
+| Hàm | Chữ ký | Mã hóa dây |
+| --- | --- | --- |
+| `write_varint` | `fn write_varint(out: &mut List<Byte>, value: UInt64)` | Varint không dấu cơ số 128 (1–10 byte). |
+| `write_sint32` | `fn write_sint32(out: &mut List<Byte>, value: Int32)` | ZigZag 32-bit + varint. |
+| `write_sint64` | `fn write_sint64(out: &mut List<Byte>, value: Int64)` | ZigZag 64-bit + varint. |
+| `write_fixed32` | `fn write_fixed32(out: &mut List<Byte>, value: UInt32)` | Số nguyên little-endian 4 byte. |
+| `write_fixed64` | `fn write_fixed64(out: &mut List<Byte>, value: UInt64)` | Số nguyên little-endian 8 byte. |
+| `write_float32` | `fn write_float32(out: &mut List<Byte>, value: Float)` | Mẫu bit IEEE 754 `f32` qua `@intrinsic("f32_to_bits", value as Float32)` + `write_fixed32`. |
+| `write_float64` | `fn write_float64(out: &mut List<Byte>, value: Float)` | Mẫu bit IEEE 754 `f64` qua `@intrinsic("f64_to_bits", value)` + `write_fixed64`. |
+| `write_bool` | `fn write_bool(out: &mut List<Byte>, value: Bool)` | Varint `1_u64` hoặc `0_u64`. |
+| `write_string` | `fn write_string(out: &mut List<Byte>, value: &Text)` | Độ dài byte varint + các byte UTF-8 thô. |
+| `write_bytes` | `fn write_bytes(out: &mut List<Byte>, value: &[Byte])` | Độ dài byte varint + các byte thô. |
+
+Các hàm trợ giúp chuyển đổi ZigZag thuần túy cũng được xuất ra:
+
+- `encode_zigzag_32(n: Int32) -> UInt32` và `decode_zigzag_32(n: UInt32) -> Int32`
+- `encode_zigzag_64(n: Int64) -> UInt64` và `decode_zigzag_64(n: UInt64) -> Int64`
+
+## Các hàm giải mã phi trạng thái {#stateless-decoder-functions}
+
+Mỗi bộ giải mã cấp thấp nhận `buf: &[Byte]` và độ lệch byte `pos: Int`, trả về `Result<(T, Int), ProtobufError>` gồm giá trị đã giải mã và vị trí con trỏ đã cập nhật:
+
+| Hàm | Chữ ký | Xác thực |
+| --- | --- | --- |
+| `read_varint` | `fn read_varint(buf: &[Byte], pos: Int) -> Result<(UInt64, Int), ProtobufError>` | Giới hạn 10 byte; từ chối các bit tràn ở byte thứ 10 (`(b & 0x7F) > 1`) bằng `ProtobufError.VarintOverflow` để các mã hóa không chuẩn tắc không thể bí danh hóa các giá trị `UInt64`. |
+| `read_sint32` | `fn read_sint32(buf: &[Byte], pos: Int) -> Result<(Int32, Int), ProtobufError>` | Varint + giải mã ZigZag 32-bit. |
+| `read_sint64` | `fn read_sint64(buf: &[Byte], pos: Int) -> Result<(Int64, Int), ProtobufError>` | Varint + giải mã ZigZag 64-bit. |
+| `read_fixed32` | `fn read_fixed32(buf: &[Byte], pos: Int) -> Result<(UInt32, Int), ProtobufError>` | Đọc little-endian 4 byte; `UnexpectedEof` nếu còn ít hơn 4 byte. |
+| `read_fixed64` | `fn read_fixed64(buf: &[Byte], pos: Int) -> Result<(UInt64, Int), ProtobufError>` | Đọc little-endian 8 byte; `UnexpectedEof` nếu còn ít hơn 8 byte. |
+
+:::note{title="Chưa có các hàm trợ giúp read_float32 / read_float64"}
+`core.protobuf.wire` cung cấp `write_float32` và `write_float64`, nhưng hiện chưa có các hàm đọc tương ứng `read_float32` và `read_float64`. Hãy giải mã các trường float/double IEEE 754 bằng cách đọc mẫu bit thô với `read_fixed32` hoặc `read_fixed64` (hoặc `Cursor.read_fixed32` / `Cursor.read_fixed64`) rồi chuyển đổi các bit trong mã bên gọi.
+:::
+
+## Trình đọc dạng luồng — `ProtobufCursor` (`Cursor`) {#streaming-reader-protobufcursor-cursor}
+
+`ProtobufCursor` (được tái xuất tại `core.protobuf` dưới tên `Cursor`) sở hữu một bản sao `buf: List<Byte>` và theo dõi `pos: Int`. **Cả `buf` lẫn `pos` đều là riêng tư (private)** — hãy kiểm tra tiến độ con trỏ qua `position()` và `at_end()`, và đọc các lát cắt nhúng qua `read_length_delim_view()`.
+
+```verum
+// Được định nghĩa trong core.protobuf.wire (các trường là private):
+public type ProtobufCursor is {
+    buf: List<Byte>,
+    pos: Int,
+};
+```
+
+| Phương thức | Chữ ký | Hành vi |
+| --- | --- | --- |
+| `ProtobufCursor.new` | `fn new(buf: &[Byte]) -> ProtobufCursor` | Sao chép `buf` vào một `List<Byte>` nội bộ (`List.from_slice(buf)`) bắt đầu tại `pos = 0`. |
+| `at_end` | `fn at_end(&self) -> Bool` | `true` khi `position() >= buf.len()`. |
+| `position` | `fn position(&self) -> Int` | Độ lệch byte hiện tại tính từ đầu bộ đệm. |
+| `read_tag` | `fn read_tag(&mut self) -> Result<(UInt32, WireType), ProtobufError>` | Giải mã varint thẻ, xác thực kiểu dây, từ chối số trường `0`. |
+| `read_varint` | `fn read_varint(&mut self) -> Result<UInt64, ProtobufError>` | Đọc varint 64-bit không dấu. |
+| `read_sint32` / `read_sint64` | `fn read_sint32(&mut self) -> Result<Int32, ProtobufError>` / `-> Result<Int64, ProtobufError>` | Đọc varint có dấu ZigZag. |
+| `read_fixed32` / `read_fixed64` | `fn read_fixed32(&mut self) -> Result<UInt32, ProtobufError>` / `-> Result<UInt64, ProtobufError>` | Đọc số nguyên little-endian 4 byte hoặc 8 byte. |
+| `read_bool` | `fn read_bool(&mut self) -> Result<Bool, ProtobufError>` | Đọc varint (`0` là `false`, khác 0 là `true`). |
+| `read_length_delim_view` | `fn read_length_delim_view(&mut self) -> Result<(Int, Int), ProtobufError>` | Xác thực độ dài so với `MAX_LENGTH_DELIM` và biên bộ đệm, dịch `pos`, và trả về các độ lệch `(start, len)` mà không cấp phát bản sao. |
+| `read_string` | `fn read_string(&mut self) -> Result<Text, ProtobufError>` | Đọc lát cắt phân định độ dài và xác thực UTF-8 (`InvalidUtf8` nếu byte không hợp lệ). |
+| `read_bytes` | `fn read_bytes(&mut self) -> Result<List<Byte>, ProtobufError>` | Đọc lát cắt phân định độ dài vào một `List<Byte>` có sở hữu. |
+| `skip` | `fn skip(&mut self, wire_type: WireType) -> Result<(), ProtobufError>` | Tiến qua một trường có kiểu dây đã cho. |
+
+### Giới hạn an toàn cho đầu vào thù địch (`MAX_LENGTH_DELIM`) {#hostile-input-safety-cap-maxlengthdelim}
+
+`core.protobuf.wire.MAX_LENGTH_DELIM` là **`32 * 1024 * 1024`** (32 MiB) và phải được mount từ `core.protobuf.wire` (không được tái xuất tại gốc `core.protobuf`). `read_length_delim_view` phòng thủ trước các cuộc tấn công hết bộ nhớ (OOM) và tràn số nguyên qua ba lớp:
+
+1. Từ chối độ dài dây vượt quá `Int.MAX` (trả về `LengthTooLarge` với `declared: -1` và `limit: MAX_LENGTH_DELIM`).
+2. Từ chối độ dài dây vượt quá `MAX_LENGTH_DELIM` trước mọi cấp phát (trả về `LengthTooLarge`).
+3. Kiểm tra `pos + len` để phát hiện cuộn vòng và vượt biên bộ đệm (trả về `InvalidLength`).
+
+## Thông điệp nhúng và chuyển tiếp trường chưa biết {#embedded-messages-and-unknown-field-forwarding}
+
+Vì các trường bộ đệm và độ lệch của `ProtobufCursor` là riêng tư, hãy giữ lát cắt `wire: &[Byte]` gốc bên cạnh `cursor` khi giải mã thông điệp lồng nhau hoặc bảo toàn nguyên vẹn từng byte các trường chưa biết:
+
+```verum
+mount core.protobuf.{Cursor, DecodeResult, WireType, write_tag};
+
+/// Giải mã thông điệp lồng nhau phân định độ dài mà không sao chép lát cắt trước.
+fn decode_embedded(wire: &[Byte], cursor: &mut Cursor) -> DecodeResult<Cursor> {
+    let (start, len) = cursor.read_length_delim_view()?;
+    Result.Ok(Cursor.new(&wire[start..start + len]))
+}
+
+/// Chuyển tiếp nguyên văn một trường chưa biết sang bộ đệm protobuf đầu ra.
+fn forward_unknown(
+    wire: &[Byte],
+    cursor: &mut Cursor,
+    out: &mut List<Byte>,
+    field: UInt32,
+    wt: WireType,
+) -> DecodeResult<()> {
+    let start = cursor.position();
+    cursor.skip(wt)?;
+    let end = cursor.position();
+    write_tag(out, field, wt);
+    out.extend_from_slice(&wire[start..end]);
+    Result.Ok(())
+}
+```
 
 ## Mô hình lỗi {#error-model}
+
+`ProtobufError` cài đặt `Display`, `Debug`, `PartialEq`, và `Eq`, còn `DecodeResult<T>` là `Result<T, ProtobufError>`:
 
 ```verum
 public type ProtobufError is
     | UnexpectedEof
     | VarintOverflow
     | InvalidWireType(UInt8)
-    | InvalidLength { declared: Int, available: Int }
+    | InvalidLength { public(in super) declared: Int, public(in super) available: Int }
+    | LengthTooLarge { public(in super) declared: Int, public(in super) limit: Int }
     | InvalidUtf8
     | InvalidFieldNumber(UInt64)
-    | LengthTooLarge { declared: Int, limit: Int }
     | UnsupportedGroup;
-
-public type DecodeResult<T> is Result<T, ProtobufError>;
 ```
 
-| Biến thể | Khi nào |
-|---------|------|
-| `UnexpectedEof` | Trình đọc chạm cuối bộ đệm ở giữa trường |
-| `VarintOverflow` | Chuỗi tiếp nối varint vượt quá 10 byte (giới hạn đặc tả) |
-| `InvalidWireType { bits }` | 3 bit thấp không thuộc `{0,1,2,3,4,5}` |
-| `InvalidLength { declared, available }` | Tiền tố phân định độ dài > phần bộ đệm còn lại |
-| `InvalidUtf8` | `read_string` thất bại khi xác thực giá trị vô hướng Unicode |
-| `InvalidFieldNumber(0)` | Số hiệu trường 0 (được đặc tả dành riêng) |
-| `UnsupportedGroup` | Kiểu dây 3 hoặc 4 (các nhóm proto2 đã lỗi thời) |
+| Biến thể | Tải trọng | Khi nào được trả về |
+| --- | --- | --- |
+| `UnexpectedEof` | *(không có)* | Đầu vào kết thúc giữa thẻ, giữa varint, hoặc giữa trường cố định. |
+| `VarintOverflow` | *(không có)* | Varint vượt quá 10 byte hoặc mang các bit cao không hợp lệ ở byte thứ 10. |
+| `InvalidWireType` | `(UInt8)` | 3 bit thấp của thẻ nằm ngoài `{0, 1, 2, 3, 4, 5}` (cụ thể là `6` hoặc `7`). |
+| `InvalidLength` | `{ declared: Int, available: Int }` *(phạm vi gói `public(in super)`)* | Tải trọng phân định độ dài vượt quá số byte còn lại trong bộ đệm. |
+| `LengthTooLarge` | `{ declared: Int, limit: Int }` *(phạm vi gói `public(in super)`)* | Độ dài khai báo vượt quá `MAX_LENGTH_DELIM` (32 MiB) hoặc `Int.MAX`. |
+| `InvalidUtf8` | *(không có)* | `read_string` gặp các byte UTF-8 không hợp lệ. |
+| `InvalidFieldNumber` | `(UInt64)` | Thẻ giải mã ra số trường dành riêng `0`. |
+| `UnsupportedGroup` | *(không có)* | Kiểu dây nhóm proto2 lỗi thời `3` hoặc `4`. |
 
-## Lưu ý về hiệu năng {#performance-notes}
+## Trạng thái {#status}
 
-- Đọc / ghi varint là một vòng lặp chặt được giới hạn ở 10 byte (mức trần
-  theo đặc tả để ngăn tràn `UInt64`). `VarintOverflow` kích hoạt nếu đầu vào
-  độc hại giữ bit tiếp nối được bật quá 10 byte.
-- Các thao tác đọc / ghi độ rộng cố định là một lệnh nạp / lưu little-endian
-  duy nhất; trên x86-64 chúng biên dịch thành `MOV` (đường dẫn AOT) hoặc một
-  lệnh sao chép bộ nhớ 4/8 byte (trình thông dịch).
-- `read_length_delim_view` trả về cặp `(offset, len)` để người gọi có thể cắt
-  lát vào bộ đệm đầu vào mà không sao chép — đường dẫn nóng cho gRPC không sao chép.
-- Xác thực UTF-8 trong `read_string` sử dụng cùng DFA như
-  `core.text.text.from_utf8`; có đường dẫn nhanh cho ASCII hợp lệ.
-
-## Chuyển tiếp trường không xác định {#unknown-field-forwarding}
-
-Một máy chủ gRPC triển khai lược đồ phiên bản N phải chuyển tiếp nguyên vẹn
-các trường không xác định từ yêu cầu đến sang các dịch vụ thượng nguồn. Lời gọi
-`Cursor.skip(wire_type)` tiến qua một trường bất kỳ mà không kiểm tra tải
-trọng của nó — kết hợp với việc ghi nhận khoảng bộ đệm đang chạy, điều này
-cho phép người gọi phát lại các byte thô không xác định trong phản hồi.
-
-```verum
-fn forward_unknown(cursor: &mut Cursor, out: &mut List<Byte>, field: UInt32, wt: WireType) -> DecodeResult<()> {
-    let start = cursor.pos;
-    cursor.skip(wt)?;
-    let raw = &cursor.buf[start..cursor.pos];
-    write_tag(out, field, wt);
-    for b in raw { out.push(*b); }
-    Ok(())
-}
-```
+| Tệp | Trạng thái | Ghi chú |
+| --- | --- | --- |
+| `mod.vr` | **undocumented** | Chỉ tái xuất ở gốc. |
+| `error.vr` | **regression-only** | [core-tests/protobuf/error](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/error) — các biến thể `ProtobufError`, ma trận bằng nhau, `Display`, và `Debug`. |
+| `wire.vr` | **stable** | [core-tests/protobuf/wire](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/wire) — `WireType`, varint 10-byte chuẩn tắc, ZigZag, độ rộng cố định, `ProtobufCursor`, `MAX_LENGTH_DELIM`, và `skip` dưới trình thông dịch. |
 
 ## Xem thêm {#see-also}
 
-- [`stdlib/encoding`](/vi/docs/stdlib/encoding) — bộ mã hóa/giải mã JSON / CBOR /
-  MessagePack / Base64 / varint khi định dạng dây không phải là protobuf.
-- [`stdlib/http2`](/vi/docs/stdlib/http2) — tầng truyền tải mà gRPC / Connect chạy trên đó.
-- [Hướng dẫn ngôn ngữ protobuf](https://protobuf.dev/programming-guides/proto3/) của Google
-  về các quy ước lược đồ `.proto`.
+- [`core.encoding`](/vi/docs/stdlib/encoding) — bộ mã hóa/giải mã JSON, Base64, hex, và varint độc lập.
+- [`core.net` / HTTP/2](/vi/docs/stdlib/http2) — đóng khung HTTP/2 được dùng bên dưới gRPC và Connect.
+- [`core.compress`](/vi/docs/stdlib/compress) — nén thông điệp gzip và Zstd.

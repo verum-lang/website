@@ -1,33 +1,52 @@
 ---
 sidebar_position: 24
 title: "search（搜尋）"
-description: "建構強型別搜尋查詢、讀取結果，並將索引連線至 Meilisearch HTTP 配接器。"
+description: "與後端無關的全文檢索與分面搜尋協定（SearchIndex）、具型別查詢／篩選代數，以及 Meilisearch v1 REST 配接器。"
 status: unverified
 locale: "zh-tw"
 canonicalId: "stdlib/search"
-canonicalSha256: "6b8bd9e7a66b3623"
+canonicalSha256: "55a1776e21841325"
 slug: "/zh-tw/docs/stdlib/search"
 ---
 
-# `core.search` {#core-search}
+# `core.search` — 全文檢索與分面搜尋 {#core-search-full-text-and-faceted-search}
 
-一個 `SearchIndex` 代表一個索引。應用程式碼提供 `SearchQuery` 並接收 `SearchResults`。配接器則針對搜尋服務實作相同的協定。標準程式庫提供一個由呼叫端提供的 `HttpClient` 支援的 Meilisearch 配接器。
+`core.search` 在 **Ring 5（領域層）** 定義了與後端無關的搜尋抽象層。應用程式碼使用具型別的 `SearchQuery`、`SearchFilter` 與 `SearchResults` 值針對 `SearchIndex` 協定進行程式設計，並在建構時期選取具體的後端配接器——目前為位於 `core.search.meilisearch` 的 `MeiliClient<C>`，可運作於任何呼叫端提供的 `core.net.http.HttpClient` 之上。
 
-## 文件模型 {#document-model}
+請從根目錄掛載協定型別與建構函式（`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`），並從 `core.search.meilisearch` 掛載 Meilisearch 配接器。
 
-`Document` 有兩個公開欄位。其 `id: Text` 在新增更新（upsert）與刪除時識別該文件；其 `fields: JsonValue` 持有承載資料。Meilisearch 文件請使用 JSON 物件。
-
-## 查詢模型 {#query-model}
-
-以下函式會建立查詢並讀取第一筆結果。應用程式與配接器可以跨模組邊界建構查詢、比對篩選器承載資料並讀取結果。
+## 快速開始 {#quick-start}
 
 ```verum
-mount core.encoding.json.JsonValue;
-mount core.search.types.{SearchFilter, SearchQuery, SearchResults, SortDirection, SortSpec};
+mount core.encoding.json.{JsonMap, JsonValue, json_object, json_string, json_bool};
+mount core.search.{
+    Document, SearchError, SearchFilter, SearchIndex, SearchQuery,
+    SearchResults, SortDirection, SortSpec, index_config_default,
+};
+mount core.search.meilisearch.{MeiliClient, meili_client, meili_config};
+mount core.net.http.HttpClient;
 
-fn release_query() -> SearchQuery {
-    SearchQuery {
-        q: "compiler",
+async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, SearchError> {
+    let cfg = meili_config("http://127.0.0.1:7700", "master-key", "packages");
+    let index: MeiliClient<C> = meili_client(cfg, http);
+
+    // 在查詢前先設定可篩選與可排序的屬性。
+    let mut settings = index_config_default("id");
+    settings.filterable_attributes = ["stable", "language"];
+    settings.sortable_attributes = ["downloads"];
+    index.configure(&settings).await?;
+
+    // 更新或插入文件（針對 Meilisearch，fields 必須為 JSON 物件）。
+    let mut fields = JsonMap.new();
+    fields.insert("name", json_string("verum-http"));
+    fields.insert("language", json_string("verum"));
+    fields.insert("stable", json_bool(true));
+    let docs: List<Document> = [Document { id: "pkg-1", fields: json_object(fields) }];
+    index.upsert_documents(&docs).await?;
+
+    // 執行具篩選、排序與分面統計的查詢。
+    let query = SearchQuery {
+        q: "http",
         filter: Maybe.Some(SearchFilter.Eq { field: "stable", value: JsonValue.JsonBool(true) }),
         sort: [SortSpec { field: "downloads", direction: SortDirection.Desc }],
         facets: ["language"],
@@ -35,52 +54,165 @@ fn release_query() -> SearchQuery {
         offset: 0,
         fields: ["id", "name"],
         highlight: ["name"],
-    }
-}
-
-fn first_hit_id(results: &SearchResults) -> Maybe<Text> {
-    if results.hits.is_empty() { return Maybe.None; }
-    Maybe.Some(results.hits[0].id.clone())
+    };
+    index.search(&query).await
 }
 ```
 
-空的查詢字串會比對所有文件。`search_query_match_all(limit, offset)` 會建構具有空篩選器、排序與投影設定的查詢。頁面大小範圍為 1 至 1000（含），偏移量為非負整數。配接器會將兩者編碼為 JSON 整數。
+## 模組配置 {#module-layout}
 
-| 查詢欄位 | 用途 |
+| 模組 | 匯出內容 |
 | --- | --- |
-| `filter` | 使用 `Eq`、`Gt`、`Gte`、`Lt` 或 `Lte` 比較欄位。使用 `In` 進行成員資格比對，`And` 與 `Or` 組成群組，以及 `Not(Heap.new(filter))` 進行否定。`RawFilter` 則將後端運算式原樣傳遞。 |
-| `sort` | 欄位名稱與排序方向的有序列表。第一個項目為主排序依據。 |
-| `facets` | 要請求比對值計數的屬性。 |
-| `fields` | 要擷取的屬性。從 Meilisearch 取用具識別碼的命中項目時，請在明確投影中包含 `id`。 |
-| `highlight` | 要醒目提示的屬性。當後端提供時，格式化結果會隨附於每個命中項目。 |
+| `core.search` | 根目錄重新匯出 `core.search.types` 的所有型別與輔助函式。 |
+| `core.search.types` | `SearchIndex` 協定、`Document`、`SearchFilter`、`SortDirection`、`SortSpec`、`SearchQuery`、`SearchHit`、`FacetDistribution`、`SearchResults`、`IndexConfig`、`SearchError`、`search_query_match_all`、`index_config_default`。 |
+| `core.search.meilisearch` | 重新匯出 `MeiliConfig`、`MeiliClient`、`meili_config`、`meili_client`、`wait_for_task`。 |
+| `core.search.meilisearch.client` | `SearchIndex` 的 Meilisearch v1 HTTP 實作。 |
 
-## 命中項目與結果 {#hit-results}
+## 文件與查詢模型 {#document-and-query-model}
 
-`SearchHit.id` 用於識別文件。`document` 保留回傳的 JSON，`score` 為選用的浮點數排名分數，而 `formatted` 為選用的 JSON。Meilisearch 同時接受整數與文字文件識別碼；其配接器在強型別命中項目中皆以文字暴露，並在 `document` 中保留原始 JSON。[Meilisearch 搜尋 API](https://www.meilisearch.com/docs/reference/api/search/search-with-post)
+### `Document` {#document}
 
-`SearchResults` 攜帶命中項目、預估總數、頁面偏移量、處理時間（毫秒）以及分面分佈（facet distributions）。每個 `FacetDistribution` 指定一個屬性並持有值／計數配對列表。無效的回應計數與缺乏可用識別碼的命中項目會產生 `SearchError.Backend`。
+`Document` 衍生了 `PartialEq`、`Clone` 與 `Debug`，並公開兩個欄位：
 
-## IndexConfig {#indexconfig}
+| 欄位 | 型別 | 角色 |
+| --- | --- | --- |
+| `id` | `Text` | 用於新增更新（upsert）與刪除的穩定文件識別碼。 |
+| `fields` | `JsonValue` | 建立索引的文件載荷（全文、分面與排序屬性）。以 Meilisearch 為目標時請提供 `JsonValue.JsonObject`。 |
 
-`index_config_default(primary_key)` 會建立具有預設排名規則的索引組態。其公開欄位指定主鍵、可搜尋、可篩選與可排序的屬性、停用詞（stop words）、同義詞、選用的去重（distinct）屬性以及排名規則。同義詞由一個詞彙與一組替代詞列表成對構成。
+### `SearchFilter` {#searchfilter}
 
-## SearchIndex 協定 {#searchindex-protocol}
+`SearchFilter` 衍生了 `Clone` 與 `Debug`，並以明確的後端逃生口（escape hatch）塑模出強型別篩選代數：
 
-| 操作 | 成功時的結果 |
+| 變體 | 載荷 | 語意 |
+| --- | --- | --- |
+| `Eq` | `{ public field: Text, public value: JsonValue }` | `field = value` |
+| `Gt` | `{ public field: Text, public value: JsonValue }` | `field > value` |
+| `Gte` | `{ public field: Text, public value: JsonValue }` | `field >= value` |
+| `Lt` | `{ public field: Text, public value: JsonValue }` | `field < value` |
+| `Lte` | `{ public field: Text, public value: JsonValue }` | `field <= value` |
+| `In` | `{ public field: Text, public values: List<JsonValue> }` | `field IN [values...]` |
+| `And` | `(List<SearchFilter>)` | 所有子述詞的邏輯且（conjunction） |
+| `Or` | `(List<SearchFilter>)` | 所有子述詞的邏輯或（disjunction） |
+| `Not` | `(Heap<SearchFilter>)` | 包裝述詞的邏輯非（negation） |
+| `RawFilter` | `(Text)` | 原封不動傳遞的後端原生篩選運算式（例如地理空間或向量篩選器） |
+
+### `SortDirection` 與 `SortSpec` {#sortdirection-and-sortspec}
+
+- `SortDirection`（`Asc` 或 `Desc`）衍生 `Eq`、`Clone` 與 `Debug`，並提供 `reverse(&self) -> SortDirection`（`Asc.reverse() == Desc`，`Desc.reverse() == Asc`）。
+- `SortSpec`（`{ public field: Text, public direction: SortDirection }`）衍生 `Clone` 與 `Debug`。
+
+### `SearchQuery` {#searchquery}
+
+`SearchQuery` 衍生 `Clone` 與 `Debug`。精化型別在靜態與執行期邊界同時強制執行分頁界限：
+
+| 欄位 | 型別 | 意義 |
+| --- | --- | --- |
+| `q` | `Text` | 自由文字搜尋字串；空字串會比對所有文件。 |
+| `filter` | `Maybe<SearchFilter>` | 限制符合文件集合的選用篩選述詞。 |
+| `sort` | `List<SortSpec>` | 有序排序鍵；第一項為主要排序依據。 |
+| `facets` | `List<Text>` | 欲計算分面值計數的屬性清單。 |
+| `limit` | `Int { >= 1, <= 1000 }` | 此頁最多回傳的命中筆數（含端點 `1..=1000`）。 |
+| `offset` | `Int { >= 0 }` | 非負分頁偏移量。 |
+| `fields` | `List<Text>` | 要回傳的屬性投影（空串列代表所有欄位）。搭配 Meilisearch 使用明確投影時請包含 `"id"`，讓命中解碼能讀取識別碼。 |
+| `highlight` | `List<Text>` | 欲標記醒目的屬性；每筆命中結果會在 `SearchHit.formatted` 內回傳。 |
+
+請使用 `search_query_match_all(limit: Int { >= 1, <= 1000 }, offset: Int { >= 0 }) -> SearchQuery` 建構包含空 `q`、`filter: Maybe.None`，以及空 `sort`、`facets`、`fields` 與 `highlight` 串列的全匹配查詢頁。
+
+## 結果與索引組態 {#results-and-index-configuration}
+
+### `SearchHit`、`FacetDistribution` 與 `SearchResults` {#searchhit-facetdistribution-and-searchresults}
+
+這三個結果型別皆衍生 `Clone` 與 `Debug`，並具有公開欄位：
+
+| 型別 | 欄位 |
 | --- | --- |
-| `search` | 強型別搜尋結果分頁。 |
-| `upsert_documents` | 送出一批文件進行新增更新。 |
-| `delete_document` | 依文件 ID 送出刪除請求。 |
-| `delete_by_filter` | 回傳一個整數。Meilisearch 配接器目前在送出任務時回傳零。實際刪除數量可另外於任務詳情中取得。 |
-| `configure` | 送出索引的設定。 |
-| `health` | 後端健康檢查請求完成。 |
+| `SearchHit` | `id: Text`、`document: JsonValue`、`score: Maybe<Float>`、`formatted: Maybe<JsonValue>` |
+| `FacetDistribution` | `field: Text`、`values: List<(Text, Int)>` |
+| `SearchResults` | `hits: List<SearchHit>`、`estimated_total_hits: Int { >= 0 }`、`offset: Int { >= 0 }`、`facets: List<FacetDistribution>`、`processing_ms: Int { >= 0 }` |
 
-Meilisearch 以非同步方式處理索引變更。成功送出可能早於搜尋結果中實際可見的時間。當您取得任務 UID 時，`wait_for_task` 會輪詢直到任務完成、失敗、取消或逾時。
+### `IndexConfig` {#indexconfig}
 
-## 錯誤介面 {#error-surface}
+`IndexConfig` 衍生 `Clone` 與 `Debug`，具有八個公開欄位：`primary_key: Text`、`searchable_attributes: List<Text>`、`filterable_attributes: List<Text>`、`sortable_attributes: List<Text>`、`stop_words: List<Text>`、`synonyms: List<(Text, List<Text>)>`、`distinct_attribute: Maybe<Text>` 以及 `ranking_rules: List<Text>`。
 
-每個協定操作皆回傳帶有 `SearchError` 的 `Result`。其變體區分網路與後端失敗、無效查詢、遺失的索引或文件、結構描述衝突以及過大的批次。`TooManyDocuments` 會暴露送出的數量與上限。
+`index_config_default(primary_key: Text) -> IndexConfig` 會初始化空的屬性／停用詞／同義詞串列、`distinct_attribute: Maybe.None`，以及預設排序規則 `["words", "typo", "proximity", "attribute", "sort", "exactness"]`。
 
-## 新後端的配接器契約 {#adapter-contract-for-new-backends}
+## `SearchIndex` 協定 {#searchindex-protocol}
 
-為繫結至特定索引的型別實作 `SearchIndex`。將查詢篩選器、排序、投影與分頁轉譯為後端請求。將不支援的篩選器回報為 `SearchError.InvalidQuery` 並保留後端錯誤。同時以有效回覆與格式錯誤的資料測試結果解碼邏輯。
+每個具體的搜尋配接器皆實作下列六個 `async` 方法：
+
+```verum
+public type SearchIndex is protocol {
+    async fn search(&self, query: &SearchQuery) -> Result<SearchResults, SearchError>;
+    async fn upsert_documents(&self, docs: &List<Document>) -> Result<(), SearchError>;
+    async fn delete_document(&self, id: &Text) -> Result<(), SearchError>;
+    async fn delete_by_filter(&self, filter: &SearchFilter) -> Result<Int, SearchError>;
+    async fn configure(&self, config: &IndexConfig) -> Result<(), SearchError>;
+    async fn health(&self) -> Result<(), SearchError>;
+};
+```
+
+| 方法 | 成功合約 |
+| --- | --- |
+| `search` | 執行具型別查詢並回傳經驗證的 `SearchResults` 分頁。 |
+| `upsert_documents` | 提交一批文件；主鍵與既有文件相符者會被替換。 |
+| `delete_document` | 依主鍵 `id` 提交刪除單一文件。 |
+| `delete_by_filter` | 刪除符合 `filter` 的文件並回傳數量（見下方 Meilisearch 非同步說明）。 |
+| `configure` | 套用索引設定；不支援的設定會依配接器規則忽略。 |
+| `health` | 以輕量級往返探測後端可用性。 |
+
+## 錯誤分類 {#error-taxonomy}
+
+`SearchError` 實作 `Display`、`Debug`、`PartialEq` 與 `Eq`：
+
+| 變體 | 載荷 | 意義 |
+| --- | --- | --- |
+| `Network` | `(Text)` | 連線至搜尋服務時發生傳輸層或 HTTP 用戶端失敗。 |
+| `InvalidQuery` | `(Text)` | 格式錯誤或後端不支援的查詢或篩選條件。 |
+| `IndexNotFound` | `(Text)` | 目標索引不存在（由 Meilisearch 從 HTTP 404 對應而來）。 |
+| `DocumentNotFound` | `(Text)` | 請求的文件識別碼不存在。 |
+| `SchemaConflict` | `(Text)` | 索引結構描述或主鍵衝突。 |
+| `TooManyDocuments` | `{ public count: Int, public limit: Int }` | 批次新增更新超過後端的文件數量上限。 |
+| `Backend` | `(Text)` | 非 2xx 後端回應、格式錯誤的 JSON、負數回應計數、缺少命中 ID，或任務失敗／逾時。 |
+
+## Meilisearch v1 配接器（`core.search.meilisearch`） {#meilisearch-v1-adapter-core-search-meilisearch}
+
+`core.search.meilisearch` 使用任何 `C: HttpClient` 在 [Meilisearch v1 REST API](https://www.meilisearch.com/docs/reference/api/search/search-with-post) 之上實作 `SearchIndex`。請求會透過 `Authorization: Bearer <api_key>` 進行驗證、設定 `Accept: application/json`，並攜帶 `User-Agent: verum-meilisearch/0.1`。
+
+| 項目 | 簽章 | 說明 |
+| --- | --- | --- |
+| `MeiliConfig` | *（私有欄位；`@derive(Clone, Debug)`）* | 端點 `base_url`、`api_key`、`index_uid` 與 `timeout_ms: Int { >= 1 }`。 |
+| `meili_config` | `fn meili_config(base_url: Text, api_key: Text, index_uid: Text) -> MeiliConfig` | 建構預設 `timeout_ms = 10_000` 的組態。 |
+| `MeiliClient<C>` | `<C: HttpClient>`（`@derive(Clone, Debug)`） | 包裝 `MeiliConfig` 與 `HttpClient` 的具體 `SearchIndex` 配接器。 |
+| `meili_client` | `fn meili_client<C: HttpClient>(config: MeiliConfig, http: C) -> MeiliClient<C>` | 建構 `MeiliClient`。 |
+| `wait_for_task` | `async fn wait_for_task<C: HttpClient>(client: &MeiliClient<C>, task_uid: Int, timeout_s: Int) -> Result<(), SearchError>` | 每秒輪詢 `GET /tasks/{task_uid}` 直到狀態為 `"succeeded"`；若為 `"failed"`、`"canceled"`、未知狀態或逾時則回傳 `SearchError.Backend`。 |
+
+### 線路行為與回應驗證 {#wire-behavior-and-response-validation}
+
+- `search` 送出 `POST /indexes/{uid}/search`，將 `limit` 與 `offset` 編碼為 JSON 整數、`sort` 項目編碼為 `"field:asc"` / `"field:desc"`、`fields` 編碼為 `attributesToRetrieve`，並將 `highlight` 編碼為 `attributesToHighlight`。字串與整數型的命中 `id` 欄位皆會被接受並以 `Text` 呈現，同時在 `SearchHit.document` 中保留原始命中 JSON。`_rankingScore` 對應至 `score`，`_formatted` 對應至 `formatted`。負數計數（`estimatedTotalHits`/`totalHits`、`offset`、`processingTimeMs` 或分面計數）以及缺少字串或整數 `id` 的命中結果皆會回傳 `SearchError.Backend`。
+- `upsert_documents` 送出 `POST /indexes/{uid}/documents`（空的 `docs` 串列會直接於本地成功返回，不發送 HTTP 呼叫）。當 `Document.fields` 為 `JsonValue.JsonObject` 時，配接器會從 `Document.id` 插入 `"id"`。
+- `delete_document` 送出 `DELETE /indexes/{uid}/documents/{id}`；`delete_by_filter` 送出 `POST /indexes/{uid}/documents/delete`；`configure` 針對非空設定欄位送出 `PATCH /indexes/{uid}/settings`；`health` 送出 `GET /health`。
+
+:::warning{title="目前 Meilisearch 配接器限制"}
+- **`SearchIndex` 方法不會暴露非同步任務 UID：** Meilisearch 會非同步執行索引變更並回傳 `{ "taskUid": ... }`。`upsert_documents`、`delete_document`、`delete_by_filter` 與 `configure` 目前會捨棄該回應主體（`delete_by_filter` 一律回傳 `Result.Ok(0)`）。若要透過 `wait_for_task` 阻塞等待索引可見性，請另行從 Meilisearch 的 `/tasks` 端點取得 `task_uid`。
+- **`MeiliConfig.timeout_ms` 尚未接線至 HTTP 傳輸層：** `MeiliClient` 會將請求委派給呼叫端的 `HttpClient`，而不會從 `MeiliConfig.timeout_ms` 附加逐請求逾時。請在傳給 `meili_client` 的 `HttpClient` 實例上設定請求逾時。
+- **僅支援物件文件：** `upsert_documents` 僅在 `Document.fields` 為 `JsonValue.JsonObject` 時才會注入 `Document.id`；非物件值會原封不動傳遞，並將遭 Meilisearch 拒絕。
+:::
+
+## 實作新的後端配接器 {#implementing-a-new-backend-adapter}
+
+若要新增另一個搜尋引擎配接器，請為繫結至單一索引的型別實作 `SearchIndex`：將 `SearchFilter`、`SortSpec`、欄位投影與分頁轉譯為後端請求；透過 `SearchError.InvalidQuery` 回報不支援的篩選器；在 `SearchError.Backend` 中保留後端狀態碼與錯誤主體；並同時驗證有效與格式錯誤的回應載荷。
+
+## 狀態 {#status}
+
+| 檔案 | 狀態 | 備註 |
+| --- | --- | --- |
+| `mod.vr` | **undocumented** | 僅根目錄重新匯出。 |
+| `types.vr` | **unverified** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — 具型別查詢、篩選、結果、組態與錯誤定義。 |
+| `meilisearch/client.vr` | **undocumented** | 在 `HttpClient` 之上實作 `SearchIndex` 的 Meilisearch v1 REST 配接器。 |
+
+## 延伸閱讀 {#see-also}
+
+- [`core.encoding`](/zh-tw/docs/stdlib/encoding) — `JsonValue`、`JsonMap`、`encode` 與 `decode`。
+- [`core.net`](/zh-tw/docs/stdlib/net) — `HttpClient`、`Request`、`Response` 與 `Method`。
+- [`core.storage`](/zh-tw/docs/stdlib/storage) — 遵循相同配接器模式的物件儲存協定。
+- [`core.cache`](/zh-tw/docs/stdlib/cache) — 遵循相同配接器模式的快取協定。

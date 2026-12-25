@@ -1,51 +1,53 @@
 ---
 sidebar_position: 2
 title: "HTTP/3 訊框（RFC 9114 §7）"
-description: "請求、回應與控制串流上每種 HTTP/3 訊框型別的位元組精確線路配置。"
+description: "每種 HTTP/3 訊框型別的線路配置、串流合法性規則、SETTINGS 識別碼、單向串流前綴與 GOAWAY 語意。"
+status: unverified
+status_detail: "HTTP/3 訊框編解碼器與串流型別輔助函式已實作於 core.net.h3.{frame, settings}；core-tests/net/h3/frame 目前在 INVENTORY.md 中為未驗證狀態（基本 DATA、GOAWAY 與控制串流前綴檢查於 core-tests/net/h3 中執行）。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "144379506a04d945"
+canonicalSha256: "b0eef6387c63ed4d"
 slug: "/zh-tw/docs/stdlib/net/http3/frames"
 ---
 
 # HTTP/3 訊框 — RFC 9114 §7 {#http-3-frames-rfc-9114-7}
 
-每個 HTTP/3 訊框皆具備以下共通結構：
+每個 HTTP/3 訊框皆共用 RFC 9114 §7.1 的線路格式：
 
-```
+```text
 HTTP/3 Frame Format {
-    Type (i),              ← QUIC varint
-    Length (i),            ← QUIC varint：有效負載位元組數
+    Type (i),              // QUIC 可變長度整數
+    Length (i),            // QUIC 可變長度整數：載荷位元組長度
     Frame Payload (..),
 }
 ```
 
-訊框透過以下三種串流傳遞：
+訊框透過三種 QUIC 串流類別傳遞：
 
-- **控制串流（Control stream）** — 由通訊雙方各自開啟一次、帶有串流型別前綴 `0x00` 的單向串流；承載 `SETTINGS`、`CANCEL_PUSH`、`GOAWAY` 與 `MAX_PUSH_ID`。
-- **請求 / 回應串流（Request / response streams）** — 由用戶端發起的雙向 QUIC 串流（串流 ID 為 `4 × N`，最高至 `2⁶² − 4`）；承載 `DATA`、`HEADERS` 與（伺服器 → 用戶端）`PUSH_PROMISE`。
-- **推送串流（Push stream）** — 由伺服器發起的單向串流，以串流型別前綴 `0x01` 後接 `push_id` varint 開頭；承載 `HEADERS` 與 `DATA`。
+- **控制串流（Control stream）** — 以串流型別 `0x00` 為前綴的單向串流，每個對端開啟一次；承載 `SETTINGS`、`CANCEL_PUSH`、`GOAWAY` 與 `MAX_PUSH_ID`。
+- **請求／回應串流（Request / response streams）** — 用戶端發起的雙向串流（ID 為 `4 * N`）；承載 `DATA`、`HEADERS` 以及（由伺服器傳給用戶端的）`PUSH_PROMISE`。
+- **推送串流（Push streams）** — 由伺服器發起、以串流型別 `0x01` 後接 `push_id` 為前綴的單向串流；承載 `HEADERS` 與 `DATA`。
 
-Type 與 Length 皆為 QUIC 變長整數（RFC 9000 §16）。請求或控制串流上的未知訊框型別「必須（MUST）」被忽略（RFC 9114 §7.2.8）。來自 RFC 8701 的 GREASE 訊框型別 `0x1F × N + 0x21` 即用於驗證此規範。
+請求或控制串流上的未知訊框型別會依 RFC 9114 §7.2.8 保留為 `H3Frame.ReservedFrame` 並予以忽略（包含 GREASE 型別 `0x1F * N + 0x21`）。
 
 ## 訊框目錄 {#frame-catalogue}
 
-| 型別 | 名稱 | 控制串流 | 請求串流 | 語意 |
-|-----:|------|:-------:|:-------:|------|
-| 0x00 | `DATA` | — | ✓ | 主體位元組串流 |
-| 0x01 | `HEADERS` | — | ✓ | 經 QPACK 編碼的欄位區段 |
-| 0x03 | `CANCEL_PUSH` | ✓ | — | 拒絕伺服器推送（`push_id` varint） |
-| 0x04 | `SETTINGS` | ✓ | — | 參數清單 `(id, value)` varint 配對 |
-| 0x05 | `PUSH_PROMISE` | — | ✓ | 伺服器推送宣告（`push_id` + 標頭） |
-| 0x07 | `GOAWAY` | ✓ | — | 優雅關閉（`stream_id` 或 `push_id`） |
-| 0x0D | `MAX_PUSH_ID` | ✓ | — | 提高推送額度（`max_push_id`） |
-| 任意 | `ReservedFrame` | 兩者皆可 | 兩者皆可 | 直接穿透；依 RFC 9114 §7.2.8 忽略 |
+| 型別 | 名稱 | 控制 | 請求 | 語意 |
+| ---: | --- | :---: | :---: | --- |
+| `0x00` | `DATA` | — | 是 | 主體位元組串流 |
+| `0x01` | `HEADERS` | — | 是 | QPACK 編碼的欄位區段 |
+| `0x03` | `CANCEL_PUSH` | 是 | — | 拒絕伺服器推送（`push_id` varint） |
+| `0x04` | `SETTINGS` | 是 | — | `(id, value)` varint 配對的參數清單 |
+| `0x05` | `PUSH_PROMISE` | — | 是 | 伺服器推送公告（`push_id` + 標頭） |
+| `0x07` | `GOAWAY` | 是 | — | 優雅關閉（`stream_id` 或 `push_id`） |
+| `0x0D` | `MAX_PUSH_ID` | 是 | — | 提高伺服器推送 ID 上限 |
+| 其他 | `ReservedFrame` | 是 | 是 | 忽略的擴充或 GREASE 訊框（RFC 9114 §7.2.8） |
 
-在 `core.net.h3.frame` 中，`encode_frame(&H3Frame, &mut List<Byte>)` 與 `decode_frame(&[Byte], Int) -> Result<(H3Frame, Int), H3FrameError>` 會序列化及剖析 `H3Frame` 和型別（`DataFrame`、`HeadersFrame`、`CancelPushFrame`、`SettingsFrame`、`PushPromiseFrame`、`GoawayFrame`、`MaxPushIdFrame`、`ReservedFrame`）。解碼錯誤會以 `H3FrameError`（`Truncated`、`VarintFailure` 或 `InvalidValue(Text)`）呈現。
+`core.net.h3.frame` 在 `H3Frame`（`DataFrame`、`HeadersFrame`、`CancelPushFrame`、`SettingsFrame`、`PushPromiseFrame`、`GoawayFrame`、`MaxPushIdFrame`、`ReservedFrame`）之上提供 `encode_frame(&H3Frame, &mut List<Byte>)` 與 `decode_frame(&[Byte], Int) -> Result<(H3Frame, Int), H3FrameError>`。解碼錯誤會回報 `H3FrameError`（`Truncated`、`VarintFailure` 或 `InvalidValue(Text)`）。
 
-## SETTINGS 訊框主體（§7.2.4） {#settings-frame-body-7-2-4}
+## `SETTINGS` 訊框（`0x04`，§7.2.4） {#settings-frame-0x04-7-2-4}
 
-```
+```text
 SETTINGS Frame {
     Type (i) = 0x04,
     Length (i),
@@ -58,104 +60,68 @@ SETTINGS Frame {
 
 已註冊的識別碼（`core.net.h3.frame` 與 `core.net.h3.settings`）：
 
-| ID | 名稱 | 預設值 | RFC |
-|---:|------|-------:|-----|
-| 0x01 | `QPACK_MAX_TABLE_CAPACITY` | 0 | RFC 9204 §5 |
-| 0x06 | `MAX_FIELD_SECTION_SIZE` | 未指定 | RFC 9114 §7.2.4.1 |
-| 0x07 | `QPACK_BLOCKED_STREAMS` | 0 | RFC 9204 §5 |
-| 0x08 | `ENABLE_CONNECT_PROTOCOL` | 0（關閉） | RFC 9220 |
-| 0x33 | `H3_DATAGRAM` | 0（關閉） | RFC 9297 |
+| ID | 常數 | 預設值 | RFC |
+| ---: | --- | ---: | --- |
+| `0x01` | `SETTING_QPACK_MAX_TABLE_CAPACITY` | `0` | RFC 9204 §5 |
+| `0x06` | `SETTING_MAX_FIELD_SECTION_SIZE` | 未指定 | RFC 9114 §7.2.4.1 |
+| `0x07` | `SETTING_QPACK_BLOCKED_STREAMS` | `0` | RFC 9204 §5 |
+| `0x08` | `SETTING_ENABLE_CONNECT_PROTOCOL` | `0`（關閉） | RFC 9220 |
+| `0x33` | `SETTING_H3_DATAGRAM` | `0`（關閉） | RFC 9297 |
 
-`H3Settings.defaults()` 會省略識別碼 `0x06`。若要宣告有限的未壓縮欄位區段大小上限，請呼叫 `with_field_section_limit(n)`。零值會明確編碼。超過 `2⁶² − 1`（`QUIC_VARINT_MAX`）的數值無法放入 QUIC 變長整數，因此會回傳 `H3Error.SettingOutOfRange`。當對端省略該設定時，`field_section_limit()` 會回傳 `Maybe.None`；當對端提供數值時則回傳 `Maybe.Some(n)`。未知識別碼會保留在 `H3Settings.extras` 中。請參閱 [RFC 9114 §4.2.2](https://www.rfc-editor.org/rfc/rfc9114#section-4.2.2)。
+`H3Settings.defaults()` 省略 `0x06`。呼叫 `with_field_section_limit(n)` 可公告有限的未壓縮標頭大小上限（含 `0`）；超過 `2⁶² − 1` 的值會回傳 `H3Error.SettingOutOfRange`。省略時 `field_section_limit()` 回傳 `Maybe.None`，有提供時則回傳 `Maybe.Some(n)`。未知識別碼會保留在 `H3Settings.extras` 中。
 
-當 `qpack_max_table_capacity=4`、`max_field_section_size=8` 時，位元組精確的 `SETTINGS` 如下：
+帶有 `qpack_max_table_capacity = 4` 與 `max_field_section_size = 8` 的 `SETTINGS` 訊框範例：
 
+```text
+[0x04]        // SETTINGS type
+[0x04]        // length = 4 bytes
+[0x01 0x04]   // qpack_max_table_capacity = 4
+[0x06 0x08]   // max_field_section_size = 8
 ```
-[0x04]        ← SETTINGS 型別
-[0x04]        ← 長度 = 4
-[0x01 0x04]   ← qpack_max_table_capacity = 4
-[0x06 0x08]   ← max_field_section_size = 8
-```
 
-請參閱 [`frame_encode_kat`](#references) 與 [`settings_codepoints`](#references)。
-
-## 訊框合法性（§7.2） {#frame-legality-7-2}
+## 串流合法性（§7.2） {#stream-legality-7-2}
 
 | 訊框 | 控制串流 | 請求串流 | 推送串流 |
-|------|:---:|:---:|:---:|
-| `DATA` | ✗ | ✓ | ✓ |
-| `HEADERS` | ✗ | ✓ | ✓ |
-| `CANCEL_PUSH` | ✓ | ✗ | ✗ |
-| `SETTINGS` | 僅限首個訊框 | ✗ | ✗ |
-| `PUSH_PROMISE` | ✗ | ✓（伺服器 → 用戶端） | ✗ |
-| `GOAWAY` | ✓ | ✗ | ✗ |
-| `MAX_PUSH_ID` | ✓ | ✗ | ✗ |
-| `ReservedFrame` | ✓ | ✓ | ✓ |
+| --- | :---: | :---: | :---: |
+| `DATA` | 否 | 是 | 是 |
+| `HEADERS` | 否 | 是 | 是 |
+| `CANCEL_PUSH` | 是 | 否 | 否 |
+| `SETTINGS` | 僅限第一個訊框 | 否 | 否 |
+| `PUSH_PROMISE` | 否 | 是（伺服器對用戶端） | 否 |
+| `GOAWAY` | 是 | 否 | 否 |
+| `MAX_PUSH_ID` | 是 | 否 | 否 |
+| `ReservedFrame` | 是 | 是 | 是 |
 
-`H3Frame` 型別公開兩個述詞方法：
+`H3Frame` 公開了 `is_control_stream_legal(&self) -> Bool` 與 `is_request_stream_legal(&self) -> Bool`。錯置的訊框會產生 `H3Error.UnexpectedFrame { on_stream_kind, frame_type }`，而重複的 `SETTINGS` 訊框則會產生 `H3Error.SettingsRepeat`；兩者皆對應至線路代碼 `H3ErrorCode.H3_FRAME_UNEXPECTED`（`0x0105`）。
 
-```verum
-implement H3Frame {
-    public fn is_control_stream_legal(&self) -> Bool;
-    public fn is_request_stream_legal(&self) -> Bool;
-}
+## 單向串流前綴（§6.2） {#unidirectional-stream-prefixes-6-2}
+
+通訊雙方皆以 varint 前綴 `0x00` 開啟其控制串流，並緊接著發送 `SETTINGS`：
+
+```text
+[0x00]                                // ControlStream
+[0x04] [len] [settings entries...]    // SETTINGS frame
+[subsequent control frames...]
 ```
 
-在錯誤的串流上出現不合法的訊框會產生 `H3Error.UnexpectedFrame { on_stream_kind, frame_type }`（重複的 `SETTINGS` 訊框則會產生 `H3Error.SettingsRepeat`）；兩者皆對應至線路應用程式碼 `H3ErrorCode.H3_FRAME_UNEXPECTED`（`0x0105`）。
+`UniStreamType`（`core.net.h3.frame` 中的 `encode_stream_type` / `decode_stream_type`）涵蓋：
 
-## 連線建立 {#connection-establishment}
+- `0x00` — 控制串流（`STREAM_TYPE_CONTROL`）
+- `0x01` — 推送串流（`STREAM_TYPE_PUSH`，後接 `push_id` varint）
+- `0x02` — QPACK 編碼器串流
+- `0x03` — QPACK 解碼器串流
 
-通訊雙方各自藉由寫入串流型別前綴（控制串流為 varint `0x00`）並緊接著傳送 `SETTINGS` 訊框來開啟控制串流：
+## `GOAWAY`（`0x07`） {#goaway-0x07}
 
-```
-[0x00]                                ← 控制串流型別 (varint)
-[0x04] [len] [settings entries...]    ← SETTINGS 訊框
-[further control frames...]
-```
+在控制串流上傳送的優雅關閉訊號，攜帶一個 varint：
 
-其他單向串流型別（`UniStreamType`，由 `encode_stream_type` 與 `decode_stream_type` 編碼／解碼）：
+- **伺服器對用戶端**：伺服器將處理的最後一個用戶端發起之請求 `stream_id`。
+- **用戶端對伺服器**：用戶端將接受的最後一個 `push_id`。
 
-- **推送串流** — 型別 `0x01`（後接 `push_id` varint，由伺服器發起）
-- **QPACK 編碼器串流** — 型別 `0x02`
-- **QPACK 解碼器串流** — 型別 `0x03`
+超過該門檻的串流會以 `H3ErrorCode.H3_REQUEST_CANCELLED`（`0x010C`）遭拒。
 
-每個端點皆會各自發出自己的控制、編碼器與解碼器單向串流。請參閱 [QPACK](./qpack)。
+## 延伸閱讀 {#see-also}
 
-## 伺服器推送流程 {#server-push-flow}
-
-用戶端透過宣告 `MAX_PUSH_ID` 來允許推送；伺服器在請求串流上傳送參照某個被推送資源 `push_id` 的 `PUSH_PROMISE`，接著開啟一個承載回應標頭與主體的推送單向串流。
-
-`PUSH_PROMISE` 線路配置：
-
-```
-[0x05]                          ← 型別
-[length]                        ← varint: push_id_len + encoded_headers_len
-[push_id]                       ← varint
-[encoded_headers ...]           ← QPACK 欄位區段
-```
-
-流量控制：
-
-- `CANCEL_PUSH(push_id)` — 任一方拒絕尚未完成的推送。
-- `MAX_PUSH_ID(id)` — 用戶端提高伺服器的推送額度。
-
-請參閱[伺服器推送](./server-push)。
-
-## GOAWAY {#goaway}
-
-控制串流上的優雅關閉訊號。有效負載為單一 varint：
-
-- **來自伺服器：**伺服器將會處理的最後一個由用戶端發起之請求 `stream_id`。
-- **來自用戶端：**用戶端將會接受的最後一個 `push_id`。
-
-高於該識別碼的新增串流將會以 `H3ErrorCode.H3_REQUEST_CANCELLED`（`0x010C`）予以拒絕。
-
-## 參考資料 {#references}
-
-- `core/net/h3/frame.vr`
-- `vcs/specs/L2-standard/net/h3/frame_encode_kat.vr`
-- `vcs/specs/L2-standard/net/h3/frame_roundtrip.vr`
-- `vcs/specs/L2-standard/net/h3/frame_type_codepoints.vr`
-- `vcs/specs/L2-standard/net/h3/settings_codepoints.vr`
-- `vcs/specs/L2-standard/net/h3/frame_qpack_typecheck.vr`
-- `vcs/specs/L2-standard/net/h3/h3_error_variants.vr`
+- [`core.net.h3` 概覽](/zh-tw/docs/stdlib/net/http3/) — 模組對照表與一致性狀態。
+- [QPACK](/zh-tw/docs/stdlib/net/http3/qpack) — `HEADERS` 與 `PUSH_PROMISE` 內部的欄位區段編碼。
+- [伺服器推送](/zh-tw/docs/stdlib/net/http3/server-push) — `PUSH_PROMISE`、`MAX_PUSH_ID` 與 `CANCEL_PUSH`。

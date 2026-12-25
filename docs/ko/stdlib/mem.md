@@ -5,15 +5,35 @@ description: "CBGR(권한 기반 세대 참조) — Heap, Shared, 할당자, 원
 status: partial
 locale: "ko"
 canonicalId: "stdlib/mem"
-canonicalSha256: "20456ec176a4e1e1"
+canonicalSha256: "417f97548e4a9ae1"
 slug: "/ko/docs/stdlib/mem"
 ---
 
 # `core.mem` — 메모리 관리 {#core-mem-memory-management}
 
-CBGR(권한 기반 세대 참조), 3계층 참조 모델 및 할당자 스택의 구현을 제공합니다.
-사용자 코드는 일반적으로 [`base`](/ko/docs/stdlib/base)를 통해 `Heap`, `Shared` 및
-참조와 상호 작용하며, 이 페이지는 시스템 프로그래머를 위해 전체 `mem` API를 문서화합니다.
+`core.mem`은 CBGR(권한 기반 세대 참조), 3계층 참조 표현(`ThinRef`, `FatRef`), 권한 감쇠(attenuation), 에포크 및 해저드 포인터 회수, 세대 범프 아레나, 그리고 Mimalloc 스타일 할당자 스택(`Segment`, 73개 크기 클래스, 스레드 로컬 `LocalHeap`)을 구현하는 **Ring 1 (`platform`)** 메모리 관리 계층입니다.
+
+- **마운트 경로:** `mount core.mem.{...};` (루트 재내보내기용) 또는 `core.mem.hazard`, `core.mem.capability`, `core.mem.allocator`, `core.mem.arena`와 같은 명시적 하위 모듈.
+- **`core.mem` vs `core.base` 선택 기준:** 애플리케이션 코드는 일반적으로 `core.prelude`에 포함된 [`core.base`](/ko/docs/stdlib/base)의 `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>` 및 타입이 지정된 참조를 통해 할당합니다. 사용자 정의 할당자, 스코프 아레나, 락프리 해저드 보호 리더, 권한 감쇠 로직 또는 런타임 진단을 작성할 때 `core.mem`을 사용하십시오.
+
+```verum
+mount core.mem.{
+    GenerationalArena, ArenaConfig,
+    CAP_OWNED, CAP_READ_ONLY, delegate_capability, validate_read, validate_write,
+};
+
+fn main() {
+    let mut arena = GenerationalArena.with_config(ArenaConfig.default());
+    let addr = arena.alloc(64);
+    assert(addr != 0 && arena.contains_ptr(addr));
+
+    let read_only = delegate_capability(CAP_OWNED, CAP_READ_ONLY).unwrap();
+    assert(validate_read(read_only) && !validate_write(read_only));
+
+    arena.reset();
+    arena.destroy();
+}
+```
 
 ## 모듈 상태 {#module-status}
 
@@ -77,9 +97,9 @@ for x in xs.iter() { s = s + *x; }
 | `header.vr` | `AllocationHeader`(32바이트 CBGR 메타데이터), `MemValidationError` / `ValidationError` 별칭, `FLAG_*` 비트 |
 | `thin_ref.vr` | `ThinRef<T>`(16바이트), `ThinRefGuard<T>`, `deref_thin` |
 | `fat_ref.vr` | `FatRef<T>`(32바이트) |
-| `hazard.vr` | `HazardGuard` — 명시적으로 회수(retired)된 할당에 대한 보호 |
+| `hazard.vr` | `HazardGuard`, `HazardDomain`, `GLOBAL_HAZARD_DOMAIN`, `HazardStats`, `acquire_hazard`, `retire_hazard`, `retire_cbgr_raw`, `retire_cbgr_with_drop`, `force_reclaim_all`, `cleanup_thread_hazards` |
 | `epoch.vr` | `EpochManager` — 에포크 추적 및 무효화 콜백 |
-| `capability.vr` | `Capability` 비트 — read/write/execute/delegate/revoke/borrowed/mutable/no-escape, `pack_epoch_caps` / `unpack_*` |
+| `capability.vr` | `MemCapability` + `CAP_*` 비트, 포함/감쇠/위임/철회/검증 헬퍼, `pack_epoch_caps` / `unpack_epoch` / `unpack_caps` |
 | `arena.vr` | `GenerationalArena`, `ArenaConfig`, `ArenaSnapshot`, `ArenaError` — 청크 단위 고정(pinning) 증가와 O(1) 세대 무효화를 지원하는 바이트 범프 아레나 |
 | `segment.vr` | `Segment` — mimalloc 스타일의 32 MiB 가상 영역 |
 | `size_class.vr` | 73-빈 크기 클래스 테이블(Mimalloc 스타일), `size_to_bin` / `bin_to_size` / `aligned_size` |
@@ -493,11 +513,12 @@ fn aligned_size(size: Int, align: Int) -> Int   // core.mem.size_class
 읽기 작업자는 `acquire_hazard(ptr)`을 호출하고, 포인터를 제공한 공유 소스를 다시 확인한 뒤,
 접근하는 내내 반환된 `HazardGuard`를 살아 있게 유지합니다. 각 스레드는 최대 8개의 가드를
 보유할 수 있습니다. 가드를 드롭하면 순서와 무관하게 슬롯이 즉시 재사용 가능하도록 해제됩니다.
-소유권을 소비하는 `guard.release()` 메서드는 보호를 명시적으로 종료합니다.
+소유권을 소비하는 `guard.release()` 메서드는 보호를 명시적으로 종료하며, `guard.release_in_place()`는
+게시를 멱등적으로 해제합니다(`ThinRefGuard<T>`와 같은 래퍼의 드롭에서 사용됨).
 
 소유 스레드는 `unsafe { retire_hazard(ptr, size); }`를 정확히 한 번 호출하기 전에 공유 게시에서
-할당을 제거합니다. `cbgr_alloc` 또는 `cbgr_allocate`에서 얻은 블록과 원래의 양수 크기를
-전달하십시오. 스캔은 해당 주소를 보호하는 마지막 가드가 드롭된 후 기반 CBGR 저장소를
+할당을 제거합니다. `core.mem.allocator.cbgr_alloc` 또는 저수준 내장 함수 `core.intrinsics.runtime.cbgr.cbgr_allocate`에서
+얻은 블록과 원래의 양수 크기를 전달하십시오. 스캔은 해당 주소를 보호하는 마지막 가드가 드롭된 후 기반 CBGR 저장소를
 해제합니다. `force_reclaim_all()`은 모든 스레드의 보류 중인 회수를 스캔합니다.
 `cleanup_thread_hazards()`는 호출 스레드의 등록을 해제합니다. 여전히 살아 있는 가드는
 해당 할당을 계속 보호합니다.
@@ -513,6 +534,49 @@ fn aligned_size(size: Int, align: Int) -> Int   // core.mem.size_class
 탈출하는 빌림을 거부함). `Heap<T>.drop`과 `cbgr_dealloc`은 `core.mem.hazard`를 통해
 회수를 조율합니다. 세대는 즉시 철회되는 반면 페이로드 소멸과 물리적 해제는 모든 활성
 해저드 가드가 해제될 때까지 지연되며, 마지막 보호 가드가 드롭될 때 결정론적으로 회수됩니다.
+
+### 해저드 도메인, 가드 및 CBGR 회수 API {#hazard-domain-guard-and-cbgr-retirement-api}
+
+`HazardGuard`, `HazardStats`, `acquire_hazard`, `retire_hazard`, `hazard_stats`, `force_reclaim_all`은 `core.mem`에서 재내보내집니다. `HazardDomain`, `GLOBAL_HAZARD_DOMAIN`, `hazard_domain_active`, `retire_cbgr_raw`, `retire_cbgr_with_drop`, `cleanup_thread_hazards` 및 튜닝 상수는 `core.mem.hazard`에서 직접 마운트하십시오.
+
+```verum
+// 프로세스 전역 해저드 도메인 핸들 (core.mem.hazard에서 마운트)
+public type HazardDomain is {};
+public const GLOBAL_HAZARD_DOMAIN: HazardDomain = HazardDomain {};
+
+implement HazardDomain {
+    public fn advance_epoch(&self) -> Int;   // AcqRel fetch-add; 이전 에포크 반환
+    public fn current_epoch(&self) -> Int;   // Acquire 로드
+}
+
+// 빠른 경로 확인: 어떤 스레드라도 해저드 포인터를 게시한 적이 있으면 true
+public fn hazard_domain_active() -> Bool;
+
+// 아핀(affine) 단일 슬롯 게시 가드
+public type affine HazardGuard is { ... };
+
+implement HazardGuard {
+    public fn ptr(&self) -> &unsafe Byte;
+    public fn is_protecting(&self, ptr: &unsafe Byte) -> Bool;
+    public fn release(self);
+    public fn release_in_place(&mut self);   // 멱등적; 보류 중인 회수가 있으면 재수거 트리거
+}
+
+// 획득, 회수, 재수거 및 스레드 정리
+public fn acquire_hazard(ptr: &unsafe Byte) -> HazardGuard;
+public unsafe fn retire_hazard(ptr: &unsafe Byte, size: Int);
+public unsafe fn retire_cbgr_raw(ptr: &unsafe Byte);
+public unsafe fn retire_cbgr_with_drop(ptr: &unsafe mut Byte, drop_fn: async fn(&unsafe mut Byte));
+public fn force_reclaim_all();
+public fn cleanup_thread_hazards();
+```
+
+| 함수 | 동작 |
+|---|---|
+| `retire_hazard(ptr, size)` | CBGR 세대를 무효화하고 지연된 `cbgr_deallocate`를 위해 `ptr`(`cbgr_alloc` 또는 `core.intrinsics.runtime.cbgr.cbgr_allocate`에서 할당)을 큐에 넣습니다. `RETIRED_THRESHOLD`에 도달하면 `force_reclaim_all()`을 트리거합니다. `ptr`이 널이거나 `size <= 0`이면 패닉을 일으킵니다. |
+| `retire_cbgr_raw(ptr)` | `cbgr_dealloc`에서 사용됩니다. 활성 해저드 도메인이 없으면 `cbgr_deallocate`로 직접 빠른 경로를 타며, 그렇지 않으면 세대를 철회(`SeqCst`)한 뒤 보호되지 않은 경우 즉시 해제하고, 살아 있는 `HazardGuard`가 `ptr`을 고정 중이면 큐에 넣습니다. |
+| `retire_cbgr_with_drop(ptr, drop_fn)` | `Heap<T>.drop`에서 사용됩니다. 먼저 세대를 철회(`SeqCst`)한 다음, 보호되지 않은 경우 `drop_fn(ptr)`과 `cbgr_deallocate`를 즉시 실행하고, 그렇지 않으면 마지막 보호 가드가 드롭될 때까지 페이로드 소멸과 해제를 모두 지연합니다. |
+| `GLOBAL_HAZARD_DOMAIN.advance_epoch()` / `current_epoch()` | 해저드 도메인의 에포크 카운터를 원자적으로 증가시키거나 읽습니다(`AcqRel` / `Acquire`). |
 
 ### 관측성 — `HazardStats` {#observability-hazardstats}
 
@@ -609,6 +673,8 @@ fn invalidate_epoch_cache();
 
 ## 권한(Capabilities) {#capabilities}
 
+`core.mem.capability`(`core.mem`에서 전체 재내보내기됨)는 모든 `ThinRef`와 `FatRef`의 하위 16비트에 실리는 단조 권한 격자를 정의합니다. 권한은 감쇠(축소)만 가능하며, 한 번 제거된 권한은 더 높은 권한을 가진 소유자로부터 새 참조를 생성하지 않고는 복구할 수 없습니다.
+
 ```verum
 // 권한별 원시 비트플래그.
 const CAP_READ:      UInt16 = 1 << 0;
@@ -631,14 +697,61 @@ const CAP_BORROW_MUT:    UInt16 = CAP_READ | CAP_WRITE | CAP_BORROWED
                                 | CAP_MUTABLE;
 const CAP_EXECUTABLE:    UInt16 = CAP_READ | CAP_EXECUTE;
 
-// 동일한 8비트에 대한 타입 안전 래퍼.
-type Capability is
+// 8개의 메모리 권한 비트에 대한 타입 안전 래퍼.
+public type MemCapability is
     | Read | Write | Execute | Delegate
     | Revoke | Borrowed | Mutable | NoEscape
     ;
 
-implement Capability {
-    fn to_bit(&self) -> UInt16;
+implement MemCapability {
+    public fn to_bit(&self) -> UInt16;
+    public fn is_present(&self, flags: UInt16) -> Bool;
+}
+```
+
+### 권한 헬퍼 (`core.mem.capability`) {#capability-helpers-core-mem-capability}
+
+아래의 모든 헬퍼 함수는 `core.mem`에서 재내보내집니다:
+
+| 범주 | 함수 | 의미 |
+|---|---|---|
+| **포함 여부** | `has_capability(flags: UInt16, cap: UInt16) -> Bool` | `(flags & cap) != 0`일 때 `true`입니다. |
+| **포함 여부** | `has_all_capabilities(flags: UInt16, required: UInt16) -> Bool` | `required`의 모든 비트가 `flags`에 존재할 때 `true`입니다. |
+| **감쇠** | `attenuate(flags: UInt16, mask: UInt16) -> UInt16` | `flags & mask`에 해당하는 비트만 유지합니다(단조 축소). |
+| **감쇠** | `remove_capability(flags: UInt16, to_remove: UInt16) -> UInt16` | 지정된 비트를 지웁니다(`flags & !to_remove`). |
+| **술어** | `can_delegate(flags: UInt16) -> Bool` | `CAP_DELEGATE`를 검사합니다. |
+| **술어** | `can_revoke(flags: UInt16) -> Bool` | `CAP_REVOKE`를 검사합니다. |
+| **술어** | `is_borrowed(flags: UInt16) -> Bool` | `CAP_BORROWED`를 검사합니다. |
+| **술어** | `can_mutate(flags: UInt16) -> Bool` | `CAP_MUTABLE`과 `CAP_WRITE` **모두**를 요구합니다. |
+| **술어** | `can_execute(flags: UInt16) -> Bool` | `CAP_EXECUTE`를 검사합니다. |
+| **위임** | `delegate_capability(parent_caps: UInt16, requested: UInt16) -> Maybe<UInt16>` | `can_delegate(parent_caps)`이고 `has_all_capabilities(parent_caps, requested)`일 때만 `Maybe.Some(requested)`를 반환하며, 그렇지 않으면 `Maybe.None`을 반환합니다. |
+| **철회** | `revoke_capability(caps: UInt16, to_revoke: UInt16) -> Maybe<UInt16>` | `can_revoke(caps)`일 때만 `Maybe.Some(caps & !to_revoke)`를 반환하며, 그렇지 않으면 `Maybe.None`을 반환합니다. |
+| **프리셋** | `owned_capabilities() -> UInt16` | `CAP_OWNED`를 반환합니다. |
+| **프리셋** | `shared_borrow_capabilities() -> UInt16` | `CAP_BORROW_SHARED`를 반환합니다. |
+| **프리셋** | `mutable_borrow_capabilities() -> UInt16` | `CAP_BORROW_MUT`를 반환합니다. |
+| **검증** | `validate_read(flags: UInt16) -> Bool` | `CAP_READ`를 요구합니다. |
+| **검증** | `validate_write(flags: UInt16) -> Bool` | `CAP_WRITE`와 `CAP_MUTABLE`을 모두 요구합니다. |
+| **검증** | `validate_execute(flags: UInt16) -> Bool` | `CAP_EXECUTE`를 요구합니다. |
+| **패킹** | `pack_epoch_caps(epoch: UInt16, capabilities: UInt16) -> UInt32` | 비트 16..31에 에포크를, 비트 0..15에 권한을 패킹합니다. |
+| **패킹** | `unpack_epoch(epoch_and_caps: UInt32) -> UInt16` | 참조 워드에서 상위 16비트 에포크를 추출합니다. |
+| **패킹** | `unpack_caps(epoch_and_caps: UInt32) -> UInt16` | 참조 워드에서 하위 16비트 권한을 추출합니다. |
+
+```verum
+mount core.mem.{
+    MemCapability, CAP_OWNED, CAP_READ_ONLY, CAP_WRITE,
+    delegate_capability, revoke_capability, pack_epoch_caps, unpack_epoch, unpack_caps,
+};
+
+fn main() {
+    let sub = delegate_capability(CAP_OWNED, CAP_READ_ONLY).unwrap();
+    assert(MemCapability.Read.is_present(sub));
+    assert(!MemCapability.Write.is_present(sub));
+    assert(delegate_capability(sub, CAP_READ_ONLY).is_none()); // CAP_DELEGATE 없음
+
+    let ro_owner = revoke_capability(CAP_OWNED, CAP_WRITE).unwrap();
+    let packed = pack_epoch_caps(7_u16, ro_owner);
+    assert_eq(unpack_epoch(packed), 7_u16);
+    assert_eq(unpack_caps(packed), ro_owner);
 }
 ```
 
@@ -928,14 +1041,40 @@ const PAGE_FLAG_ZERO_INIT:       UInt16 = 0x0004;
 
 ## CBGR 오류 타입 {#cbgr-error-types}
 
-참조 검증 표면은 두 가지 오류 합 타입을 반환합니다:
+참조 검증 표면은 두 가지 오류 타입인 `UseAfterFreeError` 레코드와 4개 배리언트 `RevocationError` 합 타입을 반환합니다.
 
-### `UseAfterFreeError` {#useafterfreeerror}
+### `UseAfterFreeError` — 레코드 타입 {#useafterfreeerror-record-type}
+
+```verum
+public type UseAfterFreeError is {
+    expected_gen:   UInt32,
+    expected_epoch: UInt16,
+    actual:         Maybe<(UInt32, UInt16)>,
+    type_name:      Text,
+    description:    Text,
+};
+
+implement UseAfterFreeError {
+    public fn new(
+        expected_gen: UInt32, actual_gen: UInt32,
+        expected_epoch: UInt16, actual_epoch: UInt16,
+        type_name: Text,
+    ) -> UseAfterFreeError;
+    public fn null_pointer(type_name: Text) -> UseAfterFreeError;
+    public fn capability_violation(capability: Text, type_name: Text) -> UseAfterFreeError;
+
+    public fn expected_snapshot(&self) -> (UInt32, UInt16);
+    public fn actual_snapshot(&self) -> Maybe<(UInt32, UInt16)>;
+    public fn type_name(&self) -> &Text;
+    public fn message(&self) -> Text;
+}
+```
 
 `expected_snapshot()`은 참조에 저장된 세대와 에포크를 반환합니다.
 `actual_snapshot()`은 검사가 두 값을 모두 관측했을 때 `Maybe.Some((generation, epoch))`를
 반환합니다. 널 참조, 권한 거부, 소유자 불일치 또는 불리언만 반환한 할당 검사는 `Maybe.None`을
 담습니다. `type_name()`은 값 타입을 식별합니다. `message()`는 거부 사유를 설명합니다.
+`Display`, `Debug`, `PartialEq` 및 `Eq`를 구현합니다.
 
 ```verum
 mount core.base.memory.Heap;
@@ -948,7 +1087,7 @@ fn main() {
     let (mut owner, snapshot) = unsafe { thin_ref_from_heap(Heap.new(41), CAP_READ) };
     let err = snapshot.try_with_mut(&mut owner, set_value).unwrap_err();
     assert(err.actual_snapshot().is_none());
-    assert(err.message().contains("write"));
+    assert(err.message().contains(&"write"));
     assert(*owner.as_ref() == 41);
 }
 ```
@@ -960,7 +1099,7 @@ fn main() {
 ### `RevocationError` — 4개 배리언트 합 타입 {#revocationerror-4-variant-sum}
 
 ```verum
-type RevocationError is
+public type RevocationError is
     | NullPointer          { type_name: Text }
     | CapabilityViolation  { type_name: Text }
     | AlreadyRevoked       { type_name: Text }
@@ -968,12 +1107,15 @@ type RevocationError is
     ;
 
 implement RevocationError {
-    fn null_pointer(type_name: Text) -> RevocationError;
-    fn capability_violation(type_name: Text) -> RevocationError;
-    fn already_revoked(type_name: Text) -> RevocationError;
-    fn internal_error(type_name: Text, reason: Text) -> RevocationError;
+    public fn null_pointer(type_name: Text) -> RevocationError;
+    public fn capability_violation(type_name: Text) -> RevocationError;
+    public fn already_revoked(type_name: Text) -> RevocationError;
+    public fn internal_error(type_name: Text, reason: Text) -> RevocationError;
+    public fn message(&self) -> Text;
 }
 ```
+
+`Display`, `Debug`, `PartialEq` 및 `Eq`를 구현합니다.
 
 ---
 
@@ -1234,7 +1376,7 @@ AOT 컴파일된 네이티브 코드로 실행됩니다. `CbgrTier.BaselineJit`,
 
 ---
 
-## 상호 참조 {#cross-references}
+## 함께 보기 {#cross-references}
 
 - **[언어 → 메모리 모델](/ko/docs/language/memory-model)** — 사용자 수준의 설명.
 - **[언어 → 참조](/ko/docs/language/references)** — `&T` / `&checked T` / `&unsafe T`.

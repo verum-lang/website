@@ -5,37 +5,68 @@ description: "Phần mở đầu (prelude) của Verum — Maybe, Result, Iterat
 status: partial
 locale: "vi"
 canonicalId: "stdlib/base"
-canonicalSha256: "06c0e52e372a8d2f"
+canonicalSha256: "f417acfb92a41329"
 slug: "/vi/docs/stdlib/base"
 ---
 
 # `core.base` — Các kiểu và giao thức nền tảng {#core-base-foundational-types-and-protocols}
 
-Mọi thành phần trong `core.base` đều được nạp sẵn bởi phần mở đầu (prelude) — bạn không cần
-`mount` chúng. Mô-đun này chứa các kiểu và giao thức mà mọi mô-đun khác
-đều giả định là sẵn có.
+`core.base` cung cấp vốn từ vựng nền tảng, các giao thức toán tử và năng lực, mô hình lặp, các ô khả biến nội tại (interior mutability cell), con trỏ thông minh, hàm trợ giúp panic/khẳng định, truy cập môi trường, dữ liệu JSON động, hợp đồng tuần tự hóa, ghi nhật ký, quản lý phiên bản, khớp mẫu, các bộ tổ hợp thử lại và thuật toán tính khoảng cách chuỗi.
 
-Trang này liệt kê **toàn bộ** các mục công khai (public item).
+### Bố cục đa vành và `core.prelude` {#multi-ring-layout-and-core-prelude}
 
-| Tệp | Nội dung |
-|---|---|
-| `maybe.vr` | `Maybe<T>`, `MaybeIter<T>`, `collect_maybe`, `flatten_maybe` |
-| `result.vr` | `Result<T,E>`, `ResultIter<T>`, `Error` |
-| `ordering.vr` | `Ordering` |
-| `ops.vr` | `ControlFlow<B,C>`, `Try`, `FromResidual`, `Never`, `Drop` |
-| `protocols.vr` | các giao thức toán tử và giao thức năng lực (Eq, Ord, Hash, Clone, Copy, Default, Debug, Display, Send, Sync, Add..Shr, From/Into, Deref/AsRef, Numeric, …) |
-| `iterator.vr` | giao thức `Iterator` + hơn 30 bộ điều hợp (adapter) |
-| `cell.vr` | `Cell`, `RefCell`, `OnceCell`, `LazyCell`, `Ref`, `RefMut` |
-| `memory.vr` | `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>`, `Pin<P>`, `ManuallyDrop<T>`, `MaybeUninit<T>` |
-| `panic.vr` | `panic`, `assert`, `unreachable`, `todo`, `catch_unwind`, `PanicInfo` |
-| *(uuid, ulid, nanoid, snowflake)* | **đã di chuyển** Các trình sinh định danh hiện nằm trong [`core.id`](/vi/docs/stdlib/id). Chúng đọc đồng hồ hệ thống và lấy entropy nên không phải kiểu nguyên thủy của ngôn ngữ — `core.base.snowflake` từng đặt một Snowflake ID ngay cạnh `Maybe` và `Result`. |
-| `env.vr`             | **bán phần** Tham số tiến trình, biến môi trường, mã thoát và các vị trí chuẩn. [Bộ kiểm thử tuân thủ môi trường](https://github.com/verum-lang/verum/tree/main/core-tests/base/env). |
-| `data.vr` | `Data` (giá trị động kiểu JSON), `parse_json` |
-| `serde.vr` | `Serialize`, `Deserialize`, `Serializer`, `Deserializer` |
-| `error.vr` | `StackFrame`, `Backtrace`, `ErrorProtocol`, `ErrorChain` |
-| `log.vr` | `LogLevel`, `Logger`, `LogRecord`, `trace`/`debug`/`info`/`warn`/`error` |
-| `coinductive.vr` | phân tích đồng quy (`CorecursiveCall`, `check_productivity`, `bisimilar_up_to`) |
-| `primitives.vr` | các phương thức nội tại trên `Int`, `Float`, `Bool`, `Char`, `Byte` |
+`core.base` trải dài trên bốn vành phụ thuộc trong `core/rings.toml`:
+
+| Vành | Tầng | Các thành phần `core.base` |
+|---|---|---|
+| **0** | `primitive` | `maybe`, `result`, `ordering`, `ops`, `protocols`, `iterator`, `cell`, `memory`, `panic`, `error`, `primitives`, `coercion` |
+| **0.5** | `contract` | `base.serde` (các giao thức tuần tự hóa không phụ thuộc) |
+| **1** | `platform` | `base.env` (tham số tiến trình, biến môi trường, truy vấn hệ điều hành) |
+| **2** | `data` | `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` |
+
+:::info{title="Những gì core.prelude tự động nhập"}
+`core.prelude` (được định nghĩa trực tiếp trong `core/mod.vr`) được **tuyển chọn nghiêm ngặt** theo Quy luật Bao hàm Ngôn ngữ (Language Inclusion Law) — nó **không** phải là phép khớp thư mục toàn bộ `core.base.*`. Nó chỉ tự động đưa vào phạm vi những gì văn phạm, trình kiểm tra kiểu và `@derive(...)` yêu cầu: `maybe`, `result`, `ordering`, `protocols`, `ops`, `error`, các giao thức/dải/hàm tạo cốt lõi của `iterator` (không phải mọi tên struct bộ điều hợp), `panic`, `memory`, `cell`, `primitives`, `coercion`, cùng `Text`, `List`, `Map` và `Set` từ các mô-đun định nghĩa ở Vành 0 của chúng. Các mô-đun con ngoài Vành 0 (`base.serde`, `base.env`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) được `mount` tường minh tại nơi sử dụng.
+:::
+
+```verum
+mount core.base.semver.SemVer;
+
+fn main() {
+    // Maybe, Result, Ordering, List và assert nằm trong core.prelude;
+    // các mô-đun con ở vành cao hơn như core.base.semver được mount tường minh.
+    let current = SemVer.parse(&"1.2.0").unwrap();
+    let target  = SemVer.parse(&"1.3.0").unwrap();
+    assert(current.cmp(&target) is Ordering.Less);
+}
+```
+
+### Chỉ mục mô-đun con {#submodule-index}
+
+| Tệp | Vành | Nội dung |
+|---|---|---|
+| `maybe.vr` | 0 | `Maybe<T>`, `MaybeIter<T>`, `collect_maybe`, `flatten_maybe`, `flatten_maybe_iter` |
+| `result.vr` | 0 | `Result<T, E>`, `ResultIter<T>`, `Error` |
+| `ordering.vr` | 0 | `Ordering` (`Less`, `Equal`, `Greater`) |
+| `ops.vr` | 0 | `ControlFlow<B, C>`, `Try`, `FromResidual`, `Never`, `Residual`, `Drop` |
+| `protocols.vr` | 0 | Các giao thức toán tử, so sánh, định dạng, số học, nguyên tử và năng lực (`Eq`, `Ord`, `Hash`, `Clone`, `Copy`, `Default`, `Debug`, `Display`, `Send`, `Sync`, `Add`..`Shr`, `From`/`Into`, `Deref`/`AsRef`, `Numeric`, `Atomic`, `Formatter`, …) |
+| `iterator.vr` | 0 | `Iterator`, `DoubleEndedIterator`, `ExactSizeIterator`, `FusedIterator`, `IntoIterator`, `FromIterator`, `Extend`, các bộ điều hợp lười, dải (range) và bộ chuyển đổi dòng (`Transducer`, `StatefulTransducer`, `Reducer`, `ReduceResult`) |
+| `cell.vr` | 0 | `Cell`, `RefCell`, `OnceCell`, `LazyCell`, `Ref`, `RefMut`, `BorrowError`, `BorrowMutError` |
+| `memory.vr` | 0 | `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>`, `Pin<T>`, `ManuallyDrop<T>`, `MaybeUninit<T>`, các hàm trợ giúp con trỏ thô và cấp phát |
+| `panic.vr` | 0 | `panic`, `abort`, `exit`, `assert*`, `debug_assert*`, `unreachable`, `todo`, `catch_unwind`, `catch_unwind_async`, `PanicInfo`, `Location` |
+| `error.vr` | 0 | `StackFrame`, `Backtrace`, `ErrorProtocol`, `ErrorChain`, `format_error_chain` |
+| `primitives.vr` | 0 | Các hằng số và phương thức nội tại trên `Int`, `Float`, `Bool`, `Char`, `Byte`, cùng các kiểu nguyên thủy số nguyên/dấu phẩy động định cỡ |
+| `coercion.vr` | 0 | Các giao thức đánh dấu ép kiểu của bộ hợp nhất (`IntCoercible`, `TensorLike`, `Indexable`, `RangeLike`, `BytewiseFfi`, `SizedNumeric`, `ArrayCoercible`) |
+| `serde.vr` | 0.5 | `Serialize`, `Deserialize`, `Serializer`, `Deserializer`, `SerdeError`, `SerdeResult<T>` |
+| `env.vr` | 1 | Tham số tiến trình, biến môi trường (`var`, `set_var`, `VarError`), mã thoát, truy vấn nền tảng và các vị trí chuẩn |
+| `data.vr` | 2 | Cây giá trị động kiểu JSON `Data`, `DataBuilder`, `DataError`, `parse_json`, `to_json` |
+| `log.vr` | 2 | `LogLevel`, giao thức ngữ cảnh `Logger`, `LogRecord`, `LogRecordBuilder`, `NullLogger`, `trace`/`debug`/`info`/`warn`/`error` |
+| `retry.vr` | 2 | `RetryBackoff`, `RetryOptions<E>`, `retry_with_strategy`, `retry`, `retry_linear`, `retry_immediate`, `retry_jittered` |
+| `semver.vr` | 2 | Bộ phân tích cú pháp và so sánh thứ tự ưu tiên Semantic Versioning 2.0.0 `SemVer` |
+| `semver_constraint.vr` | 2 | `SemVerConstraint`, `parse_cargo`, `parse_extended`, `parse`, đối khớp dải có nhận biết tiền phát hành |
+| `glob.vr` | 2 | Khớp mẫu kiểu shell (`compile`, `compile_with`, `matches`, `GlobPattern`, `GlobError`) |
+| `string_distance.vr` | 2 | `levenshtein`, `levenshtein_bounded`, `jaro`, `jaro_winkler`, `closest`, `closest_text`, `closest_n` |
+| `coinductive.vr` | 2 | Phân tích tính sản sinh đồng quy & tương đương đồng quy (`CorecursiveCall`, `check_productivity`, `ObservationTrace`, `bisimilar_up_to`) |
+| *(định danh)* | 2 | Các trình sinh định danh duy nhất (`Uuid`, `Ulid`, `NanoId`, `Snowflake`) nằm trong [`core.id`](/vi/docs/stdlib/id). |
 
 ## Trạng thái mô-đun {#module-status}
 
@@ -85,14 +116,83 @@ tự nó đã là một lỗi kiểm thử (xem [`core-tests/`](https://github.c
 
 Bảng trạng thái phản ánh độ bao phủ tuân thủ lúc chạy, trong khi siêu dữ liệu mã nguồn của từng mô-đun (`lifecycle: Lifecycle.Definition`) ghi nhận vòng đời khai báo của nó trong thư viện chuẩn. Tham khảo bảng trên để biết độ bao phủ backend hiện tại.
 
-## Hành vi thử lại {#retry-behavior}
+## Thử lại có thời gian chờ lùi (`core.base.retry`) {#retry-behavior}
 
-Tham số `max_attempts` tính cả lần gọi đầu tiên và phải tối thiểu bằng một.
-`retry_with_strategy` gọi vị từ với tham chiếu tới lỗi hiện tại khi còn
-lượt thử khác khả dụng. Kết quả `false` trả về lỗi đó ngay lập tức.
-Kết quả `true` áp dụng khoảng trễ đã cấu hình và gọi lại thao tác.
-Khoảng trễ đầu tiên dùng chỉ số lượt thử bằng không. Ở lần thử thất bại
-cuối cùng, hàm trợ giúp trả về trực tiếp lỗi của lần thử đó.
+Vành 2 (`data`). Mount tường minh bằng `mount core.base.retry.{...};`.
+
+### `RetryBackoff` {#retrybackoff}
+
+```verum
+public type RetryBackoff is
+    | None
+    | Linear { delay_ms: Int }
+    | Exponential { initial_ms: Int, max_ms: Int, multiplier: Float }
+    | ExponentialJitter { initial_ms: Int, max_ms: Int, multiplier: Float, jitter_factor: Float }
+    | Immediate
+    | Jittered { base_ms: Int, max_ms: Int };
+
+implement RetryBackoff {
+    public fn delay_for_attempt(&self, attempt: Int) -> Int;  // lần thử đánh số từ 0
+}
+```
+
+| Biến thể | Công thức độ trễ (mili-giây) |
+|---|---|
+| `None` / `Immediate` | `0` (không chờ giữa các lần thử) |
+| `Linear { delay_ms }` | Hằng số `delay_ms` |
+| `Exponential { initial_ms, max_ms, multiplier }` | `min(initial_ms * multiplier^attempt, max_ms)` |
+| `ExponentialJitter { initial_ms, max_ms, multiplier, jitter_factor }` | `min(base + base * jitter_factor * random_float(), max_ms)` |
+| `Jittered { base_ms, max_ms }` | Lùi theo hàm mũ `2.0^attempt` với hệ số nhiễu ngẫu nhiên `0.5`, chặn trần tại `max_ms` |
+
+### `RetryOptions<E>` và các bộ tổ hợp {#retryoptions-and-combinators}
+
+```verum
+public type RetryOptions<E> is {
+    max_attempts: Int,
+    strategy: RetryBackoff,
+    should_retry: fn(&E) -> Bool,
+};
+
+implement<E> RetryOptions<E> {
+    public fn simple(max_attempts: Int) -> RetryOptions<E>;
+    public fn exponential(max_attempts: Int, initial_delay_ms: Int, max_delay_ms: Int) -> RetryOptions<E>;
+    public fn linear(max_attempts: Int, delay_ms: Int) -> RetryOptions<E>;
+    public fn with_should_retry(self, predicate: fn(&E) -> Bool) -> RetryOptions<E>;
+}
+
+public fn retry_with_strategy<T, E, F: fn() -> Result<T, E>>(operation: F, config: RetryOptions<E>) -> Result<T, E>;
+public fn retry<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, operation: F, initial_delay_ms: Int = 100, max_delay_ms: Int = 5000) -> Result<T, E>;
+public fn retry_linear<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, delay_ms: Int, operation: F) -> Result<T, E>;
+public fn retry_immediate<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, operation: F) -> Result<T, E>;
+public fn retry_jittered<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, initial_delay_ms: Int, max_delay_ms: Int, operation: F) -> Result<T, E>;
+```
+
+```verum
+mount core.base.retry.{RetryOptions, retry_with_strategy};
+
+type RpcError is Transient | Fatal;
+
+fn fetch_with_retry(mut remaining_failures: Int) -> Result<Int, RpcError> {
+    let opts: RetryOptions<RpcError> = RetryOptions.linear(4, 10)
+        .with_should_retry(|err: &RpcError| *err is RpcError.Transient);
+    retry_with_strategy(|| {
+        if remaining_failures > 0 {
+            remaining_failures -= 1;
+            Result.Err(RpcError.Transient)
+        } else {
+            Result.Ok(200)
+        }
+    }, opts)
+}
+```
+
+Tham số `max_attempts` tính cả lần gọi đầu tiên và phải tối thiểu bằng một (được khẳng định ngay khi vào hàm).
+`retry_with_strategy` gọi `should_retry` với tham chiếu tới lỗi hiện tại
+khi còn lượt thử khác khả dụng. Kết quả `false` trả về lỗi đó
+ngay lập tức mà không tạm ngủ. Kết quả `true` ngủ `delay_for_attempt(attempt)`
+mili-giây (bắt đầu từ chỉ số lượt thử `0`) rồi gọi lại thao tác.
+Ở lần thử thất bại cuối cùng, hàm trợ giúp trả về trực tiếp lỗi của lần thử đó;
+`E` không cần cài đặt `Clone`.
 
 Biên dịch gốc (native) một thao tác thử lại có thể thất bại khi trình biên dịch
 làm mất quy ước gọi của hàm gọi lại trong quá trình chuyên biệt hóa.
@@ -116,7 +216,7 @@ cơ chế nào kích hoạt cho một điểm gọi cụ thể giúp thu hẹp c
 | **Thân số học được khai báo** | Một phương thức số học được phân giải chính xác có thân mã nguồn giữ nguyên hợp đồng khai báo của nó trước khi điều phối theo độ rộng nguyên thủy. | `USize` và `UInt64` có thể khai báo các kiểu trả về khác nhau cho cùng một tên phương thức. |
 | **Nội tuyến Tầng 0** | Các phương thức nguyên thủy tích hợp (`Int.cmp`, `Bool.lt`, `Float.partial_cmp`, `Text.eq`, `List.len`, `Map.get`, ...) được trình thông dịch xử lý khi không có thân mã nguồn số học được chọn nào chiếm quyền ưu tiên. | `42.cmp(&43) == Less` |
 | **Tra cứu định danh theo kiểu nhận** | `<TypeName>.<method>` đối chiếu với bảng hàm; sử dụng TypeId ở phần đầu heap của đối tượng nhận để khôi phục tên kiểu. | `MyError.message(&err)` |
-| **Dự phòng TypeId tích hợp → tên chuẩn** | Khi đối tượng nhận mang một TypeId tích hợp cố định (Range/List/Map/Set/Maybe/Result/...) nhưng không có `TypeDescriptor` trong `self.types`, bộ điều phối ánh xạ TypeId sang tên chuẩn (`Range` cho `TypeId(517)` v.v.) và thử tra cứu lại. | `range.collect()` trong đó `range` có TypeId::RANGE |
+| **Dự phòng TypeId tích hợp → tên chuẩn** | Khi đối tượng nhận mang một TypeId tích hợp cố định (Range/List/Map/Set/Maybe/Result/...) nhưng không có `TypeDescriptor` trong `self.types`, bộ điều phối ánh xạ TypeId sang tên chuẩn (`Range` cho `TypeId(517)` v.v.) và thử tra cứu lại. | `range.collect()` trong đó `range` mang `TypeId` của dải |
 | **Ghi đè kiểu nhận (lệch định danh)** | Khi sinh mã phát ra `T.method` nhưng đối tượng nhận lúc chạy thực chất thuộc kiểu khác (trôi bí danh/suy luận), bộ điều phối thử lại với `<actual>.<bare>`. | `r.is_err()` được sinh mã thành `Text.is_err` trên một đối tượng nhận `Result` |
 | **Dự phòng phương thức mặc định của giao thức** | Duyệt `TypeDescriptor.protocols` của đối tượng nhận; với mỗi bản cài đặt, thử thân mặc định của giao thức (`<ProtocolName>.<method>`). | `err.message()` trên một `MyError` do người dùng định nghĩa có `implement ErrorProtocol` mà không ghi đè `message` |
 | **Tự động giải tham chiếu theo giao thức Deref** | Khi điều phối phương thức thất bại trên một đối tượng nhận ở heap, duyệt chuỗi Deref (độ sâu giới hạn 4) gọi `deref()` để mở bọc các giá trị bên trong, rồi thử lại việc điều phối theo tên đầy đủ. | `refmut.push(item)` trên `RefMut<List<T>>` |
@@ -154,7 +254,8 @@ Kiểu tương đương với `Option` trong Verum. Được dùng ở bất c�
 let a: Maybe<Int> = Maybe.Some(42);
 let b: Maybe<Int> = Maybe.None;
 
-let parsed = "42".parse_int();  // trả về Maybe<Int>
+let parsed: Result<Int, ParseError> = "42".parse_int();  // Result<Int, ParseError>
+let maybe_n: Maybe<Int> = "42".parse_int().ok();         // hoặc "42".try_to_int()
 ```
 
 ### Kiểm tra {#inspecting}
@@ -282,10 +383,12 @@ let r: Result<Int, Text> = Result.Err("bad");
 ### Kiểm tra {#inspecting-1}
 
 ```verum
+type FetchError is NotFound | Timeout;
+
 r.is_ok() -> Bool
 r.is_err() -> Bool
 r.is_ok_and(|v| *v > 0)
-r.is_err_and(|e| matches(e, Error.Timeout))
+r.is_err_and(|e| *e is FetchError.Timeout)
 ```
 
 ### Chuyển đổi {#conversion}
@@ -541,7 +644,7 @@ type ToString is protocol { fn to_string(&self) -> Text; }
 
 ### Các cài đặt do thư viện chuẩn cung cấp {#implementations-the-stdlib-provides}
 
-| Giao thức (Trait) | Cho |
+| Giao thức | Cho |
 |---|---|
 | `Numeric` | mọi số nguyên nguyên thủy + mọi `Float*` |
 | `Integer` | mọi số nguyên nguyên thủy |
@@ -857,6 +960,61 @@ let by_len: Map<Int, List<Text>> = words.iter()
     });
 ```
 
+### Bộ chuyển đổi dòng (`Transducer`, `StatefulTransducer`, `Reducer`, `ReduceResult`) {#transducers-transducer-statefultransducer-reducer-reduceresult}
+
+Bộ chuyển đổi dòng (transducer) kết hợp các phép biến đổi chuỗi một cách độc lập với nguồn dữ liệu hoặc bộ tích lũy bên dưới, thực thi trong một lượt duyệt duy nhất với các hàm bước đa hình bậc 2 (`fn<R>(...)`). Cả bốn kiểu — cùng hai hàm tạo `Continue` và `Reduced` — đều được tái xuất từ `core.base`.
+
+```verum
+public type Reducer<A, R> is fn(R, A) -> ReduceResult<R>;
+
+public type ReduceResult<R> is Continue(R) | Reduced(R);
+// Các phương thức: unwrap(self) -> R, is_reduced(&self) -> Bool, map<S>(self, f: fn(R) -> S) -> ReduceResult<S>
+
+public type Transducer<A, B> is { /* phép biến đổi bước đa hình bậc 2 */ };
+public type StatefulTransducer<A, B, S> is { /* trạng thái khởi đầu + biến đổi bậc 2 có trạng thái */ };
+```
+
+#### Các hàm tạo bộ chuyển đổi không trạng thái và có trạng thái (mô-đun `Transducer`) {#stateless-and-stateful-transducer-factories-transducer-module}
+
+| Hàm tạo | Kiểu kết quả | Hành vi |
+|---|---|---|
+| `Transducer.new(transform)` | `Transducer<A, B>` | Bọc một phép biến đổi bước bậc 2 tùy chỉnh. |
+| `Transducer.identity()` | `Transducer<A, A>` | Cho mọi phần tử đi qua nguyên vẹn. |
+| `Transducer.map(f)` | `Transducer<A, B>` | Áp dụng `f: fn(A) -> B` cho từng phần tử. |
+| `Transducer.filter(pred)` | `Transducer<A, A>` | Giữ lại các phần tử thỏa mãn `pred(&item)` là `true`. |
+| `Transducer.filter_map(f)` | `Transducer<A, B>` | Ánh xạ bằng `f: fn(A) -> Maybe<B>` và loại bỏ `Maybe.None`. |
+| `Transducer.take_while(pred)` | `Transducer<A, A>` | Cho phần tử đi qua khi `pred(&item)` còn đúng, sau đó phát tín hiệu `ReduceResult.Reduced`. |
+| `Transducer.inspect(f)` | `Transducer<A, A>` | Gọi `f(&item)` mà không làm thay đổi luồng phần tử. |
+| `Transducer.compose2(first, second)` | `Transducer<A, C>` | Ghép `first: Transducer<A, B>` rồi đến `second: Transducer<B, C>`. |
+| `Transducer.compose(transducers)` | `Transducer<A, A>` | Gập một `List<Transducer<A, A>>` từ trái sang phải. |
+| `Transducer.take(n)` | `StatefulTransducer<A, A, Int>` | Xuất ra tối đa `n` phần tử rồi dừng sớm. |
+| `Transducer.drop(n)` | `StatefulTransducer<A, A, Int>` | Bỏ qua `n` phần tử đầu tiên. |
+| `Transducer.drop_while(pred)` | `StatefulTransducer<A, A, Bool>` | Bỏ qua các phần tử đứng đầu thỏa mãn `pred`. |
+| `Transducer.dedupe()` | `StatefulTransducer<A, A, Maybe<A>>` | Loại bỏ các phần tử trùng nhau liên tiếp (`A: Eq + Clone`). |
+| `Transducer.enumerate()` | `StatefulTransducer<A, (Int, A), Int>` | Ghép cặp từng phần tử với chỉ số tính từ không của nó. |
+
+Các bộ chuyển đổi dòng có trạng thái tùy chỉnh có thể được tạo bằng `StatefulTransducer.new(initial, transform)` và tháo gói bằng `into_parts()`. Điều khiển bộ chuyển đổi dòng thông qua `Iterator`:
+
+- `iter.transduce(xform: Transducer<Self.Item, B>) -> TransducedIter<Self, B>`
+- `iter.transduce_stateful(xform: StatefulTransducer<Self.Item, B, S>) -> StatefulTransducedIter<Self, B, S>`
+- `iter.reduce_with(init: R, reducer: fn(R, Self.Item) -> ReduceResult<R>) -> R` (ngắt mạch khi gặp `ReduceResult.Reduced`; lưu ý rằng các đối tượng nhận `Iterator` xuyên mô-đun hiện cần một bộ điều hợp trung gian trước khi gọi `reduce_with`)
+
+```verum
+mount core.base.iterator.{Transducer, ReduceResult};
+
+fn main() {
+    let pipeline = Transducer.compose2(
+        Transducer.filter(|x: &Int| *x % 2 == 0),
+        Transducer.map(|x: Int| x * 10),
+    );
+    let out: List<Int> = (1..7).transduce(pipeline).collect();
+    assert_eq(out, [20, 40, 60]);
+
+    let first_two: List<Int> = (10..20).transduce_stateful(Transducer.take(2)).collect();
+    assert_eq(first_two, [10, 11]);
+}
+```
+
 ### Cạm bẫy — dùng lại iterator đã tiêu thụ {#pitfall-re-using-a-consumed-iterator}
 
 Iterator chỉ dùng một lần trừ khi chúng cài đặt `Clone`. Dùng `.by_ref()`
@@ -923,8 +1081,7 @@ let result = computed.force();   // tính ở lần gọi đầu tiên, lưu đ�
 `Cell` và `RefCell` chủ ý **bỏ qua `Hash`** — tính khả biến nội tại
 sẽ cho phép giá trị chứa bên trong (và do đó cả mã băm) thay đổi
 giữa các lần chèn và tra cứu trong một `Map<Cell<T>, V>`, phá vỡ bất biến
-của bảng ánh xạ. Chính sách giống hệt `Cell<T>: !Hash` /
-`RefCell<T>: !Hash` của Rust. `OnceCell<T>` là dạng ghi một lần: một khi `set()`
+của bảng ánh xạ. `OnceCell<T>` là dạng ghi một lần: một khi `set()`
 thành công, cả `Eq` và `Hash` đều nhìn thấy cùng một giá trị mãi mãi, nên
 bất biến Hash–Eq được giữ vững và `Map<OnceCell<T>, V>` hoàn toàn hợp lệ.
 
@@ -936,7 +1093,7 @@ ngược lại (vì cấp một tham chiếu mượn dùng chung cho `fmt` đồ
 một tham chiếu mượn khả biến sẽ vi phạm kiểm tra mượn động; in ra chuỗi canh
 tốt hơn nhiều so với gây panic bên trong bộ máy định dạng).
 
-Để xem các kiểu tương đương an toàn luồng, hãy xem [`sync`](/vi/docs/stdlib/sync) (`AtomicCell`,
+Để xem các kiểu tương đương an toàn luồng, hãy xem [`core.sync`](/vi/docs/stdlib/sync) (`AtomicInt`,
 `Mutex`, `RwLock`, `OnceLock`).
 
 ---
@@ -1103,9 +1260,8 @@ có chủ đích giữa **Display** và **Debug**:
     `"hello"` giúp phân biệt "sở hữu trên heap" với một giá trị trên ngăn xếp
     trong quá trình phân tích sự cố.
 
-Sự tách biệt này tương đồng với quy ước `Display for Box<T>` / `Debug for Box<T>` của Rust
-và nhất quán với [hợp đồng bộ ba Display + Debug + Eq](#the-display-debug-eq-triple-error-type-contract)
-ở trên — mọi kiểu con trỏ công khai trong thư viện chuẩn hiện nay đều cung cấp
+Sự tách biệt này nhất quán với [hợp đồng bộ ba Display + Debug + Eq](#the-display-debug-eq-triple-error-type-contract)
+ở trên — mọi kiểu con trỏ công khai trong thư viện chuẩn đều cung cấp
 `Display + Debug + Eq + Hash + Clone + Default + Ord` (được kiểm soát bởi
 ràng buộc của kiểu bên trong).
 
@@ -1394,7 +1550,8 @@ type Deserialize is protocol {
 Định dạng được cung cấp bởi một bản cài đặt của cặp giao thức đối ngẫu `Serializer` /
 `Deserializer` (một bản cho mỗi định dạng: JSON, TOML, YAML, …). Phần lớn
 kiểu của người dùng chỉ cần `@derive(Serialize, Deserialize)` và để một
-cog bên ngoài (ví dụ `toml`, hoặc tương đương `serde_json`) điều khiển định dạng.
+trình điều khiển định dạng trong [`core.encoding`](/vi/docs/stdlib/encoding) hoặc
+[`core.configuration`](/vi/docs/stdlib/configuration) điều khiển việc tuần tự hóa.
 
 Các trình dựng trợ giúp:
 
@@ -1528,7 +1685,7 @@ let rec = LogRecordBuilder.new()
     .message("disk full".to_text())
     .field("disk".to_text(),    "/var".to_text())
     .field("free_gb".to_text(), "0".to_text())
-    .module_path("daemon::disk".to_text())
+    .module_path("daemon.disk".to_text())
     .file("disk.vr".to_text())
     .line(142)
     .build();
@@ -1587,10 +1744,31 @@ fn main() { assert(probe_first_difference() == 1); }
 
 ---
 
+## Các giao thức đánh dấu ép kiểu (`core.base.coercion`) {#coercion-marker-protocols-core-base-coercion}
+
+Vành 0 (`primitive`, được tái xuất bởi `core.prelude`). `core.base.coercion` thay thế các danh sách tên kiểu mã hóa cứng trong trình kiểm tra kiểu bằng các giao thức đánh dấu rỗng mà các kiểu tham gia qua khối `implement`.
+
+| Giao thức | Quy tắc ép kiểu của bộ hợp nhất | Các kiểu cài đặt tiêu biểu |
+|---|---|---|
+| `IntCoercible` | Ép kiểu hai chiều `Self ↔ Int` trong ngữ cảnh số học, so sánh và lập chỉ mục (chuyển đổi lúc chạy vẫn phụ thuộc vào `Cast` / `From<Int>`). | Handle FFI, `FileDesc`, `Duration`, bitflags |
+| `TensorLike` | Ép kiểu hai chiều `Float ↔ Tensor<Float>` trong các biểu thức toán học. | `DynTensor<T>`, `Vector<T>`, `Tangent<T>`, `Cotangent<T>` |
+| `Indexable` | **Chỉ là dấu đánh dấu khai báo** — bộ hợp nhất không đọc; dùng để ghi tài liệu cho việc hỗ trợ lập chỉ mục `[i: Int]`. | `List<T>`, lát cắt, `Range` |
+| `RangeLike` | Chấp nhận các giá trị khoảng tại nơi kỳ vọng dạng dải lát cắt `(Maybe<USize>, Maybe<USize>)`. | `Range`, `RangeInclusive`, `RangeFrom`, `RangeTo` |
+| `BytewiseFfi` | Ép kiểu hai chiều `[Byte]` ↔ bản ghi FFI đóng gói qua ranh giới OS/ABI. | `Sockaddr`, `SockaddrIn`, các bản ghi `sockaddr` theo nền tảng |
+| `SizedNumeric` | Ép kiểu chéo giữa các kiểu số định cỡ và lớp bọc vô hướng; **khác với `Numeric`** (không yêu cầu các phương thức số học). | `UInt8`..`Int128`, `Float32`/`Float64`, `Duration`, `Instant` |
+| `ArrayCoercible` | Chấp nhận các nghĩa văn mảng kích thước cố định `[T; N]` tại nơi kỳ vọng một bộ chứa có thứ tự một tham số `C<T>`. | `List<T>` (**không** cài đặt cho tập hợp/ánh xạ không có thứ tự) |
+
+```verum
+type Port is (UInt16);
+implement IntCoercible for Port {}
+```
+
+---
+
 ## Phương thức nguyên thủy (`primitives.vr`) {#primitive-methods-primitives-vr}
 
-Các phương thức nội tại trên các kiểu số / ký tự tích hợp. Một số
-điểm nổi bật — xem mã nguồn để biết danh sách đầy đủ.
+Các phương thức nội tại trên các kiểu số, boolean và ký tự tích hợp (`core/base/primitives.vr`). Một số
+điểm nổi bật — xem mã nguồn để biết đầy đủ ma trận các số nguyên định cỡ (`Int8`..`Int128`, `UInt8`..`UInt128`, `ISize`, `USize`, `Float32`).
 
 Với các đối tượng nhận số nguyên có dấu và không dấu, `x.min(y)` và `x.max(y)` chọn
 toán hạng nhỏ hơn hoặc lớn hơn theo thứ tự số nguyên của đối tượng nhận. Với
@@ -1614,140 +1792,103 @@ chính xác số byte mà kiểu nhận yêu cầu.
 
 ### `Int` (64-bit có dấu) {#int-64-bit-signed}
 
-```
+```text
 constants:    Int.MIN  Int.MAX  Int.BITS
-predicates:   is_positive, is_negative, is_zero, is_power_of_two
-arithmetic:   abs, signum, pow(n), min, max, clamp
-checked:      checked_add, checked_sub, checked_mul, checked_div, ...
-wrapping:     wrapping_add, wrapping_sub, wrapping_mul, ...
-saturating:   saturating_add, saturating_sub, saturating_mul
-overflowing:  overflowing_add (-> (T, Bool)), ...
+predicates:   is_positive, is_negative, is_zero, is_power_of_two, in_range
+arithmetic:   abs, unsigned_abs (-> UInt64), signum, pow(exp), min, max, clamp,
+              midpoint, abs_diff, ilog2, ilog10
+checked:      checked_add, checked_sub, checked_mul, checked_div, checked_rem,
+              checked_neg, checked_shl, checked_shr, checked_pow
+wrapping:     wrapping_add, wrapping_sub, wrapping_mul, wrapping_div, wrapping_rem,
+              wrapping_neg, wrapping_shl, wrapping_shr
+saturating:   saturating_add, saturating_sub, saturating_mul, saturating_pow
+overflowing:  overflowing_add, overflowing_sub, overflowing_mul,
+              overflowing_shl, overflowing_shr (-> (Int, Bool))
 bits:         leading_zeros, trailing_zeros, count_ones, count_zeros,
-              swap_bytes, reverse_bits, rotate_left, rotate_right
-bytes:        to_le_bytes, to_be_bytes, from_le_bytes, from_be_bytes
-conversion:   to_float, to_binary, to_hex, to_octal, to_text, parse_int
+              swap_bytes, reverse_bits, rotate_left, rotate_right, to_bits
+bytes:        to_le_bytes, to_be_bytes, from_le_bytes, from_be_bytes ([Byte; 8]),
+              to_ne_bytes, from_ne_bytes (List<Byte>)
 euclidean:    div_euclid, rem_euclid
-range:        in_range, ilog2, ilog10, abs_diff
+conversion:   to_float, to_binary, to_hex, to_octal, to_text, format_width,
+              Int.from_str_radix(&Text, radix) -> Result<Int, ParseError>
 ```
 
 Dùng `n.unsigned_abs()` khi trị tuyệt đối phải biểu diễn được cho mọi `Int`.
 Kết quả `UInt64` của nó biểu diễn chính xác trị tuyệt đối của `Int.MIN` là
-`9223372036854775808_u64`.
+`9223372036854775808_u64`. Để phân tích văn bản cơ số 10, hãy dùng `text.parse_int()` (trong `core.text`) hoặc `FromStr`.
 
-### `Float` (64-bit) {#float-64-bit}
+### `Float` (64-bit IEEE 754) {#float-64-bit-ieee-754}
 
-```
-constants:    Float.MIN  Float.MAX  Float.MIN_POSITIVE  Float.NAN
-              Float.INFINITY  Float.NEG_INFINITY
-classify:     is_nan, is_infinite, is_finite, is_normal,
-              is_sign_positive, is_sign_negative
-arithmetic:   abs, signum, trunc, fract, round, ceil, floor,
-              sqrt, cbrt, pow(n), exp, log, log10, log2
-trig:         sin, cos, tan, asin, acos, atan, atan2
+```text
+constants:    Float.MIN  Float.MAX  Float.MIN_POSITIVE  Float.EPSILON
+              Float.INFINITY  Float.NEG_INFINITY  Float.NAN  Float.BITS
+              Float.PI  Float.E
+constructors: Float.infinity(), Float.neg_infinity(), Float.nan()
+classify:     is_nan, is_infinite, is_finite, is_normal, is_subnormal,
+              is_positive, is_negative, is_sign_positive, is_sign_negative, is_zero
+arithmetic:   abs, signum, recip, trunc, fract, round, ceil, floor,
+              sqrt, cbrt, pow(exp), powi(n), exp, exp_m1, exp2,
+              ln, ln_1p, log10, log2, log_base(base), div_euclid, rem_euclid
+trig:         sin, cos, tan, asin, acos, atan, atan2, Float.from_atan2, sin_cos,
+              to_degrees, to_radians
 hyper:        sinh, cosh, tanh, asinh, acosh, atanh
-ops:          min, max, clamp, copysign, fma, hypot
-conversion:   to_int, to_bits, from_bits, to_string, parse_float
+ops:          min, max, clamp, mul_add, copysign, hypot, midpoint, lerp, total_cmp
+bytes/bits:   to_bits, Float.from_bits, to_le_bytes, to_be_bytes, to_ne_bytes,
+              from_le_bytes, from_be_bytes, from_ne_bytes ([Byte; 8])
+conversion:   to_int, to_text, to_precision(n), format_width
 ```
 
-`Float32` sử dụng độ chính xác IEEE 754 binary32. Một phép ép kiểu từ `Float`, một nghĩa văn `f32`,
+Để phân tích văn bản thập phân thành `Float`, hãy dùng `text.parse_float()` (trong `core.text`) hoặc `FromStr`.
+
+`Float32` sử dụng độ chính xác IEEE 754 binary32. Một phép ép kiểu từ `Float`, một nghĩa văn `_f32`,
 và một nghĩa văn được gán vào biến `Float32` đều làm tròn về độ chính xác đó.
 Ví dụ, `16777217.0 as Float32` khi mở rộng lại cho ra
 `16777216.0`. `Float32.to_bits()` trả về `UInt32`. Mã hóa của
-`1.0f32` là `0x3f800000`, và `1e-40` là số cận chuẩn (subnormal) trong binary32.
+`1.0_f32` là `0x3f800000`, và `1e-40` là số cận chuẩn (subnormal) trong binary32.
 
 ### `Bool` {#bool}
 
+```text
+and_then(other: Bool) -> Bool
+or_else(other: Bool) -> Bool
+xor(other: Bool) -> Bool
+to_int() -> Int                        // 0 hoặc 1
+select<T>(if_true: T, if_false: T) -> T
 ```
-.count()                // số lượng `true` trong một lát cắt (thành ngữ mở rộng)
-.to_int()               // 0 hoặc 1
-.to_text()              // "true" / "false"
-parse_bool(text)
-```
+
+`Bool` cài đặt `Display`, `Debug` và `ToString` (tạo ra `"true"` / `"false"`). Để phân tích giá trị boolean từ văn bản, hãy gọi `text.parse_bool()` (trong `core.text`).
 
 ### `Char` {#char}
 
-```
-classify: is_alphabetic, is_numeric, is_whitespace, is_control,
-          is_uppercase, is_lowercase
+```text
+classify: is_ascii, is_alphabetic, is_numeric, is_alphanumeric, is_whitespace,
+          is_control, is_digit(radix), is_uppercase, is_lowercase
 case:     to_uppercase, to_lowercase
-encoding: encode_utf8, escape_debug
-constants:Char.MIN  Char.MAX  Char.UNICODE_LIMIT
+digits:   to_digit(radix) -> Maybe<Int>, Char.from_digit(digit, radix) -> Maybe<Char>
+encoding: len_utf8, len_utf16, encode_utf8(&mut [Byte]) -> Int, escape_debug, to_text
 ```
 
-### `Byte` {#byte}
+Các hàm phân loại Unicode bổ sung (`general_category`, `GeneralCategory`, `is_valid_unicode`, `encode_utf16`, `escape_unicode`, `escape_default`, hàm trợ giúp ASCII và `CharPattern`) nằm trong [`core.text`](/vi/docs/stdlib/text#char).
 
+### `Byte` (bí danh cho `UInt8`) {#byte-alias-for-uint8}
+
+```text
+ascii:      is_ascii_alphabetic, is_ascii_digit, is_ascii_alphanumeric,
+            is_ascii_whitespace, to_ascii_uppercase, to_ascii_lowercase
+arithmetic: checked_add, saturating_add, wrapping_add,
+            checked_sub, saturating_sub, wrapping_sub
+conversion: to_int (-> Int)
 ```
-is_ascii, is_ascii_digit, is_ascii_alphabetic, is_ascii_whitespace
-to_int, to_char, to_text
-Byte.from_int(n)
-```
+
+Vì `Byte` là bí danh kiểu cho `UInt8`, mọi hằng số của `UInt8` (`MIN = 0`, `MAX = 255`, `BITS = 8`) và mọi phương thức số học/thao tác bit (`min`, `max`, `clamp`, `checked_*`, `wrapping_*`, `saturating_*`, `overflowing_*`, `count_ones`, `leading_zeros`, `to_hex`, `UInt8.from_str_radix`, v.v.) đều khả dụng. Chuyển đổi từ `Int` bằng phép ép kiểu tường minh (`n as Byte`) hoặc `TryFrom` có kiểm tra.
 
 ---
 
-## Định danh và quản lý phiên bản {#ids-and-versioning}
+## Quản lý phiên bản, khớp mẫu và khoảng cách chuỗi {#ids-and-versioning}
 
-### `uuid` — RFC 4122 / 9562 {#uuid-rfc-4122-9562}
-
-```verum
-let v4 = Uuid.new_v4();                // 122 bit ngẫu nhiên
-let v7 = Uuid.new_v7();                // 48-bit unix-ms + 74 bit ngẫu nhiên
-let text: Text = v7.to_text();
-let back = Uuid.parse(&text)?;
-```
-
-v7 được sắp xếp theo thời gian — thứ tự từ điển khớp với thứ tự thời gian,
-lý tưởng cho khóa chính CSDL (không phân mảnh B-tree). Tiền tố dấu thời gian
-48-bit lấy từ `core.time.system_time.SystemTime.now().timestamp_millis()`
-(đồng hồ hệ thống, `clock_gettime(CLOCK_REALTIME)` trên Unix);
-74 bit ngẫu nhiên còn lại lấy từ CSPRNG của nền tảng qua
-`core.sys.common.random_bytes`.
-
-### `snowflake` — ID 64-bit kiểu Twitter {#snowflake-twitter-64-bit-ids}
-
-```verum
-let mut gen = Snowflake.new(DEFAULT_EPOCH_MS, worker_id)?;
-let id: UInt64 = gen.next_id()?;
-
-// Phân tách.
-let parts = snowflake.parse(id, DEFAULT_EPOCH_MS);
-// { timestamp_ms, worker_id, sequence }
-```
-
-Bố cục bit: `[ 0 | 41-bit unix-ms | 10-bit worker | 12-bit seq ]`.
-Tăng đơn điệu trong phạm vi một worker; trình sinh phơi bày
-hai lỗi đồng hồ lùi riêng biệt để đồng hồ hệ thống không đơn điệu
-không bao giờ âm thầm tạo ra các ID không đơn điệu:
-
-- `ClockRegressed(delta_ms)` — đồng hồ hệ thống đã chạy lùi so với
-  ID được phát gần nhất của trình sinh này.
-- `ClockBeforeEpoch(delta_ms)` — đồng hồ hệ thống **sớm hơn**
-  mốc kỷ nguyên đã cấu hình (ví dụ hệ thống nhúng có RTC chưa đặt
-  đọc ra năm 1970 so với mốc Twitter 2010, hoặc kiểm thử dùng
-  mốc tương lai), ngăn chặn tràn dưới phép trừ `UInt64` âm thầm
-  và các ID hỏng không sắp xếp được.
-
-Nguồn đồng hồ hệ thống là `core.time.system_time.SystemTime.now()
-.timestamp_millis()` — `clock_gettime(CLOCK_REALTIME)` trên
-Linux/macOS, `GetSystemTimePreciseAsFileTime` trên Windows.
-
-Bão hòa ở mức 4 triệu ID/giây mỗi worker (chuỗi 12-bit quay vòng mỗi
-mili-giây).
-
-Chọn UUID v4/v7 để tương tác liên hệ thống, Snowflake cho khóa chính CSDL
-gọn nhẹ có phân mảnh worker tường minh.
-
-### `nanoid` — ID ngắn an toàn URL {#nanoid-url-safe-short-ids}
-
-```verum
-let id = nanoid.generate();                                 // 21 ký tự ≈ 126 bit
-let short = nanoid.generate_len(10);
-let hex = nanoid.generate_with_alphabet(b"0123456789abcdef", 16);
-```
-
-Tương thích chính xác từng byte với các thư viện `nanoid` trên JS/Go/Rust/Python.
-Lấy mẫu loại bỏ (rejection sampling) trên mặt nạ lũy thừa của hai nhỏ nhất
-bao phủ bảng chữ cái giúp loại bỏ sai lệch modulo. Xác suất đụng độ ngày sinh
-≈ 1 trên 2.4 × 10¹⁸ ID ở độ dài mặc định.
+:::info{title="Các định danh duy nhất nằm trong core.id"}
+Các trình sinh định danh UUID (RFC 9562 v4/v7), ULID, NanoID và Snowflake thuộc về Vành 2 [`core.id`](/vi/docs/stdlib/id) (`mount core.id.{uuid, ulid, nanoid, snowflake};`).
+:::
 
 ### `semver` — Phiên bản ngữ nghĩa 2.0.0 {#semver-semantic-versioning-2-0-0}
 
@@ -1795,24 +1936,70 @@ Siêu dữ liệu bản dựng không ảnh hưởng đến việc khớp.
 
 ### `glob` — khớp mẫu kiểu shell {#glob-shell-style-pattern-matching}
 
-```verum
-glob.matches("src/**/*.rs", "src/foo/bar.rs")    // true
-glob.matches("*.rs", "src/lib.rs")               // false — * không vượt qua dấu /
+Vành 2 (`data`). Mount qua `mount core.base.glob;`.
 
-let pat = glob.compile("target/**")?;
-pat.matches_path("target/debug/verum")           // true
+```verum
+mount core.base.glob;
+
+fn main() {
+    assert(glob.matches(&"src/**/*.vr", &"src/foo/bar.vr"));
+    assert(!glob.matches(&"*.vr", &"src/lib.vr"));       // * không vượt qua dấu /
+
+    let pat = glob.compile(&"target/**").unwrap();
+    assert(pat.matches_path(&"target/debug/verum"));
+
+    let ci = glob.compile_with(&"README.*", false).unwrap();
+    assert(ci.matches_path(&"readme.md"));
+}
 ```
+
+| Hàm / Kiểu | Chữ ký / Biến thể |
+|---|---|
+| `compile` | `fn(pattern: &Text) -> Result<GlobPattern, GlobError>` (phân biệt hoa thường) |
+| `compile_with` | `fn(pattern: &Text, case_sensitive: Bool) -> Result<GlobPattern, GlobError>` |
+| `matches` | `fn(pattern: &Text, path: &Text) -> Bool` (biên dịch và khớp một lần; trả về `false` nếu mẫu không hợp lệ) |
+| `GlobPattern.matches_path` | `fn(&self, path: &Text) -> Bool` |
+| `GlobError` | `UnclosedClass \| EmptyClass \| TrailingEscape` (`Display`, `Debug`, `Eq`) |
 
 | Dạng | Khớp với |
 | ---- | ------- |
 | `*` | chuỗi ký tự không phải dấu phân tách |
 | `**` | số lượng bất kỳ các đoạn đường dẫn |
 | `?` | một ký tự đơn không phải dấu phân tách |
-| `[abc]` / `[a-z]` / `[!abc]` | lớp / dải / phủ định |
+| `[abc]` / `[a-z]` / `[!abc]` | lớp / dải / phủ định (cũng chấp nhận `^`) |
 | `\c` | ký tự nguyên văn `c` |
 
-`**` tuân theo `fnmatch(FNM_PATHNAME \| FNM_LEADING_DIR)` — quy ước
-của Bazel / Cargo / Jest / `.gitignore`.
+`**` tuân theo `fnmatch(FNM_PATHNAME \| FNM_LEADING_DIR)` — quy ước chuẩn
+của `.gitignore` / tệp manifest không gian làm việc. Quá trình khớp chạy lặp trên một hàng boolean duy nhất với thời gian trường hợp xấu nhất `O(|pattern| * |path|)` và không quay lui đệ quy.
+
+### `string_distance` — Levenshtein & Jaro-Winkler (`core.base.string_distance`) {#stringdistance-levenshtein-jaro-winkler-core-base-stringdistance}
+
+Vành 2 (`data`). Các hàm trợ giúp tính khoảng cách chỉnh sửa và độ tương đồng ở mức byte cho gợi ý sửa lỗi chính tả, tìm kiếm mờ và liên kết bản ghi. Mount qua `mount core.base.string_distance;`.
+
+| Hàm | Chữ ký | Ghi chú |
+|---|---|---|
+| `levenshtein` | `fn(a: &[Byte], b: &[Byte]) -> Int` | Khoảng cách chỉnh sửa chính xác (chèn/xóa/thay thế); thời gian `O(m * n)`, bộ nhớ `O(min(m, n))` qua hàng cuộn. |
+| `levenshtein_bounded` | `fn(a: &[Byte], b: &[Byte], max: Int) -> Maybe<Int>` | Dừng sớm với `Maybe.None` ngay khi mọi ô trong một hàng vượt quá `max`. |
+| `jaro` | `fn(a: &[Byte], b: &[Byte]) -> Float` | Độ tương đồng Jaro trong đoạn `[0.0, 1.0]`. |
+| `jaro_winkler` | `fn(a: &[Byte], b: &[Byte]) -> Float` | Jaro có cộng thưởng tiền tố chung tối đa 4 byte (`0.1 * prefix * (1 - jaro)`) khi độ tương đồng cơ sở tối thiểu là `0.7`. |
+| `closest` | `fn(query: &[Byte], candidates: &[&[Byte]], max_distance: Int = 3) -> Maybe<(Int, Int)>` | Trả về `(best_index, distance)` nằm trong `max_distance`. |
+| `levenshtein_text` | `fn(a: &Text, b: &Text) -> Int` | Hàm bọc tiện ích cho `Text` bên trên `levenshtein`. |
+| `jaro_text` | `fn(a: &Text, b: &Text) -> Float` | Hàm bọc tiện ích cho `Text` bên trên `jaro`. |
+| `jaro_winkler_text` | `fn(a: &Text, b: &Text) -> Float` | Hàm bọc tiện ích cho `Text` bên trên `jaro_winkler`. |
+| `closest_text` | `fn(query: &Text, candidates: &List<Text>, max_distance: Int = 3) -> Maybe<Text>` | Trả về bản sao của ứng viên gần nhất trong phạm vi `max_distance`. |
+| `closest_n` | `fn(query: &Text, candidates: &List<Text>, n: Int) -> List<(Text, Int)>` | Top `n` cặp `(candidate, distance)` sắp xếp tăng dần theo khoảng cách (bằng nhau thì giữ thứ tự đầu vào). |
+
+```verum
+mount core.base.string_distance.{levenshtein_text, jaro_winkler_text, closest_text};
+
+fn main() {
+    assert_eq(levenshtein_text(&"kitten", &"sitting"), 3);
+    assert(jaro_winkler_text(&"martha", &"marhta") > 0.95);
+
+    let cmds: List<Text> = ["commit".clone(), "branch".clone(), "checkout".clone()];
+    assert_eq(closest_text(&"cmmit", &cmds, 2), Maybe.Some("commit".clone()));
+}
+```
 
 ---
 

@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` adalah modul terlemah dalam pohon — negasi pada penerima bilangan bulat tidak terkirim (dispatch), dan kegagalan di hilirnya berasal dari hal tersebut. `bigint` sudah lengkap."
 locale: "id"
 canonicalId: "stdlib/text"
-canonicalSha256: "41c6139ab2528a82"
+canonicalSha256: "f5c60aceb6bb37c6"
 slug: "/id/docs/stdlib/text"
 ---
 
@@ -29,37 +29,55 @@ slug: "/id/docs/stdlib/text"
 > Ketika suatu cacat ditutup, menghapus `@ignore` semestinya langsung membuat
 > pengujian menjadi hijau.
 
-`Text` adalah tipe string milik Verum: UTF-8, dapat dimutasi di tempat melalui `&mut`,
+`Text` adalah tipe string UTF-8 milik Verum: dapat dimutasi di tempat melalui `&mut`,
 dengan penyimpanan small-string untuk nilai pendek. Bidang sumbernya adalah
 `{ptr: &unsafe Byte, len: Int, cap: Int}`. Runtime juga melacak kepemilikan
 penyimpanan; kapasitas saja tidak mengidentifikasi alokator atau mengizinkan pembebasan
 penyangga. Bidang-bidang ini tidak mendefinisikan ABI eksternal yang portabel.
 
+- **Penempatan ring (`core/rings.toml`):** `text.text`, `text.char`, dan `text.binary64` (penguraian desimal-ke-binary64 IEEE 754) berada di **Ring 0 (`primitive`)**, dan `Text` diekspor ulang secara otomatis oleh `core.prelude`. Payung `core.text` bersama `format`, `regex`, `builder`, `case_fold`, `tagged_literals`, dan `numeric` berada di **Ring 2 (`data`)**.
+- **Jalur mount:** `Text` tersedia tanpa mount; mount pembantu tambahan dari `core.text.{...}`, `core.text.prelude.*`, atau submodul spesifik (`core.text.regex`, `core.text.builder`, `core.text.case_fold`, `core.text.numeric.*`).
+
+```verum
+mount core.text.builder.TextBuilder;
+mount core.text.regex.Regex;
+
+fn main() {
+    let mut b = TextBuilder.with_capacity(32);
+    b.push(&"hello, ");
+    b.push(&"verum");
+    let greeting = b.into_text();
+
+    let re = Regex.new("v[a-z]+").unwrap();
+    assert_eq(re.find(&greeting), Maybe.Some("verum".clone()));
+}
+```
+
 | Berkas | Isinya | Status |
 |---|---|---|
-| [`text.vr`](#text) | `Text` + permukaan API 100+ metode | **partial** — [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) |
-| [`char.vr`](#char) | `Char` + klasifikasi, konversi, `CharPattern`, `GeneralCategory` | **partial** — [core-tests/text/char](https://github.com/verum-lang/verum/tree/main/core-tests/text/char) |
-| [`format.vr`](#formatting-write) | `Formatter`, `FormatSpec`, `Alignment`, `Sign`, `DebugStruct`/`Tuple`/`List`/`Map`, `Write`, `print`/`println`/`eprint`/`eprintln`, `dbg`, `format_display`, `format_debug` | **stable** — [core-tests/text/format](https://github.com/verum-lang/verum/tree/main/core-tests/text/format) |
-| [`regex.vr`](#regex) | `Regex`, `RegexError` — 7 operasi pada mesin Verum murni (`regex_engine.vr`), agnostik tingkat | **stable** — [core-tests/text/regex](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex) |
+| [`text.vr`](#text) | API UTF-8 `Text`, iterator (`Chars`, `ByteIter`, `CharIndices`, `Lines`, `TextMatches`, `TextMatchIndices`), `Utf8Error`, `Utf16Error` | **partial** — [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) |
+| [`char.vr`](#char) | Klasifikasi `Char`, pengodean UTF-16, `CharPattern`, `GeneralCategory` | **partial** — [core-tests/text/char](https://github.com/verum-lang/verum/tree/main/core-tests/text/char) |
+| [`format.vr`](#formatting-write) | `Formatter`, `FormatSpec`, `TextAlignment`, `Sign`, `FmtResult`, `DebugStruct`/`Tuple`/`List`/`Map`, `WriteError`/`WriteErrorKind`, `LowerHex`/`UpperHex`/`Binary`/`Octal`/`LowerExp`/`UpperExp`, `int_to_text`/`int_to_text_radix`, `print`/`println`/`eprint`/`eprintln`, `dbg`, `format_display`, `format_debug` | **stable** — [core-tests/text/format](https://github.com/verum-lang/verum/tree/main/core-tests/text/format) |
+| [`regex.vr`](#regex) | `Regex`, `RegexError` — tujuh operasi pada mesin Verum murni (`regex_engine.vr`), agnostik tingkat | **stable** — [core-tests/text/regex](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex) |
 | [`tagged_literals.vr`](#tagged-literals) | validator runtime `validate_json` / `validate_sql` / `validate_uri` | **stable** — [core-tests/text/tagged_literals](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals) |
-| [`case_fold.vr`](#case-folded-comparison) | `fold_char_ascii` / `fold_byte_ascii` / `fold_text_ascii` / `compare_ascii_nocase` / `equal_ascii_nocase` (SQLite NOCASE) | **stable** — [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) |
+| [`case_fold.vr`](#case-folded-comparison) | `fold_char_ascii` / `fold_byte_ascii` / `fold_text_ascii` / `compare_ascii_nocase` / `equal_ascii_nocase` (SQLite `NOCASE` khusus ASCII) | **stable** — [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) |
 | [`builder.vr`](#textbuilder) | `TextBuilder` — konstruksi string secara inkremental | **stable** — [core-tests/text/builder](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder) |
-| [`numeric/`](#numeric-text-representations) | `Decimal`, `BigInt`, `BigDecimal`, `Rational`, `Modular` | **unverified** — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
+| [`numeric/`](#numeric-text-representations) | `Decimal`, `BigInt`, `BigDecimal`, `Rational`, `modular` | **unverified** — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
 
-Kosakata status — kosakata yang sama yang digunakan `core-tests/`. Perhatikan bahwa baris-baris di atas tidak memuat tautan ke folder kesesuaian, sehingga tidak seperti halaman stdlib lainnya, tidak ada hal di sini yang dapat diperiksa terhadap catatan rangkaiannya sendiri:
+Kosakata status — berbagi dengan inventaris kesesuaian (`core-tests/INVENTORY.md`); setiap baris modul di atas dan di [Kesesuaian dan batasan yang diketahui](#conformance-defects) tertaut langsung ke folder suite kesesuaiannya:
 
 | Status | Arti |
 |---|---|
 | **complete** | Semua yang disyaratkan oleh **stable**, ditambah standar cakupan yang ditetapkan oleh inventaris kesesuaian untuk peringkat tertingginya: hukum aljabar yang dikunci oleh pengujian properti, integrasi lintas-stdlib yang terverifikasi, serta temuan audit modul yang telah diselesaikan atau diarahkan. Modul **stable** naik menjadi **complete** ketika hal-hal tersebut terpenuhi — keduanya bukanlah sinonim. |
 | **stable** | Setiap metode publik telah lulus pengujian kesesuaian. Hukum aljabar dikunci oleh pengujian properti menyeluruh atau berdomain besar. Integrasi lintas-stdlib telah terverifikasi. Interpreter dan AOT sepakat pada setiap pengujian. Aman untuk diandalkan di lingkungan produksi. |
-| **partial** | Subkumpulan dari API publik telah lulus pengujian kesesuaian dan stabil. Sisanya dijalankan di `regression_test.vr` melalui pengujian `@ignore` yang mengunci cacat spesifik yang menghalangi cakupan penuh. Permukaan API yang tidak diabaikan aman digunakan; selebihnya didokumentasikan per modul di bawah "Cacat terbuka". |
+| **partial** | Subkumpulan dari API publik telah lulus pengujian kesesuaian dan stabil. Sisanya dijalankan di `regression_test.vr` melalui pengujian `@ignore` yang mengunci cacat spesifik yang menghalangi cakupan penuh. Permukaan API yang tidak diabaikan aman digunakan; selebihnya didokumentasikan per modul di bawah "Kesesuaian dan batasan yang diketahui". |
 | **regression-only** | Modul terhambat oleh cacat stdlib / tingkat bahasa di hulu. Pengujian API publik belum lulus — hanya regresi beranotasi `@ignore` yang ada untuk mengunci bentuk bug. Hindari di produksi hingga dipromosikan. |
 | **undocumented** | Dokumentasi dalam referensi ini bersifat otoritatif, tetapi modul belum diarahkan melalui rangkaian kesesuaian `core-tests/`. Halaman ini merupakan cuplikan sumber dengan upaya terbaik; perilakunya mungkin menyimpang dari perilaku runtime. |
 | **unverified** | Rangkaian kesesuaian belum dijalankan terhadap modul ini, sehingga tidak ada satu pun pada baris ini yang merupakan hasil pengukuran. Berbeda dengan **undocumented**: modul SUDAH diarahkan ke `core-tests/`, tetapi belum ada hasil yang tercatat sejak pemeriksaan keaktifan (liveness check) mulai mewajibkannya. |
 
-`Text` mengimplementasikan: `Clone`, `Drop`, `Eq`, `Ord`, `Hash`, `Default`,
-`Length`, `Debug`, `Display`, `AsRef<[Byte]>`, `Add`, `Add<&Text>`,
-`AddAssign<Text>`, `AddAssign<&Text>`, `From<&str>`, `From<Char>`,
+`Text` mengimplementasikan: `Clone`, `Drop`, `PartialEq`, `Eq`, `Ord`, `Hash`, `Default`,
+`Length`, `Debug`, `Display`, `AsRef<[Byte]>`, `Unpin`, `Add`, `Add<&Text>`,
+`AddAssign<Text>`, `AddAssign<&Text>`, `From<&Text>`, `From<Char>`,
 `FromStr` (dan `FromStr` untuk setiap tipe primitif melalui `Text`), `FromIterator<Char>`,
 `Extend<Char>`, `Extend<Text>`.
 
@@ -268,10 +286,10 @@ s.lines() -> Lines
 ```
 
 > **Kontrak urutan `rsplit`.**
-> `"a,b,c".rsplit(",")` → `["c", "b", "a"]` dan
-> `"a,b,c,d".rsplitn(2, ",")` → `["d", "a,b,c"]` — urutan standar industri
-> paling kanan terlebih dahulu. Dikunci oleh
-> `core-tests/text/text/regression_test.vr::regression_z_rsplit*`.
+> `"a,b,c".rsplit(&",")` → `["c", "b", "a"]` dan
+> `"a,b,c,d".rsplitn(2, &",")` → `["d", "a,b,c"]` — urutan standar industri
+> paling kanan terlebih dahulu, dikunci oleh kontrol `regression_z_rsplit*` di
+> `core-tests/text/text/regression_test.vr`.
 
 ### Pemangkasan & Pengupasan {#trimming-stripping}
 
@@ -282,6 +300,9 @@ s.trim_end() -> Text
 s.trim_matches(pattern: &Text) -> Text
 s.trim_start_matches(pattern: &Text) -> Text
 s.trim_end_matches(pattern: &Text) -> Text
+s.trim_matches_char(ch: Char) -> Text          // satu Char tanpa mengalokasikan Text 1-karakter
+s.trim_start_matches_char(ch: Char) -> Text
+s.trim_end_matches_char(ch: Char) -> Text
 s.strip_prefix(prefix: &Text) -> Maybe<Text>   // Some(sisa) jika cocok, None jika tidak
 s.strip_suffix(suffix: &Text) -> Maybe<Text>
 s.remove_prefix(prefix: &Text) -> Text         // sisa jika cocok, self jika tidak
@@ -515,7 +536,7 @@ Predikat grup: `is_letter()`, `is_mark()`, `is_number()`,
 `is_punctuation()`, `is_symbol()`, `is_separator()`, `is_other()`.
 Mengimplementasikan `Debug`.
 
-### `CharPattern` — trait predikat {#charpattern-predicate-trait}
+### `CharPattern` — protokol predikat karakter {#charpattern-character-predicate-protocol}
 
 `CharPattern` diimplementasikan oleh `Char` (mencocokkan dirinya sendiri), `fn(Char) -> Bool`
 (predikat sembarang), `AnyChar` (dibangun dari `char_any_of(&[c1, c2, ...])`),
@@ -531,8 +552,13 @@ public fn char_range(start: Char, end: Char) -> CharRange;
 
 pattern.matches(c: Char) -> Bool
 
-// Digunakan oleh Text.trim_matches, Text.split, dll.
-s.trim_matches(char_any_of(&[' ', '\t', '\n']))
+// Menguji karakter tunggal dengan CharPattern:
+let ws = char_any_of(&[' ', '\t', '\n']);
+assert(ws.matches('\t'));
+
+// Text.trim_matches menerima &Text; gunakan trim_matches_char untuk satu Char:
+let clean = "---hello---".trim_matches(&"-");
+let trimmed = "///path///".trim_matches_char('/');
 ```
 
 ---
@@ -581,20 +607,11 @@ f"{name:.5}"       // potong hingga 5 karakter
 
 ---
 
-## Pemformatan & `Write` {#formatting-write}
+## Pemformatan {#formatting-write}
 
-### Protokol `Write` {#write-protocol}
-
-Tujuan penulisan pemformatan.
-
-```verum
-public type Write is protocol {
-    fn write(&mut self, bytes: &[Byte]) -> IoResult<Int>;
-    fn write_str(&mut self, s: &Text)   -> IoResult<()>;       // implementasi bawaan
-    fn write_char(&mut self, c: Char)   -> IoResult<()>;       // implementasi bawaan
-    fn flush(&mut self)                 -> IoResult<()>;
-};
-```
+:::note{title="Protokol Write byte-sink"}
+`core.text.format` tidak mendefinisikan protokol `Write` tersendiri — [`core.io.protocols.Write`](/id/docs/stdlib/io) adalah satu-satunya protokol *byte-sink* di seluruh pustaka standar. `core.text.format` menyediakan `WriteError` / `WriteErrorKind`, mengekspor ulang tipe pemformatan kanonis dari `core.base.protocols`, dan mendefinisikan protokol pemformatan numerik khusus serta pembantu cetak.
+:::
 
 ### `WriteError` & `WriteErrorKind` {#writeerror-writeerrorkind}
 
@@ -602,12 +619,14 @@ public type Write is protocol {
 public type WriteError      is { kind: WriteErrorKind };
 public type WriteErrorKind  is Io | BufferFull | Encoding;
 
-WriteError.io()           -> WriteError
-WriteError.buffer_full()  -> WriteError
+implement WriteError {
+    public fn io()           -> WriteError;
+    public fn buffer_full()  -> WriteError;
+}
 ```
 
-`WriteErrorKind` mengimplementasikan `Eq`, `Display`, `Debug`. `WriteError`
-mengimplementasikan `Eq`, `Display`, `Debug`.
+`WriteError.io()` dan `WriteError.buffer_full()` adalah konstruktor publik.
+`WriteErrorKind` dan `WriteError` keduanya mengimplementasikan `PartialEq`, `Eq`, `Display`, dan `Debug`.
 
 ### `TextAlignment` / `Sign` {#textalignment-sign}
 
@@ -647,15 +666,39 @@ Setiap pembangun (builder) mengembalikan spesifikasi yang diperbarui. Misalnya, 
 
 ### `Formatter` / `TextFormatter` {#formatter-textformatter}
 
-Penerima pada setiap implementasi `Display` / `Debug`. Mengimplementasikan `Write`.
+Penerima pada setiap implementasi `Display` / `Debug` (`TextFormatter` adalah alias untuk `Formatter`, didefinisikan di `core.base.protocols` dan diekspor ulang oleh `core.text.format`). `Formatter` menyediakan metode penulisan inheren (`write_str`, `write_char`, `write_bytes`, `write_int`, `write_float`), pengakses spesifikasi (`width`, `precision`, `align`, `fill`, `alternate`), dan pembangun debug terstruktur (`debug`, `debug_struct`, `debug_tuple`, `debug_list`, `debug_map`).
 
 ```verum
 implement Display for Point {
-    fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+    fn fmt(&self, f: &mut Formatter) -> FmtResult {
         f.write_str(&f"({self.x}, {self.y})")
     }
 }
+```
 
+### Protokol pemformatan khusus {#specialized-formatting-protocols}
+
+`core.text.format` mendefinisikan enam protokol pemformatan khusus untuk representasi numerik alternatif:
+
+| Protokol | Spesifikasi format | Metode | Implementasi bawaan |
+|---|---|---|---|
+| `LowerHex` | `{:x}` | `fn fmt_lower_hex(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `UpperHex` | `{:X}` | `fn fmt_upper_hex(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `Binary` | `{:b}` | `fn fmt_binary(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `Octal` | `{:o}` | `fn fmt_octal(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `LowerExp` | `{:e}` | `fn fmt_lower_exp(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Float` |
+| `UpperExp` | `{:E}` | `fn fmt_upper_exp(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Float` |
+
+Fungsi pemformatan praktis di `core.text.format`:
+
+```verum
+int_to_text(n: Int) -> Text                      // desimal; menangani Int.MIN dengan aman
+int_to_text_radix(n: Int, radix: Int) -> Text    // radiks 2..=36, digit huruf kecil
+format_hex(value: &Int) -> Text
+format_binary(value: &Int) -> Text
+format_octal(value: &Int) -> Text
+format_lower_exp(value: &Float) -> Text          // presisi bawaan 6
+format_upper_exp(value: &Float) -> Text          // presisi bawaan 6
 ```
 
 ### Pembantu debug {#debug-helpers}
@@ -703,12 +746,25 @@ eprint(s: &Text)
 eprintln(s: &Text)
 
 format_debug<T: Debug>(value: &T) -> Text             // murni
+format_debug_text(s: &Text) -> Text                   // murni; Text berkutip/ter-escape
 format_display<T: Display>(value: &T) -> Text         // murni
 dbg<T: Debug>(value: T) -> T                          // mencetak ke stderr, meneruskan nilai
 ```
 
-`FormatResult` adalah `Result<(), FormatError>` — tipe kembalian kanonis dari
+`FmtResult` adalah `Result<(), FormatError>` — tipe kembalian kanonis dari
 `Display.fmt` dan `Debug.fmt_debug`.
+
+### Konstanta modul dan `core.text.prelude` {#module-constants-and-core-text-prelude}
+
+Didefinisikan di `core/text/mod.vr`:
+
+```verum
+public const SSO_CAPACITY: Int = 23;                // kapasitas byte small-string sebaris
+public const MAX_UTF8_BYTES: Int = 4;               // maksimum byte UTF-8 per Char
+public const REPLACEMENT_CHARACTER: Char = '\u{FFFD}';
+```
+
+Untuk berkas yang banyak melakukan pemformatan dan keluaran stdout/stderr, `mount core.text.prelude.*;` membawa `Text`, `Chars`, `print`, `println`, `eprint`, `eprintln`, `dbg`, `Formatter`, dan `FormatSpec` ke dalam cakupan sekaligus dalam satu mount.
 
 ---
 
@@ -737,7 +793,7 @@ Pencocok mendukung konstruksi berikut.
 |---------|-------|
 | literal, `\.` `\$` `\\` `\n` `\t` `\r` | literal ter-escape |
 | `[a-z]`, `[^…]` | rentang + escape di dalam kelas |
-| `\d \w \s` / `\D \W \S` | semantik ASCII (v1) |
+| `\d \w \s` / `\D \W \S` | semantik ASCII |
 | `.` | byte apa saja kecuali `\n` |
 | `*` `+` `?` `{m}` `{m,}` `{m,n}` | serakah (greedy), atas atom APA SAJA termasuk grup |
 | `(…)` | tangkapan posisional; pengukur grup menggunakan tangkapan pengulangan terakhir |
@@ -881,7 +937,7 @@ Lima submodul di bawah `core.text.numeric`:
 
 | Modul | Tipe | Tujuan |
 |---|---|---|
-| `decimal` | `Decimal { coefficient: Int, scale: Int }` | Presisi tetap (skala 0..=18, koefisien i64). Kodek PG `NUMERIC`. Beban kerja finansial. |
+| `decimal` | `Decimal { coefficient: Int, scale: Int }` | Presisi tetap (skala 0..=18, koefisien `Int` bertanda 64-bit). Kodek PG `NUMERIC`. Beban kerja finansial. |
 | `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | Bilangan bulat bertanda presisi sembarang (potongan basis `10^9`, little-endian). |
 | `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | Saudara dari Decimal dengan koefisien BigInt. Skala hingga 1024. |
 | `rational` | `Rational { num: BigInt, den: BigInt }` | Aritmetika rasional eksak dalam bentuk tereduksi kanonis (GCD Euklides). |
@@ -1001,20 +1057,20 @@ fn word_freq(text: &Text) -> Map<Text, Int> {
 
 Rangkaian `core-tests/text/` mengunci kontrak di seluruh setiap submodul:
 
-| Submodul | Status | Catatan saat ini |
+| Submodul | Status | Suite kesesuaian & catatan saat ini |
 |---|---|---|
-| `text/text` | **partial** | Disambiguasi nama bercakupan-mount untuk `core.text.ParseError` vs `core.cli.error.ParseError` masih terbatas pada kode pengguna AOT. |
-| `text/char` | **partial** | Klasifikasi dan pengodean Unicode inti lulus di bawah interpreter; regresi kasus tepi minor masih dilacak. |
-| `text/case_fold` | **stable** | Kesesuaian pelipatan huruf Unicode penuh lulus di bawah interpreter. |
-| `text/builder` | **stable** | — |
-| `text/format` | **stable** | Menggunakan pengikatan dereferensi lokal eksplisit untuk pembantu pemformatan `&Primitive` (lihat di bawah). |
-| `text/regex` | **stable** | — |
-| `text/tagged_literals` | **stable** | — |
-| `text/numeric/decimal` | **partial** | Negasi aritmetika dan operasi bergantung masih bersifat parsial. |
-| `text/numeric/bigint` | **stable** | — |
-| `text/numeric/bigdecimal` | **partial** | Konstruktor dan penjaga tanda lulus; penjumlahan dan perkalian masih bersifat parsial. |
-| `text/numeric/rational` | **stable** | — |
-| `text/numeric/modular` | **stable** | — |
+| `text/text` | **partial** | [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) — disambiguasi nama bercakupan-mount untuk `core.text.ParseError` vs `core.cli.error.ParseError` masih terbatas pada kode pengguna AOT. |
+| `text/char` | **partial** | [core-tests/text/char](https://github.com/verum-lang/verum/tree/main/core-tests/text/char) — klasifikasi dan pengodean Unicode inti lulus di bawah interpreter; regresi kasus tepi minor masih dilacak. |
+| `text/case_fold` | **stable** | [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) — pelipatan huruf khusus ASCII (semantik SQLite `NOCASE`; byte non-ASCII diteruskan tanpa perubahan) lulus di bawah interpreter. |
+| `text/builder` | **stable** | [core-tests/text/builder](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder) — konstruksi teks inkremental lulus di bawah interpreter. |
+| `text/format` | **stable** | [core-tests/text/format](https://github.com/verum-lang/verum/tree/main/core-tests/text/format) — menggunakan pengikatan dereferensi lokal eksplisit untuk pembantu pemformatan `&Primitive` (lihat di bawah). |
+| `text/regex` | **stable** | [core-tests/text/regex](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex) — kompilasi, pencarian, penangkapan, pemisahan, dan penggantian regex Verum murni lulus di bawah interpreter. |
+| `text/tagged_literals` | **stable** | [core-tests/text/tagged_literals](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals) — validator struktural untuk literal bertag JSON, SQL, dan URI lulus di bawah interpreter. |
+| `text/numeric/decimal` | **partial** | [core-tests/text/numeric/decimal](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/decimal) — negasi aritmetika dan operasi bergantung masih bersifat parsial. |
+| `text/numeric/bigint` | **stable** | [core-tests/text/numeric/bigint](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigint) — aritmetika bilangan bulat presisi sembarang lulus di bawah interpreter. |
+| `text/numeric/bigdecimal` | **partial** | [core-tests/text/numeric/bigdecimal](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigdecimal) — konstruktor dan penjaga tanda lulus; penjumlahan dan perkalian masih bersifat parsial. |
+| `text/numeric/rational` | **stable** | [core-tests/text/numeric/rational](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/rational) — aritmetika rasional tereduksi eksak lulus di bawah interpreter. |
+| `text/numeric/modular` | **stable** | [core-tests/text/numeric/modular](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/modular) — GCD, eksponensiasi/invers/akar kuadrat modular, keprimaan, dan CRT lulus di bawah interpreter. |
 
 ### Batasan utama kompiler dan runtime {#highest-leverage-open-defects}
 

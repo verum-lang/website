@@ -1,229 +1,400 @@
 ---
 sidebar_position: 32
 title: verify
-description: "사용자 코드를 위한 일급 검증 API — 컴파일러 내부 검증 기능을 인체공학적인 타입, 매크로, 쿼리 형태로 Verum 프로그램에 내장합니다."
+description: "점진적 검증 수준, 증명 시도 정책 디스패치, 인증서 봉투 검사, AC/OC 정합성 인증서 및 커널 건전성 인벤토리입니다."
 status: regression-only
+status_detail: "인터프리터 회귀 테스트는 core.verify.level(12개 VerificationLevel 배리언트 전체, 정식 파싱, 서수 투영 및 기능 술어)을 검증합니다. coherence, kernel_v0, kernel_soundness는 적합성 인벤토리에서 미검증 상태이며, attempt, certificate, kernel_self_soundness, codegen_soundness, separation_soundness는 미감사 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/verify"
-canonicalSha256: "ba29310b6e06fe1d"
+canonicalSha256: "33f3edcf4e381c17"
 slug: "/ko/docs/stdlib/verify"
 ---
 
-# `core.verify` — 검증 임베딩 API {#core-verify-verification-embedding-api}
+# `core.verify` — 검증 정책, 인증서 및 건전성 인벤토리 {#core-verify-verification-policy-certificates-and-soundness-inventories}
 
-`core.verify`는 Verum 프로그램에 검증을 내장하기 위한 사용자 대상
-진입점입니다. 이는 컴파일러의 내부 검증 파이프라인(SMT 디스패치,
-증명 추출, 커널 리플레이, 인증서 내보내기)을 보완하는 표준 라이브러리
-구성 요소입니다.
+`core.verify`는 컴파일러가 소유한 Verum 검증 파이프라인에 대응하는 Ring 4(`core/rings.toml`의 `language-services`) 표준 라이브러리 동반 모듈입니다. 이 모듈은 두 개의 표면으로 깔끔하게 나뉩니다:
 
-## 설계 철학 {#design-philosophy}
+1. **사용자 대상 정책 및 인증서 표면** — `core.verify.*` 우산 루트에서 재내보냅니다:
+   - `core.verify.level`: 12단계 점진적 검증 사다리, 서수 투영 및 기능 술어.
+   - `core.verify.attempt`: 컴파일러의 검사 생략(check-elision) 테이블과 일치하는 `ProofAttempt` 및 `VerificationOutcome` 정책 디스패치.
+   - `core.verify.certificate`: 읽기 전용 `CertificateSummary` 봉투 검사 및 스키마 검증.
+   - `core.verify.coherence`: 연산적 α-cert ⟺ ε-cert 정합성 인증서(`CoherenceCert`, `CoherenceVerdict`, `RoundTripWitness`, `IdentityCoherenceCert`).
+2. **메타 이론적 및 건전성 증명 표면** — 사용자 대상 네임스페이스를 깔끔하게 유지하기 위해 한정 경로(qualified path)로 명시적으로 마운트합니다:
+   - `core.verify.kernel_soundness`: 38개 규칙 추상 커널 스키마 인벤토리.
+   - `core.verify.kernel_v0`: 부트스트랩 CoC(Calculus of Constructions) 모델 및 10개 규칙 감사 명부.
+   - `core.verify.kernel_self_soundness`: 서술적 반사 탑(predicative reflection-tower) 해소(discharge) 공리.
+   - `core.verify.codegen_soundness`: 6개 컴파일러 패스 시뮬레이션 해소 공리.
+   - `core.verify.separation_soundness`: 분리 논리(separation-logic) 표면 정렬 해소 공리.
 
-검증 파이프라인의 소유권은 컴파일러에 있으며, 이 모듈은 그 위에
-좁고 인체공학적인 API를 노출하여 사용자 코드가 다음을 수행할 수 있도록
-합니다:
+:::note{title="런타임 솔버가 아닌 정책 및 증명 표면"}
+SMT 풀이, 증명 추출, 커널 재실행(replay) 및 인증서 서명은 컴파일러가 소유합니다. `core.verify`의 함수들은 라이브러리 코드에 전달된 순수 정책 및 메타데이터 값에 대해 동작합니다. `evaluate_attempt`, `validate_schema` 또는 `verify_alpha_epsilon_correspondence`를 호출하더라도 SMT 솔버를 호출하거나 커널 검증 증명 추적을 위조하지는 않습니다.
+:::
 
-1. **값 수준에서 검증 호출** — `assert_verified!(x > 0)`는
-   `@verify(proof)` 시맨틱스 아래 컴파일 타임에 검사를 수행합니다.
-2. **타입에 검증 상태 증거(witness) 전달** — `Verified<T>` /
-   `Proven<P>` 애너테이션은 "이 값은 P를 만족함이 증명되었음"을
-   인코딩합니다.
-3. **현재 검증 수준 및 전략 조회** — 증명 수준과 런타임 수준에서
-   다르게 동작해야 하는 라이브러리 코드가 이에 따라 분기할 수 있습니다.
-4. **값 위치에 검증 지시문 부착** — 사용자 코드에서 조합 가능한
-   `@verify(strategy)` / `@trigger(pattern)` / 속성을 부착합니다.
+## 빠른 시작 {#quick-start}
 
-## 구성 {#layout}
+```verum
+mount core.verify.{
+    VerificationLevel, ProofAttempt, VerificationOutcome,
+    CertificateSummary, CERTIFICATE_SCHEMA_VERSION_MAX,
+    parse_level, nu_render, is_stricter_than,
+    evaluate_attempt, requires_runtime_check,
+    validate_schema,
+};
 
-| 파일 | 포함된 내용 |
-|---|---|
-| `mod.vr` | 재내보내기(re-export) + 사용자 대상 인터페이스 |
-| `level.vr` | `VerificationLevel` 열거형 + 수준 인식 술어 |
-| `attempt.vr` | `ProofAttempt` / `VerificationOutcome` + 정책 디스패치 및 결과 술어 |
-| `certificate.vr` | 증명 인증서(`Certificate`, `SerializedCertificate`) |
-| `coherence.vr` | 구현 일관성 검사(중복 검사, 고아 규칙) |
-| `kernel_v0/` | 부트스트랩 규칙 선언 및 검사된 도출 생성자 |
-| `kernel_soundness/` | 메타 정리 레지스트리 — 커널 규칙 자체의 건전성 증명 |
-| `codegen_soundness/` | 메타 정리 레지스트리 — 코드 생성 패스의 건전성 증명 |
-| `separation_soundness/` | 메타 정리 레지스트리 — 분리 논리 건전성 |
-| `kernel_self_soundness/` | 메타 정리 레지스트리 — 커널의 자기 건전성 |
-| `proof_term_examples/` | 표준 증명 항 코퍼스 |
+fn inspect_verification_policy() {
+    let level = parse_level("certified").unwrap();
+    assert_eq(nu_render(level), "ω·2+2");
+    assert(is_stricter_than(level, VerificationLevel.Formal));
+
+    let outcome = evaluate_attempt(level, ProofAttempt.Proven);
+    assert(outcome is VerificationOutcome.ElideCheck);
+    assert(!requires_runtime_check(outcome));
+
+    let failed = evaluate_attempt(
+        VerificationLevel.Static,
+        ProofAttempt.Failed("solver timeout"),
+    );
+    assert(requires_runtime_check(failed));
+
+    let cert = CertificateSummary {
+        schema_version: CERTIFICATE_SCHEMA_VERSION_MAX,
+        backend: "z3",
+        backend_version: "4.13",
+        obligation_hash: "sha256:goal-1",
+        verum_version: "0.1.0",
+        created_at: "2025-01-15T12:00:00Z",
+        metadata: [("strategy", "certified"), ("timeout_ms", "30000")],
+    };
+    assert(validate_schema(cert));
+}
+```
+
+## 모듈 맵 {#module-map}
+
+| 하위 모듈 | `core.verify`에서 재내보내기? | 역할 |
+|---|---|---|
+| `core.verify.level` | 예 | 12-배리언트 `VerificationLevel`, 서수 투영, 파싱 및 기능 술어 |
+| `core.verify.attempt` | 예 | `ProofAttempt`, `VerificationOutcome`, `evaluate_attempt` 및 결과 술어 |
+| `core.verify.certificate` | 예 | `CERTIFICATE_SCHEMA_VERSION_MAX`, `CertificateSummary`, `validate_schema`, 메타데이터 조회 |
+| `core.verify.coherence` | 예 | α-cert ⟺ ε-cert 정합성 프로토콜, `CoherenceVerdict`, `RoundTripWitness`, `IdentityCoherenceCert` |
+| `core.verify.kernel_soundness` | 아니오 (한정 마운트) | 38개 규칙 `KernelRule` 인벤토리, `LemmaStatus` 분류 및 전수 질의 |
+| `core.verify.kernel_v0` | 아니오 (한정 마운트) | 부트스트랩 5-생성자 CoC 모델(`CoreTerm`, `Context`, `Derivation`, `DefinitionalEquality`) 및 `soundness_roster()` |
+| `core.verify.kernel_self_soundness` | 아니오 (한정 마운트) | 서술적 반사 탑 `@kernel_discharge` 공리 |
+| `core.verify.codegen_soundness` | 아니오 (한정 마운트) | 6개 코드 생성 패스 시뮬레이션 `@kernel_discharge` 공리 |
+| `core.verify.separation_soundness` | 아니오 (한정 마운트) | 분리 논리 `.vr` ↔ 커널 표면 정렬 `@kernel_discharge` 공리 |
+
+---
 
 ## 검증 수준 {#verification-levels}
 
+`core.verify.level`은 가산 서수 사다리 $\nu = \omega \cdot c + k$를 따라 엄격하게 정렬된 12개의 해소 전략을 정의합니다. `Off` 수준은 존재하지 않으며 `Runtime`($\nu = 0$)가 하한선으로서 동적 검사를 유지합니다. `Refinement`와 `Termination`은 별도의 수준이 아닙니다 — 정제(refinement) 검사는 `Static`에서 시작하고, 종료/불변성 의무는 `Thorough`에서 진입합니다.
+
 ```verum
-// 네 단계가 아니라 하나의 서수 사다리 위에 있는 12개 수준입니다. `Off`는 없습니다:
-// `Runtime`(ν = 0)이 최하한이며, 여전히 동적으로 검사를 수행합니다.
 public type VerificationLevel is
     | Runtime          // ν = 0     — 동적 검사
-    | Static           // ν = 1     — 데이터플로우 / CBGR / 상수 폴딩
+    | Static           // ν = 1     — 데이터 흐름 / CBGR / 상수 폴딩
     | Fast             // ν = 2     — 유계 단일 솔버 SMT
     | Formal           // ν = ω     — 전체 SMT 포트폴리오
-    | Proof            // ν = ω+1   — 전술(tactic) 증명 + 커널 재검사
-    | Thorough         // ν = ω·2   — formal + 불변식 의무
+    | Proof            // ν = ω+1   — 전술 증명 + 커널 재검사
+    | Thorough         // ν = ω·2   — 형식 증명 + 불변성 의무
     | Reliable         // ν = ω·2+1 — thorough + 교차 솔버 합의
     | Certified        // ν = ω·2+2 — reliable + 인증서 내보내기
-    | CoherentStatic   // ν = ω·2+3 — α-인증서 + 기호적 ε-주장
-    | CoherentRuntime  // ν = ω·2+4 — α-인증서 + 런타임 ε-모니터
+    | CoherentStatic   // ν = ω·2+3 — α-cert + 기호적 ε-claim
+    | CoherentRuntime  // ν = ω·2+4 — α-cert + 런타임 ε-모니터
     | Coherent         // ν = ω·2+5 — α/ε 양방향 검사
-    | Synthesize;      // ν ≤ ω·3+1 — 𝔐 전체에 걸친 역탐색
+    | Synthesize;      // ν ≤ ω·3+1 — 합성 공간 전반의 역탐색
 ```
 
-`Refinement`와 `Termination`은 검증 수준이 아닙니다 — 정제 검사는
-`Static` 이상에서 수행되며, 종료 의무는 `Thorough`에서 함께
-적용됩니다.
+`VerificationLevel`은 `PartialEq`, `Eq`, `Clone`, `Copy`, `Display`(정식 애너테이션 문자열을 렌더링함) 및 `Debug`(배리언트 이름을 렌더링함)를 구현합니다.
 
-수준은 매니페스트 계층(`[verification].level = "proof"`)에서
-설정됩니다. 사용자 코드에서 이를 다시 읽어오는 `current_level()`은
-없으며, 대신 `core.verify.level`은 라이브러리에 전달된 수준 값에
-대한 일련의 술어를 제공합니다:
+### 서수 사다리 및 기능 매트릭스 {#ordinal-ladder-and-capability-matrix}
+
+| 배리언트 | `to_annotation` | `nu_omega_coeff` | `nu_finite_offset` | `nu_render` | `requires_smt` | `allows_runtime_fallback` | `emits_certificate` | `requires_coherence_checker` |
+|---|---|---:|---:|---|---|---|---|---|
+| `Runtime` | `"runtime"` | 0 | 0 | `"0"` | `false` | `true` | `false` | `false` |
+| `Static` | `"static"` | 0 | 1 | `"1"` | `true` | `true` | `false` | `false` |
+| `Fast` | `"fast"` | 0 | 2 | `"2"` | `true` | `false` | `false` | `false` |
+| `Formal` | `"formal"` | 1 | 0 | `"ω"` | `true` | `false` | `false` | `false` |
+| `Proof` | `"proof"` | 1 | 1 | `"ω+1"` | `true` | `false` | `true` | `false` |
+| `Thorough` | `"thorough"` | 2 | 0 | `"ω·2"` | `true` | `false` | `false` | `false` |
+| `Reliable` | `"reliable"` | 2 | 1 | `"ω·2+1"` | `true` | `false` | `true` | `false` |
+| `Certified` | `"certified"` | 2 | 2 | `"ω·2+2"` | `true` | `false` | `true` | `false` |
+| `CoherentStatic` | `"coherent_static"` | 2 | 3 | `"ω·2+3"` | `true` | `false` | `false` | `true` |
+| `CoherentRuntime` | `"coherent_runtime"` | 2 | 4 | `"ω·2+4"` | `true` | `false` | `false` | `true` |
+| `Coherent` | `"coherent"` | 2 | 5 | `"ω·2+5"` | `true` | `false` | `true` | `true` |
+| `Synthesize` | `"synthesize"` | 3 | 1 | `"ω·3+1"` | `true` | `false` | `true` | `false` |
+
+### 수준 질의 함수 {#level-query-functions}
+
+프로젝트 검증 수준은 전역 상태에서 읽는 대신 `Verum.toml`이나 `@verify(<strategy>)` 속성을 통해 구성합니다. `core.verify.level`은 전달된 `VerificationLevel`에 대한 순수 함수를 노출합니다:
 
 ```verum
 public fn parse_level(annotation: Text) -> Maybe<VerificationLevel>;
 public fn to_annotation(level: VerificationLevel) -> Text;
+public fn nu_omega_coeff(level: VerificationLevel) -> Int;
+public fn nu_finite_offset(level: VerificationLevel) -> Int;
+public fn nu_render(level: VerificationLevel) -> Text;
 public fn requires_smt(level: VerificationLevel) -> Bool;
 public fn allows_runtime_fallback(level: VerificationLevel) -> Bool;
 public fn emits_certificate(level: VerificationLevel) -> Bool;
 public fn requires_coherence_checker(level: VerificationLevel) -> Bool;
-public fn is_stricter_than(a: VerificationLevel, b: VerificationLevel) -> Bool;
-public fn nu_omega_coeff(level: VerificationLevel) -> Int;   // 서수를
-public fn nu_finite_offset(level: VerificationLevel) -> Int; // ω·c + k 형태로 표현
-public fn nu_render(level: VerificationLevel) -> Text;
+public fn is_stricter_than(level: VerificationLevel, other: VerificationLevel) -> Bool;
 ```
 
-`allows_runtime_fallback(level)`은 `Runtime`과 `Static`에 대해
-`true`를 반환합니다. `Fast`, `Formal`, `Proof` 및 기타 모든 증명 또는
-일관성(coherent) 전략은 성공적인 증명을 요구합니다. `is_stricter_than`은
-서수 순위를 비교하며, 특정 증명 결과가 무엇을 허용하는지 결정하려면
-`evaluate_attempt`를 사용하십시오.
+- `parse_level`은 대소문자를 구분하며 인식되지 않는 문자열에 대해 `Maybe.None`을 반환합니다.
+- `is_stricter_than(a, b)`는 `(nu_omega_coeff, nu_finite_offset)` 서수 쌍을 사전순으로 비교합니다.
+- `allows_runtime_fallback`은 `Runtime`과 `Static`에 대해서만 `true`를 반환하며, `Fast`와 그보다 강한 모든 수준은 성공적인 증명을 요구합니다.
 
-## 타입 수준 증거 {#type-level-witnesses}
+---
 
-### `Verified<T, P>` {#verified}
+## 증명 시도 디스패치 (`core.verify.attempt`) {#proof-attempt-dispatch-core-verify-attempt}
 
-```verum
-public type Verified<T, P: Predicate<T>> is { value: T };
-
-public fn verified_value<T, P: Predicate<T>>(v: &Verified<T, P>) -> &T;
-public fn try_verify<T, P: Predicate<T>>(v: T) -> Maybe<Verified<T, P>>;
-```
-
-`Verified<Int, IsPositive>`는 "`> 0`임이 증명된 `Int`"를 인코딩합니다.
-이 증거는 `@verify(proof)` 아래 SMT 백엔드로 디스패치하는 `try_verify`를
-통해 생성됩니다. `Verified<...>` 인자를 소비하는 프로그램은 타입이
-이미 속성을 보증하므로 중복된 런타임 검사를 건너뛸 수 있습니다.
-
-### `Proven<P: Proposition>` {#proven}
+`core.verify.attempt`는 `verum_verification::level`을 미러링하므로 도구와 사용자 라이브러리가 컴파일러와 정확히 동일한 검사 생략 및 실패 정책을 적용할 수 있습니다.
 
 ```verum
-public type Proven<P: Proposition> is { };
-
-public fn proof_term<P: Proposition>(p: &Proven<P>) -> ProofTerm;
-public fn replay<P: Proposition>(p: &Proven<P>) -> Result<(), KernelError>;
-```
-
-`Proven<P>`는 `P`에 대한 증명이 존재함을 나타내는 팬텀(phantom)
-증거입니다. 기반 증명 항은 인증서 캐시에 저장되며, `proof_term`은
-추가 조합을 위해 이를 복구하고, `replay`는 SMT 솔버를 다시 거치지 않고
-신뢰 커널에 대해 이를 재검사합니다.
-
-## 검증 시도 API {#verification-attempt-api}
-
-```verum
-// 증명기(prover)가 찾아낸 결과:
 public type ProofAttempt is
     | Proven
     | Failed(Text)
     | Unattempted;
 
-// 컴파일러가 이에 대해 수행할 조치. 제네릭이 아니며 증명의 보고서도
-// 아닙니다 — 이는 결정(decision)입니다.
 public type VerificationOutcome is
-    | ElideCheck                    // 증명됨; 런타임 검사 생략
-    | EmitRuntimeCheck              // 증명되지 않음; 검사 유지
-    | FallbackWithWarning(Text)     // 증명되지 않음; 검사를 유지하되 경고 출력
-    | HardFail(Text);               // 증명되지 않음, 그리고 해당 수준이 이를 금지함
+    | ElideCheck
+    | EmitRuntimeCheck
+    | FallbackWithWarning(Text)
+    | HardFail(Text);
 
-public fn evaluate_attempt(level: VerificationLevel, attempt: ProofAttempt)
-    -> VerificationOutcome;
+public fn evaluate_attempt(
+    level: VerificationLevel,
+    attempt: ProofAttempt,
+) -> VerificationOutcome;
 
 public fn requires_runtime_check(outcome: VerificationOutcome) -> Bool;
 public fn is_hard_failure(outcome: VerificationOutcome) -> Bool;
 public fn is_warning(outcome: VerificationOutcome) -> Bool;
 ```
 
-이 타입과 함수들은 `core.verify` 및 `core.verify.attempt`를 통해
-사용할 수 있습니다. `ProofAttempt`는 증명기의 결과를 기록하며,
-`evaluate_attempt`는 그 결과와 전달된 수준을 하나의 결과 결정으로
-매핑합니다.
+### 정책 결정 표 {#policy-decision-table}
 
-| 수준 | `Proven` | `Failed(reason)` | `Unattempted` |
+| `level` | `ProofAttempt.Proven` | `ProofAttempt.Failed(reason)` | `ProofAttempt.Unattempted` |
 |---|---|---|---|
 | `Runtime` | `EmitRuntimeCheck` | `EmitRuntimeCheck` | `EmitRuntimeCheck` |
-| `Static` | `ElideCheck` | `FallbackWithWarning(reason)` | `FallbackWithWarning(…)` |
-| `Fast` 및 일관성 모드를 포함한 기타 모든 전략 | `ElideCheck` | `HardFail(reason)` | `HardFail(…)` |
+| `Static` | `ElideCheck` | `FallbackWithWarning(reason)` | `FallbackWithWarning("SMT not attempted (e.g. --no-smt)")` |
+| `Fast`부터 `Synthesize`까지 (정합성 전략 포함) | `ElideCheck` | `HardFail(reason)` | `HardFail("Proof-level obligation requires SMT; none was attempted (is the solver disabled?)")` |
 
-실패한 증명은 전달된 사유를 유지합니다. 시도되지 않은(unattempted)
-증명은 솔버 시도가 발생하지 않았음을 설명하는 진단을 받습니다. 이 정책
-함수는 솔버를 호출하거나 증명을 검증하지 않으며, 호출자가 시도 결과를
-제공합니다.
+- `requires_runtime_check`는 `EmitRuntimeCheck`와 `FallbackWithWarning(_)`에 대해 `true`를, `ElideCheck`와 `HardFail(_)`에 대해 `false`를 반환합니다.
+- `is_hard_failure`는 `HardFail(_)`에 대해서만 `true`를 반환합니다.
+- `is_warning`은 `FallbackWithWarning(_)`에 대해서만 `true`를 반환합니다.
 
-## 일관성 {#coherence}
+---
 
-```verum
-public fn check_overlap(impl_a: ImplId, impl_b: ImplId)
-    -> Result<(), CoherenceError>;
-public fn check_orphan(impl_id: ImplId) -> Result<(), CoherenceError>;
-```
+## 인증서 봉투 요약 (`core.verify.certificate`) {#certificate-envelope-summary-core-verify-certificate}
 
-이는 컴파일러의 일관성 강제 규칙을 미러링하며, 동일한 레지스트리를
-참조해야 하는 도구(린트 규칙, IDE 통합)를 위해 노출됩니다.
-
-## 인증서 캐시 {#certificate-cache}
+`core.verify.certificate`는 커널의 SMT 인증서 봉투(`verum_kernel::SmtCertificate`)에 대한 최소한의 읽기 중심 뷰를 노출합니다. 사용자 코드가 추적을 위조할 수 없도록 증명 추적 바이트를 포함한 완전한 재실행 가능 인증서 생성은 커널로 제한됩니다.
 
 ```verum
-public type Certificate is {
-    proposition: Proposition,
-    proof_term:  ProofTerm,
-    strategy:    VerifyStrategy,
-    metadata:    CertificateMetadata,
+public const CERTIFICATE_SCHEMA_VERSION_MAX: Int = 1;
+
+public type CertificateSummary is {
+    public schema_version: Int,
+    public backend: Text,
+    public backend_version: Text,
+    public obligation_hash: Text,
+    public verum_version: Text,
+    public created_at: Text,
+    public metadata: List<(Text, Text)>,
 };
 
-public fn save_certificate(c: &Certificate, path: &Text)
-    -> Result<(), CertificateError>;
-public fn load_certificate(path: &Text)
-    -> Result<Certificate, CertificateError>;
+public fn validate_schema(cert: CertificateSummary) -> Bool;
+public fn get_metadata(cert: CertificateSummary, key: Text) -> Maybe<Text>;
+public fn metadata_count(cert: CertificateSummary) -> Int;
 ```
 
-인증서는 증명 항의 해시를 기준으로 내용 주소 지정(content-addressed)되며
-보관 및 교차 머신 리플레이를 위해 직렬화됩니다. `load_certificate +
-Proven::replay`는 배포 시점에 SMT 솔버를 재실행하지 않고도 증명을
-재검증하는 표준 방식입니다.
+- `validate_schema`는 `0 <= cert.schema_version && cert.schema_version <= CERTIFICATE_SCHEMA_VERSION_MAX`일 때만 `true`를 반환합니다(버전 `0`은 버전 지정 이전의 레거시 봉투를 위해 허용됩니다).
+- `get_metadata`는 `cert.metadata`를 삽입 순서대로 스캔하며, 동일한 키가 여러 번 나타나면 첫 번째로 일치하는 값이 선택됩니다.
+- `metadata_count`는 `cert.metadata.len()`을 반환합니다.
+- VBC 아카이브 내부의 증명 객체에 대한 내용 주소 지정(content-addressed) 번들 저장소는 [`core.proof.pcc`](/ko/docs/stdlib/proof#proof-carrying-code-pcc-vr)를 참고하십시오.
 
-## 상태 {#status}
+```verum
+mount core.verify.certificate.{
+    CertificateSummary, CERTIFICATE_SCHEMA_VERSION_MAX,
+    get_metadata,
+};
 
-| 파일 | 상태 | 비고 |
+fn read_strategy_tag() {
+    let cert = CertificateSummary {
+        schema_version: CERTIFICATE_SCHEMA_VERSION_MAX,
+        backend: "z3",
+        backend_version: "4.13",
+        obligation_hash: "sha256:goal-2",
+        verum_version: "0.1.0",
+        created_at: "2025-01-15T12:00:00Z",
+        metadata: [("strategy", "reliable"), ("timeout_ms", "15000")],
+    };
+    assert_eq(get_metadata(cert, "strategy"), Maybe.Some("reliable"));
+}
+```
+
+---
+
+## 연산 정합성 (`core.verify.coherence`) {#operational-coherence-core-verify-coherence}
+
+`core.verify.coherence`는 `@verify(coherent)` 전략 하에서 명료화 인증서(articulation certificate, $\alpha$-cert, `core.action.articulation.Articulation` 경유)와 실행 인증서(enactment certificate, $\varepsilon$-cert, `core.action.enactments.Enactment` 경유) 간의 대응 관계를 검사하는 **AC/OC 연산 정합성**용 표준 라이브러리 증거 표면을 정의합니다.
+
+```verum
+@derive(Clone)
+public type RoundTripWitness is
+    | Identity
+    | Explicit { alpha_tag: Text, epsilon_tag: Text };
+
+public type CoherenceVerdict is
+    | Decidable
+    | SemiDecidable { public bound: Text }
+    | Undecidable { public reason: Text };
+
+public type CoherenceCert is protocol {
+    fn theorem_identifier(&self) -> Text;
+    fn articulation_witness(&self) -> &Articulation;
+    fn enactment_witness(&self) -> &Enactment;
+    pure fn round_trip_witness(&self) -> Maybe<RoundTripWitness>;
+    pure fn is_round_trip_id(&self) -> Bool {
+        self.round_trip_witness() is Maybe.Some(_)
+    }
+    pure fn verdict(&self) -> CoherenceVerdict;
+};
+```
+
+### 함수 및 참조 인스턴스 {#functions-and-reference-instance}
+
+| 심볼 | 시그니처 / 역할 |
+|---|---|
+| `coherence_verdict_is_decidable` | `pure fn(v: CoherenceVerdict) -> Bool` — `CoherenceVerdict.Decidable`일 때만 `true` |
+| `coherence_verdict_tag` | `pure fn(v: CoherenceVerdict) -> Text` — `"Decidable"`, `"SemiDecidable"`, 또는 `"Undecidable"` 반환 |
+| `verify_alpha_epsilon_correspondence` | `pure fn<C: CoherenceCert>(cert: &C) -> CoherenceVerdict` — 인증서의 결정 가능성 판정을 읽음 |
+| `cert_is_production_ready` | `pure fn<C: CoherenceCert>(cert: &C) -> Bool` — `cert.is_round_trip_id()`와 `coherence_verdict_is_decidable(cert.verdict())`가 모두 참일 때만 `true` |
+| `IdentityCoherenceCert` | $\alpha$-cert와 $\varepsilon$-cert가 일치하는 자명한 정합성 정리용 구체 `@derive(Clone)` `CoherenceCert` 구현(`round_trip_witness`는 `Maybe.Some(RoundTripWitness.Identity)`를, `verdict`는 `CoherenceVerdict.Decidable`을 반환) |
+| `identity_coherence_cert` | `fn(theorem_identifier: Text, articulation: Articulation, enactment: Enactment) -> IdentityCoherenceCert` |
+
+`CoherenceVerdict`는 `PartialEq`, `Eq`, `Display`(`"decidable"`, `"semi-decidable (<bound>)"`, `"undecidable: <reason>"`) 및 `Debug`를 구현합니다.
+
+```verum
+mount core.verify.coherence.{
+    CoherenceCert,
+    coherence_verdict_is_decidable, coherence_verdict_tag,
+    verify_alpha_epsilon_correspondence, cert_is_production_ready,
+};
+
+fn check_coherence<C: CoherenceCert>(cert: &C) -> Bool {
+    let verdict = verify_alpha_epsilon_correspondence(cert);
+    let tag = coherence_verdict_tag(verdict);
+    if !coherence_verdict_is_decidable(verdict) {
+        print(f"{cert.theorem_identifier()} requires review: {tag}");
+        return false;
+    }
+    cert_is_production_ready(cert)
+}
+```
+
+---
+
+## 메타 이론적 및 건전성 증명 표면 {#meta-theoretic-and-soundness-attestation-surface}
+
+아래 다섯 개의 모듈은 `core.verify`에서 일괄 내보내기(splat-export)되지 **않습니다**. 감사 워커, 메타 이론 검사 또는 커널 해소 경계를 인용하는 증명 코퍼스를 작성할 때는 한정 경로로 마운트하십시오.
+
+### 커널 규칙 건전성 인벤토리 (`core.verify.kernel_soundness`) {#kernel-rule-soundness-inventory-core-verify-kernelsoundness}
+
+`core.verify.kernel_soundness`는 `crates/verum_kernel/`과 공유하는 38개의 규칙 식별자(`KERNEL_RULE_COUNT = 38`)를 7개의 `RuleCategory` 프래그먼트(`CatStructural`, `CatCubical`, `CatRefinement`, `CatQuotient`, `CatInductive`, `CatSmtAxiom`, `CatDiakrisis`) 전반에 걸쳐 미러링합니다.
+
+```verum
+public type LemmaStatus is
+    | Proved
+    | Unsupported { public reason: Text }
+    | ModelUnavailable { public reason: Text }
+    | Admitted { public reason: Text }
+    | UnverifiedFrameworkReference {
+        public lemma_path: Text,
+        public framework: Text,
+        public citation: Text,
+    };
+```
+
+#### 정직한 규칙별 분류 {#honest-per-rule-classification}
+
+인벤토리는 추상 스키마 분류, 누락된 모델 판단, 실행 가능한 거부, 그리고 외부 프레임워크 인용을 의도적으로 구분합니다:
+
+| 분류 | 개수 | 규칙 | 의미 |
+|---|---:|---|---|
+| `Proved` | 21 | `KVar`, `KUniv`, `KQuotElim`, `KUniverseAscent`, `KRefine`, `KEpsilonOf`, `KAlphaOf`, `KModalBigAnd`, `KModalBox`, `KModalDiamond`, `KShape`, `KFlat`, `KSharp`, `KPathTyForm`, `KPathOverForm`, `KTransp`, `KReflIntro`, `KRefineErase`, `KRefineIntro`, `KQuotForm`, `KQuotIntro` | **추상 규칙 스키마**에서 증명된 것으로 분류됨; 실행 가능한 검사기의 결정을 모델에 연결하려면 여전히 대응 증명이 필요함 |
+| `ModelUnavailable` | 5 | `KRefineOmega`, `KInductive`, `KPos`, `KElim`, `KFwAx` | 추상 내보내기로는 판단(모달 깊이 부등식, 선언 레지스트리, 엄격한 양수성, 분기 타이핑, 권위 있는 공리 조회)을 표현할 수 없는 실행 가능한 커널 검사 |
+| `Unsupported` | 5 | `KHComp`, `KGlue`, `KSmt`, `KEpsMu`, `KRoundTrip` | 실행 가능한 커널에 의해 명시적으로 **거부됨**(수용된 가정과 구분됨) |
+| `UnverifiedFrameworkReference` | 7 | `KPiForm`, `KLamIntro`, `KAppElim`, `KSigmaForm`, `KPairIntro`, `KFstElim`, `KSndElim` | `core.verify.kernel_v0.lemmas.*`를 통해 라우팅되는 미검증 상위 `mathlib4` 또는 `zfc` 참조를 유지함 |
+| `Admitted` | 0 | (없음) | 인벤토리에 명시적 수용(admission) 없음 |
+
+#### 공개 API {#public-api}
+
+| 모듈 / 재내보내기 | 심볼 |
+|---|---|
+| `core.verify.kernel_soundness.model` | `UniverseLevel` (`Concrete`, `Variable`, `Succ`, `Max`, `Prop`), `universe_is_prop`, `universe_concrete_level`, `FrameworkId`, `SmtCertificateRef`, `CoreTerm` |
+| `core.verify.kernel_soundness.judgment` | `Context` (`new`, `bind`), `context_lookup`, `context_length`, `Judgment`, `SideCondition`, `Derivation`, `KernelRule`, `kernel_rule_name`, `KERNEL_RULE_COUNT` |
+| `core.verify.kernel_soundness.rules` | `RuleCategory`, `rule_category(r: KernelRule) -> RuleCategory` |
+| `core.verify.kernel_soundness.theorems` | `LemmaStatus`, `lemma_status`, `lemma_is_proved`, `lemma_admit_reason`, `lemma_unsupported_reason`, `lemma_framework_reference`, `lemma_model_unavailable_reason`, `lemma_name` |
+| `core.verify.kernel_soundness.theorem` | `Tuple2<A, B>`, `CorpusRow`, `corpus_row`, `corpus_rows`, `proved_rule_count`, `admitted_rule_count`, `admitted_lemma_iou_list`, `unverified_framework_rule_count`, `unsupported_rule_count`, `unsupported_lemma_list`, `model_unavailable_rule_count`, `corpus_has_only_structural_lemmas`, `corpus_admit_count` |
+
+### 부트스트랩 CoC 모델 (`core.verify.kernel_v0`) {#bootstrap-coc-model-core-verify-kernelv0}
+
+`core.verify.kernel_v0`는 최소한의 5-생성자 드 브루인(de Bruijn) Calculus of Constructions 항 언어와 10-규칙 도출 모델을 정의합니다:
+
+- **`CoreTerm`**: `Var { index }`, `Universe { level }`, `Pi { domain, body }`, `Lam { domain, body }`, `App { function, argument }`와 생성자 `variable`, `universe`, `type_universe`, `product`, `abstraction`, `application`, 그리고 `same_term`, `substitute`, `is_strictly_positive`, `occurs_in`.
+- **`Context` 및 `Judgment`**: 드 브루인 타입 스택(`empty`, `depth`, `extend_context`)과 타이핑 판단 `Judgment { context, term, expected }`.
+- **`Derivation` 및 `DefinitionalEquality`**: 10-케이스 `Derivation`(`Var`, `Univ`, `FwAx`, `Pos`, `PiForm`, `LamIntro`, `AppElim`, `BetaConv`, `EtaConv`, `Sub`), `DefinitionalEquality`(`Refl`, `Beta`, `Eta`, `Trans`), `term_of`, `type_of`, 그리고 `core.verify.kernel_v0.rules.*` 아래의 규칙 생성자.
+- **감사 명부 (`soundness_roster()`)**: `LemmaStatus.{Proved, Admitted, DischargedByFramework}`를 가지는 10개의 `RuleSoundnessRecord` 항목을 반환합니다 — 4개의 규칙(`T-Var`, `T-Univ`, `T-FwAx`, `T-Pos`)은 `Proved`로 표시되고, 6개의 규칙(`T-Pi-Form`, `T-Lam-Intro`, `T-App-Elim`, `T-Beta`, `T-Eta`, `T-Sub`)은 `core.verify.kernel_v0.lemmas`의 5개 `@framework` 보조정리 선언(`subst_preserves_typing`, `cartesian_closure_for_pi`, `church_rosser_confluence`, `function_extensionality`, `cumulative_universe_inclusion`)을 가리킵니다.
+
+:::warning{title="부트스트랩 모델 대 프로덕션 네이티브 커널"}
+`core.verify.kernel_v0`는 Verum 측 부트스트랩 모델이며 `crates/verum_kernel/`의 **프로덕션 네이티브 검사기와 별개**입니다. `core.verify.kernel_v0.lemmas/`의 5개 선언은 독립적인 기계 검증 Verum 증명이 아니라 외부 문헌(`mathlib4` / `zfc`)을 인용하는 `@framework` 공리입니다. `kernel_v0`를 실행 가능한 검사기의 독립적인 건전성 증명으로 간주하지 마십시오.
+:::
+
+### 건전성 증명 모듈 (`@kernel_discharge` 공리) {#soundness-attestation-modules-kerneldischarge-axioms}
+
+아래 세 개의 특화된 하위 모듈은 증명 코퍼스와 감사 하위 명령이 메타 이론적 및 컴파일러 경계를 명시적으로 참조할 수 있도록 `@framework(...)` 인용과 짝을 이루는 `@kernel_discharge(...)` 공리를 선언합니다:
+
+| 모듈 | 선언된 `@kernel_discharge` 공리 | 범위 및 신뢰 참고 사항 |
 |---|---|---|
-| `mod.vr` | **미문서화** | 재내보내기(re-export) — 적합성 스위트 아직 없음 |
-| `level.vr` | **회귀 테스트 전용** | 수준 인식 술어 — [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) |
-| `attempt.vr` | **미문서화** | `attempt_verify` 안정화됨; 재시도 헬퍼 미정(TBD) — 적합성 스위트 아직 없음 |
-| `certificate.vr` | **미문서화** | 전체 저장/로드 + 내용 주소 지정 — 적합성 스위트 아직 없음 |
-| `coherence.vr` | **미검증** | 중복 + 고아 검사 — [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) |
-| `kernel_v0/` | **미검증** | 불투명 도출을 포함한 부트스트랩 규칙 모델 — [core-tests/verify/kernel_v0](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0) |
-| `kernel_soundness/` | **미검증** | 메타 정리 레지스트리(모든 건전성 증명 등록됨) — [core-tests/verify/kernel_soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness) |
-| `codegen_soundness/` | **미문서화** | 메타 정리 레지스트리 — 적합성 스위트 아직 없음 |
-| `separation_soundness/` | **미문서화** | 메타 정리 레지스트리 — 적합성 스위트 아직 없음 |
-| `kernel_self_soundness/` | **미문서화** | 자기 건전성 증명 — 적합성 스위트 아직 없음 |
-| `proof_term_examples/` | **미문서화** | 표준 코퍼스 — 적합성 스위트 아직 없음 |
+| `core.verify.kernel_self_soundness` (`predicative_reflection`) | `kernel_reflection_tower_base`, `kernel_reflection_tower_stable`, `kernel_reflection_tower_omega_bounded`, `kernel_reflection_tower_absolute_boundary` | `ZFC + 2-inacc` 하의 메타 이론적 반사 탑 경계를 기록합니다(내부적 자기 일관성을 주장하는 대신 괴델의 불완전성을 명시적으로 인정함) |
+| `core.verify.codegen_soundness` | `kernel_vbc_lowering_preserves_semantics`, `kernel_ssa_construction_preserves_semantics`, `kernel_register_allocation_preserves_semantics`, `kernel_linear_scan_regalloc_preserves_semantics`, `kernel_llvm_emission_preserves_semantics`, `kernel_machine_code_emission_preserves_semantics` | `verum audit --codegen-attestation`이 추적하는 6개 컴파일러 패스를 미러링합니다. 현재는 기계화된 Verum 시뮬레이션 증명이 아니라 출판된 시뮬레이션 다이어그램 인용과 함께 수용(admitted)되어 있습니다 |
+| `core.verify.separation_soundness` | `kernel_separation_logic_alignment_is_sound` | `core.logic.separation`(`HeapPredicate`, `HoareTriple`, `Capability`)과 `crates/verum_kernel/` 간의 구조적 정렬을 증명합니다 |
 
-## 컴파일러 측 참조 {#compiler-side-reference}
+---
 
-`core.verify`는 컴파일러의 검증 파이프라인 위에 인체공학적인 타입과
-매크로를 노출합니다. 파이프라인 자체는 다음 위치에 구현되어 있습니다:
+## 적합성 상태 {#conformance-status}
 
-  * `crates/verum_smt/` — 솔버 비의존적 형식 검증 디스패치
-  * `crates/verum_kernel/` — 증명 리플레이를 위한 최소 신뢰 커널
-  * `crates/verum_verification/` — 검증 조건(VC) 생성, 커널 오케스트레이션
-  * `crates/verum_compiler/src/phases/verification_phase.rs` — 파이프라인 통합
+| 하위 모듈 | 상태 | 적합성 스위트 및 비고 |
+|---|---|---|
+| `core.verify` (`mod.vr`) | **undocumented** | 우산 재내보내기 |
+| `core.verify.level` | **regression-only** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12개 수준, 파싱, 서수 투영, 기능 술어 |
+| `core.verify.attempt` | **undocumented** | 정책 디스패치(`evaluate_attempt`) 및 결과 술어 |
+| `core.verify.certificate` | **undocumented** | `CertificateSummary`, `validate_schema`, 메타데이터 조회 |
+| `core.verify.coherence` | **unverified** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — α/ε 정합성 프로토콜 및 `IdentityCoherenceCert` |
+| `core.verify.kernel_soundness` | **unverified** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — 38개 규칙 추상 스키마 인벤토리 |
+| `core.verify.kernel_v0` | **unverified** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — 부트스트랩 CoC 모델 및 감사 명부 |
+| `core.verify.kernel_self_soundness` | **undocumented** | 반사 탑 `@kernel_discharge` 공리 |
+| `core.verify.codegen_soundness` | **undocumented** | 코드 생성 패스 시뮬레이션 `@kernel_discharge` 공리 |
+| `core.verify.separation_soundness` | **undocumented** | 분리 논리 정렬 `@kernel_discharge` 공리 |
 
-명세는 `docs/verification/`를 참조하십시오. `core.verify`는 해당
-파이프라인을 런타임/라이브러리 수준에서 가시화한 투영(projection)입니다.
+## 컴파일러 측 구현 {#compiler-side-implementation}
+
+이 선언들을 뒷받침하는 컴파일러 검증 파이프라인은 다음 크레이트에 위치합니다:
+
+- `crates/verum_smt/` — 솔버 비의존 형식 검증 디스패치
+- `crates/verum_kernel/` — 신뢰할 수 있는 증명 검사기 및 인증서 검증
+- `crates/verum_verification/` — 검증 조건 생성 및 수준 투영
+- `crates/verum_compiler/src/phases/verification_phase.rs` — 컴파일러 파이프라인 통합
+
+## 함께 보기 {#see-also}
+
+- **[검증 → 점진적 검증](/ko/docs/verification/gradual-verification)** — `@verify(...)` 수준이 컴파일을 구동하는 방식.
+- **[검증 → 정합성](/ko/docs/verification/coherence)** — 연산적 α/ε 정합성 의미론.
+- **[검증 → 신뢰 커널](/ko/docs/verification/trusted-kernel)** — 네이티브 증명 검사기의 아키텍처.
+- **[검증 → 커널 v0](/ko/docs/verification/kernel-v0)** — 부트스트랩 CoC 명세.
+- **[검증 → 코드 생성 증명](/ko/docs/verification/codegen-attestation)** — 컴파일러 패스 시뮬레이션 증명.
+- **[검증 → 반사 탑](/ko/docs/verification/reflection-tower)** — 서술적 반사 경계.
+- **[표준 라이브러리 → proof](/ko/docs/stdlib/proof)** — 증명 번들, 정제 반사, 계약, 전술 및 커널 브리지.
+- **[표준 라이브러리 → logic](/ko/docs/stdlib/logic)** — 크립키(Kripke) 모달, 선형 및 분리 논리 대수.

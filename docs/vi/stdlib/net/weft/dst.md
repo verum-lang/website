@@ -1,56 +1,39 @@
 ---
 sidebar_position: 12
 title: "Kiểm thử mô phỏng tất định (DST)"
-description: "Kỹ thuật đảm bảo chất lượng cấp độ TigerBeetle. Đồng hồ có hạt giống, RNG, mạng mô phỏng với tiêm nhiễu hỗn loạn, phát lại chính xác từng bit từ một hạt giống duy nhất. Phát hiện lỗi logic mà kiểm thử đơn vị không thể tìm thấy."
+description: "Đồng hồ có hạt giống, PRNG tất định, luồng sự kiện mạng tiêm lỗi, bộ lập lịch tác vụ tất định và trình kiểm tra bất biến cho máy chủ Weft."
+status: unverified
+status_detail: "TestClock, SeededRng, SimNetworkConfig, NetworkEventStream, TaskSchedule, SimConfig và WeftSimulator đã được cài đặt trong core.net.weft.dst; chưa có hàng tuân thủ riêng cho mô-đun con này trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "ddb3bb8d62d7b2eb"
+canonicalSha256: "3c95734604de3160"
 slug: "/vi/docs/stdlib/net/weft/dst"
 ---
 
 # `core.net.weft.dst` {#core-net-weft-dst}
 
-Kiểm thử mô phỏng tất định (Deterministic Simulation Testing — DST) là cơ
-chế đảm bảo chất lượng ít được đánh giá đúng mức đứng sau cụm VOPR 1000
-nhân của TigerBeetle chạy 2 thiên niên kỷ mô phỏng mỗi ngày, tỷ lệ lỗi
-lọt ra khách hàng gần như bằng không của FoundationDB và trình siêu giám
-sát tất định thương mại của Antithesis.
+`core.net.weft.dst` cung cấp các khối dựng Kiểm thử Mô phỏng Tất định (Deterministic Simulation Testing — DST) để logic giao thức và máy chủ có thể được thực thi dưới thời gian, tính ngẫu nhiên, tiêm lỗi và sự xen kẽ tác vụ có thể tái lập hoàn toàn.
 
-Đối với một framework có thể kiểm chứng ngay từ khâu thiết kế như Weft,
-SMT phát hiện các lỗi hiện thực còn DST phát hiện các lỗi logic trong đặc tả.
+## Vì sao cần DST {#why-dst}
 
-Mã nguồn: `core/net/weft/dst.vr`.
+Kiểm thử đơn vị bao phủ các kịch bản đã dự liệu trước, trong khi mô phỏng có hạt giống khám phá các kịch bản xen kẽ hiếm gặp:
 
-## Vì sao cần DST? {#why-dst}
+- Thứ tự khởi động lại của bộ giám sát khi nhiều tiến trình con lỗi đồng thời.
+- Thời gian ân hạn hủy bỏ hết hạn tương tác với các bên ngang hàng hạ lưu bị đình trệ.
+- Bão hòa áp lực ngược dưới tốc độ đến cao và các upstream chậm chạp.
+- Đẩy kết nối khỏi bể tranh đua với thời gian chờ nhàn rỗi và lệnh đặt lại từ bên ngang hàng.
 
-Các bài kiểm thử đơn vị chứng minh phần hiện thực khớp với đặc tả trên
-những trường hợp mà người viết kiểm thử nghĩ ra. Chúng bỏ sót:
+`core.net.weft.dst` thay thế các nguồn bất định bằng các nguyên thủy có hạt giống:
 
-- Tình trạng tranh đua (race condition) trong cây giám sát (OneForAll khởi
-  động lại các tiến trình con sai thứ tự khi xảy ra lỗi đồng thời).
-- Rò rỉ tác vụ khi hết thời gian ân hạn hủy bỏ dưới độ trễ hỗn loạn.
-- Cạn kiệt bộ nhớ (OOM) trong đường dẫn áp lực ngược khi thượng lưu rất
-  chậm còn tốc độ yêu cầu đến lại rất cao.
-- Sự bất nhất khi tái sử dụng nhóm kết nối dưới tình huống hết thời gian
-  chờ và đóng kết nối đồng thời.
+1. **Thời gian** — `TestClock` tiến lên một cách tất định theo nano giây.
+2. **Tính ngẫu nhiên** — `SeededRng` sinh ra các chuỗi số nguyên và tung đồng xu có thể tái lập.
+3. **Lỗi mạng** — `SimNetworkConfig` + `NetworkEventStream` phát ra các sự kiện độ trễ, mất gói, đảo thứ tự, phân vùng và đặt lại kết nối có thể tái lập.
+4. **Lập lịch** — `TaskSchedule` (`RoundRobinSchedule`, `RandomSchedule`) kiểm soát thứ tự thăm dò các tác vụ sẵn sàng chạy.
 
-DST thay thế ba nguồn bất tất định bằng các thành phần thay thế dùng hạt giống:
-
-1. **Thời gian** — `TestClock` trả về thời gian mô phỏng, không phải đồng
-   hồ thời gian thực.
-2. **Tính ngẫu nhiên** — `SeededRng` cấp số cho mọi thành phần dùng ngẫu
-   nhiên (rung lắc cân bằng tải, backoff, chọn giao thức con, quyết định HPACK).
-3. **Mạng** — `SimNetwork` thay thế `TcpStream` bằng một đường ống mô
-   phỏng có các núm tiêm nhiễu cho độ trễ, rớt gói, đảo thứ tự, chia cắt.
-
-Cộng thêm một `TaskSchedule` ép mọi thứ tự sự kiện thăm dò / nhường quyền
-khớp với một phép xen kẽ dùng hạt giống — hai hạt giống giống hệt nhau
-sẽ tái tạo lại đúng cùng một tiến trình thực thi từng bit một.
-
-## `TestClock` — thời gian có hạt giống {#testclock-seeded-time}
+## `TestClock` {#testclock}
 
 ```verum
-public type TestClock is { /* opaque */ };
+public type TestClock is { /* mờ (opaque) */ };
 
 implement TestClock {
     public fn seeded(seed: UInt64) -> TestClock;
@@ -59,63 +42,46 @@ implement TestClock {
 }
 ```
 
-Bên trong một bài kiểm thử DST, mọi lời gọi `Instant.now()` đều trả về
-thời gian mô phỏng. `TestClock.advance` đẩy mô phỏng tiến lên phía trước,
-kích hoạt mọi bộ định thời có thời hạn nằm trong cửa sổ tiến tới đó.
-
 ```verum
-let clk = TestClock.seeded(0x1234abcd);
-clk.advance(Duration.from_millis(250));
-assert(clk.now_ns() == 250_000_000);
+mount core.net.weft.dst.{TestClock};
+mount core.time.duration.{Duration};
+
+fn advance_clock() {
+    let clk = TestClock.seeded(0x1234abcd_u64);
+    clk.advance(Duration.from_millis(250));
+    assert_eq(clk.now_ns(), 250_000_000);
+}
 ```
 
-## `SeededRng` — tính ngẫu nhiên tất định {#seededrng-deterministic-randomness}
+## `SeededRng` {#seededrng}
 
 ```verum
-public type SeededRng is { /* opaque */ };
+public type SeededRng is { /* mờ (opaque) */ };
 
 implement SeededRng {
     public fn new(seed: UInt64) -> SeededRng;
     public fn next_u64(&self) -> UInt64;
     public fn next_u32(&self) -> UInt32;
-    public fn next_bounded(&self, max: Int) -> Int;
+    public fn next_bounded(&self, bound: Int) -> Int;
     public fn flip(&self) -> Bool;
 }
 ```
 
-Bảo đảm tái lập: cùng một hạt giống sinh ra cùng một luồng byte qua mọi
-lần chạy, bản dựng và nền tảng. Bộ mô phỏng sử dụng một thực thể RNG duy
-nhất và truyền nó qua từng thành phần tiêu thụ, nên thứ tự tiêu thụ số
-ngẫu nhiên là một phần của lịch biểu tất định.
+Một hạt giống duy nhất tạo ra cùng một chuỗi qua mọi lần chạy và nền tảng.
 
-## `NetworkEvent` — các phép nguyên thủy hỗn loạn {#networkevent-chaos-primitives}
+## `NetworkEvent`, `SimNetworkConfig`, và `NetworkEventStream` {#networkevent-simnetworkconfig-and-networkeventstream}
 
 ```verum
-// Một sự kiện là điều xảy ra với MỘT thao tác, không phải một quy tắc gắn
-// xác suất — các xác suất nằm trong SimNetworkConfig và luồng sự kiện đã
-// gieo xúc xắc sẵn cho chúng.
 public type NetworkEvent is
     | NoEvent
     | LatencyDelay(Duration)
-    | PacketLoss                      // drop this send or receive
-    | Reorder                         // swap with the next pending op
-    | LatencySpike(Duration)          // one-off long delay
-    | PeerPartition { until_ms: Int } // fully partition from the peer
-    | PeerReset;                      // force RST from peer
-```
+    | PacketLoss
+    | Reorder
+    | LatencySpike(Duration)
+    | PeerPartition { until_ms: Int }
+    | PeerReset;
 
-`PacketLoss` và `Reorder` không mang dữ liệu kèm theo: vào thời điểm một
-sự kiện tồn tại thì xúc xắc đã được gieo xong cho thao tác này. `PeerPartition`
-cô lập nút ngang hàng cho đến một mốc thời hạn thay vì tách một tập điểm
-cuối có tên — bộ mô phỏng mô hình hóa một kết nối đơn, nên không có các
-danh sách `side_a` / `side_b`.
-
-Các sự kiện mạng được đưa thành luồng vào bộ mô phỏng. Bộ mô phỏng áp dụng
-chúng lên các byte khả dụng theo đúng thứ tự, một cách tất định.
-
-```verum
-// Số nguyên phần nghìn, không phải tỷ lệ Float: một bộ mô phỏng tất định
-// nhận hạt giống không được so sánh số thực dấu phẩy động để quyết định có rớt gói hay không.
+// Số nguyên phần nghìn (permille) tránh sai lệch dấu phẩy động giữa các nền tảng.
 public type SimNetworkConfig is {
     packet_loss_permille: Int,
     mean_latency_us:      Int,
@@ -124,19 +90,18 @@ public type SimNetworkConfig is {
 };
 
 implement SimNetworkConfig {
-    public fn default() -> SimNetworkConfig;    // quiet: 100 us, no loss
-    public fn chaos() -> SimNetworkConfig {
-        SimNetworkConfig {
-            packet_loss_permille: 5,      // 0.5%
-            mean_latency_us: 1_000,       // 1 ms
-            reorder_permille: 10,         // 1%
-            partition_permille: 1,        // 0.1%
-        }
-    }
+    public fn default() -> SimNetworkConfig;   // độ trễ 100 us, 0 mất/đảo/phân vùng
+    public fn chaos() -> SimNetworkConfig;     // 0.5% mất, 1 ms độ trễ, 1% đảo thứ tự, 0.1% phân vùng
     public fn with_packet_loss_permille(self, permille: Int) -> SimNetworkConfig;
+    public fn with_mean_latency_us(self, us: Int) -> SimNetworkConfig;
+    public fn with_reorder_permille(self, permille: Int) -> SimNetworkConfig;
+    public fn with_partition_permille(self, permille: Int) -> SimNetworkConfig;
 }
 
-public type NetworkEventStream is { /* opaque */ };
+public type NetworkEventStream is {
+    config: SimNetworkConfig,
+    rng:    SeededRng,
+};
 
 implement NetworkEventStream {
     public fn new(rng: SeededRng, config: SimNetworkConfig) -> NetworkEventStream;
@@ -144,13 +109,13 @@ implement NetworkEventStream {
 }
 ```
 
-## Bộ lập lịch {#schedulers}
+Lưu ý rằng `SimNetworkConfig` của Weft khác với `core.net.quic.transport.SimNetwork` (bộ mô phỏng datagram UDP QUIC trong bộ nhớ).
 
-`TaskSchedule` xác định tác vụ nào nhận được khe `poll` tiếp theo:
+## Bộ lập lịch tất định (`TaskSchedule`) {#deterministic-schedulers-taskschedule}
 
 ```verum
 public type TaskSchedule is protocol {
-    fn pick_next(&self, ready_count: Int) -> Int;
+    fn pick_next(&self, n_ready: Int) -> Int;
 };
 
 public type RoundRobinSchedule is { /* ... */ };
@@ -158,24 +123,16 @@ public type RandomSchedule is { rng: SeededRng };
 
 implement RoundRobinSchedule {
     public fn new() -> RoundRobinSchedule;
-    public fn pick_next(&self, ready_count: Int) -> Int;
 }
 
 implement RandomSchedule {
     public fn new(rng: SeededRng) -> RandomSchedule;
-    public fn pick_next(&self, ready_count: Int) -> Int;
 }
 ```
 
-Một bài kiểm thử có thể chọn bộ lập lịch (round-robin để công bằng,
-ngẫu nhiên để tạo hỗn loạn) cùng với hạt giống để điều khiển toàn bộ
-quá trình xen kẽ.
-
-## `WeftSimulator` — điểm vào mô phỏng {#weftsimulator-the-entry-point}
+## `SimConfig` và `WeftSimulator` {#simconfig-and-weftsimulator}
 
 ```verum
-// Không có trường `scheduler` — tính tất định đến từ đồng hồ và rng
-// có hạt giống, và không có TaskSchedule nào cần truyền vào.
 public type SimConfig is {
     clock:   TestClock,
     rng:     SeededRng,
@@ -183,156 +140,76 @@ public type SimConfig is {
 };
 
 implement SimConfig {
-    public fn from_seed(seed: UInt64) -> SimConfig;        // quiet network
-    public fn chaos_from_seed(seed: UInt64) -> SimConfig;  // chaos network
+    public fn from_seed(seed: UInt64) -> SimConfig;
+    public fn chaos_from_seed(seed: UInt64) -> SimConfig;
 }
 
-public type WeftSimulator is { /* opaque */ };
+public type WeftSimulator is { /* mờ (opaque) */ };
 
 implement WeftSimulator {
-    public fn new(cfg: SimConfig) -> WeftSimulator;
-    public fn run<App>(app: App);                        // run the user app inside the sim
-    public fn advance(&self, by: Duration);              // step simulation
-    public fn check<F>(&self, predicate: F);             // record a property to check
-    public fn invariants_ok(&self) -> Bool;              // all checks held throughout
-    public fn assert_invariant<F>(&self, predicate: F);  // single-shot assertion
+    public fn new(config: SimConfig) -> WeftSimulator;
+    public fn clock(&self) -> TestClock;
+    public fn rng(&self) -> SeededRng;
+    public fn advance(&self, by: Duration);
+    public fn check<F: fn() -> Bool>(&self, invariant: F);
+    public fn invariants_ok(&self) -> Bool;
+    public fn ticks(&self) -> Int;
 }
 ```
 
-## Mẫu kiểm thử thuộc tính {#property-test-pattern}
+`SimConfig` giữ `clock`, `rng` và `network` (không có trường `scheduler`; hãy khởi tạo riêng `RoundRobinSchedule` hoặc `RandomSchedule`). `WeftSimulator` do bên gọi điều khiển: tiến thời gian ảo bằng `advance(by)`, ghi nhận bất biến thông qua closure không tham số truyền vào `check(|| ...)`, và khẳng định `sim.invariants_ok()` ở cuối.
 
 ```verum
-@test(dst, seed = 0x1234abcd, iterations = 1_000_000)
-async fn property_no_connection_leak(
-    events: Gen<List<NetworkEvent>>,
-    schedule: Gen<TaskSchedule>,
-) {
-    // `SimConfig` có đúng ba trường — clock, rng, network — và một hạt
-    // giống điều khiển cả ba, đây chính là điều giúp một lần chạy có thể phát lại:
-    let sim = WeftSimulator.new(SimConfig.from_seed(seed));
-    // ...hoặc `SimConfig.chaos_from_seed(seed)` cho cấu hình sẵn gồm mất gói +
-    // độ trễ + đảo thứ tự + chia cắt. Để tinh chỉnh thủ công:
-    //
-    //   SimConfig {
-    //       clock:   TestClock.seeded(seed),
-    //       rng:     SeededRng.new(seed),
-    //       network: SimNetworkConfig.default()
-    //                    .with_packet_loss_permille(5)
-    //                    .with_mean_latency_us(800)
-    //                    .with_reorder_permille(2)
-    //                    .with_partition_permille(1),
-    //   }
-    // Không có `run` và không có `assert_invariant`. BÊN GỌI tự điều phối:
-    // `advance(by: Duration)` đẩy đồng hồ có hạt giống và tăng bộ đếm nhịp,
-    // còn `check` ghi nhận vi phạm mà không hủy bỏ ngay.
-    //
-    // `check<F: fn() -> Bool>(&self, invariant: F)` nhận một bao đóng KHÔNG
-    // THAM SỐ — bộ mô phỏng không được truyền vào, nên vị từ đóng gói mọi
-    // trạng thái mà nó cần.
-    for _ in range(0, 10_000) {
-        step_my_server_app(&sim);
-        sim.check(|| my_app_connections_all_properly_closed());
+mount core.net.weft.dst.{SimConfig, WeftSimulator, NetworkEventStream, RandomSchedule};
+mount core.time.duration.{Duration};
+
+fn run_simulation_seed(seed: UInt64) {
+    let cfg = SimConfig.chaos_from_seed(seed);
+    let events = NetworkEventStream.new(cfg.rng.clone(), cfg.network.clone());
+    let _sched = RandomSchedule.new(cfg.rng.clone());
+    let sim = WeftSimulator.new(cfg);
+
+    let mut step = 0;
+    while step < 1_000 {
+        let _ev = events.next_event();
+        sim.advance(Duration.from_millis(1));
+        sim.check(|| true);
+        step = step + 1;
     }
 
-    // `check` chỉ GHI NHẬN; hỏi lại ở cuối, và báo cáo số nhịp
-    // để hạt giống lỗi có thể phát lại đúng tới từng bước.
-    assert(sim.invariants_ok(), &f"invariant broke after {sim.ticks()} ticks");
+    assert(sim.invariants_ok(), &f"invariant violated after {sim.ticks()} ticks (seed={seed})");
 }
 ```
 
-Cấu hình bộ mô phỏng sử dụng các kiểu và phương thức sau:
+## Tên tính chất chuẩn {#standard-property-names}
 
-* trường mạng nhận **`SimNetworkConfig`**, không phải `SimNetwork`.
-  `SimNetwork` là một kiểu khác trong một phân hệ khác
-  (`core/net/quic/transport/abstraction.vr`, bộ mô phỏng datagram QUIC)
-  và không có `with_events`. Núm điều chỉnh DST của Weft là
-  `SimNetworkConfig`, với các cấu hình sẵn `default()` / `chaos()` và các
-  hàm dựng theo từng chiều;
-* `SimConfig` **không có trường `scheduler`**. Chính sách lập lịch là
-  một đối tượng riêng biệt — `RoundRobinSchedule.new()` hoặc
-  `RandomSchedule.new(rng)` — và `TaskSchedule` được sinh ra sẽ được đưa
-  vào lượt chạy, không đưa vào cấu hình.
-
-Mỗi vòng lặp:
-
-1. Sinh một hạt giống mới.
-2. Sinh danh sách sự kiện và lịch biểu từ hạt giống.
-3. Khởi động ứng dụng máy chủ của người dùng bên trong bộ mô phỏng.
-4. Điều phối mô phỏng đến khi hoàn tất (các hàng đợi cạn sạch, không còn
-   bộ định thời treo, mọi tác vụ đã sinh đều hoàn thành).
-5. Đánh giá bất biến. Thất bại sẽ xuất hạt giống ra để phát lại.
-
-## Danh mục thuộc tính {#property-catalogue}
-
-Mô-đun DST đăng ký sẵn các thuộc tính chuẩn tắc của framework theo tên
-ký hiệu để cụm máy CI có thể tổng hợp tỷ lệ lỗi:
+`core.net.weft.dst` xuất ra các định danh tính chất chuẩn tắc để báo cáo kiểm thử:
 
 ```verum
 public const PROPERTY_NO_TASK_LEAK: Text = "no_task_leak";
 public const PROPERTY_NO_MESSAGE_LOSS: Text = "no_message_loss";
-public const PROPERTY_GRACEFUL_SHUTDOWN_ZERO_DROP: Text =
-    "graceful_shutdown_zero_drop";
-public const PROPERTY_SUPERVISOR_EVENTUALLY_RECOVERS: Text =
-    "supervisor_eventually_recovers";
-public const PROPERTY_BACKPRESSURE_NEVER_OOM: Text =
-    "backpressure_never_OOM";
+public const PROPERTY_GRACEFUL_SHUTDOWN_ZERO_DROP: Text = "graceful_shutdown_zero_drop";
+public const PROPERTY_SUPERVISOR_EVENTUALLY_RECOVERS: Text = "supervisor_eventually_recovers";
+public const PROPERTY_BACKPRESSURE_NEVER_OOM: Text = "backpressure_never_OOM";
 public const PROPERTY_CANCEL_REACHES_ALL_CHILDREN: Text =
     "cancel_signal_reaches_all_children_within_grace";
 ```
 
-Một bất biến mới gia nhập danh mục bằng cách thêm nó vào đây — đó là
-bước "đăng ký".
+## DST so với kỹ thuật hỗn loạn trực tiếp {#dst-vs-live-chaos-engineering}
 
-## Phát lại từ hạt giống {#replay-from-seed}
+| Khía cạnh | Kiểm thử hỗn loạn trực tiếp | Mô phỏng tất định (`dst`) |
+| --- | --- | --- |
+| Tốc độ đồng hồ | Đồng hồ thực tế | `TestClock` ảo (nhanh hơn nhiều bậc độ lớn) |
+| Khả năng tái lập | Bất định | Phát lại chính xác từng bit từ một hạt giống `UInt64` |
+| Dấu chân tài nguyên | Cụm đa nút | Một tiến trình duy nhất |
+| Giá trị chính | Xác thực vận hành và hạ tầng | Bất biến giao thức, đồng thời và máy trạng thái |
 
-Khi một thuộc tính thất bại, bộ mô phỏng xuất ra:
+## Giới hạn đã biết {#known-limitations}
 
-- hạt giống,
-- vết lịch biểu,
-- luồng sự kiện mạng,
-- ảnh chụp trạng thái cuối cùng.
+- Thu gọn phản ví dụ tự động và điều phối trình chạy hạt giống phân tán chưa được cài đặt trong `core.net.weft.dst`; bên gọi tự điều khiển vòng lặp mô phỏng và ghi lại các hạt giống thất bại.
 
-Lần gọi thứ hai với cùng hạt giống sẽ tái lập lỗi chính xác từng bit.
-Bộ mô phỏng bao gồm một lượt thu gọn (shrinking pass) giúp tối giản hóa
-danh sách sự kiện một cách tất định mà vẫn bảo toàn vi phạm thuộc tính.
-
-## Mục tiêu quy mô CI {#ci-scale-targets}
-
-Nhịp độ dự kiến:
-
-| Đường ống | Số vòng lặp | Thời gian thực | Nhịp độ |
-|---|---|---|---|
-| Mỗi PR | 1.000 hạt giống duy nhất cho mỗi thuộc tính | ~10 phút | Mọi PR |
-| Hằng đêm | 1.000.000 hạt giống cho mỗi thuộc tính | ~6 giờ trên cụm 64 nhân | Hằng đêm |
-| Liên tục | không giới hạn, phân tán trên cụm 1000 nhân | chạy nền 24/7 | Luôn bật |
-
-Các phản ví dụ được đưa vào kho hồi quy để các bản dựng tương lai chạy
-lại các hạt giống dễ lỗi trước tiên.
-
-## Khác biệt so với kỹ thuật hỗn loạn thực tế {#differences-from-chaos-engineering}
-
-| Khía cạnh | Hỗn loạn thực tế (ví dụ: Jepsen) | DST |
-|---|---|---|
-| Tốc độ | Đồng hồ thời gian thực | Nhanh hơn 1000 lần (không I/O) |
-| Tính tất định | Bất tất định, khó phát lại | Phát lại chính xác từng bit |
-| Chi phí tài nguyên | Cụm nhiều nút | Một tiến trình đơn |
-| Phạm vi | Mức hệ thống phân tán | Tính đúng đắn trên một tiến trình |
-| Phù hợp nhất cho | Hành vi vận hành, độ trễ thực tế | Bất biến logic, tình trạng tranh đua |
-
-Cả hai đều có giá trị. DST nằm ở thượng nguồn — nó bắt những lỗi mà
-kiểm thử đơn vị bỏ sót trước khi lãng phí một lượt chạy hỗn loạn thực tế
-vào chúng.
-
-## Trạng thái {#status}
-
-- **Hiện thực**: các phép nguyên thủy mô phỏng (`TestClock`, `SeededRng`,
-  `SimNetworkConfig`, `TaskSchedule`, `WeftSimulator`) đã được hiện thực;
-  thực thi CI phân tán đa nút, tự động tuyển chọn kho mẫu theo từng thuộc
-  tính và thu gọn phản ví dụ chưa được hiện thực.
-- **Tuân thủ**: bài kiểm thử `dst_basic` đạt.
-
-## Tài liệu liên quan {#related-documentation}
+## Xem thêm {#see-also}
 
 - [Service / Layer / ServiceBuilder](./service)
 - [Listener](./listener)
-- [Áp lực ngược](./backpressure)
+- [Áp lực ngược & xả tải](./backpressure)

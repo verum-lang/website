@@ -5,17 +5,35 @@ description: Tham chiếu thế hệ dựa trên quyền năng (CBGR) — Heap, 
 status: partial
 locale: "vi"
 canonicalId: "stdlib/mem"
-canonicalSha256: "20456ec176a4e1e1"
+canonicalSha256: "417f97548e4a9ae1"
 slug: "/vi/docs/stdlib/mem"
 ---
 
 # `core.mem` — Quản lý bộ nhớ {#core-mem-memory-management}
 
-Phần triển khai CBGR (tham chiếu thế hệ dựa trên quyền năng),
-mô hình tham chiếu ba tầng và ngăn xếp bộ cấp phát. Mã người dùng
-thường tương tác với `Heap`, `Shared` và các tham chiếu thông qua
-[`base`](/vi/docs/stdlib/base); trang này trình bày đầy đủ API của `mem`
-dành cho lập trình viên hệ thống.
+`core.mem` là tầng quản lý bộ nhớ **Vòng 1 (`platform`)** triển khai CBGR (Tham chiếu thế hệ dựa trên quyền năng), biểu diễn tham chiếu ba tầng (`ThinRef`, `FatRef`), suy giảm quyền năng, thu hồi theo kỷ nguyên và con trỏ nguy hại (hazard pointer), các arena tăng tuyến tính theo thế hệ, và ngăn xếp bộ cấp phát kiểu Mimalloc (`Segment`, 73 lớp kích thước, `LocalHeap` cục bộ theo luồng).
+
+- **Đường dẫn gắn kết (mount):** `mount core.mem.{...};` (cho các tái xuất ở gốc) hoặc các mô-đun con tường minh như `core.mem.hazard`, `core.mem.capability`, `core.mem.allocator`, và `core.mem.arena`.
+- **Khi nào dùng `core.mem` so với `core.base`:** Mã ứng dụng thông thường cấp phát qua `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>` và các tham chiếu định kiểu từ [`core.base`](/vi/docs/stdlib/base) (trong `core.prelude`). Hãy tìm đến `core.mem` khi viết bộ cấp phát tùy chỉnh, arena theo phạm vi, bên đọc không khóa được bảo vệ bằng hazard, logic suy giảm quyền năng, hoặc chẩn đoán runtime.
+
+```verum
+mount core.mem.{
+    GenerationalArena, ArenaConfig,
+    CAP_OWNED, CAP_READ_ONLY, delegate_capability, validate_read, validate_write,
+};
+
+fn main() {
+    let mut arena = GenerationalArena.with_config(ArenaConfig.default());
+    let addr = arena.alloc(64);
+    assert(addr != 0 && arena.contains_ptr(addr));
+
+    let read_only = delegate_capability(CAP_OWNED, CAP_READ_ONLY).unwrap();
+    assert(validate_read(read_only) && !validate_write(read_only));
+
+    arena.reset();
+    arena.destroy();
+}
+```
 
 ## Trạng thái mô-đun {#module-status}
 
@@ -79,9 +97,9 @@ API cụ thể đang dùng. Xem bộ kiểm thử tuân thủ của từng mô-�
 | `header.vr` | `AllocationHeader` (siêu dữ liệu CBGR 32 byte), bí danh `MemValidationError` / `ValidationError`, các bit `FLAG_*` |
 | `thin_ref.vr` | `ThinRef<T>` (16 byte), `ThinRefGuard<T>`, `deref_thin` |
 | `fat_ref.vr` | `FatRef<T>` (32 byte) |
-| `hazard.vr` | `HazardGuard` — cơ chế bảo vệ cho vùng cấp phát đã được thu hồi tường minh |
+| `hazard.vr` | `HazardGuard`, `HazardDomain`, `GLOBAL_HAZARD_DOMAIN`, `HazardStats`, `acquire_hazard`, `retire_hazard`, `retire_cbgr_raw`, `retire_cbgr_with_drop`, `force_reclaim_all`, `cleanup_thread_hazards` |
 | `epoch.vr` | `EpochManager` — theo dõi kỷ nguyên và các hàm gọi lại (callback) khi vô hiệu hóa |
-| `capability.vr` | Các bit `Capability` — read/write/execute/delegate/revoke/borrowed/mutable/no-escape; `pack_epoch_caps` / `unpack_*` |
+| `capability.vr` | `MemCapability` + các bit `CAP_*`, các hàm trợ giúp bao chứa/suy giảm/ủy quyền/thu hồi/xác thực, `pack_epoch_caps` / `unpack_epoch` / `unpack_caps` |
 | `arena.vr` | `GenerationalArena`, `ArenaConfig`, `ArenaSnapshot`, `ArenaError` — arena tăng tuyến tính trên byte với cơ chế mở rộng ghim theo khối và vô hiệu hóa thế hệ O(1) |
 | `segment.vr` | `Segment` — vùng bộ nhớ ảo 32 MiB theo kiểu mimalloc |
 | `size_class.vr` | Bảng 73 lớp kích thước (theo kiểu Mimalloc); `size_to_bin` / `bin_to_size` / `aligned_size` |
@@ -479,11 +497,54 @@ Không có `is_aligned(value, align)` — hãy kiểm tra nó bằng
 
 ## Con trỏ nguy hiểm (Hazard pointer) {#hazard-pointers}
 
-Bên đọc gọi `acquire_hazard(ptr)`, kiểm tra lại nguồn dùng chung đã cung cấp con trỏ, và giữ `HazardGuard` trả về còn sống trong suốt quá trình truy cập. Mỗi luồng có thể giữ tối đa tám guard. Hủy (drop) một guard giải phóng khe của nó để tái sử dụng ngay lập tức, theo bất kỳ thứ tự nào. Phương thức tiêu thụ `guard.release()` kết thúc sự bảo vệ một cách tường minh.
+Bên đọc gọi `acquire_hazard(ptr)`, kiểm tra lại nguồn dùng chung đã cung cấp con trỏ, và giữ `HazardGuard` trả về còn sống trong suốt quá trình truy cập. Mỗi luồng có thể giữ tối đa tám guard. Hủy (drop) một guard giải phóng khe của nó để tái sử dụng ngay lập tức, theo bất kỳ thứ tự nào. Phương thức tiêu thụ `guard.release()` kết thúc sự bảo vệ một cách tường minh, và `guard.release_in_place()` xóa trạng thái công bố một cách lũy đẳng (được dùng bởi các hàm hủy của lớp bọc như `ThinRefGuard<T>`).
 
-Luồng sở hữu gỡ bỏ vùng cấp phát khỏi danh sách công bố dùng chung trước khi gọi `unsafe { retire_hazard(ptr, size); }` đúng một lần. Hãy truyền một khối lấy từ `cbgr_alloc` hoặc `cbgr_allocate` cùng kích thước dương ban đầu của nó. Một lượt quét sẽ giải phóng vùng lưu trữ CBGR nền sau khi guard cuối cùng bảo vệ địa chỉ đó bị hủy. `force_reclaim_all()` quét các mục chờ thu hồi từ mọi luồng. `cleanup_thread_hazards()` giải phóng đăng ký của luồng đang gọi. Các guard vẫn còn sống tiếp tục bảo vệ vùng cấp phát của chúng.
+Luồng sở hữu gỡ bỏ vùng cấp phát khỏi danh sách công bố dùng chung trước khi gọi `unsafe { retire_hazard(ptr, size); }` đúng một lần. Hãy truyền một khối lấy từ `core.mem.allocator.cbgr_alloc` hoặc hàm nội tại cấp thấp `core.intrinsics.runtime.cbgr.cbgr_allocate` cùng kích thước dương ban đầu của nó. Một lượt quét sẽ giải phóng vùng lưu trữ CBGR nền sau khi guard cuối cùng bảo vệ địa chỉ đó bị hủy. `force_reclaim_all()` quét các mục chờ thu hồi từ mọi luồng. `cleanup_thread_hazards()` giải phóng đăng ký của luồng đang gọi. Các guard vẫn còn sống tiếp tục bảo vệ vùng cấp phát của chúng.
 
 Giải tham chiếu có kiểm tra qua `ThinRef<T>.try_deref(&self) -> Result<ThinRefGuard<T>, UseAfterFreeError>` hoặc `deref_thin<T>(thin: &ThinRef<T>) -> Result<ThinRefGuard<T>, UseAfterFreeError>` trả về một `ThinRefGuard<T>` kiểu `affine` theo phạm vi (triển khai `Deref<Target = T>`, `as_ref`, `as_ptr`, `release`, và `Drop`). Sau khi từ chối con trỏ null và trường hợp thiếu quyền đọc, `try_deref` công bố một hazard pointer với thứ tự bộ nhớ `SeqCst` trước khi chạy đầy đủ kiểm tra thế hệ và kỷ nguyên trên mọi tầng thực thi bao gồm cả AOT (không có đường tắt chỉ kiểm tra null), và giữ lại khe hazard đã công bố bên trong `ThinRefGuard<T>` xuyên suốt mọi lượt đọc cho đến khi guard bị hủy. Các phép mượn suy ra qua `*guard` hoặc `guard.as_ref()` bị ràng buộc tĩnh vào phạm vi của guard (`E312` từ chối các phép mượn thoát ra ngoài). `Heap<T>.drop` và `cbgr_dealloc` phối hợp thu hồi thông qua `core.mem.hazard`: thế hệ bị thu hồi ngay lập tức trong khi việc hủy payload và giải phóng bộ nhớ vật lý được hoãn lại cho đến khi tất cả các hazard guard đang hoạt động được giải phóng, thu hồi tất định khi guard bảo vệ cuối cùng bị hủy.
+
+### API miền hazard, guard và thu hồi CBGR {#hazard-domain-guard-and-cbgr-retirement-api}
+
+`HazardGuard`, `HazardStats`, `acquire_hazard`, `retire_hazard`, `hazard_stats`, và `force_reclaim_all` được tái xuất tại `core.mem`. Gắn kết trực tiếp `HazardDomain`, `GLOBAL_HAZARD_DOMAIN`, `hazard_domain_active`, `retire_cbgr_raw`, `retire_cbgr_with_drop`, `cleanup_thread_hazards` cùng các hằng số tinh chỉnh từ `core.mem.hazard`.
+
+```verum
+// Tay cầm miền hazard toàn tiến trình (mount từ core.mem.hazard)
+public type HazardDomain is {};
+public const GLOBAL_HAZARD_DOMAIN: HazardDomain = HazardDomain {};
+
+implement HazardDomain {
+    public fn advance_epoch(&self) -> Int;   // AcqRel fetch-add; trả về kỷ nguyên trước đó
+    public fn current_epoch(&self) -> Int;   // nạp Acquire
+}
+
+// Kiểm tra đường dẫn nhanh: true khi bất kỳ luồng nào đã công bố một hazard pointer
+public fn hazard_domain_active() -> Bool;
+
+// Guard công bố một khe kiểu affine
+public type affine HazardGuard is { ... };
+
+implement HazardGuard {
+    public fn ptr(&self) -> &unsafe Byte;
+    public fn is_protecting(&self, ptr: &unsafe Byte) -> Bool;
+    public fn release(self);
+    public fn release_in_place(&mut self);   // lũy đẳng; kích hoạt thu hồi nếu có mục đang chờ
+}
+
+// Thu nhận, thu hồi, tái sử dụng và tháo dỡ luồng
+public fn acquire_hazard(ptr: &unsafe Byte) -> HazardGuard;
+public unsafe fn retire_hazard(ptr: &unsafe Byte, size: Int);
+public unsafe fn retire_cbgr_raw(ptr: &unsafe Byte);
+public unsafe fn retire_cbgr_with_drop(ptr: &unsafe mut Byte, drop_fn: async fn(&unsafe mut Byte));
+public fn force_reclaim_all();
+public fn cleanup_thread_hazards();
+```
+
+| Hàm | Hành vi |
+|---|---|
+| `retire_hazard(ptr, size)` | Vô hiệu hóa thế hệ CBGR và xếp `ptr` (từ `cbgr_alloc` hoặc `core.intrinsics.runtime.cbgr.cbgr_allocate`) vào hàng đợi để `cbgr_deallocate` trì hoãn; kích hoạt `force_reclaim_all()` khi đạt `RETIRED_THRESHOLD`. Hoảng loạn nếu `ptr` là null hoặc `size <= 0`. |
+| `retire_cbgr_raw(ptr)` | Được dùng bởi `cbgr_dealloc`. Đi thẳng tới `cbgr_deallocate` khi không có miền hazard hoạt động; ngược lại thu hồi thế hệ (`SeqCst`) và giải phóng ngay nếu không được bảo vệ, hoặc xếp hàng đợi nếu bất kỳ `HazardGuard` nào đang ghim `ptr`. |
+| `retire_cbgr_with_drop(ptr, drop_fn)` | Được dùng bởi `Heap<T>.drop`. Thu hồi thế hệ (`SeqCst`) trước, sau đó chạy `drop_fn(ptr)` và `cbgr_deallocate` ngay khi không được bảo vệ, hoặc trì hoãn cả việc hủy payload và giải phóng bộ nhớ cho đến khi guard bảo vệ cuối cùng bị hủy. |
+| `GLOBAL_HAZARD_DOMAIN.advance_epoch()` / `current_epoch()` | Tăng hoặc đọc bộ đếm kỷ nguyên của miền hazard một cách nguyên tử (`AcqRel` / `Acquire`). |
 
 ### Khả năng quan sát — `HazardStats` {#observability-hazardstats}
 
@@ -579,6 +640,8 @@ fn invalidate_epoch_cache();
 
 ## Quyền năng {#capabilities}
 
+`core.mem.capability` (được tái xuất đầy đủ tại `core.mem`) định nghĩa dàn quyền năng đơn điệu được mang trong 16 bit thấp của mọi `ThinRef` và `FatRef`. Quyền năng chỉ có thể bị suy giảm (thu hẹp) — một khi đã bị gỡ bỏ, quyền không thể được khôi phục nếu không tạo một tham chiếu mới từ chủ sở hữu có đặc quyền cao hơn.
+
 ```verum
 // Các cờ bit thô, một bit cho mỗi quyền năng.
 const CAP_READ:      UInt16 = 1 << 0;
@@ -601,14 +664,61 @@ const CAP_BORROW_MUT:    UInt16 = CAP_READ | CAP_WRITE | CAP_BORROWED
                                 | CAP_MUTABLE;
 const CAP_EXECUTABLE:    UInt16 = CAP_READ | CAP_EXECUTE;
 
-// Và kiểu bao bọc an toàn kiểu cho cùng tám bit đó.
-type Capability is
+// Kiểu bao bọc an toàn kiểu cho tám bit quyền năng bộ nhớ.
+public type MemCapability is
     | Read | Write | Execute | Delegate
     | Revoke | Borrowed | Mutable | NoEscape
     ;
 
-implement Capability {
-    fn to_bit(&self) -> UInt16;
+implement MemCapability {
+    public fn to_bit(&self) -> UInt16;
+    public fn is_present(&self, flags: UInt16) -> Bool;
+}
+```
+
+### Các hàm trợ giúp quyền năng (`core.mem.capability`) {#capability-helpers-core-mem-capability}
+
+Toàn bộ các hàm trợ giúp bên dưới được tái xuất từ `core.mem`:
+
+| Danh mục | Hàm | Ngữ nghĩa |
+|---|---|---|
+| **Bao chứa** | `has_capability(flags: UInt16, cap: UInt16) -> Bool` | `true` khi `(flags & cap) != 0`. |
+| **Bao chứa** | `has_all_capabilities(flags: UInt16, required: UInt16) -> Bool` | `true` khi mọi bit trong `required` đều có mặt trong `flags`. |
+| **Suy giảm** | `attenuate(flags: UInt16, mask: UInt16) -> UInt16` | Chỉ giữ lại các bit trong `flags & mask` (thu hẹp đơn điệu). |
+| **Suy giảm** | `remove_capability(flags: UInt16, to_remove: UInt16) -> UInt16` | Xóa các bit được chỉ định (`flags & !to_remove`). |
+| **Vị từ** | `can_delegate(flags: UInt16) -> Bool` | Kiểm tra `CAP_DELEGATE`. |
+| **Vị từ** | `can_revoke(flags: UInt16) -> Bool` | Kiểm tra `CAP_REVOKE`. |
+| **Vị từ** | `is_borrowed(flags: UInt16) -> Bool` | Kiểm tra `CAP_BORROWED`. |
+| **Vị từ** | `can_mutate(flags: UInt16) -> Bool` | Đòi hỏi **cả** `CAP_MUTABLE` và `CAP_WRITE`. |
+| **Vị từ** | `can_execute(flags: UInt16) -> Bool` | Kiểm tra `CAP_EXECUTE`. |
+| **Ủy quyền** | `delegate_capability(parent_caps: UInt16, requested: UInt16) -> Maybe<UInt16>` | Trả về `Maybe.Some(requested)` khi và chỉ khi `can_delegate(parent_caps)` và `has_all_capabilities(parent_caps, requested)`; ngược lại `Maybe.None`. |
+| **Thu hồi** | `revoke_capability(caps: UInt16, to_revoke: UInt16) -> Maybe<UInt16>` | Trả về `Maybe.Some(caps & !to_revoke)` khi và chỉ khi `can_revoke(caps)`; ngược lại `Maybe.None`. |
+| **Mẫu sẵn** | `owned_capabilities() -> UInt16` | Trả về `CAP_OWNED`. |
+| **Mẫu sẵn** | `shared_borrow_capabilities() -> UInt16` | Trả về `CAP_BORROW_SHARED`. |
+| **Mẫu sẵn** | `mutable_borrow_capabilities() -> UInt16` | Trả về `CAP_BORROW_MUT`. |
+| **Xác thực** | `validate_read(flags: UInt16) -> Bool` | Đòi hỏi `CAP_READ`. |
+| **Xác thực** | `validate_write(flags: UInt16) -> Bool` | Đòi hỏi cả `CAP_WRITE` và `CAP_MUTABLE`. |
+| **Xác thực** | `validate_execute(flags: UInt16) -> Bool` | Đòi hỏi `CAP_EXECUTE`. |
+| **Đóng gói** | `pack_epoch_caps(epoch: UInt16, capabilities: UInt16) -> UInt32` | Đóng gói kỷ nguyên vào các bit 16..31 và quyền năng vào các bit 0..15. |
+| **Đóng gói** | `unpack_epoch(epoch_and_caps: UInt32) -> UInt16` | Trích xuất kỷ nguyên 16 bit cao từ từ nhớ tham chiếu. |
+| **Đóng gói** | `unpack_caps(epoch_and_caps: UInt32) -> UInt16` | Trích xuất quyền năng 16 bit thấp từ từ nhớ tham chiếu. |
+
+```verum
+mount core.mem.{
+    MemCapability, CAP_OWNED, CAP_READ_ONLY, CAP_WRITE,
+    delegate_capability, revoke_capability, pack_epoch_caps, unpack_epoch, unpack_caps,
+};
+
+fn main() {
+    let sub = delegate_capability(CAP_OWNED, CAP_READ_ONLY).unwrap();
+    assert(MemCapability.Read.is_present(sub));
+    assert(!MemCapability.Write.is_present(sub));
+    assert(delegate_capability(sub, CAP_READ_ONLY).is_none()); // không có CAP_DELEGATE
+
+    let ro_owner = revoke_capability(CAP_OWNED, CAP_WRITE).unwrap();
+    let packed = pack_epoch_caps(7_u16, ro_owner);
+    assert_eq(unpack_epoch(packed), 7_u16);
+    assert_eq(unpack_caps(packed), ro_owner);
 }
 ```
 
@@ -886,15 +996,41 @@ Mỗi trang slab dành riêng 128 byte cho tiêu đề của nó. Vùng lưu tr�
 
 ## Các kiểu lỗi CBGR {#cbgr-error-types}
 
-Bề mặt xác thực tham chiếu trả về hai kiểu tổng lỗi:
+Bề mặt xác thực tham chiếu trả về hai kiểu lỗi: bản ghi `UseAfterFreeError` và kiểu tổng 4 biến thể `RevocationError`.
 
-### `UseAfterFreeError` {#useafterfreeerror}
+### `UseAfterFreeError` — kiểu bản ghi {#useafterfreeerror-record-type}
+
+```verum
+public type UseAfterFreeError is {
+    expected_gen:   UInt32,
+    expected_epoch: UInt16,
+    actual:         Maybe<(UInt32, UInt16)>,
+    type_name:      Text,
+    description:    Text,
+};
+
+implement UseAfterFreeError {
+    public fn new(
+        expected_gen: UInt32, actual_gen: UInt32,
+        expected_epoch: UInt16, actual_epoch: UInt16,
+        type_name: Text,
+    ) -> UseAfterFreeError;
+    public fn null_pointer(type_name: Text) -> UseAfterFreeError;
+    public fn capability_violation(capability: Text, type_name: Text) -> UseAfterFreeError;
+
+    public fn expected_snapshot(&self) -> (UInt32, UInt16);
+    public fn actual_snapshot(&self) -> Maybe<(UInt32, UInt16)>;
+    public fn type_name(&self) -> &Text;
+    public fn message(&self) -> Text;
+}
+```
 
 `expected_snapshot()` trả về thế hệ và kỷ nguyên được lưu trong tham chiếu.
 `actual_snapshot()` trả về `Maybe.Some((generation, epoch))` khi phép kiểm tra
 quan sát được cả hai giá trị. Một tham chiếu null, một lần từ chối quyền năng,
 lỗi không khớp chủ sở hữu hoặc phép kiểm tra cấp phát chỉ trả về một giá trị boolean
 sẽ mang `Maybe.None`. `type_name()` xác định kiểu giá trị. `message()` mô tả lý do từ chối.
+Triển khai `Display`, `Debug`, `PartialEq` và `Eq`.
 
 ```verum
 mount core.base.memory.Heap;
@@ -907,7 +1043,7 @@ fn main() {
     let (mut owner, snapshot) = unsafe { thin_ref_from_heap(Heap.new(41), CAP_READ) };
     let err = snapshot.try_with_mut(&mut owner, set_value).unwrap_err();
     assert(err.actual_snapshot().is_none());
-    assert(err.message().contains("write"));
+    assert(err.message().contains(&"write"));
     assert(*owner.as_ref() == 41);
 }
 ```
@@ -920,7 +1056,7 @@ tương ứng. `Display` và `Debug` đều bao gồm thông điệp này.
 ### `RevocationError` — kiểu tổng 4 biến thể {#revocationerror-4-variant-sum}
 
 ```verum
-type RevocationError is
+public type RevocationError is
     | NullPointer          { type_name: Text }
     | CapabilityViolation  { type_name: Text }
     | AlreadyRevoked       { type_name: Text }
@@ -928,12 +1064,15 @@ type RevocationError is
     ;
 
 implement RevocationError {
-    fn null_pointer(type_name: Text) -> RevocationError;
-    fn capability_violation(type_name: Text) -> RevocationError;
-    fn already_revoked(type_name: Text) -> RevocationError;
-    fn internal_error(type_name: Text, reason: Text) -> RevocationError;
+    public fn null_pointer(type_name: Text) -> RevocationError;
+    public fn capability_violation(type_name: Text) -> RevocationError;
+    public fn already_revoked(type_name: Text) -> RevocationError;
+    public fn internal_error(type_name: Text, reason: Text) -> RevocationError;
+    public fn message(&self) -> Text;
 }
 ```
+
+Triển khai `Display`, `Debug`, `PartialEq` và `Eq`.
 
 ---
 
@@ -1202,7 +1341,7 @@ dành riêng không bao giờ được chọn hay trả về — hãy coi giá t
 
 ---
 
-## Tham chiếu chéo {#cross-references}
+## Xem thêm {#cross-references}
 
 - **[Ngôn ngữ → mô hình bộ nhớ](/vi/docs/language/memory-model)** — câu chuyện ở cấp người dùng.
 - **[Ngôn ngữ → tham chiếu](/vi/docs/language/references)** — `&T` / `&checked T` / `&unsafe T`.

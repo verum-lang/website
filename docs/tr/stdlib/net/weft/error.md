@@ -1,19 +1,21 @@
 ---
 sidebar_position: 6
 title: "Hata modeli — IntoResponse, WeftError, ExtractRejection"
-description: "Her zaman yanıta dönüştürülen türlendirilmiş hatalar. Beş eksenli sınıflandırma (Transient / Permanent / Security / Client / Upstream) yeniden deneme, devre kesici ve yük atma ilkesini otomatik olarak yönlendirir."
+description: "Her zaman IntoResponse üzerinden işlenen türlendirilmiş hatalar; yeniden deneme, devre kesici ve yük atma ara yazılımlarını yönlendiren beş eksenli WeftErrorCategory sınıflandırması."
+status: unverified
+status_detail: "IntoResponse, WeftError, WeftErrorCategory ve ExtractRejection core.net.weft.error içinde uygulanmıştır; INVENTORY.md içinde alt modüle özel ayrı bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "7dc7be8ddb77d1c2"
+canonicalSha256: "90cce5424b5ee5eb"
 slug: "/tr/docs/stdlib/net/weft/error"
 ---
 
 # `core.net.weft.error` {#core-net-weft-error}
 
-Verum'un hata modeli "her hata bir yanıta dönüştürülmelidir" ilkesini bir
-çalışma zamanı umudu değil, türlendirilmiş bir sözleşme hâline getirir.
-
-Kaynak: `core/net/weft/error.vr`.
+Weft'in hata modeli, "her hata bir HTTP yanıtına dönüştürülür" ilkesini
+`IntoResponse` üzerinden derleme zamanında zorlanan türlendirilmiş bir
+sözleşme hâline getirir ve bunu dayanıklılık katmanlarının hataları tutarlı
+biçimde sınıflandırması için `WeftErrorCategory` ile eşleştirir.
 
 ## `IntoResponse` — her hata yanıta dönüşür {#intoresponse-every-error-renders}
 
@@ -26,37 +28,26 @@ public type IntoResponse is protocol {
 };
 ```
 
-Her işleyicinin ilişkili hatası `IntoResponse` protokolünü gerçekleştirir.
-Rota sınırında varsayılan `into_route_result` oluşturduğu yanıtı döndürür.
-`WeftError`, özgün sınıflandırılmış hatayı döndürmek için bu yöntemi geçersiz
-kılar. Bu sayede çağıran, bir işleyici zaman aşımını 409 veya 422 durum
-kodlu bir uygulama yanıtından ayırt edebilir.
+Her `Handler.Error` ilişkili türü `IntoResponse` uygulamalıdır. Yönlendirici
+sınırında varsayılan `into_route_result`, bir uygulama hatasını
+`Result.Ok(response)` biçimine dönüştürür. `WeftError`, dış ara yazılımların
+(`TimeoutLayer`, `RetryLayer` veya `CircuitBreakerLayer` gibi) bir çatı
+zaman aşımını veya aşırı yüklenmeyi uygulama düzeyindeki bir `409` veya `422`
+yanıtından ayırt edebilmesi için kendisini `Result.Err(self)` olarak korumak
+üzere `into_route_result` yöntemini geçersiz kılar.
 
-Yerleşik gerçekleştirimler yaygın durumları kapsar:
+Yerleşik `IntoResponse` uygulamaları yaygın dönüş türlerini kapsar:
 
-```verum
-implement IntoResponse for Response {
-    fn into_response(self) -> Response { self }
-}
+| Tür | İşlenen yanıt |
+| --- | --- |
+| `Response` | Değiştirilmeden geçirilir |
+| `StatusCode` | O durum koduyla boş yanıt (`resp_status(code)`) |
+| `Text` | `200 OK` UTF-8 metin yanıtı (`resp_text(text)`) |
+| `()` | `200 OK` boş yanıt (`resp_ok()`) |
+| `WeftError` | `self.status()` + `self.public_message()` (yol sınırları boyunca `Result.Err` olarak korunur) |
+| `ExtractRejection` | `PayloadTooLarge` için `413`, diğer varyantlar için `400` + `self.public_message()` |
 
-implement IntoResponse for StatusCode {
-    fn into_response(self) -> Response { resp_status(self) }
-}
-
-implement IntoResponse for Text {
-    fn into_response(self) -> Response { resp_text(self) }
-}
-
-implement IntoResponse for () {
-    fn into_response(self) -> Response { resp_ok() }
-}
-```
-
-Dolayısıyla bir işleyiciden `Ok("hello")` döndürmek yeterlidir — `Text`,
-`IntoResponse` protokolünü gerçekleştirir. `Ok(())` döndürmek boş gövdeyle
-200 döndürür. `Err(StatusCode.new(404))` döndürmek boş gövdeyle 404 döndürür.
-
-## `WeftErrorCategory` — ilkeyi yönlendiren sınıflandırma {#wefterrorcategory-taxonomy-that-drives-policy}
+## `WeftErrorCategory` — beş eksenli ilke taksonomisi {#wefterrorcategory-five-axis-policy-taxonomy}
 
 ```verum
 public type WeftErrorCategory is
@@ -65,41 +56,27 @@ public type WeftErrorCategory is
     | ErrSecurity
     | ErrClient
     | ErrUpstream;
-```
 
-Her biri varsayılan bir HTTP durumuna ve yeniden denenebilirlik bitine sahip
-beş eksen:
-
-| Varyant | Varsayılan durum | Yeniden denenebilir | Ne zaman |
-|---|---|---|---|
-| `ErrTransient` | 503 Service Unavailable | evet | Kapasite tükenmesi, hız ayarlama (pacing), geçici ağ aksaklığı. |
-| `ErrPermanent` | 500 Internal Server Error | hayır | İç değişmez ihlali, işlenmemiş durum. |
-| `ErrSecurity` | 403 Forbidden | hayır | Kimlik doğrulama hatası, yetki uyuşmazlığı — istemciye asla yansıtmayın. |
-| `ErrClient` | 400 Bad Request | hayır | Hatalı biçimlendirilmiş girdi, doğrulama hatası. |
-| `ErrUpstream` | 502 Bad Gateway | evet | Aşağı akış servis hatası, yukarı akış zaman aşımı. |
-
-Erişimciler:
-
-```verum
 implement WeftErrorCategory {
-    public fn default_status(&self) -> StatusCode
-    public fn is_retryable(&self) -> Bool
+    public fn default_status(&self) -> StatusCode;
+    public fn is_retryable(&self) -> Bool;
 }
 ```
 
-Bu sınıflandırma doğrudan ara katman davranışını yönlendirir:
+| Varyant | Varsayılan durum | Yeniden denenebilir | Ne zaman |
+| --- | --- | :---: | --- |
+| `ErrTransient` | `503 Service Unavailable` | Evet | Kapasite tükenmesi, zaman aşımı, geçici ağ kesintisi |
+| `ErrPermanent` | `500 Internal Server Error` | Hayır | İç değişmez ihlali, işlenmemiş durum |
+| `ErrSecurity` | `403 Forbidden` | Hayır | Kimlik doğrulama veya yetkilendirme hatası — iç ayrıntıları asla yansıtmayın |
+| `ErrClient` | `400 Bad Request` | Hayır | Bozuk istemci girdisi veya doğrulama hatası |
+| `ErrUpstream` | `502 Bad Gateway` | Evet | Aşağı akış servis hatası veya yukarı akış aktarım hatası |
 
-- `RetryLayer`, iç servisin hatası üzerinde `category()` değerini okur.
-  Yalnızca `Transient` ve `Upstream` yeniden denenir — bir `Client` hatasını
-  (400) yeniden denemek anlamsız bir kapasite israfıdır.
-- `CircuitBreakerLayer`, kesicinin hata oranına yalnızca `Transient` ve `Upstream`
-  hatalarını sayar. Arka arkaya 1000 kez `Client` hatası yükselten bir
-  işleyici kesiciyi tetiklemez.
-- `TracingLayer` ve `MetricsLayer`, `Client` hatalarının (beklenen) ayrıntı
-  düzeyini azaltabilir ve `Permanent` hatalarını (her zaman ilgi çekici)
-  vurgulayabilir.
+Ara yazılım katmanları `category()` sonucunu doğrudan inceler:
 
-## `WeftError` — çerçeve içi arızalar için temel hata {#wefterror-base-error-for-framework-internal-failures}
+- `RetryLayer`, `400` istemci hatalarında boşa yeniden denemelerden kaçınarak yalnızca `category().is_retryable()` değeri `true` olan hataları (`ErrTransient`, `ErrUpstream`) yeniden dener.
+- `CircuitBreakerLayer`, kesiciyi açmak için yalnızca yeniden denenebilir hataları (`ErrTransient`, `ErrUpstream`) ve HTTP `502`/`503`/`504` yanıtlarını sayar.
+
+## `WeftError` — çatı hataları {#wefterror-framework-errors}
 
 ```verum
 public type WeftError is
@@ -111,37 +88,19 @@ public type WeftError is
     | Overloaded
     | UpstreamIo(Text)
     | Internal(Text);
-```
 
-Her varyant şunlara sahiptir:
-
-- Beş `WeftErrorCategory` değerinden birine eşlenen bir `category()` (ör. `Timeout`
-  için `ErrTransient`, `Internal` için `ErrPermanent`).
-- Belirli bir `StatusCode` döndüren bir `status()` (ör. `Timeout` için 504,
-  `Overloaded` için 503).
-- Bir `public_message()` — yanıt gövdesi için dışarı yansıtılması güvenli mesaj.
-  İç hatalar bilinçli olarak geliştirici tarafındaki nedeni herkese açık
-  mesaja **dahil etmez**.
-- İstemciye `status()` ile birlikte `public_message()` gönderen bir
-  `IntoResponse` gerçekleştirimi.
-
-```verum
 implement WeftError {
     public fn category(&self) -> WeftErrorCategory;
     public fn status(&self) -> StatusCode;
     public fn public_message(&self) -> Text;
 }
-
-implement IntoResponse for WeftError {
-    fn into_response(self) -> Response {
-        let status = self.status();
-        let msg = self.public_message();
-        resp_with_body_text(resp_status(status), msg)
-    }
-}
 ```
 
-## `ExtractRejection` — türlendirilmiş çıkarıcı hataları {#extractrejection-typed-extractor-errors}
+- `Timeout`, `ErrTransient` / HTTP `504` ile eşlenir.
+- `Overloaded`, `ErrTransient` / HTTP `503` ile eşlenir.
+- `Internal(detail)`, `ErrPermanent` / HTTP `500` ile eşlenir ve iç tanılamaların istemcilere sızmaması için `detail` metnini `public_message()` içinden bilerek dışarıda bırakır.
+
+## `ExtractRejection` — türlendirilmiş çıkarıcı hataları {#extractrejection-typed-extractor-failures}
 
 ```verum
 public type ExtractRejection is
@@ -153,102 +112,69 @@ public type ExtractRejection is
     | MissingContext(Text);
 ```
 
-Her çıkarıcının `Rejection` türü doğrudan `ExtractRejection` ya da `IntoResponse`
-gerçekleştiren başka bir türdür. Varsayılan eşlemeler:
+`ExtractRejection`, `PayloadTooLarge` varyantını HTTP `413` ile, diğer tüm
+varyantları HTTP `400` ile eşler ve yapılandırılmış ayrıntıları
+`public_message()` aracılığıyla biçimlendirir.
 
-- `PayloadTooLarge` -> 413
-- diğer her şey -> 400
+## Uygulama hatası örüntüsü {#application-error-pattern}
 
-`public_message()`, yapılandırılmış ayrıntıyı okunabilir bir mesaja dönüştürür:
-`` parameter `id` = `abc` is not a valid integer ``.
-
-## Uygulama hatası deseni {#application-error-pattern}
-
-Tipik bir uygulama, çerçeve hatalarının üzerinde kendi sınıflandırmasını tanımlar:
+`core.net.weft.response_ext` oluşturucularını (`resp_not_found`,
+`resp_bad_request`, `resp_internal_error`, `resp_status`,
+`resp_with_body_text`) kullanarak `IntoResponse` uygulayan alan hataları
+tanımlayın:
 
 ```verum
+mount core.net.http.{Response, StatusCode};
+mount core.net.weft.error.{IntoResponse};
+mount core.net.weft.response_ext.{
+    resp_not_found, resp_bad_request, resp_internal_error,
+    resp_status, resp_with_body_text,
+};
+
 type ApiError is
     | NotFound(Text)
-    | ValidationError(List<FieldError>)
+    | ValidationError(Text)
     | InternalError(Text)
     | Unauthorized;
 
 implement IntoResponse for ApiError {
     fn into_response(self) -> Response {
         match self {
-            NotFound(what) =>
-                Response.not_found(f"{what} not found"),
-            ValidationError(errors) =>
-                Response.bad_request(Json { inner: errors }),
-            InternalError(msg) => {
-                // To the log: full detail.
-                Logger.error(f"internal: {msg}");
-                // To the client: minimum.
-                Response.internal_server_error("internal error")
-            },
-            Unauthorized =>
-                Response.unauthorized(),
+            ApiError.NotFound(what) =>
+                resp_with_body_text(resp_not_found(), f"{what} not found"),
+            ApiError.ValidationError(reason) =>
+                resp_with_body_text(resp_bad_request(), reason),
+            ApiError.InternalError(_detail) =>
+                // `_detail` değerini dahili olarak günlüğe yazın; istemciye genel bir gövde döndürün.
+                resp_with_body_text(resp_internal_error(), "internal error"),
+            ApiError.Unauthorized =>
+                resp_status(StatusCode.unauthorized()),
         }
     }
 }
 ```
 
-İşleyiciler `Result<T, ApiError>` döndürür. Derleyici her yolun ya `Ok(T)`
-(`T` üzerinden `IntoResponse` gerçekleştirir) ya da `Err(ApiError)` (yukarıdaki
-gerçekleştirim üzerinden `IntoResponse` gerçekleştirir) döndürdüğünü denetler.
-Yanıta dönüştürülmeyen hiçbir yol yoktur.
+`TimeoutLayer`'ın özel `IntoResponse` hatalarını işlerken `WeftError`
+varyantlarını nasıl koruduğunu görmek için
+[istek son tarihleri](./service#set-a-request-deadline) bölümüne bakın.
 
-## Hata zincirleri ve kaynak {#error-chains-and-source}
+## Hata yolu temizliği için `errdefer` {#errdefer-for-error-path-cleanup}
 
-Gelecekteki bir geliştirme, `Error` protokolünü birinci sınıf bir protokol olarak
-ekleyecektir:
-
-```verum
-public type Error is protocol {
-    fn message(&self) -> Text;
-    fn source(&self) -> Maybe<&dyn Error>;
-    fn backtrace(&self) -> Maybe<Backtrace>;
-    fn category(&self) -> ErrorCategory;
-};
-```
-
-`source()` zinciri sağlar — `HandlerError -> RepositoryError -> DbError -> IoError`.
-Günlükleme ara katmanı tüm zinciri yapılandırılmış bir JSON kaydına açar;
-istemci yalnızca en üst düzey `public_message()` iletisini görür.
-
-İstek son süresi katmanı, bir işleyicinin `WeftError` varyantını ve yükünü
-korur. Özel bir hata için `IntoResponse.into_route_result` işlevini çağırır.
-Varsayılan gerçekleştirim, HTTP durumu dahil olmak üzere `into_response` tarafından
-üretilen yanıtı döndürür. Süresi dolmuş bir istek `WeftError.Timeout` üretir.
-[İstek son süreleri](./service#set-a-request-deadline)
-
-## `errdefer` — hata yolu temizliği {#errdefer-error-path-cleanup}
-
-Verum'un `errdefer` yapısı, yalnızca işlev `Err` döndürdüğünde çalışan bir
-blok kaydeder:
+Kaynak temizliğini yalnızca bir işlev `Result.Err(...)` ile çıktığında
+çalıştırmak için Verum'un `errdefer` yapısını kullanın:
 
 ```verum
-async fn acquire_and_process(pool: &Pool) -> Result<Data, E> {
+async fn acquire_and_process(pool: &Pool) -> Result<Data, PoolError> {
     let conn = pool.acquire().await?;
-    errdefer { pool.release(conn); }     // cleanup only on error
+    errdefer { pool.release(conn); }
     let data = conn.query().await?;
-    pool.release(conn);                   // normal path
-    Ok(data)
+    pool.release(conn);
+    Result.Ok(data)
 }
 ```
 
-Weft bunu sıcak yollarda kullanır (arabelleği edin -> errdefer bırak -> kullan ->
-başarıda bırak). `try-finally` basmakalıp koduna gerek yoktur.
+## Ayrıca bkz. {#see-also}
 
-## Durum {#status}
-
-- **Gerçekleştirim**: `WeftError` için tamamlanmıştır; `source()` ve
-  `backtrace()` içeren birinci sınıf bir `Error` protokolü henüz
-  gerçekleştirilmemiştir.
-- **Uyumluluk**: `error_shape` testi geçmektedir.
-
-## İlgili belgeler {#related-documentation}
-
-- [Service / Layer / ServiceBuilder](./service) — hata, katman bileşimi boyunca akar.
-- [Handler ve çıkarıcılar](./handler) — `ExtractRejection` türlendirilmiş çıkarıcı hatasıdır.
-- [Geri basınç](./backpressure) — `category().is_retryable()` yöntemini kullanır.
+- [Service / Layer / ServiceBuilder](./service) — katmanlar arası hata yayılımı ve `TimeoutLayer`.
+- [Handler ve FromRequest çıkarıcıları](./handler) — `ExtractRejection` ve `JsonExtractError`.
+- [Geri basınç ve yük atma](./backpressure) — `WeftError.Overloaded` ve `category().is_retryable()`.

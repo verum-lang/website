@@ -5,23 +5,30 @@ description: "이식 가능한 SIMD — Vec<T,N>, Mask<N>, 산술, 리덕션, �
 status: regression-only
 locale: "ko"
 canonicalId: "stdlib/simd"
-canonicalSha256: "dac8cece0cbaecb0"
+canonicalSha256: "5e696b30df8a1a77"
 slug: "/ko/docs/stdlib/simd"
 ---
 
 # `core.simd` — 이식 가능한 SIMD {#core-simd-portable-simd}
 
-플랫폼 디스패치를 지원하는 벡터화 데이터 타입입니다.
+플랫폼 디스패치를 지원하는 벡터화 데이터 타입, GPU 커널 메타데이터 및 인트린직, 그리고 이식 가능한 바이트 스캔 헬퍼를 제공합니다.
+
+### 링 계층화 {#ring-layering}
+
+| 모듈 | 링 | 의존성 | 내용 |
+|---|---|---|---|
+| `core.simd` (`mod.vr`, `gpu.vr`) | **Ring 1 (`platform`, 응집)** | 기초 타입 및 인트린직만 포함 | `SimdElement`, `Vec<T, N>`, `Mask<N>`, CPU 기능 상수, 그리고 `core.simd.gpu` 커널 타입 및 디바이스 인트린직. |
+| `core.simd.bytes` | **Ring 2 (`data`)** | `core.collections.slice`, `core.encoding.{base64, hex}`, `core.hash.checksum` | 고수준 바이트 스캔(`find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`), CRC-32C 및 Base64/Hex 버퍼 헬퍼. |
 
 :::caution{title="실행 지원 범위"}
 인터프리터는 `Vec<T, N>`의 모든 레인을 고정 배열을 통해 생성하고 읽습니다. 산술 및 리덕션 인트린직은 스칼라 레지스터를 사용합니다. 네이티브 컴파일에서는 반환된 배열의 저장소(storage)를 증명하는 과정에서 중단될 수도 있습니다. 아래의 생성 및 리덕션 절을 참고하십시오.
 :::
 
-| 파일 | 포함된 내용 |
-|---|---|
-| `mod.vr` | `SimdElement`, `Vec<T,N>`, `Mask<N>`, 산술, 리덕션, 비교, 셔플, gather/scatter, CPU 플래그 |
-| `gpu.vr` | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `Grid`, `GpuBlock`, 디바이스 인트린직 |
-| `bytes.vr` | `find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`, `crc32c`, Base64/Hex 도우미 |
+| 파일 | 링 | 포함된 내용 |
+|---|---|---|
+| `mod.vr` | Ring 1 | `SimdElement`, `Vec<T, N>`, `Mask<N>`, 산술, 리덕션, 비교, 셔플, gather/scatter, CPU 기능 상수 |
+| `gpu.vr` | Ring 1 | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `TransferKind`, `Grid`, `GpuBlock`, 디바이스 및 공유 메모리 인트린직 |
+| `bytes.vr` | Ring 2 | `find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`, `crc32c`, Base64/Hex 헬퍼 |
 
 ---
 
@@ -38,7 +45,7 @@ type SimdElement is protocol {
 type Vec<T: SimdElement, N: meta USize> is { lanes: [T; N] };
 ```
 
-### 별칭(가장 흔히 쓰이는 너비) {#aliases-most-commonly-used-widths}
+### 별칭 (가장 흔히 쓰이는 너비) {#aliases-most-commonly-used-widths}
 
 ```verum
 // 128-bit
@@ -49,7 +56,7 @@ type Vec2l  is Vec<Int64, 2>;
 type Vec16b is Vec<UInt8, 16>;
 type Vec8s  is Vec<Int16, 8>;
 
-// 256-bit — same element types, twice the lanes
+// 256-bit — 동일한 원소 타입, 두 배의 레인
 type Vec8f  is Vec<Float32, 8>;
 type Vec4d  is Vec<Float64, 4>;
 type Vec8i  is Vec<Int32, 8>;
@@ -69,17 +76,17 @@ type Vec32s is Vec<Int16, 32>;
 ### 생성 {#construction}
 
 ```verum
-Vec<T, N>.splat(value: T) -> Vec<T, N>                   // broadcast scalar
+Vec<T, N>.splat(value: T) -> Vec<T, N>                   // 스칼라 브로드캐스트
 Vec<T, N>.from_array(arr: [T; N]) -> Vec<T, N>
 v.to_array() -> [T; N]
 
-Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>       // aligned
+Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>       // 정렬된 로드
 Vec<T, N>.load_unaligned(ptr: *const T) -> Vec<T, N>
 v.store_aligned(ptr: *mut T)
 v.store_unaligned(ptr: *mut T)
 ```
 
-레인 배열은 비공개(private)입니다. `from_array`는 정확히 `N`개의 `T` 타입 원소를 받으며, `to_array`는 벡터를 소비합니다. `splat`은 인자를 한 번만 평가하여 모든 `N`개 위치로 브로드캐스트합니다. 예를 들어 인터프리터는 4개 레인 각각에서 binary32 음의 영(-0.0)의 부호 비트를 보존합니다.
+레인 배열은 비공개입니다. `from_array`는 `T` 타입의 원소 정확히 `N`개를 받으며, `to_array`는 벡터를 소비합니다. `splat`은 인자를 한 번 평가해 모든 `N`개 위치에 브로드캐스트합니다. 예를 들어 인터프리터는 4개 레인 각각에서 binary32 음의 0의 부호 비트를 보존합니다.
 
 ```verum
 mount core.simd.{Vec, Vec4f};
@@ -93,11 +100,11 @@ fn main() {
 }
 ```
 
-### 산술 {#arithmetic}
+### 산술 연산 {#arithmetic}
 
 ```verum
 v.add(other)     v.sub(other)     v.mul(other)     v.div(other)
-v.fma(b, c)                             // (self * b) + c, single rounding
+v.fma(b, c)                             // (self * b) + c, 단일 반올림
 v.abs()          v.neg()
 v.min(other)     v.max(other)
 ```
@@ -109,10 +116,10 @@ v.reduce_add() -> T        v.reduce_mul() -> T
 v.reduce_min() -> T        v.reduce_max() -> T
 ```
 
-:::danger{title="다중 레인 산술 및 리덕션"}
-`10.0f32`, `20.0f32`, `30.0f32`, `40.0f32`를 담은 4레인 벡터의 스칼라 리덕션은 필요한 `100.0f32`를 생성하지 못합니다. `3.0f32`와 `4.0f32`의 4레인 브로드캐스트를 더하면 결과를 읽는 동안 타입 지정 저장소 검사(typed storage check)가 실패할 수 있습니다. 합계가 필요한 인터프리터 코드에서는 `to_array()`로 입력을 소비한 뒤 원소를 명시적으로 누적하십시오.
+:::warning{title="다중 레인 산술 및 리덕션"}
+`10.0f32`, `20.0f32`, `30.0f32`, `40.0f32`를 담은 4-레인 벡터의 스칼라 리덕션은 필요한 `100.0f32`를 생성하지 못합니다. `3.0f32`와 `4.0f32`의 4-레인 브로드캐스트를 더하면 결과를 읽는 도중 타입 지정 저장소 검사에 실패할 수 있습니다. 합계가 필요한 인터프리터 코드에서는 `to_array()`로 입력을 소비한 뒤 원소들을 명시적으로 누적하십시오.
 
-macOS에서 네이티브 백엔드는 고정 배열 브로드캐스트 연산을 로어링(lowering)할 수 있습니다. 그러나 이후 공개 벡터 API를 통해 반환된 배열을 읽는 프로그램은 네이티브 로어링 중 `UnprovenArrayStorage`로 인해 중단될 수 있습니다.
+macOS에서 네이티브 백엔드는 고정 배열 브로드캐스트 연산을 로어링할 수 있습니다. 그런 다음 공개 벡터 API를 통해 반환된 배열을 읽는 프로그램은 네이티브 로어링 중 `UnprovenArrayStorage`로 중단될 수 있습니다.
 :::
 
 ### 비교 → `Mask<N>` {#comparison-mask}
@@ -131,7 +138,7 @@ Vec<T, N>.masked_load(ptr: *const T, mask: Mask<N>) -> Vec<T, N>
 v.masked_store(ptr: *mut T, mask: Mask<N>)
 ```
 
-### 셔플 / 치환(permute) {#shuffle-permute}
+### 셔플 / 치환 {#shuffle-permute}
 
 ```verum
 v.shuffle<MASK: meta [UInt32; N]>(other: Vec<T, N>) -> Vec<T, N>
@@ -155,58 +162,63 @@ v.masked_scatter(base: *mut T, indices: Vec<Int32, N>, mask: Mask<N>)
 ```verum
 type Mask<N: meta USize> is { lanes: [Bool; N] };
 
-// Aliases
+// 별칭
 type Mask4  is Mask<4>;
 type Mask8  is Mask<8>;
 type Mask16 is Mask<16>;
 ```
 
-| 마스크 연산 |
-|---|
-| `Mask<N>.all()` |
-| `Mask<N>.none()` |
-| `m.count() -> USize` |
-| `m.any() -> Bool` |
-| `m.all_active() -> Bool` |
-| `m.and(other)` |
-| `m.or(other)` |
-| `m.not()` |
-
+| 마스크 연산 | 동작 |
+|---|---|
+| `Mask<N>.all() -> Mask<N>` | 모든 `N`개 레인이 활성(`true`) |
+| `Mask<N>.none() -> Mask<N>` | 활성 레인 없음(`false`) |
+| `m.count() -> USize` | 활성 레인 수 |
+| `m.any() -> Bool` | 하나 이상의 레인이 활성이면 `true` |
+| `m.all_active() -> Bool` | 모든 레인이 활성이면 `true` |
+| `m.and(other: Mask<N>) -> Mask<N>` | 레인별 논리 AND |
+| `m.or(other: Mask<N>) -> Mask<N>` | 레인별 논리 OR |
+| `m.not() -> Mask<N>` | 레인별 논리 NOT |
 
 ---
 
-## CPU 기능 플래그(컴파일 타임 상수) {#cpu-feature-flags-compile-time-constants}
+## CPU 기능 플래그 (컴파일 타임 상수) {#cpu-feature-flags-compile-time-constants}
 
-| 기능 상수 | |
-|---|---|
-| `HAS_SSE42` | `Bool` |
-| `HAS_AVX` | `Bool` |
-| `HAS_AVX2` | `Bool` |
-| `HAS_AVX512` | `Bool` |
-| `HAS_NEON` | `Bool` |
+| 상수 | 타입 | 대상 조건 |
+|---|---|---|
+| `HAS_SSE42` | `Bool` | `@cfg(target_feature = "sse4.2")` |
+| `HAS_AVX` | `Bool` | `@cfg(target_feature = "avx")` |
+| `HAS_AVX2` | `Bool` | `@cfg(target_feature = "avx2")` |
+| `HAS_AVX512` | `Bool` | `@cfg(target_feature = "avx512f")` |
+| `HAS_NEON` | `Bool` | `@cfg(target_arch = "aarch64")` |
 
-조건부 컴파일을 위해 `@cfg`와 함께 사용합니다:
+아키텍처별 경로를 `@cfg(target_feature = "...")`로 게이팅하고(또는 런타임/컴파일 타임에 불리언 상수를 검사하고), `load_aligned`에 원시 `*const T` 포인터를 전달하십시오:
 
 ```verum
-@cfg(HAS_AVX2)
+mount core.simd.Vec8f;
+
+@cfg(target_feature = "avx2")
 fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
     let mut acc = Vec8f.splat(0.0);
-    for chunk in (0..a.len()).step_by(8) {
-        let va = Vec8f.load_aligned(&a[chunk]);
-        let vb = Vec8f.load_aligned(&b[chunk]);
+    let mut i = 0;
+    while i + 8 <= a.len() && i + 8 <= b.len() {
+        let va = Vec8f.load_aligned(&a[i] as *const Float32);
+        let vb = Vec8f.load_aligned(&b[i] as *const Float32);
         acc = va.fma(vb, acc);
+        i = i + 8;
     }
     acc.reduce_add()
 }
 ```
 
-`@multiversion` 어트리뷰트는 선언부에 파싱 및 보존되지만 다중 버전 본문이나 런타임 CPUID 디스패치는 생성하지 않으므로, 함수는 작성된 단일 본문으로 컴파일됩니다. 특정 명령어 집합으로 고정된 빌드를 위해서는 `@target_feature`를 사용하십시오 — [인트린직 → 플랫폼](/ko/docs/stdlib/intrinsics#platform)을 참고하십시오.
+`@multiversion` 속성은 다중 버전 본문이나 런타임 CPUID 디스패치를 방출하지 않고 선언에 파싱 및 유지되므로, 함수는 작성된 단일 본문으로 컴파일됩니다. 단일 명령어 집합으로 고정된 빌드에는 `@target_feature`를 사용하십시오 — [인트린직 → 플랫폼](/ko/docs/stdlib/intrinsics#platform)을 참고하십시오.
 
 ---
 
 ## GPU (`simd.gpu`) {#gpu-simd-gpu}
 
-`@kernel` 함수와 디바이스 오케스트레이션을 위한 SIMT 프리미티브입니다.
+`core.simd.gpu`(Ring 1)의 SIMT 컴파일 메타데이터, 실행 지오메트리 서술자 및 디바이스 측 인트린직입니다.
+
+`GpuBackend`는 **컴파일 대상**(`Cuda | Rocm | Metal | Vulkan`)을 열거하며, 이는 `core.math.gpu.GPUBackend`(디바이스 가용성, `SYCL` 및 `None` 포함)와 의도적으로 구분됩니다. `GpuDevice`와 `GpuBuffer<T>`는 일반 서술자 레코드입니다 — `GpuDevice`는 `context` 선언이 **아니며**, `GpuBuffer<T>`는 `core.simd.gpu`에서 호스트 측 할당이나 전송 메서드 없이 원시 디바이스 포인터 메타데이터만 보유합니다.
 
 ### 타입 {#types}
 
@@ -241,26 +253,29 @@ type Grid     is { x: Int, y: Int, z: Int };
 type GpuBlock is { x: Int, y: Int, z: Int };
 ```
 
-### Grid 및 GpuBlock 도우미 {#grid-gpublock-helpers}
+### Grid & GpuBlock 헬퍼 {#grid-gpublock-helpers}
 
-| 실행 기하 구조(launch geometry) |
-|---|
-| `Grid.d1(x)` |
-| `Grid.d2(x, y)` |
-| `Grid.d3(x, y, z)` |
-| `GpuBlock.d1(x) GpuBlock.d2(x, y) GpuBlock.d3(x, y, z)` |
-| `block.total_threads() -> Int` |
+| 생성자 / 메서드 | 시그니처 | 설명 |
+|---|---|---|
+| `Grid.d1` | `fn d1(x: Int) -> Grid` | 1D 그리드 `(x, 1, 1)` |
+| `Grid.d2` | `fn d2(x: Int, y: Int) -> Grid` | 2D 그리드 `(x, y, 1)` |
+| `Grid.d3` | `fn d3(x: Int, y: Int, z: Int) -> Grid` | 3D 그리드 `(x, y, z)` |
+| `GpuBlock.d1` | `fn d1(x: Int) -> GpuBlock` | 1D 스레드 블록 `(x, 1, 1)` |
+| `GpuBlock.d2` | `fn d2(x: Int, y: Int) -> GpuBlock` | 2D 스레드 블록 `(x, y, 1)` |
+| `GpuBlock.d3` | `fn d3(x: Int, y: Int, z: Int) -> GpuBlock` | 3D 스레드 블록 `(x, y, z)` |
+| `GpuBlock.total_threads` | `fn total_threads(&self) -> Int` | `self.x * self.y * self.z` 반환 |
 
-
-### 설정 팩토리 {#config-factories}
+### 구성 팩토리 {#config-factories}
 
 ```verum
-GpuConfig.metal() -> GpuConfig          GpuConfig.cuda(sm_version: Int)
-GpuConfig.rocm() -> GpuConfig           GpuConfig.vulkan() -> GpuConfig
-GpuConfig.auto() -> GpuConfig            // probe and pick
+GpuConfig.metal() -> GpuConfig               // Apple Silicon (32 KiB 공유 메모리, 블록 256)
+GpuConfig.cuda(sm_version: Int) -> GpuConfig // NVIDIA CUDA (텐서 코어 >= SM 70, 비동기 복사 >= SM 80)
+GpuConfig.rocm() -> GpuConfig                // AMD ROCm (64 KiB 공유 메모리, 블록 256)
+GpuConfig.vulkan() -> GpuConfig              // Vulkan SPIR-V (32 KiB 공유 메모리, 블록 256)
+GpuConfig.auto() -> GpuConfig                // macOS -> metal(), Linux/Windows -> cuda(80)
 ```
 
-### 스레드 인트린직(`@device(gpu)` 스코프 내부) {#thread-intrinsics-inside-device-gpu-scope}
+### 스레드 인트린직 (`@device(gpu)` 스코프 내부) {#thread-intrinsics-inside-device-gpu-scope}
 
 ```verum
 thread_id_x() -> Int       thread_id_y() -> Int       thread_id_z() -> Int
@@ -274,28 +289,29 @@ global_thread_id() -> Int
 global_thread_id_2d() -> (Int, Int)
 ```
 
-### 공유 메모리 {#shared-memory}
+### 공유 메모리 인트린직 {#shared-memory-intrinsics}
 
 ```verum
 shared_alloc(size_bytes: Int) -> Int
-shared_load_i64(ptr, offset) -> Int
-shared_store_i64(ptr, offset, value: Int)
-shared_load_f64(ptr, offset) -> Float
-shared_store_f64(ptr, offset, value: Float)
+shared_load_i64(ptr: Int, offset: Int) -> Int
+shared_store_i64(ptr: Int, offset: Int, value: Int)
+shared_load_f64(ptr: Int, offset: Int) -> Float
+shared_store_f64(ptr: Int, offset: Int, value: Float)
 
-shared_atomic_add_i64(ptr, offset, value) -> Int
-shared_atomic_add_f64(ptr, offset, value) -> Float
+shared_atomic_add_i64(ptr: Int, offset: Int, value: Int) -> Int
+shared_atomic_add_f64(ptr: Int, offset: Int, value: Float) -> Float
 ```
 
-### 예제 — 원소별 벡터 덧셈 {#example-element-wise-vector-addition}
-
-:::caution{title="아래의 실행(launch) 줄은 컴파일되지 않습니다"}
-
-이 블록의 다른 모든 코드는 `<<<…>>>` 호출을 제외하면 정상 파싱됩니다: `@kernel` 본문은 파싱되고 검사되지만, 호스트 측 삼중 꺾쇠 실행 문법은 지원되지 않습니다.
-:::
+### 예제 — 커널 정의 및 실행 구성 {#example-kernel-definition-and-launch-configuration}
 
 ```verum
-@kernel
+mount core.simd.gpu.{
+    GpuConfig, Grid, GpuBlock,
+    global_thread_id, sync_threads,
+    shared_alloc, shared_load_f64, shared_store_f64,
+};
+
+@device(gpu)
 fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
     let i = global_thread_id();
     if i < n {
@@ -303,70 +319,67 @@ fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
     }
 }
 
-fn main() using [GpuDevice] {
+fn plan_launch(len: Int) -> (GpuConfig, Grid, GpuBlock) {
     let cfg = GpuConfig.auto();
-    let a = GpuBuffer.from_slice(&[1.0, 2.0, 3.0, 4.0]);
-    let b = GpuBuffer.from_slice(&[10.0, 20.0, 30.0, 40.0]);
-    let mut c = GpuBuffer<Float>.allocate(4);
-
-    // COMPILE ERROR: unsupported syntax. Triple-chevron launch (`<<<grid, block>>>`)
-    // is not part of `grammar/verum.ebnf`.
-    vec_add<<<Grid.d1(1), GpuBlock.d1(4)>>>(&a, &b, &mut c, 4);
-
-    let host = c.to_host();
-    print(f"{host:?}");    // [11.0, 22.0, 33.0, 44.0]
+    let block = GpuBlock.d1(cfg.default_block_size);
+    let blocks = (len + block.total_threads() - 1) / block.total_threads();
+    (cfg, Grid.d1(blocks), block)
 }
 ```
+
+:::note{title="호스트 측 디바이스 메모리 및 커널 디스패치"}
+`core.simd.gpu`는 컴파일 대상, 실행 지오메트리, 디바이스 측 스레드/공유 메모리 인트린직만 정의합니다 — 호스트 측 버퍼 할당(`GpuBuffer`에는 생성자/전송 메서드가 없음)이나 삼중 꺾쇠(`<<<...>>>`) 실행 구문(`grammar/verum.ebnf`에 포함되지 않음)은 제공하지 않습니다. 저수준 호스트 GPU 메모리, 스트림 및 그래프 인트린직은 [`core.intrinsics.gpu`](/ko/docs/stdlib/intrinsics#gpu)를 참고하십시오.
+:::
 
 ---
 
 ## 바이트 스캔 프리미티브 — `core.simd.bytes` {#byte-scan-primitives-core-simd-bytes}
 
-바이트 스캔은 스칼라 루프를 사용합니다. 체크섬 및 인코딩 도우미는 체크섬 및 인코딩 모듈에 있는 이식 가능한 구현을 공유합니다.
+바이트 스캔은 스칼라 루프를 사용합니다. 체크섬 및 인코딩 헬퍼는 체크섬 및 인코딩 모듈의 이식 가능한 구현을 공유합니다.
 
-`crc32c_update`는 0으로 시작하여 매번 이전 호출 결과를 다음 호출에 전달하십시오. 인코더는 `out`에 추가하고 추가된 바이트 수를 반환합니다. 디코딩은 성공 시 해당 개수를 반환합니다. 형식이 잘못된 입력은 `out`을 변경하지 않고 바이트 단위로 측정된 오류 위치를 반환합니다. 패딩된 표준 Base64를 사용하며, 16진수 입력에서는 대소문자를 구분하지 않습니다.
+`crc32c_update`는 0으로 시작하여 이전 결과를 각 새 호출에 전달하십시오. 인코더는 `out`에 추가하고 추가된 바이트 수를 반환합니다. 디코딩은 성공 시 해당 개수를 반환합니다. 잘못된 입력은 `out`을 변경하지 않은 채 바이트 단위로 측정된 오류 위치를 반환합니다. 패딩된 표준 Base64와 대소문자를 가리지 않는 16진수 입력을 사용하십시오.
 
 ```verum
-// Single-byte search
+// 단일 바이트 검색
 find_byte(haystack: &[Byte], needle: Byte) -> Maybe<Int>
 
-// Any-of-many bytes
+// 여러 바이트 중 하나 검색
 find_any_of(haystack: &[Byte], needles: &[Byte]) -> Maybe<(Int, Int)>
   // (index, which-needle)
 
-// HTTP header terminator (\r\n\r\n or \n\n)
+// HTTP 헤더 종결자 (\r\n\r\n 또는 \n\n)
 find_header_terminator(haystack: &[Byte]) -> Maybe<Int>
 
-// Substring — two-way + SIMD block-scan
+// 부분 문자열 — 양방향 + SIMD 블록 스캔
 find_subslice(haystack: &[Byte], needle: &[Byte]) -> Maybe<Int>
 
-// UTF-8 validation
+// UTF-8 유효성 검사
 is_valid_utf8(bytes: &[Byte]) -> Bool
 
-// JSON structural-char / whitespace skip
+// JSON 구조 문자 / 공백 건너뛰기
 skip_whitespace(bytes: &[Byte]) -> Int
 
 // CRC-32C (Castagnoli)
-crc32c(bytes: &[Byte]) -> u32
-crc32c_update(prev: u32, bytes: &[Byte]) -> u32
+crc32c(bytes: &[Byte]) -> UInt32
+crc32c_update(prev: UInt32, bytes: &[Byte]) -> UInt32
 
-// Base64 encode/decode
+// Base64 인코드/디코드
 base64_encode(input: &[Byte], out: &mut List<Byte>) -> Int
 base64_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 
-// Hex encode/decode
+// 16진수 인코드/디코드
 hex_encode(input: &[Byte], out: &mut List<Byte>) -> Int
 hex_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 ```
 
 사용 사례:
 
-| 프리미티브 | 프레임워크 활용 |
+| 프리미티브 | 프레임워크 용도 |
 |---|---|
-| `find_byte` | HTTP/1.1 헤더 파서 — `\r\n`, `:`, `;` 탐색 |
-| `find_any_of` | JSON — 모든 구조 문자 탐색(`{`, `}`, `[`, `]`, `,`, `:`, `"`) |
-| `find_header_terminator` | HTTP 헤더 끝 감지(단일 호출) |
-| `find_subslice` | 라우터 접두사 일치, 버퍼 내 경로 탐색 |
+| `find_byte` | HTTP/1.1 헤더 파서 — `\r\n`, `:`, `;` 찾기 |
+| `find_any_of` | JSON — 임의의 구조 문자(`{`, `}`, `[`, `]`, `,`, `:`, `"`) 찾기 |
+| `find_header_terminator` | HTTP 헤더 끝 탐지 (단일 호출) |
+| `find_subslice` | 라우터 접두사 일치, 버퍼 내 경로 찾기 |
 | `is_valid_utf8` | 네트워크 경계에서의 텍스트 디코딩 |
 | `skip_whitespace` | JSON 파서 사전 패스 |
 | `crc32c` | QUIC 헤더 무결성, DB 블록 체크섬 |
@@ -375,18 +388,15 @@ hex_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 
 ## 구현 상태 {#implementation-status}
 
-| 계층 | 상태 |
-|---|---|
-| `Vec<T, N>` / `Mask<N>` 타입 | 공개 벡터 및 마스크 연산(`lanes: [T; N]` / `lanes: [Bool; N]`)과 함께 선언됨 |
-| 모든 정수/부동소수점 프리미티브에 대한 `SimdElement` 구현 블록 | 구현됨 |
-| `@intrinsic("simd_*")` 선언 | `simd_cmp_lt`/`le`/`gt`/`ge`/`eq`/`ne`를 포함하여 선언됨 |
-| **`<N x T>` 벡터 연산으로의 LLVM 백엔드 로어링** | **단일 레인 스칼라 폴백** — VBC(Verum 바이트코드) 와이어 포맷이 원소 타입 `T`나 레인 수 `N`을 전달하지 않으므로 `SimdExtended`는 스칼라 `f64` 폴백 연산으로 로어링됩니다. 다중 레인 벡터 저장은 쓰기를 조용히 누락하는 대신 중단됩니다. |
-| `@multiversion` 런타임 CPU 기능 디스패치 | 미구현(파싱된 어트리뷰트만 존재하며 작성된 단일 본문만 컴파일됨) |
-| 비 SIMD 타깃용 SWAR 폴백 | 미구현(`core.simd.bytes`의 스칼라 바이트 루프) |
-| 고수준 바이트 스캔 도우미(`core.simd.bytes`) | 이식 가능한 스칼라 루프로 구현됨 |
+| 계층 | 상태 / 현황 | 테스트 스위트 |
+|---|---|---|
+| `core.simd` (`Vec<T, N>`, `Mask<N>`, `SimdElement`) | `unverified` — 공개 벡터/마스크 연산과 함께 선언됨; LLVM 백엔드는 현재 단일 레인 스칼라 폴백을 통해 `SimdExtended`를 로어링함 | — |
+| `core.simd.gpu` | `regression-only` — 순수 데이터 ADT, 구성 팩토리 및 디바이스 인트린직 선언 | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
+| `core.simd.bytes` (Ring 2) | `stable` — 이식 가능한 스칼라 바이트 스캔, UTF-8 유효성 검사, CRC-32C, Base64/Hex 헬퍼 | [`core-tests/simd/bytes`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/bytes) |
+| `@multiversion` 런타임 CPU 기능 디스패치 | 미구현 — 선언에 파싱 및 유지되나 작성된 단일 본문만 컴파일됨 | — |
 
 ## 상호 참조 {#cross-references}
 
-- **[math → tensor](/ko/docs/stdlib/math)** — SIMD/GPU 기반 텐서 연산.
+- **[math → tensor](/ko/docs/stdlib/math)** — SIMD/GPU 위에 구축된 텐서 연산.
 - **[intrinsics → simd / gpu / lowlevel](/ko/docs/stdlib/intrinsics)** — 저수준 인트린직 함수.
-- **[언어 → 어트리뷰트](/ko/docs/language/attributes)** — `@multiversion`, `@vectorize`, `@kernel`.
+- **[언어 → 속성](/ko/docs/language/attributes)** — `@multiversion`, `@vectorize`, `@kernel`.

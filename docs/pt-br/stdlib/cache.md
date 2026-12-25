@@ -1,99 +1,131 @@
 ---
 sidebar_position: 7
 title: cache
-description: "Subsistema abstrato de cache — protocolo CacheBackend, modelos de valor e erro, auxiliares tipados e o adaptador Redis."
+description: "Subsistema de cache agnóstico a backend — protocolo CacheBackend, modelos CacheValue e CacheTtl, auxiliares assíncronos tipados e RedisCacheAdapter sobre core.redis."
 status: regression-only
 locale: "pt-br"
 canonicalId: "stdlib/cache"
-canonicalSha256: "6f8fbade8891458c"
+canonicalSha256: "b4b1452954d3c45e"
 slug: "/pt-br/docs/stdlib/cache"
 ---
 
 # `core.cache` — Subsistema abstrato de cache {#core-cache-abstract-cache-subsystem}
 
-`core.cache` fornece uma interface de cache agnóstica em relação ao backend. Consumidores
-programam contra o protocolo `CacheBackend` e escolhem um adaptador concreto
-(atualmente `RedisCacheAdapter` sobre `core.redis`) no momento da construção.
+`core.cache` define uma interface de cache agnóstica em relação ao backend dividida de forma limpa entre dois anéis:
 
-Isso separa *o quê* você armazena em cache (a superfície do protocolo) de *onde*
-ele reside (a implementação do backend), permitindo que o código chamador permaneça independente
-de um armazenamento específico.
+- **`core.cache` e `core.cache.types`** residem no **Ring 3 (runtime)** — fornecendo o protocolo `CacheBackend`, `CacheValue`, `CacheTtl`, `CacheError` e auxiliares assíncronos genéricos sem dependência de nenhum armazenamento em rede concreto.
+- **`core.cache.adapters`** reside no **Ring 5 (domain)** — vinculando `CacheBackend` a subsistemas concretos de armazenamento (atualmente `RedisCacheAdapter` sobre [`core.redis`](/pt-br/docs/stdlib/redis)).
 
-## Estrutura {#layout}
+O código da aplicação programa contra `C: CacheBackend`, escolhendo um adaptador concreto na inicialização. Adaptadores nunca reimplementam enquadramento de rede nem pooling de conexões; eles delegam diretamente ao subsistema subjacente.
 
-| Arquivo | Conteúdo |
-|---|---|
-| `mod.vr` | Reexportações públicas (`CacheBackend`, `CacheError`, `CacheValue`, `CacheTtl`, auxiliares tipados) |
-| `types.vr` | Protocolo `CacheBackend`, modelos de valor/TTL/erro e funções auxiliares genéricas |
-| `adapters/mod.vr` | Módulo agregador de adaptadores |
-| `adapters/redis.vr` | `RedisCacheAdapter` sobre `core.redis` |
+## Início rápido {#quick-start}
 
-Disciplina de composição: adaptadores não reimplementam preocupações de nível
-de protocolo. Eles delegam ao subsistema multipropósito subjacente
-(como `core.redis` para Redis) e expõem apenas a superfície moldada para `CacheBackend`.
-Backends adicionais devem ficar sob `core/cache/adapters/<name>.vr`
-sem exigir alterações nos chamadores.
-
-## Modelo de valor {#value-model}
+### Auxiliar genérico cache-aside sobre `CacheBackend` {#generic-cache-aside-helper-over-cachebackend}
 
 ```verum
-@derive(Eq, Clone, Debug)
-public type CacheValue is
-    | Bytes(List<Byte>)              // carga útil bruta de bytes
-    | TextValue(Text)                // string UTF-8 (tipicamente JSON)
-    | Counter(Int)                   // contador monotônico — INCR/DECR atômico
-    | StringSet(List<Text>);         // conjunto de strings (grupos de marcação / invalidação)
+mount core.cache.{
+    CacheBackend, CacheError, CacheTtl, get_text, set_text,
+};
 
-@derive(Eq, Debug)
-public type CacheTtl is
-    | Persistent                     // sem expiração
-    | Seconds(Int { >= 1 })          // expira após N segundos
-    | Millis(Int { >= 1 });          // precisão de subsegundos
+async fn cached_profile<C: CacheBackend>(
+    cache: &C,
+    user_id: &Text,
+) -> Result<Text, CacheError> {
+    let key = f"profile:{user_id}";
+    if let Maybe.Some(hit) = get_text(cache, &key).await? {
+        return Result.Ok(hit);
+    }
 
-implement Clone for CacheTtl {
-    fn clone(&self) -> Self { *self }
+    // Computa ou busca do armazenamento primário e armazena em cache por 5 minutos.
+    let fresh = f"{{\"id\":\"{user_id}\"}}";
+    set_text(cache, &key, fresh.clone(), &CacheTtl.Seconds(300)).await?;
+    Result.Ok(fresh)
 }
 ```
 
-`core.cache` também exporta três auxiliares de inspeção de valor/TTL:
-
-- `cache_value_kind(&CacheValue) -> Text` — retorna `"Bytes"`, `"TextValue"`,
-  `"Counter"` ou `"StringSet"`.
-- `ttl_to_seconds(&CacheTtl) -> Maybe<Int>` — retorna `Maybe.None` para
-  `Persistent`, arredonda `Millis` para cima para segundos inteiros via `(ms + 999) / 1000`.
-- `ttl_to_millis(&CacheTtl) -> Maybe<Int>` — retorna `Maybe.None` para
-  `Persistent` ou a duração em milissegundos caso contrário.
-
-Nota de fidelidade de backend: em `RedisCacheAdapter`, `set` codifica `Bytes`,
-`TextValue` (UTF-8) e `Counter` (texto decimal) em valores de string do Redis, e
-`get` / `mget` retornam valores armazenados como `CacheValue.Bytes`. Passar
-`CacheValue.StringSet` para `RedisCacheAdapter.set` ou `set_if_absent` retorna
-`CacheError.Encoding`; use `core.redis.commands.sadd` diretamente para conjuntos do Redis.
-
-## Modelo de erro {#error-model}
+### Conectando `RedisCacheAdapter` e descendo para `core.redis` {#connecting-rediscacheadapter-and-dropping-down-to-core-redis}
 
 ```verum
-public type CacheError is
-    | NotFound(Text)                                         // chave ausente ou expirada
-    | Network(Text)                                          // acessibilidade do backend
-    | Encoding(Text)                                         // serialização / desserialização
-    | TypeMismatch { public expected: Text, public found: Text }
-    | TooLarge { size: Int, limit: Int }                     // valor excedeu o limite do backend
-    | InvalidKey(Text)                                       // chave viola restrições do backend
-    | Backend(Text);                                         // falha genérica específica do backend
+mount core.cache.{CacheBackend, CacheError, CacheTtl, get_text, set_text};
+mount core.cache.adapters.redis.{RedisCacheAdapter, connect_url};
+mount core.redis.commands as redis_cmd;
+
+async fn session_flow() -> Result<(), CacheError> {
+    let cache: RedisCacheAdapter = connect_url(&"redis://127.0.0.1:6379/0").await?;
+    cache.ping().await?;
+
+    // set_text grava bytes UTF-8; get_text decodifica tanto TextValue quanto Bytes UTF-8.
+    set_text(&cache, &"session:42", "active", &CacheTtl.Seconds(60)).await?;
+    let state = get_text(&cache, &"session:42").await?;
+    assert_eq(state, Maybe.Some("active"));
+
+    // Incremento atômico de contador via CacheBackend.
+    let hits = cache.incr_by(&"session:42:hits", 1).await?;
+    assert_eq(hits, 1);
+
+    // Toma emprestado o RedisClient subjacente para comandos exclusivos do Redis, como SADD.
+    let members: List<List<Byte>> = ["tag:v1".as_bytes().to_list()];
+    let _ = redis_cmd.sadd(cache.client(), &"session:42:tags", members.as_slice()).await;
+    Result.Ok(())
+}
 ```
 
-Um backend relata os tipos solicitado e armazenado nos campos públicos `expected` e
-`found` de `CacheError.TypeMismatch`. `RedisCacheAdapter` converte
-`RedisError.TypeMismatch` preservando ambos os campos, mapeia `NotFound` e
-`Network` diretamente e encapsula falhas `Auth`, `InvalidReply`, `RedirectLoop` e
-`Backend` em `CacheError.Backend`.
+## Estrutura de módulos {#module-layout}
 
-`Display` e `Debug` formatam cada variante para registro de logs.
+| Módulo | Ring | Exportações |
+| --- | --- | --- |
+| `core.cache` | 3 | Reexportações na raiz de `CacheBackend`, `CacheError`, `CacheValue`, `CacheTtl`, `get_text`, `get_bytes`, `set_text`, `set_bytes`, `get_and_delete`, `cache_value_kind`, `ttl_to_seconds`, `ttl_to_millis`. |
+| `core.cache.types` | 3 | Protocolo, definições de valor/TTL/erro e funções auxiliares assíncronas genéricas. |
+| `core.cache.adapters` | 5 | Reexporta `RedisCacheAdapter`, `from_client`, `connect_url`. |
+| `core.cache.adapters.redis` | 5 | `RedisCacheAdapter` implementando `CacheBackend` sobre `core.redis.RedisClient`. |
 
-## Protocolo CacheBackend {#cachebackend-protocol}
+## Modelo de valor e TTL {#value-and-ttl-model}
 
-Todo backend concreto implementa estas oito primitivas `async`:
+### `CacheValue` {#cachevalue}
+
+`CacheValue` deriva `Eq`, `Clone` e `Debug`:
+
+| Variante | Payload | Uso típico |
+| --- | --- | --- |
+| `Bytes` | `(List<Byte>)` | Payload binário bruto ou bytes no nível de rede retornados por armazenamentos orientados a bytes. |
+| `TextValue` | `(Text)` | Texto UTF-8 (por exemplo, JSON serializado). |
+| `Counter` | `(Int)` | Contador inteiro com sinal pareado com `incr_by` atômico. |
+| `StringSet` | `(List<Text>)` | Membros de grupo de etiquetagem ou invalidação. |
+
+`cache_value_kind(v: &CacheValue) -> Text` retorna `"Bytes"`, `"TextValue"`, `"Counter"` ou `"StringSet"`.
+
+### `CacheTtl` {#cachettl}
+
+`CacheTtl` deriva `Eq` e `Debug` e implementa `Clone`. Payloads inteiros refinados rejeitam durações de expiração não positivas:
+
+| Variante | Payload | Significado |
+| --- | --- | --- |
+| `Persistent` | *(nenhum)* | Sem expiração; persiste até ser sobrescrito ou despejado. |
+| `Seconds` | `(Int { >= 1 })` | Expira após pelo menos 1 segundo. |
+| `Millis` | `(Int { >= 1 })` | Expira após pelo menos 1 milissegundo. |
+
+| Auxiliar | Assinatura | Comportamento |
+| --- | --- | --- |
+| `ttl_to_seconds` | `fn ttl_to_seconds(t: &CacheTtl) -> Maybe<Int>` | `Maybe.None` para `Persistent`; arredonda `Millis(ms)` para cima via `(ms + 999) / 1000`. |
+| `ttl_to_millis` | `fn ttl_to_millis(t: &CacheTtl) -> Maybe<Int>` | `Maybe.None` para `Persistent`; multiplica `Seconds(s)` por `1000`. |
+
+## Taxonomia de erros {#error-taxonomy}
+
+`CacheError` implementa `Display` e `Debug` (não implementa `PartialEq` nem `Eq`):
+
+| Variante | Campos / Payload | Significado |
+| --- | --- | --- |
+| `NotFound` | `(Text)` | Chave ausente ou expirada. |
+| `Network` | `(Text)` | Backend inacessível ou falha de transporte. |
+| `Encoding` | `(Text)` | O valor não pode ser codificado para o backend ou os bytes em cache não são UTF-8 válido. |
+| `TypeMismatch` | `{ public expected: Text, public found: Text }` | O tipo de valor armazenado não corresponde ao auxiliar tipado solicitado ou ao tipo de chave no Redis. |
+| `TooLarge` | `{ size: Int, limit: Int }` *(campos privados)* | O valor excedeu o limite de tamanho do backend. |
+| `InvalidKey` | `(Text)` | A chave violou restrições de nomenclatura do backend. |
+| `Backend` | `(Text)` | Erro genérico ou não mapeado do backend (falha de autenticação, resposta malformada, laço de redirecionamento). |
+
+## Protocolo `CacheBackend` {#cachebackend-protocol}
+
+Todo backend concreto implementa oito primitivas `async`:
 
 ```verum
 public type CacheBackend is protocol {
@@ -108,53 +140,94 @@ public type CacheBackend is protocol {
 };
 ```
 
-| Primitiva | Finalidade |
-|---|---|
-| `get(&self, key)` | Busca valor pela chave; `Maybe.None` se ausente ou expirada |
-| `set(&self, key, value, ttl)` | Armazena valor com TTL; substitui a entrada existente |
-| `set_if_absent(&self, key, value, ttl)` | Armazena apenas se a chave estiver ausente; retorna `true` quando armazenado |
-| `delete(&self, key)` | Remove chave; retorna o número de chaves removidas (`0` ou `1`) |
-| `mget(&self, keys)` | Busca múltiplas chaves; retorna uma entrada por chave na ordem da requisição |
-| `incr_by(&self, key, delta)` | Incremento atômico de contador; cria em `0` se ausente |
-| `expire(&self, key, ttl)` | Atualiza TTL (`Persistent` remove expiração); `false` se a chave estiver ausente |
-| `ping(&self)` | Verificação de integridade de ida e volta |
+| Primitiva | Retorno em sucesso | Semântica |
+| --- | --- | --- |
+| `get` | `Maybe<CacheValue>` | `Maybe.None` quando a chave está ausente ou expirada. |
+| `set` | `()` | Armazena ou sobrescreve a entrada com `ttl`. |
+| `set_if_absent` | `Bool` | Armazena somente se a chave estiver ausente; `true` se e somente se recém-armazenada. |
+| `delete` | `Int` | Número de chaves removidas (`0` ou `1`). |
+| `mget` | `List<Maybe<CacheValue>>` | Uma entrada por chave solicitada na ordem de entrada. |
+| `incr_by` | `Int` | Soma `delta` atomicamente (inicializando chaves ausentes em `0`); retorna a nova contagem. |
+| `expire` | `Bool` | Atualiza o TTL (`Persistent` remove a expiração); `false` se a chave não existir. |
+| `ping` | `()` | Ida e volta de verificação de integridade do backend. |
 
-Operações de nível mais alto são fornecidas como funções `async` genéricas autônomas em
-`core.cache` (em vez de métodos padrão de protocolo):
+## Funções auxiliares assíncronas tipadas {#typed-async-helper-functions}
 
-- `get_text<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<Text>, CacheError>`
-- `get_bytes<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<List<Byte>>, CacheError>`
-- `set_text<C: CacheBackend>(c: &C, key: &Text, value: Text, ttl: &CacheTtl) -> Result<(), CacheError>`
-- `set_bytes<C: CacheBackend>(c: &C, key: &Text, value: List<Byte>, ttl: &CacheTtl) -> Result<(), CacheError>`
-- `get_and_delete<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<CacheValue>, CacheError>` (executa `get` seguido de `delete` quando presente)
+`core.cache` exporta cinco funções `async` autônomas genéricas construídas sobre `CacheBackend`:
 
-Construa `RedisCacheAdapter` (`core.cache.adapters.redis`) com
-`from_client(client: RedisClient)` ou
-`connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError>`.
-Note que `RedisCacheAdapter.set_if_absent` chama `set_nx` seguido de `pexpire`
-quando um TTL finito é solicitado (dois comandos Redis em vez de um único
-`SET ... NX PX`).
+| Função | Assinatura | Comportamento |
+| --- | --- | --- |
+| `get_text` | `async fn get_text<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<Text>, CacheError>` | Aceita tanto `CacheValue.TextValue` quanto `CacheValue.Bytes` UTF-8 válidos (para que valores armazenados via `RedisCacheAdapter` façam ida e volta diretamente). Retorna `CacheError.Encoding` em UTF-8 inválido e `CacheError.TypeMismatch` em `Counter` ou `StringSet`. |
+| `get_bytes` | `async fn get_bytes<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<List<Byte>>, CacheError>` | Retorna o payload de `CacheValue.Bytes` ou `CacheError.TypeMismatch` para qualquer outra variante. |
+| `set_text` | `async fn set_text<C: CacheBackend>(c: &C, key: &Text, value: Text, ttl: &CacheTtl) -> Result<(), CacheError>` | Encapsula `value` em `CacheValue.TextValue` e delega para `c.set`. |
+| `set_bytes` | `async fn set_bytes<C: CacheBackend>(c: &C, key: &Text, value: List<Byte>, ttl: &CacheTtl) -> Result<(), CacheError>` | Encapsula `value` em `CacheValue.Bytes` e delega para `c.set`. |
+| `get_and_delete` | `async fn get_and_delete<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<CacheValue>, CacheError>` | Chama `c.get(key).await?` seguido de `c.delete(key).await?` quando presente (duas operações, não um `GETDEL` atômico no servidor). |
+
+## Adaptador Redis (`core.cache.adapters.redis`) {#redis-adapter-core-cache-adapters-redis}
+
+| Item | Assinatura | Descrição |
+| --- | --- | --- |
+| `RedisCacheAdapter` | `@derive(Debug)` *(campo privado `inner: RedisClient`)* | Implementação de `CacheBackend` que delega para `core.redis.commands`. |
+| `from_client` | `fn from_client(client: RedisClient) -> RedisCacheAdapter` | Encapsula um `RedisClient` já conectado. |
+| `connect_url` | `async fn connect_url(url: &Text) -> Result<RedisCacheAdapter, CacheError>` | Conecta via `core.redis.connect_url(url).await` e encapsula em `RedisCacheAdapter`. |
+| `RedisCacheAdapter.client` | `fn client(&self) -> &RedisClient` | Toma emprestado o `RedisClient` subjacente para comandos fora de `CacheBackend` (conjuntos, hashes, conjuntos ordenados, streams, pub/sub, scripts Lua). |
+
+### Fidelidade de valores e ressalvas no Redis {#redis-value-fidelity-and-caveats}
+
+- **Codificação de valores:** `set` e `set_if_absent` armazenam `Bytes`, `TextValue` (UTF-8) e `Counter` (texto decimal) como valores de string no Redis. `get` e `mget` sempre retornam `CacheValue.Bytes`; use `get_text` para decodificar strings UTF-8 de forma transparente.
+- **Rejeição de `StringSet`:** passar `CacheValue.StringSet` para `RedisCacheAdapter.set` ou `set_if_absent` retorna `CacheError.Encoding`. Use `adapter.client()` com `core.redis.commands.sadd` / `smembers` para conjuntos nativos do Redis.
+- **TTL não atômico em `set_if_absent`:** `RedisCacheAdapter.set_if_absent` emite `SET ... NX` seguido de `PEXPIRE` quando `ttl` é finito (dois comandos Redis em vez de um único `SET ... NX PX` atômico). Se a conexão cair entre os comandos, a chave pode persistir sem TTL.
+- **Mapeamento de erros:** `RedisError.NotFound`, `Network` e `TypeMismatch { expected, found }` mapeiam 1-para-1; `Auth`, `InvalidReply`, `RedirectLoop` e `Backend` mapeiam para `CacheError.Backend`.
+
+### Aquisição de lease distribuído e buscas em lote {#distributed-lease-acquisition-and-batch-lookups}
+
+`set_if_absent` e `mget` oferecem suporte simples a aquisição de leases e leituras em lote contra qualquer `CacheBackend`:
+
+```verum
+mount core.cache.{
+    CacheBackend, CacheError, CacheTtl, CacheValue,
+};
+
+async fn try_acquire_and_inspect<C: CacheBackend>(
+    cache: &C,
+    owner: &Text,
+) -> Result<Bool, CacheError> {
+    let lock_val = CacheValue.TextValue(owner.clone());
+    let acquired = cache
+        .set_if_absent(&"lock:billing-sweep", &lock_val, &CacheTtl.Millis(5000))
+        .await?;
+
+    if acquired {
+        let keys: List<Text> = ["job:last_run", "job:cursor"];
+        let _snapshots = cache.mget(&keys).await?;
+    }
+    Result.Ok(acquired)
+}
+```
+
+## Semântica de concorrência e memória {#concurrency-and-memory-semantics}
+
+- **Acesso compartilhado:** `RedisCacheAdapter` delega para `RedisClient`, que protege seu pool de conexões TCP ociosas atrás de um `RwLock` e limita requisições concorrentes em voo com um `Semaphore`. Todos os métodos de `CacheBackend` recebem `&self`, permitindo uso concorrente compartilhado entre tarefas assíncronas.
+- **Entradas emprestadas:** chaves (`&Text`), valores (`&CacheValue`) e expirações (`&CacheTtl`) são passados por referência verificada por CBGR para que chamadas com falha ou consultas somente leitura evitem transferências de posse desnecessárias.
 
 ## Status {#status}
 
 | Arquivo | Status | Observações |
-|---|---|---|
-| `mod.vr` | **não documentado** | Somente reexportações |
-| `types.vr` | **somente regressão** | Protocolo, modelo de valor/erro e auxiliares — [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) |
-| `adapters/redis.vr` | **não documentado** | Delega para `core.redis` |
+| --- | --- | --- |
+| `mod.vr` | **undocumented** | Apenas reexportações na raiz. |
+| `types.vr` | **regression-only** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — cobertura de `CacheValue`, `CacheTtl`, `CacheError` e `Display`. |
+| `adapters/redis.vr` | **undocumented** | Adaptador fino que delega para `core.redis`. |
 
 ## Contrato de adaptador para novos backends {#adapter-contract-for-new-backends}
 
-Para adicionar um backend `XYZ`:
+1. Adicione `core/cache/adapters/<name>.vr` e implemente `CacheBackend`.
+2. Delegue o protocolo de rede, o pooling e as retentativas ao módulo de armazenamento subjacente em vez de duplicar lógica de transporte dentro do adaptador.
+3. Mapeie os erros do armazenamento para `CacheError` sem perder os nomes de campo de `TypeMismatch` nem silenciar falhas.
+4. Adicione uma suíte de regressão em `core-tests/cache/<name>/` exercitando todos os oito métodos do protocolo contra um stub do backend.
 
-1. Adicione `core/cache/adapters/xyz.vr`.
-2. Implemente `CacheBackend` para `XyzAdapter`.
-3. Delegue para `core.xyz` (o subsistema multipropósito) as preocupações de
-   nível de protocolo — pool de conexões, novas tentativas, ocultação de dados sensíveis.
-4. Exponha apenas os métodos moldados para `CacheBackend`.
-5. Adicione um teste de regressão em `core-tests/cache/xyz/` que exercite
-   o conjunto completo de primitivas contra um stub de backend.
+## Veja também {#see-also}
 
-O protocolo `CacheBackend` é a fronteira: os chamadores permanecem desacoplados do
-adaptador escolhido, e cada adaptador mantém o foco em traduzir chamadas
-`CacheBackend` para o seu cliente subjacente.
+- [`core.redis`](/pt-br/docs/stdlib/redis) — cliente Redis completo, comandos tipados, streams, transações e scripting Lua.
+- [`core.storage`](/pt-br/docs/stdlib/storage) — protocolo abstrato de armazenamento de objetos.
+- [`core.search`](/pt-br/docs/stdlib/search) — protocolo abstrato de índice de busca.
+- [`core.async`](/pt-br/docs/stdlib/async) — modelo de execução assíncrona usado por `CacheBackend`.

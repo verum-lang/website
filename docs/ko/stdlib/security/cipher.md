@@ -2,13 +2,17 @@
 sidebar_position: 5
 title: cipher — AES + ChaCha20
 description: 블록 암호(AES) 및 스트림 암호(ChaCha20) 프리미티브입니다. AEAD 구성 요소가 내부적으로 사용하며, 직접 사용하는 경우는 드뭅니다.
+status: unverified
+status_detail: "Ring 1.5 (byte-primitive). 순수 Verum AES-128/256 및 ChaCha20 구현입니다. 적합성 스위트는 인벤토리에서 unverified 상태이며, 단일 블록 AES FIPS 197 벡터는 인터프리터와 AOT에서 통과하고 ChaCha20은 인터프리터에서 통과합니다."
 locale: "ko"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "14aa14cd22510693"
+canonicalSha256: "c416496b6a282dc9"
 slug: "/ko/docs/stdlib/security/cipher"
 ---
 
 # `core.security.cipher` — 대칭 암호 {#core-security-cipher-symmetric-ciphers}
+
+**Ring 1.5 (`byte-primitive`) — 순수 Verum AES-128/256 블록 암호 및 ChaCha20 스트림 암호**
 
 ## 두 가지 암호, 모두 AEAD를 통해 사용 {#two-ciphers-both-used-through-aead}
 
@@ -275,9 +279,8 @@ GF(2^8) 원소는 `Byte`(부호 없는 8비트)로 표현됩니다. AES의 감�
 ### 테스트 벡터 — FIPS 197 Appendix C {#test-vectors-fips-197-appendix-c}
 
 단일 블록 AES-128(FIPS 197 Appendix C.1) 및 AES-256(Appendix C.3)
-암호화/복호화 왕복 벡터는 `vcs/specs/L1-core/security/aes_gcm.vr`의
-AES-GCM 표면 검사와 함께 `vcs/specs/L1-core/security/aes_block_kat.vr`에서
-검증됩니다.
+암호화/복호화 왕복 벡터는 인터프리터와 AOT 실행 모두에서
+공개된 FIPS 197 출력과 일치합니다.
 
 ---
 
@@ -406,7 +409,7 @@ quarter_round(a, b, c, d):
 동일한 키/논스 쌍 아래에서 카운터가 래핑되지 않도록 논스당 최대 평문 크기를
 2^32 × 64바이트로 제한합니다. 논스는 전체 메시지 동안 고정된 상태로 유지됩니다.
 
-### 부채널 {#side-channels-1}
+### ChaCha20 부채널 프로필 {#chacha20-side-channel-profile}
 
 ChaCha20은 소프트웨어에서 본질적으로 상수 시간입니다 — 테이블 조회도 없고
 비밀에 대한 분기도 없습니다. `core/security/cipher/chacha20.vr`은 순수하게
@@ -415,7 +418,7 @@ ChaCha20은 소프트웨어에서 본질적으로 상수 시간입니다 — 테
 
 ### 테스트 벡터 — RFC 8439 §2.3.2 {#test-vectors-rfc-8439-2-3-2}
 
-```
+```text
 key   = 00010203040506070809...1f (32 bytes, ascending)
 nonce = 000000090000004a00000000
 counter = 1
@@ -423,9 +426,6 @@ block =
     10f1e7e4d13b5915500fdd1fa32071c4 c7d1f4c733c068030422aa9ac3d46c4e
     d2826446079faa0914c2d705d98b02a2 b5129cd1de164eb9cbd083e8a2503c4e
 ```
-
-ChaCha20 및 ChaCha20-Poly1305 표면 검사는
-`vcs/specs/L1-core/security/chacha20_poly1305.vr`을 참조하십시오.
 
 ---
 

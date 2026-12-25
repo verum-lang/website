@@ -2,9 +2,11 @@
 sidebar_position: 5
 title: Listener — laço de aceitação, encerramento em duas fases, SO_REUSEPORT
 description: Listener TCP com laço de aceitação compartilhado, protocolo ConnectionRunner para HTTP/1.1 simples e variantes TLS, drenagem graciosa mais parada rígida, isolamento de tarefas por conexão e imposição de orçamento de concorrência.
+status: unverified
+status_detail: "O laço de aceitação, ConnectionRunner, PlainHttp1Runner, drenagem/encerramento em duas fases e vinculação com SO_REUSEPORT estão implementados em core.net.weft.listener; o atendimento nativo completo e o ciclo de vida de encerramento exigem validação separada."
 locale: "pt-br"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "4b7addbc1768e2bd"
+canonicalSha256: "a205b1d609e88321"
 slug: "/pt-br/docs/stdlib/net/weft/listener"
 ---
 
@@ -147,7 +149,7 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     public fn shutdown_token(&self) -> CancellationToken
     public fn drain_handle(&self) -> Shared<AtomicBool>
 
-    /// Encerramento da fase 1: para de aceitar novas conexões, sinaliza
+    /// Drenagem graciosa: para de aceitar novas conexões e sinaliza
     /// às conexões keep-alive para carimbar `Connection: close` em seguida.
     public fn begin_drain(&self)
 
@@ -171,7 +173,7 @@ que não possui implementação de `Clone`.
 
 ## Encerramento em duas fases {#two-phase-shutdown}
 
-Fase 1 — `begin_drain()`:
+Estágio 1 — `begin_drain()`:
 
 - A flag `draining` muda para `true`.
 - O laço de aceitação verifica a flag no topo de cada iteração e interrompe.
@@ -179,7 +181,7 @@ Fase 1 — `begin_drain()`:
   mensagem HTTP/1.1 e carimbam `Connection: close` na resposta,
   para que o cliente se desconecte de forma limpa após mais uma ida e volta.
 
-Fase 2 — `shutdown()`:
+Estágio 2 — `shutdown()`:
 
 - Chama `begin_drain()`.
 - Cancela o token de cancelamento.
@@ -227,14 +229,11 @@ o vê no seu próximo `.await` — `read_cancellable`,
 token. Estes são os limites de propagação pretendidos; a corretude total de
 encerramento e limpeza nativos permanece sujeita aos limites de cobertura acima.
 
-## Estado {#status}
+## Limitações conhecidas {#known-limitations}
 
-- **Superfície de implementação**: laço de aceitação, drenagem e bind com `SO_REUSEPORT`.
-- **Conformidade**: as suítes `graceful_shutdown` e `slow_loris_pool_exhaustion`
-  contêm os controles do ciclo de vida. As verificações focadas de atômicos e HTTP
-  acima não estabelecem corretude total de atendimento ou encerramento nativos.
-- **Fora de escopo para o lançamento atual**: accept multi-shot de `io_uring`,
-  buffers registrados e envio com cópia zero exigem intrínsecos adicionais de kernel.
+- Controles focados de atômicos e HTTP no interpretador não estabelecem corretude total de atendimento ou encerramento nativos (veja o aviso acima).
+- Accept multi-shot de `io_uring`, buffers fixos registrados e envio com cópia zero exigem intrínsecos adicionais de kernel no Linux.
+- Roteamento eBPF de ID de conexão para reinicializações azul/verde UDP/QUIC sem perda de pacotes não está implementado.
 
 ## Documentação relacionada {#related-documentation}
 

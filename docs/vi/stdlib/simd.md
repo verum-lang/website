@@ -5,13 +5,21 @@ description: "SIMD khả chuyển — Vec<T,N>, Mask<N>, số học, phép rút 
 status: regression-only
 locale: "vi"
 canonicalId: "stdlib/simd"
-canonicalSha256: "dac8cece0cbaecb0"
+canonicalSha256: "5e696b30df8a1a77"
 slug: "/vi/docs/stdlib/simd"
 ---
 
 # `core.simd` — SIMD khả chuyển {#core-simd-portable-simd}
 
-Các kiểu dữ liệu vector hóa với cơ chế điều phối theo nền tảng.
+Các kiểu dữ liệu vector hóa với cơ chế điều phối theo nền tảng, siêu dữ liệu
+và intrinsic cho kernel GPU, cùng các hàm trợ giúp quét byte khả chuyển.
+
+### Phân tầng vành {#ring-layering}
+
+| Mô-đun | Vành | Thành phần phụ thuộc | Nội dung |
+|---|---|---|---|
+| `core.simd` (`mod.vr`, `gpu.vr`) | **Vành 1 (`platform`, gắn kết)** | Chỉ phần nền tảng & các intrinsic | `SimdElement`, `Vec<T, N>`, `Mask<N>`, các hằng số đặc trưng CPU, cùng các kiểu kernel và intrinsic thiết bị của `core.simd.gpu`. |
+| `core.simd.bytes` | **Vành 2 (`data`)** | `core.collections.slice`, `core.encoding.{base64, hex}`, `core.hash.checksum` | Các phép quét byte cấp cao (`find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`), CRC-32C và hàm trợ giúp bộ đệm Base64/Hex. |
 
 :::caution{title="Hỗ trợ thực thi"}
 Trình thông dịch khởi tạo và đọc toàn bộ các làn (lane) của một `Vec<T, N>`
@@ -20,11 +28,11 @@ ghi vô hướng. Quá trình biên dịch mã gốc cũng có thể dừng lạ
 vùng lưu trữ của một mảng trả về. Xem các mục khởi tạo và rút gọn bên dưới.
 :::
 
-| Tệp | Nội dung bên trong |
-|---|---|
-| `mod.vr` | `SimdElement`, `Vec<T,N>`, `Mask<N>`, số học, rút gọn, so sánh, xáo trộn, gather/scatter, cờ CPU |
-| `gpu.vr` | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `Grid`, `GpuBlock`, các intrinsic thiết bị |
-| `bytes.vr` | `find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`, `crc32c`, các hàm hỗ trợ Base64/Hex |
+| Tệp | Vành | Nội dung bên trong |
+|---|---|---|
+| `mod.vr` | Vành 1 | `SimdElement`, `Vec<T, N>`, `Mask<N>`, số học, rút gọn, so sánh, xáo trộn, gather/scatter, hằng số đặc trưng CPU |
+| `gpu.vr` | Vành 1 | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `TransferKind`, `Grid`, `GpuBlock`, các intrinsic thiết bị & bộ nhớ dùng chung |
+| `bytes.vr` | Vành 2 | `find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`, `crc32c`, các hàm trợ giúp Base64/Hex |
 
 ---
 
@@ -174,40 +182,43 @@ type Mask8  is Mask<8>;
 type Mask16 is Mask<16>;
 ```
 
-| phép toán mặt nạ |
-|---|
-| `Mask<N>.all()` |
-| `Mask<N>.none()` |
-| `m.count() -> USize` |
-| `m.any() -> Bool` |
-| `m.all_active() -> Bool` |
-| `m.and(other)` |
-| `m.or(other)` |
-| `m.not()` |
-
+| Phép toán mặt nạ | Hành vi |
+|---|---|
+| `Mask<N>.all() -> Mask<N>` | Tất cả `N` làn đều hoạt động (`true`) |
+| `Mask<N>.none() -> Mask<N>` | Không có làn nào hoạt động (`false`) |
+| `m.count() -> USize` | Số làn đang hoạt động |
+| `m.any() -> Bool` | `true` nếu có ít nhất một làn hoạt động |
+| `m.all_active() -> Bool` | `true` nếu mọi làn đều hoạt động |
+| `m.and(other: Mask<N>) -> Mask<N>` | Phép AND logic theo từng làn |
+| `m.or(other: Mask<N>) -> Mask<N>` | Phép OR logic theo từng làn |
+| `m.not() -> Mask<N>` | Phép NOT logic theo từng làn |
 
 ---
 
 ## Cờ đặc trưng CPU (hằng số thời điểm biên dịch) {#cpu-feature-flags-compile-time-constants}
 
-| hằng số năng lực | |
-|---|---|
-| `HAS_SSE42` | `Bool` |
-| `HAS_AVX` | `Bool` |
-| `HAS_AVX2` | `Bool` |
-| `HAS_AVX512` | `Bool` |
-| `HAS_NEON` | `Bool` |
+| Hằng số | Kiểu | Điều kiện mục tiêu |
+|---|---|---|
+| `HAS_SSE42` | `Bool` | `@cfg(target_feature = "sse4.2")` |
+| `HAS_AVX` | `Bool` | `@cfg(target_feature = "avx")` |
+| `HAS_AVX2` | `Bool` | `@cfg(target_feature = "avx2")` |
+| `HAS_AVX512` | `Bool` | `@cfg(target_feature = "avx512f")` |
+| `HAS_NEON` | `Bool` | `@cfg(target_arch = "aarch64")` |
 
-Được dùng cùng `@cfg` cho biên dịch có điều kiện:
+Kiểm soát các nhánh theo kiến trúc bằng `@cfg(target_feature = "...")` (hoặc kiểm tra các hằng số boolean lúc chạy/lúc biên dịch), và truyền con trỏ thô `*const T` vào `load_aligned`:
 
 ```verum
-@cfg(HAS_AVX2)
+mount core.simd.Vec8f;
+
+@cfg(target_feature = "avx2")
 fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
     let mut acc = Vec8f.splat(0.0);
-    for chunk in (0..a.len()).step_by(8) {
-        let va = Vec8f.load_aligned(&a[chunk]);
-        let vb = Vec8f.load_aligned(&b[chunk]);
+    let mut i = 0;
+    while i + 8 <= a.len() && i + 8 <= b.len() {
+        let va = Vec8f.load_aligned(&a[i] as *const Float32);
+        let vb = Vec8f.load_aligned(&b[i] as *const Float32);
         acc = va.fma(vb, acc);
+        i = i + 8;
     }
     acc.reduce_add()
 }
@@ -223,7 +234,15 @@ cố định vào một tập lệnh, hãy dùng `@target_feature` — xem
 
 ## GPU (`simd.gpu`) {#gpu-simd-gpu}
 
-Các nguyên thủy SIMT cho hàm `@kernel` và điều phối thiết bị.
+Siêu dữ liệu biên dịch SIMT, các bộ mô tả hình học khởi chạy và các intrinsic
+phía thiết bị trong `core.simd.gpu` (Vành 1).
+
+`GpuBackend` liệt kê **các đích biên dịch** (`Cuda | Rocm | Metal | Vulkan`),
+chủ ý tách biệt với `core.math.gpu.GPUBackend` (tính khả dụng của thiết bị, bao
+gồm cả `SYCL` và `None`). `GpuDevice` và `GpuBuffer<T>` là các bản ghi mô tả
+thuần túy — `GpuDevice` **không** phải là một khai báo `context`, và
+`GpuBuffer<T>` chỉ mang siêu dữ liệu con trỏ thiết bị thô mà không có phương
+thức cấp phát hay truyền dữ liệu phía máy chủ trong `core.simd.gpu`.
 
 ### Các kiểu {#types}
 
@@ -260,21 +279,24 @@ type GpuBlock is { x: Int, y: Int, z: Int };
 
 ### Các hàm hỗ trợ Grid & GpuBlock {#grid-gpublock-helpers}
 
-| hình học khởi chạy |
-|---|
-| `Grid.d1(x)` |
-| `Grid.d2(x, y)` |
-| `Grid.d3(x, y, z)` |
-| `GpuBlock.d1(x) GpuBlock.d2(x, y) GpuBlock.d3(x, y, z)` |
-| `block.total_threads() -> Int` |
-
+| Hàm tạo / Phương thức | Chữ ký | Mô tả |
+|---|---|---|
+| `Grid.d1` | `fn d1(x: Int) -> Grid` | Lưới 1 chiều `(x, 1, 1)` |
+| `Grid.d2` | `fn d2(x: Int, y: Int) -> Grid` | Lưới 2 chiều `(x, y, 1)` |
+| `Grid.d3` | `fn d3(x: Int, y: Int, z: Int) -> Grid` | Lưới 3 chiều `(x, y, z)` |
+| `GpuBlock.d1` | `fn d1(x: Int) -> GpuBlock` | Khối luồng 1 chiều `(x, 1, 1)` |
+| `GpuBlock.d2` | `fn d2(x: Int, y: Int) -> GpuBlock` | Khối luồng 2 chiều `(x, y, 1)` |
+| `GpuBlock.d3` | `fn d3(x: Int, y: Int, z: Int) -> GpuBlock` | Khối luồng 3 chiều `(x, y, z)` |
+| `GpuBlock.total_threads` | `fn total_threads(&self) -> Int` | Trả về `self.x * self.y * self.z` |
 
 ### Các hàm tạo cấu hình {#config-factories}
 
 ```verum
-GpuConfig.metal() -> GpuConfig          GpuConfig.cuda(sm_version: Int)
-GpuConfig.rocm() -> GpuConfig           GpuConfig.vulkan() -> GpuConfig
-GpuConfig.auto() -> GpuConfig            // thăm dò và lựa chọn
+GpuConfig.metal() -> GpuConfig              // Apple Silicon (32 KiB shared, block 256)
+GpuConfig.cuda(sm_version: Int) -> GpuConfig // NVIDIA CUDA (tensor cores >= SM 70, async copy >= SM 80)
+GpuConfig.rocm() -> GpuConfig               // AMD ROCm (64 KiB shared, block 256)
+GpuConfig.vulkan() -> GpuConfig             // Vulkan SPIR-V (32 KiB shared, block 256)
+GpuConfig.auto() -> GpuConfig               // macOS -> metal(), Linux/Windows -> cuda(80)
 ```
 
 ### Các intrinsic luồng (bên trong phạm vi `@device(gpu)`) {#thread-intrinsics-inside-device-gpu-scope}
@@ -291,30 +313,29 @@ global_thread_id() -> Int
 global_thread_id_2d() -> (Int, Int)
 ```
 
-### Bộ nhớ dùng chung {#shared-memory}
+### Các intrinsic bộ nhớ dùng chung {#shared-memory-intrinsics}
 
 ```verum
 shared_alloc(size_bytes: Int) -> Int
-shared_load_i64(ptr, offset) -> Int
-shared_store_i64(ptr, offset, value: Int)
-shared_load_f64(ptr, offset) -> Float
-shared_store_f64(ptr, offset, value: Float)
+shared_load_i64(ptr: Int, offset: Int) -> Int
+shared_store_i64(ptr: Int, offset: Int, value: Int)
+shared_load_f64(ptr: Int, offset: Int) -> Float
+shared_store_f64(ptr: Int, offset: Int, value: Float)
 
-shared_atomic_add_i64(ptr, offset, value) -> Int
-shared_atomic_add_f64(ptr, offset, value) -> Float
+shared_atomic_add_i64(ptr: Int, offset: Int, value: Int) -> Int
+shared_atomic_add_f64(ptr: Int, offset: Int, value: Float) -> Float
 ```
 
-### Ví dụ — cộng vector theo từng phần tử {#example-element-wise-vector-addition}
-
-:::caution{title="Dòng khởi chạy bên dưới không biên dịch được"}
-
-Mọi thứ trong khối này đều phân tích cú pháp được ngoại trừ lời gọi `<<<…>>>`:
-thân hàm `@kernel` được phân tích cú pháp và kiểm tra, trong khi cú pháp khởi
-chạy ba dấu ngoặc nhọn phía máy chủ chưa được hỗ trợ.
-:::
+### Ví dụ — định nghĩa kernel và cấu hình khởi chạy {#example-kernel-definition-and-launch-configuration}
 
 ```verum
-@kernel
+mount core.simd.gpu.{
+    GpuConfig, Grid, GpuBlock,
+    global_thread_id, sync_threads,
+    shared_alloc, shared_load_f64, shared_store_f64,
+};
+
+@device(gpu)
 fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
     let i = global_thread_id();
     if i < n {
@@ -322,20 +343,22 @@ fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
     }
 }
 
-fn main() using [GpuDevice] {
+fn plan_launch(len: Int) -> (GpuConfig, Grid, GpuBlock) {
     let cfg = GpuConfig.auto();
-    let a = GpuBuffer.from_slice(&[1.0, 2.0, 3.0, 4.0]);
-    let b = GpuBuffer.from_slice(&[10.0, 20.0, 30.0, 40.0]);
-    let mut c = GpuBuffer<Float>.allocate(4);
-
-    // LỖI BIÊN DỊCH: cú pháp chưa được hỗ trợ. Lệnh khởi chạy ba dấu ngoặc nhọn (`<<<grid, block>>>`)
-    // không thuộc `grammar/verum.ebnf`.
-    vec_add<<<Grid.d1(1), GpuBlock.d1(4)>>>(&a, &b, &mut c, 4);
-
-    let host = c.to_host();
-    print(f"{host:?}");    // [11.0, 22.0, 33.0, 44.0]
+    let block = GpuBlock.d1(cfg.default_block_size);
+    let blocks = (len + block.total_threads() - 1) / block.total_threads();
+    (cfg, Grid.d1(blocks), block)
 }
 ```
+
+:::note{title="Bộ nhớ thiết bị phía máy chủ và điều phối kernel"}
+`core.simd.gpu` chỉ định nghĩa các đích biên dịch, hình học khởi chạy và
+các intrinsic luồng/bộ nhớ dùng chung phía thiết bị — mô-đun này không cung
+cấp cấp phát bộ đệm phía máy chủ (`GpuBuffer` không có hàm tạo hay phương thức
+truyền dữ liệu) hoặc cú pháp khởi chạy ba dấu ngoặc nhọn (`<<<...>>>`, không
+thuộc `grammar/verum.ebnf`). Để xem các intrinsic bộ nhớ GPU, luồng và đồ thị
+cấp thấp phía máy chủ, xem [`core.intrinsics.gpu`](/vi/docs/stdlib/intrinsics#gpu).
+:::
 
 ---
 
@@ -373,8 +396,8 @@ is_valid_utf8(bytes: &[Byte]) -> Bool
 skip_whitespace(bytes: &[Byte]) -> Int
 
 // CRC-32C (Castagnoli)
-crc32c(bytes: &[Byte]) -> u32
-crc32c_update(prev: u32, bytes: &[Byte]) -> u32
+crc32c(bytes: &[Byte]) -> UInt32
+crc32c_update(prev: UInt32, bytes: &[Byte]) -> UInt32
 
 // Mã hóa/giải mã Base64
 base64_encode(input: &[Byte], out: &mut List<Byte>) -> Int
@@ -401,15 +424,12 @@ Các trường hợp sử dụng:
 
 ## Trạng thái triển khai {#implementation-status}
 
-| Lớp | Trạng thái |
-|---|---|
-| Các kiểu `Vec<T, N>` / `Mask<N>` | Đã khai báo với các phép toán vector và mặt nạ công khai (`lanes: [T; N]` / `lanes: [Bool; N]`) |
-| Các khối `implement SimdElement` cho mọi kiểu nguyên thủy int/float | Đã triển khai |
-| Các khai báo `@intrinsic("simd_*")` | Đã khai báo, bao gồm `simd_cmp_lt`/`le`/`gt`/`ge`/`eq`/`ne` |
-| **Hạ thấp backend LLVM xuống các phép toán vector `<N x T>`** | **Lùi về vô hướng một làn** — `SimdExtended` hạ thấp xuống các phép toán dự phòng vô hướng `f64` do định dạng đường truyền VBC không mang kiểu phần tử `T` hoặc số làn `N`; các phép lưu vector nhiều làn sẽ dừng đột ngột thay vì âm thầm bỏ qua thao tác ghi |
-| Điều phối đặc trưng CPU thời gian chạy `@multiversion` | Chưa triển khai (chỉ phân tích thuộc tính; biên dịch thân hàm đơn đã viết) |
-| Dự phòng SWAR cho các mục tiêu không có SIMD | Chưa triển khai (vòng lặp byte vô hướng trong `core.simd.bytes`) |
-| Các hàm hỗ trợ quét byte cấp cao (`core.simd.bytes`) | Đã triển khai bằng vòng lặp vô hướng khả chuyển |
+| Lớp | Trạng thái | Bộ kiểm thử |
+|---|---|---|
+| `core.simd` (`Vec<T, N>`, `Mask<N>`, `SimdElement`) | `unverified` — đã khai báo với các phép toán vector/mặt nạ công khai; backend LLVM hiện hạ thấp `SimdExtended` qua dự phòng vô hướng một làn | — |
+| `core.simd.gpu` | `regression-only` — các kiểu dữ liệu đại số thuần dữ liệu, hàm tạo cấu hình và khai báo intrinsic thiết bị | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
+| `core.simd.bytes` (Vành 2) | `stable` — quét byte vô hướng khả chuyển, xác thực UTF-8, CRC-32C, hàm hỗ trợ Base64/Hex | [`core-tests/simd/bytes`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/bytes) |
+| Điều phối đặc trưng CPU thời gian chạy `@multiversion` | Chưa triển khai — được phân tích cú pháp và giữ lại trên khai báo; biên dịch thân hàm đơn đã viết | — |
 
 ## Tham chiếu chéo {#cross-references}
 

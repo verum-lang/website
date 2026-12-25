@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal`은 트리에서 가장 취약한 모듈입니다. 정수 수신자(receiver)에 대한 부정(negation) 연산이 디스패치되지 않으며, 그 하위 실패 사례들은 모두 이 문제에서 비롯됩니다. `bigint`는 완료되었습니다."
 locale: "ko"
 canonicalId: "stdlib/text"
-canonicalSha256: "41c6139ab2528a82"
+canonicalSha256: "f5c60aceb6bb37c6"
 slug: "/ko/docs/stdlib/text"
 ---
 
@@ -28,37 +28,55 @@ slug: "/ko/docs/stdlib/text"
 > 활성 결함을 `@ignore` 처리된 회귀 테스트로 고정합니다. 결함이 해결되면 `@ignore`를
 > 제거하는 즉시 해당 테스트가 통과해야 합니다.
 
-`Text`는 Verum의 문자열 타입입니다. UTF-8 기반이며 `&mut`를 통해 제자리에서(in-place)
-변경할 수 있고, 짧은 값에는 작은 문자열 저장소(small-string storage)를 사용합니다.
+`Text`는 Verum의 UTF-8 문자열 타입입니다. `&mut`를 통해 제자리에서(in-place)
+변경할 수 있으며, 짧은 값에는 작은 문자열 저장소(small-string storage)를 사용합니다.
 소스 필드는 `{ptr: &unsafe Byte, len: Int, cap: Int}`입니다. 런타임은 저장소
 소유권도 함께 추적합니다. 용량(capacity) 값만으로는 할당자를 식별하거나 버퍼를
 해제할 수 없습니다. 이러한 필드는 이식 가능한 외부 ABI를 정의하지 않습니다.
 
+- **링 배치(`core/rings.toml`):** `text.text`, `text.char`, `text.binary64`(IEEE 754 10진수-binary64 파싱)는 **Ring 0(`primitive`)**에 위치하며, `Text`는 `core.prelude`에 의해 자동으로 다시 내보내집니다. `core.text` 엄브렐러와 `format`, `regex`, `builder`, `case_fold`, `tagged_literals`, `numeric`은 **Ring 2(`data`)**에 위치합니다.
+- **마운트 경로:** `Text`는 마운트 없이 사용할 수 있습니다. 추가 도우미는 `core.text.{...}`, `core.text.prelude.*`, 또는 개별 하위 모듈(`core.text.regex`, `core.text.builder`, `core.text.case_fold`, `core.text.numeric.*`)에서 마운트하십시오.
+
+```verum
+mount core.text.builder.TextBuilder;
+mount core.text.regex.Regex;
+
+fn main() {
+    let mut b = TextBuilder.with_capacity(32);
+    b.push(&"hello, ");
+    b.push(&"verum");
+    let greeting = b.into_text();
+
+    let re = Regex.new("v[a-z]+").unwrap();
+    assert_eq(re.find(&greeting), Maybe.Some("verum".clone()));
+}
+```
+
 | 파일 | 포함된 내용 | 상태 |
 |---|---|---|
-| [`text.vr`](#text) | `Text` + 100개 이상의 메서드 API 표면 | **partial** — [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) |
-| [`char.vr`](#char) | `Char` + 분류, 변환, `CharPattern`, `GeneralCategory` | **partial** — [core-tests/text/char](https://github.com/verum-lang/verum/tree/main/core-tests/text/char) |
-| [`format.vr`](#formatting-write) | `Formatter`, `FormatSpec`, `Alignment`, `Sign`, `DebugStruct`/`Tuple`/`List`/`Map`, `Write`, `print`/`println`/`eprint`/`eprintln`, `dbg`, `format_display`, `format_debug` | **stable** — [core-tests/text/format](https://github.com/verum-lang/verum/tree/main/core-tests/text/format) |
+| [`text.vr`](#text) | `Text` UTF-8 API, 이터레이터(`Chars`, `ByteIter`, `CharIndices`, `Lines`, `TextMatches`, `TextMatchIndices`), `Utf8Error`, `Utf16Error` | **partial** — [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) |
+| [`char.vr`](#char) | `Char` 분류, UTF-16 인코딩, `CharPattern`, `GeneralCategory` | **partial** — [core-tests/text/char](https://github.com/verum-lang/verum/tree/main/core-tests/text/char) |
+| [`format.vr`](#formatting-write) | `Formatter`, `FormatSpec`, `TextAlignment`, `Sign`, `FmtResult`, `DebugStruct`/`Tuple`/`List`/`Map`, `WriteError`/`WriteErrorKind`, `LowerHex`/`UpperHex`/`Binary`/`Octal`/`LowerExp`/`UpperExp`, `int_to_text`/`int_to_text_radix`, `print`/`println`/`eprint`/`eprintln`, `dbg`, `format_display`, `format_debug` | **stable** — [core-tests/text/format](https://github.com/verum-lang/verum/tree/main/core-tests/text/format) |
 | [`regex.vr`](#regex) | `Regex`, `RegexError` — 순수 Verum 엔진(`regex_engine.vr`) 기반 7가지 연산, 티어 비의존 | **stable** — [core-tests/text/regex](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex) |
 | [`tagged_literals.vr`](#tagged-literals) | `validate_json` / `validate_sql` / `validate_uri` 런타임 검증기 | **stable** — [core-tests/text/tagged_literals](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals) |
-| [`case_fold.vr`](#case-folded-comparison) | `fold_char_ascii` / `fold_byte_ascii` / `fold_text_ascii` / `compare_ascii_nocase` / `equal_ascii_nocase` (SQLite NOCASE) | **stable** — [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) |
+| [`case_fold.vr`](#case-folded-comparison) | `fold_char_ascii` / `fold_byte_ascii` / `fold_text_ascii` / `compare_ascii_nocase` / `equal_ascii_nocase` (ASCII 전용 SQLite `NOCASE`) | **stable** — [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) |
 | [`builder.vr`](#textbuilder) | `TextBuilder` — 점진적 문자열 생성 | **stable** — [core-tests/text/builder](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder) |
-| [`numeric/`](#numeric-text-representations) | `Decimal`, `BigInt`, `BigDecimal`, `Rational`, `Modular` | **unverified** — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
+| [`numeric/`](#numeric-text-representations) | `Decimal`, `BigInt`, `BigDecimal`, `Rational`, `modular` | **unverified** — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
 
-상태 어휘는 `core-tests/`에서 사용하는 것과 동일합니다. 위 표의 행에는 적합성 폴더에 대한 링크가 포함되어 있지 않으므로, 다른 표준 라이브러리 페이지와 달리 여기서는 테스트 스위트 자체의 기록과 대조하여 확인할 수 없습니다.
+상태 어휘는 적합성 인벤토리(`core-tests/INVENTORY.md`)와 공유되며, 위 표와 [적합성 및 알려진 제한 사항](#conformance-defects)의 모든 모듈 행은 해당 적합성 스위트 폴더로 직접 연결됩니다:
 
 | 상태 | 의미 |
 |---|---|
 | **complete** | **stable**이 요구하는 모든 조건에 더해, 적합성 인벤토리가 최고 등급을 위해 설정한 커버리지 기준을 충족합니다. 즉, 속성 테스트로 고정된 대수적 법칙, 검증된 표준 라이브러리 간 통합, 그리고 해당 모듈의 감사(audit) 결과 반영 또는 라우팅을 포함합니다. **stable** 모듈이 이러한 조건을 모두 충족하면 **complete**로 승격되며, 두 상태는 동의어가 아닙니다. |
 | **stable** | 모든 공개 메서드가 적합성 테스트를 거쳤습니다. 대수적 법칙은 전수 테스트 또는 대규모 도메인 속성 테스트로 고정되어 있습니다. 표준 라이브러리 간 통합이 검증되었습니다. 인터프리터와 AOT가 모든 테스트에서 일치합니다. 프로덕션 환경에서 안전하게 의존할 수 있습니다. |
-| **partial** | 공개 API의 일부가 적합성 테스트를 거쳤으며 안정적입니다. 나머지는 커버리지를 가로막는 특정 결함을 고정하기 위해 `regression_test.vr`에서 `@ignore` 처리된 테스트로 검증됩니다. 무시되지 않은 API 표면은 안전하며, 그 외의 모든 사항은 모듈별 "알려진 결함(Open defects)" 아래에 문서화되어 있습니다. |
+| **partial** | 공개 API의 일부가 적합성 테스트를 거쳤으며 안정적입니다. 나머지는 커버리지를 가로막는 특정 결함을 고정하기 위해 `regression_test.vr`에서 `@ignore` 처리된 테스트로 검증됩니다. 무시되지 않은 API 표면은 안전하며, 그 외의 모든 사항은 모듈별 "적합성 및 알려진 제한 사항" 아래에 문서화되어 있습니다. |
 | **regression-only** | 모듈이 상위 표준 라이브러리 또는 언어 수준의 결함에 의해 차단되어 있습니다. 공개 API 테스트는 아직 통과하지 않으며, 버그 형태를 고정하기 위한 `@ignore` 처리된 회귀 테스트만 존재합니다. 승격될 때까지 프로덕션 사용을 피하십시오. |
 | **undocumented** | 이 레퍼런스의 문서가 권위 있는 기준이지만, 해당 모듈은 아직 `core-tests/` 적합성 스위트를 통해 라우팅되지 않았습니다. 현재 페이지는 소스를 기반으로 한 최선의 스냅샷이며, 런타임 동작과 차이가 있을 수 있습니다. |
 | **unverified** | 이 모듈에 대해 적합성 스위트가 실행되지 않았으므로, 해당 행의 어떠한 내용도 측정된 결과가 아닙니다. **undocumented**와 달리 이 모듈은 `core-tests/`에 라우팅되어 **있지만**, 실행 기록을 요구하는 활성성 검사(liveness check)가 도입된 이후 기록된 결과가 없습니다. |
 
-`Text`는 다음 프로토콜을 구현합니다: `Clone`, `Drop`, `Eq`, `Ord`, `Hash`, `Default`,
-`Length`, `Debug`, `Display`, `AsRef<[Byte]>`, `Add`, `Add<&Text>`,
-`AddAssign<Text>`, `AddAssign<&Text>`, `From<&str>`, `From<Char>`,
+`Text`는 다음 프로토콜을 구현합니다: `Clone`, `Drop`, `PartialEq`, `Eq`, `Ord`, `Hash`, `Default`,
+`Length`, `Debug`, `Display`, `AsRef<[Byte]>`, `Unpin`, `Add`, `Add<&Text>`,
+`AddAssign<Text>`, `AddAssign<&Text>`, `From<&Text>`, `From<Char>`,
 `FromStr`(및 `Text`를 통한 모든 원시 타입에 대한 `FromStr`), `FromIterator<Char>`,
 `Extend<Char>`, `Extend<Text>`.
 
@@ -266,10 +284,10 @@ s.lines() -> Lines
 ```
 
 > **`rsplit` 순서 계약.**
-> `"a,b,c".rsplit(",")` → `["c", "b", "a"]`이며,
-> `"a,b,c,d".rsplitn(2, ",")` → `["d", "a,b,c"]`입니다 — 이는 업계 표준인
-> 오른쪽 끝 우선(rightmost-first) 순서입니다.
-> `core-tests/text/text/regression_test.vr::regression_z_rsplit*`로 고정되어 있습니다.
+> `"a,b,c".rsplit(&",")` → `["c", "b", "a"]`이며,
+> `"a,b,c,d".rsplitn(2, &",")` → `["d", "a,b,c"]`입니다 — 이는 업계 표준인
+> 오른쪽 끝 우선(rightmost-first) 순서이며,
+> `core-tests/text/text/regression_test.vr`의 `regression_z_rsplit*` 대조 테스트로 고정되어 있습니다.
 
 ### 다듬기 및 접두/접미사 제거 {#trimming-stripping}
 
@@ -280,6 +298,9 @@ s.trim_end() -> Text
 s.trim_matches(pattern: &Text) -> Text
 s.trim_start_matches(pattern: &Text) -> Text
 s.trim_end_matches(pattern: &Text) -> Text
+s.trim_matches_char(ch: Char) -> Text          // 1문자 Text 할당 없이 단일 Char 다듬기
+s.trim_start_matches_char(ch: Char) -> Text
+s.trim_end_matches_char(ch: Char) -> Text
 s.strip_prefix(prefix: &Text) -> Maybe<Text>   // 일치 시 Some(나머지), 아니면 None
 s.strip_suffix(suffix: &Text) -> Maybe<Text>
 s.remove_prefix(prefix: &Text) -> Text         // 일치 시 나머지, 아니면 self
@@ -511,7 +532,7 @@ type GeneralCategory is
 `is_punctuation()`, `is_symbol()`, `is_separator()`, `is_other()`.
 `Debug`를 구현합니다.
 
-### `CharPattern` — 술어 프로토콜 {#charpattern-predicate-trait}
+### `CharPattern` — 문자 술어 프로토콜 {#charpattern-character-predicate-protocol}
 
 `CharPattern`은 `Char`(자기 자신과 일치), `fn(Char) -> Bool`
 (임의의 술어), `AnyChar`(`char_any_of(&[c1, c2, ...])`로 생성),
@@ -527,8 +548,13 @@ public fn char_range(start: Char, end: Char) -> CharRange;
 
 pattern.matches(c: Char) -> Bool
 
-// Text.trim_matches, Text.split 등에서 사용됨
-s.trim_matches(char_any_of(&[' ', '\t', '\n']))
+// CharPattern으로 개별 문자 검사:
+let ws = char_any_of(&[' ', '\t', '\n']);
+assert(ws.matches('\t'));
+
+// Text.trim_matches는 &Text를 받으며, 단일 Char에는 trim_matches_char를 사용:
+let clean = "---hello---".trim_matches(&"-");
+let trimmed = "///path///".trim_matches_char('/');
 ```
 
 ---
@@ -577,32 +603,26 @@ f"{name:.5}"       // 5글자로 자름
 
 ---
 
-## 포매팅 및 `Write` {#formatting-write}
+## 포매팅 {#formatting-write}
 
-### `Write` 프로토콜 {#write-protocol}
-
-포매팅 결과가 기록되는 대상입니다.
-
-```verum
-public type Write is protocol {
-    fn write(&mut self, bytes: &[Byte]) -> IoResult<Int>;
-    fn write_str(&mut self, s: &Text)   -> IoResult<()>;       // 기본 구현
-    fn write_char(&mut self, c: Char)   -> IoResult<()>;       // 기본 구현
-    fn flush(&mut self)                 -> IoResult<()>;
-};
-```
+:::note{title="바이트 싱크 Write 프로토콜"}
+`core.text.format`은 별도의 `Write` 프로토콜을 정의하지 않습니다 — [`core.io.protocols.Write`](/ko/docs/stdlib/io)가 표준 라이브러리 전체에서 사용하는 단일 바이트 싱크 프로토콜입니다. `core.text.format`은 `WriteError` / `WriteErrorKind`를 제공하고, `core.base.protocols`의 표준 포매팅 타입들을 다시 내보내며, 특수 수치 포매팅 프로토콜과 출력 도우미를 정의합니다.
+:::
 
 ### `WriteError` 및 `WriteErrorKind` {#writeerror-writeerrorkind}
+
 ```verum
 public type WriteError      is { kind: WriteErrorKind };
 public type WriteErrorKind  is Io | BufferFull | Encoding;
 
-WriteError.io()           -> WriteError
-WriteError.buffer_full()  -> WriteError
+implement WriteError {
+    public fn io()           -> WriteError;
+    public fn buffer_full()  -> WriteError;
+}
 ```
 
-`WriteErrorKind`는 `Eq`, `Display`, `Debug`를 구현합니다. `WriteError`는
-`Eq`, `Display`, `Debug`를 구현합니다.
+`WriteError.io()`와 `WriteError.buffer_full()`은 공개 생성자입니다.
+`WriteErrorKind`와 `WriteError`는 모두 `PartialEq`, `Eq`, `Display`, `Debug`를 구현합니다.
 
 ### `TextAlignment` / `Sign` {#textalignment-sign}
 
@@ -641,15 +661,39 @@ public type FormatSpec is {
 
 ### `Formatter` / `TextFormatter` {#formatter-textformatter}
 
-모든 `Display` / `Debug` 구현의 수신자(receiver)입니다. `Write`를 구현합니다.
+모든 `Display` / `Debug` 구현의 수신자(receiver)입니다(`TextFormatter`는 `core.base.protocols`에 정의되어 `core.text.format`에서 다시 내보내는 `Formatter`의 별칭입니다). `Formatter`는 고유 쓰기 메서드(`write_str`, `write_char`, `write_bytes`, `write_int`, `write_float`), 사양 접근자(`width`, `precision`, `align`, `fill`, `alternate`), 그리고 구조화된 디버그 빌더(`debug`, `debug_struct`, `debug_tuple`, `debug_list`, `debug_map`)를 제공합니다.
 
 ```verum
 implement Display for Point {
-    fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+    fn fmt(&self, f: &mut Formatter) -> FmtResult {
         f.write_str(&f"({self.x}, {self.y})")
     }
 }
+```
 
+### 특수 포매팅 프로토콜 {#specialized-formatting-protocols}
+
+`core.text.format`은 대체 수치 표현을 위한 6가지 특수 포매팅 프로토콜을 정의합니다:
+
+| 프로토콜 | 포맷 사양 | 메서드 | 내장 구현 |
+|---|---|---|---|
+| `LowerHex` | `{:x}` | `fn fmt_lower_hex(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `UpperHex` | `{:X}` | `fn fmt_upper_hex(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `Binary` | `{:b}` | `fn fmt_binary(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `Octal` | `{:o}` | `fn fmt_octal(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `LowerExp` | `{:e}` | `fn fmt_lower_exp(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Float` |
+| `UpperExp` | `{:E}` | `fn fmt_upper_exp(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Float` |
+
+`core.text.format`의 편의 포매팅 함수:
+
+```verum
+int_to_text(n: Int) -> Text                      // 10진수; Int.MIN을 안전하게 처리
+int_to_text_radix(n: Int, radix: Int) -> Text    // 기수 2..=36, 소문자 숫자
+format_hex(value: &Int) -> Text
+format_binary(value: &Int) -> Text
+format_octal(value: &Int) -> Text
+format_lower_exp(value: &Float) -> Text          // 기본 정밀도 6
+format_upper_exp(value: &Float) -> Text          // 기본 정밀도 6
 ```
 
 ### 디버그 헬퍼 {#debug-helpers}
@@ -696,12 +740,25 @@ eprint(s: &Text)
 eprintln(s: &Text)
 
 format_debug<T: Debug>(value: &T) -> Text             // 순수 함수
+format_debug_text(s: &Text) -> Text                   // 순수 함수; 따옴표/이스케이프된 Text
 format_display<T: Display>(value: &T) -> Text         // 순수 함수
 dbg<T: Debug>(value: T) -> T                          // stderr에 출력 후 값 그대로 전달
 ```
 
-`FormatResult`는 `Result<(), FormatError>`이며, `Display.fmt`와 `Debug.fmt_debug`의
+`FmtResult`는 `Result<(), FormatError>`이며, `Display.fmt`와 `Debug.fmt_debug`의
 표준 반환 타입입니다.
+
+### 모듈 상수와 `core.text.prelude` {#module-constants-and-core-text-prelude}
+
+`core/text/mod.vr`에 정의되어 있습니다:
+
+```verum
+public const SSO_CAPACITY: Int = 23;                // 인라인 작은 문자열 바이트 용량
+public const MAX_UTF8_BYTES: Int = 4;               // Char당 최대 UTF-8 바이트 수
+public const REPLACEMENT_CHARACTER: Char = '\u{FFFD}';
+```
+
+포매팅과 stdout/stderr 출력을 많이 사용하는 파일에서는 `mount core.text.prelude.*;`를 통해 한 번에 `Text`, `Chars`, `print`, `println`, `eprint`, `eprintln`, `dbg`, `Formatter`, `FormatSpec`을 스코프로 가져올 수 있습니다.
 
 ---
 
@@ -732,7 +789,7 @@ dbg<T: Debug>(value: T) -> T                          // stderr에 출력 후 �
 |---------|-------|
 | 리터럴, `\.` `\$` `\\` `\n` `\t` `\r` | 이스케이프된 리터럴 |
 | `[a-z]`, `[^…]` | 범위 및 문자 클래스 내부 이스케이프 |
-| `\d \w \s` / `\D \W \S` | ASCII 시맨틱 (v1) |
+| `\d \w \s` / `\D \W \S` | ASCII 시맨틱 |
 | `.` | `\n`을 제외한 모든 바이트 |
 | `*` `+` `?` `{m}` `{m,}` `{m,n}` | 탐욕적(greedy), 그룹을 포함한 모든 원자(atom)에 적용 가능 |
 | `(…)` | 위치 기반 캡처; 그룹 수량자는 마지막 반복의 캡처를 사용 |
@@ -879,7 +936,7 @@ let eq:  Bool     = equal_ascii_nocase(&a, &b);
 
 | 모듈 | 타입 | 용도 |
 |---|---|---|
-| `decimal` | `Decimal { coefficient: Int, scale: Int }` | 고정 정밀도 (스케일 0..=18, i64 계수). PG `NUMERIC` 코덱. 금융 워크로드. |
+| `decimal` | `Decimal { coefficient: Int, scale: Int }` | 고정 정밀도 (스케일 0..=18, 64비트 부호 있는 `Int` 계수). PG `NUMERIC` 코덱. 금융 워크로드. |
 | `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | 임의 정밀도 부호 있는 정수 (`10^9` 진법 청크, 리틀 엔디안). |
 | `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | `BigInt` 계수를 사용하는 `Decimal`의 형제 타입. 최대 스케일 1024. |
 | `rational` | `Rational { num: BigInt, den: BigInt }` | 정규 기약 형식의 정확한 유리수 산술 (유클리드 GCD). |
@@ -1000,20 +1057,20 @@ fn word_freq(text: &Text) -> Map<Text, Int> {
 
 `core-tests/text/` 스위트는 각 하위 모듈에 걸쳐 계약을 고정합니다:
 
-| 하위 모듈 | 상태 | 현재 비고 |
+| 하위 모듈 | 상태 | 적합성 스위트 및 현재 비고 |
 |---|---|---|
-| `text/text` | **partial** | AOT 사용자 코드에서 `core.text.ParseError`와 `core.cli.error.ParseError` 간의 `mount` 스코프 이름 모호성 해소가 여전히 제한적입니다. |
-| `text/char` | **partial** | 핵심 유니코드 분류 및 인코딩은 인터프리터에서 통과하며, 사소한 경계 사례 회귀가 추적되고 있습니다. |
-| `text/case_fold` | **stable** | 전체 유니코드 대소문자 폴딩 적합성이 인터프리터에서 통과합니다. |
-| `text/builder` | **stable** | — |
-| `text/format` | **stable** | `&Primitive` 포매팅 헬퍼에 대해 명시적 지역 역참조 바인딩을 사용합니다(아래 참고). |
-| `text/regex` | **stable** | — |
-| `text/tagged_literals` | **stable** | — |
-| `text/numeric/decimal` | **partial** | 산술 부정 및 이에 의존하는 연산들이 부분적으로만 지원됩니다. |
-| `text/numeric/bigint` | **stable** | — |
-| `text/numeric/bigdecimal` | **partial** | 생성자와 부호 가드는 통과하며, 덧셈과 곱셈은 부분적으로 지원됩니다. |
-| `text/numeric/rational` | **stable** | — |
-| `text/numeric/modular` | **stable** | — |
+| `text/text` | **partial** | [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) — AOT 사용자 코드에서 `core.text.ParseError`와 `core.cli.error.ParseError` 간의 `mount` 스코프 이름 모호성 해소가 여전히 제한적입니다. |
+| `text/char` | **partial** | [core-tests/text/char](https://github.com/verum-lang/verum/tree/main/core-tests/text/char) — 핵심 유니코드 분류 및 인코딩은 인터프리터에서 통과하며, 사소한 경계 사례 회귀가 추적되고 있습니다. |
+| `text/case_fold` | **stable** | [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) — ASCII 전용 대소문자 폴딩(SQLite `NOCASE` 시맨틱; 비-ASCII 바이트는 변경 없이 통과)이 인터프리터에서 통과합니다. |
+| `text/builder` | **stable** | [core-tests/text/builder](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder) — 점진적 텍스트 생성이 인터프리터에서 통과합니다. |
+| `text/format` | **stable** | [core-tests/text/format](https://github.com/verum-lang/verum/tree/main/core-tests/text/format) — `&Primitive` 포매팅 헬퍼에 대해 명시적 지역 역참조 바인딩을 사용합니다(아래 참고). |
+| `text/regex` | **stable** | [core-tests/text/regex](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex) — 순수 Verum 정규 표현식 컴파일, 검색, 캡처, 분할 및 치환이 인터프리터에서 통과합니다. |
+| `text/tagged_literals` | **stable** | [core-tests/text/tagged_literals](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals) — JSON, SQL, URI 태그 리터럴용 구조적 검증기가 인터프리터에서 통과합니다. |
+| `text/numeric/decimal` | **partial** | [core-tests/text/numeric/decimal](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/decimal) — 산술 부정 및 이에 의존하는 연산들이 부분적으로만 지원됩니다. |
+| `text/numeric/bigint` | **stable** | [core-tests/text/numeric/bigint](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigint) — 임의 정밀도 정수 산술이 인터프리터에서 통과합니다. |
+| `text/numeric/bigdecimal` | **partial** | [core-tests/text/numeric/bigdecimal](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigdecimal) — 생성자와 부호 가드는 통과하며, 덧셈과 곱셈은 부분적으로 지원됩니다. |
+| `text/numeric/rational` | **stable** | [core-tests/text/numeric/rational](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/rational) — 정확한 기약 유리수 산술이 인터프리터에서 통과합니다. |
+| `text/numeric/modular` | **stable** | [core-tests/text/numeric/modular](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/modular) — GCD, 모듈러 거듭제곱/역원/제곱근, 소수 판별 및 CRT가 인터프리터에서 통과합니다. |
 
 ### 주요 컴파일러 및 런타임 제한 사항 {#highest-leverage-open-defects}
 

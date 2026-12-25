@@ -2,13 +2,17 @@
 sidebar_position: 11
 title: "secrets — kho lưu trữ bí mật Vault / đám mây"
 description: "Giao thức SecretStore thống nhất với các backend AWS Secrets Manager, GCP Secret Manager và HashiCorp Vault."
+status: unverified
+status_detail: "Ring 5.5 (client tích hợp); AwsCredentials dùng chung nằm trong core.security.aws_credentials (Ring 5). core-tests/security/secrets/core_protocol vẫn ở trạng thái chưa xác minh trong bảng kiểm kê, và các client Vault/AWS/GCP đòi hỏi truy cập mạng bất đồng bộ tới điểm cuối trực tiếp hoặc cục bộ."
 locale: "vi"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "b16d3e203aabd78f"
+canonicalSha256: "d502a8f5a696bcd1"
 slug: "/vi/docs/stdlib/security/secrets"
 ---
 
 # `core.security.secrets` — kho lưu trữ bí mật {#core-security-secrets-secret-stores}
+
+**Ring 5.5 (`integration-client`) — Giao thức `SecretStore` thống nhất với các client Vault, AWS và GCP bằng Verum thuần túy**
 
 :::note{title="Truyền tải HTTPS và cấu hình bằng Verum thuần túy"}
 
@@ -357,9 +361,12 @@ async fn load_prod_credentials() -> Result<Secret, SecretError> {
   IAM thông qua token SA được chiếu vào pod.
 - `Chain([Environment, InstanceMetadata])` là một mẫu phổ biến —
   dùng biến môi trường ở cục bộ, vai trò phiên bản trong sản xuất, cùng một mã nguồn.
-- Truy cập liên tài khoản qua `assume_role` là một cải tiến trong tương lai;
-  hiện tại hãy cấu hình client bằng thông tin xác thực đã nằm sẵn trong
-  tài khoản đích.
+- `AwsCredentials` được định nghĩa trong `core.security.aws_credentials` (Ring 5,
+  dùng chung với ký S3 SigV4) và được xuất lại bởi
+  `core.security.secrets.aws` cùng `core.security.secrets`.
+- Giả định vai trò liên tài khoản (`AssumeRole`) không được bao gồm;
+  hãy cấu hình client bằng thông tin xác thực đã giới hạn phạm vi sẵn trong tài khoản
+  đích.
 
 ---
 
@@ -515,10 +522,11 @@ khó khăn hơn.
 
 ### Các backend phát triển / kiểm thử {#dev-test-backends}
 
-Một bản giả lập cục bộ `InMemorySecretStore` cho kiểm thử là một cải tiến
-trong tương lai. Hiện nay, các bài kiểm thử chạy đối chiếu với máy chủ Vault dev
-cục bộ (`vault server -dev`) hoặc chèn một bản giả lập hiện thực
-`SecretStore`.
+Không có kho lưu trữ giả lập trong bộ nhớ nào được tích hợp sẵn trong `core.security.secrets`.
+Để kiểm thử cục bộ, hãy trỏ các client tới một máy chủ Vault dev cục bộ
+(`vault server -dev`), cấu hình `AWS_ENDPOINT_URL_SECRETSMANAGER` /
+`GCP_SECRET_MANAGER_ENDPOINT`, hoặc cung cấp một kiểu tự định nghĩa trong kiểm thử
+hiện thực `SecretStore`.
 
 ---
 

@@ -2,13 +2,17 @@
 sidebar_position: 8
 title: pq — pasca-kuantum (ML-KEM, ML-DSA, SPHINCS+)
 description: NIST FIPS 203 (ML-KEM / Kyber), FIPS 204 (ML-DSA / Dilithium), FIPS 205 (SLH-DSA / SPHINCS+) — KEM dan tanda tangan pasca-kuantum.
+status: unverified
+status_detail: "Ring 5 (domain). Implementasi Verum murni FIPS 203 ML-KEM, FIPS 204 ML-DSA, dan FIPS 205 SLH-DSA; rangkaian kesesuaian di bawah core-tests/security/pq/* masih berstatus unverified dalam inventaris kesesuaian."
 locale: "id"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "39d15f0660e63301"
+canonicalSha256: "bc6a1f13b2a46fa5"
 slug: "/id/docs/stdlib/security/pq"
 ---
 
 # `core.security.pq` — kriptografi pasca-kuantum {#core-security-pq-post-quantum-cryptography}
+
+**Ring 5 (`domain`) — Enkapsulasi kunci dan tanda tangan pasca-kuantum NIST Verum murni**
 
 :::info{title="Implementasi Verum murni"}
 
@@ -50,8 +54,8 @@ Verum menyertakan ketiga standar PQ NIST yang difinalisasi pada Agustus 2024:
 ## Kapan saya membutuhkan kripto PQ? {#when-do-i-need-pq-crypto}
 
 Saat ini, untuk TLS 1.3 dan QUIC produksi: gunakan **hibrida**
-`X25519MLKEM768` untuk pertukaran kunci. Inilah yang dinegosiasikan `core.net.tls`
-secara bawaan (§6.11 dari spesifikasi kerangka kerja jaringan).
+`X25519MLKEM768` untuk pertukaran kunci, yang didukung langsung oleh
+`core.net.tls` bersama ECDHE klasik.
 
 Hibrida berarti: jalankan X25519 DAN ML-KEM-768 secara bersamaan, gabungkan
 kedua rahasia bersama melalui HKDF. Tetap aman selama SALAH SATU skema bertahan —
@@ -72,12 +76,8 @@ Ketiga modul pasca-kuantum diimplementasikan langsung dalam Verum murni tanpa
 lapisan antara C/C++ dan tanpa ketergantungan FFI eksternal:
 
 - `core/security/pq/ml_kem.vr` — FIPS 203 ML-KEM-512/768/1024 dengan aritmetika polinomial NTT di atas `core.hash.crypto.sha3` (`Sha3_256`, `Sha3_512`, `Shake128`, `Shake256`) dan `core.random.secure`.
-- `core/security/pq/ml_dsa.vr` — FIPS 204 ML-DSA-44/65/87 dengan aritmetika NTT, pencuplikan penolakan (rejection sampling), dan penandatanganan berpagar (hedged signing).
+- `core/security/pq/ml_dsa.vr` — FIPS 204 ML-DSA-44/65/87 dengan aritmetika NTT, pencuplikan penolakan (rejection sampling), penandatanganan berpagar/deterministik, dan penandatanganan/verifikasi terikat-konteks.
 - `core/security/pq/sphincs_plus.vr` — FIPS 205 SLH-DSA di seluruh 12 set parameter (SHA-2 dan SHAKE, `s`/`f`) menggunakan konstruksi treehash yang sepenuhnya iteratif tanpa rekursi.
-
-Jalur SIMD terakselerasi perangkat keras dapat dilapisi di bawah API Verum yang sama
-melalui intrinsik kompilator sadar-target tanpa mengubah kode pemanggil atau menambahkan
-pustaka C native.
 
 ---
 
@@ -213,7 +213,7 @@ fn example() -> Result<(), Heap<Error>> {
 
     // alice_shared == bob_shared
     assert_eq(alice_shared.as_slice(), bob_shared.as_slice());
-    Ok(())
+    Result.Ok(())
 }
 ```
 
@@ -288,7 +288,10 @@ mount core.security.pq.ml_dsa.{
     // Operasi
     ml_dsa_keygen,
     ml_dsa_sign,
+    ml_dsa_sign_deterministic,
+    ml_dsa_sign_with_context,
     ml_dsa_verify,
+    ml_dsa_verify_with_context,
 };
 
 public type MlDsaKeyPair is {
@@ -305,22 +308,31 @@ public type MlDsaSignature is {
 public fn ml_dsa_keygen(variant: MlDsaVariant) -> Result<MlDsaKeyPair, PqError>;
 public fn ml_dsa_sign(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
     -> Result<MlDsaSignature, PqError>;
+public fn ml_dsa_sign_deterministic(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
+    -> Result<MlDsaSignature, PqError>;
+public fn ml_dsa_sign_with_context(
+    variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte], context: &[Byte],
+) -> Result<MlDsaSignature, PqError>;
 public fn ml_dsa_verify(variant: MlDsaVariant, public_key: &[Byte],
                      message: &[Byte], signature: &[Byte]) -> Result<Bool, PqError>;
+public fn ml_dsa_verify_with_context(
+    variant: MlDsaVariant, public_key: &[Byte],
+    message: &[Byte], context: &[Byte], signature: &[Byte],
+) -> Result<Bool, PqError>;
 ```
 
 Perhatikan bahwa `ml_dsa_verify` mengembalikan `Result<Bool, PqError>`:
 
-- `Ok(true)` — tanda tangan valid.
-- `Ok(false)` — tanda tangan tidak valid secara bersih.
-- `Err(…)` — masukan cacat bentuk (panjang kunci/tanda tangan salah, galat backend).
+- `Result.Ok(true)` — tanda tangan valid.
+- `Result.Ok(false)` — tanda tangan tidak valid secara bersih.
+- `Result.Err(…)` — masukan cacat bentuk (panjang kunci/tanda tangan salah).
 
 ### Contoh cepat {#quick-example}
 
 ```verum
-mount core.security.pq.ml_dsa.{MlDsaVariant, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
+mount core.security.pq.ml_dsa.{MlDsaVariant, PqError, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
 
-fn example() -> Result<(), Heap<Error>> {
+fn example() -> Result<(), PqError> {
     let v = MlDsaVariant.MlDsa65;
 
     // Penanda tangan
@@ -331,7 +343,7 @@ fn example() -> Result<(), Heap<Error>> {
     // Pemverifikasi (pihak terpisah, sudah memegang kp.public_key)
     let ok = ml_dsa_verify(v, &kp.public_key, message, &sig.bytes)?;
     assert_eq(ok, true);
-    Ok(())
+    Result.Ok(())
 }
 ```
 
@@ -498,44 +510,26 @@ perhatian.
 
 ---
 
-## Performa {#performance}
+## Karakteristik performa {#performance-characteristics}
 
-### ML-KEM-768 {#ml-kem-768}
-
-| Operasi | Runtime referensi | Terakselerasi |
-|---|---|---|
-| keygen | ~50 µs | ~15 µs |
-| encapsulate | ~60 µs | ~18 µs |
-| decapsulate | ~70 µs | ~22 µs |
-
-~5–20× lebih lambat daripada X25519 ECDH dalam waktu dinding (wall-clock), tetapi tetap
-sub-milidetik.
-
-### ML-DSA-65 {#ml-dsa-65}
-
-| Operasi | Runtime referensi | Terakselerasi |
-|---|---|---|
-| keygen | ~150 µs | ~50 µs |
-| sign (rata-rata) | ~400 µs | ~120 µs |
-| verify | ~180 µs | ~55 µs |
-
-Latensi penandatanganan memiliki varians tinggi (hingga beberapa ms) karena
-perulangan pencuplikan penolakan (rejection-sampling) pada penandatanganan berpagar. Teramortisasi dengan baik pada
-volume pesan yang besar.
-
----
+Ketiga skema dieksekusi melalui implementasi NTT, SHA-2, dan SHA-3/SHAKE
+Verum murni tanpa pustaka C eksternal. Operasi ML-KEM berjalan dalam
+sub-milidetik pada kode natif (beberapa kali lebih lambat daripada X25519
+ECDH); penandatanganan ML-DSA memiliki latensi yang bervariasi akibat
+perulangan pencuplikan penolakan; varian SLH-DSA `f` mengoptimalkan latensi
+penandatanganan dengan ukuran tanda tangan yang lebih besar, sedangkan varian
+`s` meminimalkan ukuran tanda tangan.
 
 ## Vektor uji {#test-vectors}
 
-Vektor uji NIST ACVP mencakup kedua skema secara menyeluruh.
-Runtime Verum divalidasi silang terhadap vektor tersebut:
+Vektor jawaban-diketahui ACVP NIST yang diterbitkan mencakup ML-KEM, ML-DSA,
+dan SLH-DSA:
 
-- ML-KEM: [NIST KAT](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
-- ML-DSA: URL yang sama
+- [NIST ACVP post-quantum cryptography](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 
-Vektor regresi untuk ML-KEM dan ML-DSA dicakup di bawah
-`core-tests/security/pq/ml_kem` dan `core-tests/security/pq/ml_dsa`,
-bersama spesifikasi kriptografi di `vcs/specs/L1-core/security/`.
+Direktori uji kesesuaian berada di bawah `core-tests/security/pq/ml_kem`
+dan `core-tests/security/pq/ml_dsa` (saat ini berstatus `unverified` dalam
+inventaris kesesuaian).
 
 ---
 

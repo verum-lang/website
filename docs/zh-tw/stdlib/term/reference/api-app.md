@@ -1,16 +1,18 @@
 ---
 sidebar_position: 2
-title: API 參考 — 應用程式框架
-description: "應用程式框架 API 參考：Model、Command、Subscription、run 與 run_async。"
+title: "API 參考 — 應用程式框架"
+description: "Model、Command、Subscription、run、run_async、互動式提示與 OSC 133 無障礙標記。"
+status: unverified
+status_detail: "Model、Command、Subscription、run、run_async、提示與 OSC 133 無障礙輔助函式皆已實作於 core.term.app；core-tests/term/app/prompt 在 INVENTORY.md 中目前為未驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "48b344811306606c"
+canonicalSha256: "2e5a9a3b9762d095"
 slug: "/zh-tw/docs/stdlib/term/reference/api-app"
 ---
 
 # API 參考 — 應用程式框架 {#api-reference-application-framework}
 
-所有符號皆位於 `core.term.app`；大多數也從 `core.term.app.*` 重新匯出。
+所有第 6 層型別與函式皆位於 `core.term.app`（實作於 `core.term.app.{app, command, subscription, prompt, accessibility}`）。
 
 ## `Model` 協定 {#model-protocol}
 
@@ -18,10 +20,10 @@ slug: "/zh-tw/docs/stdlib/term/reference/api-app"
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { none() }
+    fn init(&self) -> Command<Self.Msg> { Command.Noop }
     fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
     fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
+    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
     fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
     fn on_quit(&mut self) {}
 };
@@ -39,20 +41,20 @@ public type Command<Msg> is
     | Tick(Duration, fn() -> Msg)
     | Quit;
 
-// 建構器
-public fn none<Msg>() -> Command<Msg>
-public fn perform<Msg>(f: fn() -> Msg) -> Command<Msg>
-public fn task<Msg, F: AppFuture<Msg>>(fut: F) -> Command<Msg>
-public fn batch<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>
-public fn sequence<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>
-public fn tick<Msg>(delay: Duration, f: fn() -> Msg) -> Command<Msg>
-public fn quit<Msg>() -> Command<Msg>
+// 獨立函式建構子（由 core.term.app 重新匯出）
+public fn none<Msg>() -> Command<Msg>;
+public fn perform<Msg>(f: fn() -> Msg) -> Command<Msg>;
+public fn task<Msg, F: AppFuture<Msg>>(fut: F) -> Command<Msg>;
+public fn batch<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>;
+public fn sequence<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>;
+public fn tick<Msg>(delay: Duration, f: fn() -> Msg) -> Command<Msg>;
+public fn quit<Msg>() -> Command<Msg>;
 
 // 組合子
 implement<Msg> Command<Msg> {
-    fn is_noop(&self) -> Bool
-    fn and(self, other: Command<Msg>) -> Command<Msg>    // 扇出執行；會吸收 Noop
-    fn then(self, other: Command<Msg>) -> Command<Msg>   // 循序執行；會展平 Sequence
+    public fn is_noop(&self) -> Bool;
+    public fn and(self, other: Command<Msg>) -> Command<Msg>;   // 扇出（fan-out）；吸收 Noop
+    public fn then(self, other: Command<Msg>) -> Command<Msg>;  // 循序；扁平化 Sequence
 }
 ```
 
@@ -67,25 +69,30 @@ public type Subscription<Msg> is
     | StreamSub(Heap<dyn AppStream<Msg>>)
     | Batch(List<Subscription<Msg>>);
 
-public fn none<Msg>() -> Subscription<Msg>
-public fn interval<Msg>(period: Duration, f: fn() -> Msg) -> Subscription<Msg>
-public fn every<Msg>(period: Duration, f: fn(Instant) -> Msg) -> Subscription<Msg>
-public fn once<Msg>(delay: Duration, f: fn() -> Msg) -> Subscription<Msg>
-public fn from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>
-public fn batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>
+// 由 `core.term.app` 重新匯出的獨立函式建構子：
+public fn sub_none<Msg>() -> Subscription<Msg>;
+public fn interval<Msg>(period: Duration, f: fn() -> Msg) -> Subscription<Msg>;
+public fn every<Msg>(period: Duration, f: fn(Instant) -> Msg) -> Subscription<Msg>;
+public fn once<Msg>(delay: Duration, f: fn() -> Msg) -> Subscription<Msg>;
+public fn sub_from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>;
+public fn sub_batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>;
 ```
+
+:::note{title="`core.term.app` 中的訂閱建構子別名"}
+`core.term.app.subscription` 定義了 `none`、`from_stream` 與 `batch`。傘狀模組 `core.term.app` 將其重新匯出為 **`sub_none`**、**`sub_from_stream`** 與 **`sub_batch`**，使其不會與 `core.term.app.command.{none, batch}` 發生名稱衝突。
+:::
 
 ## 進入點 {#entry-points}
 
 ```verum
-/// 同步進入點 — 在內部透過非同步執行期阻塞執行。
+/// 同步進入點 — 在內部驅動非同步執行階段。
 public fn run<M: Model>(model: M) -> IoResult<()>;
 
-/// 非同步進入點 — 透過 select / join 與使用者的 future 整合。
+/// 非同步進入點 — 透過 select / join 與呼叫端的 Future 整合。
 public async fn run_async<M: Model>(model: M) -> IoResult<()>;
 ```
 
-## 互動式提示 {#prompts}
+## 提示 {#prompts}
 
 ```verum
 public fn confirm(message: Text) -> IoResult<Bool>;
@@ -95,15 +102,16 @@ public fn multi_select(message: Text, options: &List<Text>) -> IoResult<List<Int
 public fn password(message: Text) -> IoResult<Text>;
 ```
 
-互動式提示會在從標準輸入讀取下一個按鍵事件前先算繪一個畫面。結束時會嘗試還原終端機狀態。設定、繪製與輸入失敗皆會透過 `IoResult` 向上傳遞。若回答已被接受或已取消，還原失敗的錯誤將會回傳給呼叫端。
+互動式提示會先從標準輸入讀取按鍵事件前繪製一個畫面，並在離開時恢復終端機狀態。設定、繪製、輸入與終端機恢復的失敗皆會透過 `IoResult` 傳播。
 
-兩個選取函式皆回傳從 0 開始的索引。空的選項清單會立即產生 `Maybe.None` 或空串列。按下 Escape 亦會回傳相同的值。在 `confirm` 中，按下 Enter、Escape 與 `n` 會回答 `false`，而 `y` 則回答 `true`。兩個字母皆接受大寫。
+- `select` 與 `multi_select` 回傳零基底索引；空的選項清單會立即回傳 `Maybe.None` 或空清單而不會開啟終端機。按下 Escape 會以相同的空結果取消。
+- 在 `confirm` 中，Enter、Escape、`n` 與 `N` 回應 `false`；`y` 與 `Y` 回應 `true`。
+- `input` 與 `password` 使用字素邊界近似處理（將基底字元連同其組合標記一併移動與刪除，且在 `password` 中每個字素叢集顯示一個遮罩字形）。Enter 確認接受；Escape 回傳空文字。
+- 由於 Escape、Alt 組合鍵與方向鍵序列共用 `0x1B` 前導位元組，提示讀取器在將單獨的 Escape 視為取消之前，會等待至多 30 ms 以接收後續位元組。
 
-`input` 與 `password` 使用文字小工具的字素邊界近似實作。例如，它們會將字母與其結合重音符號一起移動及刪除，而 `password` 會為該配對顯示單一遮罩字形。按下 Enter 會回傳編輯後的文字，而 Escape 事件則回傳空文字。
+## 無障礙輔助（`core.term.app.accessibility`） {#accessibility-core-term-app-accessibility}
 
-終端機對於 Escape、Alt 與方向鍵可能會傳送相同的起始位元組。事件讀取器會等待最多 30 毫秒以接收下一個位元組。若單獨按下 Escape，會在該間隔結束後取消提示。
-
-## 無障礙功能 {#accessibility}
+`core.term.app` 重新匯出了 `SemanticZone`、`Politeness` 與 `write_semantic_zone`。四個便利 `mark_*` 輔助函式則直接從 `core.term.app.accessibility` 掛載：
 
 ```verum
 public type SemanticZone is
@@ -117,10 +125,10 @@ public type SemanticZone is
 public type Politeness is Off | Polite | Assertive;
 
 public fn write_semantic_zone(writer: &mut (dyn EscapeWriter), zone: SemanticZone) -> IoResult<()>;
-public fn mark_prompt_start(writer: &mut (dyn EscapeWriter))      -> IoResult<()>;
-public fn mark_command_input(writer: &mut (dyn EscapeWriter))     -> IoResult<()>;
-public fn mark_command_output(writer: &mut (dyn EscapeWriter))    -> IoResult<()>;
+public fn mark_prompt_start(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
+public fn mark_command_input(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
+public fn mark_command_output(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
 public fn mark_command_end(writer: &mut (dyn EscapeWriter), exit_code: Int) -> IoResult<()>;
 ```
 
-這些函式會發出 OSC 133 序列；支援整合的殼層（`iTerm`、`WezTerm`、`Ghostty`、`Kitty`）會利用它們實現捲動回溯語意與螢幕閱讀器整合。
+這些函式會輸出 OSC 133 序列，供 Shell 與終端機模擬器（iTerm2、WezTerm、Ghostty、Kitty）用於提示詞跳轉、命令輸出選取與螢幕閱讀器導覽。

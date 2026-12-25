@@ -1,59 +1,131 @@
 ---
 sidebar_position: 7
 title: Yol parametrelerini doğrulama
-description: Weft isteklerindeki tamsayı ve metin yol parametrelerini denetleyin ve bir değer doğrulamadan geçemediğinde HTTP 400 yanıtı döndürün.
+description: "PathRefinement<T>, yerleşik kural fabrikaları ve otomatik HTTP 400 retleri ile yüklem denetimli tamsayı ve metin yol parametresi çıkarımı."
+status: unverified
+status_detail: "PathRefinement<T>, kural fabrikaları ve refined_path_int/refined_path_text core.net.weft.refined_routes içinde uygulanmıştır; INVENTORY.md içinde alt modüle özel ayrı bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "c2b2a858cfc1b3e9"
+canonicalSha256: "45993a57caf8b91a"
 slug: "/tr/docs/stdlib/net/weft/refined_routes"
 ---
 
 # `core.net.weft.refined_routes` {#core-net-weft-refinedroutes}
 
-Bir işleyici, yakalanan bir URL kesimini `refined_path_int` veya `refined_path_text` ile doğrulayabilir. Her iki fonksiyon da `WeftRequest` içinden adlandırılmış bir parametreyi okur ve `Result<T, ExtractRejection>` döndürür. Yönlendirici, istek yolunu eşleştirdiğinde bu parametreleri doldurur.
+`core.net.weft.refined_routes`, alan kodu çalışmadan önce `WeftRequest`
+içinden yakalanan URL yol kesimlerini türlendirilmiş yüklemlere karşı
+doğrular. Tüm genel öğeler `core.net.weft` şemsiyesinden yeniden dışa
+aktarılır.
 
-`core.net.weft.refined_routes` içindeki tüm genel öğeler aynı zamanda `core.net.weft` şemsiye modülünden de yeniden dışa aktarılır.
+## Yerleşik kural fabrikaları {#built-in-rule-factories}
 
-## Tamsayı ve metin kuralları {#integer-and-text-rules}
-
-| Fabrika | İmza | Kabul ettiği değerler |
+| Fabrika | İmza | Kabul edilen değerler |
 | --- | --- | --- |
-| `int_between` | `int_between(name: Text, min: Int, max: Int) -> PathRefinement<Int>` | Her iki uç nokta dahil olmak üzere `min` ile `max` arasındaki işaretli onluk tamsayılar. |
-| `text_one_of` | `text_one_of(name: Text, allowed: List<Text>) -> PathRefinement<Text>` | Unicode metin dahil olmak üzere sağlanan `List<Text>` içindeki tam eşleşmeler. |
-| `slug` | `slug(name: Text) -> PathRefinement<Text>` | 1 ila 64 ASCII harf, rakam veya tire (`[0-9a-zA-Z-]`). |
+| `int_between` | `int_between(name: Text, min: Int, max: Int) -> PathRefinement<Int>` | İşaretli ondalık tamsayılar `min <= n <= max` (dahil) |
+| `text_one_of` | `text_one_of(name: Text, allowed: List<Text>) -> PathRefinement<Text>` | `allowed` listesinin tam üyesi (Unicode metin dahil) |
+| `slug` | `slug(name: Text) -> PathRefinement<Text>` | 1 ila 64 ASCII harf, rakam veya tire (`[0-9a-zA-Z-]`) |
 
-Bir `Int` elde etmek için `refined_path_int(&req, &rule)` kullanın. Sahiplenilmiş bir `Text` elde etmek için `refined_path_text(&req, &rule)` kullanın. Her çıkarıcı isteği paylaşılan bir referans üzerinden okur.
+## Çıkarma işlevleri {#extraction-functions}
 
 ```verum
-mount core.net.weft.error.{ExtractRejection};
-mount core.net.weft.handler.{WeftRequest};
-mount core.net.weft.refined_routes.{int_between, refined_path_int, slug, refined_path_text};
+public fn refined_path_int(
+    req: &WeftRequest,
+    rule: &PathRefinement<Int>,
+) -> Result<Int, ExtractRejection>;
 
-fn user_id(req: &WeftRequest) -> Result<Int, ExtractRejection> {
-    let rule = int_between("id", 2, 4);
-    refined_path_int(req, &rule)
-}
-
-fn article_slug(req: &WeftRequest) -> Result<Text, ExtractRejection> {
-    let rule = slug("slug");
-    refined_path_text(req, &rule)
-}
+public fn refined_path_text(
+    req: &WeftRequest,
+    rule: &PathRefinement<Text>,
+) -> Result<Text, ExtractRejection>;
 ```
 
-`id` adlı bir yakalama için `02`, `Result.Ok(2)` döndürür. Eksik bir yakalama `ExtractRejection.MissingParam(name)` döndürür. Geçersiz tamsayı sözdizimi ve yüklemi (predicate) geçemeyen değerler `ExtractRejection.InvalidParam { name, value, expected }` döndürür. Her iki ret de `IntoResponse` protokolünü uygular ve HTTP 400 durum kodu üretir. Hata özgün kesim yazımını korur; böylece `0005`, `public_message()` tarafından döndürülen iletide `0005` olarak görünür.
+Her iki çıkarıcı da `&WeftRequest` ve `&PathRefinement<T>` ödünç alır:
+
+- `02` gibi bir tamsayı yakalama için `refined_path_int` ondalık metni ayrıştırır ve yüklemi denetleyerek `Result.Ok(2)` döndürür.
+- Eksik bir yakalama `ExtractRejection.MissingParam(name)` döndürür.
+- Tamsayı olmayan sözdizimi veya başarısız bir yüklem, özgün URL kesim yazımını koruyarak (örneğin `public_message()` içinde `0005`) `ExtractRejection.InvalidParam { name, value, expected }` döndürür.
+- `ExtractRejection`, `IntoResponse` uygular ve her iki hata varyantını da HTTP `400 Bad Request` olarak işler.
 
 ## Özel yüklemler {#custom-predicates}
 
-`PathRefinement.new(name: Text, expected: Text, check: fn(T) -> Bool)`, `fn(T) -> Bool` türünde bir yüklem saklar. Çıkarıcı yükleme sahiplenilmiş bir değer verir. Bir metin yüklemi bu metni tutabilir ve başarılı bir çıkarma özgün yazımı döndürür. Genel hata iletisi için kısa bir `expected` açıklaması sağlayın.
+`PathRefinement.new(name, expected, check)` ile alana özgü yol kuralları
+tanımlayın:
 
 ```verum
 mount core.net.weft.refined_routes.{PathRefinement};
 
-fn even(n: Int) -> Bool { n % 2 == 0 }
+fn is_even_positive(n: Int) -> Bool {
+    n > 0 && (n % 2 == 0)
+}
 
-fn even_id() -> PathRefinement<Int> {
-    PathRefinement.new("id", "even integer", even)
+fn even_bucket_rule() -> PathRefinement<Int> {
+    PathRefinement.new("bucket", "positive even integer", is_even_positive)
 }
 ```
 
-Yol eşleme için [yönlendiriciye](./router), sıradan yol ve sorgu çıkarıcıları için [işleyici başvurusuna](./handler) bakın.
+Çıkarıcı, `check: fn(T) -> Bool` işlevine sahiplenilmiş bir `T` geçirir ve
+kabul edilen metin yakalamaları için özgün yazımı döndürür.
+`ExtractRejection.public_message()` içinde göründüğü için `expected` metnini
+özlü ve istemci açısından güvenli tutun.
+
+## Çalışan sunucu örneği {#worked-server-example}
+
+Bu tam örnek, `Router` üzerinde parametreli bir yol kaydeder, bir `Handler`
+içinde hem `:version` hem `:slug` parametrelerini doğrular, herhangi bir
+`ExtractRejection` hatasını HTTP 400 yanıtına dönüştürür ve sunucuyu
+`WeftApp` ile bağlar:
+
+```verum
+mount core.net.http.{Method, Response};
+mount core.net.weft.app.{WeftApp};
+mount core.net.weft.error.{IntoResponse, WeftError};
+mount core.net.weft.handler.{Handler, WeftRequest};
+mount core.net.weft.refined_routes.{
+    int_between, text_one_of, slug,
+    refined_path_int, refined_path_text,
+};
+mount core.net.weft.response_ext.{resp_json};
+mount core.net.weft.router.{Router};
+
+type ArticleHandler is ();
+
+implement Handler for ArticleHandler {
+    type Error = WeftError;
+
+    async fn handle(&self, req: WeftRequest) -> Result<Response, WeftError> {
+        let ver_rule = text_one_of("version", ["v1", "v2"]);
+        let id_rule = int_between("org_id", 1, 1_000_000);
+        let slug_rule = slug("slug");
+
+        let version = match refined_path_text(&req, &ver_rule) {
+            Result.Ok(v)    => v,
+            Result.Err(rej) => return Result.Ok(rej.into_response()),
+        };
+        let org_id = match refined_path_int(&req, &id_rule) {
+            Result.Ok(id)   => id,
+            Result.Err(rej) => return Result.Ok(rej.into_response()),
+        };
+        let article_slug = match refined_path_text(&req, &slug_rule) {
+            Result.Ok(s)    => s,
+            Result.Err(rej) => return Result.Ok(rej.into_response()),
+        };
+
+        let body = f"{{\"version\":\"{version}\",\"org\":{org_id},\"slug\":\"{article_slug}\"}}";
+        Result.Ok(resp_json(body))
+    }
+}
+
+async fn run_article_server() -> Result<(), Text> {
+    let router = Router.new()
+        .route("/api/:version/orgs/:org_id/articles/:slug", Method.Get, ArticleHandler);
+
+    let server = WeftApp.new(router).bind("127.0.0.1:8080")?;
+    server.serve().await
+}
+```
+
+## Ayrıca bkz. {#see-also}
+
+- [Yönlendirici](./router) — yol örüntüsü sözdizimi (`:param`, `*wildcard`) ve eşleşme önceliği.
+- [Handler ve FromRequest çıkarıcıları](./handler) — `path_text`, `path_int`, `query_*` ve `Json<T>`.
+- [Hata modeli](./error) — `ExtractRejection` ve `IntoResponse`.

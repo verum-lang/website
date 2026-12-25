@@ -2,13 +2,16 @@
 title: "core.database.postgres — sterownik PostgreSQL w czystym Verum"
 description: "Implementacja protokołu sieciowego PostgreSQL v3 w czystym Verum — bez libpq i bez warstwy FFI. Transakcje afiniczne, anulowanie zapytań, LISTEN/NOTIFY, strumieniowanie COPY, uwierzytelnianie SCRAM-SHA-256 oraz protokół rozszerzony z pamięcią podręczną zapytań przygotowanych."
 status: partial
+status_detail: "Pierścień 5 (domain). SCRAM-SHA-256 ma pokrycie regresyjne w core-tests/database/postgres/auth/scram; zestawy wire, pool, replication oraz migration pozostają niezweryfikowane w inwentarzu, natomiast nieszyfrowane przepływy zapytań i uwierzytelniania w interpreterze są walidowane osobno."
 locale: "pl"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "af167eee0b6ad1c3"
+canonicalSha256: "c127e068e7340115"
 slug: "/pl/docs/stdlib/database-postgres"
 ---
 
 # `core.database.postgres` — sterownik PostgreSQL w czystym Verum {#core-database-postgres-pure-verum-postgresql-driver}
+
+**Pierścień 5 (`domain`) — sterownik protokołu sieciowego PostgreSQL v3 w czystym Verum**
 
 `core.database.postgres` — nazwa kodowa **spindle (backend postgres)** —
 to implementacja protokołu sieciowego PostgreSQL v3 w czystym Verum.
@@ -308,9 +311,9 @@ Odczytuj wiersze oparte na arenie za pomocą tej samej `SpindleArena`, która je
 
 ## Binarne kodeki typów {#binary-type-codecs}
 
-`core.database.postgres.codec` zawiera binarny kodek warstwy sieciowej
-dla każdego wbudowanego typu skalarnego PostgreSQL, a także tablic i typów
-złożonych. Kodek rozdziela ścieżki kodowania i dekodowania, aby wiązanie
+`core.database.postgres.wire.codec` zawiera binarny kodek warstwy sieciowej
+dla wbudowanych typów skalarnych, tablic, zakresów oraz typów złożonych
+PostgreSQL. Kodek rozdziela ścieżki kodowania i dekodowania, aby wiązanie
 parametrów (wartość Verum → bajty PG) i dekodowanie wierszy (bajty PG → wartość Verum)
 mogły rozwijać się niezależnie dla każdego typu.
 
@@ -397,43 +400,52 @@ otrzymuje jednokolumnowy widok oryginalnego wiersza i dostarczony opis.
 Indeks poniżej zera lub poza ostatnią kolumną zwraca `DbError.Adapter`
 z kodem `TYPED_ROW_DECODE`.
 
-## Fasada typowanego wiersza — `core.database.postgres.row.Row` {#typed-row-façade-core-database-postgres-row-row}
+## Fasada typowanego wiersza — `PgRow` (reeksportowana jako `core.database.postgres.Row`) {#typed-row-façade-pgrow-re-exported-as-core-database-postgres-row}
 
-`Row` jest widokiem indeksowanym nazwami kolumn nad parą poziomu sieciowego
-`(RowDescription, List<WireValue>)` zwracaną przez
-`PgConnection.simple_query` / `execute_prepared_typed`. Osiem typowanych
-getterów pokrywa zarejestrowane rodziny skalarów i tablic postgresowych
-ze strażnikami per-OID, dyscypliną NULL oraz obsługą formatów sieciowych
-TEXT + BINARY na każdej ścieżce.
+`PgRow` (zdefiniowany w `core.database.postgres.row` i reeksportowany z
+modułu zbiorczego jako `core.database.postgres.Row`) jest widokiem indeksowanym
+nazwami kolumn nad parą poziomu sieciowego `(RowDescription, List<WireValue>)`
+zwracaną przez `PgConnection.simple_query` i `execute_prepared_typed`. Jedenaście
+typowanych getterów pokrywa zarejestrowane rodziny skalarów i tablic tekstowych
+PostgreSQL ze strażnikami per-OID, ścisłą dyscypliną NULL oraz obsługą formatów
+sieciowych TEXT + BINARY na każdej ścieżce.
 
 ```verum
-mount core.database.postgres.row.PgRow;
+mount core.database.postgres.{Row};
+// Równoważna ścieżka definiująca: mount core.database.postgres.row.PgRow;
 
 let guard = pool.acquire().await?;
 let row_result = guard.query_one(
-    &"SELECT id, name, active, created_at FROM users WHERE id = $1".into(),
+    &"SELECT id, name, active, verified, payload, created_at FROM users WHERE id = $1",
     [Maybe.Some(TvInt4(42))],
 ).await;
 guard.release().await;
-let row: PgRow = row_result?;
+let row: Row = row_result?;
 
-let id:         Int          = row.get_int("id")?;
-let name:       Text         = row.get_text("name")?;
-let active:     Bool         = row.get_bool("active")?;
-let nickname:   Maybe<Text>  = row.get_text_opt("nickname")?;  // kolumna z dopuszczalnym NULL
-let created_at: Rfc3339Time  = row.get_timestamp("created_at")?;
+let id:         Int               = row.get_int("id")?;
+let name:       Text              = row.get_text("name")?;
+let active:     Bool              = row.get_bool("active")?;
+let verified:   Maybe<Bool>       = row.get_bool_opt("verified")?;    // BOOL z dopuszczalnym NULL
+let nickname:   Maybe<Text>       = row.get_text_opt("nickname")?;    // TEXT z dopuszczalnym NULL
+let payload:    Maybe<List<Byte>> = row.get_bytes_opt("payload")?;    // BYTEA z dopuszczalnym NULL
+let created_at: Rfc3339Time       = row.get_timestamp("created_at")?;
 ```
 
-Pokrycie getterów:
+Wszystkie jedenaście typowanych getterów:
 
-| Metoda | Rodzina OID | Formaty sieciowe | Obsługa NULL |
-|---|---|---|---|
-| `get_text` / `get_text_opt` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY zbiegają się) | `_opt` zwraca `Result.Ok(Maybe.None)` |
-| `get_bool` | `BOOL` | `t`/`f` (TEXT) lub `0x00`/`0x01` (BINARY) | błąd |
-| `get_int` / `get_int_opt` | `INT2`, `INT4`, `INT8` | parse_int (TEXT) lub big-endian z rozszerzeniem znaku (BINARY) | `_opt` zwraca `Result.Ok(Maybe.None)` |
-| `get_bytes` | `BYTEA` | `\x<hex>` wg `bytea_output=hex` (TEXT) lub surowe (BINARY) | błąd |
-| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`, `TIMESTAMPTZ` | postgresowe `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt` zwraca `Result.Ok(Maybe.None)` |
-| `get_text_array` | `_text` (1009), `_varchar` (1015), `_bpchar` (1014) | literał `{a,b,"c"}` (TEXT) lub jednowymiarowa tablica (BINARY). Pusta tablica binarna może mieć zero wymiarów. | Elementy SQL NULL dają `""`. Element ujęty w cudzysłów `"NULL"` zachowuje swój tekst. |
+| Metoda | Typ zwracany | Rodzina OID | Formaty sieciowe | Obsługa NULL |
+|---|---|---|---|---|
+| `get_text` | `Result<Text, DbError>` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY zbiegają się) | `DbError.DecodeFailed` |
+| `get_text_opt` | `Result<Maybe<Text>, DbError>` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY zbiegają się) | `Result.Ok(Maybe.None)` |
+| `get_bool` | `Result<Bool, DbError>` | `BOOL` | `t`/`f` (TEXT) lub `0x00`/`0x01` (BINARY) | `DbError.DecodeFailed` |
+| `get_bool_opt` | `Result<Maybe<Bool>, DbError>` | `BOOL` | `t`/`f` (TEXT) lub `0x00`/`0x01` (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_int` | `Result<Int, DbError>` | `INT2`, `INT4`, `INT8` | Tekst dziesiętny (TEXT) lub big-endian z rozszerzeniem znaku (BINARY) | `DbError.DecodeFailed` |
+| `get_int_opt` | `Result<Maybe<Int>, DbError>` | `INT2`, `INT4`, `INT8` | Tekst dziesiętny (TEXT) lub big-endian z rozszerzeniem znaku (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_bytes` | `Result<List<Byte>, DbError>` | `BYTEA` | `\x<hex>` wg `bytea_output=hex` (TEXT) lub surowe bajty (BINARY) | `DbError.DecodeFailed` |
+| `get_bytes_opt` | `Result<Maybe<List<Byte>>, DbError>` | `BYTEA` | `\x<hex>` wg `bytea_output=hex` (TEXT) lub surowe bajty (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_timestamp` | `Result<Rfc3339Time, DbError>` | `TIMESTAMP`, `TIMESTAMPTZ` | Znormalizowany tekst PostgreSQL lub int64 µs od epoki PG (BINARY) | `DbError.DecodeFailed` |
+| `get_timestamp_opt` | `Result<Maybe<Rfc3339Time>, DbError>` | `TIMESTAMP`, `TIMESTAMPTZ` | Znormalizowany tekst PostgreSQL lub int64 µs od epoki PG (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_text_array` | `Result<List<Text>, DbError>` | `_text` (1009), `_varchar` (1015), `_bpchar` (1014) | literał `{a,b,"c"}` (TEXT) lub tablica binarna 1-D (pusta tablica może mieć 0 wymiarów) | `DbError.DecodeFailed` dla NULL kolumny; elementy NULL zamieniają się w `""`, podczas gdy ujęty w cudzysłów `"NULL"` zachowuje swój tekst |
 
 Dodatkowo introspekcja: `column_count()`, `column_index(name) -> Maybe<Int>`,
 `is_null(name) -> Bool`, `PgRow.new(description, values)` do podpinania

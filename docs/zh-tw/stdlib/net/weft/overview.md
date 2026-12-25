@@ -1,29 +1,28 @@
 ---
 sidebar_position: 1
-title: Weft — 可驗證的伺服器框架
-description: "Service / Layer / Handler / Router、傳輸層、精化型別路由、監督者整合、確定性模擬、WASM 過濾器、SPIFFE 身分驗證。Verum 伺服器框架。"
+title: "Weft — 可驗證的伺服器框架"
+description: "Service / Layer / Handler / Router、傳輸層、精化型別路由、監督者整合、確定性模擬、WASM 過濾器與 SPIFFE 身分驗證。"
+status: regression-only
+status_detail: "core-tests/net/weft 總覽測試套件僅具備 regression-only 覆蓋；個別 Weft 子模組測試套件仍為 unverified，且端對端原生監聽器／關閉服務仍需另行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "1b631d6780e2e25e"
+canonicalSha256: "4f2027619f856b43"
 slug: "/zh-tw/docs/stdlib/net/weft/overview"
 ---
 
-# `core.net.weft` {#core-net-weft}
+# `core.net.weft` — Weft 伺服器框架 {#core-net-weft-weft-server-framework}
 
-Weft（源自織布工的「緯線」*weft*——將經線編織成布料的橫向紗線）是 Verum 的伺服器框架。它將可組合的服務層與路由，結合精化型別路由、中介軟體的計算屬性檢查、依賴型別協定狀態機、OTP 風格監督機制，以及結構並行連線 nursery。
+Weft（位於 `core/rings.toml` 中的 **Ring 5 — domain**）是 Verum 的型別化 HTTP 伺服器與中介軟體框架。它將可組合的 `Service`/`Layer` 管線及基數樹（radix-tree）路由，結合由述詞檢查的路徑驗證（`refined_routes`）、編譯器推斷的中介軟體計算屬性、OTP 風格監督機制（`core.runtime.supervisor`），以及結構化並行連線 nursery。
 
 :::caution{title="監聽器與關閉流程覆蓋範圍"}
-
-聚焦於直譯器與原生執行環境的控制項目，會透過 `Shared<AtomicBool>` 與 `Shared<AtomicInt>` 保存已儲存的值。這些原子檢查並未建立完整的監聽器、取消或關閉生命週期。
+聚焦於直譯器與原生執行環境的控制項目，會透過 `Shared<AtomicBool>` 與 `Shared<AtomicInt>` 保存已儲存的狀態。這些原子檢查並未建立完整的監聽器、取消或關閉生命週期。
 
 直譯器 HTTP 控制涵蓋二進位回應、標頭期限與讀取前的取消操作。互斥鎖守衛（mutex guard）的生命週期仍未完整，而原生執行環境的取消傳播與端對端服務仍需額外驗證。請將下列 API 視為受限於上述條件的契約；詳見[非同步後端覆蓋範圍](/zh-tw/docs/stdlib/async#backend-coverage)與[守衛生命週期](/zh-tw/docs/language/async-concurrency#mutex-rwlock)。
 :::
 
-本頁是此框架的導覽參考文件。每個章節皆將一項功能領域對應至實作該功能的 `core/net/weft/*.vr` 模組。
-
 ## 架構金字塔 {#architectural-pyramid}
 
-```
+```text
 +-------------------------------------------------------------+
 | L6  APPLICATION       使用者程式碼：處理器、DI、商業邏輯    |
 +-------------------------------------------------------------+
@@ -43,82 +42,70 @@ Weft（源自織布工的「緯線」*weft*——將經線編織成布料的橫�
 +-------------------------------------------------------------+
 ```
 
-層級 `S` 並非另一道分層，而是一個正交軸向：從 L0（反應器）到 L6（商業邏輯）的任何節點，皆可成為 OTP 樹中受監督的子節點。該樹會在根函式 `fn main()` 中以宣告式描述，並於編譯期透過型別驗證。
+監督機制（`S`）是正交的：從 L0（reactor）到 L6（application）的任何節點，皆可作為宣告於 `fn main()` 中之 OTP 樹的受監督子節點。
 
-## 模組對應表 {#module-map}
+## 模組對照表 {#module-map}
 
-| 模組 | 檔案 | 用途 |
-|---|---|---|
-| `service` | `core/net/weft/service.vr` | `Service<Req,Resp>` + `Layer<Inner>` + `ServiceBuilder<S>` + `Identity` 層。 |
-| `error` | `core/net/weft/error.vr` | `IntoResponse` 協定、`WeftError` 分類體系、`WeftErrorCategory`、`ExtractRejection`。 |
-| `response_ext` | `core/net/weft/response_ext.vr` | 獨立函式回應建構器：`resp_status`、`resp_ok`、`resp_text`、`resp_json`、`resp_not_found`、`resp_bad_request`、`resp_internal_error`、`resp_with_header`、`resp_with_body_text`、`resp_with_body_bytes`。 |
-| `handler` | `core/net/weft/handler.vr` | `WeftRequest`、`Handler` 協定、提取器（`PathParam<T>`、`QueryParam<T>`、`BodyBytes`、`BodyText`）、`ClosureHandler`。 |
-| `json_extractor` | `core/net/weft/json_extractor.vr` | 具備五道關卡（內容型別 / 大小上限 / UTF-8 / 解析 / 具象化）的 `Json<T>` 提取器，以及 `JsonDeserialize<T>` 協定。 |
-| `router` | `core/net/weft/router.vr` | 基數樹路由器：`route()`、`get()`、`post()`、`put()`、`delete()`、`patch()`、`nest()`、`fallback()`。 |
-| `transport` | `core/net/weft/transport.vr` | `WeftTransport` 位元組雙向傳輸協定、`WeftReadError`、`WeftReadFuture<T>`、`read_until`，以及 `TcpStream` 的全域實作。 |
-| `connection` | `core/net/weft/connection.vr` | 單一連線的 HTTP/1.1 管線（keep-alive、分塊輸入、期限、排空、`serve_http1`）。 |
-| `listener` | `core/net/weft/listener.vr` | `Server<H>` 與 accept 迴圈、`ConnectionRunner` 協定、`PlainHttp1Runner`、`SO_REUSEPORT`、兩階段關閉流程。 |
-| `io_uring_accept` | `core/net/weft/io_uring_accept.vr` | `IoUringAcceptConfig`、`IoUringAcceptStrategy`、`BlockingAcceptStrategy`、`MultiShotAcceptStrategy`、`select_accept_strategy`。 |
-| `app` | `core/net/weft/app.vr` | `WeftApp.new(handler).bind(addr)`，以及用於監督者整合的 `child_spec()`。 |
-| `tls` | `core/net/weft/tls.vr` | `TlsTransport` + `TlsHttp1Runner` + `Server<H>.serve_tls(cfg)`，重複使用 `core.net.tls`。 |
-| `http2` | `core/net/weft/http2.vr` | `Http2Limits`（Rapid-Reset 嚴格預設值）、`Http2cRunner`、`Server.serve_h2c()`。 |
-| `http3` | `core/net/weft/http3.vr` | `WeftQuicConfig`、`Http3WeftServer<H>`、`emit_streaming_response`、後量子混合 TLS 預設值。 |
-| `h3` | `core/net/weft/h3.vr` | `WarpQuicConfig`、`WarpH3Server<H>`、`WarpRequestHandler<H>` —— 建構於 `core.net.h3.server` 之上的 HTTP/3 伺服器配接器。 |
-| `h3_conversion` | `core/net/weft/h3_conversion.vr` | 與傳輸層無關的 HTTP/3 轉換輔助函式（`h3_to_weft_request`、`weft_to_h3_response`、`error_to_h3_response`）。 |
-| `h3_priority` | `core/net/weft/h3_priority.vr` | RFC 9218 可擴充優先權 —— 緊急度 0..7 + 漸進旗標（`PrioritySlot`、`extract`、`header_is_valid`）。 |
-| `zero_rtt_gate` | `core/net/weft/zero_rtt_gate.vr` | `ZeroRttGateLayer` 會對標記為早期資料的請求套用原則。遭拒的請求預設會收到 HTTP 425。轉發的請求則保留內部處理器的錯誤型別。 |
-| `websocket` | `core/net/weft/websocket.vr` | RFC 6455 完整交握、CONT 分片重組、自動 PONG、Close 回應、`WsServer<H>`。 |
-| `rpc` | `core/net/weft/rpc.vr` | Connect-RPC（與 gRPC 線路相容）—— 17 種狀態碼加上 HTTP 對應加上 `rpc_unary()`。 |
-| `arena_pool` | `core/net/weft/arena_pool.vr` | 具備 RAII 釋放即重置（reset-on-drop）的單次請求競技場（arena）租約；由 CBGR（基於權能與世代的參考）支援的 O(1) 世代失效機制。 |
-| `bufpool` | `core/net/weft/bufpool.vr` | 固定槽位位元組緩衝區池（`BufferPool`、仿射型別 `BufferHandle`），支援 Linux `register_with_iouring` / `unregister_iouring`，並於其他目標平台提供一般緩衝池槽位。 |
-| `backpressure` | `core/net/weft/backpressure.vr` | `ConcurrencyLimitLayer`、`RateLimitLayer`、`LoadShedLayer`、`CoDelLayer`（基於駐留時間的准入控制）、租戶公平調度 `WfqLayer`。 |
-| `adaptive` | `core/net/weft/adaptive.vr` | `AdaptiveConcurrencyLayer` —— Vegas 演算法移植實作。 |
-| `timeout` | `core/net/weft/timeout.vr` | `TimeoutLayer.ms(N)` 單次請求期限傳播。 |
-| `tracing` | `core/net/weft/tracing.vr` | W3C Trace Context 傳播、`TracingLayer`。 |
-| `metrics` | `core/net/weft/metrics.vr` | Prometheus 文字格式登錄檔、標準 RPS / 延遲直方圖 / 連線計數指標。 |
-| `metrics_otlp` | `core/net/weft/metrics_otlp.vr` | OTLP/gRPC + OTLP/HTTP+JSON 推送匯出器、尾部取樣勾點、範例（exemplar）附加。 |
-| `health` | `core/net/weft/health.vr` | 存活狀態（liveness）、已登錄的就緒檢查與關閉權杖。 |
-| `refined_routes` | `core/net/weft/refined_routes.vr` | `PathRefinement<T>` 與工廠函式（`int_between`、`text_one_of`、`slug`）以及提取器（`refined_path_int`、`refined_path_text`）。 |
-| `spiffe` | `core/net/weft/spiffe.vr` | `Principal`、`SpiffeAuthLayer<P>`（JWT / mTLS）、`TrustBundleProvider`。 |
-| `dst` | `core/net/weft/dst.vr` | 確定性模擬測試（DST）原語 —— `TestClock`、`SeededRng`、`SimNetworkConfig`、`TaskSchedule`、`WeftSimulator`。 |
-| `wasm_filter` | `core/net/weft/wasm_filter.vr` | `WasmFilter.load_from_bytes` 會檢查最小標頭長度與 Wasm 魔術位元組。此層會計算呼叫次數並將每個請求轉發給其內部處理器，同時保留其錯誤型別。目前不支援模組執行與資源限制強制執行。 |
+以下所有子模組（連同 `core.net.http.{Response, StatusCode, Method, Headers, Version}`）皆由 `core.net.weft` 總覽模組重新匯出：
 
-**總計：** 由 `core/net/weft/mod.vr` 重新匯出 33 個 weft 子模組，另加 `core/net/proxy/` —— L7 反向代理工具組（見下文）。
+### 核心請求、路由與管線模組 {#core-request-routing-pipeline-modules}
 
-## 存活與就緒狀態 {#liveness-and-readiness}
+| 子模組 | 專屬頁面 | 關鍵型別與函式 |
+| --- | --- | --- |
+| `core.net.weft.service` | [Service & Layer](./service) | `Service<Req, Resp>`、仿射 `Permit`、`ready()`、`Layer<Inner>`、`ServiceBuilder<S>`、`Identity` |
+| `core.net.weft.error` | [錯誤模型](./error) | `IntoResponse`、`WeftError`、`WeftErrorCategory`、`ExtractRejection` |
+| `core.net.weft.handler` | [Handler 與提取器](./handler) | `WeftRequest`、`Handler`、`Middleware`、仿射 `Next`、`catch_panic`、`FromRequest`、`PathParam<T>`、`QueryParam<T>`、`BodyBytes`、`BodyText`、`ClosureHandler` |
+| `core.net.weft.router` | [Router](./router) | 基數樹 `Router`：`route()`、`get()`/`post()`/`put()`/`delete()`/`patch()`、`nest()`、`fallback()`、`match_request()` |
+| `core.net.weft.refined_routes` | [精化路由](./refined_routes) | `PathRefinement<T>`、`int_between`、`text_one_of`、`slug`、`refined_path_int`、`refined_path_text` |
+| `core.net.weft.transport` | [傳輸層](./transport) | `WeftTransport`、`WeftReadError`、`WeftReadFuture<T>`、`read_until`、通用 `TcpStream` 實作 |
+| `core.net.weft.connection` | [連線](./connection) | `ConnectionConfig`、`ConnError`、HTTP/1.1 keep-alive / 分塊管線（`serve_http1`） |
+| `core.net.weft.listener` | [監聽器](./listener) | `ListenerConfig`、`ConnectionRunner`、`PlainHttp1Runner`、`accept_loop`、`Server<H>` |
+| `core.net.weft.backpressure` | [背壓控制](./backpressure) | `ConcurrencyLimitLayer`、`RateLimitLayer`、`LoadShedLayer`、`CoDelLayer`、`WfqLayer` |
+| `core.net.weft.adaptive` | [背壓控制](./backpressure) | `AdaptiveConcurrencyLayer`（Vegas 演算法） |
+| `core.net.weft.spiffe` | [SPIFFE 身分識別](./spiffe) | `Principal`、`SpiffeAuthLayer<P>`、`TrustBundleProvider`、`AuthMode`、`AuthRejection` |
+| `core.net.weft.dst` | [模擬測試](./dst) | `TestClock`、`SeededRng`、`SimNetworkConfig`、`TaskSchedule`、`SimConfig`、`WeftSimulator` |
 
-`health_handlers(readiness)` 會建立一個存活處理器（liveness handler）與一個就緒處理器（readiness handler）。存活處理器會回傳帶有 `ok` 的 HTTP 200。當所有已登錄的檢查皆成功且每個綁定的取消權杖皆處於啟用狀態時，就緒處理器會回傳 200。當任一檢查失敗或進入關閉流程時，則會回傳 503。
+### 應用程式、協定、遙測與資源模組 {#application-protocol-telemetry-resource-modules}
 
-請使用 `readiness.add(check)` 登錄相依項目。該檢查須實作 `ReadinessCheck`，並提供用於取得目前狀態的 `is_ready()` 以及用於診斷的 `name()`。單次就緒回應會對每個檢查取樣一次。其文字主體會依登錄順序列出每個檢查的名稱與結果。在探測期間新增的檢查會參與下一次探測。登錄檔會在呼叫檢查之前釋放其互斥鎖，因此暫停中的應用程式檢查可與新的登錄項目共存。
+| 子模組 | 角色 | 關鍵公開 API |
+| --- | --- | --- |
+| `core.net.weft.app` | 受監督應用程式建構器 | `WeftApp.new(handler)`、`with_max_connections`、`with_connection_config`、`bind(addr)`、`child_spec(name)` |
+| `core.net.weft.response_ext` | 回應建構器 | `resp_status`、`resp_ok`、`resp_text`、`resp_json`、`resp_not_found`、`resp_bad_request`、`resp_internal_error`、`resp_with_header`、`resp_with_body_text`、`resp_with_body_bytes` |
+| `core.net.weft.json_extractor` | 型別化 JSON 提取 | `Json<T>`、`JsonExtractorConfig`、`JsonDeserialize<T>`、`JsonExtractError`、`extract_json` |
+| `core.net.weft.timeout` | 請求期限 | `TimeoutLayer.{ms, secs, new}`、`TimeoutHandler<H>` |
+| `core.net.weft.tls` | TLS 1.3 服務 | 基於 `core.net.tls` 的 `TlsTransport`、`TlsHttp1Runner`、`Server<H>.serve_tls(cfg)` |
+| `core.net.weft.http2` | HTTP/2 明文／分幀 | `Http2Limits`（Rapid-Reset 上限）、`Http2cRunner`、`Server.serve_h2c()` |
+| `core.net.weft.http3` / `h3` | HTTP/3 與 QUIC 服務 | `WeftQuicConfig`、`Http3WeftServer<H>`、`emit_streaming_response`、`WarpQuicConfig`、`WarpH3Server<H>`、`h3_conversion`、`h3_priority`（`PrioritySlot`） |
+| `core.net.weft.zero_rtt_gate` | 0-RTT 重放防禦 | `ZeroRttGateLayer`，預設以 HTTP 425 拒絕早期資料請求，同時保留內部處理器錯誤 |
+| `core.net.weft.websocket` | WebSocket 伺服器 | RFC 6455 交握、接續重組、自動 PONG、Close 回顯、`WsServer<H>`、`WsHandler`、`WsSession` |
+| `core.net.weft.rpc` | 相容於 Connect / gRPC 的 RPC | 具備 HTTP 映射的 17 個狀態碼、`rpc_unary()` |
+| `core.net.weft.health` | 存活與就緒探測 | `ReadinessCheck`、`ReadinessRegistry`、`health_handlers(readiness)` |
+| `core.net.weft.tracing` | 分散式追蹤 | W3C Trace Context 傳播、`TracingLayer` |
+| `core.net.weft.metrics` / `metrics_otlp` | 指標與 OTLP 匯出 | Prometheus 文字登錄表、標準 RPS / 延遲 / 連線指標、OTLP/HTTP+JSON 推送匯出器 |
+| `core.net.weft.arena_pool` | 逐請求 arena 租借 | `ArenaPool.acquire()` -> RAII `ArenaLease`，於卸除時重設並推進 CBGR 世代 |
+| `core.net.weft.bufpool` | 固定槽位位元組區段 | `BufferPool`、仿射 `BufferHandle`、`build_iovecs()`、可選的 Linux `io_uring` 固定緩衝區註冊 |
+| `core.net.weft.io_uring_accept` | 接受策略選擇 | `IoUringAcceptConfig`、`BlockingAcceptStrategy`、`MultiShotAcceptStrategy`、`select_accept_strategy` |
+| `core.net.weft.wasm_filter` | WebAssembly 過濾器掛勾 | `WasmFilter.load_from_bytes` 驗證標頭長度與 Wasm 魔術數字並轉發請求；模組執行與資源限制尚未提供 |
 
-`clone_handle()` 會共用登錄項目與關閉狀態。`bind_to_shutdown(&token)` 會立即開始觀察該權杖，包含該權杖已被取消的情況。正在排空（draining）的回應會以 `draining=true` 開頭。已登錄的實作必須在登錄函式回傳後仍擁有其所需的資料。
+反向代理韌性原語（`UpstreamPool`、`ActiveHealthChecker`、`LbPool`、`CircuitBreakerLayer`、`RetryLayer`、`RateLimiter`）請參閱 [`core.net.proxy`](/zh-tw/docs/stdlib/proxy)。
 
-## `core.net.proxy` — L7 反向代理工具組 {#core-net-proxy-l7-reverse-proxy-kit}
+## 存活與就緒狀態（`core.net.weft.health`） {#liveness-and-readiness-core-net-weft-health}
 
-| 檔案 | 用途 |
-|---|---|
-| `core/net/proxy/upstream_pool.vr` | 具備汰除原則的連線重複使用池。 |
-| `core/net/proxy/health_check.vr` | 透過 `HEAD /healthz` 進行的主動與被動探測。 |
-| `core/net/proxy/loadbalancer.vr` | 輪詢（Round-robin）/ 隨機 / 加權最少連線（Weighted Least-Conn）。 |
-| `core/net/proxy/circuit_breaker.vr` | 三狀態 Hystrix 風格斷路器。 |
-| `core/net/proxy/retry.vr` | 具備預算上限的有界重試。 |
-| `core/net/proxy/rate_limit.vr` | 租戶感知權杖桶（token bucket）。 |
+`health_handlers(readiness)` 回傳存活（liveness）與就緒（readiness）處理器。存活處理器回傳 HTTP 200 與主體 `ok`。當每個已註冊的 `ReadinessCheck`（`is_ready()`、`name()`）皆通過且每個已繫結的關閉權杖皆為活躍狀態時，就緒處理器回傳 HTTP 200；否則依註冊順序回傳 HTTP 503 與每個檢查的名稱及狀態（關閉排空期間會加上 `draining=true` 前綴）。
 
-## 20 行內的 Hello world {#hello-world-in-20-lines}
+`readiness.add(check)` 註冊一項相依性（在輪詢檢查前會先釋放互斥鎖，避免暫停的探測器阻塞註冊作業）。`clone_handle()` 共用狀態，而 `bind_to_shutdown(&token)` 會立即開始觀察 `token`。
+
+## Hello world {#hello-world}
 
 ```verum
 @runtime(work_stealing)
 mount core.net.weft.{Router, Method, WeftApp, WeftRequest, resp_ok, resp_text};
-mount core.net.http.{Response, StatusCode};
+mount core.net.http.{Response};
 
 async fn hello(_req: WeftRequest) -> Response {
-    // `resp_ok()` 與 `resp_text(...)` 位於 `core.net.weft.response_ext`，
-    // 並封裝了 `Response.new(StatusCode.ok())`。
     resp_ok()
 }
 
-// 路徑參數可透過 `WeftRequest`（`path_param`、`path_param_int`、`query_param`）讀取，
-// 或經由 `core.net.weft.handler` 中的輔助提取器（`path_text`、`path_int`）取得。
 async fn echo_name(req: WeftRequest) -> Response {
     match req.path_param(&"name") {
         Maybe.Some(name) => resp_text(f"Hello, {name}!"),
@@ -131,36 +118,28 @@ async fn main() {
         .route("/", Method.Get, hello)
         .route("/hello/:name", Method.Get, echo_name);
 
-    // `bind` 會回傳 `Result<Server<H>, Text>` — 請先解包再呼叫 `serve`。
     let outcome = match WeftApp.new(app).bind("0.0.0.0:8080") {
         Result.Ok(server) => server.serve().await,
         Result.Err(e)     => Result.Err(e),
     };
     if let Result.Err(e) = outcome {
-        eprintln(&f"server stopped: {e}");
+        print(f"server stopped: {e}");
     }
 }
 ```
 
-:::note{title="Weft 處理器應回傳哪種 `Response`"}
-
-`core/net/weft/mod.vr` 會重新匯出 `core.net.http`：
-
-```verum
-public mount core.net.http.{Response, StatusCode, Method, Headers, Version};
-```
-
-請使用 `core.net.http.Response` 的建構方法——搭配 `StatusCode.ok()` 使用 `Response.new(status)`、`.status(code)`、`.body(bytes)`、`.header(name, value)`——或使用 `core.net.weft.response_ext` 的獨立函式（`resp_ok()`、`resp_text(body)`、`resp_json(body)`、`resp_status(status)`、`resp_with_header`、`resp_with_body_text`、`resp_with_body_bytes`）來建立回應。`Response` 本身並沒有 `Response.ok(...)` 或 `Response.text(...)` 靜態建構子；請勿將其與 `core.net.h3.request` 中接收 `List<Byte>` 的獨立 HTTP/3 回應型別 `H3Response.ok(body)` 混淆。
+:::note{title="在 Weft 中建構 HTTP 回應"}
+`core.net.weft` 重新匯出了 `core.net.http.{Response, StatusCode, Method, Headers, Version}`。請使用 `Response.new(status)` 搭配 `.status(...)` / `.body(...)` / `.header(...)`，或使用 `core.net.weft.response_ext` 自由函式（`resp_ok()`、`resp_text(body)`、`resp_json(body)`、`resp_status(status)`、`resp_with_header`、`resp_with_body_text`、`resp_with_body_bytes`）建構回應。`Response` 本身沒有 `Response.ok(...)` 或 `Response.text(...)` 靜態建構子（切勿與 `core.net.h3.request.H3Response` 混淆）。
 :::
 
-## 具備相依性注入、驗證與錯誤處理的 REST API {#rest-api-with-di-validation-errors}
+## 結合 DI、驗證與中介軟體的 REST API {#rest-api-with-di-validation-and-middleware}
+
+`ServiceBuilder.layer` 會**以參考方式**（`&L`）接受每個中介軟體層，因此請先在作用域內繫結各層再傳入 `&layer`：
 
 ```verum
 @runtime(work_stealing)
 mount core.net.weft.*;
 mount core.runtime.{SupervisorHandle, ChildSpec};
-// `SupervisorConfig` 是 `SupervisorHandle.root` 的參數型別；
-// 請從 `core.runtime.supervisor` 掛載它。
 mount core.runtime.supervisor.{SupervisorConfig};
 mount core.database.postgres.{PgAdapter, PgConfig};
 
@@ -172,14 +151,15 @@ context Database {
 }
 
 type ApiError is
-    | NotFound | Validation(Text) | Internal(Text) | Unauthorized;
+    | NotFound
+    | Validation(Text)
+    | Internal(Text)
+    | Unauthorized;
 
 implement IntoResponse for ApiError {
     fn into_response(self) -> Response {
         match self {
             ApiError.NotFound      => resp_not_found(),
-            // `resp_bad_request()` 不接受參數；請透過 `resp_with_body_text`
-            // 附加回應主體。
             ApiError.Validation(m) => resp_with_body_text(resp_bad_request(), m),
             _                      => resp_internal_error(),
         }
@@ -195,8 +175,7 @@ async fn get_user(req: WeftRequest)
         _ => return Result.Err(ApiError.Validation("id must be >= 1")),
     };
     let id: UserId = raw_id;
-    let user = find_user(id)
-        .map_err(|e| ApiError.Internal(f"{e}"))?;
+    let user = Database.find(id).await;
     match user {
         Maybe.Some(u) => Result.Ok(Json { inner: u }),
         Maybe.None    => Result.Err(ApiError.NotFound),
@@ -204,20 +183,21 @@ async fn get_user(req: WeftRequest)
 }
 
 async fn main() using [Config] {
-    // `layer` 屬於 `ServiceBuilder`，而非 `Router`：路由器是最內層的服務，
-    // 由建構器在外層包裹它。
     let router = Router.new()
         .route("/users/:id", Method.Get, get_user);
 
+    let tracing = TracingLayer.new();
+    let timeout = TimeoutLayer.ms(5_000);
+    let rate_limit = RateLimitLayer.new(1_000, 100);
+    let spiffe = SpiffeAuthLayer.jwt(load_trust_bundles());
+
     let app = ServiceBuilder.new(router)
-        .layer(TracingLayer.new())
-        .layer(TimeoutLayer.ms(5000))
-        .layer(RateLimitLayer.new(1000, 100))     // rps, burst
-        .layer(SpiffeAuthLayer.jwt(load_trust_bundles()))
+        .layer(&tracing)
+        .layer(&timeout)
+        .layer(&rate_limit)
+        .layer(&spiffe)
         .build();
 
-    // `SupervisorHandle` 是具體的監督者控制代碼（`root` 用於樹的頂層，
-    // `new` 用於子樹）。
     let root = SupervisorHandle.root(SupervisorConfig.one_for_one("api"));
 
     root.supervise(
@@ -242,13 +222,11 @@ async fn main() using [Config] {
 }
 ```
 
-## 五項核心特色能力 {#five-distinguishing-capabilities}
+## 五項核心特色 {#five-distinguishing-capabilities}
 
-這五根架構支柱共同組合成單一伺服器框架：
+### 1. 精化型別路徑驗證 {#1-refinement-typed-path-validation}
 
-### 1. 精化型別路由 {#1-refinement-typed-routes}
-
-`core.net.weft.refined_routes` 透過 `PathRefinement<T>`、工廠建構子（`int_between`、`text_one_of`、`slug`）以及受檢提取器（`refined_path_int`、`refined_path_text`），將 URL 擷取片段的提取銜接至 Verum 的精化型別：
+`core.net.weft.refined_routes` 將 `PathRefinement<T>` 規則（`int_between`、`text_one_of`、`slug` 或自訂述詞）與 `refined_path_int` 及 `refined_path_text` 配對使用：
 
 ```verum
 mount core.net.weft.{
@@ -264,84 +242,55 @@ async fn get_user(req: WeftRequest) -> Result<Response, ExtractRejection> {
     let id_rule  = int_between("id", 1, 1_000_000_000);
     let version: ValidApiVersion = refined_path_text(&req, &ver_rule)?;
     let id: UserId               = refined_path_int(&req, &id_rule)?;
-    // 一旦成功提取，依賴 `ValidApiVersion` 與 `UserId` 的下游程式碼
-    // 即在靜態層面滿足精化述詞。
     serve_user(version, id).await
 }
 ```
 
-### 2. 具計算屬性型別的中介軟體 {#2-effect-typed-middleware}
+### 2. 受屬性檢查的中介軟體 {#2-property-checked-middleware}
 
-計算屬性（`Pure`、`IO`、`Async`、`Fallible`、`Mutates`、`Spawns`、`FFI`）皆由編譯器推斷。`TracingLayer` 在其組合邏輯中必須為 `Pure`——若在 `wrap` 中暗中執行資料庫呼叫，便會滲漏進計算屬性集合並在編譯期遭拒絕。
+計算屬性（`Pure`、`IO`、`Async`、`Fallible`、`Mutates`、`Spawns`、`FFI`）皆由編譯器推斷。如 `TracingLayer.wrap` 這類中介軟體組合邏輯會維持為 `Pure`——在 `wrap` 內部執行隱藏的 I/O 會擴大其計算屬性集合，並在編譯時期被攔截。
 
-### 3. 請求競技場租約 {#3-request-arena-leases}
+### 3. 請求 Arena 租借與固定緩衝區集區 {#3-request-arena-leases-and-fixed-buffer-pools}
 
-`ArenaPool.acquire()` 會回傳一個 `ArenaLease`。該池的複製品會共用同一份可用清單與計數器。租約擁有其競技場（arena），而 `arena_mut()` 會在該租約的生命週期內借用它。
-
-釋放租約會重置其已用空間並遞增其世代編號。若可用清單仍有空間，下一個請求便可重複使用該競技場。當清單為空時進行取得操作，則會建立另一個競技場並遞增 `bursts_total()`。當多餘競技場的租約歸還時，緩衝池會將其銷毀。
-
-#### 固定緩衝區租約 {#fixed-buffer-leases}
-
-`BufferPool` 擁有一塊固定且已零初始化的位元組配置。其設定的槽位數量必須為正數，每個槽位至少須容納 4096 位元組，且總大小必須符合 `Int` 範圍。一旦所有槽位皆已租出，`acquire()` 會回傳 `Maybe.None`。釋放控制代碼會使其槽位再次可用。
-
-該池會為每個取得的槽位核發一個仿射型別 `BufferHandle`。將控制代碼指派給另一個繫結會轉移租約。透過借用該控制代碼可檢視或寫入槽位。當其擁有者離開作用域時，槽位便會再次變為可用。
-
-`BufferHandle.slot()` 會提供配置內的位元組偏移量與長度。`handle.write_at(data)` 會從輸入切片複製資料至槽位開頭，並回傳複製的位元組數（上限為槽位長度）。它接受對控制代碼的共享參考。呼叫端可在複製完成後重複使用或修改輸入資料。`build_iovecs()` 會依偏移量遞增順序為每個槽位回傳一個描述子。在使用這些描述子的 I/O 操作處於作用中期間，請保持該池存活。在 Linux 上，請先從同一個驅動程式取消登錄固定緩衝區，再釋放該池。
+- **`ArenaPool`**：`ArenaPool.acquire()` 會回傳一個 `ArenaLease`，其 `arena_mut()` 在租借生命週期內借用該 arena。卸除租借時會重設已使用的位元組、推進其 CBGR 世代，並將其歸還至可用清單（或釋放超出容量的突發 arena）。
+- **`BufferPool`**：擁有一個固定大小、零初始化的位元組區段（正數槽位數量，每個槽位 ≥ 4096 位元組），並發放仿射 `BufferHandle` 租借（耗盡時 `acquire()` 回傳 `Maybe.None`；卸除時歸還槽位）。`handle.slot()` 回報位元組偏移與長度、`handle.write_at(data)` 複製資料至槽位，而 `build_iovecs()` 則依升序偏移量回傳供固定緩衝區 I/O 使用的描述元。
 
 ### 4. 以監督者樹作為根架構 {#4-supervision-tree-as-the-root-architecture}
 
-`core.runtime.supervisor` 提供了完整的 OTP 策略（OneForOne / OneForAll / RestForOne）以及型別安全的 `ChildSpec` API。在 BEAM 生態系之外，大多數伺服器框架依賴手動 panic 復原（例如 Rust 中 Tokio 的 `JoinError::Panic`；Verum 自身的變體則為 `JoinError.Panicked`）。
+`core.runtime.supervisor` 提供具備型別化 `ChildSpec` 定義的 OTP 策略（`OneForOne`、`OneForAll`、`RestForOne`），避免在工作迴圈周圍撰寫臨時性的 panic 復原程式碼（`JoinError.Panicked`）。
 
 ### 5. Nursery 作用域連線 {#5-nursery-scoped-connections}
 
-每條連線都是一個 `core.async.nursery`。所有相關任務（讀取器、寫入器、心跳、每個串流的多工處理）皆為其子任務。該取消樹從建構上即防止游離任務的存活期超過連線本身。
+連線執行於 `core.async.nursery` 作用域內，因此讀取器、寫入器、心跳與串流任務共用同一棵取消樹，且存活時間絕不會超過其父連線。
 
 ## 效能目標 {#performance-targets}
 
 | 工作負載 | 目標 |
-|---|---|
-| 純文字 RPS（1 核心，1 連線） | >= 180k RPS |
-| 純文字 RPS（56 核心，5000 連線） | >= 20 M RPS |
-| Echo TCP 延遲 p50 / p99 | <= 20 us / <= 80 us |
+| --- | --- |
+| 明文 RPS（1 核心、1 連線） | >= 180k RPS |
+| 明文 RPS（56 核心、5000 連線） | >= 20 M RPS |
+| Echo TCP 延遲 p50 / p99 | <= 20 µs / <= 80 µs |
 | TLS 1.3 交握（冷啟動） | <= 2.5 ms |
-| TLS 1.3 恢復（0-RTT） | <= 500 us |
+| TLS 1.3 恢復（0-RTT） | <= 500 µs |
 | HTTP/2 多工（1000 串流） | >= 1.5 M req/s |
-| WebSocket 扇出（100k 訂閱者，1 msg/sec） | <= 50 ms p99 端對端 |
-| 每條閒置連線記憶體 | <= 8 KB |
-| 1M req/s 負載下的優雅重啟 | 0 遺失 |
+| WebSocket 扇出（100k 訂閱者、1 msg/sec） | <= 50 ms p99 端對端 |
+| 每條閒置連線記憶體占用 | <= 8 KB |
+| 1M req/s 下的優雅重啟 | 0 遺失 |
 
 ## 一致性狀態 {#conformance-status}
 
-覆蓋範圍依 API 與後端記錄於[網路驗證指南](/zh-tw/docs/verification/networking)與[一致性清單](https://github.com/verum-lang/verum/blob/main/core-tests/INVENTORY.md)。Weft、QUIC、TLS 與 HTTP 協定測試套件各有不同的開放路徑；單一框架的通過百分比會掩蓋這些差異。評估本頁範例時，請同時參考上述監聽器與關閉流程的限制。
+Weft 總覽套件追蹤於 [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft)（**regression-only**）。個別後端與協定的限制請參閱[網路驗證指南](/zh-tw/docs/verification/networking)。
 
-## Tier-0 直譯器網路功能 {#tier-0-interpreter-networking}
+## Tier-0 直譯器網路備註 {#tier-0-interpreter-networking-note}
 
-直譯器透過儲存於執行緒區域合成檔案描述子登錄檔中的 OS socket，實作了 `__tcp_*_raw` 與 `__udp_*_raw`。指令碼可透過這些內建原語綁定連接埠並提供流量服務：
+直譯器公開了以合成檔案描述子登錄表中之 OS Socket 支援的 `__tcp_*_raw` 與 `__udp_*_raw` 內建函式，供簡易 Tier-0 指令碼使用。透過 `core.net.tcp` 與非同步 I/O 引擎執行的完整 Weft 堆疊則鎖定 AOT 編譯；Tier-0 系統呼叫模擬（透過 `syscall_raw` 進行 `accept4`/`read`/`write`）並不可用。
 
-```verum
-mount core.intrinsics.runtime.os.{
-    __tcp_listen_raw, __tcp_accept_raw,
-    __tcp_recv_raw, __tcp_send_raw, __tcp_close_raw,
-};
-
-fn main() {
-    let listen_fd = __tcp_listen_raw(7878);
-    let conn_fd   = __tcp_accept_raw(listen_fd);
-    let req       = __tcp_recv_raw(conn_fd, 4096);
-    let _         = __tcp_send_raw(conn_fd, "HTTP/1.0 200 OK\r\n\r\nhello");
-    __tcp_close_raw(conn_fd);
-    __tcp_close_raw(listen_fd);
-}
-```
-
-完整的 Weft 堆疊——經由 `core/net/tcp.vr` 加上 io-engine 非同步層——是透過 AOT 編譯執行；目前不支援透過 `syscall_raw` 模擬的 Tier-0 系統呼叫（`accept4`、`read`、`write`）。
-
-## 相關文件 {#related-documentation}
+## 另請參閱 {#see-also}
 
 - [Service / Layer / ServiceBuilder](./service)
 - [Handler 與 FromRequest 提取器](./handler)
 - [Router](./router)
-- [`stdlib/net/quic/`](/zh-tw/docs/stdlib/net/quic/)
-- [`stdlib/net/tls/`](/zh-tw/docs/stdlib/net/tls/)
-- [`stdlib/net/http2/`](/zh-tw/docs/stdlib/http2)
-- [`stdlib/net/http3/`](/zh-tw/docs/stdlib/net/http3/)
+- [驗證路徑參數](./refined_routes)
+- [背壓控制與負載卸載](./backpressure)
+- [`core.net.proxy`](/zh-tw/docs/stdlib/proxy)
+- [`core.net.quic`](/zh-tw/docs/stdlib/net/quic/)、[`core.net.tls13`](/zh-tw/docs/stdlib/net/tls/)、[`core.net.http2`](/zh-tw/docs/stdlib/http2)、[`core.net.http3`](/zh-tw/docs/stdlib/net/http3/)

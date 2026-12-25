@@ -4,8 +4,10 @@ title: Dokumentacja API — układ
 description: Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout, układ responsywny.
 locale: "pl"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "ad7094700fe21787"
+canonicalSha256: "44372f3b56c901c6"
 slug: "/pl/docs/stdlib/term/reference/api-layout"
+status: partial
+status_detail: "core-tests/term/layout/constraint ma częściowe pokrycie w interpreterze; zestawy rect, flex i grid pozostają niezweryfikowane."
 ---
 
 # Dokumentacja API — układ {#api-reference-layout}

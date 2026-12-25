@@ -1,80 +1,66 @@
 ---
 sidebar_position: 1
-title: "core.net.h3 — HTTP/3 + QPACK"
-description: "HTTP/3 thuần Verum (RFC 9114) + QPACK (RFC 9204) + độ ưu tiên mở rộng (RFC 9218) — lớp giao diện client và server trên tầng truyền tải core.net.quic."
+title: "core.net.h3 & core.net.http3 — HTTP/3 + QPACK"
+description: "HTTP/3 thuần Verum (RFC 9114), QPACK (RFC 9204), độ ưu tiên mở rộng (RFC 9218), server push, truyền phát luồng và WebTransport trên nền QUIC."
+status: partial
+status_detail: "core.net.h3.error và core.net.http3.qpack đã ổn định dưới trình thông dịch; các bộ kiểm thử bao quát net/h3 và net/http3 ở mức một phần với các kiểm tra AOT có mục tiêu, trong khi các bộ kiểm thử con chi tiết cho QPACK, priority, frame và push vẫn chưa được kiểm chứng."
 locale: "vi"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "81a44d8a5e5e26ed"
+canonicalSha256: "a962daa3af252992"
 slug: "/vi/docs/stdlib/net/http3"
 ---
 
-# `core.net.h3` — HTTP/3 + QPACK {#core-net-h3-http-3-qpack}
+# `core.net.h3` & `core.net.http3` — HTTP/3 + QPACK {#core-net-h3-core-net-http3-http-3-qpack}
 
-Một bản triển khai thuần Verum của HTTP/3, nén tiêu đề QPACK, và
-lược đồ độ ưu tiên mở rộng:
+Ngăn xếp HTTP/3 thuần Verum (**Vòng 5 — domain** trong `core/rings.toml`) triển khai HTTP/3, nén tiêu đề QPACK, độ ưu tiên mở rộng, server push, bộ ghi phản hồi dạng luồng và WebTransport trên nền [`core.net.quic`](/vi/docs/stdlib/net/quic/).
 
-| Đặc tả | Tiêu đề | Phạm vi |
-|--------|---------|---------|
-| [RFC 9114](https://datatracker.ietf.org/doc/html/rfc9114) | HTTP/3 | Tầng khung, SETTINGS, luồng, yêu cầu, phản hồi |
-| [RFC 9204](https://datatracker.ietf.org/doc/html/rfc9204) | QPACK: Field Compression for HTTP/3 | Bảng tĩnh + bảng động, trạng thái bộ mã hóa và bộ giải mã |
-| [RFC 9218](https://datatracker.ietf.org/doc/html/rfc9218) | Extensible Prioritization Scheme for HTTP | Header `priority` / khung `PRIORITY_UPDATE` |
-| [RFC 7541 App B](https://datatracker.ietf.org/doc/html/rfc7541) | Bảng Huffman | Tái sử dụng bởi mã hóa chuỗi của QPACK |
+## Đối chiếu đặc tả {#specification-alignment}
 
-`core.net.h3` cung cấp bộ mã hóa/giải mã khung RFC 9114, bộ mã hóa/giải mã QPACK RFC 9204,
-độ ưu tiên RFC 9218, và máy trạng thái giao thức trên nền
-[`core.net.quic`](/vi/docs/stdlib/net/quic/). Song song với đó, `core.net.http3`
-xuất ra runtime `Http3Client` và `Http3Server` thuần Verum chạy trực tiếp
-trên `core.net.quic.{QuicConnection, QuicListener, QuicStream}`, tái sử dụng
-`core.net.h3.qpack` cho việc nén tiêu đề. Tầng QUIC cung cấp các
-luồng; các khung HTTP/3 chảy bên trong chúng, và QPACK sử dụng một cặp luồng
-một chiều dành riêng cho mỗi chiều theo quy định của RFC.
+| Đặc tả | Tên | Phạm vi |
+| --- | --- | --- |
+| [RFC 9114](https://datatracker.ietf.org/doc/html/rfc9114) | HTTP/3 | Bộ mã hóa/giải mã khung, `SETTINGS`, luồng điều khiển/push một chiều, yêu cầu, phản hồi, server push |
+| [RFC 9204](https://datatracker.ietf.org/doc/html/rfc9204) | QPACK: Field Compression for HTTP/3 | Bảng tĩnh 99 mục, bảng động, số nguyên có tiền tố, luồng encoder/decoder, phần trường (field sections) |
+| [RFC 9218](https://datatracker.ietf.org/doc/html/rfc9218) | Extensible Prioritization Scheme for HTTP | Header `priority`, khung `PRIORITY_UPDATE`, thứ tự `H3Priority` |
+| [RFC 7541 App B](https://datatracker.ietf.org/doc/html/rfc7541) | Bảng Huffman | Bộ mã hóa/giải mã Huffman chuẩn tắc dùng chung cho HPACK và QPACK |
+
+## `core.net.h3` so với `core.net.http3` {#core-net-h3-vs-core-net-http3}
+
+Ngăn xếp HTTP/3 được tách thành hai không gian tên phối hợp:
+
+- **`core.net.h3`** là **động cơ giao thức không phụ thuộc I/O**: các khung dây RFC 9114 (`H3Frame`), `H3Settings`, máy trạng thái `H3Connection`, `H3Request`/`H3Response`, đầy đủ các codec QPACK (`static_table`, `dynamic_table`, `integer`, `huffman`, `instructions`, `encoder`, `decoder`, `session`), độ ưu tiên RFC 9218 (`H3Priority`), server push (`PushEmitter`), truyền phát luồng có áp lực ngược (`H3DataSink`/`H3StreamingResponse`), nguyên thủy phiên WebTransport (`WtSession`), và mặt tiền giao thức định kiểu (`H3Client`/`H3Server`).
+- **`core.net.http3`** là **tầng runtime QUIC trực tiếp** được xây dựng ngay trên `core.net.h3` và `core.net.quic.{QuicConnection, QuicListener, QuicStream}`: mô-đun xuất `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`, `Http3RequestHandle`, `ALPN = "h3"`, cùng các bộ điều hợp `QpackEncoder`/`QpackDecoder` nhận các giá trị `HeaderField` của HTTP/2.
+
+Hãy dùng `core.net.http3.{Http3Client, Http3Server}` khi mở các kết nối mạng QUIC thực tế. Hãy dùng trực tiếp `core.net.h3.*` khi điều khiển một giao vận tùy chỉnh, kiểm thử tất định, hoặc nhúng các codec HTTP/3 và QPACK vào proxy và khung như `core.net.weft.{h3, http3}`.
 
 ## Bản đồ mô-đun {#module-map}
 
-| Thành phần | Mô-đun | Các kiểu chính |
-|------------|--------|----------------|
-| Tầng khung (DATA / HEADERS / SETTINGS / CANCEL_PUSH / …) | `core.net.h3.frame` | `H3Frame`, `H3FrameError` |
-| Thiết lập | `core.net.h3.settings` | `H3Settings`, `H3SettingsId` |
-| Yêu cầu / phản hồi | `core.net.h3.request` | `H3Request`, `H3Response`, `H3Method` |
-| Giao diện client | `core.net.h3.client` | `H3Client`, `ClientOptions`, `H3ClientError` |
-| Giao diện server | `core.net.h3.server` | `H3Server`, `ServerOptions`, `H3Handler`, `H3ServerError` |
-| Trình điều khiển kết nối | `core.net.h3.connection` | `H3Connection`, `new_client`, `new_server`, `on_bidi_stream` |
-| Độ ưu tiên (RFC 9218) | `core.net.h3.priority` | `Priority`, `Urgency`, `Incremental` |
-| Bộ mã hóa QPACK | `core.net.h3.qpack.encoder` | `encode_field_section` |
-| Bộ giải mã QPACK | `core.net.h3.qpack.decoder` | `decode_field_section`, `QpackHeaderField` |
-| Bảng tĩnh QPACK (99 mục) | `core.net.h3.qpack.static_table` | `STATIC_TABLE_SIZE`, `get`, `find` |
-| Bảng động QPACK | `core.net.h3.qpack.dynamic_table` | `DynamicTable`, dung lượng + loại bỏ (eviction) |
-| Huffman (RFC 7541 App B) | `core.net.h3.qpack.huffman` | `encode`, `decode`, bảng chuẩn tắc |
-| Lỗi | `core.net.h3.error` | `H3Error`, `H3ErrorCode` |
-| Client runtime QUIC trực tiếp | `core.net.http3.client` | `Http3Client`, `Http3Response` |
-| Server runtime QUIC trực tiếp | `core.net.http3.server` | `Http3Server`, `Http3Request`, `Http3RequestHandle` |
-| Đóng khung & QPACK HTTP/3 lúc chạy | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `QpackEncoder`, `QpackDecoder`, `Http3Error` |
+| Mối quan tâm | Mô-đun | Kiểu & hàm chính |
+| --- | --- | --- |
+| Bộ mã hóa/giải mã khung | `core.net.h3.frame` | `H3Frame`, `H3FrameError`, `UniStreamType`, `encode_frame`, `decode_frame` |
+| Thiết lập | `core.net.h3.settings` | `H3Settings`, `defaults`, `with_field_section_limit`, `from_entries`, `to_entries` |
+| Yêu cầu / phản hồi | `core.net.h3.request` | `H3Request`, `H3Response`, `H3Method`, `parse_request_from_fields`, `parse_response_from_fields` |
+| Máy trạng thái kết nối | `core.net.h3.connection` | `H3Connection`, `H3Role`, `H3Phase`, `StreamWrite`, `new_client`, `new_server`, `on_bidi_stream`, `on_uni_stream` |
+| Độ ưu tiên (RFC 9218) | `core.net.h3.priority` | `H3Priority`, `PriorityUpdate`, `PriorityUpdateTarget`, `PriorityParseError`, `parse_header`, `encode_header` |
+| Server push (RFC 9114 §4.6) | `core.net.h3.push` | `PushEmitter`, `PushReservation`, `PushError`, `PUSH_STREAM_TYPE` |
+| Thân truyền phát luồng | `core.net.h3.streaming` | `H3DataSink`, `H3DataDrain`, `H3StreamWriter`, `H3StreamingResponse`, `BytesWriter`, `CallbackWriter` |
+| WebTransport | `core.net.h3.webtransport` | `SessionId`, `WtConnectRequest`, `WtSession`, `WtBidirectional`, `WtUnidirectional`, `WebTransportHandler` |
+| Bộ mã hóa / giải mã QPACK | `core.net.h3.qpack.{encoder, decoder}` | `encode_field_section`, `decode_field_section`, `QpackHeaderField` |
+| Phiên QPACK | `core.net.h3.qpack.session` | `QpackSession`, `QpackProgress` |
+| Bảng QPACK | `core.net.h3.qpack.{static_table, dynamic_table}` | `STATIC_TABLE_SIZE` (`99`), `get`, `find`, `DynamicTable`, `DynEntry` |
+| Nguyên thủy dây QPACK | `core.net.h3.qpack.{instructions, integer, huffman}` | Chỉ thị luồng encoder/decoder, số nguyên có tiền tố RFC 9204 §4.1.1, Huffman RFC 7541 §B |
+| Mặt tiền giao thức | `core.net.h3.{client, server}` | `H3Client`, `ClientOptions`, `H3Server`, `ServerOptions`, `H3Handler` |
+| Lỗi | `core.net.h3.error` | `H3Error`, `H3ErrorCode` (`H3_NO_ERROR` .. `H3_VERSION_FALLBACK`, các mã QPACK `0x0200`–`0x0202`) |
+| Máy khách runtime QUIC trực tiếp | `core.net.http3.client` | `Http3Client`, `Http3Response` |
+| Máy chủ runtime QUIC trực tiếp | `core.net.http3.server` | `Http3Server`, `Http3Request`, `Http3RequestHandle` |
+| Bộ điều hợp runtime | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `QpackEncoder`, `QpackDecoder`, `Http3Error`, `Http3ErrorCode` |
 
 ## Dữ liệu yêu cầu và phản hồi {#request-and-response-data}
 
-`H3Request.get(authority, path)` và `H3Request.post(authority, path, body)`
-tạo các yêu cầu. Gọi `with_header(name, value)` để nối thêm một trường. Một `H3Response` trả về
-cung cấp mã trạng thái, các header theo thứ tự, các byte phần thân và phần đuôi (trailers).
-Mỗi `QpackHeaderField` có các trường công khai `name` và `value`. Các tên lặp lại
-giữ nguyên thứ tự chèn của chúng.
-
-`H3Request.body_bytes()` mượn phần tải trọng. Việc tiêu thụ một yêu cầu bằng
-`into_parts()` trả về phương thức, scheme, authority, đích yêu cầu, các trường thông thường
-và phần thân, theo đúng thứ tự đó. Weft tách đích yêu cầu tại dấu `?` đầu tiên.
-Hai đích `/cogs` và `/cogs?` lần lượt tạo ra một truy vấn vắng mặt và một truy vấn rỗng.
-Phần authority của HTTP/3 cung cấp giá trị `host`. Các trường header lặp lại khác
-giữ nguyên thứ tự của chúng. Phương thức mở rộng `TRACE` ánh xạ tới
-`Method.Trace`, và một phương thức không được hỗ trợ trả về `WeftError.MethodNotAllowed`.
-
-Để cung cấp các trường lặp lại trong phản hồi, hãy nối từng giá trị vào một `Headers`
-và truyền vào `Response.with_headers(headers)`. Phép chuyển đổi Weft bảo toàn
-mã trạng thái, các trường theo thứ tự và phần thân. Trên macOS, trình biên dịch mã gốc từ chối một
-phép chuyển đổi đọc mảng đóng gói (packed array) xuyên qua luồng điều khiển; trình thông dịch
-thực thi được phép chuyển đổi tương tự.
+`H3Request.get(authority, path)` và `H3Request.post(authority, path, body)` khởi tạo yêu cầu, còn `.with_header(name, value)` nối thêm các trường theo đúng thứ tự chèn. Mỗi `QpackHeaderField` phơi bày các trường công khai `name` và `value`. `H3Request.body_bytes()` mượn payload, và `into_parts()` tiêu thụ yêu cầu thành `(method, scheme, authority, target, headers, body)`.
 
 ```verum
-mount core.net.h3.request.H3Response;
-mount core.net.h3.qpack.QpackHeaderField;
+mount core.net.h3.request.{H3Response};
+mount core.net.h3.qpack.{QpackHeaderField};
 
 fn example_response() -> H3Response {
     let mut response = H3Response.status(404_u16)
@@ -87,135 +73,75 @@ fn example_response() -> H3Response {
 }
 ```
 
-`H3Connection.send_response(stream_id, &response)` xếp hàng một khung HEADERS
-với `:status` đứng đầu, một khung DATA cho phần thân không rỗng, và một khung HEADERS thứ hai
-cho phần đuôi không rỗng. Lệnh ghi được xếp hàng mang cờ FIN. Để lấy ra
-các byte luồng đã mã hóa, hãy gọi `drain_outbound()`.
+`H3Connection.send_response(stream_id, &response)` xếp hàng đợi một khung `HEADERS` bắt đầu bằng `:status`, một khung `DATA` cho các payload khác rỗng, và một khung `HEADERS` ở cuối cho phần trailer khác rỗng với cờ `FIN` được bật. Gọi `drain_outbound()` và `StreamWrite.into_parts()` để rút ra `(stream_id, bytes, fin)`. Đầu bên kia có thể giao các byte tăng dần; `take_request()` và `take_response(stream_id)` trả về các thông điệp đã hoàn tất đúng một lần sau `FIN`. Các phản hồi thông tin `1xx` giữ cho luồng mở để đón phản hồi cuối cùng, trong khi khung `DATA` đến trước `HEADERS` ban đầu hoặc `FIN` giữa khung sẽ trả về lỗi giao thức.
 
-Gọi `into_parts()` trên mỗi `StreamWrite` đầu ra để lấy mã luồng,
-các byte và cờ FIN của nó. Bên đối tác có thể nhận khung từng byte một.
-`take_request()` và `take_response(stream_id)` bàn giao các thông điệp hoàn chỉnh
-một lần, sau khi có FIN. Các phản hồi thông tin (informational responses) giữ luồng mở cho phản hồi
-cuối cùng. Các trường đuôi của một phản hồi tách biệt khỏi các header
-ban đầu của nó. Khung DATA xuất hiện trước các header ban đầu và cờ FIN nằm giữa một khung dở dang
-đều là lỗi. Các đường dẫn gửi và nhận này thực thi trong trình thông dịch; trên
-macOS, biên dịch mã gốc dừng lại ở mảng làm việc kích thước cố định của bộ giải mã Huffman.
+Khi bắc cầu sang Weft (`core.net.weft.h3_conversion`), đích yêu cầu được tách tại dấu `?` đầu tiên (phân biệt trường hợp thiếu query `/cogs` với query rỗng `/cogs?`), authority ánh xạ tới `host`, các header lặp lại bảo toàn thứ tự, `TRACE` ánh xạ tới `Method.Trace`, và các phương thức không nhận diện được trả về `WeftError.MethodNotAllowed`.
 
-## Thiết lập kết nối và truyền tải {#connection-settings-and-transport}
+:::note{title="Ghi chú trình biên dịch mã gốc macOS"}
+Các đường dẫn chuyển đổi phản hồi HTTP/3 và giải mã Huffman của QPACK chạy trên trình thông dịch; biên dịch AOT mã gốc macOS hiện từ chối mảng làm việc kích thước cố định của bộ giải mã Huffman và các thao tác đọc mảng đóng gói xuyên qua luồng điều khiển trong phép chuyển đổi Weft.
+:::
 
-`H3Settings.defaults()` để giới hạn kích thước phần trường ở trạng thái không chỉ định.
-Dùng `with_field_section_limit(maximum)` để công bố một giới hạn hữu hạn,
-bao gồm cả giá trị 0. Truyền cấu hình thiết lập thu được vào `ClientOptions.with_settings`
-hoặc `ServerOptions.with_settings`. Kết nối ghi chúng vào khung đầu tiên
-trên luồng điều khiển. Xem [Khung HTTP/3](/vi/docs/stdlib/net/http3/frames).
+## Thiết lập kết nối và mặt tiền giao vận {#connection-settings-and-transport-facades}
 
-Trình điều khiển kết nối HTTP/3 tiếp nhận các byte luồng QUIC và xếp hàng các thao tác
-ghi đầu ra. Client bậc cao phân giải một đối tác và xây dựng trạng thái HTTP/3.
-Thao tác đọc tầng truyền tải của nó trả về một lô rỗng và thao tác ghi loại bỏ lô đó,
-do vậy một yêu cầu qua lớp giao diện này không nhận được phản hồi mạng.
-`H3Server.bind` mở một điểm cuối UDP và trả về lỗi gắn kết (bind error) cho địa chỉ
-không hợp lệ hoặc cổng đang bị chiếm dụng. Truyền cổng 0 để yêu cầu một cổng khả dụng,
-đọc địa chỉ đã gắn kết bằng `local_addr()`, và giải phóng nó bằng `close().await`.
-Mỗi yêu cầu hoàn chỉnh được gọi bộ xử lý (handler) đúng một lần. Server đọc phần thân từ luồng QUIC đã xác thực và gửi các header và phần thân phản hồi trên chính luồng đó. Listener giải phóng socket của nó khi tác vụ sở hữu nó bị hủy.
+- `H3Settings.defaults()` lược bỏ `MAX_FIELD_SECTION_SIZE` (`0x06`); gọi `with_field_section_limit(max)` để công bố giới hạn tường minh (kể cả `0`). Truyền thiết lập vào `ClientOptions.with_settings` hoặc `ServerOptions.with_settings`.
+- Trong `core.net.h3`, `H3Server.bind` mở một điểm cuối UDP thực sự (`port 0` cấp phát một cổng tạm, kiểm tra qua `local_addr()`, giải phóng qua `close().await`), điều phối từng yêu cầu hoàn chỉnh tới một bao đóng (`run`) hoặc `H3Handler.serve` (`run_with`). Ngược lại, `core.net.h3.client.H3Client` hiện nối một cặp đọc/ghi giao vận giả lập (stub) — hãy dùng **`core.net.http3.Http3Client`** cho I/O máy khách QUIC trực tiếp trên UDP.
+- Cả hai hàm tạo máy khách đều xác thực URL HTTPS có tên máy chủ (mặc định cổng `443`, xử lý địa chỉ IPv6 trong ngoặc vuông, lược bỏ userinfo và path khỏi `:authority`) và từ chối dữ liệu sớm nối lại vượt quá hạn mức của vé phiên trước khi phân giải đầu bên kia.
 
-Cả hai hàm tạo client đều yêu cầu một URL HTTPS có host. Chúng sử dụng cổng 443 khi authority lược bỏ cổng và giữ nguyên cổng tường minh trong authority HTTP. Một chuỗi IPv6 đặt trong ngoặc vuông được phân tích cục bộ. Thông tin người dùng và đường dẫn yêu cầu được loại khỏi authority. Hàm tạo khôi phục phiên (resumed constructor) từ chối dữ liệu sớm (early data) lớn hơn hạn mức của vé phiên trước khi phân giải đối tác.
+## QPACK (`core.net.h3.qpack` & `core.net.http3.qpack`) {#qpack-core-net-h3-qpack-core-net-http3-qpack}
 
-Client bậc cao cung cấp `get(path)`, `post(path, content_type, body)`
-và `send(&request)`. Server chấp nhận một closure qua `run(handler)` hoặc
-một bản triển khai của `H3Handler.serve(&self, req)` qua `run_with(handler)`.
+[QPACK](/vi/docs/stdlib/net/http3/qpack) nén các header bằng bảng tĩnh 99 mục, chuỗi literal/Huffman, và một bảng động tùy chọn được đồng bộ hóa qua các luồng encoder và decoder một chiều chuyên biệt.
 
-## QPACK {#qpack}
+- Để đóng khung chỉ dùng bảng tĩnh không trạng thái, hãy dùng `encode_field_section` / `decode_field_section` (hoặc `QpackSession.new(0, 0)`).
+- Để nén bằng bảng động, hãy khởi tạo `QpackSession.new(encoder_cap, decoder_cap)` (hoặc `core.net.http3.qpack.{QpackEncoder, QpackDecoder}`) và trao đổi các bản cập nhật encoder cùng xác nhận decoder theo đúng thứ tự. Khi giải mã trả về `QpackProgress.Blocked`, hãy giữ lại khối header và thử lại sau khi áp dụng thêm các byte từ luồng encoder.
 
-[QPACK](./qpack.md) mã hóa các trường header HTTP bằng bảng tĩnh 99 mục,
-chuỗi nguyên văn và bảng động tùy chọn. Bộ mã hóa gửi các thay đổi bảng
-trên một luồng riêng biệt. Một phần trường có thể tới trước một mục mà nó cần.
+## Độ ưu tiên (`core.net.h3.priority`) {#priorities-core-net-h3-priority}
 
-### Một phiên, cả hai chiều {#one-session-both-directions}
-
-Sử dụng `core.net.h3.qpack.QpackSession` khi bạn tự quản lý cả hai luồng điều khiển.
-Đối số đầu tiên của `new` giới hạn bảng bộ mã hóa và đối số thứ hai giới hạn
-bảng bộ giải mã. Khi cả hai dung lượng đều đặt bằng 0, `encode_field_section`
-và `decode_field_section` hoạt động mà không cần lưu lượng nào trên luồng điều khiển.
-
-Đối với các tham chiếu động, hãy đặt dung lượng bộ mã hóa rồi gọi `encode_stream`
-và `decode_stream` kèm mã luồng và giới hạn số luồng bị chặn. Trao đổi
-các bản cập nhật bộ mã hóa và phản hồi bộ giải mã theo đúng thứ tự. Khi quá trình giải mã trả về
-`QpackProgress.Blocked`, hãy giữ lại khối dữ liệu gốc và thử lại sau khi xử lý
-các bản cập nhật bộ mã hóa. Bên gọi tự lên lịch thử lại và hủy bỏ.
-
-### Độ bao phủ kiểm thử đáp án biết trước {#known-answer-test-coverage}
-
-| Bài kiểm thử | Tệp |
-|--------------|-----|
-| Bảng tĩnh — 99 mục + từ chối ngoài phạm vi | `vcs/specs/L2-standard/net/h3/qpack_static_table_coverage.vr` |
-| Khứ hồi Huffman (RFC 7541 §C.4 + kiểm thử tải 256-byte) | `vcs/specs/L2-standard/net/h3/qpack_huffman_roundtrip.vr` |
-| Khứ hồi bộ mã hóa/giải mã (4 biến thể biểu diễn) | `vcs/specs/L2-standard/net/h3/qpack_encoder_decoder_roundtrip.vr` |
-
-## Độ ưu tiên {#priorities}
-
-`core.net.h3.priority` phân tích header `priority` (RFC 9218
-§4) và khung `PRIORITY_UPDATE` (§6). Độ ưu tiên mang theo hai
-tham số:
-
-- `u` — **mức khẩn cấp (urgency)**, số nguyên 0–7 (0 là cao nhất), mặc định 3.
-- `i` — **gia tăng (incremental)**, giá trị boolean, mặc định `false`. Khi bằng `true`,
-  server có thể xen kẽ các đoạn DATA từ nhiều yêu cầu
-  đồng thời có cùng mức khẩn cấp.
+`H3Priority` mô hình hóa mức khẩn cấp theo RFC 9218 (`0..=7`, `0` cao nhất, mặc định `3`) và chế độ truyền gia tăng (`Bool`, mặc định `false`). Các trường của nó là riêng tư; đọc chúng qua `urgency(&self) -> UInt8`, `is_incremental(&self) -> Bool`, và so sánh thứ tự ưu tiên với `beats(&self, other: &H3Priority) -> Bool`:
 
 ```verum
-// Kiểu là `H3Priority`, còn `urgency` / `incremental` là CÁC TRƯỜNG (FIELDS),
-// không phải phương thức truy cập. Không có kiểu `Urgency` — mức khẩn cấp là một
-// `UInt8` trong 0..7 (0 = cao nhất, mặc định 3) theo RFC 9218 §4.1.
 mount core.net.h3.priority.{H3Priority, parse_header};
 
-// `parse_header` là một hàm TỰ DO và nhận GIÁ TRỊ header thô dưới dạng
-// byte, không phải Text — không có `H3Priority.parse`.
-let p = parse_header(&"u=1, i".as_bytes())
-    .unwrap_or(H3Priority.default());
-let _ = (p.urgency, p.incremental);        // UInt8, Bool
+fn inspect_priority() {
+    let p = parse_header("u=1, i".as_bytes())
+        .unwrap_or(H3Priority.default());
+
+    assert_eq(p.urgency(), 1_u8);
+    assert(p.is_incremental());
+    assert(p.beats(&H3Priority.default()));
+}
 ```
 
-Độ ưu tiên là gợi ý — bộ lập lịch phía server sử dụng chúng để sắp xếp thứ tự
-các khung DATA đầu ra nhưng không bắt buộc phải tuân theo (theo §5).
+`H3Priority` mang tính tư vấn; các bộ lập lịch và `core.net.weft.h3_priority.PrioritySlot` của Weft tiêu thụ nó một cách tường minh.
 
-## Hợp đồng tinh chỉnh {#refinement-contracts}
-
-Các bất biến của H3 (phần lớn H3 là thao tác dịch chuyển mức byte, nhưng bảng động QPACK
-mang một bất biến):
+## Các bất biến giao thức {#protocol-invariants}
 
 | Bất biến | Mô-đun |
-|----------|--------|
-| Kích thước bảng động ≤ dung lượng đã thương lượng | `qpack.dynamic_table` |
-| Cây Huffman của khung HEADERS đúng dạng (RFC 7541 Phụ lục B) | `qpack.huffman` |
-| Mã luồng điều khiển < 4 (dành riêng) | `connection` |
+| --- | --- |
+| Dung lượng byte của bảng động không bao giờ vượt quá sức chứa đã thương lượng; các mục đang được tham chiếu không bị đẩy ra | `core.net.h3.qpack.dynamic_table` |
+| Bộ giải mã Huffman chuẩn tắc RFC 7541 Phụ lục B từ chối ký hiệu EOS và phần đệm không hợp lệ | `core.net.h3.qpack.huffman` |
+| Các kiểu luồng một chiều control, push và QPACK được xác thực trước khi điều phối khung | `core.net.h3.{frame, connection}` |
 
 ## Các trang chuyên sâu {#deep-dive-pages}
 
-- [Khung (RFC 9114 §7)](/vi/docs/stdlib/net/http3/frames) — toàn bộ 7 loại khung chính xác từng byte,
-  tính hợp lệ trên luồng điều khiển so với luồng yêu cầu, các định danh SETTINGS.
-- [QPACK (RFC 9204)](/vi/docs/stdlib/net/http3/qpack) — bảng tĩnh + bảng động, bộ mã hóa/giải mã
-  số nguyên có tiền tố, Huffman, chỉ thị luồng bộ mã hóa / bộ giải mã, các phần trường.
-- [Độ ưu tiên (RFC 9218)](/vi/docs/stdlib/net/http3/priority) — H3Priority, khung PRIORITY_UPDATE,
-  phân tích Structured-Header.
-- [Đẩy từ server (§4.6 + §7.2.5)](/vi/docs/stdlib/net/http3/server-push) — PushEmitter,
-  vòng đời `push_id`, `MAX_PUSH_ID` / `CANCEL_PUSH`.
+- [Khung (RFC 9114 §7)](/vi/docs/stdlib/net/http3/frames) — toàn bộ biến thể khung, tiền tố kiểu luồng, quy tắc hợp lệ, các ID `SETTINGS`, `GOAWAY`.
+- [QPACK (RFC 9204)](/vi/docs/stdlib/net/http3/qpack) — số nguyên có tiền tố, bảng tĩnh/động, chỉ thị luồng encoder/decoder, codec Huffman, API phiên.
+- [Độ ưu tiên (RFC 9218)](/vi/docs/stdlib/net/http3/priority) — `H3Priority`, `PriorityUpdate`, phân tích Structured-Header và `PrioritySlot` của Weft.
+- [Server push (RFC 9114 §4.6)](/vi/docs/stdlib/net/http3/server-push) — `PushEmitter`, `PushReservation`, `MAX_PUSH_ID` và `CANCEL_PUSH`.
 
 ## Trạng thái {#status}
 
-`core.net.h3` và `core.net.http3` cung cấp bộ mã hóa/giải mã khung HTTP/3 thuần Verum,
-các thành phần cơ bản QPACK bảng tĩnh và bảng động, bộ phân tích độ ưu tiên RFC 9218,
-bộ phát đẩy từ server (server push emitter), và các lớp giao diện client/server. Độ bao phủ tuân thủ
-trên `net/h3` và `net/http3` ở mức một phần, với độ bao phủ trình thông dịch
-cho các bộ kiểm thử khung, QPACK, độ ưu tiên và đẩy từ server cùng các bài kiểm tra AOT mã gốc
-có mục tiêu (loại khung, varint, DATA, GOAWAY, SETTINGS, và
-tiền tố luồng điều khiển). Phiên QPACK bảng động yêu cầu
-bên gọi tự lên lịch tường minh cho các luồng bị chặn, và việc biên dịch mã gốc trên macOS gặp phải
-các giới hạn hạ thấp (lowering) đối với mảng đóng gói và mảng làm việc Huffman đã nêu ở trên.
-Hãy tham khảo `core-tests/INVENTORY.md` để xem từng dòng trạng thái tuân thủ của mỗi mô-đun con.
+| Mô-đun con | Trạng thái | Bộ kiểm thử tuân thủ |
+| --- | --- | --- |
+| `core.net.h3` (bao quát) | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.h3.error` | **stable** | [core-tests/net/h3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3/error) |
+| `core.net.http3` (bao quát) | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
+| `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |
+| `core.net.h3.{frame, priority, push}` & `core.net.h3.qpack.*` | **unverified** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.http3.error` | **unverified** | [core-tests/net/http3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/error) |
 
 ## Xem thêm {#see-also}
 
-- [`core.net.quic`](/vi/docs/stdlib/net/quic/) — tầng truyền tải mà HTTP/3 chạy bên trên.
-- [`core.net.tls13`](/vi/docs/stdlib/net/tls/) — bắt tay TLS 1.3 được QUIC sử dụng.
-- [`core.net.weft`](/vi/docs/stdlib/net/weft/overview) — phần mềm trung gian (ngắt
-  mạch, thử lại, giới hạn tốc độ) nằm phía trên H3 ở phía server.
+- [`core.net.quic`](/vi/docs/stdlib/net/quic/) — giao vận QUIC v1 chuyên chở các luồng HTTP/3.
+- [`core.net.tls13`](/vi/docs/stdlib/net/tls/) — bắt tay TLS 1.3 thương lượng ALPN `"h3"`.
+- [`core.net.http2`](/vi/docs/stdlib/http2) — HTTP/2 + HPACK dùng chung bảng mã Huffman.
+- [`core.net.weft`](/vi/docs/stdlib/net/weft/overview) — khung máy chủ HTTP tích hợp các trình xử lý và độ ưu tiên HTTP/3.

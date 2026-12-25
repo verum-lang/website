@@ -3,510 +3,137 @@ sidebar_position: 6
 title: "hash — skróty pogrupowane według gwarancji"
 description: "checksum / fast / crypto / legacy. Te cztery kategorie nie są wymienne, a wiersz mount mówi wprost, na której z nich polegasz."
 status: unverified
+status_detail: "Implementacje w czystym Verum w podmodułach checksum, fast, crypto i legacy. Poszczególne zestawy testów algorytmów pozostają niezweryfikowane w inwentarzu zgodności; sprawdzenia znanych odpowiedzi w interpreterze obejmują SHA-256."
 locale: "pl"
 canonicalId: "stdlib/hash"
-canonicalSha256: "f84b4b37991587a6"
+canonicalSha256: "053c896c8ee0fcfc"
 slug: "/pl/docs/stdlib/hash"
 ---
 
 # `core.hash` — funkcje skrótu pogrupowane według gwarancji {#core-hash-hash-functions-grouped-by-the-guarantee-they-give}
 
+**Ring 1.5 (`byte-primitive`) — skróty bajtowe w czystym Verum bez zależności od platformy ani wywołań systemowych**
+
 Funkcję skrótu wybiera się według potrzebnej własności, a cztery
-poniższe własności **nie** są wymienne. Moduł ten jest podzielony według
-gwarancji — nie według rodziny algorytmów ani epoki — dzięki czemu wiersz `mount`
-w miejscu wywołania od razu mówi, na czym polega wywołujący, a błędny wybór
-jest widoczny podczas przeglądu kodu bez otwierania pliku.
+poniższe własności **nie** są wymienne. `core.hash` jest podzielony według
+gwarancji — nie według rodziny algorytmów ani epoki — dzięki czemu wiersz
+`mount` w miejscu wywołania wskazuje, na czym polega wywołujący, a niebezpieczne
+zastąpienie jest widoczne podczas przeglądu kodu bez otwierania implementacji.
 
-| moduł | gwarancja | używaj do | nigdy nie używaj do |
+| Podmoduł | Gwarancja | Używaj do | Nigdy nie używaj do |
 |---|---|---|---|
-| `core.hash.checksum` | wykrywa PRZYPADKOWE uszkodzenia | integralności w przesyle/przechowywaniu wobec szumu | wszystkiego, czego dotyka atakujący |
-| `core.hash.fast` | szybki, dobrze rozłożony, NIEkryptograficzny | tablic mieszających, szkiców (sketches), shardingu, kluczy cache | adresowania treścią, deduplikacji, podpisów |
-| `core.hash.crypto` | odporny na kolizje i przeciwobrazy | zobowiązań (commitments), podpisów, harmonogramów kluczy, adresowania treścią | — |
-| `core.hash.legacy` | kryptograficzny z założenia, ZŁAMANY w praktyce | wyłącznie tam, gdzie protokół przewodowy wymaga tych bajtów | żadnej własności bezpieczeństwa |
+| `core.hash.checksum` | Wykrywa przypadkowe uszkodzenia | Integralności w przesyle i składowaniu wobec szumu | Czegokolwiek, czego dotyka atakujący |
+| `core.hash.fast` | Szybki, dobrze rozłożony, niekryptograficzny | Tablic mieszających, szkiców, shardingu, kluczy pamięci podręcznej | Adresowania treścią, deduplikacji, podpisów |
+| `core.hash.crypto` | Odporny na kolizje i przeciwobrazy | Zobowiązań, podpisów, harmonogramów kluczy, adresowania treścią | — |
+| `core.hash.legacy` | Kryptograficzny z założenia, złamany w praktyce | Wyłącznie tam, gdzie protokół przewodowy wymaga dokładnie tego skrótu | Jakiejkolwiek własności bezpieczeństwa |
 
-Uwierzytelnianie z kluczem nie jest funkcją skrótu — zobacz [`core.mac`](/pl/docs/stdlib/mac).
+Uwierzytelnianie z kluczem nie jest funkcją skrótu — użyj [`core.mac`](/pl/docs/stdlib/mac).
 
-## `core.hash.checksum` — crc32, crc32c {#core-hash-checksum-crc32-crc32c}
-
-Sumy kontrolne wykrywają przekłamania bitów, urwane zapisy i uszkodzone sektory.
-Nie zapewniają żadnej własności bezpieczeństwa: znalezienie drugiego wejścia o tym
-samym CRC jest ćwiczeniem z algebry liniowej, a nie atakiem. Używaj wtedy, gdy
-przeciwnikiem jest szum.
-
-## `core.hash.fast` — fnv, murmur3, xxhash {#core-hash-fast-fnv-murmur3-xxhash}
-
-Szybkie, bezkluczowe, niekryptograficzne. Właściwy wybór domyślny dla tablic
-mieszających, szkiców liczności, shardingu i kluczy cache.
-
-**Jedyne zagrożenie:** są bezkluczowe i ich budowa wewnętrzna jest jawna, więc
-atakujący dobierający dane wejściowe może wyliczyć kolizje i zdegradować
-tablicę mieszającą do listy — atak typu denial of service na złożoność
-algorytmiczną. Gdy dane wejściowe przekraczają granicę zaufania, użyj funkcji
-skrótu z kluczem z [`core.mac.hmac`](/pl/docs/stdlib/mac) lub zasiej szkic z
-[`core.random.secure`](/pl/docs/stdlib/random).
-
-## `core.hash.legacy` — sha1 {#core-hash-legacy-sha1}
-
-Nic tutaj nie jest wolnym wyborem. Odporność SHA-1 na kolizje jest martwa
-(SHAttered, 2017; kolizje o wybranym prefiksie od 2020). Odporność na przeciwobrazy
-wciąż się utrzymuje, dlatego RFC 6455 może nadal go używać: klucz akceptacji WebSocket
-jest echem uzgadniania połączenia (handshake), które nie wywodzi ze skrótu żadnej
-własności bezpieczeństwa. Nigdy nie używaj SHA-1 do podpisów, certyfikatów,
-zobowiązań ani deduplikacji.
-
-## `core.hash.crypto` — skróty odporne na kolizje {#core-hash-crypto-the-collision-resistant-digests}
-
-:::caution{title="Walidacja SHA-256 jest specyficzna dla backendu"}
-
-Na macOS arm64 zwykłe wywołanie `Sha256.digest` w interpreterze kończy się
-pomyślnie i zgadza się co do każdego oczekiwanego bajtu skrótu dla danych wejściowych
-znanej odpowiedzi (known-answer) obejmujących blok. Sprawdza to aktualizacje,
-kompresję, dopełnienie oraz finalizację w
-[implementacji `Sha256`](https://github.com/verum-lang/verum/blob/main/core/hash/crypto/sha256.vr),
-w tym wywnioskowaną konwersję długości `UInt64.to_be_bytes()`.
-
-Wynik ten nie dowodzi pełnej zgodności algorytmu, innych implementacji skrótu
-ani natywnego wykonania obliczania skrótu. Natywni konsumenci tablic zachowują
-[limity przechowywania i przepływu sterowania](/pl/docs/architecture/codegen#storage-of-array-call-results).
-Skoncentrowane testy konwersji LLVM/JIT nie walidują kompletnego programu AOT
-obliczającego skrót. Każdy algorytm i backend wymaga własnej walidacji.
-
-:::
-
-Trzy rodziny funkcji skrótu są dostarczane jako pierwszoklasowe prymitywy:
-
-* **SHA-2** (`sha256`, `sha384`, `sha512`) — FIPS PUB 180-4. Domyślny wybór
-  w TLS 1.3, ekosystemach podpisów oraz standardowych skrótach przewodowych.
-* **SHA-3 & SHAKE** (`sha3`) — gąbka Keccak-f[1600] z FIPS PUB 202
-  (`Sha3_256`, `Sha3_512`, `Shake128`, `Shake256`). Używana w
-  schematach postkwantowych (ML-KEM, ML-DSA, SLH-DSA) i zadaniach XOF.
-* **BLAKE3** (`blake3`) — nowoczesny szybki skrót z trzema trybami
-  (bezkluczowy / z kluczem / KDF z wiązaniem kontekstu) oraz trybem XOF o rozszerzalnym
-  wyjściu. Domyślny wybór do adresowania treścią, nowoczesnych zobowiązań
-  Merklego i szybkiego przetwarzania strumieniowego.
-
-| Wariant | Rozmiar bloku / szybkości | Rozmiar wyjścia | Typowe użycie |
-|---|---|---|---|
-| SHA-256 | 64 B | 32 B | domyślny HKDF w TLS 1.3, większość podpisów, sumy kontrolne, identyfikatory wpisów Rekor v1 |
-| SHA-384 | 128 B | 48 B | zestaw szyfrów `TLS_AES_256_GCM_SHA384`, ML-DSA-65 |
-| SHA-512 | 128 B | 64 B | wewnętrzny skrót Ed25519, HKDF-SHA512, warianty o szerokim wyjściu |
-| SHA3-256 | 136 B (szybkość) | 32 B | skrót gąbkowy FIPS 202, postkwantowe harmonogramy kluczy |
-| SHA3-512 | 72 B (szybkość) | 64 B | szeroki skrót gąbkowy FIPS 202 |
-| SHAKE128 / SHAKE256 | 168 B / 136 B (szybkość) | dowolny (XOF) | ekspansja macierzy i ziaren ML-KEM / ML-DSA |
-| BLAKE3 | 64 B | 32 B (domyślnie) / dowolny (XOF) | adresowanie treścią, IPFS CIDv1, zobowiązania Merklego, szybkie strumieniowanie |
-
-Wszystkie trzy rodziny — SHA-2 (`sha256`, `sha384`, `sha512`), SHA-3 / SHAKE
-(`sha3`) oraz BLAKE3 (`blake3`) — są zaimplementowane w czystym języku Verum z użyciem
-bezgałęziowej arytmetyki całkowitoliczbowej o stałym czasie wykonania, bez zewnętrznych
-zależności w C i bez odrębnego kierowania do kryptograficznych intrynsyków hosta.
-
-## Interfejs API {#api-surface}
-
-### Typ + konstruktory {#type-constructors}
-
-```verum
-mount core.hash.crypto.sha256.{Sha256, BLOCK_SIZE, OUTPUT_SIZE};
-mount core.hash.crypto.sha384.{Sha384};
-mount core.hash.crypto.sha512.{Sha512};
-
-// Stan strumieniowy
-let mut s: Sha256 = Sha256.new();
-
-// Jednorazowo
-let digest: [Byte; 32] = Sha256.digest(data);
-```
-
-### Operacje strumieniowe {#streaming-operations}
-
-Użyj `update`, aby podawać bajty, oraz `finalize`, aby skonsumować stan strumieniowy.
-W przypadku SHA-256 metoda `fork()` kopiuje słowa łańcuchowe, licznik bajtów i częściowy blok.
-Gdy kilka komunikatów dzieli ten sam prefiks, wchłoń go raz i wywołaj `fork` przed dopisaniem
-każdego sufiksu. Finalizacja jednej gałęzi pozostawia pozostałe dostępne.
-Program znanej odpowiedzi sprawdza oba skróty po rozwidleniu wewnątrz bloku.
-[Test rozwidlenia SHA-256](https://github.com/verum-lang/verum/blob/main/vcs/specs/L1-core/security/run_pbkdf2_sha256_kat.vr).
-
-### Stałe rozmiarów {#size-constants}
-
-```verum
-core.hash.crypto.sha256.BLOCK_SIZE   // 64
-core.hash.crypto.sha256.OUTPUT_SIZE  // 32
-
-core.hash.crypto.sha384.BLOCK_SIZE   // 128 (odziedziczone po SHA-512)
-core.hash.crypto.sha384.OUTPUT_SIZE  // 48
-
-core.hash.crypto.sha512.BLOCK_SIZE   // 128
-core.hash.crypto.sha512.OUTPUT_SIZE  // 64
-```
-
-### Niskopoziomowy prymityw kompresji (SHA-512) {#low-level-compression-primitive-sha-512}
-
-Udostępniony dla SHA-384, SHA-512/256 oraz każdego innego schematu opartego na SHA-512,
-który współdzieli funkcję kompresji:
-
-```verum
-public fn compress_block(
-    h: &mut [UInt64; 8],
-    block: &[Byte; 128],
-);
-```
-
-## Podstawowe użycie {#basic-usage}
-
-### Jednorazowe obliczanie skrótu {#one-shot-hash}
+## Szybki start {#quick-start}
 
 ```verum
 mount core.hash.crypto.sha256.{Sha256};
+mount core.hash.crypto.blake3.{blake3};
+mount core.hash.checksum.crc32c.{crc32c};
+mount core.hash.fast.xxhash.{xxh64};
 
-fn example_one_shot() {
-    let data = b"The quick brown fox jumps over the lazy dog";
-    let digest: [Byte; 32] = Sha256.digest(data);
-    // digest == d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592
+fn compute_digests(payload: &[Byte]) {
+    let sha_digest: [Byte; 32] = Sha256.digest(payload);
+    let b3_digest: [Byte; 32] = blake3(payload);
+    let frame_crc: UInt32 = crc32c(payload);
+    let shard_key: UInt64 = xxh64(payload, 0_u64);
+    assert(sha_digest.len() == 32 && b3_digest.len() == 32);
+    assert(frame_crc >= 0_u32 && shard_key >= 0_u64);
 }
 ```
 
-### Przetwarzanie strumieniowe (dla dużych danych wejściowych) {#streaming-for-large-inputs}
+## `core.hash.checksum` — `crc32`, `crc32c` {#core-hash-checksum-crc32-crc32c}
+
+Sumy kontrolne wykrywają przekłamania bitów, urwane zapisy i uszkodzenia nośnika.
+Nie zapewniają żadnej własności bezpieczeństwa: obliczenie drugiego wejścia o tym
+samym CRC to prosta algebra liniowa. Używaj wyłącznie wtedy, gdy modelem zagrożenia
+jest przypadkowy szum.
+
+### `crc32` — IEEE 802.3 / RFC 1952 {#crc32-ieee-802-3-rfc-1952}
+
+Standardowy odbity wielomian `0xEDB88320` (`POLY`) z początkowym XOR
+`0xFFFFFFFF` oraz końcowym XOR `0xFFFFFFFF`, zgodny z zlib, gzip i PNG.
 
 ```verum
-fn hash_file<R: Read>(reader: &mut R) -> Result<[Byte; 32], IoError> {
-    let mut s = Sha256.new();
-    let mut buf: [Byte; 8192] = [0; 8192];
-    loop {
-        let n = reader.read(&mut buf)?;
-        if n == 0 { break; }
-        s.update(&buf[..n]);
-    }
-    Ok(s.finalize())
-}
-```
+mount core.hash.checksum.crc32.{Crc32, POLY, crc32, crc32_continue};
 
-### SHA-512 dla szerszych wyników {#sha-512-for-wider-outputs}
-
-```verum
-mount core.hash.crypto.sha512.{Sha512};
-
-fn pbkdf2_wide_key(password: &[Byte], salt: &[Byte]) -> [Byte; 64] {
-    // Załóżmy, że potrzebujesz klucza 512-bitowego do wyprowadzenia dwóch podkluczy 256-bitowych.
-    Sha512.digest(&concat(password, salt))
-}
-```
-
-## Szczegóły algorytmów {#algorithm-details}
-
-### SHA-256 (FIPS 180-4 §6.2) {#sha-256-fips-180-4-6-2}
-
-- Przetwarza bloki 512-bitowe (64-bajtowe).
-- 64 rundy na blok.
-- Osiem 32-bitowych rejestrów roboczych (H[0..8]).
-- Serializacja big-endian dla końcowego skrótu.
-- Początkowe wartości H — pierwsze 32 bity części ułamkowych pierwiastków
-  kwadratowych pierwszych 8 liczb pierwszych (2..19).
-- Stałe rundowe K[0..64] — pierwsze 32 bity części ułamkowych
-  pierwiastków sześciennych pierwszych 64 liczb pierwszych.
-
-### SHA-512 (FIPS 180-4 §6.4) {#sha-512-fips-180-4-6-4}
-
-- Przetwarza bloki 1024-bitowe (128-bajtowe).
-- 80 rund na blok.
-- Osiem 64-bitowych rejestrów roboczych.
-- 128-bitowe pole długości w dopełnieniu (propagacja przeniesienia między
-  `length_hi` + `length_lo` w stanie strumienia).
-
-### SHA-384 (FIPS 180-4 §5.3.4) {#sha-384-fips-180-4-5-3-4}
-
-Kompresja identyczna jak w SHA-512, różniąca się jedynie:
-
-- Początkowymi wartościami H (FIPS §5.3.4, wziętymi z części ułamkowych
-  pierwiastków kwadratowych liczb pierwszych 23..53).
-- Obcięciem końcowego wyniku do H[0..6] (384 bity = 48 bajtów).
-
-Moduł `sha384.vr` jest zatem cienką nakładką strumieniową, która
-bezpośrednio wykorzystuje ponownie `sha512.compress_block`.
-
-## Wektory testowe {#test-vectors}
-
-Poniższe tabele podają standardowe oczekiwane wyniki do sprawdzania
-implementacji. Nie dowodzą one, że każdy wariant i backend przeszedł
-kompletny przebieg zgodności FIPS lub NIST CAVP.
-
-| Wejście | Wynik SHA-256 (hex) |
-|---|---|
-| `""` (puste) | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
-| `"abc"` | `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad` |
-| `"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"` | `248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1` |
-
-| Wejście | Wynik SHA-384 (hex) |
-|---|---|
-| `""` | `38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b` |
-| `"abc"` | `cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7` |
-
-| Wejście | Wynik SHA-512 (hex) |
-|---|---|
-| `""` | `cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e` |
-| `"abc"` | `ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f` |
-
-Weryfikacja VCS: `vcs/specs/L1-core/security/sha2_kat.vr` (kształt) oraz
-przebiegi sterowane CAVP w `L1-core/security/run/` (zgodność co do bajtu).
-
----
-
-## SHA-3 i SHAKE (FIPS PUB 202) {#sha-3-and-shake-fips-pub-202}
-
-`core.hash.crypto.sha3` implementuje gąbkę Keccak-f[1600] w czystym języku Verum dla
-skrótów o stałej długości (`Sha3_256`, `Sha3_512`) oraz funkcji o rozszerzalnym wyjściu
-(`Shake128`, `Shake256`). Każdy obiekt haszujący obsługuje strumieniowe `update` / `update_byte`
-oraz współdzielenie prefiksu przez `fork()`.
-
-```verum
-mount core.hash.crypto.sha3.{
-    Sha3_256, Sha3_512, Shake128, Shake256,
-    sha3_256, sha3_512, shake128, shake256,
-};
-
-// Jednorazowe skróty o stałej długości
-let d256: [Byte; 32] = sha3_256(b"abc");
-let d512: [Byte; 64] = sha3_512(b"abc");
-
-// Strumieniowy SHA3-256
-let mut s = Sha3_256.new();
-s.update(b"hello ");
-s.update(b"world");
-let digest: [Byte; 32] = s.finalize();
-
-// Rozszerzalne wyjście (XOF) przez SHAKE256
-let mut xof = Shake256.new();
-xof.update(b"domain-seed");
-let first_32: List<Byte> = xof.squeeze(32);
-let next_64: List<Byte> = xof.squeeze(64);
-```
-
-Stałe szybkości i wyjścia: `SHA3_256_RATE` (136), `SHA3_256_OUTPUT_SIZE` (32),
-`SHA3_512_RATE` (72), `SHA3_512_OUTPUT_SIZE` (64), `SHAKE128_RATE` (168) oraz
-`SHAKE256_RATE` (136). Wywołanie `update` lub `update_byte` na instancji `Shake128`
-lub `Shake256` po wyciśnięciu danych (`squeeze`) wywołuje panikę.
-
----
-
-## BLAKE3 {#blake3}
-
-BLAKE3 (O'Connor / Aumasson / Neves / Wilcox-O'Hearn 2020) to
-nowoczesna, szybka funkcja skrótu. Trzy tryby z jednego prymitywu,
-równoleglona kompresja o strukturze drzewiastej oraz opcjonalny tryb XOF
-dla wyjścia o dowolnej długości.
-
-### Kiedy wybrać BLAKE3 zamiast SHA-2 {#when-to-choose-blake3-over-sha-2}
-
-| Własność | BLAKE3 | SHA-2 |
-|---|---|---|
-| Przepustowość (współczesne x86 + AVX-512) | 2–4 GiB/s/rdzeń | 0.5–1.5 GiB/s/rdzeń (z SHA-NI) |
-| Przepustowość (ARM NEON) | 1–2 GiB/s/rdzeń | ~1 GiB/s/rdzeń |
-| Struktura drzewiasta (równoległa) | ✓ | ✗ |
-| Tryb skrótu z kluczem (zastępuje HMAC) | ✓ | wymaga nakładki HMAC |
-| KDF z wiązaniem kontekstu | ✓ (`derive_key`) | wymaga nakładki HKDF |
-| Rozszerzalne wyjście (XOF) | ✓ | ✗ |
-| FIPS 180-4 / NIST | ✗ | ✓ |
-| Identyfikator zestawu szyfrów TLS 1.3 | ✗ | ✓ |
-
-Używaj BLAKE3 do adresowania treścią, nowoczesnych zobowiązań Merklego
-oraz szybkiego przetwarzania strumieniowego. Używaj SHA-2 tam, gdzie wymagają
-tego standardy FIPS / NIST / TLS 1.3.
-
-### Interfejs API {#api-surface-1}
-
-```verum
-mount core.hash.crypto.blake3.{
-    Blake3, blake3, blake3_keyed, blake3_derive_key,
-    BLOCK_SIZE, CHUNK_SIZE, OUTPUT_SIZE, KEY_LEN,
-};
-
-// Jednorazowy skrót bezkluczowy.
-let h: [Byte; 32] = blake3(b"hello world");
-
-// Skrót z kluczem (tryb MAC) — zastępuje HMAC-BLAKE2.
-let mac: [Byte; 32] = blake3_keyed(&key32, b"message");
-
-// KDF z wiązaniem kontekstu — niezależne podklucze dla każdej etykiety użycia.
-let subkey: [Byte; 32] = blake3_derive_key(
-    &"my-app v1 token-signing".into(),
-    &master_key,
-);
-
-// Strumieniowo.
-let mut s = Blake3.new();
-s.update(chunk_a);
-s.update(chunk_b);
-let h: [Byte; 32] = s.finalize();
-
-// XOF — wyjście o dowolnej długości.
-let mut s = Blake3.new();
-s.update(seed);
-let mut output: [Byte; 1024] = [0; 1024];
-s.finalize_xof(&mut output);
-```
-
-### Trzy tryby — separacja domen {#three-modes-domain-separation}
-
-Te trzy tryby współdzielą jedną funkcję kompresji i różnią się wyłącznie
-**bajtem flag** domieszanym do wektora inicjalizującego (IV):
-
-| Tryb | Konstruktor | Flaga domeny | Przypadek użycia |
-|---|---|---|---|
-| skrót bezkluczowy | `Blake3.new()` | (brak) | adresowanie treścią, ogólny skrót |
-| skrót z kluczem | `Blake3.new_keyed(&key32)` | `KEYED_HASH` | MAC; zastępuje HMAC-BLAKE2 |
-| derive_key | `Blake3.new_derive_key(&context_text)` | `DERIVE_KEY_*` | KDF; zastępuje HKDF w schematach przypiętych do BLAKE3 |
-
-Separacja bajtem flag gwarantuje, że
-`blake3(x) ≠ blake3_keyed(k, x) ≠ blake3_derive_key(ctx, x)` dla dowolnego
-wejścia — użycie niewłaściwego trybu dla danego klucza jest wykrywalne
-strukturalnie.
-
-### Struktura drzewiasta {#tree-structure}
-
-Wejście jest dzielone na 1024-bajtowe **porcje** (chunks). Każda porcja
-przetwarza 16 × 64-bajtowych bloków za pomocą funkcji kompresji i wytwarza
-32-bajtową wartość łańcuchową porcji (chunk-CV). Sąsiednie chunk-CV łączą się
-parami przez wywołanie **kompresji rodzica** w parent-CV; drzewo jest zrównoważone
-w kanonicznym układzie w stylu Bao. `finalize` przechodzi wzdłuż prawej krawędzi,
-wytwarzając 32-bajtowy skrót główny (albo w trybie XOF nieskończenie długi strumień).
-
-Drzewa są *równoleglalne*: niezależne porcje kompresują się równolegle,
-a przebieg łączenia jest zwijaniem logarytmicznym.
-
-### Implementacja {#backend-dispatch}
-
-`core.hash.crypto.blake3` wykorzystuje jedną implementację w czystym języku Verum
-(`compress`) do kompresji bloków, łańcuchowania porcji, łączenia rodziców oraz
-ekstrakcji wyjścia XOF. Nie przekierowuje wywołań do intrynsyków `verum.crypto.blake3_*`
-ani do zewnętrznych bibliotek C/SIMD.
-
-Całe drzewo BLAKE3 i siedmiorundowa funkcja kompresji wykonują się
-sekwencyjnie w arytmetyce `UInt32` o stałym czasie wykonania, więc identyczny kod
-w czystym języku Verum działa zarówno w interpreterze VBC, jak i w natywnym backendzie AOT.
-
-### Stałe {#constants}
-
-```verum
-core.hash.crypto.blake3.BLOCK_SIZE   // 64
-core.hash.crypto.blake3.CHUNK_SIZE   // 1024
-core.hash.crypto.blake3.OUTPUT_SIZE  // 32
-core.hash.crypto.blake3.KEY_LEN      // 32
-```
-
-### Czas stały / kanały boczne {#constant-time-side-channels}
-
-Kompresja BLAKE3 jest z konstrukcji wolna od rozgałęzień i dostępów do pamięci
-zależnych od tajnych danych (mieszanie wyłącznie arytmetyczne na `UInt32`).
-Implementacja respektuje tę własność; w miejscu *porównania wyniku* zestaw ją z
-`core.subtle.constant_time_eq`, gdy używasz BLAKE3 jako MAC (`keyed_hash`).
-
-### Literatura {#reference}
-
-* Specyfikacja BLAKE3, „BLAKE3: one function, fast everywhere”,
-  O'Connor / Aumasson / Neves / Wilcox-O'Hearn, 2020-01-09.
-  [github.com/BLAKE3-team/BLAKE3-specs](https://github.com/BLAKE3-team/BLAKE3-specs/blob/master/blake3.pdf)
-* IETF draft-aumasson-blake3-01 (informacyjny).
-
-## Wydajność {#performance}
-
-SHA-2, SHA-3/SHAKE oraz BLAKE3 wykonują się poprzez swoje implementacje w czystym
-języku Verum bez zewnętrznych bibliotek C ani sprzętowych bibliotek kryptograficznych.
-Reprezentatywna przepustowość referencyjna w czystym języku Verum:
-
-| Platforma | SHA-256 | SHA-384/512 |
-|---|---|---|
-| x86_64 (Zen 4, 4.5 GHz) | ~300 MB/s | ~200 MB/s |
-| ARM Neoverse N1 | ~200 MB/s | ~150 MB/s |
-
-Używaj strumieniowego `update` dla danych wejściowych, które nie mieszczą się
-wygodnie w pamięci; jednorazowa funkcja pomocnicza `digest` nie alokuje żadnych
-dodatkowych buforów poza wycinkiem wejściowym.
-
-## Uwagi o kanałach bocznych {#side-channel-notes}
-
-- **Bezpieczeństwo czasowe.** Implementacja referencyjna jest pozbawiona rozgałęzień
-  zależnych od bajtów wejściowych: pętla rund ma stałą liczbę iteracji,
-  a żadna tabela przeglądowa nie jest indeksowana tajnymi danymi (wszystkie operacje
-  bitowe oraz odczyty `H[]` / `K[]` pod stałymi indeksami).
-
-- **Rozszerzanie długości.** SHA-256 i SHA-512 są funkcjami skrótu typu
-  Merkle–Damgård, a tym samym są podatne na ataki rozszerzania długości
-  (length-extension), jeśli zostaną użyte bezpośrednio jako MAC z kluczem
-  (`hash(key || message)`). NIE jest to wada samej funkcji skrótu — to błąd
-  protokołu. Do uwierzytelniania zawsze używaj [`core.mac.hmac`](/pl/docs/stdlib/mac),
-  który został zaprojektowany z myślą o odporności na rozszerzanie długości.
-
-- **Odporność na kolizje.** SHA-256 nadal pozostaje kryptograficznie
-  odporny na kolizje; publiczne ataki na przeciwobraz i drugi przeciwobraz
-  pozostają poza zasięgiem. SHA-1 jest wycofany z użycia w podpisach, ale
-  pozostaje dostępny w `core.hash.legacy.sha1` na potrzeby protokołów,
-  które go wymagają (Git SHA-1, starsze HMAC-SHA1 w TOTP itp.).
-
-## Powiązania z innymi modułami {#relation-to-other-modules}
-
-- [`core.mac.hmac`](/pl/docs/stdlib/mac) używa SHA-2
-  jako swojej funkcji kompresji.
-- [`core.security.kdf.hkdf`](/pl/docs/stdlib/security/kdf) buduje na
-  HMAC-SHA-{256, 384, 512}.
-- [`core.net.tls`](/pl/docs/stdlib/net/tls/) używa SHA-256/SHA-384 w
-  harmonogramie kluczy TLS 1.3 oraz skrócie transkryptu.
-
-## Układ plików {#file-layout}
-
-| Plik | Rola |
-|---|---|
-| `core/hash/checksum/crc32.vr` | CRC-32 / IEEE 802.3 — niekryptograficzna suma kontrolna |
-| `core/hash/checksum/crc32c.vr` | CRC-32C / Castagnoli — niekryptograficzna suma kontrolna |
-| `core/hash/fast/fnv.vr` | FNV-1 i FNV-1a (32-bitowy i 64-bitowy) — szybki skrót niekryptograficzny |
-| `core/hash/fast/murmur3.vr` | MurmurHash3 (32-bitowy i 128-bitowy) — szybki skrót niekryptograficzny |
-| `core/hash/fast/xxhash.vr` | XXH64 — szybki skrót niekryptograficzny |
-| `core/hash/crypto/sha256.vr` | SHA-256 (FIPS 180-4) |
-| `core/hash/crypto/sha384.vr` | SHA-384 (FIPS 180-4, współdzieli `sha512.compress_block`) |
-| `core/hash/crypto/sha512.vr` | SHA-512 (FIPS 180-4, udostępnia `compress_block`) |
-| `core/hash/crypto/sha3.vr` | SHA3-256, SHA3-512, SHAKE128, SHAKE256 (FIPS 202 Keccak-f[1600]) |
-| `core/hash/crypto/blake3.vr` | BLAKE3 (skrót bezkluczowy, MAC z kluczem, KDF, XOF) |
-| `core/hash/legacy/sha1.vr` | SHA-1 (wyłącznie dla starszej zgodności przewodowej) |
-
-Parasole modułów znajdują się w `core/hash/mod.vr` oraz `core/hash/{checksum,fast,crypto,legacy}/mod.vr`.
-
-## `crc32` — niekryptograficzna suma kontrolna {#crc32-non-cryptographic-checksum}
-
-Spakowana obok rodziny SHA-2, ponieważ jest to skrót zorientowany bajtowo,
-lecz **nie jest to kryptograficzna funkcja skrótu** — przeciwnicy mogą
-trywialnie odtworzyć dowolną docelową sumę kontrolną. Użyj SHA-256 lub HMAC,
-gdy kontrola integralności musi być odporna na manipulacje.
-
-```verum
-mount core.hash.checksum.crc32.{Crc32, crc32, crc32_continue};
-
-// jednorazowo
+// Jednorazowo
 let digest: UInt32 = crc32(b"hello world");
 
-// strumieniowo
+// Strumieniowo z niedestrukcyjnym podglądem i kontynuacją
 let mut h = Crc32.new();
-h.update(chunk1);
-h.update(chunk2);
-let digest: UInt32 = h.finalize();
+h.update(b"hello ");
+let partial: UInt32 = h.peek();
+h.update(b"world");
+let final_crc: UInt32 = h.finalize();
+
+// Kontynuacja od wcześniej sfinalizowanego skrótu
+let continued: UInt32 = crc32_continue(partial, b"world");
+assert_eq(continued, final_crc);
 ```
 
-Standardowy wielomian IEEE 802.3 / RFC 1952 (gzip) `0xEDB88320` z odwróconym
-wejściem, odwróconym wyjściem, wstępnym XOR `0xFFFFFFFF` oraz końcowym
-XOR `0xFFFFFFFF`. Zgodny z `crc32` w zlib, narzędziem CLI `crc32`, pythonowym
-`binascii.crc32` oraz rustowym `crc32fast.hash`.
+| Element | Sygnatura | Uwagi |
+|---|---|---|
+| `POLY` | `const UInt32 = 0xEDB88320` | Odbity wielomian IEEE 802.3 |
+| `Crc32.new` | `fn() -> Crc32` | Inicjalizuje stan sprzed XOR `0xFFFFFFFF` |
+| `Crc32.from_state` | `fn(s: UInt32) -> Crc32` | Ustawia surowy stan wewnętrzny (sprzed końcowego XOR) |
+| `Crc32.update` | `fn(&mut self, chunk: &[Byte])` | Wchłania bajty do bieżącego CRC |
+| `Crc32.peek` | `fn(&self) -> UInt32` | Zwraca sfinalizowaną wartość po XOR bez konsumowania akumulatora |
+| `Crc32.finalize` | `fn(&self) -> UInt32` | Zwraca końcowy 32-bitowy skrót (`state ^ 0xFFFFFFFF`) |
+| `crc32` | `fn(data: &[Byte]) -> UInt32` | Jednorazowe CRC-32 |
+| `crc32_continue` | `fn(prev: UInt32, data: &[Byte]) -> UInt32` | Wznawia od wcześniej sfinalizowanej wartości CRC-32 |
 
-## `crc32c` — wielomian Castagnoli {#crc32c-castagnoli-polynomial}
+### `crc32c` — wielomian Castagnoliego {#crc32c-castagnoli-polynomial}
+
+Odbity wielomian `0x82F63B78_u32` (`CRC32C_POLYNOMIAL`). Zapewnia
+silniejszą detekcję błędów w odległości Hamminga niż IEEE CRC-32 dla
+krótkich ramek; używany przez SCTP (RFC 4960 §6.8), iSCSI (RFC 7143),
+ext4/btrfs/XFS oraz sumy kontrolne obiektów w chmurze.
 
 ```verum
-mount core.hash.checksum.crc32c.{Crc32c, crc32c};
-let digest: UInt32 = crc32c(b"123456789");   // 0xE3069283 (RFC 3720)
+mount core.hash.checksum.crc32c.{Crc32c, CRC32C_POLYNOMIAL, crc32c};
+
+let digest: UInt32 = crc32c(b"123456789"); // 0xE3069283 (RFC 3720)
+
+let mut h = Crc32c.new();
+h.update(b"12345");
+h.update(b"6789");
+let out: UInt32 = h.finalize_into();
+assert_eq(out, digest);
 ```
 
-Odwrócony wielomian `0x82F63B78` (Castagnoli). Lepsze własności wykrywania
-błędów niż CRC-32/IEEE dla ładunków 27..127-bitowych (Koopman i Chakravarty 2004).
-Używany przez SCTP (RFC 4960 §6.8), sumę kontrolną danych iSCSI (RFC 7143 §10.4.3),
-systemy plików ext4/btrfs/f2fs/XFS oraz sumy kontrolne obiektów Google Cloud Storage.
-Instrukcje sprzętowe CRC32C w SSE4.2 / ARMv8 mogą przyspieszyć obliczenia ok. 10×
-za kolejnym intrynsykiem.
+| Element | Sygnatura | Uwagi |
+|---|---|---|
+| `CRC32C_POLYNOMIAL` | `const UInt32 = 0x82F63B78_u32` | Odbity wielomian Castagnoliego |
+| `Crc32c.new` | `fn() -> Crc32c` | Inicjalizuje stan sprzed XOR |
+| `Crc32c.update` | `fn(&mut self, data: &[Byte])` | Wchłania bajty |
+| `Crc32c.finalize` | `fn(&self) -> UInt32` | Finalizacja bez konsumowania |
+| `Crc32c.finalize_into` | `fn(self) -> UInt32` | Finalizacja konsumująca |
+| `crc32c` | `fn(data: &[Byte]) -> UInt32` | Jednorazowe CRC-32C |
 
-## `xxhash` — szybki niekryptograficzny skrót XXH64 {#xxhash-xxh64-fast-non-crypto-hash}
+## `core.hash.fast` — `fnv`, `murmur3`, `xxhash` {#core-hash-fast-fnv-murmur3-xxhash}
+
+Szybkie, bezkluczowe, niekryptograficzne skróty do tablic mieszających,
+szkiców liczności, shardingu oraz kluczy pamięci podręcznej.
+
+:::warning{title="Zagrożenie zalaniem kolizjami (hash-flooding)"}
+Ponieważ te funkcje skrótu są bezkluczowe i publiczne, atakujący
+kontrolujący klucze może wywoływać celowe kolizje i zdegradować
+wyszukiwanie w tablicy mieszającej do czasu liniowego. Na niezaufanych
+granicach użyj skrótu z kluczem z [`core.mac.hmac`](/pl/docs/stdlib/mac)
+lub ziarna z [`core.random.secure`](/pl/docs/stdlib/random).
+:::
+
+### `xxhash` — XXH64 {#xxhash-xxh64}
+
+64-bitowy skrót Yanna Colleta wykorzystujący 4-torowy akumulator dla wejść
+o długości co najmniej 32 bajtów oraz 3-rundowy finalizator lawinowy. Ścieżka
+strumieniowa i jednorazowa dają identyczne skróty.
 
 ```verum
 mount core.hash.fast.xxhash.{XxHash64, xxh64};
@@ -516,56 +143,344 @@ let h: UInt64 = xxh64(data, seed);
 let mut hasher = XxHash64.new(seed);
 hasher.update(chunk1);
 hasher.update(chunk2);
-let h: UInt64 = hasher.finalize();
+let streamed: UInt64 = hasher.finalize();
 ```
 
-XXH64 autorstwa Yanna Colleta. Mistrz szybkości wśród funkcji niekryptograficznych:
-~3 GB/s w czystym języku Verum (4-ścieżkowy równoległy akumulator dla wejść ≥ 32 bajtów;
-seed + PRIME64_5 dla mniejszych wejść; końcowa 3-rundowa lawina).
-Wyjście strumieniowe zawsze równa się jednorazowemu — ścieżka `update` /
-`finalize` buforuje ogony identycznie.
+### `murmur3` — MurmurHash3 (32-bitowy i 128-bitowy x64) {#murmur3-murmurhash3-32-bit-and-128-bit-x64}
 
-Używany przy integralności plików blob w Facebook RocksDB, sumach kontrolnych
-treści w formacie ramek LZ4, haszowaniu kolumn analitycznych w ClickHouse,
-drzewach rax w Redisie oraz Ceph. **Nie** jest kryptograficzny — złośliwie
-dobrane dane wejściowe trywialnie kolidują.
-
-## `murmur3` — MurmurHash3 (32-bitowy + 128-bitowy) {#murmur3-murmurhash3-32-bit-128-bit}
+Zgodny na poziomie formatu z partycjonowaniem Cassandra `Murmur3Partitioner`,
+Guava oraz Apache Spark.
 
 ```verum
 mount core.hash.fast.murmur3.{murmur3_32, murmur3_128, Murmur3Hash128};
 
-let h32: UInt32 = murmur3_32(key_bytes, seed);
+public type Murmur3Hash128 is {
+    high: UInt64,
+    low: UInt64,
+};
 
-let h128: Murmur3Hash128 = murmur3_128(key_bytes, seed);
-// { high: UInt64, low: UInt64 }
+let h32: UInt32 = murmur3_32(key_bytes, seed_u32);
+let h128: Murmur3Hash128 = murmur3_128(key_bytes, seed_u64);
+let hi: UInt64 = h128.high();
+let lo: UInt64 = h128.low();
 ```
 
-Austin Appleby 2011. Zgodny przewodowo z `Murmur3Partitioner` w Cassandrze,
-`Hashing.murmur3_*` w Guavie, partycjonowaniem w Apache Spark, Apache Commons Codec
-oraz rustowym `fastmurmur3`. Dwa warianty — 32-bitowy dla tablic mieszających oraz
-128-bitowy (wariant x64), gdy kolizje urodzinowe w dużej skali mają znaczenie.
+`Murmur3Hash128` przechowuje `high: UInt64` oraz `low: UInt64`, dostępne
+poprzez `high(&self) -> UInt64` i `low(&self) -> UInt64`.
 
-To samo zastrzeżenie „niekryptograficzny” co w XXH64 — wyłącznie klucze partycji,
-odciski filtrów Blooma i odciski deduplikacji. Przeciwko niezaufanym partnerom
-używaj SHA-256 lub HMAC.
+### `fnv` — FNV-1 i FNV-1a (32-bitowy i 64-bitowy) {#fnv-fnv-1-and-fnv-1a-32-bit-and-64-bit}
 
-## `fnv` — FNV-1 i FNV-1a (32-bitowy + 64-bitowy) {#fnv-fnv-1-and-fnv-1a-32-bit-64-bit}
+Beztablicowe skróty Fowler–Noll–Vo o minimalnym stanie, odpowiednie do
+krótkich kluczy. Preferuj FNV-1a (najpierw XOR, potem mnożenie) ponad FNV-1,
+o ile format przewodowy nie nakazuje wyraźnie FNV-1.
 
 ```verum
-mount core.hash.fast.fnv.{fnv1_32, fnv1a_32, fnv1_64, fnv1a_64};
+mount core.hash.fast.fnv.{
+    FNV_OFFSET_32, FNV_PRIME_32, FNV_OFFSET_64, FNV_PRIME_64,
+    fnv1_32, fnv1a_32, fnv1_64, fnv1a_64,
+    Fnv1a32, Fnv1a64,
+};
 
-let h32: UInt32 = fnv1a_32(b"short-key");
-let h64: UInt64 = fnv1a_64(b"short-key");
+let one_shot: UInt64 = fnv1a_64(b"short-key");
+
+let mut h = Fnv1a64.new();
+h.update(b"short-");
+h.update(b"key");
+assert_eq(h.finalize(), one_shot);
 ```
 
-Niekryptograficzne funkcje skrótu Fowler–Noll–Vo bez żadnych tablic przeglądowych
-i o minimalnym narzucie startowym, dopasowane do krótkich kluczy i zwartych celów
-kompilacji. Preferuj `fnv1a_*` (najpierw XOR, potem mnożenie) ponad `fnv1_*`, chyba że
-format przewodowy wymaga wprost FNV-1.
+| Element | Sygnatura | Uwagi |
+|---|---|---|
+| `FNV_OFFSET_32`, `FNV_PRIME_32` | Stałe `UInt32` (`0x811C9DC5`, `0x01000193`) | Standardowa 32-bitowa podstawa i liczba pierwsza FNV |
+| `FNV_OFFSET_64`, `FNV_PRIME_64` | Stałe `UInt64` (`0xCBF29CE484222325`, `0x100000001B3`) | Standardowa 64-bitowa podstawa i liczba pierwsza FNV |
+| `fnv1_32`, `fnv1a_32` | `fn(data: &[Byte]) -> UInt32` | Jednorazowy 32-bitowy FNV-1 / FNV-1a |
+| `fnv1_64`, `fnv1a_64` | `fn(data: &[Byte]) -> UInt64` | Jednorazowy 64-bitowy FNV-1 / FNV-1a |
+| `Fnv1a32`, `Fnv1a64` | `new()`, `update(&mut self, &[Byte])`, `finalize(&self)` | Strumieniowe funkcje mieszające FNV-1a |
 
-## Literatura {#references}
+## `core.hash.legacy` — `sha1` {#core-hash-legacy-sha1}
 
-- [FIPS PUB 180-4](https://doi.org/10.6028/NIST.FIPS.180-4) — Secure Hash Standard
-- [RFC 6234](https://datatracker.ietf.org/doc/html/rfc6234) — informacyjny SHA-2
-- [Wektory testowe NIST CAVP](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program)
+:::caution{title="Złamana kryptograficznie pod względem odporności na kolizje"}
+Odporność SHA-1 na kolizje jest złamana w praktyce (włącznie z kolizjami
+o wybranym prefiksie). Nigdy nie używaj `core.hash.legacy.sha1` do podpisów
+cyfrowych, certyfikatów, zobowiązań ani deduplikacji adresowanej treścią.
+Używaj jej wyłącznie tam, gdzie zewnętrzny protokół przewodowy wymaga bajtów
+SHA-1 (np. uzgadnianie WebSocket `Sec-WebSocket-Accept` z RFC 6455 lub
+współpraca ze starszym formatem obiektów Git).
+:::
+
+```verum
+mount core.hash.legacy.sha1.{Sha1, SHA1_DIGEST_SIZE, SHA1_BLOCK_SIZE};
+
+let one_shot: [Byte; 20] = Sha1.digest(b"abc");
+
+let mut h = Sha1.new();
+h.update(b"ab");
+h.update(b"c");
+let streamed: [Byte; 20] = h.finalize();
+```
+
+| Element | Sygnatura | Uwagi |
+|---|---|---|
+| `SHA1_DIGEST_SIZE` | `const Int = 20` | 160-bitowy rozmiar skrótu |
+| `SHA1_BLOCK_SIZE` | `const Int = 64` | 512-bitowy rozmiar bloku |
+| `Sha1.new` | `fn() -> Sha1` | Tworzy świeży stan strumieniowy |
+| `Sha1.update` | `fn(&mut self, data: &[Byte])` | Wchłania bajty wejściowe |
+| `Sha1.finalize` | `fn(mut self) -> [Byte; 20]` | Konsumuje stan i zwraca 20-bajtowy skrót |
+| `Sha1.digest` | `fn(data: &[Byte]) -> [Byte; 20]` | Jednorazowy SHA-1 |
+
+## `core.hash.crypto` — skróty odporne na kolizje {#core-hash-crypto-the-collision-resistant-digests}
+
+:::caution{title="Walidacja SHA-256 zależy od backendu"}
+W interpreterze VBC na macOS arm64 funkcja `Sha256.digest` kończy działanie
+pomyślnie i jest zgodna ze znanymi wektorami testowymi obejmującymi pełne bloki,
+ćwicząc dopełnianie, kompresję i kodowanie długości w `core/hash/crypto/sha256.vr`.
+
+Nie ustanawia to pełnej zgodności CAVP dla każdego algorytmu ani natywnego
+wykonania AOT; natywni odbiorcy tablic o stałym rozmiarze zachowują
+[ograniczenia składowania i przepływu sterowania](/pl/docs/architecture/codegen#storage-of-array-call-results).
+Waliduj każdy docelowy algorytm i backend osobno.
+:::
+
+Trzy rodziny skrótów odpornych na kolizje są dostarczane w czystym Verum
+z użyciem bezrozgałęzieniowej arytmetyki całkowitoliczbowej bez zewnętrznych
+zależności od C:
+
+- **SHA-2** (`sha256`, `sha384`, `sha512`) — FIPS PUB 180-4. Domyślny wybór
+  dla TLS 1.3, podpisów oraz standardowych skrótów przewodowych.
+- **SHA-3 i SHAKE** (`sha3`) — gąbka Keccak-f[1600] według FIPS PUB 202
+  (`Sha3_256`, `Sha3_512`, `Shake128`, `Shake256`). Stosowane w schematach
+  postkwantowych (ML-KEM, ML-DSA, SLH-DSA) oraz zadaniach XOF.
+- **BLAKE3** (`blake3`) — szybki skrót o strukturze drzewiastej z trybami
+  bezkluczowym, MAC z kluczem, KDF wiążącym kontekst oraz XOF.
+
+| Algorytm | Blok / szybkość (rate) | Wyjście | Typowe zastosowanie |
+|---|---|---|---|
+| SHA-256 | 64 B | 32 B | Domyślny HKDF w TLS 1.3, podpisy, identyfikatory wpisów Rekor |
+| SHA-384 | 128 B | 48 B | `TLS_AES_256_GCM_SHA384`, ML-DSA-65 |
+| SHA-512 | 128 B | 64 B | Wewnętrzny skrót Ed25519, HKDF-SHA512 |
+| SHA3-256 | 136 B (rate) | 32 B | Skrót gąbkowy FIPS 202, postkwantowe harmonogramy kluczy |
+| SHA3-512 | 72 B (rate) | 64 B | Szeroki skrót gąbkowy FIPS 202 |
+| SHAKE128 / SHAKE256 | 168 B / 136 B (rate) | Dowolne (XOF) | Ekspansja macierzy i ziaren ML-KEM / ML-DSA |
+| BLAKE3 | 64 B | 32 B / dowolne (XOF) | Adresowanie treścią, zobowiązania Merkle'a, szybkie strumieniowanie |
+
+### Powierzchnia API SHA-2 {#sha-2-api-surface}
+
+```verum
+mount core.hash.crypto.sha256.{Sha256, BLOCK_SIZE, OUTPUT_SIZE, H_INIT, K, digest};
+mount core.hash.crypto.sha384.{Sha384};
+mount core.hash.crypto.sha512.{Sha512, compress_block};
+
+// Stan strumieniowy
+let mut s: Sha256 = Sha256.new();
+s.update(b"prefix");
+
+// Fork kopiuje słowa łańcucha, licznik bajtów i częściowy blok do współdzielenia prefiksu
+let mut branch = s.fork();
+branch.update(b"-a");
+let digest_a: [Byte; 32] = branch.finalize();
+
+s.update(b"-b");
+let digest_b: [Byte; 32] = s.finalize();
+
+// Jednorazowo
+let one_shot: [Byte; 32] = Sha256.digest(b"abc");
+```
+
+| Moduł | Stałe | Metody strumieniowe | Jednorazowe / pomocniki |
+|---|---|---|---|
+| `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`, `OUTPUT_SIZE = 32`, `H_INIT`, `K` | `Sha256.new()`, `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`, wolna funkcja `digest(&[Byte])` |
+| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])` |
+| `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 64` | `Sha512.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`, wolna funkcja `digest(&[Byte])`, `compress_block(&mut [UInt64; 8], &[Byte; 128])` |
+
+`Sha384` bezpośrednio wykorzystuje `core.hash.crypto.sha512.compress_block`
+z wartościami początkowymi według FIPS 180-4 §5.3.4 i przycina wyjście do 48 bajtów.
+
+```verum
+mount core.hash.crypto.sha256.{Sha256};
+mount core.io.{Read, IoError};
+
+fn hash_stream<R: Read>(reader: &mut R) -> Result<[Byte; 32], IoError> {
+    let mut s = Sha256.new();
+    let mut buf: [Byte; 8192] = [0; 8192];
+    loop {
+        let n = reader.read(&mut buf)?;
+        if n == 0 { break; }
+        s.update(&buf[..n]);
+    }
+    Result.Ok(s.finalize())
+}
+```
+
+### Standardowe wektory testowe SHA-2 {#standard-sha-2-test-vectors}
+
+Referencyjne oczekiwane wyniki FIPS 180-4 do samosprawdzania (nie stanowi to
+twierdzenia o pełnej certyfikacji CAVP na każdym backendzie):
+
+| Wejście | Wyjście SHA-256 (hex) |
+|---|---|
+| `""` | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+| `"abc"` | `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad` |
+| `"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"` | `248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1` |
+
+| Wejście | Wyjście SHA-384 (hex) |
+|---|---|
+| `""` | `38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b` |
+| `"abc"` | `cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7` |
+
+| Wejście | Wyjście SHA-512 (hex) |
+|---|---|
+| `""` | `cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e` |
+| `"abc"` | `ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f` |
+
+---
+
+## SHA-3 i SHAKE (FIPS PUB 202) {#sha-3-and-shake-fips-pub-202}
+
+`core.hash.crypto.sha3` implementuje gąbkę Keccak-f[1600] w czystym Verum
+dla skrótów o stałej długości (`Sha3_256`, `Sha3_512`) oraz funkcji o
+rozszerzalnym wyjściu (`Shake128`, `Shake256`).
+
+```verum
+mount core.hash.crypto.sha3.{
+    Sha3_256, Sha3_512, Shake128, Shake256,
+    sha3_256, sha3_512, shake128, shake256,
+    SHA3_256_RATE, SHA3_256_OUTPUT_SIZE,
+    SHA3_512_RATE, SHA3_512_OUTPUT_SIZE,
+    SHAKE128_RATE, SHAKE256_RATE,
+};
+
+// Jednorazowe skróty o stałej długości (tablica lub List<Byte>)
+let d256: [Byte; 32] = sha3_256(b"abc");
+let d256_list: List<Byte> = Sha3_256.digest_list(b"abc");
+let d512: [Byte; 64] = sha3_512(b"abc");
+
+// Strumieniowe SHA3-256
+let mut s = Sha3_256.new();
+s.update(b"hello ");
+s.update_byte(0x77_u8);
+let out_list: List<Byte> = s.finalize_list();
+
+// Rozszerzalne wyjście (XOF) przez SHAKE256
+let mut xof = Shake256.new();
+xof.update(b"domain-seed");
+let first_32: List<Byte> = xof.squeeze(32);
+let next_byte: Byte = xof.squeeze_byte();
+let mut buf: List<Byte> = List.new();
+xof.squeeze_into(&mut buf, 64);
+
+// Jednorazowe XOF
+let derived: List<Byte> = Shake256.xof(b"domain-seed", 64);
+```
+
+| Typ / Funkcja | API | Uwagi |
+|---|---|---|
+| `Sha3_256` | `new()`, `fork(&self)`, `update(&mut self, &[Byte])`, `update_byte(&mut self, Byte)`, `finalize(mut self) -> [Byte; 32]`, `finalize_list(&mut self) -> List<Byte>`, `digest(&[Byte]) -> [Byte; 32]`, `digest_list(&[Byte]) -> List<Byte>` | Szybkość `SHA3_256_RATE` (136 B), wyjście `SHA3_256_OUTPUT_SIZE` (32 B) |
+| `Sha3_512` | Ta sama powierzchnia z wyjściem `[Byte; 64]` | Szybkość `SHA3_512_RATE` (72 B), wyjście `SHA3_512_OUTPUT_SIZE` (64 B) |
+| `Shake128`, `Shake256` | `new()`, `fork(&self)`, `update(&mut self, &[Byte])`, `update_byte(&mut self, Byte)`, `squeeze(&mut self, out_len: Int) -> List<Byte>`, `squeeze_into(&mut self, dst: &mut List<Byte>, out_len: Int)`, `squeeze_byte(&mut self) -> Byte`, `xof(data: &[Byte], out_len: Int) -> List<Byte>` | Szybkości `SHAKE128_RATE` (168 B) i `SHAKE256_RATE` (136 B) |
+| Wolne skróty | `sha3_256`, `sha3_512`, `shake128`, `shake256` | Opakowania poziomu modułu nad `.digest` i `.xof` |
+
+Wywołanie `update` lub `update_byte` na instancji `Shake128` lub `Shake256`
+po rozpoczęciu wyciskania (squeeze) wywołuje panikę.
+
+---
+
+## BLAKE3 {#blake3}
+
+BLAKE3 udostępnia jeden 7-rundowy prymityw kompresji o strukturze drzewiastej,
+obsługujący trzy tryby z separacją domen (bezkluczowy skrót, MAC z kluczem oraz
+KDF wiążący kontekst) wraz z wyjściem XOF o dowolnej długości.
+
+### Wybór między BLAKE3 a SHA-2 {#choosing-blake3-vs-sha-2}
+
+| Własność | BLAKE3 | SHA-2 |
+|---|---|---|
+| Kompresja o strukturze drzewiastej | Tak | Nie |
+| Natywny tryb MAC ze skrótem z kluczem | Tak (`blake3_keyed`) | Wymaga opakowania HMAC |
+| Natywny KDF wiążący kontekst | Tak (`blake3_derive_key`) | Wymaga opakowania HKDF |
+| Rozszerzalne wyjście (XOF) | Tak (`finalize_xof`) | Nie |
+| Zestawy szyfrów FIPS 180-4 / TLS 1.3 | Nie | Tak |
+
+### Powierzchnia API {#api-surface}
+
+```verum
+mount core.hash.crypto.blake3.{
+    Blake3, blake3, blake3_keyed, blake3_derive_key,
+    BLOCK_SIZE, CHUNK_SIZE, OUTPUT_SIZE, KEY_LEN,
+};
+
+// Jednorazowy skrót bezkluczowy
+let h: [Byte; 32] = blake3(b"hello world");
+
+// Skrót z kluczem (tryb MAC)
+let mac: [Byte; 32] = blake3_keyed(&key32, b"message");
+
+// KDF wiążący kontekst
+let ctx = Text.from("my-app v1 token-signing");
+let subkey: [Byte; 32] = blake3_derive_key(&ctx, &master_key);
+
+// Strumieniowo
+let mut s = Blake3.new();
+s.update(chunk_a);
+s.update(chunk_b);
+let digest: [Byte; 32] = s.finalize();
+
+// XOF — wyjście o dowolnej długości
+let mut xof = Blake3.new();
+xof.update(seed);
+let mut output: [Byte; 1024] = [0; 1024];
+xof.finalize_xof(&mut output);
+```
+
+| Tryb | Konstruktor | Separacja domen | Przypadek użycia |
+|---|---|---|---|
+| Skrót bezkluczowy | `Blake3.new()` | Domyślny IV | Adresowanie treścią, drzewa Merkle'a, ogólny skrót |
+| MAC z kluczem | `Blake3.new_keyed(key: &[Byte; 32])` | Flaga `KEYED_HASH` | Uwierzytelnione znaczniki |
+| Wyprowadzanie klucza | `Blake3.new_derive_key(context: &Text)` | Flagi `DERIVE_KEY_*` | Niezależne podklucze dla każdego ciągu kontekstu |
+
+Stałe: `BLOCK_SIZE = 64`, `CHUNK_SIZE = 1024`, `OUTPUT_SIZE = 32`,
+`KEY_LEN = 32`. Niskopoziomowa funkcja kompresji jest również udostępniana jako
+`compress_reference`.
+
+### Implementacja {#backend-dispatch}
+
+`core.hash.crypto.blake3` uruchamia jedną sekwencyjną implementację w czystym
+Verum nad 1024-bajtowymi porcjami i zrównoważonymi scaleniami rodziców przy
+użyciu stałoczasowej arytmetyki `UInt32`. Identyczny kod w czystym Verum
+wykonuje się zarówno w interpreterze VBC, jak i w natywnym backendzie AOT
+bez zewnętrznych zależności od bibliotek C ani SIMD.
+
+### Uwagi o kanałach bocznych {#side-channel-notes}
+
+- **Weryfikacja znacznika MAC:** używając `blake3_keyed` jako MAC, zawsze
+  porównuj znaczniki za pomocą
+  [`core.subtle.constant_time.constant_time_eq`](/pl/docs/stdlib/subtle),
+  nigdy przez `==`.
+- **Wydłużanie długości (length extension):** SHA-256 i SHA-512 są skrótami
+  Merkle–Damgård i są podatne na ataki wydłużania długości przy błędnym
+  użyciu jako `hash(key || msg)`. Do uwierzytelniania SHA-2 z kluczem zawsze
+  używaj [`core.mac.hmac`](/pl/docs/stdlib/mac). (SHA-3, SHAKE oraz BLAKE3
+  są odporne na wydłużanie długości z samej konstrukcji.)
+
+## Układ plików {#file-layout}
+
+| Plik | Rola |
+|---|---|
+| `core/hash/checksum/crc32.vr` | Suma kontrolna CRC-32 / IEEE 802.3 |
+| `core/hash/checksum/crc32c.vr` | Suma kontrolna CRC-32C / Castagnoli |
+| `core/hash/fast/fnv.vr` | FNV-1 i FNV-1a (32-bitowy i 64-bitowy, jednorazowy i strumieniowy) |
+| `core/hash/fast/murmur3.vr` | MurmurHash3 (32-bitowy i 128-bitowy x64) |
+| `core/hash/fast/xxhash.vr` | Szybki niekryptograficzny skrót XXH64 |
+| `core/hash/crypto/sha256.vr` | SHA-256 (FIPS 180-4) |
+| `core/hash/crypto/sha384.vr` | SHA-384 (FIPS 180-4, współdzieli `sha512.compress_block`) |
+| `core/hash/crypto/sha512.vr` | SHA-512 (FIPS 180-4, udostępnia `compress_block`) |
+| `core/hash/crypto/sha3.vr` | SHA3-256, SHA3-512, SHAKE128, SHAKE256 (FIPS 202 Keccak-f[1600]) |
+| `core/hash/crypto/blake3.vr` | BLAKE3 (bezkluczowy, z kluczem, KDF, XOF) |
+| `core/hash/legacy/sha1.vr` | SHA-1 (wyłącznie dla zgodności ze starszymi protokołami przewodowymi) |
+
+## Zobacz też {#see-also}
+
+- [`core.mac`](/pl/docs/stdlib/mac) — HMAC-SHA-{1, 256, 384, 512} z kluczem oraz Poly1305
+- [`core.subtle`](/pl/docs/stdlib/subtle) — `core.subtle.constant_time.constant_time_eq` i ulotne zerowanie
+- [`core.security.kdf`](/pl/docs/stdlib/security/kdf) — wyprowadzanie kluczy HKDF, PBKDF2 i Argon2id
+- [`core.random`](/pl/docs/stdlib/random) — generatory CSPRNG i PRNG z ziarnem
+- [FIPS PUB 180-4](https://doi.org/10.6028/NIST.FIPS.180-4), [FIPS PUB 202](https://doi.org/10.6028/NIST.FIPS.202) oraz [specyfikacja BLAKE3](https://github.com/BLAKE3-team/BLAKE3-specs/blob/master/blake3.pdf)

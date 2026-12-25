@@ -4,8 +4,10 @@ title: API 參考 — 原始終端機
 description: "RawTerminal、EscapeWriter、TermCapabilities、CursorShape、剪貼簿。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "78c52bb79142897d"
+canonicalSha256: "de07b8cf3759e521"
 slug: "/zh-tw/docs/stdlib/term/reference/api-raw"
+status: partial
+status_detail: "在直譯器下，core-tests/term/raw/escape 具部分涵蓋率；backend、capability 與 clipboard 測試套件仍未驗證。"
 ---
 
 # API 參考 — 原始終端機 {#api-reference-raw-terminal}

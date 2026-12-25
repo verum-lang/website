@@ -2,9 +2,11 @@
 sidebar_position: 9
 title: "Transport — protokol dupleks-bita"
 description: "WeftTransport — protokol dupleks-bita abstrak di atas List<Byte> dengan pembacaan sadar-pembatalan, tenggat fase, dan implementasi menyeluruh TcpStream."
+status: unverified
+status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline, dan implementasi menyeluruh TcpStream berada di core.net.weft.transport; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "9aa3516251634965"
+canonicalSha256: "f3253ef7d79af55b"
 slug: "/id/docs/stdlib/net/weft/transport"
 ---
 
@@ -29,7 +31,7 @@ public type WeftTransport is protocol {
 
     /// Pembacaan yang dapat dibatalkan. Result luar adalah saluran pembatalan;
     /// Result dalam adalah hasil pembacaan normal. Pipeline koneksi
-    /// menggerakkan ini agar token penghentian listener dapat
+    /// menggerakkan ini sehingga token penutupan pendengar dapat
     /// menjangkau pembacaan yang tersedia dalam waktu terbatas.
     async fn read_cancellable(
         &mut self,
@@ -40,27 +42,28 @@ public type WeftTransport is protocol {
     /// Lakukan satu upaya penulisan dan laporkan jumlah bita yang diterima.
     async fn write_async(&mut self, buf: &List<Byte>) -> Result<Int, IoError>;
 
-    /// Ambil kepemilikan bingkai dan kembalikan keberhasilan setelah setiap bita tertulis.
+    /// Ambil kepemilikan bingkai dan kembalikan keberhasilan setelah semua bita tertulis.
     async fn write_frame(&mut self, bytes: List<Byte>) -> Result<(), IoError>;
 
-    /// Setengah-tutup arah penulisan. No-op diizinkan untuk transport
-    /// tanpa penghentian yang bermakna (vsock loopback, mock dalam-memori).
+    /// Tutup-setengah arah penulisan. No-op diizinkan untuk transpor
+    /// tanpa penutupan yang bermakna (loopback vsock, tiruan dalam-memori).
     async fn shutdown_write(&mut self) -> Result<(), IoError>;
 };
 ```
 
 Pengimplementasi **harus** sadar-pembatalan pada `read_cancellable` —
-inilah yang memungkinkan token penghentian listener menjangkau pembacaan yang
-tersedia dalam waktu terbatas.
+inilah yang memungkinkan token penutupan pendengar menjangkau pembacaan
+yang tersedia dalam waktu terbatas.
 
 `write_async` dan `write_frame` **boleh** mengabaikan pembatalan — respons harus
-selesai ditulis setelah dimulai. Fase penghentian paksa (hard-stop) dari penghentian anggun adalah
-katup pengaman untuk penulisan yang macet.
+menyelesaikan penulisan setelah dimulai. Fase penghentian keras (*hard-stop*)
+pada penutupan halus (*graceful shutdown*) adalah katup pengaman untuk penulisan
+yang macet.
 
 ## Tenggat fase dan `WeftReadFuture` {#phase-deadlines-and-weftreadfuture}
 
-Di samping `WeftTransport`, `core.net.weft.transport` menyediakan primitif
-polling eksplisit yang sadar-tenggat dan dapat dibatalkan:
+Bersama `WeftTransport`, `core.net.weft.transport` menyediakan primitif
+polling sadar-tenggat yang dapat dibatalkan secara eksplisit:
 
 ```verum
 public type WeftReadError is
@@ -93,13 +96,14 @@ public async fn transport_read_cancellable<T: WeftTransport>(
 ```
 
 `read_deadline(ms)` mengonversi anggaran milidetik positif menjadi `Instant`
-monotonik absolut (`0` atau nilai negatif mengembalikan `Maybe.None`, menonaktifkan
-anggaran). Membangun `WeftReadFuture` melalui `read_until` tidak melakukan I/O. Pada
-setiap `poll`, future memeriksa `token.throw_if_cancelled()` terlebih dahulu, lalu
-`read_deadline_elapsed(deadline, Instant.now())`, dan baru kemudian memanggil
-`poll_transport_read` — sehingga pembatalan didahulukan jika bertepatan dengan
-kesiapan atau berakhirnya tenggat. `transport_read_cancellable` mengadaptasi `read_until`
-dengan `Maybe.None` ke bentuk bersarang `Result<Result<Int, IoError>, CancellationError>`.
+monotonik absolut (`0` atau nilai negatif mengembalikan `Maybe.None`, yang
+menonaktifkan anggaran). Mengonstruksi `WeftReadFuture` melalui `read_until`
+tidak melakukan I/O. Pada setiap `poll`, ia memeriksa `token.throw_if_cancelled()`
+terlebih dahulu, kemudian `read_deadline_elapsed(deadline, Instant.now())`,
+dan barulah memanggil `poll_transport_read` — sehingga pembatalan diprioritaskan
+jika bertepatan dengan kesiapan atau habisnya tenggat waktu.
+`transport_read_cancellable` mengadaptasi `read_until` dengan `Maybe.None` ke
+bentuk `Result<Result<Int, IoError>, CancellationError>` bersarang.
 
 ## Implementasi menyeluruh untuk `TcpStream` {#blanket-impl-for-tcpstream}
 
@@ -137,55 +141,56 @@ implement WeftTransport for TcpStream {
 }
 ```
 
-Mendefinisikan protokol secara terpisah dari `core.net.tcp` memungkinkan `TcpStream` mengadopsi
-`WeftTransport` melalui implementasi menyeluruh sekaligus memberi adaptor TLS dan
-transport kustom satu titik pengikatan tunggal.
+Mendefinisikan protokol secara terpisah dari `core.net.tcp` memungkinkan
+`TcpStream` mengadopsi `WeftTransport` melalui implementasi menyeluruh sekaligus
+memberikan satu titik pengikatan tunggal bagi adaptor TLS dan transpor kustom.
 
 ## Pengimplementasi lain {#other-implementors}
 
 | Tipe | Modul | Catatan |
 |---|---|---|
 | `TcpStream` | `core.net.tcp` | Implementasi menyeluruh di `core.net.weft.transport`. |
-| `TlsTransport` | `core.net.weft.tls` | Mengekspos `TlsStream` yang telah terjalin ke runner HTTP dan WebSocket. |
-| Transport kustom / mock | Kode pengguna atau pengujian | Tipe apa pun yang mengimplementasikan `WeftTransport` (seperti pipa dalam-memori untuk pengujian) bekerja dengan `serve_http1` dan `WsSession`. |
+| `TlsTransport` | `core.net.weft.tls` | Memaparkan `TlsStream` yang telah terjalin ke pelari HTTP dan WebSocket. |
+| Transpor kustom / tiruan | Kode pengguna atau pengujian | Tipe apa pun yang mengimplementasikan `WeftTransport` (seperti pipa dalam-memori untuk pengujian) bekerja dengan `serve_http1` dan `WsSession`. |
 
-Implementasi `WeftTransport` untuk soket domain Unix (`UnixStream`), vsock, dan
-aliran dua arah QUIC tidak disertakan dalam `core.net.weft`.
+Implementasi `WeftTransport` untuk soket domain-Unix (`UnixStream`), vsock,
+dan aliran dua-arah QUIC tidak disertakan dalam `core.net.weft`.
 
-## Buffer bertipe bita {#byte-typed-buffers}
+## Penyangga bertipe bita {#byte-typed-buffers}
 
-`WeftTransport` meneruskan `List<Byte>` secara ujung-ke-ujung melintasi `poll_transport_read`,
-`read_cancellable`, `write_async`, dan `write_frame`, mencocokkan `AsyncRead` dan
-`AsyncWrite` secara langsung dengan nol konversi elemen per await.
+`WeftTransport` meneruskan `List<Byte>` ujung-ke-ujung di seluruh
+`poll_transport_read`, `read_cancellable`, `write_async`, dan `write_frame`,
+cocok langsung dengan `AsyncRead` dan `AsyncWrite` tanpa konversi elemen
+per-await.
 
 ## Kontrak pembatalan {#cancellation-contract}
 
-Dalam `read_cancellable`, `Result<_, CancellationError>` luar membawa
-pembatalan: ketika token aktif, `WeftReadFuture.poll` mengembalikan
-`WeftReadError.Cancelled(reason)` dan `transport_read_cancellable` memetakan hal tersebut
-ke `Result.Err(reason)`. `Result<Int, IoError>` dalam membawa hasil
-pembacaan normal: bita yang dibaca atau kesalahan I/O, dengan `0` menunjukkan EOF / penutupan
-bersih.
+Di `read_cancellable`, `Result<_, CancellationError>` luar membawa pembatalan:
+ketika token terpicu, `WeftReadFuture.poll` mengembalikan
+`WeftReadError.Cancelled(reason)` dan `transport_read_cancellable` memetakannya
+ke `Result.Err(reason)`. `Result<Int, IoError>` dalam membawa hasil pembacaan
+normal: jumlah bita yang terbaca atau galat I/O, dengan `0` menandakan EOF /
+penutupan bersih.
 
-Di antara polling yang tertunda, `WeftReadFuture` membangunkan `Waker` pemanggil sehingga
-pembatalan dan tenggat fase tetap dapat diamati di bawah polling kooperatif
-meskipun peristiwa kesiapan transport tidak tiba; polling ulang kooperatif ini
-bukanlah kebangkitan reaktor yang diparkir dan tidak menjamin latensi kebangkitan
-tertentu.
+Di antara poll yang tertunda, `WeftReadFuture` membangunkan `Waker` milik
+pemanggil sehingga pembatalan dan tenggat fase tetap dapat diamati di bawah
+polling kooperatif bahkan jika kejadian kesiapan transpor tidak tiba;
+polling ulang kooperatif ini bukanlah pembangungan reaktor yang diparkir dan
+tidak menjamin latensi bangun tertentu.
 
-`write_async` dan `write_frame` tidak mengekspos saluran pembatalan luar —
-setelah runtime menyerahkan buffer ke kernel, menariknya kembali bersifat balapan (racy). Ketika
-penulisan harus diinterupsi selama penghentian keras, listener memanggil
-`shutdown_write` untuk menutup setengah soket sehingga penulisan berikutnya gagal dan
-tugas koneksi dapat keluar.
+`write_async` dan `write_frame` tidak memaparkan saluran pembatalan luar —
+begitu runtime menyerahkan penyangga ke kernel, menariknya kembali bersifat
+rawan balapan (*racy*). Ketika penulisan harus diinterupsi selama penutupan
+keras, pendengar memanggil `shutdown_write` untuk menutup-setengah soket
+sehingga penulisan berikutnya gagal dan tugas koneksi dapat keluar.
 
-## Status {#status}
+## Keterbatasan yang diketahui {#known-limitations}
 
-- **Implementasi**: protokol `WeftTransport`, pembantu `WeftReadFuture` / `read_until` / `read_deadline`, implementasi menyeluruh `TcpStream`, dan adaptor `TlsTransport`.
-- **Keterbatasan**: adaptor `WeftTransport` bawaan untuk soket domain Unix, vsock, dan aliran dua arah QUIC tidak tersedia; `WeftReadFuture` bergantung pada polling ulang kooperatif alih-alih parkir reaktor.
+- Adaptor `WeftTransport` bawaan untuk soket domain-Unix, vsock, dan aliran dua-arah QUIC tidak disertakan di `core.net.weft`.
+- `WeftReadFuture` bergantung pada polling ulang kooperatif alih-alih pembangungan reaktor yang diparkir saat memeriksa tenggat waktu dan pembatalan di antara pembacaan yang tertunda.
 
 ## Dokumentasi terkait {#related-documentation}
 
-- [Connection — pipeline HTTP/1.1](./connection)
+- [Koneksi — pipeline HTTP/1.1](./connection)
 - [TLS](../tls/)
-- [Listener](./listener)
+- [Pendengar](./listener)

@@ -4,8 +4,10 @@ title: Arsitektur
 description: Arsitektur tujuh lapisan dari kerangka kerja TUI Verum dan alasan pengorganisasiannya.
 locale: "id"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "532ec3e7e4e35eb8"
+canonicalSha256: "e8167b110310da3f"
 slug: "/id/docs/stdlib/term/concepts/architecture"
+status: unverified
+status_detail: "Panduan konsep arsitektur untuk core.term; konformans per modul dilacak di halaman referensi core.term."
 ---
 
 # Arsitektur {#architecture}

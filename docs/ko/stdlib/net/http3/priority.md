@@ -1,81 +1,75 @@
 ---
 sidebar_position: 4
 title: "HTTP 우선순위 (RFC 9218)"
-description: "구조화 헤더(Structured-header) Priority 값, PRIORITY_UPDATE 프레임 및 스케줄러 통합."
+description: "타입이 지정된 H3Priority 값, 구조화 헤더(Structured-Header) Priority 파싱, PRIORITY_UPDATE 프레임 및 스케줄러 순서 지정입니다."
+status: unverified
+status_detail: "RFC 9218 우선순위 파싱, 인코딩 및 PRIORITY_UPDATE 타입이 core.net.h3.priority에 구현되어 있습니다. INVENTORY.md에서 core-tests/net/h3/priority는 현재 미검증(unverified) 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "d884a01e18ba6420"
+canonicalSha256: "2a08472b70115273"
 slug: "/ko/docs/stdlib/net/http3/priority"
 ---
 
 # HTTP 우선순위 — RFC 9218 {#http-priority-rfc-9218}
 
-RFC 9218은 HTTP/2 스트림 의존성 트리를 대체하는 작고 버전 비의존적인 우선순위 체계를 정의합니다. 동일한 체계가 HTTP/2(RFC 9113 §5.3.2)와 HTTP/3(`core.net.h3.priority`)에 모두 적용됩니다.
+RFC 9218은 더 이상 사용되지 않는 HTTP/2 의존성 트리를 대체하는 버전 간 공용 HTTP 우선순위 지정 체계를 정의합니다. `core.net.h3.priority`는 와이어 파서, 인코더, 타입 지정 `H3Priority` 모델 및 `PRIORITY_UPDATE` 프레임 자료구조를 제공합니다.
 
-## 타입이 지정된 우선순위 {#typed-priority}
+## `H3Priority` {#h3priority}
 
-`DEFAULT_URGENCY`는 `3_u8`이고 `MAX_URGENCY`는 `7_u8`입니다. `H3Priority.default()`는 긴급도 `3_u8`에 증분 전달이 비활성화(`false`)된 상태를 반환합니다. `H3Priority.new(urgency, incremental)`은 `7_u8`을 초과하는 긴급도를 `7_u8`로 제한(clamp)하며, `0_u8`이 가장 높은 우선순위이고 `7_u8`은 백그라운드 트래픽용입니다. 값을 읽으려면 `urgency()`와 `is_incremental()`을 사용하고, 두 우선순위를 비교하려면 `beats(&other)`를 사용하십시오(더 낮은 긴급도 값이 우선하며, 동률인 경우 비증분 트래픽이 우선합니다).
+`DEFAULT_URGENCY`는 `3_u8`이고 `MAX_URGENCY`는 `7_u8`입니다.
 
-## Priority 헤더 (§4) {#priority-header-4}
+- `H3Priority.default()`는 긴급도 `3_u8`, 증분 전달 `false`를 반환합니다.
+- `H3Priority.new(urgency: UInt8, incremental: Bool)`은 `urgency > 7_u8`을 `7_u8`로 고정합니다(`0_u8`이 가장 높은 긴급도이고 `7_u8`이 백그라운드입니다).
+- `p.urgency() -> UInt8`과 `p.is_incremental() -> Bool`은 비공개 필드를 읽습니다.
+- `p.beats(&other) -> Bool`은 스케줄러 선호 순서를 정의합니다: 더 낮은 긴급도 숫자가 우선하며, 긴급도가 같을 때는 비증분(`false`)이 증분(`true`)보다 우선합니다.
 
-와이어 형식은 요청 또는 응답 헤더에 송출되는 구조화 필드 딕셔너리(Structured Field dictionary)입니다.
+## `Priority` 헤더 (§4) {#priority-header-4}
 
-```
+와이어 헤더는 구조화 필드(Structured Field) 딕셔너리입니다:
+
+```text
 priority: u=3, i
-priority: u=0               ← 최고 긴급도, 비증분
-priority: u=6, i=?0         ← 명시적 "증분 아님"
+priority: u=0               // 최고 긴급도, 비증분
+priority: u=6, i=?0         // 명시적 비증분
 ```
-
-파서 및 인코더:
 
 ```verum
-mount core.net.h3.priority.{H3Priority, parse_header, encode_header};
+mount core.net.h3.priority.{H3Priority, parse_header, encode_header, PriorityParseError};
 
-fn roundtrip_priority() {
-    let p = parse_header("u=0, i".as_bytes()).unwrap();
-    assert(p.urgency() == 0_u8);
+fn roundtrip_priority() -> Result<(), PriorityParseError> {
+    let p = parse_header("u=0, i".as_bytes())?;
+    assert_eq(p.urgency(), 0_u8);
     assert(p.is_incremental());
 
-    let hdr_value = encode_header(&p);       // 인코딩된 헤더 바이트
-    assert(parse_header(hdr_value.as_slice()).unwrap().urgency() == 0_u8);
+    let hdr_value = encode_header(&p);
+    let reparsed = parse_header(hdr_value.as_slice())?;
+    assert_eq(reparsed.urgency(), 0_u8);
+    Result.Ok(())
 }
 ```
 
-`core.net.h3.priority.parse_header`의 파싱 규칙:
+### 파싱 규칙 (`parse_header`) {#parsing-rules-parseheader}
 
-- 누락된 `u` 또는 `i` 키는 RFC 9218 기본값(`urgency = 3_u8`, `incremental = false`)으로 대체됩니다.
+- 생략된 `u` 또는 `i` 키는 기본값으로 `urgency = 3_u8`, `incremental = false`를 사용합니다.
 - `0..=7` 범위를 벗어난 한 자리 긴급도 값(`u=8`, `u=9`)은 `PriorityParseError.UrgencyOutOfRange(Int)`를 반환합니다.
-- 파서는 최소 RFC 9218 부분집합(`u=<digit>`, `i`, `i=?1`, `i=?0` 및 공백으로 구분된 쉼표)을 구현하며, 알 수 없는 딕셔너리 키나 잘못된 형식의 토큰은 `PriorityParseError.Malformed`를 반환합니다.
-- Weft의 `core.net.weft.h3_priority.PrioritySlot`(`extract(&req)` / `PrioritySlot.from_header_value(bytes)`)은 헤더가 없거나 `parse_header`가 실패할 때마다 `PrioritySlot.default()`로 폴백합니다. 파싱된 헤더가 사용되었는지 확인하려면 `is_explicit()`를, `H3Priority`를 얻으려면 `into_h3_priority()`를, 슬롯을 비교하려면 `before(&other)`를 사용하십시오.
+- 간결한 RFC 9218 부분집합(`u=<digit>`, `i`, `i=?1`, `i=?0`, 쉼표/공백 구분자)을 지원하며, 알 수 없는 키나 잘못된 형식의 토큰은 `PriorityParseError.Malformed`를 반환합니다.
+- Weft의 `core.net.weft.h3_priority.PrioritySlot`(`extract(&req)` / `PrioritySlot.from_header_value(bytes)`)은 헤더가 없거나 파싱에 실패할 때마다 `PrioritySlot.default()`로 폴백하며 `is_explicit()`, `into_h3_priority()`, `before(&other)`를 노출합니다.
 
-[`priority_rfc9218`](#references)를 참조하십시오.
+## `PRIORITY_UPDATE` 프레임 (§7) {#priorityupdate-frame-7}
 
-## PRIORITY_UPDATE 프레임 (§7) {#priorityupdate-frame-7}
-
-클라이언트와 서버는 제어 스트림 프레임을 통해 진행 중인 스트림이나 푸시의 우선순위를 언제든지 갱신할 수 있습니다.
-
-```
-PRIORITY_UPDATE (요청 스트림) — 프레임 타입 0xF0700
-PRIORITY_UPDATE (푸시 ID)     — 프레임 타입 0xF0701
-
-Frame Payload {
-    Prioritized Element ID (i),     ← stream_id 또는 push_id
-    Priority Field Value (..)       ← 구조화 헤더 바이트
-}
-```
-
-프레임 타입은 지원하지 않는 피어가 무시할 수 있는 확장 프레임임을 알리는 4바이트 QUIC 가변 길이 정수입니다(RFC 9114 §7.2.8).
-
-`core.net.h3.priority`의 타입 및 상수:
+클라이언트와 서버는 RFC 9218 확장 프레임 타입 `0xF0700`(요청 스트림)과 `0xF0701`(푸시 ID)을 통해 제어 스트림에서 활성 스트림이나 푸시의 우선순위를 재지정할 수 있습니다:
 
 ```verum
+public const PRIORITY_UPDATE_REQUEST: UInt64 = 0xF0700_u64;
+public const PRIORITY_UPDATE_PUSH:    UInt64 = 0xF0701_u64;
+
 public type PriorityUpdateTarget is
       RequestStream(UInt64)
     | PushId(UInt64);
 
 public type PriorityUpdate is {
     target: PriorityUpdateTarget,
-    field_value: List<Byte>,        // 원시 Priority 필드 값 바이트
+    field_value: List<Byte>,
 };
 
 implement PriorityUpdate {
@@ -83,29 +77,20 @@ implement PriorityUpdate {
     public fn with_priority(target: PriorityUpdateTarget, p: &H3Priority)
         -> PriorityUpdate;
 }
-
-public const PRIORITY_UPDATE_REQUEST: UInt64 = 0xF0700_u64;
-public const PRIORITY_UPDATE_PUSH:    UInt64 = 0xF0701_u64;
 ```
 
-## SETTINGS 상호작용 {#settings-interaction}
-
-RFC 9218 §5.1은 HTTP/2 피어가 기존의 RFC 7540 스트림 의존성 트리가 RFC 9218을 위해 비활성화되었음을 알리기 위해 `SETTINGS_NO_RFC7540_PRIORITIES`(`0x09`, 값 `1`)를 정의합니다. HTTP/3에는 RFC 7540 스트림 의존성 트리가 없으므로 `core.net.h3.frame`은 `0x09`에 대한 전용 상수를 정의하지 않으며, 피어가 광고한 `0x09` 항목은 `H3Settings.extras`를 통해 그대로 전달됩니다.
+HTTP/3에는 RFC 7540 의존성 트리가 없으므로 `core.net.h3.frame`은 HTTP/2의 `SETTINGS_NO_RFC7540_PRIORITIES`(`0x09`)에 대한 전용 상수를 예약하지 않으며, 피어가 보낸 `0x09` 항목은 `H3Settings.extras`를 통해 그대로 전달됩니다.
 
 ## 스케줄러 통합 {#scheduler-integration}
 
-`core.net.h3.priority`는 와이어 코덱이자 우선순위 모델이며, 자체적으로 송신 큐 스케줄링을 수행하지는 않습니다. 순서는 `H3Priority.beats(&other)`로 표현되며(Weft 핸들러용으로는 `PrioritySlot.before(&other)`로 래핑됨), 규칙은 다음과 같습니다.
+`core.net.h3.priority`는 자체적으로 송신 큐 재정렬을 수행하지 않고 우선순위 신호를 모델링하고 파싱합니다. `core.net.h3.server`와 `core.net.h3.client`는 현재 완료 순서대로 응답을 방출하며, 스케줄러와 Weft 미들웨어는 `H3Priority.beats(&other)` 또는 `PrioritySlot.before(&other)`를 명시적으로 사용합니다:
 
-```
-1. 긴급도 값이 낮은 항목이 먼저 전송됩니다.
-2. 같은 긴급도 내에서는 비증분 항목이 증분 항목보다 먼저 전송됩니다.
-3. 긴급도와 증분 플래그가 모두 동일한 경우의 동률 처리는 스케줄러(예: 라운드 로빈)에 맡깁니다.
-```
+1. 긴급도 숫자가 낮은 스트림을 먼저 전송합니다.
+2. 같은 긴급도 내에서는 비증분 스트림을 증분 스트림보다 먼저 전송합니다.
+3. 긴급도와 증분 플래그가 모두 같은 경우의 동률 처리는 호출자의 스케줄러 정책(예: 라운드 로빈)으로 결정합니다.
 
-현재 `core.net.h3.server`와 `core.net.h3.client`는 완료 순서대로 응답을 송출하며 `H3Priority`에 따라 아웃바운드 스트림 순서를 자동으로 재정렬하지 않습니다. 스케줄러와 Weft 계층은 `H3Priority` / `PrioritySlot`을 명시적으로 사용합니다.
+## 함께 보기 {#see-also}
 
-## 참고 자료 {#references}
-
-- `core/net/h3/priority.vr`
-- `vcs/specs/L2-standard/net/h3/priority_rfc9218.vr`
-- `vcs/specs/L2-standard/net/h3/priority_typecheck.vr`
+- [`core.net.h3` 개요](/ko/docs/stdlib/net/http3/) — 모듈 구성 및 적합성 상태.
+- [HTTP/3 프레임](/ko/docs/stdlib/net/http3/frames) — 제어 스트림 확장 프레임.
+- [`core.net.weft`](/ko/docs/stdlib/net/weft/overview) — `core.net.weft.h3_priority.PrioritySlot` 통합.

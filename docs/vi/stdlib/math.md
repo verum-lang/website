@@ -5,47 +5,73 @@ description: "Ngăn xếp toán học phân tầng — libm, đại số tuyến
 status: partial
 locale: "vi"
 canonicalId: "stdlib/math"
-canonicalSha256: "5ba29e02631bf3b3"
+canonicalSha256: "f671a010e958d8f8"
 slug: "/vi/docs/stdlib/math"
 ---
 
 # `core.math` — Toán học {#core-math-mathematics}
 
-Mô-đun lớn nhất trong thư viện chuẩn — một ngăn xếp toán học 10 tầng cùng với
-một nhánh toán học thuần túy quy mô lớn. Không phụ thuộc libm: mọi hàm đều
-được cài đặt bằng Verum trên nền các hàm nội tại (intrinsics) của CPU.
+`core.math` là thư viện toán học phân tầng của Verum: một ngăn xếp tính toán
+khoa học 10 tầng song hành cùng một nhánh toán học thuần túy, ∞-topos và các
+khung nền tảng. Thư viện hoàn toàn không phụ thuộc libm — mọi thủ tục vô hướng,
+siêu việt và đại số tuyến tính đều được cài đặt bằng Verum trên nền các hàm nội
+tại của CPU.
 
-Trang này là mục lục của mọi tầng và mô-đun con. Các API chuyên sâu
-(hàng trăm hàm trên mỗi tầng) được liệt kê tại đây ở dạng tóm tắt;
-hãy theo dõi các liên kết mã nguồn để xem chữ ký đầy đủ.
+- **Các tầng Ring** (`core/rings.toml`):
+  - **Ring 2 (`data`)**: ngăn xếp toán học cốt lõi (`core.math` và
+    `core.math.frameworks.msfs.key_symbols`).
+  - **Ring 3 (`runtime`)**: các mô-đun con bắc cầu thời gian chạy và vectơ
+    (`core.math.distributed`, `core.math.random_vec`,
+    `core.math.stack_model`).
+  - **Ring 5 (`domain`)**: các danh mục tiên đề khung ngoài và tự nhận thức
+    (`core.math.frameworks`, `core.math.foundations`).
+- **Đường dẫn gắn kết (`mount`):** `core.math` tái xuất các mục thường dùng từ
+  các Tầng 0–7, hoặc bạn có thể nhập trực tiếp từng mô-đun con riêng lẻ (như
+  `core.math.linalg`, `core.math.calculus`, `core.math.big_uint`,
+  `core.math.coding`, `core.math.hott`, hoặc `core.math.frameworks`).
+- **Khi nào chọn `core.math` so với các lựa chọn khác:** dùng `core.math.simple`
+  cho các trình trợ giúp tensor/huấn luyện tiện lợi, `core.math.advanced` cho
+  việc chia ô tường minh, bộ đệm và nhân CPU tùy chỉnh, `core.simd` cho các làn
+  SIMD khả chuyển thô, và `core.random` cho bộ sinh giả ngẫu nhiên vô hướng hoặc
+  ngẫu nhiên an toàn mật mã.
 
 ## Tổng quan các tầng {#layer-overview}
 
+Các mô-đun con phẳng trong `core/math/` là các tệp `.vr` đơn lẻ (không có dấu
+`/` ở cuối); chỉ có `frameworks/`, `foundations/`, `rich_s/`, và
+`s_definable/` là các thư mục con.
+
+```text
+Tầng 9  Tác tử, rào chắn bảo vệ & RAG            agent  guardrails  rag
+Tầng 8  Mô hình không gian trạng thái & phân tán  ssm  distributed (Ring 3)
+Tầng 7  Mạng nơ-ron                             nn
+Tầng 6  Đạo hàm tự động                         differentiable  autodiff
+Tầng 5  GPU / bộ tăng tốc                       gpu
+Tầng 4  Hệ thống tensor                         tensor
+Tầng 3  Giải tích số & ngẫu nhiên vectơ         calculus  random_vec (Ring 3)  (PRNG vô hướng: core.random.deterministic)
+Tầng 2  Đại số tuyến tính (kiểu BLAS)           linalg
+Tầng 1  Toán học vô hướng                       constants  elementary  hyperbolic  special
+Tầng 0  Nền tảng                                ieee754  ieee754_deterministic  integers  bits  checked  libm  big_uint
 ```
-Tầng 9  Tác tử & LLM                          agent/ (tokenizer, KV cache, ReAct, RAG)
-Tầng 8  Mô hình không gian trạng thái + phân tán  ssm/  distributed/
-Tầng 7  Mạng nơ-ron                           nn/
-Tầng 6  Đạo hàm tự động                       autodiff/
-Tầng 5  GPU / bộ tăng tốc                     gpu/
-Tầng 4  Hệ thống tensor                       tensor/
-Tầng 3  Giải tích số & ngẫu nhiên             calculus  random_vec  (xem thêm core.random)
-Tầng 2  Đại số tuyến tính (kiểu BLAS)         linalg/
-Tầng 1  Toán học vô hướng                     constants/ elementary/ hyperbolic/ special/
-Tầng 0  Nền tảng                              ieee754/ integers/ bits/ checked/ libm/
-```
 
-**Toán học thuần túy** (nhánh song song): `algebra/`, `category/`,
-`topology/`, `analysis/`, `logic/`, `hott/`, `cubical/`,
-`simplicial/`, `infinity_category/`, `infinity_topos/`,
-`kan_extension/`, `fibration/`, `model_category/`, `operad/`,
-`number_theory/`.
+**Toán học thuần túy:** `algebra`, `category`, `category_finite`,
+`accessible`, `concrete_accessible`, `topology`, `analysis`,
+`analysis_axioms`, `logic`, `hott`, `hott_theorems`, `cubical`,
+`simplicial`, `infinity_category`, `infinity_topos`, `kan_extension`,
+`fibration`, `model_category`, `operad`, `number_theory`,
+`number_theory_axioms`, `coding`, `graph`.
 
-**Nền tảng ∞-topos**: `quantum_logic/`, `giry/`, `epistemic/`,
-`cohesive/`, `day_convolution`, `sdg/`.
+**Nền tảng ∞-Topos:** `quantum_logic`, `giry`, `epistemic`,
+`cohesive`, `day_convolution`, `sdg`.
 
-**Các phần khác**: `complex/`, `category_finite/`, `bitvec/`,
-`observational/`, `examples/`, `internal/`, `simple/`, `advanced/`,
-`tactics/`.
+**Các gói nền tảng & khung làm việc:** các thư mục con `frameworks/`,
+`foundations/`, `rich_s/`, `s_definable/`, cùng các mô-đun Diakrisis và MSFS
+cấp cao (`strata`, `stack_model`, `meta_cls`, `meta_cls_theorems`,
+`syn_mod`, `syn_mod_axioms`, `absolute_layer`, `dual_absolute_layer`,
+`dual_absolute_layer_theorems`, `diakrisis_primitive`, `open_question`).
+
+**Các phần khác:** `complex`, `bitvec`, `observational`, `examples`,
+`internal`, `bytecode`, `mlir`, `simple`, `advanced`, `tactics`.
 
 ---
 
@@ -197,6 +223,49 @@ bitreverse(x)
 Các lớp bọc số học an toàn trước tràn số (lớp mỏng trên các hàm nội tại,
 nhưng sử dụng các kiểu tinh chỉnh để ghi nhận bất biến).
 
+### `math.big_uint` {#math-biguint}
+
+Số nguyên không dấu có độ chính xác tùy ý (`BigUint`) được lưu trữ dưới dạng
+các đoạn (limb) `List<UInt32>` little-endian đã chuẩn hóa không có đoạn số
+không ở cuối (`BigUint.zero()` có không đoạn). Được xây dựng cho việc xác minh
+khóa công khai RSA/DH và số học mô-đun khi các số nguyên 64-bit cố định là
+không đủ.
+
+| Mục | Chữ ký | Ngữ nghĩa |
+| --- | --- | --- |
+| `BigUint.zero` / `BigUint.one` | `fn() -> BigUint` | Phần tử đơn vị cộng và đơn vị nhân |
+| `BigUint.from_u64` | `fn(n: UInt64) -> BigUint` | Khởi tạo từ một số nguyên không dấu 64-bit |
+| `BigUint.from_bytes_be` | `fn(bytes: &[Byte]) -> BigUint` | Giải mã các byte trên đường truyền theo thứ tự big-endian (loại bỏ các byte không dẫn đầu) |
+| `BigUint.to_bytes_be` | `fn(&self, target_len: Int) -> Maybe<List<Byte>>` | Mã hóa big-endian có đệm số không bên trái tới `target_len`; trả về `Maybe.None` nếu âm hoặc quá nhỏ không chứa nổi `bit_len()` |
+| `BigUint.is_zero` | `fn(&self) -> Bool` | `true` khi và chỉ khi `self` không có đoạn nào |
+| `BigUint.bit_len` | `fn(&self) -> Int` | Vị trí của bit bật cao nhất (`0` cho số không) |
+| `BigUint.cmp` / `BigUint.equals` | `fn(&self, other: &BigUint) -> Int` / `-> Bool` | So sánh ba chiều (`-1`, `0`, `+1`) và bằng nhau theo giá trị |
+| `add` | `fn(a: &BigUint, b: &BigUint) -> BigUint` | Phép cộng không dấu chính xác |
+| `sub_checked` | `fn(a: &BigUint, b: &BigUint) -> Maybe<BigUint>` | Trả về `Maybe.None` khi tràn dưới (`a < b`) |
+| `mul` | `fn(a: &BigUint, b: &BigUint) -> BigUint` | Phép nhân các đoạn theo thuật toán phổ thông `O(n · m)` |
+| `rem` | `fn(a: &BigUint, m: &BigUint) -> BigUint` | Phép chia dài cơ số `2^32` đã chuẩn hóa (Thuật toán D); trả về `BigUint.zero()` nếu `m.is_zero()` |
+| `shl` | `fn(a: &BigUint, n: Int) -> BigUint` | Dịch trái logic `n` bit |
+| `modexp` | `fn(base: &BigUint, exp: &BigUint, modulus: &BigUint) -> BigUint` | Bình phương và nhân nhị phân từ phải sang trái rút gọn theo `modulus` ở mỗi bước |
+
+```verum
+mount core.math.big_uint.{BigUint, modexp};
+
+fn rsa_public_step() {
+    let base = BigUint.from_u64(42_u64);
+    let exp = BigUint.from_u64(17_u64);
+    let modulus = BigUint.from_u64(3233_u64);
+    let cipher = modexp(&base, &exp, &modulus);
+    assert(cipher.equals(&BigUint.from_u64(2557_u64)));
+}
+```
+
+:::caution{title="Không chạy trong thời gian hằng"}
+`core.math.big_uint` thực hiện phép nhân phổ thông có thời gian biến thiên và
+lũy thừa mô-đun phụ thuộc nhánh rẽ. Mô-đun phù hợp cho xác minh khóa công khai
+và số mũ công khai, không phù hợp cho việc ký hoặc giải mã khóa bí mật với
+các số mũ nhạy cảm.
+:::
+
 ### `math.libm` {#math-libm}
 
 Thư viện toán học vô hướng thuần Verum (`sin`, `cos`, `exp`, `log`, `pow`, v.v.)
@@ -276,25 +345,22 @@ trả về `None` cho NaN hoặc giá trị nằm ngoài đoạn này.
 
 ### `math.constants` {#math-constants}
 
-*Bí danh ngữ nghĩa dựa trên kiểu tinh chỉnh*
+Các hằng số binary64/binary32 cơ bản và bí danh kiểu tinh chỉnh cho các miền
+toán học:
 
-| | |
-|---|---|
-| `const PI: Float` |  |
-| `const E: Float` |  |
-| `const TAU: Float` |  |
-| `const PHI: Float` |  |
-| `const SQRT2: Float` |  |
-| `const EPSILON: Float` |  |
-| `const INFINITY: Float` |  |
-| `const NAN: Float` |  |
-| `type NonNegative is Float { self >= 0.0 }` |  |
-| `type Positive` |  |
-| `is Float { self > 0.0 }` |  |
-| `type UnitInterval is Float { 0.0 <= self && self <= 1.0 }` |  |
-| `type Probability is UnitInterval` |  |
-| `type Angle` | radian |
-| `is Float` |  |
+| Ký hiệu | Định nghĩa / Giá trị | Miền hoặc vai trò |
+| --- | --- | --- |
+| `PI`, `TAU`, `E`, `PHI` | Hằng số `Float` | Hằng số đường tròn, số mũ tự nhiên và tỷ lệ vàng (cùng `SQRT2`, `SQRT3`, `SQRT5`, `FRAC_1_SQRT2`, `FRAC_1_SQRT_PI`, `FRAC_2_SQRT_PI`, `LN2`, `LN10`, `LOG2_E`, `LOG10_E`, `LOG2_10`, `LOG10_2`, `FRAC_PI_2`..`FRAC_PI_8`, `FRAC_1_PI`, `FRAC_2_PI`) |
+| `EPSILON`, `INFINITY`, `NEG_INFINITY`, `NAN`, `MAX_FLOAT`, `MIN_POSITIVE`, `MIN_SUBNORMAL` | Hằng số IEEE 754 `Float` | Các giá trị đặc biệt và giới hạn của binary64 (cùng `EPSILON_F32`, `MAX_F32`, `MIN_POSITIVE_F32` cho `Float32`) |
+| `NonNegative` | `type NonNegative is Float{>= 0.0};` | `[0, ∞)` |
+| `Positive` | `type Positive is Float{> 0.0};` | `(0, ∞)` |
+| `UnitInterval` | `type UnitInterval is Float{it >= 0.0 && it <= 1.0};` | `[0, 1]` |
+| `MathProbability` / `Probability` | `type MathProbability is Float{it > 0.0 && it < 1.0};` | Khoảng mở `(0, 1)` (`Probability` là bí danh cho `MathProbability`) |
+| `ClosedProbability` | `type ClosedProbability is Float{it >= 0.0 && it <= 1.0};` | Đoạn đóng `[0, 1]` |
+| `Angle` | `type Angle is Float{it >= -PI && it < PI};` | Góc chính `[-π, π)` tính bằng radian |
+| `PositiveAngle` | `type PositiveAngle is Float{it >= 0.0 && it < TAU};` | Góc không âm `[0, 2π)` tính bằng radian |
+| `Correlation` | `type Correlation is Float{it >= -1.0 && it <= 1.0};` | Hệ số tương quan `[-1, 1]` |
+| `NatInt`, `PosInt`, `Dim` | `Int{>= 0}`, `Int{> 0}`, `USize{> 0}` | Số nguyên không âm, số nguyên dương và chiều ma trận dương |
 
 ### `math.elementary` {#math-elementary}
 
@@ -537,43 +603,77 @@ biểu diễn cùng một hướng. Một phép giải dịch chuyển suy biế
 
 ```verum
 // Đạo hàm
-forward_diff(f, x, h) -> Float
-backward_diff(f, x, h) -> Float
-central_diff(f, x, h) -> Float
+diff_forward(f, x, h) -> Float               // O(h)
+diff_backward(f, x, h) -> Float              // O(h)
+diff_central(f, x, h) -> Float               // O(h²)
+diff2_central(f, x, h) -> Float              // đạo hàm cấp hai, O(h²)
+diff_central_5pt(f, x, h) -> Float           // stencil 5 điểm, O(h⁴)
+optimal_h(x) -> Float                        // cbrt(EPSILON) * max(|x|, 1.0)
+derivative(f, x) -> Float                    // sai phân trung tâm với optimal_h
+richardson(f, x, h, order: USize) -> Float   // order trong 1..=10
+gradient(f, &x, h) -> Vector<Float>
+jacobian(f, &x, h) -> Matrix<Float>
+hessian(f, &x, h) -> Matrix<Float>
 
 // Tích phân
-trapezoid(f, a, b, n) -> Float
-simpson(f, a, b, n) -> Float
-romberg(f, a, b, tol) -> Float
-gauss_legendre(f, a, b, n) -> Float
+trapezoid(f, a, b, n: USize) -> Float
+simpson(f, a, b, n: USize) -> Float          // yêu cầu n dương chẵn
+simpson38(f, a, b, n: USize) -> Float        // yêu cầu n dương chia hết cho 3
+romberg(f, a, b, max_iter: USize, tol: Float) -> Float
+gauss_legendre(f, a, b, n: USize) -> Float   // 2, 3, hoặc 5 điểm (mặc định 5)
+adaptive_simpson(f, a, b, tol: Float, max_depth: USize) -> Float
 
-// Bộ giải phương trình vi phân thường (ODE)
-euler(f, t0, y0, h, n) -> List<Float>
-heun(f, t0, y0, h, n) -> List<Float>
-midpoint(f, t0, y0, h, n) -> List<Float>
-rk4(f, t0, y0, h, n) -> List<Float>
-rk45(f, t0, y0, h_init, tol) -> List<(Float, Float)>   // thích ứng
+// Bộ giải phương trình vi phân thường (ODE) — hệ dy/dt = f(t, y)
+type ODESystem is fn(Float, &Vector<Float>) -> Vector<Float>;
+type ODESolution is List<(Float, Vector<Float>)>;
+
+euler(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+heun(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+midpoint(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+rk4(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+rk45(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, tol: Float) -> ODESolution
 
 // Tìm nghiệm
-bisection(f, a, b, tol) -> Maybe<Float>
-newton(f, df, x0, tol, max_iter) -> Maybe<Float>
-secant(f, x0, x1, tol, max_iter) -> Maybe<Float>
-brent(f, a, b, tol) -> Maybe<Float>
+type RootResult is
+    | Found(Float)
+    | NoConvergence(Float);                  // mang xấp xỉ cuối cùng
+
+bisection(f, a, b, tol, max_iter: USize) -> RootResult
+newton_raphson(f, df, x0, tol, max_iter: USize) -> RootResult   // đạo hàm giải tích df tường minh
+newton(f, x0, tol, max_iter: USize) -> RootResult               // không cần đạo hàm (sai phân trung tâm)
+secant(f, x0, x1, tol, max_iter: USize) -> RootResult
+brent(f, a, b, tol, max_iter: USize) -> RootResult
 
 // Tối ưu hóa
-gradient_descent(f, grad, x0, lr, max_iter) -> Vector<Float>
-newton_optimize(f, grad, hess, x0, tol) -> Vector<Float>
-bfgs(f, grad, x0, tol, max_iter) -> Vector<Float>
+type OptimResult is {
+    x:          Vector<Float>,
+    f_val:      Float,
+    converged:  Bool,
+    iterations: USize,
+};
+
+gradient_descent(f, grad_f, x0, alpha, tol, max_iter: USize) -> OptimResult
+gradient_descent_bt(f, grad_f, x0, tol, max_iter: USize) -> OptimResult
+newton_optimize(f, grad_f, hess_f, x0, tol, max_iter: USize) -> OptimResult
+bfgs(f, grad_f, x0, tol, max_iter: USize) -> OptimResult
 ```
+
+Lưu ý sự khác biệt giữa `newton` và `newton_raphson`: `newton` không cần đạo
+hàm và xấp xỉ `f'(x)` bằng sai phân trung tâm sử dụng `optimal_h(x)`, trong khi
+`newton_raphson` nhận một đạo hàm giải tích `df`. Mọi hàm tìm nghiệm đều trả
+về `RootResult` (`Found(x)` hoặc `NoConvergence(last)`), và mọi bộ tối ưu hóa
+đều trả về `OptimResult` (mang theo điểm cuối `x`, giá trị hàm mục tiêu `f_val`,
+cờ hội tụ `converged`, và số bước lặp `iterations`).
 
 ### Lấy mẫu ngẫu nhiên (`core.random.deterministic`) {#mathrandom}
 
-Các bộ sinh giả ngẫu nhiên tất định và các phân phối nằm trong mô-đun cấp
-cao `core.random.deterministic` (các hàm hỗ trợ lấy mẫu vectơ nằm trong
-`core.math.random_vec`).
+Các bộ sinh giả ngẫu nhiên tất định và các phân phối vô hướng/danh sách nằm
+trong `core.random.deterministic` (Ring 1.5). Các bộ lấy mẫu trả về hoặc mượn
+`core.math.linalg.Vector<Float>` nằm riêng trong `core.math.random_vec`
+(Ring 3, trình bày bên dưới).
 
 ```verum
-type RandomKey is UInt64;
+type RandomKey is { high: UInt64, low: UInt64 };
 
 // BỘ SINH THÔ — chỉ là một luồng bit, không gì khác.
 type XorShift128 is { ... };          type PCG is { ... };
@@ -585,7 +685,7 @@ gen.next_f64() -> Float       gen.next_f32() -> Float32
 gen.next_bool() -> Bool
 
 // LẤY MẪU — `Rng` là một BẢN GHI giữ một khóa, và nó sở hữu
-// các phân phối. Các bộ sinh thô ở trên KHÔNG có những phương thức này.
+// các phương thức phân phối có trạng thái. Các bộ sinh thô ở trên KHÔNG có những phương thức này.
 type Rng is { key: RandomKey };
 Rng.new(seed: UInt64) -> Rng            Rng.from_key(key) -> Rng
 
@@ -623,23 +723,40 @@ advances=true in_range=true
 shuffle len=8 sum=36
 ```
 
-:::note{title="API bộ sinh và phân phối"}
+:::note{title="Các bộ lấy mẫu vô hướng và danh sách nhận khóa trong core.random.deterministic"}
+`Rng` là một lớp bọc có trạng thái quanh `RandomKey` (`{ high: UInt64, low: UInt64 }`),
+trong khi các bộ sinh thô như `XorShift128` và `PCG` là các kiểu riêng biệt.
+Các hàm tự do không trạng thái nhận khóa trong `core.random.deterministic`
+bao gồm `uniform_01`, `uniform`, `uniform_int`, `uniform_int_range`,
+`normal_01`, `normal`, `truncated_normal`, `exponential`, `bernoulli`,
+`bernoulli_vec` (trả về `List<Bool>`), `geometric`, `poisson`,
+`gamma_sample`, `beta_sample`, `chi_squared`, `student_t`, `cauchy`,
+`permutation`, `shuffle_vec`, `choice`, `choice_with_replacement`, và
+`choice_without_replacement`.
 
-`Rng` là một bản ghi. Các bộ sinh thô như `XorShift128` là những kiểu
-riêng biệt. `shuffle_vec`, `choice`, `truncated_normal`, `poisson`, `gamma`,
-`beta`, `chi_squared`, `student_t` và `categorical` là các hàm tự do nhận
-khóa nằm trong `core/random/deterministic.vr`:
-
-```verum
-core.random.deterministic.choice(key, &xs) -> T
-core.random.deterministic.shuffle_vec(key, &mut xs)
-```
-
-Các hàm tự do này nhận trực tiếp một `RandomKey`; hãy xem
-`core/random/deterministic.vr` để biết chữ ký đầy đủ của chúng. `Rng.shuffle`
-(ở trên) là dạng phương thức có trạng thái.
-
+Các bộ lấy mẫu `Vector<Float>` — bao gồm `categorical`, `categorical_logits`,
+`multinomial`, và các hàm sinh vectơ `*_vec` — nằm trong
+`core.math.random_vec`, không nằm trong `core.random.deterministic`.
 :::
+
+### Bộ lấy mẫu vectơ (`core.math.random_vec`, Ring 3) {#vector-samplers-core-math-randomvec-ring-3}
+
+`core.math.random_vec` bắc cầu giữa `core.random.deterministic.RandomKey`
+(Ring 1.5) và `core.math.linalg.Vector<Float>` (Ring 2), vì vậy nó được đặt
+trong **Ring 3 (`runtime`)** để bảo toàn thứ tự phụ thuộc ring hướng xuống
+nghiêm ngặt. Mọi hàm đều tách `RandomKey` được cung cấp thành các khóa con
+độc lập cho từng phần tử thông qua `key.split_n(...)`.
+
+| Hàm | Chữ ký | Ngữ nghĩa |
+| --- | --- | --- |
+| `uniform_vec` | `fn(key: RandomKey, n: USize) -> Vector<Float>` | Lấy mẫu `n` giá trị độc lập trong `[0.0, 1.0)` |
+| `uniform_range_vec` | `fn(key: RandomKey, n: USize, low: Float, high: Float) -> Vector<Float>` | Lấy mẫu `n` giá trị độc lập trong `[low, high)` |
+| `normal_vec` | `fn(key: RandomKey, n: USize) -> Vector<Float>` | Lấy mẫu `n` giá trị chuẩn tắc `N(0, 1)` |
+| `normal_vec_params` | `fn(key: RandomKey, n: USize, mean: Float, std: Float) -> Vector<Float>` | Lấy mẫu `n` giá trị chuẩn `N(mean, std²)` |
+| `exponential_vec` | `fn(key: RandomKey, n: USize, rate: Float) -> Vector<Float>` | Lấy mẫu `n` giá trị phân phối mũ với tham số `rate` |
+| `categorical` | `fn(key: RandomKey, probs: &Vector<Float>) -> USize` | Lấy mẫu một chỉ số hạng mục trong `0..probs.len()` từ các xác suất đã chuẩn hóa |
+| `categorical_logits` | `fn(key: RandomKey, logits: &Vector<Float>) -> USize` | Lấy mẫu Gumbel-max ổn định số học từ các log-xác suất chưa chuẩn hóa |
+| `multinomial` | `fn(key: RandomKey, probs: &Vector<Float>, n: USize) -> Vector<Float>` | Rút `n` mẫu hạng mục độc lập và trả về số đếm theo từng hạng mục |
 
 ---
 
@@ -1632,38 +1749,107 @@ nhau theo từng nhánh: một giao thức được khai báo, một phép kiể
 kiểu Boolean và một chứng minh được kiểm tra bởi nhân chứng minh cung cấp
 các bảo đảm khác nhau.
 
-- **`algebra/`** — nhóm, vành, trường, dàn, mô-đun.
-- **`graph.dijkstra`** tính các trọng số cực tiểu từ một đỉnh trong đồ thị
+- **`algebra`** — nhóm, vành, trường, dàn, mô-đun.
+- **`graph`** — các cấu trúc đồ thị phạm trù/đơn hình/phổ.
+  `graph.dijkstra` tính các trọng số cực tiểu từ một đỉnh trong đồ thị
   có hướng với trọng số cạnh không âm. `Map` trả về gán giá trị không cho
   đỉnh xuất phát, ngay cả khi nó vắng mặt trong đồ thị, và bỏ qua các đỉnh
   khác không tới được. Các cạnh song song và cạnh có trọng số bằng không đều
   tham gia vào cùng phép tính đường đi. Trình thông dịch chạy thuật toán trên
   `AdjacencyList`. Trên macOS, quá trình biên dịch gốc dừng lại khi phân giải
   bộ lặp khoảng nguyên trong phép quét khoảng cách cực tiểu.
-- **`category/`** — phạm trù, hàm tử, biến đổi tự nhiên, cặp liên hợp,
+- **`category`** — phạm trù, hàm tử, biến đổi tự nhiên, cặp liên hợp,
   đơn tử (monad), giới hạn, đối giới hạn.
-- **`topology/`** — tôpô đại cương, đa tạp, đồng điều.
-- **`analysis/`** — giải tích thực, giải tích hàm, lý thuyết độ đo.
-- **`logic/`** — mệnh đề như kiểu (propositions-as-types), hạng tử chứng
+- **`topology`** — tôpô đại cương, đa tạp, đồng điều.
+- **`analysis`** (và `analysis_axioms`) — giải tích thực, giải tích hàm, lý thuyết độ đo.
+- **`logic`** — mệnh đề như kiểu (propositions-as-types), hạng tử chứng
   minh, tính quyết định được.
-- **`hott/`** — HoTT hình khối (cubical HoTT): `I`, `HottPath`, `refl`,
+- **`hott`** — HoTT hình khối (cubical HoTT): `I`, `HottPath`, `refl`,
   `transport`, `hcomp`, `Equiv`, `IsContr`, `IsProp`, `ua`, `funext`, `S1`,
-  `Susp`, `Trunc`, `Quotient`. Một nhà cung cấp thương `Q` sử dụng một quan
-  hệ `R` cài đặt `QuotientRelation<A>`. Với một cặp có thứ tự `(a, b)`,
-  `R.at(a, b)` cho kiểu của bằng chứng của nó. Khi có một nhân chứng thuộc
-  kiểu đó, `Q.relate(a, b, witness)` trả về một đường đi từ `Q.class(a)`
-  tới `Q.class(b)`.
-- **`cubical/`** — các phép toán khoảng, `Face`, `comp`, `Glue`.
-- **`simplicial/`** — `SimplicialSet`, `KanComplex`, `InfinityGroupoid`.
-- **`infinity_category/`** — `QuasiCategory`, `InfinityFunctor`, `MappingSpace`.
-- **`infinity_topos/`** — `Sieve`, `GrothendieckTopology`, `InfPresheaf`,
+  `Susp`, `Trunc`, `Quotient`, cùng các vật mang `PathInt` cụ thể
+  (`refl_int`, `path_trans`, `path_inv`, `path_is_refl`). Một nhà cung cấp
+  thương `Q` sử dụng một quan hệ `R` cài đặt `QuotientRelation<A>`. Với một cặp
+  có thứ tự `(a, b)`, `R.at(a, b)` cho kiểu của bằng chứng của nó. Khi có một
+  nhân chứng thuộc kiểu đó, `Q.relate(a, b, witness)` trả về một đường đi từ
+  `Q.class(a)` tới `Q.class(b)`.
+- **`hott_theorems`** — các định lý đã được chứng minh về truyền tải HoTT,
+  groupoid đường đi, `ap`, và `PathInt` cụ thể (xem bên dưới).
+- **`cubical`** — các phép toán khoảng, `Face`, `comp`, `Glue`.
+- **`simplicial`** — `SimplicialSet`, `KanComplex`, `InfinityGroupoid`.
+- **`infinity_category`** — `QuasiCategory`, `InfinityFunctor`, `MappingSpace`.
+- **`infinity_topos`** — `Sieve`, `GrothendieckTopology`, `InfPresheaf`,
   `InfSheaf`, `InfinityTopos`, `GeometricMorphism`, `DescentObstruction`.
-- **`kan_extension/`** — `InfLeftKanExtension`, `InfRightKanExtension`,
+- **`kan_extension`** — `InfLeftKanExtension`, `InfRightKanExtension`,
   `PointwiseKanExtension`.
-- **`fibration/`** — `GrothendieckFibration`, `CartesianMorphism`.
-- **`model_category/`** — `QuillenModelStructure`, `WeakEquivalence`.
-- **`operad/`** — operad, operad `E_n`, ∞-operad.
-- **`number_theory/`** — số tự nhiên Peano, số nguyên tố, số học đồng dư.
+- **`fibration`** — `GrothendieckFibration`, `CartesianMorphism`.
+- **`model_category`** — `QuillenModelStructure`, `WeakEquivalenceClass`,
+  `CofibrationClass`, `FibrationClass`, `TrivialCofibration`,
+  `TrivialFibration`, `CofibrantObject`, `FibrantObject`,
+  `ModelHomotopyCategory`, `QuillenAdjunction`, `QuillenEquivalence`.
+- **`operad`** — operad, operad `E_n`, ∞-operad.
+- **`number_theory`** (và `number_theory_axioms`) — số tự nhiên Peano,
+  số nguyên tố, tính chia hết, số học đồng dư.
+- **`coding`** — mã Hamming nhị phân `[7, 4, 3]` và mặt phẳng Fano `PG(2, 2)`
+  (xem bên dưới).
+
+### Các định lý Lý thuyết kiểu Đồng luân (`core.math.hott_theorems`) {#homotopy-type-theory-theorems-core-math-hotttheorems}
+
+`core.math.hott_theorems` chứng minh các tính chất về truyền tải (transport),
+groupoid đường đi, tính hàm tử và đường đi số nguyên trên các nguyên thủy
+trong `core.math.hott` với không một khai báo `axiom` nào:
+
+| Nhóm | Chiến thuật giải | Các định lý đã chứng minh |
+| --- | --- | --- |
+| Bổ đề truyền tải (`@verify(formal)`) | `proof by cubical` | `transport_concat`, `transport_refl`, `transport_const` |
+| Cấu trúc groupoid của kiểu (`@verify(formal)`) | `proof by cubical` | `path_left_identity`, `path_right_identity`, `path_left_inverse`, `path_right_inverse`, `path_assoc`, `path_sym_sym` |
+| Tính hàm tử của `ap` (`@verify(formal)`) | `proof by cubical` | `ap_concat`, `ap_sym`, `ap_id`, `ap_compose` |
+| `PathInt` cụ thể & các định luật đẳng thức | `proof by auto` | `path_refl_endpoints_equal`, `path_refl_source_is_base`, `path_refl_target_is_base`, `refl_paths_are_refl`, `path_inv_source_is_target`, `path_inv_target_is_source`, `path_inv_inv_source`, `path_inv_inv_target`, `path_trans_source_is_left_source`, `path_trans_target_is_right_target`, `path_trans_refl_right_target`, `path_trans_refl_left_source`, `path_eq_symmetric`, `path_eq_transitive`, `path_eq_congruence_succ`, `succ_injective`, `zero_neq_succ` |
+
+### Mã hóa đại số (`core.math.coding`) {#algebraic-coding-core-math-coding}
+
+`core.math.coding` cài đặt mã Hamming nhị phân hoàn hảo `[7, 4, 3]` trên
+`F_2` bằng số học bit thuần túy, cùng với tầng trọng số 3 của nó — mặt phẳng
+Fano bảy đường thẳng `PG(2, 2)`. Các từ mã là các mặt nạ bit `Int`, trong đó
+tọa độ `j ∈ 1..=7` tương ứng với bit `j - 1` và cột `j` của ma trận kiểm tra
+chẵn lẻ `H` là `binary(j)`, nhờ vậy hội chứng (syndrome) của một lỗi đơn bit
+tại tọa độ `j` chính bằng `j`.
+
+| Mục | Chữ ký / Giá trị | Ngữ nghĩa |
+| --- | --- | --- |
+| `HAMMING7_H1`, `HAMMING7_H2`, `HAMMING7_H3` | `0b1010101`, `0b1100110`, `0b1111000` | Các mặt nạ hàng kiểm tra chẵn lẻ của mã Hamming `[7, 4]` |
+| `hamming_weight` | `fn(w: Int{>= 0}) -> Int` | Đếm bit bật SWAR không vòng lặp (`result >= 0`) |
+| `word_parity` | `fn(w: Int{>= 0}) -> Int` | Trọng số modulo 2 (`0` hoặc `1`) |
+| `hamming_syndrome` | `fn(w: Int{>= 0, < 128}) -> Int` | `0` trên các từ mã, hoặc tọa độ `1..=7` của lỗi đơn bit gần nhất duy nhất |
+| `hamming_is_codeword` | `fn(w: Int{>= 0, < 128}) -> Bool` | `true` khi và chỉ khi `hamming_syndrome(w) == 0` |
+| `hamming_correct` | `fn(w: Int{>= 0, < 128}) -> Int` | Sửa mọi lỗi đơn bit (đồng nhất trên các từ mã) |
+| `hamming_encode` | `fn(data: Int{>= 0, < 16}) -> Int` | Bộ mã hóa hệ thống đặt `d0..d3` tại tọa độ `3, 5, 6, 7` và các bit chẵn lẻ tại `1, 2, 4` |
+| `hamming_decode_data` | `fn(w: Int{>= 0, < 128}) -> Int` | Trích xuất nhóm 4 bit dữ liệu (`0..15`) từ một từ mã |
+| `hamming_codewords` | `fn() -> List<Int>` | Tất cả 16 từ mã theo thứ tự tăng dần |
+| `fano_lines` | `fn() -> List<Int>` | Bảy đường thẳng Fano của `PG(2, 2)` dưới dạng mặt nạ từ mã 7-bit trọng số 3 |
+| `fano_lines_points` | `fn() -> List<List<Int>>` | Bảy đường thẳng Fano dưới dạng tập con 3 điểm `{p, (p + 1) % 7, (p + 3) % 7}` của `{0..6}` |
+
+Các định lý đã chứng minh (`proof by auto`) trong `core.math.coding`:
+`hamming7_perfect_tiling` (các hình cầu bán kính 1 quanh 16 từ mã lát kín duy
+nhất toàn bộ 128 từ 7-bit) và `hamming7_weight_census` (phân bố trọng số chính
+xác `1, 0, 0, 7, 7, 0, 0, 1`).
+
+```verum
+mount core.math.coding.{
+    hamming_correct,
+    hamming_decode_data,
+    hamming_encode,
+    hamming_syndrome,
+};
+
+fn hamming_roundtrip() {
+    let cw = hamming_encode(0b1011);
+    let flipped = cw ^ (1 << 4);            // làm hỏng tọa độ 5
+    assert_eq(hamming_syndrome(flipped), 5);
+    let repaired = hamming_correct(flipped);
+    assert_eq(repaired, cw);
+    assert_eq(hamming_decode_data(repaired), 0b1011);
+}
+```
 
 ### Mô hình phạm trù và bằng chứng luật {#categorical-models-and-law-evidence}
 
@@ -1764,8 +1950,8 @@ Mô-đun cấp cao `core.math` tái xuất khẩu `OrthomodularLattice` từ
 `core.math.algebra`, `MeasurableSpace` từ `core.math.analysis`, và
 `SymmetricMonoidalCategory` từ `core.math.category`.
 
-- **`quantum_logic/`** — `EpistemicHilbertSpace`, độ đo, giao hoán tử.
-- **`giry/`** — `ProbabilityMeasure`, đơn tử Giry, `LlmOracle`.
+- **`quantum_logic`** — `EpistemicHilbertSpace`, độ đo, giao hoán tử.
+- **`giry`** — `ProbabilityMeasure`, đơn tử Giry, `LlmOracle`.
   Dùng `FunctorProposal.new(name, log_prob)` để cung cấp các điểm số theo
   thứ tự từ vựng. `softmax_probs(&proposals)` của oracle trả về một xác suất
   cho mỗi đề xuất theo cùng thứ tự. Ở nhiệt độ 2, các điểm số `2 * ln(3)`,
@@ -1773,7 +1959,7 @@ Mô-đun cấp cao `core.math` tái xuất khẩu `OrthomodularLattice` từ
   che một đề xuất. Danh sách rỗng tạo ra danh sách rỗng. Danh sách khác rỗng
   phải chứa một điểm số hữu hạn. Phương thức từ chối NaN và dương vô cùng,
   và oracle yêu cầu một nhiệt độ hữu hạn dương.
-- **`epistemic/`** — đồ thị khẳng định hữu hạn và độ phủ trạng thái.
+- **`epistemic`** — đồ thị khẳng định hữu hạn và độ phủ trạng thái.
   `Theory.is_covered_by(&witnesses)` nhận một danh sách các ánh xạ từ ID
   khẳng định tới `EpistemicStatus`. Mỗi khẳng định mục tiêu phải xuất hiện
   trong ít nhất một ánh xạ ở trạng thái bằng hoặc cao hơn trạng thái của nó.
@@ -1782,11 +1968,13 @@ Mô-đun cấp cao `core.math` tái xuất khẩu `OrthomodularLattice` từ
   vẫn cần một nhân chứng dưới chính ID của nó.
   [Khai báo lý thuyết và trạng thái](https://github.com/verum-lang/verum/blob/main/core/math/epistemic.vr)
 
-- **`cohesive/`** — cấu trúc cố kết: Π ⊣ Disc ⊣ Γ ⊣ coDisc.
+- **`cohesive`** — cấu trúc cố kết: Π ⊣ Disc ⊣ Γ ⊣ coDisc.
 - **`day_convolution`** — tích chập Day hữu hạn, đơn vị Yoneda và
   `CognitiveExtension`.
-- **`sdg/`** — hình học vi phân tổng hợp: `D`, `TangentBundle`,
-  `DifferentialForm`, `Connection`.
+- **`sdg`** — hình học vi phân tổng hợp: `D`, `TangentBundle`,
+  `JetBundle`, `DifferentialForm`, `DeRhamComplex`, `SdgConnection`
+  (`flat_connection`, `curvature`, `parallel_transport`), và các lớp bọc thức
+  `ImModality` / `RhModality`.
 
 #### Kỳ vọng và entropy tương đối {#expectations-and-relative-entropy}
 
@@ -1892,12 +2080,13 @@ Bên gọi cung cấp các ánh xạ thu hẹp trước và xử lý `Result` tr
 
 ### Các phần khác {#miscellaneous}
 
-- **`complex/`** — số phức.
-- **`category_finite/`** — biểu diễn phạm trù hữu hạn: các đối tượng, cấu xạ,
+- **`complex`** — số phức (`Complex<T>`).
+- **`category_finite`** — biểu diễn phạm trù hữu hạn: các đối tượng, cấu xạ,
   bảng đồng nhất và bảng hợp thành.
-- **`bitvec/`** — vectơ bit cho mật mã học.
-- **`observational/`** — lý thuyết kiểu quan sát (observational type theory).
-- **`examples/`** — các ví dụ minh họa bao quát các tầng đại số và tôpô.
+- **`bitvec`** — vectơ bit có độ rộng cố định cho phần cứng đã kiểm chứng và mật mã học.
+- **`observational`** — lý thuyết kiểu quan sát (`OttType`, `OttValue`, `OttEqResult`).
+- **`examples`** — các cài đặt tham chiếu minh họa bao quát các tầng đại số,
+  phạm trù, đơn hình và tôpô.
 - **`internal`** — `core.math.bytecode.FunctionBody` xuất khẩu VBC tuyến tính
   cho số học vô hướng, đếm bit và siêu dữ liệu tensor. `core.math.mlir.MLIRBuilder`
   xuất khẩu MLIR vô hướng. `emit` suy diễn kiểu kết quả và `emit_typed` kiểm
@@ -1922,7 +2111,7 @@ Bên gọi cung cấp các ánh xạ thu hẹp trước và xử lý `Result` tr
   Gọi `to_int()` để khôi phục con số ban đầu. Một chỉ số bảng VM không hợp
   lệ khi làm từ nội tuyến.
 
-- **`simple/` / `advanced/`** — API tiện lợi / API tinh chỉnh chi tiết.
+- **`simple` / `advanced`** — API tiện lợi / API tinh chỉnh chi tiết.
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)` mượn
   một khoảng của một `List<Byte>` sẵn có. Nó trả về `Maybe.Some(workspace)`
   khi khoảng đó nằm vừa trong danh sách đã khởi tạo và các byte của nó chiếm
@@ -1946,14 +2135,60 @@ Bên gọi cung cấp các ánh xạ thu hẹp trước và xử lý `Result` tr
   việc tới một hàm nhận `&mut Workspace`. Một lần gọi `alloc` trực tiếp thứ
   hai trên một không gian làm việc cục bộ được trích xuất từ `Maybe.Some` có
   thể báo `E312` ngay cả sau lần sử dụng cuối cùng của lát cắt đầu tiên.
-- **`tactics/`** — thư viện chiến thuật (tactic) cho tự động hóa chứng minh.
+- **`tactics`** — thư viện chiến thuật (tactic) cho tự động hóa chứng minh.
 
 ---
 
-## Tham chiếu chéo {#cross-references}
+## Các gói nền tảng và khung làm việc {#foundational-and-framework-packages}
 
-- **[simd](/vi/docs/stdlib/simd)** — các vectơ SIMD mà `math.tensor` sử dụng bên dưới.
+Song hành cùng các tầng tính toán khoa học và toán học thuần túy, `core.math`
+chứa bốn thư mục con và một tập hợp các mô-đun MSFS và Diakrisis cấp cao hỗ
+trợ siêu phân loại hình thức, kiểm toán biên chứng minh và tương tác chéo giữa
+các khung làm việc.
+
+:::info{title="Phân biệt định lý đã chứng minh với tiên đề @framework"}
+Các mô-đun trong nhánh này kết hợp hai loại khai báo tách biệt:
+
+- **Các khai báo `theorem` đã chứng minh** được giải phóng bởi ngăn xếp kiểm
+  chứng của Verum (`proof by auto`, `proof by cubical`, v.v.) và không đưa vào
+  giả định ngoài nào ngoài các ký hiệu mà chúng trích dẫn.
+- **Các khai báo `axiom` gắn `@framework(<corpus>, "<citation>")`** là các
+  định đề biên tin cậy tường minh trích dẫn kết quả từ tài liệu toán học bên
+  ngoài. Mọi phụ thuộc bắc cầu vào một tiên đề `@framework` đều được ghi nhận
+  trong chứng chỉ chứng minh và được liệt kê bởi `verum audit --framework-axioms`.
+:::
+
+### Các thư mục con dưới `core/math/` {#subdirectories-under-core-math}
+
+| Thư mục con | Ring | Nội dung | Định lý đã chứng minh so với tiên đề `@framework` |
+| --- | --- | --- | --- |
+| `frameworks/` | Ring 5 (`frameworks.msfs.key_symbols` ở Ring 2) | Các gói trích dẫn ngoài: `lurie_htt`, `schreiber_dcct`, `connes_reconstruction`, `petz_classification`, `arnold_catastrophe`, `baez_dolan`, `diakrisis` (bộ siêu phân loại), `diakrisis_biadjunction`, `diakrisis_stack_model`, `diakrisis_extensions`, `diakrisis_acts`; các thư mục con lồng nhau `owl2_fs/` (Ngữ nghĩa trực tiếp W3C OWL 2 qua `types`, `count`, `object_property`, `data_range`, `class_expr`, `class_axiom`, `object_property_axiom`, `data_property_axiom`, `datatype_definition`, `key`, `assertion`), `msfs/` (`baseline`, `key_symbols`, `self_containment`, `strcat`, `axis_surface`), `bounded_arithmetic/` (`v_0`, `v_1`, `s_2_1`, `v_np`, `v_ph`, `i_delta_0`); và danh mục thời gian chạy `registry` (`FrameworkClass`, `FrameworkRecord`, `FrameworkRegistry`, `populate_canonical_standard`, `populate_diakrisis_extensions`, `populate_msfs_catalogue`, `populate_bounded_arithmetic_family`, `populate_full_canonical`, `registry_meta_classifier_unique`). | Hầu như toàn bộ là tiên đề `@framework` ghép với các hàm trợ giúp sổ đăng ký thuần túy tại thời gian chạy (`registry.vr`). |
+| `foundations/` | Ring 5 | `self_recognition` — bản phản chiếu tham số hóa bằng nhân chứng của các quy tắc nhân Verum (`k_refine_depth_strict_comprehension`, `k_univ_predicative_hierarchy`, `k_pos_strict_positivity_blocks_berardi`, `k_norm_strong_normalisation_under_prop_axioms`, `k_fwax_prop_only_admission`, `k_adj_unit_identity`, `k_adj_counit_identity`, `ladder_nu_strict_monotonicity`, `articulation_hygiene_no_overlap`). | Chỉ có tiên đề `@framework(diakrisis, ...)` (không có khai báo `theorem` đã chứng minh). |
+| `rich_s/` | Ring 2 | Các vật mang Siêu lý thuyết Giàu hợp lý `(R1)`–`(R5)` (`conditions`: `RichS`, `RobinsonQInterpretation`, `ModelInU2`, `GodelCoding`, `AccessibilityWitness`, `LambekScottAdjunction`), các thành viên chuẩn tắc (`examples`: ZFC, NBG, MLTT, CIC, HoTT, Cubical HoTT, linear+!, Eff, Lurie ∞-topos, cohesive, NCG, motivic), và các phản nhân chứng độc lập (`non_examples`). | Chỉ có tiên đề `@framework(msfs, ...)`. |
+| `s_definable/` | Ring 2 | Lớp `S_S` gồm các cấu trúc định nghĩa được bởi S (`class_s_s`: `SSMembership`, `RefinedSSMembership`), các tiên đề Bổ đề 3.4 và vật mang (`axioms`, `lemma_3_4`: `FormallySDefinable`), và `theorems`. | Hỗn hợp: `class_s_s`, `axioms`, và `lemma_3_4` khai báo tiên đề `@framework(msfs, ...)`; `theorems.vr` chứa các `theorem` đã chứng minh (`msfs_ss_local_implies_global`, `msfs_ss_either_flag_implies_global`, `msfs_refined_ss_depth_nonneg`). |
+
+### Các mô-đun Diakrisis và MSFS cấp cao {#top-level-diakrisis-and-msfs-modules}
+
+| Mô-đun | Ring | Các kiểu chính & vật mang thực thi được | Biên `theorem` đã chứng minh so với `axiom` `@framework` |
+| --- | --- | --- | --- |
+| `core.math.strata` | Ring 2 | `MathObject`, `Stratum` (`L_Fnd`, `L_Cls`, `L_Cls_top`, `L_Abs`), `math_stratum_tag`, các nhân chứng kiến thiết (`StratumDefinabilityWitness`, `StratumMembershipWitness`, `StratumExclusionWitness`, `EmptyStratumRefutation`, `NonCollapseWitness`, `StrictInclusionWitness`, `ConcreteStrictInclusionWitness`, `infty_cosmoi_no_max1_witness`, `strata_non_vacuity_witness`) | Chỉ có tiên đề `@framework(msfs, ...)` (Mệnh đề 2.2 / 2.3 và bác bỏ `L_Abs = ∅`) |
+| `core.math.stack_model` | Ring 3 | `Universe`, `universe_as_text`, `universe_eq`, `universe_lt`, `StackArticulation` | Chỉ có tiên đề `@framework(diakrisis, ...)` (nâng vũ trụ `κ_1 → κ_2`, phản chiếu Drake, tính không biểu diễn được, cận chặt 2-không-đạt-tới) |
+| `core.math.meta_cls` và `core.math.meta_cls_theorems` | Ring 2 | `MetaClsWitness`, `MetaClsTopWitness`, `CanonicalMaxClassifierWitness`, `CanonicalPhiFWitness`, `EssentialSurjectivityPhiFWitness`, `FullFaithfulPhiFWitness`, `WhiteheadLiftWitness`, `MetaCategoricityWitness`, `StructuralMultiplicityWitness` | Tách biệt: `meta_cls.vr` khai báo các tiên đề bước `@framework(msfs, ...)`; `meta_cls_theorems.vr` chứng minh `msfs_theorem_9_3_meta_categoricity_full`, `msfs_theorem_9_4_structural_multiplicity_full`, và `msfs_theorem_9_6_meta_classification_stabilization_full` dưới dạng `theorem` trên các nhân chứng đó |
+| `core.math.syn_mod_axioms` và `core.math.syn_mod` | Ring 2 | Các vật mang phạm trù `Syn(F)` / `Mod(F)` và cầu nối tính khả tiếp cận | Tách biệt: `syn_mod_axioms.vr` khai báo các tiên đề `@framework(msfs, ...)`; `syn_mod.vr` chứng minh `msfs_definition_3_3_o2_via_accessibility` và `syn_mod_lemma_3_4_steps_2_3` dưới dạng `theorem` |
+| `core.math.absolute_layer` | Ring 2 | `FSWitness`, `Pi4Witness`, `Pi3MaxWitness`, `RefinedLAbsWitness`, `sample_fs_non_vacuity_witness` | Chỉ có tiên đề `@framework(msfs, ...)` (Định nghĩa 4.4 và các cầu nối bước AFN-T) |
+| `core.math.dual_absolute_layer` và `core.math.dual_absolute_layer_theorems` | Ring 2 | `DualConditionFS`, `DualConditionPi4`, `DualConditionPi3Max`, `DualLAbsCandidate`, `AcOcMoritaDualityWitness`, và các giao thức bước nhân chứng | Tách biệt: `dual_absolute_layer.vr` khai báo các tiên đề `@framework(msfs, ...)`; `dual_absolute_layer_theorems.vr` chứng minh `msfs_theorem_10_4_ac_oc_morita_duality_full` dưới dạng `theorem` |
+| `core.math.diakrisis_primitive` | Ring 2 | `DiakrisisPrimitive`, `RefinedDiakrisisPrimitive`, `CanonicalDiakrisisPrimitive`, `canonical_diakrisis_primitive`, `canonical_refined_diakrisis_primitive` | `theorem` đã chứng minh (`diakrisis_refined_t_alpha_rank_nonneg`); không có khai báo `axiom` |
+| `core.math.open_question` | Ring 2 | `OpenQuestionStatus` (`OqClosed`, `OqOpen`, `OqClosedByLP`), `OpenQuestion`, `ConcreteOpenQuestion`, `open_question_is_closed_status`, `open_question_is_open_status`, `msfs_open_question_q1`..`q5`, `msfs_open_questions_registry` | `theorem` đã chứng minh (`open_question_status_dichotomy`); không có khai báo `axiom` |
+
+---
+
+## Xem thêm {#see-also}
+
+- **[simd](/vi/docs/stdlib/simd)** — các vectơ SIMD được `math.tensor` sử dụng bên dưới.
 - **[intrinsics](/vi/docs/stdlib/intrinsics)** — các hàm nguyên thủy CPU/GPU thô.
-- **[theory_interop](/vi/docs/stdlib/theory-interop)** — sổ đăng ký lý thuyết + dịch thuật + kiểm toán tính nhất quán; tiêu thụ `math.infinity_topos` + `math.kan_extension`.
-- **[proof](/vi/docs/stdlib/proof)** — các chứng chỉ chứng minh dùng để kiểm chứng các nghĩa vụ của mô-đun toán học.
-- **[Kiểm chứng → cubical & HoTT](/vi/docs/verification/cubical-hott)** — các kiểu đường đi mà `math.hott` mã hóa.
+- **[theory_interop](/vi/docs/stdlib/theory-interop)** — sổ đăng ký lý thuyết, dịch thuật, kiểm toán tính nhất quán và tọa độ MSFS tiêu thụ `math.infinity_topos`, `math.kan_extension`, và `math.giry`.
+- **[action](/vi/docs/stdlib/action)** — các thực thi phía DC và danh mục đơn tử Kleisli ghép cặp với `core.math`.
+- **[architecture](/vi/docs/stdlib/architecture)** — nền tảng `@arch_module` và các chú thích tầng MSFS.
+- **[proof](/vi/docs/stdlib/proof)** — các chứng chỉ chứng minh kiểm chứng nghĩa vụ của mô-đun toán học.
+- **[Kiểm chứng → cubical & HoTT](/vi/docs/verification/cubical-hott)** — các kiểu đường đi hình khối được mô hình hóa bởi `math.hott` và `math.hott_theorems`.
+- **[Kiểm chứng → tiên đề khung](/vi/docs/verification/framework-axioms)** — kiểm toán các định đề `@framework` trong `core.math.frameworks`.

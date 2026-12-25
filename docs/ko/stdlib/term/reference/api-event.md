@@ -4,8 +4,10 @@ title: "API 레퍼런스 — 이벤트"
 description: "Event, KeyEvent, MouseEvent, ResizeEvent, EventStream, AsyncEventStream, InputParser, Modifiers 레퍼런스입니다."
 locale: "ko"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "0c0bcf4ea14dea4f"
+canonicalSha256: "684093b61640e366"
 slug: "/ko/docs/stdlib/term/reference/api-event"
+status: unverified
+status_detail: "이벤트 타입, ANSI InputParser 및 동기/비동기 이벤트 스트림은 core.term.event에 구현되어 있으며, core-tests/term/event/{keys, types}는 INVENTORY.md에서 미검증 상태입니다."
 ---
 
 # API 레퍼런스 — 이벤트 {#api-reference-events}

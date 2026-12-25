@@ -1,11 +1,11 @@
 ---
 sidebar_position: 5
 title: Intrinsik
-description: "700+ intrinsik kompilator — aritmetika, bitwise, float, memori, atomik, tensor, GPU, runtime, tingkat rendah."
+description: "Intrinsik kompilator — aritmetika, bitwise, float, memori, atomik, tensor, GPU, runtime, dan operasi perangkat keras tingkat rendah."
 status: partial
 locale: "id"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "e514a24e00798f03"
+canonicalSha256: "49fc92b63e75fd0e"
 slug: "/id/docs/stdlib/intrinsics"
 ---
 
@@ -16,24 +16,29 @@ Modul pustaka standar tingkat lebih tinggi membungkusnya dengan API yang aman;
 halaman ini merinci antarmuka mentah bagi penulis runtime, penulis driver,
 dan spesialis mikro-optimisasi.
 
-**~700 intrinsik publik** di 31 berkas, dikelompokkan berdasarkan kategori.
+### Pelapisan ring: Ring 0 vs Ring 1 {#ring-layering-ring-0-vs-ring-1}
 
-| Kategori | Berkas | Perkiraan jumlah |
+| Subpohon | Ring | Alasan |
 |---|---|---|
-| [Aritmetika](#arithmetic) | `arithmetic.vr` | 100+ |
-| [Bitwise](#bitwise) | `bitwise.vr` | 40+ |
-| [Float](#float) | `float.vr` | 100+ |
-| [Atomik](#atomic) | `atomic.vr` | 80+ |
-| [Memori](#memory) | `memory.vr` | 50+ |
-| [Info tipe](#type-info) | `type_info.vr` | 2 |
-| [Konversi](#conversion) | `conversion.vr` | 40+ |
-| [Kontrol](#control) | `control.vr` | 20 |
-| [Platform](#platform) | `platform.vr` | 10 |
-| [SIMD](#simd) | `simd.vr` | 30+ |
-| [Tensor](#tensor) | `tensor.vr` | 70+ |
-| [GPU](#gpu) | `gpu.vr` | 50+ |
-| [Runtime](#runtime) | `runtime/*.vr` | 80+ |
-| [Tingkat rendah](#low-level) | `lowlevel/*.vr` | 90+ |
+| `core.intrinsics` (`arithmetic`, `bitwise`, `float`, `atomic`, `memory`, `type_info`, `conversion`, `control`, `platform`, `simd`, `tensor`, `gpu`, `runtime.*`) | **Ring 0 (`primitive`, kohesif)** | Primitif inti yang dikenali kompilator dan saling bergantung dengan `core.base` (`Maybe`, `Result`) serta `core.types`. |
+| `core.intrinsics.lowlevel` (`x86_64`, `aarch64`, `kernel`, `mmio`) | **Ring 1 (`platform`, kohesif)** | Pemeriksaan fitur perangkat keras (`lowlevel.aarch64`) membaca `core.sys.linux.auxv`, dan `core.sys` dibangun langsung di atas intrinsik ini. |
+
+| Kategori | Modul / Berkas | Peran |
+|---|---|---|
+| [Aritmetika](#arithmetic) | `arithmetic.vr` | Aritmetika bilangan bulat/numerik checked, wrapping, saturating, overflowing, dan widening |
+| [Bitwise](#bitwise) | `bitwise.vr` | Manipulasi bit, geser (*shift*), rotasi (*rotate*), *funnel shift*, hitungan populasi/nol, tukar byte/bit |
+| [Float](#float) | `float.vr` | Matematika elementer, pembulatan, FMA/FMS, klasifikasi IEEE 754, dan reinterpretasi bit |
+| [Atomik](#atomic) | `atomic.vr` | Pemuatan, penyimpanan, CAS, operasi RMW generik dan bertipe-lebar, serta pagar memori/kompilator |
+| [Memori](#memory) | `memory.vr` | Penyalinan massal/bertipe, pointer mentah, slice, `uninit`/`zeroed`, `list_storage_move`, blok volatile |
+| [Info tipe](#type-info) | `type_info.vr` | Properti tata letak waktu-kompilasi (`size`, `alignment`, `stride`, `bits`, `id`, `name`), `needs_drop`, `min_align` |
+| [Konversi](#conversion) | `conversion.vr` | Cast numerik, `bitcast`, konversi byte endian, kodek bit IEEE 754 |
+| [Kontrol](#control) | `control.vr` | Petunjuk cabang (`likely`/`unlikely`/`expect`), `trap`/`abort`/`panic`, `catch_unwind`, RNG OS |
+| [Platform](#platform) | `platform.vr` | Kueri target (`is_debug`, `target_os`/`arch`, `target_has_atomic`/`feature`), `rdtsc`/`rdtscp`, `spin_hint` |
+| [SIMD](#simd) | `simd.vr` | Splat vektor tingkat-jalur, ekstrak/sisipkan, acak (*shuffle*), aritmetika, reduksi, masker |
+| [Tensor](#tensor) | `tensor.vr` | Pembuatan tensor handle-opak, bentuk, aljabar linear, reduksi, konvolusi, normalisasi |
+| [GPU](#gpu) | `gpu.vr` | Manajemen perangkat, alokasi, transfer, stream, event, penangkapan graf, peluncuran kernel |
+| [Runtime](#runtime) | `runtime/*.vr` | ABI `@requires_runtime` untuk operasi asinkron, CBGR, mesin I/O, memori mentah, syscall OS, skrip, sinkronisasi, teks, tingkat eksekusi, waktu, TLS |
+| [Tingkat rendah](#low-level) | `lowlevel/*.vr` | Intrinsik perangkat keras khusus arsitektur Ring 1 (`x86_64`, `aarch64`, `kernel`, `mmio`) |
 
 Anotasi yang akan Anda jumpai:
 - `@vbc_direct_lowering` — VBC (bytecode Verum) memiliki opcode khusus.
@@ -75,30 +80,25 @@ diagnostik intrinsik khusus build untuk target yang dipilih.
 
 Status mengikuti [konvensi status](./status-convention.md), dengan suite
 kesesuaian berada di bawah `core-tests/intrinsics/<module>/`.
-"Kedua tingkat" berarti suite lulus pada `verum test --interp` dan `--aot`.
 
-| Submodul | Status | Kondisi |
+| Submodul | Status | Suite kesesuaian & catatan |
 |---|---|---|
-| `arithmetic` | parsial | Untuk penjumlahan, pengurangan, dan perkalian bilangan bulat, fungsi checked dan saturating generik menggunakan rentang terdeklarasi dari operannya. Kelompok operasi lain memerlukan validasi terpisah. |
-| `bitwise` | lengkap | Suite unit, properti, integrasi, dan regresi lulus pada kedua tingkat. |
-| `float` | parsial | Pembantu elementer, pembulatan (`roundeven`/`rint`/`nearbyint` melalui `RoundEvenF64`), ekstremum (`minimum`/`maximum`), dan klasifikasi (`is_subnormal`, `is_sign_negative`, `is_sign_positive`) terdaftar dan diturunkan pada kedua tingkat, termasuk penurunan AOT untuk `expm1`, `log1p`, `hypot`, `cbrt`, dan `powi`; negasi float polimorfik (`fneg`/`fms`) masih terbatas pada penurunan AOT. |
-| `memory` | parsial | Operasi tingkat nilai dan jembatan pointer mentah telah tercakup. `memcpy`, `memmove`, `memset`, `memcmp`, dan `secure_zero` menerima alamat bilangan bulat maupun pointer, `ptr_is_aligned_to` tersedia, `uninit<T>()` dan `zeroed<T>()` membawa metadata tata letak penyimpanan terdeklarasi (`InitMemory`) lintas instansiasi generik pada kedua tingkat, dan `@intrinsic("replace", slot, replacement)` secara langsung menegakkan aturan provenans penulisan slot terperiksa dan kepemilikan secara penuh. |
-| `atomic` | parsial | Suite interpreter lulus; penanganan tuple `(observed, succeeded)` pada compare-and-swap AOT serta penyimpanan atomik berbasis `List` ber-pointer mentah masih bersifat parsial. |
-| `type_info` | parsial | Properti tipe mempertahankan saksi deklarasi pada kedua tingkat eksekusi. `needs_drop<T>()` membaca rencana destruksi terdeklarasi; saksi yang tidak lengkap ditolak. |
-| `conversion` | parsial | Hasil byte endian memiliki keterbatasan representasi di interpreter dan AOT; lihat [keterbatasan konversi byte](#byte-conversion-limitations). Reinterpretasi bit Float32 juga memiliki keterbatasan di AOT. |
-| `control` | parsial | Petunjuk cabang (branch hint), no-op, pembantu acak OS, dan pemulihan payload panik lulus pada kedua tingkat; unboxing hasil `expect<T>` generik dalam aritmetika masih menjadi keterbatasan yang diketahui. |
-| `platform` | lengkap | Lulus pada kedua tingkat. |
-| `tensor` | parsial | Seluruh permukaan berjalan di interpreter dengan kernel CPU nyata. Emitter dan interpreter berbagi satu kontrak kawat `[dst][mode?][arg-registers]`. **Ahead of time:** operasi inti (`new`, `fill`, `from_slice`, akses elemen, `binop`, `unop`, `matmul`, `reduce`, `reshape`, `transpose`, `softmax`, `clone`) diturunkan ke IR native; operasi lainnya gagal dengan galat runtime eksplisit yang menyebutkan nama operasinya, bukan saat penautan. |
-| `simd` / `gpu` | tidak terdokumentasi | Kedua permukaan belum memiliki cakupan kesesuaian penuh. `simd` masih dibatasi oleh penurunan VBC skalar jalur-tunggal tanpa pengodean vektor multi-jalur; `gpu` belum memiliki penyelarasan bentuk operan dan suite kesesuaian. Anggap keduanya belum tersedia. |
-| `lowlevel/*` | parsial | Berkas arsitektur (`x86_64`, `aarch64`, `kernel`, `mmio`) bersifat istimewa/`@llvm_only`. Permukaan lintas-platform pada modul payung (`CpuCapabilities`, `detect_capabilities()`, konstanta lebar SIMD) tercakup; `@cfg` pada item `const` memilih cabang fallback (misalnya, `MAX_SIMD_WIDTH` dievaluasi menjadi 128 pada `aarch64`). |
-| `runtime/tier,time,text,mem_raw,cbgr` | parsial | Suite interpreter lulus; jalur AOT terpilih masih bersifat parsial. |
-| `runtime/sync` | parsial | Kontrol interpreter dan pemeriksaan AOT terarah di bawah `--exact` mencakup tanda tangan tingkat referensi dan mutabilitas yang dideklarasikan. |
-| `runtime/os` | parsial | Hukum unit, integrasi, dan properti (identitas round-trip UTF-8, aljabar seek, siklus hidup penghapusan) lulus di bawah `--interp`. |
-| `runtime/io` | parsial | Hukum unit dan properti aljabar mesin tanpa-fd lulus di bawah `--interp`; permukaan registrasi diuji oleh suite jejaring. |
-| `runtime/tls` | parsial | Aljabar slot dan perilaku slot absen tercakup: membaca slot yang absen mengembalikan pointer null. |
-| `runtime/scripting` | parsial | Kontrol interpreter mencakup klasifikasi hasil, `last_error_kind` lengket, variabel global, bahan bakar sandbox, dan marshaling `List`. AOT melaporkan jenis hasil gagal 4 karena tidak memiliki hook kompilator. |
-| `runtime/async_ops` / `runtime/syscall` | tidak terdokumentasi | Operasi asinkron diuji oleh `core-tests/async/intrinsics/`; syscall mentah merupakan pengikatan tingkat rendah khusus platform. |
-| payung `mod` | parsial | Daftar ekspor ulang eksplisit lulus dengan andal. Ekspor ulang wildcard melalui brace-mount payung dapat beresolusi secara non-deterministik antar pengujian; utamakan daftar ekspor ulang eksplisit. |
+| `arithmetic` | `partial` | [`core-tests/intrinsics/arithmetic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/arithmetic) — operasi bilangan bulat checked dan saturating generik menghormati lebar operan terdeklarasi; kelompok operasi lain memerlukan validasi terpisah. |
+| `bitwise` | `partial` | [`core-tests/intrinsics/bitwise`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/bitwise) — geser inti, rotasi, hitungan bit, dan tukar byte tercakup; regresi subkumpulan masih dilacak. |
+| `float` | `partial` | [`core-tests/intrinsics/float`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/float) — pembantu elementer, pembulatan (`roundeven`/`rint`/`nearbyint` melalui `RoundEvenF64`), ekstremum (`minimum`/`maximum`), dan klasifikasi tercakup pada kedua tingkat; negasi float polimorfik (`fneg`/`fms`) masih terbatas pada penurunan AOT. |
+| `memory` | `partial` | [`core-tests/intrinsics/memory`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/memory) — operasi tingkat nilai dan jembatan pointer mentah; `uninit<T>()` dan `zeroed<T>()` mempertahankan metadata tata letak penyimpanan terdeklarasi (`InitMemory`) lintas instansiasi generik pada kedua tingkat. |
+| `atomic` | `partial` | [`core-tests/intrinsics/atomic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/atomic) — suite interpreter menguji load/store/RMW/CAS/fence; penanganan tuple `(observed, succeeded)` pada compare-and-swap AOT serta penyimpanan atomik berbasis `List` ber-pointer mentah masih bersifat parsial. |
+| `type_info` | `partial` | [`core-tests/intrinsics/type_info`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/type_info) — properti tipe mempertahankan saksi deklarasi pada kedua tingkat; `needs_drop<T>()` membaca rencana destruksi terdeklarasi dan menolak saksi yang tidak lengkap. |
+| `conversion` | `partial` | [`core-tests/intrinsics/conversion`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/conversion) — lihat [keterbatasan konversi byte](#byte-conversion-limitations); reinterpretasi bit Float32 juga memiliki keterbatasan di AOT. |
+| `control` | `unverified` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) — petunjuk cabang (*branch hint*), no-op, pembantu acak OS, dan pemulihan payload panik; unboxing `expect<T>` generik dalam aritmetika masih terbatas. |
+| `platform` | `unverified` | [`core-tests/intrinsics/platform`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/platform) — metadata target, kapabilitas atomik, kueri fitur CPU, `rdtsc`/`rdtscp`, `spin_hint`. |
+| `tensor` | `unverified` | [`core-tests/intrinsics/tensor`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/tensor) — interpreter menjalankan kernel CPU penuh; AOT menurunkan grup inti dan memicu trap eksplisit pada operasi yang tidak didukung. |
+| `simd` / `gpu` | `unverified` | [`core-tests/intrinsics/simd`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/simd) · [`core-tests/intrinsics/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/gpu) — `simd` saat ini diturunkan ke fallback skalar jalur-tunggal; `gpu` belum memiliki kesesuaian backend lengkap. |
+| `lowlevel/*` | `unverified` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) — `x86_64`, `aarch64`, dan `kernel` bersifat istimewa/`@llvm_only`; `lowlevel.mmio` bekerja pada kedua tingkat. |
+| `runtime/tier,time,text,mem_raw,cbgr,sync,tls,io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — suite jembatan runtime yang mencakup kueri tingkat, jam, kodek teks, memori mentah, CBGR, futex/spinlock, slot TLS, mesin I/O, dan syscall OS. |
+| `runtime/scripting` | `partial` | [`core-tests/intrinsics/runtime/scripting`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/scripting) — interpreter mencakup klasifikasi hasil, `last_error_kind`, variabel global, bahan bakar sandbox, dan marshaling `List`; AOT tanpa hook kompilator melaporkan jenis galat `4`. |
+| `runtime/async_ops` / `runtime/syscall` | `unverified` | [`core-tests/intrinsics/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/async_ops) · [`core-tests/intrinsics/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/syscall) — deklarasi ABI mentah; utamakan pembungkus bertipe di `core.async` dan `core.sys`. |
+| payung `mod` | `unverified` | [`core-tests/intrinsics/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/mod) · [`core-tests/intrinsics/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/mod) — utamakan daftar ekspor ulang eksplisit dibandingkan brace-mount wildcard. |
 
 Keterbatasan lintas-bagian yang terbuka: dereferensi pointer mentah di bawah
 pemeriksaan Tingkat 0, resolusi non-deterministik pada brace-mount payung
@@ -267,15 +267,15 @@ pembawa 32-bit (`clz64(x) - 32`) dan `ctz_u32` memasang bit penjaga
 berubah) — identitas `byte_swap_bits = bswap ∘ bitreverse`. `ashr` melakukan
 perluasan tanda; `lshr` mengisi dengan nol; `shr` polos bersifat aritmetika.
 
-### Status kesesuaian — bitwise (lengkap) {#conformance-status-bitwise-complete}
+### Status kesesuaian — bitwise (parsial) {#conformance-status-bitwise-complete}
 
 Suite: `core-tests/intrinsics/bitwise/`. Baik `verum test --interp` maupun
-`verum test --aot` lulus di seluruh suite unit, properti, integrasi, dan
-regresi. Setiap fungsi publik diuji, termasuk hukum aljabar Boolean
-(komutativitas, asosiatif, De Morgan, distributivitas, idempotensi), invarian
-manipulasi bit (involusi, pelestarian popcnt, invers rotasi),
+`verum test --aot` menguji permukaan bitwise publik, termasuk hukum aljabar
+Boolean (komutativitas, asosiatif, De Morgan, distributivitas, idempotensi),
+invarian manipulasi bit (involusi, pelestarian popcnt, invers rotasi),
 `clz_u32`/`ctz_u32` yang akurat lebarnya, geser kanan logis dan aritmetika
-(`lshr`/`ashr`), serta `byte_swap_bits`.
+(`lshr`/`ashr`), serta `byte_swap_bits`. Regresi terpilih masih dilacak dalam
+inventaris kesesuaian.
 
 Dalam mode build AOT normal, cog pustaka standar `core` disajikan dari arsip
 terprakompilasi tertanam sehingga codegen native hanya mengompilasi fungsi
@@ -396,13 +396,15 @@ pembungkus generik, terlepas dari kueri kapabilitas target. Lihat
 ### Primitif spesifik lebar langsung VBC {#vbc-direct-width-specific-primitives}
 
 ```verum
-atomic_load_u8/u16/u32/u64/i32/ptr(ptr, order)
-atomic_store_u8/u16/u32/u64/i32/ptr(ptr, value, order)
-atomic_cas_u32/u64/i32/ptr(ptr, old, new, s, f) -> Result<T, T>
-atomic_fetch_add_u32/u64/u16(ptr, delta, order) -> T
-atomic_fetch_sub_u32/u64
-atomic_fetch_and_u32/u64/u16         atomic_fetch_or_u64      atomic_fetch_xor_u64
-atomic_exchange_u32/u64/i32(ptr, new, order) -> T
+atomic_load_u8/u16/u32/u64/i32/i64/ptr(ptr, order: UInt8) -> T
+atomic_store_u8/u16/u32/u64/i32/i64/ptr(ptr, value, order: UInt8)
+atomic_cas_u8/u16/u32/u64/i32/i64/ptr(ptr, expected, desired, success_order: UInt8, failure_order: UInt8) -> (T, Bool)
+atomic_fetch_add_u8/u16/u32/u64/i64(ptr, delta, order: UInt8) -> T
+atomic_fetch_sub_u8/u16/u32/u64/i64(ptr, delta, order: UInt8) -> T
+atomic_fetch_and_u8/u16/u32/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_fetch_or_u8/u16/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_fetch_xor_u8/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_exchange_u8/u16/u32/u64/i32/i64(ptr, new, order: UInt8) -> T
 ```
 
 ### Berukuran Int (lebar pointer platform) {#int-sized-platform-pointer-width}
@@ -412,12 +414,13 @@ atomic_load_int / atomic_store_int
 atomic_cmpxchg_int / atomic_fetch_add_int
 ```
 
-`atomic_cas_*` mengembalikan pasangan `(observed_value, succeeded)`: jika
-berhasil `observed == expected` dan nilai baru terpasang; jika gagal
-`observed` adalah nilai saat ini dan sel tetap tidak tersentuh. Konstanta
-`ORDERING_*` adalah tangga kekuatan `UInt8` (`Relaxed`=0 … `SeqCst`=4) yang
-dikonsumsi intrinsik bertipe-lebar; ADT `MemoryOrder` adalah permukaan bertipe
-di atasnya.
+Setiap intrinsik `atomic_cas_*` mengembalikan `(T, Bool)` —
+`(observed_value, succeeded)`: jika berhasil `observed == expected` dan
+`desired` terpasang (`succeeded == true`); jika gagal `observed` adalah nilai
+sel saat ini dan sel tetap tidak tersentuh (`succeeded == false`). Konstanta
+`ORDERING_*` adalah tangga kekuatan `UInt8` (`Relaxed` = `0` … `SeqCst` = `4`)
+yang dikonsumsi oleh intrinsik bertipe-lebar; ADT `MemoryOrder` adalah
+permukaan bertipe di atasnya.
 
 ### Status kesesuaian — atomik (parsial) {#conformance-status-atomic-partial}
 
@@ -1182,16 +1185,16 @@ prosesor rekaan.
 Operasi memori ber-alamat mentah (pointer `Int`) — lapisan berbutir-byte di
 bawah pointer bertipe milik `core/intrinsics/memory.vr`. Alamat berupa bilangan
 bulat polos (peroleh satu dari `cbgr_allocate` atau FFI); semua offset
-dinyatakan dalam BYTE.
+dinyatakan dalam byte.
 
 ```verum
-memcpy(dst: Int, src: Int, n: Int) -> Int      // tidak tumpang tindih
-memmove(dst: Int, src: Int, n: Int) -> Int     // aman tumpang tindih
-memset(dst: Int, value: Int, n: Int) -> Int    // mengisi value % 256
-memzero(dst: Int, n: Int) -> Int
-memcmp(a: Int, b: Int, n: Int) -> Int          // 0 / <0 / >0
+memcpy_addr(dst: Int, src: Int, n: Int) -> Int      // tidak tumpang tindih (@intrinsic("memcpy"))
+memmove_addr(dst: Int, src: Int, n: Int) -> Int     // aman tumpang tindih (@intrinsic("memmove"))
+memset_addr(dst: Int, value: Int, n: Int) -> Int    // mengisi value % 256 (@intrinsic("memset"))
+memzero(dst: Int, n: Int) -> Int                    // pembungkus atas memset_addr(dst, 0, n)
+memcmp_addr(a: Int, b: Int, n: Int) -> Int          // 0 / <0 / >0 (@intrinsic("memcmp"))
 
-strlen(s: Int) -> Int                          // hingga NUL pertama
+strlen(s: Int) -> Int                               // hingga NUL pertama
 strcmp(a: Int, b: Int) -> Int
 
 load_byte(addr: Int) -> Int      store_byte(addr: Int, value: Int) -> Int
@@ -1199,10 +1202,78 @@ load_i32(addr: Int) -> Int       store_i32(addr: Int, value: Int) -> Int
 load_i64(addr: Int) -> Int       store_i64(addr: Int, value: Int) -> Int
 ```
 
-Kesesuaian: `core-tests/intrinsics/runtime/mem_raw/` (hukum tumpang tindih di
-kedua arah, strlen hingga NUL pertama, pengalamatan berbutir-byte, pemeriksaan
-silang endianness platform), dijalankan di atas blok `cbgr_allocate` hidup pada
-kedua tingkat.
+Akhiran `_addr` pada `memcpy_addr`, `memmove_addr`, `memset_addr`, dan
+`memcmp_addr` membedakan fungsi ber-alamat `Int` ini dari deklarasi pointer
+bertipe `memcpy`, `memmove`, `memset`, dan `memcmp` di
+`core.intrinsics.memory`.
+
+### Syscall OS (`runtime/os.vr`) {#os-syscalls-runtime-os-vr}
+
+Intrinsik batas-kernel terpusat yang menopang `core.sys`, `core.io`,
+`core.net`, dan `core.base.panic`. Deklarasi mempertahankan konvensi
+penamaan `__*_raw`; Tingkat 0 mengirimkan melalui penangan runtime VBC
+sementara Tingkat 1 memancarkan LLVM IR khusus triple target (`syscall`/`svc #0`
+di Linux, `libSystem` di macOS, `kernel32`/`ntdll` di Windows).
+
+| Kelompok | Fungsi |
+|---|---|
+| **I/O berkas** | `__file_open_raw(path, flags, mode)`, `__file_close_raw(fd)`, `__file_read_raw(fd, buf, len)`, `__file_write_raw(fd, buf, len)`, `__file_seek_raw(fd, offset, whence)`, `__file_size_raw(fd)`, `__file_delete_raw(path)`, `__mkdir_raw(path, mode)`, `__file_read_to_string_raw(path)`, `__file_write_string_raw(path, content)`, `__file_write_text_raw(fd, content)` |
+| **TCP / UDP** | `__tcp_connect_raw`, `__tcp_listen_raw`, `__tcp_listen_v2_raw(host, port, backlog, flags)` (`TCP_LISTEN_FLAG_REUSEPORT = 1`), `__tcp_local_port_raw`, `__tcp_accept_raw`, `__tcp_send_raw`, `__tcp_recv_raw`, `__tcp_close_raw`, `__udp_bind_raw`, `__udp_send_raw`, `__udp_recv_raw`, `__udp_close_raw` |
+| **I/O batas-waktu reaktor** | `__io_wait_readable_raw(fd, timeout_ms)`, `__io_wait_writable_raw(fd, timeout_ms)`, `__tcp_accept_timeout_raw`, `__tcp_send_timeout_raw`, `__tcp_recv_timeout_raw`, `__tcp_connect_timeout_raw`, `__udp_recv_timeout_raw` (status: `>0` progres, `0` kosong/nihil, `-1` EOF, `-2` batas waktu habis, `-3` galat reaktor, `-4` galat I/O) |
+| **Waktu & alokasi mentah** | `__time_monotonic_nanos_raw`, `__time_sleep_nanos_raw`, `__time_now_ms_raw`, `__alloc_raw(size, align)`, `__alloc_zeroed_raw(size, align)`, `__dealloc_raw(ptr, size, align)` |
+| **Proses & lingkungan** | `__process_spawn_raw(program, args, capture_stdout, capture_stderr)`, `__process_wait_raw(pid)`, `__fd_read_all_raw(fd)`, `__fd_close_raw(fd)`, `__ptr_read_i64(ptr, index)`, `__ptr_free(ptr)`, `__args_count_raw()`, `__arg_bytes_raw(index) -> &[Byte]`, `__environment_bytes_raw() -> List<Byte>` |
+| **Konteks, defer & sinkronisasi** | `__ctx_get_raw`, `__ctx_provide_raw`, `__ctx_end_raw`, `__defer_push_raw`, `__defer_pop_raw`, `__defer_run_to_raw`, `__defer_depth_raw`, `__mutex_{new,lock,unlock,trylock}_raw`, `__cond_{new,wait,timedwait,signal,broadcast}_raw`, `__gen_close_raw` |
+| **Stderr & keluar** | `write_stderr(s: &Text)` (`@intrinsic("verum.io.write_stderr")`), `exit_process(code: Int) -> !` (`@intrinsic("verum.process.exit")`) |
+
+### Mesin I/O dan soket (`runtime/io.vr`) {#i-o-engine-and-sockets-runtime-io-vr}
+
+Multiplekser kesiapan tingkat rendah dan intrinsik opsi soket yang menopang
+`core.io.engine` (`epoll` di Linux, `kqueue` di macOS, IOCP + WinSock di
+Windows):
+
+```verum
+// Multiplekser kesiapan
+__io_engine_new_raw(capacity: Int) -> Int
+__io_engine_destroy_raw(engine: Int) -> Int
+__io_submit_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_poll_raw(engine: Int, max: Int, timeout_ns: Int) -> Int
+__io_remove_raw(engine: Int, fd: Int) -> Int
+__io_modify_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_is_ready_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_take_ready_raw(engine: Int, fd: Int, events: Int) -> Int
+
+// Opsi soket
+__socket_set_nonblocking_raw(fd: Int) -> Int
+__socket_set_blocking_raw(fd: Int) -> Int
+__socket_set_reuseaddr_raw(fd: Int) -> Int
+__socket_set_nodelay_raw(fd: Int) -> Int
+__socket_set_keepalive_raw(fd: Int) -> Int
+__socket_get_error_raw(fd: Int) -> Int
+
+// I/O soket asinkron dimediasi mesin
+__async_accept_raw(engine: Int, listen_fd: Int, timeout_ns: Int) -> Int
+__async_read_raw(engine: Int, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int
+__async_write_raw(engine: Int, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int
+```
+
+### Skrip tertanam (`runtime/scripting.vr`) {#embedded-scripting-runtime-scripting-vr}
+
+Pengikatan interpreter VBC host-ke-skrip di bawah API ergonomis
+[`core.script`](/id/docs/stdlib/script). Kode aplikasi sebaiknya mengutamakan
+`core.script`; gunakan intrinsik ini hanya saat membangun pengikatan host
+kustom. Kompilasi sumber mensyaratkan hook kompilator terpasang (tersedia di
+CLI dan REPL); biner AOT terkelupas tanpa hook kompilator melaporkan jenis
+galat `4` (`compiler-unavailable`).
+
+| Kelompok | Tipe / Fungsi |
+|---|---|
+| **Handle opak** | `RawScriptEngine` (`(Int)`), `RawScriptOutcome` (`(*const Byte)`), `RawScriptSession` (`(*const Byte)`), `RawScriptWorld` (`(*const Byte)`) |
+| **Mesin & sandbox** | `script_engine_new()`, `script_engine_new_sandboxed(memory_limit: USize, instruction_limit: UInt64, time_limit_ms: UInt64)`, `script_engine_free(engine)` |
+| **Evaluasi & sesi tertaut** | `script_engine_eval(engine, source)`, `script_engine_call(engine, source, fn_name)`, `script_engine_call_args<T>(engine, source, fn_name, args)`, `script_engine_link2(engine, a, b)`, `script_engine_link(engine, sources)`, `script_session_call(session, fn_name)`, `script_session_free(session)`, `script_engine_stdout`, `script_engine_last_error`, `script_engine_last_error_kind` (`0` nihil, `1` kompilasi, `2` runtime, `3` entri-tidak-ditemukan, `4` kompilator-tidak-tersedia, `5` internal) |
+| **Inspeksi hasil** | `script_outcome_is_ok`, `script_outcome_kind` (`0` Nil, `1` Bool, `2` Int, `3` Float, `4` Text, `5` List, `6` Map, `7` opak), `script_outcome_as_{int,float,bool,text}`, `script_outcome_error`, `script_outcome_stdout`, `script_outcome_free` |
+| **Marshaling koleksi** | `script_outcome_list_{len,elem_kind,elem_int,elem_float,elem_bool,elem_text,elem_sub}`, `script_outcome_map_{len,key_kind,value_kind,key_*,value_*,key_sub,value_sub}` |
+| **Global & callback** | Sisi-host: `script_engine_set_global_{int,text,bool,float,value}`, `script_engine_register(engine, name, f: fn(Int) -> Int)`. Sisi-skrip: `script_global_{kind,int,text,bool,float,list,map}`, `script_host_call_int(name, arg)` |
+| **Dunia bersama** | `script_world_new()`, `script_world_eval(world, source)`, `script_world_free(world)`, `script_set_{int,text,bool,float,list,map}` |
 
 ### Sinkronisasi (`runtime/sync.vr`) {#sync-runtime-sync-vr}
 
@@ -1276,9 +1347,14 @@ terpisah yang didefinisikan di `core.runtime.env`.
 
 ---
 
-## Tingkat rendah (`@llvm_only`) {#low-level}
+## Tingkat rendah (Ring 1, `@llvm_only`) {#low-level}
 
-Intrinsik perangkat keras langsung. **Tidak** tersedia di interpreter VBC.
+`core.intrinsics.lowlevel` berada di **Ring 1 (`platform`)** alih-alih Ring 0
+karena deteksi perangkat keras berinteraksi dengan `core.sys` (misalnya,
+`lowlevel.aarch64` memeriksa `core.sys.linux.auxv`). Intrinsik khusus
+arsitektur di `x86_64`, `aarch64`, dan `kernel` bersifat `@llvm_only` dan
+tidak tersedia di interpreter VBC; primitif register volatile di `lowlevel.mmio`
+didukung pada kedua tingkat.
 
 ### `lowlevel/mod.vr` {#lowlevel-mod-vr}
 
@@ -1291,11 +1367,56 @@ type CpuCapabilities is {
 };
 ```
 
-| | |
-|---|---|
-| `detect_capabilities() -> CpuCapabilities` |  |
-| `const MAX_SIMD_WIDTH: Int` |  |
-| `const PREFERRED_SIMD_WIDTH: Int` |  |
+| Item | Tanda tangan / Tipe | Deskripsi |
+|---|---|---|
+| `detect_capabilities` | `fn detect_capabilities() -> CpuCapabilities` | Cuplikan kapabilitas CPU target yang portabel. |
+| `MAX_SIMD_WIDTH` | `const MAX_SIMD_WIDTH: Int` | Lebar register SIMD target maksimum dalam bit. |
+| `PREFERRED_SIMD_WIDTH` | `const PREFERRED_SIMD_WIDTH: Int` | Lebar register SIMD target yang dianjurkan dalam bit. |
+
+### `lowlevel/mmio.vr` {#lowlevel-mmio-vr}
+
+Akses register I/O terpeta-memori volatile dan pagar memori (*memory barriers*),
+dibagi antara driver bare-metal (`core.sys.mmio`) dan sinkronisasi tingkat
+rendah. Baik interpreter maupun AOT native memancarkan akses volatile sesuai
+lebar register (pointer harus menunjuk ke penyimpanan hidup yang rata secara
+alami).
+
+```verum
+// Pemuatan dan penyimpanan register volatile
+@intrinsic("volatile_load")
+public fn volatile_load<T: Copy>(ptr: *volatile T) -> T;
+
+@intrinsic("volatile_store")
+public fn volatile_store<T: Copy>(ptr: *volatile mut T, value: T);
+
+@intrinsic("volatile_load_acquire")
+public fn volatile_load_acquire<T: Copy>(ptr: *volatile T) -> T;
+
+@intrinsic("volatile_store_release")
+public fn volatile_store_release<T: Copy>(ptr: *volatile mut T, value: T);
+
+// Pagar memori (BarrierKind diekspor ulang oleh core.sys.mmio)
+public type BarrierKind is
+    | Compiler    // Mencegah pengurutan ulang kompilator saja
+    | Acquire     // Pagar pemuatan
+    | Release     // Pagar penyimpanan
+    | AcqRel      // Acquire + release
+    | SeqCst;     // Konsistensi sekuensial penuh
+
+public fn barrier(kind: BarrierKind);
+
+@intrinsic("dsb")
+public fn dsb();   // Data synchronization barrier
+
+@intrinsic("isb")
+public fn isb();   // Instruction synchronization barrier
+```
+
+Pada target ber-host (interpreter dan AOT), `barrier(kind)` saat ini
+merupakan pembungkus no-op sementara `volatile_load_acquire` /
+`volatile_store_release` dan intrinsik atomik membawa semantik pengurutan
+eksplisit; build kernel dan terbenam memasangkan `volatile_*` dengan `dsb()`
+dan `isb()`.
 
 
 ### `lowlevel/x86_64.vr` (khusus x86_64) {#lowlevel-x8664-vr-x8664-only}

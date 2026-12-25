@@ -1,11 +1,12 @@
 ---
 title: "Loom — SQLite motorunun derinlemesine incelemesi"
-description: "VFS'ten genel API'ye kadar core.database.sqlite.native katman mimarisi; modül düzeyinde ayrıştırma, veri akışı, değişmezler ve belirtim bölümlerine bağlantılar."
+description: "VFS'ten genel API'ye kadar core.database.sqlite.native katman mimarisi; modül düzeyinde ayrıştırma, veri akışı ve katman değişmezleri."
 status: partial
+status_detail: "Halka 5 (domain). Yerel SQLite katmanları L0'dan L7'ye kadar saf Verum ile gerçekleştirilmiştir; tek sayfa, varint ve seçilmiş katalog/oturum yolları kapsanırken tam çok sayfalı ve motorlar arası SQL diferansiyel doğrulama kısmi kalmaktadır."
 sidebar_position: 2
 locale: "tr"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "8b7e870282cbba1b"
+canonicalSha256: "c6210f4c2e5a839e"
 slug: "/tr/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -56,8 +57,8 @@ Katman ayrımı (harici bir kaynağa ihtiyaç duymamanız için burada
                 └─────────────┬──────────────┘
                               ▼
                 ┌────────────────────────────┐
-                │  L4  VDBE                  │  Program (89 işlem kodu),
-                │     (bayt kodu VM)         │  Register, Cursor tablosu
+                │  L4  VDBE                  │  Program, Register,
+                │     (bayt kodu VM)         │  Cursor tablosu
                 └─────────────┬──────────────┘
                               ▼
                 ┌────────────────────────────┐
@@ -93,17 +94,19 @@ protokolünün arkasına gizlemek. L0'ın üzerindeki her şey yalnızca
 `VfsProtocol` ile konuşur. Bu katman sayfaları, işlemleri (transaction)
 veya SQL'i BİLMEZ — yalnızca dosyaları ve baytları bilir.
 
-**Dosyalar.** `core/database/sqlite/native/l0_vfs/` (9 dosya).
+**`core/database/sqlite/native/l0_vfs/` içindeki modüller**
 
 | Dosya | Amaç |
 |-------|------|
 | `vfs_protocol.vr` | `VfsProtocol` protokol tanımı (open/delete/access/full_pathname/randomness/sleep/current_time) ile `OpenFlags` bit alanı, `AccessKind` numaralandırması, `VfsError` |
-| `posix_vfs.vr` | Üretim arka ucu. `pread`/`pwrite`/`fsync`/`fdatasync`, POSIX öneri kilitleri (advisory locking); `core.sys.locking` + `core.sys.durability` kapılarına bağlıdır |
+| `file_vfs.vr` | Platform bağdaştırıcılarını destekleyen paylaşılan eşzamanlı dosya destekli VFS gerçeklemesi |
+| `posix_vfs.vr` | Linux ve macOS arka ucu (`@cfg(any(target_os = "linux", target_os = "macos"))`); `pread`/`pwrite`/`fsync`/`fdatasync`, `core.sys.locking` ve `core.sys.durability` üzerinden POSIX öneri kilitleri |
+| `win32_vfs.vr` | Windows arka ucu (`@cfg(target_os = "windows")`); `file_vfs.{FileVfs as Win32Vfs, DatabaseFile as Win32File}` yeniden dışa aktarımı |
 | `memdb_vfs.vr` | `:memory:` veritabanları ve DST çalıştırmaları için saf RAM gerçeklemesi. Sayfa hizalı parça deposu; belirlenimci (deterministic) |
 | `mock_vfs.vr` | Hata enjeksiyonu arka ucu. `pwrite_returns_short`, `fsync_fails`, zamanlanmış gecikmeler — belirlenimci benzetim testleri tarafından kullanılır |
 | `locking.vr` | SQLite'ın beş durumlu dosya düzeyi kilit durum makinesi (UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE) ve iyi bilinen bayt ofsetleri: `PENDING_BYTE = 0x40000000`, `RESERVED_BYTE = 0x40000001`, `SHARED_FIRST = 0x40000002`, `SHARED_SIZE = 510` |
 | `shm.vr` | Bölge eşlemeli ve öneri kilitli, süreç içi WAL dizini kesimleri |
-| `clock.vr` | xCurrentTime / xCurrentTimeInt64 yüzeyleri; bkz. `vfs_xcurrenttime_api` kataloğu |
+| `clock.vr` | `xCurrentTime` / `xCurrentTimeInt64` yüzeyleri; bkz. `vfs_xcurrenttime_api` kataloğu |
 | `registry.vr` | Adlandırılmış VFS kayıt defteri (`sqlite3_vfs_register`); açılış sırasında VFS zincirini çözümler |
 | `mod.vr` | Genel dışa aktarımlar |
 
@@ -129,10 +132,9 @@ bağlantı ömrü boyunca saklar.
   böylece üretim `PosixVfs` arka ucu sahte veya düşük kaliteli entropiyi
   reddeder.
 
-**Kanıtlanmış çalıştırma testleri.**
-- `vcs/specs/L2-standard/database/sqlite/l0_vfs/memdb_open_write_read.vr`
-  — bellek içi dosyayı aç, 0 ve 4096 ofsetlerine 128 bayt yaz,
-  her ikisini geri oku, bayt düzeyinde birebir doğrula, kapat.
+**Çalışma zamanı duman denetimleri.**
+- `memdb_open_write_read` — bellek içi bir dosyayı açar, 0 ve 4096 ofsetlerine
+  128 bayt yazar, her ikisini bayt düzeyinde geri okur ve kapatır.
 
 ## L1 — sayfalayıcı (aktör) {#l1-pager-actor}
 
@@ -141,7 +143,7 @@ bağlantı ömrü boyunca saklar.
 ve denetim noktası (checkpoint) döngüsünün sahibidir. L1'in üzerindeki
 her şey sayfaları görür — asla baytları görmez.
 
-**Dosyalar.** `core/database/sqlite/native/l1_pager/` (12 dosya).
+**`core/database/sqlite/native/l1_pager/` içindeki modüller**
 
 | Dosya | Amaç |
 |-------|------|
@@ -195,7 +197,7 @@ yöntemlerini kullanın. Bir sayfayı değiştirmek için `pager_write` işlevin
 dizisini okur ve tiplenmiş yazmaç değerlerinden oluşan bir liste üretir;
 bunları geri yazar.
 
-**Dosyalar.** `core/database/sqlite/native/l2_record/` (7 dosya).
+**`core/database/sqlite/native/l2_record/` içindeki modüller**
 
 | Dosya | Amaç |
 |-------|------|
@@ -211,9 +213,8 @@ bunları geri yazar.
 `RecordBuilder`. L3, kayıtları B-ağacı hücreleri içinde saklar.
 
 **Değişmezler.**
-- Gidiş-dönüş: İyi biçimlendirilmiş her kayıt için `decode(encode(r)) ≡ r`.
-  `vcs/specs/L2-standard/database/sqlite/l2_record/` içinde özellik
-  testleri (property tests) yapılmıştır.
+- Gidiş-dönüş: İyi biçimlendirilmiş her kayıt için `decode(encode(r)) ≡ r`
+  (L2 kayıt özellik paketi tarafından kapsanır).
 - Varint asla 9 bayttan uzun bir kodlama üretmez; kurallı (canonical)
   asgariden asla daha kısa olmaz.
 - Katı mod (Strict-mode), bir değeri ancak ve ancak yakınlık zorlaması
@@ -321,7 +322,7 @@ B-ağacı tasarımı şu değişmezlere sahiptir:
 yazmaç-SSA (register-SSA) tabanlı bir sanal makinedir; komut kümesini
 `core/database/sqlite/native/l4_vdbe/opcode.vr` tanımlar.
 
-**Dosyalar.** `core/database/sqlite/native/l4_vdbe/` (7 dosya).
+**`core/database/sqlite/native/l4_vdbe/` içindeki modüller**
 
 | Dosya | Amaç |
 |-------|------|
@@ -430,7 +431,7 @@ public type StepResult is
 geçişli boru hattı: **lexer → parser → AST → resolver → planner →
 codegen**.
 
-**Dosyalar.** `core/database/sqlite/native/l5_sql/` (15 dosya).
+**`core/database/sqlite/native/l5_sql/` içindeki modüller**
 
 | Dosya | Amaç |
 |-------|------|
@@ -1014,7 +1015,7 @@ varyantlardan biri) olarak yüzeye çıkarır.
 | L2 | ✓ (varint, yakınlık, harmanlama, …) | ✓ `varint_roundtrip.vr`, `crc32_vectors.vr` | varint gidiş-dönüş | C'ye karşı bayt vektörleri |
 | L3 | ✓ | — | iskelet hazır | — |
 | L4 | ✓ (işlem kodu başına) | — | — | — |
-| L5 | ✓ (SQL özelliği başına) | — | — | `vcs/differential/sqlite/cross-impl/sql/` (bugün 4 SQL dosyası) |
+| L5 | ✓ (SQL özelliği başına) | — | — | C-SQLite'a karşı çapraz gerçekleme SQL diferansiyel fikstürleri |
 | L6 | ✓ | — | — | — |
 | L7 | ✓ | — | — | — |
 
@@ -1042,10 +1043,10 @@ yayımlanmasını engeller.
 
 ## Ayrıca bkz. {#see-also}
 
-- [`core.database`](./database) — üst düzey genel bakış, yetenek
-  düzeyleri, genel API.
-- [`core.database`](./database) — bu motorun sunduğu yetenek yüzeyine
-  üst düzey genel bakış.
+- [`core.database`](./database) — Spindle çatı genel bakışı, yetenek
+  düzeyleri, bağlantı havuzlama ve genel SQLite API'si.
+- [`core.database.postgres`](./database-postgres) — saf Verum PostgreSQL sürücüsü.
+- [`core.database.mysql`](./database-mysql) — saf Verum MySQL 8 sürücüsü.
 - Katalog adlandırma korkuluğu — her çalıştırmada
   `core/database/sqlite/native/` dizinini dolaşan ve kataloglar içinde
   standart kütüphane adlarının gölgelenmesini önleyen bir CI testi
