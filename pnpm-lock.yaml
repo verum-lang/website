@@ -180,6 +180,7 @@ overrides:
   serialize-javascript@6: ^7.1.3
 
 patchedDependencies:
+  '@omnitron-dev/lumen@0.4.35': 908b1d3ebc8b28bab4564f8efd36cdad08add7b9292c67afd313ac1c8f8a02ec
   picomatch@4.0.7: e50e41c2439b51584c9bd7ed875ec1fca8e3bd9af25b04db02611c45d252a878
 
 importers:
@@ -188,7 +189,7 @@ importers:
     dependencies:
       '@omnitron-dev/lumen':
         specifier: 0.4.35
-        version: 0.4.35(@floating-ui/dom@1.8.0)(@tiptap/extension-code-block@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@tiptap/extension-list@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(apexcharts@8.8.2)(highlight.js@11.11.2)(react-apexcharts@2.2.1(apexcharts@8.8.2)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+        version: 0.4.35(patch_hash=908b1d3ebc8b28bab4564f8efd36cdad08add7b9292c67afd313ac1c8f8a02ec)(@floating-ui/dom@1.8.0)(@tiptap/extension-code-block@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@tiptap/extension-list@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(apexcharts@8.8.2)(highlight.js@11.11.2)(react-apexcharts@2.2.1(apexcharts@8.8.2)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
       '@omnitron-dev/lumen-ast':
         specifier: 0.4.35
         version: 0.4.35
@@ -3662,7 +3663,7 @@ snapshots:
       - vest
       - yup
 
-  '@omnitron-dev/lumen@0.4.35(@floating-ui/dom@1.8.0)(@tiptap/extension-code-block@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@tiptap/extension-list@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(apexcharts@8.8.2)(highlight.js@11.11.2)(react-apexcharts@2.2.1(apexcharts@8.8.2)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))':
+  '@omnitron-dev/lumen@0.4.35(patch_hash=908b1d3ebc8b28bab4564f8efd36cdad08add7b9292c67afd313ac1c8f8a02ec)(@floating-ui/dom@1.8.0)(@tiptap/extension-code-block@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@tiptap/extension-list@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(apexcharts@8.8.2)(highlight.js@11.11.2)(react-apexcharts@2.2.1(apexcharts@8.8.2)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))':
     dependencies:
       '@emotion/cache': 11.14.0
       '@emotion/react': 11.14.0(@types/react@19.3.0)(react@19.3.1)

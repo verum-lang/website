@@ -1,0 +1,66 @@
+diff --git a/dist/ssg/client-build.js b/dist/ssg/client-build.js
+--- a/dist/ssg/client-build.js
++++ b/dist/ssg/client-build.js
+@@ -54,6 +54,9 @@
+         build: {
+             write: false,
+             minify: true,
++            // Lumen already links all client CSS on every page. Keep it in
++            // one Vite sheet so lazy imports never preload a stale CSS URL.
++            cssCodeSplit: !(config.externalSsrStyles && config.clientEntry),
+             emptyOutDir: false,
+             rolldownOptions: {
+                 onwarn(warning, warn) {
+diff --git a/dist/ssg/ssg-engine.js b/dist/ssg/ssg-engine.js
+--- a/dist/ssg/ssg-engine.js
++++ b/dist/ssg/ssg-engine.js
+@@ -45,6 +45,32 @@
+     }
+     return false;
+ }
++// The root Vite sheet immediately follows Lumen's sheet on every route.
++// Combine only these adjacent static sheets, before hashing either the final
++// CSS or HTML. Keep all Emotion insertions independent for client hydration.
++function takeRootStyles(client, config, options, assets) {
++    if (!config.externalSsrStyles || !config.clientEntry || options?.clientAssets ||
++        options?.serverStyles?.length || config.stylesheets?.length || options?.clientStyles?.length ||
++        client.styles.length !== 1)
++        return '';
++    const path = client.styles[0];
++    // Stay in the same URL directory. A sheet with leading-only at-rules
++    // cannot be appended to a stylesheet that already contains rules.
++    if (!/^assets\/[\w.-]+\.css$/.test(path) || options?.serverAssets?.has(path))
++        return '';
++    const css = assets.get(path);
++    if (typeof css !== 'string' || !css || /^\uFEFF|@(?:charset|import|namespace)\b|@\\|sourceMappingURL/i.test(css))
++        return '';
++    // A lazy import may reference a stylesheet via Vite's preload map.
++    const name = path.slice('assets/'.length);
++    for (const [key, content] of assets) {
++        if (key !== path && (typeof content === 'string' ? content : Buffer.from(content)).includes(name))
++            return '';
++    }
++    client.styles = [];
++    assets.delete(path);
++    return '\n' + css;
++}
+ function createClientStylesheet() {
+     return [
+         BASE_LUMEN_THEME_CSS,
+@@ -108,6 +134,7 @@
+         ? await loadClient()
+         : { scripts: options?.clientScripts, styles: [], preloads: [] };
+     options?.signal?.throwIfAborted();
++    const rootStyles = takeRootStyles(client, config, options, assets);
+     const currentAssets = {};
+     const normalizedBase = normalizeBaseUrl(config.baseUrl);
+     const assetUrl = (path) => /^(https?:)?\/\//.test(path) ? path : `${normalizedBase}${path.replace(/^\/+/, '')}`;
+@@ -241,7 +268,7 @@
+     });
+     renderSignal.throwIfAborted();
+     const tokens = codeStyles?.css();
+-    const stylesCss = createClientStylesheet() + (tokens ? '\n' + tokens : '');
++    const stylesCss = createClientStylesheet() + (tokens ? '\n' + tokens : '') + rootStyles;
+     const stylesHash = computeContentHash(stylesCss);
+     const stylesRelPath = `assets/lumen-styles.${stylesHash}.css`;
+     if (assets.has(stylesRelPath) && assets.get(stylesRelPath) !== stylesCss)

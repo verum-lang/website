@@ -38,6 +38,7 @@ overrides:
   "serialize-javascript@6": "^7.1.3"
 
 patchedDependencies:
+  "@omnitron-dev/lumen@0.4.35": patches/omnitron-lumen@0.4.35.patch
   "picomatch@4.0.7": patches/picomatch@4.0.7.patch
 
 registries:

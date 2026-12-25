@@ -10,6 +10,15 @@
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
 
+/img/verum-compact.svg
+  Cache-Control: public, max-age=300, must-revalidate
+
+/img/verum-micro.svg
+  Cache-Control: public, max-age=300, must-revalidate
+
+/favicon.ico
+  Cache-Control: public, max-age=300, must-revalidate
+
 /img/social-card.*.png
   Cache-Control: public, max-age=31536000, immutable
 

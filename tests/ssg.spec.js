@@ -64,6 +64,32 @@ test('mobile documentation links work without JavaScript', async ({ browser }) =
   }
 });
 
+for (const javaScriptEnabled of [false, true]) {
+  test('documentation keeps the cold CSS budget with JavaScript ' + (javaScriptEnabled ? 'on' : 'off'), async ({ browser }) => {
+    const page = await browser.newPage({ javaScriptEnabled });
+    try {
+      const sheets = [];
+      page.on('request', request => {
+        if (request.resourceType() === 'stylesheet' || new URL(request.url()).pathname.endsWith('.css')) {
+          sheets.push(request.url());
+        }
+      });
+      await page.goto('/docs/intro/');
+      if (javaScriptEnabled) await expect(page.locator('[data-open-search]')).toBeEnabled();
+      await expect(page.locator('.site-header')).toHaveCSS('display', 'flex');
+      await expect(page.locator('h1').first()).toBeVisible();
+      // Base, syntax tokens and site CSS share one blocking stylesheet.
+      // Emotion still owns independent globals across theme transitions.
+      await expect(page.locator('head link[rel="stylesheet"]')).toHaveCount(1);
+      expect(sheets.length).toBeGreaterThan(0);
+      expect(sheets.length, sheets.join('\n')).toBeLessThanOrEqual(6);
+      expect(new Set(sheets).size).toBe(sheets.length);
+    } finally {
+      await page.close();
+    }
+  });
+}
+
 test('startup reuses external styles across theme changes without relying on HTTP cache', async ({ page }) => {
   const requests = [];
   await page.route('**/assets/lumen-ssr.*.css', async route => {
