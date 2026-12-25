@@ -4,7 +4,7 @@ title: "Tổng quan kiến trúc"
 description: "Kiến trúc phân tầng của trình biên dịch Verum — ưu tiên VBC, SMT định tuyến theo năng lực và phân biệt rõ hai nghĩa của từ \"tầng\"."
 locale: "vi"
 canonicalId: "architecture/overview"
-canonicalSha256: "9d6f3ec49c00d75f"
+canonicalSha256: "9b5528b41a43f182"
 slug: "/vi/docs/architecture/overview"
 ---
 
@@ -164,7 +164,7 @@ và các lượt tối ưu hóa nâng cao. Chi tiết đầy đủ các pha:
 - Lớp SMT định tuyến theo năng lực: phân loại từng nghĩa vụ theo chữ ký lý thuyết
   và chọn bộ thích ứng bộ giải phù hợp nhất; các nghĩa vụ được đánh dấu độ đảm bảo cao
   có thể được kiểm chứng chéo bằng cách chạy song song nhiều bộ thích ứng.
-- Mã byte VBC (250 mã thao tác chính + 967 mã thao tác con trên 20 bảng mở rộng)
+- Mã byte VBC
   cùng trình thông dịch Tầng 0 sử dụng bảng điều phối.
 - Sinh mã LLVM AOT Tầng 1 với hạ cấp CBGR nhận biết tầng
   (`Ref` / `RefChecked` / `RefUnsafe`) và các mô-đun nội tại (intrinsic) LLVM IR / `.ll`

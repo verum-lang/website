@@ -4,7 +4,7 @@ title: CLI
 description: "Dokumentasi Verum: CLI."
 locale: "id"
 canonicalId: "tooling/cli"
-canonicalSha256: "9700123094099f9e"
+canonicalSha256: "a111c350ac39e8c3"
 slug: "/id/docs/tooling/cli"
 ---
 
@@ -29,7 +29,7 @@ verum deps list [--tree]
 
 ```bash
 verum build [--release] [--target TRIPLE] [--lto thin|full] [--timings]
-verum run [PATH] [-e EXPR] [--interp | --aot | --tier interpret|aot|check] \
+verum run [PATH] [-e EXPR] [--timings] [--interp | --aot | --tier interpret|aot] \
           [--allow SCOPE]... [--allow-all | --deny-all] [-- args...]
 verum check [PATH] [--workspace] [--parse-only] [--script]
 verum test  [--filter STR] [--exact] [--skip PAT] [--include-ignored] \
@@ -205,14 +205,7 @@ yang dikonsumsi agen pengodean dalam siklus tanya → tambal → selisih;
 setiap atom membawa asal-usulnya (`computed`, atau sumber sitasi
 untuk pin eksternal dan deklarasi `@max_shape` protokol).
 
-**`verum diff-tiers`** adalah hakim identitas-tingkat: perintah ini menjalankan program yang sama
-di bawah Tingkat 0 (interpreter) dan Tingkat 1 (AOT) sebagai subproses
-terisolasi, membandingkan keluaran program dan kode keluar, serta menolak
-menyebut jawaban yang berbeda sebagai apa pun selain cacat — putusan `identical`
-atau `DIVERGENT` dengan baris keluaran pertama yang berbeda, kode keluar 3 saat
-divergensi sehingga CI gagal secara bawaan. Satu bytecode dengan dua eksekusi
-adalah janji inti bahasa ini; perintah ini membuat janji tersebut
-dapat diperiksa secara berkesinambungan alih-alih tetap pada satu titik.
+**`verum diff-tiers`** menjalankan program dua kali. Gunakan masukan yang sama dan pisahkan operasi penulisan. Hasilnya `identical` hanya jika kedua jalur eksekusi terkonfirmasi, kedua proses keluar dengan kode `0`, dan `stdout` sama persis hingga setiap byte. Jika tidak, perintah menghasilkan `DIVERGENT` dan kode keluar `3`. Laporan `--json` menampilkan alasan di `reason` dan jalur setiap eksekusi di `route`. Jika keluaran berbeda, laporan menunjukkan baris pertama yang berbeda dan posisi byte.
 
 ## Manifes bentuk biner {#binary-shape-manifests}
 

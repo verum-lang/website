@@ -4,7 +4,7 @@ title: "架構總覽"
 description: "Verum 編譯器的分層架構 —— VBC 優先（VBC-first）、基於能力路由的 SMT，以及釐清「層級（tier）」的兩種不同含義。"
 locale: "zh-tw"
 canonicalId: "architecture/overview"
-canonicalSha256: "9d6f3ec49c00d75f"
+canonicalSha256: "9b5528b41a43f182"
 slug: "/zh-tw/docs/architecture/overview"
 ---
 
@@ -142,7 +142,7 @@ MIR **不在** 主管線中 —— 它僅用於服務 SMT 驗證器與進階最�
 - 相依型別 —— Π 型別、Σ 型別、路徑型別（path types）與計算單價性（computational univalence）。
 - 具備 HoTT 原語與高階歸納型別（HITs）的立方正規化器（cubical normaliser）。
 - 基於能力路由的 SMT 層，依據理論簽章分類驗證義務並挑選最佳求解器配接器；標記為高保證（high-assurance）的義務可透過並行執行多個配接器進行交叉驗證。
-- VBC 位元組碼（250 個主操作碼 + 橫跨 20 個擴充表的 967 個子操作碼）與分派表式 Tier 0 直譯器。
+- VBC 位元組碼與分派表式 Tier 0 直譯器。
 - 具備層級感知 CBGR 降階（`Ref` / `RefChecked` / `RefUnsafe`）的 Tier 1 LLVM AOT 程式碼產生，以及零專案自寫 C/C++ 墊片（shims）的直接 LLVM IR / `.ll` 內建函式模組。
 - CBGR 記憶體安全 —— 一套多模組分析套件（逃逸分析、NLL、Polonius、指向分析、SMT 別名分析、所有權、生命週期、並行分析等），為每個參考提供層級決策依據。
 - 模組系統：七種可見性 —— `public`、`public(cog)`、`public(super)`、`public(in path)`、`internal`、`protected` 與預設私有（`verum_ast::decl::Visibility`）—— 外加連貫性檢查（孤兒規則 + 重疊 + 特化）、破除循環策略排序與平行載入。

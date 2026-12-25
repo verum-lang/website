@@ -4,7 +4,7 @@ title: VBC Bayt Kodu
 description: "Verum belgeleri: VBC Bayt Kodu."
 locale: "tr"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "b771945ba637c340"
+canonicalSha256: "de2d03953c8d203d"
 slug: "/tr/docs/architecture/vbc-bytecode"
 ---
 
@@ -34,9 +34,10 @@ ucu onu LLVM IR'ye indirger (Katman 1). Aynı modül biçimi, MLIR
 
 ## İşlem kodu haritası {#opcode-map}
 
-VBC komut kümesi, **20 genişletilmiş işlem kodu tablosunda** yer
-alan **250 birincil işlem kodu** ile **967 alt işlem kodundan** —
-**toplam 1.217 işlemden** — oluşur (`crates/verum_vbc/src/instruction.rs`).
+VBC tablolarında **249 birincil işlem kodu** ve **20 genişletme tablosuna** dağılmış **972 alt işlem kodu** tanımlıdır (`crates/verum_vbc/src/instruction.rs`).
+Bu sayılara ayrılmış girdiler de dahildir.
+
+Birincil işlem kodları tablosunda `0x82` baytı ayrılmıştır. Önbellek yuvası çağrılacak işlevi belirleyemez.
 
 | Aralık         | Aile                         | Temsili işlem kodları |
 |----------------|------------------------------|------------------------|
@@ -49,7 +50,7 @@ alan **250 birincil işlem kodu** ile **967 alt işlem kodundan** —
 | 0x60 – 0x6F    | Nesneler / koleksiyonlar     | `New`, `NewG`, `GetF`, `SetF`, `GetE`, `SetE`, `Len`, `NewArray`, `NewList`, `ListPush`, `ListPop`, `NewMap`, `MapGet`, `MapSet`, `MapContains`, `Clone` |
 | **0x70 – 0x77**| **CBGR referansları**        | **`Ref`, `RefMut`, `Deref`, `DerefMut`, `ChkRef`, `RefChecked`, `RefUnsafe`, `DropRef`** |
 | 0x78 – 0x7F    | CBGR / metin / türlü ref.ler | `CbgrExtended` (0x78), `TextExtended` (0x79), `RefLocal` (0x7A), `RefObj` (0x7B), `RefCheckedMut` (0x7C), `RefUnsafeMut` (0x7D) |
-| 0x80 – 0x8F    | Jenerik dağıtım (dispatch)   | `CallG`, `CallV`, `CallC`, `SizeOfG`, `AlignOfG`, `Instantiate`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
+| 0x80 – 0x8F    | Jenerik dağıtım (dispatch)   | `CallG`, `CallV`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
 | 0x90 – 0x9F    | Örüntü eşleme ve mantık      | `IsVar`, `AsVar`, `Unpack`, `Pack`, `Switch`, `MatchGuard`, `And`, `Or`, `Xor`, `Not`, `IsType` |
 | 0xA0 – 0xAF    | Asenkron / yapılandırılmış eşzamanlılık | `Spawn`, `Await`, `Yield`, `Select`, `Join`, `FutureReady`, `FutureGet`, `AsyncNext`, `NurseryInit`/`Spawn`/`Await`/`Cancel`/`Config`/`Error`, `AsyncYield` |
 | 0xB0 – 0xBF    | Bağlam / yetki / meta        | `CtxGet`, `CtxProvide`, `CtxEnd`, `PushContext`, `PopContext`, `Attenuate`, `HasCapability`, `RequireCapability`, `MetaEval`, `MetaQuote`, `MetaSplice`, `MetaReflect`, `FfiExtended` (0xBC), `ArithExtended` (0xBD), `LogExtended` (0xBE), `MemExtended` (0xBF) |
@@ -76,14 +77,14 @@ dağıtım yapar:
 - **`SysExtended` (0xF1)** — PID/TID, `Mmap`/`Munmap`/`Madvise`,
   entropi ve RNG, Linux sinyal izleme, yürütme katmanı sorgusu, yığın
   izi (backtrace) çerçeveleri, ortam/argv, bağlam yuvası işlemleri ve
-  G/Ç hazırlık beklemeleri (`SysSubOpcode`, 29 işlem).
+  G/Ç hazırlık beklemeleri (`SysSubOpcode`, 32 işlem).
 - **`MachExtended` (0xF2)** — Darwin Mach VM (`VmAllocate`,
   `VmDeallocate`, `VmProtect`), Mach semaforları, hata dizgileri ve
   `SleepUntil` (`MachSubOpcode`, 9 işlem).
 - **`SyncExtended` (0xF3)** — futex bekleme/uyandırma, spinlock'lar,
   park/unpark, waitgroup'lar, atomik RMW, iş parçacığı/derleyici
   çitleri (fences) ve TLS yuvası erişimi (`SyncSubOpcode`, 23 işlem).
-- **`TensorExtended` (0xFC)** — `TensorSubOpcode` (153 işlem: matmul,
+- **`TensorExtended` (0xFC)** — `TensorSubOpcode` (152 işlem: matmul,
   toplu matmul, evrişim, einsum, softmax, katman normalizasyonu, toplu
   normalizasyon, indirgemeler, indeksleme, düzenli ifade/geometri
   yardımcıları) ve taşma tablosu `TensorExtSubOpcode` (17 işlem:
@@ -94,11 +95,11 @@ dağıtım yapar:
   kopyalama, akış ve olay yönetimi, aygıt tahsisi (`GpuSubOpcode`, 97
   işlem).
 - **`CubicalExtended` (0xDE)** — yol / aralık / tek değerlilik
-  (univalence) (`CubicalSubOpcode`, 17 işlem): `PathRefl`,
+  (univalence) (`CubicalSubOpcode`, 19 işlem): `PathRefl`,
   `PathLambda`, `PathApp`, `PathSym`, `PathTrans`, `PathAp`,
   `Transport`, `Hcomp`, `IntervalI0`, `IntervalI1`, `IntervalMeet`,
   `IntervalJoin`, `IntervalRev`, `Ua`, `UaInv`, `EquivFwd`,
-  `EquivBwd`.
+  `EquivBwd`, `GlueEmpty`, `Unglue`.
 - **`SimdExtended` (0x2A)** — `VecSplat`, `VecLoad`, `VecAdd`,
   `VecFma`, `VecShuffle`, `VecReduce`, gather / scatter dahil 67 SIMD
   işlemi. Varyant sayısı `SimdSubOpcode::ALL` üzerindeki
@@ -111,7 +112,7 @@ dağıtım yapar:
   **`MlExtended` (0xFD)** — aile başına uzantılar.
 - **`Extended` (0x1F)** — tek bir aile ad alanına sığmayan birinci
   sınıf komutlar için genel amaçlı uzantı baytı (`ExtendedSubOpcode`,
-  108 işlem). İletim biçimi `[0x1F] [sub_op:u8] [operands...]`
+  109 işlem). İletim biçimi `[0x1F] [sub_op:u8] [operands...]`
   şeklindedir. `0x00` alt işlem kodu ileriye dönük uyumluluk çıpası
   olarak ayrılmıştır; kodlayıcılar onu üretmez ve kod çözücüler onu
   etkisiz işlem (no-op) olarak kabul eder.
@@ -164,12 +165,7 @@ küçük bir dizgenin altı satır içi baytını yeni bir yığın tamponuna
 kopyalayarak `elem_size = 1` değerine sahip bir bayt dilimi `FatRef`
 somutlaştırır.
 
-Birincil + genişletilmiş tablolar toplandığında: `crates/verum_vbc/src/instruction.rs`
-içindeki `pub enum Opcode` ve yirmi `*SubOpcode` enumundan sayıldığı
-üzere **20 genişletilmiş tabloda** **250 birincil işlem kodu** artı
-**967 alt işlem kodu** — **toplam 1.217** eder.
-
-En büyük tablolar `TensorSubOpcode` (153), `ExtendedSubOpcode` (108),
+En büyük tablolar `TensorSubOpcode` (152), `ExtendedSubOpcode` (109),
 `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
 `MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (63) ve
 `CbgrSubOpcode` (60) tablolarıdır.

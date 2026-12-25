@@ -4,7 +4,7 @@ title: Mimariye Genel Bakış
 description: "Verum derleyicisinin katmanlı mimarisi — VBC (Verum bayt kodu) öncelikli yapı, yetenek yönlendirmeli SMT ve «katman» sözcüğünün birbirinden ayrı tutulan iki anlamı."
 locale: "tr"
 canonicalId: "architecture/overview"
-canonicalSha256: "9d6f3ec49c00d75f"
+canonicalSha256: "9b5528b41a43f182"
 slug: "/tr/docs/architecture/overview"
 ---
 
@@ -190,8 +190,7 @@ ayrıntısı için: **[derleme ardışık düzeni](/tr/docs/architecture/compila
   olarak işaretlenen yükümlülükler birden fazla bağdaştırıcı paralel
   çalıştırılarak çapraz doğrulanabilir.
 - Gönderim tablosu (dispatch-table) tabanlı Katman 0 yorumlayıcısıyla
-  VBC bayt kodu (20 genişletilmiş tabloda 250 birincil işlem kodu + 967
-  alt işlem kodu).
+  VBC bayt kodu.
 - Katman duyarlı CBGR indirgemesi (`Ref` / `RefChecked` / `RefUnsafe`) ve
   sıfır proje kaynaklı C/C++ ara katmanıyla doğrudan LLVM IR / `.ll`
   içsel modülleri içeren Katman 1 LLVM AOT kod üretimi.

@@ -4,7 +4,7 @@ title: "架构概览"
 description: "Verum 编译器的分层架构——以 VBC（Verum 字节码）为核心、基于能力路由的 SMT，以及对“层级”两种含义的严格区分。"
 locale: "zh"
 canonicalId: "architecture/overview"
-canonicalSha256: "9d6f3ec49c00d75f"
+canonicalSha256: "9b5528b41a43f182"
 slug: "/zh/docs/architecture/overview"
 ---
 
@@ -149,7 +149,7 @@ MIR **不在**主流水线中——它仅用于服务 SMT 验证器及高级优�
 - 依赖类型——Π、Σ、路径类型、计算单价性。
 - 带有 HoTT 原语与 HIT 的立方规范化器。
 - 基于能力路由的 SMT 层，按理论签名对验证义务分类并选择最佳求解器适配器；标记为高保证的义务可通过并行运行多个适配器进行交叉验证。
-- VBC 字节码（250 个主操作码 + 跨越 20 张扩展表的 967 个子操作码）及基于分派表的 Tier 0 解释器。
+- VBC 字节码及基于分派表的 Tier 0 解释器。
 - Tier 1 LLVM AOT 代码生成，支持层级感知的 CBGR 降级（`Ref` / `RefChecked` / `RefUnsafe`）以及直接 LLVM IR / `.ll` 内建模块，零项目自研 C/C++ 垫片。
 - CBGR 内存安全——多模块分析套件（逃逸分析、NLL、Polonius、指向分析、SMT 别名、所有权、生命周期、并发等），为每个引用提供层级决策依据。
 - 模块系统：七种可见性——`public`、`public(cog)`、`public(super)`、`public(in path)`、`internal`、`protected` 以及默认的私有可见性（`verum_ast::decl::Visibility`）——外加一致性检查（孤儿规则 + 重叠 + 特化）、破环策略排序与并行加载。

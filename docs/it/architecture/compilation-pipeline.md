@@ -4,7 +4,7 @@ title: Pipeline di compilazione
 description: "Fasi end-to-end del compilatore VBC-first di Verum: parsing diretto su AST, registrazione meta, verifica, analisi semantica, lowering a VBC, monomorfizzazione, esecuzione e linking."
 locale: "it"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "479b27bb3ecbd360"
+canonicalSha256: "fe90c9dad5a7bf50"
 slug: "/it/docs/architecture/compilation-pipeline"
 ---
 
@@ -253,9 +253,7 @@ principale della Fase 4.
 funzione per funzione. Ogni funzione del programma — inclusa la stdlib —
 termina come VBC.
 
-- **Opcode**: il set di istruzioni VBC — 250 opcode primari (1113 con le
-  tabelle estese dei sub-opcode)
-  (vedi [bytecode VBC](/it/docs/architecture/vbc-bytecode)).
+- **Opcode**: il set di istruzioni VBC (vedi [bytecode VBC](/it/docs/architecture/vbc-bytecode)).
 - **Opcode CBGR**: il lowering consapevole del livello emette `Ref` / `RefMut`
   per i riferimenti di Livello 0, `RefChecked` per il Livello 1 (dimostrati
   sicuri dal compilatore) e `RefUnsafe` per il Livello 2.

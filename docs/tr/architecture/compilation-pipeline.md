@@ -4,7 +4,7 @@ title: Derleme Hattı
 description: "Verum'un VBC öncelikli derleyicisinin uçtan uca aşamaları — doğrudan AST'ye ayrıştırma, meta kaydı, doğrulama, anlamsal analiz, VBC alçaltma, tekbiçimlendirme, yürütme ve bağlama."
 locale: "tr"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "479b27bb3ecbd360"
+canonicalSha256: "fe90c9dad5a7bf50"
 slug: "/tr/docs/architecture/compilation-pipeline"
 ---
 
@@ -247,9 +247,7 @@ olarak çalışır.
 biçimine alçaltır. Programdaki her işlev — standart kütüphane dahil —
 sonunda VBC'ye dönüşür.
 
-- **İşlem kodları**: VBC yönerge kümesi — 250 birincil işlem kodu
-  (genişletilmiş alt işlem tablolarıyla birlikte 1113)
-  (bkz. [VBC bayt kodu](/tr/docs/architecture/vbc-bytecode)).
+- **İşlem kodları**: VBC yönerge kümesi (bkz. [VBC bayt kodu](/tr/docs/architecture/vbc-bytecode)).
 - **CBGR işlem kodları**: Katman farkındalıklı alçaltma, Katman 0
   referansları için `Ref` / `RefMut`, Katman 1 (derleyici tarafından
   güvenli olduğu kanıtlanmış) için `RefChecked` ve Katman 2 için

@@ -4,7 +4,7 @@ title: CLI
 description: "Документація Verum: CLI."
 locale: "uk"
 canonicalId: "tooling/cli"
-canonicalSha256: "9700123094099f9e"
+canonicalSha256: "a111c350ac39e8c3"
 slug: "/uk/docs/tooling/cli"
 ---
 
@@ -29,7 +29,7 @@ verum deps list [--tree]
 
 ```bash
 verum build [--release] [--target TRIPLE] [--lto thin|full] [--timings]
-verum run [PATH] [-e EXPR] [--interp | --aot | --tier interpret|aot|check] \
+verum run [PATH] [-e EXPR] [--timings] [--interp | --aot | --tier interpret|aot] \
           [--allow SCOPE]... [--allow-all | --deny-all] [-- args...]
 verum check [PATH] [--workspace] [--parse-only] [--script]
 verum test  [--filter STR] [--exact] [--skip PAT] [--include-ignored] \
@@ -205,14 +205,7 @@ verum diff-tiers FILE [--json]        # чи погоджуються обидв
 кожен атом містить своє походження (`computed` або джерело посилання
 для зовнішніх закріплень і оголошень протоколу `@max_shape`).
 
-**`verum diff-tiers`** — це суддя тотожності рівнів: він запускає ту саму
-програму на Рівні 0 (інтерпретатор) та Рівні 1 (AOT) як ізольовані
-підпроцеси, порівнює вивід програми й коди виходу та відмовляється вважати
-різні результати чимось іншим, окрім дефекту — вердикт `identical`
-або `DIVERGENT` із першим розбіжним рядком виводу, код виходу 3 у разі
-розбіжності, щоб CI типово завершувався помилкою. Один байткод із двома виконаннями —
-це ключова обіцянка мови; ця команда робить цю обіцянку
-безперервно перевірюваною, а не зафіксованою точково.
+**`verum diff-tiers`** запускає програму двічі. Використовуйте однакові вхідні дані та ізолюйте операції запису. Вердикт `identical` означає, що обидва режими виконання підтверджено, обидва процеси завершилися з кодом `0` і їхній `stdout` збігається побайтово. Інакше команда повертає `DIVERGENT` і код `3`. У звіті `--json` дивіться причину в `reason` і фактичний режим кожного запуску в `route`. Якщо вивід різниться, вказано перший рядок із відмінністю та зміщення в байтах.
 
 ## Бінарні маніфести форми {#binary-shape-manifests}
 

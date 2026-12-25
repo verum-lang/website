@@ -4,7 +4,7 @@ title: VBC-Bytecode
 description: "Verum-Dokumentation: VBC-Bytecode."
 locale: "de"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "b771945ba637c340"
+canonicalSha256: "de2d03953c8d203d"
 slug: "/de/docs/architecture/vbc-bytecode"
 ---
 
@@ -34,9 +34,10 @@ SPIR-V / Metal abgesenkt werden.
 
 ## Opcode-Übersicht {#opcode-map}
 
-Der VBC-Befehlssatz umfasst **250 primäre Opcodes** sowie **967
-Sub-Opcodes** über **20 erweiterte Opcode-Tabellen** — insgesamt
-**1.217 Operationen** (`crates/verum_vbc/src/instruction.rs`).
+Die VBC-Tabellen definieren **249 primäre Opcodes** und **972 Sub-Opcodes** in **20 Erweiterungstabellen** (`crates/verum_vbc/src/instruction.rs`).
+Reservierte Einträge sind mitgezählt.
+
+Das Byte `0x82` ist als primärer Opcode reserviert. Ein Cache-Eintrag kann keine aufzurufende Funktion festlegen.
 
 | Bereich        | Familie                     | Repräsentative Opcodes |
 |----------------|-----------------------------|------------------------|
@@ -49,7 +50,7 @@ Sub-Opcodes** über **20 erweiterte Opcode-Tabellen** — insgesamt
 | 0x60 – 0x6F    | Objekte / Sammlungen        | `New`, `NewG`, `GetF`, `SetF`, `GetE`, `SetE`, `Len`, `NewArray`, `NewList`, `ListPush`, `ListPop`, `NewMap`, `MapGet`, `MapSet`, `MapContains`, `Clone` |
 | **0x70 – 0x77**| **CBGR-Referenzen**         | **`Ref`, `RefMut`, `Deref`, `DerefMut`, `ChkRef`, `RefChecked`, `RefUnsafe`, `DropRef`** |
 | 0x78 – 0x7F    | CBGR / Text / typisierte Ref. | `CbgrExtended` (0x78), `TextExtended` (0x79), `RefLocal` (0x7A), `RefObj` (0x7B), `RefCheckedMut` (0x7C), `RefUnsafeMut` (0x7D) |
-| 0x80 – 0x8F    | Generischer Dispatch        | `CallG`, `CallV`, `CallC`, `SizeOfG`, `AlignOfG`, `Instantiate`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
+| 0x80 – 0x8F    | Generischer Dispatch        | `CallG`, `CallV`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
 | 0x90 – 0x9F    | Pattern-Matching & Logik    | `IsVar`, `AsVar`, `Unpack`, `Pack`, `Switch`, `MatchGuard`, `And`, `Or`, `Xor`, `Not`, `IsType` |
 | 0xA0 – 0xAF    | Async / strukturierte Nebenläufigkeit | `Spawn`, `Await`, `Yield`, `Select`, `Join`, `FutureReady`, `FutureGet`, `AsyncNext`, `NurseryInit`/`Spawn`/`Await`/`Cancel`/`Config`/`Error`, `AsyncYield` |
 | 0xB0 – 0xBF    | Kontext / Capability / Meta | `CtxGet`, `CtxProvide`, `CtxEnd`, `PushContext`, `PopContext`, `Attenuate`, `HasCapability`, `RequireCapability`, `MetaEval`, `MetaQuote`, `MetaSplice`, `MetaReflect`, `FfiExtended` (0xBC), `ArithExtended` (0xBD), `LogExtended` (0xBE), `MemExtended` (0xBF) |
@@ -74,7 +75,7 @@ Primäre Präfix-Opcodes verzweigen in Sub-Opcode-Tabellen mit zweitem Byte:
 - **`SysExtended` (0xF1)** — PID/TID, `Mmap`/`Munmap`/`Madvise`,
   Entropie und RNG, Linux-Signalüberwachung, Abfrage der Ausführungsstufe,
   Backtrace-Frames, Umgebungsvariablen/argv, Kontext-Slot-Operationen und
-  Warten auf I/O-Bereitschaft (`SysSubOpcode`, 29 Operationen).
+  Warten auf I/O-Bereitschaft (`SysSubOpcode`, 32 Operationen).
 - **`MachExtended` (0xF2)** — Darwin-Mach-VM (`VmAllocate`,
   `VmDeallocate`, `VmProtect`), Mach-Semaphore, Fehlerzeichenketten und
   `SleepUntil` (`MachSubOpcode`, 9 Operationen).
@@ -82,7 +83,7 @@ Primäre Präfix-Opcodes verzweigen in Sub-Opcode-Tabellen mit zweitem Byte:
   Waitgroups, atomare RMW-Operationen, Thread-/Compiler-Barrieren und
   TLS-Slot-Zugriff (`SyncSubOpcode`, 23 Operationen).
 - **`TensorExtended` (0xFC)** — einheitlicher Tensor-Befehlsnamensraum,
-  getragen von `TensorSubOpcode` (153 Operationen: Matmul, Batch-Matmul,
+  getragen von `TensorSubOpcode` (152 Operationen: Matmul, Batch-Matmul,
   Faltung, Einsum, Softmax, Layer-Norm, Batch-Norm, Reduktionen,
   Indizierung, Regex-/Geometrie-Hilfsfunktionen) und der Überlauftabelle
   `TensorExtSubOpcode` (17 Operationen: `RmsNorm`, `FlashAttention`, `Fft`,
@@ -91,10 +92,10 @@ Primäre Präfix-Opcodes verzweigen in Sub-Opcode-Tabellen mit zweitem Byte:
   Stream- und Event-Verwaltung, Geräteallokation (`GpuSubOpcode`,
   97 Operationen).
 - **`CubicalExtended` (0xDE)** — Pfad / Intervall / Univalenz
-  (`CubicalSubOpcode`, 17 Operationen): `PathRefl`, `PathLambda`, `PathApp`,
+  (`CubicalSubOpcode`, 19 Operationen): `PathRefl`, `PathLambda`, `PathApp`,
   `PathSym`, `PathTrans`, `PathAp`, `Transport`, `Hcomp`,
   `IntervalI0`, `IntervalI1`, `IntervalMeet`, `IntervalJoin`,
-  `IntervalRev`, `Ua`, `UaInv`, `EquivFwd`, `EquivBwd`.
+  `IntervalRev`, `Ua`, `UaInv`, `EquivFwd`, `EquivBwd`, `GlueEmpty`, `Unglue`.
 - **`SimdExtended` (0x2A)** — 67 SIMD-Operationen einschließlich
   `VecSplat`, `VecLoad`, `VecAdd`, `VecFma`, `VecShuffle`, `VecReduce`,
   Gather / Scatter. Die Anzahl der Varianten ist durch den
@@ -107,7 +108,7 @@ Primäre Präfix-Opcodes verzweigen in Sub-Opcode-Tabellen mit zweitem Byte:
   **`MlExtended` (0xFD)** — familienspezifische Erweiterungen.
 - **`Extended` (0x1F)** — allgemeines Erweiterungsbyte für erstklassige
   Instruktionen, die in keinen einzelnen Familiennamensraum passen
-  (`ExtendedSubOpcode`, 108 Operationen). Wire-Format
+  (`ExtendedSubOpcode`, 109 Operationen). Wire-Format
   `[0x1F] [sub_op:u8] [operands...]`. Sub-Op `0x00` ist als
   Vorwärtskompatibilitätsanker reserviert; Encoder geben ihn nicht aus,
   und Decoder akzeptieren ihn als No-Op.
@@ -159,13 +160,8 @@ Es materialisiert eine Byte-Slice-`FatRef` mit `elem_size = 1` und kopiert
 die sechs Inline-Bytes eines kleinen Strings in einen frischen Heap-Puffer,
 sodass die zurückgegebene Referenz eine stabile Adresse besitzt.
 
-Summiert man primäre und erweiterte Tabellen: **250 primäre Opcodes**
-plus **967 Sub-Opcodes** über **20 erweiterte Tabellen** — insgesamt
-**1.217**, gezählt aus `pub enum Opcode` und den zwanzig `*SubOpcode`-Enums
-in `crates/verum_vbc/src/instruction.rs`.
-
-Die größten Tabellen sind `TensorSubOpcode` (153), `ExtendedSubOpcode`
-(108), `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
+Die größten Tabellen sind `TensorSubOpcode` (152), `ExtendedSubOpcode`
+(109), `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
 `MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (63) und
 `CbgrSubOpcode` (60).
 

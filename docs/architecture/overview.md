@@ -181,8 +181,7 @@ verifier and advanced optimisation passes. Full phase detail:
   signature and picks the best solver adapter; obligations marked
   high-assurance can be cross-validated by running multiple adapters
   in parallel.
-- VBC bytecode (250 primary opcodes + 967 sub-opcodes across 20
-  extended tables) with a dispatch-table Tier 0 interpreter.
+- VBC bytecode with a dispatch-table Tier 0 interpreter.
 - Tier 1 LLVM AOT codegen with tier-aware CBGR lowering
   (`Ref` / `RefChecked` / `RefUnsafe`) and direct LLVM IR / `.ll`
   intrinsic modules with zero project-authored C/C++ shims.

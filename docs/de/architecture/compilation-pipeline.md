@@ -4,7 +4,7 @@ title: Kompilierungspipeline
 description: "Durchgängige Phasen des VBC-first-Compilers von Verum — Direkt-zu-AST-Parsing, Meta-Registrierung, Verifikation, semantische Analyse, VBC-Lowering, Monomorphisierung, Ausführung und Linking."
 locale: "de"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "479b27bb3ecbd360"
+canonicalSha256: "fe90c9dad5a7bf50"
 slug: "/de/docs/architecture/compilation-pipeline"
 ---
 
@@ -255,9 +255,7 @@ Die Phasen 4a und 4b laufen nach der Kern-Typprüfung von Phase 4 parallel.
 VBC-Bytecode ab. Jede Funktion im Programm — einschließlich der Stdlib —
 endet als VBC.
 
-- **Opcodes**: der VBC-Befehlssatz — 250 primäre Opcodes (1113 mit den
-  erweiterten Sub-Op-Tabellen)
-  (siehe [VBC-Bytecode](/de/docs/architecture/vbc-bytecode)).
+- **Opcodes**: der VBC-Befehlssatz (siehe [VBC-Bytecode](/de/docs/architecture/vbc-bytecode)).
 - **CBGR-Opcodes**: Das stufenbewusste Lowering emittiert `Ref` / `RefMut`
   für Referenzen der Stufe 0, `RefChecked` für Stufe 1 (vom Compiler als
   sicher bewiesen) und `RefUnsafe` für Stufe 2.

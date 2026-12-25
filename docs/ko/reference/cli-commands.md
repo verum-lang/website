@@ -4,7 +4,7 @@ title: CLI 명령어
 description: "Verum 문서: CLI 명령어."
 locale: "ko"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "8175476da94b581b"
+canonicalSha256: "9c4437e74f0dc59d"
 slug: "/ko/docs/reference/cli-commands"
 ---
 
@@ -75,6 +75,23 @@ slug: "/ko/docs/reference/cli-commands"
 - `--deny-warnings`, `--strict-intrinsics`, `--strict-codegen`, `--lenient`.
 - `-D <lint>`, `-W <lint>`, `-A <lint>`, `-F <lint>`.
 
+프로젝트 또는 단일 `.vr` 파일에서 공개 API 설명을 필수로 지정하고 코드 생성 전에 문서의 불일치를 찾으려면 다음 옵션을 사용하세요.
+
+```bash
+verum build -D missing_docs -D missing_param_docs -D doc_integrity
+```
+
+| 코드 | 빌드 규칙 | 기본값 | 해결 방법 |
+| --- | --- | --- | --- |
+| `DOC001` | `missing_docs` | `-A` | 공개 선언 바로 위에 `///` 설명을 추가하세요. |
+| `DOC002` | `doc_integrity` | `-W` | `[Type](#Type)` 같은 링크는 같은 모듈에서 접근 가능한 선언 하나만 가리켜야 합니다. |
+| `DOC003` | `doc_integrity` | `-W` | `@param` 뒤에 선언된 매개변수 이름과 설명을 같은 줄에 작성하세요. 각 매개변수는 한 번만 작성하세요. |
+| `DOC004` | `missing_param_docs` | `-A` | 이름이 있는 각 매개변수에 시그니처의 이름을 사용해 `@param value 설명`을 추가하세요. |
+| `DOC005` | `doc_integrity` | `-W` | `verum,check` 코드 블록의 구문을 수정하세요. 일반 `verum` 예제는 파서가 건너뜁니다. |
+| `DOC006` | `doc_integrity` | `-W` | 각 공개 선언에 고유한 문서 앵커를 지정하세요. |
+
+`-A`는 규칙을 끄고 `-W`는 경고를 표시합니다. `-D`와 `-F`는 규칙을 위반하면 빌드를 중단합니다. 가장 엄격한 설정이 우선합니다. `-D warnings`는 경고를 오류로 바꾸며 `-A`로 끈 규칙은 그대로 둡니다.
+
 ### `verum run [FILE]` {#verum-run-file}
 
 단일 `.vr` 파일(기본값: 인터프리터), 프로젝트 디렉터리(설정된
@@ -86,9 +103,9 @@ slug: "/ko/docs/reference/cli-commands"
   평가합니다(순수 표현식은 자동 출력되며, 다중 문장 스크립트는 그대로 실행됩니다).
 - `--interp` — Tier 0 VBC(Verum 바이트코드) 인터프리터를 통해 실행합니다(프로젝트 티어를 재정의합니다).
 - `--aot` — LLVM AOT를 통해 네이티브로 컴파일하여 실행합니다. `--interp`와 함께 사용할 수 없습니다.
-- `--tier <interpret|aot|check>` — `[codegen].tier`를 재정의하는 명시적 실행 티어 선택기입니다.
+- `--tier <interpret|aot>` — `[codegen].tier`를 재정의하는 명시적 실행 티어 선택기입니다.
 - `-r, --release` — 선택한 티어를 변경하지 않고 릴리스 최적화로 빌드합니다.
-- `--timings` — 단계별 컴파일 소요 시간을 출력합니다.
+- `--timings` — 캐시를 사용한 경우를 포함해 실제 실행 경로와 소요 시간을 `stderr`에 출력합니다. AOT에서는 네이티브 프로그램이 시작되기 직전에 측정을 마칩니다.
 - `--allow <SCOPE>`(반복 가능) — 스크립트 권한 부여를 추가합니다(`<kind>[=<targets>]`,
   예: `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — 모든 스크립트 권한 종류를 무조건 허용합니다. `--deny-all`과 함께 사용할 수 없습니다.
@@ -269,11 +286,14 @@ baseline / fix 경로는 기존 정렬 순서대로 단일 블록으로 버퍼�
 
 ### `verum doc` {#verum-doc}
 
-플래그:
-- `--open` — 기본 브라우저에서 문서를 엽니다.
-- `--document-private-items`.
-- `--no-deps`.
-- `--format <html|markdown|json>`(기본값 `html`).
+프로젝트 루트에서 실행하세요. 생성기는 `src/**/*.vr`의 `//!`에서 모듈 개요를, `///` 또는 `@doc`에서 설명을 읽습니다. 별도의 `.md` 파일은 읽지 않습니다.
+
+- `--format <html|markdown|md|json>` — 공개 API 색인과 모듈별 페이지를 `target/doc`에 저장합니다. 색인은 기본적으로 `index.html`이며 두 Markdown 옵션 모두 `index.md`, JSON은 `index.json`을 생성합니다.
+- `--document-private-items` — 비공개 선언을 포함한 결과를 `target/doc-private`에 따로 저장합니다. 공개 API 디렉터리만 게시하세요.
+- `--open` — 생성에 성공하면 색인을 엽니다.
+- `--no-deps` — 현재 프로젝트만 내보냅니다. 기본 동작과 같습니다.
+
+문서 문제는 진단 메시지로 표시됩니다. 소스 구문 분석에 실패하면 불완전한 페이지가 남고(JSON에서 `"partial": true`) 종료 코드는 0이 아닙니다. 생성기는 예제의 타입을 검사하거나 예제를 실행하지 않습니다. 검증 어노테이션은 요청한 검증을 나타냅니다. 증명 결과는 별도로 확인하세요.
 
 ### `verum doc-render` {#verum-doc-render}
 
@@ -673,6 +693,8 @@ Cubical / HoTT 원시 요소 카탈로그입니다. 하위 명령어:
 - `--port <N>`(`socket` 사용 시 필수).
 - 언어 기능 재정의 옵션.
 
+클라이언트는 `initializationOptions.verumStdlibSource`를 `true`로 설정할 수 있습니다. SDK에 일치하는 소스가 있고 서버가 `capabilities.experimental.verumStdlibSource`를 알리면 정의로 이동하거나 Peek으로 미리 볼 때 읽기 전용 `verum-stdlib://<id>/core/…` 문서를 열 수 있습니다. 내용을 가져오려면 서버가 반환한 URI를 그대로 `verum/stdlibSource`에 전달하세요.
+
 ### `verum dap` {#verum-dap}
 
 디버그 어댑터입니다.
@@ -751,8 +773,7 @@ HTTPS 리버스 프록시, WireGuard/Tailscale, 또는 SSH 포트 포워딩을 �
 
 ### `verum diff-tiers <FILE>` {#verum-diff-tiers}
 
-Tier 0 VBC 인터프리터와 Tier 1 LLVM AOT 백엔드 양쪽 모두에서 `.vr` 프로그램을 실행하여
-티어 간 동등성(parity)을 판정합니다. 관측 가능한 차이가 발생하면 상태 코드 `3`으로 종료합니다.
+`.vr` 파일을 VBC 인터프리터와 LLVM AOT로 한 번씩 실행합니다. 실행에 실패하거나 실행 경로를 확인할 수 없거나 `stdout`이 한 바이트라도 다르면 종료 코드 `3`을 반환합니다.
 
 플래그:
 - `--json` — 기계 판독용 동등성 리포트를 방출합니다.

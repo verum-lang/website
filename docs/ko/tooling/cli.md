@@ -4,7 +4,7 @@ title: CLI
 description: "Verum 문서: CLI."
 locale: "ko"
 canonicalId: "tooling/cli"
-canonicalSha256: "9700123094099f9e"
+canonicalSha256: "a111c350ac39e8c3"
 slug: "/ko/docs/tooling/cli"
 ---
 
@@ -27,7 +27,7 @@ verum deps list [--tree]
 
 ```bash
 verum build [--release] [--target TRIPLE] [--lto thin|full] [--timings]
-verum run [PATH] [-e EXPR] [--interp | --aot | --tier interpret|aot|check] \
+verum run [PATH] [-e EXPR] [--timings] [--interp | --aot | --tier interpret|aot] \
           [--allow SCOPE]... [--allow-all | --deny-all] [-- args...]
 verum check [PATH] [--workspace] [--parse-only] [--script]
 verum test  [--filter STR] [--exact] [--skip PAT] [--include-ignored] \
@@ -125,7 +125,7 @@ verum diff-tiers FILE [--json]        # 두 티어가 이에 대해 동일한 �
 
 **`verum arch query`**는 ATS-V-2의 추론 우선(inference-first) 규율이 다루는 기계 판독용 질문에 답합니다. 즉, 모듈의 *추론된* 역량(capability) 표면(행 다형성으로 풀이되며 전이적임 — 헬퍼의 `Network`가 호출 그래프를 통해 모듈 표면에 도달하고, 마운트된 피호출자도 모듈 경계를 넘어 해석됨), 선언된 경우 `@arch_module` *핀(pin)*, 그리고 둘 사이의 양방향 판정인 **권한 상승(escalations)**(코드가 핀을 초과함)과 **미사용 권한(dead rights)**(핀으로 고정되었으나 실행되지 않음)을 보고합니다. 함수별 요약에는 열린 행 변수(이름이 지정된 역량 보유 매개변수)가 포함되며, 해석되지 않은 로컬 호출은 *추측하지 않고 그대로 노출*됩니다. `--json`은 코딩 에이전트가 ask → patch → diff 주기에서 소비하는 추가 전용(append-only) 기계 스키마를 출력합니다. 모든 원자는 출처 정보(`computed`, 또는 extern 핀과 프로토콜 `@max_shape` 선언의 인용 출처)를 포함합니다.
 
-**`verum diff-tiers`**는 티어 동등성 판정기입니다. 동일한 프로그램을 Tier 0(인터프리터)과 Tier 1(AOT)에서 격리된 하위 프로세스로 실행하고 프로그램 출력과 종료 코드를 비교하며, 서로 다른 답을 결함 외의 어떤 것으로도 간주하지 않습니다. 판정 결과는 `identical` 또는 첫 번째로 달라진 출력 줄을 포함한 `DIVERGENT`이며, 불일치 시 CI가 기본적으로 실패하도록 종료 코드 3을 반환합니다. 하나의 바이트코드를 두 가지 방식으로 실행한다는 것은 이 언어의 핵심 약속이며, 이 명령은 그 약속을 일회성 점검이 아니라 지속적으로 검증 가능하게 만듭니다.
+**`verum diff-tiers`**는 프로그램을 두 번 실행합니다. 동일한 입력을 사용하고 각 실행의 쓰기 작업을 분리하세요. 두 실행 경로를 모두 확인했고 두 프로세스의 종료 코드가 모두 `0`이며 `stdout`이 바이트 단위로 같을 때만 `identical`로 판정합니다. 그 외에는 `DIVERGENT`로 판정하고 종료 코드 `3`을 반환합니다. `--json` 보고서의 `reason`에는 이유가, 각 실행의 `route`에는 실제 실행 경로가 표시됩니다. 출력이 다르면 처음 차이가 난 줄 번호와 바이트 오프셋도 확인할 수 있습니다.
 
 ## 바이너리 shape 매니페스트 {#binary-shape-manifests}
 

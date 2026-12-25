@@ -4,7 +4,7 @@ title: "命令行界面 (CLI)"
 description: "Verum 文档：命令行界面 (CLI)。"
 locale: "zh"
 canonicalId: "tooling/cli"
-canonicalSha256: "9700123094099f9e"
+canonicalSha256: "a111c350ac39e8c3"
 slug: "/zh/docs/tooling/cli"
 ---
 
@@ -27,7 +27,7 @@ verum deps list [--tree]
 
 ```bash
 verum build [--release] [--target TRIPLE] [--lto thin|full] [--timings]
-verum run [PATH] [-e EXPR] [--interp | --aot | --tier interpret|aot|check] \
+verum run [PATH] [-e EXPR] [--timings] [--interp | --aot | --tier interpret|aot] \
           [--allow SCOPE]... [--allow-all | --deny-all] [-- args...]
 verum check [PATH] [--workspace] [--parse-only] [--script]
 verum test  [--filter STR] [--exact] [--skip PAT] [--include-ignored] \
@@ -125,7 +125,7 @@ verum diff-tiers FILE [--json]        # 两个执行层级对其结果是否一�
 
 **`verum arch query`** 回答了 ATS-V-2“推断优先”准则下面向机器的问题：模块的*推断*能力表面（行多态求解且具传递性——辅助函数的 `Network` 会通过调用图传达到模块表面，而挂载的被调用方会跨模块边界解析）、`@arch_module` *钉选（pin）*（若已声明），以及两者之间的双向判定——**越权升级（escalations）**（代码超出了钉选范围）与**冗余权限（dead rights）**（已钉选但从未行使）。每个函数的摘要均携带其开放行变量（具名的带能力参数），而未解析的局部调用会被*显式呈报，绝不猜测*。`--json` 输出编码智能体在 ask → patch → diff 循环中消费的只追加（append-only）机器模式；每个原子项都带有其来源（`computed`，或外部钉选与协议 `@max_shape` 声明的引用出处）。
 
-**`verum diff-tiers`** 是层级一致性判定器：它在隔离的子进程中分别于 Tier 0（解释器）与 Tier 1（AOT）下运行同一程序，比较程序输出与退出码，并拒绝将不一致的结果视为正常——判定结果为 `identical` 或 `DIVERGENT`（附首个分歧输出行），发生分歧时以退出码 3 退出，从而默认使 CI 失败。一份字节码、两种执行方式是本语言的核心承诺；该命令使这一承诺可持续校验，而非一次性定点修复。
+**`verum diff-tiers`**会运行程序两次。请使用相同的输入，并隔离两次运行的写入操作。只有在两条执行路径均已确认、两个进程都以 `0` 退出且 `stdout` 逐字节一致时，结果才为 `identical`。否则命令会报告 `DIVERGENT` 并以 `3` 退出。`--json` 报告中的 `reason` 给出原因，各次运行的 `route` 给出实际执行路径。若输出不同，报告还会列出首次出现差异的行号和字节偏移量。
 
 ## 二进制形态清单 {#binary-shape-manifests}
 

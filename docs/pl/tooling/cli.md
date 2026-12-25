@@ -4,7 +4,7 @@ title: CLI
 description: "Dokumentacja Verum: CLI."
 locale: "pl"
 canonicalId: "tooling/cli"
-canonicalSha256: "9700123094099f9e"
+canonicalSha256: "a111c350ac39e8c3"
 slug: "/pl/docs/tooling/cli"
 ---
 
@@ -29,7 +29,7 @@ verum deps list [--tree]
 
 ```bash
 verum build [--release] [--target TRIPLE] [--lto thin|full] [--timings]
-verum run [PATH] [-e EXPR] [--interp | --aot | --tier interpret|aot|check] \
+verum run [PATH] [-e EXPR] [--timings] [--interp | --aot | --tier interpret|aot] \
           [--allow SCOPE]... [--allow-all | --deny-all] [-- args...]
 verum check [PATH] [--workspace] [--parse-only] [--script]
 verum test  [--filter STR] [--exact] [--skip PAT] [--include-ignored] \
@@ -203,14 +203,7 @@ schemat maszynowy konsumowany przez agenty kodujące w cyklu pytanie → łatka 
 każdy atom zawiera swoje pochodzenie (`computed` albo źródło cytowania
 dla przypięć zewnętrznych i deklaracji `@max_shape` protokołu).
 
-**`verum diff-tiers`** to sędzia tożsamości poziomów: uruchamia ten sam
-program na Poziomie 0 (interpreter) i Poziomie 1 (AOT) jako izolowane
-podprocesy, porównuje wyjście programu oraz kody wyjścia i odmawia uznania
-różnych odpowiedzi za cokolwiek innego niż defekt — werdykt `identical`
-albo `DIVERGENT` z pierwszym rozbieżnym wierszem wyjścia i kodem wyjścia 3 przy
-rozbieżności, dzięki czemu CI domyślnie kończy się błędem. Jeden kod bajtowy z dwoma
-wykonaniami to podstawowa obietnica języka; to polecenie czyni ją
-stale weryfikowalną zamiast sprawdzanej punktowo.
+**`verum diff-tiers`** uruchamia program dwukrotnie. Użyj tych samych danych wejściowych i odizoluj operacje zapisu. Wynik `identical` wymaga potwierdzenia obu trybów, zakończenia obu procesów z kodem `0` i zgodności `stdout` bajt po bajcie. W przeciwnym razie polecenie zwraca `DIVERGENT` i kod `3`. W raporcie `--json` pole `reason` podaje przyczynę, a `route` tryb każdego uruchomienia. Jeśli wyniki się różnią, raport wskazuje pierwszy różniący się wiersz i przesunięcie w bajtach.
 
 ## Manifesty kształtu plików binarnych {#binary-shape-manifests}
 

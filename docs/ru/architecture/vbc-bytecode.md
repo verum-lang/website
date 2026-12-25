@@ -4,7 +4,7 @@ title: "Байткод VBC"
 description: "Документация Verum: байткод VBC."
 locale: "ru"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "b771945ba637c340"
+canonicalSha256: "de2d03953c8d203d"
 slug: "/ru/docs/architecture/vbc-bytecode"
 ---
 
@@ -35,9 +35,10 @@ PTX / HSACO / SPIR-V / Metal.
 
 ## Карта опкодов {#opcode-map}
 
-Набор инструкций VBC включает **250 основных опкодов** и **967 субопкодов**
-в **20 расширенных таблицах опкодов** — всего **1 217 операций**
-(`crates/verum_vbc/src/instruction.rs`).
+В VBC объявлены **249 основных опкодов** и **972 субопкода** в **20 таблицах расширений** (`crates/verum_vbc/src/instruction.rs`).
+В эти числа входят и зарезервированные позиции.
+
+В основной таблице опкодов байт `0x82` зарезервирован. Номер ячейки кэша не определяет, какую функцию вызвать.
 
 | Диапазон       | Семейство                   | Характерные опкоды |
 |----------------|-----------------------------|--------------------|
@@ -50,7 +51,7 @@ PTX / HSACO / SPIR-V / Metal.
 | 0x60 – 0x6F    | Объекты / коллекции         | `New`, `NewG`, `GetF`, `SetF`, `GetE`, `SetE`, `Len`, `NewArray`, `NewList`, `ListPush`, `ListPop`, `NewMap`, `MapGet`, `MapSet`, `MapContains`, `Clone` |
 | **0x70 – 0x77**| **Ссылки CBGR**             | **`Ref`, `RefMut`, `Deref`, `DerefMut`, `ChkRef`, `RefChecked`, `RefUnsafe`, `DropRef`** |
 | 0x78 – 0x7F    | CBGR / текст / типизированные ссылки | `CbgrExtended` (0x78), `TextExtended` (0x79), `RefLocal` (0x7A), `RefObj` (0x7B), `RefCheckedMut` (0x7C), `RefUnsafeMut` (0x7D) |
-| 0x80 – 0x8F    | Обобщённая диспетчеризация  | `CallG`, `CallV`, `CallC`, `SizeOfG`, `AlignOfG`, `Instantiate`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
+| 0x80 – 0x8F    | Обобщённая диспетчеризация  | `CallG`, `CallV`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
 | 0x90 – 0x9F    | Сопоставление с образцом и логика | `IsVar`, `AsVar`, `Unpack`, `Pack`, `Switch`, `MatchGuard`, `And`, `Or`, `Xor`, `Not`, `IsType` |
 | 0xA0 – 0xAF    | Асинхронность / структурированная конкурентность | `Spawn`, `Await`, `Yield`, `Select`, `Join`, `FutureReady`, `FutureGet`, `AsyncNext`, `NurseryInit`/`Spawn`/`Await`/`Cancel`/`Config`/`Error`, `AsyncYield` |
 | 0xB0 – 0xBF    | Контексты / полномочия / метапрограммирование | `CtxGet`, `CtxProvide`, `CtxEnd`, `PushContext`, `PopContext`, `Attenuate`, `HasCapability`, `RequireCapability`, `MetaEval`, `MetaQuote`, `MetaSplice`, `MetaReflect`, `FfiExtended` (0xBC), `ArithExtended` (0xBD), `LogExtended` (0xBE), `MemExtended` (0xBF) |
@@ -76,7 +77,7 @@ PTX / HSACO / SPIR-V / Metal.
 - **`SysExtended` (0xF1)** — PID/TID, `Mmap`/`Munmap`/`Madvise`, энтропия и
   ГПСЧ, отслеживание сигналов Linux, запрос уровня исполнения, кадры стека
   вызовов, окружение/argv, операции со слотами контекста и ожидание
-  готовности ввода-вывода (`SysSubOpcode`, 29 операций).
+  готовности ввода-вывода (`SysSubOpcode`, 32 операций).
 - **`MachExtended` (0xF2)** — Darwin Mach VM (`VmAllocate`, `VmDeallocate`,
   `VmProtect`), семафоры Mach, строки ошибок и `SleepUntil`
   (`MachSubOpcode`, 9 операций).
@@ -85,7 +86,7 @@ PTX / HSACO / SPIR-V / Metal.
   барьеры потоков/компилятора и доступ к слотам TLS (`SyncSubOpcode`, 23
   операции).
 - **`TensorExtended` (0xFC)** — унифицированное пространство имён
-  тензорных инструкций на базе `TensorSubOpcode` (153 операции: матричное
+  тензорных инструкций на базе `TensorSubOpcode` (152 операции: матричное
   умножение, пакетное матричное умножение, свёртка, einsum, softmax, layer
   norm, batch norm, редукции, индексирование, вспомогательные операции для
   регулярных выражений/геометрии) и таблицы переполнения
@@ -95,10 +96,10 @@ PTX / HSACO / SPIR-V / Metal.
   управление потоками и событиями, выделение памяти на устройстве
   (`GpuSubOpcode`, 97 операций).
 - **`CubicalExtended` (0xDE)** — пути / интервалы / унивалентность
-  (`CubicalSubOpcode`, 17 операций): `PathRefl`, `PathLambda`, `PathApp`,
+  (`CubicalSubOpcode`, 19 операций): `PathRefl`, `PathLambda`, `PathApp`,
   `PathSym`, `PathTrans`, `PathAp`, `Transport`, `Hcomp`, `IntervalI0`,
   `IntervalI1`, `IntervalMeet`, `IntervalJoin`, `IntervalRev`, `Ua`,
-  `UaInv`, `EquivFwd`, `EquivBwd`.
+  `UaInv`, `EquivFwd`, `EquivBwd`, `GlueEmpty`, `Unglue`.
 - **`SimdExtended` (0x2A)** — 67 SIMD-операций, включая `VecSplat`,
   `VecLoad`, `VecAdd`, `VecFma`, `VecShuffle`, `VecReduce`, gather /
   scatter. Число вариантов зафиксировано регрессионным тестом
@@ -111,7 +112,7 @@ PTX / HSACO / SPIR-V / Metal.
   отдельных семейств операций.
 - **`Extended` (0x1F)** — байт расширения общего назначения для полноправных
   инструкций, не относящихся ни к одному отдельному семейству
-  (`ExtendedSubOpcode`, 108 операций). Формат в потоке байтов:
+  (`ExtendedSubOpcode`, 109 операций). Формат в потоке байтов:
   `[0x1F] [sub_op:u8] [operands...]`. Субопкод `0x00` зарезервирован как
   якорь прямой совместимости; кодировщики его не порождают, а декодеры
   принимают как пустую операцию (no-op).
@@ -163,13 +164,8 @@ PTX / HSACO / SPIR-V / Metal.
 `elem_size = 1`, копируя шесть встроенных байтов короткой строки в свежий
 буфер в куче, чтобы возвращённая ссылка имела стабильный адрес.
 
-Суммируя основную и расширенные таблицы: **250 основных опкодов** и
-**967 субопкодов** в **20 расширенных таблицах** — всего **1 217
-операций**, подсчитанных по `pub enum Opcode` и двадцати перечислениям
-`*SubOpcode` в `crates/verum_vbc/src/instruction.rs`.
-
-Крупнейшими таблицами являются `TensorSubOpcode` (153),
-`ExtendedSubOpcode` (108), `GpuSubOpcode` (97), `MathSubOpcode` (84),
+Крупнейшими таблицами являются `TensorSubOpcode` (152),
+`ExtendedSubOpcode` (109), `GpuSubOpcode` (97), `MathSubOpcode` (84),
 `MlSubOpcode` (70), `MemSubOpcode` (67), `SimdSubOpcode` (67),
 `ArithSubOpcode` (63) и `CbgrSubOpcode` (60).
 

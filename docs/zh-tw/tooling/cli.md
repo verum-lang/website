@@ -4,7 +4,7 @@ title: "命令列介面 (CLI)"
 description: "Verum 文件：命令列介面 (CLI)。"
 locale: "zh-tw"
 canonicalId: "tooling/cli"
-canonicalSha256: "9700123094099f9e"
+canonicalSha256: "a111c350ac39e8c3"
 slug: "/zh-tw/docs/tooling/cli"
 ---
 
@@ -27,7 +27,7 @@ verum deps list [--tree]
 
 ```bash
 verum build [--release] [--target TRIPLE] [--lto thin|full] [--timings]
-verum run [PATH] [-e EXPR] [--interp | --aot | --tier interpret|aot|check] \
+verum run [PATH] [-e EXPR] [--timings] [--interp | --aot | --tier interpret|aot] \
           [--allow SCOPE]... [--allow-all | --deny-all] [-- args...]
 verum check [PATH] [--workspace] [--parse-only] [--script]
 verum test  [--filter STR] [--exact] [--skip PAT] [--include-ignored] \
@@ -125,7 +125,7 @@ verum diff-tiers FILE [--json]        # 兩個執行層級對結果是否一致�
 
 **`verum arch query`** 回答 ATS-V-2 推論優先（inference-first）規範中面向機器的核心問題：模組的*推論*權能介面（經列求解（row-solved）且具遞移性——輔助函式的 `Network` 會透過呼叫圖傳遞至模組介面，且已掛載的被呼叫端會跨模組邊界解析）、若已宣告則一併呈現在內的 `@arch_module` *釘選（pin）*，以及兩者之間的雙向判定——**權限提升（escalations）**（程式碼超出釘選範圍）與**無效權限（dead rights）**（已釘選但從未使用）。逐函式摘要會攜帶其開放列變數（具名之權能承載參數），且未解析的區域呼叫會被*明確揭露，絕不臆測*。`--json` 會輸出只增不減（append-only）的機器結構定義，供編碼代理在「查詢 → 修補 → 差異比對」的循環中取用；每個原子皆帶有其來源出處（`computed`，或外部釘選與協定 `@max_shape` 宣告的引用來源）。
 
-**`verum diff-tiers`** 是層級一致性判定工具：它會將同一支程式分別在 Tier 0（直譯器）與 Tier 1（AOT）的隔離子行程中執行，比對程式輸出與結束碼，並將任何結果差異嚴格判定為缺陷——判定結果為 `identical` 或 `DIVERGENT`（附帶首行出現差異的輸出），發生分歧時會以結束碼 3 退出，使 CI 預設失敗。單一位元組碼搭配兩種執行方式是本語言的核心承諾；此命令讓該承諾能被持續驗證，而非僅停留於單點確認。
+**`verum diff-tiers`**會執行程式兩次。請使用相同的輸入，並隔離兩次執行的寫入操作。只有在兩條執行路徑皆已確認、兩個行程皆以 `0` 結束，且 `stdout` 逐位元組相同時，結果才是 `identical`。否則命令會回報 `DIVERGENT` 並以 `3` 結束。`--json` 報告中的 `reason` 說明原因，各次執行的 `route` 則顯示實際執行路徑。若輸出不同，報告還會列出最先出現差異的行號和位元組位移。
 
 ## 二進位形狀資訊清單 {#binary-shape-manifests}
 

@@ -4,7 +4,7 @@ title: "アーキテクチャ概要"
 description: "Verum コンパイラの階層型アーキテクチャ — VBC ファースト、ケイパビリティルーティング対応 SMT、および 2 つの意味の「ティア」の厳密な区別。"
 locale: "ja"
 canonicalId: "architecture/overview"
-canonicalSha256: "9d6f3ec49c00d75f"
+canonicalSha256: "9b5528b41a43f182"
 slug: "/ja/docs/architecture/overview"
 ---
 
@@ -142,7 +142,7 @@ MIR はメインパイプラインには**含まれません** — SMT 検証器
 - 依存型 — Π 型、Σ 型、パス型、計算的一価性（computational univalence）。
 - HoTT プリミティブおよび HIT を備えた Cubical 正規化器。
 - 理論シグネチャによって証明義務を分類し最適なソルバアダプタを選択する、ケイパビリティルーティング対応 SMT 層。高保証とマークされた証明義務は、複数のアダプタを並列実行して相互検証できます。
-- ディスパッチテーブル型 Tier 0 インタープリタを備えた VBC バイトコード（250 個のプライマリ・オペコード + 20 個の拡張テーブルにわたる 967 個のサブ・オペコード）。
+- ディスパッチテーブル型 Tier 0 インタープリタを備えた VBC バイトコード。
 - ティア認識型 CBGR ローワリング（`Ref` / `RefChecked` / `RefUnsafe`）と、プロジェクト作成の C/C++ シムを一切含まない直接的な LLVM IR / `.ll` 組み込みモジュールを備えた Tier 1 LLVM AOT コード生成。
 - 参照ごとのティア決定を供給する、マルチモジュール構成の CBGR メモリ安全性解析スイート（エスケープ解析、NLL、Polonius、points-to、SMT エイリアス、所有権、ライフタイム、並行性など）。
 - モジュールシステム：7 段階の可視性 — `public`、`public(cog)`、`public(super)`、`public(in path)`、`internal`、`protected`、およびデフォルトの非公開（`verum_ast::decl::Visibility`） — に加え、一貫性検査（オーファン + 重複 + 特殊化）、循環解消戦略ランキング、並列ロードを備えます。

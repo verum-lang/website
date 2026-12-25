@@ -4,7 +4,7 @@ title: CLI
 description: "Tài liệu Verum: CLI."
 locale: "vi"
 canonicalId: "tooling/cli"
-canonicalSha256: "9700123094099f9e"
+canonicalSha256: "a111c350ac39e8c3"
 slug: "/vi/docs/tooling/cli"
 ---
 
@@ -27,7 +27,7 @@ verum deps list [--tree]
 
 ```bash
 verum build [--release] [--target TRIPLE] [--lto thin|full] [--timings]
-verum run [PATH] [-e EXPR] [--interp | --aot | --tier interpret|aot|check] \
+verum run [PATH] [-e EXPR] [--timings] [--interp | --aot | --tier interpret|aot] \
           [--allow SCOPE]... [--allow-all | --deny-all] [-- args...]
 verum check [PATH] [--workspace] [--parse-only] [--script]
 verum test  [--filter STR] [--exact] [--skip PAT] [--include-ignored] \
@@ -125,7 +125,7 @@ verum diff-tiers FILE [--json]        # cả hai tầng có đồng nhất kết
 
 **`verum arch query`** trả lời câu hỏi hướng tới máy móc theo kỷ luật ưu tiên suy luận (inference-first) của ATS-V-2: bề mặt năng lực *được suy luận* của mô-đun (được giải theo biến hàng và mang tính bắc cầu — quyền `Network` của một hàm trợ giúp sẽ lan tới bề mặt mô-đun qua đồ thị lời gọi, và các hàm được gọi thông qua `mount` được phân giải xuyên qua ranh giới mô-đun), *ghim* `@arch_module` nếu được khai báo, và phán quyết hai chiều giữa chúng — **leo thang quyền** (escalations: mã vượt quá ghim) và **quyền chết** (dead rights: được ghim nhưng không bao giờ dùng tới). Các tóm tắt theo từng hàm mang theo các biến hàng mở của chúng (các tham số mang năng lực có tên), và các lời gọi cục bộ chưa phân giải sẽ được *hiển thị rõ ràng, không bao giờ đoán mò*. `--json` xuất ra lược đồ máy móc chỉ-nối-thêm (append-only) mà các tác nhân lập trình tiêu thụ trong chu trình hỏi → vá → đối chiếu; mỗi nguyên tử mang theo nguồn gốc của nó (`computed`, hoặc nguồn trích dẫn đối với các ghim `extern` và khai báo `@max_shape` của giao thức).
 
-**`verum diff-tiers`** là trình thẩm định tính đồng nhất giữa các tầng: nó chạy cùng một chương trình dưới Tầng 0 (trình thông dịch) và Tầng 1 (AOT) trong các tiến trình con cô lập, so sánh đầu ra và mã thoát của chương trình, và kiên quyết coi mọi kết quả khác nhau là một khiếm khuyết — kết luận `identical` hoặc `DIVERGENT` kèm dòng đầu ra sai khác đầu tiên, trả mã thoát 3 khi có sai lệch để CI mặc định báo lỗi. Một mã byte với hai cách thực thi là cam kết cốt lõi của ngôn ngữ; lệnh này giúp cam kết đó có thể kiểm tra liên tục thay vì chỉ sửa cục bộ tại từng thời điểm.
+**`verum diff-tiers`** chạy chương trình hai lần. Hãy dùng cùng dữ liệu đầu vào và tách riêng các thao tác ghi. Kết quả chỉ là `identical` khi cả hai đường thực thi đều được xác nhận, hai tiến trình đều kết thúc với mã `0` và từng byte của `stdout` trùng khớp. Nếu không, lệnh trả về `DIVERGENT` và mã `3`. Báo cáo `--json` ghi lý do trong `reason` và đường thực thi của mỗi lần chạy trong `route`. Nếu đầu ra khác nhau, báo cáo chỉ ra dòng đầu tiên khác biệt và độ lệch tính bằng byte.
 
 ## Tệp kê khai hình dạng nhị phân {#binary-shape-manifests}
 

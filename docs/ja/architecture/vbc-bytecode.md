@@ -4,7 +4,7 @@ title: VBC バイトコード
 description: "Verum ドキュメント: VBC バイトコード。"
 locale: "ja"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "b771945ba637c340"
+canonicalSha256: "de2d03953c8d203d"
 slug: "/ja/docs/architecture/vbc-bytecode"
 ---
 
@@ -34,9 +34,10 @@ GPU カーネルも保持します。
 
 ## オペコードマップ {#opcode-map}
 
-VBC 命令セットは、**250 個のプライマリオペコード**と
-**20 個の拡張オペコードテーブル**にわたる **967 個のサブオペコード**で構成されており、
-**合計 1,217 個の演算**となります（`crates/verum_vbc/src/instruction.rs`）。
+VBC には**主オペコードが 249 個**、**20 個の拡張テーブル**に**サブオペコードが 972 個**定義されています（`crates/verum_vbc/src/instruction.rs`）。
+これらの数には予約済みの項目も含まれます。
+
+主オペコードの `0x82` は予約済みです。キャッシュのスロットだけで呼び出し先の関数を指定することはできません。
 
 | 範囲           | ファミリ                       | 主なオペコード |
 |----------------|--------------------------------|----------------|
@@ -49,7 +50,7 @@ VBC 命令セットは、**250 個のプライマリオペコード**と
 | 0x60 – 0x6F    | オブジェクト / コレクション    | `New`, `NewG`, `GetF`, `SetF`, `GetE`, `SetE`, `Len`, `NewArray`, `NewList`, `ListPush`, `ListPop`, `NewMap`, `MapGet`, `MapSet`, `MapContains`, `Clone` |
 | **0x70 – 0x77**| **CBGR 参照**                  | **`Ref`, `RefMut`, `Deref`, `DerefMut`, `ChkRef`, `RefChecked`, `RefUnsafe`, `DropRef`** |
 | 0x78 – 0x7F    | CBGR / テキスト / 型付き参照   | `CbgrExtended` (0x78), `TextExtended` (0x79), `RefLocal` (0x7A), `RefObj` (0x7B), `RefCheckedMut` (0x7C), `RefUnsafeMut` (0x7D) |
-| 0x80 – 0x8F    | ジェネリックディスパッチ       | `CallG`, `CallV`, `CallC`, `SizeOfG`, `AlignOfG`, `Instantiate`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
+| 0x80 – 0x8F    | ジェネリックディスパッチ       | `CallG`, `CallV`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
 | 0x90 – 0x9F    | パターンマッチおよび論理       | `IsVar`, `AsVar`, `Unpack`, `Pack`, `Switch`, `MatchGuard`, `And`, `Or`, `Xor`, `Not`, `IsType` |
 | 0xA0 – 0xAF    | 非同期 / 構造化並行性          | `Spawn`, `Await`, `Yield`, `Select`, `Join`, `FutureReady`, `FutureGet`, `AsyncNext`, `NurseryInit`/`Spawn`/`Await`/`Cancel`/`Config`/`Error`, `AsyncYield` |
 | 0xB0 – 0xBF    | コンテキスト / ケイパビリティ / メタ | `CtxGet`, `CtxProvide`, `CtxEnd`, `PushContext`, `PopContext`, `Attenuate`, `HasCapability`, `RequireCapability`, `MetaEval`, `MetaQuote`, `MetaSplice`, `MetaReflect`, `FfiExtended` (0xBC), `ArithExtended` (0xBD), `LogExtended` (0xBE), `MemExtended` (0xBF) |
@@ -74,14 +75,14 @@ VBC 命令セットは、**250 個のプライマリオペコード**と
 - **`SysExtended` (0xF1)** — PID/TID、`Mmap`/`Munmap`/`Madvise`、
   エントロピーと RNG、Linux シグナル監視、実行ティアクエリ、バックトレースフレーム、
   環境変数／argv、コンテキストスロット操作、および I/O レディネス待機
-  （`SysSubOpcode`、29 個の演算）。
+  （`SysSubOpcode`、32 個の演算）。
 - **`MachExtended` (0xF2)** — Darwin Mach VM（`VmAllocate`、
   `VmDeallocate`、`VmProtect`）、Mach セマフォ、エラー文字列、および
   `SleepUntil`（`MachSubOpcode`、9 個の演算）。
 - **`SyncExtended` (0xF3)** — futex の待機／起床、スピンロック、park/unpark、
   waitgroup、アトミック RMW、スレッド／コンパイラフェンス、および TLS スロットアクセス
   （`SyncSubOpcode`、23 個の演算）。
-- **`TensorExtended` (0xFC)** — `TensorSubOpcode`（153 個の演算：行列積、
+- **`TensorExtended` (0xFC)** — `TensorSubOpcode`（152 個の演算：行列積、
   バッチ行列積、畳み込み、einsum、softmax、layer norm、batch norm、リダクション、
   インデクシング、正規表現／ジオメトリヘルパー）およびオーバーフローテーブル
   `TensorExtSubOpcode`（17 個の演算：`RmsNorm`、`FlashAttention`、`Fft`、
@@ -89,10 +90,10 @@ VBC 命令セットは、**250 個のプライマリオペコード**と
 - **`GpuExtended` (0xF8)** — カーネル起動、同期、memcpy、ストリームおよびイベント管理、
   デバイス割り当て（`GpuSubOpcode`、97 個の演算）。
 - **`CubicalExtended` (0xDE)** — パス / 区間 / 一価性
-  （`CubicalSubOpcode`、17 個の演算）：`PathRefl`、`PathLambda`、`PathApp`、
+  （`CubicalSubOpcode`、19 個の演算）：`PathRefl`、`PathLambda`、`PathApp`、
   `PathSym`、`PathTrans`、`PathAp`、`Transport`、`Hcomp`、
   `IntervalI0`、`IntervalI1`、`IntervalMeet`、`IntervalJoin`、
-  `IntervalRev`、`Ua`、`UaInv`、`EquivFwd`、`EquivBwd`。
+  `IntervalRev`、`Ua`、`UaInv`、`EquivFwd`、`EquivBwd`、`GlueEmpty`、`Unglue`。
 - **`SimdExtended` (0x2A)** — `VecSplat`、`VecLoad`、`VecAdd`、`VecFma`、
   `VecShuffle`、`VecReduce`、gather / scatter を含む 67 個の SIMD 演算。
   バリアント数は、`SimdSubOpcode::ALL` に対するリグレッションテスト
@@ -103,7 +104,7 @@ VBC 命令セットは、**250 個のプライマリオペコード**と
   **`CbgrExtended` (0x78)**、**`CmpExtended` (0x4F)**、
   **`MlExtended` (0xFD)** — 各ファミリ固有の拡張。
 - **`Extended` (0x1F)** — 単一のファミリ名前空間に収まらない第一級命令のための
-  汎用拡張バイト（`ExtendedSubOpcode`、108 個の演算）。ワイヤ形式は
+  汎用拡張バイト（`ExtendedSubOpcode`、109 個の演算）。ワイヤ形式は
   `[0x1F] [sub_op:u8] [operands...]` です。サブオペコード `0x00` は
   前方互換性のアンカーとして予約されており、エンコーダは出力せず、
   デコーダは no-op として受け入れます。
@@ -152,12 +153,7 @@ VBC におけるスライスは、`reserved` フィールド（`0 = NaN ボッ�
 返される参照が安定したアドレスを持つように、短文字列のインライン 6 バイトを
 新しいヒープバッファへコピーします。
 
-プライマリテーブルと拡張テーブルを合計すると、`crates/verum_vbc/src/instruction.rs` 内の
-`pub enum Opcode` および 20 個の `*SubOpcode` 列挙型から数えて、
-**250 個のプライマリオペコード**と **20 個の拡張テーブル**にわたる **967 個のサブオペコード**、
-**合計 1,217 個**になります。
-
-最大のテーブルは、`TensorSubOpcode`（153）、`ExtendedSubOpcode`（108）、
+最大のテーブルは、`TensorSubOpcode`（152）、`ExtendedSubOpcode`（109）、
 `GpuSubOpcode`（97）、`MathSubOpcode`（84）、`MlSubOpcode`（70）、
 `MemSubOpcode`（67）、`SimdSubOpcode`（67）、`ArithSubOpcode`（63）、および
 `CbgrSubOpcode`（60）です。

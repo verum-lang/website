@@ -4,7 +4,7 @@ title: "Vue d’ensemble de l’architecture"
 description: "L’architecture en couches du compilateur Verum — VBC en premier, routage SMT par capacités et distinction des deux sens du terme « niveau »."
 locale: "fr"
 canonicalId: "architecture/overview"
-canonicalSha256: "9d6f3ec49c00d75f"
+canonicalSha256: "9b5528b41a43f182"
 slug: "/fr/docs/architecture/overview"
 ---
 
@@ -168,8 +168,7 @@ complet des phases :
   signature de théorie et choisit le meilleur adaptateur de solveur ; les
   obligations marquées haute assurance peuvent être validées de manière croisée
   en exécutant plusieurs adaptateurs en parallèle.
-- Bytecode VBC (250 opcodes primaires + 967 sous-opcodes répartis sur 20
-  tables étendues) doté d’un interpréteur de Niveau 0 à table de dispatch.
+- Bytecode VBC doté d’un interpréteur de Niveau 0 à table de dispatch.
 - Génération de code LLVM AOT de Niveau 1 avec abaissement CBGR sensible au
   niveau (`Ref` / `RefChecked` / `RefUnsafe`) et modules intrinsèques directs
   en LLVM IR / `.ll` sans aucun shim C/C++ écrit par le projet.

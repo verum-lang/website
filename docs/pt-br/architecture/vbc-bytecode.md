@@ -4,7 +4,7 @@ title: Bytecode VBC
 description: "Documentação do Verum: Bytecode VBC."
 locale: "pt-br"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "b771945ba637c340"
+canonicalSha256: "de2d03953c8d203d"
 slug: "/pt-br/docs/architecture/vbc-bytecode"
 ---
 
@@ -34,10 +34,10 @@ rebaixados via MLIR para PTX / HSACO / SPIR-V / Metal.
 
 ## Mapa de opcodes {#opcode-map}
 
-O conjunto de instruções do VBC compreende **250 opcodes primários**
-mais **967 sub-opcodes** distribuídos por **20 tabelas de opcodes
-estendidos** — **1.217 operações no total**
-(`crates/verum_vbc/src/instruction.rs`).
+As tabelas do VBC declaram **249 opcodes primários** e **972 sub-opcodes** em **20 tabelas de extensão** (`crates/verum_vbc/src/instruction.rs`).
+Esses números incluem as entradas reservadas.
+
+O byte `0x82` é reservado na tabela de opcodes primários. Uma entrada de cache não pode determinar a função a ser chamada.
 
 | Faixa          | Família                     | Opcodes representativos |
 |----------------|-----------------------------|-------------------------|
@@ -50,7 +50,7 @@ estendidos** — **1.217 operações no total**
 | 0x60 – 0x6F    | Objetos / coleções          | `New`, `NewG`, `GetF`, `SetF`, `GetE`, `SetE`, `Len`, `NewArray`, `NewList`, `ListPush`, `ListPop`, `NewMap`, `MapGet`, `MapSet`, `MapContains`, `Clone` |
 | **0x70 – 0x77**| **Referências CBGR**        | **`Ref`, `RefMut`, `Deref`, `DerefMut`, `ChkRef`, `RefChecked`, `RefUnsafe`, `DropRef`** |
 | 0x78 – 0x7F    | CBGR / texto / referências tipadas | `CbgrExtended` (0x78), `TextExtended` (0x79), `RefLocal` (0x7A), `RefObj` (0x7B), `RefCheckedMut` (0x7C), `RefUnsafeMut` (0x7D) |
-| 0x80 – 0x8F    | Despacho genérico           | `CallG`, `CallV`, `CallC`, `SizeOfG`, `AlignOfG`, `Instantiate`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
+| 0x80 – 0x8F    | Despacho genérico           | `CallG`, `CallV`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
 | 0x90 – 0x9F    | Casamento de padrões e lógica | `IsVar`, `AsVar`, `Unpack`, `Pack`, `Switch`, `MatchGuard`, `And`, `Or`, `Xor`, `Not`, `IsType` |
 | 0xA0 – 0xAF    | Assincronia / concorrência estruturada | `Spawn`, `Await`, `Yield`, `Select`, `Join`, `FutureReady`, `FutureGet`, `AsyncNext`, `NurseryInit`/`Spawn`/`Await`/`Cancel`/`Config`/`Error`, `AsyncYield` |
 | 0xB0 – 0xBF    | Contexto / capacidade / meta | `CtxGet`, `CtxProvide`, `CtxEnd`, `PushContext`, `PopContext`, `Attenuate`, `HasCapability`, `RequireCapability`, `MetaEval`, `MetaQuote`, `MetaSplice`, `MetaReflect`, `FfiExtended` (0xBC), `ArithExtended` (0xBD), `LogExtended` (0xBE), `MemExtended` (0xBF) |
@@ -76,7 +76,7 @@ segundo byte:
 - **`SysExtended` (0xF1)** — PID/TID, `Mmap`/`Munmap`/`Madvise`,
   entropia e RNG, observação de sinais Linux, consulta de nível de
   execução, quadros de backtrace, ambiente/argv, operações de slot de
-  contexto e esperas por prontidão de E/S (`SysSubOpcode`, 29 operações).
+  contexto e esperas por prontidão de E/S (`SysSubOpcode`, 32 operações).
 - **`MachExtended` (0xF2)** — Darwin Mach VM (`VmAllocate`,
   `VmDeallocate`, `VmProtect`), semáforos Mach, mensagens de erro e
   `SleepUntil` (`MachSubOpcode`, 9 operações).
@@ -84,7 +84,7 @@ segundo byte:
   park/unpark, grupos de espera, RMW atômico, barreiras de
   thread/compilador e acesso a slots TLS (`SyncSubOpcode`, 23 operações).
 - **`TensorExtended` (0xFC)** — espaço de nomes unificado de instruções
-  de tensor sustentado por `TensorSubOpcode` (153 operações: matmul,
+  de tensor sustentado por `TensorSubOpcode` (152 operações: matmul,
   batch matmul, convolução, einsum, softmax, layer norm, batch norm,
   reduções, indexação, auxiliares de regex/geometria) e pela tabela de
   transbordo `TensorExtSubOpcode` (17 operações: `RmsNorm`,
@@ -94,10 +94,10 @@ segundo byte:
   gerenciamento de streams e eventos, alocação em dispositivo
   (`GpuSubOpcode`, 97 operações).
 - **`CubicalExtended` (0xDE)** — caminho / intervalo / univalência
-  (`CubicalSubOpcode`, 17 operações): `PathRefl`, `PathLambda`, `PathApp`,
+  (`CubicalSubOpcode`, 19 operações): `PathRefl`, `PathLambda`, `PathApp`,
   `PathSym`, `PathTrans`, `PathAp`, `Transport`, `Hcomp`,
   `IntervalI0`, `IntervalI1`, `IntervalMeet`, `IntervalJoin`,
-  `IntervalRev`, `Ua`, `UaInv`, `EquivFwd`, `EquivBwd`.
+  `IntervalRev`, `Ua`, `UaInv`, `EquivFwd`, `EquivBwd`, `GlueEmpty`, `Unglue`.
 - **`SimdExtended` (0x2A)** — 67 operações SIMD, incluindo `VecSplat`,
   `VecLoad`, `VecAdd`, `VecFma`, `VecShuffle`, `VecReduce`, gather /
   scatter. A contagem de variantes é fixada pelo teste de regressão
@@ -109,7 +109,7 @@ segundo byte:
   **`MlExtended` (0xFD)** — extensões por família.
 - **`Extended` (0x1F)** — byte de extensão de propósito geral para
   instruções de primeira classe que não se encaixam em nenhum espaço de
-  nomes de família único (`ExtendedSubOpcode`, 108 operações). Formato
+  nomes de família único (`ExtendedSubOpcode`, 109 operações). Formato
   em fio `[0x1F] [sub_op:u8] [operands...]`. O sub-op `0x00` é
   reservado como âncora de compatibilidade futura; codificadores não o
   emitem, e decodificadores o aceitam como um no-op.
@@ -161,13 +161,8 @@ materializa um `FatRef` de fatia de bytes com `elem_size = 1`, copiando
 os seis bytes embutidos de uma string pequena para um novo buffer no
 heap para que a referência retornada tenha um endereço estável.
 
-Somando as tabelas primárias e estendidas: **250 opcodes primários**
-mais **967 sub-opcodes** em **20 tabelas estendidas** — **1.217 no
-total**, contados a partir de `pub enum Opcode` e das vinte enums
-`*SubOpcode` em `crates/verum_vbc/src/instruction.rs`.
-
-As maiores tabelas são `TensorSubOpcode` (153), `ExtendedSubOpcode`
-(108), `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
+As maiores tabelas são `TensorSubOpcode` (152), `ExtendedSubOpcode`
+(109), `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
 `MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (63) e
 `CbgrSubOpcode` (60).
 

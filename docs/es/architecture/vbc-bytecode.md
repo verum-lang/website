@@ -4,7 +4,7 @@ title: Bytecode VBC
 description: "Documentación de Verum: Bytecode VBC."
 locale: "es"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "b771945ba637c340"
+canonicalSha256: "de2d03953c8d203d"
 slug: "/es/docs/architecture/vbc-bytecode"
 ---
 
@@ -33,9 +33,10 @@ SPIR-V / Metal.
 
 ## Mapa de códigos de operación {#opcode-map}
 
-El conjunto de instrucciones VBC comprende **250 códigos de operación primarios** más
-**967 subcódigos de operación** repartidos en **20 tablas de códigos extendidos** — **1217
-operaciones en total** (`crates/verum_vbc/src/instruction.rs`).
+Las tablas de VBC declaran **249 códigos de operación primarios** y **972 subcódigos** en **20 tablas de extensión** (`crates/verum_vbc/src/instruction.rs`).
+Las cifras incluyen las entradas reservadas.
+
+El byte `0x82` está reservado como código de operación primario. Una entrada de caché no puede determinar a qué función se llama.
 
 | Rango          | Familia                        | Códigos de operación representativos |
 |----------------|--------------------------------|--------------------------------------|
@@ -48,7 +49,7 @@ operaciones en total** (`crates/verum_vbc/src/instruction.rs`).
 | 0x60 – 0x6F    | Objetos / colecciones          | `New`, `NewG`, `GetF`, `SetF`, `GetE`, `SetE`, `Len`, `NewArray`, `NewList`, `ListPush`, `ListPop`, `NewMap`, `MapGet`, `MapSet`, `MapContains`, `Clone` |
 | **0x70 – 0x77**| **Referencias CBGR**           | **`Ref`, `RefMut`, `Deref`, `DerefMut`, `ChkRef`, `RefChecked`, `RefUnsafe`, `DropRef`** |
 | 0x78 – 0x7F    | CBGR / texto / refs tipadas    | `CbgrExtended` (0x78), `TextExtended` (0x79), `RefLocal` (0x7A), `RefObj` (0x7B), `RefCheckedMut` (0x7C), `RefUnsafeMut` (0x7D) |
-| 0x80 – 0x8F    | Despacho genérico              | `CallG`, `CallV`, `CallC`, `SizeOfG`, `AlignOfG`, `Instantiate`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
+| 0x80 – 0x8F    | Despacho genérico              | `CallG`, `CallV`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
 | 0x90 – 0x9F    | Coincidencia de patrones y lógica | `IsVar`, `AsVar`, `Unpack`, `Pack`, `Switch`, `MatchGuard`, `And`, `Or`, `Xor`, `Not`, `IsType` |
 | 0xA0 – 0xAF    | Asíncrono / concurrencia estructurada | `Spawn`, `Await`, `Yield`, `Select`, `Join`, `FutureReady`, `FutureGet`, `AsyncNext`, `NurseryInit`/`Spawn`/`Await`/`Cancel`/`Config`/`Error`, `AsyncYield` |
 | 0xB0 – 0xBF    | Contexto / capacidad / meta    | `CtxGet`, `CtxProvide`, `CtxEnd`, `PushContext`, `PopContext`, `Attenuate`, `HasCapability`, `RequireCapability`, `MetaEval`, `MetaQuote`, `MetaSplice`, `MetaReflect`, `FfiExtended` (0xBC), `ArithExtended` (0xBD), `LogExtended` (0xBE), `MemExtended` (0xBF) |
@@ -73,7 +74,7 @@ Los códigos de operación de prefijo primario despachan hacia tablas de subcód
 - **`SysExtended` (0xF1)** — PID/TID, `Mmap`/`Munmap`/`Madvise`,
   entropía y RNG, vigilancia de señales de Linux, consulta del nivel de ejecución, marcos
   de traza de pila, entorno/argv, operaciones sobre ranuras de contexto y esperas de
-  disponibilidad de E/S (`SysSubOpcode`, 29 operaciones).
+  disponibilidad de E/S (`SysSubOpcode`, 32 operaciones).
 - **`MachExtended` (0xF2)** — Mach VM de Darwin (`VmAllocate`,
   `VmDeallocate`, `VmProtect`), semáforos de Mach, cadenas de error y
   `SleepUntil` (`MachSubOpcode`, 9 operaciones).
@@ -81,7 +82,7 @@ Los códigos de operación de prefijo primario despachan hacia tablas de subcód
   grupos de espera, operaciones RMW atómicas, barreras de hilo/compilador y acceso a ranuras TLS
   (`SyncSubOpcode`, 23 operaciones).
 - **`TensorExtended` (0xFC)** — espacio de nombres unificado de instrucciones tensoriales
-  respaldado por `TensorSubOpcode` (153 operaciones: multiplicación matricial, multiplicación matricial por lotes,
+  respaldado por `TensorSubOpcode` (152 operaciones: multiplicación matricial, multiplicación matricial por lotes,
   convolución, einsum, softmax, normalización por capas, normalización por lotes, reducciones,
   indexación, auxiliares de regex/geometría) y la tabla de desbordamiento
   `TensorExtSubOpcode` (17 operaciones: `RmsNorm`, `FlashAttention`, `Fft`,
@@ -89,10 +90,10 @@ Los códigos de operación de prefijo primario despachan hacia tablas de subcód
 - **`GpuExtended` (0xF8)** — lanzamiento de kernels, sincronización, memcpy, gestión de
   flujos y eventos, asignación en dispositivo (`GpuSubOpcode`, 97 operaciones).
 - **`CubicalExtended` (0xDE)** — camino / intervalo / univalencia
-  (`CubicalSubOpcode`, 17 operaciones): `PathRefl`, `PathLambda`, `PathApp`,
+  (`CubicalSubOpcode`, 19 operaciones): `PathRefl`, `PathLambda`, `PathApp`,
   `PathSym`, `PathTrans`, `PathAp`, `Transport`, `Hcomp`,
   `IntervalI0`, `IntervalI1`, `IntervalMeet`, `IntervalJoin`,
-  `IntervalRev`, `Ua`, `UaInv`, `EquivFwd`, `EquivBwd`.
+  `IntervalRev`, `Ua`, `UaInv`, `EquivFwd`, `EquivBwd`, `GlueEmpty`, `Unglue`.
 - **`SimdExtended` (0x2A)** — 67 operaciones SIMD que incluyen `VecSplat`,
   `VecLoad`, `VecAdd`, `VecFma`, `VecShuffle`, `VecReduce`, gather /
   scatter. El número de variantes está fijado por la prueba de regresión
@@ -105,7 +106,7 @@ Los códigos de operación de prefijo primario despachan hacia tablas de subcód
   **`MlExtended` (0xFD)** — extensiones por familia.
 - **`Extended` (0x1F)** — byte de extensión de propósito general para
   instrucciones de primera clase que no encajan en ningún espacio de nombres de una sola
-  familia (`ExtendedSubOpcode`, 108 operaciones). Formato en el flujo de bytes
+  familia (`ExtendedSubOpcode`, 109 operaciones). Formato en el flujo de bytes
   `[0x1F] [sub_op:u8] [operands...]`. El subcódigo `0x00` está reservado como
   ancla de compatibilidad hacia adelante; los codificadores no lo emiten y los decodificadores
   lo aceptan como una operación nula.
@@ -157,13 +158,8 @@ Materializa una `FatRef` de slice de bytes con `elem_size = 1`, copiando los
 seis bytes en línea de una cadena pequeña en un búfer nuevo del montículo para que la
 referencia devuelta tenga una dirección estable.
 
-Sumando las tablas primarias y extendidas: **250 códigos de operación primarios** más
-**967 subcódigos de operación** repartidos en **20 tablas extendidas** — **1217 en total**,
-contados a partir de `pub enum Opcode` y las veinte enumeraciones `*SubOpcode` en
-`crates/verum_vbc/src/instruction.rs`.
-
-Las tablas más grandes son `TensorSubOpcode` (153), `ExtendedSubOpcode`
-(108), `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
+Las tablas más grandes son `TensorSubOpcode` (152), `ExtendedSubOpcode`
+(109), `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
 `MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (63) y
 `CbgrSubOpcode` (60).
 

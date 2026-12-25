@@ -4,7 +4,7 @@ title: CLI コマンド
 description: "Verum ドキュメント: CLI コマンド。"
 locale: "ja"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "8175476da94b581b"
+canonicalSha256: "9c4437e74f0dc59d"
 slug: "/ja/docs/reference/cli-commands"
 ---
 
@@ -74,6 +74,23 @@ slug: "/ja/docs/reference/cli-commands"
 - `--deny-warnings`、`--strict-intrinsics`、`--strict-codegen`、`--lenient`。
 - `-D <lint>`、`-W <lint>`、`-A <lint>`、`-F <lint>`。
 
+プロジェクトまたは単一の `.vr` ファイルで公開 API の説明を必須にし、コード生成前に記述の不整合を検出するには、次のオプションを指定します。
+
+```bash
+verum build -D missing_docs -D missing_param_docs -D doc_integrity
+```
+
+| コード | ビルド時の規則 | 既定値 | 修正方法 |
+| --- | --- | --- | --- |
+| `DOC001` | `missing_docs` | `-A` | 公開宣言の直前に `///` で説明を追加します。 |
+| `DOC002` | `doc_integrity` | `-W` | `[Type](#Type)` のようなリンクは、同じモジュール内の参照可能な宣言を一意に指定します。 |
+| `DOC003` | `doc_integrity` | `-W` | `@param` の後に宣言どおりの引数名と説明を同じ行に記述します。各引数の記述は 1 回に限ります。 |
+| `DOC004` | `missing_param_docs` | `-A` | 名前付きの各引数に、シグネチャ上の名前を使って `@param value 説明` を追加します。 |
+| `DOC005` | `doc_integrity` | `-W` | `verum,check` コードブロックの構文を修正します。通常の `verum` の例は構文解析の対象外です。 |
+| `DOC006` | `doc_integrity` | `-W` | 各公開宣言に一意のアンカーを割り当てます。 |
+
+`-A` で規則を無効化し、`-W` で警告を出します。`-D` と `-F` は違反時にビルドを失敗させます。最も厳しい設定が優先されます。`-D warnings` は警告をエラーに変えますが、`-A` の規則は無効のままです。
+
 ### `verum run [FILE]` {#verum-run-file}
 
 単一の `.vr` ファイル（デフォルトはインタープリタ）、プロジェクトディレクトリ（設定された `[codegen].tier`、デフォルトは `aot`）、または標準入力からスクリプトを実行する `-` を実行します。
@@ -82,9 +99,9 @@ slug: "/ja/docs/reference/cli-commands"
 - `-e, --eval <EXPR>` — インラインの Verum コードまたは式をメモリ上で直接評価します（純粋な式は自動出力され、複数文のスクリプトはそのまま実行されます）。
 - `--interp` — Tier 0 VBC インタープリタで実行します（プロジェクトの実行ティアを上書きします）。
 - `--aot` — LLVM AOT でネイティブコンパイルして実行します（`--interp` と排他的です）。
-- `--tier <interpret|aot|check>` — `[codegen].tier` を上書きする明示的な実行ティア指定。
+- `--tier <interpret|aot>` — `[codegen].tier` を上書きする明示的な実行ティア指定。
 - `-r, --release` — 選択されたティアを変更せずにリリース最適化付きでビルドします。
-- `--timings` — コンパイルフェーズごとの所要時間を出力します。
+- `--timings` — キャッシュを使った場合も含め、実際の実行経路と所要時間を `stderr` に出力します。AOT ではネイティブプログラムの起動直前に計測を終了します。
 - `--allow <SCOPE>`（複数回指定可能） — スクリプトの権限を追加付与します（`<kind>[=<targets>]` 形式、例: `fs:read=./data`、`net=api.example.com:443`、`env=APP_MODE`）。
 - `--allow-all` — すべてのスクリプト権限種別を無条件で付与します（`--deny-all` と排他的）。
 - `--deny-all` — フロントマター宣言を含むすべてのスクリプト権限を無効化します（`--allow-all` と排他的）。
@@ -200,11 +217,14 @@ Verum の静的解析スイートです。`verum.toml` の `[lint]` ブロック
 
 ### `verum doc` {#verum-doc}
 
-フラグ:
-- `--open` — デフォルトのブラウザでドキュメントを開きます。
-- `--document-private-items`。
-- `--no-deps`。
-- `--format <html|markdown|json>`（デフォルト `html`）。
+プロジェクトのルートで実行します。生成ツールは `src/**/*.vr` の `//!` からモジュールの概要を、`///` または `@doc` から説明を読み取ります。独立した `.md` ファイルは対象外です。
+
+- `--format <html|markdown|md|json>` — 公開 API の索引とモジュールごとのページを `target/doc` に出力します。索引は既定で `index.html`、Markdown のどちらの指定でも `index.md`、JSON では `index.json` です。
+- `--document-private-items` — 非公開宣言も含めて別の `target/doc-private` に出力します。公開するのは公開 API のディレクトリだけにしてください。
+- `--open` — 生成に成功すると索引を開きます。
+- `--no-deps` — 現在のプロジェクトだけを対象にします。既定の動作と同じです。
+
+文書の不備は診断として報告されます。ソースの構文解析に失敗すると、不完全なページが残り（JSON では `"partial": true`）、終了コードは 0 以外になります。生成ツールは例の型検査や実行を行いません。検証アノテーションは要求された検証を表します。証明結果は別途確認してください。
 
 ### `verum doc-render` {#verum-doc-render}
 
@@ -521,6 +541,8 @@ Cubical / HoTT プリミティブカタログです。サブコマンド:
 - `--port <N>`（`socket` 時に必須）。
 - 言語機能の上書きフラグ。
 
+クライアントは `initializationOptions.verumStdlibSource` を `true` に設定できます。SDK に対応するソースが含まれ、サーバーが `capabilities.experimental.verumStdlibSource` を通知すると、定義への移動や Peek で読み取り専用の `verum-stdlib://<id>/core/…` 文書を開けます。本文の取得には、サーバーから返された URI をそのまま `verum/stdlibSource` に渡します。
+
 ### `verum dap` {#verum-dap}
 
 デバッグアダプターです。
@@ -587,7 +609,7 @@ Cubical / HoTT プリミティブカタログです。サブコマンド:
 
 ### `verum diff-tiers <FILE>` {#verum-diff-tiers}
 
-Tier 0 VBC インタープリタと Tier 1 LLVM AOT バックエンドの両方で `.vr` プログラムを実行し、ティア間のパリティを判定します。観測可能な乖離がある場合は終了コード `3` で終了します。
+`.vr` ファイルを VBC インタープリタと LLVM AOT で 1 回ずつ実行します。実行に失敗した場合、実行経路を確認できない場合、または `stdout` が 1 バイトでも異なる場合は終了コード `3` を返します。
 
 フラグ:
 - `--json` — 機械可読なパリティレポートを出力します。

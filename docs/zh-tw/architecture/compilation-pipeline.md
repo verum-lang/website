@@ -4,7 +4,7 @@ title: 編譯管線
 description: "Verum VBC 優先編譯器的端對端階段——直接轉為 AST 的剖析、中繼註冊、驗證、語意分析、VBC 降階、單態化、執行與連結。"
 locale: "zh-tw"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "479b27bb3ecbd360"
+canonicalSha256: "fe90c9dad5a7bf50"
 slug: "/zh-tw/docs/architecture/compilation-pipeline"
 ---
 
@@ -170,7 +170,7 @@ API 說明請參閱[自動微分](/zh-tw/docs/stdlib/math#layer-6-automatic-diff
 
 `phases/vbc_codegen.rs` 會逐函式將 TypedAST 降階為 VBC 位元組碼。程式中的每個函式——包含標準程式庫在內——最終都會成為 VBC。
 
-- **操作碼（Opcodes）**：VBC 指令集包含 250 個主要操作碼（加上擴充子操作碼表共 1113 個）（見 [VBC 位元組碼](/zh-tw/docs/architecture/vbc-bytecode)）。
+- **操作碼（Opcodes）**：VBC 指令集（見 [VBC 位元組碼](/zh-tw/docs/architecture/vbc-bytecode)）。
 - **CBGR 操作碼**：層級感知的降階會為 Tier 0 參考發射 `Ref` / `RefMut`，為 Tier 1（編譯器已證明安全）發射 `RefChecked`，並為 Tier 2 發射 `RefUnsafe`。
 - **立方抹除（Cubical erasure）**：路徑、傳輸（transport）與單價（univalence）項會降階為恆等函式／空操作（證明抹除預設透過 `[codegen] proof_erasure = true` 啟用）。
 

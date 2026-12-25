@@ -4,7 +4,7 @@ title: CLI
 description: "Documentación de Verum: CLI."
 locale: "es"
 canonicalId: "tooling/cli"
-canonicalSha256: "9700123094099f9e"
+canonicalSha256: "a111c350ac39e8c3"
 slug: "/es/docs/tooling/cli"
 ---
 
@@ -29,7 +29,7 @@ verum deps list [--tree]
 
 ```bash
 verum build [--release] [--target TRIPLE] [--lto thin|full] [--timings]
-verum run [PATH] [-e EXPR] [--interp | --aot | --tier interpret|aot|check] \
+verum run [PATH] [-e EXPR] [--timings] [--interp | --aot | --tier interpret|aot] \
           [--allow SCOPE]... [--allow-all | --deny-all] [-- args...]
 verum check [PATH] [--workspace] [--parse-only] [--script]
 verum test  [--filter STR] [--exact] [--skip PAT] [--include-ignored] \
@@ -231,15 +231,7 @@ solo anexión que los agentes de codificación consumen en el ciclo consultar
 fuente de cita para anclajes externos y declaraciones `@max_shape` de
 protocolo).
 
-**`verum diff-tiers`** es el juez de identidad de niveles: ejecuta el mismo
-programa bajo el Nivel 0 (intérprete) y el Nivel 1 (AOT) como subprocesos
-aislados, compara la salida del programa y los códigos de salida, y se
-niega a llamar a resultados diferentes otra cosa que un defecto: veredicto
-`identical` o `DIVERGENT` con la primera línea de salida divergente y
-código de salida 3 en caso de divergencia para que CI falle por defecto.
-Un único bytecode con dos ejecuciones es la promesa central del lenguaje;
-este comando hace que esa promesa sea verificable de forma continua en
-lugar de puntual.
+**`verum diff-tiers`** ejecuta el programa dos veces. Usa las mismas entradas y aísla las operaciones de escritura. El veredicto `identical` exige que se confirmen ambos modos de ejecución, que ambos procesos terminen con código `0` y que `stdout` coincida byte por byte. En caso contrario el comando indica `DIVERGENT` y devuelve el código `3`. El informe de `--json` muestra el motivo en `reason` y el modo efectivo de cada ejecución en `route`. Si la salida difiere, identifica la primera línea afectada y el desplazamiento en bytes.
 
 ## Manifiestos de forma de binarios {#binary-shape-manifests}
 

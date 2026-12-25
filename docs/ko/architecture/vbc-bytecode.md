@@ -4,7 +4,7 @@ title: "VBC 바이트코드"
 description: "Verum 문서: VBC 바이트코드."
 locale: "ko"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "b771945ba637c340"
+canonicalSha256: "de2d03953c8d203d"
 slug: "/ko/docs/architecture/vbc-bytecode"
 ---
 
@@ -32,9 +32,10 @@ MLIR을 거쳐 PTX / HSACO / SPIR-V / Metal로 로워링되는 GPU 커널도 함
 
 ## 옵코드 맵 {#opcode-map}
 
-VBC 명령어 집합은 **250개의 기본(primary) 옵코드**와 **20개의 확장 옵코드 테이블**에 걸친
-**967개의 하위(sub) 옵코드**로 이루어져 있으며, **총 1,217개의 연산**을
-포함합니다(`crates/verum_vbc/src/instruction.rs`).
+VBC는 **기본 옵코드 249개**와 **확장 테이블 20개**에 걸쳐 **하위 옵코드 972개**를 정의합니다 (`crates/verum_vbc/src/instruction.rs`).
+이 수치에는 예약된 항목도 포함됩니다.
+
+기본 옵코드 표에서 `0x82` 바이트는 예약되어 있습니다. 캐시 슬롯만으로는 호출할 함수를 지정할 수 없습니다.
 
 | 범위           | 계열                        | 대표 옵코드 |
 |----------------|-----------------------------|-------------|
@@ -47,7 +48,7 @@ VBC 명령어 집합은 **250개의 기본(primary) 옵코드**와 **20개의 �
 | 0x60 – 0x6F    | 객체 / 컬렉션               | `New`, `NewG`, `GetF`, `SetF`, `GetE`, `SetE`, `Len`, `NewArray`, `NewList`, `ListPush`, `ListPop`, `NewMap`, `MapGet`, `MapSet`, `MapContains`, `Clone` |
 | **0x70 – 0x77**| **CBGR 참조**               | **`Ref`, `RefMut`, `Deref`, `DerefMut`, `ChkRef`, `RefChecked`, `RefUnsafe`, `DropRef`** |
 | 0x78 – 0x7F    | CBGR / 텍스트 / 타입 참조   | `CbgrExtended` (0x78), `TextExtended` (0x79), `RefLocal` (0x7A), `RefObj` (0x7B), `RefCheckedMut` (0x7C), `RefUnsafeMut` (0x7D) |
-| 0x80 – 0x8F    | 제네릭 디스패치             | `CallG`, `CallV`, `CallC`, `SizeOfG`, `AlignOfG`, `Instantiate`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
+| 0x80 – 0x8F    | 제네릭 디스패치             | `CallG`, `CallV`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
 | 0x90 – 0x9F    | 패턴 매칭 및 논리           | `IsVar`, `AsVar`, `Unpack`, `Pack`, `Switch`, `MatchGuard`, `And`, `Or`, `Xor`, `Not`, `IsType` |
 | 0xA0 – 0xAF    | 비동기 / 구조화된 동시성    | `Spawn`, `Await`, `Yield`, `Select`, `Join`, `FutureReady`, `FutureGet`, `AsyncNext`, `NurseryInit`/`Spawn`/`Await`/`Cancel`/`Config`/`Error`, `AsyncYield` |
 | 0xB0 – 0xBF    | 컨텍스트 / 권한 / 메타      | `CtxGet`, `CtxProvide`, `CtxEnd`, `PushContext`, `PopContext`, `Attenuate`, `HasCapability`, `RequireCapability`, `MetaEval`, `MetaQuote`, `MetaSplice`, `MetaReflect`, `FfiExtended` (0xBC), `ArithExtended` (0xBD), `LogExtended` (0xBE), `MemExtended` (0xBF) |
@@ -71,7 +72,7 @@ OS/런타임, Mach VM 및 동기화 확장을 위해 `0xF0–0xF3` 슬롯이 확
 - **`SysExtended` (0xF1)** — PID/TID, `Mmap`/`Munmap`/`Madvise`,
   엔트로피 및 RNG, Linux 시그널 감시, 실행 티어 질의, 백트레이스
   프레임, 환경 변수/argv, 컨텍스트 슬롯 연산 및 I/O 준비 상태
-  대기(`SysSubOpcode`, 29개 연산).
+  대기(`SysSubOpcode`, 32개 연산).
 - **`MachExtended` (0xF2)** — Darwin Mach VM(`VmAllocate`,
   `VmDeallocate`, `VmProtect`), Mach 세마포어, 오류 문자열 및
   `SleepUntil`(`MachSubOpcode`, 9개 연산).
@@ -80,16 +81,16 @@ OS/런타임, Mach VM 및 동기화 확장을 위해 `0xF0–0xF3` 슬롯이 확
   TLS 슬롯 접근(`SyncSubOpcode`, 23개 연산).
 - **`TensorExtended` (0xFC)** — `TensorSubOpcode`(행렬 곱, 배치 행렬 곱,
   합성곱, einsum, 소프트맥스, 레이어 정규화, 배치 정규화, 축소 연산,
-  인덱싱, 정규식/기하 도우미 등 153개 연산)와 오버플로우 테이블
+  인덱싱, 정규식/기하 도우미 등 152개 연산)와 오버플로우 테이블
   `TensorExtSubOpcode`(`RmsNorm`, `FlashAttention`, `Fft`, `Scatter`,
   연속 뷰, 권한 훅 등 17개 연산)로 뒷받침되는 통합 텐서 명령어 네임스페이스.
 - **`GpuExtended` (0xF8)** — 커널 실행, 동기화, memcpy, 스트림 및
   이벤트 관리, 디바이스 메모리 할당(`GpuSubOpcode`, 97개 연산).
 - **`CubicalExtended` (0xDE)** — 경로 / 구간 / 일가성(univalence)
-  (`CubicalSubOpcode`, 17개 연산): `PathRefl`, `PathLambda`, `PathApp`,
+  (`CubicalSubOpcode`, 19개 연산): `PathRefl`, `PathLambda`, `PathApp`,
   `PathSym`, `PathTrans`, `PathAp`, `Transport`, `Hcomp`,
   `IntervalI0`, `IntervalI1`, `IntervalMeet`, `IntervalJoin`,
-  `IntervalRev`, `Ua`, `UaInv`, `EquivFwd`, `EquivBwd`.
+  `IntervalRev`, `Ua`, `UaInv`, `EquivFwd`, `EquivBwd`, `GlueEmpty`, `Unglue`.
 - **`SimdExtended` (0x2A)** — `VecSplat`, `VecLoad`, `VecAdd`,
   `VecFma`, `VecShuffle`, `VecReduce`, gather / scatter를 포함한
   67개의 SIMD 연산. 배리언트 개수는 `SimdSubOpcode::ALL`에 대한
@@ -100,7 +101,7 @@ OS/런타임, Mach VM 및 동기화 확장을 위해 `0xF0–0xF3` 슬롯이 확
   **`CbgrExtended` (0x78)**, **`CmpExtended` (0x4F)**,
   **`MlExtended` (0xFD)** — 계열별 확장 테이블.
 - **`Extended` (0x1F)** — 단일 계열 네임스페이스에 속하지 않는
-  일급 명령어를 위한 범용 확장 바이트(`ExtendedSubOpcode`, 108개 연산).
+  일급 명령어를 위한 범용 확장 바이트(`ExtendedSubOpcode`, 109개 연산).
   와이어 포맷은 `[0x1F] [sub_op:u8] [operands...]`입니다. 하위 옵코드
   `0x00`은 상위 호환성(forward-compatibility) 앵커로 예약되어 있으며,
   인코더는 이를 방출하지 않고 디코더는 no-op으로 수용합니다.
@@ -148,12 +149,7 @@ NaN-boxed 작은 문자열인지 힙에 할당된 `Text`인지에 관계없이
 바이트 슬라이스 `FatRef`를 실체화하며, 반환된 참조가 안정적인 주소를
 가지도록 작은 문자열의 인라인 6바이트를 새 힙 버퍼에 복사합니다.
 
-기본 테이블과 확장 테이블을 합산하면 **250개의 기본 옵코드**와 **20개의
-확장 테이블**에 걸친 **967개의 하위 옵코드**로 **총 1,217개**이며,
-이는 `crates/verum_vbc/src/instruction.rs`의 `pub enum Opcode`와
-20개의 `*SubOpcode` 열거형에서 집계한 수치입니다.
-
-가장 큰 테이블은 `TensorSubOpcode`(153), `ExtendedSubOpcode`(108),
+가장 큰 테이블은 `TensorSubOpcode`(152), `ExtendedSubOpcode`(109),
 `GpuSubOpcode`(97), `MathSubOpcode`(84), `MlSubOpcode`(70),
 `MemSubOpcode`(67), `SimdSubOpcode`(67), `ArithSubOpcode`(63),
 `CbgrSubOpcode`(60)입니다.

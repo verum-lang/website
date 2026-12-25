@@ -4,7 +4,7 @@ title: CLI
 description: "Verum-Dokumentation: CLI."
 locale: "de"
 canonicalId: "tooling/cli"
-canonicalSha256: "9700123094099f9e"
+canonicalSha256: "a111c350ac39e8c3"
 slug: "/de/docs/tooling/cli"
 ---
 
@@ -29,7 +29,7 @@ verum deps list [--tree]
 
 ```bash
 verum build [--release] [--target TRIPLE] [--lto thin|full] [--timings]
-verum run [PATH] [-e EXPR] [--interp | --aot | --tier interpret|aot|check] \
+verum run [PATH] [-e EXPR] [--timings] [--interp | --aot | --tier interpret|aot] \
           [--allow SCOPE]... [--allow-all | --deny-all] [-- args...]
 verum check [PATH] [--workspace] [--parse-only] [--script]
 verum test  [--filter STR] [--exact] [--skip PAT] [--include-ignored] \
@@ -207,14 +207,7 @@ Maschinenschema aus, das Coding-Agenten im Zyklus Frage → Patch → Diff
 verarbeiten; jedes Atom trägt seine Herkunft (`computed`, oder die Zitationsquelle
 für externe Pins und `@max_shape`-Deklarationen von Protokollen).
 
-**`verum diff-tiers`** ist der Richter für Stufen-Identität: Er führt dasselbe
-Programm unter Stufe 0 (Interpreter) und Stufe 1 (AOT) als isolierte
-Subprozesse aus, vergleicht Programmausgabe und Exit-Codes und weigert sich,
-unterschiedliche Antworten als etwas anderes als einen Defekt zu werten — Urteil `identical`
-oder `DIVERGENT` mit der ersten abweichenden Ausgabezeile, Exit-Code 3 bei
-Divergenz, sodass CI standardmäßig fehlschlägt. Ein Bytecode mit zwei Ausführungen
-ist das Kernversprechen der Sprache; dieser Befehl macht das Versprechen
-kontinuierlich überprüfbar statt nur punktuell.
+**`verum diff-tiers`** führt das Programm zweimal aus. Verwenden Sie dieselben Eingaben und isolieren Sie Schreibzugriffe. Nur wenn beide Ausführungswege bestätigt sind, beide Prozesse mit `0` enden und `stdout` bytegenau übereinstimmt, lautet das Ergebnis `identical`. Andernfalls meldet der Befehl `DIVERGENT` und endet mit `3`. Der Bericht von `--json` enthält den Grund in `reason` und den Ausführungsweg jedes Laufs in `route`. Bei abweichender Ausgabe nennt er die erste betroffene Zeile und den Byteversatz.
 
 ## Binär-Shape-Manifeste {#binary-shape-manifests}
 

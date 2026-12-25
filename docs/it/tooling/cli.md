@@ -4,7 +4,7 @@ title: CLI
 description: "Documentazione di Verum: CLI."
 locale: "it"
 canonicalId: "tooling/cli"
-canonicalSha256: "9700123094099f9e"
+canonicalSha256: "a111c350ac39e8c3"
 slug: "/it/docs/tooling/cli"
 ---
 
@@ -29,7 +29,7 @@ verum deps list [--tree]
 
 ```bash
 verum build [--release] [--target TRIPLE] [--lto thin|full] [--timings]
-verum run [PATH] [-e EXPR] [--interp | --aot | --tier interpret|aot|check] \
+verum run [PATH] [-e EXPR] [--timings] [--interp | --aot | --tier interpret|aot] \
           [--allow SCOPE]... [--allow-all | --deny-all] [-- args...]
 verum check [PATH] [--workspace] [--parse-only] [--script]
 verum test  [--filter STR] [--exact] [--skip PAT] [--include-ignored] \
@@ -205,14 +205,7 @@ che gli agenti di coding consumano nel ciclo chiedi → patch → diff;
 ogni atomo porta la propria provenienza (`computed`, oppure la fonte di citazione
 per i pin extern e le dichiarazioni `@max_shape` dei protocolli).
 
-**`verum diff-tiers`** è il giudice dell'identità dei livelli: esegue lo stesso
-programma sotto il Livello 0 (interprete) e il Livello 1 (AOT) come sottoprocessi
-isolati, confronta l'output del programma e i codici di uscita e si rifiuta di
-considerare risposte diverse come qualcosa di diverso da un difetto — verdetto `identical`
-o `DIVERGENT` con la prima riga di output divergente, codice di uscita 3 in caso di
-divergenza in modo che la CI fallisca in modo predefinito. Un solo bytecode con due esecuzioni
-è la promessa fondamentale del linguaggio; questo comando rende la promessa
-verificabile in modo continuo anziché fissata in un singolo punto.
+**`verum diff-tiers`** esegue il programma due volte. Usa gli stessi dati in ingresso e isola le operazioni di scrittura. Il risultato è `identical` solo se entrambe le modalità di esecuzione sono confermate, i due processi terminano con codice `0` e `stdout` coincide byte per byte. In caso contrario il comando restituisce `DIVERGENT` ed esce con codice `3`. Il rapporto `--json` indica il motivo in `reason` e la modalità effettiva di ogni esecuzione in `route`. Se le uscite differiscono, riporta la prima riga interessata e lo scostamento in byte.
 
 ## Manifesti della forma dei binari {#binary-shape-manifests}
 

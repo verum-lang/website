@@ -4,7 +4,7 @@ title: "아키텍처 개요"
 description: "Verum 컴파일러의 계층형 아키텍처 — VBC(Verum 바이트코드) 우선 설계, 기능 기반 라우팅 SMT, 그리고 '티어'라는 용어의 두 가지 의미 구분."
 locale: "ko"
 canonicalId: "architecture/overview"
-canonicalSha256: "9d6f3ec49c00d75f"
+canonicalSha256: "9b5528b41a43f182"
 slug: "/ko/docs/architecture/overview"
 ---
 
@@ -179,8 +179,7 @@ MIR은 주 파이프라인에 포함되지 **않습니다** — MIR은 오직 SM
 - 이론 시그니처별로 검증 의무를 분류하고 최적의 솔버 어댑터를 선택하는
   기능 기반 라우팅 SMT 계층. 고신뢰(high-assurance)로 표시된 의무는 여러
   어댑터를 병렬로 실행해 교차 검증할 수 있습니다.
-- 디스패치 테이블 기반 Tier 0 인터프리터를 갖춘 VBC 바이트코드(기본 옵코드
-  250개 + 20개 확장 테이블에 걸친 하위 옵코드 967개).
+- 디스패치 테이블 기반 Tier 0 인터프리터를 갖춘 VBC 바이트코드.
 - 티어 인식 CBGR 로어링(`Ref` / `RefChecked` / `RefUnsafe`)과 프로젝트에서
   작성한 C/C++ 심(shim)이 전혀 없는 직접 LLVM IR / `.ll` 내장 함수(intrinsic)
   모듈을 갖춘 Tier 1 LLVM AOT 코드 생성.

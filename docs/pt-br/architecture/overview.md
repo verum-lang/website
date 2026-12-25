@@ -4,7 +4,7 @@ title: Visão geral da arquitetura
 description: "A arquitetura em camadas do compilador Verum — orientada a VBC (VBC-first), SMT com roteamento por capacidades e os dois sentidos de \"nível\" mantidos separados."
 locale: "pt-br"
 canonicalId: "architecture/overview"
-canonicalSha256: "9d6f3ec49c00d75f"
+canonicalSha256: "9b5528b41a43f182"
 slug: "/pt-br/docs/architecture/overview"
 ---
 
@@ -188,8 +188,7 @@ completos das fases:
   assinatura de teoria e escolhe o melhor adaptador de resolvedor; obrigações
   marcadas com alta garantia podem ser validadas de forma cruzada
   executando vários adaptadores em paralelo.
-- Bytecode VBC (250 opcodes primários + 967 sub-opcodes distribuídos em
-  20 tabelas estendidas) com um interpretador de Nível 0 por tabela de despacho.
+- Bytecode VBC com um interpretador de Nível 0 por tabela de despacho.
 - Geração de código LLVM AOT de Nível 1 com abaixamento CBGR sensível ao nível
   (`Ref` / `RefChecked` / `RefUnsafe`) e módulos de intrínsecas diretamente
   em LLVM IR / `.ll`, sem nenhum shim em C/C++ escrito pelo projeto.

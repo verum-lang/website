@@ -71,6 +71,23 @@ Flags:
 - `--deny-warnings`, `--strict-intrinsics`, `--strict-codegen`, `--lenient`.
 - `-D <lint>`, `-W <lint>`, `-A <lint>`, `-F <lint>`.
 
+For a project or a single `.vr` file, use these flags to require public API documentation and catch inconsistencies before code generation.
+
+```bash
+verum build -D missing_docs -D missing_param_docs -D doc_integrity
+```
+
+| Code | Build lint | Default | What to fix |
+| --- | --- | --- | --- |
+| `DOC001` | `missing_docs` | `-A` | Add a `///` description above the public declaration. |
+| `DOC002` | `doc_integrity` | `-W` | A local link such as `[Type](#Type)` must name exactly one visible declaration in the same module. |
+| `DOC003` | `doc_integrity` | `-W` | Use the declared parameter name followed by a description on the same line. Write only one `@param` tag per parameter. |
+| `DOC004` | `missing_param_docs` | `-A` | Add `@param value description` for each named parameter, using its declared name. |
+| `DOC005` | `doc_integrity` | `-W` | Fix the syntax in a fenced `verum,check` example. The parser skips ordinary `verum` examples. |
+| `DOC006` | `doc_integrity` | `-W` | Use a unique documentation anchor for each public declaration in this module. |
+
+`-A` allows a finding and `-W` reports a warning. `-D` and `-F` fail the build. The strictest setting wins. `-D warnings` promotes warnings without enabling checks set to `-A`.
+
 ### `verum run [FILE]`
 
 Run a single `.vr` file (interpreter default), a project directory (configured
@@ -82,9 +99,9 @@ Flags:
   in memory (pure expressions auto-print; multi-statement scripts run verbatim).
 - `--interp` — run via the Tier 0 VBC interpreter (overrides the project tier).
 - `--aot` — compile to native via LLVM AOT and run; mutually exclusive with `--interp`.
-- `--tier <interpret|aot|check>` — explicit execution tier selector overriding `[codegen].tier`.
+- `--tier <interpret|aot>` — explicit execution tier selector overriding `[codegen].tier`.
 - `-r, --release` — build with release optimizations without changing the selected tier.
-- `--timings` — print per-phase compilation timings.
+- `--timings` — show the actual execution route and elapsed time on `stderr`, including cache hits. For AOT the timer stops before the native program starts.
 - `--allow <SCOPE>` (repeatable) — add a script permission grant (`<kind>[=<targets>]`,
   e.g. `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — grant every script permission kind unconditionally; mutually exclusive with `--deny-all`.
@@ -276,11 +293,14 @@ to a single block in the existing sorted order.
 
 ### `verum doc`
 
-Flags:
-- `--open` — open docs in the default browser.
-- `--document-private-items`.
-- `--no-deps`.
-- `--format <html|markdown|json>` (default `html`).
+Run from the project root. The generator reads `//!` module overviews and `///` or `@doc` descriptions in `src/**/*.vr`. Standalone `.md` files are outside its input.
+
+- `--format <html|markdown|md|json>` — The public index and module pages go to `target/doc`. The index is `index.html` by default, `index.md` for either Markdown spelling, or `index.json`.
+- `--document-private-items` — Include private declarations in a separate tree under `target/doc-private`. Publish only the public tree.
+- `--open` — Open the index after success.
+- `--no-deps` — Limit the export to the current project, which is already the default.
+
+Documentation issues produce diagnostics. A source parse error leaves partial pages (`"partial": true` in JSON) and a nonzero exit code. Examples are never type-checked or run by the generator. Verification annotations describe the checks requested. Obtain proof results separately.
 
 ### `verum doc-render`
 
@@ -717,6 +737,8 @@ Flags:
 - `--port <N>` (required for `socket`).
 - Language-feature overrides.
 
+Clients can set `initializationOptions.verumStdlibSource` to `true`. When the SDK includes matching sources and the server advertises `capabilities.experimental.verumStdlibSource`, Go to Definition and Peek can open a read-only `verum-stdlib://<id>/core/…` document. Fetch its text with `verum/stdlibSource` using the exact URI returned by the server.
+
 ### `verum dap`
 
 Debug adapter.
@@ -798,9 +820,7 @@ Flags:
 
 ### `verum diff-tiers <FILE>`
 
-Judge tier parity by executing a `.vr` program under both the Tier 0 VBC
-interpreter and Tier 1 LLVM AOT backend. Exits with status `3` on any
-observable divergence.
+Run the `.vr` file twice, once with the VBC interpreter and once with LLVM AOT. Exit status `3` indicates a failed or unconfirmed run, or a byte difference in `stdout`.
 
 Flags:
 - `--json` — emit a machine-readable parity report.

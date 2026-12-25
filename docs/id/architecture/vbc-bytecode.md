@@ -4,7 +4,7 @@ title: Bytecode VBC
 description: "Dokumentasi Verum: Bytecode VBC."
 locale: "id"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "b771945ba637c340"
+canonicalSha256: "de2d03953c8d203d"
 slug: "/id/docs/architecture/vbc-bytecode"
 ---
 
@@ -33,9 +33,10 @@ SPIR-V / Metal.
 
 ## Peta opcode {#opcode-map}
 
-Set instruksi VBC terdiri atas **250 opcode utama** ditambah
-**967 sub-opcode** di **20 tabel opcode ekstensi** — total **1.217
-operasi** (`crates/verum_vbc/src/instruction.rs`).
+Tabel VBC mendeklarasikan **249 opcode utama** dan **972 sub-opcode** dalam **20 tabel ekstensi** (`crates/verum_vbc/src/instruction.rs`).
+Jumlah ini mencakup entri yang dicadangkan.
+
+Byte `0x82` dicadangkan dalam tabel opcode utama. Entri cache tidak dapat menentukan fungsi yang dipanggil.
 
 | Rentang        | Keluarga                    | Opcode perwakilan |
 |----------------|-----------------------------|-------------------|
@@ -48,7 +49,7 @@ operasi** (`crates/verum_vbc/src/instruction.rs`).
 | 0x60 – 0x6F    | Objek / koleksi             | `New`, `NewG`, `GetF`, `SetF`, `GetE`, `SetE`, `Len`, `NewArray`, `NewList`, `ListPush`, `ListPop`, `NewMap`, `MapGet`, `MapSet`, `MapContains`, `Clone` |
 | **0x70 – 0x77**| **Referensi CBGR**          | **`Ref`, `RefMut`, `Deref`, `DerefMut`, `ChkRef`, `RefChecked`, `RefUnsafe`, `DropRef`** |
 | 0x78 – 0x7F    | CBGR / teks / ref bertipe   | `CbgrExtended` (0x78), `TextExtended` (0x79), `RefLocal` (0x7A), `RefObj` (0x7B), `RefCheckedMut` (0x7C), `RefUnsafeMut` (0x7D) |
-| 0x80 – 0x8F    | Pengiriman generik          | `CallG`, `CallV`, `CallC`, `SizeOfG`, `AlignOfG`, `Instantiate`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
+| 0x80 – 0x8F    | Pengiriman generik          | `CallG`, `CallV`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
 | 0x90 – 0x9F    | Pencocokan pola & logika    | `IsVar`, `AsVar`, `Unpack`, `Pack`, `Switch`, `MatchGuard`, `And`, `Or`, `Xor`, `Not`, `IsType` |
 | 0xA0 – 0xAF    | Asinkron / konkurensi terstruktur | `Spawn`, `Await`, `Yield`, `Select`, `Join`, `FutureReady`, `FutureGet`, `AsyncNext`, `NurseryInit`/`Spawn`/`Await`/`Cancel`/`Config`/`Error`, `AsyncYield` |
 | 0xB0 – 0xBF    | Konteks / kapabilitas / meta | `CtxGet`, `CtxProvide`, `CtxEnd`, `PushContext`, `PopContext`, `Attenuate`, `HasCapability`, `RequireCapability`, `MetaEval`, `MetaQuote`, `MetaSplice`, `MetaReflect`, `FfiExtended` (0xBC), `ArithExtended` (0xBD), `LogExtended` (0xBE), `MemExtended` (0xBF) |
@@ -73,7 +74,7 @@ Opcode awalan utama melakukan pengiriman ke tabel sub-opcode byte kedua:
 - **`SysExtended` (0xF1)** — PID/TID, `Mmap`/`Munmap`/`Madvise`,
   entropi dan RNG, pemantau sinyal Linux, kueri tingkat eksekusi, frame
   backtrace, environment/argv, operasi slot konteks, dan tunggu kesiapan I/O
-  (`SysSubOpcode`, 29 operasi).
+  (`SysSubOpcode`, 32 operasi).
 - **`MachExtended` (0xF2)** — Darwin Mach VM (`VmAllocate`,
   `VmDeallocate`, `VmProtect`), semafor Mach, string galat, dan
   `SleepUntil` (`MachSubOpcode`, 9 operasi).
@@ -81,7 +82,7 @@ Opcode awalan utama melakukan pengiriman ke tabel sub-opcode byte kedua:
   waitgroup, atomic RMW, pagar thread/kompilator, dan akses slot TLS
   (`SyncSubOpcode`, 23 operasi).
 - **`TensorExtended` (0xFC)** — ruang nama instruksi tensor terpadu
-  yang didukung oleh `TensorSubOpcode` (153 operasi: matmul, batch matmul,
+  yang didukung oleh `TensorSubOpcode` (152 operasi: matmul, batch matmul,
   konvolusi, einsum, softmax, layer norm, batch norm, reduksi,
   pengindeksan, pembantu regex/geometri) serta tabel luapan
   `TensorExtSubOpcode` (17 operasi: `RmsNorm`, `FlashAttention`, `Fft`,
@@ -89,10 +90,10 @@ Opcode awalan utama melakukan pengiriman ke tabel sub-opcode byte kedua:
 - **`GpuExtended` (0xF8)** — peluncuran kernel, sinkronisasi, memcpy, pengelolaan
   stream dan event, alokasi perangkat (`GpuSubOpcode`, 97 operasi).
 - **`CubicalExtended` (0xDE)** — lintasan / interval / univalensi
-  (`CubicalSubOpcode`, 17 operasi): `PathRefl`, `PathLambda`, `PathApp`,
+  (`CubicalSubOpcode`, 19 operasi): `PathRefl`, `PathLambda`, `PathApp`,
   `PathSym`, `PathTrans`, `PathAp`, `Transport`, `Hcomp`,
   `IntervalI0`, `IntervalI1`, `IntervalMeet`, `IntervalJoin`,
-  `IntervalRev`, `Ua`, `UaInv`, `EquivFwd`, `EquivBwd`.
+  `IntervalRev`, `Ua`, `UaInv`, `EquivFwd`, `EquivBwd`, `GlueEmpty`, `Unglue`.
 - **`SimdExtended` (0x2A)** — 67 operasi SIMD termasuk `VecSplat`,
   `VecLoad`, `VecAdd`, `VecFma`, `VecShuffle`, `VecReduce`, gather /
   scatter. Jumlah varian dikunci oleh pengujian regresi
@@ -105,7 +106,7 @@ Opcode awalan utama melakukan pengiriman ke tabel sub-opcode byte kedua:
   **`MlExtended` (0xFD)** — ekstensi per keluarga.
 - **`Extended` (0x1F)** — byte ekstensi serbaguna untuk
   instruksi kelas satu yang tidak masuk ke dalam satu ruang nama
-  keluarga tunggal (`ExtendedSubOpcode`, 108 operasi). Format wire
+  keluarga tunggal (`ExtendedSubOpcode`, 109 operasi). Format wire
   `[0x1F] [sub_op:u8] [operands...]`. Sub-op `0x00` dicadangkan sebagai
   jangkar kompatibilitas maju; encoder tidak memancarkannya, dan decoder
   menerimanya sebagai no-op.
@@ -157,13 +158,8 @@ mewujudkan `FatRef` slice-byte dengan `elem_size = 1`, menyalin keenam
 byte inline dari string kecil ke buffer heap baru sehingga referensi
 yang dikembalikan memiliki alamat yang stabil.
 
-Menjumlahkan tabel utama + ekstensi: **250 opcode utama** ditambah
-**967 sub-opcode** di **20 tabel ekstensi** — total **1.217**,
-dihitung dari `pub enum Opcode` dan dua puluh enum `*SubOpcode` di
-`crates/verum_vbc/src/instruction.rs`.
-
-Tabel terbesarnya adalah `TensorSubOpcode` (153), `ExtendedSubOpcode`
-(108), `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
+Tabel terbesarnya adalah `TensorSubOpcode` (152), `ExtendedSubOpcode`
+(109), `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
 `MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (63), dan
 `CbgrSubOpcode` (60).
 

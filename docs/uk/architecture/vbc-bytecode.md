@@ -4,7 +4,7 @@ title: Байткод VBC
 description: "Документація Verum: байткод VBC."
 locale: "uk"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "b771945ba637c340"
+canonicalSha256: "de2d03953c8d203d"
 slug: "/uk/docs/architecture/vbc-bytecode"
 ---
 
@@ -33,9 +33,10 @@ SPIR-V / Metal.
 
 ## Мапа опкодів {#opcode-map}
 
-Набір інструкцій VBC містить **250 первинних опкодів** плюс
-**967 підопкодів** у **20 розширених таблицях опкодів** — усього **1 217
-операцій** (`crates/verum_vbc/src/instruction.rs`).
+У VBC оголошено **249 основних опкодів** і **972 підопкоди** у **20 таблицях розширень** (`crates/verum_vbc/src/instruction.rs`).
+Ці числа охоплюють і зарезервовані позиції.
+
+В основній таблиці опкодів байт `0x82` зарезервовано. Номер комірки кешу не визначає, яку функцію викликати.
 
 | Діапазон       | Сімейство                   | Типові опкоди |
 |----------------|-----------------------------|---------------|
@@ -48,7 +49,7 @@ SPIR-V / Metal.
 | 0x60 – 0x6F    | Об'єкти / колекції          | `New`, `NewG`, `GetF`, `SetF`, `GetE`, `SetE`, `Len`, `NewArray`, `NewList`, `ListPush`, `ListPop`, `NewMap`, `MapGet`, `MapSet`, `MapContains`, `Clone` |
 | **0x70 – 0x77**| **Посилання CBGR**          | **`Ref`, `RefMut`, `Deref`, `DerefMut`, `ChkRef`, `RefChecked`, `RefUnsafe`, `DropRef`** |
 | 0x78 – 0x7F    | CBGR / текст / типізовані посилання | `CbgrExtended` (0x78), `TextExtended` (0x79), `RefLocal` (0x7A), `RefObj` (0x7B), `RefCheckedMut` (0x7C), `RefUnsafeMut` (0x7D) |
-| 0x80 – 0x8F    | Узагальнена диспетчеризація | `CallG`, `CallV`, `CallC`, `SizeOfG`, `AlignOfG`, `Instantiate`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
+| 0x80 – 0x8F    | Узагальнена диспетчеризація | `CallG`, `CallV`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
 | 0x90 – 0x9F    | Зіставлення зі взірцем і логіка | `IsVar`, `AsVar`, `Unpack`, `Pack`, `Switch`, `MatchGuard`, `And`, `Or`, `Xor`, `Not`, `IsType` |
 | 0xA0 – 0xAF    | Асинхронність / структурована конкурентність | `Spawn`, `Await`, `Yield`, `Select`, `Join`, `FutureReady`, `FutureGet`, `AsyncNext`, `NurseryInit`/`Spawn`/`Await`/`Cancel`/`Config`/`Error`, `AsyncYield` |
 | 0xB0 – 0xBF    | Контекст / повноваження / метапрограмування | `CtxGet`, `CtxProvide`, `CtxEnd`, `PushContext`, `PopContext`, `Attenuate`, `HasCapability`, `RequireCapability`, `MetaEval`, `MetaQuote`, `MetaSplice`, `MetaReflect`, `FfiExtended` (0xBC), `ArithExtended` (0xBD), `LogExtended` (0xBE), `MemExtended` (0xBF) |
@@ -73,7 +74,7 @@ Mach VM та синхронізації.
 - **`SysExtended` (0xF1)** — PID/TID, `Mmap`/`Munmap`/`Madvise`,
   ентропія та RNG, відстеження сигналів Linux, запит рівня виконання,
   кадри трасування стека, середовище/argv, операції зі слотами контексту
-  та очікування готовності I/O (`SysSubOpcode`, 29 операцій).
+  та очікування готовності I/O (`SysSubOpcode`, 32 операцій).
 - **`MachExtended` (0xF2)** — Darwin Mach VM (`VmAllocate`,
   `VmDeallocate`, `VmProtect`), семафори Mach, рядки помилок та
   `SleepUntil` (`MachSubOpcode`, 9 операцій).
@@ -81,7 +82,7 @@ Mach VM та синхронізації.
   park/unpark, waitgroup-и, атомарні RMW, бар'єри потоків/компілятора
   та доступ до слотів TLS (`SyncSubOpcode`, 23 операції).
 - **`TensorExtended` (0xFC)** — уніфікований простір імен тензорних інструкцій,
-  що спирається на `TensorSubOpcode` (153 операції: matmul, batch matmul,
+  що спирається на `TensorSubOpcode` (152 операції: matmul, batch matmul,
   згортка, einsum, softmax, layer norm, batch norm, редукції,
   індексування, допоміжні операції regex/геометрії) та таблицю переповнення
   `TensorExtSubOpcode` (17 операцій: `RmsNorm`, `FlashAttention`, `Fft`,
@@ -89,10 +90,10 @@ Mach VM та синхронізації.
 - **`GpuExtended` (0xF8)** — запуск ядер, синхронізація, memcpy,
   керування потоками та подіями, виділення пам'яті на пристрої (`GpuSubOpcode`, 97 операцій).
 - **`CubicalExtended` (0xDE)** — шлях / інтервал / унівалентність
-  (`CubicalSubOpcode`, 17 операцій): `PathRefl`, `PathLambda`, `PathApp`,
+  (`CubicalSubOpcode`, 19 операцій): `PathRefl`, `PathLambda`, `PathApp`,
   `PathSym`, `PathTrans`, `PathAp`, `Transport`, `Hcomp`,
   `IntervalI0`, `IntervalI1`, `IntervalMeet`, `IntervalJoin`,
-  `IntervalRev`, `Ua`, `UaInv`, `EquivFwd`, `EquivBwd`.
+  `IntervalRev`, `Ua`, `UaInv`, `EquivFwd`, `EquivBwd`, `GlueEmpty`, `Unglue`.
 - **`SimdExtended` (0x2A)** — 67 SIMD-операцій, включно з `VecSplat`,
   `VecLoad`, `VecAdd`, `VecFma`, `VecShuffle`, `VecReduce`, gather /
   scatter. Кількість варіантів зафіксована регресійним тестом
@@ -104,7 +105,7 @@ Mach VM та синхронізації.
   **`MlExtended` (0xFD)** — розширення для окремих сімейств.
 - **`Extended` (0x1F)** — байт розширення загального призначення для
   повноправних інструкцій, які не вписуються в жоден окремий сімейний
-  простір імен (`ExtendedSubOpcode`, 108 операцій). Формат у потоці:
+  простір імен (`ExtendedSubOpcode`, 109 операцій). Формат у потоці:
   `[0x1F] [sub_op:u8] [operands...]`. Підопкод `0x00` зарезервовано як
   якір зворотної й прямої сумісності; кодувальники його не генерують,
   а декодувальники приймають як no-op.
@@ -154,13 +155,8 @@ NaN-упакованим коротким рядком, чи виділеним 
 байтовий зріз `FatRef` з `elem_size = 1`, копіюючи шість вбудованих байтів
 короткого рядка в новий буфер у купі, щоб повернене посилання мало стабільну адресу.
 
-Підсумовуючи первинні й розширені таблиці: **250 первинних опкодів** плюс
-**967 підопкодів** у **20 розширених таблицях** — усього **1 217**,
-підраховано за `pub enum Opcode` та двадцятьма переліками `*SubOpcode` у
-`crates/verum_vbc/src/instruction.rs`.
-
-Найбільші таблиці: `TensorSubOpcode` (153), `ExtendedSubOpcode`
-(108), `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
+Найбільші таблиці: `TensorSubOpcode` (152), `ExtendedSubOpcode`
+(109), `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
 `MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (63) та
 `CbgrSubOpcode` (60).
 

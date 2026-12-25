@@ -4,7 +4,7 @@ title: CLI
 description: "Verum dokümantasyonu: CLI."
 locale: "tr"
 canonicalId: "tooling/cli"
-canonicalSha256: "9700123094099f9e"
+canonicalSha256: "a111c350ac39e8c3"
 slug: "/tr/docs/tooling/cli"
 ---
 
@@ -29,7 +29,7 @@ verum deps list [--tree]
 
 ```bash
 verum build [--release] [--target TRIPLE] [--lto thin|full] [--timings]
-verum run [PATH] [-e EXPR] [--interp | --aot | --tier interpret|aot|check] \
+verum run [PATH] [-e EXPR] [--timings] [--interp | --aot | --tier interpret|aot] \
           [--allow SCOPE]... [--allow-all | --deny-all] [-- args...]
 verum check [PATH] [--workspace] [--parse-only] [--script]
 verum test  [--filter STR] [--exact] [--skip PAT] [--include-ignored] \
@@ -216,14 +216,7 @@ döngüsünde tükettiği yalnızca eklemeli makine şemasını üretir; her ato
 kökenini taşır (`computed` veya dış sabitlemeler ve protokol `@max_shape`
 bildirimleri için atıf kaynağı).
 
-**`verum diff-tiers`**, katman özdeşliği yargıcıdır: aynı programı Katman 0
-(yorumlayıcı) ve Katman 1 (AOT) altında yalıtılmış alt süreçler olarak çalıştırır,
-program çıktısını ve çıkış kodlarını karşılaştırır ve farklı yanıtları bir
-kusurdan başka bir şey olarak adlandırmayı reddeder — karar `identical` veya
-ilk ayrışan çıktı satırıyla birlikte `DIVERGENT` olur; ayrışma durumunda CI'ın
-varsayılan olarak başarısız olması için çıkış kodu 3 döner. İki yürütmeli tek
-bayt kodu, dilin temel vaadidir; bu komut bu vaadi tek seferlik sabitlenmiş olmak
-yerine sürekli denetlenebilir kılar.
+**`verum diff-tiers`** programı iki kez çalıştırır. Aynı girdileri kullanın ve yazma işlemlerini birbirinden ayırın. Yalnızca her iki yürütme yolu da doğrulanırsa, iki süreç de `0` koduyla biterse ve `stdout` bayt bayt eşleşirse sonuç `identical` olur. Aksi durumda komut `DIVERGENT` sonucunu ve `3` kodunu döndürür. `--json` raporunda neden `reason` alanında, her çalıştırmanın izlediği yol ise `route` alanında yer alır. Çıktılar farklıysa rapor ilk farklı satırı ve bayt cinsinden konumu gösterir.
 
 ## İkili biçim bildirimleri {#binary-shape-manifests}
 

@@ -4,7 +4,7 @@ title: Potok kompilacji
 description: "Kompleksowe fazy kompilatora Verum w architekturze VBC-first — parsowanie bezpośrednio do AST, rejestracja meta-funkcji, weryfikacja, analiza semantyczna, obniżanie do VBC, monomorfizacja, wykonywanie oraz konsolidacja."
 locale: "pl"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "479b27bb3ecbd360"
+canonicalSha256: "fe90c9dad5a7bf50"
 slug: "/pl/docs/architecture/compilation-pipeline"
 ---
 
@@ -238,9 +238,7 @@ Fazy 4a i 4b działają równolegle po głównym sprawdzaniu typów w Fazie 4.
 funkcji. Każda funkcja w programie — łącznie z biblioteką standardową —
 kończy jako VBC.
 
-- **Opkody**: zestaw instrukcji VBC — 250 opkodów podstawowych (1113 wraz
-  z rozszerzonymi tabelami pod-operacji)
-  (zobacz [kod bajtowy VBC](/pl/docs/architecture/vbc-bytecode)).
+- **Opkody**: zestaw instrukcji VBC (zobacz [kod bajtowy VBC](/pl/docs/architecture/vbc-bytecode)).
 - **Opkody CBGR**: obniżanie świadome poziomów emituje `Ref` / `RefMut` dla
   referencji Poziomu 0, `RefChecked` dla Poziomu 1 (udowodnionych przez
   kompilator jako bezpieczne) oraz `RefUnsafe` dla Poziomu 2.

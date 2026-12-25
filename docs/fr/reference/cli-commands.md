@@ -4,7 +4,7 @@ title: Commandes CLI
 description: "Documentation Verum : Commandes CLI."
 locale: "fr"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "8175476da94b581b"
+canonicalSha256: "9c4437e74f0dc59d"
 slug: "/fr/docs/reference/cli-commands"
 ---
 
@@ -75,6 +75,23 @@ Options :
 - `--deny-warnings`, `--strict-intrinsics`, `--strict-codegen`, `--lenient`.
 - `-D <lint>`, `-W <lint>`, `-A <lint>`, `-F <lint>`.
 
+Pour exiger la documentation de l’API publique et contrôler sa cohérence avant la génération du code, compilez le projet ou un fichier `.vr` avec ces options.
+
+```bash
+verum build -D missing_docs -D missing_param_docs -D doc_integrity
+```
+
+| Code | Règle de compilation | Par défaut | Correction |
+| --- | --- | --- | --- |
+| `DOC001` | `missing_docs` | `-A` | Ajoutez une description `///` avant la déclaration publique. |
+| `DOC002` | `doc_integrity` | `-W` | Un lien tel que `[Type](#Type)` doit désigner une seule déclaration visible du même module. |
+| `DOC003` | `doc_integrity` | `-W` | Après `@param`, indiquez le nom du paramètre tel qu’il est déclaré, puis sa description sur la même ligne. Gardez une seule entrée par paramètre. |
+| `DOC004` | `missing_param_docs` | `-A` | Ajoutez `@param value description` pour chaque paramètre nommé en reprenant son nom dans la signature. |
+| `DOC005` | `doc_integrity` | `-W` | Corrigez la syntaxe du bloc `verum,check`. L’analyseur ignore les exemples `verum` ordinaires. |
+| `DOC006` | `doc_integrity` | `-W` | Donnez à chaque déclaration publique une ancre de documentation unique. |
+
+`-A` désactive la règle, `-W` émet un avertissement et `-D` ou `-F` font échouer la compilation en cas d’infraction. Le réglage le plus strict prévaut. `-D warnings` transforme les avertissements en erreurs sans réactiver les règles désactivées par `-A`.
+
 ### `verum run [FILE]` {#verum-run-file}
 
 Exécute un fichier `.vr` unique (interpréteur par défaut), un répertoire de
@@ -87,9 +104,9 @@ Options :
   multi-instructions s’exécutent tels quels).
 - `--interp` — exécute via l’interpréteur VBC Tier 0 (remplace le niveau du projet).
 - `--aot` — compile en natif via LLVM AOT et exécute ; mutuellement exclusif avec `--interp`.
-- `--tier <interpret|aot|check>` — sélecteur explicite du niveau d’exécution remplaçant `[codegen].tier`.
+- `--tier <interpret|aot>` — sélecteur explicite du niveau d’exécution remplaçant `[codegen].tier`.
 - `-r, --release` — compile avec les optimisations release sans changer le niveau sélectionné.
-- `--timings` — affiche les temps par phase de compilation.
+- `--timings` — affiche sur `stderr` le mode d’exécution effectif et la durée, y compris lorsque le cache est utilisé. En AOT, la mesure s’arrête avant le lancement du programme natif.
 - `--allow <SCOPE>` (répétable) — ajoute une autorisation de script (`<kind>[=<targets>]`,
   par ex. `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — accorde toutes les catégories de permissions de script sans condition ; mutuellement exclusif avec `--deny-all`.
@@ -281,11 +298,14 @@ vers un bloc unique dans l’ordre trié existant.
 
 ### `verum doc` {#verum-doc}
 
-Options :
-- `--open` — ouvre la documentation dans le navigateur par défaut.
-- `--document-private-items`.
-- `--no-deps`.
-- `--format <html|markdown|json>` (par défaut `html`).
+Lancez la commande à la racine du projet. Le générateur lit la présentation du module dans `//!` et les descriptions dans `///` ou `@doc` des fichiers `src/**/*.vr`. Il ignore les fichiers `.md` autonomes.
+
+- `--format <html|markdown|md|json>` — L’index de l’API publique et les pages des modules sont écrits dans `target/doc`. L’index est `index.html` par défaut, `index.md` pour les deux variantes Markdown ou `index.json` pour JSON.
+- `--document-private-items` — Inclut les déclarations privées et écrit le résultat séparément dans `target/doc-private`. Publiez uniquement le répertoire de l’API publique.
+- `--open` — Ouvre l’index après une génération réussie.
+- `--no-deps` — Limite l’export au projet courant, ce qui est déjà le comportement par défaut.
+
+Les problèmes de documentation donnent lieu à des diagnostics. En cas d’erreur de syntaxe du fichier source, les pages partielles sont conservées (`"partial": true` en JSON) et le code de sortie est non nul. Le générateur ne vérifie pas les types des exemples et ne les exécute pas. Les annotations indiquent les vérifications demandées. Le résultat de la preuve s’obtient séparément.
 
 ### `verum doc-render` {#verum-doc-render}
 
@@ -726,6 +746,8 @@ Options :
 - `--port <N>` (requis pour `socket`).
 - Surcharges de fonctionnalités du langage.
 
+Le client peut attribuer la valeur `true` à `initializationOptions.verumStdlibSource`. Si le SDK contient les sources correspondantes et que le serveur annonce `capabilities.experimental.verumStdlibSource`, la navigation vers une définition et l’aperçu Peek peuvent ouvrir un document `verum-stdlib://<id>/core/…` en lecture seule. Demandez son texte via `verum/stdlibSource` avec l’URI exact renvoyé par le serveur.
+
 ### `verum dap` {#verum-dap}
 
 Adaptateur de débogage.
@@ -807,9 +829,7 @@ Options :
 
 ### `verum diff-tiers <FILE>` {#verum-diff-tiers}
 
-Évalue la parité entre niveaux en exécutant un programme `.vr` à la fois sous l’interpréteur
-VBC de Niveau 0 et le backend LLVM AOT de Niveau 1. Quitte avec le statut `3` sur toute
-divergence observable.
+Exécute le fichier `.vr` avec l’interpréteur VBC puis avec LLVM AOT. Le code `3` signale un échec, un mode d’exécution non confirmé ou une différence entre les octets de `stdout`.
 
 Options :
 - `--json` — émet un rapport de parité lisible par machine.

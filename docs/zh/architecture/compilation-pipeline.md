@@ -4,7 +4,7 @@ title: 编译管线
 description: Verum 以 VBC 为核心的编译器端到端阶段——直达 AST 解析、元编程注册、验证、语义分析、VBC 降级、单态化、执行与链接。
 locale: "zh"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "479b27bb3ecbd360"
+canonicalSha256: "fe90c9dad5a7bf50"
 slug: "/zh/docs/architecture/compilation-pipeline"
 ---
 
@@ -170,8 +170,7 @@ API 请参见[自动微分](/zh/docs/stdlib/math#layer-6-automatic-differentiati
 
 `phases/vbc_codegen.rs` 按函数将 TypedAST 降级为 VBC 字节码。程序中的每个函数——包括标准库——最终都会成为 VBC。
 
-- **操作码**：VBC 指令集包含 250 个主操作码（加上扩展子操作表共 1113 个）
-  （参见 [VBC 字节码](/zh/docs/architecture/vbc-bytecode)）。
+- **操作码**：VBC 指令集（参见 [VBC 字节码](/zh/docs/architecture/vbc-bytecode)）。
 - **CBGR 操作码**：层级感知的降级会为 Tier 0 引用发射 `Ref` / `RefMut`，为 Tier 1（编译器证明安全）发射 `RefChecked`，为 Tier 2 发射 `RefUnsafe`。
 - **立方体擦除**：路径、传输（transport）和单值性（univalence）项会降级为恒等操作 / 空操作（默认通过 `[codegen] proof_erasure = true` 启用证明擦除）。
 

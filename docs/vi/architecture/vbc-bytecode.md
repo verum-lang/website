@@ -4,7 +4,7 @@ title: Mã byte VBC
 description: "Tài liệu Verum: Mã byte VBC."
 locale: "vi"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "b771945ba637c340"
+canonicalSha256: "de2d03953c8d203d"
 slug: "/vi/docs/architecture/vbc-bytecode"
 ---
 
@@ -36,9 +36,10 @@ tầng qua MLIR sang PTX / HSACO / SPIR-V / Metal.
 
 ## Bản đồ mã lệnh (opcode) {#opcode-map}
 
-Tập lệnh VBC bao gồm **250 mã lệnh chính** cộng với **967 mã lệnh
-con** trải trên **20 bảng mã lệnh mở rộng** — **tổng cộng 1.217 phép
-toán** (`crates/verum_vbc/src/instruction.rs`).
+VBC khai báo **249 mã lệnh chính** và **972 mã lệnh con** trong **20 bảng mở rộng** (`crates/verum_vbc/src/instruction.rs`).
+Các con số này bao gồm cả những mục dành riêng.
+
+Byte `0x82` được dành riêng trong bảng mã lệnh chính. Một ô trong bộ nhớ đệm không thể xác định hàm cần gọi.
 
 | Dải mã         | Nhóm lệnh                   | Các mã lệnh tiêu biểu |
 |----------------|-----------------------------|------------------------|
@@ -51,7 +52,7 @@ toán** (`crates/verum_vbc/src/instruction.rs`).
 | 0x60 – 0x6F    | Đối tượng / tập hợp         | `New`, `NewG`, `GetF`, `SetF`, `GetE`, `SetE`, `Len`, `NewArray`, `NewList`, `ListPush`, `ListPop`, `NewMap`, `MapGet`, `MapSet`, `MapContains`, `Clone` |
 | **0x70 – 0x77**| **Tham chiếu CBGR**         | **`Ref`, `RefMut`, `Deref`, `DerefMut`, `ChkRef`, `RefChecked`, `RefUnsafe`, `DropRef`** |
 | 0x78 – 0x7F    | CBGR / văn bản / tham chiếu có kiểu | `CbgrExtended` (0x78), `TextExtended` (0x79), `RefLocal` (0x7A), `RefObj` (0x7B), `RefCheckedMut` (0x7C), `RefUnsafeMut` (0x7D) |
-| 0x80 – 0x8F    | Điều phối tổng quát         | `CallG`, `CallV`, `CallC`, `SizeOfG`, `AlignOfG`, `Instantiate`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
+| 0x80 – 0x8F    | Điều phối tổng quát         | `CallG`, `CallV`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
 | 0x90 – 0x9F    | Khớp mẫu & logic            | `IsVar`, `AsVar`, `Unpack`, `Pack`, `Switch`, `MatchGuard`, `And`, `Or`, `Xor`, `Not`, `IsType` |
 | 0xA0 – 0xAF    | Bất đồng bộ / đồng thời có cấu trúc | `Spawn`, `Await`, `Yield`, `Select`, `Join`, `FutureReady`, `FutureGet`, `AsyncNext`, `NurseryInit`/`Spawn`/`Await`/`Cancel`/`Config`/`Error`, `AsyncYield` |
 | 0xB0 – 0xBF    | Ngữ cảnh / quyền năng / meta | `CtxGet`, `CtxProvide`, `CtxEnd`, `PushContext`, `PopContext`, `Attenuate`, `HasCapability`, `RequireCapability`, `MetaEval`, `MetaQuote`, `MetaSplice`, `MetaReflect`, `FfiExtended` (0xBC), `ArithExtended` (0xBD), `LogExtended` (0xBE), `MemExtended` (0xBF) |
@@ -78,7 +79,7 @@ hai:
 - **`SysExtended` (0xF1)** — PID/TID, `Mmap`/`Munmap`/`Madvise`, entropy
   và RNG, theo dõi tín hiệu Linux, truy vấn tầng thực thi, khung dấu vết
   ngăn xếp (backtrace frames), biến môi trường/argv, thao tác khe ngữ
-  cảnh, và chờ sẵn sàng I/O (`SysSubOpcode`, 29 phép toán).
+  cảnh, và chờ sẵn sàng I/O (`SysSubOpcode`, 32 phép toán).
 - **`MachExtended` (0xF2)** — Darwin Mach VM (`VmAllocate`,
   `VmDeallocate`, `VmProtect`), semaphore Mach, chuỗi lỗi, và
   `SleepUntil` (`MachSubOpcode`, 9 phép toán).
@@ -87,7 +88,7 @@ hai:
   chắn luồng/trình biên dịch, và truy cập khe TLS (`SyncSubOpcode`, 23
   phép toán).
 - **`TensorExtended` (0xFC)** — không gian tên lệnh tensor thống nhất
-  được hỗ trợ bởi `TensorSubOpcode` (153 phép toán: nhân ma trận, nhân
+  được hỗ trợ bởi `TensorSubOpcode` (152 phép toán: nhân ma trận, nhân
   ma trận theo lô, tích chập, einsum, softmax, chuẩn hóa tầng, chuẩn
   hóa theo lô, phép thu gọn, lập chỉ mục, các trình trợ giúp regex/hình
   học) và bảng tràn `TensorExtSubOpcode` (17 phép toán: `RmsNorm`,
@@ -97,10 +98,10 @@ hai:
   quản lý luồng (stream) và sự kiện, cấp phát trên thiết bị
   (`GpuSubOpcode`, 97 phép toán).
 - **`CubicalExtended` (0xDE)** — đường đi / khoảng / đồng đẳng đơn giá
-  (univalence) (`CubicalSubOpcode`, 17 phép toán): `PathRefl`,
+  (univalence) (`CubicalSubOpcode`, 19 phép toán): `PathRefl`,
   `PathLambda`, `PathApp`, `PathSym`, `PathTrans`, `PathAp`,
   `Transport`, `Hcomp`, `IntervalI0`, `IntervalI1`, `IntervalMeet`,
-  `IntervalJoin`, `IntervalRev`, `Ua`, `UaInv`, `EquivFwd`, `EquivBwd`.
+  `IntervalJoin`, `IntervalRev`, `Ua`, `UaInv`, `EquivFwd`, `EquivBwd`, `GlueEmpty`, `Unglue`.
 - **`SimdExtended` (0x2A)** — 67 phép toán SIMD bao gồm `VecSplat`,
   `VecLoad`, `VecAdd`, `VecFma`, `VecShuffle`, `VecReduce`, thu thập /
   phân tán (gather / scatter). Số lượng biến thể được ghim bởi bài kiểm
@@ -113,7 +114,7 @@ hai:
   **`MlExtended` (0xFD)** — các phần mở rộng theo từng nhóm.
 - **`Extended` (0x1F)** — byte mở rộng đa dụng dành cho các lệnh hạng
   nhất không thuộc riêng không gian tên của một nhóm nào
-  (`ExtendedSubOpcode`, 108 phép toán). Định dạng truyền tải
+  (`ExtendedSubOpcode`, 109 phép toán). Định dạng truyền tải
   `[0x1F] [sub_op:u8] [operands...]`. Mã lệnh con `0x00` được dành
   riêng làm điểm neo tương thích tiến; bộ mã hóa không phát ra nó, còn
   bộ giải mã chấp nhận nó như một lệnh rỗng (no-op).
@@ -165,12 +166,7 @@ thực hóa một `FatRef` lát cắt byte với `elem_size = 1`, sao chép sáu
 byte nội tuyến của chuỗi nhỏ vào một bộ đệm heap mới để tham chiếu trả
 về có một địa chỉ ổn định.
 
-Cộng tổng các bảng chính + mở rộng: **250 mã lệnh chính** cộng với
-**967 mã lệnh con** trên **20 bảng mở rộng** — **tổng cộng 1.217**,
-được đếm từ `pub enum Opcode` và hai mươi enum `*SubOpcode` trong
-`crates/verum_vbc/src/instruction.rs`.
-
-Các bảng lớn nhất là `TensorSubOpcode` (153), `ExtendedSubOpcode` (108),
+Các bảng lớn nhất là `TensorSubOpcode` (152), `ExtendedSubOpcode` (109),
 `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
 `MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (63), và
 `CbgrSubOpcode` (60).

@@ -4,7 +4,7 @@ title: Perintah CLI
 description: "Dokumentasi Verum: Perintah CLI."
 locale: "id"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "8175476da94b581b"
+canonicalSha256: "9c4437e74f0dc59d"
 slug: "/id/docs/reference/cli-commands"
 ---
 
@@ -75,6 +75,23 @@ Flag:
 - `--deny-warnings`, `--strict-intrinsics`, `--strict-codegen`, `--lenient`.
 - `-D <lint>`, `-W <lint>`, `-A <lint>`, `-F <lint>`.
 
+Untuk mewajibkan dokumentasi API publik dan mendeteksi ketidaksesuaian sebelum pembuatan kode, kompilasi proyek atau satu berkas `.vr` dengan opsi berikut.
+
+```bash
+verum build -D missing_docs -D missing_param_docs -D doc_integrity
+```
+
+| Kode | Aturan kompilasi | Bawaan | Cara memperbaiki |
+| --- | --- | --- | --- |
+| `DOC001` | `missing_docs` | `-A` | Tambahkan deskripsi `///` di atas deklarasi publik. |
+| `DOC002` | `doc_integrity` | `-W` | Tautan seperti `[Type](#Type)` harus merujuk tepat ke satu deklarasi yang dapat diakses di modul yang sama. |
+| `DOC003` | `doc_integrity` | `-W` | Setelah `@param`, tulis nama parameter sesuai deklarasi dan deskripsinya pada baris yang sama. Gunakan satu entri per parameter. |
+| `DOC004` | `missing_param_docs` | `-A` | Tambahkan `@param value deskripsi` untuk setiap parameter bernama sesuai dengan namanya dalam tanda tangan fungsi. |
+| `DOC005` | `doc_integrity` | `-W` | Perbaiki sintaks dalam blok kode `verum,check`. Pengurai melewati contoh `verum` biasa. |
+| `DOC006` | `doc_integrity` | `-W` | Berikan jangkar dokumentasi yang unik untuk setiap deklarasi publik. |
+
+`-A` menonaktifkan aturan, `-W` menampilkan peringatan, sedangkan `-D` dan `-F` menghentikan kompilasi jika ada pelanggaran. Pengaturan paling ketat berlaku. `-D warnings` mengubah peringatan menjadi kesalahan tanpa mengaktifkan aturan yang dinonaktifkan dengan `-A`.
+
 ### `verum run [FILE]` {#verum-run-file}
 
 Menjalankan berkas `.vr` tunggal (bawaan interpreter), direktori proyek (`[codegen].tier`
@@ -86,9 +103,9 @@ Flag:
   di memori (ekspresi murni dicetak otomatis; skrip multi-pernyataan dijalankan apa adanya).
 - `--interp` — menjalankan melalui interpreter VBC Tingkat 0 (menimpa tingkat proyek).
 - `--aot` — mengompilasi ke kode natif melalui LLVM AOT dan menjalankannya; saling eksklusif dengan `--interp`.
-- `--tier <interpret|aot|check>` — pemilih tingkat eksekusi eksplisit yang menimpa `[codegen].tier`.
+- `--tier <interpret|aot>` — pemilih tingkat eksekusi eksplisit yang menimpa `[codegen].tier`.
 - `-r, --release` — mengompilasi dengan optimasi rilis tanpa mengubah tingkat yang dipilih.
-- `--timings` — mencetak pewaktuan kompilasi per fase.
+- `--timings` — menampilkan jalur eksekusi aktual dan durasi di `stderr`, termasuk saat menggunakan cache. Untuk AOT, pengukuran berakhir sebelum program native dimulai.
 - `--allow <SCOPE>` (dapat diulang) — menambahkan izin skrip (`<kind>[=<targets>]`,
   mis. `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — memberikan setiap jenis izin skrip tanpa syarat; saling eksklusif dengan `--deny-all`.
@@ -279,11 +296,14 @@ ke satu blok tunggal dalam urutan terurut yang ada.
 
 ### `verum doc` {#verum-doc}
 
-Flag:
-- `--open` — membuka dokumentasi di peramban bawaan.
-- `--document-private-items`.
-- `--no-deps`.
-- `--format <html|markdown|json>` (bawaan `html`).
+Jalankan perintah dari direktori akar proyek. Pembuat dokumentasi membaca ikhtisar modul dari `//!` dan deskripsi dari `///` atau `@doc` di `src/**/*.vr`. Berkas `.md` terpisah tidak diproses.
+
+- `--format <html|markdown|md|json>` — Indeks API publik dan halaman modul disimpan di `target/doc`. Nama bawaan indeks adalah `index.html`, kedua opsi Markdown menghasilkan `index.md`, sedangkan JSON menghasilkan `index.json`.
+- `--document-private-items` — Menyertakan deklarasi privat dan menyimpan hasil terpisah di `target/doc-private`. Publikasikan hanya direktori API publik.
+- `--open` — Membuka indeks setelah dokumentasi berhasil dibuat.
+- `--no-deps` — Membatasi ekspor pada proyek saat ini, sesuai perilaku bawaan.
+
+Masalah dokumentasi menghasilkan pesan diagnostik. Jika penguraian kode sumber gagal, halaman yang belum lengkap tetap tersimpan (`"partial": true` di JSON) dan perintah mengembalikan kode keluar selain nol. Pembuat dokumentasi tidak memeriksa tipe atau menjalankan contoh. Anotasi verifikasi mencatat pemeriksaan yang diminta. Hasil pembuktian perlu diperoleh secara terpisah.
 
 ### `verum doc-render` {#verum-doc-render}
 
@@ -719,6 +739,8 @@ Flag:
 - `--port <N>` (wajib untuk `socket`).
 - Penimpaan fitur bahasa.
 
+Klien dapat menyetel `initializationOptions.verumStdlibSource` ke `true`. Jika SDK berisi sumber yang sesuai dan server mengumumkan `capabilities.experimental.verumStdlibSource`, navigasi ke definisi dan pratinjau Peek dapat membuka dokumen `verum-stdlib://<id>/core/…` yang hanya bisa dibaca. Untuk mengambil teks lewat `verum/stdlibSource`, gunakan URI persis seperti yang dikembalikan server.
+
 ### `verum dap` {#verum-dap}
 
 Adaptor debug (debug adapter).
@@ -800,9 +822,7 @@ Flag:
 
 ### `verum diff-tiers <FILE>` {#verum-diff-tiers}
 
-Menilai paritas tingkat dengan mengeksekusi program `.vr` di bawah
-interpreter VBC Tingkat 0 maupun backend LLVM AOT Tingkat 1. Keluar dengan status `3` pada setiap
-divergensi yang dapat diamati.
+Menjalankan berkas `.vr` dengan interpreter VBC, lalu dengan LLVM AOT. Kode `3` menandakan kegagalan, jalur eksekusi yang belum terkonfirmasi, atau perbedaan byte pada `stdout`.
 
 Flag:
 - `--json` — memancarkan laporan paritas yang dapat dibaca mesin.

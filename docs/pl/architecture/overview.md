@@ -4,7 +4,7 @@ title: "Przegląd architektury"
 description: "Warstwowa architektura kompilatora Verum — podejście VBC-first, trasowanie SMT według możliwości oraz rozróżnienie dwóch znaczeń pojęcia «poziomu»."
 locale: "pl"
 canonicalId: "architecture/overview"
-canonicalSha256: "9d6f3ec49c00d75f"
+canonicalSha256: "9b5528b41a43f182"
 slug: "/pl/docs/architecture/overview"
 ---
 
@@ -192,8 +192,7 @@ Pełny opis faz: **[potok kompilacji](/pl/docs/architecture/compilation-pipeline
   zobowiązania na podstawie sygnatury teorii i dobiera najlepszy
   adapter solwera; zobowiązania oznaczone jako wysokiej pewności mogą
   być krzyżowo walidowane przez równoległe uruchamianie wielu adapterów.
-- Kod bajtowy VBC (250 podstawowych kodów operacji + 967 podkodów w 20
-  rozszerzonych tablicach) z interpreterem Poziomu 0 opartym na tablicy
+- Kod bajtowy VBC z interpreterem Poziomu 0 opartym na tablicy
   dyspozycji.
 - Generacja kodu LLVM AOT Poziomu 1 z obniżaniem CBGR świadomym
   poziomu (`Ref` / `RefChecked` / `RefUnsafe`) oraz bezpośrednimi

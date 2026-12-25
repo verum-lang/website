@@ -4,7 +4,7 @@ title: Pipeline de compilation
 description: "Phases de bout en bout du compilateur VBC-first de Verum — analyse syntaxique directe vers l'AST, enregistrement méta, vérification, analyse sémantique, abaissement VBC, monomorphisation, exécution et édition de liens."
 locale: "fr"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "479b27bb3ecbd360"
+canonicalSha256: "fe90c9dad5a7bf50"
 slug: "/fr/docs/architecture/compilation-pipeline"
 ---
 
@@ -255,9 +255,7 @@ principale de la Phase 4.
 fonction. Chaque fonction du programme — bibliothèque standard comprise —
 finit sous forme de VBC.
 
-- **Opcodes** : le jeu d'instructions VBC — 250 opcodes primaires (1113
-  avec les tables de sous-opcodes étendues)
-  (voir [bytecode VBC](/fr/docs/architecture/vbc-bytecode)).
+- **Opcodes** : le jeu d'instructions VBC (voir [bytecode VBC](/fr/docs/architecture/vbc-bytecode)).
 - **Opcodes CBGR** : l'abaissement tenant compte du niveau émet `Ref` /
   `RefMut` pour les références de Niveau 0, `RefChecked` pour le Niveau 1
   (prouvé sûr par le compilateur) et `RefUnsafe` pour le Niveau 2.

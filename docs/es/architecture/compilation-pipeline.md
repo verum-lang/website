@@ -4,7 +4,7 @@ title: Canalización de compilación
 description: "Fases de extremo a extremo del compilador VBC-first de Verum: análisis sintáctico directo a AST, registro de meta, verificación, análisis semántico, reducción a VBC, monomorfización, ejecución y enlazado."
 locale: "es"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "479b27bb3ecbd360"
+canonicalSha256: "fe90c9dad5a7bf50"
 slug: "/es/docs/architecture/compilation-pipeline"
 ---
 
@@ -244,9 +244,7 @@ de la Fase 4.
 función. Cada función del programa —incluida la stdlib— termina
 como VBC.
 
-- **Códigos de operación**: el conjunto de instrucciones VBC — 250 códigos de
-  operación primarios (1113 con las tablas extendidas de suboperaciones)
-  (véase [bytecode VBC](/es/docs/architecture/vbc-bytecode)).
+- **Códigos de operación**: el conjunto de instrucciones VBC (véase [bytecode VBC](/es/docs/architecture/vbc-bytecode)).
 - **Códigos de operación CBGR**: la reducción consciente de niveles emite `Ref` / `RefMut`
   para referencias de Nivel 0, `RefChecked` para Nivel 1 (demostradas seguras por el
   compilador) y `RefUnsafe` para Nivel 2.

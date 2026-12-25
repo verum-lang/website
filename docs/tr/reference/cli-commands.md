@@ -4,7 +4,7 @@ title: CLI Komutları
 description: "Verum dokümantasyonu: CLI Komutları."
 locale: "tr"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "8175476da94b581b"
+canonicalSha256: "9c4437e74f0dc59d"
 slug: "/tr/docs/reference/cli-commands"
 ---
 
@@ -75,6 +75,23 @@ Bayraklar:
 - `--deny-warnings`, `--strict-intrinsics`, `--strict-codegen`, `--lenient`.
 - `-D <lint>`, `-W <lint>`, `-A <lint>`, `-F <lint>`.
 
+Herkese açık API için belge zorunluluğu getirmek ve kod üretiminden önce tutarsızlıkları bulmak için projeyi veya tek bir `.vr` dosyasını şu seçeneklerle derleyin.
+
+```bash
+verum build -D missing_docs -D missing_param_docs -D doc_integrity
+```
+
+| Kod | Derleme kuralı | Varsayılan | Çözüm |
+| --- | --- | --- | --- |
+| `DOC001` | `missing_docs` | `-A` | Herkese açık bildirimin üstüne `///` ile açıklama ekleyin. |
+| `DOC002` | `doc_integrity` | `-W` | `[Type](#Type)` gibi bir bağlantı aynı modüldeki görünür bir bildirimi benzersiz biçimde belirtmelidir. |
+| `DOC003` | `doc_integrity` | `-W` | `@param` etiketinden sonra parametrenin bildirimdeki adını ve açıklamasını aynı satıra yazın. Her parametre için tek bir etiket kullanın. |
+| `DOC004` | `missing_param_docs` | `-A` | Adı olan her parametre için imzadaki adı kullanarak `@param value açıklama` ekleyin. |
+| `DOC005` | `doc_integrity` | `-W` | `verum,check` kod bloğundaki söz dizimini düzeltin. Ayrıştırıcı sıradan `verum` örneklerini atlar. |
+| `DOC006` | `doc_integrity` | `-W` | Herkese açık her bildirime belgede benzersiz bir bağlantı hedefi atayın. |
+
+`-A` kuralı kapatır, `-W` uyarı verir, `-D` ve `-F` ise ihlal durumunda derlemeyi durdurur. En katı ayar önceliklidir. `-D warnings` uyarıları hataya dönüştürürken `-A` ile kapatılan kuralları etkinleştirmez.
+
 ### `verum run [FILE]` {#verum-run-file}
 
 Tek bir `.vr` dosyasını (varsayılan olarak yorumlayıcı), bir proje dizinini (yapılandırılmış `[codegen].tier`, varsayılanı `aot`) veya standart girdiden bir betiği yürütmek için `-` öğesini çalıştırır.
@@ -84,9 +101,9 @@ Bayraklar:
   bellekte değerlendirir (saf ifadeler otomatik yazdırılır; çok deyimli betikler olduğu gibi çalıştırılır).
 - `--interp` — Katman 0 VBC yorumlayıcısı üzerinden çalıştırır (proje katmanını geçersiz kılar).
 - `--aot` — LLVM AOT aracılığıyla yerel koda derler ve çalıştırır; `--interp` ile karşılıklı dışlayıcıdır.
-- `--tier <interpret|aot|check>` — `[codegen].tier` ayarını geçersiz kılan açık yürütme katmanı seçicisi.
+- `--tier <interpret|aot>` — `[codegen].tier` ayarını geçersiz kılan açık yürütme katmanı seçicisi.
 - `-r, --release` — seçilen katmanı değiştirmeden yayın optimizasyonlarıyla derler.
-- `--timings` — aşama bazlı derleme zamanlamalarını yazdırır.
+- `--timings` — önbellek isabetleri dahil, gerçek yürütme yolunu ve geçen süreyi `stderr` akışına yazar. AOT için ölçüm yerel program başlamadan önce biter.
 - `--allow <SCOPE>` (tekrarlanabilir) — bir betik izin yetkisi ekler (`<kind>[=<targets>]`,
   ör. `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — her betik izin türünü koşulsuz olarak verir; `--deny-all` ile karşılıklı dışlayıcıdır.
@@ -212,11 +229,14 @@ Bayraklar (mevcut `--fix` / `--deny-warnings` bayraklarını genişletir):
 
 ### `verum doc` {#verum-doc}
 
-Bayraklar:
-- `--open` — dokümantasyonu varsayılan tarayıcıda açar.
-- `--document-private-items`.
-- `--no-deps`.
-- `--format <html|markdown|json>` (varsayılan `html`).
+Komutu projenin kök dizininden çalıştırın. Belge üreticisi `src/**/*.vr` dosyalarında modül özetini `//!`, açıklamaları ise `///` veya `@doc` üzerinden okur. Bağımsız `.md` dosyalarını işlemez.
+
+- `--format <html|markdown|md|json>` — Herkese açık API dizini ve modül sayfaları `target/doc` altına yazılır. Dizin dosyası varsayılan olarak `index.html`, her iki Markdown seçeneğinde `index.md`, JSON için `index.json` olur.
+- `--document-private-items` — Özel bildirimleri de ekleyerek sonucu ayrı bir dizine, `target/doc-private` altına yazar. Yalnızca herkese açık API belgelerini yayımlayın.
+- `--open` — İşlem başarıyla tamamlandığında dizini açar.
+- `--no-deps` — Yalnızca geçerli projeyi dışa aktarır. Bu zaten varsayılan davranıştır.
+
+Belge sorunları tanılama iletilerinde gösterilir. Kaynak kod ayrıştırılamazsa eksik sayfalar korunur (JSON içinde `"partial": true`) ve komut sıfırdan farklı bir çıkış kodu döndürür. Üretici örneklerde tür denetimi yapmaz ve örnekleri çalıştırmaz. Doğrulama ek açıklamaları istenen denetimi gösterir. İspat sonucunu ayrıca kontrol edin.
 
 ### `verum doc-render` {#verum-doc-render}
 
@@ -542,6 +562,8 @@ Bayraklar:
 - `--port <N>` (`socket` için gereklidir).
 - Dil özelliği geçersiz kılmaları.
 
+İstemci `initializationOptions.verumStdlibSource` değerini `true` olarak ayarlayabilir. SDK eşleşen kaynakları içeriyorsa ve sunucu `capabilities.experimental.verumStdlibSource` desteğini bildiriyorsa tanıma gitme ve Peek önizlemesi salt okunur bir `verum-stdlib://<id>/core/…` belgesi açabilir. Metni almak için sunucunun döndürdüğü URI’yi değiştirmeden `verum/stdlibSource` isteğine iletin.
+
 ### `verum dap` {#verum-dap}
 
 Hata ayıklama bağdaştırıcısı.
@@ -608,7 +630,7 @@ Bayraklar:
 
 ### `verum diff-tiers <FILE>` {#verum-diff-tiers}
 
-Bir `.vr` programını hem Katman 0 VBC yorumlayıcısı hem de Katman 1 LLVM AOT arka ucu altında yürüterek katman eşliğini (parity) yargılar. Herhangi bir gözlemlenebilir ayrışmada `3` durumuyla çıkar.
+`.vr` dosyasını önce VBC yorumlayıcısıyla, ardından LLVM AOT ile çalıştırır. `3` kodu bir hata, doğrulanamayan bir yürütme yolu veya `stdout` baytlarında bir fark olduğunu gösterir.
 
 Bayraklar:
 - `--json` — makine tarafından okunabilir bir eşlik raporu yayar.

@@ -4,7 +4,7 @@ title: Architekturübersicht
 description: Die geschichtete Architektur des Verum-Compilers — VBC-first, fähigkeitsgeroutetes SMT und die klare Trennung der beiden Bedeutungen von „Stufe“.
 locale: "de"
 canonicalId: "architecture/overview"
-canonicalSha256: "9d6f3ec49c00d75f"
+canonicalSha256: "9b5528b41a43f182"
 slug: "/de/docs/architecture/overview"
 ---
 
@@ -186,8 +186,7 @@ Phasendetails: **[Kompilierungspipeline](/de/docs/architecture/compilation-pipel
   Theoriesignatur klassifiziert und den besten Solver-Adapter auswählt;
   Verpflichtungen mit hoher Zusicherung können durch paralleles Ausführen
   mehrerer Adapter kreuzvalidiert werden.
-- VBC-Bytecode (250 primäre Opcodes + 967 Sub-Opcodes über 20 erweiterte
-  Tabellen) mit einem Dispatch-Table-Stufe-0-Interpreter.
+- VBC-Bytecode mit einem Dispatch-Table-Stufe-0-Interpreter.
 - Stufe-1-LLVM-AOT-Codegen mit stufenbewusstem CBGR-Lowering
   (`Ref` / `RefChecked` / `RefUnsafe`) und direkten LLVM-IR-/`.ll`-Intrinsic-Modulen
   ohne projektseitig verfasste C/C++-Shims.

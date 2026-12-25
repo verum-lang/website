@@ -4,7 +4,7 @@ title: "Pipeline Kompilasi"
 description: "Fase menyeluruh dari kompilator Verum yang mengutamakan VBC (VBC-first) — penguraian langsung ke AST, registrasi meta, verifikasi, analisis semantik, penurunan VBC, monomorfisasi, eksekusi, dan penautan."
 locale: "id"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "479b27bb3ecbd360"
+canonicalSha256: "fe90c9dad5a7bf50"
 slug: "/id/docs/architecture/compilation-pipeline"
 ---
 
@@ -241,9 +241,7 @@ Fase 4a dan 4b berjalan paralel setelah pemeriksaan tipe inti pada Fase 4.
 fungsi. Setiap fungsi dalam program — termasuk stdlib — berakhir
 sebagai VBC.
 
-- **Opcode**: set instruksi VBC — 250 opcode primer (1113 dengan
-  tabel sub-op yang diperluas)
-  (lihat [bytecode VBC](/id/docs/architecture/vbc-bytecode)).
+- **Opcode**: set instruksi VBC (lihat [bytecode VBC](/id/docs/architecture/vbc-bytecode)).
 - **Opcode CBGR**: Penurunan sadar tingkat memancarkan `Ref` / `RefMut` untuk
   referensi Tingkat 0, `RefChecked` untuk Tingkat 1 (terbukti aman oleh kompilator),
   dan `RefUnsafe` untuk Tingkat 2.

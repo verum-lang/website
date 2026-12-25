@@ -4,7 +4,7 @@ title: VBC 位元組碼
 description: "Verum 文件：VBC 位元組碼。"
 locale: "zh-tw"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "b771945ba637c340"
+canonicalSha256: "de2d03953c8d203d"
 slug: "/zh-tw/docs/architecture/vbc-bytecode"
 ---
 
@@ -33,9 +33,10 @@ LLVM IR（Tier 1）。相同的模組格式也承載經由 MLIR
 
 ## 操作碼對映表 {#opcode-map}
 
-VBC 指令集包含 **250 個主要操作碼**，外加橫跨
-**20 個擴充操作碼表** 的 **967 個子操作碼** —
-**共計 1,217 項操作**（`crates/verum_vbc/src/instruction.rs`）。
+VBC 宣告了 **249 個主要操作碼**與分布在 **20 個擴充表**中的 **972 個子操作碼**（`crates/verum_vbc/src/instruction.rs`）。
+這些數字包含保留項目。
+
+主要操作碼表中的位元組 `0x82` 已保留。不能只靠快取槽位來決定要呼叫的函式。
 
 | 範圍           | 家族                          | 代表性操作碼 |
 |----------------|-------------------------------|--------------|
@@ -48,7 +49,7 @@ VBC 指令集包含 **250 個主要操作碼**，外加橫跨
 | 0x60 – 0x6F    | 物件／集合                    | `New`, `NewG`, `GetF`, `SetF`, `GetE`, `SetE`, `Len`, `NewArray`, `NewList`, `ListPush`, `ListPop`, `NewMap`, `MapGet`, `MapSet`, `MapContains`, `Clone` |
 | **0x70 – 0x77**| **CBGR 參考**                 | **`Ref`, `RefMut`, `Deref`, `DerefMut`, `ChkRef`, `RefChecked`, `RefUnsafe`, `DropRef`** |
 | 0x78 – 0x7F    | CBGR／文字／具型別參考        | `CbgrExtended` (0x78), `TextExtended` (0x79), `RefLocal` (0x7A), `RefObj` (0x7B), `RefCheckedMut` (0x7C), `RefUnsafeMut` (0x7D) |
-| 0x80 – 0x8F    | 泛型分派                      | `CallG`, `CallV`, `CallC`, `SizeOfG`, `AlignOfG`, `Instantiate`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
+| 0x80 – 0x8F    | 泛型分派                      | `CallG`, `CallV`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
 | 0x90 – 0x9F    | 模式比對與邏輯                | `IsVar`, `AsVar`, `Unpack`, `Pack`, `Switch`, `MatchGuard`, `And`, `Or`, `Xor`, `Not`, `IsType` |
 | 0xA0 – 0xAF    | 非同步／結構化並行            | `Spawn`, `Await`, `Yield`, `Select`, `Join`, `FutureReady`, `FutureGet`, `AsyncNext`, `NurseryInit`/`Spawn`/`Await`/`Cancel`/`Config`/`Error`, `AsyncYield` |
 | 0xB0 – 0xBF    | 上下文／權能／後設操作        | `CtxGet`, `CtxProvide`, `CtxEnd`, `PushContext`, `PopContext`, `Attenuate`, `HasCapability`, `RequireCapability`, `MetaEval`, `MetaQuote`, `MetaSplice`, `MetaReflect`, `FfiExtended` (0xBC), `ArithExtended` (0xBD), `LogExtended` (0xBE), `MemExtended` (0xBF) |
@@ -73,7 +74,7 @@ VBC 指令集包含 **250 個主要操作碼**，外加橫跨
 - **`SysExtended` (0xF1)** — PID/TID、`Mmap`/`Munmap`/`Madvise`、
   熵源與亂數產生器、Linux 訊號監看、執行層級查詢、
   堆疊回溯訊框、環境變數／argv、上下文槽位操作，以及
-  I/O 就緒等待（`SysSubOpcode`，29 項操作）。
+  I/O 就緒等待（`SysSubOpcode`，32 項操作）。
 - **`MachExtended` (0xF2)** — Darwin Mach VM（`VmAllocate`、
   `VmDeallocate`、`VmProtect`）、Mach 號誌、錯誤字串與
   `SleepUntil`（`MachSubOpcode`，9 項操作）。
@@ -81,7 +82,7 @@ VBC 指令集包含 **250 個主要操作碼**，外加橫跨
   park/unpark、waitgroup、原子 RMW、執行緒／編譯器記憶體屏障，
   以及 TLS 槽位存取（`SyncSubOpcode`，23 項操作）。
 - **`TensorExtended` (0xFC)** — 統一的張量指令命名空間，
-  由 `TensorSubOpcode`（153 項操作：矩陣乘法、批次矩陣乘法、
+  由 `TensorSubOpcode`（152 項操作：矩陣乘法、批次矩陣乘法、
   卷積、愛因斯坦求和（einsum）、softmax、layer norm、batch norm、
   歸約、索引、正規表示式／幾何輔助函式）與溢位表
   `TensorExtSubOpcode`（17 項操作：`RmsNorm`、`FlashAttention`、
@@ -89,11 +90,11 @@ VBC 指令集包含 **250 個主要操作碼**，外加橫跨
 - **`GpuExtended` (0xF8)** — 核心啟動、同步、記憶體複製、
   串流與事件管理、裝置配置（`GpuSubOpcode`，97 項操作）。
 - **`CubicalExtended` (0xDE)** — 路徑／區間／單價性（univalence）
-  （`CubicalSubOpcode`，17 項操作）：`PathRefl`、`PathLambda`、
+  （`CubicalSubOpcode`，19 項操作）：`PathRefl`、`PathLambda`、
   `PathApp`、`PathSym`、`PathTrans`、`PathAp`、`Transport`、
   `Hcomp`、`IntervalI0`、`IntervalI1`、`IntervalMeet`、
   `IntervalJoin`、`IntervalRev`、`Ua`、`UaInv`、`EquivFwd`、
-  `EquivBwd`。
+  `EquivBwd`、`GlueEmpty`、`Unglue`。
 - **`SimdExtended` (0x2A)** — 67 項 SIMD 操作，包括
   `VecSplat`、`VecLoad`、`VecAdd`、`VecFma`、`VecShuffle`、
   `VecReduce`、gather／scatter。變體數量由針對
@@ -106,7 +107,7 @@ VBC 指令集包含 **250 個主要操作碼**，外加橫跨
   **`CmpExtended` (0x4F)**、**`MlExtended` (0xFD)** —
   各家族專屬的擴充表。
 - **`Extended` (0x1F)** — 通用擴充位元組，用於不屬於任何單一家族
-  命名空間的一等指令（`ExtendedSubOpcode`，108 項操作）。
+  命名空間的一等指令（`ExtendedSubOpcode`，109 項操作）。
   線上格式為 `[0x1F] [sub_op:u8] [operands...]`。子操作碼
   `0x00` 保留作為向前相容錨點；編碼器不會發出它，解碼器則將其視為
   空操作（no-op）。
@@ -156,13 +157,8 @@ VBC 中的切片是 `FatRef` 值，其在 `reserved` 欄位中攜帶
 位元組切片 `FatRef`，並將小字串內嵌的六個位元組複製到新的
 堆積緩衝區中，使傳回的參考具有穩定的記憶體位址。
 
-將主要操作碼與擴充表相加：**250 個主要操作碼**加上橫跨
-**20 個擴充表** 的 **967 個子操作碼** — **共計 1,217 項**，
-此數量計算自 `crates/verum_vbc/src/instruction.rs` 中的
-`pub enum Opcode` 與二十個 `*SubOpcode` 列舉。
-
-規模最大的操作碼表分別為 `TensorSubOpcode` (153)、
-`ExtendedSubOpcode` (108)、`GpuSubOpcode` (97)、
+規模最大的操作碼表分別為 `TensorSubOpcode` (152)、
+`ExtendedSubOpcode` (109)、`GpuSubOpcode` (97)、
 `MathSubOpcode` (84)、`MlSubOpcode` (70)、`MemSubOpcode` (67)、
 `SimdSubOpcode` (67)、`ArithSubOpcode` (63) 與
 `CbgrSubOpcode` (60)。

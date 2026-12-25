@@ -4,7 +4,7 @@ title: CLI
 description: "Documentação do Verum: CLI."
 locale: "pt-br"
 canonicalId: "tooling/cli"
-canonicalSha256: "9700123094099f9e"
+canonicalSha256: "a111c350ac39e8c3"
 slug: "/pt-br/docs/tooling/cli"
 ---
 
@@ -29,7 +29,7 @@ verum deps list [--tree]
 
 ```bash
 verum build [--release] [--target TRIPLE] [--lto thin|full] [--timings]
-verum run [PATH] [-e EXPR] [--interp | --aot | --tier interpret|aot|check] \
+verum run [PATH] [-e EXPR] [--timings] [--interp | --aot | --tier interpret|aot] \
           [--allow SCOPE]... [--allow-all | --deny-all] [-- args...]
 verum check [PATH] [--workspace] [--parse-only] [--script]
 verum test  [--filter STR] [--exact] [--skip PAT] [--include-ignored] \
@@ -205,14 +205,7 @@ somente-anexação que agentes de codificação consomem no ciclo perguntar → 
 cada átomo carrega sua proveniência (`computed`, ou a fonte de citação
 para pinos extern e declarações `@max_shape` de protocolo).
 
-**`verum diff-tiers`** é o juiz de identidade entre níveis: ele executa o mesmo
-programa no Nível 0 (interpretador) e no Nível 1 (AOT) como subprocessos
-isolados, compara a saída do programa e os códigos de saída, e recusa-se a
-chamar respostas diferentes de qualquer outra coisa senão defeito — veredicto `identical`
-ou `DIVERGENT` com a primeira linha de saída divergente, código de saída 3 em caso de
-divergência para que o CI falhe por padrão. Um único bytecode com duas execuções
-é a promessa central da linguagem; este comando torna a promessa
-continuamente verificável em vez de fixada pontualmente.
+**`verum diff-tiers`** executa o programa duas vezes. Use as mesmas entradas e isole as operações de gravação. O resultado é `identical` apenas se os dois modos forem confirmados, ambos os processos terminarem com código `0` e `stdout` coincidir byte a byte. Caso contrário, o comando informa `DIVERGENT` e retorna o código `3`. No relatório `--json`, consulte `reason` para saber o motivo e `route` para conferir o modo de cada execução. Se as saídas diferirem, o relatório indica a primeira linha afetada e o deslocamento em bytes.
 
 ## Manifestos de forma binária {#binary-shape-manifests}
 

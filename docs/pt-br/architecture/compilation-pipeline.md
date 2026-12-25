@@ -4,7 +4,7 @@ title: "Pipeline de compilação"
 description: "Fases ponta a ponta do compilador VBC-first de Verum — análise sintática direta para AST, registro de metadados, verificação, análise semântica, rebaixamento para VBC, monomorfização, execução e vinculação."
 locale: "pt-br"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "479b27bb3ecbd360"
+canonicalSha256: "fe90c9dad5a7bf50"
 slug: "/pt-br/docs/architecture/compilation-pipeline"
 ---
 
@@ -256,9 +256,7 @@ da Fase 4.
 `phases/vbc_codegen.rs` rebaixa TypedAST para bytecode VBC função por
 função. Toda função do programa — incluindo a stdlib — termina como VBC.
 
-- **Opcodes**: o conjunto de instruções VBC — 250 opcodes primários
-  (1113 com as tabelas estendidas de sub-opcodes)
-  (veja [bytecode VBC](/pt-br/docs/architecture/vbc-bytecode)).
+- **Opcodes**: o conjunto de instruções VBC (veja [bytecode VBC](/pt-br/docs/architecture/vbc-bytecode)).
 - **Opcodes de CBGR**: o rebaixamento consciente de nível emite `Ref` /
   `RefMut` para referências de Nível 0, `RefChecked` para o Nível 1
   (comprovadamente seguras pelo compilador) e `RefUnsafe` para o

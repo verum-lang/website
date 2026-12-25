@@ -4,7 +4,7 @@ title: CLI
 description: "Documentation Verum : CLI."
 locale: "fr"
 canonicalId: "tooling/cli"
-canonicalSha256: "9700123094099f9e"
+canonicalSha256: "a111c350ac39e8c3"
 slug: "/fr/docs/tooling/cli"
 ---
 
@@ -29,7 +29,7 @@ verum deps list [--tree]
 
 ```bash
 verum build [--release] [--target TRIPLE] [--lto thin|full] [--timings]
-verum run [PATH] [-e EXPR] [--interp | --aot | --tier interpret|aot|check] \
+verum run [PATH] [-e EXPR] [--timings] [--interp | --aot | --tier interpret|aot] \
           [--allow SCOPE]... [--allow-all | --deny-all] [-- args...]
 verum check [PATH] [--workspace] [--parse-only] [--script]
 verum test  [--filter STR] [--exact] [--skip PAT] [--include-ignored] \
@@ -206,14 +206,7 @@ en ajout uniquement que les agents de codage consomment dans le cycle demander �
 chaque atome porte sa provenance (`computed`, ou la source de citation
 pour les verrous externes et les déclarations de protocole `@max_shape`).
 
-**`verum diff-tiers`** est le juge d'identité de niveau : il exécute le même
-programme sous le Niveau 0 (interpréteur) et le Niveau 1 (AOT) en tant que sous-processus
-isolés, compare la sortie du programme et les codes de sortie, et refuse d'appeler
-des réponses différentes autrement que comme un défaut — verdict `identical`
-ou `DIVERGENT` avec la première ligne de sortie divergente, code de sortie 3 en cas de
-divergence afin que l'intégration continue échoue par défaut. Un seul bytecode avec deux exécutions
-est la promesse centrale du langage ; cette commande rend la promesse
-vérifiable en continu plutôt que figée ponctuellement.
+**`verum diff-tiers`** exécute le programme deux fois. Utilisez les mêmes entrées et isolez les écritures. Le verdict `identical` exige deux modes d’exécution confirmés, deux codes de sortie `0` et des sorties `stdout` identiques octet par octet. Sinon, la commande indique `DIVERGENT` et renvoie le code `3`. Le rapport `--json` indique la cause dans `reason` et le mode effectif de chaque exécution dans `route`. En cas de différence, il précise la première ligne concernée et le décalage en octets.
 
 ## Manifestes de forme binaire {#binary-shape-manifests}
 

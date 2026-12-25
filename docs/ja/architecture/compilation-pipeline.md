@@ -4,7 +4,7 @@ title: コンパイルパイプライン
 description: Verum の VBC ファーストコンパイラのエンドツーエンドフェーズ — AST への直接構文解析、メタ登録、検証、意味解析、VBC 降格、単相化、実行、およびリンク。
 locale: "ja"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "479b27bb3ecbd360"
+canonicalSha256: "fe90c9dad5a7bf50"
 slug: "/ja/docs/architecture/compilation-pipeline"
 ---
 
@@ -170,7 +170,7 @@ API については [自動微分](/ja/docs/stdlib/math#layer-6-automatic-differ
 
 `phases/vbc_codegen.rs` は TypedAST を関数単位で VBC（Verum バイトコード）へ降格します。標準ライブラリを含め、プログラム内のすべての関数は最終的に VBC になります。
 
-- **オペコード**：VBC 命令セット — 250 個のプライマリオペコード（拡張サブオペコードテーブルを含めると 1113 個）（[VBC バイトコード](/ja/docs/architecture/vbc-bytecode) を参照）。
+- **オペコード**：VBC 命令セット（[VBC バイトコード](/ja/docs/architecture/vbc-bytecode) を参照）。
 - **CBGR オペコード**：ティア対応降格により、Tier 0 参照には `Ref` / `RefMut`、Tier 1（コンパイラによって安全性証明済み）には `RefChecked`、Tier 2 には `RefUnsafe` を出力します。
 - **キュービカル消去**：パス、トランスポート、および一価性項は恒等関数 / no-op へ降格されます（証明消去は `[codegen] proof_erasure = true` によりデフォルトで有効です）。
 

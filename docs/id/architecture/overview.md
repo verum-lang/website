@@ -4,7 +4,7 @@ title: Ikhtisar Arsitektur
 description: "Arsitektur berlapis kompiler Verum — mengutamakan VBC (bytecode Verum), SMT dengan perutean kapabilitas, dan pembedaan dua makna \"tingkat\" (tier)."
 locale: "id"
 canonicalId: "architecture/overview"
-canonicalSha256: "9d6f3ec49c00d75f"
+canonicalSha256: "9b5528b41a43f182"
 slug: "/id/docs/architecture/overview"
 ---
 
@@ -168,8 +168,7 @@ pemverifikasi SMT dan lintasan optimasi lanjutan. Detail fase lengkap:
   tanda tangan teori dan memilih adaptor pemecah terbaik; kewajiban yang ditandai
   jaminan-tinggi dapat divalidasi silang dengan menjalankan beberapa adaptor
   secara paralel.
-- Bytecode VBC (250 opcode primer + 967 sub-opcode di 20 tabel
-  ekstensi) dengan juru bahasa Tingkat 0 berbasis tabel-dispat.
+- Bytecode VBC dengan juru bahasa Tingkat 0 berbasis tabel-dispat.
 - Pembangkitan kode LLVM AOT Tingkat 1 dengan penurunan CBGR sadar-tingkat
   (`Ref` / `RefChecked` / `RefUnsafe`) serta modul intrinsik LLVM IR / `.ll`
   langsung tanpa *shim* C/C++ buatan proyek.

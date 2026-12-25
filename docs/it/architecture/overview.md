@@ -4,7 +4,7 @@ title: Panoramica dell'architettura
 description: "L'architettura a strati del compilatore Verum — VBC-first, SMT instradato per capability e i due significati distinti di «livello»."
 locale: "it"
 canonicalId: "architecture/overview"
-canonicalSha256: "9d6f3ec49c00d75f"
+canonicalSha256: "9b5528b41a43f182"
 slug: "/it/docs/architecture/overview"
 ---
 
@@ -186,8 +186,7 @@ delle fasi: **[pipeline di compilazione](/it/docs/architecture/compilation-pipel
   teorica e seleziona il miglior adattatore di solver; gli obblighi marcati ad
   alta affidabilità possono essere validati in modo incrociato eseguendo più
   adattatori in parallelo.
-- Bytecode VBC (250 opcode primari + 967 sub-opcode distribuiti su 20 tabelle
-  estese) con un interprete di Livello 0 basato su tabella di dispatch.
+- Bytecode VBC con un interprete di Livello 0 basato su tabella di dispatch.
 - Generazione di codice LLVM AOT di Livello 1 con abbassamento CBGR
   consapevole del livello (`Ref` / `RefChecked` / `RefUnsafe`) e moduli
   intrinseci diretti LLVM IR / `.ll` con zero shim C/C++ scritti nel progetto.

@@ -4,7 +4,7 @@ title: "Quy trình biên dịch"
 description: "Các pha từ đầu đến cuối của trình biên dịch ưu tiên VBC trong Verum — phân tích cú pháp trực tiếp thành AST, đăng ký meta, kiểm chứng, phân tích ngữ nghĩa, hạ bậc VBC, đơn hình hóa, thực thi và liên kết."
 locale: "vi"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "479b27bb3ecbd360"
+canonicalSha256: "fe90c9dad5a7bf50"
 slug: "/vi/docs/architecture/compilation-pipeline"
 ---
 
@@ -250,9 +250,7 @@ Pha 4a và 4b chạy song song sau bước kiểm tra kiểu cốt lõi của Ph
 Mọi hàm trong chương trình — bao gồm cả stdlib — đều kết thúc dưới dạng
 VBC.
 
-- **Mã thao tác (Opcodes)**: tập lệnh VBC — 250 mã thao tác chính (1113
-  với các bảng mã thao tác con mở rộng)
-  (xem [mã byte VBC](/vi/docs/architecture/vbc-bytecode)).
+- **Mã thao tác (Opcodes)**: tập lệnh VBC (xem [mã byte VBC](/vi/docs/architecture/vbc-bytecode)).
 - **Mã thao tác CBGR**: hạ bậc nhận biết tầng sẽ phát ra `Ref` /
   `RefMut` cho tham chiếu Tầng 0, `RefChecked` cho Tầng 1 (được trình
   biên dịch chứng minh an toàn), và `RefUnsafe` cho Tầng 2.

@@ -4,7 +4,7 @@ title: Visión general de la arquitectura
 description: "La arquitectura por capas del compilador de Verum: VBC como representación principal, SMT enrutado por capacidades y la distinción entre los dos sentidos de «nivel»."
 locale: "es"
 canonicalId: "architecture/overview"
-canonicalSha256: "9d6f3ec49c00d75f"
+canonicalSha256: "9b5528b41a43f182"
 slug: "/es/docs/architecture/overview"
 ---
 
@@ -167,8 +167,7 @@ SMT y a pases avanzados de optimización. Detalle completo de fases:
   de teoría y selecciona el mejor adaptador de solucionador; las obligaciones
   marcadas como de alto aseguramiento pueden validarse de forma cruzada
   ejecutando varios adaptadores en paralelo.
-- Bytecode VBC (250 opcodes primarios + 967 sub-opcodes distribuidos en 20
-  tablas extendidas) con un intérprete de Nivel 0 basado en tabla de despacho.
+- Bytecode VBC con un intérprete de Nivel 0 basado en tabla de despacho.
 - Generación de código LLVM AOT de Nivel 1 con reducción CBGR consciente del nivel
   (`Ref` / `RefChecked` / `RefUnsafe`) y módulos intrínsecos directos en LLVM IR / `.ll`
   sin adaptadores C/C++ escritos por el proyecto.

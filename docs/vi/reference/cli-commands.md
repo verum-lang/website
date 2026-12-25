@@ -4,7 +4,7 @@ title: "Các lệnh CLI"
 description: "Tài liệu Verum: Các lệnh CLI."
 locale: "vi"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "8175476da94b581b"
+canonicalSha256: "9c4437e74f0dc59d"
 slug: "/vi/docs/reference/cli-commands"
 ---
 
@@ -75,6 +75,23 @@ Các cờ:
 - `--deny-warnings`, `--strict-intrinsics`, `--strict-codegen`, `--lenient`.
 - `-D <lint>`, `-W <lint>`, `-A <lint>`, `-F <lint>`.
 
+Để yêu cầu tài liệu cho API công khai và phát hiện nội dung không nhất quán trước khi sinh mã, hãy biên dịch dự án hoặc một tệp `.vr` với các tùy chọn sau.
+
+```bash
+verum build -D missing_docs -D missing_param_docs -D doc_integrity
+```
+
+| Mã | Quy tắc biên dịch | Mặc định | Cách sửa |
+| --- | --- | --- | --- |
+| `DOC001` | `missing_docs` | `-A` | Thêm mô tả bằng `///` ngay trên khai báo công khai. |
+| `DOC002` | `doc_integrity` | `-W` | Liên kết như `[Type](#Type)` phải trỏ đến đúng một khai báo có thể truy cập trong cùng mô-đun. |
+| `DOC003` | `doc_integrity` | `-W` | Sau `@param`, ghi tên tham số đúng như trong khai báo và phần mô tả trên cùng một dòng. Chỉ ghi mỗi tham số một lần. |
+| `DOC004` | `missing_param_docs` | `-A` | Thêm `@param value mô tả` cho từng tham số có tên, dùng đúng tên trong chữ ký. |
+| `DOC005` | `doc_integrity` | `-W` | Sửa cú pháp trong khối mã `verum,check`. Trình phân tích bỏ qua các ví dụ `verum` thông thường. |
+| `DOC006` | `doc_integrity` | `-W` | Gán cho mỗi khai báo công khai một điểm neo riêng trong tài liệu. |
+
+`-A` tắt quy tắc, `-W` đưa ra cảnh báo, còn `-D` và `-F` làm quá trình biên dịch thất bại khi có vi phạm. Mức nghiêm ngặt nhất được ưu tiên. `-D warnings` chuyển cảnh báo thành lỗi mà không kích hoạt các quy tắc đã tắt bằng `-A`.
+
 ### `verum run [FILE]` {#verum-run-file}
 
 Chạy một tệp `.vr` đơn lẻ (mặc định dùng trình thông dịch), một thư mục dự án (theo
@@ -86,9 +103,9 @@ Các cờ:
   trong bộ nhớ (biểu thức thuần tự động in kết quả; script nhiều câu lệnh chạy nguyên văn).
 - `--interp` — chạy qua trình thông dịch VBC (mã byte Verum) Tầng 0 (ghi đè tầng của dự án).
 - `--aot` — biên dịch sang mã máy gốc qua LLVM AOT và chạy; loại trừ lẫn nhau với `--interp`.
-- `--tier <interpret|aot|check>` — bộ chọn tầng thực thi tường minh, ghi đè `[codegen].tier`.
+- `--tier <interpret|aot>` — bộ chọn tầng thực thi tường minh, ghi đè `[codegen].tier`.
 - `-r, --release` — biên dịch với tối ưu hóa phát hành mà không thay đổi tầng đã chọn.
-- `--timings` — in thời gian biên dịch theo từng pha.
+- `--timings` — ghi đường thực thi thực tế và thời gian đã dùng vào `stderr`, kể cả khi dùng bộ nhớ đệm. Với AOT, phép đo kết thúc trước khi chương trình mã máy bắt đầu.
 - `--allow <SCOPE>` (có thể lặp lại) — thêm một cấp phép cho script (`<kind>[=<targets>]`,
   ví dụ `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — cấp vô điều kiện mọi loại quyền cho script; loại trừ lẫn nhau với `--deny-all`.
@@ -276,11 +293,14 @@ thành một khối duy nhất theo thứ tự đã sắp xếp hiện có.
 
 ### `verum doc` {#verum-doc}
 
-Các cờ:
-- `--open` — mở tài liệu trong trình duyệt mặc định.
-- `--document-private-items`.
-- `--no-deps`.
-- `--format <html|markdown|json>` (mặc định `html`).
+Chạy lệnh từ thư mục gốc của dự án. Trình tạo tài liệu đọc phần tổng quan mô-đun từ `//!` và mô tả từ `///` hoặc `@doc` trong `src/**/*.vr`. Các tệp `.md` riêng lẻ không được xử lý.
+
+- `--format <html|markdown|md|json>` — Mục lục API công khai và các trang mô-đun được ghi vào `target/doc`. Tệp mục lục mặc định là `index.html`, cả hai cách viết Markdown đều tạo `index.md`, còn JSON tạo `index.json`.
+- `--document-private-items` — Bao gồm khai báo riêng tư và lưu kết quả riêng trong `target/doc-private`. Chỉ xuất bản thư mục API công khai.
+- `--open` — Mở mục lục sau khi tạo tài liệu thành công.
+- `--no-deps` — Chỉ xuất tài liệu của dự án hiện tại. Đây cũng là hành vi mặc định.
+
+Các vấn đề trong tài liệu sẽ có thông báo chẩn đoán. Nếu phân tích cú pháp mã nguồn thất bại, lệnh giữ lại các trang chưa đầy đủ (`"partial": true` trong JSON) và trả về mã thoát khác 0. Trình tạo tài liệu không kiểm tra kiểu hay chạy ví dụ. Chú thích xác minh ghi lại yêu cầu kiểm tra. Hãy xem kết quả chứng minh riêng.
 
 ### `verum doc-render` {#verum-doc-render}
 
@@ -717,6 +737,8 @@ Các cờ:
 - `--port <N>` (bắt buộc cho `socket`).
 - Các ghi đè tính năng ngôn ngữ.
 
+Máy khách có thể đặt `initializationOptions.verumStdlibSource` thành `true`. Nếu SDK chứa mã nguồn tương ứng và máy chủ thông báo hỗ trợ `capabilities.experimental.verumStdlibSource`, chức năng đi đến định nghĩa và xem trước Peek có thể mở tài liệu `verum-stdlib://<id>/core/…` chỉ đọc. Để lấy nội dung qua `verum/stdlibSource`, hãy dùng chính xác URI do máy chủ trả về.
+
 ### `verum dap` {#verum-dap}
 
 Bộ chuyển đổi gỡ lỗi (Debug adapter).
@@ -798,9 +820,7 @@ Các cờ:
 
 ### `verum diff-tiers <FILE>` {#verum-diff-tiers}
 
-Đánh giá tính tương đương giữa các tầng bằng cách thực thi một chương trình `.vr` dưới cả trình thông dịch
-VBC (mã byte Verum) Tầng 0 và backend LLVM AOT Tầng 1. Thoát với mã trạng thái `3` khi có bất kỳ
-sự sai khác quan sát được nào.
+Chạy tệp `.vr` bằng trình thông dịch VBC rồi bằng LLVM AOT. Mã `3` cho biết có lần chạy thất bại, đường thực thi chưa được xác nhận hoặc các byte trong `stdout` khác nhau.
 
 Các cờ:
 - `--json` — xuất báo cáo tương đương đọc bằng máy.

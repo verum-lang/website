@@ -25,7 +25,7 @@ verum deps list [--tree]
 
 ```bash
 verum build [--release] [--target TRIPLE] [--lto thin|full] [--timings]
-verum run [PATH] [-e EXPR] [--interp | --aot | --tier interpret|aot|check] \
+verum run [PATH] [-e EXPR] [--timings] [--interp | --aot | --tier interpret|aot] \
           [--allow SCOPE]... [--allow-all | --deny-all] [-- args...]
 verum check [PATH] [--workspace] [--parse-only] [--script]
 verum test  [--filter STR] [--exact] [--skip PAT] [--include-ignored] \
@@ -201,14 +201,7 @@ machine schema that coding agents consume in the ask → patch → diff
 cycle; every atom carries its provenance (`computed`, or the citation
 source for extern pins and protocol `@max_shape` declarations).
 
-**`verum diff-tiers`** is the tier-identity judge: it runs the same
-program under Tier 0 (interpreter) and Tier 1 (AOT) as isolated
-subprocesses, compares program output and exit codes, and refuses to
-call different answers anything but a defect — verdict `identical`
-or `DIVERGENT` with the first diverging output line, exit code 3 on
-divergence so CI fails by default. One bytecode with two executions
-is the language's core promise; this command makes the promise
-continuously checkable rather than point-fixed.
+**`verum diff-tiers`** runs the program twice, so use a repeatable input and isolate any writes. The verdict is `identical` only when both execution routes are confirmed, both processes exit with `0` and `stdout` matches byte for byte. Otherwise the verdict is `DIVERGENT` and the command exits with `3`. Check `reason` and each tier’s `route` in `--json`. A mismatch includes the first differing line and byte offset.
 
 ## Binary shape manifests
 

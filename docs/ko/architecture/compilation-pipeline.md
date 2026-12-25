@@ -4,7 +4,7 @@ title: "컴파일 파이프라인"
 description: "직접 AST 파싱, 메타 등록, 검증, 의미 분석, VBC(Verum 바이트코드) 하강, 단형화, 실행 및 링킹에 이르는 Verum VBC 우선 컴파일러의 종단 간 단계를 설명합니다."
 locale: "ko"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "479b27bb3ecbd360"
+canonicalSha256: "fe90c9dad5a7bf50"
 slug: "/ko/docs/architecture/compilation-pipeline"
 ---
 
@@ -170,7 +170,7 @@ API에 대해서는 [자동 미분](/ko/docs/stdlib/math#layer-6-automatic-diffe
 
 `phases/vbc_codegen.rs`는 TypedAST를 함수 단위로 VBC 바이트코드로 하강시킵니다. stdlib을 포함한 프로그램의 모든 함수는 결국 VBC가 됩니다.
 
-- **옵코드**: VBC 명령어 집합 — 기본 옵코드 250개(확장 하위 옵코드 테이블 포함 시 1,113개)([VBC 바이트코드](/ko/docs/architecture/vbc-bytecode) 참고).
+- **옵코드**: VBC 명령어 집합([VBC 바이트코드](/ko/docs/architecture/vbc-bytecode) 참고).
 - **CBGR 옵코드**: 계층 인지 하강(tier-aware lowering)은 Tier 0 참조에 `Ref` / `RefMut`, Tier 1(컴파일러가 안전성을 증명한 경우)에 `RefChecked`, Tier 2에 `RefUnsafe`를 방출합니다.
 - **큐비컬 소거(Cubical erasure)**: 경로, 수송(transport) 및 단일가(univalence) 항은 항등 연산 / no-op으로 하강합니다(증명 소거는 `[codegen] proof_erasure = true`를 통해 기본 활성화됨).
 

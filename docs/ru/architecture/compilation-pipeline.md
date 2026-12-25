@@ -4,7 +4,7 @@ title: Конвейер компиляции
 description: Сквозные фазы VBC-ориентированного компилятора Verum — разбор напрямую в AST, метарегистрация, верификация, семантический анализ, понижение в VBC, мономорфизация, выполнение и компоновка.
 locale: "ru"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "479b27bb3ecbd360"
+canonicalSha256: "fe90c9dad5a7bf50"
 slug: "/ru/docs/architecture/compilation-pipeline"
 ---
 
@@ -240,9 +240,7 @@ contract#"""ensures result >= 0"""  →  обязательство SMT-LIB  →
 функцией. Каждая функция программы — включая стандартную библиотеку — в итоге
 становится VBC.
 
-- **Коды операций (опкоды)**: набор инструкций VBC — 250 основных опкодов (1113 с учётом
-  расширенных таблиц подопераций)
-  (см. [байткод VBC](/ru/docs/architecture/vbc-bytecode)).
+- **Коды операций (опкоды)**: набор инструкций VBC (см. [байткод VBC](/ru/docs/architecture/vbc-bytecode)).
 - **Опкоды CBGR**: понижение с учётом уровня генерирует `Ref` / `RefMut` для
   ссылок Уровня 0, `RefChecked` для Уровня 1 (безопасность доказана компилятором)
   и `RefUnsafe` для Уровня 2.

@@ -29,9 +29,10 @@ SPIR-V / Metal.
 
 ## Opcode map
 
-The VBC instruction set comprises **250 primary opcodes** plus
-**967 sub-opcodes** across **20 extended opcode tables** — **1,217
-operations in total** (`crates/verum_vbc/src/instruction.rs`).
+The VBC tables declare **249 primary opcodes** and **972 sub-opcodes** across **20 extension tables** (`crates/verum_vbc/src/instruction.rs`).
+These figures include reserved entries.
+
+The top-level byte `0x82` is reserved. A cache slot cannot select a callee.
 
 | Range          | Family                      | Representative opcodes |
 |----------------|-----------------------------|------------------------|
@@ -44,7 +45,7 @@ operations in total** (`crates/verum_vbc/src/instruction.rs`).
 | 0x60 – 0x6F    | Objects / collections       | `New`, `NewG`, `GetF`, `SetF`, `GetE`, `SetE`, `Len`, `NewArray`, `NewList`, `ListPush`, `ListPop`, `NewMap`, `MapGet`, `MapSet`, `MapContains`, `Clone` |
 | **0x70 – 0x77**| **CBGR references**         | **`Ref`, `RefMut`, `Deref`, `DerefMut`, `ChkRef`, `RefChecked`, `RefUnsafe`, `DropRef`** |
 | 0x78 – 0x7F    | CBGR / text / typed refs    | `CbgrExtended` (0x78), `TextExtended` (0x79), `RefLocal` (0x7A), `RefObj` (0x7B), `RefCheckedMut` (0x7C), `RefUnsafeMut` (0x7D) |
-| 0x80 – 0x8F    | Generic dispatch            | `CallG`, `CallV`, `CallC`, `SizeOfG`, `AlignOfG`, `Instantiate`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
+| 0x80 – 0x8F    | Generic dispatch            | `CallG`, `CallV`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
 | 0x90 – 0x9F    | Pattern matching & logic    | `IsVar`, `AsVar`, `Unpack`, `Pack`, `Switch`, `MatchGuard`, `And`, `Or`, `Xor`, `Not`, `IsType` |
 | 0xA0 – 0xAF    | Async / structured concurrency | `Spawn`, `Await`, `Yield`, `Select`, `Join`, `FutureReady`, `FutureGet`, `AsyncNext`, `NurseryInit`/`Spawn`/`Await`/`Cancel`/`Config`/`Error`, `AsyncYield` |
 | 0xB0 – 0xBF    | Context / capability / meta | `CtxGet`, `CtxProvide`, `CtxEnd`, `PushContext`, `PopContext`, `Attenuate`, `HasCapability`, `RequireCapability`, `MetaEval`, `MetaQuote`, `MetaSplice`, `MetaReflect`, `FfiExtended` (0xBC), `ArithExtended` (0xBD), `LogExtended` (0xBE), `MemExtended` (0xBF) |
@@ -69,7 +70,7 @@ Primary prefix opcodes dispatch into second-byte sub-opcode tables:
 - **`SysExtended` (0xF1)** — PID/TID, `Mmap`/`Munmap`/`Madvise`,
   entropy and RNG, Linux signal watch, execution-tier query, backtrace
   frames, environment/argv, context-slot operations, and I/O readiness
-  waits (`SysSubOpcode`, 29 ops).
+  waits (`SysSubOpcode`, 32 ops).
 - **`MachExtended` (0xF2)** — Darwin Mach VM (`VmAllocate`,
   `VmDeallocate`, `VmProtect`), Mach semaphores, error strings, and
   `SleepUntil` (`MachSubOpcode`, 9 ops).
@@ -77,7 +78,7 @@ Primary prefix opcodes dispatch into second-byte sub-opcode tables:
   waitgroups, atomic RMW, thread/compiler fences, and TLS slot access
   (`SyncSubOpcode`, 23 ops).
 - **`TensorExtended` (0xFC)** — unified tensor instruction namespace
-  backed by `TensorSubOpcode` (153 ops: matmul, batch matmul,
+  backed by `TensorSubOpcode` (152 ops: matmul, batch matmul,
   convolution, einsum, softmax, layer norm, batch norm, reductions,
   indexing, regex/geometry helpers) and the overflow table
   `TensorExtSubOpcode` (17 ops: `RmsNorm`, `FlashAttention`, `Fft`,
@@ -85,10 +86,10 @@ Primary prefix opcodes dispatch into second-byte sub-opcode tables:
 - **`GpuExtended` (0xF8)** — kernel launch, sync, memcpy, stream and
   event management, device allocation (`GpuSubOpcode`, 97 ops).
 - **`CubicalExtended` (0xDE)** — path / interval / univalence
-  (`CubicalSubOpcode`, 17 ops): `PathRefl`, `PathLambda`, `PathApp`,
+  (`CubicalSubOpcode`, 19 ops): `PathRefl`, `PathLambda`, `PathApp`,
   `PathSym`, `PathTrans`, `PathAp`, `Transport`, `Hcomp`,
   `IntervalI0`, `IntervalI1`, `IntervalMeet`, `IntervalJoin`,
-  `IntervalRev`, `Ua`, `UaInv`, `EquivFwd`, `EquivBwd`.
+  `IntervalRev`, `Ua`, `UaInv`, `EquivFwd`, `EquivBwd`, `GlueEmpty`, `Unglue`.
 - **`SimdExtended` (0x2A)** — 67 SIMD ops including `VecSplat`,
   `VecLoad`, `VecAdd`, `VecFma`, `VecShuffle`, `VecReduce`, gather /
   scatter. Variant count pinned by the
@@ -101,7 +102,7 @@ Primary prefix opcodes dispatch into second-byte sub-opcode tables:
   **`MlExtended` (0xFD)** — per-family extensions.
 - **`Extended` (0x1F)** — general-purpose extension byte for
   first-class instructions that do not fit any single family
-  namespace (`ExtendedSubOpcode`, 108 ops). Wire format
+  namespace (`ExtendedSubOpcode`, 109 ops). Wire format
   `[0x1F] [sub_op:u8] [operands...]`. Sub-op `0x00` is reserved as a
   forward-compatibility anchor; encoders do not emit it, and decoders
   accept it as a no-op.
@@ -153,13 +154,8 @@ materialises a byte-slice `FatRef` with `elem_size = 1`, copying the
 six inline bytes of a small string into a fresh heap buffer so the
 returned reference has a stable address.
 
-Adding up primary + extended tables: **250 primary opcodes** plus
-**967 sub-opcodes** across **20 extended tables** — **1,217 in total**,
-counted from `pub enum Opcode` and the twenty `*SubOpcode` enums in
-`crates/verum_vbc/src/instruction.rs`.
-
-The largest tables are `TensorSubOpcode` (153), `ExtendedSubOpcode`
-(108), `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
+The largest tables are `TensorSubOpcode` (152), `ExtendedSubOpcode`
+(109), `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
 `MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (63), and
 `CbgrSubOpcode` (60).
 

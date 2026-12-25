@@ -4,7 +4,7 @@ title: CLI 指令
 description: "Verum 文件：CLI 指令。"
 locale: "zh-tw"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "8175476da94b581b"
+canonicalSha256: "9c4437e74f0dc59d"
 slug: "/zh-tw/docs/reference/cli-commands"
 ---
 
@@ -75,6 +75,23 @@ slug: "/zh-tw/docs/reference/cli-commands"
 - `--deny-warnings`、`--strict-intrinsics`、`--strict-codegen`、`--lenient`。
 - `-D <lint>`、`-W <lint>`、`-A <lint>`、`-F <lint>`。
 
+若要強制要求公開 API 提供說明，並在產生程式碼前找出文件中不一致的內容，請使用下列選項建置專案或單一 `.vr` 檔案。
+
+```bash
+verum build -D missing_docs -D missing_param_docs -D doc_integrity
+```
+
+| 代碼 | 建置規則 | 預設值 | 修正方式 |
+| --- | --- | --- | --- |
+| `DOC001` | `missing_docs` | `-A` | 在公開宣告前加上 `///` 說明。 |
+| `DOC002` | `doc_integrity` | `-W` | `[Type](#Type)` 等連結必須指向同一模組中唯一可見的目標宣告。 |
+| `DOC003` | `doc_integrity` | `-W` | 在 `@param` 後填入宣告中的參數名稱，並在同一行寫下說明。每個參數只寫一次。 |
+| `DOC004` | `missing_param_docs` | `-A` | 為每個具名參數補上 `@param value 說明`，名稱須與簽章一致。 |
+| `DOC005` | `doc_integrity` | `-W` | 修正 `verum,check` 程式碼區塊的語法。剖析器會略過一般的 `verum` 範例。 |
+| `DOC006` | `doc_integrity` | `-W` | 為每個公開宣告指定唯一的文件錨點。 |
+
+`-A` 停用規則，`-W` 發出警告，`-D` 和 `-F` 會在違反規則時讓建置失敗。最嚴格的設定優先。`-D warnings` 將警告提升為錯誤，以 `-A` 停用的規則仍維持停用。
+
 ### `verum run [FILE]` {#verum-run-file}
 
 執行單一 `.vr` 檔案（預設使用直譯器）、專案目錄（依設定的
@@ -85,9 +102,9 @@ slug: "/zh-tw/docs/reference/cli-commands"
   （純運算式會自動印出；多陳述式指令碼會按原樣執行）。
 - `--interp` — 透過 Tier 0 VBC（Verum 位元組碼）直譯器執行（覆寫專案層級）。
 - `--aot` — 透過 LLVM AOT 編譯為原生碼並執行；與 `--interp` 互斥。
-- `--tier <interpret|aot|check>` — 明確的執行層級選擇器，覆寫 `[codegen].tier`。
+- `--tier <interpret|aot>` — 明確的執行層級選擇器，覆寫 `[codegen].tier`。
 - `-r, --release` — 在不變更所選層級的情況下以發行最佳化進行建置。
-- `--timings` — 印出各編譯階段的耗時。
+- `--timings` — 將實際執行路徑與耗時寫入 `stderr`，包括命中快取的情況。使用 AOT 時，計時在原生程式啟動前結束。
 - `--allow <SCOPE>`（可重複）— 新增指令碼權限授權（`<kind>[=<targets>]`，
   例如 `fs:read=./data`、`net=api.example.com:443`、`env=APP_MODE`）。
 - `--allow-all` — 無條件授與所有指令碼權限類型；與 `--deny-all` 互斥。
@@ -268,11 +285,14 @@ Verum 的靜態分析套件。可透過 `verum.toml` 中的 `[lint]` 區塊進�
 
 ### `verum doc` {#verum-doc}
 
-旗標：
-- `--open` — 在預設瀏覽器中開啟文件。
-- `--document-private-items`。
-- `--no-deps`。
-- `--format <html|markdown|json>`（預設 `html`）。
+請在專案根目錄執行。產生器從 `src/**/*.vr` 中的 `//!` 讀取模組概述，從 `///` 或 `@doc` 讀取說明。獨立的 `.md` 檔案不在處理範圍內。
+
+- `--format <html|markdown|md|json>` — 公開 API 的索引與模組頁面會寫入 `target/doc`。索引預設為 `index.html`，兩種 Markdown 寫法皆會產生 `index.md`，JSON 則產生 `index.json`。
+- `--document-private-items` — 納入私有宣告並另外輸出至 `target/doc-private`。請僅發布公開 API 的目錄。
+- `--open` — 產生成功後開啟索引。
+- `--no-deps` — 僅匯出目前的專案。這也是預設行為。
+
+文件問題會產生診斷訊息。若原始碼剖析失敗，系統會保留不完整的頁面（JSON 中標為 `"partial": true`），命令會傳回非零的結束代碼。產生器不會檢查範例的型別，也不會執行範例。驗證註記會記錄要求的驗證方式，證明結果須另行取得。
 
 ### `verum doc-render` {#verum-doc-render}
 
@@ -674,6 +694,8 @@ SMT 憑證檢視與配接器報告。結構檢視並不等同於邏輯證明重�
 - `--port <N>`（使用 `socket` 時必填）。
 - 語言功能特性覆寫。
 
+用戶端可將 `initializationOptions.verumStdlibSource` 設為 `true`。若 SDK 包含相符的原始碼且伺服器宣告支援 `capabilities.experimental.verumStdlibSource`，前往定義與 Peek 預覽即可開啟唯讀的 `verum-stdlib://<id>/core/…` 文件。要取得內容，請將伺服器傳回的原始 URI 傳給 `verum/stdlibSource`。
+
 ### `verum dap` {#verum-dap}
 
 除錯配接器。
@@ -753,8 +775,7 @@ Agent Protocol 服務（`stdout` 僅輸出協定訊框）。
 
 ### `verum diff-tiers <FILE>` {#verum-diff-tiers}
 
-透過在 Tier 0 VBC（Verum 位元組碼）直譯器與 Tier 1 LLVM AOT 後端兩者下執行 `.vr` 程式來判定層級對等性。
-若發現任何可觀測的差異，則以狀態碼 `3` 結束。
+先用 VBC 直譯器執行 `.vr` 檔案，再用 LLVM AOT 執行。若執行失敗、無法確認執行路徑或 `stdout` 有任何位元組不同，則傳回結束碼 `3`。
 
 旗標：
 - `--json` — 輸出機器可讀的對等性報告。

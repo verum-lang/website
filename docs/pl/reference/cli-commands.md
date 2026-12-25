@@ -4,7 +4,7 @@ title: Polecenia CLI
 description: "Dokumentacja Verum: Polecenia CLI."
 locale: "pl"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "8175476da94b581b"
+canonicalSha256: "9c4437e74f0dc59d"
 slug: "/pl/docs/reference/cli-commands"
 ---
 
@@ -75,6 +75,23 @@ Flagi:
 - `--deny-warnings`, `--strict-intrinsics`, `--strict-codegen`, `--lenient`.
 - `-D <lint>`, `-W <lint>`, `-A <lint>`, `-F <lint>`.
 
+Aby wymagać dokumentacji publicznego API i wykryć niespójności przed wygenerowaniem kodu, skompiluj projekt lub pojedynczy plik `.vr` z tymi opcjami.
+
+```bash
+verum build -D missing_docs -D missing_param_docs -D doc_integrity
+```
+
+| Kod | Reguła kompilacji | Domyślnie | Jak poprawić |
+| --- | --- | --- | --- |
+| `DOC001` | `missing_docs` | `-A` | Dodaj opis `///` nad deklaracją publiczną. |
+| `DOC002` | `doc_integrity` | `-W` | Odsyłacz taki jak `[Type](#Type)` musi wskazywać dokładnie jedną widoczną deklarację w tym samym module. |
+| `DOC003` | `doc_integrity` | `-W` | Po `@param` podaj nazwę parametru z deklaracji i jego opis w tym samym wierszu. Dla każdego parametru pozostaw tylko jeden wpis. |
+| `DOC004` | `missing_param_docs` | `-A` | Dla każdego nazwanego parametru dodaj `@param value opis`, używając nazwy z sygnatury. |
+| `DOC005` | `doc_integrity` | `-W` | Popraw składnię w bloku `verum,check`. Parser pomija zwykłe przykłady `verum`. |
+| `DOC006` | `doc_integrity` | `-W` | Nadaj każdej deklaracji publicznej unikatową kotwicę w dokumentacji. |
+
+`-A` wyłącza regułę, `-W` wyświetla ostrzeżenie, a `-D` i `-F` przerywają kompilację w razie naruszenia. Obowiązuje najsurowsze ustawienie. `-D warnings` zamienia ostrzeżenia w błędy bez włączania reguł wyłączonych przez `-A`.
+
 ### `verum run [FILE]` {#verum-run-file}
 
 Uruchamia pojedynczy plik `.vr` (domyślnie interpreter), katalog projektu (skonfigurowany
@@ -86,9 +103,9 @@ Flagi:
   w pamięci (czyste wyrażenia wypisują się automatycznie; skrypty wieloinstrukcyjne wykonują się dosłownie).
 - `--interp` — uruchamia przez interpreter VBC Poziomu 0 (nadpisuje poziom projektu).
 - `--aot` — kompiluje do kodu natywnego przez LLVM AOT i uruchamia; wyklucza się wzajemnie z `--interp`.
-- `--tier <interpret|aot|check>` — jawny selektor poziomu wykonania nadpisujący `[codegen].tier`.
+- `--tier <interpret|aot>` — jawny selektor poziomu wykonania nadpisujący `[codegen].tier`.
 - `-r, --release` — buduje z optymalizacjami wydania bez zmiany wybranego poziomu.
-- `--timings` — wypisuje czasy kompilacji dla poszczególnych faz.
+- `--timings` — wypisuje na `stderr` rzeczywisty tryb wykonania i czas trwania, również przy trafieniu w pamięć podręczną. W trybie AOT pomiar kończy się przed uruchomieniem programu natywnego.
 - `--allow <SCOPE>` (powtarzalna) — dodaje uprawnienie dla skryptu (`<kind>[=<targets>]`,
   np. `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
 - `--allow-all` — przyznaje bezwarunkowo każdy rodzaj uprawnień skryptu; wyklucza się wzajemnie z `--deny-all`.
@@ -280,11 +297,14 @@ posortowanej kolejności.
 
 ### `verum doc` {#verum-doc}
 
-Flagi:
-- `--open` — otwiera dokumentację w domyślnej przeglądarce.
-- `--document-private-items`.
-- `--no-deps`.
-- `--format <html|markdown|json>` (domyślnie `html`).
+Uruchom polecenie w katalogu głównym projektu. Generator czyta opis modułu z `//!` oraz opisy z `///` lub `@doc` w plikach `src/**/*.vr`. Pomija oddzielne pliki `.md`.
+
+- `--format <html|markdown|md|json>` — Indeks publicznego API i strony modułów trafiają do `target/doc`. Domyślna nazwa indeksu to `index.html`, dla obu wariantów Markdown `index.md`, a dla JSON `index.json`.
+- `--document-private-items` — Uwzględnia deklaracje prywatne i zapisuje wynik osobno w `target/doc-private`. Publikuj tylko katalog publicznego API.
+- `--open` — Otwiera indeks po pomyślnym wygenerowaniu dokumentacji.
+- `--no-deps` — Ogranicza eksport do bieżącego projektu. Takie jest ustawienie domyślne.
+
+Błędy w dokumentacji generują komunikaty diagnostyczne. Po błędzie składni kodu źródłowego pozostają niepełne strony (`"partial": true` w JSON), a polecenie zwraca niezerowy kod zakończenia. Generator nie sprawdza typów w przykładach ani ich nie uruchamia. Adnotacje wskazują żądane weryfikacje. Wyniki dowodzenia uzyskuje się osobno.
 
 ### `verum doc-render` {#verum-doc-render}
 
@@ -718,6 +738,8 @@ Flagi:
 - `--port <N>` (wymagane dla `socket`).
 - Nadpisania cech języka.
 
+Klient może ustawić `initializationOptions.verumStdlibSource` na `true`. Jeśli SDK zawiera odpowiednie źródła, a serwer zgłasza `capabilities.experimental.verumStdlibSource`, przejście do definicji i podgląd Peek mogą otworzyć dokument `verum-stdlib://<id>/core/…` tylko do odczytu. Aby pobrać treść przez `verum/stdlibSource`, użyj dokładnego URI zwróconego przez serwer.
+
 ### `verum dap` {#verum-dap}
 
 Adapter debuggera (Debug adapter).
@@ -799,9 +821,7 @@ Flagi:
 
 ### `verum diff-tiers <FILE>` {#verum-diff-tiers}
 
-Ocenia parytet poziomów, wykonując program `.vr` zarówno pod interpreterem
-VBC Poziomu 0, jak i pod backendem LLVM AOT Poziomu 1. Kończy działanie ze statusem `3` przy
-dowolnej obserwowalnej rozbieżności.
+Uruchamia plik `.vr` w interpreterze VBC, a następnie z użyciem LLVM AOT. Kod `3` oznacza błąd, niepotwierdzony tryb wykonania lub różnicę między bajtami w `stdout`.
 
 Flagi:
 - `--json` — emituje czytelny maszynowo raport parytetu.

@@ -4,7 +4,7 @@ title: CLI
 description: "Verum ドキュメント: CLI。"
 locale: "ja"
 canonicalId: "tooling/cli"
-canonicalSha256: "9700123094099f9e"
+canonicalSha256: "a111c350ac39e8c3"
 slug: "/ja/docs/tooling/cli"
 ---
 
@@ -27,7 +27,7 @@ verum deps list [--tree]
 
 ```bash
 verum build [--release] [--target TRIPLE] [--lto thin|full] [--timings]
-verum run [PATH] [-e EXPR] [--interp | --aot | --tier interpret|aot|check] \
+verum run [PATH] [-e EXPR] [--timings] [--interp | --aot | --tier interpret|aot] \
           [--allow SCOPE]... [--allow-all | --deny-all] [-- args...]
 verum check [PATH] [--workspace] [--parse-only] [--script]
 verum test  [--filter STR] [--exact] [--skip PAT] [--include-ignored] \
@@ -125,7 +125,7 @@ verum diff-tiers FILE [--json]        # 両ティアの結果が一致するか�
 
 **`verum arch query`** は、ATS-V-2 の推論優先原則におけるマシン向けクエリに答えます。すなわち、モジュールの*推論された*ケイパビリティサーフェス（行多相解決かつ推移的 — ヘルパーの `Network` はコールグラフを通じてモジュールサーフェスに到達し、マウントされた呼び出し先もモジュール境界を越えて解決されます）、宣言されている場合は `@arch_module` *ピン*、および両者の双方向判定 — **エスカレーション**（コードがピンを超過している）と **デッドライト**（ピン留めされているが行使されていない） — を返します。関数ごとのサマリには開いた行変数（名前付きケイパビリティ保持パラメータ）が含まれ、未解決のローカル呼び出しは*推測せずそのまま表面化*されます。`--json` は、コーディングエージェントが ask → patch → diff サイクルで消費する追記専用の機械向けスキーマを出力します。すべてのアトムはその由来（`computed`、または extern ピンおよびプロトコル `@max_shape` 宣言の引用元）を保持します。
 
-**`verum diff-tiers`** はティア同一性の判定ツールです。同一のプログラムを Tier 0（インタプリタ）と Tier 1（AOT）の両方で隔離されたサブプロセスとして実行し、プログラム出力と終了コードを比較し、異なる結果を欠陥以外の何物でもないとして扱います。判定は `identical` または最初の不一致行を示した `DIVERGENT` となり、不一致時にはデフォルトで CI を失敗させるため終了コード 3 を返します。1 つのバイトコードに対して 2 つの実行系を持つことは本言語の中核的な約束であり、このコマンドによりその約束を一時的な確認ではなく継続的に検証可能にします。
+**`verum diff-tiers`**はプログラムを 2 回実行します。同じ入力を使い、各実行の書き込み先を分けてください。両方の実行経路を確認でき、どちらも終了コード `0` で終了し、`stdout` がバイト単位で一致した場合にのみ `identical` と判定します。それ以外は `DIVERGENT` と判定し、終了コード `3` を返します。`--json` レポートの `reason` に理由、各実行の `route` に実行経路が表示されます。出力が異なる場合は最初に差がある行とバイトオフセットも確認できます。
 
 ## バイナリシェイプマニフェスト {#binary-shape-manifests}
 
