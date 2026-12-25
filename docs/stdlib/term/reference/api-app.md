@@ -1,13 +1,14 @@
 ---
 sidebar_position: 2
 title: API reference — app framework
-description: Model / Command / Subscription / run / run_async.
+description: Model, Command, Subscription, run, run_async, interactive prompts, and OSC 133 accessibility markers.
+status: unverified
+status_detail: "Model, Command, Subscription, run, run_async, prompts, and OSC 133 accessibility helpers are implemented in core.term.app; core-tests/term/app/prompt is currently unverified in INVENTORY.md."
 ---
 
 # API reference — application framework
 
-All symbols live in `core.term.app`; most are re-exported from
-`core.term.app.*`.
+All Layer 6 types and functions live in `core.term.app` (implemented across `core.term.app.{app, command, subscription, prompt, accessibility}`).
 
 ## `Model` protocol
 
@@ -15,10 +16,10 @@ All symbols live in `core.term.app`; most are re-exported from
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { none() }
+    fn init(&self) -> Command<Self.Msg> { Command.Noop }
     fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
     fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
+    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
     fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
     fn on_quit(&mut self) {}
 };
@@ -36,20 +37,20 @@ public type Command<Msg> is
     | Tick(Duration, fn() -> Msg)
     | Quit;
 
-// builders
-public fn none<Msg>() -> Command<Msg>
-public fn perform<Msg>(f: fn() -> Msg) -> Command<Msg>
-public fn task<Msg, F: AppFuture<Msg>>(fut: F) -> Command<Msg>
-public fn batch<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>
-public fn sequence<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>
-public fn tick<Msg>(delay: Duration, f: fn() -> Msg) -> Command<Msg>
-public fn quit<Msg>() -> Command<Msg>
+// Free-function builders (re-exported by core.term.app)
+public fn none<Msg>() -> Command<Msg>;
+public fn perform<Msg>(f: fn() -> Msg) -> Command<Msg>;
+public fn task<Msg, F: AppFuture<Msg>>(fut: F) -> Command<Msg>;
+public fn batch<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>;
+public fn sequence<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>;
+public fn tick<Msg>(delay: Duration, f: fn() -> Msg) -> Command<Msg>;
+public fn quit<Msg>() -> Command<Msg>;
 
-// combinators
+// Combinators
 implement<Msg> Command<Msg> {
-    fn is_noop(&self) -> Bool
-    fn and(self, other: Command<Msg>) -> Command<Msg>    // fan-out; absorbs Noop
-    fn then(self, other: Command<Msg>) -> Command<Msg>   // serial; flattens Sequence
+    public fn is_noop(&self) -> Bool;
+    public fn and(self, other: Command<Msg>) -> Command<Msg>;   // fan-out; absorbs Noop
+    public fn then(self, other: Command<Msg>) -> Command<Msg>;  // serial; flattens Sequence
 }
 ```
 
@@ -64,21 +65,26 @@ public type Subscription<Msg> is
     | StreamSub(Heap<dyn AppStream<Msg>>)
     | Batch(List<Subscription<Msg>>);
 
-public fn none<Msg>() -> Subscription<Msg>
-public fn interval<Msg>(period: Duration, f: fn() -> Msg) -> Subscription<Msg>
-public fn every<Msg>(period: Duration, f: fn(Instant) -> Msg) -> Subscription<Msg>
-public fn once<Msg>(delay: Duration, f: fn() -> Msg) -> Subscription<Msg>
-public fn from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>
-public fn batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>
+// Free-function builders as re-exported by `core.term.app`:
+public fn sub_none<Msg>() -> Subscription<Msg>;
+public fn interval<Msg>(period: Duration, f: fn() -> Msg) -> Subscription<Msg>;
+public fn every<Msg>(period: Duration, f: fn(Instant) -> Msg) -> Subscription<Msg>;
+public fn once<Msg>(delay: Duration, f: fn() -> Msg) -> Subscription<Msg>;
+public fn sub_from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>;
+public fn sub_batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>;
 ```
+
+:::note{title="Subscription builder aliases in `core.term.app`"}
+`core.term.app.subscription` defines `none`, `from_stream`, and `batch`. The umbrella `core.term.app` re-exports them as **`sub_none`**, **`sub_from_stream`**, and **`sub_batch`** so they do not collide with `core.term.app.command.{none, batch}`.
+:::
 
 ## Entry points
 
 ```verum
-/// Synchronous entry — blocks on the async runtime internally.
+/// Synchronous entry — drives the async runtime internally.
 public fn run<M: Model>(model: M) -> IoResult<()>;
 
-/// Async entry — integrates with user futures via select / join.
+/// Async entry — integrates with caller futures via select / join.
 public async fn run_async<M: Model>(model: M) -> IoResult<()>;
 ```
 
@@ -92,27 +98,16 @@ public fn multi_select(message: Text, options: &List<Text>) -> IoResult<List<Int
 public fn password(message: Text) -> IoResult<Text>;
 ```
 
-An interactive prompt renders a frame before reading the next key event from
-standard input. On exit it attempts to restore the terminal. Setup,
-drawing and input failures propagate through `IoResult`. If an answer
-was accepted or cancelled, a restoration failure is returned to the caller.
+An interactive prompt renders a frame before reading key events from standard input and restores the terminal on exit. Setup, drawing, input, and terminal-restoration failures propagate through `IoResult`.
 
-Both selection functions return zero-based indices. Empty options yield
-`Maybe.None` or an empty list immediately. Escape returns the same
-values. In `confirm`, Enter, Escape and `n` answer `false`, while `y`
-answers `true`. Both letters also accept uppercase.
+- `select` and `multi_select` return zero-based indices; empty option lists return `Maybe.None` or an empty list immediately without opening the terminal. Pressing Escape cancels with the same empty result.
+- In `confirm`, Enter, Escape, `n`, and `N` answer `false`; `y` and `Y` answer `true`.
+- `input` and `password` use the grapheme-boundary approximation (moving and deleting a base character together with its combining mark, and displaying one mask glyph per cluster in `password`). Enter accepts; Escape returns empty text.
+- Because Escape, Alt chords, and arrow sequences share the `0x1B` lead byte, the prompt reader waits up to 30 ms for a follow-up byte before treating a bare Escape as cancellation.
 
-`input` and `password` use the text widget's grapheme-boundary
-approximation. For example, they move and delete a letter with its
-combining accent together, and `password` displays one mask glyph for
-that pair. Enter returns the edited text and an Escape event returns empty
-text.
+## Accessibility (`core.term.app.accessibility`)
 
-A terminal can send the same initial byte for Escape, Alt and arrow keys.
-The event reader waits up to 30 milliseconds for the next byte. Pressing
-Escape on its own cancels the prompt after that interval.
-
-## Accessibility
+`core.term.app` re-exports `SemanticZone`, `Politeness`, and `write_semantic_zone`. The four convenience `mark_*` helpers are mounted directly from `core.term.app.accessibility`:
 
 ```verum
 public type SemanticZone is
@@ -126,12 +121,10 @@ public type SemanticZone is
 public type Politeness is Off | Polite | Assertive;
 
 public fn write_semantic_zone(writer: &mut (dyn EscapeWriter), zone: SemanticZone) -> IoResult<()>;
-public fn mark_prompt_start(writer: &mut (dyn EscapeWriter))      -> IoResult<()>;
-public fn mark_command_input(writer: &mut (dyn EscapeWriter))     -> IoResult<()>;
-public fn mark_command_output(writer: &mut (dyn EscapeWriter))    -> IoResult<()>;
+public fn mark_prompt_start(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
+public fn mark_command_input(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
+public fn mark_command_output(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
 public fn mark_command_end(writer: &mut (dyn EscapeWriter), exit_code: Int) -> IoResult<()>;
 ```
 
-These emit OSC 133 sequences; integrating shells (`iTerm`, `WezTerm`,
-`Ghostty`, `Kitty`) use them for scrollback semantics and screen-reader
-integration.
+These emit OSC 133 sequences consumed by shells and terminal emulators (iTerm2, WezTerm, Ghostty, Kitty) for prompt jumping, command-output selection, and screen-reader navigation.

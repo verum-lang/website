@@ -2,6 +2,8 @@
 sidebar_position: 4
 title: Rendering
 description: Cells, buffers, diff, synchronized output — how a frame becomes terminal bytes.
+status: unverified
+status_detail: "Conceptual guide to core.term.render; core-tests/term/render/{diff, graphics, viewport} remain unverified in INVENTORY.md."
 ---
 
 # Rendering

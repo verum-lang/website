@@ -2,6 +2,8 @@
 sidebar_position: 1
 title: Architecture
 description: The seven-layer architecture of the Verum TUI framework and why it's organised that way.
+status: unverified
+status_detail: "Architectural concept guide for core.term; per-module conformance is tracked on the core.term reference pages."
 ---
 
 # Architecture

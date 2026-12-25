@@ -2,6 +2,8 @@
 sidebar_position: 4
 title: API reference — style
 description: Color, Rgb, Hsl, Style, Modifier, Theme, ColorProfile.
+status: regression-only
+status_detail: "core-tests/term/style/color carries regression-only coverage under the interpreter; modifier, theme, and profile suites remain unverified."
 ---
 
 # API reference — style & color

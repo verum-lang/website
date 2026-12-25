@@ -2,9 +2,13 @@
 sidebar_position: 5
 title: cipher — AES + ChaCha20
 description: Block cipher (AES) and stream cipher (ChaCha20) primitives. Used internally by the AEAD constructions; rarely used directly.
+status: unverified
+status_detail: "Ring 1.5 (byte-primitive). Pure-Verum AES-128/256 and ChaCha20 implementations. Conformance suites remain unverified in the inventory; single-block AES FIPS 197 vectors pass on interpreter and AOT, and ChaCha20 passes under the interpreter."
 ---
 
 # `core.security.cipher` — symmetric ciphers
+
+**Ring 1.5 (`byte-primitive`) — Pure-Verum AES-128/256 block cipher and ChaCha20 stream cipher**
 
 ## Two ciphers, both used through AEAD
 
@@ -257,7 +261,7 @@ reduction polynomial for AES is `x^8 + x^4 + x^3 + x + 1` (= `0x11b` as
 a 9-bit value). `xtime` shifts left by 1, masks to 8 bits, tests the
 high bit (`b & 0x80`), and conditionally XORs `0x1B` when set.
 
-### Side channels
+### Side channels {#side-channels}
 
 `core/security/cipher/aes.vr` ships the pure-Verum reference
 implementation using 256-byte lookup tables (`SBOX` and `INV_SBOX`) and
@@ -275,9 +279,8 @@ which uses only constant-time ARX operations.
 ### Test vectors — FIPS 197 Appendix C
 
 Single-block AES-128 (FIPS 197 Appendix C.1) and AES-256 (Appendix C.3)
-encrypt/decrypt round-trip vectors are verified in
-`vcs/specs/L1-core/security/aes_block_kat.vr`, alongside AES-GCM surface
-checks in `vcs/specs/L1-core/security/aes_gcm.vr`.
+encrypt/decrypt round-trip vectors match the published FIPS 197 outputs
+on both interpreter and AOT execution.
 
 ---
 
@@ -407,7 +410,7 @@ QUIC enforce the 2^32 × 64-byte maximum plaintext per nonce so a
 counter never wraps under the same key/nonce pair). The nonce stays
 fixed for the whole message.
 
-### Side channels
+### ChaCha20 side-channel profile
 
 ChaCha20 is natively constant-time in software — no table lookups, no
 branches on secrets. `core/security/cipher/chacha20.vr` implements the
@@ -417,7 +420,7 @@ hardware.
 
 ### Test vectors — RFC 8439 §2.3.2
 
-```
+```text
 key   = 00010203040506070809...1f (32 bytes, ascending)
 nonce = 000000090000004a00000000
 counter = 1
@@ -425,9 +428,6 @@ block =
     10f1e7e4d13b5915500fdd1fa32071c4 c7d1f4c733c068030422aa9ac3d46c4e
     d2826446079faa0914c2d705d98b02a2 b5129cd1de164eb9cbd083e8a2503c4e
 ```
-
-See `vcs/specs/L1-core/security/chacha20_poly1305.vr` for the ChaCha20
-and ChaCha20-Poly1305 surface checks.
 
 ---
 

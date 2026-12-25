@@ -2,6 +2,8 @@
 sidebar_position: 5
 title: Listener — accept loop, two-phase shutdown, SO_REUSEPORT
 description: TCP listener with shared accept loop, ConnectionRunner protocol for plain HTTP/1.1 and TLS variants, graceful drain plus hard-stop, per-connection task isolation, concurrency budget enforcement.
+status: unverified
+status_detail: "Accept loop, ConnectionRunner, PlainHttp1Runner, two-phase drain/shutdown, and SO_REUSEPORT binding are implemented in core.net.weft.listener; full native serving and shutdown lifecycle require separate validation."
 ---
 
 # `core.net.weft.listener`
@@ -143,7 +145,7 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     public fn shutdown_token(&self) -> CancellationToken
     public fn drain_handle(&self) -> Shared<AtomicBool>
 
-    /// Phase-1 shutdown: stop accepting new connections, signal
+    /// Graceful drain: stop accepting new connections and signal
     /// keep-alive connections to stamp `Connection: close` next.
     public fn begin_drain(&self)
 
@@ -167,7 +169,7 @@ that has no `Clone` implementation.
 
 ## Two-phase shutdown
 
-Phase 1 — `begin_drain()`:
+Stage 1 — `begin_drain()`:
 
 - `draining` flag flips to `true`.
 - Accept loop checks the flag at the top of each iteration and breaks.
@@ -175,7 +177,7 @@ Phase 1 — `begin_drain()`:
   HTTP/1.1 message and stamp `Connection: close` on the response,
   so the client cleanly disconnects after one more roundtrip.
 
-Phase 2 — `shutdown()`:
+Stage 2 — `shutdown()`:
 
 - Calls `begin_drain()`.
 - Cancels the cancellation token.
@@ -225,14 +227,11 @@ connection sees it on its next `.await` — `read_cancellable`,
 token. These are the intended propagation boundaries; full native
 shutdown and cleanup correctness remain subject to the coverage limits above.
 
-## Status
+## Known limitations
 
-- **Implementation surface**: accept loop, drain and `SO_REUSEPORT` bind.
-- **Conformance**: the `graceful_shutdown` and `slow_loris_pool_exhaustion`
-  suites contain the lifecycle controls. The focused atomic and HTTP checks
-  above do not establish full native serving or shutdown correctness.
-- **Out of scope for current release**: io_uring multi-shot accept,
-  registered buffers and zero-copy send require additional kernel intrinsics.
+- Focused atomic and interpreter HTTP controls do not establish full native serving or shutdown correctness (see caution above).
+- `io_uring` multi-shot accept, registered fixed buffers, and zero-copy send require additional kernel intrinsics on Linux.
+- eBPF connection-ID routing for zero-drop blue/green UDP/QUIC restarts is not implemented.
 
 ## Related documentation
 

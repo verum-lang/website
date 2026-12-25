@@ -1,61 +1,136 @@
 ---
 sidebar_position: 27
 title: storage
-description: Abstract object-store subsystem — ObjectStore protocol + concrete adapters (S3-compatible today; GCS / Azure Blob / local-filesystem future).
+description: Backend-agnostic object-storage subsystem — ObjectStore protocol, metadata and request options, StorageError taxonomy, and S3-compatible SigV4 client.
 status: regression-only
 ---
 
-# `core.storage` — Abstract object-storage subsystem
+# `core.storage` — Object storage
 
-`core.storage` provides a backend-agnostic object-store interface
-(S3-style get / put / head / delete / list / presign). Consumers
-program against the `ObjectStore` protocol and pick a concrete
-adapter at construction time.
+`core.storage` provides a backend-agnostic object-storage interface at **Ring 5 (domain)** covering single-shot `put`, `get`, `head`, `delete`, continuation-paginated `list`, bucket readiness `head_bucket`, and local time-limited `presign`.
 
-Same composition discipline as `core.cache` and `core.search`:
-protocol-level concerns (object metadata, errors, options) live in
-`types.vr`; adapters delegate to engine-specific code (`core.storage.s3`
-for any S3-compatible backend: AWS S3, MinIO, Cloudflare R2,
-Wasabi, Backblaze B2; future adapters for GCS, Azure Blob,
-local-filesystem).
+Application code composes against the `ObjectStore` protocol and selects a concrete adapter — currently `S3Client<C>` in `core.storage.s3` for AWS S3, MinIO, Cloudflare R2, Wasabi, Backblaze B2, and other S3-compatible gateways — at construction time.
 
-## Layout
+Mount protocol types and option constructors from the root (`mount core.storage.{ObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`) and S3 client/signing primitives from `core.storage.s3` or `core.storage.s3.signing`.
 
-| File | What's in it |
-|---|---|
-| `mod.vr` | re-exports |
-| `types.vr` | `ObjectStore` protocol + Metadata / Error / Options model |
-| `s3/` | S3-compatible adapter (AWS sigv4, MinIO, R2, Wasabi, B2) |
+## Quick start
 
-## Object metadata and request options
+```verum
+mount core.net.http.HttpClient;
+mount core.storage.{
+    GetOptions, ListOptions, ObjectStore, PutOptions, StorageError,
+    get_options_default, presign_options_get, put_options_default,
+};
+mount core.storage.s3.{AwsCredentials, S3Client, s3_client, s3_config};
 
-`ObjectMetadata.new(key, content_length, content_type, etag, last_modified, user_metadata)`
-returns `Result<ObjectMetadata, StorageError>`. A backend supplies a byte count of
-zero or greater and an `Rfc3339Time` modification time. Callers read them with
-`content_length()` and `last_modified()`. The other accessors are `key()`,
-`content_type()`, `etag()` and `user_metadata()`. Treat the ETag as an opaque
-value supplied by the backend.
+async fn upload_and_share<C: HttpClient>(http: C) -> Result<Text, StorageError> {
+    let creds = AwsCredentials.new("AKIAEXAMPLE", "secret-key");
+    let cfg = s3_config("https://minio.local:9000", "us-east-1", "artifacts", creds)
+        .with_path_style(true);
+    let store: S3Client<C> = s3_client(cfg, http);
 
-The S3 listing reads size and modification time from the service. PUT, GET
-and HEAD currently report the client clock as the modification time. A ranged
-GET reports the byte count of the response body. HEAD reports zero when the
-service omits Content-Length.
+    // 1. Verify bucket reachability and credentials at startup.
+    store.head_bucket().await?;
 
-`UserMetadata` stores text values under ASCII case-insensitive names.
-`insert("Owner", "first")` and `insert("OWNER", "second")` address the same
-entry. Use `get(&name)` for lookup or `as_map()` for read-only iteration.
-The S3 adapter adds the `x-amz-meta-` prefix on upload.
+    // 2. Upload with create-only precondition and case-insensitive user metadata.
+    let mut put_opts: PutOptions = put_options_default();
+    put_opts.content_type = "text/plain";
+    put_opts.if_none_match = true;
+    put_opts.user_metadata.insert("Owner", "release-bot");
 
-| Request | Construction and constraints |
-|---|---|
-| PUT | `put_options_default()` selects `application/octet-stream`. Set `content_type`, `user_metadata`, `if_none_match` for create-only writes, or `if_match_etag` for a conditional overwrite. |
-| GET | `get_options_default()` requests the whole object. `with_range(start, end_inclusive)` accepts `0 <= start <= end_inclusive` and returns a `Result`. Read the range with `byte_range()` and set `if_none_match` for an ETag condition. |
-| LIST | `ListOptions.new(max_keys)` accepts 1 through 1000. The optional fields are `prefix`, `delimiter` and `continuation_token`. `max_keys()` reads back the limit. |
-| Presign | `PresignOptions.new(method, expires_seconds)` accepts 1 through 604800 seconds. The methods are `Get`, `Put`, `Head` and `Delete`. `presign_options_get(seconds)` returns the same checked result for GET. Query overrides go in `extra_query`. |
+    let payload: List<Byte> = "hello object store".as_bytes().to_list();
+    let meta = store.put(&"releases/v1/notes.txt", &payload, &put_opts).await?;
+    assert_eq(meta.content_length(), payload.len());
 
-`ListPage.objects` contains object metadata and `ListPage.common_prefixes`
-contains the groups selected by a delimiter. Pass the opaque `next_token`
-back on the following call. `None` ends the listing.
+    // 3. Ranged download (inclusive byte offsets).
+    let get_opts: GetOptions = get_options_default().with_range(0, 4)?;
+    let (_, slice) = store.get(&"releases/v1/notes.txt", &get_opts).await?;
+    assert_eq(slice.len(), 5);
+
+    // 4. Synchronous local SigV4 presigned GET URL (valid for 15 minutes).
+    let presign_opts = presign_options_get(900)?;
+    store.presign(&"releases/v1/notes.txt", &presign_opts)
+}
+```
+
+## Module layout
+
+| Module | Exports |
+| --- | --- |
+| `core.storage` | Root re-exports of `ObjectStore`, `StorageError`, `ObjectMetadata`, `UserMetadata`, options, `ListPage`, and default constructors. |
+| `core.storage.types` | Protocol definition, metadata carriers, validated option builders, and `StorageError`. |
+| `core.storage.s3` | Re-exports `S3Config`, `S3Client`, `s3_config`, `s3_client`, `sign_request`, `sigv4_presign`, and `AwsCredentials`. |
+| `core.storage.s3.client` | `S3Config`, `S3Client<C: HttpClient>`, `s3_config`, `s3_client`, and `ObjectStore` implementation. |
+| `core.storage.s3.signing` | `SignedHeaders`, `sign_request`, `presign`, and re-exported `AwsCredentials` (from `core.security.aws_credentials`). |
+
+## `ObjectStore` protocol
+
+```verum
+public type ObjectStore is protocol {
+    async fn put(
+        &self,
+        key:     &Text,
+        data:    &List<Byte>,
+        options: &PutOptions,
+    ) -> Result<ObjectMetadata, StorageError>;
+
+    async fn get(
+        &self,
+        key:     &Text,
+        options: &GetOptions,
+    ) -> Result<(ObjectMetadata, List<Byte>), StorageError>;
+
+    async fn head(&self, key: &Text) -> Result<ObjectMetadata, StorageError>;
+
+    async fn delete(&self, key: &Text) -> Result<(), StorageError>;
+
+    async fn list(&self, options: &ListOptions) -> Result<ListPage, StorageError>;
+
+    fn presign(
+        &self,
+        key:     &Text,
+        options: &PresignOptions,
+    ) -> Result<Text, StorageError>;
+
+    async fn head_bucket(&self) -> Result<(), StorageError>;
+};
+```
+
+:::note{title="presign is synchronous"}
+Six `ObjectStore` methods perform network I/O and are `async fn`, while `presign` is a **synchronous** `fn`: it computes a time-limited signed URL locally using SHA-256 and HMAC-SHA-256 with no network round-trip.
+:::
+
+- `put` uploads a buffered `List<Byte>` in a single request.
+- `delete` is idempotent and succeeds even if the key does not exist.
+- `head_bucket` probes bucket existence and credentials (suitable for startup readiness checks).
+
+## Metadata and request options
+
+### `UserMetadata` and `ObjectMetadata`
+
+`UserMetadata` derives `Eq` and `Debug` (plus manual `Clone`) and normalizes metadata keys with ASCII lowercase lookup: `insert("Owner", "a")` followed by `insert("OWNER", "b")` updates the same entry.
+
+| Type / Method | Signature | Description |
+| --- | --- | --- |
+| `UserMetadata.new` | `fn new() -> UserMetadata` | Create an empty case-insensitive metadata map. |
+| `UserMetadata.insert` | `fn insert(&mut self, name: Text, value: Text)` | Store `value` under `name.to_ascii_lowercase()`. |
+| `UserMetadata.get` | `fn get(&self, name: &Text) -> Maybe<Text>` | Case-insensitive lookup. |
+| `UserMetadata.as_map` | `fn as_map(&self) -> &Map<Text, Text>` | Borrow the normalized key-value map. |
+| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Rfc3339Time, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | Validate `content_length >= 0` (rejecting negative values with `StorageError.Backend`). |
+| `ObjectMetadata` accessors | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> &Rfc3339Time`, `user_metadata() -> &UserMetadata` | Borrow or read stored metadata fields (`@derive(Eq, Clone, Debug)`). Treat `etag` as an opaque backend token. |
+
+### Option types and pagination
+
+| Type | Constructor / Methods | Fields & constraints |
+| --- | --- | --- |
+| `PutOptions` | `put_options_default()` | Public `content_type` (default `"application/octet-stream"`), `user_metadata`, `if_none_match: Bool` (create-only `If-None-Match: *`), `if_match_etag: Maybe<Text>` (optimistic-concurrency overwrite). |
+| `GetOptions` | `get_options_default()`, `with_range(mut self, start: Int, end_inclusive: Int) -> Result<GetOptions, StorageError>`, `byte_range(&self) -> Maybe<(Int, Int)>` | Private `range` (requires `0 <= start <= end_inclusive`, else `InvalidOptions`); public `if_none_match: Maybe<Text>`. |
+| `ListOptions` | `ListOptions.new(max_keys: Int) -> Result<ListOptions, StorageError>`, `max_keys(&self) -> Int` | Public `prefix: Maybe<Text>`, `delimiter: Maybe<Text>`, `continuation_token: Maybe<Text>`; private `max_keys: Int { >= 1, <= 1000 }` (out-of-range returns `InvalidOptions`). |
+| `ListPage` | *(record literal)* | Public `objects: List<ObjectMetadata>`, `common_prefixes: List<Text>`, `next_token: Maybe<Text>` (`Maybe.None` when listing is exhausted). |
+| `PresignMethod` | `Get`, `Put`, `Head`, `Delete` | `@derive(Eq, Clone, Debug)`. |
+| `PresignOptions` | `PresignOptions.new(method: PresignMethod, expires_seconds: Int) -> Result<PresignOptions, StorageError>`, `presign_options_get(expires_seconds: Int)`, `expires_seconds(&self) -> Int` | Public `method: PresignMethod`, `extra_query: Map<Text, Text>`; private `expires_seconds: Int { >= 1, <= 604800 }` (1 second to 7 days). |
+
+Pagination forwards `previous.next_token` directly into the next `ListOptions`:
 
 ```verum
 mount core.storage.{ListOptions, ListPage, StorageError};
@@ -63,78 +138,76 @@ mount core.storage.{ListOptions, ListPage, StorageError};
 fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
     let mut options = ListOptions.new(1000)?;
     options.continuation_token = previous.next_token.clone();
-    Ok(options)
+    Result.Ok(options)
 }
 ```
 
-## Storage errors
+## Error taxonomy
 
-`StorageError.InvalidOptions` carries the reason an invalid range, page size
-or expiry was rejected. A negative object length from an adapter produces
-`StorageError.Backend`. The other cases are `NotFound`, `AccessDenied`,
-`Network`, `InvalidKey`, `TooLarge { size, limit }`, `Conflict` and
-`ChecksumMismatch { expected, computed }`. S3 maps HTTP 409 and 412 on
-a conditional PUT to `Conflict`.
+`StorageError` implements `Display` and `Debug` (it does not implement `PartialEq` or `Eq`):
 
-## ObjectStore protocol
+| Variant | Payload | Meaning |
+| --- | --- | --- |
+| `NotFound` | `(Text)` | Object or bucket does not exist (S3 HTTP 404 on `get`, `head`, `head_bucket`). |
+| `AccessDenied` | `(Text)` | Authorization or credential failure (S3 HTTP 403 on `put`, `head_bucket`). |
+| `Network` | `(Text)` | Transport or `HttpClient` failure. |
+| `InvalidKey` | `(Text)` | Key violates backend naming constraints. |
+| `InvalidOptions` | `(Text)` | Invalid byte range, `max_keys`, `expires_seconds`, endpoint URL, or bucket name. |
+| `TooLarge` | `{ public size: Int, public limit: Int }` | Payload exceeds backend single-request limit. |
+| `Conflict` | `(Text)` | Precondition failed (S3 HTTP 409 or 412 on conditional `put`). |
+| `ChecksumMismatch` | `{ public expected: Text, public computed: Text }` | Integrity digest mismatch. |
+| `Backend` | `(Text)` | Unmapped HTTP error, signing failure, negative length, or malformed XML response. |
 
-```verum
-public type ObjectStore is protocol {
-    async fn put(&self, key: &Text, data: &List<Byte>, options: &PutOptions)
-        -> Result<ObjectMetadata, StorageError>;
-    async fn get(&self, key: &Text, options: &GetOptions)
-        -> Result<(ObjectMetadata, List<Byte>), StorageError>;
-    async fn head(&self, key: &Text)
-        -> Result<ObjectMetadata, StorageError>;
-    async fn delete(&self, key: &Text)
-        -> Result<(), StorageError>;
-    async fn list(&self, options: &ListOptions)
-        -> Result<ListPage, StorageError>;
-    fn presign(&self, key: &Text, options: &PresignOptions)
-        -> Result<Text, StorageError>;
-    async fn head_bucket(&self)
-        -> Result<(), StorageError>;
-};
-```
+## S3-compatible adapter and SigV4 (`core.storage.s3`)
 
-`put` buffers a `List<Byte>` in a single request. `delete` is idempotent on
-S3. `head_bucket` issues a bucket-level readiness request. `presign` computes
-a time-limited URL locally using SHA-256 and HMAC-SHA-256.
+### `S3Config`, `S3Client`, and `AwsCredentials`
 
-Build an S3 client with `s3_config(endpoint, region, bucket, credentials)`
-and `s3_client(config, http)`. The default puts the bucket in the hostname.
-Use `config.with_path_style(true)` to put the bucket in the path for a
-gateway. Object keys are raw text. The client encodes their UTF-8 bytes,
-preserves slashes, and uses the resulting path and authority for both the
-URL and its signature. A literal percent sign in a key is encoded as
-`%25`. Transport settings belong to the supplied `HttpClient`.
+| Item | Signature | Description |
+| --- | --- | --- |
+| `AwsCredentials.new` | `fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials` | Long-lived IAM credentials (`Debug` renders `"AwsCredentials([redacted])"`). |
+| `AwsCredentials.with_session_token` | `fn with_session_token(mut self, t: Text) -> AwsCredentials` | Attach an STS / IRSA / IMDSv2 session token (`x-amz-security-token`). |
+| `AwsCredentials.access_key_id` | `fn access_key_id(&self) -> &Text` | Borrow the access key ID. |
+| `s3_config` | `fn s3_config(endpoint: Text, region: Text, bucket: Text, creds: AwsCredentials) -> S3Config` | Build an S3 configuration defaulting to virtual-hosted addressing (`<bucket>.<authority>`). |
+| `S3Config.with_path_style` | `fn with_path_style(mut self, enabled: Bool) -> S3Config` | Enable path-style addressing (`<endpoint>/<bucket>/<key>`) for MinIO or S3 gateways. |
+| `s3_client` | `fn s3_client<C: HttpClient>(config: S3Config, http: C) -> S3Client<C>` | Construct an `ObjectStore` adapter backed by `http`. |
 
-For custom requests, `core.storage.s3.signing.sign_request` returns
-`SignedHeaders`. Use `as_map()` to inspect them or `apply_to(&mut headers)`
-to attach them. Supply a lowercase `host` header and a UTC timestamp in
-`YYYYMMDDTHHMMSSZ` form. `AwsCredentials.new(id, secret)` constructs the
-credentials. `with_session_token(token)` adds an STS token to the signing
-inputs. Header and query signatures are checked against the published S3
-examples. [Header example](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-header-based-auth.html)
-and [query example](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sigv4-query-string-auth.html).
+Object keys are passed as raw text: `S3Client` percent-encodes UTF-8 bytes once, preserves `/` separators, encodes literal `%` as `%25`, and applies the exact same authority and canonical path to both the outgoing request URL and the SigV4 signature. On upload, `UserMetadata` entries are sent with the `x-amz-meta-` header prefix; on `get` and `head`, `x-amz-meta-*` response headers are stripped and restored into `ObjectMetadata.user_metadata()`.
+
+### Low-level AWS Signature V4 signing (`core.storage.s3.signing`)
+
+For custom AWS REST requests outside `ObjectStore`, call the SigV4 helpers directly (verified against the AWS [header auth](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-header-based-auth.html) and [query auth](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-query-string-auth.html) test vectors):
+
+| Item | Signature | Notes |
+| --- | --- | --- |
+| `sign_request` | `fn sign_request(method: &Text, url_path: &Text, query_pairs: &List<(Text, Text)>, req_headers: &Map<Text, Text>, body: &List<Byte>, creds: &AwsCredentials, region: &Text, service: &Text, now_iso8601_basic: &Text) -> Result<SignedHeaders, Text>` | Requires a lowercase `"host"` entry in `req_headers` and UTC `YYYYMMDDTHHMMSSZ` timestamp. Produces `authorization`, `x-amz-date`, `x-amz-content-sha256`, and optional `x-amz-security-token`. |
+| `SignedHeaders.as_map` / `apply_to` | `fn as_map(&self) -> &Map<Text, Text>`, `fn apply_to(&self, target: &mut Map<Text, Text>)` | Inspect or merge the signed headers onto an outgoing header map. |
+| `presign` *(re-exported as `sigv4_presign` in `core.storage.s3`)* | `fn presign(method: &Text, url_path: &Text, base_query_pairs: &List<(Text, Text)>, host: &Text, creds: &AwsCredentials, region: &Text, service: &Text, now_iso8601_basic: &Text, expires_seconds: Int) -> Result<List<(Text, Text)>, Text>` | Computes SigV4 query parameters (`UNSIGNED-PAYLOAD`, signing `host`) valid for `1..=604800` seconds. |
+
+## Current limitations
+
+- **Single-shot `put`:** `S3Client.put` buffers the full `List<Byte>` in one HTTP `PUT`; multipart upload is not implemented.
+- **Modification timestamps:** `list` parses the service's RFC 3339 `<LastModified>` timestamp from XML. `put`, `get`, and `head` currently report the client UTC clock because HTTP IMF-fixdate header parsing is not yet wired.
+- **Content-Length reporting:** A ranged `get` reports the response body byte length; `head` reports `0` when the server omits `Content-Length`.
 
 ## Status
 
 | File | Status | Notes |
-|---|---|---|
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — checked public construction, metadata lookup, pagination and invalid inputs. |
-| `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — header and presigned GET vectors, session-signed binary PUT and invalid signing inputs; inventory status is `unverified`. |
+| --- | --- | --- |
+| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — checked construction, case-insensitive metadata, pagination, `PresignMethod`, and `StorageError` formatting. |
+| `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — SigV4 header, presigned GET, STS session PUT, and invalid-input vectors. |
+| `s3/client.vr` | **unverified** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — S3 target addressing, key encoding, request signing, and `ObjectStore` adapter behavior. |
 
 ## Adapter contract for new backends
 
-1. Add `core/storage/<backend>/` with `mod.vr`.
-2. Implement `ObjectStore` for `<Backend>Adapter`.
-3. Map backend-native errors → `StorageError` variants. Use
-   `StorageError.Backend(msg)` for unmappable cases — never
-   silently swallow.
-4. Surface continuation-based pagination via `ListPage.next_token`;
-   one full backend list-call per `list()` invocation. NEVER
-   server-side-buffer the full key set.
-5. Add a regression test under `core-tests/storage/<backend>/`
-   exercising the full protocol surface against a backend stub
-   that returns both successful responses and service errors.
+1. Place the adapter under `core/storage/<backend>/` with `mod.vr` and implement `ObjectStore`.
+2. Map native service errors to `StorageError` variants, using `StorageError.Backend(msg)` for unmappable errors rather than swallowing them.
+3. Preserve continuation-based pagination via `ListPage.next_token` (one backend list call per `list()` invocation — never buffer an entire bucket in memory).
+4. Add a regression suite under `core-tests/storage/<backend>/` exercising both success and error responses against a backend stub.
+
+## See also
+
+- [`core.net`](/docs/stdlib/net) — `HttpClient`, `Request`, `Response`, and URL percent-encoding.
+- [`core.security`](/docs/stdlib/security) — `AwsCredentials` and cryptographic primitives.
+- [`core.time`](/docs/stdlib/time) — `Rfc3339Time` parsing and ISO 8601 basic formatting.
+- [`core.cache`](/docs/stdlib/cache) — cache protocol sharing the same adapter discipline.
+- [`core.search`](/docs/stdlib/search) — search protocol sharing the same adapter discipline.

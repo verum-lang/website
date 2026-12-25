@@ -1,223 +1,125 @@
 ---
 sidebar_position: 3
 title: QPACK header compression (RFC 9204)
-description: Static + dynamic table, prefixed-integer encoding, Huffman codec, encoder / decoder stream instructions, and field sections.
+description: Static and dynamic tables, prefixed-integer encoding, Huffman codec, encoder and decoder stream instructions, and field section APIs.
+status: unverified
+status_detail: "core.net.http3.qpack session adapters are stable in core-tests/net/http3/qpack; granular core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} suites remain unverified in INVENTORY.md."
 ---
 
 # QPACK — RFC 9204
 
-QPACK is the HPACK variant adapted for HTTP/3's out-of-order stream
-delivery. Unlike HPACK's in-stream dynamic table updates, QPACK
-isolates table mutations onto separate *encoder* and *decoder* streams
-so field sections on request streams can reference the table without
-creating head-of-line blocking.
+QPACK adapts HPACK for HTTP/3's out-of-order QUIC streams. Instead of mutating the dynamic table inline inside request header blocks, QPACK isolates table updates onto dedicated unidirectional *encoder* and *decoder* streams to avoid head-of-line blocking across independent requests.
 
-`core.net.h3.qpack` modularity:
+## Submodule layout (`core.net.h3.qpack`)
 
 | Module | Role |
-|--------|------|
-| `qpack.static_table` | RFC 9204 Appendix A — the 99 static entries |
-| `qpack.dynamic_table` | Byte-limited table with oldest-first eviction |
-| `qpack.integer` | Prefixed-integer codec (§4.1.1) |
-| `qpack.huffman` | Huffman encoder / decoder (RFC 7541 Appendix B) |
-| `qpack.encoder` | Field-section emitter |
-| `qpack.decoder` | Field-section parser + `QpackHeaderField` |
-| `qpack.instructions` | Encoder + decoder stream opcodes |
-| `qpack.session` | Wrapper tying encoder/decoder to their streams |
+| --- | --- |
+| `core.net.h3.qpack.static_table` | RFC 9204 Appendix A — 99 static entries (`STATIC_TABLE_SIZE`, `get`, `find`) |
+| `core.net.h3.qpack.dynamic_table` | Byte-bounded dynamic table with reference-tracked oldest-first eviction |
+| `core.net.h3.qpack.integer` | Prefixed-integer codec (RFC 9204 §4.1.1) |
+| `core.net.h3.qpack.huffman` | Canonical RFC 7541 Appendix B Huffman encoder and decoder |
+| `core.net.h3.qpack.encoder` | Stateless and dynamic field-section encoder |
+| `core.net.h3.qpack.decoder` | Field-section decoder and `QpackHeaderField` |
+| `core.net.h3.qpack.instructions` | Encoder-stream and decoder-stream instruction codecs |
+| `core.net.h3.qpack.session` | Stateful `QpackSession` coordinating both control streams |
 
 ## Prefixed integers (§4.1.1)
 
-Integers are encoded with a variable-length prefix in the low bits
-of the first byte plus continuation bytes with top bit set:
+Integers pack into the low `N` bits of an opcode byte, spilling into 7-bit continuation bytes (high bit set) when `value >= 2^N - 1`:
 
-```
+```text
 if value < 2^N - 1:
-    emit [opcode | value]           ← N-bit-prefix + opcode
+    emit [opcode | value]
 else:
-    emit [opcode | (2^N - 1)]       ← mask overflow
+    emit [opcode | (2^N - 1)]
     remaining = value - (2^N - 1)
     while remaining >= 128:
-        emit [(remaining % 128) | 0x80]   ← continuation bit set
+        emit [(remaining % 128) | 0x80]
         remaining /= 128
-    emit [remaining]                ← final byte, top bit clear
+    emit [remaining]
 ```
 
-Examples (5-bit prefix with opcode 0x00):
+Examples with a 5-bit prefix:
 
-| Value | Wire |
-|------:|------|
-| 10 | `0x0A` |
-| 31 | `0x1F 0x00` (inline cap then 0 continuation) |
-| 32 | `0x1F 0x01` |
-| 1337 | `0xDF 0x9A 0x0A` (with opcode 0xC0, 5-bit prefix) |
+| Value | Wire bytes |
+| ---: | --- |
+| `10` | `0x0A` (opcode `0x00`) |
+| `31` | `0x1F 0x00` (inline max + zero continuation) |
+| `32` | `0x1F 0x01` |
+| `1337` | `0xDF 0x9A 0x0A` (opcode `0xC0`) |
 
-See [`qpack_integer_kat`](#references).
+## Static and dynamic tables (§3.2)
 
-## Static table (§3.2.2)
+### Static table (`static_table`)
 
-99 entries fixed at spec time. Key rows:
+99 immutable entries (`0..=98`), including `:authority` (`0`), `:path: /` (`1`), `:method: GET` (`17`), `:method: OPTIONS` (`19`), `:scheme: https` (`23`), `:status: 200` (`25`), `:status: 500` (`71`), and `user-agent` (`95`).
 
-| Index | Name | Value |
-|------:|------|-------|
-| 0 | `:authority` | `""` |
-| 1 | `:path` | `/` |
-| 17 | `:method` | `GET` |
-| 19 | `:method` | `OPTIONS` |
-| 23 | `:scheme` | `https` |
-| 25 | `:status` | `200` |
-| 71 | `:status` | `500` |
-| 95 | `user-agent` | `""` |
+Use `core.net.h3.qpack.static_table.get(index)` to read an entry. A static indexed field with index `>= 99` returns `QpackDecodeError.InvalidIndex(index)`. Passing a dynamic indexed field to the stateless `decode_field_section` returns `DynamicTableNotSupported`; use `QpackSession` or `core.net.http3.qpack.QpackDecoder` for dynamic references.
 
-Use `core.net.h3.qpack.static_table.get(index)` to read an entry. The field
-decoder returns the indexed name and value in order. A static indexed field
-with index 99 returns `QpackDecodeError.InvalidIndex(99)`. A dynamic indexed
-field in the field-section decoder returns `DynamicTableNotSupported`.
-Use a session to decode sections that refer to dynamic entries.
+### Dynamic table (`dynamic_table`)
 
-## Dynamic table (§3.2.1)
+`DynamicTable.new(max_capacity)` establishes the ceiling in bytes and starts at `0` active capacity. `set_capacity` rejects values above `max_capacity` with `DynamicTableError.CapacityExceedsSettings`. Each entry costs `name.len() + value.len() + 32` bytes. Eviction removes the oldest unreferenced entry first and refuses to evict entries with outstanding stream references. `insert` and `duplicate` return absolute `UInt64` indices, looked up via `get_by_absolute`.
 
-`DynamicTable.new(max_capacity)` sets the upper limit in bytes. The table
-starts at zero capacity. `set_capacity` rejects values above the limit with
-`DynamicTableError.CapacityExceedsSettings`. Each entry costs the UTF-8 byte
-lengths of its name and value plus 32 bytes. Eviction begins with the oldest
-entry and stops at an entry that still has references.
+## Encoder and decoder stream instructions (§4.3)
 
-`insert` and `duplicate` return absolute `UInt64` indices.
-`get_by_absolute` returns a `Maybe<DynEntry>`. Field sections use indices
-relative to the section base, including post-base indices for newer entries.
+### Encoder stream (§4.3.1)
 
-See [`qpack_dynamic_table`](#references).
-
-## Encoder-stream instructions (§4.3.1)
-
-Opcode taxonomy (high bits of first byte):
-
-| Opcode | Instruction | Prefix width |
-|:------:|-------------|:------------:|
+| High bits | Instruction | Prefix width |
+| :---: | --- | :---: |
 | `001` | Set Dynamic Table Capacity | 5 bits |
-| `1T`  | Insert with Name Reference (T = static flag) | 6 bits |
-| `01H` | Insert with Literal Name (H = Huffman flag) | 5 bits |
-| `000` | Duplicate (ref existing entry) | 5 bits |
+| `1T` | Insert with Name Reference (`T=1` static, `T=0` dynamic) | 6 bits |
+| `01H` | Insert with Literal Name (`H=1` Huffman) | 5 bits |
+| `000` | Duplicate existing dynamic entry | 5 bits |
 
-Opcode byte layout:
+### Decoder stream (§4.3.2)
 
-```
-Set Capacity:            0 0 1 x x x x x
-Insert w/ Name Ref:      1 T x x x x x x     (T=1 → static, T=0 → dynamic)
-Insert w/ Literal Name:  0 1 H x x x x x
-Duplicate:               0 0 0 x x x x x
-```
-
-See [`qpack_instructions_kat`](#references).
-
-## Decoder-stream instructions (§4.3.2)
-
-| Opcode | Instruction | Prefix width |
-|:------:|-------------|:------------:|
-| `1`    | Section Acknowledgement | 7 bits |
-| `01`   | Stream Cancellation | 6 bits |
-| `00`   | Insert Count Increment | 6 bits |
-
-```
-Section Ack:             1 x x x x x x x     (stream_id)
-Stream Cancel:           0 1 x x x x x x     (stream_id)
-Insert Count Increment:  0 0 x x x x x x     (delta)
-```
+| High bits | Instruction | Prefix width |
+| :---: | --- | :---: |
+| `1` | Section Acknowledgement (`stream_id`) | 7 bits |
+| `01` | Stream Cancellation (`stream_id`) | 6 bits |
+| `00` | Insert Count Increment (`delta`) | 6 bits |
 
 ## Field sections (§4.5)
 
-A field section is the payload of a `HEADERS` or `PUSH_PROMISE`
-frame. Prefix:
+Every `HEADERS` or `PUSH_PROMISE` payload begins with a 2-field prefix:
 
-```
-[Encoded Required Insert Count (8-bit prefix, varint)]
-[Sign-bit + Delta Base (7-bit prefix, varint)]
+```text
+[Encoded Required Insert Count (8-bit prefix)]
+[Sign-bit + Delta Base (7-bit prefix)]
 [field lines...]
 ```
 
-A static-only section starts with `0x00 0x00`. The high bits of the next
-byte identify the representation. `T` selects the static table when set,
-`N` marks a field that must never be indexed and `H` indicates a Huffman name.
+A static-only block starts with `0x00 0x00`. Field-line opcodes (`T` = static, `N` = never-indexed, `H` = Huffman):
 
-| Opcode | Field line | Prefix |
-|:------:|------|:------:|
-| `1T` | Indexed | 6 bits |
-| `01NT` | Literal with a name reference | 4 bits |
-| `001NH` | Literal with a literal name | 3 bits |
-| `0001` | Indexed, post-base | 4 bits |
-| `0000N` | Literal with a post-base name reference | 3 bits |
+| High bits | Field line representation | Prefix |
+| :---: | --- | :---: |
+| `1T` | Indexed field line | 6 bits |
+| `01NT` | Literal field line with name reference | 4 bits |
+| `001NH` | Literal field line with literal name | 3 bits |
+| `0001` | Indexed field line, post-base | 4 bits |
+| `0000N` | Literal field line with post-base name reference | 3 bits |
 
-Example — `:method: GET` (static index 17):
-
-```
-[0x00 0x00]        ← RIC + Delta Base
-[0xD1]             ← 0xC0 | 17 — indexed field line, static
-```
-
-Example — three-field request line for `GET https://example.com/`:
-
-```
-[0x00 0x00]
-[0xD1]             ← :method GET (static 17)
-[0xD7]             ← :scheme https (static 23)
-[0xC1]             ← :path / (static 1)
-```
-
-See [`qpack_field_section_kat`](#references).
+For example, `GET https://example.com/` static pseudo-headers encode as `[0x00, 0x00, 0xD1, 0xD7, 0xC1]` (`:method GET` = `0xC0 | 17`, `:scheme https` = `0xC0 | 23`, `:path /` = `0xC0 | 1`).
 
 ## Huffman codec (RFC 7541 Appendix B)
 
-QPACK reuses the HPACK Huffman table. Strings inside field lines
-carry a leading bit indicating Huffman-vs-literal encoding:
+String literals carry a leading `H` flag and a 7-bit prefixed byte length. The encoder selects Huffman encoding only when it is strictly shorter than the raw bytes. The decoder accepts 0–7 trailing `1` bits of EOS padding and rejects complete EOS codes, padding longer than 7 bits, or truncated codewords.
 
-```
-[H x x x x x x x]   ← H = Huffman flag, 7-bit prefix for length
-[encoded bytes...]
-```
+:::note{title="macOS native compilation note"}
+The interpreter round-trips the full 256-byte Huffman alphabet. Native macOS AOT compilation currently stops when lowering the decoder's fixed-size working array.
+:::
 
-Encoder chooses Huffman iff the encoded length is strictly shorter
-than the raw byte length. See [`qpack_huffman_roundtrip`](#references)
-and [`rfc9204_qpack_huffman`](#references).
+## Stateful session API (`core.net.http3.qpack`)
 
-The public decoder accepts zero to seven trailing one bits from the EOS
-prefix. It rejects a complete EOS code in the input, longer padding and
-incomplete codewords. With the RFC codebook, `www.example.com` uses 89
-content bits and occupies 12 bytes. The interpreter also round-trips
-the complete 256-byte alphabet. Native compilation on macOS currently
-stops when lowering the decoder's fixed-size working array.
+Use `core.net.h3.qpack.{encode_field_section, decode_field_section}` for stateless sections over `QpackHeaderField`. For stateful dynamic compression over HTTP/2 `HeaderField` values, construct `core.net.http3.qpack.{QpackEncoder, QpackDecoder}` with the negotiated table capacity and blocked-stream limit:
 
-## API surface
+1. Call `encode` on a mutable `QpackEncoder`, appending the field section and any encoder-stream instructions into separate output buffers.
+2. Feed ordered encoder-stream bytes into `QpackDecoder.feed_encoder_stream` (partial instructions are buffered across calls), then call `decode` with `stream_id` and the complete field section.
+3. On `DecodeOutput.Blocked`, retain the encoded section and retry after more encoder updates arrive, or call `cancel_stream` when abandoning the stream. Exceeding the negotiated blocked-stream limit returns `BlockedStreamLimitExceeded`.
+4. Drain decoder feedback with `take_decoder_stream` and feed it to the peer's `feed_decoder_stream` so outstanding dynamic-table references can be released.
 
-Use `core.net.h3.qpack.encode_field_section` and `decode_field_section`
-for stateless sections with `QpackHeaderField`. For HTTP/2 `HeaderField`
-values, `core.net.http3.qpack` exposes `QpackEncoder` and `QpackDecoder`.
-Each instance owns mutable session state. Construct both with the agreed
-table capacity and blocked-stream limit.
+## See also
 
-1. Call `encode` on a mutable encoder. It appends a field section and any
-   encoder-stream updates to separate output buffers.
-2. Feed ordered updates to `feed_encoder_stream`. A call may supply part of
-   an instruction. Call `decode` on a mutable decoder with the stream ID and
-   the complete field section.
-3. On `DecodeOutput.Blocked`, keep the input and retry it on the same stream
-   after more updates arrive. If abandoning the stream, call `cancel_stream`.
-   Exceeding the negotiated limit returns `BlockedStreamLimitExceeded`.
-4. Send the bytes from `take_decoder_stream` to the peer's
-   `feed_decoder_stream`. The feedback includes acknowledgments, insertion
-   count increments and cancellations that release outstanding references.
-
-## References
-
-- `vcs/specs/L2-standard/net/h3/qpack_integer_kat.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_static_table_rfc9204.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_static_table_coverage.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_dynamic_table.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_dynamic_table_surface.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_encode_decode_roundtrip.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_encoder_decoder_roundtrip.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_huffman_roundtrip.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_field_section_kat.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_instructions_kat.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_session_typecheck.vr`
-- `vcs/specs/L2-standard/net/h3/qpack_error_variants.vr`
-- `vcs/specs/L2-standard/net/kat/rfc9204_qpack_huffman.vr`
+- [`core.net.h3` overview](/docs/stdlib/net/http3/) — module map and conformance table.
+- [HTTP/3 frames](/docs/stdlib/net/http3/frames) — `HEADERS`, `PUSH_PROMISE`, and QPACK stream prefixes.
+- [`core.net.http2`](/docs/stdlib/http2) — HPACK sharing the RFC 7541 Huffman table.

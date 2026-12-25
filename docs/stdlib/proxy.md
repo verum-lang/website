@@ -1,82 +1,88 @@
 ---
 title: core.net.proxy — L7 reverse-proxy toolkit
-description: Upstream connection pools, active health checks, load balancers (round-robin, random, weighted least-conn), Hystrix-style circuit breakers, retry layers with budgets, and token/leaky/sliding-window rate limiters. The building blocks for API gateways and service-mesh data planes.
+description: Upstream connection pools, active health checks, load balancers (round-robin, random, weighted least-conn), Hystrix-style circuit breakers, retry layers with budgets, and token/leaky/sliding-window rate limiters.
 status: partial
+status_detail: "Umbrella, load-balancer, rate-limiter, and upstream-pool suites are regression-only under the interpreter; circuit-breaker, health-check, and retry suites carry partial coverage pending live clock and upstream transport fixtures."
 ---
 
-# `core.net.proxy` — reverse-proxy toolkit
+# `core.net.proxy` — L7 Reverse-Proxy Toolkit
 
-`core.net.proxy` is the *composable-middleware* half of Verum's
-reverse-proxy stack. Where `core.net.weft` provides the full server-
-side framework (routing, middleware pipeline, request/response types,
-arena management), `core.net.proxy` provides the individual resilience
-primitives that show up in every production proxy: upstream pools,
-health checks, load balancers, circuit breakers, retry layers, rate
-limiters.
+`core.net.proxy` is the composable-resilience half of Verum's reverse-proxy stack (**Ring 5 — domain** in `core/rings.toml`). Where [`core.net.weft`](/docs/stdlib/net/weft/overview) provides the HTTP server framework (routing, middleware pipeline, request/response types, connection management), `core.net.proxy` provides the resilience building blocks required by API gateways and service-mesh data planes: upstream pools, active health checks, load balancers, circuit breakers, retry layers with budgets, and standalone rate limiters.
 
-Each module is usable standalone — the circuit breaker can wrap a
-database driver, the rate limiter can key on authenticated user — but
-all of them compose cleanly inside a Weft middleware pipeline via the
-shared `Layer` / `Handler` protocols.
-
-## Design rationale
-
-The six-building-block carve-up (rate-limit, retry, timeout,
-upstream pool, health-check, circuit-breaker) is the convergent
-shape every production L7 proxy ends up at — Envoy, HAProxy and
-Pingora all expose the same set under different names. Sharing
-that vocabulary (states, thresholds, budgets) makes the Verum
-proxy components drop-in-compatible at the operational level:
-operators reading an Envoy runbook can drive the Verum stack
-without re-learning concepts.
+Each primitive can be used on its own — for example, wrapping a backend client with `CircuitBreakerLayer` or enforcing per-caller quotas with `TokenBucket` — and the layer types compose directly inside a Weft middleware stack via `core.net.weft.service.{Layer, ServiceBuilder}`.
 
 ## Module layout
 
-| Submodule | Purpose |
-|-----------|---------|
-| `core.net.proxy.upstream_pool` | `Upstream`, `UpstreamPool`, `ConnectionLease` — per-origin TCP reuse |
-| `core.net.proxy.health_check` | `ProxyHealthStatus`, `HealthProbe`, `ActiveHealthChecker` — probe outcomes and health transitions |
-| `core.net.proxy.loadbalancer` | `LoadBalancer` (RoundRobin / Random / WeightedLeastConn), `UpstreamEntry` |
-| `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer` — Hystrix-style three-state FSM |
-| `core.net.proxy.retry` | `RetryLayer`, `RetryBudget` — exponential backoff with global budget |
-| `core.net.proxy.rate_limit` | `RateLimiter` protocol + `TokenBucket` / `LeakyBucket` / `SlidingWindow` |
+| Submodule | Mount path | Key types & role |
+| --- | --- | --- |
+| Upstream pool | `core.net.proxy.upstream_pool` | `Upstream`, `UpstreamPool`, `ConnectionLease` — per-origin idle TCP reuse |
+| Health checks | `core.net.proxy.health_check` | `ProxyHealthStatus`, `HealthCheck`, `HealthProbe`, `ActiveHealthChecker`, `HealthCheckError` |
+| Load balancer | `core.net.proxy.loadbalancer` | `LoadBalancer` (`RoundRobin`, `Random`, `WeightedLeastConn`), `UpstreamEntry`, `LbPool` |
+| Circuit breaker | `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer`, `CircuitBreakerHandler` — three-state failure breaker |
+| Retry | `core.net.proxy.retry` | `RetryLayer`, `RetryHandler`, `RetryBudget`, `NonIdempotentPolicy` |
+| Rate limiting | `core.net.proxy.rate_limit` | `RateLimiter`, `RateDecision`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter` |
 
-## `Upstream` + pool
+## Upstream connection pool (`upstream_pool`)
 
-`Upstream` identifies an origin by scheme, host and port. Its label and weight can vary without changing its connection pool key. `UpstreamPool.acquire` opens a TCP stream, or checks out a fresh idle stream for that origin. The returned `ConnectionLease` owns the stream exclusively until release.
+`Upstream` identifies an origin by `(scheme, host, port)` along with an optional human-readable `name` and scheduling `weight` (default `1`). `PartialEq` compares `(scheme, host, port)` so changing `name` or `weight` does not change the pool key.
+
+`UpstreamPool.acquire(&upstream)` checks out a fresh idle TCP stream for that origin or dials a new `TcpStream` asynchronously with the pool mutex released. The returned affine `ConnectionLease` owns the stream exclusively until it is dropped or explicitly closed.
 
 ```verum
-mount core.net.http.HttpPoolConfig;
+mount core.net.http.{HttpPoolConfig};
 mount core.net.proxy.upstream_pool.{Upstream, UpstreamPool};
 
-let origin = Upstream.new("http", "127.0.0.1", 8080);
-let pool = UpstreamPool.new(HttpPoolConfig.new().with_max_idle(20).with_max_per_host(4));
+async fn checkout_upstream() -> Result<(), Text> {
+    let origin = Upstream.new("http", "127.0.0.1", 8080)
+        .with_name("backend-a")
+        .with_weight(2);
+
+    let cfg = HttpPoolConfig.new()
+        .with_max_idle(20)
+        .with_max_per_host(4);
+    let pool = UpstreamPool.new(cfg);
+
+    let mut lease = pool.acquire(&origin).await?;
+    let _stream = lease.stream_mut();
+
+    // Dropping `lease` returns the stream to the pool.
+    // After a protocol error, discard instead of returning:
+    lease.close();
+    Result.Ok(())
+}
 ```
 
-### Releasing a stream
+### Pool retention semantics
 
-Dropping the lease makes its stream available for reuse. After an application or protocol error, call `lease.close()` to discard the stream. `lease.stream_mut()` borrows the TCP stream while the lease is live. Apply TLS separately when an origin requires an encrypted connection.
+- `UpstreamPool.default()` keeps up to 100 idle streams total, 10 per origin, and expires idle streams after 90 seconds (with unlimited maximum lifetime when `max_lifetime_ms <= 0`).
+- Zero capacity (`max_idle <= 0`, `max_per_host <= 0`, or `idle_timeout_ms <= 0`) disables retention.
+- When an origin reaches its per-host cap, returning a connection evicts the oldest idle stream for that origin. When the global cap is full for an origin below its per-host cap, the incoming stream is closed on drop.
+- `acquire` discards entries whose idle age has reached `idle_timeout_ms` or whose age since opening has reached `max_lifetime_ms` (both measured on monotonic `Instant`).
+- `idle_count(&origin)` reports currently stored idle streams for that origin. Apply TLS separately when an origin requires encrypted transport.
 
-The default pool keeps up to 100 idle streams across all origins and 10 per origin. A zero capacity disables retention. When an origin is full, the pool replaces its oldest idle stream. When the total cap is full, a release to an origin below its cap closes the incoming stream. `idle_count(&origin)` reports stored entries. Checkout discards entries whose idle age has reached `idle_timeout_ms` or whose age since opening has reached the configured maximum lifetime. Both ages use monotonic time. The default idle timeout is 90 seconds and a zero maximum lifetime allows unlimited age.
+## Health checks (`health_check`)
 
-## Health checks
+`ActiveHealthChecker` pairs an `Upstream` and a shared `ProxyHealthStatus` (cloned via `status.clone_handle()` so load balancers observe the same atomics) with a `HealthCheck` policy (`Disabled`, `Active { ... }`, or `Passive { ... }`).
 
-`ActiveHealthChecker` pairs an `Upstream` and a shared
-`ProxyHealthStatus` with a `HealthCheck` policy. A transport implements
-the asynchronous `HealthProbe.probe(&self, upstream, path, timeout_ms)`
-and returns `Result<Bool, HealthCheckError>`. A successful probe returns
-`Ok(true)`, an unsuccessful response returns `Ok(false)`, and a transport
-failure returns `Err`.
+Callers supply a transport implementing `HealthProbe`:
 
-`tick` counts an attempt and records a response. It returns transport
-errors to the caller. The periodic `run` loop records each such error as
-one failed probe and continues after the configured interval.
-`HealthCheck.active(period_ms, path)` uses a 1,000 ms timeout, marks the
-upstream unhealthy after three consecutive failures, and restores it
-after two consecutive successes. `stop()` requests an end to the loop.
-Disabled and passive policies return immediately from `run`.
+```verum
+public type HealthProbe is protocol {
+    async fn probe(
+        &self,
+        upstream: &Upstream,
+        path: &Text,
+        timeout_ms: Int,
+    ) -> Result<Bool, HealthCheckError>;
+};
+```
 
-## Load balancers
+- Return `Result.Ok(true)` for a healthy 2xx response, `Result.Ok(false)` for an unhealthy HTTP status, and `Result.Err(HealthCheckError)` (`Connect(Text)`, `Timeout`, `InvalidResponse`) for transport-level failures.
+- `ActiveHealthChecker.tick(&probe)` increments `probes_attempted()`, runs one probe, records the result via `record_outcome`, and returns transport errors to the caller.
+- `ActiveHealthChecker.run(&probe)` loops at `period_ms`, treating transport errors as failed probes so transient network faults do not stop the loop. `stop()` requests graceful shutdown. `Disabled` and `Passive` policies return immediately from `run`.
+- `HealthCheck.active(period_ms, path)` uses a `1000` ms timeout, marks the upstream unhealthy after `3` consecutive failures, and restores it after `2` consecutive successes.
+
+## Load balancing (`loadbalancer`)
 
 ```verum
 public type LoadBalancer is
@@ -91,195 +97,191 @@ public type UpstreamEntry is {
 };
 ```
 
-| Policy | When to use |
-|--------|-------------|
-| `RoundRobin` | Uniform load, homogeneous upstreams — the simplest option |
-| `Random` | Skewed load; avoids coordination cost and thundering-herd on a "next" counter |
-| `WeightedLeastConn` | Mixed capacity; picks `argmin(in_flight / weight)` — Envoy / HAProxy default |
+| Policy | Selection rule | When to use |
+| --- | --- | --- |
+| `RoundRobin` | Atomic cursor modulo pool size, scanning for the first healthy entry | Uniform load across homogeneous upstreams |
+| `Random` | Deterministic offset from caller-supplied `req_salt`, scanning for healthy | Skewed load without shared cursor contention |
+| `WeightedLeastConn` | Minimizes `(in_flight * 1000) / max(weight, 1)` across healthy entries | Mixed-capacity fleets or variable request latency |
 
-`LbPool.pick(request_salt)` returns the selected entry index as `Maybe<Int>`.
-An empty pool or a pool with no healthy entries returns `Maybe.None`.
-`entry(index)` borrows the corresponding entry and returns `Maybe.None` for
-a negative or out-of-range index. Call `mark_acquire()` when assigning the
-request and `mark_release()` when it finishes. Weighted least connections
-treats weights below one as one. In the interpreter, marking an entry updates
-the next selection. Building this pool for native macOS can fail while
-specializing the shared atomic counters in its constructor.
+`LbPool.pick(req_salt)` returns `Maybe<Int>` indexing `entries`, or `Maybe.None` when the pool is empty or has no healthy entries. `LbPool.entry(index)` borrows `&UpstreamEntry` (returning `Maybe.None` for out-of-range indices). Call `entry.mark_acquire()` when dispatching a request and `entry.mark_release()` when it completes.
 
-## Circuit breaker (RFC-shaped three-state)
+:::note{title="Native specialization note"}
+Under the interpreter, marking entries updates subsequent weighted selections as expected. Native macOS AOT specialization of the shared atomic counters inside `LbPool.new` currently exhibits a codegen limitation.
+:::
+
+## Circuit breaker (`circuit_breaker`)
 
 ```mermaid
 stateDiagram-v2
     [*] --> Closed
-    Closed --> Open: consecutive_failures ≥ failure_threshold
-    Open --> HalfOpen: now - opened_at ≥ reset_timeout
-    HalfOpen --> Closed: consecutive_successes ≥ success_threshold
-    HalfOpen --> Open: any failure
+    Closed --> Open: consecutive_failures >= failure_threshold
+    Open --> HalfOpen: now - opened_at >= reset_timeout_ms
+    HalfOpen --> Closed: probe succeeds
+    HalfOpen --> Open: failure count reaches threshold
 ```
 
 ```verum
 mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer};
 
 let breaker = CircuitBreakerLayer.new(
-    /* failure_threshold   */ 5,
-    /* reset_timeout_ms    */ 10_000,
-    /* success_threshold   */ 3,
+    5,       // failure_threshold
+    10_000,  // reset_timeout_ms
+    3,       // success_threshold
 );
 ```
 
 ### Failure classification
 
-The breaker counts an invocation as a *failure* iff **either**:
+`CircuitBreakerHandler` treats an invocation as a failure if and only if:
 
-- The inner handler returned `Err(_)` AND the error's
-  `ErrorCategory` is `Transient` or `Upstream` (per the net-framework
-  spec §5.6 retryability matrix).
-- The response status is `502 / 503 / 504`.
+- The inner handler returned `Result.Err(e)` where `e.category().is_retryable()` is `true` (`Transient` or `Upstream`), or
+- The response status is `502`, `503`, or `504`.
 
-4xx responses are **not** failures — a malformed client request should
-not trip the breaker for every other client. This is the key spec
-insight that avoids the "blind retry on 400 Bad Request" bug class.
+Client `4xx` responses are **not** counted as circuit-breaker failures, preventing malformed client requests from tripping the breaker for other callers. When open, requests fail fast with `WeftError.Overloaded` without touching the inner handler.
 
-## Retry layer with budgets
+## Retry layer with budgets (`retry`)
 
 ```verum
 mount core.net.proxy.retry.{RetryLayer, RetryBudget};
-mount core.time.duration.{Duration};
 
-let budget = RetryBudget.new(/* ceiling retries/sec */ 100);
-// `new` takes ONLY the attempt cap; backoff and budget are builder
-// steps, not constructor arguments.
+let budget = RetryBudget.new(100);  // ceiling retries per refill window
+// RetryLayer.new takes only max_attempts; backoff and budget are builder steps.
 let retry = RetryLayer.new(3)
-    .with_backoff(25, 1000)
-    .with_budget(budget.clone());
+    .with_backoff(25, 1_000)
+    .with_budget(budget);
 ```
 
-Exponential backoff: the *i*-th retry waits `2^i × backoff_base_ms`,
-capped at `backoff_max_ms`. The optional `RetryBudget` is a shared
-token bucket that prevents *retry storms* — when every upstream is
-degraded, retrying just amplifies the outage. A typical configuration
-is 10% of live RPS as headroom; the budget `refill`s periodically via
-a timer task.
+- **Exponential backoff**: attempt *i* (starting at `1` for the first retry) waits `2^i * backoff_base_ms`, capped at `backoff_max_ms` (defaults: `50` ms base, `5_000` ms max).
+- **Retry budget**: `RetryBudget` uses a shared atomic counter (`try_consume` / `refill`) so a fleet-wide outage cannot trigger a retry storm. Schedule a periodic timer task to call `budget.refill()`. If the budget is empty before a retry sleep, the layer returns the last upstream error immediately (`WeftError.UpstreamIo("upstream 503")` for an HTTP 503, or `WeftError.Overloaded` if none was recorded).
+- **Idempotency**: by default (`NonIdempotentPolicy.Disabled`), only idempotent HTTP methods (`Method.is_idempotent()`) retry; non-idempotent methods such as `POST` forward once. Opt into idempotency-keyed retries with `.with_idempotency_key_retry()` (checks `idempotency-key`) or `.with_idempotency_header(name)`.
 
-### Retryability
-
-By default the layer forwards a non-idempotent request such as POST once and
-returns its upstream response, including the status and body.
-For an idempotent request such as GET, HTTP 502, 503 and 504 and errors in the
-`Transient` or `Upstream` categories are eligible for another attempt.
-The layer checks the shared budget before waiting for backoff. If the budget
-is empty, it returns the last upstream error. For an HTTP 503 that error is
-`WeftError.UpstreamIo("upstream 503")`. A successful retry returns the new
-upstream response.
-
-## Rate limiting
+## Rate limiting (`rate_limit`)
 
 ```verum
 public type RateDecision is
       Admit
-    | NotNow(Duration);  // retry-after for 429 responses
+    | NotNow(Duration);
 
 public type RateLimiter is protocol {
     fn try_admit(&mut self, cost: UInt64, now: Instant) -> RateDecision;
 };
 ```
 
-Three classic algorithms, all implementing `RateLimiter`:
+`core.net.proxy.rate_limit` provides three single-owner (`&mut self`) rate-limiting algorithms using integer microsecond arithmetic:
 
-| Limiter | Semantics | Use case |
-|---------|-----------|----------|
-| `TokenBucket` | Capacity *C*, refill rate *R* — allows bursts up to *C*, long-run rate *R* | Fair limits with tolerated bursts (API keys) |
-| `LeakyBucket` | Fixed-rate drain through queue of capacity *C* — smooths output to exactly *R* req/s | Egress shaping, outbound rate matching |
-| `SlidingWindow` | *N* events in the past *W* seconds with smoothed rollover | Strict "*N* per minute" quotas, no bursts |
-
-A `cost` parameter lets callers charge non-uniform operations: e.g.
-`try_admit(cost = 10)` for a heavy endpoint lets one request consume
-ten tokens from the same bucket.
-
-### Keyed limiters
+| Limiter | Constructor | Semantics | Use case |
+| --- | --- | --- | --- |
+| `TokenBucket` | `TokenBucket.new(capacity, rate_per_s)` | Refills at `rate_per_s` up to `capacity`; bursts up to `capacity` | Fair limits with bounded bursts (API keys) |
+| `LeakyBucket` | `LeakyBucket.new(capacity, rate_per_s)` | Drains queued volume at fixed `rate_per_s` | Egress shaping and outbound smoothing |
+| `SlidingWindow` | `SlidingWindow.new(limit, window_ms)` | Two-bucket weighted rollover estimate in O(1) space and time | Strict per-window quotas without burst spikes |
 
 ```verum
-public type KeyedRateLimiter<K> is { /* Map<K, Heap<RateLimiter>> */ };
+mount core.net.proxy.rate_limit.{
+    RateLimiter, RateDecision, TokenBucket, CHEAP_COST, HEAVY_COST,
+};
+mount core.time.instant.{Instant};
+
+fn check_quota(bucket: &mut TokenBucket) -> Bool {
+    let now = Instant.now();
+    match bucket.try_admit(HEAVY_COST, now) {
+        RateDecision.Admit => true,
+        RateDecision.NotNow(_retry_after) => false,
+    }
+}
 ```
 
-Fan out one limiter per key — per-IP, per-authenticated-user,
-per-API-token. The key space is bounded by capacity in the map plus an
-LRU eviction policy so a malicious caller cannot exhaust memory with
-fresh keys.
+:::note{title="Ownership and concurrency"}
+`TokenBucket`, `LeakyBucket`, and `SlidingWindow` are single-owner `&mut self` types without internal atomics or locks. When sharing one limiter across concurrent tasks, wrap it in `Shared<Mutex<TokenBucket>>`, or use `core.net.weft.backpressure.RateLimitLayer` for a lock-free atomic token-bucket middleware layer.
+:::
+
+### Keyed limiters (`KeyedRateLimiter`)
+
+```verum
+public type LimiterFactory<L> is protocol {
+    fn build(&self) -> L;
+};
+
+public type KeyedRateLimiter<K: Hash + Eq, L> is {
+    limiters: Map<K, L>,
+    factory:  Heap<dyn LimiterFactory<L>>,
+};
+```
+
+`KeyedRateLimiter<K, L>` is currently an unbounded `Map<K, L>` scaffold exposing `new(factory)`, `len(&self) -> Int`, and `keys(&self) -> Int`. It does **not** yet implement LRU/capacity eviction or a `try_admit` dispatch method. Do not expose an unbounded per-IP or per-token map to untrusted key spaces without wrapping it in an explicit key-bounding or eviction layer.
 
 ## Composition in a Weft pipeline
 
-```verum
-mount core.net.weft.service.{Layer, ServiceBuilder};
-mount core.net.weft.backpressure.{RateLimitLayer};
-mount core.net.proxy.{circuit_breaker.CircuitBreakerLayer,
-                      retry.{RetryLayer, RetryBudget},
-                      upstream_pool.UpstreamPool};
+`ServiceBuilder.layer` accepts each layer **by reference** (`&L`) and wraps handlers from inside out:
 
-fn build_proxy(pool: UpstreamPool) -> Service {
-    // `Service` is a PROTOCOL (`core/net/weft/service.vr`) and has no
-    // `builder`; the type that composes layers is `ServiceBuilder`, and it
-    // wraps the INNERMOST service — here the handler, which OWNS the pool —
-    // then `build()`s.
-    ServiceBuilder.new(proxy_handler(pool))
-        .layer(RateLimitLayer.new(1000, 1000))      // rate_per_sec, burst
-        .layer(CircuitBreakerLayer.new(5, 10_000, 3))
-        .layer(RetryLayer.new(3)
-                   .with_backoff(25, 1000)
-                   .with_budget(RetryBudget.new(100)))
+```verum
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.handler.{Handler};
+mount core.net.weft.backpressure.{RateLimitLayer, RateLimitHandler};
+mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer, CircuitBreakerHandler};
+mount core.net.proxy.retry.{RetryLayer, RetryHandler, RetryBudget};
+mount core.net.proxy.upstream_pool.{UpstreamPool};
+
+fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
+    inner: H,
+) -> RetryHandler<CircuitBreakerHandler<RateLimitHandler<H>>> {
+    let rate_limit = RateLimitLayer.new(1_000, 1_000);
+    let breaker = CircuitBreakerLayer.new(5, 10_000, 3);
+    let retry = RetryLayer.new(3)
+        .with_backoff(25, 1_000)
+        .with_budget(RetryBudget.new(100));
+
+    ServiceBuilder.new(inner)
+        .layer(&rate_limit)
+        .layer(&breaker)
+        .layer(&retry)
         .build()
 }
 ```
 
-Each `Layer` implements the same protocol (wrap a `Handler`, produce
-a new `Handler`), so the stacking order above reads from *inside out*:
-rate-limit first, then circuit-break, then retry, then finally the
-handler that hits the upstream pool.
+Key architectural boundaries when composing layers:
 
-The layer APIs use these declarations:
+- **Rate-limit layer vs protocol**: `core.net.weft.backpressure.RateLimitLayer` (`RateLimitLayer.new(rate_per_sec, burst)`) is the atomic Weft `Layer`. `core.net.proxy.rate_limit.RateLimiter` is the standalone `&mut self` protocol implemented by `TokenBucket`, `LeakyBucket`, and `SlidingWindow`.
+- **`ServiceBuilder.layer` borrows `&L`**: bind each layer before passing `&layer` into `.layer(&layer)`.
+- **`UpstreamPool` is not a layer**: hold `UpstreamPool` inside your innermost `Handler` implementation; middleware layers wrap the handler rather than wrapping the pool.
 
-* the rate-limit layer is **`RateLimitLayer`**
-  (`core/net/weft/backpressure.vr`), constructed
-  `new(rate_per_sec, burst)`. `RateLimiter` is the PROTOCOL that
-  `TokenBucket` and friends implement, and it has no `token_bucket`
-  constructor;
-* `RetryLayer.new` takes **one** argument, `max_attempts`. Backoff and
-  budget are builder methods — `.with_backoff(base_ms, max_ms)` and
-  `.with_budget(..)` — not positional parameters, and the wrapper is
-  `Maybe.Some`, never bare `Some`;
-* **`UpstreamPool` is not a layer.** It has no `as_layer`, and putting
-  it in the stack misdescribes the architecture: the pool is a resource
-  the innermost handler holds, not a wrapper around one. A layer wraps a
-  `Handler`; the pool is where the wrapped handler finally sends bytes.
+## Concurrency & cost profile
 
-## Performance notes
+| Component | Synchronization model | Hot-path cost |
+| --- | --- | --- |
+| `TokenBucket` / `LeakyBucket` / `SlidingWindow` | Single-owner `&mut self` (no atomics) | Integer arithmetic + caller-supplied `Instant` |
+| `RateLimitLayer` (`weft.backpressure`) | Lock-free atomic CAS loop (`AcqRel` / `Acquire`) | Sub-token atomic refill + CAS withdrawal |
+| `CircuitBreakerLayer` | Shared atomics (`Acquire` / `Release` / `AcqRel`) | One atomic state load when `Closed` |
+| `RetryBudget.try_consume` | Shared `AtomicInt` (`AcqRel` fetch-sub, restore on underflow) | One atomic RMW per retry attempt |
+| `UpstreamPool.acquire` (hit) | `Mutex<IdlePool>` + stack pop | Lock acquire/release + monotonic age check |
+| `UpstreamPool.acquire` (miss) | Dial runs outside the mutex | Bounded by OS TCP connect |
+| `LbPool.pick` (`WeightedLeastConn`) | Per-entry `AtomicInt` (`Acquire`) | O(upstreams) linear scan |
 
-| Operation | Cost |
-|-----------|------|
-| `TokenBucket.try_admit` | 1 × atomic fetch-sub + clock read — ~15 ns |
-| `CircuitBreaker` pass-through (Closed state) | 1 × atomic load — ~5 ns |
-| `UpstreamPool.acquire` (hit) | 1 × Mutex + FIFO pop — ~80 ns |
-| `UpstreamPool.acquire` (miss, open new TCP) | bounded by OS — 0.1 ms to 100 ms |
-| `LoadBalancer.WeightedLeastConn.pick` | O(upstreams) — 1 atomic load / entry |
+## Known limitations {#deferred}
 
-All atomics use `MemoryOrdering.AcqRel` on the consume path and
-`Release` on the refill path — sufficient to prevent reordering
-without penalising the hot path with `SeqCst`.
+| Feature | Current state |
+| --- | --- |
+| `KeyedRateLimiter` dispatch & eviction | Unbounded map scaffold only (`new`, `len`, `keys`); no `try_admit` or LRU eviction |
+| Maglev / consistent hashing & power-of-two-choices | Not implemented |
+| HTTP/2 multiplexing per upstream connection | Not implemented — `UpstreamPool` leases one TCP stream at a time |
+| TLS upgrade inside `UpstreamPool` | Plain TCP only; wrap leased streams with `core.net.tls.TlsStream` |
+| KTLS / `io_uring` zero-copy splice hand-off | Not implemented |
+| Observer-based passive health checks | Data config exists (`HealthCheck.Passive`); live traffic observer wiring is incomplete |
 
-## Limitations {#deferred}
+## Status
 
-| Feature | Status |
-|---------|--------|
-| Maglev / consistent hashing | Unimplemented |
-| Power-of-two-choices | Unimplemented |
-| HTTP/2 multiplexing per upstream conn | Unimplemented — one request per TCP connection |
-| KTLS / `io_uring send-zc` hand-off | Unimplemented |
-| Observer-based passive health | Internal hook wired; public surface unstable |
+| Submodule | Status | Conformance suite |
+| --- | --- | --- |
+| `core.net.proxy` (umbrella) | **regression-only** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| `core.net.proxy.upstream_pool` | **regression-only** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
+| `core.net.proxy.loadbalancer` | **regression-only** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
+| `core.net.proxy.rate_limit` | **regression-only** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit) |
+| `core.net.proxy.circuit_breaker` | **partial** | [core-tests/net/proxy/circuit_breaker](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/circuit_breaker) |
+| `core.net.proxy.health_check` | **partial** | [core-tests/net/proxy/health_check](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/health_check) |
+| `core.net.proxy.retry` | **partial** | [core-tests/net/proxy/retry](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/retry) |
 
 ## See also
 
-- [`stdlib/net/weft`](/docs/stdlib/net/weft/overview) — the broader
-  reverse-proxy framework in which these primitives sit.
-- [`stdlib/net`](/docs/stdlib/net) — TCP, TLS, HTTP base layers.
-- [`stdlib/metrics`](/docs/stdlib/metrics) — every layer here exposes
-  Prometheus-shaped counters / histograms for visibility.
+- [`core.net.weft`](/docs/stdlib/net/weft/overview) — typed HTTP server and middleware framework.
+- [`core.net.weft.backpressure`](/docs/stdlib/net/weft/backpressure) — `ConcurrencyLimitLayer`, atomic `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer`, and `WfqLayer`.
+- [`core.net`](/docs/stdlib/net) — TCP, UDP, DNS, TLS 1.3, and HTTP base layers.
+- [`core.metrics`](/docs/stdlib/metrics) — counters, gauges, and histograms for proxy telemetry.

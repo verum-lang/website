@@ -2,6 +2,8 @@
 sidebar_position: 5
 title: API reference — events
 description: Event, KeyEvent, MouseEvent, ResizeEvent, EventStream, AsyncEventStream, InputParser, Modifiers.
+status: unverified
+status_detail: "Event types, ANSI InputParser, and sync/async event streams are implemented in core.term.event; core-tests/term/event/{keys, types} remain unverified in INVENTORY.md."
 ---
 
 # API reference — events

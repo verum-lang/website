@@ -2,6 +2,8 @@
 sidebar_position: 5
 title: Layout
 description: Rect, LayoutConstraint, FlexLayout, GridLayout — three complementary layout engines.
+status: unverified
+status_detail: "Conceptual guide to core.term.layout; core-tests/term/layout/constraint has partial coverage while rect, flex, and grid suites remain unverified."
 ---
 
 # Layout

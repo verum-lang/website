@@ -7,7 +7,15 @@ status: regression-only
 
 # `core.simd` — Portable SIMD
 
-Vectorised data types with platform dispatch.
+Vectorised data types with platform dispatch, GPU kernel metadata and
+intrinsics, and portable byte-scan helpers.
+
+### Ring layering
+
+| Module | Ring | Dependencies | Contents |
+|---|---|---|---|
+| `core.simd` (`mod.vr`, `gpu.vr`) | **Ring 1 (`platform`, cohesive)** | Foundation & intrinsics only | `SimdElement`, `Vec<T, N>`, `Mask<N>`, CPU feature constants, and `core.simd.gpu` kernel types and device intrinsics. |
+| `core.simd.bytes` | **Ring 2 (`data`)** | `core.collections.slice`, `core.encoding.{base64, hex}`, `core.hash.checksum` | High-level byte scans (`find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`), CRC-32C, and Base64/Hex buffer helpers. |
 
 :::caution{title="Execution support"}
 The interpreter constructs and reads all lanes of a `Vec<T, N>` through
@@ -16,11 +24,11 @@ registers. Native compilation can also stop when proving the storage of a
 returned array. See the construction and reduction sections below.
 :::
 
-| File | What's in it |
-|---|---|
-| `mod.vr` | `SimdElement`, `Vec<T,N>`, `Mask<N>`, arithmetic, reduction, comparison, shuffle, gather/scatter, CPU flags |
-| `gpu.vr` | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `Grid`, `GpuBlock`, device intrinsics |
-| `bytes.vr` | `find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`, `crc32c`, Base64/Hex helpers |
+| File | Ring | What's in it |
+|---|---|---|
+| `mod.vr` | Ring 1 | `SimdElement`, `Vec<T, N>`, `Mask<N>`, arithmetic, reduction, comparison, shuffle, gather/scatter, CPU feature constants |
+| `gpu.vr` | Ring 1 | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `TransferKind`, `Grid`, `GpuBlock`, device & shared-memory intrinsics |
+| `bytes.vr` | Ring 2 | `find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`, `crc32c`, Base64/Hex helpers |
 
 ---
 
@@ -170,40 +178,43 @@ type Mask8  is Mask<8>;
 type Mask16 is Mask<16>;
 ```
 
-| mask operation |
-|---|
-| `Mask<N>.all()` |
-| `Mask<N>.none()` |
-| `m.count() -> USize` |
-| `m.any() -> Bool` |
-| `m.all_active() -> Bool` |
-| `m.and(other)` |
-| `m.or(other)` |
-| `m.not()` |
-
+| Mask operation | Behaviour |
+|---|---|
+| `Mask<N>.all() -> Mask<N>` | All `N` lanes active (`true`) |
+| `Mask<N>.none() -> Mask<N>` | No lanes active (`false`) |
+| `m.count() -> USize` | Number of active lanes |
+| `m.any() -> Bool` | `true` if at least one lane is active |
+| `m.all_active() -> Bool` | `true` if every lane is active |
+| `m.and(other: Mask<N>) -> Mask<N>` | Lane-wise logical AND |
+| `m.or(other: Mask<N>) -> Mask<N>` | Lane-wise logical OR |
+| `m.not() -> Mask<N>` | Lane-wise logical NOT |
 
 ---
 
 ## CPU feature flags (compile-time constants)
 
-| capability constant | |
-|---|---|
-| `HAS_SSE42` | `Bool` |
-| `HAS_AVX` | `Bool` |
-| `HAS_AVX2` | `Bool` |
-| `HAS_AVX512` | `Bool` |
-| `HAS_NEON` | `Bool` |
+| Constant | Type | Target condition |
+|---|---|---|
+| `HAS_SSE42` | `Bool` | `@cfg(target_feature = "sse4.2")` |
+| `HAS_AVX` | `Bool` | `@cfg(target_feature = "avx")` |
+| `HAS_AVX2` | `Bool` | `@cfg(target_feature = "avx2")` |
+| `HAS_AVX512` | `Bool` | `@cfg(target_feature = "avx512f")` |
+| `HAS_NEON` | `Bool` | `@cfg(target_arch = "aarch64")` |
 
-Used with `@cfg` for conditional compilation:
+Gate architecture-specific paths with `@cfg(target_feature = "...")` (or inspect the boolean constants at runtime/compile time), and pass raw `*const T` pointers to `load_aligned`:
 
 ```verum
-@cfg(HAS_AVX2)
+mount core.simd.Vec8f;
+
+@cfg(target_feature = "avx2")
 fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
     let mut acc = Vec8f.splat(0.0);
-    for chunk in (0..a.len()).step_by(8) {
-        let va = Vec8f.load_aligned(&a[chunk]);
-        let vb = Vec8f.load_aligned(&b[chunk]);
+    let mut i = 0;
+    while i + 8 <= a.len() && i + 8 <= b.len() {
+        let va = Vec8f.load_aligned(&a[i] as *const Float32);
+        let vb = Vec8f.load_aligned(&b[i] as *const Float32);
         acc = va.fma(vb, acc);
+        i = i + 8;
     }
     acc.reduce_add()
 }
@@ -217,9 +228,17 @@ use `@target_feature` — see
 
 ---
 
-## GPU (`simd.gpu`)
+## GPU (`simd.gpu`) {#gpu-simd-gpu}
 
-SIMT primitives for `@kernel` functions and device orchestration.
+SIMT compilation metadata, launch geometry descriptors, and device-side
+intrinsics in `core.simd.gpu` (Ring 1).
+
+`GpuBackend` enumerates **compilation targets** (`Cuda | Rocm | Metal | Vulkan`),
+which is intentionally distinct from `core.math.gpu.GPUBackend` (device
+availability, which includes `SYCL` and `None`). `GpuDevice` and `GpuBuffer<T>`
+are plain descriptor records — `GpuDevice` is **not** a `context` declaration,
+and `GpuBuffer<T>` carries raw device-pointer metadata without host-side
+allocation or transfer methods in `core.simd.gpu`.
 
 ### Types
 
@@ -256,21 +275,24 @@ type GpuBlock is { x: Int, y: Int, z: Int };
 
 ### Grid & GpuBlock helpers
 
-| launch geometry |
-|---|
-| `Grid.d1(x)` |
-| `Grid.d2(x, y)` |
-| `Grid.d3(x, y, z)` |
-| `GpuBlock.d1(x) GpuBlock.d2(x, y) GpuBlock.d3(x, y, z)` |
-| `block.total_threads() -> Int` |
-
+| Constructor / Method | Signature | Description |
+|---|---|---|
+| `Grid.d1` | `fn d1(x: Int) -> Grid` | 1D grid `(x, 1, 1)` |
+| `Grid.d2` | `fn d2(x: Int, y: Int) -> Grid` | 2D grid `(x, y, 1)` |
+| `Grid.d3` | `fn d3(x: Int, y: Int, z: Int) -> Grid` | 3D grid `(x, y, z)` |
+| `GpuBlock.d1` | `fn d1(x: Int) -> GpuBlock` | 1D thread block `(x, 1, 1)` |
+| `GpuBlock.d2` | `fn d2(x: Int, y: Int) -> GpuBlock` | 2D thread block `(x, y, 1)` |
+| `GpuBlock.d3` | `fn d3(x: Int, y: Int, z: Int) -> GpuBlock` | 3D thread block `(x, y, z)` |
+| `GpuBlock.total_threads` | `fn total_threads(&self) -> Int` | Returns `self.x * self.y * self.z` |
 
 ### Config factories
 
 ```verum
-GpuConfig.metal() -> GpuConfig          GpuConfig.cuda(sm_version: Int)
-GpuConfig.rocm() -> GpuConfig           GpuConfig.vulkan() -> GpuConfig
-GpuConfig.auto() -> GpuConfig            // probe and pick
+GpuConfig.metal() -> GpuConfig              // Apple Silicon (32 KiB shared, block 256)
+GpuConfig.cuda(sm_version: Int) -> GpuConfig // NVIDIA CUDA (tensor cores >= SM 70, async copy >= SM 80)
+GpuConfig.rocm() -> GpuConfig               // AMD ROCm (64 KiB shared, block 256)
+GpuConfig.vulkan() -> GpuConfig             // Vulkan SPIR-V (32 KiB shared, block 256)
+GpuConfig.auto() -> GpuConfig               // macOS -> metal(), Linux/Windows -> cuda(80)
 ```
 
 ### Thread intrinsics (inside `@device(gpu)` scope)
@@ -287,30 +309,29 @@ global_thread_id() -> Int
 global_thread_id_2d() -> (Int, Int)
 ```
 
-### Shared memory
+### Shared memory intrinsics
 
 ```verum
 shared_alloc(size_bytes: Int) -> Int
-shared_load_i64(ptr, offset) -> Int
-shared_store_i64(ptr, offset, value: Int)
-shared_load_f64(ptr, offset) -> Float
-shared_store_f64(ptr, offset, value: Float)
+shared_load_i64(ptr: Int, offset: Int) -> Int
+shared_store_i64(ptr: Int, offset: Int, value: Int)
+shared_load_f64(ptr: Int, offset: Int) -> Float
+shared_store_f64(ptr: Int, offset: Int, value: Float)
 
-shared_atomic_add_i64(ptr, offset, value) -> Int
-shared_atomic_add_f64(ptr, offset, value) -> Float
+shared_atomic_add_i64(ptr: Int, offset: Int, value: Int) -> Int
+shared_atomic_add_f64(ptr: Int, offset: Int, value: Float) -> Float
 ```
 
-### Example — element-wise vector addition
-
-:::caution{title="The launch line below does not compile"}
-
-Everything in this block parses except the `<<<…>>>` call: `@kernel`
-bodies are parsed and checked, while host-side triple-chevron launch syntax
-is unsupported.
-:::
+### Example — kernel definition and launch configuration
 
 ```verum
-@kernel
+mount core.simd.gpu.{
+    GpuConfig, Grid, GpuBlock,
+    global_thread_id, sync_threads,
+    shared_alloc, shared_load_f64, shared_store_f64,
+};
+
+@device(gpu)
 fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
     let i = global_thread_id();
     if i < n {
@@ -318,20 +339,22 @@ fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
     }
 }
 
-fn main() using [GpuDevice] {
+fn plan_launch(len: Int) -> (GpuConfig, Grid, GpuBlock) {
     let cfg = GpuConfig.auto();
-    let a = GpuBuffer.from_slice(&[1.0, 2.0, 3.0, 4.0]);
-    let b = GpuBuffer.from_slice(&[10.0, 20.0, 30.0, 40.0]);
-    let mut c = GpuBuffer<Float>.allocate(4);
-
-    // COMPILE ERROR: unsupported syntax. Triple-chevron launch (`<<<grid, block>>>`)
-    // is not part of `grammar/verum.ebnf`.
-    vec_add<<<Grid.d1(1), GpuBlock.d1(4)>>>(&a, &b, &mut c, 4);
-
-    let host = c.to_host();
-    print(f"{host:?}");    // [11.0, 22.0, 33.0, 44.0]
+    let block = GpuBlock.d1(cfg.default_block_size);
+    let blocks = (len + block.total_threads() - 1) / block.total_threads();
+    (cfg, Grid.d1(blocks), block)
 }
 ```
+
+:::note{title="Host-side device memory and kernel dispatch"}
+`core.simd.gpu` defines compilation targets, launch geometry, and
+device-side thread/shared-memory intrinsics only — it does not provide
+host-side buffer allocation (`GpuBuffer` has no constructor/transfer
+methods) or triple-chevron (`<<<...>>>`) launch syntax (not part of
+`grammar/verum.ebnf`). For low-level host GPU memory, stream, and graph
+intrinsics, see [`core.intrinsics.gpu`](/docs/stdlib/intrinsics#gpu).
+:::
 
 ---
 
@@ -367,8 +390,8 @@ is_valid_utf8(bytes: &[Byte]) -> Bool
 skip_whitespace(bytes: &[Byte]) -> Int
 
 // CRC-32C (Castagnoli)
-crc32c(bytes: &[Byte]) -> u32
-crc32c_update(prev: u32, bytes: &[Byte]) -> u32
+crc32c(bytes: &[Byte]) -> UInt32
+crc32c_update(prev: UInt32, bytes: &[Byte]) -> UInt32
 
 // Base64 encode/decode
 base64_encode(input: &[Byte], out: &mut List<Byte>) -> Int
@@ -395,15 +418,12 @@ Use cases:
 
 ## Implementation status
 
-| Layer | State |
-|---|---|
-| `Vec<T, N>` / `Mask<N>` types | Declared with public vector and mask operations (`lanes: [T; N]` / `lanes: [Bool; N]`) |
-| `SimdElement` implement blocks for all int/float primitives | Implemented |
-| `@intrinsic("simd_*")` declarations | Declared, including `simd_cmp_lt`/`le`/`gt`/`ge`/`eq`/`ne` |
-| **LLVM backend lowering to `<N x T>` vector ops** | **Single-lane scalar fallback** — `SimdExtended` lowers to scalar `f64` fallback operations because the VBC wire format does not carry element type `T` or lane count `N`; multi-lane vector stores abort rather than silently dropping writes |
-| `@multiversion` runtime CPU-feature dispatch | Unimplemented (parsed attribute only; single written body compiled) |
-| SWAR fallback for non-SIMD targets | Unimplemented (scalar byte loops in `core.simd.bytes`) |
-| High-level byte-scan helpers (`core.simd.bytes`) | Implemented with portable scalar loops |
+| Layer | Status / State | Test suite |
+|---|---|---|
+| `core.simd` (`Vec<T, N>`, `Mask<N>`, `SimdElement`) | `unverified` — declared with public vector/mask ops; LLVM backend currently lowers `SimdExtended` via single-lane scalar fallback | — |
+| `core.simd.gpu` | `regression-only` — pure-data ADTs, config factories, and device intrinsic declarations | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
+| `core.simd.bytes` (Ring 2) | `stable` — portable scalar byte scans, UTF-8 validation, CRC-32C, Base64/Hex helpers | [`core-tests/simd/bytes`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/bytes) |
+| `@multiversion` runtime CPU-feature dispatch | Unimplemented — parsed and retained on declarations; single written body compiled | — |
 
 ## Cross-references
 

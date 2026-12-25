@@ -2,22 +2,23 @@
 sidebar_position: 6
 title: Comparison
 description: How core.term stacks up against Ratatui, Textual, Ink and Bubble Tea.
+status: unverified
+status_detail: "Comparative overview of the core.term architecture; per-submodule conformance is tracked on the core.term reference pages."
 ---
 
 # Comparison with other TUI frameworks
 
-Verum's TUI stack is a late-comer to an industry with mature options. It
-borrows freely from all of them, and differs in a few opinionated ways.
+Verum's TUI stack draws from established terminal frameworks while integrating directly with Verum's async runtime, CBGR memory model, and protocol system.
 
 ## At a glance
 
 | Aspect | Verum `core.term` | Ratatui (Rust) | Textual (Python) | Ink (Node) | Bubble Tea (Go) |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | Architecture | TEA — Elm | Immediate | Reactive / CSS | React + hooks | TEA — Elm |
 | Rendering | Double-buffer + diff + row-skip + sync-output | Double-buffer + diff | Diff + dirty regions | VDOM diff | Double-buffer + diff |
 | Layout | Constraint + **Flex** + **Grid** | Constraint only | CSS Grid / Flex | Yoga flex | Lip Gloss manual |
-| Widgets | 20 built-in | ~20 | ~40 | ~15 via Ink UI | Bubbles set (~15) |
-| Async | `task(future)` native | `tokio` you wire yourself | `async def`, native | async/await | `tea.Cmd` = `func() Msg` |
+| Widgets | 19 built-in | ~20 | ~40 | ~15 via Ink UI | Bubbles set (~15) |
+| Async | `task(future)` native | `tokio` wired manually | `async def`, native | async/await | `tea.Cmd` = `func() Msg` |
 | Subscriptions | First-class `Subscription` | Manual | CSS watchers, reactive | `useEffect` | `tea.Sub` (replaced by `Cmd`) |
 | Cancellation | Structured, automatic | Manual | Automatic | Manual | Manual |
 | Unicode | Grapheme-aware; ZWJ emoji, flags | Via `unicode-width` | Full | Full | `runewidth` |
@@ -25,52 +26,29 @@ borrows freely from all of them, and differs in a few opinionated ways.
 | Graphics | Kitty + Sixel + iTerm2 + Braille fallback | Via third-party | Limited | No | No |
 | Clipboard | OSC 52 built-in | Via third-party | Via `pyperclip` | `clipboardy` | `clipboard-go` |
 | Accessibility | OSC 133 zones | No | Partial | No | No |
-| Colour profile | Auto-detect + CIELAB downsampling | Auto-detect (naive) | CSS variables | Truecolor only | Auto-detect |
+| Colour profile | Auto-detect + CIELAB downsampling | Auto-detect (RGB) | CSS variables | Truecolor only | Auto-detect |
 | Testing | Pure `update`, snapshot `Buffer` | Mock terminal | `pytest` snapshots | `ink-testing-library` | Model testing |
 
 ## What Verum does better
 
-* **Out-of-box graphics.** Kitty + Sixel + iTerm + Braille fallback is
-  one function call (`create_graphics_renderer(caps, writer)`).
-* **Structured async.** `task(future)` is spawned on the same
-  runtime that backs `core.async`; cancellation is wired automatically.
-* **Perceptual colour adaptation.** CIELAB distance gives the right
-  fallback on 16-colour shells; naive RGB distance (Ratatui, Bubble Tea)
-  does not.
-* **Full Flex + Grid.** Ratatui ships only `Constraint`; Verum has CSS
-  Flex Level 1 plus CSS Grid Level 1 with `fr` units and `minmax()`.
-* **Strong typing end-to-end.** Verum's `Command<Msg>` is parameterised;
-  Bubble Tea's is `func() tea.Msg` with `interface{}` payloads.
+- **Out-of-box graphics.** Kitty + Sixel + iTerm2 + Braille fallback is selected automatically from `TermCapabilities`.
+- **Structured async.** `task(future)` runs on the same runtime that backs `core.async`; cancellation is wired automatically on quit.
+- **Perceptual colour adaptation.** CIELAB distance gives faithful fallback on 16-colour shells where naive RGB distance drifts.
+- **Full Flex + Grid.** Alongside `TermLayout` constraints, Verum ships CSS Flexbox Level 1 (`FlexLayout`) and CSS Grid Level 1 (`GridLayout`) with `Fr` units and `MinMax`.
+- **Strong typing end-to-end.** `Command<Msg>` and `Subscription<Msg>` are parameterized by your application's `Msg` type rather than untyped payloads.
 
 ## Where Textual offers more {#what-textual-does-better-today}
 
-* **Declarative CSS.** Textual's TCSS is a dedicated terminal styling language.
-  Verum's `Theme` + `Style` builder matches its expressive power with more
-  explicit code for static skins — see the [theming guide](./guides/styling-theming.md).
-* **40+ widgets.** Textual's widget library is the biggest in the
-  industry. Verum ships 20 production-grade widgets; most missing ones
-  (`DataTable`, `Switch`, `TabbedContent`, `Markdown`, `DirectoryTree`)
-  can be assembled from existing primitives in < 200 lines.
-* **Web deployment.** Textual apps can run in a browser via `textual serve`.
-  Browser deployment for Verum TUIs via WASM + xterm.js is unimplemented.
+- **Declarative CSS.** Textual's TCSS is a dedicated terminal styling language. Verum's `Theme` + `Style` builder achieves the same styling explicitly in code — see the [theming guide](./guides/styling-theming.md).
+- **Larger built-in widget catalogue.** Textual ships 40+ widgets. Verum ships 19 built-in widgets; additional composites (`DataTable`, `Switch`, `Markdown`, `DirectoryTree`) can be composed from existing `Widget` / `StatefulWidget` primitives.
+- **Web deployment.** Textual apps can run in a browser via `textual serve`. Browser deployment for Verum TUIs via WASM + xterm.js is not implemented.
 
-## What Ink/React-style does better
+## What Ink / React-style does better
 
-* **Component reuse.** React hooks make per-widget state trivial to share
-  between components. Verum's `StatefulWidget` with an associated `State`
-  type is equivalent but more boilerplate.
+- **Component reuse.** React hooks make per-widget state lightweight to share between components. Verum's `StatefulWidget` with an associated `State` type is explicit and statically typed but more verbose.
 
 ## Migration notes
 
-* **From Ratatui.** The rendering layer (`Buffer`, `Frame`, `Widget`) is
-  almost 1:1 — `Cell`, `set_string`, `set_style`, `get_mut` — so porting
-  widgets is mostly a syntax exercise. The `app` layer is different (TEA
-  vs immediate); but if your Ratatui app used `tokio` + a state machine
-  you're halfway to TEA already.
-* **From Bubble Tea.** The Elm architecture maps straight across.
-  `tea.Cmd` ↔ `Command`; `tea.Sub` ↔ `Subscription`; `tea.Model.Update`
-  ↔ `Model.update`; `tea.Model.View` ↔ `Model.view`. The biggest
-  difference: Verum commands are typed by `Msg`, not `interface{}`.
-* **From Textual.** Reactive attributes become explicit `Msg` transitions
-  in `update`. CSS rules become `Theme` + `Style` at render time. Timer
-  watchers become `Subscription.interval`.
+- **From Ratatui.** The rendering layer (`Buffer`, `Frame`, `Widget`) maps closely (`Cell`, `set_string`, `set_style`, `get_mut`), while Layer 6 uses TEA (`Model` / `update` / `view`) rather than an immediate event loop.
+- **From Bubble Tea.** The Elm architecture maps straight across: `tea.Cmd` ↔ `Command<Msg>`, `tea.Sub` ↔ `Subscription<Msg>`, `tea.Model.Update` ↔ `Model.update`, `tea.Model.View` ↔ `Model.view`.
+- **From Textual.** Reactive attributes become explicit `Msg` transitions in `update`. CSS rules become `Theme` + `Style` at render time. Timer watchers become free-function subscriptions such as `interval(period, || Msg.Tick)` from `core.term.app`.

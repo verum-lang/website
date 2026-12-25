@@ -2,9 +2,13 @@
 sidebar_position: 9
 title: zk — Halo2 + STARK zero-knowledge
 description: Halo2 + KZG10 (Plonk-style over BLS12-381) and STARK + FRI (PQ-secure, transparent setup). Two complementary zero-knowledge proof systems sharing a circuit-DSL design.
+status: unverified
+status_detail: "Ring 5 (domain). Pure-Verum Halo2 + KZG10 and STARK + FRI engines; conformance suites under core-tests/security/zk/* remain unverified in the conformance inventory."
 ---
 
 # `core.security.zk` — zero-knowledge proof systems
+
+**Ring 5 (`domain`) — Pure-Verum Halo2 + KZG10 and STARK + FRI proof engines**
 
 The module ships pure-Verum **Halo2 + KZG10** and **STARK + FRI** engines
 (`core/security/zk/halo2/engine.vr` and `core/security/zk/stark/engine.vr`)
@@ -15,7 +19,7 @@ table gives characteristics of the underlying proof systems.
 | System | Setup | PQ-secure | Proof size | Verifier time | Best for |
 |---|---|:---:|---|---|---|
 | **Halo2 + KZG10** | universal SRS (one ceremony, any circuit) | ✗ (BLS12-381 + DLog) | ~1–2 KB | ~3–5 ms | rollup proofs, recursive aggregation, short-life proofs |
-| **STARK + FRI** | transparent (only choice of field + hash) | ✓ (collision-resistance only) | ~50–200 KB | ~5–15 ms | long-lived attestations, PQ-roadmap deployments |
+| **STARK + FRI** | transparent (only choice of field + hash) | ✓ (collision-resistance only) | ~50–200 KB | ~5–15 ms | long-lived attestations, post-quantum deployments |
 
 Both systems share the **circuit-DSL design pattern**: the user
 constructs an immutable description of the relation to prove

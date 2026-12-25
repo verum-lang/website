@@ -1,10 +1,13 @@
 ---
 title: core.database.mysql — pure-Verum MySQL 8 driver
-description: Pure-Verum implementation of the MySQL 8 binary protocol — no libmysqlclient, no FFI shim. Affine transactions, COM_STMT_PREPARE/EXECUTE prepared statements, caching_sha2_password authentication, REPEATABLE READ default isolation.
+description: Pure-Verum implementation of the MySQL 8 binary protocol — no libmysqlclient, no FFI shim. Affine transactions, COM_STMT_PREPARE/EXECUTE prepared statements, caching_sha2_password authentication, GTID set algebra, and binlog CDC streaming.
 status: partial
+status_detail: "Ring 5 (domain). caching_sha2_password and wire frame/types carry interpreter coverage in core-tests/database/mysql; async pool, binary JSON, typed prepared, and live network paths remain unverified in the inventory."
 ---
 
 # `core.database.mysql` — pure-Verum MySQL 8 driver
+
+**Ring 5 (`domain`) — Pure-Verum MySQL 8.0 binary-protocol driver**
 
 `core.database.mysql` — codename **spindle (mysql backend)** — is a
 pure-Verum implementation of the MySQL 8.0 binary protocol. Its encoder
@@ -115,9 +118,9 @@ mount core.database.mysql.{
 };
 
 with_transaction(&mut conn, |c| {
-    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
-    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
-    Ok(())
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)")?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1")?;
+    Result.Ok(())
 })?;
 ```
 
@@ -274,14 +277,49 @@ An `AsyncMysqlBinlogStream` and its clones consume one event stream. Calling `cl
 
 When the binlog event queue is full, the worker yields until a reader makes room. Events retain their wire order. In the interpreter, reading from an idle server socket can still occupy the submitting thread.
 
-## What's NOT in this module (yet)
+## GTID set algebra and resume-from-offset replication
+
+`core.database.mysql.gtid` (re-exported from `core.database.mysql`)
+implements canonical MySQL GTID set parsing, formatting, set algebra,
+and binary wire serialization for `COM_BINLOG_DUMP_GTID` and
+`ET_PREVIOUS_GTIDS` events.
+
+```verum
+mount core.database.mysql.{
+    GtidSet, GnoInterval, GnoIntervalSet,
+    parse_gtid_set, format_gtid_set,
+    encode_gtid_wire, decode_gtid_wire,
+    BinlogConfig, BinlogStartFrom, BfGtidSet,
+};
+
+fn resume_binlog_from_gtid(server_id: Int, executed: &Text) -> Result<BinlogConfig, DbError> {
+    // Strict parse: returns DbError on malformed UUIDs or intervals
+    let gtid_set: GtidSet = parse_gtid_set(executed)?;
+    Result.Ok(BinlogConfig.from_gtid_set(server_id, gtid_set))
+}
+```
+
+| Item | Signature / Methods | Notes |
+|---|---|---|
+| `GnoInterval` | `new(start, end)`, `singleton(gno)`, `contains(&self, gno)`, `count(&self)` | Inclusive in-memory `[start, end]` interval (`end >= start`); translated to half-open `[start, end + 1)` on the binary wire |
+| `GnoIntervalSet` | `new()`, `is_empty()`, `arity()`, `count()`, `contains(gno)`, `add(iv)`, `clone()` | Sorted, non-overlapping, maximally merged intervals per source UUID |
+| `GtidSet` | `new()`, `is_empty()`, `arity()`, `count()`, `contains(&uuid, gno)`, `add_gtid(uuid, gno)`, `add_interval(uuid, iv)`, `union(&other)`, `intersect(&other)`, `subtract(&other)`, `clone()` | Canonical UUID-sorted set with full set algebra |
+| `parse_gtid_set` / `format_gtid_set` | `fn(&Text) -> Result<GtidSet, DbError>` / `fn(&GtidSet) -> Text` | Round-trips MySQL's `uuid:1-100:200` textual form; surfaces `GTID_PARSE_BAD_UUID`, `GTID_PARSE_BAD_INTERVAL`, `GTID_PARSE_EMPTY_INTERVAL`, and `GTID_PARSE_MISSING_COLON` |
+| `encode_wire` / `decode_wire` | `fn(&GtidSet) -> List<Byte>` / `fn(&[Byte]) -> Result<GtidSet, DbError>` | Re-exported as `encode_gtid_wire` / `decode_gtid_wire` for `COM_BINLOG_DUMP_GTID` binary payloads (`GTID_DECODE_TRUNCATED`, `GTID_DECODE_BAD_INTERVAL`) |
+| `BinlogStartFrom.BfGtidSet` | `BfGtidSet { gtid_set: GtidSet }` | Structured start position consumed by `BinlogConfig.from_gtid_set`, `BinlogConfig.try_from_gtid_text`, and `BinlogConfig.from_gtid` |
+
+Prefer `BinlogConfig.try_from_gtid_text(server_id, text)` or
+`BinlogConfig.from_gtid_set(server_id, set)` when loading checkpoints
+from durable storage; `BinlogConfig.from_gtid` silently falls back to an
+empty `GtidSet` on parse error.
+
+## Current limitations
 
 * With `MtmDisable`, the stream reads and writes TCP directly. A TLS
   upgrade consumes the connection. Encrypted connections require a
   runtime provider for the handshake and record operations.
-* Group replication topology detection — primary/secondary
-  routing for read-preference workloads.  Spec §6.3.5.
-* GTID tracking for resume-from-offset replication.
+* Group replication topology detection and primary/secondary read
+  routing are not implemented.
 
 See also: [stdlib → database](./database.md) for the
 cross-vendor surface, and

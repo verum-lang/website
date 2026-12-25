@@ -1,22 +1,25 @@
 ---
 sidebar_position: 2
 title: time
-description: Duration, Instant, SystemTime, Interval — monotonic and wall-clock time.
+description: Duration, Instant, SystemTime, RFC 3339, cron, duration parsing, and Julian Day — monotonic and wall-clock time.
 status: partial
 ---
 
-# `core.time` — Durations, instants, timers
+# `core.time` — Durations, instants, calendars
 
-Monotonic time (`Instant`), wall-clock time (`SystemTime`), durations,
-and interval streams.
+Monotonic time (`Instant`), wall-clock time (`SystemTime`), signed
+nanosecond durations (`Duration`), RFC 3339 timestamps, POSIX crontab
+scheduling, human-readable duration parsing, and Julian Day conversions.
+`core.time` sits in **Ring 2 (`data`)**; repeating timers (`Interval` and
+`AsyncInterval`) live in [`core.async.interval`](/docs/stdlib/async#timers)
+(Ring 3) because `AsyncInterval` implements `Stream`.
 
 | File | What's in it |
 |---|---|
-| `duration.vr` | `Duration` — time span |
+| `duration.vr` | `Duration` — signed nanosecond time span + postfix `Int` constructors |
 | `duration_parse.vr` | Human-readable duration string parser (`"1h30m"`, `"500ms"`, ISO 8601 `"PT…"`) |
 | `instant.vr` | `Instant` — monotonic point in time |
-| `system_time.vr` | `SystemTime`, `SystemTimeError` |
-| `interval.vr` | `Interval`, `AsyncInterval` — tick streams |
+| `system_time.vr` | `SystemTime`, `SystemTimeError`, Unix epoch helpers (`now_unix_*`, `epoch_seconds`) |
 | `rfc3339.vr` | RFC 3339 timestamp parser and printer |
 | `cron.vr` | POSIX 5-field crontab parser and next-fire scheduler |
 | `julian.vr` | Julian Day ↔ Unix / Gregorian conversions (Richards 1998) |
@@ -46,11 +49,10 @@ the truth-table over the module's public API exercised by
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — passes under the interpreter and covers human-readable and ISO 8601 duration parsing along with structured error paths; broader AOT parity validation remains tracked. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` and `Time.monotonic` use `core.intrinsics.runtime.time.monotonic_nanos`. Signed arithmetic and record round-trips have focused controls; record sorting remains pinned. The clock is process-relative, so subtraction controls must start away from zero. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — carry-normalised signed `checked_add`/`checked_sub` preserving `nanos ∈ [0, 1e9)`, signed-timeline semantics where `Maybe.None` signals `Int64` overflow while pre-epoch timestamps remain valid (consistent with `from_timestamp(-100)`), and floor-normalised negative inputs in `from_timestamp_millis`. Record sorting remains a known limitation. |
-| `interval.vr` | **stable** | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — interpreter coverage includes blocking `tick()` integration and the negative-period clamp. Live async polling requires separate executor coverage. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — interpreter coverage includes UTC and offset formatting, Euclidean pre-1970 day splitting, and round-trip parsing. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — interpreter coverage includes the floor semantics of `decompose` and minute alignment for instants before the epoch. |
 | `julian.vr` | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — pure `Int`/`Float` calendar conversions pass under the interpreter and cover nearly all cases under AOT. |
-| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — focused interpreter controls cover negative sleep durations, live-clock constructor/accessor round-trips, monotonic/Instant bracketing and `Interval.tick()` blocking, missed-period and zero-period behaviour. |
+| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — focused interpreter controls cover negative sleep durations, live-clock constructor/accessor round-trips, and monotonic/`Instant` bracketing. |
 
 Interpreter coverage and native coverage are separate. The per-module audits
 record pending native checks, including byte-slice and method-dispatch paths.
@@ -75,15 +77,19 @@ Time span with nanosecond resolution.
 Duration.new(secs: Int, nanos: Int) -> Duration
 ```
 
-| | |
-|---|---|
-| `Duration.from_secs(secs)` |  |
-| `Duration.from_millis(ms)` |  |
-| `Duration.from_micros(us)` |  |
-| `Duration.from_nanos(ns)` |  |
-| `Duration.from_secs_f64(f)` |  |
-| `Duration.ZERO` |  |
-| `Duration.MAX` |  |
+| Constructor | Short alias | Meaning |
+|---|---|---|
+| `Duration.zero()` | — | Zero-length duration (`0 ns`) |
+| `Duration.max_value()` | — | Maximum representable signed duration (`Int.max_value()` ns) |
+| `Duration.from_nanos(n)` | `Duration.nanos(n)` | `n` nanoseconds (signed) |
+| `Duration.from_micros(n)` | `Duration.micros(n)` | `n` microseconds (signed) |
+| `Duration.from_millis(n)` | `Duration.millis(n)` | `n` milliseconds (signed) |
+| `Duration.from_secs(n)` | `Duration.secs(n)` | `n` seconds (signed) |
+| `Duration.from_minutes(n)` | `Duration.mins(n)` | `n` minutes (signed) |
+| `Duration.from_hours(n)` | `Duration.hours(n)` | `n` hours (signed) |
+| `Duration.from_days(n)` | — | `n` 24-hour days (signed) |
+| `Duration.from_weeks(n)` | — | `n` 7-day weeks (signed) |
+| `Duration.from_secs_f64(f)` | — | Fractional seconds truncated toward zero to nanoseconds |
 
 `Duration` is **signed**, and every constructor preserves the sign:
 `Duration.from_nanos(-1).as_nanos()` is `-1`, not zero. Subtraction
@@ -92,9 +98,11 @@ keeps a negative result rather than clamping — reach for
 `duration_parse.parse(&Text.from("-15m"))` mean fifteen minutes
 backwards, and it matches Go, Java and C++ rather than Rust.
 
-Each constructor has a short alias without the `from_` prefix —
-`Duration.nanos(n)`, `.micros(n)`, `.millis(n)`, `.secs(n)` — and the
-two spellings are the same function.
+`Duration.zero()` and `Duration.max_value()` are static methods (there are
+no `Duration.ZERO` or `Duration.MAX` associated constants). The short
+constructors (`Duration.nanos`, `.micros`, `.millis`, `.secs`, `.mins`,
+`.hours`) delegate directly to the same representation as their `from_*`
+counterparts.
 
 ### Literal sugar (on any integer)
 
@@ -174,10 +182,16 @@ Tied to real-world time. Subject to adjustments (NTP, DST, leap seconds).
 
 ```verum
 SystemTime.now() -> SystemTime
-SystemTime.UNIX_EPOCH                    // 1970-01-01T00:00:00Z
+SystemTime.UNIX_EPOCH() -> SystemTime    // 1970-01-01T00:00:00Z (static function)
+SystemTime.from_timestamp(secs: Int) -> SystemTime
+SystemTime.from_timestamp_millis(ms: Int) -> SystemTime
 
 t.duration_since(&earlier) -> Result<Duration, SystemTimeError>
+t.duration_since_epoch() -> Duration
 t.elapsed() -> Result<Duration, SystemTimeError>
+t.timestamp() -> Int                     // whole Unix seconds
+t.timestamp_millis() -> Int              // Unix milliseconds
+t.timestamp_nanos() -> Int               // Unix nanoseconds
 t.checked_add(duration) -> Maybe<SystemTime>
 t.checked_sub(duration) -> Maybe<SystemTime>
 t + duration        t - duration
@@ -190,12 +204,14 @@ type SystemTimeError is
 err.duration() -> Duration         // the backwards span; zero for `Overflow`
 ```
 
+`core.time.system_time` also exports free convenience functions for wall-clock Unix timestamps: `now_unix_ns()`, `now_unix_us()`, `now_unix_ms()`, `now_unix_s()`, and `epoch_seconds()` (alias for `now_unix_s()`).
+
 ### Unix epoch helper
 
 ```verum
 let now = SystemTime.now();
-let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH)
-    .unwrap_or(Duration.ZERO)
+let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH())
+    .unwrap_or(Duration.zero())
     .as_millis();
 ```
 
@@ -223,57 +239,15 @@ sleep_until(instant).await
 
 ---
 
-## `Interval` — repeating timer
+## Repeating intervals (`core.async.interval`)
 
-Two types, and picking the wrong one is the usual mistake: `Interval`
-**blocks the calling thread**, `AsyncInterval` is a `Stream`.
-
-```verum
-Interval.new(period: Duration) -> Interval        // first tick after one period
-Interval.immediate(period: Duration) -> Interval  // first tick fires at once
-
-iv.tick() -> Int          // BLOCKS until the next tick; see below
-iv.period() -> Duration
-iv.reset()                // next tick one full period from now
-```
-
-`tick()` returns **how many periods elapsed**, normally `1`. A slow
-caller that missed ticks gets the count it fell behind by, and the
-schedule advances past them — so the interval does not accumulate drift,
-and you decide what a missed tick means:
+`Interval` (blocking `tick() -> Int`) and `AsyncInterval` (`Stream` with `Item = ()`) live in **`core.async.interval`** (Ring 3), not `core.time`, because `AsyncInterval` depends on `core.async.poll` and `core.async.stream`.
 
 ```verum
-let mut iv = Interval.new(1.secs());
-loop {
-    let missed = iv.tick() - 1;
-    if missed > 0 {
-        print(f"fell behind by {missed} tick(s)");
-    }
-    heartbeat();
-}
+mount core.async.interval.{Interval, AsyncInterval, interval, interval_ms};
 ```
 
-There is no `MissedTickBehavior` knob: the return value is the report,
-and catching up is the fixed policy.
-
-### `AsyncInterval` — the stream form
-
-```verum
-interval(period: Duration) -> AsyncInterval
-interval_ms(ms: Int) -> AsyncInterval
-AsyncInterval.new(period) -> AsyncInterval
-aiv.reset()
-```
-
-It implements `Stream` with `Item = ()`, so it composes with the stream
-combinators rather than being ticked by hand:
-
-```verum
-interval(Duration.millis(100))
-    .take(5)
-    .for_each(|_| { print("tick"); })
-    .await;
-```
+See **[`core.async` → Timers and intervals](/docs/stdlib/async#timers)** for the full API reference and the comparison table across `core.async.interval.Interval`, `core.async.interval.AsyncInterval`, `core.async.timer.TimerInterval`, and `core.async.stream.StreamInterval`.
 
 ---
 
@@ -482,7 +456,6 @@ rather than wrapping the result. Remaining limitations are listed below.
 |---|---|---|
 | `cron.vr` | No support for vixie-cron extensions (`@hourly`/`W`/`L`/`#n`). | Only standard 5-field POSIX crontab expressions are parsed. |
 | `rfc3339.vr` | Empty fractional parts, 10+ digit fractional truncation, and out-of-range offset boundary checks remain partial. | Validate untrusted inputs at boundaries when strict rejection is required. |
-| `interval.vr` | Live async polling of `AsyncInterval.poll_next` requires an active async executor. | Blocking `Interval.tick()` is covered directly under the interpreter. |
 
 ## See also
 

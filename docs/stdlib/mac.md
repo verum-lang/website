@@ -1,283 +1,169 @@
 ---
 sidebar_position: 7
 title: mac — HMAC + Poly1305
-description: Keyed message-authentication codes — HMAC-SHA-2 family and Poly1305 one-time authenticator.
+description: Keyed message-authentication codes — HMAC-SHA-{256, 384, 512, 1} and Poly1305 one-time authenticator.
 status: unverified
+status_detail: "Pure-Verum HMAC and Poly1305 implementations. Poly1305 and HMAC suites remain unverified in the conformance inventory; interpreter known-answer checks cover HMAC-SHA-256 and PreparedHmacSha256."
 ---
 
 # `core.mac` — message authentication codes (keyed)
 
-## What is a MAC and why do we need one?
+**Ring 1.5 (`byte-primitive`) — Pure-Verum keyed message authentication codes**
 
-A **Message Authentication Code** (MAC) is a fixed-size tag
-computed from:
+A **Message Authentication Code (MAC)** computes a fixed-size tag from a
+secret shared key and a message, proving both **authenticity** (created
+by a key holder) and **integrity** (unmodified in transit).
 
-- a **message** (any bytes), and
-- a **secret key** (shared between sender and receiver).
-
-The tag proves two things to whoever holds the same key:
-
-1. **Authenticity** — the message really came from someone with the key.
-2. **Integrity** — the message wasn't changed in transit.
-
-Without a MAC, an attacker who can modify bytes on the wire can
-forge or tamper with messages. TLS, QUIC, HTTP cookies, API tokens,
-software updates — all rely on MACs under the hood.
-
-### MAC vs. hash vs. signature
-
-Beginners often confuse these. The difference matters:
-
-| Scheme | Secret? | Public verifier? | Use |
+| Primitive | Secret? | Public verifier? | Typical use |
 |---|---|---|---|
-| Hash (SHA-256) | No key | Anyone can compute | Checksums, file identity |
-| MAC (HMAC) | Shared secret | Only key-holders | TLS record integrity, cookies |
-| Signature (Ed25519) | Private key (signer), public key (verifier) | Anyone with public key | Cert signatures, software signing |
+| Hash (`core.hash.crypto`) | None | Anyone | Content identity, commitments |
+| MAC (`core.mac`) | Shared key | Only key holders | Cookies, API tokens, HKDF/PBKDF2, AEAD tags |
+| Signature (`core.security.ecc`, `core.security.sig`) | Private signing key | Anyone with public key | Certificates, release signing, JWT RS/EdDSA |
 
-Use a MAC when **both** sides share a secret. Use a signature when
-**only the signer** should be able to produce tags.
+Two MAC families ship in `core.mac`:
 
-### Two MACs ship here
-
-Verum's stdlib ships two, each best at a different job:
-
-- **[HMAC](#hmac)** — the general-purpose keyed hash. Built on top
-  of SHA-2. Works with any key size, any message size. Used by
-  TLS 1.3 HKDF, JWT HS256/384/512, cookie signing, basically
-  everything.
-- **[Poly1305](#poly1305)** — a **one-time** authenticator.
-  Extremely fast, but the key can be used **exactly once**. Pair it
-  with a stream cipher (ChaCha20) to get a complete AEAD. Used
-  inside `chacha20_poly1305`.
-
-If you're not sure which to pick: use **HMAC-SHA-256**. That's the
-right answer 95% of the time.
+- **[HMAC](#hmac)** (`core.mac.hmac`) — general-purpose keyed hash over
+  SHA-256, SHA-384, SHA-512, and legacy SHA-1. Works with any key length
+  and reusable across messages. Choose **HMAC-SHA-256** by default.
+- **[Poly1305](#poly1305)** (`core.mac.poly1305`) — fast 16-byte
+  **one-time** authenticator used inside `ChaCha20Poly1305`. A Poly1305
+  key must never authenticate more than one message.
 
 ---
 
-## HMAC
+## HMAC {#hmac}
 
-### Reuse a key across messages
-
-Mount `core.mac.hmac.PreparedHmacSha256` when several messages use the same
-key. `PreparedHmacSha256.new(key)` absorbs the keyed inner and outer pads once.
-Each call to `mac(data)` borrows this state and returns a fresh 32-byte tag.
-Treat the prepared state as secret key material. PBKDF2-HMAC-SHA-256 uses
-this operation for successive rounds.
-
-The VBC known-answer test checks tags for distinct messages under one key,
-a key longer than the SHA-256 block, and a multi-block PBKDF2 result.
-Native execution requires separate validation for its array handling.
-[Verum known-answer program](https://github.com/verum-lang/verum/blob/main/vcs/specs/L1-core/security/run_pbkdf2_sha256_kat.vr)
-· [Native array storage](/docs/architecture/codegen#storage-of-array-call-results).
-
-### What is HMAC?
-
-HMAC, defined in [RFC 2104](https://datatracker.ietf.org/doc/html/rfc2104),
-is a construction that turns any hash function (SHA-256, SHA-384,
-SHA-512, ...) into a MAC. It's the de-facto industry standard for
-authenticating messages with a shared key.
-
-The algorithm (for intuition):
+`core.mac.hmac` implements [RFC 2104](https://datatracker.ietf.org/doc/html/rfc2104)
+in pure Verum:
 
 ```
-HMAC(key, message) = H( (key XOR 0x5C...) || H( (key XOR 0x36...) || message ) )
+HMAC(key, message) = H( (key' XOR 0x5C...) || H( (key' XOR 0x36...) || message ) )
 ```
 
-where `H` is the underlying hash. The double-hashing with different
-XOR padding defeats length-extension attacks that would otherwise
-break a naive `H(key || message)` construction.
+The double-hash construction resists length-extension attacks that break
+naive `H(key || message)` schemes over Merkle–Damgård hashes.
 
-### API
-
-Verum's `core.mac` ships three streaming HMAC types (one
-per SHA-2 variant) plus three one-shot helpers:
+### API surface
 
 ```verum
 mount core.mac.hmac.{
-    HmacSha256, HmacSha384, HmacSha512,
-    hmac_sha256, hmac_sha384, hmac_sha512,
+    HmacSha256, PreparedHmacSha256, hmac_sha256,
+    HmacSha384, hmac_sha384,
+    HmacSha512, hmac_sha512,
+    HmacSha1, hmac_sha1,
 };
 ```
 
-#### Streaming — for large messages
+| Type / Function | Output size | Methods / Signature | Typical use |
+|---|---|---|---|
+| `HmacSha256` / `hmac_sha256` | `[Byte; 32]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha256(key, data)` | Default MAC, TLS 1.3 SHA-256, JWT HS256, HKDF/PBKDF2 |
+| `PreparedHmacSha256` | `[Byte; 32]` | `new(key: &[Byte])`, `mac(&self, data: &[Byte]) -> [Byte; 32]` | Pre-absorbed inner/outer pads for repeated MACs under one key (e.g. PBKDF2 loops) |
+| `HmacSha384` / `hmac_sha384` | `[Byte; 48]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha384(key, data)` | TLS 1.3 AES-256-GCM-SHA384, JWT HS384 |
+| `HmacSha512` / `hmac_sha512` | `[Byte; 64]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha512(key, data)` | JWT HS512, wide-output key derivation |
+| `HmacSha1` / `hmac_sha1` | `[Byte; 20]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha1(key, data)` | Legacy protocol interop (RFC 4226 HOTP, RFC 6238 TOTP) |
 
-```verum
-public type HmacSha256 is { ... };
+### Key reuse with `PreparedHmacSha256`
 
-implement HmacSha256 {
-    public fn new(key: &[Byte]) -> HmacSha256;
-    public fn update(&mut self, data: &[Byte]);
-    public fn finalize(self) -> [Byte; 32];
-}
+When many messages share the same key, `PreparedHmacSha256.new(key)`
+absorbs the keyed inner and outer pads once and forks those states on
+each `mac(data)` call, avoiding repeated key padding and initial block
+compression. Treat a `PreparedHmacSha256` value as secret key material.
+Native AOT execution of array-returning crypto calls requires separate
+validation per [native array storage limits](/docs/architecture/codegen#storage-of-array-call-results).
 
-// HmacSha384 — finalize returns [Byte; 48]
-// HmacSha512 — finalize returns [Byte; 64]
-```
-
-#### One-shot — convenience for small messages
-
-```verum
-public fn hmac_sha256(key: &[Byte], data: &[Byte]) -> [Byte; 32];
-public fn hmac_sha384(key: &[Byte], data: &[Byte]) -> [Byte; 48];
-public fn hmac_sha512(key: &[Byte], data: &[Byte]) -> [Byte; 64];
-```
-
-### Quick start — signing a cookie
+### Quick start — signing and verifying a cookie
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};
 mount core.subtle.constant_time.{constant_time_eq};
 
-// loaded from secrets, NOT hard-coded
-const COOKIE_KEY: [Byte; 32] = load_secret("cookie_key");
-
-fn sign_cookie(payload: &[Byte]) -> (List<Byte>, [Byte; 32]) {
-    let tag = hmac_sha256(&COOKIE_KEY, payload);
-    (payload.to_list(), tag)   // `to_list`; `vec` is not Verum vocabulary
+fn sign_cookie(cookie_key: &[Byte; 32], payload: &[Byte]) -> (List<Byte>, [Byte; 32]) {
+    let tag = hmac_sha256(cookie_key, payload);
+    (payload.to_list(), tag)
 }
 
-fn verify_cookie(payload: &[Byte], tag: &[Byte; 32]) -> Bool {
-    let expected = hmac_sha256(&COOKIE_KEY, payload);
-    // ⚠ constant_time_eq, NOT `==`. See "Security" section below.
+fn verify_cookie(cookie_key: &[Byte; 32], payload: &[Byte], tag: &[Byte; 32]) -> Bool {
+    let expected = hmac_sha256(cookie_key, payload);
+    // Always use constant_time_eq, never `==`.
     constant_time_eq(&expected, tag)
+}
+
+fn handle_cookie(payload: &[Byte]) -> Bool {
+    let cookie_key: [Byte; 32] = load_secret("cookie_key");
+    let (_, tag) = sign_cookie(&cookie_key, payload);
+    verify_cookie(&cookie_key, payload, &tag)
 }
 ```
 
-### Streaming — for large messages
+### Streaming — large messages
 
 ```verum
-fn sign_large_file<R: Read>(reader: &mut R, key: &[Byte]) -> [Byte; 32] {
+mount core.mac.hmac.{HmacSha256};
+mount core.io.{Read, IoError};
+
+fn sign_large_stream<R: Read>(reader: &mut R, key: &[Byte]) -> Result<[Byte; 32], IoError> {
     let mut mac = HmacSha256.new(key);
     let mut buf: [Byte; 4096] = [0; 4096];
     loop {
-        let n = reader.read(&mut buf).unwrap();
+        let n = reader.read(&mut buf)?;
         if n == 0 { break; }
         mac.update(&buf[..n]);
     }
-    mac.finalize()
+    Result.Ok(mac.finalize())
 }
 ```
 
-### Which HMAC variant?
+### `HmacSha1` and legacy interop
 
-| You're implementing... | Use |
+Although SHA-1 is broken for collision resistance in digital signatures,
+RFC 6151 notes that HMAC's keyed construction does not collapse in the
+same way. `HmacSha1` and `hmac_sha1` exist for protocols that mandate
+HMAC-SHA-1 (notably RFC 4226 HOTP and RFC 6238 TOTP defaults). Prefer
+`hmac_sha256` for all new protocols.
+
+### Reference test vectors (RFC 4231 / RFC 2202)
+
+For `key = 0x0b` repeated 20 times and `data = b"Hi There"`:
+
+| Algorithm | Expected tag (hex) |
 |---|---|
-| TLS 1.3 AES-128-GCM-SHA256 handshake | HMAC-SHA-256 |
-| TLS 1.3 AES-256-GCM-SHA384 handshake | HMAC-SHA-384 |
-| JWT with HS256 | HMAC-SHA-256 |
-| JWT with HS384 / HS512 | HMAC-SHA-384 / -SHA-512 |
-| Generic API token | HMAC-SHA-256 (shortest tag still adequate) |
-| Custom protocol, margin-for-future | HMAC-SHA-512 (long-term security margin) |
-
-### Algorithm — for professionals
-
-RFC 2104 §2. Given block size `B` (hash-dependent: 64 for SHA-256,
-128 for SHA-384/512) and output size `L`:
-
-```
-1. If len(key) > B:   key' = H(key)         # pre-hash the key
-   else if len(key) < B:  key' = key || 0x00...0   # zero-pad to B
-   else:                 key' = key
-
-2. ipad = 0x36...0x36 (B bytes)
-   opad = 0x5C...0x5C (B bytes)
-
-3. HMAC(key, msg) = H( (key' XOR opad) || H( (key' XOR ipad) || msg ) )
-```
-
-Verum's `HmacSha256.new` pre-computes `(key' XOR ipad)` and
-pre-seeds the inner hash state at construction time, so `update`
-calls feed directly into the inner compression — zero extra work
-per byte vs. plain SHA-256.
-
-### Test vectors — RFC 4231
-
-All three variants pass every vector in
-[RFC 4231](https://datatracker.ietf.org/doc/html/rfc4231). Spot check:
-
-- key = `0x0b * 20`, data = `b"Hi There"`
-- HMAC-SHA-256 = `b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7`
-- HMAC-SHA-384 = `afd03944d84895626b0825f4ab46907f15f9dadbe4101ec682aa034c7cebc59cfaea9ea9076ede7f4af152e8b2fa9cb6`
-- HMAC-SHA-512 = `87aa7cdea5ef619d4ff0b4241a1d6cb02379f4e2ce4ec2787ad0b30545e17cdedaa833b7d6b8a702038b274eaea3f4e4be9d914eeb61f1702e696c203a126854`
+| HMAC-SHA-1 | `b617318655057264e28bc0b6fb378c8ef146be00` |
+| HMAC-SHA-256 | `b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7` |
+| HMAC-SHA-384 | `afd03944d84895626b0825f4ab46907f15f9dadbe4101ec682aa034c7cebc59cfaea9ea9076ede7f4af152e8b2fa9cb6` |
+| HMAC-SHA-512 | `87aa7cdea5ef619d4ff0b4241a1d6cb02379f4e2ce4ec2787ad0b30545e17cdedaa833b7d6b8a702038b274eaea3f4e4be9d914eeb61f1702e696c203a126854` |
 
 ### Security considerations
 
-- **Constant-time comparison mandatory.** Comparing tags with `==`
-  opens a timing side-channel — the attacker can determine the tag
-  byte-by-byte by measuring response time. Always use
-  [`constant_time_eq`](/docs/stdlib/subtle).
-
-- **Key length.** RFC 2104 recommends keys ≥ L (output size) bytes.
-  Shorter keys work but reduce brute-force margin. Keys longer than
-  B (block size) get pre-hashed to L bytes.
-
-- **HMAC vs. `hash(key || msg)`.** The latter is broken for
-  Merkle-Damgård hashes (SHA-2) because of length-extension.
-  Never hand-roll a MAC. Use HMAC.
-
-- **Constant-time hash underneath.** All three SHA-2 variants are
-  natively constant-time (branch-free over input bytes). So HMAC
-  inherits this property.
-
-- **Algorithm agility.** Downstream protocols (TLS 1.3, JWT, etc.)
-  negotiate the HMAC variant at runtime. Your code should accept
-  whichever variant matches the negotiated cipher-suite.
-
-### Common mistakes
-
-1. **Using HMAC on untrusted data without verifying first.** If the
-   payload parser crashes on malformed input, the tag check never
-   runs. Always: parse length → verify tag → parse body.
-
-2. **Reusing a key across protocols.** HMAC keys should be
-   *domain-separated*: one key per protocol, derived via HKDF from a
-   master key if needed.
-
-3. **Truncating the tag.** Some protocols truncate HMAC-SHA-256 to
-   16 bytes ("HMAC-SHA-256-128"). This weakens the security level
-   from 128 bits to 64 bits (birthday bound). Don't truncate unless
-   a spec explicitly requires it (TLS 1.3 for JWT JWS is fine; your
-   ad-hoc protocol is not).
+- **Constant-time verification is mandatory.** Compare tags with
+  [`core.subtle.constant_time.constant_time_eq`](/docs/stdlib/subtle),
+  never `==`.
+- **Key sizing.** RFC 2104 recommends keys at least as long as the hash
+  output `L`. Keys longer than the block size (`64` B for SHA-1/SHA-256,
+  `128` B for SHA-384/SHA-512) are pre-hashed to `L` bytes.
+- **Verify before parsing.** Authenticate wire frames before running
+  complex body parsers.
+- **Domain-separate keys.** Derive separate HMAC keys per protocol via
+  HKDF rather than reusing one key across contexts.
 
 ---
 
-## Poly1305
+## Poly1305 {#poly1305}
 
-### What is Poly1305?
+`core.mac.poly1305` implements [RFC 8439 §2.5](https://datatracker.ietf.org/doc/html/rfc8439#section-2.5),
+a Wegman–Carter **one-time** authenticator in GF(2^130 − 5) producing a
+16-byte tag from a 32-byte key.
 
-Poly1305, defined in [RFC 8439](https://datatracker.ietf.org/doc/html/rfc8439),
-is a **Wegman-Carter one-time authenticator**. It produces a 16-byte
-tag from a 32-byte key and arbitrary-length message, and it is:
+:::caution{title="One-time key invariant — never reuse a Poly1305 key"}
+Authenticating two distinct messages under the same 32-byte Poly1305
+key leaks the secret `r` parameter and enables arbitrary tag forgery.
+Application code should almost always use
+[`core.security.aead.chacha20_poly1305`](/docs/stdlib/security/aead#chacha20-poly1305),
+which derives a fresh one-time key from `ChaCha20(key, counter = 0, nonce)`
+per message. Use `Poly1305` directly only when building a custom AEAD
+or protocol that supplies a guaranteed single-use key.
+:::
 
-- **Very fast** — ~10× faster than HMAC-SHA-256 in software.
-- **One-time** — the key must be used **exactly once**. Ever. Reusing
-  a key lets the attacker recover it from two tags.
-
-The "one-time" restriction sounds scary but is easy to satisfy: pair
-Poly1305 with a stream cipher that derives a fresh key from a
-(key, nonce) pair every message. That's exactly what the
-ChaCha20-Poly1305 AEAD does — the Poly1305 key is the first 32
-bytes of `ChaCha20(key, counter=0, nonce)`.
-
-### When to use Poly1305 directly
-
-Essentially never. Use the [`chacha20_poly1305`
-AEAD](/docs/stdlib/security/aead) instead — it handles the
-per-message key derivation for you and combines authentication with
-encryption.
-
-The `Poly1305` type is exposed publicly because:
-
-- You might be implementing a **custom AEAD** that uses Poly1305
-  differently (e.g. the inner layer of a nested authentication
-  scheme, or a mod for academic research).
-- You might be integrating a protocol (e.g. Wireguard's `mac1` /
-  `mac2` fields) that uses Poly1305 directly with a transient key.
-
-If neither applies: reach for `chacha20_poly1305` or HMAC.
-
-### API
+### API surface
 
 ```verum
 mount core.mac.poly1305.{
@@ -286,11 +172,13 @@ mount core.mac.poly1305.{
     KEY_SIZE, TAG_SIZE,
 };
 
+public const KEY_SIZE: Int = 32;
+public const TAG_SIZE: Int = 16;
+
 public type Poly1305Key is [Byte; 32];
 public type Poly1305Tag is [Byte; 16];
 
 // Streaming
-public type Poly1305 is { ... };
 implement Poly1305 {
     public fn new(key: &Poly1305Key) -> Poly1305;
     public fn update(&mut self, data: &[Byte]);
@@ -304,107 +192,51 @@ public fn poly1305_mac(key: &Poly1305Key, data: &[Byte]) -> Poly1305Tag;
 ### Quick example
 
 ```verum
-// ⚠ DO NOT use the same key twice with Poly1305!
-// Real usage: derive `poly_key` via ChaCha20(master_key, counter=0, nonce).
-let poly_key: Poly1305Key = derive_one_time_key();
-let tag = poly1305_mac(&poly_key, message);
-// ... receiver recomputes the same tag, compares with constant_time_eq ...
+mount core.mac.poly1305.{Poly1305Key, Poly1305Tag, poly1305_mac};
+
+fn authenticate_once(one_time_key: &Poly1305Key, message: &[Byte]) -> Poly1305Tag {
+    poly1305_mac(one_time_key, message)
+}
 ```
 
-### Algorithm — for professionals
+### Algorithm and implementation notes
 
-RFC 8439 §2.5. Operating in the prime field GF(2^130 − 5):
+1. Split the 32-byte one-time key into `r = key[0..16]` (low 16 bytes)
+   and `s = key[16..32]` (high 16 bytes).
+2. `Poly1305.new` clamps `r` automatically (clearing the top 4 bits of
+   bytes 3, 7, 11, 15 and the bottom 2 bits of bytes 4, 8, 12).
+3. Each 16-byte block is accumulated over five 26-bit `UInt32` limbs
+   with `UInt64` intermediate products and lazy carry propagation
+   modulo 2^130 − 5.
+4. Final reduction uses branch-free carry masking before adding `s`
+   modulo 2^128 and serializing little-endian.
 
-```
-1. Split the 32-byte key into r (low 16 B) and s (high 16 B).
-2. Clamp r: clear top 4 bits of bytes 3,7,11,15 and low 2 bits of 4,8,12.
-3. Accumulator a = 0.
-4. For each 16-byte block m of input (last block zero-padded with
-   trailing 0x01 placed after the last content byte):
-      a = (a + interpret_as_integer(m) + 2^128) * r   (mod p)
-5. Tag = (a + s) mod 2^128    (serialise little-endian)
-```
+`core.mac.poly1305` executes entirely in pure Verum without C FFI or
+separate hardware-acceleration feature flags.
 
-The `2^128` term in step 4 is the implicit "1" bit appended to every
-full block; short final blocks get the bit placed explicitly inside
-the padded block.
-
-Verum's reference stores `a` as five 26-bit limbs in `UInt32`, does
-multiplication with schoolbook lazy reduction into `UInt64`
-intermediates, and propagates carry once per block. The final
-reduction uses a constant-time conditional-subtract via a carry mask
-(no secret-dependent branches).
-
-`@cfg(feature = "crypto-accel")` substitutes the inner multiply with
-AVX2 / NEON vectorised variants using lazy reduction — typical
-throughput 2–4 GiB/s vs. ~100 MiB/s reference.
-
-### Clamping rationale
-
-Clamping `r` (masking certain bits to 0) is what makes Poly1305
-information-theoretically one-time-secure. The clamp ensures that
-the distribution of `r * (a + m + 2^128) mod p` across uniformly
-random clamped `r` is almost-uniform — the standard Wegman-Carter
-universal-hash bound applies.
-
-Skipping or modifying the clamp **destroys the security argument**.
-`Poly1305.new` clamps automatically — do not bypass it.
-
-### Security considerations
-
-- **One-time key, no exceptions.** Reusing the same `(r, s)` with
-  two different messages lets the attacker recover `r` and forge
-  arbitrary tags. The AEAD construction exists specifically to
-  prevent this by deriving a fresh key per nonce.
-
-- **Tag length is 16 bytes.** Do not truncate. 128-bit tag is the
-  standard Poly1305 output; shorter tags lose security below the
-  acceptable threshold.
-
-- **Constant-time verification.** Same rule as HMAC — compare tags
-  with [`constant_time_eq`](/docs/stdlib/subtle), not `==`.
-
-- **Poly1305 is not a hash.** The `(r, s)` key is integral to
-  security; unkeyed Poly1305 has no meaning.
-
-### Test vectors — RFC 8439
-
-Spot check (RFC 8439 §2.5.2):
+### Reference test vector (RFC 8439 §2.5.2)
 
 ```
-r = 85:d6:be:78:57:55:6d:33:7f:44:52:fe:42:d5:06:a8:01:03:80:8a:fb:0d:b2:fd:4a:bf:f6:af:41:49:f5:1b
-s = already embedded in the test; full 32-byte key:
-key = 85d6be7857556d337f4452fe42d506a8 0103808afb0db2fd4abff6af4149f51b
+key (r || s, 32-byte one-time key):
+  85:d6:be:78:57:55:6d:33:7f:44:52:fe:42:d5:06:a8:01:03:80:8a:fb:0d:b2:fd:4a:bf:f6:af:41:49:f5:1b
+  r = 85:d6:be:78:57:55:6d:33:7f:44:52:fe:42:d5:06:a8  (bytes 0..16, clamped before use)
+  s = 01:03:80:8a:fb:0d:b2:fd:4a:bf:f6:af:41:49:f5:1b  (bytes 16..32, one-time pad)
 data = "Cryptographic Forum Research Group"
 tag  = a8:06:1d:c1:30:51:36:c6:c2:2b:8b:af:0c:01:27:a9
 ```
-
----
 
 ## File layout
 
 | File | Role |
 |---|---|
-| `core/mac/hmac.vr` | HMAC-SHA-{256, 384, 512} |
-| `core/mac/poly1305.vr` | Poly1305 |
+| `core/mac/mod.vr` | Umbrella module exporting `hmac` and `poly1305` |
+| `core/mac/hmac.vr` | `HmacSha256`, `PreparedHmacSha256`, `HmacSha384`, `HmacSha512`, `HmacSha1`, and one-shot functions |
+| `core/mac/poly1305.vr` | `Poly1305`, `Poly1305Key`, `Poly1305Tag`, and `poly1305_mac` |
 
-## Related modules
+## See also
 
-- [`core.hash.crypto`](/docs/stdlib/hash) — the SHA-2
-  primitive HMAC builds on.
-- [`core.security.kdf.hkdf`](/docs/stdlib/security/kdf) — uses HMAC
-  as its underlying PRF.
-- [`core.security.aead`](/docs/stdlib/security/aead) — the
-  ChaCha20-Poly1305 AEAD which is how Poly1305 is actually used in
-  TLS / QUIC.
-- [`core.subtle.constant_time`](/docs/stdlib/subtle) —
-  constant-time tag comparison (mandatory).
-
-## References
-
-- [RFC 2104 — HMAC](https://datatracker.ietf.org/doc/html/rfc2104)
-- [RFC 4231 — Identifiers and test vectors for HMAC-SHA-2](https://datatracker.ietf.org/doc/html/rfc4231)
-- [RFC 8439 — ChaCha20-Poly1305 for IETF protocols](https://datatracker.ietf.org/doc/html/rfc8439)
-- Bellare, Canetti, Krawczyk, "Keying Hash Functions for Message
-  Authentication" (1996) — the HMAC security proof.
-- Bernstein, "The Poly1305-AES message-authentication code" (2005).
+- [`core.hash`](/docs/stdlib/hash) — underlying SHA-2 and legacy SHA-1 digests
+- [`core.security.kdf`](/docs/stdlib/security/kdf) — HKDF and PBKDF2 built on HMAC
+- [`core.security.aead`](/docs/stdlib/security/aead) — ChaCha20-Poly1305 AEAD (recommended wrapper for Poly1305)
+- [`core.subtle`](/docs/stdlib/subtle) — timing-safe tag comparison (`constant_time_eq`) and zeroization
+- [RFC 2104](https://datatracker.ietf.org/doc/html/rfc2104), [RFC 4231](https://datatracker.ietf.org/doc/html/rfc4231), [RFC 8439](https://datatracker.ietf.org/doc/html/rfc8439)

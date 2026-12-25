@@ -2,6 +2,8 @@
 sidebar_position: 9
 title: Transport — byte-duplex protocol
 description: WeftTransport — abstract byte-duplex protocol over List<Byte> with cancellation-aware reads, phase deadlines, and blanket TcpStream implementation.
+status: unverified
+status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline, and the TcpStream blanket implementation live in core.net.weft.transport; no dedicated per-submodule conformance row exists in INVENTORY.md."
 ---
 
 # `core.net.weft.transport`
@@ -176,10 +178,10 @@ write must be interrupted during hard shutdown, the listener calls
 `shutdown_write` to half-close the socket so subsequent writes fail and the
 connection task can exit.
 
-## Status
+## Known limitations
 
-- **Implementation**: `WeftTransport` protocol, `WeftReadFuture` / `read_until` / `read_deadline` helpers, blanket `TcpStream` implementation, and `TlsTransport` adapter.
-- **Limitations**: built-in `WeftTransport` adapters for Unix-domain sockets, vsock, and QUIC bidirectional streams are unavailable; `WeftReadFuture` relies on cooperative re-polling rather than reactor parking.
+- Built-in `WeftTransport` adapters for Unix-domain sockets, vsock, and QUIC bidirectional streams are not included in `core.net.weft`.
+- `WeftReadFuture` relies on cooperative re-polling rather than parked reactor wakeups when checking deadlines and cancellation between pending reads.
 
 ## Related documentation
 

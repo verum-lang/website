@@ -2,6 +2,8 @@
 sidebar_position: 5
 title: Testing TUI apps
 description: Unit tests for `update`, snapshot tests for `view`, and integration tests with a virtual terminal.
+status: unverified
+status_detail: "Guide to testing core.term models and Buffer snapshots; Layer 3 and Layer 6 conformance suites remain unverified in INVENTORY.md."
 ---
 
 # Testing TUI applications

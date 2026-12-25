@@ -1,76 +1,62 @@
 ---
 sidebar_position: 1
-title: core.net.h3 — HTTP/3 + QPACK
-description: Pure-Verum HTTP/3 (RFC 9114) + QPACK (RFC 9204) + extensible priorities (RFC 9218) — client and server facades over the core.net.quic transport.
+title: core.net.h3 & core.net.http3 — HTTP/3 + QPACK
+description: Pure-Verum HTTP/3 (RFC 9114), QPACK (RFC 9204), extensible priorities (RFC 9218), server push, streaming, and WebTransport over QUIC.
+status: partial
+status_detail: "core.net.h3.error and core.net.http3.qpack are stable under the interpreter; umbrella net/h3 and net/http3 suites are partial with targeted AOT checks, while granular QPACK, priority, frame, and push sub-suites remain unverified."
 ---
 
-# `core.net.h3` — HTTP/3 + QPACK
+# `core.net.h3` & `core.net.http3` — HTTP/3 + QPACK
 
-A pure-Verum implementation of HTTP/3, QPACK header compression, and
-the extensible-priorities scheme:
+Verum's pure-Verum HTTP/3 stack (**Ring 5 — domain** in `core/rings.toml`) implements HTTP/3, QPACK header compression, extensible priorities, server push, streaming response writers, and WebTransport over [`core.net.quic`](/docs/stdlib/net/quic/).
+
+## Specification alignment
 
 | Spec | Title | Scope |
-|------|-------|-------|
-| [RFC 9114](https://datatracker.ietf.org/doc/html/rfc9114) | HTTP/3 | Frame layer, SETTINGS, streams, requests, responses |
-| [RFC 9204](https://datatracker.ietf.org/doc/html/rfc9204) | QPACK: Field Compression for HTTP/3 | Static + dynamic tables, encoder and decoder state |
-| [RFC 9218](https://datatracker.ietf.org/doc/html/rfc9218) | Extensible Prioritization Scheme for HTTP | `priority` header / `PRIORITY_UPDATE` frame |
-| [RFC 7541 App B](https://datatracker.ietf.org/doc/html/rfc7541) | Huffman table | Reused by QPACK string encoding |
+| --- | --- | --- |
+| [RFC 9114](https://datatracker.ietf.org/doc/html/rfc9114) | HTTP/3 | Frame codec, `SETTINGS`, unidirectional control/push streams, requests, responses, server push |
+| [RFC 9204](https://datatracker.ietf.org/doc/html/rfc9204) | QPACK: Field Compression for HTTP/3 | 99-entry static table, dynamic table, prefixed integers, encoder/decoder streams, field sections |
+| [RFC 9218](https://datatracker.ietf.org/doc/html/rfc9218) | Extensible Prioritization Scheme for HTTP | `priority` header, `PRIORITY_UPDATE` frames, `H3Priority` ordering |
+| [RFC 7541 App B](https://datatracker.ietf.org/doc/html/rfc7541) | Huffman table | Shared canonical Huffman codec for HPACK and QPACK |
 
-`core.net.h3` provides the RFC 9114 frame codec, RFC 9204 QPACK codec,
-RFC 9218 priorities, and protocol state machine on top of
-[`core.net.quic`](/docs/stdlib/net/quic/). Alongside it, `core.net.http3`
-exports the live pure-Verum `Http3Client` and `Http3Server` runtime directly
-over `core.net.quic.{QuicConnection, QuicListener, QuicStream}`, reusing
-`core.net.h3.qpack` for header compression. The QUIC layer provides the
-streams; HTTP/3 frames flow inside them, and QPACK uses a pair of reserved
-unidirectional streams per direction as prescribed by the RFC.
+## `core.net.h3` vs `core.net.http3`
+
+The HTTP/3 stack is split into two cooperating namespaces:
+
+- **`core.net.h3`** is the **sans-I/O protocol engine**: RFC 9114 wire frames (`H3Frame`), `H3Settings`, `H3Connection` state machine, `H3Request`/`H3Response`, full QPACK codecs (`static_table`, `dynamic_table`, `integer`, `huffman`, `instructions`, `encoder`, `decoder`, `session`), RFC 9218 priorities (`H3Priority`), server push (`PushEmitter`), backpressured streaming (`H3DataSink`/`H3StreamingResponse`), WebTransport session primitives (`WtSession`), and typed protocol facades (`H3Client`/`H3Server`).
+- **`core.net.http3`** is the **live QUIC runtime layer** built directly on top of `core.net.h3` and `core.net.quic.{QuicConnection, QuicListener, QuicStream}`: it exports `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`, `Http3RequestHandle`, `ALPN = "h3"`, and `QpackEncoder`/`QpackDecoder` adapters accepting HTTP/2 `HeaderField` values.
+
+Use `core.net.http3.{Http3Client, Http3Server}` when opening real QUIC network connections. Use `core.net.h3.*` directly when driving a custom transport, testing deterministically, or embedding HTTP/3 and QPACK codecs inside proxies and frameworks such as `core.net.weft.{h3, http3}`.
 
 ## Module map
 
-| Concern | Module | Key types |
-|---------|--------|-----------|
-| Frame layer (DATA / HEADERS / SETTINGS / CANCEL_PUSH / …) | `core.net.h3.frame` | `H3Frame`, `H3FrameError` |
-| Settings | `core.net.h3.settings` | `H3Settings`, `H3SettingsId` |
-| Requests / responses | `core.net.h3.request` | `H3Request`, `H3Response`, `H3Method` |
-| Client facade | `core.net.h3.client` | `H3Client`, `ClientOptions`, `H3ClientError` |
-| Server facade | `core.net.h3.server` | `H3Server`, `ServerOptions`, `H3Handler`, `H3ServerError` |
-| Connection driver | `core.net.h3.connection` | `H3Connection`, `new_client`, `new_server`, `on_bidi_stream` |
-| Priority (RFC 9218) | `core.net.h3.priority` | `Priority`, `Urgency`, `Incremental` |
-| QPACK encoder | `core.net.h3.qpack.encoder` | `encode_field_section` |
-| QPACK decoder | `core.net.h3.qpack.decoder` | `decode_field_section`, `QpackHeaderField` |
-| QPACK static table (99 entries) | `core.net.h3.qpack.static_table` | `STATIC_TABLE_SIZE`, `get`, `find` |
-| QPACK dynamic table | `core.net.h3.qpack.dynamic_table` | `DynamicTable`, capacity + eviction |
-| Huffman (RFC 7541 App B) | `core.net.h3.qpack.huffman` | `encode`, `decode`, canonical table |
-| Errors | `core.net.h3.error` | `H3Error`, `H3ErrorCode` |
+| Concern | Module | Key types & functions |
+| --- | --- | --- |
+| Frame codec | `core.net.h3.frame` | `H3Frame`, `H3FrameError`, `UniStreamType`, `encode_frame`, `decode_frame` |
+| Settings | `core.net.h3.settings` | `H3Settings`, `defaults`, `with_field_section_limit`, `from_entries`, `to_entries` |
+| Requests / responses | `core.net.h3.request` | `H3Request`, `H3Response`, `H3Method`, `parse_request_from_fields`, `parse_response_from_fields` |
+| Connection state machine | `core.net.h3.connection` | `H3Connection`, `H3Role`, `H3Phase`, `StreamWrite`, `new_client`, `new_server`, `on_bidi_stream`, `on_uni_stream` |
+| Priority (RFC 9218) | `core.net.h3.priority` | `H3Priority`, `PriorityUpdate`, `PriorityUpdateTarget`, `PriorityParseError`, `parse_header`, `encode_header` |
+| Server push (RFC 9114 §4.6) | `core.net.h3.push` | `PushEmitter`, `PushReservation`, `PushError`, `PUSH_STREAM_TYPE` |
+| Streaming bodies | `core.net.h3.streaming` | `H3DataSink`, `H3DataDrain`, `H3StreamWriter`, `H3StreamingResponse`, `BytesWriter`, `CallbackWriter` |
+| WebTransport | `core.net.h3.webtransport` | `SessionId`, `WtConnectRequest`, `WtSession`, `WtBidirectional`, `WtUnidirectional`, `WebTransportHandler` |
+| QPACK encoder / decoder | `core.net.h3.qpack.{encoder, decoder}` | `encode_field_section`, `decode_field_section`, `QpackHeaderField` |
+| QPACK session | `core.net.h3.qpack.session` | `QpackSession`, `QpackProgress` |
+| QPACK tables | `core.net.h3.qpack.{static_table, dynamic_table}` | `STATIC_TABLE_SIZE` (`99`), `get`, `find`, `DynamicTable`, `DynEntry` |
+| QPACK wire primitives | `core.net.h3.qpack.{instructions, integer, huffman}` | Encoder/decoder stream instructions, RFC 9204 §4.1.1 prefixed integers, RFC 7541 §B Huffman |
+| Protocol facades | `core.net.h3.{client, server}` | `H3Client`, `ClientOptions`, `H3Server`, `ServerOptions`, `H3Handler` |
+| Errors | `core.net.h3.error` | `H3Error`, `H3ErrorCode` (`H3_NO_ERROR` .. `H3_VERSION_FALLBACK`, QPACK codes `0x0200`–`0x0202`) |
 | Live QUIC runtime client | `core.net.http3.client` | `Http3Client`, `Http3Response` |
 | Live QUIC runtime server | `core.net.http3.server` | `Http3Server`, `Http3Request`, `Http3RequestHandle` |
-| Runtime HTTP/3 framing & QPACK | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `QpackEncoder`, `QpackDecoder`, `Http3Error` |
+| Runtime adapters | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `QpackEncoder`, `QpackDecoder`, `Http3Error`, `Http3ErrorCode` |
 
 ## Request and response data
 
-`H3Request.get(authority, path)` and `H3Request.post(authority, path, body)`
-build requests. Call `with_header(name, value)` to append a field. A returned
-`H3Response` exposes its status, ordered headers, body bytes and trailers.
-Each `QpackHeaderField` has public `name` and `value` fields. Repeated names
-retain their insertion order.
-
-`H3Request.body_bytes()` borrows the payload. Consuming a request with
-`into_parts()` yields its method, scheme, authority, request target, ordinary
-fields and body, in that order. Weft splits the target at the first `?`.
-The targets `/cogs` and `/cogs?` produce an absent query and an empty query,
-respectively. The HTTP/3 authority supplies the `host` value. Other repeated
-header fields keep their order. The extension method `TRACE` maps to
-`Method.Trace`, and an unsupported method returns `WeftError.MethodNotAllowed`.
-
-To supply repeated fields in a response, append each value to a `Headers`
-and pass it to `Response.with_headers(headers)`. The Weft conversion preserves
-the status, ordered fields and body. On macOS the native compiler declines a
-conversion that reads a packed array across control flow; the interpreter
-executes the same conversion.
+`H3Request.get(authority, path)` and `H3Request.post(authority, path, body)` construct requests, and `.with_header(name, value)` appends fields in insertion order. Each `QpackHeaderField` exposes public `name` and `value` fields. `H3Request.body_bytes()` borrows the payload, and `into_parts()` consumes the request into `(method, scheme, authority, target, headers, body)`.
 
 ```verum
-mount core.net.h3.request.H3Response;
-mount core.net.h3.qpack.QpackHeaderField;
+mount core.net.h3.request.{H3Response};
+mount core.net.h3.qpack.{QpackHeaderField};
 
 fn example_response() -> H3Response {
     let mut response = H3Response.status(404_u16)
@@ -83,136 +69,75 @@ fn example_response() -> H3Response {
 }
 ```
 
-`H3Connection.send_response(stream_id, &response)` queues a HEADERS frame
-with `:status` first, a DATA frame for a nonempty body, and a second HEADERS
-frame for nonempty trailers. The queued write carries FIN. To retrieve the
-encoded stream bytes, call `drain_outbound()`.
+`H3Connection.send_response(stream_id, &response)` queues a `HEADERS` frame starting with `:status`, a `DATA` frame for nonempty payloads, and a trailing `HEADERS` frame for nonempty trailers with `FIN` set. Call `drain_outbound()` and `StreamWrite.into_parts()` to extract `(stream_id, bytes, fin)`. Peers may deliver bytes incrementally; `take_request()` and `take_response(stream_id)` return completed messages once after `FIN`. Informational `1xx` responses keep the stream open for the final response, while `DATA` before initial `HEADERS` or `FIN` mid-frame return protocol errors.
 
-Call `into_parts()` on each outbound `StreamWrite` to take its stream ID,
-bytes and FIN flag. A peer can receive the frame one byte at a time.
-`take_request()` and `take_response(stream_id)` deliver completed messages
-once, after FIN. Informational responses leave the stream open for the final
-response. A response's trailing fields stay separate from its initial
-headers. DATA before the initial headers and FIN within a partial frame
-are errors. These send and receive paths execute in the interpreter; on
-macOS native compilation stops on the Huffman decoder's fixed-size working
-array.
+When bridging to Weft (`core.net.weft.h3_conversion`), targets split at the first `?` (distinguishing absent query `/cogs` from empty query `/cogs?`), authority maps to `host`, repeated headers preserve order, `TRACE` maps to `Method.Trace`, and unrecognized methods return `WeftError.MethodNotAllowed`.
 
-## Connection settings and transport
+:::note{title="macOS native compiler note"}
+The HTTP/3 response conversion and QPACK Huffman decode paths run in the interpreter; native macOS AOT compilation currently rejects the Huffman decoder's fixed-size working array and packed-array reads across control flow in Weft conversion.
+:::
 
-`H3Settings.defaults()` leaves the field-section size limit unspecified.
-Use `with_field_section_limit(maximum)` to advertise a finite limit,
-including zero. Pass the resulting settings to `ClientOptions.with_settings`
-or `ServerOptions.with_settings`. The connection writes them in its first
-control-stream frame. See [HTTP/3 frames](/docs/stdlib/net/http3/frames).
+## Connection settings and transport facades
 
-The HTTP/3 connection driver accepts QUIC stream bytes and queues outbound
-writes. The high-level client resolves a peer and builds the HTTP/3 state.
-Its transport read returns an empty batch and its write discards the batch,
-so a request through this facade does not receive a network response.
-`H3Server.bind` opens a UDP endpoint and returns a bind error for an invalid
-address or an occupied port. Pass port zero to request an available port,
-read the bound address with `local_addr()`, and release it with `close().await`.
-Each completed request gets one handler invocation. The server reads the body from the authenticated QUIC stream and sends the response headers and body on that same stream. The listener releases its socket when its owning task is cancelled.
+- `H3Settings.defaults()` omits `MAX_FIELD_SECTION_SIZE` (`0x06`); call `with_field_section_limit(max)` to advertise an explicit limit (including `0`). Pass settings to `ClientOptions.with_settings` or `ServerOptions.with_settings`.
+- In `core.net.h3`, `H3Server.bind` opens a real UDP endpoint (`port 0` assigns an ephemeral port, inspected via `local_addr()`, released via `close().await`), dispatching each completed request to a closure (`run`) or `H3Handler.serve` (`run_with`). By contrast, `core.net.h3.client.H3Client` currently wires a stub transport read/write pair — use **`core.net.http3.Http3Client`** for live QUIC client I/O over UDP.
+- Both client constructors validate HTTPS URLs with a host (defaulting to port `443`, handling bracketed IPv6 literals, stripping userinfo and path from `:authority`) and reject resumed early data exceeding the session ticket's allowance before peer resolution.
 
-Both client constructors require an HTTPS URL with a host. They use port 443 when the authority omits a port and preserve explicit ports in the HTTP authority. A bracketed IPv6 literal is parsed locally. User information and the request path are excluded from the authority. The resumed constructor rejects early data larger than the ticket’s allowance before resolving the peer.
+## QPACK (`core.net.h3.qpack` & `core.net.http3.qpack`)
 
-The high-level client exposes `get(path)`, `post(path, content_type, body)`
-and `send(&request)`. The server accepts a closure with `run(handler)` or
-an implementation of `H3Handler.serve(&self, req)` with `run_with(handler)`.
+[QPACK](/docs/stdlib/net/http3/qpack) compresses headers using a 99-entry static table, literals/Huffman strings, and an optional dynamic table synchronized over dedicated unidirectional encoder and decoder streams.
 
-## QPACK
+- For stateless static-only framing, use `encode_field_section` / `decode_field_section` (or `QpackSession.new(0, 0)`).
+- For dynamic table compression, construct `QpackSession.new(encoder_cap, decoder_cap)` (or `core.net.http3.qpack.{QpackEncoder, QpackDecoder}`) and exchange encoder updates and decoder acknowledgements in order. When decoding returns `QpackProgress.Blocked`, retain the header block and retry after applying additional encoder-stream bytes.
 
-[QPACK](./qpack.md) encodes HTTP header fields using a 99-entry static table,
-literal strings and an optional dynamic table. The encoder sends table changes
-on a separate stream. A field section can arrive before an entry it needs.
+## Priorities (`core.net.h3.priority`)
 
-### One session, both directions
-
-Use `core.net.h3.qpack.QpackSession` when you manage both control streams.
-The first argument to `new` limits the encoder table and the second limits
-the decoder table. With both capacities set to zero, `encode_field_section`
-and `decode_field_section` work without any control-stream traffic.
-
-For dynamic references, set the encoder capacity and call `encode_stream`
-and `decode_stream` with the stream ID and blocked-stream limit. Exchange
-encoder updates and decoder feedback in order. When decoding returns
-`QpackProgress.Blocked`, retain the original block and retry after processing
-encoder updates. The caller schedules retries and cancellation.
-
-### Known-answer test coverage
-
-| Test | File |
-|------|------|
-| Static table — 99 entries + out-of-range rejection | `vcs/specs/L2-standard/net/h3/qpack_static_table_coverage.vr` |
-| Huffman round-trip (RFC 7541 §C.4 + 256-byte stress) | `vcs/specs/L2-standard/net/h3/qpack_huffman_roundtrip.vr` |
-| Encoder/decoder round-trip (4 representation variants) | `vcs/specs/L2-standard/net/h3/qpack_encoder_decoder_roundtrip.vr` |
-
-## Priorities
-
-`core.net.h3.priority` parses the `priority` header (RFC 9218
-§4) and the `PRIORITY_UPDATE` frame (§6). Priorities carry two
-parameters:
-
-- `u` — **urgency**, integer 0–7 (0 is highest), default 3.
-- `i` — **incremental**, boolean, default `false`. When `true`, the
-  server can interleave DATA chunks from multiple concurrent
-  requests at the same urgency.
+`H3Priority` models RFC 9218 urgency (`0..=7`, `0` highest, default `3`) and incremental delivery (`Bool`, default `false`). Its fields are private; read them through `urgency(&self) -> UInt8`, `is_incremental(&self) -> Bool`, and compare priority order with `beats(&self, other: &H3Priority) -> Bool`:
 
 ```verum
-// The type is `H3Priority`, and `urgency` / `incremental` are FIELDS,
-// not accessor methods. There is no `Urgency` type — urgency is a
-// `UInt8` in 0..7 (0 = highest, default 3) per RFC 9218 §4.1.
 mount core.net.h3.priority.{H3Priority, parse_header};
 
-// `parse_header` is a FREE function and takes the raw header VALUE as
-// bytes, not a Text — there is no `H3Priority.parse`.
-let p = parse_header(&"u=1, i".as_bytes())
-    .unwrap_or(H3Priority.default());
-let _ = (p.urgency, p.incremental);        // UInt8, Bool
+fn inspect_priority() {
+    let p = parse_header("u=1, i".as_bytes())
+        .unwrap_or(H3Priority.default());
+
+    assert_eq(p.urgency(), 1_u8);
+    assert(p.is_incremental());
+    assert(p.beats(&H3Priority.default()));
+}
 ```
 
-Priorities are hints — the server-side scheduler uses them to order
-outbound DATA frames but is not obligated to obey (per §5).
+`H3Priority` is advisory; schedulers and Weft's `core.net.weft.h3_priority.PrioritySlot` consume it explicitly.
 
-## Refinement contracts
-
-H3 invariants (the bulk of H3 is byte-level shuffling, but the QPACK
-dynamic table carries one):
+## Protocol invariants
 
 | Invariant | Module |
-|-----------|--------|
-| Dynamic table size ≤ negotiated capacity | `qpack.dynamic_table` |
-| HEADERS frame Huffman tree well-formed (RFC 7541 Appendix B) | `qpack.huffman` |
-| Control stream id < 4 (reserved) | `connection` |
+| --- | --- |
+| Dynamic table byte occupancy never exceeds negotiated capacity; referenced entries are not evicted | `core.net.h3.qpack.dynamic_table` |
+| Canonical RFC 7541 Appendix B Huffman decoder rejects EOS symbols and invalid padding | `core.net.h3.qpack.huffman` |
+| Control, push, and QPACK unidirectional stream types are validated before frame dispatch | `core.net.h3.{frame, connection}` |
 
 ## Deep-dive pages
 
-- [Frames (RFC 9114 §7)](/docs/stdlib/net/http3/frames) — all 7 frame types byte-exact,
-  control-vs-request legality, SETTINGS identifiers.
-- [QPACK (RFC 9204)](/docs/stdlib/net/http3/qpack) — static + dynamic table, prefixed-integer
-  codec, Huffman, encoder / decoder stream instructions, field sections.
-- [Priority (RFC 9218)](/docs/stdlib/net/http3/priority) — H3Priority, PRIORITY_UPDATE
-  frames, Structured-Header parsing.
-- [Server push (§4.6 + §7.2.5)](/docs/stdlib/net/http3/server-push) — PushEmitter,
-  push_id lifecycle, MAX_PUSH_ID / CANCEL_PUSH.
+- [Frames (RFC 9114 §7)](/docs/stdlib/net/http3/frames) — all frame variants, stream-type prefixes, legality rules, `SETTINGS` IDs, `GOAWAY`.
+- [QPACK (RFC 9204)](/docs/stdlib/net/http3/qpack) — prefixed integers, static/dynamic tables, encoder/decoder stream instructions, Huffman codec, session API.
+- [Priority (RFC 9218)](/docs/stdlib/net/http3/priority) — `H3Priority`, `PriorityUpdate`, Structured-Header parsing, and Weft `PrioritySlot`.
+- [Server push (RFC 9114 §4.6)](/docs/stdlib/net/http3/server-push) — `PushEmitter`, `PushReservation`, `MAX_PUSH_ID`, and `CANCEL_PUSH`.
 
 ## Status
 
-`core.net.h3` and `core.net.http3` provide the pure-Verum HTTP/3 frame
-codec, static- and dynamic-table QPACK primitives, RFC 9218 priority
-parsing, server push emitter, and client/server facades. Conformance
-coverage across `net/h3` and `net/http3` is partial, with interpreter
-coverage for the frame, QPACK, priority, and push suites alongside targeted
-native AOT checks (frame types, varints, DATA, GOAWAY, SETTINGS, and
-control-stream prefixes). Dynamic-table QPACK sessions require explicit
-caller scheduling for blocked streams, and native compilation on macOS hits
-the packed-array and Huffman working-array lowering limitations noted above.
-Consult `core-tests/INVENTORY.md` for per-submodule conformance rows.
+| Submodule | Status | Conformance suite |
+| --- | --- | --- |
+| `core.net.h3` (umbrella) | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.h3.error` | **stable** | [core-tests/net/h3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3/error) |
+| `core.net.http3` (umbrella) | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
+| `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |
+| `core.net.h3.{frame, priority, push}` & `core.net.h3.qpack.*` | **unverified** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.http3.error` | **unverified** | [core-tests/net/http3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/error) |
 
 ## See also
 
-- [`core.net.quic`](/docs/stdlib/net/quic/) — the transport HTTP/3 sits on.
-- [`core.net.tls13`](/docs/stdlib/net/tls/) — TLS 1.3 handshake consumed by QUIC.
-- [`core.net.weft`](/docs/stdlib/net/weft/overview) — middleware (circuit
-  breakers, retries, rate limiters) sits above H3 on the server side.
+- [`core.net.quic`](/docs/stdlib/net/quic/) — QUIC v1 transport carrying HTTP/3 streams.
+- [`core.net.tls13`](/docs/stdlib/net/tls/) — TLS 1.3 handshake negotiating ALPN `"h3"`.
+- [`core.net.http2`](/docs/stdlib/http2) — HTTP/2 + HPACK sharing the Huffman codebook.
+- [`core.net.weft`](/docs/stdlib/net/weft/overview) — HTTP server framework integrating HTTP/3 handlers and priorities.

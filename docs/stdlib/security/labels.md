@@ -2,9 +2,13 @@
 sidebar_position: 12
 title: labels — runtime classification tags
 description: Label values, explicit flow comparisons, and the Labeled wrapper API.
+status: regression-only
+status_detail: "Ring 5 (domain). core-tests/security/labels carries interpreter regression coverage over Label variants, Labeled construction, flows_to ordering, and join."
 ---
 
 # `core.security.labels` — runtime classification tags
+
+**Ring 5 (`domain`) — Runtime information-flow classification tags**
 
 `core.security.labels` pairs values with classification tags and provides
 functions for comparing and combining those tags. A label is a runtime

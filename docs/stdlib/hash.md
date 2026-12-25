@@ -3,166 +3,298 @@ sidebar_position: 6
 title: hash — digests, grouped by guarantee
 description: checksum / fast / crypto / legacy. The four are not interchangeable, and the mount line says which one you rely on.
 status: unverified
+status_detail: "Pure-Verum implementations across checksum, fast, crypto, and legacy submodules. Individual algorithm suites remain unverified in the conformance inventory; interpreter known-answer checks cover SHA-256."
 ---
 
 # `core.hash` — hash functions, grouped by the guarantee they give
 
+**Ring 1.5 (`byte-primitive`) — Pure-Verum byte digests without platform or syscall dependencies**
+
 A hash function is chosen by the property you need, and the four
-properties below are **not** interchangeable. This module is split by
-guarantee — not by algorithm family, not by era — so the `mount` line
-at a call site already states what the caller relies on, and a wrong
-choice is visible in review without opening the file.
+properties below are **not** interchangeable. `core.hash` is split by
+guarantee — not by algorithm family or era — so the `mount` line at a
+call site states what the caller relies on, and an unsafe substitution
+is visible in code review without opening the implementation.
 
-| module | guarantee | use for | never use for |
+| Submodule | Guarantee | Use for | Never use for |
 |---|---|---|---|
-| `core.hash.checksum` | detects ACCIDENTAL corruption | wire/storage integrity against noise | anything an attacker touches |
-| `core.hash.fast` | fast, well-distributed, NON-cryptographic | hash tables, sketches, sharding, cache keys | content addressing, dedup, signatures |
-| `core.hash.crypto` | collision- and preimage-resistant | commitments, signatures, key schedules, content addressing | — |
-| `core.hash.legacy` | cryptographic by design, BROKEN in practice | only where a wire protocol mandates the bytes | any security property |
+| `core.hash.checksum` | Detects accidental corruption | Wire and storage integrity against noise | Anything an adversary touches |
+| `core.hash.fast` | Fast, well-distributed, non-cryptographic | Hash tables, sketches, sharding, cache keys | Content addressing, dedup, signatures |
+| `core.hash.crypto` | Collision- and preimage-resistant | Commitments, signatures, key schedules, content addressing | — |
+| `core.hash.legacy` | Cryptographic by design, broken in practice | Only where a wire protocol mandates the exact digest | Any security property |
 
-Keyed authentication is not a hash — see [`core.mac`](/docs/stdlib/mac).
+Keyed authentication is not a hash — use [`core.mac`](/docs/stdlib/mac).
 
-## `core.hash.checksum` — crc32, crc32c
-
-Checksums detect bit flips, truncated writes and bad sectors. They give
-no security property at all: producing a second input with the same CRC
-is a linear-algebra exercise, not an attack. Use when the adversary is
-noise.
-
-## `core.hash.fast` — fnv, murmur3, xxhash
-
-Fast, unkeyed, non-cryptographic. The right default for hash tables,
-cardinality sketches, sharding and cache keys.
-
-**The one hazard:** these are unkeyed and their internals are public, so
-an adversary who chooses inputs can compute collisions and degrade a
-hash table to a list — an algorithmic-complexity denial of service. When
-inputs cross a trust boundary, key the hash with
-[`core.mac.hmac`](/docs/stdlib/mac), or seed the sketch from
-[`core.random.secure`](/docs/stdlib/random).
-
-## `core.hash.legacy` — sha1
-
-Nothing here is a free choice. SHA-1's collision resistance is dead
-(SHAttered, 2017; chosen-prefix collisions since 2020). Preimage
-resistance still stands, which is why RFC 6455 may keep using it: the
-WebSocket accept-key is a handshake echo that derives no security
-property from the digest. Never use SHA-1 for signatures, certificates,
-commitments or deduplication.
-
-## `core.hash.crypto` — the collision-resistant digests
-
-:::caution{title="SHA-256 validation is backend-specific"}
-
-On macOS arm64, an ordinary interpreter `Sha256.digest` call completes and
-matches every expected digest byte for a known-answer input spanning a block.
-This exercises updates, compression, padding and finalization in the
-[`Sha256` implementation](https://github.com/verum-lang/verum/blob/main/core/hash/crypto/sha256.vr),
-including its inferred `UInt64.to_be_bytes()` length conversion.
-
-This result does not establish full algorithm conformance, other hash
-implementations or native digest execution. Native array consumers retain
-[storage and control-flow limits](/docs/architecture/codegen#storage-of-array-call-results).
-Focused LLVM/JIT conversion checks do not validate a complete AOT digest
-program. Each algorithm and backend needs its own validation.
-
-:::
-
-Three hash families ship as first-class primitives:
-
-* **SHA-2** (`sha256`, `sha384`, `sha512`) — FIPS PUB 180-4. The
-  TLS 1.3 default, signature ecosystems, and standard wire digests.
-* **SHA-3 & SHAKE** (`sha3`) — FIPS PUB 202 Keccak-f[1600] sponge
-  (`Sha3_256`, `Sha3_512`, `Shake128`, `Shake256`). Used by
-  post-quantum schemes (ML-KEM, ML-DSA, SLH-DSA) and XOF workloads.
-* **BLAKE3** (`blake3`) — modern fast hash with three modes
-  (keyless / keyed / context-binding KDF) and an extendable-output
-  XOF mode. Default for content addressing, modern Merkle
-  commitment, fast streaming.
-
-| Variant | Block / rate size | Output size | Typical use |
-|---|---|---|---|
-| SHA-256 | 64 B | 32 B | TLS 1.3 HKDF default, most signatures, checksums, Rekor v1 entry IDs |
-| SHA-384 | 128 B | 48 B | `TLS_AES_256_GCM_SHA384` suite, ML-DSA-65 |
-| SHA-512 | 128 B | 64 B | Ed25519 internal hash, HKDF-SHA512, wide-output variants |
-| SHA3-256 | 136 B (rate) | 32 B | FIPS 202 sponge digest, post-quantum key schedules |
-| SHA3-512 | 72 B (rate) | 64 B | FIPS 202 wide sponge digest |
-| SHAKE128 / SHAKE256 | 168 B / 136 B (rate) | arbitrary (XOF) | ML-KEM / ML-DSA matrix and seed expansion |
-| BLAKE3 | 64 B | 32 B (default) / arbitrary (XOF) | content addressing, IPFS CIDv1, Merkle commitment, fast streaming |
-
-All three families — SHA-2 (`sha256`, `sha384`, `sha512`), SHA-3 / SHAKE
-(`sha3`), and BLAKE3 (`blake3`) — are implemented in pure Verum using
-branch-free, constant-time integer arithmetic, with no external C
-dependencies and no separate host crypto-intrinsic dispatch.
-
-## API surface
-
-### Type + constructors
-
-```verum
-mount core.hash.crypto.sha256.{Sha256, BLOCK_SIZE, OUTPUT_SIZE};
-mount core.hash.crypto.sha384.{Sha384};
-mount core.hash.crypto.sha512.{Sha512};
-
-// Streaming state
-let mut s: Sha256 = Sha256.new();
-
-// One-shot
-let digest: [Byte; 32] = Sha256.digest(data);
-```
-
-### Streaming operations
-
-Use `update` to feed bytes and `finalize` to consume a streaming state.
-For SHA-256, `fork()` copies the chaining words, byte count and partial block.
-When several messages share a prefix, absorb it once and fork before appending
-each suffix. Finalizing one branch leaves the others available.
-The known-answer program checks both digests after a fork inside a block.
-[SHA-256 fork test](https://github.com/verum-lang/verum/blob/main/vcs/specs/L1-core/security/run_pbkdf2_sha256_kat.vr).
-
-### Size constants
-
-```verum
-core.hash.crypto.sha256.BLOCK_SIZE   // 64
-core.hash.crypto.sha256.OUTPUT_SIZE  // 32
-
-core.hash.crypto.sha384.BLOCK_SIZE   // 128 (inherited from SHA-512)
-core.hash.crypto.sha384.OUTPUT_SIZE  // 48
-
-core.hash.crypto.sha512.BLOCK_SIZE   // 128
-core.hash.crypto.sha512.OUTPUT_SIZE  // 64
-```
-
-### Low-level compression primitive (SHA-512)
-
-Exposed for SHA-384, SHA-512/256, and any other SHA-512-based scheme
-that shares the compression function:
-
-```verum
-public fn compress_block(
-    h: &mut [UInt64; 8],
-    block: &[Byte; 128],
-);
-```
-
-## Basic usage
-
-### One-shot hash
+## Quick start
 
 ```verum
 mount core.hash.crypto.sha256.{Sha256};
+mount core.hash.crypto.blake3.{blake3};
+mount core.hash.checksum.crc32c.{crc32c};
+mount core.hash.fast.xxhash.{xxh64};
 
-fn example_one_shot() {
-    let data = b"The quick brown fox jumps over the lazy dog";
-    let digest: [Byte; 32] = Sha256.digest(data);
-    // digest == d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592
+fn compute_digests(payload: &[Byte]) {
+    let sha_digest: [Byte; 32] = Sha256.digest(payload);
+    let b3_digest: [Byte; 32] = blake3(payload);
+    let frame_crc: UInt32 = crc32c(payload);
+    let shard_key: UInt64 = xxh64(payload, 0_u64);
+    assert(sha_digest.len() == 32 && b3_digest.len() == 32);
+    assert(frame_crc >= 0_u32 && shard_key >= 0_u64);
 }
 ```
 
-### Streaming (for large inputs)
+## `core.hash.checksum` — `crc32`, `crc32c`
+
+Checksums detect bit flips, truncated writes, and media corruption.
+They provide no security property: computing a second input with the
+same CRC is straightforward linear algebra. Use only when the threat
+model is accidental noise.
+
+### `crc32` — IEEE 802.3 / RFC 1952
+
+Standard reflected polynomial `0xEDB88320` (`POLY`) with pre-XOR
+`0xFFFFFFFF` and final XOR `0xFFFFFFFF`, matching zlib, gzip, and PNG.
 
 ```verum
-fn hash_file<R: Read>(reader: &mut R) -> Result<[Byte; 32], IoError> {
+mount core.hash.checksum.crc32.{Crc32, POLY, crc32, crc32_continue};
+
+// One-shot
+let digest: UInt32 = crc32(b"hello world");
+
+// Streaming with non-destructive peek and continuation
+let mut h = Crc32.new();
+h.update(b"hello ");
+let partial: UInt32 = h.peek();
+h.update(b"world");
+let final_crc: UInt32 = h.finalize();
+
+// Continue from a previously finalized digest
+let continued: UInt32 = crc32_continue(partial, b"world");
+assert_eq(continued, final_crc);
+```
+
+| Item | Signature | Notes |
+|---|---|---|
+| `POLY` | `const UInt32 = 0xEDB88320` | IEEE 802.3 reflected polynomial |
+| `Crc32.new` | `fn() -> Crc32` | Initializes pre-XOR state `0xFFFFFFFF` |
+| `Crc32.from_state` | `fn(s: UInt32) -> Crc32` | Seeds raw internal state (pre-final-XOR) |
+| `Crc32.update` | `fn(&mut self, chunk: &[Byte])` | Absorbs bytes into running CRC |
+| `Crc32.peek` | `fn(&self) -> UInt32` | Returns finalized XORed value without consuming the accumulator |
+| `Crc32.finalize` | `fn(&self) -> UInt32` | Returns final 32-bit digest (`state ^ 0xFFFFFFFF`) |
+| `crc32` | `fn(data: &[Byte]) -> UInt32` | One-shot CRC-32 |
+| `crc32_continue` | `fn(prev: UInt32, data: &[Byte]) -> UInt32` | Resumes from a previously finalized CRC-32 value |
+
+### `crc32c` — Castagnoli polynomial
+
+Reflected polynomial `0x82F63B78_u32` (`CRC32C_POLYNOMIAL`). Offers
+stronger Hamming-distance error detection than IEEE CRC-32 on short
+frames; used by SCTP (RFC 4960 §6.8), iSCSI (RFC 7143), ext4/btrfs/XFS,
+and cloud object checksums.
+
+```verum
+mount core.hash.checksum.crc32c.{Crc32c, CRC32C_POLYNOMIAL, crc32c};
+
+let digest: UInt32 = crc32c(b"123456789"); // 0xE3069283 (RFC 3720)
+
+let mut h = Crc32c.new();
+h.update(b"12345");
+h.update(b"6789");
+let out: UInt32 = h.finalize_into();
+assert_eq(out, digest);
+```
+
+| Item | Signature | Notes |
+|---|---|---|
+| `CRC32C_POLYNOMIAL` | `const UInt32 = 0x82F63B78_u32` | Castagnoli reflected polynomial |
+| `Crc32c.new` | `fn() -> Crc32c` | Initializes pre-XOR state |
+| `Crc32c.update` | `fn(&mut self, data: &[Byte])` | Absorbs bytes |
+| `Crc32c.finalize` | `fn(&self) -> UInt32` | Non-consuming finalization |
+| `Crc32c.finalize_into` | `fn(self) -> UInt32` | Consuming finalization |
+| `crc32c` | `fn(data: &[Byte]) -> UInt32` | One-shot CRC-32C |
+
+## `core.hash.fast` — `fnv`, `murmur3`, `xxhash`
+
+Fast, unkeyed, non-cryptographic hashes for hash tables, cardinality
+sketches, sharding, and cache keys.
+
+:::warning{title="Hash-flooding hazard"}
+Because these hashes are unkeyed and public, an adversary who controls
+keys can trigger deliberate collisions and degrade hash-table lookups
+to linear time. Across untrusted boundaries, key the hash with
+[`core.mac.hmac`](/docs/stdlib/mac) or seed from
+[`core.random.secure`](/docs/stdlib/random).
+:::
+
+### `xxhash` — XXH64
+
+Yann Collet's 64-bit hash using a 4-lane accumulator for inputs of at
+least 32 bytes and a 3-round avalanche finalizer. Streaming and
+one-shot paths produce identical digests.
+
+```verum
+mount core.hash.fast.xxhash.{XxHash64, xxh64};
+
+let h: UInt64 = xxh64(data, seed);
+
+let mut hasher = XxHash64.new(seed);
+hasher.update(chunk1);
+hasher.update(chunk2);
+let streamed: UInt64 = hasher.finalize();
+```
+
+### `murmur3` — MurmurHash3 (32-bit and 128-bit x64)
+
+Wire-compatible with Cassandra `Murmur3Partitioner`, Guava, and Apache
+Spark partitioning.
+
+```verum
+mount core.hash.fast.murmur3.{murmur3_32, murmur3_128, Murmur3Hash128};
+
+public type Murmur3Hash128 is {
+    high: UInt64,
+    low: UInt64,
+};
+
+let h32: UInt32 = murmur3_32(key_bytes, seed_u32);
+let h128: Murmur3Hash128 = murmur3_128(key_bytes, seed_u64);
+let hi: UInt64 = h128.high();
+let lo: UInt64 = h128.low();
+```
+
+`Murmur3Hash128` stores `high: UInt64` and `low: UInt64`, accessible
+through `high(&self) -> UInt64` and `low(&self) -> UInt64`.
+
+### `fnv` — FNV-1 and FNV-1a (32-bit and 64-bit)
+
+Table-free Fowler–Noll–Vo hashes with minimal state, suited to short
+keys. Prefer FNV-1a (XOR-then-multiply) over FNV-1 unless a wire format
+specifically mandates FNV-1.
+
+```verum
+mount core.hash.fast.fnv.{
+    FNV_OFFSET_32, FNV_PRIME_32, FNV_OFFSET_64, FNV_PRIME_64,
+    fnv1_32, fnv1a_32, fnv1_64, fnv1a_64,
+    Fnv1a32, Fnv1a64,
+};
+
+let one_shot: UInt64 = fnv1a_64(b"short-key");
+
+let mut h = Fnv1a64.new();
+h.update(b"short-");
+h.update(b"key");
+assert_eq(h.finalize(), one_shot);
+```
+
+| Item | Signature | Notes |
+|---|---|---|
+| `FNV_OFFSET_32`, `FNV_PRIME_32` | `UInt32` constants (`0x811C9DC5`, `0x01000193`) | Standard 32-bit FNV basis and prime |
+| `FNV_OFFSET_64`, `FNV_PRIME_64` | `UInt64` constants (`0xCBF29CE484222325`, `0x100000001B3`) | Standard 64-bit FNV basis and prime |
+| `fnv1_32`, `fnv1a_32` | `fn(data: &[Byte]) -> UInt32` | One-shot 32-bit FNV-1 / FNV-1a |
+| `fnv1_64`, `fnv1a_64` | `fn(data: &[Byte]) -> UInt64` | One-shot 64-bit FNV-1 / FNV-1a |
+| `Fnv1a32`, `Fnv1a64` | `new()`, `update(&mut self, &[Byte])`, `finalize(&self)` | Streaming FNV-1a hashers |
+
+## `core.hash.legacy` — `sha1`
+
+:::caution{title="Cryptographically broken for collision resistance"}
+SHA-1 collision resistance is broken in practice (including chosen-prefix
+collisions). Never use `core.hash.legacy.sha1` for digital signatures,
+certificates, commitments, or content-addressed deduplication. Use it
+only where an external wire protocol mandates SHA-1 bytes (such as the
+RFC 6455 WebSocket `Sec-WebSocket-Accept` handshake or legacy Git object
+interop).
+:::
+
+```verum
+mount core.hash.legacy.sha1.{Sha1, SHA1_DIGEST_SIZE, SHA1_BLOCK_SIZE};
+
+let one_shot: [Byte; 20] = Sha1.digest(b"abc");
+
+let mut h = Sha1.new();
+h.update(b"ab");
+h.update(b"c");
+let streamed: [Byte; 20] = h.finalize();
+```
+
+| Item | Signature | Notes |
+|---|---|---|
+| `SHA1_DIGEST_SIZE` | `const Int = 20` | 160-bit digest size |
+| `SHA1_BLOCK_SIZE` | `const Int = 64` | 512-bit block size |
+| `Sha1.new` | `fn() -> Sha1` | Creates a fresh streaming state |
+| `Sha1.update` | `fn(&mut self, data: &[Byte])` | Absorbs input bytes |
+| `Sha1.finalize` | `fn(mut self) -> [Byte; 20]` | Consumes state and returns 20-byte digest |
+| `Sha1.digest` | `fn(data: &[Byte]) -> [Byte; 20]` | One-shot SHA-1 |
+
+## `core.hash.crypto` — the collision-resistant digests {#core-hash-crypto-the-collision-resistant-digests}
+
+:::caution{title="SHA-256 validation is backend-specific"}
+Under the VBC interpreter on macOS arm64, `Sha256.digest` completes and
+matches known-answer inputs spanning full blocks, exercising padding,
+compression, and length encoding in `core/hash/crypto/sha256.vr`.
+
+This does not establish full CAVP conformance across every algorithm or
+native AOT execution; native fixed-array consumers retain
+[storage and control-flow limits](/docs/architecture/codegen#storage-of-array-call-results).
+Validate each target algorithm and backend separately.
+:::
+
+Three collision-resistant hash families ship in pure Verum using
+branch-free integer arithmetic with no external C dependencies:
+
+- **SHA-2** (`sha256`, `sha384`, `sha512`) — FIPS PUB 180-4. Default
+  for TLS 1.3, signatures, and standard wire digests.
+- **SHA-3 and SHAKE** (`sha3`) — FIPS PUB 202 Keccak-f[1600] sponge
+  (`Sha3_256`, `Sha3_512`, `Shake128`, `Shake256`). Used by
+  post-quantum schemes (ML-KEM, ML-DSA, SLH-DSA) and XOF workloads.
+- **BLAKE3** (`blake3`) — fast tree-structured hash with keyless,
+  keyed MAC, context-binding KDF, and XOF modes.
+
+| Algorithm | Block / rate | Output | Typical use |
+|---|---|---|---|
+| SHA-256 | 64 B | 32 B | TLS 1.3 HKDF default, signatures, Rekor entry IDs |
+| SHA-384 | 128 B | 48 B | `TLS_AES_256_GCM_SHA384`, ML-DSA-65 |
+| SHA-512 | 128 B | 64 B | Ed25519 internal hash, HKDF-SHA512 |
+| SHA3-256 | 136 B (rate) | 32 B | FIPS 202 sponge digest, post-quantum key schedules |
+| SHA3-512 | 72 B (rate) | 64 B | FIPS 202 wide sponge digest |
+| SHAKE128 / SHAKE256 | 168 B / 136 B (rate) | Arbitrary (XOF) | ML-KEM / ML-DSA matrix and seed expansion |
+| BLAKE3 | 64 B | 32 B / arbitrary (XOF) | Content addressing, Merkle commitments, fast streaming |
+
+### SHA-2 API surface
+
+```verum
+mount core.hash.crypto.sha256.{Sha256, BLOCK_SIZE, OUTPUT_SIZE, H_INIT, K, digest};
+mount core.hash.crypto.sha384.{Sha384};
+mount core.hash.crypto.sha512.{Sha512, compress_block};
+
+// Streaming state
+let mut s: Sha256 = Sha256.new();
+s.update(b"prefix");
+
+// Fork copies chaining words, byte count, and partial block for prefix sharing
+let mut branch = s.fork();
+branch.update(b"-a");
+let digest_a: [Byte; 32] = branch.finalize();
+
+s.update(b"-b");
+let digest_b: [Byte; 32] = s.finalize();
+
+// One-shot
+let one_shot: [Byte; 32] = Sha256.digest(b"abc");
+```
+
+| Module | Constants | Streaming methods | One-shot / helpers |
+|---|---|---|---|
+| `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`, `OUTPUT_SIZE = 32`, `H_INIT`, `K` | `Sha256.new()`, `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`, free `digest(&[Byte])` |
+| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])` |
+| `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 64` | `Sha512.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`, free `digest(&[Byte])`, `compress_block(&mut [UInt64; 8], &[Byte; 128])` |
+
+`Sha384` reuses `core.hash.crypto.sha512.compress_block` directly with
+FIPS 180-4 §5.3.4 initial values and truncates the output to 48 bytes.
+
+```verum
+mount core.hash.crypto.sha256.{Sha256};
+mount core.io.{Read, IoError};
+
+fn hash_stream<R: Read>(reader: &mut R) -> Result<[Byte; 32], IoError> {
     let mut s = Sha256.new();
     let mut buf: [Byte; 8192] = [0; 8192];
     loop {
@@ -170,62 +302,18 @@ fn hash_file<R: Read>(reader: &mut R) -> Result<[Byte; 32], IoError> {
         if n == 0 { break; }
         s.update(&buf[..n]);
     }
-    Ok(s.finalize())
+    Result.Ok(s.finalize())
 }
 ```
 
-### SHA-512 for wider outputs
+### Standard SHA-2 test vectors
 
-```verum
-mount core.hash.crypto.sha512.{Sha512};
-
-fn pbkdf2_wide_key(password: &[Byte], salt: &[Byte]) -> [Byte; 64] {
-    // Suppose you want a 512-bit key for deriving two 256-bit sub-keys.
-    Sha512.digest(&concat(password, salt))
-}
-```
-
-## Algorithm details
-
-### SHA-256 (FIPS 180-4 §6.2)
-
-- Processes 512-bit (64-byte) blocks.
-- 64 rounds per block.
-- Eight 32-bit working registers (H[0..8]).
-- Big-endian serialisation for the final digest.
-- Initial H values — first 32 bits of fractional parts of square
-  roots of the first 8 primes (2..19).
-- Round constants K[0..64] — first 32 bits of fractional parts of
-  cube roots of the first 64 primes.
-
-### SHA-512 (FIPS 180-4 §6.4)
-
-- Processes 1024-bit (128-byte) blocks.
-- 80 rounds per block.
-- Eight 64-bit working registers.
-- 128-bit length field in the padding (carry-propagation across
-  `length_hi` + `length_lo` in the stream state).
-
-### SHA-384 (FIPS 180-4 §5.3.4)
-
-Identical compression to SHA-512, differing only in:
-
-- The initial H values (FIPS §5.3.4, taken from fractional parts of
-  square roots of primes 23..53).
-- The final output is truncated to H[0..6] (384 bits = 48 bytes).
-
-The `sha384.vr` module is therefore a thin streaming wrapper that
-reuses `sha512.compress_block` directly.
-
-## Test vectors
-
-The tables below give standard expected outputs for checking an
-implementation. They do not establish that every variant and backend has
-passed a complete FIPS or NIST CAVP conformance run.
+Reference FIPS 180-4 expected outputs for self-checking (not a claim of
+full CAVP certification across every backend):
 
 | Input | SHA-256 output (hex) |
 |---|---|
-| `""` (empty) | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+| `""` | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
 | `"abc"` | `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad` |
 | `"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"` | `248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1` |
 
@@ -239,69 +327,73 @@ passed a complete FIPS or NIST CAVP conformance run.
 | `""` | `cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e` |
 | `"abc"` | `ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f` |
 
-VCS discharge: `vcs/specs/L1-core/security/sha2_kat.vr` (shape) and
-CAVP-driven runs under `L1-core/security/run/` (byte-exact).
-
 ---
 
 ## SHA-3 and SHAKE (FIPS PUB 202)
 
-`core.hash.crypto.sha3` implements the Keccak-f[1600] sponge in pure Verum for
-fixed-length digests (`Sha3_256`, `Sha3_512`) and extendable-output functions
-(`Shake128`, `Shake256`). Each hasher supports streaming `update` / `update_byte`
-and prefix sharing via `fork()`.
+`core.hash.crypto.sha3` implements the Keccak-f[1600] sponge in pure
+Verum for fixed-length digests (`Sha3_256`, `Sha3_512`) and
+extendable-output functions (`Shake128`, `Shake256`).
 
 ```verum
 mount core.hash.crypto.sha3.{
     Sha3_256, Sha3_512, Shake128, Shake256,
     sha3_256, sha3_512, shake128, shake256,
+    SHA3_256_RATE, SHA3_256_OUTPUT_SIZE,
+    SHA3_512_RATE, SHA3_512_OUTPUT_SIZE,
+    SHAKE128_RATE, SHAKE256_RATE,
 };
 
-// One-shot fixed-length digests
+// One-shot fixed-length digests (array or List<Byte>)
 let d256: [Byte; 32] = sha3_256(b"abc");
+let d256_list: List<Byte> = Sha3_256.digest_list(b"abc");
 let d512: [Byte; 64] = sha3_512(b"abc");
 
 // Streaming SHA3-256
 let mut s = Sha3_256.new();
 s.update(b"hello ");
-s.update(b"world");
-let digest: [Byte; 32] = s.finalize();
+s.update_byte(0x77_u8);
+let out_list: List<Byte> = s.finalize_list();
 
 // Extendable-output (XOF) via SHAKE256
 let mut xof = Shake256.new();
 xof.update(b"domain-seed");
 let first_32: List<Byte> = xof.squeeze(32);
-let next_64: List<Byte> = xof.squeeze(64);
+let next_byte: Byte = xof.squeeze_byte();
+let mut buf: List<Byte> = List.new();
+xof.squeeze_into(&mut buf, 64);
+
+// One-shot XOF
+let derived: List<Byte> = Shake256.xof(b"domain-seed", 64);
 ```
 
-Rate and output constants: `SHA3_256_RATE` (136), `SHA3_256_OUTPUT_SIZE` (32),
-`SHA3_512_RATE` (72), `SHA3_512_OUTPUT_SIZE` (64), `SHAKE128_RATE` (168), and
-`SHAKE256_RATE` (136). Calling `update` or `update_byte` on a `Shake128` or
-`Shake256` instance after squeezing panics.
+| Type / Function | API | Notes |
+|---|---|---|
+| `Sha3_256` | `new()`, `fork(&self)`, `update(&mut self, &[Byte])`, `update_byte(&mut self, Byte)`, `finalize(mut self) -> [Byte; 32]`, `finalize_list(&mut self) -> List<Byte>`, `digest(&[Byte]) -> [Byte; 32]`, `digest_list(&[Byte]) -> List<Byte>` | Rate `SHA3_256_RATE` (136 B), output `SHA3_256_OUTPUT_SIZE` (32 B) |
+| `Sha3_512` | Same surface with `[Byte; 64]` output | Rate `SHA3_512_RATE` (72 B), output `SHA3_512_OUTPUT_SIZE` (64 B) |
+| `Shake128`, `Shake256` | `new()`, `fork(&self)`, `update(&mut self, &[Byte])`, `update_byte(&mut self, Byte)`, `squeeze(&mut self, out_len: Int) -> List<Byte>`, `squeeze_into(&mut self, dst: &mut List<Byte>, out_len: Int)`, `squeeze_byte(&mut self) -> Byte`, `xof(data: &[Byte], out_len: Int) -> List<Byte>` | Rates `SHAKE128_RATE` (168 B) and `SHAKE256_RATE` (136 B) |
+| Free shorthands | `sha3_256`, `sha3_512`, `shake128`, `shake256` | Module-level wrappers over `.digest` and `.xof` |
+
+Calling `update` or `update_byte` on a `Shake128` or `Shake256`
+instance after squeezing has begun panics.
 
 ---
 
-## BLAKE3
+## BLAKE3 {#blake3}
 
-BLAKE3 (O'Connor / Aumasson / Neves / Wilcox-O'Hearn 2020) is the
-modern fast hash. Three modes from a single primitive, parallelisable
-tree-structured compression, optional XOF for arbitrary output length.
+BLAKE3 provides a single 7-round tree-structured compression primitive
+supporting three domain-separated modes (keyless digest, keyed MAC, and
+context-binding KDF) plus arbitrary-length XOF output.
 
-### When to choose BLAKE3 over SHA-2
+### Choosing BLAKE3 vs SHA-2
 
 | Property | BLAKE3 | SHA-2 |
 |---|---|---|
-| Throughput (modern x86 + AVX-512) | 2–4 GiB/s/core | 0.5–1.5 GiB/s/core (with SHA-NI) |
-| Throughput (ARM NEON) | 1–2 GiB/s/core | ~1 GiB/s/core |
-| Tree-structured (parallel) | ✓ | ✗ |
-| Keyed-hash mode (replaces HMAC) | ✓ | needs HMAC wrapper |
-| Context-binding KDF | ✓ (`derive_key`) | needs HKDF wrapper |
-| Extendable output (XOF) | ✓ | ✗ |
-| FIPS 180-4 / NIST | ✗ | ✓ |
-| TLS 1.3 ciphersuite ID | ✗ | ✓ |
-
-Use BLAKE3 for content addressing, modern Merkle commitment, fast
-streaming. Use SHA-2 where FIPS / NIST / TLS 1.3 mandates.
+| Tree-structured compression | Yes | No |
+| Native keyed-hash MAC mode | Yes (`blake3_keyed`) | Requires HMAC wrapper |
+| Native context-binding KDF | Yes (`blake3_derive_key`) | Requires HKDF wrapper |
+| Extendable output (XOF) | Yes (`finalize_xof`) | No |
+| FIPS 180-4 / TLS 1.3 ciphersuites | No | Yes |
 
 ### API surface
 
@@ -311,258 +403,79 @@ mount core.hash.crypto.blake3.{
     BLOCK_SIZE, CHUNK_SIZE, OUTPUT_SIZE, KEY_LEN,
 };
 
-// One-shot keyless hash.
+// One-shot keyless hash
 let h: [Byte; 32] = blake3(b"hello world");
 
-// Keyed-hash (MAC mode) — replaces HMAC-BLAKE2.
+// Keyed-hash (MAC mode)
 let mac: [Byte; 32] = blake3_keyed(&key32, b"message");
 
-// Context-binding KDF — independent sub-keys per usage tag.
-let subkey: [Byte; 32] = blake3_derive_key(
-    &"my-app v1 token-signing".into(),
-    &master_key,
-);
+// Context-binding KDF
+let ctx = Text.from("my-app v1 token-signing");
+let subkey: [Byte; 32] = blake3_derive_key(&ctx, &master_key);
 
-// Streaming.
+// Streaming
 let mut s = Blake3.new();
 s.update(chunk_a);
 s.update(chunk_b);
-let h: [Byte; 32] = s.finalize();
+let digest: [Byte; 32] = s.finalize();
 
-// XOF — arbitrary-length output.
-let mut s = Blake3.new();
-s.update(seed);
+// XOF — arbitrary-length output
+let mut xof = Blake3.new();
+xof.update(seed);
 let mut output: [Byte; 1024] = [0; 1024];
-s.finalize_xof(&mut output);
+xof.finalize_xof(&mut output);
 ```
 
-### Three modes — domain separation
-
-The three modes share a single compression function and differ only
-in the **flag byte** mixed into the IV:
-
-| Mode | Constructor | Domain flag | Use case |
+| Mode | Constructor | Domain separation | Use case |
 |---|---|---|---|
-| keyless hash | `Blake3.new()` | (none) | content addressing, generic digest |
-| keyed hash | `Blake3.new_keyed(&key32)` | `KEYED_HASH` | MAC; replaces HMAC-BLAKE2 |
-| derive_key | `Blake3.new_derive_key(&context_text)` | `DERIVE_KEY_*` | KDF; replaces HKDF for BLAKE3-pinned schemes |
+| Keyless digest | `Blake3.new()` | Default IV | Content addressing, Merkle trees, generic digest |
+| Keyed MAC | `Blake3.new_keyed(key: &[Byte; 32])` | `KEYED_HASH` flag | Authenticated tags |
+| Key derivation | `Blake3.new_derive_key(context: &Text)` | `DERIVE_KEY_*` flags | Independent sub-keys per context string |
 
-The flag-byte separation guarantees that
-`blake3(x) ≠ blake3_keyed(k, x) ≠ blake3_derive_key(ctx, x)` for any
-input — using the wrong mode for a given key is structurally
-detectable.
-
-### Tree structure
-
-Input is split into 1024-byte **chunks**. Each chunk processes 16
-× 64-byte blocks via the compression function and produces a 32-byte
-chunk-CV (chaining value). Adjacent chunk-CVs merge pairwise via a
-**parent compression** call into a parent-CV; the tree is balanced
-with the Bao-style canonical layout. `finalize` walks the right edge
-producing the 32-byte root digest (or, in XOF mode, an
-indefinitely-long stream).
-
-Trees are *parallelisable*: independent chunks compress in parallel,
-and the merge pass is a logarithmic fold.
+Constants: `BLOCK_SIZE = 64`, `CHUNK_SIZE = 1024`, `OUTPUT_SIZE = 32`,
+`KEY_LEN = 32`. The low-level compression function is also exposed as
+`compress_reference`.
 
 ### Implementation {#backend-dispatch}
 
-`core.hash.crypto.blake3` uses a single pure-Verum implementation
-(`compress`) for block compression, chunk chaining, parent merges, and XOF
-output extraction. It does not dispatch to `verum.crypto.blake3_*`
-intrinsics or external C/SIMD libraries.
+`core.hash.crypto.blake3` runs a single sequential pure-Verum
+implementation over 1024-byte chunks and balanced parent merges using
+constant-time `UInt32` arithmetic. Identical pure-Verum code executes
+under both the VBC interpreter and the native AOT backend without
+external C or SIMD library dependencies.
 
-The full BLAKE3 tree and seven-round compression function execute
-sequentially in constant-time `UInt32` arithmetic, so identical pure-Verum
-code runs under both the VBC interpreter and the native AOT backend.
+### Side-channel notes
 
-### Constants
-
-```verum
-core.hash.crypto.blake3.BLOCK_SIZE   // 64
-core.hash.crypto.blake3.CHUNK_SIZE   // 1024
-core.hash.crypto.blake3.OUTPUT_SIZE  // 32
-core.hash.crypto.blake3.KEY_LEN      // 32
-```
-
-### Constant-time / side-channels
-
-BLAKE3's compression is by construction free of secret-data-dependent
-branches and memory accesses (all-arithmetic mixing on UInt32). The
-implementation respects this property; pair the *output comparison*
-site with `core.subtle.constant_time_eq` when using BLAKE3 as
-a MAC (`keyed_hash`).
-
-### Reference
-
-* BLAKE3 specification, "BLAKE3: one function, fast everywhere",
-  O'Connor / Aumasson / Neves / Wilcox-O'Hearn, 2020-01-09.
-  [github.com/BLAKE3-team/BLAKE3-specs](https://github.com/BLAKE3-team/BLAKE3-specs/blob/master/blake3.pdf)
-* IETF draft-aumasson-blake3-01 (informational).
-
-## Performance
-
-SHA-2, SHA-3/SHAKE, and BLAKE3 execute through their pure-Verum
-implementations without external C or hardware-crypto libraries. Representative
-pure-Verum reference throughput:
-
-| Platform | SHA-256 | SHA-384/512 |
-|---|---|---|
-| x86_64 (Zen 4, 4.5 GHz) | ~300 MB/s | ~200 MB/s |
-| ARM Neoverse N1 | ~200 MB/s | ~150 MB/s |
-
-Use streaming `update` for inputs that don't fit comfortably in
-memory; the one-shot `digest` convenience allocates zero extra
-buffers beyond the input slice.
-
-## Side-channel notes
-
-- **Timing safety.** The reference implementation is branch-free
-  over input bytes: the round loop has a fixed iteration count,
-  and no table lookups are indexed by secret data (all bit-ops and
-  fixed-index H[] / K[] accesses).
-
-- **Length-extension.** SHA-256 and SHA-512 are Merkle-Damgård
-  hashes and thus vulnerable to length-extension attacks if used
-  directly as a keyed MAC (`hash(key || message)`). This is NOT a
-  defect of the hash — it's a protocol error. For authentication,
-  always use [`core.mac.hmac`](/docs/stdlib/mac)
-  which is designed to resist length-extension.
-
-- **Collision resistance.** SHA-256 is still cryptographically
-  collision-resistant; public pre-image and second-preimage attacks
-  remain out of reach. SHA-1 is deprecated for signatures but
-  remains available in `core.hash.legacy.sha1` for protocols
-  that require it (Git SHA-1, legacy HMAC-SHA1 in TOTP, etc.).
-
-## Relation to other modules
-
-- [`core.mac.hmac`](/docs/stdlib/mac) uses SHA-2
-  as its compression function.
-- [`core.security.kdf.hkdf`](/docs/stdlib/security/kdf) builds on
-  HMAC-SHA-{256, 384, 512}.
-- [`core.net.tls`](/docs/stdlib/net/tls/) uses SHA-256/SHA-384 in
-  the TLS 1.3 key schedule and the transcript hash.
+- **MAC tag verification:** When using `blake3_keyed` as a MAC, always
+  compare tags with
+  [`core.subtle.constant_time.constant_time_eq`](/docs/stdlib/subtle),
+  never `==`.
+- **Length extension:** SHA-256 and SHA-512 are Merkle–Damgård hashes
+  and are vulnerable to length-extension if misused as
+  `hash(key || msg)`. Always use [`core.mac.hmac`](/docs/stdlib/mac)
+  for keyed SHA-2 authentication. (SHA-3, SHAKE, and BLAKE3 are immune
+  to length extension by construction.)
 
 ## File layout
 
 | File | Role |
 |---|---|
-| `core/hash/checksum/crc32.vr` | CRC-32 / IEEE 802.3 — non-cryptographic checksum |
-| `core/hash/checksum/crc32c.vr` | CRC-32C / Castagnoli — non-cryptographic checksum |
-| `core/hash/fast/fnv.vr` | FNV-1 and FNV-1a (32-bit and 64-bit) — fast non-cryptographic hash |
-| `core/hash/fast/murmur3.vr` | MurmurHash3 (32-bit and 128-bit) — fast non-cryptographic hash |
-| `core/hash/fast/xxhash.vr` | XXH64 — fast non-cryptographic hash |
+| `core/hash/checksum/crc32.vr` | CRC-32 / IEEE 802.3 checksum |
+| `core/hash/checksum/crc32c.vr` | CRC-32C / Castagnoli checksum |
+| `core/hash/fast/fnv.vr` | FNV-1 and FNV-1a (32-bit and 64-bit, one-shot and streaming) |
+| `core/hash/fast/murmur3.vr` | MurmurHash3 (32-bit and 128-bit x64) |
+| `core/hash/fast/xxhash.vr` | XXH64 fast non-cryptographic hash |
 | `core/hash/crypto/sha256.vr` | SHA-256 (FIPS 180-4) |
 | `core/hash/crypto/sha384.vr` | SHA-384 (FIPS 180-4, shares `sha512.compress_block`) |
 | `core/hash/crypto/sha512.vr` | SHA-512 (FIPS 180-4, exposes `compress_block`) |
 | `core/hash/crypto/sha3.vr` | SHA3-256, SHA3-512, SHAKE128, SHAKE256 (FIPS 202 Keccak-f[1600]) |
-| `core/hash/crypto/blake3.vr` | BLAKE3 (keyless digest, keyed MAC, KDF, XOF) |
+| `core/hash/crypto/blake3.vr` | BLAKE3 (keyless, keyed, KDF, XOF) |
 | `core/hash/legacy/sha1.vr` | SHA-1 (legacy wire compatibility only) |
 
-Module umbrellas live at `core/hash/mod.vr` and `core/hash/{checksum,fast,crypto,legacy}/mod.vr`.
+## See also
 
-## `crc32` — non-cryptographic checksum
-
-Packaged alongside the SHA-2 family because it is a byte-oriented
-digest, but **this is not a cryptographic hash** — adversaries can
-trivially reproduce any target checksum. Use SHA-256 or HMAC when
-the integrity check must be tamper-resistant.
-
-```verum
-mount core.hash.checksum.crc32.{Crc32, crc32, crc32_continue};
-
-// one-shot
-let digest: UInt32 = crc32(b"hello world");
-
-// streaming
-let mut h = Crc32.new();
-h.update(chunk1);
-h.update(chunk2);
-let digest: UInt32 = h.finalize();
-```
-
-Standard IEEE 802.3 / RFC 1952 (gzip) polynomial 0xEDB88320 with
-reflected input, reflected output, pre-XOR `0xFFFFFFFF`, and final
-XOR `0xFFFFFFFF`. Matches zlib's `crc32`, the `crc32` CLI, Python's
-`binascii.crc32`, and Rust's `crc32fast.hash`.
-
-## `crc32c` — Castagnoli polynomial
-
-```verum
-mount core.hash.checksum.crc32c.{Crc32c, crc32c};
-let digest: UInt32 = crc32c(b"123456789");   // 0xE3069283 (RFC 3720)
-```
-
-Reflected polynomial `0x82F63B78` (Castagnoli). Better error-
-detection properties than CRC-32/IEEE over 27..127-bit payloads
-(Koopman & Chakravarty 2004). Used by SCTP (RFC 4960 §6.8),
-iSCSI data digest (RFC 7143 §10.4.3), ext4/btrfs/f2fs/XFS
-filesystems, Google Cloud Storage object checksums. SSE4.2 /
-ARMv8 CRC32C hardware instructions can accelerate ~10× behind
-a follow-up intrinsic.
-
-## `xxhash` — XXH64 fast non-crypto hash
-
-```verum
-mount core.hash.fast.xxhash.{XxHash64, xxh64};
-
-let h: UInt64 = xxh64(data, seed);
-
-let mut hasher = XxHash64.new(seed);
-hasher.update(chunk1);
-hasher.update(chunk2);
-let h: UInt64 = hasher.finalize();
-```
-
-Yann Collet's XXH64. The non-crypto speed champion: ~3 GB/s in
-pure Verum (4-lane parallel accumulator for inputs ≥ 32 bytes;
-seed + PRIME64_5 for smaller inputs; final 3-round avalanche).
-Streaming output always equals one-shot — the `update` /
-`finalize` path buffers tails identically.
-
-Used by Facebook RocksDB blob-file integrity, LZ4 frame-format
-content checksums, ClickHouse analytics column hashing, Redis
-rax, Ceph. **Not** cryptographic — adversarial inputs trivially
-collide.
-
-## `murmur3` — MurmurHash3 (32-bit + 128-bit)
-
-```verum
-mount core.hash.fast.murmur3.{murmur3_32, murmur3_128, Murmur3Hash128};
-
-let h32: UInt32 = murmur3_32(key_bytes, seed);
-
-let h128: Murmur3Hash128 = murmur3_128(key_bytes, seed);
-// { high: UInt64, low: UInt64 }
-```
-
-Austin Appleby 2011. Wire-compatible with Cassandra
-Murmur3Partitioner, Guava `Hashing.murmur3_*`, Apache Spark
-partitioning, Apache Commons Codec, Rust `fastmurmur3`. Two
-variants — 32-bit for hash tables, 128-bit (x64 variant) when
-birthday collisions at scale matter.
-
-Same "not cryptographic" caveat as XXH64 — partition keys,
-BloomFilter fingerprints, dedup fingerprints only. Use SHA-256
-or HMAC against untrusted peers.
-
-## `fnv` — FNV-1 and FNV-1a (32-bit + 64-bit)
-
-```verum
-mount core.hash.fast.fnv.{fnv1_32, fnv1a_32, fnv1_64, fnv1a_64};
-
-let h32: UInt32 = fnv1a_32(b"short-key");
-let h64: UInt64 = fnv1a_64(b"short-key");
-```
-
-Fowler–Noll–Vo non-cryptographic hashes with zero lookup tables and
-minimal startup overhead, suited to short keys and compact targets.
-Prefer `fnv1a_*` (XOR-then-multiply) over `fnv1_*` unless a wire
-format specifically requires FNV-1.
-
-## References
-
-- [FIPS PUB 180-4](https://doi.org/10.6028/NIST.FIPS.180-4) — Secure Hash Standard
-- [RFC 6234](https://datatracker.ietf.org/doc/html/rfc6234) — informational SHA-2
-- [NIST CAVP test vectors](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program)
+- [`core.mac`](/docs/stdlib/mac) — keyed HMAC-SHA-{1, 256, 384, 512} and Poly1305
+- [`core.subtle`](/docs/stdlib/subtle) — `core.subtle.constant_time.constant_time_eq` and volatile zeroization
+- [`core.security.kdf`](/docs/stdlib/security/kdf) — HKDF, PBKDF2, and Argon2id key derivation
+- [`core.random`](/docs/stdlib/random) — CSPRNG and seeded PRNG generators
+- [FIPS PUB 180-4](https://doi.org/10.6028/NIST.FIPS.180-4), [FIPS PUB 202](https://doi.org/10.6028/NIST.FIPS.202), and [BLAKE3 specification](https://github.com/BLAKE3-team/BLAKE3-specs/blob/master/blake3.pdf)

@@ -14,8 +14,8 @@ Rather than splitting libraries along an allocator boundary, Verum organizes cap
 mount core.time.Duration;
 
 fn main() {
-    // Language vocabulary (Maybe, Result, List, Map, Set, Text, Heap, print, assert)
-    // is available automatically through core.prelude.
+    // Language vocabulary (Maybe, Result, List, Map, Set, Text, Heap, assert)
+    // is available automatically through core.prelude; `print` is a compiler built-in.
     let mut tags: List<Text> = List.new();
     tags.push("systems".clone());
     tags.push("verified".clone());
@@ -61,7 +61,7 @@ fn main() {
 | --- | --- |
 | [`core.base`](/docs/stdlib/base) | `Maybe`, `Result`, `Ordering`, `Iterator`, operator and capability protocols, `Heap`, `Shared`, `Cow`, `Cell`/`RefCell`, `panic`/`assert`, `env`, `serde`, `semver`, `glob`, `retry` |
 | [`core.collections`](/docs/stdlib/collections) | `List`, `Map`, `Set`, `Deque`, `BTreeMap`, `BTreeSet`, `BinaryHeap`, `LruCache`, `BloomFilter`, `Graph` |
-| [`core.text`](/docs/stdlib/text) | UTF-8 `Text`, `Char`, `TextBuilder`, formatting, pure-Verum `Regex`, tagged literals, case-folding, exact numerics ([`Decimal`](/docs/stdlib/decimal), `BigInt`, `BigDecimal`, `Rational`) |
+| [`core.text`](/docs/stdlib/text) | UTF-8 `Text`, `Char`, `TextBuilder`, formatting, pure-Verum `Regex`, tagged literals, case-folding, exact numerics ([`Decimal`](/docs/stdlib/decimal), `BigInt`, `BigDecimal`, `Rational`, `modular`) |
 | [`core.mem`](/docs/stdlib/mem) | CBGR allocator, 32-byte `AllocationHeader`, `ThinRef`/`FatRef`, capabilities, epochs, hazard pointers, arenas |
 | [`core.intrinsics`](/docs/stdlib/intrinsics) | Compiler intrinsics: arithmetic, bitwise, float, memory, atomics, SIMD, runtime, and `@llvm_only` architecture-specific low-level ops |
 
@@ -161,7 +161,7 @@ fn main() {
 | Module | Purpose |
 | --- | --- |
 | [`core.types`](/docs/stdlib/types) | Polymorphic kinds, quantitative type theory (QTT), and two-level type theory (2LTT) |
-| [`core.logic`](/docs/stdlib/logic) | Modal (Kripke) and linear logic kernels |
+| [`core.logic`](/docs/stdlib/logic) | Modal (Kripke), linear, and separation logic kernels |
 | [`core.concurrency`](/docs/stdlib/concurrency) | Typed concurrency models: π-calculus processes and session types |
 | [`core.control`](/docs/stdlib/control) | Delimited continuations (`shift` / `reset`) |
 | [`core.eval`](/docs/stdlib/eval) | Call-by-push-value (CBPV) term algebra |
@@ -169,8 +169,8 @@ fn main() {
 | [`core.theory_interop`](/docs/stdlib/theory-interop) | Theory registry, Kan-extension translation, descent coherence auditing, and JSON-RPC interchange protocol |
 
 :::info{title="About core.prelude and core/target"}
-- **`core.prelude`** is defined inline inside `core/mod.vr` and imported automatically into every Verum module (unless suppressed with `@no_implicit_prelude`). It follows a strict **language inclusion law**: it re-exports only what the grammar, type checker, and `@derive(...)` require (`Maybe`, `Result`, `Ordering`, core protocols/operators/errors, the `Iterator` model and range constructors, `panic`/`assert` helpers, `Heap`/`Shared`/`Cow`/`Cell`/`RefCell`, primitive methods, coercions, `Text`, `format_debug`/`format_debug_text`, and `List`/`Map`/`Set` directly from their Ring 0 defining modules). Libraries such as `io`, `sync`, `time`, `math`, and standard `context` services are always mounted explicitly.
-- **`core/target/`** holds local build and audit artifacts, not a standard library module.
+- **`core.prelude`** is defined inline inside `core/mod.vr` and imported automatically into every Verum module (unless suppressed with `@no_implicit_prelude`). It follows a strict **language inclusion law**: it re-exports only what the grammar, type checker, and `@derive(...)` require (`Maybe`, `Result`, `Ordering`, core protocols/operators/errors, the `Iterator` model and range constructors, `panic`/`assert` helpers, `Heap`/`Shared`/`Cow`/`Cell`/`RefCell`, primitive methods, coercions, `Text`, `format_debug`/`format_debug_text`, and `List`/`Map`/`Set` directly from their Ring 0 defining modules). `print` is a compiler built-in rather than a prelude re-export, and libraries such as `io`, `sync`, `time`, `math`, and standard `context` services are always mounted explicitly.
+- **`target`** is assigned to Ring 1 in `core/rings.toml` for platform target descriptors, while the on-disk `core/target/` directory holds local build and audit artifacts rather than a published top-level stdlib module.
 :::
 
 ## Layered architecture
@@ -185,24 +185,25 @@ A root mount (`mount core.*;`) counts as depending on the full re-export surface
 
 | Ring | Layer name | Members (`core/rings.toml`) |
 | --- | --- | --- |
-| **0** | `primitive` *(cohesive)* | `base`, `types`, `intrinsics`, `collections.{list, map, set}`, `text.text` |
+| **0** | `primitive` *(cohesive)* | `base`, `types`, `intrinsics`, `collections.{list, map, set, slice}`, `text.{text, char, binary64}` |
 | **0.5** | `contract` | `context.random`, `base.serde` |
-| **1** | `platform` *(cohesive)* | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` |
+| **1** | `platform` *(cohesive)* | `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` |
 | **1.5** | `byte-primitive` | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.{hkdf, pbkdf2}`, `security.cipher`, `security.aead` |
-| **2** | `data` | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `id`, `math.frameworks.msfs.key_symbols`, `base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
-| **3** | `runtime` | `async`, `concurrency`, `runtime` (including `runtime.thread`, `runtime.pool`), `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.{distributed, random_vec, stack_model}`, `theory_interop.coord` |
+| **2** | `data` | `collections`, `text`, `encoding`, `math`, `simd.bytes`, `logic`, `io`, `time`, `sync`, `net.url`, `sys.interrupt`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
+| **3** | `runtime` | `async`, `concurrency`, `runtime` (including `runtime.thread`, `runtime.pool`), `context`, `control`, `tracing`, `metrics`, `signal`, `sys.signal`, `cache`, `action`, `eval`, `math.{distributed, random_vec, stack_model}`, `theory_interop.coord` |
 | **4** | `language-services` | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` |
-| **5** | `domain` | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop`, `math.{frameworks, foundations}`, `cache.adapters` |
+| **5** | `domain` | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `math.{frameworks, foundations}`, `cache.adapters`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop` |
 | **5.5** | `integration-client` | `security.spiffe.workload_api`, `security.x509.{crl_client, ocsp_client, verifier}`, `security.{sigstore, tuf, oidc, transparency_log, secrets}`, `mesh.xds.client`, `mesh.k8s` |
 
 **The ring law:** a module in ring *N* may depend only on rings strictly below *N*. Two rings are marked *cohesive* because mutual dependencies inside them are intrinsic rather than accidental: in Ring 0, `Maybe` ↔ `Result` and `base` ↔ `intrinsics` / `collections.list` form one inseparable language vocabulary; in Ring 1, futex-backed `sync.atomic` calls `sys` while `sys` initialization uses atomics, and `intrinsics.lowlevel` reads `sys` CPU feature tables while `sys` builds on intrinsics.
 
-**Placement follows measured dependencies, not topic:**
+**Placement follows actual dependency edges, not topic:**
 
-- **Language vocabulary in Ring 0:** `collections.{list, map, set}` and `text.text` sit in Ring 0 because `base` and the prelude depend directly on them, while the rest of `collections` (B-trees, deques, LRU caches, Bloom filters) and `text` (regex, formatters) stay in Ring 2.
+- **Language vocabulary in Ring 0:** `collections.{list, map, set, slice}` and `text.{text, char, binary64}` sit in Ring 0 because `base` and the prelude depend directly on them, while the rest of `collections` (B-trees, deques, LRU caches, Bloom filters) and `text` (regex, formatters) stay in Ring 2.
 - **Dependency-free contracts in Ring 0.5:** `context.random` and `base.serde` declare protocols and `context` signatures over Ring 0 types alone, allowing Ring 2 math and encoding modules to reference them without depending upward on Ring 3 services.
+- **Platform boundary in Ring 1:** `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, portable `simd`, value-level `net.addr`, and `base.env` form the OS and hardware boundary; higher-level byte-scanning `simd.bytes`, `net.url`, and `sys.interrupt` sit in Ring 2, and `sys.signal` sits in Ring 3.
 - **Byte primitives in Ring 1.5:** digests, MACs, entropy, constant-time operations, curves, KDFs (`hkdf`, `pbkdf2`), ciphers, and AEADs sit below Ring 2 and Ring 5 so `collections`, `encoding`, `cog`, and TLS/QUIC never depend upward on the full `security` stack.
-- **Runtime services in Ring 3:** `runtime.thread` and `runtime.pool` sit in Ring 3 alongside `async` and `runtime`, while networked client halves (`sigstore`, `tuf`, `oidc`, `secrets`, `x509` revocation clients, `spiffe.workload_api`, `mesh.xds.client`, `mesh.k8s`) sit in Ring 5.5 above `net`.
+- **Runtime services in Ring 3:** `runtime.thread`, `runtime.pool`, `signal`, and `sys.signal` sit in Ring 3 alongside `async` and `runtime`, while networked client halves (`sigstore`, `tuf`, `oidc`, `secrets`, `x509` revocation clients, `spiffe.workload_api`, `mesh.xds.client`, `mesh.k8s`) sit in Ring 5.5 above `net`.
 
 For the complete ring law, declared exceptions, and CI enforcement rules, see the [standard library ring architecture](/docs/architecture/stdlib-ring-architecture).
 
@@ -270,7 +271,7 @@ The default `runtime.vbca` archive bake excludes `embedded` and `none` (`no_runt
 
 ### Pure-Verum domain implementations and remaining partial lowerings
 
-Domain modules previously stubbed behind external bindings now ship pure-Verum implementations compiled directly into `runtime.vbca`:
+Pure-Verum domain implementations compiled directly into `runtime.vbca` include:
 
 - **`core.security`**: Pure-Verum BLS12-381 pairings & threshold signatures, ML-KEM (FIPS 203), ML-DSA (FIPS 204), SLH-DSA / SPHINCS+ (FIPS 205), Halo2 + KZG10, STARK + FRI, SPIFFE Workload API (gRPC/HTTP/2 over Unix domain sockets), and secrets clients.
 - **`core.net`**: Pure-Verum QUIC (`core.net.quic`) and HTTP/3 (`core.net.h3`, `core.net.http3`) transport stacks, framing, QPACK, and TLS 1.3 record/handshake layers.

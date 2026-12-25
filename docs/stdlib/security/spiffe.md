@@ -2,9 +2,13 @@
 sidebar_position: 10
 title: spiffe — workload identity (SPIFFE / SPIRE)
 description: SPIFFE workload identity — X.509-SVID, JWT-SVID, trust bundles, and the SPIRE workload API client.
+status: unverified
+status_detail: "spiffe.id and spiffe.svid sit in Ring 5 (domain); spiffe.workload_api sits in Ring 5.5 (integration-client). core-tests/security/spiffe/id remains unverified in the inventory, and Workload API calls require a live SPIRE agent socket."
 ---
 
 # `core.security.spiffe` — workload identity
+
+**Ring 5 (`id`, `svid`) / Ring 5.5 (`workload_api`) — SPIFFE URIs, X.509/JWT SVIDs, and pure-Verum SPIRE Workload API client**
 
 :::note{title="Transport implementation and test coverage"}
 
@@ -395,9 +399,9 @@ async fn get_my_identity() -> Result<(), Error> {
 mount core.async.task;
 mount core.async.cancellation.{CancellationToken};
 
-async fn run_with_rotation(mut app_tls_config: TlsConfig) {
+async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), WorkloadApiError> {
     let token = CancellationToken.new();
-    let client = WorkloadApiClient.connect().await.unwrap();
+    let client = WorkloadApiClient.connect().await?;
 
     // The stream yields fresh SVIDs each time SPIRE rotates them.
     let mut stream = client.x509_svid_stream(&token);
@@ -413,7 +417,7 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) {
         }
     });
 
-    // Your application runs...
+    Result.Ok(())
 }
 ```
 

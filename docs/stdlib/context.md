@@ -12,8 +12,20 @@ via `using [...]` and `provide ... = ... in { ... }`; the types here
 are what the compiler lowers those constructs to, plus a typed API for
 building providers, layers, and scopes.
 
-The umbrella module re-exports scopes, providers, context errors and the
-standard context types. Layer composition is handled by the compiler.
+The umbrella module (`core.context`, Ring 3) re-exports scopes,
+providers, context errors, and the standard context types. Layer
+composition is handled by the compiler.
+
+### Ring layering: Ring 0.5 vs Ring 3
+
+The standard library separates the dependency-free `Random` contract
+from the remaining standard contexts so lower-ring modules can require
+randomness without creating an upward dependency:
+
+| Module | Ring | Dependencies | Contents |
+|---|---|---|---|
+| `core.context.random` | **Ring 0.5 (`contract`)** | Foundation types only (`Int`, `Float`, `Bool`, `List<Byte>`) | `Random` context contract. Allows Ring 2 modules (such as `core.math`) to declare `using [Random]`. |
+| `core.context` / `core.context.standard` | **Ring 3 (`runtime`)** | `core.time`, `core.io`, `core.tracing`, `core.sys` | `Scope`, `ContextScope`, `ContextError`, `Provider<T>`, `LazyProvider<T>`, `ScopedProvider<T>`, the 9 platform-aware standard contexts, and a re-export of `Random` from `core.context.random`. |
 
 See **[Language → context system](/docs/language/context-system)** for
 the user-facing guide. For compile-time meta contexts, see
@@ -51,18 +63,18 @@ fn process(req: Request) {
 ### Dynamic — `provide` / `using`
 
 ```verum
-context Logger { fn info(&self, msg: Text); ... }
+context Logger { fn info(msg: Text); ... }
 
 fn handle(req: Request) using [Logger, Database] {
     Logger.info(f"handling {req.path}");
-    Database.query("SELECT ...")?
+    Database.query("SELECT ...", List.new())?
 }
 
 fn main() {
     provide Logger = ConsoleLogger.new(),
             Database = connect_db() {
         handle(request);
-    };
+    }
 }
 ```
 
@@ -163,16 +175,24 @@ they live at different layers.
 implement<T: Clone> Provider<T> {
     fn new(factory: fn() -> T) -> Self;   // create from factory
     fn of(value: T) -> Self;              // create from pre-computed value
-    fn get(&mut self) -> T;               // resolve (lazy; caches result)
+    fn get(@noescape &mut self) -> T;     // resolve (lazy; caches result)
     fn get_ref(&mut self) -> &T;          // resolve + borrow without cloning
     fn is_resolved(&self) -> Bool;
-    fn reset(&mut self);
+    fn reset(@noescape &mut self);
 
     // Functor / monad composition (eager: resolve self, then apply f).
-    fn map<U: Clone, F: fn(T) -> U>(&mut self, f: F) -> Provider<U>;
-    fn flat_map<U: Clone, F: fn(T) -> Provider<U>>(&mut self, f: F) -> Provider<U>;
+    fn map<U: Clone, F: fn(T) -> U>(@noescape &mut self, f: F) -> Provider<U>;
+    fn flat_map<U: Clone, F: fn(T) -> Provider<U>>(@noescape &mut self, f: F) -> Provider<U>;
 }
 ```
+
+### `LazyProvider<T>` — compatibility alias
+
+```verum
+public type LazyProvider<T> is Provider<T>;
+```
+
+`LazyProvider<T>` is a public type alias for `Provider<T>` re-exported from both `core.context.provider` and the umbrella `core.context`. It exposes the exact same factory, caching, and reset API as `Provider<T>`.
 
 `reset()` marks the provider unresolved. For `Provider.new(factory)`, it releases the cached value and the next read calls the factory again. For `Provider.of(value)`, it retains the supplied value and the next read marks it resolved again. `get()` returns an owned clone. A value borrowed through `get_ref()` must finish being used before the provider can be reset.
 
@@ -320,8 +340,15 @@ implement ContextLogLevel {
 any out-of-range ordinal — handy for serializing a level as its ordinal
 (e.g. a Prometheus label).
 
-`ContextLogRecord` exposes `level`, `message`, `target`, `timestamp` and
-`fields`. The last field holds a list of key–value pairs of type `(Text, Text)`.
+`ContextLogRecord` carries structured metadata for `Logger.log_record` and implements `Debug` and `Display`:
+
+| Field | Type | Description |
+|---|---|---|
+| `level` | `ContextLogLevel` | Severity level (`Trace`..`Fatal`). |
+| `message` | `Text` | Human-readable log message. |
+| `target` | `Text` | Subsystem or module target label. |
+| `timestamp` | `SystemTime` | Wall-clock timestamp of the record. |
+| `fields` | `List<(Text, Text)>` | Ordered key-value pairs attached to the log entry. |
 
 ### `Database` — relational access (6 methods)
 
@@ -336,11 +363,16 @@ context Database {
 }
 ```
 
-`QueryResult` exposes `rows` and `rows_affected`. Each `QueryRow` has
-`columns` and `values`. The first matching column name determines the
-index for `get`. Both `get` and `get_index` return a borrowed value when
-available. A missing column, a missing value at that index or a database
-null produces `Maybe.None`.
+`QueryRow` and `QueryResult` carry tabular query results (both implement `Debug` and `Display`):
+
+| Type | Member | Signature / Type | Description |
+|---|---|---|---|
+| `QueryRow` | `columns` | `public columns: List<Text>` | Column names in result order. |
+| `QueryRow` | `values` | `public values: List<Maybe<Text>>` | Cell values (`Maybe.None` represents SQL `NULL`). |
+| `QueryRow` | `get` | `fn get(&self, column: &Text) -> Maybe<&Text>` | Borrows the value for the first column matching `column`, or `Maybe.None` if missing or `NULL`. |
+| `QueryRow` | `get_index` | `fn get_index(&self, index: Int) -> Maybe<&Text>` | Borrows the value at `index`, or `Maybe.None` if out of bounds or `NULL`. |
+| `QueryResult` | `rows` | `public rows: List<QueryRow>` | Materialised rows returned by `Database.query`. |
+| `QueryResult` | `rows_affected` | `public rows_affected: Int` | Number of rows modified by the statement. |
 
 ### `Auth` — authentication & authorisation (4 methods)
 
@@ -353,8 +385,14 @@ context Auth {
 }
 ```
 
-`AuthUser` exposes `id`, `name` and `roles`. Call `has_role` to test
-membership in the role list.
+`AuthUser` describes the authenticated principal (implements `Debug` and `Display`):
+
+| Member | Signature / Type | Description |
+|---|---|---|
+| `id` | `public id: Text` | Stable principal identifier. |
+| `name` | `public name: Text` | Display name of the authenticated user. |
+| `roles` | `public roles: List<Text>` | Assigned authorisation roles. |
+| `has_role` | `fn has_role(&self, role: &Text) -> Bool` | Returns `true` if `roles` contains `role`. |
 
 ### `Config` — application configuration (5 methods)
 
@@ -396,8 +434,8 @@ context Metrics {
 
 ```verum
 context Tracer {
-    fn start_span(name: Text) -> Span;
-    fn end_span(span: Span);
+    fn start_span(name: Text) -> core.tracing.span.Span;
+    fn end_span(span: core.tracing.span.Span);
     fn add_attribute(key: Text, value: Text);
     fn add_event(name: Text);
     fn current_trace_id() -> Maybe<Text>;
@@ -416,7 +454,9 @@ context Clock {
 
 Mockable: in tests, `provide Clock = FakeClock.at(epoch())`.
 
-### `Random` — testable randomness (5 methods)
+### `Random` — testable randomness (5 methods, Ring 0.5)
+
+Defined in `core.context.random` (Ring 0.5) so lower-ring numerical libraries can depend on `Random` without pulling in `core.time` or `core.io`; re-exported by `core.context.standard` and `core.context`.
 
 ```verum
 context Random {

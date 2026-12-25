@@ -1,9 +1,13 @@
 ---
 title: Auth primitives
-description: JWT, COSE, TOTP/HOTP, password hashing, token generation, Merkle trees
+description: JWT, COSE, TOTP/HOTP, password hashing (Argon2id and PBKDF2), token generation, HPKE, and Merkle trees
+status: unverified
+status_detail: "Ring 5 (domain). core-tests/security/jwt carries interpreter regression coverage (regression-only); cose, otp, password_hash, token, hpke, and merkle remain unverified in the conformance inventory."
 ---
 
 # `core.security` auth primitives
+
+**Ring 5 (`domain`) — High-level authentication, signing, password hashing, and commitment primitives**
 
 High-level authentication and authorization primitives layered on
 top of the low-level crypto. Every web service, mobile app, and
@@ -25,94 +29,120 @@ top of the low-level crypto. Every web service, mobile app, and
 
 ```verum
 mount core.security.jwt.{
-    JwtAlgorithm, JwtKey, JwtHeader, VerifyOptions,
-    sign_compact, verify_compact,
+    JwtAlgorithm, JwtKey, JwtHeader, JwtPayload, JwtError, VerifyOptions,
+    MAX_JWT_TOKEN_BYTES, sign_compact, verify_compact, decode_header_only,
 };
 ```
 
 ### Sign
 
 ```verum
-let key = JwtKey.HmacSecret(secret_bytes);
-let header = JwtHeader.new(JwtAlgorithm.HS256)
-    .with_kid(Text.from("k1"));
-let token = jwt.sign_compact(&header, &claims_json, &key)?;
+fn issue_token(secret_bytes: List<Byte>, claims_json: &Text) -> Result<Text, JwtError> {
+    let key = JwtKey.HmacSecret(secret_bytes);
+    let header = JwtHeader.new(JwtAlgorithm.HS256)
+        .with_kid(Text.from("k1"));
+    sign_compact(&header, claims_json, &key)
+}
 ```
 
 ### Verify
 
+`VerifyOptions` keeps its fields private; construct it with
+`VerifyOptions.new(allowed_algorithms, now_unix, clock_skew_sec)` —
+passing Unix epoch seconds as `Int` — and chain `.with_iss(...)` and
+`.with_aud(...)` as needed:
+
 ```verum
-let opts = VerifyOptions {
-    allowed_algorithms: [JwtAlgorithm.HS256],
-    expected_iss: Some(Text.from("acme")),
-    expected_aud: None,
-    now_unix: Instant.now(),
-    clock_skew_sec: 5,
-};
-let parsed = jwt.verify_compact(&token, &key, &opts)?;
+fn validate_token(
+    token: &Text,
+    key: &JwtKey,
+    now_unix: Int,
+) -> Result<JwtPayload, JwtError> {
+    let opts = VerifyOptions.new([JwtAlgorithm.HS256], now_unix, 5)
+        .with_iss(Text.from("acme"))
+        .with_aud(Text.from("api.acme.example"));
+    verify_compact(token, key, &opts)
+}
 ```
+
+Use `decode_header_only(&token)` when you need to inspect `header.key_id()`
+or `header.algorithm()` to select a verification key before calling
+`verify_compact` (never trust an unverified header). Access verified
+claims via `parsed.claims()`. Tokens exceeding `MAX_JWT_TOKEN_BYTES`
+(64 KiB) are rejected with `JwtError.TokenTooLong` before parsing.
 
 ### Supported algorithms
 
 | ID | Kind | Key |
 | -- | ---- | --- |
-| HS256 / HS384 / HS512 | HMAC | `JwtKey.HmacSecret` |
-| EdDSA | Ed25519 | `JwtKey.Ed25519Seeded` / `Ed25519Public` |
+| `HS256` / `HS384` / `HS512` | HMAC | `JwtKey.HmacSecret` |
+| `EdDSA` | Ed25519 | `JwtKey.Ed25519Seeded` / `JwtKey.Ed25519Public` |
+
+`JwtAlgorithm` also enumerates JOSE variants (`RS256`..`ES512`, `None`)
+for OIDC header inspection; `sign_compact` / `verify_compact` reject
+`None` (`JwtError.AlgNone`) and unimplemented RSA/ECDSA variants
+(`JwtError.WrongKeyKind`).
 
 ### Security posture
 
-- **`"alg":"none"`** rejected unconditionally (CVE-2015-2951
-  bypass cannot be re-enabled).
+- **`"alg":"none"`** rejected unconditionally (`JwtError.AlgNone`).
 - **Algorithm confusion** blocked by the typed `JwtKey` enum —
-  an HMAC secret cannot pass where an asymmetric key is
-  expected.
+  an HMAC secret cannot pass where an asymmetric key is expected.
 - **`allowed_algorithms`** is mandatory on verify — wildcard
-  "accept whatever the token claims" is not a posture.
+  algorithm acceptance is disallowed.
 - **Signature compare** via `constant_time_eq`.
 - **Claim enforcement** — `exp` / `nbf` with configurable
-  clock skew, `iss` / `aud` optional equality check.
+  `clock_skew_sec` against Unix epoch `now_unix: Int`, plus optional
+  `iss` / `aud` equality checks.
 
 ## `cose` — CBOR Object Signing (RFC 9052)
 
 ```verum
 mount core.security.cose.{
-    CoseAlg, CoseKey, CoseHeaders,
+    CoseAlg, CoseKey, CoseHeaders, CoseError,
     sign1, verify_sign1, mac0, verify_mac0,
 };
 ```
 
 The CBOR-based signing envelope behind WebAuthn passkeys, CWT
 (CBOR Web Token, RFC 8392), mDoc mobile driving licenses
-(ISO 18013-5), and OAuth DPoP-bound tokens.
+(ISO 18013-5), and OAuth DPoP-bound tokens. `CoseHeaders` fields are
+private; construct headers via `CoseHeaders.new(alg)` and attach an
+optional key ID with `.with_kid(kid_bytes)`.
 
 ### Sign1 (single-signer)
 
 ```verum
-let wire = cose.sign1(
-    &CoseHeaders { alg: CoseAlg.EdDSA, kid: Some(id_bytes) },
-    payload, external_aad, &CoseKey.Ed25519Seeded(sk),
-)?;
-
-// Verify on the peer.
-let payload = cose.verify_sign1(
-    &wire, external_aad, &CoseKey.Ed25519Verify(pk),
-)?;
+fn roundtrip_sign1(
+    sk: Ed25519Seed,
+    pk: Ed25519PublicKey,
+    id_bytes: List<Byte>,
+    payload: &[Byte],
+    external_aad: &[Byte],
+) -> Result<List<Byte>, CoseError> {
+    let headers = CoseHeaders.new(CoseAlg.EdDSA).with_kid(id_bytes);
+    let wire = sign1(&headers, payload, external_aad, &CoseKey.Ed25519Seeded(sk))?;
+    verify_sign1(wire.as_slice(), external_aad, &CoseKey.Ed25519Verify(pk))
+}
 ```
 
 ### Mac0 (single-recipient MAC)
 
 ```verum
-let wire = cose.mac0(
-    &CoseHeaders { alg: CoseAlg.HS256, kid: None },
-    payload, external_aad, &key,
-)?;
-
-let payload = cose.verify_mac0(&wire, external_aad, &key)?;
+fn roundtrip_mac0(
+    key: &CoseKey,
+    payload: &[Byte],
+    external_aad: &[Byte],
+) -> Result<List<Byte>, CoseError> {
+    let headers = CoseHeaders.new(CoseAlg.HS256);
+    let wire = mac0(&headers, payload, external_aad, key)?;
+    verify_mac0(wire.as_slice(), external_aad, key)
+}
 ```
 
 ### Wire layout
 
-```
+```text
 COSE_Sign1 = [protected, {}, payload, signature]
 Sig_structure = ["Signature1", protected, external_aad, payload]
 
@@ -120,127 +150,148 @@ COSE_Mac0 = [protected, {}, payload, tag]
 MAC_structure = ["MAC0", protected, external_aad, payload]
 ```
 
-Protected headers ({1: alg, [4: kid]}) are serialised via
-`cbor.encode_canonical` so verifier and signer see byte-identical
-inputs regardless of CBOR map-key insertion order.
+Protected headers (`{1: alg, [4: kid]}`) are serialised via
+`core.encoding.cbor.encode_canonical` so verifier and signer see
+byte-identical inputs regardless of CBOR map-key insertion order.
 
 ## `otp` — HOTP + TOTP (RFC 4226 / 6238)
 
 ```verum
 mount core.security.otp.{
-    OtpHash, hotp, totp, totp_verify,
+    OtpHash, OtpError, hotp, totp, totp_verify,
     generate_secret, provisioning_uri,
-    DEFAULT_STEP_SEC, DEFAULT_DIGITS,
+    DEFAULT_STEP_SEC, DEFAULT_DIGITS, MIN_SECRET_BYTES,
+    DEFAULT_SECRET_BYTES, MAX_TOTP_WINDOW,
 };
 ```
 
 ### Generate + verify
 
+`totp` and `totp_verify` take Unix epoch seconds as `UInt64` (not
+`Instant.now()`). `step_sec == 0` returns `OtpError.InvalidStep`, and
+`totp_verify` rejects negative drift windows or windows above
+`MAX_TOTP_WINDOW` (`100` steps).
+
 ```verum
-// 32-byte shared secret.
-let secret = otp.generate_secret(otp.DEFAULT_SECRET_BYTES);
+fn demo_totp(now_unix: UInt64) -> Result<Bool, OtpError> {
+    // 32-byte CSPRNG shared secret (clamped to >= MIN_SECRET_BYTES = 20)
+    let secret = generate_secret(DEFAULT_SECRET_BYTES);
 
-// Classic 30-s step, 6-digit code, SHA-256 (recommended over SHA-1).
-let code = otp.totp(
-    secret.as_slice(), Instant.now(),
-    otp.DEFAULT_STEP_SEC, otp.DEFAULT_DIGITS, &OtpHash.Sha256,
-)?;
+    // 30-second step, 6-digit code, HMAC-SHA-256 (recommended over SHA-1)
+    let code = totp(
+        secret.as_slice(), now_unix,
+        DEFAULT_STEP_SEC, DEFAULT_DIGITS, &OtpHash.Sha256,
+    )?;
 
-// Verify with ±1 step clock-drift tolerance.
-let ok = otp.totp_verify(
-    secret.as_slice(), &candidate, Instant.now(),
-    otp.DEFAULT_STEP_SEC, otp.DEFAULT_DIGITS, &OtpHash.Sha256, 1,
-);
+    // Verify with ±1 step clock-drift tolerance (constant-time comparison)
+    let ok = totp_verify(
+        secret.as_slice(), &code, now_unix,
+        DEFAULT_STEP_SEC, DEFAULT_DIGITS, &OtpHash.Sha256, 1,
+    );
+    Result.Ok(ok)
+}
 ```
-
-Verify uses `constant_time_eq` — wrong-code timing is
-indistinguishable from right-code timing.
 
 ### Enrollment QR
 
 ```verum
-let uri = otp.provisioning_uri(
+let uri = provisioning_uri(
     &Text.from("ACME:alice@example.com"),
     &Text.from("ACME"),
     secret.as_slice(),
-    otp.DEFAULT_DIGITS, otp.DEFAULT_STEP_SEC, &OtpHash.Sha256,
+    DEFAULT_DIGITS, DEFAULT_STEP_SEC, &OtpHash.Sha256,
 );
-// otpauth://totp/ACME:alice@example.com?secret=BASE32&issuer=ACME&...
+// otpauth://totp/ACME:alice@example.com?secret=BASE32&issuer=ACME&algorithm=SHA256&digits=6&period=30
 ```
 
-Google Authenticator / Authy / FreeOTP / 1Password consume this
-URI directly via QR-code scan.
+Google Authenticator, Authy, FreeOTP, and 1Password consume this URI
+directly via QR scan. `OtpHash.Sha1` is available for legacy
+authenticator compatibility alongside `OtpHash.Sha256` and
+`OtpHash.Sha512`.
 
-### Digit uniformity
+## `password_hash` — PHC modular format {#passwordhash-phc-modular-format}
 
-`generate_numeric(digits)` uses rejection sampling over a 32-bit
-uniform draw to eliminate modulo-bias — every digit at every
-position is equally probable, even for non-power-of-10 alphabets.
+The `PasswordHasher` protocol exposes `hash(&self, password: &[Byte]) -> Result<Text, PasswordHashError>`
+and `verify(&self, password: &[Byte], phc_hash: &Text) -> Result<Bool, PasswordHashError>`.
+Each PHC string carries its algorithm identifier, validated parameters,
+salt, and tag, and verification compares tags in constant time.
 
-## `password_hash` — PHC modular format
+### Argon2id support {#argon2id-support}
 
-The `PasswordHasher` protocol exposes `hash` and `verify`. Choose the
-implementation explicitly. A PHC string stores the algorithm identifier,
-parameters, salt and tag.
+Pure-Verum RFC 9106 **Argon2id** (version `0x13`) backed by RFC 7693
+BLAKE2b is implemented in `core.security.kdf.argon2` and re-exported by
+`core.security.password_hash` (`Argon2idHasher`, `Argon2idProfile`,
+`Argon2idParams`, `params_from_profile`, `validate_params`,
+`ARGON2_OWASP_MIN_MEMORY_KIB`, `ARGON2_OWASP_MIN_TIME`). For raw key
+derivation with optional secret (pepper) and associated data, call
+`core.security.kdf.argon2.derive_raw`.
 
-### Argon2id support
+```verum
+mount core.security.password_hash.{
+    Argon2idHasher, Argon2idProfile, PasswordHasher, PasswordHashError,
+};
 
-**Verum cannot produce or verify Argon2id hashes.** The library exposes
-`Argon2idHasher` and validates its configuration. The derivation function
-returns `PasswordHashError.UnsupportedBackend` for valid inputs.
-Constructing a hasher or validating a profile therefore says nothing about
-the availability of the derivation algorithm. Treat the error as an
-unavailable operation. A password mismatch would return `Result.Ok(false)`.
+fn store_and_check(password: &[Byte]) -> Result<Bool, PasswordHashError> {
+    // OWASP Sensitive defaults: 19,456 KiB, 2 iterations, 1 lane, 16 B salt, 32 B tag
+    let hasher = Argon2idHasher.owasp_sensitive();
+    let phc: Text = hasher.hash(password)?;
+    // "$argon2id$v=19$m=19456,t=2,p=1$<salt_b64u>$<tag_b64u>"
 
-`Argon2idHasher.from_profile` validates the following parameters.
+    hasher.verify(password, &phc)
+}
+```
+
+`Argon2idHasher.from_profile(profile)` validates the profile parameters
+against OWASP floors and constructs a hasher with a 16-byte CSPRNG salt
+and 32-byte tag:
 
 | Profile | Memory (KiB) | Iterations | Parallelism |
 | --- | ---: | ---: | ---: |
-| `Sensitive` | 19,456 | 2 | 1 |
-| `Interactive` | 65,536 | 3 | 4 |
-| `Paranoid` | 262,144 | 8 | 1 |
+| `Argon2idProfile.Sensitive` | 19,456 | 2 | 1 |
+| `Argon2idProfile.Interactive` | 65,536 | 3 | 4 |
+| `Argon2idProfile.Paranoid` | 262,144 | 8 | 1 |
 
-A `Custom` profile takes `memory_kib`, `iterations` and `parallelism`.
-The validator accepts 12,288 to 4,194,304 KiB of memory, 2 to 2,147,483,647
-iterations and 1 to 64 lanes. Memory must also be at least eight KiB per
-lane. Out-of-range values produce `PasswordHashError.WeakParameters`.
-A malformed PHC string can fail during parsing before derivation runs.
+`Argon2idProfile.Custom { memory_kib, iterations, parallelism }` (or
+`Argon2idProfile.custom(memory_kib, iterations, parallelism)`) is
+validated against the same bounds: `12_288..=4_194_304` KiB memory,
+`2..=2_147_483_647` iterations, `1..=64` lanes, and
+`memory_kib >= 8 * parallelism`. Out-of-range values return
+`PasswordHashError.WeakParameters`. See
+[`core.security.kdf`](/docs/stdlib/security/kdf) for `derive_raw` and
+full parameter constants.
 
 ### `Pbkdf2Sha256Hasher`
 
 ```verum
 mount core.security.password_hash.{
     Pbkdf2Sha256Hasher, PasswordHasher, PasswordHashError,
-    DEFAULT_PBKDF2_ITERATIONS, MIN_PBKDF2_ITERATIONS,
+    DEFAULT_PBKDF2_ITERATIONS, MIN_PBKDF2_ITERATIONS, MAX_PBKDF2_ITERATIONS,
 };
+
+fn pbkdf2_roundtrip(password_bytes: &[Byte]) -> Result<Bool, PasswordHashError> {
+    let hasher = Pbkdf2Sha256Hasher.with_defaults()
+        .with_iterations(600_000_u32);
+
+    let phc: Text = hasher.hash(password_bytes)?;
+    // "$pbkdf2-sha256$i=600000$<salt_b64u>$<hash_b64u>"
+
+    hasher.verify(password_bytes, &phc)
+}
 ```
 
-```verum
-let hasher = Pbkdf2Sha256Hasher.with_defaults()
-    .with_iterations(600_000);   // NIST SP 800-63B 2024
+| Bound | Limit | Action outside range |
+| ----- | ----- | -------------------- |
+| Iterations floor | `MIN_PBKDF2_ITERATIONS` = `100_000_u32` | `PasswordHashError.WeakParameters` |
+| Iterations ceiling | `MAX_PBKDF2_ITERATIONS` = `10_000_000_u32` | `PasswordHashError.WeakParameters` |
+| Salt bytes | `>= 8` (default `DEFAULT_SALT_BYTES = 16`) | `PasswordHashError.WeakParameters` |
+| Output bytes | `>= 16` (default `DEFAULT_OUTPUT_BYTES = 32`) | `PasswordHashError.WeakParameters` |
 
-let phc: Text = hasher.hash(password_bytes)?;
-// "$pbkdf2-sha256$i=600000$<salt_b64u>$<hash_b64u>"
+`Argon2idHasher` and `Pbkdf2Sha256Hasher` never silently downgrade or
+switch algorithms: verifying a `$pbkdf2-sha256$...` string with
+`Argon2idHasher` (or vice versa) returns
+`PasswordHashError.UnsupportedBackend`.
 
-let ok = hasher.verify(password_bytes, &phc)?;
-```
-
-| Bound | Floor | Action below |
-| ----- | ----- | ------------ |
-| Iterations | `MIN_PBKDF2_ITERATIONS` = 100,000 | `WeakParameters` |
-| Salt bytes | 8 | `WeakParameters` |
-| Output bytes | 16 | `WeakParameters` |
-| Iterations ceiling | `MAX_PBKDF2_ITERATIONS` = 10,000,000 | `WeakParameters` |
-
-Selecting `Pbkdf2Sha256Hasher` explicitly uses the PBKDF2 implementation.
-An Argon2id operation never switches algorithms on error.
-
-Any below-floor configuration is rejected at hash time — no
-silent fallback. The PHC string carries every parameter, so
-verification doesn't need side-channel knowledge of what the
-hasher was configured with.
-
-## `token` — session / CSRF / OTP tokens
+## `token` — session / CSRF / numeric verification tokens
 
 ```verum
 mount core.security.token.{
@@ -248,29 +299,32 @@ mount core.security.token.{
     compare_tokens, compare_token_bytes,
     MIN_TOKEN_BYTES, DEFAULT_TOKEN_BYTES,
 };
+
+// OWASP default — URL-safe Base64, 256 bits entropy (32 bytes)
+let session = generate_urlsafe(DEFAULT_TOKEN_BYTES);
+
+// Lowercase hex token (128 bits entropy = 16 bytes)
+let api_key = generate_hex(16);
+
+// Uniform decimal verification code (rejection-sampled to eliminate modulo bias)
+let email_code = generate_numeric(6);
+
+// Constant-time comparison
+let ok = compare_tokens(&incoming, &stored_in_db);
 ```
 
-```verum
-// OWASP default — URL-safe base64, 256 bits entropy.
-let session = token.generate_urlsafe(DEFAULT_TOKEN_BYTES);
-
-// Hex is friendlier in logs.
-let api_key = token.generate_hex(16);
-
-// Verification check in time independent of leading-byte matches.
-let ok = token.compare_tokens(&incoming, &stored_in_db);
-```
-
-All constructors funnel through `fill_secure` (CSPRNG); no
-weak-PRNG fallback. `MIN_TOKEN_BYTES = 16` clamps any accidental
-short-token request up to 128-bit entropy.
+All constructors draw from `core.random.secure` (CSPRNG).
+`MIN_TOKEN_BYTES = 16` clamps short byte-length requests up to 128 bits
+of entropy. `generate_numeric(digits)` uses rejection sampling over a
+32-bit uniform draw so every decimal digit at every position is equally
+probable without modulo bias.
 
 ## `hpke` — Hybrid Public Key Encryption (RFC 9180)
 
 ```verum
 mount core.security.hpke.{
     setup_base_s, setup_base_r,
-    SenderContext, ReceiverContext, Encapsulation,
+    SenderContext, ReceiverContext, Encapsulation, HpkeError,
 };
 ```
 
@@ -279,18 +333,18 @@ deployment supports:
 
 | Role | ID | Value |
 | ---- | -- | ----- |
-| KEM | 0x0020 | DHKEM(X25519, HKDF-SHA256) |
-| KDF | 0x0001 | HKDF-SHA256 |
-| AEAD | 0x0003 | ChaCha20-Poly1305 |
-| Mode | 0 | Base |
+| KEM | `0x0020` | DHKEM(X25519, HKDF-SHA256) |
+| KDF | `0x0001` | HKDF-SHA256 |
+| AEAD | `0x0003` | ChaCha20-Poly1305 |
+| Mode | `0` | Base |
 
 Used by ECH (Encrypted ClientHello, TLS 1.3), MLS messaging,
-Privacy Pass, Oblivious DoH.
+Privacy Pass, and Oblivious DoH.
 
 ### Sender
 
 ```verum
-let (enc, mut ctx) = hpke.setup_base_s(&recipient_pk, info)?;
+let (enc, mut ctx) = setup_base_s(&recipient_pk, info)?;
 let ct1 = ctx.seal(aad, pt1)?;
 let ct2 = ctx.seal(aad, pt2)?;
 let exported = ctx.export(b"binder", 32)?;
@@ -299,7 +353,7 @@ let exported = ctx.export(b"binder", 32)?;
 ### Receiver
 
 ```verum
-let mut ctx = hpke.setup_base_r(&enc, &our_sk, info)?;
+let mut ctx = setup_base_r(&enc, &our_sk, info)?;
 let pt1 = ctx.open(aad, &ct1)?;
 let pt2 = ctx.open(aad, &ct2)?;
 ```

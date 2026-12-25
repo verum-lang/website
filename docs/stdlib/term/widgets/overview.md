@@ -2,6 +2,8 @@
 sidebar_position: 1
 title: Widget catalogue
 description: Every built-in widget at a glance, with a minimal example for each.
+status: unverified
+status_detail: "Catalogue of the 19 built-in widgets in core.term.widget; widget test suites under core-tests/term/widget/ are currently unverified in INVENTORY.md."
 ---
 
 # Widget catalogue

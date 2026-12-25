@@ -2,9 +2,13 @@
 sidebar_position: 11
 title: secrets — Vault / cloud secret stores
 description: Unified SecretStore protocol with AWS Secrets Manager, GCP Secret Manager, and HashiCorp Vault backends.
+status: unverified
+status_detail: "Ring 5.5 (integration-client); shared AwsCredentials lives in core.security.aws_credentials (Ring 5). core-tests/security/secrets/core_protocol remains unverified in the inventory, and Vault/AWS/GCP clients require async network access to a live or local endpoint."
 ---
 
 # `core.security.secrets` — secret stores
+
+**Ring 5.5 (`integration-client`) — Unified `SecretStore` protocol with pure-Verum Vault, AWS, and GCP clients**
 
 :::note{title="Pure-Verum HTTPS transport and configuration"}
 
@@ -354,9 +358,12 @@ async fn load_prod_credentials() -> Result<Secret, SecretError> {
   role via projected SA tokens.
 - `Chain([Environment, InstanceMetadata])` is a common pattern —
   use env vars locally, instance-role in production, same code.
-- Cross-account access via `assume_role` is a future enhancement;
-  today configure the client with credentials already in the
-  target account.
+- `AwsCredentials` is defined in `core.security.aws_credentials` (Ring 5,
+  shared with S3 SigV4 signing) and re-exported by
+  `core.security.secrets.aws` and `core.security.secrets`.
+- Cross-account role assumption (`AssumeRole`) is not included;
+  configure the client with credentials already scoped to the target
+  account.
 
 ---
 
@@ -512,10 +519,11 @@ harder.
 
 ### Dev / test backends
 
-A local `InMemorySecretStore` mock for tests is a future
-enhancement. Today, tests either run against a local Vault dev
-server (`vault server -dev`) or inject a mock implementing
-`SecretStore`.
+No built-in in-memory mock store ships in `core.security.secrets`.
+For local testing, point clients at a local Vault dev server
+(`vault server -dev`), configure `AWS_ENDPOINT_URL_SECRETSMANAGER` /
+`GCP_SECRET_MANAGER_ENDPOINT`, or supply a test-defined type
+implementing `SecretStore`.
 
 ---
 

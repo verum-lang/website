@@ -1,7 +1,8 @@
 ---
 title: Loom — SQLite engine deep-dive
-description: Per-layer architecture of core.database.sqlite.native — VFS through public API, with module-level breakdown, data flow, invariants, and links to spec sections.
+description: Per-layer architecture of core.database.sqlite.native — VFS through public API, with module-level breakdown, data flow, and layer invariants.
 status: partial
+status_detail: "Ring 5 (domain). Native SQLite layers L0 through L7 are implemented in pure Verum; single-page, varint, and selected catalog/session paths are covered while full multi-page and cross-engine SQL differential validation remains partial."
 sidebar_position: 2
 ---
 
@@ -51,8 +52,8 @@ reference):
                 └──────────┬───────────┘
                            ▼
                 ┌──────────────────────┐
-                │  L4  VDBE            │  Program (89 opcodes),
-                │     (bytecode VM)    │  Register, Cursor table
+                │  L4  VDBE            │  Program, Register,
+                │     (bytecode VM)    │  Cursor table
                 └──────────┬───────────┘
                            ▼
                 ┌──────────────────────┐
@@ -88,17 +89,19 @@ durable-byte-storage protocol.  Everything above L0 only ever talks to
 `VfsProtocol`.  This layer does NOT know about pages, transactions,
 or SQL — only files and bytes.
 
-**Files.** `core/database/sqlite/native/l0_vfs/` (9 files).
+**Modules in `core/database/sqlite/native/l0_vfs/`**
 
 | File | Purpose |
 |------|---------|
 | `vfs_protocol.vr` | The `VfsProtocol` protocol definition (open/delete/access/full_pathname/randomness/sleep/current_time) plus `OpenFlags` bit field, `AccessKind` enum, `VfsError` |
-| `posix_vfs.vr` | Production backend.  `pread`/`pwrite`/`fsync`/`fdatasync`, POSIX advisory locking; gated on `core.sys.locking` + `core.sys.durability` |
-| `memdb_vfs.vr` | Pure-RAM implementation for `:memory:` databases and DST runs.  Page-aligned chunk store; deterministic |
-| `mock_vfs.vr` | Fault-injection backend.  `pwrite_returns_short`, `fsync_fails`, scheduled delays — used by deterministic simulation testing |
+| `file_vfs.vr` | Shared synchronous file-backed VFS implementation backing platform adapters |
+| `posix_vfs.vr` | Linux and macOS backend (`@cfg(any(target_os = "linux", target_os = "macos"))`); `pread`/`pwrite`/`fsync`/`fdatasync`, POSIX advisory locking via `core.sys.locking` and `core.sys.durability` |
+| `win32_vfs.vr` | Windows backend (`@cfg(target_os = "windows")`); re-exports `file_vfs.{FileVfs as Win32Vfs, DatabaseFile as Win32File}` |
+| `memdb_vfs.vr` | Pure-RAM implementation for `:memory:` databases and DST runs. Page-aligned chunk store; deterministic |
+| `mock_vfs.vr` | Fault-injection backend. `pwrite_returns_short`, `fsync_fails`, scheduled delays — used by deterministic simulation testing |
 | `locking.vr` | SQLite's five-state file-level lock state machine (UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE) plus the well-known byte offsets `PENDING_BYTE = 0x40000000`, `RESERVED_BYTE = 0x40000001`, `SHARED_FIRST = 0x40000002`, `SHARED_SIZE = 510` |
 | `shm.vr` | Process-local WAL-index segments with region mapping and advisory locks |
-| `clock.vr` | xCurrentTime / xCurrentTimeInt64 surfaces; see catalogue `vfs_xcurrenttime_api` |
+| `clock.vr` | `xCurrentTime` / `xCurrentTimeInt64` surfaces; see catalogue `vfs_xcurrenttime_api` |
 | `registry.vr` | Named-VFS registry (`sqlite3_vfs_register`); resolves the VFS chain at open time |
 | `mod.vr` | Public re-exports |
 
@@ -122,10 +125,9 @@ keeps them for the connection's lifetime.
   quality so the production `PosixVfs` rejects mock or low-quality
   entropy.
 
-**Run-tests proven.**
-- `vcs/specs/L2-standard/database/sqlite/l0_vfs/memdb_open_write_read.vr`
-  — open in-memory file, write 128 bytes at offset 0 and offset 4096,
-  read both back, verify byte-exact, close.
+**Runtime smoke checks.**
+- `memdb_open_write_read` — opens an in-memory file, writes 128 bytes at
+  offset 0 and offset 4096, reads both back byte-for-byte, and closes.
 
 ## L1 — pager (actor)
 
@@ -133,7 +135,7 @@ keeps them for the connection's lifetime.
 *pages*.  Owns the page cache, the WAL or rollback journal, and the
 checkpoint loop.  Everything above L1 sees pages — never bytes.
 
-**Files.** `core/database/sqlite/native/l1_pager/` (12 files).
+**Modules in `core/database/sqlite/native/l1_pager/`**
 
 | File | Purpose |
 |------|---------|
@@ -182,7 +184,7 @@ file during `pager_flush` or `pager_commit`.
 sequence of bytes and produces a list of typed register values; writes
 them back.
 
-**Files.** `core/database/sqlite/native/l2_record/` (7 files).
+**Modules in `core/database/sqlite/native/l2_record/`**
 
 | File | Purpose |
 |------|---------|
@@ -198,8 +200,8 @@ them back.
 `RecordBuilder` for assembly.  L3 stores records inside b-tree cells.
 
 **Invariants.**
-- Round-trip: `decode(encode(r)) ≡ r` for every well-formed record.
-  Property-tested in `vcs/specs/L2-standard/database/sqlite/l2_record/`.
+- Round-trip: `decode(encode(r)) ≡ r` for every well-formed record
+  (covered by the L2 record property suite).
 - Varint never produces an encoding longer than 9 bytes; never
   shorter than the canonical minimum.
 - Strict-mode rejects a value if and only if affinity coercion would
@@ -298,7 +300,7 @@ The B-tree design has these invariants.
 register-SSA virtual machine; `core/database/sqlite/native/l4_vdbe/opcode.vr`
 defines its instruction set.
 
-**Files.** `core/database/sqlite/native/l4_vdbe/` (7 files).
+**Modules in `core/database/sqlite/native/l4_vdbe/`**
 
 | File | Purpose |
 |------|---------|
@@ -399,7 +401,7 @@ public type StepResult is
 six-pass pipeline: **lexer → parser → AST → resolver → planner →
 codegen**.
 
-**Files.** `core/database/sqlite/native/l5_sql/` (15 files).
+**Modules in `core/database/sqlite/native/l5_sql/`**
 
 | File | Purpose |
 |------|---------|
@@ -937,7 +939,7 @@ code matches a well-known class — `DbConstraint`, `DbBusy`,
 | L2 | ✓ (varint, affinity, collation, …) | ✓ `varint_roundtrip.vr`, `crc32_vectors.vr` | varint round-trip | byte-vectors against C |
 | L3 | ✓ | — | scaffolded | — |
 | L4 | ✓ (per opcode) | — | — | — |
-| L5 | ✓ (per SQL feature) | — | — | `vcs/differential/sqlite/cross-impl/sql/` (4 SQL files today) |
+| L5 | ✓ (per SQL feature) | — | — | Cross-implementation SQL differential fixtures vs C-SQLite |
 | L6 | ✓ | — | — | — |
 | L7 | ✓ | — | — | — |
 
@@ -953,10 +955,10 @@ The standard-library precompiler checks the selected source modules and lowers m
 
 ## See also
 
-- [`core.database`](./database) — high-level overview, capability
-  levels, public API.
-- [`core.database`](./database) — high-level overview of the
-  capability surface this engine exposes.
+- [`core.database`](./database) — Spindle framework overview, capability
+  levels, connection pooling, and public SQLite API.
+- [`core.database.postgres`](./database-postgres) — pure-Verum PostgreSQL driver.
+- [`core.database.mysql`](./database-mysql) — pure-Verum MySQL 8 driver.
 - The catalogue-naming guardrail — a CI test that walks
   `core/database/sqlite/native/` on every run and prevents
   stdlib-name shadowing inside catalogues

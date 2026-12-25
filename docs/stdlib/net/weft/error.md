@@ -1,15 +1,14 @@
 ---
 sidebar_position: 6
 title: Error model — IntoResponse, WeftError, ExtractRejection
-description: Typed errors that always render. Five-axis classification (Transient / Permanent / Security / Client / Upstream) drives retry, circuit-breaker, and load-shed policy automatically.
+description: Typed errors that always render via IntoResponse, with five-axis WeftErrorCategory classification driving retry, circuit-breaker, and load-shedding middleware.
+status: unverified
+status_detail: "IntoResponse, WeftError, WeftErrorCategory, and ExtractRejection are implemented in core.net.weft.error; no dedicated per-submodule conformance row exists in INVENTORY.md."
 ---
 
 # `core.net.weft.error`
 
-Verum's error model makes "every error must render to a response"
-a typed contract, not a runtime hope.
-
-Source: `core/net/weft/error.vr`.
+Weft's error model makes "every error renders to an HTTP response" a typed contract enforced at compile time via `IntoResponse`, paired with `WeftErrorCategory` so resilience layers classify failures consistently.
 
 ## `IntoResponse` — every error renders
 
@@ -22,38 +21,20 @@ public type IntoResponse is protocol {
 };
 ```
 
-Each handler's associated error implements `IntoResponse`. At the route
-boundary, the default `into_route_result` returns its rendered response.
-`WeftError` overrides that method to return the original classified error.
-A caller can therefore distinguish a handler timeout from an application
-response with status 409 or 422.
+Every `Handler.Error` associated type must implement `IntoResponse`. At the router boundary, the default `into_route_result` converts an application error into `Result.Ok(response)`. `WeftError` overrides `into_route_result` to preserve itself as `Result.Err(self)` so outer middleware (such as `TimeoutLayer`, `RetryLayer`, or `CircuitBreakerLayer`) can distinguish a framework timeout or overload from an application-level `409` or `422` response.
 
-Built-in impls cover the common cases:
+Built-in `IntoResponse` implementations cover common return types:
 
-```verum
-implement IntoResponse for Response {
-    fn into_response(self) -> Response { self }
-}
+| Type | Rendered response |
+| --- | --- |
+| `Response` | Passed through unchanged |
+| `StatusCode` | Empty response with that status (`resp_status(code)`) |
+| `Text` | `200 OK` UTF-8 text response (`resp_text(text)`) |
+| `()` | `200 OK` empty response (`resp_ok()`) |
+| `WeftError` | `self.status()` + `self.public_message()` (preserved as `Result.Err` across route boundaries) |
+| `ExtractRejection` | `413` for `PayloadTooLarge`, `400` for other variants + `self.public_message()` |
 
-implement IntoResponse for StatusCode {
-    fn into_response(self) -> Response { resp_status(self) }
-}
-
-implement IntoResponse for Text {
-    fn into_response(self) -> Response { resp_text(self) }
-}
-
-implement IntoResponse for () {
-    fn into_response(self) -> Response { resp_ok() }
-}
-```
-
-So returning `Ok("hello")` from a handler is enough — `Text`
-implements `IntoResponse`. Returning `Ok(())` returns 200 with
-empty body. Returning `Err(StatusCode.new(404))` returns 404 with
-an empty body.
-
-## `WeftErrorCategory` — taxonomy that drives policy
+## `WeftErrorCategory` — five-axis policy taxonomy
 
 ```verum
 public type WeftErrorCategory is
@@ -62,40 +43,27 @@ public type WeftErrorCategory is
     | ErrSecurity
     | ErrClient
     | ErrUpstream;
-```
 
-Five axes, each with a default HTTP status and a retryability bit:
-
-| Variant | Default status | Retryable | When |
-|---|---|---|---|
-| `ErrTransient` | 503 Service Unavailable | yes | Capacity exhaustion, pacing, transient network blip. |
-| `ErrPermanent` | 500 Internal Server Error | no | Internal invariant violation, unhandled state. |
-| `ErrSecurity` | 403 Forbidden | no | Auth failure, capability mismatch — never echo to client. |
-| `ErrClient` | 400 Bad Request | no | Malformed input, validation failure. |
-| `ErrUpstream` | 502 Bad Gateway | yes | Downstream service error, upstream timeout. |
-
-Accessors:
-
-```verum
 implement WeftErrorCategory {
-    public fn default_status(&self) -> StatusCode
-    public fn is_retryable(&self) -> Bool
+    public fn default_status(&self) -> StatusCode;
+    public fn is_retryable(&self) -> Bool;
 }
 ```
 
-This taxonomy directly drives middleware behaviour:
+| Variant | Default status | Retryable | When |
+| --- | --- | :---: | --- |
+| `ErrTransient` | `503 Service Unavailable` | Yes | Capacity exhaustion, timeout, transient network blip |
+| `ErrPermanent` | `500 Internal Server Error` | No | Internal invariant violation, unhandled state |
+| `ErrSecurity` | `403 Forbidden` | No | Authentication or authorization failure — never echo internal details |
+| `ErrClient` | `400 Bad Request` | No | Malformed client input or validation failure |
+| `ErrUpstream` | `502 Bad Gateway` | Yes | Downstream service error or upstream transport failure |
 
-- `RetryLayer` reads `category()` on the inner service's error.
-  Only `Transient` and `Upstream` get retried — retrying a
-  `Client` error (400) is a meaningless waste of capacity.
-- `CircuitBreakerLayer` only counts `Transient` and `Upstream`
-  toward the breaker's failure rate. A handler that raises
-  `Client` 1000x in a row does not trip the breaker.
-- `TracingLayer` and `MetricsLayer` may dim the verbosity of
-  `Client` errors (expected) and amplify `Permanent` errors
-  (always interesting).
+Middleware layers inspect `category()` directly:
 
-## `WeftError` — base error for framework-internal failures
+- `RetryLayer` retries only errors whose `category().is_retryable()` is `true` (`ErrTransient`, `ErrUpstream`), avoiding wasteful retries on `400` client errors.
+- `CircuitBreakerLayer` counts only retryable errors (`ErrTransient`, `ErrUpstream`) and HTTP `502`/`503`/`504` responses toward tripping the breaker.
+
+## `WeftError` — framework errors
 
 ```verum
 public type WeftError is
@@ -107,37 +75,19 @@ public type WeftError is
     | Overloaded
     | UpstreamIo(Text)
     | Internal(Text);
-```
 
-Each variant has:
-
-- A `category()` mapping to one of the five `WeftErrorCategory`
-  values (e.g. `Timeout` is `ErrTransient`, `Internal` is `ErrPermanent`).
-- A `status()` returning a specific `StatusCode` (e.g. `Timeout` is
-  504, `Overloaded` is 503).
-- A `public_message()` — the safe-to-echo message for the response
-  body. Internal errors deliberately do **not** include the
-  developer-side reason in the public message.
-- An `IntoResponse` impl that ships `status()` plus
-  `public_message()` to the client.
-
-```verum
 implement WeftError {
     public fn category(&self) -> WeftErrorCategory;
     public fn status(&self) -> StatusCode;
     public fn public_message(&self) -> Text;
 }
-
-implement IntoResponse for WeftError {
-    fn into_response(self) -> Response {
-        let status = self.status();
-        let msg = self.public_message();
-        resp_with_body_text(resp_status(status), msg)
-    }
-}
 ```
 
-## `ExtractRejection` — typed extractor errors
+- `Timeout` maps to `ErrTransient` / HTTP `504`.
+- `Overloaded` maps to `ErrTransient` / HTTP `503`.
+- `Internal(detail)` maps to `ErrPermanent` / HTTP `500` and deliberately omits `detail` from `public_message()` so internal diagnostics do not leak to clients.
+
+## `ExtractRejection` — typed extractor failures
 
 ```verum
 public type ExtractRejection is
@@ -149,98 +99,61 @@ public type ExtractRejection is
     | MissingContext(Text);
 ```
 
-Every extractor's `Rejection` is either `ExtractRejection` directly
-or another type that implements `IntoResponse`. Default mappings:
-
-- `PayloadTooLarge` -> 413
-- everything else -> 400
-
-`public_message()` formats the structured detail into a
-human-readable message: `` parameter `id` = `abc` is not a valid integer ``.
+`ExtractRejection` maps `PayloadTooLarge` to HTTP `413` and all other variants to HTTP `400`, formatting structured details through `public_message()`.
 
 ## Application-error pattern
 
-A typical application defines its own taxonomy on top of the framework
-errors:
+Define domain errors implementing `IntoResponse` using the `core.net.weft.response_ext` builders (`resp_not_found`, `resp_bad_request`, `resp_internal_error`, `resp_status`, `resp_with_body_text`):
 
 ```verum
+mount core.net.http.{Response, StatusCode};
+mount core.net.weft.error.{IntoResponse};
+mount core.net.weft.response_ext.{
+    resp_not_found, resp_bad_request, resp_internal_error,
+    resp_status, resp_with_body_text,
+};
+
 type ApiError is
     | NotFound(Text)
-    | ValidationError(List<FieldError>)
+    | ValidationError(Text)
     | InternalError(Text)
     | Unauthorized;
 
 implement IntoResponse for ApiError {
     fn into_response(self) -> Response {
         match self {
-            NotFound(what) =>
-                Response.not_found(f"{what} not found"),
-            ValidationError(errors) =>
-                Response.bad_request(Json { inner: errors }),
-            InternalError(msg) => {
-                // To the log: full detail.
-                Logger.error(f"internal: {msg}");
-                // To the client: minimum.
-                Response.internal_server_error("internal error")
-            },
-            Unauthorized =>
-                Response.unauthorized(),
+            ApiError.NotFound(what) =>
+                resp_with_body_text(resp_not_found(), f"{what} not found"),
+            ApiError.ValidationError(reason) =>
+                resp_with_body_text(resp_bad_request(), reason),
+            ApiError.InternalError(_detail) =>
+                // Log `_detail` internally; return a generic body to the client.
+                resp_with_body_text(resp_internal_error(), "internal error"),
+            ApiError.Unauthorized =>
+                resp_status(StatusCode.unauthorized()),
         }
     }
 }
 ```
 
-Handlers return `Result<T, ApiError>`. Compiler checks every path
-returns either `Ok(T)` (which implements `IntoResponse` via `T`)
-or `Err(ApiError)` (which implements it via the impl above).
-There is no path that does not render.
+See [request deadlines](./service#set-a-request-deadline) for how `TimeoutLayer` preserves `WeftError` variants while rendering custom `IntoResponse` errors.
 
-## Error chains and source
+## `errdefer` for error-path cleanup
 
-A future enhancement adds `Error` as a first-class protocol:
+Use Verum's `errdefer` to run resource cleanup exclusively when a function exits with `Result.Err(...)`:
 
 ```verum
-public type Error is protocol {
-    fn message(&self) -> Text;
-    fn source(&self) -> Maybe<&dyn Error>;
-    fn backtrace(&self) -> Maybe<Backtrace>;
-    fn category(&self) -> ErrorCategory;
-}
-```
-
-`source()` provides the chain — `HandlerError -> RepositoryError ->
-DbError -> IoError`. The logging middleware unrolls the whole chain
-into a structured JSON record; the client sees only the top-level
-`public_message()`.
-
-The request deadline layer preserves a handler’s `WeftError` variant and payload. For a custom error, it calls `IntoResponse.into_route_result`. The default implementation returns the response produced by `into_response`, including its HTTP status. An expired request produces `WeftError.Timeout`. [Request deadlines](./service#set-a-request-deadline)
-
-## `errdefer` — error-path cleanup
-
-Verum's `errdefer` registers a block that runs only if the function
-returns `Err`:
-
-```verum
-async fn acquire_and_process(pool: &Pool) -> Result<Data, E> {
+async fn acquire_and_process(pool: &Pool) -> Result<Data, PoolError> {
     let conn = pool.acquire().await?;
-    errdefer { pool.release(conn); }     // cleanup only on error
+    errdefer { pool.release(conn); }
     let data = conn.query().await?;
-    pool.release(conn);                   // normal path
-    Ok(data)
+    pool.release(conn);
+    Result.Ok(data)
 }
 ```
 
-Weft uses this on hot paths (acquire buffer -> errdefer release ->
-use -> release on success). No `try-finally` boilerplate needed.
+## See also
 
-## Status
-
-- **Implementation**: complete for `WeftError`; a first-class `Error`
-  protocol with `source()` and `backtrace()` is not yet implemented.
-- **Conformance**: `error_shape` test passing.
-
-## Related documentation
-
-- [Service / Layer / ServiceBuilder](./service) — error flows through layer composition.
-- [Handler & extractors](./handler) — `ExtractRejection` is the typed extractor error.
-- [Backpressure](./backpressure) — uses `category().is_retryable()`.
+- [Service / Layer / ServiceBuilder](./service) — error propagation across layers and `TimeoutLayer`.
+- [Handler & FromRequest extractors](./handler) — `ExtractRejection` and `JsonExtractError`.
+- [Backpressure & load shedding](./backpressure) — `WeftError.Overloaded` and `category().is_retryable()`.

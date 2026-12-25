@@ -26,19 +26,29 @@ subject to CLI portability and consistent API semantics. See the
 Most user code never imports `sys` directly. This page is for runtime
 authors, driver writers, and kernel engineers.
 
+### Ring layering
+
+| Submodule | Ring | Role |
+|---|---|---|
+| `core.sys` (umbrella, `common`, `error`, `cabi`, `init`, `io_engine`, `bitfield`, `mmio`, `*_ops`, `process_native`, `fs_watch`, `locking`, `durability`, `linux/*`, `darwin/*`, `windows/*`, `embedded`, `no_runtime`) | **Ring 1 (`platform`, cohesive)** | OS syscall, ABI, TLS, and hardware boundary (cohesive with `core.mem`, `core.sync.atomic`, `core.intrinsics.lowlevel`, `core.simd`). |
+| `core.sys.interrupt` | **Ring 2 (`data`)** | `InterruptCell<T>` and `CriticalSection` wrappers built over `core.sync`. |
+| `core.sys.signal` | **Ring 3 (`runtime`)** | `Signal` ADT, dispositions, `SignalFlag`, `SignalRegistration`, and async-worker signal dispatch (`core.signal` builds directly on this module). |
+
 | Area | Files |
 |---|---|
-| Common types | `common.vr` |
-| Raw syscall bindings | `core/intrinsics/runtime/os.vr` (post-migration canonical home; `core/sys/raw.vr` no longer exists). |
-| Wrapped operations | `file_ops.vr`, `time_ops.vr`, `net_ops.vr`, `process_ops.vr`, `context_ops.vr` (each mounts the raw intrinsics from `core.intrinsics.runtime.os.{...}`). |
-| I/O abstraction | `io_engine.vr` |
-| Initialization | `init.vr` |
-| Signals | `signal.vr` |
+| Common types & error taxonomy | `common.vr`, `error.vr` (`OSErrorKind`) |
+| C-ABI FFI integer aliases | `cabi.vr` (`CInt`, `CUInt`, `CLong`, `CULong`, `CSize`, `CSSize`, `COff`, `CMode`, `CPid`, `CUid`, `CGid`, `CClockId`, `CSockLen`, `CFd`) |
+| Raw syscall bindings | `core/intrinsics/runtime/os.vr` (canonical home; `core/sys/raw.vr` no longer exists). |
+| Wrapped operations | `file_ops.vr`, `time_ops.vr`, `net_ops.vr`, `process_ops.vr`, `context_ops.vr` (each mounts raw intrinsics from `core.intrinsics.runtime.os.{...}`). |
+| Native fork-safe process spawn | `process_native.vr` (`SpawnResult`, `native_spawn`, `native_kill`, `native_fd_write_all`, `native_fd_read_chunk`) |
+| I/O abstraction & FS watching | `io_engine.vr`, `fs_watch.vr` |
+| Initialization | `init.vr` (`verum_init()`, `verum_shutdown()`, `InitError`) |
+| Signals | `signal.vr` (`Signal`, `SignalFlag`, `SignalRegistration`, `on_signal`, `ignore_signal`, `reset_signal`, `raise_signal`) |
 | Hardware control | `bitfield.vr`, `mmio.vr`, `interrupt.vr` |
 | Byte-range file locking | `locking/mod.vr` (`LockHandle` affine RAII) |
 | Crash-safe persistence | `durability.vr` (`full_fsync`, `sync_directory`) |
 | Alternative runtimes | `embedded.vr`, `no_runtime.vr` |
-| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (pure-Verum eBPF map+program loader directly over `SYS_BPF`, `SYS_PERF_EVENT_OPEN`, and `SYS_IOCTL`). Supports both x86_64 and aarch64 — architecture-specific syscall numbers live in `arch.vr` and are re-exported by `syscall.vr`; x86_64-only legacy syscalls (`open`, `stat`, `mkdir`, …) are gated behind `@cfg(target_arch="x86_64")`, with the portable `*at` variants (`openat`, `newfstatat`, `mkdirat`, …) available on both. |
+| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (`mod.vr`, `error.vr`, `map.vr`, `program.vr` — pure-Verum eBPF map+program loader directly over `SYS_BPF`, `SYS_PERF_EVENT_OPEN`, and `SYS_IOCTL`). Supports both x86_64 and aarch64 — architecture-specific syscall numbers live in `arch.vr` and are re-exported by `syscall.vr`; x86_64-only legacy syscalls (`open`, `stat`, `mkdir`, …) are gated behind `@cfg(target_arch="x86_64")`, with the portable `*at` variants (`openat`, `newfstatat`, `mkdirat`, …) available on both. |
 | macOS (`@cfg(target_os="macos")`) | `libsystem.vr`, `mach.vr`, `io.vr`, `errno.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr` |
 | Windows (`@cfg(target_os="windows")`) | `kernel32.vr`, `ntdll.vr`, `io.vr`, `winerror.vr`, `bcrypt.vr`, `thread.vr`, `time.vr`, `tls.vr`, `ntstatus.vr`, `winsock2.vr` |
 
@@ -100,6 +110,49 @@ determine the category.
 | `PageSize` | Alias of `USize`. |
 | `MemProt` | Read, write and execute permissions. Use `NONE`, `READ`, `READ_WRITE`, `READ_EXEC` or `READ_WRITE_EXEC` on `MemProt`. |
 | `MapFlags` | Sharing and placement flags. `MapFlags.PRIVATE_ANON` creates a private anonymous mapping. `MapFlags.SHARED` shares a file-backed mapping. |
+| `SysMemoryOrdering` | Low-level memory ordering enum in `core.sys.common`, re-exported as `core.sys.SysMemoryOrdering` (deliberately prefixed so it does not shadow `core.sync.atomic.MemoryOrdering`). |
+
+### Portable OS error taxonomy — `core.sys.error`
+
+`core.sys.error` classifies raw target OS error codes (`errno` on Linux/macOS, Win32/Winsock `WinError` on Windows) into the 15-variant `OSErrorKind` enum without conflating numerical tables across platforms:
+
+| Variant | Linux / macOS `errno` | Windows `WinError` / Winsock |
+|---|---|---|
+| `WouldBlock` | `EAGAIN` | `ERROR_IO_PENDING`, `WSAEWOULDBLOCK` |
+| `Interrupted` | `EINTR` | `WSAEINTR` |
+| `NotFound` | `ENOENT` | `ERROR_FILE_NOT_FOUND`, `ERROR_PATH_NOT_FOUND` |
+| `AlreadyExists` | `EEXIST` | `ERROR_FILE_EXISTS`, `ERROR_ALREADY_EXISTS` |
+| `InvalidInput` | `EINVAL` | `ERROR_INVALID_PARAMETER`, `WSAEINVAL` |
+| `PermissionDenied` | `EACCES`, `EPERM` | `ERROR_ACCESS_DENIED`, `WSAEACCES` |
+| `ConnectionRefused` | `ECONNREFUSED` | `ERROR_CONNECTION_REFUSED`, `WSAECONNREFUSED` |
+| `ConnectionReset` | `ECONNRESET` | `WSAECONNRESET` |
+| `BrokenPipe` | `EPIPE` | `ERROR_BROKEN_PIPE` |
+| `TimedOut` | `ETIMEDOUT`, `ETIME` | `ERROR_SEM_TIMEOUT`, `WAIT_TIMEOUT`, `ERROR_TIMEOUT`, `WSAETIMEDOUT` |
+| `NotSupported` | `ENOSYS`, `ENOTSUP`, `EOPNOTSUPP` | `ERROR_NOT_SUPPORTED`, `WSAEOPNOTSUPP` |
+| `Cancelled` | `ECANCELED` | `ERROR_OPERATION_ABORTED` |
+| `NotConnected` | `ENOTCONN` | `WSAENOTCONN` |
+| `EndOfFile` | — | `ERROR_HANDLE_EOF` |
+| `Unknown` | Any other code or undeclared target | Any other code |
+
+### C-ABI integer aliases — `core.sys.cabi`
+
+Every `extern` block in `core/sys/{linux,darwin,windows}` uses the width-bound C-ABI tuple newtypes from `core.sys.cabi` rather than Verum's natural 64-bit `Int`, preventing ABI mismatches at FFI boundaries:
+
+| Verum type | Underlying type | C / POSIX type | Common uses |
+|---|---|---|---|
+| `CInt` | `(Int32)` | `int` | File descriptors, signal numbers, `errno`, flags |
+| `CUInt` | `(UInt32)` | `unsigned int` | Unsigned counts and flags |
+| `CLong` | `(Int)` | `long` (POSIX 64-bit) | `time_t`, native register-width longs |
+| `CULong` | `(UInt)` | `unsigned long` (POSIX 64-bit) | `ino_t`, `nlink_t`, sizes |
+| `CSize` | `(USize)` | `size_t` | Buffer lengths, allocation sizes |
+| `CSSize` | `(Int)` | `ssize_t` | `read`/`write`/`recv`/`send` return counts (`-1` on error) |
+| `COff` | `(Int)` | `off_t` | `lseek` and `mmap` offsets |
+| `CMode` | `(UInt32)` | `mode_t` | `open`/`chmod`/`mkdir` mode bits |
+| `CPid` | `(Int32)` | `pid_t` | Process and thread IDs (`getpid`, `fork`, `waitpid`) |
+| `CUid` / `CGid` | `(UInt32)` | `uid_t` / `gid_t` | User and group IDs |
+| `CClockId` | `(Int32)` | `clockid_t` | `clock_gettime` / `clock_settime` |
+| `CSockLen` | `(UInt32)` | `socklen_t` | `bind`/`connect`/`accept`/`getsockopt` address lengths |
+| `CFd` | `(Int32)` | POSIX fd (`int`) | Universal raw fd alias; sentinels `CFD_STDIN` (`0`), `CFD_STDOUT` (`1`), `CFD_STDERR` (`2`) |
 
 ### Constants
 
@@ -143,9 +196,9 @@ fn random_bytes(buf: &mut [Byte]) -> Result<(), OSError>
 ```
 
 All wrappers carry `IntrinsicHint.RequiresPermission`; capability
-checking is the caller's responsibility (typically via
-`sys.permissions`).  Errors are **typed `OSError`** with raw errno
-plus localised message.
+gating is enforced by the caller's context and compiler capability
+checks. Errors are **typed `OSError`** with raw platform code plus
+localised message.
 
 `random_bytes(buf)` fills `buf` from the platform CSPRNG: direct `getrandom(2)`
 syscalls retrying `EINTR` on Linux, `core.sys.darwin.libsystem.safe_getentropy`
@@ -195,10 +248,13 @@ public fn get_thread_id() -> UInt64          // OS-native TID (core.sys.common)
 public fn num_cpus() -> Int                  // online CPU count (core.sys)
 ```
 
-OS thread creation and synchronization live in the target-specific modules
-(`core.sys.linux.thread`, `core.sys.darwin.thread`, `core.sys.windows.thread`),
-which provide native thread handles (`Thread` / `DarwinThread`), `spawn`,
-`yield_now`, `Mutex`, `Condvar`, and `SpinLock`.
+OS thread creation and low-level synchronization live in the target-specific modules:
+
+| Platform module | Thread types & helpers | Synchronization types |
+|---|---|---|
+| `core.sys.linux.thread` | `Thread` (alias for `LinuxThread`), `ThreadFn`, `ThreadError`, `spawn` (re-exported by `core.sys` as `spawn_thread`), `yield_now`, `futex_wait`, `futex_wake`, `futex_requeue` | `LinuxMutex`, `LinuxCondvar`, `LinuxSpinLock` |
+| `core.sys.darwin.thread` | `Thread` (alias for `DarwinThread`), `ThreadFn`, `ThreadError`, `spawn`, `yield_now`, `current_thread`, `current_tid`, `futex_wait`, `futex_wake` | `DarwinMutex`, `DarwinCondvar`, `DarwinSpinLock`, `DarwinOnce`, `FutexMutex`, `FutexCondvar` |
+| `core.sys.windows.thread` | `Thread` (alias for `WindowsThread`), `ThreadFunc`, `ThreadError`, `spawn`, `yield_now`, `current_thread_id`, `futex_wait`, `futex_wake` | `WindowsMutex` (`Mutex`), `WindowsCondvar` (`Condvar`), `WindowsSpinLock` (`SpinLock`), `WindowsOnce` (`Once`), `Win32Semaphore` (`Semaphore`) |
 
 ### TLS (thread-local storage)
 
@@ -599,7 +655,7 @@ persistence.
 ## Initialization
 
 ```verum
-fn verum_init(cfg: InitConfig) -> Result<(), InitError>;
+fn verum_init() -> Result<(), InitError>;
 fn verum_shutdown();
 fn is_initialized() -> Bool;
 
@@ -629,9 +685,11 @@ type SysInitPanicInfo is {
 fn panic_impl(message: Text, file: Text, line: Int, column: Int) -> !;
 ```
 
-The error arms name the subsystem that failed to come up, each with a
-`reason` — there is no `InvalidConfig` or `PlatformError`. The function `panic_impl`
-never returns.
+`verum_init()` takes no parameters and initializes TLS, the context system,
+the CBGR allocator, and the panic handler in sequence (`verum_shutdown()`
+tears them down in reverse order). The error arms name the subsystem that
+failed to come up, each with a `reason`. The function `panic_impl` never
+returns.
 
 The unsafe function `core.sys.init.set_panic_handler` takes one callback.
 The callback receives `&SysInitPanicInfo`, returns `()` and must never panic.
@@ -778,6 +836,60 @@ table; callers must synchronize access with changes to that environment.
 
 ---
 
+## Native fork-safe process spawn — `core.sys.process_native`
+
+Direct-syscall `pipe` + `fork` + `dup2`/`dup3` + `execve` implementation
+for Linux and macOS (zero libc, zero C shims), backing `core.io.process`
+and `core.shell`. To remain strictly async-signal-safe after `fork()`, the
+parent pre-materialises a contiguous NUL-terminated `argv` byte blob and
+pointer table before forking; the child never allocates, acquires locks, or
+touches runtime TLS, exiting directly with `_exit(127)` / `exit_group(127)`
+if `dup` or `execve` fails.
+
+```verum
+public type SpawnResult is {
+    public(in core) pid:       Int,
+    public(in core) stdin_fd:  Int,   // -1 if not piped
+    public(in core) stdout_fd: Int,   // -1 if not piped
+    public(in core) stderr_fd: Int,   // -1 if not piped
+};
+
+public fn native_spawn(
+    program: &Text,
+    args: &List<Text>,
+    capture_stdin: Bool,
+    capture_stdout: Bool,
+    capture_stderr: Bool,
+) -> Result<SpawnResult, Text>;
+
+public fn native_kill(pid: Int, sig: Int) -> Result<(), Text>;
+public fn native_fd_write_all(fd: Int, data: &[Byte]) -> Result<Int, Text>;
+public fn native_fd_read_chunk(fd: Int, max: Int) -> Result<List<Byte>, Text>;
+```
+
+`native_fd_write_all` and `native_fd_read_chunk` operate in 4096-byte stack
+buffers and retry `EINTR` internally. On Windows, all four functions return
+`Result.Err(...)` directing callers to `core.io.process`.
+
+---
+
+## Signal primitives — `core.sys.signal`
+
+`core.sys.signal` (Ring 3) owns the cross-platform `Signal` ADT (18 POSIX
+variants with `to_raw`, `from_raw`, `name`, and `is_catchable`), raw
+disposition control (`ignore_signal`, `reset_signal`, `raise_signal`), the
+atomic `SignalFlag`, non-capturing automatic process callbacks (`on_signal`),
+scoped capturing registrations (`affine SignalRegistration`), and the
+6-variant `SignalError` taxonomy. Platform kernel watches live in
+`core.sys.linux.signal_watch.SignalWatch` and
+`core.sys.darwin.signal_watch.SignalWatch`.
+
+See **[`core.signal`](/docs/stdlib/signal)** for the complete signal-number
+table, three-layer architecture (`core.sys.signal` → `core.signal` →
+`core.shell.signal`), and async usage examples.
+
+---
+
 ## Raw TCP / UDP — `sys.net_ops`
 
 FFI-only fallback socket types. The user-facing rich API lives in
@@ -838,7 +950,8 @@ VBC interpreter) and `verum test --aot` (Tier 1 LLVM AOT).
 
 | Module | Status | Conformance suite |
 |---|---|---|
-| `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — the type-level surface is covered: `PAGE_SIZE`, the page-alignment helpers, `OSError`, `FileDesc`, `IOVec`, `MemProt`, `MapFlags`, `SysContextError`, `FcntlLockKind` and the `ACCESS_*` / `SEEK_*` / `F_*LCK` constant families, plus the context-slot limits.  |
+| `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — the type-level surface is covered: `PAGE_SIZE`, the page-alignment helpers, `OSError`, `FileDesc`, `IOVec`, `MemProt`, `MapFlags`, `SysMemoryOrdering`, `SysContextError`, `FcntlLockKind` and the `ACCESS_*` / `SEEK_*` / `F_*LCK` constant families, plus the context-slot limits.  |
+| `error.vr`         | **unverified** | `OSErrorKind` 15-variant portable taxonomy and per-target code classification (`native_error_kind`, `native_error_message`), exercised transitively via `core-tests/sys/common`. |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — unit, property, and regression suites cover every C ABI alias (`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`) round-tripping through tuple-newtype construction and the `CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR` sentinels. |
 | `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — unit, property, integration, and regression suites cover single-bit, mask, field-mask, and extract-insert round-trips, including cross-module free-function calls. |
 | `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — `BarrierKind` variants and dispatch, `compiler_barrier`/`dmb`, `MemoryFlags` bitfield laws, and `MemoryRegion.end`/`.contains` pass under `--interp`. `MemoryFlags` constants and `MmioRegister<T, MODE>` / `VerifiedRegister` hardware-mapped paths remain partial. |
@@ -886,9 +999,9 @@ VBC interpreter) and `verum test --aot` (Tier 1 LLVM AOT).
 | **`windows/winsock2`** | **unverified** | [core-tests/sys/windows/winsock2](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/winsock2) — Windows socket constants (`AF_INET6=23`, `SOL_SOCKET=0xFFFF`, `SO_ERROR=0x1007`, `INVALID_SOCKET`) and `WindowsSockaddrIn` / `WindowsSockaddrIn6` layouts. `ws2_32.dll` FFI bindings deferred to Windows runner. |
 | **`windows/io`** | **unverified** | [core-tests/sys/windows/io](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/io) — `MAX_EVENTS=256`, timeout constants, and `WindowsIoToken` round-trips. `IocpDriver` and async I/O operations deferred to Windows runner. |
 | **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — Umbrella reachability and value preservation across the Windows submodules — every documented re-export (NtStatus + STATUS_* / kernel32 Handle constants + GENERIC_/CREATE_/INFINITE/WAIT_/STD_*/INVALID_HANDLE_VALUE / TLS constants / time scale ladder / winsock POSIX-compat divergence catalogue) resolves at compile time and produces the expected value at runtime. |
-| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — Unit, property, integration and regression suites. `BumpAllocator` bump arithmetic (alignment rounding, sequential allocs, OOM sentinel returns 0, reset semantics) + `used() + remaining() == capacity()` invariant + remaining monotone-decreasing + alignment-relative-to-buffer-base contract + OOM-does-NOT-advance-offset defect-class pin. `RingBuffer` empty/full/len invariants over positive + zero capacities. `PanicAction` 3-variant exhaustive dispatch. Integration: `Maybe<Int>` OOM funnel + bootloader struct-table pattern + two-independent-allocators coexistence + `List<Int>` pointer-collection ascending-order. Volatile MMIO push/pop + `@cfg(runtime="embedded")` gated paths (`set_panic_action` / `embedded_panic` / `Custom` handler) are tracked under `vcs/specs/L0-critical/embedded/`. |
-| `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — Unit, property, integration and regression suites. block_on identity over Int/Text/Bool/Int.max/Int.min boundaries; spawn_sync inline-execution identity over 3 function shapes; SyncChannel<T> two-state lifecycle (Empty → Full(T) → Empty) + send-on-Full preserves existing (defect-class pin) + recv-on-Empty is None + N-cycle alternation returns to Empty; NoOpMutex<T> payload-identity sweep over Int domain + lock/unlock preserves value. Integration: SyncChannel producer/consumer pipeline draining List<Int> into accumulator + collecting received back into List + 8-cycle retransmit pattern; NoOpMutex<IntPair> custom-record payload. @cfg(runtime="none") build-mode gate verification and compile-time `select`/channel rejection remain tracked separately. |
-| `mod.vr` (umbrella)| **complete** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — Unit, property, integration and regression suites. Path-equivalence laws: PAGE_SIZE ↔ common.PAGE_SIZE / MAX_CONTEXT_SLOTS ↔ common.MAX_CONTEXT_SLOTS / CONTEXT_STACK_DEPTH ↔ common.CONTEXT_STACK_DEPTH / USIZE_BITS ↔ bitfield.USIZE_BITS. Constant invariants (PAGE_SIZE positive + power-of-two + ≥ 4096; MAX_CONTEXT_SLOTS positive + power-of-two; USIZE_BITS byte-multiple + ≥ 32). Type-identity preservation across umbrella + direct submodule paths for OSError, Fd, MemoryRegion, BarrierKind, MemoryFlags, InitError, TimeSpec, SysContextError, MemProt, MemoryOrdering, MapFlags. Platform-conditional re-exports (linux/darwin/windows) + @cfg(runtime=*) umbrella mounts deferred to per-platform vcs specs. |
+| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — Unit, property, integration and regression suites. `BumpAllocator` bump arithmetic (alignment rounding, sequential allocs, OOM sentinel returns 0, reset semantics) + `used() + remaining() == capacity()` invariant + remaining monotone-decreasing + alignment-relative-to-buffer-base contract + OOM-does-NOT-advance-offset defect-class pin. `RingBuffer` empty/full/len invariants over positive + zero capacities. `PanicAction` 3-variant exhaustive dispatch. Integration: `Maybe<Int>` OOM funnel + bootloader struct-table pattern + two-independent-allocators coexistence + `List<Int>` pointer-collection ascending-order. Volatile MMIO push/pop and `@cfg(runtime="embedded")` gated paths (`set_panic_action` / `embedded_panic` / `Custom` handler) are covered by the language-level embedded conformance suite. |
+| `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — Unit, property, integration and regression suites. block_on identity over Int/Text/Bool/Int.max/Int.min boundaries; spawn_sync inline-execution identity over 3 function shapes; SyncChannel<T> two-state lifecycle (Empty → Full(T) → Empty) + send-on-Full preserves existing (defect-class pin) + recv-on-Empty is None + N-cycle alternation returns to Empty; NoOpMutex<T> payload-identity sweep over Int domain + lock/unlock preserves value. Integration: SyncChannel producer/consumer pipeline draining List<Int> into accumulator + collecting received back into List + 8-cycle retransmit pattern; NoOpMutex<IntPair> custom-record payload. `@cfg(runtime="none")` build-mode gate verification and compile-time `select`/channel rejection remain tracked separately. |
+| `mod.vr` (umbrella)| **partial** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — Umbrella re-export path equivalence and constant invariants across `PAGE_SIZE`, `MAX_CONTEXT_SLOTS`, `CONTEXT_STACK_DEPTH`, `USIZE_BITS`, and re-exported types (`OSError`, `Fd`, `MemoryRegion`, `BarrierKind`, `MemoryFlags`, `InitError`, `TimeSpec`, `SysContextError`, `MemProt`, `SysMemoryOrdering`, `MapFlags`). Platform-conditional re-exports (`linux`/`darwin`/`windows`) and `@cfg(runtime=*)` mounts require target-specific validation. |
 
 ---
 
@@ -1202,17 +1315,21 @@ public fn futex_wake(uaddr: &Int32, n: Int) -> Result<Int, OSError>
 // IoUringDriver, EpollDriver
 
 // Sync primitives (core.sys.linux.thread — futex-based)
-// Thread, Mutex, Condvar, SpinLock
+// Thread (LinuxThread), LinuxMutex, LinuxCondvar, LinuxSpinLock
 ```
 
-#### Pure-Verum Linux eBPF loader (`sys.linux.bpf`) {#linux-ebpf-loader}
+#### Pure-Verum Linux eBPF loader (`core.sys.linux.bpf`) {#linux-ebpf-loader}
 
-`core.sys.linux.bpf` (`mod.vr`, `program.vr`, `map.vr`, `error.vr`) implements
-Linux eBPF program loading, map CRUD (`lookup` / `update` / `delete`), and
-attachment (XDP, TC, socket filter, tracepoint, kprobe, and cgroup) directly in
-pure Verum over raw `SYS_BPF`, `SYS_PERF_EVENT_OPEN`, and `SYS_IOCTL` syscalls
-matching the x86_64 and aarch64 `<linux/bpf.h>` UAPI—with zero libc and zero
-C/C++ shims.
+`core.sys.linux.bpf` (`mod.vr`, `error.vr`, `map.vr`, `program.vr`) implements
+Linux eBPF program loading, map CRUD, and attachment directly in pure Verum
+over raw `SYS_BPF`, `SYS_PERF_EVENT_OPEN`, and `SYS_IOCTL` syscalls matching
+the x86_64 and aarch64 `<linux/bpf.h>` UAPI — with zero libc and zero C/C++ shims.
+
+| Submodule | Types | Functions |
+|---|---|---|
+| `bpf.error` | `BpfError` (`OsError { errno }`, `VerifierRejected { log }`, `InvalidAttachType { program, attach }`, `FeatureNotSupported(Text)`, `MapTypeMismatch { expected, actual }`, `SizeMismatch { expected, actual }`, `NotFound`, `UnsupportedHelper(UInt32)`) | `Display`, `Debug`, `PartialEq`, `Eq` |
+| `bpf.map` | `MapType` (`Hash`, `Array`, `ProgArray`, `PerfEventArray`, `PercpuHash`, `PercpuArray`, `StackTrace`, `CgroupArray`, `LruHash`, `LpmTrie`, `Sockmap`, `RingBuf`, `BloomFilter`, …), `MapConfig`, `MapDescriptor` | `create_map(config: &MapConfig)`, `map_lookup(map, key)`, `map_update(map, key, value, flags)`, `map_delete(map, key)`, `map_iterate(map)` |
+| `bpf.program` | `ProgramType` (`SocketFilter`, `Kprobe`, `SchedCls`, `SchedAct`, `Tracepoint`, `Xdp`, `PerfEvent`, `CgroupSkb`, `Tracing`, `Lsm`, `Syscall`, …), `AttachType` (`CgroupInetIngress`, `XdpDrv`, `PerfEvent`, `TraceFentry`, …), `ProgramBytecode`, `ProgramDescriptor`, `Link` | `load_program(bytecode: &ProgramBytecode)`, `attach_xdp`, `attach_tc`, `attach_cgroup`, `attach_tracepoint`, `attach_kprobe` |
 
 ### macOS (`@cfg(target_os = "macos")`)
 

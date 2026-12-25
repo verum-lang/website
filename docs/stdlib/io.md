@@ -21,9 +21,28 @@ status_defects:
 
 # `core.io` — Files, paths, streams, processes
 
-File I/O, path manipulation, standard streams, processes, and the
-`Read`/`Write`/`Seek`/`BufRead` protocol family. Both sync and async
-variants are provided.
+File I/O, path manipulation, standard streams, child processes,
+buffered streams, and the `Read`/`Write`/`Seek`/`BufRead` protocol
+family. `core.io` sits in **Ring 2 (`data`)**; asynchronous I/O
+protocols (`AsyncRead`, `AsyncWrite`, `AsyncBufRead`) live in
+[`core.async.io_protocols`](/docs/stdlib/async) (Ring 3).
+
+### Prelude (`core.io.prelude`)
+
+```verum
+mount core.io.prelude.*;
+```
+
+`core.io.prelude` re-exports:
+
+- **Errors:** `IoError`, `IoResult`
+- **Sync protocols:** `Read`, `Write`, `BufRead` (`AsyncRead` and `AsyncWrite` live in `core.async.io_protocols`, not `core.io.prelude`)
+- **Types:** `File`, `BufReader`, `BufWriter`, `Path`, `PathBuf`
+- **Functions:** `print`, `println`, `eprint`, `eprintln`, `read_to_string`, `read_line`, `exists`, `is_file`, `is_dir`, and (on Linux, macOS, and Windows) `read_dir`
+
+At the `core.io` umbrella level, `core.io.copy` is the stream-copy helper
+from `core.io.buffer` (use `core.io.fs.copy` for file-to-file copy), and
+`Cursor<T>` is mounted from `core.io.buffer`.
 
 ## Submodule status
 
@@ -423,7 +442,7 @@ fn process_lines(path: &Path) -> IoResult<Int> {
         let line = line?;
         if line.starts_with("ERROR") { count = count + 1; }
     }
-    Ok(count)
+    Result.Ok(count)
 }
 ```
 
@@ -471,12 +490,12 @@ mutable counterpart. Both are valid UTF-8.
 
 ```verum
 Path.new(s: &Text) -> Path
-Path.from_str(s: &str) -> Path                     // raw string literal
+Path.from_str(s: &Text) -> Path
 
 PathBuf.new() -> PathBuf
 PathBuf.with_capacity(capacity: Int) -> PathBuf
 PathBuf.from(s: &Text) -> PathBuf
-PathBuf.from_str(s: &str) -> PathBuf
+PathBuf.from_str(s: &Text) -> PathBuf
 PathBuf.default() -> PathBuf                       // == new()
 ```
 
@@ -504,7 +523,7 @@ p.ends_with(suffix: &Path) -> Bool                 // component-wise
 p.strip_prefix(prefix: &Path) -> Maybe<Path>
 
 p.exists() -> Bool                                 // hits fs
-p.is_file() -> Bool / is_dir() / is_symlink()
+p.is_file() -> Bool / p.is_dir() -> Bool           // use fs.is_symlink(&p) for symlinks
 ```
 
 ### Mutation (PathBuf)
@@ -621,11 +640,11 @@ type FileType is
     | Unknown;
 ```
 
-| | |
+| Method | Returns |
 |---|---|
-| `ft.is_file() -> Bool` |  |
-| `ft.is_dir() -> Bool` |  |
-| `ft.is_symlink() -> Bool` |  |
+| `ft.is_file()` | `Bool` |
+| `ft.is_dir()` | `Bool` |
+| `ft.is_symlink()` | `Bool` |
 
 
 > **Note:** The 4-variant `FileType` collapses POSIX's 8 types
@@ -726,11 +745,14 @@ run(program: Text, args: List<Text>) -> Result<Output, Text>
 
 ---
 
-## I/O engine (async multiplexer)
+## I/O engine (`core.io.engine`)
 
-Platform-native async I/O via `kqueue` (macOS/BSD), `epoll` (Linux),
-or IOCP (Windows). Used internally by `core.net.*` and the non-blocking
-I/O routing path.
+Platform-native async I/O multiplexing via `kqueue` (macOS/BSD), `epoll`
+(Linux), or IOCP (Windows), paired with low-level socket configuration
+(`Socket`) and engine-backed async socket operations (`AsyncSocket`). Used
+internally by `core.net.*` and the non-blocking I/O routing path.
+
+### `IoEngine` and `IoEvent`
 
 ```verum
 type IoEngine is { handle: Int };
@@ -741,21 +763,45 @@ const IO_ENGINE_MAX_CAPACITY: Int = 65536;
 const IO_ENGINE_MAX_POLL_EVENTS: Int = 4096;
 
 IoEngine.new() -> IoEngine
-IoEngine.with_capacity(capacity: Int) -> IoEngine
+IoEngine.with_capacity(capacity: Int) -> IoEngine   // clamped to [default, MAX_CAPACITY]
 
-IoEvent.Read() -> IoEvent           // flags = 1
-IoEvent.Write() -> IoEvent          // flags = 2
-IoEvent.ReadWrite() -> IoEvent      // flags = 3 = Read | Write
+IoEvent.Read() -> IoEvent           // flags = 1 (EPOLLIN / EVFILT_READ)
+IoEvent.Write() -> IoEvent          // flags = 2 (EPOLLOUT / EVFILT_WRITE)
+IoEvent.ReadWrite() -> IoEvent      // flags = 3 (Read | Write)
 
 e.register(fd: Int, event: IoEvent) -> Int
 e.deregister(fd: Int) -> Int
 e.modify(fd: Int, event: IoEvent) -> Int
-e.poll(max: Int, timeout_ns: Int) -> Int
-e.is_ready(fd: Int, event: IoEvent) -> Bool
-e.take_ready(fd: Int, event: IoEvent) -> Bool
+e.poll(max: Int, timeout_ns: Int) -> Int            // timeout_ns: -1 block, 0 non-blocking
+e.is_ready(fd: Int, event: IoEvent) -> Bool         // non-consuming readiness probe
+e.take_ready(fd: Int, event: IoEvent) -> Bool       // consuming readiness probe
 e.destroy()
 e.is_valid() -> Bool
 ```
+
+### `Socket` — socket option helpers
+
+Unit-namespace static methods wrapping raw socket option intrinsics on a file descriptor:
+
+| Method | Signature | Behaviour |
+|---|---|---|
+| `Socket.set_nonblocking` | `fn set_nonblocking(fd: Int) -> Int` | Enables non-blocking mode on `fd`. |
+| `Socket.set_blocking` | `fn set_blocking(fd: Int) -> Int` | Restores blocking mode on `fd`. |
+| `Socket.set_reuseaddr` | `fn set_reuseaddr(fd: Int) -> Int` | Enables `SO_REUSEADDR`. |
+| `Socket.set_nodelay` | `fn set_nodelay(fd: Int) -> Int` | Enables `TCP_NODELAY` (disables Nagle's algorithm). |
+| `Socket.set_keepalive` | `fn set_keepalive(fd: Int) -> Int` | Enables `SO_KEEPALIVE`. |
+| `Socket.get_error` | `fn get_error(fd: Int) -> Int` | Reads pending socket error (`SO_ERROR`). |
+
+### `AsyncSocket` — engine-backed socket operations
+
+Wraps a shared `IoEngine` handle to perform readiness-driven accept, read, and write operations with nanosecond timeouts (`-1` blocks indefinitely, `0` is non-blocking; invalid handles, descriptors, buffers, or negative timeouts return `-1`, while a zero-length read or write returns `0`):
+
+| Method | Signature | Behaviour |
+|---|---|---|
+| `AsyncSocket.new` | `fn new(engine: IoEngine) -> AsyncSocket` | Binds socket operations to `engine`. |
+| `accept` | `fn accept(&self, listen_fd: Int, timeout_ns: Int) -> Int` | Waits for an incoming connection on `listen_fd`; returns accepted fd or `-1`. |
+| `read` | `fn read(&self, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int` | Waits for readability and reads up to `len` bytes into raw buffer address `buf`. |
+| `write` | `fn write(&self, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int` | Waits for writability and writes up to `len` bytes from raw buffer address `buf`. |
 
 ---
 

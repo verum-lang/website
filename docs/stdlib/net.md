@@ -1,191 +1,427 @@
 ---
 sidebar_position: 1
 title: net
-description: TCP, UDP, HTTP, TLS and DNS through Verum networking and platform runtime interfaces.
+description: TCP, UDP, Unix-domain sockets, DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS 1.3, WebSocket, and RFC networking helpers.
 status: partial
+status_detail: "Umbrella re-exports, URL, CIDR, HTTP cache, HTTP range, and URI template modules are verified under the interpreter; TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket suites carry partial or regression-only coverage pending full cross-tier and live-socket harnesses."
 ---
 
 # `core.net` — Networking
 
-Network APIs use Verum's system interface. Host interpreter handlers may
-use Rust `std::net` and libc; generated AOT networking must obey the strict
-no-libc target boundary. Both paths must implement the same API semantics.
-See the [host and AOT dependency requirements](/docs/architecture/no-libc-architecture).
+`core.net` is Verum's domain networking subsystem (**Ring 5 — domain** in `core/rings.toml`, with pure address values in `core.net.addr` at **Ring 1 — platform** and URL values in `core.net.url` at **Ring 2 — data**). It provides synchronous and asynchronous transport sockets, a pure-Verum DNS resolver, pure-Verum TLS 1.3 / QUIC / HTTP/2 / HTTP/3 protocol stacks, an HTTP/1.1 client, WebSocket framing, Unix-domain sockets with descriptor passing, and RFC utility parsers.
 
-`core.net.url.Url.parse` parses a URL into its components. The `host()`
-method returns the host from its authority. For a URL such as
-`https://user@example.org:443/path`, the returned host is `example.org`.
-A URL without an authority returns `None`. Mount `Url` from `core.net` for the general URL type and `HttpUrl` for the HTTP client's URL type.
+Network APIs target Verum's V-LLSI system interface directly. Host interpreter handlers may delegate through the host platform runtime; generated AOT networking must obey the strict no-libc target boundary (direct syscalls on Linux and FreeBSD, `libSystem.B.dylib` on macOS, `kernel32.dll`/`ntdll.dll`/Winsock system ABI on Windows). Both paths implement the same API semantics. See the [host and AOT dependency requirements](/docs/architecture/no-libc-architecture).
 
-The parsed URL also exposes its lowercase scheme through `scheme()` and its explicit numeric port through `port()`. The port is `None` when the URL omits it.
+## Submodule directory
 
-An HTTP transport implementing `core.net.http.HttpClient` can consume the
-request with `request.into_parts()`. The tuple contains the method, URL, HTTP
-version, headers and optional owned body. `None` and an explicitly supplied
-empty body remain distinguishable.
+Mount common types directly from `core.net` or from the dedicated submodules below.
 
-Cloning a `core.net.http.Cookie` preserves its optional `SameSite` policy. A cookie without a policy omits the attribute from `to_set_cookie_header()`. An explicit `SameSite.None` produces `SameSite=None`. `SameSite.Lax` and `SameSite.Strict` retain their corresponding header values.
+| Module | Mount path | Role | Conformance |
+| --- | --- | --- | --- |
+| Umbrella | `core.net` / `core.net.prelude` | Re-exports of core address, socket, DNS, HTTP, and TLS types | **stable** — [core-tests/net/mod](https://github.com/verum-lang/verum/tree/main/core-tests/net/mod) |
+| Addresses | `core.net.addr` | `IpAddr`, `Ipv4Addr`, `Ipv6Addr`, `SocketAddr`, `SocketAddrV4`, `SocketAddrV6`, `AddrParseError` (Ring 1) | **partial** — [core-tests/net/addr](https://github.com/verum-lang/verum/tree/main/core-tests/net/addr) |
+| Resolution | `core.net.resolve` | `ToSocketAddrs` protocol bridging numeric literals and DNS hostnames | **unverified** — [core-tests/net/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/net/resolve) |
+| TCP | `core.net.tcp` | `TcpStream`, `TcpListener`, `Incoming`, `Shutdown` (sync + async) | **regression-only** — [core-tests/net/tcp](https://github.com/verum-lang/verum/tree/main/core-tests/net/tcp) |
+| UDP | `core.net.udp` | `UdpSocket` datagrams, multicast, traffic-class options (sync + async) | **regression-only** — [core-tests/net/udp](https://github.com/verum-lang/verum/tree/main/core-tests/net/udp) |
+| Unix sockets | `core.net.unix` | `UnixStream`, `UnixListener`, `PeerCred`, `ShutdownKind`, `SCM_RIGHTS` descriptor passing | **partial** — [core-tests/net/unix](https://github.com/verum-lang/verum/tree/main/core-tests/net/unix) |
+| DNS | `core.net.dns` | RFC 1035 wire resolver (`Resolver`, `lookup_host`, `lookup_addr`, `DnsRecord`, `DnsError`) | **partial** — [core-tests/net/dns](https://github.com/verum-lang/verum/tree/main/core-tests/net/dns) |
+| URL | `core.net.url` | General RFC 3986 `Url`, `UrlError`, `percent_encode`, `percent_decode` (Ring 2) | **stable** — [core-tests/net/url](https://github.com/verum-lang/verum/tree/main/core-tests/net/url) |
+| HTTP types | `core.net.http` | `Method`, `StatusCode`, `Version`, `Headers`, `Request`, `Response`, `Cookie`, `HttpUrl`, `HttpClient`, `HttpHandler` | **partial** — [core-tests/net/http](https://github.com/verum-lang/verum/tree/main/core-tests/net/http) |
+| HTTP/1.1 client | `core.net.http1_client` | `Http1Client` implementing `HttpClient` over TCP and TLS 1.3 | **unverified** |
+| HTTP/1.1 parser | `core.net.http_parser` | Zero-copy incremental `HttpParser`, `HeaderView`, `ChunkedDecoder` | **unverified** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
+| TLS transport | `core.net.tls` | `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` over pure-Verum TLS 1.3 | **partial** — [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
+| TLS 1.3 engine | [`core.net.tls13`](/docs/stdlib/net/tls/) | Pure-Verum RFC 8446 record layer, key schedule, handshake state machines | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| WebSocket | `core.net.websocket` | RFC 6455 `WsFrame`, `WsOpcode`, `CloseCode`, `encode`/`decode`, handshake key derivation | **partial** — [core-tests/net/websocket](https://github.com/verum-lang/verum/tree/main/core-tests/net/websocket) |
+| HTTP/2 | [`core.net.http2`](/docs/stdlib/http2) | RFC 7540 / 9113 frames, HPACK (RFC 7541), stream FSM, settings | **regression-only** — [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
+| QUIC | [`core.net.quic`](/docs/stdlib/net/quic/) | Pure-Verum QUIC v1 transport (RFC 9000 / 9001 / 9002) | **regression-only** — [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| HTTP/3 | [`core.net.http3`](/docs/stdlib/net/http3/) / `core.net.h3` | Pure-Verum HTTP/3 (RFC 9114) and QPACK (RFC 9204) over QUIC | **partial** — [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
+| Reverse proxy | [`core.net.proxy`](/docs/stdlib/proxy) | `UpstreamPool`, `LbPool`, `ActiveHealthChecker`, `CircuitBreakerLayer`, `RetryLayer`, `RateLimiter` | **regression-only** — [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| Weft server | [`core.net.weft`](/docs/stdlib/net/weft/overview) | Typed HTTP server framework, middleware, routing, backpressure, SPIFFE | **regression-only** — [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) |
+| Shutdown & FDs | `core.net.shutdown` | `GracefulShutdown`, `ConnectionGuard`, `listen_fds`, socket activation helpers | **regression-only** — [core-tests/net/shutdown](https://github.com/verum-lang/verum/tree/main/core-tests/net/shutdown) |
+| CIDR blocks | `core.net.cidr` | `Cidr`, `CidrSet` IPv4/IPv6 prefix parsing, containment, and normalization | **stable** — [core-tests/net/cidr](https://github.com/verum-lang/verum/tree/main/core-tests/net/cidr) |
+| HTTP cache | `core.net.http_cache` | RFC 9111 `CacheControl`, `current_age`, `freshness_lifetime_sec`, `decide` | **stable** — [core-tests/net/http_cache](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_cache) |
+| HTTP ranges | `core.net.http_range` | RFC 9110 `parse_range_header`, `resolve_and_merge`, `encode_content_range` | **stable** — [core-tests/net/http_range](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_range) |
+| Content negotiation | `core.net.content_negotiation` | `parse_accept`, `parse_accept_encoding`, `select_best_media`, `select_best_coding` | **unverified** — [core-tests/net/content_negotiation](https://github.com/verum-lang/verum/tree/main/core-tests/net/content_negotiation) |
+| Link headers | `core.net.link_header` | RFC 8288 `LinkEntry`, `parse`, `find_rel`, `format_link_header` | **partial** — [core-tests/net/link_header](https://github.com/verum-lang/verum/tree/main/core-tests/net/link_header) |
+| URI templates | `core.net.uri_template` | RFC 6570 `UriTemplate.parse`, `expand`, `TemplateValue` | **stable** — [core-tests/net/uri_template](https://github.com/verum-lang/verum/tree/main/core-tests/net/uri_template) |
+| IPv6 canonical | `core.net.ipv6_canonical` | RFC 5952 `format_ipv6`, `canonicalize`, `equal_addresses` | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |
 
-## DNS records
+## Choosing the right layer
 
-`core.net.dns.DnsRecord.record_type()` returns an owned `Text` containing
-the record's mnemonic, such as `A`, `AAAA` or `MX`. The label remains
-available after the record goes out of scope.
+- **Raw byte streams or datagrams**: use `core.net.tcp` (`TcpStream`/`TcpListener`), `core.net.udp` (`UdpSocket`), or `core.net.unix` (`UnixStream`/`UnixListener`).
+- **Encrypted TCP transport**: wrap a `TcpStream` with `core.net.tls` (`TlsStream`, `TlsConnector`, `TlsAcceptor`).
+- **HTTP client requests**: use `core.net.http1_client.Http1Client` for HTTP/1.1 or `core.net.http3.Http3Client` for HTTP/3 over QUIC.
+- **HTTP servers and reverse proxies**: build handlers and routers on [`core.net.weft`](/docs/stdlib/net/weft/overview) and compose resilience layers from [`core.net.proxy`](/docs/stdlib/proxy).
+- **Wire protocol engines**: use `core.net.http2`, `core.net.quic`, `core.net.h3`, `core.net.tls13`, or `core.net.websocket` directly when implementing custom protocol drivers.
 
-## TCP connection timeout
+## Addresses and URLs (`addr`, `resolve`, `url`)
 
-`core.net.tcp.TcpStream.connect_timeout(address, timeout_ms)` accepts a
-`ToSocketAddrs` endpoint and a positive timeout in milliseconds. Candidate
-connections share one monotonic budget. Synchronous name resolution also
-consumes the budget and can return after the deadline. A successful call
-returns a blocking stream supporting the standard `Read` and `Write` protocols.
+`core.net.addr` lives at Ring 1 with no dependency on DNS so lower layers (system socket marshalling, X.509 SAN matching) can construct and inspect IP values without pulling in networking I/O. Hostname resolution via `ToSocketAddrs` lives separately in `core.net.resolve`.
 
-A `SocketAddr` retains its IP address, IPv6 flow information and interface
-scope when you call `with_port(port)`. Ports range from 0 to 65535. Use
-`address.with_port(0)` to request an available port when binding a new socket.
+```verum
+mount core.net.addr.{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, AddrParseError};
+mount core.net.url.{Url, UrlError};
 
-## Socket timeouts and traffic class
+fn inspect_endpoints() -> Result<(), AddrParseError> {
+    let v4 = Ipv4Addr.parse(&"192.168.1.10")?;
+    assert(v4.is_private());
+    assert(!v4.is_loopback());
 
-On TCP streams and UDP sockets, `set_read_timeout` and `set_write_timeout`
-affect one direction at a time. Pass `Maybe.None` to clear that timeout.
-On Windows the timeout must fit an unsigned 32-bit millisecond value.
+    let v6 = Ipv6Addr.parse(&"fe80::1")?;
+    assert(v6.is_link_local());
 
-For UDP, `set_ip_tos` and `set_ipv6_tclass` request an outgoing traffic
-class. The corresponding `set_ip_recvtos` and `set_ipv6_recvtclass` calls
-request ancillary data for incoming datagrams. Check each result. A socket
-provider can refuse an option. A successful request alone cannot establish
-the traffic class a peer received.
+    let ip = IpAddr.V4(v4);
+    assert(ip.is_ipv4());
 
-## Socket ownership
+    // Bind port 0 to let the OS choose an ephemeral port; with_port preserves
+    // IPv6 flowinfo and scope_id when applied to an IPv6 SocketAddr.
+    let bound = SocketAddr.new_v4(Ipv4Addr.localhost(), 8080).with_port(0);
+    assert_eq(bound.port(), 0);
+    Result.Ok(())
+}
 
-A `TcpStream` or `UdpSocket` owns its socket handle. On Linux and macOS,
-`try_clone()` returns a second handle to the same endpoint. Each handle
-closes independently, so the duplicate can send and receive after the
-original goes out of scope. On Windows, both methods return an I/O error
-with kind `Unsupported`.
+fn inspect_url() -> Result<(), UrlError> {
+    let url = Url.parse(&"https://user@example.org:443/v1/items?limit=10")?;
+    assert_eq(*url.scheme(), "https");
+    assert_eq(url.port(), Maybe.Some(443));
+    if let Maybe.Some(host) = url.host() {
+        assert_eq(*host, "example.org");
+    }
+    Result.Ok(())
+}
+```
 
-`TcpListener` and `UnixListener` are affine. Moving a listener transfers
-ownership. Dropping the owner closes its descriptor. The value returned by
-`as_raw_fd()` is borrowed. Duplicate it before giving another owner an
-independently closable handle.
+`core.net.url.Url.parse` returns `Maybe.None` from `host()` for URLs without an authority, exposes its lowercase scheme through `scheme()`, and returns `Maybe.None` from `port()` when the URL omits an explicit port. Mount `Url` from `core.net` for the general RFC 3986 URL type and `HttpUrl` for the HTTP client's URL type.
 
-## Inherited listeners
+## TCP (`core.net.tcp`)
 
-On Linux and macOS, call `core.net.shutdown.listen_fds()` at startup,
-before reusing descriptors or starting threads. It checks `LISTEN_PID`
-against the current process and reads a positive decimal `LISTEN_FDS`.
-If the supervisor supplies `LISTEN_PIDFDID`, the process must also be
-able to verify its Linux pidfd identity. A successful call enables
-close-on-exec on every advertised descriptor, starting at 3. An error
-on a later descriptor can leave earlier descriptors marked close-on-exec.
+`TcpListener` and `TcpStream` are affine types: moving a handle transfers ownership, and dropping the owner closes the file descriptor.
 
-`listen_fd(index)` looks up a zero-based position. Fetch all positions
-before closing any descriptor. The environment is retained, and repeated
-lookups return the same descriptor number.
+```verum
+mount core.net.tcp.{TcpListener, TcpStream, Shutdown};
+mount core.io.protocols.{Read, Write};
+mount core.io.{IoError};
 
-Use `core.net.shutdown.tcp_listener_from_raw_fd(fd)` or
-`core.net.shutdown.unix_listener_from_raw_fd(fd)` in an `unsafe` block
-only if you exclusively own the descriptor and can prevent concurrent
-close or replacement. The function checks the socket family, stream type
-and listening state and enables close-on-exec. On success, use only
-the returned listener. On `Err(IoError)`, you still own the descriptor.
-Unix listener addresses must be representable as UTF-8. On other
-platforms these functions return an unsupported-operation error.
+fn echo_once() -> Result<(), IoError> {
+    let listener = TcpListener.bind("127.0.0.1:0")?;
+    let local = listener.local_addr()?;
 
-## Unix-domain streams
+    // Connect with a shared monotonic deadline across all candidate endpoints.
+    let mut client = TcpStream.connect_timeout(local, 2_000)?;
+    client.set_nodelay(true)?;
+    client.set_read_timeout(Maybe.Some(1_000))?;
+    client.set_write_timeout(Maybe.Some(1_000))?;
 
-On Linux and macOS, `core.net.unix.UnixListener.bind(&path)` creates a
-local stream listener. A client uses `UnixStream.connect(&path)`. Both
-`listener.accept()` and `listener.accept_async().await` return the peer
-stream and its optional pathname. Remove a filesystem socket's pathname
-after closing the listener if you need to reuse that name.
+    let (mut server_conn, _peer) = listener.accept()?;
+    let _ = client.write(b"ping")?;
+    client.shutdown(Shutdown.Write)?;
 
-`UnixStream.read_async(&mut bytes).await` appends to a `List<Byte>` with
-space reserved for the read. The result gives the number of bytes appended.
-After the peer calls `shutdown(ShutdownKind.Write)`, a read returns zero
-once previously sent bytes have been consumed.
+    let mut buf: [Byte; 64] = [0; 64];
+    let n = server_conn.read(&mut buf[..])?;
+    assert_eq(n, 4);
+    Result.Ok(())
+}
+```
 
-Use `stream.peer_cred()` to query the kernel for the connected peer. A
-successful result contains a `PeerCred` record with a process ID
-(`pid: Int32`), an effective user ID (`uid: UInt32`) and an effective
-group ID (`gid: UInt32`). A negative PID indicates an unknown process.
-Use the result of the query when checking identity. Application code can
-construct records with arbitrary numbers.
+### TCP connection timeout and socket ownership
 
-### Passing file descriptors
+- `TcpStream.connect_timeout(address, timeout_ms)` accepts any `ToSocketAddrs` endpoint and a positive timeout in milliseconds. Candidate connections share one monotonic budget. Synchronous name resolution also consumes the budget and can return after the deadline. A successful call returns a blocking stream supporting `Read` and `Write`.
+- `TcpStream.connect_async(address)` and `TcpListener.accept_async()` / `incoming_async()` expose the non-blocking async surface; `TcpStream.read_async(&mut bytes)` and `write_all_bytes(&bytes)` work with `List<Byte>` and `&[Byte]`.
+- `set_read_timeout` and `set_write_timeout` affect one direction at a time. Pass `Maybe.None` to clear that timeout. On Windows the timeout must fit an unsigned 32-bit millisecond value.
+- On Linux and macOS, `TcpStream.try_clone()` returns a second independently closable handle to the same endpoint. On Windows, `try_clone()` returns an `IoError` with kind `Unsupported`.
+- `as_raw_fd()` borrows the underlying `FileDesc`. Duplicate it before handing ownership to another subsystem.
 
-The `SCM_RIGHTS` implementation in `core/net/unix.vr` targets little-endian
-64-bit Linux and macOS. Both methods return `Result<Int, FdPassingError>`.
-Use `core.sys.common.FileDesc` for the descriptor type.
-The count gives the number of payload bytes transferred. Supply a nonempty
-byte slice. Each call handles up to 4096 bytes and 253 descriptors.
+## UDP (`core.net.udp`)
 
-- `stream.send_fds(buf, fds)` borrows a `&[Byte]` and a `&[FileDesc]`.
-  The sender retains ownership. After a positive short write, send the
-  remaining bytes without repeating the descriptors.
-- `stream.recv_fds(buf, fds)` writes into a `&mut [Byte]` and appends
-  new descriptors to a `&mut List<FileDesc>`. The caller owns each new
-  descriptor and must close it exactly once. If the peer sends only data,
-  the list stays unchanged. `Ok(0)` indicates end of stream.
+`UdpSocket` is an affine socket handle for connectionless (`recv_from`/`send_to`) or connected (`connect`/`recv`/`send`) datagrams, with multicast and traffic-class controls.
 
-Linux sets close-on-exec when installing the descriptors. On macOS,
-`recv_fds` sets the flag after receipt. Serialize the call with `fork`
-and `exec` to prevent a child from inheriting descriptors in that interval.
+```verum
+mount core.net.udp.{UdpSocket};
+mount core.net.addr.{Ipv4Addr};
+mount core.io.{IoError};
 
-On a receive error, the method closes any descriptors it recovered and
-leaves existing entries untouched. The socket may already have consumed
-the associated bytes.
+fn udp_roundtrip() -> Result<(), IoError> {
+    let server = UdpSocket.bind("127.0.0.1:0")?;
+    let server_addr = server.local_addr()?;
+    server.set_read_timeout(Maybe.Some(1_000))?;
+
+    let client = UdpSocket.bind("127.0.0.1:0")?;
+    let _ = client.send_to(b"hello", server_addr)?;
+
+    let mut buf: [Byte; 1500] = [0; 1500];
+    let (len, src) = server.recv_from(&mut buf[..])?;
+    let _ = server.send_to(&buf[..len], src)?;
+    Result.Ok(())
+}
+```
+
+For UDP traffic classification, `set_ip_tos` and `set_ipv6_tclass` request an outgoing traffic class, while `set_ip_recvtos` and `set_ipv6_recvtclass` request ancillary data for incoming datagrams. Always inspect the returned `Result`: a socket provider may refuse an option, and a successful call alone cannot prove what traffic class a peer observed. Multicast receivers configure group membership with `join_multicast_v4` / `leave_multicast_v4`, `set_multicast_ttl_v4`, and `set_multicast_loop_v4`. Like `TcpStream`, `UdpSocket.try_clone()` duplicates the handle on Linux and macOS and returns `Unsupported` on Windows.
+
+## DNS (`core.net.dns`)
+
+`core.net.dns` implements the RFC 1035 wire protocol over UDP with TCP fallback for truncated responses and bounded compression-pointer following (`DNS_MAX_POINTER_DEPTH = 16`).
+
+```verum
+mount core.net.dns.{lookup_host, Resolver, DnsRecordType, DnsError};
+mount core.net.addr.{Ipv4Addr};
+
+fn query_dns() -> Result<(), DnsError> {
+    let ips = lookup_host(&"example.com")?;
+    for ip in ips.iter() {
+        print(f"Address: {ip}");
+    }
+
+    let resolver = Resolver.new()
+        .nameserver_ip(Ipv4Addr.new(1, 1, 1, 1))
+        .timeout_ms(3_000)
+        .retries(2);
+
+    let entries = resolver.query(&"example.com", DnsRecordType.MX)?;
+    for entry in entries.iter() {
+        // record_type() returns an owned Text mnemonic ("A", "AAAA", "MX", ...).
+        let kind = entry.record.record_type();
+        print(f"{entry.name} ({kind}, ttl={entry.ttl})");
+    }
+    Result.Ok(())
+}
+```
+
+`DnsRecord.record_type()` returns an owned `Text` containing the record mnemonic (`A`, `AAAA`, `CNAME`, `NS`, `PTR`, `MX`, `TXT`, `SRV`, `SOA`), so the label remains valid after the record goes out of scope. Async entry points are `lookup_host_async`, `lookup_addr_async`, and `resolve_async`.
+
+## HTTP types and HTTP/1.1 client (`http`, `http1_client`)
+
+`core.net.http` defines protocol-neutral HTTP types (`Method`, `StatusCode`, `Version`, `Headers`, `Request`, `Response`, `Cookie`, `SameSite`, `HttpUrl`, `ClientConfig`, `HttpPoolConfig`, `HttpClient`, `HttpHandler`). `core.net.http1_client.Http1Client` implements `HttpClient` over TCP and pure-Verum TLS 1.3.
+
+```verum
+mount core.net.http.{Method, StatusCode, Headers, Request, Cookie, SameSite, HttpError};
+mount core.net.http1_client.{Http1Client};
+
+async fn fetch_json() -> Result<Text, HttpError> {
+    let client = Http1Client.new();
+    let req = Request.new(Method.Post, "https://api.example.com/v1/echo")
+        .header(&"accept", &"application/json")
+        .body_json("{\"ok\":true}");
+
+    let resp = client.send_request(req).await?;
+    if !resp.is_success() {
+        return Result.Err(HttpError.InvalidResponse(
+            f"unexpected status {resp.status_code().code()}",
+        ));
+    }
+    Result.Ok(resp.body_text())
+}
+
+fn format_cookie() -> Text {
+    let cookie = Cookie.new("session", "opaque-token")
+        .with_path("/")
+        .with_secure(true)
+        .with_http_only(true)
+        .with_same_site(SameSite.Lax);
+    cookie.to_set_cookie_header()
+}
+```
+
+- An HTTP transport implementing `core.net.http.HttpClient` can consume a request with `request.into_parts()`, yielding `(Method, Text, Version, Headers, Maybe<List<Byte>>)`. `Maybe.None` and `Maybe.Some([])` remain distinguishable.
+- Cloning a `Cookie` preserves its optional `SameSite` policy. A cookie without a policy omits the attribute from `to_set_cookie_header()`; `SameSite.None`, `SameSite.Lax`, and `SameSite.Strict` emit their corresponding `SameSite=` attributes.
+
+## TLS transport {#tls-transport}
+
+`core.net.tls` implements TLS 1.3 transport in pure Verum on top of [`core.net.tls13`](/docs/stdlib/net/tls/) (RFC 8446), without requiring an external C TLS library or separate host TLS provider. `SystemCerts.load()` loads trusted root certificates from `SSL_CERT_FILE` (when set and readable) and the operating system's canonical PEM bundles on macOS, Linux, Windows, and FreeBSD.
+
+```verum
+mount core.net.tcp.{TcpStream};
+mount core.net.tls.{TlsConfig, TlsStream, TlsVersion, SystemCerts, LegacyTlsError};
+
+async fn connect_tls(host: &Text) -> Result<TlsStream, LegacyTlsError> {
+    let tcp = match TcpStream.connect_async((host, 443)).await {
+        Result.Ok(s) => s,
+        Result.Err(e) => return Result.Err(LegacyTlsError.Io(e)),
+    };
+
+    let config = TlsConfig.client()
+        .with_min_version(TlsVersion.Tls13)
+        .with_root_certs(SystemCerts.load())
+        .with_alpn(["h2", "http/1.1"]);
+
+    let stream = TlsStream.connect(tcp, host, &config).await?;
+    let _ = stream.set_read_timeout(Maybe.Some(5_000));
+    Result.Ok(stream)
+}
+```
+
+- `TlsStream.connect(tcp, server_name, &config)` consumes a connected `TcpStream`, an SNI hostname, and a client `TlsConfig`.
+- `TlsStream.accept(tcp, &config)` performs the server handshake using a `TlsConfig.server().with_identity(cert, key)` configuration. `TlsConfig.is_server()` reports the configured role.
+- For convenience when connecting or accepting directly, `TlsConnector` (`from_config`, `connect(host, port)`) and `TlsAcceptor` (`new(cert, key)`, `accept(tcp)`) wrap `TlsConfig`.
+- An established `TlsStream` exposes `local_addr()`, `set_read_timeout()`, `alpn_protocol()`, `negotiated_version()`, `peer_certificate()`, `peer_cert_hash_sha256()`, `export_keying_material(...)`, and Linux kernel TLS offload via `enable_ktls(&mut self)`.
+- The MySQL and PostgreSQL adapters switch to encrypted I/O only after the handshake succeeds. Weft's `Server.serve_tls` accepts TCP connections and runs the pure-Verum TLS 1.3 server handshake before invoking HTTP.
+
+## Unix-domain streams and descriptor passing (`core.net.unix`)
+
+On Linux and macOS, `UnixListener` and `UnixStream` provide local IPC streams with kernel peer-credential queries and `SCM_RIGHTS` file-descriptor transfer.
+
+```verum
+mount core.net.unix.{UnixListener, UnixStream, ShutdownKind, UnixError};
+
+async fn unix_ipc_example(path: &Text) -> Result<(), UnixError> {
+    let listener = UnixListener.bind(path)?;
+    let client = UnixStream.connect(path)?;
+    let (mut server_conn, _peer_path) = listener.accept_async().await?;
+
+    let cred = server_conn.peer_cred()?;
+    print(f"peer pid={cred.pid} uid={cred.uid} gid={cred.gid}");
+
+    let _ = client.shutdown(ShutdownKind.Write);
+    let mut buf: List<Byte> = List.with_capacity(256);
+    let n = server_conn.read_async(&mut buf).await?;
+    assert_eq(n, 0);
+    Result.Ok(())
+}
+```
+
+- Remove a filesystem socket's pathname after closing `UnixListener` if you need to reuse that path.
+- `UnixStream.read_async(&mut bytes).await` appends to a `List<Byte>` with reserved capacity and returns the number of bytes appended. After the peer calls `shutdown(ShutdownKind.Write)`, reading returns `0` once buffered bytes are drained.
+- `stream.peer_cred()` queries the kernel and returns a `PeerCred { pid: Int32, uid: UInt32, gid: UInt32 }`. A negative `pid` indicates an unknown process. Always rely on `peer_cred()` for identity checks rather than application-constructed `PeerCred` records.
+
+### Passing file descriptors (`SCM_RIGHTS`)
+
+`send_fds` and `recv_fds` in `core.net.unix` target little-endian 64-bit Linux and macOS and return `Result<Int, FdPassingError>` using `core.sys.common.FileDesc`. Supply a nonempty byte slice; each call handles up to 4096 bytes and 253 descriptors.
+
+- `stream.send_fds(buf, fds)` borrows `&[Byte]` and `&[FileDesc]`; the sender retains ownership. After a positive short write, send the remaining payload bytes without repeating the descriptors.
+- `stream.recv_fds(buf, fds)` writes into `&mut [Byte]` and appends received descriptors to `&mut List<FileDesc>`. The caller owns each received descriptor and must close it exactly once. `Result.Ok(0)` indicates end of stream.
+- Linux sets close-on-exec atomically when installing received descriptors. On macOS, `recv_fds` sets close-on-exec after receipt; serialize calls with `fork`/`exec` so child processes cannot inherit descriptors in that window. On a receive error, recovered descriptors are closed and existing entries in `fds` stay untouched, though the socket may have consumed payload bytes.
 
 | `FdPassingError` variant | Meaning |
 | --- | --- |
 | `Os(code)` | A system call failed with the platform's `errno`. |
 | `Malformed(message)` | Invalid input or control data, including an empty byte slice or too many descriptors. |
-| `ControlBufferTooSmall { need, have }` | The public fields give required and available space in bytes. On truncation, `need` can be a lower bound. |
-| `NotImplemented(message)` | The build lacks descriptor passing for this target. |
+| `ControlBufferTooSmall { need, have }` | Required and available ancillary buffer space in bytes; on truncation `need` may be a lower bound. |
+| `NotImplemented(message)` | Target platform lacks descriptor passing support. |
 
-Live socket checks cover descriptor transfer through the packaged macOS
-interpreter. Linux execution and native binaries remain unverified.
+:::note{title="Platform verification"}
+Live socket checks cover descriptor transfer through the packaged macOS interpreter. Linux execution and native AOT binaries remain unverified for `SCM_RIGHTS`.
+:::
 
-## TLS transport
+## WebSocket framing (`core.net.websocket`)
 
-`core.net.tls` implements TLS 1.3 transport in pure Verum on top of
-[`core.net.tls13`](/docs/stdlib/net/tls/) (RFC 8446), without requiring an
-external C TLS library or separate host TLS provider.
-`SystemCerts.load()` loads trusted root certificates from `SSL_CERT_FILE` (when
-set and readable) and the operating system's canonical PEM bundles on macOS,
-Linux, Windows, and FreeBSD.
+`core.net.websocket` implements RFC 6455 wire framing and opening-handshake key derivation without coupling to a specific socket loop.
 
-`core.net.tls.TlsStream.connect` consumes a connected TCP stream, server name
-(SNI), and client `TlsConfig`. A server passes its stream and a configuration
-with an identity (`with_identity`) to `TlsStream.accept`.
-`TlsConfig.is_server()` reports the configured role. An established stream
-exposes its local address through `local_addr()` and accepts a socket timeout
-through `set_read_timeout()`.
+```verum
+mount core.net.websocket.{
+    WsFrame, CloseCode, encode, decode, accept_key, WebSocketDecodeResult,
+};
 
-The MySQL and PostgreSQL adapters switch to encrypted I/O only after the
-handshake succeeds. Weft's `Server.serve_tls` accepts TCP connections and
-passes each one through the pure-Verum TLS 1.3 server handshake before
-invoking HTTP.
+fn websocket_frame_roundtrip() {
+    let accept = accept_key(&"dGhlIHNhbXBsZSBub25jZQ==");
+    assert_eq(accept, "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=");
+
+    let frame = WsFrame.text(List.from_slice(b"hello"));
+    let mut wire: List<Byte> = List.new();
+    encode(&frame, Maybe.None, &mut wire);
+
+    match decode(wire.as_slice(), false, 65_536) {
+        WebSocketDecodeResult.Decoded { frame: decoded, consumed } => {
+            assert_eq(consumed, wire.len());
+            assert_eq(decoded.payload.len(), 5);
+        },
+        _ => panic("expected a complete unmasked WebSocket frame"),
+    }
+
+    let mut bye: List<Byte> = List.new();
+    let close_frame = WsFrame.close(CloseCode.new(CloseCode.NORMAL), &"done");
+    encode(&close_frame, Maybe.None, &mut bye);
+}
+```
+
+## Inherited listeners and graceful shutdown (`core.net.shutdown`)
+
+`core.net.shutdown` provides `GracefulShutdown` + affine `ConnectionGuard` for tracking in-flight connections against a `CancellationToken`, as well as systemd-style socket activation on Linux and macOS.
+
+- Call `listen_fds()` once at startup before reusing descriptors or spawning threads. It checks `LISTEN_PID` against the current process and parses a positive decimal `LISTEN_FDS` (and verifies `LISTEN_PIDFDID` on Linux when supplied), marking each advertised descriptor starting at fd 3 close-on-exec.
+- Call `listen_fd(index)` (zero-based) to retrieve every descriptor before closing any of them. The environment is retained so repeated lookups return the same descriptor.
+- Use `tcp_listener_from_raw_fd(fd)` or `unix_listener_from_raw_fd(fd)` inside an `unsafe` block only when you exclusively own `fd` and prevent concurrent close or replacement. Each function validates the socket family, stream type, and listening state and enables close-on-exec. On `Result.Err(IoError)`, the caller retains ownership of `fd`. Unix listener paths must be valid UTF-8. Unsupported platforms return an unsupported-operation error.
+
+## RFC helper modules
+
+`core.net` ships standalone, allocation-disciplined RFC parsers and decision engines usable in clients, servers, CDNs, and reverse proxies:
+
+| Module | RFC | Key API |
+| --- | --- | --- |
+| `core.net.cidr` | RFC 4632 / 4291 | `parse(&text)`, `Cidr.{contains, network_address, last_address, broadcast_address, normalize}`, `CidrSet` |
+| `core.net.http_cache` | RFC 9111 | `parse(&cc)`, `current_age(&AgeInputs)`, `freshness_lifetime_sec(...)`, `decide(&DecisionInputs)` |
+| `core.net.http_range` | RFC 9110 §14 | `parse_range_header(&hdr)`, `resolve_and_merge(&rs, total)`, `encode_content_range`, `encode_unsatisfiable` |
+| `core.net.content_negotiation` | RFC 9110 §12 | `parse_accept`, `parse_accept_encoding`, `parse_accept_language`, `select_best_media`, `select_best_coding` |
+| `core.net.http_parser` | RFC 9112 | `HttpParser.{request, response, feed}`, `HeaderView`, `ChunkedDecoder` |
+| `core.net.link_header` | RFC 8288 | `parse(&hdr)`, `find_rel(&entries, &"next")`, `format_link_header(&entries)` |
+| `core.net.uri_template` | RFC 6570 | `UriTemplate.parse(&tpl)`, `expand(&vars)`, `TemplateValue.{Str, List_}` |
+| `core.net.ipv6_canonical` | RFC 5952 | `format_ipv6(&addr)`, `parse(&text)`, `canonicalize(&text)`, `equal_addresses(&a, &b)` |
+
+```verum
+mount core.net.cidr.{parse as parse_cidr, CidrSet};
+mount core.net.addr.{IpAddr};
+mount core.net.http_range.{parse_range_header, resolve_and_merge, encode_content_range};
+mount core.net.content_negotiation.{parse_accept, select_best_media};
+mount core.net.http_cache.{parse as parse_cache_control};
+mount core.net.http_parser.{HttpParser, ParseProgress};
+mount core.net.link_header.{parse as parse_links, find_rel};
+mount core.net.uri_template.{UriTemplate, TemplateValue};
+mount core.net.ipv6_canonical.{canonicalize};
+
+fn rfc_helpers_demo() {
+    // 1. CIDR containment
+    let mut allow = CidrSet.new();
+    let _ = allow.add_text(&"10.0.0.0/8");
+    assert(allow.contains(&IpAddr.v4(10, 42, 0, 1)));
+
+    // 2. HTTP Range resolution (RFC 9110 §14)
+    if let Result.Ok(rs) = parse_range_header(&"bytes=0-99, 50-199") {
+        if let Result.Ok(merged) = resolve_and_merge(&rs, 1000_u64) {
+            let hdr = encode_content_range(&merged[0], 1000_u64);
+            assert_eq(hdr, "bytes 0-199/1000");
+        }
+    }
+
+    // 3. Content negotiation
+    let prefs = parse_accept(&"text/html;q=0.8, application/json;q=1.0");
+    let offers: List<Text> = ["text/html", "application/json"];
+    assert_eq(select_best_media(&prefs, &offers), Maybe.Some("application/json"));
+
+    // 4. Cache-Control directives
+    let cc = parse_cache_control(&"public, max-age=60, stale-while-revalidate=30");
+    assert_eq(cc.max_age, Maybe.Some(60_u64));
+
+    // 5. Incremental HTTP/1.1 request parser
+    let mut parser = HttpParser.request();
+    let raw = b"GET /health HTTP/1.1\r\nHost: example.com\r\n\r\n";
+    if parser.feed(raw) is ParseProgress.Done { .. } {
+        assert_eq(parser.path(raw), b"/health");
+    }
+
+    // 6. Link header (RFC 8288), URI template (RFC 6570), IPv6 canonical (RFC 5952)
+    if let Result.Ok(links) = parse_links(&"<https://api.example.com/items?page=2>; rel=\"next\"") {
+        assert(find_rel(&links, &"next").is_some());
+    }
+    if let Result.Ok(tpl) = UriTemplate.parse(&"/users/{id}{?fields*}") {
+        let mut vars: Map<Text, TemplateValue> = Map.new();
+        vars.insert("id", TemplateValue.Str("42"));
+        vars.insert("fields", TemplateValue.List_(["name", "email"]));
+        assert_eq(tpl.expand(&vars), "/users/42?fields=name&fields=email");
+    }
+    if let Result.Ok(canon) = canonicalize(&"2001:0db8:0000:0000:0000:0000:0000:0001") {
+        assert_eq(canon, "2001:db8::1");
+    }
+}
+```
 
 ## See also
 
-- **[`core.net.tls13`](/docs/stdlib/net/tls/)** — pure-Verum TLS 1.3 protocol
-  engine (RFC 8446).
-- **[`core.net.quic`](/docs/stdlib/net/quic/)** — pure-Verum QUIC v1 transport
-  (RFC 9000 / 9001 / 9002).
-- **[`core.net.http3` / `core.net.h3`](/docs/stdlib/net/http3/)** — pure-Verum
-  HTTP/3 and QPACK (RFC 9114 / 9204).
-- **[`core.net.http2`](/docs/stdlib/http2)** — pure-Verum HTTP/2 framing,
-  HPACK, and flow control.
-- **[io](/docs/stdlib/io)** — `Read`/`Write`/`AsyncRead`/`AsyncWrite` protocols.
-- **[async](/docs/stdlib/async)** — the executor driving network I/O.
-- **[sys](/docs/stdlib/sys)** — V-LLSI syscalls beneath the network stack.
-- **[encoding](/docs/stdlib/encoding)** — JSON / CBOR / MessagePack /
-  Base64 / Base32 / Base58 / hex / PEM / JCS / JSON Pointer /
-  varint / DER.
-- **[security/auth-primitives](/docs/stdlib/security/auth-primitives)**
-  — JWT / COSE / TOTP / password hashing / CSPRNG tokens /
-  HPKE / Merkle.
-- **[Weft reverse proxy](/docs/stdlib/net/weft/overview)** —
-  connection-pool, health-check, load-balancer, circuit-breaker,
-  retry, and rate-limiter middleware.
+- **[`core.net.tls13`](/docs/stdlib/net/tls/)** — pure-Verum TLS 1.3 protocol engine (RFC 8446).
+- **[`core.net.quic`](/docs/stdlib/net/quic/)** — pure-Verum QUIC v1 transport (RFC 9000 / 9001 / 9002).
+- **[`core.net.http3` / `core.net.h3`](/docs/stdlib/net/http3/)** — pure-Verum HTTP/3 and QPACK (RFC 9114 / 9204).
+- **[`core.net.http2`](/docs/stdlib/http2)** — pure-Verum HTTP/2 framing, HPACK, and stream state machine.
+- **[`core.net.proxy`](/docs/stdlib/proxy)** — upstream pool, health check, load balancer, circuit breaker, retry, and rate limiter primitives.
+- **[`core.net.weft`](/docs/stdlib/net/weft/overview)** — typed HTTP server and reverse-proxy framework.
+- **[`core.io`](/docs/stdlib/io)** — `Read`/`Write`/`AsyncRead`/`AsyncWrite` protocols.
+- **[`core.async`](/docs/stdlib/async)** — executor and structured concurrency driving network I/O.
+- **[`core.sys`](/docs/stdlib/sys)** — V-LLSI syscalls beneath the network stack.
+- **[`core.encoding`](/docs/stdlib/encoding)** — JSON, CBOR, MessagePack, Base64, Base32, hex, PEM, varint, DER.
+- **[`core.security` auth primitives](/docs/stdlib/security/auth-primitives)** — JWT, COSE, TOTP, password hashing, CSPRNG tokens, HPKE, Merkle.

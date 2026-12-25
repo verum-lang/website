@@ -2,45 +2,40 @@
 title: core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK
 description: Pure-Verum HTTP/2 wire protocol (frame layer, SETTINGS, stream FSM) and HPACK header compression (static/dynamic tables, Huffman, literal forms). The substrate for any HTTP/2 client, server, or proxy.
 status: partial
+status_detail: "HPACK, static table, error codes, and stream FSM suites are stable under the interpreter; frame payload decoding is partial and the umbrella integration suite is regression-only."
 ---
 
 # `core.net.http2` — HTTP/2 + HPACK
 
-Pure-Verum implementation of HTTP/2 (RFC 7540) and its sibling header
-compression format HPACK (RFC 7541). `core.net.http2` supplies the
-wire-level primitives — frame encode / decode, HPACK encoder /
-decoder, stream state machine — from which a client, server, or
-transparent proxy is assembled.
+Pure-Verum implementation of HTTP/2 (RFC 7540 / RFC 9113) and its sibling header compression format HPACK (RFC 7541), placed at **Ring 5 — domain** in `core/rings.toml`. `core.net.http2` supplies the wire-level primitives — frame encode/decode, HPACK encoder/decoder, SETTINGS validation, and the per-stream finite state machine — from which an HTTP/2 client, server, or transparent proxy is assembled.
 
 ## Spec alignment
 
 | Spec | Title | Coverage |
-|------|-------|----------|
+| --- | --- | --- |
 | [RFC 7540](https://datatracker.ietf.org/doc/html/rfc7540) | HTTP/2 | Frame layer, SETTINGS, stream FSM, GOAWAY, error codes |
 | [RFC 7541](https://datatracker.ietf.org/doc/html/rfc7541) | HPACK | Static table (§A), dynamic table, Huffman (§B), integer codec (§5.1), literal forms (§6.1–§6.3) |
-| [RFC 9113](https://datatracker.ietf.org/doc/html/rfc9113) | HTTP/2 (obsoletes 7540) | All clarifications carried forward; stream priority tree is deprecated and not implemented |
+| [RFC 9113](https://datatracker.ietf.org/doc/html/rfc9113) | HTTP/2 (obsoletes 7540) | Clarifications carried forward; deprecated stream priority tree is not implemented |
 
 ## Module layout
 
 | Submodule | Purpose |
-|-----------|---------|
-| `core.net.http2` (mod) | `PREFACE` (24-byte magic), flat re-exports of the public surface below |
-| `core.net.http2.error` | `Http2Error` scope-tagged variant, `ErrorCode` with all 14 RFC §7 constants |
-| `core.net.http2.frame` | `FrameHeader`, `Frame` typed ADT, `FrameType`, `FrameFlags`, encode / `decode_payload` |
+| --- | --- |
+| `core.net.http2` (`mod`) | `PREFACE` (24-byte magic) and flat re-exports of the public surface below |
+| `core.net.http2.error` | `Http2Error` scope-tagged variant, `ErrorCode` with all 14 RFC §7 constants, `connection_error`, `stream_error` |
+| `core.net.http2.frame` | `FrameHeader`, `Http2Frame` typed ADT, `FrameType`, `FrameFlags`, `PriorityData`, `encode` / `decode_payload` |
 | `core.net.http2.settings` | `Settings`, `SettingId`, RFC §6.5.2 defaults, bounds-checking `apply` |
-| `core.net.http2.huffman` | RFC 7541 Appendix B Huffman encoding and bounded decoding with the table shared by HPACK and QPACK |
+| `core.net.http2.huffman` | RFC 7541 Appendix B Huffman encoding and bounded decoding shared by HPACK and QPACK |
 | `core.net.http2.static_table` | 61-entry HPACK static table (RFC 7541 §A) |
 | `core.net.http2.hpack` | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable`, `HpackError` |
-| `core.net.http2.stream` | `StreamFsm`, `StreamState`, `StreamEvent`, `StreamTransitionError` |
+| `core.net.http2.stream` | `StreamFsm`, `StreamState`, `StreamEvent`, `StreamTransitionError`, stream-ID allocators |
 
 ## Connection preface
 
-Every HTTP/2 connection opens with the client transmitting exactly
-these 24 bytes (RFC 7540 §3.5) immediately after ALPN-negotiated TLS
-completes:
+Every HTTP/2 connection opens with the client transmitting exactly these 24 bytes (RFC 9113 §3.4) immediately after ALPN-negotiated TLS (`h2`) completes:
 
 ```verum
-mount core.net.http2.{PREFACE};
+mount core.net.http2.{PREFACE, Http2Error};
 
 // PREFACE: [Byte; 24] — "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
 stream.write_all(&PREFACE).await?;
@@ -48,30 +43,31 @@ stream.write_all(&PREFACE).await?;
 let mut got: [Byte; 24] = [0; 24];
 read_exact(&mut stream, &mut got).await?;
 if got != PREFACE {
-    return Err(Http2Error.BadClientPreface);
+    return Result.Err(Http2Error.BadClientPreface);
 }
 ```
 
-After the preface each peer sends a `SETTINGS` frame; SETTINGS are not
-optional and appear before any other frame type.
+After the preface each peer sends a `SETTINGS` frame; `SETTINGS` frames are mandatory and appear before any other frame type.
 
 ## Frame pipeline
 
 ```mermaid
 flowchart LR
     R[Read 9-byte header] --> D[FrameHeader.decode]
-    D --> B{length ≤ MAX_FRAME_SIZE?}
+    D --> B{"length <= MAX_FRAME_SIZE?"}
     B -->|no| G[GOAWAY + FRAME_SIZE_ERROR]
     B -->|yes| P[Read payload]
-    P --> F[Frame.decode_payload]
-    F --> M[dispatch by variant]
+    P --> F[Http2Frame.decode_payload]
+    F --> M[Dispatch by variant]
 ```
 
-A minimal loop:
+A minimal frame loop:
 
 ```verum
-mount core.net.http2.{FrameHeader, Http2Frame, Settings, SettingId,
-                      Http2Error, ErrorCode, connection_error};
+mount core.net.tcp.{TcpStream};
+mount core.net.http2.{
+    FrameHeader, Http2Frame, Settings, Http2Error, ErrorCode, connection_error,
+};
 
 async fn run_frame_loop(
     mut stream: TcpStream,
@@ -80,61 +76,67 @@ async fn run_frame_loop(
     loop {
         let mut hdr_buf: [Byte; 9] = [0; 9];
         read_exact(&mut stream, &mut hdr_buf).await?;
-        let header = FrameHeader.decode(&hdr_buf)?;
+        let header = FrameHeader.decode(&hdr_buf[..])?;
 
         if (header.length as UInt32) > settings.max_frame_size {
-            return Err(connection_error(
-                ErrorCode.FRAME_SIZE_ERROR, &"over-limit".into(),
+            return Result.Err(connection_error(
+                ErrorCode.FRAME_SIZE_ERROR,
+                &"over-limit",
             ));
         }
         let payload = read_exact_owned(&mut stream, header.length).await?;
-        let frame = Frame.decode_payload(&header, &payload)?;
+        let frame = Http2Frame.decode_payload(&header, payload.as_slice())?;
 
         match frame {
-            Frame.SettingsFrame { ack, params } => {
+            Http2Frame.SettingsFrame { ack, params } => {
                 if !ack {
                     for (id, value) in params.iter() {
                         settings.apply(*id, *value)?;
                     }
                     send_settings_ack(&mut stream).await?;
                 }
-            }
-            Frame.HeadersFrame { stream_id, block_fragment, end_stream, .. } => {
-                // HPACK decode + stream FSM step + app dispatch.
-            }
-            Frame.DataFrame { stream_id, data, end_stream, .. } => {
+            },
+            Http2Frame.HeadersFrame { stream_id, block_fragment, end_stream, .. } => {
+                // HPACK decode + StreamFsm step + application dispatch.
+            },
+            Http2Frame.DataFrame { stream_id, data, end_stream, .. } => {
                 // Flow-control accounting + body assembly.
-            }
-            Frame.GoAwayFrame { .. } => { return Ok(()); }
-            _ => { /* PING, WINDOW_UPDATE, RST_STREAM handled by connection driver */ }
+            },
+            Http2Frame.GoAwayFrame { .. } => {
+                return Result.Ok(());
+            },
+            _ => {
+                // PING, WINDOW_UPDATE, RST_STREAM, PRIORITY, CONTINUATION, UnknownFrame
+            },
         }
     }
 }
 ```
 
-## Frame types (RFC 7540 §6)
+## Frame types (`Http2Frame`, RFC 9113 §6)
 
-| Type | Hex | Purpose | Valid stream id |
-|------|-----|---------|-----------------|
-| `DataFrame` | 0x0 | Application data; flow-controlled | stream ≠ 0 |
-| `HeadersFrame` | 0x1 | Request / response header block | stream ≠ 0 |
-| `PriorityFrame` | 0x2 | Advisory priority (deprecated in 9113) | stream ≠ 0 |
-| `RstStreamFrame` | 0x3 | Terminate a single stream | stream ≠ 0 |
-| `SettingsFrame` | 0x4 | Connection parameters / ACK | stream = 0 |
-| `PushPromiseFrame` | 0x5 | Server-push reservation | stream ≠ 0 |
-| `PingFrame` | 0x6 | Keepalive / RTT probe | stream = 0 |
-| `GoAwayFrame` | 0x7 | Graceful connection shutdown | stream = 0 |
-| `WindowUpdateFrame` | 0x8 | Flow-control credit | 0 or stream id |
-| `ContinuationFrame` | 0x9 | HEADERS / PUSH_PROMISE tail | stream ≠ 0 |
+| `Http2Frame` variant | `FrameType` wire byte | Purpose | Valid stream ID |
+| --- | --- | --- | --- |
+| `DataFrame` | `0x0` | Application payload; flow-controlled | stream ≠ 0 |
+| `HeadersFrame` | `0x1` | Request / response header block fragment | stream ≠ 0 |
+| `PriorityFrame` | `0x2` | Advisory priority (deprecated in RFC 9113) | stream ≠ 0 |
+| `RstStreamFrame` | `0x3` | Terminate a single stream | stream ≠ 0 |
+| `SettingsFrame` | `0x4` | Connection parameters or ACK | stream = 0 |
+| `PushPromiseFrame` | `0x5` | Server-push reservation | stream ≠ 0 |
+| `PingFrame` | `0x6` | Keepalive / RTT probe (8 opaque bytes) | stream = 0 |
+| `GoAwayFrame` | `0x7` | Graceful connection shutdown | stream = 0 |
+| `WindowUpdateFrame` | `0x8` | Flow-control credit increment | 0 or stream ID |
+| `ContinuationFrame` | `0x9` | `HEADERS` / `PUSH_PROMISE` continuation fragment | stream ≠ 0 |
+| `UnknownFrame` | `> 0x9` | Unrecognized extension frame preserved raw | any valid 31-bit ID |
 
-A frame on the wrong stream id surfaces as a `Http2Error.ConnectionError`
-with `ErrorCode.PROTOCOL_ERROR` — .1, `stream 0` is reserved
-for connection-scoped frames and cannot carry request/response data.
+A frame arriving on the wrong stream ID surfaces as `Http2Error.ConnectionError` with `ErrorCode.PROTOCOL_ERROR` — per RFC 9113 §5.1, `stream 0` is reserved for connection-scoped frames and cannot carry request or response data. `Http2Frame.encode(&self, out: &mut List<Byte>)` validates stream IDs, payload bounds, and priority dependencies before appending any bytes to `out`.
 
 ## `SettingId` and `Settings`
 
 ```verum
-public type SettingId is { value: UInt16 };
+public type SettingId is {
+    value: UInt16,
+};
 
 implement SettingId {
     public const HEADER_TABLE_SIZE: UInt16      = 0x1;
@@ -148,35 +150,32 @@ implement SettingId {
 
 ### Default values and bounds
 
-| Parameter | RFC default | Bounds |
-|-----------|-------------|--------|
-| HEADER_TABLE_SIZE | 4096 | unsigned 32-bit, no hard upper bound |
-| ENABLE_PUSH | 1 (true) | 0 or 1 — any other value is `PROTOCOL_ERROR` |
-| MAX_CONCURRENT_STREAMS | unbounded | 0 disables new streams (legal) |
-| INITIAL_WINDOW_SIZE | 65535 | ≤ 2³¹ − 1; overflow is `FLOW_CONTROL_ERROR` |
-| MAX_FRAME_SIZE | 16384 | 2¹⁴ … 2²⁴ − 1; out of range is `PROTOCOL_ERROR` |
-| MAX_HEADER_LIST_SIZE | unbounded | advisory — peers may still exceed |
+| Parameter | RFC default | Bounds enforced by `Settings.apply` |
+| --- | --- | --- |
+| `HEADER_TABLE_SIZE` | `4096` | Unsigned 32-bit, no hard upper bound |
+| `ENABLE_PUSH` | `1` (`true`) | `0` or `1` — any other value returns `PROTOCOL_ERROR` |
+| `MAX_CONCURRENT_STREAMS` | `0xFFFFFFFF` (unbounded) | `0` disables new streams (legal) |
+| `INITIAL_WINDOW_SIZE` | `65535` | `<= 2³¹ − 1` (`0x7FFFFFFF`); overflow returns `FLOW_CONTROL_ERROR` |
+| `MAX_FRAME_SIZE` | `16384` | `16384` (`2¹⁴`) to `16777215` (`2²⁴ − 1`); out of range returns `PROTOCOL_ERROR` |
+| `MAX_HEADER_LIST_SIZE` | `0xFFFFFFFF` (unbounded) | Advisory — peers may still send larger lists |
 
-`Settings.apply(id, value)` performs these bounds checks and returns
-a `Http2Error.ConnectionError` on violation, so a misbehaving peer
-cannot silently poison the connection state. Unknown `SettingId`s are
-ignored (§6.5.2, MUST).
+`Settings.apply(id, value)` performs these bounds checks and returns `Http2Error.ConnectionError` on violation so a misbehaving peer cannot silently poison connection state. Unknown `SettingId` values are ignored per RFC 9113 §6.5.2.
 
-## HPACK
+## HPACK (`core.net.http2.hpack`)
 
-HPACK encodes a sequence of header fields as *representations*:
+HPACK encodes a sequence of header fields as wire representations:
 
-| Form | Prefix | §    | Use |
-|------|--------|------|-----|
-| Indexed header field | `0b1xxxxxxx` | 6.1   | Reference a static/dynamic table entry |
-| Literal w/ incremental indexing | `0b01xxxxxx` | 6.2.1 | Emit + insert into dynamic table |
-| Literal w/o indexing | `0b0000xxxx` | 6.2.2 | Emit without inserting |
-| Literal never-indexed | `0b0001xxxx` | 6.2.3 | Emit; proxies must forward never-indexed |
-| Dynamic table size update | `0b001xxxxx` | 6.3 | Shrink / grow the decoder's dynamic table |
+| Form | Prefix | RFC 7541 section | Use |
+| --- | --- | --- | --- |
+| Indexed header field | `0b1xxxxxxx` | §6.1 | Reference a static or dynamic table entry |
+| Literal with incremental indexing | `0b01xxxxxx` | §6.2.1 | Emit and insert into the dynamic table |
+| Literal without indexing | `0b0000xxxx` | §6.2.2 | Emit without inserting |
+| Literal never-indexed | `0b0001xxxx` | §6.2.3 | Emit; proxies must preserve never-indexed encoding (for secrets) |
+| Dynamic table size update | `0b001xxxxx` | §6.3 | Shrink or grow the decoder's dynamic table |
 
 ### Encoder / decoder pair
 
-Keep an encoder and decoder for each direction of a connection. Here the first literal enters the dynamic table. The second uses the never-indexed representation.
+Keep one `HpackEncoder` and one `HpackDecoder` per direction of a connection. In the example below, the first header enters the dynamic table while the second uses the never-indexed representation:
 
 ```verum
 mount core.net.http2.hpack.{HeaderField, HpackEncoder, HpackDecoder, HpackError};
@@ -185,37 +184,29 @@ fn encode_and_read() -> Result<List<HeaderField>, HpackError> {
     let mut enc = HpackEncoder.new();
     let mut headers: List<HeaderField> = List.new();
     headers.push(HeaderField.new("x-key", "second"));
+
     let mut block: List<Byte> = List.new();
     enc.encode(&headers, &mut block);
     enc.encode_never_indexed(&HeaderField.new("x-another", "third"), &mut block);
+
     let mut dec = HpackDecoder.new();
     dec.decode(block.as_slice())
 }
 ```
 
-The decoder returns fields in wire order. Each field’s `name()` and `value()` borrow its text. Invalid indices produce `HpackError.InvalidIndex`.
+The decoder returns fields in wire order. Each field's `name()` and `value()` borrow its text. Invalid indices produce `HpackError.InvalidIndex`.
 
 ### Dynamic table sizing
 
-The dynamic table starts at `DEFAULT_HEADER_TABLE_SIZE = 4096` bytes.
-When the peer's SETTINGS advertise a different `HEADER_TABLE_SIZE`, the
-decoder resizes immediately (§6.3). The encoder can schedule a resize
-via `schedule_resize(new_max)` — the next `encode` call emits a §6.3
-update representation ahead of the header block.
+The dynamic table starts at `DEFAULT_HEADER_TABLE_SIZE = 4096` bytes. When the peer's `SETTINGS` advertise a different `HEADER_TABLE_SIZE`, the decoder resizes immediately (§6.3). The encoder schedules a resize via `schedule_resize(new_max)`, emitting a §6.3 size update ahead of the next encoded header block.
 
-Each entry costs the byte lengths of its name and value plus 32 bytes.
-An insertion larger than the maximum clears the dynamic table. The oversized
-field still appears in the decoded header list.
+Each entry costs `name.len() + value.len() + 32` bytes. Inserting an entry larger than the current maximum size clears the dynamic table while still emitting the decoded header field.
 
-## Static table (RFC 7541 §A)
+## Static table (`core.net.http2.static_table`)
 
-`core.net.http2.static_table.entry(index)` returns `Maybe<HpackStaticEntry>`.
-Indices 1 through 61 select entries from `:authority` through
-`www-authenticate`. Any other index yields `Maybe.None`. Both `name()` and
-`value()` borrow static text. In a combined lookup with `Http2DynamicTable.lookup`,
-index 62 selects the newest dynamic entry.
+`core.net.http2.static_table.entry(index)` returns `Maybe<HpackStaticEntry>`. Indices `1` through `61` select RFC 7541 Appendix A entries from `:authority` through `www-authenticate`; any other index yields `Maybe.None`. Both `name()` and `value()` borrow static text. In a combined lookup with `Http2DynamicTable.lookup`, index `62` selects the newest dynamic entry.
 
-## Stream state machine (RFC 7540 §5.1)
+## Stream state machine (`core.net.http2.stream`)
 
 ```mermaid
 stateDiagram-v2
@@ -238,32 +229,34 @@ stateDiagram-v2
 ```
 
 ```verum
-mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState};
+mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState, StreamTransitionError};
 
-let mut fsm = StreamFsm.new(3);  // client streams are odd
-fsm.step(&StreamEvent.SendHeaders { end_stream: false })?;  // Idle → Open
-fsm.step(&StreamEvent.SendData { end_stream: true })?;       // Open → HalfClosedLocal
-fsm.step(&StreamEvent.RecvHeaders { end_stream: true })?;    // HalfClosedLocal → Closed
-assert_eq(fsm.state(), StreamState.Closed);
+fn drive_client_stream() -> Result<(), StreamTransitionError> {
+    let mut fsm = StreamFsm.new(3);  // client streams are odd
+    let send_hdrs = StreamEvent.SendHeaders { end_stream: false };
+    let send_data = StreamEvent.SendData { end_stream: true };
+    let recv_hdrs = StreamEvent.RecvHeaders { end_stream: true };
+
+    fsm.step(&send_hdrs)?;  // Idle -> Open
+    fsm.step(&send_data)?;  // Open -> HalfClosedLocal
+    fsm.step(&recv_hdrs)?;  // HalfClosedLocal -> Closed
+    assert_eq(fsm.state(), StreamState.Closed);
+    Result.Ok(())
+}
 ```
 
-Invalid transitions surface as `StreamTransitionError.InvalidTransition
-{ state, event }`; the connection driver translates these to either a
-stream-level `RST_STREAM` with `PROTOCOL_ERROR` or a connection-level
-`GOAWAY` depending on severity (§5.4.1 vs §5.4.2).
+Invalid transitions surface as `StreamTransitionError.InvalidTransition { state, event }`; the connection driver translates these to either a stream-level `RST_STREAM` with `PROTOCOL_ERROR` or a connection-level `GOAWAY` depending on severity (RFC 9113 §5.4).
 
-### Stream-id allocation
+### Stream-ID allocation
 
 | Role | Parity | Helper |
-|------|--------|--------|
+| --- | --- | --- |
 | Client-initiated | Odd | `next_client_stream_id(current) -> Maybe<UInt32>` |
 | Server push | Even | `next_server_stream_id(current) -> Maybe<UInt32>` |
 
-Both return `None` once the 31-bit id space (`0x7FFFFFFF`) is
-exhausted — the driver MUST then send `GOAWAY` and close the
-connection (RFC 7540 §5.1.1).
+Both return `Maybe.None` once the 31-bit ID space (`0x7FFFFFFF`) is exhausted — the driver MUST then send `GOAWAY` and close the connection (RFC 9113 §5.1.1).
 
-## Error model
+## Error model (`core.net.http2.error`)
 
 ```verum
 public type Http2Error is
@@ -273,55 +266,58 @@ public type Http2Error is
     | BadClientPreface
     | MalformedFrame(Text)
     | HpackError(Text)
-    | FrameSizeExceeded { size: Int, limit: Int };
+    | FrameSizeExceeded { public size: Int, public limit: Int }
+    | IoFailure(Text)
+    | ExcessiveRstStream;
 ```
 
-### `ErrorCode` constants (RFC 7540 §7)
+### `ErrorCode` constants (RFC 9113 §7)
 
-| Hex | Name | Meaning |
-|-----|------|---------|
-| 0x00 | `NO_ERROR` | Clean shutdown |
-| 0x01 | `PROTOCOL_ERROR` | Generic spec violation |
-| 0x02 | `INTERNAL_ERROR` | Peer internal error |
-| 0x03 | `FLOW_CONTROL_ERROR` | Window accounting inconsistent |
-| 0x04 | `SETTINGS_TIMEOUT` | SETTINGS ACK took too long |
-| 0x05 | `STREAM_CLOSED` | Received frames on a closed stream |
-| 0x06 | `FRAME_SIZE_ERROR` | Frame exceeded MAX_FRAME_SIZE |
-| 0x07 | `REFUSED_STREAM` | Server refused to process stream — safe to retry |
-| 0x08 | `CANCEL` | Request is no longer needed |
-| 0x09 | `COMPRESSION_ERROR` | HPACK state corrupted — connection-fatal |
-| 0x0A | `CONNECT_ERROR` | CONNECT-method tunnel failed |
-| 0x0B | `ENHANCE_YOUR_CALM` | Admission control — back off |
-| 0x0C | `INADEQUATE_SECURITY` | TLS parameters too weak |
-| 0x0D | `HTTP_1_1_REQUIRED` | Peer cannot speak HTTP/2 on this request |
+| Hex | Constant | Meaning |
+| --- | --- | --- |
+| `0x00` | `NO_ERROR` | Clean shutdown |
+| `0x01` | `PROTOCOL_ERROR` | Generic protocol violation |
+| `0x02` | `INTERNAL_ERROR` | Peer internal error |
+| `0x03` | `FLOW_CONTROL_ERROR` | Window accounting inconsistent |
+| `0x04` | `SETTINGS_TIMEOUT` | `SETTINGS` ACK took too long |
+| `0x05` | `STREAM_CLOSED` | Frame received on a closed stream |
+| `0x06` | `FRAME_SIZE_ERROR` | Frame exceeded `MAX_FRAME_SIZE` |
+| `0x07` | `REFUSED_STREAM` | Server refused to process stream — safe to retry |
+| `0x08` | `CANCEL` | Request is no longer needed |
+| `0x09` | `COMPRESSION_ERROR` | HPACK state corrupted — connection-fatal |
+| `0x0A` | `CONNECT_ERROR` | `CONNECT` tunnel failed |
+| `0x0B` | `ENHANCE_YOUR_CALM` | Admission control — back off (also paired with `ExcessiveRstStream`) |
+| `0x0C` | `INADEQUATE_SECURITY` | TLS parameters too weak |
+| `0x0D` | `HTTP_1_1_REQUIRED` | Peer cannot speak HTTP/2 on this request |
 
-`connection_error(code, reason)` and `stream_error(stream_id, code, reason)`
-are the canonical constructors; they wrap the raw u32 code in
-`ErrorCode.new` and clone the reason text.
+`connection_error(code, reason)` and `stream_error(stream_id, code, reason)` construct `ConnectionError` and `StreamError` values by wrapping the raw `UInt32` code in `ErrorCode.new` and cloning `reason`.
 
 ## Flow control
 
-`INITIAL_WINDOW_SIZE` (default 65535) bounds how much DATA each peer
-may transmit before receiving a `WINDOW_UPDATE`. Each DATA frame
-decrements both the stream-level and the connection-level window; a
-window that would go negative is a `FLOW_CONTROL_ERROR`. The frame
-layer tracks the raw credit integers; higher-level orchestration
-(BDP-driven auto-tuning, per-stream prioritisation) sits above this
-module and is typically implemented in the weft middleware layer.
+`DEFAULT_INITIAL_WINDOW_SIZE` (`65535`) bounds how much `DATA` each peer may transmit before receiving a `WINDOW_UPDATE`. Each `DATA` frame decrements both the stream-level and connection-level windows; a negative window is a `FLOW_CONTROL_ERROR`. The wire layer tracks and validates the frame primitives; BDP-driven window auto-tuning and per-stream scheduling belong to the connection driver layer (such as `core.net.weft.http2`).
 
-## Deferred
+## Known limitations
 
-- Full RFC 7540 §5.3 priority tree (deprecated in RFC 9113 in favour
-  of the extensible-priorities scheme used by HTTP/3).
-- Automatic BDP-based window auto-tuning (lives in the connection
-  driver, not the wire layer).
-- ALPN negotiation glue — `core.net.tls` surfaces the selected ALPN.
+- The RFC 7540 §5.3 priority dependency tree is not implemented (deprecated in RFC 9113 in favour of extensible priorities).
+- Automatic BDP window auto-tuning and full connection multiplexing live above this wire-layer module.
+- ALPN negotiation (`h2`) is handled by `core.net.tls` and passed into the HTTP/2 driver.
+
+## Status
+
+| Submodule | Status | Conformance suite |
+| --- | --- | --- |
+| `core.net.http2` (umbrella) | **regression-only** | [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
+| `core.net.http2.error` | **stable** | [core-tests/net/http2/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/error) |
+| `core.net.http2.hpack` | **stable** | [core-tests/net/http2/hpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/hpack) |
+| `core.net.http2.static_table` | **stable** | [core-tests/net/http2/static_table](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/static_table) |
+| `core.net.http2.stream` | **stable** | [core-tests/net/http2/stream](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/stream) |
+| `core.net.http2.frame` | **partial** | [core-tests/net/http2/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/frame) |
+| `core.net.http2.settings` | **unverified** | [core-tests/net/http2/settings](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/settings) |
+| `core.net.http2.huffman` | **unverified** | Exercised through HPACK codec tests |
 
 ## See also
 
-- [`stdlib/net/http3`](/docs/stdlib/net/http3/) — HTTP/3 + QPACK; shares
-  the static-table layout philosophy.
-- [`stdlib/net/tls`](/docs/stdlib/net/tls/) — TLS 1.3 handshake that
-  carries the `h2` ALPN identifier.
-- [`stdlib/compress`](/docs/stdlib/compress) — optional
-  `permessage-deflate`-style bodies sit above HPACK, not inside it.
+- [`core.net.http3` / `core.net.h3`](/docs/stdlib/net/http3/) — HTTP/3 + QPACK sharing the Huffman table and static-table model.
+- [`core.net.tls13`](/docs/stdlib/net/tls/) — TLS 1.3 handshake that negotiates the `h2` ALPN identifier.
+- [`core.net.weft`](/docs/stdlib/net/weft/overview) — HTTP server framework integrating HTTP/2 connections.
+- [`core.compress`](/docs/stdlib/compress) — payload compression sits above HTTP/2 framing, not inside HPACK.

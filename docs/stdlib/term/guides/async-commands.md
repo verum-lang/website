@@ -2,6 +2,8 @@
 sidebar_position: 1
 title: Async commands & subscriptions
 description: Side effects done the Verum way — reified, cancellable, async.
+status: unverified
+status_detail: "Guide to Command and Subscription in core.term.app; Layer 6 conformance suites remain unverified in INVENTORY.md."
 ---
 
 # Async commands & subscriptions

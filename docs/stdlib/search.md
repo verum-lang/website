@@ -1,29 +1,48 @@
 ---
 sidebar_position: 24
 title: search
-description: Construct typed search queries, consume results and connect an index to the Meilisearch HTTP adapter.
+description: Backend-agnostic full-text and faceted search protocol (SearchIndex), typed query/filter algebra, and Meilisearch v1 REST adapter.
 status: unverified
 ---
 
-# `core.search`
+# `core.search` — Full-text and faceted search
 
-A `SearchIndex` represents one index. Application code supplies a `SearchQuery` and receives `SearchResults`. An adapter implements the same protocol over a search service. The standard library provides a Meilisearch adapter backed by a caller-supplied `HttpClient`.
+`core.search` defines a backend-agnostic search abstraction at **Ring 5 (domain)**. Application code programs against the `SearchIndex` protocol using typed `SearchQuery`, `SearchFilter`, and `SearchResults` values, and selects a concrete backend adapter — currently `MeiliClient<C>` in `core.search.meilisearch` over any caller-supplied `core.net.http.HttpClient` — at construction time.
 
-## Document model
+Mount protocol types and constructors from the root (`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`) and the Meilisearch adapter from `core.search.meilisearch`.
 
-A `Document` has two public fields. Its `id: Text` identifies the document during upsert and deletion. Its `fields: JsonValue` holds the payload. Use a JSON object for a Meilisearch document.
-
-## Query model
-
-The following functions build a query and read the first result. Applications and adapters can construct the query, match filter payloads and read results across module boundaries.
+## Quick start
 
 ```verum
-mount core.encoding.json.JsonValue;
-mount core.search.types.{SearchFilter, SearchQuery, SearchResults, SortDirection, SortSpec};
+mount core.encoding.json.{JsonMap, JsonValue, json_object, json_string, json_bool};
+mount core.search.{
+    Document, SearchError, SearchFilter, SearchIndex, SearchQuery,
+    SearchResults, SortDirection, SortSpec, index_config_default,
+};
+mount core.search.meilisearch.{MeiliClient, meili_client, meili_config};
+mount core.net.http.HttpClient;
 
-fn release_query() -> SearchQuery {
-    SearchQuery {
-        q: "compiler",
+async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, SearchError> {
+    let cfg = meili_config("http://127.0.0.1:7700", "master-key", "packages");
+    let index: MeiliClient<C> = meili_client(cfg, http);
+
+    // Configure filterable and sortable attributes before querying.
+    let mut settings = index_config_default("id");
+    settings.filterable_attributes = ["stable", "language"];
+    settings.sortable_attributes = ["downloads"];
+    index.configure(&settings).await?;
+
+    // Upsert a document (fields must be a JSON object for Meilisearch).
+    let mut fields = JsonMap.new();
+    fields.insert("name", json_string("verum-http"));
+    fields.insert("language", json_string("verum"));
+    fields.insert("stable", json_bool(true));
+    let docs: List<Document> = [Document { id: "pkg-1", fields: json_object(fields) }];
+    index.upsert_documents(&docs).await?;
+
+    // Run a filtered, sorted, faceted query.
+    let query = SearchQuery {
+        q: "http",
         filter: Maybe.Some(SearchFilter.Eq { field: "stable", value: JsonValue.JsonBool(true) }),
         sort: [SortSpec { field: "downloads", direction: SortDirection.Desc }],
         facets: ["language"],
@@ -31,52 +50,165 @@ fn release_query() -> SearchQuery {
         offset: 0,
         fields: ["id", "name"],
         highlight: ["name"],
-    }
-}
-
-fn first_hit_id(results: &SearchResults) -> Maybe<Text> {
-    if results.hits.is_empty() { return Maybe.None; }
-    Maybe.Some(results.hits[0].id.clone())
+    };
+    index.search(&query).await
 }
 ```
 
-An empty query string matches all documents. `search_query_match_all(limit, offset)` constructs that query with empty filter, sort and projection settings. The page size ranges from 1 to 1000 inclusive. The offset is a nonnegative integer. The adapter encodes both as JSON integers.
+## Module layout
 
-| Query field | Use |
+| Module | Exports |
 | --- | --- |
-| `filter` | Compare fields with `Eq`, `Gt`, `Gte`, `Lt` or `Lte`. Use `In` for membership, `And` and `Or` for groups, and `Not(Heap.new(filter))` for negation. `RawFilter` passes a backend expression through verbatim. |
-| `sort` | Ordered list of field names and directions. The first entry is the primary sort. |
-| `facets` | Attributes for which to request matching value counts. |
-| `fields` | Attributes to retrieve. Include `id` in an explicit projection when consuming identified hits from Meilisearch. |
-| `highlight` | Attributes to highlight. The formatted result accompanies each hit when the backend supplies it. |
+| `core.search` | Root re-exports of all types and helper functions from `core.search.types`. |
+| `core.search.types` | `SearchIndex` protocol, `Document`, `SearchFilter`, `SortDirection`, `SortSpec`, `SearchQuery`, `SearchHit`, `FacetDistribution`, `SearchResults`, `IndexConfig`, `SearchError`, `search_query_match_all`, `index_config_default`. |
+| `core.search.meilisearch` | Re-exports `MeiliConfig`, `MeiliClient`, `meili_config`, `meili_client`, `wait_for_task`. |
+| `core.search.meilisearch.client` | Meilisearch v1 HTTP implementation of `SearchIndex`. |
 
-## Hit + Results
+## Document and query model
 
-`SearchHit.id` identifies the document. `document` retains the returned JSON, `score` is an optional floating-point ranking score and `formatted` is optional JSON. Meilisearch accepts integer document identifiers as well as text identifiers. Its adapter exposes both as text in the typed hit and preserves the original JSON in `document`. [Meilisearch search API](https://www.meilisearch.com/docs/reference/api/search/search-with-post)
+### `Document`
 
-`SearchResults` carries the hits, estimated total, page offset, processing time in milliseconds and facet distributions. Each `FacetDistribution` names an attribute and holds a list of value/count pairs. Invalid response counts and hits without a usable identifier produce `SearchError.Backend`.
+`Document` derives `PartialEq`, `Clone`, and `Debug`, and exposes two public fields:
 
-## IndexConfig
+| Field | Type | Role |
+| --- | --- | --- |
+| `id` | `Text` | Stable document identifier used for upsert and deletion. |
+| `fields` | `JsonValue` | Indexed document payload (full-text, facet, and sort attributes). Supply a `JsonValue.JsonObject` when targeting Meilisearch. |
 
-`index_config_default(primary_key)` creates an index configuration with the default ranking rules. Its public fields specify the primary key, searchable, filterable and sortable attributes, stop words, synonyms, the optional distinct attribute and the ranking rules. Synonyms are pairs of a term and a list of alternatives.
+### `SearchFilter`
 
-## SearchIndex protocol
+`SearchFilter` derives `Clone` and `Debug` and models a typed filter algebra with an explicit backend escape hatch:
 
-| Operation | Result on success |
+| Variant | Payload | Semantics |
+| --- | --- | --- |
+| `Eq` | `{ public field: Text, public value: JsonValue }` | `field = value` |
+| `Gt` | `{ public field: Text, public value: JsonValue }` | `field > value` |
+| `Gte` | `{ public field: Text, public value: JsonValue }` | `field >= value` |
+| `Lt` | `{ public field: Text, public value: JsonValue }` | `field < value` |
+| `Lte` | `{ public field: Text, public value: JsonValue }` | `field <= value` |
+| `In` | `{ public field: Text, public values: List<JsonValue> }` | `field IN [values...]` |
+| `And` | `(List<SearchFilter>)` | Conjunction of all child predicates |
+| `Or` | `(List<SearchFilter>)` | Disjunction of all child predicates |
+| `Not` | `(Heap<SearchFilter>)` | Negation of the wrapped predicate |
+| `RawFilter` | `(Text)` | Backend-native filter expression passed through verbatim (for example, geo or vector filters) |
+
+### `SortDirection` and `SortSpec`
+
+- `SortDirection` (`Asc` or `Desc`) derives `Eq`, `Clone`, and `Debug`, and provides `reverse(&self) -> SortDirection` (`Asc.reverse() == Desc`, `Desc.reverse() == Asc`).
+- `SortSpec` (`{ public field: Text, public direction: SortDirection }`) derives `Clone` and `Debug`.
+
+### `SearchQuery`
+
+`SearchQuery` derives `Clone` and `Debug`. Refinement types enforce pagination bounds statically and at runtime boundaries:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `q` | `Text` | Free-text search string; empty string matches all documents. |
+| `filter` | `Maybe<SearchFilter>` | Optional filter predicate constraining matched documents. |
+| `sort` | `List<SortSpec>` | Ordered sort keys; the first entry is the primary sort. |
+| `facets` | `List<Text>` | Attributes for which to compute facet value counts. |
+| `limit` | `Int { >= 1, <= 1000 }` | Maximum hits returned on this page (`1..=1000` inclusive). |
+| `offset` | `Int { >= 0 }` | Nonnegative pagination offset. |
+| `fields` | `List<Text>` | Projection of attributes to return (empty = all fields). Include `"id"` when using explicit projections with Meilisearch so hit decoding can read the identifier. |
+| `highlight` | `List<Text>` | Attributes to highlight; returned per hit inside `SearchHit.formatted`. |
+
+Use `search_query_match_all(limit: Int { >= 1, <= 1000 }, offset: Int { >= 0 }) -> SearchQuery` to construct a match-all page with empty `q`, `filter: Maybe.None`, and empty `sort`, `facets`, `fields`, and `highlight` lists.
+
+## Results and index configuration
+
+### `SearchHit`, `FacetDistribution`, and `SearchResults`
+
+All three result types derive `Clone` and `Debug` with public fields:
+
+| Type | Fields |
 | --- | --- |
-| `search` | The typed search page. |
-| `upsert_documents` | Submission of a batch of documents. |
-| `delete_document` | Submission of a deletion by document ID. |
-| `delete_by_filter` | An integer. The Meilisearch adapter currently returns zero on task submission. The deletion count becomes available separately in task details. |
-| `configure` | Submission of settings for the index. |
-| `health` | Completion of the backend health request. |
+| `SearchHit` | `id: Text`, `document: JsonValue`, `score: Maybe<Float>`, `formatted: Maybe<JsonValue>` |
+| `FacetDistribution` | `field: Text`, `values: List<(Text, Int)>` |
+| `SearchResults` | `hits: List<SearchHit>`, `estimated_total_hits: Int { >= 0 }`, `offset: Int { >= 0 }`, `facets: List<FacetDistribution>`, `processing_ms: Int { >= 0 }` |
 
-Meilisearch processes index changes asynchronously. A successful submission can precede visibility in search. When you have a task UID, `wait_for_task` polls until completion, failure, cancellation or timeout.
+### `IndexConfig`
 
-## Error surface
+`IndexConfig` derives `Clone` and `Debug` with eight public fields: `primary_key: Text`, `searchable_attributes: List<Text>`, `filterable_attributes: List<Text>`, `sortable_attributes: List<Text>`, `stop_words: List<Text>`, `synonyms: List<(Text, List<Text>)>`, `distinct_attribute: Maybe<Text>`, and `ranking_rules: List<Text>`.
 
-Every protocol operation returns a `Result` with `SearchError`. The variants distinguish network and backend failures, invalid queries, missing indexes or documents, schema conflicts and oversized batches. `TooManyDocuments` exposes the submitted count and limit.
+`index_config_default(primary_key: Text) -> IndexConfig` initializes empty attribute/stop-word/synonym lists, `distinct_attribute: Maybe.None`, and the default ranking rules `["words", "typo", "proximity", "attribute", "sort", "exactness"]`.
 
-## Adapter contract for new backends
+## `SearchIndex` protocol
 
-Implement `SearchIndex` for a type bound to an index. Translate query filters, order, projection and pagination into the backend request. Report unsupported filters as `SearchError.InvalidQuery` and preserve backend errors. Exercise result decoding with both valid replies and malformed data.
+Every concrete search adapter implements these six `async` methods:
+
+```verum
+public type SearchIndex is protocol {
+    async fn search(&self, query: &SearchQuery) -> Result<SearchResults, SearchError>;
+    async fn upsert_documents(&self, docs: &List<Document>) -> Result<(), SearchError>;
+    async fn delete_document(&self, id: &Text) -> Result<(), SearchError>;
+    async fn delete_by_filter(&self, filter: &SearchFilter) -> Result<Int, SearchError>;
+    async fn configure(&self, config: &IndexConfig) -> Result<(), SearchError>;
+    async fn health(&self) -> Result<(), SearchError>;
+};
+```
+
+| Method | Success contract |
+| --- | --- |
+| `search` | Executes the typed query and returns a validated `SearchResults` page. |
+| `upsert_documents` | Submits a document batch; documents matching an existing primary key are replaced. |
+| `delete_document` | Submits deletion of a single document by primary key `id`. |
+| `delete_by_filter` | Deletes documents matching `filter` and returns a count (see Meilisearch async note below). |
+| `configure` | Applies index settings; unsupported settings are ignored per adapter rules. |
+| `health` | Probes backend availability with a lightweight round-trip. |
+
+## Error taxonomy
+
+`SearchError` implements `Display`, `Debug`, `PartialEq`, and `Eq`:
+
+| Variant | Payload | Meaning |
+| --- | --- | --- |
+| `Network` | `(Text)` | Transport or HTTP client failure reaching the search service. |
+| `InvalidQuery` | `(Text)` | Malformed or backend-unsupported query or filter. |
+| `IndexNotFound` | `(Text)` | Target index does not exist (mapped from HTTP 404 by Meilisearch). |
+| `DocumentNotFound` | `(Text)` | Requested document identifier does not exist. |
+| `SchemaConflict` | `(Text)` | Index schema or primary-key conflict. |
+| `TooManyDocuments` | `{ public count: Int, public limit: Int }` | Batch upsert exceeded backend document count cap. |
+| `Backend` | `(Text)` | Non-2xx backend response, malformed JSON, negative response counts, missing hit ID, or task failure/timeout. |
+
+## Meilisearch v1 adapter (`core.search.meilisearch`)
+
+`core.search.meilisearch` implements `SearchIndex` over the [Meilisearch v1 REST API](https://www.meilisearch.com/docs/reference/api/search/search-with-post) using any `C: HttpClient`. Requests authenticate with `Authorization: Bearer <api_key>`, set `Accept: application/json`, and carry `User-Agent: verum-meilisearch/0.1`.
+
+| Item | Signature | Description |
+| --- | --- | --- |
+| `MeiliConfig` | *(private fields; `@derive(Clone, Debug)`)* | Endpoint `base_url`, `api_key`, `index_uid`, and `timeout_ms: Int { >= 1 }`. |
+| `meili_config` | `fn meili_config(base_url: Text, api_key: Text, index_uid: Text) -> MeiliConfig` | Construct a configuration with default `timeout_ms = 10_000`. |
+| `MeiliClient<C>` | `<C: HttpClient>` (`@derive(Clone, Debug)`) | Concrete `SearchIndex` adapter wrapping `MeiliConfig` and an `HttpClient`. |
+| `meili_client` | `fn meili_client<C: HttpClient>(config: MeiliConfig, http: C) -> MeiliClient<C>` | Construct a `MeiliClient`. |
+| `wait_for_task` | `async fn wait_for_task<C: HttpClient>(client: &MeiliClient<C>, task_uid: Int, timeout_s: Int) -> Result<(), SearchError>` | Poll `GET /tasks/{task_uid}` every second until status is `"succeeded"`, returning `SearchError.Backend` on `"failed"`, `"canceled"`, unknown status, or timeout. |
+
+### Wire behavior and response validation
+
+- `search` sends `POST /indexes/{uid}/search`, encoding `limit` and `offset` as JSON integers, `sort` entries as `"field:asc"` / `"field:desc"`, `fields` as `attributesToRetrieve`, and `highlight` as `attributesToHighlight`. Both string and integer hit `id` fields are accepted and exposed as `Text` while preserving the raw hit JSON in `SearchHit.document`. `_rankingScore` maps to `score` and `_formatted` maps to `formatted`. Negative counts (`estimatedTotalHits`/`totalHits`, `offset`, `processingTimeMs`, or facet counts) and hits lacking a string or integer `id` return `SearchError.Backend`.
+- `upsert_documents` sends `POST /indexes/{uid}/documents` (an empty `docs` list succeeds locally without an HTTP call). When `Document.fields` is a `JsonValue.JsonObject`, the adapter inserts `"id"` from `Document.id`.
+- `delete_document` sends `DELETE /indexes/{uid}/documents/{id}`; `delete_by_filter` sends `POST /indexes/{uid}/documents/delete`; `configure` sends `PATCH /indexes/{uid}/settings` for non-empty settings fields; `health` sends `GET /health`.
+
+:::warning{title="Current Meilisearch adapter limitations"}
+- **Async task UIDs are not surfaced by `SearchIndex` methods:** Meilisearch executes indexing mutations asynchronously and returns `{ "taskUid": ... }`. `upsert_documents`, `delete_document`, `delete_by_filter`, and `configure` currently discard that response body (`delete_by_filter` always returns `Result.Ok(0)`). To block on indexing visibility with `wait_for_task`, obtain the `task_uid` separately through Meilisearch's `/tasks` endpoint.
+- **`MeiliConfig.timeout_ms` is not wired to the HTTP transport:** `MeiliClient` delegates requests to the caller's `HttpClient` without attaching a per-request timeout from `MeiliConfig.timeout_ms`. Configure request timeouts on the `HttpClient` instance you pass to `meili_client`.
+- **Object documents only:** `upsert_documents` injects `Document.id` only when `Document.fields` is a `JsonValue.JsonObject`; non-object values are passed through unmodified and will be rejected by Meilisearch.
+:::
+
+## Implementing a new backend adapter
+
+To add another search engine adapter, implement `SearchIndex` for a type bound to one index: translate `SearchFilter`, `SortSpec`, field projection, and pagination into backend requests; report unsupported filters via `SearchError.InvalidQuery`; preserve backend status and error bodies in `SearchError.Backend`; and validate both valid and malformed response payloads.
+
+## Status
+
+| File | Status | Notes |
+| --- | --- | --- |
+| `mod.vr` | **undocumented** | Root re-exports only. |
+| `types.vr` | **unverified** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — typed query, filter, result, config, and error definitions. |
+| `meilisearch/client.vr` | **undocumented** | Meilisearch v1 REST adapter implementing `SearchIndex` over `HttpClient`. |
+
+## See also
+
+- [`core.encoding`](/docs/stdlib/encoding) — `JsonValue`, `JsonMap`, `encode`, and `decode`.
+- [`core.net`](/docs/stdlib/net) — `HttpClient`, `Request`, `Response`, and `Method`.
+- [`core.storage`](/docs/stdlib/storage) — object-storage protocol following the same adapter pattern.
+- [`core.cache`](/docs/stdlib/cache) — cache protocol following the same adapter pattern.

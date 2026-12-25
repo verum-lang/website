@@ -2,6 +2,8 @@
 sidebar_position: 4
 title: Keyboard & mouse
 description: Handling input at every level — from KeyCode pattern-match to SGR mouse.
+status: unverified
+status_detail: "Guide to core.term.event keyboard and SGR mouse handling; core-tests/term/event/{keys, types} remain unverified in INVENTORY.md."
 ---
 
 # Keyboard & mouse

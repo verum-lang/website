@@ -2,6 +2,8 @@
 sidebar_position: 3
 title: API reference — layout
 description: Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout, Responsive.
+status: partial
+status_detail: "core-tests/term/layout/constraint has partial coverage under the interpreter; rect, flex, and grid suites remain unverified."
 ---
 
 # API reference — layout

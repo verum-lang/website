@@ -2,6 +2,8 @@
 sidebar_position: 2
 title: The Elm pattern
 description: Model / update / view / subscriptions in Verum, with full async integration.
+status: unverified
+status_detail: "Conceptual guide to core.term.app's Model / Command / Subscription architecture; Layer 6 conformance suites remain unverified in INVENTORY.md."
 ---
 
 # The Elm pattern in Verum

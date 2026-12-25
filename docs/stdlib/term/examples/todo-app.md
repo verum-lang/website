@@ -2,6 +2,8 @@
 sidebar_position: 2
 title: TODO app
 description: Input, list, keyboard navigation, async persistence — a complete TODO.
+status: unverified
+status_detail: "Walkthrough example combining core.term widgets and async commands; Layer 5 and Layer 6 conformance suites remain unverified in INVENTORY.md."
 ---
 
 # TODO app

@@ -2,6 +2,8 @@
 sidebar_position: 1
 title: Counter
 description: The "hello world" of TEA — an interactive incrementing counter.
+status: unverified
+status_detail: "Walkthrough example using core.term.app and core.term.widget; Layer 5 and Layer 6 conformance suites remain unverified in INVENTORY.md."
 ---
 
 # Counter

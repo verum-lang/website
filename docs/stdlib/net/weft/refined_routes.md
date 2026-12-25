@@ -1,55 +1,117 @@
 ---
 sidebar_position: 7
 title: Validating path parameters
-description: Check integer and text path parameters in Weft requests and return an HTTP 400 response when a value fails validation.
+description: Predicate-checked integer and text path parameter extraction with PathRefinement<T>, built-in rule factories, and automatic HTTP 400 rejections.
+status: unverified
+status_detail: "PathRefinement<T>, rule factories, and refined_path_int/refined_path_text are implemented in core.net.weft.refined_routes; no dedicated per-submodule conformance row exists in INVENTORY.md."
 ---
 
 # `core.net.weft.refined_routes`
 
-A handler can validate a captured URL segment with `refined_path_int` or `refined_path_text`. Both functions read a named parameter from `WeftRequest` and return a `Result<T, ExtractRejection>`. The router populates those parameters when it matches the request path.
+`core.net.weft.refined_routes` validates captured URL path segments from `WeftRequest` against typed predicates before domain code runs. All public items are re-exported from the `core.net.weft` umbrella.
 
-All public items in `core.net.weft.refined_routes` are also re-exported from the `core.net.weft` umbrella module.
+## Built-in rule factories
 
-## Integer and text rules
-
-| Factory | Signature | Values it accepts |
+| Factory | Signature | Accepted values |
 | --- | --- | --- |
-| `int_between` | `int_between(name: Text, min: Int, max: Int) -> PathRefinement<Int>` | Signed decimal integers between `min` and `max`, including both endpoints. |
-| `text_one_of` | `text_one_of(name: Text, allowed: List<Text>) -> PathRefinement<Text>` | Exact matches in the supplied `List<Text>`, including Unicode text. |
-| `slug` | `slug(name: Text) -> PathRefinement<Text>` | One to 64 ASCII letters, digits, or hyphens (`[0-9a-zA-Z-]`). |
+| `int_between` | `int_between(name: Text, min: Int, max: Int) -> PathRefinement<Int>` | Signed decimal integers `min <= n <= max` (inclusive) |
+| `text_one_of` | `text_one_of(name: Text, allowed: List<Text>) -> PathRefinement<Text>` | Exact member of `allowed` (including Unicode text) |
+| `slug` | `slug(name: Text) -> PathRefinement<Text>` | 1 to 64 ASCII letters, digits, or hyphens (`[0-9a-zA-Z-]`) |
 
-Use `refined_path_int(&req, &rule)` to obtain an `Int`. Use `refined_path_text(&req, &rule)` to obtain an owned `Text`. Each extractor reads the request through a shared reference.
+## Extraction functions
 
 ```verum
-mount core.net.weft.error.{ExtractRejection};
-mount core.net.weft.handler.{WeftRequest};
-mount core.net.weft.refined_routes.{int_between, refined_path_int, slug, refined_path_text};
+public fn refined_path_int(
+    req: &WeftRequest,
+    rule: &PathRefinement<Int>,
+) -> Result<Int, ExtractRejection>;
 
-fn user_id(req: &WeftRequest) -> Result<Int, ExtractRejection> {
-    let rule = int_between("id", 2, 4);
-    refined_path_int(req, &rule)
-}
-
-fn article_slug(req: &WeftRequest) -> Result<Text, ExtractRejection> {
-    let rule = slug("slug");
-    refined_path_text(req, &rule)
-}
+public fn refined_path_text(
+    req: &WeftRequest,
+    rule: &PathRefinement<Text>,
+) -> Result<Text, ExtractRejection>;
 ```
 
-For a capture named `id`, `02` returns `Result.Ok(2)`. A missing capture returns `ExtractRejection.MissingParam(name)`. Invalid integer syntax and values that fail the predicate return `ExtractRejection.InvalidParam { name, value, expected }`. Both rejections implement `IntoResponse` and produce HTTP status 400. The error preserves the original segment spelling, so `0005` appears as `0005` in the message returned by `public_message()`.
+Both extractors borrow `&WeftRequest` and `&PathRefinement<T>`:
+
+- For an integer capture such as `02`, `refined_path_int` parses the decimal text and checks the predicate, returning `Result.Ok(2)`.
+- A missing capture returns `ExtractRejection.MissingParam(name)`.
+- Non-integer syntax or a failed predicate returns `ExtractRejection.InvalidParam { name, value, expected }`, preserving the original URL segment spelling (for example, `0005` in `public_message()`).
+- `ExtractRejection` implements `IntoResponse` and renders both failure variants as HTTP `400 Bad Request`.
 
 ## Custom predicates
 
-`PathRefinement.new(name: Text, expected: Text, check: fn(T) -> Bool)` stores a predicate of type `fn(T) -> Bool`. The extractor gives the predicate an owned value. A text predicate can retain that text, and a successful extraction returns the original spelling. Supply a short `expected` description for the public error message.
+Define domain-specific path rules with `PathRefinement.new(name, expected, check)`:
 
 ```verum
 mount core.net.weft.refined_routes.{PathRefinement};
 
-fn even(n: Int) -> Bool { n % 2 == 0 }
+fn is_even_positive(n: Int) -> Bool {
+    n > 0 && (n % 2 == 0)
+}
 
-fn even_id() -> PathRefinement<Int> {
-    PathRefinement.new("id", "even integer", even)
+fn even_bucket_rule() -> PathRefinement<Int> {
+    PathRefinement.new("bucket", "positive even integer", is_even_positive)
 }
 ```
 
-See the [router](./router) for path matching and the [handler reference](./handler) for ordinary path and query extractors.
+The extractor passes an owned `T` to `check: fn(T) -> Bool` and returns the original spelling for accepted text captures. Keep `expected` concise and client-safe because it appears in `ExtractRejection.public_message()`.
+
+## Worked server example
+
+This complete example registers a parameterized route on `Router`, validates both `:version` and `:slug` inside a `Handler`, converts any `ExtractRejection` into an HTTP 400 response, and binds the server with `WeftApp`:
+
+```verum
+mount core.net.http.{Method, Response};
+mount core.net.weft.app.{WeftApp};
+mount core.net.weft.error.{IntoResponse, WeftError};
+mount core.net.weft.handler.{Handler, WeftRequest};
+mount core.net.weft.refined_routes.{
+    int_between, text_one_of, slug,
+    refined_path_int, refined_path_text,
+};
+mount core.net.weft.response_ext.{resp_json};
+mount core.net.weft.router.{Router};
+
+type ArticleHandler is ();
+
+implement Handler for ArticleHandler {
+    type Error = WeftError;
+
+    async fn handle(&self, req: WeftRequest) -> Result<Response, WeftError> {
+        let ver_rule = text_one_of("version", ["v1", "v2"]);
+        let id_rule = int_between("org_id", 1, 1_000_000);
+        let slug_rule = slug("slug");
+
+        let version = match refined_path_text(&req, &ver_rule) {
+            Result.Ok(v)    => v,
+            Result.Err(rej) => return Result.Ok(rej.into_response()),
+        };
+        let org_id = match refined_path_int(&req, &id_rule) {
+            Result.Ok(id)   => id,
+            Result.Err(rej) => return Result.Ok(rej.into_response()),
+        };
+        let article_slug = match refined_path_text(&req, &slug_rule) {
+            Result.Ok(s)    => s,
+            Result.Err(rej) => return Result.Ok(rej.into_response()),
+        };
+
+        let body = f"{{\"version\":\"{version}\",\"org\":{org_id},\"slug\":\"{article_slug}\"}}";
+        Result.Ok(resp_json(body))
+    }
+}
+
+async fn run_article_server() -> Result<(), Text> {
+    let router = Router.new()
+        .route("/api/:version/orgs/:org_id/articles/:slug", Method.Get, ArticleHandler);
+
+    let server = WeftApp.new(router).bind("127.0.0.1:8080")?;
+    server.serve().await
+}
+```
+
+## See also
+
+- [Router](./router) — path pattern syntax (`:param`, `*wildcard`) and matching precedence.
+- [Handler & FromRequest extractors](./handler) — `path_text`, `path_int`, `query_*`, and `Json<T>`.
+- [Error model](./error) — `ExtractRejection` and `IntoResponse`.

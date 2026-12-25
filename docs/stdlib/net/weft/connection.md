@@ -2,6 +2,8 @@
 sidebar_position: 8
 title: Connection — HTTP/1.1 pipeline
 description: Per-connection HTTP/1.1 keep-alive loop with chunked input decoding, phase deadlines, payload-size cap, drain-aware connection-close negotiation, and cancellation on every read.
+status: unverified
+status_detail: "HTTP/1.1 keep-alive, chunked input decoding, deadlines, and cancellation hooks are implemented in core.net.weft.connection; no dedicated per-submodule conformance row exists in INVENTORY.md."
 ---
 
 # `core.net.weft.connection`
@@ -124,15 +126,9 @@ surfaces.
 
 ## Sojourn-time stamping
 
-The stamp is a millisecond timestamp captured at the moment the
-listener begins reading the request. The CoDel layer reads it and
-computes `now - stamp` to get queue-time. If the p95 sojourn time
-exceeds `target` (default 100 ms) for 5 seconds straight, the layer
-narrows the concurrency limit — application-layer FQ-CoDel.
+The stamp is a millisecond timestamp captured when the connection begins reading the request. `CoDelLayer` (`core.net.weft.backpressure`) reads `x-weft-submitted-at` and computes `now - stamp` as the request's sojourn time. When the minimum sojourn observed over a sliding `interval_ms` window (default `100` ms) exceeds `target_ms` (default `5` ms), CoDel enters dropping mode and rejects excess requests with `WeftError.Overloaded`.
 
-The stamp is also useful for tracing: the duration from accept to
-handler-start gives you the queue depth without instrumenting every
-layer between.
+The stamp is also useful for tracing: the duration from accept to handler start gives queue depth without instrumenting intermediate layers.
 
 ## Chunked transfer encoding
 
@@ -199,17 +195,11 @@ cancellation on its next poll or within `idle_deadline_ms` / `header_deadline_ms
 while an active `write_frame` finishes transmitting its response unless the
 transport fails or is half-closed.
 
-## Status
+## Known limitations
 
-- **Implementation**: keep-alive, chunked input decoding, header/body/idle
-  deadlines, drain-aware close negotiation, 408/413/400/500 responses,
-  optional `BufferPool` and `ArenaPool` wiring, and per-read cancellation.
-- **Conformance**: covered by `hello_world`, `slow_loris_pool_exhaustion`,
-  and `graceful_shutdown` suites.
-- **Limitations**: chunked response output (server-side streaming),
-  HTTP/1.1 pipelining (multiple requests in flight on a single connection),
-  and HTTP upgrade sideband handling (WebSocket upgrade is handled by a
-  separate `WsRunner`).
+- Server-side responses use fixed `Content-Length` framing; chunked response streaming is not implemented in `serve_http1`.
+- HTTP/1.1 request pipelining (multiple requests in flight simultaneously on one TCP stream) is not supported.
+- HTTP protocol upgrades (such as WebSocket) are handled separately by `WsServer` rather than upgraded in place from `serve_http1`.
 
 ## Related documentation
 
