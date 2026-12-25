@@ -4,7 +4,7 @@ title: Comandos de la CLI
 description: "Documentación de Verum: Comandos de la CLI."
 locale: "es"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "96c507b8d3a68975"
+canonicalSha256: "8175476da94b581b"
 slug: "/es/docs/reference/cli-commands"
 ---
 
@@ -49,13 +49,15 @@ Opciones:
 
 ### `verum build` {#verum-build}
 
-Compila el proyecto.
+`verum build [PATH]` compila un proyecto o un archivo `.vr` individual. Omite `PATH` para compilar el proyecto actual.
 
 Opciones:
 - `--profile <NAME>` — nombre del perfil de compilación.
 - `--refs <managed|checked|mixed>` — modo de seguridad de referencias (`managed`, `checked` o `mixed`).
 - `--release` — perfil de lanzamiento (*release*).
 - `--target <triple>` — compilación cruzada (*cross-compile*).
+- `--target-cpu <CPU>` — Selecciona el modelo de CPU de destino. Para una placa AVR, elige el modelo del microcontrolador instalado, por ejemplo `atmega328p`.
+- `--target-features <FEATURES>` — Separa las funciones por comas sin espacios y añade `+` o `-` para activarlas o desactivarlas. Usa `=` si el valor empieza por un signo menos. Estas dos opciones sustituyen `[llvm].target_cpu` y `[llvm].target_features` de forma independiente.
 - `--features <list>` — habilita características (*features*).
 - `--all-features`, `--no-default-features`.
 - `-j <N>` / `--jobs <N>` — trabajos en paralelo.
@@ -64,7 +66,10 @@ Opciones:
   (`runtime | static | formal | fast | thorough | certified | synthesize`).
 - `--smt-stats` — imprime la telemetría de enrutamiento de verificación tras la compilación.
 - `--lto <thin|full>`, `--static-link`, `--strip`, `--strip-debug`.
-- `--emit-asm`, `--emit-llvm`, `--emit-bc`, `--emit-types`, `--emit-vbc`.
+- `--emit-obj` — Genera un archivo objeto reubicable (`.o`) sin enlazar. Es incompatible con `--emit-asm`, `--emit-llvm`, `--emit-bc` y `--emit-vbc`.
+- `--emit-asm` — Genera código ensamblador (`.s`) para el destino elegido sin enlazar.
+- `-o <FILE>` / `--output <FILE>` — Especifica el archivo de salida solo con `--emit-obj` o `--emit-asm`. Usa una ruta distinta de la de entrada. Las rutas relativas parten del directorio desde el que ejecutas el comando.
+- `--emit-llvm`, `--emit-bc`, `--emit-types`, `--emit-vbc`.
 - `--windows-subsystem <console|gui>` — subsistema PE de Windows (`console` por defecto o `gui`; se ignora en destinos que no sean Windows).
 - `--keep-temps` — conserva los artefactos intermedios.
 - `--deny-warnings`, `--strict-intrinsics`, `--strict-codegen`, `--lenient`.

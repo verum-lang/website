@@ -4,7 +4,7 @@ title: 构建系统
 description: "Verum 文档：构建系统。"
 locale: "zh"
 canonicalId: "tooling/build-system"
-canonicalSha256: "bce2e3bae02ea545"
+canonicalSha256: "7ad4569d9e75f585"
 slug: "/zh/docs/tooling/build-system"
 ---
 
@@ -54,15 +54,30 @@ solver_timeout_ms = 10_000
 
 ## 交叉编译 {#cross-compilation}
 
+`--target <triple>` 指定代码生成的目标平台，优先于 `Verum.toml` 中的 `[llvm].target_triple`。两者都省略时使用主机平台。仅设置 `[linker].target` 无法更改代码生成的目标。生成可执行文件还需要链接器支持该目标。若要检查代码或使用开发板厂商的链接器，可让构建在链接前结束。
+
 ```bash
-verum build --target aarch64-linux-gnu
-verum build --target wasm32-wasi
-verum build --target aarch64-apple-darwin
+verum build --target aarch64-unknown-linux-gnu --emit-obj -o target/linux.o
+verum build --target thumbv7em-none-eabi --target-cpu cortex-m4 --emit-obj -o target/board.o
+verum build --target riscv32-unknown-elf --target-cpu generic-rv32 \
+  --target-features=+m,+c --emit-asm --output target/rv32.s
 ```
 
-`--target <triple>` 会直接透传给 LLVM —— CLI 不会按固定列表校验它，因此任何 LLVM 后端能够识别的三元组均可请求。目前已完成端到端验证（模块三元组、分平台运行时实现以及零未定义 libc 符号的链接目标文件）的目标包括：`x86_64-unknown-linux-gnu`、`aarch64-unknown-linux-gnu`、`x86_64-apple-darwin`、`aarch64-apple-darwin` 和 `x86_64-pc-windows-msvc`。其他三元组——`wasm32-*`、`riscv64gc-*` 以及嵌入式目标——预期基于相同机制工作，但尚未逐一完成独立验证。
+要用 `verum build --target thumbv7em-none-eabi` 链接静态 ELF 固件映像，请在 `Verum.toml` 中指定开发板所需的两个文件。相对路径以清单所在目录为基准。
 
-**`verum` 不捆绑 sysroot、交叉链接器或平台 SDK。** 最终链接需要单独安装目标平台自身的工具链——具体要求以及 `verum.toml` 中 `[cross_compile]` 当前支持和尚不支持的内容，请参阅[安装 → 交叉编译 Verum 程序](/zh/docs/getting-started/installation#cross-compiling-verum-programs)。
+```toml
+[linker]
+use_lld = true
+linker_script = "board.ld"
+startup_object = "startup.o"
+entry_point = "Reset_Handler"
+```
+
+`board.ld` 定义内存布局。可重定位目标文件 `startup.o` 必须与目标平台匹配，导出复位处理程序，并在可执行节中引用 `verum_main`。通过 `entry_point` 指定该处理程序，或在脚本中使用 `ENTRY(Reset_Handler)`。对于 Thumb，入口地址的第 0 位必须为 1。
+
+使用内置的 ELF 链接器 LLD，并取消设置环境变量 `VERUM_USE_SYSTEM_LINKER`。请勿指定库、搜索路径、导出符号、`extra_flags`、链接时优化（LTO）或 `--strip`。链接时会检查 ELF 结构。请在开发板上测试启动和内存初始化。
+
+[安装 → 交叉编译 Verum 程序](/zh/docs/getting-started/installation#cross-compiling-verum-programs)
 
 ## 构建脚本——刻意不提供 {#build-scripts-there-are-none-on-purpose}
 
@@ -164,17 +179,20 @@ strip = true
 当需要逐步检查编译器输出时：
 
 ```bash
-verum build --emit-asm      # → target/*.s       （特定目标平台的汇编）
-verum build --emit-llvm     # → target/*.ll      （可读的 LLVM IR）
-verum build --emit-bc       # → target/*.bc      （LLVM 位码，供外部 LTO 使用）
+verum build --emit-obj -o target/program.o
+verum build --emit-asm --output target/program.s
+verum build --emit-llvm     # → *.ll      （可读的 LLVM IR）
+verum build --emit-bc       # → *.bc      （LLVM 位码，供外部 LTO 使用）
 verum build --emit-types    # → 源码同目录 *.vtyp （受限类型快照）
-verum build --emit-vbc      # → target/*.vbc.txt （VBC 反汇编）
+verum build --emit-vbc      # → *.vbc.txt （VBC 反汇编）
 verum build --keep-temps    # 构建完成后不删除临时文件
 ```
 
-`--emit-types` 会在输入源文件旁导出可选的 `.vtyp` 快照。其源码提取器支持一组受限的显式类型注解。对于无法保留的契约——包括泛型或依赖上下文的声明、推导返回类型以及导入声明的身份——它会报错。隐式 prelude 也属于导入，因此使用它的普通模块尚不受此导出器支持。导出错误绝不能被视为成功的快照。标准库 VBC（Verum 字节码）归档及其类型检查元数据使用单独的格式。
+省略 `-o` 或 `--output` 时，单文件构建会在源文件旁生成 `.o` 或 `.s`。对于项目，`--emit-obj` 生成 `target/debug/<cog>.o` 或 `target/release/<cog>.o`，`--emit-asm` 则在与 `src/` 目录同级的位置生成 `src.s`。
 
-以上标志可任意组合传入；每个标志彼此独立。设置这些标志后将取代输出二进制文件（例如仅传入 `--emit-llvm` 的构建会在原生代码生成阶段之前停止）。
+`--emit-obj` 和 `--emit-asm` 都会让构建在链接前结束。请将 `--emit-obj` 与 `--emit-asm`、`--emit-llvm`、`--emit-bc`、`--emit-vbc` 分开使用。指定 `--emit-llvm` 或 `--emit-bc` 后，构建仍可能继续执行链接。
+
+`--emit-types` 会在输入源文件旁导出可选的 `.vtyp` 快照。其源码提取器支持一组受限的显式类型注解。对于无法保留的契约——包括泛型或依赖上下文的声明、推导返回类型以及导入声明的身份——它会报错。隐式 prelude 也属于导入，因此使用它的普通模块尚不受此导出器支持。导出错误绝不能被视为成功的快照。标准库 VBC（Verum 字节码）归档及其类型检查元数据使用单独的格式。
 
 ## 降级即构建错误 {#degradation-is-a-build-error}
 

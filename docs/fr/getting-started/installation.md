@@ -4,7 +4,7 @@ title: Installation
 description: "Vérifier la disponibilité de la version stable, installer une version dev pour Linux, macOS ou Windows ou compiler Verum à partir des sources."
 locale: "fr"
 canonicalId: "getting-started/installation"
-canonicalSha256: "dc3be95149741f68"
+canonicalSha256: "3ea24fad92ff67ed"
 slug: "/fr/docs/getting-started/installation"
 ---
 
@@ -453,27 +453,16 @@ les choix pris en charge par votre binaire installé.
 
 ## Compilation croisée des programmes Verum {#cross-compiling-verum-programs}
 
-Le compilateur accepte un drapeau `--target <triple>` sur `verum build` qui
-transmet directement le triplet au générateur de code LLVM :
+Dans un projet, `--target`, `--target-cpu` et `--target-features` remplacent indépendamment les champs correspondants de `[llvm]`. La section `[cross_compile]` ne définit ni cible, ni sysroot, ni éditeur de liens.
+
+Avec `--emit-obj`, vous pouvez examiner un fichier objet relogeable avant l’édition de liens. L’exemple WASI s’arrête à la production de l’objet. Pour obtenir un module exécutable, effectuez une édition de liens séparée avec le code de démarrage approprié.
 
 ```bash
-verum build --target aarch64-unknown-linux-gnu
-verum build --target x86_64-apple-darwin --release
+verum build --target aarch64-unknown-linux-gnu --emit-obj -o target/linux.o
+verum build --target wasm32-wasi --emit-obj -o target/wasi.o
 ```
 
-La CLI ne fournit pas de commandes `verum target list`, `verum target add` ni
-`verum sdk install`. En pratique, cela signifie :
-
-- La chaîne du triplet n’est pas validée par la CLI — vous recevrez des
-  erreurs de LLVM si vous passez un triplet inconnu du backend.
-- L’édition de liens finale nécessite les outils de la plateforme (`ld`, `lld`
-  ou l’éditeur de liens de la plateforme) ainsi que tout SDK/sysroot requis
-  par cette cible. Ceux-ci ne sont pas fournis par `verum` ; installez-les
-  via le gestionnaire de paquets de votre système ou votre configuration
-  habituelle de compilation croisée.
-- Pour l’embarqué / WASM, configurez `[cross_compile]` et `[llvm]` dans
-  votre `verum.toml` (voir ci-dessous) afin d’épingler le CPU cible et les
-  fonctionnalités.
+Un fichier ELF statique sans système d’exploitation requiert un script d’édition de liens et un fichier objet de démarrage propres à la carte. Voir [Compilation croisée](/fr/docs/tooling/build-system#cross-compilation).
 
 ## Manifeste de projet (`verum.toml`) {#project-manifest-verum-toml}
 
@@ -498,9 +487,9 @@ default_strategy = "static"      # runtime | static | fast | formal | proof | th
 solver_timeout_ms = 5000
 
 [llvm]
-target_triple  = "x86_64-unknown-linux-gnu"  # optionnel — remplace l’hôte
-target_cpu     = "native"
-target_features = []
+# target_triple = "riscv32-unknown-elf"
+# target_cpu = "generic-rv32"
+# target_features = "+m,+c"
 
 [build]
 # paramètres de compilation

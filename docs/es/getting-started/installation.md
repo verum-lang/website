@@ -4,7 +4,7 @@ title: Instalación
 description: "Consulta la disponibilidad de la versión estable, instala una compilación dev para Linux, macOS o Windows o compila Verum desde el código fuente."
 locale: "es"
 canonicalId: "getting-started/installation"
-canonicalSha256: "dc3be95149741f68"
+canonicalSha256: "3ea24fad92ff67ed"
 slug: "/es/docs/getting-started/installation"
 ---
 
@@ -460,27 +460,16 @@ comprobar las opciones compatibles con tu binario instalado.
 
 ## Compilación cruzada de programas Verum {#cross-compiling-verum-programs}
 
-El compilador acepta una bandera `--target <triple>` en `verum build`
-que pasa el triple directamente al generador de código LLVM:
+En los proyectos, `--target`, `--target-cpu` y `--target-features` sustituyen por separado los campos correspondientes de `[llvm]`. La sección `[cross_compile]` no selecciona el destino, el sysroot ni el enlazador.
+
+Usa `--emit-obj` para examinar un objeto reubicable antes del enlace. El ejemplo de WASI termina al generar el objeto. Para obtener un módulo ejecutable, enlázalo por separado con el código de arranque adecuado.
 
 ```bash
-verum build --target aarch64-unknown-linux-gnu
-verum build --target x86_64-apple-darwin --release
+verum build --target aarch64-unknown-linux-gnu --emit-obj -o target/linux.o
+verum build --target wasm32-wasi --emit-obj -o target/wasi.o
 ```
 
-La CLI no ofrece los comandos `verum target list`, `verum target add` ni
-`verum sdk install`. En la práctica, esto significa que:
-
-- La CLI no valida la cadena del triple: recibirás errores de LLVM si
-  pasas un triple que el backend no conoce.
-- El enlazado final requiere herramientas de plataforma (`ld`, `lld` o
-  el enlazador de la plataforma) y cualquier SDK/sysroot que ese objetivo
-  necesite. Estos no los proporciona `verum`; instálalos mediante el
-  gestor de paquetes de tu sistema o la configuración habitual de
-  compilación cruzada.
-- Para embebido / WASM, configura `[cross_compile]` y `[llvm]` en tu
-  `verum.toml` (ver más abajo) para fijar la CPU y las características
-  de destino.
+Un ELF estático sin sistema operativo requiere un script de enlace y un archivo objeto de arranque específicos de la placa. Consulta [Compilación cruzada](/es/docs/tooling/build-system#cross-compilation).
 
 ## Manifiesto del proyecto (`verum.toml`) {#project-manifest-verum-toml}
 
@@ -505,9 +494,9 @@ default_strategy = "static"      # runtime | static | fast | formal | proof | th
 solver_timeout_ms = 5000
 
 [llvm]
-target_triple  = "x86_64-unknown-linux-gnu"  # opcional — anula el host
-target_cpu     = "native"
-target_features = []
+# target_triple = "riscv32-unknown-elf"
+# target_cpu = "generic-rv32"
+# target_features = "+m,+c"
 
 [build]
 # ajustes en tiempo de compilación

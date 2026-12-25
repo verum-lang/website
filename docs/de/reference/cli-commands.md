@@ -4,7 +4,7 @@ title: CLI-Befehle
 description: "Verum-Dokumentation: CLI-Befehle."
 locale: "de"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "96c507b8d3a68975"
+canonicalSha256: "8175476da94b581b"
 slug: "/de/docs/reference/cli-commands"
 ---
 
@@ -49,13 +49,15 @@ Flags:
 
 ### `verum build` {#verum-build}
 
-Kompiliert das Projekt.
+`verum build [PATH]` kompiliert ein Projekt oder eine einzelne `.vr`-Datei. Ohne `PATH` wird das aktuelle Projekt gebaut.
 
 Flags:
 - `--profile <NAME>` — Build-Profilname.
 - `--refs <managed|checked|mixed>` — Referenzsicherheitsmodus (`managed`, `checked` oder `mixed`).
 - `--release` — Release-Profil.
 - `--target <triple>` — Cross-Kompilierung.
+- `--target-cpu <CPU>` — Prozessormodell für das Ziel wählen. Wählen Sie bei einem AVR-Board den zum Mikrocontroller passenden Prozessortyp, etwa `atmega328p`.
+- `--target-features <FEATURES>` — Merkmale mit `+` oder `-` ein- oder ausschalten und durch Kommas ohne Leerzeichen trennen. Bei führendem Minus `=` verwenden. Die beiden Optionen überschreiben `[llvm].target_cpu` und `[llvm].target_features` unabhängig voneinander.
 - `--features <list>` — aktiviert Features.
 - `--all-features`, `--no-default-features`.
 - `-j <N>` / `--jobs <N>` — parallele Jobs.
@@ -64,7 +66,10 @@ Flags:
   (`runtime | static | formal | fast | thorough | certified | synthesize`).
 - `--smt-stats` — gibt Verifikations-Routing-Telemetrie nach der Kompilierung aus.
 - `--lto <thin|full>`, `--static-link`, `--strip`, `--strip-debug`.
-- `--emit-asm`, `--emit-llvm`, `--emit-bc`, `--emit-types`, `--emit-vbc`.
+- `--emit-obj` — Eine verschiebbare Objektdatei (`.o`) ohne Linken erzeugen. Unvereinbar mit `--emit-asm`, `--emit-llvm`, `--emit-bc` und `--emit-vbc`.
+- `--emit-asm` — Assemblercode (`.s`) für das gewählte Ziel ohne Linken ausgeben.
+- `-o <FILE>` / `--output <FILE>` — Die Ausgabedatei festlegen, nur mit `--emit-obj` oder `--emit-asm`. Der Pfad muss vom Eingabepfad abweichen. Relative Pfade beziehen sich auf das Aufrufverzeichnis.
+- `--emit-llvm`, `--emit-bc`, `--emit-types`, `--emit-vbc`.
 - `--windows-subsystem <console|gui>` — Windows-PE-Subsystem (Standard `console` oder `gui`; auf Nicht-Windows-Zielen ignoriert).
 - `--keep-temps` — behält Zwischenartefakte bei.
 - `--deny-warnings`, `--strict-intrinsics`, `--strict-codegen`, `--lenient`.

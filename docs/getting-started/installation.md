@@ -432,25 +432,16 @@ the choices supported by your installed binary.
 
 ## Cross-compiling Verum programs
 
-The compiler accepts a `--target <triple>` flag on `verum build`
-that passes the triple straight through to the LLVM code generator:
+For projects, `--target`, `--target-cpu` and `--target-features` override the corresponding `[llvm]` fields independently. `[cross_compile]` does not select a target, sysroot or linker.
+
+Use `--emit-obj` to inspect a relocatable object before linking. The WASI example stops at object emission. A runnable module requires a separate link step with the appropriate startup code.
 
 ```bash
-verum build --target aarch64-unknown-linux-gnu
-verum build --target x86_64-apple-darwin --release
+verum build --target aarch64-unknown-linux-gnu --emit-obj -o target/linux.o
+verum build --target wasm32-wasi --emit-obj -o target/wasi.o
 ```
 
-The CLI does not provide `verum target list`, `verum target add`, or
-`verum sdk install` commands. What this means in practice:
-
-- The triple string is not validated by the CLI — you get errors
-  from LLVM if you pass a triple the backend does not know about.
-- Final linking requires platform tooling (`ld`, `lld`, or the
-  platform's linker) and any SDK/sysroot that target needs. Those
-  are not provided by `verum`; install them through your system
-  package manager or the usual cross-compile setup.
-- For embedded / WASM, set `[cross_compile]` and `[llvm]` in your
-  `verum.toml` (see below) to pin the target CPU and features.
+A static bare-metal ELF requires a board linker script and a startup object. See [Cross-compilation](/docs/tooling/build-system#cross-compilation).
 
 ## Project manifest (`verum.toml`)
 
@@ -475,9 +466,9 @@ default_strategy = "static"      # runtime | static | fast | formal | proof | th
 solver_timeout_ms = 5000
 
 [llvm]
-target_triple  = "x86_64-unknown-linux-gnu"  # optional — overrides host
-target_cpu     = "native"
-target_features = []
+# target_triple = "riscv32-unknown-elf"
+# target_cpu = "generic-rv32"
+# target_features = "+m,+c"
 
 [build]
 # build-time knobs

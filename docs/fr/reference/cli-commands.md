@@ -4,7 +4,7 @@ title: Commandes CLI
 description: "Documentation Verum : Commandes CLI."
 locale: "fr"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "96c507b8d3a68975"
+canonicalSha256: "8175476da94b581b"
 slug: "/fr/docs/reference/cli-commands"
 ---
 
@@ -49,13 +49,15 @@ Options :
 
 ### `verum build` {#verum-build}
 
-Compile le projet.
+`verum build [PATH]` compile un projet ou un seul fichier `.vr`. Omettez `PATH` pour compiler le projet courant.
 
 Options :
 - `--profile <NAME>` — nom du profil de compilation.
 - `--refs <managed|checked|mixed>` — mode de sûreté des références (`managed`, `checked` ou `mixed`).
 - `--release` — profil release.
 - `--target <triple>` — compilation croisée.
+- `--target-cpu <CPU>` — Sélectionne le modèle de processeur cible. Pour une carte AVR, choisissez le modèle du microcontrôleur installé, par exemple `atmega328p`.
+- `--target-features <FEATURES>` — Séparez les fonctionnalités par des virgules sans espaces et préfixez-les par `+` ou `-` pour les activer ou les désactiver. Utilisez `=` si la valeur commence par un signe moins. Ces deux options remplacent indépendamment `[llvm].target_cpu` et `[llvm].target_features`.
 - `--features <list>` — active des fonctionnalités.
 - `--all-features`, `--no-default-features`.
 - `-j <N>` / `--jobs <N>` — tâches en parallèle.
@@ -64,7 +66,10 @@ Options :
   (`runtime | static | formal | fast | thorough | certified | synthesize`).
 - `--smt-stats` — affiche la télémétrie de routage de la vérification après la compilation.
 - `--lto <thin|full>`, `--static-link`, `--strip`, `--strip-debug`.
-- `--emit-asm`, `--emit-llvm`, `--emit-bc`, `--emit-types`, `--emit-vbc`.
+- `--emit-obj` — Génère un fichier objet relogeable (`.o`) sans édition de liens. Incompatible avec `--emit-asm`, `--emit-llvm`, `--emit-bc` et `--emit-vbc`.
+- `--emit-asm` — Produit le code assembleur (`.s`) de la cible choisie sans édition de liens.
+- `-o <FILE>` / `--output <FILE>` — Indique le fichier de sortie uniquement avec `--emit-obj` ou `--emit-asm`. Utilisez un chemin distinct de celui de l’entrée. Les chemins relatifs partent du répertoire d’où vous lancez la commande.
+- `--emit-llvm`, `--emit-bc`, `--emit-types`, `--emit-vbc`.
 - `--windows-subsystem <console|gui>` — sous-système PE Windows (`console` par défaut ou `gui` ; ignoré sur les cibles non Windows).
 - `--keep-temps` — conserve les artefacts intermédiaires.
 - `--deny-warnings`, `--strict-intrinsics`, `--strict-codegen`, `--lenient`.

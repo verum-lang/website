@@ -45,13 +45,15 @@ Flags:
 
 ### `verum build`
 
-Compile the project.
+`verum build [PATH]` compiles a project or a single `.vr` file. Omit `PATH` to build the current project.
 
 Flags:
 - `--profile <NAME>` — build profile name.
 - `--refs <managed|checked|mixed>` — reference safety mode (`managed`, `checked`, or `mixed`).
 - `--release` — release profile.
 - `--target <triple>` — cross-compile.
+- `--target-cpu <CPU>` — Select a CPU model for the target. For an AVR board, choose the CPU that matches its microcontroller, for example `atmega328p`.
+- `--target-features <FEATURES>` — Use comma-separated `+` or `-` switches without spaces. Use `=` for a leading minus. These two flags override `[llvm].target_cpu` and `[llvm].target_features` independently.
 - `--features <list>` — enable features.
 - `--all-features`, `--no-default-features`.
 - `-j <N>` / `--jobs <N>` — parallel jobs.
@@ -60,7 +62,10 @@ Flags:
   (`runtime | static | formal | fast | thorough | certified | synthesize`).
 - `--smt-stats` — print verification routing telemetry after compilation.
 - `--lto <thin|full>`, `--static-link`, `--strip`, `--strip-debug`.
-- `--emit-asm`, `--emit-llvm`, `--emit-bc`, `--emit-types`, `--emit-vbc`.
+- `--emit-obj` — Write a relocatable object (`.o`) without linking. Incompatible with `--emit-asm`, `--emit-llvm`, `--emit-bc` and `--emit-vbc`.
+- `--emit-asm` — Write assembly (`.s`) for the selected target without linking.
+- `-o <FILE>` / `--output <FILE>` — Set the output file for `--emit-obj` or `--emit-asm` only. Choose a path distinct from the input. Relative paths use the directory where you invoked the command.
+- `--emit-llvm`, `--emit-bc`, `--emit-types`, `--emit-vbc`.
 - `--windows-subsystem <console|gui>` — Windows PE subsystem (`console` default or `gui`; ignored on non-Windows targets).
 - `--keep-temps` — keep intermediate artefacts.
 - `--deny-warnings`, `--strict-intrinsics`, `--strict-codegen`, `--lenient`.

@@ -4,7 +4,7 @@ title: Установка
 description: "Как узнать, доступна ли стабильная версия Verum, установить сборку dev для Linux, macOS или Windows и собрать Verum из исходников."
 locale: "ru"
 canonicalId: "getting-started/installation"
-canonicalSha256: "dc3be95149741f68"
+canonicalSha256: "3ea24fad92ff67ed"
 slug: "/ru/docs/getting-started/installation"
 ---
 
@@ -439,25 +439,16 @@ verum completions powershell >> $PROFILE
 
 ## Кросс-компиляция программ на Verum {#cross-compiling-verum-programs}
 
-Компилятор принимает флаг `--target <triple>` в команде `verum build`,
-который передаёт триплет напрямую в генератор кода LLVM:
+В проекте `--target`, `--target-cpu` и `--target-features` по отдельности переопределяют соответствующие поля `[llvm]`. Секция `[cross_compile]` не задаёт целевую платформу, sysroot или компоновщик.
+
+Флаг `--emit-obj` позволяет изучить перемещаемый объектный файл до компоновки. В примере для WASI сборка завершается созданием объекта. Для запуска модуля нужна отдельная компоновка с подходящим стартовым кодом.
 
 ```bash
-verum build --target aarch64-unknown-linux-gnu
-verum build --target x86_64-apple-darwin --release
+verum build --target aarch64-unknown-linux-gnu --emit-obj -o target/linux.o
+verum build --target wasm32-wasi --emit-obj -o target/wasi.o
 ```
 
-CLI не предоставляет команд `verum target list`, `verum target add` и
-`verum sdk install`. На практике это означает:
-
-- Строка триплета не валидируется на уровне CLI — если вы передадите триплет,
-  неизвестный бэкенду, ошибку выдаст LLVM.
-- Финальная компоновка требует платформенного инструментария (`ld`, `lld` или
-  компоновщика целевой платформы) и любого SDK/sysroot, нужного этой платформе.
-  Они не поставляются вместе с `verum`; установите их через системный менеджер
-  пакетов или стандартную настройку кросс-компиляции.
-- Для embedded / WASM задайте `[cross_compile]` и `[llvm]` в `verum.toml`
-  (см. ниже), чтобы зафиксировать целевой CPU и его возможности.
+Для статического ELF без ОС нужны скрипт компоновки и стартовый объектный файл платы. См. раздел [Кросс-компиляция](/ru/docs/tooling/build-system#cross-compilation).
 
 ## Манифест проекта (`verum.toml`) {#project-manifest-verum-toml}
 
@@ -482,9 +473,9 @@ default_strategy = "static"      # runtime | static | fast | formal | proof | th
 solver_timeout_ms = 5000
 
 [llvm]
-target_triple  = "x86_64-unknown-linux-gnu"  # необязательно — переопределяет хост
-target_cpu     = "native"
-target_features = []
+# target_triple = "riscv32-unknown-elf"
+# target_cpu = "generic-rv32"
+# target_features = "+m,+c"
 
 [build]
 # параметры сборки

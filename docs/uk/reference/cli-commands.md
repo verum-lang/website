@@ -4,7 +4,7 @@ title: Команди CLI
 description: "Документація Verum: Команди CLI."
 locale: "uk"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "96c507b8d3a68975"
+canonicalSha256: "8175476da94b581b"
 slug: "/uk/docs/reference/cli-commands"
 ---
 
@@ -49,13 +49,15 @@ slug: "/uk/docs/reference/cli-commands"
 
 ### `verum build` {#verum-build}
 
-Скомпілювати проєкт.
+`verum build [PATH]` компілює проєкт або окремий файл `.vr`. Без `PATH` команда збирає поточний проєкт.
 
 Прапорці:
 - `--profile <NAME>` — назва профілю збирання.
 - `--refs <managed|checked|mixed>` — режим безпеки посилань (`managed`, `checked` або `mixed`).
 - `--release` — профіль релізу.
 - `--target <triple>` — крос-компіляція.
+- `--target-cpu <CPU>` — Вибрати модель цільового процесора. Для плати AVR вкажіть модель установленого мікроконтролера, наприклад `atmega328p`.
+- `--target-features <FEATURES>` — Перелічіть через кому без пробілів можливості з префіксами `+` або `-` для ввімкнення чи вимкнення. Якщо значення починається з мінуса, використовуйте `=`. Прапорці моделі й можливостей незалежно перевизначають `[llvm].target_cpu` і `[llvm].target_features`.
 - `--features <list>` — увімкнути можливості (features).
 - `--all-features`, `--no-default-features`.
 - `-j <N>` / `--jobs <N>` — кількість паралельних завдань.
@@ -64,7 +66,10 @@ slug: "/uk/docs/reference/cli-commands"
   (`runtime | static | formal | fast | thorough | certified | synthesize`).
 - `--smt-stats` — вивести телеметрію маршрутизації верифікації після компіляції.
 - `--lto <thin|full>`, `--static-link`, `--strip`, `--strip-debug`.
-- `--emit-asm`, `--emit-llvm`, `--emit-bc`, `--emit-types`, `--emit-vbc`.
+- `--emit-obj` — Створити переміщуваний об’єктний файл (`.o`) без компонування. Несумісний із `--emit-asm`, `--emit-llvm`, `--emit-bc` та `--emit-vbc`.
+- `--emit-asm` — Зберегти асемблерний код (`.s`) для вибраної платформи без компонування.
+- `-o <FILE>` / `--output <FILE>` — Вказати вихідний файл лише для `--emit-obj` або `--emit-asm`. Виберіть шлях, відмінний від шляху до вхідного файлу. Відносний шлях відлічується від каталогу, з якого запущено команду.
+- `--emit-llvm`, `--emit-bc`, `--emit-types`, `--emit-vbc`.
 - `--windows-subsystem <console|gui>` — підсистема Windows PE (типово `console` або `gui`; ігнорується на цілях, відмінних від Windows).
 - `--keep-temps` — зберігати проміжні артефакти.
 - `--deny-warnings`, `--strict-intrinsics`, `--strict-codegen`, `--lenient`.

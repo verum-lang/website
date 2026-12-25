@@ -55,27 +55,30 @@ Typical re-build after a one-line edit: ~200 ms for a 50 K-LOC project.
 
 ## Cross-compilation
 
+`--target <triple>` selects the code generation target and overrides `[llvm].target_triple` in `Verum.toml`. The default is the host. Setting `[linker].target` alone cannot retarget the compiler. Linking an executable also requires a compatible linker. To inspect the output or use a board vendor’s linker, stop before linking.
+
 ```bash
-verum build --target aarch64-linux-gnu
-verum build --target wasm32-wasi
-verum build --target aarch64-apple-darwin
+verum build --target aarch64-unknown-linux-gnu --emit-obj -o target/linux.o
+verum build --target thumbv7em-none-eabi --target-cpu cortex-m4 --emit-obj -o target/board.o
+verum build --target riscv32-unknown-elf --target-cpu generic-rv32 \
+  --target-features=+m,+c --emit-asm --output target/rv32.s
 ```
 
-`--target <triple>` is passed straight through to LLVM — the CLI does
-not validate it against a fixed list, so any triple LLVM's backend
-recognises can be requested. Verified end-to-end (module triple,
-per-platform runtime bodies, and a linked object carrying zero
-undefined libc symbols) for `x86_64-unknown-linux-gnu`,
-`aarch64-unknown-linux-gnu`, `x86_64-apple-darwin`,
-`aarch64-apple-darwin`, and `x86_64-pc-windows-msvc`. Other triples —
-`wasm32-*`, `riscv64gc-*`, the embedded targets — are expected to work
-on the same mechanism but have not been individually verified.
+To link a static ELF firmware image with `verum build --target thumbv7em-none-eabi`, supply both board files in `Verum.toml`. Relative paths start at the manifest directory.
 
-**`verum` does not bundle sysroots, cross-linkers, or platform SDKs.**
-Final linking needs the target's own toolchain installed separately —
-see [Installation → Cross-compiling Verum programs](/docs/getting-started/installation#cross-compiling-verum-programs)
-for what that requires and what `[cross_compile]` in `verum.toml` does
-and does not do today.
+```toml
+[linker]
+use_lld = true
+linker_script = "board.ld"
+startup_object = "startup.o"
+entry_point = "Reset_Handler"
+```
+
+`board.ld` describes the memory layout. The relocatable `startup.o` must match the target, export the reset handler and reference `verum_main` from executable code. Set `entry_point` to that handler or specify `ENTRY(Reset_Handler)` in the script. Thumb entry addresses require bit 0 set.
+
+Use the built-in ELF LLD and unset `VERUM_USE_SYSTEM_LINKER`. Omit libraries, search paths, exports, `extra_flags`, linker LTO and `--strip`. A successful link checks the ELF structure. Test startup and memory initialization on the board.
+
+[Installation → Cross-compiling Verum programs](/docs/getting-started/installation#cross-compiling-verum-programs)
 
 ## Build scripts — there are none, on purpose
 
@@ -192,13 +195,18 @@ Precedence for a given build: `CLI flag > [profile.<active>.linker] >
 When you need to inspect the compiler's output step by step:
 
 ```bash
-verum build --emit-asm      # → target/*.s     (target-specific assembly)
-verum build --emit-llvm     # → target/*.ll    (LLVM IR, human-readable)
-verum build --emit-bc       # → target/*.bc    (LLVM bitcode, for external LTO)
+verum build --emit-obj -o target/program.o
+verum build --emit-asm --output target/program.s
+verum build --emit-llvm     # → *.ll    (LLVM IR, human-readable)
+verum build --emit-bc       # → *.bc    (LLVM bitcode, for external LTO)
 verum build --emit-types    # → source-adjacent *.vtyp (restricted type snapshot)
-verum build --emit-vbc      # → target/*.vbc.txt (VBC disassembly)
+verum build --emit-vbc      # → *.vbc.txt (VBC disassembly)
 verum build --keep-temps    # don't delete scratch files after build
 ```
+
+Without `-o` or `--output`, a single file produces a sibling `.o` or `.s`. For projects, `--emit-obj` writes `target/debug/<cog>.o` or `target/release/<cog>.o` and `--emit-asm` writes `src.s` beside the `src/` directory.
+
+`--emit-obj` and `--emit-asm` each stop before linking. Run `--emit-obj` separately from `--emit-asm`, `--emit-llvm`, `--emit-bc` and `--emit-vbc`. `--emit-llvm` and `--emit-bc` can continue to the link step.
 
 `--emit-types` exports an optional `.vtyp` snapshot beside the input source.
 Its source extractor supports a restricted set of explicit type annotations.
@@ -208,10 +216,6 @@ identities. The implicit prelude is also an import, so ordinary modules using
 it are not yet supported by this exporter. An export error must not be treated
 as a successful snapshot. Standard-library VBC archives and their typechecking
 metadata use separate formats.
-
-Any combination can be passed; each flag is independent. These replace
-the output binary when set (a build that only emits `--emit-llvm`
-stops before the native codegen stage).
 
 ## Degradation is a build error
 

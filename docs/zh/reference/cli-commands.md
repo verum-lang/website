@@ -4,7 +4,7 @@ title: "CLI 命令"
 description: "Verum 文档：CLI 命令。"
 locale: "zh"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "96c507b8d3a68975"
+canonicalSha256: "8175476da94b581b"
 slug: "/zh/docs/reference/cli-commands"
 ---
 
@@ -48,13 +48,15 @@ slug: "/zh/docs/reference/cli-commands"
 
 ### `verum build` {#verum-build}
 
-编译项目。
+`verum build [PATH]` 编译项目或单个 `.vr` 文件。省略 `PATH` 时构建当前项目。
 
 标志：
 - `--profile <NAME>` — 构建配置档名称。
 - `--refs <managed|checked|mixed>` — 引用安全模式（`managed`、`checked` 或 `mixed`）。
 - `--release` — 发布配置档（release profile）。
 - `--target <triple>` — 交叉编译。
+- `--target-cpu <CPU>` — 选择目标 CPU 型号。对于 AVR 开发板，请选择与板载微控制器匹配的型号，例如 `atmega328p`。
+- `--target-features <FEATURES>` — 用逗号分隔各项特性，不加空格，添加 `+` 或 `-` 前缀以启用或禁用。若值以减号开头，请使用 `=`。这两个选项分别覆盖 `[llvm].target_cpu` 和 `[llvm].target_features`，互不影响。
 - `--features <list>` — 启用特性。
 - `--all-features`、`--no-default-features`。
 - `-j <N>` / `--jobs <N>` — 并行任务数。
@@ -62,7 +64,10 @@ slug: "/zh/docs/reference/cli-commands"
 - `--verify <strategy>` — 覆盖验证策略（`runtime | static | formal | fast | thorough | certified | synthesize`）。
 - `--smt-stats` — 编译完成后打印验证路由遥测数据。
 - `--lto <thin|full>`、`--static-link`、`--strip`、`--strip-debug`。
-- `--emit-asm`、`--emit-llvm`、`--emit-bc`、`--emit-types`、`--emit-vbc`。
+- `--emit-obj` — 生成可重定位目标文件（`.o`），跳过链接。不能与 `--emit-asm`、`--emit-llvm`、`--emit-bc` 或 `--emit-vbc` 同时使用。
+- `--emit-asm` — 生成所选目标平台的汇编代码（`.s`），跳过链接。
+- `-o <FILE>` / `--output <FILE>` — 仅在使用 `--emit-obj` 或 `--emit-asm` 时指定输出文件。输出路径必须与输入路径不同。相对路径以运行命令时的工作目录为基准。
+- `--emit-llvm`、`--emit-bc`、`--emit-types`、`--emit-vbc`。
 - `--windows-subsystem <console|gui>` — Windows PE 子系统（默认 `console`，或 `gui`；在非 Windows 目标上忽略）。
 - `--keep-temps` — 保留中间产物。
 - `--deny-warnings`、`--strict-intrinsics`、`--strict-codegen`、`--lenient`。

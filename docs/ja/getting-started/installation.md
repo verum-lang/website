@@ -4,7 +4,7 @@ title: インストール
 description: "安定版の提供状況を確認し、Linux、macOS、Windows 向けの開発版をインストールする方法や、ソースから Verum をビルドする方法を紹介します。"
 locale: "ja"
 canonicalId: "getting-started/installation"
-canonicalSha256: "dc3be95149741f68"
+canonicalSha256: "3ea24fad92ff67ed"
 slug: "/ja/docs/getting-started/installation"
 ---
 
@@ -358,18 +358,16 @@ verum completions powershell >> $PROFILE
 
 ## Verum プログラムのクロスコンパイル {#cross-compiling-verum-programs}
 
-コンパイラは `verum build` で `--target <triple>` フラグを受け付け、指定されたトリプルをそのまま LLVM コード生成器へ渡します。
+プロジェクトでは `--target`、`--target-cpu`、`--target-features` がそれぞれ `[llvm]` の対応するフィールドを上書きします。`[cross_compile]` はターゲット、sysroot、リンカーを選択しません。
+
+リンクの前に再配置可能なオブジェクトを調べるには `--emit-obj` を使います。WASI の例ではオブジェクトの生成までを行います。実行可能なモジュールを作るには、適切な起動コードを使って別途リンクする必要があります。
 
 ```bash
-verum build --target aarch64-unknown-linux-gnu
-verum build --target x86_64-apple-darwin --release
+verum build --target aarch64-unknown-linux-gnu --emit-obj -o target/linux.o
+verum build --target wasm32-wasi --emit-obj -o target/wasi.o
 ```
 
-CLI には `verum target list`、`verum target add`、`verum sdk install` の各コマンドはありません。実務上これは次のことを意味します。
-
-- トリプル文字列は CLI によって検証されないため、バックエンドが認識しないトリプルを渡すと LLVM からエラーが出力されます。
-- 最終リンクには、プラットフォームのリンカ（`ld`、`lld`、またはプラットフォーム標準のリンカ）およびそのターゲットが必要とする SDK/sysroot が必要です。これらは `verum` には含まれないため、システムのパッケージマネージャや通常のクロスコンパイル環境構築手順を通じて導入してください。
-- 組み込み / WASM 向けには、`verum.toml` の `[cross_compile]` と `[llvm]`（下記参照）を設定してターゲット CPU と機能を固定してください。
+ベアメタル用の静的 ELF には、ボード専用のリンカースクリプトと起動オブジェクトが必要です。「[クロスコンパイル](/ja/docs/tooling/build-system#cross-compilation)」を参照してください。
 
 ## プロジェクトマニフェスト（`verum.toml`） {#project-manifest-verum-toml}
 
@@ -392,9 +390,9 @@ default_strategy = "static"      # runtime | static | fast | formal | proof | th
 solver_timeout_ms = 5000
 
 [llvm]
-target_triple  = "x86_64-unknown-linux-gnu"  # 任意 — ホスト設定を上書き
-target_cpu     = "native"
-target_features = []
+# target_triple = "riscv32-unknown-elf"
+# target_cpu = "generic-rv32"
+# target_features = "+m,+c"
 
 [build]
 # ビルド時の調整パラメータ

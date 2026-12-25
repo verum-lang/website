@@ -4,7 +4,7 @@ title: CLI コマンド
 description: "Verum ドキュメント: CLI コマンド。"
 locale: "ja"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "96c507b8d3a68975"
+canonicalSha256: "8175476da94b581b"
 slug: "/ja/docs/reference/cli-commands"
 ---
 
@@ -48,13 +48,15 @@ slug: "/ja/docs/reference/cli-commands"
 
 ### `verum build` {#verum-build}
 
-プロジェクトをコンパイルします。
+`verum build [PATH]` はプロジェクトまたは単一の `.vr` ファイルをコンパイルします。`PATH` を省略すると、現在のプロジェクトをビルドします。
 
 フラグ:
 - `--profile <NAME>` — ビルドプロファイル名を指定します。
 - `--refs <managed|checked|mixed>` — 参照安全モード（`managed`、`checked`、または `mixed`）を指定します。
 - `--release` — リリースプロファイルでビルドします。
 - `--target <triple>` — クロスコンパイルを行います。
+- `--target-cpu <CPU>` — ターゲットの CPU モデルを選びます。AVR ボードでは搭載されているマイクロコントローラーに合わせて `atmega328p` などのモデルを選びます。
+- `--target-features <FEATURES>` — 機能を空白を入れずにカンマで区切り、`+` または `-` を付けて有効化または無効化します。値がマイナスで始まる場合は `=` を使います。これらのオプションは `[llvm].target_cpu` と `[llvm].target_features` を個別に上書きします。
 - `--features <list>` — 機能フラグを有効化します。
 - `--all-features`、`--no-default-features`。
 - `-j <N>` / `--jobs <N>` — 並列ジョブ数を指定します。
@@ -63,7 +65,10 @@ slug: "/ja/docs/reference/cli-commands"
   （`runtime | static | formal | fast | thorough | certified | synthesize`）。
 - `--smt-stats` — コンパイル後に検証ルーティングのテレメトリを出力します。
 - `--lto <thin|full>`、`--static-link`、`--strip`、`--strip-debug`。
-- `--emit-asm`、`--emit-llvm`、`--emit-bc`、`--emit-types`、`--emit-vbc`。
+- `--emit-obj` — リンクせずに再配置可能なオブジェクトファイル（`.o`）を生成します。`--emit-asm`、`--emit-llvm`、`--emit-bc`、`--emit-vbc` とは併用できません。
+- `--emit-asm` — リンクせずに指定したターゲットのアセンブリコード（`.s`）を出力します。
+- `-o <FILE>` / `--output <FILE>` — `--emit-obj` または `--emit-asm` 使用時のみ出力ファイルを指定できます。入力と異なるパスを選んでください。相対パスはコマンド実行時の作業ディレクトリを基準にします。
+- `--emit-llvm`、`--emit-bc`、`--emit-types`、`--emit-vbc`。
 - `--windows-subsystem <console|gui>` — Windows PE サブシステム（デフォルトは `console`、または `gui`。Windows 以外のターゲットでは無視されます）。
 - `--keep-temps` — 中間生成物を保持します。
 - `--deny-warnings`、`--strict-intrinsics`、`--strict-codegen`、`--lenient`。

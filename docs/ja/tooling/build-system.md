@@ -4,7 +4,7 @@ title: ビルドシステム
 description: "Verum ドキュメント：ビルドシステム。"
 locale: "ja"
 canonicalId: "tooling/build-system"
-canonicalSha256: "bce2e3bae02ea545"
+canonicalSha256: "7ad4569d9e75f585"
 slug: "/ja/docs/tooling/build-system"
 ---
 
@@ -56,25 +56,30 @@ solver_timeout_ms = 10_000
 
 ## クロスコンパイル {#cross-compilation}
 
+`--target <triple>` はコード生成の対象を指定し、`Verum.toml` の `[llvm].target_triple` より優先されます。どちらも省略するとホスト環境が対象になります。`[linker].target` だけではコード生成の対象は変わりません。実行ファイルを作成するにはターゲットに対応したリンカーも必要です。コードを調べたり、ボードメーカーのリンカーを使ったりする場合は、リンクの前にビルドを終了します。
+
 ```bash
-verum build --target aarch64-linux-gnu
-verum build --target wasm32-wasi
-verum build --target aarch64-apple-darwin
+verum build --target aarch64-unknown-linux-gnu --emit-obj -o target/linux.o
+verum build --target thumbv7em-none-eabi --target-cpu cortex-m4 --emit-obj -o target/board.o
+verum build --target riscv32-unknown-elf --target-cpu generic-rv32 \
+  --target-features=+m,+c --emit-asm --output target/rv32.s
 ```
 
-`--target <triple>` はそのまま LLVM へ渡されます。CLI は固定リストに対する検証を行わないため、
-LLVM のバックエンドが認識できる任意のトリプルを指定可能です。エンドツーエンド（モジュールトリプル、
-プラットフォームごとのランタイム本体、および未定義の libc シンボルをゼロ個含むリンク済みオブジェクト）での
-検証は、`x86_64-unknown-linux-gnu`、`aarch64-unknown-linux-gnu`、`x86_64-apple-darwin`、
-`aarch64-apple-darwin`、`x86_64-pc-windows-msvc` で完了しています。その他のトリプル
-（`wasm32-*`、`riscv64gc-*`、組み込みターゲットなど）も同じ仕組みで動作することが期待されますが、
-個別には検証されていません。
+`verum build --target thumbv7em-none-eabi` で静的な ELF ファームウェアをリンクするには、ボード用の両方のファイルを `Verum.toml` に指定します。相対パスの起点はマニフェストのあるディレクトリです。
 
-**`verum` は sysroot、クロスリンカ、プラットフォーム SDK を同梱していません。**
-最終リンクにはターゲット固有のツールチェーンを別途インストールする必要があります。必要な環境や、
-`verum.toml` の `[cross_compile]` が現在できること・できないことについては、
+```toml
+[linker]
+use_lld = true
+linker_script = "board.ld"
+startup_object = "startup.o"
+entry_point = "Reset_Handler"
+```
+
+`board.ld` にはメモリマップを記述します。再配置可能な `startup.o` はターゲットに対応し、リセットハンドラーを公開し、実行可能セクションから `verum_main` を参照する必要があります。ハンドラーは `entry_point`、またはスクリプト内の `ENTRY(Reset_Handler)` で指定します。Thumb ではエントリーアドレスのビット 0 を 1 に設定します。
+
+組み込みの ELF リンカー LLD を使い、環境変数 `VERUM_USE_SYSTEM_LINKER` を解除します。ライブラリ、検索パス、エクスポート、`extra_flags`、リンク時の LTO、`--strip` は指定できません。リンク時に ELF 構造が検査されます。起動とメモリの初期化は実機で確認してください。
+
 [インストール → Verum プログラムのクロスコンパイル](/ja/docs/getting-started/installation#cross-compiling-verum-programs)
-を参照してください。
 
 ## ビルドスクリプト — 意図的に用意されていない仕組み {#build-scripts-there-are-none-on-purpose}
 
@@ -183,13 +188,18 @@ strip = true
 コンパイラの出力を段階ごとに検査したい場合に使用します：
 
 ```bash
-verum build --emit-asm      # → target/*.s     （ターゲット固有のアセンブリ）
-verum build --emit-llvm     # → target/*.ll    （人間可読な LLVM IR）
-verum build --emit-bc       # → target/*.bc    （外部 LTO 用の LLVM ビットコード）
+verum build --emit-obj -o target/program.o
+verum build --emit-asm --output target/program.s
+verum build --emit-llvm     # → *.ll    （人間可読な LLVM IR）
+verum build --emit-bc       # → *.bc    （外部 LTO 用の LLVM ビットコード）
 verum build --emit-types    # → ソースと同階層の *.vtyp（制限付き型スナップショット）
-verum build --emit-vbc      # → target/*.vbc.txt（VBC 逆アセンブリ）
+verum build --emit-vbc      # → *.vbc.txt（VBC 逆アセンブリ）
 verum build --keep-temps    # ビルド後に一時ファイルを削除しない
 ```
+
+`-o` または `--output` を省略すると、単一ファイルではソースと同じ場所に `.o` または `.s` が生成されます。プロジェクトでは `--emit-obj` は `target/debug/<cog>.o` または `target/release/<cog>.o` を、`--emit-asm` は `src/` ディレクトリと同じ階層に `src.s` を生成します。
+
+`--emit-obj` と `--emit-asm` はそれぞれリンク前にビルドを終了します。`--emit-obj` は `--emit-asm`、`--emit-llvm`、`--emit-bc`、`--emit-vbc` と別に実行してください。`--emit-llvm` または `--emit-bc` の場合はリンクまで進むことがあります。
 
 `--emit-types` は入力ソースの横にオプションの `.vtyp` スナップショットを出力します。
 そのソース抽出器がサポートするのは、明示的な型注釈の制限されたサブセットのみです。
@@ -198,10 +208,6 @@ verum build --keep-temps    # ビルド後に一時ファイルを削除しな�
 それを使用する通常のモジュールはまだこのエクスポーターではサポートされていません。エクスポートエラーを
 成功したスナップショットとして扱ってはなりません。標準ライブラリの VBC（Verum バイトコード）アーカイブと
 その型検査メタデータは別のフォーマットを使用します。
-
-任意の組み合わせを指定でき、各フラグは独立しています。これらのフラグを設定すると通常の出力バイナリの
-生成は置き換えられます（たとえば `--emit-llvm` のみを指定したビルドはネイティブコード生成ステージの
-手前で停止します）。
 
 ## 縮退はビルドエラーとなる {#degradation-is-a-build-error}
 

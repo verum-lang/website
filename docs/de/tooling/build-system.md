@@ -4,7 +4,7 @@ title: "Build-System"
 description: "Verum-Dokumentation: Build-System."
 locale: "de"
 canonicalId: "tooling/build-system"
-canonicalSha256: "bce2e3bae02ea545"
+canonicalSha256: "7ad4569d9e75f585"
 slug: "/de/docs/tooling/build-system"
 ---
 
@@ -60,27 +60,30 @@ Typischer Neu-Build nach einer einzeiligen Änderung: ~200 ms für ein 50-KLOC-P
 
 ## Cross-Kompilierung {#cross-compilation}
 
+`--target <triple>` wählt das Ziel für die Codegenerierung und hat Vorrang vor `[llvm].target_triple` in `Verum.toml`. `[linker].target` allein ändert das Ziel der Codegenerierung nicht. Standard ist die Hostplattform. Für eine ausführbare Datei muss auch der Linker das Ziel unterstützen. Um den Code zu untersuchen oder den Linker des Boardherstellers zu verwenden, beenden Sie den Build vor dem Linken.
+
 ```bash
-verum build --target aarch64-linux-gnu
-verum build --target wasm32-wasi
-verum build --target aarch64-apple-darwin
+verum build --target aarch64-unknown-linux-gnu --emit-obj -o target/linux.o
+verum build --target thumbv7em-none-eabi --target-cpu cortex-m4 --emit-obj -o target/board.o
+verum build --target riscv32-unknown-elf --target-cpu generic-rv32 \
+  --target-features=+m,+c --emit-asm --output target/rv32.s
 ```
 
-`--target <triple>` wird direkt an LLVM durchgereicht — die CLI validiert
-es nicht gegen eine feste Liste, sodass jedes von LLVMs Backend erkannte
-Target-Triple angefordert werden kann. End-to-End verifiziert (Modul-Triple,
-plattformspezifische Laufzeitkörper und ein gelinktes Objekt mit null
-undefinierten libc-Symbolen) für `x86_64-unknown-linux-gnu`,
-`aarch64-unknown-linux-gnu`, `x86_64-apple-darwin`,
-`aarch64-apple-darwin` und `x86_64-pc-windows-msvc`. Andere Triples —
-`wasm32-*`, `riscv64gc-*`, die Embedded-Targets — dürften auf demselben
-Mechanismus funktionieren, wurden aber noch nicht einzeln verifiziert.
+Für ein statisches ELF-Firmwareabbild mit `verum build --target thumbv7em-none-eabi` geben Sie beide Boarddateien in `Verum.toml` an. Relative Pfade beziehen sich auf das Manifestverzeichnis.
 
-**`verum` bündelt keine Sysroots, Cross-Linker oder Plattform-SDKs.**
-Das abschließende Linken erfordert die separat installierte eigene Toolchain des
-Zielsystems — siehe [Installation → Verum-Programme cross-kompilieren](/de/docs/getting-started/installation#cross-compiling-verum-programs)
-für die Anforderungen und dafür, was `[cross_compile]` in `verum.toml`
-heute leistet und was nicht.
+```toml
+[linker]
+use_lld = true
+linker_script = "board.ld"
+startup_object = "startup.o"
+entry_point = "Reset_Handler"
+```
+
+`board.ld` beschreibt die Speicheraufteilung. Die verschiebbare Objektdatei `startup.o` muss zum Ziel passen, den Reset-Handler exportieren und aus einem ausführbaren Abschnitt auf `verum_main` verweisen. Geben Sie den Handler in `entry_point` oder mit `ENTRY(Reset_Handler)` im Skript an. Bei Thumb muss Bit 0 der Einsprungadresse gesetzt sein.
+
+Verwenden Sie den integrierten ELF-Linker LLD und entfernen Sie die Umgebungsvariable `VERUM_USE_SYSTEM_LINKER`. Lassen Sie Bibliotheken, Suchpfade, Exporte, `extra_flags`, Linker-LTO und `--strip` weg. Beim Linken wird die ELF-Struktur geprüft. Testen Sie Start und Speicherinitialisierung auf dem Board.
+
+[Installation → Verum-Programme cross-kompilieren](/de/docs/getting-started/installation#cross-compiling-verum-programs)
 
 ## Build-Skripte — absichtlich nicht vorhanden {#build-scripts-there-are-none-on-purpose}
 
@@ -197,13 +200,18 @@ Prioritätsreihenfolge für einen bestimmten Build: `CLI-Flag > [profile.<active
 Wenn Sie die Ausgabe des Compilers Schritt für Schritt inspizieren müssen:
 
 ```bash
-verum build --emit-asm      # → target/*.s     (zielspezifisches Assembly)
-verum build --emit-llvm     # → target/*.ll    (LLVM IR, menschenlesbar)
-verum build --emit-bc       # → target/*.bc    (LLVM-Bitcode, für externes LTO)
+verum build --emit-obj -o target/program.o
+verum build --emit-asm --output target/program.s
+verum build --emit-llvm     # → *.ll    (LLVM IR, menschenlesbar)
+verum build --emit-bc       # → *.bc    (LLVM-Bitcode, für externes LTO)
 verum build --emit-types    # → quellnahe *.vtyp (eingeschränkter Typ-Snapshot)
-verum build --emit-vbc      # → target/*.vbc.txt (VBC-Disassemblierung)
+verum build --emit-vbc      # → *.vbc.txt (VBC-Disassemblierung)
 verum build --keep-temps    # temporäre Dateien nach dem Build nicht löschen
 ```
+
+Ohne `-o` oder `--output` steht die Datei `.o` oder `.s` neben der einzelnen Quelldatei. Bei Projekten schreibt `--emit-obj` nach `target/debug/<cog>.o` oder `target/release/<cog>.o`. `--emit-asm` erzeugt `src.s` neben dem Verzeichnis `src/`.
+
+`--emit-obj` und `--emit-asm` beenden den Build vor dem Linken. Verwenden Sie `--emit-obj` getrennt von `--emit-asm`, `--emit-llvm`, `--emit-bc` und `--emit-vbc`. Mit `--emit-llvm` oder `--emit-bc` kann der Linkschritt weiterhin folgen.
 
 `--emit-types` exportiert einen optionalen `.vtyp`-Snapshot neben der Eingabequelle.
 Sein Quellextraktor unterstützt eine eingeschränkte Menge expliziter Typannotationen.
@@ -214,10 +222,6 @@ sodass gewöhnliche Module, die es verwenden, von diesem Exporter noch nicht
 unterstützt werden. Ein Exportfehler darf nicht als erfolgreicher Snapshot gewertet
 werden. VBC-Archive der Standardbibliothek und deren Metadaten für die Typprüfung
 verwenden getrennte Formate.
-
-Jede Kombination kann übergeben werden; jedes Flag ist unabhängig. Diese ersetzen
-das Ausgabebinärprogramm, wenn sie gesetzt sind (ein Build, der nur `--emit-llvm`
-ausgibt, stoppt vor der nativen Codegen-Phase).
 
 ## Qualitätsverlust ist ein Build-Fehler {#degradation-is-a-build-error}
 

@@ -4,7 +4,7 @@ title: Installation
 description: "Verfügbarkeit einer stabilen Version prüfen, einen Dev-Build für Linux, macOS oder Windows installieren oder Verum aus dem Quellcode kompilieren."
 locale: "de"
 canonicalId: "getting-started/installation"
-canonicalSha256: "dc3be95149741f68"
+canonicalSha256: "3ea24fad92ff67ed"
 slug: "/de/docs/getting-started/installation"
 ---
 
@@ -458,28 +458,16 @@ welche Optionen von Ihrer installierten Binärdatei unterstützt werden.
 
 ## Cross-Kompilierung von Verum-Programmen {#cross-compiling-verum-programs}
 
-Der Compiler akzeptiert das Flag `--target <triple>` bei `verum build`,
-das das Triple direkt an den LLVM-Codegenerator durchreicht:
+Für Projekte überschreiben `--target`, `--target-cpu` und `--target-features` die jeweiligen Felder in `[llvm]` unabhängig voneinander. `[cross_compile]` legt weder Ziel noch Sysroot oder Linker fest.
+
+Mit `--emit-obj` können Sie eine verschiebbare Objektdatei vor dem Linken untersuchen. Das WASI-Beispiel endet nach der Objektausgabe. Ein ausführbares Modul erfordert einen separaten Linkschritt mit passendem Startcode.
 
 ```bash
-verum build --target aarch64-unknown-linux-gnu
-verum build --target x86_64-apple-darwin --release
+verum build --target aarch64-unknown-linux-gnu --emit-obj -o target/linux.o
+verum build --target wasm32-wasi --emit-obj -o target/wasi.o
 ```
 
-Die CLI bietet keine Befehle `verum target list`, `verum target add` oder
-`verum sdk install`. Was dies in der Praxis bedeutet:
-
-- Der Triple-String wird von der CLI nicht validiert — Sie erhalten
-  Fehler von LLVM, wenn Sie ein Triple übergeben, das das Backend nicht
-  kennt.
-- Das abschließende Linken erfordert Plattform-Werkzeuge (`ld`, `lld`
-  oder den Linker der jeweiligen Plattform) sowie jedes SDK/Sysroot, das
-  dieses Target benötigt. Diese werden nicht von `verum` bereitgestellt;
-  installieren Sie sie über Ihren System-Paketmanager oder das übliche
-  Cross-Compile-Setup.
-- Für Embedded / WASM setzen Sie `[cross_compile]` und `[llvm]` in Ihrer
-  `verum.toml` (siehe unten), um die Ziel-CPU und Ziel-Features
-  festzulegen.
+Ein statisches Bare-Metal-ELF benötigt ein Linkerskript und eine Startobjektdatei für das Board. Siehe [Cross-Kompilierung](/de/docs/tooling/build-system#cross-compilation).
 
 ## Projekt-Manifest (`verum.toml`) {#project-manifest-verum-toml}
 
@@ -505,9 +493,9 @@ default_strategy = "static"      # runtime | static | fast | formal | proof | th
 solver_timeout_ms = 5000
 
 [llvm]
-target_triple  = "x86_64-unknown-linux-gnu"  # optional — überschreibt Host
-target_cpu     = "native"
-target_features = []
+# target_triple = "riscv32-unknown-elf"
+# target_cpu = "generic-rv32"
+# target_features = "+m,+c"
 
 [build]
 # Stellschrauben zur Bauzeit

@@ -4,7 +4,7 @@ title: 安装
 description: "查看稳定版的发布情况，安装适用于 Linux、macOS 或 Windows 的开发版，或从源码构建 Verum。"
 locale: "zh"
 canonicalId: "getting-started/installation"
-canonicalSha256: "dc3be95149741f68"
+canonicalSha256: "3ea24fad92ff67ed"
 slug: "/zh/docs/getting-started/installation"
 ---
 
@@ -358,18 +358,16 @@ verum completions powershell >> $PROFILE
 
 ## 交叉编译 Verum 程序 {#cross-compiling-verum-programs}
 
-编译器在 `verum build` 上接受 `--target <triple>` 标志，该标志会将三元组直接传递给 LLVM 代码生成器：
+在项目中，`--target`、`--target-cpu` 和 `--target-features` 分别覆盖 `[llvm]` 中的对应字段。`[cross_compile]` 不负责选择目标、sysroot 或链接器。
+
+使用 `--emit-obj` 可以在链接前检查可重定位目标文件。WASI 示例只生成目标文件。要生成可运行的模块，还需单独链接合适的启动代码。
 
 ```bash
-verum build --target aarch64-unknown-linux-gnu
-verum build --target x86_64-apple-darwin --release
+verum build --target aarch64-unknown-linux-gnu --emit-obj -o target/linux.o
+verum build --target wasm32-wasi --emit-obj -o target/wasi.o
 ```
 
-CLI 不提供 `verum target list`、`verum target add` 或 `verum sdk install` 命令。在实际使用中这意味着：
-
-- CLI 不会校验该三元组字符串——如果你传入了后端不认识的三元组，LLVM 会报错。
-- 最终链接需要目标平台工具链（`ld`、`lld` 或该平台的链接器）以及该目标所需的任何 SDK/sysroot。这些不由 `verum` 提供；请通过系统包管理器或常规交叉编译配置来安装。
-- 对于嵌入式 / WASM，请在 `verum.toml` 中设置 `[cross_compile]` 和 `[llvm]`（见下文）以固定目标 CPU 与特性。
+裸机静态 ELF 需要开发板专用的链接脚本和启动目标文件。参见[交叉编译](/zh/docs/tooling/build-system#cross-compilation)。
 
 ## 项目清单（`verum.toml`） {#project-manifest-verum-toml}
 
@@ -392,9 +390,9 @@ default_strategy = "static"      # runtime | static | fast | formal | proof | th
 solver_timeout_ms = 5000
 
 [llvm]
-target_triple  = "x86_64-unknown-linux-gnu"  # 可选——覆盖宿主机目标
-target_cpu     = "native"
-target_features = []
+# target_triple = "riscv32-unknown-elf"
+# target_cpu = "generic-rv32"
+# target_features = "+m,+c"
 
 [build]
 # 构建期调节参数

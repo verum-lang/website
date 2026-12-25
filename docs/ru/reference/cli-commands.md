@@ -4,7 +4,7 @@ title: Команды CLI
 description: "Документация Verum: команды CLI."
 locale: "ru"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "96c507b8d3a68975"
+canonicalSha256: "8175476da94b581b"
 slug: "/ru/docs/reference/cli-commands"
 ---
 
@@ -49,13 +49,15 @@ slug: "/ru/docs/reference/cli-commands"
 
 ### `verum build` {#verum-build}
 
-Скомпилировать проект.
+`verum build [PATH]` компилирует проект или отдельный файл `.vr`. Без `PATH` команда собирает текущий проект.
 
 Флаги:
 - `--profile <NAME>` — имя профиля сборки.
 - `--refs <managed|checked|mixed>` — режим безопасности ссылок (`managed`, `checked` или `mixed`).
 - `--release` — профиль выпуска (release).
 - `--target <triple>` — кросс-компиляция.
+- `--target-cpu <CPU>` — Выбрать модель процессора для целевой платформы. Для платы AVR укажите модель установленного микроконтроллера, например `atmega328p`.
+- `--target-features <FEATURES>` — Перечислите через запятую без пробелов возможности с префиксами `+` или `-` для включения или отключения. Если значение начинается с минуса, используйте `=`. Флаги модели и возможностей независимо переопределяют `[llvm].target_cpu` и `[llvm].target_features`.
 - `--features <list>` — включить указанные возможности (features).
 - `--all-features`, `--no-default-features`.
 - `-j <N>` / `--jobs <N>` — число параллельных задач.
@@ -64,7 +66,10 @@ slug: "/ru/docs/reference/cli-commands"
   (`runtime | static | formal | fast | thorough | certified | synthesize`).
 - `--smt-stats` — вывести телеметрию маршрутизации верификации после компиляции.
 - `--lto <thin|full>`, `--static-link`, `--strip`, `--strip-debug`.
-- `--emit-asm`, `--emit-llvm`, `--emit-bc`, `--emit-types`, `--emit-vbc`.
+- `--emit-obj` — Создать перемещаемый объектный файл (`.o`) без компоновки. Несовместим с `--emit-asm`, `--emit-llvm`, `--emit-bc` и `--emit-vbc`.
+- `--emit-asm` — Сохранить ассемблерный код (`.s`) для выбранной платформы без компоновки.
+- `-o <FILE>` / `--output <FILE>` — Задать выходной файл только для `--emit-obj` или `--emit-asm`. Укажите путь, отличный от пути к исходнику. Относительный путь отсчитывается от каталога, в котором запущена команда.
+- `--emit-llvm`, `--emit-bc`, `--emit-types`, `--emit-vbc`.
 - `--windows-subsystem <console|gui>` — подсистема PE для Windows (`console` по умолчанию или `gui`; игнорируется на платформах, отличных от Windows).
 - `--keep-temps` — сохранять промежуточные артефакты.
 - `--deny-warnings`, `--strict-intrinsics`, `--strict-codegen`, `--lenient`.
