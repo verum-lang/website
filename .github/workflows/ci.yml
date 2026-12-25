@@ -57,7 +57,9 @@ jobs:
           python3 -B scripts/sync-downloads.py --check
 
       - name: Test Cloudflare Pages staging and size checks
-        run: python3 -B scripts/test-pages-artifact.py
+        run: |
+          python3 -B scripts/test-pages-artifact.py
+          python3 -B scripts/test-rendered-docs.py
 
   build:
     needs: public-content
@@ -100,7 +102,7 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium --no-shell
 
       - name: Verify production routes, i18n, Studio gallery, and search in browser
-        run: pnpm test:browser
+        run: pnpm exec playwright test --workers=2 --fully-parallel
         env:
           CI: 'true'
 

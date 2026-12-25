@@ -121,7 +121,6 @@ def build_english_llms_full(build_dir: Path, entries: dict[str, int], dest: Path
 
 
 def _link_or_copy(src: Path, dst: Path) -> None:
-    dst.parent.mkdir(parents=True, exist_ok=True)
     try:
         os.link(src, dst)
     except OSError as exc:
@@ -156,9 +155,12 @@ def stage_cloudflare(
             shutil.rmtree(stage_dir)
     stage_dir.mkdir(parents=True, exist_ok=True)
 
-    for name in sorted(entries):
-        if name in STAGE_EXCLUDE:
-            continue
+    # The staging root is empty. Create parents before children once, instead
+    # of retrying mkdir and stat for each file in a large search index.
+    directories = {parent for name in pre_entries for parent in Path(name).parents}
+    for directory in sorted(directories - {Path('.')}):
+        (stage_dir / directory).mkdir()
+    for name in sorted(pre_entries):
         _link_or_copy(build_dir / name, stage_dir / name)
 
     build_english_llms_full(build_dir, entries, stage_dir / 'llms-full.txt')

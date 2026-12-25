@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Check rendered documentation for leaked source, malformed tables and conformance panels."""
+from concurrent.futures import ProcessPoolExecutor
 from html.parser import HTMLParser
 from pathlib import Path
+from typing import NamedTuple
 import json
 import os
 import re
@@ -80,10 +82,9 @@ class RenderedDoc(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         self.tag_number += 1
-        attr_map = dict(attrs)
-        in_doc = 'article' in self.stack or tag == 'article'
-        excluded = any(t in self.stack for t in ('pre', 'code', 'script', 'style'))
-        if in_doc and not excluded:
+        in_doc = tag == 'article' or 'article' in self.stack
+        if in_doc and not any(t in self.stack for t in ('pre', 'code', 'script', 'style')):
+            attr_map = dict(attrs)
             if tag == 'table':
                 self.table_count += 1
                 self.tables.append(TableWidths(self.table_count))
@@ -111,8 +112,11 @@ class RenderedDoc(HTMLParser):
             self.row_count += len(table.widths)
         if self.panel_depth is not None and tag == 'aside' and len(self.stack) == self.panel_depth + 1:
             self.panel_depth = None
-        if tag in self.stack:
-            self.stack = self.stack[:len(self.stack) - 1 - self.stack[::-1].index(tag)]
+        if self.stack and self.stack[-1] == tag:
+            self.stack.pop()
+        elif tag in self.stack:
+            # An unmatched inner element closes with its nearest matching ancestor.
+            del self.stack[len(self.stack) - 1 - self.stack[::-1].index(tag):]
         if tag in ('pre', 'code', 'p', 'div'):
             self.prose.append('\n')
 
@@ -135,6 +139,40 @@ def inspect(html):
     doc.feed(html)
     doc.finish()
     return doc
+
+
+class Panels(NamedTuple):
+    statuses: list[str]
+    title_positions: list[int]
+    status_positions: list[int]
+    panel_text: list[list[str]]
+
+
+def inspect_file(file: Path) -> tuple[int, int, list[str], Panels | None]:
+    # Keep the parser and the full page text local to the process that reads it.
+    doc = inspect(file.read_text(encoding='utf-8'))
+    panels = Panels(doc.statuses, doc.title_positions, doc.status_positions, doc.panel_text) if doc.statuses else None
+    return doc.table_count, doc.row_count, doc.issues, panels
+
+
+def parser_count(page_count: int) -> int:
+    if hasattr(os, 'process_cpu_count'):
+        available = os.process_cpu_count()
+    elif hasattr(os, 'sched_getaffinity'):
+        available = len(os.sched_getaffinity(0))
+    else:
+        available = os.cpu_count()
+    # Bound CPU and memory on shared runners. Small trees stay in this process.
+    return max(1, min(4, available or 1, page_count // 128))
+
+
+def inspect_files(files, workers):
+    if workers == 1:
+        yield from map(inspect_file, files)
+    else:
+        # map preserves diagnostic order even when later pages finish first.
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            yield from pool.map(inspect_file, files, chunksize=16)
 
 
 def conformance_sources():
@@ -182,17 +220,16 @@ def main():
     issues = []
     by_route = {}
     tables = rows = 0
-    for file in files:
-        doc = inspect(file.read_text(encoding='utf-8'))
-        rel = '/' + file.relative_to(build).as_posix()
-        route = re.sub(r'/index\.html$', '', rel)
-        route = re.sub(r'\.html$', '', route) or '/'
-        tables += doc.table_count
-        rows += doc.row_count
-        if doc.statuses:
-            doc.prose.clear()
-            by_route[route] = doc
-        issues.extend(f'{file.relative_to(build)}: {issue}' for issue in doc.issues)
+    results = inspect_files(files, parser_count(len(files)))
+    for file, (table_count, row_count, errors, panels) in zip(files, results, strict=True):
+        tables += table_count
+        rows += row_count
+        if panels:
+            rel = '/' + file.relative_to(build).as_posix()
+            route = re.sub(r'/index\.html$', '', rel)
+            route = re.sub(r'\.html$', '', route) or '/'
+            by_route[route] = panels
+        issues.extend(f'{file.relative_to(build)}: {issue}' for issue in errors)
 
     status_pages = 0
     for fm in conformance_sources():

@@ -32,6 +32,8 @@ export default defineLumenConfig({
   gates: [translationGate, conformanceGate, blogGate],
   trailingSlash: TRAILING_SLASH,
   externalSsrStyles: true,
+  singleClientStylesheet: true,
+  compactCodeLines: true,
   cacheSsrThemes: true,
   onBrokenLinks: 'throw',
   onBrokenAnchors: 'throw',

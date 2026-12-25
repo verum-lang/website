@@ -16,6 +16,9 @@ test('SSR head exposes canonical alternates, icons and styles without client Jav
       await expect(head.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveCount(1);
       await expect(head.locator('meta[property="og:image"]')).toHaveCount(1);
       await expect(head.locator('link[rel="preload"][as="font"]')).toHaveCount(3);
+      const sheets = head.locator('link[rel="stylesheet"]');
+      await expect(sheets).toHaveCount(1);
+      await expect(sheets).toHaveAttribute('href', /\/assets\/lumen-styles\.[a-f0-9]+\.css$/);
       const shared = head.locator('link[as="style"][href*="lumen-ssr."]');
       expect(await shared.count()).toBeGreaterThan(0);
       await expect(page.locator('.site-header')).toHaveCSS('display', 'flex');

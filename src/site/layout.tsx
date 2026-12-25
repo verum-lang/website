@@ -325,8 +325,9 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
     </div>
   );
 
+  const standalone = !homeProps && !isBlog && items.length === 0;
   const docLayoutClass =
-    [items.length ? '' : 'document-standalone', isStudioPage ? 'studio-page' : ''].filter(Boolean).join(' ') ||
+    [standalone ? 'document-standalone' : '', isStudioPage ? 'studio-page' : ''].filter(Boolean).join(' ') ||
     undefined;
 
   const siteUrl = config.url?.replace(/\/$/, '') ?? 'https://verum-lang.org';
@@ -383,7 +384,7 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
       <link rel="preload" as="font" type="font/woff2" href="/fonts/manrope.woff2" crossOrigin="anonymous" />
       <link rel="preload" as="font" type="font/woff2" href="/fonts/JetBrainsMono-Regular.woff2" crossOrigin="anonymous" />
       <PrismThemeScript modeStorageKey="verum-theme" defaultMode="dark" />
-      <div className="verum-site" data-locale={locale}>
+      <div className="verum-site" data-locale={locale} data-standalone={standalone || undefined}>
         <a className="skip-link" href="#main-content">
           {strings.skipToContent}
         </a>

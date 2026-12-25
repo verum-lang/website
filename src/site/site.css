@@ -1037,7 +1037,7 @@ button, summary { cursor: pointer; }
 }
 .document-context .MuiBreadcrumbs-li { min-inline-size: 0; max-inline-size: 100%; }
 .document-context .MuiBreadcrumbs-ol { row-gap: 0.25rem; }
-.verum-site:has(.document-standalone) { display: flex; flex-direction: column; }
+.verum-site[data-standalone] { display: flex; flex-direction: column; }
 .document-standalone {
   width: 100%;
   flex: 1;

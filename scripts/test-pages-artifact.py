@@ -87,6 +87,27 @@ class CloudflarePagesChecks(unittest.TestCase):
             (self.stage / 'index.html').stat().st_ino,
         )
 
+    def test_deep_shared_directories_and_clean_restage(self):
+        parts = self.site / 'pagefind' / 'index' / 'en'
+        parts.mkdir(parents=True)
+        first = parts / 'one.bin'
+        second = parts / 'two.bin'
+        first.write_bytes(b'one')
+        second.write_bytes(b'two')
+        (parts.parent / 'shared.json').write_text('{}', encoding='utf-8')
+
+        entries = pages.stage_cloudflare(self.site, self.stage)
+        for path in (first, second, parts.parent / 'shared.json'):
+            relative = path.relative_to(self.site)
+            self.assertEqual(entries[relative.as_posix()], path.stat().st_size)
+            self.assertTrue(path.samefile(self.stage / relative))
+
+        first.unlink()
+        updated = pages.stage_cloudflare(self.site, self.stage)
+        self.assertNotIn(first.relative_to(self.site).as_posix(), updated)
+        self.assertFalse((self.stage / first.relative_to(self.site)).exists())
+        self.assertTrue(second.samefile(self.stage / second.relative_to(self.site)))
+
     def test_stage_falls_back_to_copy_across_filesystems(self):
         (self.site / 'llms-full.txt').write_text('small', encoding='utf-8')
         with patch.object(os, 'link', side_effect=OSError(errno.EXDEV, 'Cross-device link')):
