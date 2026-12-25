@@ -1,0 +1,1061 @@
+---
+sidebar_position: 5
+title: 내장 함수
+description: 700개 이상의 컴파일러 내장 함수 — 산술, 비트 연산, 부동 소수점, 메모리, 원자적 연산, 텐서, GPU, 런타임, 저수준 연산.
+status: partial
+locale: "ko"
+canonicalId: "stdlib/intrinsics"
+canonicalSha256: "e514a24e00798f03"
+slug: "/ko/docs/stdlib/intrinsics"
+---
+
+# `core.intrinsics` — 컴파일러 내장 함수 {#core-intrinsics-compiler-intrinsics}
+
+컴파일러가 제공하는 Verum 코드와 CPU/런타임 연산 간의 브리지입니다. 상위 수준 표준 라이브러리 모듈은 이를 안전한 API로 감싸며, 이 페이지는 런타임 작성자, 드라이버 개발자, 미세 최적화 전문가를 위해 원시 인터페이스를 나열합니다.
+
+31개 파일에 걸쳐 **약 700개의 공개 내장 함수**가 범주별로 묶여 있습니다.
+
+| 범주 | 파일 | 대략적인 개수 |
+|---|---|---|
+| [산술 연산](#arithmetic) | `arithmetic.vr` | 100+ |
+| [비트 연산](#bitwise) | `bitwise.vr` | 40+ |
+| [부동 소수점](#float) | `float.vr` | 100+ |
+| [원자적 연산](#atomic) | `atomic.vr` | 80+ |
+| [메모리](#memory) | `memory.vr` | 50+ |
+| [타입 정보](#type-info) | `type_info.vr` | 2 |
+| [변환](#conversion) | `conversion.vr` | 40+ |
+| [제어](#control) | `control.vr` | 20 |
+| [플랫폼](#platform) | `platform.vr` | 10 |
+| [SIMD](#simd) | `simd.vr` | 30+ |
+| [텐서](#tensor) | `tensor.vr` | 70+ |
+| [GPU](#gpu) | `gpu.vr` | 50+ |
+| [런타임](#runtime) | `runtime/*.vr` | 80+ |
+| [저수준](#low-level) | `lowlevel/*.vr` | 90+ |
+
+자주 볼 수 있는 어노테이션은 다음과 같습니다.
+- `@vbc_direct_lowering` — VBC(Verum 바이트코드)에 전용 opcode가 있습니다.
+- `@llvm_only` — LLVM으로 로어링될 때만 사용할 수 있습니다(VBC 인터프리터에서는 지원되지 않음).
+- `@requires_runtime` — 특정 런타임 기능(스레드 등)이 필요합니다.
+- `@inline(always)` — 컴파일러가 항상 인라이닝합니다.
+- `@target_feature("…")` — 특정 CPU 기능이 필요합니다.
+
+---
+
+## 미등록 내장 함수 키 {#unimplemented-intrinsic-keys}
+
+미등록 `@intrinsic` 키로 선언된 함수는 안전 실패(fail-closed) 방식으로 동작합니다. 사용자 코드를 컴파일할 때 알 수 없는 키에 대한 경고가 발생하며, 해당 함수를 호출하면 자리 표시자 값을 반환하는 대신 누락된 키 이름을 알리는 런타임 트랩이 발생합니다.
+
+`core/`에 선언된 모든 네임스페이스 지정 `verum.*` 내장 함수 키(`verum.io.write_stderr`, `verum.process.exit`, `verum.x25519.scalar_mult`)는 VBC 레지스트리에 등록되어 있으므로, 표준 라이브러리에는 구현되지 않은 `verum.*` 키가 전혀 남아 있지 않습니다. 암호화 프리미티브(SHA-2, SHA-3/SHAKE, BLAKE3, Ed25519, NIST P-256 및 양자 내성 스킴), TLS 1.3, QUIC, HTTP/3, 결정적 IEEE 754 부동 소수점 연산(`core.math.ieee754_deterministic`), SPIFFE 신원, Kubernetes, 비밀 저장소 클라이언트(`core.security.secrets`)는 미구현 호스트 내장 함수가 아니라 등록된 VBC 프리미티브 위에 순수 Verum으로 구현되어 있습니다.
+
+언어 및 표준 라이브러리 프리미티브는 프로젝트에서 작성한 C/C++ 심(shim) 없이 인터프리터와 네이티브 LLVM 백엔드가 로어링하는 등록된 VBC 내장 함수로 직접 구현됩니다. 대상 선택과 계층 제한이 적용됩니다(예를 들어 `@llvm_only` 하드웨어 내장 함수는 VBC 인터프리터에서 사용할 수 없습니다). [CLI 도구](/ko/docs/tooling/cli)는 선택한 대상에 대한 빌드별 내장 함수 진단을 보고합니다.
+
+## 하위 모듈별 적합성 상태 {#conformance-status-by-submodule}
+
+상태는 [상태 규칙](./status-convention.md)을 따르며, 적합성 테스트 스위트는 `core-tests/intrinsics/<module>/` 아래에 있습니다.
+"양쪽 계층"은 `verum test --interp`와 `--aot` 모두에서 스위트가 통과함을 뜻합니다.
+
+| 하위 모듈 | 상태 | 현황 |
+|---|---|---|
+| `arithmetic` | partial | 정수 덧셈, 뺄셈, 곱셈에서 제네릭 검사(checked) 및 포화(saturating) 함수는 피연산자의 선언된 범위를 사용합니다. 다른 연산 계열은 별도의 검증이 필요합니다. |
+| `bitwise` | complete | 단위, 속성, 통합, 회귀 스위트가 양쪽 계층에서 통과합니다. |
+| `float` | partial | 초등 함수, 반올림(`RoundEvenF64`를 통한 `roundeven`/`rint`/`nearbyint`), 극값(`minimum`/`maximum`), 분류(`is_subnormal`, `is_sign_negative`, `is_sign_positive`) 도우미가 양쪽 계층에서 등록 및 로어링되며, 여기에는 `expm1`, `log1p`, `hypot`, `cbrt`, `powi`의 AOT 로어링이 포함됩니다. 다형성 부동 소수점 부호 반전(`fneg`/`fms`)은 AOT 로어링에서 여전히 제한적입니다. |
+| `memory` | partial | 값 수준 연산과 원시 포인터 브리지가 다뤄집니다. `memcpy`, `memmove`, `memset`, `memcmp`, `secure_zero`는 정수 주소 또는 포인터를 모두 허용하며, `ptr_is_aligned_to`를 사용할 수 있고, `uninit<T>()`와 `zeroed<T>()`는 양쪽 계층에서 제네릭 인스턴스화 전반에 걸쳐 선언된 저장소 레이아웃 메타데이터(`InitMemory`)를 보존하며, 직접 `@intrinsic("replace", slot, replacement)` 호출은 완전한 검사된 슬롯 쓰기 출처 및 소유권 규칙을 강제합니다. |
+| `atomic` | partial | 인터프리터 스위트는 통과합니다. AOT 비교-교환(compare-and-swap) `(observed, succeeded)` 튜플 처리와 원시 포인터 `List` 기반 원자적 저장소는 여전히 부분 지원입니다. |
+| `type_info` | partial | 타입 속성은 양쪽 실행 계층에서 선언 증거(witness)를 보존합니다. `needs_drop<T>()`는 선언된 소멸 계획을 읽으며, 불완전한 증거는 거부됩니다. |
+| `conversion` | partial | 엔디안 바이트 결과는 인터프리터와 AOT에서 표현 제한이 있습니다. [바이트 변환 제한 사항](#byte-conversion-limitations)을 참조하십시오. Float32 비트 재해석에도 AOT 제한이 있습니다. |
+| `control` | partial | 분기 힌트, no-op, OS 난수 도우미, 패닉 페이로드 복구가 양쪽 계층에서 통과합니다. 산술 연산에서의 제네릭 `expect<T>` 결과 언박싱은 알려진 제한 사항으로 남아 있습니다. |
+| `platform` | complete | 양쪽 계층에서 통과합니다. |
+| `tensor` | partial | 전체 표면이 실제 CPU 커널과 함께 인터프리터에서 실행됩니다. 이미터와 인터프리터 모두 하나의 `[dst][mode?][arg-registers]` 와이어 계약을 공유합니다. **AOT:** 핵심 연산(`new`, `fill`, `from_slice`, 원소 접근, `binop`, `unop`, `matmul`, `reduce`, `reshape`, `transpose`, `softmax`, `clone`)은 네이티브 IR로 로어링되며, 다른 연산은 링크 시점이 아니라 연산 이름을 알리는 명시적 런타임 오류로 실패합니다. |
+| `simd` / `gpu` | undocumented | 두 표면 모두 완전한 적합성 범위를 갖추지 못했습니다. `simd`는 다중 레인 벡터 인코딩이 없는 단일 레인 스칼라 VBC 로어링으로 제한되며, `gpu`는 피연산자 형상 정렬과 적합성 스위트가 부족합니다. 둘 다 사용할 수 없는 것으로 간주하십시오. |
+| `lowlevel/*` | partial | 아키텍처 파일(`x86_64`, `aarch64`, `kernel`, `mmio`)은 특권/`@llvm_only`입니다. 엄브렐러의 크로스 플랫폼 표면(`CpuCapabilities`, `detect_capabilities()`, SIMD 폭 상수)은 다뤄지며, `const` 항목의 `@cfg`는 폴백 분기를 선택합니다(예: `aarch64`에서 `MAX_SIMD_WIDTH`는 128로 평가됩니다). |
+| `runtime/tier,time,text,mem_raw,cbgr` | partial | 인터프리터 스위트는 통과하며, 일부 AOT 경로는 부분 지원입니다. |
+| `runtime/sync` | partial | 인터프리터 제어 테스트와 `--exact` 하의 대상 지정 AOT 검사가 선언된 참조 계층 및 가변성 시그니처를 다룹니다. |
+| `runtime/os` | partial | 단위, 통합 및 속성 법칙(UTF-8 왕복 항등성, 탐색 대수, 삭제 수명 주기)이 `--interp`에서 통과합니다. |
+| `runtime/io` | partial | 단위 테스트와 fd 비의존 엔진 대수 속성 법칙이 `--interp`에서 통과하며, 등록 표면은 네트워킹 스위트에서 테스트됩니다. |
+| `runtime/tls` | partial | 슬롯 대수와 부재 슬롯 동작이 다뤄집니다. 부재 슬롯을 읽으면 널 포인터를 반환합니다. |
+| `runtime/scripting` | partial | 인터프리터 제어 테스트는 결과 분류, 고정 `last_error_kind`, 전역 변수, 샌드박스 연료(fuel), `List` 마샬링을 다룹니다. AOT는 컴파일러 훅이 없으므로 실패 결과 종류 4를 보고합니다. |
+| `runtime/async_ops` / `runtime/syscall` | undocumented | 비동기 연산은 `core-tests/async/intrinsics/`에서 테스트되며, 원시 시스템 콜은 플랫폼별 저수준 바인딩입니다. |
+| `mod` umbrellas | partial | 명시적 재내보내기 목록은 안정적으로 통과합니다. 엄브렐러 중괄호 마운트를 통한 와일드카드 재내보내기는 실행마다 비결정적으로 해석될 수 있으므로, 명시적 재내보내기 목록을 사용하십시오. |
+
+아직 열려 있는 공통 제한 사항은 다음과 같습니다: Tier 0 검사 하의 원시 포인터 역참조, 와일드카드 엄브렐러 중괄호 마운트의 비결정적 해석, 산술 스위트 외의 일부 사전 컴파일된 제네릭 내장 함수 본문, 사전 컴파일된 자유 함수에서 순수 `Int` 리터럴의 `USize`/`ISize` 매개변수 강제 변환, `const` 항목에서의 `@cfg` 폴백 선택, 그리고 고동시성 인터프리터 테스트 실행에서의 테스트 간 상태 격리.
+
+---
+
+## 산술 연산 {#arithmetic}
+
+`T: Numeric`에 대한 제네릭 산술 연산입니다. 여러 변형이 검사(checked) / 래핑(wrapping) / 포화(saturating) / 오버플로 보고(overflowing) 의미론을 다룹니다.
+
+동일한 타입의 정수 인자에 대해 `checked_add`, `checked_sub`, `checked_mul`은 정확한 결과가 해당 타입의 범위를 벗어나면 `None`을 반환합니다. 이에 대응하는 `saturating_add`, `saturating_sub`, `saturating_mul`은 결과를 가장 가까운 경계값으로 고정합니다. 예를 들어 `UInt8`로서 250과 10을 더하면 검사 덧셈은 `None`을, 포화 덧셈은 255를 반환합니다. `Int64` 피연산자를 사용하면 동일한 호출이 각각 `Some(260)`과 260을 반환합니다.
+
+```verum
+// 기본 연산
+add<T>(a: T, b: T) -> T         sub<T>(a, b) -> T        mul<T>(a, b) -> T
+div<T>(a, b) -> T                rem<T>(a, b) -> T        neg<T>(a) -> T
+abs<T>(a) -> T                   signum<T>(a) -> T
+
+// 검사 연산 — 오버플로 시 Maybe<T>의 None 반환
+checked_add<T>(a, b) -> Maybe<T>    checked_sub / checked_mul / checked_div
+checked_rem / checked_neg / checked_shl / checked_shr
+
+// 오버플로 보고 — (result, overflowed: Bool) 반환
+overflowing_add<T>(a, b) -> (T, Bool)
+overflowing_sub / overflowing_mul / overflowing_neg
+overflowing_shl / overflowing_shr
+
+// 래핑 연산 — 모듈러 산술, 오버플로 없음
+wrapping_add<T: Integer>(a, b) -> T       wrapping_sub / wrapping_mul
+wrapping_neg / wrapping_abs / wrapping_shl / wrapping_shr
+
+// 포화 연산 — T.MIN / T.MAX로 고정
+saturating_add<T>(a, b) -> T      saturating_sub / saturating_mul
+saturating_div<T: Integer>(a, b) -> T
+saturating_neg / saturating_abs
+
+// 비교 연산
+eq<T>(a, b) -> Bool        ne / lt / le / gt / ge
+min<T>(a, b) -> T          max<T>(a, b) -> T        clamp<T>(x, lo, hi) -> T
+
+// 광폭(wide) 산술 연산
+widening_mul<T: Integer>(a, b) -> (T, T)          // low, high
+widening_mul_signed<T: Integer>(a, b) -> (T, T)
+carrying_add<T: Integer>(a, b, carry: Bool) -> (T, Bool)
+borrowing_sub<T: Integer>(a, b, borrow: Bool) -> (T, Bool)
+
+// 유틸리티
+leading_sign_bits<T>(a) -> Int
+ilog2<T>(a) -> Int                       ilog10<T>(a) -> Int
+is_power_of_two<T: Integer>(a) -> Bool
+checked_next_power_of_two<T: Integer>(a) -> Maybe<T>
+wrapping_next_power_of_two<T: Integer>(a) -> T
+```
+
+`widening_mul`은 선언된 정수 폭에서 부호 없는 곱의 하위 절반과 상위 절반을 반환합니다. `widening_mul_signed`는 두 피연산자를 해당 폭의 부호 있는 2의 보수 값으로 해석합니다. `carrying_add`와 `borrowing_sub`는 인자가 부호 있는 타입일 때를 포함하여 동일한 폭에서 부호 없는 캐리(carry) 또는 빌림(borrow)을 반환합니다. 예를 들어 두 개의 `255_u8` 값을 곱하면 `(1_u8, 254_u8)`이 생성됩니다. 워드 연산은 `core.base.protocols.Integer`를 통해 원시 정수와 그 투명 별칭을 허용합니다. `T: Integer`일 때 `as T`로 `UInt128` 값을 변환하면 대상의 폭과 부호성을 사용합니다. 예를 들어 `254_u128`은 `Int8`에서는 `-2_i8`이 되고 `UInt8`에서는 `254_u8`이 됩니다. 사용자 정의 레코드 타입은 `Mul`과 같은 연산자 프로토콜로 산술 연산을 제공할 수 있습니다.
+
+핫 패스(hot path)에서 제네릭 인스턴스화를 피할 수 있도록 폭 지정 변형(예: `wrapping_add_u32`, `saturating_mul_u8`)이 제공됩니다.
+
+### 트랩 발생 형식의 패닉 조건 {#panic-conditions-on-the-trapping-forms}
+
+`checked` / `wrapping` / `saturating`이 아닌 연산은 아래 입력에서 패닉을 일으킵니다. 패닉 없이 복구하려면 `checked_*` 계열을 사용하십시오.
+
+| 연산 | 패닉 조건(부호 있는 정수 T) | 부동 소수점 동작 |
+|----|-------------------------------|-----------------|
+| `add` / `sub` / `mul` | 오버플로 / 언더플로 | IEEE 754 — `±inf`로 포화 |
+| `div` | `b == 0`; **또한** `T.MIN / -1`(수학적 결과를 표현할 수 없음) | `x / 0.0 = ±inf`; `0.0 / 0.0 = NaN` |
+| `rem` | `b == 0`; `T.MIN % -1` | IEEE 754 |
+| `neg` / `abs` | `T.MIN`(수학적 결과 `\|T.MIN\|`을 표현할 수 없음) | 부호 반전 / `abs(NaN) = NaN`, `abs(±inf) = +inf` |
+| `wrapping_div` / `wrapping_rem` | `b == 0`(`T.MIN / -1` 쌍은 패닉 대신 래핑됨) | 해당 없음 |
+
+`signum`은 전함수(total)입니다. 정수에 대해 `-1` / `0` / `1`을 반환하며, 부동 소수점 NaN에 대해서는 NaN을 반환합니다. 부호 없는 T에 대한 `add` / `sub` / `mul`은 비트 폭 상의 일반적인 모듈러 연산이므로 오버플로로 인해 절대 패닉을 일으키지 않습니다.
+
+### 적합성 상태 — 산술 연산(부분 지원) {#conformance-status-arithmetic-partial}
+
+스위트: `core-tests/intrinsics/arithmetic/`.
+
+**`--interp`에서 지원되는 범위:** `add`, `sub`, `mul`, `div`, `rem`, `neg`, `abs`, `abs_signed`, `signum`; `checked_add`/`sub`/`mul`/`div`/`rem`/`neg`/`abs`/`shl`/`shr`(및 `_u64`); `add_overflow`, `sub_overflow`, `mul_overflow`, `overflowing_add`/`sub`/`mul`/`neg`/`shl`/`shr`; `wrapping_add`/`sub`/`mul`/`div`/`rem`/`neg`/`abs`/`shl`/`shr`(`Int`) 및 폭 지정 `wrapping_*_u8`/`_i8`/`_u32`; `saturating_add`/`sub`/`mul`/`div`/`neg`/`abs` 및 `saturating_*_u8`/`_i8`/`_u16`/`_i16`/`_u32`/`_i32`/`_i64`; `widening_mul`, `widening_mul_signed`, `carrying_add`, `borrowing_sub`; 비교 래퍼(`eq`/`ne`/`lt`/`le`/`gt`/`ge`); 정수 유틸리티(`leading_sign_bits`, `ilog2`, `ilog10`, `is_power_of_two`, `checked_next_power_of_two`, `wrapping_next_power_of_two`). 전용 VBC opcode가 없는 연산(`checked_rem`, `checked_shl`/`shr`, `overflowing_neg`/`shl`/`shr`, `saturating_div`, `widening_mul[_signed]`, `carrying_add`, `borrowing_sub`, `leading_sign_bits`, `ilog10`, `is_power_of_two`, `checked_next_power_of_two`, `wrapping_next_power_of_two`)은 `core/intrinsics/arithmetic.vr`에 순수 Verum 본문으로 직접 구현되어 있습니다. 명시적 `mount X.{name}` 선언은 마운트되지 않은 오버로드와 충돌하지 않고 마운트된 내장 함수 이름을 직접 바인딩합니다. 제네릭 자유 함수 `min`, `max`, `clamp`는 소스 정의에서 부동 소수점 `minnum`과 `maxnum`을 사용하므로, 정확한 정수 순서 비교에는 수신자 메서드 `x.min(y)`, `x.max(y)`, `x.clamp(lo, hi)`를 사용하십시오.
+
+**알려진 제한 사항:**
+
+- **중첩 호출 디스패치:** `mul(a, add(b, c))`와 같은 중첩 제네릭 내장 함수 호출은 외부 호출을 잘못 디스패치할 수 있습니다. 중첩 제네릭 표현식에서는 연산자 형식(`==`, `<`, `+`, `*`, …)과 폭 지정 내장 함수(`saturating_add_u32`, …)를 우선 사용하십시오.
+
+---
+
+## 비트 연산 {#bitwise}
+
+```verum
+bitand<T>(a, b) -> T        bitor / bitxor
+bitnot<T>(a) -> T
+
+shl<T>(a, n: Int) -> T      shr (arith)  lshr (logical)  ashr (arith)
+rotl<T>(a, n) -> T          rotr<T>(a, n) -> T
+fshl<T>(a, b, n) -> T       fshr<T>(a, b, n) -> T       // 퍼널 시프트(funnel shift)
+
+clz<T>(a) -> Int            // 선행 0 비트 개수 세기
+ctz<T>(a) -> Int            // 후행 0 비트 개수 세기
+popcnt<T>(a) -> Int         // 1 비트 개수 세기(population count)
+leading_ones<T>(a) -> Int   trailing_ones<T>(a) -> Int
+
+bswap<T>(a) -> T            bitreverse<T>(a) -> T
+byte_swap_bits<T>(a) -> T
+```
+
+크기 지정 변형: `clz_u32`, `ctz_u64`, `popcnt_u64` 등.
+
+모든 제네릭 형식은 **64비트 폭**에서 동작합니다(VBC 정수 Value는 런타임에 i64이며, [산술 연산](#arithmetic)과 동일한 모델입니다). `_u32` 카운트 변형은 폭에 맞게 정확히 동작합니다. `clz_u32`는 32비트 캐리어 여유분(`clz64(x) - 32`)을 빼고, `ctz_u32`는 가드 비트(`ctz64(x | 1<<32)`)를 설정하여 모든 비트가 0인 워드가 `64`가 아닌 `32`를 산출하도록 합니다.
+
+`byte_swap_bits`는 각 바이트 *내부*의 비트 순서를 뒤집습니다(바이트 위치는 그대로 유지) — 즉 항등식 `byte_swap_bits = bswap ∘ bitreverse`가 성립합니다. `ashr`은 부호 확장(sign-extend)하고, `lshr`은 0으로 채우며(zero-fill), 수식어 없는 `shr`은 산술 시프트입니다.
+
+### 적합성 상태 — 비트 연산(완전 지원) {#conformance-status-bitwise-complete}
+
+스위트: `core-tests/intrinsics/bitwise/`. `verum test --interp`와 `verum test --aot` 모두 단위, 속성, 통합, 회귀 스위트 전반에서 통과합니다. 불 대수 법칙(교환 법칙, 결합 법칙, 드 모르간 법칙, 분배 법칙, 멱등 법칙), 비트 조작 불변식(대합, popcnt 보존, 회전 역원), 폭이 정확한 `clz_u32`/`ctz_u32`, 논리 및 산술 오른쪽 시프트(`lshr`/`ashr`), `byte_swap_bits`를 포함하여 모든 공개 함수가 테스트됩니다.
+
+일반 AOT 빌드 모드에서는 표준 라이브러리 `core` cog가 내장된 사전 컴파일 아카이브에서 제공되므로 네이티브 코드 생성기는 도달 가능한 함수만 컴파일합니다.
+
+---
+
+## 부동 소수점 {#float}
+
+```verum
+// 초등 함수
+sqrt<T>(x) -> T            cbrt / exp / expm1 / exp2 / exp10
+log<T>(x) -> T             log1p / log10 / log2
+pow<T>(x, y) -> T          powi<T>(x, n: Int) -> T
+hypot<T>(x, y) -> T
+
+// 반올림
+floor<T>(x) -> T           ceil / round / roundeven / trunc / nearbyint / rint
+
+// 융합 연산(Fused)
+fma<T>(a, b, c) -> T       // 단일 반올림 a*b+c
+fms<T>(a, b, c) -> T       // a*b-c
+
+// 부호 / 크기
+copysign<T>(mag, sign) -> T
+minnum / maxnum            // NaN 처리 IEEE 754
+minimum / maximum          // 부호 있는 0 인식
+fmod / remquo              fabs / fneg
+
+// 삼각 함수
+sin / cos / tan / asin / acos / atan / atan2 / sincos
+
+// 쌍곡선 함수
+sinh / cosh / tanh / asinh / acosh / atanh
+
+// 분류
+is_nan / is_inf / is_finite / is_normal / is_subnormal
+is_sign_negative / is_sign_positive / is_infinite
+```
+
+`Float32` 및 `Float64`에서 `exp10(x)`는 10의 `x`제곱을 계산합니다. 부호 있는 두 0(`+0.0`, `-0.0`)은 모두 1을 반환합니다. 음의 무한대는 양의 0을, 양의 무한대는 양의 무한대를 반환합니다.
+
+`remquo(x, y)`는 IEEE 나머지와 `Int`를 반환합니다. 몫은 가장 가까운 정수로 반올림하며, 동점일 때는 짝수 정수로 반올림합니다. 정수 결과는 몫 크기의 하위 7비트와 몫의 부호를 유지합니다. 0인 나머지는 `x`의 부호를 유지합니다. NaN 입력, 무한 피제수 또는 0 제수는 `(NaN, 0)`을 반환합니다. 유한 피제수와 무한 제수의 경우 결과는 `(x, 0)`입니다.
+
+### IEEE 754 비트 연산 {#ieee-754-bit-operations}
+
+```verum
+f32_to_bits(f: Float32) -> UInt32          f32_from_bits(b: UInt32) -> Float32
+f64_to_bits(f: Float64) -> UInt64          f64_from_bits(b: UInt64) -> Float64
+
+f32_infinity() / f32_neg_infinity() / f32_nan()
+f64_infinity() / f64_neg_infinity() / f64_nan()
+
+infinity<T>() -> T        nan<T>() -> T         epsilon<T>() -> T
+min_positive<T>() -> T    max_float<T>() -> T
+```
+
+런타임 모델: VBC 부동 소수점은 IEEE **f64**입니다(`Float32`는 런타임에 f64로 확장됩니다). 제네릭 형식은 f64에 자연스럽게 대응하며 `_f32`/`_f64`는 각각의 폭을 유지합니다. 대부분의 함수는 `MathExtended` opcode를 통해 디스패치됩니다(약 2 ns).
+
+### 적합성 상태 — 부동 소수점(부분 지원) {#conformance-status-float-partial}
+
+스위트: `core-tests/intrinsics/float/`. 양쪽 계층 모두 초등 수학, 짝수 반올림(`MathSubOpcode::RoundEvenF64`를 통한 `roundeven`, `rint`, `nearbyint`), `trunc`(`trunc_f64`를 통함), 극값(`minimum`, `maximum`), 분류 술어(`is_subnormal`, `is_sign_negative`, `is_sign_positive`), `expm1`, `log1p`, `hypot`, `cbrt`, `powi` 및 IEEE-754 상수(`epsilon`, `min_positive`, `max_float`)를 등록하고 로어링합니다.
+
+**알려진 제한 사항 — AOT 전용(인터프리터에서는 통과):** 다형성 부동 소수점 부호 반전(`fneg`/`fms`)은 AOT 로어링에서 부동 소수점의 부호를 반전하지 못합니다.
+
+---
+
+## 원자적 연산 {#atomic}
+
+`MemoryOrder`에는 다섯 가지 배리언트가 있습니다: `Relaxed`, `Acquire`, `Release`, `AcqRel`, `SeqCst`. 모든 연산은 명시적 순서 지정을 받습니다.
+
+| 연산 | 제네릭 제약 | 저장소 및 결과 |
+|---|---|---|
+| `atomic_load` | `T: Atomic` | `&T`를 읽고 `T`를 반환 |
+| `atomic_store` | `T: Atomic` | `&mut T`에 값을 기록 |
+| `atomic_xchg` | `T: Atomic` | `&mut T`를 통해 교환하고 이전 값을 반환 |
+| `atomic_cmpxchg`, `atomic_cmpxchg_weak` | `T: Atomic` | `&mut T`를 통해 비교 후 교환하고 `(T, Bool)` 반환 |
+| `atomic_add`, `atomic_sub` | `T: Atomic + Integer` | `&mut T`를 통해 갱신하고 이전 값을 반환 |
+| `atomic_max`, `atomic_min` | `T: Atomic + Integer` | 부호 있는 비교를 사용하여 이전 값을 반환 |
+| `atomic_umax`, `atomic_umin` | `T: Atomic + Integer` | 부호 없는 비교를 사용하여 이전 값을 반환 |
+| `atomic_and`, `atomic_nand`, `atomic_or`, `atomic_xor` | `T: Atomic + Integer` | 비트 단위 갱신을 수행하고 이전 값을 반환 |
+
+비교-교환은 성공 순서 지정과 실패 순서 지정을 별도로 받습니다. 약한(weak) 변형은 거짓 실패(spuriously fail)가 발생할 수 있습니다. `atomic_fence(order)`와 `compiler_fence(order)`는 저장소 피연산자 없이 펜스를 제공합니다.
+
+`Atomic`과 `Integer`는 독립적인 능력(capability)입니다. 정수 산술은 128비트 값을 포함하지만, 표준 원자적 구현은 최대 64비트의 스칼라 폭을 다룹니다. `target_has_atomic<T>()`는 선택한 대상에 대한 지원을 검사하며, 프로토콜 구현만으로는 대상 지원이나 락 프리(lock-free) 여부가 보장되지 않습니다.
+
+제네릭 래퍼는 런타임 사용에 대해 완전히 검증되지 않았습니다. 현재 VBC 별칭은 더 좁은 타입에 대해서도 64비트 연산을 선택하므로, 그러한 저장소에는 명시적 폭 지정 프리미티브를 사용하십시오. 제네릭 전달 함수는 검사기가 저장된 참조의 출처를 확립하는 과정에서 `E312`로 거부될 수도 있습니다. 이러한 제한은 대상 기능 쿼리와 무관하게 제네릭 래퍼 경로에 존재합니다. [내장 함수 디스패치 구현](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/intrinsics/mod.rs)을 참조하십시오.
+
+### VBC 직접 폭 지정 프리미티브 {#vbc-direct-width-specific-primitives}
+
+```verum
+atomic_load_u8/u16/u32/u64/i32/ptr(ptr, order)
+atomic_store_u8/u16/u32/u64/i32/ptr(ptr, value, order)
+atomic_cas_u32/u64/i32/ptr(ptr, old, new, s, f) -> Result<T, T>
+atomic_fetch_add_u32/u64/u16(ptr, delta, order) -> T
+atomic_fetch_sub_u32/u64
+atomic_fetch_and_u32/u64/u16         atomic_fetch_or_u64      atomic_fetch_xor_u64
+atomic_exchange_u32/u64/i32(ptr, new, order) -> T
+```
+
+### Int 크기(플랫폼 포인터 폭) {#int-sized-platform-pointer-width}
+
+```verum
+atomic_load_int / atomic_store_int
+atomic_cmpxchg_int / atomic_fetch_add_int
+```
+
+`atomic_cas_*`는 `(observed_value, succeeded)` 쌍을 반환합니다. 성공 시 `observed == expected`이며 새 값이 기록되고, 실패 시 `observed`는 현재 값이며 셀은 변경되지 않습니다. `ORDERING_*` 상수는 폭 지정 내장 함수가 소비하는 `UInt8` 강도 단계(`Relaxed`=0 … `SeqCst`=4)이며, `MemoryOrder` ADT는 그 위에 구축된 타입 지정 표면입니다.
+
+### 적합성 상태 — 원자적 연산(부분 지원) {#conformance-status-atomic-partial}
+
+스위트: `core-tests/intrinsics/atomic/`. 단일 스레드 적합성 테스트는 인터프리터에서 load/store, `fetch_add`/`sub`/`and`/`or`/`xor`, `exchange`, compare-and-swap 및 펜스에 대한 값 의미론(읽기-수정-쓰기 결과 및 반환된 이전 값)을 검증합니다. 또한 원자적 load, store, compare-exchange 및 RMW 연산은 Tier 0과 Tier 1 모두에서 호출 경계를 넘어 노출된 지역 스칼라 레지스터와 레코드 필드 양쪽에서 균일하게 동작하며, 메모리 접근 전에 호환되지 않는 캐리어(관리되는 힙 객체 헤더, 불일치 스칼라 폭, 회수된 노출 레지스터 주소, 비정수 피연산자, 읽기 전용 대여를 통한 쓰기)를 깔끔하게 거부합니다.
+
+**알려진 제한 사항 — AOT 전용:** `List.as_mut_ptr()`에서 얻은 원시 포인터로 원자적 연산을 수행하는 동작 테스트는(단순 `store`와 `load` 포함) 원자적 명령어 자체가 아니라 AOT의 `List` 기반 원시 포인터 저장소 경로로 인해 AOT에서 실패합니다. `MemoryOrder` 타입, `ORDERING_*` 상수 및 펜스는 양쪽 계층에서 통과합니다. 스레드 간 순서 지정 의미론은 동시성 스위트에 속합니다(여기서는 범위 밖입니다).
+
+---
+
+## 메모리 {#memory}
+
+```verum
+// 일괄 연산
+memmove(dst: *mut Byte, src: *const Byte, n: Int)
+memcpy(dst, src, n)
+memset(dst, byte: Byte, n)
+memcmp(a, b, n) -> Int
+
+// 타입 지정 연산
+copy<T>(dst: *mut T, src: *const T, count: Int)
+copy_nonoverlapping<T>(dst, src, count)           // 중첩 시 미정의 동작(UB)
+swap<T>(a: *mut T, b: *mut T)
+replace<T>(ptr: *mut T, value: T) -> T
+forget<T>(value: T)                                // 누수, 소멸자 호출 없음
+transmute<S, D>(value: S) -> D                    // 비트 재해석
+
+// 포인터
+ptr_read<T>(p: *const T) -> T
+ptr_read_unaligned<T>(p: *const T) -> T
+ptr_read_volatile<T>(p: *const T) -> T
+ptr_write<T>(p: *mut T, v: T)
+ptr_write_unaligned<T>(p: *mut T, v: T)
+ptr_write_volatile<T>(p: *mut T, v: T)
+ptr_write_bytes<T>(p: *mut T, byte: Byte, count: Int)
+ptr_offset<T>(p: *const T, count: ISize) -> *const T
+ptr_offset_mut<T>(p: *mut T, count: ISize) -> *mut T
+ptr_add<T>(p, count) / ptr_sub<T>(p, count)
+null_ptr<T>() -> *const T          null_ptr_mut<T>() -> *mut T
+ptr_is_null<T>(p) -> Bool
+ptr_is_aligned<T>(p) -> Bool       ptr_is_aligned_to<T>(p, align: USize) -> Bool
+drop_in_place<T>(p: *mut T)
+
+// 슬라이스(unsafe)
+slice_from_raw_parts<T>(p: *const T, len: USize) -> &[T]
+slice_from_raw_parts_mut<T>(p: *mut T, len: USize) -> &mut [T]
+slice_len<T>(s: &[T]) -> USize
+slice_as_ptr<T>(s: &[T]) -> *const T
+slice_as_mut_ptr<T>(s: &mut [T]) -> *mut T
+slice_get_unchecked<T>(s: &[T], i: Int) -> &T
+slice_get_unchecked_mut<T>(s: &mut [T], i: Int) -> &mut T
+slice_subslice<T>(s: &[T], start, end) -> &[T]
+slice_split_at<T>(s: &[T], at: Int) -> (&[T], &[T])
+slice_split_at_mut<T>(s: &mut [T], at: Int) -> (&mut [T], &mut [T])
+
+// 원시 초기화
+public unsafe fn uninit<T>() -> T
+public unsafe fn zeroed<T>() -> T
+
+// core.intrinsics.lowlevel.mmio의 단일 레지스터 연산
+volatile_load<T: Copy>(ptr: *volatile T) -> T
+volatile_store<T: Copy>(ptr: *volatile mut T, value: T)
+volatile_load_acquire<T: Copy>(ptr: *volatile T) -> T
+volatile_store_release<T: Copy>(ptr: *volatile mut T, value: T)
+
+// core.intrinsics.memory의 unsafe 블록 연산
+public unsafe fn list_storage_move<T>(list: &mut List<T>, source: Int, target: Int, count: Int) -> ()
+volatile_copy<T>(src: *const T, dst: *mut T, count: USize)
+volatile_set<T>(dst: *mut T, val: T, count: USize)
+
+// 참조 변환
+ptr_to_ref<T>(p: *const T) -> &T                   // 널 포인터 시 미정의 동작(UB)
+ptr_to_mut_ref<T>(p: *mut T) -> &mut T
+```
+
+`*const Byte`에 대한 원시 슬라이스는 전달된 주소에서 시작하여 연속된 바이트를 읽습니다. 제자리에 바이트를 쓰려면 `slice_from_raw_parts_mut`에 `*mut Byte`를 전달하십시오. 길이는 원소 수를 셉니다. 소유자가 `List<Byte>`인 경우 뷰가 리스트의 저장소 레이아웃을 유지하도록 `as_slice()` 또는 `as_mut_slice()` 메서드를 사용하십시오.
+
+`list_storage_move`는 배타적으로 대여된 하나의 리스트 내에서 `count`개의 원소 슬롯을 이동하고 `()`를 반환합니다. 두 범위 모두 리스트의 용량 내에 들어가야 하며 서로 겹칠 수 있습니다. 이 연산은 길이를 변경하지 않고 그대로 두며 원소 복제나 소멸을 실행하지 않습니다. 호출자는 어느 슬롯이 초기화된 상태로 남아 있는지 추적하고 각 활성 값이 정확히 한 번 소멸되도록 보장해야 합니다. 슬롯 간에 참조를 이동해도 원래 수명은 유지됩니다.
+
+직접 `@intrinsic("replace", slot, replacement)`를 호출하면 `core.base.memory.replace`와 동일한 검사된 슬롯 쓰기 계약을 따릅니다. 타입 검사기는 인자 개수를 검증하고, 배타적 가변 슬롯 참조를 요구하며, 교체 값의 타입을 검사하고, 호출 대여 및 아핀 소비 규칙을 강제하며, 검사 참조 이스케이프를 거부하고, 반환 값에 대한 이전 페이로드 출처 추적을 보존하며, 대상 슬롯에 대한 저장된 대여 쓰기 출처를 유지합니다.
+
+### 초기화 추적 {#tracking-initialization}
+
+슬롯에 값이 들어 있는지 확인해야 할 때는 `Maybe<T>`를 사용하십시오. `is_some()`은 원시 저장소를 읽지 않고 배리언트를 확인합니다. `replace(value)`는 `Some(value)`를 저장하고 이전 옵션을 반환합니다. `take()`는 현재 옵션을 반환하고 `None`을 남깁니다. 0은 유효한 페이로드입니다.
+
+```verum
+fn main() {
+    let mut slot: Maybe<Int> = Maybe.None;
+    assert(!slot.is_some());
+    let previous = slot.replace(0);
+    assert(previous.is_none());
+    assert(slot.is_some());
+    let value = slot.take();
+    assert(value == Maybe.Some(0));
+    assert(slot.is_none());
+}
+```
+
+`core.intrinsics.memory`에서 unsafe 함수 `uninit<T>()`와 `zeroed<T>()`는 `T`를 직접 반환하며, 양쪽 실행 계층에서 제네릭 인스턴스화 전반에 걸쳐 `T`의 선언된 저장소 레이아웃(`InitMemory`)을 보존합니다. `uninit<T>()`에서 얻은 저장소는 읽거나 소멸하기 전에 초기화하십시오. `zeroed<T>()`의 결과는 모든 비트가 0인 비트 패턴이 `T`에 대해 유효할 때만 값으로 사용하십시오.
+
+수동 초기화를 위해 `core.base.memory.MaybeUninit<T>`는 초기화 태그 없이 단일 `T`를 감쌉니다. `as_mut_ptr()`을 통한 쓰기를 포함하여 성공적인 쓰기를 직접 추적하십시오. 슬롯에 유효한 `T`가 들어 있음을 확립한 후에만 `assume_init()`, `assume_init_ref()` 또는 `assume_init_mut()`를 호출하십시오. 원시 참조만으로는 그 사실을 확립할 수 없습니다.
+
+래퍼의 `write(value)`는 이전 페이로드를 소멸하지 않고 슬롯을 덮어씁니다. 래퍼를 소멸할 때도 페이로드의 소멸자는 건너뜁니다. 저장소를 재사용하거나 해제하기 전에 활성 값을 꺼내거나 정확히 한 번 소멸하십시오.
+
+### 원시 메모리와 정렬 {#raw-memory-and-alignment}
+
+주소가 `T.alignment`를 만족하는지 확인하려면 `ptr_is_aligned<T>`를 사용하십시오. 이 검사는 값을 읽거나 해당 주소가 유효한지 확인하지 않습니다. `T`의 자연 정렬을 따르지 않을 수 있는 주소의 값에는 `ptr_read_unaligned<T>` 또는 `ptr_write_unaligned<T>`를 사용하십시오. 호출자는 전체 값을 포괄하는 살아 있고 읽기 가능하거나 쓰기 가능한 영역이 필요합니다. 저장소에서 읽은 값은 선언된 타입에 유효한 표현을 가져야 합니다. `volatile_copy`와 `volatile_set`은 `unsafe` 블록 안에서 호출하십시오. 개수는 원소 단위입니다. 폭이 8, 16, 32 또는 64비트인 구체 정수, `Float32`, `Float64`, `Bool` 또는 `Char`를 전달하십시오. 열린 타입 매개변수나 크기가 같은 레코드는 원소 타입을 확립할 수 없습니다.
+
+개수가 0이 아닌 경우 정렬된 포인터와 대상에 충분한 쓰기 가능 공간을 제공하십시오. 복사에는 초기화되어 읽기 가능한 소스 원소도 필요합니다. 겹치는 범위도 허용됩니다. 자기 복사는 각 volatile 읽기와 쓰기를 수행합니다. 개수가 0인 경우에는 널 포인터가 허용됩니다. volatile 접근은 원자성이나 동기화를 제공하지 않습니다.
+
+원시 쓰기는 인자의 소유권을 이전하고 이전 내용의 소멸자를 건너뜁니다. 먼저 이전 소유자를 해제하십시오. 아핀 값을 다시 읽은 후에는 해당 소유자를 한 번 소비하고 이전 바이트를 초기화되지 않은 것으로 취급하십시오. 여러 필드가 있는 레코드는 완전한 Verum 값 슬롯을 차지합니다. 외부 와이어 형식의 경우 개별 스칼라 필드를 읽고 바이트 순서를 명시적으로 처리하십시오.
+
+---
+
+## 타입 정보 {#type-info}
+
+저장소 레이아웃과 식별에는 타입 속성을 사용하십시오. 이는 제네릭 호출과 저장된 바이트코드를 거쳐도 정확한 타입 인자를 유지합니다.
+
+| 속성 | 결과 | 의미 |
+|----------|--------|---------|
+| `T.size` | `Int` | 선언된 저장소 크기(바이트) |
+| `T.alignment` | `Int` | 필요한 저장소 정렬 |
+| `T.stride` | `Int` | 정렬된 배열 원소 보폭(stride) |
+| `T.bits` | `Int` | 선언된 저장소 크기(비트) |
+| `T.id` | `UInt64` | 단일 링크된 프로그램 내에서의 검사된 식별자 |
+| `T.name` | `Text` | 완전한 타입의 진단용 이름 |
+
+크기는 별칭과 제네릭 인자를 포함하여 해석된 선언에서 가져옵니다. 타입의 철자 자체는 레이아웃을 결정하지 않습니다. 레이아웃 메타데이터가 누락되면 오류이며, 기본 머신 워드 크기를 생성하지 않습니다.
+
+`T.id`는 단일 링크된 프로그램 내에서 완전히 해석된 타입을 식별합니다. 별칭은 대상과 동일한 식별자를 공유하며, 명목적(nominal) 선언과 제네릭 인자는 서로 구별됩니다. 구현은 간결한 식별자를 수락하기 전에 전체 키를 검사합니다. 증거가 누락되거나 충돌이 발생하면 오류가 발생합니다. 이 숫자는 영속 스키마나 빌드 간 식별자가 아닙니다. [타입 속성](/ko/docs/language/type-properties#names-and-identifiers)을 참조하십시오.
+
+`T.name`은 별칭을 해석하며 명목적 소유자와 제네릭 인자를 포함합니다. 이는 진단용 텍스트일 뿐, 고유 키나 값을 캐스팅할 권한이 아닙니다. VBC(Verum 바이트코드)에서 완전한 계산 계약을 사용할 수 없는 호출 가능 타입과 미해석 프로젝션은 소거된 이름을 부여받는 대신 거부됩니다.
+
+`core.intrinsics.type_info`는 두 가지 추가 쿼리를 내보냅니다.
+
+- `needs_drop<T>() -> Bool`은 실제 선언이 소유한 소멸 계획이 정리 작업을 수행하는지 보고합니다. 필드나 소멸자 증거가 누락되면 오류입니다. 소유된 레코드는 필드가 스칼라뿐이더라도 정리가 필요합니다.
+- `min_align() -> USize`는 선언된 바이트 레이아웃에서 최소 원시 정렬을 얻습니다.
+
+
+---
+
+## 변환 {#conversion}
+
+```verum
+// 정수 ↔ 부동 소수점
+int_to_float<I, F>(x: I) -> F        uint_to_float<U, F>(x: U) -> F
+float_to_int<F, I>(x: F) -> I        float_to_uint<F, U>(x: F) -> U
+
+// 정밀도
+fpext<S, D>(x: S) -> D               fptrunc<S, D>(x: S) -> D
+sext<S, D>(x: S) -> D                zext<S, D>(x: S) -> D
+itrunc<S, D>(x: S) -> D
+
+// 비트 수준 재해석
+unsafe fn bitcast<S, D>(x: S) -> D   // 같은 폭의 수치 스칼라
+
+// 바이트 레이아웃
+to_le_bytes<T, const N: USize>(x: T) -> [Byte; N]
+to_be_bytes<T, const N: USize>(x: T) -> [Byte; N]
+to_ne_bytes<T, const N: USize>(x: T) -> [Byte; N]
+from_le_bytes<T, const N: USize>(bytes: [Byte; N]) -> T
+from_be_bytes<T, const N: USize>(bytes: [Byte; N]) -> T
+from_ne_bytes<T, const N: USize>(bytes: [Byte; N]) -> T
+
+// 폭 지정: 2, 4 또는 8바이트 배열을 사용하는 Int 입출력
+to_le_bytes_2 / _4 / _8
+to_be_bytes_2 / _4 / _8
+from_le_bytes_2 / _4 / _8
+from_be_bytes_2 / _4 / _8
+
+// 엔디안
+to_le<T>(x) / to_be<T>(x) / from_le<T>(x) / from_be<T>(x)
+
+// 편의 함수
+int_to_bytes<T, const N: USize>(x: T) -> [Byte; N]
+f32_to_bits(f) -> UInt32             f32_from_bits(b) -> Float32
+f64_to_bits(f) -> UInt64             f64_from_bits(b) -> Float64
+```
+
+정수 또는 IEEE 부동 소수점 값의 비트를 재해석하려면 `unsafe` 블록 안에서 `bitcast`를 사용하십시오. 두 타입 인자는 모두 동일한 비트 폭의 수치 스칼라로 해석되어야 합니다. 참조, 레코드 또는 핸들은 저장소 크기가 같다는 이유만으로 수치 스칼라 역할을 할 수 없습니다.
+
+고정 IEEE 쌍에는 `f32_to_bits`, `f32_from_bits`, `f64_to_bits`, `f64_from_bits`를 사용하십시오. 인터프리터는 자신의 값 태그와 충돌하는 binary64 NaN 패턴을 거부합니다. 리틀 엔디안 대상에서 `to_le`와 `from_le`는 바이트 순서를 유지하고 `to_be`와 `from_be`는 바이트 순서를 뒤집습니다.
+
+### 적합성 상태 — 변환(부분 지원) {#conformance-status-conversion-partial}
+
+스위트: `core-tests/intrinsics/conversion/`.
+
+바이트 변환 지원은 선택된 수치 선언과 실행 백엔드에 따라 달라집니다. [`core/intrinsics/conversion.vr`](https://github.com/verum-lang/verum/blob/main/core/intrinsics/conversion.vr)의 선언은 결과 형태를 지정하며, 선택된 생성자(producer) 또한 저장소를 결정합니다.
+
+### 바이트 변환 제한 사항 {#byte-conversion-limitations}
+
+macOS arm64의 일반 인터프리터 검사는 다음 형식에 대해 모든 출력 바이트를 검증합니다.
+
+| 호출 및 결과 바인딩 | 인터프리터 |
+|---|---|
+| `UInt64.to_be_bytes()`, 추론된 결과 타입 | 루프 내 인덱스 읽기를 포함하여 예상 바이트가 통과합니다. |
+| `UInt64.to_be_bytes()` 또는 `UInt64.to_le_bytes()`, 명시적 `[Byte; 8]` 결과 | 예상 바이트가 통과합니다. |
+| 타입이 지정된 `[Byte; 8]` 리터럴 | 예상 바이트가 통과합니다. |
+| `[Byte; 2]`를 사용하는 `UInt16.to_be_bytes()` 또는 `[Byte; 4]`를 사용하는 `UInt32.to_be_bytes()` | 예상 바이트가 통과합니다. |
+
+AOT 검증은 별도입니다. 집중 LLVM/JIT 제어 테스트는 일부 수치 본문과 배열 호출 결과 저장소를 다루지만, 완전한 AOT 프로그램, 역변환 또는 임의의 함수 경계 사용을 입증하지는 못합니다. 저장소가 입증되지 않은 네이티브 소비자는 [문서화된 컴파일 거부](/ko/docs/architecture/codegen#storage-of-array-call-results)를 유지합니다.
+
+고정 크기 바이트 배열은 하나의 보편적인 저장소 레이아웃을 갖지 않습니다. 동일한 배열 시그니처를 가진 일부 함수가 패킹된(packed) 값 또는 리스트 기반 값을 반환할 수 있습니다. 결과를 `[Byte; N]`에 바인딩하는 것만으로는 연속된 바이트 버퍼로 복사되지 않습니다. 선언된 반환 타입이나 원소 검사 통과만으로는 FFI에 안전한 원시 바이트 포인터가 보장되지 않습니다. 대상 백엔드에서 실제 생성자와 소비자에 대해서는 [바이트 버퍼 계약](https://github.com/verum-lang/verum/blob/main/docs/architecture/ffi-byte-buffer-contract.md)을 따르십시오.
+
+[`Sha256.digest`](/ko/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests) 또한 내부의 빅 엔디안 길이 변환을 포함하여 일반 인터프리터를 통해 기지 답안(known-answer) 입력에 대한 예상 다이제스트를 반환합니다. 다른 해시 및 네이티브 다이제스트 실행은 별도의 검증이 필요합니다.
+
+Float32 비트 재해석에는 별도의 AOT 제한이 있습니다. `f32_to_bits`와 `f32_from_bits`는 예상 비트 패턴 대신 `0`을 반환할 수 있습니다.
+
+---
+
+## 제어 {#control}
+
+```verum
+trap() -> !                         // 중단 — "실행되어서는 안 됨"
+unreachable() -> !                   // 미정의 동작(UB) 힌트
+debugtrap()                          // 중단점(breakpoint)
+nop()                                 // no-op 자리 표시자
+assume(cond: Bool)                    // 최적화기 힌트
+likely(cond: Bool) -> Bool            // 분기 예측 힌트
+unlikely(cond: Bool) -> Bool
+expect<T>(value: T, expected: T) -> T
+
+prefetch_read<T>(p: *const T)
+prefetch_write<T>(p: *mut T)
+
+panic(msg: Text) -> !
+abort() -> !                          // 즉시 종료; 스택 풀기(unwinding) 없음
+debug_assert(cond, msg)
+unreachable_unchecked(msg) -> !
+panic_impl(message: Text, file: Text, line: Int, column: Int) -> Never
+
+catch_unwind<T>(f: fn() -> T) -> Result<T, IntrinsicPanicInfo>
+
+random_float() -> Float               // OS 난수 생성기(RNG)
+random_u64() -> UInt64
+```
+
+`core.intrinsics.control.catch_unwind`는 동기 콜백을 실행하고 그 값을 `Result.Ok`로 반환합니다. 패닉을 포착하면 오류는 `IntrinsicPanicInfo`가 됩니다. `message()`를 호출해 텍스트를 대여하고 `location()`을 호출해 선택적 대여 `IntrinsicSourceLocation`을 얻을 수 있습니다. `file()`, `line()`, `column()`, `offset()`으로 위치를 읽으십시오. `panic_impl` 엔트리는 파일, 줄, 열을 공급하고 오프셋은 0으로 기록합니다. [패닉 페이로드 테스트](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/catch_unwind_payload.rs)
+
+### 적합성 상태 — 제어(양쪽 계층) {#conformance-status-control-value-surface-both-tiers}
+
+스위트: `core-tests/intrinsics/control/` (`verum test --interp` 및 `--aot`).
+
+**분기 힌트** 내장 함수는 의미론적으로 투명합니다. 즉, 주 피연산자를 변경하지 않고 그대로 반환하면서 최적화기를 유도합니다. `likely(c)` / `unlikely(c)`는 `c`를 반환하고, `expect<T>(v, hint)`는 `v`를 반환합니다(힌트는 권고 사항일 뿐입니다).
+
+`likely`, `unlikely`, `expect`는 등록된 `expect` 내장 함수를 통해 로어링되며, 이 내장 함수는 첫 번째 인자를 변경 없이 반환하고 양쪽 실행 계층에서 힌트 피연산자를 권고 사항으로 취급합니다.
+
+지원되는 연산에는 분기 힌트 항등성(`Int` / `Bool` / `Text`), `nop()` / `assume(true)` / `debug_assert(true)`, `random_float()` ∈ `[0.0, 1.0)`, `random_u64()`, 제어 흐름에 포함된 힌트가 포함됩니다.
+
+**알려진 제한 사항:** 제네릭 `expect<T>`는 박싱된(boxed) 값 표현을 반환할 수 있어 산술 사용(`acc + expect(i * i, 0)`)에서 잘못된 결과를 낼 수 있습니다. 비제네릭 `likely`와 `unlikely` 힌트는 영향을 받지 않습니다.
+
+패닉 페이로드 테스트는 직렬화된 바이트코드에서의 실행을 포함하여 인터프리터에서의 정상 콜백 완료 및 위치가 포함된 패닉 복구를 다룹니다. 발산(diverging) 연산과 프리페치 연산의 테스트 범위는 여전히 부분적입니다.
+
+---
+
+## 플랫폼 {#platform}
+
+대상 및 빌드 모드 상수는 선택된 컴파일 구성을 사용합니다. `is_debug()`는 디버그 단언(debug-assertions) 플래그를 따르며 `is_release()`는 그 여집합입니다. 이러한 쿼리는 컴파일러를 실행하는 머신이 아니라 대상을 설명합니다.
+
+```verum
+is_debug() -> Bool          is_release() -> Bool
+
+target_os() -> UInt8           // 간결한 인코딩, platform.vr 참조
+target_arch() -> UInt8
+target_pointer_width() -> UInt32
+target_is_little_endian() -> Bool
+
+rdtsc() -> UInt64                         // x86_64
+rdtscp() -> (UInt64, UInt32)              // x86_64
+spin_hint()                                // pause / yield 명령어
+```
+
+x86_64에서 `rdtscp()`는 타임스탬프 카운터와 `IA32_TSC_AUX`를 함께 읽습니다. 보조 값은 운영 체제가 선택하며 프로세서 ID와 다른 의미를 가질 수 있습니다. 실행에는 CPUID 사용 및 카운터 읽기 권한이 필요하며 RDTSCP가 없는 CPU에서는 실패합니다. 이 연산은 코어 간 전체 메모리 펜스나 동기화를 제공하지 않습니다.
+
+`target_has_atomic<T>()`는 별칭을 포함하여 선언된 정수, 불리언 또는 포인터 타입에 대한 원자적 저장소 지원을 보고합니다. 이는 선택된 백엔드의 원자적 폭 제한과 VBC가 구현한 폭을 결합합니다. 크기가 같다고 해서 레코드가 원자적이 되는 것은 아니며, 미해석 타입 인자는 거부됩니다. 제네릭 바이트코드는 타입 증거를 유지하고 실행 대상에 대해 이를 평가합니다.
+
+`target_has_feature(feature: Text)`는 선택된 CPU 기능 카탈로그를 정확한 이름으로 검사합니다. 비활성화된 이름과 알 수 없는 이름은 `false`를 반환하며, 대상 메타데이터를 사용할 수 없으면 오류입니다. CPU 및 기능 옵션은 쿼리와 네이티브 코드 생성 모두를 지배합니다. 잘못된 CPU 이름과 기능 토글은 거부됩니다.
+
+원자적 저장소 지원은 대상의 실행 모델을 따르며 공유 메모리 스레딩을 약속하지 않습니다. 예를 들어 WebAssembly는 `atomics` CPU 기능 없이도 단일 스레드 모델에서 원자적 저장소 연산을 지원할 수 있습니다. 이 구분이 중요할 때는 기능 쿼리를 사용하십시오. 이러한 함수는 지원되는 `@cfg` 술어를 확장하지 않습니다. 독립 실행형 VBC 임베더는 대상 기능을 명시적으로 제공해야 하며, 누락된 기능이 추측된 답으로 대체되는 일은 없습니다.
+
+---
+
+## SIMD {#simd}
+
+레인 수준 프리미티브(`core/intrinsics/simd.vr`)입니다. 상위 수준 API는 [`simd`](/ko/docs/stdlib/simd)에 있습니다.
+
+```verum
+simd_splat<V, T>(val: T) -> V
+simd_extract<V, T>(vec: V, idx: UInt32) -> T
+simd_insert<V, T>(vec: V, idx: UInt32, val: T) -> V
+simd_shuffle<V, M>(a: V, b: V, mask: M) -> V
+
+// 수평 축약(Horizontal reductions)
+simd_reduce_add<V, T>(vec: V) -> T
+simd_reduce_mul<V, T>(vec: V) -> T
+simd_reduce_min<V, T>(vec: V) -> T
+simd_reduce_max<V, T>(vec: V) -> T
+simd_reduce_and<V, T>(vec: V) -> T
+simd_reduce_or<V, T>(vec: V) -> T
+simd_reduce_xor<V, T>(vec: V) -> T
+
+// 원소별 산술 연산
+simd_add<V>(a: V, b: V) -> V      simd_sub<V>(a: V, b: V) -> V
+simd_mul<V>(a: V, b: V) -> V      simd_div<V>(a: V, b: V) -> V
+simd_neg<V>(a: V) -> V            simd_abs<V>(a: V) -> V
+simd_sqrt<V>(a: V) -> V           simd_fma<V>(a: V, b: V, c: V) -> V
+simd_min<V>(a: V, b: V) -> V      simd_max<V>(a: V, b: V) -> V
+
+// 비교 및 마스크 선택
+simd_cmp_eq<V, M>(a: V, b: V) -> M   simd_cmp_ne<V, M>(a: V, b: V) -> M
+simd_cmp_lt<V, M>(a: V, b: V) -> M   simd_cmp_le<V, M>(a: V, b: V) -> M
+simd_cmp_gt<V, M>(a: V, b: V) -> M   simd_cmp_ge<V, M>(a: V, b: V) -> M
+simd_select<M, V>(mask: M, a: V, b: V) -> V
+
+// 비트 및 시프트 연산
+simd_bitwise_and<V>(a: V, b: V) -> V  simd_bitwise_or<V>(a: V, b: V) -> V
+simd_bitwise_xor<V>(a: V, b: V) -> V  simd_bitwise_not<V>(a: V) -> V
+simd_shift_left<V, S>(a: V, amount: S) -> V
+simd_shift_right<V, S>(a: V, amount: S) -> V
+```
+
+---
+
+## 텐서 {#tensor}
+
+**불투명 핸들**(표면상 `Int`)에 대한 런타임 텐서 연산입니다. `math.tensor`와 자동 미분 스택의 기반이 됩니다. 인터프리터는 CPU 커널(`crates/verum_vbc/src/interpreter/tensor.rs`; SVD/QR/eig/einsum/conv2d 포함)을 실행하며, Tier 1은 C/C++ 심 없이 LLVM IR로 직접 로어링됩니다.
+
+**와이어 계약 및 하위 opcode 인코딩.** 모든 텐서 내장 함수는 `[dst][mode?][arg-registers…]` 피연산자와 함께 `Opcode::TensorExtended`(`0xFC`)를 방출합니다. 모든 값은 인라인 즉시값이 아니라 레지스터로 전달되며, 명령어 스트림을 전진시키는 것은 arm의 읽기가 아니라 피연산자 바이트 엔벨로프(envelope)입니다. 이는 이미터, 인터프리터 arm, AOT 로어링이 공유하는 단일 권위입니다. `TensorSubOpcode` 내에서:
+
+- `TensorSubOpcode::BatchNorm`에는 하위 opcode **`0xB9`**가 할당되어 있습니다.
+- 하위 opcode 바이트 **`0xFF`**는 확장된 `TensorExtSubOpcode` 이스케이프 엔벨로프(`[0xFC, 0xFF, varint(1 + payload_len), ext_sub_op, payload...]`)를 위한 `TENSOR_EXT_ESCAPE_SUB_OP`로 영구 예약되어 있습니다. `TensorSubOpcode::from_byte(0xFF)`는 영구적으로 `None`이므로 `BatchNorm` 피연산자가 이스케이프 엔벨로프와 충돌하지 않습니다.
+
+### 원소 dtype(`DTYPE_*` 상수) {#element-dtypes-dtype-constants}
+
+`tensor_new` / `tensor_fill` / `tensor_from_slice` / `tensor_cast`에 이를 전달하십시오. 이는 런타임 `DType` 바이트 인코딩을 그대로 반영합니다.
+
+| 상수 | Id | | 상수 | Id |
+|---|---|---|---|---|
+| `DTYPE_F32` | 0 | | `DTYPE_U64` | 8 |
+| `DTYPE_F64` | 1 | | `DTYPE_U32` | 9 |
+| `DTYPE_F16` | 2 | | `DTYPE_U16` | 10 |
+| `DTYPE_BF16` | 3 | | `DTYPE_U8` | 11 |
+| `DTYPE_I64` | 4 | | `DTYPE_BOOL` | 12 |
+| `DTYPE_I32` | 5 | | `DTYPE_COMPLEX64` | 13 |
+| `DTYPE_I16` | 6 | | `DTYPE_COMPLEX128` | 14 |
+| `DTYPE_I8` | 7 | | | |
+
+읽기(`tensor_get_scalar → Float`)와 쓰기(`tensor_set_scalar`, 채우기, `from_slice` 복사)는 F32 및 정수 텐서를 포함하여 양방향으로 **dtype 변환**을 수행합니다. 네이티브 텐서 할당, 슬라이스 초기화 및 할당 해제(`verum_tensor_free`)는 할당 폭과 할당 해제 폭이 항상 일치하도록 텐서 헤더에 저장된 `u8` `dtype`으로부터 백킹 버퍼 바이트 크기를 계산합니다(`DTYPE_COMPLEX128`은 원소당 `16`바이트, 스칼라 dtype은 원소당 `8`바이트).
+
+### op-code 표 {#op-code-tables}
+
+| `tensor_unop` op | | op | | op |
+|---|---|---|---|---|
+| 0 neg | | 5 sin | | 10 relu |
+| 1 abs | | 6 cos | | 11 gelu |
+| 2 sqrt | | 7 tan | | 12 silu |
+| 3 exp | | 8 tanh | | 13 floor |
+| 4 log | | 9 sigmoid | | 14 ceil |
+
+`tensor_binop`: 0 add · 1 sub · 2 mul · 3 div · 4 pow · 5 mod · 6 min · 7 max.
+`tensor_cmp`: 0 eq · 1 ne · 2 lt · 3 le · 4 gt · 5 ge (Bool 텐서).
+`tensor_reduce`: 0 sum · 1 **prod** · 2 max · 3 min · 4 **mean** · 5 var (axis &lt; 0이면 전체 축약).
+`tensor_cumulative`: 0 sum · 1 prod · 2 max · 3 min.
+
+바이트 값은 VBC 명령어 정의의 `TensorUnaryOp`, `TensorBinaryOp`, `TensorReduceOp`, `CompareOp`에 의해 정의됩니다.
+
+### 그룹별 표면 {#surface-by-group}
+
+```verum
+// 생성                            // 팩토리
+tensor_new(shape, dtype)           tensor_arange(start, end, step)
+tensor_fill(shape, value, dtype)   tensor_linspace(start, end, steps)
+tensor_from_slice(data, shape, d)  tensor_eye(n)
+tensor_from_array(data)            tensor_rand(shape) / tensor_randn(shape)
+tensor_clone(t)                    tensor_randint(low, high, shape)
+
+// 형상                            // 인덱싱
+tensor_reshape(t, shape)           tensor_slice(t, ranges)
+tensor_transpose(t)                tensor_index(t, indices)
+tensor_permute(t, perm)            tensor_index_select(t, dim, idx)
+tensor_squeeze(t)                  tensor_gather(t, dim, indices)
+tensor_unsqueeze(t, dim)           tensor_concat(tensors, dim)  // 핸들 List
+tensor_repeat(t, times)            tensor_stack(tensors, dim)   // 핸들 List
+tensor_contiguous(t)               tensor_split(t, chunks, dim) // → List
+tensor_broadcast(t, shape)
+
+// 원소별 연산                     // 선형 대수
+tensor_binop(a, b, op)             tensor_matmul / tensor_mm / tensor_mv
+tensor_unop(t, op)                 tensor_bmm(a, b)   tensor_dot(a, b)
+tensor_cmp(a, b, op)               tensor_outer(a, b)
+tensor_where(cond, a, b)           tensor_einsum(expr, tensors)
+tensor_clamp(t, lo, hi)            tensor_solve(a, b) tensor_tri_solve(a, b)
+tensor_cast(t, dtype)              tensor_inverse(t)  tensor_det(t) → Float
+tensor_masked_fill(t, mask, v)     tensor_trace(t) → Float
+tensor_lerp(a, b, w)
+
+// 축약                            // 정규화
+tensor_reduce(t, op, axis)         tensor_softmax(t, axis)      // 레인별
+tensor_reduce_all(t, op)           tensor_log_softmax(t, axis)  // 안정적 LSE
+tensor_argmax(t, axis)  // → I64 인덱스 텐서 (axis<0 ⇒ 평탄 전역)
+tensor_topk(t, k, axis) // → 값 텐서, 내림차순 정렬
+tensor_cumulative(t, op, axis)     tensor_layer_norm(t, ns, w, b)
+                                   tensor_batch_norm(t, mean, var, w, b)
+tensor_norm(t, p, dim)             tensor_rms_norm(t, w)
+
+// 합성곱(valid 패딩, 스트라이드 1)
+tensor_conv(input, kernel)     // 1-D 피연산자는 NCHW로 자동 래핑
+tensor_conv2d(input, kernel)   // NCHW 입력, OIHW 커널
+
+// 고급
+tensor_scatter(t, dim, indices, src)   tensor_nonzero(t)
+tensor_one_hot(indices, classes)       tensor_fft(t)
+tensor_flash_attention(q, k, v)        // softmax(Q·Kᵀ/√dₖ)·V
+```
+
+### 단일 출력 계약 {#single-output-contracts}
+
+`.vr` 표면은 하나의 핸들만 반환하므로 각 분해는 문서화된 **주 인자(primary factor)**를 반환합니다: `tensor_qr → Q`, `tensor_svd → 특잇값`, `tensor_lu → U`, `tensor_eig`/`tensor_eigh → 고윳값`, `tensor_topk → 값`, `tensor_split`/`split_at → 핸들 List`. 다중 인자 반환 튜플은 이 원시 핸들 표면을 통해 노출되지 않으므로, 모든 인자가 필요한 경우 `core.math.linalg` 분해를 사용하십시오.
+
+### 계층 계약 {#tier-contract}
+
+* **인터프리터(Tier 0)** — 전체 표면, CPU 커널; 적합성: `core-tests/intrinsics/tensor`.
+* **AOT(Tier 1)** — 핵심 그룹(`new`/`fill`/`from_slice`/원소 접근/`binop`/`unop`/`matmul`/`reduce`/`reshape`/`transpose`/`softmax`/`clone`)은 네이티브 IR 본문으로 로어링됩니다. 그 밖의 모든 연산은 정의되지 않은 extern이 아니라 지원되지 않는 연산 이름을 알리는 런타임 트랩으로 로어링되므로, 지원되지 않는 연산은 링크 시점이 아니라 호출 지점에서 실패합니다. 축을 존중하는 reduce 및 softmax는 Tier 1 로어링이 없는 연산에 포함됩니다.
+
+### 알려진 제한 사항 {#open-defects}
+
+| 제한 사항 | 사용자에게 미치는 영향 |
+|---|---|
+| 행 타일과 행렬 간의 브로드캐스팅이 아무것도 반환하지 않음 | 연산 전에 피연산자를 명시적으로 확장하십시오. |
+| `det`와 `trace`가 잘못된 값 채널을 통해 응답함 | 결과를 사용할 수 없으므로, 대신 분해를 통해 계산하십시오. |
+| AOT 컴파일 시 축약(reduce)과 softmax가 `axis`를 무시함 | 전체에 대해 축약을 수행합니다. 인터프리터에서는 `axis`가 반영됩니다. |
+| 텐서에 자동 회수와 `Display` 포맷팅이 없음 | 네이티브 텐서는 할당과 `verum_tensor_free`를 위해 내부 `dtype`/형상 헤더 메타데이터를 저장하지만, 긴 루프 전반에 걸쳐 텐서가 자동으로 회수되지 않으며 f-문자열 안에서는 원시 핸들로 렌더링됩니다. |
+| 원소 접근이 뷰의 스트라이드를 무시함 | 뷰 대신 기본 텐서를 통해 읽으십시오. |
+
+---
+
+## GPU {#gpu}
+
+`math.gpu`와 `@kernel`에서 사용하는 오케스트레이션 내장 함수입니다.
+
+```verum
+// 디바이스 관리
+gpu_get_device() -> GpuDevice
+gpu_set_device(id: Int)
+gpu_device_reset()
+gpu_mem_info() -> (free: Int, total: Int)
+gpu_can_peer(a, b) -> Bool
+gpu_enable_peer(a, b) / gpu_disable_peer(a, b)
+
+// 할당
+gpu_malloc<T>(count: Int) -> GpuBuffer<T>
+gpu_malloc_managed<T>(count: Int) -> GpuBuffer<T>
+gpu_free(buf)
+gpu_pin_memory<T>(host: *mut T, count) / gpu_unpin_memory
+gpu_prefetch(buf, device_id)
+
+// 전송
+gpu_memcpy(dst, src, bytes, kind: TransferKind)
+gpu_memcpy_async(dst, src, bytes, kind, stream)
+gpu_memcpy_h2d / d2h / d2d
+gpu_memset / gpu_memset_async
+
+// 스트림 및 이벤트
+gpu_stream_create()                          gpu_stream_create_prio(priority)
+gpu_stream_destroy(stream)                   gpu_stream_query(stream) -> Bool
+gpu_stream_wait_event(stream, event)
+gpu_sync(stream) / gpu_sync_all()
+
+gpu_event_create()                           gpu_event_create_f()
+gpu_event_destroy(event)                     gpu_event_record(event, stream)
+gpu_event_sync(event)                        gpu_event_query(event) -> Bool
+gpu_event_elapsed(start, stop) -> Float
+
+// 커널 실행
+gpu_launch(grid, block, kernel, args)
+gpu_launch_coop(grid, block, kernel, args)
+
+// 그래프 API(캡처 + 재생)
+gpu_graph_create() / gpu_graph_destroy
+gpu_graph_begin(stream) / gpu_graph_end(stream)
+gpu_graph_inst(graph) -> GpuExecutable
+gpu_graph_launch(exec, stream)
+
+// 열거
+gpu_enumerate_cuda() -> List<GpuDevice>
+gpu_enumerate_metal() -> List<GpuDevice>
+gpu_enumerate_rocm() / vulkan()
+
+// 프로파일링
+gpu_marker_push(name: Text)
+gpu_marker_pop()
+```
+
+---
+
+## 런타임 {#runtime}
+
+`@requires_runtime` 어노테이션이 붙은 내장 함수입니다. 구성된 변형은 [`runtime`](/ko/docs/stdlib/runtime)을 참조하십시오.
+
+### 비동기(`runtime/async_ops.vr`) {#async-runtime-asyncops-vr}
+
+이 모듈은 원시 런타임 ABI를 선언합니다. 불투명 핸들은 `Future`를 구현하지 않으며, 선언만으로 백엔드 지원이 성립하지 않습니다.
+
+타입 지정 원샷 폴링(one-shot polling) 함수는 `core.async.intrinsics.future_poll_sync<F: Future>(future: &mut F, cx: &mut Context) -> Maybe<F.Output>`입니다. 이 함수는 호출자의 `&mut Context`로 선택된 `Future.poll` 구현을 한 번 호출하여 `Poll.Ready(value)`에는 `Some(value)`를, `Poll.Pending`에는 `None`을 반환합니다. 대기 중인 future는 이후 알림을 위해 전달된 waker를 복제할 수 있으며, 준비된 값은 future나 컨텍스트가 제공한 모든 참조 수명을 보존합니다. 이 함수는 실행기를 구동하지 않습니다.
+
+원시 `@intrinsic("future_poll_sync")` 및 `@intrinsic("exec_with_recovery")` 연산에는 구현이 없습니다. 이러한 선언에 대한 호출은 VM에 의해 거부되며, AOT 로어링은 도달 가능한 지원되지 않는 선언을 거부합니다. 이러한 원시 연산으로부터 대기 결과나 성공적인 복구를 추론해서는 안 됩니다. 폴링에는 타입 지정 Future 인터페이스를 사용하십시오. 복구 API에는 별도의 구현과 검증이 필요합니다.
+
+그 밖의 원시 선언에는 `spawn_with_env`, `executor_spawn`, `executor_block_on`, `default_executor`, `spawn_supervised`, `supervisor_set_parent`가 포함됩니다. 이들의 계약은 모듈에 선언된 `Raw*` 핸들 타입을 사용합니다. 타입 지정 API와 그 제한 사항은 [비동기](/ko/docs/stdlib/async) 및 [런타임](/ko/docs/stdlib/runtime)을 참조하십시오.
+
+### TLS(`runtime/tls.vr`) {#tls-runtime-tls-vr}
+
+```verum
+tls_get_base() -> *mut Byte
+tls_slot_get(slot: UInt8) -> *const Byte   tls_slot_set(slot: UInt8, value: *const Byte)
+tls_slot_clear(slot)               tls_slot_has(slot) -> Bool
+tls_frame_push() / tls_frame_pop()
+
+tls_read_ptr<T>(slot) -> *const T        tls_write_ptr<T>(slot, ptr)
+tls_read_i32(slot) / tls_write_i32(slot, v)
+tls_read_usize(slot) / tls_write_usize(slot, v)
+```
+
+### 시스템 콜(`runtime/syscall.vr`) {#syscalls-runtime-syscall-vr}
+
+```verum
+syscall0(num) -> Int
+syscall1(num, a0) -> Int
+syscall2(num, a0, a1) -> Int
+syscall3(num, a0, a1, a2) -> Int
+syscall4(num, a0..a3) -> Int
+syscall5(num, a0..a4) -> Int
+syscall6(num, a0..a5) -> Int
+```
+
+### 시간(`runtime/time.vr`) {#time-runtime-time-vr}
+
+```verum
+monotonic_nanos() -> UInt64
+realtime_secs() -> Int64       realtime_nanos() -> UInt64
+num_cpus() -> Int
+sleep_ms(ms) / sleep_ns(ns)
+```
+
+`num_cpus()`는 런타임에 실행 호스트를 쿼리합니다. AOT 로어링은 Linux와 macOS용 구현을 제공하며 지원되지 않는 대상은 거부됩니다. 운영 체제 쿼리 실패는 임의로 만든 프로세서 개수가 아니라 오류로 보고됩니다.
+
+### 원시 메모리(`runtime/mem_raw.vr`) {#raw-memory-runtime-memraw-vr}
+
+원시 주소(`Int` 포인터) 메모리 연산으로, `core/intrinsics/memory.vr`의 타입 지정 포인터 아래에 있는 바이트 단위 계층입니다. 주소는 일반 정수(`cbgr_allocate` 또는 FFI에서 획득)이며, 모든 오프셋은 바이트 단위입니다.
+
+```verum
+memcpy(dst: Int, src: Int, n: Int) -> Int      // 비중첩
+memmove(dst: Int, src: Int, n: Int) -> Int     // 중첩 안전
+memset(dst: Int, value: Int, n: Int) -> Int    // value % 256으로 채움
+memzero(dst: Int, n: Int) -> Int
+memcmp(a: Int, b: Int, n: Int) -> Int          // 0 / <0 / >0
+
+strlen(s: Int) -> Int                          // 첫 번째 NUL까지
+strcmp(a: Int, b: Int) -> Int
+
+load_byte(addr: Int) -> Int      store_byte(addr: Int, value: Int) -> Int
+load_i32(addr: Int) -> Int       store_i32(addr: Int, value: Int) -> Int
+load_i64(addr: Int) -> Int       store_i64(addr: Int, value: Int) -> Int
+```
+
+적합성: `core-tests/intrinsics/runtime/mem_raw/`(양방향 중첩 법칙, 첫 번째 NUL 기준 strlen, 바이트 단위 주소 지정, 플랫폼 엔디안 교차 검사)가 양쪽 계층에서 활성 `cbgr_allocate` 블록 위에서 구동됩니다.
+
+### 동기화(`runtime/sync.vr`) {#sync-runtime-sync-vr}
+
+```verum
+futex_wait(uaddr: *mut Int32, expected, timeout) -> Int
+futex_wake(uaddr, n) -> Int                futex_wake_one(uaddr) / futex_wake_all(uaddr)
+
+spinlock_try_lock(uaddr) -> Bool
+spinlock_lock(uaddr)                        spinlock_unlock(uaddr)
+spinlock_is_locked(uaddr) -> Bool
+
+spin_hint()  spin_loop_hint()
+memory_fence(order)  compiler_fence(order)
+```
+
+### CBGR(`runtime/cbgr.vr`) {#cbgr-runtime-cbgr-vr}
+
+```verum
+// 검증 — 트랩 미발생(판정 결과를 반환; ChkRef 방식 트랩은
+// 이 API가 아니라 역참조 지점 검사임)
+cbgr_validate<T>(reference: &T) -> Bool
+cbgr_current_epoch() -> UInt64
+cbgr_advance_epoch()
+cbgr_get_generation(ptr: *const Byte) -> UInt32
+
+// 공개 할당 브리지 — 32바이트 AllocationHeader 모델
+// (size@0, align@4, generation@8, epoch@12, flags@20) 위의 사용자 포인터 API.
+// 양쪽 계층은 동일한 레이아웃을 공유함: AOT는 verum_cbgr_* 런타임을 통해,
+// 인터프리터는 비트 단위로 동일한 구현을 통해 동작함.
+// 정렬은 최대 32(2의 거듭제곱)까지 준수됨; 0 = 실패.
+cbgr_allocate(size: Int, align: Int) -> Int
+cbgr_deallocate(user_ptr: Int)            // 0에서는 no-op
+cbgr_realloc(user_ptr: Int, new_size: Int) -> Int  // min(old,new) 보존
+```
+
+### 텍스트(`runtime/text.vr`) {#text-runtime-text-vr}
+
+```verum
+mount core.intrinsics.runtime.text.{text_copy, text_byte_len};
+
+fn snapshot(source: &Text) -> (Text, Int) {
+    (text_copy(source), text_byte_len(source))
+}
+```
+
+복사본은 자체 UTF-8 바이트를 소유하며 내장된 NUL을 보존합니다. 길이는 바이트 수를 셉니다. 두 연산 모두 런타임에 생성된 값을 포함하여 대여된 텍스트를 허용합니다.
+
+| 연산 | 결과 |
+| --- | --- |
+| `text_capacity(&Text)` | 사용 가능한 저장소 용량(바이트) |
+| `text_parse_int(&Text)`, `text_parse_float(&Text)` | `Maybe<Int>` 및 `Maybe<Float>` |
+| `int_to_text(Int)`, `float_to_text(Float)` | 소유된 `Text` |
+| `utf8_decode_char(bytes, byte_idx)`, `utf8_decode_char_len(bytes, byte_idx)` | 바이트 슬라이스에 대한 `Char` 및 `(Char, Int)` |
+| `char_encode_utf8(ch, buf)` | 가변 바이트 슬라이스에 기록된 UTF-8 바이트 수 |
+
+
+### 실행 계층(`runtime/tier.vr`) {#execution-tier-runtime-tier-vr}
+
+```verum
+is_interpreted() -> Bool        // VBC 인터프리터(Tier 0)에서 true; AOT에서 false
+get_tier() -> UInt8             // 0 = VBC 인터프리터, 3 = LLVM AOT
+tier_promote(func_id: UInt32)   // 계층 승격 힌트
+```
+
+`get_tier()`는 VBC/AOT 실행 계층(`0`은 VBC 인터프리터, `3`은 LLVM AOT)을 보고합니다. Verum은 JIT 없이 VBC 인터프리터 또는 네이티브 AOT로 컴파일합니다. CBGR(권한 기반 세대 참조) 참조 안전성 계층(`ExecutionTier`)은 `core.runtime.env`에 정의된 별도의 타입입니다.
+
+---
+
+## 저수준(`@llvm_only`) {#low-level}
+
+직접 하드웨어 내장 함수입니다. VBC 인터프리터에서는 사용할 수 **없습니다**.
+
+### `lowlevel/mod.vr` {#lowlevel-mod-vr}
+
+```verum
+type CpuCapabilities is {
+    has_128bit_simd: Bool,  has_256bit_simd: Bool,  has_512bit_simd: Bool,
+    has_fma: Bool,           has_aes: Bool,          has_sha: Bool,
+    has_crc32: Bool,         has_popcnt: Bool,       has_lzcnt: Bool,
+    has_atomic_16b: Bool,
+};
+```
+
+| | |
+|---|---|
+| `detect_capabilities() -> CpuCapabilities` |  |
+| `const MAX_SIMD_WIDTH: Int` |  |
+| `const PREFERRED_SIMD_WIDTH: Int` |  |
+
+
+### `lowlevel/x86_64.vr` (x86_64 전용) {#lowlevel-x8664-vr-x8664-only}
+
+```verum
+type CpuFeatures is { has_sse3, ssse3, sse41, sse42, avx, avx2, avx512f,
+                      avx512dq, avx512bw, avx512vl, fma, bmi1, bmi2,
+                      popcnt, lzcnt, aes, pclmulqdq, sha, cx16 : Bool };
+cpu_features() -> CpuFeatures
+cpuid(leaf, subleaf) -> (UInt32, UInt32, UInt32, UInt32)
+
+// SSE/SSE2
+sqrtps(v: Vec4f) -> Vec4f       rcpps(v) -> Vec4f       rsqrtps(v) -> Vec4f
+dpps<const MASK: UInt8>(a, b) -> Vec4f
+
+// AVX/AVX2
+haddps_256(a, b)    phaddd(a, b)    permd(a, indices)
+gatherd_ps_256(base, indices, mask)
+fmadd_ps_256(a, b, c)    fmsub_ps_256(a, b, c)
+
+// AVX-512
+add_ps_512_mask(a, b, mask)      fmadd_ps_512_mask(a, b, c, mask)
+compress_ps_512(a, mask) / expand_ps_512(a, mask)
+conflict_d_512(a)
+
+// 비트 조작
+tzcnt / lzcnt / popcnt / bextr / pdep / pext
+
+// 암호화
+aesenc / aesenclast / aesdec
+pclmulqdq<const IMM>(a, b)
+sha256msg1 / sha256rnds2
+
+// 특권 명령
+rdmsr(reg) / wrmsr(reg, val)
+read_cr0 / read_cr3 / write_cr3 / invlpg
+
+// 타이밍 / 직렬화
+rdtsc / rdtscp / mfence / lfence / sfence / pause
+
+// 포트 I/O
+inb(port) / outb(port, val) / inw / outw / inl / outl
+```
+
+### `lowlevel/aarch64.vr` (aarch64 전용) {#lowlevel-aarch64-vr-aarch64-only}
+
+```verum
+// 앞서 축약된 항목을 포함해 모든 기능 필드는 `has_` 접두사를 가지며,
+// `sve_width`만 UInt32입니다.
+type Aarch64CpuFeatures is {
+    has_neon: Bool,
+    has_sve: Bool, has_sve2: Bool, sve_width: UInt32,
+    has_dotprod: Bool, has_fp16: Bool, has_bf16: Bool, has_i8mm: Bool,
+    has_sha256: Bool, has_sha512: Bool, has_aes: Bool, has_crc32: Bool,
+    has_lse: Bool, has_rdm: Bool,
+};
+type CpuFeatures is Aarch64CpuFeatures;      // 이식 가능 별칭
+cpu_features() -> Aarch64CpuFeatures
+
+// NEON 부동 소수점
+vfmaq_f32(a, b, c) / vfmsq_f32(a, b, c)
+vsqrtq_f32(v)  vrecpeq_f32(v)  vrsqrteq_f32(v)   vrecpsq_f32(a, b)
+vpaddq_f32(a, b)   vmaxvq_f32(v) / vminvq_f32(v) / vaddvq_f32(v)
+
+// NEON 정수
+vpaddq_s16 / vmlal_s16 / vabdq_s8 / vqtbl1q_u8 / vrev32q_u8 / vrev64q_u8
+
+// 내적(Dot-product)
+vdotq_s32(a, b) / vdotq_u32(a, b)
+
+// 암호화
+vaeseq_u8 / vaesmcq_u8 / vaesdq_u8
+vsha256hq_u32 / vsha256h2q_u32 / vsha256su0q_u32
+vmull_p64
+
+// LSE 원자적 연산
+ldadd_i64 / swp_i64 / cas_i64
+
+// 시스템 레지스터
+read_id_aa64isar0_el1 / isar1 / pfr0
+read_cntvct_el0 / cntfrq_el0
+
+// 메모리 배리어
+dmb_sy / dmb_ish / dmb_ishst / dmb_ishld
+dsb_sy / isb
+
+// 캐시
+dc_cvac / dc_civac / ic_ivau
+
+// 힌트
+yield_cpu / wfi / wfe / sev
+```
+
+### `lowlevel/kernel.vr` {#lowlevel-kernel-vr}
+
+```verum
+// 시작 엔트리
+linux_x86_64_start()                 linux_aarch64_start()
+baremetal_x86_64_start()             baremetal_aarch64_start()
+
+// 인터럽트 프롤로그 / 에필로그
+x86_64_interrupt_prologue() / epilogue / error_prologue
+aarch64_exception_prologue() / epilogue
+```
+
+---
+
+## 상호 참조 {#cross-references}
+
+- **[simd](/ko/docs/stdlib/simd)** — SIMD 내장 함수를 감싸는 상위 수준 래퍼.
+- **[math](/ko/docs/stdlib/math)** — 이러한 내장 함수 위에 구축된 libm, 텐서, GPU 계층.
+- **[mem](/ko/docs/stdlib/mem)** — CBGR(권한 기반 세대 참조)는 원자적 연산과 메모리 내장 함수를 사용합니다.
+- **[sys](/ko/docs/stdlib/sys)** — 시스템 콜 내장 함수가 플랫폼 연산을 구동합니다.
+- **[언어 → 어트리뷰트](/ko/docs/language/attributes)** — `@llvm_only`, `@requires_runtime`, `@target_feature`.

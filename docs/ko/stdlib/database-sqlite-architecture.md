@@ -1,0 +1,1011 @@
+---
+title: "Loom — SQLite 엔진 심층 분석"
+description: "VFS에서 공개 API까지 core.database.sqlite.native의 계층별 아키텍처 — 모듈 단위 구성, 데이터 흐름, 불변성 및 명세 섹션 링크를 제공합니다."
+status: partial
+sidebar_position: 2
+locale: "ko"
+canonicalId: "stdlib/database-sqlite-architecture"
+canonicalSha256: "8b7e870282cbba1b"
+slug: "/ko/docs/stdlib/database-sqlite-architecture"
+---
+
+# Loom — SQLite 엔진 심층 분석 {#loom-sqlite-engine-deep-dive}
+
+이 문서는 [`core.database`](./database)의 상위 수준 개요를 보완하여
+`core/database/sqlite/native/l*` 아래의 모든 모듈을 계층별로 상세히
+해부합니다. 카탈로그 표면이 아니라 엔진 자체를 익힐 때 읽기 순서로
+활용하시기 바랍니다.
+
+설계는 L0부터 L7까지 여덟 개의 계층으로 나뉘며, 두 가지 확고한 규칙을
+따릅니다. 각 계층은 오직 자신의 하위 계층에만 의존하며, 각 계층은 정확히
+하나의 안정적인 상향 경계를 가집니다. 카탈로그는 엔진 *옆에* 위치합니다.
+즉, 호출 체인의 일부가 아니라 해당 기능을 소유하는 계층이 소비하는
+타입화된 명세입니다.
+
+계층 구분은 다음과 같습니다(외부 참조 없이도 확인할 수 있도록 여기에
+다시 요약합니다):
+
+| 계층 | 책임 | 상위 계층에 대한 상향 계약 |
+|-------|----------------|--------------------------------|
+| L0 | VFS — 파일 열기 / pread / pwrite / fsync / 잠금 | 가상 파일에서의 바이트 수준 페이지 I/O |
+| L1 | 페이저 — 페이지 캐시, 저널 모드(롤백 또는 WAL), CRC | 체크섬이 보장되는 타입화된 `Page` 핸들 |
+| L2 | 레코드 코덱 — varint, 컬럼 레이아웃, 타입 친화도(type affinity) | `Row` ↔ 원시 레코드 바이트 |
+| L3 | B-트리 — 인덱스 페이지, 밸런싱, 범위 스캔 | 커서 + 삽입/삭제를 갖춘 타입화된 `Btree<K, V>` |
+| L4 | VDBE — 바이트코드 인터프리터, 레지스터 파일 | 옵코드 스트림 → 행 스트림 |
+| L5 | 컴파일러 — SQL → VDBE 프로그램 | SQL `Text`로부터 생성된 `Statement` |
+| L6 | 세션 — 다중 구문 상태, 세이브포인트, 훅 | 세션 범위의 `Connection` 뷰 |
+| L7 | 공개 API — `Database`, `PreparedStatement` | 모든 사용자가 바인딩하는 표면 |
+
+## 전체 조감도 {#bird-s-eye}
+
+```text
+                ┌──────────────────────────┐
+                │  L7  공개 API            │  Database, PreparedStatement
+                │     (퍼사드)             │  open_*, query_*, transaction
+                └────────────┬─────────────┘
+                             ▼
+                ┌──────────────────────────┐
+                │  L6  세션                │  Connection, SchemaCache,
+                │     (연결별 상태)        │  L4 커서와의 양방향 브리지
+                └────────────┬─────────────┘
+                             ▼
+                ┌──────────────────────────┐
+                │  L5  SQL 프런트엔드      │  lexer→parser→AST→resolver
+                │     (텍스트 → 바이트코드)│  →planner→codegen
+                └────────────┬─────────────┘
+                             ▼
+                ┌──────────────────────────┐
+                │  L4  VDBE                │  Program (89개 옵코드),
+                │     (바이트코드 VM)      │  Register, Cursor 테이블
+                └────────────┬─────────────┘
+                             ▼
+                ┌──────────────────────────┐
+                │  L3  B-트리              │  Cursor, Page, Balance,
+                │     (키 기반 페이지)     │  오버플로 체인
+                └────────────┬─────────────┘
+                             ▼
+                ┌──────────────────────────┐
+                │  L2  레코드              │  Varint, 타입 친화도,
+                │     (행 코덱)            │  콜레이션, 엄격 모드
+                └────────────┬─────────────┘
+                             ▼
+                ┌──────────────────────────┐
+                │  L1  페이저              │  Actor, 페이지 캐시,
+                │     (내구성 페이지)      │  WAL + 롤백 저널
+                └────────────┬─────────────┘
+                             ▼
+                ┌──────────────────────────┐
+                │  L0  VFS                 │  VfsProtocol, MemDb,
+                │     (원시 바이트)        │  Posix, Mock, locking, shm
+                └──────────────────────────┘
+```
+
+공개 표면이 무엇인지 파악하려면 위에서 아래로(top-down) 읽고,
+INSERT가 실제로 어떤 동작을 수행하는지 파악하려면 아래에서 위로(bottom-up)
+읽으시기 바랍니다. 이 문서의 나머지 부분은 보장이 합성되는 순서에 따라
+계층을 아래에서 위로 살펴봅니다.
+
+## L0 — 가상 파일 시스템 {#l0-virtual-filesystem}
+
+**책임.** 최소한의 내구성 있는 바이트 저장소 프로토콜 뒤에 운영체제를
+숨깁니다. L0 위의 모든 계층은 오직 `VfsProtocol`과만 통신합니다. 이
+계층은 페이지, 트랜잭션 또는 SQL에 대해 알지 못하며 오직 파일과 바이트만
+다룹니다.
+
+**파일.** `core/database/sqlite/native/l0_vfs/` (9개 파일).
+
+| 파일 | 목적 |
+|------|---------|
+| `vfs_protocol.vr` | `VfsProtocol` 프로토콜 정의(`open`/`delete`/`access`/`full_pathname`/`randomness`/`sleep`/`current_time`) 및 `OpenFlags` 비트 필드, `AccessKind` 열거형, `VfsError` |
+| `posix_vfs.vr` | 프로덕션 백엔드. `pread`/`pwrite`/`fsync`/`fdatasync`, POSIX 권고 잠금; `core.sys.locking` + `core.sys.durability`에 의해 게이팅됨 |
+| `memdb_vfs.vr` | `:memory:` 데이터베이스와 DST 실행을 위한 순수 RAM 구현. 페이지 정렬 청크 저장소; 결정론적임 |
+| `mock_vfs.vr` | 결함 주입 백엔드. `pwrite_returns_short`, `fsync_fails`, 예약된 지연 — 결정론적 시뮬레이션 테스트에 사용됨 |
+| `locking.vr` | SQLite의 5상태 파일 수준 잠금 상태 머신(UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE)과 잘 알려진 바이트 오프셋 `PENDING_BYTE = 0x40000000`, `RESERVED_BYTE = 0x40000001`, `SHARED_FIRST = 0x40000002`, `SHARED_SIZE = 510` |
+| `shm.vr` | 리전 매핑 및 권고 잠금을 갖춘 프로세스 로컬 WAL-인덱스 세그먼트 |
+| `clock.vr` | xCurrentTime / xCurrentTimeInt64 표면; 카탈로그 `vfs_xcurrenttime_api` 참조 |
+| `registry.vr` | 명명된 VFS 레지스트리(`sqlite3_vfs_register`); 열기 시점에 VFS 체인을 해석함 |
+| `mod.vr` | 공개 재내보내기 |
+
+`ShmSegment.map(index, size, extend)`는 32 KiB 리전의 가변 슬라이스를
+반환합니다. 새 리전은 0으로 채워집니다. 슬라이스가 스코프를 벗어나면
+동일한 인덱스를 다시 매핑할 때 이를 통해 기록된 바이트가 드러납니다.
+`extend=false`일 때 누락된 인덱스는 `NotFound`를 반환합니다. 두 세그먼트
+구현 모두 리전을 프로세스 메모리에 유지합니다. `MappedFileShm`은 VFS
+경로도 함께 기록합니다.
+
+**상향 경계.** `SqliteFile`(열린 파일 핸들)과 `VfsProtocol`
+인스턴스입니다. L1은 연결을 열 때 둘을 모두 획득하여 연결의 수명 동안
+유지합니다.
+
+**불변성.**
+- 파일 핸들은 해당 VFS 인스턴스보다 오래 살 수 없습니다.
+- 잠금 전이는 `locking.vr`의 선형 순서를 따릅니다. 잘못된 도약(예:
+  `SHARED → EXCLUSIVE`로 직접 전이)은 디버그 모드에서는 패닉을 일으키고
+  릴리스 모드에서는 `VfsError`를 반환합니다.
+- `xRandomness`는 프로덕션 사용을 위해 비결정론적 바이트를 생성해야 합니다.
+  카탈로그 `vfs_xrandomness_api`는 소스를 품질별로 분류하여 프로덕션
+  `PosixVfs`가 모의(mock) 또는 저품질 엔트로피를 거부하도록 합니다.
+
+**검증된 실행 테스트.**
+- `vcs/specs/L2-standard/database/sqlite/l0_vfs/memdb_open_write_read.vr`
+  — 인메모리 파일을 열고 오프셋 0과 오프셋 4096에 128바이트를 쓴 뒤
+  둘 다 다시 읽어 바이트 단위 일치를 검증하고 닫습니다.
+
+## L1 — 페이저(액터) {#l1-pager-actor}
+
+**책임.** 원시 바이트 저장소를 내구성 있는 트랜잭션 *페이지*로
+변환합니다. 페이지 캐시, WAL 또는 롤백 저널, 그리고 체크포인트 루프를
+소유합니다. L1 위의 모든 계층은 바이트가 아니라 페이지만 봅니다.
+
+**파일.** `core/database/sqlite/native/l1_pager/` (12개 파일).
+
+| 파일 | 목적 |
+|------|---------|
+| `pager.vr` | 공개 표면 — `Pager.read_page(pgno)`, `Pager.write_page(pgno, bytes)`, `Pager.begin_tx`, `Pager.commit`, `Pager.rollback` |
+| `actor.vr` | 페이저는 감독(supervised) 액터로 실행됩니다. 동시 읽기 작업은 스냅샷을 공유하며, 쓰기 작업은 메일박스를 통해 직렬화됩니다 |
+| `page_cache.vr` | 소유된 페이지 버퍼의 LRU 캐시. 세대 스탬프가 오래된 항목을 무효화합니다. 고정된(pinned) 페이지와 현재 더티 페이지는 해제될 수 있을 때까지 상주합니다. |
+| `db_header.vr` | 100바이트 SQLite 데이터베이스 파일 헤더(`magic`, `page_size`, `file_change_counter`, `database_size`, `freelist_trunk`, 오프셋 68의 `application_id`, 오프셋 60의 `user_version` 등). 오프셋은 카탈로그 `application_id_pragma` 및 `user_version_pragma`에 고정됩니다 |
+| `recovery.vr` | 연결 열기 시 핫 저널(hot-journal) 탐지 및 롤백. `hot_journal_detector` 카탈로그 참조 |
+| `checkpointer.vr` | WAL 모드 체크포인트 루프. 메일박스 깊이를 통한 배압을 갖춘 형제 액터로 실행됩니다 |
+| `savepoint.vr` | 페이저 내부의 SAVEPOINT / RELEASE / ROLLBACK TO 부기 |
+| `snapshot.vr` | sqlite3_snapshot_get / _open 구현; `snapshot_get_open_api`에 연결됨 |
+| `journal/wal.vr` | WAL 체크섬 및 와이어 포맷. 32바이트 파일 헤더 뒤에 프레임들이 이어지며, 각 프레임은 24바이트 헤더와 한 페이지의 데이터를 가집니다. |
+| `journal/rollback.vr` | 롤백 저널 레이아웃 — `journal_header_api`에 따라 인코딩됨 |
+| `mod.vr` | 공개 재내보내기 |
+
+`native.encryption.cipher`의 페이지 암호화기는 32바이트 키를 사용합니다.
+AES-256-GCM과 ChaCha20-Poly1305는 12바이트 논스(nonce), 암호화된 페이지
+바이트 및 16바이트 인증 태그를 인코딩합니다. 복호화는 키가 틀리거나 태그가
+변조된 경우 `CeAuthFailure`를 반환하고, 프레임이 논스와 태그를 담기에 너무
+짧은 경우 `CeMalformedPage`를 반환합니다. 암호화는 페이지 번호로부터
+논스를 파생시킵니다. 동일한 키로 같은 페이지를 다시 쓰면 해당 논스가
+재사용되므로, 이러한 생성자는 재쓰기 시 새 키를 요구합니다.
+
+**페이지 접근.** `pager_read`는 소유된 `PageFrame`을 반환합니다.
+프레임을 검사하려면 `page_number()`, `bytes()`, `is_dirty()`를 사용하십시오.
+페이지를 교체하려면 `PageFrame.new(number, data)`를 `pager_write`에
+전달하십시오. 쓰기는 `pager_flush` 또는 `pager_commit` 중에 데이터베이스
+파일에 도달합니다.
+
+**불변성.**
+- 읽기에서 반환된 프레임은 자신의 페이지 이미지를 소유합니다. 이후의 캐시
+  교체와 체크포인트는 해당 프레임의 바이트를 보존합니다.
+- WAL 매직 값은 두 개의 롤링 32비트 합계에 대해 리틀 엔디안 또는
+  빅 엔디안 입력 워드를 선택합니다. 복구는 파일 헤더의 처음 24바이트를
+  검사한 다음, 모든 프레임 헤더의 처음 8바이트와 해당 페이지 내용을
+  검사합니다. 다시 열린 기록기(writer)는 마지막으로 검증된 커밋에서
+  재개합니다. [SQLite WAL 파일 포맷](https://www.sqlite.org/fileformat2.html#walformat)
+- 핫 저널 탐지는 모든 열기에서 첫 번째 읽기 전에 실행됩니다.
+
+**동작을 고정하는 카탈로그.** `pager_state_machine`,
+`mmap_region_api`, `checkpoint_frame_range`,
+`journal_mode_pragma_api`, `wal_index`, `walblock`,
+`subjournal_api`.
+
+## L2 — 레코드 코덱 {#l2-record-codec}
+
+**책임.** SQLite의 행 레코드 포맷을 인코딩/디코딩합니다. 바이트
+시퀀스를 읽어 타입화된 레지스터 값의 목록을 생성하고, 다시 기록합니다.
+
+**파일.** `core/database/sqlite/native/l2_record/` (7개 파일).
+
+| 파일 | 목적 |
+|------|---------|
+| `record.vr` | 레코드 헤더 파서/빌더; varint 접두사가 붙은 타입 코드와 그 뒤를 잇는 원시 페이로드 바이트 |
+| `varint.vr` | SQLite varint 코덱(1..9바이트; 상위 비트 연속). `varint_roundtrip.vr`에서 C-SQLite 벡터와 왕복 테스트 완료 |
+| `affinity.vr` | 타입 친화도 분류기(TEXT / NUMERIC / INTEGER / REAL / BLOB); 카탈로그 `affinity_matrix_api`를 미러링함 |
+| `type_coercion.vr` | 친화도 기반 암시적 변환(산술 연산을 위한 TEXT→NUMERIC; 연결을 위한 INTEGER→TEXT); 7방향 분류기 |
+| `collation.vr` | `Collation` 프로토콜; 트리 내에 BINARY, NOCASE, RTRIM 포함 |
+| `strict.vr` | STRICT 테이블 컬럼 타입 강제; 선언된 타입과 일치하지 않는 값을 거부함 |
+| `mod.vr` | 공개 재내보내기 |
+
+**상향 경계.** 불변 행인 `Record`와 조립용 `RecordBuilder`입니다. L3은
+B-트리 셀 내부에 레코드를 저장합니다.
+
+**불변성.**
+- 왕복: 올바른 형식의 모든 레코드에 대해 `decode(encode(r)) ≡ r`이
+  성립합니다. `vcs/specs/L2-standard/database/sqlite/l2_record/`에서
+  속성 테스트를 거칩니다.
+- Varint는 결코 9바이트보다 긴 인코딩을 생성하지 않으며, 정식 최소
+  길이보다 짧은 인코딩도 생성하지 않습니다.
+- 엄격 모드는 친화도 강제 변환이 값을 변경했을 경우에 한하여 값을
+  거부합니다.
+
+**동작을 고정하는 카탈로그.** `varint_encode_api`,
+`serial_type_api`, `affinity_matrix_api`,
+`numeric_affinity_coerce_api`, `collation_policy_api`,
+`text_to_int_strict_api`.
+
+## L3 — B-트리 {#l3-b-tree}
+
+**책임.** 페이지들을 정렬된 키 기반 구조로 배열합니다. 앞으로/뒤로
+스캔하거나 키로 탐색하는 커서와, 삽입/삭제 시 페이지를 분할하고 병합하는
+밸런스 알고리즘을 소유합니다.
+
+`core/database/sqlite/native/l3_btree/`의 주요 모듈
+
+| 파일 | 목적 |
+|------|---------|
+| `comparator.vr` | 부호 있는 64비트 rowid를 비교하고 한 페이지에서 키 또는 삽입 위치를 찾습니다 |
+| `btree.vr` | 공개 `Btree` 표면 — `open_table(rootpgno)`, `cursor_open`, `cursor_close` |
+| `cursor.vr` | `Cursor.seek_ge(key)`, `Cursor.next`, `Cursor.prev`, `Cursor.row()`, `Cursor.insert(key, payload)`, `Cursor.delete()`, `Cursor.close` |
+| `page_layout.vr` | 4종류의 셀 페이지 포맷: leaf-table(0x0D), interior-table(0x05), leaf-index(0x0A), interior-index(0x02) |
+| `balance.vr` | `btree_balance_strategy`에 따른 3가지 전략 밸런서(Quick / Deeper / Nonroot) |
+| `overflow.vr` | 셀 페이로드 오버플로 체인. 최소/최대 로컬 임계값은 명세 수식과 일치합니다 |
+| `integrity.vr` | B-트리 페이지에 대한 구조적 검사 및 별도의 자유 목록 체인 검사 |
+| `mod.vr` | 공개 재내보내기 |
+
+`check_page(page_no, page_bytes, page_start)`는 헤더나 포인터 배열이
+잘렸거나, 헤더 오프셋이 유효하지 않거나, 셀 포인터가 선언된 콘텐츠 영역
+밖에 있는 경우 페이지 번호를 보고합니다. 알 수 없는 페이지 타입은 원시
+바이트를 유지합니다. 포인터 배열은 키 순서로 되어 있으므로 물리적 오프셋은
+증가할 수도 있고 감소할 수도 있습니다. `check_tree`는 전달된 루트 페이지를
+검사합니다. `check_freelist`는 자유 목록 트렁크 체인을 따라가며 개수를
+선언된 길이와 비교합니다.
+
+**상향 경계.** `Cursor` — B-트리 내부의 상태 유지 위치이며, 커서
+메서드를 통해서만 VDBE에 노출되는 불투명 객체입니다.
+
+`binary_search_cells`는 정렬된 페이지의 셀 개수, 대상, 그리고
+인덱스에서 셀 키를 읽는 콜백을 받습니다. 일치하면 해당 인덱스와
+`Equal`을 반환합니다. 일치하지 않으면 첫 번째 더 큰 셀의 인덱스와
+`Greater`를 반환하거나, 커서가 끝을 지나쳐야 하는 경우 셀 개수와
+`Less`를 반환합니다. 빈 페이지는 인덱스 0과 `Less`를 반환합니다.
+
+`materialize_page(bytes, db_header_offset, budget)`는 하나의 B-트리
+페이지에 있는 셀들을 읽습니다. 데이터베이스 헤더 값을 사용하여
+`compute_local_payload_budget(page_size, reserved)`로 `budget`을
+구성하십시오. 1번 페이지에는 오프셋 100을 사용하고 다른 페이지에는 0을
+사용하십시오. 코덱은 전달된 지오메트리를 검사하고 각 물리 페이지의
+끝부분에 예약된 바이트를 유지합니다.
+
+`op_column`은 커서의 페이지 저장소를 통해 선택된 테이블 또는 인덱스
+레코드를 읽습니다. 오버플로 페이지를 따라가고, 예약된 트레일러 바이트를
+준수하며, 데이터베이스 헤더의 UTF-8, UTF-16LE 또는 UTF-16BE 인코딩으로
+텍스트를 디코딩합니다. 저장된 SQL `NULL`은 모든 컬럼에서 null로
+유지됩니다. 테이블 셀의 부호 있는 행 식별자를 읽으려면 `op_rowid`를
+사용하십시오. 누락된 페이지, 잘못된 레코드 및 유효하지 않은 커서 위치는
+커서 오류를 반환합니다.
+
+`serialize_page`는 구체화된 페이지를 원래 페이지 크기로 다시
+패킹합니다. 오버플로 페이로드가 있는 셀의 경우, 구체화된 셀에는 해당
+페이지에 저장된 바이트와 첫 번째 오버플로 페이지를 가리키는 4바이트
+포인터가 포함됩니다. 레코드의 나머지 부분을 읽으려면 오버플로 체인을
+따라가야 합니다. 로컬 페이로드 길이의 선택은 B-트리 페이지 타입과 사용
+가능한 페이지 크기 모두에 따라 달라집니다.
+[SQLite B-트리 페이지 포맷](https://www.sqlite.org/fileformat2.html#b_tree_pages)
+
+루트는 높이가 변하더라도 기존 페이지 번호에 그대로 유지됩니다.
+`apply_balance_decision`은 성장 시 B-트리 내용을 할당된 자식으로
+이동합니다. 데이터베이스가 예약 공간을 사용하는 경우 대상 페이지 버퍼를
+제공하십시오. 축소 시 이 연산은 루트의 유일한 자식을 따라갑니다. 그
+내용이 루트에 들어가면 결과에는 교체된 루트와 회수할 자식 페이지 번호가
+포함됩니다. 들어가지 않으면 결과에 페이지 변경이 포함되지 않습니다.
+반환된 쓰기와 회수는 페이저 트랜잭션 내에서 함께 적용되어야 합니다. 1번
+페이지의 데이터베이스 헤더와 기존 페이지 트레일러는 물리적 위치에 그대로
+유지됩니다. 체크섬이나 인증된 트레일러를 유지하는 VFS 확장이 그러한
+트레일러에 필요한 모든 변경을 소유합니다.
+
+VDBE 커서 연산 `op_insert`와 `op_delete`는 구체화된 리프의 인코딩된
+셀을 기록합니다. 삽입에는 SQLite의 온페이지(on-page) 포맷으로 된 완전한
+셀이 필요합니다. 페이지를 교체하기 전에 기록기는 지오메트리, 커서 위치 및
+결과를 담을 공간을 검증합니다. 1번 페이지는 데이터베이스 헤더를 유지하고
+모든 페이지는 예약된 트레일러를 유지합니다. 분할, 형제 페이지, 부모
+구분자 갱신 또는 오버플로 체인 변경이 필요한 연산은 오류를 반환하고
+저장된 페이지를 그대로 둡니다.
+
+B-트리 설계에는 다음과 같은 불변성이 있습니다.
+- B-트리 깊이는 결코 `log_minfanout(table_size)`를 초과하지 않습니다.
+- `balance()` 이후, 모든 리프 페이지는 최소 로컬(min-local) 채움 비율
+  이상이거나 루트입니다.
+- 오버플로 체인은 비순환적입니다(`core.collections.btree`에 인코딩됨).
+- 셀 순서는 전순서입니다: 페이지의 콜레이션에 따라
+  `key(cell[i]) < key(cell[i+1])`입니다.
+
+**동작을 고정하는 카탈로그.** `btree_balance_invariant`,
+`btree_balance_strategy`, `btree_cell_parse_api`,
+`btree_seek_op_codes`, `overflow_page_api`,
+`master_btree_meta`, `integrity_walker_api`,
+`bloom_filter_api`.
+
+## L4 — VDBE {#l4-vdbe}
+
+**책임.** L5가 방출한 바이트코드 프로그램을 실행합니다. 이는 레지스터-SSA
+가상 머신이며, `core/database/sqlite/native/l4_vdbe/opcode.vr`이
+명령어 집합을 정의합니다.
+
+**파일.** `core/database/sqlite/native/l4_vdbe/` (7개 파일).
+
+| 파일 | 목적 |
+|------|---------|
+| `program.vr` | 컴파일된 바이트코드 컨테이너 — 옵코드 배열, 상수 풀, 매개변수 맵, 커서 서술자 |
+| `opcode.vr` | `Op` 열거형. 각 배리언트는 피연산자 레지스터/점프 대상을 인라인으로 인코딩하여 지님 |
+| `register.vr` | `Register` 값 타입 — `Null` / `Int(Int64)` / `Real(Float)` / `Text(Text)` / `Blob(Bytes)` 및 `vdbe_register_model`의 `Mem` 플래그 |
+| `cursor_table.vr` | 구문별 커서 테이블 — `cur_idx`로 인덱싱되는 N개의 슬롯; `cursor_table.vr`을 통해 L3 커서로 브리지됨 |
+| `interpreter.vr` | 단계 기반 가져오기-디코드-실행 루프. `step(&mut VdbeState) → StepResult`는 `Done` / `Row` / `Yield` / `Error`를 반환함 |
+| `optimizer.vr` | 바이트코드 수준 피프홀 최적화; 현재는 비활성 상태 |
+| `mod.vr` | 공개 재내보내기 |
+
+`ABS`는 정수 및 실수 인자의 저장소 클래스를 보존합니다. 텍스트와 블롭에
+대해서는 십진 접두사를 읽어 실수를 반환합니다. 숫자 접두사가 없는 인자는
+`0.0`을 반환합니다. SQL NULL은 NULL을 생성합니다.
+`-9223372036854775808`의 크기는 부호 있는 정수 범위를 초과하므로 구문은
+`integer overflow`를 보고합니다.
+
+스칼라 형태의 `min`과 `max`는 인자 중 하나라도 NULL이면 NULL을
+반환합니다. 이들은 SQLite 저장소 클래스 순서로 숫자, 텍스트, 블롭을
+비교합니다. 정수 및 실수 비교는 64비트 정수의 모든 비트를 유지합니다. 값이
+같다고 비교될 때 `min`은 마지막 인자를 취하고 `max`는 첫 번째 인자를
+취합니다. 예를 들어, `min(7, 7.0)`은 실수를 반환하고 `max(7, 7.0)`은
+정수를 반환합니다.
+
+`builtins.string_fns`의 스칼라 함수들은 전체 부호 있는 64비트 범위를
+보존합니다. `-9223372036854775808`이 담긴 정수 레지스터에 대해
+`sql_quote`는 십진 텍스트를 반환하고 `length`는 마이너스 부호를 포함하여
+20을 반환합니다. `builtins.datetime_fns`에서 `date_fn`은 0년 이전의 해를
+`-0001`로 렌더링합니다. `strftime`의 `%Y` 포맷은 4문자 너비 내에 부호를
+포함시켜 해당 연도를 `-001`로 렌더링합니다. `%s`와 `unixepoch` 모두
+`1969-12-31 23:59:59.750`에 대해 `-1`을 반환합니다.
+
+독립 실행형 `ssa.builder` 모듈은 타입화된 명령어로부터 제어 흐름 그래프를
+구축합니다. 값 ID 0은 예약되어 있으며 첫 번째 새 값의 ID는 1입니다. 값은
+`id()`와 `kind()`를 통해 ID와 선언된 종류를 노출합니다.
+`SsaProgram.value_count()`는 다음 값 ID를 제공합니다. 블록은 진입 시점에
+phi 명령어를, 본문에 일반 명령어를, 그리고 하나의 종결자를 허용하므로 빈
+블록도 `total_instr_count()`에 1개의 명령어로 기여합니다.
+
+`Cfg.try_get_mut(id)`는 그래프 밖의 블록에 대해 `None`을 반환합니다.
+`get(&id)`와 `get_mut(&id)`는 존재하는 블록을 요구합니다. 빌더를
+마무리하면 각 후속 블록을 검사하고 선행 목록을 계산합니다. 이는
+`prog.graph().get(&id).predecessor_count()`와 `predecessor_at(index)`를
+통해 읽습니다.
+
+`ssa.dominator.build_dom_tree(prog.graph())`는 현재 종결자를 읽고
+진입점에서 후속 간선을 따라갑니다. 도달 가능한 블록은 자기 자신을
+지배합니다. `immediate_dominator(&id)`는 진입점, 도달 불가능한 블록 또는
+알 수 없는 ID에 대해 `None`을 반환합니다. `id`가 블록의 도달 가능한 선행
+블록 중 하나를 지배하면서 블록 자체는 엄격히 지배하지 않을 때 해당 블록은
+`frontier_of(&id)`에 나타납니다. 역방향 간선은 루프 헤더를 자기 자신의
+프론티어에 둘 수 있습니다. 도달 불가능한 블록과 알 수 없는 ID는 빈
+프론티어를 가지며 어떤 블록도 지배하지 않습니다.
+
+독립 실행형 SSA 최적화기 `ssa.optimizer.optimize_ssa(&mut prog)`는 두
+패스 모두 편집 횟수 0을 보고할 때까지 죽은 코드 제거와 점프 스레딩을
+반복합니다. 결과 행, 콜백, 분기 조건 및 반환 주소에 사용되는 값은 루프
+전달(loop-carried) phi 입력을 포함하여 전이적 정의를 활성 상태로
+유지합니다.
+
+점프 스레딩은 정수 조건을 0에 대해서는 거짓 분기로, 다른 모든 값에 대해서는
+참 분기로 폴딩합니다. null 조건은 거짓 분기를 택합니다. 간선을 제거하면
+대상 블록의 각 phi에서도 해당 입력이 제거됩니다. 두 분기가 모두 같은
+블록을 대상으로 하는 경우 공유된 입력은 유지됩니다. 빈 점프 체인을
+스레딩할 때는 각 phi 값을 공급하는 선행 블록을 보존합니다.
+
+`ssa.to_register_vm.lower_ssa_to_vdbe(&prog)`는 SSA 정의에 레지스터를
+할당하고 분기의 양쪽 팔에 명시적 대상을 방출합니다. phi 입력은 두 값을
+맞바꾸는 역방향 간선을 포함하여 들어오는 간선이 실행될 때 함께 복사됩니다.
+정의되지 않은 피연산자나 누락된 phi 입력은 로어링을 중단시킵니다. 또한
+변환기는 커서 측면 탈출, 집계 연산 및 서브루틴 반환을 포함해 자신이
+실행할 수 없는 명령어를 거부합니다.
+
+**상향 경계.** `VdbeState`(프로그램 카운터 + 레지스터 파일 + 커서
+테이블)와 `step()` 드라이버입니다. L6은 `step()`을 호출하여 각 결과
+행마다 `Row(reg_start, n_cols)`를 얻습니다.
+
+**StepResult 형태** (카탈로그 `stmt_busy_api`에 미러링됨):
+
+```verum
+public type StepResult is
+    | Done                       // OP_Halt(0) 도달
+    | Row(reg_start: Int, n_cols: Int)
+    | Yield                      // 코루틴 경계; 호출자가 재진입
+    | ExecError(code: Int, msg: Text);
+```
+
+**불변성.**
+- 인터프리터는 잘못된 형식의 프로그램에서 결코 패닉하지 않습니다 —
+  유효하지 않은 레지스터 참조나 범위를 벗어난 점프는 `ExecError`를
+  반환합니다.
+- 오류와 함께 정지(Halt-with-error)하면 항상 활성 트랜잭션을
+  롤백합니다(이 불변성은 L1의 액터 프로토콜에 존재합니다).
+
+**동작을 고정하는 카탈로그.** `vdbe_register_model`,
+`vdbe_subprogram_api`, `explain_opcode_dump`,
+`bytecode_vtab_row_shape`, `progress_handler_api`.
+
+## L5 — SQL 프런트엔드 {#l5-sql-frontend}
+
+**책임.** SQL 텍스트를 VDBE 프로그램으로 변환합니다. 고전적인 6단계
+패스 파이프라인입니다: **lexer → parser → AST → resolver → planner →
+codegen**.
+
+**파일.** `core/database/sqlite/native/l5_sql/` (15개 파일).
+
+| 파일 | 목적 |
+|------|---------|
+| `lexer.vr` | 수기 작성된 DFA 토크나이저; 스팬이 포함된 `Token` 생성; 키워드, 식별자, 숫자 리터럴, 작은따옴표 문자열, 큰따옴표 식별자, 대괄호, 매개변수(`?`, `?N`, `:name`, `@name`, `$name`) 인식 |
+| `ast.vr` | 전체 AST: 16개 배리언트의 `Stmt`(SELECT / INSERT / UPDATE / DELETE / DDL / TX / PRAGMA 등), 30개 배리언트의 `Expr`, `JoinClause`, `WindowFrame`, `WithClause` |
+| `parser/stmt.vr` | 최상위 구문 디스패치 |
+| `parser/ddl.vr` | CREATE / DROP / ALTER (테이블, 인덱스, 뷰, 트리거) |
+| `parser/dml.vr` | INSERT / UPDATE / DELETE / RETURNING |
+| `parser/select.vr` | SELECT (FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT, 복합 질의) |
+| `parser/expr.vr` | 표현식용 Pratt 파서; 우선순위 테이블은 `expr_precedence_api`를 미러링함 |
+| `parser/misc.vr` | PRAGMA, BEGIN / COMMIT / ROLLBACK, EXPLAIN |
+| `parser/token_stream.vr` | 선행 탐색 토큰 커서 |
+| `resolver.vr` | 이름 해석: 컬럼 참조, 테이블 별칭, 스키마 조회; 친화도와 컬럼 타입이 포함된 완전히 해석된 AST 생성 |
+| `planner.vr` | 비용 기반 플래너. 인덱스 대 스캔, 조인 순서, 구체화 전략을 선택함. 카탈로그 `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma`를 미러링함 |
+| `codegen.vr` | 코드 방출기. 해석된 AST를 순회하며 재배치 가능한 점프 대상을 가진 옵코드를 방출함 |
+| `compile.vr` | 최상위 파이프라인 드라이버 — `compile(sql) → Result<Program, CompileError>` |
+| `mod.vr` | 공개 재내보내기 |
+
+`run_plan_passes(plan, standard_pipeline(), max_iter)`는 소유된
+`PlanNode`에 대해 4개의 내장 재작성을 실행합니다. 결과 플랜과
+`PlanPassReport`를 반환합니다. 보고서는 완료된 스윕(`iterations`),
+개별 패스 호출(`passes_run`), 보고된 편집(`total_edits`)을 집계합니다.
+편집이 0건인 스윕이 나오면 실행이 종료됩니다. `max_iter`가 0 이하인 경우
+제한은 기본값인 8회 스윕으로 설정됩니다. 예를 들어, 행 너비가 같은 두
+개의 인접한 `DISTINCT` 노드는 하나로 합쳐집니다. `DISTINCT` 위의
+`LIMIT`는 그 위에 머물며, 제한이 적용되기 전에 어떤 행이 조건을
+충족하는지를 보존합니다.
+
+`standard_pipeline()`은 `List<PlanPass>`를 반환합니다. `PlanPass`
+배리언트는 각 내장 재작성의 이름을 지정하며, `PlanPass.Custom`은 동기식
+`PlanPassFn`을 받습니다. `PlanPassSequence`의 두 표준 구현은
+`List<PlanPass>` 또는 `List<PlanPassFn>`을 받습니다. 각 패스는 현재
+`PlanNode`를 소비하고 편집 횟수와 함께 다음 플랜을 반환합니다.
+
+함수 목록의 경우, 목록을 구성하기 전에 콜백에 `PlanPassFn` 타입을
+부여하십시오. 이 패스는 매 호출마다 7건의 편집을 보고하므로, 2회 스윕
+제한으로 총 14건의 편집이 보고됩니다.
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.l5_sql.{PlanNode, PlanPassFn, run_plan_passes};
+
+fn count_edit(plan: PlanNode) -> (PlanNode, Int) { (plan, 7) }
+
+fn main() {
+    let callback: PlanPassFn = count_edit;
+    let passes: List<PlanPassFn> = List.from([callback]);
+    let (plan, report) = run_plan_passes(PlanNode.PnNoop, passes, 2);
+    assert(plan is PlanNode.PnNoop);
+    assert(report.total_edits + 0 == 14);
+}
+```
+
+공유 참조를 통해 `Expr.ELit(SqlLiteral.LInt(value))`를 매칭할 때,
+`value`는 정수 페이로드를 가리킵니다. 이를 읽으려면 `*value`를
+사용하십시오. 예를 들어, 행 `3`과 `8`을 가진 플랜은 중복 `DISTINCT` 제거
+후 두 번째 행에 `8`을 유지합니다. 네이티브 macOS에서는 `value + 0`과 같은
+산술 연산에 참조를 직접 사용하면 잘못된 결과가 생성될 수 있습니다.
+
+`planner_cost` API는 개별 컬럼에 대한 관측값을 받습니다.
+`table_stats_default(table_name, row_count)`로 `TableStats`를 생성한 다음
+`record_column_distribution(column_name, distinct, null_rows)`를
+호출하십시오. 두 카운트 모두 음이 아니어야 합니다. NULL 개수는 테이블의
+행 수까지 도달할 수 있고, 고유 개수는 비-NULL 행의 수까지 도달할 수
+있습니다. 유효하지 않은 카운트는 `false`를 반환하고 이전 측정값을
+보존합니다. 등치 추정은 양수인 고유 카운트의 역수를 사용합니다. 고유
+카운트가 누락되었거나 0이면 기본 추정치 0.1을 사용합니다. 현재 SQL
+컴파일러는 각 컴파일마다 빈 통계 카탈로그를 생성합니다.
+
+정렬된 STAT4 샘플의 경우, `Stat4Histogram.estimate_lt(key)`는 정확한
+샘플 키보다 엄격하게 작은 행의 기록된 개수를 반환합니다. 두 샘플
+사이에서는 이전 샘플 이하의 행 수를 사용합니다. `estimate_range(lo, hi)`는
+하한을 포함하고 상한을 제외합니다.
+
+rowid 테이블에서 가려지지 않은 `rowid`, `_rowid_`, 또는 `oid`에 대한
+등치 조건은 rowid 조회를 사용할 수 있습니다. 단일
+`INTEGER PRIMARY KEY` 컬럼도 rowid의 별칭 역할을 합니다. SQLite는 이러한
+식별자를 ASCII 대소문자를 구분하지 않고 일치시킵니다. 인덱스가 `WHERE`
+조건의 일부를 제공하는 경우, 접근 플래너는 연산자, 한정된 컬럼 이름 및
+서브쿼리를 포함하여 나머지 SQL 표현식을 소스 순서대로 유지합니다.
+
+**상향 경계.** `Program`(완전한 VDBE 프로그램) 및
+`CompileError`(구조화된 진단 정보).
+
+**동작을 고정하는 카탈로그.** `numeric_literal_parser_api`,
+`keyword_check_api`, `identifier_quote_api`,
+`expr_precedence_api`, `expr_affinity_resolver`,
+`expr_const_folding`, `expr_decorrelation`,
+`expr_in_subquery_api`, `union_all_flatten_api`,
+`subquery_materialization_api`, `pushdown_filter_api`,
+`prefix_like_opt`, `compound_select_api`,
+`window_frame_api`, `window_partition_api`,
+`cte_api`, `recursive_cte_queue`,
+`upsert_api`, `returning_clause_api`,
+`generated_col_api`, `virtual_column_api`,
+`partial_index_api`, `expr_index_api`,
+`alter_table_api`, `view_variants_api`,
+`trigger_action_api`, `conflict_clause_api`,
+`limit_clause_validator`, `order_by_term_api`,
+`like_escape_clause_api`, `null_safe_compare_op_api`,
+`between_op_api`, `null_op_api`,
+`glob_pattern_api`, `regexp_fn_api`,
+`iif_three_arg_fn`, `format_fn`.
+
+### 제약 조건 서술자 {#constraint-descriptors}
+
+`core.database.sqlite.native.constraints.spec`은 CHECK, NOT NULL, UNIQUE,
+PRIMARY KEY, FOREIGN KEY 및 생성된 컬럼에 대한 스키마 레코드를
+정의합니다. 이들의 필드는 공개(public)입니다. 빈 제약 조건 목록과
+부재한 기본 키로 시작하려면 `constraint_set_new()`를 사용하십시오.
+생성자로 만든 CHECK, NOT NULL, UNIQUE 또는 PRIMARY KEY 서술자는
+`OcAbort`로 시작합니다. 다른 정책을 선택하려면 `on_conflict` 필드를
+설정하십시오.
+
+`constraints.conflict` 모듈은 대소문자를 구분하지 않고 5가지 ASCII
+정책 이름을 파싱합니다. 알 수 없는 이름은 `Maybe.None`을 생성합니다.
+`decision_for`는 ABORT와 FAIL을 구문 오류로, IGNORE를 행 건너뛰기로,
+REPLACE를 교체로, ROLLBACK을 트랜잭션 롤백으로 매핑합니다.
+
+### ALTER TABLE 연산 {#alter-table-operations}
+
+`core.database.sqlite.native.alter`는 스키마 검증과 실행을 분리합니다.
+`validator.snapshot_new()`, `column_shape`, `table_shape`으로 검증
+스냅샷을 구축하십시오. 채워진 테이블에는 `mark_non_empty()`를 표시하여
+기본값 없이 추가된 `NOT NULL` 컬럼을 검증 단계에서 거부할 수 있도록
+하십시오.
+
+`op`의 연산을 `engine.engine_new`에 전달하십시오. 각 `step`에서
+스냅샷과 SQL 실행기를 제공하십시오. 엔진은 테이블과 컬럼 이름을
+따옴표로 감싸며, 내부에 포함된 따옴표는 이중으로 표기합니다. 실행기는
+성공 시 `Maybe.None`을, 실패 시 `Maybe.Some(message)`를 반환합니다.
+실행에 성공하면 스키마 델타가 생성됩니다. 검증에 실패하면 실행을
+건너뛰며, 종료된 엔진은 이후의 스텝을 무시합니다. 데이터베이스가 어떤
+SQL 구문을 허용할지는 실행기가 결정합니다.
+
+영향 보고서를 얻으려면 델타와 `delta.dependent_object` 값의 목록을
+`delta.report_for`에 전달하십시오. 보고서는 영향을 받는 객체 수를
+노출하며, `add_hint` 및 `rewrite_hint_count`를 통해 재작성 제안을
+기록합니다.
+
+### R-트리 범위 질의 {#r-tree-range-queries}
+
+`core.database.sqlite.native.vtabs.rtree`는 독립 실행형 인메모리 공간
+인덱스를 제공합니다. 1~5차원에 대해 `tree.rtree_new(dimensions)`로 트리를
+생성하십시오. 동일한 차원의 박스와 함께 행 ID를 삽입하십시오. 차원이
+일치하지 않거나 빈 박스를 삽입하면 트리가 변경되기 전에 실패합니다.
+
+`search(&box)`는 경계에 접하는 박스를 포함하여 프로브와 겹치는 박스의 행
+ID를 반환합니다. 인덱스는 노드가 분할되거나 행이 삭제될 때 각 자식의
+경계 박스를 유지합니다. 좌표 술어로 구성된 질의는 후보를 제공합니다.
+예를 들어, 1 이하에서 시작하여 10 이상에서 끝나야 하는 행은 반드시 1을
+포함해야 합니다. 1에서의 프로브는 후보를 찾으며, 호출자는 행을 수락하기
+전에 양쪽 끝점을 모두 확인합니다. 동일한 끝점에 호환되지 않는 경계가
+주어지면 빈 결과가 생성됩니다.
+
+## L6 — 세션 {#l6-session}
+
+**책임.** 연결별 상태 — 열린 VFS 파일, 페이저 핸들, 스키마 캐시,
+트랜잭션 상태, 준비된 구문 캐시.
+
+**`core/database/sqlite/native/l6_session/`의 주요 파일**
+
+| 파일 | 목적 |
+|------|---------|
+| `connection.vr` | `Connection` 집합체: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` + 연결별 pragma 모음 |
+| `statement.vr` | `PreparedStatement`는 컴파일된 프로그램, 실행 상태 및 매개변수 바인딩을 소유합니다 |
+| `statement_lifecycle.vr` | 값 바인딩, 행 단계 실행, 컬럼 검사, 구문 재설정 또는 종료 |
+| `schema_cache.vr` | 테이블 / 인덱스 / 트리거 / 뷰의 인메모리 카탈로그; DDL 시 재구축됨; 트랜잭션별 스냅샷 |
+| `bridge.vr` | `seed_cursors_from_connection` / `writeback_cursors_to_connection` — 다중 구문 트랜잭션 전반에 걸쳐 커서 위치를 동기화함 |
+| `mod.vr` | 공개 재내보내기 |
+
+각 연결은 자신의 트랜잭션 콜백과 행 콜백을 소유합니다. 커밋 훅은
+`CdAbort(reason)`을 반환할 수 있습니다. 그러면 연결은 롤백하고 롤백
+훅을 한 번 호출한 뒤 호출자에게 `IoFailure(reason)`을 반환합니다. 커밋
+슬롯이 비어 있는 연결은 커밋을 계속 진행합니다.
+
+`UpdateHook.on_update(op, db, table, rowid)`는 데이터베이스 이름과
+테이블 이름의 소유권을 가져갑니다. L6 브리지는 완료된 구문이 자신의 행을
+게시할 때 기록된 변경 사항을 전달합니다. `hooks_api.engine.HooksEngine`의
+불투명 등록은 숫자형 사용자 데이터 핸들을 저장합니다. `install`은 해당
+이벤트 종류에 대한 이전 핸들을 반환합니다. 디스패처는 실행 가능한 콜백
+객체를 담은 `HookCallbacks` 레지스트리를 받습니다.
+
+각 연결에는 확장 데이터를 위한 대소문자 구분 레지스트리가 있습니다.
+`connection.registry_mut().client_data_mut()`를 사용하여
+`sqlite3_set_clientdata(name, handle, destructor)`로 명명된 `Int64`
+핸들을 등록하십시오. 소멸자는 선택적 `fn(Int64)`입니다. 핸들을
+교체하거나 이름을 지우거나 연결을 드롭하면 해제된 핸들을 인자로 하여
+해당 소멸자가 한 번 호출됩니다. 0을 전달하면 이름이 지워집니다.
+`sqlite3_get_clientdata`는 누락된 이름에 대해 0을 반환합니다. 새 등록은
+할당 오류를 호출자에게 보고합니다.
+
+`load_schema_from_rows`는 5개 컬럼으로 된 `sqlite_schema` 행에서 테이블
+및 뷰 항목을 로드합니다. 저장된 CREATE 구문을 파싱하고 객체 이름과
+종류를 확인하며, 테이블에는 양의 루트 페이지를, 뷰에는 0을 요구합니다.
+테이블은 제공된 스키마 이름 아래에 파싱된 컬럼, 기본 키 및 DDL을
+유지합니다. 잘못된 형식의 구문이나 일관되지 않은 카탈로그 항목은
+보고서의 파싱 오류 카운트를 증가시킵니다.
+
+위치 기반 바인딩은 1부터 시작합니다. 행을 사용할 수 있으면 `step_one`은
+`SoRowReady`를 반환합니다. 다음 스텝 전에 0 기반 컬럼을 읽으십시오.
+`column_value`는 해당 구간 밖이나 유효하지 않은 인덱스에 대해 null
+레지스터를 반환합니다. 컬럼 이름과 선언된 타입은 스텝 실행 전에도
+사용할 수 있습니다. 유효하지 않은 메타데이터 인덱스는 빈 텍스트를
+반환합니다.
+
+`reset(&mut stmt, false)`는 실행을 되감고 바인딩된 값을 유지합니다.
+`reset(&mut stmt, true)`는 이를 SQL NULL로 지웁니다. `finalize`는 실행
+상태와 바인딩을 해제합니다. 이후의 바인딩, 재설정 및 종료 연산은
+`LeAlreadyFinalized`를 반환하고 `step_one`은 `SoErrored`를 반환합니다.
+
+`next_stmt.StmtList`는 활성 구문 핸들을 등록 순서대로 추적합니다. 0은
+예약되어 있습니다. `sqlite3_next_stmt(&list, 0)`은 첫 번째 핸들을
+반환하며, 마지막 핸들이나 알 수 없는 핸들을 전달하면 0을 반환합니다.
+하나의 핸들을 종료하더라도 나머지 핸들의 순서는 보존됩니다.
+`walk_all`은 각 활성 핸들을 한 번씩 방문합니다.
+
+`iter.collect_all`은 구문 핸들을 행 콜백에 전달하고
+`rows_yielded()`, `steps_taken()`, `busy_count()`를 통해 카운터를
+반환합니다. 바쁨(busy) 결과는 해당 수집 시도를 종료합니다. 종료 상태의
+`StmtCursor`를 스텝 실행하면 호스트를 다시 호출하지 않고 `RawMisuse`를
+반환합니다.
+
+`ViewStore.lookup`은 소유된 뷰 정의를 반환합니다. 그 별칭을
+편집하더라도 저장된 정의는 그대로 유지됩니다. `if_not_exists`는 중복 시
+첫 번째 정의를 보존하며, `names()`는 삽입 순서대로 뷰를 나열합니다.
+`BuildManifest.has_feature`는 매니페스트에 기록된 정확한 기능 이름을
+확인합니다. 별도의 `feature_lookup` 카탈로그는 ASCII 대소문자 변형을
+허용합니다.
+
+`limits` 모듈은 사용량을 보고하는 호출자를 위한 할당량 추적기를
+제공합니다. `policy_config`에 차원, 상한, 정책을 전달한 다음
+`LimitTracker.configure`로 구성을 등록하십시오. 상한과 같은 값은
+허용됩니다. 상한을 초과하면 허용(permissive) 정책은 각 위반을 기록하고
+허용하며, 엄격(strict) 정책은 이를 거부하고, 소프트 경고(soft-warning)
+정책은 한 번 경고한 뒤 해당 차원의 추가 위반을 거부합니다. 재구성은
+현재 값과 위반 카운트를 보존합니다. `reset_running_values`는 사용량
+합계를 지웁니다. `rearm_soft_warn`은 소프트 경고 차원의 위반 카운트를
+지웁니다. 두 연산 모두 위반 저널을 보존합니다.
+
+`attach_detach_api` 카탈로그는 메모리에서 보조 스키마를 추적합니다.
+소유된 지시어를 `AttachEngine.attach`에 전달하십시오. `get`을 통한
+조회와 `detach`를 통한 제거는 동일한 ASCII 대소문자 비구분 비교를
+사용합니다. 조회에 성공하면 원래 별칭, 파일 이름 및 URI 플래그를
+빌려옵니다. `main`과 `temp`라는 이름은 예약되어 있습니다. 거부된 연산은
+카탈로그와 해당 카운터를 보존합니다.
+
+`hash_api.table` 모듈은 식별자 이름을 `Int64` 핸들에 매핑합니다. 각
+맵 연산 전에 ASCII 문자 A–Z를 소문자로 접고 다른 모든 문자는
+보존합니다. `find_value`와 `remove`는 `Maybe<Int64>`를 반환하므로 저장된
+0과 부재한 키를 구별할 수 있습니다. 핸들을 교체해도 삽입 카운트는
+변경되지 않습니다. 제거에 성공하면 제거 카운트가 한 번 증가합니다.
+
+**트랜잭션 상태.** `TxState ∈ { Autocommit, Deferred, Immediate, Exclusive }`.
+전이는 SQLite의 고전적인 시맨틱과 일치합니다:
+
+```text
+Autocommit  ──BEGIN──────────▶ Deferred
+Autocommit  ──BEGIN IMMEDIATE▶ Immediate (쓰기 잠금 예약)
+Autocommit  ──BEGIN EXCLUSIVE▶ Exclusive (배타적 잠금 획득)
+Deferred    ──첫 쓰기───────▶ Immediate
+Immediate   ──스키마 변경────▶ Exclusive
+*           ──COMMIT─────────▶ Autocommit
+*           ──ROLLBACK───────▶ Autocommit
+```
+
+**동작을 고정하는 카탈로그.** `txn_state_api`,
+`db_filename_api`, `db_readonly_api`,
+`db_release_memory_per_conn_api`, `db_cacheflush_api`.
+
+## L7 — 공개 API {#l7-public-api}
+
+**책임.** 애플리케이션이 보는 얇은 퍼사드입니다. L6 오류를 사용자 대면
+`DbError`로 매핑하고, 권한 게이트(`CmRead` / `CmWrite` / `CmAdmin`)를
+유지하며, prepare-step-finalize 주기 위에 인체공학적인 `execute` /
+`query_first_row` / `query_all` 단축 메서드를 제공합니다.
+
+**파일.** `core/database/sqlite/native/l7_api/`.
+
+| 파일 | 목적 |
+|------|---------|
+| `database.vr` | `Database` 집합체; `open_memory_db`, `open_readonly`, `open_readwrite`, `open_admin`, `open_path*`; 상위 수준 표면 |
+| `transaction.vr` | 아핀(affine) `SqliteTransaction` 핸들과 `TxKind`. 스코프가 지정된 `Database.with_transaction` 연산과 그 세션은 `database.vr`에 있습니다. |
+| `backup.vr` | 온라인 백업 — 아핀 `BackupSession`, `backup_init_to_path` / `_step` / `_finish` / `_to_path_in_one_go` |
+| `hooks.vr` | `set_commit_hook` / `set_rollback_hook` / `set_update_hook` / `set_pre_update_hook` / `set_authorizer` / `set_busy_handler` / `set_progress_handler` / `set_trace_hook` 및 `clear_*` / `has_*` |
+| `pragma_api.vr` | `PragmaValue { PvNull \| PvInt \| PvText \| PvBool }` 위의 타입화된 `pragma_get` / `pragma_set`; 형태화된 래퍼 `pragma_get_int` / `_text` / `_bool` |
+| `blob.vr` | 증분 BLOB I/O — `blob_open` / `_bytes` / `_read` / `_write` / `_reopen` / `_close` |
+| `typed_connection.vr` | `TypedConnection<C>`, 인메모리 및 파일 백업 생성자, 권한 축소(capability narrowing) |
+| `hook_registry.vr` | 이벤트당 다중 구독자를 지원하는 독립 콜백 레지스트리 |
+| `capability.vr` | `ReadCap`, `WriteCap`, `AdminCap` |
+| `mod.vr` | 공개 재내보내기 |
+
+`hook_handle_registry_new()`는 독립적인 레지스트리를 생성합니다. 각
+등록은 해당 레지스트리 범위의 핸들을 반환합니다. `is_live`와
+`unregister`는 두 레지스트리가 동일한 이벤트에 대해 동일한 슬롯 번호를
+발급했더라도 다른 레지스트리의 핸들을 거부합니다. 구독자를 제거하더라도
+다른 핸들은 유효한 상태로 유지됩니다. 커밋 콜백은 등록 순서대로
+실행되며, 어떤 거부권이라도 발생하면 결합된 결정이 중단됩니다.
+
+`open_memory_readonly()`, `open_memory_readwrite()`,
+`open_memory_admin()`은 각각 읽기, 쓰기, 관리 접근 권한을 가진
+타입화된 연결을 반환합니다. 이에 대응하는 파일 백업 생성자는
+`l7_api`의 `open_typed_readonly(path)`, `open_typed_readwrite(path)`,
+`open_typed_admin(path)`입니다. 관리자는 `demote_to_write()` 또는
+`demote_to_read()`를 호출할 수 있습니다. 기록기(writer)는
+`demote_to_read()`를 호출할 수 있습니다. 각 호출은 연결을 소비하고 더
+좁은 모드로 세션을 보존합니다. 공유 `as_untyped()` 대여(borrow)는
+동일한 모드를 `ensure_writable()` 및 `ensure_admin()`에 노출합니다. 읽기
+연결은 이러한 가드에서 `NotWritable`과 `NotAdmin`을 반환합니다. 쓰기
+연결은 쓰기 가드를 통과하고 관리 가드에서 `NotAdmin`을 반환합니다.
+
+**상향 경계.** `Database`, `PreparedStatement`, `Transaction`,
+`BackupSession`, `PragmaValue`, `DbError`, 8개의 훅 프로토콜(`CommitHook`
+/ `RollbackHook` / `UpdateHook` / `PreUpdateHook` / `AuthorizerHook` /
+`BusyHandler` / `ProgressHandler` / `TraceHook`).
+
+`open_v2.target.parse_target(filename, uri_enabled)` 카탈로그는 빈 이름을
+임시(temporary)로, 정확한 이름 `:memory:`를 인메모리(in-memory)로
+분류합니다. URI 처리가 활성화된 경우 소문자 `file:` 접두사가 URI를
+선택합니다. 반환된 대상은 이스케이프와 쿼리 매개변수를 포함하여 원래
+UTF-8 텍스트를 유지합니다. `filename_api.filename.new_handle(path)`는
+관례적인 사이드카 이름을 생성합니다. `filename_api.engine`의
+`sqlite3_filename_*` 접근자는 핸들이 스코프를 벗어난 후에도 사용 가능한
+소유 텍스트를 반환합니다.
+[SQLite URI 파일 이름](https://www.sqlite.org/uri.html) · [열기 대상](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/native/open_v2/target.vr)
+
+`open_v2_flags_api.flags.access_for(bits)`는 세 가지 SQLite 접근 모드
+`SQLITE_OPEN_READONLY`, `SQLITE_OPEN_READWRITE`,
+`SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE`를 인식합니다. 이 세 비트의
+다른 조합은 `AmInvalid`를 반환합니다. `open_v2.flags.is_valid`는 상호
+배타적인 뮤텍스 또는 캐시 옵션도 거부합니다. `OpenResult.OrOpened`는
+`handle` 및 `target` 필드를 노출합니다. `OpenResult.OrFailed`는 확장
+코드 `code`와 `reason`을 노출합니다. `result_extended_code`는 성공 시
+0을, 실패 시 숫자 확장 코드를 반환합니다.
+[SQLite 열기 플래그](https://www.sqlite.org/c3ref/open.html)
+
+`filename_api.engine.sqlite3_uri_boolean`과 `sqlite3_uri_int64`
+접근자는 누락된 키에 대해 호출자의 기본값을 반환합니다. 정수 접근자는
+`Int64` 양쪽 한계까지의 부호 있는 십진수 값과
+`0xffffffffffffffff`(−1) 같은 16진수 워드를 허용합니다. 유효하지 않거나
+오버플로되는 값은 기본값을 반환합니다. 불리언 접근자는 ASCII 대소문자와
+무관하게 `yes`, `true`, `on`, `no`, `false`, `off`를 인식합니다. 텍스트가
+숫자로 시작하는 경우, 카탈로그는 SQLite 3.45.0 호환성 대상을 따라
+`Int32`에 맞는 음이 아닌 정수 접두사의 하위 바이트를 테스트합니다.
+오버플로되는 숫자 접두사는 false를 반환합니다. 예를 들어 `22tail`은
+true이고 `256`은 false입니다. 독립 실행형
+`uri_param_decode_api.decoder`도 동일한 변환을 사용합니다.
+[SQLite URI 매개변수 값](https://www.sqlite.org/c3ref/uri_boolean.html)
+
+`database_file_object.registry.FileObjectRegistry`는 스키마 이름을
+호출자가 제공한 불투명 파일 주소에 매핑합니다. 중복 등록은 원래 주소를
+보존합니다. 조회는 알 수 없는 스키마나 등록된 0 주소에 대해 `file_ptr()`이
+0인 소유 핸들을 반환합니다. 등록을 제거하더라도 이전에 반환된 핸들 값은
+그대로 유지됩니다. VFS가 기반 파일 객체의 수명을 제어합니다.
+[파일 객체 레지스트리](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/native/database_file_object/registry.vr)
+
+`schema_version_api.engine.VersionEngine` 카탈로그는 스키마 쿠키,
+사용자 버전, 애플리케이션 ID를 부호 있는 32비트 헤더 워드로
+모델링합니다. `bump_schema_version()`은 쓰기 가능한 스키마 변경을
+`ddl_commits()`에 계산합니다. 쿠키는 2147483647에서 −2147483648로
+래핑됩니다. 읽기 전용 엔진은 세 워드를 모두 보존하고 두 설정자 모두에서
+`SoReadOnly`를 반환합니다. 쓰기 가능 모드에서 `set_user_version` 또는
+`set_application_id`에 범위를 벗어난 정수를 전달하면 SQLite의 십진
+PRAGMA 할당과 일치하게 0을 저장합니다.
+[SQLite 데이터베이스 헤더](https://www.sqlite.org/fileformat2.html#the_database_header)
+
+독립 실행형 `bind_blob_v2.engine`과 `bind_text_v2.engine`은 각 1 기반
+매개변수 슬롯에 등록된 명세를 추적합니다. 두 엔진 모두에서
+`bound_size(index)`는 바인딩된 길이가 0인 값에 대해 `Some(0)`을
+반환하고, 비어 있거나 범위를 벗어난 슬롯에 대해 `None`을 반환합니다.
+텍스트의 경우 등록된 길이 `-1`은 NUL 종결을 요청합니다. 다시 바인딩하면
+해당 슬롯이 교체되며, `clear(index)`는 해당 슬롯만 지웁니다. 거부된
+바인딩은 `rejection_count()`를 증가시키고 이전 바인딩을 보존합니다.
+
+독립 실행형 `bind_zeroblob.engine`은 1 기반 매개변수 인덱스별로 0으로
+채워진 BLOB의 크기를 저장합니다. `bound_size(index)`는 빈 BLOB에 대해
+`Some(0)`을 반환하고, 해당 매개변수를 지운 후에는 `None`을 반환합니다.
+음수인 부호 있는 32비트 크기는 빈 BLOB을 바인딩합니다. 64비트 크기의
+경우, `bind_with_budget`은 바인딩을 교체하기 전에 연결의 현재 길이
+제한을 확인합니다. 크기를 초과하는 요청은 `SQLITE_TOOBIG`를 반환하고
+이전 값을 보존합니다.
+
+`core.database.sqlite.native.unlock_notify`의 독립 실행형 큐는 각
+차단자(blocker)를 기다리는 연결이 무엇인지 추적합니다.
+`UnlockNotifyEngine.sqlite3_unlock_notify`로 요청을 등록하십시오.
+성공하면 0을 반환하고, 요청이 대기 사이클을 생성하면 6(`SQLITE_LOCKED`)을
+반환합니다. `cancel_request(blocked)`를 호출하면 해당 연결의 등록이
+제거됩니다. `blocker_released`는 해당 차단자에 대한 모든 등록을 제거하고
+그 개수를 반환합니다. 다른 차단자에 대한 등록은 큐에 남아 있습니다.
+
+macOS에서 네이티브 코드는 정수 값에 서브타입과 바인딩 플래그를 설정한 후
+잘못된 `sqlite3_value_int64`를 반환할 수 있습니다. 독립 실행형
+`DbHandle`에서 스키마 이름, 파일 이름 및 읽기 전용 질의를 연속으로
+실행하면 네이티브 프로그램이 종료될 수도 있습니다. 인터프리터는 정수
+페이로드를 반환하고 이러한 스키마 질의를 완료합니다.
+
+`core.database.sqlite.native.changes.counter`의 독립 실행형 연결 카운터는
+`record_statement(direct_rows)`로 완료된 쓰기를 기록합니다. 합계에 트리거
+및 외래 키 쓰기를 포함하려면
+`record_statement_with_auxiliary(direct_rows, auxiliary_rows)`를
+사용하십시오. 읽기는 마지막으로 완료된 구문 카운트를 그대로 둡니다. 0개의
+행에 영향을 미치는 후속 업데이트는 이를 0으로 설정합니다. 부호 있는 32비트
+범위를 초과하는 카운트에는 형제 `engine` 모듈의 `sqlite3_changes64`와
+`sqlite3_total_changes64`를 사용하십시오. `snapshot_of`는 구문 카운트,
+합계 및 마지막 삽입 rowid를 함께 캡처합니다.
+[SQLite 구문 카운트](https://www.sqlite.org/c3ref/changes.html) 및
+[연결 합계](https://www.sqlite.org/c3ref/total_changes.html).
+
+`core.database.sqlite.native.status`의 독립 실행형 수집기는 호출자로부터
+이벤트와 측정값을 받습니다. `ProcessStatus.note_allocation`은 요청된
+크기와 할당자가 청구한 크기를 받습니다. 해당 할당을 해제하면 사용 중인
+바이트와 미해제 카운트가 모두 감소합니다. 프로세스 카운터를 읽고
+재설정하면 이전 피크를 반환하고 다음 구간을 현재 값에서 시작합니다. 할당
+요청 및 파서 깊이 피크는 다음 구간을 0에서 시작합니다.
+[SQLite 프로세스 카운터](https://www.sqlite.org/c3ref/c_status_malloc_count.html).
+
+`core.database.sqlite.native.free_api`의 할당 모델은 불투명 핸들을
+반환합니다. `FreeEngine.sqlite3_msize`는 핸들의 요청된 크기를 읽습니다.
+`FreeEngine.snapshot()`은 미해제 바이트, 성공한 할당, 해제 및 크기 조정을
+이 순서대로 반환합니다. 구성된 하드 제한을 초과하는 크기 조정은 원래
+핸들과 그 회계를 보존합니다.
+
+`core.database.sqlite.native.db_release_memory_api`의 연결별 모델은
+점유된 lookaside 슬롯과 해제 가능한 페이지 캐시 바이트를 모두
+계산합니다. `DbReleaseEngine.sqlite3_db_release_memory()`는 둘 다
+비웁니다. 누적 바이트 카운트는 `released_bytes()`로 읽습니다. 두 번째
+비우기 호출은 더 많은 메모리가 사용 가능해질 때까지 카운트를 변경하지
+않습니다.
+
+`cksm_file` 검증 모델은 페이지 검사 결과를 기록합니다.
+`CksmEngine.verification_status()`는 최신 상태를 빌려옵니다. 결과를
+확인하려면 이를 `status.is_ok` 또는 `status.corrupt_count`에 전달하십시오.
+손상된 페이지가 있는 보고서는 `SQLITE_CORRUPT`(11)를 반환하고 해당
+페이지들을 기록합니다.
+
+독립 실행형 `deserialize` 엔진은 빈 이미지나 양수가 아닌 페이지 크기를
+거부합니다. 양수 페이지 크기를 가진 비어 있지 않은 이미지에서는 읽기 전용
+플래그가 크기 조정 가능 플래그보다 우선합니다.
+
+`core.database.sqlite.native.soft_heap`의 힙 정책은 미해제 바이트를 한 번
+추적합니다. 소프트 임계값은 회수 콜백을 트리거합니다. 콜백이 아무것도
+해제하지 않더라도 할당은 여전히 성공할 수 있습니다. 하드 임계값은 회수
+후에도 이를 초과하게 될 할당을 거부합니다. 거부 시 미해제 사용량은
+실제로 회수된 바이트 수만큼 감소합니다.
+
+`memory_stats.engine`에서 `sqlite3_memory_highwater(&mut counter, true)`는
+이전 피크를 반환하고 이를 현재 사용량으로 재설정합니다. 두 힙 제한
+설정자 중 어느 쪽에든 음수 인자를 전달하면 현재 제한을 읽습니다.
+[SQLite 힙 제한](https://www.sqlite.org/c3ref/hard_heap_limit64.html) 및
+[할당자 통계](https://www.sqlite.org/c3ref/memory_highwater.html).
+
+`core.database.sqlite.native.release_memory_global`은 호출자가 제공한
+바이트 예산을 추적합니다. `engine.new_engine()`으로 `ReleaseEngine`을
+생성하고 `set_reclaimable`로 사용 가능한 바이트를 설정하십시오. 음수
+예산은 0이 됩니다. `request.from_int`는 요청을 생성하며 양수가 아닌 값을
+0으로 취급합니다. `sqlite3_release_memory(&request)`는 요청된 바이트
+수와 사용 가능한 바이트 수 중 더 작은 값을 반환하고 예산에서 해당 금액을
+차감합니다. `released_bytes()`는 누적 해제 바이트를 보고합니다.
+`call_count()`는 0바이트를 해제한 요청도 포함합니다.
+
+50바이트가 사용 가능할 때 0 요청은 0바이트를 해제합니다. 이어지는
+20바이트 요청은 20바이트를 해제하고 30바이트를 사용 가능한 상태로
+남깁니다.
+
+`DbStatus.read`는 쌍을 반환합니다. lookaside 할당 적중과 두 가지 미스
+원인은 두 번째 구성 요소에 나타납니다. 페이저 캐시 적중, 미스 및 쓰기는
+첫 번째 구성 요소에 나타납니다. `read_and_reset`은 선택된 이벤트
+카운트를 지우고 이전 값을 반환합니다. 메모리 측정값은 계속해서 실시간
+바이트 카운트를 보고합니다. `StmtStatus`의 8개 이벤트 선택자 모두에 대해
+두 메서드 모두 단일 카운트를 반환합니다. 정렬 카운트를 재설정하더라도
+실행 카운트는 그대로 유지됩니다.
+[SQLite 연결 카운터](https://www.sqlite.org/c3ref/c_dbstatus_options.html) 및
+[준비된 구문 카운터](https://www.sqlite.org/c3ref/stmt_status.html).
+
+`core.database.sqlite.native.session.recorder`의 인메모리 기록기는
+`take_changeset()`에서 `ChangeSet`을 반환하고 새 집합을 시작합니다.
+`entries()`는 기록된 이벤트를 순서대로 빌려옵니다. 각 `Change`는 연산,
+테이블 이름, 기본 키, 그리고 이전 및 새 컬럼 값을 노출합니다. `iter()`는
+독립적으로 소유된 이벤트 목록을 반환합니다.
+
+변경 집합을 처리하려면 가변 충돌 해결기를 `session.apply.apply`에
+전달하십시오. 저장소 콜백과 해결기는 각 이벤트를 기록 순서대로
+빌려옵니다. 상태를 유지하는 해결기는 테이블 이름이나 소유된 스냅샷을
+보유했다가 변경 집합이 스코프를 벗어난 후에도 이를 검사할 수 있습니다.
+보고서는 적용됨, 건너뜀 및 교체됨 이벤트를 집계합니다. 각 결정은 생략을
+포함하여 해당 이벤트에 일어난 일을 기록합니다. 중단은 다음 이벤트 전에
+멈춥니다.
+
+복제 생산자는 등록된 각 복제본에 대해 별도의 아웃박스를 유지합니다.
+큐에 대기 중인 위치를 확인 응답하면 해당 아웃박스에서 그 접두사가
+제거됩니다. 미래의 위치는 거부됩니다. 하나의 복제본을 비우더라도 다른
+복제본들은 각자의 소비자가 사용할 수 있도록 유지됩니다. 소비자는 제공된
+페이지 적용기가 성공한 후에 위치와 에포크를 기록하므로, 실패한 쓰기는
+다시 시도할 수 있습니다.
+
+세션의 `patch.from_changeset`은 업데이트된 컬럼을 패치 셀로 투영합니다.
+`None`을 포함하는 셀은 저장된 값을 보존합니다.
+`Some(Register.RNull)`을 포함하는 셀은 SQL NULL을 기록합니다. 변경
+집합을 반전하면 이벤트 순서가 뒤집히고 이전 행 값과 새 행 값이 서로
+바뀝니다.
+
+애플리케이션은 `core.database.sqlite.native.observability.registry`의
+`MetricRegistry`에 측정값을 기록할 수도 있습니다. 형제 `exporter`
+모듈의 `json_lines()` 내보내기는 메트릭당 하나의 JSON 객체를
+렌더링합니다. 그 `name`을 JSON 문자열로 읽으면 따옴표, 백슬래시, 제어
+문자 및 유니코드를 포함하여 원래 텍스트가 복원됩니다.
+
+## INSERT 흐름 (상향식) {#how-an-insert-flows-bottom-up}
+
+"엔진이 실제로 무엇을 하는지"를 분명히 하기 위해 정리하면 다음과 같습니다:
+
+1. **L7**이 `db.execute("INSERT INTO t VALUES (1)")`를 받습니다. 권한
+   게이트는 연결이 `CmWrite` 또는 `CmAdmin`인지 확인합니다.
+2. **L6**은 준비된 구문 캐시를 획득하며, SQL이 캐시되어 있지 않으면
+   **L5**에서 `compile(sql)`을 호출합니다.
+3. **L5.lexer**가 `INSERT`, `INTO`, `t`, `VALUES`, `(`, `1`, `)`를
+   토큰화합니다.
+4. **L5.parser**가 `Stmt.Insert(InsertStmt { … })`를 AST로 조립합니다.
+5. **L5.resolver**가 `t`를 스키마 캐시된 테이블 ID에 바인딩하고, 컬럼
+   타입을 해석하며, 리터럴 `1`에 친화도를 적용합니다.
+6. **L5.planner**가 "rowid 경로"(단일 리터럴 값 삽입이므로 인덱스 불필요)를
+   선택하고 작은 플랜을 생성합니다.
+7. **L5.codegen**이 약 10개의 옵코드로 구성된 VDBE `Program`을 방출합니다:
+   `Init` / `Transaction(write)` / `Integer(1, r0)` /
+   `MakeRecord(r0..r0, "i")` / `Insert(cursor, key, payload)` / `Halt(0)`.
+8. **L6.bridge**가 연결로부터 커서를 시드하고, **L4.interpreter**가
+   `Done` 또는 `ExecError`가 될 때까지 `step()`을 실행합니다.
+9. 저장소에 접근하는 **L4.opcodes**(`Insert`)가 **L3.cursor**의
+   `cursor.insert(key, payload)`를 호출합니다.
+10. **L3.cursor**가 B-트리를 통해 적절한 페이지를 찾고, 페이지가
+    오버플로되면 **L3.balance**를 호출한 뒤, **L1.page_cache**에서 해당
+    페이지를 더티(dirty)로 표시합니다.
+11. **L1.pager**가 더티 페이지를 **L1.journal**(WAL 프레임 또는 롤백
+    페이지)에 기록하고 액터 메일박스를 통해 쓰기를 대기열에 넣습니다.
+12. 트랜잭션이 커밋될 때 **L0.posix_vfs**가 `pwrite` + `fsync` 호출을
+    받습니다.
+13. **L4**가 **L6**에 `Done`을 반환하고, **L6**은 커서 위치를 연결에 다시
+    기록합니다.
+14. **L7**이 `Done`을 `Result.Ok(())`로 매핑합니다.
+
+L1..L4에서 무언가 실패하면 오류는 `ExecError(code, msg)`로 전파되어
+올라가고, L6에서 `StmtError`로 래핑되며, L7은 이를
+`DbError.DbStmtError(_)`(또는 코드가 잘 알려진 클래스와 일치하는 경우
+더 구체적인 배리언트 중 하나 — `DbConstraint`, `DbBusy`, `DbReadonly`)로
+표면화합니다.
+
+## 계층별 테스트 전략 {#testing-strategy-per-layer}
+
+| 계층 | 스모크(타입 체크 통과) | 실행 테스트(Run-tests) | 속성 테스트 | C-SQLite 대비 차분 테스트 |
+|-------|-----------------------|-----------|----------------|--------------------------|
+| L0 | ✓ (VFS 메서드별 카탈로그) | ✓ `memdb_open_write_read.vr` | 스캐폴딩됨, 하네스 아직 없음 | — |
+| L1 | ✓ | ✓ `page_roundtrip.vr` (단일 페이지); 다중 페이지는 타입 체크 통과로 하향 조정됨(인터프리터 성능) | 저널 리플레이 벡터 | — |
+| L2 | ✓ (varint, 친화도, 콜레이션, …) | ✓ `varint_roundtrip.vr`, `crc32_vectors.vr` | varint 왕복 | C 대비 바이트 벡터 |
+| L3 | ✓ | — | 스캐폴딩됨 | — |
+| L4 | ✓ (옵코드별) | — | — | — |
+| L5 | ✓ (SQL 기능별) | — | — | `vcs/differential/sqlite/cross-impl/sql/` (현재 SQL 파일 4개) |
+| L6 | ✓ | — | — | — |
+| L7 | ✓ | — | — | — |
+
+### 관측 결과 비교 {#comparing-observed-results}
+
+차분 비교기는 두 개의 `RunResult` 값과 하나의 비교 모드를 받습니다.
+정확한 행(Exact rows)은 순서를 보존합니다. 행 집합 동치(Rowset
+equivalence)는 순서 재정렬을 허용하며 모든 행에 대해 동일한 중복도를
+요구합니다. 오류 클래스 비교는 두 실행 모두 예상된 오류 클래스를
+보고할 것을 요구합니다.
+
+부수 효과 비교의 경우 `side_effect(changes, last_insert_rowid, pragmas_after)`로
+관측값을 구축하십시오. 각 `pragma_state(name, value)`는 하나의 관측된
+설정을 기록합니다. 비교기는 반복된 관측을 포함하여 두 카운터와 관측된
+이름 및 값을 모두 확인합니다. 관측 횟수가 동일하게 유지되더라도 하나의
+설정이 변경되면 불일치가 발생합니다.
+
+### 라이브러리 빌드 {#building-the-library}
+
+표준 라이브러리 프리컴파일러는 선택된 소스 모듈을 검사하고 엄격한
+VBC(Verum 바이트코드) 정책 아래에서 메서드 본문을 로어링합니다.
+라이브러리 메서드에서 해석되지 않은 참조는 해당 호출을 선언하는
+모듈에서 수정되어야 합니다. 의미론적 검사에 실패하면 라이브러리
+아카이브의 배포가 차단됩니다.
+
+## 참고 자료 {#see-also}
+
+- [`core.database`](./database) — 상위 수준 개요, 권한 수준, 공개 API.
+- [`core.database`](./database) — 이 엔진이 노출하는 권한 표면에 대한
+  상위 수준 개요.
+- 카탈로그 명명 가드레일 — 매 실행마다 `core/database/sqlite/native/`를
+  순회하며 카탈로그 내부에서 표준 라이브러리 이름 섀도잉(`Result`,
+  `Maybe`, `List`, `Map`, `Set`, `Bytes`, …)을 방지하는 CI 테스트.

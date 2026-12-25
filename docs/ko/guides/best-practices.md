@@ -1,0 +1,234 @@
+---
+sidebar_position: 3
+title: 모범 사례
+description: 표준 라이브러리와 프로덕션 Verum 코드가 수렴하는 패턴입니다.
+locale: "ko"
+canonicalId: "guides/best-practices"
+canonicalSha256: "d214b10ea179bef4"
+slug: "/ko/docs/guides/best-practices"
+---
+
+# 모범 사례 {#best-practices}
+
+숙련된 사용자들이 자연스럽게 수렴하는 관용구와 구성 원칙입니다.
+간결하고 명확한 이유와 함께 정리했습니다.
+
+## 도메인을 먼저 모델링한 뒤 데이터를 모델링합니다 {#model-your-domain-then-your-data}
+
+Verum은 정제 타입, 합 타입, 레코드, 뉴타입(newtype)을 제공합니다.
+새 도메인을 설계할 때는 이 순서대로 사용합니다.
+
+1. **정제 타입**은 불변식을 포착합니다: `Port is Int { 1..=65535 }`,
+   `NonEmpty<T> is List<T> { self.len() > 0 }`.
+2. **합 타입**은 빠짐없이 처리해야 하는 대안을 포착합니다:
+   `type Outcome is Success(Data) | Failure(Reason)`.
+3. **레코드**는 이름 있는 필드를 묶습니다: `type User is { id, name, email }`.
+4. **뉴타입**은 구조적으로 동일한 원시 타입을 구분합니다:
+   `type UserId is (Int) { self > 0 }`.
+
+뉴타입으로 해결할 수 있는 자리에 일반 `Int` / `Text`를 그대로 쓰지 않습니다.
+
+## 유효하지 않은 상태를 표현 불가능하게 만듭니다 {#make-invalid-states-unrepresentable}
+
+컴파일러는 타입으로 표현된 실수만 막아낼 수 있습니다. 방어적인
+런타임 검사를 타입 수준의 인코딩으로 바꿉니다:
+
+```verum
+// 약한 설계 — 모든 호출자가 검사를 기억해야 함
+fn process(user: User, is_authenticated: Bool) { ... }
+
+// 강한 설계 — 타입 자체가 검사가 완료되었음을 표현함
+fn process(user: AuthenticatedUser) { ... }
+```
+
+## 정제 조건을 작게 유지합니다 {#keep-refinements-small}
+
+짧고 결정 가능한 술어는 SMT 솔버에서 밀리초 단위로 처리되지만,
+한정사(quantifier), 문자열 조작, 매개변수 간 참조가 뒤섞인 복잡한 술어는
+수 초가 걸릴 수 있습니다. 정제 조건이 커지면 이름 있는 순수(pure) 보조 술어로
+추출합니다 — 증명 조각을 재사용하고 솔버 속도를 높일 수 있습니다.
+
+## `@verify(static)`으로 시작하고 효과가 있는 곳에 수준을 높입니다 {#start-with-verify-static-upgrade-where-it-pays}
+
+모든 함수는 기본적으로 정적 검증을 무료로 받습니다. 계약이 실제로 값에 대해
+추론해야 하는 함수에는 `@verify(formal)`을 사용합니다. 암호화, 프로토콜 불변식,
+커널처럼 안전성이 치명적인 영역에는 `@verify(thorough)`를 사용합니다.
+
+## 구조화된 동시성을 우선합니다 {#prefer-structured-concurrency}
+
+호출자가 반환하기 전에 완료되어야 하는 `spawn`은 모두 `nursery` 안에
+둡니다. 메트릭 발행기나 장기 실행 루프 같은 fire-and-forget 태스크는
+`Supervisor` 아래에 둡니다. 단독 `spawn`은 아주 짧게 실행되고 완료 여부에
+관심이 없는 작업에만 사용합니다.
+
+## 컨텍스트를 타입 시그니처의 일부로 만듭니다 {#make-contexts-part-of-the-type-signature}
+
+함수가 `Database`를 사용한다면 `using [Database]`로 명시합니다.
+"전역 설정" 뒤에 숨기지 않습니다. 컴파일러는 이 선언을 `spawn`과 `.await`
+전반에 전파하며, 테스트에서는 별도의 모킹 프레임워크 없이도 모의 객체를
+`provide`할 수 있습니다.
+
+자주 쓰는 컨텍스트 묶음은 `using Name = [...]`로 그룹화합니다:
+
+```verum
+using WebRequest = [Database, Logger, Cache, Clock, Metrics];
+
+fn handle(req: Request) -> Response using [WebRequest] { ... }
+```
+
+## `&T`, `&checked T`, `&unsafe T` 순으로 선호합니다 {#prefer-t-to-checked-t-to-unsafe-t}
+
+- **기본값은 `&T`입니다.** 이스케이프 분석이 대부분의 참조를 자동으로 승격합니다.
+- 1.2–1.7 ns의 오버헤드조차 중요하고 검사를 생략할 수 있음을 컴파일러가
+  증명해 주길 원할 때는 **명시적으로 `&checked T`를 요청합니다.**
+- FFI나 원시 연산이 필요할 때만 **`&unsafe T`를 사용하며**, 반드시
+  `// SAFETY: ...` 주석을 함께 작성합니다.
+
+## `Result<T, E>`를 반환하고 `?`로 전파합니다 {#return-result-propagate-with}
+
+복구 가능한 오류에서 패닉을 일으키지 않습니다. 잘못된 입력에 패닉을
+발생시키는 라이브러리는 `Result`를 반환하는 라이브러리보다 조합하기 어렵습니다.
+
+## 라이브러리 경계에는 타입이 지정된 오류 열거형을 사용합니다 {#use-typed-error-enums-for-library-boundaries}
+
+```verum
+type ApiError is
+    | NotFound
+    | Unauthorized
+    | RateLimited { retry_after: Duration }
+    | Upstream(Error);
+```
+
+호출자가 `match`로 정확하게 분기할 수 있으며, 하위 구현이 변경되어도
+호출 지점의 오류 처리가 깨지지 않습니다.
+
+## 센티널 값 대신 `Maybe`를 적극 활용합니다 {#embrace-maybe-over-sentinel-values}
+
+자리 표시자 값으로 `-1`, `""`, 또는 `List.new()`를 쓰는 것보다 `Maybe.None`이
+훨씬 명확합니다. 컴파일러가 처리를 강제하는 반면 센티널 값은 쉽게 망가집니다.
+
+## 함수를 짧게 유지하고 과감히 분리합니다 {#keep-functions-short-extract-ruthlessly}
+
+Verum의 상세한 타입 시그니처는 긴 함수를 다루기 버겁게 만듭니다. 이는
+의도된 설계로, 조합 가능한 작은 단위로 쪼개도록 유도합니다. 계약이
+명확히 드러나는 함수를 목표로 하고, 타입 시스템이 스스로 문서 역할을 하도록 합니다.
+
+## 인덱스 기반 루프보다 이터레이터를 선호합니다 {#prefer-iterators-to-index-based-loops}
+
+```verum
+// 피해야 할 방식
+let mut i = 0;
+while i < xs.len() {
+    process(&xs[i]);
+    i += 1;
+}
+
+// 권장하는 방식
+for x in xs.iter() {
+    process(x);
+}
+```
+
+이터레이터는 조합 가능하고 경계 안전성이 보장되며, 리팩터링 없이도
+병렬 및 지연 평가 변형으로 전환할 수 있습니다.
+
+## `@test`는 테스트 대상 코드 가까이에 작성합니다 {#write-test-near-the-code-under-test}
+
+`@test`가 붙은 단위 테스트는 테스트 대상 코드와 같은 파일(또는 같은 위치의
+`_test.vr`)에 둡니다. 통합 테스트는 `tests/`에 둡니다. `@cfg(test)` 게이트
+없이 주 소스 파일에 테스트 전용 코드를 쌓아두지 않습니다.
+
+```verum
+public fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
+
+@cfg(test)
+module tests {
+    @test fn parses_iso_8601() { ... }
+    @test fn rejects_invalid() { ... }
+}
+```
+
+## 대수적 성질이 있는 모든 코드에는 속성 테스트를 작성합니다 {#property-tests-for-anything-algebraic}
+
+```verum
+@property
+fn sort_is_idempotent(xs: List<Int>) {
+    assert_eq(xs.sorted().sorted(), xs.sorted());
+}
+
+@property
+fn reverse_reverse_is_identity(xs: List<Int>) {
+    assert_eq(xs.reversed().reversed(), xs);
+}
+```
+
+Verum의 VCS에는 속성 테스트 프레임워크가 내장되어 있습니다. 자료구조 불변식,
+파서 왕복(round-trip) 변환 등 수학적 항등식이 명세인 모든 곳에 활용합니다.
+
+## 벤치마크는 측정하려는 코드 옆에 둡니다 {#benchmarks-belong-next-to-the-code-they-measure}
+
+```verum
+@bench
+fn bench_fibonacci_iter(b: &mut Bencher) {
+    b.iter(|| fibonacci_iterative(30));
+}
+```
+
+`verum bench`로 실행합니다. 벤치마크는 의미 있게 유지합니다: 생성자 비용을
+측정하려는 경우가 아니라면 생성자 호출이 과도한 코드를 비교하지 않습니다.
+
+## 문서는 일급 산출물입니다 {#documentation-is-a-first-class-deliverable}
+
+모든 `public` 항목에 `///` 문서를 작성합니다. 시그니처만으로 자명하지
+않은 경우 짧은 예제를 포함합니다. 문서 생성기(`verum doc`)가 이를
+추출하여 탐색 가능한 사이트로 만듭니다.
+
+## cog 구성하기 {#organising-a-cog}
+
+```
+my-cog/
+├── verum.toml
+├── README.md
+├── src/
+│   ├── lib.vr             # 공개 API 재내보내기
+│   ├── types.vr           # 핵심 타입
+│   ├── parser.vr          # 파일당 하나의 개념
+│   ├── serde.vr
+│   └── internal/          # 비공개 헬퍼
+│       ├── mod.vr
+│       └── util.vr
+├── tests/
+│   └── integration.vr
+├── benches/
+│   └── perf.vr
+└── examples/
+    └── quickstart.vr
+```
+
+## 명명 원칙 — 우선순위 순 {#naming-surface-in-order}
+
+1. **명사** — `User`, `Request`, `Connection`.
+2. **형용사** — `Sorted<T>`, `Validated`, `NonEmpty<T>`.
+3. **동사** — `process`, `validate`, `connect`.
+4. **부사** (드물게 사용) — `eagerly_collect`, `lazily_map`. 비용이 적은
+   변형과 큰 변형을 모두 유지할 가치가 있을 때만 사용합니다.
+
+## 과도하게 매개변수화하지 않습니다 {#don-t-over-parameterise}
+
+`Collection<Display + Hash + Ord>`를 받는 함수는 아마 너무 많은 일을
+하고 있을 가능성이 높습니다. 다형성이 실제로 값을 하기 전까지는 구체 타입을
+우선합니다. 구체적인 호출자가 두 곳 이상 생겼을 때 제네릭을 추가합니다.
+
+## 프로파일링 후에 최적화합니다 {#optimise-after-profiling}
+
+`verum profile`과 `verum bench`가 기준이 됩니다. 측정하기 전에 수동으로
+최적화하지 마세요 — CBGR(권한 기반 세대 참조) 이스케이프 분석은 놀라울 정도로
+뛰어나고 LLVM은 그보다 더 뛰어납니다. 이 조합은 흔히 사람이 직접 작성한
+"빠른" 코드를 능가합니다.
+
+## 함께 보기 {#see-also}
+
+- **[스타일 가이드](/ko/docs/guides/style-guide)** — 더 세부적인
+  규칙.
+- **[정제 패턴](/ko/docs/cookbook/refinements)**.
+- **[Nursery](/ko/docs/cookbook/nursery)**.

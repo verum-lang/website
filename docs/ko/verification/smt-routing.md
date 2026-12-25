@@ -1,0 +1,225 @@
+---
+sidebar_position: 3
+title: "SMT 라우팅"
+description: "Verum 문서: SMT 라우팅."
+locale: "ko"
+canonicalId: "verification/smt-routing"
+canonicalSha256: "287184286f30d7a5"
+slug: "/ko/docs/verification/smt-routing"
+---
+
+# SMT 라우팅 {#smt-routing}
+
+Verum의 검증 계층은 각 검증 의무를 이론별로 분류하고 적합한 백엔드를 선택하는 **기능 라우터(capability router)**를 통해 디스패치합니다. 이 페이지에서는 라우팅 정책을 설명합니다.
+
+:::note{title="구현 세부 사항과 언어 계약"}
+언어 자체는 **특정 검증 백엔드에 대해 어떠한 약속도 하지 않습니다**. 현재 릴리스에서는 여러 SMT 백엔드를 라우터 뒤에 함께 묶어 두었는데, 그 조합이 Verum의 검증 계층에 필요한 이론들을 포괄하기 때문입니다. 아래에서 특정 백엔드 프로필이 언급되더라도 이는 현재 구현에 대한 참고 사항으로 받아들이십시오. 실제로 하중을 지탱하는 것은 라우터의 계약입니다. 향후 개정에서는 하부 솔버를 Verum 네이티브 검증기로 완전히 대체할 수도 있으며, 이 페이지 상위의 계약은 변하지 않습니다.
+:::
+
+## 여러 백엔드를 사용하는 이유 {#why-more-than-one-backend}
+
+단일 결정 절차만으로 모든 이론에서 최선의 성능을 낼 수는 없습니다. 경험적으로 이론들은 기능 프로필(capability profile) 단위로 군집을 이루며, 라우터는 디스패치 전에 검증 의무를 다음 프로필 중 하나로 분류합니다.
+
+| 이론                                      | 기능 프로필 |
+|-------------------------------------------|--------------------|
+| 선형 정수 산술(LIA)                        | `arith-core` |
+| 비트벡터                                   | `bv` |
+| 배열                                       | `array` |
+| 한정자(일반, MBQI 스타일)                  | `quantifier-mbqi` |
+| 문자열                                     | `strings` |
+| 비선형 실수 산술                           | `nlra` |
+| 유한 모델 탐색                             | `fmf` |
+| 합성(SyGuS)                                | `synthesis` |
+| 귀추적 추론(Abductive reasoning)           | `abduction` |
+| 최적화(MaxSMT)                             | `optimisation` |
+| 보간(Interpolation)                        | `interpolation` |
+
+Verum의 **기능 라우터**는 각 검증 의무를 사용하는 이론에 따라 분류하고, 해당 이론들을 포괄하는 프로필을 지닌 백엔드로 디스패치합니다.
+
+## 라우팅 요청 방법 {#how-you-request-routing}
+
+사용자가 백엔드를 직접 선택하지는 않습니다. 기능 라우터가 의무의 이론 조합에 따라 백엔드를 고르고, 사용자는 얼마나 많은 노력을 들일지 *전략*을 선택합니다. SMT 계층에 관여하는 전략들은 다음과 같습니다.
+
+### `@verify(formal)` — 라우터를 통한 단일 백엔드(기본값) {#verify-formal-single-backend-via-the-router-default}
+
+라우터가 각 의무를 검사합니다. 고전 이론(LIA + 비트벡터 + 배열)을 혼합한 의무는 `arith-core` 경로를 따르고, 문자열, 비선형 산술 또는 유한 모델 탐색을 포함하는 의무는 `strings`/`nlra`/`fmf` 경로를 따릅니다. 혼합 의무는 관련된 모든 이론을 포괄하는 프로필로 전달됩니다.
+
+### `@verify(fast)` — 단일 백엔드, 짧은 제한 시간 {#verify-fast-single-backend-tight-timeout}
+
+라우터 결정은 동일하지만 백엔드에는 기본 제한 시간의 30%만 주어지며, 비용이 큰 기법(포트폴리오, 증명 추출)은 건너뜁니다. 빠르게 해결되지 않는 의무는 `unknown`으로 돌아와 런타임 검사로 폴스루(fall through)됩니다.
+
+### `@verify(thorough)` / `@verify(reliable)` — 포트폴리오 {#verify-thorough-verify-reliable-portfolio}
+
+각 의무가 **여러 백엔드**와 전술 기반 증명 탐색에 모두 병렬로 디스패치됩니다. 가장 먼저 `unsat`을 반환하는 쪽이 승리합니다.
+
+- 양쪽 모두 `unsat`: 수락됩니다.
+- 양쪽 모두 일치하는 반례와 함께 `sat`: 반례와 함께 거부됩니다.
+- 한쪽은 `unsat`, 다른 쪽은 `sat`: **백엔드 불일치(backend disagreement)** — 해당 목표에 플래그가 지정되며 수동 검토가 필요합니다(매우 드문 경우).
+- 제한 시간 초과: `[verify]` 정책에 따라 처리됩니다.
+
+제한 시간 배수: 기본값의 2배. 안전 필수(safety-critical) 코드에 권장됩니다.
+
+### `@verify(certified)` — 포트폴리오 및 직교 교차 검증 {#verify-certified-portfolio-plus-orthogonal-cross-validation}
+
+`thorough`를 실행한 뒤 도출된 증명을 직교하는 기법으로 한 번 더 재검사합니다. 불일치가 발생하면 하드 빌드 오류가 됩니다. 결과 증명 항은 내보내기 가능한 인증서(Coq / Lean / Dedukti / Metamath)로서 VBC(Verum 바이트코드) 아카이브에 내장됩니다. 제한 시간 배수: 3배.
+
+### `@verify(synthesize)` — 합성 {#verify-synthesize-synthesis}
+
+의무를 *합성 문제(synthesis problem)*로 취급합니다. 즉, 주어진 항을 검사하는 대신 명세를 만족하는 항을 검증기가 생성하도록 합니다. 라우터는 합성 표면을 포괄하는 기능 프로필의 백엔드로 디스패치합니다. 의무는 반드시 하나 이상의 `synth-fun` 선언(`@synth_fun` 또는 명시적 `SyGuSProblem` 구성을 통해)을 포함해야 하며, 대상 함수 시그니처가 없는 합성 요청은 충족 가능성(satisfiability) 경로로 조용히 라우팅되지 않고 명확한 오류와 함께 거부됩니다. 불변식 생성, 홀 채우기(hole filling), 전술 작성에 사용됩니다. 제한 시간 배수: 5배.
+
+## 분류 {#classification}
+
+기능 라우터는 각 의무의 AST를 순회하여 분류합니다.
+
+1. 의무의 AST를 순회합니다.
+2. 각 노드에 해당 이론을 태그로 붙입니다.
+   - 산술(LIA / NIA)
+   - 비트벡터
+   - 배열
+   - 문자열
+   - 시퀀스
+   - 데이터타입
+   - 한정자
+3. 이론들의 합집합을 계산합니다.
+4. 기능 테이블에서 `(theory-set, preference) → backend profile`을 조회합니다.
+
+최종 라우팅 결정에 대한 통계는 `--report smt`로 출력됩니다.
+
+```
+profile                obligations   avg-ms   p95-ms   cache-hit
+arith-core                   3,281      12       48     88.2%
+strings + nlra                  502     34      120     76.1%
+portfolio                        47     56      210     50.0%
+```
+
+## 폴백 {#fallback}
+
+Verum은 보조 백엔드를 "차선책"이 아니라 **상호 보완적인 결정 절차 포트폴리오**로 취급합니다. 서로 다른 백엔드는 겹치지 않는 강점을 가지고 있으므로, 한 백엔드가 어떤 의무에 대해 `unknown`을 반환하더라도 다른 백엔드가 이를 결정할 가능성이 상당히 높고(표준 라이브러리 검증 스위트 전반에서 측정됨), 그 반대도 마찬가지입니다. 폴백은 자동으로 투명하게 동작하며, 사용자는 백엔드를 수동으로 선택하지 않습니다.
+
+### 2단계 라우팅 {#two-levels-of-routing}
+
+**1단계 — 최상위 기능 라우터.** 의무의 이론 조합을 검사하고 처음부터 *선호* 백엔드 프로필을 선택합니다. `@verify(formal)`이 사용하는 방식이 바로 이것으로, 이론 분류(위 표 참조)에 따라 의무당 하나의 백엔드가 결정됩니다.
+
+**2단계 — 증명 경로 해소 폴백.** 정리 증명 파이프라인(`proof by auto`, `proof by smt`, 전술 수준의 SMT 디스패치) 내부에서 작동합니다. 파이프라인은 먼저 주 백엔드에 목표를 제출합니다. `Unknown`이 반환되면 폴백이 *동일한 의무*를 다른 결정 절차를 가진 보완 백엔드에 다시 제출합니다. 결과는 다음과 같습니다.
+
+- 어느 백엔드에서든 `Unsat` 반환 → 목표는 유효하며, 증명 항은 어느 백엔드가 이를 결정했는지 기록합니다.
+- `Sat` → 반례가 존재하므로 거부합니다.
+- 모두 `Unknown` → `SmtTimeout`이 되며, 다음 전술로 넘어가거나 미증명으로 보고됩니다.
+
+인증서 소비자(`verum audit --framework-axioms`, LCF 리플레이, Coq/Lean 내보내기)는 모든 `SmtProof` 항에 붙은 백엔드 태그를 확인하여 어떤 결정 절차의 건전성에 의존하고 있는지 파악할 수 있습니다.
+
+### 폴백 트리거 {#fallback-triggers}
+
+```
+주 백엔드 Unknown    →  보완 백엔드 (동일한 의무, 새로운 컨텍스트)
+보완 백엔드 Tmo      →  주 백엔드 (대칭적 — 실제 사례에서는 드묾)
+```
+
+`verum.toml`에서 설정할 수 있습니다.
+
+```toml
+[verify]
+default_strategy  = "formal"
+solver_timeout_ms = 5000
+
+[verify.modules."crypto.signing"]
+strategy          = "certified"
+solver_timeout_ms = 60000
+```
+
+## 캐싱 {#caching}
+
+모든 의무는 SMT-LIB 지문(fingerprint)을 가집니다. 증명 결과는(출처 정보는 무시하고) 빌드를 넘어 캐시됩니다. 캐시는 다음과 같이 동작합니다.
+
+- 프로젝트별로 관리됩니다(`target/smt-cache/`).
+- 의무의 SMT-LIB가 동일하다면 백엔드 업그레이드 이후에도 유지됩니다.
+- 패치된 이론이나 새로운 결정 절차처럼 의미론을 바꿀 수 있는 방식으로 백엔드 버전이 변경되면 무효화됩니다.
+
+다음 명령으로 상태를 확인합니다.
+
+```bash
+$ verum smt-stats
+$ verum smt-stats --reset      # 전체 재검증을 강제 실행합니다
+```
+
+## 원격 측정(Telemetry) {#telemetry}
+
+`VERUM_SMT_TELEMETRY=1`이 설정되면 컴파일러는 모든 라우팅 결정을 `.verum/telemetry/routing.jsonl`에 기록합니다.
+
+```json
+{"obligation": "binary_search/invariant#3", "theories": ["lia"], "routed": "arith-core", "ms": 8}
+{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "strings", "ms": 72}
+```
+
+이 데이터는 Verum 팀이 라우터를 튜닝하는 데 사용하며, 피드백으로 제출될 때는 익명화됩니다.
+
+## 솔버 친화적인 검증 의무 작성법 {#writing-solver-friendly-obligations}
+
+- **가능하면 비유계 한정자(unbounded quantifier)를 피하십시오.** `forall i: Int. P(i)`는 최후의 수단이며, 대개는 `forall i in 0..n. P(i)`로 충분합니다.
+- **비선형성은 국소적으로 유지하십시오.** `a * b * c`는 괜찮지만, `(a * b * c) / (d * e * f)`는 속도 저하를 유발하기 쉽습니다.
+- **인라인 논리식보다(리플렉션을 통한) 이름 있는 술어를 선호하십시오.** 검증기가 증명 단편을 재사용할 수 있습니다.
+
+## 한계 {#limitations}
+
+- 백엔드 업그레이드는 전체 VCS 적합성 스위트에 대해 테스트되지만, 버전 간 백엔드 동작이 비트 단위로 재현되지는 않습니다.
+- 라우터는 벤치마크 세트를 기준으로 튜닝되어 있으므로 특이한 워크로드에서는 라우팅이 최적이 아닐 수 있습니다. 백엔드를 강제하는 대신 전략을 상향(`@verify(thorough)`)하십시오. 충분한 시간이 주어지면 라우터는 항상 올바른 선택을 합니다.
+
+## 라우터, 커널, 그리고 TCB {#the-router-the-kernel-and-the-tcb}
+
+기능 라우터는 *어느* 백엔드로 디스패치할지를 선택할 뿐, 그 결과를 *신뢰할지 여부*를 결정하지는 않습니다. 모든 SMT 성공은 증명 추출 계층에 의해 정규화된 백엔드 중립적 증명 추적 데이터인 `SmtCertificate`를 생성합니다. 커널의 `replay_smt_cert`는 이 인증서로부터 `CoreTerm` 증인을 재구성하며, 이 재구성 과정은 신뢰 커널 내부에서 실행됩니다.
+
+이 때문에 라우터가 디스패치하는 모든 백엔드는 Verum의 신뢰 컴퓨팅 기반(TCB) **바깥**에 위치합니다. 라우팅된 백엔드의 버그로 인해 거짓 `unsat`이 생성되더라도 커널의 리플레이를 통과하지 못하므로 거짓 정리를 수락할 수 없습니다. 전체 구조적 보장은 **[아키텍처 → 신뢰 커널](/ko/docs/architecture/trusted-kernel)**을 참조하십시오.
+
+## `SolverChoice` 결정 표면 {#the-solverchoice-decision-surface}
+
+라우터의 판정은 타입이 지정된 `SolverChoice` 값입니다. 각 배리언트는 모든 디스패치 결과를 포괄합니다.
+
+| 배리언트 | 라우터가 선택하는 경우 |
+|---------|--------------------------|
+| `Primary { confidence, reason }` | 단일 주 백엔드가 효율적으로 처리하는 프로필(예: LIA, 비트벡터, 배열, MaxSMT, 보간)에 의무가 부합할 때 |
+| `Complementary { confidence, reason }` | 문자열, FMF, 합성, 귀추적 추론, 한정자가 포함된 비선형 연산 등 보완 백엔드가 선호되는 프로필일 때 |
+| `Portfolio { timeout_ms, tie_breaker }` | 두 백엔드를 병렬로 실행해 먼저 `unsat`을 낸 쪽이 승리하며, 동시 반환 시 `tie_breaker`로 순서를 정할 때 |
+| `CrossValidate { strictness, ... }` | `@verify(reliable)` 및 `@verify(certified)` — 두 백엔드가 독립적으로 합의해야 하며 `strictness`가 엄격도를 제어할 때 |
+
+`confidence` 필드는 `[0.0, 1.0]` 범위의 스칼라 값으로, 사용자가 라우터의 판단 이유를 확인할 수 있도록 `verum smt-stats --explain`에 표시됩니다. `reason`은 감사 연대기(audit chronicle)에 기록되는 자유 형식의 사람이 읽을 수 있는 설명입니다.
+
+`TieBreaker`와 `CrossValidationStrictness`는 `--explain` 출력에 열거되며, 감사 게이트 `verum smt-stats --routing-protocol`은 `SolverChoice` 배리언트별 디스패치 횟수를 열거합니다.
+
+## 범용 풀을 넘어선 특화 백엔드 {#specialised-backends-beyond-the-general-purpose-pool}
+
+세 개의 추가 백엔드가 등록되어 있습니다.
+
+| 백엔드 | 목적 |
+|---------|---------|
+| `dependent_backend` | 일반 SMT 계층이 직접 해소할 수 없는 Π/Σ 검증 의무 |
+| `exhaustiveness_backend` | 패턴 매칭 망라성(exhaustiveness) 증명 |
+| `refinement_backend` | 정제 타입 포섭(subsumption) 검사 |
+
+라우터는 각 의무를 이를 결정할 수 있는 *가장 좁은* 백엔드로 분류합니다. 특화된 백엔드가 거부할 때만 더 넓은 범용 백엔드가 폴백으로 동작합니다. 이를 통해 빠르고 특화된 경로는 계속 빠르게 유지하고, 느린 범용 경로는 필요할 때만 사용합니다.
+
+## 도메인 특화 디스패처 {#domain-specific-dispatchers}
+
+범용 백엔드 외에도 Verum은 검증 수준의 결정 절차를 갖춘 각 Verum 언어 개념마다 특화된 *디스패처(dispatcher)*를 제공합니다. 각 디스패처는 기존의 기능 라우터 인프라를 재사용하며(새로운 FFI 표면 없음), 검증기가 진단 수준에 매핑하는 구조화된 결과를 생성합니다.
+
+| 디스패처 | 목적 |
+|---|---|
+| `count_o_dispatch` | 주변 정제 타입에 기수(cardinality) 상계가 있을 때 OWL 2 `count_o_unbounded` → 유한 모델 탐색(Finite Model Finding)으로 연결합니다. [OWL 2 §5](./owl2.md#5-the-counto-quantifier-of-quantity)를 참조하십시오. |
+| `count_o_recognizer` | `RefinementVerifier::verify_refinement`에서 호출되는 AST 순회 사전 패스입니다. 정형 논리곱 형태의 `count_o_unbounded`를 감지해 `CountOQuery`를 구성하고 위 디스패처로 라우팅하여, 확장 프레임워크가 독립적인 부가 기능이 아니라 실제로 하중을 지탱하도록 만듭니다. |
+
+`count_o_dispatch` 예시는 이 패턴을 잘 보여 줍니다.
+
+1. Verum 측 정제 검사가 `{x : Int | x ≤ K ∧ x = count_o(_, P)}`와 같은 문맥에서 `count_o_unbounded(None, P)`를 만납니다.
+2. 디스패처가 `CountOQuery`(SMT-LIB 형식의 술어 본문, 개체 정렬 이름, 기수 상계)를 구성합니다.
+3. 기능 라우터 플래그가 "유한 모델 탐색 필요"를 표시하여 질의를 FMF를 지원하는 프로필의 백엔드로 라우팅합니다.
+4. 디스패처는 기수 ≤ K인 미해석 정렬에 대해 `FmfQuery`를 방출하고 FMF 백엔드를 호출하여 발견된 모델에서 개수를 추출합니다.
+5. 4가지 배리언트로 이루어진 `CountOResult`(`Decided` / `BoundExceeded` / `Unsupported` / `Timeout`)는 진단 수준에 따라 오류 승격 / 조용한 폴백 / 소프트 실패로 매핑됩니다.
+
+스텁 모드(FMF 백엔드가 링크되지 않은 경우)에서는 디스패처가 `Unsupported`를 반환하고 호출자의 V1 `Maybe.None` 폴백이 실행되므로, 특정 외부 솔버에 강하게 의존하지 않으면서도 빌드 경로를 열어 둘 수 있습니다.
+
+## 참고 항목 {#see-also}
+
+- **[점진적 검증](/ko/docs/verification/gradual-verification)** — 13가지 전략 표면과 2계층 디스패치 아키텍처입니다.
+- **[정제 리플렉션](/ko/docs/verification/refinement-reflection)** — 리플렉션된 술어가 TCB를 확장하지 않고도 검증기의 어휘를 넓히는 방식입니다.
+- **[프레임워크 공리](/ko/docs/verification/framework-axioms)** — 어떤 SMT 백엔드도 해소할 수 없는 결과들을 위한 명시적 가정(Lurie HTT, Connes, Petz 등)입니다.
+- **[아키텍처 → SMT 통합](/ko/docs/architecture/smt-integration)** — 컴파일러 내부의 검증 의무 처리 방식입니다.
+- **[아키텍처 → 신뢰 커널](/ko/docs/architecture/trusted-kernel)** — `SmtCertificate` 리플레이가 모든 SMT 백엔드를 TCB 바깥에 유지하는 방식입니다.

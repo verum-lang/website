@@ -1,0 +1,134 @@
+---
+sidebar_position: 4
+title: Teclado e mouse
+description: Tratamento de entrada em todos os níveis — da correspondência de padrões com KeyCode ao mouse SGR.
+locale: "pt-br"
+canonicalId: "stdlib/term/guides/keyboard-mouse"
+canonicalSha256: "458f6e5f83d9212a"
+slug: "/pt-br/docs/stdlib/term/guides/keyboard-mouse"
+---
+
+# Teclado e mouse {#keyboard-mouse}
+
+## Eventos de teclado {#key-events}
+
+Uma entrada de teclado chega como `Event.Key(ke)`. Leia seu código de tecla com
+`ke.code()` e teste suas flags de modificadores com `ke.modifiers()`. O
+`InputParser` ANSI emite `KeyEventKind.Press` para as sequências de teclas
+reconhecidas.
+
+### Correspondência {#matching}
+
+```verum
+match event {
+    Event.Key(ke) => match ke.code() {
+        KeyCode.Char('q') if ke.modifiers().is_empty() => quit(),
+        KeyCode.Char('s') if ke.modifiers().contains(Modifiers.CTRL) => save(),
+        KeyCode.Fn(5) => refresh(),        // a variante é `Fn`, não `F`
+        KeyCode.Escape | KeyCode.Char('q') => quit(),
+        _ => {}
+    },
+    _ => {}
+}
+```
+
+### Padrões comuns {#common-patterns}
+
+* **Navegação estilo Vim** — `KeyCode.Char('j') | KeyCode.Down` em um único braço.
+* **Atalhos globais** — intercepte antes do despacho por modo em `handle_event`:
+  ```verum
+  if let Event.Key(ke) = &event {
+      if ke.is_ctrl_c() { return Some(Msg.Quit); }
+  }
+  ```
+* **Alternância de modos** — armazene um `Mode` no seu modelo e faça a correspondência sobre ele primeiro.
+
+## Eventos de mouse {#mouse-events}
+
+No modo SGR, um relatório de mouse chega como `Event.Mouse(me)`. O parser
+converte a coluna e a linha baseadas em 1 do terminal para uma posição baseada em zero.
+Use `me.kind()` para distinguir ações de botão, movimento e entrada da roda de rolagem. Shift,
+Alt e Ctrl continuam disponíveis através de `me.modifiers()`.
+
+Variantes de `MouseEventKind`:
+
+* `Down(button)` / `Up(button)` / `Drag(button)` com `button: Left | Right | Middle`
+* `Moved` — ponteiro sobre o terminal sem botão pressionado
+* `ScrollUp` / `ScrollDown` / `ScrollLeft` / `ScrollRight`
+
+### Teste de área (hit testing) {#hit-testing}
+
+```verum
+let r = some_widget_area;
+let (column, row) = me.position();
+if r.contains(column, row) {
+    // clicou dentro do widget
+}
+```
+
+### Tratamento de arrasto {#drag-handling}
+
+Mantenha uma flag `dragging: Bool` no estado e use `Drag(button)` enquanto ela
+estiver ativa. O método `handle_mouse` do widget `Split` demonstra esse padrão.
+
+## Eventos de colagem {#paste-events}
+
+Se a colagem entre colchetes (bracketed paste) estiver habilitada (padrão no framework de aplicação), todo o
+conteúdo colado chega como um único `Event.Paste(Text)` — nunca
+intercalado com pressionamentos de tecla. Isso é importante para prompts de senha e qualquer
+entrada que possa ser explorada por falsificação de colagem (paste-spoofing).
+
+## Eventos de foco {#focus-events}
+
+`Event.FocusGained` / `Event.FocusLost` em terminais que suportam o modo 1004.
+Útil para:
+
+* pausar animações / temporizadores quando a janela está em segundo plano
+* escrever um marcador de "editando atualmente" para prompts de shell
+* atualizar dados que possam ter mudado enquanto a janela estava sem foco
+
+## Despachantes padrão {#default-dispatchers}
+
+Widgets com tratamento de teclado integrado expõem `handle_key(ke)` retornando
+`Bool`:
+
+| Widget | Atalhos |
+|---|---|
+| `TextInput` | Estilo Emacs (veja a [referência](../reference/api-widgets.md#textinput)) |
+| `TextArea` | Emacs simplificado + Enter insere quebra de linha |
+| `Dropdown` | Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace para busca |
+| `Split` via `SplitState.handle_resize_key` | Redimensionamento com Ctrl+Seta |
+
+Seu `handle_event` deve:
+
+1. Despachar atalhos globais primeiro.
+2. Rotear para o `handle_key` do widget focado.
+3. Recorrer às ações no nível da aplicação.
+
+```verum
+fn handle_event(&self, event: Event) -> Maybe<Msg> {
+    let Event.Key(ke) = event else { return None; };
+
+    // Global
+    if ke.is_ctrl_c() { return Some(Msg.Quit); }
+
+    // Por widget focado
+    match self.focus {
+        FocusSearch => Some(Msg.SearchKey(ke)),
+        FocusList   => match ke.code() {
+            KeyCode.Up   => Some(Msg.ListUp),
+            KeyCode.Down => Some(Msg.ListDown),
+            _ => None,
+        },
+    }
+}
+```
+
+Então em `update`:
+
+```verum
+Msg.SearchKey(ke) => {
+    let _ = self.search.handle_key(ke);
+    none()
+}
+```

@@ -1,0 +1,122 @@
+---
+sidebar_position: 4
+title: "키보드 및 마우스"
+description: "KeyCode 패턴 매칭부터 SGR 마우스까지 모든 계층의 입력을 처리하는 방법을 설명합니다."
+locale: "ko"
+canonicalId: "stdlib/term/guides/keyboard-mouse"
+canonicalSha256: "458f6e5f83d9212a"
+slug: "/ko/docs/stdlib/term/guides/keyboard-mouse"
+---
+
+# 키보드 및 마우스 {#keyboard-mouse}
+
+## 키 이벤트 {#key-events}
+
+키보드 입력은 `Event.Key(ke)`로 전달됩니다. `ke.code()`로 키 코드를 읽고 `ke.modifiers()`로 보조 키(modifier) 플래그를 확인합니다. ANSI `InputParser`는 인식된 키 시퀀스에 대해 `KeyEventKind.Press`를 방출합니다.
+
+### 매칭 {#matching}
+
+```verum
+match event {
+    Event.Key(ke) => match ke.code() {
+        KeyCode.Char('q') if ke.modifiers().is_empty() => quit(),
+        KeyCode.Char('s') if ke.modifiers().contains(Modifiers.CTRL) => save(),
+        KeyCode.Fn(5) => refresh(),        // 배리언트 이름은 `F`가 아니라 `Fn`입니다
+        KeyCode.Escape | KeyCode.Char('q') => quit(),
+        _ => {}
+    },
+    _ => {}
+}
+```
+
+### 자주 쓰이는 패턴 {#common-patterns}
+
+* **Vim 스타일 탐색** — 하나의 분기(arm)에 `KeyCode.Char('j') | KeyCode.Down`을 함께 배치합니다.
+* **전역 단축키** — `handle_event`에서 모드별 분기 전에 먼저 가로챕니다:
+  ```verum
+  if let Event.Key(ke) = &event {
+      if ke.is_ctrl_c() { return Some(Msg.Quit); }
+  }
+  ```
+* **모드 전환** — 모델에 `Mode`를 저장하고 가장 먼저 이에 대해 매칭합니다.
+
+## 마우스 이벤트 {#mouse-events}
+
+SGR 모드에서 마우스 보고는 `Event.Mouse(me)`로 전달됩니다. 파서는 터미널의 1 기반 열과 행을 0 기반 위치로 변환합니다. 버튼 동작, 이동 및 휠 입력을 구분하려면 `me.kind()`를 사용합니다. Shift, Alt 및 Ctrl은 `me.modifiers()`를 통해 계속 확인할 수 있습니다.
+
+`MouseEventKind`의 배리언트:
+
+* `Down(button)` / `Up(button)` / `Drag(button)` — 여기서 `button: Left | Right | Middle`입니다.
+* `Moved` — 버튼을 누르지 않은 상태에서 터미널 위의 포인터 이동입니다.
+* `ScrollUp` / `ScrollDown` / `ScrollLeft` / `ScrollRight`
+
+### 히트 테스트 {#hit-testing}
+
+```verum
+let r = some_widget_area;
+let (column, row) = me.position();
+if r.contains(column, row) {
+    // 위젯 내부를 클릭함
+}
+```
+
+### 드래그 처리 {#drag-handling}
+
+상태에 `dragging: Bool` 플래그를 유지하고, 이 플래그가 설정된 동안 `Drag(button)`을 사용합니다. `Split` 위젯의 `handle_mouse`가 이 패턴을 잘 보여줍니다.
+
+## 붙여넣기 이벤트 {#paste-events}
+
+브래킷 붙여넣기(bracketed paste)가 활성화되어 있으면(앱 프레임워크의 기본값), 붙여넣은 전체 페이로드는 키 입력과 뒤섞이지 않고 단일 `Event.Paste(Text)`로 전달됩니다. 이는 비밀번호 프롬프트나 붙여넣기 스푸핑(paste-spoofing)에 악용될 수 있는 모든 입력에서 중요합니다.
+
+## 포커스 이벤트 {#focus-events}
+
+모드 1004를 지원하는 터미널에서는 `Event.FocusGained` / `Event.FocusLost`가 전달됩니다. 다음과 같은 경우에 유용합니다:
+
+* 창이 백그라운드에 있을 때 애니메이션이나 타이머 일시 중지
+* 셸 프롬프트에 "현재 편집 중" 표시 기록
+* 포커스를 잃은 동안 변경되었을 수 있는 데이터 새로 고침
+
+## 기본 디스패처 {#default-dispatchers}
+
+내장 키 처리 기능을 갖춘 위젯은 `Bool`을 반환하는 `handle_key(ke)`를 노출합니다:
+
+| 위젯 | 키 바인딩 |
+|---|---|
+| `TextInput` | Emacs 스타일([레퍼런스](../reference/api-widgets.md#textinput) 참고) |
+| `TextArea` | Emacs-lite + Enter로 줄바꿈 삽입 |
+| `Dropdown` | 검색을 위한 Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace |
+| `Split` (`SplitState.handle_resize_key` 사용) | Ctrl+방향키로 크기 조절 |
+
+`handle_event`는 다음 순서로 동작해야 합니다:
+
+1. 전역 단축키를 먼저 분기합니다.
+2. 포커스된 위젯의 `handle_key`로 라우팅합니다.
+3. 앱 수준 동작으로 폴백합니다.
+
+```verum
+fn handle_event(&self, event: Event) -> Maybe<Msg> {
+    let Event.Key(ke) = event else { return None; };
+
+    // 전역
+    if ke.is_ctrl_c() { return Some(Msg.Quit); }
+
+    // 포커스된 위젯별 처리
+    match self.focus {
+        FocusSearch => Some(Msg.SearchKey(ke)),
+        FocusList   => match ke.code() {
+            KeyCode.Up   => Some(Msg.ListUp),
+            KeyCode.Down => Some(Msg.ListDown),
+            _ => None,
+        },
+    }
+}
+```
+
+그런 다음 `update`에서 다음과 같이 처리합니다:
+
+```verum
+Msg.SearchKey(ke) => {
+    let _ = self.search.handle_key(ke);
+    none()
+}
+```

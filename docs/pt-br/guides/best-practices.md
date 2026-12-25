@@ -1,0 +1,237 @@
+---
+sidebar_position: 3
+title: Boas práticas
+description: Padrões nos quais a biblioteca padrão e o código Verum em produção convergem.
+locale: "pt-br"
+canonicalId: "guides/best-practices"
+canonicalSha256: "d214b10ea179bef4"
+slug: "/pt-br/docs/guides/best-practices"
+---
+
+# Boas práticas {#best-practices}
+
+Idiomas e princípios de organização nos quais usuários experientes convergem.
+Curtos, opinativos e com justificativas.
+
+## Modele seu domínio e, em seguida, seus dados {#model-your-domain-then-your-data}
+
+Verum oferece tipos de refinamento, tipos soma, registros e newtypes.
+Use-os nessa ordem ao modelar um novo domínio.
+
+1. **Tipos de refinamento** capturam invariantes: `Port is Int { 1..=65535 }`,
+   `NonEmpty<T> is List<T> { self.len() > 0 }`.
+2. **Tipos soma** capturam alternativas que devem ser tratadas de forma exaustiva:
+   `type Outcome is Success(Data) | Failure(Reason)`.
+3. **Registros** agrupam campos nomeados: `type User is { id, name, email }`.
+4. **Newtypes** distinguem primitivas estruturalmente idênticas:
+   `type UserId is (Int) { self > 0 }`.
+
+Não recorra a um simples `Int` / `Text` quando um newtype resolveria.
+
+## Torne estados inválidos irrepresentáveis {#make-invalid-states-unrepresentable}
+
+O compilador só consegue evitar erros que você expressou em tipos. Troque
+verificações defensivas em tempo de execução por codificação em nível de tipo:
+
+```verum
+// Fraco — todo chamador precisa lembrar de verificar
+fn process(user: User, is_authenticated: Bool) { ... }
+
+// Forte — o tipo afirma que a verificação já ocorreu
+fn process(user: AuthenticatedUser) { ... }
+```
+
+## Mantenha os refinamentos pequenos {#keep-refinements-small}
+
+Um predicado decidível curto custa milissegundos ao resolvedor SMT; um
+complexo, com quantificadores, manipulação de strings e referências cruzadas
+entre parâmetros, pode custar segundos. Se um refinamento crescer, extraia um
+predicado auxiliar puro nomeado — ele reutiliza fragmentos de prova e acelera
+o resolvedor.
+
+## Comece com `@verify(static)`, evolua onde compensar {#start-with-verify-static-upgrade-where-it-pays}
+
+Toda função recebe verificação estática gratuitamente. Recorra a
+`@verify(formal)` em funções onde os contratos realmente raciocinam
+sobre valores. Use `@verify(thorough)` para código crítico de segurança:
+criptografia, invariantes de protocolo, kernels.
+
+## Prefira concorrência estruturada {#prefer-structured-concurrency}
+
+Qualquer `spawn` que deva terminar antes de o chamador retornar pertence
+a um bloco `nursery`. Tarefas *fire-and-forget* (publicadores de métricas,
+laços de longa duração) pertencem a um `Supervisor`. O `spawn` isolado destina-se
+apenas a trabalhos muito curtos do tipo "execute isso agora, não nos importamos".
+
+## Torne os contextos parte da assinatura de tipo {#make-contexts-part-of-the-type-signature}
+
+Se a sua função usa `Database`, declare explicitamente: `using [Database]`. Não
+oculte isso atrás de uma "configuração global". O compilador propaga a
+declaração através de `spawn` e `.await`; testes podem fornecer (`provide`) um mock
+sem qualquer framework de mocking.
+
+Agrupe conjuntos comuns em `using Name = [...]`:
+
+```verum
+using WebRequest = [Database, Logger, Cache, Clock, Metrics];
+
+fn handle(req: Request) -> Response using [WebRequest] { ... }
+```
+
+## Prefira `&T` a `&checked T`, e `&checked T` a `&unsafe T` {#prefer-t-to-checked-t-to-unsafe-t}
+
+- **Use `&T` por padrão.** A análise de escape promove a maioria delas.
+- **Solicite `&checked T` explicitamente** quando até mesmo 1,2–1,7 ns importarem e
+  você quiser que o compilador prove que a verificação pode ser omitida.
+- **Recorra a `&unsafe T` apenas** quando precisar de FFI ou primitivas; acompanhe-a
+  com um comentário `// SAFETY: ...`.
+
+## Retorne `Result<T, E>`, propague com `?` {#return-result-propagate-with}
+
+Não entre em pânico em erros recuperáveis. Uma biblioteca que entra em pânico
+com entrada inválida é mais difícil de compor do que uma que retorna `Result`.
+
+## Use enums de erro tipados nas fronteiras de bibliotecas {#use-typed-error-enums-for-library-boundaries}
+
+```verum
+type ApiError is
+    | NotFound
+    | Unauthorized
+    | RateLimited { retry_after: Duration }
+    | Upstream(Error);
+```
+
+Os chamadores podem fazer `match` com precisão; alterações internas não quebram
+o tratamento no ponto de chamada.
+
+## Prefira `Maybe` a valores sentinela {#embrace-maybe-over-sentinel-values}
+
+`Maybe.None` é mais claro do que `-1`, `""` ou `List.new()` como
+valores marcadores. O compilador força o tratamento; sentinelas apodrecem.
+
+## Mantenha as funções curtas; extraia sem hesitar {#keep-functions-short-extract-ruthlessly}
+
+As assinaturas de tipo detalhadas de Verum tornam funções longas dolorosas. Isso
+é um recurso — ele incentiva você a criar unidades pequenas e componíveis. Busque
+funções com contratos óbvios; deixe o sistema de tipos documentá-las.
+
+## Prefira iteradores a laços baseados em índice {#prefer-iterators-to-index-based-loops}
+
+```verum
+// Não faça
+let mut i = 0;
+while i < xs.len() {
+    process(&xs[i]);
+    i += 1;
+}
+
+// Faça
+for x in xs.iter() {
+    process(x);
+}
+```
+
+Iteradores compõem bem, são seguros contra estouro de limites e habilitam
+variantes paralelas ou preguiçosas (*lazy*) sem refatoração.
+
+## Escreva `@test` próximo ao código sob teste {#write-test-near-the-code-under-test}
+
+Testes unitários com `@test` ficam no mesmo arquivo do código testado (ou em
+um arquivo `_test.vr` colocalizado). Testes de integração vão em `tests/`. Não
+acumule código exclusivo de teste na fonte principal sem uma diretiva `@cfg(test)`.
+
+```verum
+public fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
+
+@cfg(test)
+module tests {
+    @test fn parses_iso_8601() { ... }
+    @test fn rejects_invalid() { ... }
+}
+```
+
+## Testes de propriedade para tudo que for algébrico {#property-tests-for-anything-algebraic}
+
+```verum
+@property
+fn sort_is_idempotent(xs: List<Int>) {
+    assert_eq(xs.sorted().sorted(), xs.sorted());
+}
+
+@property
+fn reverse_reverse_is_identity(xs: List<Int>) {
+    assert_eq(xs.reversed().reversed(), xs);
+}
+```
+
+A VCS do Verum possui um framework de testes baseados em propriedades integrado. Use-o
+para invariantes de estruturas de dados, ida e volta (*round-trips*) de parsers e
+qualquer outra coisa cuja especificação seja uma identidade matemática.
+
+## Benchmarks pertencem ao lado do código que medem {#benchmarks-belong-next-to-the-code-they-measure}
+
+```verum
+@bench
+fn bench_fibonacci_iter(b: &mut Bencher) {
+    b.iter(|| fibonacci_iterative(30));
+}
+```
+
+Execute com `verum bench`. Mantenha os benchmarks significativos: não compare
+código pesado em construtores, a menos que seja isso que você está medindo.
+
+## A documentação é um entregável de primeira classe {#documentation-is-a-first-class-deliverable}
+
+`///` em todo item `public`. Inclua um exemplo curto quando a assinatura
+não for autoexplicativa. O gerador de documentação (`verum doc`) extrai esses
+comentários para um site navegável.
+
+## Organizando um cog {#organising-a-cog}
+
+```
+my-cog/
+├── verum.toml
+├── README.md
+├── src/
+│   ├── lib.vr             # reexportações da API pública
+│   ├── types.vr           # tipos centrais
+│   ├── parser.vr          # um conceito por arquivo
+│   ├── serde.vr
+│   └── internal/          # auxiliares não públicos
+│       ├── mod.vr
+│       └── util.vr
+├── tests/
+│   └── integration.vr
+├── benches/
+│   └── perf.vr
+└── examples/
+    └── quickstart.vr
+```
+
+## Superfície de nomenclatura — em ordem {#naming-surface-in-order}
+
+1. **Substantivos** — `User`, `Request`, `Connection`.
+2. **Adjetivos** — `Sorted<T>`, `Validated`, `NonEmpty<T>`.
+3. **Verbos** — `process`, `validate`, `connect`.
+4. **Advérbios** (raro) — `eagerly_collect`, `lazily_map`. Apenas quando
+   houver uma variante barata e outra custosa e valer a pena manter ambas.
+
+## Não parametrize em excesso {#don-t-over-parameterise}
+
+Uma função que recebe `Collection<Display + Hash + Ord>` provavelmente está
+fazendo coisas demais. Prefira tipos concretos até que o polimorfismo
+se pague. Adicione genéricos quando tiver dois chamadores concretos.
+
+## Otimize após medir o desempenho {#optimise-after-profiling}
+
+`verum profile` e `verum bench` são suas fontes da verdade. Não faça
+otimizações manuais antes de medir — a análise de escape CBGR é
+surpreendentemente eficaz, e o LLVM ainda mais. A combinação frequentemente
+supera código "rápido" escrito à mão.
+
+## Veja também {#see-also}
+
+- **[Guia de estilo](/pt-br/docs/guides/style-guide)** — as regras de nível
+  mais baixo.
+- **[Padrões de refinamento](/pt-br/docs/cookbook/refinements)**.
+- **[Nursery](/pt-br/docs/cookbook/nursery)**.

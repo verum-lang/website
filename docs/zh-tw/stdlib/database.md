@@ -1,0 +1,643 @@
+---
+title: "core.database — Spindle 資料庫框架與原生 SQLite（\"loom\"）"
+description: "Spindle — Verum 統一的多後端資料庫框架（SQLite、PostgreSQL、MySQL），具備廠商無關協定、仿射交易、連線池，以及純 Verum 內嵌式 SQLite 引擎（\"loom\"）。"
+status: partial
+locale: "zh-tw"
+canonicalId: "stdlib/database"
+canonicalSha256: "1dc3260477b50dc3"
+slug: "/zh-tw/docs/stdlib/database"
+---
+
+# `core.database` — Spindle 資料庫框架 {#core-database-spindle-database-framework}
+
+`core.database` 即為 **Spindle**，它是 Verum 統一的多後端資料庫框架。它將廠商無關的協定與三個純 Verum 資料庫後端組織在單一命名空間下：
+
+| 模組 | 角色 | 專門指南 |
+|---|---|---|
+| `core.database.common` | 廠商無關協定（`Adapter`、`Connection`、仿射 `Transaction`、`Pool<Mode>`、`Row`、`Params`、`PreparedQuery<R, P>`、`DbError`、`RetryPolicy`、`Capability`） | 如下所述 |
+| `core.database.sqlite` | 純 Verum 內嵌式 SQLite 3.x 引擎（代號 **loom**，位於 `core.database.sqlite.native` 下） | [Loom — SQLite 引擎深入解析](./database-sqlite-architecture) |
+| `core.database.postgres` | 純 Verum PostgreSQL v3 通訊協定驅動程式（無 `libpq`） | [`core.database.postgres`](./database-postgres) |
+| `core.database.mysql` | 純 Verum MySQL 8 二進位協定驅動程式（無 `libmysqlclient`） | [`core.database.mysql`](./database-mysql) |
+
+本頁同時記錄了跨後端的 **Spindle** 抽象層（連線池、權能控制代碼、重試、遷移與跨廠商對等性），以及內嵌式 **loom**（`core.database.sqlite.native`）引擎 API。
+
+## 內嵌式 SQLite 引擎（"loom"） {#embedded-sqlite-engine-loom}
+
+`core.database.sqlite.native`（代號 **loom**）是 Spindle 中 SQLite 3.x 的純 Verum 重新實作。它不包含任何 C 程式碼；從虛擬檔案系統到 VDBE 直譯器的每一層皆以 Verum 編寫，並使用標準程式庫的 arena 配置器、非同步執行期與監督樹進行編排。
+
+之所以打造 loom，是因為 SQLite 的 C 實作假設了一種類似 POSIX 的單一程序環境——將其內嵌在 Verum 執行期中能帶來以下優勢：
+
+- **結構化並行。** 分頁器（pager）是由標準程式庫監督樹所監督的 actor；檢查點執行器（checkpointer）、WAL 寫入器與游標任務都在與其他 Verum 子系統相同的生命週期機制下運作。
+- **Arena 支援的頁面快取。** 頁面位於具備世代 epoch 標籤的 CBGR（基於權能與世代的參考）arena 中，因此跨越分頁器重啟的迷途游標會安全地失敗，而不會傳回過期的位元組。
+- **機器檢查的不變量。** B-tree 平衡、WAL 標頭核對和與頁面槽一致性都帶有 `@verify` 合約，由 SMT 層在建置期消解。
+- **可測試性。** 具備錯誤注入功能的 `MockVfs` 與正式環境的 `PosixVfs` 共用相同的 `VfsProtocol`，因此針對真實 SQLite 進行確定性模擬測試（DST）是一等測試模式。
+
+## 架構 {#architecture}
+
+程式碼庫由上而下分為八個層級（L0 — VFS 至 L7 — 公開 API），遵循單一原則：每一層僅相依於其下方的層級。[`Loom — SQLite 引擎深入解析`](./database-sqlite-architecture) 深入解析了各個層級；下圖則為整體鳥瞰圖。
+
+```mermaid
+flowchart TD
+    L7["L7 API: Database、PreparedStatement、DbError"]
+    L6["L6 工作階段: Connection、SchemaCache、TxMode"]
+    L5["L5 SQL: 詞法分析器、剖析器、解析器、規劃器、程式碼產生器"]
+    L4["L4 VDBE: 暫存器 SSA 位元組碼 VM，89 個作業碼"]
+    L3["L3 B-tree: 游標、頁面配置、平衡"]
+    L2["L2 記錄: varint、型別親和性、定序"]
+    L1["L1 分頁器: actor、頁面快取、WAL + 復原日誌"]
+    L0["L0 VFS: VfsProtocol、MemDbVfs、PosixVfs、MockVfs"]
+    L7 --> L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
+```
+
+正交軸線：
+
+| 軸線 | 關注點 |
+|------|--------|
+| **S** — 監督（Supervision） | 分頁器與檢查點執行器之上的監督樹；透過 `core.runtime.supervisor` 傳播失敗 |
+| **O** — 可觀測性（Observability） | 圍繞每一層的 `core.tracing` span；`core.metrics` 計數器 / 直方圖 |
+| **V** — 驗證（Verification） | `@verify` 精化型別 + 由 SMT 消解的 B-tree / WAL 不變量 |
+| **T** — 測試（Testing） | DST、模糊測試（`vcs/fuzz/sqlite/`）、與 C-SQLite 的差異比對測試 |
+
+## 標準程式庫複用 {#stdlib-reuse}
+
+loom 明確地*並非*一個自成一格的孤島。它複用了以下標準程式庫原語：
+
+| 標準程式庫原語 | 用途 |
+|----------------|------|
+| `core.encoding.varint` | SQLite varint 編碼（記錄標頭、rowid） |
+| `core.collections.{btree, map}` | 記憶體內有序映射（暫存表、排序器） |
+| `core.collections.list`、`core.collections.map` | 分頁器快取中擁有的頁面緩衝區與頁號查詢 |
+| `core.async.{nursery, channel}` | 分頁器 actor 信箱與檢查點背景工作執行緒 |
+| `core.runtime.supervisor` | 分頁器與檢查點執行器監督 |
+| `core.tracing`、`core.metrics` | 可觀測性 |
+| `core.sys.locking`、`core.sys.durability` | 平台 I/O、POSIX 鎖定、`fsync` / `fdatasync` |
+
+## 開啟資料庫 {#opening-a-database}
+
+`Database.from_connection(connection)` 會接管已開啟之 `SqliteNativeConnection` 的所有權，並保留其存取模式及任何作用中的交易。
+
+```verum
+mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError,
+    open_memory_db, open_admin};
+mount core.database.sqlite.native.l6_session.{ConnectionMode};
+
+fn example() -> Result<(), SqliteApiDbError> {
+    // 三種權能等級 — 唯讀 / 讀寫 / 管理員 (DDL)。
+    // DDL（`CREATE TABLE`）需要 `open_admin()`（`ConnectionMode.CmAdmin`）。
+    let mut db: Database = open_admin()?;
+
+    db.execute(&"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)".into())?;
+    db.execute(&"INSERT INTO users (id, name) VALUES (1, 'alice'), (2, 'bob')".into())?;
+
+    let rows = db.query_all(&"SELECT id, name FROM users ORDER BY id".into())?;
+    for row in rows.iter() {
+        let _id = row[0].as_int();
+        let _name = row[1].as_text();
+    }
+    Ok(())
+}
+```
+
+### 權能等級 {#capability-levels}
+
+| 模式 | 可執行 SELECT | 可執行 INSERT / UPDATE / DELETE | 可執行 CREATE / DROP / ALTER |
+|------|---------------|--------------------------------|------------------------------|
+| `ConnectionMode.CmRead` | 是 | — | — |
+| `ConnectionMode.CmWrite` | 是 | 是 | — |
+| `ConnectionMode.CmAdmin` | 是 | 是 | 是 |
+
+嘗試執行高於自身權能的操作會立即失敗並傳回 `SqliteApiDbError.DbReadonly` 或 `SqliteApiDbError.DbAuthDenied`——該錯誤在陳述式到達 VDBE *之前*便會回報，因此不會洩漏任何部分副作用。
+
+## L7 — 公開 API {#l7-public-api}
+
+```verum
+public type Database is { conn: SqliteNativeConnection };
+
+implement Database {
+    public fn prepare(&self, sql: &Text) -> Result<PreparedStatement, SqliteApiDbError>;
+    public fn execute(&mut self, sql: &Text) -> Result<(), SqliteApiDbError>;
+    public fn query_first_row(&mut self, sql: &Text) -> Result<List<Register>, SqliteApiDbError>;
+    public fn query_all(&mut self, sql: &Text) -> Result<List<List<Register>>, SqliteApiDbError>;
+
+    // 仿射交易控制代碼 — 請參閱下方「仿射 Transaction」章節。
+    public fn begin_tx(&mut self)           -> Result<SqliteTransaction, SqliteApiDbError>;
+    public fn begin_tx_immediate(&mut self) -> Result<SqliteTransaction, SqliteApiDbError>;
+    public fn begin_tx_exclusive(&mut self) -> Result<SqliteTransaction, SqliteApiDbError>;
+    public fn commit_tx(&mut self, tx: SqliteTransaction)   -> Result<(), SqliteApiDbError>;
+    public fn rollback_tx(&mut self, tx: SqliteTransaction) -> Result<(), SqliteApiDbError>;
+    public fn with_transaction<W: SqliteTransactionWork>(
+        self, work: W,
+    ) -> (Database, Result<W.Output, SqliteApiDbError>);
+    public fn with_transaction_immediate<W: SqliteTransactionWork>(
+        self, work: W,
+    ) -> (Database, Result<W.Output, SqliteApiDbError>);
+
+    public fn close(self);                                        // 仿射消耗
+}
+```
+
+### 仿射 `Transaction` {#affine-transaction}
+
+`SqliteTransaction` 宣告為 `affine`：它允許**至多一次消耗性使用**。此宣告並不要求在離開作用域前必須消耗它。`linear` 或 `@must_consume` 才表達了更強的區域消耗義務；這些交易控制代碼皆不具備該屬性。請參閱[線性型別](/zh-tw/docs/language/linearity)。
+
+呼叫端必須以 `commit_tx` 或 `rollback_tx` 明確結束手動開啟的交易，並處理傳回的錯誤。這是一項 API 使用要求，而非從 `affine` 推導出的保證。提早返回、panic 或取消都可能繞過終止呼叫。在兩個執行後端上，並未確立這些路徑會自動復原或清理資源。消耗權杖也不代表資料庫操作成功：終止呼叫在取得所有權後仍可能傳回錯誤。
+
+```verum
+public type affine SqliteTransaction is {
+    started_at_depth: Int,    // 用於健全性檢查的交易深度快照
+    kind: TxKind,             // Deferred / Immediate / Exclusive
+};
+
+public type TxKind is TkDeferred | TkImmediate | TkExclusive;
+```
+
+縱深防禦：`commit_tx` 會檢查連線的交易深度（由每個相當於伺服器端 `ReadyForQuery` 的機制驅動），若發現有懸空未釋放的 savepoint 則拒絕執行——回報 `DbMisuse(...)` 而非破壞交易狀態。
+
+### 作用域交易 {#scoped-transactions}
+
+`Database.with_transaction(work)` 會接管已開啟連線的所有權，並將其與結果一併傳回。它會啟動一個延遲（deferred）交易。`with_transaction_immediate(work)` 則會啟動一個立即（immediate）交易。若交易已經開啟，呼叫端會收到同一個連線以及 `DbMisuse` 錯誤，先前開啟的交易則維持作用中。
+
+實作 `SqliteTransactionWork`、宣告其關聯型別 `Output`，並實作 `run(self, session: SqliteTransactionSession) -> Result<Self.Output, SqliteApiDbError>`。結果可攜帶擁有的資料，或由呼叫端提供且生命週期長於該交易的參考。
+
+在 `run` 期間，`session.execute(&sql)` 會在原連線上執行 SQL。`session.query_all(&sql)` 會讀取擁有的資料列，而 `session.inspect(observer)` 會將資料庫借予傳回 `Result<(), SqliteApiDbError>` 的同步觀察者。外層操作擁有交易控制權；透過 `session.execute` 發出 `BEGIN`、`COMMIT`、`ROLLBACK`、`SAVEPOINT` 或 `RELEASE` 會傳回 `DbMisuse`。
+
+交易工作階段會在連線傳回前關閉。若保留工作階段並於之後使用，會傳回 `DbMisuse`。`Ok` 結果會提交變更的資料列，若提交發生錯誤則傳回給呼叫端。`Err` 結果會復原資料列變更，並保留操作所傳回的錯誤。諸如 `CREATE TABLE` 等結構描述（schema）變更在原生連線的記憶體內目錄中於復原後仍會保留。
+
+以下回呼函式會建立資料表並寫入一筆付款。呼叫端使用傳回的連線讀取已提交的金額 `41`。
+
+```verum
+mount core.base.result.Result;
+mount core.database.sqlite.native.l4_vdbe.register.Register;
+mount core.database.sqlite.native.l7_api.{
+    SqliteApiDbError, SqliteTransactionSession, SqliteTransactionWork, open_admin,
+};
+
+const CREATE_PAYMENT: Text = "CREATE TABLE payment (amount INTEGER)";
+const READ_PAYMENT: Text = "SELECT amount FROM payment";
+
+type AddPayment is {};
+implement SqliteTransactionWork for AddPayment {
+    type Output = ();
+    fn run(self, session: SqliteTransactionSession) -> Result<(), SqliteApiDbError> {
+        session.execute(&CREATE_PAYMENT)?;
+        session.execute(&"INSERT INTO payment VALUES (41)")
+    }
+}
+
+fn payment_total() -> Result<Int, SqliteApiDbError> {
+    let db = open_admin()?;
+    let (mut committed, result) = db.with_transaction(AddPayment {});
+    result?;
+    let rows = committed.query_all(&READ_PAYMENT)?;
+    if rows.len() == 1 && rows[0].len() == 1 {
+        match rows[0][0] { Register.RInt(n) => Result.Ok(n), _ => Result.Ok(0) }
+    } else { Result.Ok(0) }
+}
+```
+
+### 線上備份 {#online-backup}
+
+`backup_to_path_in_one_go` 會複製已提交的 SQLite 頁面、關閉目的端並重新開啟完成的檔案。它會傳回一個開啟的 `Database`，或是在複製、定案、關閉或重新開啟期間發生的錯誤。
+
+```verum
+mount core.base.result.Result;
+mount core.database.sqlite.native.l7_api.backup.backup_to_path_in_one_go;
+mount core.database.sqlite.native.l7_api.database.{Database, SqliteApiDbError};
+
+fn snapshot_to(source: &Database, path: &Text) -> Result<(), SqliteApiDbError> {
+    let snapshot = backup_to_path_in_one_go(source, path)?;
+    snapshot.close();
+    Result.Ok(())
+}
+```
+
+若需進行有界複製，`backup_init_to_path(&source, path)` 會開啟目的端。`backup_init_into(&source, destination)` 則接受既有的可寫入資料庫。傳回的仿射 `BackupSession` 擁有該目的端。每次呼叫 `backup_step` 都必須傳入同一個來源連線。使用 `from_n_pages(n)` 請求一個批次：零表示不執行任何工作，負數表示請求所有剩餘頁面。`session.page_count()` 與 `session.remaining()` 會以頁為單位回報進度。
+
+成功的最終步驟會寫入暫存頁面、將目的端調整至來源大小、檢查其實體大小並套用目的端設定的同步原則。這些操作完成後會傳回 `BoDone`。I/O 失敗則傳回 `BoFailed`。`backup_finish` 與 `backup_abandon` 都會將擁有的目的端轉移回呼叫端。中斷的工作階段可能包含部分頁面；其檔案在傳回的目的端關閉前會維持獨佔鎖定。`Database.close()` 會排清待處理頁面並釋放底層控制代碼，傳回單元值 `()`。定案期間發生 I/O 失敗可能會使目的端處於部分寫入狀態。
+
+檔案開啟輔助函式使用 4096 位元組的頁面。來源端必須使用復原日誌（rollback journaling），且其標頭頁面大小必須與分頁器相符。每個資料庫與其日誌請使用與 SQLite 相同的路徑名稱。每個批次會在來源端持有共享的 SQLite 鎖定。在批次之間，若頁數變更或 SQLite 標頭變更計數器改變，即使提交後檔案維持相同大小，也會重新啟動複製。目的端從初始化到最終同步期間都會持有獨佔的 SQLite 鎖定。若發生鎖定衝突、來源交易尚在進行中或分頁器有未寫入的髒頁（dirty pager），初始化會傳回 `DbBusy`。
+
+若來源端或目的端相鄰存在 `-journal` 或 `-wal`（包括當機後遺留的日誌），該操作會予以拒絕；請先使用 SQLite 完成復原後再進行複製。WAL 來源以及保留在連線記憶體內目錄或資料列儲存區中的 SQL 變更，也會傳回 `DbUnsupported`。若來源與目的端為同一檔案，複製會傳回 `DbMisuse`。
+
+### 連線層級掛鉤 {#connection-level-hooks}
+
+八個觀測介面（`commit` / `rollback` / `update` / `pre_update` / `authorizer` / `busy` / `progress` / `trace`）透過 `core.database.sqlite.native.l7_api` 中的自由函式（`set_commit_hook`、`set_rollback_hook`、`set_update_hook`、`set_pre_update_hook`、`set_authorizer`、`set_busy_handler`、`set_progress_handler`、`set_trace_hook`）掛載。最後註冊的訂閱者會覆寫前者。
+
+```verum
+mount core.database.sqlite.native.ext.hooks.{CommitHook, CommitDecision, CdAllow};
+mount core.database.sqlite.native.l7_api.set_commit_hook;
+
+implement CommitHook for MyAuditLog {
+    fn on_commit(&mut self) -> CommitDecision { /* ... */ CdAllow }
+}
+
+set_commit_hook(&mut db, Heap.new(MyAuditLog.default()));
+```
+
+`commit_hook` 會在連線完成 COMMIT *之前*觸發；`CdAbort(msg)` 會將其轉為強制 ROLLBACK。Update-hook 會從 L4 VDBE 的 Insert / Update / Delete 作業碼觸發——每次程式執行時會擷取變更記錄，並由 L6 回寫橋接器重播，讓訂閱者針對每一筆已提交的資料列變更看到 `(op, schema, table, rowid)` 元組。
+
+### 具型別 PRAGMA 介面 {#typed-pragma-surface}
+
+原始的 `db.execute("PRAGMA cache_size = 1000")` 雖然可行，但缺乏型別安全性——名稱拼錯（`cach_size`）在 C 版 SQLite 中會靜默無效。具型別介面使用 `PragmaKind` 列舉，讓拼寫錯誤成為*編譯時期錯誤*：
+
+```verum
+mount core.database.sqlite.native.l7_api.{pragma_get_int, pragma_set_int};
+mount core.database.sqlite.native.pragmas.registry.{PCacheSize, PJournalMode};
+
+let n = pragma_get_int(&mut db, PCacheSize)?;        // -> Int64
+pragma_set_int(&mut db, PCacheSize, 4000)?;
+```
+
+泛型介面（`pragma_get` / `pragma_set`）會傳回 / 接受 `PragmaValue { PvNull | PvInt(Int64) | PvText(Text) | PvBool(Bool) }`，供需要以抽象方式持有該值的呼叫端使用（CLI 驅動程式、REPL、稽核日誌重播）。
+
+`pragmas.dispatch.execute` 也接受記憶體內的 `PragmaConfig`。它以不區分大小寫的方式解析名稱，並接受指派的暫存器或括號內的引數。讀取 `pragma_list` 會傳回與查詢所用相同目錄中的名稱。無效值會傳回 `PrError` 並保留先前的設定。例如，`page_size` 接受 512 到 65536 之間的 2 的冪。需要頁面或結構描述資料的操作（包含 `integrity_check`）在此進入點會傳回 `PrError`。
+
+### 增量 BLOB I/O {#incremental-blob-i-o}
+
+在 rowid 資料表的 BLOB 或 TEXT 儲存格上開啟控制代碼。讀取會複製請求的位元組範圍。寫入會保留儲存型別與原始位元組長度。若 TEXT 寫入會產生無效的 UTF-8，將傳回 `DbDataTypeMismatch` 並保持儲存格內容不變。
+
+```verum
+mount core.database.sqlite.native.l7_api.database.{Database, SqliteApiDbError};
+mount core.database.sqlite.native.l7_api.blob.{blob_open, blob_write, blob_close};
+
+fn replace_first_byte(db: &mut Database, rowid: Int64, value: Byte) -> Result<(), SqliteApiDbError> {
+    let handle = blob_open(db, &"main", &"docs", &"body", rowid, true)?;
+    let written = blob_write(db, handle, 0, &[value]);
+    blob_close(db, handle)?;
+    written
+}
+```
+
+`blob_bytes` 會傳回開啟時記錄的大小。空操作會檢查控制代碼、偏移量與寫入權限。失敗的 `blob_reopen` 會使控制代碼失效。原生資料列儲存區以位置識別資料列，因此在刪除或重新排序資料表中的資料列之前，請先關閉控制代碼。
+
+### 快取已編譯陳述式 ID {#caching-compiled-statement-ids}
+
+`core.database.sqlite.native.stmt_cache.cache` 模組為需要為已編譯陳述式指派整數 ID 的呼叫端提供了 `StatementCache<P>`。使用同層 `policy` 模組中的 `cache_new(capacity, lru())`、`lfu()` 或 `fifo()` 來建立快取。快取擁有傳入的淘汰策略；若要在執行期選擇策略，請搭配作用中的 `&dyn EvictionPolicy` 傳入 `borrow_policy(policy)`。
+
+`insert` 與 `lookup` 接收 SQL 文字及以奈秒為單位的單調時間戳記。命中會更新該項目的時間戳記與重用次數。插入等價的鍵會替換其程式 ID 並記錄一次重用。LRU 會淘汰最舊的時間戳記；LFU 會淘汰使用次數最少的項目，次數相同時以時間戳記決勝；FIFO 則依插入順序選擇。自訂策略可檢查每個候選項目的 `evictable()`、`use_count()` 與 `last_used_ns()`。若快取已滿，且策略拒絕淘汰或選擇了已釘選或超出範圍的項目，則會傳回 `CeNoSpace`。
+
+`pin` 可保護項目免於在淘汰或 `clear_unpinned()` 時被清除。`stats_snapshot()` 會回報命中數、未命中數、淘汰數、已釘選數量與容量。`CacheKey.positional_parameter_count()` 與 `named_parameter_count()` 則分別回報匿名預留位置出現的次數與不重複的具名參數數量。
+
+### 讀取 FTS5 倒排項目 {#reading-fts5-postings}
+
+`core.database.sqlite.native.fts5.index` 模組透過 `InvertedIndex.add_posting(term, posting(rowid, column, position))` 接受出現記錄。`flush()` 會將目前的詞彙字典移入 L0 區段。隨後的 `lookup(&term)` 會依遞增的 row ID、欄位與語彙基元位置，合併來自每個區段與即時緩衝區中相符的出現記錄。`PostingList.get(index)` 會傳回包含這三個座標的選擇性出現記錄。`term_frequency()` 計算出現次數，`unique_rowids()` 則計算不重複的有號 row ID 數量。
+
+### Spindle 配接器外觀 {#spindle-adapter-façade}
+
+`core.database.sqlite.SqliteConnection` 將明確的交易控制代碼、備份、掛鉤、PRAGMA 與 blob 操作配接至 `core.database.common.error.DbError`。在配接器上請使用 `begin_tx`、`commit_tx` 與 `rollback_tx`；對於作用域交易工作，請使用 `core.database.sqlite.native.l7_api.Database`。
+
+### 連線池與釋放 {#connection-pools-and-release}
+
+`SqlitePool`、`PgPool` 與 `MysqlPool` 各自擁有其配接器組態。`launch` 會驗證限制並開啟所設定的最小連線數。最小值為零時會將第一次連線嘗試延後至 `acquire`。當配接器傳回開啟錯誤時，連線池會將其轉交給呼叫端。自訂的 `ConnectionPool<C>` 則接收一個同步工廠函式。
+
+成功的 `acquire` 會傳回帶有全新檢出 ID 的仿射 `PooledConnection<C>`。其連線與 arena 會一併隨行。歸還健康的檢出物會使同一個連線再次可供重用，包括透過 `conn_mut()` 所做的變更。
+
+兩種釋放方法都會消耗檢出物。請在每條回傳路徑（包含錯誤路徑）上選擇其處置方式。
+
+| 呼叫 | 取得連線池鎖定後的行為 | 限制 |
+|---|---|---|
+| `release_healthy()` | 重設連線 arena、將連線與 arena 重新排入佇列、遞減檢出計數，然後通知等待者。 | 由呼叫端提供健康判定；此呼叫本身不執行健康檢查。 |
+| `release_discard(reason)` | 銷毀 arena、放棄連線值、遞減檢出計數，然後通知等待者。 | 沒有明確的廠商關閉呼叫；捨棄該值並不保證其底層資源已被關閉。 |
+
+兩種方法皆傳回 `()`。已中毒的鎖定會阻止佇列與計數器更新。離開作用域、panic 與取消皆可能使檢出物保持未歸還狀態。呼叫 `drain` 前請停止新的取得請求；它會等待未歸還的檢出物直到期限為止，並銷毀閒置連線的 arena。廠商連線的清理取決於連線型別。
+
+`pool.stats()` 會傳回 `PoolStatsSnapshot`。其 `idle` 欄位計算停駐中的連線數；`in_use` 計算已檢出的連線數與工廠仍在開啟連線的保留名額；`total` 為兩者總和。`total_acquired` 計算成功的檢出次數，`total_timeouts` 計算取得逾時次數，`total_errors` 計算失敗的工廠呼叫次數。每次健康釋放都會遞增 `total_arena_resets`。若連線池鎖定已中毒，則會產生所有七個欄位皆為零的快照。[連線池](https://github.com/verum-lang/verum/blob/main/core/database/common/pool_impl.vr)
+
+`core.database.common.pool.PoolHandle<C>` 是一個獨立的仿射協定表示法。它提供了建構函式與存取器，但沒有 `release`、`with_connection` 或 `Drop` 實作；它並非這些同步連線池所傳回的具體控制代碼。
+
+非同步的 PostgreSQL 與 MySQL 連線池使用不同的仿射守衛（guard）：`AsyncPgPoolGuard` 與 `AsyncMysqlPoolGuard`。其明確的 `release().await` 會嘗試通道傳送；其宣告的 `Drop` 主體則嘗試非阻塞的 `try_send`。兩者皆會捨棄傳送結果，且不接受健康或捨棄判定。這些實作並未在直譯器與原生執行環境中確立成功返回或正確的解構子時機，特別是在 panic 或取消的情況下。關於原始碼層級的行為，請參閱 `core/database/common/pool_impl.vr`、`core/database/postgres/async_pool.vr` 與 `core/database/mysql/async_pool.vr` 中的釋放路徑。
+
+### 觀察 COPY 傳輸 {#observing-copy-transfers}
+
+PostgreSQL COPY 與 MySQL 批次傳輸寫入器會公開 `CopyMetricsSnapshot`。其 `chunks_sent()` 與 `bytes_sent()` 方法會計算成功寫入的次數與位元組數。`cancellations()` 回報取消事件。`last_write_us()` 傳回自 Unix epoch 起算的最後一次寫入時間（以微秒為單位），初始化時為零。
+
+`CopyMetrics.clone()` 會共享即時計數器。快照則保有複製下來的數值，並在傳輸持續進行時維持原值。在並行寫入期間，每個計數器會獨立取樣。`microseconds_since_last_write()` 在首次寫入前傳回 `-1`，若牆上時鐘（wall clock）倒退則會將經過時間鉗制為零。
+
+### 重試資料庫操作 {#retrying-a-database-operation}
+
+對於可安全重新執行的操作，請使用 `run_with_retry_sync(policy, body)`。主體會傳回 `Result<R, DbError>`。執行器會在第一次成功時傳回結果，或在 `DbError.is_retryable()` 為 false 或嘗試配額用盡時傳回原始錯誤。`RetryPolicy.default()` 允許包含首次在內共五次嘗試，`aggressive()` 允許十次，而 `disabled()` 僅執行主體一次。[重試原則](https://github.com/verum-lang/verum/blob/main/core/database/common/retry.vr)
+
+每次重試會在零與目前的指數上限之間抽取延遲時間。`policy.with_seed(seed)` 會在每次執行時重現相同的延遲序列；零種子則選擇預設序列。同步執行器會在下次嘗試前等待。非同步的 `run_with_retry` 接受相同的主體並 await 計時器。`run_with_retry_inspect_sync` 與 `run_with_retry_inspect` 變體會在每次重試前呼叫觀察者，傳入失敗的嘗試編號（從 1 開始）、錯誤訊息以及選定的延遲時間（毫秒）。[重試執行器](https://github.com/verum-lang/verum/blob/main/core/database/common/retry_run.vr)
+
+### 自適應連線池大小調整 {#adaptive-pool-sizing}
+
+`VegasSizerState.new(AdaptiveSizerConfig.default(cpu_count))` 會從每個 CPU 一條連線開始，最小值為一。預設上限為初始大小的兩倍，最高不超過 `Int.MAX`。將取得延遲（毫秒）輸入 `record_acquire_latency`。觀測到正值延遲後，`tick()` 會將平滑後的延遲與記錄到的最小延遲進行比較。差異小於 3 ms 時會將建議大小加一，差異大於 6 ms 時會減一；介於 3 到 6 ms 之間則維持目前大小。`resize_count()` 計算建議大小的變更次數。[大小調整組態](https://github.com/verum-lang/verum/blob/main/core/database/common/pool.vr) · [連線池監督器](https://github.com/verum-lang/verum/blob/main/core/database/common/pool_supervisor.vr)
+
+### 權能型別化的連線池控制代碼 {#capability-typed-pool-handles}
+
+`Database<P, C>` 保存型別為 `P` 的共享連線池。其標記 `C` 決定了處理常式可呼叫的配接器方法。配接器會借用底層連線池進行檢出。應用程式可透過 `capability_name()` 檢查該標記，並透過 `capabilities().has(flag)` 檢查執行期旗標。
+
+使用 `SqliteConnection.query_all(&sql)` 依結果順序讀取每一筆資料列。`query_first(&sql)` 會在第一筆資料列後停止，若查詢未產生資料列則傳回空串列。兩個方法皆接受共享的連線參考，並可讀取 SELECT 結果與目錄 PRAGMA。透過任一查詢方法送出的寫入操作都會傳回 SQLSTATE `25006`；若需變更資料，請使用 `SqliteConnection.execute`。
+
+使用 `Database<SqlitePool, C>` 時，請從 `core.database.sqlite` 掛載操作協定。標記 `C` 決定了該控制代碼可呼叫的操作。
+
+| 協定 | 所需權能 | 操作 |
+| --- | --- | --- |
+| `SqliteReadDatabase` | `CanRead` | `query_rows`、`query_first` |
+| `SqliteWriteDatabase` | `CanWrite` | `execute_simple` |
+| `SqliteSchemaDatabase` | `CanDdl` | `execute_ddl` |
+| `SqliteTransactions` | `CanTx` | `begin`、`begin_immediate`、`begin_exclusive` |
+| `SqliteRawDatabase` | `CanUnsafe` | `execute_raw_unsafe` |
+| `SqlitePoolMetrics` | `Capability` | `pool_stats` |
+
+若查詢成功但結果為零筆資料列，`query_rows` 會傳回空串列，`query_first` 則傳回 `Maybe.None`。每筆交易會持有一個連線池檢出物，直到 `commit()` 或 `rollback()` 消耗其 `SqliteTxScope<SqlitePool>`。匿名的記憶體內 SQLite 資料庫專屬於單一連線。最大值為一的連線池會在健康釋放之間保留其資料表；捨棄該連線則會使下一次檢出開啟一個全新的資料庫。
+[SQLite 連線](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/connection.vr) · [連線池化 SQLite 操作](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/typed_database.vr)
+
+管理員控制代碼可限縮為讀寫／交易權限或唯讀存取權，亦可明確委派 COPY 權限。產生的 `DbCopy` 控制代碼具備 READ、WRITE 與 COPY 權能，且可進一步限縮為 `DbRead`。PostgreSQL 通知控制代碼具備 READ 與 NOTIFY 權能，可使用 `notify_database_from_pool` 從連線池建立。資料庫伺服器會針對各方法送出的 SQL 文字強制執行已驗證角色的權限。[資料庫控制代碼](https://github.com/verum-lang/verum/blob/main/core/database/common/db_handle.vr) · [權能標記](https://github.com/verum-lang/verum/blob/main/core/database/common/capability.vr)
+
+### 目錄快照 {#catalog-snapshots}
+
+PostgreSQL 與 MySQL 各自在配接器的 `introspect` 模組中公開了 `introspect_schema(conn, schema)`。結果為 `core.database.common.schema.SchemaSnapshot`。使用 `snapshot.table("", name)` 可查詢擷取的預設結構描述（schema）中的資料表，或明確傳入結構描述名稱。`schema_diff.diff(before, after)` 會傳回一個有序的變更串列，並讓呼叫端保留兩個輸入快照可供使用。
+
+複合外來鍵會將每個本地欄位與其對應的被參考欄位成對保留。PostgreSQL 配接器會依條件約束的順序讀取這些配對，即使外來鍵命名被參考欄位的順序與唯一索引不同亦然。
+
+SQLite 在 `core.database.sqlite.introspect` 中公開了 `introspect(&mut conn)`。它會從 `sqlite_version()` 讀取引擎版本，並檢查目錄欄位的儲存類別與位置。若缺少版本、資料列格式錯誤或已知資料表缺少欄位中繼資料，則會傳回資料庫錯誤。原生 SQL 引擎尚不支援目錄 PRAGMA 的資料列產生功能，因此無法取得完整的即時 SQLite 結構描述快照。
+
+### 遷移日誌項目 {#migration-journal-entries}
+
+`core.database.common.migrations.store` 中的廠商無關 `MigrationStore` 協定會取得傳給 `upsert_entry(entry)` 與 `execute_step(sql, entry)` 之 `JournalEntry` 的所有權。配接器可在呼叫完成後將該資料列保留在其日誌中。傳給 `execute_step` 的陳述式是一個共享的 `&Text`；執行器會為正向與復原（rollback）步驟從遷移計畫中借用它。
+
+由於結構描述變更在復原後仍會保留，原生 SQLite 配接器在執行交易式步驟前會回報 `migration_atomicity_unavailable`。當 `transactional` 設為 `false` 時，它會先執行 SQL，然後寫入日誌項目。SQL 失敗時會帶有 `migration_sql` 代碼與底層 SQLite 診斷訊息。
+
+### Postgres + MySQL 對等介面 {#postgres-mysql-parity-surface}
+
+相同的架構模式也延伸至其他後端：
+
+| 能力 | SQLite | Postgres | MySQL |
+|---|---|---|---|
+| 仿射交易 | `SqliteTransaction` | `PgTransaction` | `MysqlTransaction` |
+| 查詢取消 | `(sqlite3_interrupt)` | `cancel_running_query` | `cancel_running_query` / `cancel_session` (`AsyncMysqlConnection`) |
+| LISTEN/NOTIFY / 複寫串流 | `(無對應功能)` | `listen` / `notify` / `take_notifications` | Binlog 串流（`BinlogConfig`、`connect_binlog_async`） |
+| 批次匯入 | `(交易批次)` | `copy_in_text_lines` / `copy_out_bytes` | `load_data_local_async` / `LoadDataCsvConfig` |
+| 預備陳述式 | `prepare` | 延伸協定 | `prepare` / `execute_prepared` |
+| 線上備份 | `backup_*` | `(pg_basebackup — 伺服器端)` | `(mysqldump — 伺服器端)` |
+| 掛鉤 | commit / rollback / update | `(邏輯複寫 — 伺服器端)` | `(binlog — 伺服器端)` |
+| 具型別 Pragma | `pragma_*` | `(無對應功能)` | `(無對應功能)` |
+| BLOB I/O | `blob_*` | bytea 值（大型物件不可用） | 伺服器端 BLOB |
+
+### `SqliteApiDbError` — SQLSTATE 風格的標籤和型別 {#sqliteapidberror-sqlstate-style-tagged-sum}
+
+此模組下存在兩種不同的錯誤型別，且在 `match` 時必須區分清楚。這一種屬於 loom，位於 `core.database.sqlite.native.l7_api`，名為 **`SqliteApiDbError`**。跨配接器的 `DbError`（`core/database/common/error.vr`）則是完全不同的和型別——包含 `ConnectionFailed`、`QueryFailed`、`DecodeFailed`、`EncodeFailed`、`TimedOut`、`Cancelled`、`RefinementViolated`、`PoolFailure`、`AuthFailed`、`Adapter`——也是 Postgres 或 MySQL 配接器所引發的錯誤。
+
+配接器可使用 `SqlState.parse`（接受五個大寫 ASCII 字母或數字）產生的 `SqlState` 來建構 `DbError.QueryFailed`。`state.code()` 會借用通過驗證的文字。對於廠商特定錯誤，`AdapterSpecific.new(adapter, code, message, retryable)` 會記錄配接器自身的代碼與診斷訊息；其 `code()` 與 `message()` 存取器會借用那些值。廠商訊息可能包含伺服器詳細資訊。
+
+SQLite 配接器會為 `IOERR` 與 `CANTOPEN` 保留原生訊息。兩者皆會產生不可重試的 `DbError.Adapter`。鎖定競爭（`BUSY` 或 `LOCKED`）允許重試。被中斷的陳述式會產生 `DbError.Cancelled`，而條件約束失敗則會帶有 SQLSTATE `23000`。
+
+服務可使用 `DbError.is_retryable()` 來進行重試決策，並使用 `as_constraint_violation()` 取得結構化的條件約束失敗資訊。傳回的違規物件會公開 `kind()` 與 `detected_at()`，以及選擇性的 `column()` 與 `predicate()`。用戶端精化（refinement）會提供其欄位與述詞；伺服器端違規會從 SQLSTATE 推導其種類，並可能在 `predicate()` 中提供加引號的條件約束名稱。
+
+```verum
+public type SqliteApiDbError is
+      DbOk
+    | DbGeneric(Text)
+    | DbBusy                       // 鎖定競爭；重試
+    | DbLocked                     // 鎖定由另一筆交易持有
+    | DbOutOfMemory
+    | DbReadonly                   // 嘗試在唯讀連線上寫入
+    | DbInterrupted                // 使用者取消
+    | DbIoError(Text)              // 底層 VFS 失敗
+    | DbCorrupt(Text)              // 頁面核對和 / 格式違規
+    | DbFull                       // 磁碟已滿
+    | DbCannotOpen(Text)
+    | DbConstraint(Text)           // PK, UNIQUE, CHECK, FK
+    | DbDataTypeMismatch
+    | DbMisuse(Text)               // 違反 API 合約（可呼叫的錯誤）
+    | DbAuthDenied
+    | DbBindRange(Int)             // 參數索引超出範圍
+    | DbNotADatabase
+    | DbCompileError(CompileError) // 剖析器 / 解析器 / 規劃器
+    | DbConnectionError(ConnectionError)
+    | DbStmtError(StmtError)
+    | DbUnsupported(Text);         // 不支援的 SQL 功能
+```
+
+從 L6 錯誤映射至 `SqliteApiDbError` 是在 `db_error_from_conn` 中完成——L6 的 `ConnectionError.NotWritable` 會轉為 `DbReadonly`，`NotAdmin` 轉為 `DbAuthDenied`，以此類推。較低層級的 VDBE 執行錯誤則包裝於 `DbStmtError` 之下。
+
+## L0 — 虛擬檔案系統 {#l0-virtual-filesystem}
+
+`VfsProtocol` 協定抽象化了儲存層；正式程式碼與測試程式碼皆統一透過此介面溝通。
+
+```verum
+public type VfsProtocol is protocol {
+    type File;
+    fn open(&self, path: &Text, flags: OpenFlags) -> Result<Self.File, VfsError>;
+    fn delete(&self, path: &Text, sync_dir: Bool) -> Result<(), VfsError>;
+    fn access(&self, path: &Text, kind: AccessKind) -> Result<Bool, VfsError>;
+    fn full_pathname(&self, path: &Text) -> Result<Text, VfsError>;
+    fn random_bytes(&self, len: Int) -> Result<List<Byte>, VfsError>;
+    fn current_time(&self) -> Timestamp;
+    fn get_last_error(&self) -> Maybe<VfsError>;
+    fn sleep_us(&self, micros: Int);
+};
+```
+
+每個提供者會宣告其關聯型別 `File`。共享記錄型別 `OpenFlags`、`SyncFlags`、`DeviceFlags`、`Timestamp` 與 `ShmLockFlags` 會公開其欄位，以便提供者讀取請求與回報能力。`VfsError` 會公開 `kind` 與 `message` 供呼叫端處理儲存失敗。`flags_default`、`flags_rwc`、`flags_ro`、`sync_default`、`sync_full` 與 `device_flags_default` 則提供對應的初始值。
+
+| 後端 | 用途 |
+|------|------|
+| `MemDbVfs` | 純記憶體內建實作，用於 `:memory:` 資料庫與 DST 執行 |
+| `MockVfs` | 錯誤注入——`pwrite_returns_short`、`fsync_fails`、排程延遲——用於確定性測試 |
+| `PosixVfs` | Linux / macOS 後端；`open` + `pread` + `pwrite` + `fsync` + POSIX 諮詢性鎖定 |
+| `Win32Vfs` | 不可用——未隨附 Windows 檔案控制代碼 / `LockFileEx` VFS |
+
+### 五狀態 SQLite 鎖定 {#five-state-sqlite-locking}
+
+SQLite 的檔案層級鎖定狀態機建模於 `core.database.sqlite.native.l0_vfs.locking`：
+
+```mermaid
+stateDiagram-v2
+    [*] --> Unlocked
+    Unlocked --> Shared: acquire_shared (讀取)
+    Shared --> Reserved: acquire_reserved (寫入意圖)
+    Reserved --> Pending: acquire_pending (等待獨佔)
+    Pending --> Exclusive: acquire_exclusive
+    Shared --> [*]: release_all
+    Reserved --> [*]: release_all
+    Pending --> [*]: release_all
+    Exclusive --> [*]: release_all
+```
+
+`PENDING_BYTE`、`RESERVED_BYTE`、`SHARED_FIRST`、`SHARED_SIZE` 與 SQLite 檔案格式規格中的位元組偏移常數完全一致，因此磁碟上的配置可與 C-SQLite 雙向互通。
+
+## L1 — 分頁器（actor） {#l1-pager-actor}
+
+分頁器擁有頁面快取以及 WAL / 復原日誌。它作為受監督的 actor 運作——每次讀取 / 寫入 / `begin_tx` / `commit` 都會經過具型別信箱，這意味著：
+
+- 並行讀取者可透過 WAL 共享快照而不互相阻塞。
+- 格式錯誤的請求絕不會使 actor 發生 panic——不變量檢查會在變更提交前執行。
+- 檢查點執行在自身的同層 actor 上運作；背壓透過 actor 的信箱大小傳遞，而非全域互斥鎖。
+
+## L2 — 記錄層 {#l2-record-layer}
+
+採用 varint 編碼的記錄，具備 SQLite 的「型別親和性」（type affinity）強制轉型規則（`TEXT`、`NUMERIC`、`INTEGER`、`REAL`、`BLOB`）。定序（collation）可透過 `Collation` 協定抽換；程式庫內建 `BINARY`、`NOCASE` 與 `RTRIM`。
+
+## L4 — VDBE {#l4-vdbe}
+
+VDBE 是暫存器 SSA 位元組碼虛擬機——與 SQLite 的 C 實作所使用的抽象機器相同。由 L5 編譯的程式透過 `PreparedStatement.step()` 在 L4 上執行，並傳回下列變體之一：
+
+```verum
+public type StepResult is
+    | Done                     // 陳述式執行完成
+    | Row(Int, Int)            // 資料列起始位置 + 欄位數；呼叫 column(i) 讀取
+    | Yield                    // 協程讓出（遞迴 CTE、觸發器）
+    | ExecError(Int, Text);    // 延伸 SQLite 錯誤代碼 + 訊息
+```
+
+選用的 SSA 管線會使用 `lift_vdbe_to_ssa(&program)` 提升暫存器程式，並傳回 `Result<SsaProgram, Text>`。成功的程式可進一步最佳化或傳給 `lower_ssa_to_vdbe`。在分支或迴圈處，暫存器讀取會使用實際進入該區塊的邊緣所傳來的值。在首次寫入前進行的暫存器讀取會使用來自 `VdbeState` 的初始值。全新狀態會將暫存器初始化為 SQL `NULL`，且 `set_reg` 可在執行前提供明確輸入。若遇到不支援的操作（例如位置參數繫結），提升過程會傳回包含指令位址的錯誤。
+
+## L5 — SQL 前端 {#l5-sql-frontend}
+
+經典管線：詞法分析器 → 剖析器 → AST → 解析器（名稱繫結 + 型別親和性）→ 規劃器（搜尋空間成本模型）→ 程式碼產生器（VDBE 位元組碼）。支援的 SQL 語法範圍如下：
+
+| 類別 | 支援語法 |
+|------|----------|
+| DDL | `CREATE TABLE`、`DROP TABLE`、`CREATE INDEX`、`DROP INDEX` |
+| DML | `INSERT`、`UPDATE`、`DELETE`、`SELECT`（聯結、子查詢、CTE） |
+| TX | `BEGIN [DEFERRED \| IMMEDIATE]`、`COMMIT`、`ROLLBACK` |
+| 運算式 | 算術、比較、`IS NULL`、`IN (…)`、`CASE … WHEN`、內建純量函式 |
+
+原生 SQL 剖析器在 `INSERT` 中接受 `ON CONFLICT … DO NOTHING` 與 `ON CONFLICT … DO UPDATE SET …`。它會保留衝突子句的順序、其 `WHERE` 述詞以及如 `excluded.name` 等運算式。透過原生資料庫執行這兩種形式時，會在任何資料列異動前傳回規劃錯誤。
+
+延伸 SQL 功能（遞迴 CTE、`WITHIN GROUP`、`OVER (…)`、FTS、RTree）透過 `core.database.sqlite.native` 目錄公開——引擎會辨識關鍵字形狀並傳回結構化的*不支援功能*診斷訊息，使呼叫端能夠偵測並採取備援方案，而非在查詢中途崩潰。
+
+## L6 — 工作階段 {#l6-session}
+
+`Connection` 持有：
+
+- 開啟的 `SqliteFile`（透過 L0）
+- 分頁器控制代碼（actor 參考）
+- `SchemaCache` — 記憶體內的資料表 / 索引 / 觸發器目錄，由 DDL 更新
+- 交易狀態機（`TxState.Autocommit` / `Deferred` / `Immediate` / `Exclusive`）
+
+`PreparedStatement.sql_text()` 會從已編譯的程式中借用原始 SQL，並在陳述式重設之間保留空白字元與註解。SQLite 會在準備陳述式時依據連線的目錄解析每個資料表名稱。讀取、插入、更新與刪除會定址至該資料表的資料列。複合查詢可在同一連線上讀取多個資料表。每個預備陳述式會讀取其資料表根節點之記憶體內資料列的快照。關閉或重新開啟游標會保留該陳述式的變更。當手動寫入器達到 `StepResult.Done` 後，將陳述式傳給 `Database.flush_statement`；成功時會傳回該陳述式。失敗的陳述式會維持連線資料列不變。若另一個陳述式已變更相同的根節點，請從最新的資料列重新準備寫入器。
+
+連線的交易 API 會在復原時還原其記憶體內資料列，並在提交時保留它們。記憶體內游標以位置識別資料表資料列；刪除前面的資料列可能會改變該資料列回報的 ROWID。
+
+### 虛擬資料表提供者 {#virtual-table-providers}
+
+提供者實作來自 `core.database.sqlite.native.vtabs.protocol` 的 `VirtualTable`。其 `create` 與 `connect` 方法會傳回描述欄位、親和性及哪些欄位為隱藏欄位的 `VtabSchema`。在 `best_index` 中，提供者會從 `IndexInfo` 讀取條件約束與請求的排序方式。對於每個接受的條件約束，它會設定對應的 `constraint_usage` 項目。正數的 `arg_slot` 會指派從 1 開始編號的引數給游標的 `filter` 方法；零則保留該條件約束不使用。僅當游標自身強制執行該條件約束時才設定 `omit`。
+
+## 可觀測性 {#observability}
+
+每一層皆會發出追蹤（tracing）span：
+
+| 層級 | Span 名稱 |
+|------|-----------|
+| L7 | `db.prepare`、`db.execute`、`db.query` |
+| L5 | `sql.compile`、`sql.plan` |
+| L4 | `vdbe.run`、`vdbe.opcode.<NAME>`（視 SQLITE_DEBUG 而定） |
+| L1 | `pager.read`、`pager.write`、`pager.checkpoint`、`wal.append` |
+| L0 | `vfs.read`、`vfs.write`、`vfs.fsync` |
+
+指標計數器：
+
+- `db_query_total{kind="select|dml|ddl|tx"}`
+- `db_query_duration_seconds`（直方圖）
+- `pager_cache_hits_total`、`pager_cache_misses_total`、`pager_wal_frames_total`
+- `wal_checkpoint_duration_seconds`
+
+## 目錄清冊 {#catalogue-inventory}
+
+除了八個執行層級之外，loom 還隨附了約 360 個*目錄（catalogue）*模組——以純資料與述詞定義 SQLite 的功能介面。每個目錄將一個廣為人知的功能（pragma、C-API、內建 SQL 函式、作業碼家族）編碼為具型別和型別 + 分類器 + 純函式輔助工具，使規劃器 / VDBE / API 層能夠逐字引用，而一致性測試套件也可藉此固定具體的位元組、代碼與預設值。
+
+目錄大略依主題分類如下：
+
+| 主題 | 範例 | 數量 |
+|------|------|------|
+| **C-API 介面** | `prepare_v3_flags_api`, `bind_pointer_destructor_api`, `value_pointer_type_api`, `db_filename_api`, `db_readonly_api`, `expanded_sql_api`, `stmt_busy_api`, `stmt_isexplain_api`, `txn_state_api`, `error_offset_api`, `error_str_api`, `system_errno_api`, `total_changes64_api`, `keyword_check_api`, `progress_handler_api`, `db_cacheflush_api`, `value_frombind_api`, `result_subtype_api`, `bind_*_api`, `column_*_api`, `vfs_*_api` | ~80 |
+| **PRAGMA** | `temp_store_pragma`, `synchronous_pragma`, `secure_delete_pragma`, `cache_size_pragma`, `mmap_size_pragma`, `automatic_index_pragma`, `foreign_keys_pragma`, `defer_foreign_keys_pragma`, `query_only_pragma`, `cell_size_check_pragma`, `legacy_alter_table_pragma`, `legacy_file_format_pragma`, `application_id_pragma`, `user_version_pragma`, `freelist_count_pragma`, `page_count_pragma`, `data_version_pragma`, `auto_vacuum_pragma`, `journal_mode_pragma_api`, `locking_mode_pragma`, `read_uncommitted_pragma`, `compile_options_pragma`, `wal_autocheckpoint_pragma`, `recursive_trigger_pragma`, `case_sensitive_like_pragma` | ~30 |
+| **SQL 運算子 / 內建函式** | `glob_pattern_api`, `regexp_fn_api`, `between_op_api`, `null_op_api`, `null_safe_compare_op_api`, `unixepoch_fn`, `iif_three_arg_fn`, `format_fn`, `octet_length_fn`, `concat_ws_fn`, `string_agg_fn`, `json_group_array_fn`, `json_group_object_fn`, `json_tree_vtab_api` | ~25 |
+| **虛擬資料表（vtab）邊角細節** | `carray_vtab_api`, `generate_series_vtab`, `vtab_savepoint_methods`, `vtab_in_first_next_api`, `vtab_nochange_api`, `vtab_distinct_api`, `vtab_collation`, `vtab_overload_function_api`, `vtab_rename_api`, `vtab_update_api`, `fts5_offsets_fn_api`, `dbpage_writeguard_api` | ~25 |
+| **規劃器 / VDBE 細節** | `subquery_materialization_api`, `union_all_flatten_api`, `aggregate_window_fn_api`, `expr_in_subquery_api`, `expr_collation_carry`, `expr_decorrelation`, `expr_const_folding`, `expr_affinity_resolver`, `where_clause_term_api`, `where_loop_cost_model`, `index_scan_hint_api`, `index_key_sort_api`, `bitvec_api`, `sorter_config_api`, `vdbe_register_model`, `vdbe_subprogram_api`, `prefix_like_opt`, `query_invariant_hoist`, `pushdown_filter_api`, `keyword_conflict_table` | ~30 |
+| **分頁器 / WAL / B-tree 內部實作** | `pager_state_machine`, `mmap_region_api`, `checkpoint_frame_range`, `wal_index`, `wal_frame_layout`, `wal2_mode_api`, `walblock`, `journal_header_api`, `journal_size_limit_api`, `subjournal_api`, `hot_journal_detector`, `lookaside_allocator_api`, `lookaside_two_size_api`, `freelist_api`, `overflow_page_api`, `master_btree_meta`, `btree_balance_invariant`, `btree_cell_parse_api`, `btree_seek_op_codes`, `btree_balance_strategy`, `vfs_xshm_methods`, `xshm_barrier_doc`, `xfilecontrol_opcodes`, `xfilter_argv_api`, `xshm_barrier_doc`, `lock_modes`, `iocap_flags` | ~30 |
+| **Session / changeset / RBU** | `session_api`, `changeset_iter`, `changegroup`, `rebaser`, `rbu`, `recover`, `changeset_op_codes`, `changeset_apply_policy`, `snapshot_api`, `snapshot_get_open_api`, `snapshot_isolation_api`, `dbpage_vtab_api` | ~15 |
+| **JSON1 / FTS5 / RTree 延伸套件** | `json_path_api`, `json_each_api`, `json1_fn_taxonomy`, `jsonb_binary_format`, `json_patch_merge_api`, `json_subtype`, `fts5_api`, `fts5_auxiliary_api`, `fts5_ranking_api`, `fts5_offsets_fn_api`, `tokenizer_interface_api`, `rtree_index_info`, `rtree_geom`, `bloom_filter_api` | ~15 |
+| **編碼 / 值 / 型別** | `varint_encode_api`, `serial_type_api`, `record_*`, `text_encoding`, `utf8_validator`, `affinity_matrix_api`, `numeric_affinity_coerce_api`, `text_to_int_strict_api`, `numeric_literal_parser_api`, `nocase_icu_compat_api`, `nocase_ascii_fold`, `collation_policy_api`, `expr_collation_carry`, `unicode_class_collations`, `utf16_codec` | ~20 |
+| **DDL / DML 介面** | `alter_table_api`, `compound_select_api`, `insert_on_conflict_api`, `update_from_api`, `vacuum_into_api`, `vacuum_truncate_api`, `incremental_vacuum_api`, `truncate_optimization`, `default_value_api`, `unique_constraint_api`, `partial_index_api`, `expr_index_api`, `generated_col_api`, `virtual_column_api`, `cte_api`, `recursive_cte_queue`, `upsert_api`, `returning_clause_api`, `returning_clause_shape`, `case_when_api`, `view_variants_api`, `drop_view_api`, `drop_modules_keepset_api`, `trigger_action_api`, `deferred_fk_api`, `fk_trigger_interaction`, `fkey_check_api`, `check_tri_valued_api`, `having_clause_api`, `nullif_coalesce_api`, `row_value_api`, `limit_clause_validator`, `order_by_term_api`, `window_frame_api`, `window_partition_api`, `full_outer_join_api`, `pragma_*` | ~50 |
+| **診斷 / 內省** | `dbstatus_op_codes`, `db_status_api`, `db_release_memory_per_conn_api`, `stmt_status_op_codes`, `set_authorizer_codes`, `mutex_class_api`, `scanstatus_v2_op_codes`, `scanstatus_v2`, `integrity_walker_api`, `cell_size_check_pragma`, `eqp_node_emitter`, `bytecode_vtab_row_shape`, `random_vtab_api`, `random_bytes_stream_api`, `dbsig_path_helper`, `print_format_api`, `printf_api`, `sqlite3_str_builder_api`, `bytecode_vtab_api`, `column_origin_name_api` | ~25 |
+| **其他 API 與執行期目錄** | `sqlar_api`, `csv_vtab_api`, `dbpage_vtab_api`, `client_data`, `keyword_api`, `extended_codes`, `iocap_flags`, `shm_flags`, `access_flags`, `sync_flags`, `lock_modes`, `pragma_op_list`, `autovacuum_pages_api`, `cksm_file`, `interrupt_deadline`, `result_codes`, `limits_api`, `scanstatus_v2`, `pcache_methods`, `mem_methods`, `bind_pointer`, `value_api`, `context_api`, `hooks_api`, `master_journal_api`, `transition_table_api` | ~40 |
+
+SQLite 字串建構器會計算位元組數。若附加操作會超過其上限，建構器會保留先前的內容並回報 `SQLITE_TOOBIG`。後續的附加操作在呼叫 `reset` 之前都會維持該錯誤。此規則同時適用於文字附加與重複單一位元組附加。
+
+使用 `finish_bytes` 可取得位元組串列的所有權，包括內嵌的 NUL 字元或無效 UTF-8。使用 `finish` 可讀取文字結果；它會驗證累積的位元組，若為無效 UTF-8 則傳回 `FErr(SQLITE_MISMATCH)`。
+
+## 逐層檔案清冊 {#layer-by-layer-file-inventory}
+
+| 層級 | 重點檔案 |
+|------|----------|
+| **L0 VFS**       | `posix_vfs.vr`, `memdb_vfs.vr`, `mock_vfs.vr`, `locking.vr`, `shm.vr`, `clock.vr`, `registry.vr`, `vfs_protocol.vr` |
+| **L1 Pager**     | `pager.vr`, `actor.vr`, `page_cache.vr`, `db_header.vr`, `recovery.vr`, `checkpointer.vr`, `savepoint.vr`, `snapshot.vr`, `wal_*.vr`, `journal/` |
+| **L2 Record**    | `record.vr`, `varint.vr`, `affinity.vr`, `collation.vr`, `type_coercion.vr`, `strict.vr` |
+| **L3 B-tree**    | `btree.vr`, `btree_ops.vr`, `cursor.vr`, `cursor_seek.vr`, `balance.vr`, `overflow.vr`, `page_layout.vr`, `integrity.vr` |
+| **L4 VDBE**      | `interpreter.vr`, `opcode.vr`, `program.vr`, `register.vr`, `optimizer.vr`, `cursor_table.vr`, `ssa/` |
+| **L5 SQL**       | `lexer.vr`, `parser/`, `ast.vr`, `resolver.vr`, `planner.vr`, `plan_passes.vr`, `codegen.vr`, `compile.vr` |
+| **L6 Session**   | `connection.vr`, `statement.vr`, `statement_lifecycle.vr`, `schema_cache.vr`, `row_store.vr`, `bridge.vr` |
+| **L7 API**       | `database.vr`, `transaction.vr`, `backup.vr`, `blob.vr`, `hooks.vr`, `hook_registry.vr`, `pragma_api.vr`, `typed_connection.vr` |
+
+## 命名慣例 {#naming-conventions}
+
+目錄作者遵循一套精簡但嚴格的命名紀律，以維持匯入圖的整潔並防止無意間遮蔽標準程式庫型別：
+
+1. **保留名稱——絕不可重複用作目錄型別。** `Result`、`Maybe`、`List`、`Map`、`Set`、`Bytes`、`Iterator`，以及變體建構子 `Ok`、`Err`、`Some`、`None`。在目錄中定義 `public type Result is | RNull | RText` 會靜默遮蔽同時匯入兩者的同層模組中的 `core.Result<T, E>`，而下游錯誤訊息只會顯示「Unknown variant constructor 'Ok'. Available variants: [RNull, RText]」——極易漏看。請改用加上專案前綴的名稱，例如 `JournalSizeResult`、`OctetLengthResult`、`CacheflushResult`。
+2. **模組名稱——單數、snake_case、≤ 24 字元。** 當模組對應 C-API 介面時，優先使用 `<domain>_<aspect>_api`（`prepare_v3_flags_api`、`db_release_memory_per_conn_api`）；當對應特定功能時，則使用 `<feature>_<piece>`（`json_group_array_fn`、`wal_frame_layout`）。
+3. **變體——加上領域前綴。** 可能與同層模組的另一個 `Mode` 共存的 `Mode` 列舉，應加上前綴變體：`locking_mode_pragma.Mode` 使用 `LmNormal` / `LmExclusive`，`journal_mode_pragma_api.JournalMode` 使用 `JmDelete` / `JmWal`。
+4. **子模組名稱 `mod_`**——當自然名稱（`mod`、`module`、`iter`、`next`）與 Verum 關鍵字或標準程式庫協定衝突時使用——請參閱 `concat_ws_fn.fn_`、`format_fn.spec_`。
+
+每次 CI 執行時，防護檢查（guardrail）都會走訪整個目錄樹，並在發現任何保留名稱被重新定義時回報失敗。
+
+## 建置與覆蓋率 {#build-coverage}
+
+| 層面 | 覆蓋範圍 |
+|------|----------|
+| 目錄 / 具型別介面 | 涵蓋全部 8 個引擎層級的具型別目錄模組，由 `@test: typecheck-pass` 檢查覆蓋 |
+| 執行期一致性測試 | 執行期煙霧測試涵蓋 `l0_vfs/memdb_open_write_read.vr`、`l1_pager/page_roundtrip.vr`、`l2_record/varint_roundtrip.vr`、`l2_record/crc32_vectors.vr` 與 `_codegen_regressions/result_match_stdlib_l6_open_memory.vr` |
+| 與 C-SQLite 的差異比對語料庫 | 位於 `vcs/differential/sqlite/cross-impl/sql/` 的 SQL 測試夾具（`create+insert+select`、`transaction`、`join+aggregate`、`window+cte`）；驅動程式位於 `vcs/differential/sqlite/compare.sh` |
+| 效能基準測試 | 巨集測試夾具位於 `vcs/benchmarks/macro/db_query.vr` |
+| 驗證 | `@verify` 消解 B-tree 平衡與 WAL 標頭不變量 |
+
+## 建置規範 {#build-hygiene}
+
+兩項 CI 防護檢查強制執行最核心的不變量：
+
+1. **命名規範。** CI 防護檢查會走訪 `core/database/sqlite/native/`，當任何目錄為 `{Result, Maybe, List, Map, Set, Bytes, Iterator, Slot, Ok, Err, Some, None}` 中的任一名稱定義 `public type X is …` 時便會失敗——這些名稱皆位於標準程式庫中，重新定義將會靜默遮蔽它們。
+
+2. **VBC 程式碼產生確定性。** CI 防護檢查會在固定測試夾具上啟動兩個子 `vtest` 程序，並斷言其（結束碼、stderr）簽章在位元組層級完全相同。雙程序設計是刻意為之——每個子程序都會取得全新的雜湊表種子，因此程式碼產生管線中任何新引入的未排序疊代都會觸發測試失敗。
+
+## 已知限制 {#known-limitations}
+
+* **多頁分頁器往返測試** — `memdb_pager_roundtrip.vr` 宣告為 `@test: typecheck-pass` 而非 `run-*`：多頁往返測試在已記錄的對照測試中未能完成。型別檢查耗時不到一秒，但執行時在三分鐘內未產生任何輸出（包含 `main` 中的第一個 `print`）。原因尚未查明；這並不表示存在分頁器或集合增長的瓶頸。
+
+  另一個獨立的 512,000 個元素之 `List<Byte>.push` 對照測試在個位數秒數內完成。可使用下列指令重現該比較：
+
+  ```bash
+  verum run push_512k.vr
+  verum run empty_loop_512k.vr
+  ```
+
+  這些僅為已記錄的對照測試，而非效能保證。單頁的 `page_roundtrip.vr` 對照測試已完成；這並不代表多頁覆蓋已完成。
+
+* **`PosixVfs`** — 檔案支援的路徑透過 `safe_open_raw` 路由，以避免 Tier 0 直譯器在 `&[Byte]` 參數強制轉型時發生遞迴。L0 原語（`random_bytes`、`current_time`、`file_size`、`truncate`、`access`）與 `core.sys.locking` 及 `core.sys.durability` 一併連接至 OS 系統呼叫。`MappedFileShm` 將帶有路徑標籤的區域保留在程序本地記憶體中；目前尚不支援跨獨立程序的 OS 檔案支援 `mmap` WAL 索引共享。
+
+* **與 C-SQLite 的檔案格式對等性** — 診斷測試架構可透過 VFS 路徑開啟 SQLite 3.x 檔案，然而跨越任意外部 SQLite 檔案的完整端對端 `parse_header → schema_walker → SELECT` 相容性僅為部分支援。
+
+* **VBC（Verum 位元組碼）直譯器 `&[T]` 參數強制轉型** — Tier 0 直譯器在將切片作為函式引數傳遞時可能會觸及遞迴上限。權宜解法：提供一個接受 `&Byte` 而非 `&[Byte]` 的平行 `_raw` 進入點；`PosixVfs.open` 正是因此原因而透過 `safe_open_raw` 路由。
+
+* **標準程式庫跨模組 impl 區塊方法。** VBC 程式碼產生器的 `compile_module_items_lenient` 可能會靜默捨棄其主體參考了在呼叫端作用域外之跨模組函式的 impl 區塊方法。被捨棄的方法在模組載入時會以如下形式的警告呈現：
+
+  ```text
+  WARN [lenient] SKIP Database.execute: undefined function:
+       parse_one (in function Database.execute) — runtime calls to
+       this method will panic 'method 'Database.execute' not found
+       on value'.  Add the missing dependency to the caller's mount
+       list or fix the cross-module reference in Database stdlib.
+  ```
+
+  權宜解法：將缺少的模組加入使用端的 `mount` 清單中（例如在 `mount core.database.sqlite.native.l7_api.*` 旁加上 `mount core.database.sqlite.native.l5_sql.{parse_one}`）。
+
+## 另請參閱 {#see-also}
+
+- [`Loom — SQLite 引擎深入解析`](./database-sqlite-architecture) — 逐層剖析從 L0 (VFS) 到 L7 (公開 API) 的八層堆疊、每個向上邊界所承載的實際合約，以及引擎旁的目錄介面。
+- [`core.database.postgres`](./database-postgres) — 純 Verum PostgreSQL v3 驅動程式：SCRAM-SHA-256、延伸協定、仿射 `PgTransaction`、查詢取消、LISTEN/NOTIFY、COPY 串流。
+- [`core.database.mysql`](./database-mysql) — 純 Verum MySQL 8.0 二進位協定驅動程式：`caching_sha2_password`、`COM_STMT_PREPARE` 預備陳述式、仿射 `MysqlTransaction`。
+- [`stdlib/encoding`](/zh-tw/docs/stdlib/encoding) — varint 編解碼器所在位置。
+- [`stdlib/runtime`](/zh-tw/docs/stdlib/runtime) — 分頁器 actor 所使用的監督樹原語。
+- [`stdlib/mem`](/zh-tw/docs/stdlib/mem) — 支援頁面快取的 CBGR arena。

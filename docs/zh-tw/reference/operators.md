@@ -1,0 +1,298 @@
+---
+sidebar_position: 3
+title: 運算子
+description: 完整運算子一覽表 — 優先順序、結合性與多載協定。
+locale: "zh-tw"
+canonicalId: "reference/operators"
+canonicalSha256: "bebc81aaae2a6599"
+slug: "/zh-tw/docs/reference/operators"
+---
+
+# 運算子 {#operators}
+
+依分類列出 Verum 中的所有運算子，包含其優先順序、結合性，以及用來改變其行為的可多載協定。
+
+## 優先順序表 {#precedence-table}
+
+從**最緊密**（最先求值）排列至**最寬鬆**。
+
+| 優先順序 | 運算子                                                        | 結合性 | 多載協定                  |
+|-----:|------------------------------------------------------------------|--------|---------------------------|
+| 1    | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | 左結合 | —                         |
+| 2    | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&unsafe x`, `*x` | 前置   | `Neg`, `Not`, `BitNot` / `Deref` |
+| 3    | `as`（轉型）                                                     | 左結合 | `From`, `Into`            |
+| 4    | `**`（指數）                                                     | 右結合 | `Pow`                     |
+| 5    | `*`, `/`, `%`                                                    | 左結合 | `Mul`, `Div`, `Rem`       |
+| 6    | `+`, `-`                                                         | 左結合 | `Add`, `Sub`              |
+| 7    | `<<`, `>>`                                                       | 左結合 | `Shl`, `Shr`              |
+| 8    | `&`（位元 AND）                                                  | 左結合 | `BitAnd`                  |
+| 9    | `^`（位元 XOR）                                                  | 左結合 | `BitXor`                  |
+| 10   | `\|`（位元 OR）                                                  | 左結合 | `BitOr`                   |
+| 11   | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is`                     | 左結合 | `Eq`, `Ord` / `PartialOrd`|
+| 12   | `&&`（邏輯 AND）                                                 | 左結合 | 短路求值                  |
+| 13   | `\|\|`（邏輯 OR）                                                | 左結合 | 短路求值                  |
+| 14   | `??`, `..`, `..=`, `->` / `implies`, `=>`, `<->` / `iff`         | 右結合 | —                         |
+| 15   | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | 右結合 | `AddAssign`, `SubAssign`, …|
+| 16   | `\|>`（管線）                                                    | 左結合 | —                         |
+
+**數字越小表示繫結越緊密。**`a + b * c` 會解析為
+`a + (b * c)`，因為 `*`（5）比 `+`（6）繫結更緊密。
+
+**三個位元運算子屬於三個不同層級，而非同一層級** — 與 C 語言相同，`&`
+比 `^` 緊密，`^` 比 `|` 緊密。因此 `a | b & c` 等同於
+`a | (b & c)`，而 `diff | a ^ b` 會將 `a ^ b` 累積進 `diff`，而非對
+`diff | a` 進行互斥或運算。
+
+**比較運算屬於單一左結合層級**，因此 `a == b < c` 會分組為
+`(a == b) < c`。連鎖比較雖可通過語法解析，但接著會被型別檢查器拒絕（將
+`Bool` 與數字比較）；請改寫為 `a < b && b < c`。`is` 與 `in` 也位於此層級。
+
+**指派運算會涵蓋整個右側運算式**：`x = a ?? b` 等同於
+`x = (a ?? b)`。只有管線 `|>` 比指派更寬鬆，因此 `x = a |> f`
+會分組為 `(x = a) |> f` — 若你的本意是將管線運算後的值指派給變數，請加上括號：`x = (a |> f)`。
+
+**前置運算子比 `as` 繫結更緊密**：`-a as Int` 等同於
+`(-a) as Int`，而 `-2 ** 2` 等同於 `(-2) ** 2`。
+
+## 可多載運算子 {#overloadable-operators}
+
+為你的型別實作下表列出的協定，即可讓對應的運算子套用於該型別。
+
+| 運算子         | 協定                     | 方法簽章                                              |
+|----------------|--------------------------|-------------------------------------------------------|
+| `a + b`        | `Add<Rhs = Self>`        | `fn add(self, rhs: Rhs) -> Self.Output`               |
+| `a - b`        | `Sub`                    | `fn sub(self, rhs: Rhs) -> Self.Output`               |
+| `a * b`        | `Mul`                    | `fn mul(self, rhs: Rhs) -> Self.Output`               |
+| `a / b`        | `Div`                    | `fn div(self, rhs: Rhs) -> Self.Output`               |
+| `a % b`        | `Rem`                    | `fn rem(self, rhs: Rhs) -> Self.Output`               |
+| `a ** b`       | `Pow`                    | `fn pow(self, rhs: Rhs) -> Self.Output`               |
+| `-a`           | `Neg`                    | `fn neg(self) -> Self.Output`                         |
+| `!a`           | `Not`                    | `fn not(self) -> Self.Output`                         |
+| `~a`           | `BitNot`                 | `fn not(self) -> Self.Output`                         |
+| `a & b`        | `BitAnd`                 | `fn bitand(self, rhs: Rhs) -> Self.Output`            |
+| `a \| b`       | `BitOr`                  | `fn bitor(self, rhs: Rhs) -> Self.Output`             |
+| `a ^ b`        | `BitXor`                 | `fn bitxor(self, rhs: Rhs) -> Self.Output`            |
+| `a << b`       | `Shl`                    | `fn shl(self, rhs: Rhs) -> Self.Output`               |
+| `a >> b`       | `Shr`                    | `fn shr(self, rhs: Rhs) -> Self.Output`               |
+| `a += b`       | `AddAssign`              | `fn add_assign(&mut self, rhs: Rhs)`                  |
+| `a -= b`       | `SubAssign`              | `fn sub_assign(&mut self, rhs: Rhs)`                  |
+| （`*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` 亦同） |  |  |
+| `a == b`       | `Eq`, `PartialEq`        | `fn eq(&self, other: &Self) -> Bool`                  |
+| `a < b`        | `Ord`, `PartialOrd`      | 透過 `cmp(&Self) -> Ordering`                         |
+| `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
+| `a[i] = v`     | `IndexMut<Idx>`          | `fn index_mut(&mut self, i: Idx) -> &mut Self.Output` |
+| `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
+| `a()`          | `FnOnce` / `FnMut` / `Fn`| （閉包協定 — 見下文）                                 |
+
+對於 `T: Neg<Output = Int>`，即使 `value` 是型別為 `T` 的記錄，`-value` 仍會回傳 `Int`。繼承而來的 `Neg` 約束會提供相同的結果型別。`T` 上的另一個獨立協定可以宣告其自身的 `Output`。
+
+匯入的名義二元運算子（`==`, `!=`, `<`, `<=`, `>`, `>=`, `-` 與
+`Ord.cmp` — 包含裸露及套用引數的和型別建構子，例如
+`Device.CPU == Device.CPU`、`GPUBackend.Metal` 以及泛型變體包裝器）在
+Tier 0 與 Tier 1 AOT 中皆會透過運算元的標準宣告名義擁有者進行解析。另一個模組中同名的型別無法劫持兄弟模組的運算子實作。
+
+## 閉包協定 {#closure-protocols}
+
+函式型別有三種形式：
+
+- **`FnOnce`** — 消耗擷取的值；只能呼叫一次。
+- **`FnMut`** — 可變動擷取的值；可呼叫多次。
+- **`Fn`** — 僅不可變擷取；可呼叫多次且可重入呼叫。
+
+`FnMut: FnOnce` 且 `Fn: FnMut: FnOnce` — 能力較強的閉包型別包含能力較弱的閉包型別。
+
+## 不可多載運算子 {#non-overloadable-operators}
+
+這些運算子具有固定語意：
+
+| 運算子    | 含義                                                    |
+|-----------|---------------------------------------------------------|
+| `&&`      | 邏輯 AND，短路求值（若左側為 false 則略過右側）。       |
+| `\|\|`    | 邏輯 OR，短路求值。                                     |
+| `=`       | 指派。                                                  |
+| `..`      | 半開區間（不含上限）。                                  |
+| `..=`     | 閉區間（含上限）。                                      |
+| `?`       | 傳播 `Result.Err` / `Maybe.None`。                      |
+| `.await`  | Future 暫停點。                                         |
+| `is`      | 模式測試（`value is Pattern`, `x is Type`）。           |
+| `as`      | 型別轉型（`x as Int`, `&x as *mut T`）。                |
+| `\|>`     | 管線 — `a \|> f(args)` 脫糖為 `f(a, args)`。            |
+| `??`      | 空值合併 — `a ?? b` = `a.unwrap_or(b)`。                |
+| `.`       | 欄位 / 方法存取。                                       |
+| `?.`      | 選擇性串接 — `a?.b` = `a.and_then(\|x\| x.b)`。         |
+| `..`      | 其餘元素 / 記錄更新（用於模式與記錄運算式）。           |
+| `@`       | 模式別名繫結；`x @ Pattern` 會繫結 `x` *並*測試模式。   |
+| `->`      | 函式型別 / 回傳型別箭號。                               |
+| `=>`      | 比對分支箭號 / 閉包 / lambda。                          |
+
+## 範圍運算子 {#range-operators}
+
+兩個有界範圍運算子都會建構一個 `core.base.iterator.Range<T>`。該值會記錄疊代時是否包含上限。接受 `Range<Int>` 的函式可以接收任一種寫法。
+
+| 運算式     | 產出的值       |
+|------------|----------------|
+| `1..4`     | 1, 2, 3        |
+| `1..=4`    | 1, 2, 3, 4     |
+| `2..2`     | 空             |
+
+在切片索引中，你可以省略任一端界限。例如 `&bytes[1..]` 會借用從偏移量 1 開始的後綴，而 `&bytes[0..=1]` 會借用前兩個位元組。疊代範圍需要其元素型別實作疊代器。
+
+## 一元參考運算子 {#unary-reference-operators}
+
+```verum
+&x              // Tier 0 受管參考（CBGR 1.2–1.7 ns）
+&checked x      // Tier 1 編譯器證明安全（0 ns）
+&unsafe x       // Tier 2 程式設計師證明安全（0 ns），需要 `unsafe` 區塊
+&mut x          // 可變參考
+&checked mut x
+&unsafe mut x
+*x              // 解參考 — 對 &T / &checked T 安全；對 &unsafe T 與原始指標則不安全
+```
+
+參見 [語言 / 參考](/zh-tw/docs/language/references)。
+
+## 複合指派 {#compound-assignment}
+
+`a += b` 是 `a = a + b` 的語法糖，但若實作了 `AddAssign` 協定，編譯器會直接呼叫該協定以避免暫時複本：
+
+```verum
+let mut xs = [1, 2, 3];
+xs += 4;                        // 脫糖為 xs.add_assign(4)
+```
+
+每個二元算術/位元運算子都有對應的 `*Assign` 協定。
+
+## `is` 運算子 {#the-is-operator}
+
+```verum
+if value is Maybe.Some(x)    { ... }                 // 模式測試，繫結 x
+while result is Pending()    { poll(); }             // 迴圈條件
+if x is not None             { use(x); }             // 否定測試
+```
+
+`is` 與 `==`/`<`/`>` 具有相同的優先順序（第 11 級）。它是一種模式**測試**；在可存取的情況下，該模式引入的繫結作用範圍會延伸至測試運算式之外。
+
+:::note{title="`is` 不接受守衛條件，且型別測試屬於模式"}
+
+**模式後方加上守衛條件屬於語法錯誤。** 沒有 `is P if cond` 這種寫法；
+`matches!(x, P if cond)` 在 Verum 中應改寫為帶有守衛分支的 `match`。
+
+    if v is Some2(n) if n > 0 { ... }
+    error<E018>: Parse error: unexpected keyword `if`, expected `{`
+
+**型別測試是「模式（PATTERN）」，而非運算式。** `let flag = value is Int;`
+會被拒絕 — 「Pattern 'Int' is not a defined constant」 — 因為文法將
+`x is Type` 歸類於模式之下。在模式位置即可正常運作：
+
+    let v: Int = 7;
+    match v { x is Int => "Int", _ => "other" }     // "Int"
+
+型別測試會將該值的執行期型別與所宣告的型別進行比較。
+它不會將型別名稱字串索引與變體標籤進行比較。
+
+參見 [語言 / 模式](/zh-tw/docs/language/patterns) 與
+[語言 / 主動模式](/zh-tw/docs/language/active-patterns)。
+
+:::
+
+## `as` 運算子 {#the-as-operator}
+
+`as` 執行的是**值轉換** — 而非原始記憶體重新解讀（reinterpret）：
+
+```verum
+let n: Int = 3.7 as Int;        // 截斷為 3（透過 Float.to_int）
+let s: Int = "42" as Int;       // 解析字串 — 若無法解析則在編譯期報錯
+let p: &unsafe Byte = slice.as_ptr();
+let b: Byte = n as Byte;
+```
+
+`as` 在有實作時會分派至 `From`/`Into` 協定，對基本型別則分派至編譯器內建轉換。
+
+## 管線 `|>` 與方法管線 `|> .method()` {#pipe-and-method-pipe-method}
+
+```verum
+let sum =
+    list
+    |> .filter(|x| x > 0)
+    |> .map(|x| x * 2)
+    |> .sum();
+
+// 等價於：
+let sum = list.filter(|x| x > 0).map(|x| x * 2).sum();
+```
+
+對於一般函式：
+
+```verum
+value |> transform(extra_arg)
+// 脫糖為：
+transform(value, extra_arg)
+```
+
+方法管線形式（`|> .method(args)`）是文法層級的語法糖，用於可串接的管線流程；參見
+[語言 / 語法](/zh-tw/docs/language/syntax)。
+
+## 選擇性串接 `?.` {#optional-chaining}
+
+*等價於：*
+
+| | |
+|---|---|
+| `user?.address?.city?.name` | 若任一步驟為 None 則回傳 `Maybe.None` |
+| `user.and_then(\|u\| u.address)` |  |
+| `.and_then(\|a\| a.city)` |  |
+| `.and_then(\|c\| c.name)` |  |
+
+每個 `?.method()` 會在遇到 `Maybe.None` 時短路；結果型別為
+`Maybe<Final>`。
+
+## 空值合併 `??` {#null-coalesce}
+
+```verum
+let name = preferred ?? default ?? "anonymous";
+// preferred 與 default 型別皆為 Maybe<Text>；"anonymous" 為最終後備值
+```
+
+若 `a.is_some()` 為真，`a ?? b` 回傳 `a.unwrap()`，否則回傳 `b`。採用左結合串接。
+
+## 錯誤傳播 `?` {#error-propagation}
+
+```verum
+fn load() -> Result<Config, Error> {
+    let text = read_file(path)?;                     // 傳播 IoError → Error
+    let cfg  = parse(&text)?;                        // 傳播 ParseError → Error
+    Result.Ok(cfg)
+}
+```
+
+`?` 為後置運算子。遇到 `Result.Ok(v)` 時求值為 `v`；遇到
+`Result.Err(e)` 時則透過 `From` 轉換內部錯誤型別並提早回傳 `Result.Err(From.from(e))`。
+
+同樣適用於 `Maybe`：
+
+```verum
+fn first(xs: &List<Int>) -> Maybe<Int> {
+    let head = xs.first()?;                          // 傳播 None
+    Maybe.Some(*head * 2)
+}
+```
+
+## 優先順序範例 {#precedence-examples}
+
+```verum
+a + b * c == b * c + a          // 解析為：((a + (b * c)) == ((b * c) + a))
+let v = x ?? y |> .foo();       // 解析為：let v = (x ?? y) |> .foo();
+a && b || c                     // 解析為：((a && b) || c)
+match x is Some(v) && v > 0 { ... }   // 解析為：match (x is Some(v) && v > 0)
+-x.y                             // 解析為：-(x.y)
+```
+
+對於看似模稜兩可的程式碼，請加上括號。
+
+## 延伸閱讀 {#see-also}
+
+- **[語法](/zh-tw/docs/language/syntax)** — 運算子如何融入文法之中。
+- **[協定](/zh-tw/docs/language/protocols)** — `Add`、`Ord`、`Display` 等。
+- **[模式](/zh-tw/docs/language/patterns)** — `is` 模式測試。
+- **[錯誤處理](/zh-tw/docs/language/error-handling)** — `?` 的實際脈絡應用。
+- **[參考](/zh-tw/docs/language/references)** — `&T` / `&checked T` / `&unsafe T`。

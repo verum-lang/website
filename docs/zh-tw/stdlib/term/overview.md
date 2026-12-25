@@ -1,0 +1,100 @@
+---
+sidebar_position: 1
+title: 概觀
+description: Verum TUI 框架——從原始終端機到應用程式執行期的七層架構。
+locale: "zh-tw"
+canonicalId: "stdlib/term/overview"
+canonicalSha256: "045490bd415b50cf"
+slug: "/zh-tw/docs/stdlib/term/overview"
+---
+
+# `core.term` — 終端機 / TUI 框架 {#core-term-terminal-tui-framework}
+
+Verum 的 TUI 框架是一個七層堆疊。每一層都是獨立自足的：您可以單獨使用原始模式來實作殼層、使用算繪引擎產生指令碼輸出，或是使用完整的應用程式框架打造互動式應用程式。
+
+```mermaid
+flowchart TB
+    L6["第 6 層 — 應用程式框架<br/>Model · Update · View · Subscriptions · Commands"]
+    L5["第 5 層 — 小工具程式庫<br/>Block · Paragraph · SelectableList · Table · Tree · Canvas · …"]
+    L4["第 4 層 — 版面配置引擎<br/>Rect · Constraint · Flex · Grid · Responsive"]
+    L3["第 3 層 — 算繪引擎<br/>Cell · Buffer · Frame · Diff · Viewport"]
+    L2["第 2 層 — 樣式與色彩<br/>Color · Rgb · Hsl · Style · Theme · Modifier"]
+    L1["第 1 層 — 事件系統<br/>Event · Key · Mouse · Resize · Paste · Focus"]
+    L0["第 0 層 — 原始終端機 I/O<br/>termios / WinCon · 跳脫序列 · 終端機能力"]
+    L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
+```
+
+## 使其達到生產等級的特性 {#what-makes-it-production-grade}
+
+| 領域 | Verum `core.term` |
+|---|---|
+| **非同步** | `Command.Async(Heap<dyn AppFuture<Msg>>)` 與 `Subscription`（`Interval`、`Every`、`Once`、`StreamSub`、`Batch`）會在應用程式迴圈中與終端機輸入協作式地步進執行。 |
+| **取消機制** | 當收到 `Command.Quit` 或 `Ctrl+C` 時，作用中的命令與訂閱計畫會被卸除（drop），執行 `model.on_quit()`，並呼叫 `Terminal.restore()` 還原游標、替代螢幕與原始模式。 |
+| **Unicode** | 字素叢集（grapheme-cluster）游標與寬度計算（UAX #11 / UAX #29 / UTS #51 近似實作）——支援中日韓全形字元、結合標記、ZWJ 序列、VS15/VS16 顯示覆寫與國旗區域指示符。 |
+| **版面配置** | `TermLayout`（`LayoutConstraint`）、CSS Flexbox Level 1（`FlexLayout`）與 CSS Grid Level 1（`GridLayout`），外加捷徑函式與寬度斷點。 |
+| **樣式** | 基於 CIELAB 感知的調適性色彩降階；從 TrueColor → 256 色 → 16 色不致產生顯著色偏。 |
+| **圖形** | Kitty、Sixel、iTerm2 與盲文（Braille）後備方案——依據 `TermCapabilities` 自動偵測。 |
+| **差異算繪** | 雙緩衝、列層級快速路徑跳過、游標移動最佳化，以及同步輸出（Mode 2026）。 |
+| **滑鼠 / 貼上 / 焦點** | SGR 擴充滑鼠、括號貼上模式（Mode 2004）、焦點事件（Mode 1004）。 |
+| **剪貼簿** | OSC 52 讀寫功能，內建於 `core.term.raw.clipboard`。 |
+| **無障礙功能** | OSC 133 語意區域（`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`）。 |
+
+## 快速入門 {#quick-start}
+
+```verum
+mount core.io.IoResult;
+mount core.term.*;
+mount core.term.app.{none, quit};
+
+type Counter is {
+    counter: Int,
+};
+
+type Msg is Increment | Decrement | Quit;
+
+implement Model for Counter {
+    type Msg = Msg;
+
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Increment => { self.counter = self.counter + 1; none() }
+            Msg.Decrement => { self.counter = self.counter - 1; none() }
+            Msg.Quit      => quit(),
+        }
+    }
+
+    fn view(&self, frame: &mut Frame) {
+        let title = f"Counter: {self.counter} — press ↑/↓ / q to quit";
+        let block = Block.new().title(title).borders(Borders.ALL);
+        frame.render_widget(&block, frame.size());
+    }
+
+    fn handle_event(&self, event: Event) -> Maybe<Msg> {
+        match event {
+            Event.Key(ke) => {
+                let k: KeyEvent = ke;
+                match k.code() {
+                    KeyCode.Up                         => Maybe.Some(Msg.Increment),
+                    KeyCode.Down                       => Maybe.Some(Msg.Decrement),
+                    KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
+                    _ => Maybe.None,
+                }
+            }
+            _ => Maybe.None,
+        }
+    }
+}
+
+fn main() -> IoResult<()> {
+    run(Counter { counter: 0 })
+}
+```
+
+## 閱讀指南 {#reading-map}
+
+* **概念** — [架構](./concepts/architecture.md)、[Elm 模式](./concepts/elm-pattern.md)、[事件迴圈](./concepts/event-loop.md)、[算繪](./concepts/rendering.md)、[版面配置](./concepts/layout-system.md)。
+* **小工具** — [所有內建小工具索引](./widgets/overview.md)及精簡範例。
+* **指南** — [非同步命令與訂閱](./guides/async-commands.md)、[樣式與佈景主題](./guides/styling-theming.md)、[版面配置範本](./guides/layout-guide.md)。
+* **範例** — [計數器](./examples/counter.md)、[TODO 應用程式](./examples/todo-app.md)、[儀表板](./examples/dashboard.md)。
+* **參考文件** — 依層級整理的完整 API 介面位於[參考章節](./reference/api-widgets.md)。
+* **比較** — [`core.term` 與 Ratatui、Textual、Ink 及 Bubble Tea 的對比](./comparisons.md)。

@@ -1,0 +1,323 @@
+---
+sidebar_position: 3
+title: Operadores
+description: Tabela completa de operadores — precedência, associatividade e protocolo de sobrecarga.
+locale: "pt-br"
+canonicalId: "reference/operators"
+canonicalSha256: "bebc81aaae2a6599"
+slug: "/pt-br/docs/reference/operators"
+---
+
+# Operadores {#operators}
+
+Todos os operadores em Verum, por categoria, com precedência, associatividade
+e o protocolo que você sobrecarrega para alterar seu comportamento.
+
+## Tabela de precedência {#precedence-table}
+
+Da ligação **mais forte** (avaliada primeiro) para a **mais fraca**.
+
+| Prec. | Operadores                                                       | Associatividade | Protocolo de sobrecarga   |
+|------:|------------------------------------------------------------------|-----------------|---------------------------|
+| 1     | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | esquerda        | —                         |
+| 2     | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&unsafe x`, `*x` | prefixo         | `Neg`, `Not`, `BitNot` / `Deref` |
+| 3     | `as` (conversão)                                                 | esquerda        | `From`, `Into`            |
+| 4     | `**` (exponenciação)                                             | direita         | `Pow`                     |
+| 5     | `*`, `/`, `%`                                                    | esquerda        | `Mul`, `Div`, `Rem`       |
+| 6     | `+`, `-`                                                         | esquerda        | `Add`, `Sub`              |
+| 7     | `<<`, `>>`                                                       | esquerda        | `Shl`, `Shr`              |
+| 8     | `&` (AND bit a bit)                                              | esquerda        | `BitAnd`                  |
+| 9     | `^` (XOR bit a bit)                                              | esquerda        | `BitXor`                  |
+| 10    | `\|` (OR bit a bit)                                              | esquerda        | `BitOr`                   |
+| 11    | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is`                     | esquerda        | `Eq`, `Ord` / `PartialOrd`|
+| 12    | `&&` (AND lógico)                                                | esquerda        | curto-circuito            |
+| 13    | `\|\|` (OR lógico)                                               | esquerda        | curto-circuito            |
+| 14    | `??`, `..`, `..=`, `->` / `implies`, `=>`, `<->` / `iff`         | direita         | —                         |
+| 15    | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | direita       | `AddAssign`, `SubAssign`, …|
+| 16    | `\|>` (pipe)                                                     | esquerda        | —                         |
+
+**Número menor = ligação mais forte.** `a + b * c` é analisado como
+`a + (b * c)` porque `*` (5) liga mais forte que `+` (6).
+
+**Os três operadores bit a bit têm três níveis distintos, não um só** — `&`
+mais forte que `^`, mais forte que `|`, como em C. Portanto, `a | b & c` é
+`a | (b & c)`, e `diff | a ^ b` acumula `a ^ b` em `diff`
+em vez de aplicar XOR em `diff | a`.
+
+**A comparação é um único nível associativo à esquerda**, portanto `a == b < c`
+se agrupa como `(a == b) < c`. Comparações encadeadas são analisadas pela gramática
+e depois rejeitadas pelo verificador de tipos (um `Bool` comparado a um número);
+escreva `a < b && b < c` em vez disso. `is` e `in` também ficam neste nível.
+
+**A atribuição consome todo o lado direito**: `x = a ?? b` é
+`x = (a ?? b)`. Apenas o pipeline `|>` é mais fraco, portanto `x = a |> f`
+se agrupa como `(x = a) |> f` — use parênteses se quiser enviar o valor pelo pipe:
+`x = (a |> f)`.
+
+**Um operador prefixo liga mais forte que `as`**: `-a as Int` é
+`(-a) as Int`, e `-2 ** 2` é `(-2) ** 2`.
+
+## Operadores sobrecarregáveis {#overloadable-operators}
+
+Implemente o protocolo listado para fazer um operador funcionar no seu tipo.
+
+| Operador       | Protocolo                | Assinatura do método                                  |
+|----------------|--------------------------|-------------------------------------------------------|
+| `a + b`        | `Add<Rhs = Self>`        | `fn add(self, rhs: Rhs) -> Self.Output`               |
+| `a - b`        | `Sub`                    | `fn sub(self, rhs: Rhs) -> Self.Output`               |
+| `a * b`        | `Mul`                    | `fn mul(self, rhs: Rhs) -> Self.Output`               |
+| `a / b`        | `Div`                    | `fn div(self, rhs: Rhs) -> Self.Output`               |
+| `a % b`        | `Rem`                    | `fn rem(self, rhs: Rhs) -> Self.Output`               |
+| `a ** b`       | `Pow`                    | `fn pow(self, rhs: Rhs) -> Self.Output`               |
+| `-a`           | `Neg`                    | `fn neg(self) -> Self.Output`                         |
+| `!a`           | `Not`                    | `fn not(self) -> Self.Output`                         |
+| `~a`           | `BitNot`                 | `fn not(self) -> Self.Output`                         |
+| `a & b`        | `BitAnd`                 | `fn bitand(self, rhs: Rhs) -> Self.Output`            |
+| `a \| b`       | `BitOr`                  | `fn bitor(self, rhs: Rhs) -> Self.Output`             |
+| `a ^ b`        | `BitXor`                 | `fn bitxor(self, rhs: Rhs) -> Self.Output`            |
+| `a << b`       | `Shl`                    | `fn shl(self, rhs: Rhs) -> Self.Output`               |
+| `a >> b`       | `Shr`                    | `fn shr(self, rhs: Rhs) -> Self.Output`               |
+| `a += b`       | `AddAssign`              | `fn add_assign(&mut self, rhs: Rhs)`                  |
+| `a -= b`       | `SubAssign`              | `fn sub_assign(&mut self, rhs: Rhs)`                  |
+| (de modo semelhante para `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=`) |  |  |
+| `a == b`       | `Eq`, `PartialEq`        | `fn eq(&self, other: &Self) -> Bool`                  |
+| `a < b`        | `Ord`, `PartialOrd`      | via `cmp(&Self) -> Ordering`                          |
+| `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
+| `a[i] = v`     | `IndexMut<Idx>`          | `fn index_mut(&mut self, i: Idx) -> &mut Self.Output` |
+| `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
+| `a()`          | `FnOnce` / `FnMut` / `Fn`| (protocolos de closure — veja abaixo)                 |
+
+Para `T: Neg<Output = Int>`, `-value` retorna um `Int` mesmo quando `value`
+é um registro do tipo `T`. Uma restrição `Neg` herdada fornece o mesmo tipo de
+resultado. Um protocolo separado em `T` pode declarar seu próprio `Output`.
+
+Operadores binários nominais importados (`==`, `!=`, `<`, `<=`, `>`, `>=`, `-` e
+`Ord.cmp` — incluindo construtores de soma simples e aplicados como
+`Device.CPU == Device.CPU`, `GPUBackend.Metal` e invólucros de variantes genéricas)
+são resolvidos por meio do proprietário nominal canônico do operando tanto no
+Nível 0 quanto no Nível 1 AOT. Um tipo com o mesmo nome em outro módulo não
+pode sequestrar a implementação de operador de um módulo irmão.
+
+## Protocolos de closure {#closure-protocols}
+
+Tipos de função existem em três variantes:
+
+- **`FnOnce`** — consome valores capturados; pode ser chamada uma vez.
+- **`FnMut`** — pode mutar capturas; pode ser chamada várias vezes.
+- **`Fn`** — apenas capturas imutáveis; pode ser chamada várias vezes e
+  de forma reentrante.
+
+`FnMut: FnOnce` e `Fn: FnMut: FnOnce` — um tipo de closure mais capaz
+subsume um menos capaz.
+
+## Operadores não sobrecarregáveis {#non-overloadable-operators}
+
+Estes operadores possuem semântica fixa:
+
+| Operador  | Significado                                                           |
+|-----------|-----------------------------------------------------------------------|
+| `&&`      | AND lógico, curto-circuito (lado direito ignorado se o esquerdo for falso). |
+| `\|\|`    | OR lógico, curto-circuito.                                            |
+| `=`       | Atribuição.                                                           |
+| `..`      | Intervalo exclusivo.                                                  |
+| `..=`     | Intervalo inclusivo.                                                  |
+| `?`       | Propagar `Result.Err` / `Maybe.None`.                                 |
+| `.await`  | Suspensão de future.                                                  |
+| `is`      | Teste de padrão (`value is Pattern`, `x is Type`).                    |
+| `as`      | Conversão de tipo (`x as Int`, `&x as *mut T`).                       |
+| `\|>`     | Pipe — `a \|> f(args)` é dessugarado para `f(a, args)`.               |
+| `??`      | Coalescência nula — `a ?? b` = `a.unwrap_or(b)`.                      |
+| `.`       | Acesso a campo / método.                                              |
+| `?.`      | Encadeamento opcional — `a?.b` = `a.and_then(\|x\| x.b)`.             |
+| `..`      | Resto / atualização de registro (em padrões e expressões de registro).|
+| `@`       | Ligação de apelido de padrão; `x @ Pattern` liga `x` *e* testa.       |
+| `->`      | Seta de tipo de função / tipo de retorno.                             |
+| `=>`      | Seta de ramo de match / closure / lambda.                             |
+
+## Operadores de intervalo {#range-operators}
+
+Ambos os operadores limitados constroem um `core.base.iterator.Range<T>`. O valor
+registra se a iteração inclui o limite superior. Uma função que aceita
+`Range<Int>` pode receber qualquer uma das duas formas.
+
+| Expressão  | Valores produzidos |
+|------------|--------------------|
+| `1..4`     | 1, 2, 3            |
+| `1..=4`    | 1, 2, 3, 4         |
+| `2..2`     | Vazio              |
+
+Em um índice de fatia você pode omitir qualquer um dos limites. Por exemplo, `&bytes[1..]`
+empresta o sufixo a partir do deslocamento 1 e `&bytes[0..=1]` empresta os
+dois primeiros bytes. Iterar um intervalo requer uma implementação de iterador para
+seu tipo de elemento.
+
+## Operadores unários de referência {#unary-reference-operators}
+
+```verum
+&x              // nível 0 gerenciada (CBGR 1.2–1.7 ns)
+&checked x      // nível 1 comprovada pelo compilador (0 ns)
+&unsafe x       // nível 2 comprovada pelo programador (0 ns), requer bloco `unsafe`
+&mut x          // referência mutável
+&checked mut x
+&unsafe mut x
+*x              // desreferenciação — segura para &T/&checked T; insegura para &unsafe T e ponteiros brutos
+```
+
+Veja [language/references](/pt-br/docs/language/references).
+
+## Atribuição composta {#compound-assignment}
+
+`a += b` é açúcar sintático para `a = a + b`, mas o compilador chama o
+protocolo `AddAssign` quando implementado, evitando uma cópia temporária:
+
+```verum
+let mut xs = [1, 2, 3];
+xs += 4;                        // dessugarado para xs.add_assign(4)
+```
+
+Todo operador aritmético/bit a bit binário tem uma contraparte `*Assign`.
+
+## O operador `is` {#the-is-operator}
+
+```verum
+if value is Maybe.Some(x)    { ... }                 // teste de padrão, liga x
+while result is Pending()    { poll(); }             // condição de laço
+if x is not None             { use(x); }             // negação
+```
+
+`is` tem a mesma precedência que `==`/`<`/`>` (nível 11). Ele é um
+**teste** de padrão; ligações introduzidas pelo padrão têm escopo fora
+da expressão de teste onde acessíveis.
+
+:::note{title="`is` não aceita guarda, e o teste de tipo é um padrão"}
+
+**Uma guarda após o padrão é um erro de análise sintática.** Não existe `is P if cond`;
+`matches!(x, P if cond)` torna-se um `match` com um ramo com guarda.
+
+    if v is Some2(n) if n > 0 { ... }
+    error<E018>: Parse error: unexpected keyword `if`, expected `{`
+
+**O teste de tipo é um PADRÃO, não uma expressão.** `let flag = value is Int;`
+é recusado — "Pattern 'Int' is not a defined constant" — porque a gramática
+coloca `x is Type` sob padrões. Em posição de padrão ele funciona:
+
+    let v: Int = 7;
+    match v { x is Int => "Int", _ => "other" }     // "Int"
+
+O teste de tipo compara o tipo em tempo de execução do valor com o tipo declarado.
+Ele não compara um índice de string de nome de tipo com uma tag de variante.
+
+Veja [language/patterns](/pt-br/docs/language/patterns) e
+[language/active-patterns](/pt-br/docs/language/active-patterns).
+
+:::
+
+## O operador `as` {#the-as-operator}
+
+`as` realiza uma **conversão de valor** — não uma reinterpretação bruta:
+
+```verum
+let n: Int = 3.7 as Int;        // trunca para 3 (via Float.to_int)
+let s: Int = "42" as Int;       // analisa — erro em tempo de compilação se impossível
+let p: &unsafe Byte = slice.as_ptr();
+let b: Byte = n as Byte;
+```
+
+`as` despacha para o protocolo `From`/`Into` quando implementado, ou
+para uma conversão embutida no compilador para primitivas.
+
+## Pipe `|>` e pipe de método `|> .method()` {#pipe-and-method-pipe-method}
+
+```verum
+let sum =
+    list
+    |> .filter(|x| x > 0)
+    |> .map(|x| x * 2)
+    |> .sum();
+
+// equivalente a:
+let sum = list.filter(|x| x > 0).map(|x| x * 2).sum();
+```
+
+Para funções comuns:
+
+```verum
+value |> transform(extra_arg)
+// dessugarado para:
+transform(value, extra_arg)
+```
+
+A forma pipe de método (`|> .method(args)`) é açúcar sintático em nível de gramática
+para pipelines encadeáveis; veja
+[language/syntax](/pt-br/docs/language/syntax).
+
+## Encadeamento opcional `?.` {#optional-chaining}
+
+*Equivalente a:*
+
+| | |
+|---|---|
+| `user?.address?.city?.name` | retorna `Maybe.None` se qualquer etapa for None |
+| `user.and_then(\|u\| u.address)` |  |
+| `.and_then(\|a\| a.city)` |  |
+| `.and_then(\|c\| c.name)` |  |
+
+Cada `?.method()` entra em curto-circuito em `Maybe.None`; o tipo de resultado é
+`Maybe<Final>`.
+
+## Coalescência nula `??` {#null-coalesce}
+
+```verum
+let name = preferred ?? default ?? "anonymous";
+// preferred e default são Maybe<Text>; "anonymous" é o fallback final
+```
+
+`a ?? b` retorna `a.unwrap()` se `a.is_some()`, caso contrário `b`. Encadeia-se
+associativamente à esquerda.
+
+## Propagação de erros `?` {#error-propagation}
+
+```verum
+fn load() -> Result<Config, Error> {
+    let text = read_file(path)?;                     // propaga IoError → Error
+    let cfg  = parse(&text)?;                        // propaga ParseError → Error
+    Result.Ok(cfg)
+}
+```
+
+`?` é pós-fixo. Em `Result.Ok(v)` ele avalia para `v`; em
+`Result.Err(e)` ele retorna antecipadamente com `Result.Err(From.from(e))`,
+o que converte o tipo de erro interno via `From`.
+
+Também funciona em `Maybe`:
+
+```verum
+fn first(xs: &List<Int>) -> Maybe<Int> {
+    let head = xs.first()?;                          // None se propaga
+    Maybe.Some(*head * 2)
+}
+```
+
+## Exemplos de precedência {#precedence-examples}
+
+```verum
+a + b * c == b * c + a          // analisado como: ((a + (b * c)) == ((b * c) + a))
+let v = x ?? y |> .foo();       // analisado como: let v = (x ?? y) |> .foo();
+a && b || c                     // analisado como: ((a && b) || c)
+match x is Some(v) && v > 0 { ... }   // analisado como: match (x is Some(v) && v > 0)
+-x.y                             // analisado como: -(x.y)
+```
+
+Para código de aparência ambígua, use parênteses.
+
+## Veja também {#see-also}
+
+- **[Sintaxe](/pt-br/docs/language/syntax)** — como os operadores se encaixam na
+  gramática.
+- **[Protocolos](/pt-br/docs/language/protocols)** — `Add`, `Ord`,
+  `Display`, …
+- **[Padrões](/pt-br/docs/language/patterns)** — o teste de padrão `is`.
+- **[Tratamento de Erros](/pt-br/docs/language/error-handling)** — `?` em
+  contexto.
+- **[Referências](/pt-br/docs/language/references)** — `&T` / `&checked T`
+  / `&unsafe T`.

@@ -1,0 +1,319 @@
+---
+sidebar_position: 2
+title: TODO 앱
+description: 입력, 목록, 키보드 탐색, 비동기 영속성을 갖춘 완전한 TODO 앱입니다.
+locale: "ko"
+canonicalId: "stdlib/term/examples/todo-app"
+canonicalSha256: "673c3ba8758945ba"
+slug: "/ko/docs/stdlib/term/examples/todo-app"
+---
+
+# TODO 앱 {#todo-app}
+
+다음 기능을 갖춘 간결한 TODO 앱입니다:
+
+* Emacs 스타일 편집으로 항목을 추가하는 `TextInputState`
+* 키보드 탐색을 지원하는 `SelectableList`
+* 디스크 영속성을 위한 `Command.Async` (`AppFuture<Msg>`)
+* 전체 삭제 시 확인을 받는 `Dialog`와 `DialogState`
+
+```verum
+mount core.async.poll.Poll;
+mount core.async.waker.Context;
+mount core.base.memory.Heap;
+mount core.io.IoResult;
+mount core.io.file.{read_to_string, write};
+mount core.term.*;
+mount core.term.app.{AppFuture, none, quit};
+mount core.term.layout.{LayoutConstraint, TermLayout};
+mount core.term.widget.protocol.{StatefulWidget, Widget};
+
+// --------------------------------------------------------------------------
+// Domain
+// --------------------------------------------------------------------------
+type Item is { text: Text, done: Bool };
+
+type Mode is Browsing | Adding | Confirming;
+
+type TodoApp is {
+    items:    List<Item>,
+    selected: Int,
+    input:    TextInputState,
+    confirm:  DialogState,
+    mode:     Mode,
+};
+
+type Msg is
+    | StartAdd
+    | FinishAdd
+    | CancelAdd
+    | InputKey(KeyEvent)
+    | Toggle
+    | Delete
+    | Up
+    | Down
+    | AskClearAll
+    | ConfirmClearAll
+    | CancelClearAll
+    | Loaded(List<Item>)
+    | Saved(Bool)
+    | Quit;
+
+// --------------------------------------------------------------------------
+// Stateful widget adapters (receive `&mut Buffer` via `Widget.render`)
+// --------------------------------------------------------------------------
+type ListView is { items: List<Text>, selected: Int };
+
+implement Widget for ListView {
+    fn render(&self, area: Rect, buf: &mut Buffer) {
+        let mut lines: List<Line> = List.new();
+        for text in &self.items { lines.push(Line.raw(text.clone())); }
+        let mut state = ListState.with_selected(self.selected);
+        SelectableList.new(lines)
+            .highlight_style(Style.new().reversed())
+            .highlight_symbol("▸ ")
+            .render(area, buf, &mut state);
+    }
+}
+
+type ConfirmModal is { message: Text, focused: Int };
+
+implement Widget for ConfirmModal {
+    fn render(&self, area: Rect, buf: &mut Buffer) {
+        let mut state = DialogState.with_focus(self.focused);
+        Dialog.new(self.message.clone()).render(area, buf, &mut state);
+    }
+}
+
+// --------------------------------------------------------------------------
+// Persistence command (`AppFuture<Msg>`)
+// --------------------------------------------------------------------------
+type SaveJob is { path: Text, payload: Text };
+
+implement AppFuture<Msg> for SaveJob {
+    fn poll_msg(@noescape &mut self, @noescape _cx: &mut Context) -> Poll<Msg> {
+        let ok = write(&self.path, &self.payload).is_ok();
+        Poll.Ready(Msg.Saved(ok))
+    }
+}
+
+type LoadJob is { path: Text };
+
+implement AppFuture<Msg> for LoadJob {
+    fn poll_msg(@noescape &mut self, @noescape _cx: &mut Context) -> Poll<Msg> {
+        let mut items: List<Item> = List.new();
+        if let Result.Ok(raw) = read_to_string(&self.path) {
+            for line in raw.split("\n") {
+                if line.len() > 2 {
+                    let done = line.starts_with("x ");
+                    items.push(Item { text: line.slice(2, line.len()), done: done });
+                }
+            }
+        }
+        Poll.Ready(Msg.Loaded(items))
+    }
+}
+
+// --------------------------------------------------------------------------
+// Model
+// --------------------------------------------------------------------------
+implement Model for TodoApp {
+    type Msg = Msg;
+
+    fn init(&self) -> Command<Msg> {
+        Command.Async(Heap.new(LoadJob { path: "todo.txt" }) as Heap<dyn AppFuture<Msg>>)
+    }
+
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.StartAdd  => { self.mode = Mode.Adding; self.input.clear(); none() }
+            Msg.CancelAdd => { self.mode = Mode.Browsing; none() }
+
+            Msg.InputKey(ke) => {
+                let _ = self.input.handle_key(ke);
+                none()
+            }
+
+            Msg.FinishAdd => {
+                self.input.select_all();
+                let text = self.input.copy();
+                if text.len() > 0 {
+                    self.items.push(Item { text: text, done: false });
+                    self.selected = self.items.len() - 1;
+                }
+                self.mode = Mode.Browsing;
+                self.input.clear();
+                self.persist()
+            }
+
+            Msg.Toggle => {
+                if self.selected >= 0 && self.selected < self.items.len() {
+                    self.items[self.selected].done = !self.items[self.selected].done;
+                    self.persist()
+                } else {
+                    none()
+                }
+            }
+
+            Msg.Delete => {
+                if self.selected >= 0 && self.selected < self.items.len() {
+                    self.items.remove(self.selected);
+                    if self.selected >= self.items.len() && self.selected > 0 {
+                        self.selected = self.items.len() - 1;
+                    }
+                    self.persist()
+                } else {
+                    none()
+                }
+            }
+
+            Msg.Up => {
+                if self.items.len() > 0 {
+                    self.selected = if self.selected > 0 { self.selected - 1 } else { self.items.len() - 1 };
+                }
+                none()
+            }
+
+            Msg.Down => {
+                if self.items.len() > 0 {
+                    self.selected = if self.selected + 1 < self.items.len() { self.selected + 1 } else { 0 };
+                }
+                none()
+            }
+
+            Msg.AskClearAll     => { self.mode = Mode.Confirming; none() }
+            Msg.CancelClearAll  => { self.mode = Mode.Browsing;   none() }
+            Msg.ConfirmClearAll => {
+                self.items.clear();
+                self.selected = 0;
+                self.mode = Mode.Browsing;
+                self.persist()
+            }
+
+            Msg.Loaded(items) => { self.items = items; self.selected = 0; none() }
+            Msg.Saved(_)      => none(),
+            Msg.Quit          => quit(),
+        }
+    }
+
+    fn handle_event(&self, event: Event) -> Maybe<Msg> {
+        match event {
+            Event.Key(ke) => {
+                let k: KeyEvent = ke;
+                match self.mode {
+                    Mode.Browsing => match k.code() {
+                        KeyCode.Char('a')                  => Maybe.Some(Msg.StartAdd),
+                        KeyCode.Char(' ') | KeyCode.Enter  => Maybe.Some(Msg.Toggle),
+                        KeyCode.Char('d') | KeyCode.Delete => Maybe.Some(Msg.Delete),
+                        KeyCode.Char('c')                  => Maybe.Some(Msg.AskClearAll),
+                        KeyCode.Up                         => Maybe.Some(Msg.Up),
+                        KeyCode.Down                       => Maybe.Some(Msg.Down),
+                        KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
+                        _ => Maybe.None,
+                    },
+                    Mode.Adding => match k.code() {
+                        KeyCode.Escape => Maybe.Some(Msg.CancelAdd),
+                        KeyCode.Enter  => Maybe.Some(Msg.FinishAdd),
+                        _              => Maybe.Some(Msg.InputKey(k)),
+                    },
+                    Mode.Confirming => match k.code() {
+                        KeyCode.Char('y') | KeyCode.Enter => Maybe.Some(Msg.ConfirmClearAll),
+                        _                                 => Maybe.Some(Msg.CancelClearAll),
+                    },
+                }
+            }
+            _ => Maybe.None,
+        }
+    }
+
+    fn view(&self, f: &mut Frame) {
+        let chunks = TermLayout.vertical()
+            .constraints([
+                LayoutConstraint.Length(3),
+                LayoutConstraint.Min(1),
+                LayoutConstraint.Length(1),
+            ])
+            .split(f.size());
+
+        // Header
+        let header = Block.new()
+            .title(" TODO — a:add  space:toggle  d:delete  c:clear  q:quit ")
+            .borders(Borders.ALL);
+        f.render_widget(&header, chunks[0]);
+
+        // Body: input prompt or selectable list
+        match self.mode {
+            Mode.Adding => {
+                let prompt = Paragraph.new()
+                    .block(Block.new().title(" Add item ").borders(Borders.ALL))
+                    .text([Line.raw("Type an item and press Enter (Esc to cancel)")]);
+                f.render_widget(&prompt, chunks[1]);
+            }
+            _ => {
+                let mut rows: List<Text> = List.new();
+                for it in &self.items {
+                    let mark = if it.done { "[x]" } else { "[ ]" };
+                    rows.push(f"{mark} {it.text}");
+                }
+                let list_view = ListView { items: rows, selected: self.selected };
+                f.render_widget(&list_view, chunks[1]);
+            }
+        }
+
+        // Status line
+        let status = Paragraph.new()
+            .text([Line.raw(f"{self.items.len()} items")])
+            .style(Style.new().dim());
+        f.render_widget(&status, chunks[2]);
+
+        // Confirm modal (`Dialog` centers itself inside the provided area)
+        if self.mode is Mode.Confirming {
+            let modal = ConfirmModal {
+                message: "Clear all items? [y/N]",
+                focused: self.confirm.focused(),
+            };
+            f.render_widget(&modal, f.size());
+        }
+    }
+}
+
+// --------------------------------------------------------------------------
+// Side effects
+// --------------------------------------------------------------------------
+implement TodoApp {
+    fn persist(&self) -> Command<Msg> {
+        let mut payload = "";
+        for it in &self.items {
+            let tag = if it.done { "x " } else { "- " };
+            payload = payload + &f"{tag}{it.text}\n";
+        }
+        Command.Async(Heap.new(SaveJob { path: "todo.txt", payload: payload }) as Heap<dyn AppFuture<Msg>>)
+    }
+}
+
+// --------------------------------------------------------------------------
+// main
+// --------------------------------------------------------------------------
+fn main() -> IoResult<()> {
+    run(TodoApp {
+        items:    List.new(),
+        selected: 0,
+        input:    TextInputState.new(),
+        confirm:  DialogState.new(),
+        mode:     Mode.Browsing,
+    })
+}
+```
+
+## 좋은 참고 예제인 이유 {#why-this-is-a-good-reference}
+
+* **세 가지 모드, 하나의 상태 머신.** `Browsing` / `Adding` / `Confirming`이
+  이벤트 라우팅과 뷰 렌더링을 모두 제어하는 흔한 패턴입니다.
+* **입력은 `TextInputState.handle_key`를 재사용합니다.** 별도의 키맵 없이도
+  표준 한 줄 편집 키 바인딩이 즉시 동작합니다.
+* **상태가 있는 위젯은 `Widget` 어댑터를 통해 깔끔하게 조합됩니다.** `ListView`와
+  `ConfirmModal`은 `Frame.render_widget`으로부터 `&mut Buffer`를 받아
+  `ListState`와 `DialogState`를 `SelectableList` 및 `Dialog`에 전달합니다.
+* **영속성이 구체화되어 있습니다.** `self.persist()`가 `AppFuture<Msg>`(`SaveJob`)를
+  감싼 `Command.Async`를 반환하므로, 저장 작업이 `update` 바깥에 머무르고
+  그 결과는 `Msg.Saved`로 되돌아옵니다.

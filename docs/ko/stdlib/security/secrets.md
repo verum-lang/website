@@ -1,0 +1,489 @@
+---
+sidebar_position: 11
+title: "secrets — Vault / 클라우드 비밀 저장소"
+description: "AWS Secrets Manager, GCP Secret Manager 및 HashiCorp Vault 백엔드를 지원하는 통합 SecretStore 프로토콜입니다."
+locale: "ko"
+canonicalId: "stdlib/security/secrets"
+canonicalSha256: "b16d3e203aabd78f"
+slug: "/ko/docs/stdlib/security/secrets"
+---
+
+# `core.security.secrets` — 비밀 저장소 {#core-security-secrets-secret-stores}
+
+:::note{title="순수 Verum HTTPS 전송 및 구성"}
+
+`VaultClient`, `AwsSecretsClient` 및 `GcpSecretsClient`는 외부 C 라이브러리나 미구현 호스트 인트린직 없이 `core.net.http1_client`(`Http1Client`)와 순수 Verum TLS 1.3(`core.net.tls`) 위에 순수 Verum으로 구현됩니다:
+
+- **`VaultClient`** (`core.security.secrets.vault`)는 Token, AppRole 또는 Kubernetes JWT 인증, KV v2 연산, Transit 암호화/복호화 및 리스(lease) 갱신을 통해 구성된 `VaultConfig.address`와 HTTP/HTTPS로 통신합니다.
+- **`AwsSecretsClient`** (`core.security.secrets.aws`)는 `https://secretsmanager.<region>.amazonaws.com`(또는 로컬 엔드포인트용 `AWS_ENDPOINT_URL_SECRETSMANAGER` / `AWS_ENDPOINT_URL`)에 대해 AWS SigV4로 요청에 서명합니다.
+- **`GcpSecretsClient`** (`core.security.secrets.gcp`)는 서비스 계정 JSON 키(순수 Verum RS256 JWT 어설션), Application Default Credentials 또는 명시적 베어러 토큰에서 얻은 OAuth2 베어러 토큰을 사용하여 `https://secretmanager.googleapis.com`(또는 `GCP_SECRET_MANAGER_ENDPOINT`)과 통신합니다.
+
+모든 클라이언트 메서드가 `async` 네트워크 I/O를 수행하므로, 이를 호출하려면 활성 비동기 런타임과 구성된 엔드포인트(또는 로컬 테스트 엔드포인트)로의 네트워크 접근 권한이 필요합니다.
+
+:::
+
+
+## 왜 secrets 모듈이 필요한가? {#why-a-secrets-module}
+
+실제 모든 애플리케이션에는 비밀 정보(데이터베이스 비밀번호, API 토큰, TLS 개인 키, OAuth 클라이언트 비밀 키, 암호화 키)가 존재합니다. 이 정보들에는 타협할 수 없는 요구 사항이 따릅니다:
+
+1. **소스 코드에 넣지 않습니다.** Git에도, Docker 이미지에도, 바이너리와 함께 배포되는 `config.toml`에도 넣지 않습니다.
+2. **환경 변수에 넣지 않습니다** — 자식 프로세스에 노출되고, `/proc/<pid>/environ`에 나타날 수 있으며, 크래시 리포터에 의해 기록됩니다.
+3. **순환(회전) 가능해야 합니다.** 유출된 비밀 정보는 교체됩니다. 코드는 재시작 없이 교체된 비밀 정보를 반영할 수 있어야 합니다.
+4. **감사되어야 합니다.** 누가, 언제, 어떤 머신에서, 어떤 비밀 정보에 접근했는지 기록되어야 합니다.
+5. **접근 제어가 되어야 합니다.** 서비스는 자신에게 필요한 비밀 정보만 얻어야 하며 그 외에는 접근할 수 없어야 합니다.
+
+업계는 **외부 비밀 저장소**로 수렴했습니다: Vault, AWS Secrets Manager, GCP Secret Manager, Kubernetes Secrets(CSI 드라이버 포함), 1Password Connect 등이 그 예입니다. 애플리케이션은 시작 시(또는 온디맨드로) 비밀 정보를 가져오며, 저장소에 보관하거나 로그에 남기지 않습니다.
+
+## 이 모듈이 제공하는 것 {#what-this-module-provides}
+
+- 세 가지 주요 클라우드 백엔드를 추상화하는 **통합 `SecretStore` 프로토콜** — `get`, `put`, `delete`, `list`.
+- **타입이 지정된 오류** — 균일한 `SecretError` 분류 체계. 백엔드별 오류(`VaultError`, …)가 공유 타입으로 매핑됩니다.
+- **백엔드:** HashiCorp Vault, AWS Secrets Manager, GCP Secret Manager.
+
+이 추상화는 애플리케이션을 `SecretStore`에 맞춰 작성하고 설정에서 구체적인 백엔드를 교체할 수 있음을 의미합니다. 크로스 클라우드 배포가 코드 변경이 아닌 설정의 문제가 됩니다.
+
+## 핵심 타입 — `core.security.secrets.core_protocol` {#core-types-core-security-secrets-coreprotocol}
+
+### `SecretError` {#secreterror}
+
+```verum
+public type SecretError is
+    | NotFound { name: Text }
+    | PermissionDenied(Text)                   // 403 / IAM 거부
+    | Unavailable(Text)                         // 5xx / 네트워크
+    | AuthenticationFailed(Text)                // 로컬 인증 누락/만료
+    | Malformed(Text)                           // 잘못된 페이로드 구조
+    | RateLimited { retry_after: Duration }     // 백엔드가 백오프를 요청함
+    | VersionNotFound { name: Text, version: SecretVersion }
+    | CryptoError(Text)                         // KMS 언래핑 / 복호화 실패
+    | Backend(Text);                            // 백엔드별 포괄 오류
+```
+
+### `SecretVersion` {#secretversion}
+
+```verum
+public type SecretVersion is
+    | Latest
+    | Number(UInt64)           // Vault KV v2 숫자 버전
+    | Stage(Text);             // AWS SecretsManager VersionStage
+```
+
+거의 모든 경우 `Latest`가 적합합니다. `Number` / `Stage`는 과거 버전에 고정할 때(재현 가능한 빌드, 롤백) 사용합니다.
+
+### `SecretReference` {#secretreference}
+
+```verum
+public type SecretReference is {
+    name: Text,                // 백엔드별 경로
+    version: SecretVersion,
+};
+
+implement SecretReference {
+    public fn latest(name: Text) -> SecretReference;
+    public fn at(name: Text, version: SecretVersion) -> SecretReference;
+}
+```
+
+### `Secret` — 반환받는 값 {#secret-what-you-get-back}
+
+```verum
+public type Secret is {
+    reference: SecretReference,
+    data: List<Byte>,             // 페이로드
+    metadata: Text,                // 불투명한 백엔드별 JSON
+    created_at: Instant,
+    expires_at: Instant,           // 만료되지 않는 경우 Instant.from_nanos(Int.MAX)
+};
+
+implement Secret {
+    public fn reference(&self) -> &SecretReference;
+    public fn data(&self) -> &List<Byte>;
+    public fn metadata(&self) -> &Text;
+    public fn created_at(&self) -> Instant;
+    public fn expires_at(&self) -> Instant;
+    public fn as_text(&self) -> Result<Text, SecretError>;
+}
+```
+
+### `SecretStore` — 프로토콜 {#secretstore-the-protocol}
+
+```verum
+public type SecretStore is protocol {
+    async fn get(&self, reference: &SecretReference) -> Result<Secret, SecretError>;
+    async fn put(&self, name: &Text, value: &[Byte]) -> Result<SecretVersion, SecretError>;
+    async fn delete(&self, name: &Text) -> Result<(), SecretError>;
+    async fn list(&self, prefix: &Text) -> Result<List<Text>, SecretError>;
+    fn description(&self) -> Text;
+};
+```
+
+세 가지 구체 클라이언트(`VaultClient`, `AwsSecretsClient`, `GcpSecretsClient`) 모두 `SecretStore`를 구현합니다.
+
+---
+
+## 백엔드 — HashiCorp Vault {#backend-hashicorp-vault}
+
+`core.security.secrets.vault`. AppRole, Token 및 Kubernetes 인증 메서드를 사용하여 KV v2 저장소(가장 흔한 Vault 사용 사례)를 지원합니다.
+
+### 구성 {#configuration}
+
+```verum
+mount core.security.secrets.vault.{VaultConfig, VaultAuth, VaultClient};
+
+public type VaultAuth is
+    /// 정적 토큰 (VAULT_TOKEN 환경 변수 또는 명시적 전달).
+    | Token(Text)
+    /// AppRole 로그인 — (role_id, secret_id)를 클라이언트 토큰으로 교환합니다.
+    /// `mount_path`는 인증 마운트입니다 (기본값 "approle").
+    | AppRole { role_id: Text, secret_id: Text, mount_path: Text }
+    /// Kubernetes SA 로그인 — 파드 JWT를 클라이언트 토큰으로 교환합니다.
+    /// `jwt_path`는 일반적으로
+    /// `/var/run/secrets/kubernetes.io/serviceaccount/token`입니다.
+    /// `mount_path`는 인증 마운트입니다 (기본값 "kubernetes").
+    | Kubernetes { role: Text, jwt_path: Text, mount_path: Text };
+
+public type VaultConfig is {
+    address: Text,               // "https://vault.internal:8200"
+    namespace: Maybe<Text>,      // Vault Enterprise 네임스페이스 헤더
+    auth: VaultAuth,
+    kv_mount: Text,              // 기본값 "secret"
+    tls_skip_verify: Bool,       // 프로덕션에서는 절대 true로 두지 말 것
+    request_timeout: Duration,   // 기본값 30s
+};
+
+implement VaultConfig {
+    public fn new(address: Text, auth: VaultAuth) -> VaultConfig;
+    public fn with_namespace(mut self, ns: Text) -> VaultConfig;
+    public fn with_kv_mount(mut self, mount_path: Text) -> VaultConfig;
+    public fn with_tls_skip_verify(mut self, skip: Bool) -> VaultConfig;
+}
+```
+
+### 클라이언트 {#client}
+
+```verum
+public type VaultClient is { /* Http1Client, 세션 상태, 구성 */ };
+
+implement VaultClient {
+    public async fn connect(config: VaultConfig) -> Result<VaultClient, VaultError>;
+    public async fn kv_read(&self, path: &Text, version: SecretVersion) -> Result<Secret, VaultError>;
+    public async fn kv_write(&self, path: &Text, value: &[Byte]) -> Result<UInt64, VaultError>;
+    public async fn kv_delete(&self, path: &Text) -> Result<(), VaultError>;
+    public async fn kv_list(&self, prefix: &Text) -> Result<List<Text>, VaultError>;
+    public async fn transit_encrypt(&self, key: &Text, plaintext: &[Byte]) -> Result<Text, VaultError>;
+    public async fn transit_decrypt(&self, key: &Text, ciphertext: &Text) -> Result<List<Byte>, VaultError>;
+    public async fn renew_token(&self) -> Result<Duration, VaultError>;
+    public async fn close(&self) -> Result<(), VaultError>;
+}
+```
+
+`/v1/auth/token/renew-self`에 대해 활성 클라이언트 토큰 리스를 연장하려면 `renew_token`을 호출하고, 캐시된 토큰을 지우고 세션을 닫힌 상태로 표시하려면 `close`를 호출하십시오.
+
+### 빠른 예제 — DB 비밀번호 가져오기 {#quick-example-fetch-a-db-password}
+
+```verum
+mount core.security.secrets.vault.{VaultConfig, VaultAuth, VaultClient};
+mount core.security.secrets.core_protocol.{SecretReference};
+
+async fn load_db_password() -> Result<Text, Error> {
+    let config = VaultConfig.new(
+        "https://vault.prod.internal:8200".into(),
+        VaultAuth.Kubernetes {
+            role: "billing-api".into(),
+            jwt_path: "/var/run/secrets/kubernetes.io/serviceaccount/token".into(),
+            mount_path: "kubernetes".into(),
+        },
+    );
+    let client = VaultClient.connect(config).await?;
+
+    let secret = client.kv_read(&"db/prod/password".into(), SecretVersion.Latest).await?;
+    secret.as_text().map_err(|e| e.into())
+}
+```
+
+### 오류 {#errors}
+
+```verum
+public type VaultError is
+    | ConfigError(Text)
+    | AuthFailure { code: Int, message: Text }
+    | PathNotFound(Text)
+    | PermissionDenied(Text)
+    | Sealed
+    | Forwarded { to_active_node: Text }
+    | TooManyRedirects
+    | BackendMismatch { expected: Text, actual: Text };
+```
+
+코드가 저장소에 대해 제네릭인 경우 공유 분류 체계로 통합하려면 `vault.to_secret_error(e: VaultError) -> SecretError`를 사용하십시오.
+
+---
+
+## 백엔드 — AWS Secrets Manager {#backend-aws-secrets-manager}
+
+`core.security.secrets.aws`. `core.net.http` 위에서 AWS SigV4를 사용합니다. 자격 증명은 환경 변수, IMDSv2(EC2/ECS/Fargate), IRSA(EKS), 명시적 `AwsCredentials` 값 또는 여러 공급자를 순서대로 시도하는 체인에서 가져옵니다.
+
+### 구성 {#configuration-1}
+
+```verum
+mount core.security.secrets.aws.{
+    AwsRegion, AwsCredentials, AwsCredentialProvider, AwsSecretsClient,
+};
+
+public type AwsRegion is { code: Text };   // 예: "us-east-1"
+
+implement AwsRegion {
+    public fn new(code: Text) -> AwsRegion;
+    public fn code(&self) -> &Text;
+    public fn us_east_1() -> AwsRegion;     // 편의 함수
+    public fn eu_west_1() -> AwsRegion;
+}
+
+public type AwsCredentials is {
+    access_key_id: Text,
+    secret_access_key: Text,   // 민감 정보 — 드롭 시 영점화
+    session_token: Maybe<Text>,
+};
+
+implement AwsCredentials {
+    public fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials;
+    public fn with_session_token(mut self, t: Text) -> AwsCredentials;
+}
+
+public type AwsCredentialProvider is
+    /// 정적 자격 증명 (테스트, 명시적 구성).
+    | Explicit(AwsCredentials)
+    /// AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY / AWS_SESSION_TOKEN.
+    | Environment
+    /// EC2의 IMDSv2 — ECS / Fargate의 인스턴스 역할 / 태스크 역할.
+    | InstanceMetadata
+    /// IRSA — EKS Kubernetes 서비스 계정용 IAM 역할.
+    | IRSA
+    /// 순서대로 시도하며, 처음 성공한 항목을 사용합니다.
+    | Chain(List<AwsCredentialProvider>);
+```
+
+### 클라이언트 {#client-1}
+
+```verum
+public type AwsSecretsClient is { /* Http1Client, 엔드포인트, 리전, 상태 */ };
+
+implement AwsSecretsClient {
+    public async fn connect(
+        region: AwsRegion,
+        provider: AwsCredentialProvider,
+    ) -> Result<AwsSecretsClient, SecretError>;
+
+    /// 버전이 호출의 일부가 되도록 전체 `SecretReference`를 받습니다 —
+    /// SecretStore 프로토콜 형태와 직접 일치합니다.
+    public async fn get_secret_value(&self, reference: &SecretReference)
+        -> Result<Secret, SecretError>;
+
+    public async fn put_secret_value(&self, name: &Text, value: &[Byte])
+        -> Result<SecretVersion, SecretError>;
+
+    public async fn delete_secret(&self, name: &Text, recovery_window: Duration)
+        -> Result<(), SecretError>;
+
+    public async fn list_secrets(&self, prefix: &Text) -> Result<List<Text>, SecretError>;
+
+    public async fn close(&self) -> Result<(), SecretError>;
+}
+
+// AwsSecretsClient는 SecretStore를 구현합니다:
+implement SecretStore for AwsSecretsClient { /* 위 메서드들에 위임 */ }
+```
+
+### 빠른 예제 {#quick-example}
+
+```verum
+mount core.security.secrets.aws.{AwsRegion, AwsCredentialProvider, AwsSecretsClient};
+mount core.security.secrets.core_protocol.{SecretReference, SecretVersion};
+
+async fn load_prod_credentials() -> Result<Secret, SecretError> {
+    let client = AwsSecretsClient.connect(
+        AwsRegion.us_east_1(),
+        AwsCredentialProvider.InstanceMetadata,
+    ).await?;
+
+    client.get_secret_value(
+        &SecretReference.latest("prod/api/oauth".into()),
+    ).await
+}
+```
+
+### 참고 {#notes}
+
+- **IMDSv2**는 EC2에서 필수입니다 — v1은 지원 중단되었으며 세션 토큰이 없습니다. `InstanceMetadata` 공급자는 v2를 사용합니다.
+- **IRSA**는 EKS 파드가 투영된 SA 토큰을 통해 IAM 역할을 수임하는 권장 방식입니다.
+- `Chain([Environment, InstanceMetadata])`는 흔한 패턴입니다 — 로컬에서는 환경 변수를, 프로덕션에서는 인스턴스 역할을 동일한 코드로 사용합니다.
+- `assume_role`을 통한 크로스 계정 접근은 향후 개선 사항입니다. 현재는 이미 대상 계정에 속한 자격 증명으로 클라이언트를 구성하십시오.
+
+---
+
+
+## 백엔드 — GCP Secret Manager {#backend-gcp-secret-manager}
+
+`core.security.secrets.gcp`. 애플리케이션 기본 자격 증명(ADC), 서비스 계정 JSON 파일 또는 명시적 베어러 토큰을 통한 OAuth2 베어러 토큰 인증을 사용합니다.
+
+### 구성 {#configuration-2}
+
+```verum
+mount core.security.secrets.gcp.{GcpAuth, GcpSecretsClient};
+
+public type GcpAuth is
+    /// 서비스 계정 JSON 키 파일 경로.
+    | ServiceAccountJson(Text)
+    /// ADC 사용 — 다음 순서로 확인합니다:
+    ///   GOOGLE_APPLICATION_CREDENTIALS 환경 변수 → 메타데이터 서버 → gcloud.
+    | ApplicationDefault
+    /// 원시 OAuth2 액세스 토큰 (테스트 / 로컬 가장용).
+    | Bearer(Text);
+```
+
+### 클라이언트 {#client-2}
+
+```verum
+public type GcpSecretsClient is { /* Http1Client, base_url, project, 상태 */ };
+
+implement GcpSecretsClient {
+    public async fn connect(project: Text, auth: GcpAuth)
+        -> Result<GcpSecretsClient, SecretError>;
+
+    public async fn access_secret_version(&self, reference: &SecretReference)
+        -> Result<Secret, SecretError>;
+
+    public async fn add_secret_version(&self, name: &Text, value: &[Byte])
+        -> Result<SecretVersion, SecretError>;
+
+    public async fn delete_secret(&self, name: &Text) -> Result<(), SecretError>;
+    public async fn list_secrets(&self, prefix: &Text) -> Result<List<Text>, SecretError>;
+    public async fn close(&self) -> Result<(), SecretError>;
+}
+
+// GcpSecretsClient는 SecretStore를 구현합니다.
+implement SecretStore for GcpSecretsClient { /* 위임 */ }
+```
+
+### 빠른 예제 {#quick-example-1}
+
+```verum
+mount core.security.secrets.gcp.{GcpAuth, GcpSecretsClient};
+mount core.security.secrets.core_protocol.{SecretReference};
+
+async fn load_stripe_key() -> Result<Text, SecretError> {
+    let client = GcpSecretsClient.connect(
+        "my-project-123".into(),
+        GcpAuth.ApplicationDefault,
+    ).await?;
+
+    let secret = client.access_secret_version(
+        &SecretReference.latest(
+            "projects/my-project-123/secrets/stripe-key".into(),
+        ),
+    ).await?;
+    secret.as_text()
+}
+```
+
+---
+
+## `SecretStore` 프로토콜을 제네릭하게 사용하기 {#using-the-secretstore-protocol-generically}
+
+프로토콜에 맞춰 애플리케이션을 작성하고, 연결(wiring) 코드에서 백엔드를 선택하십시오:
+
+```verum
+async fn load_database_password<S: SecretStore>(
+    store: &S,
+) -> Result<Text, Error> {
+    let secret = store.get(&SecretReference.latest("db/password".into())).await?;
+    secret.as_text().map_err(|e| e.into())
+}
+
+// main / 연결 코드에서:
+let store = if cfg.prod {
+    VaultClient.connect(prod_vault_cfg).await?
+} else {
+    AwsSecretsClient.connect(region, AwsCredentialProvider.Environment).await?
+};
+let db_password = load_database_password(&store).await?;
+```
+
+---
+
+## 모범 사례 {#best-practices}
+
+### 한 번 가져오고 만료 시 순환 {#fetch-once-rotate-on-expiry}
+
+매 요청마다 가져오지 마십시오. `expires_at`과 함께 비밀 정보를 캐시하고, 캐시 만료가 `< 10 minutes` 남았을 때 다시 가져오십시오.
+
+```verum
+type CachedSecret is {
+    value: Secret,
+    refresh_at: Instant,         // expires_at보다 10분 전
+};
+
+implement CachedSecret {
+    async fn get_or_refresh<S: SecretStore>(&mut self, store: &S) -> &Secret {
+        if Instant.now() >= self.refresh_at {
+            self.value = store.get(&self.value.reference).await.unwrap();
+            self.refresh_at = self.value.expires_at.checked_sub(Duration.mins(10)).unwrap_or(Instant.from_nanos(Int.MAX));
+        }
+        &self.value
+    }
+}
+```
+
+### 드롭 시 영점화 {#zeroise-on-drop}
+
+`Secret.data`와 파생 값에 담긴 비밀 정보는 더 이상 필요하지 않을 때 메모리에서 지워져야 합니다:
+
+```verum
+implement Drop for Secret {
+    fn drop(&mut self) {
+        // core.subtle.zeroize를 사용하여 비밀 바이트 지우기
+        core.subtle.zeroize.secure_zero(&mut self.data);
+    }
+}
+```
+
+### 비밀 정보를 절대 로깅하지 말 것 {#never-log-secrets}
+
+`Secret` 타입은 `Debug`를 구현하지 않습니다. 로그 친화적인 식별자가 필요하다면 안전한 메타데이터인 **참조**(`secret.reference.name`)를 로깅하십시오.
+
+### 비밀 정보 순환, 접근 권한 순환 {#rotate-secrets-rotate-access}
+
+Vault에 저장된 비밀 정보의 보안 수준은 이를 읽을 수 있는 프로세스의 보안 수준에 달려 있습니다. 최소 권한 ACL을 운영하십시오("결제 API는 `kv/prod/db/billing-password`만 읽을 수 있고 그 외에는 아무것도 읽을 수 없다"). 팀원이 퇴사하면 접근 권한을 회수하십시오.
+
+### 비밀 정보와 구성 분리 {#separate-secrets-from-configuration}
+
+비밀 정보는 비밀 저장소에 보관해야 합니다. **비밀이 아닌** 구성(타임아웃, 기능 플래그, 엔드포인트 URL)은 구성 파일, `verum.toml` 또는 구성 서비스에 둡니다. 둘을 섞으면 감사가 어려워집니다.
+
+### 개발 / 테스트 백엔드 {#dev-test-backends}
+
+테스트용 로컬 `InMemorySecretStore` 모의 구현은 향후 개선 사항입니다. 현재 테스트는 로컬 Vault 개발 서버(`vault server -dev`)를 대상으로 실행하거나 `SecretStore`를 구현하는 모의 객체를 주입하여 수행합니다.
+
+---
+
+## 파일 배치 {#file-layout}
+
+| 파일 | 역할 |
+|---|---|
+| `core/security/secrets/core_protocol.vr` | `SecretStore` 프로토콜, `Secret`, `SecretError` |
+| `core/security/secrets/aws.vr` | AWS Secrets Manager 클라이언트 |
+| `core/security/secrets/gcp.vr` | GCP Secret Manager 클라이언트 |
+| `core/security/secrets/vault.vr` | HashiCorp Vault (KV v2) 클라이언트 |
+| `core/security/secrets/mod.vr` | 공개 재내보내기(re-exports) |
+
+## 관련 모듈 {#related-modules}
+
+- [`core.security.spiffe`](/ko/docs/stdlib/security/spiffe) — 워크로드 신원. 종종 Vault의 인증 방식(투영된 SA 토큰을 통한 Kubernetes 인증)으로 사용됩니다.
+- [`core.security.aead`](/ko/docs/stdlib/security/aead) — 저장소 외부에 단기 비밀 정보를 캐시할 때 저장 시 암호화하기 위해 사용합니다.
+
+## 참고 문헌 {#references}
+
+- [HashiCorp Vault — KV v2 API](https://developer.hashicorp.com/vault/api-docs/secret/kv/kv-v2)
+- [AWS Secrets Manager API](https://docs.aws.amazon.com/secretsmanager/latest/apireference/)
+- [GCP Secret Manager API](https://cloud.google.com/secret-manager/docs/apis)
+- [OWASP — Secrets Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html)

@@ -1,0 +1,192 @@
+---
+sidebar_position: 8
+title: "연결 — HTTP/1.1 파이프라인"
+description: "청크 입력 디코딩, 단계별 마감 시한, 페이로드 크기 상한, 드레인 인식 연결 종료 협상 및 모든 읽기 시 취소 처리를 갖춘 연결별 HTTP/1.1 keep-alive 루프."
+locale: "ko"
+canonicalId: "stdlib/net/weft/connection"
+canonicalSha256: "858215eb25ad2d8e"
+slug: "/ko/docs/stdlib/net/weft/connection"
+---
+
+# `core.net.weft.connection` {#core-net-weft-connection}
+
+연결별(per-connection) HTTP/1.1 파이프라인입니다. 스폰된 하나의 태스크가
+단일 `WeftTransport` 스트림(일반 TCP, TLS 래핑된 TCP 또는 사용자 정의 전송)을
+요청이 도착하는 동안 keep-alive 루프를 통해 구동하며, 클라이언트가 연결을 닫거나,
+리스너가 드레인(drain)되거나, 마감 시한(deadline)이 경과하거나, 취소 토큰이 발동할 때 종료합니다.
+
+소스 파일: `core/net/weft/connection.vr`.
+
+## `ConnectionConfig` {#connectionconfig}
+
+```verum
+public type ConnectionConfig is {
+    max_request_size: Int,                  // 기본값 1 MiB
+    read_buffer_capacity: Int,              // 기본값 16 KiB
+    keep_alive: Bool,                       // 기본값 true
+    header_deadline_ms: Int,                // 기본값 5_000 (0이면 비활성화)
+    body_deadline_ms: Int,                  // 기본값 30_000 (0이면 비활성화)
+    idle_deadline_ms: Int,                  // 기본값 60_000 (0이면 비활성화)
+    pool: Maybe<Shared<BufferPool>>,        // 기본값 Maybe.None
+    arena_pool: Maybe<Shared<ArenaPool>>,   // 기본값 Maybe.None
+};
+
+implement ConnectionConfig {
+    public fn default() -> ConnectionConfig {
+        ConnectionConfig {
+            max_request_size: 1 * 1024 * 1024,
+            read_buffer_capacity: 16 * 1024,
+            keep_alive: true,
+            header_deadline_ms: 5_000,
+            body_deadline_ms: 30_000,
+            idle_deadline_ms: 60_000,
+            pool: Maybe.None,
+            arena_pool: Maybe.None,
+        }
+    }
+
+    public fn with_pool(self, pool: Shared<BufferPool>) -> ConnectionConfig;
+    public fn with_arena_pool(self, arena_pool: Shared<ArenaPool>) -> ConnectionConfig;
+}
+```
+
+리스너 수준의 재정의는 `ListenerConfig.connection`을 통해 전달됩니다.
+`with_pool`을 선택하면 메시지당 하나의 `BufferHandle` 슬롯을 임대하고 들어오는 읽기를
+해당 슬랩(slab)에 미러링합니다. `with_arena_pool`을 선택하면 드롭 시 아레나가
+초기화되는 요청별 `ArenaLease`를 임대합니다.
+
+## `serve_http1` — 파이프라인 진입점 {#servehttp1-the-pipeline-entry-point}
+
+```verum
+public async fn serve_http1<T: WeftTransport, S: Handler>(
+    mut stream: T,
+    peer_addr: SocketAddr,
+    app: &S,
+    token: CancellationToken,
+    draining: Shared<AtomicBool>,
+    mut config: ConnectionConfig,
+) -> Result<(), ConnError>;
+```
+
+러너(runner)는 연결이 유지되는 동안 핸들러를 소유합니다. HTTP/1.1 루프는
+각 요청마다 해당 핸들러를 대여합니다.
+
+동작 방식:
+
+1. 매 루프 반복의 시작점에서 **토큰 확인**을 수행합니다. 취소된 경우
+   `Result.Err(ConnError.Cancelled)`를 반환합니다.
+2. **드레인 확인** — 리스너 수준의 `draining` 플래그가 설정되어 있으면
+   다음 메시지에 대해 keep-alive가 비활성화되어 응답에 `Connection: close`가
+   기록되고, 이를 쓴 후 루프가 종료됩니다.
+3. **요청 읽기** — 활성 단계 마감 시한(첫 번째 요청에서는 `header_deadline_ms`;
+   후속 keep-alive 요청에서는 첫 바이트 전까지 `idle_deadline_ms`를 적용하다가 첫 바이트가 오면
+   `header_deadline_ms`로 전환)과 함께 `read_until`을 통해 바이트를 누적하고 `HttpParser`에 전달하여
+   `ParseProgress.Done { consumed, body_len, body_start }` 또는 `ParseProgress.Error`를 얻습니다.
+   `max_request_size`를 초과하면 `413`(`ConnError.TooLarge`)을 반환하고, 마감 시한이
+   만료되면 `408`(`ConnError.ReadTimeout`)을 반환합니다.
+4. **체류 시간 스탬프** — 다운스트림의 CoDel 수락 제어 계층이 큐 대기 시간을 계산할 수 있도록
+   `x-weft-submitted-at` (ms)를 기록합니다. 주입 시도를 탐지하기 위해
+   클라이언트가 제공한 값은 `x-weft-submitted-at-client`로 보존됩니다.
+5. **본문 읽기** — `body_deadline_ms` 하에서 content-length 또는 chunked 방식으로 읽습니다.
+   엄격한 상한(hard cap)은 `max_request_size`입니다. 크기를 초과한 본문은 `413`(`ConnError.TooLarge`),
+   형식이 잘못된 청크는 `400`(`ConnError.Parse`), 본문 시간 초과는 `408`(`ConnError.ReadTimeout`)을 반환합니다.
+6. `try ... recover` 패닉 펜스(panic fence) 내부에서 `app.handle(request)`로 **전달**합니다.
+   핸들러 오류는 `IntoResponse`를 통해 렌더링됩니다. 핸들러 패닉은 패닉 페이로드를
+   노출하지 않고 `Connection: close`가 포함된 일반적인 `500 Internal Server Error`를 생성합니다.
+7. HTTP 버전, 요청의 `Connection` 헤더, 서버 설정, 패닉 복구 및 드레인 상태에 따라
+   응답에 `Connection: keep-alive` 또는 `Connection: close`를 **기록**합니다.
+8. **응답 쓰기** — 응답 프레임을 `List<Byte>`로 직렬화하고 `stream.write_frame(out).await`를 통해
+   전송합니다. I/O 오류는 `Result.Err(ConnError.IoFailed(e))`를 반환합니다.
+9. **루프 또는 반환** — `KeepAlive.Continue`는 연결을 유지하고,
+   `KeepAlive.Close`는 `Result.Ok(())`로 깔끔하게 종료합니다.
+
+## `ConnError` — 타입이 지정된 연결 루프 오류 {#connerror-typed-connection-loop-errors}
+
+```verum
+public type ConnError is
+    | ClientClosed
+    | Cancelled
+    | IoFailed(IoError)                    // Text가 아닌 타입이 지정된 오류
+    | Parse(ParseError)
+    | TooLarge
+    | UnsupportedTransferEncoding(Text)
+    | ReadTimeout                          // slowloris 방어
+    | HandlerError(WeftError);
+```
+
+이 오류들은 와이어 바이트로서 클라이언트에 절대 도달하지 않으며, 로깅 및 메트릭을 위한
+내부 분류입니다. 오류가 표면화될 때쯤에는 와이어 응답이 이미 작성되었거나(또는 작성될 수 없었던) 상태입니다.
+
+## 체류 시간 스탬핑 {#sojourn-time-stamping}
+
+스탬프는 리스너가 요청 읽기를 시작한 순간에 캡처된 밀리초 타임스탬프입니다.
+CoDel 계층은 이를 읽고 `now - stamp`를 계산하여 큐 대기 시간을 구합니다. p95 체류 시간이
+5초 연속으로 `target`(기본값 100 ms)을 초과하면 해당 계층은 동시성 제한을 축소합니다 —
+애플리케이션 계층 FQ-CoDel입니다.
+
+이 스탬프는 추적(tracing)에도 유용합니다. 수락(accept)부터 핸들러 시작까지의 기간을 통해
+사이에 있는 모든 계층을 계측(instrument)하지 않고도 큐 깊이를 알 수 있습니다.
+
+## 청크 전송 인코딩 {#chunked-transfer-encoding}
+
+입력 청크 디코딩은 `core.net.http_parser`의 `ChunkedDecoder`를 거칩니다.
+디코더는 누적된 버퍼 슬라이스를 전달받아 `ChunkProgress` 배리언트를 방출합니다:
+
+- 각 청크의 페이로드에 대해 `ChunkOutput { consumed, data_start, data_len }` (연결이 `data_len`바이트를 본문 출력 버퍼에 추가);
+- 길이가 0인 청크와 트레일러(trailer) 종결자 이후 `ChunkEnd { consumed }`. 이 카운트에는 마지막 빈 줄이 포함됩니다.
+- 더 많은 바이트가 필요할 때 `ChunkNeedMore` (연결이 스트림에서 더 읽어 다시 전달);
+- 프로토콜 위반 시 `ChunkErr(error)` — 연결이 400 응답을 쓰고 `ConnError.Parse(error)`를 반환합니다.
+
+디코딩된 전체 본문 크기의 엄격한 상한은 `max_request_size`입니다. 악의적이거나
+버그가 있는 클라이언트가 청크를 무한정 스트리밍하여 메모리를 고갈시킬 수 없습니다.
+
+서버 측 응답은 고정 content-length 프레이밍을 사용하며, 청크 응답 스트리밍은 사용할 수 없습니다.
+
+## Keep-alive 결정 {#keep-alive-decision}
+
+```verum
+fn decide_keep_alive(
+    version: &Version,
+    headers: &Headers,
+    server_allows: Bool,
+) -> Bool;
+```
+
+규칙:
+
+- 서버 설정이 keep-alive를 비활성화했거나 리스너가 드레인 중이면 `false`를 반환합니다.
+- HTTP/1.1의 경우: 클라이언트가 `Connection: close`를 보내지 **않은 한** keep-alive를 유지합니다.
+- HTTP/1.0의 경우: 클라이언트가 `Connection: keep-alive`를 보낸 **경우에만** keep-alive를 유지합니다.
+- 기타 버전의 경우: keep-alive를 사용하지 않습니다(HTTP/2 / HTTP/3은 자체 다중화를 사용하므로 이 경로에 도달하지 않아야 합니다).
+
+비교는 대여된 값에 대해 ASCII 빠른 경로인 `eq_ignore_case`로 수행되므로 요청당 새로운 `Text` 할당이 없습니다.
+
+## 취소 전파 {#cancellation-propagation}
+
+모든 헤더 및 본문 읽기는 연결의 `CancellationToken`과 활성 단계 마감 시한을 가지고
+`read_until`을 사용합니다. 흐름은 다음과 같습니다:
+
+1. `accept_loop`가 리스너 수준의 토큰을 스폰된 태스크로 복제합니다.
+2. `serve_http1`은 매 루프 반복의 시작점에서 `token.is_cancelled()`를 확인합니다.
+3. `read_until` 내부에서는 매 폴(poll)마다 `poll_transport_read`를 호출하기 전에
+   `token.throw_if_cancelled()`와 단계 마감 시한을 확인합니다.
+4. `provide CancellationToken = ...`을 통해 전파되면 핸들러의 `await` 지점에서도
+   동일한 토큰을 관찰할 수 있습니다.
+
+종료가 요청되면 모든 유휴 상태이거나 읽기 중인 연결은 다음 폴 또는
+`idle_deadline_ms` / `header_deadline_ms` 이내에 취소를 관찰하며, 활성 상태의 `write_frame`은
+전송이 실패하거나 절반 닫힘(half-closed) 상태가 되지 않는 한 응답 전송을 마칩니다.
+
+## 상태 {#status}
+
+- **구현**: keep-alive, 청크 입력 디코딩, 헤더/본문/유휴 마감 시한, 드레인 인식 종료 협상,
+  408/413/400/500 응답, 선택적 `BufferPool` 및 `ArenaPool` 연결, 그리고 모든 읽기 시 취소 처리.
+- **적합성**: `hello_world`, `slow_loris_pool_exhaustion`, `graceful_shutdown` 스위트에서 다룹니다.
+- **제한 사항**: 청크 응답 출력(서버 측 스트리밍), HTTP/1.1 파이프라이닝(단일 연결에서
+  동시에 여러 요청 처리), 및 HTTP 업그레이드 사이드밴드 처리(WebSocket 업그레이드는 별도의 `WsRunner`가 처리).
+
+## 관련 문서 {#related-documentation}
+
+- [리스너](./listener)
+- [전송 계층](./transport)
+- [TLS](../tls/)

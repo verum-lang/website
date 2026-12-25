@@ -1,0 +1,146 @@
+---
+sidebar_position: 12
+title: labels — tags de classificação em tempo de execução
+description: Valores de rótulo, comparações explícitas de fluxo e a API do wrapper Labeled.
+locale: "pt-br"
+canonicalId: "stdlib/security/labels"
+canonicalSha256: "e4d9378061f99f20"
+slug: "/pt-br/docs/stdlib/security/labels"
+---
+
+# `core.security.labels` — tags de classificação em tempo de execução {#core-security-labels-runtime-classification-tags}
+
+`core.security.labels` associa valores a tags de classificação e fornece
+funções para comparar e combinar essas tags. Um rótulo é um valor em
+tempo de execução: `Labeled<Text>` carregando `Secret` e `Labeled<Text>`
+carregando `Public` têm o mesmo tipo. O wrapper não impede
+automaticamente que informações cheguem a um log, resposta ou outra
+saída.
+
+## Rótulos e ordenação {#labels-and-ordering}
+
+```verum
+mount core.security.labels.{
+    Label, Labeled, labeled, flows_to, join, combine,
+};
+
+public type Label is
+    | Public
+    | Internal
+    | Secret
+    | TopSecret
+    | Custom { name: Text };
+```
+
+`flows_to(lo, hi)` retorna um `Bool` de acordo com esta ordenação
+canônica:
+
+```text
+Public ⊑ Internal ⊑ Secret ⊑ TopSecret
+```
+
+A função compara tags; o chamador decide como usar sua resposta. Por
+exemplo, a comparação de `Secret` para `Public` retorna `false`,
+enquanto a comparação inversa retorna `true`.
+
+Um rótulo personalizado flui apenas para um rótulo personalizado com o
+mesmo nome. Ele não flui para nenhum rótulo canônico nem a partir dele,
+incluindo `Public` e `TopSecret`. O módulo não possui API para declarar
+relações de ordenação adicionais. Se a sua aplicação precisar de uma
+ordenação diferente, ela deverá implementar e aplicar essa política
+separadamente.
+
+## O wrapper `Labeled<T>` {#the-labeled-wrapper}
+
+`Labeled<T>` armazena um `label: Label` e um `value: T`. Ambos os campos
+são privados em sua declaração. A API pública fornece a fábrica
+`labeled` e `combine`; não fornece acessores de campo, método de
+extração ou função `map`. O código externo deve usar as operações
+exportadas em vez de construir o registro ou ler seus campos diretamente.
+
+```verum
+public fn labeled<T>(label: Label, value: T) -> Labeled<T>;
+
+public fn combine<T, U>(
+    a: Labeled<T>,
+    b: Labeled<U>,
+    op: fn(T, U) -> T,
+) -> Labeled<T>;
+```
+
+`labeled` anexa a tag fornecida sem validar como o valor foi obtido.
+`combine` chama `op` com os dois valores brutos e retorna seu resultado
+com as tags combinadas por `join`. O callback retorna `T`, portanto
+`combine` não é uma conversão geral de `Labeled<T>` para `Labeled<U>`.
+
+O callback é uma função comum. A propagação de rótulos não restringe
+seus efeitos colaterais nem impede que ele exponha seus argumentos.
+Revise o comportamento do callback e as operações de saída onde quer que
+a confidencialidade importe; os campos privados por si sós não
+estabelecem controle de fluxo de informações.
+
+## Comparando e combinando tags {#comparing-and-combining-tags}
+
+```verum
+public fn flows_to(lo: Label, hi: Label) -> Bool;
+public fn join(a: Label, b: Label) -> Label;
+```
+
+| Entradas | Resultado de `join` |
+|---|---|
+| Dois rótulos canônicos | O rótulo mais alto na ordenação canônica |
+| Rótulos personalizados com o mesmo nome | Esse rótulo personalizado |
+| Rótulos personalizados diferentes, ou um personalizado e um canônico | `TopSecret` |
+
+Para rótulos canônicos, `join` calcula o supremo (least upper bound). O
+fallback `TopSecret` para rótulos personalizados incomparáveis é apenas
+um valor de retorno: `flows_to` ainda rejeita um fluxo de um rótulo
+personalizado para `TopSecret`. Não trate esse fallback como prova de que
+ambas as entradas podem fluir para o resultado sob uma política
+personalizada.
+
+## Usando rótulos em uma aplicação {#using-labels-in-an-application}
+
+Use `Label` e `flows_to` para decisões explícitas de classificação onde
+a sua aplicação possui as tags relevantes. Verifique o resultado antes da
+operação cuja política você deseja impor. Como o wrapper não possui API
+pública de inspeção, ele não fornece um adaptador geral de registro em
+log ou serialização verificado por meio de sua interface pública.
+
+```verum
+mount core.security.labels.{Label, Labeled, labeled, flows_to, join, combine};
+
+fn main() {
+    assert(flows_to(Label.Public, Label.Secret));
+    assert(!flows_to(Label.Secret, Label.Public));
+
+    let a: Labeled<Int> = labeled(Label.Internal, 10);
+    let b: Labeled<Int> = labeled(Label.Secret, 20);
+    let _sum: Labeled<Int> = combine(a, b, |x, y| x + y);
+
+    let combined_tag = join(Label.Internal, Label.Secret);
+    assert(flows_to(combined_tag, Label.TopSecret));
+    print("labels: ok");
+}
+```
+
+Mantenha segredos fora de logs e respostas públicas por meio do código da
+aplicação que produz essas saídas. Criar um `Labeled<T>` não faz o
+logger rastrear sua tag, e um `Text` comum não se torna um tipo
+estaticamente restrito apenas por ter passado por esse wrapper.
+
+O módulo não fornece operação `declassify(Labeled<T>)`, auditoria
+automática de rebaixamento de rótulo nem comando `verum analyze --label-lattice`.
+Anotações de classificação do compilador são um mecanismo separado; um
+campo `Label` em tempo de execução não as configura. Consulte
+[limitações de capacidades](/pt-br/docs/stdlib/security/capabilities)
+antes de confiar em anotações para autorizar uma operação.
+
+## Código-fonte e orientações relacionadas {#source-and-related-guidance}
+
+- [`core/security/labels.vr`](https://github.com/verum-lang/verum/blob/main/core/security/labels.vr)
+  — declarações e implementações das funções acima.
+- [Guia de segurança](/pt-br/docs/guides/security) — práticas de
+  segurança em aplicações.
+- [Regiões](/pt-br/docs/stdlib/security/regions) — APIs e limitações de
+  regiões de memória.

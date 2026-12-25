@@ -1,0 +1,191 @@
+---
+sidebar_position: 2
+title: 樣式與佈景主題
+description: 色彩、修飾符、佈景主題，以及針對 16 色終端機的感知降採樣。
+locale: "zh-tw"
+canonicalId: "stdlib/term/guides/styling-theming"
+canonicalSha256: "52c2065693221e4a"
+slug: "/zh-tw/docs/stdlib/term/guides/styling-theming"
+---
+
+# 樣式與佈景主題 {#styling-themes}
+
+Verum TUI 中的每個可見像素都帶有一個 `Style`：
+
+```verum
+public type Style is {
+    fg: Maybe<Color>,
+    bg: Maybe<Color>,
+    underline_color: Maybe<Color>,
+    add_modifier: Modifier,
+    sub_modifier: Modifier,
+};
+```
+
+`None` 代表「使用周圍儲存格的樣式」。這讓小工具可以優雅地繼承樣式，並允許 `Block` 邊框使用一種樣式，而內部區域使用另一種樣式。
+
+## 色彩 {#colors}
+
+```verum
+public type Color is
+    | Reset
+    | Black   | DarkGrey
+    | Red     | DarkRed
+    | Green   | DarkGreen
+    | Yellow  | DarkYellow
+    | Blue    | DarkBlue
+    | Magenta | DarkMagenta
+    | Cyan    | DarkCyan
+    | White   | Grey
+    | Ansi256(Int)              // 0..255
+    | TrueColor(Rgb)
+    | FromHsl(Hsl);             // 在算繪時轉換為 Rgb
+```
+
+這十六種 ANSI 色彩是**變體**，而非 `Base16(Int)` 索引——`Color.DarkRed` 是一個建構子，而不是代表索引的常數。這裡也沒有 `Lab` 分支：`Lab` 是透過 `Rgb.to_lab()` 取得的獨立型別，專門用於感知運算，絕非要求終端機直接算繪的色彩。
+
+### 解析十六進位色碼 {#parsing-hex}
+
+```verum
+// from_hex 回傳 Maybe<Rgb>，因此請進行 unwrap 或模式比對 — 它不是 Result。
+Color.TrueColor(Rgb.from_hex(&"#1e90ff").unwrap())     // 明確寫法
+style.fg(hex("1e90ff"))                            // prelude 捷徑
+```
+
+### 漸層 {#gradients}
+
+```verum
+mount core.term.style.color_utils.hex_gradient;
+
+let stops = hex_gradient("#0066ff", "#ff00aa", 8);   // List<Rgb>，均勻分佈的 8 個色階
+```
+
+## 修飾符 {#modifiers}
+
+終端機屬性的位元集合（Bitset）：
+
+```
+BOLD            DIM            ITALIC
+UNDERLINED      DOUBLE_UNDERLINED    CURLY_UNDERLINED
+SLOW_BLINK      RAPID_BLINK
+REVERSED        HIDDEN
+CROSSED_OUT     OVERLINED
+```
+
+| 兩種寫法 | |
+|---|---|
+| `Style.new().bold().italic().fg(Color.Yellow)` | 簡寫鏈式呼叫 |
+| `Style.new().bold().underlined()` | 沒有其他形式：`add_modifier` 是 `Style` 的欄位（FIELD），而非方法 |
+
+`add_modifier` 指定要開啟的屬性，`sub_modifier` 則指定在與環境樣式合併時要明確關閉的屬性——在已套用粗體的區塊中暫時取消粗體時特別實用。
+
+## 感知降採樣 {#perceptual-downsampling}
+
+`TermCapabilities.color_profile` 會在啟動時偵測一次。您所請求的任何色彩——即使是 24-bit RGB——都會由 `adapt_color` 降階至該色彩設定檔：
+
+```mermaid
+flowchart LR
+    RGB["Rgb(31,144,255)"] --> LAB["CIELAB L*a*b*"]
+    LAB --> N["最接近的調色盤匹配"]
+    N --> Out["Base16 / Ansi256 / 直接透傳"]
+```
+
+CIELAB 步驟之所以重要，是因為在非常暗或高飽和度的輸入下，RGB 歐幾里得距離會得出令人尷尬的錯誤色彩查找結果（視覺上完全相同的兩種顏色在 RGB 空間可能相距甚遠，而兩種不同的顏色反而可能很接近）。CIELAB 的設計目標即是達到近似的感知均勻性。
+
+:::caution{title="無法強制指定色彩設定檔"}
+
+系統中沒有 `set_color_profile`。`Terminal` 在建構時會將 `color_profile` 固定為 `ColorProfile.TrueColor`（`core/term/render/frame.vr:81`），且僅公開讀取方法（GETTER）——位於第 154 行的 `t.color_profile() -> ColorProfile`。因此程式可以查詢目前正在哪種色彩設定檔下算繪，但無法自行選擇設定檔。
+
+若要進行開發或測試，請在使用點進行降階：讀取 `t.color_profile()` 並據此挑選自己的調色盤，或是透過針對目標色深建構的 `Style` 來算繪。目前尚未提供強制將終端機切換至 Base16 的功能。
+
+:::
+
+## 佈景主題 {#themes}
+
+`Theme` 將色彩指派給語意角色：
+
+```verum
+// 每個角色都是一個完整的 `Style`，而非單純的 `Color`：一個角色會同時攜帶
+// 前景、背景、底線色彩與修飾符，因此佈景主題可以在單一欄位中表達
+// 「次要文字為暗灰色斜體」。
+public type Theme is {
+    // 表面 (Surfaces)
+    surface: Style, surface_dim: Style, on_surface: Style,
+    // 互動元件 (Interactive)
+    primary: Style, on_primary: Style, secondary: Style, on_secondary: Style,
+    // 語意 (Semantic)
+    error: Style, warning: Style, success: Style, info: Style,
+    // 邊框 (Borders)
+    border: Style, border_focused: Style, divider: Style,
+    // 文字強調 (Text emphasis)
+    text: Style, text_dim: Style, text_muted: Style, text_highlight: Style,
+    // 選取 (Selection)
+    selection: Style, cursor: Style,
+};
+```
+
+此處沒有 `surface_alt`、`muted` 或 `accent`。最接近的名稱分別是 `surface_dim`、`text_muted` 與 `primary`，而 `on_*` 角色則定義了在彩色背景**之上**應繪製什麼樣式——這是僅靠三種名稱的調色盤所無法表達的配對關係。
+
+內建兩種佈景主題：`Theme.dark()` 與 `Theme.light()`。典型的應用程式會在兩者之間切換：
+
+```verum
+type Msg is ToggleTheme;
+
+fn update(&mut self, msg: Msg) -> Command<Msg> {
+    match msg {
+        ToggleTheme => {
+            self.theme = if self.theme == Theme.dark() { Theme.light() } else { Theme.dark() };
+            none()
+        }
+    }
+}
+
+fn view(&self, f: &mut Frame) {
+    let t = &self.theme;
+    Block.new()
+        .title("Dashboard")
+        .borders(Borders.ALL)
+        .style(Style.new().fg(t.border).bg(t.surface))
+        .render(f.size(), f.buffer);
+}
+```
+
+自訂佈景主題：
+
+```verum
+let corporate = Theme {
+    surface: Color.TrueColor(Rgb.new(18, 18, 24)),
+    primary: Color.TrueColor(Rgb.new(230, 230, 240)),
+    accent:  hex("00b4d8"),
+    ..Theme.dark()
+};
+```
+
+## 文字建構器 DSL {#the-text-builder-dsl}
+
+針對行內樣式區段，可省去撰寫 `Line.styled(...)` 的樣板程式碼：
+
+建構子為 `Line.from(spans)`——並沒有 `Line.new`——且區段型別為 `TextSpan`，而非 `Span`。
+
+```verum
+mount core.term.style.text_builder.*;
+mount core.term.widget.paragraph.{Line, TextSpan};
+
+let line = Line.from([
+    bold("Status: "),
+    green("online"),
+    TextSpan.raw(" ("),
+    italic("3 peers"),
+    TextSpan.raw(")"),
+]);
+```
+
+`bold` / `green` / `italic` 輔助函式會回傳 Tier 0 的 `TextSpan` 值。[文字建構器 DSL](/zh-tw/docs/stdlib/term/reference/api-style) 頁面記錄了其產生的修飾符與前景色彩的檢查方式。
+
+## 超連結 {#hyperlinks}
+
+```verum
+style.hyperlink("https://verum-lang.org")
+```
+
+底層使用 OSC 8 序列。不支援 OSC 8 的終端機將會忽略該序列並原封不動地算繪文字。

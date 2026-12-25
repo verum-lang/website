@@ -1,0 +1,203 @@
+---
+sidebar_position: 2
+title: O padrão Elm
+description: Model / update / view / subscriptions em Verum, com integração assíncrona completa.
+locale: "pt-br"
+canonicalId: "stdlib/term/concepts/elm-pattern"
+canonicalSha256: "076ce13202322195"
+slug: "/pt-br/docs/stdlib/term/concepts/elm-pattern"
+---
+
+# O padrão Elm em Verum {#the-elm-pattern-in-verum}
+
+O framework TUI do Verum é construído em torno da Arquitetura Elm (TEA): uma
+função pura de transição de estado, uma função pura de visualização e uma
+descrição reificada dos efeitos que o runtime deve executar. A TEA não é apenas
+uma escolha estilística — é o que permite ao framework oferecer concorrência
+estruturada, testes determinísticos e cancelamento seguro sem esforço extra.
+
+```mermaid
+flowchart LR
+    subgraph Runtime
+      E["Event<br/>Teclado / Mouse / Redimensionamento"] --> H["handle_event"]
+      H --> Msg
+      Msg --> U["update(self, msg)"]
+      U --> Cmd[Command]
+      U --> State[(Novo estado)]
+      Cmd --> Disp["dispatch<br/>Sync · Async · Tick · Batch · Sequence"]
+      Disp --> Msg
+      Sub["Subscription<br/>Interval · Stream · Signal"] --> Msg
+      State --> V[view]
+      V --> F[(Frame)]
+      F --> R[Renderizar]
+    end
+```
+
+## O protocolo `Model` {#the-model-protocol}
+
+```verum
+public type Model is protocol {
+    type Msg;
+
+    fn init(&self) -> Command<Self.Msg> { none() }
+    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(&self, frame: &mut Frame);
+    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
+    fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(&mut self) {}
+};
+```
+
+Apenas `update` e `view` são obrigatórios. Os demais possuem implementações
+padrão sensatas.
+
+### `init` {#init}
+
+Retorna o primeiro `Command` a ser despachado na inicialização. Use-o para
+carregar estado persistido, aquecer caches ou registrar um tick inicial único de
+boas-vindas.
+
+### `update` {#update}
+
+Deve ser **puro**. Dado um `Msg`, atualize `self` e retorne um `Command`
+descrevendo *o que o runtime deve fazer em seguida*. Não realize E/S aqui;
+reifique-a como `Command.Async(future)` ou `Command.Tick(duration, msg)`.
+
+### `view` {#view}
+
+Deve ser **puro** e **determinístico** em `self`. Chamado no máximo uma vez por
+frame; sem mutação fora do `Frame` fornecido.
+
+### `handle_event` {#handleevent}
+
+Mapeia um `Event` de baixo nível em um `Msg` de alto nível. Retorne `None` para
+ignorar o evento. Este método também é o lugar certo para filtrar eventos que
+não interessam — por exemplo, retornar `None` para `Event.Mouse(_)` quando sua
+aplicação usa apenas teclado.
+
+### `subscriptions` {#subscriptions}
+
+Descreve declarativamente fontes de mensagens que o runtime deve manter ativas
+para você: temporizadores, streams, tratadores de sinal. Cada `Subscription`
+retornada é elevada a uma tarefa destacada que observa o `CancellationToken`
+global.
+
+### `on_quit` {#onquit}
+
+Invocado depois que o loop de eventos termina e antes de o terminal ser
+restaurado. Use-o para descarregar estado em disco, registrar um resumo final,
+etc.
+
+## Comandos — efeitos de saída {#commands-out-going-effects}
+
+```verum
+public type Command<Msg> is
+    | Noop
+    | Perform(fn() -> Msg)                          // thunk síncrono
+    | Async(Heap<dyn AppFuture<Msg>>)         // future assíncrono
+    | Batch(List<Command<Msg>>)                     // fan-out paralelo
+    | Sequence(List<Command<Msg>>)                  // cadeia serial
+    | Tick(Duration, fn() -> Msg)                   // thunk atrasado
+    | Quit;                                         // encerrar runtime
+```
+
+### Construtores {#builders}
+
+| Fábrica | Exemplo |
+|---|---|
+| `none()` | `none()` |
+| `perform(thunk)` | `perform(\|\| Msg.Loaded(read_file()))` |
+| `task(fut)` | `task(async { fetch(url).await })` |
+| `batch([a, b])` | dispara ambos em paralelo |
+| `sequence([a, b])` | `a` conclui antes de `b` começar |
+| `tick(Duration.from_millis(500), \|\| Msg.Timeout)` | disparo único |
+| `quit()` | encerramento gracioso |
+
+### Combinadores {#combinators}
+
+`Command` fornece uma DSL em estilo aplicativo:
+
+```verum
+let c = task(load_profile())
+    .and(task(load_friends()))          // fan-out
+    .then(perform(|| Msg.Ready));       // serial
+```
+
+`and` absorve `Noop` e achata `Batch`es aninhados; `then` achata `Sequence`s
+aninhadas. Ambos preservam a semântica de ordenação.
+
+## Assinaturas — streams de entrada {#subscriptions-incoming-streams}
+
+```verum
+public type Subscription<Msg> is
+    | None
+    | Interval(Duration, fn() -> Msg)
+    | Every(Duration, fn(Instant) -> Msg)
+    | Once(Duration, fn() -> Msg)
+    | StreamSub(Heap<dyn AppStream<Msg>>)
+    | Batch(List<Subscription<Msg>>);
+```
+
+Para um tick de animação a cada 60 ms, passe um callback do tipo `fn() -> Msg`
+para `interval(Duration.from_millis(60), on_tick)`.
+Para combinar um relógio e um observador de sistema de arquivos, passe o stream
+com posse do observador para a assinatura.
+
+```verum
+fn clock_and_watcher<Msg>(
+    watcher: Heap<dyn Stream<Item = Msg>>,
+    on_clock: fn(Instant) -> Msg,
+) -> Subscription<Msg> {
+    sub_batch([
+        every(Duration.from_secs(1), on_clock),
+        sub_from_stream(watcher),
+    ])
+}
+```
+
+## Modelo de execução {#execution-model}
+
+Internamente, `run(model)` executa `block_on(run_async(model))`. A versão
+assíncrona cria um `CancellationTokenSource`, um canal MPSC ilimitado de `Msg`,
+inicia o comando inicial no runtime e entra no loop de eventos:
+
+```mermaid
+flowchart LR
+    R[Renderizar] --> D[Drenar<br/>try_recv ×N]
+    D --> P[Sondagem de eventos<br/>orçamento de 16ms]
+    P --> R
+    P --> U[update em Event→Msg]
+    U --> Disp[Despachar Cmd]
+    Disp --> D
+```
+
+A drenagem é limitada por tick (padrão de 64 mensagens) para evitar que uma
+enxurrada de mensagens impeça a renderização. O orçamento de frame tem como
+padrão 16 ms (≈ 60 FPS).
+
+Ao sair — `Command.Quit`, `Ctrl+C` ou uma exceção em `view` — o runtime:
+
+1. cancela o `CancellationToken` (todas as assinaturas e comandos assíncronos
+   despertam e observam o cancelamento na verificação seguinte);
+2. invoca `model.on_quit()`;
+3. restaura o estado do terminal (sai da tela alternativa, desativa o modo raw e
+   exibe o cursor);
+4. retorna o `IoResult<()>` do loop para o chamador.
+
+## Testando `update` {#testing-update}
+
+Como `update` é puro, testes unitários são triviais:
+
+```verum
+@test
+fn increments_counter() {
+    let mut m = CounterModel { counter: 0 };
+    let cmd = m.update(Msg.Increment);
+    assert_eq(m.counter, 1);
+    assert(cmd.is_noop());
+}
+```
+
+A função `view` é igualmente testável contra um `Frame`/`Buffer` simulado.
+Testes de snapshot comparam o `Buffer.to_lines()` resultante com uma saída
+esperada versionada — consulte o [guia de testes](../guides/testing-tui.md).

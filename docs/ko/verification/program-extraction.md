@@ -1,0 +1,419 @@
+---
+sidebar_position: 14
+title: "프로그램 추출"
+description: "realize=를 통한 네이티브 바인딩 래퍼와 함께 구성적 증명을 실행 가능한 코드(Verum / OCaml / Lean / Coq)로 커리-하워드 리프팅합니다."
+locale: "ko"
+canonicalId: "verification/program-extraction"
+canonicalSha256: "1a1cc38e8f8c9352"
+slug: "/ko/docs/verification/program-extraction"
+---
+
+# 프로그램 추출 {#program-extraction}
+
+`verum extract`는 프로젝트 내의 모든 `@extract` / `@extract_witness` /
+`@extract_contract` 마커를 순회하여 표시된 각 선언의 **계산적 내용(computational content)**을
+실행 가능한 대상 언어 코드로 방출합니다. 이는 `verum export`(외부 증명기에서 재검사할 수 있도록
+*증명 인증서*를 방출)의 운영상 보완 기능이며, 두 기능이 함께 Verum에서 외부 환경으로 이어지는
+전체 인터페이스를 구성합니다.
+
+## 1. 이론적 토대 — 커리-하워드 대응 {#1-theoretical-underpinning-the-curry-howard-correspondence}
+
+*증명*과 *프로그램*을 동일시하는 타입 이론의 기초적 원리가 추출을 가능하게 합니다:
+
+```text
+                  논리 측                       계산 측
+      ----------------------------       ------------------------------
+      명제                A              타입                      A
+      A의 증명            a : A          타입 A의 항               a : A
+      함의                A → B          함수 타입                 A → B
+      연언                A ∧ B          곱 타입                   A × B
+      선언                A ∨ B          합 타입                   A + B
+      전칭 한정자         ∀ x:A. P(x)    의존 함수            Π x:A. P(x)
+      존재 한정자         ∃ x:A. P(x)    의존 쌍              Σ x:A. P(x)
+      부정                ¬A             ⊥로의 함수                A → Empty
+      동치 (HoTT)         a = b          경로 타입                 Path<A>(a,b)
+      정제                {x:A | P(x)}   Bool 위의 시그마          Σ x:A. P(x)
+```
+
+따라서 `∀x. ∃y. P(x, y)`의 증명은 임의의 `x`가 주어졌을 때 `y`와 `P(x, y)`가 성립한다는 증거를
+모두 생성하는 함수입니다. 여기서 *계산적 내용*은 함수 `λ x → y` 자체이며,
+나머지는 모두 검증기의 증거입니다.
+
+`verum extract`는 증거를 버리거나(`@extract` / `@extract_witness`)
+런타임 계약으로 보존한 뒤(`@extract_contract`), 선택한 대상 언어로 함수를 방출합니다.
+
+### 실무에서 이것이 중요한 이유 {#why-this-matters-in-practice}
+
+- 프로덕션에 배포되는 코드는 Verum의 검증기에서 *이미 정확성이 증명된* 코드입니다.
+  추출은 별도의 증명 단계가 아니라 검증된 항을 실행 가능한 표면으로 투영하는 것입니다.
+- 추출된 코드는 런타임에 Verum에 의존하지 않습니다. OCaml / Lean / Coq을 컴파일하거나
+  Verum을 직접 실행하는 모든 환경에 배포할 수 있습니다.
+- 버그 표면이 *로어러(lowerer)*, *대상 컴파일러*, 그리고 *런타임*으로 축소되며,
+  이들 중 어느 것도 증명 TCB(신뢰 컴퓨팅 기반)에 포함되지 않습니다.
+
+## 2. 세 가지 추출 모드 {#2-the-three-extraction-modes}
+
+| 마커 | 방출되는 내용 | 전형적인 용도 |
+|--------|-------------------|-------------|
+| `@extract` | 전체 함수 본문 또는 증명 항 | 검증된 사전/사후 조건을 갖춘 구체적 알고리즘 |
+| `@extract_witness` | 존재 증인(witness)만 추출 | 구성적 존재 증명 (결정 절차) |
+| `@extract_contract` | 함수 본문 + 정제 기반 런타임 계약 | FFI / 타입 검증 수준이 낮은 경계를 넘는 코드 |
+
+각 마커는 다음을 인자로 받습니다:
+
+- 선택적 위치 인자 **대상(target)**: `verum`(기본값), `ocaml`,
+  `lean`, 또는 `coq`.
+- 본문을 합성하는 대신 직접 작성한 네이티브 함수에 위임하는
+  선택적 **`realize="<fn_name>"`** 키워드.
+
+단일 선언에 여러 `@extract` 마커를 붙일 수 있으며, 각 마커는 해당 대상의 디렉터리에
+별도의 파일을 방출합니다.
+
+### 2.1 `@extract` — 전체 본문 추출 {#2-1-extract-full-body-extraction}
+
+함수나 정리에 실행 가능한 코드로 얻고자 하는 의미 있는 계산적 내용이 있을 때 사용합니다:
+
+```verum
+@extract
+public fn factorial(n: Int { n >= 0 }) -> Int { result >= 1 } {
+    if n == 0 { 1 } else { n * factorial(n - 1) }
+}
+```
+
+`verum extract` 실행 후 생성된 `extracted/factorial.vr`은 `verum check`를 통해
+다시 유효성 검사를 통과하며, 대상을 `lean`으로 바꾸면 `lake`에서 재검사되는 Lean 4 파일을 얻습니다.
+
+### 2.2 `@extract_witness` — 증인 전용 추출 {#2-2-extractwitness-witness-only-extraction}
+
+값의 *존재* 자체가 증명이고, 하위 단계에서는 값 자체만 필요할 때 사용합니다.
+증명 의무는 Verum 검증 사다리(verification ladder)에서 해소되며, 대상 파일에 다시 방출되지 않습니다.
+
+```verum
+@extract_witness(coq)
+public theorem isqrt(n: Int { n >= 0 }) -> Int
+    where (Int { result * result <= n &&
+                            (result + 1) * (result + 1) > n })
+{
+    proof by induction(n) ...
+}
+```
+
+Coq 출력은 정수 제곱근을 반환하는 단일 `Definition`이며,
+`where` 절 의무는 Verum 증명 코퍼스에 남습니다.
+
+### 2.3 `@extract_contract` — 계약 보존 추출 {#2-3-extractcontract-contract-preserving-extraction}
+
+런타임에 정제 조건이 핵심 역할을 하는 경우 — 주로 FFI 경계나 소비자가 검증기를 실행할 수 없는
+환경에서 사용합니다:
+
+```verum
+@extract_contract(ocaml)
+public fn safe_divide(
+    a: Int,
+    b: Int { b != 0 }
+) -> Int { a / b }
+```
+
+OCaml 출력은 계약 위반 시 발동하는 단언문(assertion)으로 본문을 보호합니다.
+`_contract`가 없는 `@extract` 방출에서는 정제 조건이 소거되지만, `_contract` 형태는 안전망을 유지합니다.
+
+## 3. 대상 언어 및 대상별 규약 {#3-targets-and-per-target-conventions}
+
+| 대상 | 확장자 | 주석 | 블록 구문 | 모듈 형태 |
+|--------|-----------|---------|--------------|--------------|
+| `verum` | `.vr` | `//` | `{ … }` | `verum check`로 재검사 |
+| `ocaml` | `.ml` | `(* … *)` | `let x () = …` | `dune build` / OCaml 5.x |
+| `lean` | `.lean` | `--` / `/-- … -/` | `def x : Unit := …` | `lake build` / Lean 4 |
+| `coq` | `.v` | `(* … *)` | `Definition x := … .` | `coqc` / Coq 8.x |
+
+출력 경로의 기본값은 `<project>/extracted/<decl-name>.<ext>`이며,
+`--output <dir>`로 재정의할 수 있습니다.
+
+### 3.1 지원 범위 매트릭스 {#3-1-coverage-matrix}
+
+OCaml / Lean / Coq 로어러는 *설계상 부분 지원(partial-coverage)* 방식입니다.
+즉, 순수 함수형 코어는 관용적으로 변환하고 어휘 범위를 벗어나는 형태에 대해서는
+메타데이터 주석 스캐폴드로 폴백합니다. `verum` 대상은 구조적(시그니처 + 본문 그대로)이며
+`verum check`가 허용하는 모든 것을 지원합니다.
+
+| 구문 | Verum | OCaml | Lean 4 | Coq |
+|-----------|:-----:|:-----:|:------:|:---:|
+| 리터럴 (Int, Bool, Char, Text, Float) | ✓ | ✓ | ✓ | ✓ |
+| 변수 / 경로 | ✓ | ✓ (맹글링됨) | ✓ | ✓ |
+| 이항 연산 (+ − * / %) | ✓ | ✓ | ✓ | ✓ (mod) |
+| 비교 (== != < ≤ > ≥) | ✓ | ✓ | ✓ | ✓ (`=?`,`<?`) |
+| 비트 연산 (&, \|, ^, <<, >>) | ✓ | `land` / `lor` / 등 | `&&&` / `\|\|\|` | ✗ (접두사만 지원) |
+| 논리 연산 && / \|\| | ✓ | ✓ | ✓ | `andb` / `orb` |
+| 연결 `++` | ✓ | `@` | `++` | `++` |
+| 단항 연산 `-` / `!` | ✓ | ✓ | ✓ | `negb` |
+| `let x = e in body` | ✓ | ✓ | `let x := e; body` | `let x := e in body` |
+| `if-then-else` | ✓ | ✓ | ✓ | ✓ |
+| 함수 호출 | ✓ | ✓ | ✓ | ✓ |
+| 메서드 호출 `recv.m(args)` | ✓ | `(m recv args)` | `(recv.m args)` | `(m recv args)` |
+| 필드 접근 `recv.field` | ✓ | `recv.field` | `recv.field` | `(field recv)` |
+| 파이프라인 `\|>` | ✓ | ✓ (네이티브) | ✓ (네이티브) | `(f x)` (재작성) |
+| 튜플 `(a, b)` | ✓ | ✓ | ✓ | ✓ |
+| 튜플 인덱스 `t.0` / `t.1` | ✓ | `fst`/`snd` | `t.fst`/`t.snd` | `fst`/`snd` |
+| 인덱스 `arr[i]` | ✓ | `Array.get` | `arr[i]!` | ✗ (기본값 필요) |
+| Null 병합 `a ?? b` | ✓ | Option 매치 | `some` 매치 | `Some` 매치 |
+| Match 표현식 | ✓ | ✓ | ✓ | ✓ |
+| 클로저 `\|x, y\| e` | ✓ | `fun x y -> e` | `fun x y => e` | `fun x y => e` |
+| Match 분기 가드 | ✓ | ✗ | ✗ | ✗ |
+| `async` / `move` / 컨텍스트를 포함한 클로저 | ✓ | ✗ | ✗ | ✗ |
+| `<T>`가 포함된 제네릭 메서드 | ✓ | ✗ | ✗ | ✗ |
+| `for` / `while` / `loop` | ✓ | ✗ | ✗ | ✗ |
+| 가변성(Mutation), async, await | ✓ | ✗ | ✗ | ✗ |
+| 레코드 패턴 / 슬라이스 / 범위 | ✓ | ✗ | ✗ | ✗ |
+
+하위 형태가 지원되지 않으면 로어러는 `None`을 반환하고, 방출기는 수동 번역을 위해
+원본 Verum 소스를 담은 메타데이터 주석으로 폴백합니다:
+
+```ocaml
+(* @extracted body (Verum source — lowering pending):
+public fn run(state: &mut State) {
+    state.tick();
+    if state.done() { return; }
+    run(state)
+}
+*)
+let run () = (* body pending *) ()
+```
+
+이를 통해 잘못된 코드를 조용히 방출하지 않으면서도 파일이 구조적으로 정형(스텁으로 컴파일 가능)을 유지하도록 합니다.
+
+### 3.2 식별자 맹글링 {#3-2-identifier-mangling}
+
+OCaml은 Verum보다 엄격한 식별자 규칙을 갖습니다:
+
+- 영숫자 + 밑줄로 구성된 Verum 식별자는 OCaml에서도 이미 유효합니다.
+- 숫자로 시작하는 Verum 이름 앞에는 `_`가 붙습니다 (예: `1foo` → `_1foo`).
+- 사용자 정의 이름의 영숫자가 아닌 문자는 `_`로 매핑됩니다 (예: `plus.comm` → `plus_comm`).
+- 대문자로 시작하는 이름은 보존됩니다 (OCaml은 이를 배리언트 생성자로 허용합니다).
+
+Lean과 Coq은 Verum 렉서가 허용하는 식별자에 대해 맹글링을 요구하지 않습니다.
+
+### 3.3 문자열 이스케이프 {#3-3-string-escaping}
+
+각 대상의 따옴표 및 이스케이프 규약이 준수됩니다:
+
+| 대상 | `"` | `\` | 줄바꿈 | 비ASCII |
+|--------|-----|-----|---------|-----------|
+| OCaml  | `\"` | `\\` | `\n` | 그대로 통과 (UTF-8) |
+| Lean   | `\"` | `\\` | `\n` | 그대로 통과 (UTF-8) |
+| Coq    | `""` | 그대로 통과 | 그대로 통과 | 그대로 통과 |
+
+## 4. `realize="<fn_name>"` 지시어 {#4-the-realize-directive}
+
+`realize=`는 본문 합성 경로를 단락(short-circuit)시킵니다. 증명 항을 로어링하는 대신,
+방출기는 지정된 네이티브 함수에 위임하는 얇은 래퍼를 생성합니다. 검증된 표면 시그니처는
+보존되며, 본문은 단일 위임 호출이 됩니다.
+
+이는 경계에서 증명 검사된 타입을 잃지 않으면서도, 검증된 명세를 런타임 인트린식(intrinsic),
+외부 시스템 콜 래퍼, 또는 직접 작성한 SIMD/어셈블리 프리미티브에 바인딩하는 표준 패턴입니다.
+
+### 4.1 사용 시기 {#4-1-when-to-use-it}
+
+- 증명이 다른 런타임(libc, OpenSSL, 하드웨어 인트린식)에 이미 존재하는 프리미티브의 *계약*을 포착할 때.
+- Verum 본문이 의도된 런타임 경로가 아닌 플레이스홀더 또는 의사코드일 때.
+- 검증기가 호출 지점에서 정제 조건을 강제하기를 원하지만, 실제 계산은 직접 튜닝된 구현을 실행해야 할 때.
+
+### 4.2 대상별 래퍼 형태 {#4-2-per-target-wrapper-shapes}
+
+| 대상 | 래퍼 |
+|--------|---------|
+| Verum  | `@extracted public fn name(...) { native_fn() }` |
+| OCaml  | `let name () = native_fn ()` |
+| Lean   | `def name : Unit := native_fn ()` |
+| Coq    | `Definition name := native_fn tt.` |
+
+### 4.3 실전 예제 — X25519 바인딩 {#4-3-worked-example-x25519-binding}
+
+```verum
+// `core/security/ecc/x25519.vr`은 X25519 스칼라 곱셈에 대한 검증된
+// 표면을 제공합니다. 실제 점 연산은 런타임 인트린식
+// `verum.x25519.scalar_mult`가 제공하며, 런타임은 대상별로 이를 선택합니다
+// (기본값 fiat-crypto, 지원되는 CPU에서는 하드웨어 AES 변형 사용).
+
+@extract(realize = "verum_runtime_x25519_scalar_mult")
+public fn x25519_scalar_mult(
+    scalar: [Byte; 32],
+    u:      [Byte; 32]
+) -> [Byte; 32] {
+    // 본문은 플레이스홀더입니다 — 추출 시점에 realize 바인딩이 대체합니다.
+    // 검증기는 여전히 표면의 타입을 검사하므로, 호출자는 Verum 내 참조 포트 비용을
+    // 지불하지 않고도 증명 검사된 시그니처를 얻습니다.
+    ...
+}
+```
+
+`verum extract` 실행 후 OCaml 출력은 다음과 같습니다:
+
+```ocaml
+(* Extracted by `verum extract` (no body — signature-only scaffold) *)
+(* Source declaration: x25519_scalar_mult :: src/main.vr            *)
+(* Extraction kind:    @extract(verum)                              *)
+(* Realize binding: delegates to native `verum_runtime_x25519_scalar_mult`. *)
+(* @extracted (realize) *)
+let x25519_scalar_mult () = verum_runtime_x25519_scalar_mult ()
+```
+
+명시적 대상과 `realize=`를 결합할 수도 있습니다:
+
+```verum
+@extract(coq, realize = "ext_decode")
+public fn decode(input: List<Byte>) -> Result<Frame, Error> { ... }
+```
+
+### 4.4 다중 대상, 단일 바인딩 {#4-4-multiple-targets-one-binding}
+
+`@extract` 마커를 중첩하여 단일 realize 바인딩을 여러 대상 제품군으로 확장할 수 있습니다:
+
+```verum
+@extract(ocaml, realize = "verum_runtime_blake3")
+@extract(lean,  realize = "Verum.Runtime.blake3")
+@extract(coq,   realize = "blake3_extern")
+public fn blake3(input: List<Byte>) -> [Byte; 32] { ... }
+```
+
+## 5. CLI 워크플로 — `verum extract` {#5-cli-workflow}
+
+```text
+verum extract [<file.vr>] [--output <dir>]
+```
+
+| 인자 | 의미 |
+|----------|---------|
+| (인자 없음) | 매니페스트 디렉터리 아래의 모든 `.vr` 순회 |
+| `<file.vr>` | 지정된 파일만 스캔 |
+| `--output <dir>` | `<dir>/`에 기록 (기본값 `extracted/`) |
+
+종료 코드:
+
+- `0` — 끝까지 실행 완료 (마커를 찾지 못한 경우에도 해당하며, 그 경우 `info: no @extract markers found` 메시지가 출력됩니다).
+- 0이 아닌 값 — IO 오류, 파싱 오류 또는 심각한 CLI 인자 오류.
+
+이 CLI는 증분 친화적입니다. 변경되지 않은 소스에서 다시 실행하면 바이트 단위로 동일한 출력을 다시 방출합니다
+(파일 순회와 방출되는 스캐폴드 모두 결정론적 순서 보장). 일반적인 `make` 스타일의 의존성으로 빌드 그래프에 연결하십시오.
+
+## 6. 감사 추적과 신뢰 경계 {#6-audit-trail-and-trusted-boundary}
+
+방출되는 모든 파일에는 다음을 명시하는 헤더가 포함됩니다:
+
+1. 추출 종류 (`@extract` / `@extract_witness` / `@extract_contract`).
+2. 대상 언어.
+3. 선언이 유래한 소스 `.vr` 파일.
+4. `realize=` 바인딩 적용 여부 및 바인딩된 네이티브 함수 이름.
+5. 본문 로어링 성공 여부 또는 메타데이터 주석 스캐폴드 폴백 여부.
+
+이 다섯 줄은 안정적이고 기계 판독이 가능하며, 하위 감사자가 `grep`으로 검색할 수 있도록 설계되었습니다:
+
+```text
+$ grep -r "Realize binding:" extracted/
+extracted/x25519_scalar_mult.ml: (* Realize binding: delegates to native `verum_runtime_x25519_scalar_mult`. *)
+extracted/blake3.lean:           -- Realize binding: delegates to native `Verum.Runtime.blake3`.
+```
+
+Realize 바인딩은 신뢰 경계의 일부입니다. 검증기는 네이티브 구현이 아니라 *표면*을 증명했습니다.
+공급망 감사에서 이를 명시적으로 추적하십시오.
+
+## 7. 비교 — extract 대 export {#7-comparison-extract-vs-export}
+
+| 기준 | `verum extract` | `verum export` |
+|------|-----------------|----------------|
+| 출력 | 실행 가능한 코드 | 증명 인증서 |
+| 기본 대상 | Verum (재검사 가능) | 없음 (`--to` 필수 전달) |
+| 대상 목록 | verum / ocaml / lean / coq | dedukti / coq / lean / agda / metamath / owl2-fs |
+| 선언별 드라이버 | `@extract*` 타입 어트리뷰트 | 모든 axiom / theorem / lemma / corollary 순회 |
+| 출력 디렉터리 | `extracted/` | `certificates/<format>/` |
+| 대상에서 재검사 | 예 (Verum), 부분적 (기타) | 예 — 재검사가 목적임 |
+| `realize=` 지원 | 예 | 아니오 |
+
+**실행 가능한 코드**가 필요하면 `extract`를 사용하고,
+**재검사 가능한 증명 아티팩트**가 필요하면 `export`를 사용하십시오.
+
+## 8. 일반적인 패턴과 레시피 {#8-common-patterns-and-recipes}
+
+### 8.1 다중 증명기 증명 코퍼스 배포 {#8-1-multi-prover-proof-corpus-deployment}
+
+`@extract` 마커를 중첩하여 동일한 검증된 정의를 다중 증명기 증명 코퍼스에 배포합니다:
+
+```verum
+@extract(verum)
+@extract(coq)
+@extract(lean)
+public theorem div_uniqueness(
+    a: Int,
+    b: Int { b != 0 }
+) -> Int { a / b }
+```
+
+CI 파이프라인:
+
+```bash
+verum extract --output build/extracted
+coqc build/extracted/div_uniqueness.v
+lake build build/extracted/div_uniqueness.lean
+verum check build/extracted/div_uniqueness.vr
+```
+
+### 8.2 정제 보존 FFI 내보내기 {#8-2-refinement-preserving-ffi-export}
+
+소비자가 검증기를 실행할 수 없을 때는 `@extract_contract`를 사용하여 정제 조건이 런타임 검사가 되도록 합니다:
+
+```verum
+@extract_contract(ocaml)
+public fn rope_index(
+    r: Rope,
+    i: Int { 0 <= i && i < r.len() }
+) -> Char { r.char_at(i) }
+```
+
+OCaml 파일은 런타임에 경계를 단언하므로, 타입 검증 수준이 낮은 환경의 호출자는
+미정의 동작(UB) 대신 명확한 패닉을 얻게 됩니다.
+
+### 8.3 검증된 명세, 직접 튜닝된 구현 {#8-3-verified-spec-hand-tuned-implementation}
+
+증명 검사된 시그니처를 잃지 않으면서 검증된 표면을 직접 튜닝된 루틴에 고정합니다:
+
+```verum
+@extract(realize = "blake3_simd")
+public fn blake3(input: List<Byte>) -> [Byte; 32] {
+    // Verum 본문은 사후 조건을 증명하며, realize 바인딩은
+    // 런타임 호출을 SIMD 프리미티브로 라우팅합니다.
+    ...
+}
+```
+
+### 8.4 선택적 추출 {#8-4-selective-extraction}
+
+단일 파일만 순회합니다:
+
+```bash
+verum extract src/crypto/spec.vr --output build/crypto-extracted
+```
+
+전체 프로젝트 순회가 과도한 긴밀한 내부 CI 루프에 유용합니다.
+
+## 9. 흔한 함정 {#9-common-pitfalls}
+
+- **로어러 폴백은 실패가 아닙니다.** OCaml/Lean/Coq 출력의 메타데이터 주석 스캐폴드는
+  해당 구문이 부분 지원 하위 집합을 벗어났음을 의미하며, 검증된 Verum 소스는 주석에 보존됩니다.
+  수동으로 번역하거나 Verum 대상을 유지하십시오.
+- **`realize=`는 본문 로어링을 완전히 건너뜁니다.** `realize="..."`를 설정하면
+  본문은 무조건 위임 래퍼로 대체되며 로어러는 전혀 참조되지 않습니다.
+  명시적으로 바인딩을 *원할 때*에만 사용하십시오.
+- **대상 구문은 문자 그대로의 Verum이 아니라 대상 언어의 관용적 표현입니다.**
+  `Eq`는 OCaml에서 `=`, Lean에서 `==`(결정 가능한 런타임 동치), Coq에서 `=?`(mathcomp Bool 동치)로 로어링됩니다.
+  특정 표면에 의존하기 전에 §3.1의 지원 범위 표를 읽으십시오.
+- **맹글링된 식별자.** OCaml 출력은 `plus.comm`을 `plus_comm`으로 맹글링합니다.
+  외부 Coq/Lean에서 추출된 이름을 참조하는 경우 맹글링된 형태를 사용하십시오.
+- **Match 가드는 폴백됩니다.** `when` 가드가 있는 `match` 분기는 로어러에서 `None`을 반환합니다(우아한 폴백).
+  부분 로어러가 처리할 수 있도록 본문 내부에서 중첩된 `if`로 재구성하십시오.
+
+## 10. 참고 항목 {#10-see-also}
+
+- **[레퍼런스 → 어트리뷰트 레지스트리](/ko/docs/reference/attribute-registry#program-extraction)** — 전체 어트리뷰트 표.
+- **[레퍼런스 → CLI 명령](/ko/docs/reference/cli-commands#verum-extract-file-output-dir)** — 플래그 레퍼런스.
+- **[검증 → 증명 내보내기](/ko/docs/verification/proof-export)** — (프로그램 내용이 아닌) *증명 인증서* 내보내기.
+- **[검증 → CLI 워크플로](/ko/docs/verification/cli-workflow)** — 전체 검증 CLI 인터페이스.
+- **[언어 → 어트리뷰트](/ko/docs/language/attributes)** — 어트리뷰트 사용 수준 가이드.

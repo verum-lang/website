@@ -1,0 +1,199 @@
+---
+sidebar_position: 3
+title: 最佳實務
+description: 標準程式庫與生產環境 Verum 程式碼共同收斂出的慣用模式。
+locale: "zh-tw"
+canonicalId: "guides/best-practices"
+canonicalSha256: "d214b10ea179bef4"
+slug: "/zh-tw/docs/guides/best-practices"
+---
+
+# 最佳實務 {#best-practices}
+
+資深開發者共同收斂出的慣用法與組織原則。簡潔、有明確立場，並附上原因說明。
+
+## 先為領域建模，再為資料建模 {#model-your-domain-then-your-data}
+
+Verum 提供精化型別、和型別、記錄與新類型（newtype）。在塑造新領域時，請依以下順序選用：
+
+1. **精化型別**用來捕捉不變量：`Port is Int { 1..=65535 }`、
+   `NonEmpty<T> is List<T> { self.len() > 0 }`。
+2. **和型別**用來捕捉必須窮舉處理的互斥選項：
+   `type Outcome is Success(Data) | Failure(Reason)`。
+3. **記錄**用來將具名欄位打包：`type User is { id, name, email }`。
+4. **新類型**用來區分結構相同的原始型別：
+   `type UserId is (Int) { self > 0 }`。
+
+只要新類型能勝任，就不要直接使用普通的 `Int` 或 `Text`。
+
+## 讓無效狀態無法被表示 {#make-invalid-states-unrepresentable}
+
+編譯器只能防範你已寫入型別中的錯誤。將防禦性的執行期檢查，替換為型別層級的編碼：
+
+```verum
+// 較弱——每個呼叫端都必須記得檢查
+fn process(user: User, is_authenticated: Bool) { ... }
+
+// 較強——型別本身就代表檢查已完成
+fn process(user: AuthenticatedUser) { ... }
+```
+
+## 保持精化條件精簡 {#keep-refinements-small}
+
+簡短且可判定的述詞僅需花費 SMT 求解器幾毫秒；包含量詞、字串處理與跨參數參考的複雜述詞則可能耗費數秒。若精化條件變得龐大，請抽取出具名的純粹輔助述詞——這能重用證明片段並大幅加速求解器。
+
+## 從 `@verify(static)` 起步，並在有價值處升級 {#start-with-verify-static-upgrade-where-it-pays}
+
+每個函式都能免費獲得靜態驗證。當契約真正對數值進行推論時，再使用 `@verify(formal)`。對於安全關鍵程式碼（如密碼學、協定不變量、核心），則使用 `@verify(thorough)`。
+
+## 優先採用結構化並行 {#prefer-structured-concurrency}
+
+任何應在呼叫端回傳前完成的 `spawn`，都應置於 `nursery` 之內。射後不理的任務（指標發佈器、長期執行的迴圈）則應歸屬於 `Supervisor` 管理。單純的裸 `spawn` 僅適用於生命週期極短、「現在去執行就好，我們不在乎結果」的工作。
+
+## 讓上下文成為型別簽章的一部分 {#make-contexts-part-of-the-type-signature}
+
+如果你的函式使用 `Database`，請明確宣告：`using [Database]`。不要將其隱藏在「全域設定」背後。編譯器會跨 `spawn` 與 `.await` 自動傳播該宣告；測試時無需任何模擬（mocking）框架即可透過 `provide` 提供模擬實作。
+
+將常見的上下文集合群組為 `using Name = [...]`：
+
+```verum
+using WebRequest = [Database, Logger, Cache, Clock, Metrics];
+
+fn handle(req: Request) -> Response using [WebRequest] { ... }
+```
+
+## 優先選擇 `&T`，其次 `&checked T`，最後才是 `&unsafe T` {#prefer-t-to-checked-t-to-unsafe-t}
+
+- **預設使用 `&T`。** 逃逸分析會自動提升大多數的參考。
+- **僅在連 1.2–1.7 ns 都至關重要時才明確要求 `&checked T`**，並由編譯器證明你可以安全略過檢查。
+- **只有在需要 FFI 或底層原語時才使用 `&unsafe T`**；且必須搭配 `// SAFETY: ...` 註解說明。
+
+## 回傳 `Result<T, E>`，並使用 `?` 傳播錯誤 {#return-result-propagate-with}
+
+不要在可恢復的錯誤上觸發 panic。面對無效輸入就 panic 的程式庫，遠比回傳 `Result` 的程式庫更難組合。
+
+## 在程式庫邊界使用具型別的錯誤列舉 {#use-typed-error-enums-for-library-boundaries}
+
+```verum
+type ApiError is
+    | NotFound
+    | Unauthorized
+    | RateLimited { retry_after: Duration }
+    | Upstream(Error);
+```
+
+呼叫端可以精確地進行 `match`；下游的變更也不會破壞呼叫端的錯誤處理邏輯。
+
+## 擁抱 `Maybe`，取代哨兵值 {#embrace-maybe-over-sentinel-values}
+
+使用 `Maybe.None` 比使用 `-1`、`""` 或 `List.new()` 作為佔位值更為清晰。編譯器會強制要求處理缺值情況；而哨兵值則容易隨著時間腐化出錯。
+
+## 保持函式簡短；毫不留情地萃取輔助函式 {#keep-functions-short-extract-ruthlessly}
+
+Verum 詳盡的型別簽章會讓冗長的函式顯得笨重。這是一項刻意設計的特性——它促使你將邏輯拆分為小巧、可組合的單元。致力於撰寫契約清晰直觀的函式，讓型別系統本身成為文件。
+
+## 優先使用迭代器而非索引迴圈 {#prefer-iterators-to-index-based-loops}
+
+```verum
+// 不建議
+let mut i = 0;
+while i < xs.len() {
+    process(&xs[i]);
+    i += 1;
+}
+
+// 建議
+for x in xs.iter() {
+    process(x);
+}
+```
+
+迭代器易於組合、具備邊界安全性，且無須重構即可直接切換為平行或惰性求值變體。
+
+## 在受測程式碼旁撰寫 `@test` {#write-test-near-the-code-under-test}
+
+使用 `@test` 的單元測試應位於受測程式碼同一檔案中（或同目錄下的 `_test.vr` 檔案）。整合測試則放在 `tests/` 目錄下。切勿在未加上 `@cfg(test)` 閘道的情況下，將僅供測試使用的程式碼留在主原始碼中。
+
+```verum
+public fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
+
+@cfg(test)
+module tests {
+    @test fn parses_iso_8601() { ... }
+    @test fn rejects_invalid() { ... }
+}
+```
+
+## 為代數性質撰寫屬性測試 {#property-tests-for-anything-algebraic}
+
+```verum
+@property
+fn sort_is_idempotent(xs: List<Int>) {
+    assert_eq(xs.sorted().sorted(), xs.sorted());
+}
+
+@property
+fn reverse_reverse_is_identity(xs: List<Int>) {
+    assert_eq(xs.reversed().reversed(), xs);
+}
+```
+
+Verum 的 VCS 內建了屬性測試框架。請將它用於資料結構不變量、剖析器往返轉換（round-trip），以及任何規格可表達為數學恆等式的情境。
+
+## 基準測試應緊鄰其所量測的程式碼 {#benchmarks-belong-next-to-the-code-they-measure}
+
+```verum
+@bench
+fn bench_fibonacci_iter(b: &mut Bencher) {
+    b.iter(|| fibonacci_iterative(30));
+}
+```
+
+使用 `verum bench` 執行。保持基準測試的實質意義：除非你確實要量測建構子的成本，否則不要拿建構子負擔沉重的程式碼來做比較。
+
+## 文件是一等交付成果 {#documentation-is-a-first-class-deliverable}
+
+為每個 `public` 項目加上 `///` 文件註解。當簽章本身不足以自明時，請附上簡短範例。文件產生器（`verum doc`）會將這些內容萃取成可瀏覽的文件網站。
+
+## 組織一個 cog {#organising-a-cog}
+
+```
+my-cog/
+├── verum.toml
+├── README.md
+├── src/
+│   ├── lib.vr             # 公開 API 再匯出
+│   ├── types.vr           # 核心型別
+│   ├── parser.vr          # 每個檔案專注於單一概念
+│   ├── serde.vr
+│   └── internal/          # 非公開輔助模組
+│       ├── mod.vr
+│       └── util.vr
+├── tests/
+│   └── integration.vr
+├── benches/
+│   └── perf.vr
+└── examples/
+    └── quickstart.vr
+```
+
+## 命名慣例——依優先順序 {#naming-surface-in-order}
+
+1. **名詞** —— `User`、`Request`、`Connection`。
+2. **形容詞** —— `Sorted<T>`、`Validated`、`NonEmpty<T>`。
+3. **動詞** —— `process`、`validate`、`connect`。
+4. **副詞**（罕見）—— `eagerly_collect`、`lazily_map`。僅在同時存在低成本與高成本兩種變體且皆值得保留時使用。
+
+## 勿過度參數化 {#don-t-over-parameterise}
+
+一個接受 `Collection<Display + Hash + Ord>` 的函式很可能承擔了過多責任。在多型確實帶來價值之前，請偏向使用具體型別。當你擁有兩個以上的具體呼叫端時，再行引入泛型。
+
+## 先效能剖析，再最佳化 {#optimise-after-profiling}
+
+`verum profile` 與 `verum bench` 是你的真實依據。在量測之前切勿手動最佳化——CBGR（基於權能與世代的參考）的逃逸分析表現出奇地優秀，而 LLVM 更是如此。兩者結合往往能擊敗手寫的「高效能」程式碼。
+
+## 延伸閱讀 {#see-also}
+
+- **[風格指南](/zh-tw/docs/guides/style-guide)** —— 更底層的格式與命名規範。
+- **[精化模式](/zh-tw/docs/cookbook/refinements)**。
+- **[Nursery](/zh-tw/docs/cookbook/nursery)**。

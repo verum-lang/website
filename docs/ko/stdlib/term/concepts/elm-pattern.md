@@ -1,0 +1,192 @@
+---
+sidebar_position: 2
+title: Elm 패턴
+description: "완전한 비동기 통합을 갖춘 Verum의 Model / update / view / 구독 구조입니다."
+locale: "ko"
+canonicalId: "stdlib/term/concepts/elm-pattern"
+canonicalSha256: "076ce13202322195"
+slug: "/ko/docs/stdlib/term/concepts/elm-pattern"
+---
+
+# Verum의 Elm 패턴 {#the-elm-pattern-in-verum}
+
+Verum의 TUI 프레임워크는 TEA(The Elm Architecture)를 중심으로 설계되었습니다.
+순수한 상태 전이 함수, 순수한 뷰 함수, 그리고 런타임이 수행해야 할 효과를
+구체화한 서술 값으로 구성됩니다. TEA는 단순한 스타일 선택이 아닙니다.
+덕분에 프레임워크가 구조화된 동시성, 결정론적 테스트, 안전한 취소를 무료로 제공할 수 있습니다.
+
+```mermaid
+flowchart LR
+    subgraph Runtime["런타임"]
+      E["Event<br/>키보드 / 마우스 / 크기 변경"] --> H["handle_event"]
+      H --> Msg
+      Msg --> U["update(self, msg)"]
+      U --> Cmd[Command]
+      U --> State[(새 상태)]
+      Cmd --> Disp["dispatch<br/>Sync · Async · Tick · Batch · Sequence"]
+      Disp --> Msg
+      Sub["Subscription<br/>Interval · Stream · Signal"] --> Msg
+      State --> V[view]
+      V --> F[(Frame)]
+      F --> R["렌더링"]
+    end
+```
+
+## `Model` 프로토콜 {#the-model-protocol}
+
+```verum
+public type Model is protocol {
+    type Msg;
+
+    fn init(&self) -> Command<Self.Msg> { none() }
+    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(&self, frame: &mut Frame);
+    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
+    fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(&mut self) {}
+};
+```
+
+`update`와 `view`만 필수이며, 나머지 메서드는 합리적인 기본값을 가집니다.
+
+### `init` {#init}
+
+시작 시점에 디스패치할 첫 번째 `Command`를 반환합니다. 영속화된 상태 불러오기,
+캐시 예열, 일회성 인사 틱 등록 등에 사용하십시오.
+
+### `update` {#update}
+
+반드시 **순수(pure)**해야 합니다. `Msg`가 주어지면 `self`를 갱신하고
+*런타임이 다음에 무엇을 해야 하는지*를 설명하는 `Command`를 반환합니다.
+여기서 I/O를 직접 수행하지 말고 `Command.Async(future)` 또는 `Command.Tick(duration, msg)`로 구체화하십시오.
+
+### `view` {#view}
+
+반드시 `self`에 대해 **순수**하고 **결정론적**이어야 합니다. 프레임당 최대 한 번
+호출되며, 전달받은 `Frame` 바깥의 상태를 변경해서는 안 됩니다.
+
+### `handle_event` {#handleevent}
+
+저수준 `Event`를 고수준 `Msg`로 매핑합니다. 이벤트를 무시하려면 `None`을 반환합니다.
+이 메서드는 관심 없는 이벤트를 걸러내는 곳이기도 합니다(예: 키보드 전용 앱에서 `Event.Mouse(_)`에 대해 `None` 반환).
+
+### `subscriptions` {#subscriptions}
+
+타이머, 스트림, 시그널 핸들러 등 런타임이 계속 유지해야 할 메시지 소스를
+선언적으로 기술합니다. 반환된 각 `Subscription`은 전역 `CancellationToken`을
+관찰하는 분리된 태스크로 끌어올려집니다.
+
+### `on_quit` {#onquit}
+
+이벤트 루프가 종료된 후 터미널이 복원되기 전에 호출됩니다.
+상태 플러시, 최종 요약 로깅 등에 사용하십시오.
+
+## 명령 — 외부로 나가는 효과 {#commands-out-going-effects}
+
+```verum
+public type Command<Msg> is
+    | Noop
+    | Perform(fn() -> Msg)                          // 동기 성크(thunk)
+    | Async(Heap<dyn AppFuture<Msg>>)               // 비동기 퓨처
+    | Batch(List<Command<Msg>>)                     // 병렬 팬아웃
+    | Sequence(List<Command<Msg>>)                  // 순차 체인
+    | Tick(Duration, fn() -> Msg)                   // 지연된 성크
+    | Quit;                                         // 런타임 종료
+```
+
+### 빌더 {#builders}
+
+| 팩토리 | 예시 |
+|---|---|
+| `none()` | `none()` |
+| `perform(thunk)` | `perform(\|\| Msg.Loaded(read_file()))` |
+| `task(fut)` | `task(async { fetch(url).await })` |
+| `batch([a, b])` | 두 명령을 병렬로 실행 |
+| `sequence([a, b])` | `a`가 완료된 후 `b` 시작 |
+| `tick(Duration.from_millis(500), \|\| Msg.Timeout)` | 일회성 타이머 |
+| `quit()` | 정상 종료 |
+
+### 콤비네이터 {#combinators}
+
+`Command`는 애플리케이티브(applicative) 스타일의 DSL을 제공합니다:
+
+```verum
+let c = task(load_profile())
+    .and(task(load_friends()))          // 팬아웃
+    .then(perform(|| Msg.Ready));       // 순차 실행
+```
+
+`and`는 `Noop`을 흡수하고 중첩된 `Batch`를 평탄화하며, `then`은 중첩된
+`Sequence`를 평탄화합니다. 두 연산 모두 순서 의미를 보존합니다.
+
+## 구독 — 들어오는 스트림 {#subscriptions-incoming-streams}
+
+```verum
+public type Subscription<Msg> is
+    | None
+    | Interval(Duration, fn() -> Msg)
+    | Every(Duration, fn(Instant) -> Msg)
+    | Once(Duration, fn() -> Msg)
+    | StreamSub(Heap<dyn AppStream<Msg>>)
+    | Batch(List<Subscription<Msg>>);
+```
+
+60 ms마다 애니메이션 틱을 발생시키려면 `fn() -> Msg` 타입의 콜백을
+`interval(Duration.from_millis(60), on_tick)`에 전달하십시오.
+시계와 파일시스템 감시자를 결합하려면 감시자의 소유된 스트림을 구독에 전달하십시오.
+
+```verum
+fn clock_and_watcher<Msg>(
+    watcher: Heap<dyn Stream<Item = Msg>>,
+    on_clock: fn(Instant) -> Msg,
+) -> Subscription<Msg> {
+    sub_batch([
+        every(Duration.from_secs(1), on_clock),
+        sub_from_stream(watcher),
+    ])
+}
+```
+
+## 실행 모델 {#execution-model}
+
+내부적으로 `run(model)`은 `block_on(run_async(model))`을 실행합니다.
+비동기 버전은 `CancellationTokenSource`와 `Msg`의 무제한 MPSC 채널을 생성하고,
+초기 명령을 런타임에 스폰한 뒤 이벤트 루프에 진입합니다:
+
+```mermaid
+flowchart LR
+    R["렌더링"] --> D["드레인<br/>try_recv ×N"]
+    D --> P["이벤트 폴링<br/>16ms 예산"]
+    P --> R
+    P --> U["Event→Msg 시 update"]
+    U --> Disp["Cmd 디스패치"]
+    Disp --> D
+```
+
+드레인은 메시지 폭주로 인해 렌더링이 기아 상태에 빠지는 것을 막기 위해 틱당
+일정 개수(기본 64개 메시지)로 제한됩니다. 프레임 예산의 기본값은 16 ms(≈ 60 FPS)입니다.
+
+`Command.Quit`, `Ctrl+C`, 또는 `view`에서 발생한 예외로 종료될 때 런타임은 다음을 수행합니다:
+
+1. `CancellationToken`을 취소합니다(모든 구독과 비동기 명령이 깨어나 다음 검사에서 취소를 확인합니다).
+2. `model.on_quit()`를 호출합니다.
+3. 터미널 상태를 복원합니다(대체 화면 종료, 원시 모드 해제, 커서 표시).
+4. 루프의 `IoResult<()>`를 호출자에게 반환합니다.
+
+## `update` 테스트 {#testing-update}
+
+`update`는 순수 함수이므로 단위 테스트 작성이 매우 간단합니다:
+
+```verum
+@test
+fn increments_counter() {
+    let mut m = CounterModel { counter: 0 };
+    let cmd = m.update(Msg.Increment);
+    assert_eq(m.counter, 1);
+    assert(cmd.is_noop());
+}
+```
+
+`view` 함수 역시 모의 `Frame`/`Buffer`를 대상으로 동일하게 테스트할 수 있습니다.
+스냅샷 테스트는 결과 `Buffer.to_lines()`를 체크인된 예상 출력과 비교합니다 —
+[테스트 가이드](../guides/testing-tui.md)를 참고하십시오.

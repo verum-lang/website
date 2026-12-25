@@ -1,0 +1,203 @@
+---
+title: 形狀安全的相依型別陣列
+description: "具備編譯期形狀檢查的固定維度向量與矩陣，以及執行期動態形狀的 `DynTensor<T>`。"
+locale: "zh-tw"
+canonicalId: "cookbook/shape-safe"
+canonicalSha256: "3111813056ae5ae7"
+slug: "/zh-tw/docs/cookbook/shape-safe"
+---
+
+# 形狀安全陣列 {#shape-safe-arrays}
+
+相依型別（Dependent types）與編譯期維度參數會將陣列與矩陣的形狀直接編碼在型別本身之中。不相容的維度 — 例如將一個 `2 × 3` 矩陣與另一個 `2 × 3` 矩陣相乘 — 會在編譯期就遭到拒絕，而不會留到執行期才失敗。
+
+在標準程式庫中，編譯期維度位於固定大小陣列（`[T; N]`）以及 `core.math.linalg` 中的 `StaticVector<T, N>` / `StaticMatrix<T, M, N>`。而 `core.math.tensor` 中的 N 維張量（`DynTensor<T>`，亦別名為 `Tensor<T>` 與 `RuntimeShapedTensor<T>`）則是在執行期攜帶其形狀資訊。
+
+### 靜態矩陣型別 {#static-matrix-type}
+
+`core.math.linalg` 定義了以固定大小陣列為底層、且具備精化 `meta USize` 維度邊界的編譯期大小向量與矩陣：
+
+```verum
+mount core.math.linalg.{StaticVector, StaticMatrix};
+
+// core.math.linalg 中的核心定義：
+// type StaticVector<T, N: meta USize{N > 0}> is { data: [T; N] };
+// type StaticMatrix<T, M: meta USize{M > 0}, N: meta USize{N > 0}> is { data: [[T; N]; M] };
+```
+
+當你需要簡潔的領域型別時，也可以自訂一個常數泛型（const-generic）別名：
+
+```verum
+/// 元素為 T 的 M x N 矩陣，形狀於編譯期已知。
+type Matrix2D<const M: Int, const N: Int, T> is StaticMatrix<T, M, N>;
+```
+
+### 建構 {#construction}
+
+```verum
+mount core.math.linalg.{StaticMatrix};
+
+let a: StaticMatrix<Float, 2, 3> = StaticMatrix.from_rows([
+    [1.0, 2.0, 3.0],
+    [4.0, 5.0, 6.0],
+]);
+
+let b: StaticMatrix<Float, 3, 2> = StaticMatrix.from_rows([
+    [7.0,  8.0],
+    [9.0, 10.0],
+    [11.0, 12.0],
+]);
+```
+
+`StaticMatrix.from_rows` 直接接收 `[[T; N]; M]`，因此只要傳入錯誤的列數或行數，在任何程式碼執行前就會成為型別錯誤。
+
+### 具形狀推斷的乘法 {#multiplication-with-shape-inference}
+
+```verum
+mount core.math.linalg.{StaticMatrix};
+
+/// 矩陣乘法：(M x K) x (K x N) -> (M x N)
+fn matmul_static<const M: Int, const K: Int, const N: Int>(
+    a: &StaticMatrix<Float, M, K>,
+    b: &StaticMatrix<Float, K, N>,
+) -> StaticMatrix<Float, M, N> {
+    let mut out = [[0.0; N]; M];
+    for i in 0..M {
+        for j in 0..N {
+            let mut sum = 0.0;
+            for k in 0..K {
+                sum += a.data[i][k] * b.data[k][j];
+            }
+            out[i][j] = sum;
+        }
+    }
+    StaticMatrix.from_rows(out)
+}
+
+let c = matmul_static(&a, &b);   // c: StaticMatrix<Float, 2, 2>
+```
+
+呼叫 `matmul_static(&a, &a)` 會無法通過型別檢查，因為內部維度 `K` 無法將 `3` 與 `2` 合一（unify）— 不需要執行期防衛檢查或單元測試，就能直接排除內部維度不符的錯誤。
+
+### 形狀維度上的精化 {#refinement-on-shape-dimensions}
+
+當某個操作僅對非空或方陣形狀有意義時，請為維度參數附加精化述詞：
+
+```verum
+mount core.math.linalg.{StaticMatrix};
+
+/// 大小為嚴格正數 N 的方陣。
+type SquareMatrix<const N: Int, T> is StaticMatrix<T, N, N>
+    where N > 0;
+
+fn trace<const N: Int { self > 0 }>(m: &SquareMatrix<N, Float>) -> Float {
+    let mut sum = 0.0;
+    for i in 0..N {
+        sum += m.data[i][i];
+    }
+    sum
+}
+```
+
+### 具形狀約束的廣播 {#broadcasting-with-shape-constraints}
+
+```verum
+mount core.math.linalg.{StaticMatrix, StaticVector};
+
+/// 將長度為 N 的列向量加到 M x N 矩陣的每一列。
+fn add_row_bias<const M: Int, const N: Int>(
+    a: &StaticMatrix<Float, M, N>,
+    bias: &StaticVector<Float, N>,
+) -> StaticMatrix<Float, M, N> {
+    let mut out = [[0.0; N]; M];
+    for i in 0..M {
+        for j in 0..N {
+            out[i][j] = a.data[i][j] + bias.data[j];
+        }
+    }
+    StaticMatrix.from_rows(out)
+}
+```
+
+由於兩個參數共用 `const N: Int`，只要偏差向量的長度與矩陣行數不相符，在編譯期就會被拒絕。
+
+### 使用型別層級算術進行串接 {#concatenation-with-type-level-arithmetic}
+
+```verum
+mount core.math.linalg.{StaticMatrix};
+
+/// 依列方向堆疊兩個矩陣：(M1 x N) + (M2 x N) -> ((M1 + M2) x N)。
+fn vstack<const M1: Int, const M2: Int, const N: Int>(
+    a: &StaticMatrix<Float, M1, N>,
+    b: &StaticMatrix<Float, M2, N>,
+) -> StaticMatrix<Float, M1 + M2, N> {
+    let mut out = [[0.0; N]; M1 + M2];
+    for i in 0..M1 {
+        out[i] = a.data[i];
+    }
+    for i in 0..M2 {
+        out[M1 + i] = b.data[i];
+    }
+    StaticMatrix.from_rows(out)
+}
+```
+
+`M1 + M2` 是型別層級算術 — 編譯器會在單態化（monomorphisation）階段解析出合併後的列數。
+
+### 函式簽章中的相依大小 {#dependent-size-in-a-function-signature}
+
+```verum
+/// 回傳編譯期長度為 N 的零向量。
+fn zeros_vec<const N: Int { self >= 0 }>() -> [Float; N] {
+    [0.0; N]
+}
+
+let z: [Float; 10] = zeros_vec<10>();
+```
+
+### 使用 `DynTensor<T>` 處理執行期形狀張量 {#runtime-shaped-tensors-with-dyntensor}
+
+當形狀來自檔案、使用者輸入或任意階數 N 的張量圖時，請使用 `core.math.tensor` 中的 `DynTensor<T>`（別名為 `Tensor<T>`）。諸如 `matmul`、`add`（支援 NumPy 風格的廣播）、`expand`、`cat` 與 `det` 等張量運算都是作用於 `&DynTensor<T>` 上的自由函式，其形狀檢查會在執行期進行：
+
+```verum
+mount core.math.tensor.{DynTensor, matmul, add, cat};
+
+/// 對執行期形狀的二維張量進行經檢查的矩陣乘法。
+fn matmul_dyn(
+    a: &DynTensor<Float>,
+    b: &DynTensor<Float>,
+) -> Result<DynTensor<Float>, Error> {
+    if a.rank() != 2 || b.rank() != 2 || a.dim(1) != b.dim(0) {
+        return Result.Err(Error.new("shape mismatch"));
+    }
+    Result.Ok(matmul(a, b))
+}
+
+/// 沿著軸 0 進行廣播加法與串接。
+fn combine_dyn(
+    a: &DynTensor<Float>,
+    b: &DynTensor<Float>,
+    row_bias: &DynTensor<Float>,
+) -> DynTensor<Float> {
+    let shifted = add(a, row_bias);
+    cat(&[&shifted, b], 0)
+}
+```
+
+可使用 `DynTensor.from_slice(data, shape)`（需要 `using [ComputeDevice]`）或 `DynTensor.zeros(shape)` 從扁平資料建構 `DynTensor<Float>`。
+
+### 常見模式 {#common-patterns}
+
+| 需求 | 做法 |
+|---|---|
+| 固定大小陣列 | `[T; N]` |
+| 靜態向量（`N > 0`） | `StaticVector<T, N>`（`core.math.linalg`） |
+| 靜態矩陣（`M > 0`, `N > 0`） | `StaticMatrix<T, M, N>`（`core.math.linalg`） |
+| 執行期形狀矩陣 | `Matrix<T>`（`core.math.linalg`） |
+| 執行期形狀 N 維張量 | `DynTensor<T>` / `Tensor<T>`（`core.math.tensor`） |
+
+### 延伸閱讀 {#see-also}
+
+- **[math → tensor](/zh-tw/docs/stdlib/math#layer-4-tensor-system)** — `DynTensor<T>` / `Tensor<T>` 運算、廣播與矩陣分解。
+- **[相依型別](/zh-tw/docs/language/dependent-types)** — 背後的型別系統特性。
+- **[小型神經網路教學](/zh-tw/docs/tutorials/small-nn)** — 在訓練迴圈中使用張量。

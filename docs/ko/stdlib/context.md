@@ -1,0 +1,455 @@
+---
+sidebar_position: 1
+title: "컨텍스트 (context)"
+description: "스코프, 프로바이더, 레이어, 10가지 표준 컨텍스트, 비동기 전파 — `using` / `provide`의 런타임 측면을 다룹니다."
+status: partial
+locale: "ko"
+canonicalId: "stdlib/context"
+canonicalSha256: "16b674b070db8cad"
+slug: "/ko/docs/stdlib/context"
+---
+
+# `core.context` — 의존성 주입 프리미티브 {#core-context-dependency-injection-primitives}
+
+언어 수준의 컨텍스트 시스템의 런타임 측면입니다. 사용자는 `using [...]`과 `provide ... = ... in { ... }`을 통해 상호작용하며, 여기에 있는 타입들은 컴파일러가 해당 구문을 로어링(lowering)하는 대상이자 프로바이더, 레이어 및 스코프를 구축하기 위한 타입 지정 API입니다.
+
+우산(umbrella) 모듈은 스코프, 프로바이더, 컨텍스트 오류 및 표준 컨텍스트 타입을 다시 내보냅니다. 레이어 합성은 컴파일러가 처리합니다.
+
+사용자용 가이드는 **[언어 → 컨텍스트 시스템](/ko/docs/language/context-system)**을 참조하시기 바랍니다. 컴파일 타임 메타 컨텍스트는 **[stdlib → meta](/ko/docs/stdlib/meta)**를 참조하시기 바랍니다.
+
+## 모듈 상태 {#module-status}
+
+컨텍스트 지원은 부분적(partial)입니다. 스코프가 지정된 콜백은 동기적으로 실행됩니다. 컴파일러는 콜백 본문 내의 모든 호출과 정리(cleanup) 작업이 일시 중단(suspending) 없이 완료됨을 입증할 수 없는 경우 해당 콜백을 거부할 수 있습니다. 여기에는 일부 오류 보고 경로도 포함됩니다.
+
+컴파일러가 쓰기(write) 이후 저장된 참조의 수명(lifetime)을 입증할 수 없는 경우 프로바이더 역시 거부될 수 있습니다. `get_ref()`를 통한 읽기는 현재 캐시된 값의 수명 내로 유지하시기 바랍니다.
+
+## 두 가지 수준의 DI {#two-levels-of-di}
+
+| 수준 | 해석 시점 | 오버헤드 | 사용 사례 |
+|---|---|---|---|
+| **정적** (`@injectable` / `inject`) | 컴파일 타임 | 0 ns | 싱글턴, 잘 알려진 백엔드 |
+| **동적** (`context Name` / `provide` / `using`) | 태스크 로컬 슬롯 | ~2–30 ns | 요청 스코프, 지연 바인딩, 테스트 모킹 가능 |
+
+### 정적 — `@injectable` / `inject` {#static-injectable-inject}
+
+```verum
+@injectable(Scope.Singleton)
+type ConnectionPool is { ... };
+
+fn process(req: Request) {
+    let pool: &ConnectionPool = inject ConnectionPool;  // 0 ns — 컴파일 타임에 해석됨
+}
+```
+
+### 동적 — `provide` / `using` {#dynamic-provide-using}
+
+```verum
+context Logger { fn info(&self, msg: Text); ... }
+
+fn handle(req: Request) using [Logger, Database] {
+    Logger.info(f"handling {req.path}");
+    Database.query("SELECT ...")?
+}
+
+fn main() {
+    provide Logger = ConsoleLogger.new(),
+            Database = connect_db() {
+        handle(request);
+    };
+}
+```
+
+---
+
+## 스코프 (`scope.vr`) {#scopes-scope-vr}
+
+```verum
+type Scope is
+    | Singleton     // 프로그램당 하나의 인스턴스
+    | Request       // 태스크 트리당 하나의 인스턴스
+    | Transient;    // 주입 지점마다 새 인스턴스
+```
+
+### 스코프 계층 규칙 {#scope-hierarchy-rules}
+
+```mermaid
+flowchart TD
+    S["<b>Singleton</b><br/><i>가장 긴 수명 · 프로그램당 하나</i>"]
+    R["<b>Request</b><br/><i>태스크 트리당 하나</i>"]
+    T["<b>Transient</b><br/><i>주입 지점마다 새로 생성</i>"]
+    S --> R --> T
+```
+
+스코프는 자신과 같거나 더 긴 수명을 가진 스코프에만 의존할 수 있습니다.
+
+| 의존하는 스코프 | 의존 가능한 대상 |
+|-----------------|---------------|
+| `Singleton` | `Singleton`만 가능 |
+| `Request` | `Singleton`, `Request` |
+| `Transient` | 모두 가능 |
+
+이를 위반하면 컴파일 타임 오류가 발생합니다. 위의 `ScopeViolation`은 컴파일러 진단 코드와는 별개인 런타임 `ContextError` 배리언트입니다.
+
+```verum
+implement Scope {
+    fn can_depend_on(&self, dependency: Scope) -> Bool;
+    fn name(&self) -> Text;       // "Singleton" / "Request" / "Transient"
+    fn rank(&self) -> Int;        // Singleton=0, Request=1, Transient=2
+}
+
+// `provide ... in { ... }` 어휘적 중첩을 위한 런타임 깊이 추적 레코드입니다.
+// `root()`는 깊이 0이며, `enter()`는 depth+1인 새 스코프를 반환합니다
+// (수신자를 변경하지 않습니다).
+type ContextScope is { depth: Int, parent_depth: Int };
+implement ContextScope {
+    fn root() -> Self;            // depth 0, parent 0
+    fn enter(&self) -> Self;      // depth+1, parent = self.depth
+    fn current_depth(&self) -> Int;
+    fn parent(&self) -> Int;      // 부모 깊이 (LIFO 정리용)
+}
+```
+
+---
+
+## 오류 타입 (`error.vr`) {#error-type-error-vr}
+
+다섯 가지 배리언트는 공개 필드를 가집니다. 오류 설명을 얻으려면 `message()`를 호출하시기 바랍니다.
+
+```verum
+public type ContextError is
+    NotFound { public context_name: Text }
+    | NotProvided { public context_name: Text, public function_name: Text }
+    | TypeMismatch { public context_name: Text, public expected: Text, public found: Text }
+    | CircularDependency { public chain: List<Text> }
+    | ScopeViolation { public dependent: Text, public dependency: Text, public dependent_scope: Text, public dependency_scope: Text };
+```
+
+`ContextError`는 **런타임** 오류 타입입니다(컨텍스트를 해석하거나 제공할 수 없을 때 반환/전파됩니다).
+
+| 배리언트 | 발생 시점 |
+|---|---|
+| `NotFound` | 현재 환경에 컨텍스트가 존재하지 않을 때 |
+| `NotProvided` | `using [X]`가 선언되었으나 이 호출까지 `provide X`가 도달하지 않았을 때 |
+| `TypeMismatch` | 제공된 값의 타입이 선언된 컨텍스트 타입과 일치하지 않을 때 |
+| `CircularDependency` | 프로바이더 간의 의존성 그래프에 순환이 있을 때 |
+| `ScopeViolation` | 더 긴 수명의 스코프가 더 짧은 수명의 스코프에 의존할 때 |
+
+이들은 정적 `@injectable` / `using` 분석에 대해 타입 검사기가(`crates/verum_types`에서) 발생시키는 **컴파일 타임** 진단 코드인 **E611**(직접) 및 **E609**(전이적) *부정 컨텍스트(negative-context)* `!Ctx` 위반, **E608**(제외된 컨텍스트가 사용됨), 그리고 **E808**(한 스코프 내에서 동일한 컨텍스트에 대한 중복 `provide`)과 구분됩니다. 이러한 코드의 권위는 `crates/verum_error/src/registry.rs`에 있습니다. 런타임 `ContextError` 배리언트와 이러한 컴파일 타임 코드 사이에는 1:1 매핑이 없으며, 서로 다른 계층에 존재합니다.
+
+---
+
+## 프로바이더 (`provider.vr`) {#providers-provider-vr}
+
+### `Provider<T>` — 캐싱을 지원하는 지연 팩토리 {#provider-lazy-factory-with-caching}
+
+```verum
+implement<T: Clone> Provider<T> {
+    fn new(factory: fn() -> T) -> Self;   // 팩토리로부터 생성
+    fn of(value: T) -> Self;              // 미리 계산된 값으로부터 생성
+    fn get(&mut self) -> T;               // 해석 (지연 실행, 결과 캐싱)
+    fn get_ref(&mut self) -> &T;          // 복제 없이 해석 + 대여
+    fn is_resolved(&self) -> Bool;
+    fn reset(&mut self);
+
+    // 펑터 / 모나드 합성 (조급한 실행: self를 해석한 뒤 f 적용).
+    fn map<U: Clone, F: fn(T) -> U>(&mut self, f: F) -> Provider<U>;
+    fn flat_map<U: Clone, F: fn(T) -> Provider<U>>(&mut self, f: F) -> Provider<U>;
+}
+```
+
+`reset()`은 프로바이더를 미해석 상태로 표시합니다. `Provider.new(factory)`의 경우 캐시된 값을 해제하고 다음 읽기 시 팩토리를 다시 호출합니다. `Provider.of(value)`의 경우 제공된 값을 유지하며 다음 읽기 시 다시 해석된 상태로 표시합니다. `get()`은 소유된 복제본(owned clone)을 반환합니다. `get_ref()`를 통해 대여된 값은 프로바이더가 재설정(reset)되기 전에 사용을 마쳐야 합니다.
+
+`map` / `flat_map`은 **조급한(eager) 방식**으로 동작합니다. 즉 `self`를 해석(팩토리 실행)하고 즉시 `f`를 적용하여 이미 해석된 `Provider<U>`를 반환합니다. 파생된 프로바이더에 처음 접근할 때까지 `f`를 지연시키는 지연 배리언트는 환경을 포획하는 클로저(environment-capturing closures)가 필요하므로 사용할 수 없습니다.
+
+### `ScopedProvider<T>` — 스코프 내에서 제공하고 정리하기 {#scopedprovider-provides-and-cleans-up-in-a-scope}
+
+```verum
+type ScopedProvider<T> is { slot_id: Int, value: T };
+
+implement ScopedProvider<T> {
+    fn new(slot_id: Int, value: T) -> Self;
+    fn run<R>(&self, body: fn() -> R) -> R;  // body 실행 동안 값을 설치
+    // 실패 가능한 본문: Result가 반환되기 전에 슬롯이 팝(pop)되므로
+    // Ok와 Err 양쪽 모두에서 정리가 수행됩니다(`?`-전파에 안전).
+    fn try_run<R, E>(&self, body: fn() -> Result<R, E>) -> Result<R, E>;
+}
+```
+
+바인딩을 생성하려면 `ScopedProvider.new`를 사용합니다. 중첩된 실행은 동일한 슬롯에서 바깥쪽 값을 일시적으로 가립니다(shadow). 콜백이 반환되거나, 오류를 생성하거나, 스택 풀기(unwind)를 수행하면 부모 값이 다시 보이게 됩니다. 슬롯 브리지는 머신 워드(machine word)를 전달합니다. 정수 페이로드를 사용하고 각 값을 제공할 때 사용한 타입으로 조회하시기 바랍니다. 이 인터페이스를 통한 일반적인 객체 소유권 이전은 지원되지 않습니다.
+
+### 런타임 접근자 {#runtime-accessors}
+
+이는 컴파일러가 `using [Logger]` 내부의 `Logger.info(...)` 같은 호출에 대해 방출하는 코드입니다.
+
+```verum
+get_context<T>(slot_id: Int) -> Maybe<T>       // O(1) 슬롯 읽기, ~2 ns
+has_context(slot_id: Int) -> Bool
+```
+
+언어의 컨텍스트 브리지는 런타임 슬롯을 사용합니다. `core.runtime.env.CapabilityContext`를 명시적으로 구성하는 애플리케이션은 자체 바인딩 테이블을 가집니다.
+
+---
+
+## `Layer` — 선언적 연결 (`layer.vr`) {#layer-declarative-wiring-layer-vr}
+
+레이어는 모듈식 애플리케이션 조립을 위해 여러 `provide` 바인딩을 하나로 묶습니다. 컴파일러는 레이어 간 의존성을 해석하고 최적의 초기화 순서를 생성합니다.
+
+```verum
+layer DatabaseLayer {
+    provide ConnectionPool = ConnectionPool.new(
+        Config.get_or("database.url", "postgres://localhost/app"));
+    provide QueryExecutor = QueryExecutor.new(ConnectionPool);
+    provide Migrations = Migrations.new(ConnectionPool);
+}
+
+layer LoggingLayer {
+    provide Logger = ConsoleLogger.new(Config.get_or("log.level", "info"));
+    provide Metrics = PrometheusMetrics.new();
+}
+```
+
+:::note{title="레이어 이름은 애플리케이션의 것이고, 컨텍스트는 라이브러리의 것입니다"}
+`core/context/standard.vr`은 아홉 개의 컨텍스트(`Logger`, `Database`, `Auth`, `Config`, `Cache`, `Metrics`, `Tracer`, `Clock`, `FileSystem`)를 선언하며, `layer`는 실제 문법(`grammar/verum.ebnf`, `layer_def`)입니다. 예제에서 그 안에 바인딩하는 대상은 사용자가 직접 정의하는 것입니다. `QueryExecutor`, `Migrations`, `PrometheusMetrics`, `ConsoleLogger`는 `core/`에 존재하지 않으며, 레이어가 바로 사용자 고유의 타입 이름을 붙이는 곳입니다.
+
+```verum
+// core가 아닌 애플리케이션에서 선언한 타입입니다.
+type QueryExecutor is {};
+type Migrations is {};
+type PrometheusMetrics is {};
+```
+:::
+
+`+`로 합성합니다(왼쪽에서 오른쪽 순서이며, 컴파일러가 의존성 순서를 해석하고 컴파일 타임에 순환을 탐지합니다).
+
+```verum
+layer AppLayer = DatabaseLayer + LoggingLayer;
+
+fn main() {
+    provide AppLayer;   // 의존성 순서대로 모든 `provide`를 확장
+    run_server();
+}
+```
+
+:::note{title="문서 전용 모듈"}
+`core/context/layer.vr`은 **Verum 타입을 제공하지 않습니다** — `layer { … }`와 `layer A = B + C;`는 `crates/verum_compiler`에서 로어링되는 *컴파일러* 구문(문법 `layer_def` / `layer_expr`)입니다. 표준 라이브러리에는 런타임 `Layer.new().with_singleton(...).run(...)` 빌더 타입이 없으며, 값 수준의 `Layer` 빌더는 현재 제공되지 않습니다([`core-tests/context/layer`](https://github.com/verum-lang/verum/tree/main/core-tests/context/layer) 참조).
+:::
+
+---
+
+## 10가지 표준 컨텍스트 {#the-10-standard-contexts}
+
+모두 `context protocol`입니다 — 프로그램 최상단에서 구체적인 구현을 제공합니다. 각 컨텍스트는 동일한 패턴을 따릅니다. `using [Name]`으로 선언하고 `provide Name = impl`로 제공합니다.
+
+아홉 개는 `core/context/standard.vr`에 선언되어 있으며, `Random`은 `core/context/random.vr`에 있습니다.
+
+### `Logger` — 구조적 로깅 (9개 메서드) {#logger-structured-logging-9-methods}
+
+```verum
+context Logger {
+    fn log(level: ContextLogLevel, message: Text);
+    fn log_record(record: ContextLogRecord);
+    fn is_enabled(level: ContextLogLevel) -> Bool;
+    fn trace(message: Text);
+    fn debug(message: Text);
+    fn info(message: Text);
+    fn warn(message: Text);
+    fn error(message: Text);
+    fn fatal(message: Text);
+}
+```
+
+`ContextLogLevel`은 컨텍스트 시스템의 로그 심각도(`Trace | Debug | Info | Warn | Error | Fatal`)이며, `core.base.log.LogLevel`(`Fatal`이 없음)과는 구분됩니다. 이 중복은 의도적인 것으로, 대상과 배리언트 집합이 서로 다릅니다.
+
+```verum
+implement ContextLogLevel {
+    fn severity(&self) -> Int;                          // 0=Trace .. 5=Fatal
+    fn name(&self) -> Text;                             // "TRACE" .. "FATAL"
+    fn is_enabled(&self, min: ContextLogLevel) -> Bool; // severity >= min
+    fn from_severity(n: Int) -> Maybe<ContextLogLevel>; // severity()의 역함수
+}
+```
+
+`from_severity`는 `0..=5` 범위에서 `severity()`와 왕복 변환이 성립하며(`from_severity(l.severity()) == Some(l)`), 범위를 벗어난 서수(ordinal)에 대해서는 `Maybe.None`을 반환합니다 — 레벨을 서수로 직렬화할 때(예: Prometheus 레이블) 유용합니다.
+
+`ContextLogRecord`는 `level`, `message`, `target`, `timestamp` 및 `fields`를 노출합니다. 마지막 필드는 `(Text, Text)` 타입의 키-값 쌍 리스트를 보유합니다.
+
+### `Database` — 관계형 접근 (6개 메서드) {#database-relational-access-6-methods}
+
+```verum
+context Database {
+    fn query(sql: Text, params: List<Text>) -> Result<QueryResult, Text>;
+    fn execute(sql: Text, params: List<Text>) -> Result<Int, Text>;
+    fn begin() -> Result<(), Text>;
+    fn commit() -> Result<(), Text>;
+    fn rollback() -> Result<(), Text>;
+    fn is_connected() -> Bool;
+}
+```
+
+`QueryResult`는 `rows`와 `rows_affected`를 노출합니다. 각 `QueryRow`는 `columns`와 `values`를 가집니다. 첫 번째로 일치하는 열 이름이 `get`의 인덱스를 결정합니다. `get`과 `get_index` 모두 가능한 경우 대여된 값(borrowed value)을 반환합니다. 누락된 열, 해당 인덱스에 없는 값 또는 데이터베이스 null은 `Maybe.None`을 산출합니다.
+
+### `Auth` — 인증 및 권한 부여 (4개 메서드) {#auth-authentication-authorisation-4-methods}
+
+```verum
+context Auth {
+    fn current_user() -> Maybe<AuthUser>;
+    fn is_authenticated() -> Bool;
+    fn has_permission(permission: Text) -> Bool;
+    fn has_role(role: Text) -> Bool;
+}
+```
+
+`AuthUser`는 `id`, `name` 및 `roles`를 노출합니다. 역할 리스트에 포함되어 있는지 검사하려면 `has_role`을 호출하시기 바랍니다.
+
+### `Config` — 애플리케이션 구성 (5개 메서드) {#config-application-configuration-5-methods}
+
+```verum
+context Config {
+    fn get(key: Text) -> Maybe<Text>;
+    fn get_int(key: Text) -> Maybe<Int>;
+    fn get_bool(key: Text) -> Maybe<Bool>;
+    fn get_or(key: Text, default: Text) -> Text;
+    fn has(key: Text) -> Bool;
+}
+```
+
+### `Cache` — 키-값 캐싱 (5개 메서드) {#cache-key-value-caching-5-methods}
+
+```verum
+context Cache {
+    fn get(key: Text) -> Maybe<Text>;
+    fn set(key: Text, value: Text, ttl: Maybe<Duration>);
+    fn delete(key: Text) -> Bool;
+    fn exists(key: Text) -> Bool;
+    fn clear();
+}
+```
+
+### `Metrics` — 카운터, 게이지, 히스토그램 (5개 메서드) {#metrics-counters-gauges-histograms-5-methods}
+
+```verum
+context Metrics {
+    fn increment(name: Text);
+    fn increment_by(name: Text, amount: Float);
+    fn gauge(name: Text, value: Float);
+    fn histogram(name: Text, value: Float);
+    fn timing(name: Text, duration_ms: Int);
+}
+```
+
+### `Tracer` — 분산 추적 (5개 메서드) {#tracer-distributed-tracing-5-methods}
+
+```verum
+context Tracer {
+    fn start_span(name: Text) -> Span;
+    fn end_span(span: Span);
+    fn add_attribute(key: Text, value: Text);
+    fn add_event(name: Text);
+    fn current_trace_id() -> Maybe<Text>;
+}
+```
+
+### `Clock` — 테스트 가능한 시간 (3개 메서드) {#clock-testable-time-3-methods}
+
+```verum
+context Clock {
+    fn now() -> Instant;
+    fn system_time() -> SystemTime;
+    fn sleep(duration: Duration);
+}
+```
+
+모킹 가능합니다. 테스트에서는 `provide Clock = FakeClock.at(epoch())`를 사용하시기 바랍니다.
+
+### `Random` — 테스트 가능한 무작위성 (5개 메서드) {#random-testable-randomness-5-methods}
+
+```verum
+context Random {
+    fn int(max: Int) -> Int;
+    fn int_range(min: Int, max: Int) -> Int;
+    fn float() -> Float;
+    fn bytes(count: Int) -> List<Byte>;
+    fn bool() -> Bool;
+}
+```
+
+### `FileSystem` — 테스트 가능한 파일 연산 (8개 메서드) {#filesystem-testable-file-operations-8-methods}
+
+```verum
+context FileSystem {
+    fn read_text(path: Text) -> Result<Text, Text>;
+    fn read_bytes(path: Text) -> Result<List<Byte>, Text>;
+    fn write_text(path: Text, content: Text) -> Result<(), Text>;
+    fn write_bytes(path: Text, content: List<Byte>) -> Result<(), Text>;
+    fn exists(path: Text) -> Bool;
+    fn remove(path: Text) -> Result<(), Text>;
+    fn list_dir(path: Text) -> Result<List<Text>, Text>;
+    fn create_dir(path: Text) -> Result<(), Text>;
+}
+```
+
+---
+
+## 비동기 전파 규칙 {#async-propagation-rules}
+
+태스크가 생성(spawn)되거나 일시 중단(suspend)될 때 컨텍스트 스택에는 어떤 일이 일어납니까?
+
+| 이벤트 | 동작 |
+|---|---|
+| `spawn task` | 자식이 부모의 컨텍스트 스택을 복제합니다 |
+| `.await` | 일시 중단 전반에 걸쳐 컨텍스트 스택이 보존됩니다 |
+| 제너레이터 `yield` / 재개 | yield 시점에 스택이 스냅샷되고, 재개 시 복원됩니다 |
+| 채널 `send` / `recv` | **전파되지 않음** — 채널은 데이터 파이프입니다 |
+| `nursery { spawn ... }` | 각 자식이 nursery의 스택을 상속받습니다 |
+| `provide X = v in { ... }` | 블록 동안 `v`가 설치되고, 종료 시 바인딩 해제됩니다 |
+
+`runtime.ctx_bridge`에서 `env_ctx_get`, `env_ctx_set`, `env_ctx_end`를 통해 구현됩니다.
+
+---
+
+## 부정 및 변환된 컨텍스트 {#negative-and-transformed-contexts}
+
+`using [...]`의 고급 형식입니다.
+
+```verum
+// 부정 — 이 스코프에서 IO를 명시적으로 금지합니다
+fn pure_compute() using [!IO] { ... }
+
+// 변환 — 권한을 감쇄(attenuate)합니다
+fn audit(db: &Database) using [Database.readonly()] { ... }
+
+// 조건부 — cfg 플래그가 설정된 경우에만 요청합니다
+fn optionally_log() using [Logger if cfg.debug] { ... }
+
+// 별칭 — 동일한 타입의 여러 컨텍스트를 사용합니다
+fn forward(msg: Msg) using [Database as primary, Database as replica] { ... }
+```
+
+부정 컨텍스트는 컴파일 타임에 강제됩니다. `using [!IO]`를 선언한 함수는 `using` 절에 `IO`가 포함된 어떤 함수도 전이적으로(transitively) 호출할 수 없습니다. 위반 시 **E611**(직접) 또는 **E609**(전이적) 오류가 발생합니다.
+
+---
+
+## CapabilityContext 내부 구조 {#capabilitycontext-internals}
+
+`core.runtime.env.CapabilityContext`는 번호가 매겨진 슬롯용 테이블 하나와 `TypeId`를 키로 하는 두 번째 테이블을 소유합니다. 각 엔트리는 타입 지정 `CapabilityLoan`을 대여합니다. 보유자와 원래 값은 모든 읽기 작업 동안 살아 있어야 합니다.
+
+```verum
+type CapabilityContext is {
+    slots: Map<Int, CapabilityBinding>,
+    dynamic_ctx: Map<TypeId, CapabilityBinding>,
+};
+```
+
+### 포크 의미론 {#fork-semantics}
+
+`parent.fork()`는 두 테이블을 모두 복사합니다. 자식에 대해 `provide(&loan)`을 호출하면 새 바인딩이 포함된 자식을 반환합니다. `get<T>()`는 타입 지정 동적 엔트리를 읽고, `get_slot<T>(slot)`은 `set_slot`으로 설치된 엔트리를 읽습니다. 요청된 타입이 일치하지 않으면 `Maybe.None`을 반환합니다. 부모는 자신의 바인딩을 그대로 유지합니다. [실습 예제](/ko/docs/stdlib/runtime#execution-environment-runtime-env)는 부모와 자식을 통해 서로 다른 두 할당량(quota)을 읽는 방법을 보여줍니다.
+
+---
+
+## 상호 참조 {#cross-references}
+
+- **[언어 → 컨텍스트 시스템](/ko/docs/language/context-system)** — 사용자 수준 표면
+- **[언어 → 컨텍스트 시스템 → 메타 컨텍스트](/ko/docs/language/context-system#meta-contexts-the-compile-time-mirror)** — 컴파일 타임 미러
+- **[Stdlib → meta](/ko/docs/stdlib/meta)** — 14가지 메타 권한 컨텍스트
+- **[Stdlib → runtime](/ko/docs/stdlib/runtime)** — `ExecutionEnv`, `ctx_bridge`
+- **[아키텍처 → 실행 환경](/ko/docs/architecture/execution-environment)** — 네 가지 기둥이 조합되는 방식

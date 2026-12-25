@@ -1,0 +1,300 @@
+---
+title: "core.database.mysql — driver MySQL 8 em Verum puro"
+description: "Implementação em Verum puro do protocolo binário do MySQL 8 — sem libmysqlclient, sem shim de FFI. Transações afins, instruções preparadas COM_STMT_PREPARE/EXECUTE, autenticação caching_sha2_password e isolamento padrão REPEATABLE READ."
+status: partial
+locale: "pt-br"
+canonicalId: "stdlib/database-mysql"
+canonicalSha256: "1cc686e75a3f5729"
+slug: "/pt-br/docs/stdlib/database-mysql"
+---
+
+# `core.database.mysql` — driver MySQL 8 em Verum puro {#core-database-mysql-pure-verum-mysql-8-driver}
+
+`core.database.mysql` — codinome **spindle (backend mysql)** — é uma
+implementação em Verum puro do protocolo binário do MySQL 8.0. Seu
+codificador e decodificador não utilizam um shim FFI de `libmysqlclient`.
+Isso não remove as dependências do [runtime de rede](./net.md) subjacente.
+
+O adaptador implementa os protocolos independentes de fornecedor definidos em
+`core.database.common.protocol` (`Adapter`, `Connection`, `Transaction`
+afim, `Pool`, `Row`, `Params`), de modo que o código manipulador seja portável
+entre os backends SQLite / Postgres / MySQL — veja
+[a tabela de capacidades entre fornecedores](./database#postgres-mysql-parity-surface).
+
+## Camadas arquiteturais {#architectural-layers}
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│ L7  API PÚBLICA          MysqlConnection, MysqlTransaction  │
+├─────────────────────────────────────────────────────────────┤
+│ L6  SESSÃO               instruções preparadas (proto bin.) │
+├─────────────────────────────────────────────────────────────┤
+│ L5  COMANDOS             COM_QUERY / COM_STMT_PREPARE /     │
+│                          EXECUTE / CLOSE / RESET / PING     │
+├─────────────────────────────────────────────────────────────┤
+│ L4  AUTENTICAÇÃO         caching_sha2_password (padrão)     │
+├─────────────────────────────────────────────────────────────┤
+│ L3  QUADROS DE REDE      MysqlPacket (prefixo de tamanho)   │
+├─────────────────────────────────────────────────────────────┤
+│ L2  TLS                  via core.net.tls                   │
+├─────────────────────────────────────────────────────────────┤
+│ L1  TCP                  via core.net.tcp.TcpStream         │
+└─────────────────────────────────────────────────────────────┘
+```
+
+## Abrindo uma conexão {#opening-a-connection}
+
+```verum
+mount core.database.mysql.{MysqlConfig, MysqlConnection, connect};
+
+// `new` recebe os cinco campos de conexão posicionalmente.
+let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+    .with_connect_timeout_ms(5000);
+
+// `with_character_set` recebe o id NUMÉRICO da collation, não um nome —
+// o padrão é 255 (utf8mb4_0900_ai_ci).
+let cfg = cfg.with_character_set(255);
+
+// Ou, para uma instância local descartável:
+let cfg = MysqlConfig.local_dev();
+
+let mut conn = connect(&cfg)?;
+let result = conn.simple_query(&"SELECT 1".into())?;
+```
+
+Um `MysqlConfig` com posse implementa `Send` e pode ser movido para a thread que abre a conexão.
+
+`core.database.mysql.async_connection.connect(&cfg, capacity).await` retorna um manipulador após a autenticação. Seus clones compartilham o ID de conexão proveniente da saudação do servidor. O worker preserva a contagem de linhas afetadas do servidor. `cancel_running_query().await` abre uma segunda conexão usando as credenciais originais e envia `KILL QUERY` com esse ID. `close().await` envia `COM_QUIT` na sessão primária.
+
+`with_connect_timeout_ms` define o orçamento de conexão TCP em milissegundos. O
+padrão é 10.000. Uma tentativa de conexão expirada retorna `DbError.TimedOut`
+com fase `TpConnect`. Uma conexão recusada retorna `DbError.ConnectionFailed`
+com causa `CekConnectRefused`.
+
+`AsyncMysqlPool.launch` aceita um máximo positivo e um mínimo entre
+zero e esse máximo. Um mínimo igual a zero inicia um pool vazio e adia a primeira
+conexão até a retirada (checkout). Um tamanho inválido retorna o erro de adaptador
+`ASYNC_POOL` antes de abrir uma conexão.
+
+Retiradas síncronas em `MysqlPool` exigem uma liberação explícita como saudável
+ou descarte. `AsyncMysqlPoolGuard` utiliza um caminho de retorno distinto baseado
+em canal; a propriedade `affine` não estabelece limpeza automática. Veja
+[pools de conexão e liberação](./database#connection-pools-and-release).
+
+`async_mysql_database_from_pool(pool)` retorna um `Database<AsyncMysqlPool, DbReadWriteTx>`.
+Importe `AsyncMysqlTransactions` de `core.database.mysql` para chamar `begin().await`
+ou `begin_with_opts(&opts).await`. Ambos retornam um `AsyncMysqlTxScope`. Execute instruções
+em `tx.conn_ref()` e encerre o escopo com `tx.commit().await` ou `tx.rollback().await`.
+
+Importe `AsyncMysqlReadDatabase` para `query_simple` e `AsyncMysqlWriteDatabase` para
+`execute_simple`. Um manipulador `DbRead` pode consultar linhas. Iniciar uma transação requer
+`CanTx`, e executar uma escrita requer `CanWrite`.
+
+Executar uma consulta simples retorna `MySimpleQueryResult`. Chame `result.rows()` para tomar
+emprestadas as linhas na ordem do servidor. Uma consulta sem linhas correspondentes retorna uma lista vazia.
+
+## `MysqlTransaction` afim {#affine-mysqltransaction}
+
+`MysqlTransaction` é declarada como `affine`, sem requisito `@must_consume`:
+ela permite no máximo um uso consumidor. Os chamadores devem encerrar
+explicitamente transações manuais por meio de `commit_tx` ou `rollback_tx` e
+tratar o erro retornado. O modificador não rejeita toda chamada terminal
+esquecida nem estabelece limpeza na saída do escopo. Veja
+[propriedade de transação e limites de limpeza](./database#affine-transaction).
+
+`with_transaction` tenta efetuar commit em um resultado `Ok` comum do callback
+e rollback em melhor esforço em `Err`, preservando o erro original do corpo se
+o rollback também falhar. Ela não instala uma guarda contra pânico ou
+cancelamento. Chamadas terminais consomem o token mesmo em caso de erro;
+recupere ou descarte a conexão antes de reutilizá-la. As opções específicas do
+MySQL seguem abaixo:
+
+```verum
+mount core.database.mysql.{
+    MysqlTransaction, MyTxOpts,
+    MyTkSerializable, MyAmReadOnly,
+    begin_tx, begin_tx_with, begin_tx_serializable, begin_tx_read_only,
+    commit_tx, rollback_tx,
+    with_transaction, with_transaction_serializable,
+    savepoint, release_savepoint, rollback_to_savepoint,
+};
+
+with_transaction(&mut conn, |c| {
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
+    Ok(())
+})?;
+```
+
+`MyTxOpts` seleciona o nível de isolamento e o modo de acesso para uma transação.
+
+| Campo | Valores |
+|---|---|
+| `isolation: MyTxKind` | `MyTkRepeatableRead` (padrão do driver), `MyTkReadCommitted`, `MyTkReadUncommitted`, `MyTkSerializable` |
+| `mode: MyAccessMode` | `MyAmReadWrite` (padrão), `MyAmReadOnly` |
+
+`MyTxOpts.begin_statements()` retorna os dois comandos na ordem de execução.
+Por exemplo, opções serializáveis somente leitura produzem
+`SET TRANSACTION ISOLATION LEVEL SERIALIZABLE` seguido de
+`START TRANSACTION READ ONLY`. O driver síncrono aguarda a primeira
+resposta antes de enviar o segundo comando na mesma conexão. O driver
+assíncrono executa ambas as etapas em uma única requisição ao ator. Ambos
+retornam um manipulador de transação somente depois que o servidor aceita os
+dois comandos. A configuração de isolamento aplica-se apenas à próxima transação. [Características de transação do MySQL](https://dev.mysql.com/doc/refman/8.4/en/set-transaction.html)
+
+## Instruções preparadas (protocolo binário) {#prepared-statements-binary-protocol}
+
+3–5× mais rápido do que o protocolo de texto `COM_QUERY` em consultas repetidas
+E a única superfície segura para valores parametrizados (a concatenação no
+protocolo de texto convida à injeção de SQL).
+
+```verum
+mount core.database.mysql.{
+    typed_prepared_rows, StmtParam, param_null, param_int, param_text, param_blob, param_double,
+};
+
+let stmt = conn.prepare(&"SELECT id, name FROM users WHERE age > ? AND active = ?")?;
+
+let mut params: List<StmtParam> = List.new();
+params.push(param_int(18 as Int64));
+params.push(param_int(1 as Int64));        // BOOL → MY_TYPE_TINY
+
+let result = conn.execute_prepared(&stmt, &params)?;
+let rows = typed_prepared_rows(&result, &stmt)?;
+
+conn.close_prepared(&stmt)?;
+```
+
+`MysqlStmtCache.lookup(&sql)` e `invalidate(&sql)` comparam o texto SQL
+original. Espaços em branco dentro de um valor entre aspas são significativos.
+`insert(statement)` usa o SQL registrado pela instrução preparada e retorna
+qualquer manipulador de servidor deslocado para o chamador fechar.
+
+`AsyncMysqlPreparedSession.query_cached` mantém instruções preparadas para uma
+conexão física. Clones dessa conexão podem usar a mesma sessão.
+Se o MySQL retornar `ER_UNKNOWN_STMT_HANDLER` (1243), a sessão prepara o
+SQL novamente e o executa uma vez com os valores de parâmetro originais. Um
+segundo erro 1243 ou qualquer outro erro de execução chega ao chamador.
+
+`StmtParam` cobre o conjunto de tipos do protocolo binário:
+
+```verum
+public type StmtParam is
+      SpNull
+    | SpTinyInt(Int)         // i8
+    | SpShort(Int)           // i16 LE
+    | SpLong(Int)            // i32 LE
+    | SpLongLong(Int64)      // i64 LE
+    | SpDouble(Float64)      // ieee754 double LE
+    | SpFloat(Float)         // ieee754 single LE
+    | SpString(Text)         // UTF-8 com codificação de tamanho
+    | SpBlob(List<Byte>);    // bytes brutos com codificação de tamanho
+```
+
+As constantes `MY_TYPE_*` (`MY_TYPE_TINY=0x01`, `MY_TYPE_LONGLONG=0x08`,
+`MY_TYPE_VAR_STRING=0xFD`, `MY_TYPE_BLOB=0xFC`, …) cobrem os bytes de tipo
+de campo no protocolo de rede.
+
+`typed_prepared_rows(&result, &stmt)` converte cada linha usando os tipos de
+coluna registrados quando a instrução foi preparada. Um resultado vazio produz
+uma lista vazia. Para decodificar uma única linha bruta retornada por
+`parse_binary_row`, use `typed_prepared_row(&row, &column_types)`.
+
+O leitor de pacotes consome o prefixo de tamanho para cada campo de largura
+variável. O decodificador tipado preserva posições NULL, lê campos inteiros com
+sinal e de ponto flutuante IEEE e retorna o conteúdo de BLOB como bytes. Um
+campo de string retorna texto para UTF-8 válido e bytes para outra entrada. Uma
+linha com número diferente de valores e tipos de coluna retorna
+`PREPARED_ROW_ARITY`. Uma célula numérica de tamanho incorreto retorna
+`PREPARED_CELL`.
+
+Uma chamada a `execute_prepared` com o número errado de parâmetros retorna
+`DbError.Adapter` com código `PARAM_COUNT_MISMATCH`.
+
+Compatível com `CAP_DEPRECATE_EOF`: o MySQL 8+ omite pacotes EOF intermediários
+entre ColumnDefinitions, portanto o driver chama `recv_packet` condicionalmente
+para um EOF apenas quando a capacidade NÃO é negociada.
+
+## Decodificando linhas tipadas de binlog {#decoding-typed-binlog-rows}
+
+`core.database.mysql.typed_row.MysqlTypedRow` lê uma fatia compartilhada de
+valores de coluna de binlog. Passe `row.as_slice()` para `T.from_mysql_row`
+quando você tiver um `DecodedRow`. Para decodificar uma coluna, chame
+`decode_field<T>(row.as_slice(), index)`. Os índices começam em zero. O
+decodificador recebe uma visão de uma coluna da linha original. Um índice abaixo
+de zero ou além da última coluna retorna `DbError.Adapter` com código
+`MYSQL_TYPED_ROW_DECODE`.
+
+## Campos decimais binários {#binary-decimal-fields}
+
+`core.database.mysql.decimal_codec` grava valores com sinal `Decimal` e `BigDecimal` em um campo MySQL `DECIMAL(precision, scale)` por meio de `encode_mysql_decimal` e `encode_mysql_decimal_from_bigdecimal`. Ambos retornam um `Bool`. Eles truncam dígitos fracionários excedentes em direção a zero e retornam `false` se a parte inteira exceder a largura da coluna.
+
+`mysql_decimal_byte_length` retorna o tamanho do campo em bytes, ou zero para uma declaração inválida. A precisão varia de 1 a 65 e a escala varia de 0 a 30, até o limite da precisão. `decode_mysql_decimal_to_bigdecimal` preserva o coeficiente com sinal e a escala declarada. Um campo truncado, uma declaração inválida ou um grupo de dígitos grande demais para sua largura retorna um `DbError`. Eventos de linha de binlog usam o mesmo decodificador de campo. [Formato de armazenamento DECIMAL do MySQL](https://dev.mysql.com/doc/refman/8.4/en/precision-math-decimal-characteristics.html)
+
+## Autenticação `caching_sha2_password` {#cachingsha2password-authentication}
+
+`core.database.mysql.auth.caching_sha2` — plugin padrão do MySQL 8.
+Fluxo:
+
+1. O servidor envia um desafio embaralhado (scramble) no Handshake inicial.
+2. O cliente calcula `SHA256(password) XOR SHA256(SHA256(SHA256(password)) ‖ scramble)`.
+3. Um servidor com um verificador de senha em cache pode retornar
+   `AuthMoreData(0x03)` seguido de um pacote OK. `AuthMoreData(0x04)` solicita
+   autenticação completa. O driver envia a senha dentro do TLS ou solicita a
+   chave pública RSA do servidor em uma conexão em texto simples.
+
+O handshake inicial expõe o plugin de autenticação anunciado pelo servidor.
+O decodificador X.509 extrai o módulo sem sinal e o expoente de uma chave pública
+RSA codificada em DER. O driver de conexão também requer o adaptador de fluxo
+MySQL para concluir a autenticação.
+
+## Superfície do protocolo de rede {#wire-protocol-surface}
+
+Construtores e analisadores de quadros residem em `core.database.mysql.wire`:
+
+| Módulo | Superfície |
+|---|---|
+| `wire.frame` | `try_parse_packet` retorna `None` enquanto um quadro estiver incompleto. Para um quadro completo, `outcome.into_parts()` retorna o pacote e o número de bytes a consumir da entrada. `MysqlPacket.sequence()` e `payload()` expõem o byte de sequência e o payload. |
+| `wire.frontend` | `handshake_response`, `com_query`, `com_ping`, `com_quit`, `com_init_db`, `com_reset_connection`, `com_stmt_prepare`, `com_stmt_execute`, `com_stmt_close`, `com_stmt_reset`, `auth_switch_response`, codificadores de parâmetros para o protocolo binário EXECUTE |
+| `wire.backend` | `parse_initial_handshake`, `parse_ok`, `parse_err`, `parse_auth_switch`, `parse_auth_more`, `parse_column_def`, `parse_stmt_prepare_ok`, `parse_binary_row`, `classify(payload, capabilities) -> ServerPacketKind` |
+| `wire.types` | Flags de capacidade (`CLIENT_*`), flags de status (`STATUS_*`), opcodes `COM_*`, bytes de tipo de campo `MY_TYPE_*` |
+
+Um decodificador de pacotes verifica o tamanho mínimo do cabeçalho antes de ler
+sua tag. Faça o match em `MyFrameError.FeShort { wanted, available }` para um
+cabeçalho truncado. Quando a tag pertence a outro tipo de pacote,
+`MyFrameError.FeUnexpectedHeader { expected, actual }` carrega ambos os bytes
+de rede.
+
+O conjunto de capacidades `SPINDLE_CLIENT_FLAGS` negocia:
+`CLIENT_PROTOCOL_41 | CLIENT_SECURE_CONNECTION | CLIENT_PLUGIN_AUTH
+| CLIENT_PLUGIN_AUTH_LENENC | CLIENT_CONNECT_WITH_DB |
+CLIENT_TRANSACTIONS | CLIENT_LONG_FLAG | CLIENT_DEPRECATE_EOF |
+CLIENT_MULTI_RESULTS`.
+
+## Streaming de um infile local {#streaming-a-local-infile}
+
+`load_data_local_async(&conn, &sql, chunk_capacity).await` envia o SQL fornecido para o ator da conexão e aguarda sua confirmação antes de retornar um escritor. Chamar `writer.cancel(&reason).await` entrega esse motivo ao ator e aguarda uma resposta de cancelamento separada. Se a caixa de mensagens de requisição ou seu canal de resposta fechar durante a abertura, a chamada retorna `DbError.Adapter` com código `ACTOR_CLOSED`.
+
+## Consumindo eventos assíncronos de binlog {#consuming-asynchronous-binlog-events}
+
+`attach_table_map_cache(stream)` encapsula um fluxo existente. Seu `next_change().await` retorna `BcTableMap` quando um esquema chega. Para um evento de linha, retorna `BcRowsRaw` até que o ID de tabela correspondente possua um esquema, e então `BcRowsDecoded` com as linhas e seu instantâneo (snapshot) de esquema. Um mapa de tabela posterior para o mesmo ID rege as linhas subsequentes. Uma alteração decodificada anteriormente mantém seu instantâneo original. Um erro de decodificação de linha retorna `BcTerminated`, e eventos não relacionados retêm seu payload original em `BcOther`.
+
+## Encerramento assíncrono de binlog {#asynchronous-binlog-shutdown}
+
+Um `AsyncMysqlBinlogStream` e seus clones consomem um único fluxo de eventos. Chamar `close().await` solicita o encerramento, interrompe uma leitura de socket pendente e drena eventos não lidos. Cada clone recebe o mesmo resultado terminal. Um erro do servidor ou de decodificação já relatado por `next_event_message()` também fica disponível a partir de `close()`. Descartar o último manipulador solicita o encerramento e interrompe a leitura.
+
+Quando a fila de eventos de binlog está cheia, o worker cede a execução até que um leitor libere espaço. Os eventos mantêm sua ordem de rede. No interpretador, ler de um socket de servidor ocioso ainda pode ocupar a thread submissora.
+
+## O que NÃO está neste módulo (ainda) {#what-s-not-in-this-module-yet}
+
+* Com `MtmDisable`, o fluxo lê e escreve TCP diretamente. Uma atualização para
+  TLS consome a conexão. Conexões criptografadas requerem um provedor de
+  runtime para o handshake e operações de registro.
+* Detecção de topologia de replicação em grupo — roteamento
+  primário/secundário para cargas de trabalho com preferência de leitura. Spec §6.3.5.
+* Rastreamento de GTID para replicação com retomada a partir de deslocamento.
+
+Veja também: [stdlib → database](./database.md) para a superfície
+entre fornecedores, e
+[stdlib → database (postgres)](./database-postgres.md) para a
+implementação irmã.

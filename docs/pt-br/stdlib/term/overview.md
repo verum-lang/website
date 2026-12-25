@@ -1,0 +1,102 @@
+---
+sidebar_position: 1
+title: Visão geral
+description: O framework TUI de Verum — sete camadas, do terminal bruto ao runtime da aplicação.
+locale: "pt-br"
+canonicalId: "stdlib/term/overview"
+canonicalSha256: "045490bd415b50cf"
+slug: "/pt-br/docs/stdlib/term/overview"
+---
+
+# `core.term` — Framework de Terminal / TUI {#core-term-terminal-tui-framework}
+
+O framework TUI de Verum é uma pilha de sete camadas. Cada camada é autônoma:
+use o modo bruto para um shell, o motor de renderização para saída programada ou o
+framework completo de aplicação para um aplicativo interativo.
+
+```mermaid
+flowchart TB
+    L6["Camada 6 — Framework de aplicação<br/>Model · Update · View · Subscriptions · Commands"]
+    L5["Camada 5 — Biblioteca de widgets<br/>Block · Paragraph · SelectableList · Table · Tree · Canvas · …"]
+    L4["Camada 4 — Motor de layout<br/>Rect · Constraint · Flex · Grid · Responsive"]
+    L3["Camada 3 — Motor de renderização<br/>Cell · Buffer · Frame · Diff · Viewport"]
+    L2["Camada 2 — Estilo e cor<br/>Color · Rgb · Hsl · Style · Theme · Modifier"]
+    L1["Camada 1 — Sistema de eventos<br/>Event · Key · Mouse · Resize · Paste · Focus"]
+    L0["Camada 0 — E/S bruta de terminal<br/>termios / WinCon · sequências de escape · capacidades"]
+    L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
+```
+
+## O que o torna pronto para produção {#what-makes-it-production-grade}
+
+| Área | `core.term` em Verum |
+|---|---|
+| **Assincronismo** | `Command.Async(Heap<dyn AppFuture<Msg>>)` e `Subscription` (`Interval`, `Every`, `Once`, `StreamSub`, `Batch`) avançam cooperativamente dentro do loop da aplicação junto à entrada do terminal. |
+| **Cancelamento** | Em `Command.Quit` ou `Ctrl+C`, planos ativos de comandos e assinaturas são descartados, `model.on_quit()` é executado e `Terminal.restore()` restaura o cursor, a tela alternativa e o modo bruto. |
+| **Unicode** | Cursor e largura por agrupamento de grafemas (aproximação UAX #11 / UAX #29 / UTS #51) — lida com caracteres largos CJK, marcas combinantes, sequências ZWJ, substituições de apresentação VS15/VS16 e bandeiras de indicador regional. |
+| **Layout** | `TermLayout` (`LayoutConstraint`), CSS Flexbox Nível 1 (`FlexLayout`) e CSS Grid Nível 1 (`GridLayout`), além de atalhos e pontos de quebra de largura. |
+| **Estilo** | Redução adaptativa de cores perceptual via CIELAB; TrueColor → 256 → 16 sem desvio perceptível. |
+| **Gráficos** | Kitty, Sixel, iTerm2 e alternativa em Braille — detectados automaticamente a partir de `TermCapabilities`. |
+| **Renderização por diff** | Buffer duplo, atalho rápido em nível de linha, minimização de movimento do cursor, saída sincronizada (Modo 2026). |
+| **Mouse / colagem / foco** | Mouse estendido SGR, colagem entre colchetes (Modo 2004), eventos de foco (Modo 1004). |
+| **Área de transferência** | Leitura e escrita via OSC 52, integradas em `core.term.raw.clipboard`. |
+| **Acessibilidade** | Zonas semânticas OSC 133 (`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`). |
+
+## Início rápido {#quick-start}
+
+```verum
+mount core.io.IoResult;
+mount core.term.*;
+mount core.term.app.{none, quit};
+
+type Counter is {
+    counter: Int,
+};
+
+type Msg is Increment | Decrement | Quit;
+
+implement Model for Counter {
+    type Msg = Msg;
+
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Increment => { self.counter = self.counter + 1; none() }
+            Msg.Decrement => { self.counter = self.counter - 1; none() }
+            Msg.Quit      => quit(),
+        }
+    }
+
+    fn view(&self, frame: &mut Frame) {
+        let title = f"Counter: {self.counter} — press ↑/↓ / q to quit";
+        let block = Block.new().title(title).borders(Borders.ALL);
+        frame.render_widget(&block, frame.size());
+    }
+
+    fn handle_event(&self, event: Event) -> Maybe<Msg> {
+        match event {
+            Event.Key(ke) => {
+                let k: KeyEvent = ke;
+                match k.code() {
+                    KeyCode.Up                         => Maybe.Some(Msg.Increment),
+                    KeyCode.Down                       => Maybe.Some(Msg.Decrement),
+                    KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
+                    _ => Maybe.None,
+                }
+            }
+            _ => Maybe.None,
+        }
+    }
+}
+
+fn main() -> IoResult<()> {
+    run(Counter { counter: 0 })
+}
+```
+
+## Mapa de leitura {#reading-map}
+
+* **Conceitos** — [arquitetura](./concepts/architecture.md), [padrão Elm](./concepts/elm-pattern.md), [loop de eventos](./concepts/event-loop.md), [renderização](./concepts/rendering.md), [layout](./concepts/layout-system.md).
+* **Widgets** — [índice de cada widget integrado](./widgets/overview.md) com exemplos mínimos.
+* **Guias** — [comandos assíncronos e assinaturas](./guides/async-commands.md), [estilização e temas](./guides/styling-theming.md), [receitas de layout](./guides/layout-guide.md).
+* **Exemplos** — [contador](./examples/counter.md), [aplicação TODO](./examples/todo-app.md), [painel](./examples/dashboard.md).
+* **Referência** — a superfície completa da API organizada por camada na [seção de referência](./reference/api-widgets.md).
+* **Comparações** — [como `core.term` se compara a Ratatui, Textual, Ink e Bubble Tea](./comparisons.md).
