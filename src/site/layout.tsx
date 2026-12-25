@@ -227,12 +227,11 @@ const ARTICLE_FEED_LABELS: Partial<Record<SiteLocale, Partial<ArticleFeedLabels>
 
 const LOCALE_SIDEBAR_PREFIX_RE = /^(?:pt-br|zh-tw|ru|uk|es|fr|de|ja|zh|ko|pl|it|tr|vi|id)-/;
 
-// React hoists JSX link elements into the head. Keep these static hints
-// at the start of the body so font fetches overlap parsing without holding
-// the first paint. Only literal same-origin URLs belong in this fragment.
-const fontHints = {
+// Only the body face belongs on the critical path. JSX links are hoisted
+// into the head by React, so emit the other two hints as static markup.
+// Keep the URLs literal and same-origin. Never interpolate document data.
+const secondaryFontHints = {
   __html: [
-    '<link rel="preload" as="font" type="font/woff2" href="/fonts/golos-text.woff2" crossorigin="anonymous">',
     '<link rel="preload" as="font" type="font/woff2" href="/fonts/manrope.woff2" crossorigin="anonymous">',
     '<link rel="preload" as="font" type="font/woff2" href="/fonts/JetBrainsMono-Regular.woff2" crossorigin="anonymous">',
   ].join(''),
@@ -392,9 +391,10 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
         <link key={loc} rel="alternate" hrefLang={LOCALE_INFO[loc].hrefLang} href={alternateUrl(hrefs[loc])} />
       ))}
       <link rel="alternate" hrefLang="x-default" href={alternateUrl(hrefs.en)} />
+      <link rel="preload" as="font" type="font/woff2" href="/fonts/golos-text.woff2" crossOrigin="anonymous" />
       <PrismThemeScript modeStorageKey="verum-theme" defaultMode="dark" />
       <div className="verum-site" data-locale={locale} data-standalone={standalone || undefined}>
-        <div hidden dangerouslySetInnerHTML={fontHints} />
+        <div hidden dangerouslySetInnerHTML={secondaryFontHints} />
         <a className="skip-link" href="#main-content">
           {strings.skipToContent}
         </a>

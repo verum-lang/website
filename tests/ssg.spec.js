@@ -1,16 +1,21 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
-test('Cloudflare font hints match the SSR body on document routes only', async ({ page }) => {
-  await page.goto('/docs/intro/');
-  const hints = await page.locator('body link[rel="preload"][as="font"]').evaluateAll(links =>
-    links.map(link => `<${new URL(link.href).pathname}>; rel=preload; as=font; type="${link.type}"; crossorigin`));
-  expect(hints).toHaveLength(3);
+test('SSR starts each bundled font once without a competing HTTP preload', async ({ page }) => {
   const rules = readFileSync(new URL('../static/_headers', import.meta.url), 'utf8');
-  const fontRules = rules.split(/\r?\n(?=\/)/).filter(rule => /as=font/.test(rule));
-  expect(fontRules.map(rule => rule.trim())).toEqual(
-    ['/', '/*/'].map(path => path + '\n  Link: ' + hints.join(', ')),
-  );
+  expect(rules).not.toMatch(/^\s*link:.*\bas\s*=\s*"?font\b/im);
+
+  const requests = [];
+  page.on('request', request => {
+    if (request.resourceType() === 'font') requests.push(new URL(request.url()).pathname);
+  });
+  await page.goto('/docs/intro/');
+  await page.evaluate(() => document.fonts.ready);
+  expect(requests.sort()).toEqual([
+    '/fonts/JetBrainsMono-Regular.woff2',
+    '/fonts/golos-text.woff2',
+    '/fonts/manrope.woff2',
+  ]);
 });
 
 test('SSR head exposes canonical alternates, icons and styles without client JavaScript', async ({ browser }) => {
@@ -29,11 +34,13 @@ test('SSR head exposes canonical alternates, icons and styles without client Jav
       await expect(head.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveCount(1);
       await expect(head.locator('meta[property="og:image"]')).toHaveCount(1);
       const fonts = 'link[rel="preload"][as="font"]';
-      await expect(head.locator(fonts)).toHaveCount(0);
+      const primary = head.locator(fonts);
+      await expect(primary).toHaveCount(1);
+      await expect(primary).toHaveAttribute('href', '/fonts/golos-text.woff2');
+      await expect(primary).toHaveAttribute('crossorigin', 'anonymous');
       const hints = page.locator('body ' + fonts);
-      await expect(hints).toHaveCount(3);
+      await expect(hints).toHaveCount(2);
       expect(await hints.evaluateAll(links => links.map(link => [new URL(link.href).pathname, link.crossOrigin]))).toEqual([
-        ['/fonts/golos-text.woff2', 'anonymous'],
         ['/fonts/manrope.woff2', 'anonymous'],
         ['/fonts/JetBrainsMono-Regular.woff2', 'anonymous'],
       ]);
