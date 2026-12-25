@@ -2,7 +2,6 @@ import './highlight.ts';
 import React from 'react';
 import { renderCodeBlockHtml } from '@omnitron-dev/lumen-ast';
 import { PrismProvider, PrismThemeScript } from '@omnitron-dev/prism/core';
-import { Link } from '@omnitron-dev/prism/ui';
 import { Breadcrumbs } from '@omnitron-dev/prism/components/breadcrumbs';
 import { SectionIndex, sectionSize } from './sidebar.tsx';
 import { ArticleFeed, type ArticleFeedLabels } from '@omnitron-dev/lumen-ui/blocks';
@@ -19,7 +18,7 @@ import { SearchTrigger } from './search-trigger.tsx';
 import { Home, VERUM_CLI_EXAMPLES, scriptExample, verumSourceExample } from './home.tsx';
 import { ThemeSelectorPlaceholder } from './theme-selector.tsx';
 import { LocaleSelector } from './locale-selector.tsx';
-import { MainNavigation, MobileNavigation, StaticLocaleNavigation, SECTIONS_BY_LOCALE } from './navigation.tsx';
+import { MainNavigation, MobileNavigation, StaticLocaleNavigation, navigationSections } from './navigation.tsx';
 import {
   DOCUMENT_STRINGS,
   pageHref,
@@ -231,12 +230,17 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
   if (!doc.routePath) throw new Error(`Page document has no public route: ${doc.id}`);
   const locale = resolveLocale(doc.locale ?? localeFromRoute(doc.routePath));
   const strings = DOCUMENT_STRINGS[locale];
-  const sections = SECTIONS_BY_LOCALE[locale];
+  const sections = navigationSections(locale);
   const footerGroups = buildFooterGroups(locale);
 
   const { byId, byRoute } = corpusIndex(documents);
   const hrefs = alternateRoutes(doc, documents);
-  for (const loc of SUPPORTED_LOCALES) hrefs[loc] = pageHref(hrefs[loc]);
+  // Both interactive menus reconstruct their URLs from this one logical path.
+  // Check every target against the validated corpus, including localized roots and 404.html.
+  for (const loc of SUPPORTED_LOCALES) {
+    if (hrefs[loc] !== localizeRoute(doc.routePath, loc)) throw new Error('Inconsistent alternate for ' + doc.path);
+    hrefs[loc] = pageHref(hrefs[loc]);
+  }
 
   const contains = (items: LumenSidebarItem[]): boolean =>
     items.some((item) =>
@@ -275,7 +279,6 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
     currentPath: doc.routePath,
     sectionId: section?.id ?? null,
     locale,
-    localeHrefs: hrefs,
   };
 
   const homeHref = locale === 'en' ? '/' : `/${locale}`;
@@ -313,12 +316,12 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
 
   const pageExports = (
     <div className="page-exports">
-      <Link href={`${doc.routePath}.md`} target="_blank" rel="noopener noreferrer">
+      <a href={`${doc.routePath}.md`} target="_blank" rel="noopener noreferrer">
         {strings.readAsMarkdown}
-      </Link>
-      <Link href="/llms.txt" target="_blank" rel="noopener noreferrer">
+      </a>
+      <a href="/llms.txt" target="_blank" rel="noopener noreferrer">
         {strings.agentIndex}
-      </Link>
+      </a>
     </div>
   );
 
@@ -392,21 +395,21 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
             <MainNavigation {...location} />
           </div>
           <div className="header-actions">
-            <Link
+            <a
               className="header-github"
               href="https://github.com/verum-lang/verum"
               target="_blank"
               rel="noopener noreferrer"
             >
               GitHub ↗
-            </Link>
+            </a>
             <PortalIslandHost
               islandId="site-locale"
               component="LocaleSelector"
               hydrate="load"
-              props={{ locale, hrefs }}
+              props={{ locale, currentPath: doc.routePath }}
             >
-              <LocaleSelector locale={locale} hrefs={hrefs} disabled />
+              <LocaleSelector locale={locale} currentPath={doc.routePath} disabled />
             </PortalIslandHost>
             <PortalIslandHost islandId="site-search" component="SearchTrigger" hydrate="load" props={{ locale }}>
               <SearchTrigger locale={locale} />
@@ -478,7 +481,7 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
                         islandId="page-sections"
                         component="DocSectionNav"
                         hydrate="visible"
-                        props={{ headings, ariaLabel: strings.pageSectionsAria }}
+                        props={{ size: headings.length }}
                       >
                         <DocSectionNav headings={headings} ariaLabel={strings.pageSectionsAria} />
                       </PortalIslandHost>
@@ -517,13 +520,13 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
         <footer className="site-footer">
           <div className="footer-main">
             <div className="footer-about">
-              <Link component="a" className="footer-name" {...homeLink}>
+              <a className="footer-name" {...homeLink}>
                 <VerumBrand size={22} />
-              </Link>
+              </a>
               <p>{strings.footerTagline}</p>
-              <Link className="footer-architecture" href={localizeRoute('/docs/architecture/overview', locale)}>
+              <a className="footer-architecture" href={localizeRoute('/docs/architecture/overview', locale)}>
                 {strings.footerArchLink}
-              </Link>
+              </a>
             </div>
             <nav className="footer-navigation" aria-label={strings.footerNavAria}>
               {footerGroups.map((groupItem) => (
@@ -532,14 +535,14 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
                   <ul>
                     {groupItem.links.map((linkItem) => (
                       <li key={linkItem.href}>
-                        <Link
+                        <a
                           href={linkItem.href}
                           {...(linkItem.href.startsWith('https://')
                             ? { target: '_blank', rel: 'noopener noreferrer' }
                             : {})}
                         >
                           {linkItem.label}
-                        </Link>
+                        </a>
                       </li>
                     ))}
                   </ul>
@@ -550,11 +553,11 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
           <div className="site-colophon">
             <span>{strings.colophonLeft}</span>
             <div className="footer-meta">
-              <Link href={studioHref}>{strings.colophonStudio}</Link>
-              <Link href={localizeRoute('/search', locale)}>{strings.colophonSearch}</Link>
-              <Link href="/llms.txt" target="_blank" rel="noopener noreferrer">
+              <a href={studioHref}>{strings.colophonStudio}</a>
+              <a href={localizeRoute('/search', locale)}>{strings.colophonSearch}</a>
+              <a href="/llms.txt" target="_blank" rel="noopener noreferrer">
                 {strings.colophonAgent}
-              </Link>
+              </a>
             </div>
           </div>
         </footer>

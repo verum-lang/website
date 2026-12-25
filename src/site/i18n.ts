@@ -109,6 +109,10 @@ export function localizeRoute(route: string, locale: SiteLocale): string {
   return `/${locale}${base}`;
 }
 
+export function localePageHref(currentPath: string, locale: SiteLocale): string {
+  return pageHref(localizeRoute(currentPath, locale));
+}
+
 // Each locale has the same heading IDs. Read the live URL when a menu
 // opens, since the reader can follow a section link after hydration.
 export function localeSwitchHref(route: string): string {

@@ -81,6 +81,31 @@ button, summary { cursor: pointer; }
 [data-prism-color-scheme="dark"] .verum-brand-mark { filter: brightness(1.38); }
 .header-navigation { margin-inline-start: auto; }
 .main-navigation { display: flex; gap: 2px; }
+.main-navigation a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  padding: 6px 10px;
+  border-radius: var(--verum-radius);
+  color: inherit;
+  font: 600 0.8125rem/1.286 var(--verum-font-sans);
+  vertical-align: middle;
+  text-decoration: none;
+}
+@media (hover: hover) {
+  .main-navigation a:hover {
+    background-color: rgba(var(--prism-palette-text-primaryChannel) / var(--prism-palette-action-hoverOpacity));
+  }
+}
+.main-navigation a:focus-visible { outline-offset: 2px; }
+@media (forced-colors: active) {
+  .main-navigation a:focus-visible { outline-color: Highlight; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .main-navigation a { transition: background-color 250ms cubic-bezier(0.4, 0, 0.2, 1); }
+  .site-footer a, .page-exports a, .site-header .header-github { transition: color 150ms, text-decoration-color 150ms; }
+}
 .main-navigation a[aria-current] {
   color: var(--verum-accent);
   text-decoration: underline;
@@ -738,8 +763,8 @@ button, summary { cursor: pointer; }
   color: var(--verum-text-muted);
   font: 500 0.74rem/1.5 var(--verum-font-mono);
 }
-.page-exports a { text-decoration: none; }
-.page-exports a:hover { color: var(--verum-accent); }
+.page-exports a { color: var(--verum-accent); text-decoration: none; }
+.page-exports a:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; }
 .page-pagination {
   max-width: 880px;
   margin: 48px auto 0;
@@ -1075,7 +1100,7 @@ button, summary { cursor: pointer; }
   line-height: 1.5;
   color: var(--verum-text-muted);
 }
-.site-footer a { text-decoration: none; }
+.site-footer :where(a) { color: var(--verum-accent); text-decoration: none; }
 .site-footer a:hover { text-decoration: underline; text-underline-offset: 4px; color: var(--verum-accent); }
 .site-colophon {
   border-top: 1px solid var(--verum-border);

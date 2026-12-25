@@ -3,15 +3,15 @@ import { Button, Menu, MenuItem } from '@omnitron-dev/prism/ui';
 import { preventCurrentPageNavigation } from '@omnitron-dev/lumen-ui/layout';
 import { useMenu } from '@omnitron-dev/prism/components';
 import { CheckIcon, ChevronDownIcon } from '@omnitron-dev/prism/icons';
-import { LOCALE_INFO, SITE_STRINGS, SUPPORTED_LOCALES, localeSwitchHref, type SiteLocale } from './i18n.ts';
+import { LOCALE_INFO, SITE_STRINGS, SUPPORTED_LOCALES, localePageHref, localeSwitchHref, type SiteLocale } from './i18n.ts';
 
 export interface LocaleSelectorProps {
   locale: SiteLocale;
-  hrefs: Record<SiteLocale, string>;
+  currentPath: string;
   disabled?: boolean;
 }
 
-export function LocaleSelector({ locale, hrefs, disabled = false }: LocaleSelectorProps) {
+export function LocaleSelector({ locale, currentPath, disabled = false }: LocaleSelectorProps) {
   const { open, handleOpen, handleClose, menuProps } = useMenu();
   const strings = SITE_STRINGS[locale];
   const currentCode = LOCALE_INFO[locale].shortLabel;
@@ -61,11 +61,12 @@ export function LocaleSelector({ locale, hrefs, disabled = false }: LocaleSelect
         {SUPPORTED_LOCALES.map((loc) => {
           const info = LOCALE_INFO[loc];
           const current = locale === loc;
+          const href = localePageHref(currentPath, loc);
           return (
             <MenuItem
               key={loc}
               component="a"
-              href={current ? hrefs[loc] : localeSwitchHref(hrefs[loc])}
+              href={current ? href : localeSwitchHref(href)}
               lang={loc}
               hrefLang={info.hrefLang}
               selected={current}

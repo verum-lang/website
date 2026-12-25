@@ -147,3 +147,52 @@ for (const invalid of ['external', 'invalid current page', 'incomplete']) {
     await expect(page).toHaveURL(/\/docs\/getting-started\/installation\/?$/);
   });
 }
+
+test('the article outline reuses the exact server links and labels', async ({ page }) => {
+  const outline = page.locator('[data-lumen-island="page-sections"]');
+  const rows = () => outline.locator('a').evaluateAll(links =>
+    links.map(link => [link.getAttribute('href'), link.textContent, link.dataset.lumenFocus]));
+  let original;
+  await beforeStartup(page, async () => {
+    original = await rows();
+    expect(original.length).toBeGreaterThan(1);
+    expect(JSON.parse(await outline.getAttribute('data-props'))).toEqual({ size: original.length });
+    for (const name of ['site-navigation', 'site-locale']) {
+      const props = JSON.parse(await page.locator('[data-lumen-island="' + name + '"]').getAttribute('data-props'));
+      expect(props.currentPath).toBe('/docs/intro');
+      expect(props).not.toHaveProperty('hrefs');
+      expect(props).not.toHaveProperty('localeHrefs');
+    }
+  });
+  await expect(outline.locator('[aria-current="location"]')).toHaveCount(1);
+  expect(await rows()).toEqual(original);
+});
+
+test('an incomplete outline keeps working as native anchors', async ({ page }) => {
+  const outline = page.locator('[data-lumen-island="page-sections"]');
+  await beforeStartup(page, async () => {
+    await outline.locator('a').last().evaluate(link => link.remove());
+    await outline.locator('a').first().evaluate(link => link.dataset.retained = 'true');
+  });
+  const first = outline.locator('a[data-retained]');
+  await first.click();
+  await expect(page).toHaveURL(/#verum-in-30-seconds$/);
+  await expect(page.locator('#verum-in-30-seconds')).toBeInViewport();
+});
+
+test('language menu paths match all published alternates for roots, articles and error pages', async ({ page }) => {
+  for (const path of ['/pt-br/', '/zh-tw/docs/intro/', '/ja/404.html']) {
+    await page.goto(path);
+    const trigger = page.locator('[data-lumen-island="site-locale"] button');
+    await expect(trigger).toBeEnabled();
+    await trigger.click();
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    const targets = links => links.evaluateAll(nodes =>
+      Object.fromEntries(nodes.map(a => [a.hreflang, new URL(a.href).pathname])));
+    const expected = await targets(page.locator('head link[rel="alternate"][hreflang]:not([hreflang="x-default"])'));
+    expect(Object.keys(expected)).toHaveLength(16);
+    expect(await targets(menu.locator('a[hreflang]'))).toEqual(expected);
+    await page.keyboard.press('Escape');
+  }
+});
