@@ -1,4 +1,17 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+
+test('Cloudflare font hints match the SSR body on document routes only', async ({ page }) => {
+  await page.goto('/docs/intro/');
+  const hints = await page.locator('body link[rel="preload"][as="font"]').evaluateAll(links =>
+    links.map(link => `<${new URL(link.href).pathname}>; rel=preload; as=font; type="${link.type}"; crossorigin`));
+  expect(hints).toHaveLength(3);
+  const rules = readFileSync(new URL('../static/_headers', import.meta.url), 'utf8');
+  const fontRules = rules.split(/\r?\n(?=\/)/).filter(rule => /as=font/.test(rule));
+  expect(fontRules.map(rule => rule.trim())).toEqual(
+    ['/', '/*/'].map(path => path + '\n  Link: ' + hints.join(', ')),
+  );
+});
 
 test('SSR head exposes canonical alternates, icons and styles without client JavaScript', async ({ browser }) => {
   const page = await browser.newPage({ javaScriptEnabled: false });
@@ -15,7 +28,15 @@ test('SSR head exposes canonical alternates, icons and styles without client Jav
       await expect(head.locator('link[hreflang="' + current + '"]')).toHaveAttribute('href', canonical);
       await expect(head.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveCount(1);
       await expect(head.locator('meta[property="og:image"]')).toHaveCount(1);
-      await expect(head.locator('link[rel="preload"][as="font"]')).toHaveCount(3);
+      const fonts = 'link[rel="preload"][as="font"]';
+      await expect(head.locator(fonts)).toHaveCount(0);
+      const hints = page.locator('body ' + fonts);
+      await expect(hints).toHaveCount(3);
+      expect(await hints.evaluateAll(links => links.map(link => [new URL(link.href).pathname, link.crossOrigin]))).toEqual([
+        ['/fonts/golos-text.woff2', 'anonymous'],
+        ['/fonts/manrope.woff2', 'anonymous'],
+        ['/fonts/JetBrainsMono-Regular.woff2', 'anonymous'],
+      ]);
       const sheets = head.locator('link[rel="stylesheet"]');
       await expect(sheets).toHaveCount(1);
       await expect(sheets).toHaveAttribute('href', /\/assets\/lumen-styles\.[a-f0-9]+\.css$/);

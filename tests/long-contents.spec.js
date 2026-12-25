@@ -67,3 +67,38 @@ test.describe('long article contents', () => {
     expect(await toc.panel.evaluate(el => el.scrollTop)).toBe(position);
   });
 });
+
+for (const width of [390, 1440]) {
+  test('offscreen highlighting preserves text and heading positions at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(route);
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator('article pre [data-lumen-copy-host]').first()).toBeAttached();
+    await settle(page);
+    const blocks = page.locator('article pre > code[data-lines][data-cols]');
+    const info = await blocks.evaluateAll(nodes => nodes.map(code => {
+      const source = code.parentElement.dataset.code;
+      const lines = source.replace(/\n$/, '').split('\n');
+      return {
+        exact: source === code.textContent && lines.length === Number(code.dataset.lines) &&
+          Math.max(...lines.map(line => line.length)) === Number(code.dataset.cols),
+        skipped: code.querySelector('span')?.checkVisibility({ contentVisibilityAuto: true }) === false,
+      };
+    }));
+    expect(info.length).toBeGreaterThan(1);
+    expect(info.every(block => block.exact)).toBe(true);
+    expect(info.some(block => block.skipped)).toBe(true);
+
+    const positions = () => page.locator('article :is(h2, h3)').evaluateAll(headings =>
+      headings.map(heading => heading.getBoundingClientRect().top + scrollY));
+    const before = await positions();
+    await page.emulateMedia({ media: 'print' });
+    await expect(blocks.last()).toHaveCSS('content-visibility', 'visible');
+    await page.emulateMedia({ media: 'screen' });
+    await blocks.evaluateAll(nodes => nodes.forEach(code => { code.style.contentVisibility = 'visible'; }));
+    await settle(page);
+    const after = await positions();
+    expect(after.length).toEqual(before.length);
+    expect(Math.max(...after.map((y, i) => Math.abs(y - before[i])))).toBeLessThanOrEqual(1);
+  });
+}
