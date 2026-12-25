@@ -1,43 +1,39 @@
 ---
 sidebar_position: 4
 title: term
-description: "7 層構成の TUI フレームワーク — raw I/O、イベント、スタイル、レンダリング、レイアウト、ウィジェット、アプリ。"
+description: "7 層構成の TUI フレームワーク — raw 端末 I/O、ANSI イベント、適応型カラーとスタイル、ダブルバッファレンダリング、制約／Flex／グリッドレイアウト、19 種類のウィジェット、および Elm アーキテクチャランタイム。"
 status: partial
+status_detail: "インタープリタ環境において core-tests/term/raw/escape および core-tests/term/layout/constraint は partial カバレッジを、core-tests/term/style/color は regression-only カバレッジを持ちます。残りのイベント、レンダリング、ウィジェット、およびアプリスイートは unverified です。"
 locale: "ja"
 canonicalId: "stdlib/term"
-canonicalSha256: "83f294eaf5b02fe2"
+canonicalSha256: "2050f8fa6399f78c"
 slug: "/ja/docs/stdlib/term"
 ---
 
 # `core.term` — 端末 / TUI フレームワーク {#core-term-terminal-tui-framework}
 
-7 層構成の TUI フレームワークです。各層は独立して完結しており、上位層は任意選択であるため、必要に応じて raw モードへ直接降りることができます。
+`core.term` は Verum の 7 層構成の端末および TUI サブシステムです（`core/rings.toml` の **Ring 5 — domain**）。各層は自己完結しており、上位層が利用するプロトコルを公開しているため、CLI ツール向けに Layer 0 の raw モードへ直接降りることも、Layer 6 上に完全なインタラクティブアプリケーションを構築することもできます。
 
-```
-Layer 6  アプリフレームワーク       Model, run, Command, Subscription, プロンプト, OSC 133 ゾーン
-Layer 5  ウィジェットライブラリ     Block, Paragraph, List, Table, Chart, Tree, Menu, Dialog, Spinner
+```text
+Layer 6  アプリフレームワーク       Model, run, run_async, Command, Subscription, プロンプト, OSC 133 ゾーン
+Layer 5  ウィジェットライブラリ     19 種類のウィジェット (Block, Paragraph, SelectableList, Table, TextArea, Dropdown, Split, ...)
 Layer 4  レイアウトエンジン         Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout
 Layer 3  レンダリングエンジン       Cell, Buffer, Frame, DiffRender, Viewport, Terminal
-Layer 2  スタイルと色               Color, Rgb, Hsl, Style, Theme, Modifier, ColorProfile
-Layer 1  イベントシステム           Event, KeyEvent, MouseEvent, InputParser, EventStream
-Layer 0  Raw 端末 I/O               RawTerminal, TerminalMode, TerminalSize, EscapeWriter
+Layer 2  スタイルと色               Color, Rgb, Hsl, Lab, Style, Theme, Modifier, ColorProfile
+Layer 1  イベントシステム           Event, KeyEvent, MouseEvent, ResizeEvent, InputParser, EventStream
+Layer 0  Raw 端末 I/O               RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
 ```
 
 ---
 
-## Layer 0 — raw 端末 {#layer-0-raw-terminal}
+## Layer 0 — Raw 端末（`core.term.raw`） {#layer-0-raw-terminal-core-term-raw}
 
-端末モードを変更するには `RawTerminal` のメソッドを使用します。`TerminalMode` のフィールドは `core.term.raw` 内のバックエンドモジュールに制限されています。`TerminalSize` はセルグリッドおよび任意のピクセル寸法を公開フィールドとして露出します。
+`RawTerminal` は `Read + Write` を拡張するプロトコルであり、`PosixTerminal`（Linux/macOS）および `WindowsTerminal`（Windows）によって実装されます。`Terminal.backend_mut()` はアクティブなバックエンドを排他的に借用します。
 
-`Terminal.backend_mut()` はアクティブなバックエンドを排他的に借用します。Linux と macOS では `PosixTerminal` 参照を返します。Windows では `WindowsTerminal` 参照を返します。どちらの型もそれぞれのターゲット上で `core.term.raw` および `core.term` から利用できます。
-
-Windows コンストラクタは標準入力および標準出力のコンソールモードを読み取ります。いずれかのハンドルがリダイレクトされている場合は `StreamError` で失敗することがあります。出力はバッファリングされます。部分書き込みの後にフラッシュが失敗した場合、フラッシュを再試行すると未確認の最初のバイトから再開されます。
-
-macOS では、`core.term.raw.get_terminal_size(fd)` がそのディスクリプタのウィンドウサイズを読み取ります。ゼロのピクセル寸法は `Maybe.None` として返されます。ウィンドウサイズを報告できないディスクリプタは `StreamError` を返します。
-
-`core.term.raw.screen.query_cursor_position(fd)` は `fd` に対して DSR リクエストを送信し、0 起算の `(row, column)` 座標を返します。呼び出す前に端末を raw モードにしてください。不正な完全応答は `InvalidData` を返します。不完全な応答は 100 ms でタイムアウトします。
-
-`core.term.raw.query_background_color(fd)` は標準出力に OSC 11 を送信し、同じ期限内で `fd` から応答を読み取ります。終端として BEL または ST を受け付け、`Maybe<QueryRgb>` を返します。公開フィールド `r`、`g`、`b` には 8 ビット成分が格納されます。応答がない場合や不正な場合は `Maybe.None` を返します。
+- Windows では、`WindowsTerminal` を構築すると stdin/stdout のコンソールモードを照会し、いずれかのハンドルがリダイレクトされている場合は `StreamError` を返します。バッファリングされた書き込みは、部分フラッシュ後に未確認応答の最初のバイトから再開します。
+- macOS では、`core.term.raw.get_terminal_size(fd)` がウィンドウグリッドを読み取ります（ピクセル寸法がゼロの場合は `Maybe.None`、未サポートの場合は `StreamError` を返します）。
+- `core.term.raw.screen.query_cursor_position(fd)` は DSR を送信して 0 始まりの `(row, column)` 座標を返します（raw モード必須。不正な応答に対しては `InvalidData` を返し、100 ms でタイムアウトします）。
+- `core.term.raw.query_background_color(fd)` は OSC 11 を送信し、同じデッドラインのもとで `Maybe<QueryRgb>`（`r`、`g`、`b` の 8 ビットフィールド）を返します。終端記号として BEL または ST を受け付けます。
 
 ```verum
 public type TerminalSize is {
@@ -47,126 +43,106 @@ public type TerminalSize is {
     public pixel_height: Maybe<Int>,
 };
 
-// 各形状は BLINKING/STEADY のペアです — 単独の `Block`、`Line`、
-// `Underline` はなく、3 番目のペアは `Line` ではなく `Bar` です。
-type CursorShape is
+public type CursorShape is
     | BlinkingBlock     | SteadyBlock
     | BlinkingUnderline | SteadyUnderline
     | BlinkingBar       | SteadyBar;
 
-type RawTerminal is { ... };
-type EscapeWriter is { ... };
-
-type ClearMode is
+public type ClearMode is
     | All            // 画面全体                 (CSI 2 J)
     | Purge          // 画面 + スクロールバック  (CSI 3 J)
-    | AfterCursor    // カーソル → 画面末尾      (CSI 0 J)
-    | BeforeCursor   // 先頭 → カーソル          (CSI 1 J)
+    | AfterCursor    // カーソルから末尾まで     (CSI 0 J)
+    | BeforeCursor   // 先頭からカーソルまで     (CSI 1 J)
     | CurrentLine    // 現在行                   (CSI 2 K)
-    | UntilNewLine;  // カーソル → 行末          (CSI 0 K)
-
-type TermCapabilities is { ... };
-
-// `RawTerminal` は構築する型ではなくプロトコル（`core/term/raw/mod.vr:112`、
-// Read + Write を拡張）です。`termios.vr` と `wincon.vr` が実装しており、
-// プラットフォーム層から取得します。
-t.enable_raw_mode() -> IoResult<()>          t.disable_raw_mode() -> IoResult<()>
-t.enter_alternate_screen() -> IoResult<()>   t.leave_alternate_screen() -> IoResult<()>
-t.size() -> IoResult<TerminalSize>           t.is_tty() -> Bool
-
-// モードごとに Bool を取るセッターが 1 つ — enable_/disable_ ペアはありません。
-t.set_mouse_capture(enable: Bool)   -> IoResult<()>
-t.set_focus_events(enable: Bool)    -> IoResult<()>
-t.set_bracketed_paste(enable: Bool) -> IoResult<()>
-t.set_cursor_visible(visible: Bool) -> IoResult<()>
-t.set_cursor_shape(shape: CursorShape) -> IoResult<()>
-
-// EscapeWriter は Write を拡張し、カーソル移動と制御シーケンスを扱います。
-ew.write_sequence(sequence: Text)              -> IoResult<()>
-ew.write_csi(params: List<Int>, final_byte: Byte) -> IoResult<()>
-ew.write_osc(code: Int, data: Text)            -> IoResult<()>
-ew.write_dcs(data: Text)                       -> IoResult<()>
-ew.move_to(col: Int, row: Int)                 -> IoResult<()>
-ew.clear(mode: ClearMode)                      -> IoResult<()>
-ew.begin_sync()                                 ew.end_sync()
+    | UntilNewLine;  // カーソルから行末まで     (CSI 0 K)
 ```
 
-ライターは完全なシーケンス、CSI パラメータリスト、または OSC および DCS ペイロードの所有権を取得します。バックエンドは呼び出し後にこれらの値をバッファリングできます。Layer 3 でスタイルを合成するには `Style` と描画用 `Buffer` を使用してください。
+| プロトコル | 主な操作 |
+| --- | --- |
+| `RawTerminal` | `enable_raw_mode()`、`disable_raw_mode()`、`enter_alternate_screen()`、`leave_alternate_screen()`、`size() -> IoResult<TerminalSize>`、`is_tty() -> Bool`、`set_mouse_capture(Bool)`、`set_focus_events(Bool)`、`set_bracketed_paste(Bool)`、`set_cursor_visible(Bool)`、`set_cursor_shape(CursorShape)` |
+| `EscapeWriter` | `write_sequence(Text)`、`write_csi(List<Int>, Byte)`、`write_osc(Int, Text)`、`write_dcs(Text)`、`move_to(Int, Int)`、`clear(ClearMode)`、`begin_sync()`、`end_sync()` |
 
-生の制御が必要な場合や、上位層がサポートしていない環境を対象とする場合は Layer 0 を使用してください。
+`RawTerminal` の各モードセッターは、有効化／無効化のペアを分けるのではなく単一の `Bool` パラメータを受け取ります。`EscapeWriter` はバックエンドがシーケンスを安全にバッファリングできるよう、所有権付きの `Text`/`List<Int>` ペイロードを受け取ります。
 
 ---
 
-## Layer 1 — イベント {#layer-1-events}
+## Layer 1 — イベント（`core.term.event`） {#layer-1-events-core-term-event}
 
 ```verum
-type Event is
+public type Event is
     | Key(KeyEvent)
     | Mouse(MouseEvent)
     | Resize(ResizeEvent)
     | Paste(Text)
-    | FocusGained | FocusLost;
+    | FocusGained
+    | FocusLost;
 
-// フィールドは 4 つではなく 3 つ — `state` はありません。
-type KeyEvent is {
+public type KeyEvent is {
     code: KeyCode,
     modifiers: Modifiers,
     kind: KeyEventKind,
 };
 
-// ファンクションキーのバリアントは `F` ではなく `Fn`、エスケープキーは `Esc` ではなく
-// `Escape` であり、`Media(MediaKey)` は存在しません。`Space` と
-// `KeypadBegin` は実在し、以前は抜けていました。
-type KeyCode is
+public type KeyCode is
     | Char(Char)
-    | Fn(Int)                            // F1–F35
+    | Fn(Int)                            // F1..F35
     | Backspace | Enter | Tab | BackTab
     | Escape | Space | Delete | Insert
     | Left | Right | Up | Down
     | Home | End | PageUp | PageDown
     | CapsLock | NumLock | ScrollLock
     | PrintScreen | Pause | Menu
-    | KeypadBegin                        // NumLock オフ時のテンキー 5
-    | Null;                              // Ctrl+Space または NUL バイト
+    | KeypadBegin
+    | Null;
 
-type KeyEventKind is Press | Release | Repeat;
+public type KeyEventKind is Press | Release | Repeat;
 
-// `Modifiers` は大文字定数を持つビットのレコードです — 言語に
-// `bitflags` 構文はありません。
-type Modifiers is { bits: UInt8 };
-// Modifiers.SHIFT / .CTRL / .ALT / .SUPER / .HYPER / .META
-// m.contains(flag) -> Bool     m.is_empty() -> Bool
-type MouseEvent is { kind: MouseEventKind, column: Int, row: Int, modifiers: Modifiers };
-type MouseEventKind is
+public type Modifiers is { bits: UInt8 };
+// 定数: Modifiers.SHIFT, .CTRL, .ALT, .SUPER, .HYPER, .META
+// メソッド: m.contains(flag) -> Bool, m.is_empty() -> Bool
+
+public type MouseEvent is {
+    kind: MouseEventKind,
+    column: Int,
+    row: Int,
+    modifiers: Modifiers,
+};
+
+public type MouseEventKind is
     | Down(MouseButton) | Up(MouseButton) | Drag(MouseButton)
     | Moved | ScrollDown | ScrollUp | ScrollLeft | ScrollRight;
-type MouseButton is Left | Right | Middle;
-type ResizeEvent is { columns: Int, rows: Int };   // `cols` ではなく `columns`
 
-type InputParser is { ... };                      // ANSI FSM
-InputParser.new() -> InputParser
-parser.feed(bytes: &[Byte]) -> List<Event>
-
-type EventStream is { ... };
-EventStream.new(...)   EventStream.stdin()
-stream.read()          // ブロッキング
-stream.try_read()      // ノンブロッキング
-stream.poll(...)       stream.drain_pending()      stream.reset()
-
-// `next()` があるのは ASYNC 版であり、`poll_with_timeout` は
-// どちらにも存在しません。
-type AsyncEventStream is { ... };
-AsyncEventStream.new(...)   AsyncEventStream.stdin()   astream.next()
+public type MouseButton is Left | Right | Middle;
+public type ResizeEvent is { columns: Int, rows: Int };
 ```
+
+### イベントのパースとストリーミング {#parsing-and-streaming-events}
+
+`InputParser` は状態を持つ ANSI/UTF-8 DFA パーサです。`feed(&mut self, data: &[Byte]) -> Int` で生バイト列を投入し（新たに認識されたイベント数を返します）、`next_event(&mut self) -> Maybe<Event>` でイベントを取り出します。
+
+```verum
+mount core.term.event.{InputParser, Event};
+
+fn parse_bytes(raw: &[Byte]) -> List<Event> {
+    let mut parser = InputParser.new();
+    let _recognized = parser.feed(raw);
+    let mut out: List<Event> = List.new();
+    while let Maybe.Some(ev) = parser.next_event() {
+        out.push(ev);
+    }
+    out
+}
+```
+
+- **`EventStream`**: 同期ソース（`EventStream.stdin()`、`read()`、`try_read()`、`poll(...)`、`drain_pending()`、`reset()`）。
+- **`AsyncEventStream`**: 非同期ソース（`AsyncEventStream.stdin()`、`next()`）。
 
 ---
 
-## Layer 2 — スタイルと色 {#layer-2-style-colour}
+## Layer 2 — スタイルと色（`core.term.style`） {#layer-2-style-color-core-term-style}
 
 ```verum
-// 16 色の ANSI カラーは base/Light ではなく base/Dark と命名されています — `DarkRed`
-// は `Red` の暗い側であり、`Light*` ファミリーは一切存在しません。
-type Color is
+public type Color is
     | Reset
     | Black   | DarkGrey
     | Red     | DarkRed
@@ -176,73 +152,87 @@ type Color is
     | Magenta | DarkMagenta
     | Cyan    | DarkCyan
     | White   | Grey
-    | Ansi256(Int)                  // `Indexed` ではなく、かつ UInt8 ではなく Int
-    | TrueColor(Rgb)                // `Rgb(Rgb)` ではない
-    | FromHsl(Hsl);                 // `Hsl(Hsl)` ではない
+    | Ansi256(Int)
+    | TrueColor(Rgb)
+    | FromHsl(Hsl);
 
-type Rgb is { public r: UInt8, public g: UInt8, public b: UInt8 };
-type Hsl is { public h: Float, public s: Float, public l: Float };
-type Lab is { public l: Float, public a: Float, public b: Float };
+public type Rgb is { public r: UInt8, public g: UInt8, public b: UInt8 };
+public type Hsl is { public h: Float, public s: Float, public l: Float };
+public type Lab is { public l: Float, public a: Float, public b: Float };
 
-// パースは Rgb 上にあり Result ではなく Maybe を返します —
-// `Color.from_hex` も `ColorError` も存在しません。
-Rgb.from_hex(hex: &Text) -> Maybe<Rgb>          // "#RRGGBB" または "RRGGBB"
-hex(h: Text) -> Color                            // core.term.style.color_utils
-Rgb.to_hsl() -> Hsl              Hsl.to_rgb() -> Rgb
-Rgb.to_lab() -> Lab              adapt_color(color: Color, profile: ColorProfile) -> Color
-
-type ColorProfile is NoColor | Base16 | Ansi256 | TrueColor;
-// プロファイルは `adapt_color` に外から渡します。core.term 内にプロファイルを
-// 自動検出する機能はありません — `detect_color_profile` は存在しません。
-darken(color: Rgb, amount: Float) -> Rgb    lighten(color: Rgb, amount: Float) -> Rgb
-lerp_color(a: Rgb, b: Rgb, t: Float) -> Rgb gradient(start: Rgb, end: Rgb, steps: Int) -> List<Rgb>
-
-type Modifier is bitflags {
-    Bold, Dim, Italic, Underline, SlowBlink, RapidBlink,
-    Reversed, Hidden, CrossedOut,
-};
-
-// modifier フィールドは 1 つではなく 2 つです。`Style` はパッチ適用可能で、
-// `add_modifier` はパッチでオンにするもの、`sub_modifier` はオフにするものを表すため、
-// API の欠落ではなく `.not_italic()` を表現できます。
-type Style is {
-    fg: Maybe<Color>,
-    bg: Maybe<Color>,
-    underline_color: Maybe<Color>,
-    add_modifier: Modifier,
-    sub_modifier: Modifier,
-};
-
-Style.new()
-    .fg(Color.Red)
-    .bg(Color.TrueColor(Rgb.new(10, 10, 30)))
-    .bold()
-    .underlined()
-    .not_italic()
-
-type Theme is { ... };
-Theme.dark() -> Theme                Theme.light() -> Theme
-Theme.auto_detect(bg_color: Maybe<Rgb>) -> Theme
-theme.role(&"primary")               theme.role(&"text_dim")
+public type ColorProfile is NoColor | Base16 | Ansi256 | TrueColor;
 ```
+
+- 16 進数パースは `Rgb.from_hex(hex: &Text) -> Maybe<Rgb>`（および利便関数 `core.term.style.color_utils.hex(h: Text) -> Color`）にあります。
+- 知覚的色適応には `Rgb.to_lab()`、`Rgb.to_hsl()`、`Hsl.to_rgb()`、`adapt_color(color, profile)`、`darken`、`lighten`、`lerp_color`、および `gradient` を使用します。
+
+### `Modifier` ビットフィールド（`core.term.style.modifier`） {#modifier-bitfield-core-term-style-modifier}
+
+`Modifier` は大文字の SGR 定数および集合演算（`union`、`intersection`、`difference`、`symmetric_difference`、`contains`、`is_empty`、`insert`、`remove`）を備えた `UInt16` ビットフィールドレコードです。
+
+```verum
+public type Modifier is {
+    bits: UInt16,
+};
+
+implement Modifier {
+    public const NONE:              Modifier = Modifier { bits: 0 };
+    public const BOLD:              Modifier = Modifier { bits: 1 << 0 };
+    public const DIM:               Modifier = Modifier { bits: 1 << 1 };
+    public const ITALIC:            Modifier = Modifier { bits: 1 << 2 };
+    public const UNDERLINED:        Modifier = Modifier { bits: 1 << 3 };
+    public const SLOW_BLINK:        Modifier = Modifier { bits: 1 << 4 };
+    public const RAPID_BLINK:       Modifier = Modifier { bits: 1 << 5 };
+    public const REVERSED:          Modifier = Modifier { bits: 1 << 6 };
+    public const HIDDEN:            Modifier = Modifier { bits: 1 << 7 };
+    public const CROSSED_OUT:       Modifier = Modifier { bits: 1 << 8 };
+    public const OVERLINED:         Modifier = Modifier { bits: 1 << 9 };
+    public const DOUBLE_UNDERLINED: Modifier = Modifier { bits: 1 << 10 };
+    public const CURLY_UNDERLINED:  Modifier = Modifier { bits: 1 << 11 };
+}
+```
+
+### `Style` と `Theme` {#style-and-theme}
+
+`Style` は `add_modifier` と `sub_modifier` の両方を追跡するため、スタイルパッチで属性の有効化とクリアの両方を行えます。
+
+```verum
+mount core.term.style.{Style, Color, Rgb, Theme};
+
+fn build_styles() {
+    let accent = Style.new()
+        .fg(Color.Red)
+        .bg(Color.TrueColor(Rgb.new(10, 10, 30)))
+        .bold()
+        .underlined()
+        .not_italic();
+
+    let theme = Theme.dark();
+    let _primary = theme.role(&"primary");
+    let _ = accent;
+}
+```
+
+`Theme.dark()`、`Theme.light()`、または `Theme.auto_detect(bg_color: Maybe<Rgb>)` を使用してください。
 
 ---
 
-## Layer 3 — レンダリング {#layer-3-rendering}
+## Layer 3 — レンダリング（`core.term.render`） {#layer-3-rendering-core-term-render}
 
-`Buffer` は端末の列を格納します。1 つの書記素は 2 列を占有することがあります。最初のセルがテキストとスタイルを保持し、2 番目のセルが継続（continuation）を記録します。マージでは、コピー先と要求された矩形の内側に収まる場合、両方の列が一緒にコピーされます。
+`Buffer` は全角書記素の継続セル追跡を備えた端末セルを格納します。バッファのマージでは、対象矩形内に収まる場合に先頭セルと継続セルの両方を保持します。
 
 ```verum
-mount core.term.render.buffer.Buffer;
-mount core.term.layout.rect.Rect;
-mount core.term.style.style.Style;
-mount core.term.style.color.Color;
+mount core.term.render.buffer.{Buffer};
+mount core.term.layout.rect.{Rect};
+mount core.term.style.style.{Style};
+mount core.term.style.color.{Color};
 
 fn render_line() -> Text {
     let red = Style.new().underline_color(Color.Red);
     let mut src = Buffer.new(2, 1);
     src.get_mut(0, 0).set_char(&"界", red);
     src.get_mut(1, 0).set_continuation(red);
+
     let mut dst = Buffer.new(3, 1);
     dst.merge(&src, Rect.new(1, 0, 2, 1));
     assert(dst.get(2, 0).is_continuation());
@@ -250,323 +240,136 @@ fn render_line() -> Text {
 }
 ```
 
-`render_line()` は `" 界"` を返します。書記素の文字列に対しては、`Buffer.set_string` が継続セルを自動的に書き込み、次の列位置を返します。外部から渡された座標を読み取る前には `in_bounds(x, y)` を使用してください。`get` はセルを借用し、`get_mut` は排他的に借用します。セル上では、`grapheme()` がテキストを借用し、`style()` がスタイルを読み取り、`set_style` がその列役割を保持します。セルの等価比較には下線色も含まれます。
-
-`Frame` はウィジェットに描画領域を与え、要求されたカーソル位置を記録します。`Viewport` は端末全体を覆うことも、インライン行を一定数確保することも、固定矩形を占有することもできます。`Terminal.new()` はプロセスの端末を開きます。その `draw` メソッドはフレームを描画し、バッファ間の差分をフラッシュします。バックエンドはカーソル可視性、消去、フラッシュを公開します。
-
----
-
-## Layer 4 — レイアウト {#layer-4-layout}
-
-`Rect.new(x, y, width, height)` で矩形を構築します。原点は符号付きです。非負の寸法は `width()` と `height()` で読み取ります。
-
-```text
-rect.area() -> Int              rect.contains(x, y) -> Bool
-rect.left() / .right() / .top() / .bottom() -> Int
-rect.is_empty() -> Bool         rect.centered(width, height) -> Rect
-rect.intersection(&other) -> Rect               rect.union(&other) -> Rect
-rect.inner(margin: Margin) -> Rect
-// `split_horizontal` は 1 つの位置で分割してペアを返します — 制約ソルバーでは
-// ありません。制約による分割は `TermLayout` です。
-rect.split_horizontal(at: Int) -> (Rect, Rect)
-rect.split_vertical(at: Int) -> (Rect, Rect)
-
-type Margin is { top: Int, right: Int, bottom: Int, left: Int };   // CSS 順
-Margin.uniform(n) / .horizontal(n) / .vertical(n) / .symmetric(h, v)
-
-// 型名は `LayoutConstraint` です（`Constraint` は core.database にある別の型です）。
-// `Fixed` は存在せず、固定サイズは `Length` です。また、`Fill` は単独ではなく重みを持ちます。
-type LayoutConstraint is
-    | Length(Int)               // セル単位の正確なサイズ
-    | Min(Int) | Max(Int)
-    | Percentage(Int)           // 0..=100
-    | Ratio(Int, Int)           // 分子, 分母
-    | Fill(Int);                // 残余領域の配分、重み > 0
-
-type Direction is Horizontal | Vertical;
-
-// `Flex` はビルダーではなく、余白をどう配分するかを表す列挙型（直和型）です。
-type Flex is Start | Center | End | SpaceBetween | SpaceAround;
-
-// `TermLayout` が Rect を分割します。`Fill` は重みを持ち、`margin` は
-// `Margin` レコードを受け取り、`split` は値渡しで Rect を受け取ります。
-TermLayout.horizontal() / TermLayout.vertical() -> TermLayout
-    .constraints(cs: List<LayoutConstraint>)
-    .margin(m: Margin)          // { top, right, bottom, left }
-    .flex(f: Flex) / .spacing(n)
-    .split(area: Rect) -> List<Rect>
-
-// CSS モデル向けの別個なフレックスボックスエンジン:
-FlexLayout.row() / .column()
-    .wrap(..) .justify(..) .align_items(..) .align_content(..) .gap(..)
-    .compute(..)
-
-type GridLayout is { ... };
-type GridTrack is Fixed(Int) | Fr(Float) | MinMax(Int, Int) | Auto;
-
-// トラックはビルダーではなくコンストラクタ引数であり、結果は Rect の行のリストです —
-// `GridAreas` 型は存在しません。
-GridLayout.new(columns: List<GridTrack>, rows: List<GridTrack>) -> GridLayout
-    .column_gap(n) / .row_gap(n) / .gap(n)
-    .compute(&area: &Rect) -> List<List<Rect>>
-```
+- `Buffer.set_string` は複数列幅の書記素と継続セルを自動的に書き込み、次の列位置を返します。信頼できない座標でインデックス参照する前に `in_bounds(x, y)` を確認してください。
+- `Frame` は `size() -> Rect`、`width()`、`height()`、`render_widget(&mut self, widget: &(dyn Widget), area: Rect)`、および `set_cursor(x, y)` を公開します。
+- `Viewport` は `Fullscreen`、`Inline { height }`、または `Fixed { area }` を選択します。`Terminal.new()` は端末を開き、`draw` はサポートされている場合に同期出力（Mode 2026）を使用して新しいフレームとフロントバッファの差分を描画します。
 
 ---
 
-## Layer 5 — ウィジェット {#layer-5-widgets}
+## Layer 4 — レイアウト（`core.term.layout`） {#layer-4-layout-core-term-layout}
+
+3 つの相補的なレイアウトエンジンが `Rect`（`Rect.new(x, y, width, height)`、`width()`、`height()`、`area()`、`inner(margin)`、`centered(w, h)`、`split_horizontal(at)`、`split_vertical(at)`）上で動作します。
+
+| エンジン | 型とビルダー | ユースケース |
+| --- | --- | --- |
+| 制約ソルバ | `TermLayout.{horizontal, vertical}`、`LayoutConstraint`（`Length`、`Min`、`Max`、`Percentage`、`Ratio`、`Fill(weight)`）、`Direction`、`Flex`、`Margin` | 典型的なヘッダー／ボディ／フッターや比例分割 |
+| Flexbox | `FlexLayout.{row, column}`、`.wrap`、`.justify`、`.align_items`、`.align_content`、`.gap`、`.compute` | CSS Flexbox Level 1 の折り返しと整列 |
+| Grid | `GridLayout.new(columns, rows)`、`GridTrack`（`Fixed`、`Fr`、`MinMax`、`Auto`）、`.column_gap`、`.row_gap`、`.gap`、`.compute(&area)` -> `List<List<Rect>>` | 2 次元ダッシュボードおよびマルチペインレイアウト |
+
+`core.term` から再エクスポートされるショートカット：`header_body_footer`、`sidebar_main`、`centered`、`equal_columns`、`equal_rows`。
+
+---
+
+## Layer 5 — ウィジェット（`core.term.widget`） {#layer-5-widgets-core-term-widget}
 
 ### プロトコル {#protocols}
 
 ```verum
-// core/term/widget/protocol.vr より。どちらも所有された `Rect` と
-// `&mut Frame` ではなく BUFFER を受け取ります。また、ステートフル版も
-// `render` という名前であり、`render_stateful` は存在しません。
-// レシーバの違いにも注意してください: `Widget` は借用し、`StatefulWidget` は消費します。
-type Widget is protocol {
+public type Widget is protocol {
     fn render(&self, area: Rect, buf: &mut Buffer);
-}
-type StatefulWidget is protocol {
+};
+
+public type StatefulWidget is protocol {
     type State;
     fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State);
-}
-type Styled is protocol {
+};
+
+public type Styled is protocol {
     fn style(self, style: Style) -> Self;
-}
-```
-
-### 基本ウィジェット {#primitive-widgets}
-
-```verum
-Block.new()
-```
-
-| | |
-|---|---|
-| `.title("  Title  ")` |  |
-| `.title_alignment(Alignment.Center)` | Left \| Center \| Right |
-| `.borders(Borders.ALL)` | `Borders` は直和型ではなくビットセットです。定数は `NONE`、`TOP`、`RIGHT`、`BOTTOM`、`LEFT`、`ALL` で、`.union(…)` で合成します |
-| `.border_type(BorderType.Rounded)` | None \| Plain \| Rounded \| Double \| Thick \| Custom { chars } |
-| `.border_style(Style.new().fg(Color.Cyan))` |  |
-| `.padding(Margin.uniform(1))` |  |
-| `.style(Style.new().bg(Color.TrueColor(Rgb.new(10, 10, 30))))` |  |
-| `Paragraph.new()` | テキスト引数を取らず、テキストはビルダーで渡します |
-| `.text([Line.raw("body"), Line.styled("hi", st)])` | `List<Line>` |
-| `.block(Block.new().borders(Borders.ALL))` |  |
-| `.alignment(Alignment.Left)` |  |
-| `.wrap(Wrap.WordWrap)` | NoWrap \| WordWrap \| CharWrap |
-| `.scroll((0, 0))` | `(x, y)` オフセット |
-| `.style(Style.new().fg(Color.White))` |  |
-| `Line.from(spans)` | 単一のスタイル付き行 — コンストラクタは `from` で、`Line.raw(text)` / `Line.styled(text, style)` で直接構築できます |
-| `TextSpan.raw("text")` | インラインラン。スタイル付き形式は `TextSpan.styled("text", Style.new().fg(Color.Red))` |
-
-スパン型は `TextSpan` です。単なる `Span` ではなく、しかも紛らわしい型が 1 つではなく 2 つ存在することを確認済みです。
-
-```
-grep -rnE '^ *public type (Span|TextSpan)\b' core/ --include='*.vr'
-# core/term/widget/paragraph.vr   TextSpan   <- 目的の型
-# core/meta/span.vr               Span = MetaSpan   (マクロ健全性)
-# core/tracing/data.vr            Span              (トレーシングのスパン)
-```
-
-そのため類推で `Span.new(…)` と書くと、警告なしに `mount` で取り込んだ他の 2 つのいずれかに束縛されてしまいます。
-
-### インタラクティブウィジェット {#interactive-widgets}
-
-以下の各行は、それを宣言する `implement` ブロックから読み取ったものです。以前のページでもっともらしい形式が書かれていた箇所については、実際の形式を並記しています — 存在しなかったビルダーも、実在するビルダーとまったく同じように見えてしまうためです。
-
-```verum
-// --- 選択可能リスト --------------------------------------------------
-type ListState is { selected: Maybe<Int>, offset: Int };
-SelectableList.new(items)                 // items: List<Line>
-    .block(Block.new())
-    .highlight_style(Style.new().reversed())
-    .highlight_symbol(">> ")
-    .render(area, f.buffer, &mut state)
-
-// --- テーブル --------------------------------------------------------
-type TableState is { selected: Maybe<Int>, offset: Int };
-// 列幅は `.widths(…)` ビルダーではなくコンストラクタ引数であり、
-// 行/セル型は `TableRow` / `TableCell` です。
-// `TableRow.new` はセルの TEXT を受け取り、`TableCell` はスタイル付きセル用です。
-Table.new(rows, [LayoutConstraint.Length(8), LayoutConstraint.Fill(1)])
-    .header(TableRow.new(["id", "name"]))
-    .footer(TableRow.new(["", "2 rows"]))
-    .column_spacing(1)
-    .highlight_style(Style.new().bold())
-    .highlight_spacing(HighlightSpacing.WhenSelected)
-
-// --- ツリー ----------------------------------------------------------
-type TreeState is {
-    selected: Maybe<List<Int>>,   // 選択されたノードへのパス
-    expanded: List<List<Int>>,    // 展開されたノードのパス群
-    offset: Int,
 };
-Tree.new(items)                           // items: List<TreeItem<T>>
-    .render(area, f.buffer, &mut state)
-
-// --- メニュー --------------------------------------------------------
-// メニューは縦方向であり、向きという設定項目はありません。水平タブには `Tabs` を使います。
-Menu.new([
-    MenuItem.new("New").shortcut("Ctrl+N"),
-    MenuItem.separator(),
-    MenuItem.new("Export").submenu([MenuItem.new("JSON")]),
-])
-    .highlight_style(Style.new().reversed())
-    .shortcut_style(Style.new().dim())
-    .render(area, f.buffer, &mut state)
-
-// --- テキスト入力 ----------------------------------------------------
-// 状態は `value` に加えて cursor/anchor のペアを保持します —
-// 選択範囲は `Maybe<(Int, Int)>` フィールドではなく、両者の間のスパンです。
-type TextInputState is {
-    value: Text, cursor: Int, anchor: Int, scroll_offset: Int,
-    undo: List<InputSnapshot>, redo: List<InputSnapshot>, history_cap: Int,
-};
-TextInput.new()
-    .placeholder("type…")
-    .mask('*')                            // パスワード欄: グリフをマスク
-    .render(area, f.buffer, &mut state)
-
-// --- ゲージ ----------------------------------------------------------
-// `.label` は `TextSpan` を受け取ります。プレーンテキスト版は `.label_text` です。
-TermGauge.new()
-    .ratio(0.72)                          // 0.0..=1.0   (または .percent(72))
-    .label_text("72%")
-    .gauge_style(Style.new().fg(Color.Green))
-
-// --- タブ ------------------------------------------------------------
-Tabs.new(titles)                          // titles: List<Text>
-    .select(current_index)
-    .divider("|")
-
-// --- スクロールバー --------------------------------------------------
-type ScrollbarState is {
-    content_length: Int, position: Int, viewport_length: Int,
-};
-// 向きによってコンストラクタを選びます。`Scrollbar.new` は存在しません。
-Scrollbar.vertical()                      // または Scrollbar.horizontal()
-    .thumb_style(Style.new().fg(Color.DarkGrey))
-    .no_arrows()
-    .render(area, f.buffer, &mut state)
-
-// --- キャンバス ------------------------------------------------------
-// 対角の隅を結ぶ対角線を描画します。両端とも可視範囲内です。
-let node = Heap.new(LineShape.new(-2.0, 10.0, 2.0, 20.0, Color.Green));
-Canvas.new().mode(CanvasMode.Block).x_bounds(-2.0, 2.0).y_bounds(10.0, 20.0)
-    .paint(node as Heap<dyn Shape>)
-
-// --- スパークライン / 棒グラフ ---------------------------------------
-Sparkline.new(values)                     // values: List<Float>
-    .max(100.0)
-    .style(Style.new().fg(Color.Green))
-
-// 棒グラフはバーのグループを受け取ります。個々のバーの設定は `Bar` 上にあります。
-BarChart.new([BarGroup.new([Bar.new(3.0).label("mon")])])
-    .bar_width(3)
-    .bar_gap(1)
-
-// --- ダイアログ ------------------------------------------------------
-// 本文はコンストラクタ引数です。ボタンに `.primary()` はなく、
-// どのボタンが強調されるかは `DialogState` が管理し、
-// ボタンごとの設定項目は `.style` と `.focused_style` の 2 つです。
-Dialog.new("Delete this file?")
-    .title("Confirm")
-    .buttons([DialogButton.new("Cancel"), DialogButton.new("Delete")])
-    .width_percent(40)
-    .render(area, f.buffer, &mut state)    // state: DialogState
-
-// --- スピナー / 通知 -------------------------------------------------
-// フレームセットはコンストラクタ引数であり、名前付きセットは関数です:
-// `SpinnerFrames.dots()`、または短縮形の `Spinner.dots()`。
-Spinner.dots()                            // = Spinner.new(SpinnerFrames.dots())
-    .label_text("working…")
-    .style(Style.new().fg(Color.Yellow))
-
-// 通知はレベルから構築します: info / warning / error / success。
-// `Notification.new` は存在しません。
-Notification.warning("disk nearly full")
-    .title("storage")
-    .width(40)
-    .render(area, f.buffer)
 ```
+
+`Widget.render` は `&self` を借用するのに対し、`StatefulWidget.render` は `self` を消費して `&mut Self.State` とともに `&mut Buffer` に書き込む点に注意してください。`Frame` を使用する場合は、ステートレスウィジェットには `frame.render_widget(&widget, area)` を、ステートフルウィジェットには `widget.render(area, &mut frame.buffer, &mut state)` を呼び出してください。
+
+### 全 19 種類の組み込みウィジェット {#all-19-built-in-widgets}
+
+`core.term.widget` と `core.term` の双方から再エクスポートされます（4 つの短縮再エクスポートエイリアスを含む：`TextSpan as Span`、`TableRow as Row`、`TermGauge as Gauge`、`TermSplit as Split`）。
+
+| ウィジェット | 状態型 | 主なビルダーと備考 |
+| --- | --- | --- |
+| `Block` | ステートレス | `Block.new().title(Text).title_alignment(Alignment).borders(Borders.ALL).border_type(BorderType.Rounded).border_style(Style).padding(Margin)` |
+| `Paragraph` | ステートレス | `Paragraph.new().text(List<Line>).block(Block).alignment(Alignment).wrap(Wrap.WordWrap).scroll((x, y))`。行は `Line.raw(Text)` / `Line.styled(Text, Style)` / `Line.from(List<TextSpan>)` で構築 |
+| `SelectableList` | `ListState` | `SelectableList.new(items).block(Block).highlight_style(Style).highlight_symbol(">> ")` |
+| `Table` | `TableState` | `Table.new(rows, widths).header(TableRow).footer(TableRow).column_spacing(Int).highlight_style(Style).highlight_spacing(HighlightSpacing)` |
+| `TextInput` | `TextInputState` | `TextInput.new().placeholder(Text).mask('*')`。カーソル／アンカー選択およびアンドゥ／リドゥ履歴付き |
+| `TextArea` | `TextAreaState` | 複数行エディタ：`TextArea.new().block(Block).line_numbers(true).wrap(WrapMode.WordWrap).tab_width(4)`、`handle_key`、アンドゥ／リドゥ、コピー／カット／ペースト付き |
+| `Dropdown<T>` | `DropdownState` | 検索可能ピッカー：`Dropdown.new(items, label_fn).placeholder(Text).searchable(true).max_visible(8)`、`DropdownState.handle_key(&dropdown, ke)` 付き |
+| `Split` (`TermSplit`) | `SplitState` | サイズ変更可能な 2 ペインレイアウト：`Split.horizontal()` / `Split.vertical()`、`.min_first(n).min_second(n).show_divider(true)`、`.layout(area, &state)` -> `(first, divider, second)`、`.render_divider(area, buf, &state)` |
+| `Gauge` (`TermGauge`) | ステートレス | `Gauge.new().ratio(0.72).label_text("72%").gauge_style(Style)` |
+| `Tabs` | ステートレス | `Tabs.new(titles).select(index).divider("\|")` |
+| `Scrollbar` | `ScrollbarState` | `Scrollbar.vertical()` / `Scrollbar.horizontal()`、`.thumb_style(Style).no_arrows()` |
+| `Canvas` | ステートレス | `Canvas.new().mode(CanvasMode.Block).x_bounds(x0, x1).y_bounds(y0, y1).paint(shape)` |
+| `Sparkline` | ステートレス | `Sparkline.new(values).max(100.0).style(Style)` |
+| `BarChart` | ステートレス | `BarChart.new([BarGroup.new([Bar.new(3.0).label("mon")])]).bar_width(3).bar_gap(1)` |
+| `Tree` | `TreeState` | パスベースの展開／選択機能を備えた `List<TreeItem<T>>` 上の `Tree.new(items)` |
+| `Menu` | `MenuState` | `MenuItem.new(label).shortcut(text)`、`MenuItem.separator()`、`.submenu(...)` を備えた垂直メニュー |
+| `Dialog` | `DialogState` | `Dialog.new(body).title(title).buttons([DialogButton.new("Cancel"), DialogButton.new("Delete")]).width_percent(40)` |
+| `Spinner` | `SpinnerState` | `Spinner.dots()`（または `Spinner.new(SpinnerFrames.dots())`）、`.label_text(text).style(Style)` |
+| `Notification` | ステートレス | `Notification.info(msg)` / `.warning(msg)` / `.error(msg)` / `.success(msg)`、`.title(t).width(40)` |
+
+:::note{title="名前の曖昧性解消：TextSpan と Span"}
+`core.term.widget.paragraph` では、インラインのスタイル付きラン型は `TextSpan` という名前です（`core.term.widget` および `core.term` からは `Span` として再エクスポートされます）。`core.meta.span.Span` および `core.tracing.data.Span` も短縮名 `Span` を共有しているため、TUI コードをトレーシングやメタモジュールと組み合わせる場合は `core.term.widget.paragraph` から `TextSpan` をマウントすることを推奨します。
+:::
 
 ---
 
-## Layer 6 — アプリケーションフレームワーク {#layer-6-application-framework}
+## Layer 6 — アプリケーションフレームワーク（`core.term.app`） {#layer-6-application-framework-core-term-app}
 
-Elm アーキテクチャのループです。`Model` を実装して `run` を呼び出します。
+Layer 6 は The Elm Architecture（TEA）を実装しています：`Model`、`Command<Msg>`、`Subscription<Msg>`、`run` / `run_async`、インタラクティブプロンプト、および OSC 133 アクセシビリティマーカー。
 
 ```verum
-// core/term/app/app.vr より抜粋。関連型は `Message` ではなく `Msg`、
-// `subscriptions` はリストではなく 1 つの `Subscription` を返し、
-// 端末入力はサブスクリプションではなく `handle_event` を通じて届きます。
-// `init`、`handle_event`、`subscriptions`、`on_quit` にはすべてデフォルト実装があり、
-// 記述が必須なのは `update` と `view` の 2 つです。
-type Model is protocol {
+public type Model is protocol {
     type Msg;
-    fn init(&self) -> Command<Self.Msg>;                   // デフォルトあり
+    fn init(&self) -> Command<Self.Msg>;
     fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
     fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg>;  // デフォルトあり
-    fn subscriptions(&self) -> Subscription<Self.Msg>;        // デフォルトあり
-    fn on_quit(&mut self);                                    // デフォルトあり
-}
-
-type Command<Msg> is Noop | Perform(fn() -> Msg) | Async(...)
-                   | Batch(...) | Sequence(...) | Tick(...) | Quit;
-// 関連関数ではなくフリー関数です — `Command.none()` は存在しません。
-none()            perform(|| msg)        task(future)
-batch(cmds)       sequence(cmds)         tick(delay, || msg)
-quit()
-
-type Subscription<Msg> is None | Interval(Duration, fn() -> Msg)
-                   | Every(Duration, fn(Instant) -> Msg)
-                   | Once(Duration, fn() -> Msg)
-                   | StreamSub(Heap<dyn AppStream<Msg>>)
-                   | Batch(List<Subscription<Msg>>);
-// こちらもフリー関数です。同名の Command ビルダーと衝突する場合は
-// 別名で `core.term.app` から再エクスポートされます:
-// `none` -> `sub_none`, `batch` -> `sub_batch`, `from_stream` -> `sub_from_stream`.
-sub_none()        interval(period, || msg)      every(period, |at| msg)
-once(delay, || msg)   sub_from_stream(stream)   sub_batch(subs)
-
-// ユーザー独自の Msg を包むランタイムのエンベロープ。モデルが観測するのは
-// 常に `Msg` のみであり、`AppMessage<Msg>` はループ内部で受け渡されます。
-type AppMessage<Msg> is User(Msg) | TermEvent(Event) | Tick(Instant) | Quit;
-
-fn run<M: Model>(initial: M) -> IoResult<()>    
+    fn handle_event(&self, event: Event) -> Maybe<Self.Msg>;
+    fn subscriptions(&self) -> Subscription<Self.Msg>;
+    fn on_quit(&mut self);
+};
 ```
 
-### 例 {#example}
+- **コマンドビルダー**（`core.term.app` 内の自由関数）：`none()`、`perform(f)`、`task(fut)`、`batch(cmds)`、`sequence(cmds)`、`tick(delay, f)`、`quit()`。
+- **サブスクリプションビルダー**（`core.term.app` 内の自由関数、`Command` と名前が衝突する箇所にはエイリアス）：`sub_none()`、`interval(period, f)`、`every(period, f)`、`once(delay, f)`、`sub_from_stream(stream)`、`sub_batch(subs)`。
+- **エントリポイント：**
+  - `run<M: Model>(model: M) -> IoResult<()>` — 内部で非同期ランタイムを駆動する同期エントリ。
+  - `run_async<M: Model>(model: M) -> IoResult<()>` — `select` や `join` を介して他の Future と並べて埋め込むための非同期エントリ。
+
+### 完全なカウンターの例 {#complete-counter-example}
 
 ```verum
-type Counter is { count: Int, running: Bool };
+mount core.io.{IoResult};
+mount core.term.*;
+mount core.term.app.{none, quit};
+
+type Counter is { count: Int };
 type Msg is Increment | Decrement | Quit;
 
 implement Model for Counter {
-    type Message = Msg;
+    type Msg = Msg;
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {
-            Msg.Increment => { self.count += 1; none() }
-            Msg.Decrement => { self.count -= 1; none() }
-            Msg.Quit      => { self.running = false; Command.exit() }
+            Msg.Increment => { self.count += 1; none() },
+            Msg.Decrement => { self.count -= 1; none() },
+            Msg.Quit      => quit(),
         }
     }
 
     fn view(&self, f: &mut Frame) {
-        let area = f.area();
-        Paragraph.new().text([Line.raw(&f"Count: {self.count}")])
-            .block(Block.new().title(&" counter ").borders(Borders.All))
-            .render(f, area);
+        let area = f.size();
+        let paragraph = Paragraph.new()
+            .text([Line.raw(f"Count: {self.count}")])
+            .block(Block.new().title(" counter ").borders(Borders.ALL));
+        f.render_widget(&paragraph, area);
     }
 
     fn handle_event(&self, e: Event) -> Maybe<Msg> {
         match e {
             Event.Key(k) => match k.code() {
-                KeyCode.Char('+') | KeyCode.Up   => Maybe.Some(Msg.Increment),
-                KeyCode.Char('-') | KeyCode.Down => Maybe.Some(Msg.Decrement),
-                KeyCode.Char('q') | KeyCode.Escape  => Maybe.Some(Msg.Quit),
+                KeyCode.Char('+') | KeyCode.Up     => Maybe.Some(Msg.Increment),
+                KeyCode.Char('-') | KeyCode.Down   => Maybe.Some(Msg.Decrement),
+                KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
                 _ => Maybe.None,
             },
             _ => Maybe.None,
@@ -574,111 +377,61 @@ implement Model for Counter {
     }
 }
 
-async fn main() {
-    run(Counter { count: 0, running: true }).await.expect("tui");
+fn main() -> IoResult<()> {
+    // 同期エントリ。async main の内部では `run_async(Counter { count: 0 }).await` を使用。
+    run(Counter { count: 0 })
 }
 ```
 
 ### インタラクティブプロンプト（非 TUI） {#interactive-prompts-non-tui}
 
-これらの同期プロンプトは標準入力からキーイベントを読み取ります。選択プロンプトでは、Up と Down（または `k` と `j`）で選択肢を循環移動します。Space で複数選択の項目を切り替えます。Enter で強調表示されたインデックス、またはチェックされたインデックス群を元の順序で確定します。
-
-Escape でキャンセルします。キャンセルまたは空の選択は、`select` では `Maybe.None` を、`multi_select` では空のリストを返します。空の選択肢リストを渡すと端末を開く前に返ります。確認プロンプトでは、Enter は既定の回答 `false` を確定します。
+`core.term.app` の同期プロンプトは stdin からキーイベントを読み取ります（Up/Down または `k`/`j` で選択肢を循環移動、Space で `multi_select` のトグル、Enter で決定、Escape でキャンセルして `Maybe.None` または空リストを返却。空の選択肢リストでは端末を開かずに即座に戻ります）。
 
 ```verum
 mount core.term.app.{confirm, select, multi_select, input, password};
 
-confirm(message: Text)                        -> IoResult<Bool>
-select(message: Text, options: &List<Text>)   -> IoResult<Maybe<Int>>
-multi_select(message: Text, opts: &List<Text>) -> IoResult<List<Int>>
-input(message: Text)                          -> IoResult<Text>
-password(message: Text)                       -> IoResult<Text>
+// confirm(message: Text)                         -> IoResult<Bool>
+// select(message: Text, options: &List<Text>)    -> IoResult<Maybe<Int>>
+// multi_select(message: Text, opts: &List<Text>) -> IoResult<List<Int>>
+// input(message: Text)                           -> IoResult<Text>
+// password(message: Text)                        -> IoResult<Text>
 ```
 
-`core.shell.interactive` には、同じ名前で `IoResult` ラッパーを持たない第 2 のファミリーがあります — `confirm(prompt: &Text) -> Bool`、`select<T: Clone>(prompt: &Text, options: &[(Text, T)]) -> T`、`input_default`、`input_validated`、`input_required`。戻り値の型形状が異なるため、どちらか一方のみを `mount` してください。
+`core.shell.interactive` は名前が重複し `IoResult` ラッパーを持たない別のファミリーを定義しています。同じスコープ内ではどちらか一方のファミリーのみをマウントしてください。
 
-### ルーターとコマンドパレット — 未出荷 {#router-and-command-palette-not-shipped}
-
-:::caution{title="未出荷"}
-`Router`、`Screen`、および `CommandPalette` は端末フレームワークの一部ではありません。確認済み:
-
-```
-grep -rlE '^ *(public )?type (App|Router|Screen|CommandPalette)\b' \
-    core/term/ --include='*.vr' | wc -l          # 0
-```
-
-この `\b` には重要な意味があります。これがないとパターンが実在する `public type AppMessage` にも一致してしまい、コマンドがその根拠となるはずの注意書きと矛盾してしまうためです。
-
-```
-```
-
-この宣言検索は `core/term/` を対象としています。他モジュールでは名前が重なる別の型が定義されています：`core/net/weft/router.vr` は HTTP の `Router` を提供し、`core/cli/runtime.vr` はコマンドラインの `App` を提供します。いずれも端末ナビゲーションやコマンドパレットのビルダーを提供するものではありません。
-
-出荷済みの Layer 6 サーフェスは `core/term/app/mod.vr` の 5 つの再エクスポート — `grep '^public mount' core/term/app/mod.vr` — のみであり、それ以外は存在しません:
-
-    Model, AppMessage, run, run_async          上記の Elm ループ
-    Command  + none/perform/task/batch/sequence/tick/quit
-    Subscription + none/interval/every/once/from_stream/batch
-    confirm, select, input, multi_select, password
-    SemanticZone, Politeness, write_semantic_zone
-
-現在のマルチスクリーンのアプリは、現在の画面を状態に保持する 1 つの `Model` として書き、`handle_event` でそれを分岐させます。
+:::note{title="複数画面を持つアプリ"}
+`core.term.app` には専用の画面ルーターやコマンドパレットウィジェットは同梱されていません。複数画面間の遷移は `Model` 状態内の直和型として表現し、`update`、`view`、および `handle_event` 内で切り替えてください。
 :::
 
-### アクセシビリティゾーン {#accessibility-zones}
+### OSC 133 セマンティックゾーン（`core.term.app.accessibility`） {#osc-133-semantic-zones-core-term-app-accessibility}
 
-`write_semantic_zone` はフレームと領域ではなく、エスケープ WRITER とゾーンの 2 引数を受け取ります。また、ゾーンは OSC 133 シェルゾーンです。`Heading` も `ListItem` も存在せず、最も近いものは宣言で将来の拡張と記されている `Region { role, label }` です。
+`core.term.app` は `SemanticZone`、`Politeness`、および `write_semantic_zone(writer: &mut (dyn EscapeWriter), zone: SemanticZone) -> IoResult<()>` を再エクスポートします。4 つの便利なマーカーが `core.term.app.accessibility` に定義されています。
 
-```verum
-type SemanticZone is
-    | Prompt                                  // OSC 133;A
-    | CommandInput                            // OSC 133;B
-    | CommandOutput                           // OSC 133;C
-    | CommandEnd { exit_code: Int }           // OSC 133;D
-    | Region { role: Text, label: Text }      // 将来の拡張
-    | Live { politeness: Politeness };        // 将来: ライブリージョン
+| ヘルパー | OSC 133 シーケンス | 意味 |
+| --- | --- | --- |
+| `mark_prompt_start(writer)` | `OSC 133;A` | プロンプト開始（`SemanticZone.Prompt`） |
+| `mark_command_input(writer)` | `OSC 133;B` | コマンド入力開始（`SemanticZone.CommandInput`） |
+| `mark_command_output(writer)` | `OSC 133;C` | コマンド出力開始（`SemanticZone.CommandOutput`） |
+| `mark_command_end(writer, exit_code)` | `OSC 133;D;<code>` | コマンド完了（`SemanticZone.CommandEnd { exit_code }`） |
 
-type Politeness is Off | Polite | Assertive;
-```
-
-サーフェス — `core/term/app/accessibility.vr` ではレシーバを `&mut (dyn EscapeWriter)` と記述しています:
-
-```text
-write_semantic_zone(writer: &mut (dyn EscapeWriter), zone: SemanticZone)
-    -> IoResult<()>
-
-// 同じファイルにある名前付き短縮形:
-mark_prompt_start(writer)     mark_command_input(writer)
-```
-
-レンダリング層は、シェル、端末マルチプレクサ、スクリーンリーダーが利用できる標準準拠の OSC 133 マーカーを出力します。
+`SemanticZone` は `Region { role: Text, label: Text }` および `Live { politeness: Politeness }`（`Off`、`Polite`、`Assertive`）も定義しています。
 
 ---
 
-## 横断的イディオム {#cross-cutting-idioms}
+## ステータス {#status}
 
-### 差分レンダリング {#differential-rendering}
-
-`Terminal.draw(|f| ...)` は新しい `Frame` を構築し、前のフレームとの差分を取って、変更されたセルだけを出力します。これによりちらつきのない滑らかなアニメーションが可能になります。
-
-### スタイル合成 {#style-composition}
-
-スタイルは加算的です — `Style.new().fg(Color.Red).bold()` のように段階的に構築できます。`Style.reset()` ですべてをクリアします。
-
-### レスポンシブレイアウト {#responsive-layout}
-
-```verum
-let layout = if area.width() > 120 {
-    TermLayout.horizontal().constraints(cs)
-} else {
-    TermLayout.vertical().constraints(cs)
-};
-```
-
----
+| サブモジュール | ステータス | 適合性スイート |
+| --- | --- | --- |
+| `core.term.raw.escape` | **partial** | [core-tests/term/raw/escape](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/escape) |
+| `core.term.layout.constraint` | **partial** | [core-tests/term/layout/constraint](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/constraint) |
+| `core.term.style.color` | **regression-only** | [core-tests/term/style/color](https://github.com/verum-lang/verum/tree/main/core-tests/term/style/color) |
+| `core.term.{event, render, widget, app}` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
 
 ## 関連項目 {#see-also}
 
-- **[はじめに → ツアー](/ja/docs/getting-started/tour)** — 簡単な TUI の例。
-- **[async → ストリーム](/ja/docs/stdlib/async)** — イベントストリーム。
-- **[sys → raw 端末](/ja/docs/stdlib/sys)** — プラットフォームの termios / kqueue。
+- [TUI 概要とリーディングマップ](/ja/docs/stdlib/term/overview) — 完全な複数ページガイド、概念、レシピ、および API リファレンス。
+- [API リファレンス — アプリケーションフレームワーク](/ja/docs/stdlib/term/reference/api-app)
+- [API リファレンス — ウィジェット](/ja/docs/stdlib/term/reference/api-widgets)
+- [他の TUI フレームワークとの比較](/ja/docs/stdlib/term/comparisons)
+- [`core.async`](/ja/docs/stdlib/async) — `Command` と `Subscription` を支える非同期ストリームおよびタイマー。
+- [`core.sys`](/ja/docs/stdlib/sys) — Layer 0 の下位にあるプラットフォーム固有の termios / WinCon インターフェース。

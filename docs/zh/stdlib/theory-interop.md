@@ -1,57 +1,57 @@
 ---
 sidebar_position: 3
 title: 理论互操作
-description: 理论注册表、翻译、相干性审计、JSON-RPC 交互协议。
+description: 理论注册表、Kan 扩张翻译、下降一致性审计、JSON-RPC 互换协议、MSFS 坐标、Nieuwenhuis-Oliveras 同余闭包以及跨框架 Morita 桥接。
 status: partial
 locale: "zh"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "dcfb0928aae1bc68"
+canonicalSha256: "295414a86889a8e1"
 slug: "/zh/docs/stdlib/theory-interop"
 ---
 
-# `core.theory_interop` —— 理论互换原语 {#core-theoryinterop-theory-interchange-primitives}
+# `core.theory_interop` — 理论互换原语 {#core-theoryinterop-theory-interchange-primitives}
 
-这是一个面向研究场景的标准库模块，用于将**形式化表达的理论**作为 ∞-拓扑斯（∞-topos）中的对象进行组织、翻译与审计。它专为需要在不同工具之间交换或比对理论的证明基础设施及外部工具链而设计（定理证明器桥接、IDE 插件、大语言模型驱动的翻译器）。
+`core.theory_interop` 将**形式化表达的理论**作为 ∞-拓扑斯（∞-topos）中的对象进行组织、翻译与审计。它面向需要在不同系统间交换或比对形式理论的证明基础设施与外部工具链（定理证明器桥接、IDE 插件以及 LLM 辅助翻译器）。
 
-:::note{title="规范模块路径"}
-请从 `core.theory_interop`（或其子模块 `core.theory_interop.core`、`protocol`、`coord`、`congruence_closure` 和 `bridges`）导入理论互操作 API。
-:::
+- **环层级：**在 `core/rings.toml` 中位于 Ring 5（`domain`）；轻量依赖的 `core.theory_interop.coord` 子模块位于更底层的 **Ring 3（`runtime`）**，以便 `core.math.frameworks.registry` 与审计工具在不拉入完整 ∞-拓扑斯或 JSON-RPC 层的情况下解析坐标。
+- **挂载路径：**`core.theory_interop`（子模块包括 `core`、`protocol`、`coord`、`congruence_closure` 和 `bridges`）。
 
 :::caution{title="适用读者"}
-如果你正在编写常规应用程序代码，则无需使用此模块。如果你正在基于 Verum 构建定理证明器或集成外部自动推理器，请继续阅读。
+如果你正在编写常规应用程序代码，则无需使用此模块。如果你正在基于 Verum 构建验证工具、证明助手桥接或自动化理论比对服务，请继续阅读。
 :::
 
 ## 模块布局 {#module-layout}
 
-| 模块 | 操作 |
-|---|---|
-| `core` | 加载理论、翻译断言（claim）、检查相干性以及审计依赖关系 |
-| `protocol` | 分发请求并编码 JSON 响应结果 |
-| `coord` | 将已发布框架解析为坐标 |
-| `congruence_closure` | 判定带未解释函数符号的项之间的等式关系 |
-| `bridges` | 在受支持的理论表示之间进行翻译 |
+| 子模块 | 环 | 操作 |
+| --- | --- | --- |
+| `core.theory_interop.core` | Ring 5 | 加载理论、翻译断言（手动或预言机辅助）、检查下降一致性、审计依赖图以及对裁决进行分类 |
+| `core.theory_interop.protocol` | Ring 5 | JSON-RPC 2.0 线格式类型、类型化参数解析器、有状态服务端与方法分发器 |
+| `core.theory_interop.coord` | Ring 3 | 障碍裁决分类（`TranslationVerdict`）、可数序数 `Ordinal` 代数以及 MSFS `(framework, ν, τ)` 坐标 |
+| `core.theory_interop.congruence_closure` | Ring 5 | 有限基项 DAG 上的 Nieuwenhuis–Oliveras 同余闭包 |
+| `core.theory_interop.bridges` | Ring 5 | 跨框架 Morita 桥接注册表（`MORITA_PAIR_OC_DC`、`MORITA_PAIR_OWL2_HTT`）与有向翻译标记 |
 
 ## 架构栈 {#architecture-stack}
 
-`core.theory_interop` 是构建于 [`math`](/zh/docs/stdlib/math) 下庞大数学栈之上的**应用层**。调用方获得的是单行调用 API；范畴论细节则完全隔离在调用点之外。
+`core.theory_interop` 是构建于 [`core.math`](/zh/docs/stdlib/math) 数学基础之上的**应用层**。`core.math` 的其他使用方——验证、内核可靠性元定理以及分离逻辑——无需承担 JSON-RPC 服务端或桥接注册表的导入开销。
 
-这种分层是有意为之。`core/math/` 是所有数学原语的规范归属地，可供任何位置复用；而本模块则是专用于理论互操作的窄用户接口。其他构建在 `core/math/` 之上的组件——验证、内核可靠性元定理、分离逻辑——无需承担引入 JSON-RPC 服务器或桥接注册表的导入开销。
-
-```
-理论互操作应用层（本模块）
- ├── core.vr      — load_theory, translate, check_coherence, audit
- └── protocol.vr  — JSON-RPC 服务器（theory/list, claim/translate, …）
+```text
+理论互操作应用层 (core.theory_interop)
+ ├── core.vr               — load_theory, translate, translate_with_oracle, check_coherence, audit
+ ├── protocol.vr           — JSON-RPC 服务端 (theory/list, theory/load, claim/translate, …)
+ ├── coord.vr              — TranslationVerdict, Ordinal, MsfsCoord, MsfsTheoremCoord (Ring 3)
+ ├── congruence_closure.vr — Nieuwenhuis-Oliveras 基项同余闭包
+ └── bridges/              — owl2_to_htt, htt_to_owl2, oc_dc_bridge, MoritaBridgePair 注册表
         │
         ▼
-数学基础层（core/math/）
- ├── epistemic.vr       — EpistemicStatus、Theory 及有限断言覆盖
- ├── infinity_topos.vr  — ∞-拓扑斯、下降（descent）、相干性违例
- ├── kan_extension.vr   — Lan/Ran、逗号范畴、障碍（obstruction）
- ├── quantum_logic.vr   — 量子认知状态、密度矩阵
- ├── giry.vr            — Giry 单子、LLM 预言机
- ├── cohesive.vr        — 凝聚模态（Π ⊣ Disc ⊣ Γ ⊣ coDisc）
- ├── day_convolution.vr — Day ⊗、认知扩展
- └── hott.vr            — 立方同伦类型论（cubical HoTT）、路径类型、等价
+数学基础 (core.math)
+ ├── epistemic.vr       — EpistemicStatus, Theory, Claim, 状态传播
+ ├── infinity_topos.vr  — ∞-拓扑斯, 下降, 相干性违例
+ ├── kan_extension.vr   — Lan/Ran, 逗号范畴, 障碍
+ ├── quantum_logic.vr   — 量子认知状态, 密度矩阵
+ ├── giry.vr            — Giry 单子, LlmOracle, sample_above
+ ├── cohesive.vr        — 内聚模态 (Π ⊣ Disc ⊣ Γ ⊣ coDisc)
+ ├── day_convolution.vr — Day ⊗, 认知扩张
+ └── hott.vr            — 立方体 HoTT, 路径类型, 等价
 ```
 
 ## 快速开始 {#quick-start}
@@ -63,170 +63,301 @@ mount core.theory_interop.core.{new_registry, load_theory};
 fn main() {
     let mut registry = new_registry();
     let mut theory = Theory.new("Geometry");
-    assert(theory.add_claim(Claim.new("point", ClaimType.Concept,
-        "An object in the plane", EpistemicStatus.Definition)));
+    assert(theory.add_claim(Claim.new(
+        "point",
+        ClaimType.Concept,
+        "An object in the plane",
+        EpistemicStatus.Definition,
+    )));
     let loaded = load_theory(&mut registry, theory).unwrap();
     assert_eq(loaded.claim_count(), 1);
     assert_eq(loaded.handle(), 1);
 }
 ```
 
-## 核心类型 {#core-types}
+## 核心操作（`core.theory_interop.core`） {#core-operations-core-theoryinterop-core}
 
-### 注册表 {#registry}
+### 注册表与理论加载 {#registry-and-theory-loading}
 
-`new_registry()` 返回一个空注册表。`list_theories(&registry)` 按加载顺序返回各理论的名称。`find_theory(&registry, &name)` 在对应名称存在时返回借用的条目。当名称为空或已注册时，`load_theory` 返回 `None`。下一次成功加载将分配下一个句柄编号。
+`new_registry()` 返回一个空的 `TheoryRegistry`。`list_theories(&registry)` 按加载顺序返回已注册的名称。`find_theory(&registry, &name)` 返回 `Maybe<&LoadedTheory>`。对于空名称或重复名称，`load_theory(&mut registry, theory)` 返回 `Maybe.None` 且不消耗句柄；每个获准注册的理论都会从 `1` 开始分配下一个连续整数句柄。
 
-### `LoadedTheory` {#loadedtheory}
+`Theory.new(name)` 创建一个空的具名断言图。`add_claim(claim)` 按插入顺序一次性接受每个非空断言标识符（这定义了断言映射中使用的整数索引）。`add_dependency(source, target)` 从已知断言记录一条前置条件边，拒绝空目标与重复边，同时保留缺失目标以便审计器将其报告为悬空引用。
 
-`handle()` 标识该条目。`claim_count()` 统计命题断言数量，`dependency_count()` 统计单条有向依赖边的数量。`snapshot()` 返回一个拥有所有权的图副本，用于状态传播等操作。
+| 类型 / 函数 | 签名 | 语义 |
+| --- | --- | --- |
+| `TheoryRegistry` | `{ theories: List<LoadedTheory>, translations: List<TranslationRecord>, next_handle: Int }` | 已加载理论与已记录翻译的内存注册表 |
+| `new_registry` | `fn() -> TheoryRegistry` | 创建一个空注册表（`next_handle: 1`） |
+| `LoadedTheory` | `{ theory: Theory, registry_handle: Int, claim_count: Int, dependency_count: Int }` | 方法：`handle(&self) -> Int`、`claim_count(&self) -> Int`、`dependency_count(&self) -> Int`、`snapshot(&self) -> Theory` |
+| `load_theory` | `fn(registry: &mut TheoryRegistry, theory: Theory) -> Maybe<LoadedTheory>` | 注册唯一且非空的理论名称 |
+| `find_theory` | `fn(registry: &TheoryRegistry, name: &Text) -> Maybe<&LoadedTheory>` | 按名称借用已注册的理论条目 |
+| `list_theories` | `fn(registry: &TheoryRegistry) -> List<Text>` | 按准入顺序返回已注册名称 |
+| `TheoryRegistry.has_translation` | `fn(&self, source: &Text, target: &Text) -> Bool` | 当且仅当 `(source, target)` 存在翻译记录时为 `true` |
+| `TheoryRegistry.translate_claims` | `fn(&mut self, source: &Text, target: &Text, mapping: &List<(Int, Int)>) -> Maybe<TranslationResult>` | 校验并记录（或原子替换）断言映射；无效映射会保留任何既有记录 |
 
-### 加载 {#loading}
+### 翻译与预言机辅助映射 {#translation-and-oracle-assisted-mapping}
 
-`Theory.new(name)` 创建一个空的具名断言图。`add_claim(claim)` 对每个非空断言标识符仅接受一次。标识符保留其插入顺序，该顺序决定了断言映射中使用的索引。`add_dependency(source, target)` 记录从已知断言到前置条件的边。它拒绝空目标与重复边，但会保留缺失目标以供审计器检查。
+每个目标断言在 `TranslationResult` 中均分配有一个槽位。`optimistic_rank(index)` 返回映射到该目标的最强源状态等级，而 `conservative_rank(index)` 返回最弱状态等级（对于未映射目标或越界索引，两者均返回 `Maybe.None`）。`target_count()` 统计所有目标断言，包括未映射的断言。
 
-## 翻译 {#translation}
+对于每个已映射的目标，局部障碍值为 `min(|conservative - original| / max(original, 1), 1.0)`。每个未映射目标贡献 `1.0`。`quality()` 等于 `1.0 - average_obstruction()`，空目标理论的质量为 `1.0`。
 
-### `TranslationResult` {#translationresult}
+| 类型 / 函数 | 签名 | 语义 |
+| --- | --- | --- |
+| `TranslationRecord` | `{ source_name: Text, target_name: Text, mapping: List<(Text, Text)>, deviation: Float }` | 两个具名理论之间存储的对应关系 |
+| `TranslationResult` | 方法：`target_count(&self) -> Int`、`optimistic_rank(&self, index: Int) -> Maybe<Int>`、`conservative_rank(&self, index: Int) -> Maybe<Int>`、`average_obstruction(&self) -> Float`、`maximum_obstruction(&self) -> Float`、`quality(&self) -> Float` | 按目标统计的状态边界与聚合障碍统计信息 |
+| `translate` | `fn(source: &LoadedTheory, target: &LoadedTheory, partial_map: &List<(Int, Int)>) -> Maybe<TranslationResult>` | 对 `(source_idx, target_idx)` 对构成的部分函数求值；出现重复源索引或越界索引时返回 `Maybe.None` |
+| `translate_with_oracle` | `fn<C: InfinityCategory, D: InfinityCategory>(source: &LoadedTheory, target: &LoadedTheory, oracle: &LlmOracle<C, D>, confidence: Float{> 0.0 && <= 1.0}) -> Maybe<TranslationResult>` | 使用从断言 ID 派生的 `ContextEmbedding`，为每个源断言查询 `sample_above(oracle, &ctx, confidence)`，解析匹配的目标断言 ID，跳过词表外或低置信度条目，然后委托给 `translate` |
+| `translation_verdict` | `fn(result: &TranslationResult) -> TranslationVerdict` | 通过 `verdict_of` 对 `result.average_obstruction()` 进行分类 |
+| `translation_admits` | `fn(result: &TranslationResult) -> Bool` | 对除 `TranslationVerdict.Untranslatable` 之外的所有裁决返回 `true` |
 
-每个目标断言在结果中都占有一个位置。`optimistic_rank(index)` 返回映射到该位置的所有断言中的最强状态。`conservative_rank(index)` 则返回最弱状态。若目标没有来自源的贡献或索引越界，两者均返回 `None`。`target_count()` 包含未映射的目标。
+### 一致性检查 {#coherence-checking}
 
-对于已映射的目标，障碍度（obstruction）定义为保守状态等级与原始状态等级之间的绝对差值，除以“1 与原始等级中的较大者”，并将上限截断为 1。未映射的目标贡献 1。`quality()` 等于 1 减去平均障碍度。空目标的 `quality()` 为 1。
+`check_coherence(&registry, &pairs)` 检查所提供的有序理论名称对的已记录翻译。缺失的记录会产生违例；对于可复合的对，它会检查已映射的断言是否延续至下一个理论，并将直接翻译与复合翻译及偏差进行比较。
 
-### 操作 {#operations}
+`CoherenceResult` 实现了 `Display` 与 `Debug`（由于 `Obstruction` 携带 `List<CoherenceViolation>`，因此特意省略了 `Eq`）。
 
-当提供有效的偏函数映射时，`translate(&source, &target, &mapping)` 返回 `Some(result)`。映射中的每一对将源索引连接到目标索引。多个源可以映射到同一个目标。重复的源索引或越界索引将导致返回 `None`。
+| 类型 / 函数 | 签名 | 语义 |
+| --- | --- | --- |
+| `CoherenceResult` | `Coherent { global_quality: Float } \| Obstruction { violations: List<CoherenceViolation>, severity: Float }` | 方法：`violation_count(&self) -> Int`、`obstruction_severity(&self) -> Maybe<Float>` |
+| `check_coherence` | `fn(registry: &TheoryRegistry, translation_pairs: &List<(Text, Text)>) -> CoherenceResult` | 针对已记录翻译执行下降一致性检查 |
+| `is_coherent` | `fn(result: &CoherenceResult) -> Bool` | 对 `Coherent` 返回 `true`，对 `Obstruction` 返回 `false`（即使 `severity == 0.0`） |
+| `coherence_quality` | `fn(result: &CoherenceResult) -> Float` | `Coherent` 时返回 `global_quality`，`Obstruction` 时返回 `max(0.0, 1.0 - severity)` |
 
-`registry.translate_claims(&source_name, &target_name, &mapping)` 还会记录该对应关系以供相干性检查使用。成功调用会替换该有序理论对先前的对应记录；无效映射则会保留原有记录不变。
+### 依赖审计（`AuditResult`） {#dependency-auditing-auditresult}
 
-## 相干性 {#coherence}
+`audit_theory(&mut theory)` 沿断言图传播状态（对前置条件具有较弱状态的断言进行降级），并迭代遍历图以检测循环与悬空引用。健康度计算为 `1.0 - min(total_issues / claim_count, 1.0)`（当 `claim_count == 0` 时为 `1.0`）。`audit_meta()` 审计内置的三断言元理论 `T_meta`。
 
-### `CoherenceResult` {#coherenceresult}
+```verum
+public type AuditResult is {
+    theory_name:           Text,
+    claim_count:           Int,
+    dependency_count:      Int,
+    status_changes:        List<StatusChange>,
+    circular_dependencies: List<List<Text>>,
+    dangling_references:   List<(Text, Text)>,
+    health:                Float,
+};
+```
 
-`is_coherent(&result)` 报告判定结论。`coherence_quality(&result)` 报告全局质量分。存在障碍的结果还会暴露 `violation_count()` 和 `obstruction_severity()`。
+`AuditResult` 上的访问器方法：`name(&self) -> Text`、`claim_count(&self) -> Int`、`dependency_count(&self) -> Int`、`status_change_count(&self) -> Int`、`cycle_count(&self) -> Int`、`dangling_count(&self) -> Int` 与 `health(&self) -> Float`。
 
-### 操作 {#operations-1}
+`core.theory_interop.core` 中已证形式化定理（`@verify(formal)`，`proof by auto`）：`yoneda_fully_faithful`、`translation_quality_bounded`、`coherent_translations_compose`、`meta_audit_succeeds` 与 `zero_obstruction_exact`。
 
-`check_coherence(&registry, &pairs)` 会检查所提供有序理论名称对已记录的翻译映射。缺失记录会产生相干性违例。对于可复合（composable）的一对映射，它会检查已映射断言能否继续传递到下一理论中。当存在直接翻译时，它会比对实际的断言目标以及直接翻译与复合翻译之间的偏差。
+## JSON-RPC 线协议（`core.theory_interop.protocol`） {#json-rpc-wire-protocol-core-theoryinterop-protocol}
 
-## 审计 {#auditing}
+### 封套类型与响应辅助函数 {#envelope-types-and-response-helpers}
 
-`audit_theory(&mut theory)` 通过断言图传播状态。拥有较弱前置条件的断言可能会被降级。结果报告状态变更次数、检测到的依赖环数量、悬空引用数量以及断言与边的计数。RPC 操作针对拥有所有权的快照执行审计。`audit_meta()` 对内置的三断言图执行审计。
+| 类型 / 函数 | 签名 / 字段 | 语义 |
+| --- | --- | --- |
+| `JsonRpcRequest` | `{ id: Int, method: Text, params: Text }` | 构造器 `JsonRpcRequest.new(id, method, params)`；`id = -1` 表示通知 |
+| `JsonRpcResponse` | `{ id: Int, result: Maybe<Text>, error: Maybe<JsonRpcError> }` | 访问器 `id(&self) -> Int`、`result(&self) -> Maybe<Text>`；`result` 与 `error` 恰好填充其中之一 |
+| `JsonRpcError` | `{ code: Int, message: Text }` | 实现 `Display`、`Debug`、`PartialEq`、`Eq` |
+| `make_request` | `fn(method: Text, params: Text) -> JsonRpcRequest` | 分配 `id = 1` 的便捷构造器 |
+| `is_ok` | `fn(resp: &JsonRpcResponse) -> Bool` | 当且仅当 `resp.result` 为 `Maybe.Some(_)` 时为 `true` |
+| `is_err` | `fn(resp: &JsonRpcResponse) -> Bool` | 当且仅当 `resp.error` 为 `Maybe.Some(_)` 时为 `true` |
+| `error_code` | `fn(resp: &JsonRpcResponse) -> Int` | 返回数字错误码，若不存在错误则返回 `0` |
 
-## JSON-RPC 协议（`protocol.vr`） {#json-rpc-protocol-protocol-vr}
+### 类型化参数记录与解析器 {#typed-parameter-records-and-parsers}
 
-### 信封类型 {#envelope-types}
+参数解码器通过严格 JSON 解析（`core.encoding.json.parse_strict`）解析单个完整 JSON 文档，并拒绝重复的对象键、理论体内的未知字段或空标识符。加载的 `body` 或对数组（`map` / `pairs`）既可以直接作为 JSON 传入，也可以作为嵌套的 JSON 编码字符串传入。
 
-使用 `JsonRpcRequest.new(id, method, params)` 构造请求。ID 为整数，参数为 JSON 对象文本。响应会保留相同的 ID。成功的响应在 `result()` 中携带 JSON 文本；失败时，`error_code(&response)` 返回数字错误码。
+| 记录 | 字段 | 解析函数 |
+| --- | --- | --- |
+| `LoadParams` | `{ theory: Theory }` | `parse_load_params(params: &Text) -> Maybe<LoadParams>` — 预期包含 `name` 与 `body`（`claims` 及/或 `dependencies`） |
+| `TranslateParams` | `{ source: Text, target: Text, mapping: List<(Int, Int)> }` | `parse_translate_params(params: &Text) -> Maybe<TranslateParams>` — 预期包含 `source`、`target` 与可选的 `map` |
+| `AuditParams` | `{ theory_name: Text }` | `parse_audit_params(params: &Text) -> Maybe<AuditParams>` — 预期包含 `theory` |
+| `CoherenceParams` | `{ pairs: List<(Text, Text)> }` | `parse_coherence_params(params: &Text) -> Maybe<CoherenceParams>` — 预期包含 `pairs` |
 
-### 类型化参数记录 {#typed-parameter-records}
+`body.claims` 中的每个断言对象必须恰好携带四个字段：`id`、`claim_type`（`ClaimType` 变体名）、`content` 与 `status`（`EpistemicStatus` 变体名）。
 
-解码器会读取完整的 JSON 文档，并拒绝重复解码的对象键。加载请求体包含可选的 `claims` 和 `dependencies` 数组。每条断言提供其唯一的 `id`、`claim_type`、文本 `content` 以及使用 `core.math.epistemic` 变体名称表示的 `status`。每条依赖是一对断言标识符。翻译映射包含成对的整数索引。相干性请求包含成对的理论名称。请求体或映射对数组也可以作为 JSON 编码字符串提供。
+### 服务端与方法目录 {#server-and-method-catalogue}
 
-### 服务器 {#server}
+`new_server()` 返回一个空的 `TheoryInteropServer`。`handle_request(&mut server, req)`（在伞形模块根部重导出为 `serve_request`）分发单个请求并返回其响应。
 
-`new_server()` 返回一个空服务器。`handle_request(&mut server, request)`（在伞形模块根路径亦重导出为 `serve_request`）消耗一个请求并返回其响应。格式错误的断言、映射或依赖会在服务器发布新状态之前返回错误 `-32602`。加载已存在的名称同样会报错。未知理论产生错误 `1001`。缺少已记录翻译的相干性请求产生错误 `1002`。未知方法产生错误 `-32601`。
+| 方法 | 参数 | 成功时的 JSON 结果 |
+| --- | --- | --- |
+| `theory/list` | JSON 对象（`{}`） | 按加载顺序排列的已注册理论名称数组 |
+| `theory/load` | `name`、`body` | `{ "loaded": true, "name": "...", "handle": <Int> }` |
+| `theory/audit` | `theory` | 各项计数（`claims`、`dependencies`、`status_changes`、`circular_dependencies`、`dangling_references`）与 `health`（审计拥有所有权的快照） |
+| `claim/translate` | `source`、`target`、可选的 `map` | `optimistic_count`、`conservative_count`、`obstruction_avg`、`obstruction_max`、`quality` |
+| `theory/coherence` | `pairs` | `{ "coherent": true, "global_quality": ..., "violations": [] }` 或 `{ "coherent": false, "severity": ..., "violation_count": ... }` |
+| `meta/audit` | JSON 对象（`{}`） | 内置 `T_meta` 审计结果 |
 
-### 方法目录 {#method-catalogue}
+**分发器返回的错误码：**
 
-| 方法 | 参数 | 结果 |
-|---|---|---|
-| `theory/list` | 对象 | 按加载顺序排列的已注册理论名称 |
-| `theory/load` | `name`, `body` | 已注册名称与句柄 |
-| `theory/audit` | `theory` | 计数、状态变更数、环与悬空引用数、健康度 |
-| `claim/translate` | `source`, `target`, 可选 `map` | 扩展计数、平均与最大障碍度、质量分 |
-| `theory/coherence` | `pairs` | 相干性结论及全局质量或严重程度 |
-| `meta/audit` | 对象 | 内置审计结果 |
+| 错误码 | 含义 |
+| --- | --- |
+| `-32601` | 未知方法 |
+| `-32602` | 无效或格式错误的参数、重复的理论名称或越界的断言映射 |
+| `1001` | 在注册表中未找到具名理论 |
+| `1002` | 在 `theory/coherence` 期间请求的理论对没有已记录的翻译 |
 
-## 示例 {#example}
-
-加载请求可以直接携带普通的 JSON 对象作为其请求体。
+`theory/load` 参数载荷示例：
 
 ```json
 {"name":"Geometry","body":{"claims":[{"id":"point","claim_type":"Concept","content":"An object in the plane","status":"Definition"}],"dependencies":[]}}
 ```
 
-## 跨框架桥接（`bridges/`） {#cross-framework-bridges-bridges}
+## 跨框架桥接（`core.theory_interop.bridges`） {#cross-framework-bridges-core-theoryinterop-bridges}
 
-在具名外部框架之间建立的具体翻译。每个桥接都是带有 `@framework(...)` 标记注册并接受 `verum audit --bridge-discharge` 审计的承重构件。
+`core.theory_interop.bridges` 将有向翻译标记包注册为统一的 `MoritaBridgePair` 条目，并由 `verum audit --bridge-discharge` 进行审计。
 
-### `bridges/owl2_to_htt.vr` + `bridges/htt_to_owl2.vr` —— Morita 对偶 {#bridges-owl2tohtt-vr-bridges-htttoowl2-vr-morita-pair}
+| 项 | 签名 / 值 | 语义 |
+| --- | --- | --- |
+| `MoritaBridgePair` | `{ forward_framework, inverse_framework, verdict: TranslationVerdict, forward_markers: Int, inverse_markers: Int }` | 双向桥接对的元数据记录 |
+| `is_morita_equivalent` | `fn(pair: MoritaBridgePair) -> Bool` | 当且仅当 `pair.verdict` 为 `TranslationVerdict.Morita` 时为 `true` |
+| `bridge_admits_round_trip` | `fn(pair: MoritaBridgePair) -> Bool` | 委托给 `verdict_admits(pair.verdict)` |
+| `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | 当且仅当 `pair.forward_markers == pair.inverse_markers` 时为 `true` |
+| `bridge_round_trip_property` | `@framework(diakrisis, ...)` `axiom` | 断言平衡配对与允许往返的通用可靠性声明 |
+| `MORITA_PAIR_OC_DC` | `forward: "oc_articulation"`、`inverse: "dc_enactment"`、`1` / `1` 标记 | 已注册的 AC/OC Morita 对 |
+| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`、`inverse: "lurie_htt"`、`31` / `31` 标记（参见下方说明） | 针对 DL 可判定片段注册的 OWL 2 ↔ HTT Morita 对 |
+| `registered_morita_pairs` | `fn() -> List<MoritaBridgePair>` | 返回 `[MORITA_PAIR_OC_DC, MORITA_PAIR_OWL2_HTT]` |
 
-OWL 2 直接语义 ↔ 高阶拓扑斯理论（Higher Topos Theory）的 **Morita 等价对**。正向桥接（`owl2_to_htt.vr`）将每个 OWL 2 算子映射到其在 HTT 中的范畴像（预层 / 单态射 / 伴随对 / 函子范畴）；逆向桥接（`htt_to_owl2.vr`）将每个 HTT 像映射回其在 OWL 2 中的原像。**每个方向各 31 个标记**，呈现 1 对 1 配对。
+### `bridges.owl2_to_htt` 与 `bridges.htt_to_owl2` {#bridges-owl2tohtt-and-bridges-htttoowl2}
 
-**单一注册表条目。** 该配对在 `bridges/mod.vr` 中注册为 `MORITA_PAIR_OWL2_HTT`，使用统一的 `MoritaBridgePair` 记录类型——该记录涵盖了 Verum 发布的每一组桥接对。系统没有按桥接单独设置的 `Fidelity` 分类器或往返模块：`core.theory_interop.coord` 中的规范枚举 `TranslationVerdict` 统一对每组配对进行分类，并由单条 `bridge_round_trip_property` 公理支撑每一组桥接对的可靠性声明。
+前向桥接（`owl2_to_htt.vr`）将 OWL 2 直接语义算子（`core.math.frameworks.owl2_fs`）映射为 Lurie HTT 范畴像（预层、单态射、伴随对、极限/余极限与丰富函子），而逆向桥接（`htt_to_owl2.vr`）则针对 DL 可判定片段将这些 HTT 像映射回 OWL 2 原像。两个文件跨越六个层级声明了 **30 条公开公理**：5 条类级别公理、6 条对象属性公理、8 条特征标志公理、7 条类表达式公理、2 条个体公理与 2 条数据属性公理。
 
-**可靠性声明。** 遵循 W3C OWL 2 Direct Semantics §5.6 进行忠实翻译——不会暗中注入封闭世界假设。Morita 等价性通过统一的标记配对以及支撑每个已注册桥接对的 `bridge_round_trip_property` 公理在结构上得以确立。
+:::note{title="当前 OWL 2 ↔ HTT 桥接注意事项"}
+1. **标记数量元数据：**`owl2_to_htt.vr` 与 `htt_to_owl2.vr` 均声明了 **30** 条公开翻译公理，而 `bridges/mod.vr` 中的 `MORITA_PAIR_OWL2_HTT` 元数据常量目前记录的则是 `forward_markers: 31` 与 `inverse_markers: 31`。
+2. **见证参数化不对称：**`owl2_to_htt.vr` 声明了对 `Interpretation` 与 OWL 2 源表达式进行量化的见证参数化公理，而 `htt_to_owl2.vr` 仍声明无参数的 `() -> Bool ensures true` 占位公理，尚待见证参数化加强。
+3. **片段范围：**该翻译在不注入闭世界假设的前提下对 OWL 2 DL 直接语义片段保持忠实；DL 可判定片段之外的高阶 HTT 对象仅作近似。
+:::
 
-**交叉参考：**
+### `bridges.oc_dc_bridge` {#bridges-ocdcbridge}
 
-- [验证 → OWL 2 集成](/zh/docs/verification/owl2)
-  —— 完整的 OWL 2 技术栈。
-- [Cookbook → OWL 2 推理](/zh/docs/cookbook/owl2-reasoning)
-  —— 类似 Pizza 本体的端到端示例。
-- [`owl2_fs` 框架包](/zh/docs/verification/framework-axioms)
-  —— 框架公理清单。
+在来自 `core.action` 的 `Articulation` 与 `Enactment` 上操作：
 
-### `bridges/oc_dc_bridge.vr` {#bridges-ocdcbridge-vr}
+| 项 | 种类 / 签名 | 语义 |
+| --- | --- | --- |
+| `translate` | `fn(alpha: Articulation) -> Enactment` | 左伴随 `epsilon(alpha)` |
+| `inverse` | `fn(e: Enactment) -> Articulation` | 右伴随 `alpha_of(e)` |
+| `canonicalize` | `fn(alpha: Articulation) -> Articulation` | 当前片段上的恒等规范代表元 |
+| `GaugeDecision` | `Equivalent { canonical_rep } \| Distinct { left_normal, right_normal }` | 构造性等价/分离见证 |
+| `decide_gauge_on_fragment` | `fn(alpha_1: Articulation, alpha_2: Articulation) -> GaugeDecision` | 构造性地比较规范化后的表述 |
+| `GaugeVerdict` | `Decidable \| SemiDecidable \| Undecidable` | 操作可判定性分类 |
+| `gauge_verdict_for` | `fn(_alpha_1: &Articulation, _alpha_2: &Articulation) -> GaugeVerdict` | 目前对所有对保守返回 `GaugeVerdict.SemiDecidable` |
+| `RoundTripCertificate`、`Sigma1Certificate`、`UndecidabilityReduction` | 见证记录 | 面向 Diakrisis 第 16 章公理（`round_trip_property`、`gauge_decidability_finite`、`gauge_semi_decidability_recursive`、`gauge_undecidable_general`）的结构化见证 |
 
-该桥接操作来自 `core.action` 的 `Articulation` 和 `Enactment` 记录。`translate(articulation)` 创建一个包含所提供 articulation 的 enactment。`inverse(enactment)` 返回该存储的 articulation，保留其框架、引文与谱系信息。
+## MSFS 坐标与序数代数（`core.theory_interop.coord`） {#msfs-coordinates-and-ordinal-algebra-core-theoryinterop-coord}
 
-`canonicalize(articulation)` 返回其输入。`decide_gauge_on_fragment` 比较规范化后的 articulation，并返回构造性的 `GaugeDecision`（`Equivalent { canonical_rep }` 或 `Distinct { left_normal, right_normal }`）。规范谓词 `gauge_verdict_for(&left, &right)` 接收两个 articulation，并对每一对均返回 `GaugeVerdict.SemiDecidable`。该模块还定义了见证记录 `RoundTripCertificate`、`Sigma1Certificate` 和 `UndecidabilityReduction`，以及基于这些类型的 Diakrisis 框架公理。`bridges/mod.vr` 在 `registered_morita_pairs()` 中同时注册了 `MORITA_PAIR_OC_DC` 与 `MORITA_PAIR_OWL2_HTT`。
+### `Ordinal` {#ordinal}
 
----
+`Ordinal` 使用 `{ omega_coefficient: Int, finite_offset: Int }` 编码低于 `ε_0` 的形如 `ω · n + k` 的可数序数，并按字典序排列。
 
-## MSFS 坐标（`coord.vr`） {#msfs-coordinate-coord-vr}
+| 函数 | 签名 | 语义 |
+| --- | --- | --- |
+| `ord_zero` | `fn() -> Ordinal` | `0`（`omega_coefficient: 0, finite_offset: 0`） |
+| `ord_finite` | `fn(n: Int) -> Ordinal` | 有限序数 `n` |
+| `ord_omega` | `fn() -> Ordinal` | `ω`（`omega_coefficient: 1, finite_offset: 0`） |
+| `ord_omega_plus` | `fn(k: Int) -> Ordinal` | `ω + k` |
+| `ord_omega_times` | `fn(n: Int) -> Ordinal` | `ω · n` |
+| `ord_omega_times_plus` | `fn(n: Int, k: Int) -> Ordinal` | `ω · n + k` |
+| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | 字典严格序（先比较 `omega_coefficient`，再比较 `finite_offset`） |
+| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | 按分量相等 |
+| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | 字典序最大值 |
+| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient == 0` |
+| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient > 0` |
+| `ord_as_text` | `fn(o: Ordinal) -> Text` | 渲染为 `"0"`、`"2"`、`"ω"`、`"ω+1"`、`"ω·2+1"` 等（个位数偏移按字面渲染；`0..=9` 之外的偏移渲染为 `"n"`） |
 
-`coord_of(articulation)` 返回一个包含其框架名称、序数 ν 以及布尔值 τ 的 `MsfsCoord`。τ 为真时呈现为内涵（intensional），为假时呈现为外延（extensional）。框架名称决定了坐标取值。具有相同框架名称但不同引文的两个 articulation 拥有相同的坐标。
+### `MsfsCoord` 与 `MsfsTheoremCoord` {#msfscoord-and-msfstheoremcoord}
+
+`MsfsCoord { framework: Text, ordinal: Ordinal, tau: Bool }` 记录框架的深度等级 `ν` 与内涵性标志 `τ`（`true` = 内涵，`false` = 外延）。`coord_of(articulation)` 对照下方规范表解析框架名称（忽略引文/谱系）。`auto_induced_epsilon_coord(c)` 保留相同的 `(framework, ν, τ)` 三元组（由 `auto_induced_epsilon_coord_preserves(c)` 验证）。
 
 | 框架 | ν | τ |
 | --- | --- | --- |
-| `actic.raw` | 0 | 外延（extensional） |
-| `petz_classification` | 2 | 外延（extensional） |
-| `arnold_catastrophe` | 2 | 内涵（intensional） |
-| `owl2_fs` | 1 | 内涵（intensional） |
-| `lurie_htt` | ω | 内涵（intensional） |
-| `connes_reconstruction` | ω | 外延（extensional） |
-| `baez_dolan` | ω + 1 | 内涵（intensional） |
-| `schreiber_dcct` | ω + 2 | 内涵（intensional） |
-| 其他任意框架名称 | 0 | 内涵（intensional） |
+| `actic.raw` | `0` | 外延（`false`） |
+| `owl2_fs` | `1` | 内涵（`true`） |
+| `petz_classification` | `2` | 外延（`false`） |
+| `arnold_catastrophe` | `2` | 内涵（`true`） |
+| `lurie_htt` | `ω` | 内涵（`true`） |
+| `connes_reconstruction` | `ω` | 外延（`false`） |
+| `baez_dolan` | `ω + 1` | 内涵（`true`） |
+| `schreiber_dcct` | `ω + 2` | 内涵（`true`） |
+| 其他任意框架名称 | `0` | 内涵（`true`） |
 
-`Ordinal` 存储 ω 的整数系数以及有限偏移量。`ord_omega_times_plus(n, k)` 构造 ω·n + k。`ord_lt` 先比较系数，再比较偏移量。`theorem_coord` 按输入顺序保留框架名称并取最大序数。仅当所有输入均为内涵时，其 τ 才为内涵。空输入具有零序数与内涵 τ。
+`MsfsTheoremCoord { frameworks: List<Text>, ordinal: Ordinal, tau: Bool }` 通过 `theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord` 聚合定理的多框架依赖，并通过 `theorem_coord_as_text(t)` 渲染：
 
-`verdict_of(obstruction)` 根据障碍度分数对翻译进行分类。`verdict_admits` 接受表中前四种判定结果。
+- `frameworks` 按插入顺序保留输入的框架名称。
+- `ordinal` 通过 `ord_max` 取上确界（为空时为 `ord_zero()`）。
+- 当且仅当每个输入坐标均为内涵时，`tau` 为 `true`（内涵）（为空时虚真为 `true`）。
 
-| 障碍度 | `TranslationVerdict` |
-| --- | --- |
-| ≤ 0 | `Morita` |
-| 大于 0 至 0.05 | `Strong` |
-| 大于 0.05 至 0.20 | `Moderate` |
-| 大于 0.20 至 0.50 | `Weak` |
-| 大于 0.50 | `Untranslatable` |
+其他坐标辅助函数：`msfs_coord(framework, ordinal, tau)`、`coord_as_text(c)` 与 `coord_eq(a, b)`。
 
----
+### `TranslationVerdict` {#translationverdict}
 
-## 同余闭包（`congruence_closure.vr`） {#congruence-closure-congruenceclosure-vr}
+`TranslationVerdict`（`Morita`、`Strong`、`Moderate`、`Weak`、`Untranslatable`；实现 `PartialEq`、`Eq`、`Clone`、`Copy`、`Display`、`Debug`）通过 `verdict_of(obstruction: Float)` 对障碍得分进行分类。`verdict_as_text` 渲染小写标签（`"morita"`、`"strong"`、`"moderate"`、`"weak"`、`"untranslatable"`），而 `verdict_admits` 对除 `Untranslatable` 之外的每个变体返回 `true`。
 
-用于处理导入理论中等式片段的基于并查集（union-find）的同余闭包机制。当可信基需要识别从外部证明器证明对象中提升出来的结构等式时，由 SMT 回放路径调用。其实现采用标准的 Nelson-Oppen 风格 E-图（E-graph）及商代表元（quotient representatives）。
+| 障碍值 | `TranslationVerdict` | `verdict_admits` |
+| --- | --- | --- |
+| `<= 0.0` | `TranslationVerdict.Morita` | `true` |
+| `(0.0, 0.05]` | `TranslationVerdict.Strong` | `true` |
+| `(0.05, 0.20]` | `TranslationVerdict.Moderate` | `true` |
+| `(0.20, 0.50]` | `TranslationVerdict.Weak` | `true` |
+| `> 0.50` | `TranslationVerdict.Untranslatable` | `false` |
 
----
+## 同余闭包（`core.theory_interop.congruence_closure`） {#congruence-closure-core-theoryinterop-congruenceclosure}
+
+`core.theory_interop.congruence_closure` 基于 `core.collections.union_find.UnionFindInt` 实现了 **Nieuwenhuis–Oliveras** 基项同余闭包过程。之所以刻意避免 Knuth–Bendix 完备化，是因为它可能发散；而在有限基项 DAG 上的签名表同余闭包总是能在至多 `O(|terms|)` 轮内终止（每轮以 `O(|terms| · α(|terms|) · arity_avg · log|terms|)` 复杂度对非常量项签名 `"symbol|c0,c1,..."` 进行哈希）。
+
+### API 参考 {#api-reference}
+
+| 类型 / 函数 | 签名 / 字段 | 语义 |
+| --- | --- | --- |
+| `Term` | `{ id: Int, symbol: Text, args: List<Int>, arity: Int }` | 整数索引基项 DAG（`0..n`）中的节点 |
+| `term_new` | `fn(id: Int, symbol: Text, args: List<Int>) -> Term` | 构造项并缓存 `arity` |
+| `term_is_constant` | `fn(t: Term) -> Bool` | 当且仅当 `t.arity == 0` 时为 `true` |
+| `term_syntactic_eq` | `fn(a: Term, b: Term) -> Bool` | 闭包前基于 `symbol`、`arity` 与 `args` 的语法相等性 |
+| `Equation` | `{ lhs: Int, rhs: Int }` | 项 ID 上的输入等式 `lhs ≡ rhs` |
+| `equation_new` | `fn(lhs: Int, rhs: Int) -> Equation` | 构造等式 |
+| `EquationSet` | `{ terms: List<Term>, equations: List<Equation> }` | 完整的有限项全集与待闭合等式 |
+| `equation_set_new` | `fn(terms: List<Term>, equations: List<Equation>) -> EquationSet` | 构造等式集 |
+| `CongruenceClosure` | `{ uf: UnionFindInt, iterations_to_fixpoint: Int }` | 最终等价类与收敛迭代次数 |
+| `congruence_close` | `fn(eqs: EquationSet) -> CongruenceClosure` | 使用 `eqs.equations` 为 `UnionFindInt` 播种并迭代签名表合并直至不动点 |
+| `closure_representative` | `fn(c: &CongruenceClosure, t_id: Int) -> Int` | `t_id` 所属等价类的规范代表元 ID |
+| `closure_merged` | `fn(c: &CongruenceClosure, t1_id: Int, t2_id: Int) -> Bool` | 当且仅当 `t1_id` 与 `t2_id` 共享同一代表元时为 `true` |
+
+`congruence_closure.vr` 中受信任边界的 `@framework(diakrisis, ...)` 公理：`congruence_close_terminates`、`congruence_close_sound`、`congruence_close_complete` 与 `gauge_decidability_via_congruence_closure`。
+
+### 示例：从 `a ≡ b` 推导出 `f(a) ≡ f(b)` {#example-deriving-f-a-f-b-from-a-b}
+
+```verum
+mount core.theory_interop.congruence_closure.{
+    closure_merged,
+    congruence_close,
+    equation_new,
+    equation_set_new,
+    term_new,
+};
+
+fn main() {
+    let t_a  = term_new(0, "a", []);
+    let t_b  = term_new(1, "b", []);
+    let t_fa = term_new(2, "f", [0]);
+    let t_fb = term_new(3, "f", [1]);
+
+    let eqs = equation_set_new([t_a, t_b, t_fa, t_fb], [equation_new(0, 1)]);
+    let closure = congruence_close(eqs);
+    assert(closure_merged(&closure, 2, 3));
+}
+```
 
 ## 状态 {#status}
 
 | 文件 | 状态 | 说明 |
-|---|---|---|
-| `core.vr` | **undocumented** | 完整的 load / translate / check_coherence / audit —— 在 `core-tests/` 中无一致性测试套件 |
-| `protocol.vr` | **undocumented** | 6 个 JSON-RPC 方法（`theory/list`、`theory/load`、`theory/audit`、`claim/translate`、`theory/coherence`、`meta/audit`）—— 在 `core-tests/` 中无一致性测试套件 |
-| `congruence_closure.vr` | **undocumented** | 并查集 + 同余规则 + 饱和 —— 在 `core-tests/` 中无一致性测试套件 |
-| `coord.vr` | **unverified** | 完整注册表 + 序数坐标解析器 —— [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) |
-| `bridges/` | **complete** / 混合状态 | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) 覆盖了 `MORITA_PAIR_OC_DC`、`MORITA_PAIR_OWL2_HTT` 以及 `registered_morita_pairs()`；`htt_to_owl2` 覆盖不含 ∞-广群的 DL 可判定片段 |
+| --- | --- | --- |
+| `core.vr` | **unverified** | 注册表、翻译、预言机分发、下降一致性与审计 — 尚无 `core-tests/` 套件 |
+| `protocol.vr` | **unverified** | 六个 JSON-RPC 方法与类型化参数解析器 — 尚无 `core-tests/` 套件 |
+| `congruence_closure.vr` | **unverified** | 签名表同余闭包 — 尚无 `core-tests/` 套件 |
+| `coord.vr` | **unverified** | 序数代数、MSFS 坐标与裁决 — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) 与 [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
+| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) 覆盖 `MORITA_PAIR_OC_DC`、`MORITA_PAIR_OWL2_HTT` 与 `registered_morita_pairs()`；`htt_to_owl2` 仅覆盖 DL 可判定片段且当前携带占位公理 |
 
 ## 另请参阅 {#see-also}
 
-- **[math → infinity_topos](/zh/docs/stdlib/math)** —— 底层 ∞-拓扑斯构造。
-- **[math → kan_extension](/zh/docs/stdlib/math)** —— 保定理的函子翻译。
-- **[proof](/zh/docs/stdlib/proof)** —— 已翻译定理的证明证书。
-- **[验证 → 证明](/zh/docs/verification/proofs)** —— 互操作翻译后的定理如何成为 Verum 的 `theorem` 声明。
-- **[验证 → MSFS 坐标](/zh/docs/verification/msfs-coord)** —— 操作性的坐标一致性机制。
-- **[验证 → OWL 2](/zh/docs/verification/owl2)** —— `owl2_to_htt` 桥接的 OWL 2 侧。
-- **[验证 → actic-dual](/zh/docs/verification/actic-dual)** —— `oc_dc_bridge` 所实现的 AC/OC 对偶性。
+- **[标准库 → math](/zh/docs/stdlib/math)** — 底层的 ∞-拓扑斯、Kan 扩张、认知状态与 Giry 构造。
+- **[标准库 → action](/zh/docs/stdlib/action)** — 由 `oc_dc_bridge` 与 `coord` 使用的 `Articulation` 与 `Enactment` 类型。
+- **[标准库 → proof](/zh/docs/stdlib/proof)** — 翻译后定理的证明证书。
+- **[验证 → 证明](/zh/docs/verification/proofs)** — 翻译后的定理如何呈现为 Verum `theorem` 声明。
+- **[验证 → MSFS 坐标](/zh/docs/verification/msfs-coord)** — 可操作的坐标一致性审计。
+- **[验证 → OWL 2](/zh/docs/verification/owl2)** — `owl2_to_htt` 桥接中的 OWL 2 一侧。
+- **[验证 → 框架公理](/zh/docs/verification/framework-axioms)** — 审计 `@framework` 与 `@framework_translate` 边界。
+- **[验证 → 行动对偶](/zh/docs/verification/actic-dual)** — 由 `oc_dc_bridge` 实现的 AC/OC 对偶性。
+- **[实战指南 → OWL 2 推理](/zh/docs/cookbook/owl2-reasoning)** — 端到端本体推理示例。

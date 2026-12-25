@@ -1,20 +1,24 @@
 ---
 title: "core.compress — 圧縮コーデック"
-description: "Gzip、生 DEFLATE、zlib、LZ4、Brotli、および Zstd 圧縮、有界デコード、およびコーデック選択。"
+description: "有界デコード、伸長爆弾対策、および実行時アルゴリズムディスパッチを備えた純粋 Verum 製の Gzip、生 DEFLATE、zlib、Brotli、Zstd（辞書対応）、および LZ4 コーデック。"
 status: regression-only
 locale: "ja"
 canonicalId: "stdlib/compress"
-canonicalSha256: "4a47c0ada1a1a414"
+canonicalSha256: "1b97a9dd87e413c7"
 slug: "/ja/docs/stdlib/compress"
 ---
 
 # `core.compress` — 圧縮コーデック {#core-compress-compression-codecs}
 
-Gzip、生 DEFLATE、zlib、LZ4、Brotli、および Zstd は Verum で書かれたエンコーダと有界デコーダを提供します。`Identity` は圧縮せずにバイト列をコピーします。
+`core.compress` は、**Ring 5（`domain`）** において **Gzip**（RFC 1952）、**生 DEFLATE**（RFC 1951）、**zlib**（RFC 1950）、**Brotli**（RFC 7932）、**Zstandard**（RFC 8878、生辞書および学習済み辞書を含む）、**LZ4**（フレーム形式および生ブロック）、および **Identity**（ノーオペレーションパススルー）をカバーする純粋 Verum 製のワンショットエンコーダおよび有界デコーダを提供します。
 
-## 1 つの gzip メンバーをデコードする {#decode-one-gzip-member}
+すべてのデコーダは伸長爆弾（decompression bomb）を防ぐために明示的な正の `max_output_bytes` 上限を強制し、エラー発生時に呼び出し側の出力先バッファが一切変更されないようデコード済みバイト列をトランザクション的にステージングします。
 
-この完全なプログラムは固定の gzip メンバーをデコードし、その出力を検証します。プロジェクト内で `verum run --tier interpret` を使用して実行してください。
+## クイックスタート {#quick-start}
+
+### gzip メンバーのデコード {#decode-a-gzip-member}
+
+この完全なプログラムは固定の gzip メンバーをデコードし、出力を検証します（`verum run --tier interpret` で実行してください）：
 
 ```verum
 mount core.compress.mod_gzip.Gzip;
@@ -22,7 +26,9 @@ mount core.compress.mod_gzip.Gzip;
 fn main() {
     // "hello\n" の UTF-8 バイト列を含む 1 つの完全な gzip メンバー。
     let wire: List<Byte> = [
-        31_u8, 139_u8, 8_u8, 0_u8, 0_u8, 0_u8, 0_u8, 0_u8, 2_u8, 19_u8, 203_u8, 72_u8, 205_u8, 201_u8, 201_u8, 231_u8, 2_u8, 0_u8, 32_u8, 48_u8, 58_u8, 54_u8, 6_u8, 0_u8, 0_u8, 0_u8,
+        31_u8, 139_u8, 8_u8, 0_u8, 0_u8, 0_u8, 0_u8, 0_u8, 2_u8, 19_u8,
+        203_u8, 72_u8, 205_u8, 201_u8, 201_u8, 231_u8, 2_u8, 0_u8,
+        32_u8, 48_u8, 58_u8, 54_u8, 6_u8, 0_u8, 0_u8, 0_u8,
     ];
     let mut output: List<Byte> = List.new();
     let count = Gzip.decode_single(wire.as_slice(), 1024, &mut output).unwrap();
@@ -32,104 +38,175 @@ fn main() {
 }
 ```
 
-この例はインタプリタ実行を検証するものであり、すべての圧縮操作に対するネイティブ AOT サポートを確立するものではありません。
+### 実行時 `Content-Encoding` ディスパッチと Zstd 辞書 {#runtime-content-encoding-dispatch-and-zstd-dictionaries}
 
-## デコード契約 {#decoding-contract}
+```verum
+mount core.compress.{Algorithm, CompressError, decode, encode};
+mount core.compress.mod_zstd.Zstd;
 
-以下のデコードメソッドは `input: &[Byte]`、正の `max_output_bytes: Int`、および `out: &mut List<Byte>` を受け取り、成功時には追記されたバイト数を伴う `Result<Int, CompressError>` を返します。
+fn roundtrip_http_body(header: &Text, payload: &[Byte]) -> Result<List<Byte>, CompressError> {
+    let algo = Algorithm.from_content_encoding(header).unwrap_or(Algorithm.Identity);
+    let mut compressed: List<Byte> = List.new();
+    let _ = encode(algo, payload, 6, &mut compressed)?;
 
-| メソッド | 受け付ける入力 |
-|---|---|
-| `Gzip.decode` | 1 つ以上の連続した完全な gzip メンバー。 |
-| `Gzip.decode_single` | 厳密に 1 つの完全な gzip メンバー。 |
-| `Deflate.decode` | コンテナを持たない、1 つの完全な生 DEFLATE ストリーム。 |
-| `Zlib.decode` | 有効なウィンドウ、ヘッダ、および Adler-32 チェックサムを持つ単一の zlib ストリーム。 |
-| `Lz4.decode` | スキップ可能フレームおよび依存ブロックを含む完全な LZ4 フレーム。 |
-| `Lz4.decode_raw` | 単一の生 LZ4 ブロック。 |
-| `Brotli.decode` | 厳密に 1 つの完全な Brotli ストリーム。 |
-| `Zstd.decode` | 連結フレームおよびスキップ可能フレームを含む完全な Zstandard フレーム。 |
-| `Zstd.decode_with_dict` | 共有履歴プレフィックスまたは学習済み辞書を伴う Zstandard フレーム。 |
+    let mut restored: List<Byte> = List.new();
+    let _ = decode(algo, compressed.as_slice(), 1024 * 1024, &mut restored)?;
+    Result.Ok(restored)
+}
 
-制限はすべてのメンバーまたはフレームにわたって追記されるバイト数の合計に適用されます。既存の出力バイト列は保持されます。失敗した場合、先行するメンバーが正常にデコードされた後に後続のメンバーが失敗した場合を含め、`out` は変更されません。デコーダは出力を追記する前にステージングするため、この API をストリーミングリーダーとして扱うのではなく、デコード用バッファと出力先の両方に十分なメモリを見積もってください。
+fn roundtrip_zstd_dict(payload: &[Byte], dict: &[Byte]) -> Result<List<Byte>, CompressError> {
+    let mut wire: List<Byte> = List.new();
+    let _ = Zstd.encode_with_dict(payload, dict, 3, &mut wire)?;
 
-gzip デコードはヘッダ、任意のヘッダフィールド、存在する場合はヘッダ CRC、ペイロード CRC32、および ISIZE を検証します。DEFLATE は非圧縮（stored）、固定ハフマン、および動的ハフマンブロックをサポートします。不正な符号木、予約済みシンボル、不可能な後方参照、および切り詰められた入力は拒否されます。ゼロパディングを含む末尾バイト列は拒否され、`decode_single` は 2 つ目の gzip メンバーも拒否します。CRC および長さチェックは破損を検出しますが、送信者を認証するものではありません。
+    let mut plain: List<Byte> = List.new();
+    let _ = Zstd.decode_with_dict(wire.as_slice(), dict, 1024 * 1024, &mut plain)?;
+    Result.Ok(plain)
+}
+```
 
-## Brotli ストリーム {#brotli-streams}
+### LZ4 フレームと生ブロックの使い分け {#lz4-frames-vs-raw-blocks}
 
-`br` でエンコードされた HTTP コンテンツには `Algorithm.Brotli` を使用してください。デコーダは [RFC 7932 静的辞書](https://www.rfc-editor.org/rfc/rfc7932.html#section-8)を自動的に使用します。後方参照はストリームのウィンドウ内のメタブロック境界をまたぐことができます。すでに `out` にあるバイト列がその履歴に入ることはありません。
+ブロックおよびコンテンツの XXH32 チェックサムを備えた自己記述型フレームストリームには `Lz4.encode` / `Lz4.decode` を、外側のコンテナがすでにフレーミングと整合性検査を提供している場合は `Lz4.encode_raw` / `Lz4.decode_raw` を使用してください：
 
-`max_output_bytes` 制限はすべてのメタブロックの結合出力の上限を定めます。`Brotli.decode` はバイト列を追記する前に最終パディングを検査します。切り詰め、非ゼロのパディングビット、および 2 つ目のストリームを含む末尾データは `CorruptInput` を生成します。エラー時、`out` は元の内容を保持します。
+```verum
+mount core.compress.CompressError;
+mount core.compress.mod_lz4.Lz4;
 
-インタプリタはリファレンス Brotli ツールからのストリームを読み取り、それらがデコード可能なストリームを書き出すことができます。ソースからデコーダをコンパイルする際、LLVM バックエンドは [`br_compressed`](https://github.com/verum-lang/verum/blob/main/core/compress/mod_brotli.vr) 内のパック配列読み取りに対して `Unproven native array storage` を報告する場合があります。この診断に遭遇した場合は、`verum run --tier interpret` でプロジェクトを実行してください。
+fn roundtrip_lz4(payload: &[Byte]) -> Result<(List<Byte>, List<Byte>), CompressError> {
+    let mut framed: List<Byte> = List.new();
+    let _ = Lz4.encode(payload, 1, &mut framed)?;
+    let mut from_frame: List<Byte> = List.new();
+    let _ = Lz4.decode(framed.as_slice(), 1024 * 1024, &mut from_frame)?;
 
-## Zstandard フレームと辞書 {#zstandard-frames-and-dictionaries}
+    let mut raw: List<Byte> = List.new();
+    let _ = Lz4.encode_raw(payload, &mut raw)?;
+    let mut from_raw: List<Byte> = List.new();
+    let _ = Lz4.decode_raw(raw.as_slice(), 1024 * 1024, &mut from_raw)?;
 
-通常のフレームには `Algorithm.Zstd` を使用してください。デコーダは生ブロック、繰り返しバイトブロック、および圧縮ブロックを受け付けます。宣言されたコンテンツサイズを検査し、存在する場合は XXH64 チェックサムの下位 32 ビットを検証します。各フレームは新しい履歴で開始されます。出力先に以前からある内容で後方参照を満たすことはできません。
+    Result.Ok((from_frame, from_raw))
+}
+```
 
-辞書圧縮では、`Zstd.encode_with_dict(input, dict, level, out)` および `Zstd.decode_with_dict(input, dict, max_output_bytes, out)` を呼び出します。両側で同じバイトスライスを `dict` として渡してください。学習済み [Zstandard 辞書](https://www.rfc-editor.org/rfc/rfc8878.html#section-5)には識別子、エントロピーテーブル、および初期一致距離が含まれます。フレームが非ゼロの辞書識別子を指定している場合、識別子の欠落または不一致は `DictionaryMismatch` を生成します。生の履歴には識別子がありません。異なる生プレフィックスをデコーダは確実に検出できないため、正しいプレフィックスを別途管理してください。
+## コーデックの選択 {#choosing-a-codec}
 
-## 制限とエラー {#limits-and-errors}
+| コーデック | 整合性チェック | 辞書 | 典型的な用途 |
+| --- | --- | --- | --- |
+| `Gzip` | CRC-32 + ISIZE（および任意のヘッダ CRC-16） | 不可 | HTTP `Content-Encoding: gzip`、`.tar.gz` アーカイブ、ポータブルなツール間相互運用。 |
+| `Deflate` | なし | 不可 | 上位コンテナ内の生 RFC 1951 ストリーム（WebSocket permessage-deflate、zip）。 |
+| `Zlib` | Adler-32 | 拒否（`DictionaryMismatch`） | PNG `IDAT` ストリームおよび RFC 1950 フレーム付きペイロード。 |
+| `Brotli` | ビットストリーム検証 | 埋め込み RFC 7932 静的辞書 | HTML、CSS、JavaScript、および JSON アセット向けの HTTP `Content-Encoding: br`。 |
+| `Zstd` | 任意の XXH64（デコード時に検証） | 生の履歴プレフィックスまたは学習済み RFC 8878 辞書 | `.tar.zst` バンドル、RPC ペイロード、データベースページ、小メッセージ辞書。 |
+| `Lz4` | XXH32（フレームモード）/ なし（生モード） | 拒否（`DictionaryMismatch`） | レイテンシ重視のパイプライン、IPC/RDMA バッファ、ログブロック。 |
+| `Identity` | なし | 不可 | 同じ `max_output_bytes` ガードを備えたパススルーネゴシエーションフォールバック。 |
 
-デコーダを呼び出す前に圧縮済み入力を制限し、アプリケーションにとって現実的な出力バジェットを選択してください。正の展開制限は、受信リクエストサイズ、同時リクエスト数、またはデコード済みバイト列内部のフォーマットに対する制限を置き換えるものではありません。gzip 圧縮された tar アーカイブの場合は、まずデコードしてから独自のリソースポリシーを指定して[厳格な tar リーダー](/ja/docs/stdlib/archive#strict-complete-stream-reading)を呼び出してください。
+## モジュール構成 {#module-layout}
 
-| エラー | 意味 |
-|---|---|
-| `CorruptInput(Text)` | 不正なフレーミング、切り詰め、チェックサム、または圧縮データ。 |
-| `OutputTooLarge { limit }` | 非正の出力制限、またはバジェットを超過する展開。 |
-| `UnsupportedAlgorithm(Algorithm)` | 利用不可なアルゴリズムに対する宣言済みエラー。 |
-| `BufferTooSmall { need, have }` | 固定出力ストレージ不足に対する宣言済みエラー。 |
-| `InvalidLevel { algo, level }` | 不正なエンコーダレベルに対する宣言済みエラー。 |
-| `DictionaryMismatch` | 非互換または利用不可な辞書。 |
-| `IoFailure(Text)` | I/O エラーまたはサイズオーバーフローのキャリア（例: `Zstd.encode` のサイズ検査）。 |
+| モジュール | エクスポート | チェックサム / フレーミング |
+| --- | --- | --- |
+| `core.compress` | `Algorithm`, `CompressError`, `Codec` プロトコル, 自由関数 `encode` と `decode`. | 全コーデック＋ `Identity` にわたる実行時ディスパッチャ。 |
+| `core.compress.mod_gzip` | `Gzip`, `Deflate`, `Zlib`. | 共有 DEFLATE コーデック；gzip は CRC-32 + ISIZE、zlib は Adler-32。 |
+| `core.compress.mod_brotli` | `Brotli` (`encode`, `encode_with`, `decode`). | RFC 7932 ビットストリーム＋埋め込み静的辞書。 |
+| `core.compress.mod_zstd` | `Zstd` (`encode`, `decode`, `encode_with_dict`, `decode_with_dict`). | RFC 8878 フレーム、XXH64 コンテンツチェックサム検証、生辞書および学習済み辞書。 |
+| `core.compress.mod_lz4` | `Lz4` (`encode`, `decode`, `encode_raw`, `decode_raw`). | LZ4 標準／スキップ可能フレーム（XXH32 ブロック＆コンテンツチェックサム）＋生ブロック。 |
 
-zlib および LZ4 インタフェースはプリセット辞書を受け付けません。辞書を宣言するストリームは `DictionaryMismatch` で失敗します。
+## `Algorithm` と HTTP ネゴシエーション {#algorithm-and-http-negotiation}
 
-## 圧縮レベルの選択 {#choose-a-compression-level}
+`Algorithm` は 7 つのバリアントを持ち、`Display`、`Debug`、`PartialEq`、および `Eq` を実装します：
 
-`Gzip.encode`、`Deflate.encode`、および `Zlib.encode` では、レベル 0 は圧縮せずにブロックを格納します。レベル 1 から 9 は繰り返しシーケンスの探索深度を設定します。エンコーダは非圧縮（stored）ブロックまたは固定ハフマンブロックを書き込みます。範囲外のレベルは 6 を選択します。
+| バリアント | `content_encoding(self)` | `Algorithm.from_content_encoding(token)` | 注記 |
+| --- | --- | --- | --- |
+| `Algorithm.Gzip` | `"gzip"` | `"gzip"` に一致（ASCII 大文字・小文字を区別しない） | DEFLATE を包む RFC 1952 コンテナ。 |
+| `Algorithm.Deflate` | `"deflate"` | `"deflate"` に一致 | 生 RFC 1951 DEFLATE（ラッパーなし）。 |
+| `Algorithm.Zlib` | `"deflate"` | *（明示的に `Algorithm.Zlib` を選択）* | RFC 1950 zlib コンテナ；`Deflate` と HTTP トークンを共有。 |
+| `Algorithm.Brotli` | `"br"` | `"br"` に一致 | RFC 7932 高密度テキスト最適化コーデック。 |
+| `Algorithm.Zstd` | `"zstd"` | `"zstd"` に一致 | RFC 8878 速度／圧縮率調整可能コーデック。 |
+| `Algorithm.Lz4` | `"lz4"` | `"lz4"` に一致 | 高速フレーム／ブロックコーデック。 |
+| `Algorithm.Identity` | `"identity"` | `"identity"` に一致 | ノーオペレーションパススルー。 |
 
-`Lz4.encode` はブロックチェックサムとコンテンツチェックサム付きの最大 64 KiB の独立ブロックを書き込みます。レベル 1 から 12 が探索の労力を制御します。その他の値はレベル 1 を選択します。周囲のフォーマットがすでにフレーミングを提供しており、リーダーが単一ブロックを期待している場合は `Lz4.encode_raw` を使用してください。
+未知のトークンは `Maybe.None` を返します。HTTP の `"deflate"` トークンは曖昧であるため、`from_content_encoding` はそれを生の `Algorithm.Deflate` に写像します。ピアが zlib フレーミングを使用する場合は明示的に `Algorithm.Zlib` を選択してください。
 
-`Brotli.encode` はレベル 0 から 11 を受け付け、22 ビットウィンドウを使用します。高いレベルほど大きな探索テーブルとより短い一致を許容します。範囲外のレベルは 4 を選択します。ウィンドウを 10 から 24 ビットに設定するには `Brotli.encode_with(input, level, window_bits, out)` を使用してください。その他のウィンドウ設定は 22 を選択します。
+## `Codec` プロトコルとユニットコーデック構造体 {#codec-protocol-vs-unit-codec-structs}
 
-`Zstd.encode` は生ブロック、同一バイトの連続（run）、および先行バイト列への一致を使用します。圧縮ブロックあたり最大 1 つ一致を書き込みます。レベル 1–5 と 6–22 は 2 つの探索テーブルサイズを選択します。−131072 までの負のレベルは、探索ストライドを 64 バイトに制限したより小さなテーブルを選択します。レベル 0 およびこの範囲外の値はレベル 3 を選択します。エンコーダは任意のコンテンツチェックサムを省略します。レベル番号は他のエンコーダと同じ圧縮率を意味するものではありません。
+`core.compress` は、自由な実行時ディスパッチ関数と並んでワンショット `Codec` プロトコルを定義しています：
 
-## モジュールレイアウト {#module-layout}
+```verum
+public type Codec is protocol {
+    const ALGORITHM: Algorithm;
+    fn encode(input: &[Byte], level: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+    fn decode(input: &[Byte], max_output_bytes: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+};
 
-| モジュール | 型および操作 |
-|---|---|
-| `core.compress` | `Algorithm`, `CompressError`, `Codec`, `encode`, `decode`. |
-| `core.compress.mod_gzip` | `Gzip`, `Deflate`, `Zlib`. gzip および zlib フレーミングを備えた共有 DEFLATE エンコーダおよびデコーダ。 |
-| `core.compress.mod_brotli` | `Brotli.encode`, `Brotli.encode_with`, および `Brotli.decode`. |
-| `core.compress.mod_zstd` | Zstandard フレーム、生履歴、および学習済み辞書。 |
-| `core.compress.mod_lz4` | LZ4 フレームおよび生ブロック。 |
+public fn encode(algo: Algorithm, input: &[Byte], level: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+public fn decode(algo: Algorithm, input: &[Byte], max_output_bytes: Int, out: &mut List<Byte>) -> Result<Int, CompressError>;
+```
 
-Verum 実装は、gzip に CRC32、zlib に Adler-32、LZ4 に XXH32、Zstandard フレームに XXH64 を使用します。各ネイティブ実行可能ファイルの依存関係は個別に確認してください。
+:::note{title="組み込みユニットコーデック構造体上の固有メソッド"}
+組み込みのコーデックユニット型（`Gzip`、`Deflate`、`Zlib`、`Brotli`、`Zstd`、`Lz4`）は、`implement Codec for ...` ブロックではなく固有項目として `ALGORITHM`、`encode`、`decode`、およびコーデック固有の拡張を公開しています。アルゴリズムが静的に既知の場合はそれらを直接呼び出し（`Gzip.encode(...)` など）、実行時ディスパッチには `core.compress.encode(algo, ...)` および `core.compress.decode(algo, ...)` を使用してください。
+:::
 
-## アルゴリズム選択 {#algorithm-selection}
+## コーデックメソッドと圧縮レベル {#codec-methods-and-compression-levels}
 
-`Algorithm` には `Gzip`、`Deflate`、`Zlib`、`Brotli`、`Zstd`、`Lz4`、および `Identity` が含まれます。`content_encoding()` は HTTP トークンを返し、`Algorithm.from_content_encoding(&Text)` は大文字小文字を区別せずにトークンをパースし、未知のトークンに対しては `Maybe.None` を返します。
+すべてのエンコーダは `out` に追記されたバイト数を含む `Result<Int, CompressError>` を返します。すべてのデコーダは `input: &[Byte]`、正の `max_output_bytes: Int`、および `out: &mut List<Byte>` を受け取り、追記されたデコード済みバイト数を返します。
 
-| アルゴリズム | トークン |
-|---|---|
-| `Gzip` | `gzip` |
-| `Deflate`, `Zlib` | `deflate` |
-| `Brotli` | `br` |
-| `Zstd` | `zstd` |
-| `Lz4` | `lz4` |
-| `Identity` | `identity` |
+| コーデック | メソッド | レベル（デフォルト / 範囲外フォールバック） | デコード動作 |
+| --- | --- | --- | --- |
+| `Gzip` | `encode`, `decode`, `decode_single` | `0` 無圧縮、`1..=9` 探索深さ（デフォルトおよびフォールバック `6`）。 | `decode` は 1 個以上の連続する完全な gzip メンバーを読み取り、`decode_single` はちょうど 1 つのメンバーを受理します。ヘッダ CRC16（存在する場合）、ペイロード CRC-32、および ISIZE を検証します。ゼロパディングを含む末尾の余分なバイト列を拒否します。 |
+| `Deflate` | `encode`, `decode` | `0` 無圧縮、`1..=9` 探索深さ（デフォルトおよびフォールバック `6`）。 | 1 つの完全な生 DEFLATE ストリーム（非圧縮、固定ハフマン、および動的ハフマンブロック）をデコードします。末尾の余分なバイト列を拒否します。 |
+| `Zlib` | `encode`, `decode` | `0` 無圧縮、`1..=9` 探索深さ（デフォルトおよびフォールバック `6`）。 | CMF/FLG チェックビットおよび Adler-32 トレイラを検証しつつ 1 つの zlib ストリームをデコードします。事前定義辞書ストリームは `DictionaryMismatch` で失敗します。 |
+| `Brotli` | `encode`, `encode_with(input, level, window_bits, out)`, `decode` | `0..=11`（デフォルトおよびフォールバック `4`）；`window_bits` `10..=24`（デフォルトおよびフォールバック `22`）。 | 埋め込み静的辞書を用いて 1 つの完全な RFC 7932 ストリームをデコードします。非ゼロの最終パディングビットおよび末尾の余分なバイト列を拒否します。 |
+| `Zstd` | `encode`, `decode`, `encode_with_dict`, `decode_with_dict` | `1..=22` および負の高速レベル `-131072..=-1`（デフォルト、`0`、およびフォールバック `3`）。 | 連結された標準フレームおよびスキップ可能フレームをデコードし、宣言されたコンテンツサイズと XXH64 チェックサム（存在する場合）を検証します。エンコーダは圧縮ブロックあたり最大 1 つの一致を書き込み、任意のチェックサムを省略します。 |
+| `Lz4` | `encode`, `decode`, `encode_raw`, `decode_raw` | `1..=12`（デフォルトおよびフォールバック `1`）。 | `encode` はブロックおよびコンテンツ XXH32 チェックサム付きの独立した 64 KiB ブロックを書き込みます。`decode` は標準およびスキップ可能フレーム（依存ブロックを含む）を読み取り、事前定義辞書 ID は `DictionaryMismatch` で失敗します。`encode_raw`/`decode_raw` は単一の非フレーム化ブロック上で動作します。 |
 
-このヘルパーは曖昧な `deflate` トークンを生の `Deflate` にマッピングします。プロトコルが zlib フレーミングを要求する場合は、明示的に `Algorithm.Zlib` を選択してください。
+### Zstandard 辞書 {#zstandard-dictionaries}
 
-## プロトコルとディスパッチ {#protocol-and-dispatch}
+`Zstd.encode_with_dict(input, dict, level, out)` および `Zstd.decode_with_dict(input, dict, max_output_bytes, out)` は、学習済み [RFC 8878 辞書](https://www.rfc-editor.org/rfc/rfc8878.html#section-5)（マジック `0xec30a437`、非ゼロの辞書 ID、エントロピーテーブル、および繰り返しオフセットを保持）または生の履歴プレフィックスのいずれかを受理します：
 
-`Codec` は `ALGORITHM` 関連定数に加えて `encode` および `decode` メソッドを宣言します。エンコードはレベルを受け取り、デコードは出力制限を受け取ります。どちらもバイトスライスと可変出力リストを受け取り、追記されたバイト数を `Result<Int, CompressError>` を通じて返します。組み込みのコーデックユニット型（`Gzip`、`Deflate`、`Zlib`、`Brotli`、`Zstd`、`Lz4`）は、`implement Codec for ...` ブロックではなく固有アイテムとして `ALGORITHM`、`encode`、および `decode` を公開します。
+- 学習済み辞書はフレームヘッダに自身の ID を埋め込みます。ID の欠落または不一致は `CompressError.DictionaryMismatch` を発生させます。
+- 生プレフィックスは ID を持たないため、呼び出し側はエンコード時とデコード時の両方で厳密に一致するバイトスライスを供給する必要があります。
 
-実行時にコーデックを選択するには、フリー関数の `encode` および `decode` に `Algorithm` を渡します。`Algorithm.Identity` の場合、どちらの関数も入力バイト列を既存の出力先に追記します。デコードには正の制限が必要です。入力がそれを超過した場合は、`CompressError.OutputTooLarge { limit }` にマッチして指定された制限値を読み取れます。出力先には依然として以前のバイト列のみがそのまま残ります。
+## 伸長爆弾対策とトランザクションセマンティクス {#decompression-bomb-protection-and-transactional-semantics}
+
+すべてのデコーダは 3 つの安全不変条件を強制します：
+
+1. **必須の正の上限：** `max_output_bytes <= 0` は即座に `CompressError.OutputTooLarge { limit: max_output_bytes }` で失敗します。この上限は連結されたすべてのメンバーまたはフレームにわたって追記される合計バイト数を制限します。
+2. **トランザクション的出力：** デコーダはデコード済みバイト列を内部バッファにステージングし、すべてのフレーミング、チェックサム、および末尾バイト検査が成功した後にのみ `out` に追記します。先のメンバーが成功した後に 2 番目のメンバーで失敗した場合を含め、あらゆる失敗で `out` の既存バイト列は変更されません。
+3. **隔離された履歴：** 呼び出し前に `out` に既に存在していたバイト列は、LZ77 の後方参照から決して参照されません。
+
+:::caution{title="メモリ予算と階層化された上限"}
+デコーダは `out` への追記前にデコード済み出力をステージングするため、デコード中のピークメモリはデコード済みペイロードサイズの最大 2 倍になります。デコード前に必ず圧縮入力サイズに上限を設け、現実的な `max_output_bytes` を選択してください。また、`.tar.gz` などの圧縮アーカイブでは、伸長後に独自の `TarReadLimits` を備えた[厳格な tar リーダー](/ja/docs/stdlib/archive#strict-complete-stream-reading)を組み合わせてください。チェックサム（CRC-32、Adler-32、XXH32、XXH64）は破損のみを検出するものであり、信頼できない送信者を認証するものではありません。
+:::
+
+## エラー分類 {#error-taxonomy}
+
+`CompressError` は `Display`、`Debug`、`PartialEq`、および `Eq` を実装します：
+
+| バリアント | 公開フィールド / ペイロード | 返却条件 |
+| --- | --- | --- |
+| `CorruptInput` | `(Text)` | 不正なマジック、無効なヘッダ／木／後方参照、切り詰め、チェックサム不一致、非ゼロパディング、または末尾の余分なバイト列。 |
+| `OutputTooLarge` | `{ public limit: Int }` | `max_output_bytes <= 0`、`max_output_bytes` を超える展開、または出力リストサイズのオーバーフロー。 |
+| `DictionaryMismatch` | *（なし）* | Zstd 辞書 ID の欠落／不一致、または zlib もしくは LZ4 ストリームで事前定義辞書フラグが設定されている場合。 |
+| `UnsupportedAlgorithm` | `(Algorithm)` | 利用不可なアルゴリズムに対する宣言済みエラー。 |
+| `BufferTooSmall` | `{ public need: Int, public have: Int }` | 固定出力ストレージ不足に対する宣言済みエラー。 |
+| `InvalidLevel` | `{ public algo: Algorithm, public level: Int }` | 無効なエンコーダレベルに対する宣言済みエラー。 |
+| `IoFailure` | `(Text)` | I/O エラーまたはサイズ境界オーバーフロー（例：`Zstd.encode` のサイズ検査）。 |
+
+## 現在の制限事項 {#current-limitations}
+
+- **Brotli ネイティブ AOT ソースビルド診断：** インタプリタ下では、`Brotli` はリファレンスストリームを正常にエンコードおよびデコードします。`core/compress/mod_brotli.vr` 内の `br_compressed` を LLVM バックエンド経由でコンパイルすると `Unproven native array storage` が報告される場合があるため、影響を受けるプロジェクトは `verum run --tier interpret` で実行してください。
+- **ワンショットバッファ API：** ストリーミング `Read`/`Write` ラッパーアダプタはまだ提供されていません。コーデックはインメモリの完全なスライスおよび `List<Byte>` バッファ上で動作します。
+
+## ステータス {#status}
+
+| ファイル | ステータス | 注記 |
+| --- | --- | --- |
+| `mod.vr` | **regression-only** | [core-tests/compress/mod](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod) — `Algorithm` トークン、大文字・小文字を区別しないパース、および `CompressError` カバレッジ。 |
+| `mod_gzip.vr` | **stable** | [core-tests/compress/mod_gzip](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_gzip) — インタプリタ下での生 DEFLATE、マルチメンバー gzip、CRC/ISIZE 失敗、および zlib。 |
+| `mod_lz4.vr` | **stable** | [core-tests/compress/mod_lz4](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_lz4) — インタプリタ下での生ブロック、フレーム付きストリーム、上限、破損オフセット、および XXH32 チェックサム。 |
+| `mod_brotli.vr` | **stable** | [core-tests/compress/mod_brotli](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_brotli) — インタプリタ下での静的辞書変換、ブロックコンテキスト、デコード上限、および不正ストリーム。 |
+| `mod_zstd.vr` | **stable** | [core-tests/compress/mod_zstd](https://github.com/verum-lang/verum/tree/main/core-tests/compress/mod_zstd) — インタプリタ下でのチェックサム、生／学習済み辞書、連結フレーム、ハフマン／FSE デコード、および上限。 |
 
 ## 関連項目 {#see-also}
 
-- [アーカイブパッケージング](/ja/docs/stdlib/archive) — デコード済みバイト列内部の名前付きエントリ。
-- [エンコーディング形式](/ja/docs/stdlib/encoding) — JSON や Base64 を含むデータ表現。
-- [ネットワーキング](/ja/docs/stdlib/net) — HTTP 統合およびトランスポート。
-- [デコーダ実装](https://github.com/verum-lang/verum/blob/main/core/compress/mod_gzip.vr)
+- [`core.archive`](/ja/docs/stdlib/archive) — `core.compress` 上に構築される tar パッケージング。
+- [`core.encoding`](/ja/docs/stdlib/encoding) — JSON、Base64、hex、および varint コーデック。
+- [`core.net`](/ja/docs/stdlib/net) — HTTP `Content-Encoding` トランスポート統合。

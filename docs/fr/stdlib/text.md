@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` est le module le plus fragile de l’arborescence — la négation sur un récepteur entier ne se dispatche pas, et les échecs en aval en découlent. `bigint` est complet."
 locale: "fr"
 canonicalId: "stdlib/text"
-canonicalSha256: "41c6139ab2528a82"
+canonicalSha256: "f5c60aceb6bb37c6"
 slug: "/fr/docs/stdlib/text"
 ---
 
@@ -29,37 +29,55 @@ slug: "/fr/docs/stdlib/text"
 > un test de régression annoté `@ignore`. Lorsqu’un défaut est corrigé, le retrait de `@ignore`
 > doit immédiatement faire passer le test au vert.
 
-`Text` est le type chaîne de Verum : UTF-8, mutable sur place via `&mut`, avec
+`Text` est le type chaîne UTF-8 de Verum : mutable sur place via `&mut`, avec
 stockage de petites chaînes en ligne pour les valeurs courtes. Ses champs source sont
 `{ptr: &unsafe Byte, len: Int, cap: Int}`. L’environnement d’exécution suit également la
 propriété du stockage ; la capacité seule n’identifie pas l’allocateur et ne permet pas
 de libérer le tampon. Ces champs ne définissent pas une ABI externe portable.
 
+- **Placement en anneaux (`core/rings.toml`) :** `text.text`, `text.char` et `text.binary64` (analyse décimale vers binary64 IEEE 754) résident dans l'**Anneau 0 (`primitive`)**, et `Text` est réexporté automatiquement par `core.prelude`. Le chapeau `core.text` ainsi que `format`, `regex`, `builder`, `case_fold`, `tagged_literals` et `numeric` résident dans l'**Anneau 2 (`data`)**.
+- **Chemin de montage :** `Text` est disponible sans montage ; montez les utilitaires supplémentaires depuis `core.text.{...}`, `core.text.prelude.*` ou des sous-modules spécifiques (`core.text.regex`, `core.text.builder`, `core.text.case_fold`, `core.text.numeric.*`).
+
+```verum
+mount core.text.builder.TextBuilder;
+mount core.text.regex.Regex;
+
+fn main() {
+    let mut b = TextBuilder.with_capacity(32);
+    b.push(&"hello, ");
+    b.push(&"verum");
+    let greeting = b.into_text();
+
+    let re = Regex.new("v[a-z]+").unwrap();
+    assert_eq(re.find(&greeting), Maybe.Some("verum".clone()));
+}
+```
+
 | Fichier | Contenu | Statut |
 |---|---|---|
-| [`text.vr`](#text) | `Text` + surface d’API de plus de 100 méthodes | **partial** — [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) |
-| [`char.vr`](#char) | `Char` + classification, conversion, `CharPattern`, `GeneralCategory` | **partial** — [core-tests/text/char](https://github.com/verum-lang/verum/tree/main/core-tests/text/char) |
-| [`format.vr`](#formatting-write) | `Formatter`, `FormatSpec`, `Alignment`, `Sign`, `DebugStruct`/`Tuple`/`List`/`Map`, `Write`, `print`/`println`/`eprint`/`eprintln`, `dbg`, `format_display`, `format_debug` | **stable** — [core-tests/text/format](https://github.com/verum-lang/verum/tree/main/core-tests/text/format) |
-| [`regex.vr`](#regex) | `Regex`, `RegexError` — 7 opérations sur le moteur pur Verum (`regex_engine.vr`), indépendant du niveau | **stable** — [core-tests/text/regex](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex) |
+| [`text.vr`](#text) | API UTF-8 de `Text`, itérateurs (`Chars`, `ByteIter`, `CharIndices`, `Lines`, `TextMatches`, `TextMatchIndices`), `Utf8Error`, `Utf16Error` | **partial** — [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) |
+| [`char.vr`](#char) | Classification `Char`, encodage UTF-16, `CharPattern`, `GeneralCategory` | **partial** — [core-tests/text/char](https://github.com/verum-lang/verum/tree/main/core-tests/text/char) |
+| [`format.vr`](#formatting-write) | `Formatter`, `FormatSpec`, `TextAlignment`, `Sign`, `FmtResult`, `DebugStruct`/`Tuple`/`List`/`Map`, `WriteError`/`WriteErrorKind`, `LowerHex`/`UpperHex`/`Binary`/`Octal`/`LowerExp`/`UpperExp`, `int_to_text`/`int_to_text_radix`, `print`/`println`/`eprint`/`eprintln`, `dbg`, `format_display`, `format_debug` | **stable** — [core-tests/text/format](https://github.com/verum-lang/verum/tree/main/core-tests/text/format) |
+| [`regex.vr`](#regex) | `Regex`, `RegexError` — sept opérations sur le moteur pur Verum (`regex_engine.vr`), indépendant du niveau | **stable** — [core-tests/text/regex](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex) |
 | [`tagged_literals.vr`](#tagged-literals) | Validateurs d’exécution `validate_json` / `validate_sql` / `validate_uri` | **stable** — [core-tests/text/tagged_literals](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals) |
-| [`case_fold.vr`](#case-folded-comparison) | `fold_char_ascii` / `fold_byte_ascii` / `fold_text_ascii` / `compare_ascii_nocase` / `equal_ascii_nocase` (SQLite NOCASE) | **stable** — [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) |
+| [`case_fold.vr`](#case-folded-comparison) | `fold_char_ascii` / `fold_byte_ascii` / `fold_text_ascii` / `compare_ascii_nocase` / `equal_ascii_nocase` (SQLite `NOCASE` ASCII uniquement) | **stable** — [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) |
 | [`builder.vr`](#textbuilder) | `TextBuilder` — construction incrémentale de chaînes | **stable** — [core-tests/text/builder](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder) |
-| [`numeric/`](#numeric-text-representations) | `Decimal`, `BigInt`, `BigDecimal`, `Rational`, `Modular` | **unverified** — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
+| [`numeric/`](#numeric-text-representations) | `Decimal`, `BigInt`, `BigDecimal`, `Rational`, `modular` | **unverified** — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
 
-Vocabulaire des statuts — le même que celui utilisé par `core-tests/`. Notez que les lignes ci-dessus ne comportent aucun lien vers un dossier de conformité ; contrairement aux autres pages de la bibliothèque standard, rien ici ne peut donc être vérifié par rapport au registre propre de la suite :
+Vocabulaire des statuts — partagé avec l’inventaire de conformité (`core-tests/INVENTORY.md`) ; chaque ligne de module ci-dessus et dans [Conformité et limitations connues](#conformance-defects) pointe directement vers son dossier de suite de conformité :
 
 | Statut | Signification |
 |---|---|
 | **complete** | Tout ce qu’exige **stable**, plus le seuil de couverture que l’inventaire de conformité fixe pour sa note maximale : lois algébriques épinglées par des tests de propriétés, intégration transversale vérifiée dans la bibliothèque standard, et conclusions d’audit du module intégrées ou routées. Un module **stable** passe à **complete** lorsque ces éléments sont en place — les deux ne sont pas synonymes. |
 | **stable** | Chaque méthode publique est couverte par des tests de conformité. Les lois algébriques sont épinglées par des tests de propriétés exhaustifs ou sur de grands domaines. L’intégration transversale dans la bibliothèque standard est vérifiée. L’interpréteur et l’AOT concordent sur chaque test. Sûr pour une utilisation en production. |
-| **partial** | Un sous-ensemble de l’API publique est testé pour la conformité et stable. Le reste est exercé dans `regression_test.vr` via des tests `@ignore` épinglant les défauts précis qui bloquent la couverture. La surface d’API non ignorée est sûre ; tout le reste est documenté par module sous « Défauts ouverts ». |
+| **partial** | Un sous-ensemble de l’API publique est testé pour la conformité et stable. Le reste est exercé dans `regression_test.vr` via des tests `@ignore` épinglant les défauts précis qui bloquent la couverture. La surface d’API non ignorée est sûre ; tout le reste est documenté par module sous « Conformité et limitations connues ». |
 | **regression-only** | Le module est bloqué par des défauts en amont dans la bibliothèque standard ou le langage. Les tests d’API publique ne passent pas encore — seules des régressions `@ignore` existent pour verrouiller les formes de bogues. À éviter en production jusqu’à promotion. |
 | **undocumented** | La documentation de cette référence fait foi, mais le module n’a pas encore été routé dans la suite de conformité `core-tests/`. La page actuelle est un instantané au mieux du code source ; elle peut diverger du comportement à l’exécution. |
 | **unverified** | La suite de conformité n’a pas été exécutée sur ce module, donc rien sur sa ligne ne constitue une mesure. Distinct de **undocumented** : le module EST routé dans `core-tests/`, mais aucun résultat n’a été enregistré depuis le contrôle de vivacité qui a commencé à en exiger un. |
 
-`Text` implémente : `Clone`, `Drop`, `Eq`, `Ord`, `Hash`, `Default`,
-`Length`, `Debug`, `Display`, `AsRef<[Byte]>`, `Add`, `Add<&Text>`,
-`AddAssign<Text>`, `AddAssign<&Text>`, `From<&str>`, `From<Char>`,
+`Text` implémente : `Clone`, `Drop`, `PartialEq`, `Eq`, `Ord`, `Hash`, `Default`,
+`Length`, `Debug`, `Display`, `AsRef<[Byte]>`, `Unpin`, `Add`, `Add<&Text>`,
+`AddAssign<Text>`, `AddAssign<&Text>`, `From<&Text>`, `From<Char>`,
 `FromStr` (et `FromStr` pour chaque type primitif via `Text`), `FromIterator<Char>`,
 `Extend<Char>`, `Extend<Text>`.
 
@@ -268,10 +286,10 @@ s.lines() -> Lines
 ```
 
 > **Contrat d’ordre de `rsplit`.**
-> `"a,b,c".rsplit(",")` → `["c", "b", "a"]` et
-> `"a,b,c,d".rsplitn(2, ",")` → `["d", "a,b,c"]` — l’ordre standard de l’industrie
-> de droite à gauche. Épinglé par
-> `core-tests/text/text/regression_test.vr::regression_z_rsplit*`.
+> `"a,b,c".rsplit(&",")` → `["c", "b", "a"]` et
+> `"a,b,c,d".rsplitn(2, &",")` → `["d", "a,b,c"]` — l’ordre standard de l’industrie
+> de droite à gauche, épinglé par les contrôles `regression_z_rsplit*` dans
+> `core-tests/text/text/regression_test.vr`.
 
 ### Suppression des bords et préfixes/suffixes {#trimming-stripping}
 
@@ -282,6 +300,9 @@ s.trim_end() -> Text
 s.trim_matches(pattern: &Text) -> Text
 s.trim_start_matches(pattern: &Text) -> Text
 s.trim_end_matches(pattern: &Text) -> Text
+s.trim_matches_char(ch: Char) -> Text          // un seul Char sans allouer un Text d'1 caractère
+s.trim_start_matches_char(ch: Char) -> Text
+s.trim_end_matches_char(ch: Char) -> Text
 s.strip_prefix(prefix: &Text) -> Maybe<Text>   // Some(reste) si correspondance, None sinon
 s.strip_suffix(suffix: &Text) -> Maybe<Text>
 s.remove_prefix(prefix: &Text) -> Text         // reste si correspondance, self sinon
@@ -516,7 +537,7 @@ Prédicats de groupe : `is_letter()`, `is_mark()`, `is_number()`,
 `is_punctuation()`, `is_symbol()`, `is_separator()`, `is_other()`.
 Implémente `Debug`.
 
-### `CharPattern` — trait de prédicat {#charpattern-predicate-trait}
+### `CharPattern` — protocole de prédicat de caractère {#charpattern-character-predicate-protocol}
 
 `CharPattern` est implémenté par `Char` (correspond à lui-même), `fn(Char) -> Bool`
 (prédicat arbitraire), `AnyChar` (construit à partir de `char_any_of(&[c1, c2, ...])`),
@@ -532,8 +553,13 @@ public fn char_range(start: Char, end: Char) -> CharRange;
 
 pattern.matches(c: Char) -> Bool
 
-// Utilisé par Text.trim_matches, Text.split, etc.
-s.trim_matches(char_any_of(&[' ', '\t', '\n']))
+// Test de caractères individuels avec CharPattern :
+let ws = char_any_of(&[' ', '\t', '\n']);
+assert(ws.matches('\t'));
+
+// Text.trim_matches prend &Text ; utilisez trim_matches_char pour un seul Char :
+let clean = "---hello---".trim_matches(&"-");
+let trimmed = "///path///".trim_matches_char('/');
 ```
 
 ---
@@ -582,20 +608,11 @@ f"{name:.5}"       // tronque à 5 caractères
 
 ---
 
-## Formatage et `Write` {#formatting-write}
+## Formatage {#formatting-write}
 
-### Protocole `Write` {#write-protocol}
-
-Destination vers laquelle écrit le formatage.
-
-```verum
-public type Write is protocol {
-    fn write(&mut self, bytes: &[Byte]) -> IoResult<Int>;
-    fn write_str(&mut self, s: &Text)   -> IoResult<()>;       // implémentation par défaut
-    fn write_char(&mut self, c: Char)   -> IoResult<()>;       // implémentation par défaut
-    fn flush(&mut self)                 -> IoResult<()>;
-};
-```
+:::note{title="Protocole Write puits d'octets"}
+`core.text.format` ne définit pas un protocole `Write` distinct — [`core.io.protocols.Write`](/fr/docs/stdlib/io) est le protocole unique de puits d'octets dans toute la bibliothèque standard. `core.text.format` fournit `WriteError` / `WriteErrorKind`, réexporte les types canoniques de formatage depuis `core.base.protocols` et définit des protocoles spécialisés de formatage numérique ainsi que des fonctions d'impression.
+:::
 
 ### `WriteError` et `WriteErrorKind` {#writeerror-writeerrorkind}
 
@@ -603,12 +620,14 @@ public type Write is protocol {
 public type WriteError      is { kind: WriteErrorKind };
 public type WriteErrorKind  is Io | BufferFull | Encoding;
 
-WriteError.io()           -> WriteError
-WriteError.buffer_full()  -> WriteError
+implement WriteError {
+    public fn io()           -> WriteError;
+    public fn buffer_full()  -> WriteError;
+}
 ```
 
-`WriteErrorKind` implémente `Eq`, `Display`, `Debug`. `WriteError`
-implémente `Eq`, `Display`, `Debug`.
+`WriteError.io()` et `WriteError.buffer_full()` sont des constructeurs publics.
+`WriteErrorKind` et `WriteError` implémentent tous deux `PartialEq`, `Eq`, `Display` et `Debug`.
 
 ### `TextAlignment` / `Sign` {#textalignment-sign}
 
@@ -648,15 +667,39 @@ Chaque constructeur renvoie la spécification mise à jour. Par exemple, un form
 
 ### `Formatter` / `TextFormatter` {#formatter-textformatter}
 
-Le récepteur dans chaque implémentation de `Display` / `Debug`. Implémente `Write`.
+Le récepteur dans chaque implémentation de `Display` / `Debug` (`TextFormatter` est un alias de `Formatter`, défini dans `core.base.protocols` et réexporté par `core.text.format`). `Formatter` fournit des méthodes inhérentes d'écriture (`write_str`, `write_char`, `write_bytes`, `write_int`, `write_float`), des accesseurs de spécification (`width`, `precision`, `align`, `fill`, `alternate`) et des constructeurs de débogage structurés (`debug`, `debug_struct`, `debug_tuple`, `debug_list`, `debug_map`).
 
 ```verum
 implement Display for Point {
-    fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+    fn fmt(&self, f: &mut Formatter) -> FmtResult {
         f.write_str(&f"({self.x}, {self.y})")
     }
 }
+```
 
+### Protocoles de formatage spécialisés {#specialized-formatting-protocols}
+
+`core.text.format` définit six protocoles de formatage spécialisés pour les représentations numériques alternatives :
+
+| Protocole | Spécificateur | Méthode | Implémentation intégrée |
+|---|---|---|---|
+| `LowerHex` | `{:x}` | `fn fmt_lower_hex(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `UpperHex` | `{:X}` | `fn fmt_upper_hex(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `Binary` | `{:b}` | `fn fmt_binary(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `Octal` | `{:o}` | `fn fmt_octal(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `LowerExp` | `{:e}` | `fn fmt_lower_exp(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Float` |
+| `UpperExp` | `{:E}` | `fn fmt_upper_exp(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Float` |
+
+Fonctions de formatage pratiques dans `core.text.format` :
+
+```verum
+int_to_text(n: Int) -> Text                      // décimal ; gère Int.MIN en toute sécurité
+int_to_text_radix(n: Int, radix: Int) -> Text    // base 2..=36, chiffres minuscules
+format_hex(value: &Int) -> Text
+format_binary(value: &Int) -> Text
+format_octal(value: &Int) -> Text
+format_lower_exp(value: &Float) -> Text          // précision par défaut 6
+format_upper_exp(value: &Float) -> Text          // précision par défaut 6
 ```
 
 ### Assistants de débogage {#debug-helpers}
@@ -704,12 +747,25 @@ eprint(s: &Text)
 eprintln(s: &Text)
 
 format_debug<T: Debug>(value: &T) -> Text             // pur
+format_debug_text(s: &Text) -> Text                   // pur ; Text entre guillemets et échappé
 format_display<T: Display>(value: &T) -> Text         // pur
 dbg<T: Debug>(value: T) -> T                          // écrit sur stderr, transmet la valeur
 ```
 
-`FormatResult` est `Result<(), FormatError>` — le type de retour canonique de
+`FmtResult` est `Result<(), FormatError>` — le type de retour canonique de
 `Display.fmt` et `Debug.fmt_debug`.
+
+### Constantes de module et `core.text.prelude` {#module-constants-and-core-text-prelude}
+
+Définies dans `core/text/mod.vr` :
+
+```verum
+public const SSO_CAPACITY: Int = 23;                // capacité en octets des petites chaînes en ligne
+public const MAX_UTF8_BYTES: Int = 4;               // nombre maximal d'octets UTF-8 par Char
+public const REPLACEMENT_CHARACTER: Char = '\u{FFFD}';
+```
+
+Pour les fichiers effectuant beaucoup de formatage et d'écritures sur stdout/stderr, `mount core.text.prelude.*;` importe en un seul montage `Text`, `Chars`, `print`, `println`, `eprint`, `eprintln`, `dbg`, `Formatter` et `FormatSpec`.
 
 ---
 
@@ -738,7 +794,7 @@ Le moteur prend en charge les constructions suivantes.
 |---|---|
 | littéraux, `\.` `\$` `\\` `\n` `\t` `\r` | littéraux échappés |
 | `[a-z]`, `[^…]` | plages + échappements dans les classes |
-| `\d \w \s` / `\D \W \S` | sémantique ASCII (v1) |
+| `\d \w \s` / `\D \W \S` | sémantique ASCII |
 | `.` | tout octet sauf `\n` |
 | `*` `+` `?` `{m}` `{m,}` `{m,n}` | avide, sur TOUT atome y compris les groupes |
 | `(…)` | captures positionnelles ; les quantificateurs de groupe utilisent la capture de la dernière répétition |
@@ -882,7 +938,7 @@ Cinq sous-modules sous `core.text.numeric` :
 
 | Module | Type | Objet |
 |---|---|---|
-| `decimal` | `Decimal { coefficient: Int, scale: Int }` | Précision fixe (échelle 0..=18, coefficient i64). Codec `NUMERIC` PG. Charges financières. |
+| `decimal` | `Decimal { coefficient: Int, scale: Int }` | Précision fixe (échelle 0..=18, coefficient `Int` signé sur 64 bits). Codec `NUMERIC` PG. Charges financières. |
 | `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | Entier signé en précision arbitraire (morceaux en base `10^9`, petit-boutiste). |
 | `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | Jumeau de `Decimal` avec coefficient `BigInt`. Échelle jusqu’à 1024. |
 | `rational` | `Rational { num: BigInt, den: BigInt }` | Arithmétique rationnelle exacte sous forme réduite canonique (PGCD d’Euclide). |
@@ -1002,20 +1058,20 @@ fn word_freq(text: &Text) -> Map<Text, Int> {
 
 La suite `core-tests/text/` épingle le contrat pour chaque sous-module :
 
-| Sous-module | Statut | Notes actuelles |
+| Sous-module | Statut | Suite de conformité et notes actuelles |
 |---|---|---|
-| `text/text` | **partial** | La levée d’ambiguïté de noms à portée `mount` entre `core.text.ParseError` et `core.cli.error.ParseError` reste limitée dans le code utilisateur AOT. |
-| `text/char` | **partial** | La classification et l’encodage Unicode de base réussissent sous l’interpréteur ; quelques régressions de cas limites restent suivies. |
-| `text/case_fold` | **stable** | La conformité complète du pliage de casse Unicode réussit sous l’interpréteur. |
-| `text/builder` | **stable** | — |
-| `text/format` | **stable** | Utilise des liaisons locales explicites de déréférencement pour les utilitaires de formatage sur `&Primitive` (voir ci-dessous). |
-| `text/regex` | **stable** | — |
-| `text/tagged_literals` | **stable** | — |
-| `text/numeric/decimal` | **partial** | La négation arithmétique et les opérations dépendantes restent partielles. |
-| `text/numeric/bigint` | **stable** | — |
-| `text/numeric/bigdecimal` | **partial** | Les constructeurs et gardes de signe réussissent ; l’addition et la multiplication restent partielles. |
-| `text/numeric/rational` | **stable** | — |
-| `text/numeric/modular` | **stable** | — |
+| `text/text` | **partial** | [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) — la levée d’ambiguïté de noms à portée `mount` entre `core.text.ParseError` et `core.cli.error.ParseError` reste limitée dans le code utilisateur AOT. |
+| `text/char` | **partial** | [core-tests/text/char](https://github.com/verum-lang/verum/tree/main/core-tests/text/char) — la classification et l’encodage Unicode de base réussissent sous l’interpréteur ; quelques régressions de cas limites restent suivies. |
+| `text/case_fold` | **stable** | [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) — le pliage de casse ASCII uniquement (sémantique SQLite `NOCASE` ; les octets non-ASCII passent inchangés) réussit sous l’interpréteur. |
+| `text/builder` | **stable** | [core-tests/text/builder](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder) — la construction incrémentale de texte réussit sous l’interpréteur. |
+| `text/format` | **stable** | [core-tests/text/format](https://github.com/verum-lang/verum/tree/main/core-tests/text/format) — utilise des liaisons locales explicites de déréférencement pour les utilitaires de formatage sur `&Primitive` (voir ci-dessous). |
+| `text/regex` | **stable** | [core-tests/text/regex](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex) — la compilation, la recherche, la capture, le découpage et le remplacement d'expressions régulières en Verum pur réussissent sous l'interpréteur. |
+| `text/tagged_literals` | **stable** | [core-tests/text/tagged_literals](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals) — les validateurs structurels pour les littéraux étiquetés JSON, SQL et URI réussissent sous l'interpréteur. |
+| `text/numeric/decimal` | **partial** | [core-tests/text/numeric/decimal](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/decimal) — la négation arithmétique et les opérations dépendantes restent partielles. |
+| `text/numeric/bigint` | **stable** | [core-tests/text/numeric/bigint](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigint) — l'arithmétique entière en précision arbitraire réussit sous l'interpréteur. |
+| `text/numeric/bigdecimal` | **partial** | [core-tests/text/numeric/bigdecimal](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigdecimal) — les constructeurs et gardes de signe réussissent ; l’addition et la multiplication restent partielles. |
+| `text/numeric/rational` | **stable** | [core-tests/text/numeric/rational](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/rational) — l'arithmétique rationnelle réduite exacte réussit sous l'interpréteur. |
+| `text/numeric/modular` | **stable** | [core-tests/text/numeric/modular](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/modular) — PGCD, exponentiation/inverse/racine carrée modulaire, primalité et CRT réussissent sous l'interpréteur. |
 
 ### Principales limitations du compilateur et du runtime {#highest-leverage-open-defects}
 

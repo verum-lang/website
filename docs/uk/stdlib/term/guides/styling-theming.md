@@ -4,8 +4,10 @@ title: "Стилізація та теми"
 description: "Кольори, модифікатори, теми та перцептивне зменшення палітри для 16-колірних терміналів."
 locale: "uk"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "52c2065693221e4a"
+canonicalSha256: "9e9f2bf835d7c00d"
 slug: "/uk/docs/stdlib/term/guides/styling-theming"
+status: unverified
+status_detail: "Посібник із core.term.style; core-tests/term/style/color має лише регресійне покриття, тоді як набори тестів modifier, theme та profile залишаються неперевіреними."
 ---
 
 # Стилізація та теми {#styling-themes}

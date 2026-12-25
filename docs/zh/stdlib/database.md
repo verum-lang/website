@@ -2,13 +2,16 @@
 title: 'core.database — Spindle 数据库框架与原生 SQLite（"loom"）'
 description: 'Spindle — Verum 统一的多后端数据库框架（SQLite、PostgreSQL、MySQL），提供与厂商无关的协议、仿射事务、连接池以及纯 Verum 嵌入式 SQLite 引擎（"loom"）。'
 status: partial
+status_detail: "Ring 5 (domain)。通用错误/类型/迁移模块以及部分 MySQL/PostgreSQL 线协议与认证模块在 core-tests/database 中具备解释器测试覆盖；原生 SQLite 引擎及实时多后端路径仍处于部分覆盖或未验证状态。"
 locale: "zh"
 canonicalId: "stdlib/database"
-canonicalSha256: "1dc3260477b50dc3"
+canonicalSha256: "ae6e6a9cd7b4534b"
 slug: "/zh/docs/stdlib/database"
 ---
 
 # `core.database` — Spindle 数据库框架 {#core-database-spindle-database-framework}
+
+**Ring 5（`domain`）— 统一的多后端数据库框架与嵌入式 SQLite 引擎**
 
 `core.database` 即 **Spindle**，是 Verum 统一的多后端数据库框架。它将与厂商无关的协议以及三个纯 Verum 数据库后端组织在同一个命名空间下：
 
@@ -41,11 +44,11 @@ flowchart TD
     L7["L7 API：Database、PreparedStatement、DbError"]
     L6["L6 Session：Connection、SchemaCache、TxMode"]
     L5["L5 SQL：词法分析器、解析器、名称解析器、规划器、代码生成"]
-    L4["L4 VDBE：寄存器 SSA 字节码虚拟机，89 条操作码"]
+    L4["L4 VDBE：寄存器 SSA 字节码虚拟机"]
     L3["L3 B-tree：游标、页面布局、平衡"]
     L2["L2 Record：varint、类型亲和性、排序规则"]
     L1["L1 Pager：Actor、页面缓存、WAL + 回滚日志"]
-    L0["L0 VFS：VfsProtocol、MemDbVfs、PosixVfs、MockVfs"]
+    L0["L0 VFS：VfsProtocol、MemDbVfs、PosixVfs、Win32Vfs、MockVfs"]
     L7 --> L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
 ```
 
@@ -56,7 +59,7 @@ flowchart TD
 | **S** — 监督（Supervision） | 覆盖 pager 与 checkpointer 的监督树；通过 `core.runtime.supervisor` 传播故障 |
 | **O** — 可观测性（Observability） | 环绕每一层的 `core.tracing` span；`core.metrics` 计数器与直方图 |
 | **V** — 验证（Verification） | `@verify` 精化与通过 SMT 消解的 B-tree / WAL 不变式 |
-| **T** — 测试（Testing） | DST、模糊测试（`vcs/fuzz/sqlite/`）、针对 C-SQLite 的差分测试 |
+| **T** — 测试（Testing） | 确定性模拟测试（DST）、模糊测试以及针对 C-SQLite 的差分测试 |
 
 ## 标准库复用 {#stdlib-reuse}
 
@@ -89,12 +92,12 @@ fn example() -> Result<(), SqliteApiDbError> {
     db.execute(&"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)".into())?;
     db.execute(&"INSERT INTO users (id, name) VALUES (1, 'alice'), (2, 'bob')".into())?;
 
-    let rows = db.query_all(&"SELECT id, name FROM users ORDER BY id".into())?;
+    let rows = db.query_all(&"SELECT id, name FROM users ORDER BY id")?;
     for row in rows.iter() {
         let _id = row[0].as_int();
         let _name = row[1].as_text();
     }
-    Ok(())
+    Result.Ok(())
 }
 ```
 
@@ -436,8 +439,8 @@ public type VfsProtocol is protocol {
 |------|------|
 | `MemDbVfs` | 纯内存实现，用于 `:memory:` 数据库和 DST 运行 |
 | `MockVfs` | 故障注入——`pwrite_returns_short`、`fsync_fails`、调度延迟——用于确定性测试 |
-| `PosixVfs` | Linux / macOS 后端；`open` + `pread` + `pwrite` + `fsync` + POSIX 建议锁 |
-| `Win32Vfs` | 不可用 — 未提供 Windows 文件句柄 / `LockFileEx` VFS |
+| `PosixVfs` | Linux / macOS 后端（`@cfg(any(target_os = "linux", target_os = "macos"))`）；`open` + `pread` + `pwrite` + `fsync` + POSIX 建议锁 |
+| `Win32Vfs` | Windows 后端（位于 `l0_vfs/win32_vfs.vr` 的 `@cfg(target_os = "windows")`）；同步 Windows 文件句柄 VFS，重导出 `file_vfs.{FileVfs, DatabaseFile}` |
 
 ### 五态 SQLite 锁机制 {#five-state-sqlite-locking}
 
@@ -537,24 +540,24 @@ public type StepResult is
 
 ## 目录模块清单 {#catalogue-inventory}
 
-除了八个执行层之外，loom 还附带了约 360 个*目录（catalogue）*模块——即对 SQLite 接口范围的纯数据与谓词定义。每个目录模块将一个知名特性（某个 pragma、某个 C-API、某个内置 SQL 函数、某个操作码家族）编码为类型化的和类型 + 分类器 + 纯辅助函数，以便规划器 / VDBE / API 层能够原封不动地引用它们，同时一致性测试套件也能据此固定具体的字节、错误码与默认值。
+除了八个执行层之外，loom 还包含一组广泛的*目录（catalogue）*模块——即对 SQLite 接口范围的纯数据与谓词定义。每个目录模块将一个知名特性（某个 pragma、某个 C-API 入口点、某个内置 SQL 函数或某个操作码家族）编码为类型化的和类型、分类器与纯辅助函数，以便规划器、VDBE 与 API 层能够直接引用它们，同时一致性测试套件也能据此固定具体的错误码与默认值。
 
-目录模块大致按主题组织：
+目录模块按主题组织：
 
-| 主题 | 示例 | 数量 |
-|------|------|------|
-| **C-API 接口** | `prepare_v3_flags_api`、`bind_pointer_destructor_api`、`value_pointer_type_api`、`db_filename_api`、`db_readonly_api`、`expanded_sql_api`、`stmt_busy_api`、`stmt_isexplain_api`、`txn_state_api`、`error_offset_api`、`error_str_api`、`system_errno_api`、`total_changes64_api`、`keyword_check_api`、`progress_handler_api`、`db_cacheflush_api`、`value_frombind_api`、`result_subtype_api`、`bind_*_api`、`column_*_api`、`vfs_*_api` | ~80 |
-| **PRAGMA** | `temp_store_pragma`、`synchronous_pragma`、`secure_delete_pragma`、`cache_size_pragma`、`mmap_size_pragma`、`automatic_index_pragma`、`foreign_keys_pragma`、`defer_foreign_keys_pragma`、`query_only_pragma`、`cell_size_check_pragma`、`legacy_alter_table_pragma`、`legacy_file_format_pragma`、`application_id_pragma`、`user_version_pragma`、`freelist_count_pragma`、`page_count_pragma`、`data_version_pragma`、`auto_vacuum_pragma`、`journal_mode_pragma_api`、`locking_mode_pragma`、`read_uncommitted_pragma`、`compile_options_pragma`、`wal_autocheckpoint_pragma`、`recursive_trigger_pragma`、`case_sensitive_like_pragma` | ~30 |
-| **SQL 运算符 / 内置函数** | `glob_pattern_api`、`regexp_fn_api`、`between_op_api`、`null_op_api`、`null_safe_compare_op_api`、`unixepoch_fn`、`iif_three_arg_fn`、`format_fn`、`octet_length_fn`、`concat_ws_fn`、`string_agg_fn`、`json_group_array_fn`、`json_group_object_fn`、`json_tree_vtab_api` | ~25 |
-| **虚拟表（vtab）边角特性** | `carray_vtab_api`、`generate_series_vtab`、`vtab_savepoint_methods`、`vtab_in_first_next_api`、`vtab_nochange_api`、`vtab_distinct_api`、`vtab_collation`、`vtab_overload_function_api`、`vtab_rename_api`、`vtab_update_api`、`fts5_offsets_fn_api`、`dbpage_writeguard_api` | ~25 |
-| **规划器 / VDBE 细节** | `subquery_materialization_api`、`union_all_flatten_api`、`aggregate_window_fn_api`、`expr_in_subquery_api`、`expr_collation_carry`、`expr_decorrelation`、`expr_const_folding`、`expr_affinity_resolver`、`where_clause_term_api`、`where_loop_cost_model`、`index_scan_hint_api`、`index_key_sort_api`、`bitvec_api`、`sorter_config_api`、`vdbe_register_model`、`vdbe_subprogram_api`、`prefix_like_opt`、`query_invariant_hoist`、`pushdown_filter_api`、`keyword_conflict_table` | ~30 |
-| **分页器 / WAL / B-tree 内部机制** | `pager_state_machine`、`mmap_region_api`、`checkpoint_frame_range`、`wal_index`、`wal_frame_layout`、`wal2_mode_api`、`walblock`、`journal_header_api`、`journal_size_limit_api`、`subjournal_api`、`hot_journal_detector`、`lookaside_allocator_api`、`lookaside_two_size_api`、`freelist_api`、`overflow_page_api`、`master_btree_meta`、`btree_balance_invariant`、`btree_cell_parse_api`、`btree_seek_op_codes`、`btree_balance_strategy`、`vfs_xshm_methods`、`xshm_barrier_doc`、`xfilecontrol_opcodes`、`xfilter_argv_api`、`xshm_barrier_doc`、`lock_modes`、`iocap_flags` | ~30 |
-| **会话 / 变更集 / RBU** | `session_api`、`changeset_iter`、`changegroup`、`rebaser`、`rbu`、`recover`、`changeset_op_codes`、`changeset_apply_policy`、`snapshot_api`、`snapshot_get_open_api`、`snapshot_isolation_api`、`dbpage_vtab_api` | ~15 |
-| **JSON1 / FTS5 / RTree 扩展** | `json_path_api`、`json_each_api`、`json1_fn_taxonomy`、`jsonb_binary_format`、`json_patch_merge_api`、`json_subtype`、`fts5_api`、`fts5_auxiliary_api`、`fts5_ranking_api`、`fts5_offsets_fn_api`、`tokenizer_interface_api`、`rtree_index_info`、`rtree_geom`、`bloom_filter_api` | ~15 |
-| **编码 / 值 / 类型** | `varint_encode_api`、`serial_type_api`、`record_*`、`text_encoding`、`utf8_validator`、`affinity_matrix_api`、`numeric_affinity_coerce_api`、`text_to_int_strict_api`、`numeric_literal_parser_api`、`nocase_icu_compat_api`、`nocase_ascii_fold`、`collation_policy_api`、`expr_collation_carry`、`unicode_class_collations`、`utf16_codec` | ~20 |
-| **DDL / DML 接口** | `alter_table_api`、`compound_select_api`、`insert_on_conflict_api`、`update_from_api`、`vacuum_into_api`、`vacuum_truncate_api`、`incremental_vacuum_api`、`truncate_optimization`、`default_value_api`、`unique_constraint_api`、`partial_index_api`、`expr_index_api`、`generated_col_api`、`virtual_column_api`、`cte_api`、`recursive_cte_queue`、`upsert_api`、`returning_clause_api`、`returning_clause_shape`、`case_when_api`、`view_variants_api`、`drop_view_api`、`drop_modules_keepset_api`、`trigger_action_api`、`deferred_fk_api`、`fk_trigger_interaction`、`fkey_check_api`、`check_tri_valued_api`、`having_clause_api`、`nullif_coalesce_api`、`row_value_api`、`limit_clause_validator`、`order_by_term_api`、`window_frame_api`、`window_partition_api`、`full_outer_join_api`、`pragma_*` | ~50 |
-| **诊断 / 自省** | `dbstatus_op_codes`、`db_status_api`、`db_release_memory_per_conn_api`、`stmt_status_op_codes`、`set_authorizer_codes`、`mutex_class_api`、`scanstatus_v2_op_codes`、`scanstatus_v2`、`integrity_walker_api`、`cell_size_check_pragma`、`eqp_node_emitter`、`bytecode_vtab_row_shape`、`random_vtab_api`、`random_bytes_stream_api`、`dbsig_path_helper`、`print_format_api`、`printf_api`、`sqlite3_str_builder_api`、`bytecode_vtab_api`、`column_origin_name_api` | ~25 |
-| **附加 API 与运行时目录模块** | `sqlar_api`、`csv_vtab_api`、`dbpage_vtab_api`、`client_data`、`keyword_api`、`extended_codes`、`iocap_flags`、`shm_flags`、`access_flags`、`sync_flags`、`lock_modes`、`pragma_op_list`、`autovacuum_pages_api`、`cksm_file`、`interrupt_deadline`、`result_codes`、`limits_api`、`scanstatus_v2`、`pcache_methods`、`mem_methods`、`bind_pointer`、`value_api`、`context_api`、`hooks_api`、`master_journal_api`、`transition_table_api` | ~40 |
+| 主题 | 代表性模块 |
+|------|------------|
+| **C-API 接口** | `prepare_v3_flags_api`、`bind_pointer_destructor_api`、`value_pointer_type_api`、`db_filename_api`、`db_readonly_api`、`expanded_sql_api`、`stmt_busy_api`、`stmt_isexplain_api`、`txn_state_api`、`error_offset_api`、`error_str_api`、`system_errno_api`、`total_changes64_api`、`keyword_check_api`、`progress_handler_api`、`db_cacheflush_api`、`value_frombind_api`、`result_subtype_api`、`bind_*_api`、`column_*_api`、`vfs_*_api` |
+| **PRAGMA** | `temp_store_pragma`、`synchronous_pragma`、`secure_delete_pragma`、`cache_size_pragma`、`mmap_size_pragma`、`automatic_index_pragma`、`foreign_keys_pragma`、`defer_foreign_keys_pragma`、`query_only_pragma`、`cell_size_check_pragma`、`legacy_alter_table_pragma`、`legacy_file_format_pragma`、`application_id_pragma`、`user_version_pragma`、`freelist_count_pragma`、`page_count_pragma`、`data_version_pragma`、`auto_vacuum_pragma`、`journal_mode_pragma_api`、`locking_mode_pragma`、`read_uncommitted_pragma`、`compile_options_pragma`、`wal_autocheckpoint_pragma`、`recursive_trigger_pragma`、`case_sensitive_like_pragma` |
+| **SQL 运算符与内置函数** | `glob_pattern_api`、`regexp_fn_api`、`between_op_api`、`null_op_api`、`null_safe_compare_op_api`、`unixepoch_fn`、`iif_three_arg_fn`、`format_fn`、`octet_length_fn`、`concat_ws_fn`、`string_agg_fn`、`json_group_array_fn`、`json_group_object_fn`、`json_tree_vtab_api` |
+| **虚拟表接口** | `carray_vtab_api`、`generate_series_vtab`、`vtab_savepoint_methods`、`vtab_in_first_next_api`、`vtab_nochange_api`、`vtab_distinct_api`、`vtab_collation`、`vtab_overload_function_api`、`vtab_rename_api`、`vtab_update_api`、`dbpage_writeguard_api` |
+| **规划器与 VDBE 原语** | `subquery_materialization_api`、`union_all_flatten_api`、`aggregate_window_fn_api`、`expr_in_subquery_api`、`expr_collation_carry`、`expr_decorrelation`、`expr_const_folding`、`expr_affinity_resolver`、`where_clause_term_api`、`where_loop_cost_model`、`index_scan_hint_api`、`index_key_sort_api`、`bitvec_api`、`sorter_config_api`、`vdbe_register_model`、`vdbe_subprogram_api`、`prefix_like_opt`、`query_invariant_hoist`、`pushdown_filter_api`、`keyword_conflict_table` |
+| **分页器、WAL 与 B-tree 内部机制** | `pager_state_machine`、`mmap_region_api`、`checkpoint_frame_range`、`wal_index`、`wal_frame_layout`、`wal2_mode_api`、`walblock`、`journal_header_api`、`journal_size_limit_api`、`subjournal_api`、`hot_journal_detector`、`lookaside_allocator_api`、`lookaside_two_size_api`、`freelist_api`、`overflow_page_api`、`master_btree_meta`、`btree_balance_invariant`、`btree_cell_parse_api`、`btree_seek_op_codes`、`btree_balance_strategy`、`vfs_xshm_methods`、`xshm_barrier_doc`、`xfilecontrol_opcodes`、`xfilter_argv_api`、`lock_modes`、`iocap_flags` |
+| **会话、变更集与 RBU** | `session_api`、`changeset_iter`、`changegroup`、`rebaser`、`rbu`、`recover`、`changeset_op_codes`、`changeset_apply_policy`、`snapshot_api`、`snapshot_get_open_api`、`snapshot_isolation_api`、`dbpage_vtab_api` |
+| **JSON1、FTS5 与 R-tree 扩展** | `json_path_api`、`json_each_api`、`json1_fn_taxonomy`、`jsonb_binary_format`、`json_patch_merge_api`、`json_subtype`、`fts5_api`、`fts5_auxiliary_api`、`fts5_ranking_api`、`fts5_offsets_fn_api`、`tokenizer_interface_api`、`rtree_index_info`、`rtree_geom`、`bloom_filter_api` |
+| **编码、值与排序规则** | `varint_encode_api`、`serial_type_api`、`record_*`、`text_encoding`、`utf8_validator`、`affinity_matrix_api`、`numeric_affinity_coerce_api`、`text_to_int_strict_api`、`numeric_literal_parser_api`、`nocase_icu_compat_api`、`nocase_ascii_fold`、`collation_policy_api`、`unicode_class_collations`、`utf16_codec` |
+| **DDL 与 DML 接口** | `alter_table_api`、`compound_select_api`、`insert_on_conflict_api`、`update_from_api`、`vacuum_into_api`、`vacuum_truncate_api`、`incremental_vacuum_api`、`truncate_optimization`、`default_value_api`、`unique_constraint_api`、`partial_index_api`、`expr_index_api`、`generated_col_api`、`virtual_column_api`、`cte_api`、`recursive_cte_queue`、`upsert_api`、`returning_clause_api`、`returning_clause_shape`、`case_when_api`、`view_variants_api`、`drop_view_api`、`drop_modules_keepset_api`、`trigger_action_api`、`deferred_fk_api`、`fk_trigger_interaction`、`fkey_check_api`、`check_tri_valued_api`、`having_clause_api`、`nullif_coalesce_api`、`row_value_api`、`limit_clause_validator`、`order_by_term_api`、`window_frame_api`、`window_partition_api`、`full_outer_join_api` |
+| **诊断与自省** | `dbstatus_op_codes`、`db_status_api`、`db_release_memory_per_conn_api`、`stmt_status_op_codes`、`set_authorizer_codes`、`mutex_class_api`、`scanstatus_v2_op_codes`、`scanstatus_v2`、`integrity_walker_api`、`eqp_node_emitter`、`bytecode_vtab_row_shape`、`random_vtab_api`、`random_bytes_stream_api`、`dbsig_path_helper`、`print_format_api`、`printf_api`、`sqlite3_str_builder_api`、`bytecode_vtab_api`、`column_origin_name_api` |
+| **附加 API 与运行时目录模块** | `sqlar_api`、`csv_vtab_api`、`client_data`、`keyword_api`、`extended_codes`、`shm_flags`、`access_flags`、`sync_flags`、`pragma_op_list`、`autovacuum_pages_api`、`cksm_file`、`interrupt_deadline`、`result_codes`、`limits_api`、`pcache_methods`、`mem_methods`、`bind_pointer`、`value_api`、`context_api`、`hooks_api`、`master_journal_api`、`transition_table_api` |
 
 SQLite 字符串构建器按字节计数。如果一次追加将超出其限制，构建器会保留先前的全部内容并报告 `SQLITE_TOOBIG`。在调用 `reset` 之前，后续追加均会保留该错误。此规则同时适用于文本追加和重复单字节追加。
 
@@ -564,7 +567,7 @@ SQLite 字符串构建器按字节计数。如果一次追加将超出其限制�
 
 | 层级 | 核心文件 |
 |------|----------|
-| **L0 VFS**       | `posix_vfs.vr`、`memdb_vfs.vr`、`mock_vfs.vr`、`locking.vr`、`shm.vr`、`clock.vr`、`registry.vr`、`vfs_protocol.vr` |
+| **L0 VFS**       | `posix_vfs.vr`、`win32_vfs.vr`、`file_vfs.vr`、`memdb_vfs.vr`、`mock_vfs.vr`、`locking.vr`、`shm.vr`、`clock.vr`、`registry.vr`、`vfs_protocol.vr` |
 | **L1 Pager**     | `pager.vr`、`actor.vr`、`page_cache.vr`、`db_header.vr`、`recovery.vr`、`checkpointer.vr`、`savepoint.vr`、`snapshot.vr`、`wal_*.vr`、`journal/` |
 | **L2 Record**    | `record.vr`、`varint.vr`、`affinity.vr`、`collation.vr`、`type_coercion.vr`、`strict.vr` |
 | **L3 B-tree**    | `btree.vr`、`btree_ops.vr`、`cursor.vr`、`cursor_seek.vr`、`balance.vr`、`overflow.vr`、`page_layout.vr`、`integrity.vr` |
@@ -590,8 +593,8 @@ SQLite 字符串构建器按字节计数。如果一次追加将超出其限制�
 |------|----------|
 | 目录模块 / 类型化接口 | 覆盖全部 8 个引擎层的类型化目录模块均已纳入 `@test: typecheck-pass` 检查 |
 | 运行时一致性测试 | 运行时冒烟检查覆盖 `l0_vfs/memdb_open_write_read.vr`、`l1_pager/page_roundtrip.vr`、`l2_record/varint_roundtrip.vr`、`l2_record/crc32_vectors.vr` 以及 `_codegen_regressions/result_match_stdlib_l6_open_memory.vr` |
-| 针对 C-SQLite 的差分测试集 | 位于 `vcs/differential/sqlite/cross-impl/sql/` 的 SQL 测试夹具（`create+insert+select`、`transaction`、`join+aggregate`、`window+cte`）；驱动脚本位于 `vcs/differential/sqlite/compare.sh` |
-| 性能基准测试 | 位于 `vcs/benchmarks/macro/db_query.vr` 的宏观测试夹具 |
+| 针对 C-SQLite 的差分测试集 | 跨实现 SQL 测试夹具（`create+insert+select`、`transaction`、`join+aggregate`、`window+cte`），用于与参考 C-SQLite 进行对比 |
+| 性能基准测试 | 宏观数据库查询基准测试套件 |
 | 验证 | `@verify` 消解 B-tree 平衡与 WAL 头部不变式 |
 
 ## 构建规范 {#build-hygiene}

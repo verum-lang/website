@@ -4,8 +4,10 @@ title: "API-Referenz – Stil"
 description: "API-Referenz für Color, Rgb, Hsl, Style, Modifier, Theme und ColorProfile."
 locale: "de"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "bdd10a6a1dfcd678"
+canonicalSha256: "b1e777acfb277ea2"
 slug: "/de/docs/stdlib/term/reference/api-style"
+status: regression-only
+status_detail: "core-tests/term/style/color besitzt unter dem Interpreter nur eine Regressionsabdeckung; die Suiten modifier, theme und profile sind weiterhin unverifiziert."
 ---
 
 # API-Referenz – Stil & Farbe {#api-reference-style-color}

@@ -1,14 +1,17 @@
 ---
 title: "core.database.mysql — драйвер MySQL 8 на чистому Verum"
-description: "Реалізація бінарного протоколу MySQL 8 на чистому Verum — без libmysqlclient і без прошарку FFI. Афінні транзакції, підготовлені запити COM_STMT_PREPARE/EXECUTE, автентифікація caching_sha2_password, ізоляція REPEATABLE READ за замовчуванням."
+description: "Реалізація бінарного протоколу MySQL 8 на чистому Verum — без libmysqlclient і без прошарку FFI. Афінні транзакції, підготовлені запити COM_STMT_PREPARE/EXECUTE, автентифікація caching_sha2_password, алгебра множин GTID і потокове CDC binlog."
 status: partial
+status_detail: "Рівень 5 (доменний). caching_sha2_password і мережеві кадри/типи мають покриття в інтерпретаторі в core-tests/database/mysql; асинхронний пул, бінарний JSON, типізовані підготовлені запити та живі мережеві шляхи залишаються неперевіреними в інвентарі."
 locale: "uk"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "1cc686e75a3f5729"
+canonicalSha256: "ce6baf3b6a1277f7"
 slug: "/uk/docs/stdlib/database-mysql"
 ---
 
 # `core.database.mysql` — драйвер MySQL 8 на чистому Verum {#core-database-mysql-pure-verum-mysql-8-driver}
+
+**Рівень 5 (`domain`) — драйвер бінарного протоколу MySQL 8.0 на чистому Verum**
 
 `core.database.mysql` — кодова назва **spindle (бекенд mysql)** — це реалізація бінарного протоколу MySQL 8.0 на чистому Verum. Його кодер і декодер не використовують прошарок FFI `libmysqlclient`. Це не усуває залежностей базового [мережевого середовища виконання](./net.md).
 
@@ -88,9 +91,9 @@ mount core.database.mysql.{
 };
 
 with_transaction(&mut conn, |c| {
-    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
-    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
-    Ok(())
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)")?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1")?;
+    Result.Ok(())
 })?;
 ```
 
@@ -204,10 +207,45 @@ public type StmtParam is
 
 Коли черга подій binlog заповнена, обробник поступається виконанням, доки читач не звільнить місце. Події зберігають мережевий порядок. В інтерпретаторі читання з бездіяльного серверного сокета все ще може займати потік, що надіслав запит.
 
-## Чого ЩЕ НЕМАЄ в цьому модулі {#what-s-not-in-this-module-yet}
+## Алгебра множин GTID і реплікація з відновленням зі зміщення {#gtid-set-algebra-and-resume-from-offset-replication}
+
+Модуль `core.database.mysql.gtid` (реекспортується з `core.database.mysql`)
+реалізує канонічний парсинг множин GTID MySQL, форматування, алгебру множин
+і бінарну мережеву серіалізацію для `COM_BINLOG_DUMP_GTID` і подій
+`ET_PREVIOUS_GTIDS`.
+
+```verum
+mount core.database.mysql.{
+    GtidSet, GnoInterval, GnoIntervalSet,
+    parse_gtid_set, format_gtid_set,
+    encode_gtid_wire, decode_gtid_wire,
+    BinlogConfig, BinlogStartFrom, BfGtidSet,
+};
+
+fn resume_binlog_from_gtid(server_id: Int, executed: &Text) -> Result<BinlogConfig, DbError> {
+    // Суворий парсинг: повертає DbError у разі некоректних UUID або інтервалів
+    let gtid_set: GtidSet = parse_gtid_set(executed)?;
+    Result.Ok(BinlogConfig.from_gtid_set(server_id, gtid_set))
+}
+```
+
+| Елемент | Сигнатура / Методи | Примітки |
+|---|---|---|
+| `GnoInterval` | `new(start, end)`, `singleton(gno)`, `contains(&self, gno)`, `count(&self)` | Включний інтервал у пам’яті `[start, end]` (`end >= start`); у бінарному протоколі перетворюється на напіввідкритий `[start, end + 1)` |
+| `GnoIntervalSet` | `new()`, `is_empty()`, `arity()`, `count()`, `contains(gno)`, `add(iv)`, `clone()` | Відсортовані, неперетинні, максимально злиті інтервали для кожного UUID джерела |
+| `GtidSet` | `new()`, `is_empty()`, `arity()`, `count()`, `contains(&uuid, gno)`, `add_gtid(uuid, gno)`, `add_interval(uuid, iv)`, `union(&other)`, `intersect(&other)`, `subtract(&other)`, `clone()` | Канонічна множина, відсортована за UUID, із повною алгеброю множин |
+| `parse_gtid_set` / `format_gtid_set` | `fn(&Text) -> Result<GtidSet, DbError>` / `fn(&GtidSet) -> Text` | Повний цикл для текстового формату MySQL `uuid:1-100:200`; повертає `GTID_PARSE_BAD_UUID`, `GTID_PARSE_BAD_INTERVAL`, `GTID_PARSE_EMPTY_INTERVAL` і `GTID_PARSE_MISSING_COLON` |
+| `encode_wire` / `decode_wire` | `fn(&GtidSet) -> List<Byte>` / `fn(&[Byte]) -> Result<GtidSet, DbError>` | Реекспортовані як `encode_gtid_wire` / `decode_gtid_wire` для бінарних корисних навантажень `COM_BINLOG_DUMP_GTID` (`GTID_DECODE_TRUNCATED`, `GTID_DECODE_BAD_INTERVAL`) |
+| `BinlogStartFrom.BfGtidSet` | `BfGtidSet { gtid_set: GtidSet }` | Структурована початкова позиція, яку споживають `BinlogConfig.from_gtid_set`, `BinlogConfig.try_from_gtid_text` і `BinlogConfig.from_gtid` |
+
+Під час завантаження контрольних точок із тривалого сховища віддавайте перевагу
+`BinlogConfig.try_from_gtid_text(server_id, text)` або
+`BinlogConfig.from_gtid_set(server_id, set)`; `BinlogConfig.from_gtid` мовчки
+повертається до порожнього `GtidSet` у разі помилки парсингу.
+
+## Поточні обмеження {#current-limitations}
 
 * Із `MtmDisable` потік читає та записує TCP напряму. Оновлення до TLS споживає з'єднання. Зашифровані з'єднання вимагають провайдера часу виконання для рукостискання та операцій над записами.
-* Виявлення топології групової реплікації — маршрутизація primary/secondary для навантажень із перевагою читання. Специфікація §6.3.5.
-* Відстеження GTID для відновлення реплікації зі зміщення.
+* Виявлення топології групової реплікації та маршрутизація читання primary/secondary не реалізовані.
 
 Див. також: [stdlib → database](./database.md) щодо крос-вендорної поверхні та [stdlib → database (postgres)](./database-postgres.md) щодо спорідненої реалізації.

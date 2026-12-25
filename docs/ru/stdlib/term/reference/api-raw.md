@@ -4,8 +4,10 @@ title: "Справочник API — низкоуровневый термина
 description: "RawTerminal, EscapeWriter, TermCapabilities, CursorShape, буфер обмена."
 locale: "ru"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "78c52bb79142897d"
+canonicalSha256: "de07b8cf3759e521"
 slug: "/ru/docs/stdlib/term/reference/api-raw"
+status: partial
+status_detail: "core-tests/term/raw/escape имеет частичное покрытие в интерпретаторе; наборы тестов backend, capability и clipboard остаются непроверенными."
 ---
 
 # Справочник API — низкоуровневый терминал {#api-reference-raw-terminal}

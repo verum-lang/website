@@ -1,14 +1,18 @@
 ---
 sidebar_position: 7
 title: "ecc — 楕円曲線暗号"
-description: "Ed25519 署名、X25519 ECDH、NIST P-256、ECVRF (RFC 9381)、BLS12-381 ペアリング対応しきい値署名。"
+description: "Ed25519 署名、X25519 ECDH、NIST P-256 ECDSA/ECDH、ECVRF (RFC 9381)、および BLS12-381 ペアリング対応しきい値署名。"
+status: unverified
+status_detail: "Ring 1.5（バイトプリミティブ）。純粋 Verum 製の Ed25519、NIST P-256、X25519、ECVRF、および BLS12-381 実装。core-tests/security/ecc/* 配下の適合性スイートはインベントリ上では未検証のままであり、X25519 はインタプリタ下で RFC 7748 ベクトルを再現し、BLS12-381 は Tier 1 AOT でネイティブ実行されます。"
 locale: "ja"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "d441de8fc6f84b75"
+canonicalSha256: "3671fdd4973d7c34"
 slug: "/ja/docs/stdlib/security/ecc"
 ---
 
 # `core.security.ecc` — 楕円曲線暗号 {#core-security-ecc-elliptic-curve-cryptography}
+
+**Ring 1.5（`byte-primitive`） — 純粋 Verum による楕円曲線署名、鍵交換、VRF、およびペアリング**
 
 :::info{title="純粋 Verum による曲線実装"}
 
@@ -26,11 +30,142 @@ slug: "/ja/docs/stdlib/security/ecc"
 | **`vrf`** | Edwards25519 (ECVRF, RFC 9381) | 検証可能ランダム関数（Verifiable Random Function）— リーダー選出、抽選（sortition）、宝くじ、NSEC5。Ed25519 鍵ペアを再利用。 |
 | **`bls12_381`** | BLS12-381（ペアリング対応） | しきい値署名・マルチ署名・集約署名、ZK ペアリングバックエンド（Halo2 / KZG10）。Eth2 PoS、Drand、Filecoin、Zcash Sapling、Algorand コンパクト証明書、Chia で採用。 |
 
-以下では歴史的にこのページの中核となってきた X25519 の詳細解説に続き、後半の VRF および BLS12-381 セクションで比較的新しいプリミティブを解説します。
+---
+
+## Ed25519 — `core.security.ecc.ed25519` (RFC 8032) {#ed25519-core-security-ecc-ed25519-rfc-8032}
+
+`core.security.ecc.ed25519` は、GF(2^255 − 19) 上の純粋な Verum で決定論的 Ed25519 署名および厳格な RFC 8032 §5.1.7 検証を実装しています。SSH、JWT（`EdDSA`）、COSE、X.509 証明書、およびリリース署名における現代的なデフォルトの署名方式です。
+
+### API サーフェス {#api-surface}
+
+```verum
+mount core.security.ecc.ed25519.{
+    SEED_SIZE, PUBLIC_KEY_SIZE, SIGNATURE_SIZE,
+    Ed25519Seed, Ed25519PublicKey, Ed25519Signature,
+    Ed25519Error, Ed25519,
+    sign, public_key, verify,
+};
+
+public const SEED_SIZE: Int = 32;
+public const PUBLIC_KEY_SIZE: Int = 32;
+public const SIGNATURE_SIZE: Int = 64;
+
+public type Ed25519Seed is [Byte; 32];
+public type Ed25519PublicKey is [Byte; 32];
+public type Ed25519Signature is [Byte; 64];
+
+public type Ed25519Error is
+    | Malformed(Text)
+    | VerificationFailed
+    | BackendNotReady;
+```
+
+| 項目 | シグネチャ | 注記 |
+|---|---|---|
+| `Ed25519.generate_seed` | `fn() -> Ed25519Seed` | `core.random.secure` から 32 バイトを生成 |
+| `Ed25519.public_key` / `public_key` | `fn(seed: &[Byte; 32]) -> [Byte; 32]` | 決定論的公開鍵導出（`SHA-512(seed)`、クランプ、`s * B`） |
+| `Ed25519.public_key_from_slice` / `public_key_bytes` | `fn(&[Byte]) -> Result<[Byte; 32] / List<Byte>, Ed25519Error>` | 厳密に 32 バイトのシード長を検証するスライス入力版 |
+| `Ed25519.sign` / `sign` | `fn(seed: &[Byte; 32], message: &[Byte]) -> [Byte; 64]` | 決定論的 RFC 8032 §5.1.6 署名（署名時 RNG なし） |
+| `Ed25519.sign_from_slice` / `sign_bytes` | `fn(&[Byte], &[Byte]) -> Result<[Byte; 64] / List<Byte>, Ed25519Error>` | 固定配列または `List<Byte>` を返すスライスベースの署名 |
+| `Ed25519.verify` / `verify` | `fn(public_key: &[Byte; 32], message: &[Byte], signature: &[Byte; 64]) -> Result<(), Ed25519Error>` | 厳格な RFC 8032 検証 |
+| `Ed25519.verify_slices` | `fn(public_key: &[Byte], message: &[Byte], signature: &[Byte]) -> Result<(), Ed25519Error>` | スライスベースの厳格検証 |
+| `Ed25519.expanded_secret_key` | `fn(seed: &Ed25519Seed, public_key: &Ed25519PublicKey) -> [Byte; 64]` | 64 バイトの `seed \|\| public_key` 相互運用レイアウトを生成 |
+
+### 厳格な検証セマンティクス {#strict-validation-semantics}
+
+`verify` および `verify_slices` は、署名方程式を検査する前に非正規エンコーディングおよび小位数の点を拒否します：
+
+- スカラー `S >= L` は `Ed25519Error.Malformed` を返します。
+- 非正規圧縮公開鍵もしくは `R` エンコーディング、または任意の小位数公開鍵／`R` は `Ed25519Error.Malformed` を返します。
+- 署名不一致は値に依存しない `Ed25519Error.VerificationFailed` を返します（内部詳細を露出しません）。
+
+### クイック例 — Ed25519 の署名と検証 {#quick-example-ed25519-sign-and-verify}
+
+```verum
+mount core.security.ecc.ed25519.{Ed25519, Ed25519Error};
+
+fn ed25519_roundtrip(msg: &[Byte]) -> Result<(), Ed25519Error> {
+    let seed = Ed25519.generate_seed();
+    let pk = Ed25519.public_key(&seed);
+    let sig = Ed25519.sign(&seed, msg);
+    Ed25519.verify(&pk, msg, &sig)
+}
+```
 
 ---
 
-## ECDH とは何か、なぜ必要か {#what-is-ecdh-and-why-do-we-need-it}
+## NIST P-256 — `core.security.ecc.p256` (FIPS 186-5 / SEC 1) {#nist-p-256-core-security-ecc-p256-fips-186-5-sec-1}
+
+`core.security.ecc.p256` は、8×32 ビット CIOS モンゴメリ算術、Renes–Costello–Batina 完全射影加算、RFC 6979 決定論的 ECDSA 署名、非決定論的 ECDSA 署名、ECDH 鍵合意、および X.509 / TLS / Sigstore 相互運用向けの ASN.1 DER `ECDSA-Sig-Value` 変換を純粋 Verum で実装しています。
+
+### API サーフェス {#api-surface-1}
+
+```verum
+mount core.security.ecc.p256.{
+    PRIVATE_KEY_SIZE, PUBLIC_KEY_UNCOMPRESSED_SIZE,
+    PUBLIC_KEY_COMPRESSED_SIZE, SHARED_SECRET_SIZE, SIGNATURE_SIZE,
+    P256PrivateKey, P256PublicKey, P256SharedSecret, P256Signature,
+    P256Error, P256,
+};
+
+public const PRIVATE_KEY_SIZE: Int = 32;
+public const PUBLIC_KEY_UNCOMPRESSED_SIZE: Int = 65;
+public const PUBLIC_KEY_COMPRESSED_SIZE: Int = 33;
+public const SHARED_SECRET_SIZE: Int = 32;
+public const SIGNATURE_SIZE: Int = 64;
+
+public type P256PrivateKey is [Byte; 32];
+public type P256PublicKey is { bytes: List<Byte> }; // 33 B 圧縮または 65 B 非圧縮 SEC 1
+public type P256SharedSecret is [Byte; 32];
+public type P256Signature is [Byte; 64];            // 固定幅 r || s
+
+public type P256Error is
+    | InvalidPrivateKey(Text)
+    | InvalidPublicKey(Text)
+    | InvalidSignature(Text)
+    | VerificationFailed
+    | DerDecodeError(Text)
+    | BackendNotReady;
+```
+
+| カテゴリ | `P256` / `P256PublicKey` 上のメソッド | 注記 |
+|---|---|---|
+| 鍵生成とインポート | `P256.generate_private_key()`、`P256.private_key_from_bytes(&[Byte; 32])`、`P256.public_key(&[Byte; 32])`、`P256.public_key_from_sk_slice(&[Byte])`、`P256.public_key_from_bytes(&[Byte])`、`P256PublicKey.into_bytes(self)` | `[1, n - 1]` 内の秘密スカラーを検証し、曲線外または単位元の SEC 1 点を拒否します；`public_key` は 65 バイト非圧縮 SEC 1（`0x04 \|\| x \|\| y`）を出力します |
+| ECDH 鍵合意 | `P256.ecdh(&[Byte; 32], &P256PublicKey) -> Result<[Byte; 32], P256Error>`、`P256.ecdh_slices(&[Byte], &P256PublicKey) -> Result<List<Byte>, P256Error>` | 32 バイトのビッグエンディアン共有 `x` 座標を返します；対称鍵として使用する前に HKDF を通してください |
+| 決定論的 ECDSA (RFC 6979) | `P256.sign(&[Byte; 32], &[Byte])`、`P256.sign_slices(&[Byte], &[Byte])`、`P256.sign_prehashed(&[Byte; 32], &[Byte; 32])`、`P256.sign_prehashed_slices(&[Byte], &[Byte])` | HMAC-SHA-256 DRBG を介してナンス `k` を決定論的に導出します（ナンス再利用による鍵復元を排除） |
+| ランダム化 ECDSA | `P256.sign_random(&[Byte; 32], &[Byte])`、`P256.sign_random_slices(&[Byte], &[Byte])` | 署名ごとに新たな CSPRNG ナンス `k` を生成します |
+| ECDSA 検証 | `P256.verify(&P256PublicKey, &[Byte], &[Byte; 64])`、`P256.verify_slices(&P256PublicKey, &[Byte], &[Byte])`、`P256.verify_prehashed(&P256PublicKey, &[Byte; 32], &[Byte; 64])`、`P256.verify_prehashed_slices(&P256PublicKey, &[Byte], &[Byte])` | 厳格な FIPS 186-5 §6.4.2 範囲チェック（`r, s` が `[1, n - 1]` 内）と値に依存しない `VerificationFailed` |
+| ASN.1 DER 相互運用 | `P256.signature_to_der(&[Byte; 64])`、`P256.signature_to_der_slice(&[Byte])`、`P256.signature_from_der(&[Byte])`、`P256.signature_from_der_bytes(&[Byte])` | 固定幅 `r \|\| s` と厳格な DER `SEQUENCE { INTEGER r, INTEGER s }`（RFC 3279 §2.2.3）の間で変換します |
+
+### クイック例 — P-256 ECDSA、DER エンコーディング、および ECDH {#quick-example-p-256-ecdsa-der-encoding-and-ecdh}
+
+```verum
+mount core.security.ecc.p256.{P256, P256Error};
+
+fn p256_sign_and_ecdh(msg: &[Byte]) -> Result<Bool, P256Error> {
+    let alice_sk = P256.generate_private_key();
+    let alice_pk = P256.public_key(&alice_sk)?;
+
+    // X.509 / TLS 向けの決定論的 RFC 6979 ECDSA + DER 往復変換
+    let raw_sig = P256.sign(&alice_sk, msg)?;
+    let der_sig = P256.signature_to_der(&raw_sig);
+    let parsed_sig = P256.signature_from_der(der_sig.as_slice())?;
+    P256.verify(&alice_pk, msg, &parsed_sig)?;
+
+    // ECDH 鍵合意
+    let bob_sk = P256.generate_private_key();
+    let bob_pk = P256.public_key(&bob_sk)?;
+    let s1 = P256.ecdh(&alice_sk, &bob_pk)?;
+    let s2 = P256.ecdh(&bob_sk, &alice_pk)?;
+    Result.Ok(s1 == s2)
+}
+```
+
+---
+
+## X25519 — `core.security.ecc.x25519` (RFC 7748) {#x25519-core-security-ecc-x25519-rfc-7748}
+
+### ECDH とは何か、なぜ必要か {#what-is-ecdh-and-why-do-we-need-it}
 
 通信経路上に秘密を送ることなく、2つの当事者が共有シークレットに合意したいとします。古典的な解決策は [Diffie–Hellman 鍵交換](https://en.wikipedia.org/wiki/Diffie%E2%80%93Hellman_key_exchange) です。
 
@@ -146,7 +281,7 @@ fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, _> {
         &mut aead_key,
     )?;
     // ... mac_key や nonce_iv も同様に導出 ...
-    Ok(SessionKeys { aead: aead_key, /* ... */ })
+    Result.Ok(SessionKeys { aead: aead_key, /* ... */ })
 }
 ```
 
@@ -222,7 +357,7 @@ public = X25519_scalar_mult(sk, BASE_POINT)
 - **偶発的** — 不正な実装がゴミのような鍵を生成した場合。
 - **悪意のある攻撃** — TLS ハンドシェイクにおける特定の攻撃シナリオでは、`オールゼロの共有シークレット` により攻撃者がセッション鍵を既知の値に強制できます。
 
-RFC 8446 §7.4.2 と RFC 7748 §6.1 はいずれも、オールゼロの共有シークレットを拒否することを義務付けています。Verum の `diffie_hellman` はこれを自動的に行い、`Err(X25519Error.AllZeroOutput)` を返します。呼び出し元はこのエラーを致命的なハンドシェイク失敗として扱うべきです。
+RFC 8446 §7.4.2 と RFC 7748 §6.1 はいずれも、オールゼロの共有シークレットを拒否することを義務付けています。Verum の `diffie_hellman` はこれを自動的に行い、`Result.Err(X25519Error.AllZeroOutput)` を返します。呼び出し元はこのエラーを致命的なハンドシェイク失敗として扱うべきです。
 
 ### サイズと変換 {#sizes-and-conversions}
 
@@ -411,7 +546,7 @@ IETF ドラフトはこの両方を規定しています。`MinPk` はしきい�
 
 集約内でスイートを混在させると実行時に `BlsError.AggregateMismatch` が発生します — これは本番環境における BLS のバグの大半を防ぐための重要なルールです。
 
-### API サーフェス {#api-surface}
+### API サーフェス {#api-surface-2}
 
 ```verum
 mount core.security.ecc.bls12_381.{

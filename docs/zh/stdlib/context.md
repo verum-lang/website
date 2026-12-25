@@ -5,7 +5,7 @@ description: "作用域、提供者、层、10 个标准上下文与异步传播
 status: partial
 locale: "zh"
 canonicalId: "stdlib/context"
-canonicalSha256: "16b674b070db8cad"
+canonicalSha256: "f224b31023591376"
 slug: "/zh/docs/stdlib/context"
 ---
 
@@ -13,7 +13,16 @@ slug: "/zh/docs/stdlib/context"
 
 语言级上下文系统的运行时侧。用户通过 `using [...]` 与 `provide ... = ... in { ... }` 进行交互；本模块中的类型正是编译器将这些语言结构降级（lower）后的目标表示，同时提供了用于构建提供者（provider）、层（layer）和作用域（scope）的强类型 API。
 
-伞状模块重导出了作用域、提供者、上下文错误以及各标准上下文类型。层组合由编译器负责处理。
+伞状模块（`core.context`，Ring 3）重导出了作用域、提供者、上下文错误以及各标准上下文类型。层组合由编译器负责处理。
+
+### 环分层：Ring 0.5 与 Ring 3 {#ring-layering-ring-0-5-vs-ring-3}
+
+标准库将无外部依赖的 `Random` 契约与其余标准上下文分离，从而使较低环的模块无需产生向上依赖即可请求随机性：
+
+| 模块 | 环 | 依赖 | 内容 |
+|---|---|---|---|
+| `core.context.random` | **Ring 0.5（`contract`）** | 仅基础类型（`Int`、`Float`、`Bool`、`List<Byte>`） | `Random` 上下文契约。允许 Ring 2 模块（如 `core.math`）声明 `using [Random]`。 |
+| `core.context` / `core.context.standard` | **Ring 3（`runtime`）** | `core.time`、`core.io`、`core.tracing`、`core.sys` | `Scope`、`ContextScope`、`ContextError`、`Provider<T>`、`LazyProvider<T>`、`ScopedProvider<T>`、9 个感知平台的标准上下文，以及从 `core.context.random` 重导出的 `Random`。 |
 
 面向用户的指南请参阅 **[语言 → 上下文系统](/zh/docs/language/context-system)**。关于编译期元上下文，请参阅 **[标准库 → meta](/zh/docs/stdlib/meta)**。
 
@@ -44,18 +53,18 @@ fn process(req: Request) {
 ### 动态 — `provide` / `using` {#dynamic-provide-using}
 
 ```verum
-context Logger { fn info(&self, msg: Text); ... }
+context Logger { fn info(msg: Text); ... }
 
 fn handle(req: Request) using [Logger, Database] {
     Logger.info(f"handling {req.path}");
-    Database.query("SELECT ...")?
+    Database.query("SELECT ...", List.new())?
 }
 
 fn main() {
     provide Logger = ConsoleLogger.new(),
             Database = connect_db() {
         handle(request);
-    };
+    }
 }
 ```
 
@@ -146,16 +155,24 @@ public type ContextError is
 implement<T: Clone> Provider<T> {
     fn new(factory: fn() -> T) -> Self;   // 从工厂函数创建
     fn of(value: T) -> Self;              // 从预先计算的值创建
-    fn get(&mut self) -> T;               // 解析（惰性；缓存结果）
+    fn get(@noescape &mut self) -> T;     // 解析（惰性；缓存结果）
     fn get_ref(&mut self) -> &T;          // 解析并借用而不克隆
     fn is_resolved(&self) -> Bool;
-    fn reset(&mut self);
+    fn reset(@noescape &mut self);
 
     // 函子 / 单子组合（及早求值：先解析 self，再应用 f）。
-    fn map<U: Clone, F: fn(T) -> U>(&mut self, f: F) -> Provider<U>;
-    fn flat_map<U: Clone, F: fn(T) -> Provider<U>>(&mut self, f: F) -> Provider<U>;
+    fn map<U: Clone, F: fn(T) -> U>(@noescape &mut self, f: F) -> Provider<U>;
+    fn flat_map<U: Clone, F: fn(T) -> Provider<U>>(@noescape &mut self, f: F) -> Provider<U>;
 }
 ```
+
+### `LazyProvider<T>` — 兼容别名 {#lazyprovider-compatibility-alias}
+
+```verum
+public type LazyProvider<T> is Provider<T>;
+```
+
+`LazyProvider<T>` 是 `Provider<T>` 的公开类型别名，由 `core.context.provider` 与伞状模块 `core.context` 共同重导出。它暴露了与 `Provider<T>` 完全相同的工厂、缓存与重置 API。
 
 `reset()` 将提供者标记为未解析。对于 `Provider.new(factory)`，它会释放缓存值，下一次读取时会再次调用工厂函数。对于 `Provider.of(value)`，它会保留传入的值，下一次读取时会重新将其标记为已解析。`get()` 返回一个拥有所有权的克隆值。通过 `get_ref()` 借用的值必须在重置提供者之前完成使用。
 
@@ -271,7 +288,15 @@ implement ContextLogLevel {
 
 `from_severity` 与 `severity()` 在 `0..=5` 范围内可往返还原（`from_severity(l.severity()) == Some(l)`），对于任何越界序号则返回 `Maybe.None`——便于将日志级别序列化为其序号（例如用于 Prometheus 标签）。
 
-`ContextLogRecord` 暴露 `level`、`message`、`target`、`timestamp` 和 `fields`。最后一个字段保存类型为 `(Text, Text)` 的键值对列表。
+`ContextLogRecord` 为 `Logger.log_record` 携带结构化元数据，并实现了 `Debug` 与 `Display`：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `level` | `ContextLogLevel` | 严重级别（`Trace`..`Fatal`）。 |
+| `message` | `Text` | 人类可读的日志消息。 |
+| `target` | `Text` | 子系统或模块目标标签。 |
+| `timestamp` | `SystemTime` | 记录的挂钟时间戳。 |
+| `fields` | `List<(Text, Text)>` | 附加到日志条目的有序键值对。 |
 
 ### `Database` — 关系型访问（6 个方法） {#database-relational-access-6-methods}
 
@@ -286,7 +311,16 @@ context Database {
 }
 ```
 
-`QueryResult` 暴露 `rows` 和 `rows_affected`。每个 `QueryRow` 具有 `columns` 和 `values`。第一个匹配的列名决定 `get` 所用的索引。`get` 和 `get_index` 在可用时都返回借用值。缺失的列、该索引处缺失的值或数据库 null 都会产生 `Maybe.None`。
+`QueryRow` 与 `QueryResult` 承载表格化的查询结果（二者均实现 `Debug` 与 `Display`）：
+
+| 类型 | 成员 | 签名 / 类型 | 说明 |
+|---|---|---|---|
+| `QueryRow` | `columns` | `public columns: List<Text>` | 按结果顺序排列的列名。 |
+| `QueryRow` | `values` | `public values: List<Maybe<Text>>` | 单元格值（`Maybe.None` 表示 SQL `NULL`）。 |
+| `QueryRow` | `get` | `fn get(&self, column: &Text) -> Maybe<&Text>` | 借用首个匹配 `column` 的列值；若缺失或为 `NULL` 则返回 `Maybe.None`。 |
+| `QueryRow` | `get_index` | `fn get_index(&self, index: Int) -> Maybe<&Text>` | 借用索引 `index` 处的值；若越界或为 `NULL` 则返回 `Maybe.None`。 |
+| `QueryResult` | `rows` | `public rows: List<QueryRow>` | 由 `Database.query` 返回的物化行。 |
+| `QueryResult` | `rows_affected` | `public rows_affected: Int` | 受该语句影响的行数。 |
 
 ### `Auth` — 认证与授权（4 个方法） {#auth-authentication-authorisation-4-methods}
 
@@ -299,7 +333,14 @@ context Auth {
 }
 ```
 
-`AuthUser` 暴露 `id`、`name` 和 `roles`。调用 `has_role` 可测试是否属于该角色列表。
+`AuthUser` 描述经过认证的主体（实现 `Debug` 与 `Display`）：
+
+| 成员 | 签名 / 类型 | 说明 |
+|---|---|---|
+| `id` | `public id: Text` | 稳定的主体标识符。 |
+| `name` | `public name: Text` | 已认证用户的显示名称。 |
+| `roles` | `public roles: List<Text>` | 已分配的授权角色。 |
+| `has_role` | `fn has_role(&self, role: &Text) -> Bool` | 若 `roles` 包含 `role` 则返回 `true`。 |
 
 ### `Config` — 应用配置（5 个方法） {#config-application-configuration-5-methods}
 
@@ -341,8 +382,8 @@ context Metrics {
 
 ```verum
 context Tracer {
-    fn start_span(name: Text) -> Span;
-    fn end_span(span: Span);
+    fn start_span(name: Text) -> core.tracing.span.Span;
+    fn end_span(span: core.tracing.span.Span);
     fn add_attribute(key: Text, value: Text);
     fn add_event(name: Text);
     fn current_trace_id() -> Maybe<Text>;
@@ -361,7 +402,9 @@ context Clock {
 
 支持测试替身：在测试中可以使用 `provide Clock = FakeClock.at(epoch())`。
 
-### `Random` — 可测试随机性（5 个方法） {#random-testable-randomness-5-methods}
+### `Random` — 可测试随机性（5 个方法，Ring 0.5） {#random-testable-randomness-5-methods-ring-0-5}
+
+定义于 `core.context.random`（Ring 0.5），使较低环的数值计算库能够依赖 `Random` 而无需引入 `core.time` 或 `core.io`；由 `core.context.standard` 与 `core.context` 重新导出。
 
 ```verum
 context Random {

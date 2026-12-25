@@ -4,8 +4,10 @@ title: Каталог виджетов
 description: "Все встроенные виджеты в одном обзоре с минимальным примером для каждого."
 locale: "ru"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "cc60a8d0570b3875"
+canonicalSha256: "296891debac9a3da"
 slug: "/ru/docs/stdlib/term/widgets/overview"
+status: unverified
+status_detail: "Каталог 19 встроенных виджетов в core.term.widget; наборы тестов виджетов в core-tests/term/widget/ в настоящее время не проверены в INVENTORY.md."
 ---
 
 # Каталог виджетов {#widget-catalogue}

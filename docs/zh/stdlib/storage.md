@@ -1,44 +1,140 @@
 ---
 sidebar_position: 27
-title: "storage（存储）"
-description: "抽象对象存储子系统 — ObjectStore 协议与具体适配器（当前支持 S3 兼容存储；未来将支持 GCS / Azure Blob / 本地文件系统）。"
+title: "storage（对象存储）"
+description: "后端无关的对象存储子系统 —— ObjectStore 协议、元数据与请求选项、StorageError 错误分类以及 S3 兼容 SigV4 客户端。"
 status: regression-only
 locale: "zh"
 canonicalId: "stdlib/storage"
-canonicalSha256: "df5a54e15d4a0047"
+canonicalSha256: "58b1b6b06650ed2f"
 slug: "/zh/docs/stdlib/storage"
 ---
 
-# `core.storage` — 抽象对象存储子系统 {#core-storage-abstract-object-storage-subsystem}
+# `core.storage` — 对象存储 {#core-storage-object-storage}
 
-`core.storage` 提供与后端无关的对象存储接口（S3 风格的 get / put / head / delete / list / presign）。使用方针对 `ObjectStore` 协议编程，并在构造时选择具体的适配器。
+`core.storage` 在 **Ring 5（domain）** 提供了与后端无关的对象存储接口，涵盖单次 `put`、`get`、`head`、`delete`、基于继续令牌（continuation）分页的 `list`、存储桶就绪检查 `head_bucket` 以及本地限时 `presign`。
 
-与 `core.cache` 和 `core.search` 采用相同的组合规范：协议级关注点（对象元数据、错误、选项）位于 `types.vr`；适配器委托给引擎特定代码（`core.storage.s3` 适用于任何 S3 兼容后端：AWS S3、MinIO、Cloudflare R2、Wasabi、Backblaze B2；未来将提供 GCS、Azure Blob 与本地文件系统适配器）。
+应用代码针对 `ObjectStore` 协议进行组合编程，并在构造时选择具体的适配器 —— 目前为 `core.storage.s3` 中的 `S3Client<C>`，适用于 AWS S3、MinIO、Cloudflare R2、Wasabi、Backblaze B2 及其他兼容 S3 的网关。
 
-## 目录结构 {#layout}
+协议类型与选项构造函数可从根模块挂载（`mount core.storage.{ObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`），S3 客户端与签名原语则从 `core.storage.s3` 或 `core.storage.s3.signing` 挂载。
 
-| 文件 | 内容 |
-|---|---|
-| `mod.vr` | 重新导出 |
-| `types.vr` | `ObjectStore` 协议 + 元数据 / 错误 / 选项模型 |
-| `s3/` | S3 兼容适配器（AWS sigv4、MinIO、R2、Wasabi、B2） |
+## 快速开始 {#quick-start}
 
-## 对象元数据与请求选项 {#object-metadata-and-request-options}
+```verum
+mount core.net.http.HttpClient;
+mount core.storage.{
+    GetOptions, ListOptions, ObjectStore, PutOptions, StorageError,
+    get_options_default, presign_options_get, put_options_default,
+};
+mount core.storage.s3.{AwsCredentials, S3Client, s3_client, s3_config};
 
-`ObjectMetadata.new(key, content_length, content_type, etag, last_modified, user_metadata)` 返回 `Result<ObjectMetadata, StorageError>`。后端提供大于等于零的字节计数以及 `Rfc3339Time` 修改时间。调用方通过 `content_length()` 和 `last_modified()` 读取它们。其他访问器包括 `key()`、`content_type()`、`etag()` 和 `user_metadata()`。请将 ETag 视为后端提供的不透明值。
+async fn upload_and_share<C: HttpClient>(http: C) -> Result<Text, StorageError> {
+    let creds = AwsCredentials.new("AKIAEXAMPLE", "secret-key");
+    let cfg = s3_config("https://minio.local:9000", "us-east-1", "artifacts", creds)
+        .with_path_style(true);
+    let store: S3Client<C> = s3_client(cfg, http);
 
-S3 列表操作从服务端读取大小和修改时间。PUT、GET 和 HEAD 当前将客户端时钟报告为修改时间。范围 GET 报告响应体的字节计数。当服务端省略 Content-Length 时，HEAD 报告为零。
+    // 1. 启动时验证存储桶可达性与凭据。
+    store.head_bucket().await?;
 
-`UserMetadata` 按 ASCII 不区分大小写的名称存储文本值。`insert("Owner", "first")` 与 `insert("OWNER", "second")` 指向同一条目。使用 `get(&name)` 进行查找，或使用 `as_map()` 进行只读迭代。S3 适配器会在上传时添加 `x-amz-meta-` 前缀。
+    // 2. 使用仅创建前置条件与大小写不敏感的用户元数据上传。
+    let mut put_opts: PutOptions = put_options_default();
+    put_opts.content_type = "text/plain";
+    put_opts.if_none_match = true;
+    put_opts.user_metadata.insert("Owner", "release-bot");
 
-| 请求 | 构造与约束 |
-|---|---|
-| PUT | `put_options_default()` 选择 `application/octet-stream`。设置 `content_type`、`user_metadata`、`if_none_match`（用于仅创建写入）或 `if_match_etag`（用于条件覆盖）。 |
-| GET | `get_options_default()` 请求整个对象。`with_range(start, end_inclusive)` 接受 `0 <= start <= end_inclusive` 并返回 `Result`。使用 `byte_range()` 读取范围，并设置 `if_none_match` 作为 ETag 条件。 |
-| LIST | `ListOptions.new(max_keys)` 接受 1 到 1000。可选字段为 `prefix`、`delimiter` 和 `continuation_token`。`max_keys()` 读回该上限值。 |
-| Presign | `PresignOptions.new(method, expires_seconds)` 接受 1 到 604800 秒。方法包括 `Get`、`Put`、`Head` 和 `Delete`。`presign_options_get(seconds)` 为 GET 返回相同的已检查结果。查询覆盖参数放入 `extra_query`。 |
+    let payload: List<Byte> = "hello object store".as_bytes().to_list();
+    let meta = store.put(&"releases/v1/notes.txt", &payload, &put_opts).await?;
+    assert_eq(meta.content_length(), payload.len());
 
-`ListPage.objects` 包含对象元数据，`ListPage.common_prefixes` 包含由分隔符选出的分组。在后续调用中传回不透明的 `next_token`。返回 `None` 时列表结束。
+    // 3. 分片范围下载（闭区间字节偏移）。
+    let get_opts: GetOptions = get_options_default().with_range(0, 4)?;
+    let (_, slice) = store.get(&"releases/v1/notes.txt", &get_opts).await?;
+    assert_eq(slice.len(), 5);
+
+    // 4. 同步本地 SigV4 预签名 GET URL（有效期 15 分钟）。
+    let presign_opts = presign_options_get(900)?;
+    store.presign(&"releases/v1/notes.txt", &presign_opts)
+}
+```
+
+## 模块布局 {#module-layout}
+
+| 模块 | 导出项 |
+| --- | --- |
+| `core.storage` | 根重导出：`ObjectStore`、`StorageError`、`ObjectMetadata`、`UserMetadata`、各类选项、`ListPage` 及默认构造函数。 |
+| `core.storage.types` | 协议定义、元数据载体、带校验的选项构建器以及 `StorageError`。 |
+| `core.storage.s3` | 重导出 `S3Config`、`S3Client`、`s3_config`、`s3_client`、`sign_request`、`sigv4_presign` 与 `AwsCredentials`。 |
+| `core.storage.s3.client` | `S3Config`、`S3Client<C: HttpClient>`、`s3_config`、`s3_client` 以及 `ObjectStore` 实现。 |
+| `core.storage.s3.signing` | `SignedHeaders`、`sign_request`、`presign` 以及重导出的 `AwsCredentials`（来自 `core.security.aws_credentials`）。 |
+
+## `ObjectStore` 协议 {#objectstore-protocol}
+
+```verum
+public type ObjectStore is protocol {
+    async fn put(
+        &self,
+        key:     &Text,
+        data:    &List<Byte>,
+        options: &PutOptions,
+    ) -> Result<ObjectMetadata, StorageError>;
+
+    async fn get(
+        &self,
+        key:     &Text,
+        options: &GetOptions,
+    ) -> Result<(ObjectMetadata, List<Byte>), StorageError>;
+
+    async fn head(&self, key: &Text) -> Result<ObjectMetadata, StorageError>;
+
+    async fn delete(&self, key: &Text) -> Result<(), StorageError>;
+
+    async fn list(&self, options: &ListOptions) -> Result<ListPage, StorageError>;
+
+    fn presign(
+        &self,
+        key:     &Text,
+        options: &PresignOptions,
+    ) -> Result<Text, StorageError>;
+
+    async fn head_bucket(&self) -> Result<(), StorageError>;
+};
+```
+
+:::note{title="presign 是同步方法"}
+`ObjectStore` 中有六个方法执行网络 I/O 并声明为 `async fn`，而 `presign` 是**同步** `fn`：它在本地使用 SHA-256 与 HMAC-SHA-256 计算有时限的签名 URL，不产生网络往返。
+:::
+
+- `put` 在单次请求中上传已缓冲的 `List<Byte>`。
+- `delete` 具有幂等性，即使键不存在也会成功返回。
+- `head_bucket` 探测存储桶是否存在及凭据是否有效（适合启动就绪性检查）。
+
+## 元数据与请求选项 {#metadata-and-request-options}
+
+### `UserMetadata` 与 `ObjectMetadata` {#usermetadata-and-objectmetadata}
+
+`UserMetadata` 派生了 `Eq` 和 `Debug`（另加手动 `Clone`），并通过 ASCII 小写化规范键名：`insert("Owner", "a")` 之后调用 `insert("OWNER", "b")` 会更新同一条目。
+
+| 类型 / 方法 | 签名 | 说明 |
+| --- | --- | --- |
+| `UserMetadata.new` | `fn new() -> UserMetadata` | 创建一个空的大小写不敏感元数据映射。 |
+| `UserMetadata.insert` | `fn insert(&mut self, name: Text, value: Text)` | 将 `value` 存储在 `name.to_ascii_lowercase()` 下。 |
+| `UserMetadata.get` | `fn get(&self, name: &Text) -> Maybe<Text>` | 大小写不敏感查找。 |
+| `UserMetadata.as_map` | `fn as_map(&self) -> &Map<Text, Text>` | 借用规范化后的键值映射。 |
+| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Rfc3339Time, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | 校验 `content_length >= 0`（负数将以 `StorageError.Backend` 拒绝）。 |
+| `ObjectMetadata` 访问器 | `key() -> &Text`、`content_length() -> Int`、`content_type() -> &Text`、`etag() -> &Text`、`last_modified() -> &Rfc3339Time`、`user_metadata() -> &UserMetadata` | 借用或读取已存储的元数据字段（`@derive(Eq, Clone, Debug)`）。请将 `etag` 视为后端提供的不透明令牌。 |
+
+### 选项类型与分页 {#option-types-and-pagination}
+
+| 类型 | 构造函数 / 方法 | 字段与约束 |
+| --- | --- | --- |
+| `PutOptions` | `put_options_default()` | 公开字段 `content_type`（默认 `"application/octet-stream"`）、`user_metadata`、`if_none_match: Bool`（仅创建 `If-None-Match: *`）、`if_match_etag: Maybe<Text>`（乐观并发覆盖）。 |
+| `GetOptions` | `get_options_default()`、`with_range(mut self, start: Int, end_inclusive: Int) -> Result<GetOptions, StorageError>`、`byte_range(&self) -> Maybe<(Int, Int)>` | 私有字段 `range`（要求 `0 <= start <= end_inclusive`，否则返回 `InvalidOptions`）；公开字段 `if_none_match: Maybe<Text>`。 |
+| `ListOptions` | `ListOptions.new(max_keys: Int) -> Result<ListOptions, StorageError>`、`max_keys(&self) -> Int` | 公开字段 `prefix: Maybe<Text>`、`delimiter: Maybe<Text>`、`continuation_token: Maybe<Text>`；私有字段 `max_keys: Int { >= 1, <= 1000 }`（越界返回 `InvalidOptions`）。 |
+| `ListPage` | *(记录字面量)* | 公开字段 `objects: List<ObjectMetadata>`、`common_prefixes: List<Text>`、`next_token: Maybe<Text>`（列举完毕时为 `Maybe.None`）。 |
+| `PresignMethod` | `Get`、`Put`、`Head`、`Delete` | `@derive(Eq, Clone, Debug)`。 |
+| `PresignOptions` | `PresignOptions.new(method: PresignMethod, expires_seconds: Int) -> Result<PresignOptions, StorageError>`、`presign_options_get(expires_seconds: Int)`、`expires_seconds(&self) -> Int` | 公开字段 `method: PresignMethod`、`extra_query: Map<Text, Text>`；私有字段 `expires_seconds: Int { >= 1, <= 604800 }`（1 秒至 7 天）。 |
+
+分页时将 `previous.next_token` 直接传入下一个 `ListOptions`：
 
 ```verum
 mount core.storage.{ListOptions, ListPage, StorageError};
@@ -46,52 +142,76 @@ mount core.storage.{ListOptions, ListPage, StorageError};
 fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
     let mut options = ListOptions.new(1000)?;
     options.continuation_token = previous.next_token.clone();
-    Ok(options)
+    Result.Ok(options)
 }
 ```
 
-## 存储错误 {#storage-errors}
+## 错误分类 {#error-taxonomy}
 
-`StorageError.InvalidOptions` 携带无效范围、分页大小或过期时间被拒绝的原因。来自适配器的负对象长度会产生 `StorageError.Backend`。其他情况包括 `NotFound`、`AccessDenied`、`Network`、`InvalidKey`、`TooLarge { size, limit }`、`Conflict` 以及 `ChecksumMismatch { expected, computed }`。S3 会将条件 PUT 上的 HTTP 409 和 412 映射为 `Conflict`。
+`StorageError` 实现了 `Display` 和 `Debug`（未实现 `PartialEq` 或 `Eq`）：
 
-## `ObjectStore` 协议 {#objectstore-protocol}
+| 变体 | 载荷 | 含义 |
+| --- | --- | --- |
+| `NotFound` | `(Text)` | 对象或存储桶不存在（`get`、`head`、`head_bucket` 上的 S3 HTTP 404）。 |
+| `AccessDenied` | `(Text)` | 授权或凭据失败（`put`、`head_bucket` 上的 S3 HTTP 403）。 |
+| `Network` | `(Text)` | 传输层或 `HttpClient` 故障。 |
+| `InvalidKey` | `(Text)` | 对象键违反后端命名约束。 |
+| `InvalidOptions` | `(Text)` | 无效的字节范围、`max_keys`、`expires_seconds`、端点 URL 或存储桶名称。 |
+| `TooLarge` | `{ public size: Int, public limit: Int }` | 载荷超出后端单次请求限制。 |
+| `Conflict` | `(Text)` | 前置条件失败（条件 `put` 上的 S3 HTTP 409 或 412）。 |
+| `ChecksumMismatch` | `{ public expected: Text, public computed: Text }` | 完整性摘要不匹配。 |
+| `Backend` | `(Text)` | 未映射的 HTTP 错误、签名失败、负长度或格式错误的 XML 响应。 |
 
-```verum
-public type ObjectStore is protocol {
-    async fn put(&self, key: &Text, data: &List<Byte>, options: &PutOptions)
-        -> Result<ObjectMetadata, StorageError>;
-    async fn get(&self, key: &Text, options: &GetOptions)
-        -> Result<(ObjectMetadata, List<Byte>), StorageError>;
-    async fn head(&self, key: &Text)
-        -> Result<ObjectMetadata, StorageError>;
-    async fn delete(&self, key: &Text)
-        -> Result<(), StorageError>;
-    async fn list(&self, options: &ListOptions)
-        -> Result<ListPage, StorageError>;
-    fn presign(&self, key: &Text, options: &PresignOptions)
-        -> Result<Text, StorageError>;
-    async fn head_bucket(&self)
-        -> Result<(), StorageError>;
-};
-```
+## S3 兼容适配器与 SigV4（`core.storage.s3`） {#s3-compatible-adapter-and-sigv4-core-storage-s3}
 
-`put` 在单次请求中缓冲一个 `List<Byte>`。`delete` 在 S3 上是幂等的。`head_bucket` 发起存储桶级别的就绪检查请求。`presign` 使用 SHA-256 和 HMAC-SHA-256 在本地计算有时限的 URL。
+### `S3Config`、`S3Client` 与 `AwsCredentials` {#s3config-s3client-and-awscredentials}
 
-使用 `s3_config(endpoint, region, bucket, credentials)` 和 `s3_client(config, http)` 构建 S3 客户端。默认情况下将存储桶放在主机名中。对于网关，使用 `config.with_path_style(true)` 将存储桶放在路径中。对象键为原始文本。客户端对其 UTF-8 字节进行编码、保留斜杠，并将生成的路径和权限（authority）同时用于 URL 及其签名。键中的字面量百分号会编码为 `%25`。传输设置归属于传入的 `HttpClient`。
+| 条目 | 签名 | 说明 |
+| --- | --- | --- |
+| `AwsCredentials.new` | `fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials` | 长期 IAM 凭据（`Debug` 渲染为 `"AwsCredentials([redacted])"`）。 |
+| `AwsCredentials.with_session_token` | `fn with_session_token(mut self, t: Text) -> AwsCredentials` | 附加 STS / IRSA / IMDSv2 会话令牌（`x-amz-security-token`）。 |
+| `AwsCredentials.access_key_id` | `fn access_key_id(&self) -> &Text` | 借用访问密钥 ID。 |
+| `s3_config` | `fn s3_config(endpoint: Text, region: Text, bucket: Text, creds: AwsCredentials) -> S3Config` | 构建默认使用虚拟托管寻址（`<bucket>.<authority>`）的 S3 配置。 |
+| `S3Config.with_path_style` | `fn with_path_style(mut self, enabled: Bool) -> S3Config` | 为 MinIO 或 S3 网关启用路径风格寻址（`<endpoint>/<bucket>/<key>`）。 |
+| `s3_client` | `fn s3_client<C: HttpClient>(config: S3Config, http: C) -> S3Client<C>` | 构造由 `http` 驱动的 `ObjectStore` 适配器。 |
 
-对于自定义请求，`core.storage.s3.signing.sign_request` 返回 `SignedHeaders`。使用 `as_map()` 查看它们，或使用 `apply_to(&mut headers)` 附加它们。提供小写的 `host` 请求头以及 `YYYYMMDDTHHMMSSZ` 格式的 UTC 时间戳。`AwsCredentials.new(id, secret)` 构造凭据。`with_session_token(token)` 将 STS 令牌添加到签名输入中。请求头和查询签名均已对照已发布的 S3 示例进行了检查。[请求头示例](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-header-based-auth.html)与[查询示例](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sigv4-query-string-auth.html)。
+对象键以原始文本传入：`S3Client` 会对 UTF-8 字节执行一次百分号编码、保留 `/` 分隔符、将字面量 `%` 编码为 `%25`，并将完全相同的权威域与规范路径同时应用于传出请求 URL 和 SigV4 签名。上传时，`UserMetadata` 条目会附带 `x-amz-meta-` 请求头前缀发送；执行 `get` 和 `head` 时，`x-amz-meta-*` 响应头会被剥离前缀并恢复至 `ObjectMetadata.user_metadata()`。
+
+### 底层 AWS Signature V4 签名（`core.storage.s3.signing`） {#low-level-aws-signature-v4-signing-core-storage-s3-signing}
+
+对于 `ObjectStore` 之外的自定义 AWS REST 请求，可直接调用 SigV4 辅助函数（已对照 AWS [请求头认证](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-header-based-auth.html)与[查询字符串认证](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-query-string-auth.html)测试向量完成验证）：
+
+| 条目 | 签名 | 说明 |
+| --- | --- | --- |
+| `sign_request` | `fn sign_request(method: &Text, url_path: &Text, query_pairs: &List<(Text, Text)>, req_headers: &Map<Text, Text>, body: &List<Byte>, creds: &AwsCredentials, region: &Text, service: &Text, now_iso8601_basic: &Text) -> Result<SignedHeaders, Text>` | 要求 `req_headers` 中包含小写的 `"host"` 条目以及 UTC `YYYYMMDDTHHMMSSZ` 时间戳。生成 `authorization`、`x-amz-date`、`x-amz-content-sha256` 及可选的 `x-amz-security-token`。 |
+| `SignedHeaders.as_map` / `apply_to` | `fn as_map(&self) -> &Map<Text, Text>`、`fn apply_to(&self, target: &mut Map<Text, Text>)` | 检查签名请求头或将其合并到传出请求头映射上。 |
+| `presign` *（在 `core.storage.s3` 中重导出为 `sigv4_presign`）* | `fn presign(method: &Text, url_path: &Text, base_query_pairs: &List<(Text, Text)>, host: &Text, creds: &AwsCredentials, region: &Text, service: &Text, now_iso8601_basic: &Text, expires_seconds: Int) -> Result<List<(Text, Text)>, Text>` | 计算有效期为 `1..=604800` 秒的 SigV4 查询参数（`UNSIGNED-PAYLOAD`、签名 `host`）。 |
+
+## 当前限制 {#current-limitations}
+
+- **单次 `put`：** `S3Client.put` 在单次 HTTP `PUT` 中缓冲完整的 `List<Byte>`；分片上传（multipart upload）尚未实现。
+- **修改时间戳：** `list` 从 XML 中解析服务端提供的 RFC 3339 `<LastModified>` 时间戳。`put`、`get` 与 `head` 目前报告客户端 UTC 时钟，因为 HTTP IMF-fixdate 请求头解析尚未接入。
+- **Content-Length 报告：** 范围 `get` 报告响应体的字节长度；当服务端省略 `Content-Length` 时，`head` 报告 `0`。
 
 ## 状态 {#status}
 
 | 文件 | 状态 | 说明 |
-|---|---|---|
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — 已检查公开构造、元数据查找、分页及无效输入。 |
-| `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — 请求头与预签名 GET 向量、会话签名二进制 PUT 及无效签名输入；清单状态为 `unverified`。 |
+| --- | --- | --- |
+| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) —— 带检查构造、大小写不敏感元数据、分页、`PresignMethod` 与 `StorageError` 格式化。 |
+| `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) —— SigV4 请求头、预签名 GET、STS 会话 PUT 与无效输入向量。 |
+| `s3/client.vr` | **unverified** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) —— S3 目标寻址、键编码、请求签名与 `ObjectStore` 适配器行为。 |
 
 ## 新后端的适配器契约 {#adapter-contract-for-new-backends}
 
-1. 添加 `core/storage/<backend>/` 及 `mod.vr`。
-2. 为 `<Backend>Adapter` 实现 `ObjectStore`。
-3. 将后端原生错误映射为 `StorageError` 变体。对于无法映射的情况使用 `StorageError.Backend(msg)` — 切勿静默吞掉错误。
-4. 通过 `ListPage.next_token` 暴露基于延续令牌的分页；每次 `list()` 调用对应一次完整的后端列表请求。切勿在服务端缓冲完整键集合。
-5. 在 `core-tests/storage/<backend>/` 下添加回归测试，针对同时返回成功响应和服务端错误的后端桩（stub）测试完整协议接口。
+1. 将适配器置于 `core/storage/<backend>/` 下并包含 `mod.vr`，同时实现 `ObjectStore`。
+2. 将原生服务错误映射到 `StorageError` 变体，对于无法映射的错误使用 `StorageError.Backend(msg)`，切勿静默吞掉错误。
+3. 通过 `ListPage.next_token` 保持基于继续令牌的分页（每次 `list()` 调用仅执行一次后端列表请求 —— 切勿在内存中缓冲整个存储桶）。
+4. 在 `core-tests/storage/<backend>/` 下添加回归测试套件，针对后端桩演练成功与错误响应。
+
+## 另请参阅 {#see-also}
+
+- [`core.net`](/zh/docs/stdlib/net) — `HttpClient`、`Request`、`Response` 与 URL 百分号编码。
+- [`core.security`](/zh/docs/stdlib/security) — `AwsCredentials` 与密码学原语。
+- [`core.time`](/zh/docs/stdlib/time) — `Rfc3339Time` 解析与 ISO 8601 基本格式化。
+- [`core.cache`](/zh/docs/stdlib/cache) — 共用同一套适配器规范的缓存协议。
+- [`core.search`](/zh/docs/stdlib/search) — 共用同一套适配器规范的搜索协议。

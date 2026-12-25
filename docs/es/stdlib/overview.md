@@ -4,7 +4,7 @@ title: Descripción general de la biblioteca estándar
 description: "Una biblioteca estándar de Verum coherente: 53 módulos principales organizados en una jerarquía de dependencias de 9 anillos, índice rápido de tareas, tipos semánticos y disponibilidad en tiempo de ejecución."
 locale: "es"
 canonicalId: "stdlib/overview"
-canonicalSha256: "e7fc2eed554f78f4"
+canonicalSha256: "0e42e13cea911355"
 slug: "/es/docs/stdlib/overview"
 ---
 
@@ -18,8 +18,8 @@ En lugar de dividir las bibliotecas en torno a una frontera de asignador, Verum 
 mount core.time.Duration;
 
 fn main() {
-    // El vocabulario del lenguaje (Maybe, Result, List, Map, Set, Text, Heap, print, assert)
-    // está disponible automáticamente a través de core.prelude.
+    // El vocabulario del lenguaje (Maybe, Result, List, Map, Set, Text, Heap, assert)
+    // está disponible automáticamente a través de core.prelude; `print` es una primitiva del compilador.
     let mut tags: List<Text> = List.new();
     tags.push("systems".clone());
     tags.push("verified".clone());
@@ -65,7 +65,7 @@ fn main() {
 | --- | --- |
 | [`core.base`](/es/docs/stdlib/base) | `Maybe`, `Result`, `Ordering`, `Iterator`, protocolos de operadores y capacidades, `Heap`, `Shared`, `Cow`, `Cell`/`RefCell`, `panic`/`assert`, `env`, `serde`, `semver`, `glob`, `retry` |
 | [`core.collections`](/es/docs/stdlib/collections) | `List`, `Map`, `Set`, `Deque`, `BTreeMap`, `BTreeSet`, `BinaryHeap`, `LruCache`, `BloomFilter`, `Graph` |
-| [`core.text`](/es/docs/stdlib/text) | `Text` UTF-8, `Char`, `TextBuilder`, formateo, `Regex` en Verum puro, literales etiquetados, plegado de mayúsculas/minúsculas, numéricos exactos ([`Decimal`](/es/docs/stdlib/decimal), `BigInt`, `BigDecimal`, `Rational`) |
+| [`core.text`](/es/docs/stdlib/text) | `Text` UTF-8, `Char`, `TextBuilder`, formateo, `Regex` en Verum puro, literales etiquetados, plegado de mayúsculas/minúsculas, numéricos exactos ([`Decimal`](/es/docs/stdlib/decimal), `BigInt`, `BigDecimal`, `Rational`, `modular`) |
 | [`core.mem`](/es/docs/stdlib/mem) | Asignador CBGR, `AllocationHeader` de 32 bytes, `ThinRef`/`FatRef`, capacidades, épocas, punteros de riesgo, arenas |
 | [`core.intrinsics`](/es/docs/stdlib/intrinsics) | Intrínsecos del compilador: aritmética, operaciones bit a bit, punto flotante, memoria, atómicos, SIMD, tiempo de ejecución y operaciones de bajo nivel específicas de arquitectura `@llvm_only` |
 
@@ -165,7 +165,7 @@ fn main() {
 | Módulo | Propósito |
 | --- | --- |
 | [`core.types`](/es/docs/stdlib/types) | Géneros polimórficos, teoría de tipos cuantitativa (QTT) y teoría de tipos de dos niveles (2LTT) |
-| [`core.logic`](/es/docs/stdlib/logic) | Núcleos de lógica modal (Kripke) y lógica lineal |
+| [`core.logic`](/es/docs/stdlib/logic) | Núcleos de lógica modal (Kripke), lógica lineal y lógica de separación |
 | [`core.concurrency`](/es/docs/stdlib/concurrency) | Modelos tipados de concurrencia: procesos del cálculo π y tipos de sesión |
 | [`core.control`](/es/docs/stdlib/control) | Continuaciones delimitadas (`shift` / `reset`) |
 | [`core.eval`](/es/docs/stdlib/eval) | Álgebra de términos *call-by-push-value* (CBPV) |
@@ -173,8 +173,8 @@ fn main() {
 | [`core.theory_interop`](/es/docs/stdlib/theory-interop) | Registro de teorías, traducción mediante extensión de Kan, auditoría de coherencia de descenso y protocolo de intercambio JSON-RPC |
 
 :::info{title="Acerca de core.prelude y core/target"}
-- **`core.prelude`** se define en línea dentro de `core/mod.vr` y se importa automáticamente en cada módulo de Verum (salvo que se suprima con `@no_implicit_prelude`). Sigue una **ley estricta de inclusión del lenguaje**: solo reexporta lo que exigen la gramática, el verificador de tipos y `@derive(...)` (`Maybe`, `Result`, `Ordering`, protocolos/operadores/errores fundamentales, el modelo `Iterator` y constructores de rangos, auxiliares `panic`/`assert`, `Heap`/`Shared`/`Cow`/`Cell`/`RefCell`, métodos primitivos, coerciones, `Text`, `format_debug`/`format_debug_text` y `List`/`Map`/`Set` directamente desde sus módulos definitorios del Anillo 0). Bibliotecas como `io`, `sync`, `time`, `math` y los servicios estándar de `context` siempre se importan explícitamente.
-- **`core/target/`** contiene artefactos locales de compilación y auditoría, no es un módulo de la biblioteca estándar.
+- **`core.prelude`** se define en línea dentro de `core/mod.vr` y se importa automáticamente en cada módulo de Verum (salvo que se suprima con `@no_implicit_prelude`). Sigue una **ley estricta de inclusión del lenguaje**: solo reexporta lo que exigen la gramática, el verificador de tipos y `@derive(...)` (`Maybe`, `Result`, `Ordering`, protocolos/operadores/errores fundamentales, el modelo `Iterator` y constructores de rangos, auxiliares `panic`/`assert`, `Heap`/`Shared`/`Cow`/`Cell`/`RefCell`, métodos primitivos, coerciones, `Text`, `format_debug`/`format_debug_text` y `List`/`Map`/`Set` directamente desde sus módulos definitorios del Anillo 0). `print` es una primitiva integrada del compilador en lugar de una reexportación del preludio, y bibliotecas como `io`, `sync`, `time`, `math` y los servicios estándar de `context` siempre se importan explícitamente.
+- **`target`** está asignado al Anillo 1 en `core/rings.toml` para los descriptores de destino de plataforma, mientras que el directorio en disco `core/target/` contiene artefactos locales de compilación y auditoría y no es un módulo publicado de nivel superior de la biblioteca estándar.
 :::
 
 ## Arquitectura en capas {#layered-architecture}
@@ -189,24 +189,25 @@ Un montaje en la raíz (`mount core.*;`) cuenta como una dependencia sobre toda 
 
 | Anillo | Nombre de capa | Miembros (`core/rings.toml`) |
 | --- | --- | --- |
-| **0** | `primitive` *(cohesivo)* | `base`, `types`, `intrinsics`, `collections.{list, map, set}`, `text.text` |
+| **0** | `primitive` *(cohesivo)* | `base`, `types`, `intrinsics`, `collections.{list, map, set, slice}`, `text.{text, char, binary64}` |
 | **0.5** | `contract` | `context.random`, `base.serde` |
-| **1** | `platform` *(cohesivo)* | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` |
+| **1** | `platform` *(cohesivo)* | `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` |
 | **1.5** | `byte-primitive` | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.{hkdf, pbkdf2}`, `security.cipher`, `security.aead` |
-| **2** | `data` | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `id`, `math.frameworks.msfs.key_symbols`, `base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
-| **3** | `runtime` | `async`, `concurrency`, `runtime` (incluidos `runtime.thread`, `runtime.pool`), `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.{distributed, random_vec, stack_model}`, `theory_interop.coord` |
+| **2** | `data` | `collections`, `text`, `encoding`, `math`, `simd.bytes`, `logic`, `io`, `time`, `sync`, `net.url`, `sys.interrupt`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
+| **3** | `runtime` | `async`, `concurrency`, `runtime` (incluidos `runtime.thread`, `runtime.pool`), `context`, `control`, `tracing`, `metrics`, `signal`, `sys.signal`, `cache`, `action`, `eval`, `math.{distributed, random_vec, stack_model}`, `theory_interop.coord` |
 | **4** | `language-services` | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` |
-| **5** | `domain` | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop`, `math.{frameworks, foundations}`, `cache.adapters` |
+| **5** | `domain` | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `math.{frameworks, foundations}`, `cache.adapters`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop` |
 | **5.5** | `integration-client` | `security.spiffe.workload_api`, `security.x509.{crl_client, ocsp_client, verifier}`, `security.{sigstore, tuf, oidc, transparency_log, secrets}`, `mesh.xds.client`, `mesh.k8s` |
 
 **La ley de los anillos:** un módulo del anillo *N* solo puede depender de anillos estrictamente inferiores a *N*. Dos anillos están marcados como *cohesivos* porque las dependencias mutuas en su interior son intrínsecas y no accidentales: en el Anillo 0, `Maybe` ↔ `Result` y `base` ↔ `intrinsics` / `collections.list` forman un único vocabulario indivisible del lenguaje; en el Anillo 1, `sync.atomic` respaldado por futex llama a `sys` mientras la inicialización de `sys` utiliza atómicos, y `intrinsics.lowlevel` lee las tablas de características de CPU de `sys` mientras `sys` se construye sobre intrínsecos.
 
-**La ubicación sigue las dependencias medidas, no la temática:**
+**La ubicación sigue las aristas de dependencia reales, no la temática:**
 
-- **Vocabulario del lenguaje en el Anillo 0:** `collections.{list, map, set}` y `text.text` se ubican en el Anillo 0 porque `base` y el preludio dependen directamente de ellos, mientras el resto de `collections` (árboles B, deques, cachés LRU, filtros Bloom) y `text` (expresiones regulares, formateadores) permanecen en el Anillo 2.
+- **Vocabulario del lenguaje en el Anillo 0:** `collections.{list, map, set, slice}` y `text.{text, char, binary64}` se ubican en el Anillo 0 porque `base` y el preludio dependen directamente de ellos, mientras el resto de `collections` (árboles B, deques, cachés LRU, filtros Bloom) y `text` (expresiones regulares, formateadores) permanecen en el Anillo 2.
 - **Contratos sin dependencias en el Anillo 0.5:** `context.random` y `base.serde` declaran protocolos y firmas `context` únicamente sobre tipos del Anillo 0, lo que permite que los módulos matemáticos y de codificación del Anillo 2 los referencien sin depender hacia arriba de servicios del Anillo 3.
+- **Frontera de plataforma en el Anillo 1:** `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd` portable, `net.addr` a nivel de valor y `base.env` forman la frontera del SO y del hardware; `simd.bytes` para escaneo de bytes de nivel superior, `net.url` y `sys.interrupt` se sitúan en el Anillo 2, y `sys.signal` se sitúa en el Anillo 3.
 - **Primitivas de bytes en el Anillo 1.5:** resúmenes, MACs, entropía, operaciones en tiempo constante, curvas, KDFs (`hkdf`, `pbkdf2`), cifrados y AEADs se ubican por debajo del Anillo 2 y del Anillo 5 para que `collections`, `encoding`, `cog` y TLS/QUIC nunca dependan hacia arriba de toda la pila de `security`.
-- **Servicios de tiempo de ejecución en el Anillo 3:** `runtime.thread` y `runtime.pool` se ubican en el Anillo 3 junto con `async` y `runtime`, mientras las mitades cliente con red (`sigstore`, `tuf`, `oidc`, `secrets`, clientes de revocación `x509`, `spiffe.workload_api`, `mesh.xds.client`, `mesh.k8s`) se ubican en el Anillo 5.5 por encima de `net`.
+- **Servicios de tiempo de ejecución en el Anillo 3:** `runtime.thread`, `runtime.pool`, `signal` y `sys.signal` se ubican en el Anillo 3 junto con `async` y `runtime`, mientras las mitades cliente con red (`sigstore`, `tuf`, `oidc`, `secrets`, clientes de revocación `x509`, `spiffe.workload_api`, `mesh.xds.client`, `mesh.k8s`) se ubican en el Anillo 5.5 por encima de `net`.
 
 Para consultar la ley completa de los anillos, las excepciones declaradas y las reglas de aplicación en CI, consulta la [arquitectura de anillos de la biblioteca estándar](/es/docs/architecture/stdlib-ring-architecture).
 
@@ -274,7 +275,7 @@ La generación predeterminada del archivo `runtime.vbca` excluye los módulos `e
 
 ### Implementaciones de dominio en Verum puro y reducciones parciales pendientes {#pure-verum-domain-implementations-and-remaining-partial-lowerings}
 
-Los módulos de dominio que anteriormente estaban en resguardo tras enlaces externos ahora incluyen implementaciones en Verum puro compiladas directamente en `runtime.vbca`:
+Entre las implementaciones de dominio en Verum puro compiladas directamente en `runtime.vbca` se incluyen:
 
 - **`core.security`**: emparejamientos y firmas de umbral BLS12-381, ML-KEM (FIPS 203), ML-DSA (FIPS 204), SLH-DSA / SPHINCS+ (FIPS 205), Halo2 + KZG10, STARK + FRI, SPIFFE Workload API (gRPC/HTTP/2 sobre sockets de dominio Unix) y clientes de secretos, todo en Verum puro.
 - **`core.net`**: pilas de transporte QUIC (`core.net.quic`) y HTTP/3 (`core.net.h3`, `core.net.http3`), tramado, QPACK y capas de registro/handshake TLS 1.3 en Verum puro.

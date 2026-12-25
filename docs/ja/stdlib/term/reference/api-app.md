@@ -1,16 +1,18 @@
 ---
 sidebar_position: 2
 title: "API リファレンス — アプリフレームワーク"
-description: "Model / Command / Subscription / run / run_async の API リファレンス。"
+description: "Model、Command、Subscription、run、run_async、対話型プロンプト、および OSC 133 アクセシビリティマーカー。"
+status: unverified
+status_detail: "Model、Command、Subscription、run、run_async、プロンプト、および OSC 133 アクセシビリティヘルパーは core.term.app に実装されています。core-tests/term/app/prompt は現在 INVENTORY.md 上で unverified です。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "48b344811306606c"
+canonicalSha256: "2e5a9a3b9762d095"
 slug: "/ja/docs/stdlib/term/reference/api-app"
 ---
 
 # API リファレンス — アプリケーションフレームワーク {#api-reference-application-framework}
 
-すべてのシンボルは `core.term.app` に定義されており、ほとんどが `core.term.app.*` から再エクスポートされています。
+すべてのレイヤー 6 型および関数は `core.term.app` に配置されています（`core.term.app.{app, command, subscription, prompt, accessibility}` 全体にわたって実装されています）。
 
 ## `Model` プロトコル {#model-protocol}
 
@@ -18,10 +20,10 @@ slug: "/ja/docs/stdlib/term/reference/api-app"
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { none() }
+    fn init(&self) -> Command<Self.Msg> { Command.Noop }
     fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
     fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
+    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
     fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
     fn on_quit(&mut self) {}
 };
@@ -39,20 +41,20 @@ public type Command<Msg> is
     | Tick(Duration, fn() -> Msg)
     | Quit;
 
-// ビルダー
-public fn none<Msg>() -> Command<Msg>
-public fn perform<Msg>(f: fn() -> Msg) -> Command<Msg>
-public fn task<Msg, F: AppFuture<Msg>>(fut: F) -> Command<Msg>
-public fn batch<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>
-public fn sequence<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>
-public fn tick<Msg>(delay: Duration, f: fn() -> Msg) -> Command<Msg>
-public fn quit<Msg>() -> Command<Msg>
+// 自由関数ビルダー（core.term.app で再エクスポート）
+public fn none<Msg>() -> Command<Msg>;
+public fn perform<Msg>(f: fn() -> Msg) -> Command<Msg>;
+public fn task<Msg, F: AppFuture<Msg>>(fut: F) -> Command<Msg>;
+public fn batch<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>;
+public fn sequence<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>;
+public fn tick<Msg>(delay: Duration, f: fn() -> Msg) -> Command<Msg>;
+public fn quit<Msg>() -> Command<Msg>;
 
 // コンビネータ
 implement<Msg> Command<Msg> {
-    fn is_noop(&self) -> Bool
-    fn and(self, other: Command<Msg>) -> Command<Msg>    // ファンアウト。Noop を吸収
-    fn then(self, other: Command<Msg>) -> Command<Msg>   // 直列実行。Sequence を平坦化
+    public fn is_noop(&self) -> Bool;
+    public fn and(self, other: Command<Msg>) -> Command<Msg>;   // ファンアウト；Noop を吸収
+    public fn then(self, other: Command<Msg>) -> Command<Msg>;  // 直列；Sequence を平坦化
 }
 ```
 
@@ -67,21 +69,26 @@ public type Subscription<Msg> is
     | StreamSub(Heap<dyn AppStream<Msg>>)
     | Batch(List<Subscription<Msg>>);
 
-public fn none<Msg>() -> Subscription<Msg>
-public fn interval<Msg>(period: Duration, f: fn() -> Msg) -> Subscription<Msg>
-public fn every<Msg>(period: Duration, f: fn(Instant) -> Msg) -> Subscription<Msg>
-public fn once<Msg>(delay: Duration, f: fn() -> Msg) -> Subscription<Msg>
-public fn from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>
-public fn batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>
+// `core.term.app` で再エクスポートされる自由関数ビルダー：
+public fn sub_none<Msg>() -> Subscription<Msg>;
+public fn interval<Msg>(period: Duration, f: fn() -> Msg) -> Subscription<Msg>;
+public fn every<Msg>(period: Duration, f: fn(Instant) -> Msg) -> Subscription<Msg>;
+public fn once<Msg>(delay: Duration, f: fn() -> Msg) -> Subscription<Msg>;
+public fn sub_from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>;
+public fn sub_batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>;
 ```
 
-## エントリポイント {#entry-points}
+:::note{title="`core.term.app` における Subscription ビルダーエイリアス"}
+`core.term.app.subscription` は `none`、`from_stream`、および `batch` を定義しています。アンブレラ `core.term.app` は、`core.term.app.command.{none, batch}` と衝突しないよう、これらを **`sub_none`**、**`sub_from_stream`**、および **`sub_batch`** として再エクスポートします。
+:::
+
+## エントリーポイント {#entry-points}
 
 ```verum
-/// 同期エントリ — 内部で非同期ランタイムをブロック実行します。
+/// 同期エントリー — 内部で非同期ランタイムを駆動する。
 public fn run<M: Model>(model: M) -> IoResult<()>;
 
-/// 非同期エントリ — select / join を介してユーザーの Future と統合します。
+/// 非同期エントリー — select / join を介して呼び出し側の Future と統合する。
 public async fn run_async<M: Model>(model: M) -> IoResult<()>;
 ```
 
@@ -95,15 +102,16 @@ public fn multi_select(message: Text, options: &List<Text>) -> IoResult<List<Int
 public fn password(message: Text) -> IoResult<Text>;
 ```
 
-対話型プロンプトは、標準入力から次のキーイベントを読み取る前にフレームを描画します。終了時にはターミナルの状態を復元しようとします。セットアップ、描画、および入力の失敗は `IoResult` を通じて伝播します。回答が確定またはキャンセルされた場合、復元に失敗すると呼び出し元にエラーが返されます。
+対話型プロンプトは標準入力からキーイベントを読み取る前にフレームを描画し、終了時に端末を復元します。セットアップ、描画、入力、および端末復元の失敗は `IoResult` を通じて伝播します。
 
-どちらの選択関数も 0 始まりのインデックスを返します。選択肢が空の場合は即座に `Maybe.None` または空リストを返します。Escape キーも同様の値を返します。`confirm` では、Enter、Escape、および `n` が `false` を返し、`y` が `true` を返します。どちらの文字も大文字を受け付けます。
+- `select` と `multi_select` は 0 始まりのインデックスを返します。空の選択肢リストを渡すと、端末を開かずに即座に `Maybe.None` または空リストを返します。Escape を押すと同様の空の結果でキャンセルします。
+- `confirm` では、Enter、Escape、`n`、および `N` が `false` と回答し、`y` と `Y` が `true` と回答します。
+- `input` と `password` は書記素境界の近似を使用します（基底文字とその結合文字をまとめて移動・削除し、`password` ではクラスタごとに 1 つのマスクグリフを表示します）。Enter で確定し、Escape で空テキストを返します。
+- Escape、Alt コード、および矢印シーケンスは `0x1B` 先行バイトを共有しているため、プロンプトリーダーは単独の Escape をキャンセルとして扱う前に後続バイトを最大 30 ms 待機します。
 
-`input` および `password` はテキストウィジェットの書記素境界近似を使用します。たとえば、基底文字とその結合アクセント記号をまとめて移動・削除し、`password` はそのペアに対して 1 つのマスク文字を表示します。Enter で編集済みテキストが返され、Escape イベントでは空テキストが返されます。
+## アクセシビリティ（`core.term.app.accessibility`） {#accessibility-core-term-app-accessibility}
 
-ターミナルによっては、Escape、Alt、および矢印キーに対して同じ先頭バイトを送信することがあります。イベントリーダーは次のバイトを最大 30 ミリ秒待機します。Escape キーを単独で押した場合は、その間隔の後にプロンプトがキャンセルされます。
-
-## アクセシビリティ {#accessibility}
+`core.term.app` は `SemanticZone`、`Politeness`、および `write_semantic_zone` を再エクスポートします。4 つの便利な `mark_*` ヘルパーは `core.term.app.accessibility` から直接マウントします。
 
 ```verum
 public type SemanticZone is
@@ -117,10 +125,10 @@ public type SemanticZone is
 public type Politeness is Off | Polite | Assertive;
 
 public fn write_semantic_zone(writer: &mut (dyn EscapeWriter), zone: SemanticZone) -> IoResult<()>;
-public fn mark_prompt_start(writer: &mut (dyn EscapeWriter))      -> IoResult<()>;
-public fn mark_command_input(writer: &mut (dyn EscapeWriter))     -> IoResult<()>;
-public fn mark_command_output(writer: &mut (dyn EscapeWriter))    -> IoResult<()>;
+public fn mark_prompt_start(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
+public fn mark_command_input(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
+public fn mark_command_output(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
 public fn mark_command_end(writer: &mut (dyn EscapeWriter), exit_code: Int) -> IoResult<()>;
 ```
 
-これらは OSC 133 シーケンスを出力します。対応するシェル（`iTerm`、`WezTerm`、`Ghostty`、`Kitty`）は、これらをスクロールバックのセマンティクスやスクリーンリーダー連携に利用します。
+これらはシェルおよび端末エミュレータ（iTerm2、WezTerm、Ghostty、Kitty）がプロンプトジャンプ、コマンド出力選択、およびスクリーンリーダーナビゲーションのために消費する OSC 133 シーケンスを出力します。

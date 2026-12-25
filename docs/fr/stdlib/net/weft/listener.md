@@ -2,9 +2,11 @@
 sidebar_position: 5
 title: Listener — boucle d’acceptation, arrêt en deux phases, SO_REUSEPORT
 description: Écouteur TCP avec boucle d’acceptation partagée, protocole ConnectionRunner pour HTTP/1.1 en clair et variantes TLS, drainage progressif et arrêt brutal, isolation des tâches par connexion, application du budget de concurrence.
+status: unverified
+status_detail: "La boucle d’acceptation, ConnectionRunner, PlainHttp1Runner, le drainage/arrêt en deux phases et la liaison SO_REUSEPORT sont implémentés dans core.net.weft.listener ; le service complet en natif et le cycle de vie d’arrêt nécessitent une validation distincte."
 locale: "fr"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "4b7addbc1768e2bd"
+canonicalSha256: "a205b1d609e88321"
 slug: "/fr/docs/stdlib/net/weft/listener"
 ---
 
@@ -151,7 +153,7 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     public fn shutdown_token(&self) -> CancellationToken
     public fn drain_handle(&self) -> Shared<AtomicBool>
 
-    /// Arrêt de phase 1 : cesse d’accepter de nouvelles connexions, signale
+    /// Drainage progressif : cesse d’accepter de nouvelles connexions et signale
     /// aux connexions keep-alive d’apposer `Connection: close` ensuite.
     public fn begin_drain(&self)
 
@@ -175,7 +177,7 @@ du gestionnaire doit implémenter `WsHandler`, `Send` et `Sync`, et satisfaire
 
 ## Arrêt en deux phases {#two-phase-shutdown}
 
-Phase 1 — `begin_drain()` :
+Étape 1 — `begin_drain()` :
 
 - Le drapeau `draining` passe à `true`.
 - La boucle d’acceptation vérifie le drapeau au début de chaque itération
@@ -184,7 +186,7 @@ Phase 1 — `begin_drain()` :
   prochain message HTTP/1.1 et apposent `Connection: close` sur la réponse,
   afin que le client se déconnecte proprement après un dernier aller-retour.
 
-Phase 2 — `shutdown()` :
+Étape 2 — `shutdown()` :
 
 - Appelle `begin_drain()`.
 - Annule le jeton d’annulation.
@@ -235,16 +237,11 @@ vérifient le jeton. Ce sont les frontières de propagation prévues ; la
 correction complète de l’arrêt et du nettoyage en natif reste soumise aux
 limites de couverture ci-dessus.
 
-## Statut {#status}
+## Limitations connues {#known-limitations}
 
-- **Surface d’implémentation** : boucle d’acceptation, drainage et liaison `SO_REUSEPORT`.
-- **Conformité** : les suites `graceful_shutdown` et `slow_loris_pool_exhaustion`
-  contiennent les contrôles du cycle de vie. Les vérifications atomiques et
-  HTTP ciblées ci-dessus n’établissent pas la correction complète du service
-  ou de l’arrêt en natif.
-- **Hors périmètre pour la version actuelle** : l’acceptation multi-shot
-  io_uring, les tampons enregistrés et l’envoi sans copie nécessitent des
-  intrinsèques noyau supplémentaires.
+- Les contrôles HTTP atomiques et de l’interpréteur n’établissent pas la correction complète du service ou de l’arrêt en natif (voir l’avertissement ci-dessus).
+- L’acceptation multi-shot `io_uring`, les tampons fixes enregistrés et l’envoi sans copie nécessitent des intrinsèques noyau supplémentaires sous Linux.
+- Le routage d’identifiants de connexion eBPF pour les redémarrages bleu/vert sans perte de UDP/QUIC n’est pas implémenté.
 
 ## Documentation connexe {#related-documentation}
 

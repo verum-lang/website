@@ -1,66 +1,39 @@
 ---
 sidebar_position: 4
 title: term
-description: "Framework TUI de 7 capas — E/S en crudo, eventos, estilo, renderizado, disposición, widgets y aplicación."
+description: "Framework TUI de siete capas — E/S de terminal sin procesar, eventos ANSI, color y estilos adaptativos, renderizado con doble búfer, disposición por restricciones/flex/cuadrícula, 19 widgets y entorno de ejecución con arquitectura Elm."
 status: partial
+status_detail: "core-tests/term/raw/escape y core-tests/term/layout/constraint cuentan con cobertura parcial, y core-tests/term/style/color cuenta con cobertura regression-only bajo el intérprete; las suites restantes de eventos, renderizado, widgets y aplicación permanecen sin verificar."
 locale: "es"
 canonicalId: "stdlib/term"
-canonicalSha256: "83f294eaf5b02fe2"
+canonicalSha256: "2050f8fa6399f78c"
 slug: "/es/docs/stdlib/term"
 ---
 
 # `core.term` — Framework de terminal / TUI {#core-term-terminal-tui-framework}
 
-Un framework TUI de siete capas. Cada capa es autocontenida; las capas
-superiores son opcionales, por lo que puedes bajar al modo en crudo cuando
-lo necesites.
+`core.term` es el subsistema de terminal y TUI de siete capas de Verum (**Anillo 5 — domain** en `core/rings.toml`). Cada capa es autocontenida y expone protocolos consumidos por la capa superior, de modo que puede descender hasta el modo sin procesar de la Capa 0 para una herramienta CLI o construir una aplicación interactiva completa sobre la Capa 6.
 
-```
-Capa 6  Framework de aplicación   Model, run, Command, Subscription, avisos interactivos, zonas OSC 133
-Capa 5  Biblioteca de widgets     Block, Paragraph, List, Table, Chart, Tree, Menu, Dialog, Spinner
-Capa 4  Motor de disposición      Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout
-Capa 3  Motor de renderizado      Cell, Buffer, Frame, DiffRender, Viewport, Terminal
-Capa 2  Estilo y color            Color, Rgb, Hsl, Style, Theme, Modifier, ColorProfile
-Capa 1  Sistema de eventos        Event, KeyEvent, MouseEvent, InputParser, EventStream
-Capa 0  E/S de terminal en crudo  RawTerminal, TerminalMode, TerminalSize, EscapeWriter
+```text
+Capa 6  Framework de aplicación  Model, run, run_async, Command, Subscription, avisos interactivos, zonas OSC 133
+Capa 5  Biblioteca de widgets    19 widgets (Block, Paragraph, SelectableList, Table, TextArea, Dropdown, Split, ...)
+Capa 4  Motor de disposición     Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout
+Capa 3  Motor de renderizado     Cell, Buffer, Frame, DiffRender, Viewport, Terminal
+Capa 2  Estilo y color           Color, Rgb, Hsl, Lab, Style, Theme, Modifier, ColorProfile
+Capa 1  Sistema de eventos       Event, KeyEvent, MouseEvent, ResizeEvent, InputParser, EventStream
+Capa 0  E/S de terminal en bruto RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
 ```
 
 ---
 
-## Capa 0 — terminal en crudo {#layer-0-raw-terminal}
+## Capa 0 — Terminal sin procesar (`core.term.raw`) {#layer-0-raw-terminal-core-term-raw}
 
-Usa los métodos de `RawTerminal` para cambiar los modos del terminal. Los
-campos de `TerminalMode` están restringidos a los módulos de backend dentro
-de `core.term.raw`. `TerminalSize` expone la cuadrícula de celdas y las
-dimensiones opcionales en píxeles como campos públicos.
+`RawTerminal` es un protocolo que extiende `Read + Write`, implementado por `PosixTerminal` (Linux/macOS) y `WindowsTerminal` (Windows). `Terminal.backend_mut()` toma prestado en exclusiva el backend activo.
 
-`Terminal.backend_mut()` toma prestado de forma exclusiva el backend activo.
-En Linux y macOS devuelve una referencia `PosixTerminal`. En Windows
-devuelve una referencia `WindowsTerminal`. Ambos tipos están disponibles
-desde `core.term.raw` y `core.term` en sus respectivos destinos.
-
-El constructor de Windows lee los modos de consola para la entrada y la
-salida estándar. Puede fallar con un `StreamError` si cualquiera de los
-manejadores está redirigido. La salida está almacenada en búfer. Si un
-volcado falla tras una escritura parcial, reintentar el volcado reanuda en
-el primer byte no reconocido.
-
-En macOS, `core.term.raw.get_terminal_size(fd)` lee el tamaño de ventana de
-ese descriptor. Una dimensión en píxeles igual a cero se devuelve como
-`Maybe.None`. Un descriptor que no pueda informar un tamaño de ventana
-devuelve un `StreamError`.
-
-`core.term.raw.screen.query_cursor_position(fd)` envía una petición DSR en
-`fd` y devuelve coordenadas `(row, column)` basadas en cero. Pon el
-terminal en modo en crudo antes de llamarla. Un informe completo mal
-formado devuelve `InvalidData`. Un informe incompleto agota el tiempo de
-espera tras 100 ms.
-
-`core.term.raw.query_background_color(fd)` envía OSC 11 por la salida
-estándar y lee la respuesta desde `fd` bajo el mismo plazo límite. Acepta un
-terminador BEL o ST y devuelve `Maybe<QueryRgb>`. Los campos públicos `r`,
-`g` y `b` contienen componentes de ocho bits. Una respuesta ausente o mal
-formada devuelve `Maybe.None`.
+- En Windows, construir `WindowsTerminal` consulta los modos de consola de stdin/stdout y devuelve `StreamError` si cualquiera de los manejadores está redirigido; las escrituras en búfer se reanudan en el primer byte no confirmado tras un vaciado parcial.
+- En macOS, `core.term.raw.get_terminal_size(fd)` lee la cuadrícula de la ventana (devolviendo `Maybe.None` si las dimensiones en píxeles son cero y `StreamError` cuando no está soportado).
+- `core.term.raw.screen.query_cursor_position(fd)` envía DSR y devuelve coordenadas `(row, column)` basadas en cero (requiere modo sin procesar; devuelve `InvalidData` ante respuestas mal formadas o expira tras 100 ms).
+- `core.term.raw.query_background_color(fd)` envía OSC 11 y devuelve `Maybe<QueryRgb>` (campos de 8 bits `r`, `g`, `b`) bajo el mismo plazo límite, aceptando terminadores BEL o ST.
 
 ```verum
 public type TerminalSize is {
@@ -70,130 +43,106 @@ public type TerminalSize is {
     public pixel_height: Maybe<Int>,
 };
 
-// Cada forma es un par BLINKING/STEADY — no existen `Block`,
-// `Line` ni `Underline` a secas, y el tercer par es `Bar`, no `Line`.
-type CursorShape is
+public type CursorShape is
     | BlinkingBlock     | SteadyBlock
     | BlinkingUnderline | SteadyUnderline
     | BlinkingBar       | SteadyBar;
 
-type RawTerminal is { ... };
-type EscapeWriter is { ... };
-
-type ClearMode is
-    | All            // toda la pantalla              (CSI 2 J)
-    | Purge          // pantalla + desplazamiento     (CSI 3 J)
-    | AfterCursor    // cursor → fin de pantalla      (CSI 0 J)
-    | BeforeCursor   // inicio → cursor               (CSI 1 J)
-    | CurrentLine    // la línea                      (CSI 2 K)
-    | UntilNewLine;  // cursor → fin de línea         (CSI 0 K)
-
-type TermCapabilities is { ... };
-
-// `RawTerminal` es un PROTOCOLO (`core/term/raw/mod.vr:112`, extiende
-// Read + Write), no un tipo que construyas. `termios.vr` y `wincon.vr`
-// lo implementan; obtienes uno desde la capa de plataforma.
-t.enable_raw_mode() -> IoResult<()>          t.disable_raw_mode() -> IoResult<()>
-t.enter_alternate_screen() -> IoResult<()>   t.leave_alternate_screen() -> IoResult<()>
-t.size() -> IoResult<TerminalSize>           t.is_tty() -> Bool
-
-// UN único setter por modo que recibe un Bool — no existe el par enable_/disable_.
-t.set_mouse_capture(enable: Bool)   -> IoResult<()>
-t.set_focus_events(enable: Bool)    -> IoResult<()>
-t.set_bracketed_paste(enable: Bool) -> IoResult<()>
-t.set_cursor_visible(visible: Bool) -> IoResult<()>
-t.set_cursor_shape(shape: CursorShape) -> IoResult<()>
-
-// EscapeWriter extiende Write y maneja movimiento del cursor y secuencias de control.
-ew.write_sequence(sequence: Text)              -> IoResult<()>
-ew.write_csi(params: List<Int>, final_byte: Byte) -> IoResult<()>
-ew.write_osc(code: Int, data: Text)            -> IoResult<()>
-ew.write_dcs(data: Text)                       -> IoResult<()>
-ew.move_to(col: Int, row: Int)                 -> IoResult<()>
-ew.clear(mode: ClearMode)                      -> IoResult<()>
-ew.begin_sync()                                 ew.end_sync()
+public type ClearMode is
+    | All            // pantalla completa           (CSI 2 J)
+    | Purge          // pantalla + desplazamiento   (CSI 3 J)
+    | AfterCursor    // del cursor al final         (CSI 0 J)
+    | BeforeCursor   // del inicio al cursor        (CSI 1 J)
+    | CurrentLine    // línea actual                (CSI 2 K)
+    | UntilNewLine;  // del cursor al fin de línea  (CSI 0 K)
 ```
 
-El escritor toma propiedad de una secuencia completa, de la lista de
-parámetros CSI o de la carga útil OSC y DCS. Un backend puede almacenar en
-búfer estos valores después de la llamada. Usa `Style` y el `Buffer` de
-renderizado para componer estilos en la Capa 3.
+| Protocolo | Operaciones principales |
+| --- | --- |
+| `RawTerminal` | `enable_raw_mode()`, `disable_raw_mode()`, `enter_alternate_screen()`, `leave_alternate_screen()`, `size() -> IoResult<TerminalSize>`, `is_tty() -> Bool`, `set_mouse_capture(Bool)`, `set_focus_events(Bool)`, `set_bracketed_paste(Bool)`, `set_cursor_visible(Bool)`, `set_cursor_shape(CursorShape)` |
+| `EscapeWriter` | `write_sequence(Text)`, `write_csi(List<Int>, Byte)`, `write_osc(Int, Text)`, `write_dcs(Text)`, `move_to(Int, Int)`, `clear(ClearMode)`, `begin_sync()`, `end_sync()` |
 
-Usa la Capa 0 cuando necesites control en crudo o te dirijas a entornos que
-las capas superiores no admiten.
+Cada configurador de modo en `RawTerminal` recibe un único parámetro `Bool` en lugar de pares separados de activación/desactivación. `EscapeWriter` recibe cargas útiles en propiedad `Text`/`List<Int>` para que los backends puedan almacenar secuencias en búfer de forma segura.
 
 ---
 
-## Capa 1 — eventos {#layer-1-events}
+## Capa 1 — Eventos (`core.term.event`) {#layer-1-events-core-term-event}
 
 ```verum
-type Event is
+public type Event is
     | Key(KeyEvent)
     | Mouse(MouseEvent)
     | Resize(ResizeEvent)
     | Paste(Text)
-    | FocusGained | FocusLost;
+    | FocusGained
+    | FocusLost;
 
-// Tres campos, no cuatro — no existe `state`.
-type KeyEvent is {
+public type KeyEvent is {
     code: KeyCode,
     modifiers: Modifiers,
     kind: KeyEventKind,
 };
 
-// La variante de tecla de función es `Fn`, no `F`; la tecla de escape es
-// `Escape`, no `Esc`; y no existe `Media(MediaKey)`. `Space` y
-// `KeypadBegin` existen realmente y faltaban antes.
-type KeyCode is
+public type KeyCode is
     | Char(Char)
-    | Fn(Int)                            // F1–F35
+    | Fn(Int)                            // F1..F35
     | Backspace | Enter | Tab | BackTab
     | Escape | Space | Delete | Insert
     | Left | Right | Up | Down
     | Home | End | PageUp | PageDown
     | CapsLock | NumLock | ScrollLock
     | PrintScreen | Pause | Menu
-    | KeypadBegin                        // 5 del teclado numérico con bloq num desactivado
-    | Null;                              // Ctrl+Espacio o un byte NUL
+    | KeypadBegin
+    | Null;
 
-type KeyEventKind is Press | Release | Repeat;
+public type KeyEventKind is Press | Release | Repeat;
 
-// `Modifiers` es un REGISTRO de bits con constantes EN MAYÚSCULAS — no
-// existe ninguna construcción `bitflags` en el lenguaje.
-type Modifiers is { bits: UInt8 };
-// Modifiers.SHIFT / .CTRL / .ALT / .SUPER / .HYPER / .META
-// m.contains(flag) -> Bool     m.is_empty() -> Bool
-type MouseEvent is { kind: MouseEventKind, column: Int, row: Int, modifiers: Modifiers };
-type MouseEventKind is
+public type Modifiers is { bits: UInt8 };
+// Constantes: Modifiers.SHIFT, .CTRL, .ALT, .SUPER, .HYPER, .META
+// Métodos:    m.contains(flag) -> Bool, m.is_empty() -> Bool
+
+public type MouseEvent is {
+    kind: MouseEventKind,
+    column: Int,
+    row: Int,
+    modifiers: Modifiers,
+};
+
+public type MouseEventKind is
     | Down(MouseButton) | Up(MouseButton) | Drag(MouseButton)
     | Moved | ScrollDown | ScrollUp | ScrollLeft | ScrollRight;
-type MouseButton is Left | Right | Middle;
-type ResizeEvent is { columns: Int, rows: Int };   // `columns`, no `cols`
 
-type InputParser is { ... };                      // FSM ANSI
-InputParser.new() -> InputParser
-parser.feed(bytes: &[Byte]) -> List<Event>
-
-type EventStream is { ... };
-EventStream.new(...)   EventStream.stdin()
-stream.read()          // bloqueante
-stream.try_read()      // no bloqueante
-stream.poll(...)       stream.drain_pending()      stream.reset()
-
-// `next()` está en el ASÍNCRONO, y no existe `poll_with_timeout`
-// en ninguno de los dos.
-type AsyncEventStream is { ... };
-AsyncEventStream.new(...)   AsyncEventStream.stdin()   astream.next()
+public type MouseButton is Left | Right | Middle;
+public type ResizeEvent is { columns: Int, rows: Int };
 ```
+
+### Análisis y flujo de eventos {#parsing-and-streaming-events}
+
+`InputParser` es un analizador DFA con estado ANSI/UTF-8. Alimente bytes sin procesar con `feed(&mut self, data: &[Byte]) -> Int` (que devuelve el recuento de eventos recién reconocidos) y extraiga los eventos mediante `next_event(&mut self) -> Maybe<Event>`:
+
+```verum
+mount core.term.event.{InputParser, Event};
+
+fn parse_bytes(raw: &[Byte]) -> List<Event> {
+    let mut parser = InputParser.new();
+    let _recognized = parser.feed(raw);
+    let mut out: List<Event> = List.new();
+    while let Maybe.Some(ev) = parser.next_event() {
+        out.push(ev);
+    }
+    out
+}
+```
+
+- **`EventStream`**: origen síncrono (`EventStream.stdin()`, `read()`, `try_read()`, `poll(...)`, `drain_pending()`, `reset()`).
+- **`AsyncEventStream`**: origen asíncrono (`AsyncEventStream.stdin()`, `next()`).
 
 ---
 
-## Capa 2 — estilo y color {#layer-2-style-colour}
+## Capa 2 — Estilo y color (`core.term.style`) {#layer-2-style-color-core-term-style}
 
 ```verum
-// Los 16 colores ANSI se nombran base/Dark, no base/Light — `DarkRed`
-// es la mitad tenue de `Red`, y no existe ninguna familia `Light*`.
-type Color is
+public type Color is
     | Reset
     | Black   | DarkGrey
     | Red     | DarkRed
@@ -203,76 +152,87 @@ type Color is
     | Magenta | DarkMagenta
     | Cyan    | DarkCyan
     | White   | Grey
-    | Ansi256(Int)                  // no `Indexed`, e Int en lugar de UInt8
-    | TrueColor(Rgb)                // no `Rgb(Rgb)`
-    | FromHsl(Hsl);                 // no `Hsl(Hsl)`
+    | Ansi256(Int)
+    | TrueColor(Rgb)
+    | FromHsl(Hsl);
 
-type Rgb is { public r: UInt8, public g: UInt8, public b: UInt8 };
-type Hsl is { public h: Float, public s: Float, public l: Float };
-type Lab is { public l: Float, public a: Float, public b: Float };
+public type Rgb is { public r: UInt8, public g: UInt8, public b: UInt8 };
+public type Hsl is { public h: Float, public s: Float, public l: Float };
+public type Lab is { public l: Float, public a: Float, public b: Float };
 
-// El análisis vive en Rgb y responde Maybe, no Result — no existen
-// `Color.from_hex` ni `ColorError`.
-Rgb.from_hex(hex: &Text) -> Maybe<Rgb>          // "#RRGGBB" o "RRGGBB"
-hex(h: Text) -> Color                            // core.term.style.color_utils
-Rgb.to_hsl() -> Hsl              Hsl.to_rgb() -> Rgb
-Rgb.to_lab() -> Lab              adapt_color(color: Color, profile: ColorProfile) -> Color
-
-type ColorProfile is NoColor | Base16 | Ansi256 | TrueColor;
-// Un perfil se PASA a `adapt_color`; nada en core.term detecta
-// uno por ti — no existe `detect_color_profile`.
-darken(color: Rgb, amount: Float) -> Rgb    lighten(color: Rgb, amount: Float) -> Rgb
-lerp_color(a: Rgb, b: Rgb, t: Float) -> Rgb gradient(start: Rgb, end: Rgb, steps: Int) -> List<Rgb>
-
-type Modifier is bitflags {
-    Bold, Dim, Italic, Underline, SlowBlink, RapidBlink,
-    Reversed, Hidden, CrossedOut,
-};
-
-// DOS campos de modificadores, no uno. `Style` admite parches: `add_modifier`
-// es lo que un parche ACTIVA y `sub_modifier` lo que DESACTIVA, de modo que
-// `.not_italic()` es representable en lugar de un hueco en la API.
-type Style is {
-    fg: Maybe<Color>,
-    bg: Maybe<Color>,
-    underline_color: Maybe<Color>,
-    add_modifier: Modifier,
-    sub_modifier: Modifier,
-};
-
-Style.new()
-    .fg(Color.Red)
-    .bg(Color.TrueColor(Rgb.new(10, 10, 30)))
-    .bold()
-    .underlined()
-    .not_italic()
-
-type Theme is { ... };
-Theme.dark() -> Theme                Theme.light() -> Theme
-Theme.auto_detect(bg_color: Maybe<Rgb>) -> Theme
-theme.role(&"primary")               theme.role(&"text_dim")
+public type ColorProfile is NoColor | Base16 | Ansi256 | TrueColor;
 ```
+
+- El análisis hexadecimal reside en `Rgb.from_hex(hex: &Text) -> Maybe<Rgb>` (además de la función auxiliar `core.term.style.color_utils.hex(h: Text) -> Color`).
+- La adaptación perceptual del color usa `Rgb.to_lab()`, `Rgb.to_hsl()`, `Hsl.to_rgb()`, `adapt_color(color, profile)`, `darken`, `lighten`, `lerp_color` y `gradient`.
+
+### Campo de bits `Modifier` (`core.term.style.modifier`) {#modifier-bitfield-core-term-style-modifier}
+
+`Modifier` es un registro de campo de bits `UInt16` con constantes SGR en `MAYÚSCULAS` y operaciones de conjuntos (`union`, `intersection`, `difference`, `symmetric_difference`, `contains`, `is_empty`, `insert`, `remove`):
+
+```verum
+public type Modifier is {
+    bits: UInt16,
+};
+
+implement Modifier {
+    public const NONE:              Modifier = Modifier { bits: 0 };
+    public const BOLD:              Modifier = Modifier { bits: 1 << 0 };
+    public const DIM:               Modifier = Modifier { bits: 1 << 1 };
+    public const ITALIC:            Modifier = Modifier { bits: 1 << 2 };
+    public const UNDERLINED:        Modifier = Modifier { bits: 1 << 3 };
+    public const SLOW_BLINK:        Modifier = Modifier { bits: 1 << 4 };
+    public const RAPID_BLINK:       Modifier = Modifier { bits: 1 << 5 };
+    public const REVERSED:          Modifier = Modifier { bits: 1 << 6 };
+    public const HIDDEN:            Modifier = Modifier { bits: 1 << 7 };
+    public const CROSSED_OUT:       Modifier = Modifier { bits: 1 << 8 };
+    public const OVERLINED:         Modifier = Modifier { bits: 1 << 9 };
+    public const DOUBLE_UNDERLINED: Modifier = Modifier { bits: 1 << 10 };
+    public const CURLY_UNDERLINED:  Modifier = Modifier { bits: 1 << 11 };
+}
+```
+
+### `Style` y `Theme` {#style-and-theme}
+
+`Style` rastrea tanto `add_modifier` como `sub_modifier` para que los parches de estilo puedan activar y desactivar atributos:
+
+```verum
+mount core.term.style.{Style, Color, Rgb, Theme};
+
+fn build_styles() {
+    let accent = Style.new()
+        .fg(Color.Red)
+        .bg(Color.TrueColor(Rgb.new(10, 10, 30)))
+        .bold()
+        .underlined()
+        .not_italic();
+
+    let theme = Theme.dark();
+    let _primary = theme.role(&"primary");
+    let _ = accent;
+}
+```
+
+Use `Theme.dark()`, `Theme.light()` o `Theme.auto_detect(bg_color: Maybe<Rgb>)`.
 
 ---
 
-## Capa 3 — renderizado {#layer-3-rendering}
+## Capa 3 — Renderizado (`core.term.render`) {#layer-3-rendering-core-term-render}
 
-`Buffer` almacena columnas de terminal. Un grafema puede ocupar dos columnas.
-La primera celda guarda su texto y estilo, y la segunda registra la
-continuación. Una fusión copia ambas columnas juntas cuando caben dentro del
-destino y del rectángulo solicitado.
+`Buffer` almacena celdas de terminal con seguimiento de continuación de grafemas de doble ancho. Fusionar búferes preserva tanto la celda inicial como la de continuación cuando caben dentro del rectángulo de destino:
 
 ```verum
-mount core.term.render.buffer.Buffer;
-mount core.term.layout.rect.Rect;
-mount core.term.style.style.Style;
-mount core.term.style.color.Color;
+mount core.term.render.buffer.{Buffer};
+mount core.term.layout.rect.{Rect};
+mount core.term.style.style.{Style};
+mount core.term.style.color.{Color};
 
 fn render_line() -> Text {
     let red = Style.new().underline_color(Color.Red);
     let mut src = Buffer.new(2, 1);
     src.get_mut(0, 0).set_char(&"界", red);
     src.get_mut(1, 0).set_continuation(red);
+
     let mut dst = Buffer.new(3, 1);
     dst.merge(&src, Rect.new(1, 0, 2, 1));
     assert(dst.get(2, 0).is_continuation());
@@ -280,343 +240,136 @@ fn render_line() -> Text {
 }
 ```
 
-`render_line()` devuelve `" 界"`. Para una cadena de grafemas,
-`Buffer.set_string` escribe automáticamente las celdas de continuación y
-devuelve la columna siguiente. Usa `in_bounds(x, y)` antes de leer
-coordenadas suministradas externamente. `get` toma prestada una celda y
-`get_mut` la toma prestada de forma exclusiva. En una celda, `grapheme()`
-toma prestado el texto, `style()` lee el estilo y `set_style` preserva su
-rol de columna. La igualdad de celdas incluye el color del subrayado.
-
-Un `Frame` da a los widgets su área de dibujo y registra la posición
-solicitada del cursor. Un `Viewport` puede cubrir todo el terminal, reservar
-un número de filas en línea u ocupar un rectángulo fijo. `Terminal.new()`
-abre el terminal del proceso. Su método `draw` renderiza un fotograma y
-vuelca la diferencia entre búferes. El backend expone la visibilidad del
-cursor, la limpieza y el volcado.
+- `Buffer.set_string` escribe automáticamente grafemas multicolumna y celdas de continuación y devuelve la columna siguiente. Compruebe `in_bounds(x, y)` antes de indexar coordenadas no confiables.
+- `Frame` expone `size() -> Rect`, `width()`, `height()`, `render_widget(&mut self, widget: &(dyn Widget), area: Rect)` y `set_cursor(x, y)`.
+- `Viewport` selecciona `Fullscreen`, `Inline { height }` o `Fixed { area }`. `Terminal.new()` abre el terminal y `draw` calcula las diferencias entre el nuevo fotograma y el búfer frontal utilizando salida sincronizada (Modo 2026) cuando está soportada.
 
 ---
 
-## Capa 4 — disposición {#layer-4-layout}
+## Capa 4 — Disposición (`core.term.layout`) {#layer-4-layout-core-term-layout}
 
-Construye un rectángulo con `Rect.new(x, y, width, height)`. Su origen tiene
-signo. Lee sus dimensiones no negativas con `width()` y `height()`.
+Tres motores de disposición complementarios operan sobre `Rect` (`Rect.new(x, y, width, height)`, `width()`, `height()`, `area()`, `inner(margin)`, `centered(w, h)`, `split_horizontal(at)`, `split_vertical(at)`):
 
-```text
-rect.area() -> Int              rect.contains(x, y) -> Bool
-rect.left() / .right() / .top() / .bottom() -> Int
-rect.is_empty() -> Bool         rect.centered(width, height) -> Rect
-rect.intersection(&other) -> Rect               rect.union(&other) -> Rect
-rect.inner(margin: Margin) -> Rect
-// `split_horizontal` corta en UNA posición y devuelve el PAR — no es
-// el solucionador de restricciones. Dividir por restricciones es `TermLayout`.
-rect.split_horizontal(at: Int) -> (Rect, Rect)
-rect.split_vertical(at: Int) -> (Rect, Rect)
+| Motor | Tipos y constructores | Caso de uso |
+| --- | --- | --- |
+| Solucionador de restricciones | `TermLayout.{horizontal, vertical}`, `LayoutConstraint` (`Length`, `Min`, `Max`, `Percentage`, `Ratio`, `Fill(weight)`), `Direction`, `Flex`, `Margin` | Cabecera/cuerpo/pie clásicos y divisiones proporcionales |
+| Flexbox | `FlexLayout.{row, column}`, `.wrap`, `.justify`, `.align_items`, `.align_content`, `.gap`, `.compute` | Ajuste de línea y alineación CSS Flexbox Nivel 1 |
+| Cuadrícula | `GridLayout.new(columns, rows)`, `GridTrack` (`Fixed`, `Fr`, `MinMax`, `Auto`), `.column_gap`, `.row_gap`, `.gap`, `.compute(&area)` -> `List<List<Rect>>` | Paneles bidimensionales y disposiciones multipanel |
 
-type Margin is { top: Int, right: Int, bottom: Int, left: Int };   // orden CSS
-Margin.uniform(n) / .horizontal(n) / .vertical(n) / .symmetric(h, v)
-
-// El tipo es `LayoutConstraint`. (`Constraint` es un tipo distinto en
-// core.database.) No existe `Fixed` — el tamaño exacto es `Length` — y
-// `Fill` lleva un PESO en lugar de ir solo.
-type LayoutConstraint is
-    | Length(Int)               // tamaño exacto en celdas
-    | Min(Int) | Max(Int)
-    | Percentage(Int)           // 0..=100
-    | Ratio(Int, Int)           // numerador, denominador
-    | Fill(Int);                // proporción del resto, peso > 0
-
-type Direction is Horizontal | Vertical;
-
-// `Flex` es un TIPO SUMA — cómo se distribuye el espacio libre — no un constructor.
-type Flex is Start | Center | End | SpaceBetween | SpaceAround;
-
-// `TermLayout` es lo que divide un Rect. `Fill` lleva un PESO, `margin`
-// toma un registro `Margin`, y `split` toma el Rect por valor.
-TermLayout.horizontal() / TermLayout.vertical() -> TermLayout
-    .constraints(cs: List<LayoutConstraint>)
-    .margin(m: Margin)          // { top, right, bottom, left }
-    .flex(f: Flex) / .spacing(n)
-    .split(area: Rect) -> List<Rect>
-
-// Un motor flexbox separado, para el modelo CSS:
-FlexLayout.row() / .column()
-    .wrap(..) .justify(..) .align_items(..) .align_content(..) .gap(..)
-    .compute(..)
-
-type GridLayout is { ... };
-type GridTrack is Fixed(Int) | Fr(Float) | MinMax(Int, Int) | Auto;
-
-// Las pistas son argumentos del CONSTRUCTOR, no constructores encadenados, y el resultado es una
-// lista de filas de Rect — no existe el tipo `GridAreas`.
-GridLayout.new(columns: List<GridTrack>, rows: List<GridTrack>) -> GridLayout
-    .column_gap(n) / .row_gap(n) / .gap(n)
-    .compute(&area: &Rect) -> List<List<Rect>>
-```
+Atajos reexportados desde `core.term`: `header_body_footer`, `sidebar_main`, `centered`, `equal_columns`, `equal_rows`.
 
 ---
 
-## Capa 5 — widgets {#layer-5-widgets}
+## Capa 5 — Widgets (`core.term.widget`) {#layer-5-widgets-core-term-widget}
 
 ### Protocolos {#protocols}
 
 ```verum
-// De core/term/widget/protocol.vr. Ambos toman un `Rect` propio y el
-// BUFFER — no un `&mut Frame` — y el que tiene estado también se llama
-// `render`; no existe `render_stateful`. Observa que los receptores difieren:
-// `Widget` toma prestado, `StatefulWidget` consume.
-type Widget is protocol {
+public type Widget is protocol {
     fn render(&self, area: Rect, buf: &mut Buffer);
-}
-type StatefulWidget is protocol {
+};
+
+public type StatefulWidget is protocol {
     type State;
     fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State);
-}
-type Styled is protocol {
+};
+
+public type Styled is protocol {
     fn style(self, style: Style) -> Self;
-}
-```
-
-### Widgets primitivos {#primitive-widgets}
-
-```verum
-Block.new()
-```
-
-| | |
-|---|---|
-| `.title("  Title  ")` |  |
-| `.title_alignment(Alignment.Center)` | Left \| Center \| Right |
-| `.borders(Borders.ALL)` | `Borders` es un CONJUNTO DE BITS, no un tipo suma: las constantes son `NONE`, `TOP`, `RIGHT`, `BOTTOM`, `LEFT`, `ALL`, combinadas con `.union(…)` |
-| `.border_type(BorderType.Rounded)` | None \| Plain \| Rounded \| Double \| Thick \| Custom { chars } |
-| `.border_style(Style.new().fg(Color.Cyan))` |  |
-| `.padding(Margin.uniform(1))` |  |
-| `.style(Style.new().bg(Color.TrueColor(Rgb.new(10, 10, 30))))` |  |
-| `Paragraph.new()` | NO toma argumento de texto — el texto es un constructor encadenado |
-| `.text([Line.raw("body"), Line.styled("hi", st)])` | `List<Line>` |
-| `.block(Block.new().borders(Borders.ALL))` |  |
-| `.alignment(Alignment.Left)` |  |
-| `.wrap(Wrap.WordWrap)` | NoWrap \| WordWrap \| CharWrap |
-| `.scroll((0, 0))` | desplazamiento `(x, y)` |
-| `.style(Style.new().fg(Color.White))` |  |
-| `Line.from(spans)` | una sola línea con estilo — el constructor es `from`, y `Line.raw(text)` / `Line.styled(text, style)` construyen una directamente |
-| `TextSpan.raw("text")` | un tramo en línea; la forma con estilo es `TextSpan.styled("text", Style.new().fg(Color.Red))` |
-
-El tipo de tramo es `TextSpan`. `Span` a secas no lo es, y no colisiona con
-una sola cosa sino con dos — comprobado:
-
-```
-grep -rnE '^ *public type (Span|TextSpan)\b' core/ --include='*.vr'
-# core/term/widget/paragraph.vr   TextSpan   <- el que necesitas
-# core/meta/span.vr               Span = MetaSpan   (higiene de macros)
-# core/tracing/data.vr            Span              (un span de trazado)
-```
-
-Así que `Span.new(…)` escrito por analogía se enlaza con cualquiera de los
-otros dos que importen tus `mount`, sin emitir una palabra de queja.
-
-### Widgets interactivos {#interactive-widgets}
-
-Cada línea siguiente se leyó directamente del bloque `implement` que la
-declara. Donde la página anterior mostraba una forma plausible pero
-inexistente, la real aparece nombrada a su lado — un método encadenado que
-nunca existió se lee exactamente igual que uno que sí existe.
-
-```verum
-// --- lista seleccionable --------------------------------------------
-type ListState is { selected: Maybe<Int>, offset: Int };
-SelectableList.new(items)                 // items: List<Line>
-    .block(Block.new())
-    .highlight_style(Style.new().reversed())
-    .highlight_symbol(">> ")
-    .render(area, f.buffer, &mut state)
-
-// --- tabla ----------------------------------------------------------
-type TableState is { selected: Maybe<Int>, offset: Int };
-// Los anchos de columna son un argumento del CONSTRUCTOR, no un método `.widths(…)`,
-// y los tipos de fila/celda son `TableRow` / `TableCell`.
-// `TableRow.new` toma los TEXTOS de celda; `TableCell` es para celdas con estilo.
-Table.new(rows, [LayoutConstraint.Length(8), LayoutConstraint.Fill(1)])
-    .header(TableRow.new(["id", "name"]))
-    .footer(TableRow.new(["", "2 rows"]))
-    .column_spacing(1)
-    .highlight_style(Style.new().bold())
-    .highlight_spacing(HighlightSpacing.WhenSelected)
-
-// --- árbol ----------------------------------------------------------
-type TreeState is {
-    selected: Maybe<List<Int>>,   // ruta al nodo seleccionado
-    expanded: List<List<Int>>,    // rutas de los nodos expandidos
-    offset: Int,
 };
-Tree.new(items)                           // items: List<TreeItem<T>>
-    .render(area, f.buffer, &mut state)
-
-// --- menú -----------------------------------------------------------
-// Un menú es vertical; la orientación no es configurable. Las pestañas horizontales
-// son `Tabs`.
-Menu.new([
-    MenuItem.new("New").shortcut("Ctrl+N"),
-    MenuItem.separator(),
-    MenuItem.new("Export").submenu([MenuItem.new("JSON")]),
-])
-    .highlight_style(Style.new().reversed())
-    .shortcut_style(Style.new().dim())
-    .render(area, f.buffer, &mut state)
-
-// --- entrada de texto -----------------------------------------------
-// El estado mantiene `value` más un PAR cursor/anchor — una selección es
-// el tramo entre ambos, no un campo `Maybe<(Int, Int)>`.
-type TextInputState is {
-    value: Text, cursor: Int, anchor: Int, scroll_offset: Int,
-    undo: List<InputSnapshot>, redo: List<InputSnapshot>, history_cap: Int,
-};
-TextInput.new()
-    .placeholder("type…")
-    .mask('*')                            // campo de contraseña: enmascara el glifo
-    .render(area, f.buffer, &mut state)
-
-// --- indicador de progreso (gauge) ----------------------------------
-// `.label` toma un `TextSpan`; la variante de texto plano es `.label_text`.
-TermGauge.new()
-    .ratio(0.72)                          // 0.0..=1.0   (o .percent(72))
-    .label_text("72%")
-    .gauge_style(Style.new().fg(Color.Green))
-
-// --- pestañas -------------------------------------------------------
-Tabs.new(titles)                          // titles: List<Text>
-    .select(current_index)
-    .divider("|")
-
-// --- barra de desplazamiento ----------------------------------------
-type ScrollbarState is {
-    content_length: Int, position: Int, viewport_length: Int,
-};
-// La orientación elige el CONSTRUCTOR; no existe `Scrollbar.new`.
-Scrollbar.vertical()                      // o Scrollbar.horizontal()
-    .thumb_style(Style.new().fg(Color.DarkGrey))
-    .no_arrows()
-    .render(area, f.buffer, &mut state)
-
-// --- lienzo (canvas) ------------------------------------------------
-// Dibuja una diagonal entre las esquinas opuestas. Ambos extremos son visibles.
-let node = Heap.new(LineShape.new(-2.0, 10.0, 2.0, 20.0, Color.Green));
-Canvas.new().mode(CanvasMode.Block).x_bounds(-2.0, 2.0).y_bounds(10.0, 20.0)
-    .paint(node as Heap<dyn Shape>)
-
-// --- minigráfico (sparkline) / gráfico de barras --------------------
-Sparkline.new(values)                     // values: List<Float>
-    .max(100.0)
-    .style(Style.new().fg(Color.Green))
-
-// Un gráfico de barras toma GRUPOS de barras; las opciones por barra están en `Bar`.
-BarChart.new([BarGroup.new([Bar.new(3.0).label("mon")])])
-    .bar_width(3)
-    .bar_gap(1)
-
-// --- diálogo --------------------------------------------------------
-// El cuerpo es un argumento del constructor. No existe `.primary()` en un
-// botón: qué botón está resaltado es asunto de `DialogState`, y las dos
-// opciones por botón son `.style` y `.focused_style`.
-Dialog.new("Delete this file?")
-    .title("Confirm")
-    .buttons([DialogButton.new("Cancel"), DialogButton.new("Delete")])
-    .width_percent(40)
-    .render(area, f.buffer, &mut state)    // state: DialogState
-
-// --- indicador giratorio / notificación -----------------------------
-// El conjunto de fotogramas es un argumento del constructor, y los conjuntos
-// con nombre son FUNCIONES: `SpinnerFrames.dots()`, o el atajo `Spinner.dots()`.
-Spinner.dots()                            // = Spinner.new(SpinnerFrames.dots())
-    .label_text("working…")
-    .style(Style.new().fg(Color.Yellow))
-
-// Una notificación se construye a partir de su NIVEL: info / warning / error /
-// success. No existe `Notification.new`.
-Notification.warning("disk nearly full")
-    .title("storage")
-    .width(40)
-    .render(area, f.buffer)
 ```
+
+Observe que `Widget.render` toma prestado `&self`, mientras que `StatefulWidget.render` consume `self` y escribe en `&mut Buffer` junto con `&mut Self.State`. Al utilizar `Frame`, llame a `frame.render_widget(&widget, area)` para widgets sin estado o llame a `widget.render(area, &mut frame.buffer, &mut state)` para widgets con estado.
+
+### Los 19 widgets integrados {#all-19-built-in-widgets}
+
+Reexportados tanto desde `core.term.widget` como desde `core.term` (con cuatro alias cortos de reexportación: `TextSpan as Span`, `TableRow as Row`, `TermGauge as Gauge`, `TermSplit as Split`):
+
+| Widget | Tipo de estado | Constructores clave y notas |
+| --- | --- | --- |
+| `Block` | Sin estado | `Block.new().title(Text).title_alignment(Alignment).borders(Borders.ALL).border_type(BorderType.Rounded).border_style(Style).padding(Margin)` |
+| `Paragraph` | Sin estado | `Paragraph.new().text(List<Line>).block(Block).alignment(Alignment).wrap(Wrap.WordWrap).scroll((x, y))`; líneas construidas con `Line.raw(Text)` / `Line.styled(Text, Style)` / `Line.from(List<TextSpan>)` |
+| `SelectableList` | `ListState` | `SelectableList.new(items).block(Block).highlight_style(Style).highlight_symbol(">> ")` |
+| `Table` | `TableState` | `Table.new(rows, widths).header(TableRow).footer(TableRow).column_spacing(Int).highlight_style(Style).highlight_spacing(HighlightSpacing)` |
+| `TextInput` | `TextInputState` | `TextInput.new().placeholder(Text).mask('*')` con selección cursor/ancla e historial de deshacer/rehacer |
+| `TextArea` | `TextAreaState` | Editor multilínea: `TextArea.new().block(Block).line_numbers(true).wrap(WrapMode.WordWrap).tab_width(4)` con `handle_key`, deshacer/rehacer, copiar/cortar/pegar |
+| `Dropdown<T>` | `DropdownState` | Selector con búsqueda: `Dropdown.new(items, label_fn).placeholder(Text).searchable(true).max_visible(8)` con `DropdownState.handle_key(&dropdown, ke)` |
+| `Split` (`TermSplit`) | `SplitState` | Disposición redimensionable de dos paneles: `Split.horizontal()` / `Split.vertical()`, `.min_first(n).min_second(n).show_divider(true)`, `.layout(area, &state)` -> `(first, divider, second)`, `.render_divider(area, buf, &state)` |
+| `Gauge` (`TermGauge`) | Sin estado | `TermGauge.new().ratio(0.72).label_text("72%").gauge_style(Style)` |
+| `Tabs` | Sin estado | `Tabs.new(titles).select(index).divider("\|")` |
+| `Scrollbar` | `ScrollbarState` | `Scrollbar.vertical()` / `Scrollbar.horizontal()`, `.thumb_style(Style).no_arrows()` |
+| `Canvas` | Sin estado | `Canvas.new().mode(CanvasMode.Block).x_bounds(x0, x1).y_bounds(y0, y1).paint(shape)` |
+| `Sparkline` | Sin estado | `Sparkline.new(values).max(100.0).style(Style)` |
+| `BarChart` | Sin estado | `BarChart.new([BarGroup.new([Bar.new(3.0).label("mon")])]).bar_width(3).bar_gap(1)` |
+| `Tree` | `TreeState` | `Tree.new(items)` sobre `List<TreeItem<T>>` con expansión/selección basada en rutas |
+| `Menu` | `MenuState` | Menú vertical con `MenuItem.new(label).shortcut(text)`, `MenuItem.separator()`, `.submenu(...)` |
+| `Dialog` | `DialogState` | `Dialog.new(body).title(title).buttons([DialogButton.new("Cancel"), DialogButton.new("Delete")]).width_percent(40)` |
+| `Spinner` | `SpinnerState` | `Spinner.dots()` (o `Spinner.new(SpinnerFrames.dots())`), `.label_text(text).style(Style)` |
+| `Notification` | Sin estado | `Notification.info(msg)` / `.warning(msg)` / `.error(msg)` / `.success(msg)`, `.title(t).width(40)` |
+
+:::note{title="Desambiguación de nombres: TextSpan frente a Span"}
+En `core.term.widget.paragraph`, el tipo de tramo con estilo en línea se llama `TextSpan` (reexportado como `Span` por `core.term.widget` y `core.term`). Dado que `core.meta.span.Span` y `core.tracing.data.Span` comparten el nombre corto `Span`, prefiera importar `TextSpan` desde `core.term.widget.paragraph` al combinar código TUI con módulos de trazado o metaprogramación.
+:::
 
 ---
 
-## Capa 6 — framework de aplicación {#layer-6-application-framework}
+## Capa 6 — Framework de aplicación (`core.term.app`) {#layer-6-application-framework-core-term-app}
 
-Bucle de arquitectura Elm. Implementa `Model` y ejecuta.
+La Capa 6 implementa The Elm Architecture (TEA): `Model`, `Command<Msg>`, `Subscription<Msg>`, `run` / `run_async`, avisos interactivos y marcadores de accesibilidad OSC 133.
 
 ```verum
-// Copiado de core/term/app/app.vr. El tipo asociado es `Msg`, no
-// `Message`; `subscriptions` devuelve UNA `Subscription`, no una lista; y
-// la entrada del terminal llega mediante `handle_event` en lugar de mediante una
-// suscripción. `init`, `handle_event`, `subscriptions` y `on_quit`
-// tienen todos valores predeterminados — `update` y `view` son los dos que debes escribir.
-type Model is protocol {
+public type Model is protocol {
     type Msg;
-    fn init(&self) -> Command<Self.Msg>;                   // predeterminado
+    fn init(&self) -> Command<Self.Msg>;
     fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
     fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg>;  // predeterminado
-    fn subscriptions(&self) -> Subscription<Self.Msg>;        // predeterminado
-    fn on_quit(&mut self);                                    // predeterminado
-}
-
-type Command<Msg> is Noop | Perform(fn() -> Msg) | Async(...)
-                   | Batch(...) | Sequence(...) | Tick(...) | Quit;
-// FUNCIONES LIBRES, no asociadas — `Command.none()` no existe.
-none()            perform(|| msg)        task(future)
-batch(cmds)       sequence(cmds)         tick(delay, || msg)
-quit()
-
-type Subscription<Msg> is None | Interval(Duration, fn() -> Msg)
-                   | Every(Duration, fn(Instant) -> Msg)
-                   | Once(Duration, fn() -> Msg)
-                   | StreamSub(Heap<dyn AppStream<Msg>>)
-                   | Batch(List<Subscription<Msg>>);
-// También funciones libres. Reexportadas desde `core.term.app` bajo alias
-// donde el nombre colisionaría con el constructor de Command del mismo
-// nombre: `none` -> `sub_none`, `batch` -> `sub_batch`,
-// `from_stream` -> `sub_from_stream`.
-sub_none()        interval(period, || msg)      every(period, |at| msg)
-once(delay, || msg)   sub_from_stream(stream)   sub_batch(subs)
-
-// El envoltorio del entorno de ejecución alrededor del Msg del usuario. Un modelo solo
-// observa `Msg`; `AppMessage<Msg>` es lo que hace circular el bucle.
-type AppMessage<Msg> is User(Msg) | TermEvent(Event) | Tick(Instant) | Quit;
-
-fn run<M: Model>(initial: M) -> IoResult<()>    
+    fn handle_event(&self, event: Event) -> Maybe<Self.Msg>;
+    fn subscriptions(&self) -> Subscription<Self.Msg>;
+    fn on_quit(&mut self);
+};
 ```
 
-### Ejemplo {#example}
+- **Constructores de comandos** (funciones libres en `core.term.app`): `none()`, `perform(f)`, `task(fut)`, `batch(cmds)`, `sequence(cmds)`, `tick(delay, f)`, `quit()`.
+- **Constructores de suscripciones** (funciones libres en `core.term.app`, con alias donde los nombres colisionan con `Command`): `sub_none()`, `interval(period, f)`, `every(period, f)`, `once(delay, f)`, `sub_from_stream(stream)`, `sub_batch(subs)`.
+- **Puntos de entrada**:
+  - `run<M: Model>(model: M) -> IoResult<()>` — entrada síncrona que impulsa internamente el entorno de ejecución asíncrono.
+  - `run_async<M: Model>(model: M) -> IoResult<()>` — entrada asíncrona para incrustar junto con otros futuros mediante `select` o `join`.
+
+### Ejemplo completo de contador {#complete-counter-example}
 
 ```verum
-type Counter is { count: Int, running: Bool };
+mount core.io.{IoResult};
+mount core.term.*;
+mount core.term.app.{none, quit};
+
+type Counter is { count: Int };
 type Msg is Increment | Decrement | Quit;
 
 implement Model for Counter {
-    type Message = Msg;
+    type Msg = Msg;
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {
-            Msg.Increment => { self.count += 1; none() }
-            Msg.Decrement => { self.count -= 1; none() }
-            Msg.Quit      => { self.running = false; Command.exit() }
+            Msg.Increment => { self.count += 1; none() },
+            Msg.Decrement => { self.count -= 1; none() },
+            Msg.Quit      => quit(),
         }
     }
 
     fn view(&self, f: &mut Frame) {
-        let area = f.area();
-        Paragraph.new().text([Line.raw(&f"Count: {self.count}")])
-            .block(Block.new().title(&" counter ").borders(Borders.All))
-            .render(f, area);
+        let area = f.size();
+        let paragraph = Paragraph.new()
+            .text([Line.raw(f"Count: {self.count}")])
+            .block(Block.new().title(" counter ").borders(Borders.ALL));
+        f.render_widget(&paragraph, area);
     }
 
     fn handle_event(&self, e: Event) -> Maybe<Msg> {
         match e {
             Event.Key(k) => match k.code() {
-                KeyCode.Char('+') | KeyCode.Up   => Maybe.Some(Msg.Increment),
-                KeyCode.Char('-') | KeyCode.Down => Maybe.Some(Msg.Decrement),
-                KeyCode.Char('q') | KeyCode.Escape  => Maybe.Some(Msg.Quit),
+                KeyCode.Char('+') | KeyCode.Up     => Maybe.Some(Msg.Increment),
+                KeyCode.Char('-') | KeyCode.Down   => Maybe.Some(Msg.Decrement),
+                KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
                 _ => Maybe.None,
             },
             _ => Maybe.None,
@@ -624,140 +377,61 @@ implement Model for Counter {
     }
 }
 
-async fn main() {
-    run(Counter { count: 0, running: true }).await.expect("tui");
+fn main() -> IoResult<()> {
+    // Entrada síncrona; dentro de una `fn main` asíncrona utilice `run_async(Counter { count: 0 }).await`.
+    run(Counter { count: 0 })
 }
 ```
 
 ### Avisos interactivos (sin TUI) {#interactive-prompts-non-tui}
 
-Estos avisos interactivos síncronos leen eventos de teclado de la entrada
-estándar. En un aviso de selección, Arriba y Abajo (o `k` y `j`) recorren
-las opciones de forma cíclica. Espacio alterna un elemento en una selección
-múltiple. Intro acepta el índice resaltado o el conjunto de índices
-marcados en su orden original.
-
-Escape cancela. Una selección cancelada o vacía devuelve `Maybe.None` para
-`select` y una lista vacía para `multi_select`. Una lista de opciones vacía
-retorna antes de que se abra el terminal. En un aviso de confirmación,
-Intro acepta la respuesta predeterminada `false`.
+Los avisos síncronos en `core.term.app` leen eventos de teclado desde stdin (Arriba/Abajo o `k`/`j` recorren las opciones; Espacio alterna en `multi_select`; Intro acepta; Escape cancela devolviendo `Maybe.None` o una lista vacía; las opciones vacías retornan de inmediato sin abrir el terminal):
 
 ```verum
 mount core.term.app.{confirm, select, multi_select, input, password};
 
-confirm(message: Text)                        -> IoResult<Bool>
-select(message: Text, options: &List<Text>)   -> IoResult<Maybe<Int>>
-multi_select(message: Text, opts: &List<Text>) -> IoResult<List<Int>>
-input(message: Text)                          -> IoResult<Text>
-password(message: Text)                       -> IoResult<Text>
+// confirm(message: Text)                         -> IoResult<Bool>
+// select(message: Text, options: &List<Text>)    -> IoResult<Maybe<Int>>
+// multi_select(message: Text, opts: &List<Text>) -> IoResult<List<Int>>
+// input(message: Text)                           -> IoResult<Text>
+// password(message: Text)                        -> IoResult<Text>
 ```
 
-`core.shell.interactive` contiene una segunda familia con los mismos
-nombres y sin envoltorio `IoResult` — `confirm(prompt: &Text) -> Bool`,
-`select<T: Clone>(prompt: &Text, options: &[(Text, T)]) -> T`,
-`input_default`, `input_validated`, `input_required`. Importa una u otra;
-las formas de retorno difieren.
+`core.shell.interactive` define una familia independiente con nombres superpuestos y sin envoltorio `IoResult` — importe solo una familia en un mismo ámbito.
 
-### Enrutador y paleta de comandos — no incluidos {#router-and-command-palette-not-shipped}
-
-:::caution{title="No incluido"}
-`Router`, `Screen` y `CommandPalette` no forman parte del framework de
-terminal. Comprobado:
-
-```
-grep -rlE '^ *(public )?type (App|Router|Screen|CommandPalette)\b' \
-    core/term/ --include='*.vr' | wc -l          # 0
-```
-
-El `\b` es esencial: sin él el patrón también coincide con
-`public type AppMessage`, que SÍ está incluido, y el comando contradiría el
-recuadro del cual es evidencia.
-
-```
-```
-
-La búsqueda de declaraciones está acotada a `core/term/`. Otros módulos
-definen tipos distintos con nombres superpuestos: `core/net/weft/router.vr`
-proporciona un `Router` HTTP y `core/cli/runtime.vr` proporciona una `App`
-de línea de comandos. Ninguno proporciona navegación de terminal ni un
-constructor de paleta de comandos.
-
-La superficie incluida de la Capa 6 consta de las cinco reexportaciones de
-`core/term/app/mod.vr` — `grep '^public mount' core/term/app/mod.vr` — y
-nada más:
-
-    Model, AppMessage, run, run_async          el bucle Elm anterior
-    Command  + none/perform/task/batch/sequence/tick/quit
-    Subscription + none/interval/every/once/from_stream/batch
-    confirm, select, input, multi_select, password
-    SemanticZone, Politeness, write_semantic_zone
-
-Hoy en día, una aplicación multipantalla es un único `Model` cuyo estado
-mantiene la pantalla actual, con `handle_event` ramificando sobre ella.
+:::note{title="Aplicaciones multipantalla"}
+`core.term.app` no incluye un enrutador de pantallas dedicado ni un widget de paleta de comandos; represente la navegación multipantalla como un tipo suma en el estado de su `Model` y conmute sobre él dentro de `update`, `view` y `handle_event`.
 :::
 
-### Zonas de accesibilidad {#accessibility-zones}
+### Zonas semánticas OSC 133 (`core.term.app.accessibility`) {#osc-133-semantic-zones-core-term-app-accessibility}
 
-`write_semantic_zone` toma el ESCRITOR de escape y una zona — dos
-argumentos, no un fotograma y un área — y las zonas son zonas de shell
-OSC 133. No existen `Heading` ni `ListItem`; lo más cercano es
-`Region { role, label }`, que la declaración marca como extensión futura.
+`core.term.app` reexporta `SemanticZone`, `Politeness` y `write_semantic_zone(writer: &mut (dyn EscapeWriter), zone: SemanticZone) -> IoResult<()>`. Cuatro marcadores de conveniencia residen en `core.term.app.accessibility`:
 
-```verum
-type SemanticZone is
-    | Prompt                                  // OSC 133;A
-    | CommandInput                            // OSC 133;B
-    | CommandOutput                           // OSC 133;C
-    | CommandEnd { exit_code: Int }           // OSC 133;D
-    | Region { role: Text, label: Text }      // extensión futura
-    | Live { politeness: Politeness };        // futuro: regiones vivas
+| Auxiliar | Secuencia OSC 133 | Significado |
+| --- | --- | --- |
+| `mark_prompt_start(writer)` | `OSC 133;A` | Inicio del indicador de entrada (`SemanticZone.Prompt`) |
+| `mark_command_input(writer)` | `OSC 133;B` | Inicio de la entrada de comando (`SemanticZone.CommandInput`) |
+| `mark_command_output(writer)` | `OSC 133;C` | Inicio de la salida de comando (`SemanticZone.CommandOutput`) |
+| `mark_command_end(writer, exit_code)` | `OSC 133;D;<code>` | Finalización del comando (`SemanticZone.CommandEnd { exit_code }`) |
 
-type Politeness is Off | Polite | Assertive;
-```
-
-La superficie — `core/term/app/accessibility.vr` escribe el receptor como
-`&mut (dyn EscapeWriter)`:
-
-```text
-write_semantic_zone(writer: &mut (dyn EscapeWriter), zone: SemanticZone)
-    -> IoResult<()>
-
-// Los atajos con nombre, en el mismo archivo:
-mark_prompt_start(writer)     mark_command_input(writer)
-```
-
-La capa de renderizado emite marcadores OSC 133 conformes al estándar que
-pueden consumir shells, multiplexores de terminal y lectores de pantalla.
+`SemanticZone` también define `Region { role: Text, label: Text }` y `Live { politeness: Politeness }` (`Off`, `Polite`, `Assertive`).
 
 ---
 
-## Modismos transversales {#cross-cutting-idioms}
+## Estado {#status}
 
-### Renderizado diferencial {#differential-rendering}
-
-`Terminal.draw(|f| ...)` construye un nuevo `Frame`, calcula la diferencia
-respecto al fotograma anterior y emite únicamente las celdas modificadas.
-Permite animaciones fluidas sin parpadeo.
-
-### Composición de estilos {#style-composition}
-
-Los estilos son aditivos — `Style.new().fg(Color.Red).bold()` construye de
-forma incremental. `Style.reset()` lo limpia todo.
-
-### Disposición adaptable {#responsive-layout}
-
-```verum
-let layout = if area.width() > 120 {
-    TermLayout.horizontal().constraints(cs)
-} else {
-    TermLayout.vertical().constraints(cs)
-};
-```
-
----
+| Submódulo | Estado | Suite de conformidad |
+| --- | --- | --- |
+| `core.term.raw.escape` | **partial** | [core-tests/term/raw/escape](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/escape) |
+| `core.term.layout.constraint` | **partial** | [core-tests/term/layout/constraint](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/constraint) |
+| `core.term.style.color` | **regression-only** | [core-tests/term/style/color](https://github.com/verum-lang/verum/tree/main/core-tests/term/style/color) |
+| `core.term.{event, render, widget, app}` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
 
 ## Véase también {#see-also}
 
-- **[Primeros pasos → recorrido](/es/docs/getting-started/tour)** — ejemplo rápido de TUI.
-- **[async → flujos](/es/docs/stdlib/async)** — flujos de eventos.
-- **[sys → terminal en crudo](/es/docs/stdlib/sys)** — termios / kqueue de plataforma.
+- [Visión general y mapa de lectura de TUI](/es/docs/stdlib/term/overview) — guía completa multipágina, conceptos, recetas y referencias de API.
+- [Referencia de API — Framework de aplicación](/es/docs/stdlib/term/reference/api-app)
+- [Referencia de API — Widgets](/es/docs/stdlib/term/reference/api-widgets)
+- [Comparación con otros frameworks TUI](/es/docs/stdlib/term/comparisons)
+- [`core.async`](/es/docs/stdlib/async) — flujos asíncronos y temporizadores que respaldan `Command` y `Subscription`.
+- [`core.sys`](/es/docs/stdlib/sys) — interfaces de plataforma termios / WinCon por debajo de la Capa 0.

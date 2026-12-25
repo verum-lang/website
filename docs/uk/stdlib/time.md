@@ -1,26 +1,29 @@
 ---
 sidebar_position: 2
 title: time
-description: "Duration, Instant, SystemTime, Interval — монотонний та системний (стінний) час."
+description: "Duration, Instant, SystemTime, RFC 3339, cron, розбір тривалостей і юліанський день — монотонний та системний час."
 status: partial
 locale: "uk"
 canonicalId: "stdlib/time"
-canonicalSha256: "10476b3a9e632421"
+canonicalSha256: "99211e86116beeda"
 slug: "/uk/docs/stdlib/time"
 ---
 
-# `core.time` — Тривалості, моменти часу, таймери {#core-time-durations-instants-timers}
+# `core.time` — Тривалості, моменти часу, календарі {#core-time-durations-instants-calendars}
 
-Монотонний час (`Instant`), системний час (`SystemTime`), тривалості
-та інтервальні потоки.
+Монотонний час (`Instant`), системний час (`SystemTime`), знакові
+наносекундні тривалості (`Duration`), часові мітки RFC 3339, планування за
+POSIX crontab, людинозрозумілий розбір тривалостей та перетворення юліанського дня.
+`core.time` розташований у **Кільці 2 (`data`)**; повторювані таймери (`Interval` та
+`AsyncInterval`) живуть у [`core.async.interval`](/uk/docs/stdlib/async#timers)
+(Кільце 3), оскільки `AsyncInterval` реалізує `Stream`.
 
 | Файл | Вміст |
 |---|---|
-| `duration.vr` | `Duration` — проміжок часу |
+| `duration.vr` | `Duration` — знаковий наносекундний проміжок часу + постфіксні конструктори на `Int` |
 | `duration_parse.vr` | Парсер людинозрозумілих рядків тривалості (`"1h30m"`, `"500ms"`, ISO 8601 `"PT…"`) |
 | `instant.vr` | `Instant` — монотонна точка в часі |
-| `system_time.vr` | `SystemTime`, `SystemTimeError` |
-| `interval.vr` | `Interval`, `AsyncInterval` — потоки тіків |
+| `system_time.vr` | `SystemTime`, `SystemTimeError`, допоміжні функції епохи Unix (`now_unix_*`, `epoch_seconds`) |
 | `rfc3339.vr` | Парсер і форматувальник часових міток RFC 3339 |
 | `cron.vr` | 5-польний POSIX-парсер crontab та планувальник наступного спрацювання |
 | `julian.vr` | Перетворення юліанського дня ↔ Unix / григоріанський календар (Richards 1998) |
@@ -50,11 +53,10 @@ slug: "/uk/docs/stdlib/time"
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — проходить під інтерпретатором і покриває розбір людиночитаних тривалостей та ISO 8601 разом зі структурованими шляхами помилок; ширша валідація паритету з AOT відстежується окремо. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` та `Time.monotonic` використовують `core.intrinsics.runtime.time.monotonic_nanos`. Знакова арифметика та оборотні перетворення записів мають сфокусовані контрольні тести; сортування записів залишається зафіксованим. Годинник відлічується відносно процесу, тому контрольні тести віднімання мають починатися не з нуля. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — нормалізовані з переносом знакові `checked_add`/`checked_sub` зі збереженням `nanos ∈ [0, 1e9)`, семантика знакової шкали часу, де `Maybe.None` сигналізує переповнення `Int64`, а доепохові мітки часу залишаються валідними (узгоджено з `from_timestamp(-100)`), та нормалізація від'ємних вхідних значень через `floor` у `from_timestamp_millis`. Сортування записів залишається відомим обмеженням. |
-| `interval.vr` | **stable** | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — покриття інтерпретатором включає блокувальну інтеграцію `tick()` та обмеження від'ємного періоду. Живе асинхронне опитування потребує окремого покриття виконавцем. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — покриття інтерпретатором включає форматування в UTC і зі зміщеннями, евклідове розбиття днів до 1970 року та оборотний розбір. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — покриття інтерпретатором включає floor-семантику `decompose` та вирівнювання хвилин для моментів до епохи. |
 | `julian.vr` | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — чисті календарні перетворення на `Int`/`Float` проходять під інтерпретатором і покривають майже всі випадки під AOT. |
-| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — сфокусовані контрольні тести інтерпретатора покривають від'ємні тривалості сну, оборотні перетворення конструкторів/аксесорів живого годинника, обрамлення monotonic/Instant та блокування `Interval.tick()`, поведінку при пропущеному та нульовому періодах. |
+| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — сфокусовані контрольні тести інтерпретатора покривають від'ємні тривалості сну, оборотні перетворення конструкторів/аксесорів живого годинника та обрамлення monotonic/`Instant`. |
 
 Покриття інтерпретатором і нативне покриття є роздільними. Помодульні
 аудити фіксують незавершені нативні перевірки, включно зі шляхами байтових
@@ -80,15 +82,19 @@ slug: "/uk/docs/stdlib/time"
 Duration.new(secs: Int, nanos: Int) -> Duration
 ```
 
-| | |
-|---|---|
-| `Duration.from_secs(secs)` | |
-| `Duration.from_millis(ms)` | |
-| `Duration.from_micros(us)` | |
-| `Duration.from_nanos(ns)` | |
-| `Duration.from_secs_f64(f)` | |
-| `Duration.ZERO` | |
-| `Duration.MAX` | |
+| Конструктор | Короткий псевдонім | Значення |
+|---|---|---|
+| `Duration.zero()` | — | Тривалість нульової довжини (`0 нс`) |
+| `Duration.max_value()` | — | Максимальна представна знакова тривалість (`Int.max_value()` нс) |
+| `Duration.from_nanos(n)` | `Duration.nanos(n)` | `n` наносекунд (зі знаком) |
+| `Duration.from_micros(n)` | `Duration.micros(n)` | `n` мікросекунд (зі знаком) |
+| `Duration.from_millis(n)` | `Duration.millis(n)` | `n` мілісекунд (зі знаком) |
+| `Duration.from_secs(n)` | `Duration.secs(n)` | `n` секунд (зі знаком) |
+| `Duration.from_minutes(n)` | `Duration.mins(n)` | `n` хвилин (зі знаком) |
+| `Duration.from_hours(n)` | `Duration.hours(n)` | `n` годин (зі знаком) |
+| `Duration.from_days(n)` | — | `n` 24-годинних діб (зі знаком) |
+| `Duration.from_weeks(n)` | — | `n` 7-денних тижнів (зі знаком) |
+| `Duration.from_secs_f64(f)` | — | Дробові секунди, усічені в бік нуля до наносекунд |
 
 `Duration` є **знаковим**, і кожен конструктор зберігає знак:
 `Duration.from_nanos(-1).as_nanos()` дорівнює `-1`, а не нулю. Віднімання
@@ -97,9 +103,11 @@ Duration.new(secs: Int, nanos: Int) -> Duration
 `duration_parse.parse(&Text.from("-15m"))` означати п'ятнадцять хвилин
 назад, і це відповідає Go, Java та C++, а не Rust.
 
-Кожен конструктор має короткий псевдонім без префікса `from_` —
-`Duration.nanos(n)`, `.micros(n)`, `.millis(n)`, `.secs(n)` — і ці
-два написання позначають одну й ту саму функцію.
+`Duration.zero()` та `Duration.max_value()` є статичними методами (асоційованих
+констант `Duration.ZERO` або `Duration.MAX` немає). Короткі
+конструктори (`Duration.nanos`, `.micros`, `.millis`, `.secs`, `.mins`,
+`.hours`) делегують безпосередньо до того самого подання, що й їхні
+відповідники `from_*`.
 
 ### Літеральний цукор (на будь-якому цілому числі) {#literal-sugar-on-any-integer}
 
@@ -179,10 +187,16 @@ print(f"took {elapsed.as_millis()} ms");
 
 ```verum
 SystemTime.now() -> SystemTime
-SystemTime.UNIX_EPOCH                    // 1970-01-01T00:00:00Z
+SystemTime.UNIX_EPOCH() -> SystemTime    // 1970-01-01T00:00:00Z (статична функція)
+SystemTime.from_timestamp(secs: Int) -> SystemTime
+SystemTime.from_timestamp_millis(ms: Int) -> SystemTime
 
 t.duration_since(&earlier) -> Result<Duration, SystemTimeError>
+t.duration_since_epoch() -> Duration
 t.elapsed() -> Result<Duration, SystemTimeError>
+t.timestamp() -> Int                     // цілі секунди Unix
+t.timestamp_millis() -> Int              // мілісекунди Unix
+t.timestamp_nanos() -> Int               // наносекунди Unix
 t.checked_add(duration) -> Maybe<SystemTime>
 t.checked_sub(duration) -> Maybe<SystemTime>
 t + duration        t - duration
@@ -195,12 +209,14 @@ type SystemTimeError is
 err.duration() -> Duration         // зворотний інтервал; нуль для `Overflow`
 ```
 
+`core.time.system_time` також експортує вільні допоміжні функції для системних міток часу Unix: `now_unix_ns()`, `now_unix_us()`, `now_unix_ms()`, `now_unix_s()` та `epoch_seconds()` (псевдонім для `now_unix_s()`).
+
 ### Допоміжний приклад з епохою Unix {#unix-epoch-helper}
 
 ```verum
 let now = SystemTime.now();
-let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH)
-    .unwrap_or(Duration.ZERO)
+let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH())
+    .unwrap_or(Duration.zero())
     .as_millis();
 ```
 
@@ -228,57 +244,15 @@ sleep_until(instant).await
 
 ---
 
-## `Interval` — повторюваний таймер {#interval-repeating-timer}
+## Повторювані інтервали (`core.async.interval`) {#repeating-intervals-core-async-interval}
 
-Є два типи, і вибір неправильного — типова помилка: `Interval`
-**блокує потік виклику**, а `AsyncInterval` є потоком (`Stream`).
-
-```verum
-Interval.new(period: Duration) -> Interval        // перший тік після одного періоду
-Interval.immediate(period: Duration) -> Interval  // перший тік спрацьовує одразу
-
-iv.tick() -> Int          // БЛОКУЄ до наступного тіка; див. нижче
-iv.period() -> Duration
-iv.reset()                // наступний тік через повний період відтепер
-```
-
-`tick()` повертає **скільки періодів минуло**, зазвичай `1`. Повільний
-викликач, що пропустив тіки, отримує кількість пропущених періодів, на яку
-він відстав, а розклад просувається далі за них — тож інтервал не накопичує
-дрейф, а ви самі вирішуєте, що означає пропущений тік:
+`Interval` (блокувальний `tick() -> Int`) та `AsyncInterval` (`Stream` із `Item = ()`) живуть у **`core.async.interval`** (Кільце 3), а не в `core.time`, оскільки `AsyncInterval` залежить від `core.async.poll` і `core.async.stream`.
 
 ```verum
-let mut iv = Interval.new(1.secs());
-loop {
-    let missed = iv.tick() - 1;
-    if missed > 0 {
-        print(f"fell behind by {missed} tick(s)");
-    }
-    heartbeat();
-}
+mount core.async.interval.{Interval, AsyncInterval, interval, interval_ms};
 ```
 
-Перемикача `MissedTickBehavior` немає: значення, що повертається, є звітом,
-а надолуження є фіксованою політикою.
-
-### `AsyncInterval` — потокова форма {#asyncinterval-the-stream-form}
-
-```verum
-interval(period: Duration) -> AsyncInterval
-interval_ms(ms: Int) -> AsyncInterval
-AsyncInterval.new(period) -> AsyncInterval
-aiv.reset()
-```
-
-Він реалізує `Stream` з `Item = ()`, тому поєднується з комбінаторами
-потоків замість ручного виклику тіків:
-
-```verum
-interval(Duration.millis(100))
-    .take(5)
-    .for_each(|_| { print("tick"); })
-    .await;
-```
+Див. **[`core.async` → Таймери та інтервали](/uk/docs/stdlib/async#timers)** для повного довідника API та порівняльної таблиці між `core.async.interval.Interval`, `core.async.interval.AsyncInterval`, `core.async.timer.TimerInterval` і `core.async.stream.StreamInterval`.
 
 ---
 
@@ -487,7 +461,6 @@ public fn julian_from_mjd(mjd: Float64) -> Float64;
 |---|---|---|
 | `cron.vr` | Немає підтримки розширень vixie-cron (`@hourly`/`W`/`L`/`#n`). | Розбираються лише стандартні 5-польні вирази crontab POSIX. |
 | `rfc3339.vr` | Граничні перевірки порожньої дробової частки, усічення 10+ цифр дробової частки та зміщень поза діапазоном залишаються частковими. | За вимоги суворого відхилення валідуйте недовірені вхідні дані на межах. |
-| `interval.vr` | Живе асинхронне опитування `AsyncInterval.poll_next` потребує активного асинхронного виконавця. | Блокувальний `Interval.tick()` покрито напряму під інтерпретатором. |
 
 ## Див. також {#see-also}
 

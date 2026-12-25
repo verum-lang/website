@@ -1,55 +1,53 @@
 ---
 sidebar_position: 5
+title: "TLS 1.3 Record Layer (RFC 8446 §5)"
+description: "Äußeres Klartext-Framing, inneres Klartext-Padding, AEAD-Versiegelung und -Entsiegelung, Monotonie des Sequenzzählers sowie Reassemblierung von Handshake-Fragmenten."
+status: unverified
+status_detail: "Record-Framing, AeadState und HandshakeReassembler sind in core.net.tls13.record implementiert; core-tests/net/tls13/record/content_type ist in INVENTORY.md derzeit unverifiziert."
 locale: "de"
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "814922ff03a0554c"
+canonicalSha256: "517b77cb07d2653f"
 slug: "/de/docs/stdlib/net/tls/record-layer"
-title: "TLS 1.3 Record Layer (RFC 8446 §5)"
-description: "Äußeres Klartext-Framing, inneres Klartext-Padding, AEAD-Versiegelung und -Entsiegelung sowie Monotonie des Sequenzzählers."
 ---
 
 # TLS 1.3 Record Layer — RFC 8446 §5 {#tls-1-3-record-layer-rfc-8446-5}
 
-`core.net.tls13.record` implementiert die Record-Kapselung zwischen der Ausgabe
-von Handshake-Nachrichten und dem Netzwerk. Sie kennt zwei Trägerformate:
+`core.net.tls13.record` implementiert das Record-Framing zwischen
+TLS-1.3-Handshake-/Anwendungsnutzlasten und dem Transport-Stream. Es modelliert
+zwei RFC-8446-Trägerformate:
 
-- **TLSPlaintext** — unverschlüsselte Records (früher Handshake,
-  Dummy-ChangeCipherSpec zur Middlebox-Kompatibilität).
-- **TLSCiphertext** — AEAD-versiegelte Records nach der Schlüsselinstallation.
+- **`TlsPlaintext`** — unverschlüsselte Records (initiale Handshake-Flights und
+  Legacy-`ChangeCipherSpec`-Kompatibilitätsrecords).
+- **`TLSCiphertext`** — AEAD-geschützte Records, die nach Installation der
+  Traffic-Schlüssel von `AeadState` versiegelt und entsiegelt werden.
 
-## Äußerer Record (TLSPlaintext, §5.1) {#outer-record-tlsplaintext-5-1}
+## Äußerer Record (`TlsPlaintext`, §5.1) {#outer-record-tlsplaintext-5-1}
 
-```
-struct {
-    ContentType type;            ← u8, one of {20, 21, 22, 23}
-    ProtocolVersion legacy_record_version = 0x0303;
-    uint16 length;
-    opaque fragment[TLSPlaintext.length];
-} TLSPlaintext;
+```text
+TLSPlaintext {
+    ContentType     type;                      // u8 in {20, 21, 22, 23}
+    ProtocolVersion legacy_record_version;     // auf dem Wire immer 0x0303
+    uint16          length;
+    opaque          fragment[length];
+}
 ```
 
 `ContentType`-Codepoints (`core.net.tls13.record.content_type`):
 
-| Code | Name | Verwendung |
-|:---:|------|------------|
-| 0 | `Invalid` | Wird nie geschrieben; beim Empfang abgelehnt |
-| 20 | `ChangeCipherSpec` | Legacy-Dummy, §D.4 Middlebox-Kompatibilität |
-| 21 | `Alert` | Warnungen/fatale Alerts (RFC 8446 §6) |
-| 22 | `Handshake` | ClientHello, ServerHello, ... |
-| 23 | `ApplicationData` | Äußerer Typ aller verschlüsselten Records |
-| sonstige | `Unknown(UInt8)` | Unbekannter Wire-Codepoint |
+| Code | Variante | Verwendung |
+| :---: | --- | --- |
+| `0` | `Invalid` | Niemals geschrieben; bei Empfang abgelehnt |
+| `20` | `ChangeCipherSpec` | Legacy-Middlebox-Kompatibilität (§D.4) |
+| `21` | `Alert` | Warn- und fatale Alerts (RFC 8446 §6) |
+| `22` | `Handshake` | `ClientHello`, `ServerHello` und weitere Handshake-Nachrichten |
+| `23` | `ApplicationData` | Äußerer Record-Typ für alle verschlüsselten TLS-1.3-Records |
+| sonstige | `Unknown(UInt8)` | Nicht erkannter Wire-Codepoint |
 
-Konstanten: `legacy_record_version` ist auf der Leitung immer `0x0303` (der
-TLS-1.2-Sentinel — die tatsächliche Version wird über `supported_versions`
-ausgehandelt).
-
-Obergrenzen für Fragmentlängen in `core.net.tls13.record.plaintext`:
-`MAX_PLAINTEXT_SIZE = 16384` (2¹⁴) und `MAX_CIPHERTEXT_SIZE = 16640`
-(2¹⁴ + 256). `TlsPlaintext.encode` lehnt Fragmente größer als
-`MAX_PLAINTEXT_SIZE` mit `RecordEncodeError.FragmentTooLarge(Int)` ab.
-Die Felder von `TlsPlaintext` sind `public(in core.net)`, sodass
-Klartext-Records von den Handshake- und Sitzungsschichten innerhalb von
-`core.net` konstruiert werden:
+Längengrenzen in `core.net.tls13.record.plaintext`: `MAX_PLAINTEXT_SIZE = 16384`
+(2¹⁴) und `MAX_CIPHERTEXT_SIZE = 16640` (2¹⁴ + 256). `TlsPlaintext.encode`
+lehnt Fragmente oberhalb von `MAX_PLAINTEXT_SIZE` mit
+`RecordEncodeError.FragmentTooLarge(Int)` ab. Felder auf `TlsPlaintext`
+tragen die Sichtbarkeit `public(in core.net)`:
 
 ```verum
 public type TlsPlaintext is {
@@ -61,67 +59,56 @@ public type RecordEncodeError is
       FragmentTooLarge(Int);
 ```
 
-Byte-exaktes Layout für einen leeren Handshake-Record:
+Ein leerer `Handshake`-Record kodiert als der 5-Byte-Header `[0x16, 0x03, 0x03, 0x00, 0x00]`.
 
-```
-[0x16] [0x03 0x03] [0x00 0x00]
-  ^^   ^^^^^^^^^^^ ^^^^^^^^^^^
-  type legacy ver. length = 0
-```
+## Innerer Klartext (`TLSInnerPlaintext`, §5.2) {#inner-plaintext-tlsinnerplaintext-5-2}
 
-Siehe [`tls_plaintext_encode_kat`](#references).
+Verschlüsselte Records tragen außen stets den Inhaltstyp `ApplicationData` (`23`).
+Innerhalb des AEAD-Geheimtextes besitzt die entschlüsselte innere Nutzlast
+folgendes Layout:
 
-## Innerer Klartext (TLSInnerPlaintext, §5.2) {#inner-plaintext-tlsinnerplaintext-5-2}
-
-Nach der Schlüsselinstallation überträgt die Leitung Geheimtext; der
-entschlüsselte innere Datenblock hat folgende Struktur:
-
-```
-struct {
-    opaque     content[TLSPlaintext.length];
-    ContentType type;                          ← real type
-    uint8      zeros[length_of_padding];
-} TLSInnerPlaintext;
+```text
+TLSInnerPlaintext {
+    opaque      content[len];
+    ContentType type;                  // tatsächlicher innerer ContentType
+    uint8       zeros[padding_len];
+}
 ```
 
-Der *äußere* `ContentType` ist unabhängig vom inneren Typ immer
-`ApplicationData` (23). Nach der Entschlüsselung durchsucht
-`parse_inner_plaintext` nachgestellte Nullbytes rückwärts, um das eigentliche
-`ContentType`-Byte zu finden:
+`parse_inner_plaintext` scannt rückwärts über nachgestellte Null-Padding-Bytes,
+um den tatsächlichen `ContentType` zu finden:
 
 ```verum
-mount core.net.tls13.record.content_type.ContentType;
+mount core.net.tls13.record.content_type.{ContentType};
 mount core.net.tls13.record.plaintext.{
-    build_inner_plaintext, parse_inner_plaintext,
+    build_inner_plaintext, parse_inner_plaintext, RecordDecodeError,
 };
 
-fn roundtrip_inner() {
+fn roundtrip_inner() -> Result<(), RecordDecodeError> {
     let inner = build_inner_plaintext(
         &[0x41_u8, 0x42_u8],
         ContentType.ApplicationData,
         4,
     );
-    let (content_type, payload) = parse_inner_plaintext(inner.as_slice()).unwrap();
+    let (content_type, payload) = parse_inner_plaintext(inner.as_slice())?;
     assert(content_type is ContentType.ApplicationData);
     assert_eq(payload.len(), 2);
+    Result.Ok(())
 }
 ```
 
-Ablehnungsbedingungen (`RecordDecodeError` in `core.net.tls13.record.plaintext`):
+Fehlervarianten in `RecordDecodeError`:
 
-- **`RecordDecodeError.NoContentType`** — leerer oder vollständig aus Nullen
-  bestehender Datenblock (ausschließlich Padding; kein Nicht-Null-Byte für den
-  Inhaltstyp vorhanden).
-- **`RecordDecodeError.InvalidInnerType`** — reservierte Fehlervariante, wenn
-  der dekodierte innere Inhaltstyp `ContentType.Invalid` (`0`) ist.
+- `RecordDecodeError.NoContentType` — leerer oder vollständig genullter
+  entschlüsselter Puffer ohne Content-Type-Byte ungleich null.
+- `RecordDecodeError.InvalidInnerType` — dekodierter innerer Inhaltstyp ist
+  `ContentType.Invalid` (`0`).
 
-Siehe [`inner_plaintext_roundtrip`](#references).
+## AEAD-Versiegelung und -Entsiegelung (`AeadState`, §5.2–§5.3) {#aead-seal-and-open-aeadstate-5-2-5-3}
 
-## AEAD-Seal / -Open (§5.2) {#aead-seal-open-5-2}
-
-Ein richtungsbezogener `AeadState` hält den Traffic-Schlüssel, den statischen
-IV und den monoton steigenden Sequenzzähler (die Felder sind privat; Konstruktion
-über `AeadState.new(kind, key, iv)` und Abfrage des Zählers über `seq(&self)`):
+Jede Verkehrsrichtung besitzt einen `AeadState`, initialisiert über
+`AeadState.new(kind, key, iv)` (lesen Sie den Sequenzzähler über
+`seq(&self) -> UInt64`):
 
 ```verum
 public type AeadState is {
@@ -132,51 +119,30 @@ public type AeadState is {
 };
 ```
 
-Record-spezifische Nonce (§5.3):
+12-Byte-Nonce pro Record (§5.3):
 
-```
+```text
 nonce = iv XOR pad_left_64(seq, 12 bytes)
 ```
 
-`seq` wird in Big-Endian-Byte-Reihenfolge per XOR mit den *letzten 8 Bytes* von
-`iv` verknüpft; die ersten 4 Bytes von `iv` bleiben unverändert.
+`seq` wird in Big-Endian-Bytefolge in die letzten 8 Bytes von `iv` ge-XORt;
+die führenden 4 Bytes von `iv` bleiben unverändert.
 
 `AeadState.seal(&mut self, content: &[Byte], content_type: ContentType, padding_len: Int) -> Result<List<Byte>, Tls13RecordError>`:
 
-1. Gibt `Tls13RecordError.SequenceOverflow` zurück, wenn
-   `seq >= 0xFFFFFFFFFFFFFFFF_u64`.
-2. Erstellt den inneren Klartext (`content || content_type || zeros[padding_len]`).
-   Lehnt mit `Tls13RecordError.PlaintextTooLarge(inner.len())` ab, wenn
-   `inner.len() > MAX_PLAINTEXT_SIZE` (ein Record ohne Padding trägt daher
-   höchstens `MAX_PLAINTEXT_SIZE - 1` Inhaltsbytes).
-3. Berechnet AAD = 5-Byte-Außenheader `[23, 0x03, 0x03, ct_len_hi, ct_len_lo]`
-   mit `ct_len = inner.len() + tag_len`.
-4. Berechnet die Nonce wie oben beschrieben und versiegelt `inner` mit
-   `(key, nonce, aad)`.
-5. Erhöht `seq += 1` und gibt Außenheader + Geheimtext aus.
+1. Gibt `Tls13RecordError.SequenceOverflow` zurück, falls `seq >= 0xFFFFFFFFFFFFFFFF_u64`.
+2. Erstellt den inneren Klartext (`content || content_type || zeros[padding_len]`). Gibt `Tls13RecordError.PlaintextTooLarge(inner.len())` zurück, falls `inner.len() > MAX_PLAINTEXT_SIZE` (ein ungepaddeter Record fasst höchstens `MAX_PLAINTEXT_SIZE - 1` Inhaltsbytes).
+3. Bildet den 5-Byte-Außenheader `[23, 0x03, 0x03, ct_len_hi, ct_len_lo]` (`ct_len = inner.len() + tag_len`) als AAD.
+4. Versiegelt `inner` unter `(key, nonce, aad)`, erhöht `seq += 1` und gibt `header || ciphertext` zurück.
 
 `AeadState.open(&mut self, record: &[Byte]) -> Result<(ContentType, List<Byte>), Tls13RecordError>`:
 
-1. Lehnt mit `SequenceOverflow` ab, wenn `seq >= 0xFFFFFFFFFFFFFFFF_u64`, und
-   mit `CiphertextTooShort`, wenn `record.len() < 5 + tag_len`.
-2. Erfordert den äußeren Typ `ApplicationData` (andernfalls `BadContentType`).
-   Prüft, dass die 16-Bit-Headerlänge `ct_len <= MAX_CIPHERTEXT_SIZE` und
-   `record.len() == 5 + ct_len` gilt (andernfalls `CiphertextTooShort`).
-3. Leitet die Nonce aus dem statischen IV und der aktuellen Sequenznummer ab und
-   authentifiziert den Geheimtext mit dem 5-Byte-Außenheader als AAD. Ein
-   ungültiges Tag oder ein falscher Schlüssel gibt
-   `Tls13RecordError.AeadFailure` zurück und lässt `seq` unverändert.
-4. Nach erfolgreicher Authentifizierung wird `seq += 1` erhöht und der innere
-   Inhaltstyp samt Nutzlast geparst. Ein fehlerhafter innerer Klartext liefert
-   nach dem Inkrement `Tls13RecordError.InnerPlaintextMalformed`.
+1. Lehnt mit `SequenceOverflow` beim Maximum von `UInt64` ab oder mit `CiphertextTooShort`, falls `record.len() < 5 + tag_len`.
+2. Verlangt den äußeren Typ `ApplicationData` (sonst `BadContentType`), `ct_len <= MAX_CIPHERTEXT_SIZE` und `record.len() == 5 + ct_len` (sonst `CiphertextTooShort`).
+3. Prüft das AEAD-Tag unter Verwendung des 5-Byte-Außenheaders als AAD; bei Tag-Fehler wird `Tls13RecordError.AeadFailure` zurückgegeben, ohne `seq` zu erhöhen.
+4. Erhöht `seq += 1` und entfernt inneres Padding/Typ; fehlerhafter innerer Klartext liefert `Tls13RecordError.InnerPlaintextMalformed`.
 
-Der Monotonie-Vertrag des Sequenzzählers wird in
-[`v8_aead_seq_theorem`](#references) geprüft.
-
-## Fehlerkatalog {#error-catalogue}
-
-Binden Sie `Tls13RecordError` aus `core.net.tls13` (oder `core.net.tls13.record`)
-ein, um Fehler der Record-Schicht auszuwerten:
+## Fehlerkatalog (`Tls13RecordError`) {#error-catalogue-tls13recorderror}
 
 ```verum
 public type Tls13RecordError is
@@ -188,23 +154,16 @@ public type Tls13RecordError is
     | InnerPlaintextMalformed;
 ```
 
-- `SequenceOverflow` — der Sequenzzähler hat das `UInt64`-Maximum (`2⁶⁴ − 1`)
-  erreicht; der Aufrufer muss neue Schlüssel aushandeln (Rekey) oder die
-  Verbindung schließen.
-- `AeadFailure` — die Tag-Prüfung schlug fehl, die Schlüssellänge passte nicht
-  zu `AeadKind` oder die Chiffrenfamilie wird zum Versiegeln/Entsiegeln nicht
-  unterstützt. Sowohl Manipulations- als auch Falschschlüsselfälle sind in
-  [`aead_state_roundtrip`](#references) abgedeckt.
-- `PlaintextTooLarge(Int)` — die Länge des inneren Klartexts hat
-  `MAX_PLAINTEXT_SIZE` überschritten.
-- `CiphertextTooShort` — Record kürzer als `5 + tag_len`, Längenfeld über
-  `MAX_CIPHERTEXT_SIZE` oder Abweichung zwischen äußerer Länge und Pufferlänge.
-- `BadContentType` — der äußere Typ des empfangenen Records nach der
-  Schlüsselinstallation ist ungleich `ApplicationData`.
-- `InnerPlaintextMalformed` — die authentifizierte Nutzlast enthielt keinen
-  gültigen inneren `ContentType`.
+| Variante | Ursache |
+| --- | --- |
+| `SequenceOverflow` | Sequenzzähler hat `2⁶⁴ − 1` erreicht; Aufrufer muss Schlüssel erneuern (`KeyUpdate`) oder schließen |
+| `AeadFailure` | AEAD-Tag-Prüfung fehlgeschlagen, Schlüssellänge passte nicht zu `AeadKind` oder nicht unterstützte Chiffrenfamilie |
+| `PlaintextTooLarge(Int)` | Innerer Klartext überschritt `MAX_PLAINTEXT_SIZE` (`16384`) |
+| `CiphertextTooShort` | Record kürzer als `5 + tag_len`, Länge über `MAX_CIPHERTEXT_SIZE` oder Abweichung der äußeren Länge |
+| `BadContentType` | Äußerer Record-Typ war nach Aktivierung der Verschlüsselung nicht `ApplicationData` (`23`) |
+| `InnerPlaintextMalformed` | Authentifizierter Klartext enthielt keinen gültigen inneren `ContentType` |
 
-## AEAD-Chiffrenfamilien {#aead-cipher-families}
+## AEAD-Chiffrenfamilien (`AeadKind`) {#aead-cipher-families-aeadkind}
 
 ```verum
 public type AeadKind is
@@ -216,43 +175,18 @@ public type AeadKind is
     | Unknown;
 ```
 
-`AeadKind` stellt `key_len()`, `iv_len()` (immer `12`) und `tag_len()` (`8` für
-`Aes128Ccm8`, sonst `16`) bereit; siehe [`aead_kind_sizes`](#references).
-`AeadState.seal` und `AeadState.open` implementieren `Aes128Gcm`, `Aes256Gcm`
-und `ChaCha20Poly1305`; `Aes128Ccm`, `Aes128Ccm8` und `Unknown` werden für die
-Cipher-Suite-Diagnose geparst und liefern `Tls13RecordError.AeadFailure`, wenn
-sie an `seal` oder `open` übergeben werden.
+`AeadKind` stellt `key_len()`, `iv_len()` (`12`) und `tag_len()` (`8` für
+`Aes128Ccm8`, sonst `16`) bereit. `AeadState.seal` und `AeadState.open` führen
+`Aes128Gcm`, `Aes256Gcm` und `ChaCha20Poly1305` aus; `Aes128Ccm`, `Aes128Ccm8`
+und `Unknown` liefern `Tls13RecordError.AeadFailure`.
 
-## Fragmentierung (§5.1) {#fragmentation-5-1}
+## Fragmentierung und Handshake-Reassemblierung (`record.fragment`) {#fragmentation-and-handshake-reassembly-record-fragment}
 
-`core.net.tls13.record.fragment` bietet zwei Hilfsbausteine:
+- `seal_all(aead: &mut AeadState, content_type: ContentType, data: &[Byte]) -> Result<List<Byte>, Tls13RecordError>` — zerlegt `data` in Stücke und versiegelt jedes Stück ohne Padding (ein leerer Slice erzeugt null Bytes und lässt `seq` unverändert). Da `AeadState.seal` nach dem Anhängen des 1-Byte-`ContentType` `inner.len() <= MAX_PLAINTEXT_SIZE` erzwingt, lösen Stücke von vollen `MAX_PLAINTEXT_SIZE` Bytes `PlaintextTooLarge` aus.
+- `HandshakeReassembler` — puffert entschlüsselte `Handshake`-Record-Fragmente über `push(&mut self, bytes: &[Byte])`, meldet die gepufferte Länge über `buffered(&self) -> Int` und extrahiert vollständige, 4-Byte-gerahmte Handshake-Nachrichten über `take_next(&mut self) -> Maybe<List<Byte>>`.
 
-- `seal_all(aead: &mut AeadState, content_type: ContentType, data: &[Byte]) -> Result<List<Byte>, Tls13RecordError>` —
-  teilt `data` in Blöcke von bis zu `MAX_PLAINTEXT_SIZE` Bytes auf und
-  versiegelt jeden ohne Padding (ein leeres Slice erzeugt null Bytes und erhöht
-  `seq` nicht). Beachten Sie, dass `AeadState.seal` nach dem Anhängen des
-  1-Byte-`ContentType` prüft, ob `inner.len() <= MAX_PLAINTEXT_SIZE` gilt; ein
-  einzelner Record ohne Padding fasst daher bis zu `MAX_PLAINTEXT_SIZE - 1`
-  Inhaltsbytes, und Blöcke mit vollen `MAX_PLAINTEXT_SIZE` Bytes lösen
-  `PlaintextTooLarge` aus.
-- `HandshakeReassembler` — puffert geöffnete Nutzlasten von `Handshake`-Records
-  über `push(&mut self, bytes: &[Byte])`, meldet die gepufferte Länge über
-  `buffered(&self) -> Int` und liefert vollständige 4-Byte-gerahmte
-  Handshake-Nachrichten (1-Byte-Typ + 24-Bit-Big-Endian-Länge + Body) über
-  `take_next(&mut self) -> Maybe<List<Byte>>`.
+## Siehe auch {#see-also}
 
-Siehe [`fragment_reassembler`](#references) und
-[`seal_all_fragmenting`](#references).
-
-## Referenzen {#references}
-
-- `vcs/specs/L2-standard/net/tls13/tls_plaintext_encode_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/inner_plaintext_roundtrip.vr`
-- `vcs/specs/L2-standard/net/tls13/aead_state_roundtrip.vr`
-- `vcs/specs/L2-standard/net/tls13/aead_kind_sizes.vr`
-- `vcs/specs/L2-standard/net/tls13/content_type_roundtrip.vr`
-- `vcs/specs/L2-standard/net/tls13/fragment_reassembler.vr`
-- `vcs/specs/L2-standard/net/tls13/seal_all_fragmenting.vr`
-- `vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr`
-- `vcs/specs/L2-standard/net/tls13/alert_roundtrip.vr`
-- `vcs/specs/L2-standard/net/tls13/alert_close_notify.vr`
+- [`core.net.tls13`-Überblick](/de/docs/stdlib/net/tls/) — Modulkarte und Konformitätsstatus.
+- [Schlüsselableitung](/de/docs/stdlib/net/tls/keyschedule) — Ableiten von Schlüsseln und IVs für `AeadState`.
+- [`core.net.tls`](/de/docs/stdlib/net#tls-transport) — `TlsStream` und Linux-kTLS-Offload (`enable_ktls`).

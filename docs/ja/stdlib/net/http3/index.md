@@ -1,58 +1,66 @@
 ---
 sidebar_position: 1
-title: "core.net.h3 — HTTP/3 + QPACK"
-description: "純粋 Verum 実装の HTTP/3（RFC 9114）+ QPACK（RFC 9204）+ 拡張優先度（RFC 9218）— core.net.quic トランスポート上のクライアントおよびサーバーファサードです。"
+title: "core.net.h3 & core.net.http3 — HTTP/3 + QPACK"
+description: "QUIC 上の純粋 Verum 実装の HTTP/3（RFC 9114）、QPACK（RFC 9204）、拡張優先度（RFC 9218）、サーバープッシュ、ストリーミング、および WebTransport。"
+status: partial
+status_detail: "core.net.h3.error と core.net.http3.qpack はインタプリタ下で stable です。アンブレラの net/h3 および net/http3 スイートは対象を絞った AOT チェック付きで partial であり、細分化された QPACK、優先度、フレーム、およびプッシュの各サブスイートは未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "81a44d8a5e5e26ed"
+canonicalSha256: "a962daa3af252992"
 slug: "/ja/docs/stdlib/net/http3"
 ---
 
-# `core.net.h3` — HTTP/3 + QPACK {#core-net-h3-http-3-qpack}
+# `core.net.h3` & `core.net.http3` — HTTP/3 + QPACK {#core-net-h3-core-net-http3-http-3-qpack}
 
-HTTP/3、QPACK ヘッダー圧縮、および拡張優先度スキームの純粋 Verum 実装です。
+Verum の純粋 Verum 製 HTTP/3 スタック（`core/rings.toml` における **Ring 5 — domain**）は、[`core.net.quic`](/ja/docs/stdlib/net/quic/) 上に HTTP/3、QPACK ヘッダー圧縮、拡張優先度、サーバープッシュ、ストリーミングレスポンスライター、および WebTransport を実装します。
+
+## 仕様との整合性 {#specification-alignment}
 
 | 仕様 | タイトル | スコープ |
-|------|----------|----------|
-| [RFC 9114](https://datatracker.ietf.org/doc/html/rfc9114) | HTTP/3 | フレーム層、SETTINGS、ストリーム、リクエスト、レスポンス |
-| [RFC 9204](https://datatracker.ietf.org/doc/html/rfc9204) | QPACK: Field Compression for HTTP/3 | 静的＋動的テーブル、エンコーダおよびデコーダ状態 |
-| [RFC 9218](https://datatracker.ietf.org/doc/html/rfc9218) | Extensible Prioritization Scheme for HTTP | `priority` ヘッダー / `PRIORITY_UPDATE` フレーム |
-| [RFC 7541 App B](https://datatracker.ietf.org/doc/html/rfc7541) | ハフマンテーブル | QPACK 文字列エンコーディングで再利用 |
+| --- | --- | --- |
+| [RFC 9114](https://datatracker.ietf.org/doc/html/rfc9114) | HTTP/3 | フレームコーデック、`SETTINGS`、単方向制御／プッシュストリーム、リクエスト、レスポンス、サーバープッシュ |
+| [RFC 9204](https://datatracker.ietf.org/doc/html/rfc9204) | QPACK: Field Compression for HTTP/3 | 99 エントリ静的テーブル、動的テーブル、プレフィックス付き整数、エンコーダ／デコーダストリーム、フィールドセクション |
+| [RFC 9218](https://datatracker.ietf.org/doc/html/rfc9218) | Extensible Prioritization Scheme for HTTP | `priority` ヘッダ、`PRIORITY_UPDATE` フレーム、`H3Priority` 順序付け |
+| [RFC 7541 App B](https://datatracker.ietf.org/doc/html/rfc7541) | Huffman table | HPACK と QPACK で共有される正規ハフマンコーデック |
 
-`core.net.h3` は [`core.net.quic`](/ja/docs/stdlib/net/quic/) の上で、RFC 9114 フレームコーデック、RFC 9204 QPACK コーデック、RFC 9218 優先度、およびプロトコル状態機械を提供します。これと並行して、`core.net.http3` は `core.net.quic.{QuicConnection, QuicListener, QuicStream}` の上に直接構築された純粋 Verum のライブランタイム `Http3Client` および `Http3Server` をエクスポートし、ヘッダー圧縮には `core.net.h3.qpack` を再利用します。QUIC 層がストリームを提供し、その内部を HTTP/3 フレームが流れ、QPACK は RFC の規定どおり各方向ごとに一対の予約済み単方向ストリームを使用します。
+## `core.net.h3` と `core.net.http3` {#core-net-h3-vs-core-net-http3}
+
+HTTP/3 スタックは協調する 2 つの名前空間に分かれています：
+
+- **`core.net.h3`** は **sans-I/O プロトコルエンジン** です：RFC 9114 ワイヤフレーム（`H3Frame`）、`H3Settings`、`H3Connection` 状態機械、`H3Request`/`H3Response`、完全な QPACK コーデック（`static_table`、`dynamic_table`、`integer`、`huffman`、`instructions`、`encoder`、`decoder`、`session`）、RFC 9218 優先度（`H3Priority`）、サーバープッシュ（`PushEmitter`）、バックプレッシャー付きストリーミング（`H3DataSink`/`H3StreamingResponse`）、WebTransport セッションプリミティブ（`WtSession`）、および型付きプロトコルファサード（`H3Client`/`H3Server`）。
+- **`core.net.http3`** は、`core.net.h3` および `core.net.quic.{QuicConnection, QuicListener, QuicStream}` の上に直接構築された**ライブ QUIC ランタイム層** です：`Http3Client`、`Http3Server`、`Http3Request`、`Http3Response`、`Http3RequestHandle`、`ALPN = "h3"`、および HTTP/2 の `HeaderField` 値を受け取る `QpackEncoder`/`QpackDecoder` アダプタをエクスポートします。
+
+実際の QUIC ネットワーク接続を開く場合は `core.net.http3.{Http3Client, Http3Server}` を使用してください。カスタムトランスポートを駆動する場合、決定論的テストを行う場合、または `core.net.weft.{h3, http3}` のようなプロキシやフレームワーク内に HTTP/3 と QPACK コーデックを組み込む場合は `core.net.h3.*` を直接使用してください。
 
 ## モジュールマップ {#module-map}
 
-| 関心事 | モジュール | 主要な型 |
-|--------|------------|----------|
-| フレーム層（DATA / HEADERS / SETTINGS / CANCEL_PUSH / …） | `core.net.h3.frame` | `H3Frame`, `H3FrameError` |
-| 設定 | `core.net.h3.settings` | `H3Settings`, `H3SettingsId` |
-| リクエスト / レスポンス | `core.net.h3.request` | `H3Request`, `H3Response`, `H3Method` |
-| クライアントファサード | `core.net.h3.client` | `H3Client`, `ClientOptions`, `H3ClientError` |
-| サーバーファサード | `core.net.h3.server` | `H3Server`, `ServerOptions`, `H3Handler`, `H3ServerError` |
-| 接続ドライバ | `core.net.h3.connection` | `H3Connection`, `new_client`, `new_server`, `on_bidi_stream` |
-| 優先度（RFC 9218） | `core.net.h3.priority` | `Priority`, `Urgency`, `Incremental` |
-| QPACK エンコーダ | `core.net.h3.qpack.encoder` | `encode_field_section` |
-| QPACK デコーダ | `core.net.h3.qpack.decoder` | `decode_field_section`, `QpackHeaderField` |
-| QPACK 静的テーブル（99 エントリ） | `core.net.h3.qpack.static_table` | `STATIC_TABLE_SIZE`, `get`, `find` |
-| QPACK 動的テーブル | `core.net.h3.qpack.dynamic_table` | `DynamicTable`, 容量 + 追い出し |
-| ハフマン符号（RFC 7541 App B） | `core.net.h3.qpack.huffman` | `encode`, `decode`, 正規テーブル |
-| エラー | `core.net.h3.error` | `H3Error`, `H3ErrorCode` |
+| 関心事 | モジュール | 主な型と関数 |
+| --- | --- | --- |
+| フレームコーデック | `core.net.h3.frame` | `H3Frame`, `H3FrameError`, `UniStreamType`, `encode_frame`, `decode_frame` |
+| 設定 | `core.net.h3.settings` | `H3Settings`, `defaults`, `with_field_section_limit`, `from_entries`, `to_entries` |
+| リクエスト／レスポンス | `core.net.h3.request` | `H3Request`, `H3Response`, `H3Method`, `parse_request_from_fields`, `parse_response_from_fields` |
+| 接続状態機械 | `core.net.h3.connection` | `H3Connection`, `H3Role`, `H3Phase`, `StreamWrite`, `new_client`, `new_server`, `on_bidi_stream`, `on_uni_stream` |
+| 優先度 (RFC 9218) | `core.net.h3.priority` | `H3Priority`, `PriorityUpdate`, `PriorityUpdateTarget`, `PriorityParseError`, `parse_header`, `encode_header` |
+| サーバープッシュ (RFC 9114 §4.6) | `core.net.h3.push` | `PushEmitter`, `PushReservation`, `PushError`, `PUSH_STREAM_TYPE` |
+| ストリーミングボディ | `core.net.h3.streaming` | `H3DataSink`, `H3DataDrain`, `H3StreamWriter`, `H3StreamingResponse`, `BytesWriter`, `CallbackWriter` |
+| WebTransport | `core.net.h3.webtransport` | `SessionId`, `WtConnectRequest`, `WtSession`, `WtBidirectional`, `WtUnidirectional`, `WebTransportHandler` |
+| QPACK エンコーダ／デコーダ | `core.net.h3.qpack.{encoder, decoder}` | `encode_field_section`, `decode_field_section`, `QpackHeaderField` |
+| QPACK セッション | `core.net.h3.qpack.session` | `QpackSession`, `QpackProgress` |
+| QPACK テーブル | `core.net.h3.qpack.{static_table, dynamic_table}` | `STATIC_TABLE_SIZE` (`99`), `get`, `find`, `DynamicTable`, `DynEntry` |
+| QPACK ワイヤプリミティブ | `core.net.h3.qpack.{instructions, integer, huffman}` | エンコーダ／デコーダストリーム命令、RFC 9204 §4.1.1 プレフィックス付き整数、RFC 7541 §B ハフマン |
+| プロトコルファサード | `core.net.h3.{client, server}` | `H3Client`, `ClientOptions`, `H3Server`, `ServerOptions`, `H3Handler` |
+| エラー | `core.net.h3.error` | `H3Error`, `H3ErrorCode` (`H3_NO_ERROR` .. `H3_VERSION_FALLBACK`、QPACK コード `0x0200`–`0x0202`) |
 | ライブ QUIC ランタイムクライアント | `core.net.http3.client` | `Http3Client`, `Http3Response` |
 | ライブ QUIC ランタイムサーバー | `core.net.http3.server` | `Http3Server`, `Http3Request`, `Http3RequestHandle` |
-| ランタイム HTTP/3 フレーミング & QPACK | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `QpackEncoder`, `QpackDecoder`, `Http3Error` |
+| ランタイムアダプタ | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `QpackEncoder`, `QpackDecoder`, `Http3Error`, `Http3ErrorCode` |
 
-## リクエストとレスポンスのデータ {#request-and-response-data}
+## リクエストおよびレスポンスデータ {#request-and-response-data}
 
-`H3Request.get(authority, path)` および `H3Request.post(authority, path, body)` はリクエストを構築します。フィールドを追加するには `with_header(name, value)` を呼び出します。返される `H3Response` は、ステータス、順序付きヘッダー、ボディのバイト列、およびトレーラーを公開します。各 `QpackHeaderField` は公開フィールド `name` と `value` を持ちます。同じ名前が繰り返された場合も挿入順序が保持されます。
-
-`H3Request.body_bytes()` はペイロードを借用します。`into_parts()` でリクエストを消費すると、メソッド、スキーム、authority、リクエストターゲット、通常フィールド、ボディがこの順序で得られます。Weft はターゲットを最初の `?` で分割します。ターゲット `/cogs` と `/cogs?` はそれぞれ、クエリなしと空のクエリを生成します。HTTP/3 の authority が `host` 値を提供します。その他の重複ヘッダーフィールドも順序を保ちます。拡張メソッド `TRACE` は `Method.Trace` にマップされ、未サポートのメソッドは `WeftError.MethodNotAllowed` を返します。
-
-レスポンスで重複フィールドを指定するには、各値を `Headers` に追加して `Response.with_headers(headers)` へ渡します。Weft の変換はステータス、順序付きフィールド、およびボディを保持します。macOS では、ネイティブコンパイラは制御フローをまたいでパック済み配列を読み取る変換を拒否しますが、インタプリタでは同じ変換が実行できます。
+`H3Request.get(authority, path)` と `H3Request.post(authority, path, body)` がリクエストを構築し、`.with_header(name, value)` が挿入順でフィールドを追記します。各 `QpackHeaderField` は公開フィールド `name` と `value` を公開しています。`H3Request.body_bytes()` はペイロードを借用し、`into_parts()` はリクエストを消費して `(method, scheme, authority, target, headers, body)` を返します。
 
 ```verum
-mount core.net.h3.request.H3Response;
-mount core.net.h3.qpack.QpackHeaderField;
+mount core.net.h3.request.{H3Response};
+mount core.net.h3.qpack.{QpackHeaderField};
 
 fn example_response() -> H3Response {
     let mut response = H3Response.status(404_u16)
@@ -65,83 +73,75 @@ fn example_response() -> H3Response {
 }
 ```
 
-`H3Connection.send_response(stream_id, &response)` は、先頭に `:status` を含む HEADERS フレーム、ボディが空でない場合は DATA フレーム、トレーラーが空でない場合は 2 つ目の HEADERS フレームをキューに入れます。キューに入れられた書き込みには FIN が付随します。エンコード済みのストリームバイト列を取り出すには `drain_outbound()` を呼び出します。
+`H3Connection.send_response(stream_id, &response)` は、`:status` で始まる `HEADERS` フレーム、非空ペイロード用の `DATA` フレーム、および非空トレイラー用の `FIN` 付き後続 `HEADERS` フレームをキューに入れます。`drain_outbound()` と `StreamWrite.into_parts()` を呼び出して `(stream_id, bytes, fin)` を取り出してください。ピアはバイト列をインクリメンタルに配信する場合があり、`take_request()` と `take_response(stream_id)` は `FIN` 後に完了済みメッセージを一度返します。情報提供 `1xx` レスポンスは最終レスポンスのためにストリームを開いたまま保持し、初期 `HEADERS` 前の `DATA` やフレーム途中の `FIN` はプロトコルエラーを返します。
 
-各送信側 `StreamWrite` に対して `into_parts()` を呼び出すと、ストリーム ID、バイト列、FIN フラグを取得できます。ピアはフレームを 1 バイトずつ受信できます。`take_request()` と `take_response(stream_id)` は、FIN 後に完了したメッセージを 1 度だけ引き渡します。情報レスポンス（1xx）は最終レスポンスのためにストリームを開いたままにします。レスポンスのトレーラーフィールドは初期ヘッダーとは別に保持されます。初期ヘッダーより前の DATA、および不完全なフレーム途中での FIN はエラーとなります。これらの送受信パスはインタプリタで実行されますが、macOS ではネイティブコンパイルがハフマンデコーダの固定サイズ作業配列の箇所で停止します。
+Weft（`core.net.weft.h3_conversion`）へブリッジする際、ターゲットは最初の `?` で分割され（クエリなしの `/cogs` と空クエリの `/cogs?` を区別）、authority は `host` にマップされ、重複ヘッダは順序を保持し、`TRACE` は `Method.Trace` にマップされ、未認識のメソッドは `WeftError.MethodNotAllowed` を返します。
 
-## 接続設定とトランスポート {#connection-settings-and-transport}
+:::note{title="macOS ネイティブコンパイラの注意点"}
+HTTP/3 レスポンス変換および QPACK ハフマンデコードパスはインタプリタで動作します。ネイティブ macOS AOT コンパイルでは現在、Weft 変換内の制御フローをまたいだパック配列読み取りとハフマンデコーダの固定サイズ作業配列が拒否されます。
+:::
 
-`H3Settings.defaults()` はフィールドセクションサイズの制限を未指定のままにします。ゼロを含む有限の上限を広告するには、`with_field_section_limit(maximum)` を使用してください。得られた設定を `ClientOptions.with_settings` または `ServerOptions.with_settings` へ渡します。接続は制御ストリームの最初のフレームにこれらを書き込みます。[HTTP/3 フレーム](/ja/docs/stdlib/net/http3/frames) を参照してください。
+## 接続設定とトランスポートファサード {#connection-settings-and-transport-facades}
 
-HTTP/3 接続ドライバは QUIC ストリームのバイト列を受け付け、送信書き込みをキューに積みます。高レベルクライアントはピアを名前解決して HTTP/3 状態を構築します。しかしそのトランスポート読み取りは空のバッチを返し、書き込みはバッチを破棄するため、このファサード経由のリクエストはネットワーク応答を受信しません。`H3Server.bind` は UDP エンドポイントを開き、無効なアドレスや使用中のポートに対してはバインドエラーを返します。利用可能なポートを要求するにはポート 0 を渡し、`local_addr()` でバインドされたアドレスを読み取り、`close().await` で解放します。完了した各リクエストにつきハンドラが 1 回呼び出されます。サーバーは認証済み QUIC ストリームからボディを読み取り、同じストリーム上でレスポンスのヘッダーとボディを送信します。リスナーは、それを所有するタスクがキャンセルされるとソケットを解放します。
+- `H3Settings.defaults()` は `MAX_FIELD_SECTION_SIZE`（`0x06`）を省略します。明示的な上限（`0` を含む）を通知するには `with_field_section_limit(max)` を呼び出してください。設定は `ClientOptions.with_settings` または `ServerOptions.with_settings` に渡します。
+- `core.net.h3` では、`H3Server.bind` が実際の UDP エンドポイントを開き（`port 0` はエフェメラルポートを割り当て、`local_addr()` で確認し、`close().await` で解放）、完了した各リクエストをクロージャ（`run`）または `H3Handler.serve`（`run_with`）にディスパッチします。これに対し、`core.net.h3.client.H3Client` は現在スタブのトランスポート読み書きペアを配線しています — UDP 経由のライブ QUIC クライアント I/O には **`core.net.http3.Http3Client`** を使用してください。
+- どちらのクライアントコンストラクタもホストを含む HTTPS URL を検証し（デフォルトポート `443`、角括弧付き IPv6 リテラルを処理、`:authority` から userinfo とパスを除去）、ピア解決前にセッションチケットの許容量を超える再開早期データ（early data）を拒否します。
 
-どちらのクライアントコンストラクタもホストを含む HTTPS URL を要求します。authority でポートが省略された場合はポート 443 を使用し、明示的なポートは HTTP authority 内に保持します。角括弧付き IPv6 リテラルはローカルでパースされます。ユーザー情報とリクエストパスは authority から除外されます。再開（resumed）コンストラクタは、ピアを名前解決する前にチケットの許容量を超えるアーリーデータを拒否します。
+## QPACK (`core.net.h3.qpack` & `core.net.http3.qpack`) {#qpack-core-net-h3-qpack-core-net-http3-qpack}
 
-高レベルクライアントは `get(path)`、`post(path, content_type, body)`、および `send(&request)` を公開します。サーバーは `run(handler)` でクロージャを受け取るか、`run_with(handler)` で `H3Handler.serve(&self, req)` の実装を受け取ります。
+[QPACK](/ja/docs/stdlib/net/http3/qpack) は、99 エントリの静的テーブル、リテラル／ハフマン文字列、および専用の単方向エンコーダ／デコーダストリーム経由で同期されるオプションの動的テーブルを用いてヘッダを圧縮します。
 
-## QPACK {#qpack}
+- ステートレスな静的専用フレーミングには `encode_field_section` / `decode_field_section`（または `QpackSession.new(0, 0)`）を使用してください。
+- 動的テーブル圧縮には `QpackSession.new(encoder_cap, decoder_cap)`（または `core.net.http3.qpack.{QpackEncoder, QpackDecoder}`）を構築し、エンコーダ更新とデコーダ確認応答を順に交換してください。デコードが `QpackProgress.Blocked` を返した場合は、ヘッダブロックを保持し、追加のエンコーダストリームバイト列を適用した後にリトライしてください。
 
-[QPACK](./qpack.md) は 99 エントリの静的テーブル、リテラル文字列、およびオプションの動的テーブルを用いて HTTP ヘッダーフィールドをエンコードします。エンコーダはテーブル変更を別のストリームで送信します。フィールドセクションは、それが必要とするエントリより先に到着することがあります。
+## 優先度 (`core.net.h3.priority`) {#priorities-core-net-h3-priority}
 
-### 双方向を単一セッションで扱う {#one-session-both-directions}
-
-両方の制御ストリームを管理する場合は `core.net.h3.qpack.QpackSession` を使用してください。`new` の第 1 引数はエンコーダテーブルの上限、第 2 引数はデコーダテーブルの上限を指定します。両方の容量を 0 に設定すると、`encode_field_section` と `decode_field_section` は制御ストリームのトラフィックなしで動作します。
-
-動的参照を用いる場合は、エンコーダ容量を設定し、ストリーム ID とブロック済みストリーム上限を指定して `encode_stream` と `decode_stream` を呼び出してください。エンコーダ更新とデコーダフィードバックを順序どおりにやり取りします。デコードが `QpackProgress.Blocked` を返した場合は、元のブロックを保持したままエンコーダ更新を処理した後にリトライしてください。リトライとキャンセルのスケジューリングは呼び出し元が行います。
-
-### 既知解テストのカバレッジ {#known-answer-test-coverage}
-
-| テスト | ファイル |
-|--------|----------|
-| 静的テーブル — 99 エントリ + 範囲外拒否 | `vcs/specs/L2-standard/net/h3/qpack_static_table_coverage.vr` |
-| ハフマン往復（RFC 7541 §C.4 + 256 バイトストレステスト） | `vcs/specs/L2-standard/net/h3/qpack_huffman_roundtrip.vr` |
-| エンコーダ／デコーダ往復（4 種類の表現バリアント） | `vcs/specs/L2-standard/net/h3/qpack_encoder_decoder_roundtrip.vr` |
-
-## 優先度 {#priorities}
-
-`core.net.h3.priority` は `priority` ヘッダー（RFC 9218 §4）および `PRIORITY_UPDATE` フレーム（§6）をパースします。優先度は 2 つのパラメータを持ちます。
-
-- `u` — **緊急度（urgency）**、0〜7 の整数（0 が最高優先）、デフォルトは 3。
-- `i` — **増分性（incremental）**、真偽値、デフォルトは `false`。`true` の場合、サーバーは同じ緊急度を持つ複数の同時リクエストからの DATA チャンクをインターリーブできます。
+`H3Priority` は RFC 9218 の緊急度（`0..=7`、`0` が最高、デフォルト `3`）およびインクリメンタル配信（`Bool`、デフォルト `false`）をモデル化します。フィールドはプライベートであり、`urgency(&self) -> UInt8`、`is_incremental(&self) -> Bool` を通じて読み取り、`beats(&self, other: &H3Priority) -> Bool` で優先度順序を比較します：
 
 ```verum
-// 型は `H3Priority` であり、`urgency` / `incremental` はアクセサメソッドではなく
-// フィールドです。`Urgency` 型は存在せず、urgency は RFC 9218 §4.1 に準拠した
-// 0..7（0 = 最高、デフォルト 3）の `UInt8` です。
 mount core.net.h3.priority.{H3Priority, parse_header};
 
-// `parse_header` はフリー関数であり、Text ではなく生のヘッダー値（バイト列）を
-// 受け取ります — `H3Priority.parse` は存在しません。
-let p = parse_header(&"u=1, i".as_bytes())
-    .unwrap_or(H3Priority.default());
-let _ = (p.urgency, p.incremental);        // UInt8, Bool
+fn inspect_priority() {
+    let p = parse_header("u=1, i".as_bytes())
+        .unwrap_or(H3Priority.default());
+
+    assert_eq(p.urgency(), 1_u8);
+    assert(p.is_incremental());
+    assert(p.beats(&H3Priority.default()));
+}
 ```
 
-優先度はヒントであり、サーバー側のスケジューラは送信 DATA フレームの順序付けにこれらを使用しますが、従う義務はありません（§5 準拠）。
+`H3Priority` は助言的な値です。スケジューラおよび Weft の `core.net.weft.h3_priority.PrioritySlot` がこれを明示的に消費します。
 
-## 篩型契約 {#refinement-contracts}
-
-H3 の不変条件（H3 の大部分はバイト単位の操作ですが、QPACK 動的テーブルには不変条件が 1 つあります）：
+## プロトコル不変条件 {#protocol-invariants}
 
 | 不変条件 | モジュール |
-|----------|------------|
-| 動的テーブルサイズ ≤ ネゴシエート済み容量 | `qpack.dynamic_table` |
-| HEADERS フレームのハフマン木が整形式（RFC 7541 Appendix B） | `qpack.huffman` |
-| 制御ストリーム ID < 4（予約済み） | `connection` |
+| --- | --- |
+| 動的テーブルのバイト占有量はネゴシエート済み容量を決して超えず、参照中エントリは退避されない | `core.net.h3.qpack.dynamic_table` |
+| 正規 RFC 7541 Appendix B ハフマンデコーダは EOS シンボルおよび不正なパディングを拒否する | `core.net.h3.qpack.huffman` |
+| 制御、プッシュ、および QPACK 単方向ストリームタイプはフレームディスパッチ前に検証される | `core.net.h3.{frame, connection}` |
 
-## 詳細ページ {#deep-dive-pages}
+## 詳細解説ページ {#deep-dive-pages}
 
-- [フレーム（RFC 9114 §7）](/ja/docs/stdlib/net/http3/frames) — 全 7 種類のフレーム型のバイト単位レイアウト、制御対リクエストの合法性、SETTINGS 識別子。
-- [QPACK（RFC 9204）](/ja/docs/stdlib/net/http3/qpack) — 静的＋動的テーブル、プレフィックス付き整数コーデック、ハフマン符号、エンコーダ／デコーダストリーム命令、フィールドセクション。
-- [優先度（RFC 9218）](/ja/docs/stdlib/net/http3/priority) — H3Priority、PRIORITY_UPDATE フレーム、Structured-Header パース。
-- [サーバープッシュ（§4.6 + §7.2.5）](/ja/docs/stdlib/net/http3/server-push) — PushEmitter、push_id ライフサイクル、MAX_PUSH_ID / CANCEL_PUSH。
+- [フレーム (RFC 9114 §7)](/ja/docs/stdlib/net/http3/frames) — 全フレームバリアント、ストリームタイププレフィックス、正当性ルール、`SETTINGS` ID、`GOAWAY`。
+- [QPACK (RFC 9204)](/ja/docs/stdlib/net/http3/qpack) — プレフィックス付き整数、静的／動的テーブル、エンコーダ／デコーダストリーム命令、ハフマンコーデック、セッション API。
+- [優先度 (RFC 9218)](/ja/docs/stdlib/net/http3/priority) — `H3Priority`、`PriorityUpdate`、Structured-Header パース、および Weft `PrioritySlot`。
+- [サーバープッシュ (RFC 9114 §4.6)](/ja/docs/stdlib/net/http3/server-push) — `PushEmitter`、`PushReservation`、`MAX_PUSH_ID`、および `CANCEL_PUSH`。
 
-## 実装状況 {#status}
+## ステータス {#status}
 
-`core.net.h3` および `core.net.http3` は、純粋 Verum による HTTP/3 フレームコーデック、静的および動的テーブル対応の QPACK プリミティブ、RFC 9218 優先度パース、サーバープッシュエミッタ、ならびにクライアントおよびサーバーファサードを提供します。`net/h3` と `net/http3` 全体での適合性カバレッジは部分的であり、フレーム、QPACK、優先度、およびプッシュの各スイートにおけるインタプリタカバレッジに加えて、限定的なネイティブ AOT 検査（フレーム型、varint、DATA、GOAWAY、SETTINGS、および制御ストリームプレフィックス）を備えています。動的テーブルを用いる QPACK セッションでは、ブロックされたストリームに対する呼び出し側での明示的なスケジューリングが必要であり、macOS 上のネイティブコンパイルは前述のパック済み配列およびハフマン作業配列のローワリング制限に当たります。サブモジュールごとの適合性行については `core-tests/INVENTORY.md` を参照してください。
+| サブモジュール | ステータス | 適合性スイート |
+| --- | --- | --- |
+| `core.net.h3`（アンブレラ） | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.h3.error` | **stable** | [core-tests/net/h3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3/error) |
+| `core.net.http3`（アンブレラ） | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
+| `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |
+| `core.net.h3.{frame, priority, push}` & `core.net.h3.qpack.*` | **unverified** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.http3.error` | **unverified** | [core-tests/net/http3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/error) |
 
 ## 関連項目 {#see-also}
 
-- [`core.net.quic`](/ja/docs/stdlib/net/quic/) — HTTP/3 がその上で動作するトランスポート。
-- [`core.net.tls13`](/ja/docs/stdlib/net/tls/) — QUIC が利用する TLS 1.3 ハンドシェイク。
-- [`core.net.weft`](/ja/docs/stdlib/net/weft/overview) — サーバー側で H3 の上位に位置するミドルウェア（サーキットブレーカ、リトライ、レートリミッタ）。
+- [`core.net.quic`](/ja/docs/stdlib/net/quic/) — HTTP/3 ストリームを運ぶ QUIC v1 トランスポート。
+- [`core.net.tls13`](/ja/docs/stdlib/net/tls/) — ALPN `"h3"` をネゴシエートする TLS 1.3 ハンドシェイク。
+- [`core.net.http2`](/ja/docs/stdlib/http2) — ハフマン符号表を共有する HTTP/2 + HPACK。
+- [`core.net.weft`](/ja/docs/stdlib/net/weft/overview) — HTTP/3 ハンドラおよび優先度を統合する HTTP サーバーフレームワーク。

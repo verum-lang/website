@@ -5,7 +5,7 @@ description: Початкове завантаження ядра V-LLSI — п�
 status: partial
 locale: "uk"
 canonicalId: "stdlib/sys"
-canonicalSha256: "f815735d06809981"
+canonicalSha256: "cdb7fee0c030d339"
 slug: "/uk/docs/stdlib/sys"
 ---
 
@@ -26,19 +26,29 @@ slug: "/uk/docs/stdlib/sys"
 
 Більшість користувацького коду ніколи не імпортує `sys` безпосередньо. Ця сторінка призначена для авторів середовища виконання, розробників драйверів та інженерів ядра.
 
+### Шари кілець {#ring-layering}
+
+| Підмодуль | Кільце | Роль |
+|---|---|---|
+| `core.sys` (парасолька, `common`, `error`, `cabi`, `init`, `io_engine`, `bitfield`, `mmio`, `*_ops`, `process_native`, `fs_watch`, `locking`, `durability`, `linux/*`, `darwin/*`, `windows/*`, `embedded`, `no_runtime`) | **Кільце 1 (`platform`, когезійне)** | Межа системних викликів ОС, ABI, TLS та апаратури (когезійно з `core.mem`, `core.sync.atomic`, `core.intrinsics.lowlevel`, `core.simd`). |
+| `core.sys.interrupt` | **Кільце 2 (`data`)** | Обгортки `InterruptCell<T>` і `CriticalSection`, побудовані поверх `core.sync`. |
+| `core.sys.signal` | **Кільце 3 (`runtime`)** | Алгебраїчний тип `Signal`, диспозиції, `SignalFlag`, `SignalRegistration` та диспетчеризація сигналів асинхронним робітником (`core.signal` будується безпосередньо на цьому модулі). |
+
 | Область | Файли |
 |---|---|
-| Загальні типи | `common.vr` |
-| Сирі прив'язки системних викликів | `core/intrinsics/runtime/os.vr` (канонічне місце після міграції; `core/sys/raw.vr` більше не існує). |
+| Загальні типи та таксономія помилок | `common.vr`, `error.vr` (`OSErrorKind`) |
+| Цілочислові псевдоніми FFI C-ABI | `cabi.vr` (`CInt`, `CUInt`, `CLong`, `CULong`, `CSize`, `CSSize`, `COff`, `CMode`, `CPid`, `CUid`, `CGid`, `CClockId`, `CSockLen`, `CFd`) |
+| Сирі прив'язки системних викликів | `core/intrinsics/runtime/os.vr` (канонічне місце; `core/sys/raw.vr` більше не існує). |
 | Обгорнуті операції | `file_ops.vr`, `time_ops.vr`, `net_ops.vr`, `process_ops.vr`, `context_ops.vr` (кожен монтує сирі інтринсики з `core.intrinsics.runtime.os.{...}`). |
-| Абстракція введення-виведення | `io_engine.vr` |
-| Ініціалізація | `init.vr` |
-| Сигнали | `signal.vr` |
+| Нативне fork-безпечне породження процесів | `process_native.vr` (`SpawnResult`, `native_spawn`, `native_kill`, `native_fd_write_all`, `native_fd_read_chunk`) |
+| Абстракція введення-виведення та спостереження за ФС | `io_engine.vr`, `fs_watch.vr` |
+| Ініціалізація | `init.vr` (`verum_init()`, `verum_shutdown()`, `InitError`) |
+| Сигнали | `signal.vr` (`Signal`, `SignalFlag`, `SignalRegistration`, `on_signal`, `ignore_signal`, `reset_signal`, `raise_signal`) |
 | Керування апаратурою | `bitfield.vr`, `mmio.vr`, `interrupt.vr` |
 | Блокування діапазонів байтів у файлах | `locking/mod.vr` (афінний RAII-тип `LockHandle`) |
 | Надійне щодо збоїв збереження | `durability.vr` (`full_fsync`, `sync_directory`) |
 | Альтернативні середовища виконання | `embedded.vr`, `no_runtime.vr` |
-| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (завантажувач карт і програм eBPF чистою мовою Verum безпосередньо поверх `SYS_BPF`, `SYS_PERF_EVENT_OPEN` та `SYS_IOCTL`). Підтримує як x86_64, так і aarch64 — архітектурно-залежні номери системних викликів містяться в `arch.vr` і реекспортуються з `syscall.vr`; застарілі системні виклики лише для x86_64 (`open`, `stat`, `mkdir`, …) обмежені `@cfg(target_arch="x86_64")`, тоді як переносимі варіанти `*at` (`openat`, `newfstatat`, `mkdirat`, …) доступні на обох архітектурах. |
+| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (`mod.vr`, `error.vr`, `map.vr`, `program.vr` — завантажувач карт і програм eBPF чистою мовою Verum безпосередньо поверх `SYS_BPF`, `SYS_PERF_EVENT_OPEN` та `SYS_IOCTL`). Підтримує як x86_64, так і aarch64 — архітектурно-залежні номери системних викликів містяться в `arch.vr` і реекспортуються з `syscall.vr`; застарілі системні виклики лише для x86_64 (`open`, `stat`, `mkdir`, …) обмежені `@cfg(target_arch="x86_64")`, тоді як переносимі варіанти `*at` (`openat`, `newfstatat`, `mkdirat`, …) доступні на обох архітектурах. |
 | macOS (`@cfg(target_os="macos")`) | `libsystem.vr`, `mach.vr`, `io.vr`, `errno.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr` |
 | Windows (`@cfg(target_os="windows")`) | `kernel32.vr`, `ntdll.vr`, `io.vr`, `winerror.vr`, `bcrypt.vr`, `thread.vr`, `time.vr`, `tls.vr`, `ntstatus.vr`, `winsock2.vr` |
 
@@ -77,6 +87,49 @@ slug: "/uk/docs/stdlib/sys"
 | `PageSize` | Псевдонім для `USize`. |
 | `MemProt` | Права доступу на читання, запис і виконання. Використовуйте `NONE`, `READ`, `READ_WRITE`, `READ_EXEC` або `READ_WRITE_EXEC` на `MemProt`. |
 | `MapFlags` | Прапорці спільного використання та розміщення. `MapFlags.PRIVATE_ANON` створює приватне анонімне відображення. `MapFlags.SHARED` робить відображення з файловим підкріпленням спільним. |
+| `SysMemoryOrdering` | Низькорівневий перелік упорядкування пам'яті в `core.sys.common`, що реекспортується як `core.sys.SysMemoryOrdering` (навмисно з префіксом, щоб не затінювати `core.sync.atomic.MemoryOrdering`). |
+
+### Переносима таксономія помилок ОС — `core.sys.error` {#portable-os-error-taxonomy-core-sys-error}
+
+`core.sys.error` класифікує сирі коди помилок цільової ОС (`errno` на Linux/macOS, Win32/Winsock `WinError` на Windows) у 15-варіантний перелік `OSErrorKind`, не змішуючи числові таблиці різних платформ:
+
+| Варіант | Linux / macOS `errno` | Windows `WinError` / Winsock |
+|---|---|---|
+| `WouldBlock` | `EAGAIN` | `ERROR_IO_PENDING`, `WSAEWOULDBLOCK` |
+| `Interrupted` | `EINTR` | `WSAEINTR` |
+| `NotFound` | `ENOENT` | `ERROR_FILE_NOT_FOUND`, `ERROR_PATH_NOT_FOUND` |
+| `AlreadyExists` | `EEXIST` | `ERROR_FILE_EXISTS`, `ERROR_ALREADY_EXISTS` |
+| `InvalidInput` | `EINVAL` | `ERROR_INVALID_PARAMETER`, `WSAEINVAL` |
+| `PermissionDenied` | `EACCES`, `EPERM` | `ERROR_ACCESS_DENIED`, `WSAEACCES` |
+| `ConnectionRefused` | `ECONNREFUSED` | `ERROR_CONNECTION_REFUSED`, `WSAECONNREFUSED` |
+| `ConnectionReset` | `ECONNRESET` | `WSAECONNRESET` |
+| `BrokenPipe` | `EPIPE` | `ERROR_BROKEN_PIPE` |
+| `TimedOut` | `ETIMEDOUT`, `ETIME` | `ERROR_SEM_TIMEOUT`, `WAIT_TIMEOUT`, `ERROR_TIMEOUT`, `WSAETIMEDOUT` |
+| `NotSupported` | `ENOSYS`, `ENOTSUP`, `EOPNOTSUPP` | `ERROR_NOT_SUPPORTED`, `WSAEOPNOTSUPP` |
+| `Cancelled` | `ECANCELED` | `ERROR_OPERATION_ABORTED` |
+| `NotConnected` | `ENOTCONN` | `WSAENOTCONN` |
+| `EndOfFile` | — | `ERROR_HANDLE_EOF` |
+| `Unknown` | Будь-який інший код або неоголошена ціль | Будь-який інший код |
+
+### Цілочислові псевдоніми C-ABI — `core.sys.cabi` {#c-abi-integer-aliases-core-sys-cabi}
+
+Кожен блок `extern` у `core/sys/{linux,darwin,windows}` використовує кортежні нові типи C-ABI фіксованої розрядності з `core.sys.cabi` замість природного 64-бітного `Int` у Verum, запобігаючи невідповідностям ABI на межах FFI:
+
+| Тип Verum | Базовий тип | Тип C / POSIX | Типове застосування |
+|---|---|---|---|
+| `CInt` | `(Int32)` | `int` | Файлові дескриптори, номери сигналів, `errno`, прапорці |
+| `CUInt` | `(UInt32)` | `unsigned int` | Беззнакові лічильники й прапорці |
+| `CLong` | `(Int)` | `long` (POSIX 64-бітний) | `time_t`, нативні довгі цілі ширини регістра |
+| `CULong` | `(UInt)` | `unsigned long` (POSIX 64-бітний) | `ino_t`, `nlink_t`, розміри |
+| `CSize` | `(USize)` | `size_t` | Довжини буферів, розміри виділення |
+| `CSSize` | `(Int)` | `ssize_t` | Повернуті лічильники `read`/`write`/`recv`/`send` (`-1` при помилці) |
+| `COff` | `(Int)` | `off_t` | Зміщення `lseek` та `mmap` |
+| `CMode` | `(UInt32)` | `mode_t` | Біти режиму `open`/`chmod`/`mkdir` |
+| `CPid` | `(Int32)` | `pid_t` | Ідентифікатори процесів і потоків (`getpid`, `fork`, `waitpid`) |
+| `CUid` / `CGid` | `(UInt32)` | `uid_t` / `gid_t` | Ідентифікатори користувача та групи |
+| `CClockId` | `(Int32)` | `clockid_t` | `clock_gettime` / `clock_settime` |
+| `CSockLen` | `(UInt32)` | `socklen_t` | Довжини адрес у `bind`/`connect`/`accept`/`getsockopt` |
+| `CFd` | `(Int32)` | POSIX fd (`int`) | Універсальний псевдонім сирого fd; сигнальні значення `CFD_STDIN` (`0`), `CFD_STDOUT` (`1`), `CFD_STDERR` (`2`) |
 
 ### Константи {#constants}
 
@@ -116,7 +169,7 @@ fn unlock_region(fd: FileDesc, start: Int, len: Int) -> Result<(), OSError>
 fn random_bytes(buf: &mut [Byte]) -> Result<(), OSError>
 ```
 
-Усі обгортки мають `IntrinsicHint.RequiresPermission`; перевірка повноважень покладається на викликача (зазвичай через `sys.permissions`). Помилки є **типізованими `OSError`** із сирим errno та локалізованим повідомленням.
+Усі обгортки мають `IntrinsicHint.RequiresPermission`; контроль повноважень забезпечується контекстом викликача та перевірками повноважень компілятора. Помилки є **типізованими `OSError`** із сирим кодом платформи та локалізованим повідомленням.
 
 `random_bytes(buf)` заповнює `buf` із платформного CSPRNG: прямими системними викликами `getrandom(2)` із повтором у разі `EINTR` на Linux, `core.sys.darwin.libsystem.safe_getentropy` фрагментами по 256 байтів на macOS та `BCryptGenRandom` на Windows. `safe_getentropy(buf: &unsafe Byte, len: Int) -> Result<(), OSError>` диспетчеризується через `@intrinsic("sys_getentropy", buf, len)` як у Рівні 0, так і в AOT Рівня 1, перевіряючи `0 <= len <= 256` і ненульовий вказівник `buf` для `len > 0`. В AOT Рівня 1 `verum_sys_getentropy` отримує ентропію ОС за цільовим триплетом — Darwin `getentropy` із `__error`, прямий вбудований системний виклик Linux `SYS_GETRANDOM` у циклі з повтором при `-EINTR`, Windows `ProcessPrng` і `-ENOSYS` на непідтримуваних цілях — без запасного заповнення нулями та без libc поза документованими ABI ОС.
 
@@ -157,10 +210,13 @@ public fn get_thread_id() -> UInt64          // нативний TID ОС (core.
 public fn num_cpus() -> Int                  // кількість активних CPU (core.sys)
 ```
 
-Створення потоків ОС та синхронізація містяться в цільових модулях
-(`core.sys.linux.thread`, `core.sys.darwin.thread`, `core.sys.windows.thread`),
-які надають нативні дескриптори потоків (`Thread` / `DarwinThread`), `spawn`,
-`yield_now`, `Mutex`, `Condvar` і `SpinLock`.
+Створення потоків ОС та низькорівнева синхронізація містяться в цільових модулях:
+
+| Платформний модуль | Типи потоків і допоміжні функції | Типи синхронізації |
+|---|---|---|
+| `core.sys.linux.thread` | `Thread` (псевдонім `LinuxThread`), `ThreadFn`, `ThreadError`, `spawn` (реекспортується з `core.sys` як `spawn_thread`), `yield_now`, `futex_wait`, `futex_wake`, `futex_requeue` | `LinuxMutex`, `LinuxCondvar`, `LinuxSpinLock` |
+| `core.sys.darwin.thread` | `Thread` (псевдонім `DarwinThread`), `ThreadFn`, `ThreadError`, `spawn`, `yield_now`, `current_thread`, `current_tid`, `futex_wait`, `futex_wake` | `DarwinMutex`, `DarwinCondvar`, `DarwinSpinLock`, `DarwinOnce`, `FutexMutex`, `FutexCondvar` |
+| `core.sys.windows.thread` | `Thread` (псевдонім `WindowsThread`), `ThreadFunc`, `ThreadError`, `spawn`, `yield_now`, `current_thread_id`, `futex_wait`, `futex_wake` | `WindowsMutex` (`Mutex`), `WindowsCondvar` (`Condvar`), `WindowsSpinLock` (`SpinLock`), `WindowsOnce` (`Once`), `Win32Semaphore` (`Semaphore`) |
 
 ### TLS (локальне сховище потоку) {#tls-thread-local-storage}
 
@@ -518,7 +574,7 @@ public mount core.sys.common.pwrite;
 ## Ініціалізація {#initialization}
 
 ```verum
-fn verum_init(cfg: InitConfig) -> Result<(), InitError>;
+fn verum_init() -> Result<(), InitError>;
 fn verum_shutdown();
 fn is_initialized() -> Bool;
 
@@ -548,7 +604,7 @@ type SysInitPanicInfo is {
 fn panic_impl(message: Text, file: Text, line: Int, column: Int) -> !;
 ```
 
-Варіанти помилки називають підсистему, яку не вдалося запустити, кожен із полем `reason` — тут немає `InvalidConfig` або `PlatformError`. Функція `panic_impl` ніколи не повертає керування.
+`verum_init()` не приймає параметрів і послідовно ініціалізує TLS, систему контекстів, алокатор CBGR та обробник паніки (`verum_shutdown()` завершує їх у зворотному порядку). Варіанти помилки називають підсистему, яку не вдалося запустити, кожен із полем `reason`. Функція `panic_impl` ніколи не повертає керування.
 
 Небезпечна функція `core.sys.init.set_panic_handler` приймає один зворотний виклик (callback). Цей callback отримує `&SysInitPanicInfo`, повертає `()` і ніколи не повинен панікувати. Компілятор перевіряє, що callback виконується синхронно і що знищення кожного захопленого значення може завершитися без призупинення.
 
@@ -662,6 +718,43 @@ public fn arg_unchecked(index: Int) -> Text
 
 ---
 
+## Нативне fork-безпечне породження процесів — `core.sys.process_native` {#native-fork-safe-process-spawn-core-sys-processnative}
+
+Реалізація `pipe` + `fork` + `dup2`/`dup3` + `execve` на прямих системних викликах для Linux і macOS (без libc і без прошарків C), що лежить в основі `core.io.process` і `core.shell`. Щоб залишатися суворо безпечним щодо асинхронних сигналів (async-signal-safe) після `fork()`, батьківський процес заздалегідь матеріалізує неперервний блок байтів `argv` із NUL-термінаторами та таблицю вказівників до розгалуження; дочірній процес ніколи не виділяє пам'ять, не захоплює блокування і не торкається TLS середовища виконання, завершуючись безпосередньо через `_exit(127)` / `exit_group(127)` у разі збою `dup` або `execve`.
+
+```verum
+public type SpawnResult is {
+    public(in core) pid:       Int,
+    public(in core) stdin_fd:  Int,   // -1, якщо не перенаправлено в канал
+    public(in core) stdout_fd: Int,   // -1, якщо не перенаправлено в канал
+    public(in core) stderr_fd: Int,   // -1, якщо не перенаправлено в канал
+};
+
+public fn native_spawn(
+    program: &Text,
+    args: &List<Text>,
+    capture_stdin: Bool,
+    capture_stdout: Bool,
+    capture_stderr: Bool,
+) -> Result<SpawnResult, Text>;
+
+public fn native_kill(pid: Int, sig: Int) -> Result<(), Text>;
+public fn native_fd_write_all(fd: Int, data: &[Byte]) -> Result<Int, Text>;
+public fn native_fd_read_chunk(fd: Int, max: Int) -> Result<List<Byte>, Text>;
+```
+
+`native_fd_write_all` і `native_fd_read_chunk` працюють зі стековими буферами по 4096 байтів і внутрішньо повторюють операцію при `EINTR`. У Windows усі чотири функції повертають `Result.Err(...)`, скеровуючи викликачів до `core.io.process`.
+
+---
+
+## Примітиви сигналів — `core.sys.signal` {#signal-primitives-core-sys-signal}
+
+`core.sys.signal` (Кільце 3) володіє кросплатформним алгебраїчним типом `Signal` (18 варіантів POSIX із методами `to_raw`, `from_raw`, `name` та `is_catchable`), сирим керуванням диспозиціями (`ignore_signal`, `reset_signal`, `raise_signal`), атомарним `SignalFlag`, автоматичними процесовими зворотними викликами без захоплення (`on_signal`), реєстраціями із захопленням та обмеженою областю видимості (`affine SignalRegistration`), а також 6-варіантною таксономією `SignalError`. Платформні спостерігачі ядра містяться в `core.sys.linux.signal_watch.SignalWatch` і `core.sys.darwin.signal_watch.SignalWatch`.
+
+Повну таблицю номерів сигналів, тришарову архітектуру (`core.sys.signal` → `core.signal` → `core.shell.signal`) та приклади асинхронного використання див. у **[`core.signal`](/uk/docs/stdlib/signal)**.
+
+---
+
 ## Низькорівневий TCP / UDP — `sys.net_ops` {#raw-tcp-udp-sys-netops}
 
 Резервні сокетні типи лише для FFI. Повноцінний користувацький API міститься в [`core.net.tcp` / `core.net.udp`](/uk/docs/stdlib/net) — `RawTcpStream`, `RawTcpListener`, `RawUdpSocket` тут є сирими типами, до яких користувацький код НЕ повинен звертатися, якщо тільки не обходить асинхронну межу IoEngine явно (наприклад, у низькорівневих тестових стендах).
@@ -712,7 +805,9 @@ implement RawUdpSocket {
 
 | Модуль | Статус | Набір тестів відповідності |
 |---|---|---|
-| `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — покрито інтерфейс рівня типів: `PAGE_SIZE`, допоміжні функції вирівнювання за сторінками, `OSError`, `FileDesc`, `IOVec`, `MemProt`, `MapFlags`, `SysContextError`, `FcntlLockKind` та сімейства констант `ACCESS_*` / `SEEK_*` / `F_*LCK`, а також обмеження слотів контексту. |
+| `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — покрито інтерфейс рівня типів: `PAGE_SIZE`, допоміжні функції вирівнювання за сторінками, `OSError`, `FileDesc`, `IOVec`, `MemProt`, `MapFlags`, `SysMemoryOrdering`, `SysContextError`, `FcntlLockKind` та сімейства констант `ACCESS_*` / `SEEK_*` / `F_*LCK`, а також обмеження слотів контексту. |
+| `error.vr`         | **unverified** | 15-варіантна переносима таксономія `OSErrorKind` і поцільова класифікація кодів (`native_error_kind`, `native_error_message`), транзитивно перевіряється через `core-tests/sys/common`. |
+| `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — модульний, властивісний і регресійний набори покривають кожен псевдонім C ABI (`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`) із повним циклом через конструювання кортежного нового типу та сигнальні значення `CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR`. |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — модульні, властивісні та регресійні тести покривають кожен псевдонім C ABI (`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`) із проходженням через конструювання кортежного нового типу та сигнальні значення `CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR`. |
 | `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — модульний, властивісний, інтеграційний і регресійний набори тестів покривають операції з окремим бітом, маскою, маскою поля та пряме/зворотне перетворення extract-insert, включно з міжмодульними викликами вільних функцій. |
 | `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — варіанти `BarrierKind` і їхня диспетчеризація, `compiler_barrier`/`dmb`, закони бітових полів `MemoryFlags` і `MemoryRegion.end`/`.contains` проходять під `--interp`. Константи `MemoryFlags` та апаратно-відображені шляхи `MmioRegister<T, MODE>` / `VerifiedRegister` залишаються частковими. |
@@ -760,9 +855,9 @@ implement RawUdpSocket {
 | **`windows/winsock2`** | **unverified** | [core-tests/sys/windows/winsock2](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/winsock2) — константи сокетів Windows (`AF_INET6=23`, `SOL_SOCKET=0xFFFF`, `SO_ERROR=0x1007`, `INVALID_SOCKET`) і розкладки `WindowsSockaddrIn` / `WindowsSockaddrIn6`. Прив'язки FFI `ws2_32.dll` відкладено до виконавця Windows. |
 | **`windows/io`** | **unverified** | [core-tests/sys/windows/io](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/io) — `MAX_EVENTS=256`, константи таймауту та цикли `WindowsIoToken`. `IocpDriver` та операції асинхронного введення-виведення відкладено до виконавця Windows. |
 | **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — Досяжність через парасольковий модуль і збереження значень для підмодулів Windows — кожен задокументований реекспорт (`NtStatus` + `STATUS_*` / константи `Handle` з `kernel32` + `GENERIC_`/`CREATE_`/`INFINITE`/`WAIT_`/`STD_*`/`INVALID_HANDLE_VALUE` / константи TLS / шкала масштабу часу / каталог розбіжностей сумісності winsock із POSIX) розв'язується під час компіляції та дає очікуване значення під час виконання. |
-| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — модульний, властивісний, інтеграційний і регресійний набори. Лінійна арифметика `BumpAllocator` (округлення вирівнювання, послідовні виділення, сигнальне значення OOM повертає 0, семантика скидання) + інваріант `used() + remaining() == capacity()` + монотонне спадання remaining + контракт вирівнювання відносно бази буфера + фіксація класу дефектів, коли OOM НЕ просуває зсув. Інваріанти порожності/повноти/довжини `RingBuffer` на додатних і нульовій ємностях. Вичерпна 3-варіантна диспетчеризація `PanicAction`. Інтеграція: воронка OOM у `Maybe<Int>` + шаблон таблиці структур завантажувача + співіснування двох незалежних алокаторів + збирання вказівників `List<Int>` у порядку зростання. Волатильні MMIO push/pop + шляхи під умовою `@cfg(runtime="embedded")` (`set_panic_action` / `embedded_panic` / обробник `Custom`) відстежуються в `vcs/specs/L0-critical/embedded/`. |
+| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — модульний, властивісний, інтеграційний і регресійний набори. Лінійна арифметика `BumpAllocator` (округлення вирівнювання, послідовні виділення, сигнальне значення OOM повертає 0, семантика скидання) + інваріант `used() + remaining() == capacity()` + монотонне спадання remaining + контракт вирівнювання відносно бази буфера + фіксація класу дефектів, коли OOM НЕ просуває зсув. Інваріанти порожності/повноти/довжини `RingBuffer` на додатних і нульовій ємностях. Вичерпна 3-варіантна диспетчеризація `PanicAction`. Інтеграція: воронка OOM у `Maybe<Int>` + шаблон таблиці структур завантажувача + співіснування двох незалежних алокаторів + збирання вказівників `List<Int>` у порядку зростання. Волатильні MMIO push/pop та шляхи під умовою `@cfg(runtime="embedded")` (`set_panic_action` / `embedded_panic` / обробник `Custom`) покриваються набором тестів відповідності вбудованого рівня мови. |
 | `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — модульний, властивісний, інтеграційний і регресійний набори. Тотожність `block_on` на межах Int/Text/Bool/Int.max/Int.min; тотожність вбудованого (inline) виконання `spawn_sync` для 3 форм функцій; двостановий життєвий цикл `SyncChannel<T>` (Empty → Full(T) → Empty) + надсилання в Full зберігає наявне значення (фіксація класу дефектів) + приймання з Empty повертає None + N-циклове чергування повертає до Empty; перевірка тотожності корисного навантаження `NoOpMutex<T>` над доменом Int + lock/unlock зберігає значення. Інтеграція: конвеєр виробник/споживач SyncChannel, що зливає List<Int> в акумулятор + збирає отримане назад у List + шаблон 8-циклової ретрансляції; корисне навантаження власного запису `NoOpMutex<IntPair>`. Верифікація режиму збирання `@cfg(runtime="none")` і відхилення `select`/каналів під час компіляції відстежуються окремо. |
-| `mod.vr` (umbrella)| **complete** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — модульний, властивісний, інтеграційний і регресійний набори. Закони еквівалентності шляхів: PAGE_SIZE ↔ common.PAGE_SIZE / MAX_CONTEXT_SLOTS ↔ common.MAX_CONTEXT_SLOTS / CONTEXT_STACK_DEPTH ↔ common.CONTEXT_STACK_DEPTH / USIZE_BITS ↔ bitfield.USIZE_BITS. Інваріанти констант (PAGE_SIZE додатний + степінь двійки + ≥ 4096; MAX_CONTEXT_SLOTS додатний + степінь двійки; USIZE_BITS кратний байту + ≥ 32). Збереження тотожності типів через парасольковий і прямі шляхи підмодулів для OSError, Fd, MemoryRegion, BarrierKind, MemoryFlags, InitError, TimeSpec, SysContextError, MemProt, MemoryOrdering, MapFlags. Платформо-умовні реекспорти (linux/darwin/windows) + парасолькові монтування `@cfg(runtime=*)` відкладено до поплатформних специфікацій vcs. |
+| `mod.vr` (umbrella)| **partial** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — еквівалентність шляхів парасолькового реекспорту та інваріанти констант для `PAGE_SIZE`, `MAX_CONTEXT_SLOTS`, `CONTEXT_STACK_DEPTH`, `USIZE_BITS` і реекспортованих типів (`OSError`, `Fd`, `MemoryRegion`, `BarrierKind`, `MemoryFlags`, `InitError`, `TimeSpec`, `SysContextError`, `MemProt`, `SysMemoryOrdering`, `MapFlags`). Платформо-умовні реекспорти (`linux`/`darwin`/`windows`) і монтування `@cfg(runtime=*)` потребують поцільової валідації. |
 
 ---
 
@@ -1077,17 +1172,22 @@ public fn futex_wake(uaddr: &Int32, n: Int) -> Result<Int, OSError>
 // IoUringDriver, EpollDriver
 
 // Примітиви синхронізації (core.sys.linux.thread — на основі futex)
-// Thread, Mutex, Condvar, SpinLock
+// Thread (LinuxThread), LinuxMutex, LinuxCondvar, LinuxSpinLock
 ```
 
-#### Завантажувач eBPF Linux чистою мовою Verum (`sys.linux.bpf`) {#linux-ebpf-loader}
+#### Завантажувач eBPF Linux чистою мовою Verum (`core.sys.linux.bpf`) {#linux-ebpf-loader}
 
-`core.sys.linux.bpf` (`mod.vr`, `program.vr`, `map.vr`, `error.vr`) реалізує
-завантаження програм eBPF Linux, операції CRUD над картами (`lookup` / `update`
-/ `delete`) та прикріплення (XDP, TC, фільтри сокетів, tracepoint, kprobe і
-cgroup) безпосередньо чистою мовою Verum поверх сирих системних викликів
-`SYS_BPF`, `SYS_PERF_EVENT_OPEN` та `SYS_IOCTL`, які відповідають UAPI
-`<linux/bpf.h>` для x86_64 та aarch64 — без libc і без прошарків C/C++.
+`core.sys.linux.bpf` (`mod.vr`, `error.vr`, `map.vr`, `program.vr`) реалізує
+завантаження програм eBPF Linux, операції CRUD над картами та прикріплення
+безпосередньо чистою мовою Verum поверх сирих системних викликів `SYS_BPF`,
+`SYS_PERF_EVENT_OPEN` та `SYS_IOCTL`, які відповідають UAPI `<linux/bpf.h>`
+для x86_64 та aarch64 — без libc і без прошарків C/C++.
+
+| Підмодуль | Типи | Функції |
+|---|---|---|
+| `bpf.error` | `BpfError` (`OsError { errno }`, `VerifierRejected { log }`, `InvalidAttachType { program, attach }`, `FeatureNotSupported(Text)`, `MapTypeMismatch { expected, actual }`, `SizeMismatch { expected, actual }`, `NotFound`, `UnsupportedHelper(UInt32)`) | `Display`, `Debug`, `PartialEq`, `Eq` |
+| `bpf.map` | `MapType` (`Hash`, `Array`, `ProgArray`, `PerfEventArray`, `PercpuHash`, `PercpuArray`, `StackTrace`, `CgroupArray`, `LruHash`, `LpmTrie`, `Sockmap`, `RingBuf`, `BloomFilter`, …), `MapConfig`, `MapDescriptor` | `create_map(config: &MapConfig)`, `map_lookup(map, key)`, `map_update(map, key, value, flags)`, `map_delete(map, key)`, `map_iterate(map)` |
+| `bpf.program` | `ProgramType` (`SocketFilter`, `Kprobe`, `SchedCls`, `SchedAct`, `Tracepoint`, `Xdp`, `PerfEvent`, `CgroupSkb`, `Tracing`, `Lsm`, `Syscall`, …), `AttachType` (`CgroupInetIngress`, `XdpDrv`, `PerfEvent`, `TraceFentry`, …), `ProgramBytecode`, `ProgramDescriptor`, `Link` | `load_program(bytecode: &ProgramBytecode)`, `attach_xdp`, `attach_tc`, `attach_cgroup`, `attach_tracepoint`, `attach_kprobe` |
 
 ### macOS (`@cfg(target_os = "macos")`) {#macos-cfg-targetos-macos}
 

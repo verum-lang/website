@@ -2,9 +2,11 @@
 sidebar_position: 8
 title: Connexion — pipeline HTTP/1.1
 description: Boucle keep-alive HTTP/1.1 par connexion avec décodage d’entrée en morceaux, échéances de phase, plafond de taille de charge utile, négociation de fermeture sensible à la vidange et annulation à chaque lecture.
+status: unverified
+status_detail: "La boucle keep-alive HTTP/1.1, le décodage d'entrée en morceaux, les échéances et les crochets d'annulation sont implémentés dans core.net.weft.connection ; aucune ligne dédiée par sous-module n'existe dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "858215eb25ad2d8e"
+canonicalSha256: "9e7da3568ca8b02a"
 slug: "/fr/docs/stdlib/net/weft/connection"
 ---
 
@@ -134,15 +136,17 @@ l'erreur remonte.
 
 ## Horodatage du temps de séjour {#sojourn-time-stamping}
 
-L'estampille est un horodatage en millisecondes capturé au moment où
-l'écouteur commence à lire la requête. La couche CoDel le lit et calcule
-`now - stamp` pour obtenir le temps en file. Si le temps de séjour p95 dépasse
-`target` (100 ms par défaut) pendant 5 secondes d'affilée, la couche rétrécit
-la limite de concurrence — FQ-CoDel au niveau de la couche applicative.
+L'estampille est un horodatage en millisecondes capturé au moment où la
+connexion commence à lire la requête. `CoDelLayer` (`core.net.weft.backpressure`)
+lit `x-weft-submitted-at` et calcule `now - stamp` comme temps de séjour de la
+requête. Lorsque le temps de séjour minimal observé sur une fenêtre glissante
+`interval_ms` (`100` ms par défaut) dépasse `target_ms` (`5` ms par défaut),
+CoDel passe en mode rejet et rejette les requêtes excédentaires avec
+`WeftError.Overloaded`.
 
 L'estampille est également utile pour le traçage : la durée entre l'acceptation
-et le début du gestionnaire donne la profondeur de file sans instrumenter
-chaque couche intermédiaire.
+et le début du gestionnaire donne la profondeur de file sans instrumenter les
+couches intermédiaires.
 
 ## Encodage de transfert en morceaux {#chunked-transfer-encoding}
 
@@ -211,18 +215,11 @@ l'annulation lors de son prochain sondage ou dans le délai
 achève la transmission de sa réponse sauf si le transport échoue ou est
 demi-fermé.
 
-## Statut {#status}
+## Limitations connues {#known-limitations}
 
-- **Implémentation** : keep-alive, décodage d'entrée en morceaux, échéances
-  d'en-tête/corps/inactivité, négociation de fermeture sensible à la vidange,
-  réponses 408/413/400/500, câblage optionnel de `BufferPool` et `ArenaPool`,
-  et annulation à chaque lecture.
-- **Conformité** : couverte par les suites `hello_world`,
-  `slow_loris_pool_exhaustion` et `graceful_shutdown`.
-- **Limitations** : sortie en morceaux (streaming côté serveur), pipelining
-  HTTP/1.1 (plusieurs requêtes en vol sur une même connexion) et gestion hors
-  bande de mise à niveau HTTP (la mise à niveau WebSocket est gérée par un
-  `WsRunner` distinct).
+- Les réponses côté serveur utilisent un cadrage fixe `Content-Length` ; le streaming de réponses en morceaux n'est pas implémenté dans `serve_http1`.
+- Le pipelining de requêtes HTTP/1.1 (plusieurs requêtes en vol simultanément sur un même flux TCP) n'est pas pris en charge.
+- Les mises à niveau de protocole HTTP (telles que WebSocket) sont gérées séparément par `WsServer` plutôt que mises à niveau sur place depuis `serve_http1`.
 
 ## Documentation connexe {#related-documentation}
 

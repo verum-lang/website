@@ -13,7 +13,7 @@ status_defects:
     summary: "原生编译可能会拒绝通过泛型初始化器发起的调用。当调用方读取字段时，转发指向已存储记录的引用的包装器可能会失败。"
 locale: "zh"
 canonicalId: "stdlib/sync"
-canonicalSha256: "b7791d19f15a9bd1"
+canonicalSha256: "a9750d3da3f9521e"
 slug: "/zh/docs/stdlib/sync"
 ---
 
@@ -21,17 +21,26 @@ slug: "/zh/docs/stdlib/sync"
 
 原子操作、锁类型、条件变量、屏障以及 `Send`/`Sync` 标记协议。
 
-| 文件 | 包含内容 |
-|---|---|
-| `atomic.vr` | `AtomicInt`、`AtomicU8`..`AtomicU64`、`AtomicBool`、`AtomicPtr<T>`、`MemoryOrdering`（Relaxed/Acquire/Release/AcqRel/SeqCst）、`AtomicOrdering` 别名、`fence(order)`、`SpinLock`、`FutexLock` |
-| `mutex.vr` | `Mutex<T>`、`MutexGuard<T>`、`LockResult<T>`、`TryLockResult<T>`、`PoisonError<T>`、`TryLockError<T>` |
-| `rwlock.vr` | `RwLock<T>`、`RwLockReadGuard<T>`、`RwLockWriteGuard<T>` |
-| `once.vr` | `Once`、`OnceState`（New/InProgress/Done/Poisoned）、`OnceLock<T>` |
-| `semaphore.vr` | `Semaphore`、`SemaphoreGuard` |
-| `condvar.vr` | `Condvar`、`WaitTimeoutResult`、`CondvarNotifyGuard`、`producer_consumer_pair<T>` |
-| `barrier.vr` | `Barrier`、`BarrierWaitResult`、`Phaser`、`CountDownLatch` |
-| `waitgroup.vr` | `WaitGroup` |
-| `mod.vr` | 顶层重导出 + `Send`/`Sync` 标记协议实现 + `prelude` |
+### 环分层与挂载路径 {#ring-layering-and-mount-paths}
+
+`core.sync` 横跨标准库的两个环，因为原子原语位于硬件/系统调用边界，而锁容器位于数据层：
+
+| 层级 | 模块 | 所属环 | 是否由 `core.sync` 重导出？ |
+|---|---|---|---|
+| **原子与底层锁** | `core.sync.atomic` | **Ring 1（`platform`，内聚）** | 重导出了 `AtomicInt`、`AtomicU8`..`AtomicU64`、`AtomicBool`、`AtomicPtr`、`MemoryOrdering`、`AtomicOrdering`、`fence`；`SpinLock` 与 `FutexLock` 需从 `core.sync.atomic` 显式挂载。 |
+| **高层原语** | `core.sync`（`mutex`、`rwlock`、`once`、`semaphore`、`condvar`、`barrier`、`waitgroup`） | **Ring 2（`data`）** | 核心类型由 `core.sync` 重导出；`OnceLock` 需从 `core.sync.once` 显式挂载，`LockResult`、`TryLockResult`、`PoisonError`、`TryLockError` 需从 `core.sync.mutex` 显式挂载。 |
+
+| 文件 | 所属环 | 包含内容 |
+|---|---|---|
+| `atomic.vr` | Ring 1 | `AtomicInt`、`AtomicU8`..`AtomicU64`、`AtomicBool`、`AtomicPtr<T>`、`MemoryOrdering`（`Relaxed`/`Acquire`/`Release`/`AcqRel`/`SeqCst`）、`AtomicOrdering` 别名、`fence(order)`、`SpinLock`、`FutexLock` |
+| `mutex.vr` | Ring 2 | `Mutex<T>`、`MutexGuard<T>`、`LockResult<T>`、`TryLockResult<T>`、`PoisonError<T>`、`TryLockError<T>` |
+| `rwlock.vr` | Ring 2 | `RwLock<T>`、`RwLockReadGuard<T>`、`RwLockWriteGuard<T>` |
+| `once.vr` | Ring 2 | `Once`、`OnceState`（`New`/`InProgress`/`Done`/`Poisoned`）、`OnceLock<T>` |
+| `semaphore.vr` | Ring 2 | `Semaphore`、`SemaphoreGuard` |
+| `condvar.vr` | Ring 2 | `Condvar`、`WaitTimeoutResult`、`CondvarNotifyGuard`、`producer_consumer_pair<T>` |
+| `barrier.vr` | Ring 2 | `Barrier`、`BarrierWaitResult`、`Phaser`、`CountDownLatch` |
+| `waitgroup.vr` | Ring 2 | `WaitGroup` |
+| `mod.vr` | Ring 2 | 顶层重导出 + `Send`/`Sync` 标记协议实现 + `prelude` |
 
 本模块中的所有锁均**基于 futex 实现**：发生竞争时会挂起线程（或在异步运行时上挂起任务），而非忙等自旋。
 
@@ -41,7 +50,7 @@ slug: "/zh/docs/stdlib/sync"
 
 | 模块 | 状态 | 一致性测试套件 |
 |---|---|---|
-| `atomic.vr`    | **stable** | [core-tests/sync/atomic](https://github.com/verum-lang/verum/tree/main/core-tests/sync/atomic) —— `MemoryOrdering` 变体互斥性、`name()` 规范令牌单射性及 `Eq` 定律；单线程 `AtomicInt`/`AtomicBool` 的 load/store/fetch_add 往返测试。真实原子竞争测试位于 `vcs/specs/L2-standard/sync/atomic/`。 |
+| `atomic.vr`    | **stable** | [core-tests/sync/atomic](https://github.com/verum-lang/verum/tree/main/core-tests/sync/atomic) —— `MemoryOrdering` 变体互斥性、`name()` 规范令牌单射性及 `Eq` 定律；单线程 `AtomicInt`/`AtomicBool` 的 load/store/fetch_add 往返测试。真实原子竞争测试位于语言级一致性测试套件中。 |
 | `mutex.vr` | **partial** | [core-tests/sync/mutex](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex) —— 构造与中毒状态检查尚未验证守卫生命周期。请参阅下方的后端限制。 |
 | `rwlock.vr` | **partial** | [core-tests/sync/rwlock](https://github.com/verum-lang/verum/tree/main/core-tests/sync/rwlock) —— 源码定义了写者优先策略、中毒恢复及独立等待队列；并发守卫交接仍需端到端运行时验证。 |
 | `semaphore.vr` | **stable** | [core-tests/sync/semaphore](https://github.com/verum-lang/verum/tree/main/core-tests/sync/semaphore) —— 顺序 `try_acquire`/`release`/`try_acquire_many`/`release_many` 循环、`add_permits` 容量与可用计数更新、`forget_permit`，以及 `binary()` 与 `new(1)` 的等价性。真实竞争测试位于 L2 规范测试中。 |
@@ -79,12 +88,12 @@ a.load(order) -> V
 a.store(value, order)
 a.swap(value, order) -> V
 a.compare_exchange(current, new, success_order, failure_order) -> Result<V, V>
+a.compare_exchange_weak(current, new, success_order, failure_order) -> Result<V, V>
 a.fetch_add(delta, order) -> V
 a.fetch_sub(delta, order) -> V
-a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // 按位运算
-a.fetch_max(value, order) / fetch_min                   // 单调极值
+a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // 按位运算（AtomicU8 上支持 fetch_xor）
+a.fetch_max(value, order) / fetch_min                   // 单调极值（AtomicInt）
 a.get_mut() -> &mut V                                   // 独占访问
-a.into_inner() -> V                                     // 消耗所有权
 ```
 
 在 `AtomicU16` 上，`swap`、`fetch_add`、`fetch_sub`、`fetch_and` 和 `fetch_or` 返回先前的 16 位值。加法和减法对 65,536 取模回绕。成功的 `compare_exchange` 在 `Ok` 中返回先前的值；失败的比较则在 `Err` 中返回观测到的当前值，并保持计数器不变。每次操作都会访问所寻址的计数器。
@@ -94,10 +103,15 @@ a.into_inner() -> V                                     // 消耗所有权
 ### 内存屏障 {#memory-fence}
 
 ```verum
-fence(order)              // 独立屏障（x86_64 上为 mfence/lfence/sfence；
-                          // aarch64 上为 dmb 变体）
-compiler_fence(order)     // 仅阻止编译器重排
+mount core.sync.fence;
+mount core.intrinsics.{compiler_fence, MemoryOrder};
+
+fence(MemoryOrdering.SeqCst);          // 独立硬件屏障（x86_64 上为 mfence/lfence/sfence；
+                                       // aarch64 上为 dmb 变体）
+compiler_fence(MemoryOrder.SeqCst);    // 仅阻止编译器重排（从 core.intrinsics 挂载）
 ```
+
+`core.sync` 从 `core.sync.atomic` 重导出了 `fence(order: MemoryOrdering)`，而 `compiler_fence(order: MemoryOrder)` 未由 `core.sync` 重导出，必须从 `core.intrinsics`（或 `core.intrinsics.atomic`）显式挂载。
 
 ### 内存序指南 {#ordering-guide}
 
@@ -154,7 +168,7 @@ m.into_inner() -> LockResult<T>          // 消耗所有权
 
 ### 中毒状态在 Verum 中是建议性的 {#poisoning-is-advisory-in-verum}
 
-与 Rust 不同，Verum 不会在守卫析构期间发生 panic 时自动标记中毒（auto-poison）—— 语言尚未暴露“当前正在栈展开（unwinding）”的谓词。在持有守卫期间检测到不一致状态的调用方，必须在抛出错误或 panic 之前显式调用 `mutex.poison()`。相关说明记录于 `core/sync/mutex.vr:91-104`，并已固定在[回归测试套件](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex/regression_test.vr)中。
+与 Rust 不同，Verum 不会在守卫析构期间发生 panic 时自动标记中毒（auto-poison）—— 语言尚未暴露“当前正在栈展开（unwinding）”的谓词。在持有守卫期间检测到不一致状态的调用方，必须在抛出错误或 panic 之前显式调用 `mutex.poison()`。参见 `core/sync/mutex.vr` 与[回归测试套件](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex/regression_test.vr)。
 
 ---
 
@@ -233,7 +247,7 @@ sem.forget_permit()                      // 永久缩减容量
 
 ### 避免丢失唤醒的内存序原理 {#missed-wakeup-ordering-rationale}
 
-`acquire()` / `acquire_many()` 在 `waiters.fetch_add` 上使用 `Release` 内存序，从而使等待者注册操作与 `release()` / `release_many()` / `add_permits()` 中的 `Acquire` 加载建立同步关系（synchronises-with）。如果改用 `Relaxed`，并发的释放方可能会在等待者的增量变得可见之前读到 `waiters == 0`，从而跳过 `futex_wake`。参见 `core/sync/semaphore.vr:78-87`。
+`acquire()` / `acquire_many()` 在 `waiters.fetch_add` 上使用 `Release` 内存序，从而使等待者注册操作与 `release()` / `release_many()` / `add_permits()` 中的 `Acquire` 加载建立同步关系（synchronises-with）。如果改用 `Relaxed`，并发的释放方可能会在等待者的增量变得可见之前读到 `waiters == 0`，从而跳过 `futex_wake`。参见 `core/sync/semaphore.vr`。
 
 ---
 
@@ -252,7 +266,7 @@ cv.waiter_count() -> Int
 
 等待方在持有互斥锁时拍摄一个 32 位序列号的快照，随后释放守卫，并在序列号仍然匹配时进入挂起。每次通知都会在唤醒等待方之前递增该序列号。这也同样覆盖了生产者在发出通知前先释放谓词互斥锁的情况。`wait_while` 会在每次唤醒后于重新获取的互斥锁保护下检查谓词。
 
-`wait_timeout` 返回重新获取的守卫以及一个超时标志。非正数的超时时长会请求立即重新获取锁。如果互斥锁处于中毒状态，则会返回携带该守卫与超时标志的 `PoisonError`。
+`wait_timeout` 返回 `LockResult<(MutexGuard<T>, Bool)>`：重新获取的守卫与直接配对的布尔超时标志（超时为 `true`，被通知或虚假唤醒为 `false`）。非正数的超时时长会请求立即重新获取锁。如果互斥锁处于中毒状态，则会返回携带守卫与超时标志的 `PoisonError<(MutexGuard<T>, Bool)>`。
 
 解释器会在同一个队列锁的保护下比较序列号并注册等待方。唤醒空地址会返回零。广播仅会触达已注册在该地址上的线程。调用 `Mutex.lock` 或 `Condvar.notify_one` 的 `ThreadBuilder.spawn` 回调可能会被拒绝，因为编译器缺乏所导入方法的同步计算属性证明。原生阻塞同样依赖于守卫清理以及目标平台的 futex 实现；原生 futex 生成器目前未按目标操作系统选择而直接生成 Darwin 操作。请参阅[解释器挂起实现](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [原生 futex 实现](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)。
 
@@ -302,7 +316,7 @@ phaser.is_terminated() -> Bool
 phaser.terminate()
 ```
 
-**紧凑位状态编码**（参见 `core/sync/barrier.vr:262-298`）：
+**紧凑位状态编码**（参见 `core/sync/barrier.vr`）：
 
 ```
 Bits 0-15:  parties (≤ 0xFFFF)
@@ -354,7 +368,8 @@ wg.try_wait() -> Bool                     // 非阻塞
 
 ## `Send` 与 `Sync` {#send-and-sync}
 
-从 `core.base.protocols` 导入的标记协议。在满足相应 `T: Send` / `T: Send + Sync` 约束的前提下，会为原生基本类型、`Heap<T>`、`Shared<T>`、`List<T>`、`Map<K,V>`、`Set<T>`、`Channel<T>`、`Mutex<T>`、`Maybe<T>`、`Result<T,E>`、`AtomicInt` 和 `AtomicBool` 自动派生。
+从 `core.base.protocols` 导入并由 `core.sync` 重导出的标记协议。`core/sync/mod.vr` 在满足相应 `T: Send` / `T: Send + Sync` 约束的前提下，为原生基本类型、`Text`、`Heap<T>`、`Shared<T>`、`List<T>`、`Map<K, V>`、`Set<T>`、`Mutex<T>`、`Maybe<T>`、`Result<T, E>`、`AtomicInt` 和 `AtomicBool` 提供了实现。
+异步消息传递通道位于 [`core.async.channel`](/zh/docs/stdlib/async#channels)（`Sender<T>` 与 `Receiver<T>`），而非 `core.sync`。
 
 ```verum
 type Send is protocol {};      // 值可以跨线程转移
@@ -365,14 +380,13 @@ type Sync is protocol {};      // &T 可以跨线程共享
 
 | 类型 | 满足 `Send` 的条件 | 满足 `Sync` 的条件 |
 |---|---|---|
-| 基本类型（Int / Float / Bool / Byte / Char / Text） | 始终满足 | 始终满足 |
+| 基本类型（`Int` / `Float` / `Bool` / `Byte` / `Char` / `Text`） | 始终满足 | 始终满足 |
 | `Heap<T>` | `T: Send` | `T: Send + Sync` |
 | `Shared<T>` | `T: Send + Sync` | `T: Send + Sync` |
 | `List<T>` / `Set<T>` | `T: Send` | `T: Send + Sync` |
-| `Map<K, V>` | `K: Send, V: Send` | `K: Send + Sync, V: Send + Sync` |
-| `Channel<T>` | `T: Send` | `T: Send` |
+| `Map<K, V>` | `K: Hash + Eq + Send, V: Send` | `K: Hash + Eq + Send + Sync, V: Send + Sync` |
 | `Mutex<T>` | `T: Send` | `T: Send`（锁本身保证了互斥访问） |
-| `Maybe<T>` / `Result<T, E>` | 所有成员均满足 Send | 所有成员均满足 Send + Sync |
+| `Maybe<T>` / `Result<T, E>` | 所有成员均满足 `Send` | 所有成员均满足 `Send + Sync` |
 | `AtomicInt` / `AtomicBool` | 始终满足 | 始终满足 |
 
 ### 显式排除 {#opting-out}
@@ -399,11 +413,14 @@ public module prelude {
 }
 ```
 
-可按需导入精选预导入模块或 `core.sync` 的全部重导出项：
+可按需导入精选预导入模块、`core.sync` 伞形重导出项，或特定的仅限子模块的类型：
 
 ```verum
-mount core.sync.prelude.*;      // 精选核心同步类型与 Send/Sync 标记
-mount core.sync.*;              // 模块全部重导出项
+mount core.sync.prelude.*;                              // 精选核心同步类型与 Send/Sync 标记
+mount core.sync.*;                                      // 伞形模块重导出项
+mount core.sync.once.OnceLock;                          // 仅限子模块（未包含在 core.sync 伞形重导出中）
+mount core.sync.atomic.{SpinLock, FutexLock};           // 仅限子模块的底层锁
+mount core.sync.mutex.{LockResult, TryLockResult, PoisonError, TryLockError};
 ```
 
 ---

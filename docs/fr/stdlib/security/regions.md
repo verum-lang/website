@@ -2,13 +2,17 @@
 sidebar_position: 13
 title: "regions — calcul de régions de Tofte-Talpin"
 description: "Types de données algébriques et fonctions de vérification d'échappement pour modéliser les régions de Tofte-Talpin, les environnements de durée de vie et les ensembles de régions."
+status: unverified
+status_detail: "Anneau 5 (domaine). core-tests/security/regions reste non vérifié dans l'inventaire de conformité ; les arènes générationnelles d'exécution résident dans core.mem.arena."
 locale: "fr"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "5a0776447d782ed6"
+canonicalSha256: "25e8b737b05c1dbe"
 slug: "/fr/docs/stdlib/security/regions"
 ---
 
 # `core.security.regions` — calcul de régions {#core-security-regions-region-calculus}
+
+**Anneau 5 (`domain`) — Modèle algébrique du calcul de régions de Tofte-Talpin**
 
 ## Qu’est-ce que ce module, concrètement ? {#what-is-this-module-really}
 

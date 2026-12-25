@@ -19,7 +19,7 @@ status_defects:
     summary: "在解释器下跨休眠（sleep）测量经过的时间并不可靠。请改为直接在两端读取时钟。"
 locale: "zh"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "9b11ace0e15fe0a2"
+canonicalSha256: "cc81ad49c01eb345"
 slug: "/zh/docs/stdlib/runtime"
 ---
 
@@ -33,28 +33,28 @@ slug: "/zh/docs/stdlib/runtime"
 
 ## 子模块状态概览 {#submodule-status-overview}
 
-下表汇总了 `core-tests/runtime/` 下各子模块的一致性状态。
+下表汇总了 `core-tests/runtime/` 下各子模块的一致性状态（Ring 3，其中 `runtime.thread` 与 `runtime.pool` 为 `core.async` 提供底层操作系统线程与工作线程池原语）：
 
-| 模块 | 状态 | 备注 |
+| 模块 | 状态 | 一致性测试套件与备注 |
 |---|---|---|
-| `runtime.env` | partial | — |
-| `runtime.cbgr` | complete (interp) | 内存安全界面的规范重导出 |
-| `runtime.sync` | regression-only | 重导出[同步原语 API](./sync.md)；互斥锁守卫生命周期仍未完善 |
-| `runtime.syscall` | complete (interp) | 轻量级规范重导出 |
-| `runtime.time` | complete (interp) | 规范重导出；限定名可正确绑定 |
-| `runtime.tls` | complete (interp) | 支持实时线程局部存储往返读写 |
-| `runtime.text` | partial | 有一对 Unicode 大小写分类映射存在误判 |
-| `runtime.async_ops` | partial | 跨 sleep 测量经过的时间不可靠 |
-| `runtime.ctx_bridge` | partial | 多个任务并行写入同一上下文槽位尚未保证一致性 |
-| `runtime.pool` | partial | 提交与 join 可运行；通过句柄获取返回值的功能未实现 |
-| `runtime.thread` | partial | 显式限定于 `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`（FreeBSD 在模块边界被排除）。macOS 原生线程支持 spawn、join 与 detach；解释器可捕获调用栈并拒绝创建原生线程。 |
-| `runtime.config` | partial | 有两条展示路径不完整 |
-| `runtime.stack_alloc` | partial | 栈、区域和对象池分配可在源码编译与已保存的 VBC 中运行；通过归档文件查找 const 泛型方法存在单独的限制。 |
-| `runtime.recovery` | partial | 作用域守卫上的外部 `Drop` 实现不会被执行 |
-| `runtime.spawn` | partial | 带配置的分离（detached）任务需要调度器对其选项的支持 |
-| `runtime.task_queue` | partial | 泛型队列为每个环形缓冲区使用一个互斥锁。原生并发仍需单独验证。 |
-| `runtime.supervisor` | complete (interp) | 原生代码中借用访问根监督器可能会失败；见下文 |
-| `runtime.mod` | partial | 同步作用域会在解释器中恢复线程局部状态；原生回调入口存在未解决的所有权限制 |
+| `runtime.env` | `partial` | [`core-tests/runtime/env`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/env) — `ExecutionEnv`、`CapabilityContext`、`RecoveryContext` |
+| `runtime.cbgr` | `regression-only` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — CBGR 运行时界面的规范重导出 |
+| `runtime.sync` | `regression-only` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — 仅作为 `spin_loop_hint` 的轻量级重导出（源自 `core.intrinsics.runtime.sync`） |
+| `runtime.syscall` | `regression-only` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — 原始系统调用内建函数的轻量级规范重导出 |
+| `runtime.time` | `regression-only` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — `core.intrinsics.runtime.time` 的轻量级重导出 |
+| `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — 线程局部存储槽位重导出 |
+| `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — 有一对 Unicode 大小写分类映射存在误判 |
+| `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — 在解释器下跨休眠（sleep）测量经过的时间不可靠 |
+| `runtime.ctx_bridge` | `regression-only` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — 并行写入同一上下文槽位尚未保证一致性 |
+| `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — 提交与 join 可运行；`ThreadPool` 接收 `fn(Int) -> Int` / `fn(Int)` 回调 |
+| `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — 限定于 `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`；macOS 原生线程支持 spawn/join/detach，而解释器拒绝创建原生线程 |
+| `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — 配置文件配置（`RuntimeConfig`、`IoOp`）；有两条展示路径不完整 |
+| `runtime.stack_alloc` | `unverified` | [`core-tests/runtime/stack_alloc`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/stack_alloc) — 栈、区域和对象池分配器可在源码编译与已保存的 VBC 中运行；通过归档查找 const 泛型方法存在单独的限制 |
+| `runtime.recovery` | `partial` | [`core-tests/runtime/recovery`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/recovery) — 重试策略与熔断器；作用域守卫上的外部 `Drop` 不会被执行 |
+| `runtime.spawn` | `partial` | [`core-tests/runtime/spawn`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/spawn) — 带配置的分离（detached）任务需要调度器对其选项的支持 |
+| `runtime.task_queue` | `partial` | [`core-tests/runtime/task_queue`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/task_queue) — 泛型队列为每个环形缓冲区使用一个互斥锁；原生并发仍需单独验证 |
+| `runtime.supervisor` | `partial` | [`core-tests/runtime/supervisor`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/supervisor) — 解释器下的根监督器访问通过；原生代码中借用访问根监督器可能会失败 |
+| `runtime.mod` | `partial` | [`core-tests/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/mod) — 同步作用域会在解释器中恢复线程局部状态；原生回调入口存在所有权限制 |
 
 后端覆盖度必须单独验证。解释器测试通过并不代表原生代码的返回引用或资源生命周期行为正确。
 
@@ -78,7 +78,7 @@ slug: "/zh/docs/stdlib/runtime"
 | `runtime.stack_alloc` | 固定缓冲区分配器 `StackAllocator`、`ArenaAllocator` 与 `PoolAllocator`。 |
 | `runtime.task_queue` | 工作窃取与有界队列（`WorkDeque`、`Stealer`、`StealResult`、`WorkStealingPool`、`BoundedQueue`）。 |
 | `runtime.syscall` | 平台 `sys.*` 内建函数导入。 |
-| `runtime.sync` | 同步原语接入（重导出自 `core.sync`）。 |
+| `runtime.sync` | 仅作为 `spin_loop_hint` 的轻量级重导出（源自 `core.intrinsics.runtime.sync`）。 |
 | `runtime.cbgr` | CBGR（基于能力与代际的引用）运行时胶水层：代际 / 纪元追踪器。 |
 | `runtime.ctx_bridge` | 在基于槽位的上下文访问与语言的 `using [...]` 子句之间架设桥梁。 |
 | `runtime.text` | 重导出运行时文本内建函数。 |
@@ -514,7 +514,16 @@ public type ThreadStackFrame is {
 
 对于接收整数参数的阻塞式工作任务，请使用 `ThreadPool`。请传入自由函数或不捕获任何值的闭包。即使可调用对象是通过另一个函数间接传入的，提交时也会进行检查；捕获了值或引用的回调会在进入队列前被拒绝。
 
-局部线程池会复用其工作线程。进程级全局线程池会在首次提交时启动。`submit` 与 `global_submit` 接受类型为 `fn(Int) -> Int` 的回调，各自返回一个 `PoolTaskHandle`，因此任务可以按任意顺序回收。
+局部线程池会复用其工作线程。进程级全局线程池会在首次提交时启动。`pool.submit(func, arg)` 是实例方法，而 `ThreadPool.global_submit(func, arg)` 是 `ThreadPool` 上的**静态**方法；两者均接受 `fn(Int) -> Int` 并返回 `PoolTaskHandle`，因此任务可以按任意顺序回收。
+
+| 方法 | 种类 | 签名 |
+|---|---|---|
+| `ThreadPool.new` | 静态方法 | `fn new(num_workers: Int) -> ThreadPool`（当 `<= 0` 时默认为 `4`） |
+| `ThreadPool.submit` | 实例方法 | `fn submit(&self, func: fn(Int) -> Int, arg: Int) -> PoolTaskHandle` |
+| `ThreadPool.global_submit` | 静态方法 | `fn global_submit(func: fn(Int) -> Int, arg: Int) -> PoolTaskHandle` |
+| `ThreadPool.dispatch` | 实例方法 | `fn dispatch(&self, func: fn(Int), arg: Int)` |
+| `ThreadPool.global_dispatch` | 静态方法 | `fn global_dispatch(func: fn(Int), arg: Int)` |
+| `PoolTaskHandle.join` | 实例方法 | `fn join(&mut self) -> Int`（幂等；后续调用返回 `0`） |
 
 ```verum
 mount core.runtime.pool.ThreadPool;
@@ -540,16 +549,16 @@ fn main() {
 
 ## 时间 — `runtime.time` {#time-runtime-time}
 
-`runtime.time` 是 `core.intrinsics.runtime.time` 中规范、已接线声明的**轻量级重导出**——为两个执行层维护单一规范定义，而非重复维护多套运行时模块树。`Instant` / `Duration` 以及日历相关接口位于 [`core.time`](/zh/docs/stdlib/time)，不在此处。
+`runtime.time` 是 `core.intrinsics.runtime.time` 中规范、已接线声明的轻量级重导出——为两个执行层维护单一规范定义，而非重复维护多套运行时模块树。`Instant`、`Duration` 以及日历类型位于 [`core.time`](/zh/docs/stdlib/time)，不在此处。
 
 ```verum
 public mount core.intrinsics.runtime.time.{
-    monotonic_nanos,   // fn() -> Int — 单调时钟，双层级可用
-    realtime_secs,     // fn() -> Int — Unix 秒
-    realtime_nanos,    // fn() -> Int — Unix 纳秒
-    num_cpus,          // fn() -> Int — 逻辑 CPU 数量
-    sleep_ms,          // fn(Int)
-    sleep_ns,          // fn(Int)
+    monotonic_nanos,   // fn() -> UInt64 — 单调纳秒数
+    realtime_secs,     // fn() -> Int64  — Unix 秒
+    realtime_nanos,    // fn() -> UInt64 — Unix 纳秒
+    num_cpus,          // fn() -> Int    — 逻辑 CPU 数量
+    sleep_ms,          // fn(ms: UInt64)
+    sleep_ns,          // fn(ns: UInt64)
 };
 ```
 
@@ -650,14 +659,39 @@ implement<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> ArenaAllocator<CHUNK_SIZ
 
 构建期的配置文件强制执行（例如在 `no_heap` 下拒绝 `Heap.new(v)`）尚未实现；请参阅[运行时层级 → 运行时配置文件](/zh/docs/architecture/runtime-tiers#axis-3-runtime-profiles)。
 
-## 进程与会话 — `core.concurrency` {#process-session-core-concurrency}
+## 上下文桥接 — `runtime.ctx_bridge` {#context-bridge-runtime-ctxbridge}
 
-与 `runtime` 本身紧密相关但位于外部的两个小型模块：
+`core.runtime.ctx_bridge` 将 AOT 生成的 `CtxGet`、`CtxProvide`、`CtxEnd` 以及 spawn 跳板（trampoline）桥接至 `core.sys.common` 中的规范槽位存储（AOT 下为平台 TLS 槽位；Tier 0 下为解释器的 `ContextStack`）。
 
-- `core.concurrency.process` — 子进程派生（`Command`、`Child`、`ExitStatus`、stdin/stdout/stderr 管道）。
-- `core.concurrency.session` — 终端会话工具（PTY 分配、信号传播、作业控制）。
+| 函数 | 签名 | 行为 |
+|---|---|---|
+| `env_ctx_get` | `fn env_ctx_get(slot_id: Int) -> Int` | 读取 `slot_id` 对应的原始槽位字；若未设置或越界则返回 `0`。 |
+| `env_ctx_set` | `fn env_ctx_set(slot_id: Int, value: Int)` | 将 `value` 安装至槽位 `slot_id`；若 `slot_id` 超出 `0..CONTEXT_SLOT_COUNT` 范围则触发 panic。 |
+| `env_ctx_end` | `fn env_ctx_end(slot_id: Int)` | 在作用域退出时清除槽位 `slot_id`；若 `slot_id` 超出 `0..CONTEXT_SLOT_COUNT` 范围则触发 panic。 |
+| `env_active_slot_count` | `fn env_active_slot_count() -> Int` | 统计 `0..CONTEXT_SLOT_COUNT` 中当前已填充的上下文槽位数量。 |
+| `env_install_parent_contexts` | `fn env_install_parent_contexts(slots_ptr: Int, count: Int)` | 从父 spawn 缓冲区将 `count` 个紧凑的 16 字节 `(slot_id: Int64, value: Int64)` 条目复制到子线程的 TLS 槽位，附带空指针、负计数及溢出检查。 |
 
-这些模块记录在 **[stdlib → 并发](/zh/docs/stdlib/concurrency)** 下。
+## 工作窃取与有界队列 — `runtime.task_queue` {#work-stealing-and-bounded-queues-runtime-taskqueue}
+
+`core.runtime.task_queue` 提供由互斥锁保护的泛型工作窃取双端队列以及有界 MPMC FIFO 队列（区别于执行器内部固定大小的 `ChaseLevDeque`）。所有者从尾部弹出最新任务（`pop_back`），而窃取者从头部认领最旧任务（`pop_front`）。
+
+| 类型 | 核心方法 | 语义 |
+|---|---|---|
+| `StealResult<T>` | `Success(T) \| Empty \| Retry`；`is_success()`、`is_empty()`、`into_option() -> Maybe<T>` | 非阻塞窃取尝试的结果（目标队列锁受争用时返回 `Retry`）。 |
+| `WorkDeque<T: Send>` | `new()`、`with_capacity(cap)`、`stealer() -> Stealer<T>`、`push(value)`、`pop() -> Maybe<T>`、`try_pop()`、`len()`、`is_empty()`、`capacity()` | 所有者侧双端队列（`DEFAULT_CAPACITY = 256`、`MIN_CAPACITY = 16`、`MAX_CAPACITY = 1 << 24`）。当 `T: Send` 时实现 `Send` + `Sync`。 |
+| `Stealer<T: Send>` | `steal() -> StealResult<T>`、`steal_retry() -> Maybe<T>`、`steal_batch(&mut List<T>, max: Int) -> Int`、`len()`、`is_empty()`、`Clone` | 可克隆的窃取句柄。`steal()` 对繁忙的环形缓冲区返回 `Retry` 以跳过；`steal_retry()` 与 `steal_batch()` 会等待锁。 |
+| `WorkStealingPool<T: Send>` | `new(worker_count)`、`deque(worker_id) -> &WorkDeque<T>`、`stealers_for(worker_id) -> &List<Stealer<T>>`、`try_steal(worker_id, start_index: &mut Int) -> Maybe<T>`、`total_tasks() -> Int` | 按工作线程划分的双端队列集合，支持在成功时推进 `start_index` 的轮询式同伴窃取。 |
+| `BoundedQueue<T: Send>` | `new(capacity)`、`try_push(value) -> Result<(), T>`、`try_pop() -> Maybe<T>`、`len()`、`is_empty()`、`is_full()`、`capacity()` | 有界 MPMC FIFO（容量向上取整至 2 的幂，最小为 2）。队列已满时返回 `Result.Err(value)` 而不会丢弃元素。 |
+
+## 类型化并发 — `core.concurrency` {#typed-concurrency-core-concurrency}
+
+关于 `core.async` 与 `core.sync` 之外的更高层级类型化并发模型，请参阅 **[`core.concurrency`](/zh/docs/stdlib/concurrency)**：
+
+- `core.concurrency.process` — Hoare-CSP 与 π-演算进程代数，并发进程通过类型化通道进行组合。
+- `core.concurrency.session` — Honda-Vasconcelos-Kubo 会话类型通道协议（`Send`、`Recv`、`End`），在编译期检查以防止协议不匹配与死锁。
+
+关于操作系统子进程执行（`Command`、`Child`、`ExitStatus`、`Stdio`），请参阅 **[`core.io`](/zh/docs/stdlib/io)**（`core.io.process`）。
+关于终端与 TTY 控制，请参阅 **[`core.term`](/zh/docs/stdlib/term)**。
 
 ## 另请参阅 {#see-also}
 
@@ -666,7 +700,10 @@ implement<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> ArenaAllocator<CHUNK_SIZ
 - **[架构 → 运行时层级](/zh/docs/architecture/runtime-tiers)**
   — 执行模式、CBGR 安全层级以及六种运行时配置文件。
 - **[标准库 → 异步](/zh/docs/stdlib/async)** — `Future`、`Task`、`nursery`、`spawn_with`、通道与流。
+- **[标准库 → 并发](/zh/docs/stdlib/concurrency)** — π-演算进程代数与会话类型协议。
+- **[标准库 → io](/zh/docs/stdlib/io)** — 文件、流与子进程（`core.io.process`）。
 - **[标准库 → 同步](/zh/docs/stdlib/sync)** — 互斥锁、读写锁、原子操作、屏障。
+- **[标准库 → term](/zh/docs/stdlib/term)** — 终端样式、布局与 TTY 原语。
 - **[语言特性 → 异步与并发](/zh/docs/language/async-concurrency)**
   — 面向用户的语言级构造。
 - **[语言特性 → 错误处理](/zh/docs/language/error-handling)** —

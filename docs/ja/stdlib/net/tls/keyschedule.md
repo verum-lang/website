@@ -1,18 +1,20 @@
 ---
 sidebar_position: 4
 title: "TLS 1.3 キースケジュール（RFC 8446 §7）"
-description: "HKDF-Expand-Label、Derive-Secret、および early → handshake → master → traffic シークレットチェーン。"
+description: "HKDF-Expand-Label、Derive-Secret、および型付き EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret チェーン。"
+status: unverified
+status_detail: "キースケジュールプリミティブと段階別シークレット型は core.net.tls13.keyschedule に実装されています。専用の core-tests カバレッジはまだ INVENTORY.md に記録されていません。"
 locale: "ja"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "987d812ed35cfcee"
+canonicalSha256: "0a59cf7da11443fb"
 slug: "/ja/docs/stdlib/net/tls/keyschedule"
 ---
 
 # TLS 1.3 キースケジュール — RFC 8446 §7 {#tls-1-3-key-schedule-rfc-8446-7}
 
-`core.net.tls13.keyschedule` は、型付きの段階遷移によって early → handshake → application シークレットチェーン全体を実装します。キースケジュールは 4 種類のシークレット型（`EarlySecret`、`HandshakeSecret`、`MasterSecret`、`TrafficSecret`）を通過し、生の秘密バイト列を `SecretBytes` に格納します。
+`core.net.tls13.keyschedule` は、`SecretBytes` に裏付けられた各段階ごとの独立した型（`EarlySecret`、`HandshakeSecret`、`MasterSecret`、`TrafficSecret`）を用いて、RFC 8446 §7.1 の early → handshake → application シークレットチェーン全体を実装します。
 
-```
+```text
 PSK?                           DHE?
   │                             │
   ▼                             ▼
@@ -24,11 +26,11 @@ EarlySecret ──────► HandshakeSecret ──────► MasterSe
   │ e_exp_master                │                │ resumption_master
 ```
 
-各段階遷移は現在の段階型のメソッドとして提供されます。`HandshakeSecret.derive(...)` 用のソルトは `EarlySecret.to_handshake_input()` から、`MasterSecret.derive(...)` 用のソルトは `HandshakeSecret.to_master_input()` から導出します。`SecretBytes` は `List<Byte>` を包む型付きキャリアです。ドロップ時の自動ゼロ化はまだ生成されないため、必要に応じて呼び出し側で機密バッファを明示的に破棄または上書きします。
+段階遷移は現在の段階型上の明示的なメソッドとして提供されます。`HandshakeSecret.derive(...)` 用のフォワーディングソルトは `EarlySecret.to_handshake_input()` から、`MasterSecret.derive(...)` 用のフォワーディングソルトは `HandshakeSecret.to_master_input()` から取得します。`SecretBytes` は型付きシークレットキャリアとして `List<Byte>` をラップします。ドロップ時の自動ゼロ化はまだコンパイラによって生成されないため、必要に応じて呼び出し側で機密バッファを明示的に上書きしてください。
 
-## HKDF-Expand-Label (§7.1) {#hkdf-expand-label-7-1}
+## `HKDF-Expand-Label` (§7.1) {#hkdf-expand-label-7-1}
 
-```
+```text
 HkdfLabel {
     uint16 length = Length;
     opaque label<7..255> = "tls13 " ++ Label;
@@ -38,167 +40,131 @@ HKDF-Expand-Label(Secret, Label, Context, Length) =
     HKDF-Expand(Secret, HkdfLabel, Length)
 ```
 
-API:
-
 ```verum
 mount core.net.tls13.cipher_suite.{HashKind};
 mount core.net.tls13.keyschedule.derive_secret.{LABEL_CLIENT_HS_TRAFFIC};
 mount core.net.tls13.keyschedule.hkdf_label.{hkdf_expand_label};
+mount core.security.kdf.hkdf.{HkdfError};
 
-let derived = hkdf_expand_label(
-    HashKind.Sha256,
-    secret_bytes,
-    &LABEL_CLIENT_HS_TRAFFIC,      // "c hs traffic"
-    transcript_hash.as_slice(),
-    32,
-)?;
+fn derive_client_hs(
+    secret_bytes: &[Byte],
+    transcript_hash: &List<Byte>,
+) -> Result<List<Byte>, HkdfError> {
+    hkdf_expand_label(
+        HashKind.Sha256,
+        secret_bytes,
+        &LABEL_CLIENT_HS_TRAFFIC,  // "c hs traffic"
+        transcript_hash.as_slice(),
+        32,
+    )
+}
 ```
 
-`"c hs traffic"` に対する RFC 8446 §7.1 準拠のバイト一致 `HkdfLabel` ワイヤ表現:
+32 バイトの SHA-256 トランスクリプトダイジェストを伴う `"c hs traffic"` の `HkdfLabel` ワイヤエンコーディング:
 
+```text
+[0x00 0x20]                                    // length = 32
+[0x12]                                         // len("tls13 c hs traffic") = 18
+["tls13 c hs traffic"]                         // 18 bytes
+[0x20]                                         // context length = 32
+[Hash(ClientHello || ServerHello)]             // 32 context bytes
 ```
-[0x00 0x20]                                    ← 長さ = 32
-[0x12]                                         ← "tls13 " ++ ラベル長 (0x12 = 18)
-["tls13 c hs traffic"]                         ← 18 バイト
-[0x20]                                         ← コンテキスト長 = 32
-[Hash(ClientHello || ServerHello)]             ← コンテキストバイト列
-```
 
-[`hkdf_expand_label_kat`](#references) および [`derive_secret_label_bytes`](#references) を参照してください。
+## `Derive-Secret` (§7.1) {#derive-secret-7-1}
 
-## Derive-Secret (§7.1) {#derive-secret-7-1}
-
-```
+```text
 Derive-Secret(Secret, Label, Messages) =
     HKDF-Expand-Label(Secret, Label, Transcript-Hash(Messages), Hash.length)
 ```
 
-ラベル一覧（`core.net.tls13.keyschedule.derive_secret`）:
+`core.net.tls13.keyschedule.derive_secret` で定義されている正規ラベル（ドメイン分離のためにすべて互いに異なります）:
 
-| ラベル | 用途 |
-|-------|---------|
-| `"ext binder"` | 外部 PSK バインダー鍵 |
-| `"res binder"` | 再開 PSK バインダー鍵 |
-| `"c e traffic"` | クライアント初期トラフィック (0-RTT) |
-| `"e exp master"` | 初期エクスポーターマスター |
+| ラベル | 目的 |
+| --- | --- |
+| `"ext binder"` | 外部 PSK バインダ鍵 |
+| `"res binder"` | 再開 PSK バインダ鍵 |
+| `"c e traffic"` | クライアント初期トラフィック（0-RTT） |
+| `"e exp master"` | 初期エクスポータマスター |
 | `"c hs traffic"` | クライアントハンドシェイクトラフィック |
 | `"s hs traffic"` | サーバーハンドシェイクトラフィック |
 | `"c ap traffic"` | クライアントアプリケーショントラフィック |
 | `"s ap traffic"` | サーバーアプリケーショントラフィック |
-| `"exp master"` | エクスポーターマスターシークレット |
+| `"exp master"` | エクスポータマスターシークレット |
 | `"res master"` | 再開マスターシークレット |
-| `"derived"` | 段階間の受け渡しラベル |
-| `"finished"` | Finished-MAC 鍵導出 |
-| `"key"` / `"iv"` | レコードごとの AEAD 鍵 / IV |
-| `"traffic upd"` | KeyUpdate ローテーション |
-| `"resumption"` | NST → PSK 導出 |
+| `"derived"` | スケジュール段階間のフォワーディングラベル |
+| `"finished"` | `Finished` MAC 鍵導出 |
+| `"key"` / `"iv"` | レコード単位の AEAD 鍵と静的 IV |
+| `"traffic upd"` | `KeyUpdate` シークレットローテーション |
+| `"resumption"` | `NewSessionTicket` から PSK への導出 |
 
-[`derive_secret_label_distinct`](#references)（V1 支援）を参照してください。
+## 初期・ハンドシェイク・マスターシークレット (§7.1) {#early-handshake-and-master-secrets-7-1}
 
-## Early Secret (§7.1) {#early-secret-7-1}
+### `EarlySecret` {#earlysecret}
 
+```text
+EarlySecret  = HKDF-Extract(0x00.., PSK?)          (ない場合はオールゼロ PSK)
+binder_key   = Derive-Secret(EarlySecret, "res binder" or "ext binder", "")
+c_e_traffic  = Derive-Secret(EarlySecret, "c e traffic", ClientHello)
+e_exp_master = Derive-Secret(EarlySecret, "e exp master", ClientHello)
+derived_es   = Derive-Secret(EarlySecret, "derived", "")
 ```
-EarlySecret = HKDF-Extract(0x00.., PSK?)         (PSK なし時は 32/48 バイトのゼロ)
-binder_key    = Derive-Secret(EarlySecret, "{res|ext} binder", "")
-c_e_traffic   = Derive-Secret(EarlySecret, "c e traffic", ClientHello)
-e_exp_master  = Derive-Secret(EarlySecret, "e exp master", ClientHello)
-derived_es    = Derive-Secret(EarlySecret, "derived", "")
-```
 
-`early.early_exporter_master(&client_hello_hash)` は PSK バインダーを含む完全な `ClientHello` までのトランスクリプトダイジェストを受け取り、`Result<SecretBytes, HkdfError>` を返します。出力長は SHA-256 で 32 バイト、SHA-384 で 48 バイトです。アーリーデータ補助関数（`core.net.tls13.handshake.early_data.derive`）はこのメソッドを呼び出すとともに `client_early_traffic` も導出します。
+- `EarlySecret.derive_no_psk(hash)` または `EarlySecret.derive_with_psk(hash, psk)` で構築します。
+- `early.early_exporter_master(&client_hello_hash)` は完全な `ClientHello`（PSK バインダを含む）までのトランスクリプトダイジェストを受け取り、SHA-256 なら 32 バイト、SHA-384 なら 48 バイトを返します。`core.net.tls13.handshake.early_data.derive` は `client_early_traffic` と `early_exporter_master` の両方を計算します。
+- PSK バインダ鍵は `BinderFlavor.ResumptionBinder` または `BinderFlavor.ExternalBinder` を指定して `core.net.tls13.handshake.psk.derive_binder_key(&early, flavor)` で導出します。
 
-PSK バインダー鍵は `core.net.tls13.handshake.psk` の `derive_binder_key(&early, flavor)` で選択します。セッションチケットには `BinderFlavor.ResumptionBinder`、外部プロビジョニングされた PSK には `BinderFlavor.ExternalBinder` を使用します。この選択により使用される HKDF ラベルが切り替わり、同一の PSK とトランスクリプトに対する 2 種類のバインダー MAC が分離されます。
+### `HandshakeSecret` {#handshakesecret}
 
-`EarlySecret.derive_no_psk(hash)` はオールゼロの PSK を用いる非 PSK 版を生成し、`EarlySecret.derive_with_psk(hash, psk)` は与えられた PSK から抽出します。[`early_secret_paths`](#references) および [`early_data_budget`](#references) を参照してください。
-
-## Handshake Secret (§7.1) {#handshake-secret-7-1}
-
-```
-HandshakeSecret = HKDF-Extract(derived_es, (EC)DHE shared)
+```text
+HandshakeSecret = HKDF-Extract(derived_es, (EC)DHE shared secret)
 c_hs_traffic    = Derive-Secret(HandshakeSecret, "c hs traffic", CH..SH)
 s_hs_traffic    = Derive-Secret(HandshakeSecret, "s hs traffic", CH..SH)
 derived_hs      = Derive-Secret(HandshakeSecret, "derived", "")
 ```
 
-## Master Secret (§7.1) {#master-secret-7-1}
+### `MasterSecret` {#mastersecret}
 
+```text
+MasterSecret      = HKDF-Extract(derived_hs, 0x00..)
+c_ap_traffic      = Derive-Secret(MasterSecret, "c ap traffic", CH..SF)
+s_ap_traffic      = Derive-Secret(MasterSecret, "s ap traffic", CH..SF)
+exporter_master   = Derive-Secret(MasterSecret, "exp master", CH..SF)
+resumption_master = Derive-Secret(MasterSecret, "res master", CH..CF)
 ```
-MasterSecret       = HKDF-Extract(derived_hs, 0x00..)        (32/48 バイトのゼロ)
-c_ap_traffic       = Derive-Secret(MasterSecret, "c ap traffic", CH..SF)
-s_ap_traffic       = Derive-Secret(MasterSecret, "s ap traffic", CH..SF)
-exporter_master    = Derive-Secret(MasterSecret, "exp master", CH..SF)
-resumption_master  = Derive-Secret(MasterSecret, "res master", CH..CF)
-```
 
-## Traffic Secret → AEAD 鍵 {#traffic-secret-aead-keys}
+## トラフィックシークレットから AEAD 鍵と `KeyUpdate` {#traffic-secret-to-aead-keys-and-keyupdate}
 
-レコードごとの鍵と IV は、`TrafficSecret.derive_keys(key_len, 12)` によって `HKDF-Expand-Label` から導出されます。
+`TrafficSecret.derive_keys(key_len, 12)` はレコードごとの AEAD 鍵と 12 バイトの静的 IV を導出します。
 
-```
+```text
 key = HKDF-Expand-Label(traffic_secret, "key", "", key_len)
 iv  = HKDF-Expand-Label(traffic_secret, "iv",  "", 12)
 ```
 
-`AeadKind.key_len()` は AES-128-GCM / AES-128-CCM で 16 バイト、AES-256-GCM / ChaCha20-Poly1305 で 32 バイトを返します。`CipherSuite.is_supported()` が積極的にネゴシエートするのは `TlsAes128GcmSha256`、`TlsAes256GcmSha384`、`TlsChaCha20Poly1305Sha256` です。
+`AeadKind.key_len()` は AES-128-GCM / AES-128-CCM に対して 16 バイト、AES-256-GCM / ChaCha20-Poly1305 に対して 32 バイトを返します。積極的にネゴシエートされるスイート（`CipherSuite.is_supported()`）は `TlsAes128GcmSha256`、`TlsAes256GcmSha384`、および `TlsChaCha20Poly1305Sha256` です。
 
-## KeyUpdate ローテーション (§4.6.3 + §7.1) {#keyupdate-rotation-4-6-3-7-1}
+### `KeyUpdate` ローテーション (§4.6.3) {#keyupdate-rotation-4-6-3}
 
-`TrafficSecret.next_generation()` がアプリケーショントラフィックシークレットを次世代へ進めます。
+`TrafficSecret.next_generation()` はアプリケーショントラフィックシークレットを前進させます。
 
-```
-next_traffic_secret = HKDF-Expand-Label(current_traffic_secret,
-                                        "traffic upd", "", Hash.len)
-```
-
-V2 定理（[`v2_key_update_theorem`](#references)）は次の性質を検証します。
-
-- カウンタ単調性: 各方向で `generation_{N+1} = generation_N + 1`。
-- ピア間ギャップ上限: 常に `|generation_tx - generation_rx| ≤ 1`。
-- レコードシーケンス初期化: 新世代ごとに `record_seq = 0`。
-
-## Finished MAC 鍵 {#finished-mac-key}
-
-`TrafficSecret.finished_key()` が `Finished` メッセージ用の MAC 鍵を導出します。
-
-```
-finished_key = HKDF-Expand-Label(handshake_traffic_secret,
-                                 "finished", "", Hash.len)
-verify_data  = HMAC-Hash(finished_key, Transcript-Hash(everything))
+```text
+next_traffic_secret = HKDF-Expand-Label(current_traffic_secret, "traffic upd", "", Hash.len)
 ```
 
-## エクスポーター (RFC 5705 + §7.5) {#exporter-rfc-5705-7-5}
+各方向における鍵更新の不変条件:
 
-```
-exporter(label, context, length) =
-    HKDF-Expand-Label(
-        Derive-Secret(exporter_master, label, ""),
-        "exporter", Hash(context), length
-    )
-```
+- 世代カウンタは方向ごとに単調増加します（`generation + 1`）。
+- 送信世代と受信世代の差は最大 `1` に留まります。
+- 新しい世代の `AeadState` をインストールすると、レコードごとのシーケンスカウンタは `0` にリセットされます。
 
-`MasterSecret.exporter_master(&transcript_after_server_fin)` および `EarlySecret.early_exporter_master(&transcript_after_ch)` は RFC 8446 §7.5 のエクスポーターマスターシークレットを公開します。独自の RFC 5705 エクスポーターを実装する呼び出し元は、これらを `derive_secret_with_empty_transcript` および `hkdf_expand_label` と組み合わせます。
+### `Finished` MAC 鍵とエクスポータ (§4.4.4, §7.5) {#finished-mac-key-and-exporters-4-4-4-7-5}
 
-QUIC はパケット保護に RFC 5705 エクスポーターを使用**しません**。RFC 9001 §5.1 に従い、`core.net.quic.connection_sm.keys.derive_space_keys` が TLS 1.3 の `TrafficSecret` に対して `"quic key"`、`"quic iv"`、`"quic hp"`、および `"quic ku"`（鍵更新用）のラベルで直接 `HKDF-Expand-Label` を適用します。
+- `TrafficSecret.finished_key()` は `"finished"` を展開して `Finished` 検証用の HMAC 鍵を生成します。
+- `MasterSecret.exporter_master(&transcript_after_server_fin)` および `EarlySecret.early_exporter_master(&transcript_after_ch)` は、RFC 5705 鍵マテリアルエクスポータ（`derive_secret_with_empty_transcript` + `hkdf_expand_label`）向けに RFC 8446 §7.5 エクスポータマスターシークレットを公開します。
+- QUIC パケット保護では RFC 5705 エクスポータを使用**しません**。RFC 9001 §5.1 に従い、`core.net.quic.connection_sm.keys.derive_space_keys` は TLS 1.3 `TrafficSecret` を `"quic key"`、`"quic iv"`、`"quic hp"`、および `"quic ku"` で直接展開します。
 
-## V1 定理 {#v1-theorem}
+## 関連項目 {#see-also}
 
-`derive_secret` はラベルに関して単射的であり、標準的な HMAC 仮定のもとで異なるラベルは異なる出力バイト列を生成します。V1（[`v1_derive_secret_theorem`](#references)）はラベル一覧の対ごとの相違性と出力長契約を `verum verify` によって静的に検証します。
-
-## 参照 {#references}
-
-- `vcs/specs/L2-standard/net/tls13/hkdf_expand_label_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/derive_secret_label_bytes.vr`
-- `vcs/specs/L2-standard/net/tls13/derive_secret_label_distinct.vr`
-- `vcs/specs/L2-standard/net/tls13/early_secret_paths.vr`
-- `vcs/specs/L2-standard/net/tls13/early_exporter_master_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/keyschedule_typecheck.vr`
-- `vcs/specs/L2-standard/net/tls13/early_data_budget.vr`
-- `vcs/specs/L2-standard/net/tls13/traffic_directional_separation.vr`
-- `vcs/specs/L2-standard/net/tls13/traffic_phase_direction.vr`
-- `vcs/specs/L2-standard/net/tls13/key_update_rotation_distinct.vr`
-- `vcs/specs/L2-standard/net/tls13/v1_derive_secret_theorem.vr`
-- `vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr`
-- `vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr`
-- `vcs/specs/L2-standard/net/tls13/hash_kind_output_len.vr`
-- `vcs/specs/L2-standard/net/tls13/binder_flavor_label.vr`
-- `vcs/specs/L2-standard/net/kat/rfc8448_simple_1rtt.vr`
+- [`core.net.tls13` の概要](/ja/docs/stdlib/net/tls/) — モジュールマップとステータス。
+- [レコードレイヤー](/ja/docs/stdlib/net/tls/record-layer) — `AeadState` への `TrafficKeys` のインストール。
+- [QUIC 暗号処理](/ja/docs/stdlib/net/quic/crypto) — TLS 1.3 トラフィックシークレットからの QUIC 鍵導出。

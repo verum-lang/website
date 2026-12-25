@@ -19,7 +19,7 @@ status_defects:
     summary: "sleep を跨いだ経過時間の計測はインタプリタ下で信頼性がありません。代わりに両側で直接クロックを読み取ってください。"
 locale: "ja"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "9b11ace0e15fe0a2"
+canonicalSha256: "cc81ad49c01eb345"
 slug: "/ja/docs/stdlib/runtime"
 ---
 
@@ -33,28 +33,28 @@ runtime モジュールは、言語がオペレーティングシステムと接
 
 ## サブモジュールステータスの概要 {#submodule-status-overview}
 
-以下の表は、`core-tests/runtime/` 全体における各サブモジュールの適合ステータスをまとめたものです。
+以下の表は、`core-tests/runtime/` 全体における各サブモジュールの適合ステータスをまとめたものです（Ring 3。`runtime.thread` と `runtime.pool` が `core.async` の基盤となる OS スレッドおよびワーカプールプリミティブを提供します）。
 
-| モジュール | ステータス | 備考 |
+| モジュール | ステータス | 適合性スイートと備考 |
 |---|---|---|
-| `runtime.env` | partial | — |
-| `runtime.cbgr` | complete (interp) | メモリ安全性サーフェスの正規再エクスポート |
-| `runtime.sync` | regression-only | [同期 API](./sync.md) を再エクスポート。ミューテックスガードのライフタイムは依然として不完全 |
-| `runtime.syscall` | complete (interp) | 薄い正規再エクスポート |
-| `runtime.time` | complete (interp) | 正規再エクスポート。修飾名が正しくバインドされる |
-| `runtime.tls` | complete (interp) | 実際のスレッドローカル往復動作を確認済み |
-| `runtime.text` | partial | Unicode の大文字・小文字カテゴリのペアが 1 組誤って分類されている |
-| `runtime.async_ops` | partial | sleep を跨いで計測した経過時間の信頼性がない |
-| `runtime.ctx_bridge` | partial | 1 つのコンテキストスロットへの並列書き込みに整合性がない |
-| `runtime.pool` | partial | submit と join は動作。ハンドルを通じた値の取得は未実装 |
-| `runtime.thread` | partial | `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` に明示的に限定（FreeBSD はモジュール境界で除外）。macOS ネイティブスレッドは spawn、join、detach をサポートし、インタプリタはコールスタックをキャプチャしてネイティブスレッドの生成を拒否する |
-| `runtime.config` | partial | 2 つの表示パスが不完全 |
-| `runtime.stack_alloc` | partial | スタック、アリーナ、プールの各アロケーションはソースコンパイルおよび保存済み VBC（Verum バイトコード）で動作。定数ジェネリックメソッドのアーカイブ検索には別途制限あり |
-| `runtime.recovery` | partial | スコープガード上の外部 `Drop` 実装が実行されない |
-| `runtime.spawn` | partial | 設定付きのデタッチ済みタスクでは、そのオプションに対するスケジューラのサポートが必要 |
-| `runtime.task_queue` | partial | ジェネリックキューはリングごとにミューテックスを使用。ネイティブ並行性には別途検証が必要 |
-| `runtime.supervisor` | complete (interp) | ネイティブの借用済みルートスーパーバイザへのアクセスが失敗する場合がある。下記参照 |
-| `runtime.mod` | partial | 同期スコープはインタプリタ内でスレッドローカル状態を復元する。ネイティブコールバックのエントリには未解決の所有権制限がある |
+| `runtime.env` | `partial` | [`core-tests/runtime/env`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/env) — `ExecutionEnv`, `CapabilityContext`, `RecoveryContext` |
+| `runtime.cbgr` | `regression-only` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — CBGR（ケイパビリティ付き世代参照）ランタイムサーフェスの正規再エクスポート |
+| `runtime.sync` | `regression-only` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — `spin_loop_hint` のみの薄い再エクスポート（`core.intrinsics.runtime.sync` より） |
+| `runtime.syscall` | `regression-only` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — 生のシステムコール組み込み関数の薄い正規再エクスポート |
+| `runtime.time` | `regression-only` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — `core.intrinsics.runtime.time` の薄い再エクスポート |
+| `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — スレッドローカルスロットの再エクスポート |
+| `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — Unicode の大文字・小文字カテゴリのペアが 1 組誤って分類されている |
+| `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — sleep を跨いで計測した経過時間がインタプリタ下では信頼できない |
+| `runtime.ctx_bridge` | `regression-only` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — 1 つのコンテキストスロットへの並列書き込みに整合性がない |
+| `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — submit と join は動作。`ThreadPool` は `fn(Int) -> Int` / `fn(Int)` コールバックを受け付ける |
+| `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` に限定。macOS ネイティブスレッドは spawn/join/detach をサポートし、インタプリタはネイティブスレッドの生成を拒否する |
+| `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — プロファイル設定（`RuntimeConfig`, `IoOp`）。2 つの表示パスが不完全 |
+| `runtime.stack_alloc` | `unverified` | [`core-tests/runtime/stack_alloc`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/stack_alloc) — スタック、アリーナ、プールの各アロケータはソースコンパイルおよび保存済み VBC（Verum バイトコード）で動作。定数ジェネリックメソッドのアーカイブ検索には別途制限あり |
+| `runtime.recovery` | `partial` | [`core-tests/runtime/recovery`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/recovery) — リトライポリシーとサーキットブレーカ。スコープガード上の外部 `Drop` 実装が実行されない |
+| `runtime.spawn` | `partial` | [`core-tests/runtime/spawn`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/spawn) — 設定付きのデタッチ済みタスクでは、そのオプションに対するスケジューラのサポートが必要 |
+| `runtime.task_queue` | `partial` | [`core-tests/runtime/task_queue`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/task_queue) — ジェネリックキューはリングごとにミューテックスを使用。ネイティブ並行性には別途検証が必要 |
+| `runtime.supervisor` | `partial` | [`core-tests/runtime/supervisor`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/supervisor) — インタプリタのルートスーパーバイザへのアクセスは通過。ネイティブの借用済みルートスーパーバイザへのアクセスは失敗する場合がある |
+| `runtime.mod` | `partial` | [`core-tests/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/mod) — 同期スコープはインタプリタ内でスレッドローカル状態を復元する。ネイティブコールバックのエントリには所有権の制限がある |
 
 バックエンドのカバレッジは個別に検証する必要があります。インタプリタでのチェックが成功しても、ネイティブにおける返却参照やリソースライフタイムの正当性は確立されません。
 
@@ -78,7 +78,7 @@ runtime モジュールは、言語がオペレーティングシステムと接
 | `runtime.stack_alloc` | 固定バッファアロケータ `StackAllocator`、`ArenaAllocator`、および `PoolAllocator`。 |
 | `runtime.task_queue` | ワークスティーリングおよび有界キュー（`WorkDeque`、`Stealer`、`StealResult`、`WorkStealingPool`、`BoundedQueue`）。 |
 | `runtime.syscall` | プラットフォーム固有の `sys.*` 組み込み（intrinsic）インポート。 |
-| `runtime.sync` | 同期機能の配線（`core.sync` からの再エクスポート）。 |
+| `runtime.sync` | `spin_loop_hint` のみの薄い再エクスポート（`core.intrinsics.runtime.sync` より）。 |
 | `runtime.cbgr` | CBGR（ケイパビリティ付き世代参照）ランタイムグルー：世代 / エポックトラッカ。 |
 | `runtime.ctx_bridge` | スロットベースのコンテキストアクセスと言語の `using [...]` 節との間のブリッジ。 |
 | `runtime.text` | ランタイムテキスト組み込み関数の再エクスポート。 |
@@ -515,7 +515,16 @@ public type ThreadStackFrame is {
 
 整数引数を受け取るブロッキング作業には `ThreadPool` を使用します。自由関数または値をキャプチャしないクロージャを使用してください。投入処理は、呼び出し可能オブジェクトが別の関数を経由して渡された場合でも検査を行います。値または参照をキャプチャするコールバックは、ジョブがキューに入る前に拒否されます。
 
-ローカルプールはワーカーを再利用します。プロセス全体のプールは最初の投入時に起動します。`submit` と `global_submit` は `fn(Int) -> Int` 型のコールバックを受け取ります。それぞれが `PoolTaskHandle` を返すため、ジョブは任意の順序で回収できます。
+ローカルプールはワーカーを再利用します。プロセス全体のプールは最初の投入時に起動します。`pool.submit(func, arg)` はインスタンスメソッドである一方、`ThreadPool.global_submit(func, arg)` は `ThreadPool` 上の**静的**メソッドです。どちらも `fn(Int) -> Int` を受け取り、`PoolTaskHandle` を返すため、ジョブは任意の順序で回収できます。
+
+| メソッド | 種別 | シグネチャ |
+|---|---|---|
+| `ThreadPool.new` | 静的 | `fn new(num_workers: Int) -> ThreadPool`（`<= 0` の場合は既定値 `4`） |
+| `ThreadPool.submit` | インスタンス | `fn submit(&self, func: fn(Int) -> Int, arg: Int) -> PoolTaskHandle` |
+| `ThreadPool.global_submit` | 静的 | `fn global_submit(func: fn(Int) -> Int, arg: Int) -> PoolTaskHandle` |
+| `ThreadPool.dispatch` | インスタンス | `fn dispatch(&self, func: fn(Int), arg: Int)` |
+| `ThreadPool.global_dispatch` | 静的 | `fn global_dispatch(func: fn(Int), arg: Int)` |
+| `PoolTaskHandle.join` | インスタンス | `fn join(&mut self) -> Int`（べき等。2 回目以降の呼び出しは `0` を返す） |
 
 ```verum
 mount core.runtime.pool.ThreadPool;
@@ -541,16 +550,16 @@ fn main() {
 
 ## 時刻 — `runtime.time` {#time-runtime-time}
 
-`runtime.time` は、`core.intrinsics.runtime.time` にある正規の配線済み宣言の**薄い再エクスポート**であり、ランタイムツリーを重複させず両ティアに対して単一の正規定義を維持します。`Instant` / `Duration` およびカレンダーサーフェスはここではなく [`core.time`](/ja/docs/stdlib/time) にあります。
+`runtime.time` は、`core.intrinsics.runtime.time` にある正規の配線済み宣言の薄い再エクスポートであり、ランタイムツリーを重複させず両ティアに対して単一の正規定義を維持します。`Instant`、`Duration`、およびカレンダー型はここではなく [`core.time`](/ja/docs/stdlib/time) にあります。
 
 ```verum
 public mount core.intrinsics.runtime.time.{
-    monotonic_nanos,   // fn() -> Int — 単調増加、両ティア対応
-    realtime_secs,     // fn() -> Int — Unix 秒
-    realtime_nanos,    // fn() -> Int — Unix ナノ秒
-    num_cpus,          // fn() -> Int — 論理 CPU 数
-    sleep_ms,          // fn(Int)
-    sleep_ns,          // fn(Int)
+    monotonic_nanos,   // fn() -> UInt64 — 単調増加ナノ秒
+    realtime_secs,     // fn() -> Int64  — Unix 秒
+    realtime_nanos,    // fn() -> UInt64 — Unix ナノ秒
+    num_cpus,          // fn() -> Int    — 論理 CPU 数
+    sleep_ms,          // fn(ms: UInt64)
+    sleep_ns,          // fn(ns: UInt64)
 };
 ```
 
@@ -651,14 +660,38 @@ implement<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> ArenaAllocator<CHUNK_SIZ
 
 `no_heap` 下での `Heap.new(v)` の拒否など、ビルド時のプロファイル強制は未実装です。[ランタイムティア → プロファイル](/ja/docs/architecture/runtime-tiers#axis-3-runtime-profiles)を参照してください。
 
-## プロセス / セッション — `core.concurrency` {#process-session-core-concurrency}
+## コンテキストブリッジ — `runtime.ctx_bridge` {#context-bridge-runtime-ctxbridge}
 
-`runtime` 自体には含まれませんが密接に関連する 2 つの小さなモジュールがあります。
+`core.runtime.ctx_bridge` は、AOT が出力した `CtxGet`、`CtxProvide`、`CtxEnd`、およびスポーントランポリンを `core.sys.common` の正規スロットストア（AOT ではプラットフォーム TLS スロット、Tier 0 ではインタプリタの `ContextStack`）に接続します。
 
-- `core.concurrency.process` — 子プロセスの生成（`Command`、`Child`、`ExitStatus`、stdin/stdout/stderr パイプ）。
-- `core.concurrency.session` — 端末セッションユーティリティ（PTY 割り当て、シグナル伝播、ジョブ制御）。
+| 関数 | シグネチャ | 挙動 |
+|---|---|---|
+| `env_ctx_get` | `fn env_ctx_get(slot_id: Int) -> Int` | `slot_id` の生スロットワードを読み取ります。未設定または範囲外の場合は `0` を返します。 |
+| `env_ctx_set` | `fn env_ctx_set(slot_id: Int, value: Int)` | スロット `slot_id` に `value` を設定します。`slot_id` が `0..CONTEXT_SLOT_COUNT` の範囲外の場合はパニックします。 |
+| `env_ctx_end` | `fn env_ctx_end(slot_id: Int)` | スコープ終了時にスロット `slot_id` をクリアします。`slot_id` が `0..CONTEXT_SLOT_COUNT` の範囲外の場合はパニックします。 |
+| `env_active_slot_count` | `fn env_active_slot_count() -> Int` | `0..CONTEXT_SLOT_COUNT` のうち現在値が設定されているコンテキストスロット数を数えます。 |
+| `env_install_parent_contexts` | `fn env_install_parent_contexts(slots_ptr: Int, count: Int)` | 親のスポーンバッファからパックされた 16 バイトの `(slot_id: Int64, value: Int64)` エントリを `count` 個、子スレッドの TLS スロットへコピーします（null、負のカウント、オーバーフローガード付き）。 |
 
-これらは **[stdlib → concurrency](/ja/docs/stdlib/concurrency)** に記載されています。
+## ワークスティーリングおよび有界キュー — `runtime.task_queue` {#work-stealing-and-bounded-queues-runtime-taskqueue}
+
+`core.runtime.task_queue` は、ミューテックスで保護されたジェネリックなワークスティーリングデックと有界 MPMC FIFO キューを提供します（エグゼキュータ内部の固定サイズ `ChaseLevDeque` とは別個です）。所有者は最新のタスクをポップし（`pop_back`）、スティーラは最古のタスクを取得します（`pop_front`）。
+
+| 型 | 主要メソッド | セマンティクス |
+|---|---|---|
+| `StealResult<T>` | `Success(T) \| Empty \| Retry`; `is_success()`, `is_empty()`, `into_option() -> Maybe<T>` | 非ブロッキングのスチール試行の結果（対象キューのロックが競合している場合は `Retry`）。 |
+| `WorkDeque<T: Send>` | `new()`, `with_capacity(cap)`, `stealer() -> Stealer<T>`, `push(value)`, `pop() -> Maybe<T>`, `try_pop()`, `len()`, `is_empty()`, `capacity()` | 所有者側デック（`DEFAULT_CAPACITY = 256`、`MIN_CAPACITY = 16`、`MAX_CAPACITY = 1 << 24`）。`T: Send` のとき `Send` + `Sync` を実装。 |
+| `Stealer<T: Send>` | `steal() -> StealResult<T>`, `steal_retry() -> Maybe<T>`, `steal_batch(&mut List<T>, max: Int) -> Int`, `len()`, `is_empty()`, `Clone` | クローン可能なスティーラハンドル。`steal()` はビジー状態のリングを `Retry` でスキップし、`steal_retry()` と `steal_batch()` はロックを待機します。 |
+| `WorkStealingPool<T: Send>` | `new(worker_count)`, `deque(worker_id) -> &WorkDeque<T>`, `stealers_for(worker_id) -> &List<Stealer<T>>`, `try_steal(worker_id, start_index: &mut Int) -> Maybe<T>`, `total_tasks() -> Int` | 成功時に `start_index` を進めるラウンドロビン方式のピア間スティーリングを備えた、ワーカー単位デックの集合。 |
+| `BoundedQueue<T: Send>` | `new(capacity)`, `try_push(value) -> Result<(), T>`, `try_pop() -> Maybe<T>`, `len()`, `is_empty()`, `is_full()`, `capacity()` | 有界 MPMC FIFO（容量は 2 のべき乗に切り上げ、最小値 2）。満杯のキューは要素をドロップせずに `Result.Err(value)` を返します。 |
+
+## 型付き並行性 — `core.concurrency` {#typed-concurrency-core-concurrency}
+
+`core.async` および `core.sync` を超える高水準の型付き並行性モデルについては、**[`core.concurrency`](/ja/docs/stdlib/concurrency)** を参照してください。
+
+- `core.concurrency.process` — 型付きチャネル上で並行プロセスを合成する Hoare-CSP および π 計算プロセス代数。
+- `core.concurrency.session` — プロトコル不一致やデッドロックを防ぐためコンパイル時に検査される Honda-Vasconcelos-Kubo セッション型チャネルプロトコル（`Send`, `Recv`, `End`）。
+
+OS の子プロセス実行（`Command`、`Child`、`ExitStatus`、`Stdio`）については **[`core.io`](/ja/docs/stdlib/io)**（`core.io.process`）を、端末および TTY 制御については **[`core.term`](/ja/docs/stdlib/term)** を参照してください。
 
 ## 関連項目 {#see-also}
 
@@ -668,8 +701,11 @@ implement<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> ArenaAllocator<CHUNK_SIZ
   — 実行モード、CBGR（ケイパビリティ付き世代参照）安全ティア、および 6 つのランタイムプロファイル。
 - **[stdlib → async](/ja/docs/stdlib/async)** — `Future`、`Task`、
   `nursery`、`spawn_with`、チャネル、ストリーム。
+- **[stdlib → concurrency](/ja/docs/stdlib/concurrency)** — π 計算プロセス代数およびセッション型プロトコル。
+- **[stdlib → io](/ja/docs/stdlib/io)** — ファイル、ストリーム、および子プロセス（`core.io.process`）。
 - **[stdlib → sync](/ja/docs/stdlib/sync)** — ミューテックス、rwlock、
   アトミック、バリア。
+- **[stdlib → term](/ja/docs/stdlib/term)** — 端末のスタイリング、レイアウト、および TTY プリミティブ。
 - **[language → async & concurrency](/ja/docs/language/async-concurrency)**
   — ユーザー向けの言語構文。
 - **[language → error handling](/ja/docs/language/error-handling)** —

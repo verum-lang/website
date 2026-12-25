@@ -1,196 +1,482 @@
 ---
 sidebar_position: 32
 title: verify
-description: "API верификации первого класса для пользовательского кода — встраивание внутренней верификации компилятора в программы на Verum в виде эргономичных типов, макросов и запросов."
+description: "Уровни постепенной верификации, диспетчеризация политик попыток доказательства, инспекция конвертов сертификатов, сертификаты согласованности AC/OC и реестры корректности ядра."
 status: regression-only
+status_detail: "Регрессионные тесты интерпретатора покрывают core.verify.level (все двенадцать вариантов VerificationLevel, канонический разбор, проекцию на ординалы и предикаты возможностей). Модули coherence, kernel_v0 и kernel_soundness не подтверждены в инвентаре соответствия; attempt, certificate, kernel_self_soundness, codegen_soundness и separation_soundness не прошли аудит."
 locale: "ru"
 canonicalId: "stdlib/verify"
-canonicalSha256: "ba29310b6e06fe1d"
+canonicalSha256: "33f3edcf4e381c17"
 slug: "/ru/docs/stdlib/verify"
 ---
 
-# `core.verify` — API встраивания верификации {#core-verify-verification-embedding-api}
+# `core.verify` — политики верификации, сертификаты и реестры корректности {#core-verify-verification-policy-certificates-and-soundness-inventories}
 
-`core.verify` — это пользовательская точка входа для встраивания верификации в программы на Verum. Этот модуль дополняет в стандартной библиотеке внутренний конвейер верификации компилятора (диспетчеризацию SMT, извлечение доказательств, воспроизведение в доверенном ядре и экспорт сертификатов).
+`core.verify` — это модуль стандартной библиотеки Кольца 4 (`language-services`
+в `core/rings.toml`), дополняющий конвейер верификации Verum, которым владеет
+компилятор. Он чётко разделяется на две поверхности:
 
-## Философия проектирования {#design-philosophy}
+1. **Пользовательская поверхность политик и сертификатов** — реэкспортируется
+   из корня зонтичного модуля `core.verify.*`:
+   - `core.verify.level`: 12-уровневая шкала постепенной верификации, проекция
+     на ординалы и предикаты возможностей.
+   - `core.verify.attempt`: диспетчеризация политик `ProofAttempt` и
+     `VerificationOutcome`, соответствующая таблице устранения проверок
+     компилятора.
+   - `core.verify.certificate`: инспекция только для чтения конверта
+     `CertificateSummary` и валидация схемы.
+   - `core.verify.coherence`: операционные сертификаты согласованности
+     α-cert ⟺ ε-cert (`CoherenceCert`, `CoherenceVerdict`, `RoundTripWitness`,
+     `IdentityCoherenceCert`).
+2. **Метатеоретическая поверхность и поверхность аттестации корректности** —
+   подключается явно по квалифицированному пути, чтобы не загромождать
+   пользовательское пространство имён:
+   - `core.verify.kernel_soundness`: реестр абстрактной схемы ядра из 38
+     правил.
+   - `core.verify.kernel_v0`: начальная модель исчисления конструкций (CoC) и
+     список аудита из 10 правил.
+   - `core.verify.kernel_self_soundness`: аксиомы разгрузки предикативной
+     башни отражения.
+   - `core.verify.codegen_soundness`: шесть аксиом разгрузки моделирования
+     проходов компилятора.
+   - `core.verify.separation_soundness`: аксиома разгрузки согласования
+     поверхности логики разделения.
 
-Конвейер верификации принадлежит компилятору; данный модуль предоставляет поверх него узкий эргономичный API, чтобы пользовательский код мог:
+:::note{title="Поверхность политик и аттестации, а не решатель времени выполнения"}
+Компилятор владеет SMT-решением, извлечением доказательств, воспроизведением в
+ядре и подписью сертификатов. Функции в `core.verify` оперируют чистыми
+значениями политик и метаданных, переданными библиотечному коду: вызов
+`evaluate_attempt`, `validate_schema` или `verify_alpha_epsilon_correspondence`
+не запускает SMT-решатель и не подделывает проверенную ядром трассу
+доказательства.
+:::
 
-1. **Вызывать верификацию на уровне значений** — `assert_verified!(x > 0)`
-   выполняет проверку на этапе компиляции в семантике `@verify(proof)`.
-2. **Переносить свидетельства статуса верификации в типах** — аннотации
-   `Verified<T>` / `Proven<P>` кодируют утверждение «доказано, что это значение удовлетворяет P».
-3. **Запрашивать текущий уровень или стратегию верификации** — библиотечный
-   код, поведение которого должно различаться на уровне доказательств и на уровне времени выполнения, может ветвиться по этому признаку.
-4. **Прикреплять директивы верификации в позиции значений** —
-   атрибуты `@verify(strategy)` / `@trigger(pattern)`, композируемые из пользовательского кода.
+## Быстрый старт {#quick-start}
 
-## Структура {#layout}
+```verum
+mount core.verify.{
+    VerificationLevel, ProofAttempt, VerificationOutcome,
+    CertificateSummary, CERTIFICATE_SCHEMA_VERSION_MAX,
+    parse_level, nu_render, is_stricter_than,
+    evaluate_attempt, requires_runtime_check,
+    validate_schema,
+};
 
-| Файл | Содержимое |
-|---|---|
-| `mod.vr` | реэкспорты и пользовательский интерфейс |
-| `level.vr` | перечисление `VerificationLevel` и предикаты, учитывающие уровень |
-| `attempt.vr` | `ProofAttempt` / `VerificationOutcome`, а также диспетчеризация политик и предикаты исходов |
-| `certificate.vr` | сертификаты доказательств (`Certificate`, `SerializedCertificate`) |
-| `coherence.vr` | проверки когерентности реализаций (перекрытия, правило сирот) |
-| `kernel_v0/` | объявления правил начальной загрузки и проверяемые конструкторы выводов |
-| `kernel_soundness/` | реестр метатеорем — доказательства корректности самих правил ядра |
-| `codegen_soundness/` | реестр метатеорем — доказательства корректности проходов кодогенерации |
-| `separation_soundness/` | реестр метатеорем — корректность логики разделения |
-| `kernel_self_soundness/` | реестр метатеорем — самокорректность ядра |
-| `proof_term_examples/` | корпус канонических термов доказательств |
+fn inspect_verification_policy() {
+    let level = parse_level("certified").unwrap();
+    assert_eq(nu_render(level), "ω·2+2");
+    assert(is_stricter_than(level, VerificationLevel.Formal));
+
+    let outcome = evaluate_attempt(level, ProofAttempt.Proven);
+    assert(outcome is VerificationOutcome.ElideCheck);
+    assert(!requires_runtime_check(outcome));
+
+    let failed = evaluate_attempt(
+        VerificationLevel.Static,
+        ProofAttempt.Failed("solver timeout"),
+    );
+    assert(requires_runtime_check(failed));
+
+    let cert = CertificateSummary {
+        schema_version: CERTIFICATE_SCHEMA_VERSION_MAX,
+        backend: "z3",
+        backend_version: "4.13",
+        obligation_hash: "sha256:goal-1",
+        verum_version: "0.1.0",
+        created_at: "2025-01-15T12:00:00Z",
+        metadata: [("strategy", "certified"), ("timeout_ms", "30000")],
+    };
+    assert(validate_schema(cert));
+}
+```
+
+## Карта модулей {#module-map}
+
+| Подмодуль | Реэкспорт в `core.verify`? | Назначение |
+|---|---|---|
+| `core.verify.level` | Да | 12-вариантный `VerificationLevel`, проекция на ординалы, разбор и предикаты возможностей |
+| `core.verify.attempt` | Да | `ProofAttempt`, `VerificationOutcome`, `evaluate_attempt` и предикаты исходов |
+| `core.verify.certificate` | Да | `CERTIFICATE_SCHEMA_VERSION_MAX`, `CertificateSummary`, `validate_schema`, поиск метаданных |
+| `core.verify.coherence` | Да | Протокол согласованности α-cert ⟺ ε-cert, `CoherenceVerdict`, `RoundTripWitness`, `IdentityCoherenceCert` |
+| `core.verify.kernel_soundness` | Нет (квалифицированный `mount`) | Реестр `KernelRule` из 38 правил, классификация `LemmaStatus` и запросы переписи |
+| `core.verify.kernel_v0` | Нет (квалифицированный `mount`) | Начальная 5-конструкторная модель CoC (`CoreTerm`, `Context`, `Derivation`, `DefinitionalEquality`) и `soundness_roster()` |
+| `core.verify.kernel_self_soundness` | Нет (квалифицированный `mount`) | Аксиомы `@kernel_discharge` предикативной башни отражения |
+| `core.verify.codegen_soundness` | Нет (квалифицированный `mount`) | Шесть аксиом `@kernel_discharge` моделирования проходов кодогенерации |
+| `core.verify.separation_soundness` | Нет (квалифицированный `mount`) | Аксиома `@kernel_discharge` согласования поверхности `.vr` ↔ ядро для логики разделения |
+
+---
 
 ## Уровни верификации {#verification-levels}
 
+`core.verify.level` определяет двенадцать стратегий разгрузки, строго
+упорядоченных по шкале счётных ординалов $\nu = \omega \cdot c + k$. Уровня
+`Off` нет: минимальным уровнем является `Runtime` ($\nu = 0$), сохраняющий
+динамические проверки. `Refinement` и `Termination` не являются отдельными
+уровнями — проверки уточнений (refinement) начинаются на `Static`, а
+обязательства завершения и инвариантов вступают на `Thorough`.
+
 ```verum
-// Двенадцать уровней на одной ординальной лестнице, а не четыре. Уровня `Off` не существует:
-// базовый уровень `Runtime` (ν = 0) всё равно выполняет проверку — динамически.
 public type VerificationLevel is
     | Runtime          // ν = 0     — динамическая проверка
-    | Static           // ν = 1     — анализ потока данных / CBGR / свёртка констант
-    | Fast             // ν = 2     — ограниченный вызов одного SMT-решателя
-    | Formal           // ν = ω     — полный портфель SMT-решателей
+    | Static           // ν = 1     — поток данных / CBGR / свёртка констант
+    | Fast             // ν = 2     — ограниченный однорешательный SMT
+    | Formal           // ν = ω     — полный портфель SMT
     | Proof            // ν = ω+1   — тактическое доказательство + перепроверка ядром
-    | Thorough         // ν = ω·2   — formal + обязательства по инвариантам
-    | Reliable         // ν = ω·2+1 — thorough + согласование между решателями
+    | Thorough         // ν = ω·2   — formal + обязательства инвариантов
+    | Reliable         // ν = ω·2+1 — thorough + согласование нескольких решателей
     | Certified        // ν = ω·2+2 — reliable + экспорт сертификата
-    | CoherentStatic   // ν = ω·2+3 — α-сертификат + символьное ε-утверждение
-    | CoherentRuntime  // ν = ω·2+4 — α-сертификат + ε-монитор времени выполнения
-    | Coherent         // ν = ω·2+5 — двусторонняя проверка α/ε
-    | Synthesize;      // ν ≤ ω·3+1 — обратный поиск по 𝔐
+    | CoherentStatic   // ν = ω·2+3 — α-cert + символическое ε-утверждение
+    | CoherentRuntime  // ν = ω·2+4 — α-cert + ε-монитор времени выполнения
+    | Coherent         // ν = ω·2+5 — двунаправленная проверка α/ε
+    | Synthesize;      // ν ≤ ω·3+1 — обратный поиск в пространстве синтеза
 ```
 
-`Refinement` и `Termination` не являются уровнями — проверка типов-уточнений выполняется начиная с уровня `Static` и выше, а обязательства завершения появляются на уровне `Thorough`.
+`VerificationLevel` реализует `PartialEq`, `Eq`, `Clone`, `Copy`, `Display`
+(выводит каноническую строку аннотации) и `Debug` (выводит имя варианта).
 
-Уровень задаётся на уровне манифеста (`[verification].level = "proof"`). В пользовательском коде нет функции `current_level()`, чтобы прочитать его обратно; вместо этого `core.verify.level` предлагает набор предикатов над значением уровня, которое ПЕРЕДАНО библиотеке:
+### Шкала ординалов и матрица возможностей {#ordinal-ladder-and-capability-matrix}
+
+| Вариант | `to_annotation` | `nu_omega_coeff` | `nu_finite_offset` | `nu_render` | `requires_smt` | `allows_runtime_fallback` | `emits_certificate` | `requires_coherence_checker` |
+|---|---|---:|---:|---|---|---|---|---|
+| `Runtime` | `"runtime"` | 0 | 0 | `"0"` | `false` | `true` | `false` | `false` |
+| `Static` | `"static"` | 0 | 1 | `"1"` | `true` | `true` | `false` | `false` |
+| `Fast` | `"fast"` | 0 | 2 | `"2"` | `true` | `false` | `false` | `false` |
+| `Formal` | `"formal"` | 1 | 0 | `"ω"` | `true` | `false` | `false` | `false` |
+| `Proof` | `"proof"` | 1 | 1 | `"ω+1"` | `true` | `false` | `true` | `false` |
+| `Thorough` | `"thorough"` | 2 | 0 | `"ω·2"` | `true` | `false` | `false` | `false` |
+| `Reliable` | `"reliable"` | 2 | 1 | `"ω·2+1"` | `true` | `false` | `true` | `false` |
+| `Certified` | `"certified"` | 2 | 2 | `"ω·2+2"` | `true` | `false` | `true` | `false` |
+| `CoherentStatic` | `"coherent_static"` | 2 | 3 | `"ω·2+3"` | `true` | `false` | `false` | `true` |
+| `CoherentRuntime` | `"coherent_runtime"` | 2 | 4 | `"ω·2+4"` | `true` | `false` | `false` | `true` |
+| `Coherent` | `"coherent"` | 2 | 5 | `"ω·2+5"` | `true` | `false` | `true` | `true` |
+| `Synthesize` | `"synthesize"` | 3 | 1 | `"ω·3+1"` | `true` | `false` | `true` | `false` |
+
+### Функции запросов к уровню {#level-query-functions}
+
+Уровни верификации проекта задаются в `Verum.toml` или через атрибуты
+`@verify(<strategy>)`, а не читаются из глобального фонового состояния;
+`core.verify.level` предоставляет чистые функции над переданным
+`VerificationLevel`:
 
 ```verum
 public fn parse_level(annotation: Text) -> Maybe<VerificationLevel>;
 public fn to_annotation(level: VerificationLevel) -> Text;
+public fn nu_omega_coeff(level: VerificationLevel) -> Int;
+public fn nu_finite_offset(level: VerificationLevel) -> Int;
+public fn nu_render(level: VerificationLevel) -> Text;
 public fn requires_smt(level: VerificationLevel) -> Bool;
 public fn allows_runtime_fallback(level: VerificationLevel) -> Bool;
 public fn emits_certificate(level: VerificationLevel) -> Bool;
 public fn requires_coherence_checker(level: VerificationLevel) -> Bool;
-public fn is_stricter_than(a: VerificationLevel, b: VerificationLevel) -> Bool;
-public fn nu_omega_coeff(level: VerificationLevel) -> Int;   // ординал,
-public fn nu_finite_offset(level: VerificationLevel) -> Int; // в виде ω·c + k
-public fn nu_render(level: VerificationLevel) -> Text;
+public fn is_stricter_than(level: VerificationLevel, other: VerificationLevel) -> Bool;
 ```
 
-`allows_runtime_fallback(level)` возвращает `true` для `Runtime` и `Static`. `Fast`, `Formal`, `Proof` и все остальные стратегии доказательства или когерентности требуют успешного доказательства. `is_stricter_than` сравнивает ординальные ранги; используйте `evaluate_attempt`, чтобы определить, что допускает конкретный результат доказательства.
+- `parse_level` чувствительна к регистру и возвращает `Maybe.None` для
+  нераспознанных строк.
+- `is_stricter_than(a, b)` сравнивает пары ординалов лексикографически по
+  `(nu_omega_coeff, nu_finite_offset)`.
+- `allows_runtime_fallback` возвращает `true` только для `Runtime` и `Static`;
+  `Fast` и все более строгие уровни требуют успешного доказательства.
 
-## Свидетельства на уровне типов {#type-level-witnesses}
+---
 
-### `Verified<T, P>` {#verified}
+## Диспетчеризация попыток доказательства (`core.verify.attempt`) {#proof-attempt-dispatch-core-verify-attempt}
 
-```verum
-public type Verified<T, P: Predicate<T>> is { value: T };
-
-public fn verified_value<T, P: Predicate<T>>(v: &Verified<T, P>) -> &T;
-public fn try_verify<T, P: Predicate<T>>(v: T) -> Maybe<Verified<T, P>>;
-```
-
-`Verified<Int, IsPositive>` кодирует «значение `Int`, для которого доказано `> 0`». Свидетельство создаётся с помощью `try_verify`, который обращается к SMT-бэкенду в режиме `@verify(proof)`. Программы, принимающие аргументы `Verified<...>`, могут ПРОПУСКАТЬ избыточные проверки во время выполнения, поскольку сам тип свидетельствует о выполнении свойства.
-
-### `Proven<P: Proposition>` {#proven}
+`core.verify.attempt` зеркалирует `verum_verification::level`, чтобы
+инструменты и пользовательские библиотеки могли применять ту же политику
+устранения проверок и отказов, что и компилятор.
 
 ```verum
-public type Proven<P: Proposition> is { };
-
-public fn proof_term<P: Proposition>(p: &Proven<P>) -> ProofTerm;
-public fn replay<P: Proposition>(p: &Proven<P>) -> Result<(), KernelError>;
-```
-
-`Proven<P>` — это фантомное свидетельство того, что у `P` есть доказательство. Базовый терм доказательства хранится в кэше сертификатов; `proof_term` извлекает его для дальнейшей композиции; `replay` повторно проверяет его с помощью доверенного ядра без повторного запуска SMT-решателя.
-
-## API попытки верификации {#verification-attempt-api}
-
-```verum
-// Что обнаружил ПРОВЕРЩИК (доказатель):
 public type ProofAttempt is
     | Proven
     | Failed(Text)
     | Unattempted;
 
-// Что должен сделать КОМПИЛЯТОР. Не является обобщённым типом и не служит
-// отчётом о доказательстве — это принятое решение.
 public type VerificationOutcome is
-    | ElideCheck                    // доказано; удалить проверку времени выполнения
-    | EmitRuntimeCheck              // не доказано; сохранить проверку
-    | FallbackWithWarning(Text)     // не доказано; сохранить и предупредить
-    | HardFail(Text);               // не доказано, а уровень это запрещает
+    | ElideCheck
+    | EmitRuntimeCheck
+    | FallbackWithWarning(Text)
+    | HardFail(Text);
 
-public fn evaluate_attempt(level: VerificationLevel, attempt: ProofAttempt)
-    -> VerificationOutcome;
+public fn evaluate_attempt(
+    level: VerificationLevel,
+    attempt: ProofAttempt,
+) -> VerificationOutcome;
 
 public fn requires_runtime_check(outcome: VerificationOutcome) -> Bool;
 public fn is_hard_failure(outcome: VerificationOutcome) -> Bool;
 public fn is_warning(outcome: VerificationOutcome) -> Bool;
 ```
 
-Эти типы и функции доступны через `core.verify` и `core.verify.attempt`. `ProofAttempt` фиксирует результат работы доказателя; `evaluate_attempt` сопоставляет этот результат и заданный уровень с итоговым решением.
+### Таблица решений политики {#policy-decision-table}
 
-| Уровень | `Proven` | `Failed(reason)` | `Unattempted` |
+| `level` | `ProofAttempt.Proven` | `ProofAttempt.Failed(reason)` | `ProofAttempt.Unattempted` |
 |---|---|---|---|
 | `Runtime` | `EmitRuntimeCheck` | `EmitRuntimeCheck` | `EmitRuntimeCheck` |
-| `Static` | `ElideCheck` | `FallbackWithWarning(reason)` | `FallbackWithWarning(…)` |
-| Все остальные стратегии, включая `Fast` и когерентные режимы | `ElideCheck` | `HardFail(reason)` | `HardFail(…)` |
+| `Static` | `ElideCheck` | `FallbackWithWarning(reason)` | `FallbackWithWarning("SMT not attempted (e.g. --no-smt)")` |
+| От `Fast` до `Synthesize` (включая когерентные стратегии) | `ElideCheck` | `HardFail(reason)` | `HardFail("Proof-level obligation requires SMT; none was attempted (is the solver disabled?)")` |
 
-Неудавшееся доказательство сохраняет переданную причину. Непредпринятое доказательство получает диагностическое сообщение о том, что попытка вызова решателя не выполнялась. Эта функция политики не вызывает решатель и не проверяет доказательство; результат попытки передаётся вызывающей стороной.
+- `requires_runtime_check` возвращает `true` для `EmitRuntimeCheck` и
+  `FallbackWithWarning(_)`, и `false` для `ElideCheck` и `HardFail(_)`.
+- `is_hard_failure` возвращает `true` только для `HardFail(_)`.
+- `is_warning` возвращает `true` только для `FallbackWithWarning(_)`.
 
-## Когерентность {#coherence}
+---
+
+## Сводка конверта сертификата (`core.verify.certificate`) {#certificate-envelope-summary-core-verify-certificate}
+
+`core.verify.certificate` предоставляет минимальное представление только для
+чтения конверта SMT-сертификата ядра (`verum_kernel::SmtCertificate`).
+Конструирование полного воспроизводимого сертификата с байтами трассы
+доказательства ограничено ядром, чтобы пользовательский код не мог подделать
+трассы.
 
 ```verum
-public fn check_overlap(impl_a: ImplId, impl_b: ImplId)
-    -> Result<(), CoherenceError>;
-public fn check_orphan(impl_id: ImplId) -> Result<(), CoherenceError>;
-```
+public const CERTIFICATE_SCHEMA_VERSION_MAX: Int = 1;
 
-Эти функции отражают правила обеспечения когерентности компилятора и предоставляются для инструментов (линтеров, интеграции с IDE), которым необходимо обращаться к тем же реестрам.
-
-## Кэш сертификатов {#certificate-cache}
-
-```verum
-public type Certificate is {
-    proposition: Proposition,
-    proof_term:  ProofTerm,
-    strategy:    VerifyStrategy,
-    metadata:    CertificateMetadata,
+public type CertificateSummary is {
+    public schema_version: Int,
+    public backend: Text,
+    public backend_version: Text,
+    public obligation_hash: Text,
+    public verum_version: Text,
+    public created_at: Text,
+    public metadata: List<(Text, Text)>,
 };
 
-public fn save_certificate(c: &Certificate, path: &Text)
-    -> Result<(), CertificateError>;
-public fn load_certificate(path: &Text)
-    -> Result<Certificate, CertificateError>;
+public fn validate_schema(cert: CertificateSummary) -> Bool;
+public fn get_metadata(cert: CertificateSummary, key: Text) -> Maybe<Text>;
+public fn metadata_count(cert: CertificateSummary) -> Int;
 ```
 
-Сертификаты адресуются по содержимому через хэш их терма доказательства и сериализуются для архивирования и межмашинного воспроизведения доказательств. Комбинация `load_certificate + Proven::replay` — канонический способ перепроверить доказательство при развёртывании без повторного запуска SMT-решателя.
+- `validate_schema` возвращает `true` тогда и только тогда, когда
+  `0 <= cert.schema_version && cert.schema_version <= CERTIFICATE_SCHEMA_VERSION_MAX`
+  (версия `0` допускается для устаревших неверсионированных конвертов).
+- `get_metadata` сканирует `cert.metadata` в порядке вставки; если ключ
+  встречается более одного раза, побеждает первое совпавшее значение.
+- `metadata_count` возвращает `cert.metadata.len()`.
+- О контентно-адресуемом пакетном хранении объектов доказательств внутри
+  архивов VBC см. [`core.proof.pcc`](/ru/docs/stdlib/proof#proof-carrying-code-pcc-vr).
 
-## Статус {#status}
+```verum
+mount core.verify.certificate.{
+    CertificateSummary, CERTIFICATE_SCHEMA_VERSION_MAX,
+    get_metadata,
+};
 
-| Файл | Статус | Примечания |
+fn read_strategy_tag() {
+    let cert = CertificateSummary {
+        schema_version: CERTIFICATE_SCHEMA_VERSION_MAX,
+        backend: "z3",
+        backend_version: "4.13",
+        obligation_hash: "sha256:goal-2",
+        verum_version: "0.1.0",
+        created_at: "2025-01-15T12:00:00Z",
+        metadata: [("strategy", "reliable"), ("timeout_ms", "15000")],
+    };
+    assert_eq(get_metadata(cert, "strategy"), Maybe.Some("reliable"));
+}
+```
+
+---
+
+## Операционная согласованность (`core.verify.coherence`) {#operational-coherence-core-verify-coherence}
+
+`core.verify.coherence` определяет в стандартной библиотеке поверхность
+свидетельств для **операционной согласованности AC/OC** — проверки соответствия
+между сертификатом артикуляции ($\alpha$-cert через
+`core.action.articulation.Articulation`) и сертификатом воплощения
+($\varepsilon$-cert через `core.action.enactments.Enactment`) при стратегиях
+`@verify(coherent)`.
+
+```verum
+@derive(Clone)
+public type RoundTripWitness is
+    | Identity
+    | Explicit { alpha_tag: Text, epsilon_tag: Text };
+
+public type CoherenceVerdict is
+    | Decidable
+    | SemiDecidable { public bound: Text }
+    | Undecidable { public reason: Text };
+
+public type CoherenceCert is protocol {
+    fn theorem_identifier(&self) -> Text;
+    fn articulation_witness(&self) -> &Articulation;
+    fn enactment_witness(&self) -> &Enactment;
+    pure fn round_trip_witness(&self) -> Maybe<RoundTripWitness>;
+    pure fn is_round_trip_id(&self) -> Bool {
+        self.round_trip_witness() is Maybe.Some(_)
+    }
+    pure fn verdict(&self) -> CoherenceVerdict;
+};
+```
+
+### Функции и эталонный экземпляр {#functions-and-reference-instance}
+
+| Символ | Сигнатура / роль |
+|---|---|
+| `coherence_verdict_is_decidable` | `pure fn(v: CoherenceVerdict) -> Bool` — `true` только для `CoherenceVerdict.Decidable` |
+| `coherence_verdict_tag` | `pure fn(v: CoherenceVerdict) -> Text` — возвращает `"Decidable"`, `"SemiDecidable"` или `"Undecidable"` |
+| `verify_alpha_epsilon_correspondence` | `pure fn<C: CoherenceCert>(cert: &C) -> CoherenceVerdict` — читает вердикт разрешимости сертификата |
+| `cert_is_production_ready` | `pure fn<C: CoherenceCert>(cert: &C) -> Bool` — `true` т. и т. т., когда `cert.is_round_trip_id()` и `coherence_verdict_is_decidable(cert.verdict())` |
+| `IdentityCoherenceCert` | Конкретная реализация `CoherenceCert` с `@derive(Clone)` для тривиально согласованных теорем, чьи $\alpha$-cert и $\varepsilon$-cert совпадают (`round_trip_witness` возвращает `Maybe.Some(RoundTripWitness.Identity)`, `verdict` возвращает `CoherenceVerdict.Decidable`) |
+| `identity_coherence_cert` | `fn(theorem_identifier: Text, articulation: Articulation, enactment: Enactment) -> IdentityCoherenceCert` |
+
+`CoherenceVerdict` реализует `PartialEq`, `Eq`, `Display` (`"decidable"`,
+`"semi-decidable (<bound>)"`, `"undecidable: <reason>"`) и `Debug`.
+
+```verum
+mount core.verify.coherence.{
+    CoherenceCert,
+    coherence_verdict_is_decidable, coherence_verdict_tag,
+    verify_alpha_epsilon_correspondence, cert_is_production_ready,
+};
+
+fn check_coherence<C: CoherenceCert>(cert: &C) -> Bool {
+    let verdict = verify_alpha_epsilon_correspondence(cert);
+    let tag = coherence_verdict_tag(verdict);
+    if !coherence_verdict_is_decidable(verdict) {
+        print(f"{cert.theorem_identifier()} requires review: {tag}");
+        return false;
+    }
+    cert_is_production_ready(cert)
+}
+```
+
+---
+
+## Метатеоретическая поверхность и поверхность аттестации корректности {#meta-theoretic-and-soundness-attestation-surface}
+
+Перечисленные ниже пять модулей **не** реэкспортируются через групповой экспорт
+из `core.verify`. Подключайте их по квалифицированному пути при написании
+аудиторских обходчиков, инспекций метатеории или корпусов доказательств,
+ссылающихся на границы разгрузки ядра.
+
+### Реестр корректности правил ядра (`core.verify.kernel_soundness`) {#kernel-rule-soundness-inventory-core-verify-kernelsoundness}
+
+`core.verify.kernel_soundness` зеркалирует 38 идентификаторов правил,
+разделяемых с `crates/verum_kernel/` (`KERNEL_RULE_COUNT = 38`), в семи
+фрагментах `RuleCategory` (`CatStructural`, `CatCubical`, `CatRefinement`,
+`CatQuotient`, `CatInductive`, `CatSmtAxiom`, `CatDiakrisis`).
+
+```verum
+public type LemmaStatus is
+    | Proved
+    | Unsupported { public reason: Text }
+    | ModelUnavailable { public reason: Text }
+    | Admitted { public reason: Text }
+    | UnverifiedFrameworkReference {
+        public lemma_path: Text,
+        public framework: Text,
+        public citation: Text,
+    };
+```
+
+#### Честная классификация по правилам {#honest-per-rule-classification}
+
+Реестр намеренно различает классификацию в абстрактной схеме, отсутствующие
+модельные суждения, исполнимые отказы и ссылки на внешние фреймворки:
+
+| Классификация | Число | Правила | Значение |
+|---|---:|---|---|
+| `Proved` | 21 | `KVar`, `KUniv`, `KQuotElim`, `KUniverseAscent`, `KRefine`, `KEpsilonOf`, `KAlphaOf`, `KModalBigAnd`, `KModalBox`, `KModalDiamond`, `KShape`, `KFlat`, `KSharp`, `KPathTyForm`, `KPathOverForm`, `KTransp`, `KReflIntro`, `KRefineErase`, `KRefineIntro`, `KQuotForm`, `KQuotIntro` | Классифицированы как доказанные в **абстрактной схеме правил**; доказательство соответствия всё ещё необходимо, чтобы связать решения исполняемого проверщика с моделью |
+| `ModelUnavailable` | 5 | `KRefineOmega`, `KInductive`, `KPos`, `KElim`, `KFwAx` | Исполнимые проверки ядра, чьи суждения (неравенство модальной глубины, реестр объявлений, строгая позитивность, типизация веток, авторитетный поиск аксиом) не могут быть выражены в абстрактном экспорте |
+| `Unsupported` | 5 | `KHComp`, `KGlue`, `KSmt`, `KEpsMu`, `KRoundTrip` | Явно **отклоняются** исполняемым ядром (отличаются от принятых допущений) |
+| `UnverifiedFrameworkReference` | 7 | `KPiForm`, `KLamIntro`, `KAppElim`, `KSigmaForm`, `KPairIntro`, `KFstElim`, `KSndElim` | Сохраняют неподтверждённые вышестоящие ссылки на `mathlib4` или `zfc`, маршрутизируемые через `core.verify.kernel_v0.lemmas.*` |
+| `Admitted` | 0 | (нет) | Ноль явных допущений (admit) в реестре |
+
+#### Публичный API {#public-api}
+
+| Модуль / реэкспорт | Символы |
+|---|---|
+| `core.verify.kernel_soundness.model` | `UniverseLevel` (`Concrete`, `Variable`, `Succ`, `Max`, `Prop`), `universe_is_prop`, `universe_concrete_level`, `FrameworkId`, `SmtCertificateRef`, `CoreTerm` |
+| `core.verify.kernel_soundness.judgment` | `Context` (`new`, `bind`), `context_lookup`, `context_length`, `Judgment`, `SideCondition`, `Derivation`, `KernelRule`, `kernel_rule_name`, `KERNEL_RULE_COUNT` |
+| `core.verify.kernel_soundness.rules` | `RuleCategory`, `rule_category(r: KernelRule) -> RuleCategory` |
+| `core.verify.kernel_soundness.theorems` | `LemmaStatus`, `lemma_status`, `lemma_is_proved`, `lemma_admit_reason`, `lemma_unsupported_reason`, `lemma_framework_reference`, `lemma_model_unavailable_reason`, `lemma_name` |
+| `core.verify.kernel_soundness.theorem` | `Tuple2<A, B>`, `CorpusRow`, `corpus_row`, `corpus_rows`, `proved_rule_count`, `admitted_rule_count`, `admitted_lemma_iou_list`, `unverified_framework_rule_count`, `unsupported_rule_count`, `unsupported_lemma_list`, `model_unavailable_rule_count`, `corpus_has_only_structural_lemmas`, `corpus_admit_count` |
+
+### Начальная модель CoC (`core.verify.kernel_v0`) {#bootstrap-coc-model-core-verify-kernelv0}
+
+`core.verify.kernel_v0` определяет минимальный язык термов исчисления
+конструкций в индексах де Брёйна с 5 конструкторами и модель вывода из 10
+правил:
+
+- **`CoreTerm`**: `Var { index }`, `Universe { level }`, `Pi { domain, body }`,
+  `Lam { domain, body }`, `App { function, argument }`, с конструкторами
+  `variable`, `universe`, `type_universe`, `product`, `abstraction`,
+  `application`, а также `same_term`, `substitute`, `is_strictly_positive` и
+  `occurs_in`.
+- **`Context` и `Judgment`**: стек типов де Брёйна (`empty`, `depth`,
+  `extend_context`) и суждение типизации
+  `Judgment { context, term, expected }`.
+- **`Derivation` и `DefinitionalEquality`**: 10-вариантный `Derivation` (`Var`,
+  `Univ`, `FwAx`, `Pos`, `PiForm`, `LamIntro`, `AppElim`, `BetaConv`,
+  `EtaConv`, `Sub`), `DefinitionalEquality` (`Refl`, `Beta`, `Eta`, `Trans`),
+  `term_of`, `type_of` и конструкторы правил в `core.verify.kernel_v0.rules.*`.
+- **Список аудита (`soundness_roster()`)**: возвращает 10 записей
+  `RuleSoundnessRecord` со статусами `LemmaStatus.{Proved, Admitted, DischargedByFramework}`
+  — 4 правила (`T-Var`, `T-Univ`, `T-FwAx`, `T-Pos`) помечены `Proved`, а 6
+  правил (`T-Pi-Form`, `T-Lam-Intro`, `T-App-Elim`, `T-Beta`, `T-Eta`, `T-Sub`)
+  указывают на пять объявлений лемм `@framework` в `core.verify.kernel_v0.lemmas`
+  (`subst_preserves_typing`, `cartesian_closure_for_pi`,
+  `church_rosser_confluence`, `function_extensionality`,
+  `cumulative_universe_inclusion`).
+
+:::warning{title="Начальная модель и промышленное нативное ядро"}
+`core.verify.kernel_v0` является начальной моделью со стороны Verum и
+**отличается от промышленного нативного проверщика** в `crates/verum_kernel/`.
+Пять объявлений в `core.verify.kernel_v0.lemmas/` — это аксиомы `@framework`,
+ссылающиеся на внешнюю литературу (`mathlib4` / `zfc`), а не самостоятельные
+машинно проверенные доказательства на Verum. Не рассматривайте `kernel_v0` как
+независимое доказательство корректности исполняемого проверщика.
+:::
+
+### Модули аттестации корректности (аксиомы `@kernel_discharge`) {#soundness-attestation-modules-kerneldischarge-axioms}
+
+Три специализированных подмодуля объявляют аксиомы `@kernel_discharge(...)` в
+паре со ссылками `@framework(...)`, чтобы корпуса доказательств и подкоманды
+аудита могли явно ссылаться на метатеоретические и компиляторные границы:
+
+| Модуль | Объявленные аксиомы `@kernel_discharge` | Область действия и примечание о доверии |
 |---|---|---|
-| `mod.vr` | **undocumented** | реэкспорты — набора тестов соответствия пока нет |
-| `level.vr` | **regression-only** | предикаты уровней — [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) |
-| `attempt.vr` | **undocumented** | `attempt_verify` стабилен; вспомогательные функции повтора пока не реализованы — набора тестов соответствия пока нет |
-| `certificate.vr` | **undocumented** | полное сохранение/загрузка и контентная адресация — набора тестов соответствия пока нет |
-| `coherence.vr` | **unverified** | проверка перекрытий и сирот — [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) |
-| `kernel_v0/` | **unverified** | модель правил начальной загрузки с непрозрачными выводами — [core-tests/verify/kernel_v0](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0) |
-| `kernel_soundness/` | **unverified** | реестр метатеорем (все доказательства корректности зарегистрированы) — [core-tests/verify/kernel_soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness) |
-| `codegen_soundness/` | **undocumented** | реестр метатеорем — набора тестов соответствия пока нет |
-| `separation_soundness/` | **undocumented** | реестр метатеорем — набора тестов соответствия пока нет |
-| `kernel_self_soundness/` | **undocumented** | доказательства самокорректности — набора тестов соответствия пока нет |
-| `proof_term_examples/` | **undocumented** | канонический корпус — набора тестов соответствия пока нет |
+| `core.verify.kernel_self_soundness` (`predicative_reflection`) | `kernel_reflection_tower_base`, `kernel_reflection_tower_stable`, `kernel_reflection_tower_omega_bounded`, `kernel_reflection_tower_absolute_boundary` | Фиксирует границу метатеоретической башни отражения в `ZFC + 2-inacc` (явно признавая теорему Гёделя о неполноте, вместо того чтобы утверждать внутреннюю самонепротиворечивость) |
+| `core.verify.codegen_soundness` | `kernel_vbc_lowering_preserves_semantics`, `kernel_ssa_construction_preserves_semantics`, `kernel_register_allocation_preserves_semantics`, `kernel_linear_scan_regalloc_preserves_semantics`, `kernel_llvm_emission_preserves_semantics`, `kernel_machine_code_emission_preserves_semantics` | Зеркалирует шесть проходов компилятора, отслеживаемых командой `verum audit --codegen-attestation`; в настоящее время приняты со ссылками на опубликованные диаграммы моделирования, а не механизированные доказательства моделирования на Verum |
+| `core.verify.separation_soundness` | `kernel_separation_logic_alignment_is_sound` | Аттестует структурное согласование между `core.logic.separation` (`HeapPredicate`, `HoareTriple`, `Capability`) и `crates/verum_kernel/` |
 
-## Ссылка на сторону компилятора {#compiler-side-reference}
+---
 
-`core.verify` предоставляет эргономичные типы и макросы поверх конвейера верификации компилятора. Сам конвейер реализован в:
+## Статус соответствия {#conformance-status}
 
-  * `crates/verum_smt/` — не зависящая от решателя диспетчеризация формальной верификации
-  * `crates/verum_kernel/` — минимальное доверенное ядро для воспроизведения доказательств
-  * `crates/verum_verification/` — генерация условий верификации (VC), оркестрация ядра
-  * `crates/verum_compiler/src/phases/verification_phase.rs` — интеграция в конвейер компиляции
+| Подмодуль | Статус | Набор тестов соответствия и примечания |
+|---|---|---|
+| `core.verify` (`mod.vr`) | **undocumented** | Зонтичный реэкспорт |
+| `core.verify.level` | **regression-only** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12 уровней, разбор, проекции на ординалы, предикаты возможностей |
+| `core.verify.attempt` | **undocumented** | Диспетчеризация политик (`evaluate_attempt`) и предикаты исходов |
+| `core.verify.certificate` | **undocumented** | `CertificateSummary`, `validate_schema`, поиск метаданных |
+| `core.verify.coherence` | **unverified** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — протокол согласованности α/ε и `IdentityCoherenceCert` |
+| `core.verify.kernel_soundness` | **unverified** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — реестр абстрактной схемы из 38 правил |
+| `core.verify.kernel_v0` | **unverified** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — начальная модель CoC и список аудита |
+| `core.verify.kernel_self_soundness` | **undocumented** | Аксиомы `@kernel_discharge` башни отражения |
+| `core.verify.codegen_soundness` | **undocumented** | Аксиомы `@kernel_discharge` моделирования проходов кодогенерации |
+| `core.verify.separation_soundness` | **undocumented** | Аксиома `@kernel_discharge` согласования логики разделения |
 
-Спецификацию см. в `docs/verification/`; `core.verify` является проекцией этого конвейера, видимой во время выполнения и на уровне библиотеки.
+## Реализация на стороне компилятора {#compiler-side-implementation}
+
+Конвейер верификации компилятора, стоящий за этими объявлениями, находится в:
+
+- `crates/verum_smt/` — решателенезависимая диспетчеризация формальной верификации
+- `crates/verum_kernel/` — доверенный проверщик доказательств и верификация сертификатов
+- `crates/verum_verification/` — генерация условий верификации и проекция уровней
+- `crates/verum_compiler/src/phases/verification_phase.rs` — интеграция в конвейер компилятора
+
+## См. также {#see-also}
+
+- **[Верификация → постепенная верификация](/ru/docs/verification/gradual-verification)** — как уровни `@verify(...)` управляют компиляцией.
+- **[Верификация → согласованность](/ru/docs/verification/coherence)** — семантика операционной согласованности α/ε.
+- **[Верификация → доверенное ядро](/ru/docs/verification/trusted-kernel)** — архитектура нативного проверщика доказательств.
+- **[Верификация → ядро v0](/ru/docs/verification/kernel-v0)** — начальная спецификация CoC.
+- **[Верификация → аттестация кодогенерации](/ru/docs/verification/codegen-attestation)** — аттестация моделирования проходов компилятора.
+- **[Верификация → башня отражения](/ru/docs/verification/reflection-tower)** — предикативная граница отражения.
+- **[Stdlib → proof](/ru/docs/stdlib/proof)** — пакеты доказательств, отражение уточнений, контракты, тактики и мосты к ядру.
+- **[Stdlib → logic](/ru/docs/stdlib/logic)** — модальные алгебры Крипке, линейная логика и логика разделения.

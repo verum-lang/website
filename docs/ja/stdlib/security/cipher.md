@@ -2,13 +2,17 @@
 sidebar_position: 5
 title: "cipher — AES + ChaCha20"
 description: "ブロック暗号 (AES) とストリーム暗号 (ChaCha20) のプリミティブ。AEAD 構成で内部的に使用され、直接使用されることはほとんどありません。"
+status: unverified
+status_detail: "Ring 1.5（byte-primitive）。純粋 Verum による AES-128/256 および ChaCha20 実装。適合性スイートはインベントリ上で unverified のままですが、単一ブロック AES の FIPS 197 テストベクトルはインタプリタと AOT の双方で合格し、ChaCha20 はインタプリタで合格しています。"
 locale: "ja"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "14aa14cd22510693"
+canonicalSha256: "c416496b6a282dc9"
 slug: "/ja/docs/stdlib/security/cipher"
 ---
 
 # `core.security.cipher` — 対称暗号 {#core-security-cipher-symmetric-ciphers}
+
+**Ring 1.5（`byte-primitive`）— 純粋 Verum による AES-128/256 ブロック暗号および ChaCha20 ストリーム暗号**
 
 ## 2つの暗号、いずれも AEAD 経由で使用 {#two-ciphers-both-used-through-aead}
 
@@ -218,7 +222,7 @@ GF(2^8) の元は `Byte`（符号なし8ビット）として表現されます�
 
 ### テストベクトル — FIPS 197 付録 C {#test-vectors-fips-197-appendix-c}
 
-単一ブロック AES-128（FIPS 197 付録 C.1）および AES-256（付録 C.3）の暗号化・復号ラウンドトリップテストベクトルは `vcs/specs/L1-core/security/aes_block_kat.vr` で検証されており、あわせて `vcs/specs/L1-core/security/aes_gcm.vr` で AES-GCM の表層チェックが行われています。
+単一ブロック AES-128（FIPS 197 付録 C.1）および AES-256（付録 C.3）の暗号化・復号ラウンドトリップテストベクトルは、インタプリタおよび AOT 実行の双方で公開されている FIPS 197 出力と一致します。
 
 ---
 
@@ -338,13 +342,13 @@ quarter_round(a, b, c, d):
 
 ブロックごとに `counter` を 1 インクリメントします（ラップアラウンドします。TLS や QUIC などの呼び出し側では、同一の鍵・ナンス組のもとでカウンタが決してラップアラウンドしないよう、1 ナンスあたり最大 2^32 × 64 バイトの平文上限を強制します）。ナンスはメッセージ全体を通じて固定されたままです。
 
-### サイドチャネル {#side-channels-1}
+### ChaCha20 のサイドチャネル特性 {#chacha20-side-channel-profile}
 
 ChaCha20 はソフトウェア上で本質的に定数時間です — テーブル参照も秘密に依存する分岐もありません。`core/security/cipher/chacha20.vr` は 32 ビットのラップアラウンド加算、XOR、およびビット回転のみでラウンドを実装しており、特別なハードウェアなしで純粋 Verum のまま定数時間実行を維持します。
 
 ### テストベクトル — RFC 8439 §2.3.2 {#test-vectors-rfc-8439-2-3-2}
 
-```
+```text
 key   = 00010203040506070809...1f (32 bytes, ascending)
 nonce = 000000090000004a00000000
 counter = 1
@@ -352,8 +356,6 @@ block =
     10f1e7e4d13b5915500fdd1fa32071c4 c7d1f4c733c068030422aa9ac3d46c4e
     d2826446079faa0914c2d705d98b02a2 b5129cd1de164eb9cbd083e8a2503c4e
 ```
-
-ChaCha20 および ChaCha20-Poly1305 の表層チェックについては `vcs/specs/L1-core/security/chacha20_poly1305.vr` を参照してください。
 
 ---
 

@@ -1,242 +1,229 @@
 ---
 sidebar_position: 1
 title: core.net.quic — Transport QUIC v1
-description: "Implémentation purement Verum des RFC 9000 / 9001 / 9002 avec invariants par types de raffinement et architecture de pompe à concurrence structurée."
+description: "Implémentation purement Verum des RFC 9000, RFC 9001 et RFC 9002 avec phases de connexion typées, pompes à concurrence structurée et contrôle de congestion enfichable."
+status: regression-only
+status_detail: "Les modules de version, d'identifiant de connexion et d'erreur sont stables sous l'interpréteur et le codec de trames est partiel ; la suite parapluie QUIC est en regression-only tandis que les autres suites de paquets, récupération et machines à états restent non vérifiées."
 locale: "fr"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "a99d31014f2a664f"
+canonicalSha256: "c0997c8d666d3e21"
 slug: "/fr/docs/stdlib/net/quic"
 ---
 
 # `core.net.quic` — Transport QUIC v1 {#core-net-quic-quic-v1-transport}
 
-Une implémentation purement Verum de QUIC version 1 couvrant les spécifications
-de transport, de cryptographie et de récupération :
+`core.net.quic` est la pile de transport QUIC version 1 en pur Verum
+(**Anneau 5 — domaine** dans `core/rings.toml`), construite sans aucune
+dépendance envers une bibliothèque C QUIC externe. Elle associe une façade
+d’exécution asynchrone de haut niveau (`QuicConnection`, `QuicListener`,
+`QuicStream`, `QuicConfig`) à un moteur de protocole modulaire sans E/S
+(`packet`, `frame`, `crypto`, `recovery`, `stream_sm`, `connection_sm`,
+`transport`).
+
+## Alignement sur les spécifications {#specification-alignment}
 
 | Spécification | Titre | Portée |
-|---------------|-------|--------|
-| [RFC 9000](https://datatracker.ietf.org/doc/html/rfc9000) | QUIC: A UDP-Based Multiplexed and Secure Transport | Trames et paquets, flux, contrôle de flux, validation de chemin, rotation de CID |
-| [RFC 9001](https://datatracker.ietf.org/doc/html/rfc9001) | Using TLS to Secure QUIC | Protection des paquets Initial / Handshake / 1-RTT, mise à jour de clé |
-| [RFC 9002](https://datatracker.ietf.org/doc/html/rfc9002) | QUIC Loss Detection and Congestion Control | Comptabilisation des paquets sollicitant un ACK, PTO, NewReno, CUBIC, BBR |
-| [RFC 9218](https://datatracker.ietf.org/doc/html/rfc9218) | Extensible Prioritization Scheme for HTTP | Consommé par `core.net.h3.priority` |
-| [RFC 8999 §15](https://datatracker.ietf.org/doc/html/rfc8999) | Version-Independent Properties of QUIC | Constantes `version.vr` et gestion GREASE |
-
-La pile est autonome : aucune dépendance C, aucune échappatoire vers des
-intrinsèques. `core.net.quic.transport` fournit une abstraction au-dessus d’un
-socket UDP, et `core.net.quic.connection_sm` pilote la machine à états par
-connexion via des acteurs délimités par `nursery` afin que TX, RX et le
-temporisateur de détection de perte ne puissent pas survivre à la connexion
-(règle de concurrence structurée de Verum, spéc. §4.4).
+| --- | --- | --- |
+| [RFC 9000](https://datatracker.ietf.org/doc/html/rfc9000) | QUIC: A UDP-Based Multiplexed and Secure Transport | Encadrement des paquets, flux, contrôle de flux, validation de chemin, rotation de CID, délai d’inactivité |
+| [RFC 9001](https://datatracker.ietf.org/doc/html/rfc9001) | Using TLS to Secure QUIC | Protection des paquets Initial / Handshake / 1-RTT, protection d’en-tête, mise à jour de clé |
+| [RFC 9002](https://datatracker.ietf.org/doc/html/rfc9002) | QUIC Loss Detection and Congestion Control | Comptabilisation des paquets sollicitant un ACK, estimateur RTT, PTO, NewReno, lisseur |
+| [RFC 9221](https://datatracker.ietf.org/doc/html/rfc9221) | Unreliable Datagram Extension to QUIC | Trames `DATAGRAM` (`0x30`/`0x31`) et `max_datagram_frame_size` |
+| [RFC 9438](https://datatracker.ietf.org/doc/html/rfc9438) | CUBIC for Fast Long-Distance Networks | Contrôleur de congestion `Cubic` |
+| [RFC 8899](https://datatracker.ietf.org/doc/html/rfc8899) | Packetization Layer Path MTU Discovery | Machine à états DPLPMTUD `PmtuTracker` |
+| [RFC 8999 §15](https://datatracker.ietf.org/doc/html/rfc8999) | Version-Independent Properties of QUIC | Constantes de `version` et gestion GREASE |
 
 ## Carte des modules {#module-map}
 
-Le module est organisé selon les frontières des sections RFC. Chaque module
-dispose d’un [budget d’invariants](#refinement-contracts) : lorsque le système
-de types peut exprimer une propriété de sûreté, il le fait par raffinement —
-ces colonnes sont les points de décharge compilés par `verum verify`.
-
-| Domaine | Module | Types clés |
-|---------|--------|------------|
-| Gestion des versions | `core.net.quic.version` | `VERSION_1`, `VERSION_2`, `is_supported`, `is_greased` |
-| Identifiants de connexion | `core.net.quic.connection_id` | `ConnectionId { bytes: [Byte; ≤ 20] }`, `CidError` |
-| Pool de CID | `core.net.quic.cid_pool` | `CidPool`, `CidIssuer`, gestion NEW/RETIRE |
-| Couche paquet | `core.net.quic.packet` | `LongHeader`, `LongBody`, `ShortHeader`, `parse_long`, `parse_short` |
-| Codec de trames | `core.net.quic.frame` | `Frame` (27 variantes), `decode_frame`, `encode_frame` |
-| Plages d’ACK | `core.net.quic.ack_ranges` | `AckRanges{ranges: List<Range> refined}` — sans chevauchement, décroissantes |
-| Paramètres de transport | `core.net.quic.transport_params` | `TransportParams` (RFC §18), `encode`, `decode` |
-| Cryptographie | `core.net.quic.crypto` | AEAD Initial/Handshake/1-RTT, protection d’en-tête, balise d’intégrité Retry |
-| Validation de chemin | `core.net.quic.path` | `PathManager`, PATH_CHALLENGE / PATH_RESPONSE, anti-amplification |
-| Ordonnancement de chemins | `core.net.quic.multipath` | `PathSet`, `PathId`, `WeightedScheduler` |
+| Préoccupation | Module | Types et fonctions clés |
+| --- | --- | --- |
+| Poignées d’exécution | `core.net.quic.{connection, stream}` | `QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`, `ConnectionEvent`, `StreamDirection` |
+| Erreurs | `core.net.quic.error` | `QuicError`, `TransportErrorCode`, `ApplicationErrorCode` |
+| Gestion des versions | `core.net.quic.version` | `VERSION_1`, `VERSION_2`, `VERSION_NEGOTIATION`, `is_supported`, `is_greased` |
+| Identifiants de connexion | `core.net.quic.connection_id` | `ConnectionId`, `MAX_CID_LEN`, `CidError` |
+| Pool de CID | `core.net.quic.cid_pool` | `CidPool`, `CidEntry`, `CidIssuer`, `CidPoolError` |
+| CID répartiteur de charge | `core.net.quic.lb_cid` | `LbCidProfile`, `LbConfig`, `CidGenerator`, `CidDecoder`, `LbCidError` (routage QUIC-LB) |
+| Couche paquets | `core.net.quic.packet` | `Packet`, `LongHeader`, `LongBody`, `ShortHeader`, `parse_long`, `parse_short` |
+| Codec de trames | `core.net.quic.frame` | `QuicFrame` (24 variantes), `decode_frame`, `encode_frame`, `decode_all_frames` |
+| Plages ACK | `core.net.quic.ack_ranges` | `AckRanges` (disjointes, strictement décroissantes, écart ≥ 2) |
+| Paramètres de transport | `core.net.quic.transport_params` | `TransportParams`, `PreferredAddress`, `encode`, `decode`, `bounds_ok` |
+| Cryptographie | `core.net.quic.crypto` | AEAD Initial/Handshake/1-RTT, protection d’en-tête, étiquette d’intégrité Retry |
+| Validation de chemin | `core.net.quic.path` | `PathManager`, `PATH_CHALLENGE`/`PATH_RESPONSE`, anti-amplification |
+| Découverte du MTU de chemin | `core.net.quic.path_mtu` | `PmtuTracker`, `PmtuState`, `BASE_PLPMTU`, `ETHERNET_PLPMTU`, `MAX_PLPMTU` |
+| Ordonnancement multi-chemins | `core.net.quic.multipath` | `PathSet`, `PathId`, `PerPathState`, `MultipathScheduler`, `WeightedScheduler`, `LowestRttScheduler` |
 | Machine à états de flux | `core.net.quic.stream_sm` | `SendStream`, `RecvStream`, `ConnFlowControl` |
-| Machine à états de connexion | `core.net.quic.connection_sm` | Phases typées (`Initial → Handshake → OneRtt → Closing`) |
-| Réinitialisation sans état | `core.net.quic.stateless_reset` | `StatelessResetKey`, `ResetTokenSet` |
-| Perte et récupération | `core.net.quic.recovery` | `LossDetector`, échantillonnage RTT, planification PTO |
-| Contrôle de congestion | `core.net.quic.recovery.cc.{new_reno,cubic,bbr}` | Protocole `CongestionCtrl` + trois algorithmes concrets |
-| Mise à jour de clé (RFC 9001 §6) | `core.net.quic.key_update` | `KeyUpdateSm`, limites de confidentialité/intégrité |
-| Régulateur d’envoi (RFC 9002 §7.7) | `core.net.quic.pacer` | `Pacer` à seau à jetons, `PacerDecision` |
-| Temporisateur d’inactivité (§10.1) | `core.net.quic.idle_timeout` | `IdleTimeoutTracker` |
-| Jetons d’adresse (§8.1.3) | `core.net.quic.address_token` | `Token` opaque, scellé en AES-GCM |
-| Transport / pompe UDP | `core.net.quic.transport` | `UdpTransport`, `SimNetwork`, `ConnectionPump` |
-| Façade de haut niveau | `core.net.quic.api` | `QuicClient`, `QuicServer`, constructeurs destinés aux utilisateurs |
-| Observabilité | `core.net.quic.stats`, `core.net.quic.stats_prometheus` | Compteurs, format d’exposition |
+| Machine à états de connexion | `core.net.quic.connection_sm` | Phases typées (`Initial` → `Handshake` → `OneRtt` → `Closing` / `Draining`), `HandshakeDriver`, `tx`, `rx`, `coalesce`, `retry` |
+| Réinitialisation sans état | `core.net.quic.stateless_reset` | `StatelessResetKey`, `ResetTokenSet`, `build_stateless_reset`, `try_match_stateless_reset` |
+| Pertes et récupération | `core.net.quic.recovery` | `LossDetection`, `RttEstimator`, `PnSpace`, `PnSpaceKind` |
+| Contrôle de congestion | `core.net.quic.recovery.cc.{new_reno, cubic, bbr}` | Protocole `CongestionCtrl` + `NewReno`, `Cubic`, `Bbr` |
+| Mise à jour de clé (RFC 9001 §6) | `core.net.quic.key_update` | `KeyUpdateSm`, `KeyUpdateError`, `confidentiality_limit`, `integrity_limit` |
+| Lisseur (RFC 9002 §7.7) | `core.net.quic.pacer` | `Pacer` à seau de jetons, `PacerDecision` |
+| Temporisateur d’inactivité (RFC 9000 §10.1) | `core.net.quic.idle_timeout` | `IdleTimeoutTracker`, `TickResult`, `IdleTimeoutError` |
+| Jetons d’adresse (RFC 9000 §8.1.3) | `core.net.quic.address_token` | `AddressTokenKey`, `QuicTokenKind`, `TokenPlaintext`, `issue`, `verify` |
+| Transport / pompe UDP | `core.net.quic.transport` | `UdpTransport`, `RealUdpTransport`, `SimNetwork`, `ConnectionPump`, `ServerListener`, `batch_io` |
+| Façade haut niveau | `core.net.quic.api` | `QuicClient`, `QuicServer`, `QuicClientOptions`, `QuicApiStream`, `QuicSendStream`, `QuicRecvStream` |
+| Observabilité | `core.net.quic.{stats, stats_prometheus}` | `QuicStats`, `EndpointStats`, `render_connection`, `render_endpoint` |
 
-`WeightedScheduler.next_path(&paths)` renvoie un `Maybe<PathId>`. Il choisit
-le chemin éligible ayant le plus faible ratio entre sélections précédentes et
-poids. Les égalités suivent l’ordre des chemins. Un ordonnanceur partagé
-comptabilise chaque sélection avant que l’appel suivant ne choisisse un chemin.
-Les chemins retirés et les chemins de poids nul sont ignorés. Un ensemble vide
-de chemins éligibles renvoie `Maybe.None`.
+`WeightedScheduler.next_path(&paths)` retourne `Maybe<PathId>`, en
+sélectionnant le chemin éligible ayant le plus faible ratio de sélections
+antérieures sur poids (les égalités suivent l’ordre des chemins). Les chemins
+retirés et ceux de poids nul sont ignorés ; un ensemble éligible vide retourne
+`Maybe.None`.
 
 ## Architecture {#architecture}
 
-Par connexion, QUIC exécute trois volets concurrents. La pompe purement Verum
-les modélise comme des acteurs coopératifs à l’intérieur d’une unique portée
-`nursery` — rien d’autre ne peut légalement survivre à la connexion, ce qui
-permet de faire passer la preuve de concurrence structurée.
+Chaque connexion coordonne trois tâches coopératives — assemblage et lissage
+des paquets TX, déchiffrement des paquets RX et répartition des trames, et
+détection de pertes / temporisation PTO — à l’intérieur d’une portée
+`nursery` de concurrence structurée afin qu’aucune tâche ne puisse survivre à
+sa connexion :
 
 ```text
-┌──────────────────────── QuicConnection<Established> ───────────────────────┐
+┌──────────────────────── QuicConnection<OneRtt> ────────────────────────────┐
 │                                                                             │
 │                    ┌─────────────────────┐                                  │
-│                    │ temporisateur perte  │◀─── rappels PTO / OnAck         │
-│                    └──────────┬───────────┘                                 │
-│                               │                                              │
-│                               ▼                                              │
-│    écritures ────▶ ┌─────────────────┐ régulation ┌───────────────┐          │
-│    applicatives    │  TX : pompe      │──────────▶│ UdpTransport   │          │
-│                   │  ┌─ coalesce ────│            │ .send(dgram)   │          │
-│                   │  ├─ prot. en-tête│            └───────────────┘          │
-│                   │  ├─ sceau AEAD   │                                       │
-│                   │  └─ build_packet │            ┌───────────────┐          │
-│                   └─────────────────┘            │ UdpTransport   │          │
-│                                                   │ .recv()        │          │
-│                                                   └───────┬────────┘          │
-│                                                           │                    │
-│                    ┌─────────────────┐                   │                    │
-│    lectures ◀──── ─│  RX : pompe      │◀─── datagramme ──┘                    │
-│    applicatives    │  ┌─ ouv. en-tête │                                       │
-│                   │  ├─ ouv. AEAD    │                                       │
-│                   │  ├─ décod. trames│                                       │
-│                   │  └─ aiguil. SM   │                                       │
-│                   └────────┬─────────┘                                       │
-│                            │                                                  │
-│                            ▼                                                  │
-│          SM de connexion (typée) ──▶ FC flux ──▶ {MAX_DATA, MAX_STREAM_DATA} │
-│                                                                              │
-└──────────────────────────────────────────────────────────────────────────────┘
+│                    │  temporisateur PTO  │<─── rappels PTO / OnAck          │
+│                    └──────────┬──────────┘                                  │
+│                               v                                             │
+│   écritures app ->┌─────────────────┐   lissage  ┌───────────────┐          │
+│                   │  TX : pompe     │──────────> │ UdpTransport  │          │
+│                   │  - coalesce     │            │ .send(dgram)  │          │
+│                   │  - prot. en-tête│            └───────────────┘          │
+│                   │  - scell. AEAD  │                                       │
+│                   │  - build_packet │            ┌───────────────┐          │
+│                   └─────────────────┘            │ UdpTransport  │          │
+│                                                  │ .recv()       │          │
+│                    ┌─────────────────┐           └───────┬───────┘          │
+│    lectures app <- │  RX : pompe     │<─── datagramme ───┘                  │
+│                    │  - ouv. en-tête │                                      │
+│                    │  - ouv. AEAD    │                                      │
+│                    │  - décod. trames│                                      │
+│                    │  - répart. SM   │                                      │
+│                    └────────┬────────┘                                      │
+│                             v                                               │
+│         SM connexion (typée) ──> FC flux ──> {MAX_DATA, MAX_STREAM_DATA}    │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Trois choix de conception façonnent chaque couche :
+Trois engagements de conception structurent chaque couche :
 
-1. **Invariants par types de raffinement** partout où ils sont vérifiables par
-   machine (§4.6 plages d’ACK, §8.1.3 anti-amplification, §5.1.1 plafond de
-   CID actifs, RFC 9002 §7.2 plancher de cwnd). Les violations échouent au
-   constructeur, pas chez le pair.
-2. **Transitions de phase typées** (`Initial → Handshake → OneRtt → Closing`)
-   encodées comme paramètre de type de la machine à états de connexion — le
-   compilateur interdit l’envoi de trames 1-RTT avant l’achèvement de la
-   négociation.
-3. **Aucun état mutable partagé en dehors d’un unique `nursery`**. La file TX,
-   le répartiteur RX et le temporisateur de détection de perte sont frères dans
-   la portée de la connexion ; l’annulation de la connexion annule les trois de
-   manière atomique.
+1. **Invariants de protocole vérifiés** — les constructeurs et transitions
+   d’états appliquent la disjonction des plages ACK (`AckRanges`), les limites
+   d’anti-amplification (`sent <= 3 * received` avant validation du chemin), les
+   plafonds de CID actifs (`CidPool`), la fenêtre de congestion minimale NewReno
+   (`2 * MAX_DATAGRAM_SIZE`) et les bornes des paramètres de transport RFC 9000
+   §18.2.
+2. **Transitions de phases typées** — `QuicConnectionSm<S>` progresse à travers
+   `Initial`, `Handshake`, `OneRtt`, `Closing` et `Draining` en consommant
+   l’état précédent afin qu’aucune trame 1-RTT ne puisse être émise avant
+   l’achèvement de la poignée de main.
+3. **Concurrence structurée** — TX, RX et les temporisateurs de récupération
+   partagent une même portée de connexion et s’annulent ensemble à la fermeture.
 
-### Réception des flux et rotation des identifiants de connexion {#receiving-streams-and-rotating-connection-ids}
+### Réassemblage de flux et rotation de CID {#stream-reassembly-and-cid-rotation}
 
-`RecvStream.read()` renvoie le préfixe contigu commençant au prochain octet non
-lu ainsi qu’un indicateur précisant s’il a atteint la taille finale. Un trou
-laisse les octets ultérieurs en tampon. Les fragments qui se chevauchent ou se
-répètent délivrent chaque octet une seule fois, y compris lorsqu’un nouveau
-fragment relie deux séquences mises en tampon.
+- `RecvStream.read()` retourne le préfixe contigu à partir du prochain octet non
+  lu ainsi qu’un drapeau indiquant si le flux a atteint sa taille finale. Les
+  trous laissent les fragments ultérieurs en tampon, et les fragments qui se
+  chevauchent ou se répètent livrent chaque octet une seule fois.
+- `CidPool.on_new_connection_id(...)` valide la limite de CID actifs après
+  prise en compte des retraits proposés, retournant les séquences à retirer en
+  cas d’admission et laissant inchangés les identifiants actifs ainsi que les
+  seuils de retrait en cas de rejet.
 
-`CidPool.on_new_connection_id(...)` vérifie la limite active après avoir tenu
-compte des retraits proposés. Une admission réussie renvoie les séquences à
-retirer. Une admission rejetée préserve les identifiants actifs et le seuil de
-retrait.
+## Invariants de protocole {#protocol-invariants}
 
-## Contrats de raffinement {#refinement-contracts}
+Principaux invariants RFC 9000 / 9001 / 9002 appliqués à travers l’arborescence
+du module :
 
-Dix invariants (V1–V10) portent la garantie de correction du protocole QUIC —
-exclusion mutuelle des versions, borne de longueur d’identifiant de connexion,
-monotonie des plages d’ACK, monotonie des numéros de paquet, plancher de fenêtre
-NewReno, plafond de CID actifs, ratio d’anti-amplification, validité et bornes
-de l’adresse du pair dans les paramètres de transport, et validation de chaîne
-X.509. Chacun est encodé dans les types et déchargé par `verum verify` :
+| Invariant | Appliqué dans |
+| --- | --- |
+| `VERSION_1`, `VERSION_2` et `VERSION_NEGOTIATION` sont mutuellement distinctes ; les versions GREASE suivent `0x?A?A?A?A` | `core.net.quic.version` |
+| La longueur de `ConnectionId` est strictement comprise dans `0..=20` octets | `core.net.quic.connection_id` |
+| `AckRanges` reste disjoint, strictement décroissant, avec un écart ≥ 2 | `core.net.quic.ack_ranges` |
+| L’allocation de numéros de paquets par espace est strictement monotone (`next_pn > largest_acked_sent`) | `core.net.quic.recovery.pn_space` |
+| La fenêtre de congestion NewReno reste supérieure ou égale à `2 * MAX_DATAGRAM_SIZE` (RFC 9002 §7.2) | `core.net.quic.recovery.cc.new_reno` |
+| Le nombre de CID actifs du pair ne dépasse jamais `active_connection_id_limit` | `core.net.quic.cid_pool` |
+| La sortie serveur avant validation respecte l’anti-amplification (`sent <= 3 * received`) | `core.net.quic.path` |
+| Les paramètres de transport satisfont toutes les bornes RFC 9000 §18.2 (`TransportParams.bounds_ok()`) | `core.net.quic.transport_params` |
+| L’échéance d’inactivité avance de façon monotone selon RFC 9000 §10.1 | `core.net.quic.idle_timeout` |
 
-| # | Invariant | Module | Fichier théorème |
-|---|-----------|--------|------------------|
-| V1 | Constantes de version mutuellement exclusives | `version` | `v1_version_theorem.vr` |
-| V2 | `ConnectionId.bytes.len() ∈ [0, 20]` | `connection_id` | `v2_cid_len_theorem.vr` |
-| V3 | `AckRanges` sans chevauchement, strictement décroissant, écart ≥ 2 | `ack_ranges` | `v3_ackranges_theorem.vr` |
-| V4 | `next_pn > largest_acked_sent` (monotonie PN) | `recovery.pn_space` | `v4_pn_monotonic_theorem.vr` |
-| V5 | `cwnd ≥ 2·MAX_DATAGRAM_SIZE` (RFC 9002 §7.2) | `recovery.cc.new_reno` | `v5_newreno_window_theorem.vr` |
-| V6 | `active_cid_count ≤ active_connection_id_limit` | `cid_pool` | `v6_cid_cap_theorem.vr` |
-| V7 | `sent ≤ 3 · received` avant validation du chemin | `path` | `v7_anti_amp_theorem.vr` |
-| V8 | `peer_addr` des paramètres de transport valide (IPv4/IPv6) | `transport_params` | `v8_peer_addr_theorem.vr` |
-| V9 | Bornes des paramètres de transport (§18.2) | `transport_params` | `v9_transport_params_theorem.vr` |
-| V10 | Temporisateur d’inactivité monotone | `idle_timeout` | `v10_idle_monotonic_theorem.vr` |
+## API client/serveur de haut niveau et transport UDP {#high-level-client-server-api-and-udp-transport}
 
-Exécutez `verum audit --framework-axioms` sur un projet qui importe
-transitivement `core.net.quic` pour voir l’intégralité de la frontière de
-confiance de ces preuves ; chaque citation externe d’un théorème (numéros de
-RFC, démonstrateurs consultés) apparaît dans cet audit.
+Pour le code applicatif, `core.net.quic` exporte `QuicConfig`,
+`QuicConnection`, `QuicListener` et `QuicStream` :
 
-## Utilisation de la façade de haut niveau {#using-the-high-level-facade}
+```verum
+mount core.net.addr.{SocketAddr};
+mount core.net.quic.{QuicConfig, QuicConnection, QuicError, ApplicationErrorCode};
 
-`core.net.quic.api` exporte les constructeurs d’options de point d’extrémité
-ainsi que les types de handles de flux `QuicApiStream`, `QuicSendStream` et
-`QuicRecvStream`. `QuicApiStream.into_halves()` préserve l’ID de flux sur les
-deux moitiés.
+async fn quic_echo(peer: &SocketAddr) -> Result<List<Byte>, QuicError> {
+    let config = QuicConfig.client(&"example.com")
+        .with_alpn(&["echo"])
+        .with_initial_max_data(1_048_576_u64);
 
-Les deux constructeurs d’options exposent `transport_params()`, une vue en
-lecture seule des limites de réception que le point d’extrémité local annonce.
-Un client annonce une fenêtre de connexion de 1 Mio et un serveur annonce 10
-Mio. Les paramètres authentifiés du pair établissent le crédit initial de
-l’expéditeur.
+    let conn = QuicConnection.connect(peer, config).await?;
+    let stream = conn.open_bidi_stream().await?;
+    stream.write_all(b"ping").await?;
+    stream.finish().await?;
 
-La façade client signale `QuicClientError.Handshake` après une résolution de
-nom réussie. La façade serveur signale `QuicServerError.Bind`. Pour l’encodage
-de l’annonce locale, voir
-[Paramètres de transport QUIC](/fr/docs/stdlib/net/quic/transport-params).
+    let mut buf: [Byte; 64] = [0; 64];
+    let n = stream.read(&mut buf[..]).await?;
+    conn.close(ApplicationErrorCode.new(0_u64), &"done").await?;
+    Result.Ok(List.from_slice(&buf[..n]))
+}
+```
 
-À la couche UDP, `RealUdpTransport.bind` lie une adresse de socket et
-`local_addr()` renvoie le port attribué, y compris lorsque l’appelant a demandé
-le port zéro. Chaque `recv()` réussi renvoie un datagramme complet. Utilisez
-`bytes()`, `peer_address()` et `ecn()` sur le résultat. Un datagramme
-supérieur à `max_datagram_size()` produit `TransportError.TooLarge`. L’appel à
-`close()` consomme le point d’extrémité et libère son port.
+`core.net.quic.api` fournit en outre des constructeurs d’options de point de
+terminaison (`QuicClientOptions`, `QuicServerOptions`) et des moitiés de flux
+scindées (`QuicApiStream.into_halves()` -> `(QuicSendStream, QuicRecvStream)`
+préservant l’identifiant de flux). Les constructeurs d’options exposent
+`transport_params()` (fenêtre de connexion client de 1 Mio, fenêtre de
+connexion serveur de 10 Mio).
 
-`ServerListener.bind` partage un unique point d’extrémité UDP lié entre ses
-connexions. Appelez `receive_one().await` pour traiter un datagramme. Un
-Initial client authentifié crée une connexion lorsque la capacité est
-disponible. Son ACK provient du port lié du listener. Les paquets Initial
-retransmis par le même pair peuvent s’adresser soit à son ID de destination
-d’origine, soit à l’ID du serveur pendant que la négociation est en cours.
-`accept().await` attend que TLS vérifie Finished. Libérer la dernière session
-peut signaler une erreur de destruction pour un justificatif TLS mis en boîte
-après que le port UDP a été libéré.
+À la couche transport :
 
-## Descendre vers la machine à états de connexion {#dropping-down-to-the-connection-sm}
+- `RealUdpTransport.bind` lie une adresse UDP (`local_addr()` retourne le port
+  éphémère assigné lors d’une liaison au port `0`), fournit des datagrammes
+  complets (`bytes()`, `peer_address()`, `ecn()`), rejette les datagrammes
+  dépassant `max_datagram_size()` avec `TransportError.TooLarge`, et libère le
+  port à `close()`. Sous Linux, `core.net.quic.transport.batch_io` expose le
+  traitement par lots `recvmmsg`/`sendmmsg`.
+- `ServerListener.bind` multiplexe un unique socket UDP entre les connexions
+  entrantes via `receive_one().await` et `accept().await`, en routant les
+  paquets Initial client retransmis adressés soit au DCID d’origine, soit au SCID
+  choisi par le serveur.
+- `SimNetwork` fournit un réseau de datagrammes en mémoire déterministe avec
+  perte, réordonnancement et latence configurables pour les tests de simulation.
 
-La machine à états typée dans `core.net.quic.connection_sm` est le point
-d’entrée lorsqu’un transport personnalisé (tel qu’une couche datagramme non UDP
-ou `SimNetwork` en mémoire) se trouve sous QUIC. `QuicConnectionSm<S>` encode la
-phase de négociation dans son paramètre de type — en partant de
-`QuicConnectionSm<Initial>` et en consommant l’état précédent lors des
-transitions via `promote_to_handshake` (`QuicConnectionSm<Handshake>`),
-`promote_to_app` (`QuicConnectionSm<OneRtt>`), `close`
-(`QuicConnectionSm<Closing>`) et `recv_peer_close`
-(`QuicConnectionSm<Draining>`). Comme chaque transition renvoie un type
-distinct, le compilateur impose la progression de la négociation de manière
-statique plutôt qu’en vérifiant un drapeau booléen mutable dans une boucle.
+:::note{title="Note sur l'interpréteur pour les justificatifs TLS dynamiques"}
+La libération de la dernière session serveur sur `ServerListener` peut
+actuellement signaler une erreur de destruction sur un justificatif TLS alloué
+sur le tas après la libération du port UDP.
+:::
 
-Une boucle événementielle qui emprunte un `HandshakeDriver` alimente les octets
-TLS reçus avec `driver.receive_crypto_chunk(chunk)`, en construisant chaque
-fragment via `CryptoChunk.new(space, offset, bytes)` depuis
-`core.net.quic.connection_sm.dispatch`. Chaque espace de numéros de paquet
-maintient ses propres décalages en octets ; le pilote met en tampon les messages
-TLS incomplets, attend le message `Finished` du pair dans l’espace `Handshake`,
-et expose le résultat vérifié via `driver.completion()` tant que le pilote reste
-en vie.
+## Descendre vers `connection_sm` {#dropping-down-to-connectionsm}
 
-| Étape de la boucle événementielle | Point d’entrée |
-|---|---|
+Utilisez `core.net.quic.connection_sm` lors de l’intégration de QUIC avec une
+couche datagramme personnalisée ou `SimNetwork`. `QuicConnectionSm<S>` progresse
+par transitions consommatrices (`promote_to_handshake`, `promote_to_app`, `close`,
+`recv_peer_close`). `HandshakeDriver` ingère des fragments TLS via
+`receive_crypto_chunk(CryptoChunk.new(space, offset, bytes))` et expose
+l’achèvement vérifié via `completion()`.
+
+| Étape de la boucle d’événements | Point d’entrée |
+| --- | --- |
 | Analyser un paquet entrant | `parse_long_packet` / `parse_short_packet` (`core.net.quic.connection_sm.rx`) |
 | Drainer les trames sortantes | `HandshakeDriver.take_outbound()` -> `List<(PnSpaceKind, QuicFrame)>` |
-| Vérifier l’achèvement de la négociation | `HandshakeDriver.handshake_complete() -> Bool`, puis `promote_to_app` |
+| Vérifier l’achèvement de la poignée de main | `HandshakeDriver.handshake_complete() -> Bool`, puis `promote_to_app` |
 | Faire avancer les temporisateurs de chemin | `path_control.on_timer(pm, now) -> TimerOutcome` |
-
-`SimNetwork` fournit un injecteur de perte de paquets déterministe en mémoire
-pour tester unitairement la SM sous des schémas de perte arbitraires
-(`vcs/specs/L2-standard/net/quic/` — chaque point de conformité RFC dispose
-d’un scénario piloté par SimNetwork).
 
 ## Contrôle de congestion {#congestion-control}
 
-Trois algorithmes sont fournis conformément au même protocole `CongestionCtrl` :
+Les trois contrôleurs implémentent `core.net.quic.recovery.cc.CongestionCtrl` :
 
 ```verum
-type CongestionCtrl is protocol {
+public type CongestionCtrl is protocol {
     fn on_packet_sent(&mut self, bytes: UInt32);
     fn on_ack_received(&mut self, acked_bytes: UInt32, rtt: Duration, now: Instant);
     fn on_packets_lost(&mut self, lost_bytes: UInt32, now: Instant);
@@ -248,107 +235,55 @@ type CongestionCtrl is protocol {
 };
 ```
 
-- **NewReno** (`core.net.quic.recovery.cc.new_reno`) — le contrôleur de
-  référence RFC 9002. Choix par défaut pour les tests de conformité.
-  L’invariant V5 (`cwnd ≥ 2·MAX_DATAGRAM_SIZE`) est vérifié par la machine à
-  chaque mise à jour de fenêtre.
-- **CUBIC** (`core.net.quic.recovery.cc.cubic`) — implémentation RFC 9438,
-  correspond à l’algorithme déployé sur BSD/Linux. La fonction de fenêtre à
-  croissance cubique est raffinée de sorte que la tangente soit évaluée
-  uniquement en arithmétique à virgule fixe.
-- **BBR** (`core.net.quic.recovery.cc.bbr`) — phases BBRv1 (Startup, Drain,
-  ProbeBw, ProbeRtt) avec filtres de bande passante / min-RTT.
-
-Échangez les contrôleurs en construisant la SM de connexion avec une autre
-implémentation de `CongestionCtrl` — la SM est générique par rapport à celui-ci.
+- **`NewReno`** (`core.net.quic.recovery.cc.new_reno`) — algorithme de référence
+  RFC 9002, par défaut dans `connection_sm`.
+- **`Cubic`** (`core.net.quic.recovery.cc.cubic`) — contrôleur à croissance
+  cubique RFC 9438.
+- **`Bbr`** (`core.net.quic.recovery.cc.bbr`) — machine à états BBR (`Startup`,
+  `Drain`, `ProbeBw`, `ProbeRtt`) avec filtres à fenêtre pour la bande passante
+  et le RTT minimal.
 
 ## Observabilité {#observability}
 
-Les applications alimentent `QuicStats` avec les mesures qu’elles collectent.
-Utilisez `set_counter` pour les totaux cumulatifs et `set_gauge` pour les
-échantillons tels que le RTT lissé. Les deux opérations prennent un nom de
-métrique typé issu de `core.net.quic.stats`. Un nouvel instantané démarre à
-zéro.
-
-`EndpointStats.merge_connection` additionne les compteurs des instantanés qui
-lui sont fournis. Pour chaque jauge, elle conserve la lecture non nulle la plus
-récente. Fusionner deux fois le même instantané cumulatif compte donc ses
-totaux deux fois. Les compteurs de point d’extrémité et la jauge des
-connexions actives sont enregistrés séparément.
+Alimentez `QuicStats` via `set_counter` (totaux cumulatifs) et `set_gauge`
+(mesures instantanées telles que le RTT lissé) à l’aide des noms de métriques
+typés de `core.net.quic.stats`. `EndpointStats.merge_connection` additionne les
+compteurs à travers les instantanés (évitez de fusionner deux fois le même
+instantané cumulatif) et conserve la dernière valeur de jauge non nulle.
 
 ```verum
-mount core.net.quic.stats.EndpointStats;
-mount core.net.quic.stats_prometheus.render_endpoint;
+mount core.net.quic.stats.{EndpointStats};
+mount core.net.quic.stats_prometheus.{render_endpoint};
 
 fn endpoint_metrics(endpoint: &EndpointStats) -> Text {
     render_endpoint(endpoint)
 }
 ```
 
-Les échantillons du point d’extrémité n’ont pas d’étiquette de connexion. Les
-échantillons agrégés de connexion utilisent `conn="aggregate"`.
+Les échantillons de point de terminaison ne portent aucune étiquette de
+connexion ; les échantillons de connexion agrégés utilisent `conn="aggregate"`.
 
-## Infrastructure de test {#testing-scaffolding}
+## Pages d’approfondissement {#deep-dive-pages}
 
-- `core.net.quic.transport.SimNetwork` — substitut UDP déterministe en mémoire
-  avec taux de perte, fenêtre de réordonnancement et distribution de délai
-  configurables.
-- Les tests à réponse connue RFC 9001 §A.1–§A.5 (secrets Initial, balise
-  d’intégrité Retry, masques de protection d’en-tête pour AES-128 et ChaCha20)
-  résident tous dans `vcs/specs/L2-standard/net/quic/rfc9001_*_kat.vr`.
-- Aller-retour d’encodage des entiers à longueur variable RFC 9000 §A.1 — voir
-  `vcs/specs/L2-standard/encoding/run_quic_varint.vr`.
+- [Trames (RFC 9000 §19)](/fr/docs/stdlib/net/quic/frames) — les 24 variantes de `QuicFrame`, encodage varint, règles ack-eliciting et de sondage.
+- [Paquets (RFC 9000 §17)](/fr/docs/stdlib/net/quic/packets) — en-têtes longs Initial / Handshake / 0-RTT / Retry, en-tête court 1-RTT, Version Negotiation, coalescence.
+- [Cryptographie (RFC 9001)](/fr/docs/stdlib/net/quic/crypto) — secrets initiaux, scellement/ouverture AEAD, protection d’en-tête, étiquette d’intégrité Retry, mises à jour de clé.
+- [Paramètres de transport (RFC 9000 §18)](/fr/docs/stdlib/net/quic/transport-params) — catalogue complet des paramètres, validation des bornes, agencement filaire.
+- [Récupération (RFC 9002)](/fr/docs/stdlib/net/quic/recovery) — détection de pertes, estimateur RTT, recul PTO, NewReno / CUBIC / BBR, lissage, découverte PMTU.
+
+## Statut {#status}
+
+| Sous-module | Statut | Suite de conformité |
+| --- | --- | --- |
+| `core.net.quic` (parapluie) | **regression-only** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic.version` | **stable** | [core-tests/net/quic/version](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/version) |
+| `core.net.quic.connection_id` | **stable** | [core-tests/net/quic/connection_id](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/connection_id) |
+| `core.net.quic.error` | **stable** | [core-tests/net/quic/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/error) |
+| `core.net.quic.frame` | **partial** | [core-tests/net/quic/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/frame) |
+| `core.net.quic.{packet, transport_params, recovery, connection_sm, stream_sm, crypto, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset}` | **unverified** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 
 ## Voir aussi {#see-also}
 
-- [`core.net.h3`](/fr/docs/stdlib/net/http3/) — HTTP/3 + QPACK repose sur ce module.
-- [`core.net.tls13`](/fr/docs/stdlib/net/tls/) — pilote de négociation TLS 1.3
-  que `connection_sm` consomme via le chemin de trame CRYPTO.
-- [`core.net.weft`](/fr/docs/stdlib/net/weft/overview) — pools de connexions,
-  contrôles de santé et coupe-circuits reposent sur ce module (indépendant du
-  transport).
-
-## Pages détaillées {#deep-dive-pages}
-
-La carte ci-dessus donne la surface ; les pages dédiées ci-dessous couvrent
-chaque sous-système avec la disposition sur le fil exacte à l’octet près, les
-contrats de raffinement et les références aux fichiers KAT :
-
-- [Trames (RFC 9000 §19)](/fr/docs/stdlib/net/quic/frames) — les 20 types de
-  trames + DATAGRAM, classes de taille varint, classification sollicitant un
-  ACK vs sondage.
-- [Paquets (RFC 9000 §17)](/fr/docs/stdlib/net/quic/packets) — en-tête long
-  Initial / Handshake / 0-RTT / Retry, en-tête court 1-RTT, négociation de
-  version.
-- [Cryptographie (RFC 9001)](/fr/docs/stdlib/net/quic/crypto) — secrets
-  Initial, protection d’en-tête (AES-ECB + ChaCha20), balise d’intégrité
-  Retry.
-- [Paramètres de transport (RFC 9000 §18)](/fr/docs/stdlib/net/quic/transport-params)
-  — les 19 paramètres sur le fil, théorème de bornes V9, discipline
-  d’encodage/décodage.
-- [Récupération (RFC 9002)](/fr/docs/stdlib/net/quic/recovery) — détection de
-  perte, estimateur de RTT, temporisation PTO, NewReno / CUBIC / BBR.
-
-## État {#status}
-
-Tous les modules listés dans la carte disposent d’implémentations purement
-Verum, tandis que la couverture de conformité varie selon le sous-module
-(`stable`, `partial`, `regression-only` ou `unverified` dans l’inventaire de
-conformité). Une ligne `unverified` ne comporte aucun résultat de conformité
-enregistré et ne constitue ni un succès ni un échec. Inspectez directement les
-lignes des modules dans `core-tests/INVENTORY.md` :
-
-```bash
-grep -E '^\| `net/quic' core-tests/INVENTORY.md
-```
-
-Les fichiers de théorèmes de raffinement pour les obligations V1–V10 sont
-répartis dans trois répertoires de conformité sous `vcs/specs/L2-standard/` :
-
-- `net/quic/` — `v3`, `v4`, `v5`, `v6`, `v7`, `v9`
-- `net/tls13/` — `v1`, `v2`, `v8`
-- `security/x509/` — `v10`
-
-`SimNetwork` fournit un rejeu déterministe pour les tests d’intégration, et
-`core.net.quic.transport.batch_io` expose `recvmmsg` et `sendmmsg` sous Linux.
-CUBIC et BBR suivent la RFC 9438 et draft-ietf-ccwg-bbr.
+- [`core.net.h3` / `core.net.http3`](/fr/docs/stdlib/net/http3/) — HTTP/3 et QPACK superposés à QUIC.
+- [`core.net.tls13`](/fr/docs/stdlib/net/tls/) — poignée de main TLS 1.3 transportée dans les trames `CRYPTO` de QUIC.
+- [`core.net.weft`](/fr/docs/stdlib/net/weft/overview) — framework serveur HTTP intégrant des points de terminaison QUIC/HTTP/3.

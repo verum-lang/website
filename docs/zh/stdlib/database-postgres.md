@@ -2,13 +2,16 @@
 title: "core.database.postgres — 纯 Verum PostgreSQL 驱动"
 description: "PostgreSQL v3 线协议的纯 Verum 实现——无 libpq，无 FFI 垫片。支持仿射事务、查询取消、LISTEN/NOTIFY、COPY 流式传输、SCRAM-SHA-256 认证以及带预处理语句缓存的扩展协议。"
 status: partial
+status_detail: "Ring 5（domain）。SCRAM-SHA-256 在 core-tests/database/postgres/auth/scram 中具有回归覆盖；线协议、连接池、复制与迁移套件在清单中尚未验证，明文解释器查询与认证流程已单独验证。"
 locale: "zh"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "af167eee0b6ad1c3"
+canonicalSha256: "c127e068e7340115"
 slug: "/zh/docs/stdlib/database-postgres"
 ---
 
 # `core.database.postgres` — 纯 Verum PostgreSQL 驱动 {#core-database-postgres-pure-verum-postgresql-driver}
+
+**Ring 5（`domain`）—— 纯 Verum PostgreSQL v3 线协议驱动**
 
 `core.database.postgres` —— 代号 **spindle（postgres 后端）** —— 是 PostgreSQL v3 线协议的纯 Verum 实现。协议编码器与解码器均以 Verum 编写，不包含 `libpq` FFI 垫片。这并不会移除底层[网络运行时](./net.md)的依赖。
 
@@ -215,7 +218,7 @@ let chunks = copy_out(&"users".into())
 
 ## 二进制类型编解码器 {#binary-type-codecs}
 
-`core.database.postgres.codec` 承载了所有 PostgreSQL 内建标量、数组以及复合类型的线协议级二进制编解码器。编解码器将编码路径和解码路径分离，使参数绑定（Verum 值 → PG 字节）与行解码（PG 字节 → Verum 值）可以按类型独立演进。
+`core.database.postgres.wire.codec` 承载了 PostgreSQL 内建标量、数组、范围类型以及复合类型的线协议级二进制编解码器。编解码器将编码路径和解码路径分离，使参数绑定（Verum 值 → PG 字节）与行解码（PG 字节 → Verum 值）可以按类型独立演进。
 
 分发表 `supports_binary` 对二进制路径能够处理的每种类型均返回 `true`；不在表中的类型会回退到文本 `FmtText` 表示，因此连接绝不会卡在冷门的 OID 上。
 
@@ -290,38 +293,46 @@ fn is_title_match(hit: &PgTsPosition) -> Bool {
 
 `core.database.postgres.typed_row.TypedRow` 读取 `TypedValue` 的共享切片和可选的行描述。要解码单列，请调用 `decode_field<T>(cells, index, desc)`。索引从零开始。解码器接收原始行的单列视图及所提供的描述。索引小于零或超出最后一列时，将返回错误码为 `TYPED_ROW_DECODE` 的 `DbError.Adapter`。
 
-## 类型化行门面 —— `core.database.postgres.row.Row` {#typed-row-façade-core-database-postgres-row-row}
+## 类型化行门面 —— `PgRow`（重导出为 `core.database.postgres.Row`） {#typed-row-façade-pgrow-re-exported-as-core-database-postgres-row}
 
-`Row` 是对 `PgConnection.simple_query` / `execute_prepared_typed` 所返回的线协议级 `(RowDescription, List<WireValue>)` 对的按列名索引视图。八个类型化 getter 覆盖了已注册的 postgres 标量/数组族，每条路径上均包含按 OID 的守卫、NULL 约束以及 TEXT + BINARY 线协议格式覆盖。
+`PgRow`（定义于 `core.database.postgres.row`，并从伞状模块重导出为 `core.database.postgres.Row`）是对 `PgConnection.simple_query` 与 `execute_prepared_typed` 所返回的线协议级 `(RowDescription, List<WireValue>)` 对的按列名索引视图。11 个类型化 getter 覆盖了已注册的 PostgreSQL 标量与文本数组族，每条路径上均包含按 OID 的守卫、严格的 NULL 约束以及 TEXT + BINARY 线协议格式覆盖。
 
 ```verum
-mount core.database.postgres.row.PgRow;
+mount core.database.postgres.{Row};
+// 等价的定义路径：mount core.database.postgres.row.PgRow;
 
 let guard = pool.acquire().await?;
 let row_result = guard.query_one(
-    &"SELECT id, name, active, created_at FROM users WHERE id = $1".into(),
+    &"SELECT id, name, active, verified, payload, created_at FROM users WHERE id = $1",
     [Maybe.Some(TvInt4(42))],
 ).await;
 guard.release().await;
-let row: PgRow = row_result?;
+let row: Row = row_result?;
 
-let id:         Int          = row.get_int("id")?;
-let name:       Text         = row.get_text("name")?;
-let active:     Bool         = row.get_bool("active")?;
-let nickname:   Maybe<Text>  = row.get_text_opt("nickname")?;  // 可空列
-let created_at: Rfc3339Time  = row.get_timestamp("created_at")?;
+let id:         Int               = row.get_int("id")?;
+let name:       Text              = row.get_text("name")?;
+let active:     Bool              = row.get_bool("active")?;
+let verified:   Maybe<Bool>       = row.get_bool_opt("verified")?;    // 可空 BOOL
+let nickname:   Maybe<Text>       = row.get_text_opt("nickname")?;    // 可空 TEXT
+let payload:    Maybe<List<Byte>> = row.get_bytes_opt("payload")?;    // 可空 BYTEA
+let created_at: Rfc3339Time       = row.get_timestamp("created_at")?;
 ```
 
-Getter 覆盖范围：
+全部 11 个类型化 getter：
 
-| 方法 | OID 族 | 线协议格式 | NULL 处理 |
-|---|---|---|---|
-| `get_text` / `get_text_opt` | `TEXT`、`VARCHAR`、`BPCHAR` | UTF-8（TEXT 与 BINARY 收敛一致） | `_opt` 返回 `Result.Ok(Maybe.None)` |
-| `get_bool` | `BOOL` | `t`/`f`（TEXT）或 `0x00`/`0x01`（BINARY） | 报错 |
-| `get_int` / `get_int_opt` | `INT2`、`INT4`、`INT8` | `parse_int`（TEXT）或符号扩展大端序（BINARY） | `_opt` 返回 `Result.Ok(Maybe.None)` |
-| `get_bytes` | `BYTEA` | 按 `bytea_output=hex` 为 `\x<hex>`（TEXT）或原始字节（BINARY） | 报错 |
-| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`、`TIMESTAMPTZ` | postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt` 返回 `Result.Ok(Maybe.None)` |
-| `get_text_array` | `_text`（1009）、`_varchar`（1015）、`_bpchar`（1014） | `{a,b,"c"}` 字面量（TEXT）或一维数组（BINARY）。空二进制数组可以具有零维。 | SQL NULL 元素生成 `""`。带引号的元素 `"NULL"` 保留其文本。 |
+| 方法 | 返回类型 | OID 族 | 线协议格式 | NULL 处理 |
+|---|---|---|---|---|
+| `get_text` | `Result<Text, DbError>` | `TEXT`、`VARCHAR`、`BPCHAR` | UTF-8（TEXT 与 BINARY 收敛一致） | `DbError.DecodeFailed` |
+| `get_text_opt` | `Result<Maybe<Text>, DbError>` | `TEXT`、`VARCHAR`、`BPCHAR` | UTF-8（TEXT 与 BINARY 收敛一致） | `Result.Ok(Maybe.None)` |
+| `get_bool` | `Result<Bool, DbError>` | `BOOL` | `t`/`f`（TEXT）或 `0x00`/`0x01`（BINARY） | `DbError.DecodeFailed` |
+| `get_bool_opt` | `Result<Maybe<Bool>, DbError>` | `BOOL` | `t`/`f`（TEXT）或 `0x00`/`0x01`（BINARY） | `Result.Ok(Maybe.None)` |
+| `get_int` | `Result<Int, DbError>` | `INT2`、`INT4`、`INT8` | 十进制文本（TEXT）或符号扩展大端序（BINARY） | `DbError.DecodeFailed` |
+| `get_int_opt` | `Result<Maybe<Int>, DbError>` | `INT2`、`INT4`、`INT8` | 十进制文本（TEXT）或符号扩展大端序（BINARY） | `Result.Ok(Maybe.None)` |
+| `get_bytes` | `Result<List<Byte>, DbError>` | `BYTEA` | 按 `bytea_output=hex` 为 `\x<hex>`（TEXT）或原始字节（BINARY） | `DbError.DecodeFailed` |
+| `get_bytes_opt` | `Result<Maybe<List<Byte>>, DbError>` | `BYTEA` | 按 `bytea_output=hex` 为 `\x<hex>`（TEXT）或原始字节（BINARY） | `Result.Ok(Maybe.None)` |
+| `get_timestamp` | `Result<Rfc3339Time, DbError>` | `TIMESTAMP`、`TIMESTAMPTZ` | 规范化 PostgreSQL 文本或自 PG 纪元起的 int64 微秒（BINARY） | `DbError.DecodeFailed` |
+| `get_timestamp_opt` | `Result<Maybe<Rfc3339Time>, DbError>` | `TIMESTAMP`、`TIMESTAMPTZ` | 规范化 PostgreSQL 文本或自 PG 纪元起的 int64 微秒（BINARY） | `Result.Ok(Maybe.None)` |
+| `get_text_array` | `Result<List<Text>, DbError>` | `_text`（1009）、`_varchar`（1015）、`_bpchar`（1014） | `{a,b,"c"}` 字面量（TEXT）或一维二进制数组（空数组可具有 0 维） | 列为 NULL 时返回 `DbError.DecodeFailed`；NULL 元素折叠为 `""`，而带引号的 `"NULL"` 保留其文本 |
 
 另附自省接口：`column_count()`、`column_index(name) -> Maybe<Int>`、`is_null(name) -> Bool`，以及用于适配器装配的 `PgRow.new(description, values)`。类型族不匹配时通过 `DbError.DecodeFailed { fault: DecodeFault { column_index, column_name, expected_type, found_oid, detail } }` 报错；未知列名返回 `DbError.Adapter("PG_ROW_COL_NOT_FOUND")`。
 

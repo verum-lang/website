@@ -1,11 +1,11 @@
 ---
 sidebar_position: 5
 title: "intrinsics（組み込み関数）"
-description: "700以上のコンパイラ組み込み関数 — 算術、ビット演算、浮動小数点、メモリ、アトミック、テンソル、GPU、ランタイム、低レベル演算。"
+description: "コンパイラ組み込み関数 — 算術、ビット演算、浮動小数点、メモリ、アトミック、テンソル、GPU、ランタイム、および低レベルハードウェア演算。"
 status: partial
 locale: "ja"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "e514a24e00798f03"
+canonicalSha256: "49fc92b63e75fd0e"
 slug: "/ja/docs/stdlib/intrinsics"
 ---
 
@@ -13,24 +13,29 @@ slug: "/ja/docs/stdlib/intrinsics"
 
 Verum コードと CPU／ランタイム操作を結ぶ、コンパイラ提供のブリッジです。より高水準な標準ライブラリモジュールは、これらを安全な API でラップしています。このページでは、ランタイム開発者、ドライバ作成者、マイクロ最適化の専門家向けに生のインターフェースを列挙します。
 
-31 ファイルにわたる **約 700 の公開組み込み関数** がカテゴリ別に整理されています。
+### リング階層: Ring 0 と Ring 1 {#ring-layering-ring-0-vs-ring-1}
 
-| カテゴリ | ファイル | おおよその数 |
+| サブツリー | Ring | 理由 |
 |---|---|---|
-| [算術](#arithmetic) | `arithmetic.vr` | 100+ |
-| [ビット演算](#bitwise) | `bitwise.vr` | 40+ |
-| [浮動小数点](#float) | `float.vr` | 100+ |
-| [アトミック](#atomic) | `atomic.vr` | 80+ |
-| [メモリ](#memory) | `memory.vr` | 50+ |
-| [型情報](#type-info) | `type_info.vr` | 2 |
-| [変換](#conversion) | `conversion.vr` | 40+ |
-| [制御](#control) | `control.vr` | 20 |
-| [プラットフォーム](#platform) | `platform.vr` | 10 |
-| [SIMD](#simd) | `simd.vr` | 30+ |
-| [テンソル](#tensor) | `tensor.vr` | 70+ |
-| [GPU](#gpu) | `gpu.vr` | 50+ |
-| [ランタイム](#runtime) | `runtime/*.vr` | 80+ |
-| [低レベル](#low-level) | `lowlevel/*.vr` | 90+ |
+| `core.intrinsics`（`arithmetic`、`bitwise`、`float`、`atomic`、`memory`、`type_info`、`conversion`、`control`、`platform`、`simd`、`tensor`、`gpu`、`runtime.*`） | **Ring 0（`primitive`、cohesive）** | `core.base`（`Maybe`、`Result`）および `core.types` と相互依存する、コンパイラ認識コアプリミティブ群。 |
+| `core.intrinsics.lowlevel`（`x86_64`、`aarch64`、`kernel`、`mmio`） | **Ring 1（`platform`、cohesive）** | ハードウェア機能プローブ（`lowlevel.aarch64`）が `core.sys.linux.auxv` を読み取り、`core.sys` がこれらの組み込み関数上に直接構築されているため。 |
+
+| カテゴリ | モジュール / ファイル | 役割 |
+|---|---|---|
+| [算術](#arithmetic) | `arithmetic.vr` | チェック付き、ラップ、飽和、オーバーフロー検出、およびワイド整数・数値算術 |
+| [ビット演算](#bitwise) | `bitwise.vr` | ビット操作、シフト、ローテート、ファネルシフト、ポピュレーション・ゼロカウント、バイト・ビットスワップ |
+| [浮動小数点](#float) | `float.vr` | 初等数学、丸め、FMA/FMS、IEEE 754 分類およびビット再解釈 |
+| [アトミック](#atomic) | `atomic.vr` | ジェネリックおよびビット幅型付きのアトミックロード、ストア、CAS、RMW 操作、メモリ・コンパイラフェンス |
+| [メモリ](#memory) | `memory.vr` | 一括・型付きコピー、生ポインタ、スライス、`uninit`/`zeroed`、`list_storage_move`、volatile ブロック |
+| [型情報](#type-info) | `type_info.vr` | コンパイル時レイアウトプロパティ（`size`、`alignment`、`stride`、`bits`、`id`、`name`）、`needs_drop`、`min_align` |
+| [変換](#conversion) | `conversion.vr` | 数値キャスト、`bitcast`、エンディアンバイト変換、IEEE 754 ビットコーデック |
+| [制御](#control) | `control.vr` | 分岐ヒント（`likely`/`unlikely`/`expect`）、`trap`/`abort`/`panic`、`catch_unwind`、OS RNG |
+| [プラットフォーム](#platform) | `platform.vr` | ターゲットクエリ（`is_debug`、`target_os`/`arch`、`target_has_atomic`/`feature`）、`rdtsc`/`rdtscp`、`spin_hint` |
+| [SIMD](#simd) | `simd.vr` | レーンレベルのベクトルスプラット、抽出・挿入、シャッフル、算術、リダクション、マスク |
+| [テンソル](#tensor) | `tensor.vr` | 不透明ハンドルテンソル生成、形状、線形代数、リダクション、畳み込み、正規化 |
+| [GPU](#gpu) | `gpu.vr` | デバイス管理、割り当て、転送、ストリーム、イベント、グラフキャプチャ、カーネル起動 |
+| [ランタイム](#runtime) | `runtime/*.vr` | 非同期操作、CBGR、I/O エンジン、生メモリ、OS システムコール、スクリプティング、同期、テキスト、Tier、時刻、TLS 向けの `@requires_runtime` ABI |
+| [低レベル](#low-level) | `lowlevel/*.vr` | Ring 1 アーキテクチャ固有ハードウェア組み込み関数（`x86_64`、`aarch64`、`kernel`、`mmio`） |
 
 よく目にするアノテーション:
 - `@vbc_direct_lowering` — VBC（Verum バイトコード）に専用のオペコードが存在します。
@@ -51,30 +56,26 @@ Verum コードと CPU／ランタイム操作を結ぶ、コンパイラ提供�
 
 ## サブモジュール別の適合性ステータス {#conformance-status-by-submodule}
 
-ステータスは [ステータス規約](./status-convention.md) に従い、適合性スイートは `core-tests/intrinsics/<module>/` に配置されています。「両 Tier」とは、テストスイートが `verum test --interp` と `--aot` の両方でパスすることを意味します。
+ステータスは [ステータス規約](./status-convention.md) に従い、適合性スイートは `core-tests/intrinsics/<module>/` に配置されています。
 
-| サブモジュール | ステータス | 状態 |
+| サブモジュール | ステータス | 適合性スイートと注記 |
 |---|---|---|
-| `arithmetic` | 一部対応 | 整数の加算、減算、乗算では、ジェネリックな checked 関数および saturating 関数がオペランドの宣言された範囲を使用します。その他の操作ファミリには個別の検証が必要です。 |
-| `bitwise` | 完全対応 | 単体、プロパティ、結合、回帰の各スイートが両 Tier でパスします。 |
-| `float` | 一部対応 | 初等関数、丸め（`RoundEvenF64` 経由の `roundeven`/`rint`/`nearbyint`）、極値（`minimum`/`maximum`）、および分類（`is_subnormal`、`is_sign_negative`、`is_sign_positive`）の各ヘルパーは、`expm1`、`log1p`、`hypot`、`cbrt`、`powi` の AOT ローワリングを含め両 Tier で登録・ローワリングされています。多相浮動小数点符号反転（`fneg`/`fms`）は AOT ローワリングにおいて引き続き制限があります。 |
-| `memory` | 一部対応 | 値レベル操作および生ポインタブリッジがカバーされています。`memcpy`、`memmove`、`memset`、`memcmp`、`secure_zero` は整数アドレスまたはポインタのいずれも受け取り、`ptr_is_aligned_to` が利用可能であり、`uninit<T>()` と `zeroed<T>()` は両 Tier でジェネリック実体化をまたいで宣言済み格納レイアウトメタデータ（`InitMemory`）を保持し、直接の `@intrinsic("replace", slot, replacement)` は検証済みスロット書き込み出所および所有権規則を完全に強制します。 |
-| `atomic` | 一部対応 | インタプリタスイートはパスします。AOT での compare-and-swap の `(observed, succeeded)` タプル処理および `List` バッキングの生ポインタによるアトミック格納は一部未対応です。 |
-| `type_info` | 一部対応 | 型プロパティは両方の実行 Tier で宣言ウィットネスを保持します。`needs_drop<T>()` は宣言された破棄計画を読み取ります。不完全なウィットネスは拒否されます。 |
-| `conversion` | 一部対応 | エンディアンバイト変換の結果には、インタープリタおよび AOT の両方で表現上の制限があります。[バイト変換の制限](#byte-conversion-limitations) を参照してください。Float32 のビット再解釈にも AOT の制限があります。 |
-| `control` | 一部対応 | 分岐ヒント、ノーオペレーション、OS 乱数ヘルパー、およびパニックペイロード回復が両 Tier でパスします。算術演算下でのジェネリック `expect<T>` 結果のアンボックス化は既知の制限です。 |
-| `platform` | 完全対応 | 両 Tier でパスします。 |
-| `tensor` | 一部対応 | 全サーフェスが実際の CPU カーネルを用いてインタープリタ上で動作します。エミッタとインタープリタは単一の `[dst][mode?][arg-registers]` ワイヤ契約を共有しています。**事前コンパイル（AOT）:** コア操作（`new`、`fill`、`from_slice`、要素アクセス、`binop`、`unop`、`matmul`、`reduce`、`reshape`、`transpose`、`softmax`、`clone`）はネイティブ IR へ降下します。その他の操作はリンク時ではなく、操作名を示す明示的な実行時エラーで失敗します。 |
-| `simd` / `gpu` | 未文書化 | いずれのサーフェスも完全な適合性カバレッジを持っていません。`simd` は複数レーンのベクトルエンコーディングを持たない単一レーンスカラー VBC ローワリングに制限されており、`gpu` にはオペランド形状の整合および適合性スイートが不足しています。どちらも利用不可として扱ってください。 |
-| `lowlevel/*` | 一部対応 | アーキテクチャ別ファイル（`x86_64`、`aarch64`、`kernel`、`mmio`）は特権命令／`@llvm_only` です。アンブレラのクロスプラットフォーム面（`CpuCapabilities`、`detect_capabilities()`、SIMD 幅定数）はカバーされています。`const` アイテム上の `@cfg` はフォールバック分岐を選択します（例えば、`aarch64` 上で `MAX_SIMD_WIDTH` は 128 と評価されます）。 |
-| `runtime/tier,time,text,mem_raw,cbgr` | 一部対応 | インタープリタスイートはパスします。一部の AOT 経路は引き続き部分的です。 |
-| `runtime/sync` | 一部対応 | インタープリタのコントロールテストおよび `--exact` 下のターゲットを絞った AOT チェックにより、宣言された参照 Tier と可変性シグネチャがカバーされています。 |
-| `runtime/os` | 一部対応 | 単体テスト、結合テスト、およびプロパティ則（UTF-8 往復恒等性、シーク代数、削除ライフサイクル）が `--interp` 下でパスします。 |
-| `runtime/io` | 一部対応 | 単体テストおよび fd 不要のエンジン代数プロパティ則が `--interp` 下でパスします。登録サーフェスはネットワークスイートで検証されます。 |
-| `runtime/tls` | 一部対応 | スロット代数と不在スロットの挙動がカバーされています。不在スロットの読み取りはヌルポインタを返します。 |
-| `runtime/scripting` | 一部対応 | インタープリタのコントロールテストは結果分類、スティッキーな `last_error_kind`、グローバル変数、サンドボックス燃料、`List` マーシャリングをカバーしています。AOT はコンパイラフックがないため失敗結果種別 4 を報告します。 |
-| `runtime/async_ops` / `runtime/syscall` | 未文書化 | 非同期操作は `core-tests/async/intrinsics/` で検証されており、生システムコールはプラットフォーム固有の低レベルバインディングです。 |
-| `mod` アンブレラ | 一部対応 | 明示的な再エクスポートリストは安定してパスします。アンブレラの中括弧マウント経由のワイルドカード再エクスポートは実行ごとに非決定的に解決される場合があるため、明示的な再エクスポートリストを優先してください。 |
+| `arithmetic` | `partial` | [`core-tests/intrinsics/arithmetic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/arithmetic) — ジェネリックな checked および saturating 整数演算は宣言されたオペランド幅を尊重します。その他の操作ファミリには個別の検証が必要です。 |
+| `bitwise` | `partial` | [`core-tests/intrinsics/bitwise`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/bitwise) — コアのシフト、ローテート、ビットカウント、スワップはカバーされています。一部の回帰テストは引き続き追跡中です。 |
+| `float` | `partial` | [`core-tests/intrinsics/float`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/float) — 初等関数、丸め（`RoundEvenF64` 経由の `roundeven`/`rint`/`nearbyint`）、極値（`minimum`/`maximum`）、および分類ヘルパーは両 Tier でカバーされています。多相浮動小数点符号反転（`fneg`/`fms`）は AOT ローワリングにおいて引き続き制限があります。 |
+| `memory` | `partial` | [`core-tests/intrinsics/memory`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/memory) — 値レベル操作および生ポインタブリッジ；`uninit<T>()` と `zeroed<T>()` は両 Tier でジェネリック実体化をまたいで宣言済み格納レイアウトメタデータ（`InitMemory`）を保持します。 |
+| `atomic` | `partial` | [`core-tests/intrinsics/atomic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/atomic) — インタプリタスイートは load/store/RMW/CAS/フェンスを検証します。AOT の compare-and-swap `(observed, succeeded)` タプル処理および `List` バッキングの生ポインタによるアトミック格納は引き続き部分的です。 |
+| `type_info` | `partial` | [`core-tests/intrinsics/type_info`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/type_info) — 型プロパティは両 Tier で宣言ウィットネスを保持します。`needs_drop<T>()` は宣言された破棄計画を読み取り、不完全なウィットネスを拒否します。 |
+| `conversion` | `partial` | [`core-tests/intrinsics/conversion`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/conversion) — [バイト変換の制限](#byte-conversion-limitations) を参照してください。Float32 のビット再解釈にも AOT の制限があります。 |
+| `control` | `unverified` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) — 分岐ヒント、ノーオペレーション、OS 乱数ヘルパー、およびパニックペイロード回復。算術演算下でのジェネリック `expect<T>` アンボックス化は引き続き制限があります。 |
+| `platform` | `unverified` | [`core-tests/intrinsics/platform`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/platform) — ターゲットメタデータ、アトミック機能、CPU 機能クエリ、`rdtsc`/`rdtscp`、`spin_hint`。 |
+| `tensor` | `unverified` | [`core-tests/intrinsics/tensor`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/tensor) — インタプリタは完全な CPU カーネルを実行します。AOT はコアグループをローワリングし、未対応操作では明示的にトラップします。 |
+| `simd` / `gpu` | `unverified` | [`core-tests/intrinsics/simd`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/simd) · [`core-tests/intrinsics/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/gpu) — `simd` は現在単一レーンスカラーフォールバックにローワリングされます。`gpu` には完全なバックエンド適合性が不足しています。 |
+| `lowlevel/*` | `unverified` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) — `x86_64`、`aarch64`、および `kernel` は特権命令／`@llvm_only` です。`lowlevel.mmio` は両 Tier で動作します。 |
+| `runtime/tier,time,text,mem_raw,cbgr,sync,tls,io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — Tier クエリ、クロック、テキストコーデック、生メモリ、CBGR、futex/スピンロック、TLS スロット、I/O エンジン、および OS システムコールをカバーするランタイムブリッジスイート。 |
+| `runtime/scripting` | `partial` | [`core-tests/intrinsics/runtime/scripting`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/scripting) — インタプリタは結果分類、`last_error_kind`、グローバル変数、サンドボックス燃料、および `List` マーシャリングをカバーします。コンパイラフックのない AOT はエラー種別 `4` を報告します。 |
+| `runtime/async_ops` / `runtime/syscall` | `unverified` | [`core-tests/intrinsics/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/async_ops) · [`core-tests/intrinsics/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/syscall) — 生 ABI 宣言。`core.async` および `core.sys` の型付きラッパーを優先してください。 |
+| `mod` アンブレラ | `unverified` | [`core-tests/intrinsics/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/mod) · [`core-tests/intrinsics/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/mod) — ワイルドカードの中括弧マウントよりも明示的な再エクスポートリストを優先してください。 |
 
 未解決の横断的な制限事項: Tier-0 チェック下での生ポインタ参照外し、アンブレラの中括弧ワイルドカードマウントの非決定的な解決、算術スイート以外の一部プリコンパイル済みジェネリック組み込み関数本体、プリコンパイル済み自由関数の `USize`/`ISize` パラメータに対する裸の `Int` リテラルの型変換、`const` アイテム上での `@cfg` フォールバック分岐選択、および高並列インタプリタテスト実行時のテスト間状態分離。
 
@@ -183,9 +184,9 @@ byte_swap_bits<T>(a) -> T
 
 `byte_swap_bits` は各バイト*内*のビット順を反転させます（バイト位置は変わりません）— すなわち恒等式 `byte_swap_bits = bswap ∘ bitreverse` です。`ashr` は符号拡張を行い、`lshr` はゼロ埋めを行います。修飾なしの `shr` は算術シフトです。
 
-### 適合性ステータス — bitwise（完全対応） {#conformance-status-bitwise-complete}
+### 適合性ステータス — bitwise（一部対応） {#conformance-status-bitwise-complete}
 
-スイート: `core-tests/intrinsics/bitwise/`。`verum test --interp` と `verum test --aot` の両方が単体、プロパティ、結合、回帰の各スイートでパスします。ブール代数の法則（交換律、結合律、ド・モルガンの法則、分配律、べき等律）、ビット操作の不変条件（対合性、popcnt 保存性、ローテート逆元）、幅正確な `clz_u32`/`ctz_u32`、論理および算術右シフト（`lshr`/`ashr`）、および `byte_swap_bits` を含め、すべての公開関数が検証されています。
+スイート: `core-tests/intrinsics/bitwise/`。`verum test --interp` と `verum test --aot` の両方が、ブール代数の法則（交換律、結合律、ド・モルガンの法則、分配律、べき等律）、ビット操作の不変条件（対合性、popcnt 保存性、ローテート逆元）、幅正確な `clz_u32`/`ctz_u32`、論理および算術右シフト（`lshr`/`ashr`）、および `byte_swap_bits` を含む公開 bitwise サーフェスを検証しています。一部の回帰テストは適合性インベントリで引き続き追跡中です。
 
 通常の AOT ビルドモードでは、標準ライブラリの `core` cog は埋め込み済みのプリコンパイル済みアーカイブから提供されるため、ネイティブコード生成は到達可能な関数のみをコンパイルします。
 
@@ -275,13 +276,15 @@ min_positive<T>() -> T    max_float<T>() -> T
 ### VBC 直接のビット幅固有プリミティブ {#vbc-direct-width-specific-primitives}
 
 ```verum
-atomic_load_u8/u16/u32/u64/i32/ptr(ptr, order)
-atomic_store_u8/u16/u32/u64/i32/ptr(ptr, value, order)
-atomic_cas_u32/u64/i32/ptr(ptr, old, new, s, f) -> Result<T, T>
-atomic_fetch_add_u32/u64/u16(ptr, delta, order) -> T
-atomic_fetch_sub_u32/u64
-atomic_fetch_and_u32/u64/u16         atomic_fetch_or_u64      atomic_fetch_xor_u64
-atomic_exchange_u32/u64/i32(ptr, new, order) -> T
+atomic_load_u8/u16/u32/u64/i32/i64/ptr(ptr, order: UInt8) -> T
+atomic_store_u8/u16/u32/u64/i32/i64/ptr(ptr, value, order: UInt8)
+atomic_cas_u8/u16/u32/u64/i32/i64/ptr(ptr, expected, desired, success_order: UInt8, failure_order: UInt8) -> (T, Bool)
+atomic_fetch_add_u8/u16/u32/u64/i64(ptr, delta, order: UInt8) -> T
+atomic_fetch_sub_u8/u16/u32/u64/i64(ptr, delta, order: UInt8) -> T
+atomic_fetch_and_u8/u16/u32/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_fetch_or_u8/u16/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_fetch_xor_u8/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_exchange_u8/u16/u32/u64/i32/i64(ptr, new, order: UInt8) -> T
 ```
 
 ### Int サイズ（プラットフォームポインタ幅） {#int-sized-platform-pointer-width}
@@ -291,7 +294,7 @@ atomic_load_int / atomic_store_int
 atomic_cmpxchg_int / atomic_fetch_add_int
 ```
 
-`atomic_cas_*` は `(observed_value, succeeded)` のペアを返します。成功時は `observed == expected` であり新しい値が格納されます。失敗時は `observed` が現在の値でありセルは変更されません。`ORDERING_*` 定数は、幅型付き組み込み関数が消費する `UInt8` の強度ラダー（`Relaxed`=0 … `SeqCst`=4）です。`MemoryOrder` ADT はそれらを覆う型付きサーフェスです。
+すべての `atomic_cas_*` 組み込み関数は `(T, Bool)` — `(observed_value, succeeded)` を返します。成功時は `observed == expected` であり `desired` が格納されます（`succeeded == true`）。失敗時は `observed` が現在のセル値でありセルは変更されません（`succeeded == false`）。`ORDERING_*` 定数は、幅型付き組み込み関数が消費する `UInt8` の強度ラダー（`Relaxed` = `0` … `SeqCst` = `4`）です。`MemoryOrder` ADT はそれらを覆う型付きサーフェスです。
 
 ### 適合性ステータス — atomic（一部対応） {#conformance-status-atomic-partial}
 
@@ -841,13 +844,13 @@ sleep_ms(ms) / sleep_ns(ns)
 生アドレス（`Int` ポインタ）のメモリ操作です — `core/intrinsics/memory.vr` の型付きポインタの下位にあるバイト粒度層です。アドレスは単なる整数（`cbgr_allocate` または FFI から取得）であり、すべてのオフセットはバイト単位です。
 
 ```verum
-memcpy(dst: Int, src: Int, n: Int) -> Int      // 非重複
-memmove(dst: Int, src: Int, n: Int) -> Int     // 重複安全
-memset(dst: Int, value: Int, n: Int) -> Int    // value % 256 で埋める
-memzero(dst: Int, n: Int) -> Int
-memcmp(a: Int, b: Int, n: Int) -> Int          // 0 / <0 / >0
+memcpy_addr(dst: Int, src: Int, n: Int) -> Int      // 非重複 (@intrinsic("memcpy"))
+memmove_addr(dst: Int, src: Int, n: Int) -> Int     // 重複安全 (@intrinsic("memmove"))
+memset_addr(dst: Int, value: Int, n: Int) -> Int    // value % 256 で埋める (@intrinsic("memset"))
+memzero(dst: Int, n: Int) -> Int                    // memset_addr(dst, 0, n) 上のラッパー
+memcmp_addr(a: Int, b: Int, n: Int) -> Int          // 0 / <0 / >0 (@intrinsic("memcmp"))
 
-strlen(s: Int) -> Int                          // 最初の NUL まで
+strlen(s: Int) -> Int                               // 最初の NUL まで
 strcmp(a: Int, b: Int) -> Int
 
 load_byte(addr: Int) -> Int      store_byte(addr: Int, value: Int) -> Int
@@ -855,7 +858,64 @@ load_i32(addr: Int) -> Int       store_i32(addr: Int, value: Int) -> Int
 load_i64(addr: Int) -> Int       store_i64(addr: Int, value: Int) -> Int
 ```
 
-適合性テスト: `core-tests/intrinsics/runtime/mem_raw/`（双方向の重複則、最初の NUL までの strlen、バイト粒度アドレッシング、プラットフォームエンディアンネスのクロスチェック）が、両 Tier 上の生きた `cbgr_allocate` ブロックに対して実行されます。
+`memcpy_addr`、`memmove_addr`、`memset_addr`、および `memcmp_addr` の `_addr` 接尾辞は、これらの `Int` アドレス関数を `core.intrinsics.memory` 内の型付きポインタ版 `memcpy`、`memmove`、`memset`、および `memcmp` 宣言と区別するためのものです。
+
+### OS システムコール（`runtime/os.vr`） {#os-syscalls-runtime-os-vr}
+
+`core.sys`、`core.io`、`core.net`、および `core.base.panic` を支える集中型のカーネル境界組み込み関数群です。宣言は `__*_raw` 命名規則を維持しており、Tier 0 は VBC ランタイムハンドラ経由でディスパッチし、Tier 1 はターゲットトリプルに基づく LLVM IR（Linux では `syscall`/`svc #0`、macOS では `libSystem`、Windows では `kernel32`/`ntdll`）を出力します。
+
+| グループ | 関数 |
+|---|---|
+| **ファイル I/O** | `__file_open_raw(path, flags, mode)`、`__file_close_raw(fd)`、`__file_read_raw(fd, buf, len)`、`__file_write_raw(fd, buf, len)`、`__file_seek_raw(fd, offset, whence)`、`__file_size_raw(fd)`、`__file_delete_raw(path)`、`__mkdir_raw(path, mode)`、`__file_read_to_string_raw(path)`、`__file_write_string_raw(path, content)`、`__file_write_text_raw(fd, content)` |
+| **TCP / UDP** | `__tcp_connect_raw`、`__tcp_listen_raw`、`__tcp_listen_v2_raw(host, port, backlog, flags)`（`TCP_LISTEN_FLAG_REUSEPORT = 1`）、`__tcp_local_port_raw`、`__tcp_accept_raw`、`__tcp_send_raw`、`__tcp_recv_raw`、`__tcp_close_raw`、`__udp_bind_raw`、`__udp_send_raw`、`__udp_recv_raw`、`__udp_close_raw` |
+| **リアクタータイムアウト I/O** | `__io_wait_readable_raw(fd, timeout_ms)`、`__io_wait_writable_raw(fd, timeout_ms)`、`__tcp_accept_timeout_raw`、`__tcp_send_timeout_raw`、`__tcp_recv_timeout_raw`、`__tcp_connect_timeout_raw`、`__udp_recv_timeout_raw`（ステータス: `>0` 進捗、`0` 空/なし、`-1` EOF、`-2` タイムアウト、`-3` リアクターエラー、`-4` I/O エラー） |
+| **時刻と生アロケーション** | `__time_monotonic_nanos_raw`、`__time_sleep_nanos_raw`、`__time_now_ms_raw`、`__alloc_raw(size, align)`、`__alloc_zeroed_raw(size, align)`、`__dealloc_raw(ptr, size, align)` |
+| **プロセスと環境** | `__process_spawn_raw(program, args, capture_stdout, capture_stderr)`、`__process_wait_raw(pid)`、`__fd_read_all_raw(fd)`、`__fd_close_raw(fd)`、`__ptr_read_i64(ptr, index)`、`__ptr_free(ptr)`、`__args_count_raw()`、`__arg_bytes_raw(index) -> &[Byte]`、`__environment_bytes_raw() -> List<Byte>` |
+| **コンテキスト、defer、同期** | `__ctx_get_raw`、`__ctx_provide_raw`、`__ctx_end_raw`、`__defer_push_raw`、`__defer_pop_raw`、`__defer_run_to_raw`、`__defer_depth_raw`、`__mutex_{new,lock,unlock,trylock}_raw`、`__cond_{new,wait,timedwait,signal,broadcast}_raw`、`__gen_close_raw` |
+| **Stderr と終了** | `write_stderr(s: &Text)`（`@intrinsic("verum.io.write_stderr")`）、`exit_process(code: Int) -> !`（`@intrinsic("verum.process.exit")`） |
+
+### I/O エンジンとソケット（`runtime/io.vr`） {#i-o-engine-and-sockets-runtime-io-vr}
+
+`core.io.engine`（Linux では `epoll`、macOS では `kqueue`、Windows では IOCP + WinSock）を支える低レベルレディネスマルチプレクサおよびソケットオプション組み込み関数群です：
+
+```verum
+// レディネスマルチプレクサ
+__io_engine_new_raw(capacity: Int) -> Int
+__io_engine_destroy_raw(engine: Int) -> Int
+__io_submit_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_poll_raw(engine: Int, max: Int, timeout_ns: Int) -> Int
+__io_remove_raw(engine: Int, fd: Int) -> Int
+__io_modify_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_is_ready_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_take_ready_raw(engine: Int, fd: Int, events: Int) -> Int
+
+// ソケットオプション
+__socket_set_nonblocking_raw(fd: Int) -> Int
+__socket_set_blocking_raw(fd: Int) -> Int
+__socket_set_reuseaddr_raw(fd: Int) -> Int
+__socket_set_nodelay_raw(fd: Int) -> Int
+__socket_set_keepalive_raw(fd: Int) -> Int
+__socket_get_error_raw(fd: Int) -> Int
+
+// エンジン仲介型非同期ソケット I/O
+__async_accept_raw(engine: Int, listen_fd: Int, timeout_ns: Int) -> Int
+__async_read_raw(engine: Int, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int
+__async_write_raw(engine: Int, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int
+```
+
+### 組み込みスクリプティング（`runtime/scripting.vr`） {#embedded-scripting-runtime-scripting-vr}
+
+人間工学に基づいた [`core.script`](/ja/docs/stdlib/script) API の下位にあるホスト対スクリプト VBC インタープリタバインディングです。アプリケーションコードでは `core.script` を優先して使用し、これらの組み込み関数はカスタムホストバインディングを構築する場合にのみ使用してください。ソースのコンパイルにはインストール済みのコンパイラフック（CLI および REPL で利用可能）が必要です。コンパイラフックを持たないストリップ済み AOT バイナリではエラー種別 `4`（`compiler-unavailable`）が報告されます。
+
+| グループ | 型 / 関数 |
+|---|---|
+| **不透明ハンドル** | `RawScriptEngine`（`(Int)`）、`RawScriptOutcome`（`(*const Byte)`）、`RawScriptSession`（`(*const Byte)`）、`RawScriptWorld`（`(*const Byte)`） |
+| **エンジンとサンドボックス** | `script_engine_new()`、`script_engine_new_sandboxed(memory_limit: USize, instruction_limit: UInt64, time_limit_ms: UInt64)`、`script_engine_free(engine)` |
+| **評価とリンク済みセッション** | `script_engine_eval(engine, source)`、`script_engine_call(engine, source, fn_name)`、`script_engine_call_args<T>(engine, source, fn_name, args)`、`script_engine_link2(engine, a, b)`、`script_engine_link(engine, sources)`、`script_session_call(session, fn_name)`、`script_session_free(session)`、`script_engine_stdout`、`script_engine_last_error`、`script_engine_last_error_kind`（`0` なし、`1` コンパイル、`2` 実行時、`3` エントリ未検出、`4` コンパイラ利用不可、`5` 内部エラー） |
+| **結果検査** | `script_outcome_is_ok`、`script_outcome_kind`（`0` Nil、`1` Bool、`2` Int、`3` Float、`4` Text、`5` List、`6` Map、`7` 不透明）、`script_outcome_as_{int,float,bool,text}`、`script_outcome_error`、`script_outcome_stdout`、`script_outcome_free` |
+| **コレクションマーシャリング** | `script_outcome_list_{len,elem_kind,elem_int,elem_float,elem_bool,elem_text,elem_sub}`、`script_outcome_map_{len,key_kind,value_kind,key_*,value_*,key_sub,value_sub}` |
+| **グローバル変数とコールバック** | ホスト側: `script_engine_set_global_{int,text,bool,float,value}`、`script_engine_register(engine, name, f: fn(Int) -> Int)`。スクリプト側: `script_global_{kind,int,text,bool,float,list,map}`、`script_host_call_int(name, arg)` |
+| **共有ワールド** | `script_world_new()`、`script_world_eval(world, source)`、`script_world_free(world)`、`script_set_{int,text,bool,float,list,map}` |
 
 ### 同期（`runtime/sync.vr`） {#sync-runtime-sync-vr}
 
@@ -924,9 +984,9 @@ tier_promote(func_id: UInt32)   // Tier 昇格ヒント
 
 ---
 
-## 低レベル（`@llvm_only`） {#low-level}
+## 低レベル（Ring 1、`@llvm_only`） {#low-level}
 
-直接的なハードウェア組み込み関数です。VBC（Verum バイトコード）インタープリタでは利用**できません**。
+`core.intrinsics.lowlevel` は、`core.sys` とハードウェア検出がやり取りするため（たとえば `lowlevel.aarch64` が `core.sys.linux.auxv` を参照するため）、Ring 0 ではなく **Ring 1（`platform`）** に配置されています。`x86_64`、`aarch64`、および `kernel` 内のアーキテクチャ固有組み込み関数は `@llvm_only` であり、VBC インタープリタでは利用できません。`lowlevel.mmio` 内の volatile レジスタプリミティブは両方の Tier でサポートされています。
 
 ### `lowlevel/mod.vr` {#lowlevel-mod-vr}
 
@@ -939,11 +999,48 @@ type CpuCapabilities is {
 };
 ```
 
-| | |
-|---|---|
-| `detect_capabilities() -> CpuCapabilities` |  |
-| `const MAX_SIMD_WIDTH: Int` |  |
-| `const PREFERRED_SIMD_WIDTH: Int` |  |
+| 項目 | シグネチャ / 型 | 説明 |
+|---|---|---|
+| `detect_capabilities` | `fn detect_capabilities() -> CpuCapabilities` | ポータブルなターゲット CPU ケイパビリティスナップショット。 |
+| `MAX_SIMD_WIDTH` | `const MAX_SIMD_WIDTH: Int` | ターゲットの最大 SIMD レジスタ幅（ビット単位）。 |
+| `PREFERRED_SIMD_WIDTH` | `const PREFERRED_SIMD_WIDTH: Int` | ターゲットの推奨 SIMD レジスタ幅（ビット単位）。 |
+
+### `lowlevel/mmio.vr` {#lowlevel-mmio-vr}
+
+ベアメタルドライバ（`core.sys.mmio`）と低レベル同期の間で共有される、volatile なメモリマップド I/O レジスタアクセスおよびメモリバリアです。インタープリタとネイティブ AOT の双方がレジスタ幅の volatile アクセスを生成します（ポインタは生存しており自然にアライメントされた格納領域を指す必要があります）。
+
+```verum
+// volatile レジスタのロードとストア
+@intrinsic("volatile_load")
+public fn volatile_load<T: Copy>(ptr: *volatile T) -> T;
+
+@intrinsic("volatile_store")
+public fn volatile_store<T: Copy>(ptr: *volatile mut T, value: T);
+
+@intrinsic("volatile_load_acquire")
+public fn volatile_load_acquire<T: Copy>(ptr: *volatile T) -> T;
+
+@intrinsic("volatile_store_release")
+public fn volatile_store_release<T: Copy>(ptr: *volatile mut T, value: T);
+
+// メモリバリア（BarrierKind は core.sys.mmio により再エクスポートされる）
+public type BarrierKind is
+    | Compiler    // コンパイラの並べ替えのみを防止
+    | Acquire     // ロードバリア
+    | Release     // ストアバリア
+    | AcqRel      // Acquire + release
+    | SeqCst;     // 完全な逐次一貫性
+
+public fn barrier(kind: BarrierKind);
+
+@intrinsic("dsb")
+public fn dsb();   // データ同期バリア
+
+@intrinsic("isb")
+public fn isb();   // 命令同期バリア
+```
+
+ホストターゲット（インタープリタおよび AOT）では、`volatile_load_acquire` / `volatile_store_release` およびアトミック組み込み関数が明示的な順序付けセマンティクスを持つのに対し、`barrier(kind)` は現在ノーオペレーションのラッパーです。カーネルおよび組み込みビルドでは `volatile_*` と `dsb()` および `isb()` を組み合わせて使用します。
 
 
 ### `lowlevel/x86_64.vr`（x86_64 専用） {#lowlevel-x8664-vr-x8664-only}

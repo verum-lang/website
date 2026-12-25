@@ -4,8 +4,10 @@ title: "Überblick"
 description: "Das Verum-TUI-Framework – sieben Schichten vom Raw-Terminal bis zur Anwendungs-Laufzeit."
 locale: "de"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "045490bd415b50cf"
+canonicalSha256: "f3ee2f41cc538da9"
 slug: "/de/docs/stdlib/term/overview"
+status: partial
+status_detail: "core-tests/term/raw/escape und core-tests/term/layout/constraint weisen eine Teilabdeckung auf und core-tests/term/style/color besitzt unter dem Interpreter nur eine Regressionsabdeckung; die übrigen TUI-Submodule sind unverifiziert."
 ---
 
 # `core.term` – Terminal- / TUI-Framework {#core-term-terminal-tui-framework}

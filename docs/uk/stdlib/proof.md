@@ -1,86 +1,96 @@
 ---
 sidebar_position: 2
 title: proof
-description: Пакети proof-carrying code та рефлексія уточнень — кожен публічний тип.
+description: "Пакети proof-carrying code, рефлексія уточнень, знімки передстану контрактів, стандартна бібліотека тактик та оголошення моста до ядра."
 status: regression-only
+status_detail: "core.proof.pcc стабільний в інтерпретаторі; core.proof.reflection залишається неверифікованим в інвентарі відповідності; contracts_old, tactics і kernel_bridge не пройшли аудит. Контейнери доведень часу виконання зберігають артефакти й самі по собі не встановлюють логічного прийняття."
 locale: "uk"
 canonicalId: "stdlib/proof"
-canonicalSha256: "91c1f21170ee632d"
+canonicalSha256: "1b96a9d4ded6a4af"
 slug: "/uk/docs/stdlib/proof"
 ---
 
 # `core.proof` — Інфраструктура доведень {#core-proof-proof-infrastructure}
 
-Підтримка часу виконання для зберігання пакетів доведень, рефлексії уточнень,
-комбінаторів тактик і моста до ядра доведень. Ці контейнери зберігають артефакти;
-конструювання пакета або додавання `@verify(certified)` не є логічним
-прийняттям. Переносимий верифікатор (checker) та елаборатор обмеженого сирцевого
-коду відокремлені від цих носіїв часу виконання; див.
-[профіль верифікації](../verification/knowledge-systems.md).
+`core.proof` належить до **Кільця 4 (`language-services` у `core/rings.toml`)** і
+надає інфраструктуру доведень стандартної бібліотеки Verum: пакети Proof-Carrying
+Code, рефлексію уточнень, аналіз фреймів контрактів передстану, стандартну
+бібліотеку тактик та оголошення моста до ядра.
 
-Старіша модель `core.verify.kernel_v0` у бібліотеці також відрізняється від
-нативного верифікатора. Її незавершені процедури підстановки/редукції не слід
-інтерпретувати як верифіковану реалізацію чи доведення коректності виробничого ядра.
+`core.proof` оголошує п’ять своїх підмодулів без повторного експорту в корені,
+тож споживачі підключають лише потрібну підповерхню (наприклад,
+`mount core.proof.pcc.*;` або `mount core.proof.tactics.*;`).
 
-| Файл | Що в ньому |
-|---|---|
-| `pcc.vr` | `GoalHash`, `ProofCertificate`, `ProofBundle`, `BundleMetadata`, операції з пакетами |
-| `reflection.vr` | `ReflectedFunction`, `ReflectabilityVerdict`, валідація та рендеринг SMT-LIB |
-| `kernel_bridge.vr` | Примітиви трансляції термів доведень з AST до ядра |
-| `tactics/` | Комбінатори тактик, стандартні тактики та реєстрація користувацьких тактик |
-| `contracts_old.vr` | Допоміжні засоби контрактів для знімків `old(...)` |
+:::warning{title="Контейнери та мости не встановлюють логічного прийняття"}
+Контейнери часу виконання в `core.proof` зберігають артефакти та метадані
+доведень; конструювання `ProofBundle`, додавання `@verify(certified)` або
+посилання на оголошення `kernel_bridge` **не** є логічним прийняттям. Переносимий
+перевіряльник доведень та елаборатор обмеженого вихідного коду відокремлені від
+цих носіїв часу виконання; див. [профіль верифікації](/uk/docs/verification/knowledge-systems).
+
+Модель `core.verify.kernel_v0` у бібліотеці так само відрізняється від нативного
+перевіряльника і не повинна тлумачитися як верифікована реалізація чи доведення
+коректності виробничого ядра.
+:::
+
+## Карта модулів {#module-map}
+
+| Підмодуль | Роль | Ключові сутності |
+|---|---|---|
+| `core.proof.pcc` | Адресовані за вмістом пакети доведень у стилі Некули | `GoalHash`, `ProofCertificate`, `BundleMetadata`, `ProofBundle`, `empty_bundle`, `bundle_add`, `bundle_lookup`, `bundle_size`, `bundle_remove`, `bundle_clear` |
+| `core.proof.reflection` | Рефлексія чистих функцій в оголошення та аксіоми SMT-LIB | `ReflectedFunction`, `ReflectabilityVerdict`, `reflected_fn`, `try_reflected_fn`, `is_smtlib_simple_symbol`, `is_smtlib_sort_safe`, `is_reflectable`, `to_smtlib_decl`, `to_smtlib_axiom` |
+| `core.proof.contracts_old` | Знімки контрактів передстану `old(...)` та аналіз фреймів | `ContractsSnapshot`, `OldExpr`, `Postcondition`, `ContractsFrame`, `FrameAnalysis`, `compute_frame_obligations`, `analysis_is_clean` |
+| `core.proof.tactics` | Стандартна бібліотека тактик (8 підмодулів реекспортуються через `mount core.proof.tactics.*;`) | `basic`, `arithmetic`, `logical`, `structural`, `rewrite`, `combinators`, `forward`, `meta` |
+| `core.proof.kernel_bridge` | Псевдоніми передумов K-Refine і мости `@framework` до інтринсиків ядра | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, 9 строгих параметризованих мостів, 19 безаргументних мостів |
 
 ---
 
 ## Proof-Carrying Code — `pcc.vr` {#proof-carrying-code-pcc-vr}
 
-Пакет доведень у стилі Некули: модуль VBC може містити сертифікати для
-SMT-цілей, які були доведені під час його компіляції, щоб наступні споживачі
-могли повторно перевірити доведення без запуску всього компілятора.
+`core.proof.pcc` представляє пакети доведень у стилі Некули: модуль VBC може
+переносити сертифікати для SMT-цілей, закритих під час компіляції, щоб
+наступні споживачі могли повторно перевіряти доведення автономно без виклику
+повного компілятора.
 
 ### `GoalHash` {#goalhash}
 
 ```verum
-type GoalHash is { digest: Text };         // SHA-256 цілі SMT-LIB
+public type GoalHash is { digest: Text };   // детермінований хеш цілі SMT-LIB
 
-fn goal_hash(digest: Text) -> GoalHash
+public fn goal_hash(digest: Text) -> GoalHash;
 ```
 
 ### `ProofCertificate` {#proofcertificate}
 
 ```verum
-type ProofCertificate is {
+public type ProofCertificate is {
     goal_text: Text,                     // відрендерена ціль SMT-LIB
-    solver: Text,                        // "backend-a" | "backend-b" | "portfolio" | "manual"
-    proof_object: Text,                  // терм доведення конкретного розв'язувача (base64)
-    duration_ms: Int { >= 0 },
+    solver: Text,                        // напр. "verum-native", "z3", "portfolio", "manual"
+    proof_object: Text,                  // нативний терм доведення розв’язувача (base64)
+    duration_ms: Int{>= 0},
     timestamp: Text,                     // ISO-8601
 };
 
-fn proof_certificate(
+public fn proof_certificate(
     goal_text: Text,
     solver: Text,
     proof_object: Text,
-    duration_ms: Int { >= 0 },
+    duration_ms: Int{>= 0},
     timestamp: Text,
 ) -> ProofCertificate;
 ```
 
-### `BundleMetadata` {#bundlemetadata}
+### `BundleMetadata` і `ProofBundle` {#bundlemetadata-and-proofbundle}
 
 ```verum
-type BundleMetadata is {
+public type BundleMetadata is {
     compiler_version: Text,
     source_path: Text,
-    certificate_count: Int { >= 0 },
-    total_duration_ms: Int { >= 0 },
+    certificate_count: Int{>= 0},
+    total_duration_ms: Int{>= 0},
 };
-```
 
-### `ProofBundle` {#proofbundle}
-
-```verum
-type ProofBundle is {
+public type ProofBundle is {
     certificates: Map<Text, ProofCertificate>,
     metadata: BundleMetadata,
 };
@@ -93,60 +103,73 @@ public fn bundle_remove(b: ProofBundle, h: GoalHash) -> ProofBundle;
 public fn bundle_clear(b: ProofBundle) -> ProofBundle;
 ```
 
-Поточна статистика доступна безпосередньо в самому пакеті через
-`b.metadata.certificate_count` та `b.metadata.total_duration_ms`: `empty_bundle`
-ініціалізує їх нулем, `bundle_add` оновлює їх ідемпотентно при колізії хеша цілі
-(замінюючи попередній запис і коригуючи `total_duration_ms` на різницю без
-подвійного підрахунку `certificate_count`), `bundle_remove` зменшує обидва
-лічильники за наявності дайджесту, а `bundle_clear` очищає всі записи, зберігаючи
-`compiler_version` і `source_path`. `GoalHash` і `ProofCertificate` реалізують
-`PartialEq`, `Eq`, `Display` та `Debug` (`GoalHash` також реалізує `Hash` і
-`Clone`). Щоб об'єднати два пакети, згорніть `bundle_add` по записах відображення
-`certificates` другого пакета.
+Сертифікати зберігаються в `Map<Text, ProofCertificate>` із ключем за дайджестом
+хешу цілі, що забезпечує пошук (`bundle_lookup`) за амортизований час **O(1)** і
+запити розміру (`bundle_size`) за **O(1)**. Поточна статистика зберігається в
+`b.metadata`:
+
+- `empty_bundle` ініціалізує `certificate_count` і `total_duration_ms` значенням `0`.
+- `bundle_add` ідемпотентна при колізіях хешу цілі: заміна наявного дайджесту
+  оновлює `total_duration_ms` на різницю тривалостей без подвійного підрахунку
+  `certificate_count`.
+- `bundle_remove` видаляє застарілий запис і зменшує обидва лічильники, коли
+  дайджест присутній (інакше повертає пакет без змін).
+- `bundle_clear` видаляє всі сертифікати й скидає обидва лічильники, зберігаючи
+  `compiler_version` та `source_path`.
+
+`GoalHash` і `ProofCertificate` реалізують `PartialEq`, `Eq`, `Display` та
+`Debug`; `GoalHash` також реалізує `Hash` і `Clone`. Щоб об’єднати два пакети,
+виконайте згортку `bundle_add` по записах карти `certificates` другого пакета.
 
 ### Приклад {#example}
 
 ```verum
-let mut bundle = empty_bundle("verum", "src/main.vr");
+mount core.proof.pcc.{
+    empty_bundle, goal_hash, proof_certificate,
+    bundle_add, bundle_lookup, bundle_size,
+};
 
-let cert = proof_certificate(
-    "(assert (not (forall ((x Int)) (=> (> x 0) (> (+ x 1) 0)))))",
-    "verum-native",
-    BASE64_PROOF_BLOB,
-    3,
-    "2026-04-15T20:30:00Z",
-);
-bundle = bundle_add(bundle, goal_hash("g/binary_search/postcond#1"), cert);
+fn build_bundle(proof_blob: Text) {
+    let mut bundle = empty_bundle("verum", "src/main.vr");
 
-match bundle_lookup(&bundle, "g/binary_search/postcond#1") {
-    Maybe.Some(c) => print(f"verified by {c.solver} in {c.duration_ms} ms"),
-    Maybe.None    => print("no certificate found"),
+    let cert = proof_certificate(
+        "(assert (not (forall ((x Int)) (=> (> x 0) (> (+ x 1) 0)))))",
+        "verum-native",
+        proof_blob,
+        3,
+        "2025-01-15T20:30:00Z",
+    );
+    bundle = bundle_add(bundle, goal_hash("g/binary_search/postcond#1"), cert);
+    assert_eq(bundle_size(&bundle), 1);
+
+    match bundle_lookup(&bundle, "g/binary_search/postcond#1") {
+        Maybe.Some(c) => print(f"verified by {c.solver} in {c.duration_ms} ms"),
+        Maybe.None    => print("no certificate found"),
+    }
 }
 ```
 
 ### Вбудовування у VBC {#embedding-into-vbc}
 
-`verum_vbc` серіалізує `ProofBundle` у секцію `proof_certificates` архіву VBC,
-коли діє `@verify(certified)`. Споживач може:
-
-- **довіряти** сертифікату та пропустити верифікацію;
-- **повторно верифікувати** офлайн, передавши `cert.goal_text` + `cert.proof_object`
-  назад до зазначеного `solver`;
-- **відхилити**, якщо пакет відсутній або невалідний.
+`verum_vbc` серіалізує `ProofBundle` до секції `proof_certificates` архіву VBC,
+коли діє `@verify(certified)`. Споживач може довіряти сертифікату згідно зі своєю
+політикою розгортання, повторно перевірити його автономно, передавши
+`cert.goal_text` і `cert.proof_object` до перевіряльника, або відхилити архіви
+з відсутніми чи невалідними пакетами.
 
 ---
 
 ## Рефлексія уточнень — `reflection.vr` {#refinement-reflection-reflection-vr}
 
-Дозволяє визначеним користувачем чистим предикатам з'являтися як означення в
-SMT-розв'язувачі. **Брама коректності (soundness gate)** гарантує, що рефлексії
-підлягають лише чисті, одно-виразні, замкнені функції — решту компілятор
-залишає неінтерпретованими.
+`core.proof.reflection` відкриває модель даних і рендерер SMT-LIB, що дає
+змогу чистим, тотальним, замкнутим користувацьким предикатам виступати
+визначальними аксіомами в SMT-розв’язувачі замість того, щоб залишатися
+неінтерпретованими символами.
 
-### `ReflectedFunction` {#reflectedfunction}
+### `ReflectedFunction` та захист від ін’єкцій SMT-LIB {#reflectedfunction-and-smt-lib-injection-guards}
 
 ```verum
-type ReflectedFunction is {
+public type ReflectedFunction is {
     name: Text,
     parameters: List<Text>,
     body_smtlib: Text,
@@ -154,7 +177,7 @@ type ReflectedFunction is {
     parameter_sorts: List<Text>,
 };
 
-fn reflected_fn(
+public fn reflected_fn(
     name: Text,
     parameters: List<Text>,
     body_smtlib: Text,
@@ -162,7 +185,7 @@ fn reflected_fn(
     parameter_sorts: List<Text>,
 ) -> ReflectedFunction;
 
-fn try_reflected_fn(
+public fn try_reflected_fn(
     name: Text,
     parameters: List<Text>,
     body_smtlib: Text,
@@ -170,22 +193,32 @@ fn try_reflected_fn(
     parameter_sorts: List<Text>,
 ) -> Maybe<ReflectedFunction>;
 
-fn is_smtlib_simple_symbol(s: &Text) -> Bool;
-fn is_smtlib_sort_safe(s: &Text) -> Bool;
+public fn is_smtlib_simple_symbol(s: &Text) -> Bool;
+public fn is_smtlib_sort_safe(s: &Text) -> Bool;
 ```
 
-`try_reflected_fn` перевіряє збіг довжин списків параметрів і сортів та відхиляє
-небезпечні ідентифікатори або сорти SMT-LIB (повертаючи `Maybe.None` замість
-паніки на недовірених вхідних даних).
+Оскільки рефлексовані аксіоми потрапляють до кожного подальшого запиту
+розв’язувача, конструювання застосовує строгу валідацію SMT-LIB v2.6 для
+запобігання ін’єкції клауз:
+
+- `parameters.len()` повинно дорівнювати `parameter_sorts.len()`.
+- `name` та кожне ім’я параметра повинні задовольняти `is_smtlib_simple_symbol`
+  (непорожня літера ASCII або пунктуація простого символу SMT-LIB v2.6, за якою
+  йдуть ті самі символи плюс цифри; символи в лапках `|...|` навмисно відхиляються).
+- `return_sort` і кожен сорт параметра повинні задовольняти `is_smtlib_sort_safe`
+  (непорожній, щонайбільше 256 байтів, збалансовані дужки та без `;`, `|`, `"`,
+  `\`, DEL або керуючих байтів C0, крім пробілу й табуляції).
+- `reflected_fn` панікує в разі порушення; `try_reflected_fn` повертає `Maybe.None`
+  для недовірених або десеріалізованих вхідних даних.
 
 ### `ReflectabilityVerdict` {#reflectabilityverdict}
 
 ```verum
-type ReflectabilityVerdict is
+public type ReflectabilityVerdict is
     | Reflectable
     | NotReflectable { reason: Text };
 
-fn is_reflectable(
+public fn is_reflectable(
     name: Text,
     is_pure: Bool,
     is_total: Bool,
@@ -193,9 +226,11 @@ fn is_reflectable(
 ) -> ReflectabilityVerdict;
 ```
 
-Функція підлягає рефлексії тоді й лише тоді, коли виконуються всі три умови.
-Типові причини відмови: виклики I/O, неструктурна рекурсія без міри спадання,
-вільні змінні, захоплені з оточення.
+Функція проходить перевірку коректності тоді й лише тоді, коли виконуються всі
+три умови: чиста (без обчислювальних властивостей `Mutates` / `IO` / `Async` /
+`Fallible`), довідно тотальна та замкнута (посилається лише на власні параметри
+й уже рефлексовані символи). `ReflectabilityVerdict` реалізує `PartialEq`, `Eq`,
+`Display` та `Debug`.
 
 ### Рендеринг SMT-LIB {#smt-lib-rendering}
 
@@ -204,43 +239,312 @@ public fn to_smtlib_decl(f: ReflectedFunction) -> Text;
 public fn to_smtlib_axiom(f: ReflectedFunction) -> Text;
 ```
 
-- `to_smtlib_decl` генерує `(declare-fun NAME (S₁ … Sₙ) S)` — декларацію
-  неінтерпретованої функції.
-- `to_smtlib_axiom` генерує `(assert (forall ((x₁ S₁) … (xₙ Sₙ))
-  (= (NAME x₁ … xₙ) BODY)))` — або `(assert (= (NAME) BODY))` для нульарних
-  функцій. Це універсально квантифікована рівність, а не рекурсивне означення,
-  щоб розв'язувач залишався у фрагментах логіки першого порядку без потреби в
-  підтримці `define-fun-rec`.
+- `to_smtlib_decl` формує `(declare-fun NAME (S1 ... Sn) S)`.
+- `to_smtlib_axiom` формує
+  `(assert (forall ((x1 S1) ... (xn Sn)) (= (NAME x1 ... xn) BODY)))`, або
+  `(assert (= (NAME) BODY))` для нульарних функцій — залишаючись у межах
+  фрагментів першого порядку без потреби в `define-fun-rec`.
 
 ### Приклад {#example-1}
 
 ```verum
-fn is_sorted(xs: &List<Int>) -> Bool {
-    forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1]
+mount core.proof.reflection.{
+    ReflectabilityVerdict, is_reflectable, try_reflected_fn,
+    to_smtlib_axiom,
+};
+
+fn reflect_double() {
+    let verdict = is_reflectable("double", true, true, true);
+    assert(verdict is ReflectabilityVerdict.Reflectable);
+
+    if let Maybe.Some(r) = try_reflected_fn(
+        "double",
+        ["n"],
+        "(* 2 n)",
+        "Int",
+        ["Int"],
+    ) {
+        let axiom = to_smtlib_axiom(r);
+        print(axiom);
+    }
 }
-
-// Компілятор генерує еквівалентну ReflectedFunction:
-let r = reflected_fn(
-    "is_sorted",
-    ["xs"],
-    "(forall ((i Int)) (=> (and (>= i 0) (< i (- (List.len xs) 1))) (<= (List.get xs i) (List.get xs (+ i 1)))))",
-    "Bool",
-    ["(List Int)"],
-);
-
-// Форма аксіоми — це те, що бачить розв'язувач:
-let ax = to_smtlib_axiom(r);
 ```
-
-Тепер `Sorted<Int> is List<Int> { is_sorted(self) }` є придатним до використання
-типом-уточненням, де `is_sorted` виступає іменованим предикатом, який
-SMT-розв'язувач може розгортати за вимогою.
 
 ---
 
-## Перехресні посилання {#cross-references}
+## Знімки контрактів передстану — `contracts_old.vr` {#pre-state-contract-snapshots-contractsold-vr}
 
-- **[Верифікація → рефлексія уточнень](/uk/docs/verification/refinement-reflection)** — користувацька поверхня.
-- **[Верифікація → доведення](/uk/docs/verification/proofs)** — DSL теорем і лем, що створює ці сертифікати.
-- **[Архітектура → інтеграція SMT](/uk/docs/architecture/smt-integration)** — як розв'язувач споживає ці типи.
-- **[Архітектура → байткод VBC](/uk/docs/architecture/vbc-bytecode)** — секція `proof_certificates` в архіві VBC.
+`core.proof.contracts_old` надає структури даних стандартної бібліотеки та
+перевіряльник аналізу фреймів для післяумов, які порівнюють стан після виконання
+зі станом до виконання через `old(expr)` (як в Eiffel, JML, Dafny та SPARK).
+
+:::note{title="Чому модуль має назву contracts_old"}
+Суфікс `_old` вказує на **оператор знімка передстану `old(expr)`** у
+післяумовах функцій — це **не** позначка застарілості. Модуль є актуальним та
+опорним для змінюваних функцій, чиї умови `ensures` посилаються на значення до
+виклику.
+:::
+
+### Типи та операції {#types-and-operations}
+
+Знімки спираються на `Map<Text, Text>`, а післяумови й фрейми — на `Set<Text>`,
+тож пошук і перевірка належності виконуються за амортизований час **O(1)**, а
+аналіз фреймів — за **O(|old_refs| + |modifies|)**.
+
+| Тип | Конструктори та функції | Семантика |
+|---|---|---|
+| `ContractsSnapshot` | `snapshot_empty()`, `snapshot_record(s, loc, value)`, `snapshot_lookup(&s, loc) -> Maybe<Text>`, `snapshot_size(&s) -> Int` | Карта передстану за назвою комірки; перемагає останній запис; `Maybe.None` (невідстежувана) відрізняється від `Maybe.Some("")` (відстежуваний порожній рядок) |
+| `OldExpr` | `OldExpr { location: Text }`, `old_expr(location: Text) -> OldExpr` | Абстрактне посилання на комірку, захоплену через `old(...)` |
+| `Postcondition` | `Postcondition { old_refs: Set<Text>, mentions_post: Set<Text> }`, `postcondition_empty()`, `postcondition_with_old(p, loc)`, `postcondition_with_post(p, loc)` | Відстежує комірки, прочитані через `old(...)`, і комірки, обмежені в постстані |
+| `ContractsFrame` | `ContractsFrame { modifies: Set<Text> }`, `frame_empty()`, `frame_with(f, loc)`, `frame_contains(&f, loc) -> Bool` | Оголошує множину комірок, які функція має право змінювати |
+| `FrameAnalysis` | `compute_frame_obligations(p: &Postcondition, f: &ContractsFrame) -> FrameAnalysis`, `analysis_is_clean(a: &FrameAnalysis) -> Bool` | Повідомляє `locations_to_snapshot`, `unconstrained_modifications` (змінені у фреймі, але не згадані через `old(...)`) та `redundant_old_refs` (згадані через `old(...)` поза фреймом, а отже тавтологічно рівні постстану) |
+
+### Приклад: перевірка зобов’язань фрейму для змінюваного контракту {#example-checking-frame-obligations-for-a-mutating-contract}
+
+```verum
+mount core.proof.contracts_old.{
+    snapshot_empty, snapshot_record, snapshot_lookup,
+    postcondition_empty, postcondition_with_old, postcondition_with_post,
+    frame_empty, frame_with,
+    compute_frame_obligations, analysis_is_clean,
+};
+
+fn check_increment_contract() {
+    // Моделює: fn increment(&mut self) ensures self.count == old(self.count) + 1
+    let mut snap = snapshot_empty();
+    snap = snapshot_record(snap, "self.count", "41");
+    assert_eq(snapshot_lookup(&snap, "self.count"), Maybe.Some("41"));
+    assert_eq(snapshot_lookup(&snap, "self.other"), Maybe.None);
+
+    let post = postcondition_with_post(
+        postcondition_with_old(postcondition_empty(), "self.count"),
+        "self.count",
+    );
+    let frame = frame_with(frame_empty(), "self.count");
+
+    let clean = compute_frame_obligations(&post, &frame);
+    assert(analysis_is_clean(&clean));
+
+    // Додавання необмеженої змінюваної комірки викликає попередження
+    let wide_frame = frame_with(frame, "self.dirty");
+    let report = compute_frame_obligations(&post, &wide_frame);
+    assert(!analysis_is_clean(&report));
+    assert_eq(report.unconstrained_modifications.len(), 1);
+}
+```
+
+---
+
+## Стандартна бібліотека тактик — `tactics/` {#standard-tactic-library-tactics}
+
+`core.proof.tactics` організує вбудовані тактики доведень Verum у вісім
+тематичних підмодулів і публічно реекспортує всі з них, тож єдиний
+`mount core.proof.tactics.*;` вводить у область видимості всю бібліотеку.
+Локальні визначення тактик у проєкті перекривають підключені коги, які своєю
+чергою перекривають стандартну бібліотеку.
+
+### 1. Базові (`core.proof.tactics.basic`) {#1-basic-core-proof-tactics-basic}
+
+Структурні закривачі без SMT, що пробуються першими в сходах доведення:
+
+| Тактика | Поведінка |
+|---|---|
+| `refl()` | Закриває синтаксичну рефлексивність (`x == x`, `x <= x`, `x >= x`, `Path<A>(a, a)`); не спрощує |
+| `assumption()` | Закриває ціль за допомогою останньої оголошеної відповідної локальної гіпотези |
+| `trivial()` | Виконує `first { refl; assumption; simp }` |
+| `exact(term: Expr)` | Закриває ціль явно переданим термом доведення, структурно перевіреним ядром |
+| `by_axiom(name: Text)` | Знаходить і застосовує зареєстровану аксіому за назвою, зберігаючи її фреймворкову атрибуцію для аудитів |
+
+### 2. Арифметичні (`core.proof.tactics.arithmetic`) {#2-arithmetic-core-proof-tactics-arithmetic}
+
+Упорядковуйте спроби арифметики в блоках `first { ... }` від найдешевших
+(`norm_num` / `omega`) до найдорожчих (`nlinarith`):
+
+| Тактика | Фрагмент |
+|---|---|
+| `norm_num()` | Нормалізація константних літералів (`2 + 3 == 5`, `3 < 5`) |
+| `omega()` | Безкванторна лінійна цілочисельна арифметика (LIA) над `Int` із константним масштабуванням |
+| `linarith()` | Лінійна дійсна/раціональна арифметика (LRA) над `Float` / `Real` |
+| `nlinarith()` | Нелінійна поліноміальна арифметика над цілими та дійсними числами |
+| `ring()` | Нормалізація поліномів комутативного кільця (швидша за нелінійний SMT для чистих кільцевих тотожностей) |
+| `field()` | Польова нормалізація з допущенням ділення; генерує побічні умови `denominator != 0` |
+
+### 3. Логічні (`core.proof.tactics.logical`) {#3-logical-core-proof-tactics-logical}
+
+| Тактика | Поведінка |
+|---|---|
+| `intro()` / `intro_as(name: Text)` | Вводить антецедент імплікації (`P -> Q`) або універсальний зв’язувач (`forall x: T. P(x)`) |
+| `split()` | Розбиває кон’юнктивну ціль `P && Q` на підцілі `P` і `Q` |
+| `left()` / `right()` | Обирає ліву або праву гілку диз’юнктивної цілі `P \|\| Q` |
+| `witness(term: Expr)` | Надає свідка `t` для екзистенційної цілі `exists x: T. P(x)` |
+| `auto()` | Типова робоча конячка: `trivial` → `simp` → `intro` → структурні зв’язки → резервний `smt` |
+| `smt()` | Маршрутизація до SMT-розв’язувача за можливостями |
+| `blast()` | Паралельний портфельний пошук кількома тактиками (перемагає перший успіх) |
+| `by_contradiction()` | Класичне доведення від супротивного (заперечує ціль і виводить `False`) |
+
+### 4. Структурні (`core.proof.tactics.structural`) {#4-structural-core-proof-tactics-structural}
+
+Використовує принципи індукції та розбору випадків, виведені для індуктивних
+сум типів Verum (`type T is A | B(...)`):
+
+| Тактика | Поведінка |
+|---|---|
+| `induction(var: Hypothesis)` | Структурна індукція за `var`, що відкриває по одній підцілі на конструктор з індукційними гіпотезами для рекурсивних позицій |
+| `induction_on(measure: Expr)` | Добре обґрунтована індукція за спадною мірою `m: T -> Nat` |
+| `destruct(var: Hypothesis)` | Неіндуктивний розбір випадків за варіантами `var` зі свіжими іменами корисних навантажень |
+| `destruct_as(var: Hypothesis, names: List<Text>)` | Розбір випадків із явним іменуванням кожного корисного навантаження конструктора |
+| `case(prop: Expr)` | Класичний розбір випадків за висловленням (`P` і `¬P`) |
+| `cases(var: Hypothesis)` | Скорочення для `destruct` із подальшим закриттям кожної гілки через `trivial` / `auto` |
+
+### 5. Переписування (`core.proof.tactics.rewrite`) {#5-rewrite-core-proof-tactics-rewrite}
+
+| Тактика | Поведінка |
+|---|---|
+| `simp()` | Нормалізує активним набором спрощень до нерухомої точки |
+| `simp_with(lemmas: List<Expr>)` | Запускає спрощувач, обмежений явним списком лем |
+| `rewrite(eq: Expr)` | Переписує входження `a` на `b` за `eq: a == b` |
+| `rewrite_reverse(eq: Expr)` | Переписує входження `b` на `a` за `eq: a == b` |
+| `unfold(name: Text)` / `fold(name: Text)` | Розгортає або згортає визначення з анотацією `@logic` |
+| `change(new_goal: Expr)` | Замінює ціль означеннєво рівним виразом |
+| `symm()` | Перевертає `a == b` у `b == a` |
+| `trans(mid: Expr)` | Розбиває `a == c` на `a == mid` та `mid == c` |
+| `congr()` | Конгруенція на збіжних головних символах (`f(x, y) == f(a, b)` → `x == a`, `y == b`) |
+
+### 6. Комбінатори (`core.proof.tactics.combinators`) {#6-combinators-core-proof-tactics-combinators}
+
+| Тактика | Поверхнева / програмна семантика |
+|---|---|
+| `skip()` / `fail()` | Одиниці моноїда: `skip` завершується успіхом без зміни стану; `fail` завжди зазнає невдачі |
+| `seq(first: Tactic, then: Tactic)` | Послідовна композиція (`first; then`), що запускає `then` на кожній підцілі, породженій `first` |
+| `orelse(primary: Tactic, fallback: Tactic)` | Пробує `primary`; у разі невдачі запускає `fallback` (`primary \| fallback`) |
+| `try_tactic(body: Tactic)` | Найкраща спроба `try { body }` (еквівалентно `body \| skip`) |
+| `repeat_n(count: Int, body: Tactic)` | Обмежене повторення до `count` кроків (зупиняється при невдачі або незмінній цілі) |
+| `repeat_until_done(body: Tactic)` | Необмежене повторення, що автоматично зупиняється, коли ціль перестає змінюватися |
+| `first_of(alternatives: List<Tactic>)` | Послідовно пробує альтернативи й залишає перший успіх |
+| `all_goals(body: Tactic)` | Застосовує `body` незалежно до кожної відкритої підцілі; зазнає невдачі, якщо будь-яка підціль не закрилася |
+| `focus(index: Int, body: Tactic)` | Обмежує виконання підціллю з індексом `index` |
+| `case_focus(label: Text, body: Tactic)` | Фокусується на іменованій підцілі, введеній через `intro_as` або `case` |
+| `per_goal_split(branches: List<Tactic>)` | Розподіляє `branches` один-до-одного по відкритих підцілях (помилка в разі невідповідності кількості) |
+| `solve(body: Tactic)` | Охоронець повного закриття: запускає `body` і зазнає невдачі, якщо бодай одна ціль залишилася відкритою |
+
+Алгебраїчні закони комбінаторів, які забезпечує спрощувач тактик:
+
+- `skip ; t ≡ t` і `t ; skip ≡ t` (ліва/права одиниця послідовності)
+- `(t ; u) ; v ≡ t ; (u ; v)` (асоціативність)
+- `fail | t ≡ t` і `t | fail ≡ t` (ліва/права одиниця чергування)
+- `repeat_n(0, t) ≡ skip` і `repeat_n(1, t) ≡ t`
+- `solve { skip } ≡ fail`, коли залишаються відкриті цілі
+
+### 7. Пряме міркування (`core.proof.tactics.forward`) {#7-forward-reasoning-core-proof-tactics-forward}
+
+| Тактика | Поведінка |
+|---|---|
+| `have(name: Text, ty: Type, proof: Tactic)` | Доводить проміжний факт `ty` через `proof` і прив’язує його як `name` у локальному контексті гіпотез |
+| `apply_with(lemma_name: Text, args: List<Expr>)` | Застосовує лему з явними аргументами інстанціації типів/термів у порядку оголошення |
+
+### 8. Метапримітиви тактик (`core.proof.tactics.meta`) {#8-tactic-meta-primitives-core-proof-tactics-meta}
+
+| Тактика | Поведінка |
+|---|---|
+| `quote(body: Tactic)` | Відкладає вираз тактики як маніпульований дескриптор |
+| `unquote(handle: Tactic)` | Виконує цитований дескриптор тактики (задовольняє закон структурного зворотного перетворення `unquote(quote(t)) ≡ t`) |
+| `goal_intro()` | Зберігає незмінний знімок поточного виразу цілі для диспетчеризації за формою |
+| `hypotheses_intro()` | Зберігає знімок поточного списку локальних гіпотез |
+
+### Приклад: поєднання прямого виведення та охоронців закриття {#example-combining-forward-chaining-and-discharge-guards}
+
+```verum
+mount core.proof.tactics.*;
+
+tactic close_linear() {
+    solve(first { norm_num; omega; auto })
+}
+
+theorem sum_positive(a: Int, b: Int)
+    requires a > 0 && b > 0
+    ensures a + b > 1
+{
+    proof {
+        have h1: a >= 1 by omega;
+        have h2: b >= 1 by omega;
+        close_linear();
+    }
+}
+```
+
+---
+
+## Міст до ядра — `kernel_bridge.vr` {#kernel-bridge-kernelbridge-vr}
+
+`core.proof.kernel_bridge` відкриває оголошення аксіом `@framework`, поєднані
+з алгоритмічними диспетчерами ядра в `crates/verum_kernel/` (інспектується через
+`verum audit --kernel-bridge` і `verum audit --kernel-intrinsics`).
+
+:::warning{title="Межа довіри"}
+Кожне оголошення в `core.proof.kernel_bridge` є аксіомою `@framework`, а не
+самостійним тілом доведення Verum. Посилання на аксіому моста фіксує залежність
+від відповідного Rust-модуля ядра в графі аудиту; воно не будує конкретної
+семантичної моделі та не закриває незалежних передумов теореми.
+:::
+
+### Псевдоніми передумов K-Refine {#k-refine-precondition-aliases}
+
+Чотири псевдоніми типів-уточнень підіймають передумови диспетчера ядра
+безпосередньо в типи аргументів, тож невалідні виклики відхиляються на етапі
+конструювання типів за правилом ядра `K-Refine` ще до досягнення диспетчера:
+
+| Псевдонім | Визначення | Роль |
+|---|---|---|
+| `StrictPos` | `Int{> 0}` | Непорожні розміри діаграм, кількості шарів і рівнів свідків |
+| `NonNegInt` | `Int{>= 0}` | Невід’ємні ординальні рівні, індекси зрізання та індекси універсумів |
+| `CatLevelGte1` | `Int{>= 1}` | Рівні $(\infty, 1)$-категорій або вище (напр., випрямлення, епі-моно факторизація) |
+| `True` | `Bool{== true}` | Обов’язкові булеві свідки передумов (аксіоми Жиро, Pronk BF1–BF5, умови SAFT) |
+
+### Строгі параметризовані мости {#strict-parameterised-bridges}
+
+| Аксіома | Параметри | Базова процедура ядра |
+|---|---|---|
+| `kernel_grothendieck_construction_strict` | `num_fibres: StrictPos` | `verum_kernel.grothendieck.build_grothendieck` |
+| `kernel_compute_colimit_strict` | `num_objects: StrictPos` | `verum_kernel.limits_colimits.compute_colimit_in_psh` |
+| `kernel_infinity_topos_strict` | `presentable, universal_colim, disjoint_coprod, effective_grpd: True` | `verum_kernel.infinity_topos.build_infinity_topos` |
+| `kernel_whitehead_promote_strict` | `num_levels: StrictPos, all_levels_iso: True, levels_complete: True` | `verum_kernel.whitehead.whitehead_promote` |
+| `kernel_identity_is_equivalence_strict` | `level: NonNegInt` | правило ядра `identity_is_equivalence` |
+| `kernel_truncate_to_level_strict` | `level: NonNegInt` | `verum_kernel.truncation.truncate_to_level` |
+| `kernel_reflective_subcategory_aft_strict` | `inclusion_ff, src_presentable, tgt_presentable, preserves_limits_acc: True` | `verum_kernel.reflective_subcategory.build_reflective_subcategory` |
+| `kernel_pronk_bicat_fractions_strict` | `bf1_identities, bf2_composition, bf3_right_cancellative, bf4_ore_like, bf5_saturated: True` | `verum_kernel.pronk_fractions.build_bicat_of_fractions` |
+| `kernel_saft_adjunction_strict` | `src_presentable, tgt_presentable, preserves_colim: True` | `verum_kernel.adjoint_functor.build_adjunction` |
+
+### Безаргументні мости до ядра {#zero-argument-kernel-bridges}
+
+| Сімейство | Аксіоми |
+|---|---|
+| Йонеда та розширення Кана | `kernel_yoneda_embedding`, `kernel_kan_extension` |
+| Розшарування та випрямлення | `kernel_straightening_equivalence`, `kernel_grothendieck_construction` |
+| Спряження та рефлективні підкатегорії | `kernel_saft_adjunction`, `kernel_reflective_subcategory_aft` |
+| Еквівалентності, границі та зрізання | `kernel_whitehead_promote`, `kernel_compute_colimit`, `kernel_specialised_limits`, `kernel_truncate_to_level` |
+| Факторизація, дроби та топоси | `kernel_epi_mono_factorisation`, `kernel_n_truncation_factorisation`, `kernel_pronk_bicat_fractions`, `kernel_infinity_topos` |
+| Основи, тактики й аудиторські ворота | `kernel_zfc_self_recognition`, `kernel_godel_coding`, `kernel_tactics_industrial`, `kernel_cross_format_gate`, `kernel_mechanisation_roadmap`, `kernel_msfs_self_contained` |
+
+---
+
+## Статус відповідності {#conformance-status}
+
+| Підмодуль | Статус | Набір тестів відповідності та примітки |
+|---|---|---|
+| `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — `GoalHash`, `ProofCertificate`, додавання/пошук/видалення/очищення/ідемпотентність `ProofBundle` |
+| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectedFunction`, валідація та рендеринг SMT-LIB |
+| `core.proof.contracts_old` | **undocumented** | Знімки передстану та аналіз зобов’язань фрейму |
+| `core.proof.tactics` | **undocumented** | Вісім стандартних підмодулів тактик |
+| `core.proof.kernel_bridge` | **undocumented** | Псевдоніми K-Refine та аксіоми моста до ядра `@framework` |
+
+## Див. також {#see-also}
+
+- **[Верифікація → рефлексія уточнень](/uk/docs/verification/refinement-reflection)** — посібник користувача з рефлексії `@logic`.
+- **[Верифікація → доведення](/uk/docs/verification/proofs)** — синтаксис теорем і лем, що породжують сертифікати доведень.
+- **[Верифікація → DSL тактик](/uk/docs/verification/tactic-dsl)** — написання власних тактик і комбінаторів.
+- **[Верифікація → контракти](/uk/docs/verification/contracts)** — `requires`, `ensures` та післяумови `old(...)`.
+- **[Верифікація → довірене ядро](/uk/docs/verification/trusted-kernel)** — архітектура нативного перевіряльника доведень.
+- **[Архітектура → інтеграція з SMT](/uk/docs/architecture/smt-integration)** — як розв’язувач споживає рефлексовані аксіоми та сертифікати.
+- **[Архітектура → байткод VBC](/uk/docs/architecture/vbc-bytecode)** — секція `proof_certificates` архіву VBC.
+- **[Стандартна бібліотека → verify](/uk/docs/stdlib/verify)** — рівні верифікації, політика спроб, сертифікати та інвентарі коректності.
+- **[Стандартна бібліотека → meta](/uk/docs/stdlib/meta)** — `core.meta.tactic` та метапрограмування часу компіляції.

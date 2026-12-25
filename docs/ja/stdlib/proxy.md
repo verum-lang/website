@@ -1,59 +1,92 @@
 ---
 title: core.net.proxy — L7 リバースプロキシツールキット
-description: 上流コネクションプール、アクティブヘルスチェック、ロードバランサ（ラウンドロビン、ランダム、重み付き最小接続）、Hystrix スタイルのサーキットブレーカ、バジェット付きリトライ層、およびトークンバケット／リーキーバケット／スライディングウィンドウ方式のレートリミッタ。API ゲートウェイおよびサービスメッシュデータプレーンのための構成要素です。
+description: 上流コネクションプール、アクティブヘルスチェック、ロードバランサ（ラウンドロビン、ランダム、重み付き最小接続）、Hystrix スタイルのサーキットブレーカ、バジェット付きリトライ層、およびトークンバケット／リーキーバケット／スライディングウィンドウ方式のレートリミッタ。
 status: partial
+status_detail: "アンブレラ、ロードバランサ、レートリミッタ、および上流プールの各スイートはインタプリタ下で regression-only です。サーキットブレーカ、ヘルスチェック、およびリトライの各スイートは、ライブクロックおよび上流トランスポートのフィクスチャ待ちのため部分的なカバレッジ（partial）となっています。"
 locale: "ja"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "122d11e494cfe518"
+canonicalSha256: "2c100717561bc111"
 slug: "/ja/docs/stdlib/proxy"
 ---
 
-# `core.net.proxy` — リバースプロキシツールキット {#core-net-proxy-reverse-proxy-toolkit}
+# `core.net.proxy` — L7 リバースプロキシツールキット {#core-net-proxy-l7-reverse-proxy-toolkit}
 
-`core.net.proxy` は、Verum のリバースプロキシスタックにおける*合成可能なミドルウェア*側のコンポーネントです。`core.net.weft` が完全なサーバサイドフレームワーク（ルーティング、ミドルウェアパイプライン、リクエスト／レスポンス型、アリーナ管理）を提供するのに対し、`core.net.proxy` はあらゆる本番プロキシに現れる個別のレジリエンスプリミティブ（上流プール、ヘルスチェック、ロードバランサ、サーキットブレーカ、リトライ層、レートリミッタ）を提供します。
+`core.net.proxy` は、Verum のリバースプロキシスタックにおける合成可能なレジリエンス側の半分を担います（`core/rings.toml` の **Ring 5 — domain**）。[`core.net.weft`](/ja/docs/stdlib/net/weft/overview) が HTTP サーバーフレームワーク（ルーティング、ミドルウェアパイプライン、リクエスト／レスポンス型、コネクション管理）を提供するのに対し、`core.net.proxy` は API ゲートウェイやサービスメッシュデータプレーンで必要となるレジリエンス構成要素（上流プール、アクティブヘルスチェック、ロードバランサ、サーキットブレーカ、バジェット付きリトライ層、およびスタンドアロンレートリミッタ）を提供します。
 
-各モジュールは単体でも使用可能であり（たとえばサーキットブレーカでデータベースドライバをラップしたり、レートリミッタのキーに認証済みユーザーを指定したりできます）、同時にすべてが共通の `Layer` / `Handler` プロトコルを介して Weft ミドルウェアパイプライン内で綺麗に合成できます。
-
-## 設計根拠 {#design-rationale}
-
-6 つのビルディングブロックへの分割（レート制限、リトライ、タイムアウト、上流プール、ヘルスチェック、サーキットブレーカ）は、すべての本番 L7 プロキシが最終的に収束する形状です。Envoy、HAProxy、Pingora はいずれも異なる名前で同じ集合を公開しています。その語彙（状態、しきい値、バジェット）を共有することで、Verum のプロキシコンポーネントは運用レベルでそのまま置き換え可能な互換性を持ちます。Envoy のランブックを読める運用担当者は、概念を学び直すことなく Verum スタックを運用できます。
+各プリミティブは単体でも利用でき（たとえば `CircuitBreakerLayer` でバックエンドクライアントをラップしたり、`TokenBucket` で呼び出し元ごとのクォータを強制したりできます）、さらにレイヤー型は `core.net.weft.service.{Layer, ServiceBuilder}` を介して Weft ミドルウェアスタック内部で直接合成できます。
 
 ## モジュール構成 {#module-layout}
 
-| サブモジュール | 目的 |
-|-----------|---------|
-| `core.net.proxy.upstream_pool` | `Upstream`、`UpstreamPool`、`ConnectionLease` — オリジン単位の TCP 再利用 |
-| `core.net.proxy.health_check` | `ProxyHealthStatus`、`HealthProbe`、`ActiveHealthChecker` — プローブ結果と健全性遷移 |
-| `core.net.proxy.loadbalancer` | `LoadBalancer`（RoundRobin / Random / WeightedLeastConn）、`UpstreamEntry` |
-| `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer` — Hystrix スタイルの 3 状態 FSM |
-| `core.net.proxy.retry` | `RetryLayer`、`RetryBudget` — グローバルバジェット付き指数バックオフ |
-| `core.net.proxy.rate_limit` | `RateLimiter` プロトコル + `TokenBucket` / `LeakyBucket` / `SlidingWindow` |
+| サブモジュール | マウントパス | 主要な型と役割 |
+| --- | --- | --- |
+| 上流プール | `core.net.proxy.upstream_pool` | `Upstream`、`UpstreamPool`、`ConnectionLease` — オリジン単位のアイドル TCP 再利用 |
+| ヘルスチェック | `core.net.proxy.health_check` | `ProxyHealthStatus`、`HealthCheck`、`HealthProbe`、`ActiveHealthChecker`、`HealthCheckError` |
+| ロードバランサ | `core.net.proxy.loadbalancer` | `LoadBalancer`（`RoundRobin`、`Random`、`WeightedLeastConn`）、`UpstreamEntry`、`LbPool` |
+| サーキットブレーカ | `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer`、`CircuitBreakerHandler` — 3 状態の障害ブレーカ |
+| リトライ | `core.net.proxy.retry` | `RetryLayer`、`RetryHandler`、`RetryBudget`、`NonIdempotentPolicy` |
+| レート制限 | `core.net.proxy.rate_limit` | `RateLimiter`、`RateDecision`、`TokenBucket`、`LeakyBucket`、`SlidingWindow`、`KeyedRateLimiter` |
 
-## `Upstream` + プール {#upstream-pool}
+## 上流コネクションプール（`upstream_pool`） {#upstream-connection-pool-upstreampool}
 
-`Upstream` はスキーム、ホスト、ポートによってオリジンを識別します。ラベルや重みは、コネクションプールのキーを変更することなく変えられます。`UpstreamPool.acquire` は TCP ストリームを新たに開くか、そのオリジン向けの新しいアイドルストリームを払い出します。返される `ConnectionLease` は、解放されるまでそのストリームを排他的に所有します。
+`Upstream` は `(scheme, host, port)` と任意の人間可読な `name` およびスケジューリング `weight`（既定値 `1`）によってオリジンを識別します。`PartialEq` は `(scheme, host, port)` を比較するため、`name` や `weight` を変更してもプールキーは変わりません。
+
+`UpstreamPool.acquire(&upstream)` はそのオリジン向けの新しいアイドル TCP ストリームをチェックアウトするか、プールミューテックスを解放した状態で非同期に新しい `TcpStream` へダイヤルします。返されるアフィンな `ConnectionLease` は、ドロップまたは明示的にクローズされるまでそのストリームを排他所有します。
 
 ```verum
-mount core.net.http.HttpPoolConfig;
+mount core.net.http.{HttpPoolConfig};
 mount core.net.proxy.upstream_pool.{Upstream, UpstreamPool};
 
-let origin = Upstream.new("http", "127.0.0.1", 8080);
-let pool = UpstreamPool.new(HttpPoolConfig.new().with_max_idle(20).with_max_per_host(4));
+async fn checkout_upstream() -> Result<(), Text> {
+    let origin = Upstream.new("http", "127.0.0.1", 8080)
+        .with_name("backend-a")
+        .with_weight(2);
+
+    let cfg = HttpPoolConfig.new()
+        .with_max_idle(20)
+        .with_max_per_host(4);
+    let pool = UpstreamPool.new(cfg);
+
+    let mut lease = pool.acquire(&origin).await?;
+    let _stream = lease.stream_mut();
+
+    // `lease` をドロップするとストリームがプールに返却されます。
+    // プロトコルエラー後は返却せずに破棄します:
+    lease.close();
+    Result.Ok(())
+}
 ```
 
-### ストリームの解放 {#releasing-a-stream}
+### プールの保持セマンティクス {#pool-retention-semantics}
 
-リースを破棄すると、そのストリームは再利用可能になります。アプリケーションエラーまたはプロトコルエラーの後は、`lease.close()` を呼び出してストリームを破棄してください。リースが有効な間は、`lease.stream_mut()` が TCP ストリームを借用します。オリジンが暗号化接続を要求する場合は、TLS を別途適用してください。
+- `UpstreamPool.default()` は合計最大 100 本、オリジンあたり最大 10 本のアイドルストリームを保持し、90 秒後にアイドルストリームを期限切れにします（`max_lifetime_ms <= 0` の場合、最大生存時間は無制限）。
+- 容量 0（`max_idle <= 0`、`max_per_host <= 0`、または `idle_timeout_ms <= 0`）を指定すると保持が無効になります。
+- あるオリジンがホスト単位の上限に達した状態で接続を返却すると、そのオリジンの最も古いアイドルストリームが追い出されます。ホスト単位の上限未満のオリジンに対してグローバル上限が満杯の場合、返却されたストリームはドロップ時にクローズされます。
+- `acquire` は、アイドル経過時間が `idle_timeout_ms` に達したエントリ、またはオープンからの経過時間が `max_lifetime_ms` に達したエントリ（いずれも単調増加 `Instant` で計測）を破棄します。
+- `idle_count(&origin)` はそのオリジンに対して現在格納されているアイドルストリーム数を報告します。オリジンが暗号化トランスポートを必要とする場合は、TLS を別途適用してください。
 
-デフォルトのプールは、すべてのオリジン合計で最大 100 本、オリジンごとに最大 10 本のアイドルストリームを保持します。容量を 0 にすると保持は無効になります。あるオリジンが満杯のときは、プールはその最も古いアイドルストリームを置き換えます。合計上限に達しているときは、上限未満のオリジンへの返却であっても、返されたストリームをクローズします。`idle_count(&origin)` は保持されているエントリ数を報告します。チェックアウト時には、アイドル経過時間が `idle_timeout_ms` に達したエントリ、またはオープンからの経過時間が設定された最大生存期間に達したエントリを破棄します。どちらの経過時間も単調時刻（monotonic time）を使用します。デフォルトのアイドルタイムアウトは 90 秒で、最大生存期間が 0 の場合は無制限の経過時間を許容します。
+## ヘルスチェック（`health_check`） {#health-checks-healthcheck}
 
-## ヘルスチェック {#health-checks}
+`ActiveHealthChecker` は、`Upstream` および共有の `ProxyHealthStatus`（ロードバランサが同じアトミック変数を観測できるよう `status.clone_handle()` でクローン）を、`HealthCheck` ポリシー（`Disabled`、`Active { ... }`、または `Passive { ... }`）と組み合わせます。
 
-`ActiveHealthChecker` は `Upstream` と共有された `ProxyHealthStatus` を `HealthCheck` ポリシーと組にします。トランスポートは非同期の `HealthProbe.probe(&self, upstream, path, timeout_ms)` を実装し、`Result<Bool, HealthCheckError>` を返します。成功したプローブは `Ok(true)`、不成功のレスポンスは `Ok(false)`、トランスポートの失敗は `Err` を返します。
+呼び出し側は `HealthProbe` を実装するトランスポートを提供します。
 
-`tick` は試行回数をカウントし、レスポンスを記録します。トランスポートエラーは呼び出し元へ返します。周期的な `run` ループはそのような各エラーを 1 回の失敗プローブとして記録し、設定された間隔の後に続行します。`HealthCheck.active(period_ms, path)` は 1,000 ms のタイムアウトを使用し、3 回連続の失敗で上流を不健全（unhealthy）とマークし、2 回連続の成功で復帰させます。`stop()` はループの終了を要求します。無効化されたポリシーおよびパッシブポリシーは `run` から直ちに戻ります。
+```verum
+public type HealthProbe is protocol {
+    async fn probe(
+        &self,
+        upstream: &Upstream,
+        path: &Text,
+        timeout_ms: Int,
+    ) -> Result<Bool, HealthCheckError>;
+};
+```
 
-## ロードバランサ {#load-balancers}
+- 健全な 2xx レスポンスには `Result.Ok(true)` を、不健全な HTTP ステータスには `Result.Ok(false)` を、トランスポートレベルの障害には `Result.Err(HealthCheckError)`（`Connect(Text)`、`Timeout`、`InvalidResponse`）を返してください。
+- `ActiveHealthChecker.tick(&probe)` は `probes_attempted()` をインクリメントし、1 回プローブを実行し、`record_outcome` で結果を記録して、トランスポートエラーを呼び出し側へ返します。
+- `ActiveHealthChecker.run(&probe)` は `period_ms` ごとにループし、一時的なネットワーク障害でループが止まらないようトランスポートエラーをプローブ失敗として扱います。`stop()` はグレースフルシャットダウンを要求します。`Disabled` および `Passive` ポリシーでは `run` から直ちに返ります。
+- `HealthCheck.active(period_ms, path)` は `1000` ms のタイムアウトを使用し、`3` 回連続で失敗すると上流を不健全としてマークし、`2` 回連続で成功すると回復させます。
+
+## ロードバランシング（`loadbalancer`） {#load-balancing-loadbalancer}
 
 ```verum
 public type LoadBalancer is
@@ -68,149 +101,191 @@ public type UpstreamEntry is {
 };
 ```
 
-| ポリシー | 使いどころ |
-|--------|-------------|
-| `RoundRobin` | 均一な負荷、同質な上流 — 最もシンプルな選択肢 |
-| `Random` | 偏った負荷；協調コストや「next」カウンタへのサンダリングハードを回避 |
-| `WeightedLeastConn` | 混在した処理能力；`argmin(in_flight / weight)` を選択 — Envoy / HAProxy のデフォルト |
+| ポリシー | 選択ルール | 用途 |
+| --- | --- | --- |
+| `RoundRobin` | プールサイズを法とするアトミックカーソルで最初の健全なエントリを走査 | 均質な上流群にわたる均等な負荷分散 |
+| `Random` | 呼び出し側が渡す `req_salt` からの決定論的オフセットで健全なものを走査 | 共有カーソルの競合を伴わない分散 |
+| `WeightedLeastConn` | 健全なエントリ全体で `(in_flight * 1000) / max(weight, 1)` を最小化 | 混合容量のフリートや可変リクエストレイテンシ |
 
-`LbPool.pick(request_salt)` は選択されたエントリのインデックスを `Maybe<Int>` として返します。空のプールや健全なエントリがないプールは `Maybe.None` を返します。`entry(index)` は対応するエントリを借用し、負のインデックスや範囲外のインデックスに対しては `Maybe.None` を返します。リクエストを割り当てる際に `mark_acquire()` を呼び出し、完了時に `mark_release()` を呼び出してください。重み付き最小接続（Weighted least connections）は 1 未満の重みを 1 として扱います。インタープリタでは、エントリをマークすると次の選択が更新されます。ネイティブ macOS 向けにこのプールをビルドすると、コンストラクタ内の共有アトミックカウンタの特殊化中に失敗する場合があります。
+`LbPool.pick(req_salt)` は `entries` を指す `Maybe<Int>` を返すか、プールが空または健全なエントリがない場合は `Maybe.None` を返します。`LbPool.entry(index)` は `&UpstreamEntry` を借用します（範囲外インデックスには `Maybe.None` を返します）。リクエストをディスパッチする際に `entry.mark_acquire()` を呼び出し、完了時に `entry.mark_release()` を呼び出してください。
 
-## サーキットブレーカ（RFC 準拠の 3 状態モデル） {#circuit-breaker-rfc-shaped-three-state}
+:::note{title="ネイティブ特殊化に関する注意"}
+インタプリタ下では、エントリをマークすることで後続の重み付き選択が期待どおりに更新されます。現在、`LbPool.new` 内部の共有アトミックカウンタのネイティブ macOS AOT 特殊化にはコード生成上の制限が存在します。
+:::
+
+## サーキットブレーカ（`circuit_breaker`） {#circuit-breaker-circuitbreaker}
 
 ```mermaid
 stateDiagram-v2
     [*] --> Closed
-    Closed --> Open: consecutive_failures ≥ failure_threshold
-    Open --> HalfOpen: now - opened_at ≥ reset_timeout
-    HalfOpen --> Closed: consecutive_successes ≥ success_threshold
-    HalfOpen --> Open: 1 回でも失敗
+    Closed --> Open: consecutive_failures >= failure_threshold
+    Open --> HalfOpen: now - opened_at >= reset_timeout_ms
+    HalfOpen --> Closed: プローブ成功
+    HalfOpen --> Open: 失敗回数がしきい値に到達
 ```
 
 ```verum
 mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer};
 
 let breaker = CircuitBreakerLayer.new(
-    /* failure_threshold   */ 5,
-    /* reset_timeout_ms    */ 10_000,
-    /* success_threshold   */ 3,
+    5,       // failure_threshold
+    10_000,  // reset_timeout_ms
+    3,       // success_threshold
 );
 ```
 
 ### 失敗の分類 {#failure-classification}
 
-ブレーカが呼び出しを*失敗*としてカウントするのは、**次のいずれか**が成り立つ場合のみです：
+`CircuitBreakerHandler` は、次の場合かつその場合に限り、呼び出しを失敗として扱います。
 
-- 内部ハンドラが `Err(_)` を返し、かつそのエラーの `ErrorCategory` が `Transient` または `Upstream` である（ネットフレームワーク仕様 §5.6 リトライ可能性マトリクスに準拠）。
-- レスポンスステータスが `502 / 503 / 504` である。
+- 内側のハンドラが `Result.Err(e)` を返し、その `e.category().is_retryable()` が `true`（`Transient` または `Upstream`）である、または
+- レスポンスステータスが `502`、`503`、または `504` である。
 
-4xx レスポンスは失敗では**ありません** — 不正な形式のクライアントリクエストによって他のすべてのクライアントに対するブレーカが遮断されるべきではないためです。これが、「400 Bad Request に対する盲目的なリトライ」というバグクラスを回避する仕様上の重要な洞察です。
+クライアントの `4xx` レスポンスはサーキットブレーカの失敗としてカウント**されない**ため、不正なクライアントリクエストによって他の呼び出し元のためにブレーカがトリップするのを防ぎます。Open 状態のとき、リクエストは内側のハンドラに触れることなく `WeftError.Overloaded` で即座に失敗します。
 
-## バジェット付きリトライ層 {#retry-layer-with-budgets}
+## バジェット付きリトライ層（`retry`） {#retry-layer-with-budgets-retry}
 
 ```verum
 mount core.net.proxy.retry.{RetryLayer, RetryBudget};
-mount core.time.duration.{Duration};
 
-let budget = RetryBudget.new(/* 上限リトライ数/秒 */ 100);
-// `new` は試行回数上限のみを取る; バックオフとバジェットは
-// コンストラクタ引数ではなくビルダーステップである。
+let budget = RetryBudget.new(100);  // リフィルウィンドウあたりのリトライ上限
+// RetryLayer.new は max_attempts のみを受け取り、バックオフとバジェットはビルダー手順で設定します。
 let retry = RetryLayer.new(3)
-    .with_backoff(25, 1000)
-    .with_budget(budget.clone());
+    .with_backoff(25, 1_000)
+    .with_budget(budget);
 ```
 
-指数バックオフ：*i* 回目のリトライは `2^i × backoff_base_ms` 待機し、上限は `backoff_max_ms` です。オプションの `RetryBudget` は共有トークンバケットであり、*リトライストーム*（すべての上流が劣化しているときにリトライが障害を増幅させる現象）を防ぎます。典型的な設定はライブ RPS の 10% を余裕枠（ヘッドルーム）とするもので、バジェットはタイマータスク経由で定期的に `refill` されます。
+- **指数バックオフ**: 試行 *i*（最初のリトライは `1` から開始）は `2^i * backoff_base_ms` 待機し、`backoff_max_ms` で上限が抑えられます（既定値: ベース `50` ms、最大 `5_000` ms）。
+- **リトライバジェット**: `RetryBudget` は共有アトミックカウンタ（`try_consume` / `refill`）を使用し、フリート全体の障害がリトライストームを引き起こすのを防ぎます。定期タイマータスクをスケジュールして `budget.refill()` を呼び出してください。リトライのスリープ前にバジェットが空の場合、層は直近の上流エラーを即座に返します（HTTP 503 の場合は `WeftError.UpstreamIo("upstream 503")`、記録がない場合は `WeftError.Overloaded`）。
+- **べき等性**: 既定（`NonIdempotentPolicy.Disabled`）では、べき等な HTTP メソッド（`Method.is_idempotent()`）のみがリトライされ、`POST` などの非べき等メソッドは 1 回だけ転送されます。べき等性キーによるリトライを有効にするには `.with_idempotency_key_retry()`（`idempotency-key` を確認）または `.with_idempotency_header(name)` を使用してください。
 
-### リトライ可能性 {#retryability}
-
-デフォルトでは、この層は POST のような非べき等リクエストを 1 回だけ転送し、ステータスとボディを含む上流レスポンスを返します。GET のようなべき等リクエストでは、HTTP 502、503、504 および `Transient` または `Upstream` カテゴリのエラーが再試行の対象となります。この層はバックオフ待機前に共有バジェットを確認します。バジェットが空であれば、最後の上流エラーを返します。HTTP 503 の場合、そのエラーは `WeftError.UpstreamIo("upstream 503")` です。リトライが成功すると、新しい上流レスポンスが返されます。
-
-## レート制限 {#rate-limiting}
+## レート制限（`rate_limit`） {#rate-limiting-ratelimit}
 
 ```verum
 public type RateDecision is
       Admit
-    | NotNow(Duration);  // 429 レスポンス用の retry-after
+    | NotNow(Duration);
 
 public type RateLimiter is protocol {
     fn try_admit(&mut self, cost: UInt64, now: Instant) -> RateDecision;
 };
 ```
 
-すべて `RateLimiter` を実装する 3 つの古典的アルゴリズムです：
+`core.net.proxy.rate_limit` は、整数マイクロ秒算術を用いる 3 つの単一所有者（`&mut self`）レート制限アルゴリズムを提供します。
 
-| リミッタ | 意味論 | ユースケース |
-|---------|-----------|----------|
-| `TokenBucket` | 容量 *C*、補充率 *R* — *C* までのバーストを許容し、長期レートを *R* に制御 | バーストを許容する公平な制限（API キー） |
-| `LeakyBucket` | 容量 *C* のキューを通じた固定レート排出 — 出力を厳密に *R* req/s へ平滑化 | イグレスシェーピング、送信レートの整合 |
-| `SlidingWindow` | スムーズなロールオーバー付きで直近 *W* 秒間に *N* イベント | 厳格な「1 分あたり *N* 回」のクォータ、バースト不可 |
-
-`cost` パラメータにより、呼び出し側は均一でない操作に課金できます。たとえば重いエンドポイントに対して `try_admit(cost = 10)` とすることで、1 リクエストで同じバケットから 10 トークンを消費できます。
-
-### キー付きリミッタ {#keyed-limiters}
+| リミッタ | コンストラクタ | セマンティクス | ユースケース |
+| --- | --- | --- | --- |
+| `TokenBucket` | `TokenBucket.new(capacity, rate_per_s)` | `capacity` まで `rate_per_s` で補充。`capacity` までのバーストを許容 | 有界バーストを伴う公平な制限（API キー） |
+| `LeakyBucket` | `LeakyBucket.new(capacity, rate_per_s)` | キューに積まれた量を固定の `rate_per_s` で排出 | イグレスシェーピングと送信平滑化 |
+| `SlidingWindow` | `SlidingWindow.new(limit, window_ms)` | O(1) の空間および時間計算量での 2 バケット重み付きロールオーバー推定 | バーストスパイクのない厳格なウィンドウ単位クォータ |
 
 ```verum
-public type KeyedRateLimiter<K> is { /* Map<K, Heap<RateLimiter>> */ };
+mount core.net.proxy.rate_limit.{
+    RateLimiter, RateDecision, TokenBucket, CHEAP_COST, HEAVY_COST,
+};
+mount core.time.instant.{Instant};
+
+fn check_quota(bucket: &mut TokenBucket) -> Bool {
+    let now = Instant.now();
+    match bucket.try_admit(HEAVY_COST, now) {
+        RateDecision.Admit => true,
+        RateDecision.NotNow(_retry_after) => false,
+    }
+}
 ```
 
-IP ごと、認証済みユーザーごと、API トークンごとなど、キーごとに 1 つのリミッタを配置します。キー空間はマップ内の容量と LRU 追い出しポリシーによって制限されているため、悪意のある呼び出し側が新しいキーを大量生成してメモリを枯渇させることはできません。
+:::note{title="所有権と並行性"}
+`TokenBucket`、`LeakyBucket`、および `SlidingWindow` は内部にアトミック変数やロックを持たない単一所有者 `&mut self` 型です。1 つのリミッタを並行タスク間で共有する場合は `Shared<Mutex<TokenBucket>>` でラップするか、ロックフリーなアトミックトークンバケットミドルウェア層である `core.net.weft.backpressure.RateLimitLayer` を使用してください。
+:::
+
+### キー付きリミッタ（`KeyedRateLimiter`） {#keyed-limiters-keyedratelimiter}
+
+```verum
+public type LimiterFactory<L> is protocol {
+    fn build(&self) -> L;
+};
+
+public type KeyedRateLimiter<K: Hash + Eq, L> is {
+    limiters: Map<K, L>,
+    factory:  Heap<dyn LimiterFactory<L>>,
+};
+```
+
+`KeyedRateLimiter<K, L>` は現在 `new(factory)`、`len(&self) -> Int`、および `keys(&self) -> Int` を公開する無界な `Map<K, L>` の足場（scaffold）であり、LRU/容量エビクションや `try_admit` ディスパッチメソッドはまだ実装**されていません**。明示的なキー数上限やエビクション層でラップせずに、無界な IP 単位またはトークン単位のマップを信頼できないキー空間へ公開しないでください。
 
 ## Weft パイプラインでの合成 {#composition-in-a-weft-pipeline}
 
-```verum
-mount core.net.weft.service.{Layer, ServiceBuilder};
-mount core.net.weft.backpressure.{RateLimitLayer};
-mount core.net.proxy.{circuit_breaker.CircuitBreakerLayer,
-                      retry.{RetryLayer, RetryBudget},
-                      upstream_pool.UpstreamPool};
+`ServiceBuilder.layer` は各レイヤーを**参照で**（`&L`）受け取り、内側から外側へハンドラをラップします。
 
-fn build_proxy(pool: UpstreamPool) -> Service {
-    // `Service` はプロトコル (`core/net/weft/service.vr`) であり `builder` を持たない;
-    // 層を合成する型は `ServiceBuilder` であり、最内部のサービス
-    // （ここではプールを所有するハンドラ）をラップしてから `build()` する。
-    ServiceBuilder.new(proxy_handler(pool))
-        .layer(RateLimitLayer.new(1000, 1000))      // rate_per_sec, burst
-        .layer(CircuitBreakerLayer.new(5, 10_000, 3))
-        .layer(RetryLayer.new(3)
-                   .with_backoff(25, 1000)
-                   .with_budget(RetryBudget.new(100)))
+```verum
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.handler.{Handler};
+mount core.net.weft.backpressure.{RateLimitLayer, RateLimitHandler};
+mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer, CircuitBreakerHandler};
+mount core.net.proxy.retry.{RetryLayer, RetryHandler, RetryBudget};
+mount core.net.proxy.upstream_pool.{UpstreamPool};
+
+fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
+    inner: H,
+) -> RetryHandler<CircuitBreakerHandler<RateLimitHandler<H>>> {
+    let rate_limit = RateLimitLayer.new(1_000, 1_000);
+    let breaker = CircuitBreakerLayer.new(5, 10_000, 3);
+    let retry = RetryLayer.new(3)
+        .with_backoff(25, 1_000)
+        .with_budget(RetryBudget.new(100));
+
+    ServiceBuilder.new(inner)
+        .layer(&rate_limit)
+        .layer(&breaker)
+        .layer(&retry)
         .build()
 }
 ```
 
-各 `Layer` は同じプロトコル（`Handler` をラップし、新しい `Handler` を生成する）を実装しているため、上記の積み重ね順序は*内側から外側へ*読みます。すなわち、最初にレート制限、次にサーキットブレーカ、次にリトライ、そして最後に上流プールにアクセスするハンドラとなります。
+レイヤーを合成する際の主なアーキテクチャ境界:
 
-各層の API は以下の宣言を使用します：
+- **レート制限レイヤー vs プロトコル**: `core.net.weft.backpressure.RateLimitLayer`（`RateLimitLayer.new(rate_per_sec, burst)`）がアトミックな Weft `Layer` です。`core.net.proxy.rate_limit.RateLimiter` は `TokenBucket`、`LeakyBucket`、および `SlidingWindow` が実装するスタンドアロンの `&mut self` プロトコルです。
+- **`ServiceBuilder.layer` は `&L` を借用する**: `.layer(&layer)` に渡す前に各レイヤーを変数へ束縛してください。
+- **`UpstreamPool` はレイヤーではない**: `UpstreamPool` は最も内側の `Handler` 実装の内部に保持してください。ミドルウェアレイヤーはプールではなくハンドラをラップします。
 
-* レート制限層は **`RateLimitLayer`**（`core/net/weft/backpressure.vr`）であり、`new(rate_per_sec, burst)` で構築します。`RateLimiter` は `TokenBucket` などが実装する**プロトコル**であり、`token_bucket` コンストラクタは持ちません。
-* `RetryLayer.new` は引数を **1 つ**（`max_attempts`）だけ取ります。バックオフとバジェットは位置引数ではなくビルダーメソッド — `.with_backoff(base_ms, max_ms)` および `.with_budget(..)` — であり、ラッパーは裸の `Some` ではなく常に `Maybe.Some` です。
-* **`UpstreamPool` は層（layer）ではありません。** `as_layer` を持たず、スタックの中に置くことはアーキテクチャの誤解になります。プールは最内部のハンドラが保持するリソースであり、ハンドラをラップするものではありません。層は `Handler` をラップし、プールはラップされたハンドラが最終的にバイト列を送り出す先です。
+## 並行性とコスト特性 {#concurrency-cost-profile}
 
-## パフォーマンス上の注意 {#performance-notes}
+| コンポーネント | 同期モデル | ホットパスコスト |
+| --- | --- | --- |
+| `TokenBucket` / `LeakyBucket` / `SlidingWindow` | 単一所有者 `&mut self`（アトミックなし） | 整数演算 + 呼び出し側供給の `Instant` |
+| `RateLimitLayer` (`weft.backpressure`) | ロックフリーなアトミック CAS ループ（`AcqRel` / `Acquire`） | サブトークン単位のアトミック補充 + CAS 引き落とし |
+| `CircuitBreakerLayer` | 共有アトミック（`Acquire` / `Release` / `AcqRel`） | `Closed` 時の 1 回のステートアトミックロード |
+| `RetryBudget.try_consume` | 共有 `AtomicInt`（`AcqRel` fetch-sub、アンダーフロー時復元） | リトライ試行あたり 1 回の RMW アトミック操作 |
+| `UpstreamPool.acquire`（ヒット時） | `Mutex<IdlePool>` + スタックポップ | ロック取得／解放 + 単調経過時間チェック |
+| `UpstreamPool.acquire`（ミス時） | ミューテックスの外側でダイヤルを実行 | OS の TCP 接続時間に依存 |
+| `LbPool.pick` (`WeightedLeastConn`) | エントリごとの `AtomicInt`（`Acquire`） | O(upstreams) の線形走査 |
 
-| 操作 | コスト |
-|-----------|------|
-| `TokenBucket.try_admit` | 1 × アトミック fetch-sub + クロック読み取り — 約 15 ns |
-| `CircuitBreaker` パススルー（Closed 状態） | 1 × アトミック load — 約 5 ns |
-| `UpstreamPool.acquire`（ヒット時） | 1 × Mutex + FIFO pop — 約 80 ns |
-| `UpstreamPool.acquire`（ミス時、新規 TCP オープン） | OS 依存 — 0.1 ms ～ 100 ms |
-| `LoadBalancer.WeightedLeastConn.pick` | O(上流数) — エントリあたり 1 アトミック load |
+## 既知の制限事項 {#deferred}
 
-すべてのアトミック操作は、消費パスで `MemoryOrdering.AcqRel`、補充パスで `Release` を使用しています。これはホットパスに `SeqCst` のペナルティを課すことなく並べ替えを防ぐのに十分です。
+| 機能 | 現在の状態 |
+| --- | --- |
+| `KeyedRateLimiter` のディスパッチおよびエビクション | 無界マップの足場のみ（`new`、`len`、`keys`）。`try_admit` や LRU エビクションは未実装 |
+| Maglev / コンシステントハッシングおよび Power-of-Two-Choices | 未実装 |
+| 上流接続あたりの HTTP/2 多重化 | 未実装 — `UpstreamPool` は一度に 1 本の TCP ストリームをリース |
+| `UpstreamPool` 内での TLS アップグレード | 平文 TCP のみ。リースされたストリームを `core.net.tls.TlsStream` でラップすること |
+| KTLS / `io_uring` ゼロコピー splice ハンドオフ | 未実装 |
+| オブザーバベースのパッシブヘルスチェック | データ設定（`HealthCheck.Passive`）は存在するが、ライブトラフィックオブザーバの配線は未完了 |
 
-## 制限事項 {#deferred}
+## ステータス {#status}
 
-| 機能 | 状態 |
-|---------|--------|
-| Maglev / コンシステントハッシング | 未実装 |
-| Power-of-two-choices | 未実装 |
-| 上流接続あたりの HTTP/2 多重化 | 未実装 — TCP 接続ごとに 1 リクエスト |
-| KTLS / `io_uring send-zc` ハンドオフ | 未実装 |
-| オブザーバベースのパッシブヘルス | 内部フックは接続済み；公開サーフェスは不安定 |
+| サブモジュール | ステータス | 適合性スイート |
+| --- | --- | --- |
+| `core.net.proxy`（アンブレラ） | **regression-only** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| `core.net.proxy.upstream_pool` | **regression-only** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
+| `core.net.proxy.loadbalancer` | **regression-only** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
+| `core.net.proxy.rate_limit` | **regression-only** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit) |
+| `core.net.proxy.circuit_breaker` | **partial** | [core-tests/net/proxy/circuit_breaker](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/circuit_breaker) |
+| `core.net.proxy.health_check` | **partial** | [core-tests/net/proxy/health_check](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/health_check) |
+| `core.net.proxy.retry` | **partial** | [core-tests/net/proxy/retry](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/retry) |
 
 ## 関連項目 {#see-also}
 
-- [`stdlib/net/weft`](/ja/docs/stdlib/net/weft/overview) — これらのプリミティブが置かれる、より広範なリバースプロキシフレームワーク。
-- [`stdlib/net`](/ja/docs/stdlib/net) — TCP、TLS、HTTP ベース層。
-- [`stdlib/metrics`](/ja/docs/stdlib/metrics) — ここにあるすべての層は可視化のために Prometheus 形式のカウンタ／ヒストグラムを公開します。
+- [`core.net.weft`](/ja/docs/stdlib/net/weft/overview) — 型付き HTTP サーバーおよびミドルウェアフレームワーク。
+- [`core.net.weft.backpressure`](/ja/docs/stdlib/net/weft/backpressure) — `ConcurrencyLimitLayer`、アトミック `RateLimitLayer`、`LoadShedLayer`、`CoDelLayer`、および `WfqLayer`。
+- [`core.net`](/ja/docs/stdlib/net) — TCP、UDP、DNS、TLS 1.3、および HTTP ベースレイヤー。
+- [`core.metrics`](/ja/docs/stdlib/metrics) — プロキシテレメトリ向けのカウンタ、ゲージ、およびヒストグラム。

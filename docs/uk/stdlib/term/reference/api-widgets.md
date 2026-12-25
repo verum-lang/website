@@ -4,8 +4,10 @@ sidebar_position: 1
 title: "Довідник API — віджети"
 description: "Повний довідник сигнатур для кожного віджета в `core.term.widget`."
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "58b22415755c04bd"
+canonicalSha256: "8ae62d343819edb5"
 slug: "/uk/docs/stdlib/term/reference/api-widgets"
+status: unverified
+status_detail: "Усі 19 вбудованих віджетів реалізовані в core.term.widget; набори тестів віджетів у core-tests/term/widget/ наразі неперевірені в INVENTORY.md."
 ---
 
 # Довідник API — віджети {#api-reference-widgets}

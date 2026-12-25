@@ -1,230 +1,182 @@
 ---
 sidebar_position: 4
 title: "ルータ — 基数木ディスパッチャ"
-description: "基数木による O(k) パスマッチング。静的 / パラメータ / ワイルドカードセグメント。プレフィックス除去を伴うサブルータのネスト。メソッド対応ディスパッチ。SMT によって検証された篩型パラメータの単調性。"
+description: "静的・パラメータ付き・ワイルドカードセグメント、プレフィックス除去を伴うサブルータのネスト、フォールバックハンドラ、およびミドルウェアラッピングを備えた基数木 HTTP ルーティング。"
+status: unverified
+status_detail: "基数木ルーティング、ネスト、およびフォールバックディスパッチは core.net.weft.router に実装されていますが、INVENTORY.md に専用のサブモジュール別適合性行はまだ存在しません。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "866282ccd5c454aa"
+canonicalSha256: "e3f763e482fff281"
 slug: "/ja/docs/stdlib/net/weft/router"
 ---
 
 # `core.net.weft.router` {#core-net-weft-router}
 
-ルータは HTTP メソッドとパスセグメントによって各リクエストをマッチングします。ルータ自身が `Handler` を実装しているため、`.nest()` を介して別のルータの内部に合成したり、`.layer()` でラップしたり、ルートの `WeftApp` ハンドラとして機能させたりできます。
+`Router` は基数木（radix tree）上で HTTP メソッドとパスセグメントによって着信 HTTP リクエストをマッチングします。`Router` は `Handler` を実装しているため、ルートの `WeftApp` ハンドラとして機能したり、`.nest()` を介して親ルータに合成したり、`ServiceBuilder` を介してミドルウェアでラップしたりできます。
 
-ソース: `core/net/weft/router.vr`。
+## パスパターンと優先順位 {#path-patterns-and-precedence}
 
-## パスパターン {#path-patterns}
+| セグメント構文 | 一致対象 | 表現 |
+| --- | --- | --- |
+| `/literal` | リテラルセグメント `"literal"` との完全一致 | `Segment.Static(Text)` |
+| `/:name` | 任意の単一の非空セグメント、`req.path_params["name"]` に格納 | `Segment.Param(Text)` |
+| `/*name` | 末尾のパス部分（1 つ以上のセグメント） | `Segment.Wildcard(Text)` |
 
-3種類のセグメントがあります。
-
-| 形式 | 一致対象 | 格納形式 |
-|---|---|---|
-| `/literal` | `"literal"` への完全一致 | `Segment.Static(Text)` |
-| `/:name` | 任意の単一セグメント | `Segment.Param(Text)` |
-| `/*name` | 末尾（1つ以上のセグメント） | `Segment.Wildcard(Text)` |
-
-ワイルドカードはパターンの**最後の**セグメントでなければなりません。途中にワイルドカードを配置すると、コンパイル時の `Router.route` パニックになります。
-
-静的セグメントは `:param` より優先され、`:param` は `*wildcard` より優先されます。静的セグメント内では最長の完全一致が優先されます。これが標準的な基数木による曖昧性解消です。
+- ワイルドカードセグメント（`*name`）はパターンの**最後の**セグメントでなければなりません。途中にワイルドカードを配置すると、ルート登録時にパニックします。
+- 静的セグメントは `:param` セグメントより優先され、`:param` は `*wildcard` セグメントより優先されます。
 
 ```verum
-let app = Router.new()
-    .route("/users",          Method.Get, list_users)        // 完全一致
-    .route("/users/:id",      Method.Get, get_user)          // パラメータ
-    .route("/users/admin",    Method.Get, get_admin_user)    // 完全一致が優先
-    .route("/static/*path",   Method.Get, serve_static);     // ワイルドカード
+mount core.net.http.{Method};
+mount core.net.weft.router.{Router};
+
+fn build_routes() -> Router {
+    Router.new()
+        .route("/users",        Method.Get, list_users)     // 完全一致
+        .route("/users/:id",    Method.Get, get_user)       // パラメータ
+        .route("/users/admin",  Method.Get, get_admin_user) // 完全一致は :id に勝つ
+        .route("/static/*path", Method.Get, serve_static)   // ワイルドカード末尾
+}
 ```
 
-`/users/admin` は `get_user(/users/:id)` ではなく `get_admin_user` に一致します。
+`/users/admin` は `get_user` ではなく `get_admin_user` にディスパッチされます。
 
 ## メソッド対応ディスパッチ {#method-aware-dispatch}
 
 ```verum
 implement Router {
-    public fn route<H: Handler + 'static>(
+    public fn route<H: Handler>(
         mut self, pattern: Text, method: Method, handler: H,
-    ) -> Router
+    ) -> Router;
 
-    public fn get<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router
-    public fn post<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router
-    public fn put<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router
-    public fn delete<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router
-    public fn patch<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router
+    public fn get<H: Handler>(self, pattern: Text, handler: H) -> Router;
+    public fn post<H: Handler>(self, pattern: Text, handler: H) -> Router;
+    public fn put<H: Handler>(self, pattern: Text, handler: H) -> Router;
+    public fn delete<H: Handler>(self, pattern: Text, handler: H) -> Router;
+    public fn patch<H: Handler>(self, pattern: Text, handler: H) -> Router;
 }
 ```
 
-5つのメソッドショートカットは `.route(pattern, Method.X, handler)` の糖衣構文です。条件付き `PUT` や `OPTIONS` を処理するには、`.route` を直接使用してください。
+- 5 つの短縮メソッドは `.route(pattern, Method.<X>, handler)` に直接転送します。`Head`、`Options`、`Trace`、または `Connect` には `.route(...)` を使用してください。
+- 同じ `(pattern, method)` に対して 2 つ目のハンドラを登録すると、以前のエントリが置き換わります。
+- パスがその HTTP メソッドに対するどのハンドラとも一致しないリクエストは、ネストされたルータへ、さらに `.fallback(...)` へとフォールスルーします。一致もフォールバックもない場合、ディスパッチは `WeftError.RouteNotFound`（HTTP 404）を返します。
+- `IntoResponse` を実装するカスタムエラーを返すハンドラは `into_route_result` 経由でルータ境界にてレスポンスを描画する一方、`WeftError` バリアント（`WeftError.Timeout` など）は外側のミドルウェアが分類できるよう `Result.Err(WeftError)` として伝播します。
 
-既存のメソッドとパスに対してハンドラを登録すると、そのエントリが置き換えられます。一致するメソッドのエントリがないリクエストは、ネストされたルータおよび設定されたフォールバックへと進みます。一致もフォールバックもない場合、ディスパッチは `WeftError.RouteNotFound` を返します。
+:::note{title="macOS ネイティブディスパッチに関する注記"}
+macOS 上では、カスタム `IntoResponse` エラーを返す複数の異なるハンドラを登録してディスパッチするネイティブ AOT バイナリが現在セグメンテーションフォールトに遭遇する場合があります。インタプリタはこれらのディスパッチを問題なく実行します。
+:::
 
-ハンドラは `IntoResponse` を実装する独自のエラー型を返すことができます。デフォルトでは、ルータはその実装によって生成されたレスポンス（ステータスおよびボディを含む）を返します。`WeftError.Timeout` を返すハンドラは、ディスパッチ呼び出し元のためにそのエラーを保持します。macOS では、そのようなハンドラを複数登録してディスパッチするネイティブプログラムがセグメンテーション違反で終了する場合があります。インタプリタは個別のレスポンスを返します。
-
-## ネスト — `.nest()` {#nesting-nest}
+## サブルータのネスト（`.nest()`） {#nesting-sub-routers-nest}
 
 ```verum
-let api_v1 = Router.new()
-    .get("/users",      list_users_v1)
-    .post("/users",     create_user_v1);
-
-let api_v2 = Router.new()
-    .get("/users",      list_users_v2)
-    .post("/users",     create_user_v2);
-
-let app = Router.new()
-    .nest("/api/v1", api_v1)
-    .nest("/api/v2", api_v2)
-    .fallback(static_fallback);
+public fn nest(mut self, prefix: Text, inner: Router) -> Router;
 ```
 
-パスプレフィックスは内部ルータがリクエストを受け取る前に**除去**されます。したがって `list_users_v1` にはパスが `/users` として見え、内部パターンと一致します。
-
-ネストの登録順序は重要です。一致した**最初の**ネストプレフィックスが優先されます。最初にメインツリーがチェックされ、ネストされたルータはメインで不一致の場合にのみ実行されます。最後にどのツリーにも一致しない場合、`.fallback` が実行されます。
-
-ネストされたプレフィックスは次の条件を満たす必要があります。
-
-- `/` で始まること、
-- `/` で終わらないこと（特別なケースであるルート `/` を除く）。
-
-`/api/v1/` は登録時に `/api/v1` に正規化されます。
-
-## フォールバック — `.fallback()` {#fallback-fallback}
+`.nest(prefix, inner)` は別の **`Router`** を `prefix` の下にマウントし、`inner` へディスパッチする前に `req.path` から `prefix` を取り除きます。
 
 ```verum
-public fn fallback<H: Handler + 'static>(mut self, handler: H) -> Router
-```
+mount core.net.weft.router.{Router};
 
-どのルートにも一致しない場合のキャッチオールです。典型的な使用例は次のとおりです。
+fn build_versioned_api() -> Router {
+    let api_v1 = Router.new()
+        .get("/users",  list_users_v1)
+        .post("/users", create_user_v1);
 
-```verum
-let app = Router.new()
-    .get("/", index)
-    .nest("/api", api_router)
-    .fallback(serve_static);  // 最終手段: 静的ファイルの配信を試みる
-```
+    let api_v2 = Router.new()
+        .get("/users",  list_users_v2)
+        .post("/users", create_user_v2);
 
-`.fallback` がない場合、一致しないリクエストは `WeftError.RouteNotFound` を受け取り、404 Not Found としてレンダリングされます。
-
-## レイヤーのアタッチ {#layer-attachment}
-
-Router 自体が `Handler` であるため、次のように合成できます。
-
-```verum
-// `layer` は `Router` ではなく `ServiceBuilder` に属します — ルータが
-// 最内部のサービスであり、ビルダーがそれをラップします。`core/net/weft/service.vr`
-// (`ServiceBuilder.new / layer / build`) および `core/net/weft/timeout.vr` の
-// 動作例で確認済みです。
-let router = Router.new()
-    .get("/", index);
-
-let app = ServiceBuilder.new(router)
-    .layer(TracingLayer.new())     // 最も外側が先; ルータ全体をラップ
-    .layer(TimeoutLayer.ms(5000))
-    .layer(RateLimitLayer.new(1000, 100))    // rps, burst
-    .build();
-```
-
-**個別のサブルータに対して**レイヤーを適用することもできます。
-
-```verum
-let admin_router = Router.new()
-    .get("/dashboard", admin_dashboard);
-
-let admin = ServiceBuilder.new(admin_router)
-    // `jwt` または `mtls` を使用; `admin_only` は存在しません —
-    // スコープの限定はレイヤーではなく下の `nest` で行います。
-    .layer(SpiffeAuthLayer.jwt(admin_secret()))
-    .build();
-
-let routes = Router.new()
-    .nest("/admin", admin)        // 認証は /admin/* にのみ適用
-    .nest("/api", public_api);
-
-let app = ServiceBuilder.new(routes)
-    .layer(TracingLayer.new())    // トレーシングはすべてに適用
-    .build();
-```
-
-## `match_request` — 直接マッチング API {#matchrequest-direct-matching-api}
-
-```verum
-public fn match_request(&self, req: &mut WeftRequest)
-    -> Maybe<&RouteHandler>
-```
-
-マッチングに成功すると `req.path_params` が設定され、ルータに登録された `RouteHandler` を借用します。その `Handler.handle` メソッドは `Result<Response, WeftError>` を返します。
-
-## 篩型ルート {#refinement-typed-routes}
-
-目玉となる機能です。ルートはそのパラメータに型レベルの制約を宣言でき、コンパイラは型チェック時にハンドラシグネチャが URL パターンと互換性があることを証明します。
-
-```verum
-type ValidApiVersion is Text where |s| {
-    s == "v1" || s == "v2" || s == "v3"
-};
-
-type UserId is Int where |n| { n >= 1 && n <= 1_000_000_000 };
-
-async fn get_user(
-    PathParam(version): PathParam<ValidApiVersion>,
-    PathParam(id): PathParam<UserId>,
-) -> Json<User> {
-    // SMT はすでに以下を証明済みです: version は v1/v2/v3 のいずれか、
-    // id は [1, 10^9] の範囲内。防御的チェックは証明可能に不要です。
-}
-
-let app = Router.new()
-    .route("/api/:version/users/:id", Method.Get, get_user);
-```
-
-`ValidApiVersion` を更新して `"v4"` を追加し忘れた場合、ルート `/api/v4/users/42` は 400（篩違反）を返します。`/api/:version/users/:id` に対して `PathParam<DifferentRefinement>` を期待するハンドラを登録すると、コンパイラは SMT によって導出された反例とともに登録を拒否します。
-
-これが**単調篩合成（monotonic refinement composition）**ルールです。
-
-1. **狭小化（Narrowing）**: ハンドラパラメータ `P` は、`Q ⊆ P`（SMT が含意を証明）である場合にのみエクストラクタ値 `Q` を受け入れます。
-2. **広域化（Widening）**: 明示的な `refinement_cast` なしでは禁止されています（レガシー相互運用向けのまれなケース）。
-3. **チェーン**: エクストラクタ → ミドルウェアによる狭小化 → ハンドラパラメータ — SMT がチェーンを走査します。
-4. **SMT バジェット**: 各証明義務には `@verify` タイムアウトがあります（デフォルトは `static` モードで 200 ms、`fast` モードで 20 ms、`thorough` モードで 5 s）。
-5. **キャッシュ**: 結果はメモ化されるため、繰り返しビルドでは証明が再利用されます。
-
-言語の篩システムとルータの橋渡しについては [refined_routes](./refined_routes) を参照してください。
-
-## コンパイル時決定木 {#compile-time-decision-tree}
-
-将来の拡張として、ルータのパターンセットは `meta fn` を介してコンパイル時に静的決定木へと変換されます。その結果はジャンプテーブルへとコンパイルされる定数 `dispatch` 関数となり、実行時のハッシュマップ検索もリクエストごとのアロケーションもゼロになります。
-
-```verum
-@const
-fn build_router(routes: List<RouteSpec>) -> CompiledRouter {
-    // 曖昧性について SMT チェック済み。出力は静的ディスパッチ木。
-}
-
-meta fn expand_router_macro(input: tt) -> TokenStream
-    using [AstAccess, TypeInfo, CompileDiag]
-{
-    let routes = parse_route_list(input)?;
-    verify_no_ambiguities(&routes)?;       // SMT: 重複するパターンがあるか？
-    verify_handler_signatures(&routes)?;   // SMT: エクストラクタがルート篩の上位集合か？
-    let static_table = build_router(routes);
-    quote {
-        const COMPILED_ROUTER: CompiledRouter = ${lift(static_table)};
-        fn dispatch(req: Request) -> Response { COMPILED_ROUTER.dispatch(req) }
-    }
+    Router.new()
+        .nest("/api/v1", api_v1)
+        .nest("/api/v2", api_v2)
+        .fallback(static_fallback)
 }
 ```
 
-コンパイル時のルートコンパイルは現在実装されておらず、実行時のルーティングには上記の基数木が使用されます。
+- `prefix` は `/` で始まる必要があります。`/api/v1/` のような末尾のスラッシュは登録時に `/api/v1` に正規化されます。
+- ディスパッチ順序は、まずメインの基数木、次に登録順のネストされたルータ（最初に一致したプレフィックスが採用されます）、最後に `.fallback(...)` です。
 
-## ステータス {#status}
+## フォールバックハンドラ（`.fallback()`） {#fallback-handlers-fallback}
 
-- **実装**: 完了（基数木、ネスト、フォールバック、レイヤー）。
-- **適合性**: `router_basic` および `router_nest` テストが合格。
-- **コンパイル時ディスパッチ**: コンパイル済みディスパッチ木は未実装です。
-- **パフォーマンス**: ルックアップは基数木に従い、一致したパスセグメントに依存します。この API リファレンスでは、移植可能なレイテンシ上限は定められていません。
+```verum
+public fn fallback<H: Handler>(mut self, handler: H) -> Router;
+```
 
-## 関連ドキュメント {#related-documentation}
+メインツリーにもネストされたどのルータにも一致しなかった場合に呼び出されるキャッチオールハンドラを登録します。フォールバックがない場合、一致しないリクエストは `WeftError.RouteNotFound` を返します。
 
-- [ハンドラとエクストラクタ](./handler)
+## ミドルウェアレイヤーの接続 {#attaching-middleware-layers}
+
+ミドルウェアレイヤーは `Router` 上のメソッドではなく、`ServiceBuilder` を通じて（各レイヤーを参照 `&L` で渡して）接続します。
+
+```verum
+mount core.net.weft.router.{Router};
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.tracing.{TracingLayer};
+mount core.net.weft.timeout.{TimeoutLayer};
+mount core.net.weft.backpressure.{RateLimitLayer};
+
+fn build_app() {
+    let router = Router.new()
+        .get("/", index);
+
+    let tracing = TracingLayer.new();
+    let timeout = TimeoutLayer.ms(5_000);
+    let rate_limit = RateLimitLayer.new(1_000, 100);
+
+    let _app = ServiceBuilder.new(router)
+        .layer(&tracing)
+        .layer(&timeout)
+        .layer(&rate_limit)
+        .build();
+}
+```
+
+### サブツリーへのミドルウェアのスコープ限定 {#scoping-middleware-to-a-sub-tree}
+
+`Router.nest(prefix, inner)` は（任意のラップ済み `Handler` ではなく）`inner: Router` を要求するため、ルートスコープのミドルウェアを接続するには、サブルータに登録する前に個別のハンドラをラップするか、ルータ全体にレイヤーを適用してミドルウェアレイヤー内でパスを確認してください。
+
+```verum
+mount core.net.weft.router.{Router};
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.spiffe.{SpiffeAuthLayer};
+mount core.net.weft.tracing.{TracingLayer};
+
+fn build_scoped_app<P: core.net.weft.spiffe.TrustBundleProvider>(bundles: P) {
+    let auth = SpiffeAuthLayer.jwt(bundles);
+
+    // 管理ハンドラを直接ラップし、管理用 Router 内にマウントする。
+    let protected_dashboard = ServiceBuilder.new(AdminDashboardHandler)
+        .layer(&auth)
+        .build();
+
+    let admin_router = Router.new()
+        .get("/dashboard", protected_dashboard);
+
+    let routes = Router.new()
+        .nest("/admin", admin_router)
+        .nest("/api", public_api_router());
+
+    let tracing = TracingLayer.new();
+    let _app = ServiceBuilder.new(routes)
+        .layer(&tracing)
+        .build();
+}
+```
+
+## 直接マッチング（`match_request`） {#direct-matching-matchrequest}
+
+```verum
+public fn match_request(&self, req: &mut WeftRequest) -> Maybe<&RouteHandler>;
+```
+
+一致時に `req.path_params` を設定し、登録された `RouteHandler`（その `Handler.handle` は `Result<Response, WeftError>` を返す）を借用します。
+
+## キャプチャされたパスパラメータの検証 {#validating-captured-path-parameters}
+
+ハンドラは `req: WeftRequest` を受け取り、`req.path_param(...)` / `core.net.weft.handler.{path_text, path_int}` または [`core.net.weft.refined_routes`](./refined_routes) の述語検査付きエクストラクタ `refined_path_int` と `refined_path_text` を使用してパスキャプチャを明示的に検証します。無効なパラメータは `ExtractRejection` を返し、HTTP `400 Bad Request` として描画されます。
+
+## 関連項目 {#see-also}
+
+- [Handler と FromRequest エクストラクタ](./handler)
+- [パスパラメータの検証（`refined_routes`）](./refined_routes)
 - [Service / Layer / ServiceBuilder](./service)
-- [篩型ルート](./refined_routes)
-- [リスナー](./listener)
+- [Listener](./listener)

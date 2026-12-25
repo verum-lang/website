@@ -4,7 +4,7 @@ title: 标准库概览
 description: "统一连贯的 Verum 标准库——按 9 环依赖层次组织的 53 个核心模块、快速任务索引、语义类型与运行时可用性。"
 locale: "zh"
 canonicalId: "stdlib/overview"
-canonicalSha256: "e7fc2eed554f78f4"
+canonicalSha256: "0e42e13cea911355"
 slug: "/zh/docs/stdlib/overview"
 ---
 
@@ -18,8 +18,8 @@ Verum 没有沿分配器边界拆分库，而是按 `@cfg(runtime = "...")` 运�
 mount core.time.Duration;
 
 fn main() {
-    // 语言基础词汇（Maybe、Result、List、Map、Set、Text、Heap、print、assert）
-    // 会通过 core.prelude 自动引入。
+    // 语言基础词汇（Maybe、Result、List、Map、Set、Text、Heap、assert）
+    // 会通过 core.prelude 自动引入；`print` 是编译器内置函数。
     let mut tags: List<Text> = List.new();
     tags.push("systems".clone());
     tags.push("verified".clone());
@@ -65,7 +65,7 @@ fn main() {
 | --- | --- |
 | [`core.base`](/zh/docs/stdlib/base) | `Maybe`、`Result`、`Ordering`、`Iterator`、运算符与能力协议、`Heap`、`Shared`、`Cow`、`Cell`/`RefCell`、`panic`/`assert`、`env`、`serde`、`semver`、`glob`、`retry` |
 | [`core.collections`](/zh/docs/stdlib/collections) | `List`、`Map`、`Set`、`Deque`、`BTreeMap`、`BTreeSet`、`BinaryHeap`、`LruCache`、`BloomFilter`、`Graph` |
-| [`core.text`](/zh/docs/stdlib/text) | UTF-8 `Text`、`Char`、`TextBuilder`、格式化、纯 Verum `Regex`、标签字面量、大小写折叠、精确数值（[`Decimal`](/zh/docs/stdlib/decimal)、`BigInt`、`BigDecimal`、`Rational`） |
+| [`core.text`](/zh/docs/stdlib/text) | UTF-8 `Text`、`Char`、`TextBuilder`、格式化、纯 Verum `Regex`、标签字面量、大小写折叠、精确数值（[`Decimal`](/zh/docs/stdlib/decimal)、`BigInt`、`BigDecimal`、`Rational`、`modular`） |
 | [`core.mem`](/zh/docs/stdlib/mem) | CBGR（基于能力与代际的引用）分配器、32 字节 `AllocationHeader`、`ThinRef`/`FatRef`、能力（capabilities）、代际（epochs）、险象指针（hazard pointers）、区域（arenas） |
 | [`core.intrinsics`](/zh/docs/stdlib/intrinsics) | 编译器内建函数：算术、位运算、浮点、内存、原子操作、SIMD、运行时以及 `@llvm_only` 架构专用底层操作 |
 
@@ -165,7 +165,7 @@ fn main() {
 | 模块 | 用途 |
 | --- | --- |
 | [`core.types`](/zh/docs/stdlib/types) | 多态种类（polymorphic kinds）、定量类型论（QTT）与双层类型论（2LTT） |
-| [`core.logic`](/zh/docs/stdlib/logic) | 模态（Kripke）逻辑与线性逻辑内核 |
+| [`core.logic`](/zh/docs/stdlib/logic) | 模态（Kripke）、线性与分离逻辑内核 |
 | [`core.concurrency`](/zh/docs/stdlib/concurrency) | 类型化并发模型：π-演算进程与会话类型 |
 | [`core.control`](/zh/docs/stdlib/control) | 定界续延（`shift` / `reset`） |
 | [`core.eval`](/zh/docs/stdlib/eval) | 按值推入调用（Call-by-push-value, CBPV）项代数 |
@@ -173,8 +173,8 @@ fn main() {
 | [`core.theory_interop`](/zh/docs/stdlib/theory-interop) | 理论注册表、Kan 扩张翻译、下降一致性审计与 JSON-RPC 互换协议 |
 
 :::info{title="关于 core.prelude 与 core/target"}
-- **`core.prelude`** 内联定义在 `core/mod.vr` 中，并自动导入到每个 Verum 模块中（除非使用 `@no_implicit_prelude` 抑制）。它遵循严格的**语言包含律**：仅重导出语法、类型检查器以及 `@derive(...)` 所必需的条目（`Maybe`、`Result`、`Ordering`、核心协议/运算符/错误、`Iterator` 模型与范围构造器、`panic`/`assert` 辅助函数、`Heap`/`Shared`/`Cow`/`Cell`/`RefCell`、基础类型方法、强制类型转换、`Text`、`format_debug`/`format_debug_text`，以及直接来自其 Ring 0 定义模块的 `List`/`Map`/`Set`）。诸如 `io`、`sync`、`time`、`math` 与标准 `context` 服务等库始终需要显式挂载。
-- **`core/target/`** 用于存放本地构建与审计产物，并非标准库模块。
+- **`core.prelude`** 内联定义在 `core/mod.vr` 中，并自动导入到每个 Verum 模块中（除非使用 `@no_implicit_prelude` 抑制）。它遵循严格的**语言包含律**：仅重导出语法、类型检查器以及 `@derive(...)` 所必需的条目（`Maybe`、`Result`、`Ordering`、核心协议/运算符/错误、`Iterator` 模型与范围构造器、`panic`/`assert` 辅助函数、`Heap`/`Shared`/`Cow`/`Cell`/`RefCell`、基础类型方法、强制类型转换、`Text`、`format_debug`/`format_debug_text`，以及直接来自其 Ring 0 定义模块的 `List`/`Map`/`Set`）。`print` 是编译器内置函数而非 prelude 重导出项，而诸如 `io`、`sync`、`time`、`math` 与标准 `context` 服务等库始终需要显式挂载。
+- **`target`** 在 `core/rings.toml` 中被分配到 Ring 1，用于平台目标描述符；而磁盘上的 `core/target/` 目录用于存放本地构建与审计产物，并非公开发布的顶层标准库模块。
 :::
 
 ## 分层架构 {#layered-architecture}
@@ -189,24 +189,25 @@ python3 scripts/ci/check_core_rings.py
 
 | 环（Ring） | 层名称 | 成员（`core/rings.toml`） |
 | --- | --- | --- |
-| **0** | `primitive` *（内聚层）* | `base`, `types`, `intrinsics`, `collections.{list, map, set}`, `text.text` |
+| **0** | `primitive` *（内聚层）* | `base`, `types`, `intrinsics`, `collections.{list, map, set, slice}`, `text.{text, char, binary64}` |
 | **0.5** | `contract` | `context.random`, `base.serde` |
-| **1** | `platform` *（内聚层）* | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` |
+| **1** | `platform` *（内聚层）* | `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` |
 | **1.5** | `byte-primitive` | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.{hkdf, pbkdf2}`, `security.cipher`, `security.aead` |
-| **2** | `data` | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `id`, `math.frameworks.msfs.key_symbols`, `base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
-| **3** | `runtime` | `async`, `concurrency`, `runtime` (including `runtime.thread`, `runtime.pool`), `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.{distributed, random_vec, stack_model}`, `theory_interop.coord` |
+| **2** | `data` | `collections`, `text`, `encoding`, `math`, `simd.bytes`, `logic`, `io`, `time`, `sync`, `net.url`, `sys.interrupt`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
+| **3** | `runtime` | `async`, `concurrency`, `runtime` (including `runtime.thread`, `runtime.pool`), `context`, `control`, `tracing`, `metrics`, `signal`, `sys.signal`, `cache`, `action`, `eval`, `math.{distributed, random_vec, stack_model}`, `theory_interop.coord` |
 | **4** | `language-services` | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` |
-| **5** | `domain` | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop`, `math.{frameworks, foundations}`, `cache.adapters` |
+| **5** | `domain` | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `math.{frameworks, foundations}`, `cache.adapters`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop` |
 | **5.5** | `integration-client` | `security.spiffe.workload_api`, `security.x509.{crl_client, ocsp_client, verifier}`, `security.{sigstore, tuf, oidc, transparency_log, secrets}`, `mesh.xds.client`, `mesh.k8s` |
 
 **环律（ring law）：**位于环 *N* 的模块只能依赖严格低于 *N* 的环。其中两个环被标记为*内聚层（cohesive）*，因为其内部的相互依赖属于本质耦合而非意外耦合：在 Ring 0 中，`Maybe` ↔ `Result` 与 `base` ↔ `intrinsics` / `collections.list` 共同构成不可分割的语言基础词汇；在 Ring 1 中，由 futex 支撑的 `sync.atomic` 调用 `sys`，而 `sys` 初始化会使用原子操作，同时 `intrinsics.lowlevel` 读取 `sys` CPU 特性表，而 `sys` 又构建在内建函数之上。
 
-**分层位置遵循实测依赖关系，而非主题分类：**
+**分层位置遵循实际依赖边，而非主题分类：**
 
-- **位于 Ring 0 的语言词汇：**`collections.{list, map, set}` 与 `text.text` 位于 Ring 0，因为 `base` 与 prelude 直接依赖它们；而 `collections` 的其余部分（B 树、双端队列、LRU 缓存、布隆过滤器）和 `text`（正则表达式、格式化器）则留在 Ring 2。
+- **位于 Ring 0 的语言词汇：**`collections.{list, map, set, slice}` 与 `text.{text, char, binary64}` 位于 Ring 0，因为 `base` 与 prelude 直接依赖它们；而 `collections` 的其余部分（B 树、双端队列、LRU 缓存、布隆过滤器）和 `text`（正则表达式、格式化器）则留在 Ring 2。
 - **位于 Ring 0.5 的无依赖契约：**`context.random` 与 `base.serde` 仅基于 Ring 0 类型声明协议与 `context` 签名，从而使 Ring 2 的数学与编码模块无需向上依赖 Ring 3 服务即可引用它们。
+- **位于 Ring 1 的平台边界：**`sys`、`mem`、`target`、`sync.atomic`、`intrinsics.lowlevel`、可移植 `simd`、值级 `net.addr` 与 `base.env` 共同构成操作系统与硬件边界；更高层的字节扫描 `simd.bytes`、`net.url` 与 `sys.interrupt` 位于 Ring 2，而 `sys.signal` 位于 Ring 3。
 - **位于 Ring 1.5 的字节原语：**摘要、MAC、熵源、常量时间操作、椭圆曲线、KDF（`hkdf`、`pbkdf2`）、密码与 AEAD 位于 Ring 2 与 Ring 5 之下，使 `collections`、`encoding`、`cog` 以及 TLS/QUIC 永远不必向上依赖完整的 `security` 协议栈。
-- **位于 Ring 3 的运行时服务：**`runtime.thread` 与 `runtime.pool` 与 `async`、`runtime` 一同位于 Ring 3，而网络客户端部分（`sigstore`、`tuf`、`oidc`、`secrets`、`x509` 吊销客户端、`spiffe.workload_api`、`mesh.xds.client`、`mesh.k8s`）则位于 `net` 之上的 Ring 5.5。
+- **位于 Ring 3 的运行时服务：**`runtime.thread`、`runtime.pool`、`signal` 与 `sys.signal` 与 `async`、`runtime` 一同位于 Ring 3，而网络客户端部分（`sigstore`、`tuf`、`oidc`、`secrets`、`x509` 吊销客户端、`spiffe.workload_api`、`mesh.xds.client`、`mesh.k8s`）则位于 `net` 之上的 Ring 5.5。
 
 有关完整环律、已声明例外与 CI 强制执行规则，请参阅[标准库环架构](/zh/docs/architecture/stdlib-ring-architecture)。
 
@@ -274,7 +275,7 @@ python3 scripts/ci/check_core_rings.py
 
 ### 纯 Verum 领域实现与其余部分降级 {#pure-verum-domain-implementations-and-remaining-partial-lowerings}
 
-此前以桩形式依托外部绑定的领域模块现已提供纯 Verum 实现，并直接编译进 `runtime.vbca`：
+直接编译进 `runtime.vbca` 的纯 Verum 领域实现包括：
 
 - **`core.security`**：纯 Verum 实现的 BLS12-381 双线性配对与门限签名、ML-KEM（FIPS 203）、ML-DSA（FIPS 204）、SLH-DSA / SPHINCS+（FIPS 205）、Halo2 + KZG10、STARK + FRI、SPIFFE Workload API（基于 Unix 域套接字的 gRPC/HTTP/2），以及密钥管理客户端。
 - **`core.net`**：纯 Verum 实现的 QUIC（`core.net.quic`）与 HTTP/3（`core.net.h3`、`core.net.http3`）传输协议栈、帧编解码、QPACK 以及 TLS 1.3 记录/握手层。

@@ -4,8 +4,10 @@ title: "Référence API — terminal brut"
 description: "RawTerminal, EscapeWriter, TermCapabilities, CursorShape, presse-papiers."
 locale: "fr"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "78c52bb79142897d"
+canonicalSha256: "de07b8cf3759e521"
 slug: "/fr/docs/stdlib/term/reference/api-raw"
+status: partial
+status_detail: "core-tests/term/raw/escape dispose d'une couverture partielle sous l'interpréteur ; les suites backend, capability et clipboard restent non vérifiées."
 ---
 
 # Référence API — terminal brut {#api-reference-raw-terminal}

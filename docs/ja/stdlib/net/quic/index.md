@@ -1,203 +1,177 @@
 ---
 sidebar_position: 1
 title: "core.net.quic — QUIC v1 トランスポート"
-description: "篩型による不変条件と構造化並行性ポンプアーキテクチャを備えた、RFC 9000 / 9001 / 9002 の純粋 Verum 実装。"
+description: "型付き接続フェーズ、構造化並行性ポンプ、およびプラガブルな輻輳制御を備えた RFC 9000、RFC 9001、および RFC 9002 の純粋 Verum 実装。"
+status: regression-only
+status_detail: "version、connection-ID、および error モジュールはインタプリタ下で stable であり、フレームコーデックは partial です。アンブレラ QUIC スイートは regression-only であり、残りのパケット、リカバリ、および状態機械スイートは未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "a99d31014f2a664f"
+canonicalSha256: "c0997c8d666d3e21"
 slug: "/ja/docs/stdlib/net/quic"
 ---
 
 # `core.net.quic` — QUIC v1 トランスポート {#core-net-quic-quic-v1-transport}
 
-トランスポート、暗号処理、およびリカバリ仕様を網羅する QUIC バージョン 1 の純粋 Verum 実装です。
+`core.net.quic` は、外部の C 製 QUIC ライブラリに一切依存しない Verum の純粋 Verum QUIC バージョン 1 トランスポートスタック（`core/rings.toml` における **Ring 5 — domain**）です。高水準の非同期ランタイムファサード（`QuicConnection`、`QuicListener`、`QuicStream`、`QuicConfig`）とモジュール化された sans-I/O プロトコルエンジン（`packet`、`frame`、`crypto`、`recovery`、`stream_sm`、`connection_sm`、`transport`）を組み合わせています。
+
+## 仕様との整合性 {#specification-alignment}
 
 | 仕様 | タイトル | 適用範囲 |
-|------|----------|----------|
-| [RFC 9000](https://datatracker.ietf.org/doc/html/rfc9000) | QUIC: A UDP-Based Multiplexed and Secure Transport | パケットフレーミング、ストリーム、フロー制御、パス検証、CID ローテーション |
-| [RFC 9001](https://datatracker.ietf.org/doc/html/rfc9001) | Using TLS to Secure QUIC | Initial / Handshake / 1-RTT パケット保護、鍵更新 |
-| [RFC 9002](https://datatracker.ietf.org/doc/html/rfc9002) | QUIC Loss Detection and Congestion Control | ACK 誘発パケット計上、PTO、NewReno、CUBIC、BBR |
-| [RFC 9218](https://datatracker.ietf.org/doc/html/rfc9218) | Extensible Prioritization Scheme for HTTP | `core.net.h3.priority` によって利用 |
-| [RFC 8999 §15](https://datatracker.ietf.org/doc/html/rfc8999) | Version-Independent Properties of QUIC | `version.vr` の定数と GREASE 処理 |
-
-このスタックは自己完結型です。C への依存も、組み込み関数の逃げ道もありません。
-`core.net.quic.transport` は UDP ソケットを抽象化し、`core.net.quic.connection_sm` は
-`nursery` スコープのアクタを通じて接続ごとの状態機械を駆動するため、TX、RX、および損失検出タイマーが
-接続より長く生存することはありません（Verum の構造化並行性ルール、spec §4.4）。
+| --- | --- | --- |
+| [RFC 9000](https://datatracker.ietf.org/doc/html/rfc9000) | QUIC: A UDP-Based Multiplexed and Secure Transport | パケットフレーミング、ストリーム、フロー制御、パス検証、CID ローテーション、アイドルタイムアウト |
+| [RFC 9001](https://datatracker.ietf.org/doc/html/rfc9001) | Using TLS to Secure QUIC | Initial / Handshake / 1-RTT パケット保護、ヘッダ保護、鍵更新 |
+| [RFC 9002](https://datatracker.ietf.org/doc/html/rfc9002) | QUIC Loss Detection and Congestion Control | ACK 誘発パケット計上、RTT 推定器、PTO、NewReno、ペーサー |
+| [RFC 9221](https://datatracker.ietf.org/doc/html/rfc9221) | Unreliable Datagram Extension to QUIC | `DATAGRAM` フレーム（`0x30`/`0x31`）および `max_datagram_frame_size` |
+| [RFC 9438](https://datatracker.ietf.org/doc/html/rfc9438) | CUBIC for Fast Long-Distance Networks | `Cubic` 輻輳制御器 |
+| [RFC 8899](https://datatracker.ietf.org/doc/html/rfc8899) | Packetization Layer Path MTU Discovery | `PmtuTracker` DPLPMTUD 状態機械 |
+| [RFC 8999 §15](https://datatracker.ietf.org/doc/html/rfc8999) | Version-Independent Properties of QUIC | `version` 定数および GREASE 処理 |
 
 ## モジュールマップ {#module-map}
 
-モジュールは RFC のセクション境界ごとに構成されています。各モジュールには
-[不変条件バジェット](#refinement-contracts) が設けられています。型システムが安全性特性を
-表現できる場合、篩型によってそれを表現します。これらの列はコンパイル済みの `verum verify`
-解除ポインタに対応しています。
-
-| 関心事 | モジュール | 主要な型 |
-|--------|------------|----------|
-| バージョニング | `core.net.quic.version` | `VERSION_1`, `VERSION_2`, `is_supported`, `is_greased` |
-| 接続 ID | `core.net.quic.connection_id` | `ConnectionId { bytes: [Byte; ≤ 20] }`, `CidError` |
-| CID プール | `core.net.quic.cid_pool` | `CidPool`, `CidIssuer`, NEW/RETIRE 処理系 |
-| パケット層 | `core.net.quic.packet` | `LongHeader`, `LongBody`, `ShortHeader`, `parse_long`, `parse_short` |
-| フレームコーデック | `core.net.quic.frame` | `Frame`（27 バリアント）, `decode_frame`, `encode_frame` |
-| ACK 範囲 | `core.net.quic.ack_ranges` | `AckRanges{ranges: List<Range> refined}` — 非重複・降順 |
-| トランスポートパラメータ | `core.net.quic.transport_params` | `TransportParams` (RFC §18), `encode`, `decode` |
+| 関心事 | モジュール | 主な型と関数 |
+| --- | --- | --- |
+| ランタイムハンドル | `core.net.quic.{connection, stream}` | `QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`, `ConnectionEvent`, `StreamDirection` |
+| エラー | `core.net.quic.error` | `QuicError`, `TransportErrorCode`, `ApplicationErrorCode` |
+| バージョニング | `core.net.quic.version` | `VERSION_1`, `VERSION_2`, `VERSION_NEGOTIATION`, `is_supported`, `is_greased` |
+| 接続 ID | `core.net.quic.connection_id` | `ConnectionId`, `MAX_CID_LEN`, `CidError` |
+| CID プール | `core.net.quic.cid_pool` | `CidPool`, `CidEntry`, `CidIssuer`, `CidPoolError` |
+| ロードバランサ CID | `core.net.quic.lb_cid` | `LbCidProfile`, `LbConfig`, `CidGenerator`, `CidDecoder`, `LbCidError`（QUIC-LB ルーティング） |
+| パケット層 | `core.net.quic.packet` | `Packet`, `LongHeader`, `LongBody`, `ShortHeader`, `parse_long`, `parse_short` |
+| フレームコーデック | `core.net.quic.frame` | `QuicFrame`（24 バリアント）, `decode_frame`, `encode_frame`, `decode_all_frames` |
+| ACK 範囲 | `core.net.quic.ack_ranges` | `AckRanges`（非重複、狭義降順、ギャップ ≥ 2） |
+| トランスポートパラメータ | `core.net.quic.transport_params` | `TransportParams`, `PreferredAddress`, `encode`, `decode`, `bounds_ok` |
 | 暗号処理 | `core.net.quic.crypto` | Initial/Handshake/1-RTT AEAD、ヘッダ保護、Retry 整合性タグ |
-| パス検証 | `core.net.quic.path` | `PathManager`, PATH_CHALLENGE / PATH_RESPONSE、増幅攻撃防止 |
-| パススケジューリング | `core.net.quic.multipath` | `PathSet`, `PathId`, `WeightedScheduler` |
+| パス検証 | `core.net.quic.path` | `PathManager`, `PATH_CHALLENGE`/`PATH_RESPONSE`, 増幅防止（anti-amplification） |
+| パス MTU 探索 | `core.net.quic.path_mtu` | `PmtuTracker`, `PmtuState`, `BASE_PLPMTU`, `ETHERNET_PLPMTU`, `MAX_PLPMTU` |
+| マルチパススケジューリング | `core.net.quic.multipath` | `PathSet`, `PathId`, `PerPathState`, `MultipathScheduler`, `WeightedScheduler`, `LowestRttScheduler` |
 | ストリーム状態機械 | `core.net.quic.stream_sm` | `SendStream`, `RecvStream`, `ConnFlowControl` |
-| 接続 SM | `core.net.quic.connection_sm` | 型付けされたフェーズ (`Initial → Handshake → OneRtt → Closing`) |
-| ステートレスリセット | `core.net.quic.stateless_reset` | `StatelessResetKey`, `ResetTokenSet` |
-| 損失とリカバリ | `core.net.quic.recovery` | `LossDetector`, RTT サンプリング、PTO スケジューリング |
-| 輻輳制御 | `core.net.quic.recovery.cc.{new_reno,cubic,bbr}` | `CongestionCtrl` プロトコル + 3 つの具象アルゴリズム |
-| 鍵更新 (RFC 9001 §6) | `core.net.quic.key_update` | `KeyUpdateSm`, 機密性／整合性上限 |
+| 接続状態機械 | `core.net.quic.connection_sm` | 型付きフェーズ（`Initial` → `Handshake` → `OneRtt` → `Closing` / `Draining`）, `HandshakeDriver`, `tx`, `rx`, `coalesce`, `retry` |
+| ステートレスリセット | `core.net.quic.stateless_reset` | `StatelessResetKey`, `ResetTokenSet`, `build_stateless_reset`, `try_match_stateless_reset` |
+| 損失とリカバリ | `core.net.quic.recovery` | `LossDetection`, `RttEstimator`, `PnSpace`, `PnSpaceKind` |
+| 輻輳制御 | `core.net.quic.recovery.cc.{new_reno, cubic, bbr}` | `CongestionCtrl` プロトコル + `NewReno`, `Cubic`, `Bbr` |
+| 鍵更新 (RFC 9001 §6) | `core.net.quic.key_update` | `KeyUpdateSm`, `KeyUpdateError`, `confidentiality_limit`, `integrity_limit` |
 | ペーサー (RFC 9002 §7.7) | `core.net.quic.pacer` | トークンバケット `Pacer`, `PacerDecision` |
-| アイドルタイマー (§10.1) | `core.net.quic.idle_timeout` | `IdleTimeoutTracker` |
-| アドレストークン (§8.1.3) | `core.net.quic.address_token` | 不透明 `Token`、AES-GCM 封緘 |
-| トランスポート / UDP ポンプ | `core.net.quic.transport` | `UdpTransport`, `SimNetwork`, `ConnectionPump` |
-| 高水準ファサード | `core.net.quic.api` | `QuicClient`, `QuicServer`, ユーザー向けビルダー |
-| オブザーバビリティ | `core.net.quic.stats`, `core.net.quic.stats_prometheus` | カウンタ、エクスポジション形式 |
+| アイドルタイマー (RFC 9000 §10.1) | `core.net.quic.idle_timeout` | `IdleTimeoutTracker`, `TickResult`, `IdleTimeoutError` |
+| アドレストークン (RFC 9000 §8.1.3) | `core.net.quic.address_token` | `AddressTokenKey`, `QuicTokenKind`, `TokenPlaintext`, `issue`, `verify` |
+| トランスポート / UDP ポンプ | `core.net.quic.transport` | `UdpTransport`, `RealUdpTransport`, `SimNetwork`, `ConnectionPump`, `ServerListener`, `batch_io` |
+| 高水準ファサード | `core.net.quic.api` | `QuicClient`, `QuicServer`, `QuicClientOptions`, `QuicApiStream`, `QuicSendStream`, `QuicRecvStream` |
+| 可観測性 | `core.net.quic.{stats, stats_prometheus}` | `QuicStats`, `EndpointStats`, `render_connection`, `render_endpoint` |
 
-`WeightedScheduler.next_path(&paths)` は `Maybe<PathId>` を返します。重みに対する過去の選択回数の
-比率が最も低い適格パスを選択します。同率の場合はパスの順序に従います。共有スケジューラは、
-次の呼び出しがパスを選択する前に各選択をカウントします。退役済みパスおよび重みがゼロのパスは
-スキップされます。適格なパスが空の場合は `Maybe.None` を返します。
+`WeightedScheduler.next_path(&paths)` は `Maybe<PathId>` を返し、重みに対する過去の選択回数の比率が最も低い適格パスを選択します（同率の場合はパス順に従います）。リタイア済みパスおよび重みがゼロのパスはスキップされ、適格集合が空の場合は `Maybe.None` を返します。
 
 ## アーキテクチャ {#architecture}
 
-接続ごとに、QUIC は 3 つの並行する関心事を実行します。純粋 Verum ポンプはそれらを単一の
-`nursery` スコープ内の協調アクタとしてモデル化しています。他に接続より長く生存できるものは
-存在し得ず、それによって構造化並行性の証明が成立します。
+各接続は、どのタスクも接続より長く生存しないよう、構造化並行性の `nursery` スコープ内で 3 つの協調タスク — TX パケット組み立てとペーシング、RX パケット復号とフレームディスパッチ、および損失検出／PTO タイミング — を協調させます：
 
 ```text
-┌──────────────────────── QuicConnection<Established> ───────────────────────┐
+┌──────────────────────── QuicConnection<OneRtt> ────────────────────────────┐
 │                                                                             │
 │                    ┌─────────────────────┐                                  │
-│                    │ 損失検出タイマー     │◀─── PTO / OnAck コールバック      │
+│                    │ 損失検出タイマー     │<─── PTO / OnAck コールバック      │
 │                    └──────────┬──────────┘                                  │
-│                               │                                              │
-│                               ▼                                              │
-│    アプリ書き込み ──▶ ┌─────────────────┐ ペーシング ┌───────────────┐      │
-│                       │ TX: ポンプ       │───────────▶│ UdpTransport   │      │
-│                       │ ┌─ coalesce ─────│            │ .send(dgram)   │      │
-│                       │ ├─ ヘッダ保護    │            └───────────────┘      │
-│                       │ ├─ AEAD seal     │                                   │
-│                       │ └─ build_packet  │            ┌───────────────┐      │
-│                       └─────────────────┘            │ UdpTransport   │      │
-│                                                      │ .recv()        │      │
-│                                                      └───────┬───────┘      │
-│                                                              │               │
-│                    ┌─────────────────┐                       │               │
-│    アプリ読み取り ◀──│ RX: ポンプ       │◀─── データグラム ────┘               │
-│                    │ ┌─ ヘッダ解除    │                                      │
-│                    │ ├─ AEAD open     │                                      │
-│                    │ ├─ フレームデコード│                                     │
-│                    │ └─ SM ディスパッチ│                                      │
+│                               v                                             │
+│    app writes ──> ┌─────────────────┐   pacing   ┌───────────────┐          │
+│                   │  TX: ポンプ      │──────────> │ UdpTransport  │          │
+│                   │  - coalesce     │            │ .send(dgram)  │          │
+│                   │  - header prot. │            └───────────────┘          │
+│                   │  - AEAD seal    │                                       │
+│                   │  - build_packet │            ┌───────────────┐          │
+│                   └─────────────────┘            │ UdpTransport  │          │
+│                                                  │ .recv()       │          │
+│                    ┌─────────────────┐           └───────┬───────┘          │
+│    app reads <───  │  RX: ポンプ      │<─── datagram ─────┘                  │
+│                    │  - header open  │                                      │
+│                    │  - AEAD open    │                                      │
+│                    │  - frame decode │                                      │
+│                    │  - SM dispatch  │                                      │
 │                    └────────┬────────┘                                      │
-│                             │                                                │
-│                             ▼                                                │
-│          接続 SM（型付き） ──▶ ストリーム FC ──▶ {MAX_DATA, MAX_STREAM_DATA} │
-│                                                                              │
-└──────────────────────────────────────────────────────────────────────────────┘
+│                             v                                               │
+│          Connection SM (型付き) ──> ストリーム FC ──> {MAX_DATA, MAX_STREAM_DATA}│
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-3 つの設計上の約束事がすべての層を形作っています。
+3 つの設計上のコミットメントがすべての層を形作っています：
 
-1. **篩型による不変条件:** 機械的に検証可能な箇所はすべて篩型で表現します（§4.6 ACK 範囲、
-   §8.1.3 増幅攻撃防止、§5.1.1 アクティブ CID 上限、RFC 9002 §7.2 cwnd 下限）。
-   違反はピア側ではなくコンストラクタで失敗します。
-2. **型付けされたフェーズ遷移:** （`Initial → Handshake → OneRtt → Closing`）を接続状態機械の
-   型パラメータとしてエンコードしているため、ハンドシェイク完了前に 1-RTT フレームを送信することは
-   コンパイラによって禁止されます。
-3. **単一 `nursery` 外での共有ミュータブル状態の排除:** TX キュー、RX ディスパッチャ、および
-   損失検出タイマーは接続スコープ内の兄弟であり、接続のキャンセルにより 3 つすべてがアトミックに
-   キャンセルされます。
+1. **検査済みプロトコル不変条件** — コンストラクタと状態遷移は ACK 範囲の非交和性（`AckRanges`）、増幅防止制限（パス検証前は `sent <= 3 * received`）、アクティブ CID 上限（`CidPool`）、NewReno 最小輻輳ウィンドウ（`2 * MAX_DATAGRAM_SIZE`）、および RFC 9000 §18.2 トランスポートパラメータ境界を強制します。
+2. **型付きフェーズ遷移** — `QuicConnectionSm<S>` は前の状態を消費しながら `Initial`、`Handshake`、`OneRtt`、`Closing`、および `Draining` を遷移するため、ハンドシェイク完了前に 1-RTT フレームを送信することができません。
+3. **構造化並行性** — TX、RX、およびリカバリタイマーは 1 つの接続スコープを共有し、クローズ時にまとめてキャンセルされます。
 
-### ストリームの受信と接続 ID のローテーション {#receiving-streams-and-rotating-connection-ids}
+### ストリーム再構築と CID ローテーション {#stream-reassembly-and-cid-rotation}
 
-`RecvStream.read()` は、次の未読バイトから始まる連続したプレフィックスと、最終サイズに
-到達したかどうかを示すフラグを返します。ギャップがある場合は後続のバイトがバッファリングされます。
-重複したフラグメントや再送されたフラグメントは、新しいフラグメントが 2 つのバッファ済み範囲を
-連結する場合を含め、各バイトを 1 回だけ配信します。
+- `RecvStream.read()` は、次の未読バイトから始まる連続プレフィックスと、ストリームが最終サイズに達したかどうかを示すフラグを返します。ギャップがあると後続チャンクはバッファリングされたままになり、重複または再送されたフラグメントは各バイトを一度だけ配信します。
+- `CidPool.on_new_connection_id(...)` は提案されたリタイアを考慮した上でアクティブ CID 上限を検証し、受理時にはリタイアすべきシーケンスを返し、拒否時にはアクティブ ID とリタイア水位を変更せずに残します。
 
-`CidPool.on_new_connection_id(...)` は、提案された退役を考慮した上でアクティブ上限を
-チェックします。受け入れが成功すると、退役させるシーケンス番号のリストを返します。
-拒否された場合はアクティブ ID と退役ウォーターマークが維持されます。
+## プロトコル不変条件 {#protocol-invariants}
 
-## 篩型コントラクト {#refinement-contracts}
+モジュールツリー全体で強制される主な RFC 9000 / 9001 / 9002 不変条件：
 
-10 個の不変条件（V1〜V10）が QUIC プロトコル正当性保証を支えています — バージョンの相互排他、
-接続 ID 長の上限、ACK 範囲の単調性、パケット番号の単調性、NewReno ウィンドウ下限、
-アクティブ CID 上限、増幅攻撃防止比率、トランスポートパラメータのピアアドレス妥当性と境界、
-および X.509 チェーン検証です。それぞれ型の中にエンコードされ、`verum verify` によって解除されます。
+| 不変条件 | 強制箇所 |
+| --- | --- |
+| `VERSION_1`、`VERSION_2`、および `VERSION_NEGOTIATION` は互いに異なり、GREASE バージョンは `0x?A?A?A?A` に一致する | `core.net.quic.version` |
+| `ConnectionId` 長は厳密に `0..=20` バイトの範囲内 | `core.net.quic.connection_id` |
+| `AckRanges` は非重複・狭義降順で、ギャップ ≥ 2 を維持する | `core.net.quic.ack_ranges` |
+| 空間ごとのパケット番号割り当ては狭義単調増加（`next_pn > largest_acked_sent`） | `core.net.quic.recovery.pn_space` |
+| NewReno 輻輳ウィンドウは `2 * MAX_DATAGRAM_SIZE` 以上を維持する (RFC 9002 §7.2) | `core.net.quic.recovery.cc.new_reno` |
+| アクティブなピア CID 数は `active_connection_id_limit` を決して超えない | `core.net.quic.cid_pool` |
+| 検証前のサーバー出力は増幅防止を満たす（`sent <= 3 * received`） | `core.net.quic.path` |
+| トランスポートパラメータはすべての RFC 9000 §18.2 境界を満たす（`TransportParams.bounds_ok()`） | `core.net.quic.transport_params` |
+| アイドルタイムアウト期限は RFC 9000 §10.1 に従って単調に前進する | `core.net.quic.idle_timeout` |
 
-| # | 不変条件 | モジュール | 定理ファイル |
-|---|----------|------------|--------------|
-| V1 | バージョン定数が相互排他的 | `version` | `v1_version_theorem.vr` |
-| V2 | `ConnectionId.bytes.len() ∈ [0, 20]` | `connection_id` | `v2_cid_len_theorem.vr` |
-| V3 | `AckRanges` が非重複・厳密降順・gap ≥ 2 | `ack_ranges` | `v3_ackranges_theorem.vr` |
-| V4 | `next_pn > largest_acked_sent`（PN 単調性） | `recovery.pn_space` | `v4_pn_monotonic_theorem.vr` |
-| V5 | `cwnd ≥ 2·MAX_DATAGRAM_SIZE` (RFC 9002 §7.2) | `recovery.cc.new_reno` | `v5_newreno_window_theorem.vr` |
-| V6 | `active_cid_count ≤ active_connection_id_limit` | `cid_pool` | `v6_cid_cap_theorem.vr` |
-| V7 | パス検証前は `sent ≤ 3 · received` | `path` | `v7_anti_amp_theorem.vr` |
-| V8 | トランスポートパラメータ peer_addr が有効 (IPv4/IPv6) | `transport_params` | `v8_peer_addr_theorem.vr` |
-| V9 | トランスポートパラメータ境界 (§18.2) | `transport_params` | `v9_transport_params_theorem.vr` |
-| V10 | アイドルタイマー単調性 | `idle_timeout` | `v10_idle_monotonic_theorem.vr` |
+## 高水準クライアント／サーバー API と UDP トランスポート {#high-level-client-server-api-and-udp-transport}
 
-`core.net.quic` を推移的にインポートするプロジェクト上で `verum audit --framework-axioms` を
-実行すると、これらの証明の完全な信頼境界を確認できます。各定理の外部引用（RFC 番号、
-照会された定理証明器）がその監査で表示されます。
+アプリケーションコード向けに、`core.net.quic` は `QuicConfig`、`QuicConnection`、`QuicListener`、および `QuicStream` をエクスポートしています：
 
-## 高水準ファサードの利用 {#using-the-high-level-facade}
+```verum
+mount core.net.addr.{SocketAddr};
+mount core.net.quic.{QuicConfig, QuicConnection, QuicError, ApplicationErrorCode};
 
-`core.net.quic.api` はエンドポイントオプションビルダーと、ストリームハンドル型
-`QuicApiStream`、`QuicSendStream`、および `QuicRecvStream` をエクスポートします。
-`QuicApiStream.into_halves()` は両方のハーフ上でストリーム ID を保持します。
+async fn quic_echo(peer: &SocketAddr) -> Result<List<Byte>, QuicError> {
+    let config = QuicConfig.client(&"example.com")
+        .with_alpn(&["echo"])
+        .with_initial_max_data(1_048_576_u64);
 
-どちらのオプションビルダーも `transport_params()` を公開しており、ローカルエンドポイントが
-通知する受信制限の読み取り専用ビューを提供します。クライアントは 1 MiB の接続ウィンドウを、
-サーバーは 10 MiB を通知します。ピアの認証済みパラメータが送信者の初期クレジットを確立します。
+    let conn = QuicConnection.connect(peer, config).await?;
+    let stream = conn.open_bidi_stream().await?;
+    stream.write_all(b"ping").await?;
+    stream.finish().await?;
 
-クライアントファサードは名前解決の成功後に `QuicClientError.Handshake` を報告します。
-サーバーファサードは `QuicServerError.Bind` を報告します。ローカル通知のエンコードについては
-[QUIC トランスポートパラメータ](/ja/docs/stdlib/net/quic/transport-params) を参照してください。
+    let mut buf: [Byte; 64] = [0; 64];
+    let n = stream.read(&mut buf[..]).await?;
+    conn.close(ApplicationErrorCode.new(0_u64), &"done").await?;
+    Result.Ok(List.from_slice(&buf[..n]))
+}
+```
 
-UDP 層では、`RealUdpTransport.bind` がソケットアドレスをバインドし、呼び出し側がポート 0 を
-要求した場合を含めて `local_addr()` が割り当てられたポートを返します。成功した `recv()` はそれぞれ
-1 つの完全なデータグラムを返します。結果に対して `bytes()`、`peer_address()`、および `ecn()` を
-使用します。`max_datagram_size()` を超えるデータグラムは `TransportError.TooLarge` を生成します。
-`close()` を呼び出すとエンドポイントが消費され、そのポートが解放されます。
+さらに `core.net.quic.api` はエンドポイントオプションビルダー（`QuicClientOptions`、`QuicServerOptions`）および分割ストリームハーフ（ストリーム ID を保持する `QuicApiStream.into_halves()` -> `(QuicSendStream, QuicRecvStream)`）を提供します。オプションビルダーは `transport_params()`（クライアント接続ウィンドウ 1 MiB、サーバー接続ウィンドウ 10 MiB）を公開しています。
 
-`ServerListener.bind` はバインドされた 1 つの UDP エンドポイントを複数の接続間で共有します。
-1 つのデータグラムを処理するには `receive_one().await` を呼び出します。認証されたクライアントの
-Initial は、キャパシティに空きがあれば接続を作成します。その ACK はリスナーのバインド済みポートから
-送信されます。同じピアからの再送された Initial は、ハンドシェイク進行中であれば元の宛先 ID と
-サーバーの ID のどちらを宛先としても構いません。`accept().await` は TLS が Finished を検証するまで
-待機します。最後のセッションを解放すると、UDP ポートが解放された後にボックス化された TLS 資格情報の
-破棄エラーが報告されることがあります。
+トランスポート層では：
 
-## 接続 SM へのドロップダウン {#dropping-down-to-the-connection-sm}
+- `RealUdpTransport.bind` は UDP アドレスをバインドし（ポート `0` にバインドすると割り当てられたエフェメラルポートを `local_addr()` が返す）、完全なデータグラム（`bytes()`、`peer_address()`、`ecn()`）を返し、`max_datagram_size()` を超えるデータグラムを `TransportError.TooLarge` で拒否し、`close()` でポートを解放します。Linux では `core.net.quic.transport.batch_io` が `recvmmsg`/`sendmmsg` バッチ処理を公開しています。
+- `ServerListener.bind` は `receive_one().await` と `accept().await` を介して 1 つの UDP ソケットを着信接続間で多重化し、元の DCID またはサーバーが選択した SCID のいずれか宛てに再送されたクライアント Initial をルーティングします。
+- `SimNetwork` は、シミュレーションテスト向けに構成可能な損失、並べ替え、および遅延を備えた決定論的インメモリデータグラムネットワークを提供します。
 
-カスタムトランスポート（非 UDP データグラム層やインメモリの `SimNetwork` など）を QUIC の下に据える場合、`core.net.quic.connection_sm` の型付き状態機械がエントリポイントになります。`QuicConnectionSm<S>` はハンドシェイクのフェーズを型パラメータにエンコードします。`QuicConnectionSm<Initial>` から始まり、`promote_to_handshake`（`QuicConnectionSm<Handshake>`）、`promote_to_app`（`QuicConnectionSm<OneRtt>`）、`close`（`QuicConnectionSm<Closing>`）、および `recv_peer_close`（`QuicConnectionSm<Draining>`）の各遷移で直前の状態を消費します。各遷移が異なる型を返すため、ループ内でミュータブルな真偽値フラグを検査するのではなく、コンパイラがハンドシェイクの進行を静的に強制します。
+:::note{title="動的 TLS 資格情報に関するインタプリタの注意点"}
+`ServerListener` 上で最後のサーバーセッションを解放する際、UDP ポートが解放された後にボックス化された TLS 資格情報に対する破棄エラーが報告される場合があります。
+:::
 
-`HandshakeDriver` を借用するイベントループは、`core.net.quic.connection_sm.dispatch` の `CryptoChunk.new(space, offset, bytes)` で各フラグメントを構築し、`driver.receive_crypto_chunk(chunk)` によって受信した TLS バイト列を供給します。各パケット番号空間は独立したバイトオフセットを保持します。ドライバは不完全な TLS メッセージをバッファリングし、ピアの `Finished` メッセージが `Handshake` 空間に属することを前提とし、ドライバが生存している間 `driver.completion()` を通じて検証済み結果を公開します。
+## `connection_sm` へのフォールバック {#dropping-down-to-connectionsm}
+
+カスタムデータグラム層または `SimNetwork` と QUIC を統合する場合は `core.net.quic.connection_sm` を使用します。`QuicConnectionSm<S>` は消費型の遷移（`promote_to_handshake`、`promote_to_app`、`close`、`recv_peer_close`）によって進行します。`HandshakeDriver` は `receive_crypto_chunk(CryptoChunk.new(space, offset, bytes))` を通じて TLS フラグメントを取り込み、`completion()` を介して検証済み完了状態を公開します。
 
 | イベントループのステップ | エントリポイント |
-|---|---|
+| --- | --- |
 | 受信パケットのパース | `parse_long_packet` / `parse_short_packet` (`core.net.quic.connection_sm.rx`) |
-| 送信フレームの取り出し | `HandshakeDriver.take_outbound()` -> `List<(PnSpaceKind, QuicFrame)>` |
-| ハンドシェイク完了の確認 | `HandshakeDriver.handshake_complete() -> Bool`、続けて `promote_to_app` |
+| 送信フレームのドレイン | `HandshakeDriver.take_outbound()` -> `List<(PnSpaceKind, QuicFrame)>` |
+| ハンドシェイク完了の確認 | `HandshakeDriver.handshake_complete() -> Bool` の後、`promote_to_app` |
 | パスタイマーの進行 | `path_control.on_timer(pm, now) -> TimerOutcome` |
-
-`SimNetwork` は、任意の損失パターンの下で SM を単体テストするための決定論的・インメモリな
-パケット損失インジェクタを提供します（`vcs/specs/L2-standard/net/quic/` — すべての RFC
-適合性ポイントに SimNetwork 駆動のシナリオがあります）。
 
 ## 輻輳制御 {#congestion-control}
 
-3 つのアルゴリズムが同じ `CongestionCtrl` プロトコルに対して実装されています。
+3 つの制御器はすべて `core.net.quic.recovery.cc.CongestionCtrl` を実装します：
 
 ```verum
-type CongestionCtrl is protocol {
+public type CongestionCtrl is protocol {
     fn on_packet_sent(&mut self, bytes: UInt32);
     fn on_ack_received(&mut self, acked_bytes: UInt32, rtt: Duration, now: Instant);
     fn on_packets_lost(&mut self, lost_bytes: UInt32, now: Instant);
@@ -209,87 +183,46 @@ type CongestionCtrl is protocol {
 };
 ```
 
-- **NewReno** (`core.net.quic.recovery.cc.new_reno`) — RFC 9002 リファレンス制御器。
-  適合性テストのデフォルト選択肢です。不変条件 V5 (`cwnd ≥ 2·MAX_DATAGRAM_SIZE`) が
-  すべてのウィンドウ更新時に機械的に検査されます。
-- **CUBIC** (`core.net.quic.recovery.cc.cubic`) — RFC 9438 実装であり、BSD/Linux で
-  展開されているアルゴリズムと一致します。3 次成長ウィンドウ関数は、接線が固定小数点演算のみで
-  評価されるよう篩型付けされています。
-- **BBR** (`core.net.quic.recovery.cc.bbr`) — 帯域幅および最小 RTT フィルタを備えた
-  BBRv1 フェーズ（Startup、Drain、ProbeBw、ProbeRtt）です。
+- **`NewReno`** (`core.net.quic.recovery.cc.new_reno`) — RFC 9002 リファレンスアルゴリズム（`connection_sm` のデフォルト）。
+- **`Cubic`** (`core.net.quic.recovery.cc.cubic`) — RFC 9438 キュービック増加制御器。
+- **`Bbr`** (`core.net.quic.recovery.cc.bbr`) — ウィンドウ付き帯域幅フィルタおよび最小 RTT フィルタを備えた BBR 状態機械（`Startup`、`Drain`、`ProbeBw`、`ProbeRtt`）。
 
-異なる `CongestionCtrl` 実装で接続 SM を構築することで制御器を切り替えられます —
-SM はそれに対してジェネリックです。
+## 可観測性 {#observability}
 
-## オブザーバビリティ {#observability}
-
-アプリケーションは収集した計測値で `QuicStats` を埋めます。累積合計には `set_counter` を、
-平滑化 RTT のようなサンプル値には `set_gauge` を使用します。どちらの操作も `core.net.quic.stats` の
-型付きメトリクス名を受け取ります。新しいスナップショットはゼロから開始します。
-
-`EndpointStats.merge_connection` は、供給されたスナップショットのカウンタを合算します。
-各ゲージについては最も新しい非ゼロの読み取り値を保持します。したがって、同じ累積スナップショットを
-2 回マージすると合計値が 2 倍に計上されます。エンドポイントカウンタとアクティブ接続ゲージは
-別々に記録されます。
+`core.net.quic.stats` の型付きメトリクス名を用いて、`set_counter`（累積合計）および `set_gauge`（平滑化 RTT などの瞬間値）経由で `QuicStats` を設定します。`EndpointStats.merge_connection` はスナップショット間でカウンタを合算し（同じ累積スナップショットを二重にマージしないよう注意してください）、最新の非ゼロゲージ値を保持します。
 
 ```verum
-mount core.net.quic.stats.EndpointStats;
-mount core.net.quic.stats_prometheus.render_endpoint;
+mount core.net.quic.stats.{EndpointStats};
+mount core.net.quic.stats_prometheus.{render_endpoint};
 
 fn endpoint_metrics(endpoint: &EndpointStats) -> Text {
     render_endpoint(endpoint)
 }
 ```
 
-エンドポイントサンプルには接続ラベルがありません。集約された接続サンプルには
-`conn="aggregate"` が使用されます。
-
-## テスト用スキャフォールディング {#testing-scaffolding}
-
-- `core.net.quic.transport.SimNetwork` — 損失率、リオーダーウィンドウ、および遅延分布を
-  設定可能な決定論的インメモリ UDP 代替実装。
-- RFC 9001 §A.1–§A.5 の既知解答テスト（Initial シークレット、Retry 整合性タグ、
-  AES-128 および ChaCha20 のヘッダ保護マスク）はすべて
-  `vcs/specs/L2-standard/net/quic/rfc9001_*_kat.vr` にあります。
-- RFC 9000 §A.1 可変長整数エンコーディングのラウンドトリップ —
-  `vcs/specs/L2-standard/encoding/run_quic_varint.vr` を参照してください。
-
-## 関連項目 {#see-also}
-
-- [`core.net.h3`](/ja/docs/stdlib/net/http3/) — この上に構築される HTTP/3 + QPACK。
-- [`core.net.tls13`](/ja/docs/stdlib/net/tls/) — `connection_sm` が CRYPTO フレーム経路を通じて
-  利用する TLS 1.3 ハンドシェイクドライバ。
-- [`core.net.weft`](/ja/docs/stdlib/net/weft/overview) — この上に構築される接続プール、ヘルスチェック、
-  およびサーキットブレーカー（トランスポート非依存）。
+エンドポイントサンプルには接続ラベルが付かず、集約された接続サンプルには `conn="aggregate"` が使用されます。
 
 ## 詳細解説ページ {#deep-dive-pages}
 
-上記のマップは全体像を示します。以下の専用ページでは、バイト単位のワイヤレイアウト、
-篩型コントラクト、および KAT ファイル参照とともに各サブシステムを解説します。
-
-- [フレーム (RFC 9000 §19)](/ja/docs/stdlib/net/quic/frames) — 全 20 種のフレーム型 + DATAGRAM、
-  varint サイズクラス、Ack 誘発 vs プロービングの分類。
-- [パケット (RFC 9000 §17)](/ja/docs/stdlib/net/quic/packets) — ロングヘッダ Initial / Handshake /
-  0-RTT / Retry、ショートヘッダ 1-RTT、Version Negotiation。
-- [暗号処理 (RFC 9001)](/ja/docs/stdlib/net/quic/crypto) — Initial シークレット、ヘッダ保護
-  (AES-ECB + ChaCha20)、Retry 整合性タグ。
-- [トランスポートパラメータ (RFC 9000 §18)](/ja/docs/stdlib/net/quic/transport-params) — 19 個の
-  ワイヤパラメータ、V9 境界定理、エンコード／デコード規律。
-- [リカバリ (RFC 9002)](/ja/docs/stdlib/net/quic/recovery) — 損失検出、RTT 推定器、
-  PTO バックオフ、NewReno / CUBIC / BBR。
+- [フレーム (RFC 9000 §19)](/ja/docs/stdlib/net/quic/frames) — 全 24 種の `QuicFrame` バリアント、varint エンコーディング、ACK 誘発およびプローブ規則。
+- [パケット (RFC 9000 §17)](/ja/docs/stdlib/net/quic/packets) — ロングヘッダ Initial / Handshake / 0-RTT / Retry、ショートヘッダ 1-RTT、Version Negotiation、コアレッシング。
+- [暗号処理 (RFC 9001)](/ja/docs/stdlib/net/quic/crypto) — Initial シークレット、AEAD シール／オープン、ヘッダ保護、Retry 整合性タグ、鍵更新。
+- [トランスポートパラメータ (RFC 9000 §18)](/ja/docs/stdlib/net/quic/transport-params) — 全パラメータカタログ、境界検証、ワイヤレイアウト。
+- [リカバリ (RFC 9002)](/ja/docs/stdlib/net/quic/recovery) — 損失検出、RTT 推定器、PTO バックオフ、NewReno / CUBIC / BBR、ペーシング、PMTU 探索。
 
 ## ステータス {#status}
 
-マップに記載されたすべてのモジュールには純粋 Verum による実装がありますが、適合性カバレッジはサブモジュールごとに異なります（適合性インベントリ上で `stable`、`partial`、`regression-only`、または `unverified`）。`unverified` の行には適合性結果が記録されておらず、合格でも失敗でもありません。各モジュールの行は `core-tests/INVENTORY.md` で直接確認してください。
+| サブモジュール | ステータス | 適合性スイート |
+| --- | --- | --- |
+| `core.net.quic`（アンブレラ） | **regression-only** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic.version` | **stable** | [core-tests/net/quic/version](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/version) |
+| `core.net.quic.connection_id` | **stable** | [core-tests/net/quic/connection_id](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/connection_id) |
+| `core.net.quic.error` | **stable** | [core-tests/net/quic/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/error) |
+| `core.net.quic.frame` | **partial** | [core-tests/net/quic/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/frame) |
+| `core.net.quic.{packet, transport_params, recovery, connection_sm, stream_sm, crypto, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset}` | **unverified** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 
-```bash
-grep -E '^\| `net/quic' core-tests/INVENTORY.md
-```
+## 関連項目 {#see-also}
 
-義務 V1〜V10 に対応する篩型定理ファイルは、`vcs/specs/L2-standard/` 配下の 3 つの適合性ディレクトリに分かれて配置されています。
-
-- `net/quic/` — `v3`、`v4`、`v5`、`v6`、`v7`、`v9`
-- `net/tls13/` — `v1`、`v2`、`v8`
-- `security/x509/` — `v10`
-
-`SimNetwork` は統合テスト向けの決定論的リプレイを提供し、`core.net.quic.transport.batch_io` は Linux 上で `recvmmsg` と `sendmmsg` を公開します。CUBIC と BBR は RFC 9438 および draft-ietf-ccwg-bbr に準拠しています。
+- [`core.net.h3` / `core.net.http3`](/ja/docs/stdlib/net/http3/) — QUIC 上に階層化された HTTP/3 および QPACK。
+- [`core.net.tls13`](/ja/docs/stdlib/net/tls/) — QUIC `CRYPTO` フレーム内で運ばれる TLS 1.3 ハンドシェイク。
+- [`core.net.weft`](/ja/docs/stdlib/net/weft/overview) — QUIC/HTTP/3 エンドポイントを統合する HTTP サーバーフレームワーク。

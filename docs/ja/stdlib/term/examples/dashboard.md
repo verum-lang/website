@@ -4,8 +4,10 @@ title: ダッシュボード
 description: チャート、非同期サブスクリプションストリーム、分割ペインを備えたライブメトリクスダッシュボード。
 locale: "ja"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "ee014a2519671782"
+canonicalSha256: "5430bf4f6feda99b"
 slug: "/ja/docs/stdlib/term/examples/dashboard"
+status: unverified
+status_detail: "core.term のレイアウト、ウィジェット、サブスクリプションを使用したウォークスルー例です。INVENTORY.md では Layer 5 および Layer 6 適合性スイートが未検証のままとなっています。"
 ---
 
 # ダッシュボード {#dashboard}

@@ -1,33 +1,52 @@
 ---
 sidebar_position: 24
 title: search
-description: 构造类型化搜索查询、消费查询结果，并将索引连接到 Meilisearch HTTP 适配器。
+description: "与后端无关的全文与分面搜索协议（SearchIndex）、类型化查询/过滤代数以及 Meilisearch v1 REST 适配器。"
 status: unverified
 locale: "zh"
 canonicalId: "stdlib/search"
-canonicalSha256: "6b8bd9e7a66b3623"
+canonicalSha256: "55a1776e21841325"
 slug: "/zh/docs/stdlib/search"
 ---
 
-# `core.search` {#core-search}
+# `core.search` — 全文与分面搜索 {#core-search-full-text-and-faceted-search}
 
-一个 `SearchIndex` 代表一个索引。应用代码提供 `SearchQuery` 并接收 `SearchResults`。适配器在搜索服务之上实现同一协议。标准库提供了一个基于调用方所提供 `HttpClient` 的 Meilisearch 适配器。
+`core.search` 在 **Ring 5（domain）** 定义了一套与后端无关的搜索抽象。应用代码使用类型化的 `SearchQuery`、`SearchFilter` 与 `SearchResults` 值针对 `SearchIndex` 协议编写逻辑，并在构造时选择具体的后端适配器——当前为 `core.search.meilisearch` 中基于调用方所提供任意 `core.net.http.HttpClient` 的 `MeiliClient<C>`。
 
-## 文档模型 {#document-model}
+从根模块挂载协议类型与构造器（`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`），并从 `core.search.meilisearch` 挂载 Meilisearch 适配器。
 
-`Document` 包含两个公开字段。`id: Text` 在更新插入（upsert）与删除时标识文档；`fields: JsonValue` 保存载荷数据。对于 Meilisearch 文档，请使用 JSON 对象。
-
-## 查询模型 {#query-model}
-
-以下函数用于构造查询并读取第一条结果。应用程序和适配器可以跨模块边界构造查询、匹配过滤载荷并读取结果。
+## 快速开始 {#quick-start}
 
 ```verum
-mount core.encoding.json.JsonValue;
-mount core.search.types.{SearchFilter, SearchQuery, SearchResults, SortDirection, SortSpec};
+mount core.encoding.json.{JsonMap, JsonValue, json_object, json_string, json_bool};
+mount core.search.{
+    Document, SearchError, SearchFilter, SearchIndex, SearchQuery,
+    SearchResults, SortDirection, SortSpec, index_config_default,
+};
+mount core.search.meilisearch.{MeiliClient, meili_client, meili_config};
+mount core.net.http.HttpClient;
 
-fn release_query() -> SearchQuery {
-    SearchQuery {
-        q: "compiler",
+async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, SearchError> {
+    let cfg = meili_config("http://127.0.0.1:7700", "master-key", "packages");
+    let index: MeiliClient<C> = meili_client(cfg, http);
+
+    // 在查询前配置可过滤与可排序属性。
+    let mut settings = index_config_default("id");
+    settings.filterable_attributes = ["stable", "language"];
+    settings.sortable_attributes = ["downloads"];
+    index.configure(&settings).await?;
+
+    // 插入或更新文档（针对 Meilisearch 时 fields 必须为 JSON 对象）。
+    let mut fields = JsonMap.new();
+    fields.insert("name", json_string("verum-http"));
+    fields.insert("language", json_string("verum"));
+    fields.insert("stable", json_bool(true));
+    let docs: List<Document> = [Document { id: "pkg-1", fields: json_object(fields) }];
+    index.upsert_documents(&docs).await?;
+
+    // 执行带过滤、排序与分面的查询。
+    let query = SearchQuery {
+        q: "http",
         filter: Maybe.Some(SearchFilter.Eq { field: "stable", value: JsonValue.JsonBool(true) }),
         sort: [SortSpec { field: "downloads", direction: SortDirection.Desc }],
         facets: ["language"],
@@ -35,52 +54,165 @@ fn release_query() -> SearchQuery {
         offset: 0,
         fields: ["id", "name"],
         highlight: ["name"],
-    }
-}
-
-fn first_hit_id(results: &SearchResults) -> Maybe<Text> {
-    if results.hits.is_empty() { return Maybe.None; }
-    Maybe.Some(results.hits[0].id.clone())
+    };
+    index.search(&query).await
 }
 ```
 
-空查询字符串匹配所有文档。`search_query_match_all(limit, offset)` 用于构造过滤、排序和投影均为空的该类查询。分页大小范围为 1 到 1000（含边界）。偏移量为非负整数。适配器会将两者编码为 JSON 整数。
+## 模块布局 {#module-layout}
 
-| 查询字段 | 用途 |
+| 模块 | 导出内容 |
 | --- | --- |
-| `filter` | 使用 `Eq`、`Gt`、`Gte`、`Lt` 或 `Lte` 比较字段；使用 `In` 进行成员判断；使用 `And` 和 `Or` 分组；使用 `Not(Heap.new(filter))` 取反；`RawFilter` 将后端表达式原样透传。 |
-| `sort` | 字段名与排序方向的有序列表。第一项为主排序规则。 |
-| `facets` | 需要请求匹配值计数分布的属性列表。 |
-| `fields` | 需要检索的属性列表。从 Meilisearch 消费带标识的命中结果时，应在显式投影中包含 `id`。 |
-| `highlight` | 需要高亮的属性列表。当后端提供时，格式化后的结果会随每条命中一起返回。 |
+| `core.search` | 根模块重导出 `core.search.types` 中的全部类型与辅助函数。 |
+| `core.search.types` | `SearchIndex` 协议、`Document`、`SearchFilter`、`SortDirection`、`SortSpec`、`SearchQuery`、`SearchHit`、`FacetDistribution`、`SearchResults`、`IndexConfig`、`SearchError`、`search_query_match_all`、`index_config_default`。 |
+| `core.search.meilisearch` | 重导出 `MeiliConfig`、`MeiliClient`、`meili_config`、`meili_client`、`wait_for_task`。 |
+| `core.search.meilisearch.client` | `SearchIndex` 的 Meilisearch v1 HTTP 实现。 |
 
-## 命中条目与结果 {#hit-results}
+## 文档与查询模型 {#document-and-query-model}
 
-`SearchHit.id` 标识文档。`document` 保留返回的 JSON，`score` 为可选的浮点排序分值，`formatted` 为可选的 JSON。Meilisearch 同时支持整数型和文本型文档标识符；其适配器在类型化命中条目中统一以文本形式暴露两者，并在 `document` 中保留原始 JSON。[Meilisearch 搜索 API](https://www.meilisearch.com/docs/reference/api/search/search-with-post)
+### `Document` {#document}
 
-`SearchResults` 携带命中条目、估算总数、页偏移量、处理耗时（毫秒）以及分面分布（facet distributions）。每个 `FacetDistribution` 命名一个属性并保存值/计数对列表。无效的响应计数以及缺少可用标识符的命中条目将产生 `SearchError.Backend`。
+`Document` 派生了 `PartialEq`、`Clone` 与 `Debug`，并暴露两个公开字段：
 
-## IndexConfig {#indexconfig}
+| 字段 | 类型 | 职责 |
+| --- | --- | --- |
+| `id` | `Text` | 用于更新插入（upsert）与删除的稳定文档标识符。 |
+| `fields` | `JsonValue` | 被索引的文档载荷（全文、分面与排序属性）。针对 Meilisearch 时请传入 `JsonValue.JsonObject`。 |
 
-`index_config_default(primary_key)` 使用默认排序规则创建索引配置。其公开字段指定主键，可搜索、可过滤和可排序的属性，停用词，同义词，可选的去重属性（distinct attribute）以及排序规则。同义词由“词项 + 替代词列表”的二元组构成。
+### `SearchFilter` {#searchfilter}
 
-## SearchIndex 协议 {#searchindex-protocol}
+`SearchFilter` 派生了 `Clone` 与 `Debug`，建模了一套带显式后端逃生舱的类型化过滤代数：
 
-| 操作 | 成功时返回的结果 |
+| 变体 | 载荷 | 语义 |
+| --- | --- | --- |
+| `Eq` | `{ public field: Text, public value: JsonValue }` | `field = value` |
+| `Gt` | `{ public field: Text, public value: JsonValue }` | `field > value` |
+| `Gte` | `{ public field: Text, public value: JsonValue }` | `field >= value` |
+| `Lt` | `{ public field: Text, public value: JsonValue }` | `field < value` |
+| `Lte` | `{ public field: Text, public value: JsonValue }` | `field <= value` |
+| `In` | `{ public field: Text, public values: List<JsonValue> }` | `field IN [values...]` |
+| `And` | `(List<SearchFilter>)` | 所有子谓词的合取（与） |
+| `Or` | `(List<SearchFilter>)` | 所有子谓词的析取（或） |
+| `Not` | `(Heap<SearchFilter>)` | 被包装谓词的否定（非） |
+| `RawFilter` | `(Text)` | 原样透传的后端原生过滤表达式（例如地理或向量过滤） |
+
+### `SortDirection` 与 `SortSpec` {#sortdirection-and-sortspec}
+
+- `SortDirection`（`Asc` 或 `Desc`）派生了 `Eq`、`Clone` 与 `Debug`，并提供 `reverse(&self) -> SortDirection`（`Asc.reverse() == Desc`、`Desc.reverse() == Asc`）。
+- `SortSpec`（`{ public field: Text, public direction: SortDirection }`）派生了 `Clone` 与 `Debug`。
+
+### `SearchQuery` {#searchquery}
+
+`SearchQuery` 派生了 `Clone` 与 `Debug`。精化类型在静态与运行时边界处强制限制分页边界：
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| `q` | `Text` | 全文搜索字符串；空字符串匹配所有文档。 |
+| `filter` | `Maybe<SearchFilter>` | 约束匹配文档的可选过滤谓词。 |
+| `sort` | `List<SortSpec>` | 有序排序键；首项为主排序键。 |
+| `facets` | `List<Text>` | 需要计算分面值计数的属性列表。 |
+| `limit` | `Int { >= 1, <= 1000 }` | 本页返回的最大命中数（闭区间 `1..=1000`）。 |
+| `offset` | `Int { >= 0 }` | 非负分页偏移量。 |
+| `fields` | `List<Text>` | 要返回的属性投影（为空表示返回全部字段）。在 Meilisearch 中使用显式投影时请包含 `"id"`，以便命中解码能够读取标识符。 |
+| `highlight` | `List<Text>` | 要高亮显示的属性；每条命中结果的高亮内容位于 `SearchHit.formatted`。 |
+
+使用 `search_query_match_all(limit: Int { >= 1, <= 1000 }, offset: Int { >= 0 }) -> SearchQuery` 构造一个空 `q`、`filter: Maybe.None` 且 `sort`、`facets`、`fields`、`highlight` 均为空列表的全匹配查询页。
+
+## 结果与索引配置 {#results-and-index-configuration}
+
+### `SearchHit`、`FacetDistribution` 与 `SearchResults` {#searchhit-facetdistribution-and-searchresults}
+
+这三种结果类型均派生了 `Clone` 与 `Debug` 且带有公开字段：
+
+| 类型 | 字段 |
 | --- | --- |
-| `search` | 类型化的搜索结果页。 |
-| `upsert_documents` | 提交一批文档。 |
-| `delete_document` | 按文档 ID 提交删除任务。 |
-| `delete_by_filter` | 一个整数。Meilisearch 适配器当前在任务提交时返回 0，实际删除计数随后在任务详情中提供。 |
-| `configure` | 提交索引设置。 |
-| `health` | 完成后端健康检查请求。 |
+| `SearchHit` | `id: Text`、`document: JsonValue`、`score: Maybe<Float>`、`formatted: Maybe<JsonValue>` |
+| `FacetDistribution` | `field: Text`、`values: List<(Text, Int)>` |
+| `SearchResults` | `hits: List<SearchHit>`、`estimated_total_hits: Int { >= 0 }`、`offset: Int { >= 0 }`、`facets: List<FacetDistribution>`、`processing_ms: Int { >= 0 }` |
 
-Meilisearch 会异步处理索引变更。提交成功可能早于变更在搜索中可见。当你持有任务 UID 时，可通过 `wait_for_task` 轮询直至完成、失败、取消或超时。
+### `IndexConfig` {#indexconfig}
 
-## 错误面 {#error-surface}
+`IndexConfig` 派生了 `Clone` 与 `Debug`，包含八个公开字段：`primary_key: Text`、`searchable_attributes: List<Text>`、`filterable_attributes: List<Text>`、`sortable_attributes: List<Text>`、`stop_words: List<Text>`、`synonyms: List<(Text, List<Text>)>`、`distinct_attribute: Maybe<Text>` 以及 `ranking_rules: List<Text>`。
 
-协议中的每个操作都会返回以 `SearchError` 为错误类型的 `Result`。其变体区分网络与后端故障、无效查询、缺失的索引或文档、模式冲突以及超大批量请求。`TooManyDocuments` 会暴露提交数量和上限。
+`index_config_default(primary_key: Text) -> IndexConfig` 初始化空的属性/停用词/同义词列表、`distinct_attribute: Maybe.None`，以及默认排序规则 `["words", "typo", "proximity", "attribute", "sort", "exactness"]`。
 
-## 新后端的适配器契约 {#adapter-contract-for-new-backends}
+## `SearchIndex` 协议 {#searchindex-protocol}
 
-为绑定到索引的类型实现 `SearchIndex`。将查询过滤条件、排序、投影和分页翻译为后端请求。将不受支持的过滤条件报告为 `SearchError.InvalidQuery`，并保留后端错误。使用有效响应和畸形数据共同测试结果解码逻辑。
+每个具体的搜索适配器都实现以下六个 `async` 方法：
+
+```verum
+public type SearchIndex is protocol {
+    async fn search(&self, query: &SearchQuery) -> Result<SearchResults, SearchError>;
+    async fn upsert_documents(&self, docs: &List<Document>) -> Result<(), SearchError>;
+    async fn delete_document(&self, id: &Text) -> Result<(), SearchError>;
+    async fn delete_by_filter(&self, filter: &SearchFilter) -> Result<Int, SearchError>;
+    async fn configure(&self, config: &IndexConfig) -> Result<(), SearchError>;
+    async fn health(&self) -> Result<(), SearchError>;
+};
+```
+
+| 方法 | 成功契约 |
+| --- | --- |
+| `search` | 执行类型化查询并返回经过校验的 `SearchResults` 分页。 |
+| `upsert_documents` | 提交一批文档；匹配现有主键的文档将被替换。 |
+| `delete_document` | 按主键 `id` 提交单篇文档删除请求。 |
+| `delete_by_filter` | 删除匹配 `filter` 的文档并返回数量（详见下文 Meilisearch 异步说明）。 |
+| `configure` | 应用索引设置；不受支持的设置按适配器规则予以忽略。 |
+| `health` | 通过轻量级往返探测后端可用性。 |
+
+## 错误分类 {#error-taxonomy}
+
+`SearchError` 实现了 `Display`、`Debug`、`PartialEq` 与 `Eq`：
+
+| 变体 | 载荷 | 含义 |
+| --- | --- | --- |
+| `Network` | `(Text)` | 连接搜索服务时的传输或 HTTP 客户端故障。 |
+| `InvalidQuery` | `(Text)` | 格式错误或后端不支持的查询或过滤器。 |
+| `IndexNotFound` | `(Text)` | 目标索引不存在（由 Meilisearch 的 HTTP 404 映射而来）。 |
+| `DocumentNotFound` | `(Text)` | 请求的文档标识符不存在。 |
+| `SchemaConflict` | `(Text)` | 索引模式或主键冲突。 |
+| `TooManyDocuments` | `{ public count: Int, public limit: Int }` | 批量更新插入超出了后端文档数上限。 |
+| `Backend` | `(Text)` | 非 2xx 后端响应、畸形 JSON、负响应计数、缺少命中 ID 或任务失败/超时。 |
+
+## Meilisearch v1 适配器（`core.search.meilisearch`） {#meilisearch-v1-adapter-core-search-meilisearch}
+
+`core.search.meilisearch` 使用任意 `C: HttpClient` 在 [Meilisearch v1 REST API](https://www.meilisearch.com/docs/reference/api/search/search-with-post) 之上实现了 `SearchIndex`。请求使用 `Authorization: Bearer <api_key>` 进行认证，设置 `Accept: application/json`，并携带 `User-Agent: verum-meilisearch/0.1`。
+
+| 项 | 签名 | 说明 |
+| --- | --- | --- |
+| `MeiliConfig` | *（私有字段；`@derive(Clone, Debug)`）* | 端点 `base_url`、`api_key`、`index_uid` 与 `timeout_ms: Int { >= 1 }`。 |
+| `meili_config` | `fn meili_config(base_url: Text, api_key: Text, index_uid: Text) -> MeiliConfig` | 构造默认 `timeout_ms = 10_000` 的配置。 |
+| `MeiliClient<C>` | `<C: HttpClient>`（`@derive(Clone, Debug)`） | 包装 `MeiliConfig` 与 `HttpClient` 的具体 `SearchIndex` 适配器。 |
+| `meili_client` | `fn meili_client<C: HttpClient>(config: MeiliConfig, http: C) -> MeiliClient<C>` | 构造一个 `MeiliClient`。 |
+| `wait_for_task` | `async fn wait_for_task<C: HttpClient>(client: &MeiliClient<C>, task_uid: Int, timeout_s: Int) -> Result<(), SearchError>` | 每秒轮询 `GET /tasks/{task_uid}` 直至状态为 `"succeeded"`；若状态为 `"failed"`、`"canceled"`、未知状态或超时则返回 `SearchError.Backend`。 |
+
+### 线协议行为与响应校验 {#wire-behavior-and-response-validation}
+
+- `search` 发送 `POST /indexes/{uid}/search`，将 `limit` 与 `offset` 编码为 JSON 整数，将 `sort` 条目编码为 `"field:asc"` / `"field:desc"`，将 `fields` 编码为 `attributesToRetrieve`，将 `highlight` 编码为 `attributesToHighlight`。命中条目中字符串型与整数型的 `id` 字段均会被接受并以 `Text` 暴露，同时在 `SearchHit.document` 中保留原始命中 JSON。`_rankingScore` 映射为 `score`，`_formatted` 映射为 `formatted`。负计数（`estimatedTotalHits`/`totalHits`、`offset`、`processingTimeMs` 或分面计数）以及缺少字符串或整数 `id` 的命中条目均会返回 `SearchError.Backend`。
+- `upsert_documents` 发送 `POST /indexes/{uid}/documents`（空的 `docs` 列表会在本地直接成功而不发起 HTTP 调用）。当 `Document.fields` 为 `JsonValue.JsonObject` 时，适配器会插入来自 `Document.id` 的 `"id"`。
+- `delete_document` 发送 `DELETE /indexes/{uid}/documents/{id}`；`delete_by_filter` 发送 `POST /indexes/{uid}/documents/delete`；`configure` 针对非空设置字段发送 `PATCH /indexes/{uid}/settings`；`health` 发送 `GET /health`。
+
+:::warning{title="当前 Meilisearch 适配器限制"}
+- **`SearchIndex` 方法不暴露异步任务 UID**：Meilisearch 异步执行索引变更并返回 `{ "taskUid": ... }`。`upsert_documents`、`delete_document`、`delete_by_filter` 与 `configure` 目前会丢弃该响应体（`delete_by_filter` 始终返回 `Result.Ok(0)`）。若要配合 `wait_for_task` 阻塞等待索引可见性，请通过 Meilisearch 的 `/tasks` 端点单独获取 `task_uid`。
+- **`MeiliConfig.timeout_ms` 未接入 HTTP 传输层**：`MeiliClient` 将请求委托给调用方的 `HttpClient`，不会从 `MeiliConfig.timeout_ms` 附加单次请求超时。请在传入 `meili_client` 的 `HttpClient` 实例上配置请求超时。
+- **仅限对象文档**：仅当 `Document.fields` 为 `JsonValue.JsonObject` 时，`upsert_documents` 才会注入 `Document.id`；非对象值会原样透传并被 Meilisearch 拒绝。
+:::
+
+## 实现新的后端适配器 {#implementing-a-new-backend-adapter}
+
+若要添加其他搜索引擎适配器，请为绑定到单个索引的类型实现 `SearchIndex`：将 `SearchFilter`、`SortSpec`、字段投影与分页转换为后端请求；通过 `SearchError.InvalidQuery` 报告不支持的过滤器；在 `SearchError.Backend` 中保留后端状态码与错误正文；并对合法与畸形响应载荷同时进行校验。
+
+## 状态 {#status}
+
+| 文件 | 状态 | 备注 |
+| --- | --- | --- |
+| `mod.vr` | **undocumented** | 仅根模块重导出。 |
+| `types.vr` | **unverified** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — 类型化查询、过滤器、结果、配置与错误定义。 |
+| `meilisearch/client.vr` | **undocumented** | 基于 `HttpClient` 实现 `SearchIndex` 的 Meilisearch v1 REST 适配器。 |
+
+## 另请参阅 {#see-also}
+
+- [`core.encoding`](/zh/docs/stdlib/encoding) —— `JsonValue`、`JsonMap`、`encode` 与 `decode`。
+- [`core.net`](/zh/docs/stdlib/net) —— `HttpClient`、`Request`、`Response` 与 `Method`。
+- [`core.storage`](/zh/docs/stdlib/storage) —— 遵循同一适配器模式的对象存储协议。
+- [`core.cache`](/zh/docs/stdlib/cache) —— 遵循同一适配器模式的缓存协议。

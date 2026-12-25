@@ -4,7 +4,7 @@ title: Огляд стандартної бібліотеки
 description: "Єдина узгоджена стандартна бібліотека Verum — 53 основні модулі, організовані в 9-кільцеву ієрархію залежностей, швидкий покажчик завдань, семантичні типи та доступність середовища виконання."
 locale: "uk"
 canonicalId: "stdlib/overview"
-canonicalSha256: "e7fc2eed554f78f4"
+canonicalSha256: "0e42e13cea911355"
 slug: "/uk/docs/stdlib/overview"
 ---
 
@@ -18,8 +18,8 @@ Verum постачає **одну** стандартну бібліотеку �
 mount core.time.Duration;
 
 fn main() {
-    // Словник мови (Maybe, Result, List, Map, Set, Text, Heap, print, assert)
-    // доступний автоматично через core.prelude.
+    // Словник мови (Maybe, Result, List, Map, Set, Text, Heap, assert)
+    // доступний автоматично через core.prelude; `print` є вбудованою конструкцією компілятора.
     let mut tags: List<Text> = List.new();
     tags.push("systems".clone());
     tags.push("verified".clone());
@@ -65,7 +65,7 @@ fn main() {
 | --- | --- |
 | [`core.base`](/uk/docs/stdlib/base) | `Maybe`, `Result`, `Ordering`, `Iterator`, протоколи операторів і повноважень, `Heap`, `Shared`, `Cow`, `Cell`/`RefCell`, `panic`/`assert`, `env`, `serde`, `semver`, `glob`, `retry` |
 | [`core.collections`](/uk/docs/stdlib/collections) | `List`, `Map`, `Set`, `Deque`, `BTreeMap`, `BTreeSet`, `BinaryHeap`, `LruCache`, `BloomFilter`, `Graph` |
-| [`core.text`](/uk/docs/stdlib/text) | UTF-8 `Text`, `Char`, `TextBuilder`, форматування, `Regex` чистою мовою Verum, теговані літерали, згортання регістру, точні числа ([`Decimal`](/uk/docs/stdlib/decimal), `BigInt`, `BigDecimal`, `Rational`) |
+| [`core.text`](/uk/docs/stdlib/text) | UTF-8 `Text`, `Char`, `TextBuilder`, форматування, `Regex` чистою мовою Verum, теговані літерали, згортання регістру, точні числа ([`Decimal`](/uk/docs/stdlib/decimal), `BigInt`, `BigDecimal`, `Rational`, `modular`) |
 | [`core.mem`](/uk/docs/stdlib/mem) | Алокатор CBGR (посилання з поколіннями та повноваженнями), 32-байтовий `AllocationHeader`, `ThinRef`/`FatRef`, повноваження, епохи, вказівники небезпеки, арени |
 | [`core.intrinsics`](/uk/docs/stdlib/intrinsics) | Інтринсики компілятора: арифметика, побітові операції, числа з рухомою комою, пам'ять, атоміки, SIMD, середовище виконання та архітектурно-специфічні низькорівневі операції `@llvm_only` |
 
@@ -165,7 +165,7 @@ fn main() {
 | Модуль | Призначення |
 | --- | --- |
 | [`core.types`](/uk/docs/stdlib/types) | Поліморфні роди (kinds), кількісна теорія типів (QTT) та дворівнева теорія типів (2LTT) |
-| [`core.logic`](/uk/docs/stdlib/logic) | Ядра модальної (Кріпке) та лінійної логіки |
+| [`core.logic`](/uk/docs/stdlib/logic) | Ядра модальної (Кріпке), лінійної логіки та логіки розділення |
 | [`core.concurrency`](/uk/docs/stdlib/concurrency) | Типізовані моделі конкурентності: процеси π-числення та сесійні типи |
 | [`core.control`](/uk/docs/stdlib/control) | Обмежені продовження (`shift` / `reset`) |
 | [`core.eval`](/uk/docs/stdlib/eval) | Алгебра термів call-by-push-value (CBPV) |
@@ -173,8 +173,8 @@ fn main() {
 | [`core.theory_interop`](/uk/docs/stdlib/theory-interop) | Реєстр теорій, переклад розширенням Кана, аудит когерентності спуску та протокол обміну JSON-RPC |
 
 :::info{title="Про core.prelude та core/target"}
-- **`core.prelude`** визначено вбудовано всередині `core/mod.vr` і автоматично імпортується в кожен модуль Verum (якщо це не вимкнено через `@no_implicit_prelude`). Він дотримується суворого **закону включення мови**: реекспортує лише те, що потрібно граматиці, перевірнику типів і `@derive(...)` (`Maybe`, `Result`, `Ordering`, базові протоколи/оператори/помилки, модель `Iterator` і конструктори діапазонів, допоміжні функції `panic`/`assert`, `Heap`/`Shared`/`Cow`/`Cell`/`RefCell`, методи примітивів, приведення типів, `Text`, `format_debug`/`format_debug_text`, а також `List`/`Map`/`Set` безпосередньо з їхніх визначальних модулів Кільця 0). Такі бібліотеки, як `io`, `sync`, `time`, `math`, і стандартні сервіси `context` завжди підключаються явно.
-- **`core/target/`** містить локальні артефакти збірки та аудиту і не є модулем стандартної бібліотеки.
+- **`core.prelude`** визначено вбудовано всередині `core/mod.vr` і автоматично імпортується в кожен модуль Verum (якщо це не вимкнено через `@no_implicit_prelude`). Він дотримується суворого **закону включення мови**: реекспортує лише те, що потрібно граматиці, перевірнику типів і `@derive(...)` (`Maybe`, `Result`, `Ordering`, базові протоколи/оператори/помилки, модель `Iterator` і конструктори діапазонів, допоміжні функції `panic`/`assert`, `Heap`/`Shared`/`Cow`/`Cell`/`RefCell`, методи примітивів, приведення типів, `Text`, `format_debug`/`format_debug_text`, а також `List`/`Map`/`Set` безпосередньо з їхніх визначальних модулів Кільця 0). `print` є вбудованою конструкцією компілятора, а не реекспортом прелюдії, і такі бібліотеки, як `io`, `sync`, `time`, `math`, і стандартні сервіси `context` завжди підключаються явно.
+- **`target`** віднесено до Кільця 1 у `core/rings.toml` для дескрипторів цільових платформ, тоді як каталог `core/target/` на диску містить локальні артефакти збірки та аудиту, а не опублікований модуль верхнього рівня стандартної бібліотеки.
 :::
 
 ## Шарувата архітектура {#layered-architecture}
@@ -189,24 +189,25 @@ python3 scripts/ci/check_core_rings.py
 
 | Кільце | Назва шару | Учасники (`core/rings.toml`) |
 | --- | --- | --- |
-| **0** | `primitive` *(когезійне)* | `base`, `types`, `intrinsics`, `collections.{list, map, set}`, `text.text` |
+| **0** | `primitive` *(когезійне)* | `base`, `types`, `intrinsics`, `collections.{list, map, set, slice}`, `text.{text, char, binary64}` |
 | **0.5** | `contract` | `context.random`, `base.serde` |
-| **1** | `platform` *(когезійне)* | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` |
+| **1** | `platform` *(когезійне)* | `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` |
 | **1.5** | `byte-primitive` | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.{hkdf, pbkdf2}`, `security.cipher`, `security.aead` |
-| **2** | `data` | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `id`, `math.frameworks.msfs.key_symbols`, `base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
-| **3** | `runtime` | `async`, `concurrency`, `runtime` (зокрема `runtime.thread`, `runtime.pool`), `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.{distributed, random_vec, stack_model}`, `theory_interop.coord` |
+| **2** | `data` | `collections`, `text`, `encoding`, `math`, `simd.bytes`, `logic`, `io`, `time`, `sync`, `net.url`, `sys.interrupt`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
+| **3** | `runtime` | `async`, `concurrency`, `runtime` (зокрема `runtime.thread`, `runtime.pool`), `context`, `control`, `tracing`, `metrics`, `signal`, `sys.signal`, `cache`, `action`, `eval`, `math.{distributed, random_vec, stack_model}`, `theory_interop.coord` |
 | **4** | `language-services` | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` |
-| **5** | `domain` | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop`, `math.{frameworks, foundations}`, `cache.adapters` |
+| **5** | `domain` | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `math.{frameworks, foundations}`, `cache.adapters`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop` |
 | **5.5** | `integration-client` | `security.spiffe.workload_api`, `security.x509.{crl_client, ocsp_client, verifier}`, `security.{sigstore, tuf, oidc, transparency_log, secrets}`, `mesh.xds.client`, `mesh.k8s` |
 
 **Закон кілець:** модуль у кільці *N* може залежати лише від кілець, що лежать строго нижче *N*. Два кільця позначені як *когезійні*, бо взаємні залежності всередині них є невід'ємними, а не випадковими: у Кільці 0 `Maybe` ↔ `Result` і `base` ↔ `intrinsics` / `collections.list` утворюють єдиний нерозривний словник мови; у Кільці 1 `sync.atomic` на основі futex викликає `sys`, тоді як ініціалізація `sys` використовує атоміки, а `intrinsics.lowlevel` читає таблиці можливостей CPU з `sys`, тоді як `sys` будується на інтринсиках.
 
-**Розміщення визначається виміряними залежностями, а не тематикою:**
+**Розміщення визначається фактичними ребрами залежностей, а не тематикою:**
 
-- **Мовний словник у Кільці 0:** `collections.{list, map, set}` і `text.text` розташовані в Кільці 0, оскільки `base` і прелюдія залежать від них безпосередньо, тоді як решта `collections` (B-дерева, деки, LRU-кеші, фільтри Блума) та `text` (регулярні вирази, форматувальники) залишаються в Кільці 2.
+- **Мовний словник у Кільці 0:** `collections.{list, map, set, slice}` і `text.{text, char, binary64}` розташовані в Кільці 0, оскільки `base` і прелюдія залежать від них безпосередньо, тоді як решта `collections` (B-дерева, деки, LRU-кеші, фільтри Блума) та `text` (регулярні вирази, форматувальники) залишаються в Кільці 2.
 - **Контракти без залежностей у Кільці 0.5:** `context.random` і `base.serde` оголошують протоколи та сигнатури `context` виключно над типами Кільця 0, дозволяючи модулям математики та кодування з Кільця 2 посилатися на них без висхідної залежності від сервісів Кільця 3.
+- **Платформна межа в Кільці 1:** `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, портативний `simd`, рівнево-значеннєвий `net.addr` і `base.env` утворюють межу ОС та апаратури; вищорівневе побайтове сканування `simd.bytes`, `net.url` і `sys.interrupt` розташовані в Кільці 2, а `sys.signal` — у Кільці 3.
 - **Байтові примітиви в Кільці 1.5:** дайджести, MAC, ентропія, операції за сталий час, криві, KDF (`hkdf`, `pbkdf2`), шифри та AEAD розташовані нижче Кільця 2 і Кільця 5, щоб `collections`, `encoding`, `cog` і TLS/QUIC ніколи не залежали вгору від усього стека `security`.
-- **Сервіси середовища виконання в Кільці 3:** `runtime.thread` і `runtime.pool` розташовані в Кільці 3 поруч із `async` і `runtime`, тоді як мережеві клієнтські частини (`sigstore`, `tuf`, `oidc`, `secrets`, клієнти відкликання `x509`, `spiffe.workload_api`, `mesh.xds.client`, `mesh.k8s`) перебувають у Кільці 5.5 над `net`.
+- **Сервіси середовища виконання в Кільці 3:** `runtime.thread`, `runtime.pool`, `signal` і `sys.signal` розташовані в Кільці 3 поруч із `async` і `runtime`, тоді як мережеві клієнтські частини (`sigstore`, `tuf`, `oidc`, `secrets`, клієнти відкликання `x509`, `spiffe.workload_api`, `mesh.xds.client`, `mesh.k8s`) перебувають у Кільці 5.5 над `net`.
 
 Повний закон кілець, задекларовані винятки та правила CI-перевірки наведено в документі [Архітектура кілець стандартної бібліотеки](/uk/docs/architecture/stdlib-ring-architecture).
 
@@ -274,7 +275,7 @@ python3 scripts/ci/check_core_rings.py
 
 ### Доменні реалізації чистою мовою Verum і решта часткових знижень {#pure-verum-domain-implementations-and-remaining-partial-lowerings}
 
-Доменні модулі, які раніше були закриті заглушками за зовнішніми прив'язками, тепер постачаються з реалізаціями чистою мовою Verum, скомпільованими безпосередньо в `runtime.vbca`:
+Доменні реалізації чистою мовою Verum, скомпільовані безпосередньо в `runtime.vbca`, охоплюють:
 
 - **`core.security`**: спарювання й порогові підписи BLS12-381, ML-KEM (FIPS 203), ML-DSA (FIPS 204), SLH-DSA / SPHINCS+ (FIPS 205), Halo2 + KZG10, STARK + FRI, SPIFFE Workload API (gRPC/HTTP/2 через доменні сокети Unix) та клієнти менеджерів секретів — усе чистою мовою Verum.
 - **`core.net`**: транспортні стеки QUIC (`core.net.quic`) та HTTP/3 (`core.net.h3`, `core.net.http3`), фреймінг, QPACK і рівні записів/рукостискання TLS 1.3 чистою мовою Verum.

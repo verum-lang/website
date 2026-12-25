@@ -1,16 +1,18 @@
 ---
 sidebar_position: 2
 title: "API 参考 —— 应用框架"
-description: "应用框架接口：Model / Command / Subscription / run / run_async。"
+description: "Model、Command、Subscription、run、run_async、交互式提示以及 OSC 133 无障碍标记。"
+status: unverified
+status_detail: "Model、Command、Subscription、run、run_async、交互式提示与 OSC 133 无障碍辅助函数已在 core.term.app 中实现；INVENTORY.md 中 core-tests/term/app/prompt 目前处于未验证状态。"
 locale: "zh"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "48b344811306606c"
+canonicalSha256: "2e5a9a3b9762d095"
 slug: "/zh/docs/stdlib/term/reference/api-app"
 ---
 
 # API 参考 —— 应用框架 {#api-reference-application-framework}
 
-所有符号均位于 `core.term.app`；其中绝大多数已通过 `core.term.app.*` 重新导出。
+第 6 层的全部类型与函数均位于 `core.term.app`（实现分布于 `core.term.app.{app, command, subscription, prompt, accessibility}`）。
 
 ## `Model` 协议 {#model-protocol}
 
@@ -18,10 +20,10 @@ slug: "/zh/docs/stdlib/term/reference/api-app"
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { none() }
+    fn init(&self) -> Command<Self.Msg> { Command.Noop }
     fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
     fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
+    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
     fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
     fn on_quit(&mut self) {}
 };
@@ -39,20 +41,20 @@ public type Command<Msg> is
     | Tick(Duration, fn() -> Msg)
     | Quit;
 
-// 构造器
-public fn none<Msg>() -> Command<Msg>
-public fn perform<Msg>(f: fn() -> Msg) -> Command<Msg>
-public fn task<Msg, F: AppFuture<Msg>>(fut: F) -> Command<Msg>
-public fn batch<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>
-public fn sequence<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>
-public fn tick<Msg>(delay: Duration, f: fn() -> Msg) -> Command<Msg>
-public fn quit<Msg>() -> Command<Msg>
+// 自由构建函数（由 core.term.app 重导出）
+public fn none<Msg>() -> Command<Msg>;
+public fn perform<Msg>(f: fn() -> Msg) -> Command<Msg>;
+public fn task<Msg, F: AppFuture<Msg>>(fut: F) -> Command<Msg>;
+public fn batch<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>;
+public fn sequence<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>;
+public fn tick<Msg>(delay: Duration, f: fn() -> Msg) -> Command<Msg>;
+public fn quit<Msg>() -> Command<Msg>;
 
-// 组合器
+// 组合子
 implement<Msg> Command<Msg> {
-    fn is_noop(&self) -> Bool
-    fn and(self, other: Command<Msg>) -> Command<Msg>    // 并行扇出；吸收 Noop
-    fn then(self, other: Command<Msg>) -> Command<Msg>   // 串行执行；展平 Sequence
+    public fn is_noop(&self) -> Bool;
+    public fn and(self, other: Command<Msg>) -> Command<Msg>;   // 扇出并发执行；吸收 Noop
+    public fn then(self, other: Command<Msg>) -> Command<Msg>;  // 串行执行；展平 Sequence
 }
 ```
 
@@ -67,21 +69,26 @@ public type Subscription<Msg> is
     | StreamSub(Heap<dyn AppStream<Msg>>)
     | Batch(List<Subscription<Msg>>);
 
-public fn none<Msg>() -> Subscription<Msg>
-public fn interval<Msg>(period: Duration, f: fn() -> Msg) -> Subscription<Msg>
-public fn every<Msg>(period: Duration, f: fn(Instant) -> Msg) -> Subscription<Msg>
-public fn once<Msg>(delay: Duration, f: fn() -> Msg) -> Subscription<Msg>
-public fn from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>
-public fn batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>
+// 由 `core.term.app` 重导出的自由构建函数：
+public fn sub_none<Msg>() -> Subscription<Msg>;
+public fn interval<Msg>(period: Duration, f: fn() -> Msg) -> Subscription<Msg>;
+public fn every<Msg>(period: Duration, f: fn(Instant) -> Msg) -> Subscription<Msg>;
+public fn once<Msg>(delay: Duration, f: fn() -> Msg) -> Subscription<Msg>;
+public fn sub_from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>;
+public fn sub_batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>;
 ```
+
+:::note{title="`core.term.app` 中的订阅构建器别名"}
+`core.term.app.subscription` 定义了 `none`、`from_stream` 和 `batch`。伞形模块 `core.term.app` 将它们重导出为 **`sub_none`**、**`sub_from_stream`** 和 **`sub_batch`**，以避免与 `core.term.app.command.{none, batch}` 发生命名冲突。
+:::
 
 ## 入口函数 {#entry-points}
 
 ```verum
-/// 同步入口 —— 内部阻塞于异步运行时之上。
+/// 同步入口 —— 在内部驱动异步运行时。
 public fn run<M: Model>(model: M) -> IoResult<()>;
 
-/// 异步入口 —— 通过 select / join 与用户的 future 协同调度。
+/// 异步入口 —— 通过 select / join 与调用方 future 集成。
 public async fn run_async<M: Model>(model: M) -> IoResult<()>;
 ```
 
@@ -95,15 +102,16 @@ public fn multi_select(message: Text, options: &List<Text>) -> IoResult<List<Int
 public fn password(message: Text) -> IoResult<Text>;
 ```
 
-交互式提示在从标准输入读取下一个按键事件之前会先渲染一帧画面。退出时，它会尝试恢复终端状态。初始化、绘制或输入读取过程中发生的故障均通过 `IoResult` 向上传播。如果回答已被接受或已取消，终端恢复失败仍会作为错误返回给调用方。
+交互式提示在从标准输入读取按键事件之前渲染一帧画面，并在退出时恢复终端状态。初始化、绘制、输入与终端恢复失败均通过 `IoResult` 向上传播。
 
-两个选择函数均返回从零开始的索引。若选项列表为空，会立即返回 `Maybe.None` 或空列表；按 Escape 键也会返回相同结果。在 `confirm` 中，按 Enter、Escape 和 `n` 会返回 `false`，而按 `y` 会返回 `true`，且这两个字母均支持大写输入。
+- `select` 与 `multi_select` 返回从零开始的索引；空选项列表会立即返回 `Maybe.None` 或空列表，而不会打开终端。按下 Escape 会以相同的空结果取消操作。
+- 在 `confirm` 中，Enter、Escape、`n` 和 `N` 回答 `false`；`y` 和 `Y` 回答 `true`。
+- `input` 与 `password` 使用字素簇（grapheme-boundary）近似边界处理（移动和删除时将基础字符与其组合标记一并操作，且 `password` 中每个字素簇显示一个掩码字形）。Enter 确认输入；Escape 返回空文本。
+- 由于 Escape、Alt 组合键以及方向键序列共享 `0x1B` 引导字节，提示读取器最多等待 30 ms 以接收后续字节，然后才将单独的 Escape 视作取消操作。
 
-`input` 和 `password` 使用文本组件的字素边界（grapheme-boundary）近似算法。例如，它们在移动光标或删除字符时会将字母及其组合重音符号视为一个整体处理，而 `password` 会为这一组合显示一个掩码字符。按 Enter 返回编辑后的文本，按 Escape 事件返回空文本。
+## 无障碍访问（`core.term.app.accessibility`） {#accessibility-core-term-app-accessibility}
 
-终端对 Escape、Alt 组合键和方向键可能发送相同的起始字节。事件读取器会等待最多 30 毫秒以接收后续字节；若在此期间单独按下 Escape，将在超时后取消当前提示。
-
-## 无障碍支持 {#accessibility}
+`core.term.app` 重导出了 `SemanticZone`、`Politeness` 与 `write_semantic_zone`。四个便捷 `mark_*` 辅助函数需直接从 `core.term.app.accessibility` 挂载：
 
 ```verum
 public type SemanticZone is
@@ -117,10 +125,10 @@ public type SemanticZone is
 public type Politeness is Off | Polite | Assertive;
 
 public fn write_semantic_zone(writer: &mut (dyn EscapeWriter), zone: SemanticZone) -> IoResult<()>;
-public fn mark_prompt_start(writer: &mut (dyn EscapeWriter))      -> IoResult<()>;
-public fn mark_command_input(writer: &mut (dyn EscapeWriter))     -> IoResult<()>;
-public fn mark_command_output(writer: &mut (dyn EscapeWriter))    -> IoResult<()>;
+public fn mark_prompt_start(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
+public fn mark_command_input(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
+public fn mark_command_output(writer: &mut (dyn EscapeWriter)) -> IoResult<()>;
 public fn mark_command_end(writer: &mut (dyn EscapeWriter), exit_code: Int) -> IoResult<()>;
 ```
 
-这些函数会发出 OSC 133 序列；支持该协议的终端（`iTerm`、`WezTerm`、`Ghostty`、`Kitty`）可利用它们实现回滚语义标注和屏幕阅读器集成。
+这些函数会发出 OSC 133 转义序列，供 Shell 与终端模拟器（iTerm2、WezTerm、Ghostty、Kitty）用于提示符跳转、命令输出选区以及屏幕阅读器导航。

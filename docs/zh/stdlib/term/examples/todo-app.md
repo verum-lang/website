@@ -4,8 +4,10 @@ title: "TODO 应用"
 description: "输入、列表、键盘导航、异步持久化——一个完整的 TODO 应用。"
 locale: "zh"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "673c3ba8758945ba"
+canonicalSha256: "5dc68c48530e1f25"
 slug: "/zh/docs/stdlib/term/examples/todo-app"
+status: unverified
+status_detail: "结合 core.term 组件与异步命令的分步示例；Layer 5 和 Layer 6 一致性测试套件在 INVENTORY.md 中仍处于未验证状态。"
 ---
 
 # TODO 应用 {#todo-app}

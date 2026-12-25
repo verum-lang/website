@@ -2,20 +2,24 @@
 sidebar_position: 9
 title: "zk — preuves à divulgation nulle de connaissance Halo2 + STARK"
 description: "Halo2 + KZG10 (de style Plonk sur BLS12-381) et STARK + FRI (sécurité post-quantique, configuration transparente). Deux systèmes complémentaires de preuves à divulgation nulle de connaissance partageant une conception par DSL de circuits."
+status: unverified
+status_detail: "Anneau 5 (domain). Moteurs Halo2 + KZG10 et STARK + FRI en pur Verum ; les suites de conformité sous core-tests/security/zk/* restent non vérifiées dans l’inventaire de conformité."
 locale: "fr"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "ba5d3fbaefb11ec7"
+canonicalSha256: "8cc4f4e560db77a2"
 slug: "/fr/docs/stdlib/security/zk"
 ---
 
 # `core.security.zk` — systèmes de preuves à divulgation nulle de connaissance {#core-security-zk-zero-knowledge-proof-systems}
+
+**Anneau 5 (`domain`) — moteurs de preuve Halo2 + KZG10 et STARK + FRI en pur Verum**
 
 Le module embarque les moteurs **Halo2 + KZG10** et **STARK + FRI** en Verum pur (`core/security/zk/halo2/engine.vr` et `core/security/zk/stark/engine.vr`), sans couche intermédiaire C/C++ et sans intrinsèques d’exécution non enregistrées. Tous deux fournissent des constructeurs de circuits/AIR, des évaluateurs itératifs, la génération de preuves et la vérification. Le tableau présente les caractéristiques des systèmes de preuve sous-jacents.
 
 | Système | Configuration | Résistant au post-quantique | Taille de preuve | Temps de vérification | Idéal pour |
 |---|---|:---:|---|---|---|
 | **Halo2 + KZG10** | SRS universel (une cérémonie, tout circuit) | ✗ (BLS12-381 + DLog) | ~1–2 Ko | ~3–5 ms | preuves de rollup, agrégation récursive, preuves à courte durée de vie |
-| **STARK + FRI** | transparente (seul choix du corps et du hachage) | ✓ (résistance aux collisions uniquement) | ~50–200 Ko | ~5–15 ms | attestations à longue durée de vie, déploiements à feuille de route post-quantique |
+| **STARK + FRI** | transparente (seul choix du corps et du hachage) | ✓ (résistance aux collisions uniquement) | ~50–200 Ko | ~5–15 ms | attestations à longue durée de vie, déploiements post-quantiques |
 
 Les deux systèmes partagent le **modèle de conception par DSL de circuits** : l’utilisateur construit une description immuable de la relation à prouver (`Circuit` pour Halo2, `Air` pour STARK), puis invoque le prouveur avec les entrées témoins. Les artefacts côté vérifieur (`VerifyingKey` / `AirVk`) sont adressés par leur contenu.
 

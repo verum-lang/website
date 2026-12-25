@@ -4,8 +4,10 @@ title: "事件循环"
 description: "事件如何从 termios 向上传递至 `update`，以及异步命令如何往返传回。"
 locale: "zh"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "79555814748ca44e"
+canonicalSha256: "88e482cebd73ee04"
 slug: "/zh/docs/stdlib/term/concepts/event-loop"
+status: unverified
+status_detail: "core.term 事件循环的概念指南；event 与 app 一致性测试套件在 INVENTORY.md 中仍处于未验证状态。"
 ---
 
 # 事件循环 {#the-event-loop}

@@ -2,45 +2,93 @@
 title: encoding
 description: "Encodage et sérialisation de données (JSON, JSONB, BSON, CBOR, MessagePack, Base64/32/58, hex, PEM, JCS, JSON Pointer, JSON Patch, varint, DER)"
 status: regression-only
+status_detail: "varint est stable ; hex, base64, base32, json_pointer et cbor disposent d'une couverture de régression ; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem et der restent non vérifiés."
 locale: "fr"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "2f519de453f15bb4"
+canonicalSha256: "4d90af22aab1eeee"
 slug: "/fr/docs/stdlib/encoding"
 ---
 
 # `core.encoding` {#core-encoding}
 
-**Couche 4.7 — Encodage et sérialisation de données**
+**Anneau 2 (`data`) — Encodage et sérialisation de données en pur Verum**
 
-Encodeurs et décodeurs en pur Verum pour tous les formats réseau et de
-stockage couramment utilisés en production. Le module couvre les encodages
-textuels (JSON, Base64/32/58, hex, PEM), les formats binaires (CBOR,
-MessagePack, DER, varint) ainsi que les sous-formats « canoniques » et
-« pointeurs » essentiels à l’interopérabilité construits par-dessus.
+`core.encoding` fournit des encodeurs, des décodeurs et des utilitaires de
+canonicalisation en pur Verum pour les formats textuels, binaires et
+cryptographiques filaires, sans dépendances FFI C. Tous les décodeurs appliquent
+des bornes explicites d’imbrication, de longueur ou de taille afin de se prémunir
+contre les entrées adverses.
+
+## Choisir un format {#choosing-a-format}
+
+| Besoin | Sous-module | Notes |
+|------|-----------|-------|
+| Configuration lisible par l’humain, API REST, journaux | `core.encoding.json` | Analyseur strict RFC 8259 avec `parse_strict` et `decode_bytes_strict` bornés |
+| Échange indépendant du format entre codecs | `core.encoding.value` | ADT universel `Value` avec conversions explicites avec ou sans perte |
+| JSON déterministe pour signatures ou hachages | `core.encoding.jcs` | Tri des clés UTF-16 RFC 8785 et émission compacte |
+| Adressage ou modification de sous-arbres JSON | `core.encoding.json_pointer`, `core.encoding.json_patch` | Pointeurs RFC 6901 et application atomique de correctifs RFC 6902 |
+| Charges utiles binaires JSONB PostgreSQL | `core.encoding.jsonb` | Enveloppe JSON UTF-8 préfixée par version (`0x01`) ; distincte du JSONB SQLite |
+| Bases documentaires, ObjectIds, documents binaires typés | `core.encoding.bson` | BSON v1.1 avec encodeurs conservant l’ordre d’insertion et canonique |
+| Binaire compact auto-descriptif, COSE, WebAuthn | `core.encoding.cbor` | Décodage à longueur définie/indéfinie RFC 8949 et encodage déterministe §4.2 |
+| Alternative binaire compacte à JSON (RPC, caches) | `core.encoding.msgpack` | Tous les types filaires MessagePack, y compris `Ext` |
+| Transport d’octets vers texte standard ou sûr pour URL | `core.encoding.base64`, `core.encoding.hex` | Prennent et retournent `Text` / `&Text` |
+| Secrets TOTP, DNSSEC NSEC3, identifiants Bitcoin/IPFS | `core.encoding.base32`, `core.encoding.base58` | Prennent et retournent `&[Byte]` / `List<Byte>` |
+| Certificats X.509, clés, structures PKIX | `core.encoding.pem`, `core.encoding.der` | Encadrement PEM RFC 7468 et curseur/encodeurs DER stricts X.690 |
+| Encodage compact d’entiers sur le fil | `core.encoding.varint` | Varints SQLite de 1 à 9 octets et varints QUIC de 1/2/4/8 octets |
+
+**LEB128** (varints petit-boutistes Protocol Buffers) réside aux côtés de son
+format filaire dans `core.protobuf.wire` plutôt que d’être dupliqué ici.
+
+## Démarrage rapide {#quick-start}
+
+```verum
+mount core.encoding.json.{parse_strict, stringify, JsonError};
+mount core.encoding.jcs.{canonicalize_value, JcsError};
+mount core.encoding.base64.{encode_url};
+mount core.hash.crypto.sha256.{Sha256};
+
+fn canonical_digest_token(raw: &Text) -> Result<Text, JcsError> {
+    let parsed = match parse_strict(raw, 65_536) {
+        Result.Ok(v) => v,
+        Result.Err(e) => return Result.Err(JcsError.JsonParseFailed(e)),
+    };
+    let canonical = canonicalize_value(&parsed)?;
+    let digest = Sha256.digest(canonical.as_bytes());
+    Result.Ok(encode_url(&digest))
+}
+```
 
 ## Sous-modules {#submodules}
 
-| Sous-module | Rôle | Référence |
-|-------------|------|-----------|
+| Sous-module | Rôle | Spécification |
+|-----------|---------|---------------|
 | `encoding.json` | Analyse JSON vers `JsonValue` et sérialisation | RFC 8259 |
-| `encoding.jsonb` | Enveloppe JSON binaire préfixée par version | `core.encoding.jsonb` |
-| `encoding.value` | Conversion entre JSON et le type partagé `Value` | `core.encoding.value` |
+| `encoding.value` | ADT universel sans schéma `Value` et conversions JSON | `core.encoding.value` |
+| `encoding.jsonb` | Enveloppe JSONB binaire préfixée par version PostgreSQL | Protocole filaire PostgreSQL v1 |
 | `encoding.jcs` | JSON Canonicalization Scheme (déterministe pour la signature) | RFC 8785 |
 | `encoding.json_pointer` | Syntaxe de chemin pour la recherche de sous-valeurs JSON | RFC 6901 |
-| `encoding.json_patch` | Transformations de documents JSON Patch | RFC 6902 |
-| `encoding.bson` | Codec de documents JSON binaires | BSON v1.1 |
+| `encoding.json_patch` | Transformations atomiques de documents JSON Patch | RFC 6902 |
+| `encoding.bson` | Codec de documents JSON binaires avec encodage canonique | BSON v1.1 |
 | `encoding.cbor` | Concise Binary Object Representation | RFC 8949 |
-| `encoding.msgpack` | Encodeur/décodeur binaire MessagePack | spec.md |
-| `encoding.base64` | Base64 (+ variante sûre pour les URL) | RFC 4648 §4 / §5 |
-| `encoding.base32` | Base32 (insensible à la casse, validation des bits de fin) | RFC 4648 §6 |
-| `encoding.base58` | Base58 style Bitcoin + Base58Check | Satoshi |
-| `encoding.hex` | Encodeur hexadécimal en minuscules + décodeur | RFC 4648 §8 |
-| `encoding.pem` | Enveloppe textuelle PEM pour blocs binaires DER | RFC 7468 |
-| `encoding.varint` | Varints SQLite sur 1–9 octets et varints QUIC sur 1/2/4/8 octets | sqlite.org / RFC 9000 §16 |
-| `encoding.der` | Règles de codage distinguées ASN.1 (DER) | X.690 |
+| `encoding.msgpack` | Encodeur et décodeur binaire MessagePack | Spécification MessagePack |
+| `encoding.base64` | Codecs Base64 standard et sûr pour URL (`Text`) | RFC 4648 §4 / §5 |
+| `encoding.base32` | Codecs Base32 Standard et ExtendedHex (`List<Byte>`) | RFC 4648 §6 / §7 |
+| `encoding.base58` | Base58 de style Bitcoin et Base58Check (`List<Byte>`) | Base58 / Base58Check |
+| `encoding.hex` | Encodeur et décodeur hexadécimal minuscules/majuscules (`Text`) | RFC 4648 §8 |
+| `encoding.pem` | Enveloppe textuelle PEM pour charges utiles DER | RFC 7468 |
+| `encoding.varint` | Varints SQLite de 1 à 9 octets et varints QUIC de 1/2/4/8 octets | SQLite / RFC 9000 §16 |
+| `encoding.der` | Lecteur et encodeurs ASN.1 Distinguished Encoding Rules | X.690 |
 
-**LEB128** (style Protocol Buffers, petit-boutiste) réside aux côtés de son
-format réseau dans `core.protobuf.wire` plutôt que d’être dupliqué ici.
+Le module chapeau `core.encoding` réexporte les types principaux et les
+définitions d’erreurs des sous-modules, notamment `JsonValue`, `JsonError`,
+`JsonErrorKind`, `parse`, `parse_value`, `stringify`, `stringify_pretty`,
+`Value`, `ConvertError`, `JsonbValue`, `JsonbError`, `JSONB_VERSION_1`,
+`BsonValue`, `BsonDocument`, `BsonDocumentBuilder`, `BsonObjectId`,
+`BsonBinary`, `BsonRegex`, `BsonTimestamp`, `BsonError`, `CborValue`,
+`CborError`, `MAX_CBOR_NESTING`, `Base64Error`, `Base64ErrorKind`,
+`Base32Error`, `Base58Error`, `HexError`, `HexErrorKind`, `VarintError`,
+`VarintErrorKind`, `QUIC_VARINT_MAX`, `DerReader`, `DerError`, `DerErrorKind`,
+`Tag`, `TagClass`, `BitString` et `Time` (réexportation de `DerTime`).
 
 ## `json` {#json}
 
@@ -58,148 +106,767 @@ public type JsonValue is
 
 public type JsonMap is Map<Text, JsonValue>;
 
-public fn parse(source: &Text) -> Result<JsonValue, JsonError>;
-public fn parse_strict(source: &Text, max_bytes: Int) -> Result<JsonValue, JsonError>;
-public fn parse_value(source: &Text) -> Result<JsonValue, JsonError>;
-public fn decode_bytes(source: &[Byte]) -> Result<JsonValue, JsonError>;
-public fn stringify(value: &JsonValue) -> Text;
-public fn stringify_pretty(value: &JsonValue) -> Text;
+public type JsonError is {
+    public kind: JsonErrorKind,
+    public line: Int,
+    public column: Int,
+    public byte_offset: Int,
+    public message: Text,
+};
+
+public type JsonErrorKind is
+      UnexpectedEof
+    | UnexpectedChar
+    | InvalidEscape
+    | InvalidNumber
+    | InvalidUnicode
+    | DepthLimit
+    | StringTooLong
+    | ArrayTooLarge
+    | ObjectTooLarge
+    | TrailingGarbage
+    | DuplicateKey
+    | DocumentTooLarge
+    | InvalidLimit;
 ```
 
-`JsonValue` implémente `PartialEq`. Les tableaux sont comparés élément par
-élément dans l’ordre. Les objets comparent leurs clés et les valeurs
-correspondantes, indépendamment de l’ordre d’insertion. Les chaînes sont
-comparées selon leur contenu Unicode. L’opération `test` de JSON Patch
-utilise la même comparaison. [RFC 6902 §4.6](https://www.rfc-editor.org/rfc/rfc6902#section-4.6).
+### Fonctions, accesseurs et constructeurs {#functions-accessors-and-builders}
 
-`JsonInt` et `JsonFloat` sont égaux lorsqu’ils représentent le même nombre.
-Par exemple, l’entier `9007199254740993` diffère de la valeur binary64
-`9007199254740992.0`. Un `JsonFloat(Float.nan())` construit directement
-n’est pas égal à lui-même, y compris à l’intérieur d’un tableau ou d’un
-objet. Le code générique qui compare des valeurs JSON peut exiger `PartialEq`.
+| Élément | Signature | Notes |
+|------|-----------|-------|
+| `parse` / `decode` | `fn(&Text) -> Result<JsonValue, JsonError>` | Document complet ; rejette les jetons en queue ; la dernière clé dupliquée l’emporte |
+| `parse_strict` | `fn(&Text, max_bytes: Int) -> Result<JsonValue, JsonError>` | Impose la limite d’octets avant l’allocation et rejette les clés décodées en double (`DuplicateKey`) |
+| `decode_bytes` | `fn(&[Byte]) -> Result<JsonValue, JsonError>` | Conversion UTF-8 avec remplacement via `Text.from_utf8_lossy`, puis `parse` |
+| `decode_bytes_strict` | `fn(&[Byte], max_bytes: Int) -> Result<JsonValue, JsonError>` | Rejette l’UTF-8 invalide (`InvalidUnicode` à la position exacte en octets), impose `max_bytes` et rejette les clés en double |
+| `parse_value` | `fn(&Text) -> Result<JsonValue, JsonError>` | Analyse une valeur JSON en tête et ignore l’entrée restante |
+| `stringify` / `encode` | `fn(&JsonValue) -> Text` | Sérialisation compacte dans l’ordre d’itération de la table associative |
+| `stringify_pretty` | `fn(&JsonValue) -> Text` | Sérialisation indentée par deux espaces |
+| Accesseurs de `JsonValue` | `is_null`, `as_bool`, `as_int`, `as_float`, `as_string`, `as_array`, `as_array_mut`, `as_object`, `as_object_mut` | Retournent `Bool` ou `Maybe<...>` pour une extraction typée |
+| Constructeurs | `json_null`, `json_bool`, `json_int`, `json_number`, `json_float`, `json_string`, `json_array`, `json_object` | Fonctions libres de construction pour `JsonValue` |
 
-`parse` lit un document complet et rejette le contenu résiduel en fin
-d’entrée, les commentaires, les virgules finales et les chaînes entre
-guillemets simples. Les clés d’objet répétées conservent la dernière valeur.
-`decode` est un alias de `parse` ; `encode` est un alias de `stringify`.
+### Sémantique et limites intégrées {#semantics-and-built-in-limits}
 
-`parse_strict` ajoute une limite d’octets fournie par l’appelant et rejette
-les clés répétées après décodage avec `DuplicateKey`, y compris des
-orthographes telles que `"name"` et `"\u006eame"` dans le même objet. Il
-applique cette règle aux objets imbriqués ; la même clé dans des objets
-distincts est autorisée. La limite compte l’intégralité de la source UTF-8,
-espaces et séquences d’échappement compris, avant de construire les chaînes
-ou conteneurs JSON. Un document trop grand retourne `DocumentTooLarge` ;
-une limite négative retourne `InvalidLimit`. Une limite nulle n’admet aucun
-document non vide.
+`JsonValue` implémente `PartialEq`. Les tableaux se comparent élément par élément
+dans l’ordre ; les objets comparent les clés et les valeurs correspondantes
+indépendamment de l’ordre d’insertion ; les chaînes se comparent selon leur
+contenu Unicode. `JsonInt` et `JsonFloat` sont égaux lorsqu’ils représentent
+exactement le même nombre mathématique (`9007199254740993` diffère de
+`9007199254740992.0`). Une valeur `JsonFloat(Float.nan())` construite directement
+est différente d’elle-même, y compris à l’intérieur de tableaux ou d’objets.
 
-Les deux analyseurs de document complet conservent les limites
-d’imbrication, de chaîne et de collection de l’analyseur. `parse_value`
-lit une valeur et autorise un contenu résiduel, mais ne retourne ni
-l’entrée restante ni un décalage. Ce n’est pas un analyseur événementiel
-incrémental.
+Tous les points d’entrée de l’analyseur imposent des plafonds internes de
+sûreté : profondeur d’imbrication de 256 (`DepthLimit`), longueur d’une chaîne
+individuelle de 32 Mio (`StringTooLong`), longueur de tableau de 1 000 000
+éléments (`ArrayTooLarge`) et taille d’objet de 1 000 000 clés
+(`ObjectTooLarge`). `parse_strict` et `decode_bytes_strict` rejettent en outre
+les limites négatives (`InvalidLimit`), les entrées dépassant `max_bytes`
+(`DocumentTooLarge`) et les clés répétées même orthographiées différemment par
+échappements Unicode (tels que `"name"` et `"\u006eame"`).
 
-L’analyse construit un arbre de valeurs possédées. Les chaînes utilisent un
-stockage `Text` ; les tableaux et objets utilisent `List` et `Map`.
-L’analyseur ne fournit aucune garantie zéro allocation. Son résultat est
-toujours `JsonValue` : une annotation de type enregistrement ou
-`@derive(Deserialize)` ne modifie pas le type de retour de l’analyseur.
-Consultez le [livre de recettes JSON](/fr/docs/cookbook/json) pour la
-validation explicite des champs.
-
-`decode_bytes` construit un texte avec `Text.from_utf8_lossy` avant
-d’appeler `parse`. Lorsqu’un UTF-8 invalide doit être rejeté, validez les
-octets avec `Text.from_utf8` et traitez cette erreur avant d’appeler
-`parse_strict`.
-
-`stringify` produit une sortie compacte dans un `Text` ; `stringify_pretty`
-utilise une indentation fixe de deux espaces. Aucun des deux n’accepte de
-flux d’écriture ni d’options de formatage. Les membres d’un objet suivent
-l’ordre d’itération de la table, sans tri canonique des clés. Vérifiez la
-finitude des valeurs flottantes avant la sérialisation ; le sérialiseur
-retourne `Text`, sans résultat d’erreur de validation.
-
-`JsonError` expose `kind`, `message`, `line`, `column` et `byte_offset`.
-Les lignes et colonnes de l’analyseur commencent à un. Une colonne compte
-les octets UTF-8 depuis le début de sa ligne. Le décalage en octets commence
-à zéro et compte depuis le début de toute l’entrée. Un diagnostic de clé
-dupliquée pointe sur le guillemet ouvrant de la clé répétée. Une erreur à
-la fin de l’entrée peut avoir un décalage égal à la longueur de l’entrée.
-
-Les appelants peuvent construire et mettre à jour ces enregistrements de
-diagnostic. La validation des champs applicatifs peut utiliser des
-diagnostics distincts pour ses propres règles. Les signatures publiques et
-le comportement de l’analyseur sont définis dans
-[`core/encoding/json.vr`](https://github.com/verum-lang/verum/blob/main/core/encoding/json.vr).
+`JsonError` enregistre `line` (indexé à partir de 1), `column` en octets UTF-8
+(indexé à partir de 1) et `byte_offset` (indexé à partir de 0). L’analyse
+construit un arbre de valeurs possédé (`Text`, `List`, `Map`) et produit
+toujours `JsonValue` ; consultez le [livre de recettes JSON](/fr/docs/cookbook/json)
+pour la validation explicite de champs. Vérifiez que les flottants sont finis
+avant d’appeler `stringify` ou `stringify_pretty`.
 
 ## `value` {#value}
 
-`from_json(&json)` convertit les objets JSON en entrées `VMap` dans l’ordre
-d’itération de la table source. Les objets et tableaux imbriqués conservent
-leur contenu. `to_json(&value)` retourne un `Result` et signale une erreur
-de conversion pour les octets, UUID, valeurs decimal128, horodatages et
-valeurs d’extension.
+`core.encoding.value` définit l’ADT universel sans schéma `Value` partagé entre
+les encodeurs afin que les pipelines de transformation et de validation ne
+dépendent pas d’une représentation filaire unique.
 
-Si une `VMap` répète un nom d’objet, `to_json` retourne
-`CeDuplicateMapKey(name)`. La fonction `encode_value` de JSONB porte cette
-erreur dans `JbeBadValue`. `to_json_lossy` conserve la dernière valeur pour
-chaque nom répété. `to_json_lossy(&value)` représente les horodatages sous
-forme de millisecondes entières. Il écrit les données binaires en hexadécimal
-minuscule avec le préfixe `bytes:`, `uuid:`, `decimal:` ou `ext(tag):`. Par
-exemple, les octets `[0_u8, 15_u8, 160_u8, 255_u8]` produisent la chaîne
-JSON `"bytes:000fa0ff"`.
+```verum
+mount core.encoding.value.*;
 
-## `base64` {#base64}
+public type Value is
+      VNull
+    | VBool(Bool)
+    | VInt(Int)
+    | VFloat(Float)
+    | VText(Text)
+    | VBytes(List<Byte>)
+    | VArray(List<Value>)
+    | VMap(List<(Text, Value)>)
+    | VTimestamp(Int)
+    | VUuid(List<Byte>)
+    | VDecimal(List<Byte>)
+    | VExtension { tag: Int, payload: List<Byte> };
+
+public type ConvertError is
+      CeUnsupportedVariant(Text)
+    | CeIntegerOutOfRange { value: Int, target: Text }
+    | CeBytesNotUuid(Int)
+    | CeBytesNotDecimal(Int)
+    | CeDuplicateMapKey(Text)
+    | CeMapKeyNotText
+    | CeExtensionUnsupported(Int);
+```
+
+| Élément | Signature | Comportement |
+|------|-----------|----------|
+| Constructeurs | `Value.null`, `bool_`, `int_`, `float_`, `text`, `bytes`, `array`, `map`, `timestamp_ms`, `extension` | Construisent directement les variantes de `Value` |
+| Constructeurs validés | `Value.uuid(List<Byte>) -> Maybe<Value>`, `Value.decimal128(List<Byte>) -> Maybe<Value>` | Exigent exactement 16 octets ; retournent `Maybe.None` sinon |
+| Inspection | `is_null(&self) -> Bool`, `is_scalar(&self) -> Bool`, `type_name(&self) -> Text` | Le test scalaire est faux pour `VArray` et `VMap` |
+| `value_equals` | `fn(&Value, &Value) -> Bool` | Égalité structurelle ; les flottants se comparent selon leur motif binaire IEEE-754 (`to_bits()`) et `VMap` se compare dans l’ordre des entrées |
+| `from_json` | `fn(&JsonValue) -> Value` | Conversion sans perte ; les entrées de `JsonObject` conservent l’ordre d’itération de la table source |
+| `to_json` | `fn(&Value) -> Result<JsonValue, ConvertError>` | Rejette les clés `VMap` répétées (`CeDuplicateMapKey`), `VBytes`/`VTimestamp`/`VUuid`/`VDecimal` (`CeUnsupportedVariant`) et `VExtension` (`CeExtensionUnsupported`) |
+| `to_json_lossy` | `fn(&Value) -> JsonValue` | Conserve la dernière clé répétée ; convertit `VTimestamp` en millisecondes `JsonInt` et rend les variantes binaires sous forme de chaînes hexadécimales minuscules préfixées par `bytes:`, `uuid:`, `decimal:` ou `ext(tag):` |
+
+Par exemple, `VBytes([0_u8, 15_u8, 160_u8, 255_u8])` devient
+`JsonString("bytes:000fa0ff")` avec `to_json_lossy`.
+
+## `jsonb` {#jsonb}
+
+`core.encoding.jsonb` implémente l’enveloppe filaire binaire JSONB de
+**PostgreSQL** : un préfixe de version d’un octet (`0x01`) suivi du texte JSON
+UTF-8. Elle est consommée directement par `core.database.postgres.wire.codec`.
+
+:::note{title="JSONB PostgreSQL vs JSONB SQLite"}
+Le JSONB de PostgreSQL et le JSONB de SQLite partagent un nom, pas un format
+filaire. Le JSONB binaire de SQLite utilise des en-têtes à quartets étiquetés
+sans préfixe de version et réside dans
+`core.database.sqlite.native.jsonb_binary_format`. N’utilisez
+`core.encoding.jsonb` que pour le format filaire PostgreSQL préfixé par version.
+:::
+
+```verum
+mount core.encoding.jsonb.*;
+
+public const JSONB_VERSION_1: Int = 1;
+
+public type JsonbValue is {
+    version: Int,
+    json_text: Text,
+};
+
+public type JsonbError is
+      JbeEmpty
+    | JbeUnsupportedVersion(Int)
+    | JbeBadUtf8
+    | JbeBadJson(JsonError)
+    | JbeBadValue(ConvertError);
+```
+
+| Élément | Signature | Comportement |
+|------|-----------|----------|
+| `JsonbValue.new` | `fn(json_text: Text) -> JsonbValue` | Encapsule le texte avec `JSONB_VERSION_1` |
+| Méthodes de `JsonbValue` | `version(&self) -> Int`, `as_text(&self) -> &Text`, `parse(&self) -> Result<JsonValue, JsonError>`, `equals(&self, &JsonbValue) -> Bool` | Accèdent aux champs de l’enveloppe ou analysent la charge utile |
+| `encode` | `fn(json_text: &Text) -> List<Byte>` | Ajoute `0x01` en tête sans ré-analyser ni reformater le texte JSON |
+| `decode` | `fn(bytes: &[Byte]) -> Result<JsonbValue, JsonbError>` | Valide l’octet de version (`1`) et l’UTF-8 ; diffère l’analyse JSON |
+| `encode_json` / `decode_json` | `fn(&JsonValue) -> List<Byte>` / `fn(&[Byte]) -> Result<JsonValue, JsonbError>` | Aller-retour direct avec `JsonValue` |
+| `encode_value` / `decode_value` | `fn(&Value) -> Result<List<Byte>, JsonbError>` / `fn(&[Byte]) -> Result<Value, JsonbError>` | Aller-retour via `core.encoding.value.Value` ; remonte `ConvertError` dans `JbeBadValue` |
+
+```verum
+mount core.encoding.jsonb.{encode, decode_json, JsonbError};
+
+fn round_trip_jsonb() -> Result<Bool, JsonbError> {
+    let raw = "{\"role\":\"admin\",\"level\":3}";
+    let wire = encode(&raw);
+    let doc = decode_json(wire.as_slice())?;
+    Result.Ok(doc.as_object().is_some())
+}
+```
+
+## `jcs` — JSON Canonicalization Scheme (RFC 8785) {#jcs-json-canonicalization-scheme-rfc-8785}
+
+```verum
+mount core.encoding.jcs.{canonicalize, canonicalize_value, canonicalize_str, JcsError};
+
+public type JcsError is
+      JsonParseFailed(JsonError)
+    | UnsupportedValue(Text);
+
+public fn canonicalize(v: &JsonValue) -> Result<List<Byte>, JcsError>;
+public fn canonicalize_value(v: &JsonValue) -> Result<Text, JcsError>;
+public fn canonicalize_str(input: &Text) -> Result<Text, JcsError>;
+```
+
+`core.encoding.jcs` produit un JSON déterministe pour la signature
+cryptographique (JWS-on-JSON, W3C Verifiable Credentials, DID, événements Matrix
+et manifestes de compilation signés). `canonicalize` émet directement la séquence
+d’octets UTF-8 canonique ; `canonicalize_value` encapsule les octets sous forme
+de `Text` ; `canonicalize_str` exécute `parse_strict` (en rejetant les clés en
+double même à travers des échappements Unicode) avant de canonicaliser.
+
+| Règle | RFC 8785 | Effet |
+|------|----------|--------|
+| Clés d’objet triées par unités de code UTF-16 | §3.2.3 | `{"b":1,"a":2}` devient `{"a":2,"b":1}` (tri fusion en `O(n log n)`) |
+| Aucun espace blanc entre jetons | §3.2.4 | Sortie compacte |
+| Réduction des flottants à valeur entière dans la plage sûre | §3.2.2.1 | `1.0` devient `1` |
+| Échappements minimaux dans les chaînes | §3.2.1 | N’échappe que `"`, `\` et les caractères de contrôle U+0000..U+001F |
+
+Les points de code hors plan de base (U+10000+) sont développés en paires de
+substituts UTF-16 avant la comparaison des clés afin que le tri corresponde à
+l’ordre UTF-16 standard d’ECMAScript. Les flottants non finis (`NaN`, ±Inf)
+retournent `JcsError.UnsupportedValue`.
+
+```verum
+mount core.encoding.jcs.{canonicalize_str, JcsError};
+mount core.hash.crypto.sha256.{Sha256};
+
+fn hash_canonical(raw_json: &Text) -> Result<[Byte; 32], JcsError> {
+    let canonical = canonicalize_str(raw_json)?;
+    Result.Ok(Sha256.digest(canonical.as_bytes()))
+}
+```
+
+## `json_pointer` — JSON Pointer (RFC 6901) {#jsonpointer-json-pointer-rfc-6901}
+
+```verum
+mount core.encoding.json_pointer.{
+    JsonPointer, JsonPointerError, MAX_JSON_POINTER_BYTES,
+    parse, format_json_pointer, resolve,
+};
+
+public const MAX_JSON_POINTER_BYTES: Int = 64 * 1024;
+
+public type JsonPointer is {
+    tokens: List<Text>,
+};
+
+public type JsonPointerError is
+      Malformed(Text)
+    | InvalidEscape(Text)
+    | PointerTooLong { limit_bytes: Int };
+
+public fn parse(s: &Text) -> Result<JsonPointer, JsonPointerError>;
+public fn format_json_pointer(p: &JsonPointer) -> Text;
+public fn resolve(p: &JsonPointer, doc: &JsonValue) -> Maybe<JsonValue>;
+```
+
+| Syntaxe du jeton | Signification |
+|--------------|---------|
+| `""` | Racine du document |
+| `"/foo"` | Propriété `"foo"` |
+| `"/foo/0"` | Indice `0` du tableau `"foo"` |
+| `"/a~1b"` | Propriété `"a/b"` (`~1` se décode en `/`) |
+| `"/m~0n"` | Propriété `"m~n"` (`~0` se décode en `~`) |
+
+`JsonPointer` fournit des méthodes de construction et d’inspection immuables :
+`root()`, `from_tokens(&[Text])`, `is_root(&self) -> Bool`,
+`depth(&self) -> Int`, `push(&self, token: Text) -> JsonPointer` et
+`parent(&self) -> JsonPointer`.
+
+Conformément à la RFC 6901 §4, les jetons d’indice de tableau interdisent les
+zéros en tête (sauf `"0"` lui-même), refusent `"-"` en lecture (`resolve`
+retourne `Maybe.None`) et protègent contre le dépassement d’entier 64 bits. Les
+pointeurs dépassant `MAX_JSON_POINTER_BYTES` (64 Kio) retournent
+`JsonPointerError.PointerTooLong`.
+
+```verum
+mount core.encoding.json_pointer.{JsonPointer, format_json_pointer};
+
+let p = JsonPointer.root()
+    .push("users")
+    .push("0")
+    .push("name");
+let text = format_json_pointer(&p); // "/users/0/name"
+```
+
+## `json_patch` — JSON Patch (RFC 6902) {#jsonpatch-json-patch-rfc-6902}
+
+`core.encoding.json_patch` analyse et applique de manière atomique les tableaux
+de correctifs RFC 6902 à l’aide des pointeurs JSON RFC 6901.
+
+```verum
+mount core.encoding.json_patch.{
+    JsonPatch, JsonPatchOp, JsonPatchError, parse, apply,
+};
+
+public type JsonPatchOp is
+      Add     { path: JsonPointer, value: JsonValue }
+    | Remove  { path: JsonPointer }
+    | Replace { path: JsonPointer, value: JsonValue }
+    | Move    { from: JsonPointer, path: JsonPointer }
+    | Copy    { from: JsonPointer, path: JsonPointer }
+    | Test    { path: JsonPointer, value: JsonValue };
+
+public type JsonPatch is {
+    ops: List<JsonPatchOp>,
+};
+
+public type JsonPatchError is
+      Malformed(Text)
+    | BadPointer(Text)
+    | MissingField(Text)
+    | TargetNotFound(Text)
+    | TestFailed(Text)
+    | InvalidOp(Text);
+
+public fn parse(patch_text: &Text) -> Result<JsonPatch, JsonPatchError>;
+public fn apply(doc: &mut JsonValue, patch: &JsonPatch) -> Result<(), JsonPatchError>;
+```
+
+| Opération | Champs requis | Comportement |
+|-----------|-----------------|----------|
+| `add` | `path`, `value` | Définit un membre d’objet, remplace la racine `""`, ou écrit/ajoute (`"-"`) un élément de tableau |
+| `remove` | `path` | Supprime une clé d’objet ou un élément de tableau existant ; échoue avec `TargetNotFound` si absent |
+| `replace` | `path`, `value` | Remplace une cible existante ; échoue avec `TargetNotFound` si absente |
+| `move` | `from`, `path` | Lit et supprime `from`, puis écrit dans `path` |
+| `copy` | `from`, `path` | Lit `from` et en écrit une copie dans `path` |
+| `test` | `path`, `value` | Vérifie l’égalité via `PartialEq` de `JsonValue` ; échoue avec `TestFailed` en cas de divergence |
+
+**Atomicité (RFC 6902 §5) :** `apply` clone en profondeur `doc` avant d’exécuter
+la séquence d’opérations. Si une opération quelconque retourne une erreur, `*doc`
+est restauré à l’instantané préalable au correctif afin que les appelants
+n’observent de mutation que lorsque l’intégralité du correctif réussit.
+
+```verum
+mount core.encoding.json.{parse as parse_json, stringify};
+mount core.encoding.json_patch.{parse as parse_patch, apply, JsonPatchError};
+
+fn patch_config(doc_text: &Text, patch_text: &Text) -> Result<Text, JsonPatchError> {
+    let mut doc = match parse_json(doc_text) {
+        Result.Ok(v) => v,
+        Result.Err(_) => return Result.Err(JsonPatchError.Malformed("invalid target document")),
+    };
+    let patch = parse_patch(patch_text)?;
+    apply(&mut doc, &patch)?;
+    Result.Ok(stringify(&doc))
+}
+```
+
+## `bson` — Binary JSON (BSON v1.1) {#bson-binary-json-bson-v1-1}
+
+`core.encoding.bson` implémente le codec de documents binaires BSON v1.1 en pur
+Verum, prenant en charge tous les types d’éléments canoniques, l’encadrement
+petit-boutiste, la construction fluide de documents et l’encodage déterministe
+trié par clés pour le hachage par contenu.
+
+```verum
+mount core.encoding.bson.*;
+
+public const MAX_BSON_DOCUMENT_BYTES: Int = 16_777_216;
+public const MAX_BSON_NESTING: Int = 100;
+public const MAX_BSON_FIELDS: Int = 1_000_000;
+
+public type BsonObjectId is { bytes: List<Byte> };
+public type BsonBinary is { subtype: Byte, data: List<Byte> };
+public type BsonRegex is { pattern: Text, options: Text };
+public type BsonTimestamp is { increment: UInt32, seconds: UInt32 };
+public type BsonDocument is { fields: List<(Text, BsonValue)> };
+public type BsonDocumentBuilder is { fields: List<(Text, BsonValue)> };
+
+public type BsonValue is
+      BsonV_Double(Float)
+    | BsonV_String(Text)
+    | BsonV_Document(Heap<BsonDocument>)
+    | BsonV_Array(List<BsonValue>)
+    | BsonV_Binary(BsonBinary)
+    | BsonV_ObjectId(BsonObjectId)
+    | BsonV_Bool(Bool)
+    | BsonV_Datetime(Int)
+    | BsonV_Null
+    | BsonV_Regex(BsonRegex)
+    | BsonV_Code(Text)
+    | BsonV_Int32(Int)
+    | BsonV_Timestamp(BsonTimestamp)
+    | BsonV_Int64(Int)
+    | BsonV_Decimal128(List<Byte>)
+    | BsonV_MinKey
+    | BsonV_MaxKey;
+
+public type BsonError is
+      BsonE_Truncated(Int)
+    | BsonE_BadType(Byte)
+    | BsonE_BadLength(Int)
+    | BsonE_BadUtf8
+    | BsonE_NestingTooDeep
+    | BsonE_TooManyFields(Int)
+    | BsonE_DocumentTooLarge(Int)
+    | BsonE_BadDecimal128
+    | BsonE_TrailingBytes(Int)
+    | BsonE_MissingDocumentTerminator;
+```
+
+### Fonctions et types {#functions-and-types}
+
+| Élément | Signature / Méthodes | Notes |
+|------|---------------------|-------|
+| `encode` | `fn(doc: &BsonDocument) -> List<Byte>` | Préserve l’ordre d’insertion des champs |
+| `encode_canonical` | `fn(doc: &BsonDocument) -> List<Byte>` | Trie lexicographiquement les clés du document selon les octets UTF-8 bruts pour un hachage déterministe du contenu |
+| `decode` | `fn(bytes: &[Byte]) -> Result<BsonValue, BsonError>` | Retourne `BsonV_Document(Heap<BsonDocument>)` ; rejette les octets en queue (`BsonE_TrailingBytes`) |
+| `bson_value_equals` | `fn(&BsonValue, &BsonValue) -> Bool` | Égalité structurelle ; les flottants se comparent selon `to_bits()` |
+| `BsonObjectId` | `from_bytes(List<Byte>) -> Maybe<BsonObjectId>`, `as_bytes(&self)`, `timestamp_seconds(&self) -> Int`, `compare(&self, &BsonObjectId) -> Int`, `equals(&self, &BsonObjectId) -> Bool` | ObjectId de 12 octets ; les 4 premiers octets sont les secondes d’époque grand-boutistes |
+| `BsonDocument` | `empty()`, `from_pairs(List<(Text, BsonValue)>)`, `len(&self) -> Int`, `get(&self, key: &Text) -> Maybe<&BsonValue>`, `equals(&self, &BsonDocument) -> Bool` | Liste de champs sensible à l’ordre |
+| `BsonDocumentBuilder` | `new()`, `with_capacity(n: Int)`, `add(mut self, key: Text, value: BsonValue)`, assistants typés `add_double`, `add_string`, `add_int32`, `add_int64`, `add_bool`, `add_null`, `add_datetime`, `add_object_id`, `add_binary`, `add_document`, `add_array`, `add_regex`, `add_code`, `add_min_key`, `add_max_key`, et `build(self) -> BsonDocument` | Assemblage fluide de documents |
+| Constantes filaires | Étiquettes de type `BSON_DOUBLE` (`0x01`) à `BSON_MAX_KEY` (`0x7F`) et `BSON_MIN_KEY` (`0xFF`) ; sous-types binaires `BSON_BIN_GENERIC` (`0x00`) à `BSON_BIN_SENSITIVE` (`0x08`) | Conformes à la spécification filaire BSON v1.1 |
+
+Les étiquettes filaires obsolètes (`0x06` Undefined, `0x0C` DBPointer, `0x0E`
+Symbol, `0x0F` Code-with-scope) sont acceptées par `decode` et converties en
+équivalents modernes (`BsonV_Null`, `BsonV_String` ou `BsonV_Code` en
+abandonnant la portée) ; le ré-encodage émet toujours l’étiquette de remplacement
+canonique. `BsonDocument.equals` est sensible à l’ordre ; pour une équivalence
+indépendante de l’ordre des clés, comparez les octets produits par
+`encode_canonical`.
+
+```verum
+mount core.encoding.bson.{
+    BsonDocumentBuilder, BsonValue, BsonError,
+    encode_canonical, decode,
+};
+
+fn round_trip_bson() -> Result<Bool, BsonError> {
+    let doc = BsonDocumentBuilder.with_capacity(3)
+        .add_string("user", "alice")
+        .add_int64("seq", 42)
+        .add_bool("active", true)
+        .build();
+    let wire = encode_canonical(&doc);
+    let decoded = decode(wire.as_slice())?;
+    Result.Ok(decoded is BsonValue.BsonV_Document(_))
+}
+```
+
+## `cbor` — Concise Binary Object Representation (RFC 8949) {#cbor-concise-binary-object-representation-rfc-8949}
+
+```verum
+mount core.encoding.cbor.*;
+
+public const MAX_CBOR_NESTING: Int = 128;
+public const MAX_CBOR_ARRAY_ITEMS: Int = 1_000_000;
+public const MAX_CBOR_MAP_ENTRIES: Int = 1_000_000;
+
+public type CborValue is
+      CborUint(UInt64)
+    | CborNint(UInt64)
+    | CborBytes(List<Byte>)
+    | CborText(Text)
+    | CborArray(List<CborValue>)
+    | CborMap(List<(CborValue, CborValue)>)
+    | CborTag { tag: UInt64, value: Heap<CborValue> }
+    | CborBool(Bool)
+    | CborNull
+    | CborUndefined
+    | CborF64(Float);
+
+public type CborError is
+      Truncated(Int)
+    | InvalidHeader(Byte)
+    | InvalidUtf8
+    | InvalidIndefinite
+    | NestingTooDeep
+    | ArrayTooLarge
+    | MapTooLarge
+    | TrailingBytes(Int);
+
+public fn from_signed(v: Int) -> CborValue;
+public fn encode(v: &CborValue) -> List<Byte>;
+public fn decode(bytes: &[Byte]) -> Result<CborValue, CborError>;
+public fn encode_canonical(v: &CborValue) -> List<Byte>;
+```
+
+Format binaire compact auto-descriptif utilisé par COSE (RFC 9052), CWT
+(RFC 8392), l’attestation WebAuthn et les charges utiles CoAP. `from_signed(v)`
+encode les valeurs positives ou nulles en `CborUint` (type majeur 0) et les
+valeurs négatives en `CborNint((-1 - v) as UInt64)` (type majeur 1), où la
+charge `0` représente `-1`.
+
+`CborValue` expose des accesseurs de lecture retournant `Maybe` :
+
+| Méthode | Type de retour | Notes |
+|--------|-------------|-------|
+| `as_int(&self)` | `Maybe<Int>` | Gère à la fois `CborUint` et `CborNint` lorsque la valeur tient dans un `Int` signé |
+| `as_text(&self)` | `Maybe<Text>` | Clone `CborText` |
+| `as_map(&self)` | `Maybe<List<(CborValue, CborValue)>>` | Extrait les entrées de `CborMap` |
+| `as_array(&self)` | `Maybe<List<CborValue>>` | Extrait les éléments de `CborArray` |
+| `as_bytes(&self)` | `Maybe<List<Byte>>` | Clone `CborBytes` |
+| `as_bool(&self)` | `Maybe<Bool>` | Extrait `CborBool` |
+
+Le décodeur accepte les formes à longueur définie et indéfinie ; l’encodeur
+émet toujours l’encodage à longueur définie conformément à la RFC 8949 §4.1. Les
+charges utiles demi-précision (`f16`) et simple précision (`f32`) sont élargies
+en `CborF64` par conversion exacte bit à bit. Les chaînes de texte UTF-8 mal
+formées — y compris les fragments à longueur indéfinie qui coupent un scalaire
+Unicode multi-octets entre deux blocs — retournent `CborError.InvalidUtf8`.
+`encode_canonical` trie les clés de table associative selon l’ordre des octets
+encodés conformément à la RFC 8949 §4.2 pour une signature déterministe.
+
+## `msgpack` — MessagePack {#msgpack-messagepack}
+
+```verum
+mount core.encoding.msgpack.*;
+
+public const MAX_MSGPACK_NESTING: Int = 128;
+public const MAX_MSGPACK_ARRAY_ITEMS: Int = 1_000_000;
+public const MAX_MSGPACK_MAP_ENTRIES: Int = 1_000_000;
+public const MAX_MSGPACK_STRING_BYTES: Int = 32 * 1024 * 1024;
+public const MAX_MSGPACK_BIN_BYTES: Int = 32 * 1024 * 1024;
+public const MAX_MSGPACK_EXT_BYTES: Int = 32 * 1024 * 1024;
+
+public type MsgPackValue is
+      Nil
+    | Bool(Bool)
+    | PositiveInt(UInt64)
+    | NegativeInt(Int)
+    | Float32(Float)
+    | Float64(Float)
+    | Str(Text)
+    | Bin(List<Byte>)
+    | Array(List<MsgPackValue>)
+    | Map(List<(MsgPackValue, MsgPackValue)>)
+    | Ext { type_id: Int, data: List<Byte> };
+
+public type MsgPackError is
+      Truncated(Int)
+    | InvalidPrefix(Byte)
+    | InvalidUtf8
+    | NestingTooDeep
+    | ArrayTooLarge { declared: Int, limit: Int }
+    | MapTooLarge { declared: Int, limit: Int }
+    | StringTooLong { declared: Int, limit: Int }
+    | BinTooLong { declared: Int, limit: Int }
+    | ExtTooLong { declared: Int, limit: Int }
+    | TrailingBytes(Int);
+
+public fn encode(v: &MsgPackValue) -> List<Byte>;
+public fn decode(bytes: &[Byte]) -> Result<MsgPackValue, MsgPackError>;
+```
+
+L’encodeur sélectionne automatiquement la plus petite représentation filaire pour
+chaque entier et conteneur. Le décodeur gère toutes les variantes de longueur
+fixe, 8 bits, 16 bits et 32 bits, valide strictement l’UTF-8 sur `Str`
+(`InvalidUtf8`) tout en préservant des séquences d’octets arbitraires dans `Bin`
+et `Ext`, et rejette les octets en queue après la valeur racine
+(`TrailingBytes`). Les six limites `MAX_MSGPACK_*` bornent l’allocation mémoire
+et la profondeur de récursion sur des entrées non fiables.
+
+## `base64` — RFC 4648 §4 / §5 {#base64-rfc-4648-4-5}
 
 ```verum
 mount core.encoding.base64.*;
 
-public fn encode(input: &[Byte]) -> Text;              // RFC 4648 §4
-public fn encode_url(input: &[Byte]) -> Text;          // alphabet sûr pour les URL §5
+public type Base64Error is {
+    kind: Base64ErrorKind,
+    position: Int,
+    message: Text,
+};
+
+public type Base64ErrorKind is
+      InvalidChar
+    | InvalidLength
+    | InvalidPadding;
+
+public fn encode(input: &[Byte]) -> Text;
+public fn encode_url(input: &[Byte]) -> Text;
+public fn encode_url_no_pad(input: &[Byte]) -> Text;
 public fn decode(input: &Text) -> Result<List<Byte>, Base64Error>;
 public fn decode_url(input: &Text) -> Result<List<Byte>, Base64Error>;
+public fn decode_url_no_pad(input: &Text) -> Result<List<Byte>, Base64Error>;
 ```
 
-L’encodeur par défaut émet un remplissage `=`. La variante sûre pour les
-URL utilise `-_` au lieu de `+/` et omet le remplissage (adaptée au Web).
+`encode` utilise l’alphabet standard `+`/`/` avec remplissage `=`. `encode_url`
+(et son alias explicite `encode_url_no_pad`) utilise l’alphabet sûr pour URL
+`-`/`_` sans remplissage, conformément aux conventions JOSE/JWT.
+`decode_url_no_pad` est un alias de `decode_url`.
 
 ### Canonicité {#canonicality}
 
-Les deux décodeurs appliquent la règle des bits de fin de la RFC 4648 §3.5 :
-les bits de poids faible inutilisés du dernier caractère doivent être nuls.
-Les deux rejettent également les formes de remplissage non canoniques —
-plusieurs entrées distinctes se décodant vers les mêmes octets constituent
-une surface de malléabilité pour les contrôles d’égalité de jetons JWT ou
-de capacité, si bien que les décodeurs traitent le remplissage non canonique
-comme `Base64Error.InvalidPadding` :
+Les deux décodeurs appliquent la RFC 4648 §3.5 : les bits finaux non
+significatifs du dernier caractère doivent être nuls (sinon
+`Base64ErrorKind.InvalidPadding`). Tous deux rejettent également les formes de
+remplissage non canoniques afin que des chaînes encodées distinctes ne puissent
+pas désigner la même charge d’octets dans les vérifications de jetons ou
+d’empreintes :
 
-| `n % 4` | `decode` standard | `decode_url` sûr pour les URL |
-|---------|-------------------|-------------------------------|
-| 0 | accepté (bloc complet) | accepté |
-| 1 | `InvalidLength` | `InvalidLength` (queue isolée) |
-| 2 | exige `==` (`AABB==`) ; rejette `AA` | accepte `AA` (sans remplissage) **ou** `AA==` ; rejette `AA=` (forme intermédiaire) |
-| 3 | exige `=` (`AAA=`) ; rejette `AAA` | accepte `AAA` (sans remplissage) **ou** `AAA=` ; rejette `AAA==` |
+| `n % 4` | `decode` standard | `decode_url` sûr pour URL |
+|---------|-------------------|-----------------------|
+| 0 | Accepté (valide un remplissage de 0, 1 ou 2 `=` et le groupe final) | Accepté (mêmes règles si `=` présent) |
+| 1 | `Base64ErrorKind.InvalidLength` | `Base64ErrorKind.InvalidLength` (caractère orphelin) |
+| 2 | Exige `==` (`AABB==`) ; rejette `AA` (`InvalidLength`) | Accepte `AA` (sans remplissage) ou `AA==` ; rejette `AA=` (`InvalidLength`) |
+| 3 | Exige `=` (`AAA=`) ; rejette `AAA` (`InvalidLength`) | Accepte `AAA` (sans remplissage) ou `AAA=` ; rejette `AAA==` (`InvalidLength`) |
 
-Une entrée sûre pour les URL présentant des formes de remplissage malformées
-(telles que `AA=` ou `AAA==`) est rejetée avec `InvalidPadding`.
+Un remplissage mal formé dans une chaîne de longueur multiple de 4 (tel que
+plus de deux caractères `=`, `A===` ou des bits finaux non nuls) signale
+`Base64Error { kind: Base64ErrorKind.InvalidPadding, position, message }`.
 
-## `hex` {#hex}
+## `base32` — RFC 4648 §6 / §7 {#base32-rfc-4648-6-7}
+
+:::note{title="API sur tranches d'octets (`&[Byte]` / `List<Byte>`)"}
+Contrairement à `core.encoding.base64` et `core.encoding.hex` — qui encodent
+vers `Text` et décodent depuis `&Text` — **`core.encoding.base32` et
+`core.encoding.base58` opèrent sur `&[Byte]` et retournent `List<Byte>`**.
+Convertissez avec `.as_bytes()` ou `Text.from_utf8(...)` pour interopérer avec
+`Text`.
+:::
+
+```verum
+mount core.encoding.base32.{
+    Base32Alphabet, Base32Error,
+    encode, decode, decode_no_pad,
+    encode_hex, decode_hex, decode_hex_no_pad,
+};
+
+public type Base32Alphabet is
+      Standard
+    | ExtendedHex;
+
+public type Base32Error is
+      InvalidCharacter(Byte)
+    | InvalidLength(Int)
+    | TrailingBits;
+
+public fn encode(src: &[Byte]) -> List<Byte>;
+public fn decode(src: &[Byte]) -> Result<List<Byte>, Base32Error>;
+public fn decode_no_pad(src: &[Byte]) -> Result<List<Byte>, Base32Error>;
+public fn encode_hex(src: &[Byte]) -> List<Byte>;
+public fn decode_hex(src: &[Byte]) -> Result<List<Byte>, Base32Error>;
+public fn decode_hex_no_pad(src: &[Byte]) -> Result<List<Byte>, Base32Error>;
+```
+
+L’alphabet `Standard` (`A-Z`, `2-7`) est utilisé pour les secrets TOTP/HOTP et
+les adresses onion v3. L’alphabet `ExtendedHex` (`0-9`, `A-V`) préserve l’ordre
+de tri octet par octet et est utilisé par les noms de propriétaires hachés
+DNSSEC NSEC3. Les encodeurs émettent en majuscules avec remplissage `=` jusqu’à
+un multiple de 8 octets ; les décodeurs sont insensibles à la casse.
+
+### Canonicité {#canonicality-1}
+
+Les bits de poids faible inutilisés du dernier quintet doivent être nuls
+(`Base32Error.TrailingBits`). Seuls les nombres de caractères de remplissage
+canoniques RFC 4648 `{0, 1, 3, 4, 6}` sont acceptés ; les nombres non
+canoniques échouent avec `Base32Error.InvalidLength(pad)` :
+
+| `pad` | Valide | Octets encodés |
+|-------|-------|---------------|
+| 0 | Oui | 5 (bloc complet) |
+| 1 | Oui | 4 |
+| 2 | Non | Non canonique |
+| 3 | Oui | 3 |
+| 4 | Oui | 2 |
+| 5 | Non | Non canonique |
+| 6 | Oui | 1 |
+| 7, 8 | Non | Non canonique |
+
+`decode_no_pad` et `decode_hex_no_pad` ignorent les espaces blancs ASCII et
+acceptent les entrées sans remplissage (telles que les secrets QR
+d’authentificateur) avant d’appliquer les mêmes contrôles de canonicité et de
+bits finaux.
+
+## `base58` — Base58 de style Bitcoin et Base58Check {#base58-bitcoin-style-base58-and-base58check}
+
+Comme `base32`, `core.encoding.base58` opère sur des entrées `&[Byte]` et
+retourne des sorties `List<Byte>` plutôt que `Text`.
+
+```verum
+mount core.encoding.base58.{
+    BASE58_ALPHABET, MAX_BASE58_INPUT_BYTES, Base58Error,
+    encode, decode, encode_check, decode_check,
+};
+
+public const BASE58_ALPHABET: [Byte; 58] = ...;
+public const MAX_BASE58_INPUT_BYTES: Int = 64 * 1024;
+
+public type Base58Error is
+      InvalidCharacter(Byte)
+    | ChecksumMismatch
+    | TruncatedChecksum
+    | InputTooLong { len: Int, limit: Int };
+
+public fn encode(input: &[Byte]) -> List<Byte>;
+public fn decode(input: &[Byte]) -> Result<List<Byte>, Base58Error>;
+public fn encode_check(payload: &[Byte]) -> List<Byte>;
+public fn decode_check(input: &[Byte]) -> Result<List<Byte>, Base58Error>;
+```
+
+L’alphabet `123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz` omet
+`0`, `O`, `I` et `l` pour éviter les erreurs de transcription visuelle. Les
+octets `0x00` en tête correspondent un à un à des octets `'1'` en tête.
+`encode_check` / `decode_check` ajoutent et vérifient une somme de contrôle de
+queue double-SHA-256 de 4 octets.
+
+Parce que la conversion en base 58 utilise une arithmétique en grands entiers
+avec une complexité de décodage en `O(N^2)`, `decode` applique
+`MAX_BASE58_INPUT_BYTES` (64 Kio) et rejette les entrées plus grandes avec
+`Base58Error.InputTooLong`. Utilisez `base64` pour les charges binaires
+volumineuses.
+
+## `hex` — RFC 4648 §8 {#hex-rfc-4648-8}
 
 ```verum
 mount core.encoding.hex.*;
 
-public fn encode(input: &[Byte]) -> Text;                 // minuscules
+public type HexError is {
+    kind: HexErrorKind,
+    position: Int,
+    message: Text,
+};
+
+public type HexErrorKind is
+      InvalidChar
+    | InvalidLength;
+
+public fn encode(input: &[Byte]) -> Text;
+public fn encode_upper(input: &[Byte]) -> Text;
 public fn decode(input: &Text) -> Result<List<Byte>, HexError>;
 ```
 
-Décodeur insensible à la casse, encodeur en minuscules (conforme à la
-RFC 4648 §8).
+`encode` émet des chiffres minuscules (`0-9`, `a-f`) ; `encode_upper` émet des
+majuscules (`0-9`, `A-F`). `decode` accepte les deux casses et rejette les
+entrées de longueur impaire avec
+`HexError { kind: HexErrorKind.InvalidLength, position, message }` ainsi que les
+caractères invalides avec `HexErrorKind.InvalidChar`.
 
-## `varint` — style SQLite {#varint-sqlite-style}
+## `pem` — RFC 7468 {#pem-rfc-7468}
+
+```verum
+mount core.encoding.pem.*;
+
+public const PEM_MAX_BODY_BYTES: Int = 16 * 1024 * 1024;
+public const PEM_MAX_INPUT_BYTES: Int = 64 * 1024 * 1024;
+public const PEM_MAX_LABEL_BYTES: Int = 256;
+
+public type PemBlock is {
+    public label: Text,
+    public contents: List<Byte>,
+};
+
+public type PemError is
+      NoBlockFound
+    | MismatchedLabels(Text)
+    | Base64Failed
+    | Malformed(Text)
+    | TooLarge(Int);
+
+public type PemReader is { ... };
+
+public fn encode_block(label: &Text, contents: &[Byte]) -> Text;
+public fn encode_bundle(blocks: &List<PemBlock>) -> Text;
+public fn decode_one(input: &Text) -> Result<PemBlock, PemError>;
+public fn decode_all(input: &Text) -> Result<List<PemBlock>, PemError>;
+```
+
+`encode_block` et `encode_bundle` émettent des enveloppes canoniques
+`-----BEGIN <LABEL>-----` / `-----END <LABEL>-----` avec Base64 replié à 64
+caractères. `decode_all` valide chaque bloc dans l’ordre et ignore le texte
+d’introduction entre blocs conformément à la RFC 7468 §2 (retournant une `List`
+vide lorsqu’aucun bloc n’est présent). `decode_one` valide l’ensemble du lot et
+retourne son premier bloc (ou `PemError.NoBlockFound`). Pour une lecture en flux
+incrémentale sans balayer le reste d’un lot, construisez un `PemReader` avec
+`PemReader.new(&text)?` et appelez `reader.next_block()` jusqu’à `Maybe.None`.
+
+## `varint` — varints SQLite et QUIC {#varint-sqlite-and-quic-varints}
 
 ```verum
 mount core.encoding.varint.*;
 
+public const QUIC_VARINT_MAX: UInt64 = 0x3FFFFFFFFFFFFFFF_u64;
+
+public type VarintError is {
+    kind: VarintErrorKind,
+    position: Int,
+    message: Text,
+};
+
+public type VarintErrorKind is
+      Truncated
+    | Overflow;
+```
+
+### Varints SQLite de 1 à 9 octets {#sqlite-1-9-byte-varints}
+
+```verum
 public fn sqlite_encoded_len(value: Int64) -> Int;
 public fn sqlite_encode_into(out: &mut List<Byte>, value: Int64) -> Int;
 public fn sqlite_encode(value: Int64) -> List<Byte>;
@@ -208,276 +875,101 @@ public fn sqlite_decode_first(buf: &[Byte]) -> Result<(Int64, Int), VarintError>
 public fn sqlite_skip(buf: &[Byte], start: Int) -> Result<Int, VarintError>;
 ```
 
-Forme gros-boutiste sur 1–9 octets utilisée dans tout le format de fichier
-SQLite (voir [sqlite.org/fileformat2.html](https://www.sqlite.org/fileformat2.html)
-sous « Varint »). Les octets 1–8 portent 7 bits de données plus un bit de
-continuation dans le bit de poids fort ; l’octet 9 (s’il est présent)
-contient les 8 bits restants sans bit de continuation. Toute la plage signée
-i64 est couverte — les valeurs négatives utilisent la forme à 9 octets car
-leur bit de poids fort est toujours à 1, contrairement à LEB128 qui applique
-d’abord un codage zig-zag.
+Encodage grand-boutiste de 1 à 9 octets utilisé par le format de fichier SQLite :
+les octets 1 à 8 portent 7 bits de données plus un bit de continuation de poids
+fort, et l’octet 9 (lorsqu’il est atteint) porte 8 bits de données sans bit de
+continuation. Toute la plage signée `Int64` est couverte ; les valeurs négatives
+utilisent toujours la forme à 9 octets car le bit 63 est à 1.
 
-Erreurs (`VarintErrorKind`) :
-
-| Type | Cas |
-|------|-----|
-| `Truncated` | Le tampon d’entrée se termine au milieu d’un varint ou avant l’octet 9 |
-| `Overflow` | Réservé à de futures extensions ; aucune entrée i64 ne le déclenche |
-
-## `jcs` — JSON Canonicalization Scheme (RFC 8785) {#jcs-json-canonicalization-scheme-rfc-8785}
-
-`canonicalize_str` exige des noms de membres JSON uniques. Une clé répétée
-est rejetée même lorsqu’une graphie utilise une séquence d’échappement
-Unicode. Les objets canoniques trient leurs noms de membres par unités de
-code UTF-16, y compris dans les objets imbriqués.
+### Varints QUIC de 1/2/4/8 octets (RFC 9000 §16) {#quic-1-2-4-8-byte-varints-rfc-9000-16}
 
 ```verum
-mount core.encoding.jcs.{canonicalize_value, canonicalize_str};
-
-public fn canonicalize_value(v: &JsonValue) -> Result<Text, JcsError>;
-public fn canonicalize_str(input: &Text) -> Result<Text, JcsError>;
+public fn quic_encoded_len(value: UInt64) -> Int;
+public fn quic_encode_into(out: &mut List<Byte>, value: UInt64) -> Int;
+public fn quic_encode(value: UInt64) -> List<Byte>;
+public fn quic_try_encode_into(out: &mut List<Byte>, value: UInt64) -> Result<Int, VarintError>;
+public fn quic_decode(buf: &[Byte], start: Int) -> Result<(UInt64, Int), VarintError>;
+public fn quic_decode_first(buf: &[Byte]) -> Result<(UInt64, Int), VarintError>;
+public fn quic_skip(buf: &[Byte], start: Int) -> Result<Int, VarintError>;
 ```
 
-La sérialisation JSON déterministe exigée par les flux de signature — une
-sortie identique octet par octet quel que soit l’ordre d’insertion des clés
-dans la table, afin que le signataire et le vérificateur produisent la même
-entrée.
+Les deux bits de poids fort du premier octet sélectionnent la largeur filaire :
+`00` = 1 octet (6 bits, `< 64`), `01` = 2 octets (14 bits, `< 16,384`),
+`10` = 4 octets (30 bits, `< 1,073,741,824`) et `11` = 8 octets (62 bits,
+jusqu’à `QUIC_VARINT_MAX = 2^62 - 1`). Les encodeurs émettent la forme la plus
+courte ; les décodeurs acceptent toute largeur RFC 9000 §16 valide.
 
-| Règle | §   | Effet |
-| ----- | --- | ----- |
-| Clés triées par unité de code UTF-16 | 3.2.3 | `{"b":1,"a":2}` → `{"a":2,"b":1}` |
-| Aucun espace blanc | 3.2.4 | forme compacte |
-| Réduction des flottants à valeur entière | 3.2.2.1 | `1.0` → `1` |
-| Échappements de chaîne minimaux | 3.2.1 | uniquement `"`, `\`, U+0000..U+001F |
+:::warning{title="Convention de retour par tuple et comportement en cas de dépassement"}
+- `sqlite_decode(buf, start)` retourne `(value, bytes_consumed)` (1..9), tandis
+  que `quic_decode(buf, start)` retourne `(value, next_pos)` (`start + len`).
+  `sqlite_skip` et `quic_skip` retournent tous deux la position suivante du
+  curseur `start + len`.
+- `quic_encode_into` et `quic_encode` **paniquent** si
+  `value > QUIC_VARINT_MAX`. Aux frontières de protocole non fiables, utilisez
+  `quic_try_encode_into`, qui retourne
+  `Result.Err(VarintError { kind: VarintErrorKind.Overflow, ... })`.
+:::
 
-Utilisé par JWS-on-JSON, W3C Verifiable Credentials, les DID, les événements
-de salon Matrix et les manifestes de construction signés.
-
-```verum
-let canonical = jcs.canonicalize_str(&raw_json)?;
-let digest = sha256(canonical.as_bytes());
-```
-
-Les caractères du plan astral (U+10000+) sont décodés en paires de
-substitution UTF-16 avant la comparaison afin que l’ordre de tri corresponde
-à la forme `JSON.stringify(sorted)` utilisée par les autres implémentations
-JCS. Les valeurs `NaN` / ±Inf retournent `UnsupportedValue` — JSON ne peut
-pas les représenter.
-
-## `json_pointer` — JSON Pointer (RFC 6901) {#jsonpointer-json-pointer-rfc-6901}
+## `der` — ASN.1 Distinguished Encoding Rules (X.690) {#der-asn-1-distinguished-encoding-rules-x-690}
 
 ```verum
-mount core.encoding.json_pointer.{
-    JsonPointer, parse, format_json_pointer, resolve,
+mount core.encoding.der.*;
+
+public type TagClass is Universal | Application | ContextSpecific | Private;
+
+public type Tag is {
+    public class_: TagClass,
+    public constructed: Bool,
+    public number: UInt32,
 };
 
-public fn parse(s: &Text) -> Result<JsonPointer, JsonPointerError>;
-public fn format_json_pointer(p: &JsonPointer) -> Text;
-public fn resolve(p: &JsonPointer, doc: &JsonValue) -> Maybe<JsonValue>;
-```
+public type DerErrorKind is
+      UnexpectedEndOfInput
+    | MalformedDer
+    | UnexpectedTag
+    | LengthOverflow
+    | TrailingBytes
+    | InvalidOid
+    | InvalidBoolean
+    | InvalidInteger
+    | InvalidBitString
+    | InvalidTime;
 
-Syntaxe de chemin permettant de référencer une sous-valeur précise dans un
-document JSON. C’est la brique de base derrière JSON Patch (RFC 6902),
-`$ref` dans OpenAPI, le parcours de JSON Schema et les transformations
-opérationnelles CRDT.
-
-| Jeton | Exemple | Signification |
-| ----- | ------- | ------------- |
-| `""` | racine | document entier |
-| `"/foo"` | `document["foo"]` | propriété par nom |
-| `"/foo/0"` | `document["foo"][0]` | indice de tableau |
-| `"/a~1b"` | `document["a/b"]` | `/` échappé |
-| `"/m~0n"` | `document["m~n"]` | `~` échappé |
-
-API de construction programmatique :
-
-```verum
-let p = JsonPointer.root()
-    .push(Text.from("users"))
-    .push(Text.from("0"))
-    .push(Text.from("name"));
-let s = json_pointer.format_json_pointer(&p);   // "/users/0/name"
-```
-
-## `cbor` — Concise Binary Object Representation (RFC 8949) {#cbor-concise-binary-object-representation-rfc-8949}
-
-`CborValue.as_int()` retourne `Maybe.Some(Int)` pour l’un ou l’autre type
-majeur d’entier CBOR lorsque la valeur décodée tient dans `Int`. Les autres
-types de valeur et les entiers hors plage retournent `Maybe.None`. Une
-charge utile d’entier négatif égale à zéro représente −1.
-
-```verum
-mount core.encoding.cbor.{CborValue, encode, decode, encode_canonical};
-
-public fn encode(v: &CborValue) -> List<Byte>;
-public fn decode(bytes: &[Byte]) -> Result<CborValue, CborError>;
-public fn encode_canonical(v: &CborValue) -> List<Byte>;   // §4.2
-```
-
-Format binaire compact et auto-descriptif utilisé par COSE (RFC 9052), CWT
-(RFC 8392), l’attestation WebAuthn, les charges utiles IoT / CoAP et
-l’en-tête du cache disque de la bibliothèque standard de Verum.
-
-Couverture des types : entiers non signés/négatifs, chaînes d’octets,
-chaînes de texte, tableaux, tables, valeurs étiquetées, bool/null/undefined,
-flottants demi/simple/double précision. Le décodeur accepte les formes de
-longueur définie et indéfinie ; l’encodeur n’émet que des formes définies
-(conformément à la recommandation du §4.1). Les charges utiles f16/f32 sont
-élargies en f64 par conversion manuelle exacte au bit près — sans dépendance
-à un intrinsèque de conversion flottante.
-
-Une chaîne de texte malformée retourne `CborError.InvalidUtf8`. Chaque
-morceau d’une chaîne de texte de longueur indéfinie doit contenir des
-scalaires Unicode complets. Couper les octets d’un même scalaire entre deux
-morceaux retourne également cette erreur.
-
-`encode_canonical` trie les clés de table par ordre lexicographique des
-octets encodés pour une signature déterministe (la forme exigée par COSE).
-
-## `msgpack` — MessagePack {#msgpack-messagepack}
-
-```verum
-mount core.encoding.msgpack.{MsgPackValue, encode, decode};
-```
-
-Alternative binaire à JSON utilisée par Redis RESP3, l’adaptateur MySQL de
-Pinterest, PyPy et les bibliothèques msgpack d’Erlang / Ruby / Python.
-Couverture complète des types : nil / bool / int (plage u64 / i64 avec
-encodage dans le plus petit conteneur) / float32 / float64 / str / bin /
-array / map / ext. L’encodeur sélectionne automatiquement la forme réseau la
-plus compacte pour chaque valeur ; le décodeur gère toutes les variantes
-fixes ainsi que les longueurs sur 8/16/32 bits.
-
-L’imbrication est bornée à `MAX_MSGPACK_NESTING = 128` ; les entrées
-pathologiques retournent `NestingTooDeep` plutôt que de faire déborder la
-pile. Les octets résiduels après une valeur complète retournent
-`TrailingBytes` — aucune analyse partielle silencieuse.
-
-Le décodage d’une charge utile de chaîne malformée retourne
-`MsgPackError.InvalidUtf8`. Les charges utiles binaires préservent des
-octets arbitraires, y compris 0xFF.
-
-## `base32` — RFC 4648 §6 / §7 {#base32-rfc-4648-6-7}
-
-```verum
-mount core.encoding.base32.{
-    encode, decode, decode_no_pad,                    // alphabet standard §6
-    encode_hex, decode_hex, decode_hex_no_pad,        // alphabet ExtendedHex §7
+public type DerError is {
+    public kind: DerErrorKind,
+    public position: Int,
+    public message: Text,
 };
 ```
 
-Alphabet standard `A-Z` + `2-7`, insensible à la casse au décodage, rempli
-avec `=` à un multiple de 8 caractères. Alphabet ExtendedHex `0-9` + `A-V`
-(utilisé par les noms de propriétaires hachés NSEC3 — préserve l’ordre de
-tri avec les octets sous-jacents).
+Les constantes d’étiquettes universelles couvrent l’ensemble X.509/PKIX :
+`TAG_BOOLEAN` (`0x01`), `TAG_INTEGER` (`0x02`), `TAG_BIT_STRING` (`0x03`),
+`TAG_OCTET_STRING` (`0x04`), `TAG_NULL` (`0x05`), `TAG_OID` (`0x06`),
+`TAG_UTF8_STRING` (`0x0C`), `TAG_SEQUENCE` (`0x10`), `TAG_SET` (`0x11`),
+`TAG_PRINTABLE_STRING` (`0x13`), `TAG_T61_STRING` (`0x14`), `TAG_IA5_STRING`
+(`0x16`), `TAG_UTC_TIME` (`0x17`), `TAG_GENERALIZED_TIME` (`0x18`),
+`TAG_VISIBLE_STRING` (`0x1A`), `TAG_UNIVERSAL_STRING` (`0x1C`) et
+`TAG_BMP_STRING` (`0x1E`).
 
-### Canonicité {#canonicality-1}
+### `DerReader` et encodeurs {#derreader-and-encoders}
 
-Validation des bits de fin : les bits de poids faible inutilisés du dernier
-quintet DOIVENT être nuls (non nuls → `TrailingBits`). De plus, les
-décodeurs rejettent les nombres de caractères de remplissage non canoniques.
-La RFC 4648 §6 fixe `pad ∈ {0, 1, 3, 4, 6}` (encodant 5 / 4 / 3 / 2 / 1
-octets) ; d’autres longueurs permettraient à un attaquant de forger
-plusieurs encodages distincts du même secret TOTP ou de la même adresse
-onion en modifiant les bits inutilisés des caractères réels. Les décodeurs
-signalent ces cas par `Base32Error.InvalidLength(pad)` :
+| Catégorie | API | Notes |
+|----------|-----|-------|
+| Construction et curseur | `DerReader.new(input: &[Byte])`, `remaining()`, `is_at_end()`, `position()`, `skip_to_end()`, `expect_end()` | `new` copie l’entrée dans un `List<Byte>` possédé |
+| Aperçu et étendue | `peek_tag()`, `peek_is_context(tag: UInt32)`, `peek_element_span() -> Result<(Tag, Int, Int, Int), DerError>`, `buffer_copy_region(start, end)` | Inspectent les éléments à venir ou extraient les octets TBS bruts sans avancer |
+| Encadrement | `read_tag_length()`, `skip_element()`, `read_universal(tag, constructed)`, `read_sequence()`, `read_set()`, `read_explicit(context_tag)` | `read_sequence`/`read_set`/`read_explicit` retournent des sous-lecteurs bornés |
+| Primitives | `read_boolean()`, `read_integer_raw()`, `read_int64()`, `read_null()`, `read_octet_string()`, `read_bit_string() -> Result<BitString, DerError>`, `read_oid() -> Result<List<UInt32>, DerError>` | Contrôles DER stricts (booléen canonique `0x00`/`0xFF`, entiers minimaux, bits inutilisés valides `0..=7`) |
+| Chaînes et temps | `read_printable_string()`, `read_utf8_string()`, `read_ia5_string()`, `read_utc_time()`, `read_generalized_time()` | `DerTime.unix_seconds()` retourne des secondes d’époque UTC signées `Int64` (UTCTime `50..=99` → 1950–1999, `00..=49` → 2000–2049) |
+| Encodeurs | `encode_sequence(elements: &[Byte])`, `encode_bit_octets(bits: &[Byte])`, `encode_oid(arcs: &[UInt32]) -> Result<List<Byte>, DerError>` | Émettent des éléments TLV DER canoniques |
 
-| pad | Valide | Octets encodés |
-|-----|--------|----------------|
-| 0 | oui | 5 (bloc complet) |
-| 1 | oui | 4 |
-| 2 | **non** | non canonique |
-| 3 | oui | 3 |
-| 4 | oui | 2 |
-| 5 | **non** | non canonique |
-| 6 | oui | 1 |
-| 7, 8 | **non** | non canonique |
+`BitString.into_parts(self)` consomme la chaîne de bits et retourne
+`(List<Byte>, UInt8)` contenant les octets de charge utile et le nombre de bits
+inutilisés en queue. Les appelants X.509 peuvent inspecter les fenêtres de
+validité via `CertValidity.unix_bounds()` dans `core.security.x509`.
 
-`decode_no_pad` / `decode_hex_no_pad` acceptent les entrées de type code QR
-qui omettent le remplissage — utilisées pour le partage de secrets TOTP
-(Google Authenticator). Le remplissage synthétisé retombe toujours dans
-l’ensemble canonique, donc le même contrôle s’applique.
+## Voir aussi {#see-also}
 
-## `base58` — style Bitcoin {#base58-bitcoin-style}
-
-```verum
-mount core.encoding.base58.{
-    encode, decode, encode_check, decode_check, BASE58_ALPHABET,
-};
-```
-
-Alphabet `123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz` (omet
-`0`, `O`, `I`, `l` pour éviter toute confusion humaine lors du
-copier-coller). Les octets nuls en préfixe correspondent à des `1` en tête
-(la règle classique de Bitcoin). `encode_check` / `decode_check` ajoutent un
-suffixe double-SHA256 de 4 octets — une erreur sur un seul caractère a une
-probabilité de 2^-32 de passer.
-
-Utilisé par les adresses historiques Bitcoin (P2PKH / P2SH), les clés
-publiques Solana, Stellar StrKey, les CID IPFS v0 et les sous-adresses
-Monero.
-
-## `pem` — RFC 7468 {#pem-rfc-7468}
-
-`core.encoding.pem` encode et décode des blocs étiquetés. Chaque `PemBlock`
-expose son étiquette et ses octets décodés. `encode_block` et
-`encode_bundle` découpent les lignes Base64 à 64 caractères.
-
-`decode_all` valide l’ensemble et retourne tous les blocs dans l’ordre
-d’entrée. `decode_one` valide également l’ensemble et retourne son premier
-bloc. Pour des lectures incrémentales, créez un `PemReader` avec
-`PemReader.new(&text)`. Chaque appel à `next_block()` retourne un bloc, la
-fin de l’entrée ou une `PemError`. Le lecteur ignore le texte de préambule et
-vérifie la correspondance des étiquettes, les données Base64 et les limites
-de taille à mesure qu’il lit chaque bloc.
-
-## `der` {#der}
-
-`DerReader.peek_tag()` retourne l’étiquette ASN.1 suivante tout en
-préservant le curseur. `read_tag_length()` retourne l’étiquette et la
-longueur de charge utile et avance jusqu’au premier octet de charge utile. Un
-littéral `Tag` comporte trois champs publics. Son champ `class_` contient un
-`TagClass`, `constructed` est le bit de construction et `number` est le
-numéro d’étiquette décodé `UInt32`.
-
-`DerReader.new(input)` copie la tranche d’entrée dans une liste d’octets
-possédée. Utilisez `position()` pour observer le décalage courant en octets
-du lecteur. Un analyseur d’un autre module peut construire un enregistrement
-`DerError` avec `kind`, `position` et `message`, et lire ces champs
-lorsqu’un décodeur retourne une erreur.
-
-`read_utc_time()` et `read_generalized_time()` vérifient la date
-grégorienne, l’heure du jour et le marqueur UTC final. Un `DerTime` analysé
-expose `unix_seconds()`. Les années UTCTime de 50 à 99 désignent 1950–1999,
-et les années 00 à 49 désignent 2000–2049. Les dates antérieures à 1970
-produisent des horodatages Unix négatifs. Les appelants X.509 peuvent
-utiliser `CertValidity.unix_bounds()` pour lire les deux bornes inclusives.
-
-`DerReader.skip_element()` consomme une étiquette, une longueur et une
-charge utile complètes. Un élément tronqué retourne une `DerError`. Un
-`BitString` décodé possède une méthode `into_parts()` qui retourne ses
-octets et le nombre de bits inutilisés dans le dernier octet.
-
-## Exemple — aller-retour JSON {#example-json-round-trip}
-
-```verum
-mount core.encoding.json.{parse, stringify, JsonValue, JsonError};
-
-fn round_trip() -> Result<Text, JsonError> {
-    let raw = "{\"id\": 42, \"tags\": [\"a\", \"b\"]}";
-    let value = parse(&raw)?;
-    Result.Ok(stringify(&value))
-}
-```
-
-## Exemple — encodage de jeton porteur {#example-bearer-token-encoding}
-
-```verum
-mount core.encoding.base64.encode_url;
-mount core.hash.crypto.sha256.Sha256;
-
-fn bearer_from_secret(secret: &[Byte]) -> Text {
-    let digest = Sha256.digest(secret);
-    encode_url(&digest)
-}
-```
+- [`core.hash`](/fr/docs/stdlib/hash) — empreintes cryptographiques et non cryptographiques associées à JCS, Base58Check et à la canonicalisation BSON
+- [`core.security.auth-primitives`](/fr/docs/stdlib/security/auth-primitives) — JWT (Base64 sûr pour URL + JSON) et COSE (encodage canonique CBOR)
+- [`core.database.postgres`](/fr/docs/stdlib/database-postgres) — pilote PostgreSQL utilisant `core.encoding.jsonb`
+- [Livre de recettes JSON](/fr/docs/cookbook/json) — validation de schéma et motifs d’extraction typée sur `JsonValue`

@@ -5,23 +5,30 @@ description: "ポータブル SIMD — Vec<T,N>、Mask<N>、算術演算、リ�
 status: regression-only
 locale: "ja"
 canonicalId: "stdlib/simd"
-canonicalSha256: "dac8cece0cbaecb0"
+canonicalSha256: "5e696b30df8a1a77"
 slug: "/ja/docs/stdlib/simd"
 ---
 
 # `core.simd` — ポータブル SIMD {#core-simd-portable-simd}
 
-プラットフォームディスパッチを備えたベクトル化データ型です。
+プラットフォームディスパッチを備えたベクトル化データ型、GPU カーネルメタデータと組み込み関数、およびポータブルなバイトスキャンヘルパーです。
+
+### リング階層 {#ring-layering}
+
+| モジュール | リング | 依存先 | 内容 |
+|---|---|---|---|
+| `core.simd` (`mod.vr`, `gpu.vr`) | **Ring 1（`platform`、結合）** | 基礎型および組み込み関数のみ | `SimdElement`, `Vec<T, N>`, `Mask<N>`, CPU 機能定数、および `core.simd.gpu` カーネル型とデバイス組み込み関数。 |
+| `core.simd.bytes` | **Ring 2（`data`）** | `core.collections.slice`, `core.encoding.{base64, hex}`, `core.hash.checksum` | 高レベルバイトスキャン（`find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`）、CRC-32C、および Base64/Hex バッファヘルパー。 |
 
 :::caution{title="実行サポート"}
 インタープリタは固定配列を通じて `Vec<T, N>` の全レーンを構築・読み取りします。算術演算およびリダクションの組込み関数はスカラーレジスタを使用します。また、ネイティブコンパイルでは返却された配列のストレージを証明する段階で停止する場合があります。下記の「構築」および「リダクション」セクションを参照してください。
 :::
 
-| ファイル | 内容 |
-|---|---|
-| `mod.vr` | `SimdElement`、`Vec<T,N>`、`Mask<N>`、算術演算、リダクション、比較、シャッフル、ギャザー / スキャッター、CPU フラグ |
-| `gpu.vr` | `GpuDevice`、`GpuBackend`、`GpuConfig`、`GpuBuffer<T>`、`Grid`、`GpuBlock`、デバイス組込み関数 |
-| `bytes.vr` | `find_byte`、`find_any_of`、`find_header_terminator`、`find_subslice`、`is_valid_utf8`、`skip_whitespace`、`crc32c`、Base64 / 16 進数ヘルパー |
+| ファイル | リング | 内容 |
+|---|---|---|
+| `mod.vr` | Ring 1 | `SimdElement`、`Vec<T, N>`、`Mask<N>`、算術演算、リダクション、比較、シャッフル、ギャザー / スキャッター、CPU 機能定数 |
+| `gpu.vr` | Ring 1 | `GpuDevice`、`GpuBackend`、`GpuConfig`、`GpuBuffer<T>`、`TransferKind`、`Grid`、`GpuBlock`、デバイスおよび共有メモリ組み込み関数 |
+| `bytes.vr` | Ring 2 | `find_byte`、`find_any_of`、`find_header_terminator`、`find_subslice`、`is_valid_utf8`、`skip_whitespace`、`crc32c`、Base64 / 16 進数ヘルパー |
 
 ---
 
@@ -41,7 +48,7 @@ type Vec<T: SimdElement, N: meta USize> is { lanes: [T; N] };
 ### エイリアス（最もよく使われる幅） {#aliases-most-commonly-used-widths}
 
 ```verum
-// 128 ビット
+// 128-bit
 type Vec4f  is Vec<Float32, 4>;
 type Vec2d  is Vec<Float64, 2>;
 type Vec4i  is Vec<Int32, 4>;
@@ -49,7 +56,7 @@ type Vec2l  is Vec<Int64, 2>;
 type Vec16b is Vec<UInt8, 16>;
 type Vec8s  is Vec<Int16, 8>;
 
-// 256 ビット — 同じ要素型でレーン数が 2 倍
+// 256-bit — 要素型は同じで、レーン数が 2 倍
 type Vec8f  is Vec<Float32, 8>;
 type Vec4d  is Vec<Float64, 4>;
 type Vec8i  is Vec<Int32, 8>;
@@ -57,7 +64,7 @@ type Vec4l  is Vec<Int64, 4>;
 type Vec32b is Vec<UInt8, 32>;
 type Vec16s is Vec<Int16, 16>;
 
-// 512 ビット
+// 512-bit
 type Vec16f is Vec<Float32, 16>;
 type Vec8d  is Vec<Float64, 8>;
 type Vec16i is Vec<Int32, 16>;
@@ -69,17 +76,17 @@ type Vec32s is Vec<Int16, 32>;
 ### 構築 {#construction}
 
 ```verum
-Vec<T, N>.splat(value: T) -> Vec<T, N>                   // スカラーをブロードキャスト
+Vec<T, N>.splat(value: T) -> Vec<T, N>                   // スカラーのブロードキャスト
 Vec<T, N>.from_array(arr: [T; N]) -> Vec<T, N>
 v.to_array() -> [T; N]
 
-Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>       // アライン済み
+Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>       // アラインメント済みロード
 Vec<T, N>.load_unaligned(ptr: *const T) -> Vec<T, N>
 v.store_aligned(ptr: *mut T)
 v.store_unaligned(ptr: *mut T)
 ```
 
-レーン配列は非公開です。`from_array` は型 `T` のちょうど `N` 個の要素を受け取り、`to_array` はベクトルを消費します。`splat` は引数を 1 回評価し、すべての `N` 箇所にブロードキャストします。たとえばインタープリタは、4 つの各レーンにおいて binary32 の負のゼロの符号ビットを保持します。
+レーン配列は非公開です。`from_array` は型 `T` の要素をちょうど `N` 個受け取り、`to_array` はベクトルを消費します。`splat` は引数を 1 回評価し、すべての `N` 個の位置にブロードキャストします。たとえば、インタープリタは 4 レーンそれぞれにおいて binary32 の負のゼロの符号ビットを保持します。
 
 ```verum
 mount core.simd.{Vec, Vec4f};
@@ -97,7 +104,7 @@ fn main() {
 
 ```verum
 v.add(other)     v.sub(other)     v.mul(other)     v.div(other)
-v.fma(b, c)                             // (self * b) + c、単一丸め
+v.fma(b, c)                             // (self * b) + c、単一の丸め
 v.abs()          v.neg()
 v.min(other)     v.max(other)
 ```
@@ -109,10 +116,10 @@ v.reduce_add() -> T        v.reduce_mul() -> T
 v.reduce_min() -> T        v.reduce_max() -> T
 ```
 
-:::danger{title="マルチレーン算術演算とリダクション"}
-`10.0f32`、`20.0f32`、`30.0f32`、および `40.0f32` を含む 4 レーンベクトルのスカラーリダクションは、期待される `100.0f32` を生成できません。`3.0f32` と `4.0f32` の 4 レーンブロードキャストを加算すると、結果の読み取り時に型付きストレージ検査に失敗する場合があります。合計が必要なインタープリタコードでは、`to_array()` で入力を消費し、要素を明示的に累積してください。
+:::warning{title="マルチレーン算術演算とリダクション"}
+`10.0f32`、`20.0f32`、`30.0f32`、および `40.0f32` を含む 4 レーンベクトルのスカラーリダクションは、期待される `100.0f32` を生成することに失敗します。`3.0f32` と `4.0f32` の 4 レーンブロードキャスト同士を加算すると、結果の読み取り時に型付きストレージチェックに失敗する場合があります。合計を必要とするインタープリタコードでは、`to_array()` で入力を消費し、明示的に要素を累積してください。
 
-macOS では、ネイティブバックエンドは固定配列のブロードキャスト演算をロワーリングできます。その後、公開ベクトル API を通じて返却された配列を読み取るプログラムは、ネイティブロワーリング中に `UnprovenArrayStorage` で停止する場合があります。
+macOS では、ネイティブバックエンドは固定配列のブロードキャスト操作をローワリング（lower）できます。しかし、その後公開ベクトル API を通じて返された配列を読み取るプログラムは、ネイティブのローワリング中に `UnprovenArrayStorage` で停止する場合があります。
 :::
 
 ### 比較 → `Mask<N>` {#comparison-mask}
@@ -161,52 +168,57 @@ type Mask8  is Mask<8>;
 type Mask16 is Mask<16>;
 ```
 
-| マスク演算 |
-|---|
-| `Mask<N>.all()` |
-| `Mask<N>.none()` |
-| `m.count() -> USize` |
-| `m.any() -> Bool` |
-| `m.all_active() -> Bool` |
-| `m.and(other)` |
-| `m.or(other)` |
-| `m.not()` |
-
+| マスク操作 | 挙動 |
+|---|---|
+| `Mask<N>.all() -> Mask<N>` | すべての `N` レーンが有効（`true`） |
+| `Mask<N>.none() -> Mask<N>` | 有効なレーンなし（`false`） |
+| `m.count() -> USize` | 有効なレーン数 |
+| `m.any() -> Bool` | 少なくとも 1 つのレーンが有効なら `true` |
+| `m.all_active() -> Bool` | すべてのレーンが有効なら `true` |
+| `m.and(other: Mask<N>) -> Mask<N>` | レーンごとの論理 AND |
+| `m.or(other: Mask<N>) -> Mask<N>` | レーンごとの論理 OR |
+| `m.not() -> Mask<N>` | レーンごとの論理 NOT |
 
 ---
 
 ## CPU 機能フラグ（コンパイル時定数） {#cpu-feature-flags-compile-time-constants}
 
-| ケイパビリティ定数 | |
-|---|---|
-| `HAS_SSE42` | `Bool` |
-| `HAS_AVX` | `Bool` |
-| `HAS_AVX2` | `Bool` |
-| `HAS_AVX512` | `Bool` |
-| `HAS_NEON` | `Bool` |
+| 定数 | 型 | ターゲット条件 |
+|---|---|---|
+| `HAS_SSE42` | `Bool` | `@cfg(target_feature = "sse4.2")` |
+| `HAS_AVX` | `Bool` | `@cfg(target_feature = "avx")` |
+| `HAS_AVX2` | `Bool` | `@cfg(target_feature = "avx2")` |
+| `HAS_AVX512` | `Bool` | `@cfg(target_feature = "avx512f")` |
+| `HAS_NEON` | `Bool` | `@cfg(target_arch = "aarch64")` |
 
-条件付きコンパイルのために `@cfg` と組み合わせて使用します：
+アーキテクチャ固有のパスは `@cfg(target_feature = "...")` でゲート制御し（あるいは実行時／コンパイル時に真偽値定数を参照し）、生の `*const T` ポインタを `load_aligned` に渡します。
 
 ```verum
-@cfg(HAS_AVX2)
+mount core.simd.Vec8f;
+
+@cfg(target_feature = "avx2")
 fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
     let mut acc = Vec8f.splat(0.0);
-    for chunk in (0..a.len()).step_by(8) {
-        let va = Vec8f.load_aligned(&a[chunk]);
-        let vb = Vec8f.load_aligned(&b[chunk]);
+    let mut i = 0;
+    while i + 8 <= a.len() && i + 8 <= b.len() {
+        let va = Vec8f.load_aligned(&a[i] as *const Float32);
+        let vb = Vec8f.load_aligned(&b[i] as *const Float32);
         acc = va.fma(vb, acc);
+        i = i + 8;
     }
     acc.reduce_add()
 }
 ```
 
-`@multiversion` 属性は宣言上でパース・保持されますが、マルチバージョン本体や実行時 CPUID ディスパッチは生成されないため、関数は記述された単一の本体にコンパイルされます。特定の命令セットに固定されたビルドには `@target_feature` を使用してください — [intrinsics → platform](/ja/docs/stdlib/intrinsics#platform) を参照してください。
+`@multiversion` 属性は宣言上で解析・保持されますが、マルチバージョン化された本体や実行時の CPUID ディスパッチは生成されないため、関数は記述された単一の本体へコンパイルされます。単一の命令セットに固定したビルドには `@target_feature` を使用してください — [intrinsics → platform](/ja/docs/stdlib/intrinsics#platform) を参照してください。
 
 ---
 
 ## GPU（`simd.gpu`） {#gpu-simd-gpu}
 
-`@kernel` 関数およびデバイスオーケストレーション向けの SIMT プリミティブです。
+`core.simd.gpu`（Ring 1）における SIMT コンパイルメタデータ、起動ジオメトリ記述子、およびデバイス側組み込み関数です。
+
+`GpuBackend` は**コンパイルターゲット**（`Cuda | Rocm | Metal | Vulkan`）を列挙しており、`core.math.gpu.GPUBackend`（`SYCL` や `None` を含むデバイスの利用可能性）とは意図的に区別されています。`GpuDevice` と `GpuBuffer<T>` はプレーンな記述子レコードです — `GpuDevice` は `context` 宣言では**なく**、`GpuBuffer<T>` は `core.simd.gpu` 内にホスト側の割り当てメソッドや転送メソッドを持たない生のデバイスポインタメタデータを運びます。
 
 ### 型 {#types}
 
@@ -243,24 +255,27 @@ type GpuBlock is { x: Int, y: Int, z: Int };
 
 ### Grid & GpuBlock ヘルパー {#grid-gpublock-helpers}
 
-| 起動ジオメトリ |
-|---|
-| `Grid.d1(x)` |
-| `Grid.d2(x, y)` |
-| `Grid.d3(x, y, z)` |
-| `GpuBlock.d1(x) GpuBlock.d2(x, y) GpuBlock.d3(x, y, z)` |
-| `block.total_threads() -> Int` |
-
+| コンストラクタ / メソッド | シグネチャ | 説明 |
+|---|---|---|
+| `Grid.d1` | `fn d1(x: Int) -> Grid` | 1 次元グリッド `(x, 1, 1)` |
+| `Grid.d2` | `fn d2(x: Int, y: Int) -> Grid` | 2 次元グリッド `(x, y, 1)` |
+| `Grid.d3` | `fn d3(x: Int, y: Int, z: Int) -> Grid` | 3 次元グリッド `(x, y, z)` |
+| `GpuBlock.d1` | `fn d1(x: Int) -> GpuBlock` | 1 次元スレッドブロック `(x, 1, 1)` |
+| `GpuBlock.d2` | `fn d2(x: Int, y: Int) -> GpuBlock` | 2 次元スレッドブロック `(x, y, 1)` |
+| `GpuBlock.d3` | `fn d3(x: Int, y: Int, z: Int) -> GpuBlock` | 3 次元スレッドブロック `(x, y, z)` |
+| `GpuBlock.total_threads` | `fn total_threads(&self) -> Int` | `self.x * self.y * self.z` を返す |
 
 ### 設定ファクトリ {#config-factories}
 
 ```verum
-GpuConfig.metal() -> GpuConfig          GpuConfig.cuda(sm_version: Int)
-GpuConfig.rocm() -> GpuConfig           GpuConfig.vulkan() -> GpuConfig
-GpuConfig.auto() -> GpuConfig            // プローブして自動選択
+GpuConfig.metal() -> GpuConfig              // Apple Silicon (共有メモリ 32 KiB、ブロックサイズ 256)
+GpuConfig.cuda(sm_version: Int) -> GpuConfig // NVIDIA CUDA (Tensor コア >= SM 70、非同期コピー >= SM 80)
+GpuConfig.rocm() -> GpuConfig               // AMD ROCm (共有メモリ 64 KiB、ブロックサイズ 256)
+GpuConfig.vulkan() -> GpuConfig             // Vulkan SPIR-V (共有メモリ 32 KiB、ブロックサイズ 256)
+GpuConfig.auto() -> GpuConfig               // macOS -> metal()、Linux/Windows -> cuda(80)
 ```
 
-### スレッド組込み関数（`@device(gpu)` スコープ内） {#thread-intrinsics-inside-device-gpu-scope}
+### スレッド組み込み関数（`@device(gpu)` スコープ内） {#thread-intrinsics-inside-device-gpu-scope}
 
 ```verum
 thread_id_x() -> Int       thread_id_y() -> Int       thread_id_z() -> Int
@@ -274,28 +289,29 @@ global_thread_id() -> Int
 global_thread_id_2d() -> (Int, Int)
 ```
 
-### 共有メモリ {#shared-memory}
+### 共有メモリ組み込み関数 {#shared-memory-intrinsics}
 
 ```verum
 shared_alloc(size_bytes: Int) -> Int
-shared_load_i64(ptr, offset) -> Int
-shared_store_i64(ptr, offset, value: Int)
-shared_load_f64(ptr, offset) -> Float
-shared_store_f64(ptr, offset, value: Float)
+shared_load_i64(ptr: Int, offset: Int) -> Int
+shared_store_i64(ptr: Int, offset: Int, value: Int)
+shared_load_f64(ptr: Int, offset: Int) -> Float
+shared_store_f64(ptr: Int, offset: Int, value: Float)
 
-shared_atomic_add_i64(ptr, offset, value) -> Int
-shared_atomic_add_f64(ptr, offset, value) -> Float
+shared_atomic_add_i64(ptr: Int, offset: Int, value: Int) -> Int
+shared_atomic_add_f64(ptr: Int, offset: Int, value: Float) -> Float
 ```
 
-### 例 — 要素ごとのベクトル加算 {#example-element-wise-vector-addition}
-
-:::caution{title="以下の起動行はコンパイルされません"}
-
-このブロック内のコードは `<<<…>>>` 呼び出しを除いてすべてパースされます。`@kernel` 本体はパース・検査されますが、ホスト側の三重山括弧（`<<<…>>>`）起動構文はサポートされていません。
-:::
+### 例 — カーネル定義と起動設定 {#example-kernel-definition-and-launch-configuration}
 
 ```verum
-@kernel
+mount core.simd.gpu.{
+    GpuConfig, Grid, GpuBlock,
+    global_thread_id, sync_threads,
+    shared_alloc, shared_load_f64, shared_store_f64,
+};
+
+@device(gpu)
 fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
     let i = global_thread_id();
     if i < n {
@@ -303,41 +319,38 @@ fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
     }
 }
 
-fn main() using [GpuDevice] {
+fn plan_launch(len: Int) -> (GpuConfig, Grid, GpuBlock) {
     let cfg = GpuConfig.auto();
-    let a = GpuBuffer.from_slice(&[1.0, 2.0, 3.0, 4.0]);
-    let b = GpuBuffer.from_slice(&[10.0, 20.0, 30.0, 40.0]);
-    let mut c = GpuBuffer<Float>.allocate(4);
-
-    // コンパイルエラー: 未サポートの構文です。三重山括弧による起動（`<<<grid, block>>>`）は
-    // `grammar/verum.ebnf` に含まれていません。
-    vec_add<<<Grid.d1(1), GpuBlock.d1(4)>>>(&a, &b, &mut c, 4);
-
-    let host = c.to_host();
-    print(f"{host:?}");    // [11.0, 22.0, 33.0, 44.0]
+    let block = GpuBlock.d1(cfg.default_block_size);
+    let blocks = (len + block.total_threads() - 1) / block.total_threads();
+    (cfg, Grid.d1(blocks), block)
 }
 ```
+
+:::note{title="ホスト側のデバイスメモリおよびカーネルディスパッチ"}
+`core.simd.gpu` が定義するのはコンパイルターゲット、起動ジオメトリ、およびデバイス側のスレッド／共有メモリ組み込み関数のみです。ホスト側のバッファ割り当て（`GpuBuffer` にはコンストラクタ／転送メソッドがありません）やトリプル山括弧（`<<<...>>>`）による起動構文（`grammar/verum.ebnf` には含まれません）は提供しません。低レベルのホスト GPU メモリ、ストリーム、およびグラフ組み込み関数については [`core.intrinsics.gpu`](/ja/docs/stdlib/intrinsics#gpu) を参照してください。
+:::
 
 ---
 
 ## バイトスキャンプリミティブ — `core.simd.bytes` {#byte-scan-primitives-core-simd-bytes}
 
-バイトスキャンはスカラー・ループを使用します。チェックサムおよびエンコーディングヘルパーは、チェックサムモジュールおよびエンコーディングモジュール内のポータブル実装を共有します。
+バイトスキャンはスカラー・ループを使用します。チェックサムとエンコーディングのヘルパーは、checksum モジュールおよび encoding モジュール内のポータブル実装を共有しています。
 
-`crc32c_update` は 0 から開始し、前回の結果を次の各呼び出しに渡します。エンコーダは `out` に追記し、追加したバイト数を返します。デコードは成功時にそのバイト数を返します。不正な入力は `out` を変更しないままにし、バイト単位で測定されたエラー位置を返します。Base64 はパディング付き標準形式を使用し、16 進数入力には大文字・小文字のどちらも使用できます。
+`crc32c_update` は 0 から開始し、前回の結果を次の各呼び出しへ渡してください。エンコーダは `out` に追記し、追加されたバイト数を返します。デコードは成功時にそのカウントを返します。不正な入力は `out` を変更せずに残し、バイト単位のエラー位置を返します。パディングされた標準 Base64 を使用し、16 進数入力には大文字・小文字のどちらも使用できます。
 
 ```verum
 // 単一バイト検索
 find_byte(haystack: &[Byte], needle: Byte) -> Maybe<Int>
 
-// いずれかのバイト検索
+// 多バイトのうちいずれか
 find_any_of(haystack: &[Byte], needles: &[Byte]) -> Maybe<(Int, Int)>
-  // (インデックス, 一致した needle)
+  // (index, which-needle)
 
-// HTTP ヘッダー終端 (\r\n\r\n または \n\n)
+// HTTP ヘッダ終端 (\r\n\r\n または \n\n)
 find_header_terminator(haystack: &[Byte]) -> Maybe<Int>
 
-// 部分スライス — Two-Way + SIMD ブロックスキャン
+// 部分文字列 — two-way + SIMD ブロックスキャン
 find_subslice(haystack: &[Byte], needle: &[Byte]) -> Maybe<Int>
 
 // UTF-8 検証
@@ -347,8 +360,8 @@ is_valid_utf8(bytes: &[Byte]) -> Bool
 skip_whitespace(bytes: &[Byte]) -> Int
 
 // CRC-32C (Castagnoli)
-crc32c(bytes: &[Byte]) -> u32
-crc32c_update(prev: u32, bytes: &[Byte]) -> u32
+crc32c(bytes: &[Byte]) -> UInt32
+crc32c_update(prev: UInt32, bytes: &[Byte]) -> UInt32
 
 // Base64 エンコード / デコード
 base64_encode(input: &[Byte], out: &mut List<Byte>) -> Int
@@ -359,34 +372,31 @@ hex_encode(input: &[Byte], out: &mut List<Byte>) -> Int
 hex_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 ```
 
-ユースケース：
+ユースケース:
 
 | プリミティブ | フレームワークでの用途 |
 |---|---|
-| `find_byte` | HTTP/1.1 ヘッダーパーサー — `\r\n`、`:`、`;` の検索 |
-| `find_any_of` | JSON — 任意の構造文字（`{`、`}`、`[`、`]`、`,`、`:`、`"`）の検索 |
-| `find_header_terminator` | HTTP ヘッダー終端の検出（単一呼び出し） |
-| `find_subslice` | ルータープレフィックス一致、バッファ内パス検索 |
+| `find_byte` | HTTP/1.1 ヘッダパーサー — `\r\n`, `:`, `;` の検索 |
+| `find_any_of` | JSON — 構造文字（`{`, `}`, `[`, `]`, `,`, `:`, `"`）の検索 |
+| `find_header_terminator` | HTTP ヘッダ終端の検出（単一呼び出し） |
+| `find_subslice` | ルーター接頭辞マッチ、バッファ内パス検索 |
 | `is_valid_utf8` | ネットワーク境界でのテキストデコード |
 | `skip_whitespace` | JSON パーサーの事前パス |
-| `crc32c` | QUIC ヘッダー整合性、DB ブロックチェックサム |
+| `crc32c` | QUIC ヘッダ整合性、DB ブロックチェックサム |
 | `base64_encode/decode` | HTTP Basic 認証、JWT、バイナリトランスポート |
 | `hex_encode/decode` | ハッシュダイジェスト表示、bytea ワイヤフォーマット |
 
 ## 実装ステータス {#implementation-status}
 
-| レイヤー | 状態 |
-|---|---|
-| `Vec<T, N>` / `Mask<N>` 型 | 公開ベクトル演算・マスク演算とともに宣言済み（`lanes: [T; N]` / `lanes: [Bool; N]`） |
-| すべての整数 / 浮動小数点プリミティブに対する `SimdElement` の implement ブロック | 実装済み |
-| `@intrinsic("simd_*")` 宣言 | `simd_cmp_lt`/`le`/`gt`/`ge`/`eq`/`ne` を含めて宣言済み |
-| **LLVM バックエンドの `<N x T>` ベクトル演算へのロワーリング** | **単一レーンのスカラーフォールバック** — VBC ワイヤ形式が要素型 `T` やレーン数 `N` を保持しないため、`SimdExtended` はスカラー `f64` のフォールバック演算に降格され、複数レーンのベクトルストアは書き込みを黙って破棄する代わりにアボートします |
-| `@multiversion` 実行時 CPU 機能ディスパッチ | 未実装（属性のパースのみ、単一の記述済み本体をコンパイル） |
-| 非 SIMD ターゲット向け SWAR フォールバック | 未実装（`core.simd.bytes` ではスカラーバイトループを使用） |
-| 高レベルバイトスキャンヘルパー（`core.simd.bytes`） | ポータブルなスカラー・ループにより実装済み |
+| レイヤー | ステータス / 状態 | テストスイート |
+|---|---|---|
+| `core.simd` (`Vec<T, N>`, `Mask<N>`, `SimdElement`) | `unverified` — 公開のベクトル／マスク演算とともに宣言済み。LLVM バックエンドは現在 `SimdExtended` を単一レーンのスカラーフォールバック経由でローワリングします | — |
+| `core.simd.gpu` | `regression-only` — 純粋データ ADT、設定ファクトリ、およびデバイス組み込み関数宣言 | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
+| `core.simd.bytes` (Ring 2) | `stable` — ポータブルなスカラー・バイトスキャン、UTF-8 検証、CRC-32C、Base64/Hex ヘルパー | [`core-tests/simd/bytes`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/bytes) |
+| `@multiversion` 実行時 CPU 機能ディスパッチ | 未実装 — 宣言上で解析・保持されますが、記述された単一の本体がコンパイルされます | — |
 
 ## 相互参照 {#cross-references}
 
-- **[math → テンソル](/ja/docs/stdlib/math)** — SIMD / GPU 上に構築されたテンソル演算。
-- **[intrinsics → simd / gpu / lowlevel](/ja/docs/stdlib/intrinsics)** — より低レベルな組込み関数。
-- **[Language → 属性](/ja/docs/language/attributes)** — `@multiversion`、`@vectorize`、`@kernel`。
+- **[math → tensor](/ja/docs/stdlib/math)** — SIMD/GPU 上に構築されたテンソル演算。
+- **[intrinsics → simd / gpu / lowlevel](/ja/docs/stdlib/intrinsics)** — より低レベルな組み込み関数。
+- **[言語仕様 → 属性](/ja/docs/language/attributes)** — `@multiversion`、`@vectorize`、`@kernel`。

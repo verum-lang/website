@@ -1,87 +1,70 @@
 ---
 sidebar_position: 3
 title: "Extensiones de TLS 1.3 (RFC 8446 §4.2)"
-description: "Catálogo completo de extensiones con disposición en el cable, reglas de portador y KAT exactos por byte."
+description: "Catálogo completo de extensiones de TLS 1.3 con disposición en red, reglas de portador, GREASE, PSK, datos tempranos y parámetros de transporte QUIC."
+status: unverified
+status_detail: "Los códecs de extensiones y los auxiliares GREASE están implementados en core.net.tls13.handshake.{extension, grease, psk} y core.net.tls13.cert_compress; las suites de puntos de código de named_group, sig_scheme y version son estables mientras que las suites de extensiones permanecen sin verificar."
 locale: "es"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "3a5ee1cf8e982cb6"
+canonicalSha256: "526f118be9c89fa5"
 slug: "/es/docs/stdlib/net/tls/extensions"
 ---
 
 # Extensiones de TLS 1.3 — RFC 8446 §4.2 {#tls-1-3-extensions-rfc-8446-4-2}
 
-`core.net.tls13.handshake.extension` expone el tipo suma `Extension` y el
-códec sensible al contexto utilizado por la capa de negociación TLS 1.3.
-`decode_extensions_block(reader, ctx)` despacha según el contexto portador
-`ExtensionContext` (`ClientHelloCtx` / `ServerHelloCtx` /
-`HelloRetryRequestCtx` / `EncryptedExtensionsCtx` / `CertificateCtx` /
-`CertificateRequestCtx` / `NewSessionTicketCtx`), de modo que las extensiones
-dependientes del contexto (`supported_versions`, `key_share` y `early_data`)
-se decodifican en la variante exacta del portador.
+`core.net.tls13.handshake.extension` expone el tipo suma `Extension` y el códec sensible al contexto utilizado en los mensajes de handshake de TLS 1.3. `decode_extensions_block(reader, ctx)` despacha según `ExtensionContext` (`ClientHelloCtx`, `ServerHelloCtx`, `HelloRetryRequestCtx`, `EncryptedExtensionsCtx`, `CertificateCtx`, `CertificateRequestCtx`, `NewSessionTicketCtx`) para que las extensiones dependientes del contexto (`supported_versions`, `key_share`, `early_data`) se decodifiquen en su variante portadora exacta.
 
-Cada extensión envuelve su cuerpo con un prefijo de longitud `u16`:
+Cada extensión envuelve su cuerpo en un identificador de tipo big-endian de 16 bits y una longitud en bytes de 16 bits:
 
-```
+```text
 [ExtensionType u16] [outer_len u16] [body ...]
 ```
 
 ## Catálogo de extensiones {#extension-catalogue}
 
-| ID | Nombre | Portadores | Códec | KAT |
-|---:|------|----------|-------|-----|
-| 0 | `server_name` | CH, EE | `Extension.ServerNameExt` | [`sni_encode_kat`](#references) |
-| 5 | `status_request` | CH, CR, Cert, CertEntry | `Extension.StatusRequestExt` | [`psk_cookie_status_ext_kat`](#references) |
-| 10 | `supported_groups` | CH, EE | `Extension.SupportedGroupsExt` | [`supported_groups_versions_kat`](#references) |
-| 13 | `signature_algorithms` | CH, CR | `Extension.SignatureAlgorithmsExt` | indirecto vía [`certificate_request_encode`](#references) |
-| 16 | `application_layer_protocol_negotiation` | CH, EE | `Extension.AlpnExt` | [`alpn_encode_kat`](#references) |
-| 18 | `signed_certificate_timestamp` | CH, CR, Cert | constante + `Extension.Unknown` | — (CT v1.1) |
-| 27 | `compress_certificate` (RFC 8879) | CH | `core.net.tls13.cert_compress` | [`cert_compress_rfc8879`](#references) |
-| 28 | `record_size_limit` | CH, EE | `Extension.RecordSizeLimitExt` | [`quic_tp_record_size_ext_kat`](#references) |
-| 41 | `pre_shared_key` | CH (última), SH | `core.net.tls13.handshake.psk` | [`psk_extension_encode_kat`](#references) |
-| 42 | `early_data` | CH, EE, NST | `Extension.EarlyDataExt` | [`encrypted_extensions_encode`](#references), [`nst_early_data_ext_kat`](#references) |
-| 43 | `supported_versions` | CH, SH, HRR | `SupportedVersionsClient` / `Server` | [`supported_groups_versions_kat`](#references) |
-| 44 | `cookie` | CH, HRR | `Extension.CookieExt` | [`psk_cookie_status_ext_kat`](#references) |
-| 45 | `psk_key_exchange_modes` | CH | `Extension.PskKeyExchangeModesExt` | [`psk_cookie_status_ext_kat`](#references), [`psk_ke_mode`](#references) |
-| 49 | `post_handshake_auth` | CH | `Extension.PostHandshakeAuthExt` | [`psk_cookie_status_ext_kat`](#references), [`post_handshake_auth_typecheck`](#references) |
-| 50 | `signature_algorithms_cert` | CH, CR | `Extension.SignatureAlgorithmsCertExt` | [`signature_algorithms_cert_ext_kat`](#references) |
-| 51 | `key_share` | CH, SH, HRR | `KeyShareClient` / `Server` / `HelloRetryRequest` | [`key_share_extension_kat`](#references) |
-| 57 | `quic_transport_parameters` (RFC 9001 §8.2) | CH, EE | `Extension.QuicTransportParametersExt` | [`quic_tp_record_size_ext_kat`](#references) |
+| ID | Nombre | Portadores | Códec / representación |
+| ---: | --- | --- | --- |
+| `0` | `server_name` | CH, EE | `Extension.ServerNameExt` |
+| `5` | `status_request` | CH, CR, Cert, CertEntry | `Extension.StatusRequestExt` |
+| `10` | `supported_groups` | CH, EE | `Extension.SupportedGroupsExt` |
+| `13` | `signature_algorithms` | CH, CR | `Extension.SignatureAlgorithmsExt` |
+| `16` | `application_layer_protocol_negotiation` | CH, EE | `Extension.AlpnExt` |
+| `18` | `signed_certificate_timestamp` | CH, CR, Cert | Preservada como `Extension.Unknown` |
+| `27` | `compress_certificate` (RFC 8879) | CH | `core.net.tls13.cert_compress` |
+| `28` | `record_size_limit` (RFC 8449) | CH, EE | `Extension.RecordSizeLimitExt` |
+| `41` | `pre_shared_key` | CH (última), SH | `core.net.tls13.handshake.psk` |
+| `42` | `early_data` | CH, EE, NST | `Extension.EarlyDataExt` |
+| `43` | `supported_versions` | CH, SH, HRR | `SupportedVersionsClient` / `SupportedVersionsServer` |
+| `44` | `cookie` | CH, HRR | `Extension.CookieExt` |
+| `45` | `psk_key_exchange_modes` | CH | `Extension.PskKeyExchangeModesExt` |
+| `49` | `post_handshake_auth` | CH | `Extension.PostHandshakeAuthExt` |
+| `50` | `signature_algorithms_cert` | CH, CR | `Extension.SignatureAlgorithmsCertExt` |
+| `51` | `key_share` | CH, SH, HRR | `KeyShareClient` / `KeyShareServer` / `KeyShareHelloRetryRequest` |
+| `57` | `quic_transport_parameters` (RFC 9001 §8.2) | CH, EE | `Extension.QuicTransportParametersExt` |
 
-`decode_extension` conserva `compress_certificate` (27), `pre_shared_key` (41)
-y `signed_certificate_timestamp` (18) como cargas útiles `Extension.Unknown`,
-mientras que los códecs dedicados en `core.net.tls13.cert_compress` y
-`core.net.tls13.handshake.psk` codifican y decodifican directamente los
-cuerpos de RFC 8879 y RFC 8446 §4.2.11.
+`decode_extension` preserva `compress_certificate` (`27`), `pre_shared_key` (`41`) y `signed_certificate_timestamp` (`18`) como cargas útiles `Extension.Unknown`, mientras que los códecs dedicados en `core.net.tls13.cert_compress` y `core.net.tls13.handshake.psk` codifican y decodifican directamente sus cuerpos de RFC 8879 y RFC 8446 §4.2.11.
 
-`core.net.tls13.handshake.grease.grease_extension(entropy)` selecciona uno de
-los 16 identificadores GREASE mediante los cuatro bits bajos de su entrada
-`UInt64`. Por ejemplo, la entrada `2` se codifica como `2a 2a 00 00`, un
-identificador seguido de un cuerpo de longitud cero. El decodificador de
-extensiones preserva el identificador y el cuerpo de cualquier extensión
-desconocida al volver a codificarla. Un cuerpo truncado devuelve
-`CodecError.Truncated`.
+`core.net.tls13.handshake.grease.grease_extension(entropy)` selecciona uno de los 16 identificadores GREASE de RFC 8701 a partir de los cuatro bits bajos de su entrada `UInt64` (por ejemplo, `2` se codifica como `2a 2a 00 00`). Las extensiones desconocidas conservan su identificador y su cuerpo sin procesar durante la decodificación y recodificación; los cuerpos truncados devuelven `CodecError.Truncated`.
 
-## Key share (§4.2.8) — tres portadores {#key-share-4-2-8-three-carriers}
+## Intercambio de claves (§4.2.8) — tres portadores {#key-share-4-2-8-three-carriers}
 
-La extensión `key_share` tiene tres formatos de cable estructuralmente
-distintos según el portador:
+`key_share` tiene tres disposiciones en red distintas según el mensaje portador:
 
-```
+```text
 ClientHello:
   [0x00 0x33] [outer_len] [list_len u16]
-  [group u16] [kx_len u16] [kx bytes]   ← repetido por cada grupo ofrecido
+  [group u16] [kx_len u16] [kx bytes]   // repetido por cada grupo ofrecido
 
 ServerHello:
   [0x00 0x33] [outer_len]
-  [group u16] [kx_len u16] [kx bytes]   ← único intercambio seleccionado
+  [group u16] [kx_len u16] [kx bytes]   // una única parte seleccionada
 
 HelloRetryRequest:
   [0x00 0x33] [0x00 0x02]
-  [selected_group u16]                   ← sin material de clave
+  [selected_group u16]                  // sin material de clave
 ```
 
-Variantes del ADT (los campos tienen visibilidad
-`public(in core.net.tls13.handshake)`):
+Las variantes correspondientes de `Extension` (los campos tienen visibilidad `public(in core.net.tls13.handshake)`):
 
 ```verum
 public type Extension is
@@ -91,104 +74,66 @@ public type Extension is
     | KeyShareHelloRetryRequest { public(in core.net.tls13.handshake) selected_group: NamedGroup };
 ```
 
-`NamedGroup` (`core.net.tls13.named_group`, RFC 8446 §4.2.7) define puntos de
-código para `X25519` (`0x001D`), `Secp256r1` (`0x0017`), `Secp384r1`
-(`0x0018`), `Secp521r1` (`0x0019`), `X448` (`0x001E`), `Ffdhe2048` (`0x0100`),
-`Ffdhe3072` (`0x0101`), `Ffdhe4096` (`0x0102`) y `Unknown(UInt16)`.
-`NamedGroup.is_supported()` devuelve `true` para los grupos negociados
-activamente: `X25519`, `Secp256r1` y `Secp384r1`. Véase
-[`named_group_codepoints`](#references).
+`NamedGroup` (`core.net.tls13.named_group`, RFC 8446 §4.2.7) define puntos de código para `X25519` (`0x001D`), `Secp256r1` (`0x0017`), `Secp384r1` (`0x0018`), `Secp521r1` (`0x0019`), `X448` (`0x001E`), `Ffdhe2048` (`0x0100`), `Ffdhe3072` (`0x0101`), `Ffdhe4096` (`0x0102`) y `Unknown(UInt16)`. `NamedGroup.is_supported()` devuelve `true` para los grupos negociados activamente: `X25519`, `Secp256r1` y `Secp384r1`.
 
-## `signature_algorithms` frente a `signature_algorithms_cert` (§4.2.3) {#signature-algorithms-vs-signaturealgorithmscert-4-2-3}
+## `signature_algorithms` frente a `signature_algorithms_cert` (§4.2.3) {#signaturealgorithms-vs-signaturealgorithmscert-4-2-3}
 
-Dos extensiones con *disposición de cable idéntica* pero identificadores
-distintos:
+Ambas extensiones comparten la misma disposición en red bajo distintos IDs:
 
-- `signature_algorithms` (13) — lista de aceptación del extremo para la firma
-  `CertificateVerify` del otro lado.
-- `signature_algorithms_cert` (50) — lista de aceptación del extremo para las
-  firmas de la *cadena de certificados*. Si está ausente, se aplica la lista
-  de la otra extensión.
+- `signature_algorithms` (`13`) — esquemas aceptados para la firma `CertificateVerify` del par.
+- `signature_algorithms_cert` (`50`) — esquemas aceptados para las firmas de la propia cadena de certificados (toma por defecto `signature_algorithms` cuando está ausente).
 
-```
-[ext_id u16] [outer_len u16] [list_len u16] [scheme u16] × N
+```text
+[ext_id u16] [outer_len u16] [list_len u16] [scheme u16] * N
 ```
 
-`SignatureScheme` (`core.net.tls13.sig_scheme`, §4.2.3 / §4.4.3) define
-variantes como `EcdsaSecp256r1Sha256`, `EcdsaSecp384r1Sha384`,
-`RsaPssRsaeSha256`, `RsaPssPssSha256`, `Ed25519Scheme`, así como variantes
-exclusivas de certificado como `RsaPkcs1Sha256`. Un esquema es válido para
-`CertificateVerify` si y solo si es posterior a TLS 1.2 (sin SHA-1, sin RSA
-PKCS#1 v1.5 y distinto de `Unknown`);
-`SignatureScheme.is_valid_for_certificate_verify()` aplica este filtro.
+`SignatureScheme` (`core.net.tls13.sig_scheme`) incluye `EcdsaSecp256r1Sha256`, `EcdsaSecp384r1Sha384`, `RsaPssRsaeSha256`, `RsaPssPssSha256`, `Ed25519Scheme` y esquemas exclusivos para certificados como `RsaPkcs1Sha256`. `SignatureScheme.is_valid_for_certificate_verify()` rechaza SHA-1, RSA PKCS#1 v1.5 y `Unknown`.
 
-## `supported_versions` (§4.2.1) — dos portadores {#supported-versions-4-2-1-two-carriers}
+## `supported_versions` (§4.2.1) — dos portadores {#supportedversions-4-2-1-two-carriers}
 
-```
+```text
 ClientHello:
   [0x00 0x2B] [outer_len u16] [list_len u8]
-  [version u16] × N
+  [version u16] * N
 
 ServerHello / HRR:
   [0x00 0x2B] [0x00 0x02] [selected_version u16]
 ```
 
-TLS 1.3 es `0x0304` (`TLS_1_3`); `ClientHello.legacy_version` es siempre
-`0x0303` (centinela `LEGACY_VERSION_TLS_1_2`). La versión negociada reside en
-esta extensión. Los centinelas de degradación en `core.net.tls13.version`
-(§4.1.3) complementan la comprobación: `DOWNGRADE_SENTINEL_TLS12`
-(`"DOWNGRD\x01"`) y `DOWNGRADE_SENTINEL_TLS11` (`"DOWNGRD\x00"`) ocupan los
-últimos 8 bytes de `ServerHello.random` y provocan el aborto si un cliente
-TLS 1.3 los detecta.
+TLS 1.3 es `0x0304` (`TLS_1_3`), mientras que `ClientHello.legacy_version` permanece en `0x0303` (`LEGACY_VERSION_TLS_1_2`). `core.net.tls13.version` también define `DOWNGRADE_SENTINEL_TLS12` (`"DOWNGRD\x01"`) y `DOWNGRADE_SENTINEL_TLS11` (`"DOWNGRD\x00"`) para la detección de degradación de RFC 8446 §4.1.3.
 
-## Pre-shared key (§4.2.11) {#pre-shared-key-4-2-11}
+## Clave precompartida (§4.2.11) {#pre-shared-key-4-2-11}
 
-`core.net.tls13.handshake.psk` contiene las estructuras de reanudación
-(`PskIdentity`, `OfferedPsks`, `encode_identities`, `encode_binders`,
-`encode_offered_psks`, `derive_binder_key`, `compute_binder`, `verify_binder`,
-`obfuscated_ticket_age`):
+`core.net.tls13.handshake.psk` expone `PskIdentity`, `OfferedPsks`, `BinderFlavor`, `encode_identities`, `encode_binders`, `encode_offered_psks`, `derive_binder_key`, `compute_binder`, `verify_binder` y `obfuscated_ticket_age`:
 
-```
+```text
 OfferedPsks {
     identities<7..2^16-1> {
         opaque identity<1..2^16-1>,
         uint32 obfuscated_ticket_age,
     }
     binders<33..2^16-1> {
-        opaque binder<32..255>   ← uno por identidad, salida HMAC-Hash
+        opaque binder<32..255>   // uno por identidad, salida de HMAC-Hash
     }
 }
 ```
 
-Cálculo del binder (§4.2.11.2):
+Derivación del vinculador (§4.2.11.2):
 
-```
-binder_key    = Derive-Secret(early_secret, "res binder" | "ext binder", "")
+```text
+binder_key    = Derive-Secret(early_secret, "res binder" o "ext binder", "")
 finished_key  = HKDF-Expand-Label(binder_key, "finished", "", Hash.len)
-binder        = HMAC-Hash(finished_key,
-                          Transcript-Hash(Truncate(ClientHello1)))
+binder        = HMAC-Hash(finished_key, Transcript-Hash(Truncate(ClientHello1)))
 ```
 
-`Truncate(CH1)` comprende todo hasta el bloque de binders, sin incluirlo. Use
-`BinderFlavor.ResumptionBinder` para tickets de `NewSessionTicket` y
-`BinderFlavor.ExternalBinder` para PSK aprovisionadas externamente.
+`Truncate(ClientHello1)` abarca todo hasta el bloque de vinculadores excluyendo este. Seleccione `BinderFlavor.ResumptionBinder` para tickets de sesión y `BinderFlavor.ExternalBinder` para PSKs aprovisionadas externamente. `obfuscated_ticket_age(elapsed_ms, ticket_age_add)` calcula `(elapsed_ms as UInt32).wrapping_add(ticket_age_add)`.
 
-`obfuscated_ticket_age(elapsed_ms, ticket_age_add)` calcula
-`(elapsed_ms as UInt32).wrapping_add(ticket_age_add)` para ocultar la edad de
-reloj real del ticket a observadores pasivos.
+## Datos tempranos (§4.2.10) {#early-data-4-2-10}
 
-Véanse [`psk_extension_encode_kat`](#references) y
-[`binder_flavor_label`](#references).
+La extensión ID `42` aparece en tres portadores con dos formas en red:
 
-## Early data (§4.2.10) — tres formas {#early-data-4-2-10-three-forms}
-
-Un mismo ID de extensión (42) aparece en tres mensajes portadores con dos
-formas en el cable:
-
-- **ClientHello + EncryptedExtensions:** cuerpo vacío (0 bytes), decodificado
-  como `EarlyDataIndication.EarlyDataClient`.
-- **NewSessionTicket:** `max_early_data_size` de 4 bytes (`UInt32` big-endian)
-  que anuncia el límite de bytes 0-RTT para la siguiente reanudación.
+- **`ClientHello` y `EncryptedExtensions`**: cuerpo vacío (0 bytes), representado como `EarlyDataIndication.EarlyDataClient`.
+- **`NewSessionTicket`**: `max_early_data_size` big-endian de 4 bytes (`UInt32`), que anuncia el presupuesto máximo en bytes 0-RTT para reanudación.
 
 ```verum
 public type EarlyDataIndication is
@@ -196,76 +141,31 @@ public type EarlyDataIndication is
     | EarlyDataTicket { max_early_data_size: UInt32 };
 ```
 
-Véanse [`nst_early_data_ext_kat`](#references) y
-[`early_data_budget`](#references).
+## Parámetros de transporte QUIC (RFC 9001 §8.2) y límite de tamaño de registro (RFC 8449) {#quic-transport-parameters-rfc-9001-8-2-and-record-size-limit-rfc-8449}
 
-## Parámetros de transporte QUIC (RFC 9001 §8.2) {#quic-transport-parameters-rfc-9001-8-2}
+- **`quic_transport_parameters` (`57`)**: envuelve la secuencia opaca de bytes producida por `core.net.quic.transport_params.encode` y la transfiere literalmente entre el handshake TLS 1.3 y QUIC.
+- **`record_size_limit` (`28`)**: transporta un límite de 16 bits (`Extension.RecordSizeLimitExt { limit }`), acotado superiormente por `16384` (2¹⁴) y recomendado como al menos `64` para evitar la fragmentación de alertas.
 
-La extensión con ID 57 (`EXT_QUIC_TRANSPORT_PARAMETERS`) envuelve una cadena
-opaca de bytes con la codificación de parámetros de transporte QUIC producida
-por `core.net.quic.transport_params.encode`:
+## Paso transparente de extensiones desconocidas y GREASE {#unknown-and-grease-extension-passthrough}
 
-```
-[0x00 0x39] [outer_len u16] [body bytes]
-```
-
-La capa TLS transmite los bytes intactos; QUIC los analiza y valida durante el
-procesamiento del apretón de manos. Véase
-[`quic_tp_record_size_ext_kat`](#references).
-
-## Límite de tamaño de registro (RFC 8449) {#record-size-limit-rfc-8449}
-
-```
-[0x00 0x1C] [0x00 0x02] [limit u16]
-```
-
-Anuncia el tamaño máximo de texto claro de registro que el remitente está
-dispuesto a recibir (`Extension.RecordSizeLimitExt { limit }`). El tope de
-texto claro interno de TLS 1.3 es 16384 (2¹⁴); `limit` DEBE ser al menos 64
-para evitar fragilidad en el tamaño de las alertas. Véase
-[`quic_tp_record_size_ext_kat`](#references).
-
-## Paso directo de extensiones desconocidas {#unknown-extension-passthrough}
-
-`Extension.Unknown { ext_type: UInt16, data: List<Byte> }` preserva cualquier
-tipo de extensión que `core.net.tls13.handshake.extension` no decodifica
-estructuralmente, habilitando valores GREASE y compatibilidad hacia adelante
-con extensiones no reconocidas del extremo remoto. Sus campos son privados en
-`core.net.tls13.handshake.extension`; el código externo construye extensiones
-GREASE de paso directo con `grease_extension` o recibe valores
-`Extension.Unknown` de `decode_extension` y los reenvía a `encode_extension`:
+`Extension.Unknown { ext_type: UInt16, data: List<Byte> }` preserva extensiones no reconocidas para GREASE y compatibilidad futura. Sus campos son privados para `core.net.tls13.handshake.extension`; los llamadores construyen valores GREASE con `grease_extension` o pasan valores `Extension.Unknown` decodificados directamente a `encode_extension`:
 
 ```verum
 mount core.collections.List;
 mount core.net.tls13.handshake.extension.{encode_extension};
 mount core.net.tls13.handshake.grease.{grease_extension};
+mount core.net.tls13.handshake.codec.{CodecError};
 
-let ext = grease_extension(2_u64);
-let mut out: List<Byte> = [];
-encode_extension(&ext, &mut out)?; // [0x2A, 0x2A, 0x00, 0x00]
+fn encode_grease() -> Result<List<Byte>, CodecError> {
+    let ext = grease_extension(2_u64);
+    let mut out: List<Byte> = [];
+    encode_extension(&ext, &mut out)?;  // [0x2A, 0x2A, 0x00, 0x00]
+    Result.Ok(out)
+}
 ```
 
-## Referencias {#references}
+## Véase también {#see-also}
 
-- `vcs/specs/L2-standard/net/tls13/extension_encode_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/extension_id_codepoints.vr`
-- `vcs/specs/L2-standard/net/tls13/sni_encode_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/alpn_encode_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/supported_groups_versions_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/certificate_request_encode.vr`
-- `vcs/specs/L2-standard/net/tls13/encrypted_extensions_encode.vr`
-- `vcs/specs/L2-standard/net/tls13/signature_algorithms_cert_ext_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/key_share_extension_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/psk_extension_encode_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/psk_cookie_status_ext_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/psk_ke_mode.vr`
-- `vcs/specs/L2-standard/net/tls13/nst_early_data_ext_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/early_data_budget.vr`
-- `vcs/specs/L2-standard/net/tls13/post_handshake_auth_typecheck.vr`
-- `vcs/specs/L2-standard/net/tls13/quic_tp_record_size_ext_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/cert_compress_rfc8879.vr`
-- `vcs/specs/L2-standard/net/tls13/grease_rfc8701.vr`
-- `vcs/specs/L2-standard/net/tls13/named_group_codepoints.vr`
-- `vcs/specs/L2-standard/net/tls13/signature_scheme_codepoints.vr`
-- `vcs/specs/L2-standard/net/tls13/binder_flavor_label.vr`
-- `vcs/specs/L2-standard/net/tls13/version_codepoints.vr`
+- [Resumen de `core.net.tls13`](/es/docs/stdlib/net/tls/) — mapa de módulos y estado de conformidad.
+- [Máquina de estados del handshake](/es/docs/stdlib/net/tls/handshake) — cómo impulsan las extensiones a `ClientSm` y `ServerSm`.
+- [Parámetros de transporte QUIC](/es/docs/stdlib/net/quic/transport-params) — formato en red transportado dentro de la extensión `57`.

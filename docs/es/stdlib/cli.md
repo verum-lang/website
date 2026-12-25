@@ -1,157 +1,177 @@
 ---
 sidebar_position: 30
 title: "core.cli — marco declarativo de CLI"
-description: "Construya herramientas de línea de comandos al estilo Verum: protocolos de argumentos tipados (FromArg / ValueEnum), constructor fluido AppBuilder.new, analizador basado en combinadores, diagnósticos «quizás quiso decir», códigos de salida alineados con sysexits y sintaxis declarativa @command."
+description: "Construya herramientas de línea de comandos al estilo Verum: protocolos de argumentos tipados (FromArg / ValueEnum), constructor fluido AppBuilder, analizador de combinadores, diagnósticos estructurados, códigos de salida alineados con sysexits, completados de shell, páginas man, esquema JSON, resolución de configuración, seguimiento de contaminación, anfitrión REPL y verificación SAT/estructural de gramáticas."
 status: regression-only
+status_detail: "Las pruebas unitarias del intérprete cubren ExitCode, ParseErrorKind y ParseDiagnostic en core.cli.error. Los submódulos builder, parser, help, verification, completion, manpage, config, REPL y auxiliares cuentan con suites sin verificar o carecen de cobertura de extremo a extremo, y la pasada de macro derive @command aún no está conectada en la canalización del compilador."
 slug: "/es/docs/stdlib/cli"
 locale: "es"
 canonicalId: "stdlib/cli"
-canonicalSha256: "73af86bb4a117376"
+canonicalSha256: "80040f8c1fb4b387"
 ---
 
 # `core.cli` — marco declarativo de CLI {#core-cli-declarative-cli-framework}
 
-`core.cli` es el conjunto de herramientas de primera clase de Verum para construir herramientas
-de línea de comandos. Trata la CLI como una superficie tipada — cada bandera, argumento
-y subcomando es una especificación declarativa que el entorno de ejecución resuelve en un
-valor analizado con diagnósticos estructurados — y deja el análisis ad hoc estilo Rust con
-`args.next()` en el rincón de las pruebas del compilador, donde pertenece.
+**Capa:** Anillo 5 (`domain`) · **Importación:** `mount core.cli.*;` o `mount core.cli.prelude.*;`
 
-> **Punto de entrada en una línea.** `mount core.cli.*;` importa todo
-> lo que necesita un script: tipos, constructor, entorno de ejecución, modelo de errores y
-> renderizador de ayuda. Sin un segundo cog ni malabarismos con macros procedurales.
+`core.cli` es el conjunto de herramientas de la biblioteca estándar de Verum para construir interfaces de línea de comandos. Modela una CLI como un árbol `CommandSpec` tipado por valor —argumentos, banderas, subcomandos, grupos relacionales, refinamientos, alternativas de entorno y ejemplos— a partir del cual se derivan el análisis, el renderizado adaptativo de ayuda, los completados de shell, las páginas `man(1)`, la exportación a esquema JSON, el despacho REPL y la verificación estática de gramática desde una única definición.
 
-## 1. El modelo mental {#1-the-mental-model}
+Elija `core.cli` cuando construya herramientas con múltiples banderas o basadas en subcomandos que se beneficien de especificaciones tipadas, generación de ayuda/completados/páginas man y verificación de gramática. Para scripts ligeros de automatización en un solo archivo que solo inspeccionan `args()` posicionales o ejecutan procesos externos, prefiera [`core.shell.script`](./shell.md#script).
 
-Un programa CLI es un árbol de comandos. Cada comando contiene:
-
-- **Banderas** — opciones largas (`--verbose`) y/o cortas (`-v`)
-  que pueden tomar valores (`--output FILE`).
-- **Argumentos posicionales** — obligatorios u opcionales, con una
-  **aridad** opcional (único, repetido, todo lo restante).
-- **Subcomandos** — comandos hijos en los que el analizador desciende recursivamente.
-- **Un manejador** — una función de Verum que recibe el registro de
-  argumentos analizados y un contexto, y devuelve un `ExitCode`.
-
-Todo lo demás (texto de ayuda, completado automático, páginas de manual, descripción
-en esquema JSON, modo de ejecución en seco) se deriva de esta especificación por el
-entorno de ejecución.
-
-### Leer argumentos en `main` {#read-arguments-in-main}
-
-En el intérprete y en los ejecutables nativos de macOS, `fn main()` puede leer
-`core.base.env.args()`. Su primer elemento es el nombre del programa.
-
-En ambos entornos, `fn main(args: List<Text>) -> Int` recibe una lista propia de
-argumentos de usuario en orden. El primer argumento de usuario es `args[0]`. Si no se
-pasan argumentos, se obtiene una lista vacía. Una cadena vacía sigue contando como un
-argumento. El entero devuelto establece el código de salida.
-
-Un ejecutable nativo de macOS rechaza UTF-8 no válido antes de invocar este punto de
-entrada. Las compilaciones nativas de Windows rechazan esta firma porque el código de
-inicio no puede suministrar la lista de argumentos. Utilice `fn main()` para ese destino.
-
-### Verificar un árbol de comandos {#verify-a-command-tree}
-
-`core.cli.verify.verify(&command)` comprueba la raíz y cada subcomando en
-orden de declaración. `VerificationReport.is_clean()` informa si encontró algún
-error. `to_text()` incluye la ruta completa del comando, como
-`error [tool > stage]: group 'one' references unknown flag '--missing'`.
-
-`core.cli.smt_verify.verify_smt(&command, &properties)` recorre el mismo
-árbol. `Property.RequiredReachable` comprueba si cada bandera obligatoria puede
-participar en una invocación válida.
-
-El diagnóstico para una bandera larga duplicada incluye la ruta del comando y el
-nombre de la bandera repetida. En macOS, la ejecución nativa de un cliente de verificación
-anidado puede detenerse antes de devolver un informe.
-
-### Consultar una restricción booleana {#query-a-boolean-constraint}
-
-Una `BoolFormula` posee sus operandos. Use `iff` para equivalencia y
-`imply_` para implicación. El evaluador toma prestada una fórmula, por lo que puede
-formular varias preguntas sobre el mismo árbol. Bajo una asignación parcial,
-`evaluate` devuelve `EvalResult.Unknown` cuando cualquiera de los lados de una
-equivalencia permanece indeterminado.
+## Inicio rápido {#quick-start}
 
 ```verum
-mount core.cli.sat.{iff, var, not_, is_sat, is_unsat, is_valid};
+mount core.cli.prelude.*;
+mount core.cli.json_schema;
 
-let same = iff(var("p"), var("p"));
-let opposite = iff(var("p"), not_(var("p")));
-assert(is_valid(&same));
-assert(is_sat(&same));
-assert(is_unsat(&opposite));
-```
+fn greet_handler(ctx: &HandlerContext) -> ExitCode {
+    let name = ctx.arg_value(&"name").unwrap_or("world");
+    let count_text = ctx.flag_value(&"count").unwrap_or("1");
+    let count = count_text.parse_int().unwrap_or(1);
+    let no_newline = ctx.switch_set(&"no-newline");
 
-`find_model(&formula)` devuelve una asignación que satisface la fórmula cuando existe alguna.
-`is_valid(&formula)` busca un contraejemplo y devuelve verdadero
-cuando toda asignación satisface la restricción.
-
-## 2. API declarativa — derive `@command` {#2-declarative-api-command-derive-phase-1}
-
-:::caution{title="Sintaxis declarativa"}
-El compilador no genera un analizador de comandos a partir de `@command`.
-El siguiente ejemplo ilustra la sintaxis. Un manejador que reciba un registro
-`Args` personalizado no puede servir como punto de entrada del programa.
-
-La declaración en `core/cli/derive_example.vr` usa `=` para los argumentos de
-atributo y un manejador nombrado que recibe `&HandlerContext`.
-:::
-
-```verum
-mount core.cli.*;
-
-@command(
-    name: "wave",
-    about: "Greet a value, the Verum way.",
-    version: "0.1.0",
-)
-type Args is {
-    /// A quién saludar.
-    @arg(positional, required) name: Text,
-
-    /// Repetir el saludo N veces.
-    @flag(short: 'n', long: "count", default: 1)
-    count: Int { self > 0 },
-
-    /// Suprimir el salto de línea final.
-    @flag(long: "no-newline")
-    no_newline: Bool,
-};
-
-fn main(args: Args) -> ExitCode {
-    for _ in 0 .. args.count {
-        if args.no_newline {
-            print(&f"hello, {args.name}");
+    let mut i = 0;
+    while i < count {
+        if no_newline {
+            print(f"hello, {name}");
         } else {
-            print(&f"hello, {args.name}\n");
+            print(f"hello, {name}\n");
         }
+        i = i + 1;
     }
     ExitCode.Ok
 }
+
+fn main() {
+    let spec: CommandSpec = AppBuilder.new("wave", "Greet a target from the command line.")
+        .version("0.1.0")
+        .arg(ArgSpec.required("name", "Who to greet."))
+        .flag(
+            FlagBuilder.value("count", "Repeat the greeting N times.")
+                .short('n')
+                .default("1")
+                .build()
+        )
+        .flag(FlagSpec.switch("no-newline", "Suppress trailing newline."))
+        .handler(HandlerRef.NamedHandler("greet"))
+        .build();
+
+    // Opcional: exportar una descripción JSON legible por máquina de la especificación.
+    let _schema = json_schema.render(&spec);
+
+    let app = App.from_spec(spec).register("greet", greet_handler);
+    app.run_or_exit();
+}
 ```
 
-El atributo `@command` ilustra el diseño de la superficie declarativa, que
-corresponde a una cadena `AppBuilder` productora de `CommandSpec` y `App` para
-`core.cli.runtime`.
+## Organización del módulo {#module-layout}
 
-## 3. API de constructor — `AppBuilder.new` {#3-builder-api-app-new-phase-0}
+`mount core.cli.*;` reexporta los símbolos principales de especificación, protocolo, error, analizador, ayuda, constructor y tiempo de ejecución (`CommandSpec`, `ArgSpec`, `FlagSpec`, `ArgGroup`, `GroupKind`, `Arity`, `CommandSettings`, `ColorChoice`, `ErrorFormat`, `TopicSeparator`, `InvocationStyle`, `InteractivePolicy`, `CompletionSource`, `Example`, `DeprecationNote`, `HandlerRef`, `RefinementHandle`, `FromArg`, `ValueEnum`, `ArgKind`, `ParseError`, `ParseErrorKind`, `ParseDiagnostic`, `ExitCode`, `ParseOutcome`, `parse_argv`, `render_help`, `HelpStyle`, `AppBuilder`, `ArgBuilder`, `FlagBuilder`, `App`, `HandlerContext`, `dispatch`).
 
-Cuando necesite control total — generación programática de especificaciones, registro
-dinámico de subcomandos, lógica de completado personalizada — construya el árbol
-de comandos directamente con `AppBuilder`:
+`mount core.cli.prelude.*;` proporciona el mismo subconjunto cotidiano (excluyendo `DeprecationNote`, `ParseOutcome` y `parse_argv`) como preludio curado para scripts.
 
-El constructor es `AppBuilder`, y toma juntos el nombre Y la descripción de una
-línea: no existe un paso `.about(…)`. El carácter de valor o interruptor de una
-bandera se elige mediante su CONSTRUCTOR (`FlagSpec.value` frente a
-`FlagSpec.switch`), no mediante un constructor `.takes_value()`, y cada constructor
-de especificación recibe su texto de ayuda como segundo argumento.
+| Submódulo | Superficie principal |
+| --- | --- |
+| `core.cli.prelude` | Reexportaciones curadas de spec, types, error, builder, runtime y help |
+| `core.cli.spec` | `CommandSpec`, `ArgSpec`, `FlagSpec`, `ArgGroup`, `GroupKind`, `Arity`, `CommandSettings`, `ColorChoice`, `ErrorFormat`, `TopicSeparator`, `InvocationStyle`, `InteractivePolicy`, `CompletionSource`, `Example`, `DeprecationNote`, `HandlerRef`, `RefinementHandle` |
+| `core.cli.types` | `FromArg`, `ValueEnum`, `ArgKind` |
+| `core.cli.error` | `ExitCode`, `ParseError`, `ParseErrorKind`, `ParseDiagnostic` |
+| `core.cli.builder` | `AppBuilder`, `ArgBuilder`, `FlagBuilder` |
+| `core.cli.parser` | `parse_argv`, `ParseOutcome`, `CapturedArg`, `CapturedFlag`, `Parser<A>`, `ParseStep<A>`, `ParserDescription`, `ArgParser`, `FlagParser`, `OptionalParser`, `ManyParser`, `ParserTransformer`, `arg`, `flag`, `optional`, `many` |
+| `core.cli.help` | `HelpStyle`, `render_help`, `render_usage_line` |
+| `core.cli.runtime` | `App`, `HandlerContext`, `CliHandler`, `HandlerRegistry`, `dispatch` |
+| `core.cli.context` | `CliContext`, `GlobalFlags`, `HookOutcome`, `Hook`, `LifecycleHooks` |
+| `core.cli.tainted` | `Tainted<T>`, `sanitize_shell`, `quote_shell`, `sanitize_filename` |
+| `core.cli.config` | `ConfigResolver`, `ResolvedConfig`, `ResolvedValue`, `SourceTag`, `ConfigSource`, `FilePathOrPath` |
+| `core.cli.completion` | `Shell`, `render` (Bash, Zsh, Fish, PowerShell, Nushell, Elvish) |
+| `core.cli.manpage` | `Section`, `render` (emisor groff/troff `man(1)`–`man(8)`) |
+| `core.cli.json_schema` | `render`, `render_compact` |
+| `core.cli.frontmatter` | `Frontmatter`, `FrontmatterError`, `parse` (metadatos `//! ---` y `// /// script`) |
+| `core.cli.permissions` | `Permission`, `PermissionPolicy`, `check_command` |
+| `core.cli.repl` | `ReplConfig`, `ReplState`, `LineAction`, `classify`, `tokenise`, `run` |
+| `core.cli.plugin` | `PluginManifest`, `PluginRegistry`, `resolve_external` |
+| `core.cli.refinement` | `TextPredicate`, `PredicateRegistry`, `validate_value`, `validate_int_range`, `validate_float_range`, `validate_text_length`, `validate_one_of` |
+| `core.cli.verify` | `Severity`, `Finding`, `VerificationReport`, `verify` |
+| `core.cli.sat` | `BoolFormula`, `EvalResult`, `SatResult`, constructores, `collect_vars`, `evaluate`, `solve`, `is_sat`, `is_unsat`, `find_model`, `is_valid`, `render_assignment` |
+| `core.cli.smt_verify` | `Property`, `all_properties`, `verify_smt`, `verify_smt_all`, `verify_full` |
+| `core.cli.derive` | `FieldKindHint`, `flag_from_meta`, `arg_from_meta`, `handler_ref` |
+| `core.cli.testing` | `SimResult`, `try_parse`, `argv_of`, `snapshot_help`, `snapshot_text`, `ArgvFuzzCallback`, `fuzz_one` |
+
+## Modelo mental y argumentos del punto de entrada {#mental-model-and-entry-point-arguments}
+
+Un programa CLI es un árbol de nodos `CommandSpec`. Cada comando declara argumentos posicionales (`ArgSpec`), opciones con nombre (`FlagSpec`), subcomandos hijos (`CommandSpec`), grupos relacionales de banderas (`ArgGroup`), ejemplos de uso (`Example`), configuración (`CommandSettings`) y una referencia a manejador (`HandlerRef`).
+
+### Lectura de argumentos en `main` {#reading-arguments-in-main}
+
+En el intérprete y en los ejecutables nativos de macOS, `fn main()` puede leer `core.base.env.args()`, cuyo primer elemento (`args[0]`) es el nombre del programa.
+
+En ambos destinos, `fn main(args: List<Text>) -> Int` recibe una lista propia de los argumentos de usuario en orden donde el primer argumento de usuario es `args[0]`. No pasar argumentos produce una lista vacía; una cadena vacía sigue contando como un argumento; el `Int` devuelto fija el código de salida del proceso.
+
+Un ejecutable nativo de macOS rechaza el UTF-8 inválido antes de invocar a `main(args)`. Las compilaciones nativas en Windows rechazan la firma `fn main(args: List<Text>) -> Int` porque el código de arranque no suministra la lista — use `fn main()` en Windows.
+
+## Modelo de especificación (`core.cli.spec`) {#specification-model-core-cli-spec}
+
+### Descriptores principales y aridad {#core-descriptors-and-arity}
+
+| Tipo | Constructores / Variantes | Propósito |
+| --- | --- | --- |
+| `CommandSpec` | `new(name, about)`, `with_version`, `add_arg`, `add_flag`, `add_subcommand`, `add_group`, `add_example`, `find_subcommand`, `find_flag_long`, `find_flag_short`, `long_names`, `subcommand_names` | Descriptor de comando raíz o subcomando tipado por valor |
+| `ArgSpec` | `required(name, help)`, `optional(name, help)`, `variadic(name, help)` | Especificación de argumento posicional |
+| `FlagSpec` | `switch(long, help)`, `value(long, help)` + modificadores `.short(ch)`, `.persistent()`, `.counter()`, `.repeated()`, `.negatable()`, `.env(name)` | Descriptor de opción con nombre `--long` / `-s` |
+| `Arity` | `Exactly(Int)`, `AtMost(Int)`, `AtLeast(Int)`, `Range(Int, Int)`, `Unlimited`; auxiliares `one()`, `optional()`, `is_switch()`, `lower_bound()`, `upper_bound()`, `is_required()` | Número de tokens de argv que consume un argumento o bandera |
+| `ArgGroup` | `exclusive(name, members)`, `one_required(name, members)`, `with_help(help)` | Restricción relacional con nombre sobre un conjunto de nombres largos de banderas |
+| `GroupKind` | `Exclusive` (como máximo uno), `Required` (exactamente uno), `RequiredAll` (todos obligatorios), `OptionalAll` (todos o ninguno) | Semántica de restricción relacional |
+| `Example` | `Example.new(command, description)` | Ejemplo de uso renderizado en ayuda y páginas man |
+| `DeprecationNote` | `{ since: Text, removed_in: Maybe<Text>, replacement: Maybe<Text>, note: Maybe<Text> }` | Metadatos de obsolescencia para comandos |
+| `HandlerRef` | `NoHandler`, `NamedHandler(Text)` | Referencia simbólica a manejador resuelta por `HandlerRegistry` |
+| `RefinementHandle` | Transporta una `expression` de predicado legible por humanos más pistas opcionales `lower` y `upper` | Conecta campos de especificación con la salida de ayuda y `core.cli.refinement` |
+
+### Enumeraciones de configuración y políticas {#settings-and-policy-enums}
+
+| Tipo | Variantes / Campos | Rol |
+| --- | --- | --- |
+| `CommandSettings` | `args_override_self` (`true`), `propagate_version` (`true`), `args_negate_required` (`false`), `disable_help_flag` (`false`), `disable_help_subcommand` (`false`), `disable_version_flag` (`false`), `arg_required_else_help` (`false`), `subcommand_required` (`false`), `allow_external_subcommands` (`false`), `allow_negative_numbers` (`false`), `next_line_help` (`false`), `color` (`ColorChoice.AutoColor`), `error_format` (`ErrorFormat.HumanError`), `topic_separator` (`TopicSeparator.SpaceSep`), `invocation_style` (`InvocationStyle.GitStyle`) | Comportamiento por comando del analizador y la ayuda (`Default` proporciona la configuración estándar) |
+| `ColorChoice` | `AutoColor`, `AlwaysColor`, `NeverColor` | Política de estilo ANSI |
+| `ErrorFormat` | `HumanError`, `JsonError`, `RawError` | Formato de salida de diagnóstico |
+| `TopicSeparator` | `SpaceSep`, `ColonSep`, `SlashSep` | Estilo de separador de subcomandos |
+| `InvocationStyle` | `GitStyle`, `DockerStyle`, `OclifStyle`, `KubectlStyle` | Convención del árbol de comandos de nivel superior |
+| `InteractivePolicy` | `Never`, `OnTty` (predeterminado), `Always` | Política de reserva interactiva cuando falta una ranura obligatoria |
+| `CompletionSource` | `NoCompletion` (predeterminado), `Static(List<Text>)`, `FilePath`, `DirectoryPath`, `Hostname`, `ProcessName`, `EnumValues(List<Text>)`, `Dynamic(Text)` | Fuente de sugerencias de valores para los generadores de completado de shell |
+
+## API de constructores (`core.cli.builder`) y entorno de ejecución (`core.cli.runtime`) {#builder-api-core-cli-builder-and-runtime-core-cli-runtime}
+
+`AppBuilder`, `ArgBuilder` y `FlagBuilder` construyen valores `CommandSpec`, `ArgSpec` y `FlagSpec` de manera fluida. `AppBuilder.new(name, about)` recibe juntos el nombre del comando y la descripción en una línea; `FlagBuilder.switch` frente a `FlagBuilder.value` selecciona la aridad de interruptor o con valor en el momento de la construcción.
+
+| Constructor | Métodos encadenables | Finalizador |
+| --- | --- | --- |
+| `AppBuilder` | `new(name, about)`, `version`, `long_about`, `author`, `alias`, `arg`, `flag`, `subcommand`, `group`, `example`, `hidden`, `after_help`, `settings`, `require_subcommand`, `handler` | `.build() -> CommandSpec` |
+| `ArgBuilder` | `new(name, help)`, `optional`, `variadic`, `arity`, `placeholder`, `long_help`, `default`, `env`, `config`, `refinement`, `completion`, `interactive`, `hidden`, `kind` | `.build() -> ArgSpec` |
+| `FlagBuilder` | `switch(long, help)`, `value(long, help)`, `short`, `arity`, `placeholder`, `long_help`, `default`, `env`, `config`, `refinement`, `completion`, `interactive`, `persistent`, `repeated`, `counter`, `negatable`, `requires`, `conflicts_with`, `hidden`, `kind` | `.build() -> FlagSpec` |
+
+### Despacho con `App` y `HandlerContext` {#dispatching-with-app-and-handlercontext}
+
+`App.from_spec(spec)` envuelve un `CommandSpec` con un `HandlerRegistry` vacío y un `HelpStyle` predeterminado:
+
+- `.register(name: Text, h: CliHandler) -> App` vincula un `CliHandler` (`fn(&HandlerContext) -> ExitCode`) a un `HandlerRef.NamedHandler(name)`.
+- `.with_help_style(style: HelpStyle) -> App` reemplaza el renderizado de ayuda (`HelpStyle.default()`, `HelpStyle.plain()`, `HelpStyle.resolve_color(&choice, stdout_is_tty)`).
+- `.try_run(argv: List<Text>) -> Result<ExitCode, ParseError>` analiza `argv` (donde `argv[0]` es el nombre del binario), corta en `--help`/`-h` y `--version`/`-V`, aplica los valores `env_fallback` para banderas no proporcionadas a lo largo de la ruta de comando coincidente, ejecuta la validación y despacha el manejador coincidente sin salir del proceso.
+- `.run_or_exit() -> !` lee `core.base.env.args()`, ejecuta `try_run`, renderiza errores a stderr y llama a `core.base.env.exit(...)`.
+- `dispatch(spec, handler) -> !` es una función auxiliar de nivel superior para scripts de un solo comando cuya especificación raíz vincula `HandlerRef.NamedHandler("root")`.
+
+Dentro de un manejador, `HandlerContext` proporciona:
+
+| Método | Firma | Comportamiento |
+| --- | --- | --- |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Toma prestado el registro de bandera capturada (`values`, `occurrences`) |
+| `switch_set` | `fn(&self, long: &Text) -> Bool` | `true` cuando `occurrences > 0` |
+| `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | Primer valor capturado para `long` |
+| `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | Primer valor capturado para el argumento posicional `name` |
 
 ```verum
 mount core.cli.builder.{AppBuilder, FlagBuilder};
 mount core.cli.spec.{ArgSpec, FlagSpec, CommandSpec};
 mount core.cli.runtime.{App};
+mount core.cli.json_schema;
 
 let spec: CommandSpec = AppBuilder.new("wave", "Greet a value, the Verum way.")
     .version("0.1.0")
@@ -163,77 +183,92 @@ let spec: CommandSpec = AppBuilder.new("wave", "Greet a value, the Verum way.")
     .flag(FlagSpec.switch("no-newline", "Suppress trailing newline."))
     .build();
 
-let app = App.from_spec(spec);
-```
+let app = App.from_spec(spec.clone());
 
-`AppBuilder.build()` devuelve un **`CommandSpec`** — la descripción del
-comando — y `App.from_spec` lo convierte en la `App` ejecutable.
-`App` no es genérica: es `{ spec, registry, style }`, y los manejadores
-se adjuntan con `.register(name, handler)`.
-
-Los constructores por argumento son `ArgBuilder` y `FlagBuilder`; cada uno termina
-en `.build()` y produce la especificación correspondiente. Use los constructores de
-`ArgSpec` / `FlagSpec` directamente cuando no necesite pasos adicionales:
-
-    ArgSpec.required(name, help)   ArgSpec.optional(name, help)
-    ArgSpec.variadic(name, help)
-    FlagSpec.switch(long, help)    FlagSpec.value(long, help)
-
-Una `App` puede invocarse de varias maneras:
-
-```verum
-// Estándar: analiza argv desde `env`, despacha y finaliza el proceso.
-// `run_or_exit` devuelve `!` — no retorna. Internamente lee
-// `env.args()`, llama a `try_run` y pasa `code.code()` a
-// `env.exit`.
-app.run_or_exit();
-
-// Modo de prueba: analiza un vector argv fabricado y devuelve el código de salida
-// en lugar de finalizar. Se usa en `@test` y entornos de pruebas golden.
+// Modo de prueba: analizar un argv fabricado sin salir del proceso.
 let outcome: Result<ExitCode, ParseError> =
     app.try_run(List.from(["wave", "Maxim", "-n", "3"]));
 
-// Exportación a esquema JSON: una especificación se serializa a un esquema estable para
-// editores / intérpretes de órdenes / motores de completado. Es una función libre sobre
-// la ESPECIFICACIÓN, no un método en la app —
-// `core.cli.json_schema.{render, render_compact}`.
-let schema = json_schema.render(&spec);
+// Exportación a esquema JSON sobre la especificación (`render` o `render_compact`).
+let schema: Text = json_schema.render(&spec);
+let compact: Text = json_schema.render_compact(&spec);
 ```
 
-Una bandera larga que acepta valor admite tanto `--mode value` como `--mode=value`.
-Solo el primer signo igual separa el nombre del valor. Por ejemplo,
-`--mode=λ=x` suministra `λ=x`, y `--mode=` suministra un valor vacío.
-El analizador de comandos y el combinador de banderas usan la misma regla.
+## API declarativa — derive `@command` {#declarative-api-command-derive}
 
-Un combinador de análisis lee un fragmento compartido de tokens argv. Llame a
-`parser.parse(tokens, at)` con posición 0 para la lista pasada a
-`main(args: List<Text>)` o posición 1 para omitir el nombre del programa en
-`env.args()`. El resultado es un
-`core.cli.parser.ParseStep<A>` con tres variantes.
+:::caution{title="Estado del descenso del atributo declarativo"}
+El compilador aún no genera un analizador de comandos ni una fábrica de `CommandSpec` a partir de `@command`. Construya especificaciones ejecutables con `AppBuilder` y adjunte manejadores que reciban `&HandlerContext`. Un registro `Args` personalizado no puede servir como parámetro de `fn main`.
+:::
 
-| Resultado | Significado |
+`core.cli.derive` define los auxiliares de descenso (`FieldKindHint`, `flag_from_meta`, `arg_from_meta`, `handler_ref`) orientados a la sintaxis de atributos demostrada en `core/cli/derive_example.vr`:
+
+```verum
+mount core.cli.runtime.HandlerContext;
+mount core.cli.error.ExitCode;
+
+@command(
+    name = "demo",
+    version = "1.0.0",
+    about = "Demo CLI built via the @command derive",
+)
+public type DemoCli is {
+    @flag(short = 'v', long = "verbose", help = "Enable verbose output")
+    verbose: Bool,
+
+    @flag(long = "config", env = "DEMO_CONFIG", help = "Config file")
+    config: Maybe<Text>,
+
+    @flag(long = "tag", help = "Repeatable tag")
+    tags: List<Text>,
+
+    @arg(help = "Build target")
+    target: Text,
+};
+
+public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
+    let target = ctx.arg_value(&"target").unwrap_or("unspecified");
+    if ctx.switch_set(&"verbose") {
+        let cfg = ctx.flag_value(&"config").unwrap_or("(none)");
+        print(f"[demo] target={target} verbose=true config={cfg}\n");
+    } else {
+        print(f"target={target}\n");
+    }
+    ExitCode.Ok
+}
+```
+
+## Reglas de análisis y combinadores (`core.cli.parser`) {#parsing-rules-and-combinators-core-cli-parser}
+
+`parse_argv(root: &CommandSpec, argv: List<Text>) -> Result<ParseOutcome, ParseError>` consume `argv[0]` como nombre del binario y analiza opciones al estilo GNU getopt:
+
+- Opciones largas: `--flag value`, `--flag=value` (solo el primer `=` separa nombre y valor, por lo que `--mode=λ=x` produce `λ=x` y `--mode=` produce `""`) y `--no-flag` para banderas marcadas con `.negatable()`.
+- Opciones cortas: `-f value`, `-fvalue` (valor adjunto) e interruptores agrupados `-abc` (cada uno con aridad `Exactly(0)`).
+- Cortocircuitos integrados: `--help` / `-h` (salvo que `disable_help_flag`) y `--version` / `-V` (salvo que `disable_version_flag`).
+- Centinelas: `--` finaliza el análisis de opciones (los tokens posteriores pasan a `ParseOutcome.trailing`), `-` aislado se trata como posicional y `-1` se trata como posicional cuando `CommandSettings.allow_negative_numbers` es `true`.
+
+### Superficie de combinadores {#combinator-surface}
+
+`Parser<A>` opera sobre un slice prestado `tokens: &[Text]` a partir del índice `at` (`0` para `main(args)` o `1` para omitir `argv[0]` de `env.args()`):
+
+| Variante de `ParseStep<A>` | Significado |
 | --- | --- |
-| `Matched { value, next }` | El analizador produjo un valor. Continúe en `next`, que puede ser igual a la longitud del fragmento. Un valor puede tomarse prestado de la entrada. |
-| `Mismatch(error)` | El analizador rechazó la entrada en la posición inicial. Otro analizador puede intentar esa posición. |
-| `Failed(error)` | El analizador informa un error definitivo, como una bandera larga coincidente a la que le falta su valor. |
+| `Matched { value, next }` | Éxito; continúe el análisis en el índice `next` (que puede ser igual a `tokens.len()`) |
+| `Mismatch(error)` | Rechazó la entrada en `at`; otro combinador puede probar `at` |
+| `Failed(error)` | Error de análisis confirmado (por ejemplo, una bandera larga coincidente sin su valor o un índice fuera de límites) |
 
-Por ejemplo, `many<Text, FlagParser>(flag(FlagSpec.value("mode", "Mode")))`
-recoge valores consecutivos de `--mode` y se detiene en el primer token
-distinto. Cada repetición exitosa debe avanzar dentro del fragmento. Una
-posición no válida o una coincidencia que no avanza produce `Failed`.
+Combinadores integrados: `arg(ArgSpec) -> ArgParser`, `flag(FlagSpec) -> FlagParser`, `optional<A, P>(inner: P) -> OptionalParser<A, P>` y `many<A, P>(inner: P) -> ManyParser<A, P>`. Cada iteración de `many` debe avanzar `next > cursor`; las coincidencias sin avance devuelven `ParseStep.Failed`. `ParserTransformer` (`ParserTransformer.new(name)`) define la forma del descriptor de transformador.
 
-Use `optional<Text, FlagParser>(flag(FlagSpec.value("mode", "Mode")))`
-para leer como máximo una ocurrencia. Cuando la bandera está ausente, el resultado
-contiene `Maybe.None` y la posición original. Una bandera presente a la que le
-falta su valor informa su error a través de ambos combinadores.
+## Protocolos de argumentos tipados (`core.cli.types`) {#typed-argument-protocols-core-cli-types}
 
-## 4. El modelo de errores {#4-the-error-model}
+| Protocolo / Tipo | Contrato |
+| --- | --- |
+| `FromArg` | `fn from_arg(s: &Text) -> Result<Self, ParseError>` y `fn arg_kind() -> ArgKind` predeterminado. Implementaciones integradas: `Text`, `Int`, `Float`, `Bool` (`true`/`1`/`yes`/`y`/`on`, `false`/`0`/`no`/`n`/`off`), `Char`, `Maybe<T: FromArg>`, `List<Byte>`. |
+| `ValueEnum` | Alfabeto fijo de cadenas: `variants() -> List<Text>`, `from_variant(s: &Text) -> Result<Self, ParseError>`, `to_variant(&self) -> Text`. |
+| `ArgKind` | Enumeración de marcador de posición y sugerencia de completado (`Generic`, `TextKind`, `IntKind`, `FloatKind`, `BoolKind`, `PathKind`, `DirectoryKind`, `FileKind`, `HostnameKind`, `UrlKind`, `EmailKind`, `PortKind`, `DurationKind`, `DateTimeKind`, `EnumKind(List<Text>)`) con `placeholder(&self) -> Text` y `tag(&self) -> Text`. |
 
-`App.try_run` devuelve un `ParseError` cuando falla el análisis de argumentos. Use
-`message()` para tomar prestado su resumen y `diagnostics()` para tomar prestado el
-fragmento ordenado de pistas. Cada pista puede renderizarse con `to_text()`. El tipo de
-error determina el estado de salida mediante `exit_code()`. Por ejemplo, una
-bandera desconocida se asigna a `ExitCode.Usage`, cuyo código numérico es 2.
+## Modelo de errores y códigos de salida (`core.cli.error`) {#error-model-and-exit-codes-core-cli-error}
+
+`ParseError` transporta un `ParseErrorKind`, `field` y `value` opcionales, un resumen legible mediante `message(&self) -> &Text`, pistas ordenadas `diagnostics(&self) -> &[ParseDiagnostic]` (`DidYouMean`, `ExpectedOneOf`, `ValidRange`, `SeeHelp`, `Note`, implementando cada una `to_text()`) y `exit_code(&self) -> ExitCode`. Las banderas desconocidas y los subcomandos desconocidos adjuntan automáticamente sugerencias de Levenshtein «quizás quiso decir».
 
 ```verum
 mount core.cli.error.{ExitCode, ParseDiagnostic, ParseError, ParseErrorKind};
@@ -242,78 +277,191 @@ fn main() {
     let error = ParseError.bare(ParseErrorKind.UnknownFlag, "unknown --colour")
         .with_diagnostic(ParseDiagnostic.Note("try --color"));
 
-    print(error.message());
+    print(f"{error.message()}\n");
     for hint in error.diagnostics() {
-        print(hint.to_text());
+        print(f"{hint.to_text()}\n");
     }
     assert(error.exit_code() is ExitCode.Usage);
 }
 ```
 
-## 5. Módulos en capas {#5-layered-modules}
+### `ExitCode` (alineación con `sysexits.h`) {#exitcode-sysexits-h-alignment}
 
-Cuando desee importar solo lo que necesita, el marco expone
-cada componente como un submódulo de `core.cli`:
+`ExitCode.code(&self) -> Int` asigna cada variante a su estado de salida POSIX. Los auxiliares prácticos `ExitCode.ok()`, `ExitCode.usage()` y `ExitCode.fail()` también construyen `Ok`, `Usage` y `GenericError`; los estados arbitrarios usan `ExitCode.Custom(n)` o `core.base.env.exit(n)`.
 
-| Módulo | Propósito |
-|---|---|
-| `core.cli.spec`         | `CommandSpec`, `ArgSpec`, `FlagSpec`, `ArgGroup`, `Arity` |
-| `core.cli.types`        | protocolos `FromArg`, `ValueEnum`, `ArgKind` |
-| `core.cli.error`        | `ParseError`, `ParseDiagnostic`, `ExitCode` |
-| `core.cli.parser`       | analizador de argv basado en combinadores (`Parser<A>`, `parse_argv`) |
-| `core.cli.help`         | renderizador de ayuda adaptativo (usa `core.term.style`) |
-| `core.cli.builder`      | cadena fluida `AppBuilder.new(…)` |
-| `core.cli.runtime`      | entorno de ejecución `App` + despachador `HandlerContext` |
-| `core.cli.derive`       | soporte de metadatos derive `@command` |
-| `core.cli.completion`   | generación de scripts de completado de shell (bash, zsh, fish, powershell) |
-| `core.cli.manpage`      | renderizador en formato `man(1)` |
-| `core.cli.config`       | resolución de archivos de configuración estilo XDG |
-| `core.cli.frontmatter`  | analizador de bloques de metadatos `//! ---` (subconjunto TOML) para CLIs de biblioteca |
-| `core.cli.permissions`  | comprobaciones de comando `Permission` / `PermissionPolicy` de grano grueso |
-| `core.cli.repl`         | anfitrión de REPL interactivo |
-| `core.cli.plugin`       | modelo explícito `PluginManifest` / `PluginRegistry` |
-| `core.cli.json_schema`  | exportación a esquema JSON de cualquier especificación `CommandSpec` |
-| `core.cli.refinement`   | validadores de argumentos con tipos de refinamiento (`Int { self > 0 }`, etc.) |
-| `core.cli.testing`      | utilidades de análisis, fuzzing e instantáneas para `@test` |
+| Variante | Código | Significado |
+| --- | ---: | --- |
+| `Ok` | 0 | Éxito |
+| `GenericError` | 1 | Error genérico |
+| `Usage` | 2 | `argv` erróneo o error de análisis |
+| `DataErr` | 65 | Datos de entrada inválidos o refinamiento fallido |
+| `NoInput` | 66 | Archivo de entrada ilegible |
+| `NoUser` | 67 | Destinatario desconocido |
+| `NoHost` | 68 | Anfitrión desconocido |
+| `Unavailable` | 69 | Servicio no disponible |
+| `Software` | 70 | Error interno de software |
+| `OsErr` | 71 | Error a nivel de sistema operativo |
+| `CantCreate` | 73 | No se puede crear la salida |
+| `IoErr` | 74 | Fallo genérico de E/S |
+| `TempFail` | 75 | Fallo temporal (reintentable) |
+| `NoPerm` | 77 | Permiso denegado |
+| `ConfigErr` | 78 | Error de configuración |
+| `SigInt` | 130 | Interrumpido (`Ctrl-C`) |
+| `SigTerm` | 143 | Terminado |
+| `Custom(Int)` | *n* | Código de salida personalizado |
 
-## 6. Disciplina de códigos de salida {#6-exit-code-discipline}
+`ParseErrorKind` ofrece 13 variantes (`UnknownFlag`, `UnknownSubcommand`, `MissingRequired`, `MissingValue`, `InvalidValue`, `DuplicateFlag`, `TooFewValues`, `TooManyValues`, `RefinementFailed`, `MutexConflict`, `RequiresMissing`, `NotATty`, `InternalError`) con `to_exit(&self) -> ExitCode` y `tag(&self) -> Text`.
 
-Las CLI de Verum siguen la familia `sysexits.h` de BSD. `ExitCode` contiene
-el catálogo canónico:
+## Contexto, banderas persistentes y ganchos de ciclo de vida (`core.cli.context`) {#context-persistent-flags-and-lifecycle-hooks-core-cli-context}
 
-| Variante | Código | Cuándo |
-|---|---:|---|
-| `Ok` | 0 | éxito |
-| `GenericError` | 1 | error genérico |
-| `Usage` | 2 | argv incorrecto / error de análisis |
-| `DataErr` | 65 | datos de entrada no válidos |
-| `NoInput` | 66 | archivo de entrada ilegible |
-| `NoUser` | 67 | destinatario desconocido |
-| `NoHost` | 68 | anfitrión desconocido |
-| `Unavailable` | 69 | servicio no disponible |
-| `Software` | 70 | error interno de software |
-| `OsErr` | 71 | error a nivel de sistema operativo |
-| `CantCreate` | 73 | no se puede crear la salida |
-| `IoErr` | 74 | fallo genérico de E/S |
-| `TempFail` | 75 | fallo temporal (inténtelo de nuevo) |
-| `NoPerm` | 77 | permiso denegado |
-| `ConfigErr` | 78 | error de configuración |
-| `SigInt` | 130 | interrumpido (Ctrl-C) |
-| `SigTerm` | 143 | terminado |
-| `Custom(Int)` | *n* | cualquier código que el catálogo anterior no nombre |
+| Tipo | API | Propósito |
+| --- | --- | --- |
+| `CliContext` | `new(app_name)`, `with_version(v)`, `with_tty(stdout, stderr, stdin)`, `with_color(color)` | Metadatos de TTY, color e identidad en toda la aplicación |
+| `GlobalFlags` | `empty()`, `from_outcome(cmd, path, outcome)`, `switch_set(&long)`, `value(&long)` | Instantánea materializada de todas las banderas `persistent` capturadas a lo largo de la ruta de comando activa |
+| `HookOutcome` | `HookContinue`, `HookSkip`, `HookAbort(Int)` | Decisión de control del gancho de ciclo de vida (`HookAbort` transporta el código de salida) |
+| `Hook` | `fn(&CliContext) -> HookOutcome` | Tipo de función de gancho |
+| `LifecycleHooks` | `new()`, `add_before_args_parse`, `add_before_run`, `add_after_run`, `add_on_error`, `run_chain(&hooks, &ctx)` | Cadenas ordenadas de ganchos de ciclo de vida (se detienen en el primer resultado distinto de `HookContinue`) |
 
-`ExitCode` convierte en una sola dirección: `code(&self) -> Int` devuelve
-el número POSIX (`Ok` → 0, `Usage` → 2, `DataErr` → 65, …). No existe
-`from_raw`; para salir con un número que la enumeración no nombre, llame a
-`env.exit(n)` directamente.
+## Entrada rastreada por contaminación (`core.cli.tainted`) {#taint-tracked-input-core-cli-tainted}
 
-## 7. Integración de permisos {#7-permissions-integration}
+`Tainted<T>` envuelve entradas CLI no confiables con una etiqueta de procedencia `origin: Text` (`Tainted.new(inner, origin)`, `origin(&self) -> &Text`, `into_unchecked(self) -> T`). Como `Tainted<Text>` no implementa `core.shell.escape.ShellEscape`, pasarlo directamente a `sh#"..."` es un error de tipos hasta que se saneamiento:
 
-`core.cli.permissions` define capacidades `Permission` de grano grueso
-(`FilesystemRead`, `FilesystemWrite`, `NetworkOutbound`, `NetworkInbound`,
-`ProcessSpawn`, `EnvRead`, `EnvWrite`, `RawSyscall(Text)`, `NoPerm`), un
-contenedor `PermissionPolicy` (`unrestricted()`, `empty()`, `grant(...)`,
-`allows(...)`) y `check_command(&spec, &required, &policy)`:
+| Método en `Tainted<Text>` | Tipo de retorno | Comportamiento |
+| --- | --- | --- |
+| `sanitize_shell(self)` | `Result<Text, Text>` | Acepta solo bytes en `[A-Za-z0-9._/:=-]` (sin metacaracteres de shell ni espacios en blanco); devuelve `Result.Err` nombrando `origin` en caso contrario |
+| `quote_shell(self)` | `Text` | Envuelve la cadena entre comillas simples POSIX, escapando `'` embebidas como `'\''` |
+| `sanitize_filename(self)` | `Result<Text, Text>` | Acepta solo bytes en `[A-Za-z0-9._/-]`; rechaza otros caracteres con `Result.Err` |
+
+```verum
+mount core.cli.tainted.Tainted;
+
+let untrusted = Tainted.new("report-2025.log", "arg:file");
+let safe_name = untrusted.sanitize_filename()?;
+let quoted = Tainted.new("it's a file", "flag:--note").quote_shell();
+assert_eq(quoted, "'it'\\''s a file'");
+```
+
+## Resolución de configuración (`core.cli.config`) {#configuration-resolution-core-cli-config}
+
+`core.cli.config` resuelve valores de banderas a través de capas de precedencia ordenadas con seguimiento de procedencia por clave:
+
+| Tipo | API / Variantes | Propósito |
+| --- | --- | --- |
+| `ConfigSource` | `CliSource`, `EnvSource(prefix: Text)`, `FileSource(FilePathOrPath)`, `DefaultSource` | Capa de resolución (`EnvSource` usa `FlagSpec.env_fallback` o deriva `<prefix><UPPER_LONG>`) |
+| `FilePathOrPath` | `FileText(Text)`, `FileLazy(fn() -> Maybe<Text>)` | Ruta de archivo de configuración estática o calculada de forma perezosa |
+| `SourceTag` | `FromCli`, `FromEnv(Text)`, `FromFile(Text)`, `FromDefault`; `to_text(&self)` | Etiqueta de procedencia para un valor resuelto |
+| `ResolvedValue` | `{ value: Text, source: SourceTag }` | Valor emparejado con su fuente ganadora |
+| `ResolvedConfig` | `get(&key) -> Maybe<&ResolvedValue>`, `get_text(&key) -> Maybe<Text>`, `debug_render(&self) -> Text` | Tabla de búsqueda resuelta indexada por `config_path` (o nombre largo de bandera) |
+| `ConfigResolver` | `new()`, `add_source(src)`, `default_chain()`, `resolve(&cmd, &outcome) -> Result<ResolvedConfig, ParseError>` | Recorre las fuentes en orden de prioridad a lo largo de `outcome.command_path` |
+
+:::note{title="Estado de FileSource"}
+`ConfigSource.FileSource` se acepta en una cadena `ConfigResolver`, pero actualmente devuelve `Maybe.None` sin leer archivos del disco. `CliSource`, `EnvSource` y `DefaultSource` resuelven valores vivos.
+:::
+
+## Completados, páginas man y esquema JSON {#completions-man-pages-and-json-schema}
+
+### Completados de shell (`core.cli.completion`) {#shell-completions-core-cli-completion}
+
+`render(cmd: &CommandSpec, shell: Shell) -> Text` emite guiones de completado para seis shells de destino: `Shell.Bash`, `Shell.Zsh`, `Shell.Fish`, `Shell.PowerShell`, `Shell.Nushell` y `Shell.Elvish` (cada uno admite `shell.name() -> Text`).
+
+### Páginas man (`core.cli.manpage`) {#man-pages-core-cli-manpage}
+
+`render(cmd: &CommandSpec, section: Section) -> Text` emite un documento groff/troff con secciones `NAME`, `SYNOPSIS`, `DESCRIPTION`, `OPTIONS`, `COMMANDS`, `EXAMPLES`, `ENVIRONMENT`, `EXIT STATUS` y `AUTHOR`. `Section` cubre `UserCommands` (1), `SystemCalls` (2), `LibraryCalls` (3), `SpecialFiles` (4), `FileFormats` (5), `Games` (6), `Misc` (7) y `SystemAdmin` (8), con `section.number() -> Int`.
+
+### Esquema JSON (`core.cli.json_schema`) {#json-schema-core-cli-jsonschema}
+
+`render(&spec) -> Text` produce JSON formateado que incluye `name`, `about`, `version`, `author`, `long_about`, `aliases`, `args`, `flags` (con aridad, clase, indicadores persistent/counter/repeated/negatable, refinamientos y alternativas de entorno), `groups`, `subcommands` y `hidden`. `render_compact(&spec) -> Text` emite un objeto de resumen en una sola línea.
+
+## Metadatos integrados de scripts (`core.cli.frontmatter`) {#inline-script-frontmatter-core-cli-frontmatter}
+
+`core.cli.frontmatter.parse(source: &Text) -> Result<Frontmatter, FrontmatterError>` extrae bloques de metadatos tras un shebang `#!` opcional, admitiendo tanto bloques `//! ---` ... `//! ---` como `// /// script` ... `// ///`.
+
+| Tipo | Campos / Variantes | Notas |
+| --- | --- | --- |
+| `Frontmatter` | `name: Maybe<Text>`, `version: Maybe<Text>`, `description: Maybe<Text>`, `requires_verum: Maybe<Text>` (`requires-verum` o `verum`), `requires_cogs: List<Text>` (`requires-cogs` o `dependencies`), `extras: Map<Text, Text>`; constructor `Frontmatter.empty()` | Subconjunto plano de clave/valor y arreglos de cadenas (no es un analizador TOML general) |
+| `FrontmatterError` | `NoFrontmatter`, `MissingClosing`, `InvalidLine(Int, Text)`, `DuplicateKey(Text)`; método `to_text(&self) -> Text` | Se devuelve ante marcadores ausentes, líneas malformadas o claves duplicadas |
+
+## Anfitrión REPL interactivo (`core.cli.repl`) {#interactive-repl-host-core-cli-repl}
+
+`core.cli.repl` convierte cualquier `App` en un shell interactivo en modo línea que reutiliza el `CommandSpec` y el registro de manejadores de la aplicación:
+
+| Elemento | Firma / Variantes | Propósito |
+| --- | --- | --- |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`; campos `prompt`, `enable_history` (`true`), `history_max` (`1000`), `verbose_errors` (`false`) | Configuración de sesión (indicador predeterminado `"<app_name>> "`) |
+| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | Búfer de historial en sesión |
+| `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Clasificación de una línea de entrada sin procesar |
+| `classify` | `fn(line: &Text) -> LineAction` | Reconoce `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h` o reenvía argv tokenizado |
+| `tokenise` | `fn(line: &Text) -> List<Text>` | Divide tokens por espacios respetando tramos entre comillas dobles `"..."` |
+| `run` | `fn(app: &App, cfg: ReplConfig) -> ExitCode` | Lee líneas de stdin, despacha mediante `app.try_run` y devuelve el último `ExitCode` del manejador |
+
+## Validación de refinamientos (`core.cli.refinement`) {#refinement-validation-core-cli-refinement}
+
+`core.cli.refinement` empareja metadatos `RefinementHandle` con validadores en tiempo de ejecución (`TextPredicate` = `fn(&Text) -> Result<Unit, Text>`):
+
+| Elemento | Firma | Comportamiento |
+| --- | --- | --- |
+| `PredicateRegistry` | `new()`, `register(name: Text, p: TextPredicate) -> PredicateRegistry`, `lookup(&self, name: &Text) -> Maybe<TextPredicate>` | Asocia nombres de campo/bandera a funciones predicado en tiempo de ejecución |
+| `validate_value` | `fn(field_name: &Text, value: &Text, refinement: &Maybe<RefinementHandle>, registry: &PredicateRegistry) -> Result<Unit, ParseError>` | Busca `field_name` cuando hay un refinamiento presente y asigna los fallos a `ParseError.refinement_failed` (pasa si no hay ningún predicado registrado) |
+| `validate_int_range` | `fn(v: &Text, lo: Int, hi: Int) -> Result<Unit, Text>` | Comprueba el análisis entero y el intervalo cerrado `[lo, hi]` |
+| `validate_float_range` | `fn(v: &Text, lo: Float, hi: Float) -> Result<Unit, Text>` | Comprueba el análisis flotante y el intervalo cerrado `[lo, hi]` |
+| `validate_text_length` | `fn(v: &Text, min_len: Int, max_len: Int) -> Result<Unit, Text>` | Comprueba `v.len()` dentro de `[min_len, max_len]` |
+| `validate_one_of` | `fn(v: &Text, values: &List<Text>) -> Result<Unit, Text>` | Comprueba la pertenencia exacta en `values` |
+
+## Verificación estática de gramática (`verify`, `sat`, `smt_verify`) {#static-grammar-verification-verify-sat-smtverify}
+
+`core.cli` ofrece dos capas complementarias de verificación del árbol de comandos respaldadas por un solucionador SAT proposicional DPLL autónomo. Todas las comprobaciones devuelven un `VerificationReport` cuyo `is_clean(&self) -> Bool` indica si se registró algún hallazgo `Severity.Error` y cuyo `to_text(&self) -> Text` renderiza rutas como `error [tool > stage]: group 'one' references unknown flag '--missing'`.
+
+### Verificación estructural (`core.cli.verify`) {#structural-verification-core-cli-verify}
+
+`core.cli.verify.verify(cmd: &CommandSpec) -> VerificationReport` recorre la raíz y todos los subcomandos en orden de declaración, comprobando:
+
+- Sin nombres de bandera largos duplicados dentro de un comando.
+- Sin letras de bandera cortas duplicadas dentro de un comando.
+- Cada miembro de `ArgGroup` nombra una bandera larga existente.
+- Ninguna bandera obligatoria tiene `conflicts_with` directo sobre otra bandera obligatoria.
+
+Tipos: `Severity` (`Error`, `Warning`, `Info`), `Finding` (`severity`, `where_`, `message`), `VerificationReport` (`findings`, `empty()`, `is_clean()`, `to_text()`).
+
+### Solucionador SAT proposicional (`core.cli.sat`) {#propositional-sat-solver-core-cli-sat}
+
+Un `BoolFormula` posee sus operandos (`True`, `False`, `Var(Text)`, `Not(Heap<BoolFormula>)`, `And(List<BoolFormula>)`, `Or(List<BoolFormula>)`, `Iff { left, right }`). Los evaluadores toman prestado `&BoolFormula`, por lo que el mismo árbol de fórmulas puede consultarse repetidamente. Bajo una asignación parcial, `evaluate(&formula, &assignment) -> EvalResult` devuelve `EvalResult.Unknown` cuando un operando necesario para determinar el resultado no está asignado.
+
+| Grupo | Funciones |
+| --- | --- |
+| Constructores | `lit_true()`, `lit_false()`, `var(name)`, `not_(f)`, `and_(fs)`, `or_(fs)`, `imply_(a, b)`, `iff(a, b)` |
+| Auxiliares de cardinalidad | `at_most_one(&vars)`, `at_least_one(&vars)`, `exactly_one(&vars)` |
+| Resolución e inspección | `collect_vars(&f)`, `evaluate(&f, &assignment) -> EvalResult`, `solve(&f) -> SatResult`, `is_sat(&f)`, `is_unsat(&f)`, `find_model(&f) -> Maybe<Map<Text, Bool>>`, `is_valid(&f)`, `render_assignment(&assignment) -> Text` |
+
+```verum
+mount core.cli.sat.{iff, var, not_, is_sat, is_unsat, is_valid};
+
+let same = iff(var("p"), var("p"));
+let opposite = iff(var("p"), not_(var("p")));
+assert(is_valid(&same));
+assert(is_sat(&same));
+assert(is_unsat(&opposite));
+```
+
+### Coherencia de restricciones (`core.cli.smt_verify`) {#constraint-coherence-core-cli-smtverify}
+
+`core.cli.smt_verify` codifica banderas obligatorias, restricciones `ArgGroup`, implicaciones `requires` y exclusiones `conflicts_with` en una fórmula proposicional y comprueba las variantes de `Property` seleccionadas en todo el árbol de comandos:
+
+| Elemento | Significado |
+| --- | --- |
+| `Property.CoherentGrammar` | Al menos una invocación válida satisface todas las restricciones de banderas y grupos |
+| `Property.MutexCoverage` | Todo grupo `GroupKind.Exclusive` prohíbe activar simultáneamente cualquier par de sus miembros |
+| `Property.RequiredReachable` | Toda bandera obligatoria puede ser verdadera en al menos una invocación válida |
+| `Property.RequiredNoConflict` | Ninguna cadena transitiva `requires` / `conflicts_with` vuelve conjuntamente insatisfacibles a las banderas obligatorias |
+| `all_properties()` | Devuelve una `List<Property>` con las cuatro propiedades |
+| `verify_smt(&cmd, &properties)` | Ejecuta las comprobaciones SAT solicitadas en todo el árbol de comandos |
+| `verify_smt_all(&cmd)` | Ejecuta las cuatro propiedades |
+| `verify_full(&cmd, &properties)` | Compone `verify(&cmd)` estructural seguido de `verify_smt(&cmd, &properties)` |
+
+En macOS, la ejecución nativa de clientes de verificación profundamente anidados puede terminar antes de devolver un informe; ejecute las suites de verificación en el intérprete al validar árboles anidados grandes.
+
+## Integración de permisos (`core.cli.permissions`) {#permissions-integration-core-cli-permissions}
+
+`core.cli.permissions` define capacidades `Permission` de grano grueso (`NoPerm`, `FilesystemRead`, `FilesystemWrite`, `NetworkOutbound`, `NetworkInbound`, `ProcessSpawn`, `EnvRead`, `EnvWrite`, `RawSyscall(Text)`, cada una con `.name() -> Text`), un contenedor `PermissionPolicy` (`unrestricted()`, `empty()`, `grant(p)`, `allows(&p)`) y `check_command(&spec, &required, &policy) -> Result<Unit, ParseError>`:
 
 ```verum
 mount core.cli.permissions.{Permission, PermissionPolicy, check_command};
@@ -325,17 +473,18 @@ assert(check_command(&cmd, &List.from([Permission.NetworkOutbound]), &policy).is
 assert(check_command(&cmd, &List.from([Permission.FilesystemWrite]), &policy).is_err());
 ```
 
-`check_command` devuelve `Result.Err(ParseError)` indicando el primer permiso
-faltante; las aplicaciones que asignan las denegaciones directamente a un código
-de salida utilizan `ExitCode.NoPerm` (`77`). Para el aislamiento de scripts
-aplicado por la CLI mediante `--allow=<scope>[=<targets>]` y `--deny-all`,
-véase [Permisos del modo script](../getting-started/script-mode.md).
+`check_command` devuelve `Result.Err(ParseError)` nombrando el primer permiso faltante; las aplicaciones que mapean denegaciones directamente a un código de salida de proceso usan `ExitCode.NoPerm` (`77`). Para el aislamiento de scripts exigido por la CLI mediante `--allow=<scope>[=<targets>]` y `--deny-all`, consulte [Modo script y permisos](../getting-started/script-mode.md).
 
-## 8. Pruebas {#8-testing}
+## Registro de plugins y subcomandos externos (`core.cli.plugin`) {#plugin-registry-and-external-subcommands-core-cli-plugin}
 
-`core.cli.testing` ofrece utilidades en proceso para análisis de argv, fuzzing
-y comprobación de instantáneas (`try_parse`, `argv_of`, `fuzz_one`,
-`snapshot_help`, `snapshot_text`, `SimResult`):
+`core.cli.plugin` proporciona dos mecanismos explícitos:
+
+- **Manifiestos de plugins en proceso:** `PluginManifest.new(name, version)` contiene metadatos del plugin y subcomandos `CommandSpec` aportados; `PluginRegistry.new()`, `.install(manifest)`, `.count()` y `.attach_to(&mut root_spec)` fusionan esos subcomandos en una especificación raíz. No existe ningún `discover()` automático de cogs o del sistema de archivos.
+- **Búsqueda de rutas de subcomandos externos:** `resolve_external(app_name: &Text, subcmd: &Text) -> Maybe<Text>` divide `$PATH` (por `:` en Unix, `;` en Windows) y formatea `<dir>/<app_name>-<subcmd>`. Actualmente devuelve la primera ruta candidata no vacía construida a partir de `$PATH` sin comprobar la existencia del archivo ni los permisos de ejecución en disco — quienes la invocan deben verificar la ruta devuelta con `core.io.fs` antes de lanzar el proceso.
+
+## Auxiliares de pruebas (`core.cli.testing`) {#testing-helpers-core-cli-testing}
+
+`core.cli.testing` proporciona análisis de argv en proceso, fuzzing y comparación de instantáneas (`try_parse`, `argv_of`, `fuzz_one`, `snapshot_help`, `snapshot_text`, `SimResult`, `ArgvFuzzCallback`):
 
 ```verum
 mount core.cli.builder.{AppBuilder, FlagBuilder};
@@ -355,26 +504,31 @@ fn parses_count_flag() {
 }
 ```
 
-Use `snapshot_help(&spec, &expected)` o
-`snapshot_text(&actual, &expected, &label)` para comparar la salida renderizada
-de ayuda, completado o página de manual con una cadena esperada.
+Use `snapshot_help(&spec, &expected)` o `snapshot_text(&actual, &expected, &label)` para comparar la salida renderizada de ayuda, completados o páginas man frente a una cadena esperada.
 
-## 9. Descubrimiento de plugins {#9-plugin-discovery}
+## Estado {#status}
 
-La biblioteca estándar proporciona un registro explícito de plugins para aplicaciones
-que ensamblan su propia superficie de comandos.
+| Submódulo | Estado | Suite de conformidad |
+| --- | --- | --- |
+| `core.cli.error` | **regression-only** | [core-tests/cli/error](https://github.com/verum-lang/verum/tree/main/core-tests/cli/error) |
+| `core.cli.spec` | **unverified** | [core-tests/cli/spec](https://github.com/verum-lang/verum/tree/main/core-tests/cli/spec) |
+| `core.cli.help` | **unverified** | [core-tests/cli/help](https://github.com/verum-lang/verum/tree/main/core-tests/cli/help) |
+| `core.cli.context` | **unverified** | [core-tests/cli/context](https://github.com/verum-lang/verum/tree/main/core-tests/cli/context) |
+| `core.cli.config` | **unverified** | [core-tests/cli/config](https://github.com/verum-lang/verum/tree/main/core-tests/cli/config) |
+| `core.cli.completion` | **unverified** | [core-tests/cli/completion](https://github.com/verum-lang/verum/tree/main/core-tests/cli/completion) |
+| `core.cli.manpage` | **unverified** | [core-tests/cli/manpage](https://github.com/verum-lang/verum/tree/main/core-tests/cli/manpage) |
+| `core.cli.frontmatter` | **unverified** | [core-tests/cli/frontmatter](https://github.com/verum-lang/verum/tree/main/core-tests/cli/frontmatter) |
+| `core.cli.permissions` | **unverified** | [core-tests/cli/permissions](https://github.com/verum-lang/verum/tree/main/core-tests/cli/permissions) |
+| `core.cli.plugin` | **unverified** | [core-tests/cli/plugin](https://github.com/verum-lang/verum/tree/main/core-tests/cli/plugin) |
+| `core.cli.repl` | **unverified** | [core-tests/cli/repl](https://github.com/verum-lang/verum/tree/main/core-tests/cli/repl) |
+| `core.cli.derive` | **unverified** | [core-tests/cli/derive](https://github.com/verum-lang/verum/tree/main/core-tests/cli/derive) |
+| `core.cli.sat` | **unverified** | [core-tests/cli/sat](https://github.com/verum-lang/verum/tree/main/core-tests/cli/sat) |
+| `core.cli.smt_verify` | **unverified** | [core-tests/cli/smt_verify](https://github.com/verum-lang/verum/tree/main/core-tests/cli/smt_verify) |
+| `builder`, `json_schema`, `parser`, `prelude`, `refinement`, `runtime`, `tainted`, `testing`, `types`, `verify` | **unverified** | Aún sin directorio de suite independiente |
 
-`core.cli.plugin` modela los plugins en lugar de buscarlos:
-`PluginManifest.new(name, version)`, y un `PluginRegistry` en el cual puede
-ejecutar `install`, consultar `count` y llamar a `attach_to` sobre un `CommandSpec`.
-Enumerar lo que se encuentra realmente en `PATH` no forma parte de ello — no existe
-`discover()`, y el registro lo puebla el invocador.
+## Véase también {#see-also}
 
-## 10. Véase también {#10-see-also}
-
-- [Modo script](../getting-started/script-mode.md) — el modo de archivo único
-  compatible con shebang de Verum que usa `core.cli` por debajo.
-- [`core.term`](./term.md) — estilo de terminal, la base para el
-  renderizado de `core.cli.help`.
-- [Recetario: construir una herramienta CLI](../cookbook/cli-tool.md) — un
-  ejemplo completo paso a paso.
+- [Modo script](../getting-started/script-mode.md) — scripts de un solo archivo compatibles con shebang y permisos en metadatos.
+- [`core.shell`](./shell.md) — scripting de shell tipado, tuberías de comandos y auxiliares de `core.shell.script`.
+- [`core.term`](./term.md) — estilizado de terminal, la base de la salida adaptativa de `core.cli.help`.
+- [Guía práctica: construir una herramienta CLI](../cookbook/cli-tool.md) — ejemplo completo de extremo a extremo.

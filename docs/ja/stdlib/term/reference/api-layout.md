@@ -4,8 +4,10 @@ title: "API リファレンス — レイアウト"
 description: "Rect、LayoutConstraint、TermLayout、Flex、FlexLayout、GridLayout、レスポンシブ。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "ad7094700fe21787"
+canonicalSha256: "44372f3b56c901c6"
 slug: "/ja/docs/stdlib/term/reference/api-layout"
+status: partial
+status_detail: "インタプリタ環境下で core-tests/term/layout/constraint は部分的にカバーされていますが、rect、flex、grid スイートは未検証のままとなっています。"
 ---
 
 # API リファレンス — レイアウト {#api-reference-layout}

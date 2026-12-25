@@ -4,8 +4,10 @@ title: レイアウトレシピ
 description: TermLayout、FlexLayout、GridLayout で解く定番レイアウトパターン。
 locale: "ja"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "d3ad7c06087765f5"
+canonicalSha256: "8259931366f80c6f"
 slug: "/ja/docs/stdlib/term/guides/layout-guide"
+status: unverified
+status_detail: "core.term.layout レシピのガイドです。core-tests/term/layout/constraint は部分的にカバーされていますが、rect、flex、grid スイートは未検証のままとなっています。"
 ---
 
 # レイアウトレシピ {#layout-recipes}

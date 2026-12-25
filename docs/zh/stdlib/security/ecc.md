@@ -1,14 +1,18 @@
 ---
 sidebar_position: 7
 title: "ecc — 椭圆曲线密码学"
-description: Ed25519 签名、X25519 ECDH、NIST P-256、ECVRF（RFC 9381）以及 BLS12-381 配对友好阈值签名。
+description: "Ed25519 签名、X25519 ECDH、NIST P-256 ECDSA/ECDH、ECVRF（RFC 9381）以及 BLS12-381 配对友好阈值签名。"
+status: unverified
+status_detail: "Ring 1.5（byte-primitive）。纯 Verum 实现的 Ed25519、NIST P-256、X25519、ECVRF 与 BLS12-381。core-tests/security/ecc/* 下的一致性套件在清单中仍为 unverified；X25519 在解释器下可复现 RFC 7748 测试向量，BLS12-381 可在 Tier 1 AOT 中原生执行。"
 locale: "zh"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "d441de8fc6f84b75"
+canonicalSha256: "3671fdd4973d7c34"
 slug: "/zh/docs/stdlib/security/ecc"
 ---
 
 # `core.security.ecc` — 椭圆曲线密码学 {#core-security-ecc-elliptic-curve-cryptography}
+
+**Ring 1.5（`byte-primitive`）— 纯 Verum 椭圆曲线签名、密钥交换、VRF 与配对**
 
 :::info{title="纯 Verum 曲线实现"}
 
@@ -26,11 +30,142 @@ slug: "/zh/docs/stdlib/security/ecc"
 | **`vrf`** | Edwards25519 (ECVRF, RFC 9381) | 可验证随机函数（VRF）— 领导者选举、抽签（sortition）、抽奖、NSEC5。复用 Ed25519 密钥对。 |
 | **`bls12_381`** | BLS12-381（配对友好） | 阈值签名 + 多重签名 + 聚合签名、零知识配对后端（Halo2 / KZG10）。被 Eth2 PoS、Drand、Filecoin、Zcash Sapling、Algorand 紧凑证书及 Chia 采用。 |
 
-下文先以历史悠久的 X25519 深入解析为主线，末尾两节文档介绍了较新的 VRF 与 BLS12-381 原语。
+---
+
+## Ed25519 — `core.security.ecc.ed25519` (RFC 8032) {#ed25519-core-security-ecc-ed25519-rfc-8032}
+
+`core.security.ecc.ed25519` 在纯 Verum 中基于 GF(2^255 − 19) 实现了确定性 Ed25519 签名以及严格的 RFC 8032 §5.1.7 验签。它是 SSH、JWT（`EdDSA`）、COSE、X.509 证书以及发布签名的默认现代签名方案。
+
+### API 接口 {#api-surface}
+
+```verum
+mount core.security.ecc.ed25519.{
+    SEED_SIZE, PUBLIC_KEY_SIZE, SIGNATURE_SIZE,
+    Ed25519Seed, Ed25519PublicKey, Ed25519Signature,
+    Ed25519Error, Ed25519,
+    sign, public_key, verify,
+};
+
+public const SEED_SIZE: Int = 32;
+public const PUBLIC_KEY_SIZE: Int = 32;
+public const SIGNATURE_SIZE: Int = 64;
+
+public type Ed25519Seed is [Byte; 32];
+public type Ed25519PublicKey is [Byte; 32];
+public type Ed25519Signature is [Byte; 64];
+
+public type Ed25519Error is
+    | Malformed(Text)
+    | VerificationFailed
+    | BackendNotReady;
+```
+
+| 条目 | 签名 | 说明 |
+|---|---|---|
+| `Ed25519.generate_seed` | `fn() -> Ed25519Seed` | 从 `core.random.secure` 抽取 32 字节 |
+| `Ed25519.public_key` / `public_key` | `fn(seed: &[Byte; 32]) -> [Byte; 32]` | 确定性公钥派生（`SHA-512(seed)`、钳位、`s * B`） |
+| `Ed25519.public_key_from_slice` / `public_key_bytes` | `fn(&[Byte]) -> Result<[Byte; 32] / List<Byte>, Ed25519Error>` | 校验切片输入长度恰好为 32 字节种子 |
+| `Ed25519.sign` / `sign` | `fn(seed: &[Byte; 32], message: &[Byte]) -> [Byte; 64]` | 确定性 RFC 8032 §5.1.6 签名（签名时不使用 RNG） |
+| `Ed25519.sign_from_slice` / `sign_bytes` | `fn(&[Byte], &[Byte]) -> Result<[Byte; 64] / List<Byte>, Ed25519Error>` | 基于切片的签名，返回定长数组或 `List<Byte>` |
+| `Ed25519.verify` / `verify` | `fn(public_key: &[Byte; 32], message: &[Byte], signature: &[Byte; 64]) -> Result<(), Ed25519Error>` | 严格的 RFC 8032 验签 |
+| `Ed25519.verify_slices` | `fn(public_key: &[Byte], message: &[Byte], signature: &[Byte]) -> Result<(), Ed25519Error>` | 基于切片的严格验签 |
+| `Ed25519.expanded_secret_key` | `fn(seed: &Ed25519Seed, public_key: &Ed25519PublicKey) -> [Byte; 64]` | 生成 64 字节 `seed \|\| public_key` 互操作布局 |
+
+### 严格校验语义 {#strict-validation-semantics}
+
+`verify` 与 `verify_slices` 在检验签名等式之前会先拒绝非规范编码与小阶点：
+
+- 标量 `S >= L` 返回 `Ed25519Error.Malformed`。
+- 非规范压缩公钥或 `R` 编码，或任何小阶公钥 / `R`，均返回 `Ed25519Error.Malformed`。
+- 签名不匹配返回与值无关的 `Ed25519Error.VerificationFailed`（不暴露任何内部细节）。
+
+### 快速示例 — Ed25519 签名与验签 {#quick-example-ed25519-sign-and-verify}
+
+```verum
+mount core.security.ecc.ed25519.{Ed25519, Ed25519Error};
+
+fn ed25519_roundtrip(msg: &[Byte]) -> Result<(), Ed25519Error> {
+    let seed = Ed25519.generate_seed();
+    let pk = Ed25519.public_key(&seed);
+    let sig = Ed25519.sign(&seed, msg);
+    Ed25519.verify(&pk, msg, &sig)
+}
+```
 
 ---
 
-## 什么是 ECDH，为什么需要它？ {#what-is-ecdh-and-why-do-we-need-it}
+## NIST P-256 — `core.security.ecc.p256` (FIPS 186-5 / SEC 1) {#nist-p-256-core-security-ecc-p256-fips-186-5-sec-1}
+
+`core.security.ecc.p256` 以纯 Verum 实现了 NIST P-256（`secp256r1`），包含 8×32 位 CIOS Montgomery 算术、Renes–Costello–Batina 完备射影坐标加法、RFC 6979 确定性 ECDSA 签名、非确定性 ECDSA 签名、ECDH 密钥协商，以及面向 X.509 / TLS / Sigstore 互操作的 ASN.1 DER `ECDSA-Sig-Value` 转换。
+
+### API 接口 {#api-surface-1}
+
+```verum
+mount core.security.ecc.p256.{
+    PRIVATE_KEY_SIZE, PUBLIC_KEY_UNCOMPRESSED_SIZE,
+    PUBLIC_KEY_COMPRESSED_SIZE, SHARED_SECRET_SIZE, SIGNATURE_SIZE,
+    P256PrivateKey, P256PublicKey, P256SharedSecret, P256Signature,
+    P256Error, P256,
+};
+
+public const PRIVATE_KEY_SIZE: Int = 32;
+public const PUBLIC_KEY_UNCOMPRESSED_SIZE: Int = 65;
+public const PUBLIC_KEY_COMPRESSED_SIZE: Int = 33;
+public const SHARED_SECRET_SIZE: Int = 32;
+public const SIGNATURE_SIZE: Int = 64;
+
+public type P256PrivateKey is [Byte; 32];
+public type P256PublicKey is { bytes: List<Byte> }; // 33 B 压缩或 65 B 未压缩 SEC 1
+public type P256SharedSecret is [Byte; 32];
+public type P256Signature is [Byte; 64];            // 定宽 r || s
+
+public type P256Error is
+    | InvalidPrivateKey(Text)
+    | InvalidPublicKey(Text)
+    | InvalidSignature(Text)
+    | VerificationFailed
+    | DerDecodeError(Text)
+    | BackendNotReady;
+```
+
+| 类别 | `P256` / `P256PublicKey` 上的方法 | 说明 |
+|---|---|---|
+| 密钥生成与导入 | `P256.generate_private_key()`、`P256.private_key_from_bytes(&[Byte; 32])`、`P256.public_key(&[Byte; 32])`、`P256.public_key_from_sk_slice(&[Byte])`、`P256.public_key_from_bytes(&[Byte])`、`P256PublicKey.into_bytes(self)` | 校验私钥标量位于 `[1, n - 1]` 并拒绝不在曲线上或单位元 SEC 1 点；`public_key` 输出 65 字节未压缩 SEC 1（`0x04 \|\| x \|\| y`） |
+| ECDH 密钥协商 | `P256.ecdh(&[Byte; 32], &P256PublicKey) -> Result<[Byte; 32], P256Error>`、`P256.ecdh_slices(&[Byte], &P256PublicKey) -> Result<List<Byte>, P256Error>` | 返回 32 字节大端序共享 `x` 坐标；用于对称加密前需经过 HKDF 处理 |
+| 确定性 ECDSA（RFC 6979） | `P256.sign(&[Byte; 32], &[Byte])`、`P256.sign_slices(&[Byte], &[Byte])`、`P256.sign_prehashed(&[Byte; 32], &[Byte; 32])`、`P256.sign_prehashed_slices(&[Byte], &[Byte])` | 通过 HMAC-SHA-256 DRBG 确定性派生 Nonce `k`（消除因 Nonce 复用导致的私钥恢复风险） |
+| 随机化 ECDSA | `P256.sign_random(&[Byte; 32], &[Byte])`、`P256.sign_random_slices(&[Byte], &[Byte])` | 每次签名从 CSPRNG 抽取全新的 Nonce `k` |
+| ECDSA 验签 | `P256.verify(&P256PublicKey, &[Byte], &[Byte; 64])`、`P256.verify_slices(&P256PublicKey, &[Byte], &[Byte])`、`P256.verify_prehashed(&P256PublicKey, &[Byte; 32], &[Byte; 64])`、`P256.verify_prehashed_slices(&P256PublicKey, &[Byte], &[Byte])` | 严格的 FIPS 186-5 §6.4.2 范围检查（`r, s` 在 `[1, n - 1]` 内）及与值无关的 `VerificationFailed` |
+| ASN.1 DER 互操作 | `P256.signature_to_der(&[Byte; 64])`、`P256.signature_to_der_slice(&[Byte])`、`P256.signature_from_der(&[Byte])`、`P256.signature_from_der_bytes(&[Byte])` | 在定宽 `r \|\| s` 与严格 DER `SEQUENCE { INTEGER r, INTEGER s }`（RFC 3279 §2.2.3）之间转换 |
+
+### 快速示例 — P-256 ECDSA、DER 编码与 ECDH {#quick-example-p-256-ecdsa-der-encoding-and-ecdh}
+
+```verum
+mount core.security.ecc.p256.{P256, P256Error};
+
+fn p256_sign_and_ecdh(msg: &[Byte]) -> Result<Bool, P256Error> {
+    let alice_sk = P256.generate_private_key();
+    let alice_pk = P256.public_key(&alice_sk)?;
+
+    // 面向 X.509 / TLS 的确定性 RFC 6979 ECDSA + DER 往返转换
+    let raw_sig = P256.sign(&alice_sk, msg)?;
+    let der_sig = P256.signature_to_der(&raw_sig);
+    let parsed_sig = P256.signature_from_der(der_sig.as_slice())?;
+    P256.verify(&alice_pk, msg, &parsed_sig)?;
+
+    // ECDH 密钥协商
+    let bob_sk = P256.generate_private_key();
+    let bob_pk = P256.public_key(&bob_sk)?;
+    let s1 = P256.ecdh(&alice_sk, &bob_pk)?;
+    let s2 = P256.ecdh(&bob_sk, &alice_pk)?;
+    Result.Ok(s1 == s2)
+}
+```
+
+---
+
+## X25519 — `core.security.ecc.x25519` (RFC 7748) {#x25519-core-security-ecc-x25519-rfc-7748}
+
+### 什么是 ECDH，为什么需要它？ {#what-is-ecdh-and-why-do-we-need-it}
 
 通信双方希望在不通过网络传输秘密本身的前提下协商出一个共享秘密。经典方案是 [Diffie–Hellman 密钥交换](https://en.wikipedia.org/wiki/Diffie%E2%80%93Hellman_key_exchange)。
 
@@ -146,7 +281,7 @@ fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, _> {
         &mut aead_key,
     )?;
     // ... 以类似方式派生 mac_key、nonce_iv ...
-    Ok(SessionKeys { aead: aead_key, /* ... */ })
+    Result.Ok(SessionKeys { aead: aead_key, /* ... */ })
 }
 ```
 
@@ -222,7 +357,7 @@ public = X25519_scalar_mult(sk, BASE_POINT)
 - **意外情况** — 有缺陷的实现生成了垃圾密钥。
 - **恶意攻击** — 在针对 TLS 握手的特定攻击场景中，`全零共享秘密`使攻击者能够强行将会话密钥固定为已知值。
 
-RFC 8446 §7.4.2 与 RFC 7748 §6.1 均强制要求拒绝全零共享秘密。Verum 的 `diffie_hellman` 会自动执行此检查并返回 `Err(X25519Error.AllZeroOutput)`。调用方应将该错误视为致命的握手失败。
+RFC 8446 §7.4.2 与 RFC 7748 §6.1 均强制要求拒绝全零共享秘密。Verum 的 `diffie_hellman` 会自动执行此检查并返回 `Result.Err(X25519Error.AllZeroOutput)`。调用方应将该错误视为致命的握手失败。
 
 ### 大小与转换 {#sizes-and-conversions}
 
@@ -411,7 +546,7 @@ IETF 草案对这两种套件均作了规范。`MinPk` 是阈值签名 + 多重�
 
 在聚合操作中混用不同套件会在运行时引发 `BlsError.AggregateMismatch`——这一关键约束可以防止大多数生产环境中的 BLS 错误。
 
-### API 概览 {#api-surface}
+### API 概览 {#api-surface-2}
 
 ```verum
 mount core.security.ecc.bls12_381.{

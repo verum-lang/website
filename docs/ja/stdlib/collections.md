@@ -5,13 +5,39 @@ description: "List、Map、Set、Deque、BinaryHeap、BTreeMap、BTreeSet — �
 status: partial
 locale: "ja"
 canonicalId: "stdlib/collections"
-canonicalSha256: "523ead1ba5c0afc6"
+canonicalSha256: "f4d3cc655e034a4e"
 slug: "/ja/docs/stdlib/collections"
 ---
 
 # `core.collections` — リスト、マップ、セット、デック {#core-collections-lists-maps-sets-deques}
 
-意味論に忠実なデータ構造です。利用者はプロトコルに対して記述し、コンパイラが実装を選択します。
+`core/rings.toml` の 2 つの依存リングにまたがる意味論に忠実なデータ構造群です。`collections.{list, map, set, slice}` は **Ring 0（`primitive`）** に位置し（`List`、`Map`、`Set` は `core.prelude` によって自動的に再エクスポートされます）、`core.collections` アンブレラおよび残りのすべてのデータ構造（デック、マルチセット、ヒープ、B-tree、キャッシュ、確率的スケッチ、トライ、グラフ、素集合フォレスト、重み付きサンプリング）は **Ring 2（`data`）** に位置します。
+
+```verum
+mount core.collections.{Deque, BinaryHeap};
+
+fn main() {
+    // List、Map、Set は core.prelude 経由で利用可能。その他の構造体は明示的にマウントする。
+    let mut queue: Deque<Int> = Deque.new();
+    queue.push_back(10);
+    queue.push_back(20);
+    assert_eq(queue.pop_front(), Maybe.Some(10));
+
+    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
+    assert_eq(heap.pop(), Maybe.Some(9));
+}
+```
+
+### マウント早見表 — ルート再エクスポートとサブモジュールマウント {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
+
+`core/collections/mod.vr` はコアコンテナといくつかのスケッチを `core.collections` ルートで再エクスポートしていますが、特化型のデータ構造は定義元のサブモジュールからマウントする必要があります。
+
+| インポートサーフェス | 利用可能な項目 |
+|---|---|
+| `core.prelude` *(自動)* | `List`, `Map`, `Set` |
+| `mount core.collections.prelude.*;` | `List`, `list`, `Map`, `map`, `Set`, `set`, `Deque`, `deque`, `BinaryHeap`, `BTreeMap`, `BTreeSet` |
+| `mount core.collections.{...};` *(ルート再エクスポート)* | `List`（+ イテレータ、`Drain`、`list`）、`SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`、`Map`（+ `MapEntry`、`OccupiedEntry`、`VacantEntry`、イテレータ、`map`）、`Set`（+ イテレータ、`set`）、`Multiset`（+ イテレータ）、`Deque`（+ イテレータ、`deque`）、`BinaryHeap`、`MinHeap`、`Reverse`、`heap`、`min_heap`、`list_heap_sort`、`BTreeMap`、`BTreeSet`（+ エントリ、イテレータ、`RangeBounds`）、`TtlCache`/`TtlCacheConfig`/`TtlCacheStats`、`BloomFilter`/`BloomConfig`、`ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`、`HyperLogLog`/`HllError`/`*_PRECISION`、`CountMinSketch`/`CountMinError`、定数 `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
+| **サブモジュールマウント必須** *(ルートでは再エクスポートされない)* | `core.collections.lru.LruCache`, `core.collections.reservoir.Reservoir`, `core.collections.trie.Trie`, `core.collections.graph.{Edge, UEdge}`, `core.collections.adjacency_list.AdjacencyList`, `core.collections.toposort.{TopoGraph, TopoError}`, `core.collections.union_find.{UnionFindInt, UnionFind}`, `core.collections.alias_sampler.{AliasSampler, AliasError}` |
 
 ## モジュールのステータス {#module-status}
 
@@ -29,7 +55,7 @@ slug: "/ja/docs/stdlib/collections"
 |---|---|
 | **complete** | **stable** が要求するすべての条件に加え、適合性インベントリが最高評価に設定しているカバレッジ基準を満たしています。具体的には、プロパティテストによって固定された代数的法則、標準ライブラリ横断的な統合の検証、およびそのモジュールの監査指摘事項の反映または対応経路の確立が含まれます。また、インタプリタとネイティブ AOT バックエンドの双方でのエンドツーエンドの検査も必要であり、**stable** のみではこれを意味しません。[共通ステータス規約](./status-convention.md#status-keywords)を参照してください。 |
 | **stable** | 対象となるスイートがインタプリタ上で合格しています。ネイティブカバレッジは別途明記する必要があり、このステータスだけではバックエンド間の同等性を保証しません。[共通ステータス規約](./status-convention.md#status-keywords)を参照してください。 |
-| **partial** | API の一部のみが計測済みのカバレッジを持ちます。使用する前にバックエンド固有の制限事項を確認してください。テストが合格していることや ignore されていないことだけでは、本番環境での安全性は保証されません。 |
+| **partial** | API の一部のみが適合性カバレッジを持ちます。使用する前にバックエンド固有の制限事項を確認してください。テストが合格していることや ignore されていないことだけでは、本番環境での安全性は保証されません。 |
 | **regression-only** | 上流の標準ライブラリまたは言語レベルの不具合によってブロックされているモジュールです。公開 API のテストは無効のままとなっており、不具合の形状を固定する `@ignore` 付きリグレッションテストのみが存在します。本番環境では使用しないでください。 |
 | **undocumented** | このリファレンスの記述が規範となりますが、モジュールは `core-tests/` 適合性スイートに接続されていません。このページはソースコードに基づくベストエフォートのスナップショットであり、実行時の挙動と乖離している可能性があります。 |
 | **unverified** | 適合性スイートがこのモジュールに対して実行されていないため、その行の情報は実測値ではありません。**undocumented** とは異なり、モジュールは `core-tests/` に接続されていますが、結果を要求する生存性チェック導入以降に結果が記録されていません。 |
@@ -42,7 +68,7 @@ slug: "/ja/docs/stdlib/collections"
 | `multiset.vr` | **partial** | [core-tests/collections/multiset](https://github.com/verum-lang/verum/tree/main/core-tests/collections/multiset) — コンストラクタ、借用クエリ、個数代数、および中断された retain 処理がインタプリタで合格しています。ネイティブ実行では、アフィン型キーの重複挿入で誤った個数が報告されることがあります。[Multiset](#multiset-hash-bag-with-multiplicities)を参照してください。 |
 | `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — インタプリタカバレッジには `get`、ラップアラウンド時の `get_mut`、`contains`、`clear` + 再補充、`with_capacity`、単一要素エッジケース、連続 `push_front`、空までの drain 後の再補充、および交互の `push`/`pop` が含まれます。 |
 | `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — 構築、各バリアントでの `push_pop` と `replace`、`try_push`、単一要素、いずれの順序での挿入、重複要素、リスト変換、`clear`、および一括 drain が安全なインデックス付きアクセサを用いてカバーされています。 |
-| `btree.vr` | partial | インタプリタはデータが入ったマップに対する挿入、可変検索、削除をサポートしています。テストではルート分割、マージ、およびユーザー定義キーの順序付けを検証しています。[B-tree テスト](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) |
+| `btree.vr` | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — インタプリタは挿入、可変検索、削除、ルート分割、マージ、およびユーザー定義キーの順序付けを実行します。インベントリのステータスは `regression-only` です。 |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — 借用アクセス、キーによる検索、アフィン要素の安定ソート、連続した chunks、および window イテレータと split イテレータの最初の結果がインタプリタでカバーされています。[スライスユーティリティ](#slice-utilities-slice-vr) |
 | `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — 最近使用順（recency）、衝突、および所有された置換値がインタプリタでカバーされています。[キャッシュ](#caches) |
 | `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — 生存中の値の借用、期限切れ判定、パージ、および容量追い出し（eviction）がインタプリタで検証されています。インベントリのステータスは `regression-only` です。[キャッシュ](#caches) |
@@ -55,7 +81,7 @@ slug: "/ja/docs/stdlib/collections"
 | `alias_sampler.vr`  | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — `AliasSampler` の構築は乱数生成器（RNG）およびラッパーレコードのレイアウトによりブロックされています。`AliasError` の各バリアントはカバーされています。 |
 | `toposort.vr` | **unverified** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — [グラフコレクション](#graph-collections) では依存順序、衝突、重複辺、循環、および消費型走査について説明していますが、インベントリのステータスは `unverified` です。 |
 | `trie.vr` | **partial** | [core-tests/collections/trie](https://github.com/verum-lang/verum/tree/main/core-tests/collections/trie) — 完全一致検索、前方一致列挙、空キー、およびアフィン値の所有権がインタプリタでカバーされています。[バイトトライ](#byte-trie) |
-| `union_find.vr` | 密表現および汎用フォレスト | [共有クエリ、経路圧縮、キー衝突](#unionfindint-and-unionfind-disjoint-set-union) |
+| `union_find.vr` | **unverified** | [core-tests/collections/union_find](https://github.com/verum-lang/verum/tree/main/core-tests/collections/union_find) — 経路圧縮および衝突処理を備えた密表現（`UnionFindInt`）および汎用（`UnionFind<T>`）素集合フォレスト。インベントリのステータスは `unverified` です。[素集合データ構造](#unionfindint-and-unionfind-disjoint-set-union) |
 
 ### バイトトライ {#byte-trie}
 
@@ -66,6 +92,24 @@ slug: "/ja/docs/stdlib/collections"
 macOS arm64 環境では、リストを裏付けとする 2048 バイトのキーの挿入・列挙・削除がネイティブコードで動作します。複数の関連キーを格納した後の最長一致プレフィックス検索はフォールトする可能性があります。また、ネイティブコンパイラは固定長配列キーをバイトスライスに変換する際に拒否する場合があります。
 
 ### グラフコレクション {#graph-collections}
+
+#### 辺の語彙（`core.collections.graph`） {#edge-vocabulary-core-collections-graph}
+
+`core.collections.graph` は、`core.collections.adjacency_list` と `core.math.graph` の双方で使用される共通の有向辺型を定義しています。`mount core.collections.graph.{Edge, UEdge};` によって直接マウントしてください（`core.collections` では再エクスポートされません）。
+
+```verum
+public type Edge<V, L> is {
+    public src: V,
+    public tgt: V,
+    public label: L,
+};
+
+public type UEdge<V> is Edge<V, ()>;  // ラベルなし有向辺
+```
+
+`Edge<V, L>` は、`V: Clone` かつ `L: Clone` のときに `Clone` を実装します。
+
+#### `AdjacencyList<V, L>` と `TopoGraph<N>` {#adjacencylist-and-topograph}
 
 `AdjacencyList<V, L>` は頂点の挿入順序を保持します。`add_edge` は両端点を登録し、多重辺を挿入順で保持してラベルを辺へ移動します。孤立頂点に対して `out_edges_ref(&v)` は空のリストを含む `Some` を返します。未知の頂点には `None` を返します。辺リストはグラフから借用された状態を保ちます。
 
@@ -100,6 +144,7 @@ macOS では、多重辺のラベルを検査するネイティブクライア�
 | `count_min.vr` | `CountMinSketch` — 「X は何回出現したか？」を推定する頻度スケッチ |
 | `reservoir.vr` | `Reservoir<T>` — Algorithm R による一様ストリーミングサンプリング |
 | `consistent_hash.vr` | `ConsistentHashRing` — Ketama 互換の分散リング |
+| `alias_sampler.vr` | `AliasSampler`、`AliasError` — O(1) 重み付きサンプリングのための Walker のエイリアス法 |
 
 各コレクションは要素型に対して利用可能なプロトコルを宣言しています。たとえば、`List<T>` は `IntoIterator` を実装し、`list.iter()` は `Iterator` を実装する `ListIter<T>` を返します。`Set<T>` は反復処理のために `T: Hash + Eq` を要求します。クローン、比較、およびハッシュの境界については、各コレクションのセクションで説明します。等価性が挿入順序を無視するコレクションでは、挿入順序が異なっていても等しいコレクションは同じハッシュ値を生成しなければなりません。
 
@@ -704,11 +749,15 @@ implement<T: Hash + Eq + Debug> Debug for Multiset<T>;   // Multiset {a×2, b×3
 
 リングバッファです。両端でのプッシュ・ポップが O(1) で行えます。
 
-| | |
+| コンストラクタ | 挙動 |
 |---|---|
-| `Deque.new()` |  |
-| `Deque.with_capacity(cap)` |  |
-| `let q = [1, 2, 3]` |  |
+| `Deque.new()` | 空のデックを作成します。 |
+| `Deque.with_capacity(cap)` | 少なくとも `cap` 要素分の領域を事前割り当てします（割り当て失敗時はパニックします）。 |
+| `Deque.try_with_capacity(cap)` | `Maybe<Deque<T>>` を返す失敗可能な事前割り当てです。 |
+| `Deque.from(list)` | 所有された `List<T>` から要素を移動します（`From<List<T>>`）。 |
+| `Deque.from_list(&list)` | 借用された `List<T>` から要素をクローンします（`T: Clone`）。 |
+| `Deque.from_iter(iter)` | 任意の `Iterator<Item = T>` を消費してデックを構築します。 |
+| `deque(&[1, 2, 3])` | スライスからクローンする便利ヘルパーです（`core.collections` で再エクスポート、`T: Clone`）。 |
 
 ```verum
 q.len()  q.is_empty()  q.capacity()
@@ -1005,21 +1054,30 @@ fn main() -> Int {
 |---|---|---|
 | `List<T>` | 拡張可能な連続バッファ、成長率 = 2 | `@repr(contiguous, growth = N)` で上書き可能 |
 | `Map<K,V>` | ソースでは Robin Hood プロービング、インタプリタでは別のストレージ | [Map のサポート](#map-support)を参照。ソースとインタプリタでは異なるエントリ表現が使用されます。 |
-| `Set<T>` | Swiss-set | `Map` と同じ |
+| `Set<T>` | Robin Hood `Map<T, ()>` | `Map<T, ()>` 上の薄いラッパー。順序非依存の `Eq` および `Hash` を継承 |
+| `Multiset<T>` | Robin Hood `Map<T, Int>` | 合計数 `cardinality()` と異なる要素数 `distinct_len()` をキャッシュ |
 | `BTreeMap<K,V>` | 最小次数 6 の B-tree | ノードあたり最大 11 キー |
 | `BTreeSet<T>` | `BTreeMap<T, ()>` | `T: Ord` により順序付け |
 | `BinaryHeap<T>` | 配列ベースの二分ヒープ | 二分木レイアウト |
 | `Deque<T>` | リングバッファ | 回転はポインタ更新のみ |
 
----
+## 計算量比較 {#complexity-comparison}
 
-## 関連項目 {#see-also}
+| コレクション | 検索 / アクセス | 挿入 | 削除 | 両端へのプッシュ / ポップ | 順序付き反復 |
+|---|---|---|---|---|---|
+| `List<T>` | インデックスで `O(1)`、検索 `O(n)` | 末尾 `O(1)`*、中間 `O(n)` | 末尾 / `swap_remove` `O(1)`、順序保持削除 `O(n)` | 末尾 `O(1)`*、先頭 `O(n)` | インデックス順 |
+| `Deque<T>` | インデックスで `O(1)` | 先頭/末尾 `O(1)`*、中間 `O(n)` | 先頭/末尾 `O(1)`、中間 `O(n)` | 両端 `O(1)`* | 挿入 / キュー順 |
+| `Map<K, V>` | 平均 `O(1)` | 平均 `O(1)`* | 平均 `O(1)` | — | 未規定 |
+| `Set<T>` | 平均 `O(1)` | 平均 `O(1)`* | 平均 `O(1)` | — | 未規定 |
+| `Multiset<T>` | 平均 `O(1)` | 平均 `O(1)`* | 平均 `O(1)` | — | 未規定 |
+| `BTreeMap<K, V>` / `BTreeSet<T>` | `O(log n)` | `O(log n)` | `O(log n)` | 最小/最大 `O(log n)`（`pop_first`/`pop_last`） | `Ord` 昇順 |
+| `BinaryHeap<T>` / `MinHeap<T>` | 最大/最小の参照 `O(1)` | `O(log n)` | 最大/最小の取り出し `O(log n)` | `O(log n)` | `drain_sorted` / `into_sorted_list` 経由（`O(n log n)`） |
+| `LruCache<K, V>` | 平均 `O(1)` | 平均 `O(1)` | 平均 `O(1)` | LRU 追い出し `O(1)` | 最近使用順 |
+| `Trie<V>` | `O(\|key\|)` バイト | `O(\|key\|)` バイト | `O(\|key\|)` バイト | — | プレフィックス走査順 |
+| `UnionFindInt` / `UnionFind<T>` | `O(α(n))`* (`find`)、`O(log n)` (`representative`) | `O(1)` | — | — | — |
+| `AliasSampler` | 重み付き抽選 1 回あたり `O(1)` | 構築 `O(n)`（`from_weights`） | — | — | — |
 
-- **[base](/ja/docs/stdlib/base)** — `Iterator` プロトコルとアダプタ。
-- **[text](/ja/docs/stdlib/text)** — `Text`（意味論上の「Unicode スカラーのコレクション」）。
-- **[math](/ja/docs/stdlib/math)** — 固定幅ビットベクタ（`core.math.bitvec.BitVec`）および数学コレクション。
-- **[sync](/ja/docs/stdlib/sync)** — ロック用ラッパー（`Mutex<List<T>>` など）。
-- **[言語仕様 → パターン](/ja/docs/language/patterns)** — これらの型に対するスライス、レコード、レストパターン。
+*\* リサイズや経路圧縮ステップを跨いだ償却計算量です。*
 
 ---
 
@@ -1121,7 +1179,7 @@ cms.add_n(b"bulk-import", 500);
 let upper_bound = cms.estimate(b"user:alice");   // 過大評価はあり得るが過小評価はしない
 ```
 
-Cormode & Muthukrishnan（2005）のアルゴリズムです。幅 w = ⌈e / ε⌉、深さ d = ⌈ln(1/δ)⌉ となります。飽和演算を行う u32 セルを使用しているため、40 億回を超える観測が集中するホットアイテムでもラップアラウンドしません。
+Cormode & Muthukrishnan（2005）のアルゴリズムです。幅 w = ⌈e / ε⌉、深さ d = ⌈ln(1/δ)⌉ となります。飽和演算を行う `UInt32` セルを使用しているため、40 億回を超える観測が集中するホットアイテムでもラップアラウンドしません。
 
 ### `Reservoir<T>` {#reservoir}
 
@@ -1157,9 +1215,48 @@ let primary: Maybe<Text> = ring.node_for_key(b"session:42");
 let replicas: List<Text> = ring.nodes_for_key(b"key", 3);
 ```
 
-Ketama 互換の位置導出を行います。仮想ノードの位置は `sha256(node_name + "-" + decimal(vnode_idx))[..8]` をリトルエンディアンの u64 として計算します。memcached Ketama、Redis ring_hash、および Envoy の `ring_hash` ロードバランサとワイヤー互換性があります。
+Ketama 互換の位置導出を行います。仮想ノードの位置は `sha256(node_name + "-" + decimal(vnode_idx))[..8]` をリトルエンディアンの `UInt64` として計算します。memcached Ketama、Redis ring_hash、および Envoy の `ring_hash` ロードバランサとワイヤー互換性があります。
 
 ノードを 1 つ追加または削除した際に移動するエントリは `key_count / node_count` のみです（コンシステントハッシングの性質）。`nodes_for_key(key, N)` は優先順に N 個の異なるノードを返します（最初にプライマリ、続いてレプリカ）。
+
+---
+
+## `AliasSampler` — O(1) 重み付きサンプリング（`core.collections.alias_sampler`） {#aliassampler-o-1-weighted-sampling-core-collections-aliassampler}
+
+Walker のエイリアス法（Vose の `O(n)` 2 キューアルゴリズムで構築）は、CSPRNG エントロピー（剰余バイアスを除去する棄却サンプリング付き `random_u64`）を使用して、任意の有限非負の重みから 1 回の抽選あたり `O(1)` 時間で離散インデックスを抽出します。`core.collections.alias_sampler` から明示的にマウントしてください（`core.collections` では再エクスポートされません）。
+
+```verum
+public type AliasError is
+    | EmptyWeights
+    | NonFiniteWeight(Int)
+    | NegativeWeight(Int);
+
+public type AliasSampler is { /* probability + alias tables */ };
+
+implement AliasSampler {
+    public fn from_weights(weights: &[Float]) -> Result<AliasSampler, AliasError>;
+    public fn sample(&self) -> Int;                           // 0..self.len() の範囲のインデックス
+    public fn sample_from<T: Clone>(&self, items: &[T]) -> T; // サンプルされた要素のクローン
+    public fn len(&self) -> Int;
+}
+```
+
+`AliasError` は `Display`、`Debug`、`PartialEq`、および `Eq` を実装します。重みは正規化されていなくても構いません。重み 0 の要素は決して選ばれず、空スライスまたはすべて 0 の重みベクタを渡した場合は `AliasError.EmptyWeights` を返します。
+
+```verum
+mount core.collections.alias_sampler.{AliasSampler, AliasError};
+
+fn pick_backend() -> Result<Text, AliasError> {
+    let weights: [Float; 3] = [1.0, 3.0, 6.0];
+    let sampler = AliasSampler.from_weights(&weights[..])?;
+    let backends: [Text; 3] = ["canary".clone(), "eu-west".clone(), "us-east".clone()];
+    Result.Ok(sampler.sample_from(&backends[..]))
+}
+```
+
+:::note{title="現在の適合性ステータス"}
+`core.collections.alias_sampler` は適合性インベントリで **regression-only** ステータスとなっています。`AliasError` の各バリアントはカバーされていますが、`AliasSampler` の構築は[コレクションのアーキテクチャ](#collection-architecture)で述べたモジュール間解決の制限により引き続きブロックされています。
+:::
 
 ---
 
@@ -1284,3 +1381,13 @@ fn main() -> Int {
 | `alias_sampler` | limited | 同じ解決不具合により構築がブロックされている |
 
 3 つの確率的データ構造と `alias_sampler` は 1 つの同じ原因を共有しています。モジュール境界を跨ぐ呼び出しが生成元モジュール内の数値 ID によって解決されるため、プログラムが直接マウントしていないモジュールを推移的に経由して到達する標準ライブラリ本体が、無関係な関数に解決されてしまうことがあります。これら 4 つすべてがこのモジュール間呼び出し解決の制限を共有しています。
+
+---
+
+## 関連項目 {#see-also}
+
+- **[base](/ja/docs/stdlib/base)** — `Iterator` プロトコルとアダプタ。
+- **[text](/ja/docs/stdlib/text)** — `Text`（意味論上の「Unicode スカラーのコレクション」）。
+- **[math](/ja/docs/stdlib/math)** — 固定幅ビットベクタ（`core.math.bitvec.BitVec`）および数学コレクション。
+- **[sync](/ja/docs/stdlib/sync)** — ロック用ラッパー（`Mutex<List<T>>` など）。
+- **[言語仕様 → パターン](/ja/docs/language/patterns)** — これらの型に対するスライス、レコード、レストパターン。

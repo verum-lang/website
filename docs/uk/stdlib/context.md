@@ -5,7 +5,7 @@ description: "Області видимості, провайдери, шари,
 status: partial
 locale: "uk"
 canonicalId: "stdlib/context"
-canonicalSha256: "16b674b070db8cad"
+canonicalSha256: "f224b31023591376"
 slug: "/uk/docs/stdlib/context"
 ---
 
@@ -13,7 +13,16 @@ slug: "/uk/docs/stdlib/context"
 
 Сторона часу виконання для мовної системи контекстів. Користувачі взаємодіють через `using [...]` та `provide ... = ... in { ... }`; наведені тут типи — це те, у що компілятор знижує ці конструкції, а також типізований API для побудови провайдерів, шарів і областей видимості.
 
-Парасольковий модуль повторно експортує області видимості, провайдерів, помилки контекстів і стандартні типи контекстів. Композицію шарів обробляє компілятор.
+Парасольковий модуль (`core.context`, Кільце 3) повторно експортує області видимості, провайдерів, помилки контекстів і стандартні типи контекстів. Композицію шарів обробляє компілятор.
+
+### Кільцеве розшарування: Ring 0.5 проти Ring 3 {#ring-layering-ring-0-5-vs-ring-3}
+
+Стандартна бібліотека відокремлює контракт `Random` без зовнішніх залежностей від решти стандартних контекстів, щоб модулі нижчих кілець могли вимагати випадковості, не створюючи висхідної залежності:
+
+| Модуль | Кільце | Залежності | Вміст |
+|---|---|---|---|
+| `core.context.random` | **Кільце 0.5 (`contract`)** | Лише базові типи (`Int`, `Float`, `Bool`, `List<Byte>`) | Контракт контексту `Random`. Дозволяє модулям Кільця 2 (наприклад, `core.math`) оголошувати `using [Random]`. |
+| `core.context` / `core.context.standard` | **Кільце 3 (`runtime`)** | `core.time`, `core.io`, `core.tracing`, `core.sys` | `Scope`, `ContextScope`, `ContextError`, `Provider<T>`, `LazyProvider<T>`, `ScopedProvider<T>`, 9 платформно-орієнтованих стандартних контекстів і реекспорт `Random` із `core.context.random`. |
 
 Див. **[Мова → система контекстів](/uk/docs/language/context-system)** як посібник для користувачів. Щодо метаконтекстів часу компіляції див. **[stdlib → meta](/uk/docs/stdlib/meta)**.
 
@@ -44,18 +53,18 @@ fn process(req: Request) {
 ### Динамічний — `provide` / `using` {#dynamic-provide-using}
 
 ```verum
-context Logger { fn info(&self, msg: Text); ... }
+context Logger { fn info(msg: Text); ... }
 
 fn handle(req: Request) using [Logger, Database] {
     Logger.info(f"handling {req.path}");
-    Database.query("SELECT ...")?
+    Database.query("SELECT ...", List.new())?
 }
 
 fn main() {
     provide Logger = ConsoleLogger.new(),
             Database = connect_db() {
         handle(request);
-    };
+    }
 }
 ```
 
@@ -146,16 +155,24 @@ public type ContextError is
 implement<T: Clone> Provider<T> {
     fn new(factory: fn() -> T) -> Self;   // створити з фабрики
     fn of(value: T) -> Self;              // створити з попередньо обчисленого значення
-    fn get(&mut self) -> T;               // розв'язати (ліниво; кешує результат)
+    fn get(@noescape &mut self) -> T;     // розв'язати (ліниво; кешує результат)
     fn get_ref(&mut self) -> &T;          // розв'язати + запозичити без клонування
     fn is_resolved(&self) -> Bool;
-    fn reset(&mut self);
+    fn reset(@noescape &mut self);
 
     // Композиція функтора / монади (жадібна: розв'язує self, далі застосовує f).
-    fn map<U: Clone, F: fn(T) -> U>(&mut self, f: F) -> Provider<U>;
-    fn flat_map<U: Clone, F: fn(T) -> Provider<U>>(&mut self, f: F) -> Provider<U>;
+    fn map<U: Clone, F: fn(T) -> U>(@noescape &mut self, f: F) -> Provider<U>;
+    fn flat_map<U: Clone, F: fn(T) -> Provider<U>>(@noescape &mut self, f: F) -> Provider<U>;
 }
 ```
+
+### `LazyProvider<T>` — псевдонім сумісності {#lazyprovider-compatibility-alias}
+
+```verum
+public type LazyProvider<T> is Provider<T>;
+```
+
+`LazyProvider<T>` є публічним псевдонімом типу `Provider<T>`, який повторно експортується як із `core.context.provider`, так і з парасолькового `core.context`. Він надає абсолютно той самий API фабрики, кешування та скидання, що й `Provider<T>`.
 
 `reset()` позначає провайдер як нерозв'язаний. Для `Provider.new(factory)` він звільняє кешоване значення, і наступне читання знову викликає фабрику. Для `Provider.of(value)` він зберігає передане значення, і наступне читання знову позначає його як розв'язаний. `get()` повертає власну копію (clone). Значення, запозичене через `get_ref()`, має завершити своє використання до скидання провайдера.
 
@@ -271,7 +288,15 @@ implement ContextLogLevel {
 
 `from_severity` узгоджується у зворотному перетворенні із `severity()` на `0..=5` (`from_severity(l.severity()) == Some(l)`) і повертає `Maybe.None` для будь-якого порядкового номера поза діапазоном — зручно для серіалізації рівня як його порядкового номера (наприклад, мітки Prometheus).
 
-`ContextLogRecord` відкриває поля `level`, `message`, `target`, `timestamp` та `fields`. Останнє поле зберігає список пар ключ–значення типу `(Text, Text)`.
+`ContextLogRecord` несе структуровані метадані для `Logger.log_record` і реалізує `Debug` та `Display`:
+
+| Поле | Тип | Опис |
+|---|---|---|
+| `level` | `ContextLogLevel` | Рівень серйозності (`Trace`..`Fatal`). |
+| `message` | `Text` | Людиночитане повідомлення журналу. |
+| `target` | `Text` | Мітка підсистеми або модуля-цілі. |
+| `timestamp` | `SystemTime` | Системна часова мітка запису. |
+| `fields` | `List<(Text, Text)>` | Упорядковані пари ключ–значення, додані до запису журналу. |
 
 ### `Database` — реляційний доступ (6 методів) {#database-relational-access-6-methods}
 
@@ -286,7 +311,16 @@ context Database {
 }
 ```
 
-`QueryResult` відкриває поля `rows` і `rows_affected`. Кожен `QueryRow` має поля `columns` і `values`. Перше збіжне ім'я стовпця визначає індекс для `get`. І `get`, і `get_index` повертають запозичене значення, якщо воно доступне. Відсутній стовпець, відсутнє значення за цим індексом або `NULL` бази даних дає `Maybe.None`.
+`QueryRow` і `QueryResult` містять табличні результати запиту (обидва реалізують `Debug` та `Display`):
+
+| Тип | Член | Сигнатура / Тип | Опис |
+|---|---|---|---|
+| `QueryRow` | `columns` | `public columns: List<Text>` | Назви стовпців у порядку результату. |
+| `QueryRow` | `values` | `public values: List<Maybe<Text>>` | Значення комірок (`Maybe.None` позначає SQL `NULL`). |
+| `QueryRow` | `get` | `fn get(&self, column: &Text) -> Maybe<&Text>` | Позичає значення першого стовпця, що збігається з `column`, або `Maybe.None`, якщо відсутній чи `NULL`. |
+| `QueryRow` | `get_index` | `fn get_index(&self, index: Int) -> Maybe<&Text>` | Позичає значення за індексом `index` або `Maybe.None`, якщо поза межами чи `NULL`. |
+| `QueryResult` | `rows` | `public rows: List<QueryRow>` | Матеріалізовані рядки, повернені `Database.query`. |
+| `QueryResult` | `rows_affected` | `public rows_affected: Int` | Кількість рядків, змінених оператором. |
 
 ### `Auth` — автентифікація та авторизація (4 методи) {#auth-authentication-authorisation-4-methods}
 
@@ -299,7 +333,14 @@ context Auth {
 }
 ```
 
-`AuthUser` відкриває поля `id`, `name` та `roles`. Викликайте `has_role`, щоб перевірити належність до списку ролей.
+`AuthUser` описує автентифікованого суб'єкта (реалізує `Debug` і `Display`):
+
+| Член | Сигнатура / Тип | Опис |
+|---|---|---|
+| `id` | `public id: Text` | Стабільний ідентифікатор суб'єкта. |
+| `name` | `public name: Text` | Відображуване ім'я автентифікованого користувача. |
+| `roles` | `public roles: List<Text>` | Призначені ролі авторизації. |
+| `has_role` | `fn has_role(&self, role: &Text) -> Bool` | Повертає `true`, якщо `roles` містить `role`. |
 
 ### `Config` — конфігурація застосунку (5 методів) {#config-application-configuration-5-methods}
 
@@ -341,8 +382,8 @@ context Metrics {
 
 ```verum
 context Tracer {
-    fn start_span(name: Text) -> Span;
-    fn end_span(span: Span);
+    fn start_span(name: Text) -> core.tracing.span.Span;
+    fn end_span(span: core.tracing.span.Span);
     fn add_attribute(key: Text, value: Text);
     fn add_event(name: Text);
     fn current_trace_id() -> Maybe<Text>;
@@ -361,7 +402,9 @@ context Clock {
 
 Підміна у тестах: `provide Clock = FakeClock.at(epoch())`.
 
-### `Random` — тестована випадковість (5 методів) {#random-testable-randomness-5-methods}
+### `Random` — тестована випадковість (5 методів, Ring 0.5) {#random-testable-randomness-5-methods-ring-0-5}
+
+Визначено в `core.context.random` (Кільце 0.5), щоб числові бібліотеки нижчих кілець могли залежати від `Random`, не підтягуючи `core.time` чи `core.io`; повторно експортується `core.context.standard` і `core.context`.
 
 ```verum
 context Random {

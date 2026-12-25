@@ -5,43 +5,45 @@ description: "階層化数学スタック — libm、線形代数、微分積分
 status: partial
 locale: "ja"
 canonicalId: "stdlib/math"
-canonicalSha256: "5ba29e02631bf3b3"
+canonicalSha256: "f671a010e958d8f8"
 slug: "/ja/docs/stdlib/math"
 ---
 
 # `core.math` — 数学 {#core-math-mathematics}
 
-標準ライブラリ最大のモジュールであり、10 層の数学スタックと充実した純粋数学ブランチで構成されています。libm に依存せず、すべての関数が CPU 組み込み関数（intrinsics）上の Verum で実装されています。
+`core.math` は Verum の階層化数学ライブラリであり、10 層の科学技術計算スタックに加えて、純粋数学、∞-トポス、および基礎論フレームワークのブランチを備えています。libm に依存せず、すべてのスカラー関数、超越関数、および線形代数ルーチンが CPU 組み込み関数（intrinsics）上の純粋な Verum で実装されています。
 
-このページは、すべてのレイヤーおよびサブモジュールのインデックスです。各レイヤーには数百に及ぶ関数が含まれるため、深い API 群は要約形式で記載しています。完全なシグネチャについてはソースリンクをご参照ください。
+- **リング階層**（`core/rings.toml`）:
+  - **Ring 2（`data`）**: コア数学スタック（`core.math` および `core.math.frameworks.msfs.key_symbols`）。
+  - **Ring 3（`runtime`）**: ランタイムおよびベクトル橋渡しサブモジュール（`core.math.distributed`、`core.math.random_vec`、`core.math.stack_model`）。
+  - **Ring 5（`domain`）**: 外部フレームワーク公理カタログおよび自己認識（`core.math.frameworks`、`core.math.foundations`）。
+- **マウントパス:** `core.math` は Layer 0–7 でよく使われる項目を再エクスポートしています。また、`core.math.linalg`、`core.math.calculus`、`core.math.big_uint`、`core.math.coding`、`core.math.hott`、`core.math.frameworks` など個別のサブモジュールを直接インポートすることもできます。
+- **`core.math` と代替手段の使い分け:** 便利なテンソル・学習ヘルパーには `core.math.simple` を、明示的なタイリング・バッファ・カスタム CPU カーネルには `core.math.advanced` を、生のポータブル SIMD レーンには `core.simd` を、スカラー擬似乱数または暗号論的に安全な乱数生成には `core.random` を使用してください。
 
 ## レイヤー概要 {#layer-overview}
 
+`core/math/` 内のフラットなサブモジュールは単一の `.vr` ファイル（末尾に `/` なし）です。サブディレクトリは `frameworks/`、`foundations/`、`rich_s/`、および `s_definable/` のみです。
+
+```text
+Layer 9  エージェント、ガードレール、RAG        agent  guardrails  rag
+Layer 8  状態空間モデルと分散処理               ssm  distributed (Ring 3)
+Layer 7  ニューラルネットワーク                 nn
+Layer 6  自動微分                              differentiable  autodiff
+Layer 5  GPU / アクセラレータ                   gpu
+Layer 4  テンソルシステム                       tensor
+Layer 3  数値解析とベクトル乱数                 calculus  random_vec (Ring 3)  (スカラー PRNG: core.random.deterministic)
+Layer 2  線形代数（BLAS スタイル）               linalg
+Layer 1  スカラー数学                           constants  elementary  hyperbolic  special
+Layer 0  基盤                                   ieee754  ieee754_deterministic  integers  bits  checked  libm  big_uint
 ```
-Layer 9  エージェントと LLM                       agent/ (tokenizer, KV cache, ReAct, RAG)
-Layer 8  状態空間モデル + 分散処理               ssm/  distributed/
-Layer 7  ニューラルネットワーク                 nn/
-Layer 6  自動微分                              autodiff/
-Layer 5  GPU / アクセラレータ                   gpu/
-Layer 4  テンソルシステム                       tensor/
-Layer 3  数値解析と乱数                         calculus  random_vec  (core.random も参照)
-Layer 2  線形代数（BLAS スタイル）               linalg/
-Layer 1  スカラー数学                           constants/ elementary/ hyperbolic/ special/
-Layer 0  基盤                                   ieee754/ integers/ bits/ checked/ libm/
-```
 
-**純粋数学**（並列ブランチ）：`algebra/`、`category/`、
-`topology/`、`analysis/`、`logic/`、`hott/`、`cubical/`、
-`simplicial/`、`infinity_category/`、`infinity_topos/`、
-`kan_extension/`、`fibration/`、`model_category/`、`operad/`、
-`number_theory/`。
+**純粋数学:** `algebra`、`category`、`category_finite`、`accessible`、`concrete_accessible`、`topology`、`analysis`、`analysis_axioms`、`logic`、`hott`、`hott_theorems`、`cubical`、`simplicial`、`infinity_category`、`infinity_topos`、`kan_extension`、`fibration`、`model_category`、`operad`、`number_theory`、`number_theory_axioms`、`coding`、`graph`。
 
-**∞-トポス基盤**：`quantum_logic/`、`giry/`、`epistemic/`、
-`cohesive/`、`day_convolution`、`sdg/`。
+**∞-トポス基盤:** `quantum_logic`、`giry`、`epistemic`、`cohesive`、`day_convolution`、`sdg`。
 
-**その他**：`complex/`、`category_finite/`、`bitvec/`、
-`observational/`、`examples/`、`internal/`、`simple/`、`advanced/`、
-`tactics/`。
+**基礎論・フレームワークパッケージ:** サブディレクトリ `frameworks/`、`foundations/`、`rich_s/`、`s_definable/`、およびトップレベルの Diakrisis と MSFS モジュール（`strata`、`stack_model`、`meta_cls`、`meta_cls_theorems`、`syn_mod`、`syn_mod_axioms`、`absolute_layer`、`dual_absolute_layer`、`dual_absolute_layer_theorems`、`diakrisis_primitive`、`open_question`）。
+
+**その他:** `complex`、`bitvec`、`observational`、`examples`、`internal`、`bytecode`、`mlir`、`simple`、`advanced`、`tactics`。
 
 ---
 
@@ -133,6 +135,42 @@ bitreverse(x)
 
 オーバーフロー安全な算術ラッパー（組み込み関数上の薄いレイヤーですが、篩型を用いて不変条件を文書化しています）。
 
+### `math.big_uint` {#math-biguint}
+
+任意精度符号なし整数（`BigUint`）は、末尾のゼロリムを持たない正規化されたリトルエンディアン `List<UInt32>` リムとして格納されます（`BigUint.zero()` のリム数は 0 です）。固定 64 ビット整数では不足する公開鍵 RSA/DH 検証および剰余算術向けに設計されています。
+
+| 項目 | シグネチャ | セマンティクス |
+| --- | --- | --- |
+| `BigUint.zero` / `BigUint.one` | `fn() -> BigUint` | 加法単位元および乗法単位元 |
+| `BigUint.from_u64` | `fn(n: UInt64) -> BigUint` | 64 ビット符号なし整数から構築 |
+| `BigUint.from_bytes_be` | `fn(bytes: &[Byte]) -> BigUint` | ビッグエンディアンのワイヤバイト列をデコード（先頭のゼロバイトを除去） |
+| `BigUint.to_bytes_be` | `fn(&self, target_len: Int) -> Maybe<List<Byte>>` | `target_len` まで左側をゼロ埋めしてビッグエンディアンでエンコード；負の値または `bit_len()` を収めるのに小さすぎる場合は `Maybe.None` を返す |
+| `BigUint.is_zero` | `fn(&self) -> Bool` | `self` がリムを持たない場合にのみ `true` |
+| `BigUint.bit_len` | `fn(&self) -> Int` | 最上位セットビットの位置（ゼロの場合は `0`） |
+| `BigUint.cmp` / `BigUint.equals` | `fn(&self, other: &BigUint) -> Int` / `-> Bool` | 3 値比較（`-1`、`0`、`+1`）および値等価判定 |
+| `add` | `fn(a: &BigUint, b: &BigUint) -> BigUint` | 厳密な符号なし加算 |
+| `sub_checked` | `fn(a: &BigUint, b: &BigUint) -> Maybe<BigUint>` | アンダーフロー（`a < b`）時に `Maybe.None` を返す |
+| `mul` | `fn(a: &BigUint, b: &BigUint) -> BigUint` | 筆算方式 `O(n · m)` リム乗算 |
+| `rem` | `fn(a: &BigUint, m: &BigUint) -> BigUint` | 正規化基数 `2^32` 長除法（Algorithm D）；`m.is_zero()` の場合は `BigUint.zero()` を返す |
+| `shl` | `fn(a: &BigUint, n: Int) -> BigUint` | `n` ビットの論理左シフト |
+| `modexp` | `fn(base: &BigUint, exp: &BigUint, modulus: &BigUint) -> BigUint` | 各ステップで `modulus` を法として簡約する右から左へのバイナリ二乗・乗算法 |
+
+```verum
+mount core.math.big_uint.{BigUint, modexp};
+
+fn rsa_public_step() {
+    let base = BigUint.from_u64(42_u64);
+    let exp = BigUint.from_u64(17_u64);
+    let modulus = BigUint.from_u64(3233_u64);
+    let cipher = modexp(&base, &exp, &modulus);
+    assert(cipher.equals(&BigUint.from_u64(2557_u64)));
+}
+```
+
+:::caution{title="定数時間ではない"}
+`core.math.big_uint` は可変時間（variable-time）の筆算乗算と分岐依存の冪剰余を実行します。公開鍵の検証および公開指数には適していますが、機密指数を扱う秘密鍵の署名や復号には適していません。
+:::
+
 ### `math.libm` {#math-libm}
 
 上記のビットレベルプリミティブ上に C ライブラリ依存なしで実装された純粋 Verum スカラー数学ライブラリ（`sin`、`cos`、`exp`、`log`、`pow` など）です。`core.math.libm.atan` および `atan2` は `|x| = 1` 付近で短い多項式級数を使用するため、範囲縮小付きの `atan`/`atan2` には `core.math.elementary`、正しく丸められた結果には `core.math.ieee754_deterministic` を選択してください。
@@ -181,25 +219,21 @@ input   elementary atan       reference
 
 ### `math.constants` {#math-constants}
 
-*篩型に基づくセマンティックエイリアス*
+基本的な binary64/binary32 定数および数学的定義域向けの篩型エイリアス：
 
-| | |
-|---|---|
-| `const PI: Float` |  |
-| `const E: Float` |  |
-| `const TAU: Float` |  |
-| `const PHI: Float` |  |
-| `const SQRT2: Float` |  |
-| `const EPSILON: Float` |  |
-| `const INFINITY: Float` |  |
-| `const NAN: Float` |  |
-| `type NonNegative is Float { self >= 0.0 }` |  |
-| `type Positive` |  |
-| `is Float { self > 0.0 }` |  |
-| `type UnitInterval is Float { 0.0 <= self && self <= 1.0 }` |  |
-| `type Probability is UnitInterval` |  |
-| `type Angle` | ラジアン |
-| `is Float` |  |
+| シンボル | 定義 / 値 | 定義域または役割 |
+| --- | --- | --- |
+| `PI`, `TAU`, `E`, `PHI` | `Float` 定数 | 円周率、自然対数の底、黄金比定数（加えて `SQRT2`, `SQRT3`, `SQRT5`, `FRAC_1_SQRT2`, `FRAC_1_SQRT_PI`, `FRAC_2_SQRT_PI`, `LN2`, `LN10`, `LOG2_E`, `LOG10_E`, `LOG2_10`, `LOG10_2`, `FRAC_PI_2`..`FRAC_PI_8`, `FRAC_1_PI`, `FRAC_2_PI`） |
+| `EPSILON`, `INFINITY`, `NEG_INFINITY`, `NAN`, `MAX_FLOAT`, `MIN_POSITIVE`, `MIN_SUBNORMAL` | `Float` IEEE 754 定数 | Binary64 の特殊値および限界値（加えて `Float32` 用の `EPSILON_F32`, `MAX_F32`, `MIN_POSITIVE_F32`） |
+| `NonNegative` | `type NonNegative is Float{>= 0.0};` | `[0, ∞)` |
+| `Positive` | `type Positive is Float{> 0.0};` | `(0, ∞)` |
+| `UnitInterval` | `type UnitInterval is Float{it >= 0.0 && it <= 1.0};` | `[0, 1]` |
+| `MathProbability` / `Probability` | `type MathProbability is Float{it > 0.0 && it < 1.0};` | 開区間 `(0, 1)`（`Probability` は `MathProbability` のエイリアス） |
+| `ClosedProbability` | `type ClosedProbability is Float{it >= 0.0 && it <= 1.0};` | 閉区間 `[0, 1]` |
+| `Angle` | `type Angle is Float{it >= -PI && it < PI};` | 主値角 `[-π, π)`（ラジアン） |
+| `PositiveAngle` | `type PositiveAngle is Float{it >= 0.0 && it < TAU};` | 非負の角度 `[0, 2π)`（ラジアン） |
+| `Correlation` | `type Correlation is Float{it >= -1.0 && it <= 1.0};` | 相関係数 `[-1, 1]` |
+| `NatInt`, `PosInt`, `Dim` | `Int{>= 0}`, `Int{> 0}`, `USize{> 0}` | 非負整数、正整数、および正の行列次元 |
 
 ### `math.elementary` {#math-elementary}
 
@@ -368,41 +402,69 @@ assert(imaginary.get(0) == 2.0 && imaginary.get(1) == -2.0);
 
 ```verum
 // 微分
-forward_diff(f, x, h) -> Float
-backward_diff(f, x, h) -> Float
-central_diff(f, x, h) -> Float
+diff_forward(f, x, h) -> Float               // O(h)
+diff_backward(f, x, h) -> Float              // O(h)
+diff_central(f, x, h) -> Float               // O(h²)
+diff2_central(f, x, h) -> Float              // 2 階微分, O(h²)
+diff_central_5pt(f, x, h) -> Float           // 5 点ステンシル, O(h⁴)
+optimal_h(x) -> Float                        // cbrt(EPSILON) * max(|x|, 1.0)
+derivative(f, x) -> Float                    // optimal_h を用いた中心差分
+richardson(f, x, h, order: USize) -> Float   // order は 1..=10
+gradient(f, &x, h) -> Vector<Float>
+jacobian(f, &x, h) -> Matrix<Float>
+hessian(f, &x, h) -> Matrix<Float>
 
 // 積分
-trapezoid(f, a, b, n) -> Float
-simpson(f, a, b, n) -> Float
-romberg(f, a, b, tol) -> Float
-gauss_legendre(f, a, b, n) -> Float
+trapezoid(f, a, b, n: USize) -> Float
+simpson(f, a, b, n: USize) -> Float          // 正の偶数 n が必要
+simpson38(f, a, b, n: USize) -> Float        // 3 で割り切れる正の n が必要
+romberg(f, a, b, max_iter: USize, tol: Float) -> Float
+gauss_legendre(f, a, b, n: USize) -> Float   // 2、3、または 5 点（デフォルトは 5）
+adaptive_simpson(f, a, b, tol: Float, max_depth: USize) -> Float
 
-// 常微分方程式（ODE）ソルバ
-euler(f, t0, y0, h, n) -> List<Float>
-heun(f, t0, y0, h, n) -> List<Float>
-midpoint(f, t0, y0, h, n) -> List<Float>
-rk4(f, t0, y0, h, n) -> List<Float>
-rk45(f, t0, y0, h_init, tol) -> List<(Float, Float)>   // 適応型
+// 常微分方程式（ODE）ソルバ — 連立方程式 dy/dt = f(t, y)
+type ODESystem is fn(Float, &Vector<Float>) -> Vector<Float>;
+type ODESolution is List<(Float, Vector<Float>)>;
+
+euler(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+heun(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+midpoint(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+rk4(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+rk45(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, tol: Float) -> ODESolution
 
 // 求根
-bisection(f, a, b, tol) -> Maybe<Float>
-newton(f, df, x0, tol, max_iter) -> Maybe<Float>
-secant(f, x0, x1, tol, max_iter) -> Maybe<Float>
-brent(f, a, b, tol) -> Maybe<Float>
+type RootResult is
+    | Found(Float)
+    | NoConvergence(Float);                  // 最後の近似値を保持
+
+bisection(f, a, b, tol, max_iter: USize) -> RootResult
+newton_raphson(f, df, x0, tol, max_iter: USize) -> RootResult   // 明示的な導関数 df
+newton(f, x0, tol, max_iter: USize) -> RootResult               // 導関数不要（中心差分）
+secant(f, x0, x1, tol, max_iter: USize) -> RootResult
+brent(f, a, b, tol, max_iter: USize) -> RootResult
 
 // 最適化
-gradient_descent(f, grad, x0, lr, max_iter) -> Vector<Float>
-newton_optimize(f, grad, hess, x0, tol) -> Vector<Float>
-bfgs(f, grad, x0, tol, max_iter) -> Vector<Float>
+type OptimResult is {
+    x:          Vector<Float>,
+    f_val:      Float,
+    converged:  Bool,
+    iterations: USize,
+};
+
+gradient_descent(f, grad_f, x0, alpha, tol, max_iter: USize) -> OptimResult
+gradient_descent_bt(f, grad_f, x0, tol, max_iter: USize) -> OptimResult
+newton_optimize(f, grad_f, hess_f, x0, tol, max_iter: USize) -> OptimResult
+bfgs(f, grad_f, x0, tol, max_iter: USize) -> OptimResult
 ```
+
+`newton` と `newton_raphson` の違いに注意してください。`newton` は導関数を必要とせず `optimal_h(x)` を用いた中心差分で `f'(x)` を近似するのに対し、`newton_raphson` は解析的な導関数 `df` を受け取ります。すべての求根関数は `RootResult`（`Found(x)` または `NoConvergence(last)`）を返し、すべての最適化関数は `OptimResult`（最終点 `x`、目的関数値 `f_val`、収束フラグ `converged`、および `iterations` を保持）を返します。
 
 ### ランダムサンプリング（`core.random.deterministic`） {#mathrandom}
 
-決定論的な擬似乱数生成器および分布はトップレベルの `core.random.deterministic` モジュールにあります（ベクトルサンプリングヘルパーは `core.math.random_vec` にあります）。
+決定論的な擬似乱数生成器およびスカラー／リスト分布は `core.random.deterministic`（Ring 1.5）にあります。`core.math.linalg.Vector<Float>` を返却または借用するベクトル値サンプラーは、独立して `core.math.random_vec`（Ring 3、下記参照）に配置されています。
 
 ```verum
-type RandomKey is UInt64;
+type RandomKey is { high: UInt64, low: UInt64 };
 
 // 生の生成器 — ビット列のみであり、それ以上の機能は持たない
 type XorShift128 is { ... };          type PCG is { ... };
@@ -413,8 +475,8 @@ gen.next_u64() -> UInt64      gen.next_bounded(bound) -> UInt64
 gen.next_f64() -> Float       gen.next_f32() -> Float32
 gen.next_bool() -> Bool
 
-// サンプリング — `Rng` はキーを保持するレコードであり、分布メソッドを持つ
-// 上記の生の生成器はこれらを持たない
+// サンプリング — `Rng` はキーを保持するレコードであり、
+// 状態を持つ分布メソッドを所有する。上記の生の生成器はこれらを持たない
 type Rng is { key: RandomKey };
 Rng.new(seed: UInt64) -> Rng            Rng.from_key(key) -> Rng
 
@@ -453,18 +515,26 @@ advances=true in_range=true
 shuffle len=8 sum=36
 ```
 
-:::note{title="生成器および分布 API"}
+:::note{title="core.random.deterministic におけるキー受け取り型のスカラーおよびリストサンプラー"}
+`Rng` は `RandomKey`（`{ high: UInt64, low: UInt64 }`）を包む状態付きラッパーであり、`XorShift128` や `PCG` などの生の生成器は別の型です。`core.random.deterministic` のキーを受け取るステートレスな自由関数には、`uniform_01`、`uniform`、`uniform_int`、`uniform_int_range`、`normal_01`、`normal`、`truncated_normal`、`exponential`、`bernoulli`、`bernoulli_vec`（`List<Bool>` を返す）、`geometric`、`poisson`、`gamma_sample`、`beta_sample`、`chi_squared`、`student_t`、`cauchy`、`permutation`、`shuffle_vec`、`choice`、`choice_with_replacement`、および `choice_without_replacement` があります。
 
-`Rng` はレコードです。`XorShift128` などの生の生成器は別の型です。`shuffle_vec`、`choice`、`truncated_normal`、`poisson`、`gamma`、`beta`、`chi_squared`、`student_t`、および `categorical` は、`core/random/deterministic.vr` 内にあるキーを受け取る自由関数です。
-
-```verum
-core.random.deterministic.choice(key, &xs) -> T
-core.random.deterministic.shuffle_vec(key, &mut xs)
-```
-
-これらの自由関数は `RandomKey` を直接受け取ります。完全なシグネチャについては `core/random/deterministic.vr` を参照してください。`Rng.shuffle`（上記）は状態を持つメソッド形式です。
-
+`categorical`、`categorical_logits`、`multinomial`、および `*_vec` ベクトル生成器を含む `Vector<Float>` サンプラーは、`core.random.deterministic` ではなく `core.math.random_vec` に配置されています。
 :::
+
+### ベクトルサンプラー（`core.math.random_vec`、Ring 3） {#vector-samplers-core-math-randomvec-ring-3}
+
+`core.math.random_vec` は `core.random.deterministic.RandomKey`（Ring 1.5）と `core.math.linalg.Vector<Float>`（Ring 2）の橋渡しを行うため、厳格な下向きリング依存関係を維持すべく **Ring 3（`runtime`）** に配置されています。すべての関数は、渡された `RandomKey` を `key.split_n(...)` 経由で要素ごとの独立したサブキーへ分割します。
+
+| 関数 | シグネチャ | セマンティクス |
+| --- | --- | --- |
+| `uniform_vec` | `fn(key: RandomKey, n: USize) -> Vector<Float>` | `[0.0, 1.0)` 上の独立した値を `n` 個サンプリング |
+| `uniform_range_vec` | `fn(key: RandomKey, n: USize, low: Float, high: Float) -> Vector<Float>` | `[low, high)` 上の独立した値を `n` 個サンプリング |
+| `normal_vec` | `fn(key: RandomKey, n: USize) -> Vector<Float>` | 標準正規分布 `N(0, 1)` から `n` 個サンプリング |
+| `normal_vec_params` | `fn(key: RandomKey, n: USize, mean: Float, std: Float) -> Vector<Float>` | 正規分布 `N(mean, std²)` から `n` 個サンプリング |
+| `exponential_vec` | `fn(key: RandomKey, n: USize, rate: Float) -> Vector<Float>` | レート `rate` の指数分布から `n` 個サンプリング |
+| `categorical` | `fn(key: RandomKey, probs: &Vector<Float>) -> USize` | 正規化された確率分布から `0..probs.len()` のカテゴリインデックスを 1 つサンプリング |
+| `categorical_logits` | `fn(key: RandomKey, logits: &Vector<Float>) -> USize` | 非正規化対数確率からの数値的に安定した Gumbel-max サンプリング |
+| `multinomial` | `fn(key: RandomKey, probs: &Vector<Float>, n: USize) -> Vector<Float>` | `n` 回の独立したカテゴリカルサンプリングを行い、カテゴリごとの出現回数を返す |
 
 ---
 
@@ -934,22 +1004,75 @@ RAGPipeline.new(embedder, generator, vector_store)
 
 検証システムおよび `theory_interop` によって使用されるインターフェース、実行可能モデル、および明示的な数学的仮定群です。サポート状況はブランチによって異なります。宣言されたプロトコル、真偽値による法則チェック、およびカーネル検証済み証明はそれぞれ異なる保証を提供します。
 
-- **`algebra/`** — 群、環、体、束、加群。
-- **`graph.dijkstra`** — 非負の辺重みを持つ有向グラフにおいて、ある頂点からの最小重みを計算します。返される `Map` は、始点頂点がグラフに存在しない場合でもそれに 0 を割り当て、その他の到達不能頂点は省略します。多重辺や重み 0 の辺も同じ経路計算に参加します。インタプリタは `AdjacencyList` 上でこのアルゴリズムを実行します。macOS では、最小距離スキャン内の整数範囲イテレータを解決する途中でネイティブコンパイルが停止します。
-- **`category/`** — 圏、関手、自然変換、随伴、モナド、極限、余極限。
-- **`topology/`** — 点集合位相、多様体、ホモロジー。
-- **`analysis/`** — 実解析、関数解析、測度論。
-- **`logic/`** — 型としての命題、証明項、決定可能性。
-- **`hott/`** — キュービカル HoTT：`I`、`HottPath`、`refl`、`transport`、`hcomp`、`Equiv`、`IsContr`、`IsProp`、`ua`、`funext`、`S1`、`Susp`、`Trunc`、`Quotient`。商プロバイダ `Q` は `QuotientRelation<A>` を実装する関係 `R` を使用します。順序対 `(a, b)` に対して、`R.at(a, b)` はその証拠の型を与えます。その型の証人が与えられると、`Q.relate(a, b, witness)` は `Q.class(a)` から `Q.class(b)` へのパスを返します。
-- **`cubical/`** — 区間演算、`Face`、`comp`、`Glue`。
-- **`simplicial/`** — `SimplicialSet`、`KanComplex`、`InfinityGroupoid`。
-- **`infinity_category/`** — `QuasiCategory`、`InfinityFunctor`、`MappingSpace`。
-- **`infinity_topos/`** — `Sieve`、`GrothendieckTopology`、`InfPresheaf`、`InfSheaf`、`InfinityTopos`、`GeometricMorphism`、`DescentObstruction`。
-- **`kan_extension/`** — `InfLeftKanExtension`、`InfRightKanExtension`、`PointwiseKanExtension`。
-- **`fibration/`** — `GrothendieckFibration`、`CartesianMorphism`。
-- **`model_category/`** — `QuillenModelStructure`、`WeakEquivalence`。
-- **`operad/`** — オペラド、$E_n$ オペラド、∞-オペラド。
-- **`number_theory/`** — ペアノ自然数、素数、剰余算術。
+- **`algebra`** — 群、環、体、束、加群。
+- **`graph`** — 圏論的／単体的／スペクトルグラフ構造。
+  `graph.dijkstra` は非負の辺重みを持つ有向グラフにおいて、ある頂点からの最小重みを計算します。返される `Map` は、始点頂点がグラフに存在しない場合でもそれに 0 を割り当て、その他の到達不能頂点は省略します。多重辺や重み 0 の辺も同じ経路計算に参加します。インタプリタは `AdjacencyList` 上でこのアルゴリズムを実行します。macOS では、最小距離スキャン内の整数範囲イテレータを解決する途中でネイティブコンパイルが停止します。
+- **`category`** — 圏、関手、自然変換、随伴、モナド、極限、余極限。
+- **`topology`** — 点集合位相、多様体、ホモロジー。
+- **`analysis`**（および `analysis_axioms`） — 実解析、関数解析、測度論。
+- **`logic`** — 型としての命題、証明項、決定可能性。
+- **`hott`** — キュービカル HoTT：`I`、`HottPath`、`refl`、`transport`、`hcomp`、`Equiv`、`IsContr`、`IsProp`、`ua`、`funext`、`S1`、`Susp`、`Trunc`、`Quotient`、および具象 `PathInt` キャリア（`refl_int`、`path_trans`、`path_inv`、`path_is_refl`）。商プロバイダ `Q` は `QuotientRelation<A>` を実装する関係 `R` を使用します。順序対 `(a, b)` に対して、`R.at(a, b)` はその証拠の型を与えます。その型の証人が与えられると、`Q.relate(a, b, witness)` は `Q.class(a)` から `Q.class(b)` へのパスを返します。
+- **`hott_theorems`** — 証明済みの HoTT 輸送、パス亜群（path-groupoid）、`ap`、および具象 `PathInt` 定理群（下記参照）。
+- **`cubical`** — 区間演算、`Face`、`comp`、`Glue`。
+- **`simplicial`** — `SimplicialSet`、`KanComplex`、`InfinityGroupoid`。
+- **`infinity_category`** — `QuasiCategory`、`InfinityFunctor`、`MappingSpace`。
+- **`infinity_topos`** — `Sieve`、`GrothendieckTopology`、`InfPresheaf`、`InfSheaf`、`InfinityTopos`、`GeometricMorphism`、`DescentObstruction`。
+- **`kan_extension`** — `InfLeftKanExtension`、`InfRightKanExtension`、`PointwiseKanExtension`。
+- **`fibration`** — `GrothendieckFibration`、`CartesianMorphism`。
+- **`model_category`** — `QuillenModelStructure`、`WeakEquivalenceClass`、`CofibrationClass`、`FibrationClass`、`TrivialCofibration`、`TrivialFibration`、`CofibrantObject`、`FibrantObject`、`ModelHomotopyCategory`、`QuillenAdjunction`、`QuillenEquivalence`。
+- **`operad`** — オペラド、$E_n$ オペラド、∞-オペラド。
+- **`number_theory`**（および `number_theory_axioms`） — ペアノ自然数、素数、整除性、剰余算術。
+- **`coding`** — 二元 `[7, 4, 3]` ハミング符号およびファノ平面 `PG(2, 2)`（下記参照）。
+
+### ホモトピー型理論の定理（`core.math.hott_theorems`） {#homotopy-type-theory-theorems-core-math-hotttheorems}
+
+`core.math.hott_theorems` は、`axiom` 宣言を一切含まずに、`core.math.hott` のプリミティブ上で輸送、パス亜群、関手性、および整数パスの諸性質を証明します：
+
+| グループ | 証明タクティック | 証明済み定理 |
+| --- | --- | --- |
+| 輸送補題（`@verify(formal)`） | `proof by cubical` | `transport_concat`, `transport_refl`, `transport_const` |
+| 型の亜群構造（`@verify(formal)`） | `proof by cubical` | `path_left_identity`, `path_right_identity`, `path_left_inverse`, `path_right_inverse`, `path_assoc`, `path_sym_sym` |
+| `ap` の関手性（`@verify(formal)`） | `proof by cubical` | `ap_concat`, `ap_sym`, `ap_id`, `ap_compose` |
+| 具象 `PathInt` および等価則 | `proof by auto` | `path_refl_endpoints_equal`, `path_refl_source_is_base`, `path_refl_target_is_base`, `refl_paths_are_refl`, `path_inv_source_is_target`, `path_inv_target_is_source`, `path_inv_inv_source`, `path_inv_inv_target`, `path_trans_source_is_left_source`, `path_trans_target_is_right_target`, `path_trans_refl_right_target`, `path_trans_refl_left_source`, `path_eq_symmetric`, `path_eq_transitive`, `path_eq_congruence_succ`, `succ_injective`, `zero_neq_succ` |
+
+### 代数的符号理論（`core.math.coding`） {#algebraic-coding-core-math-coding}
+
+`core.math.coding` は、純粋なビット演算により体 `F_2` 上の完全 `[7, 4, 3]` 二元ハミング符号、およびその重み 3 層である 7 本の直線からなるファノ平面 `PG(2, 2)` を実装しています。語は `Int` ビットマスクであり、座標 `j ∈ 1..=7` はビット `j - 1` に対応し、パリティ検査行列 `H` の第 `j` 列は `binary(j)` となるため、座標 `j` における単一ビット誤りのシンドロームは `j` に等しくなります。
+
+| 項目 | シグネチャ / 値 | セマンティクス |
+| --- | --- | --- |
+| `HAMMING7_H1`, `HAMMING7_H2`, `HAMMING7_H3` | `0b1010101`, `0b1100110`, `0b1111000` | `[7, 4]` ハミング符号のパリティ検査行マスク |
+| `hamming_weight` | `fn(w: Int{>= 0}) -> Int` | ループなしの SWAR ポピュレーションカウント（`result >= 0`） |
+| `word_parity` | `fn(w: Int{>= 0}) -> Int` | 重みの 2 を法とする剰余（`0` または `1`） |
+| `hamming_syndrome` | `fn(w: Int{>= 0, < 128}) -> Int` | 符号語では `0`、それ以外は一意な最近傍単一ビット誤りの座標 `1..=7` |
+| `hamming_is_codeword` | `fn(w: Int{>= 0, < 128}) -> Bool` | `hamming_syndrome(w) == 0` のときにのみ `true` |
+| `hamming_correct` | `fn(w: Int{>= 0, < 128}) -> Int` | 任意の単一ビット誤りを訂正（符号語に対しては恒等） |
+| `hamming_encode` | `fn(data: Int{>= 0, < 16}) -> Int` | 座標 `3, 5, 6, 7` に `d0..d3`、座標 `1, 2, 4` にパリティビットを配置する組織符号器 |
+| `hamming_decode_data` | `fn(w: Int{>= 0, < 128}) -> Int` | 符号語から 4 ビットのデータニブル（`0..15`）を抽出 |
+| `hamming_codewords` | `fn() -> List<Int>` | 全 16 個の符号語を昇順で返す |
+| `fano_lines` | `fn() -> List<Int>` | 7 ビット重み 3 の符号語マスクとしての `PG(2, 2)` の 7 つのファノ直線 |
+| `fano_lines_points` | `fn() -> List<List<Int>>` | `{0..6}` の 3 点部分集合 `{p, (p + 1) % 7, (p + 3) % 7}` としての 7 つのファノ直線 |
+
+`core.math.coding` における証明済み定理（`proof by auto`）：
+`hamming7_perfect_tiling`（16 個の符号語を中心とする半径 1 の球が全 128 個の 7 ビット語を一意にタイリングする）および `hamming7_weight_census`（正確な重み分布 `1, 0, 0, 7, 7, 0, 0, 1`）。
+
+```verum
+mount core.math.coding.{
+    hamming_correct,
+    hamming_decode_data,
+    hamming_encode,
+    hamming_syndrome,
+};
+
+fn hamming_roundtrip() {
+    let cw = hamming_encode(0b1011);
+    let flipped = cw ^ (1 << 4);            // 座標 5 を反転させる
+    assert_eq(hamming_syndrome(flipped), 5);
+    let repaired = hamming_correct(flipped);
+    assert_eq(repaired, cw);
+    assert_eq(hamming_decode_data(repaired), 0b1011);
+}
+```
 
 ### 圏論的モデルと法則の証拠 {#categorical-models-and-law-evidence}
 
@@ -986,16 +1109,16 @@ RAGPipeline.new(embedder, generator, vector_store)
 
 トップレベルの `core.math` モジュールは、`core.math.algebra` から `OrthomodularLattice`、`core.math.analysis` から `MeasurableSpace`、および `core.math.category` から `SymmetricMonoidalCategory` を再エクスポートしています。
 
-- **`quantum_logic/`** — `EpistemicHilbertSpace`、測度、交換子。
-- **`giry/`** — `ProbabilityMeasure`、Giry モナド、`LlmOracle`。
+- **`quantum_logic`** — `EpistemicHilbertSpace`、測度、交換子。
+- **`giry`** — `ProbabilityMeasure`、Giry モナド、`LlmOracle`。
   語彙順でスコアを供給するには `FunctorProposal.new(name, log_prob)` を使用します。オラクルの `softmax_probs(&proposals)` は同じ順序で提案ごとに 1 つの確率を返します。温度 2 において、スコア `2 * ln(3)`、0、および負の無限大は確率 0.75、0.25、および 0 を与えます。負の無限大は提案をマスクします。空のリストは空のリストを生成します。空でないリストは少なくとも 1 つの有限スコアを含まなければなりません。このメソッドは NaN と正の無限大を拒否し、オラクルには正の有限温度が必要です。
-- **`epistemic/`** — 有限主張グラフおよびステータス被覆。
+- **`epistemic`** — 有限主張グラフおよびステータス被覆。
   `Theory.is_covered_by(&witnesses)` は主張 ID から `EpistemicStatus` へのマップのリストを受け取ります。各ターゲット主張は少なくとも 1 つのマップ内にそのステータス以上で出現しなければなりません。異なるマップが異なる主張を証言しても構いません。空のターゲットは空の族によって被覆されます。撤回された（retracted）ターゲット主張であっても、自身の ID の下に証人が必要です。
   [理論とステータスの宣言](https://github.com/verum-lang/verum/blob/main/core/math/epistemic.vr)
 
-- **`cohesive/`** — 凝集構造：Π ⊣ Disc ⊣ Γ ⊣ coDisc。
+- **`cohesive`** — 凝集構造：Π ⊣ Disc ⊣ Γ ⊣ coDisc。
 - **`day_convolution`** — 有限 Day 畳み込み、米田単位、および `CognitiveExtension`。
-- **`sdg/`** — 総合微分幾何（synthetic differential geometry）：`D`、`TangentBundle`、`DifferentialForm`、`Connection`。
+- **`sdg`** — 総合微分幾何（synthetic differential geometry）：`D`、`TangentBundle`、`JetBundle`、`DifferentialForm`、`DeRhamComplex`、`SdgConnection`（`flat_connection`、`curvature`、`parallel_transport`）、およびモーダルラッパー `ImModality` / `RhModality`。
 
 #### 期待値と相対エントロピー {#expectations-and-relative-entropy}
 
@@ -1031,11 +1154,11 @@ RAGPipeline.new(embedder, generator, vector_store)
 
 ### その他 {#miscellaneous}
 
-- **`complex/`** — 複素数。
-- **`category_finite/`** — 有限圏表示：対象、射、恒等射および合成テーブル。
-- **`bitvec/`** — 暗号用ビットベクトル。
-- **`observational/`** — 観測型理論（observational type theory）。
-- **`examples/`** — 代数および位相レイヤーを網羅する実例集。
+- **`complex`** — 複素数（`Complex<T>`）。
+- **`category_finite`** — 有限圏表示：対象、射、恒等射および合成テーブル。
+- **`bitvec`** — 検証済みハードウェアおよび暗号向けの固定幅ビットベクトル。
+- **`observational`** — 観測型理論（`OttType`、`OttValue`、`OttEqResult`）。
+- **`examples`** — 代数、圏、単体、および位相レイヤーを網羅する動作するリファレンス実装集。
 - **`internal`** — `core.math.bytecode.FunctionBody` は、スカラー演算、ビット数のカウント、テンソルのメタデータの読み取りに使える分岐のない VBC を生成します。`core.math.mlir.MLIRBuilder` はスカラー演算の MLIR を生成します。`emit` は結果の型を推論し、`emit_typed` は指定された型と照合します。どちらのビルダーも命令の追加前に、オペランドの型と、そのオペランドが自身に属することを確認します。`finish` は生成したコードを実行せずにバイト列またはモジュールのテキストを返します。
 
   `core.math.internal` の `ffi_symbol` は、指定された `FFIExport` の中からライブラリ名とシンボル名が両方とも完全に一致する項目を探します。該当する項目がない場合や複数ある場合はエラーを返します。`ffi_call_raw` は引数の数を検査してから、登録済みのアダプターを呼び出します。アダプターは `USize` の引数を 0～3 個受け取り、`USize` の値を 1 つ返します。検索時にライブラリを読み込んだり、整数を関数のアドレスとして扱ったりすることはありません。
@@ -1044,20 +1167,58 @@ RAGPipeline.new(embedder, generator, vector_store)
 
   `Value.from_int(n)` は `IntegerValue` を返します。符号付き 48 ビット整数の範囲に収まる値は VBC の 1 ワードに直接格納されます。範囲外の値は `IntegerValue` が所有する `I64` に格納されます。`to_int()` で元の整数を取り出せます。VM のテーブルを参照するインデックスは、インライン形式のワードとしては無効です。
 
-- **`simple/` / `advanced/`** — 利便性 API / きめ細かな制御 API。
+- **`simple` / `advanced`** — 利便性 API / きめ細かな制御 API。
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)` は既存の `List<Byte>` の範囲を借用します。範囲が初期化済みリストに収まり、そのバイト列が連続したアドレスを占める場合に `Maybe.Some(workspace)` を返します。空の範囲は有効です。範囲外の位置およびワードサイズ・バイトスロットの空でないスパンは `Maybe.None` を返します。ワークスペースは供給されたホストアドレス可能なストレージを使用します。
 
   `workspace.alloc(size, alignment)` はちょうど `size` バイトの可変スライスを返します。アライメントはサブスライスの開始位置を含む実際のストレージアドレスで計測された正の 2 のべき乗です。空き容量不足および無効なアライメントは `Maybe.None` を返し、カーソルを保持します。0 バイトの要求はアライメントパディングを消費することがあります。バイトアドレスを持たない空のストレージはアライメント 1 をサポートします。`capacity()` は元の長さを報告し、`used()` はパディングを含み、`remaining()` はまだ利用可能な空間を報告します。返されたスライスの最終使用後、`reset()` はバッファ全体を再利用可能にし、その内容を保持します。
 
   連続して予約を行うには、`&mut Workspace` を受け取る関数にワークスペースを渡してください。`Maybe.Some` から取り出したローカルのワークスペースに対して 2 回目の直接 `alloc` を行うと、最初のスライスの最終使用後であっても `E312` が報告される場合があります。
-- **`tactics/`** — 証明自動化のためのタクティックライブラリ。
+- **`tactics`** — 証明自動化のためのタクティックライブラリ。
 
 ---
 
-## 相互参照 {#cross-references}
+## 基盤・フレームワークパッケージ {#foundational-and-framework-packages}
+
+科学技術計算および純粋数学の各レイヤーと並行して、`core.math` には 4 つのサブディレクトリと、形式的なメタ分類、証明境界監査、およびフレームワーク間相互運用を支援する一群のトップレベル MSFS および Diakrisis モジュールが配置されています。
+
+:::info{title="証明済み定理と @framework 公理の区別"}
+このブランチのモジュールは、性質の異なる 2 種類の宣言を組み合わせています：
+
+- **証明済み `theorem` 宣言**は、Verum の検証スタック（`proof by auto`、`proof by cubical` など）によって証明され、引用するシンボル以外の新たな外部仮定を導入しません。
+- **`@framework(<corpus>, "<citation>")` `axiom` 宣言**は、外部の数学文献の結果を引用する明示的な信頼境界の公準です。`@framework` 公理へのすべての推移的依存関係は証明証明書に記録され、`verum audit --framework-axioms` によって列挙されます。
+:::
+
+### `core/math/` 配下のサブディレクトリ {#subdirectories-under-core-math}
+
+| サブディレクトリ | Ring | 内容 | 証明済み定理と `@framework` 公理 |
+| --- | --- | --- | --- |
+| `frameworks/` | Ring 5（`frameworks.msfs.key_symbols` は Ring 2） | 外部引用パッケージ：`lurie_htt`、`schreiber_dcct`、`connes_reconstruction`、`petz_classification`、`arnold_catastrophe`、`baez_dolan`、`diakrisis`（メタ分類器）、`diakrisis_biadjunction`、`diakrisis_stack_model`、`diakrisis_extensions`、`diakrisis_acts`；入れ子サブディレクトリ `owl2_fs/`（`types`、`count`、`object_property`、`data_range`、`class_expr`、`class_axiom`、`object_property_axiom`、`data_property_axiom`、`datatype_definition`、`key`、`assertion` にわたる W3C OWL 2 直接意味論）、`msfs/`（`baseline`、`key_symbols`、`self_containment`、`strcat`、`axis_surface`）、`bounded_arithmetic/`（`v_0`、`v_1`、`s_2_1`、`v_np`、`v_ph`、`i_delta_0`）；およびランタイムカタログ `registry`（`FrameworkClass`、`FrameworkRecord`、`FrameworkRegistry`、`populate_canonical_standard`、`populate_diakrisis_extensions`、`populate_msfs_catalogue`、`populate_bounded_arithmetic_family`、`populate_full_canonical`、`registry_meta_classifier_unique`）。 | ほぼすべてが純粋なランタイムレジストリヘルパー（`registry.vr`）と対になった `@framework` 公理。 |
+| `foundations/` | Ring 5 | `self_recognition` — Verum カーネル規則の証人パラメータ化されたミラー（`k_refine_depth_strict_comprehension`、`k_univ_predicative_hierarchy`、`k_pos_strict_positivity_blocks_berardi`、`k_norm_strong_normalisation_under_prop_axioms`、`k_fwax_prop_only_admission`、`k_adj_unit_identity`、`k_adj_counit_identity`、`ladder_nu_strict_monotonicity`、`articulation_hygiene_no_overlap`）。 | `@framework(diakrisis, ...)` 公理のみ（証明済み `theorem` 宣言なし）。 |
+| `rich_s/` | Ring 2 | 妥当なリッチメタ理論 `(R1)`–`(R5)` キャリア（`conditions`: `RichS`、`RobinsonQInterpretation`、`ModelInU2`、`GodelCoding`、`AccessibilityWitness`、`LambekScottAdjunction`）、標準メンバー（`examples`: ZFC、NBG、MLTT、CIC、HoTT、Cubical HoTT、linear+!、Eff、Lurie ∞-topos、cohesive、NCG、motivic）、および独立性反証（`non_examples`）。 | `@framework(msfs, ...)` 公理のみ。 |
+| `s_definable/` | Ring 2 | S-定義可能構造のクラス `S_S`（`class_s_s`: `SSMembership`、`RefinedSSMembership`）、補題 3.4 の公理とキャリア（`axioms`、`lemma_3_4`: `FormallySDefinable`）、および `theorems`。 | 混在：`class_s_s`、`axioms`、`lemma_3_4` は `@framework(msfs, ...)` 公理を宣言し、`theorems.vr` は証明済み `theorem`（`msfs_ss_local_implies_global`、`msfs_ss_either_flag_implies_global`、`msfs_refined_ss_depth_nonneg`）を収録。 |
+
+### トップレベルの Diakrisis および MSFS モジュール {#top-level-diakrisis-and-msfs-modules}
+
+| モジュール | Ring | 主な型と実行可能キャリア | 証明済み `theorem` と `@framework` `axiom` の境界 |
+| --- | --- | --- | --- |
+| `core.math.strata` | Ring 2 | `MathObject`、`Stratum`（`L_Fnd`、`L_Cls`、`L_Cls_top`、`L_Abs`）、`math_stratum_tag`、構成的証人（`StratumDefinabilityWitness`、`StratumMembershipWitness`、`StratumExclusionWitness`、`EmptyStratumRefutation`、`NonCollapseWitness`、`StrictInclusionWitness`、`ConcreteStrictInclusionWitness`、`infty_cosmoi_no_max1_witness`、`strata_non_vacuity_witness`） | `@framework(msfs, ...)` 公理のみ（命題 2.2 / 2.3 および `L_Abs = ∅` 反証） |
+| `core.math.stack_model` | Ring 3 | `Universe`、`universe_as_text`、`universe_eq`、`universe_lt`、`StackArticulation` | `@framework(diakrisis, ...)` 公理のみ（宇宙上昇 `κ_1 → κ_2`、Drake 反射、非表現可能性、タイトな 2-到達不可能基数境界） |
+| `core.math.meta_cls` および `core.math.meta_cls_theorems` | Ring 2 | `MetaClsWitness`、`MetaClsTopWitness`、`CanonicalMaxClassifierWitness`、`CanonicalPhiFWitness`、`EssentialSurjectivityPhiFWitness`、`FullFaithfulPhiFWitness`、`WhiteheadLiftWitness`、`MetaCategoricityWitness`、`StructuralMultiplicityWitness` | 分割：`meta_cls.vr` は `@framework(msfs, ...)` ステップ公理を宣言し、`meta_cls_theorems.vr` はそれらの証人上で `msfs_theorem_9_3_meta_categoricity_full`、`msfs_theorem_9_4_structural_multiplicity_full`、および `msfs_theorem_9_6_meta_classification_stabilization_full` を `theorem` として証明 |
+| `core.math.syn_mod_axioms` および `core.math.syn_mod` | Ring 2 | `Syn(F)` / `Mod(F)` 圏論的キャリアおよび到達可能性ブリッジ | 分割：`syn_mod_axioms.vr` は `@framework(msfs, ...)` 公理を宣言し、`syn_mod.vr` は `msfs_definition_3_3_o2_via_accessibility` および `syn_mod_lemma_3_4_steps_2_3` を `theorem` として証明 |
+| `core.math.absolute_layer` | Ring 2 | `FSWitness`、`Pi4Witness`、`Pi3MaxWitness`、`RefinedLAbsWitness`、`sample_fs_non_vacuity_witness` | `@framework(msfs, ...)` 公理のみ（定義 4.4 および AFN-T ステップブリッジ） |
+| `core.math.dual_absolute_layer` および `core.math.dual_absolute_layer_theorems` | Ring 2 | `DualConditionFS`、`DualConditionPi4`、`DualConditionPi3Max`、`DualLAbsCandidate`、`AcOcMoritaDualityWitness`、および証人ステッププロトコル | 分割：`dual_absolute_layer.vr` は `@framework(msfs, ...)` 公理を宣言し、`dual_absolute_layer_theorems.vr` は `msfs_theorem_10_4_ac_oc_morita_duality_full` を `theorem` として証明 |
+| `core.math.diakrisis_primitive` | Ring 2 | `DiakrisisPrimitive`、`RefinedDiakrisisPrimitive`、`CanonicalDiakrisisPrimitive`、`canonical_diakrisis_primitive`、`canonical_refined_diakrisis_primitive` | 証明済み `theorem`（`diakrisis_refined_t_alpha_rank_nonneg`）；`axiom` 宣言ゼロ |
+| `core.math.open_question` | Ring 2 | `OpenQuestionStatus`（`OqClosed`、`OqOpen`、`OqClosedByLP`）、`OpenQuestion`、`ConcreteOpenQuestion`、`open_question_is_closed_status`、`open_question_is_open_status`、`msfs_open_question_q1`..`q5`、`msfs_open_questions_registry` | 証明済み `theorem`（`open_question_status_dichotomy`）；`axiom` 宣言ゼロ |
+
+---
+
+## 関連項目 {#see-also}
 
 - **[simd](/ja/docs/stdlib/simd)** — `math.tensor` が内部で使用する SIMD ベクトル。
 - **[intrinsics](/ja/docs/stdlib/intrinsics)** — 生の CPU/GPU 組み込み関数。
-- **[theory_interop](/ja/docs/stdlib/theory-interop)** — 理論レジストリ + 翻訳 + 整合性監査。`math.infinity_topos` + `math.kan_extension` を使用します。
+- **[theory_interop](/ja/docs/stdlib/theory-interop)** — `math.infinity_topos`、`math.kan_extension`、および `math.giry` を利用する理論レジストリ、翻訳、整合性監査、および MSFS 座標。
+- **[action](/ja/docs/stdlib/action)** — `core.math` と対になる DC 側エレクトメントおよび Kleisli モナドカタログ。
+- **[architecture](/ja/docs/stdlib/architecture)** — `@arch_module` 基盤および MSFS 階層アノテーション。
 - **[proof](/ja/docs/stdlib/proof)** — 数学モジュールの証明責務を検証する証明証明書。
-- **[Verification → cubical & HoTT](/ja/docs/verification/cubical-hott)** — `math.hott` がエンコードするパス型。
+- **[Verification → cubical & HoTT](/ja/docs/verification/cubical-hott)** — `math.hott` および `math.hott_theorems` がモデル化するキュービカルパス型。
+- **[Verification → framework axioms](/ja/docs/verification/framework-axioms)** — `core.math.frameworks` における `@framework` 公準の監査。

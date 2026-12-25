@@ -1,61 +1,92 @@
 ---
 sidebar_position: 26
 title: "core.shell — 型付きシェルスクリプト"
-description: "Verum のシェルスクリプトフレームワーク — sh#\"...\" タグ付きリテラル、型付き Pipeline / Transducer、GitCmd / DockerCmd DSL、CBGR 管理 FD、権限型付きシェルコンテキスト。"
+description: "Verum の型付きシェルスクリプトフレームワーク — sh#\"...\" ShellCommand リテラル、リトライ・タイムアウト・キャンセル対応の Executor、Pipeline と Transducer の合成、GitCmd/DockerCmd/KubectlCmd DSL、CBGR 管理 FD とロック、純粋組み込み関数、テキストユーティリティ、プロンプト、プログレス、シグナル、およびスクリプトヘルパー。"
 status: regression-only
+status_detail: "インタプリタ適合性テストは ShellResult/ShellError および ShellFlavour エスケープをカバーしています。組み込み関数、executor、ジョブ、ストリーミング、テキストユーティリティ、および DSL には未検証のスイートがあり、exec への ShellContext 依存性注入ディスパッチはまだ接続されていません。"
 slug: "/ja/docs/stdlib/shell"
 locale: "ja"
 canonicalId: "stdlib/shell"
-canonicalSha256: "fe06e76bc5e63d33"
+canonicalSha256: "dbce575950f883dd"
 ---
 
 # `core.shell` — 型付きシェルスクリプト {#core-shell-typed-shell-scripting}
 
-`core.shell` は Verum のシェルスクリプトフレームワークです。`bash` / `zsh` / `fish` の実用的な同等機能に加え、Verum がシステムタスクにもたらす型付き規律を備えています。すべてのコマンドは型付きの `ShellResult` であり、すべてのファイル記述子は CBGR（ケイパビリティ付き世代参照）で管理されるリソースであり、すべての権限は型付きケイパビリティであり、すべての外部コマンドはテスト用の `MockLayer` を受け入れます。
+**レイヤー:** Ring 5（`domain`） · **マウント:** `mount core.shell.*;`
 
-このフレームワークは、システム言語として Verum を特徴づける検証保証を損なうことなく、シェル級のスクリプト（`bash` 代替作業）を対象としています。20 行の `core.shell` スクリプトでも、通常のシェルらしい書き心地と並行して、篩型、ケイパビリティ規律、および形式検証のオプトインを利用できます。
+`core.shell` は Verum のシェルスクリプトフレームワークです。シェルの使い勝手（`sh#"..."` タグ付きリテラル、パイプライン、glob、ファイルウォッチャ、プロンプト、シグナル、およびプロセス内ファイル／テキスト組み込み関数）とシステム言語としての保証（自動エスケープされるコマンド補間、型付き `ShellResult` / `ShellError` 値、CBGR で管理されるアフィン OS リソース（`ShellFd`、`TempFile`、`FileLock`）、ケイパビリティポリシー（`PermissionSet`）、および `git`、`docker`、`kubectl` 向けの型付きコマンド DSL）を組み合わせています。
 
-## 1. 単一インポートサーフェス {#1-single-import-surface}
+プロセスやファイルをオーケストレーションする自動化・ビルド・デプロイ・DevOps スクリプトには `core.shell` を選択してください。複雑なフラグ・サブコマンド引数インターフェースを設計する場合は [`core.cli`](./cli.md) を、Verum ホストアプリケーション内に実行時スクリプトインタプリタを組み込む場合は [`core.script`](./script.md) を選択してください。
+
+## クイックスタート {#quick-start}
 
 ```verum
 mount core.shell.*;
+
+async fn main() -> Result<(), ShellError> {
+    let branch = git(GitCmd.Status { short: true, porcelain: true }).await?.ok()?;
+    if !branch.is_empty() {
+        print(f"Working tree changes:\n{branch.stdout()}");
+    }
+
+    let files = glob_files(&"src/**/*.vr")?;
+    let count = f"{files.len()}";
+    let summary = sh#"echo Found ${count} Verum sources".run_check().await?.ok()?;
+    print(f"{summary.text()}\n");
+    Result.Ok(())
+}
 ```
 
-この 1 行のマウントにより、呼び出し元は次の機能へアクセスできます：
+## モジュール構成 {#module-layout}
 
-- `sh#"..."` — タグ付きリテラルによるシェルディスパッチ（パーサーレベル）
-- `sh()` / `sh_check()` / `run()` — 関数レベルの実行器
-- `Executor` — タイムアウト / リトライ / キャンセル対応のコマンドランナー
-- `background()` / `parallel()` / `fanout()` / `fail_fast()` — 並行実行
-- `stream_lines()` / `stream_lines_bounded()` / `LineStream` — ストリーミング
-- `Pipeline<A,B>` — 流暢なパイプライン用の型付きビルダー
-- `Transducer<A,B>` — 合成可能なストリーム演算子
-- `GitCmd` / `DockerCmd` — 型付きコマンド DSL
-- `cp` / `mv` / `rm` / `mkdir_p` / `cat` / `write` / `which` — 組み込み操作
-- `ShellFd` / `TempFile` / `FileLock` / `SharedFd` — CBGR 管理リソース
-- `ShellContext` / `PermissionSet` / `MockLayer` — DI プリミティブ
-- `Escaper` / `ShellEscape` / `ShellRaw` — エスケーププロトコル
-- `ShellResult` / `ShellError` — 戻り値型 / エラー型
+`mount core.shell.*;` はすべてのサブモジュールから主要な API サーフェスを再エクスポートします：
 
-## 2. 3 つの実行関数 {#2-the-three-executor-functions}
+| サブモジュール | 主なエクスポート |
+| --- | --- |
+| `core.shell.command` | `ShellCommand`（`sh#"..."` リテラルの値型） |
+| `core.shell.exec` | `sh`、`sh_check`、`sh_with_cancel`、`run`、`run_with_cancel` |
+| `core.shell.executor` | `Executor`、`ShellRetryPolicy` |
+| `core.shell.result` | `ShellResult`、`ShellError`、`ExitStatus`、`ShellLinesIter` |
+| `core.shell.escape` | `ShellFlavour`、`ShellEscape`、`ShellRaw`、`Escaper`、`default_flavour`、`shell_join`、`shell_join_for`、`validate_sh` |
+| `core.shell.context` | `ShellContext`、`MockLayer`、`MockResponse`、`cd`、`set_env`、`cwd` |
+| `core.shell.permissions` | `PermissionSet`、`PermissionKind`、`parse_frontmatter` |
+| `core.shell.pipeline` | `Pipeline<A, B>`、`PipelineStage`、`pipeline` |
+| `core.shell.transducer` | `mapping`、`filtering`、`taking`、`dropping`、`taking_while`、`dropping_while`、`dedup_consecutive`、`flat_mapping`、`tap`、`compose`、`compose3`、`identity`、`list_appender`、`counter`、`drain`、`transduce_list`、`transduce_into`、`transduce_stateful`（加えて `core.base.iterator` からの `Reducer`、`ReduceResult`、`Transducer`、`StatefulTransducer`） |
+| `core.shell.jobs` | `JobHandle`、`JobWait`、`background`、`background_with_grace`、`wait_all`、`parallel`、`parallel_bounded`、`fail_fast`、`fanout` |
+| `core.shell.stream` | `OverflowPolicy`、`StreamConfig`、`LineStream`、`stream_lines`、`stream_lines_bounded` |
+| `core.shell.resources` | `ShellFd`、`TempFile`、`FileLock`、`LockKind`、`SharedFd` |
+| `core.shell.builtins` | `cp`、`mv`、`rm`、`rm_rf`、`mkdir`、`mkdir_p`、`cat`、`cat_bytes`、`write`、`write_str`、`append`、`path_exists`、`is_file`、`is_dir`、`which`、`command_exists`、`temp_dir`、`temp_file` |
+| `core.shell.glob` | `glob`、`glob_with_hidden`、`glob_in`、`glob_files`、`glob_dirs` |
+| `core.shell.watch` | `WatchEvent`、`WatchFilter`、`WatchHandle`、`watch`、`watch_with`、`watch_native` |
+| `core.shell.interactive` | `input`、`input_opt`、`input_default`、`input_required`、`input_validated`、`password`、`confirm`、`confirm_default_yes`、`select`、`multi_select` |
+| `core.shell.progress` | `Progress`、`ProgressStyle`、`Spinner`、`SpinnerStop` |
+| `core.shell.signal` | `SignalGuard`、`trap`、`on_interrupt`、`on_terminate`、`cleanup_on_exit`、`with_trap`、`with_interrupt_trap`、`with_signal_ignored` |
+| `core.shell.text_utils` | `grep`、`grep_i`、`grep_v`、`grep_re`、`grep_capture`、`sed_replace`、`sed_replace_re`、`sed_each_line`、`awk_field`、`awk_field_sep`、`sort`、`uniq`、`sort_unique`、`Counts`、`wc`、`column_format`、`t_grep`、`t_sed` |
+| `core.shell.verify` | `NonEmpty<T>`、`BoundedText`、`EnvName`、`EnvValue`、`SemVerRef`、`PortNumber`、`HostName`、`DeployConfig`、`S3Bucket` |
+| `core.shell.script` | `args`、`arg`、`args_count`、`exit`、`exit_success`、`exit_failure`、`die`、`bootstrap`、`bootstrap_from_file`、`script_main` |
+| `core.shell.dsl.git` | `GitCmd`、`GitUrl`、`GitRefspec`、`GitBranch`、`ForceMode`、`GitLogFormat`、`git` |
+| `core.shell.dsl.docker` | `DockerCmd`、`DockerImage`、`DockerTag`、`PortMapping`、`VolumeMount`、`docker` |
+| `core.shell.dsl.kubectl` | `KubectlCmd<R>`、`KubeResource`、`Pod`、`Deployment`、`K8sService`、`ConfigMap`、`Secret`、`Namespace`、`KubeName`、`KubeNamespace`、`KubeOutput`、`kubectl` |
 
-| 関数 | 戻り値 | 動作 |
+## コマンド実行（`core.shell.exec`、`core.shell.command`、`core.shell.executor`） {#command-execution-core-shell-exec-core-shell-command-core-shell-executor}
+
+### コア実行関数 {#core-executor-functions}
+
+| 関数 | 戻り値型 | 振る舞い |
 | --- | --- | --- |
-| `sh(&command).await` | `ShellResult` | シェルテキストを実行し、stdout、stderr、および終了ステータスを捕捉します。ディスパッチエラーは終了コード 255 の結果を生成します。 |
-| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | シェルテキストを実行し、ディスパッチエラーを呼び出し元に返します。正常に終了した子プロセスはその終了ステータスを保持します。 |
-| `run(&program, args).await` | `Result<ShellResult, ShellError>` | 引数の `List<Text>` をプログラムに直接渡し、その出力を捕捉します。 |
+| `sh(&command).await` | `ShellResult` | `<shell> -c` 経由でコマンドテキストを実行し、stdout、stderr、終了ステータスを捕捉します。ディスパッチエラー時は終了コード `255` の合成結果を生成します。 |
+| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | `<shell> -c` 経由でコマンドテキストを実行し、ディスパッチエラーを `Result.Err` として返します。終了した子プロセスは終了ステータスを保持します（非ゼロ終了を拒否するには `.ok()?` を呼び出します）。 |
+| `run(&program, args).await` | `Result<ShellResult, ShellError>` | シェル解釈を行わずに `args: List<Text>` を渡して直接 exec します。 |
+| `sh_with_cancel(&command, &token, grace).await` | `Result<ShellResult, ShellError>` | キャンセル可能なシェル実行。`SIGTERM` を送信し、`grace`（`0` はデフォルト 5 秒）経過後に `SIGKILL` を送信します。 |
+| `run_with_cancel(&program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | 同一の猶予時間終了処理を伴うキャンセル可能な直接 exec。 |
 
-完了したプロセスを検査するには `result.code()`、`result.stdout()`、および `result.stderr()` を使用します。`result.ok()` を呼び出すと、非ゼロの終了がコマンド、ステータス、および stderr を伴う `ShellError.NonZeroExit` に変換されます。
+### `ShellResult` と `ShellError`（`core.shell.result`） {#shellresult-and-shellerror-core-shell-result}
 
-### コマンドのリトライ {#retrying-a-command}
+`ShellResult` は生の stdout および stderr バイト列を保持します（UTF-8 デコードはオプトインです）：`.stdout()`、`.text()`（トリム済み）、`.lines()`、`.stderr()`、`.bytes()`、`.code()`、`.success()`、`.is_empty()`、`.elapsed()`、`.command_text()`、`.ok()`（非ゼロ終了を `ShellError.NonZeroExit` に変換）、および stdout 行に対する `IntoIterator`。
 
-`Executor.new().sh(&command).await` および `Executor.new().run(&program, args).await` は、非ゼロ終了を含め完了した子プロセスのステータスを返します。`with_retry(policy)` を設定すると、その終了を `ShellError.NonZeroExit` として扱います。まだ試行回数が残っている間は述語がそのエラーを受け取ります。最初のディスパッチも試行回数上限に数えられます。後の試行が成功すればその出力が返されます。リトライが拒否されたか上限に達した場合は最後のエラーが返されます。
+すべての `ShellError` バリアントは公開 `command: Text` フィールド（`.command(&self) -> &Text` でも読み取り可能）を公開し、`Display`、`Debug`、`Clone`、および `Send` を実装しています：
 
-`with_timeout(duration)` は試行とバックオフ全体にまたがる単一の期限を適用します。`with_cancel(token)` は呼び出し元からのキャンセルも受け付けます。いずれもリトライ待機中に割り込むことができます。実行中のコマンドがキャンセルされると、実行器は子プロセスを停止し、`ShellError.Cancelled` を返します。
-
-別モジュールの呼び出し元は `ShellError` のバリアントを構築したり、`match` でその名前付きフィールドを束縛したりできます。すべてのバリアントは公開フィールド `command: Text` で関連コマンドを識別します。
-
-| バリアント | その他の公開フィールド |
+| `ShellError` バリアント | 追加の公開フィールド |
 | --- | --- |
 | `NonZeroExit` | `status: ExitStatus`, `stderr: Text` |
 | `SpawnFailed` | `reason: Text` |
@@ -64,13 +95,7 @@ mount core.shell.*;
 | `ParseError` | `format: Text`, `cause: Text` |
 | `Cancelled` | `reason: Text` |
 
-### ファイルシステムのグロブ展開 {#filesystem-globbing}
-
-`core.shell.glob.glob_in(base, pattern, include_hidden)` は、明示的なベースディレクトリ配下の一致する `PathBuf` 値をソート済みで返します。`glob`、`glob_files`、および `glob_dirs` はプロセスの作業ディレクトリを使用し、ドットで始まる名前を除外します。`glob_with_hidden` を使うとそれらを含めることができます。`glob_files` は通常ファイルを選択し、`glob_dirs` はディレクトリを選択します。リンクはそのターゲットの種別に一致できます。走査は実ディレクトリには入りますが、祖先へのリンクを含め、リンクを通じた下降はスキップします。無効なパターンは `ShellError.SpawnFailed` を返します。
-
-`*` は 1 つのパスコンポーネント内に留まります。末尾の `**` は区切り文字を含めて残りのパス全体を消費できます。`**/file` では、プレフィックスが 0 個以上の完全なディレクトリコンポーネントに一致します。このパターンは `file` と `src/file` に一致し、`profile` は除外します。`?` ワイルドカードは 1 バイトに一致します。
-
-## 3. タグ付きリテラルによるシェルディスパッチ {#3-tagged-literal-shell-dispatch}
+### `ShellCommand` と `sh#"..."` タグ付きリテラル（`core.shell.command`） {#shellcommand-and-sh-tagged-literals-core-shell-command}
 
 ```verum
 let passwd = sh#"awk -F: '{print $1}' /etc/passwd".run_check().await?;
@@ -79,9 +104,44 @@ let count_str = f"{users.len()}";
 let summary = sh#"echo ${count_str} users".run_check().await?;
 ```
 
-`sh#"..."` は即座に実行せず `ShellCommand` 値を構築します。実行するには `.run().await` または `.run_check().await?` を呼び出します。すべての `${expr}` 展開は `Escaper` / `ShellEscape` を通じて自動エスケープされ、埋め込まれた値は安全な単一シェルトークンとして保たれます。信頼済みシェル構文を意図的に展開する場合のみ、`unsafe` ブロック内で `$unsafe{expr}` を使用してください。
+`sh#"..."` は即座に実行することなく値セマンティクスを持つ `ShellCommand` を構築します。すべての `${expr}` 補間は `ShellEscape` を通じて自動的にエスケープされ、補間されたデータは単一の安全なシェルトークンになります。クォートなしの生の展開には `unsafe` ブロック内の `$unsafe{expr}` が必要です。
 
-## 4. 型付きパイプライン + トランスデューサ {#4-typed-pipelines-transducers}
+| `ShellCommand` のメソッド | シグネチャ | 振る舞い |
+| --- | --- | --- |
+| `new` | `fn(text: Text) -> ShellCommand` | すでにエスケープ済みのコマンドテキストをラップします |
+| `as_text` | `fn(&self) -> &Text` | 診断用に捕捉されたコマンドテキストを借用します |
+| `run` | `async fn(&self) -> ShellResult` | `sh` 経由で実行します |
+| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | `sh_check` 経由で実行します |
+| `run_with_cancel` | `async fn(&self, token: &CancellationToken, grace: Duration) -> Result<ShellResult, ShellError>` | `sh_with_cancel` 経由で実行します |
+| `run_with_timeout` | `async fn(&self, after: Duration) -> Result<ShellResult, ShellError>` | `after` 経過後に 5 秒の猶予でキャンセルします |
+| `stream_lines` | `async fn*(&self) -> Result<Text, ShellError>` | stdout 行を順次生成する非同期ジェネレータ |
+| `stream_lines_bounded` | `async fn(&self, config: StreamConfig) -> Result<LineStream, ShellError>` | バックプレッシャー対応の `LineStream` |
+| `pipe_to` | `fn(self, other: ShellCommand) -> ShellCommand` | 単一シェル呼び出し内で `self \| other` として結合します |
+| `merge_stderr` | `fn(self) -> ShellCommand` | `2>&1` を付加します |
+| `redirect_stdout` | `fn(self, path: Text) -> ShellCommand` | `> path` を付加します（`path` のエスケープは呼び出し側の責任） |
+
+### `Executor` とリトライ（`core.shell.executor`） {#executor-and-retries-core-shell-executor}
+
+`Executor` はイミュータブルなビルダーです（`new`、`with_timeout`、`with_retry`、`with_cancel`、`with_grace`、`sh`、`run`、`run_idempotent`）。リトライポリシーがない場合、`Executor.sh` および `Executor.run` は非ゼロ終了を含む完了した子プロセスのステータスを返します。`with_retry(policy)` を指定すると、試行回数が残っている間（`max_attempts` には初回試行が含まれます）、非ゼロ終了は `ShellError.NonZeroExit` に変換されて `policy.retry_on` に渡されます。
+
+`ShellRetryPolicy` コンストラクタ：`simple(max)`（1 秒〜30 秒の指数フルジッター、および `PermissionDenied` 以外のすべてをリトライ）、`on_exit_codes(max, codes)`（500 ms〜15 秒ジッター）、および `custom(max, backoff, retry_on)`。
+
+`with_timeout(duration)` は全試行とバックオフ待機を通じた 1 つの総デッドラインを強制し、`with_cancel(token)` は外部キャンセルをデッドラインと合成します。いずれかが発火するとリトライ待機に割り込み、アクティブな子プロセスを `ShellError.Cancelled` で終了させます。
+
+## シェルエスケープ（`core.shell.escape`） {#shell-escaping-core-shell-escape}
+
+`core.shell.escape` は 4 つのシェル方言にわたってシェルインジェクションを防止します：
+
+| 型 / 関数 | サーフェス | 役割 |
+| --- | --- | --- |
+| `ShellFlavour` | `Posix`、`Fish`、`Cmd`、`PowerShell`、`default_flavour()`（Linux/macOS では `Posix`、Windows では `Cmd`） | ターゲットシェルのクォート規則を選択 |
+| `ShellEscape` | `fn shell_quote(&self, flavour: ShellFlavour) -> Text` を持つプロトコル。組み込み実装：`Text`、`Int`、`Bool`、`&T`、`List<T>`（スペース結合）、`Maybe<T>`（`None` では `""`）、`ShellRaw`。 | `sh#"..."` 内の `${expr}` に要求される境界 |
+| `ShellRaw` | `ShellRaw.new(s: Text)`（`@unsafe_required`） | `$unsafe{...}` を支える逐語的・非クォートのオプトアウト |
+| `Escaper` | `quote_for(&s, flavour)`、`posix(&s)`、`posix_safe_unquoted(&s)`、`single_quote(&s)`、`fish(&s)`、`powershell(&s)`、`cmd_exe(&s)` | 方言ごとのシングルパス純粋クォート処理 |
+| `shell_join` / `shell_join_for` | `fn<T: ShellEscape>(&[T]) -> Text` / `(items, flavour)` | クォートされたトークンをスペースで結合 |
+| `validate_sh` | `fn(s: &Text) -> Bool` | シングルクォート・ダブルクォートの対応と末尾バックスラッシュを検査 |
+
+## 型付きパイプラインとトランスデューサ（`core.shell.pipeline`、`core.shell.transducer`） {#typed-pipelines-and-transducers-core-shell-pipeline-core-shell-transducer}
 
 ```verum
 let pipe = pipeline()
@@ -93,11 +153,17 @@ let pipe = pipeline()
 let result = pipe.run().await?;
 ```
 
-`pipeline()` は `Pipeline<Text, Text>` を返します。コマンドステージはシェルパイプ（`|`）で連結され、行ステージ（`with_filter`、`with_map`、`with_take`、`with_drop`、`with_transducer`）は捕捉した標準出力に対して宣言順で実行されます。`core.base.iterator.Transducer<A, B>` は `B` 上のリデューサを `A` 上のリデューサに変換します。各呼び出しでアキュムレータ型を選択できます。
+`pipeline()` は `Pipeline<Text, Text>` を返します。その `Command` ステージはシェルパイプで結合され、行ステージ（`with_map`、`with_filter`、`with_take`、`with_drop`、`with_transducer`）は捕捉された stdout に対して宣言順に実行されます。
 
-`core.shell.transducer.transduce_into(xs, transform, initial, sink)` はリストを入力順に消費します。恒等変換は各要素をシンクへ渡します。`ReduceResult.Reduced(acc)` を返すと次の要素の前に停止します。空リストはシンクを呼び出さずに初期アキュムレータを返します。
+`core.shell.transducer` は `core.base.iterator.{Reducer, ReduceResult, Transducer, StatefulTransducer}` 上のシェル向けファクトリを提供します：
 
-初期整数から要素数を数えるには、シンクとして `counter` を渡します。
+| カテゴリ | エクスポート |
+| --- | --- |
+| ステートレス演算子 | `mapping(f)`、`filtering(pred)`、`flat_mapping(f)`、`tap(f)`、`identity()` |
+| ステートフル演算子 | `taking(n)`、`dropping(n)`、`taking_while(pred)`、`dropping_while(pred)`、`dedup_consecutive()` |
+| 合成 | `compose(t1, t2)`、`compose3(t1, t2, t3)` |
+| シンク | `list_appender()`、`counter(acc, item)`、`drain(acc, item)` |
+| ドライバ | `transduce_list(xs, t)`、`transduce_into(xs, t, initial, sink)`、`transduce_stateful(xs, operation, &mut state, initial, sink)` |
 
 ```verum
 let inputs: List<Int> = [4, 8, 3];
@@ -105,147 +171,312 @@ let step: Reducer<Int, Int> = counter;
 let count = transduce_into(inputs, identity<Int>(), 70, step);  // 73
 ```
 
-`drain((), item)` は要素を解放して `ReduceResult.Continue(())` を返します。同期リデューサでは、その入力型に対して同期的なクリーンアップが必要です。
+`transduce_into` は `xs` を順に消費し、ステージまたはシンクが `ReduceResult.Reduced(acc)` を返した時点で即座に停止します。ステートフルな畳み込みには、`StatefulTransducer.new(initial_state, operation)` と `let (mut state, operation) = stage.into_parts();` を組み合わせ、`operation` と `&mut state` を `transduce_stateful` に渡してください。
 
-状態を持つ畳み込みを行う場合は、操作と呼び出し元の状態を個別に `transduce_stateful(inputs, operation, &mut state, initial, sink)` へ渡します。操作は最初の要素の前に一度だけシンクと可変状態を受け取ります。返されたリデューサは要素を順番に処理し、`Reduced` で停止します。`StatefulTransducer.new(initial_state, operation)` は格納用にこれらをペアにします。`let (mut state, operation) = stage.into_parts();` を使うと両方を値として取り出し、畳み込み後に状態を検査できます。アキュムレータが参照を保持している場合、結果が使用されている間はその参照先が生存している必要があります。
+## 型付きコマンド DSL（`git`、`docker`、`kubectl`） {#typed-command-dsls-git-docker-kubectl}
 
-## 5. 型付きコマンド DSL — `GitCmd`、`DockerCmd` {#5-typed-command-dsls-gitcmd-dockercmd}
+3 つの DSL はすべて、検証済み篩アトム（`parse(Text) -> Result<T, ShellError>`）、`.render() -> Text` / `.render_for(ShellFlavour) -> Text` クォートレンダラ、および `sh_check` 経由でレンダリングとディスパッチを行うファーストクラスの非同期実行器（`git`、`docker`、`kubectl`）を備えた代数的直和型としてコマンドをモデル化しています。
 
-`GitCmd` と `DockerCmd` は、流暢なビルダーではなく、レコードバリアントを持つ **直和型** です。サブコマンドを指定し、そのフィールドを埋めます。また、これらは実行を行いません — `render()` がクォート済みのコマンドテキストを生成し、`sh` がそれを実行します。どちらの型にも `.run()` はなく、`GitCmd.log()` や `DockerCmd.build(..)` のようなコンストラクタもありません。
+### `core.shell.dsl.git` {#core-shell-dsl-git}
+
+- **検証済みアトムと列挙型:** `GitUrl.parse`、`GitRefspec.parse`、`GitBranch.parse`、`ForceMode`（`Force`、`ForceWithLease`）、`GitLogFormat`（`Oneline`、`Short`、`Medium`、`Full`、`Custom(Text)`）。
+- **`GitCmd` バリアント:** `Clone`、`Commit`、`Log`、`Push`、`Pull`、`Checkout`、`Status`、`Add`、`Diff`。
+- **実行器:** `public async fn git(cmd: GitCmd) -> Result<ShellResult, ShellError>`。
 
 ```verum
-mount core.shell.{GitCmd, GitLogFormat, DockerCmd, DockerImage, sh};
+mount core.shell.{GitCmd, GitLogFormat, git};
 
-let cmd = GitCmd.Log {
-    format:    GitLogFormat.Oneline,   // Oneline | Short | Medium | Full | Custom(Text)
-    max_count: Maybe.None,
+let log = git(GitCmd.Log {
+    format:    GitLogFormat.Oneline,
+    max_count: Maybe.Some(20),
     author:    Maybe.Some("alice"),
     since:     Maybe.Some("1 week ago"),
     until:     Maybe.None,
     path:      Maybe.None,
-};
-let log = sh(&cmd.render()).await.ok()?;
+}).await?.ok()?;
+```
 
-let build = DockerCmd.Build {
+### `core.shell.dsl.docker` {#core-shell-dsl-docker}
+
+- **検証済みアトムとヘルパー:** `DockerImage.parse`、`DockerTag.parse`、`PortMapping.tcp(host, container)` / `udp(...)`、`VolumeMount.rw(host, container)` / `ro(...)`。
+- **`DockerCmd` バリアント:** `Build`、`Run`、`Push`、`Pull`、`Stop`、`Logs`。
+- **実行器:** `public async fn docker(cmd: DockerCmd) -> Result<ShellResult, ShellError>`。
+
+```verum
+mount core.shell.{DockerCmd, DockerImage, docker};
+mount core.io.path.PathBuf;
+
+let img = docker(DockerCmd.Build {
     context:    PathBuf.from("."),
     tag:        DockerImage.parse("myapp:latest")?,
     file:       Maybe.Some(PathBuf.from("./Dockerfile")),
     target:     Maybe.None,
     no_cache:   false,
-    build_args: [("VERSION", "1.2.3")],   // `.build_arg` ステップではなくフィールド
-};
-let img = sh(&build.render()).await.ok()?;
+    build_args: [("VERSION", "1.2.3")],
+}).await?.ok()?;
 ```
 
-この DSL の価値は **レンダリング** にあります。すべてのフィールドはホストのクォートルールを通るため（`render_for(flav)` で別の `ShellFlavour` を選択可能）、スペースやクォートを含むブランチ名やタグが引数から脱出することはありません。各バリアントのフィールドは型付きのフラグまたはオペランドに対応しており、スペルミスの名前はコンパイルエラーとして検出されます。
+### `core.shell.dsl.kubectl` {#core-shell-dsl-kubectl}
 
-## 6. CBGR 管理リソース {#6-cbgr-managed-resources}
+`KubectlCmd<R: KubeResource>` は `KubeResource` を実装するマーカー型によってコマンドをパラメータ化します：
 
-`ShellFd`、`TempFile`、`FileLock`、`SharedFd` はそれぞれの OS ハンドルを所有し、スコープ終了時のドロップで自動的に解放（`close`、`unlink`、アドバイザリロック解除）するため、`defer` の定型句は不要です。
+| マーカー型 | `resource_name()` | `supports_logs()` | `supports_exec()` |
+| --- | --- | --- | --- |
+| `Pod` | `"pods"` | `true` | `true` |
+| `Deployment` | `"deployments"` | `true` | `false` |
+| `K8sService` | `"services"` | `false` | `false` |
+| `ConfigMap` | `"configmaps"` | `false` | `false` |
+| `Secret` | `"secrets"` | `false` | `false` |
+| `Namespace` | `"namespaces"` | `false` | `false` |
+
+- **検証済みアトムと列挙型:** `KubeName.parse`（DNS-1123 ラベル、63 文字以下）、`KubeNamespace.parse`、`KubeOutput`（`Wide`、`Json`、`Yaml`、`Name`、`Custom(Text)`）。
+- **`KubectlCmd<R>` バリアント:** `Apply`、`Get`、`Describe`、`Delete`、`Logs`、`Exec`、`RolloutStatus`、`PortForward`。`supports_logs()` / `supports_exec()` が `false` であるリソースマーカーに対して `Logs` または `Exec` 上で `render` を呼び出すとパニックします。
+- **実行器:** `public async fn kubectl<R: KubeResource>(cmd: KubectlCmd<R>) -> Result<ShellResult, ShellError>`。
+
+```verum
+mount core.shell.{KubectlCmd, KubeNamespace, KubeOutput, Pod, kubectl};
+
+let pods = kubectl<Pod>(KubectlCmd.Get {
+    name:           Maybe.None,
+    namespace:      Maybe.Some(KubeNamespace.parse("prod")?),
+    output:         KubeOutput.Wide,
+    all_namespaces: false,
+}).await?.ok()?;
+```
+
+## 純粋組み込み関数とファイルシステムユーティリティ（`builtins`、`glob`、`watch`） {#pure-built-ins-and-filesystem-utilities-builtins-glob-watch}
+
+### 組み込みファイルおよび PATH 操作（`core.shell.builtins`） {#built-in-file-and-path-operations-core-shell-builtins}
+
+`core.io.fs` と `core.base.env` 上の純粋 Verum 実装により、サブプロセスを生成することなく統一された `Result<..., ShellError>` エラーを返します：
+
+| グループ | 関数 |
+| --- | --- |
+| コピー / 移動 / 削除 | `cp(from, to) -> Result<Int, ShellError>`、`mv(from, to)`（ボリューム跨ぎ時はコピー＋削除へフォールバック）、`rm(path)`、`rm_rf(path)`（パスがすでに存在しない場合も成功） |
+| ディレクトリ | `mkdir(path)`、`mkdir_p(path)` |
+| 読み取り / 書き込み | `cat(path) -> Result<Text, ShellError>`、`cat_bytes(path) -> Result<List<Byte>, ShellError>`、`write(path, &[Byte])`、`write_str(path, &Text)`、`append(path, &[Byte])` |
+| クエリと PATH | `path_exists(path)`、`is_file(path)`、`is_dir(path)`、`which(&program) -> Maybe<PathBuf>`（Windows では `.exe`/`.cmd`/`.bat` も検査）、`command_exists(&program)` |
+| 一時ヘルパー | `temp_dir() -> PathBuf`、`temp_file() -> Result<TempFile, ShellError>` |
+
+### ファイルシステム glob（`core.shell.glob`） {#filesystem-globbing-core-shell-glob}
+
+`glob_in(base, pattern, include_hidden)` は明示的なベースディレクトリ配下で辞書式順にソートされた `PathBuf` 値を返します。`glob`、`glob_files`、`glob_dirs`、および `glob_with_hidden` はプロセスの作業ディレクトリから動作します。`*` は単一のパスコンポーネント内に留まり、`**` はセパレータを跨ぎ、`?` は非セパレータ 1 バイトに一致し、`[abc]`/`[!abc]` は文字クラスに一致します。走査は実ディレクトリには入りますがシンボリックリンク経由の降下はスキップします。不正なパターンは `ShellError.SpawnFailed` を返します。
+
+### パスの監視（`core.shell.watch`） {#watching-paths-core-shell-watch}
+
+`watch(pattern)` は現在のディレクトリを 200 ms ごとにポーリングします。`watch_with(pattern, interval, filter)` は間隔と `WatchFilter`（`default()` は 100 ms デバウンス付きで初期一致をスキップ；`with_initial`、`with_debounce`、`with_pattern`）を設定します。`WatchEvent` には 4 つのバリアントがあります：`Created { path }`、`Modified { path, prev_mtime, new_mtime }`、`Deleted { path }`、`Renamed { path }`（すべて `.path()` を公開）。
+
+アクティブな `AsyncRuntime` 内でウォッチャを開始し、`handle.receiver.recv_fut().await` または `handle.for_each(f).await` 経由でイベントを読み取り、`handle.job.kill().await` 経由で停止します。macOS では、`watch_native(pattern)` は `kqueue` を使用します（初期一致パスを購読し、`Modified` は `Maybe.None` タイムスタンプを運びます）。Linux ではネイティブ inotify のコンパイルは現在失敗し、Windows では `watch_native` はポーリングにフォールバックします。
+
+## 純粋テキストユーティリティ（`core.shell.text_utils`） {#pure-text-utilities-core-shell-textutils}
+
+`grep`、`sed`、`awk`、`sort`、`uniq`、および `wc` をサブプロセス生成なしで置き換えるプロセス内純粋代替群：
+
+| 関数 / 型 | シグネチャ | 振る舞い |
+| --- | --- | --- |
+| `grep` / `grep_i` / `grep_v` | `(&Text, &List<Text>) -> List<Text>` | 完全部分文字列、大文字・小文字無視、または反転行フィルタ |
+| `grep_re` / `grep_capture` | `(&Regex, &List<Text>) -> List<Text>` | 正規表現行フィルタ / 一致行ごとの最初の一致抽出 |
+| `sed_replace` / `sed_replace_re` | `(&Text, pattern/rx, &Text) -> Text` | リテラルまたは正規表現置換（`$1`、`$2` 後方参照をサポート） |
+| `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | 行ごとのリテラル置換 |
+| `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | 空白または明示的セパレータによる 0 始まりフィールド抽出（欠落時は `""`） |
+| `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | 辞書式ソートおよび連続重複除去 |
+| `wc` / `Counts` | `(&Text) -> Counts { lines, words, bytes }` | 行数、単語数、バイト数のカウント |
+| `column_format` | `(&List<List<Text>>) -> Text` | 自動幅スペースパディング表形式フォーマッタ |
+| `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | パイプライン互換のトランスデューサラッパー |
+
+## CBGR 管理リソース（`core.shell.resources`） {#cbgr-managed-resources-core-shell-resources}
+
+`ShellFd`、`TempFile`、および `FileLock` はドロップ時に OS ハンドルを自動的に解放する `affine` 型です。`SharedFd` は非同期タスク間での参照カウント共有を提供します。
+
+| 型 | 主な API | ドロップ時の振る舞い |
+| --- | --- | --- |
+| `ShellFd` | `from_file(File)`、`unsafe from_raw(Int)`、`as_raw()`、`close()`、`is_closed()` | 基盤となる `File` 記述子を閉じます |
+| `TempFile` | `new()`、`new_in(&PathBuf)`、`path()`、`file()`、`persist() -> PathBuf` | 永続化されていない限りハンドルを閉じてファイルを unlink します |
+| `FileLock` | `lock_exclusive(&Path)`、`lock_shared(&Path)`、`try_lock_exclusive(&Path) -> Result<Maybe<FileLock>, ShellError>`、`release()`、`LockKind`（`Shared`、`Exclusive`） | アドバイザリファイル全体ロックを解放してファイルを閉じます |
+| `SharedFd` | `new(ShellFd)`、`clone()`、`as_raw()`、`is_unique()` | 最後のクローンがドロップされたときに記述子を閉じます |
 
 ```verum
 {
     let lock: FileLock = FileLock.lock_exclusive(&Path.from_str("/var/lock/myapp"))?;
-    // `lock` の生存期間中は排他ロックを保持
     do_critical_work();
-}  // ここでロックは自動的に解放されます
+}  // ここでアドバイザリロックが自動的に解放される
 ```
 
-## 7. シェル権限 {#7-shell-permissions}
+## コンテキスト、権限、および `MockLayer`（`context`、`permissions`） {#context-permissions-and-mocklayer-context-permissions}
 
-`PermissionSet` は、プログラムの起動、パスの読み書き、ホストへの接続、および環境変数へのアクセスに対する個別のルールを保持します。`PermissionSet.deny_all()` でポリシーを構築し、必要な各ケイパビリティを有効にします。各 `with_*` メソッドはそのケイパビリティの許可リストを置き換えます。空のリストはそのケイパビリティに対するすべての要求を拒否します。
+### `ShellContext` と自由ヘルパー（`core.shell.context`） {#shellcontext-and-free-helpers-core-shell-context}
+
+`ShellContext` は作業ディレクトリ、追加的環境変数上書き、シェル方言、シェルバイナリ、`PermissionSet`、任意の `MockLayer`、`verbose`、および `dry_run` をカプセル化します：
+
+- **コンストラクタ:** `ShellContext.default()`、`ShellContext.for_tests()`（厳格な空モック + `PermissionSet.deny_all()`）、`ShellContext.at(path)`、`ShellContext.mock(responses)`、`ShellContext.lenient_mock(responses)`。
+- **チェーン可能なビルダー:** `with_cwd`、`with_env`、`with_flavour`、`with_shell`、`with_permissions`、`with_verbose`、`with_dry_run`。
+- **解決ヘルパー:** `effective_cwd() -> Maybe<Text>`、`configure_command(&mut Command)`、`resolve_shell() -> Text`、`shell_command_flag() -> Text`。
+- **自由ヘルパー:** `cwd() -> Maybe<Text>`、`cd(path: &Text) -> ShellContext`、`set_env(key: &Text, value: &Text) -> ShellContext`。
+
+:::note{title="現在の ShellContext 実行配線"}
+`core.shell.exec` は現在内部で `ShellContext.default()` を呼び出してコンテキストを解決しており、`cd` / `set_env` / `cwd` も同様に `ShellContext.default()` から構築します。カスタムの `provide ShellContext = ctx;` スコーピングはまだ `sh()`、`sh_check()`、または `run()` をインターセプトしません。
+:::
+
+### シェル権限（`core.shell.permissions`） {#shell-permissions-core-shell-permissions}
+
+`PermissionSet` は `PermissionKind` 直和型（`Run`、`FsRead`、`FsWrite`、`Net`、`Env`）と並んで独立した任意の許可リスト（`run`、`fs_read`、`fs_write`、`net`、`env`）を保持します。`PermissionSet.deny_all()` から始めて `with_run`、`with_fs_read`、`with_fs_write`、`with_net`、および `with_env` でケイパビリティを有効にするか、`PermissionSet.unrestricted()` を使用してください。
 
 ```verum
 mount core.shell.context.PermissionSet;
 
 fn main() {
     let policy = PermissionSet.deny_all().with_env(["REGION"]).with_run(["build"]);
-    assert(policy.check_env("REGION").is_ok());
-    assert(policy.check_env("MODE").is_err());
-    assert(policy.check_run("/tools/build").is_ok());
+    assert(policy.check_env(&"REGION").is_ok());
+    assert(policy.check_env(&"MODE").is_err());
+    assert(policy.check_run(&"/tools/build").is_ok());
 }
 ```
 
-ポリシーは `ShellContext.with_permissions` に渡します。コマンドランナーはプロセスを生成する前にプログラムを検査し、検査に失敗すると `ShellError.PermissionDenied` を返します。プログラムルールは完全一致のコマンドまたはベース名を受け入れます。環境変数ルールは変数名の完全一致で照合します。
+- `check_run` はプログラムの完全パスまたはそのベース名に一致します。
+- `check_fs_read` / `check_fs_write` は字句的に正規化された絶対パスをリテラルディレクトリ（子孫を含む）または glob パターンと比較します。
+- `check_net(host, port)` は完全ホスト名、ワイルドカードドメイン（`*.example.invalid:443`）、および IPv4/IPv6 CIDR（`[::1]:22`）に一致します。ポート `0` はホストのみの検査を要求します。
+- `check_env` は完全な変数名に一致します。
+- `parse_frontmatter(source)` は `// !@permission(...)` ディレクティブを `deny_all()` ベースライン上にパースします（ディレクティブが存在しない場合は `unrestricted()` を返します）。
 
-パスルールには `with_fs_read` と `with_fs_write` を使用します。この 2 つの検査は字句的正規化後の絶対パスを比較します。リテラルディレクトリはその配下を包含します。`/project/out/*.log` のようなグロブパターンは一致するパスを選択します。呼び出し元がそのパスを使用する際、シンボリックリンクはファイルシステムによって解決されます。
+### `MockLayer` — テスト可能なシェルスクリプト {#8-mocklayer-testable-shell-scripts}
 
-`with_net` は完全一致ホスト、ワイルドカードドメイン、および IPv4 または IPv6 ネットワークに使用します。`*.example.invalid:443` や `[::1]:22` のようにポートを付加してルールを制限できます。ポート 0 を渡した呼び出し元はホストのみの検査を要求します。
-
-`core.shell.permissions.parse_frontmatter` は `// !@permission(...)` ディレクティブを読み取り、deny-all ポリシーから始めて列挙された許可を収集します。ディレクティブのないスクリプトには `PermissionSet.unrestricted()` が与えられます。Tier 0 と Tier 1 AOT にわたり CLI が強制するスクリプト権限には、`// /// script` TOML の `permissions = [...]` フロントマターと `verum run --allow` / `--deny-all` を使用してください（[スクリプトモード](../getting-started/script-mode.md#frontmatter) を参照）。
-
-## 8. MockLayer — テスト可能なシェルスクリプト {#8-mocklayer-testable-shell-scripts}
-
-モックレイヤーは `MockResponse` のリストから構築され、静的コンストラクタによって `ShellContext` へ渡されます — チェーン可能な `.mock(pattern, output)` ビルダーはありません。
+`MockResponse.success(pattern, stdout)` および `MockResponse.failure(pattern, stderr, code)` を用いて、`MockResponse` 値のリストからモックコンテキストを構築します：
 
 ```verum
 mount core.shell.context.{ShellContext, MockResponse};
 
 let ctx = ShellContext.mock([
-    MockResponse.success("git status".into(),
-                         "On branch main\nnothing to commit\n".into()),
-    MockResponse.success("docker ps".into(), "".into()),
+    MockResponse.success("git status", "On branch main\nnothing to commit\n"),
+    MockResponse.success("docker ps", ""),
 ]);
 ```
 
-コンストラクタは `MockResponse.success(pattern, stdout)` と `MockResponse.failure(pattern, stderr, code)` の 2 つです。パターンは最初に完全一致で照合され、次に部分文字列で照合されます。`"*"` はキャッチオールです。`ShellContext.lenient_mock([..])` は `strict_no_match` をオフにした同じ構成であり、一致しないコマンドは例外を送出せずに実際のシェルへフォールスルーします。
+`MockLayer.new(responses)` は厳格です（`strict_no_match = true` であり、一致しないコマンドで `ShellError.SpawnFailed` を発生させます）。`MockLayer.lenient(responses)` / `ShellContext.lenient_mock(...)` はミス時にフォールスルーします。マッチングでは最初に完全一致コマンド、次に部分文字列包含、最後に `"*"` ワイルドカードを確認します。`recorded_calls()` はディスパッチされたコマンドのログを返します。
 
 :::caution{title="コンテキストシステムにはまだ接続されていません"}
-`provide ShellContext = ctx;` はまだ `sh()` / `sh_check()` に到達しません。どちらも内部的に `ShellContext.default()` を呼び出してコンテキストを解決しているため（`core/shell/exec.vr`）、provide されたモックコンテキストは構築された後で無視され、コマンドは実際にスポーンされます。
-
-`vcs/specs/L2-standard/shell/mock_context_integration.vr` も自身のコメントで同じことを述べており、まさにその理由から `typecheck-pass` 仕様となっています。つまり、出荷済みの構築サーフェスを固定するものであり、未出荷のディスパッチを主張するものではありません。
-
-その接続が実装されるまでは、明示的に渡す `ShellContext` を通じてモックレイヤーを使用し、`ShellResult` から `.stdout()`、`.text()`、`.lines()`、`.code()`、`.success()` で結果を読み取ってください。
+`core.shell.exec` は現在内部で `ShellContext.default()` を解決するため、`provide ShellContext = ctx;` はまだ `sh()` や `sh_check()` をインターセプトしません。コンテキストディスパッチ配線が実装されるまでは、テスト内で `MockLayer.dispatch(&cmd)` を明示的に構築・呼び出し、`ShellResult` アクセサを通じて結果を検査してください。
 :::
 
-## 9. バックグラウンドジョブ {#9-background-jobs}
+## バックグラウンドジョブとストリーミング（`jobs`、`stream`） {#background-jobs-and-streaming-jobs-stream}
 
-実行中の非同期タスク内で `background(command)` または `background_with_grace(command, grace)` を呼び出します。ジョブはコマンドテキストの所有権を取得し、即座に `JobHandle` を返します。送信されたコマンドを検査するには `command()` を、状態を確認するには `is_finished()` を使用します。
+### バックグラウンドジョブ（`core.shell.jobs`） {#background-jobs-core-shell-jobs}
+
+アクティブな非同期タスク内で `background(command)` または `background_with_grace(command, grace)` を呼び出し、`JobHandle`（`command()`、`is_finished()`、`wait() -> JobWait`、`kill() -> JobWait`）を取得します。`wait()` と `kill()` はどちらもハンドルを消費します。`JobWait` を await すると `Result<ShellResult, ShellError>` が返されます。
+
+| オーケストレータ | シグネチャ | セマンティクス |
+| --- | --- | --- |
+| `wait_all` | `async fn(List<JobHandle>) -> List<Result<ShellResult, ShellError>>` | 入力順ですべてのハンドルを await |
+| `parallel` | `async fn(List<Text>) -> List<Result<ShellResult, ShellError>>` | すべてのコマンドを並行実行；エラーは兄弟を中断しない |
+| `parallel_bounded` | `async fn(List<Text>, max_in_flight: Int) -> List<Result<ShellResult, ShellError>>` | `max_in_flight > 0` のとき同時実行コマンド数を制限 |
+| `fail_fast` | `async fn(List<Text>) -> Result<List<ShellResult>, ShellError>` | 最初のエラーまたは非ゼロ終了時にピアをキャンセル；最初のエラーを返す前にクリーンアップを待機 |
+| `fanout` | `async fn(List<Text>, NurseryErrorBehavior) -> Result<List<Result<ShellResult, ShellError>>, ShellError>` | 構造化されたナーサリー実行；非ゼロ終了は項目ごとの `NonZeroExit` へマッピング |
+
+### 有界行ストリーミング（`core.shell.stream`） {#bounded-line-streaming-core-shell-stream}
+
+`stream_lines_bounded(&command, config).await` は `LineStream`（`receiver: Receiver<Result<Text, ShellError>>`、`job: JobHandle`、メソッド `collect()` と `for_each(f)`）を返します。`StreamConfig.default()` は `buffer = 256`、`on_overflow = OverflowPolicy.Block`、`read_chunk = 8192`、`max_memory = 16 MiB` を設定します。プリセット `StreamConfig.lossy(cap)`（`DropOldest`）および `StreamConfig.sampled(cap, interval)`（`Sample(interval)`）、さらに `OverflowPolicy.DropNewest` と `OverflowPolicy.Coalesce(fn(Text, Text) -> Text)` がバックプレッシャーを制御します。`stream_lines(&command)` はこれを `max_memory = 0` の非同期ジェネレータとしてラップします。
+
+## 対話プロンプト、プログレス、およびシグナル（`interactive`、`progress`、`signal`） {#interactive-prompts-progress-and-signals-interactive-progress-signal}
+
+### 対話プロンプト（`core.shell.interactive`） {#interactive-prompts-core-shell-interactive}
+
+| 関数 | シグネチャ | 振る舞い |
+| --- | --- | --- |
+| `input` / `input_opt` | `(&Text) -> Text` / `(&Text) -> Maybe<Text>` | プロンプトを表示して 1 行読み取ります（`input_opt` は EOF 時に `Maybe.None` を返します） |
+| `input_default` | `(&Text, &Text) -> Text` | 空入力時に `default` を返します |
+| `input_required` | `(&Text) -> Text` | 非空になるまで再プロンプトします |
+| `input_validated<T>` | `(&Text, fn(Text) -> Result<T, Text>) -> T` | バリデータが `Result.Ok` を返すまで `× <msg>` を出力して再プロンプトします |
+| `password` | `(&Text) -> Text` | パスワード行を読み取ります（プラットフォームのエコー無効化シムは現在ノーオペレーションであるため、端末エコー組み込み関数が接続されるまで入力はエコー表示されます） |
+| `confirm` / `confirm_default_yes` | `(&Text) -> Bool` | `[y/N]`（デフォルト `false`）または `[Y/n]`（デフォルト `true`） |
+| `select<T: Clone>` / `multi_select` | `(&Text, &[(Text, T)]) -> T` / `(&Text, &[Text]) -> List<Int>` | 番号付きメニュー選択（表示は 1 始まり；`multi_select` は 0 始まりのインデックスを返します） |
+
+### プログレスバーとスピナー（`core.shell.progress`） {#progress-bars-and-spinners-core-shell-progress}
+
+- `Progress`（`@must_consume`、`Drop` を実装）：`Progress.new(label, total)`、`.with_style(ProgressStyle)`（`Bar`、`Bar2`、`Counter`、`Percent`）、`.advance()`、`.set(current)`、`.done(message)`。キャリッジリターン経由で経過時間と ETA を描画します。
+- `Spinner`（`@must_consume`、`Drop` を実装）：`Spinner.start(label)` は `SpinnerFrames.dots()` を用いて現在のランタイム上で非同期アニメーションをスポーンします。`.stop(message) -> SpinnerStop` はタスクをキャンセルし、行をクリアして最終メッセージを出力する `Future` を返します。
+
+### シグナルトラップ（`core.shell.signal`） {#signal-traps-core-shell-signal}
+
+| 項目 | シグネチャ | 振る舞い |
+| --- | --- | --- |
+| `trap` | `fn(sig: Signal, handler: fn()) -> Result<(), SignalError>` | 環境捕捉のないプロセスシグナルハンドラを設定します |
+| `on_interrupt` / `on_terminate` | `fn(handler: fn()) -> Result<(), SignalError>` | `Signal.Int` / `Signal.Term` に対するハンドラを設定します |
+| `cleanup_on_exit` | `fn(handler: fn()) -> Result<(), SignalError>` | `Int`、`Term`、および `Hup` に `handler` を登録します |
+| `with_trap<T>` / `with_interrupt_trap<T>` | `fn([sig,] handler: fn(), body: fn() -> T) -> T` | `SignalGuard` による RAII 復元を伴うスコープ付きインストール |
+| `with_signal_ignored<T>` | `fn(sig: Signal, body: fn() -> T) -> T` | `body` の実行中 `sig` を無視し、その後設定を元に戻します |
+| `SignalGuard` | `affine`、`@must_consume`；`install(sig, handler) -> Result<SignalGuard, SignalError>`、`release(self)` | `release()` または `Drop` 時に以前の OS シグナル設定を復元します |
+
+## 篩型付きスクリプト設定（`core.shell.verify`） {#refinement-typed-script-configuration-core-shell-verify}
+
+`core.shell.verify` は不正な入力を `ShellError.SpawnFailed` で拒否するパース済み設定アトムを提供します：
+
+| 型 | 検証契約 | アクセサ |
+| --- | --- | --- |
+| `NonEmpty<T>` | `new(head)` / `from_list(xs)` — 少なくとも 1 要素を要求 | `len()`、`first()`、`into_list()` |
+| `BoundedText` | `parse(value, min, max)` — `min <= len <= max` を検査；`ShellEscape` を実装 | `as_text()` |
+| `EnvName` | `parse(s)` — `^[A-Za-z_][A-Za-z0-9_]*$` に一致 | `as_text()` |
+| `EnvValue` | `parse(s)` — 埋め込まれた NUL（`\0`）バイトを拒否 | `as_text()` |
+| `SemVerRef` | `parse(s)` — セマンティックバージョン文字列 | `as_text()` |
+| `PortNumber` | `parse(n)` — `1..=65535` の整数 | `as_int()` |
+| `HostName` | `parse(s)` — RFC-1123 ホスト名、253 文字以下 | `as_text()` |
+| `S3Bucket` | `parse(s)` — 3〜63 文字の小文字・数字・ドット・ハイフン、`..` なし | `as_text()` |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout_sec)` — `KubeName`、`SemVerRef`、`KubeNamespace`、`.yaml`/`.yml` パス、および `PortNumber` を結合 | レコードフィールド |
+
+## スクリプトヘルパー（`core.shell.script`） {#script}
+
+`#!/usr/bin/env verum` スタンドアロンシェルスクリプト向けのワンストップユーティリティ群：
+
+| 関数 | シグネチャ | 振る舞い |
+| --- | --- | --- |
+| `args` | `fn() -> List<Text>` | ユーザー指定の CLI 引数（`argv[0]` を除く）を返します |
+| `arg` | `fn(n: Int) -> Maybe<Text>` | `n` 番目のユーザー引数（0 始まり）を返します |
+| `args_count` | `fn() -> Int` | ユーザー引数の個数 |
+| `exit` / `exit_success` / `exit_failure` | `fn(code: Int) -> !` / `fn() -> !` | `code`、`0`、または `1` で即座に終了します |
+| `die` | `fn(msg: &Text, code: Int) -> !` | `msg` を stderr に出力し、`code` で終了します |
+| `bootstrap` | `fn(source: &Text) -> Result<ShellContext, ShellError>` | `// !@permission(...)` フロントマターを `ShellContext` へパースします |
+| `bootstrap_from_file` | `fn(path: &Path) -> Result<ShellContext, ShellError>` | `path` を読み取り `bootstrap` を呼び出します |
+| `script_main` | `async fn(body_outcome: Result<(), ShellError>) -> !` | `Result.Ok(())` で `0` 終了、`Result.Err` で stderr に `error: ...` を出力し `1` 終了します |
 
 ```verum
-mount core.shell.jobs.{JobWait, background_with_grace};
-mount core.time.duration.Duration;
+mount core.shell.script.{arg, die, script_main};
+mount core.shell.{sh_check, ShellError};
 
-fn start_background(command: Text, grace: Duration, cancel: Bool) -> JobWait {
-    let job = background_with_grace(command, grace);
-    if cancel { job.kill() } else { job.wait() }
+async fn run_task() -> Result<(), ShellError> {
+    let target = match arg(0) {
+        Maybe.Some(t) => t,
+        Maybe.None => die(&"usage: deploy.vr <environment>", 2),
+    };
+    let out = sh#"echo Deploying to ${target}".run_check().await?.ok()?;
+    print(f"{out.stdout()}");
+    Result.Ok(())
+}
+
+async fn main() {
+    script_main(run_task().await).await;
 }
 ```
 
-`wait()` と `kill()` はどちらもハンドルを消費し、`JobWait` フューチャーを返します。これを await すると `Result<ShellResult, ShellError>` が得られます。通常終了では非ゼロコードを含めプロセスの終了コードが stdout および stderr とともに保持されます。キャンセルは要求時に効力を発します。実行中のプロセスには、ランタイムが強制終了して回収する前に終了するための指定された猶予期間が与えられます。
+## ステータス {#status}
 
-`parallel(commands).await` は各コマンドの結果を入力順で返します。`parallel_bounded(commands, limit).await` は、制限が正の値である場合に最大 `limit` 個のコマンドを同時実行します。どちらも完了した各プロセスの終了ステータスを保持します。
+| サブモジュール | ステータス | 適合性スイート |
+| --- | --- | --- |
+| `core.shell.escape` | **partial** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape)（`ShellFlavour` と `default_flavour` をカバー；`Escaper` 文字イテレーションメソッドは個別にテスト） |
+| `core.shell.result` | **regression-only** | [core-tests/shell/result](https://github.com/verum-lang/verum/tree/main/core-tests/shell/result) |
+| `core.shell.builtins` | **unverified** | [core-tests/shell/builtins](https://github.com/verum-lang/verum/tree/main/core-tests/shell/builtins) |
+| `core.shell.executor` | **unverified** | [core-tests/shell/executor](https://github.com/verum-lang/verum/tree/main/core-tests/shell/executor) |
+| `core.shell.jobs` | **unverified** | [core-tests/shell/jobs](https://github.com/verum-lang/verum/tree/main/core-tests/shell/jobs) |
+| `core.shell.stream` | **unverified** | [core-tests/shell/stream](https://github.com/verum-lang/verum/tree/main/core-tests/shell/stream) |
+| `core.shell.text_utils` | **unverified** | [core-tests/shell/text_utils](https://github.com/verum-lang/verum/tree/main/core-tests/shell/text_utils) |
+| `core.shell.dsl.git` | **unverified** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
+| `core.shell.dsl.docker` | **unverified** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
+| `core.shell.dsl.kubectl` | **unverified** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
+| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `pipeline`, `progress`, `resources`, `script`, `signal`, `transducer`, `verify`, `watch` | **unverified** | 独立したスイートディレクトリはまだありません |
 
-`fail_fast(commands).await` は成功結果を入力順で返します。あるコマンドが失敗した時点で先行コマンドがまだ実行中である場合、グループはピアをキャンセルし、クリーンアップを待ってから最初に観測されたエラーを返します。非ゼロ終了は元のステータスと stderr を伴う `ShellError.NonZeroExit` を返します。
+## 関連項目 {#see-also}
 
-`fanout(commands, NurseryErrorBehavior.WaitAll).await` は nursery 内でコマンドを実行し、入力ごとに 1 つの結果を返します。失敗終了したコマンドはその位置に `ShellError.NonZeroExit` を格納します。nursery 自身のタスク失敗は外側の `Result` を通じて報告されます。
-
-## 10. ストリーミング — 境界付き行リーダー {#10-streaming-bounded-line-readers}
-
-アクティブな `AsyncRuntime` から `core.shell.stream.stream_lines_bounded(&command, config).await` を呼び出します。これはシェルコマンドを起動し、`Result<LineStream, ShellError>` を返します。レシーバは stdout の行を UTF-8 として生成します。行末記号は除去され、最終行は EOF で終端できます。不正な UTF-8 はコマンドを伴う `ShellError.SpawnFailed` を生成します。
-
-`StreamConfig.default()` は最大 256 行をバッファリングし、1 回に最大 8192 バイトを読み取り、行末記号を含め合計 stdout を 16 MiB に制限します。バッファが満杯になるとプロデューサは待機します。`StreamConfig.lossy(capacity)` は満杯時に最も古いバッファリング済み行を破棄します。`StreamConfig.sampled(capacity, interval)` は最初の行とその後 `interval` 位置ごとの 1 行を保持します。容量と間隔は正の値でなければなりません。
-
-`stream.collect().await` は `LineStream` を `Result<List<Text>, ShellError>` にドレインします。コマンドの終了ステータスを得るには `stream.job.wait()` を await します。`stream_lines(&command)` 非同期ジェネレータは境界付きプリフェッチを使用し、合計バイト数の制限はありません。
-
-### パスの監視 {#watching-paths}
-
-`core.shell.watch.watch(pattern)` はカレントディレクトリを 200 ms ごとにポーリングします。間隔を変更したり `WatchFilter` を設定したりするには `watch_with(pattern, interval, filter)` を使用します。プライマリグロブおよび任意のフィルターパターンは監視対象ディレクトリからの相対パスに一致します。グロブ内のコンポーネント区切りには `/` を使用します。
-
-`WatchFilter.default()` は既存パスをスキップし、100 ms のデバウンスウィンドウを使用します。`with_initial(true)` は既存の一致を `Created` として報告します。`with_pattern(pattern)` は一致をさらに絞り込みます。`with_debounce(window)` はウィンドウの期限切れ時点またはその直後の最初のスキャンで正味の変化を公開します。そのスキャンより前に元に戻った変更はイベントを生成しません。ウィンドウ 0 は変更を観測したスキャン時に公開します。ポーリングは更新時刻を 1 秒精度で比較します。
-
-ウォッチャーはアクティブな `AsyncRuntime` 内で開始します。macOS では `watch_native(pattern)` が kqueue を使用して起動時に一致したパスを購読します。ネイティブのリネームは OS が報告したパスを保持します。ネイティブの変更は両方のタイムスタンプに `Maybe.None` を保持します。ポーリングの変更は前回と現在の Unix タイムスタンプを持つ `Maybe.Some` を保持します。
-
-イベントの読み取りには `handle.receiver.recv_fut().await` を使用します。`handle.job.kill()` を await するとキャンセルが要求され、ワーカーの停止後に `ShellError.Cancelled` が返されます。ワーカーが終了するとイベントレシーバは閉じます。登録エラーまたはファイルシステムエラーを観測するには `handle.job.wait()` を await します。
-
-Linux ネイティブバックエンドは inotify を選択しますが、現在コンパイルに失敗します。Windows では `watch_native` はポーリングウォッチャーにフォールバックし、ネイティブの Windows ディレクトリ検索ハンドルとファイル情報クエリに基づく `core.io.fs.read_dir` および `core.io.fs.metadata` を使用します。
-
-## 11. 相互参照 {#11-cross-references}
-
-- [Cookbook → CLI ツール](../cookbook/cli-tool.md) — `core.shell` を用いた完全な CLI アプリの構築。
-- [Cookbook → シェルスクリプト](../cookbook/shell-scripting.md) — `core.shell` レシピ集。
-- [Tutorials → CLI ツール](../tutorials/cli-tool.md) — ガイド付きウォークスルー。
-- [Stdlib → io](./io.md) — ファイル I/O の基盤。
-- [Stdlib → context](./context.md) — `ShellContext` 用の DI 機構。
-- [Language → コンテキストシステム](../language/context-system.md) — 基盤となる言語サーフェス。
-- [Architecture-types → Capability](../architecture-types/primitives/capability.md) — `PermissionSet` に対応するアーキテクチャ概念。
+- [クックブック: シェルスクリプティング](../cookbook/shell-scripting.md) — 実践的な `core.shell` レシピ集。
+- [クックブック: CLI ツールの構築](../cookbook/cli-tool.md) — `core.cli` と `core.shell` の組み合わせ。
+- [スクリプトモード](../getting-started/script-mode.md) — スタンドアロンスクリプト、シバン、および CLI `--allow` サンドボックス化。
+- [`core.cli`](./cli.md) — 宣言的 CLI 引数パースと検証。
+- [`core.script`](./script.md) — ホスト Verum プログラム内への Verum スクリプトの埋め込み。
+- [`core.io`](./io.md) — 基盤となるファイルおよびプロセスプリミティブ。
+- [`core.context`](./context.md) — `ShellContext` 向けの依存性注入基盤。

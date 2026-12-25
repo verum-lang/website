@@ -4,8 +4,10 @@ title: Рецепти компонування
 description: Поширені шаблони компонування за допомогою TermLayout, FlexLayout і GridLayout.
 locale: "uk"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "d3ad7c06087765f5"
+canonicalSha256: "8259931366f80c6f"
 slug: "/uk/docs/stdlib/term/guides/layout-guide"
+status: unverified
+status_detail: "Посібник із рецептів компонування в core.term.layout; core-tests/term/layout/constraint має часткове покриття, тоді як набори тестів rect, flex та grid залишаються неперевіреними."
 ---
 
 # Рецепти компонування {#layout-recipes}

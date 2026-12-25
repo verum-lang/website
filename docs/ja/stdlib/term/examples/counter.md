@@ -4,8 +4,10 @@ title: カウンタ
 description: "TEA の「Hello World」— 対話型のインクリメントカウンタ。"
 locale: "ja"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "60404df3b528cc8d"
+canonicalSha256: "ce52bacf023a2073"
 slug: "/ja/docs/stdlib/term/examples/counter"
+status: unverified
+status_detail: "core.term.app と core.term.widget を使用したウォークスルー例です。INVENTORY.md では Layer 5 および Layer 6 適合性スイートが未検証のままとなっています。"
 ---
 
 # カウンタ {#counter}

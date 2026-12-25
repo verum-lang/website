@@ -4,8 +4,10 @@ title: Архитектура
 description: Семиуровневая архитектура TUI-фреймворка Verum и причины такой организации.
 locale: "ru"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "532ec3e7e4e35eb8"
+canonicalSha256: "e8167b110310da3f"
 slug: "/ru/docs/stdlib/term/concepts/architecture"
+status: unverified
+status_detail: "Архитектурное концептуальное руководство по core.term; соответствие по отдельным модулям отслеживается на справочных страницах core.term."
 ---
 
 # Архитектура {#architecture}

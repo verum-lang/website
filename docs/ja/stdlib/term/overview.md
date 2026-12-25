@@ -4,8 +4,10 @@ title: "概要"
 description: "Verum TUI フレームワーク — 生のターミナルからアプリケーションランタイムまでの 7 層構造。"
 locale: "ja"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "045490bd415b50cf"
+canonicalSha256: "f3ee2f41cc538da9"
 slug: "/ja/docs/stdlib/term/overview"
+status: partial
+status_detail: "インタプリタ環境下で core-tests/term/raw/escape と core-tests/term/layout/constraint は部分的にカバーされており、core-tests/term/style/color はリグレッションテストのみがカバーされています。残りの TUI サブモジュールは未検証です。"
 ---
 
 # `core.term` — ターミナル / TUI フレームワーク {#core-term-terminal-tui-framework}

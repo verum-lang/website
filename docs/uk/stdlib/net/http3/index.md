@@ -1,81 +1,66 @@
 ---
 sidebar_position: 1
-title: "core.net.h3 — HTTP/3 + QPACK"
-description: "Чиста реалізація на Verum HTTP/3 (RFC 9114) + QPACK (RFC 9204) + розширюваних пріоритетів (RFC 9218) — клієнтський і серверний фасади поверх транспорту core.net.quic."
+title: "core.net.h3 & core.net.http3 — HTTP/3 + QPACK"
+description: "Реалізація HTTP/3 (RFC 9114), QPACK (RFC 9204), розширюваних пріоритетів (RFC 9218), server push, потокового передавання та WebTransport поверх QUIC чистою мовою Verum."
+status: partial
+status_detail: "core.net.h3.error і core.net.http3.qpack стабільні під інтерпретатором; парасолькові набори net/h3 та net/http3 є частковими з точковими перевірками AOT, тоді як деталізовані піднабори QPACK, пріоритетів, фреймів і push залишаються неперевіреними."
 locale: "uk"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "81a44d8a5e5e26ed"
+canonicalSha256: "a962daa3af252992"
 slug: "/uk/docs/stdlib/net/http3"
 ---
 
-# `core.net.h3` — HTTP/3 + QPACK {#core-net-h3-http-3-qpack}
+# `core.net.h3` & `core.net.http3` — HTTP/3 + QPACK {#core-net-h3-core-net-http3-http-3-qpack}
 
-Чиста реалізація на Verum протоколу HTTP/3, стиснення заголовків QPACK та
-схеми розширюваних пріоритетів:
+Стек HTTP/3 чистою мовою Verum (**Кільце 5 — `domain`** у `core/rings.toml`) реалізує HTTP/3, стиснення заголовків QPACK, розширювані пріоритети, server push, потокові записувачі відповідей і WebTransport поверх [`core.net.quic`](/uk/docs/stdlib/net/quic/).
+
+## Відповідність специфікаціям {#specification-alignment}
 
 | Специфікація | Назва | Охоплення |
-|--------------|-------|-----------|
-| [RFC 9114](https://datatracker.ietf.org/doc/html/rfc9114) | HTTP/3 | Рівень фреймів, SETTINGS, потоки, запити, відповіді |
-| [RFC 9204](https://datatracker.ietf.org/doc/html/rfc9204) | QPACK: стиснення полів для HTTP/3 | Статична й динамічна таблиці, стан кодувальника й декодувальника |
-| [RFC 9218](https://datatracker.ietf.org/doc/html/rfc9218) | Розширювана схема пріоритезації для HTTP | Заголовок `priority` / фрейм `PRIORITY_UPDATE` |
-| [RFC 7541 App B](https://datatracker.ietf.org/doc/html/rfc7541) | Таблиця Гаффмана | Повторно використовується кодуванням рядків QPACK |
+| --- | --- | --- |
+| [RFC 9114](https://datatracker.ietf.org/doc/html/rfc9114) | HTTP/3 | Кодек фреймів, `SETTINGS`, однонаправлені потоки керування/push, запити, відповіді, server push |
+| [RFC 9204](https://datatracker.ietf.org/doc/html/rfc9204) | QPACK: Field Compression for HTTP/3 | 99-записна статична таблиця, динамічна таблиця, префіксні цілі числа, потоки кодувальника/декодувальника, секції полів |
+| [RFC 9218](https://datatracker.ietf.org/doc/html/rfc9218) | Extensible Prioritization Scheme for HTTP | Заголовок `priority`, фрейми `PRIORITY_UPDATE`, впорядкування `H3Priority` |
+| [RFC 7541 App B](https://datatracker.ietf.org/doc/html/rfc7541) | Таблиця Гаффмана | Спільний канонічний кодек Гаффмана для HPACK і QPACK |
 
-`core.net.h3` надає кодек фреймів RFC 9114, кодек QPACK RFC 9204, пріоритети
-RFC 9218 і скінченний автомат протоколу поверх
-[`core.net.quic`](/uk/docs/stdlib/net/quic/). Поряд із ним `core.net.http3`
-експортує робоче середовище виконання `Http3Client` та `Http3Server` на
-чистому Verum безпосередньо поверх `core.net.quic.{QuicConnection,
-QuicListener, QuicStream}`, повторно використовуючи `core.net.h3.qpack` для
-стиснення заголовків. Рівень QUIC забезпечує потоки; усередині них проходять
-фрейми HTTP/3, а QPACK використовує пару зарезервованих однонаправлених
-потоків у кожному напрямку згідно з RFC.
+## `core.net.h3` проти `core.net.http3` {#core-net-h3-vs-core-net-http3}
 
-## Карта модулів {#module-map}
+Стек HTTP/3 розділено на два взаємодіючі простори імен:
 
-| Зона відповідальності | Модуль | Ключові типи |
-|-----------------------|--------|--------------|
-| Рівень фреймів (DATA / HEADERS / SETTINGS / CANCEL_PUSH / …) | `core.net.h3.frame` | `H3Frame`, `H3FrameError` |
-| Налаштування | `core.net.h3.settings` | `H3Settings`, `H3SettingsId` |
-| Запити / відповіді | `core.net.h3.request` | `H3Request`, `H3Response`, `H3Method` |
-| Клієнтський фасад | `core.net.h3.client` | `H3Client`, `ClientOptions`, `H3ClientError` |
-| Серверний фасад | `core.net.h3.server` | `H3Server`, `ServerOptions`, `H3Handler`, `H3ServerError` |
-| Драйвер з'єднання | `core.net.h3.connection` | `H3Connection`, `new_client`, `new_server`, `on_bidi_stream` |
-| Пріоритет (RFC 9218) | `core.net.h3.priority` | `Priority`, `Urgency`, `Incremental` |
-| Кодувальник QPACK | `core.net.h3.qpack.encoder` | `encode_field_section` |
-| Декодувальник QPACK | `core.net.h3.qpack.decoder` | `decode_field_section`, `QpackHeaderField` |
-| Статична таблиця QPACK (99 записів) | `core.net.h3.qpack.static_table` | `STATIC_TABLE_SIZE`, `get`, `find` |
-| Динамічна таблиця QPACK | `core.net.h3.qpack.dynamic_table` | `DynamicTable`, місткість + витіснення |
-| Кодування Гаффмана (RFC 7541 App B) | `core.net.h3.qpack.huffman` | `encode`, `decode`, канонічна таблиця |
-| Помилки | `core.net.h3.error` | `H3Error`, `H3ErrorCode` |
-| Робочий клієнт на QUIC | `core.net.http3.client` | `Http3Client`, `Http3Response` |
-| Робочий сервер на QUIC | `core.net.http3.server` | `Http3Server`, `Http3Request`, `Http3RequestHandle` |
-| Фреймінг HTTP/3 та QPACK середовища виконання | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `QpackEncoder`, `QpackDecoder`, `Http3Error` |
+- **`core.net.h3`** — це **рушій протоколу без вводу/виводу (sans-I/O)**: дротові фрейми RFC 9114 (`H3Frame`), `H3Settings`, скінченний автомат `H3Connection`, `H3Request`/`H3Response`, повні кодеки QPACK (`static_table`, `dynamic_table`, `integer`, `huffman`, `instructions`, `encoder`, `decoder`, `session`), пріоритети RFC 9218 (`H3Priority`), server push (`PushEmitter`), потокове передавання зі зворотним тиском (`H3DataSink`/`H3StreamingResponse`), примітиви сесій WebTransport (`WtSession`) та типізовані фасади протоколу (`H3Client`/`H3Server`).
+- **`core.net.http3`** — це **живий шар часу виконання QUIC**, побудований безпосередньо поверх `core.net.h3` і `core.net.quic.{QuicConnection, QuicListener, QuicStream}`: він експортує `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`, `Http3RequestHandle`, `ALPN = "h3"`, а також адаптери `QpackEncoder`/`QpackDecoder`, що приймають значення `HeaderField` із HTTP/2.
+
+Використовуйте `core.net.http3.{Http3Client, Http3Server}` під час відкриття реальних мережевих з’єднань QUIC. Звертайтеся до `core.net.h3.*` безпосередньо, коли керуєте власним транспортом, проводите детерміноване тестування або вбудовуєте кодеки HTTP/3 і QPACK у проксі та фреймворки на кшталт `core.net.weft.{h3, http3}`.
+
+## Мапа модулів {#module-map}
+
+| Напрямок | Модуль | Основні типи та функції |
+| --- | --- | --- |
+| Кодек фреймів | `core.net.h3.frame` | `H3Frame`, `H3FrameError`, `UniStreamType`, `encode_frame`, `decode_frame` |
+| Налаштування | `core.net.h3.settings` | `H3Settings`, `defaults`, `with_field_section_limit`, `from_entries`, `to_entries` |
+| Запити / відповіді | `core.net.h3.request` | `H3Request`, `H3Response`, `H3Method`, `parse_request_from_fields`, `parse_response_from_fields` |
+| Скінченний автомат з’єднання | `core.net.h3.connection` | `H3Connection`, `H3Role`, `H3Phase`, `StreamWrite`, `new_client`, `new_server`, `on_bidi_stream`, `on_uni_stream` |
+| Пріоритет (RFC 9218) | `core.net.h3.priority` | `H3Priority`, `PriorityUpdate`, `PriorityUpdateTarget`, `PriorityParseError`, `parse_header`, `encode_header` |
+| Server push (RFC 9114 §4.6) | `core.net.h3.push` | `PushEmitter`, `PushReservation`, `PushError`, `PUSH_STREAM_TYPE` |
+| Потокові тіла | `core.net.h3.streaming` | `H3DataSink`, `H3DataDrain`, `H3StreamWriter`, `H3StreamingResponse`, `BytesWriter`, `CallbackWriter` |
+| WebTransport | `core.net.h3.webtransport` | `SessionId`, `WtConnectRequest`, `WtSession`, `WtBidirectional`, `WtUnidirectional`, `WebTransportHandler` |
+| Кодувальник / декодувальник QPACK | `core.net.h3.qpack.{encoder, decoder}` | `encode_field_section`, `decode_field_section`, `QpackHeaderField` |
+| Сесія QPACK | `core.net.h3.qpack.session` | `QpackSession`, `QpackProgress` |
+| Таблиці QPACK | `core.net.h3.qpack.{static_table, dynamic_table}` | `STATIC_TABLE_SIZE` (`99`), `get`, `find`, `DynamicTable`, `DynEntry` |
+| Дротові примітиви QPACK | `core.net.h3.qpack.{instructions, integer, huffman}` | Інструкції потоків кодувальника/декодувальника, префіксні цілі RFC 9204 §4.1.1, Гаффман RFC 7541 §B |
+| Фасади протоколу | `core.net.h3.{client, server}` | `H3Client`, `ClientOptions`, `H3Server`, `ServerOptions`, `H3Handler` |
+| Помилки | `core.net.h3.error` | `H3Error`, `H3ErrorCode` (`H3_NO_ERROR` .. `H3_VERSION_FALLBACK`, коди QPACK `0x0200`–`0x0202`) |
+| Живий клієнт QUIC | `core.net.http3.client` | `Http3Client`, `Http3Response` |
+| Живий сервер QUIC | `core.net.http3.server` | `Http3Server`, `Http3Request`, `Http3RequestHandle` |
+| Адаптери часу виконання | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `QpackEncoder`, `QpackDecoder`, `Http3Error`, `Http3ErrorCode` |
 
 ## Дані запитів і відповідей {#request-and-response-data}
 
-`H3Request.get(authority, path)` та `H3Request.post(authority, path, body)`
-створюють запити. Викликайте `with_header(name, value)`, щоб додати поле. Повернутий
-`H3Response` відкриває свій статус, упорядковані заголовки, байти тіла та хвостові заголовки (trailers).
-Кожен `QpackHeaderField` має публічні поля `name` і `value`. Повторювані імена
-зберігають порядок додавання.
-
-`H3Request.body_bytes()` позичає корисне навантаження. Споживання запиту через
-`into_parts()` повертає його метод, схему, authority, ціль запиту, звичайні
-поля та тіло саме в цьому порядку. Weft розбиває ціль за першим `?`.
-Цілі `/cogs` та `/cogs?` дають відповідно відсутній запит (query) і порожній запит.
-Authority в HTTP/3 постачає значення `host`. Інші повторювані
-поля заголовків зберігають свій порядок. Метод розширення `TRACE` відображається на
-`Method.Trace`, а непідтримуваний метод повертає `WeftError.MethodNotAllowed`.
-
-Щоб передати повторювані поля у відповіді, додайте кожне значення до `Headers`
-і передайте його в `Response.with_headers(headers)`. Перетворення Weft зберігає
-статус, упорядковані поля та тіло. На macOS нативний компілятор відхиляє
-перетворення, що читає упакований масив крізь потік керування; інтерпретатор
-виконує це саме перетворення.
+`H3Request.get(authority, path)` і `H3Request.post(authority, path, body)` конструюють запити, а `.with_header(name, value)` додає поля в порядку вставлення. Кожен `QpackHeaderField` відкриває публічні поля `name` і `value`. `H3Request.body_bytes()` позичає корисне навантаження, а `into_parts()` поглинає запит у `(method, scheme, authority, target, headers, body)`.
 
 ```verum
-mount core.net.h3.request.H3Response;
-mount core.net.h3.qpack.QpackHeaderField;
+mount core.net.h3.request.{H3Response};
+mount core.net.h3.qpack.{QpackHeaderField};
 
 fn example_response() -> H3Response {
     let mut response = H3Response.status(404_u16)
@@ -88,138 +73,75 @@ fn example_response() -> H3Response {
 }
 ```
 
-`H3Connection.send_response(stream_id, &response)` ставить у чергу фрейм HEADERS
-зі `:status` на першому місці, фрейм DATA для непорожнього тіла та другий фрейм HEADERS
-для непорожніх хвостових заголовків. Поставлений у чергу запис несе FIN. Щоб отримати
-закодовані байти потоку, викличте `drain_outbound()`.
+`H3Connection.send_response(stream_id, &response)` ставить у чергу фрейм `HEADERS`, що починається з `:status`, фрейм `DATA` для непорожніх корисних навантажень і завершальний фрейм `HEADERS` для непорожніх трейлерів із встановленим прапорцем `FIN`. Викличте `drain_outbound()` і `StreamWrite.into_parts()`, щоб вилучити `(stream_id, bytes, fin)`. Вузли можуть доставляти байти інкрементно; `take_request()` і `take_response(stream_id)` повертають завершені повідомлення один раз після `FIN`. Інформаційні відповіді `1xx` залишають потік відкритим для фінальної відповіді, тоді як `DATA` перед початковим `HEADERS` або `FIN` посередині фрейму повертають помилки протоколу.
 
-Викличте `into_parts()` на кожному вихідному `StreamWrite`, щоб отримати його ідентифікатор потоку,
-байти та прапорець FIN. Співрозмовник може отримувати фрейм по одному байту за раз.
-`take_request()` та `take_response(stream_id)` доставляють завершені повідомлення
-один раз, після FIN. Інформаційні відповіді залишають потік відкритим для фінальної
-відповіді. Хвостові поля відповіді зберігаються окремо від її початкових
-заголовків. DATA перед початковими заголовками та FIN усередині неповного фрейму
-є помилками. Ці шляхи надсилання й отримання виконуються в інтерпретаторі; на
-macOS нативна компіляція зупиняється на робочому масиві фіксованого розміру
-декодувальника Гаффмана.
+Під час перетворення до Weft (`core.net.weft.h3_conversion`) цільові шляхи розбиваються за першим `?` (розрізняючи відсутній рядок запиту `/cogs` і порожній `/cogs?`), `authority` відображається на `host`, повторювані заголовки зберігають порядок, `TRACE` перетворюється на `Method.Trace`, а нерозпізнані методи повертають `WeftError.MethodNotAllowed`.
 
-## Налаштування з'єднання та транспорт {#connection-settings-and-transport}
+:::note{title="Примітка щодо нативного компілятора macOS"}
+Шляхи перетворення відповідей HTTP/3 та декодування Гаффмана в QPACK працюють під інтерпретатором; нативна AOT-компіляція на macOS наразі відхиляє робочий масив фіксованого розміру в декодувальнику Гаффмана та читання з упакованих масивів крізь розгалуження керування в перетворенні Weft.
+:::
 
-`H3Settings.defaults()` залишає обмеження розміру секції полів невизначеним.
-Використовуйте `with_field_section_limit(maximum)`, щоб оголосити скінченний ліміт,
-зокрема нуль. Передайте отримані налаштування в `ClientOptions.with_settings`
-або `ServerOptions.with_settings`. З'єднання записує їх у своєму першому
-фреймі потоку керування. Див. [фрейми HTTP/3](/uk/docs/stdlib/net/http3/frames).
+## Налаштування з’єднання та транспортні фасади {#connection-settings-and-transport-facades}
 
-Драйвер з'єднання HTTP/3 приймає байти потоку QUIC і ставить у чергу вихідні
-записи. Високорівневий клієнт розв'язує співрозмовника та будує стан HTTP/3.
-Його транспортне читання повертає порожній пакет, а запис відкидає пакет,
-тому запит через цей фасад не отримує мережеву відповідь.
-`H3Server.bind` відкриває кінцеву точку UDP і повертає помилку прив'язки для некоректної
-адреси або зайнятого порту. Передайте нульовий порт, щоб запросити вільний порт,
-зчитайте прив'язану адресу через `local_addr()` і звільніть її через `close().await`.
-Кожен завершений запит отримує один виклик обробника. Сервер зчитує тіло з автентифікованого потоку QUIC і надсилає заголовки та тіло відповіді в тому самому потоці. Слухач звільняє свій сокет, коли задачу-власника скасовано.
+- `H3Settings.defaults()` опускає `MAX_FIELD_SECTION_SIZE` (`0x06`); викличте `with_field_section_limit(max)`, щоб оголосити явний ліміт (включно з `0`). Передавайте налаштування до `ClientOptions.with_settings` або `ServerOptions.with_settings`.
+- У `core.net.h3` виклик `H3Server.bind` відкриває справжню кінцеву точку UDP (`port 0` призначає ефемерний порт, який перевіряється через `local_addr()` і звільняється через `close().await`), диспетчеризуючи кожен завершений запит до замикання (`run`) або до `H3Handler.serve` (`run_with`). Натомість `core.net.h3.client.H3Client` наразі підключає пару заглушок транспорту читання/запису — використовуйте **`core.net.http3.Http3Client`** для живого клієнтського вводу/виводу QUIC поверх UDP.
+- Обидва клієнтські конструктори перевіряють HTTPS URL із хостом (типовий порт `443`, обробляють IPv6-літерали в квадратних дужках, видаляють userinfo та шлях з `:authority`) і відхиляють відновлені ранні дані, що перевищують ліміт сесійного квитка, ще до розв’язання вузла.
 
-Обидва конструктори клієнта вимагають HTTPS URL із хостом. Вони використовують порт 443, коли в authority не вказано порт, і зберігають явні порти в authority HTTP. Літерал IPv6 у квадратних дужках розбирається локально. Відомості про користувача та шлях запиту виключаються з authority. Відновлений конструктор відхиляє ранні дані, більші за допуск квитка, ще до розв'язання співрозмовника.
+## QPACK (`core.net.h3.qpack` & `core.net.http3.qpack`) {#qpack-core-net-h3-qpack-core-net-http3-qpack}
 
-Високорівневий клієнт надає `get(path)`, `post(path, content_type, body)`
-і `send(&request)`. Сервер приймає замикання через `run(handler)` або
-реалізацію `H3Handler.serve(&self, req)` через `run_with(handler)`.
+[QPACK](/uk/docs/stdlib/net/http3/qpack) стискає заголовки за допомогою 99-записної статичної таблиці, літералів/рядків Гаффмана та опційної динамічної таблиці, синхронізованої крізь виділені однонаправлені потоки кодувальника й декодувальника.
 
-## QPACK {#qpack}
+- Для безстанового кадрування лише зі статичною таблицею використовуйте `encode_field_section` / `decode_field_section` (або `QpackSession.new(0, 0)`).
+- Для стиснення з динамічною таблицею створіть `QpackSession.new(encoder_cap, decoder_cap)` (або `core.net.http3.qpack.{QpackEncoder, QpackDecoder}`) та послідовно обмінюйтеся оновленнями кодувальника і підтвердженнями декодувальника. Коли декодування повертає `QpackProgress.Blocked`, збережіть блок заголовків і повторіть спробу після застосування додаткових байтів потоку кодувальника.
 
-[QPACK](./qpack.md) кодує поля заголовків HTTP за допомогою 99-елементної статичної таблиці,
-рядків-літералів та необов'язкової динамічної таблиці. Кодувальник надсилає зміни таблиці
-в окремому потоці. Секція полів може надійти раніше за запис, якого вона потребує.
+## Пріоритети (`core.net.h3.priority`) {#priorities-core-net-h3-priority}
 
-### Одна сесія, обидва напрямки {#one-session-both-directions}
-
-Використовуйте `core.net.h3.qpack.QpackSession`, коли керуєте обома потоками керування.
-Перший аргумент `new` обмежує таблицю кодувальника, а другий обмежує
-таблицю декодувальника. Коли обидві місткості встановлено в нуль, `encode_field_section`
-і `decode_field_section` працюють без жодного трафіку потоків керування.
-
-Для динамічних посилань задайте місткість кодувальника й викликайте `encode_stream`
-та `decode_stream` з ідентифікатором потоку й лімітом заблокованих потоків. Обмінюйтеся
-оновленнями кодувальника та зворотним зв'язком декодувальника по порядку. Коли декодування повертає
-`QpackProgress.Blocked`, збережіть початковий блок і повторіть спробу після обробки
-оновлень кодувальника. Сторона виклику планує повторні спроби та скасування.
-
-### Покриття тестами з відомими відповідями {#known-answer-test-coverage}
-
-| Тест | Файл |
-|------|------|
-| Статична таблиця — 99 записів + відхилення виходу за межі | `vcs/specs/L2-standard/net/h3/qpack_static_table_coverage.vr` |
-| Двостороннє перетворення Гаффмана (RFC 7541 §C.4 + стрес-тест 256 байтів) | `vcs/specs/L2-standard/net/h3/qpack_huffman_roundtrip.vr` |
-| Двостороннє перетворення кодувальника/декодувальника (4 варіанти подання) | `vcs/specs/L2-standard/net/h3/qpack_encoder_decoder_roundtrip.vr` |
-
-## Пріоритети {#priorities}
-
-`core.net.h3.priority` розбирає заголовок `priority` (RFC 9218
-§4) та фрейм `PRIORITY_UPDATE` (§6). Пріоритети містять два
-параметри:
-
-- `u` — **терміновість (urgency)**, ціле 0–7 (0 — найвища), за замовчуванням 3.
-- `i` — **інкрементальність (incremental)**, булеве, за замовчуванням `false`. Коли `true`,
-  сервер може чергувати фрагменти DATA з кількох одночасних
-  запитів однакової терміновості.
+`H3Priority` моделює терміновість RFC 9218 (`0..=7`, `0` — найвища, типова `3`) та інкрементальну доставку (`Bool`, типова `false`). Його поля приватні; зчитуйте їх через `urgency(&self) -> UInt8`, `is_incremental(&self) -> Bool` і порівнюйте порядок пріоритетів через `beats(&self, other: &H3Priority) -> Bool`:
 
 ```verum
-// Тип називається `H3Priority`, а `urgency` / `incremental` — це ПОЛЯ,
-// а не методи доступу. Типу `Urgency` не існує — терміновість є
-// `UInt8` у 0..7 (0 = найвища, за замовчуванням 3) згідно з RFC 9218 §4.1.
 mount core.net.h3.priority.{H3Priority, parse_header};
 
-// `parse_header` є ВІЛЬНОЮ функцією і приймає сире ЗНАЧЕННЯ заголовка як
-// байти, а не Text — методу `H3Priority.parse` не існує.
-let p = parse_header(&"u=1, i".as_bytes())
-    .unwrap_or(H3Priority.default());
-let _ = (p.urgency, p.incremental);        // UInt8, Bool
+fn inspect_priority() {
+    let p = parse_header("u=1, i".as_bytes())
+        .unwrap_or(H3Priority.default());
+
+    assert_eq(p.urgency(), 1_u8);
+    assert(p.is_incremental());
+    assert(p.beats(&H3Priority.default()));
+}
 ```
 
-Пріоритети є підказками — планувальник на боці сервера використовує їх для впорядкування
-вихідних фреймів DATA, але не зобов'язаний підкорятися їм (згідно з §5).
+`H3Priority` є рекомендаційним; планувальники та `core.net.weft.h3_priority.PrioritySlot` у Weft використовують його явно.
 
-## Контракти уточнень {#refinement-contracts}
-
-Інваріанти H3 (основна частина H3 — це побайтове перекладання даних, але динамічна таблиця QPACK
-несе один інваріант):
+## Інваріанти протоколу {#protocol-invariants}
 
 | Інваріант | Модуль |
-|-----------|--------|
-| Розмір динамічної таблиці ≤ узгодженої місткості | `qpack.dynamic_table` |
-| Дерево Гаффмана фрейму HEADERS коректно сформоване (RFC 7541 Додаток B) | `qpack.huffman` |
-| Ідентифікатор потоку керування < 4 (зарезервований) | `connection` |
+| --- | --- |
+| Зайнятий обсяг у байтах динамічної таблиці ніколи не перевищує узгодженої ємності; записи, на які є посилання, не витісняються | `core.net.h3.qpack.dynamic_table` |
+| Канонічний декодувальник Гаффмана RFC 7541 Додаток B відхиляє символи EOS і некоректне доповнення | `core.net.h3.qpack.huffman` |
+| Типи однонаправлених потоків керування, push і QPACK перевіряються до диспетчеризації фреймів | `core.net.h3.{frame, connection}` |
 
 ## Поглиблені сторінки {#deep-dive-pages}
 
-- [Фрейми (RFC 9114 §7)](/uk/docs/stdlib/net/http3/frames) — усі 7 типів фреймів із побайтовою точністю,
-  допустимість керування проти запиту, ідентифікатори SETTINGS.
-- [QPACK (RFC 9204)](/uk/docs/stdlib/net/http3/qpack) — статична + динамічна таблиця, префіксний цілочисельний
-  кодек, Гаффман, інструкції потоків кодувальника / декодувальника, секції полів.
-- [Пріоритет (RFC 9218)](/uk/docs/stdlib/net/http3/priority) — H3Priority, фрейми PRIORITY_UPDATE,
-  розбір структурованих заголовків.
-- [Серверне проштовхування (§4.6 + §7.2.5)](/uk/docs/stdlib/net/http3/server-push) — PushEmitter,
-  життєвий цикл push_id, MAX_PUSH_ID / CANCEL_PUSH.
+- [Фрейми (RFC 9114 §7)](/uk/docs/stdlib/net/http3/frames) — усі варіанти фреймів, префікси типів потоків, правила допустимості, ідентифікатори `SETTINGS`, `GOAWAY`.
+- [QPACK (RFC 9204)](/uk/docs/stdlib/net/http3/qpack) — префіксні цілі числа, статична/динамічна таблиці, інструкції потоків кодувальника/декодувальника, кодек Гаффмана, API сесії.
+- [Пріоритет (RFC 9218)](/uk/docs/stdlib/net/http3/priority) — `H3Priority`, `PriorityUpdate`, розбір структурованих заголовків і `PrioritySlot` у Weft.
+- [Server push (RFC 9114 §4.6)](/uk/docs/stdlib/net/http3/server-push) — `PushEmitter`, `PushReservation`, `MAX_PUSH_ID` і `CANCEL_PUSH`.
 
 ## Статус {#status}
 
-`core.net.h3` і `core.net.http3` надають реалізовані на чистому Verum кодек
-фреймів HTTP/3, примітиви QPACK зі статичною та динамічною таблицями, розбір
-пріоритетів за RFC 9218, емітер серверного проштовхування та клієнтський і
-серверний фасади. Покриття відповідності для `net/h3` і `net/http3` є
-частковим: в інтерпретаторі покрито набори тестів фреймів, QPACK,
-пріоритетів і серверного проштовхування поряд із цільовими перевірками
-нативного AOT (типи фреймів, varint, DATA, GOAWAY, SETTINGS та префікси
-потоків керування). Сесії QPACK із динамічною таблицею потребують явного
-планування заблокованих потоків стороною виклику, а нативна компіляція на
-macOS натрапляє на зазначені вище обмеження зниження упакованих масивів і
-робочого масиву Гаффмана. Попідмодульні рядки відповідності див. у
-`core-tests/INVENTORY.md`.
+| Підмодуль | Статус | Набір тестів відповідності |
+| --- | --- | --- |
+| `core.net.h3` (парасолька) | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.h3.error` | **stable** | [core-tests/net/h3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3/error) |
+| `core.net.http3` (парасолька) | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
+| `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |
+| `core.net.h3.{frame, priority, push}` і `core.net.h3.qpack.*` | **unverified** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.http3.error` | **unverified** | [core-tests/net/http3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/error) |
 
 ## Див. також {#see-also}
 
-- [`core.net.quic`](/uk/docs/stdlib/net/quic/) — транспорт, поверх якого працює HTTP/3.
-- [`core.net.tls13`](/uk/docs/stdlib/net/tls/) — рукостискання TLS 1.3, що споживається QUIC.
-- [`core.net.weft`](/uk/docs/stdlib/net/weft/overview) — проміжне ПЗ (автоматичні
-  вимикачі, повторні спроби, обмежувачі частоти) працює над H3 на боці сервера.
+- [`core.net.quic`](/uk/docs/stdlib/net/quic/) — транспорт QUIC v1, що переносить потоки HTTP/3.
+- [`core.net.tls13`](/uk/docs/stdlib/net/tls/) — рукостискання TLS 1.3, яке узгоджує ALPN `"h3"`.
+- [`core.net.http2`](/uk/docs/stdlib/http2) — HTTP/2 + HPACK, що поділяє кодову книгу Гаффмана.
+- [`core.net.weft`](/uk/docs/stdlib/net/weft/overview) — фреймворк HTTP-серверів, що інтегрує обробники та пріоритети HTTP/3.

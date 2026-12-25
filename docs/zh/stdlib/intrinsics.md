@@ -1,11 +1,11 @@
 ---
 sidebar_position: 5
 title: "intrinsics（内建函数）"
-description: "700+ 个编译器内建函数——涵盖算术、位运算、浮点、内存、原子操作、张量、GPU、运行时与底层硬件操作。"
+description: "编译器内建函数——算术、位运算、浮点、内存、原子操作、张量、GPU、运行时与底层硬件操作。"
 status: partial
 locale: "zh"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "e514a24e00798f03"
+canonicalSha256: "49fc92b63e75fd0e"
 slug: "/zh/docs/stdlib/intrinsics"
 ---
 
@@ -13,24 +13,29 @@ slug: "/zh/docs/stdlib/intrinsics"
 
 编译器在 Verum 代码与 CPU/运行时操作之间提供的桥梁。更高层的标准库模块会使用安全 API 封装这些内建函数；本页面向运行时作者、驱动开发者及微优化专家，完整列举了底层原始接口。
 
-共有 **约 700 个公共内建函数**，分布在 31 个文件中，按类别分组如下。
+### 环层级划分：Ring 0 与 Ring 1 {#ring-layering-ring-0-vs-ring-1}
 
-| 类别 | 文件 | 大致数量 |
+| 子树 | 环层级 | 原因 |
 |---|---|---|
-| [算术](#arithmetic) | `arithmetic.vr` | 100+ |
-| [位运算](#bitwise) | `bitwise.vr` | 40+ |
-| [浮点](#float) | `float.vr` | 100+ |
-| [原子操作](#atomic) | `atomic.vr` | 80+ |
-| [内存](#memory) | `memory.vr` | 50+ |
-| [类型信息](#type-info) | `type_info.vr` | 2 |
-| [类型与字节转换](#conversion) | `conversion.vr` | 40+ |
-| [控制流](#control) | `control.vr` | 20 |
-| [平台信息](#platform) | `platform.vr` | 10 |
-| [SIMD](#simd) | `simd.vr` | 30+ |
-| [张量](#tensor) | `tensor.vr` | 70+ |
-| [GPU](#gpu) | `gpu.vr` | 50+ |
-| [运行时](#runtime) | `runtime/*.vr` | 80+ |
-| [底层硬件](#low-level) | `lowlevel/*.vr` | 90+ |
+| `core.intrinsics`（`arithmetic`、`bitwise`、`float`、`atomic`、`memory`、`type_info`、`conversion`、`control`、`platform`、`simd`、`tensor`、`gpu`、`runtime.*`） | **Ring 0（`primitive`，内聚层）** | 编译器识别的核心原语，与 `core.base`（`Maybe`、`Result`）及 `core.types` 相互依赖。 |
+| `core.intrinsics.lowlevel`（`x86_64`、`aarch64`、`kernel`、`mmio`） | **Ring 1（`platform`，内聚层）** | 硬件特性探测（`lowlevel.aarch64`）读取 `core.sys.linux.auxv`，而 `core.sys` 直接构建在这些内建函数之上。 |
+
+| 类别 | 模块 / 文件 | 职责 |
+|---|---|---|
+| [算术](#arithmetic) | `arithmetic.vr` | 检查溢出、回绕、饱和、溢出报告及宽整数/数值算术 |
+| [位运算](#bitwise) | `bitwise.vr` | 位操作、移位、循环移位、漏斗移位、置位/零计数、字节/比特交换 |
+| [浮点](#float) | `float.vr` | 初等数学、舍入、FMA/FMS、IEEE 754 分类与位重解释 |
+| [原子操作](#atomic) | `atomic.vr` | 泛型与指定位宽的原子加载、存储、CAS、RMW 操作及内存/编译器屏障 |
+| [内存](#memory) | `memory.vr` | 批量/带类型复制、原始指针、切片、`uninit`/`zeroed`、`list_storage_move`、易失性块操作 |
+| [类型信息](#type-info) | `type_info.vr` | 编译期布局属性（`size`、`alignment`、`stride`、`bits`、`id`、`name`）、`needs_drop`、`min_align` |
+| [类型与字节转换](#conversion) | `conversion.vr` | 数值转换、`bitcast`、字节序转换、IEEE 754 位编解码 |
+| [控制流](#control) | `control.vr` | 分支提示（`likely`/`unlikely`/`expect`）、`trap`/`abort`/`panic`、`catch_unwind`、操作系统随机数生成器 |
+| [平台信息](#platform) | `platform.vr` | 目标查询（`is_debug`、`target_os`/`arch`、`target_has_atomic`/`feature`）、`rdtsc`/`rdtscp`、`spin_hint` |
+| [SIMD](#simd) | `simd.vr` | 通道级向量广播、提取/插入、混洗、算术、归约与掩码 |
+| [张量](#tensor) | `tensor.vr` | 不透明句柄张量创建、形状操作、线性代数、归约、卷积与归一化 |
+| [GPU](#gpu) | `gpu.vr` | 设备管理、分配、传输、流、事件、图捕获与核函数启动 |
+| [运行时](#runtime) | `runtime/*.vr` | 用于异步操作、CBGR、I/O 引擎、原始内存、操作系统系统调用、脚本、同步、文本、执行层级、时间与 TLS 的 `@requires_runtime` ABI |
+| [底层硬件](#low-level) | `lowlevel/*.vr` | Ring 1 架构专用硬件内建函数（`x86_64`、`aarch64`、`kernel`、`mmio`） |
 
 你在源码中会见到以下注解：
 - `@vbc_direct_lowering` —— VBC（Verum 字节码）为其提供专用操作码。
@@ -51,30 +56,26 @@ slug: "/zh/docs/stdlib/intrinsics"
 
 ## 各子模块一致性状态 {#conformance-status-by-submodule}
 
-状态遵循[状态约定](./status-convention.md)。“双层”表示该测试套件在 `verum test --interp` 和 `--aot` 下均已通过。
+状态遵循[状态约定](/zh/docs/stdlib/status-convention)，一致性套件位于 `core-tests/intrinsics/<module>/` 下。
 
-| 子模块 | 状态 | 现状 |
+| 子模块 | 状态 | 一致性套件与说明 |
 |---|---|---|
-| `arithmetic` | partial | 对于整数加法、减法和乘法，泛型 checked 与 saturating 函数会使用操作数的声明范围；其余操作族仍需单独验证。 |
-| `bitwise` | complete | 单元测试、性质测试、集成测试与回归测试套件在双层均已通过。 |
-| `float` | partial | 基本数学、舍入（经由 `RoundEvenF64` 实现的 `roundeven`/`rint`/`nearbyint`）、极值（`minimum`/`maximum`）与分类（`is_subnormal`、`is_sign_negative`、`is_sign_positive`）辅助函数均已在双层注册并降级，包括 `expm1`、`log1p`、`hypot`、`cbrt` 与 `powi` 的 AOT 降级；多态浮点取反（`fneg`/`fms`）在 AOT 降级中仍受限。 |
-| `memory` | partial | 值级操作与原始指针桥接已覆盖。`memcpy`、`memmove`、`memset`、`memcmp` 和 `secure_zero` 均接受整数地址或指针，`ptr_is_aligned_to` 可用，`uninit<T>()` 与 `zeroed<T>()` 在双层上跨泛型实例化携带已声明的存储布局元数据（`InitMemory`），且直接调用 `@intrinsic("replace", slot, replacement)` 会强制执行完整的受检槽位写入来源与所有权规则。 |
-| `atomic` | partial | 解释器套件通过；AOT 下 compare-and-swap 的 `(observed, succeeded)` 元组处理及基于 `List` 原始指针的原子存储仍为部分支持。 |
-| `type_info` | partial | 类型属性在两个执行层中均保留声明见证。`needs_drop<T>()` 会读取声明的析构计划；不完整的见证会被拒绝。 |
-| `conversion` | partial | 字节序结果在解释器和 AOT 中存在表示限制；参见[字节转换限制](#byte-conversion-limitations)。Float32 位重解释同样存在 AOT 限制。 |
-| `control` | partial | 分支提示、空操作、操作系统随机辅助函数以及 panic 载荷恢复在双层均已通过；泛型 `expect<T>` 结果在算术运算中的拆箱仍是已知限制。 |
-| `platform` | complete | 双层均已通过。 |
-| `tensor` | partial | 完整接口已在解释器中通过真实 CPU 内核运行。发射器与解释器共享统一的 `[dst][mode?][arg-registers]` 线格式契约。**提前编译 (AOT)：** 核心操作（`new`、`fill`、`from_slice`、元素访问、`binop`、`unop`、`matmul`、`reduce`、`reshape`、`transpose`、`softmax`、`clone`）会降级为原生 IR；其余操作会以明确点名该操作的运行时错误失败，而不是在链接时失败。 |
-| `simd` / `gpu` | undocumented | 两个接口均缺乏完整的一致性覆盖。`simd` 仍受限于缺少多通道向量编码的单通道标量 VBC 降级；`gpu` 缺少操作数形态对齐与一致性测试套件。请将两者视为不可用。 |
-| `lowlevel/*` | partial | 架构文件（`x86_64`、`aarch64`、`kernel`、`mmio`）属于特权指令/`@llvm_only`。伞状模块的跨平台接口（`CpuCapabilities`、`detect_capabilities()`、SIMD 宽度常量）已覆盖；`const` 项上的 `@cfg` 会选择回退分支（例如在 `aarch64` 上 `MAX_SIMD_WIDTH` 求值为 128）。 |
-| `runtime/tier,time,text,mem_raw,cbgr` | partial | 解释器套件已通过；部分 AOT 路径仍为部分支持。 |
-| `runtime/sync` | partial | 解释器控制项与 `--exact` 下的定向 AOT 检查覆盖了所声明的引用层与可变性签名。 |
-| `runtime/os` | partial | 单元测试、集成测试与性质定律（UTF-8 往返恒等性、seek 代数、删除生命周期）在 `--interp` 下均已通过。 |
-| `runtime/io` | partial | 单元测试与无 fd 的引擎代数性质定律在 `--interp` 下均已通过；注册接口由网络测试套件覆盖。 |
-| `runtime/tls` | partial | 槽位代数与缺失槽位行为已覆盖：读取缺失槽位会返回空指针。 |
-| `runtime/scripting` | partial | 解释器控制项覆盖结果分类、粘性 `last_error_kind`、全局变量、沙箱 fuel 及 `List` 编组。由于缺乏编译器钩子，AOT 会报告失败结果类型 4。 |
-| `runtime/async_ops` / `runtime/syscall` | undocumented | 异步操作由 `core-tests/async/intrinsics/` 覆盖；原始系统调用是特定于平台的底层绑定。 |
-| `mod` umbrellas | partial | 显式重导出列表运行稳定。通过伞状模块花括号挂载进行的通配符重导出在不同运行之间可能出现不确定解析；请优先使用显式重导出列表。 |
+| `arithmetic` | `partial` | [`core-tests/intrinsics/arithmetic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/arithmetic) —— 泛型 checked 与 saturating 整数操作遵循操作数的声明位宽；其他操作族需要单独验证。 |
+| `bitwise` | `partial` | [`core-tests/intrinsics/bitwise`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/bitwise) —— 核心移位、循环移位、置位计数与交换均已覆盖；子集回归仍在跟进。 |
+| `float` | `partial` | [`core-tests/intrinsics/float`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/float) —— 初等数学、舍入（经由 `RoundEvenF64` 实现的 `roundeven`/`rint`/`nearbyint`）、极值（`minimum`/`maximum`）与分类辅助函数在双层均有覆盖；多态浮点取反（`fneg`/`fms`）在 AOT 降级中仍受限。 |
+| `memory` | `partial` | [`core-tests/intrinsics/memory`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/memory) —— 值级操作与原始指针桥接；`uninit<T>()` 与 `zeroed<T>()` 在双层跨泛型实例化保留已声明的存储布局元数据（`InitMemory`）。 |
+| `atomic` | `partial` | [`core-tests/intrinsics/atomic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/atomic) —— 解释器套件演练了 load/store/RMW/CAS/fences；AOT 下 compare-and-swap 的 `(observed, succeeded)` 元组处理及基于 `List` 原始指针的原子存储仍为部分支持。 |
+| `type_info` | `partial` | [`core-tests/intrinsics/type_info`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/type_info) —— 类型属性在双层均保留声明见证；`needs_drop<T>()` 读取声明的析构计划并拒绝不完整的见证。 |
+| `conversion` | `partial` | [`core-tests/intrinsics/conversion`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/conversion) —— 参见[字节转换限制](#byte-conversion-limitations)；Float32 位重解释同样存在 AOT 限制。 |
+| `control` | `unverified` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) —— 分支提示、空操作、操作系统随机辅助函数以及 panic 载荷恢复；泛型 `expect<T>` 在算术运算中的拆箱仍受限。 |
+| `platform` | `unverified` | [`core-tests/intrinsics/platform`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/platform) —— 目标元数据、原子能力、CPU 特性查询、`rdtsc`/`rdtscp`、`spin_hint`。 |
+| `tensor` | `unverified` | [`core-tests/intrinsics/tensor`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/tensor) —— 解释器运行完整 CPU 内核；AOT 降级核心操作组并在不支持的操作上显式触发陷阱。 |
+| `simd` / `gpu` | `unverified` | [`core-tests/intrinsics/simd`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/simd) · [`core-tests/intrinsics/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/gpu) —— `simd` 当前降级为单通道标量回退；`gpu` 缺少完整的后端一致性。 |
+| `lowlevel/*` | `unverified` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) —— `x86_64`、`aarch64` 与 `kernel` 属于特权指令/`@llvm_only`；`lowlevel.mmio` 在双层均可工作。 |
+| `runtime/tier,time,text,mem_raw,cbgr,sync,tls,io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) —— 运行时桥接套件，覆盖执行层级查询、时钟、文本编解码、原始内存、CBGR、futex/自旋锁、TLS 槽位、I/O 引擎与操作系统系统调用。 |
+| `runtime/scripting` | `partial` | [`core-tests/intrinsics/runtime/scripting`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/scripting) —— 解释器覆盖结果分类、`last_error_kind`、全局变量、沙箱 fuel 与 `List` 编组；缺少编译器钩子的 AOT 会报告错误类型 `4`。 |
+| `runtime/async_ops` / `runtime/syscall` | `unverified` | [`core-tests/intrinsics/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/async_ops) · [`core-tests/intrinsics/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/syscall) —— 原始 ABI 声明；请优先使用 `core.async` 与 `core.sys` 中的带类型包装器。 |
+| `mod` umbrellas | `unverified` | [`core-tests/intrinsics/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/mod) · [`core-tests/intrinsics/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/mod) —— 请优先使用显式重导出列表，而非花括号通配挂载。 |
 
 跨模块开放限制：Tier-0 检查下的原始指针解引用、伞状模块花括号通配符挂载的不确定解析、算术套件之外的部分预编译泛型内建函数体、裸 `Int` 字面量向预编译自由函数 `USize`/`ISize` 参数的隐式转换、`const` 项上 `@cfg` 的回退分支选择，以及高并发解释器测试运行中的跨测试状态隔离。
 
@@ -190,9 +191,9 @@ byte_swap_bits<T>(a) -> T
 
 `byte_swap_bits` 会翻转*每个字节内部*的比特顺序（字节位置保持不变）—— 满足恒等式 `byte_swap_bits = bswap ∘ bitreverse`。`ashr` 执行符号扩展；`lshr` 执行零填充；裸 `shr` 为算术右移。
 
-### 一致性状态 — bitwise（complete） {#conformance-status-bitwise-complete}
+### 一致性状态 — bitwise（partial） {#conformance-status-bitwise-complete}
 
-测试套件：`core-tests/intrinsics/bitwise/`。`verum test --interp` 与 `verum test --aot` 在单元测试、性质测试、集成测试和回归测试套件上均已通过。每个公共函数均得到覆盖，包括布尔代数定律（交换律、结合律、德摩根律、分配律、幂等律）、位操作不变量（对合性、popcnt 守恒性、循环移位互逆性）、位宽精确的 `clz_u32`/`ctz_u32`、逻辑与算术右移（`lshr`/`ashr`）以及 `byte_swap_bits`。
+测试套件：`core-tests/intrinsics/bitwise/`。`verum test --interp` 与 `verum test --aot` 演练了公共位运算接口，包括布尔代数定律（交换律、结合律、德摩根律、分配律、幂等律）、位操作不变量（对合性、popcnt 守恒性、循环移位互逆性）、位宽精确的 `clz_u32`/`ctz_u32`、逻辑与算术右移（`lshr`/`ashr`）以及 `byte_swap_bits`。部分回归用例仍在一致性清单中跟踪。
 
 在常规 AOT 构建模式下，标准库 `core` cog 由内嵌的预编译归档提供，因此原生代码生成仅编译可达函数。
 
@@ -282,13 +283,15 @@ min_positive<T>() -> T    max_float<T>() -> T
 ### VBC 直连指定位宽原语 {#vbc-direct-width-specific-primitives}
 
 ```verum
-atomic_load_u8/u16/u32/u64/i32/ptr(ptr, order)
-atomic_store_u8/u16/u32/u64/i32/ptr(ptr, value, order)
-atomic_cas_u32/u64/i32/ptr(ptr, old, new, s, f) -> Result<T, T>
-atomic_fetch_add_u32/u64/u16(ptr, delta, order) -> T
-atomic_fetch_sub_u32/u64
-atomic_fetch_and_u32/u64/u16         atomic_fetch_or_u64      atomic_fetch_xor_u64
-atomic_exchange_u32/u64/i32(ptr, new, order) -> T
+atomic_load_u8/u16/u32/u64/i32/i64/ptr(ptr, order: UInt8) -> T
+atomic_store_u8/u16/u32/u64/i32/i64/ptr(ptr, value, order: UInt8)
+atomic_cas_u8/u16/u32/u64/i32/i64/ptr(ptr, expected, desired, success_order: UInt8, failure_order: UInt8) -> (T, Bool)
+atomic_fetch_add_u8/u16/u32/u64/i64(ptr, delta, order: UInt8) -> T
+atomic_fetch_sub_u8/u16/u32/u64/i64(ptr, delta, order: UInt8) -> T
+atomic_fetch_and_u8/u16/u32/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_fetch_or_u8/u16/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_fetch_xor_u8/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_exchange_u8/u16/u32/u64/i32/i64(ptr, new, order: UInt8) -> T
 ```
 
 ### `Int` 宽度（平台指针宽度） {#int-sized-platform-pointer-width}
@@ -298,7 +301,7 @@ atomic_load_int / atomic_store_int
 atomic_cmpxchg_int / atomic_fetch_add_int
 ```
 
-`atomic_cas_*` 返回一对 `(observed_value, succeeded)`：成功时 `observed == expected` 并写入新值；失败时 `observed` 为当前值且单元格保持不变。`ORDERING_*` 常量是指定位宽内建函数消费的 `UInt8` 强度阶梯（`Relaxed`=0 … `SeqCst`=4）；`MemoryOrder` ADT 是构建在其上的带类型接口。
+每个 `atomic_cas_*` 内建函数都返回 `(T, Bool)` —— `(observed_value, succeeded)`：成功时 `observed == expected` 并写入 `desired`（`succeeded == true`）；失败时 `observed` 为当前单元格值且单元格保持不变（`succeeded == false`）。`ORDERING_*` 常量是指定位宽内建函数消费的 `UInt8` 强度阶梯（`Relaxed` = `0` … `SeqCst` = `4`）；`MemoryOrder` ADT 是构建在其上的带类型接口。
 
 ### 一致性状态 — atomic（partial） {#conformance-status-atomic-partial}
 
@@ -844,16 +847,16 @@ sleep_ms(ms) / sleep_ns(ns)
 
 ### 原始内存（`runtime/mem_raw.vr`） {#raw-memory-runtime-memraw-vr}
 
-原始地址（`Int` 指针）内存操作——位于 `core/intrinsics/memory.vr` 带类型指针之下的字节粒度层。地址为普通整数（可从 `cbgr_allocate` 或 FFI 获取）；所有偏移量均以**字节**为单位。
+原始地址（`Int` 指针）内存操作——位于 `core/intrinsics/memory.vr` 带类型指针之下的字节粒度层。地址为普通整数（可从 `cbgr_allocate` 或 FFI 获取）；所有偏移量均以字节为单位。
 
 ```verum
-memcpy(dst: Int, src: Int, n: Int) -> Int      // 不可重叠
-memmove(dst: Int, src: Int, n: Int) -> Int     // 重叠安全
-memset(dst: Int, value: Int, n: Int) -> Int    // 填充 value % 256
-memzero(dst: Int, n: Int) -> Int
-memcmp(a: Int, b: Int, n: Int) -> Int          // 0 / <0 / >0
+memcpy_addr(dst: Int, src: Int, n: Int) -> Int      // 不可重叠（@intrinsic("memcpy")）
+memmove_addr(dst: Int, src: Int, n: Int) -> Int     // 重叠安全（@intrinsic("memmove")）
+memset_addr(dst: Int, value: Int, n: Int) -> Int    // 填充 value % 256（@intrinsic("memset")）
+memzero(dst: Int, n: Int) -> Int                    // memset_addr(dst, 0, n) 的包装器
+memcmp_addr(a: Int, b: Int, n: Int) -> Int          // 0 / <0 / >0（@intrinsic("memcmp")）
 
-strlen(s: Int) -> Int                          // 截至首个 NUL 字节
+strlen(s: Int) -> Int                               // 截至首个 NUL 字节
 strcmp(a: Int, b: Int) -> Int
 
 load_byte(addr: Int) -> Int      store_byte(addr: Int, value: Int) -> Int
@@ -861,7 +864,64 @@ load_i32(addr: Int) -> Int       store_i32(addr: Int, value: Int) -> Int
 load_i64(addr: Int) -> Int       store_i64(addr: Int, value: Int) -> Int
 ```
 
-一致性：`core-tests/intrinsics/runtime/mem_raw/`（双向重叠定律、首个 NUL 终止的 strlen、字节粒度寻址、平台字节序交叉检查），在双层上均通过活跃的 `cbgr_allocate` 内存块驱动测试。
+`memcpy_addr`、`memmove_addr`、`memset_addr` 与 `memcmp_addr` 上的 `_addr` 后缀用于将这些 `Int` 地址函数与 `core.intrinsics.memory` 中带类型指针版的 `memcpy`、`memmove`、`memset` 和 `memcmp` 声明区分开来。
+
+### 操作系统系统调用（`runtime/os.vr`） {#os-syscalls-runtime-os-vr}
+
+支撑 `core.sys`、`core.io`、`core.net` 与 `core.base.panic` 的集中式内核边界内建函数。声明沿用 `__*_raw` 命名约定；Tier 0 通过 VBC 运行时处理器分发，Tier 1 则发射对应目标三元组的 LLVM IR（Linux 上为 `syscall`/`svc #0`，macOS 上为 `libSystem`，Windows 上为 `kernel32`/`ntdll`）。
+
+| 分组 | 函数 |
+|---|---|
+| **文件 I/O** | `__file_open_raw(path, flags, mode)`、`__file_close_raw(fd)`、`__file_read_raw(fd, buf, len)`、`__file_write_raw(fd, buf, len)`、`__file_seek_raw(fd, offset, whence)`、`__file_size_raw(fd)`、`__file_delete_raw(path)`、`__mkdir_raw(path, mode)`、`__file_read_to_string_raw(path)`、`__file_write_string_raw(path, content)`、`__file_write_text_raw(fd, content)` |
+| **TCP / UDP** | `__tcp_connect_raw`、`__tcp_listen_raw`、`__tcp_listen_v2_raw(host, port, backlog, flags)`（`TCP_LISTEN_FLAG_REUSEPORT = 1`）、`__tcp_local_port_raw`、`__tcp_accept_raw`、`__tcp_send_raw`、`__tcp_recv_raw`、`__tcp_close_raw`、`__udp_bind_raw`、`__udp_send_raw`、`__udp_recv_raw`、`__udp_close_raw` |
+| **Reactor 超时 I/O** | `__io_wait_readable_raw(fd, timeout_ms)`、`__io_wait_writable_raw(fd, timeout_ms)`、`__tcp_accept_timeout_raw`、`__tcp_send_timeout_raw`、`__tcp_recv_timeout_raw`、`__tcp_connect_timeout_raw`、`__udp_recv_timeout_raw`（状态：`>0` 进展、`0` 空/无、`-1` EOF、`-2` 超时、`-3` reactor 错误、`-4` I/O 错误） |
+| **时间与原始分配** | `__time_monotonic_nanos_raw`、`__time_sleep_nanos_raw`、`__time_now_ms_raw`、`__alloc_raw(size, align)`、`__alloc_zeroed_raw(size, align)`、`__dealloc_raw(ptr, size, align)` |
+| **进程与环境** | `__process_spawn_raw(program, args, capture_stdout, capture_stderr)`、`__process_wait_raw(pid)`、`__fd_read_all_raw(fd)`、`__fd_close_raw(fd)`、`__ptr_read_i64(ptr, index)`、`__ptr_free(ptr)`、`__args_count_raw()`、`__arg_bytes_raw(index) -> &[Byte]`、`__environment_bytes_raw() -> List<Byte>` |
+| **上下文、defer 与同步** | `__ctx_get_raw`、`__ctx_provide_raw`、`__ctx_end_raw`、`__defer_push_raw`、`__defer_pop_raw`、`__defer_run_to_raw`、`__defer_depth_raw`、`__mutex_{new,lock,unlock,trylock}_raw`、`__cond_{new,wait,timedwait,signal,broadcast}_raw`、`__gen_close_raw` |
+| **标准错误与退出** | `write_stderr(s: &Text)`（`@intrinsic("verum.io.write_stderr")`）、`exit_process(code: Int) -> !`（`@intrinsic("verum.process.exit")`） |
+
+### I/O 引擎与套接字（`runtime/io.vr`） {#i-o-engine-and-sockets-runtime-io-vr}
+
+支撑 `core.io.engine` 的底层就绪态多路复用器与套接字选项内建函数（Linux 使用 `epoll`，macOS 使用 `kqueue`，Windows 使用 IOCP + WinSock）：
+
+```verum
+// 就绪态多路复用器
+__io_engine_new_raw(capacity: Int) -> Int
+__io_engine_destroy_raw(engine: Int) -> Int
+__io_submit_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_poll_raw(engine: Int, max: Int, timeout_ns: Int) -> Int
+__io_remove_raw(engine: Int, fd: Int) -> Int
+__io_modify_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_is_ready_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_take_ready_raw(engine: Int, fd: Int, events: Int) -> Int
+
+// 套接字选项
+__socket_set_nonblocking_raw(fd: Int) -> Int
+__socket_set_blocking_raw(fd: Int) -> Int
+__socket_set_reuseaddr_raw(fd: Int) -> Int
+__socket_set_nodelay_raw(fd: Int) -> Int
+__socket_set_keepalive_raw(fd: Int) -> Int
+__socket_get_error_raw(fd: Int) -> Int
+
+// 引擎驱动的异步套接字 I/O
+__async_accept_raw(engine: Int, listen_fd: Int, timeout_ns: Int) -> Int
+__async_read_raw(engine: Int, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int
+__async_write_raw(engine: Int, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int
+```
+
+### 嵌入式脚本（`runtime/scripting.vr`） {#embedded-scripting-runtime-scripting-vr}
+
+位于符合人体工程学的 [`core.script`](/zh/docs/stdlib/script) API 之下的宿主到脚本 VBC 解释器绑定。应用程序代码应优先使用 `core.script`；仅在构建自定义宿主绑定时才直接使用这些内建函数。源码编译需要已安装的编译器钩子（CLI 与 REPL 中可用）；不含编译器钩子的精简 AOT 二进制文件会报告错误类型 `4`（`compiler-unavailable`）。
+
+| 分组 | 类型 / 函数 |
+|---|---|
+| **不透明句柄** | `RawScriptEngine`（`(Int)`）、`RawScriptOutcome`（`(*const Byte)`）、`RawScriptSession`（`(*const Byte)`）、`RawScriptWorld`（`(*const Byte)`） |
+| **引擎与沙箱** | `script_engine_new()`、`script_engine_new_sandboxed(memory_limit: USize, instruction_limit: UInt64, time_limit_ms: UInt64)`、`script_engine_free(engine)` |
+| **求值与链接会话** | `script_engine_eval(engine, source)`、`script_engine_call(engine, source, fn_name)`、`script_engine_call_args<T>(engine, source, fn_name, args)`、`script_engine_link2(engine, a, b)`、`script_engine_link(engine, sources)`、`script_session_call(session, fn_name)`、`script_session_free(session)`、`script_engine_stdout`、`script_engine_last_error`、`script_engine_last_error_kind`（`0` 无、`1` 编译错误、`2` 运行时错误、`3` 未找到入口、`4` 编译器不可用、`5` 内部错误） |
+| **结果检查** | `script_outcome_is_ok`、`script_outcome_kind`（`0` Nil、`1` Bool、`2` Int、`3` Float、`4` Text、`5` List、`6` Map、`7` 不透明值）、`script_outcome_as_{int,float,bool,text}`、`script_outcome_error`、`script_outcome_stdout`、`script_outcome_free` |
+| **集合编组** | `script_outcome_list_{len,elem_kind,elem_int,elem_float,elem_bool,elem_text,elem_sub}`、`script_outcome_map_{len,key_kind,value_kind,key_*,value_*,key_sub,value_sub}` |
+| **全局变量与回调** | 宿主侧：`script_engine_set_global_{int,text,bool,float,value}`、`script_engine_register(engine, name, f: fn(Int) -> Int)`。脚本侧：`script_global_{kind,int,text,bool,float,list,map}`、`script_host_call_int(name, arg)` |
+| **共享世界** | `script_world_new()`、`script_world_eval(world, source)`、`script_world_free(world)`、`script_set_{int,text,bool,float,list,map}` |
 
 ### 同步（`runtime/sync.vr`） {#sync-runtime-sync-vr}
 
@@ -930,9 +990,9 @@ tier_promote(func_id: UInt32)   // 层级提升提示
 
 ---
 
-## 底层硬件（`@llvm_only`） {#low-level}
+## 底层硬件（Ring 1，`@llvm_only`） {#low-level}
 
-直接硬件内建函数。在 VBC 解释器中**不可用**。
+`core.intrinsics.lowlevel` 位于 **Ring 1（`platform`）** 而非 Ring 0，因为硬件检测需要与 `core.sys` 交互（例如 `lowlevel.aarch64` 会读取 `core.sys.linux.auxv`）。`x86_64`、`aarch64` 和 `kernel` 中的架构专用内建函数标记为 `@llvm_only`，在 VBC 解释器中不可用；`lowlevel.mmio` 中的易失性寄存器原语则在双层均受支持。
 
 ### `lowlevel/mod.vr` {#lowlevel-mod-vr}
 
@@ -945,11 +1005,48 @@ type CpuCapabilities is {
 };
 ```
 
-| | |
-|---|---|
-| `detect_capabilities() -> CpuCapabilities` |  |
-| `const MAX_SIMD_WIDTH: Int` |  |
-| `const PREFERRED_SIMD_WIDTH: Int` |  |
+| 条目 | 签名 / 类型 | 说明 |
+|---|---|---|
+| `detect_capabilities` | `fn detect_capabilities() -> CpuCapabilities` | 可移植的目标 CPU 能力快照。 |
+| `MAX_SIMD_WIDTH` | `const MAX_SIMD_WIDTH: Int` | 目标平台最大 SIMD 寄存器位宽（比特）。 |
+| `PREFERRED_SIMD_WIDTH` | `const PREFERRED_SIMD_WIDTH: Int` | 目标平台首选 SIMD 寄存器位宽（比特）。 |
+
+### `lowlevel/mmio.vr` {#lowlevel-mmio-vr}
+
+易失性内存映射 I/O（MMIO）寄存器访问与内存屏障，在裸机驱动（`core.sys.mmio`）与底层同步之间共享。解释器与原生 AOT 均按寄存器宽度发射易失性访问（指针必须指向存活且自然对齐的存储）。
+
+```verum
+// 易失性寄存器加载与存储
+@intrinsic("volatile_load")
+public fn volatile_load<T: Copy>(ptr: *volatile T) -> T;
+
+@intrinsic("volatile_store")
+public fn volatile_store<T: Copy>(ptr: *volatile mut T, value: T);
+
+@intrinsic("volatile_load_acquire")
+public fn volatile_load_acquire<T: Copy>(ptr: *volatile T) -> T;
+
+@intrinsic("volatile_store_release")
+public fn volatile_store_release<T: Copy>(ptr: *volatile mut T, value: T);
+
+// 内存屏障（BarrierKind 由 core.sys.mmio 重导出）
+public type BarrierKind is
+    | Compiler    // 仅阻止编译器重排
+    | Acquire     // 加载屏障
+    | Release     // 存储屏障
+    | AcqRel      // 获取 + 释放
+    | SeqCst;     // 完全顺序一致性
+
+public fn barrier(kind: BarrierKind);
+
+@intrinsic("dsb")
+public fn dsb();   // 数据同步屏障
+
+@intrinsic("isb")
+public fn isb();   // 指令同步屏障
+```
+
+在宿主目标（解释器与 AOT）上，`barrier(kind)` 目前为空操作包装器，而 `volatile_load_acquire` / `volatile_store_release` 与原子内建函数则携带显式内存序语义；内核与嵌入式构建会将 `volatile_*` 与 `dsb()`、`isb()` 配合使用。
 
 
 ### `lowlevel/x86_64.vr`（仅限 x86_64） {#lowlevel-x8664-vr-x8664-only}

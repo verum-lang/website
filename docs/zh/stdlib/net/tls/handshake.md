@@ -1,24 +1,26 @@
 ---
 sidebar_position: 2
 title: "TLS 1.3 握手（RFC 8446 §4）"
-description: "类型化状态的客户端与服务端握手状态机、消息布局以及交互记录（transcript）折叠。"
+description: "类型化状态的客户端与服务端握手状态机、消息布局、交互记录（transcript）折叠以及会话票据验证。"
+status: unverified
+status_detail: "握手状态机、消息编解码器与恢复模块已在 core.net.tls13.handshake 中实现；core-tests/net/tls13/handshake 套件在 INVENTORY.md 中当前为 unverified。"
 locale: "zh"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "45023dd84ece1c4c"
+canonicalSha256: "6b4db6f9771fbff0"
 slug: "/zh/docs/stdlib/net/tls/handshake"
 ---
 
 # TLS 1.3 握手 —— RFC 8446 §4 {#tls-1-3-handshake-rfc-8446-4}
 
-`core.net.tls13.handshake` 定义了 TLS 1.3 握手的消息与状态。客户端通过 `ClientSm.on_handshake` 消费每条已解码的握手消息，并返回下一个状态或一个 TLS 错误。
+`core.net.tls13.handshake` 定义了 TLS 1.3 握手的消息、编解码器、交互记录哈希（transcript hash）以及客户端/服务端状态机。客户端通过 `ClientSm.on_handshake` 消费每条已解码的握手消息，并返回下一个状态与 `StepOutput`（或一个 `TlsError`）。
 
 ## 类型化状态机 {#typed-state-machine}
 
-客户端状态携带下一条消息所需的数据。
+`ClientSm` 的每个分支都精确持有下一条合法握手消息所需的状态：
 
 ```verum
-// 每个分支都带有 `Sm` 后缀 —— 裸名称是状态记录类型，
-// 和类型的变体分支不得与其冲突。
+// 每个分支都带有 `Sm` 后缀，避免和类型的变体分支
+// 与底层状态记录类型发生命名冲突。
 public type ClientSm is
       StartSm { config: Tls13ClientConfig }
     | WaitServerHelloSm(WaitServerHello)
@@ -31,48 +33,47 @@ public type ClientSm is
     | ClosedSm;
 ```
 
-`ClientSm.start()` 从 `LocalDhePool` 获取临时密钥对。拥有自有临时密钥源的应用程序可以将一个 `DhePool` 传递给 `start_with_key_pool`。`DheKeyPair.from_x25519_secret` 从调用方提供的新鲜私钥派生出公钥部分。客户端发送每个公钥共享，并为 ServerHello 保留匹配的私钥部分。在选中 X25519 时，QUIC 客户端可以发出包含 TLS ClientHello、其 32 字节随机数以及 32 字节 X25519 公钥共享的 Initial 报文群（flight）。该路径在解释器中可从源码和序列化字节码运行。
+- `ClientSm.start()` 从 `LocalDhePool` 获取临时密钥对。需要自定义密钥生成的应用可将 `&mut dyn DhePool` 传给 `start_with_key_pool`。`DheKeyPair.from_x25519_secret` 根据调用方提供的全新私钥派生对应的公钥部分。
+- `ServerConfig.new` 接收叶子优先（leaf-first）的 DER 证书链、`Heap<dyn CertSigner>`、`Heap<dyn DhePool>`、接受的 `NamedGroup` 列表、ALPN 偏好列表以及 `CipherSuite` 列表。每次握手都会生成全新的 `ServerHello.random`，并向所配置的池请求各自的临时密钥对。
+- `ServerSm` 消费 `ClientHello`，发射服务端飞行报文（`ServerHello`、`EncryptedExtensions`、`Certificate`、`CertificateVerify`、`Finished`），并在验证客户端的 `Finished` 后转换至已连接会话。
 
-`ServerConfig.new` 接收一个叶子优先（leaf-first）的 DER 证书链、一个 `Heap<dyn CertSigner>`、一个 `Heap<dyn DhePool>`、可接受的命名组、ALPN 偏好以及密码套件。每次服务端握手都会抽取一个新鲜的 `ServerHello.random`。使用共享策略的连接共用同一个签名器，并向配置好的密钥池请求各自独立的临时密钥对。密钥池上的锁仅覆盖该次请求。
-
-`ServerSm` 等待 ClientHello，生成其响应报文群，并在报告已连接会话之前验证客户端的 Finished。
+:::note{title="动态 CertSigner 句柄的解释器说明"}
+解释器当前在释放指向动态实现的 `CertSigner` 的最后一个拥有所有权句柄时会报告错误。
+:::
 
 ## 握手消息表 {#handshake-message-table}
 
-| 类型码 | 消息 | 模块 | KAT |
-|:---------:|---------|--------|-----|
-| 1 | `ClientHello` | `handshake.messages` | [`client_hello_encode`](#references) |
-| 2 | `ServerHello` + HRR | 同上 | [`server_hello_encode`](#references)、[`hrr_random_sentinel`](#references) |
-| 4 | `NewSessionTicket` | 同上 | [`new_session_ticket_encode`](#references)、[`nst_early_data_ext_kat`](#references) |
-| 5 | `EndOfEarlyData` | 同上 | [`handshake_roundtrip`](#references) |
-| 8 | `EncryptedExtensions` | 同上 | [`encrypted_extensions_encode`](#references) |
-| 11 | `Certificate` | 同上 | [`certificate_encode_kat`](#references) |
-| 13 | `CertificateRequest` | 同上 | [`certificate_request_encode`](#references) |
-| 15 | `CertificateVerify` | 同上 | [`certificate_encode_kat`](#references) |
-| 20 | `Finished` | 同上 | [`finished_encode_kat`](#references)、[`finished_mac`](#references) |
-| 24 | `KeyUpdate` | 同上 | [`handshake_roundtrip`](#references) |
-| 254 | `message_hash`（合成消息，§4.4.1） | 同上 | [`derive_secret_label_bytes`](#references) |
+| 类型码 | 消息 | 模块 | RFC 8446 章节 |
+| :---: | --- | --- | --- |
+| `1` | `ClientHello` | `handshake.messages` | §4.1.2 |
+| `2` | `ServerHello` / `HelloRetryRequest` | `handshake.messages` | §4.1.3 |
+| `4` | `NewSessionTicket` | `handshake.messages` | §4.6.1 |
+| `5` | `EndOfEarlyData` | `handshake.messages` | §4.5 |
+| `8` | `EncryptedExtensions` | `handshake.messages` | §4.3.1 |
+| `11` | `Certificate` | `handshake.messages` | §4.4.2 |
+| `13` | `CertificateRequest` | `handshake.messages` | §4.3.2 |
+| `15` | `CertificateVerify` | `handshake.messages` | §4.4.3 |
+| `20` | `Finished` | `handshake.messages` | §4.4.4 |
+| `24` | `KeyUpdate` | `handshake.messages` | §4.6.3 |
+| `254` | `message_hash`（合成 HRR 摘要） | `handshake.transcript` | §4.4.1 |
 
-每条消息均采用统一的 4 字节包装进行编码：
+每条握手消息都采用统一的 4 字节包装头：
 
-```
+```text
 [msg_type u8] [length u24] [body ...]
 ```
 
-所有 10 种发出变体的编码 → 解码往返均在 [`handshake_roundtrip`](#references) 中进行了验证。
+长度前缀辅助函数（`handshake.codec` 中的 `vec_u8`、`vec_u16`、`vec_u24`）会在输出缓冲区中预留前缀空间，并在同步写入闭包返回后回填长度；若消息体超过前缀位宽则会返回 `CodecError.Overflow`，而失败的写入器会将已写入的字节留在缓冲区中。
 
-编码器在输出中预留长度字段，并在主体写入成功后填充它。写入失败的 writer 会保留其已追加的字节。若主体大小超出其前缀所能表示的范围，则返回 `CodecError.Overflow`。公开的 `vec_u8`、`vec_u16` 和 `vec_u24` 函数要求传入同步 writer。
+### PSK 提议与 SNI 解析 {#psk-offers-and-sni-resolution}
 
-对于 PSK 提供（offer），使用 `PskIdentity.new(identity, age)` 构造每个身份标识，然后将身份标识及其对应的绑定器传递给 `OfferedPsks.new`。这两个构造函数均返回 `Result<..., CodecError>`。一个身份标识包含 1–65,535 字节。`encode_binders` 为每个 32–255 字节的绑定器写入 1 字节的长度。空 offer、短于 32 字节的绑定器或身份标识与绑定器数量不一致的 offer 均会以 `CodecError.InvalidValue` 拒绝。
+- **PSK 提议（`handshake.psk`）**：通过 `PskIdentity.new(identity, age)`（1–65,535 字节）构造每个身份标识，并使用 `OfferedPsks.new(identities, binders)` 组装提议。`encode_binders` 为每个 32–255 字节的 binder 输出 1 字节长度前缀。空提议、短于 32 字节的 binder 或数量不匹配均会以 `CodecError.InvalidValue` 失败。
+- **SNI 解析（`handshake.sni_resolver`）**：通过 `with_exact(host, identity)`、`with_wildcard(pattern, identity)`（模式必须以 `*.` 开头）与 `with_default(identity)` 配置 `ExactMatchResolver`，并通过 `ServerIdentity.new(chain, signer)` 将叶子优先证书链与签名器配对。精确主机名优先于单标签通配符，后者优先于默认配置；未匹配或缺失名称将返回 `SniResolveError.NoMatch` 或 `SniResolveError.NoSniProvided`。
 
-可通过 `with_exact(host, identity)`、`with_wildcard(pattern, identity)` 和 `with_default(identity)` 配置来自 `core.net.tls13.handshake.sni_resolver` 的 `ExactMatchResolver`。每个方法都返回配置后的解析器；通配符模式必须以 `*.` 开头，否则 `with_wildcard` 会保持解析器不变。`ServerIdentity.new(chain, signer)` 将叶子优先的证书链与签名后端保存在一起。精确主机名优先于通配符，而通配符匹配单个非空标签。默认项覆盖未匹配或缺失名称的情况。既无匹配项也无默认项的解析器会返回 `SniResolveError.NoMatch` 或 `SniResolveError.NoSniProvided`。
+## `ClientHello` {#clienthello}
 
-当前解释器在释放指向动态实现的 `CertSigner` 的最后一个所有权句柄时会报错。
-
-## ClientHello {#clienthello}
-
-```
-uint16 legacy_version = 0x0303;        ← 中间盒兼容（TLS 1.2）
+```text
+uint16 legacy_version = 0x0303;        // 中间盒兼容性（TLS 1.2）
 opaque random[32];
 opaque legacy_session_id<0..32>;
 CipherSuite cipher_suites<2..2^16-2>;
@@ -80,144 +81,96 @@ opaque legacy_compression_methods<1..2^8-1> = { 0 };
 Extension extensions<8..2^16-1>;
 ```
 
-编码器中内置了应对中间盒穿透的注意事项：
+编码器强制执行的中间盒兼容性要求：
 
-- `legacy_version` 始终为 `0x0303`；真实版本号放在 `supported_versions` 扩展中。
+- `legacy_version` 始终为 `0x0303`；TLS 1.3（`0x0304`）在 `supported_versions` 扩展中协商。
 - `legacy_compression_methods` 始终为 `[0x00]`。
-- `legacy_session_id` 会由服务端在其 `legacy_session_id_echo` 中回显；典型长度为 32 字节。
+- `legacy_session_id` 由服务端在 `legacy_session_id_echo` 中原样回显。
 
-## ServerHello 与 HelloRetryRequest {#serverhello-and-helloretryrequest}
+## `ServerHello`、`HelloRetryRequest` 与降级哨兵 {#serverhello-helloretryrequest-and-downgrade-sentinels}
 
-ServerHello 与 HRR 共享相同的线缆形态。服务端通过将 `random` 字段设置为 `"HelloRetryRequest"` 的固定 32 字节 SHA-256 哈希值（RFC 8446 §4.1.3）来指示“请求重试”：
+`ServerHello` 与 `HelloRetryRequest` 共用同一线格式布局。服务端通过将 `ServerHello.random` 设置为 `"HelloRetryRequest"` 的固定 32 字节 SHA-256 摘要（RFC 8446 §4.1.3）来发出重试信号：
 
-```
+```text
 HRR_RANDOM = CF 21 AD 74 E5 9A 61 11 BE 1D 8C 02 1E 65 B8 91
              C2 A2 11 16 7A BB 8C 5E 07 9E 09 E2 C8 A8 33 9C
 ```
 
-客户端检测方式：将收到的随机数与 `HRR_RANDOM` 进行逐字节精确比较。服务端必须发出这一精确值；参见 [`hrr_random_sentinel`](#references)。
+使用 `is_hello_retry_request(&server_hello)` 来区分 HRR 与常规 `ServerHello`。
 
-## 降级哨兵（§4.1.3） {#downgrade-sentinel-4-1-3}
+根据 RFC 8446 §4.1.3，支持 TLS 1.3 的服务端在协商 TLS 1.2 或 1.1 时会在 `ServerHello.random` 末尾放置一个 8 字节的哨兵：
 
-被迫协商 TLS 1.2 的 TLS 1.3 服务端必须将 `ServerHello.random` 的最后 8 个字节设置为哨兵值：
-
-```
+```text
 DOWNGRADE_SENTINEL_TLS12 = "DOWNGRD\x01"
 DOWNGRADE_SENTINEL_TLS11 = "DOWNGRD\x00"
 ```
 
-支持 1.3 的客户端若在 TLS 1.2 ServerHello 中检测到任一哨兵，即会以 `TlsError.ProtocolVersion` 中止。参见 [`version_codepoints`](#references)。
+`ClientSm` 检测到任一哨兵即会以 `TlsError.ProtocolVersion` 中止握手。
 
-## 交互记录哈希（§4.4.1） {#transcript-hash-4-4-1}
+## 交互记录哈希 (§4.4.1) {#transcript-hash-4-4-1}
 
-单个持续运行的哈希器会累积从 `ClientHello1` 到当前点的所有握手消息字节。`Transcript.snapshot()` 返回一个拥有所有权的 `List<Byte>`（SHA-256 为 32 字节，SHA-384 为 48 字节）。密码套件的 `HashKind` 实现了 `Clone`。克隆选择器可以保留算法，以便在交互记录和密钥调度中使用。调用方可以在交互记录继续接收更多消息的同时保留或修改快照。HelloRetryRequest 会使用一条合成的 `message_hash` 记录重新播种交互记录。
+`Transcript` 从 `ClientHello1` 起累积每一个握手消息字节。`Transcript.snapshot()` 返回一个拥有所有权的 `List<Byte>`（`HashKind.Sha256` 为 32 字节，`HashKind.Sha384` 为 48 字节），且不会改变正在运行的哈希器状态。收到 `HelloRetryRequest` 时，`Transcript.reseed_for_hrr()` 会用合成的 `message_hash` 帧作为种子重新初始化哈希器：
 
-```
+```text
 new transcript := type(254) || length(hash_len) || Hash(ClientHello1)
 ```
 
-`Transcript.reseed_for_hrr()` 用一个全新哈希器替换当前运行中的哈希器，并馈入 4 字节前缀 + `Hash(CH1)`。参见 [`transcript_surface`](#references)。
+## `Finished` MAC (§4.4.4) {#finished-mac-4-4-4}
 
-## Finished MAC（§4.4.4） {#finished-mac-4-4-4}
-
-```
+```text
 finished_key = HKDF-Expand-Label(base_key, "finished", "", Hash.len)
 verify_data  = HMAC-Hash(finished_key, Transcript-Hash(everything so far))
 ```
 
-`base_key` 是*写入方*在当前阶段的流量密钥（客户端的 Finished 使用 `client_handshake_traffic_secret`，服务端的 Finished 使用 `server_handshake_traffic_secret`）。Finished 握手消息的主体恰好就是 `verify_data`，除标准的 4 字节握手包装外没有任何额外成帧。
+`base_key` 是写入方的握手流量密钥（`client_handshake_traffic_secret` 或 `server_handshake_traffic_secret`）。两个状态机均会校验精确摘要长度，并以恒定时间比较 `verify_data`。验证客户端的 `Finished` 之后，`ServerSm` 会与完成输出共享已协商的会话，使得在状态机释放后应用流量密钥依然可用。
 
-双方握手状态机都会检查 MAC 是否具有协商后的哈希长度，并以恒定时间比较其字节。在收到有效的客户端 Finished 后，服务端状态机与其完成输出将共享协商后的会话。在状态机被释放后，该输出仍保留客户端和服务端的应用流量密钥。
+## `Certificate` 与 `CertificateVerify` (§4.4.2–§4.4.3) {#certificate-and-certificateverify-4-4-2-4-4-3}
 
-参见 [`finished_mac`](#references) 和 [`finished_encode_kat`](#references)。
+处理服务端 `Certificate` 消息后，`WaitCertVerify.received_certificate()` 借用解析后的叶子证书，`received_chain_der()` 按线缆顺序借用原始 DER 条目。在 `CertificateVerify`、信任链/主机名校验以及 `Finished` 全部成功之前，对端身份认证尚未完成；`StepOutput.is_connected()` 用于报告握手是否已完成。
 
-## CertificateVerify（§4.4.3） {#certificateverify-4-4-3}
+若要编码服务端证书链，请将叶子优先的 DER 条目传给 `CertificateMessage.server_chain`，它会发射空的请求上下文与空的逐条目扩展。
 
-收到服务端 Certificate 消息后，`WaitCertVerify.received_certificate()` 借用已解析的叶子证书，而 `received_chain_der()` 按线缆顺序借用原始 DER 条目。此时对端已经呈递了这些字节。要完成对端身份验证，仍需进行 CertificateVerify、信任链和主机名检查，以及 Finished 验证。`StepOutput.is_connected()` 报告某一步骤是否产生了已建立的连接。
+`CertificateVerify` 对以下内容签名：
 
-要编码服务端 Certificate 消息，请按预期顺序将 DER 条目传递给 `CertificateMessage.server_chain`。编码器会发出空的请求上下文和空的每条目扩展列表。
-
-签名基于以下内容计算：
-
-```
-64 × 0x20（空格填充）
+```text
+64 * 0x20 (ASCII 空格)
 || context_string
 || 0x00
-|| Transcript-Hash(截至并包含 Certificate)
+|| Transcript-Hash(up to and including Certificate)
 ```
 
-上下文字符串：
+上下文字符串分别为 `"TLS 1.3, server CertificateVerify"`（服务端至客户端）和 `"TLS 1.3, client CertificateVerify"`（客户端至服务端）。根据 RFC 8446 §4.4.3，`CertificateVerify` 禁止使用 SHA-1 和 RSA PKCS#1 v1.5；`SignatureScheme.is_valid_for_certificate_verify()` 强制执行该规则。
 
-- `"TLS 1.3, server CertificateVerify"`（服务端 → 客户端）
-- `"TLS 1.3, client CertificateVerify"`（客户端 → 服务端，双向 TLS / mTLS）
+## 完整 1-RTT 交互流程 {#full-1-rtt-flight}
 
-`CertificateVerify` 消息携带：
+```text
+-> ClientHello
+     supported_versions, supported_groups, signature_algorithms,
+     key_share, server_name, alpn, [grease extensions]
 
-```
-SignatureScheme algorithm (u16) || opaque signature<0..2^16-1>
-```
+<- ServerHello (supported_versions = TLS 1.3, key_share)
+<- EncryptedExtensions (server_name, alpn, ...)
+<- Certificate
+<- CertificateVerify
+<- Finished
 
-RFC 8446 §4.4.3 禁止在 CertificateVerify 中使用 SHA-1 和 PKCS#1 v1.5；只有 RSA-PSS、ECDSA-SHA2 以及 Ed25519/Ed448 方案有资格使用。`SignatureScheme.is_valid_for_certificate_verify()` 对此进行强制约束。
+-> [可选 ChangeCipherSpec 中间盒兼容性消息]
+-> Finished
+-> (应用数据)
 
-## ClientHello → Finished 往返 {#clienthello-finished-round-trip}
-
-完整的 1-RTT 报文往返（无 HRR，无会话恢复）：
-
-```
-→ ClientHello
-  supported_versions, supported_groups, signature_algorithms,
-  key_share, server_name, application_layer_protocol_negotiation,
-  [grease extensions]
-
-← ServerHello
-    supported_versions (= TLS 1.3), key_share
-← EncryptedExtensions
-    server_name, ALPN, [others]
-← Certificate
-← CertificateVerify
-← Finished
-
-→ [可选 ChangeCipherSpec 中间盒虚拟记录]
-→ Finished
-→ (应用数据)
-
-← NewSessionTicket × N   （服务端可延迟发送这些消息）
+<- NewSessionTicket * N
 ```
 
-RFC 8448 附录 A 固定了该流程的逐字节精确交互记录 —— 参见 [`rfc8448_simple_1rtt`](#references)。附录 B 涵盖会话恢复 / 0-RTT 变体；附录 C 涵盖 HRR 变体。
+## 握手后消息与票据恢复 {#post-handshake-messages-and-ticket-resumption}
 
-## 握手后阶段 {#post-handshake}
+- **`KeyUpdate` (§4.6.3)**：通过 `HKDF-Expand-Label(current, "traffic upd", "", Hash.len)` 轮换应用流量密钥。
+- **`NewSessionTicket` (§4.6.1)**：`core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` 以无符号 Unix 时间戳（秒）作为最后一个参数，使用新鲜的操作系统熵在加密票据内部认证生命周期、年龄掩码、签发时间与早期数据上限（熵源失败时安全关闭），并将生命周期上限限制为 7 天（生命周期 `0` 禁用恢复）。
+- **客户端恢复状态（`handshake.resumption`）**：`client_session_from_nst` 构造记录本地单调接收时间的 `ClientSession`；`offer_identity(now)` 计算不透明身份与混淆后的票据年龄。
+- **服务端 PSK 校验（`handshake.resume_verify`）**：`verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` 返回 `Result<ResumedSession, ResumeVerifyError>`，暴露 `selected_identity()`（从 0 开始的索引）与 `early_data_limit()`。年龄偏差超过 10 秒时允许 1-RTT 恢复，但将早期数据上限设为零；仅索引为 `0` 的身份可接收早期数据，且服务端仍必须强制执行重放保护（`core.net.tls13.handshake.zero_rtt_antireplay`）。Binder 不匹配将以 `ResumeVerifyError.BinderMismatch` 失败，已过期、未来签发或旧式未认证的票据将被跳过。
 
-- **KeyUpdate（§4.6.3）：** 请求密钥轮换；对端应当以自己的 KeyUpdate 作为响应。双方均通过 `HKDF-Expand-Label(current, "traffic upd", "", len)` 派生下一代流量密钥。V2 定理解除其单调性证明义务（参见 [`v2_key_update_theorem`](#references)）。
-- **NewSessionTicket（§4.6.1）：** 服务端签发绑定到主密钥（master secret）的会话恢复材料；可携带 `early_data` 扩展以通告 0-RTT 的 `max_early_data_size`。
-- **CertificateRequest（§4.6.2）：** 握手后双向认证 —— 客户端在 ClientHello 阶段通过 `post_handshake_auth` 扩展选择加入该能力。
+## 另请参阅 {#see-also}
 
-`core.net.tls13.handshake.ticket_issuer` 中的 `issue_post_handshake_ticket` 和 `issue_post_handshake_tickets` 函数接受一个以秒为单位的无符号 Unix 时间戳作为最终参数。服务端将该时间戳存储在加密票据内部。每张票据都使用新鲜的操作系统随机数生成其年龄混淆器和 nonce。如果操作系统熵源失败，签发将在返回任何票据之前停止。客户端在创建会话时使用单调 `Instant` 记录其本地接收时间。
-
-`client_session_from_nst` 从收到的 `NewSessionTicket` 创建客户端会话。在该会话上调用 `offer_identity(now)` 可生成其不透明身份标识和当前掩码年龄。签发方在加密票据中对生命周期、年龄掩码、签发时间和早期数据限制进行认证。最大生命周期为七天。零生命周期会禁用会话恢复。
-
-`verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` 返回 `Result<ResumedSession, ResumeVerifyError>`，其中 `selected_identity()` 返回从 0 开始的选定身份标识索引，`early_data_limit()` 返回早期数据字节上限。若年龄差超过十秒，则允许进行早期数据上限为零的 1-RTT 会话恢复。只有第一个提供的身份标识可以接收早期数据。服务端在接收 0-RTT 之前仍需要其部署环境自身的重放保护。选定票据上的绑定器不匹配会导致握手以 `ResumeVerifyError.BinderMismatch` 失败。验证器会跳过过期票据、未来的签发时间以及未携带已认证生命周期的旧票据格式。
-
-## 参考 {#references}
-
-- `vcs/specs/L2-standard/net/tls13/client_hello_encode.vr`
-- `vcs/specs/L2-standard/net/tls13/server_hello_encode.vr`
-- `vcs/specs/L2-standard/net/tls13/hrr_random_sentinel.vr`
-- `vcs/specs/L2-standard/net/tls13/handshake_roundtrip.vr`
-- `vcs/specs/L2-standard/net/tls13/handshake_type_codepoints.vr`
-- `vcs/specs/L2-standard/net/tls13/handshake_typecheck.vr`
-- `vcs/specs/L2-standard/net/tls13/encrypted_extensions_encode.vr`
-- `vcs/specs/L2-standard/net/tls13/certificate_encode_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/certificate_request_encode.vr`
-- `vcs/specs/L2-standard/net/tls13/finished_encode_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/finished_mac.vr`
-- `vcs/specs/L2-standard/net/tls13/new_session_ticket_encode.vr`
-- `vcs/specs/L2-standard/net/tls13/nst_early_data_ext_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/transcript_surface.vr`
-- `vcs/specs/L2-standard/net/tls13/fragment_reassembler.vr`
-- `vcs/specs/L2-standard/net/tls13/version_codepoints.vr`
-- `vcs/specs/L2-standard/net/tls13/derive_secret_label_bytes.vr`
-- `vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr`
-- `vcs/specs/L2-standard/net/kat/rfc8448_simple_1rtt.vr`
-- `vcs/specs/L2-standard/net/kat/rfc8448_resumed_appendix_b.vr`
-- `vcs/specs/L2-standard/net/kat/rfc8448_hrr_appendix_c.vr`
+- [`core.net.tls13` 概览](/zh/docs/stdlib/net/tls/) — 模块总览与一致性表。
+- [扩展（RFC 8446 §4.2）](/zh/docs/stdlib/net/tls/extensions) — 载体上下文与线格式。
+- [密钥调度（RFC 8446 §7）](/zh/docs/stdlib/net/tls/keyschedule) — 密钥派生链。
+- [记录层（RFC 8446 §5）](/zh/docs/stdlib/net/tls/record-layer) — AEAD 成帧与 `HandshakeReassembler`。

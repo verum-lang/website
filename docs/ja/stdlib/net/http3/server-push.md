@@ -1,121 +1,96 @@
 ---
 sidebar_position: 5
 title: "HTTP/3 サーバープッシュ (RFC 9114 §4.6 + §7.2.5)"
-description: "PUSH_PROMISE の送出、push_id のライフサイクル、MAX_PUSH_ID バジェット、および CANCEL_PUSH。"
+description: "PushEmitter バジェット追跡、PUSH_PROMISE 送出、プッシュストリームフレーミング、MAX_PUSH_ID、および CANCEL_PUSH。"
+status: unverified
+status_detail: "PushEmitter、PushReservation、およびプッシュフレームコーデックは core.net.h3.{push, frame} に実装されています。core-tests/net/h3/push は現在 INVENTORY.md 上では未検証です。"
 locale: "ja"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "c1b695626a431e12"
+canonicalSha256: "5a1a5147aad6b904"
 slug: "/ja/docs/stdlib/net/http3/server-push"
 ---
 
 # HTTP/3 サーバープッシュ — RFC 9114 §4.6 + §7.2.5 {#http-3-server-push-rfc-9114-4-6-7-2-5}
 
-サーバープッシュは、クライアントが要求する前に必要となるレスポンスをオリジンが先回りして送信する仕組みです。HTTP/3 ではサーバープッシュの適用範囲が明確に制御されており、クライアントが `MAX_PUSH_ID` 上限を通知することでオプトインし、サーバーは既存のリクエストストリーム上で `PUSH_PROMISE` を送出して通知したうえで、専用の単方向プッシュストリームでレスポンスを配信します。
+HTTP/3 サーバープッシュは厳密にオプトイン方式です。クライアントが `MAX_PUSH_ID` を介してプッシュバジェットを通知し、サーバーは既存のリクエストストリーム上で `PUSH_PROMISE` を介してプッシュを予約・通知したうえで、専用の単方向プッシュストリーム（`0x01`）上でプッシュされたレスポンスを配信します。
 
 ## ライフサイクル {#lifecycle}
 
-```
-クライアント               サーバー
-───────────               ────────
-MAX_PUSH_ID(n) ────────►                          ← バジェット上限を引き上げ
-                        ◄──── PUSH_PROMISE(id,H)   ← リクエストストリーム上で通知
-                        ◄──── プッシュストリーム(id) ← 単方向ストリームを開始 (type 0x01)
-                              [push_id][HEADERS][DATA...]
+```text
+Client                    Server
+------                    ------
+MAX_PUSH_ID(n) --------->                           // 包含バジェットを引き上げ
+                        <----- PUSH_PROMISE(id, H)  // リクエストストリーム上で通知
+                        <----- push uni-stream (id) // type 0x01 + push_id + HEADERS + DATA
 [任意]
-CANCEL_PUSH(id) ───────►                          ← 未完了のプッシュを拒否
-                        ◄──── CANCEL_PUSH(id)    ← サーバーが取り下げ
+CANCEL_PUSH(id) -------->                           // 未完了のプッシュを拒否
+                        <----- CANCEL_PUSH(id)      // サーバーがプッシュを取り下げ
 ```
 
-## PushEmitter (RFC 9114 §4.6) {#pushemitter-rfc-9114-4-6}
+## `PushEmitter`（`core.net.h3.push`） {#pushemitter-core-net-h3-push}
 
-`core.net.h3.push`（`core.net.h3.*` からも再エクスポート）は `PushEmitter`、`PushReservation`、`PushError`、および `PUSH_STREAM_TYPE` を提供します。
+`core.net.h3.push`（`core.net.h3` により再エクスポート）は `PushEmitter`、`PushReservation`、`PushError`、および `PUSH_STREAM_TYPE`（`0x01_u8`）を提供します。
 
-`PushEmitter.new()` はクライアントからの付与がない状態で開始します。付与を受け取る前に `reserve(headers)` を呼び出すと `PushError.BudgetExhausted { requested, limit }` を返します。`grant(0)` はプッシュ ID `0` に対する 1 件の予約を許可し、それより大きい上限値は通知された ID を含みます。同じ上限の再付与やより小さい値の指定では、これまでに受信した最大の上限値が維持されます。
-
-`reserve(encoded_headers)` が成功すると `PushReservation` を返します。
-
-- `id(&self) -> UInt64` は割り当てられたプッシュ ID を返します。
-- `into_frame(self) -> H3Frame` は、プッシュ ID と `reserve` に渡された QPACK エンコード済みリクエストヘッダーを保持する `H3Frame.PushPromiseFrame` を返します。
-
-得られたフレームを `core.net.h3.frame.encode_frame(&frame, &mut out)` に渡して、元のリクエストストリーム上に `PUSH_PROMISE` をシリアライズします。
+- `PushEmitter.new()` はクライアントからの許可なしの状態から開始します。許可前に `reserve(headers)` を呼び出すと `PushError.BudgetExhausted { requested, limit }` を返します。
+- `grant(max_id)` は包含的な上限を設定します（`grant(0_u64)` はプッシュ ID `0` を許可します）。より低い、または重複する許可では、受信した最高上限が保持されます。
+- `reserve(encoded_headers)` は `Result<PushReservation, PushError>` を返し、`id(&self) -> UInt64` および `into_frame(self) -> H3Frame`（`H3Frame.PushPromiseFrame` を生成）を公開します。
 
 ```verum
 mount core.collections.List;
 mount core.net.h3.frame.{encode_frame};
 mount core.net.h3.push.{PushEmitter, PushError};
 
-let mut emitter = PushEmitter.new();
-emitter.grant(3_u64);
+fn emit_push_promise() -> Result<List<Byte>, PushError> {
+    let mut emitter = PushEmitter.new();
+    emitter.grant(3_u64);
 
-let headers: List<Byte> = [0xD1_u8]; // QPACK indexed :method GET
-let reservation = emitter.reserve(headers)?;
-let push_id = reservation.id();
+    let headers: List<Byte> = [0xD1_u8]; // QPACK インデックス済み :method GET
+    let reservation = emitter.reserve(headers)?;
+    let _push_id = reservation.id();
 
-let promise = reservation.into_frame();
-let mut wire: List<Byte> = List.new();
-encode_frame(&promise, &mut wire);
+    let promise = reservation.into_frame();
+    let mut wire: List<Byte> = List.new();
+    encode_frame(&promise, &mut wire);
+    Result.Ok(wire)
+}
 ```
 
-クライアントがプッシュ ID をキャンセルした場合は `mark_cancelled(push_id)` で記録し、プッシュストリームを開く前やデータを書き込む前に `is_cancelled(push_id)` を確認します。`mark_client_goneaway(max_push_id)` はクライアントからの `GOAWAY` 閾値を記録し、`max_push_id` 以上の後続予約を `PushError.ClientGoneAway` で失敗させます。`PushError` には、統合レイヤー側でキャンセル検査を行う呼び出し元向けの `AlreadyCancelled(UInt64)` も定義されています。
+- プッシュストリームを開く前に、`mark_cancelled(push_id)` でクライアントのキャンセルを記録し、`is_cancelled(push_id)` で確認してください。
+- 後続の `max_push_id` 以上の予約が `PushError.ClientGoneAway` を返すように、`mark_client_goneaway(max_push_id)` でクライアントの `GOAWAY` 制限を記録します。統合層のキャンセル強制向けに `PushError.AlreadyCancelled(UInt64)` も利用可能です。
+- `PushEmitter` はプッシュバジェット、キャンセル、および `GOAWAY` 上限をローカルで追跡します。`H3Connection` は制御ストリーム上で `MAX_PUSH_ID` と `CANCEL_PUSH` を処理し、プッシュ単方向ストリームをエンドツーエンドで開いて書き込む処理はサーバー統合層によって駆動されます。
 
-`PushEmitter` はサーバー側のプッシュ ID バジェット、キャンセル集合、および `GOAWAY` 上限をローカルに管理します。`H3Connection` はコントロールストリーム上の `CANCEL_PUSH` および `MAX_PUSH_ID` フレームを受け入れますが、単方向プッシュストリームの開始と書き込みをエンドツーエンドで駆動するのは呼び出し元またはサーバー統合レイヤーの役割です。
+## ワイヤフレーミング {#wire-framing}
 
-## PUSH_PROMISE フレーム (§7.2.5) {#pushpromise-frame-7-2-5}
+### `PUSH_PROMISE`（`0x05`、§7.2.5） {#pushpromise-0x05-7-2-5}
 
-```
+```text
 PUSH_PROMISE Frame {
     Type (i) = 0x05,
     Length (i),
     Push ID (i),
-    Encoded Field Section (..)   ← QPACK フィールドセクション
+    Encoded Field Section (..),   // QPACK エンコードされた擬似リクエストヘッダ
 }
 ```
 
-プッシュストリームではなく*リクエストストリーム*上で送信されます。`Push ID` はどの単方向プッシュストリームがレスポンスを運ぶかを識別します。`Encoded Field Section` は、サーバーが想定する*リクエスト*ヘッダーの QPACK フィールドセクションです。
+### プッシュ単方向ストリーム（§4.6） {#push-unidirectional-stream-4-6}
 
-## プッシュ単方向ストリーム本体 (§4.6) {#push-uni-stream-body-4-6}
-
-```
-[varint 0x01]                   ← ストリーム種別 = Push Stream
-[varint push_id]                ← PUSH_PROMISE と一致
-[HEADERS フレーム]              ← レスポンスステータス + レスポンスヘッダー
-[DATA フレーム × N]             ← レスポンスボディ
-[任意の TRAILERS]
+```text
+[varint 0x01]                     // STREAM_TYPE_PUSH / PUSH_STREAM_TYPE
+[varint push_id]                  // PUSH_PROMISE に一致
+[HEADERS frame]                   // プッシュされたレスポンスステータス + ヘッダ
+[DATA frame * N]                  // プッシュされたレスポンスボディ
+[任意の末尾 HEADERS]
 ```
 
-`core.net.h3.push.PUSH_STREAM_TYPE` はストリーム種別バイト `0x01_u8` を定義します。`core.net.h3.frame` は単方向ストリームプレフィックスのエンコード・デコード用に `STREAM_TYPE_PUSH`、`UniStreamType.PushStream(UInt64)`、`encode_stream_type`、および `decode_stream_type` も提供します。
+`core.net.h3.frame` は `STREAM_TYPE_PUSH`、`UniStreamType.PushStream(UInt64)`、`encode_stream_type`、および `decode_stream_type` を提供します。
 
-## MAX_PUSH_ID フレーム (§7.2.7) {#maxpushid-frame-7-2-7}
+### `MAX_PUSH_ID`（`0x0D`）および `CANCEL_PUSH`（`0x03`） {#maxpushid-0x0d-and-cancelpush-0x03}
 
-```
-MAX_PUSH_ID Frame {
-    Type (i) = 0x0D,
-    Length (i),
-    Max Push ID (i),
-}
-```
+- **`H3Frame.MaxPushIdFrame(id)`**: `id` 以下のプッシュ ID を許可するために、クライアントが自身の制御ストリーム上で送信します。`MAX_PUSH_ID` を省略するとサーバープッシュは無効のままになります。
+- **`H3Frame.CancelPushFrame(push_id)`**: 未完了のプッシュをキャンセルするためにいずれかのピアから送信されます。サーバーがすでにプッシュストリームを開いている場合、`H3ErrorCode.H3_REQUEST_CANCELLED`（`0x010C`）でそのストリームをリセットします。
 
-クライアントはコントロールストリーム上で `H3Frame.MaxPushIdFrame(id)` を送信して上限を引き上げます。サーバーは通知された最大値以下のプッシュ ID を使用できます。
+## 関連項目 {#see-also}
 
-## CANCEL_PUSH フレーム (§7.2.3) {#cancelpush-frame-7-2-3}
-
-```
-CANCEL_PUSH Frame {
-    Type (i) = 0x03,
-    Length (i),
-    Push ID (i),
-}
-```
-
-双方のピアが `H3Frame.CancelPushFrame(push_id)` を送信できます。クライアントは未完了のプロミスを拒否するため、サーバーはプッシュストリームを開く前に取り下げるために使用します。サーバーが既にストリームを開いている場合は `H3ErrorCode.H3_REQUEST_CANCELLED` (`0x010C`) でストリームをリセットします。
-
-## 設定 {#configuration}
-
-クライアントは `MAX_PUSH_ID` を送信しないことでサーバープッシュを無効のままにできます。サーバーは `PushError.BudgetExhausted` または `PushError.ClientGoneAway` の予約エラーを無視し、プッシュを行わずに元のリクエスト処理を継続できます。
-
-## 参照 {#references}
-
-- `core/net/h3/push.vr`
-- `vcs/specs/L2-standard/net/h3/push_emitter_typecheck.vr`
-- `core/net/h3/frame.vr` — `PUSH_PROMISE` / `CANCEL_PUSH` / `MAX_PUSH_ID` および `UniStreamType` エンコーダ
-- `vcs/specs/L2-standard/net/h3/frame_encode_kat.vr` — `PUSH_PROMISE` + `CANCEL_PUSH` + `MAX_PUSH_ID` バイト一致 KAT
+- [`core.net.h3` 概要](/ja/docs/stdlib/net/http3/) — モジュールマップと適合性ステータス。
+- [HTTP/3 フレーム](/ja/docs/stdlib/net/http3/frames) — 制御ストリームおよび単方向ストリームの型。
+- [QPACK](/ja/docs/stdlib/net/http3/qpack) — `PUSH_PROMISE` 用の擬似リクエストヘッダのエンコード。

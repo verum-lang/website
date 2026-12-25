@@ -1,249 +1,237 @@
 ---
 title: "core.protobuf — кодек дротового формату Protocol Buffers"
-description: "Низькорівневий кодер і декодер для канонічного дротового формату Protocol Buffers (google.protobuf). Кодування тегів, varint, фіксованої довжини та з префіксом довжини з потоковим читачем Cursor і помічниками безкопійного перегляду."
+description: "Низькорівневий кодер дротового формату Protocol Buffers і потоковий декодер ProtobufCursor із примітивами varint, ZigZag, фіксованої ширини та обмеженими полями з префіксом довжини."
 status: regression-only
 locale: "uk"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "c78847b78dd5578a"
+canonicalSha256: "3850675744460df0"
 slug: "/uk/docs/stdlib/protobuf"
 ---
 
 # `core.protobuf` — кодек дротового формату Protocol Buffers {#core-protobuf-protocol-buffers-wire-format-codec}
 
-Низькорівневий кодер і декодер для канонічного дротового формату Protocol
-Buffers. Достатній для ручного конструювання макетів повідомлень для клієнтів
-і серверів gRPC або Connect, для інтеграції із зовнішніми сервісами, що
-спілкуються через protobuf, або для реалізації спеціалізованих бінарних
-протоколів, які повторно використовують словник фреймінгу varint / з префіксом
-довжини.
+`core.protobuf` надає низькорівневий кодер і потоковий декодер для
+[дротового формату Protocol Buffers](https://protobuf.dev/programming-guides/encoding/) у **Кільці 5 (domain)**.
+Він дає дротові примітиви, потрібні для побудови обгорток gRPC/Connect,
+взаємодії із зовнішніми сервісами protobuf або фреймінгу власних бінарних протоколів
+без залучення генерації коду.
 
-Генерація коду за схемами з файлів `.proto` цим модулем не надається;
-`core.protobuf` свідомо залишається на дротовому рівні, щоб викликачі могли
-компонувати його з будь-яким алгебраїчним типом даних на свій вибір.
+Генерація коду за схемами з файлів `.proto` свідомо винесена за межі цього модуля —
+компонуйте `core.protobuf` безпосередньо зі звичайними типами Verum.
 
-## Відповідність специфікації {#spec-alignment}
+## Швидкий старт: кодування й декодування повідомлення {#quick-start-encode-and-decode-a-message}
 
-| Аспект | Джерело |
-|--------|---------|
-| Дротовий формат | [Специфікація дротового формату Google Protocol Buffers](https://protobuf.dev/programming-guides/encoding/) |
-| Кодування Varint | Little-endian за основою 128; старший біт (MSB) = біт продовження |
-| Кодування ZigZag для знакових цілих | `(n << 1) ^ (n >> 31)` (32-біт), `(n << 1) ^ (n >> 63)` (64-біт) |
-| Fixed32 / Fixed64 | `bitcast` IEEE 754 для `float` / `double`; little-endian |
-| З префіксом довжини (length-delimited) | Префікс довжини varint, далі `len` сирих байтів |
-| Дротові типи груп (3, 4) | Відхиляються — лише для proto2, оголошені застарілими в специфікації |
-
-## Структура модуля {#module-layout}
-
-| Підмодуль | Призначення |
-|-----------|-------------|
-| `core.protobuf.wire` | `WireType`, кодеки varint / ZigZag / fixed / length-delim, `Cursor` |
-| `core.protobuf.error` | `ProtobufError`, `DecodeResult<T> = Result<T, ProtobufError>` |
-
-## Дротові типи {#wire-types}
-
-| Дротове значення | Варіант | Для чого використовується |
-|------------------|---------|---------------------------|
-| 0 | `WireType.Varint` | `int32`, `int64`, `uint32`, `uint64`, `bool`, `enum`, `sint32`, `sint64` |
-| 1 | `WireType.Fixed64` | `fixed64`, `sfixed64`, `double` |
-| 2 | `WireType.LengthDelim` | `string`, `bytes`, вбудоване повідомлення, упаковані повторювані поля |
-| 3 | *(немає варіанта — відхилено)* | початок групи proto2; `WireType` його не моделює, і `WireType.from_u8` повертає `ProtobufError.UnsupportedGroup` |
-| 4 | *(немає варіанта — відхилено)* | кінець групи proto2; так само як вище |
-| 5 | `WireType.Fixed32` | `fixed32`, `sfixed32`, `float` |
+Цей приклад кодує повідомлення з полями varint, знаковим цілим ZigZag, рядком і fixed64, а потім декодує його за допомогою `Cursor` (реекспортований псевдонім для `ProtobufCursor`), пропускаючи невідомі поля:
 
 ```verum
-public type WireType is
-    | Varint
-    | Fixed64
-    | LengthDelim
-    | Fixed32;
-```
-
-## Кодування тегів {#tag-encoding}
-
-Тег — це varint, що дорівнює `(field_number << 3) | wire_type`:
-
-```verum
-public fn tag_value(field_number: UInt32, wire_type: WireType) -> UInt32;
-public fn write_tag(out: &mut List<Byte>, field_number: UInt32, wire_type: WireType);
-```
-
-Номер поля `0` зарезервовано (декодування відхиляє його з помилкою
-`ProtobufError.InvalidFieldNumber(0)`).
-
-## API кодера {#encoder-api}
-
-```verum
-public fn write_varint(out: &mut List<Byte>, value: UInt64);
-
-public fn write_sint32(out: &mut List<Byte>, value: Int32);   // ZigZag + varint
-public fn write_sint64(out: &mut List<Byte>, value: Int64);
-
-public fn write_fixed32(out: &mut List<Byte>, value: UInt32);
-public fn write_fixed64(out: &mut List<Byte>, value: UInt64);
-
-public fn write_float32(out: &mut List<Byte>, value: Float);
-public fn write_float64(out: &mut List<Byte>, value: Float);
-
-public fn write_bool(out: &mut List<Byte>, value: Bool);
-
-public fn write_string(out: &mut List<Byte>, value: &Text);
-public fn write_bytes(out: &mut List<Byte>, value: &[Byte]);
-```
-
-Правила:
-
-- `write_string` / `write_bytes` додають попереду varint довжини, а потім
-  дописують сирі байти (без повторної валідації UTF-8 при записі — поверхня
-  `Text` гарантує UTF-8 за побудовою).
-- `write_float32` / `write_float64` записують бітовий патерн IEEE 754 через
-  `to_bits` + `write_fixed32 / _64` — без псевдонімінгу та без проміжного
-  перетворення через `Text`.
-- Компонування повного повідомлення виконується строго як тег-потім-вміст:
-
-```verum
-// message M { int32 f1 = 1; string f2 = 2; fixed64 f3 = 3; }
-let mut out: List<Byte> = [];
-write_tag(&mut out, 1, WireType.Varint);       write_varint(&mut out, 150_u64);
-write_tag(&mut out, 2, WireType.LengthDelim);  write_string(&mut out, &"hello");
-write_tag(&mut out, 3, WireType.Fixed64);      write_fixed64(&mut out, 0xDEAD_BEEF_u64);
-```
-
-## Кодування ZigZag для знакових varint {#zigzag-signed-varint-encoding}
-
-```text
-encoded = (n << 1) ^ (n >> 31)     // sint32
-encoded = (n << 1) ^ (n >> 63)     // sint64
-```
-
-Реалізовано чотирма чистими допоміжними функціями:
-
-```verum
-public fn encode_zigzag_32(n: Int32) -> UInt32;
-public fn encode_zigzag_64(n: Int64) -> UInt64;
-public fn decode_zigzag_32(n: UInt32) -> Int32;
-public fn decode_zigzag_64(n: UInt64) -> Int64;
-```
-
-`write_sint32` / `write_sint64` компонують `encode_zigzag_*` із `write_varint`;
-`read_sint32` / `read_sint64` компонують обернені операції.
-
-## API декодера (низькорівневе) {#decoder-api-low-level}
-
-```verum
-public fn read_varint(buf: &[Byte], pos: Int) -> Result<(UInt64, Int), ProtobufError>;
-public fn read_sint32(buf: &[Byte], pos: Int) -> Result<(Int32, Int), ProtobufError>;
-public fn read_sint64(buf: &[Byte], pos: Int) -> Result<(Int64, Int), ProtobufError>;
-public fn read_fixed32(buf: &[Byte], pos: Int) -> Result<(UInt32, Int), ProtobufError>;
-public fn read_fixed64(buf: &[Byte], pos: Int) -> Result<(UInt64, Int), ProtobufError>;
-```
-
-Кожна функція повертає `(decoded_value, new_pos)`, щоб викликачі могли
-ланцюжком читати з того самого буфера без ручного керування явною змінною
-позиції. Різниця `new_pos - pos` дорівнює кількості прочитаних байтів.
-
-## Потоковий читач — `Cursor` {#streaming-reader-cursor}
-
-```verum
-public type Cursor is {
-    buf: &[Byte],
-    pos: Int,
+mount core.protobuf.{
+    Cursor, DecodeResult, WireType,
+    write_fixed64, write_sint32, write_string, write_tag, write_varint,
 };
 
-let mut cursor = Cursor.new(&buf);
-while !cursor.at_end() {
-    let (field, wire_type) = cursor.read_tag()?;
-    match (field, wire_type) {
-        (1, WireType.Varint)      => handle_f1(cursor.read_varint()?),
-        (2, WireType.LengthDelim) => handle_f2(cursor.read_string()?),
-        (3, WireType.Fixed64)     => handle_f3(cursor.read_fixed64()?),
-        (_, wt)                   => cursor.skip(wt)?,   // пересилати невідомі поля
+type Event is {
+    id: UInt64,
+    delta: Int32,
+    label: Text,
+    trace_bits: UInt64,
+};
+
+fn encode_event(ev: &Event) -> List<Byte> {
+    let mut out: List<Byte> = List.new();
+    write_tag(&mut out, 1_u32, WireType.Varint);       write_varint(&mut out, ev.id);
+    write_tag(&mut out, 2_u32, WireType.Varint);       write_sint32(&mut out, ev.delta);
+    write_tag(&mut out, 3_u32, WireType.LengthDelim);  write_string(&mut out, &ev.label);
+    write_tag(&mut out, 4_u32, WireType.Fixed64);      write_fixed64(&mut out, ev.trace_bits);
+    out
+}
+
+fn decode_event(wire: &[Byte]) -> DecodeResult<Event> {
+    let mut cursor = Cursor.new(wire);
+    let mut ev = Event { id: 0_u64, delta: 0_i32, label: "", trace_bits: 0_u64 };
+    while !cursor.at_end() {
+        let (field, wt) = cursor.read_tag()?;
+        match (field, wt) {
+            (1_u32, WireType.Varint)      => { ev.id = cursor.read_varint()?; }
+            (2_u32, WireType.Varint)      => { ev.delta = cursor.read_sint32()?; }
+            (3_u32, WireType.LengthDelim) => { ev.label = cursor.read_string()?; }
+            (4_u32, WireType.Fixed64)     => { ev.trace_bits = cursor.read_fixed64()?; }
+            (_, other_wt)                 => { cursor.skip(other_wt)?; }
+        }
     }
+    Result.Ok(ev)
 }
 ```
 
-Довідник методів `Cursor`:
+## Структура модуля {#module-layout}
 
-| Метод | Повертає |
-|-------|----------|
-| `read_tag()` | `(field_number: UInt32, wire_type: WireType)` |
-| `read_varint()` / `read_sint32` / `read_sint64` | декодоване ціле число |
-| `read_fixed32` / `read_fixed64` | декодоване у форматі little-endian |
-| `read_bool()` | `Bool` із varint (`0` ↔ `false`, ненульове ↔ `true`) |
-| `read_string()` | провалідований UTF-8 `Text` (дає `InvalidUtf8` на некоректних даних) |
-| `read_bytes()` | власний `List<Byte>` |
-| `read_length_delim_view()` | `(offset: Int, len: Int)` — безкопійний зріз у `buf` |
-| `skip(wire_type)` | просувається повз поле невідомої структури |
-| `at_end()` | `Bool` — `true`, коли `pos == buf.len()` |
+| Модуль | Експорти |
+| --- | --- |
+| `core.protobuf` | Кореневі реекспорти: `WireType`, `Cursor` (псевдонім `ProtobufCursor`), `tag_value`, `write_tag`, `write_varint`, `write_sint32`, `write_sint64`, `write_fixed32`, `write_fixed64`, `write_float32`, `write_float64`, `write_bool`, `write_string`, `write_bytes`, `read_varint`, `read_sint32`, `read_sint64`, `read_fixed32`, `read_fixed64`, `encode_zigzag_32`, `encode_zigzag_64`, `decode_zigzag_32`, `decode_zigzag_64`, `ProtobufError`, `DecodeResult`. |
+| `core.protobuf.wire` | Визначальний модуль для `ProtobufCursor`, `WireType`, **`MAX_LENGTH_DELIM`** та всіх функцій кодера/декодера. |
+| `core.protobuf.error` | `ProtobufError` і `DecodeResult<T> is Result<T, ProtobufError>`. |
 
-Форма `read_length_delim_view` є критичним для продуктивності шляхом для
-безкопійних декодерів gRPC / Connect — викликачі роблять зріз безпосередньо у
-вхідний буфер замість алокації нового `List<Byte>`.
+## Дротові типи та теги {#wire-types-and-tags}
+
+`WireType` моделює чотири активні дротові типи protobuf і явно відхиляє застарілі теги груп proto2 (`3` і `4`):
+
+| Дротове значення | Варіант `WireType` | Типи полів Protobuf |
+| --- | --- | --- |
+| `0` | `WireType.Varint` | `int32`, `int64`, `uint32`, `uint64`, `bool`, `enum`, `sint32`, `sint64` |
+| `1` | `WireType.Fixed64` | `fixed64`, `sfixed64`, `double` |
+| `2` | `WireType.LengthDelim` | `string`, `bytes`, вкладене повідомлення, упаковане повторюване поле |
+| `3`, `4` | *(відхиляється)* | Застарілий початок/кінець групи proto2 — `WireType.from_u8` повертає `ProtobufError.UnsupportedGroup` |
+| `5` | `WireType.Fixed32` | `fixed32`, `sfixed32`, `float` |
+| `6+` | *(відхиляється)* | `WireType.from_u8` повертає `ProtobufError.InvalidWireType(b)` |
+
+Методи та помічники для тегів:
+
+- `WireType.to_u8(&self) -> UInt8`
+- `WireType.from_u8(b: UInt8) -> Result<WireType, ProtobufError>`
+- `tag_value(field_number: UInt32, wire_type: WireType) -> UInt32` — обчислює `(field_number << 3) | wire_type.to_u8()`
+- `write_tag(out: &mut List<Byte>, field_number: UInt32, wire_type: WireType)` — записує `tag_value` як varint
+
+Номер поля `0` зарезервований специфікацією protobuf; `read_tag` відхиляє його помилкою `ProtobufError.InvalidFieldNumber(0)`.
+
+## API кодера {#encoder-api}
+
+Усі кодери дописують байти в порядку little-endian до `out: &mut List<Byte>`:
+
+| Функція | Сигнатура | Дротове кодування |
+| --- | --- | --- |
+| `write_varint` | `fn write_varint(out: &mut List<Byte>, value: UInt64)` | Беззнаковий varint за основою 128 (1–10 байтів). |
+| `write_sint32` | `fn write_sint32(out: &mut List<Byte>, value: Int32)` | 32-бітний ZigZag + varint. |
+| `write_sint64` | `fn write_sint64(out: &mut List<Byte>, value: Int64)` | 64-бітний ZigZag + varint. |
+| `write_fixed32` | `fn write_fixed32(out: &mut List<Byte>, value: UInt32)` | 4-байтове ціле у little-endian. |
+| `write_fixed64` | `fn write_fixed64(out: &mut List<Byte>, value: UInt64)` | 8-байтове ціле у little-endian. |
+| `write_float32` | `fn write_float32(out: &mut List<Byte>, value: Float)` | Бітовий шаблон IEEE 754 `f32` через `@intrinsic("f32_to_bits", value as Float32)` + `write_fixed32`. |
+| `write_float64` | `fn write_float64(out: &mut List<Byte>, value: Float)` | Бітовий шаблон IEEE 754 `f64` через `@intrinsic("f64_to_bits", value)` + `write_fixed64`. |
+| `write_bool` | `fn write_bool(out: &mut List<Byte>, value: Bool)` | Varint `1_u64` або `0_u64`. |
+| `write_string` | `fn write_string(out: &mut List<Byte>, value: &Text)` | Varint довжини в байтах + сирі байти UTF-8. |
+| `write_bytes` | `fn write_bytes(out: &mut List<Byte>, value: &[Byte])` | Varint довжини в байтах + сирі байти. |
+
+Також експортуються чисті функції перетворення ZigZag:
+
+- `encode_zigzag_32(n: Int32) -> UInt32` і `decode_zigzag_32(n: UInt32) -> Int32`
+- `encode_zigzag_64(n: Int64) -> UInt64` і `decode_zigzag_64(n: UInt64) -> Int64`
+
+## Функції декодера без стану {#stateless-decoder-functions}
+
+Кожен низькорівневий декодер приймає `buf: &[Byte]` і байтовий зсув `pos: Int`, повертаючи `Result<(T, Int), ProtobufError>` із декодованим значенням та оновленою позицією курсора:
+
+| Функція | Сигнатура | Валідація |
+| --- | --- | --- |
+| `read_varint` | `fn read_varint(buf: &[Byte], pos: Int) -> Result<(UInt64, Int), ProtobufError>` | Обмежено 10 байтами; відхиляє біти переповнення 10-го байта (`(b & 0x7F) > 1`) помилкою `ProtobufError.VarintOverflow`, щоб неканонічні кодування не створювали псевдонімів значень `UInt64`. |
+| `read_sint32` | `fn read_sint32(buf: &[Byte], pos: Int) -> Result<(Int32, Int), ProtobufError>` | Varint + 32-бітне декодування ZigZag. |
+| `read_sint64` | `fn read_sint64(buf: &[Byte], pos: Int) -> Result<(Int64, Int), ProtobufError>` | Varint + 64-бітне декодування ZigZag. |
+| `read_fixed32` | `fn read_fixed32(buf: &[Byte], pos: Int) -> Result<(UInt32, Int), ProtobufError>` | 4-байтове читання у little-endian; `UnexpectedEof`, якщо залишилося менше 4 байтів. |
+| `read_fixed64` | `fn read_fixed64(buf: &[Byte], pos: Int) -> Result<(UInt64, Int), ProtobufError>` | 8-байтове читання у little-endian; `UnexpectedEof`, якщо залишилося менше 8 байтів. |
+
+:::note{title="Помічників read_float32 / read_float64 ще немає"}
+`core.protobuf.wire` надає `write_float32` і `write_float64`, але відповідні читачі `read_float32` і `read_float64` наразі відсутні. Декодуйте поля IEEE 754 float/double, зчитуючи сирий бітовий шаблон за допомогою `read_fixed32` або `read_fixed64` (чи `Cursor.read_fixed32` / `Cursor.read_fixed64`) і перетворюючи біти у коді викликача.
+:::
+
+## Потоковий читач — `ProtobufCursor` (`Cursor`) {#streaming-reader-protobufcursor-cursor}
+
+`ProtobufCursor` (реекспортований у `core.protobuf` як `Cursor`) володіє скопійованим `buf: List<Byte>` і відстежує `pos: Int`. **Обидва поля `buf` і `pos` є приватними** — інспектуйте просування курсора через `position()` і `at_end()`, а вкладені зрізи читайте через `read_length_delim_view()`.
+
+```verum
+// Визначено в core.protobuf.wire (поля є приватними):
+public type ProtobufCursor is {
+    buf: List<Byte>,
+    pos: Int,
+};
+```
+
+| Метод | Сигнатура | Поведінка |
+| --- | --- | --- |
+| `ProtobufCursor.new` | `fn new(buf: &[Byte]) -> ProtobufCursor` | Копіює `buf` у внутрішній `List<Byte>` (`List.from_slice(buf)`), починаючи з `pos = 0`. |
+| `at_end` | `fn at_end(&self) -> Bool` | `true`, коли `position() >= buf.len()`. |
+| `position` | `fn position(&self) -> Int` | Поточний байтовий зсув від початку буфера. |
+| `read_tag` | `fn read_tag(&mut self) -> Result<(UInt32, WireType), ProtobufError>` | Декодує varint тега, перевіряє дротовий тип, відхиляє номер поля `0`. |
+| `read_varint` | `fn read_varint(&mut self) -> Result<UInt64, ProtobufError>` | Читає беззнаковий 64-бітний varint. |
+| `read_sint32` / `read_sint64` | `fn read_sint32(&mut self) -> Result<Int32, ProtobufError>` / `-> Result<Int64, ProtobufError>` | Читає знаковий varint ZigZag. |
+| `read_fixed32` / `read_fixed64` | `fn read_fixed32(&mut self) -> Result<UInt32, ProtobufError>` / `-> Result<UInt64, ProtobufError>` | Читає 4-байтове або 8-байтове ціле у little-endian. |
+| `read_bool` | `fn read_bool(&mut self) -> Result<Bool, ProtobufError>` | Читає varint (`0` — `false`, ненульове — `true`). |
+| `read_length_delim_view` | `fn read_length_delim_view(&mut self) -> Result<(Int, Int), ProtobufError>` | Перевіряє довжину відносно `MAX_LENGTH_DELIM` і меж буфера, просуває `pos` і повертає зсуви `(start, len)` без виділення копії. |
+| `read_string` | `fn read_string(&mut self) -> Result<Text, ProtobufError>` | Читає зріз із префіксом довжини та перевіряє UTF-8 (`InvalidUtf8` за невалідних байтів). |
+| `read_bytes` | `fn read_bytes(&mut self) -> Result<List<Byte>, ProtobufError>` | Читає зріз із префіксом довжини у `List<Byte>` у власності. |
+| `skip` | `fn skip(&mut self, wire_type: WireType) -> Result<(), ProtobufError>` | Пропускає одне поле заданого дротового типу. |
+
+### Обмеження безпеки для ворожих вхідних даних (`MAX_LENGTH_DELIM`) {#hostile-input-safety-cap-maxlengthdelim}
+
+`core.protobuf.wire.MAX_LENGTH_DELIM` дорівнює **`32 * 1024 * 1024`** (32 МіБ) і має монтуватися з `core.protobuf.wire` (не реекспортується на корені `core.protobuf`). `read_length_delim_view` захищає від вичерпання пам'яті (OOM) і переповнення цілих у три рівні:
+
+1. Відхиляє дротові довжини, що перевищують `Int.MAX` (повертає `LengthTooLarge` із `declared: -1` і `limit: MAX_LENGTH_DELIM`).
+2. Відхиляє дротові довжини, що перевищують `MAX_LENGTH_DELIM`, ще до будь-якого виділення пам'яті (повертає `LengthTooLarge`).
+3. Перевіряє `pos + len` на циклічне переповнення та вихід за межі буфера (повертає `InvalidLength`).
+
+## Вкладені повідомлення та пересилання невідомих полів {#embedded-messages-and-unknown-field-forwarding}
+
+Оскільки поля буфера та зсуву у `ProtobufCursor` приватні, зберігайте початковий зріз `wire: &[Byte]` поруч із `cursor`, коли декодуєте вкладені повідомлення або побайтово зберігаєте невідомі поля:
+
+```verum
+mount core.protobuf.{Cursor, DecodeResult, WireType, write_tag};
+
+/// Декодування вкладеного повідомлення з префіксом довжини без попереднього копіювання його зрізу.
+fn decode_embedded(wire: &[Byte], cursor: &mut Cursor) -> DecodeResult<Cursor> {
+    let (start, len) = cursor.read_length_delim_view()?;
+    Result.Ok(Cursor.new(&wire[start..start + len]))
+}
+
+/// Дослівне пересилання невідомого поля до вихідного буфера protobuf.
+fn forward_unknown(
+    wire: &[Byte],
+    cursor: &mut Cursor,
+    out: &mut List<Byte>,
+    field: UInt32,
+    wt: WireType,
+) -> DecodeResult<()> {
+    let start = cursor.position();
+    cursor.skip(wt)?;
+    let end = cursor.position();
+    write_tag(out, field, wt);
+    out.extend_from_slice(&wire[start..end]);
+    Result.Ok(())
+}
+```
 
 ## Модель помилок {#error-model}
+
+`ProtobufError` реалізує `Display`, `Debug`, `PartialEq` та `Eq`, а `DecodeResult<T>` — це `Result<T, ProtobufError>`:
 
 ```verum
 public type ProtobufError is
     | UnexpectedEof
     | VarintOverflow
     | InvalidWireType(UInt8)
-    | InvalidLength { declared: Int, available: Int }
+    | InvalidLength { public(in super) declared: Int, public(in super) available: Int }
+    | LengthTooLarge { public(in super) declared: Int, public(in super) limit: Int }
     | InvalidUtf8
     | InvalidFieldNumber(UInt64)
-    | LengthTooLarge { declared: Int, limit: Int }
     | UnsupportedGroup;
-
-public type DecodeResult<T> is Result<T, ProtobufError>;
 ```
 
-| Варіант | Коли виникає |
-|---------|--------------|
-| `UnexpectedEof` | Читач досяг кінця буфера посередині поля |
-| `VarintOverflow` | Ланцюжок байтів продовження varint перевищив 10 байтів (обмеження специфікації) |
-| `InvalidWireType { bits }` | Молодші 3 біти не належать множині `{0,1,2,3,4,5}` |
-| `InvalidLength { declared, available }` | Задекларована довжина в префіксі > залишку буфера |
-| `InvalidUtf8` | `read_string` не пройшов валідацію скалярних значень Unicode |
-| `InvalidFieldNumber(0)` | Номер поля 0 (зарезервований специфікацією) |
-| `UnsupportedGroup` | Дротовий тип 3 або 4 (застарілі групи proto2) |
+| Варіант | Корисне навантаження | Коли повертається |
+| --- | --- | --- |
+| `UnexpectedEof` | *(немає)* | Вхід закінчився посеред тега, varint або поля фіксованої довжини. |
+| `VarintOverflow` | *(немає)* | Varint перевищив 10 байтів або містив неприпустимі старші біти в 10-му байті. |
+| `InvalidWireType` | `(UInt8)` | Молодші 3 біти тега опинилися поза `{0, 1, 2, 3, 4, 5}` (зокрема `6` або `7`). |
+| `InvalidLength` | `{ declared: Int, available: Int }` *(видимість рівня пакета `public(in super)`)* | Корисне навантаження з префіксом довжини виходить за межі решти байтів буфера. |
+| `LengthTooLarge` | `{ declared: Int, limit: Int }` *(видимість рівня пакета `public(in super)`)* | Оголошена довжина перевищує `MAX_LENGTH_DELIM` (32 МіБ) або `Int.MAX`. |
+| `InvalidUtf8` | *(немає)* | `read_string` натрапив на невалідні байти UTF-8. |
+| `InvalidFieldNumber` | `(UInt64)` | Тег декодувався у зарезервований номер поля `0`. |
+| `UnsupportedGroup` | *(немає)* | Застарілий дротовий тип групи proto2 `3` або `4`. |
 
-## Примітки щодо продуктивності {#performance-notes}
+## Статус {#status}
 
-- Читання / запис varint — це щільний цикл, обмежений 10 байтами (обмеження
-  специфікації, що запобігає переповненню `UInt64`). `VarintOverflow`
-  спрацьовує, якщо зловмисні дані тримають біт продовження встановленим після
-  10 байтів.
-- Читання / запис фіксованої ширини — це одиничні little-endian завантаження /
-  збереження; на x86-64 вони компілюються в `MOV` (шлях AOT) або в 4/8-байтове
-  `memcpy` (інтерпретатор).
-- `read_length_delim_view` повертає пари `(offset, len)`, щоб викликач міг
-  отримати зріз вхідного буфера без копіювання — це гарячий шлях для
-  безкопійного gRPC.
-- Валідація UTF-8 у `read_string` використовує той самий ДКА (DFA), що й
-  `core.text.text.from_utf8`; для валідного ASCII діє швидкий шлях.
-
-## Пересилання невідомих полів {#unknown-field-forwarding}
-
-Сервер gRPC, що реалізує версію схеми N, повинен пересилати невідомі поля зі
-вхідних запитів незмінними до вищестоящих (upstream) сервісів. Виклик
-`Cursor.skip(wire_type)` просувається повз довільне поле без інспектування його
-вмісту — у поєднанні з фіксацією діапазону буфера це дає змогу викликачеві
-повторно записати сирі невідомі байти у відповідь.
-
-```verum
-fn forward_unknown(cursor: &mut Cursor, out: &mut List<Byte>, field: UInt32, wt: WireType) -> DecodeResult<()> {
-    let start = cursor.pos;
-    cursor.skip(wt)?;
-    let raw = &cursor.buf[start..cursor.pos];
-    write_tag(out, field, wt);
-    for b in raw { out.push(*b); }
-    Ok(())
-}
-```
+| Файл | Статус | Примітки |
+| --- | --- | --- |
+| `mod.vr` | **undocumented** | Лише кореневі реекспорти. |
+| `error.vr` | **regression-only** | [core-tests/protobuf/error](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/error) — варіанти `ProtobufError`, матриця рівності, `Display` і `Debug`. |
+| `wire.vr` | **stable** | [core-tests/protobuf/wire](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/wire) — `WireType`, канонічні 10-байтові varint, ZigZag, фіксована ширина, `ProtobufCursor`, `MAX_LENGTH_DELIM` та `skip` в інтерпретаторі. |
 
 ## Див. також {#see-also}
 
-- [`stdlib/encoding`](/uk/docs/stdlib/encoding) — кодеки JSON / CBOR /
-  MessagePack / Base64 / varint, коли дротовим форматом є не protobuf.
-- [`stdlib/http2`](/uk/docs/stdlib/http2) — транспорт, поверх якого працюють
-  gRPC / Connect.
-- [Посібник Google із мови protobuf](https://protobuf.dev/programming-guides/proto3/)
-  щодо угод `.proto`-схем.
+- [`core.encoding`](/uk/docs/stdlib/encoding) — JSON, Base64, hex та автономні кодеки varint.
+- [`core.net` / HTTP/2](/uk/docs/stdlib/http2) — фреймінг HTTP/2, що лежить під gRPC і Connect.
+- [`core.compress`](/uk/docs/stdlib/compress) — стиснення повідомлень gzip і Zstd.

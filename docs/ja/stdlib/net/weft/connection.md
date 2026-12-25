@@ -2,9 +2,11 @@
 sidebar_position: 8
 title: "Connection — HTTP/1.1 パイプライン"
 description: "チャンク入力のデコード、フェーズデッドライン、ペイロードサイズ上限、ドレイン対応の connection-close ネゴシエーション、およびすべての読み取りにおけるキャンセルを備えた、接続単位の HTTP/1.1 keep-alive ループ。"
+status: unverified
+status_detail: "HTTP/1.1 keep-alive、チャンク入力のデコード、デッドライン、およびキャンセルフックは core.net.weft.connection に実装されています。INVENTORY.md には専用のサブモジュール別適合性行は存在しません。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "858215eb25ad2d8e"
+canonicalSha256: "9e7da3568ca8b02a"
 slug: "/ja/docs/stdlib/net/weft/connection"
 ---
 
@@ -94,9 +96,9 @@ public type ConnError is
 
 ## 滞在時間スタンピング {#sojourn-time-stamping}
 
-このスタンプは、リスナーがリクエストの読み取りを開始した瞬間に取得されるミリ秒単位のタイムスタンプです。CoDel レイヤーはこれを読み取り、`now - stamp` を計算してキュー時間を求めます。p95 滞在時間が 5 秒連続で `target`（デフォルト 100 ms）を超えると、レイヤーは並行性上限を狭めます — アプリケーション層の FQ-CoDel です。
+このスタンプは、接続がリクエストの読み取りを開始した瞬間に記録されるミリ秒単位のタイムスタンプです。`CoDelLayer`（`core.net.weft.backpressure`）が `x-weft-submitted-at` を読み取り、リクエストの滞在時間として `now - stamp` を計算します。スライディングウィンドウ `interval_ms`（デフォルト `100` ms）にわたって観測された最小滞在時間が `target_ms`（デフォルト `5` ms）を超えると、CoDel はドロップモードに移行し、超過リクエストを `WeftError.Overloaded` で拒否します。
 
-また、このスタンプはトレーシングにも有用です。accept からハンドラ開始までの経過時間により、間のすべてのレイヤーを計装することなくキューの深さを把握できます。
+また、このスタンプはトレーシングにも有用です。accept からハンドラ開始までの経過時間により、中間レイヤーを計装することなくキューの深さを把握できます。
 
 ## チャンク転送エンコーディング {#chunked-transfer-encoding}
 
@@ -141,11 +143,11 @@ fn decide_keep_alive(
 
 シャットダウンが要求されると、アイドル中または読み取り中のすべての接続は次回のポーリング時、あるいは `idle_deadline_ms` / `header_deadline_ms` 以内にキャンセルを観測します。一方、アクティブな `write_frame` は、トランスポートが失敗するかハーフクローズされない限りレスポンスの送信を完了します。
 
-## ステータス {#status}
+## 既知の制限事項 {#known-limitations}
 
-- **実装**: keep-alive、チャンク入力のデコード、ヘッダ / ボディ / アイドルのデッドライン、ドレイン対応のクローズネゴシエーション、408 / 413 / 400 / 500 レスポンス、オプションの `BufferPool` および `ArenaPool` 配線、読み取り単位のキャンセル。
-- **適合性**: `hello_world`、`slow_loris_pool_exhaustion`、および `graceful_shutdown` スイートでカバーされています。
-- **制限事項**: チャンクレスポンス出力（サーバー側ストリーミング）、HTTP/1.1 パイプライン処理（単一接続上での複数リクエストのインフライト）、および HTTP アップグレードのサイドバンド処理（WebSocket アップグレードは独立した `WsRunner` で処理されます）。
+- サーバー側レスポンスは固定の `Content-Length` フレーミングを使用します。`serve_http1` にはチャンク形式のレスポンスストリーミングは実装されていません。
+- HTTP/1.1 リクエストパイプライン処理（単一 TCP ストリーム上での複数リクエストの同時インフライト）はサポートされていません。
+- HTTP プロトコルアップグレード（WebSocket など）は、`serve_http1` からインプレースでアップグレードするのではなく、`WsServer` によって個別に処理されます。
 
 ## 関連ドキュメント {#related-documentation}
 

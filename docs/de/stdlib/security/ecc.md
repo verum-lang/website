@@ -1,14 +1,18 @@
 ---
 sidebar_position: 7
 title: "ecc — Elliptische-Kurven-Kryptografie"
-description: "Ed25519-Signaturen, X25519-ECDH, NIST P-256, ECVRF (RFC 9381), pairingfreundliche BLS12-381-Schwellenwertsignaturen."
+description: "Ed25519-Signaturen, X25519-ECDH, NIST-P-256-ECDSA/ECDH, ECVRF (RFC 9381) und pairingfreundliche BLS12-381-Schwellenwertsignaturen."
+status: unverified
+status_detail: "Ring 1.5 (Byte-Primitiv). Reine Verum-Implementierungen für Ed25519, NIST P-256, X25519, ECVRF und BLS12-381. Die Konformitätssuiten unter core-tests/security/ecc/* bleiben im Inventar unverifiziert; X25519 reproduziert RFC-7748-Vektoren unter dem Interpreter, und BLS12-381 läuft nativ in Stufe-1-AOT."
 locale: "de"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "d441de8fc6f84b75"
+canonicalSha256: "3671fdd4973d7c34"
 slug: "/de/docs/stdlib/security/ecc"
 ---
 
 # `core.security.ecc` — Elliptische-Kurven-Kryptografie {#core-security-ecc-elliptic-curve-cryptography}
+
+**Ring 1.5 (`byte-primitive`) — Elliptische-Kurven-Signaturen, Schlüsselaustausch, VRF und Pairings in reinem Verum**
 
 :::info{title="Kurvenimplementierungen in reinem Verum"}
 
@@ -32,13 +36,153 @@ Das Modul deklariert fünf Kurvenschnittstellen.
 | **`vrf`** | Edwards25519 (ECVRF, RFC 9381) | Verifiable Random Function — Leader-Wahl, Sortition, Lotterie, NSEC5. Verwendet das Ed25519-Schlüsselpaar wieder. |
 | **`bls12_381`** | BLS12-381 (pairingfreundlich) | Schwellenwert-, Multi- und aggregierte Signaturen, ZK-Pairing-Backend (Halo2 / KZG10). Eingesetzt von Eth2 PoS, Drand, Filecoin, Zcash Sapling, Algorand Compact Certs, Chia. |
 
-Die folgende X25519-Vertiefung bildete historisch den Anker dieser Seite;
-die Abschnitte zu VRF und BLS12-381 am Ende dokumentieren die neueren
-Primitive.
+---
+
+## Ed25519 — `core.security.ecc.ed25519` (RFC 8032) {#ed25519-core-security-ecc-ed25519-rfc-8032}
+
+`core.security.ecc.ed25519` implementiert deterministisches Ed25519-Signieren
+und strikte Verifikation gemäß RFC 8032 §5.1.7 in reinem Verum über
+GF(2^255 − 19). Es ist das moderne Standard-Signaturverfahren für SSH, JWT
+(`EdDSA`), COSE, X.509-Zertifikate und Release-Signaturen.
+
+### API-Oberfläche {#api-surface}
+
+```verum
+mount core.security.ecc.ed25519.{
+    SEED_SIZE, PUBLIC_KEY_SIZE, SIGNATURE_SIZE,
+    Ed25519Seed, Ed25519PublicKey, Ed25519Signature,
+    Ed25519Error, Ed25519,
+    sign, public_key, verify,
+};
+
+public const SEED_SIZE: Int = 32;
+public const PUBLIC_KEY_SIZE: Int = 32;
+public const SIGNATURE_SIZE: Int = 64;
+
+public type Ed25519Seed is [Byte; 32];
+public type Ed25519PublicKey is [Byte; 32];
+public type Ed25519Signature is [Byte; 64];
+
+public type Ed25519Error is
+    | Malformed(Text)
+    | VerificationFailed
+    | BackendNotReady;
+```
+
+| Element | Signatur | Hinweise |
+|---|---|---|
+| `Ed25519.generate_seed` | `fn() -> Ed25519Seed` | Bezieht 32 Bytes aus `core.random.secure` |
+| `Ed25519.public_key` / `public_key` | `fn(seed: &[Byte; 32]) -> [Byte; 32]` | Deterministische Public-Key-Ableitung (`SHA-512(seed)`, Clamping, `s * B`) |
+| `Ed25519.public_key_from_slice` / `public_key_bytes` | `fn(&[Byte]) -> Result<[Byte; 32] / List<Byte>, Ed25519Error>` | Slice-Eingaben werden auf exakt 32 Byte Seed-Länge geprüft |
+| `Ed25519.sign` / `sign` | `fn(seed: &[Byte; 32], message: &[Byte]) -> [Byte; 64]` | Deterministisches Signieren nach RFC 8032 §5.1.6 (kein RNG zur Signierzeit) |
+| `Ed25519.sign_from_slice` / `sign_bytes` | `fn(&[Byte], &[Byte]) -> Result<[Byte; 64] / List<Byte>, Ed25519Error>` | Slice-basiertes Signieren mit Rückgabe als festes Array oder `List<Byte>` |
+| `Ed25519.verify` / `verify` | `fn(public_key: &[Byte; 32], message: &[Byte], signature: &[Byte; 64]) -> Result<(), Ed25519Error>` | Strikte Verifikation nach RFC 8032 |
+| `Ed25519.verify_slices` | `fn(public_key: &[Byte], message: &[Byte], signature: &[Byte]) -> Result<(), Ed25519Error>` | Slice-basierte strikte Verifikation |
+| `Ed25519.expanded_secret_key` | `fn(seed: &Ed25519Seed, public_key: &Ed25519PublicKey) -> [Byte; 64]` | Erzeugt das 64-Byte-Interop-Layout `seed \|\| public_key` |
+
+### Strikte Validierungssemantik {#strict-validation-semantics}
+
+`verify` und `verify_slices` lehnen nicht-kanonische Kodierungen und Punkte
+kleiner Ordnung ab, bevor sie die Signaturgleichung prüfen:
+
+- Skalar `S >= L` liefert `Ed25519Error.Malformed`.
+- Eine nicht-kanonische komprimierte Kodierung des öffentlichen Schlüssels oder
+  von `R` sowie jeder öffentliche Schlüssel bzw. jedes `R` kleiner Ordnung
+  liefert `Ed25519Error.Malformed`.
+- Eine nicht passende Signatur liefert das wertblinde
+  `Ed25519Error.VerificationFailed` (ohne interne Details preiszugeben).
+
+### Schnellbeispiel — Ed25519-Signatur und -Verifikation {#quick-example-ed25519-sign-and-verify}
+
+```verum
+mount core.security.ecc.ed25519.{Ed25519, Ed25519Error};
+
+fn ed25519_roundtrip(msg: &[Byte]) -> Result<(), Ed25519Error> {
+    let seed = Ed25519.generate_seed();
+    let pk = Ed25519.public_key(&seed);
+    let sig = Ed25519.sign(&seed, msg);
+    Ed25519.verify(&pk, msg, &sig)
+}
+```
 
 ---
 
-## Was ist ECDH und warum brauchen wir es? {#what-is-ecdh-and-why-do-we-need-it}
+## NIST P-256 — `core.security.ecc.p256` (FIPS 186-5 / SEC 1) {#nist-p-256-core-security-ecc-p256-fips-186-5-sec-1}
+
+`core.security.ecc.p256` implementiert NIST P-256 (`secp256r1`) in reinem
+Verum mit 8×32-Bit-CIOS-Montgomery-Arithmetik, vollständiger projektiver
+Addition nach Renes–Costello–Batina, deterministischem ECDSA-Signieren gemäß
+RFC 6979, nicht-deterministischem ECDSA-Signieren, ECDH-Schlüsselaustausch und
+ASN.1-DER-`ECDSA-Sig-Value`-Konvertierung für X.509 / TLS / Sigstore.
+
+### API-Oberfläche {#api-surface-1}
+
+```verum
+mount core.security.ecc.p256.{
+    PRIVATE_KEY_SIZE, PUBLIC_KEY_UNCOMPRESSED_SIZE,
+    PUBLIC_KEY_COMPRESSED_SIZE, SHARED_SECRET_SIZE, SIGNATURE_SIZE,
+    P256PrivateKey, P256PublicKey, P256SharedSecret, P256Signature,
+    P256Error, P256,
+};
+
+public const PRIVATE_KEY_SIZE: Int = 32;
+public const PUBLIC_KEY_UNCOMPRESSED_SIZE: Int = 65;
+public const PUBLIC_KEY_COMPRESSED_SIZE: Int = 33;
+public const SHARED_SECRET_SIZE: Int = 32;
+public const SIGNATURE_SIZE: Int = 64;
+
+public type P256PrivateKey is [Byte; 32];
+public type P256PublicKey is { bytes: List<Byte> }; // 33 B komprimiert oder 65 B unkomprimiert SEC 1
+public type P256SharedSecret is [Byte; 32];
+public type P256Signature is [Byte; 64];            // feste Breite r || s
+
+public type P256Error is
+    | InvalidPrivateKey(Text)
+    | InvalidPublicKey(Text)
+    | InvalidSignature(Text)
+    | VerificationFailed
+    | DerDecodeError(Text)
+    | BackendNotReady;
+```
+
+| Kategorie | Methoden auf `P256` / `P256PublicKey` | Hinweise |
+|---|---|---|
+| Schlüsselerzeugung & Import | `P256.generate_private_key()`, `P256.private_key_from_bytes(&[Byte; 32])`, `P256.public_key(&[Byte; 32])`, `P256.public_key_from_sk_slice(&[Byte])`, `P256.public_key_from_bytes(&[Byte])`, `P256PublicKey.into_bytes(self)` | Prüft private Skalare in `[1, n - 1]` und weist SEC-1-Punkte außerhalb der Kurve oder im Unendlichen ab; `public_key` erzeugt 65 Byte unkomprimiertes SEC 1 (`0x04 \|\| x \|\| y`) |
+| ECDH-Schlüsselaustausch | `P256.ecdh(&[Byte; 32], &P256PublicKey) -> Result<[Byte; 32], P256Error>`, `P256.ecdh_slices(&[Byte], &P256PublicKey) -> Result<List<Byte>, P256Error>` | Liefert die 32-Byte-Big-Endian-`x`-Koordinate des gemeinsamen Geheimnisses; vor symmetrischer Nutzung durch HKDF leiten |
+| Deterministisches ECDSA (RFC 6979) | `P256.sign(&[Byte; 32], &[Byte])`, `P256.sign_slices(&[Byte], &[Byte])`, `P256.sign_prehashed(&[Byte; 32], &[Byte; 32])`, `P256.sign_prehashed_slices(&[Byte], &[Byte])` | Leitet Nonce `k` deterministisch via HMAC-SHA-256 DRBG ab (schließt Schlüsselwiederherstellung durch Nonce-Wiederverwendung aus) |
+| Randomisiertes ECDSA | `P256.sign_random(&[Byte; 32], &[Byte])`, `P256.sign_random_slices(&[Byte], &[Byte])` | Bezieht frische CSPRNG-Nonce `k` je Signatur |
+| ECDSA-Verifikation | `P256.verify(&P256PublicKey, &[Byte], &[Byte; 64])`, `P256.verify_slices(&P256PublicKey, &[Byte], &[Byte])`, `P256.verify_prehashed(&P256PublicKey, &[Byte; 32], &[Byte; 64])`, `P256.verify_prehashed_slices(&P256PublicKey, &[Byte], &[Byte])` | Strikte Bereichsprüfungen nach FIPS 186-5 §6.4.2 (`r, s` in `[1, n - 1]`) und wertblindes `VerificationFailed` |
+| ASN.1-DER-Interop | `P256.signature_to_der(&[Byte; 64])`, `P256.signature_to_der_slice(&[Byte])`, `P256.signature_from_der(&[Byte])`, `P256.signature_from_der_bytes(&[Byte])` | Konvertiert zwischen fester Breite `r \|\| s` und striktem DER `SEQUENCE { INTEGER r, INTEGER s }` (RFC 3279 §2.2.3) |
+
+### Schnellbeispiel — P-256-ECDSA, DER-Kodierung und ECDH {#quick-example-p-256-ecdsa-der-encoding-and-ecdh}
+
+```verum
+mount core.security.ecc.p256.{P256, P256Error};
+
+fn p256_sign_and_ecdh(msg: &[Byte]) -> Result<Bool, P256Error> {
+    let alice_sk = P256.generate_private_key();
+    let alice_pk = P256.public_key(&alice_sk)?;
+
+    // Deterministisches RFC-6979-ECDSA + DER-Roundtrip für X.509 / TLS
+    let raw_sig = P256.sign(&alice_sk, msg)?;
+    let der_sig = P256.signature_to_der(&raw_sig);
+    let parsed_sig = P256.signature_from_der(der_sig.as_slice())?;
+    P256.verify(&alice_pk, msg, &parsed_sig)?;
+
+    // ECDH-Schlüsselaustausch
+    let bob_sk = P256.generate_private_key();
+    let bob_pk = P256.public_key(&bob_sk)?;
+    let s1 = P256.ecdh(&alice_sk, &bob_pk)?;
+    let s2 = P256.ecdh(&bob_sk, &alice_pk)?;
+    Result.Ok(s1 == s2)
+}
+```
+
+---
+
+## X25519 — `core.security.ecc.x25519` (RFC 7748) {#x25519-core-security-ecc-x25519-rfc-7748}
+
+### Was ist ECDH und warum brauchen wir es? {#what-is-ecdh-and-why-do-we-need-it}
 
 Zwei Parteien wollen sich auf ein gemeinsames Geheimnis einigen, ohne es
 jemals über die Leitung zu senden. Klassische Lösung:
@@ -188,7 +332,7 @@ fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, _> {
         &mut aead_key,
     )?;
     // ... mac_key, nonce_iv analog ableiten ...
-    Ok(SessionKeys { aead: aead_key, /* ... */ })
+    Result.Ok(SessionKeys { aead: aead_key, /* ... */ })
 }
 ```
 
@@ -289,7 +433,7 @@ kleiner Ordnung auf Curve25519), ist das gemeinsame Geheimnis `sk * peer_pk`
 
 RFC 8446 §7.4.2 und RFC 7748 §6.1 schreiben beide die Ablehnung von
 All-Zero-Shared-Secrets vor. Verums `diffie_hellman` übernimmt dies
-automatisch und gibt `Err(X25519Error.AllZeroOutput)` zurück. Aufrufer
+automatisch und gibt `Result.Err(X25519Error.AllZeroOutput)` zurück. Aufrufer
 sollten diesen Fehler als fatalen Handshake-Fehlschlag behandeln.
 
 ### Größen und Konvertierungen {#sizes-and-conversions}
@@ -551,7 +695,7 @@ Das Mischen von Suites innerhalb eines Aggregats löst zur Laufzeit
 `BlsError.AggregateMismatch` aus — die tragende Regel, die die meisten
 Produktionsfehler bei BLS verhindert.
 
-### API-Oberfläche {#api-surface}
+### API-Oberfläche {#api-surface-2}
 
 ```verum
 mount core.security.ecc.bls12_381.{

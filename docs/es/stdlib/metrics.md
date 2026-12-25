@@ -1,45 +1,23 @@
 ---
 title: "core.metrics — Instrumentación compatible con Prometheus y OTel"
-description: "Primitivas sin bloqueos Counter / UpDownCounter / Gauge / Histogram, un registro de cardinalidad acotada, un codificador en formato de texto Prometheus (0.0.4), un protocolo de exportador conectable y medidores EWMA al estilo Dropwizard."
+description: "Primitivas sin bloqueos Counter, UpDownCounter, Gauge e Histogram, instantáneas de Registry con cardinalidad acotada, AtomicF64, codificación en formato de texto Prometheus (0.0.4), protocolo conectable MetricsExporter y medidores de tasa EWMA al estilo Dropwizard."
 status: regression-only
+status_detail: "Las pruebas de conformidad del intérprete pasan para core.metrics.ewma (stable), cubren core.metrics.label (regression-only) y cubren parcialmente core.metrics.histogram y core.metrics.value; registry, exporter, instrument y la codificación en texto Prometheus permanecen sin verificar."
 locale: "es"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "4e6fbc4e795daab6"
+canonicalSha256: "410feb1d46b4cfcc"
 slug: "/es/docs/stdlib/metrics"
 ---
 
 # `core.metrics` — registro de métricas {#core-metrics-metrics-registry}
 
-El registro agrupa contadores, indicadores y histogramas por nombre de métrica y valores de etiquetas. El codificador de Prometheus escribe sus observaciones en un búfer de texto. Los instrumentos escalares utilizan operaciones atómicas. Las observaciones de histograma actualizan cada cubeta acumulativa coincidente, la suma y el recuento total.
+**Capa:** Anillo 3 (`runtime`) · **Importación:** `mount core.metrics.*;` (y `mount core.metrics.ewma.*;` / `mount core.metrics.value.AtomicF64;` para primitivas especializadas)
 
-## Estructura de módulos {#module-layout}
+`core.metrics` proporciona instrumentación agregada sin bloqueos, compatible con OpenTelemetry y nativa de Prometheus. Un `Registry` agrupa instrumentos escalares (`Counter`, `UpDownCounter`, `Gauge`) y distribuciones acumulativas `Histogram` en familias con nombre indexadas por tuplas ordenadas `LabelSet`, aplica un límite de cardinalidad por familia (`MAX_LABEL_CARDINALITY_PER_FAMILY`) y renderiza instantáneas mediante el codificador de texto Prometheus 0.0.4 o implementaciones personalizadas de `MetricsExporter`.
 
-| Submódulo | Propósito |
-|-----------|-----------|
-| `core.metrics` (mod) | Reexportaciones planas de la superficie pública principal |
-| `core.metrics.label` | `LabelSet`, `LabelValue` — lista ordenada alineada con las etiquetas de la familia |
-| `core.metrics.value` | `AtomicF64` — doble IEEE-754 mediante el patrón de bits de `AtomicU64` |
-| `core.metrics.instrument` | `Counter`, `UpDownCounter`, `Gauge` |
-| `core.metrics.histogram` | `HistogramBuckets`, `Histogram`, `HistogramSnapshot`, `DEFAULT_BUCKETS` |
-| `core.metrics.registry` | `Registry`, `MetricFamily`, `MetricKind`, `MetricSample`, `MetricEntry`, `*Config`, `*Handle`, `MAX_LABEL_CARDINALITY_PER_FAMILY` |
-| `core.metrics.exporter` | Protocolo `MetricsExporter`, `ExportResult` |
-| `core.metrics.prometheus` | Codificador en formato de texto 0.0.4 (`encode`, `encode_into`) |
-| `core.metrics.ewma` | `Ewma`, `TimeDecayingEwma`, `RateMeter`, `LOAD_AVG_1/5/15` — estimadores suavizados de tasa |
+Elija `core.metrics` para contadores agregados, indicadores, histogramas de latencia y medias móviles ponderadas exponencialmente. Elija [`core.tracing`](./tracing.md) para intervalos distribuidos por petición y propagación de W3C Trace Context.
 
-## Taxonomía de instrumentos {#instrument-taxonomy}
-
-| Instrumento | Semántica | `# TYPE` de Prometheus | Instrumento OTel |
-|-------------|-----------|------------------------|------------------|
-| `Counter` | Monotónico; `inc()`, `add(v)` (entra en pánico si `v < 0.0`; ignora `NaN`/infinito), `value()` | `counter` | `Counter` |
-| `UpDownCounter` | Bidireccional; `add(v)`, `sub(v)`, `inc()`, `dec()`, `value()` (ignora `NaN`/infinito) | `gauge` | `UpDownCounter` |
-| `Gauge` | `set(v)`, `add(v)`, `sub(v)`, `inc()`, `dec()`, `value()` arbitrarios (ignora `NaN`/infinito) | `gauge` | `ObservableGauge` |
-| `Histogram` | Límites de cubeta acumulativos fijos + suma + recuento; `observe(v)`, `snapshot()` | `histogram` | `Histogram` |
-
-Todos los instrumentos escalares se apoyan en `AtomicF64` (un envoltorio sobre `AtomicU64` cuyo patrón de bits representa un doble IEEE-754). Los contadores de cubetas de histograma usan un `AtomicU64` por cubeta; la suma es un `AtomicF64` y el recuento total es un `AtomicU64`. Todas las operaciones atómicas usan `MemoryOrdering.Relaxed` — la semántica de recolección (scrape) tolera un ligero desfase de lectura.
-
-## Registro {#registration}
-
-Usa un registro de configuración (`CounterConfig`, `UpDownCounterConfig`, `GaugeConfig` o `HistogramConfig`) para registrar cada familia de métricas. `labels` indica los nombres de etiquetas en orden. Volver a registrar un nombre existente con el mismo `MetricKind` devuelve la familia existente; hacerlo con un tipo distinto produce un pánico. Llama a `with` con valores de etiquetas en el mismo orden, o a `unlabeled()` para una familia sin etiquetas. El `Shared<Instrument>` devuelto posee una referencia al instrumento compartido; llama a `get()` para registrar un valor.
+## Inicio rápido {#quick-start}
 
 ```verum
 mount core.metrics.{Registry, CounterConfig, encode};
@@ -59,7 +37,7 @@ fn scrape() -> Text {
 }
 ```
 
-El texto resultante es
+Salida codificada:
 
 ```text
 # HELP http_requests_total Completed requests
@@ -67,128 +45,249 @@ El texto resultante es
 http_requests_total{method="GET"} 3
 ```
 
-Resolver de nuevo la misma familia y los mismos valores de etiquetas devuelve el mismo instrumento. Conservar el manejador resuelto evita recorrer las entradas de la familia en cada observación.
+## Estructura de módulos {#module-layout}
 
-`LabelSet` también proporciona `LabelSet.new()`, `LabelSet.from_slice(&[&Text])`, `LabelSet.from_list(List<LabelValue>)`, `push`, `values`, `len`, `is_empty`, `equals` y `clone`.
+`mount core.metrics.*;` reexporta `LabelSet`, `LabelValue`, `Counter`, `UpDownCounter`, `Gauge`, `Histogram`, `HistogramBuckets`, `DEFAULT_BUCKETS`, `Registry`, `CounterConfig`, `UpDownCounterConfig`, `GaugeConfig`, `HistogramConfig`, `MetricFamily`, `MetricEntry`, `MetricSample`, `MetricKind`, `MetricsExporter`, `ExportResult`, `encode` y `encode_into`.
 
-## Cubetas de histograma {#histogram-buckets}
+| Submódulo | Superficie pública |
+| --- | --- |
+| `core.metrics.label` | `LabelSet`, `LabelValue` (`Text`) — valores de etiqueta ordenados por inserción para cada serie temporal |
+| `core.metrics.value` | `AtomicF64` — doble IEEE-754 sin bloqueos sobre patrones de bits `AtomicU64` |
+| `core.metrics.instrument` | `Counter`, `UpDownCounter`, `Gauge` |
+| `core.metrics.histogram` | `Histogram`, `HistogramBuckets`, `HistogramSnapshot`, `DEFAULT_BUCKETS` |
+| `core.metrics.registry` | `Registry`, `MetricFamily`, `MetricKind`, `MetricSample`, `MetricEntry`, `CounterConfig`, `UpDownCounterConfig`, `GaugeConfig`, `HistogramConfig`, `CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`, `MAX_LABEL_CARDINALITY_PER_FAMILY` |
+| `core.metrics.exporter` | Protocolo `MetricsExporter`, `ExportResult` |
+| `core.metrics.prometheus` | Formato de exposición de texto Prometheus 0.0.4 (`encode`, `encode_into`) |
+| `core.metrics.ewma` | `Ewma`, `TimeDecayingEwma`, `RateMeter`, `LOAD_AVG_1`, `LOAD_AVG_5`, `LOAD_AVG_15` |
 
-```text
-HistogramBuckets.defaults() -> HistogramBuckets                   // 11 límites superiores de 5 ms a 10 s
-HistogramBuckets.custom(bounds: &[Float]) -> HistogramBuckets     // ordenados y deduplicados al construirse
-HistogramBuckets.linear(start: Float, width: Float, count: Int) -> HistogramBuckets
-HistogramBuckets.exponential(start: Float, factor: Float, count: Int) -> HistogramBuckets
-HistogramBuckets.bounds(&self) -> &List<Float>
-HistogramBuckets.len(&self) -> Int
-HistogramBuckets.clone(&self) -> HistogramBuckets
+## Taxonomía de instrumentos {#instrument-taxonomy}
+
+| Instrumento | Métodos | Semántica | `# TYPE` de Prometheus | Instrumento OTel |
+| --- | --- | --- | --- | --- |
+| `Counter` | `new()`, `inc()`, `add(v: Float)`, `value() -> Float` | Monótono; entra en pánico si `v < 0.0`; descarta en silencio entradas `NaN` e infinitas | `counter` | `Counter` |
+| `UpDownCounter` | `new()`, `inc()`, `dec()`, `add(v: Float)`, `sub(v: Float)`, `value() -> Float` | Bidireccional; descarta en silencio entradas `NaN` e infinitas | `gauge` | `UpDownCounter` |
+| `Gauge` | `new()`, `set(v: Float)`, `inc()`, `dec()`, `add(v: Float)`, `sub(v: Float)`, `value() -> Float` | Valor arbitrario; descarta en silencio entradas `NaN` e infinitas | `gauge` | `ObservableGauge` |
+| `Histogram` | `new(buckets)`, `observe(value: Float)`, `snapshot() -> HistogramSnapshot` | Conteos acumulativos por cubeta en `AtomicU64`, conteo total `AtomicU64`, suma `AtomicF64` | `histogram` | `Histogram` |
+
+Todos los instrumentos escalares almacenan valores en `AtomicF64` usando `MemoryOrdering.Relaxed`. Las actualizaciones de cubetas de histograma también usan `MemoryOrdering.Relaxed` para que las observaciones permanezcan sin bloqueos; los raspados concurrentes pueden observar un ligero desfase de lectura entre cubetas, conteo y suma. A diferencia de los instrumentos escalares, `Histogram.observe` no filtra entradas `NaN` ni infinitas.
+
+### Ejemplo de `Gauge` y `UpDownCounter` {#gauge-and-updowncounter-example}
+
+```verum
+mount core.metrics.{Registry, GaugeConfig, UpDownCounterConfig};
+
+fn track_pool_state(registry: &Registry) {
+    let active_conns = registry.up_down_counter(UpDownCounterConfig {
+        name: "db_connections_active",
+        help: "Active pooled database connections",
+        labels: ["pool"],
+    });
+    let queue_depth = registry.gauge(GaugeConfig {
+        name: "worker_queue_depth",
+        help: "Current queued jobs",
+        labels: [],
+    });
+
+    let primary: Text = "primary";
+    let conn_metric = active_conns.with(&[&primary]);
+    conn_metric.get().inc();
+    conn_metric.get().add(3.0);
+    conn_metric.get().dec();
+    assert_eq(conn_metric.get().value(), 3.0);
+
+    let depth = queue_depth.unlabeled();
+    depth.get().set(42.0);
+    depth.get().sub(2.0);
+    assert_eq(depth.get().value(), 40.0);
+}
 ```
 
-El conjunto predeterminado (`DEFAULT_BUCKETS`) coincide con el valor por defecto de `client_golang` de Prometheus: `[0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0]`. Cada cubeta finita incluye todas las observaciones menores o iguales a su límite superior. La cubeta `+Inf` contiene el número total de observaciones.
+### `Histogram`, `HistogramBuckets` y `HistogramSnapshot` {#histogram-histogrambuckets-and-histogramsnapshot}
 
-| Receta de cubetas | Cuándo usarla |
-|-------------------|---------------|
-| `defaults()` | Latencia HTTP/RPC, cualquier fenómeno que abarque de unos milisegundos a unos segundos |
-| `exponential(start, factor, count)` | Amplio rango dinámico (profundidad de colas, tamaños de archivo) |
-| `linear(start, width, count)` | Rango uniforme estrecho (cubetas de tasa de error 0–100 %) |
-| `custom(&bounds)` | Alineación con cubetas SLO (0.2 / 0.5 / 1.0 / … para paneles P95/P99) |
+| Tipo | API | Notas |
+| --- | --- | --- |
+| `HistogramBuckets` | `defaults()`, `custom(bounds: &[Float])`, `linear(start: Float, width: Float, count: Int)`, `exponential(start: Float, factor: Float, count: Int)`, `bounds(&self) -> &List<Float>`, `len(&self) -> Int`, `clone(&self)` | `custom` ordena ascendentemente y elimina duplicados; `DEFAULT_BUCKETS` tiene 11 límites (`0.005` a `10.0`) |
+| `Histogram` | `new(buckets: HistogramBuckets)`, `observe(&self, value: Float)`, `snapshot(&self) -> HistogramSnapshot` | Incrementa cada cubeta donde `value <= bound`, además de `count` y `sum` |
+| `HistogramSnapshot` | `bounds(&self) -> &List<Float>`, `counts(&self) -> &List<UInt64>`, `count(&self) -> UInt64`, `sum(&self) -> Float` | Instantánea en propiedad de solo lectura (`core.metrics.histogram.HistogramSnapshot`) |
 
-## `Registry` + `MetricKind` {#registry-metrickind}
+| Receta de cubetas | Más adecuada para |
+| --- | --- |
+| `HistogramBuckets.defaults()` | Latencia HTTP/RPC que abarca de milisegundos a segundos |
+| `HistogramBuckets.exponential(start, factor, count)` | Rangos dinámicos amplios como tamaños de carga útil o profundidades de cola |
+| `HistogramBuckets.linear(start, width, count)` | Rangos uniformes como proporciones porcentuales |
+| `HistogramBuckets.custom(&bounds)` | Umbrales SLO explícitos para alertas P95/P99 |
+
+```verum
+mount core.metrics.{Registry, HistogramConfig, HistogramBuckets};
+mount core.metrics.histogram.HistogramSnapshot;
+
+fn record_latency(registry: &Registry) -> HistogramSnapshot {
+    let latency = registry.histogram(HistogramConfig {
+        name: "http_request_duration_seconds",
+        help: "Request duration in seconds",
+        labels: ["route"],
+        buckets: HistogramBuckets.custom(&[0.01, 0.05, 0.25, 1.0]),
+    });
+
+    let route: Text = "/orders";
+    let hist = latency.with(&[&route]);
+    hist.get().observe(0.032);
+    hist.get().observe(0.180);
+
+    let snap: HistogramSnapshot = hist.get().snapshot();
+    assert_eq(snap.count(), 2_u64);
+    assert(snap.sum() > 0.21);
+    snap
+}
+```
+
+## Registro, `LabelSet` e instantáneas (`core.metrics.registry`, `core.metrics.label`) {#registration-labelset-and-snapshots-core-metrics-registry-core-metrics-label}
+
+### Registro y manejadores {#registration-and-handles}
+
+Registre familias con `registry.counter(CounterConfig)`, `registry.up_down_counter(UpDownCounterConfig)`, `registry.gauge(GaugeConfig)` y `registry.histogram(HistogramConfig)`. Volver a registrar un nombre de métrica existente con el mismo `MetricKind` devuelve la familia existente; volver a registrarlo con un `MetricKind` distinto entra en pánico.
+
+Cada registro devuelve un manejador (`CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`) con `.with(&[&Text]) -> Shared<Instrument>` y `.unlabeled() -> Shared<Instrument>`. Resolver los mismos valores de etiqueta devuelve el mismo instrumento compartido; almacene en caché el manejador `Shared<Instrument>` en rutas críticas para evitar repetir el recorrido lineal protegido por mutex.
+
+### API de `LabelSet` (`core.metrics.label`) {#labelset-api-core-metrics-label}
+
+`LabelSet` almacena valores ordenados `List<LabelValue>` (que coinciden con el orden `label_names` de la familia): `LabelSet.new()`, `LabelSet.from_slice(values: &[&Text])`, `LabelSet.from_list(values: List<LabelValue>)`, `push(&mut self, value: LabelValue)`, `values(&self) -> &List<LabelValue>`, `len(&self) -> Int`, `is_empty(&self) -> Bool`, `equals(&self, other: &LabelSet) -> Bool` (sensible al orden) y `clone(&self) -> LabelSet`.
+
+### `Registry.snapshot()` y `MetricFamily` {#registry-snapshot-and-metricfamily}
 
 ```verum
 public type MetricKind is KCounter | KUpDownCounter | KGauge | KHistogram;
-
 public type MetricSample is Scalar(Float) | Distribution(HistogramSnapshot);
 public type MetricEntry is { public labels: LabelSet, public sample: MetricSample };
 ```
 
-`Registry.snapshot()` devuelve un `List<Shared<MetricFamily>>`. Para cada familia, `family.get().snapshot_entries()` lee las series y devuelve un `List<MetricEntry>` propio. Cada entrada conserva sus valores de etiquetas ordenados y la observación tomada en esa lectura. Registrar valores después no modifica esa entrada. Cada contador de histograma se lee por separado, por lo que una observación concurrente puede solaparse con la recolección.
-
-## Formato de texto de Prometheus {#prometheus-text-format}
+`MetricFamily` expone `name(&self) -> &Text`, `help(&self) -> &Text`, `kind(&self) -> MetricKind`, `label_names(&self) -> &List<Text>` y `snapshot_entries(&self) -> List<MetricEntry>`.
 
 ```verum
-mount core.metrics.{Registry, encode, encode_into};
+mount core.metrics.{Registry, MetricEntry, MetricSample};
 
-fn append_scrape(registry: &Registry, body: &mut Text) {
-    encode_into(registry, body);
+fn inspect_registry(registry: &Registry) {
+    for family_ref in registry.snapshot() {
+        let family = family_ref.get();
+        let entries: List<MetricEntry> = family.snapshot_entries();
+        for entry in entries {
+            match entry.sample {
+                MetricSample.Scalar(v) => print(f"{family.name()} = {v}\n"),
+                MetricSample.Distribution(h) => print(f"{family.name()} count={h.count()} sum={h.sum()}\n"),
+            }
+        }
+    }
 }
 ```
 
-`encode` devuelve el texto completo. `encode_into` lo añade al búfer proporcionado. El codificador usa cada nombre registrado literalmente. Escapa barras invertidas y saltos de línea en el texto de ayuda, y también escapa comillas en los valores de etiquetas. Los caracteres UTF-8 se conservan.
+## Formato de texto Prometheus y `MetricsExporter` {#prometheus-text-format-and-metricsexporter}
 
-Los histogramas emiten una línea acumulativa `_bucket` para cada límite superior, una cubeta `+Inf`, `_sum` y `_count`. Los contadores bidireccionales (`UpDownCounter`) utilizan el tipo `gauge` de Prometheus.
+### Exposición Prometheus (`core.metrics.prometheus`) {#prometheus-exposition-core-metrics-prometheus}
 
-## Protocolo de exportador {#exporter-protocol}
+`encode(registry: &Registry) -> Text` asigna un búfer y codifica todas las familias registradas; `encode_into(registry: &Registry, out: &mut Text)` añade directamente en un búfer proporcionado por el llamador. Las cadenas de ayuda escapan `\` y `\n`; los valores de etiqueta escapan `\`, `\n` y `"`. Los caracteres UTF-8 pasan literalmente. Los histogramas emiten líneas acumulativas `<name>_bucket{...,le="..."}`, una cubeta `+Inf`, `<name>_sum` y `<name>_count`.
 
-```verum
-public type ExportResult is Success | Failure(Text);
-
-public type MetricsExporter is protocol {
-    fn export(&self, registry: &Registry) -> ExportResult;
-    fn shutdown(&self, timeout: Duration) -> ExportResult;
-};
-```
-
-El módulo `core.metrics.prometheus` aporta la codificación en texto. Una aplicación servidor puede colocar ese texto en una respuesta HTTP. Otros exportadores pueden implementar este protocolo para su propio transporte.
-
-## `core.metrics.ewma` — estimadores suavizados de tasa {#core-metrics-ewma-smoothed-rate-estimators}
-
-Tres primitivas en capas para magnitudes que priorizan los valores recientes y requieren memoria constante en lugar de un histograma completo. Se emplean en los promedios de carga de Unix, el estimador TCP SRTT (RFC 6298 α = 0.125), el seguimiento de tiempos de respuesta en balanceadores de carga y monitores de amplificación de escritura en almacenamiento.
-
-### `Ewma` con α fijo {#fixed-α-ewma}
-
-$$S_t = \alpha \cdot x_t + (1 - \alpha) \cdot S_{t-1}$$
+### Exportadores personalizados (`core.metrics.exporter`) {#custom-exporters-core-metrics-exporter}
 
 ```verum
-mount core.metrics.ewma.{Ewma};
+mount core.metrics.{Registry, MetricsExporter, ExportResult, encode};
+mount core.time.duration.Duration;
 
-let mut srtt = Ewma.new(0.125);  // TCP SRTT per RFC 6298
-srtt.update(rtt_ms);
-let smoothed = srtt.value();
+type StdoutPrometheusExporter is {};
+
+implement MetricsExporter for StdoutPrometheusExporter {
+    fn export(&self, registry: &Registry) -> ExportResult {
+        let payload = encode(registry);
+        print(payload);
+        ExportResult.Success
+    }
+
+    fn shutdown(&self, _timeout: Duration) -> ExportResult {
+        ExportResult.Success
+    }
+}
 ```
 
-`Ewma.new(alpha)` acota `alpha <= 0.0` a `0.001` y `alpha > 1.0` a `1.0`. Los ajustes predefinidos se alinean con los promedios de carga de `uptime` en Unix mediante `LOAD_AVG_1` (`0.9200`), `LOAD_AVG_5` (`0.9835`) y `LOAD_AVG_15` (`0.9945`): `Ewma.one_minute()`, `Ewma.five_minute()` y `Ewma.fifteen_minute()`. La primera llamada a `update` inicializa sin mezclar; `is_seeded()` y `reset()` consultan y reinician ese estado inicial.
+`ExportResult` tiene dos variantes: `Success` y `Failure(Text)`.
 
-### `TimeDecayingEwma` (estilo Dropwizard) {#timedecayingewma-dropwizard-style}
+## `AtomicF64` sin bloqueos (`core.metrics.value`) {#lock-free-atomicf64-core-metrics-value}
 
-Para observaciones que llegan con cadencia no uniforme, el factor de decaimiento tiene en cuenta el tiempo real transcurrido entre las marcas `Instant` pasadas a `update(x, now)`:
+`AtomicF64` almacena un `Float` IEEE-754 como un patrón de bits `UInt64` dentro de `AtomicU64`, proporcionando operaciones atómicas de punto flotante sin bloqueos en todos los destinos:
 
-$$\text{decay} = e^{-\Delta t / \tau}, \quad S_t = S_{t-1} \cdot \text{decay} + x_t \cdot (1 - \text{decay})$$
-
-Se construye con `TimeDecayingEwma.new(tau: Duration)` o `TimeDecayingEwma.one_minute()`. El módulo calcula `exp(-x)` internamente mediante reducción de rango y un polinomio de Taylor de quinto grado (precisión ~1e-6 para $x \in [0, 20]$) sin depender de un intrínseco matemático externo.
-
-### `RateMeter` — tasa de 1/5/15 minutos (Dropwizard) {#ratemeter-dropwizard-1-5-15-minute-rate}
+| Método | Firma | Comportamiento |
+| --- | --- | --- |
+| `new` | `fn(v: Float) -> AtomicF64` | Codifica el patrón de bits inicial del flotante |
+| `load` | `fn(&self, ord: MemoryOrdering) -> Float` | Carga atómica de bits decodificada a `Float` |
+| `store` | `fn(&self, v: Float, ord: MemoryOrdering)` | Almacenamiento atómico sin espera de bits |
+| `fetch_add` | `fn(&self, v: Float, ord: MemoryOrdering) -> Float` | Bucle de reintento CAS; devuelve el `Float` anterior |
+| `fetch_sub` | `fn(&self, v: Float, ord: MemoryOrdering) -> Float` | Equivalente a `fetch_add(-v, ord)` |
 
 ```verum
-mount core.metrics.ewma.{RateMeter};
+mount core.metrics.value.AtomicF64;
+mount core.sync.atomic.MemoryOrdering;
 
-let mut meter = RateMeter.new();
-meter.mark(1_u64);
-let one_min: Float = meter.one_minute_rate();
-let five_min: Float = meter.five_minute_rate();
-let fifteen_min: Float = meter.fifteen_minute_rate();
-let total: UInt64 = meter.count();
+let total = AtomicF64.new(10.0);
+let prev = total.fetch_add(2.5, MemoryOrdering.Relaxed);
+assert_eq(prev, 10.0);
+assert_eq(total.load(MemoryOrdering.Relaxed), 12.5);
 ```
 
-`RateMeter` registra eventos por segundo en ventanas de 1, 5 y 15 minutos con un periodo de tick predeterminado de 5 segundos. `mark(n)` actualiza `count()` de inmediato y dispara un tick de ventana cuando transcurre el periodo de tick; antes de completarse el primer tick, los tres lectores de tasa devuelven `0.0`.
+## Estimadores suavizados de tasa (`core.metrics.ewma`) {#smoothed-rate-estimators-core-metrics-ewma}
 
-## Notas de rendimiento {#performance-notes}
+Tres estimadores de memoria constante para promedios ponderados recientes y tasas de eventos:
 
-| Operación | Perfil de coste | Comportamiento bajo concurrencia |
-|-----------|-----------------|----------------------------------|
-| `Counter.inc()` / `add(v)` | Bucle CAS único sobre `AtomicF64` (`MemoryOrdering.Relaxed`) | Sin bloqueos; solo reintenta ante actualización concurrente |
-| `Gauge.set(v)` | Escritura atómica única en `AtomicU64` (`MemoryOrdering.Relaxed`) | Sin esperas (wait-free) |
-| `Histogram.observe(v)` | Recorrido lineal sobre límites de cubeta + suma `AtomicU64` por cubeta coincidente + atómicos de recuento y suma | Sin bloqueos; sin mutex en la ruta de observación |
-| `family.with(&labels)` | Búsqueda lineal `O(entries)` sobre las series | Adquiere el `Mutex` de la familia |
-| `encode(&registry)` | Proporcional al total de entradas `(family × label-set)` | Toma instantáneas de la lista de familias y entradas antes de formatear |
+| Exportación | API | Semántica |
+| --- | --- | --- |
+| `LOAD_AVG_1` / `LOAD_AVG_5` / `LOAD_AVG_15` | `0.9200`, `0.9835`, `0.9945` | Constantes de decaimiento Unix de 1, 5 y 15 minutos para un período de muestreo de 5 segundos |
+| `Ewma` | `new(alpha: Float)`, `one_minute()`, `five_minute()`, `fifteen_minute()`, `update(&mut self, x: Float)`, `value(&self) -> Float`, `is_seeded(&self) -> Bool`, `reset(&mut self)` | Suavizado con $\alpha$ fijo: $S_t = \alpha \cdot x_t + (1 - \alpha) \cdot S_{t-1}$. Acota $\alpha \le 0$ a `0.001` y $\alpha > 1$ a `1.0`. El primer `update` inicializa directamente sin mezcla. |
+| `TimeDecayingEwma` | `new(tau: Duration)`, `one_minute()`, `update(&mut self, x: Float, now: Instant)`, `value(&self) -> Float`, `is_seeded(&self) -> Bool`, `reset(&mut self)` | Decaimiento por tiempo de reloj real: $\text{decay} = e^{-\Delta t / \tau}$, $S_t = S_{t-1} \cdot \text{decay} + x_t \cdot (1 - \text{decay})$. Calcula $e^{-x}$ internamente mediante reducción de rango y un polinomio de Taylor de quinto grado (precisión de ~1e-6 en $[0, 20]$). |
+| `RateMeter` | `new()`, `mark(&mut self, n: UInt64)`, `one_minute_rate(&self) -> Float`, `five_minute_rate(&self) -> Float`, `fifteen_minute_rate(&self) -> Float`, `count(&self) -> UInt64` | Eventos/seg al estilo Dropwizard en ventanas de 1, 5 y 15 minutos con un período de pulso de 5 segundos. `count()` se actualiza de inmediato; los accesores de tasa devuelven `0.0` hasta que transcurre el primer pulso de 5 segundos. |
 
-La búsqueda lineal deliberada para etiquetas evita el coste de hashing en familias de métricas habituales con baja cardinalidad (unas decenas de conjuntos de etiquetas). Guarda en caché el manejador `Shared<Instrument>` resuelto en rutas calientes en lugar de llamar a `with` en cada evento, y mantén acotada la cardinalidad de etiquetas.
+```verum
+mount core.metrics.ewma.{Ewma, TimeDecayingEwma, RateMeter};
+mount core.time.duration.Duration;
+mount core.time.instant.Instant;
 
-## Control de cardinalidad de etiquetas {#label-cardinality-control}
+fn sample_estimators(rtt_ms: Float) {
+    let mut srtt = Ewma.new(0.125);  // RFC 6298 TCP SRTT
+    srtt.update(rtt_ms);
+    let _smoothed: Float = srtt.value();
 
-Cada familia aplica `MAX_LABEL_CARDINALITY_PER_FAMILY` (4096 conjuntos distintos de etiquetas). Cuando la tabla está llena, las series existentes siguen disponibles. Resolver un nuevo conjunto devuelve un instrumento no vinculado cuyos valores son locales al manejador y se omiten en la exportación. Elige etiquetas con un conjunto acotado de valores siempre que una serie deba permanecer visible.
+    let mut latency_ema = TimeDecayingEwma.new(Duration.from_secs(30));
+    latency_ema.update(rtt_ms, Instant.now());
+
+    let mut meter = RateMeter.new();
+    meter.mark(1_u64);
+    let _total: UInt64 = meter.count();
+    let _rate_1m: Float = meter.one_minute_rate();
+}
+```
+
+## Rendimiento y control de cardinalidad de etiquetas {#performance-and-label-cardinality-control}
+
+| Operación | Perfil de coste | Comportamiento concurrente |
+| --- | --- | --- |
+| `Counter.inc()` / `add(v)` | Bucle CAS único de `AtomicF64` (`MemoryOrdering.Relaxed`) | Sin bloqueos; solo reintenta ante escrituras concurrentes |
+| `Gauge.set(v)` | Almacenamiento único de `AtomicU64` (`MemoryOrdering.Relaxed`) | Sin esperas (*wait-free*) |
+| `Histogram.observe(v)` | Recorrido lineal sobre límites de cubeta + atómicos `AtomicU64` por cubeta + atómicos de conteo/suma | Sin bloqueos; sin mutex en la observación |
+| `family.with(&labels)` | Recorrido lineal `O(entries)` sobre las series | Adquiere el `Mutex` de la familia |
+| `encode(&registry)` | Proporcional al total de series entre familias | Toma instantánea de la lista de familias y series antes de formatear |
+
+Cada `MetricFamily` limita las series almacenadas a `MAX_LABEL_CARDINALITY_PER_FAMILY` (`4096` conjuntos de etiquetas distintos). Una vez llena, las series existentes permanecen activas, mientras que resolver un nuevo conjunto de etiquetas devuelve un `Shared<Instrument>` no enlazado cuyos incrementos quedan locales a ese manejador y se omiten de las instantáneas y la exportación — evitando el crecimiento ilimitado de memoria por etiquetas controladas por el par sin entrar en pánico en la ruta de petición.
+
+## Estado {#status}
+
+| Submódulo | Estado | Suite de conformidad |
+| --- | --- | --- |
+| `core.metrics.ewma` | **stable** | [core-tests/metrics/ewma](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/ewma) |
+| `core.metrics.histogram` | **partial** | [core-tests/metrics/histogram](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/histogram) |
+| `core.metrics.value` | **partial** | [core-tests/metrics/value](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/value) |
+| `core.metrics.label` | **regression-only** | [core-tests/metrics/label](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/label) |
+| `core.metrics.exporter` | **unverified** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
+| `core.metrics.registry` | **unverified** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
+| `core.metrics.instrument`, `core.metrics.prometheus` | **unverified** | Sin directorio de suite independiente todavía |
 
 ## Véase también {#see-also}
 
-- [`stdlib/tracing`](/es/docs/stdlib/tracing) — trazas y spans distribuidos; complementarios a las métricas (por evento frente a agregados).
-- [`stdlib/sync`](/es/docs/stdlib/sync) — `AtomicU64` y `MemoryOrdering` usados por la ruta atómica rápida.
-- [`stdlib/time`](/es/docs/stdlib/time) — `Duration` e `Instant` usados por `shutdown(timeout)` del exportador y por `core.metrics.ewma`.
+- [`core.tracing`](./tracing.md) — intervalos de traza distribuida; complementario a las métricas agregadas.
+- [`core.sync`](./sync.md) — `AtomicU64`, `Mutex` y `MemoryOrdering` que respaldan la ruta rápida atómica.
+- [`core.time`](./time.md) — `Duration` e `Instant` usados por `shutdown(timeout)` del exportador y `core.metrics.ewma`.

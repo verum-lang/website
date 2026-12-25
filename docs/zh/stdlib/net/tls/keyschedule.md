@@ -1,18 +1,20 @@
 ---
 sidebar_position: 4
 title: "TLS 1.3 密钥调度（RFC 8446 §7）"
-description: "HKDF-Expand-Label、Derive-Secret 以及 early → handshake → master → 流量密钥链。"
+description: "HKDF-Expand-Label、Derive-Secret 以及类型化的 EarlySecret -> HandshakeSecret -> MasterSecret -> TrafficSecret 密钥链。"
+status: unverified
+status_detail: "密钥调度原语与分阶段密钥类型已在 core.net.tls13.keyschedule 中实现；专用 core-tests 覆盖尚未记录在 INVENTORY.md 中。"
 locale: "zh"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "987d812ed35cfcee"
+canonicalSha256: "0a59cf7da11443fb"
 slug: "/zh/docs/stdlib/net/tls/keyschedule"
 ---
 
 # TLS 1.3 密钥调度 — RFC 8446 §7 {#tls-1-3-key-schedule-rfc-8446-7}
 
-`core.net.tls13.keyschedule` 以类型化阶段实现了完整的 early → handshake → application 密钥链。调度过程依次经过四种密钥类型（`EarlySecret`、`HandshakeSecret`、`MasterSecret`、`TrafficSecret`），并将原始字节保存在 `SecretBytes` 中：
+`core.net.tls13.keyschedule` 使用由 `SecretBytes` 支撑的各阶段独立类型（`EarlySecret`、`HandshakeSecret`、`MasterSecret`、`TrafficSecret`），实现了完整的 RFC 8446 §7.1 early → handshake → application 密钥链：
 
-```
+```text
 PSK?                           DHE?
   │                             │
   ▼                             ▼
@@ -24,11 +26,11 @@ EarlySecret ──────► HandshakeSecret ──────► MasterSe
   │ e_exp_master                │                │ resumption_master
 ```
 
-每一次阶段转换都是当前阶段类型上的方法：通过 `EarlySecret.to_handshake_input()` 派生传给 `HandshakeSecret.derive(...)` 的盐值，通过 `HandshakeSecret.to_master_input()` 派生传给 `MasterSecret.derive(...)` 的盐值。`SecretBytes` 将 `List<Byte>` 封装为类型化的密钥载体；释放时的自动清零目前尚未生成，因此在需要时调用方应显式丢弃或覆写敏感缓冲区。
+阶段转换均作为当前阶段类型上的显式方法提供：通过 `EarlySecret.to_handshake_input()` 获取传给 `HandshakeSecret.derive(...)` 的转发盐值，通过 `HandshakeSecret.to_master_input()` 获取传给 `MasterSecret.derive(...)` 的转发盐值。`SecretBytes` 将 `List<Byte>` 包装为类型化密钥载体；编译器尚未生成释放时的自动清零逻辑，因此在需要时调用方应显式覆写敏感缓冲区。
 
-## HKDF-Expand-Label (§7.1) {#hkdf-expand-label-7-1}
+## `HKDF-Expand-Label`（§7.1） {#hkdf-expand-label-7-1}
 
-```
+```text
 HkdfLabel {
     uint16 length = Length;
     opaque label<7..255> = "tls13 " ++ Label;
@@ -38,167 +40,131 @@ HKDF-Expand-Label(Secret, Label, Context, Length) =
     HKDF-Expand(Secret, HkdfLabel, Length)
 ```
 
-API：
-
 ```verum
 mount core.net.tls13.cipher_suite.{HashKind};
 mount core.net.tls13.keyschedule.derive_secret.{LABEL_CLIENT_HS_TRAFFIC};
 mount core.net.tls13.keyschedule.hkdf_label.{hkdf_expand_label};
+mount core.security.kdf.hkdf.{HkdfError};
 
-let derived = hkdf_expand_label(
-    HashKind.Sha256,
-    secret_bytes,
-    &LABEL_CLIENT_HS_TRAFFIC,      // "c hs traffic"
-    transcript_hash.as_slice(),
-    32,
-)?;
+fn derive_client_hs(
+    secret_bytes: &[Byte],
+    transcript_hash: &List<Byte>,
+) -> Result<List<Byte>, HkdfError> {
+    hkdf_expand_label(
+        HashKind.Sha256,
+        secret_bytes,
+        &LABEL_CLIENT_HS_TRAFFIC,  // "c hs traffic"
+        transcript_hash.as_slice(),
+        32,
+    )
+}
 ```
 
-`"c hs traffic"` 对应的 RFC 8446 §7.1 逐字节精确 `HkdfLabel` 线缆编码：
+带 32 字节 SHA-256 抄本摘要的 `"c hs traffic"` 对应的 `HkdfLabel` 线协议编码：
 
+```text
+[0x00 0x20]                                    // length = 32
+[0x12]                                         // len("tls13 c hs traffic") = 18
+["tls13 c hs traffic"]                         // 18 字节
+[0x20]                                         // 上下文长度 = 32
+[Hash(ClientHello || ServerHello)]             // 32 字节上下文
 ```
-[0x00 0x20]                                    ← length = 32
-[0x12]                                         ← "tls13 " ++ label 长度（0x12 = 18）
-["tls13 c hs traffic"]                         ← 18 字节
-[0x20]                                         ← 上下文长度 = 32
-[Hash(ClientHello || ServerHello)]             ← 上下文字节
-```
 
-参见 [`hkdf_expand_label_kat`](#references) 与 [`derive_secret_label_bytes`](#references)。
+## `Derive-Secret`（§7.1） {#derive-secret-7-1}
 
-## Derive-Secret (§7.1) {#derive-secret-7-1}
-
-```
+```text
 Derive-Secret(Secret, Label, Messages) =
     HKDF-Expand-Label(Secret, Label, Transcript-Hash(Messages), Hash.length)
 ```
 
-标签目录（`core.net.tls13.keyschedule.derive_secret`）：
+定义在 `core.net.tls13.keyschedule.derive_secret` 中的规范标签（全部互不相同以实现域分离）：
 
 | 标签 | 用途 |
-|------|------|
-| `"ext binder"` | 外部 PSK 绑定器密钥 |
-| `"res binder"` | 恢复 PSK 绑定器密钥 |
+| --- | --- |
+| `"ext binder"` | 外部 PSK 绑定密钥 |
+| `"res binder"` | 会话恢复 PSK 绑定密钥 |
 | `"c e traffic"` | 客户端早期流量（0-RTT） |
 | `"e exp master"` | 早期导出主密钥 |
 | `"c hs traffic"` | 客户端握手流量 |
-| `"s hs traffic"` | 服务器握手流量 |
+| `"s hs traffic"` | 服务端握手流量 |
 | `"c ap traffic"` | 客户端应用流量 |
-| `"s ap traffic"` | 服务器应用流量 |
+| `"s ap traffic"` | 服务端应用流量 |
 | `"exp master"` | 导出主密钥 |
-| `"res master"` | 恢复主密钥 |
-| `"derived"` | 阶段间推进标签 |
-| `"finished"` | Finished-MAC 密钥派生 |
-| `"key"` / `"iv"` | 每条记录的 AEAD 密钥 / IV |
-| `"traffic upd"` | KeyUpdate 轮换 |
-| `"resumption"` | NST → PSK 派生 |
+| `"res master"` | 会话恢复主密钥 |
+| `"derived"` | 调度阶段之间的转发标签 |
+| `"finished"` | `Finished` MAC 密钥派生 |
+| `"key"` / `"iv"` | 每记录 AEAD 密钥与静态 IV |
+| `"traffic upd"` | `KeyUpdate` 密钥轮换 |
+| `"resumption"` | `NewSessionTicket` 到 PSK 的派生 |
 
-参见 [`derive_secret_label_distinct`](#references)（V1 支撑）。
+## Early、Handshake 与 Master 密钥（§7.1） {#early-handshake-and-master-secrets-7-1}
 
-## 早期密钥 (§7.1) {#early-secret-7-1}
+### `EarlySecret` {#earlysecret}
 
+```text
+EarlySecret  = HKDF-Extract(0x00.., PSK?)          （若无 PSK 则为全零）
+binder_key   = Derive-Secret(EarlySecret, "res binder" or "ext binder", "")
+c_e_traffic  = Derive-Secret(EarlySecret, "c e traffic", ClientHello)
+e_exp_master = Derive-Secret(EarlySecret, "e exp master", ClientHello)
+derived_es   = Derive-Secret(EarlySecret, "derived", "")
 ```
-EarlySecret = HKDF-Extract(0x00.., PSK?)         (无 PSK 时为 32/48 个零字节)
-binder_key    = Derive-Secret(EarlySecret, "{res|ext} binder", "")
-c_e_traffic   = Derive-Secret(EarlySecret, "c e traffic", ClientHello)
-e_exp_master  = Derive-Secret(EarlySecret, "e exp master", ClientHello)
-derived_es    = Derive-Secret(EarlySecret, "derived", "")
-```
 
-`early.early_exporter_master(&client_hello_hash)` 接受覆盖完整 `ClientHello`（含 PSK 绑定器）的握手抄本摘要，并返回 `Result<SecretBytes, HkdfError>`。其输出对 SHA-256 为 32 字节，对 SHA-384 为 48 字节。早期数据辅助函数（`core.net.tls13.handshake.early_data.derive`）会调用该方法，并同时派生 `client_early_traffic`。
+- 使用 `EarlySecret.derive_no_psk(hash)` 或 `EarlySecret.derive_with_psk(hash, psk)` 构造。
+- `early.early_exporter_master(&client_hello_hash)` 接收截至完整 `ClientHello`（含 PSK 绑定器）的抄本摘要，对于 SHA-256 返回 32 字节，对于 SHA-384 返回 48 字节。`core.net.tls13.handshake.early_data.derive` 同时计算 `client_early_traffic` 与 `early_exporter_master`。
+- 使用 `core.net.tls13.handshake.psk.derive_binder_key(&early, flavor)` 配合 `BinderFlavor.ResumptionBinder` 或 `BinderFlavor.ExternalBinder` 派生 PSK 绑定密钥。
 
-使用 `core.net.tls13.handshake.psk` 中的 `derive_binder_key(&early, flavor)` 选择 PSK 绑定器密钥。会话票据使用 `BinderFlavor.ResumptionBinder`，外部配置的 PSK 使用 `BinderFlavor.ExternalBinder`。该选择决定密钥调度所用的 HKDF 标签，从而为同一 PSK 和抄本区分两种绑定器 MAC。
+### `HandshakeSecret` {#handshakesecret}
 
-`EarlySecret.derive_no_psk(hash)` 生成以全零向量为 PSK 输入的无 PSK 版本；`EarlySecret.derive_with_psk(hash, psk)` 从给定的 PSK 中提取。参见 [`early_secret_paths`](#references) 与 [`early_data_budget`](#references)。
-
-## 握手密钥 (§7.1) {#handshake-secret-7-1}
-
-```
-HandshakeSecret = HKDF-Extract(derived_es, (EC)DHE shared)
+```text
+HandshakeSecret = HKDF-Extract(derived_es, (EC)DHE 共享密钥)
 c_hs_traffic    = Derive-Secret(HandshakeSecret, "c hs traffic", CH..SH)
 s_hs_traffic    = Derive-Secret(HandshakeSecret, "s hs traffic", CH..SH)
 derived_hs      = Derive-Secret(HandshakeSecret, "derived", "")
 ```
 
-## 主密钥 (§7.1) {#master-secret-7-1}
+### `MasterSecret` {#mastersecret}
 
+```text
+MasterSecret      = HKDF-Extract(derived_hs, 0x00..)
+c_ap_traffic      = Derive-Secret(MasterSecret, "c ap traffic", CH..SF)
+s_ap_traffic      = Derive-Secret(MasterSecret, "s ap traffic", CH..SF)
+exporter_master   = Derive-Secret(MasterSecret, "exp master", CH..SF)
+resumption_master = Derive-Secret(MasterSecret, "res master", CH..CF)
 ```
-MasterSecret       = HKDF-Extract(derived_hs, 0x00..)        (32/48 个零字节)
-c_ap_traffic       = Derive-Secret(MasterSecret, "c ap traffic", CH..SF)
-s_ap_traffic       = Derive-Secret(MasterSecret, "s ap traffic", CH..SF)
-exporter_master    = Derive-Secret(MasterSecret, "exp master", CH..SF)
-resumption_master  = Derive-Secret(MasterSecret, "res master", CH..CF)
-```
 
-## 流量密钥 → AEAD 密钥 {#traffic-secret-aead-keys}
+## 从流量密钥到 AEAD 密钥与 `KeyUpdate` {#traffic-secret-to-aead-keys-and-keyupdate}
 
-每条记录的密钥和 IV 由 `TrafficSecret.derive_keys(key_len, 12)` 通过 `HKDF-Expand-Label` 派生：
+`TrafficSecret.derive_keys(key_len, 12)` 派生每记录 AEAD 密钥与 12 字节静态 IV：
 
-```
+```text
 key = HKDF-Expand-Label(traffic_secret, "key", "", key_len)
 iv  = HKDF-Expand-Label(traffic_secret, "iv",  "", 12)
 ```
 
-`AeadKind.key_len()` 对 AES-128-GCM / AES-128-CCM 返回 16 字节，对 AES-256-GCM / ChaCha20-Poly1305 返回 32 字节。`CipherSuite.is_supported()` 实际参与协商的密码套件为 `TlsAes128GcmSha256`、`TlsAes256GcmSha384` 和 `TlsChaCha20Poly1305Sha256`。
+`AeadKind.key_len()` 对 AES-128-GCM / AES-128-CCM 返回 16 字节，对 AES-256-GCM / ChaCha20-Poly1305 返回 32 字节。主动协商支持的密码套件（`CipherSuite.is_supported()`）为 `TlsAes128GcmSha256`、`TlsAes256GcmSha384` 与 `TlsChaCha20Poly1305Sha256`。
 
-## KeyUpdate 轮换 (§4.6.3 + §7.1) {#keyupdate-rotation-4-6-3-7-1}
+### `KeyUpdate` 轮换（§4.6.3） {#keyupdate-rotation-4-6-3}
 
-`TrafficSecret.next_generation()` 推进应用流量密钥至下一代：
+`TrafficSecret.next_generation()` 推进应用流量密钥：
 
-```
-next_traffic_secret = HKDF-Expand-Label(current_traffic_secret,
-                                        "traffic upd", "", Hash.len)
-```
-
-V2 定理（[`v2_key_update_theorem`](#references)）验证以下性质：
-
-- 计数器单调性：每个方向满足 `generation_{N+1} = generation_N + 1`。
-- 对等方代差上限：任意时刻满足 `|generation_tx - generation_rx| ≤ 1`。
-- 记录序号重置：每次进入新一代时 `record_seq = 0`。
-
-## Finished MAC 密钥 {#finished-mac-key}
-
-`TrafficSecret.finished_key()` 派生用于 `Finished` 消息的 MAC 密钥：
-
-```
-finished_key = HKDF-Expand-Label(handshake_traffic_secret,
-                                 "finished", "", Hash.len)
-verify_data  = HMAC-Hash(finished_key, Transcript-Hash(everything))
+```text
+next_traffic_secret = HKDF-Expand-Label(current_traffic_secret, "traffic upd", "", Hash.len)
 ```
 
-## 导出器 (RFC 5705 + §7.5) {#exporter-rfc-5705-7-5}
+各方向上的密钥更新不变量：
 
-```
-exporter(label, context, length) =
-    HKDF-Expand-Label(
-        Derive-Secret(exporter_master, label, ""),
-        "exporter", Hash(context), length
-    )
-```
+- 每个方向上的代际计数器单调递增（`generation + 1`）。
+- 发送端与接收端之间的代际差至多保持为 `1`。
+- 安装新一代的 `AeadState` 时，每记录序列计数器重置为 `0`。
 
-`MasterSecret.exporter_master(&transcript_after_server_fin)` 与 `EarlySecret.early_exporter_master(&transcript_after_ch)` 公开了 RFC 8446 §7.5 的导出主密钥。实现自定义 RFC 5705 导出器的调用方可将它们与 `derive_secret_with_empty_transcript` 和 `hkdf_expand_label` 组合使用。
+### `Finished` MAC 密钥与导出器（§4.4.4、§7.5） {#finished-mac-key-and-exporters-4-4-4-7-5}
 
-QUIC **不**使用 RFC 5705 导出器进行数据包保护：按照 RFC 9001 §5.1，`core.net.quic.connection_sm.keys.derive_space_keys` 直接通过 `HKDF-Expand-Label` 并使用标签 `"quic key"`、`"quic iv"`、`"quic hp"` 和 `"quic ku"`（用于密钥更新）扩展 TLS 1.3 的 `TrafficSecret`。
+- `TrafficSecret.finished_key()` 展开 `"finished"` 以生成用于 `Finished` 验证的 HMAC 密钥。
+- `MasterSecret.exporter_master(&transcript_after_server_fin)` 与 `EarlySecret.early_exporter_master(&transcript_after_ch)` 暴露符合 RFC 8446 §7.5 的导出主密钥，用于 RFC 5705 密钥材料导出器（`derive_secret_with_empty_transcript` + `hkdf_expand_label`）。
+- QUIC 数据包保护**不**使用 RFC 5705 导出器：依据 RFC 9001 §5.1，`core.net.quic.connection_sm.keys.derive_space_keys` 直接使用 `"quic key"`、`"quic iv"`、`"quic hp"` 与 `"quic ku"` 展开 TLS 1.3 `TrafficSecret`。
 
-## V1 定理 {#v1-theorem}
+## 另请参阅 {#see-also}
 
-`derive_secret` 在标签上是单射的：在标准 HMAC 假设下，不同标签产生不同输出字节。V1（[`v1_derive_secret_theorem`](#references)）通过 `verum verify` 静态验证标签目录的互异性与输出长度契约。
-
-## 参考 {#references}
-
-- `vcs/specs/L2-standard/net/tls13/hkdf_expand_label_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/derive_secret_label_bytes.vr`
-- `vcs/specs/L2-standard/net/tls13/derive_secret_label_distinct.vr`
-- `vcs/specs/L2-standard/net/tls13/early_secret_paths.vr`
-- `vcs/specs/L2-standard/net/tls13/early_exporter_master_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/keyschedule_typecheck.vr`
-- `vcs/specs/L2-standard/net/tls13/early_data_budget.vr`
-- `vcs/specs/L2-standard/net/tls13/traffic_directional_separation.vr`
-- `vcs/specs/L2-standard/net/tls13/traffic_phase_direction.vr`
-- `vcs/specs/L2-standard/net/tls13/key_update_rotation_distinct.vr`
-- `vcs/specs/L2-standard/net/tls13/v1_derive_secret_theorem.vr`
-- `vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr`
-- `vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr`
-- `vcs/specs/L2-standard/net/tls13/hash_kind_output_len.vr`
-- `vcs/specs/L2-standard/net/tls13/binder_flavor_label.vr`
-- `vcs/specs/L2-standard/net/kat/rfc8448_simple_1rtt.vr`
+- [`core.net.tls13` 概览](/zh/docs/stdlib/net/tls/) —— 模块地图与状态。
+- [记录层](/zh/docs/stdlib/net/tls/record-layer) —— 将 `TrafficKeys` 安装到 `AeadState`。
+- [QUIC 密码学](/zh/docs/stdlib/net/quic/crypto) —— 从 TLS 1.3 流量密钥派生 QUIC 密钥。

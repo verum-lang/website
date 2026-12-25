@@ -4,8 +4,10 @@ locale: "ru"
 title: "Справочник API — виджеты"
 description: "Полный справочник сигнатур всех виджетов модуля `core.term.widget`."
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "58b22415755c04bd"
+canonicalSha256: "8ae62d343819edb5"
 slug: "/ru/docs/stdlib/term/reference/api-widgets"
+status: unverified
+status_detail: "Все 19 встроенных виджетов реализованы в core.term.widget; наборы тестов виджетов в core-tests/term/widget/ в настоящее время не проверены в INVENTORY.md."
 ---
 
 # Справочник API — виджеты {#api-reference-widgets}

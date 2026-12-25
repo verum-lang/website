@@ -2,54 +2,52 @@
 sidebar_position: 5
 locale: "ru"
 title: "Уровень записей TLS 1.3 (RFC 8446 §5)"
-description: "Внешнее кадрирование открытого текста, выравнивание внутреннего открытого текста, запечатывание и открытие AEAD и монотонность счётчика последовательности."
+description: "Внешнее кадрирование открытого текста, выравнивание внутреннего открытого текста, запечатывание и открытие AEAD, монотонность счётчика последовательности и повторная сборка фрагментов рукопожатия."
+status: unverified
+status_detail: "Кадрирование записей, AeadState и HandshakeReassembler реализованы в core.net.tls13.record; core-tests/net/tls13/record/content_type в настоящее время имеет статус unverified в INVENTORY.md."
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "814922ff03a0554c"
+canonicalSha256: "517b77cb07d2653f"
 slug: "/ru/docs/stdlib/net/tls/record-layer"
 ---
 
 # Уровень записей TLS 1.3 — RFC 8446 §5 {#tls-1-3-record-layer-rfc-8446-5}
 
-Модуль `core.net.tls13.record` реализует упаковку записей, располагающуюся между
-формированием сообщений рукопожатия и сетью. В нём используются два носителя:
+`core.net.tls13.record` реализует кадрирование записей, располагающееся между
+полезными нагрузками рукопожатия/приложения TLS 1.3 и транспортным потоком. Он
+моделирует два носителя RFC 8446:
 
-- **TLSPlaintext** — записи до включения шифрования (раннее рукопожатие,
-  фиктивная запись ChangeCipherSpec для совместимости с промежуточными
-  узлами).
-- **TLSCiphertext** — записи, защищённые AEAD после установки ключей.
+- **`TlsPlaintext`** — записи до шифрования (начальные пролёты рукопожатия и
+  устаревшие записи `ChangeCipherSpec` для совместимости).
+- **`TLSCiphertext`** — защищённые AEAD записи, запечатываемые и открываемые
+  через `AeadState` после установки ключей трафика.
 
-## Внешняя запись (TLSPlaintext, §5.1) {#outer-record-tlsplaintext-5-1}
+## Внешняя запись (`TlsPlaintext`, §5.1) {#outer-record-tlsplaintext-5-1}
 
+```text
+TLSPlaintext {
+    ContentType     type;                      // u8 в {20, 21, 22, 23}
+    ProtocolVersion legacy_record_version;     // всегда 0x0303 в сети
+    uint16          length;
+    opaque          fragment[length];
+}
 ```
-struct {
-    ContentType type;            ← u8, одно из {20, 21, 22, 23}
-    ProtocolVersion legacy_record_version = 0x0303;
-    uint16 length;
-    opaque fragment[TLSPlaintext.length];
-} TLSPlaintext;
-```
 
-Коды типов `ContentType` (`core.net.tls13.record.content_type`):
+Кодовые точки `ContentType` (`core.net.tls13.record.content_type`):
 
-| Код | Имя | Назначение |
-|:---:|------|-----|
-| 0 | `Invalid` | Никогда не записывается; отклоняется при получении |
-| 20 | `ChangeCipherSpec` | Фиктивная запись совместимости (§D.4, middlebox compat) |
-| 21 | `Alert` | Предупреждения и фатальные оповещения (RFC 8446 §6) |
-| 22 | `Handshake` | ClientHello, ServerHello и др. |
-| 23 | `ApplicationData` | Внешний тип всех зашифрованных записей |
-| иной | `Unknown(UInt8)` | Нераспознанный код типа из сети |
+| Код | Вариант | Применение |
+| :---: | --- | --- |
+| `0` | `Invalid` | Никогда не записывается; отклоняется при получении |
+| `20` | `ChangeCipherSpec` | Совместимость с устаревшими промежуточными узлами (§D.4) |
+| `21` | `Alert` | Предупреждающие и фатальные оповещения (RFC 8446 §6) |
+| `22` | `Handshake` | `ClientHello`, `ServerHello` и другие сообщения рукопожатия |
+| `23` | `ApplicationData` | Внешний тип записи для всех зашифрованных записей TLS 1.3 |
+| прочее | `Unknown(UInt8)` | Нераспознанная сетевая кодовая точка |
 
-Константы: `legacy_record_version` в сетевом представлении всегда равен `0x0303`
-(маркер TLS 1.2 — фактическая версия согласуется через расширение
-`supported_versions`).
-
-Ограничения длины фрагмента в `core.net.tls13.record.plaintext`:
-`MAX_PLAINTEXT_SIZE = 16384` (2¹⁴) и `MAX_CIPHERTEXT_SIZE = 16640`
-(2¹⁴ + 256). `TlsPlaintext.encode` отклоняет фрагменты длиннее
-`MAX_PLAINTEXT_SIZE` с ошибкой `RecordEncodeError.FragmentTooLarge(Int)`.
-Поля `TlsPlaintext` имеют видимость `public(in core.net)`, поэтому открытые
-записи конструируются уровнями рукопожатия и сеанса внутри `core.net`:
+Ограничения длины в `core.net.tls13.record.plaintext`: `MAX_PLAINTEXT_SIZE =
+16384` (2¹⁴) и `MAX_CIPHERTEXT_SIZE = 16640` (2¹⁴ + 256). `TlsPlaintext.encode`
+отклоняет фрагменты, превышающие `MAX_PLAINTEXT_SIZE`, с ошибкой
+`RecordEncodeError.FragmentTooLarge(Int)`. Поля `TlsPlaintext` имеют видимость
+`public(in core.net)`:
 
 ```verum
 public type TlsPlaintext is {
@@ -61,67 +59,57 @@ public type RecordEncodeError is
       FragmentTooLarge(Int);
 ```
 
-Побайтовая раскладка пустой записи `Handshake`:
+Пустая запись `Handshake` кодируется в виде 5-байтового заголовка
+`[0x16, 0x03, 0x03, 0x00, 0x00]`.
 
-```
-[0x16] [0x03 0x03] [0x00 0x00]
-  ^^   ^^^^^^^^^^^ ^^^^^^^^^^^
-  тип  устар. вер. длина = 0
-```
+## Внутренний открытый текст (`TLSInnerPlaintext`, §5.2) {#inner-plaintext-tlsinnerplaintext-5-2}
 
-См. [`tls_plaintext_encode_kat`](#references).
+Зашифрованные записи всегда несут внешний тип содержимого `ApplicationData`
+(`23`). Внутри шифротекста AEAD расшифрованная внутренняя полезная нагрузка
+имеет следующую раскладку:
 
-## Внутренний открытый текст (TLSInnerPlaintext, §5.2) {#inner-plaintext-tlsinnerplaintext-5-2}
-
-После установки ключей по сети передаётся шифротекст; расшифрованный внутренний
-блок имеет следующую структуру:
-
-```
-struct {
-    opaque     content[TLSPlaintext.length];
-    ContentType type;                          ← истинный тип
-    uint8      zeros[length_of_padding];
-} TLSInnerPlaintext;
+```text
+TLSInnerPlaintext {
+    opaque      content[len];
+    ContentType type;                  // реальный внутренний ContentType
+    uint8       zeros[padding_len];
+}
 ```
 
-*Внешний* `ContentType` всегда равен `ApplicationData` (23), независимо от
-внутреннего типа. После расшифрования `parse_inner_plaintext` сканирует
-завершающие нулевые байты с конца, чтобы найти истинный байт `ContentType`:
+`parse_inner_plaintext` сканирует назад мимо завершающих нулевых байтов
+дополнения, чтобы найти реальный `ContentType`:
 
 ```verum
-mount core.net.tls13.record.content_type.ContentType;
+mount core.net.tls13.record.content_type.{ContentType};
 mount core.net.tls13.record.plaintext.{
-    build_inner_plaintext, parse_inner_plaintext,
+    build_inner_plaintext, parse_inner_plaintext, RecordDecodeError,
 };
 
-fn roundtrip_inner() {
+fn roundtrip_inner() -> Result<(), RecordDecodeError> {
     let inner = build_inner_plaintext(
         &[0x41_u8, 0x42_u8],
         ContentType.ApplicationData,
         4,
     );
-    let (content_type, payload) = parse_inner_plaintext(inner.as_slice()).unwrap();
+    let (content_type, payload) = parse_inner_plaintext(inner.as_slice())?;
     assert(content_type is ContentType.ApplicationData);
     assert_eq(payload.len(), 2);
+    Result.Ok(())
 }
 ```
 
-Условия отклонения (`RecordDecodeError` в `core.net.tls13.record.plaintext`):
+Варианты ошибок в `RecordDecodeError`:
 
-- **`RecordDecodeError.NoContentType`** — пустой блок или блок из одних нулей
-  (только байты заполнения; нет ни одного ненулевого байта типа содержимого).
-- **`RecordDecodeError.InvalidInnerType`** — зарезервированный вариант ошибки
-  для случая, когда декодированный внутренний тип равен `ContentType.Invalid`
-  (`0`).
+- `RecordDecodeError.NoContentType` — пустой или полностью нулевой
+  расшифрованный буфер без ненулевого байта типа содержимого.
+- `RecordDecodeError.InvalidInnerType` — декодированный внутренний тип
+  содержимого равен `ContentType.Invalid` (`0`).
 
-См. [`inner_plaintext_roundtrip`](#references).
+## Запечатывание и открытие AEAD (`AeadState`, §5.2–§5.3) {#aead-seal-and-open-aeadstate-5-2-5-3}
 
-## Шифрование и расшифрование AEAD (§5.2) {#aead-seal-open-5-2}
-
-Структура `AeadState` (отдельная для каждого направления) хранит ключ трафика,
-статический IV и монотонно возрастающий счётчик последовательности (поля
-приватные; создавайте экземпляр через `AeadState.new(kind, key, iv)` и
-читайте счётчик через `seq(&self)`):
+Каждое направление трафика владеет экземпляром `AeadState`, инициализируемым
+через `AeadState.new(kind, key, iv)` (счётчик последовательности доступен через
+`seq(&self) -> UInt64`):
 
 ```verum
 public type AeadState is {
@@ -132,49 +120,30 @@ public type AeadState is {
 };
 ```
 
-Одноразовый вектор (nonce) для каждой записи (§5.3):
+12-байтовый nonce для каждой записи (§5.3):
 
-```
-nonce = iv XOR pad_left_64(seq, 12 bytes)
+```text
+nonce = iv XOR pad_left_64(seq, 12 байт)
 ```
 
-Значение `seq` в сетевом порядке байтов (big-endian) объединяется операцией XOR
-с *последними 8 байтами* `iv`; первые 4 байта `iv` проходят без изменений.
+`seq` складывается по модулю 2 (XOR) в порядке байтов big-endian с последними
+8 байтами `iv`; первые 4 байта `iv` проходят без изменений.
 
 `AeadState.seal(&mut self, content: &[Byte], content_type: ContentType, padding_len: Int) -> Result<List<Byte>, Tls13RecordError>`:
 
-1. Вернуть `Tls13RecordError.SequenceOverflow`, если `seq >= 0xFFFFFFFFFFFFFFFF_u64`.
-2. Сформировать внутренний открытый текст (`content || content_type || zeros[padding_len]`).
-   Отклонить с ошибкой `Tls13RecordError.PlaintextTooLarge(inner.len())`, если
-   `inner.len() > MAX_PLAINTEXT_SIZE` (следовательно, запись без заполнения
-   вмещает не более `MAX_PLAINTEXT_SIZE - 1` байтов содержимого).
-3. Вычислить AAD — 5-байтовый внешний заголовок `[23, 0x03, 0x03, ct_len_hi, ct_len_lo]`,
-   где `ct_len = inner.len() + tag_len`.
-4. Вычислить nonce по формуле выше и зашифровать `inner` с параметрами `(key, nonce, aad)`.
-5. Увеличить `seq += 1` и выдать внешний заголовок вместе с шифротекстом.
+1. Возвращает `Tls13RecordError.SequenceOverflow`, если `seq >= 0xFFFFFFFFFFFFFFFF_u64`.
+2. Строит внутренний открытый текст (`content || content_type || zeros[padding_len]`). Возвращает `Tls13RecordError.PlaintextTooLarge(inner.len())`, если `inner.len() > MAX_PLAINTEXT_SIZE` (запись без дополнения вмещает не более `MAX_PLAINTEXT_SIZE - 1` байтов содержимого).
+3. Формирует 5-байтовый внешний заголовок `[23, 0x03, 0x03, ct_len_hi, ct_len_lo]` (`ct_len = inner.len() + tag_len`) в качестве AAD.
+4. Запечатывает `inner` с `(key, nonce, aad)`, увеличивает `seq += 1` и возвращает `header || ciphertext`.
 
 `AeadState.open(&mut self, record: &[Byte]) -> Result<(ContentType, List<Byte>), Tls13RecordError>`:
 
-1. Отклонить с `SequenceOverflow`, если `seq >= 0xFFFFFFFFFFFFFFFF_u64`, и с
-   `CiphertextTooShort`, если `record.len() < 5 + tag_len`.
-2. Потребовать внешний тип `ApplicationData` (иначе `BadContentType`). Проверить,
-   что 16-битная длина из заголовка удовлетворяет `ct_len <= MAX_CIPHERTEXT_SIZE`
-   и `record.len() == 5 + ct_len` (иначе `CiphertextTooShort`).
-3. Вывести nonce из статического IV и текущего номера последовательности, затем
-   аутентифицировать шифротекст с 5-байтовым внешним заголовком в роли AAD.
-   Неверный тег или неподходящий ключ возвращает `Tls13RecordError.AeadFailure` и
-   оставляет `seq` без изменений.
-4. После успешной аутентификации увеличить `seq += 1` и разобрать внутренний тип
-   содержимого и полезную нагрузку. Некорректный внутренний открытый текст
-   возвращает `Tls13RecordError.InnerPlaintextMalformed` уже после инкремента.
+1. Отклоняет с `SequenceOverflow` при максимуме `UInt64` или с `CiphertextTooShort`, если `record.len() < 5 + tag_len`.
+2. Требует внешний тип `ApplicationData` (иначе `BadContentType`), `ct_len <= MAX_CIPHERTEXT_SIZE` и `record.len() == 5 + ct_len` (иначе `CiphertextTooShort`).
+3. Проверяет тег AEAD, используя 5-байтовый внешний заголовок в качестве AAD; ошибка проверки тега возвращает `Tls13RecordError.AeadFailure` без продвижения `seq`.
+4. Увеличивает `seq += 1` и снимает внутреннее дополнение и тип; некорректный внутренний открытый текст возвращает `Tls13RecordError.InnerPlaintextMalformed`.
 
-Контракт монотонности счётчика последовательности проверяется в
-[`v8_aead_seq_theorem`](#references).
-
-## Каталог ошибок {#error-catalogue}
-
-Подключите `Tls13RecordError` из `core.net.tls13` (или `core.net.tls13.record`)
-для обработки сбоев уровня записей:
+## Каталог ошибок (`Tls13RecordError`) {#error-catalogue-tls13recorderror}
 
 ```verum
 public type Tls13RecordError is
@@ -186,23 +155,16 @@ public type Tls13RecordError is
     | InnerPlaintextMalformed;
 ```
 
-- `SequenceOverflow` — счётчик последовательности достиг максимума `UInt64`
-  (`2⁶⁴ − 1`); вызывающий код обязан сменить ключи или закрыть соединение.
-- `AeadFailure` — проверка тега завершилась неудачей, длина ключа не
-  соответствует `AeadKind`, либо семейство шифров не поддерживается для
-  `seal`/`open`. Случаи искажения данных и неверного ключа покрыты в
-  [`aead_state_roundtrip`](#references).
-- `PlaintextTooLarge(Int)` — длина внутреннего открытого текста превысила
-  `MAX_PLAINTEXT_SIZE`.
-- `CiphertextTooShort` — запись короче `5 + tag_len`, поле длины превышает
-  `MAX_CIPHERTEXT_SIZE` или заявленная внешняя длина не совпадает с длиной
-  буфера.
-- `BadContentType` — внешний тип принятой записи отличается от
-  `ApplicationData` после установки ключей.
-- `InnerPlaintextMalformed` — аутентифицированная полезная нагрузка не содержит
-  допустимого внутреннего `ContentType`.
+| Вариант | Причина |
+| --- | --- |
+| `SequenceOverflow` | Счётчик последовательности достиг `2⁶⁴ − 1`; вызывающая сторона должна сменить ключи (`KeyUpdate`) или закрыть соединение |
+| `AeadFailure` | Проверка тега AEAD не удалась, длина ключа не соответствует `AeadKind` или семейство шифров не поддерживается |
+| `PlaintextTooLarge(Int)` | Внутренний открытый текст превысил `MAX_PLAINTEXT_SIZE` (`16384`) |
+| `CiphertextTooShort` | Запись короче `5 + tag_len`, длина превышает `MAX_CIPHERTEXT_SIZE` или внешняя длина не совпадает |
+| `BadContentType` | Внешний тип записи не равен `ApplicationData` (`23`) после включения шифрования |
+| `InnerPlaintextMalformed` | Аутентифицированный открытый текст не содержит допустимого внутреннего `ContentType` |
 
-## Семейства шифров AEAD {#aead-cipher-families}
+## Семейства шифров AEAD (`AeadKind`) {#aead-cipher-families-aeadkind}
 
 ```verum
 public type AeadKind is
@@ -214,44 +176,18 @@ public type AeadKind is
     | Unknown;
 ```
 
-`AeadKind` предоставляет методы `key_len()`, `iv_len()` (всегда `12`) и
-`tag_len()` (`8` для `Aes128Ccm8`, `16` для остальных); см.
-[`aead_kind_sizes`](#references). Методы `AeadState.seal` и `AeadState.open`
-реализованы для `Aes128Gcm`, `Aes256Gcm` и `ChaCha20Poly1305`; варианты
-`Aes128Ccm`, `Aes128Ccm8` и `Unknown` разбираются для диагностики наборов шифров
-и возвращают `Tls13RecordError.AeadFailure` при передаче в `seal` или `open`.
+`AeadKind` предоставляет `key_len()`, `iv_len()` (`12`) и `tag_len()` (`8` для
+`Aes128Ccm8`, `16` в остальных случаях). `AeadState.seal` и `AeadState.open`
+выполняют `Aes128Gcm`, `Aes256Gcm` и `ChaCha20Poly1305`; `Aes128Ccm`,
+`Aes128Ccm8` и `Unknown` возвращают `Tls13RecordError.AeadFailure`.
 
-## Фрагментация (§5.1) {#fragmentation-5-1}
+## Фрагментация и повторная сборка рукопожатия (`record.fragment`) {#fragmentation-and-handshake-reassembly-record-fragment}
 
-Модуль `core.net.tls13.record.fragment` предоставляет два вспомогательных
-средства:
+- `seal_all(aead: &mut AeadState, content_type: ContentType, data: &[Byte]) -> Result<List<Byte>, Tls13RecordError>` — разбивает `data` на фрагменты и запечатывает каждый фрагмент с нулевым дополнением (пустой срез выдаёт ноль байтов и оставляет `seq` без изменений). Поскольку `AeadState.seal` проверяет `inner.len() <= MAX_PLAINTEXT_SIZE` после добавления 1-байтового внутреннего `ContentType`, фрагменты длиной ровно `MAX_PLAINTEXT_SIZE` байтов вызывают `PlaintextTooLarge`.
+- `HandshakeReassembler` — буферизует расшифрованные фрагменты записей `Handshake` через `push(&mut self, bytes: &[Byte])`, сообщает буферизованную длину через `buffered(&self) -> Int` и извлекает полные сообщения рукопожатия с 4-байтовым заголовком через `take_next(&mut self) -> Maybe<List<Byte>>`.
 
-- `seal_all(aead: &mut AeadState, content_type: ContentType, data: &[Byte]) -> Result<List<Byte>, Tls13RecordError>` —
-  разбивает `data` на фрагменты до `MAX_PLAINTEXT_SIZE` байтов и запечатывает
-  каждый с нулевым заполнением (пустой срез выдаёт ноль байтов и не продвигает
-  `seq`). Обратите внимание: `AeadState.seal` проверяет
-  `inner.len() <= MAX_PLAINTEXT_SIZE` после добавления 1-байтового внутреннего
-  `ContentType`, поэтому одна запись без заполнения вмещает не более
-  `MAX_PLAINTEXT_SIZE - 1` байтов данных; фрагмент ровно в `MAX_PLAINTEXT_SIZE`
-  байтов вызывает `PlaintextTooLarge`.
-- `HandshakeReassembler` — буферизует полезную нагрузку открытых записей
-  `Handshake` через `push(&mut self, bytes: &[Byte])`, сообщает объём данных в
-  буфере через `buffered(&self) -> Int` и извлекает полные сообщения
-  рукопожатия с 4-байтовым заголовком (1 байт типа + 24-битная длина big-endian
-  + тело) через `take_next(&mut self) -> Maybe<List<Byte>>`.
+## См. также {#see-also}
 
-См. [`fragment_reassembler`](#references) и
-[`seal_all_fragmenting`](#references).
-
-## Ссылки {#references}
-
-- `vcs/specs/L2-standard/net/tls13/tls_plaintext_encode_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/inner_plaintext_roundtrip.vr`
-- `vcs/specs/L2-standard/net/tls13/aead_state_roundtrip.vr`
-- `vcs/specs/L2-standard/net/tls13/aead_kind_sizes.vr`
-- `vcs/specs/L2-standard/net/tls13/content_type_roundtrip.vr`
-- `vcs/specs/L2-standard/net/tls13/fragment_reassembler.vr`
-- `vcs/specs/L2-standard/net/tls13/seal_all_fragmenting.vr`
-- `vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr`
-- `vcs/specs/L2-standard/net/tls13/alert_roundtrip.vr`
-- `vcs/specs/L2-standard/net/tls13/alert_close_notify.vr`
+- [Обзор `core.net.tls13`](/ru/docs/stdlib/net/tls/) — карта модулей и статус соответствия.
+- [Расписание ключей](/ru/docs/stdlib/net/tls/keyschedule) — выработка ключей и IV для `AeadState`.
+- [`core.net.tls`](/ru/docs/stdlib/net#tls-transport) — `TlsStream` и аппаратная разгрузка kTLS в Linux (`enable_ktls`).

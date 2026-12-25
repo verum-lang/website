@@ -1,11 +1,12 @@
 ---
 title: "Loom — Exploration approfondie du moteur SQLite"
-description: "Architecture couche par couche de core.database.sqlite.native — du VFS jusqu'à l'API publique, avec détail par module, flux de données, invariants et liens vers les sections de spécification."
+description: "Architecture couche par couche de core.database.sqlite.native — du VFS jusqu'à l'API publique, avec détail par module, flux de données et invariants des couches."
 status: partial
+status_detail: "Anneau 5 (domaine). Les couches SQLite natives L0 à L7 sont implémentées en pur Verum ; les chemins simple page, varint et certains chemins catalogue/session sont couverts tandis que la validation différentielle SQL complète multi-pages et inter-moteurs reste partielle."
 sidebar_position: 2
 locale: "fr"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "8b7e870282cbba1b"
+canonicalSha256: "c6210f4c2e5a839e"
 slug: "/fr/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -55,8 +56,8 @@ externe) :
                 └──────────┬───────────┘
                            ▼
                 ┌──────────────────────┐
-                │  L4  VDBE            │  Program (89 opcodes),
-                │     (VM bytecode)    │  Register, table Cursor
+                │  L4  VDBE            │  Program, Register,   │
+                │     (VM bytecode)    │  table Cursor         │
                 └──────────┬───────────┘
                            ▼
                 ┌──────────────────────┐
@@ -92,17 +93,19 @@ de stockage durable d'octets. Tout ce qui se trouve au-dessus de L0 ne dialogue 
 `VfsProtocol`. Cette couche ne connaît NI les pages, NI les transactions,
 NI le SQL — uniquement les fichiers et les octets.
 
-**Fichiers.** `core/database/sqlite/native/l0_vfs/` (9 fichiers).
+**Modules dans `core/database/sqlite/native/l0_vfs/`**
 
 | Fichier | Rôle |
 |---------|------|
 | `vfs_protocol.vr` | La définition du protocole `VfsProtocol` (open/delete/access/full_pathname/randomness/sleep/current_time) ainsi que le champ de bits `OpenFlags`, l'énumération `AccessKind`, `VfsError` |
-| `posix_vfs.vr` | Backend de production. `pread`/`pwrite`/`fsync`/`fdatasync`, verrouillage consultatif POSIX ; conditionné par `core.sys.locking` + `core.sys.durability` |
+| `file_vfs.vr` | Implémentation synchrone partagée de VFS adossée à un fichier soutenant les adaptateurs de plateforme |
+| `posix_vfs.vr` | Backend Linux et macOS (`@cfg(any(target_os = "linux", target_os = "macos"))`) ; `pread`/`pwrite`/`fsync`/`fdatasync`, verrouillage consultatif POSIX via `core.sys.locking` et `core.sys.durability` |
+| `win32_vfs.vr` | Backend Windows (`@cfg(target_os = "windows")`) ; réexporte `file_vfs.{FileVfs as Win32Vfs, DatabaseFile as Win32File}` |
 | `memdb_vfs.vr` | Implémentation purement en RAM pour les bases `:memory:` et les exécutions DST. Stockage par blocs alignés sur la page ; déterministe |
 | `mock_vfs.vr` | Backend d'injection de pannes. `pwrite_returns_short`, `fsync_fails`, délais planifiés — utilisé par les tests de simulation déterministe |
 | `locking.vr` | Automate de verrouillage au niveau fichier à cinq états de SQLite (UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE) ainsi que les décalages d'octets bien connus `PENDING_BYTE = 0x40000000`, `RESERVED_BYTE = 0x40000001`, `SHARED_FIRST = 0x40000002`, `SHARED_SIZE = 510` |
 | `shm.vr` | Segments d'index WAL locaux au processus avec mappage de régions et verrous consultatifs |
-| `clock.vr` | Surfaces xCurrentTime / xCurrentTimeInt64 ; voir le catalogue `vfs_xcurrenttime_api` |
+| `clock.vr` | Surfaces `xCurrentTime` / `xCurrentTimeInt64` ; voir le catalogue `vfs_xcurrenttime_api` |
 | `registry.vr` | Registre de VFS nommés (`sqlite3_vfs_register`) ; résout la chaîne VFS à l'ouverture |
 | `mod.vr` | Ré-exports publics |
 
@@ -126,10 +129,8 @@ conserve pendant toute la durée de vie de la connexion.
   qualité afin que `PosixVfs` en production rejette l'entropie simulée ou de faible
   qualité.
 
-**Tests d'exécution prouvés.**
-- `vcs/specs/L2-standard/database/sqlite/l0_vfs/memdb_open_write_read.vr`
-  — ouvre un fichier en mémoire, écrit 128 octets à l'offset 0 et à l'offset 4096,
-  relit les deux, vérifie l'exactitude au niveau de l'octet, ferme.
+**Vérifications de fumée à l'exécution.**
+- `memdb_open_write_read` — ouvre un fichier en mémoire, écrit 128 octets à l'offset 0 et à l'offset 4096, relit les deux octet par octet et ferme.
 
 ## L1 — pager (acteur) {#l1-pager-actor}
 
@@ -137,7 +138,7 @@ conserve pendant toute la durée de vie de la connexion.
 transactionnelles. Possède le cache de pages, le journal WAL ou rollback, ainsi que la
 boucle de point de contrôle (checkpoint). Tout ce qui est au-dessus de L1 voit des pages — jamais des octets.
 
-**Fichiers.** `core/database/sqlite/native/l1_pager/` (12 fichiers).
+**Modules dans `core/database/sqlite/native/l1_pager/`**
 
 | Fichier | Rôle |
 |---------|------|
@@ -186,7 +187,7 @@ de données lors de `pager_flush` ou `pager_commit`.
 séquence d'octets et produit une liste de valeurs de registre typées ; les réécrit
 en retour.
 
-**Fichiers.** `core/database/sqlite/native/l2_record/` (7 fichiers).
+**Modules dans `core/database/sqlite/native/l2_record/`**
 
 | Fichier | Rôle |
 |---------|------|
@@ -202,8 +203,8 @@ en retour.
 `RecordBuilder` pour l'assemblage. L3 stocke les enregistrements à l'intérieur des cellules de B-arbre.
 
 **Invariants.**
-- Aller-retour : `decode(encode(r)) ≡ r` pour tout enregistrement bien formé.
-  Testé par propriétés dans `vcs/specs/L2-standard/database/sqlite/l2_record/`.
+- Aller-retour : `decode(encode(r)) ≡ r` pour tout enregistrement bien formé
+  (couvert par la suite de propriétés de l'enregistrement L2).
 - Varint ne produit jamais un encodage plus long que 9 octets ; jamais
   plus court que le minimum canonique.
 - Le mode strict rejette une valeur si et seulement si la coercition d'affinité l'aurait
@@ -302,7 +303,7 @@ La conception du B-arbre respecte ces invariants.
 machine virtuelle SSA à registres ; `core/database/sqlite/native/l4_vdbe/opcode.vr`
 définit son jeu d'instructions.
 
-**Fichiers.** `core/database/sqlite/native/l4_vdbe/` (7 fichiers).
+**Modules dans `core/database/sqlite/native/l4_vdbe/`**
 
 | Fichier | Rôle |
 |---------|------|
@@ -403,7 +404,7 @@ public type StepResult is
 classique en six passes : **lexer → parser → AST → resolver → planner →
 codegen**.
 
-**Fichiers.** `core/database/sqlite/native/l5_sql/` (15 fichiers).
+**Modules dans `core/database/sqlite/native/l5_sql/`**
 
 | Fichier | Rôle |
 |---------|------|
@@ -941,7 +942,7 @@ code correspond à une classe bien connue — `DbConstraint`, `DbBusy`,
 | L2 | ✓ (varint, affinité, collation, …) | ✓ `varint_roundtrip.vr`, `crc32_vectors.vr` | aller-retour varint | vecteurs d'octets contre C |
 | L3 | ✓ | — | échafaudé | — |
 | L4 | ✓ (par opcode) | — | — | — |
-| L5 | ✓ (par fonctionnalité SQL) | — | — | `vcs/differential/sqlite/cross-impl/sql/` (4 fichiers SQL aujourd'hui) |
+| L5 | ✓ (par fonctionnalité SQL) | — | — | Fixtures différentielles SQL inter-implémentations vs C-SQLite |
 | L6 | ✓ | — | — | — |
 | L7 | ✓ | — | — | — |
 
@@ -957,10 +958,10 @@ Le précompilateur de la bibliothèque standard vérifie les modules sources sé
 
 ## Voir aussi {#see-also}
 
-- [`core.database`](./database) — présentation générale, niveaux de
-  capacité, API publique.
-- [`core.database`](./database) — présentation générale de la
-  surface de capacités exposée par ce moteur.
+- [`core.database`](./database) — présentation générale du framework Spindle, niveaux de
+  capacité, mise en pool de connexions et API publique SQLite.
+- [`core.database.postgres`](./database-postgres) — pilote PostgreSQL en pur Verum.
+- [`core.database.mysql`](./database-mysql) — pilote MySQL 8 en pur Verum.
 - Le garde-fou de nommage des catalogues — un test CI qui parcourt
   `core/database/sqlite/native/` à chaque exécution et empêche le
   masquage de noms de la stdlib à l'intérieur des catalogues

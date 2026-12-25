@@ -4,8 +4,10 @@ title: "API リファレンス — スタイル"
 description: "Color、Rgb、Hsl、Style、Modifier、Theme、ColorProfile のスタイル API リファレンス。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "bdd10a6a1dfcd678"
+canonicalSha256: "b1e777acfb277ea2"
 slug: "/ja/docs/stdlib/term/reference/api-style"
+status: regression-only
+status_detail: "インタプリタ環境下で core-tests/term/style/color はリグレッションテストのみがカバーされており、modifier、theme、profile スイートは未検証のままとなっています。"
 ---
 
 # API リファレンス — スタイルとカラー {#api-reference-style-color}

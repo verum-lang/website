@@ -4,8 +4,10 @@ title: Estilos y temas
 description: Colores, modificadores, temas y submuestreo perceptual para terminales de 16 colores.
 locale: "es"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "52c2065693221e4a"
+canonicalSha256: "9e9f2bf835d7c00d"
 slug: "/es/docs/stdlib/term/guides/styling-theming"
+status: unverified
+status_detail: "Guía de core.term.style; core-tests/term/style/color cuenta únicamente con cobertura de regresión, mientras que las suites de modifier, theme y profile siguen sin verificar."
 ---
 
 # Estilos y temas {#styling-themes}

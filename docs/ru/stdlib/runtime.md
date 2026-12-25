@@ -19,7 +19,7 @@ status_defects:
     summary: "Измерение прошедшего времени через sleep ненадёжно в интерпретаторе. Считывайте часы напрямую по обе стороны ожидания."
 locale: "ru"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "9b11ace0e15fe0a2"
+canonicalSha256: "cc81ad49c01eb345"
 slug: "/ru/docs/stdlib/runtime"
 ---
 
@@ -45,28 +45,28 @@ slug: "/ru/docs/stdlib/runtime"
 
 ## Обзор статуса подмодулей {#submodule-status-overview}
 
-Таблица ниже суммирует статус соответствия подмодулей в `core-tests/runtime/`.
+Таблица ниже суммирует статус соответствия подмодулей в `core-tests/runtime/` (Кольцо 3, где `runtime.thread` и `runtime.pool` предоставляют базовые примитивы потоков ОС и пулов рабочих потоков для `core.async`):
 
-| Модуль | Статус | Примечания |
+| Модуль | Статус | Набор тестов соответствия и примечания |
 |---|---|---|
-| `runtime.env` | partial | — |
-| `runtime.cbgr` | complete (interp) | канонический реэкспорт интерфейса безопасности памяти |
-| `runtime.sync` | regression-only | реэкспортирует [API синхронизации](./sync.md); время жизни стража мьютекса остаётся неполным |
-| `runtime.syscall` | complete (interp) | тонкий канонический реэкспорт |
-| `runtime.time` | complete (interp) | канонический реэкспорт; квалифицированные имена связываются корректно |
-| `runtime.tls` | complete (interp) | рабочие циклы записи/чтения локального хранилища потока |
-| `runtime.text` | partial | одна пара категорий регистра Unicode классифицируется неверно |
-| `runtime.async_ops` | partial | прошедшее время, измеренное через sleep, ненадёжно |
-| `runtime.ctx_bridge` | partial | параллельная запись в один слот контекста не когерентна |
-| `runtime.pool` | partial | отправка и join работают; получение значения через дескриптор не реализовано |
-| `runtime.thread` | partial | Явно ограничено границей `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` (FreeBSD исключена на границе модуля). Нативные потоки macOS поддерживают spawn, join и detach; интерпретатор умеет захватывать стек вызовов и отклоняет создание нативных потоков. |
-| `runtime.config` | partial | два пути отображения неполные |
-| `runtime.stack_alloc` | partial | Стековые, аренные и пуловые аллокации работают в скомпилированном из исходников и сохранённом VBC (байткоде Verum); поиск в архиве для методов с const-generic имеет отдельное ограничение. |
-| `runtime.recovery` | partial | внешняя реализация `Drop` на страже области видимости (scope guard) не выполняется |
-| `runtime.spawn` | partial | настроенным отсоединённым (detached) задачам требуется поддержка их опций со стороны планировщика |
-| `runtime.task_queue` | partial | Обобщённые очереди используют отдельный мьютекс на каждое кольцо. Нативная конкурентность требует отдельной валидации. |
-| `runtime.supervisor` | complete (interp) | нативный доступ к заимствованному корневому супервизору может завершаться сбоем; см. ниже |
-| `runtime.mod` | partial | синхронные области восстанавливают состояние локального хранилища потока в интерпретаторе; нативный вход обратного вызова имеет нерешённое ограничение владения |
+| `runtime.env` | `partial` | [`core-tests/runtime/env`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/env) — `ExecutionEnv`, `CapabilityContext`, `RecoveryContext` |
+| `runtime.cbgr` | `regression-only` | [`core-tests/runtime/cbgr`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/cbgr) — канонический реэкспорт интерфейса CBGR времени выполнения |
+| `runtime.sync` | `regression-only` | [`core-tests/runtime/sync`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/sync) — тонкий реэкспорт только `spin_loop_hint` (из `core.intrinsics.runtime.sync`) |
+| `runtime.syscall` | `regression-only` | [`core-tests/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/syscall) — тонкий канонический реэкспорт интринсиков сырых системных вызовов |
+| `runtime.time` | `regression-only` | [`core-tests/runtime/time`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/time) — тонкий реэкспорт `core.intrinsics.runtime.time` |
+| `runtime.tls` | `partial` | [`core-tests/runtime/tls`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/tls) — реэкспорт слотов локального хранилища потока |
+| `runtime.text` | `regression-only` | [`core-tests/runtime/text`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/text) — одна пара категорий регистра Unicode классифицируется неверно |
+| `runtime.async_ops` | `partial` | [`core-tests/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/async_ops) — прошедшее время, измеренное через sleep, ненадёжно под интерпретатором |
+| `runtime.ctx_bridge` | `regression-only` | [`core-tests/runtime/ctx_bridge`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/ctx_bridge) — параллельная запись в один слот контекста не когерентна |
+| `runtime.pool` | `regression-only` | [`core-tests/runtime/pool`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/pool) — отправка и join работают; `ThreadPool` принимает обратные вызовы `fn(Int) -> Int` / `fn(Int)` |
+| `runtime.thread` | `partial` | [`core-tests/runtime/thread`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/thread) — ограничен `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`; нативные потоки macOS поддерживают spawn/join/detach, а интерпретатор отклоняет создание нативных потоков |
+| `runtime.config` | `partial` | [`core-tests/runtime/config`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/config) — конфигурация профилей (`RuntimeConfig`, `IoOp`); два пути отображения неполные |
+| `runtime.stack_alloc` | `unverified` | [`core-tests/runtime/stack_alloc`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/stack_alloc) — стековые, аренные и пуловые аллокаторы работают в скомпилированном из исходников и сохранённом VBC; поиск в архиве для методов с const-generic имеет отдельное ограничение |
+| `runtime.recovery` | `partial` | [`core-tests/runtime/recovery`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/recovery) — политики повторов и автоматические выключатели; внешняя реализация `Drop` на страже области видимости не выполняется |
+| `runtime.spawn` | `partial` | [`core-tests/runtime/spawn`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/spawn) — настроенным отсоединённым (detached) задачам требуется поддержка их опций со стороны планировщика |
+| `runtime.task_queue` | `partial` | [`core-tests/runtime/task_queue`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/task_queue) — обобщённые очереди используют отдельный мьютекс на каждое кольцо; нативная конкурентность требует отдельной валидации |
+| `runtime.supervisor` | `partial` | [`core-tests/runtime/supervisor`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/supervisor) — доступ к корневому супервизору в интерпретаторе проходит; нативный доступ к заимствованному корневому супервизору может завершаться сбоем |
+| `runtime.mod` | `partial` | [`core-tests/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/runtime/mod) — синхронные области восстанавливают состояние локального хранилища потока в интерпретаторе; нативный вход обратного вызова имеет ограничение владения |
 
 Покрытие бэкендов должно проверяться отдельно. Успешные проверки в
 интерпретаторе не доказывают корректность возвращаемых ссылок или времени жизни ресурсов
@@ -101,7 +101,7 @@ slug: "/ru/docs/stdlib/runtime"
 | `runtime.stack_alloc` | Аллокаторы на фиксированных буферах `StackAllocator`, `ArenaAllocator` и `PoolAllocator`. |
 | `runtime.task_queue` | Очереди с перехватом задач и ограниченные очереди (`WorkDeque`, `Stealer`, `StealResult`, `WorkStealingPool`, `BoundedQueue`). |
 | `runtime.syscall` | Импорты платформенных интринсиков `sys.*`.                        |
-| `runtime.sync`    | Подключение синхронизации (реэкспорты из `core.sync`).            |
+| `runtime.sync`    | Тонкий реэкспорт только `spin_loop_hint` (из `core.intrinsics.runtime.sync`). |
 | `runtime.cbgr`    | Связующий слой CBGR в рантайме: трекеры поколений / эпох.         |
 | `runtime.ctx_bridge` | Мост между доступом к контекстам по слотам и конструкцией языка `using [...]`. |
 | `runtime.text`    | Реэкспортирует текстовые интринсики рантайма.                     |
@@ -705,10 +705,16 @@ public type ThreadStackFrame is {
 вызываемый объект, даже если он приходит через другую функцию. Обратный вызов,
 захватывающий значение или ссылку, отклоняется до попадания задания в очередь.
 
-Локальный пул переиспользует своих воркеров. Общепроцессный пул запускается при первой
-отправке. `submit` и `global_submit` принимают обратный вызов типа
-`fn(Int) -> Int`. Каждый возвращает `PoolTaskHandle`, поэтому задания можно собирать
-в любом порядке.
+Локальный пул переиспользует своих воркеров. Общепроцессный пул запускается при первой отправке. `pool.submit(func, arg)` является методом экземпляра, тогда как `ThreadPool.global_submit(func, arg)` — **статическим** методом типа `ThreadPool`; оба принимают `fn(Int) -> Int` и возвращают `PoolTaskHandle`, поэтому задания можно собирать в любом порядке.
+
+| Метод | Вид | Сигнатура |
+|---|---|---|
+| `ThreadPool.new` | Статический | `fn new(num_workers: Int) -> ThreadPool` (по умолчанию `4`, если `<= 0`) |
+| `ThreadPool.submit` | Экземпляра | `fn submit(&self, func: fn(Int) -> Int, arg: Int) -> PoolTaskHandle` |
+| `ThreadPool.global_submit` | Статический | `fn global_submit(func: fn(Int) -> Int, arg: Int) -> PoolTaskHandle` |
+| `ThreadPool.dispatch` | Экземпляра | `fn dispatch(&self, func: fn(Int), arg: Int)` |
+| `ThreadPool.global_dispatch` | Статический | `fn global_dispatch(func: fn(Int), arg: Int)` |
+| `PoolTaskHandle.join` | Экземпляра | `fn join(&mut self) -> Int` (идемпотентный; повторные вызовы возвращают `0`) |
 
 ```verum
 mount core.runtime.pool.ThreadPool;
@@ -748,20 +754,20 @@ fn main() {
 
 ## Время — `runtime.time` {#time-runtime-time}
 
-`runtime.time` — это ТОНКИЙ РЕЭКСПОРТ канонических подключённых
+`runtime.time` — это тонкий реэкспорт канонических подключённых
 объявлений из `core.intrinsics.runtime.time` — единого источника истины
-для обоих уровней выполнения, поддерживая единое каноническое определение вместо дублирования деревьев среды выполнения. `Instant` /
-`Duration` и календарный интерфейс находятся в
+для обоих уровней выполнения, поддерживая единое каноническое определение вместо дублирования деревьев среды выполнения. `Instant`,
+`Duration` и календарные типы находятся в
 [`core.time`](/ru/docs/stdlib/time), а не здесь.
 
 ```verum
 public mount core.intrinsics.runtime.time.{
-    monotonic_nanos,   // fn() -> Int — монотонные, оба уровня
-    realtime_secs,     // fn() -> Int — секунды Unix
-    realtime_nanos,    // fn() -> Int — наносекунды Unix
-    num_cpus,          // fn() -> Int — количество логических ЦП
-    sleep_ms,          // fn(Int)
-    sleep_ns,          // fn(Int)
+    monotonic_nanos,   // fn() -> UInt64 — монотонные наносекунды
+    realtime_secs,     // fn() -> Int64  — секунды Unix
+    realtime_nanos,    // fn() -> UInt64 — наносекунды Unix
+    num_cpus,          // fn() -> Int    — количество логических ЦП
+    sleep_ms,          // fn(ms: UInt64)
+    sleep_ns,          // fn(ns: UInt64)
 };
 ```
 
@@ -879,16 +885,38 @@ implement<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> ArenaAllocator<CHUNK_SIZ
 `Heap.new(v)` в профиле `no_heap` — не реализована; см.
 [уровни среды выполнения → профили](/ru/docs/architecture/runtime-tiers#axis-3-runtime-profiles).
 
-## Процесс / сессия — `core.concurrency` {#process-session-core-concurrency}
+## Мост контекстов — `runtime.ctx_bridge` {#context-bridge-runtime-ctxbridge}
 
-Два небольших модуля вне `runtime`, но тесно с ним связанных:
+`core.runtime.ctx_bridge` связывает порождённые AOT инструкции `CtxGet`, `CtxProvide`, `CtxEnd` и трамплины порождения задач с каноническим хранилищем слотов в `core.sys.common` (слоты TLS платформы в AOT; стек `ContextStack` интерпретатора на Уровне 0).
 
-- `core.concurrency.process` — запуск дочерних процессов (`Command`,
-  `Child`, `ExitStatus`, каналы stdin/stdout/stderr).
-- `core.concurrency.session` — утилиты терминальной сессии (выделение PTY,
-  распространение сигналов, управление заданиями).
+| Функция | Сигнатура | Поведение |
+|---|---|---|
+| `env_ctx_get` | `fn env_ctx_get(slot_id: Int) -> Int` | Читает сырое машинное слово слота для `slot_id`, или `0`, если слот не установлен или вне диапазона. |
+| `env_ctx_set` | `fn env_ctx_set(slot_id: Int, value: Int)` | Записывает `value` в слот `slot_id`; паникует, если `slot_id` вне `0..CONTEXT_SLOT_COUNT`. |
+| `env_ctx_end` | `fn env_ctx_end(slot_id: Int)` | Очищает слот `slot_id` при выходе из области видимости; паникует, если `slot_id` вне `0..CONTEXT_SLOT_COUNT`. |
+| `env_active_slot_count` | `fn env_active_slot_count() -> Int` | Подсчитывает количество заполненных в данный момент слотов контекста в `0..CONTEXT_SLOT_COUNT`. |
+| `env_install_parent_contexts` | `fn env_install_parent_contexts(slots_ptr: Int, count: Int)` | Копирует `count` упакованных 16-байтовых записей `(slot_id: Int64, value: Int64)` из буфера порождения родителя в слоты TLS дочернего потока с проверками на null, отрицательное количество и переполнение. |
 
-Они документированы в разделе **[stdlib → concurrency](/ru/docs/stdlib/concurrency)**.
+## Очереди с перехватом задач и ограниченные очереди — `runtime.task_queue` {#work-stealing-and-bounded-queues-runtime-taskqueue}
+
+`core.runtime.task_queue` предоставляет защищённые мьютексами обобщённые деки с перехватом задач (work-stealing) и ограниченную MPMC FIFO-очередь (отличающуюся от внутренней очереди фиксированного размера `ChaseLevDeque` исполнителя). Владельцы извлекают самую новую задачу (`pop_back`), тогда как похитители (stealers) забирают самую старую (`pop_front`).
+
+| Тип | Основные методы | Семантика |
+|---|---|---|
+| `StealResult<T>` | `Success(T) \| Empty \| Retry`; `is_success()`, `is_empty()`, `into_option() -> Maybe<T>` | Результат неблокирующей попытки перехвата (`Retry`, когда мьютекс целевой очереди занят). |
+| `WorkDeque<T: Send>` | `new()`, `with_capacity(cap)`, `stealer() -> Stealer<T>`, `push(value)`, `pop() -> Maybe<T>`, `try_pop()`, `len()`, `is_empty()`, `capacity()` | Дек на стороне владельца (`DEFAULT_CAPACITY = 256`, `MIN_CAPACITY = 16`, `MAX_CAPACITY = 1 << 24`). Реализует `Send` + `Sync`, если `T: Send`. |
+| `Stealer<T: Send>` | `steal() -> StealResult<T>`, `steal_retry() -> Maybe<T>`, `steal_batch(&mut List<T>, max: Int) -> Int`, `len()`, `is_empty()`, `Clone` | Клонируемый дескриптор похитителя. `steal()` пропускает занятые кольца с `Retry`; `steal_retry()` и `steal_batch()` ожидают блокировку. |
+| `WorkStealingPool<T: Send>` | `new(worker_count)`, `deque(worker_id) -> &WorkDeque<T>`, `stealers_for(worker_id) -> &List<Stealer<T>>`, `try_steal(worker_id, start_index: &mut Int) -> Maybe<T>`, `total_tasks() -> Int` | Коллекция деков по воркерам с циклическим перехватом у соседей, сдвигающим `start_index` при успехе. |
+| `BoundedQueue<T: Send>` | `new(capacity)`, `try_push(value) -> Result<(), T>`, `try_pop() -> Maybe<T>`, `len()`, `is_empty()`, `is_full()`, `capacity()` | Ограниченная MPMC FIFO-очередь (ёмкость округляется вверх до степени двойки, минимум 2). Заполненная очередь возвращает `Result.Err(value)` без потери элемента. |
+
+## Типизированная конкурентность — `core.concurrency` {#typed-concurrency-core-concurrency}
+
+Высокоуровневые модели типизированной конкурентности поверх `core.async` и `core.sync` описаны в **[`core.concurrency`](/ru/docs/stdlib/concurrency)**:
+
+- `core.concurrency.process` — алгебра процессов Хоара (CSP) и π-исчисления, где конкурентные процессы компонуются через типизированные каналы.
+- `core.concurrency.session` — сеансовые протоколы каналов Хонды — Васконселоса — Кубо (`Send`, `Recv`, `End`), проверяемые на этапе компиляции для предотвращения несоответствий протоколов и взаимоблокировок.
+
+Запуск дочерних процессов ОС (`Command`, `Child`, `ExitStatus`, `Stdio`) описан в **[`core.io`](/ru/docs/stdlib/io)** (`core.io.process`). Управление терминалом и TTY — в **[`core.term`](/ru/docs/stdlib/term)**.
 
 ## См. также {#see-also}
 
@@ -898,8 +926,11 @@ implement<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> ArenaAllocator<CHUNK_SIZ
   — режим выполнения, уровни безопасности CBGR (ссылок с поколениями и возможностями) и шесть профилей среды выполнения.
 - **[stdlib → async](/ru/docs/stdlib/async)** — `Future`, `Task`,
   `nursery`, `spawn_with`, каналы, потоки данных.
+- **[stdlib → concurrency](/ru/docs/stdlib/concurrency)** — алгебра процессов π-исчисления и сеансово-типизированные протоколы.
+- **[stdlib → io](/ru/docs/stdlib/io)** — файлы, потоки и дочерние процессы (`core.io.process`).
 - **[stdlib → sync](/ru/docs/stdlib/sync)** — мьютексы, rwlock-блокировки,
   атомики, барьеры.
+- **[stdlib → term](/ru/docs/stdlib/term)** — оформление терминала, вёрстка и примитивы TTY.
 - **[language → async & concurrency](/ru/docs/language/async-concurrency)**
   — пользовательские конструкции языка.
 - **[language → error handling](/ru/docs/language/error-handling)** —

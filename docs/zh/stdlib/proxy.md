@@ -1,59 +1,92 @@
 ---
 title: "core.net.proxy — L7 反向代理工具包"
-description: "上游连接池、主动健康检查、负载均衡器（轮询、随机、加权最少连接）、Hystrix 风格熔断器、带预算的重试层，以及令牌桶/漏桶/滑动窗口限流器。用于构建 API 网关与服务网格数据平面的基础组件。"
+description: "上游连接池、主动健康检查、负载均衡器（轮询、随机、加权最少连接）、Hystrix 风格熔断器、带预算的重试层，以及令牌桶/漏桶/滑动窗口限流器。"
 status: partial
+status_detail: "在解释器下，伞状模块、负载均衡器、限流器与上游连接池套件为 regression-only；熔断器、健康检查与重试套件具有部分覆盖，尚待实时时钟与上游传输测试夹具。"
 locale: "zh"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "122d11e494cfe518"
+canonicalSha256: "2c100717561bc111"
 slug: "/zh/docs/stdlib/proxy"
 ---
 
-# `core.net.proxy` — 反向代理工具包 {#core-net-proxy-reverse-proxy-toolkit}
+# `core.net.proxy` — L7 反向代理工具包 {#core-net-proxy-l7-reverse-proxy-toolkit}
 
-`core.net.proxy` 是 Verum 反向代理技术栈中*可组合中间件*的一半。`core.net.weft` 提供了完整的服务端框架（路由、中间件管道、请求/响应类型、Arena 管理），而 `core.net.proxy` 则提供了每个生产级代理都会用到的独立弹性（resilience）原语：上游连接池、健康检查、负载均衡器、熔断器、重试层以及限流器。
+`core.net.proxy` 是 Verum 反向代理技术栈中可组合弹性机制的一半（位于 `core/rings.toml` 中的 **Ring 5 — domain**）。[`core.net.weft`](/zh/docs/stdlib/net/weft/overview) 提供了 HTTP 服务端框架（路由、中间件管道、请求/响应类型、连接管理），而 `core.net.proxy` 则提供了 API 网关与服务网格数据平面所需的弹性构件：上游连接池、主动健康检查、负载均衡器、熔断器、带预算的重试层以及独立限流器。
 
-每个模块都可以单独使用——例如熔断器可以包裹数据库驱动，限流器可以按已认证用户做键值限流——同时所有模块都可以通过共享的 `Layer` / `Handler` 协议干净地组合进 Weft 中间件管道中。
-
-## 设计理念 {#design-rationale}
-
-六大构件的划分（限流、重试、超时、上游连接池、健康检查、熔断器）是每一个生产级 L7 代理最终都会收敛到的形态——Envoy、HAProxy 和 Pingora 都在不同名称下暴露了同一套组件。共享这套词汇表（状态、阈值、预算）使得 Verum 代理组件在运维层面具有即插即用的兼容性：熟悉 Envoy 运维手册的工程师无需重新学习概念即可驾驭 Verum 技术栈。
+每个原语既可以单独使用——例如使用 `CircuitBreakerLayer` 包装后端客户端，或使用 `TokenBucket` 强制执行单调用方配额——也可以通过 `core.net.weft.service.{Layer, ServiceBuilder}` 将这些层类型直接组合进 Weft 中间件栈中。
 
 ## 模块布局 {#module-layout}
 
-| 子模块 | 用途 |
-|---|---|
-| `core.net.proxy.upstream_pool` | `Upstream`、`UpstreamPool`、`ConnectionLease` —— 按源站复用的 TCP 连接 |
-| `core.net.proxy.health_check` | `ProxyHealthStatus`、`HealthProbe`、`ActiveHealthChecker` —— 探测结果与健康状态转换 |
-| `core.net.proxy.loadbalancer` | `LoadBalancer`（RoundRobin / Random / WeightedLeastConn）、`UpstreamEntry` |
-| `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer` —— Hystrix 风格三态有限状态机 |
-| `core.net.proxy.retry` | `RetryLayer`、`RetryBudget` —— 带全局预算的指数退避 |
-| `core.net.proxy.rate_limit` | `RateLimiter` 协议 + `TokenBucket` / `LeakyBucket` / `SlidingWindow` |
+| 子模块 | 挂载路径 | 核心类型与职责 |
+| --- | --- | --- |
+| 上游连接池 | `core.net.proxy.upstream_pool` | `Upstream`、`UpstreamPool`、`ConnectionLease` —— 按源站复用的空闲 TCP 连接 |
+| 健康检查 | `core.net.proxy.health_check` | `ProxyHealthStatus`、`HealthCheck`、`HealthProbe`、`ActiveHealthChecker`、`HealthCheckError` |
+| 负载均衡器 | `core.net.proxy.loadbalancer` | `LoadBalancer`（`RoundRobin`、`Random`、`WeightedLeastConn`）、`UpstreamEntry`、`LbPool` |
+| 熔断器 | `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer`、`CircuitBreakerHandler` —— 三态故障熔断器 |
+| 重试 | `core.net.proxy.retry` | `RetryLayer`、`RetryHandler`、`RetryBudget`、`NonIdempotentPolicy` |
+| 限流 | `core.net.proxy.rate_limit` | `RateLimiter`、`RateDecision`、`TokenBucket`、`LeakyBucket`、`SlidingWindow`、`KeyedRateLimiter` |
 
-## `Upstream` 与连接池 {#upstream-pool}
+## 上游连接池（`upstream_pool`） {#upstream-connection-pool-upstreampool}
 
-`Upstream` 通过协议方案（scheme）、主机名（host）和端口（port）唯一标识一个源站。其标签（label）与权重（weight）可以变化，而不会改变其连接池键。`UpstreamPool.acquire` 会打开一个新的 TCP 流，或者为该源站检出一个新鲜的空闲流。返回的 `ConnectionLease` 在释放前独占拥有该流的所有权。
+`Upstream` 通过 `(scheme, host, port)` 标识源站，并附带可选的人类可读 `name` 与调度 `weight`（默认为 `1`）。`PartialEq` 仅比较 `(scheme, host, port)`，因此修改 `name` 或 `weight` 不会改变连接池键。
+
+`UpstreamPool.acquire(&upstream)` 会为该源站借出一条新鲜的空闲 TCP 流，或在释放连接池互斥锁的情况下异步拨号一条新的 `TcpStream`。返回的仿射 `ConnectionLease` 独占该流的所有权，直至其被丢弃或显式关闭。
 
 ```verum
-mount core.net.http.HttpPoolConfig;
+mount core.net.http.{HttpPoolConfig};
 mount core.net.proxy.upstream_pool.{Upstream, UpstreamPool};
 
-let origin = Upstream.new("http", "127.0.0.1", 8080);
-let pool = UpstreamPool.new(HttpPoolConfig.new().with_max_idle(20).with_max_per_host(4));
+async fn checkout_upstream() -> Result<(), Text> {
+    let origin = Upstream.new("http", "127.0.0.1", 8080)
+        .with_name("backend-a")
+        .with_weight(2);
+
+    let cfg = HttpPoolConfig.new()
+        .with_max_idle(20)
+        .with_max_per_host(4);
+    let pool = UpstreamPool.new(cfg);
+
+    let mut lease = pool.acquire(&origin).await?;
+    let _stream = lease.stream_mut();
+
+    // 丢弃 `lease` 会将流归还到连接池。
+    // 发生协议错误后，请丢弃而非归还：
+    lease.close();
+    Result.Ok(())
+}
 ```
 
-### 释放流 {#releasing-a-stream}
+### 连接池保留语义 {#pool-retention-semantics}
 
-丢弃租约（lease）会使其持有的流重新可用于复用。在发生应用层或协议层错误后，应调用 `lease.close()` 丢弃该流。当租约处于活动状态时，`lease.stream_mut()` 会借用底层的 TCP 流。当源站需要加密连接时，请另行启用 TLS。
+- `UpstreamPool.default()` 总计保留至多 100 条空闲流、每个源站至多保留 10 条，并在 90 秒后使空闲流过期（当 `max_lifetime_ms <= 0` 时最大存活期不设上限）。
+- 零容量（`max_idle <= 0`、`max_per_host <= 0` 或 `idle_timeout_ms <= 0`）会禁用保留。
+- 当某个源站达到单主机上限时，归还连接会逐出该源站最旧的空闲流。当全局上限已满而该源站尚未达到单主机上限时，传入的流会在丢弃时关闭。
+- `acquire` 会丢弃空闲时长达到 `idle_timeout_ms` 或自打开以来存活时长达到 `max_lifetime_ms` 的条目（二者均基于单调 `Instant` 计量）。
+- `idle_count(&origin)` 报告当前为该源站保存的空闲流数量。当源站需要加密传输时，请单独应用 TLS。
 
-默认连接池在所有源站之间最多保留 100 个空闲流，每个源站最多保留 10 个。将容量设为零将禁用连接保留。当某个源站达到上限时，连接池会替换掉其最旧的空闲流。当总容量已满时，向未达上限的源站归还连接会直接关闭传入的流。`idle_count(&origin)` 用于报告当前已存储的条目数。检出操作会丢弃空闲时间已达 `idle_timeout_ms` 或自打开以来存活时间已达配置最大生命周期的条目。两种时间均采用单调时钟计算。默认空闲超时为 90 秒，最大生命周期设为零表示允许无限期存活。
+## 健康检查（`health_check`） {#health-checks-healthcheck}
 
-## 健康检查 {#health-checks}
+`ActiveHealthChecker` 将一个 `Upstream` 与一个共享 `ProxyHealthStatus`（通过 `status.clone_handle()` 克隆，使负载均衡器能够观测到同一组原子变量）和一条 `HealthCheck` 策略（`Disabled`、`Active { ... }` 或 `Passive { ... }`）配对。
 
-`ActiveHealthChecker` 将一个 `Upstream` 与一个共享的 `ProxyHealthStatus` 同某条 `HealthCheck` 策略配对。传输层需实现异步的 `HealthProbe.probe(&self, upstream, path, timeout_ms)` 方法，并返回 `Result<Bool, HealthCheckError>`。探测成功返回 `Ok(true)`，响应失败返回 `Ok(false)`，传输层故障则返回 `Err`。
+调用方需提供实现 `HealthProbe` 的传输实现：
 
-`tick` 会记录一次尝试与一次响应，并将传输层错误返回给调用方。周期性的 `run` 循环会将每一次此类错误记录为一次失败的探测，并在经过配置的间隔后继续下一轮探测。`HealthCheck.active(period_ms, path)` 使用 1,000 ms 超时，在连续三次失败后将上游标记为不健康，并在连续两次成功后恢复为健康。`stop()` 请求终止该循环。禁用策略（disabled）和被动策略（passive）在调用 `run` 时会立即返回。
+```verum
+public type HealthProbe is protocol {
+    async fn probe(
+        &self,
+        upstream: &Upstream,
+        path: &Text,
+        timeout_ms: Int,
+    ) -> Result<Bool, HealthCheckError>;
+};
+```
 
-## 负载均衡器 {#load-balancers}
+- 健康的 2xx 响应返回 `Result.Ok(true)`，不健康的 HTTP 状态返回 `Result.Ok(false)`，传输层故障则返回 `Result.Err(HealthCheckError)`（`Connect(Text)`、`Timeout`、`InvalidResponse`）。
+- `ActiveHealthChecker.tick(&probe)` 递增 `probes_attempted()`，运行一次探测，通过 `record_outcome` 记录结果，并将传输错误返回给调用方。
+- `ActiveHealthChecker.run(&probe)` 以 `period_ms` 为周期循环执行，将传输错误视为探测失败，从而不会因瞬时网络故障而中止循环。`stop()` 请求优雅关闭。`Disabled` 与 `Passive` 策略在调用 `run` 时会立即返回。
+- `HealthCheck.active(period_ms, path)` 使用 `1000` ms 超时，在连续 `3` 次失败后将上游标记为不健康，并在连续 `2` 次成功后将其恢复。
+
+## 负载均衡（`loadbalancer`） {#load-balancing-loadbalancer}
 
 ```verum
 public type LoadBalancer is
@@ -68,149 +101,191 @@ public type UpstreamEntry is {
 };
 ```
 
-| 策略 | 适用场景 |
-|---|---|
-| `RoundRobin` | 负载均匀、上游节点同构——最简单的选择 |
-| `Random` | 负载倾斜；可避免协调开销以及在“next”计数器上的惊群效应 |
-| `WeightedLeastConn` | 节点容量不均；选择 `argmin(in_flight / weight)` —— Envoy / HAProxy 默认策略 |
+| 策略 | 选择规则 | 适用场景 |
+| --- | --- | --- |
+| `RoundRobin` | 原子游标对连接池大小取模，扫描首个健康条目 | 同构上游间的均匀负载分发 |
+| `Random` | 基于调用方提供的 `req_salt` 计算确定性偏移量，扫描健康条目 | 存在偏斜的负载且无需共享游标争用 |
+| `WeightedLeastConn` | 在健康条目中最小化 `(in_flight * 1000) / max(weight, 1)` | 混合容量集群或请求延迟波动较大的场景 |
 
-`LbPool.pick(request_salt)` 以 `Maybe<Int>` 的形式返回选中条目的索引。空池或没有健康条目的池会返回 `Maybe.None`。`entry(index)` 借用对应的条目，当索引为负或越界时返回 `Maybe.None`。分配请求时调用 `mark_acquire()`，请求完成时调用 `mark_release()`。加权最少连接会将小于 1 的权重视为 1。在解释器中，标记某个条目会更新下一次选择的结果。在 macOS 原生目标上构建此连接池时，特化其构造函数中的共享原子计数器可能会失败。
+`LbPool.pick(req_salt)` 返回索引 `entries` 的 `Maybe<Int>`，若连接池为空或没有健康条目则返回 `Maybe.None`。`LbPool.entry(index)` 借用 `&UpstreamEntry`（越界索引返回 `Maybe.None`）。派发请求时调用 `entry.mark_acquire()`，完成时调用 `entry.mark_release()`。
 
-## 熔断器（符合 RFC 形态的三态设计） {#circuit-breaker-rfc-shaped-three-state}
+:::note{title="原生单态化说明"}
+在解释器下，标记条目会按预期更新后续的加权选择。目前 `LbPool.new` 内部共享原子计数器的原生 macOS AOT 单态化存在代码生成限制。
+:::
+
+## 熔断器（`circuit_breaker`） {#circuit-breaker-circuitbreaker}
 
 ```mermaid
 stateDiagram-v2
     [*] --> Closed
-    Closed --> Open: consecutive_failures ≥ failure_threshold
-    Open --> HalfOpen: now - opened_at ≥ reset_timeout
-    HalfOpen --> Closed: consecutive_successes ≥ success_threshold
-    HalfOpen --> Open: 任一次失败
+    Closed --> Open: consecutive_failures >= failure_threshold
+    Open --> HalfOpen: now - opened_at >= reset_timeout_ms
+    HalfOpen --> Closed: probe succeeds
+    HalfOpen --> Open: failure count reaches threshold
 ```
 
 ```verum
 mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer};
 
 let breaker = CircuitBreakerLayer.new(
-    /* failure_threshold   */ 5,
-    /* reset_timeout_ms    */ 10_000,
-    /* success_threshold   */ 3,
+    5,       // failure_threshold
+    10_000,  // reset_timeout_ms
+    3,       // success_threshold
 );
 ```
 
-### 失败分类 {#failure-classification}
+### 故障分类 {#failure-classification}
 
-当且仅当满足以下**任一**条件时，熔断器才将一次调用计为*失败*：
+当且仅当满足以下任一条件时，`CircuitBreakerHandler` 将一次调用视为失败：
 
-- 内层处理程序返回了 `Err(_)`，且该错误的 `ErrorCategory` 为 `Transient` 或 `Upstream`（依据网络框架规范 §5.6 的可重试性矩阵）。
-- 响应状态码为 `502 / 503 / 504`。
+- 内层处理器返回 `Result.Err(e)`，且 `e.category().is_retryable()` 为 `true`（`Transient` 或 `Upstream`），或者
+- 响应状态码为 `502`、`503` 或 `504`。
 
-4xx 响应**不是**失败——格式错误的客户端请求不应导致所有其他客户端的熔断器跳闸。这是规范中非常关键的洞察，可避免“对 400 Bad Request 盲目重试”这类缺陷。
+客户端 `4xx` 响应**不会**计入熔断器故障，从而防止畸形的客户端请求为其他调用方触发熔断。处于 `Open` 状态时，请求会直接快速失败并返回 `WeftError.Overloaded`，不会触及内层处理器。
 
-## 带预算的重试层 {#retry-layer-with-budgets}
+## 带预算的重试层（`retry`） {#retry-layer-with-budgets-retry}
 
 ```verum
 mount core.net.proxy.retry.{RetryLayer, RetryBudget};
-mount core.time.duration.{Duration};
 
-let budget = RetryBudget.new(/* 每秒重试上限 */ 100);
-// `new` 仅接受尝试次数上限；退避与预算是构建器步骤，
-// 而非构造函数参数。
+let budget = RetryBudget.new(100);  // 每个补充窗口的重试上限
+// RetryLayer.new 仅接收 max_attempts；退避与预算为构建器步骤。
 let retry = RetryLayer.new(3)
-    .with_backoff(25, 1000)
-    .with_budget(budget.clone());
+    .with_backoff(25, 1_000)
+    .with_budget(budget);
 ```
 
-指数退避：第 *i* 次重试等待 `2^i × backoff_base_ms`，上限为 `backoff_max_ms`。可选的 `RetryBudget` 是一个共享令牌桶，用于防止*重试风暴*——当所有上游节点均处于降级状态时，重试只会放大故障。典型配置是预留实时 RPS 的 10% 作为余量；预算会通过定时任务周期性地执行 `refill`。
+- **指数退避**：第 *i* 次尝试（首次重试从 `1` 开始）等待 `2^i * backoff_base_ms`，上限为 `backoff_max_ms`（默认值：基准 `50` ms，上限 `5_000` ms）。
+- **重试预算**：`RetryBudget` 使用共享原子计数器（`try_consume` / `refill`），防止集群范围故障引发重试风暴。可调度定期定时器任务调用 `budget.refill()`。若在重试休眠前预算耗尽，该层会立即返回最近一次上游错误（对于 HTTP 503 为 `WeftError.UpstreamIo("upstream 503")`，若无记录则为 `WeftError.Overloaded`）。
+- **幂等性**：默认情况下（`NonIdempotentPolicy.Disabled`），仅对幂等 HTTP 方法（`Method.is_idempotent()`）执行重试；`POST` 等非幂等方法仅转发一次。可通过 `.with_idempotency_key_retry()`（检查 `idempotency-key`）或 `.with_idempotency_header(name)` 开启基于幂等键的重试。
 
-### 可重试性 {#retryability}
-
-默认情况下，重试层对于非幂等请求（如 POST）仅转发一次，并直接返回其上游响应（包括状态码与响应体）。对于幂等请求（如 GET），HTTP 502、503 和 504 状态码以及属于 `Transient` 或 `Upstream` 类别的错误均符合再次尝试的条件。重试层在进入退避等待之前会先检查共享预算。如果预算已耗尽，则返回最近一次的上游错误。对于 HTTP 503，该错误为 `WeftError.UpstreamIo("upstream 503")`。重试成功则返回新的上游响应。
-
-## 限流 {#rate-limiting}
+## 限流（`rate_limit`） {#rate-limiting-ratelimit}
 
 ```verum
 public type RateDecision is
       Admit
-    | NotNow(Duration);  // 用于 429 响应的 retry-after 时长
+    | NotNow(Duration);
 
 public type RateLimiter is protocol {
     fn try_admit(&mut self, cost: UInt64, now: Instant) -> RateDecision;
 };
 ```
 
-三种经典算法均实现了 `RateLimiter` 协议：
+`core.net.proxy.rate_limit` 提供了三种使用整数微秒算术的单所有者（`&mut self`）限流算法：
 
-| 限流器 | 语义 | 使用场景 |
-|---|---|---|
-| `TokenBucket` | 容量 *C*，填充速率 *R* —— 允许最高 *C* 的突发流量，长期平均速率为 *R* | 允许合理突发的公平限流（API 密钥） |
-| `LeakyBucket` | 通过容量为 *C* 的队列按固定速率排出——将输出平滑至精确的 *R* 请求/秒 | 出口流量整形、匹配下游/出站速率 |
-| `SlidingWindow` | 过去 *W* 秒内允许 *N* 次事件，带平滑滚动 | 严格的“每分钟 *N* 次”配额，不允许突发 |
-
-`cost` 参数允许调用方对非均匀操作进行计费：例如对昂贵接口调用 `try_admit(cost = 10)`，可让单次请求消耗同一个桶中的十个令牌。
-
-### 按键限流器 {#keyed-limiters}
+| 限流器 | 构造器 | 语义 | 适用场景 |
+| --- | --- | --- | --- |
+| `TokenBucket` | `TokenBucket.new(capacity, rate_per_s)` | 以 `rate_per_s` 速率补充至 `capacity`；允许最高 `capacity` 的突发流量 | 允许有界突发的公平限流（API 密钥） |
+| `LeakyBucket` | `LeakyBucket.new(capacity, rate_per_s)` | 以固定 `rate_per_s` 速率排空排队流量 | 出口整形与出站流量平滑 |
+| `SlidingWindow` | `SlidingWindow.new(limit, window_ms)` | 以 O(1) 空间与时间实现的双桶加权滚动估计 | 无突发尖峰的严格按窗口配额 |
 
 ```verum
-public type KeyedRateLimiter<K> is { /* Map<K, Heap<RateLimiter>> */ };
+mount core.net.proxy.rate_limit.{
+    RateLimiter, RateDecision, TokenBucket, CHEAP_COST, HEAVY_COST,
+};
+mount core.time.instant.{Instant};
+
+fn check_quota(bucket: &mut TokenBucket) -> Bool {
+    let now = Instant.now();
+    match bucket.try_admit(HEAVY_COST, now) {
+        RateDecision.Admit => true,
+        RateDecision.NotNow(_retry_after) => false,
+    }
+}
 ```
 
-为每个键（按 IP、按已认证用户、按 API 令牌）分配一个独立的限流器。键空间受 Map 容量以及 LRU 淘汰策略限制，从而防止恶意调用方不断生成新键耗尽内存。
+:::note{title="所有权与并发"}
+`TokenBucket`、`LeakyBucket` 与 `SlidingWindow` 均为单所有者 `&mut self` 类型，内部不包含原子操作或锁。在并发任务之间共享同一个限流器时，请将其包装在 `Shared<Mutex<TokenBucket>>` 中，或使用 `core.net.weft.backpressure.RateLimitLayer` 获取无锁原子令牌桶中间件层。
+:::
+
+### 按键限流器（`KeyedRateLimiter`） {#keyed-limiters-keyedratelimiter}
+
+```verum
+public type LimiterFactory<L> is protocol {
+    fn build(&self) -> L;
+};
+
+public type KeyedRateLimiter<K: Hash + Eq, L> is {
+    limiters: Map<K, L>,
+    factory:  Heap<dyn LimiterFactory<L>>,
+};
+```
+
+`KeyedRateLimiter<K, L>` 目前是一个无界 `Map<K, L>` 脚手架，暴露了 `new(factory)`、`len(&self) -> Int` 与 `keys(&self) -> Int`。它**尚未**实现 LRU/容量逐出或 `try_admit` 分派方法。请勿在未包裹显式键数限制或逐出层的情况下，将无界的单 IP 或单令牌映射暴露给不可信的键空间。
 
 ## 在 Weft 管道中的组合 {#composition-in-a-weft-pipeline}
 
-```verum
-mount core.net.weft.service.{Layer, ServiceBuilder};
-mount core.net.weft.backpressure.{RateLimitLayer};
-mount core.net.proxy.{circuit_breaker.CircuitBreakerLayer,
-                      retry.{RetryLayer, RetryBudget},
-                      upstream_pool.UpstreamPool};
+`ServiceBuilder.layer` **按引用**（`&L`）接收每个层，并由内向外包裹处理器：
 
-fn build_proxy(pool: UpstreamPool) -> Service {
-    // `Service` 是一个协议（`core/net/weft/service.vr`），它没有 `builder`；
-    // 负责组合各层的类型是 `ServiceBuilder`，它包裹最内层的服务——
-    // 这里即持有连接池的处理程序——然后调用 `build()`。
-    ServiceBuilder.new(proxy_handler(pool))
-        .layer(RateLimitLayer.new(1000, 1000))      // rate_per_sec, burst
-        .layer(CircuitBreakerLayer.new(5, 10_000, 3))
-        .layer(RetryLayer.new(3)
-                   .with_backoff(25, 1000)
-                   .with_budget(RetryBudget.new(100)))
+```verum
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.handler.{Handler};
+mount core.net.weft.backpressure.{RateLimitLayer, RateLimitHandler};
+mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer, CircuitBreakerHandler};
+mount core.net.proxy.retry.{RetryLayer, RetryHandler, RetryBudget};
+mount core.net.proxy.upstream_pool.{UpstreamPool};
+
+fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
+    inner: H,
+) -> RetryHandler<CircuitBreakerHandler<RateLimitHandler<H>>> {
+    let rate_limit = RateLimitLayer.new(1_000, 1_000);
+    let breaker = CircuitBreakerLayer.new(5, 10_000, 3);
+    let retry = RetryLayer.new(3)
+        .with_backoff(25, 1_000)
+        .with_budget(RetryBudget.new(100));
+
+    ServiceBuilder.new(inner)
+        .layer(&rate_limit)
+        .layer(&breaker)
+        .layer(&retry)
         .build()
 }
 ```
 
-每个 `Layer` 都实现了相同的协议（包裹一个 `Handler`，生成一个新的 `Handler`），因此上述堆叠顺序是*由内而外*生效的：先限流，再熔断，再重试，最后由处理程序发送至上游连接池。
+组合各层时的关键架构边界：
 
-各层 API 使用如下声明方式：
+- **限流层 vs 限流协议**：`core.net.weft.backpressure.RateLimitLayer`（`RateLimitLayer.new(rate_per_sec, burst)`）是原子化的 Weft `Layer`；`core.net.proxy.rate_limit.RateLimiter` 是由 `TokenBucket`、`LeakyBucket` 与 `SlidingWindow` 实现的独立 `&mut self` 协议。
+- **`ServiceBuilder.layer` 借用 `&L`**：请先将每个层绑定到变量，再将 `&layer` 传入 `.layer(&layer)`。
+- **`UpstreamPool` 不是层**：请将 `UpstreamPool` 持有在最内层的 `Handler` 实现中；中间件层包裹的是处理器，而非连接池。
 
-* 限流层是 **`RateLimitLayer`**（`core/net/weft/backpressure.vr`），构造方式为 `new(rate_per_sec, burst)`。`RateLimiter` 是供 `TokenBucket` 等类型实现的**协议**，它本身没有 `token_bucket` 构造函数；
-* `RetryLayer.new` 接受**一个**参数，即 `max_attempts`。退避与预算是构建器方法——`.with_backoff(base_ms, max_ms)` 与 `.with_budget(..)`——而非位置参数，且包装器必须写为 `Maybe.Some`，不能使用裸 `Some`；
-* **`UpstreamPool` 不是一个层（Layer）。** 它没有 `as_layer`，将其放入层栈会误表架构设计：连接池是由最内层处理程序持有的资源，而不是包裹处理程序的中间件层。层用于包裹 `Handler`；连接池则是被包裹的处理程序最终发送字节的目的地。
+## 并发与开销特征 {#concurrency-cost-profile}
 
-## 性能说明 {#performance-notes}
+| 组件 | 同步模型 | 热路径开销 |
+| --- | --- | --- |
+| `TokenBucket` / `LeakyBucket` / `SlidingWindow` | 单所有者 `&mut self`（无原子操作） | 整数算术 + 调用方提供的 `Instant` |
+| `RateLimitLayer`（`weft.backpressure`） | 无锁原子 CAS 循环（`AcqRel` / `Acquire`） | 亚令牌级原子补充 + CAS 扣减 |
+| `CircuitBreakerLayer` | 共享原子操作（`Acquire` / `Release` / `AcqRel`） | `Closed` 状态下仅一次原子状态读取 |
+| `RetryBudget.try_consume` | 共享 `AtomicInt`（`AcqRel` fetch-sub，下溢时恢复） | 每次重试尝试一次原子 RMW |
+| `UpstreamPool.acquire`（命中） | `Mutex<IdlePool>` + 栈弹出 | 加锁/解锁 + 单调存活时间检查 |
+| `UpstreamPool.acquire`（未命中） | 拨号在互斥锁外执行 | 受限于操作系统 TCP 连接耗时 |
+| `LbPool.pick`（`WeightedLeastConn`） | 每条目 `AtomicInt`（`Acquire`） | O(upstreams) 线性扫描 |
 
-| 操作 | 开销 |
-|---|---|
-| `TokenBucket.try_admit` | 1 次原子 fetch-sub + 时钟读取 — ~15 ns |
-| `CircuitBreaker` 直通（Closed 状态） | 1 次原子加载 — ~5 ns |
-| `UpstreamPool.acquire`（命中） | 1 次 Mutex + FIFO 出队 — ~80 ns |
-| `UpstreamPool.acquire`（未命中，新建 TCP） | 受限于操作系统 — 0.1 ms 至 100 ms |
-| `LoadBalancer.WeightedLeastConn.pick` | O(upstreams) — 每个条目 1 次原子加载 |
+## 已知限制 {#deferred}
 
-所有原子操作在消费路径上均使用 `MemoryOrdering.AcqRel`，在补充路径上使用 `Release`——足以防止重排序，同时避免在热路径上承受 `SeqCst` 的性能惩罚。
+| 特性 | 当前状态 |
+| --- | --- |
+| `KeyedRateLimiter` 分派与逐出 | 仅无界映射脚手架（`new`、`len`、`keys`）；尚无 `try_admit` 或 LRU 逐出 |
+| Maglev / 一致性哈希与二选一幂次法则（power-of-two-choices） | 未实现 |
+| 单上游连接上的 HTTP/2 多路复用 | 未实现 —— `UpstreamPool` 每次借出一条 TCP 流 |
+| `UpstreamPool` 内部 TLS 升级 | 仅明文 TCP；请使用 `core.net.tls.TlsStream` 包装借出的流 |
+| KTLS / `io_uring` 零拷贝 splice 交接 | 未实现 |
+| 基于观察者的被动健康检查 | 数据配置已存在（`HealthCheck.Passive`）；实时流量观察者接入尚不完整 |
 
-## 限制 {#deferred}
+## 状态 {#status}
 
-| 特性 | 状态 |
-|---|---|
-| Maglev / 一致性哈希 | 未实现 |
-| Power-of-two-choices | 未实现 |
-| 每个上游连接的 HTTP/2 多路复用 | 未实现 — 每条 TCP 连接处理一个请求 |
-| KTLS / `io_uring send-zc` 移交 | 未实现 |
-| 基于观察者的被动健康检查 | 内部钩子已接入；公开接口尚不稳定 |
+| 子模块 | 状态 | 一致性测试套件 |
+| --- | --- | --- |
+| `core.net.proxy`（伞状模块） | **regression-only** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| `core.net.proxy.upstream_pool` | **regression-only** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
+| `core.net.proxy.loadbalancer` | **regression-only** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
+| `core.net.proxy.rate_limit` | **regression-only** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit) |
+| `core.net.proxy.circuit_breaker` | **partial** | [core-tests/net/proxy/circuit_breaker](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/circuit_breaker) |
+| `core.net.proxy.health_check` | **partial** | [core-tests/net/proxy/health_check](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/health_check) |
+| `core.net.proxy.retry` | **partial** | [core-tests/net/proxy/retry](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/retry) |
 
 ## 另请参阅 {#see-also}
 
-- [`stdlib/net/weft`](/zh/docs/stdlib/net/weft/overview) — 承载这些原语的更完整的反向代理框架。
-- [`stdlib/net`](/zh/docs/stdlib/net) — TCP、TLS、HTTP 基础层。
-- [`stdlib/metrics`](/zh/docs/stdlib/metrics) — 此处的每一层都暴露了 Prometheus 风格的计数器/直方图以提供可观测性。
+- [`core.net.weft`](/zh/docs/stdlib/net/weft/overview) —— 类型化 HTTP 服务端与中间件框架。
+- [`core.net.weft.backpressure`](/zh/docs/stdlib/net/weft/backpressure) —— `ConcurrencyLimitLayer`、原子 `RateLimitLayer`、`LoadShedLayer`、`CoDelLayer` 与 `WfqLayer`。
+- [`core.net`](/zh/docs/stdlib/net) —— TCP、UDP、DNS、TLS 1.3 与 HTTP 基础层。
+- [`core.metrics`](/zh/docs/stdlib/metrics) —— 用于代理遥测的计数器、仪表盘与直方图。

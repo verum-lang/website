@@ -4,8 +4,10 @@ title: Comandos asíncronos y suscripciones
 description: Operación asíncrona al estilo Verum — reificada, cancelable, asíncrona.
 locale: "es"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "e716fdcfc31123f9"
+canonicalSha256: "2149403bc1108a65"
 slug: "/es/docs/stdlib/term/guides/async-commands"
+status: unverified
+status_detail: "Guía sobre Command y Subscription en core.term.app; las suites de conformidad de Capa 6 siguen sin verificar en INVENTORY.md."
 ---
 
 # Comandos asíncronos y suscripciones {#async-commands-subscriptions}

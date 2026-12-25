@@ -1,31 +1,44 @@
 ---
 sidebar_position: 2
-title: Service / Layer / ServiceBuilder
-description: 轮询 Weft 服务的就绪状态、使用许可派发请求，并组合借用层。
+title: "Service / Layer / ServiceBuilder"
+description: "轮询 Weft 服务的就绪状态、使用仿射 Permit 派发请求、组合借用中间件层，以及设置单请求超时。"
+status: unverified
+status_detail: "Service、Permit、Layer、ServiceBuilder、Identity 与 TimeoutLayer 已在 core.net.weft.{service, timeout} 中实现；INVENTORY.md 中暂无独立的逐子模块一致性记录行。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "b74fd39e15df6c38"
+canonicalSha256: "f051096753b574c3"
 slug: "/zh/docs/stdlib/net/weft/service"
 ---
 
-# `core.net.weft.service` {#core-net-weft-service}
+# `core.net.weft.service` 与 `core.net.weft.timeout` {#core-net-weft-service-core-net-weft-timeout}
 
-`Service<Req, Resp>` 处理类型为 `Req` 的请求并返回 `Result<Resp, Self.Error>`。实现者提供 `poll_ready` 和 `call`。应用代码可以使用 `ready` 和 `Permit.dispatch` 在每次调用前等待容量就绪。
+`core.net.weft.service` 定义了 Weft 的可组合请求处理协议（`Service<Req, Resp>` 与 `Layer<Inner>`）、仿射就绪令牌（`Permit`）以及流式中间件组合器（`ServiceBuilder<S>`）。`core.net.weft.timeout` 基于 `Layer` 构建了单请求截止时间强制执行器（`TimeoutLayer`）。
 
-## 等待就绪并派发 {#wait-for-readiness-and-dispatch}
+## `Service<Req, Resp>` 与仿射 `Permit` {#service-and-affine-permit}
 
-| `poll_ready` 的结果 | `ready` 的行为 |
+`Service<Req, Resp>` 将背压轮询（`poll_ready`）与请求执行（`call`）解耦：
+
+```verum
+public type Service<Req, Resp> is protocol {
+    type Error;
+
+    fn poll_ready(&mut self, cx: &mut Context) -> Poll<Result<(), Self.Error>>;
+    async fn call(&mut self, req: Req) -> Result<Resp, Self.Error>;
+};
+```
+
+应用代码应通过 `ready(&mut service).await?` 获取仿射 `Permit<S, Req, Resp>`，而不是手动调用 `poll_ready` 和 `call`。仿射类型规则在静态层面保证每次就绪授权至多只允许一次 `permit.dispatch(req).await`。
+
+| `poll_ready` 的结果 | `ready(&mut svc)` 的行为 |
 | --- | --- |
-| `Poll.Pending` | 等待唤醒器并再次轮询服务。 |
-| `Poll.Ready(Result.Ok(()))` | 返回一个用于单个请求的许可。 |
-| `Poll.Ready(Result.Err(error))` | 返回该错误并完成该 future。 |
-
-返回 `Poll.Pending` 的服务会安排在后续轮询能够推进时进行唤醒。本示例在第一次轮询时调度立即重试。由队列支持的服务可以保留唤醒器，直到有可用空间为止。
+| `Poll.Pending` | 挂起，直到已注册的唤醒器通知并再次轮询 |
+| `Poll.Ready(Result.Ok(()))` | 解析为 `Result.Ok(permit)`，授权一次 `dispatch` |
+| `Poll.Ready(Result.Err(error))` | 以 `Result.Err(error)` 完成 |
 
 ```verum
 mount core.net.weft.service.{Service, Permit, ready};
-mount core.async.poll.Poll;
-mount core.async.waker.Context;
+mount core.async.poll.{Poll};
+mount core.async.waker.{Context};
 
 type Counter is { polls: Int, total: Int };
 
@@ -53,13 +66,35 @@ async fn add(counter: &mut Counter, amount: Int) -> Result<Int, Int> {
 }
 ```
 
-`Permit` 和 `PollReadyFuture` 均为仿射（`affine`）类型，`dispatch` 会消耗其许可。在向同一服务请求另一个许可之前，请先用完当前许可。编译器会拒绝通过已移动的许可进行第二次派发。调用方还必须在跨越多个独立的 `await` 表达式时保持独占访问权。再次轮询已完成的就绪 future 会触发 panic。
+- `Permit` 与 `PollReadyFuture` 均为 `affine`；在 `dispatch` 中消耗 `permit` 会释放 `&mut S` 借用，从而允许随后请求新的许可。
+- 在 `PollReadyFuture` 返回 `Poll.Ready` 之后再次轮询它会触发 panic。
 
-## 使用层包装服务 {#wrap-a-service-with-a-layer}
+## `Layer<Inner>`、`ServiceBuilder<S>` 与 `Identity` {#layer-servicebuilder-and-identity}
 
-`ServiceBuilder.new(inner)` 获取内部值的所有权。其 `layer` 方法接收 `self` 和一个类型为 `&L` 的层参数，其中 `L: Layer<S>`。它会调用 `layer.wrap(inner)` 并返回 `ServiceBuilder<L.Wrapped>`。每次连续调用都会包装前一次的结果。`build()` 返回最终值。
+```verum
+public type Layer<Inner> is protocol {
+    type Wrapped;
+    fn wrap(&self, inner: Inner) -> Self.Wrapped;
+};
 
-层可以返回对其自身状态的引用。调用方必须在使用结果期间保持该层存活。
+public type ServiceBuilder<S> is {
+    inner: S,
+};
+
+implement<S> ServiceBuilder<S> {
+    public fn new(svc: S) -> ServiceBuilder<S>;
+    public fn layer<L: Layer<S>>(self, layer: &L) -> ServiceBuilder<L.Wrapped>;
+    public fn build(self) -> S;
+}
+```
+
+核心组合规则：
+
+- **`ServiceBuilder.layer` 借用 `&L`**：请传入 `&layer`，而不是按值移动 `layer`。若自定义 `Layer` 返回了借用 `&self` 的包装器，调用方必须确保该层在所构建服务的整个生命周期内保持存活。标准 Weft 层（`TimeoutLayer`、`RateLimitLayer`、`ConcurrencyLimitLayer`、`CircuitBreakerLayer`、`RetryLayer`、`SpiffeAuthLayer`）在 `wrap(&self, inner)` 内部克隆内部 `Shared<...>` 句柄，因此其包装后的处理器是拥有所有权且 `'static` 的。
+- **由内向外包装**：`.layer(&a).layer(&b)` 先用 `a` 包装 `inner`，再用 `b` 包装所得结果，因此在入站请求上 `b` 最先执行，`a` 则更靠近最内层处理器运行。
+- **`Identity.new()`**：原样透传内层服务，适用于条件化中间件栈。
+
+### 借用层示例 {#borrowing-layer-example}
 
 ```verum
 mount core.net.weft.service.{Layer, ServiceBuilder};
@@ -68,7 +103,7 @@ type Setting is { value: Int };
 
 implement Layer<Int> for Setting {
     type Wrapped = &Int;
-    fn wrap(&self, inner: Int) -> &Int { &self.value }
+    fn wrap(&self, _inner: Int) -> &Int { &self.value }
 }
 
 fn setting_value(layer: &Setting) -> &Int {
@@ -77,17 +112,62 @@ fn setting_value(layer: &Setting) -> &Int {
 }
 ```
 
-`Identity.new()` 提供一个其 `wrap` 原封不动返回内部值的层。
+## 实战服务器示例：使用 `TimeoutLayer` 组合中间件 {#worked-server-example-composing-middleware-with-timeoutlayer}
 
-## 设置请求截止时间 {#set-a-request-deadline}
+本例使用 `RateLimitLayer`、`TimeoutLayer` 和 `LoadShedLayer` 包装一个 `Router`，再通过 `WeftApp` 绑定地址：
 
-将来自 `core.net.weft.timeout` 的 `TimeoutLayer.ms(limit)`、`TimeoutLayer.secs(seconds)` 或 `TimeoutLayer.new(duration)` 与 `Handler` 配合使用。按引用将该层传递给 `ServiceBuilder.layer`，然后调用 `build()` 以获取 `TimeoutHandler`（它将内部处理器包装在 `Shared<H>` 中）。每个请求都会获得一个新的截止时间。非正数预算会在派发前直接返回 `WeftError.Timeout`。必要时，正数持续时间会向上取整到下一个整毫秒。
+```verum
+mount core.net.http.{Method, Response};
+mount core.net.weft.app.{WeftApp};
+mount core.net.weft.backpressure.{RateLimitLayer, LoadShedLayer};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{Handler, WeftRequest};
+mount core.net.weft.response_ext.{resp_text};
+mount core.net.weft.router.{Router};
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.timeout.{TimeoutLayer};
 
-成功的处理器响应会保留其状态码和响应体。返回 `WeftError.BadRequest` 的处理器会保留其消息，因为 `WeftError` 的 `IntoResponse.into_route_result` 会将框架错误保留为 `Result.Err`。自定义错误使用其 `IntoResponse` 实现，因此状态码为 422 的响应会保留该状态码。超时过期的请求会返回 `WeftError.Timeout`，并映射为 HTTP 504。
+type PingHandler is ();
 
-解释器会等待请求任务及其子任务完成。挂起点可以中断处于挂起状态的处理器。阻塞代码或捕获中断的处理器可能会延长等待时间。泛型请求任务的原生降级目前不可用。
+implement Handler for PingHandler {
+    type Error = WeftError;
 
-## 相关文档 {#related-documentation}
+    async fn handle(&self, _req: WeftRequest) -> Result<Response, WeftError> {
+        Result.Ok(resp_text("pong"))
+    }
+}
 
-- Weft 请求处理与提取器。[处理器](./handler)
-- 路由匹配与派发。[路由器](./router)
+async fn run_server() -> Result<(), Text> {
+    let router = Router.new()
+        .route("/ping", Method.Get, PingHandler);
+
+    let rate_limit = RateLimitLayer.new(500, 50);
+    let timeout = TimeoutLayer.ms(2_000);
+    let load_shed = LoadShedLayer.with_retry_after(2);
+
+    // 入站顺序：load_shed -> timeout -> rate_limit -> router。
+    let app = ServiceBuilder.new(router)
+        .layer(&rate_limit)
+        .layer(&timeout)
+        .layer(&load_shed)
+        .build();
+
+    let server = WeftApp.new(app).bind("127.0.0.1:8080")?;
+    server.serve().await
+}
+```
+
+## 单请求截止时间（`core.net.weft.timeout`） {#set-a-request-deadline}
+
+`TimeoutLayer.ms(limit)`、`TimeoutLayer.secs(seconds)` 和 `TimeoutLayer.new(duration)` 将任意 `Handler` 包装为 `TimeoutHandler<H>`（并将内层处理器存储在 `Shared<H>` 中）。
+
+- 每个请求都会获得一个全新的截止时间；非正数时长会在分发前立即返回 `WeftError.Timeout`。必要时，正数时长会向上取整到下一个整毫秒。
+- 返回 `WeftError`（例如 `WeftError.BadRequest`）的处理器通过 `IntoResponse.into_route_result` 保留其错误。自定义错误通过其 `IntoResponse` 实现渲染（例如保留 HTTP 422）。截止时间到期则返回 `WeftError.Timeout`（HTTP 504）。
+- 在解释器下，超时层会等待请求任务及其子任务完成；挂起点会观测到中断信号，而不让步的阻塞代码可能会延长等待时间。泛型超时任务的原生降级当前不可用。
+
+## 另请参阅 {#see-also}
+
+- [处理器与 FromRequest 提取器](/zh/docs/stdlib/net/weft/handler)
+- [路由器](/zh/docs/stdlib/net/weft/router)
+- [背压与过载保护](/zh/docs/stdlib/net/weft/backpressure)
+- [错误模型](/zh/docs/stdlib/net/weft/error)

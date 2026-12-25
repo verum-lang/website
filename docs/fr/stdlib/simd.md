@@ -5,23 +5,30 @@ description: "SIMD portable — Vec<T,N>, Mask<N>, arithmétique, réduction, br
 status: regression-only
 locale: "fr"
 canonicalId: "stdlib/simd"
-canonicalSha256: "dac8cece0cbaecb0"
+canonicalSha256: "5e696b30df8a1a77"
 slug: "/fr/docs/stdlib/simd"
 ---
 
 # `core.simd` — SIMD portable {#core-simd-portable-simd}
 
-Types de données vectorisés avec aiguillage selon la plateforme.
+Types de données vectorisés avec aiguillage selon la plateforme, métadonnées et intrinsèques de noyaux GPU, ainsi qu’utilitaires portables de balayage d’octets.
+
+### Découpage en anneaux {#ring-layering}
+
+| Module | Anneau | Dépendances | Contenu |
+|---|---|---|---|
+| `core.simd` (`mod.vr`, `gpu.vr`) | **Anneau 1 (`platform`, cohésif)** | Fondations et intrinsèques uniquement | `SimdElement`, `Vec<T, N>`, `Mask<N>`, constantes de fonctionnalités CPU, et types de noyaux et intrinsèques de périphérique `core.simd.gpu`. |
+| `core.simd.bytes` | **Anneau 2 (`data`)** | `core.collections.slice`, `core.encoding.{base64, hex}`, `core.hash.checksum` | Balayages d’octets de haut niveau (`find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`), CRC-32C et utilitaires de tampons Base64/Hex. |
 
 :::caution{title="Prise en charge de l’exécution"}
 L’interpréteur construit et lit toutes les voies d’un `Vec<T, N>` via son tableau fixe. Les intrinsèques arithmétiques et de réduction utilisent des registres scalaires. La compilation native peut également s’arrêter lors de la preuve du stockage d’un tableau renvoyé. Voir les sections de construction et de réduction ci-dessous.
 :::
 
-| Fichier | Contenu |
-|---|---|
-| `mod.vr` | `SimdElement`, `Vec<T,N>`, `Mask<N>`, arithmétique, réduction, comparaison, brassage, lecture/écriture dispersée, indicateurs CPU |
-| `gpu.vr` | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `Grid`, `GpuBlock`, intrinsèques de périphérique |
-| `bytes.vr` | `find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`, `crc32c`, assistants Base64/Hex |
+| Fichier | Anneau | Contenu |
+|---|---|---|
+| `mod.vr` | Anneau 1 | `SimdElement`, `Vec<T, N>`, `Mask<N>`, arithmétique, réduction, comparaison, brassage, lecture/écriture dispersée, constantes de fonctionnalités CPU |
+| `gpu.vr` | Anneau 1 | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `TransferKind`, `Grid`, `GpuBlock`, intrinsèques de périphérique et de mémoire partagée |
+| `bytes.vr` | Anneau 2 | `find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`, `crc32c`, utilitaires Base64/Hex |
 
 ---
 
@@ -49,7 +56,7 @@ type Vec2l  is Vec<Int64, 2>;
 type Vec16b is Vec<UInt8, 16>;
 type Vec8s  is Vec<Int16, 8>;
 
-// 256 bits — mêmes types d’éléments, deux fois plus de voies
+// 256 bits — mêmes types d'éléments, deux fois plus de voies
 type Vec8f  is Vec<Float32, 8>;
 type Vec4d  is Vec<Float64, 4>;
 type Vec8i  is Vec<Int32, 8>;
@@ -69,7 +76,7 @@ type Vec32s is Vec<Int16, 32>;
 ### Construction {#construction}
 
 ```verum
-Vec<T, N>.splat(value: T) -> Vec<T, N>                   // diffusion scalaire
+Vec<T, N>.splat(value: T) -> Vec<T, N>                   // diffuse un scalaire
 Vec<T, N>.from_array(arr: [T; N]) -> Vec<T, N>
 v.to_array() -> [T; N]
 
@@ -109,10 +116,10 @@ v.reduce_add() -> T        v.reduce_mul() -> T
 v.reduce_min() -> T        v.reduce_max() -> T
 ```
 
-:::danger{title="Arithmétique et réductions multi-voies"}
-La réduction scalaire d’un vecteur à quatre voies contenant `10.0f32`, `20.0f32`, `30.0f32` et `40.0f32` échoue à produire le `100.0f32` attendu. L’addition de diffusions à quatre voies de `3.0f32` et `4.0f32` peut échouer à une vérification de stockage typé lors de la lecture du résultat. Pour du code interprété nécessitant une somme, consommez l’entrée avec `to_array()` et accumulez les éléments explicitement.
+:::danger{title="Arithmétique et réductions multivoies"}
+La réduction scalaire d’un vecteur à quatre voies contenant `10.0f32`, `20.0f32`, `30.0f32` et `40.0f32` ne produit pas le résultat attendu `100.0f32`. L’addition de diffusions à quatre voies de `3.0f32` et `4.0f32` peut échouer à un contrôle de stockage typé lors de la lecture du résultat. Pour le code destiné à l’interpréteur qui requiert une somme, consommez l’entrée avec `to_array()` et accumulez les éléments explicitement.
 
-Sous macOS, le backend natif peut abaisser l’opération de diffusion sur tableau fixe. Un programme qui lit ensuite un tableau renvoyé via l’API publique de vecteur peut s’arrêter lors de l’abaissement natif avec `UnprovenArrayStorage`.
+Sous macOS, le backend natif peut abaisser l’opération de diffusion sur tableau fixe. Un programme qui lit ensuite un tableau renvoyé via l’API publique de vecteurs peut s’interrompre lors de l’abaissement natif avec `UnprovenArrayStorage`.
 :::
 
 ### Comparaison → `Mask<N>` {#comparison-mask}
@@ -139,7 +146,7 @@ v.reverse() -> Vec<T, N>
 v.rotate_left<COUNT: meta USize>() -> Vec<T, N>
 ```
 
-### Lecture / écriture dispersée (gather / scatter) {#gather-scatter}
+### Lecture / écriture dispersée (`gather` / `scatter`) {#gather-scatter}
 
 ```verum
 Vec<T, N>.gather(base: *const T, indices: Vec<Int32, N>) -> Vec<T, N>
@@ -161,52 +168,57 @@ type Mask8  is Mask<8>;
 type Mask16 is Mask<16>;
 ```
 
-| opération sur masque |
-|---|
-| `Mask<N>.all()` |
-| `Mask<N>.none()` |
-| `m.count() -> USize` |
-| `m.any() -> Bool` |
-| `m.all_active() -> Bool` |
-| `m.and(other)` |
-| `m.or(other)` |
-| `m.not()` |
-
+| Opération de masque | Comportement |
+|---|---|
+| `Mask<N>.all() -> Mask<N>` | Toutes les `N` voies actives (`true`) |
+| `Mask<N>.none() -> Mask<N>` | Aucune voie active (`false`) |
+| `m.count() -> USize` | Nombre de voies actives |
+| `m.any() -> Bool` | `true` si au moins une voie est active |
+| `m.all_active() -> Bool` | `true` si toutes les voies sont actives |
+| `m.and(other: Mask<N>) -> Mask<N>` | ET logique voie par voie |
+| `m.or(other: Mask<N>) -> Mask<N>` | OU logique voie par voie |
+| `m.not() -> Mask<N>` | NON logique voie par voie |
 
 ---
 
 ## Indicateurs de fonctionnalités CPU (constantes de compilation) {#cpu-feature-flags-compile-time-constants}
 
-| constante de capacité | |
-|---|---|
-| `HAS_SSE42` | `Bool` |
-| `HAS_AVX` | `Bool` |
-| `HAS_AVX2` | `Bool` |
-| `HAS_AVX512` | `Bool` |
-| `HAS_NEON` | `Bool` |
+| Constante | Type | Condition cible |
+|---|---|---|
+| `HAS_SSE42` | `Bool` | `@cfg(target_feature = "sse4.2")` |
+| `HAS_AVX` | `Bool` | `@cfg(target_feature = "avx")` |
+| `HAS_AVX2` | `Bool` | `@cfg(target_feature = "avx2")` |
+| `HAS_AVX512` | `Bool` | `@cfg(target_feature = "avx512f")` |
+| `HAS_NEON` | `Bool` | `@cfg(target_arch = "aarch64")` |
 
-Utilisés avec `@cfg` pour la compilation conditionnelle :
+Conditionnez les chemins spécifiques à une architecture avec `@cfg(target_feature = "...")` (ou inspectez les constantes booléennes à l’exécution ou à la compilation), et passez des pointeurs bruts `*const T` à `load_aligned` :
 
 ```verum
-@cfg(HAS_AVX2)
+mount core.simd.Vec8f;
+
+@cfg(target_feature = "avx2")
 fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
     let mut acc = Vec8f.splat(0.0);
-    for chunk in (0..a.len()).step_by(8) {
-        let va = Vec8f.load_aligned(&a[chunk]);
-        let vb = Vec8f.load_aligned(&b[chunk]);
+    let mut i = 0;
+    while i + 8 <= a.len() && i + 8 <= b.len() {
+        let va = Vec8f.load_aligned(&a[i] as *const Float32);
+        let vb = Vec8f.load_aligned(&b[i] as *const Float32);
         acc = va.fma(vb, acc);
+        i = i + 8;
     }
     acc.reduce_add()
 }
 ```
 
-L’attribut `@multiversion` est analysé et conservé sur les déclarations sans émettre de corps multi-versionnés ni d’aiguillage CPUID à l’exécution, de sorte que la fonction se compile en son unique corps écrit. Pour une compilation fixée à un seul jeu d’instructions, utilisez `@target_feature` — voir [intrinsics → platform](/fr/docs/stdlib/intrinsics#platform).
+L’attribut `@multiversion` est analysé et conservé sur les déclarations sans émettre de corps multi-versionnés ni de dispatch CPUID à l’exécution, de sorte que la fonction est compilée selon son unique corps écrit. Pour une compilation fixée à un seul jeu d’instructions, utilisez `@target_feature` — voir [intrinsèques → plateforme](/fr/docs/stdlib/intrinsics#platform).
 
 ---
 
 ## GPU (`simd.gpu`) {#gpu-simd-gpu}
 
-Primitives SIMT pour les fonctions `@kernel` et l’orchestration de périphériques.
+Métadonnées de compilation SIMT, descripteurs de géométrie de lancement et intrinsèques côté périphérique dans `core.simd.gpu` (Anneau 1).
+
+`GpuBackend` énumère les **cibles de compilation** (`Cuda | Rocm | Metal | Vulkan`), ce qui est intentionnellement distinct de `core.math.gpu.GPUBackend` (disponibilité de périphérique, qui inclut `SYCL` et `None`). `GpuDevice` et `GpuBuffer<T>` sont de simples enregistrements descripteurs — `GpuDevice` n’est **pas** une déclaration `context`, et `GpuBuffer<T>` porte des métadonnées brutes de pointeur de périphérique sans méthodes d’allocation ni de transfert côté hôte dans `core.simd.gpu`.
 
 ### Types {#types}
 
@@ -241,26 +253,29 @@ type Grid     is { x: Int, y: Int, z: Int };
 type GpuBlock is { x: Int, y: Int, z: Int };
 ```
 
-### Assistants Grid et GpuBlock {#grid-gpublock-helpers}
+### Utilitaires `Grid` & `GpuBlock` {#grid-gpublock-helpers}
 
-| géométrie de lancement |
-|---|
-| `Grid.d1(x)` |
-| `Grid.d2(x, y)` |
-| `Grid.d3(x, y, z)` |
-| `GpuBlock.d1(x) GpuBlock.d2(x, y) GpuBlock.d3(x, y, z)` |
-| `block.total_threads() -> Int` |
-
+| Constructeur / Méthode | Signature | Description |
+|---|---|---|
+| `Grid.d1` | `fn d1(x: Int) -> Grid` | Grille 1D `(x, 1, 1)` |
+| `Grid.d2` | `fn d2(x: Int, y: Int) -> Grid` | Grille 2D `(x, y, 1)` |
+| `Grid.d3` | `fn d3(x: Int, y: Int, z: Int) -> Grid` | Grille 3D `(x, y, z)` |
+| `GpuBlock.d1` | `fn d1(x: Int) -> GpuBlock` | Bloc de fils 1D `(x, 1, 1)` |
+| `GpuBlock.d2` | `fn d2(x: Int, y: Int) -> GpuBlock` | Bloc de fils 2D `(x, y, 1)` |
+| `GpuBlock.d3` | `fn d3(x: Int, y: Int, z: Int) -> GpuBlock` | Bloc de fils 3D `(x, y, z)` |
+| `GpuBlock.total_threads` | `fn total_threads(&self) -> Int` | Renvoie `self.x * self.y * self.z` |
 
 ### Fabriques de configuration {#config-factories}
 
 ```verum
-GpuConfig.metal() -> GpuConfig          GpuConfig.cuda(sm_version: Int)
-GpuConfig.rocm() -> GpuConfig           GpuConfig.vulkan() -> GpuConfig
-GpuConfig.auto() -> GpuConfig            // sonder et choisir
+GpuConfig.metal() -> GpuConfig              // Apple Silicon (32 Kio partagés, bloc 256)
+GpuConfig.cuda(sm_version: Int) -> GpuConfig // NVIDIA CUDA (tensor cores >= SM 70, copie asynchrone >= SM 80)
+GpuConfig.rocm() -> GpuConfig               // AMD ROCm (64 Kio partagés, bloc 256)
+GpuConfig.vulkan() -> GpuConfig             // Vulkan SPIR-V (32 Kio partagés, bloc 256)
+GpuConfig.auto() -> GpuConfig               // macOS -> metal(), Linux/Windows -> cuda(80)
 ```
 
-### Intrinsèques de fil d’exécution (dans la portée `@device(gpu)`) {#thread-intrinsics-inside-device-gpu-scope}
+### Intrinsèques de fils (à l’intérieur d’une portée `@device(gpu)`) {#thread-intrinsics-inside-device-gpu-scope}
 
 ```verum
 thread_id_x() -> Int       thread_id_y() -> Int       thread_id_z() -> Int
@@ -274,28 +289,29 @@ global_thread_id() -> Int
 global_thread_id_2d() -> (Int, Int)
 ```
 
-### Mémoire partagée {#shared-memory}
+### Intrinsèques de mémoire partagée {#shared-memory-intrinsics}
 
 ```verum
 shared_alloc(size_bytes: Int) -> Int
-shared_load_i64(ptr, offset) -> Int
-shared_store_i64(ptr, offset, value: Int)
-shared_load_f64(ptr, offset) -> Float
-shared_store_f64(ptr, offset, value: Float)
+shared_load_i64(ptr: Int, offset: Int) -> Int
+shared_store_i64(ptr: Int, offset: Int, value: Int)
+shared_load_f64(ptr: Int, offset: Int) -> Float
+shared_store_f64(ptr: Int, offset: Int, value: Float)
 
-shared_atomic_add_i64(ptr, offset, value) -> Int
-shared_atomic_add_f64(ptr, offset, value) -> Float
+shared_atomic_add_i64(ptr: Int, offset: Int, value: Int) -> Int
+shared_atomic_add_f64(ptr: Int, offset: Int, value: Float) -> Float
 ```
 
-### Exemple — addition vectorielle élément par élément {#example-element-wise-vector-addition}
-
-:::caution{title="La ligne de lancement ci-dessous ne compile pas"}
-
-Tout dans ce bloc s’analyse correctement, à l’exception de l’appel `<<<…>>>` : les corps `@kernel` sont analysés et vérifiés, tandis que la syntaxe de lancement à triple chevron côté hôte n’est pas prise en charge.
-:::
+### Exemple — définition de noyau et configuration de lancement {#example-kernel-definition-and-launch-configuration}
 
 ```verum
-@kernel
+mount core.simd.gpu.{
+    GpuConfig, Grid, GpuBlock,
+    global_thread_id, sync_threads,
+    shared_alloc, shared_load_f64, shared_store_f64,
+};
+
+@device(gpu)
 fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
     let i = global_thread_id();
     if i < n {
@@ -303,52 +319,49 @@ fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
     }
 }
 
-fn main() using [GpuDevice] {
+fn plan_launch(len: Int) -> (GpuConfig, Grid, GpuBlock) {
     let cfg = GpuConfig.auto();
-    let a = GpuBuffer.from_slice(&[1.0, 2.0, 3.0, 4.0]);
-    let b = GpuBuffer.from_slice(&[10.0, 20.0, 30.0, 40.0]);
-    let mut c = GpuBuffer<Float>.allocate(4);
-
-    // ERREUR DE COMPILATION : syntaxe non prise en charge. Le lancement à triple chevron
-    // (`<<<grid, block>>>`) ne fait pas partie de `grammar/verum.ebnf`.
-    vec_add<<<Grid.d1(1), GpuBlock.d1(4)>>>(&a, &b, &mut c, 4);
-
-    let host = c.to_host();
-    print(f"{host:?}");    // [11.0, 22.0, 33.0, 44.0]
+    let block = GpuBlock.d1(cfg.default_block_size);
+    let blocks = (len + block.total_threads() - 1) / block.total_threads();
+    (cfg, Grid.d1(blocks), block)
 }
 ```
+
+:::note{title="Mémoire de périphérique côté hôte et lancement de noyau"}
+`core.simd.gpu` définit uniquement les cibles de compilation, la géométrie de lancement et les intrinsèques de fils et de mémoire partagée côté périphérique — il ne fournit ni allocation de tampon côté hôte (`GpuBuffer` n’a pas de méthodes de construction ni de transfert) ni syntaxe de lancement à triple chevron (`<<<...>>>`, absente de `grammar/verum.ebnf`). Pour les intrinsèques bas niveau de mémoire GPU hôte, de flux et de graphes, voir [`core.intrinsics.gpu`](/fr/docs/stdlib/intrinsics#gpu).
+:::
 
 ---
 
 ## Primitives de balayage d’octets — `core.simd.bytes` {#byte-scan-primitives-core-simd-bytes}
 
-Les balayages d’octets utilisent des boucles scalaires. Les assistants de somme de contrôle et d’encodage partagent les implémentations portables des modules de somme de contrôle et d’encodage.
+Les balayages d’octets utilisent des boucles scalaires. Les utilitaires de somme de contrôle et d’encodage partagent les implémentations portables des modules de sommes de contrôle et d’encodage.
 
-Démarrez `crc32c_update` avec zéro et passez son résultat précédent à chaque nouvel appel. Les encodeurs ajoutent à `out` et renvoient le nombre d’octets ajoutés. Le décodage renvoie ce compte en cas de succès. Une entrée mal formée laisse `out` inchangé et renvoie une position d’erreur mesurée en octets. Utilisez le Base64 standard avec remplissage et n’importe quelle casse pour l’entrée hexadécimale.
+Initialisez `crc32c_update` à zéro et passez son résultat précédent à chaque nouvel appel. Les encodeurs ajoutent à `out` et renvoient le nombre d’octets ajoutés. Le décodage renvoie ce compte en cas de succès. Une entrée mal formée laisse `out` inchangé et renvoie une position d’erreur mesurée en octets. Utilisez du Base64 standard avec remplissage et n’importe quelle casse pour les entrées hexadécimales.
 
 ```verum
-// Recherche d’un seul octet
+// Recherche d'un octet unique
 find_byte(haystack: &[Byte], needle: Byte) -> Maybe<Int>
 
-// N’importe quel octet parmi plusieurs
+// N'importe quel octet parmi plusieurs
 find_any_of(haystack: &[Byte], needles: &[Byte]) -> Maybe<(Int, Int)>
-  // (indice, quel-motif)
+  // (indice, quel-aiguille)
 
-// Terminateur d’en-tête HTTP (\r\n\r\n ou \n\n)
+// Terminateur d'en-tête HTTP (\r\n\r\n ou \n\n)
 find_header_terminator(haystack: &[Byte]) -> Maybe<Int>
 
-// Sous-chaîne — two-way + balayage par blocs SIMD
+// Sous-chaîne — algorithme à deux voies + balayage par blocs SIMD
 find_subslice(haystack: &[Byte], needle: &[Byte]) -> Maybe<Int>
 
 // Validation UTF-8
 is_valid_utf8(bytes: &[Byte]) -> Bool
 
-// Saut des caractères structurels JSON / espaces blancs
+// Saut des caractères structurels / espaces JSON
 skip_whitespace(bytes: &[Byte]) -> Int
 
 // CRC-32C (Castagnoli)
-crc32c(bytes: &[Byte]) -> u32
-crc32c_update(prev: u32, bytes: &[Byte]) -> u32
+crc32c(bytes: &[Byte]) -> UInt32
+crc32c_update(prev: UInt32, bytes: &[Byte]) -> UInt32
 
 // Encodage/décodage Base64
 base64_encode(input: &[Byte], out: &mut List<Byte>) -> Int
@@ -361,11 +374,11 @@ hex_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 
 Cas d’usage :
 
-| Primitive | Utilisation dans le framework |
+| Primitive | Usage dans les frameworks |
 |---|---|
 | `find_byte` | Analyseur d’en-têtes HTTP/1.1 — trouver `\r\n`, `:`, `;` |
 | `find_any_of` | JSON — trouver tout caractère structurel (`{`, `}`, `[`, `]`, `,`, `:`, `"`) |
-| `find_header_terminator` | Détection de fin d’en-têtes HTTP (appel unique) |
+| `find_header_terminator` | Détection de fin d’en-têtes HTTP (en un seul appel) |
 | `find_subslice` | Correspondance de préfixe de routeur, recherche de chemin dans un tampon |
 | `is_valid_utf8` | Décodage de texte à la frontière réseau |
 | `skip_whitespace` | Pré-passe d’analyseur JSON |
@@ -375,18 +388,15 @@ Cas d’usage :
 
 ## Statut d’implémentation {#implementation-status}
 
-| Couche | État |
-|---|---|
-| Types `Vec<T, N>` / `Mask<N>` | Déclarés avec les opérations publiques de vecteur et de masque (`lanes: [T; N]` / `lanes: [Bool; N]`) |
-| Blocs `implement` de `SimdElement` pour toutes les primitives entières/flottantes | Implémenté |
-| Déclarations `@intrinsic("simd_*")` | Déclarées, y compris `simd_cmp_lt`/`le`/`gt`/`ge`/`eq`/`ne` |
-| **Abaissement du backend LLVM vers les opérations vectorielles `<N x T>`** | **Repli scalaire mono-voie** — `SimdExtended` s’abaisse en opérations scalaires `f64` car le format binaire VBC ne transporte ni le type d’élément `T` ni le nombre de voies `N` ; les écritures vectorielles multi-voies interrompent l’exécution plutôt que d’ignorer silencieusement l’écriture |
-| Aiguillage à l’exécution par fonctionnalités CPU `@multiversion` | Non implémenté (attribut analysé uniquement ; corps unique écrit compilé) |
-| Repli SWAR pour les cibles sans SIMD | Non implémenté (boucles scalaires sur octets dans `core.simd.bytes`) |
-| Assistants de balayage d’octets de haut niveau (`core.simd.bytes`) | Implémentés avec des boucles scalaires portables |
+| Couche | Statut / État | Suite de tests |
+|---|---|---|
+| `core.simd` (`Vec<T, N>`, `Mask<N>`, `SimdElement`) | `unverified` — déclaré avec opérations publiques de vecteurs et de masques ; le backend LLVM abaisse actuellement `SimdExtended` via un repli scalaire à voie unique | — |
+| `core.simd.gpu` | `regression-only` — types algébriques de données pures, fabriques de configuration et déclarations d’intrinsèques de périphérique | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
+| `core.simd.bytes` (Anneau 2) | `stable` — balayages d’octets scalaires portables, validation UTF-8, CRC-32C, utilitaires Base64/Hex | [`core-tests/simd/bytes`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/bytes) |
+| Dispatch de fonctionnalités CPU à l’exécution `@multiversion` | Non implémenté — analysé et conservé sur les déclarations ; unique corps écrit compilé | — |
 
 ## Références croisées {#cross-references}
 
-- **[math → tensor](/fr/docs/stdlib/math)** — opérations tensorielles bâties sur SIMD/GPU.
-- **[intrinsics → simd / gpu / lowlevel](/fr/docs/stdlib/intrinsics)** — les fonctions intrinsèques de plus bas niveau.
+- **[math → tenseur](/fr/docs/stdlib/math)** — opérations tensorielles bâties sur SIMD/GPU.
+- **[intrinsics → simd / gpu / bas niveau](/fr/docs/stdlib/intrinsics)** — les fonctions intrinsèques de niveau inférieur.
 - **[Langage → attributs](/fr/docs/language/attributes)** — `@multiversion`, `@vectorize`, `@kernel`.

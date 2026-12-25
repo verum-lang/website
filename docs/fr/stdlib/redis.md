@@ -1,242 +1,321 @@
 ---
 sidebar_position: 22
 title: redis
-description: "Sous-système Redis polyvalent — client RESP3 + commandes + pub/sub + flux + transactions + scripts."
+description: "Client Redis polyvalent à l’anneau 5 — codec RESP2/RESP3, client TCP en pool avec constructeurs fluides RedisConfig, 46 commandes typées, Streams, publication Pub/Sub, transactions MULTI/EXEC et scripts Lua."
 status: regression-only
 locale: "fr"
 canonicalId: "stdlib/redis"
-canonicalSha256: "d35cd1e5e28c14c7"
+canonicalSha256: "f37a04cbb98100be"
 slug: "/fr/docs/stdlib/redis"
 ---
 
-# `core.redis` — Sous-système Redis polyvalent {#core-redis-multi-purpose-redis-subsystem}
+# `core.redis` — Client Redis polyvalent {#core-redis-multi-purpose-redis-client}
 
-Le client Redis envoie des commandes RESP2 et RESP3 sur TCP. La bibliothèque
-standard fournit des assistants de commandes pour les caches, pub/sub, les flux, les transactions
-et les scripts.
+`core.redis` est un client Redis polyvalent à l’**Anneau 5 (domaine)** parlant RESP3 (avec repli automatique sur RESP2) sur TCP (`core.net.tcp`). Il associe un pool de connexions borné par sémaphore à des enveloppes typées pour les chaînes, les clés/TTL, les listes, les tables de hachage, les ensembles, les ensembles triés, les flux (Streams), la publication Pub/Sub, les transactions `MULTI`/`EXEC` en pipeline et l’exécution de scripts Lua côté serveur.
 
-## Composition architecturale {#architectural-composition}
+**Quand choisir `core.redis` plutôt que `core.cache` :**
 
-Le module de protocole encode les commandes et décode les réponses. Le client utilise
-un sémaphore pour limiter les requêtes concurrentes et un pool de connexions TCP inactives.
-Chaque commande ou pipeline détient un permis jusqu’à sa réponse finale. Une défaillance de lecture,
-d’écriture ou de décodage sur la socket écarte la connexion et libère son permis.
-La requête suivante peut ouvrir une nouvelle connexion.
+- Utilisez [`core.cache`](/fr/docs/stdlib/cache) (adossé à `RedisCacheAdapter`) lorsque le code applicatif n’a besoin que d’un cache clé-valeur indépendant du backend avec TTL et compteurs.
+- Utilisez `core.redis` directement (ou empruntez `&RedisClient` via `RedisCacheAdapter.client()`) pour les pipelines, les flux, les groupes de consommateurs, les tables de hachage, les ensembles, les ensembles triés, `SCAN`, `MULTI`/`EXEC`, `PUBLISH` ou Lua `EVAL`/`EVALSHA`.
 
-**Se compose avec** les sous-systèmes inférieurs de la stdlib :
-
-| Dépendance | Ce qu’elle fournit |
-|---|---|
-| `core.net.tcp` | Transport |
-| `core.async` | Concurrence |
-| `core.sync.{rwlock, semaphore}` | Primitives de pool |
-
-Zéro nouvelle primitive bas niveau — chaque aspect protocolaire délègue
-au sous-système canonique.
-
-## Organisation {#layout}
-
-| Fichier | Contenu |
-|---|---|
-| `protocol.vr` | Cadrage RESP2 / RESP3 (`RespValue`, `RespError`, `encode`, `decode`) |
-| `client.vr` | `RedisClient`, `RedisConfig`, `RedisError`, `connect`, `connect_url`, `exec`, `exec_bytes`, `exec_pipeline` |
-| `commands.vr` | Enveloppes typées pour l’ensemble de commandes courant |
-| `pubsub.vr` | `PubSubMessage`, `publish` + boucles d’abonnement |
-| `transaction.vr` | `TxResult`, scripts MULTI/EXEC |
-| `stream.vr` | `StreamEntry`, `xadd` / `xrange` / `xread` / `xreadgroup` / `xack` / `xgroup_create` |
-| `script.vr` | `script_load`, `eval`, `evalsha`, `script_exists`, `script_flush` |
-
-## Modèle du protocole RESP {#resp-protocol-model}
+## Prise en main rapide {#quick-start}
 
 ```verum
-// RESP3, pas RESP2 : seize branches, et la nullité est sa propre variante
-// plutôt qu’un `Maybe` à l’intérieur de la charge utile.
-public type RespValue is
-    | SimpleString(Text)                  // "+OK"
-    | Error_(Text)                        // "-ERR msg"  (_ final)
-    | Integer(Int)                        // ":42"
-    | BulkString(List<Byte>)              // "$N\r\n..."
-    | NullBulk                            // "$-1"
-    | NullArray                           // "*-1"
-    | Array(List<RespValue>)              // "*N\r\n..."
-    | Boolean(Bool)                       // "#t" / "#f"
-    | Double(Float)                       // ","
-    | BigNumber(Text)                     // "("
-    | BulkError { code: Text, message: Text }
-    | VerbatimString { format: Text, content: Text }
-    | MapValue(List<(RespValue, RespValue)>)
-    | SetValue(List<RespValue>)
-    | Push(List<RespValue>)               // hors bande, pub/sub
-    | Nil_;
+mount core.redis.{
+    RedisConfig, RedisError, connect, exec_pipeline, redis_config_default,
+};
+mount core.redis.commands as cmd;
 
-public type RespError is
-    | UnexpectedEof
-    | InvalidPrefix(Byte)                 // transporte l’octet fautif
-    | InvalidUtf8(Text)
-    | InvalidInteger(Text)
-    | InvalidBulkLength(Int)
-    | InvalidArrayLength(Int)
-    | TooDeep  { depth: Int, limit: Int }
-    | TooLarge { size: Int, limit: Int };
+async fn counter_and_pipeline() -> Result<Int, RedisError> {
+    let cfg: RedisConfig = redis_config_default()
+        .with_address("127.0.0.1:6379")
+        .with_db(0)
+        .with_pool_size(16)
+        .with_client_name("orders-worker");
+
+    let client = connect(cfg).await?;
+    cmd.ping(&client).await?;
+
+    cmd.set_ex(&client, &"session:1", "ready".as_bytes(), 60).await?;
+    let val = cmd.get_text(&client, &"session:1").await?;
+    assert_eq(val, Maybe.Some("ready"));
+
+    // Envoi de plusieurs commandes en un seul aller-retour sur une connexion du pool.
+    let batch: List<List<Text>> = [
+        ["INCRBY", "quota:1", "5"],
+        ["TTL", "session:1"],
+    ];
+    let _replies = exec_pipeline(&client, &batch).await?;
+    cmd.incr(&client, &"quota:1").await
+}
 ```
 
-`RespValue` implémente `PartialEq`. Deux réponses sont égales lorsque leurs variantes correspondent et que leurs charges utiles sont égales. Les tableaux, ensembles et tables comparent leurs entrées stockées dans l’ordre. Un `Double` contenant NaN est différent de lui-même, y compris à l’intérieur de réponses imbriquées.
+## Organisation des modules {#module-layout}
 
-Deux noms portent un souligné final — `Error_` et `Nil_` — parce que
-les formes nues entrent en collision avec le prélude.
+| Module | Contenu |
+| --- | --- |
+| `core.redis` | Réexportations racine : `RedisClient`, `RedisConfig`, `RedisError`, `redis_config_default`, `connect`, `connect_url`, `exec`, `exec_bytes`, `exec_pipeline`, `RespValue`, `RespError`, `PubSubMessage`, `publish`, `TxResult`, `transaction_run`, `StreamEntry`, `xadd`, `xrange`, `xread`, `xreadgroup`, `xack`, `xgroup_create`, `script_load`, `eval`, `evalsha`, `script_exists`, `script_flush`. |
+| `core.redis.protocol` | Codec filaire RESP2/RESP3 : `RespValue`, `RespError`, `encode`, `encode_command`, `encode_command_text`, `Cursor`, `cursor_new`, `decode`. |
+| `core.redis.client` | Client TCP en pool, `RedisConfig` + constructeurs fluides, `RedisError`, `connect`, `connect_url`, `exec`, `exec_bytes`, `exec_pipeline`. |
+| `core.redis.commands` | 46 enveloppes de commandes `async` typées couvrant chaînes, clés/TTL, listes, tables de hachage, ensembles, ensembles triés et administration serveur. |
+| `core.redis.stream` | `StreamEntry` (avec accesseurs `id()` / `fields()`), `xadd`, `xrange`, `xread`, `xreadgroup`, `xack`, `xgroup_create`. |
+| `core.redis.pubsub` | Type algébrique `PubSubMessage` et `publish`. |
+| `core.redis.transaction` | `TxResult` et `run_simple` (réexporté à la racine sous `transaction_run`). |
+| `core.redis.script` | `script_load`, `eval`, `evalsha`, `script_exists`, `script_flush`. |
 
-La nullité est une variante, pas un `Maybe` dans la charge utile : `NullBulk` et
-`NullArray` sont distincts d’un `BulkString` ou d’un `Array` vide, une
-distinction que fait Redis et qu’un `Maybe<List<Byte>>` aplatirait.
+## Configuration du client et pool de connexions {#client-configuration-and-connection-pool}
 
-Chaque erreur d’analyse nomme ce qu’elle a observé. `InvalidPrefix` transporte l’octet,
-`TooDeep` et `TooLarge` transportent à la fois la valeur et la limite — ainsi un
-appelant signale la défaillance sans relire la trame. Il n’y a pas de
-variante fourre-tout `InvalidFrame` ni de `IntegerOverflow`.
+`RedisConfig` stocke tous ses champs de manière privée et dérive `Clone` et `Debug`. Partez de `redis_config_default()` (connexion à `127.0.0.1:6379`, base de données `0`, `pool_size = 16`, `command_timeout_ms = 5_000`, `connect_timeout_ms = 5_000`, `tls = false`, `cluster_mode = false`, `max_redirects = 6`) et chaînez les constructeurs fluides `with_*` :
 
-Le décodeur est sûr pour les données binaires : `BulkString` détient `List<Byte>` et
-préserve les charges utiles non UTF-8 octet pour octet. La conversion UTF-8 intervient à
-la frontière de commande de la couche supérieure.
+| Constructeur / Méthode | Signature | Notes |
+| --- | --- | --- |
+| `redis_config_default` | `fn redis_config_default() -> RedisConfig` | Configuration canonique par défaut sur nœud unique. |
+| `with_address` | `fn with_address(mut self, address: Text) -> RedisConfig` | Définit le point de terminaison `"host:port"`. |
+| `with_username` | `fn with_username(mut self, username: Text) -> RedisConfig` | Nom d’utilisateur ACL Redis 6+ optionnel. |
+| `with_password` | `fn with_password(mut self, password: Text) -> RedisConfig` | Mot de passe `AUTH` optionnel. |
+| `with_db` | `fn with_db(mut self, db: Int { >= 0, <= 15 }) -> RedisConfig` | Base logique sélectionnée via `SELECT` après la poignée de main. |
+| `with_pool_size` | `fn with_pool_size(mut self, pool_size: Int { >= 1, <= 1024 }) -> RedisConfig` | Nombre maximal de commandes/pipelines concurrents (permis du sémaphore). |
+| `with_command_timeout_ms` | `fn with_command_timeout_ms(mut self, ms: Int { >= 1 }) -> RedisConfig` | Délai d’attente par socket en lecture et écriture en millisecondes. |
+| `with_connect_timeout_ms` | `fn with_connect_timeout_ms(mut self, ms: Int { >= 1 }) -> RedisConfig` | Budget de délai de connexion TCP en millisecondes. |
+| `with_tls` | `fn with_tls(mut self, enabled: Bool) -> RedisConfig` | Actuellement rejeté avec `RedisError.Network` avant d’ouvrir une socket (le transport TLS n’est pas encore câblé). |
+| `with_cluster_mode` | `fn with_cluster_mode(mut self, enabled: Bool) -> RedisConfig` | Remonte les réponses `MOVED` / `ASK` sous forme de `RedisError.Backend` pour gestion par l’appelant. |
+| `with_client_name` | `fn with_client_name(mut self, name: Text) -> RedisConfig` | Nom de client envoyé avec `HELLO 3 ... SETNAME`. |
+| `address` | `fn address(&self) -> &Text` | Emprunte la chaîne `"host:port"` configurée. |
 
-## `RedisClient` {#redisclient}
+### Connexion et exécution bas niveau {#connecting-and-low-level-execution}
+
+| Fonction | Signature | Comportement |
+| --- | --- | --- |
+| `connect` | `async fn connect(config: RedisConfig) -> Result<RedisClient, RedisError>` | Ouvre une connexion TCP initiale, négocie `HELLO 3` (se repliant sur `AUTH` RESP2 si `HELLO` est inconnu), sélectionne une base `db` non nulle et initialise le pool LIFO. |
+| `connect_url` | `async fn connect_url(url: &Text) -> Result<RedisClient, RedisError>` | Analyse `redis://[user[:pass]@]host:port[/db]` (`db` dans `0..=15`). `rediss://` active `tls = true` et échoue avec `RedisError.Network` avant la connexion. |
+| `exec` | `async fn exec(client: &RedisClient, args: &[Text]) -> Result<RespValue, RedisError>` | Exécute une commande à arguments textuels sur une connexion du pool. |
+| `exec_bytes` | `async fn exec_bytes(client: &RedisClient, args: &List<List<Byte>>) -> Result<RespValue, RedisError>` | Exécution binaire sûre d’une commande unique. |
+| `exec_pipeline` | `async fn exec_pipeline(client: &RedisClient, commands: &List<List<Text>>) -> Result<List<RespValue>, RedisError>` | Écrit toutes les `commands` et lit toutes les réponses dans l’ordre sur une seule connexion du pool. |
+
+Chaque appel à `exec`, `exec_bytes` ou `exec_pipeline` acquiert un permis du sémaphore pour tout son aller-retour ; en cas d’erreur d’E/S sur socket ou de décodage, la connexion est écartée au lieu d’être remise dans le pool et son permis est libéré.
+
+### `RedisError` {#rediserror}
+
+`RedisError` implémente `Display` et `Debug` : `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }` et `Backend(Text)`.
+
+## Commandes typées (`core.redis.commands`) {#typed-commands-core-redis-commands}
+
+Les 46 fonctions de commande de `core.redis.commands` sont des `pub async fn` prenant `client: &RedisClient` comme premier paramètre et renvoyant `Result<T, RedisError>`. Les mutations sûres en binaire prennent `&[Byte]` ou `&[List<Byte>]` et passent par `exec_bytes`.
+
+### Chaînes (16 fonctions) {#strings-16-functions}
+
+| Fonction | Paramètres (après `client`) | Type de retour `T` |
+| --- | --- | --- |
+| `get` | `key: &Text` | `Maybe<List<Byte>>` |
+| `get_text` | `key: &Text` | `Maybe<Text>` |
+| `set` | `key: &Text, value: &[Byte]` | `()` |
+| `set_ex` | `key: &Text, value: &[Byte], ttl_seconds: Int` | `()` |
+| `set_px` | `key: &Text, value: &[Byte], ttl_ms: Int` | `()` |
+| `set_nx` | `key: &Text, value: &[Byte]` | `Bool` |
+| `del` | `keys: &[Text]` | `Int` |
+| `exists` | `keys: &[Text]` | `Int` |
+| `incr` | `key: &Text` | `Int` |
+| `incr_by` | `key: &Text, delta: Int` | `Int` |
+| `decr` | `key: &Text` | `Int` |
+| `append` | `key: &Text, value: &[Byte]` | `Int` |
+| `strlen` | `key: &Text` | `Int` |
+| `mget` | `keys: &[Text]` | `List<Maybe<List<Byte>>>` |
+| `mset` | `pairs: &[(Text, List<Byte>)]` | `()` |
+| `getdel` | `key: &Text` | `Maybe<List<Byte>>` |
+
+### Clés et TTL (9 fonctions) {#keys-and-ttl-9-functions}
+
+| Fonction | Paramètres (après `client`) | Type de retour `T` |
+| --- | --- | --- |
+| `expire` | `key: &Text, seconds: Int` | `Bool` |
+| `pexpire` | `key: &Text, millis: Int` | `Bool` |
+| `persist` | `key: &Text` | `Bool` |
+| `ttl` | `key: &Text` | `Int` |
+| `pttl` | `key: &Text` | `Int` |
+| `type_of` | `key: &Text` | `Text` |
+| `rename` | `src: &Text, dst: &Text` | `()` |
+| `unlink` | `keys: &[Text]` | `Int` |
+| `scan` | `cursor: Int, match_pattern: Maybe<&Text>, count: Maybe<Int>` | `(Int, List<Text>)` |
+
+### Listes (6 fonctions) {#lists-6-functions}
+
+| Fonction | Paramètres (après `client`) | Type de retour `T` |
+| --- | --- | --- |
+| `lpush` | `key: &Text, values: &[List<Byte>]` | `Int` |
+| `rpush` | `key: &Text, values: &[List<Byte>]` | `Int` |
+| `lpop` | `key: &Text` | `Maybe<List<Byte>>` |
+| `rpop` | `key: &Text` | `Maybe<List<Byte>>` |
+| `lrange` | `key: &Text, start: Int, stop: Int` | `List<List<Byte>>` |
+| `llen` | `key: &Text` | `Int` |
+
+### Tables de hachage (5 fonctions) {#hashes-5-functions}
+
+| Fonction | Paramètres (après `client`) | Type de retour `T` |
+| --- | --- | --- |
+| `hset` | `key: &Text, field: &Text, value: &[Byte]` | `Int` |
+| `hget` | `key: &Text, field: &Text` | `Maybe<List<Byte>>` |
+| `hdel` | `key: &Text, fields: &[Text]` | `Int` |
+| `hgetall` | `key: &Text` | `Map<Text, List<Byte>>` |
+| `hincr_by` | `key: &Text, field: &Text, delta: Int` | `Int` |
+
+### Ensembles (4 fonctions) {#sets-4-functions}
+
+| Fonction | Paramètres (après `client`) | Type de retour `T` |
+| --- | --- | --- |
+| `sadd` | `key: &Text, members: &[List<Byte>]` | `Int` |
+| `srem` | `key: &Text, members: &[List<Byte>]` | `Int` |
+| `smembers` | `key: &Text` | `List<List<Byte>>` |
+| `sismember` | `key: &Text, member: &[Byte]` | `Bool` |
+
+### Ensembles triés (3 fonctions) {#sorted-sets-3-functions}
+
+| Fonction | Paramètres (après `client`) | Type de retour `T` |
+| --- | --- | --- |
+| `zadd` | `key: &Text, member: &[Byte], score: Float` | `Int` |
+| `zrange` | `key: &Text, start: Int, stop: Int` | `List<List<Byte>>` |
+| `zscore` | `key: &Text, member: &[Byte]` | `Maybe<Float>` |
+
+### Serveur et administration (3 fonctions) {#server-and-admin-3-functions}
+
+| Fonction | Paramètres (après `client`) | Type de retour `T` |
+| --- | --- | --- |
+| `ping` | *(aucun)* | `()` |
+| `flushdb` | *(aucun)* | `()` |
+| `dbsize` | *(aucun)* | `Int` |
+
+## Flux Redis (`core.redis.stream`) {#redis-streams-core-redis-stream}
+
+`StreamEntry` dérive `Eq`, `Clone` et `Debug`, garde ses champs `id` et `fields` privés et expose des accesseurs en lecture seule :
+
+- `entry.id(&self) -> &Text` — identifiant de flux attribué par le serveur (par exemple `"1700000000000-0"`).
+- `entry.fields(&self) -> &List<(Text, List<Byte>)>` — paires champ/valeur dans l’ordre d’insertion.
+
+| Fonction | Signature exacte | Description |
+| --- | --- | --- |
+| `xadd` | `async fn xadd(client: &RedisClient, stream: &Text, id: &Text, fields: &[(Text, List<Byte>)]) -> Result<Text, RedisError>` | Ajoute une entrée ; passez `id = &"*"` pour des identifiants générés par le serveur. |
+| `xrange` | `async fn xrange(client: &RedisClient, stream: &Text, start: &Text, end: &Text, count: Maybe<Int>) -> Result<List<StreamEntry>, RedisError>` | Lit les entrées historiques entre `start` et `end` (par exemple `"-"` à `"+"`). |
+| `xread` | `async fn xread(client: &RedisClient, streams: &[(Text, Text)], count: Maybe<Int>, block_ms: Maybe<Int>) -> Result<List<(Text, List<StreamEntry>)>, RedisError>` | Lit une ou plusieurs paires `(stream_name, last_id)` ; renvoie une liste vide en cas d’expiration ou de réponse nulle. |
+| `xgroup_create` | `async fn xgroup_create(client: &RedisClient, stream: &Text, group: &Text, start_id: &Text, mkstream: Bool) -> Result<(), RedisError>` | Crée un groupe de consommateurs, en créant optionnellement le flux (`MKSTREAM`). |
+| `xreadgroup` | `async fn xreadgroup(client: &RedisClient, group: &Text, consumer: &Text, streams: &[(Text, Text)], count: Maybe<Int>, block_ms: Maybe<Int>) -> Result<List<(Text, List<StreamEntry>)>, RedisError>` | Consomme des entrées `(stream_name, id_or_">")` en tant que `consumer` dans `group`. |
+| `xack` | `async fn xack(client: &RedisClient, stream: &Text, group: &Text, ids: &[Text]) -> Result<Int, RedisError>` | Acquitte les identifiants d’entrées traitées ; renvoie le nombre acquitté. |
+
+### Exemple de groupe de consommateurs sur Streams {#streams-consumer-group-example}
 
 ```verum
-public type RedisConfig is {
-    address:            Text,               // "host:port", un seul champ
-    username:           Maybe<Text>,
-    password:           Maybe<Text>,
-    db:                 Int { >= 0, <= 15 },
-    pool_size:          Int { >= 1, <= 1024 },
-    command_timeout_ms: Int { >= 1 },
-    connect_timeout_ms: Int { >= 1 },
-    tls:                Bool,
-    cluster_mode:       Bool,
-    max_redirects:      Int { >= 1, <= 32 },
-    client_name:        Maybe<Text>,
+mount core.redis.{
+    RedisClient, RedisError, xack, xadd, xgroup_create, xreadgroup,
 };
 
-public async fn connect(config: RedisConfig) -> Result<RedisClient, RedisError>;
-public async fn connect_url(url: &Text) -> Result<RedisClient, RedisError>;
-public fn redis_config_default() -> RedisConfig;
+async fn process_one_event(client: &RedisClient) -> Result<(), RedisError> {
+    xgroup_create(client, &"events", &"workers", &"0", true).await?;
+
+    let fields: List<(Text, List<Byte>)> = [
+        ("kind", "order.created".as_bytes().to_list()),
+        ("order_id", "42".as_bytes().to_list()),
+    ];
+    let _msg_id = xadd(client, &"events", &"*", fields.as_slice()).await?;
+
+    let streams: List<(Text, Text)> = [("events", ">")];
+    let batches = xreadgroup(
+        client, &"workers", &"worker-1", streams.as_slice(),
+        Maybe.Some(10), Maybe.Some(1000),
+    ).await?;
+
+    let mut ack_ids: List<Text> = List.new();
+    for (_stream, entries) in batches.iter() {
+        for entry in entries.iter() {
+            assert(!entry.fields().is_empty());
+            ack_ids.push(entry.id().clone());
+        }
+    }
+    let _ = xack(client, &"events", &"workers", ack_ids.as_slice()).await?;
+    Result.Ok(())
+}
 ```
 
-`connect_timeout_ms` fournit un unique budget de connexion sur l’ensemble des points de terminaison
-résolus. `command_timeout_ms` définit individuellement les délais d’expiration en lecture et en écriture
-de la socket bloquante. Un pipeline peut s’étendre sur plusieurs lectures.
+## Pub/Sub (`core.redis.pubsub`) {#pub-sub-core-redis-pubsub}
 
-Utilisez `redis://` pour le transport TCP. Une URL `rediss://` ou `tls = true`
-renvoie une erreur réseau avant que le client n’ouvre de socket ou ne transmette
-d’identifiants. Le client négocie RESP3 avec `HELLO 3`. Un serveur signalant
-que `HELLO` est une commande inconnue déclenche l’authentification RESP2. Un
-refus d’authentification est renvoyé à l’appelant.
-
-Lorsque `cluster_mode` est activé, `exec` signale une réponse `MOVED` ou `ASK` du serveur
-sous la forme `RedisError.Backend`. L’appelant décide s’il doit la suivre.
-Un `RedisError.RedirectLoop` transporte le compteur public `hops`. Un
-`RedisError.TypeMismatch` transporte les noms de types publics `expected` et `found`.
-La configuration par défaut se connecte à `127.0.0.1:6379`, sélectionne la base de données
-0 et autorise 16 commandes concurrentes. Les deux paramètres de délai d’expiration valent par défaut
-5000 millisecondes.
-
-## Surface d’exécution des commandes {#command-execution-surface}
-
-| Fonction | Rôle |
-|---|---|
-| `exec(client, args)` | Arguments textuels et une réponse `RespValue` décodée |
-| `exec_bytes(client, args)` | Arguments binaires sous forme de `List<List<Byte>>` et une réponse `RespValue` décodée |
-| `exec_pipeline(client, batches)` | Réponses `List<RespValue>` ordonnées sur une même connexion du pool |
-
-Les enveloppes typées de `commands.vr` constituent le point d’entrée
-recommandé — elles encapsulent le formatage des arguments et l’analyse des réponses pour
-l’ensemble de commandes courant (`GET`, `SET`, `INCR`, `LPUSH`, `ZADD`,
-etc.). Ne descendez vers `exec` brut que lorsque vous avez besoin d’une commande pas
-encore enveloppée ou d’une forme de réponse non standard.
-
-## Flux (file d’événements) {#streams-event-queue}
+`core.redis.pubsub` définit le type somme `PubSubMessage` et la fonction `publish` :
 
 ```verum
-public type StreamEntry is { id: Text, fields: List<(Text, List<Byte>)> };
-```
-
-| fonction | paramètres | retour |
-|---|---|---|
-| `xadd` | `client, key, entry` | `Result<Text, RedisError>` |
-| `xrange` | `client, key, start, end` | `Result<List<StreamEntry>, RedisError>` |
-| `xread` | `client, keys, last_ids, count, block_ms` | `Result<Map<Text, List<StreamEntry>>, RedisError>` |
-| `xreadgroup` | `client, group, consumer, keys, ids, count, block_ms` | `Result<Map<Text, List<StreamEntry>>, RedisError>` |
-| `xack` | `client, key, group, ids` | `Result<Int, RedisError>` |
-| `xgroup_create` | `client, key, group, start_id, mkstream` | `Result<(), RedisError>` |
-
-
-La sémantique des flux correspond à Redis 5+ : journal en ajout seul indexé par flux,
-acquittement par groupe de consommateurs, option `MKSTREAM` lors de la première
-création de groupe. Les appels typés `xread` / `xreadgroup` bloquent sur la
-socket sous-jacente jusqu’à une réponse ou expiration du délai de socket. Les appelants attendent le résultat avec `await`.
-
-## Pub/Sub {#pub-sub}
-
-```verum
-// Un type somme, pas un enregistrement : le flux transporte les acquittements
-// d’abonnement/désabonnement aux côtés des charges utiles, et un consommateur doit
-// filtrer par correspondance sur ce qu’il a reçu.
+@derive(Eq, Clone, Debug)
 public type PubSubMessage is
-    | Message  { channel: Text, payload: List<Byte> }
+    | Message { channel: Text, payload: List<Byte> }
     | PMessage { pattern: Text, channel: Text, payload: List<Byte> }
-    | Subscribed    { channel: Text, total_subscriptions: Int }
-    | Unsubscribed  { channel: Text, total_subscriptions: Int }
-    | PSubscribed   { pattern: Text, total_subscriptions: Int }
+    | Subscribed { channel: Text, total_subscriptions: Int }
+    | Unsubscribed { channel: Text, total_subscriptions: Int }
+    | PSubscribed { pattern: Text, total_subscriptions: Int }
     | PUnsubscribed { pattern: Text, total_subscriptions: Int };
 
-public async fn publish(
+pub async fn publish(
     client:  &RedisClient,
     channel: &Text,
     payload: &[Byte],
 ) -> Result<Int, RedisError>;
 ```
 
-L’abonnement consomme depuis `RedisClient` via une connexion dédiée
-(séparée du pool de commandes — la sémantique pub/sub de Redis exige que
-la connexion reste en mode abonnement jusqu’à UNSUBSCRIBE).
+`publish` envoie une commande `PUBLISH` sûre en binaire et renvoie le nombre d’abonnés ayant reçu le message.
 
-## Transactions {#transactions}
+:::warning{title="Éditeur uniquement — aucune boucle d’abonné"}
+`core.redis.pubsub` n’expose actuellement que `publish` et le type `PubSubMessage`. Une boucle dédiée `Subscriber` / `SUBSCRIBE` / `PSUBSCRIBE` sur connexion dédiée n’est pas implémentée, et le client en pool `RedisClient` ignore les trames hors bande `RespValue.Push(_)` lors des lectures normales requête/réponse.
+:::
 
-`MULTI` / `EXEC` via `transaction.run_simple`, réexporté depuis
-`core.redis` sous le nom **`transaction_run`** — cet alias est ce que voit un
-`mount core.redis.{...}`. Il renvoie un `TxResult`. Pour la concurrence
-optimiste (CAS basé sur WATCH), descendez vers `exec` brut et orchestrez
-manuellement — aucune enveloppe typée n’existe.
+## Transactions (`core.redis.transaction`) {#transactions-core-redis-transaction}
 
-## Scripts (Lua) {#scripting-lua}
+`run_simple` — réexportée depuis `core.redis` sous le nom **`transaction_run`** — envoie un `WATCH` optionnel, `MULTI`, toutes les commandes mises en file et `EXEC` en un seul lot pipeliné sur une connexion du pool :
 
 ```verum
-// Les cinq fonctions sont `async`.
-public async fn script_load(client, source) -> Result<Text, RedisError>;
-public async fn eval(client, source, keys, args) -> Result<RespValue, RedisError>;
-public async fn evalsha(client, sha1, keys, args) -> Result<RespValue, RedisError>;
-public async fn script_exists(client, sha: &Text) -> Result<Bool, RedisError>;
-public async fn script_flush(client) -> Result<(), RedisError>;
+@derive(Clone, Debug)
+public type TxResult is
+    | Committed(List<RespValue>)
+    | Aborted;
+
+pub async fn run_simple(
+    client:      &RedisClient,
+    watch_keys:  &[Text],
+    queued_cmds: &List<List<Text>>,
+) -> Result<TxResult, RedisError>;
 ```
 
-Aller-retour standard SCRIPT LOAD / EVALSHA ; le SHA du script est
-renvoyé par `script_load` et consommé par `evalsha` pour le
-chemin rapide optimisé.
+Parce que `run_simple` envoie en pipeline `WATCH`, `MULTI`, les commandes et `EXEC`, il ne permet pas de lire des valeurs intermédiaires entre `WATCH` et `MULTI`. Pour les boucles interactives de type compare-and-swap, utilisez les scripts Lua (`eval` / `evalsha`) pour obtenir l’atomicité en un seul aller-retour.
+
+## Scripts Lua (`core.redis.script`) {#lua-scripting-core-redis-script}
+
+Les cinq utilitaires sont `async` et réexportés dans `core.redis` :
+
+| Fonction | Signature exacte | Description |
+| --- | --- | --- |
+| `script_load` | `async fn script_load(client: &RedisClient, source: &Text) -> Result<Text, RedisError>` | Charge un script Lua dans le cache du serveur et renvoie son condensat hexadécimal SHA-1. |
+| `eval` | `async fn eval(client: &RedisClient, source: &Text, keys: &[Text], args: &[List<Byte>]) -> Result<RespValue, RedisError>` | Évalue `source` côté serveur avec `KEYS` et des `ARGV` sûrs en binaire. |
+| `evalsha` | `async fn evalsha(client: &RedisClient, sha: &Text, keys: &[Text], args: &[List<Byte>]) -> Result<RespValue, RedisError>` | Exécute un script préalablement chargé par son condensat SHA-1. |
+| `script_exists` | `async fn script_exists(client: &RedisClient, sha: &Text) -> Result<Bool, RedisError>` | Vérifie si `sha` est présent dans le cache du serveur. |
+| `script_flush` | `async fn script_flush(client: &RedisClient) -> Result<(), RedisError>` | Vide le cache de scripts côté serveur. |
+
+## Codec filaire RESP2 / RESP3 (`core.redis.protocol`) {#resp2-resp3-wire-codec-core-redis-protocol}
+
+`core.redis.protocol` modélise les 16 formes de trames RESP2/RESP3 via `RespValue` (`@derive(PartialEq, Clone, Debug)`) : `SimpleString(Text)`, `Error_(Text)`, `Integer(Int)`, `BulkString(List<Byte>)`, `NullBulk`, `NullArray`, `Array(List<RespValue>)`, `Boolean(Bool)`, `Double(Float)`, `BigNumber(Text)`, `BulkError { code: Text, message: Text }`, `VerbatimString { format: Text, content: Text }`, `MapValue(List<(RespValue, RespValue)>)`, `SetValue(List<RespValue>)`, `Push(List<RespValue>)` et `Nil_`.
+
+`Error_` et `Nil_` portent un tiret bas final pour éviter les collisions avec le prélude. `NullBulk` (`$-1\r\n`), `NullArray` (`*-1\r\n`) et `Nil_` (`_\r\n`) restent distincts de `BulkString` / `Array` vides.
+
+- **Encodage :** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
+- **Décodage :** `cursor_new(bytes: List<Byte>) -> Cursor`, `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`, et `Cursor.remaining_bytes(&self) -> List<Byte>`. Plafonne la profondeur d’imbrication à 64 et les chaînes en bloc à 512 Mio.
+- **`RespError` (8 variantes, `Display` + `Debug`) :** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Statut {#status}
 
-| Fichier | Statut |
-|---|---|
-| `protocol.vr` | **regression-only** — cadrage RESP2 + RESP3 complet — [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) |
-| `client.vr` | Transport TCP, commandes en pool et pipelines |
-| `commands.vr` | **undocumented** — commandes courantes enveloppées ; cas rares à venir — pas encore de suite de conformité |
-| `pubsub.vr` | **unverified** — publication + boucles d’abonnement — [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) |
-| `transaction.vr` | **unverified** — MULTI/EXEC enveloppés ; CAS basé sur WATCH à venir — [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) |
-| `stream.vr` | **unverified** — surface complète XADD/XREAD/XREADGROUP/XACK — [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) |
-| `script.vr` | **undocumented** — surface complète SCRIPT LOAD/EVAL/EVALSHA — pas encore de suite de conformité |
+| Fichier | Statut | Notes |
+| --- | --- | --- |
+| `protocol.vr` | **regression-only** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) — couverture RESP3 de `RespValue`, `RespError` et du formatage. |
+| `client.vr` | **undocumented** | Transport TCP, poignée de main RESP3/RESP2, pool de connexions LIFO borné par sémaphore et pipelinage. |
+| `commands.vr` | **undocumented** | 46 enveloppes de commandes typées pour chaînes, clés, listes, tables de hachage, ensembles, ensembles triés et administration serveur. |
+| `pubsub.vr` | **unverified** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — `PubSubMessage` et `publish`. |
+| `transaction.vr` | **unverified** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` et `run_simple` pipeliné (`transaction_run`). |
+| `stream.vr` | **unverified** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — `StreamEntry`, `xadd`, `xrange`, `xread`, `xgroup_create`, `xreadgroup` et `xack`. |
+| `script.vr` | **undocumented** | `script_load`, `eval`, `evalsha`, `script_exists` et `script_flush`. |
 
-## Intégration avec `core.cache` {#integration-with-core-cache}
+## Voir aussi {#see-also}
 
-`core.cache.adapters.redis` est l’adaptateur de cache abstrait qui
-réexpose un sous-ensemble de `core.redis` via le protocole
-`CacheBackend`. Même discipline de composition que pour tout autre adaptateur —
-délègue à `core.redis` pour les aspects de niveau protocole, et n’expose
-vers le haut que des méthodes conformes à `CacheBackend`.
+- [`core.cache`](/fr/docs/stdlib/cache) — abstraction `CacheBackend` et `RedisCacheAdapter`.
+- [`core.net`](/fr/docs/stdlib/net) — transport `TcpStream` sous-jacent à `RedisClient`.
+- [`core.sync`](/fr/docs/stdlib/sync) — primitives `RwLock` et `Semaphore` soutenant le pool de connexions.
+- [`core.async`](/fr/docs/stdlib/async) — modèle d’exécution asynchrone.

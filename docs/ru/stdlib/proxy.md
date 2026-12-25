@@ -1,86 +1,131 @@
 ---
 title: "core.net.proxy — инструментарий L7-обратного прокси"
-description: "Пулы исходящих подключений, активные проверки работоспособности, балансировщики нагрузки (round-robin, случайный выбор, взвешенный метод наименьшего числа подключений), предохранители в стиле Hystrix, слои повторных попыток с бюджетами и ограничители скорости (token bucket, leaky bucket, скользящее окно). Строительные блоки для API-шлюзов и плоскостей данных сервисной сетки."
+description: "Пулы исходящих подключений, активные проверки работоспособности, балансировщики нагрузки (round-robin, случайный выбор, взвешенный метод наименьшего числа подключений), предохранители в стиле Hystrix, слои повторных попыток с бюджетами и ограничители скорости (token bucket, leaky bucket, скользящее окно)."
 status: partial
+status_detail: "Наборы тестов зонтичного модуля, балансировщика нагрузки, ограничителя скорости и пула апстримов имеют только регрессионное покрытие в интерпретаторе (regression-only); наборы предохранителя, проверок работоспособности и повторных попыток имеют частичное покрытие в ожидании фикстур живых часов и апстрим-транспорта."
 locale: "ru"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "122d11e494cfe518"
+canonicalSha256: "2c100717561bc111"
 slug: "/ru/docs/stdlib/proxy"
 ---
 
-# `core.net.proxy` — инструментарий обратного прокси {#core-net-proxy-reverse-proxy-toolkit}
+# `core.net.proxy` — инструментарий L7-обратного прокси {#core-net-proxy-l7-reverse-proxy-toolkit}
 
-`core.net.proxy` — это половина *компонуемого промежуточного ПО (middleware)* стека
-обратного прокси Verum. Там, где `core.net.weft` предоставляет полный серверный
-фреймворк (маршрутизацию, конвейер middleware, типы запросов/ответов,
-управление аренами), `core.net.proxy` предоставляет отдельные примитивы
-отказоустойчивости, встречающиеся в каждом промышленном прокси: пулы апстримов,
-проверки работоспособности, балансировщики нагрузки, предохранители (circuit breakers), слои повторных попыток и
-ограничители скорости.
+`core.net.proxy` — это половина компонуемой отказоустойчивости стека
+обратного прокси Verum (**Кольцо 5 — `domain`** в `core/rings.toml`). Там, где
+[`core.net.weft`](/ru/docs/stdlib/net/weft/overview) предоставляет HTTP-серверный
+фреймворк (маршрутизацию, конвейер middleware, типы запросов/ответов, управление
+соединениями), `core.net.proxy` предоставляет строительные блоки
+отказоустойчивости, необходимые API-шлюзам и плоскостям данных сервисной сетки:
+пулы апстримов, активные проверки работоспособности, балансировщики нагрузки,
+предохранители (circuit breakers), слои повторных попыток с бюджетами и
+автономные ограничители скорости.
 
-Каждый модуль можно использовать автономно — предохранитель может оборачивать
-драйвер базы данных, ограничитель скорости может индексироваться по аутентифицированному пользователю — но
-все они чисто компонуются внутри конвейера Weft middleware через
-общие протоколы `Layer` / `Handler`.
+Каждый примитив можно использовать отдельно — например, обернуть клиент бэкенда
+слоем `CircuitBreakerLayer` или ограничить квоты на вызывающего с помощью
+`TokenBucket` — а типы слоёв компонуются напрямую внутри стека middleware Weft
+через `core.net.weft.service.{Layer, ServiceBuilder}`.
 
-## Обоснование дизайна {#design-rationale}
+## Структура модулей {#module-layout}
 
-Разбиение на шесть строительных блоков (ограничение скорости, повторные попытки, таймаут,
-пул апстримов, проверка работоспособности, предохранитель) — это сходящаяся
-форма, к которой приходит каждый промышленный L7-прокси: Envoy, HAProxy и
-Pingora предоставляют один и тот же набор под разными именами. Единый
-словарь (состояния, пороги, бюджеты) делает компоненты прокси Verum
-взаимозаменяемыми на операционном уровне:
-инженеры эксплуатации, знакомые с регламентами Envoy, могут управлять стеком Verum
-без переучивания концепций.
+| Подмодуль | Путь подключения (`mount`) | Ключевые типы и роль |
+| --- | --- | --- |
+| Пул апстримов | `core.net.proxy.upstream_pool` | `Upstream`, `UpstreamPool`, `ConnectionLease` — переиспользование простаивающих TCP-соединений по источнику |
+| Проверки работоспособности | `core.net.proxy.health_check` | `ProxyHealthStatus`, `HealthCheck`, `HealthProbe`, `ActiveHealthChecker`, `HealthCheckError` |
+| Балансировщик нагрузки | `core.net.proxy.loadbalancer` | `LoadBalancer` (`RoundRobin`, `Random`, `WeightedLeastConn`), `UpstreamEntry`, `LbPool` |
+| Предохранитель | `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer`, `CircuitBreakerHandler` — трёхсостоянийный размыкатель при сбоях |
+| Повторные попытки | `core.net.proxy.retry` | `RetryLayer`, `RetryHandler`, `RetryBudget`, `NonIdempotentPolicy` |
+| Ограничение скорости | `core.net.proxy.rate_limit` | `RateLimiter`, `RateDecision`, `TokenBucket`, `LeakyBucket`, `SlidingWindow`, `KeyedRateLimiter` |
 
-## Структура модуля {#module-layout}
+## Пул исходящих подключений (`upstream_pool`) {#upstream-connection-pool-upstreampool}
 
-| Подмодуль | Назначение |
-|-----------|------------|
-| `core.net.proxy.upstream_pool` | `Upstream`, `UpstreamPool`, `ConnectionLease` — переиспользование TCP по источникам |
-| `core.net.proxy.health_check` | `ProxyHealthStatus`, `HealthProbe`, `ActiveHealthChecker` — результаты проверок и переходы состояния |
-| `core.net.proxy.loadbalancer` | `LoadBalancer` (RoundRobin / Random / WeightedLeastConn), `UpstreamEntry` |
-| `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer` — трёхсостоянный конечный автомат в стиле Hystrix |
-| `core.net.proxy.retry` | `RetryLayer`, `RetryBudget` — экспоненциальная задержка с глобальным бюджетом |
-| `core.net.proxy.rate_limit` | Протокол `RateLimiter` + `TokenBucket` / `LeakyBucket` / `SlidingWindow` |
+`Upstream` идентифицирует источник по кортежу `(scheme, host, port)` вместе с
+опциональным человекочитаемым `name` и весом планирования `weight` (по
+умолчанию `1`). `PartialEq` сравнивает `(scheme, host, port)`, поэтому изменение
+`name` или `weight` не меняет ключ пула.
 
-## `Upstream` + пул {#upstream-pool}
-
-`Upstream` идентифицирует источник по схеме, хосту и порту. Его метка и вес могут меняться без изменения ключа пула подключений. `UpstreamPool.acquire` открывает TCP-поток либо выдаёт свободный неактивный поток для этого источника. Возвращённый `ConnectionLease` монопольно владеет потоком до освобождения.
+`UpstreamPool.acquire(&upstream)` выдаёт свободный простаивающий поток TCP для
+этого источника либо асинхронно устанавливает новый `TcpStream`, освободив
+мьютекс пула. Возвращаемый аффинный `ConnectionLease` единолично владеет
+потоком до уничтожения или явного закрытия.
 
 ```verum
-mount core.net.http.HttpPoolConfig;
+mount core.net.http.{HttpPoolConfig};
 mount core.net.proxy.upstream_pool.{Upstream, UpstreamPool};
 
-let origin = Upstream.new("http", "127.0.0.1", 8080);
-let pool = UpstreamPool.new(HttpPoolConfig.new().with_max_idle(20).with_max_per_host(4));
+async fn checkout_upstream() -> Result<(), Text> {
+    let origin = Upstream.new("http", "127.0.0.1", 8080)
+        .with_name("backend-a")
+        .with_weight(2);
+
+    let cfg = HttpPoolConfig.new()
+        .with_max_idle(20)
+        .with_max_per_host(4);
+    let pool = UpstreamPool.new(cfg);
+
+    let mut lease = pool.acquire(&origin).await?;
+    let _stream = lease.stream_mut();
+
+    // Уничтожение `lease` возвращает поток в пул.
+    // После ошибки протокола отбрасывайте соединение вместо возврата:
+    lease.close();
+    Result.Ok(())
+}
 ```
 
-### Освобождение потока {#releasing-a-stream}
+### Семантика удержания в пуле {#pool-retention-semantics}
 
-Уничтожение (drop) аренды делает её поток доступным для переиспользования. После ошибки приложения или протокола вызовите `lease.close()`, чтобы отбросить поток. `lease.stream_mut()` заимствует TCP-поток, пока аренда активна. Применяйте TLS отдельно, когда источнику требуется шифрованное соединение.
+- `UpstreamPool.default()` хранит до 100 простаивающих потоков всего, 10 на
+  источник и удаляет простаивающие потоки через 90 секунд (при неограниченном
+  максимальном времени жизни, когда `max_lifetime_ms <= 0`).
+- Нулевая ёмкость (`max_idle <= 0`, `max_per_host <= 0` или
+  `idle_timeout_ms <= 0`) отключает удержание.
+- Когда источник достигает своего лимита на хост, возврат соединения вытесняет
+  самый старый простаивающий поток этого источника. Когда глобальный лимит
+  исчерпан для источника, не достигшего лимита на хост, входящий поток
+  закрывается при уничтожении.
+- `acquire` отбрасывает записи, чей возраст простоя достиг `idle_timeout_ms`
+  или чей возраст с момента открытия достиг `max_lifetime_ms` (оба измеряются
+  по монотонному `Instant`).
+- `idle_count(&origin)` сообщает текущее число сохранённых простаивающих
+  потоков для этого источника. Применяйте TLS отдельно, если источнику
+  требуется шифрованный транспорт.
 
-Пул по умолчанию хранит до 100 неактивных потоков по всем источникам и по 10 на каждый источник. Нулевая ёмкость отключает удержание. Когда источник заполнен, пул заменяет самый старый неактивный поток. Когда заполнен общий лимит, освобождение потока для источника, не достигшего своего лимита, закрывает входящий поток. `idle_count(&origin)` сообщает число сохранённых записей. Выдача отбрасывает записи, чьё время простоя достигло `idle_timeout_ms` или чей возраст с момента открытия достиг настроенного максимального времени жизни. Оба возраста отсчитываются по монотонным часам. Таймаут простоя по умолчанию равен 90 секундам, а нулевое максимальное время жизни допускает неограниченный возраст.
+## Проверки работоспособности (`health_check`) {#health-checks-healthcheck}
 
-## Проверки работоспособности {#health-checks}
+`ActiveHealthChecker` объединяет `Upstream` и разделяемый `ProxyHealthStatus`
+(клонируемый через `status.clone_handle()`, чтобы балансировщики нагрузки
+наблюдали те же атомики) с политикой `HealthCheck` (`Disabled`, `Active { ... }`
+или `Passive { ... }`).
 
-`ActiveHealthChecker` связывает `Upstream` и разделяемый
-`ProxyHealthStatus` с политикой `HealthCheck`. Транспорт реализует
-асинхронный `HealthProbe.probe(&self, upstream, path, timeout_ms)`
-и возвращает `Result<Bool, HealthCheckError>`. Успешная проверка возвращает
-`Ok(true)`, неуспешный ответ возвращает `Ok(false)`, а сбой транспорта
-возвращает `Err`.
+Вызывающая сторона предоставляет транспорт, реализующий `HealthProbe`:
 
-`tick` учитывает попытку и регистрирует ответ. Ошибки транспорта он возвращает
-вызывающей стороне. Периодический цикл `run` регистрирует каждую такую ошибку как
-одну неудачную проверку и продолжает работу после настроенного интервала.
-`HealthCheck.active(period_ms, path)` использует таймаут 1 000 мс, помечает
-апстрим как неработоспособный после трёх последовательных сбоев и восстанавливает его
-после двух последовательных успехов. `stop()` запрашивает завершение цикла.
-Отключённые и пассивные политики завершаются из `run` немедленно.
+```verum
+public type HealthProbe is protocol {
+    async fn probe(
+        &self,
+        upstream: &Upstream,
+        path: &Text,
+        timeout_ms: Int,
+    ) -> Result<Bool, HealthCheckError>;
+};
+```
 
-## Балансировщики нагрузки {#load-balancers}
+- Возвращайте `Result.Ok(true)` для здорового ответа 2xx, `Result.Ok(false)` для
+  нездорового HTTP-статуса и `Result.Err(HealthCheckError)` (`Connect(Text)`,
+  `Timeout`, `InvalidResponse`) для сбоев транспортного уровня.
+- `ActiveHealthChecker.tick(&probe)` увеличивает `probes_attempted()`, выполняет
+  одну проверку, фиксирует результат через `record_outcome` и возвращает
+  транспортные ошибки вызывающей стороне.
+- `ActiveHealthChecker.run(&probe)` циклически выполняется с периодом
+  `period_ms`, трактуя транспортные ошибки как неудачные проверки, чтобы
+  временные сетевые сбои не останавливали цикл. `stop()` запрашивает плавную
+  остановку. Политики `Disabled` и `Passive` немедленно завершают `run`.
+- `HealthCheck.active(period_ms, path)` использует таймаут `1000` мс, помечает
+  апстрим как нездоровый после `3` подряд неудачных проверок и восстанавливает
+  его после `2` подряд успешных.
+
+## Балансировка нагрузки (`loadbalancer`) {#load-balancing-loadbalancer}
 
 ```verum
 public type LoadBalancer is
@@ -95,195 +140,234 @@ public type UpstreamEntry is {
 };
 ```
 
-| Политика | Когда использовать |
-|----------|--------------------|
-| `RoundRobin` | Равномерная нагрузка, однородные апстримы — самый простой вариант |
-| `Random` | Перекошенная нагрузка; позволяет избежать затрат на координацию и эффекта «грохочущего стада» вокруг счётчика «следующий» |
-| `WeightedLeastConn` | Смешанная пропускная способность; выбирает `argmin(in_flight / weight)` — выбор по умолчанию в Envoy / HAProxy |
+| Политика | Правило выбора | Когда применять |
+| --- | --- | --- |
+| `RoundRobin` | Атомарный курсор по модулю размера пула, поиск первого здорового узла | Равномерная нагрузка на однородные апстримы |
+| `Random` | Детерминированное смещение от переданного вызывающей стороной `req_salt`, поиск здорового узла | Неравномерная нагрузка без конкуренции за общий курсор |
+| `WeightedLeastConn` | Минимизирует `(in_flight * 1000) / max(weight, 1)` среди здоровых узлов | Парки серверов разной мощности или переменная задержка запросов |
 
-`LbPool.pick(request_salt)` возвращает индекс выбранной записи как `Maybe<Int>`.
-Пустой пул или пул без работоспособных записей возвращает `Maybe.None`.
-`entry(index)` заимствует соответствующую запись и возвращает `Maybe.None` при
-отрицательном или выходящем за границы индексе. Вызывайте `mark_acquire()` при назначении
-запроса и `mark_release()` по его завершении. Взвешенный метод наименьшего числа подключений
-трактует веса меньше единицы как единицу. В интерпретаторе пометка записи обновляет
-следующий выбор. Сборка этого пула под нативную macOS может завершиться неудачей при
-специализации разделяемых атомарных счётчиков в его конструкторе.
+`LbPool.pick(req_salt)` возвращает `Maybe<Int>` с индексом в `entries` либо
+`Maybe.None`, если пул пуст или в нём нет здоровых узлов. `LbPool.entry(index)`
+заимствует `&UpstreamEntry` (возвращая `Maybe.None` при выходе индекса за
+границы). Вызывайте `entry.mark_acquire()` при отправке запроса и
+`entry.mark_release()` при его завершении.
 
-## Предохранитель (трёхсостоянный в стиле RFC) {#circuit-breaker-rfc-shaped-three-state}
+:::note{title="Примечание о нативной специализации"}
+В интерпретаторе пометка записей обновляет последующие взвешенные выборы
+ожидаемым образом. Нативная специализация AOT на macOS для разделяемых
+атомарных счётчиков внутри `LbPool.new` в настоящее время имеет ограничение
+кодогенерации.
+:::
+
+## Предохранитель (`circuit_breaker`) {#circuit-breaker-circuitbreaker}
 
 ```mermaid
 stateDiagram-v2
     [*] --> Closed
-    Closed --> Open: consecutive_failures ≥ failure_threshold
-    Open --> HalfOpen: now - opened_at ≥ reset_timeout
-    HalfOpen --> Closed: consecutive_successes ≥ success_threshold
-    HalfOpen --> Open: любая ошибка
+    Closed --> Open: consecutive_failures >= failure_threshold
+    Open --> HalfOpen: now - opened_at >= reset_timeout_ms
+    HalfOpen --> Closed: probe succeeds
+    HalfOpen --> Open: failure count reaches threshold
 ```
 
 ```verum
 mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer};
 
 let breaker = CircuitBreakerLayer.new(
-    /* failure_threshold   */ 5,
-    /* reset_timeout_ms    */ 10_000,
-    /* success_threshold   */ 3,
+    5,       // failure_threshold
+    10_000,  // reset_timeout_ms
+    3,       // success_threshold
 );
 ```
 
 ### Классификация сбоев {#failure-classification}
 
-Предохранитель засчитывает вызов как *сбой* тогда и только тогда, когда выполнено **хотя бы одно** из условий:
+`CircuitBreakerHandler` считает вызов сбоем тогда и только тогда, когда:
 
-- Внутренний обработчик вернул `Err(_)`, И категория ошибки
-  `ErrorCategory` равна `Transient` или `Upstream` (согласно матрице повторяемости
-  спецификации сетевого фреймворка §5.6).
-- Статус ответа — `502 / 503 / 504`.
+- Внутренний обработчик вернул `Result.Err(e)`, где
+  `e.category().is_retryable()` равно `true` (`Transient` или `Upstream`), либо
+- Статус ответа равен `502`, `503` или `504`.
 
-Ответы 4xx **не** считаются сбоями — некорректный запрос клиента не должен
-срабатыванием предохранителя отключать сервис для всех остальных клиентов. Это ключевая
-идея спецификации, устраняющая класс ошибок «слепой повтор при 400 Bad Request».
+Клиентские ответы `4xx` **не** засчитываются как сбои предохранителя, чтобы
+некорректные запросы одного клиента не размыкали цепь для остальных вызывающих
+сторон. В разомкнутом состоянии запросы немедленно завершаются с ошибкой
+`WeftError.Overloaded` без обращения к внутреннему обработчику.
 
-## Слой повторных попыток с бюджетами {#retry-layer-with-budgets}
+## Слой повторных попыток с бюджетами (`retry`) {#retry-layer-with-budgets-retry}
 
 ```verum
 mount core.net.proxy.retry.{RetryLayer, RetryBudget};
-mount core.time.duration.{Duration};
 
-let budget = RetryBudget.new(/* ceiling retries/sec */ 100);
-// `new` принимает ТОЛЬКО лимит попыток; задержка и бюджет задаются шагами
-// строителя (builder), а не аргументами конструктора.
+let budget = RetryBudget.new(100);  // потолок повторов за окно пополнения
+// RetryLayer.new принимает только max_attempts; задержка и бюджет задаются строителями.
 let retry = RetryLayer.new(3)
-    .with_backoff(25, 1000)
-    .with_budget(budget.clone());
+    .with_backoff(25, 1_000)
+    .with_budget(budget);
 ```
 
-Экспоненциальная задержка: *i*-й повтор ждёт `2^i × backoff_base_ms`,
-с ограничением сверху `backoff_max_ms`. Опциональный `RetryBudget` — это разделяемое
-ведро токенов, предотвращающее *штормы повторов*: когда деградировал каждый апстрим,
-повторы лишь усиливают отказ. Типичная конфигурация —
-запас в 10% от текущего RPS; бюджет периодически пополняется через `refill` в
-задаче таймера.
+- **Экспоненциальная задержка**: попытка *i* (начиная с `1` для первого
+  повтора) ждёт `2^i * backoff_base_ms`, ограничиваясь сверху `backoff_max_ms`
+  (по умолчанию: база `50` мс, максимум `5_000` мс).
+- **Бюджет повторных попыток**: `RetryBudget` использует разделяемый атомарный
+  счётчик (`try_consume` / `refill`), чтобы сбой всего парка сервисов не
+  спровоцировал шторм повторов. Настройте периодическую задачу таймера для
+  вызова `budget.refill()`. Если бюджет исчерпан до ожидания перед повтором,
+  слой немедленно возвращает последнюю ошибку апстрима
+  (`WeftError.UpstreamIo("upstream 503")` для HTTP 503 или
+  `WeftError.Overloaded`, если ошибка не была зафиксирована).
+- **Идемпотентность**: по умолчанию (`NonIdempotentPolicy.Disabled`)
+  повторяются только идемпотентные методы HTTP (`Method.is_idempotent()`);
+  неидемпотентные методы вроде `POST` пересылаются однократно. Включите
+  повторы по ключу идемпотентности через `.with_idempotency_key_retry()`
+  (проверяет `idempotency-key`) или `.with_idempotency_header(name)`.
 
-### Допустимость повторов {#retryability}
-
-По умолчанию слой пересылает неидемпотентный запрос, такой как POST, один раз и
-возвращает ответ апстрима, включая статус и тело.
-Для идемпотентного запроса, такого как GET, коды HTTP 502, 503 и 504, а также ошибки в
-категориях `Transient` или `Upstream` подходят для повторной попытки.
-Слой проверяет общий бюджет перед ожиданием задержки. Если бюджет
-исчерпан, он возвращает последнюю ошибку апстрима. Для HTTP 503 этой ошибкой является
-`WeftError.UpstreamIo("upstream 503")`. Успешный повтор возвращает новый
-ответ апстрима.
-
-## Ограничение скорости {#rate-limiting}
+## Ограничение скорости (`rate_limit`) {#rate-limiting-ratelimit}
 
 ```verum
 public type RateDecision is
       Admit
-    | NotNow(Duration);  // retry-after для ответов 429
+    | NotNow(Duration);
 
 public type RateLimiter is protocol {
     fn try_admit(&mut self, cost: UInt64, now: Instant) -> RateDecision;
 };
 ```
 
-Три классических алгоритма, каждый из которых реализует протокол `RateLimiter`:
+`core.net.proxy.rate_limit` предоставляет три алгоритма ограничения скорости с
+единоличным владением (`&mut self`) на целочисленной микросекундной арифметике:
 
-| Ограничитель | Семантика | Сценарий применения |
-|--------------|-----------|---------------------|
-| `TokenBucket` | Ёмкость *C*, скорость пополнения *R* — допускает всплески до *C*, долгосрочная скорость *R* | Справедливые лимиты с допустимыми всплесками (API-ключи) |
-| `LeakyBucket` | Слив с фиксированной скоростью через очередь ёмкости *C* — сглаживает выход ровно до *R* req/s | Шейпинг исходящего трафика, выравнивание внешней нагрузки |
-| `SlidingWindow` | *N* событий за последние *W* секунд со сглаженным переходом окна | Строгие квоты «*N* в минуту» без всплесков |
-
-Параметр `cost` позволяет вызывающей стороне тарифицировать неоднородные операции: например,
-`try_admit(cost = 10)` для тяжёлого эндпоинта позволяет одному запросу потребить
-десять токенов из того же ведра.
-
-### Ключевые ограничители {#keyed-limiters}
+| Ограничитель | Конструктор | Семантика | Сценарий применения |
+| --- | --- | --- | --- |
+| `TokenBucket` | `TokenBucket.new(capacity, rate_per_s)` | Пополняется со скоростью `rate_per_s` до `capacity`; допускает всплески до `capacity` | Справедливые лимиты с ограниченными всплесками (API-ключи) |
+| `LeakyBucket` | `LeakyBucket.new(capacity, rate_per_s)` | Дренирует накопленный объём с фиксированной скоростью `rate_per_s` | Формирование исходящего трафика и сглаживание нагрузки |
+| `SlidingWindow` | `SlidingWindow.new(limit, window_ms)` | Взвешенная оценка скользящего окна по двум корзинам за O(1) времени и памяти | Строгие по-оконные квоты без пиковых всплесков |
 
 ```verum
-public type KeyedRateLimiter<K> is { /* Map<K, Heap<RateLimiter>> */ };
+mount core.net.proxy.rate_limit.{
+    RateLimiter, RateDecision, TokenBucket, CHEAP_COST, HEAVY_COST,
+};
+mount core.time.instant.{Instant};
+
+fn check_quota(bucket: &mut TokenBucket) -> Bool {
+    let now = Instant.now();
+    match bucket.try_admit(HEAVY_COST, now) {
+        RateDecision.Admit => true,
+        RateDecision.NotNow(_retry_after) => false,
+    }
+}
 ```
 
-Выделяют по одному ограничителю на ключ — на IP, на аутентифицированного пользователя,
-на API-токен. Пространство ключей ограничено ёмкостью карты и политикой
-вытеснения LRU, чтобы злонамеренный клиент не мог исчерпать память
-новыми ключами.
+:::note{title="Владение и конкурентность"}
+`TokenBucket`, `LeakyBucket` и `SlidingWindow` — это типы с единоличным
+владением `&mut self` без внутренних атомиков и блокировок. При совместном
+использовании одного ограничителя между конкурентными задачами оборачивайте
+его в `Shared<Mutex<TokenBucket>>`, либо используйте
+`core.net.weft.backpressure.RateLimitLayer` для неблокирующего атомарного
+слоя middleware на базе token-bucket.
+:::
+
+### Ключевые ограничители (`KeyedRateLimiter`) {#keyed-limiters-keyedratelimiter}
+
+```verum
+public type LimiterFactory<L> is protocol {
+    fn build(&self) -> L;
+};
+
+public type KeyedRateLimiter<K: Hash + Eq, L> is {
+    limiters: Map<K, L>,
+    factory:  Heap<dyn LimiterFactory<L>>,
+};
+```
+
+`KeyedRateLimiter<K, L>` в настоящее время является неограниченным каркасом на
+базе `Map<K, L>`, предоставляющим `new(factory)`, `len(&self) -> Int` и
+`keys(&self) -> Int`. Он **пока не** реализует вытеснение LRU/по ёмкости или
+метод диспетчеризации `try_admit`. Не открывайте неограниченную карту по IP или
+токену для недоверенного пространства ключей без явной обёртки с ограничением
+или вытеснением ключей.
 
 ## Композиция в конвейере Weft {#composition-in-a-weft-pipeline}
 
-```verum
-mount core.net.weft.service.{Layer, ServiceBuilder};
-mount core.net.weft.backpressure.{RateLimitLayer};
-mount core.net.proxy.{circuit_breaker.CircuitBreakerLayer,
-                      retry.{RetryLayer, RetryBudget},
-                      upstream_pool.UpstreamPool};
+`ServiceBuilder.layer` принимает каждый слой **по ссылке** (`&L`) и оборачивает
+обработчики изнутри наружу:
 
-fn build_proxy(pool: UpstreamPool) -> Service {
-    // `Service` — это ПРОТОКОЛ (`core/net/weft/service.vr`), и у него нет
-    // `builder`; тип, который компонует слои — `ServiceBuilder`, и он
-    // оборачивает САМЫЙ ВНУТРЕННИЙ сервис — здесь обработчик, который ВЛАДЕЕТ пулом —
-    // а затем вызывает `build()`.
-    ServiceBuilder.new(proxy_handler(pool))
-        .layer(RateLimitLayer.new(1000, 1000))      // rate_per_sec, burst
-        .layer(CircuitBreakerLayer.new(5, 10_000, 3))
-        .layer(RetryLayer.new(3)
-                   .with_backoff(25, 1000)
-                   .with_budget(RetryBudget.new(100)))
+```verum
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.handler.{Handler};
+mount core.net.weft.backpressure.{RateLimitLayer, RateLimitHandler};
+mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer, CircuitBreakerHandler};
+mount core.net.proxy.retry.{RetryLayer, RetryHandler, RetryBudget};
+mount core.net.proxy.upstream_pool.{UpstreamPool};
+
+fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
+    inner: H,
+) -> RetryHandler<CircuitBreakerHandler<RateLimitHandler<H>>> {
+    let rate_limit = RateLimitLayer.new(1_000, 1_000);
+    let breaker = CircuitBreakerLayer.new(5, 10_000, 3);
+    let retry = RetryLayer.new(3)
+        .with_backoff(25, 1_000)
+        .with_budget(RetryBudget.new(100));
+
+    ServiceBuilder.new(inner)
+        .layer(&rate_limit)
+        .layer(&breaker)
+        .layer(&retry)
         .build()
 }
 ```
 
-Каждый `Layer` реализует один и тот же протокол (оборачивает `Handler`, порождает
-новый `Handler`), поэтому порядок наложения выше читается *изнутри наружу*:
-сначала ограничение скорости, затем предохранитель, затем повторные попытки и, наконец,
-обработчик, обращающийся к пулу апстримов.
+Ключевые архитектурные границы при композиции слоёв:
 
-В API слоёв используются следующие объявления:
+- **Слой ограничения скорости vs протокол**:
+  `core.net.weft.backpressure.RateLimitLayer`
+  (`RateLimitLayer.new(rate_per_sec, burst)`) — это атомарный `Layer` для Weft.
+  `core.net.proxy.rate_limit.RateLimiter` — это автономный протокол с
+  `&mut self`, реализуемый типами `TokenBucket`, `LeakyBucket` и
+  `SlidingWindow`.
+- **`ServiceBuilder.layer` заимствует `&L`**: связывайте каждый слой в
+  переменной перед передачей `&layer` в `.layer(&layer)`.
+- **`UpstreamPool` не является слоем**: храните `UpstreamPool` внутри вашей
+  самой внутренней реализации `Handler`; слои middleware оборачивают обработчик,
+  а не пул.
 
-* слой ограничения скорости — **`RateLimitLayer`**
-  (`core/net/weft/backpressure.vr`), конструируемый через
-  `new(rate_per_sec, burst)`. `RateLimiter` — это ПРОТОКОЛ, который
-  реализуют `TokenBucket` и родственные типы, и конструктора `token_bucket`
-  у него нет;
-* `RetryLayer.new` принимает **один** аргумент — `max_attempts`. Задержка и
-  бюджет являются методами строителя — `.with_backoff(base_ms, max_ms)` и
-  `.with_budget(..)` — а не позиционными параметрами, и обёрткой служит
-  `Maybe.Some`, но никогда не голое `Some`;
-* **`UpstreamPool` не является слоем.** У него нет метода `as_layer`, и помещение
-  его в стек искажает архитектуру: пул — это ресурс,
-  которым владеет самый внутренний обработчик, а не обёртка вокруг обработчика. Слой оборачивает
-  `Handler`; пул — это место, куда обёрнутый обработчик в итоге отправляет байты.
+## Профиль конкурентности и стоимости {#concurrency-cost-profile}
 
-## Замечания по производительности {#performance-notes}
+| Компонент | Модель синхронизации | Стоимость на горячем пути |
+| --- | --- | --- |
+| `TokenBucket` / `LeakyBucket` / `SlidingWindow` | Единоличное владение `&mut self` (без атомиков) | Целочисленная арифметика + переданный `Instant` |
+| `RateLimitLayer` (`weft.backpressure`) | Неблокирующий атомарный цикл CAS (`AcqRel` / `Acquire`) | Субтокеновое атомарное пополнение + списание через CAS |
+| `CircuitBreakerLayer` | Разделяемые атомики (`Acquire` / `Release` / `AcqRel`) | Одна атомарная загрузка состояния в `Closed` |
+| `RetryBudget.try_consume` | Разделяемый `AtomicInt` (`AcqRel` fetch-sub, откат при уходе в минус) | Один атомарный RMW на попытку повтора |
+| `UpstreamPool.acquire` (попадание) | `Mutex<IdlePool>` + извлечение со стека | Захват/освобождение блокировки + проверка монотонного возраста |
+| `UpstreamPool.acquire` (промах) | Установка соединения выполняется вне мьютекса | Ограничена TCP-подключением ОС |
+| `LbPool.pick` (`WeightedLeastConn`) | Поузловой `AtomicInt` (`Acquire`) | Линейное сканирование O(upstreams) |
 
-| Операция | Затраты |
-|----------|---------|
-| `TokenBucket.try_admit` | 1 × атомарный fetch-sub + чтение часов — ~15 нс |
-| Пропуск `CircuitBreaker` (состояние Closed) | 1 × атомарная загрузка — ~5 нс |
-| `UpstreamPool.acquire` (попадание) | 1 × Mutex + FIFO pop — ~80 нс |
-| `UpstreamPool.acquire` (промах, открытие нового TCP) | ограничено ОС — от 0,1 мс до 100 мс |
-| `LoadBalancer.WeightedLeastConn.pick` | O(upstreams) — 1 атомарная загрузка / запись |
+## Известные ограничения {#deferred}
 
-Все атомики используют `MemoryOrdering.AcqRel` на пути потребления и
-`Release` на пути пополнения — этого достаточно для предотвращения переупорядочивания
-без замедления горячего пути операцией `SeqCst`.
+| Возможность | Текущее состояние |
+| --- | --- |
+| Диспетчеризация и вытеснение `KeyedRateLimiter` | Только каркас с неограниченной картой (`new`, `len`, `keys`); нет `try_admit` или вытеснения LRU |
+| Согласованное хеширование Maglev и power-of-two-choices | Не реализованы |
+| Мультиплексирование HTTP/2 на одно апстрим-соединение | Не реализовано — `UpstreamPool` выдаёт по одному потоку TCP за раз |
+| Обновление до TLS внутри `UpstreamPool` | Только открытый TCP; оборачивайте арендованные потоки в `core.net.tls.TlsStream` |
+| Передача splice с нулевым копированием KTLS / `io_uring` | Не реализована |
+| Пассивные проверки работоспособности на основе наблюдателя | Конфигурация данных существует (`HealthCheck.Passive`); подключение наблюдателя живого трафика не завершено |
 
-## Ограничения {#deferred}
+## Статус {#status}
 
-| Возможность | Статус |
-|-------------|--------|
-| Maglev / согласованное хэширование | Не реализовано |
-| Выбор из двух случайных (Power-of-two-choices) | Не реализовано |
-| Мультиплексирование HTTP/2 на одно подключение к апстриму | Не реализовано — один запрос на TCP-соединение |
-| Передача в KTLS / `io_uring send-zc` | Не реализовано |
-| Пассивные проверки здоровья на базе наблюдателя | Внутренний перехватчик подключён; публичный API нестабилен |
+| Подмодуль | Статус | Набор тестов соответствия |
+| --- | --- | --- |
+| `core.net.proxy` (зонтичный) | **regression-only** | [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| `core.net.proxy.upstream_pool` | **regression-only** | [core-tests/net/proxy/upstream_pool](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/upstream_pool) |
+| `core.net.proxy.loadbalancer` | **regression-only** | [core-tests/net/proxy/loadbalancer](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/loadbalancer) |
+| `core.net.proxy.rate_limit` | **regression-only** | [core-tests/net/proxy/rate_limit](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/rate_limit) |
+| `core.net.proxy.circuit_breaker` | **partial** | [core-tests/net/proxy/circuit_breaker](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/circuit_breaker) |
+| `core.net.proxy.health_check` | **partial** | [core-tests/net/proxy/health_check](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/health_check) |
+| `core.net.proxy.retry` | **partial** | [core-tests/net/proxy/retry](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy/retry) |
 
 ## См. также {#see-also}
 
-- [`stdlib/net/weft`](/ru/docs/stdlib/net/weft/overview) — более широкий
-  фреймворк обратного прокси, внутри которого располагаются эти примитивы.
-- [`stdlib/net`](/ru/docs/stdlib/net) — базовые слои TCP, TLS, HTTP.
-- [`stdlib/metrics`](/ru/docs/stdlib/metrics) — каждый слой здесь предоставляет
-  счётчики / гистограммы в формате Prometheus для наблюдаемости.
+- [`core.net.weft`](/ru/docs/stdlib/net/weft/overview) — типизированный HTTP-сервер и фреймворк middleware.
+- [`core.net.weft.backpressure`](/ru/docs/stdlib/net/weft/backpressure) — `ConcurrencyLimitLayer`, атомарный `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer` и `WfqLayer`.
+- [`core.net`](/ru/docs/stdlib/net) — базовые уровни TCP, UDP, DNS, TLS 1.3 и HTTP.
+- [`core.metrics`](/ru/docs/stdlib/metrics) — счётчики, измерители и гистограммы для телеметрии прокси.

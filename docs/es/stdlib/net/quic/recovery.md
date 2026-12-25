@@ -1,40 +1,34 @@
 ---
 sidebar_position: 6
-title: Recuperación en QUIC (RFC 9002)
-description: Detección de pérdidas, estimación de RTT, retroceso de PTO y los controladores de congestión NewReno, CUBIC y BBR.
+title: "Recuperación en QUIC (RFC 9002)"
+description: "Detección de pérdidas, estimación de RTT, retroceso de PTO, controladores de congestión NewReno, CUBIC y BBR, control de ritmo por cubeta de tokens, rangos ACK y DPLPMTUD."
+status: unverified
+status_detail: "La detección de pérdidas, la estimación de RTT, los controladores de congestión (NewReno, CUBIC, BBR), el regulador de ritmo (Pacer) y PmtuTracker están implementados en core.net.quic.{recovery, pacer, path_mtu, ack_ranges}; estas suites permanecen sin verificar en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "562b54aa64236d7d"
+canonicalSha256: "05dffb52a96f7e37"
 slug: "/es/docs/stdlib/net/quic/recovery"
 ---
 
 # Recuperación en QUIC — RFC 9002 {#quic-recovery-rfc-9002}
 
-`core.net.quic.recovery` implementa la disciplina de detección de pérdidas y
-control de congestión de QUIC. Se divide en tres responsabilidades:
+`core.net.quic.recovery` implementa la detección de pérdidas de QUIC, estimación de RTT, planificación de PTO y control de congestión conectable, complementado por `core.net.quic.pacer` (RFC 9002 §7.7), `core.net.quic.ack_ranges` y `core.net.quic.path_mtu` (RFC 8899 DPLPMTUD).
 
-- **Detección de pérdidas** — determina qué paquetes enviados se han perdido.
-- **Estimación de RTT** — RTT suavizado, varianza y RTT mínimo.
-- **Control de congestión** — presupuesto de bytes disponibles y ritmo de envío (pacing).
+| Submódulo | Especificación | Función |
+| --- | --- | --- |
+| `core.net.quic.recovery.pn_space` | RFC 9002 §2–§3 | Seguimiento por espacio `PnSpace` de envíos/ACKs y asignación monótona de PN |
+| `core.net.quic.recovery.rtt` | RFC 9002 §5.3 | `RttEstimator` ponderado exponencialmente |
+| `core.net.quic.recovery.loss_detection` | RFC 9002 §6 | Umbrales de `LossDetection` y temporizador PTO |
+| `core.net.quic.recovery.cc` | RFC 9002 §7 | Protocolo `CongestionCtrl` y constantes de ventana |
+| `core.net.quic.recovery.cc.new_reno` | RFC 9002 §7 | Controlador de referencia `NewReno` |
+| `core.net.quic.recovery.cc.cubic` | RFC 9438 | Controlador de congestión `Cubic` |
+| `core.net.quic.recovery.cc.bbr` | draft-ietf-ccwg-bbr | Controlador de congestión `Bbr` |
+| `core.net.quic.pacer` | RFC 9002 §7.7 | `Pacer` por cubeta de tokens |
+| `core.net.quic.path_mtu` | RFC 8899 | Máquina de estados independiente `PmtuTracker` DPLPMTUD |
 
-La estructura de módulos refleja la especificación:
+## Espacios de números de paquete (`pn_space`) {#packet-number-spaces-pnspace}
 
-| Archivo | Especificación | Función |
-|------|------|------|
-| `recovery/pn_space.vr` | §2-§3 | Estado `PnSpace` por espacio, seguimiento de envíos y ACK |
-| `recovery/rtt.vr` | §5.3 | Estimador de RTT con media exponencial ponderada |
-| `recovery/loss_detection.vr` | §6 | Temporizador PTO y detección de paquetes perdidos |
-| `recovery/cc/mod.vr` | §7 | Protocolo `CongestionCtrl` y constantes de ventana |
-| `recovery/cc/new_reno.vr` | §7 | Algoritmo obligatorio según RFC 9002 |
-| `recovery/cc/cubic.vr` | RFC 9438 | Controlador opcional |
-| `recovery/cc/bbr.vr` | draft-ietf-ccwg-bbr | Controlador opcional |
-
-## Espacio de números de paquete {#packet-number-space}
-
-Cada espacio de números de paquete (`PnSpaceKind.Initial`,
-`PnSpaceKind.Handshake`, `PnSpaceKind.Application`) mantiene un seguimiento
-independiente de números de paquete y ACK en `PnSpace`
-(`core.net.quic.recovery.pn_space`):
+Cada espacio de cifrado (`PnSpaceKind.Initial`, `PnSpaceKind.Handshake`, `PnSpaceKind.Application`) rastrea paquetes enviados, rangos ACK recibidos, contadores ECN y números de paquete monótonos de forma independiente:
 
 ```verum
 public type PnSpaceKind is Initial | Handshake | Application;
@@ -53,78 +47,35 @@ public type PnSpace is {
 };
 ```
 
-`PnSpace.next_packet_number()` asigna números de paquete estrictamente
-crecientes y comprueba `pn_monotonic_ok()` (`next_pn > largest_acked_sent`).
-El teorema V4 ([`v4_pn_monotonic_theorem`](#references)) verifica que
-incrementar `next_pn` preserva la monotonía estricta en cada espacio.
-
-Cuando concluye una etapa del apretón de manos (Initial → Handshake,
-Handshake → Application), `LossDetection.on_keys_discarded(kind)` invoca
-`PnSpace.discard()` — estableciendo `discarded = true`, vaciando
-`sent_packets`, reiniciando `ack_ranges` a `AckRanges.empty()` y limpiando el
-estado del temporizador del espacio — mientras la máquina de estados de la
-conexión descarta las claves de protección de paquetes correspondientes.
+`PnSpace.next_packet_number()` asigna números de paquete estrictamente crecientes (`pn_monotonic_ok()` verifica `next_pn > largest_acked_sent`). Cuando se retiran las claves Initial o Handshake, `LossDetection.on_keys_discarded(kind)` llama a `PnSpace.discard()`, limpiando `sent_packets`, restableciendo `ack_ranges` y descartando los temporizadores de recuperación de ese espacio.
 
 ## Estimador de RTT (§5.3) {#rtt-estimator-5-3}
 
-```verum
-public type RttEstimator is {
-    latest_us:   UInt64,
-    smoothed_us: UInt64,
-    rttvar_us:   UInt64,
-    min_rtt_us:  UInt64,
-    has_sample:  Bool,
-};
+`RttEstimator.new()` inicializa `smoothed_us = 333_000` (333 ms) y `rttvar_us = 166_500` (166.5 ms). La primera llamada a `on_rtt_sample(latest_us, ack_delay_us)` establece `smoothed_us = latest_us`, `rttvar_us = latest_us >> 1` y `min_rtt_us = latest_us`. Las muestras siguientes actualizan `min_rtt_us` y aplican EWMA de RFC 9002 §5.3:
+
+```text
+adjusted = if latest >= min_rtt + ack_delay { latest - ack_delay } else { latest }
+rttvar   = (3 * rttvar + |smoothed - adjusted|) / 4
+smoothed = (7 * smoothed + adjusted) / 8
 ```
 
-Estado inicial (`RttEstimator.new()`): `smoothed_us = 333_000` (333 ms) y
-`rttvar_us = 166_500` (166,5 ms). La primera llamada a
-`on_rtt_sample(latest_us, ack_delay_us)` asigna `smoothed_us = latest_us`,
-`rttvar_us = latest_us >> 1` y `min_rtt_us = latest_us`. Las muestras
-posteriores actualizan `min_rtt_us` y aplican la EWMA estándar:
+Los accesores `smoothed()`, `rttvar()`, `min_rtt()` y `latest()` devuelven `Duration`; `has_first_sample()` informa si se ha registrado alguna muestra.
 
-```
-adjusted = if latest >= min_rtt + ack_delay then latest - ack_delay else latest
-rttvar   = 3/4 * rttvar   + 1/4 * |smoothed - adjusted|
-smoothed = 7/8 * smoothed + 1/8 * adjusted
-```
+## Detección de pérdidas y PTO (§6) {#loss-detection-and-pto-6}
 
-Los selectores `smoothed()`, `rttvar()`, `min_rtt()` y `latest()` convierten
-los campos en microsegundos a `Duration`; `has_first_sample()` indica si ya se
-registró alguna muestra. Véase [`rtt_ewma_progression`](#references).
+Un paquete no confirmado con `packet_number <= largest_acked` se declara perdido cuando se cumple cualquiera de estos umbrales:
 
-## Detección de pérdidas (§6) {#loss-detection-6}
+1. **Umbral de paquetes**: `largest_acked - packet.packet_number >= K_PACKET_THRESHOLD` (`3`).
+2. **Umbral de tiempo**: el tiempo transcurrido desde `time_sent` es al menos `max((max(smoothed_rtt, latest_rtt) * 9) / 8, K_GRANULARITY_US)` (`K_GRANULARITY_US = 1_000` µs).
 
-Dos señales marcan como perdido un paquete no confirmado con
-`packet_number <= largest_acked`:
+Tiempo de espera de sonda (PTO):
 
-1. **Umbral de paquetes:** `largest_acked - packet.packet_number >=
-   K_PACKET_THRESHOLD` (`K_PACKET_THRESHOLD = 3`).
-2. **Umbral de tiempo:** el tiempo transcurrido desde `packet.time_sent` es al
-   menos `max((max(smoothed_rtt, latest_rtt) * K_TIME_THRESHOLD_NUM) /
-   K_TIME_THRESHOLD_DEN, K_GRANULARITY_US)` con `K_TIME_THRESHOLD_NUM = 9`,
-   `K_TIME_THRESHOLD_DEN = 8` y `K_GRANULARITY_US = 1_000` (1 ms).
-
-El PTO (Probe Timeout) se dispara cuando no llega ningún ACK dentro de la
-ventana de RTT esperada:
-
-```
+```text
 pto_timeout  = smoothed_rtt + max(4 * rttvar, K_GRANULARITY_US) + max_ack_delay
 pto_deadline = time_of_last_ack_eliciting + pto_timeout * 2^pto_count
 ```
 
-Al vencer el temporizador, `on_timer` incrementa `pto_count` (con tope en
-`MAX_PTO_BACKOFF = 8`), notifica al controlador de congestión mediante
-`cc.on_pto(now)`, rearma el temporizador y devuelve `Maybe.Some(kind)` para el
-espacio que debe emitir paquetes de sondeo (como una trama `PING`). Cualquier
-ACK que confirme por primera vez un paquete que solicita ACK restablece
-`pto_count = 0`.
-
-API (los invocadores externos construyen listas de rangos ACK con
-`AckRanges.empty().insert_pn(...)` y pasan `ranges.as_list()` a
-`on_ack_received`; los campos de `SentPacketInfo` son privados en
-`core.net.quic.recovery.pn_space`, y `core.net.quic` invoca `on_packet_sent`
-mediante `SentPacketInfo.from_sent_frames`):
+Al vencer el temporizador, `on_timer` incrementa `pto_count` (limitado a `MAX_PTO_BACKOFF = 8`), llama a `cc.on_pto(now)`, rearma el temporizador y devuelve `Maybe.Some(space)` para emitir paquetes de sonda. Confirmar recientemente un paquete que solicita ACK restablece `pto_count` a `0`.
 
 ```verum
 mount core.time.instant.{Instant};
@@ -133,185 +84,76 @@ mount core.net.quic.recovery.loss_detection.{LossDetection};
 mount core.net.quic.recovery.pn_space.{PnSpaceKind};
 mount core.net.quic.recovery.cc.new_reno.{NewReno};
 
-let mut ld = LossDetection.new();
-let mut cc = NewReno.new();
-let now = Instant.now();
+fn step_recovery() {
+    let mut ld = LossDetection.new();
+    let mut cc = NewReno.new();
+    let now = Instant.now();
 
-let ranges = AckRanges.empty().insert_pn(1_u64);
-let retransmit = ld.on_ack_received(
-    PnSpaceKind.Application,
-    1_u64,
-    ranges.as_list(),
-    0_u64,
-    now.clone(),
-    &mut cc,
-);
-if let Maybe.Some(space) = ld.on_timer(now, &mut cc) {
-    // send probe packet(s) in `space`
+    let ranges = AckRanges.empty().insert_pn(1_u64);
+    let _retransmit = ld.on_ack_received(
+        PnSpaceKind.Application,
+        1_u64,
+        ranges.as_list(),
+        0_u64,
+        now.clone(),
+        &mut cc,
+    );
+    if let Maybe.Some(_space) = ld.on_timer(now, &mut cc) {
+        // Emitir paquetes de sonda en el espacio de números de paquete indicado.
+    }
 }
 ```
 
-Véanse [`loss_detection_surface`](#references) y
-[`loss_detection_pto`](#references).
-
-## Protocolo de control de congestión {#congestion-control-protocol}
-
-Las tres implementaciones satisfacen el protocolo `CongestionCtrl` en
-`core.net.quic.recovery.cc`:
+## Control de congestión (`CongestionCtrl`) {#congestion-control-congestionctrl}
 
 ```verum
 public type CongestionCtrl is protocol {
     fn on_packet_sent(&mut self, bytes: UInt32);
-    fn on_ack_received(&mut self, acked_bytes: UInt32,
-                       rtt: Duration, now: Instant);
+    fn on_ack_received(&mut self, acked_bytes: UInt32, rtt: Duration, now: Instant);
     fn on_packets_lost(&mut self, lost_bytes: UInt32, now: Instant);
     fn on_pto(&mut self, now: Instant);
-    fn window(&self) -> UInt32;          // bytes-available budget
+    fn window(&self) -> UInt32;
     fn bytes_in_flight(&self) -> UInt32;
     fn should_pace(&self) -> Bool;
-    fn pacing_rate(&self) -> UInt64;     // bytes/sec; 0 = unlimited
+    fn pacing_rate(&self) -> UInt64;
 };
 ```
 
-`core.net.quic.connection_sm` instancia `NewReno` por defecto. `NewReno.new()`,
-`Cubic.new()` y `Bbr.new()` implementan todos `CongestionCtrl` y pueden pasarse
-directamente como `&mut dyn CongestionCtrl` a `LossDetection` y
-`AssemblyBudget.from_caps`.
+`NewReno.new()`, `Cubic.new()` y `Bbr.new()` implementan todos `CongestionCtrl` y pueden pasarse como `&mut dyn CongestionCtrl` a `LossDetection` y `AssemblyBudget.from_caps`.
 
-### NewReno (§7) {#newreno-7}
+### `NewReno` (§7) {#newreno-7}
 
-Constantes en `core.net.quic.recovery.cc`:
+Constantes en `core.net.quic.recovery.cc`: `MAX_DATAGRAM_SIZE = 1200`, `INITIAL_WINDOW_BYTES = 12000` (`10 * MAX_DATAGRAM_SIZE`), `MIN_WINDOW_BYTES = 2400` (`2 * MAX_DATAGRAM_SIZE`) y factor de reducción a la mitad por pérdida `1/2`. El arranque lento (*slow start*) suma `acked_bytes` mientras `cwnd < ssthresh`; la pérdida reduce `cwnd` a la mitad hasta el suelo `MIN_WINDOW_BYTES`, fija `ssthresh = cwnd` y entra en recuperación hasta que `exit_recovery_if_appropriate(acked_time_sent)` sale de ella; la prevención de congestión hace crecer `cwnd` en `max(1, MAX_DATAGRAM_SIZE * acked_bytes / cwnd)`. `NewReno.window_min_ok()` comprueba el invariante de suelo de RFC 9002 §7.2.
 
-```
-MAX_DATAGRAM_SIZE         = 1200
-INITIAL_WINDOW_BYTES      = 10 * MAX_DATAGRAM_SIZE = 12000
-MIN_WINDOW_BYTES          = 2 * MAX_DATAGRAM_SIZE  = 2400
-LOSS_REDUCTION_FACTOR_NUM = 1
-LOSS_REDUCTION_FACTOR_DEN = 2
-```
+### `Cubic` (RFC 9438) y `Bbr` {#cubic-rfc-9438-and-bbr}
 
-Estados: **arranque lento (slow start)** incrementa `cwnd += acked_bytes` en
-cada ACK mientras `cwnd < ssthresh`. Una pérdida de paquetes reduce `cwnd` a
-la mitad con un mínimo de `MIN_WINDOW_BYTES`, fija `ssthresh = cwnd` y entra
-en **recuperación** (ignorando recortes repetidos hasta que el bucle externo
-de recuperación invoque `exit_recovery_if_appropriate(acked_time_sent)`). Al
-salir de recuperación, la **evitación de congestión** incrementa `cwnd` en
-`max(1, MAX_DATAGRAM_SIZE * acked_bytes / cwnd)` por cada ACK. `on_pto` no
-modifica `cwnd`; la congestión persistente pasa por `on_packets_lost`.
+- **`Cubic`** implementa crecimiento cúbico de RFC 9438 con `CUBIC_C = 0.4`, `CUBIC_BETA = 0.7` y `CUBIC_FAST_CONV_FACTOR = 0.85`.
+- **`Bbr`** implementa `Startup`, `Drain`, `ProbeBw(ProbeBwPhase)` (ciclo de 8 pasos: seis `Cruise(0..=5)`, un `Up`, un `Down`) y `ProbeRtt` (mantenido durante al menos `PROBE_RTT_DURATION = 200` ms) utilizando `BandwidthFilter` por ventana, `RttFilter` y contabilidad de pérdida por época de RTT del 2%. Consulte el estado mediante `phase()`, `estimated_bandwidth()` y `estimated_min_rtt()`.
 
-`NewReno.window_min_ok()` comprueba `cwnd >= MIN_WINDOW_BYTES`. El teorema V5
-([`v5_newreno_window_theorem`](#references)) verifica que
-`cwnd >= MIN_WINDOW_BYTES` se mantiene en la construcción y al dividir a la
-mitad. Los KAT de trazas ([`new_reno_state_machine`](#references),
-[`rfc9002_newreno_traces`](#references)) ejercitan los escenarios del Apéndice
-A de RFC 9002.
+## Control de ritmo (`core.net.quic.pacer`) y DPLPMTUD (`core.net.quic.path_mtu`) {#pacing-core-net-quic-pacer-and-dplpmtud-core-net-quic-pathmtu}
 
-### CUBIC (RFC 9438) {#cubic-rfc-9438}
-
-`Cubic` (`core.net.quic.recovery.cc.cubic`) implementa la función cúbica de
-crecimiento con `CUBIC_C = 0.4`, `CUBIC_BETA = 0.7` y el factor de
-convergencia rápida `CUBIC_FAST_CONV_FACTOR = 0.85`:
-`W_cubic(t) = C*(t-K)^3 + W_max`, donde `K = cbrt(W_max * (1 - β) / C)`.
-Véanse [`cubic_surface`](#references), [`cubic_typecheck`](#references) y
-[`rfc9438_cubic_traces`](#references).
-
-### BBRv2 (draft-ietf-ccwg-bbr) {#bbrv2-draft-ietf-ccwg-bbr}
-
-`Bbr` (`core.net.quic.recovery.cc.bbr`) implementa una máquina de estados
-`Startup` / `Drain` / `ProbeBw(ProbeBwPhase)` / `ProbeRtt` dirigida por
-estimaciones con ventana de tasa de entrega (`BandwidthFilter`) y RTT mínimo
-(`RttFilter`), además de contabilidad de pérdidas por época de RTT
-(`LOSS_THRESH_NUM / LOSS_THRESH_DEN = 2%`) que limita `inflight_hi`. Véanse
-[`bbr_state_machine`](#references), [`bbr_surface`](#references) y
-[`bbr_typecheck`](#references).
-
-`Bbr.phase()` devuelve una instantánea propia de `BbrPhase`;
-`estimated_bandwidth()` y `estimated_min_rtt()` exponen los valores actuales de
-los filtros. Durante `ProbeBw`, el ciclo de ganancia de 8 pasos recorre seis
-posiciones `Cruise(0..=5)`, una posición `Up` y una posición `Down`. Cuando el
-sondeo de ancho de banda entra en `ProbeRtt`, el controlador mantiene esa fase
-durante al menos 200 milisegundos (`PROBE_RTT_DURATION`). Un acuse recibido al
-cumplirse o superarse ese intervalo vuelve a `ProbeBw(ProbeBwPhase.Cruise(0))`.
-
-Un `PmtuTracker` independiente en `core.net.quic.path_mtu` implementa RFC 8899
-DPLPMTUD (`BASE_PLPMTU = 1200`, `MAX_PROBES = 3`, `RAISE_TIMER_SECS = 600`).
-Conserva el tamaño de datagrama propuesto a lo largo de dos pérdidas de sondeo
-y pasa a `PmtuState.ErrorDown` en la tercera pérdida; confirmar el sondeo antes
-de ese límite eleva la `plpmtu()` confirmada. `PmtuTracker` es una máquina de
-estados independiente que aún no está conectada directamente a la bomba de
-envío de la conexión.
-
-## Regulador de ritmo / Pacer (§7.7) {#pacer-7-7}
-
-`core.net.quic.pacer` (reexportado por `core.net.quic`) ofrece un limitador de
-tasa tipo cubeta de fichas (token bucket) que separa «cwnd lo permite» de
-«enviar ahora mismo» para evitar colas por ráfagas en el cuello de botella.
+`Pacer` desacopla la elegibilidad de la ventana de congestión de la transmisión en ráfagas de paquetes:
 
 ```verum
 public type Pacer is {
     rate_bps:    UInt64,
     tokens:      UInt64,
-    capacity:    UInt64,        // burst ceiling and initial tokens
+    capacity:    UInt64,
     last_refill: Instant,
 };
 
 public type PacerDecision is Send | NotYet(Duration);
 ```
 
-Métodos (observe el orden de argumentos — bytes primero y luego `Instant`;
-`check` no consume fichas y `on_packet_sent` las descuenta):
+- Construya con `Pacer.new(capacity_bytes)` o `Pacer.with_mss(mss_bytes)` (`capacity = 2 * mss_bytes`), configure la tasa mediante `set_rate(rate_bps)` (`0` = sin límite), compruebe la disponibilidad sin consumir mediante `check(bytes_requested, now)` y debite los bytes enviados mediante `on_packet_sent(bytes_sent, now)`.
+- `PmtuTracker` (`core.net.quic.path_mtu`) implementa RFC 8899 DPLPMTUD (`BASE_PLPMTU = 1200`, `ETHERNET_PLPMTU = 1452`, `JUMBO_PLPMTU = 9000`, `MAX_PLPMTU = 65527`, `MAX_PROBES = 3`, `RAISE_TIMER_SECS = 600`). Retiene un tamaño propuesto a través de dos sondas perdidas, pasa a `PmtuState.ErrorDown` en la tercera pérdida consecutiva y eleva `plpmtu()` cuando `on_probe_acked` tiene éxito. `PmtuTracker` es actualmente una máquina de estados independiente aún no conectada directamente en el bucle de envío de la conexión.
 
-```text
-Pacer.new(capacity_bytes: UInt64) -> Pacer       // starts full, rate 0 (unbounded)
-Pacer.with_mss(mss_bytes: UInt64) -> Pacer       // capacity = 2 * mss_bytes
-pacer.set_rate(rate_bps: UInt64)
-pacer.check(bytes_requested: UInt64, now: Instant) -> PacerDecision
-pacer.on_packet_sent(bytes_sent: UInt64, now: Instant)
-pacer.tokens() -> UInt64
-pacer.rate_bps() -> UInt64
-```
+## `AckRanges` (§19.3.1) {#ackranges-19-3-1}
 
-Véanse [`pacer_surface`](#references) y
-[`pacer_refill_progression`](#references).
+`core.net.quic.ack_ranges.AckRanges` rastrea números de paquete recibidos en intervalos cerrados fusionados estrictamente descendentes con brecha ≥ 2. `AckRanges.empty().insert_pn(pn)` inserta y fusiona números adyacentes (los duplicados son idempotentes); `contains(pn)`, `largest() -> Maybe<UInt64>` e `is_valid() -> Bool` inspeccionan el conjunto, y `PnSpace.build_ack_frame(delay)` construye la trama de red (devolviendo `Maybe.None` cuando está vacío).
 
-## Rangos ACK (§19.3.1) {#ack-ranges-19-3-1}
+## Véase también {#see-also}
 
-`core.net.quic.ack_ranges` proporciona `AckRanges`. `AckRanges.empty()` crea
-un conjunto vacío de números de paquete. La operación consumidora
-`insert_pn(pn)` mantiene los rangos en orden descendente y fusiona entradas
-adyacentes. Insertar un duplicado preserva el conjunto. Por ejemplo, insertar
-9, 5, 6, 4 y 5 produce los intervalos cerrados `[9, 9]` y `[4, 6]`.
-
-`contains(pn)` comprueba pertenencia, `largest()` devuelve `Maybe<UInt64>` e
-`is_valid()` verifica el orden de extremos, el orden estrictamente descendente
-de los intervalos y la separación mínima de 2 entre vecinos.
-`PnSpace.build_ack_frame(delay)` toma una instantánea de los intervalos
-recibidos para transmitirlos; un conjunto vacío devuelve `Maybe.None`.
-[RFC 9000 §19.3.1](https://www.rfc-editor.org/rfc/rfc9000.html#section-19.3.1)
-
-## Referencias {#references}
-
-- `vcs/specs/L2-standard/net/quic/recovery_typecheck.vr`
-- `vcs/specs/L2-standard/net/quic/rtt_ewma_progression.vr`
-- `vcs/specs/L2-standard/net/quic/loss_detection_surface.vr`
-- `vcs/specs/L2-standard/net/quic/loss_detection_pto.vr`
-- `vcs/specs/L2-standard/net/quic/pn_space_monotonic.vr`
-- `vcs/specs/L2-standard/net/quic/pn_space_ack_path.vr`
-- `vcs/specs/L2-standard/net/quic/pn_space_discard.vr`
-- `vcs/specs/L2-standard/net/quic/new_reno_state_machine.vr`
-- `vcs/specs/L2-standard/net/quic/new_reno_window_min.vr`
-- `vcs/specs/L2-standard/net/quic/rfc9002_newreno_traces.vr`
-- `vcs/specs/L2-standard/net/quic/v5_newreno_window_theorem.vr`
-- `vcs/specs/L2-standard/net/quic/cubic_surface.vr`
-- `vcs/specs/L2-standard/net/quic/cubic_typecheck.vr`
-- `vcs/specs/L2-standard/net/quic/rfc9438_cubic_traces.vr`
-- `vcs/specs/L2-standard/net/quic/bbr_state_machine.vr`
-- `vcs/specs/L2-standard/net/quic/bbr_surface.vr`
-- `vcs/specs/L2-standard/net/quic/bbr_typecheck.vr`
-- `vcs/specs/L2-standard/net/quic/pacer_surface.vr`
-- `vcs/specs/L2-standard/net/quic/pacer_refill_progression.vr`
-- `vcs/specs/L2-standard/net/quic/pacer_typecheck.vr`
-- `vcs/specs/L2-standard/net/quic/ack_ranges_invariant.vr`
-- `vcs/specs/L2-standard/net/quic/ack_ranges_insert_invariant.vr`
-- `vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr`
-- `vcs/specs/L2-standard/net/quic/v4_pn_monotonic_theorem.vr`
+- [Resumen de `core.net.quic`](/es/docs/stdlib/net/quic/) — mapa de módulos y estado de conformidad.
+- [Tramas QUIC](/es/docs/stdlib/net/quic/frames) — disposición en red de tramas `ACK` y predicados que solicitan ACK.
+- [Paquetes QUIC](/es/docs/stdlib/net/quic/packets) — truncamiento y recuperación de números de paquete.

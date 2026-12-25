@@ -4,8 +4,10 @@ title: Compteur
 description: "Le « hello world » de TEA — un compteur interactif incrémental."
 locale: "fr"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "60404df3b528cc8d"
+canonicalSha256: "ce52bacf023a2073"
 slug: "/fr/docs/stdlib/term/examples/counter"
+status: unverified
+status_detail: "Exemple détaillé utilisant core.term.app et core.term.widget ; les suites de conformité Layer 5 et Layer 6 restent non vérifiées dans INVENTORY.md."
 ---
 
 # Compteur {#counter}

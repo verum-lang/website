@@ -1,49 +1,76 @@
 ---
 sidebar_position: 11
 title: configuration
-description: "フォーマット非依存の設定サブシステム — ConfigValue モデル、FormatRegistry、TOML/JSON アダプタ、ケーパビリティ検査付き相互変換、および ConfigError 体系。"
+description: "フォーマット非依存の設定サブシステム — ConfigValue ハブ、FormatRegistry、TOML 1.0 / JSON アダプタ、ケーパビリティ検査付きフォーマット間変換、および ConfigError 分類体系。"
 status: regression-only
 locale: "ja"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "3fe6590c9ca0398f"
+canonicalSha256: "21dbb9d503dc7154"
 slug: "/ja/docs/stdlib/configuration"
 ---
 
 # `core.configuration` — 汎用設定サブシステム {#core-configuration-universal-configuration-subsystem}
 
-共通の `ConfigValue` 表現を介して、登録済みフォーマット間で設定ドキュメントの解析・シリアライズ・変換を行う統一 API です。
+`core.configuration` は、共有の `ConfigValue` 表現を介して、フォーマットを跨いで設定ドキュメントの解析、シリアライズ、および変換を行うための **Ring 2（data）** における統一サーフェスを提供します。組み込みアダプタは **TOML 1.0**（`core.configuration.toml`）および **JSON**（`core.configuration.json`）をカバーしており、カスタムフォーマットは `ConfigFormat` プロトコルを介して同じ `FormatRegistry` に組み込むことができます。
 
-## アーキテクチャ概要 {#architecture-summary}
+**`core.configuration` と `core.encoding` の使い分け:**
 
-```text
-┌───────────────────────────────────────────────────────────────────┐
-│ Layer 3 — entry points: load_text, dump_text, convert, registry   │
-├───────────────────────────────────────────────────────────────────┤
-│ Layer 2 — format protocol + registry, conversion, error taxonomy  │
-├───────────────────────────────────────────────────────────────────┤
-│ Layer 1 — built-in format adapters (TOML and JSON)                │
-├───────────────────────────────────────────────────────────────────┤
-│ Layer 0 — value (ConfigValue ADT — universal hub)                 │
-└───────────────────────────────────────────────────────────────────┘
-```
+- 人間が記述する設定ファイル（マニフェスト、サービス設定、TOML ドキュメント）、パス／拡張子／MIME によるフォーマット自動検出、および明示的な損失ポリシーを伴うケーパビリティ検査付きフォーマット間変換には `core.configuration` を使用してください。
+- 設定ハブの抽象化を介さないワイヤフォーマットの機械間交換（JSON、Base64、16 進数、varint、JSON Pointer）には [`core.encoding`](/ja/docs/stdlib/encoding) を直接使用してください。
 
-各設定フォーマットは `ConfigFormat` を実装し、テキストから `ConfigValue` への解析と `ConfigValue` からテキストへのシリアライズを提供します。任意の 2 フォーマット間の変換は `ConfigValue` を経由して合成され、変換先フォーマットが宣言する `FormatCapabilities` に照らして検証されます。
-
-## 構成 {#layout}
-
-| ファイル | 内容 |
-|---|---|
-| `mod.vr` | 再エクスポート、`builtin_registry`、`load_text`、`load_text_for_path`、`dump_text`、`convert` |
-| `value.vr` | `ConfigValue` ADT、述語（`is_*`）、アクセサ（`as_*`）、`type_name`、構築ヘルパー |
-| `format.vr` | `ConfigFormat`、`ConfigFormatOptions`、`FormatCapabilities`、`FormatRegistry` |
-| `convert.vr` | `LossPolicy`、`ConversionWarning`、`ConvertedDocument`、`convert_value_to_text`、`convert_text`、`validate_conversion` |
-| `error.vr` | `FormatId`、`ConfigError`、`ConfigErrorKind`、`ConfigErrorCategory`、`config_err`、`with_path`、`category` |
-| `toml.vr` | TOML 1.0 パーサ（`parse`、`parse_table`）、ライタ（`stringify`、`stringify_pretty`）、`TomlFormat` アダプタ |
-| `json.vr` | `core.encoding.json` 上に構築された JSON アダプタ（`JsonFormat`、`to_config_value`、`from_config_value`、`from_json_error`） |
-
-## `ConfigValue` — 圏論的ハブ {#configvalue-the-categorical-hub}
+## クイックスタート {#quick-start}
 
 ```verum
+mount core.configuration.{
+    ConfigError, LossPolicy, convert, format_id_json, format_id_toml, load_text_for_path,
+};
+mount core.configuration.value.{as_int, as_string, as_table};
+
+fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
+    // builtin_registry() 経由でファイル名の拡張子からフォーマットを自動検出する。
+    let doc = load_text_for_path(toml_source, &"Verum.toml")?;
+    let root = as_table(&doc).unwrap();
+    let name = as_string(root.get(&"name").unwrap()).unwrap();
+    let port = as_int(root.get(&"port").unwrap()).unwrap();
+    assert(!name.is_empty());
+    assert(port > 0);
+
+    // 損失のある型強制をすべて拒否して TOML -> JSON に変換する。
+    let converted = convert(toml_source, &format_id_toml(), &format_id_json(), LossPolicy.Reject)?;
+    Result.Ok(converted.text)
+}
+```
+
+## モジュール構成 {#module-layout}
+
+| ファイル | 内容 |
+| --- | --- |
+| `mod.vr` | ルート再エクスポート、`builtin_registry`、`load_text`、`load_text_for_path`、`dump_text`、`convert`。 |
+| `value.vr` | 14 バリアントの `ConfigValue` ADT、述語（`is_*`）、アクセサ（`as_*`）、`type_name`、コンストラクタ。 |
+| `format.vr` | `ConfigFormat`、`ConfigFormatOptions`、`FormatCapabilities`、`FormatRegistry`、検索および検出ヘルパー。 |
+| `convert.vr` | `LossPolicy`、`ConversionWarning`、`ConvertedDocument`、`convert_value_to_text`、`convert_text`、`validate_conversion`。 |
+| `error.vr` | `FormatId`、`ConfigError`、`ConfigErrorKind`、`ConfigErrorCategory`、`config_err`、`with_path`、`category`、`config_error_kind_name`、および正準な `format_id_*` ヘルパー。 |
+| `toml.vr` | TOML 1.0 パーサ（`parse`、`parse_table`）、シリアライザ（`stringify`、`stringify_pretty`）、`TomlValue`、`TomlError`、`TomlErrorKind`、`to_config_value`、`from_config_value`、`TomlFormat`、`toml_format`、`register`。 |
+| `json.vr` | `core.encoding.json` 上の JSON アダプタ（`JsonFormat`、`json_format`）、`json_to_config_value`、`json_from_config_value`、`from_json_error`、および `register_json_format`。 |
+
+## トップレベルエントリポイント（`core.configuration`） {#top-level-entry-points-core-configuration}
+
+モジュールルートは、初回アクセス時に TOML および JSON アダプタを公開する遅延初期化シングルトンレジストリ（`builtin_registry()`）を保持しています。
+
+| 関数 | シグネチャ | 振る舞い |
+| --- | --- | --- |
+| `builtin_registry` | `fn builtin_registry() -> &'static FormatRegistry` | TOML と JSON が事前登録された共有レジストリを返します。 |
+| `load_text` | `fn load_text(text: &Text, format_id: &FormatId) -> Result<ConfigValue, ConfigError>` | `format_id` に対して登録されたアダプタを用いて `text` をパースします。 |
+| `load_text_for_path` | `fn load_text_for_path(text: &Text, filename: &Text) -> Result<ConfigValue, ConfigError>` | `filename` の拡張子からフォーマットを自動検出し、`text` をパースします。 |
+| `dump_text` | `fn dump_text(value: &ConfigValue, format_id: &FormatId) -> Result<Text, ConfigError>` | `format_id` に対して登録されたアダプタを用いて `value` をシリアライズします。 |
+| `convert` | `fn convert(text: &Text, src_id: &FormatId, dst_id: &FormatId, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | `src_id` でパースし、`policy` に従ってケーパビリティ検査を適用した上で `dst_id` でシリアライズします。 |
+
+## `ConfigValue` — 汎用値ハブ {#configvalue-universal-value-hub}
+
+`ConfigValue` は `Clone` を導出し、構造的な `PartialEq` および `Eq` を実装します。すべてのフォーマットアダプタは `ConfigValue` へパースし、サポートするバリアントをテキストへシリアライズし戻します。
+
+```verum
+@derive(Clone)
 public type ConfigValue is
       ConfigNull
     | ConfigBool(Bool)
@@ -61,45 +88,135 @@ public type ConfigValue is
     | ConfigTagged(Text, Heap<ConfigValue>);
 ```
 
-`core.configuration.value` は型述語（`is_null`、`is_bool`、`is_int`、`is_float`、`is_number`、`is_string`、`is_bytes`、`is_datetime`、`is_duration`、`is_array`、`is_table`、`is_tagged`）、`Maybe` を返すアクセサ（`as_bool`、`as_int`、`as_float`、`as_string`、`as_bytes`、`as_array`、`as_table`）、`type_name`、および構築ショートカット（`null`、`bool_v`、`int_v`、`float_v`、`string_v`、`array_v`、`table_v`、`empty_table`、`empty_array`）も提供します。
+### 述語、アクセサ、およびコンストラクタ {#predicates-accessors-and-constructors}
 
-`FormatRegistry` は登録された各アダプタを `Shared<dyn ConfigFormat>` として保持します。`get_format` は登録済み識別子を検索し、同一アダプタへのハンドルを返します。パス・拡張子・MIME 種別の検出（`detect_by_path`、`detect_by_extension`、`detect_by_mime`）は大文字・小文字を区別せずに比較し、レジストリの読み取りロック解放後にアダプタを呼び出します。識別子・拡張子・MIME 種別が見つからない場合は `Maybe.None` を返します。同一識別子を重複登録すると `Result.Err` を返します。
+以下のすべての関数は `core.configuration.value` で定義され、`core.configuration` で再エクスポートされます。
 
-現在インタプリタでは、ルックアップとアダプタ呼び出しが成功した後に、登録済み `dyn ConfigFormat` の最後の共有所有者が破棄されるタイミングでエラーが報告されます。
+| グループ | 関数 | 備考 |
+| --- | --- | --- |
+| 述語（`&ConfigValue -> Bool`） | `is_null`、`is_bool`、`is_int`、`is_float`、`is_number`、`is_string`、`is_bytes`、`is_datetime`、`is_duration`、`is_array`、`is_table`、`is_tagged` | `is_number` は `ConfigInt` または `ConfigFloat` に一致します。`is_datetime` は 4 つの日時系バリアントすべてに一致します。 |
+| 値アクセサ | `as_bool(&ConfigValue) -> Maybe<Bool>`、`as_int(&ConfigValue) -> Maybe<Int>`、`as_float(&ConfigValue) -> Maybe<Float>` | `as_float` は `ConfigInt` を `Float` へ拡大変換もします。 |
+| 借用アクセサ | `as_string -> Maybe<&Text>`、`as_bytes -> Maybe<&List<Byte>>`、`as_array -> Maybe<&List<ConfigValue>>`、`as_table -> Maybe<&Map<Text, ConfigValue>>` | クローンせずにペイロードを借用します。 |
+| 診断 | `type_name(&ConfigValue) -> Text` | `"null"`、`"bool"`、`"int"`、`"float"`、`"string"`、`"bytes"`、`"offset-datetime"`、`"local-datetime"`、`"local-date"`、`"local-time"`、`"duration"`、`"array"`、`"table"`、または `"tagged:<tag>"` を返します。 |
+| コンストラクタ | `null()`、`bool_v(Bool)`、`int_v(Int)`、`float_v(Float)`、`string_v(Text)`、`array_v(List<ConfigValue>)`、`table_v(Map<Text, ConfigValue>)`、`empty_table()`、`empty_array()` | プログラム的な構築のための簡潔な値ビルダーです。 |
 
-アダプタはソーステキストを `ConfigValue` に解析し、対応する値をテキストへシリアライズします。呼び出し側は、あるアダプタが生成した値を別のアダプタへそのまま渡せます。
+## `ConfigFormat`、`FormatCapabilities`、および `FormatRegistry` {#configformat-formatcapabilities-and-formatregistry}
 
-## フォーマットプロトコルとオプション {#format-protocol-and-options}
+### `ConfigFormat` プロトコルと `ConfigFormatOptions` {#configformat-protocol-and-configformatoptions}
 
-`ConfigFormat` は `Send + Sync` を拡張し、`format_id()`、`display_name()`、`extensions()`、`mime_types()` でアダプタを識別します。`parse` と `stringify` はテキストと `ConfigValue` を相互変換します。対応する `parse_with_options` と `stringify_with_options` は `&ConfigFormatOptions` 引数を受け取ります。
+`ConfigFormat` は `Send + Sync` を拡張しているため、`FormatRegistry` 内でアダプタをスレッド間で安全に共有できます。
 
-`ConfigFormatOptions.payload` は公開の `ConfigValue` です。`empty_options()` は空のテーブルを構築します。このデフォルトのみを受け入れるアダプタは `options.require_empty(format_id)` を呼び出します。空でないテーブルやその他の値を渡すと、そのフォーマット識別子、ソース位置 0、パス `Maybe.None` を持つ `ConfigErrorKind.UnsupportedFeature` を返します。
-
-`capabilities()` は公開フィールドを持つ `FormatCapabilities` を返し、呼び出し側が変換前に検査できます。`default_capabilities()` は `has_null`、`has_heterogeneous_arrays`、`single_root` を `true` に設定します。コメント保持、バイト列、オフセット付きおよびローカル日時、期間、参照、キー順序保持は既定で `false` です。各アダプタはそのコーデックがサポートするケーパビリティを返します。
-
-TOML アダプタ（`toml_format()`）は `has_heterogeneous_arrays` を `true` として報告します。たとえば `parse_table` は `items = [1, true, "two"]` を整数・真偽値・文字列の順で読み取ります。TOML テーブルは `Map` を用いるため `preserves_key_order` は `false` です。TOML ライタはテーブル名とキーをソート順で出力し、テーブル配列を含む配列要素の順序を保持します。
-
-JSON アダプタ（`json_format()`）は整数、浮動小数点数、文字列、真偽値、null、配列、オブジェクトを保持します。ライタは非有限浮動小数点数に `ConfigErrorKind.InvalidNumber` を、バイト列・日時・期間などの値に `ConfigErrorKind.UnsupportedFeature` を返します。不正なドキュメントには JSON パーサの行番号・列番号・バイトオフセットが含まれます。
-
-フォーマット間変換では `convert_value_to_text` と `convert_text` が変換先の宣言ケーパビリティを適用します（また `validate_conversion(value, dst_caps)` は出力を書かずに失われる機能を一覧化します）。`LossPolicy.AcceptWithWarnings` を指定すると、JSON 向けのバイト値はパディング付きの標準 Base64 アルファベット文字列へ変換されます。返される `ConvertedDocument` は `text` と `warnings` を公開し、各 `ConversionWarning` は元の `feature`、変換先の表現 `coerced_to`、ソースドキュメント内の `path` を示します。変換先で直接表現できない場合に `ConfigErrorKind.LossyConversion` エラーを返すには `LossPolicy.Reject` を、警告なしで変換するには `LossPolicy.Accept` を使用します。
-
-## トップレベルエントリポイント {#top-level-entry-points}
-
-`core.configuration` は TOML および JSON アダプタを事前に登録した遅延初期化レジストリ（`builtin_registry()`）と 4 つのユーティリティ関数をエクスポートします。
-
-```text
-builtin_registry() -> &'static FormatRegistry
-load_text(text: &Text, format_id: &FormatId) -> Result<ConfigValue, ConfigError>
-load_text_for_path(text: &Text, filename: &Text) -> Result<ConfigValue, ConfigError>
-dump_text(value: &ConfigValue, format_id: &FormatId) -> Result<Text, ConfigError>
-convert(text: &Text, src_id: &FormatId, dst_id: &FormatId, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>
+```verum
+public type ConfigFormat is protocol extends Send + Sync {
+    fn format_id(&self) -> FormatId;
+    fn display_name(&self) -> Text;
+    fn extensions(&self) -> List<Text>;
+    fn mime_types(&self) -> List<Text>;
+    fn capabilities(&self) -> FormatCapabilities;
+    fn parse(&self, source: &Text) -> Result<ConfigValue, ConfigError>;
+    fn parse_with_options(&self, source: &Text, options: &ConfigFormatOptions) -> Result<ConfigValue, ConfigError>;
+    fn stringify(&self, value: &ConfigValue) -> Result<Text, ConfigError>;
+    fn stringify_with_options(&self, value: &ConfigValue, options: &ConfigFormatOptions) -> Result<Text, ConfigError>;
+};
 ```
 
-`ConfigFormat` を実装したカスタムアダプタは、`registry_new()` で作成したプライベートレジストリまたは `builtin_registry()` に `register_format` で追加できます。
+`ConfigFormatOptions` は公開フィールド `payload: ConfigValue` を持ちます。`empty_options()` は空のテーブルを構築します。設定可能なオプションを持たないアダプタは `options.require_empty(format_id)` を呼び出し、空でないペイロードに対して `ConfigErrorKind.UnsupportedFeature` を返します。
 
-## エラー分類 {#error-taxonomy}
+### `FormatCapabilities` {#formatcapabilities}
 
-`ConfigError` はエラーを報告したフォーマット、構造化された種別、およびメッセージを保持します。呼び出し側は各フィールドを直接参照できます。ソース内の位置を持つエラーでは `line` と `column` が 1 始まりで、`column` は行頭からの UTF-8 バイト数を、`byte_offset` はドキュメント先頭からの 0 始まりバイト数を表します。
+`FormatCapabilities` のすべてのフィールドは公開の `Bool` です。`default_capabilities()` は `has_null`、`has_heterogeneous_arrays`、および `single_root` を有効にし、その他すべてのフィールドを `false` に設定します。
+
+| フィールド | `default_capabilities()` / `JsonFormat` | `TomlFormat` |
+| --- | --- | --- |
+| `preserves_comments` | `false` | `false` |
+| `has_null` | `true` | `false` |
+| `has_bytes` | `false` | `false` |
+| `has_offset_datetime` | `false` | `true` |
+| `has_local_datetime` | `false` | `true` |
+| `has_duration` | `false` | `false` |
+| `has_references` | `false` | `false` |
+| `has_heterogeneous_arrays` | `true` | `true` |
+| `preserves_key_order` | `false` | `false` |
+| `single_root` | `true` | `true` |
+
+### `FormatRegistry` {#formatregistry}
+
+`FormatRegistry` は `RwLock` の下で `Shared<dyn ConfigFormat>` エントリを格納します。検索は `Shared` ハンドルをクローンし、アダプタコードを実行する前に読み取りロックを解放します。拡張子、パス、および MIME の検索は ASCII 大文字・小文字を区別しません。
+
+| 関数 | シグネチャ | 説明 |
+| --- | --- | --- |
+| `registry_new` | `fn registry_new() -> FormatRegistry` | 空のプライベートレジストリを作成します。 |
+| `register_format` | `fn register_format(reg: &FormatRegistry, fmt: Shared<dyn ConfigFormat>) -> Result<(), Text>` | アダプタを登録します。重複する `format_id` は拒否されます。 |
+| `get_format` | `fn get_format(reg: &FormatRegistry, id: &FormatId) -> Maybe<Shared<dyn ConfigFormat>>` | 正確な `FormatId` による検索。 |
+| `detect_by_extension` | `fn detect_by_extension(reg: &FormatRegistry, ext: &Text) -> Maybe<Shared<dyn ConfigFormat>>` | 拡張子（先頭のドットなし）を大文字・小文字を区別せず一致させます。 |
+| `detect_by_path` | `fn detect_by_path(reg: &FormatRegistry, path: &Text) -> Maybe<Shared<dyn ConfigFormat>>` | パスの末尾セグメントから拡張子を抽出して一致させます。 |
+| `detect_by_mime` | `fn detect_by_mime(reg: &FormatRegistry, mime: &Text) -> Maybe<Shared<dyn ConfigFormat>>` | 登録済み MIME タイプを大文字・小文字を区別せず一致させます。 |
+| `registered_ids` | `fn registered_ids(reg: &FormatRegistry) -> List<FormatId>` | 登録されているすべての `FormatId` 値のスナップショットを取得します。 |
+
+:::note{title="インタープリタのデストラクタに関する注意"}
+インタープリタ環境では、レジストリ検索とアダプタ呼び出しが成功した後に最後の `Shared<dyn ConfigFormat>` 所有者を破棄すると、現在クリーンアップエラーが報告されます。
+:::
+
+## フォーマット間変換と `LossPolicy` {#cross-format-conversion-and-losspolicy}
+
+`core.configuration.convert` はパース、ケーパビリティ検査、型強制、およびシリアライズを合成します。
+
+| 項目 | シグネチャ / フィールド | 説明 |
+| --- | --- | --- |
+| `LossPolicy` | `Reject`、`Accept`、`AcceptWithWarnings` | 変換先で未サポートの機能に遭遇した際、失敗させるか（`ConfigErrorKind.LossyConversion`）、黙示的に強制変換するか、構造化された警告付きで強制変換するかを選択します。 |
+| `ConversionWarning` | `{ public feature: Text, public coerced_to: Text, public path: Text }` | 強制変換された 1 つの値とそのドット／インデックスパス（ルートは `""`）を記述します。 |
+| `ConvertedDocument` | `{ public text: Text, public warnings: List<ConversionWarning> }` | 変換先テキストと収集された警告（`Reject` および `Accept` の場合は空）。 |
+| `validate_conversion` | `fn validate_conversion(value: &ConfigValue, dst_caps: &FormatCapabilities) -> List<Text>` | 失われるすべての値について `"<path>: <feature>"` エントリを返すドライラン走査。空リストは無損失を意味します。 |
+| `convert_value_to_text` | `fn convert_value_to_text(value: &ConfigValue, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | `policy` に従って `value` を `dst.capabilities()` へ強制変換し、文字列化します。 |
+| `convert_text` | `fn convert_text(source: &Text, src: &dyn ConfigFormat, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | `src` で `source` をパースし、続いて `dst` に対して `convert_value_to_text` を実行します。 |
+
+`policy` が `Accept` または `AcceptWithWarnings` の場合、変換先の `FormatCapabilities` に存在しない機能は次のように強制変換されます。
+
+| 変換元バリアント | 検査される変換先ケーパビリティ | 強制変換後の表現 |
+| --- | --- | --- |
+| `ConfigNull` | `has_null` | 空文字列 `""`（`coerced_to: "empty-string"`）。 |
+| `ConfigBytes` | `has_bytes` | 標準パディング付き Base64 文字列（`coerced_to: "base64-string"`）。 |
+| `ConfigOffsetDateTime` | `has_offset_datetime` | RFC 3339 文字列（`coerced_to: "string"`）。 |
+| `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | RFC 3339 文字列（`coerced_to: "string"`）。 |
+| `ConfigDuration` | `has_duration` | コンパクトな期間テキスト（`"0s"`、`"Xns"`、`"Xms"`、`"Xs"`、`"Xm"`、`"Xh"`）。 |
+| `ConfigTagged(tag, payload)` | *(常に損失あり)* | タグを剥がして `payload` を再帰的に強制変換します（`coerced_to: "untagged-payload"`）。 |
+| 異種混在の `ConfigArray` | `has_heterogeneous_arrays` | 要素の `type_name` 文字列の配列（`coerced_to: "string-array"`）。 |
+
+## 組み込みフォーマットアダプタ {#built-in-format-adapters}
+
+### `core.configuration.toml` — TOML 1.0 {#core-configuration-toml-toml-1-0}
+
+`core.configuration.toml` は、組み込みのリソース上限（深度 128、文字列 32 MiB、配列 1,000,000 要素、テーブル 1,000,000 キー）を備えた厳密な [TOML 1.0.0](https://toml.io/en/v1.0.0) パーサおよびシリアライザを実装しています。
+
+- **`TomlValue`（10 バリアント）:** `TomlString(Text)`、`TomlInt(Int)`、`TomlFloat(Float)`、`TomlBool(Bool)`、`TomlOffsetDateTime(Rfc3339Time)`、`TomlLocalDateTime(Rfc3339Time)`、`TomlLocalDate(Rfc3339Time)`、`TomlLocalTime(Rfc3339Time)`、`TomlArray(List<TomlValue>)`、`TomlTable(Map<Text, TomlValue>)`。
+- **`TomlError` および `TomlErrorKind`:** `TomlError` は `kind(&self) -> &TomlErrorKind` と `position(&self) -> (Int, Int)`（1 始まりの行と UTF-8 バイト列）を公開し、`Display`、`Debug`、`PartialEq`、および `Eq` を実装します。`TomlErrorKind` には 16 のバリアント（`UnexpectedEof`、`UnexpectedChar`、`InvalidEscape`、`InvalidNumber`、`InvalidUnicode`、`InvalidDateTime`、`DuplicateKey`、`DepthLimit`、`StringTooLong`、`TableTooLarge`、`ArrayTooLarge`、`TrailingGarbage`、`EmptyKey`、`KeyAfterValue`、`RedefineSuperTable`、`TypeMismatchInArray`）があります。
+
+| 関数 | シグネチャ | 説明 |
+| --- | --- | --- |
+| `parse` | `fn parse(source: &Text) -> Result<TomlValue, TomlError>` | TOML ドキュメントを `TomlValue.TomlTable` としてパースします。 |
+| `parse_table` | `fn parse_table(source: &Text) -> Result<Map<Text, TomlValue>, TomlError>` | ルートテーブルマップへ直接パースします。 |
+| `stringify` | `fn stringify(value: &TomlValue) -> Text` | コンパクトなインライン表現。 |
+| `stringify_pretty` | `fn stringify_pretty(value: &TomlValue) -> Text` | テーブル配列の要素順序を保持しながら、キーとサブテーブルをソートした複数行テーブルレイアウト。 |
+| `to_config_value` | `fn to_config_value(t: &TomlValue) -> ConfigValue` | `ConfigValue` への無損失埋め込み。 |
+| `from_config_value` | `fn from_config_value(v: &ConfigValue) -> Result<TomlValue, ConfigError>` | 部分逆変換。`ConfigNull`、`ConfigBytes`、`ConfigDuration`、および `ConfigTagged` を `UnsupportedFeature` で拒否します。 |
+| `toml_format` / `TomlFormat` | `fn toml_format() -> TomlFormat` | `ConfigFormat` アダプタ（`format_id = "toml"`、拡張子 `"toml"`、MIME `"application/toml"` および `"text/x-toml"`）。 |
+| `register` | `fn register(reg: &FormatRegistry) -> Result<(), Text>` | `TomlFormat` を `reg` に登録します。 |
+
+### `core.configuration.json` — JSON {#core-configuration-json-json}
+
+`core.configuration.json` は `core.encoding.json` を `ConfigFormat` アダプタ（`format_id = "json"`、拡張子 `"json"`、MIME `"application/json"`）としてラップします。`core.configuration.toml` とは異なり、その変換ヘルパーには `json_` プレフィックスが付いています。
+
+| 関数 | シグネチャ | 説明 |
+| --- | --- | --- |
+| `json_format` / `JsonFormat` | `fn json_format() -> JsonFormat` | JSON `ConfigFormat` アダプタを構築します。 |
+| `json_to_config_value` | `fn json_to_config_value(value: &JsonValue) -> ConfigValue` | `JsonInt`、`JsonFloat`、`JsonNull`、配列、およびオブジェクトを保持する無損失埋め込み。 |
+| `json_from_config_value` | `fn json_from_config_value(value: &ConfigValue) -> Result<JsonValue, ConfigError>` | 非有限浮動小数点数（`InvalidNumber`）およびバイト列、日時、期間、タグ付き値などの非 JSON バリアント（`UnsupportedFeature`）を拒否します。 |
+| `from_json_error` | `fn from_json_error(error: JsonError) -> ConfigError` | 行、列、バイトオフセット、およびメッセージを保持したまま `JsonError` を変換します。 |
+| `register_json_format` | `fn register_json_format(registry: &FormatRegistry) -> Result<(), Text>` | `JsonFormat` を `registry` に登録します。 |
+
+## エラー分類体系 {#error-taxonomy}
+
+`ConfigError` は発生元の `format_id`、構造化された `kind`、ソース位置（`line` と `column` は UTF-8 バイト列基準の 1 始まり、`byte_offset` は 0 始まり）、人間が読める `message`、および任意のドキュメント `path` を保持します。
 
 ```verum
 public type ConfigError is {
@@ -113,26 +230,31 @@ public type ConfigError is {
 };
 ```
 
-`config_err` は `path` を `Maybe.None` としてエラーを構築します。`with_path(error, path)` はフォーマット・種別・ソース位置・メッセージを保ったままドキュメントパスを付与したエラーを返します。`config_error_kind_name(&kind)` は正規のバリアント名を返し、`category(&kind)` は各 `ConfigErrorKind` を 5 段階の `ConfigErrorCategory`（`EcClient`、`EcUpstream`、`EcResource`、`EcConversion`、`EcInternal`）へ分類します。
+- `config_err(format_id, kind, line, column, byte_offset, message) -> ConfigError` は `path` を `Maybe.None` に設定します。
+- `with_path(err: ConfigError, path: Text) -> ConfigError` は他のすべてのフィールドを保持したまま `Maybe.Some(path)` を付与します。
+- `category(k: &ConfigErrorKind) -> ConfigErrorCategory` はすべての種別を 5 段階の `ConfigErrorCategory`（`EcClient`、`EcUpstream`、`EcResource`、`EcConversion`、`EcInternal`）へマッピングします。
+- `core.configuration.error.config_error_kind_name(k: &ConfigErrorKind) -> Text` は正準バリアント名を返します。なお、`config_error_kind_name` は **`core.configuration.error`** に存在し、`core.configuration` ルートからは再エクスポートされ**ません**。
 
-`core.configuration.error` は正規の `FormatId` ヘルパー（`format_id_toml`、`format_id_json`、`format_id_yaml`、`format_id_jsonc`、`format_id_json5`、`format_id_ini`、`format_id_properties`、`format_id_hcl`、`format_id_hocon`、`format_id_nestedtext`、`format_id_kdl`、`format_id_cue`、`format_id_dhall`）を提供します。組み込みアダプタが同梱されるのは TOML と JSON のみで、残りの識別子はカスタムまたは外部アダプタ向けに用意されています。`core.configuration.json.from_json_error` は `JsonError` の座標とメッセージを保ったまま `ConfigError` へ変換します。
+### `FormatId` と正準ヘルパー {#formatid-and-canonical-helpers}
 
-`FormatId` は 1〜32 バイトの ASCII を受け付けます。先頭は小文字 `a`–`z`、残りは小文字・数字・`_`・`-` です。明示的な `PartialEq`、`Eq`、`Clone`、`Hash`、`Debug` 実装を持つ篩型 `Text` です。比較とハッシュは読み取り専用借用経由で基底のテキストを参照し、等しい識別子は基底テキストと同じハッシュを持ちます。許可された ASCII 文字集合にはエスケープが必要な文字が含まれないため、`Debug` フォーマットは検証済み識別子をそのまま二重引用符で囲んで出力します。
+`FormatId` は 1〜32 バイトの ASCII を受け付ける篩付き `Text` です。先頭バイトは小文字 `a`–`z` でなければならず、残りのバイトは `a`–`z`、`0`–`9`、`_`、または `-` である必要があります。基盤の `Text` 担体上で直接 `PartialEq`、`Eq`、`Clone`、`Hash`、および `Debug` を実装します。
 
-`kind` は具体的な失敗原因を表します。
+`core.configuration.error`（ルートで再エクスポート）は 13 個の正準 `FormatId` ファクトリを定義しています：`format_id_toml`、`format_id_json`、`format_id_yaml`、`format_id_jsonc`、`format_id_json5`、`format_id_ini`、`format_id_properties`、`format_id_hcl`、`format_id_hocon`、`format_id_nestedtext`、`format_id_kdl`、`format_id_cue`、および `format_id_dhall`。組み込みアダプタが同梱されているのは TOML と JSON のみであり、残りの識別子は `FormatRegistry` に登録されるカスタムアダプタ用に予約されています。
 
-| グループ | 種別 |
-|---|---|
-| 構文 | `UnexpectedEof` `UnexpectedChar` `InvalidEscape` `InvalidNumber` `InvalidUnicode` `InvalidDateTime` `InvalidDuration` `InvalidIndent` `InvalidEncoding` `TrailingGarbage` |
-| 構造 | `EmptyKey` `DuplicateKey` `KeyAfterValue` `RedefineSuperTable` `TypeMismatchInArray` `UnclosedBlock` |
-| リソース制限 | `DepthLimit` `StringTooLong` `TableTooLarge` `ArrayTooLarge` `TotalSizeExceeded` |
-| 意味・スキーマ | `SchemaViolation` `RefinementViolation` `UnknownField` `ValueOutOfRange` `InvalidReference` `CircularReference` |
-| 変換 | `LossyConversion` `UnsupportedFeature` |
-| I/O | `IoFileNotFound` `IoPermissionDenied` `IoOther` |
+### `ConfigErrorKind` バリアント {#configerrorkind-variants}
 
-## 合成の例 {#composition-example}
+| グループ | `ConfigErrorCategory` | バリアント |
+| --- | --- | --- |
+| 構文 | `EcClient` | `UnexpectedEof`、`UnexpectedChar`、`InvalidEscape`、`InvalidNumber`、`InvalidUnicode`、`InvalidDateTime`、`InvalidDuration`、`InvalidIndent`、`InvalidEncoding`、`TrailingGarbage` |
+| 構造 | `EcClient` | `EmptyKey`、`DuplicateKey`、`KeyAfterValue`、`RedefineSuperTable`、`TypeMismatchInArray`、`UnclosedBlock` |
+| 意味 / スキーマ | `EcClient` | `SchemaViolation`、`RefinementViolation`、`UnknownField`、`ValueOutOfRange`、`InvalidReference`、`CircularReference` |
+| リソース制限 | `EcResource` | `DepthLimit`、`StringTooLong`、`TableTooLarge`、`ArrayTooLarge`、`TotalSizeExceeded` |
+| 変換 | `EcConversion` | `LossyConversion`、`UnsupportedFeature` |
+| I/O | `EcUpstream` | `IoFileNotFound`、`IoPermissionDenied`、`IoOther` |
 
-この関数は JSON 互換の値を含む TOML ドキュメントを変換します。たとえば `answer = 42` は `{"answer":42}` を生成します。解析またはシリアライズのいずれかが失敗した場合、呼び出し側はそのエラーを受け取ります。
+## TOML ↔ JSON 実践例 {#worked-toml-json-examples}
+
+### 直接アダプタ合成（無損失サブセット） {#direct-adapter-composition-lossless-subset}
 
 ```verum
 mount core.configuration.error.ConfigError;
@@ -146,14 +268,60 @@ fn toml_to_json(source: &Text) -> Result<Text, ConfigError> {
 }
 ```
 
-プロセス環境のスナップショットを読み取るには `core.base.env.vars()` を使用します。各反復は名前と値からなる `(Text, Text)` のペアを生成します。
+### 警告付きのケーパビリティ検査済み変換 {#capability-checked-conversion-with-warnings}
+
+TOML ドキュメントにネイティブ日時（JSON には存在しない）が含まれている場合、`LossPolicy.AcceptWithWarnings` はそれを RFC 3339 文字列へ強制変換し、正確なドキュメントパスを報告します。
 
 ```verum
-mount core.base.env.{vars};
+mount core.configuration.{
+    ConfigError, ConvertedDocument, LossPolicy, convert_text,
+};
+mount core.configuration.json.json_format;
+mount core.configuration.toml.toml_format;
 
-for (key, value) in vars() {
-    // fold into your own overlay however your merge strategy wants it
+fn export_manifest_json(toml_doc: &Text) -> Result<ConvertedDocument, ConfigError> {
+    let src = toml_format();
+    let dst = json_format();
+    let converted = convert_text(toml_doc, &src, &dst, LossPolicy.AcceptWithWarnings)?;
+    for w in converted.warnings.iter() {
+        print(f"coerced {w.path}: {w.feature} -> {w.coerced_to}");
+    }
+    Result.Ok(converted)
 }
 ```
 
-`core.configuration` には組み込みの型付きスキーマローダ、再帰的オーバーレイマージ、または環境変数補間機能はありません。アプリケーションコードは `ConfigValue`、`ConfigFormat`、および `core.base.env.vars()` から既定値・解析済みドキュメント・環境オーバーレイを直接組み立てます。
+### 環境変数の重ね合わせ {#layering-environment-variables}
+
+`core.configuration` には組み込みの型付きスキーマバインダー、再帰的オーバーレイマージャー、または環境変数補間器は含まれていません。パース済みの `ConfigValue` テーブルと `core.base.env.vars()` を明示的に組み合わせてください。
+
+```verum
+mount core.base.env.vars;
+mount core.configuration.{ConfigValue, string_v};
+
+fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
+    for (key, value) in vars() {
+        if key.starts_with(prefix) {
+            let trimmed = key.substring(prefix.len(), key.len()).to_lowercase();
+            table.insert(trimmed, string_v(value));
+        }
+    }
+}
+```
+
+## ステータス {#status}
+
+| ファイル | ステータス | 備考 |
+| --- | --- | --- |
+| `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`、`ConfigErrorKind`、`ConfigErrorCategory`、`category`、`config_err`、および `with_path`。 |
+| `value.vr` | **unverified** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — `ConfigValue` 述語、アクセサ、および等値性。 |
+| `format.vr` | **unverified** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) および [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — プロトコルオプション、ケーパビリティ、およびレジストリ検索。 |
+| `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — `LossPolicy` 検証および強制変換。 |
+| `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — TOML 1.0 パーサ、ライタ、およびマニフェストフィクスチャ。 |
+| `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — JSON アダプタのラウンドトリップおよびエラー変換。 |
+
+## 関連項目 {#see-also}
+
+- [`core.encoding`](/ja/docs/stdlib/encoding) — 下位の JSON および Base64 コーデック。
+- [`core.time`](/ja/docs/stdlib/time) — `ConfigValue` に埋め込まれる `Rfc3339Time` および `Duration` 担体。
+- [`core.cog`](/ja/docs/stdlib/cog) — `core.configuration.toml` でパースされるパッケージマニフェスト。
+- [`core.base`](/ja/docs/stdlib/base) — プロセス環境変数オーバーレイ用の `core.base.env.vars()`。

@@ -4,8 +4,10 @@ title: "Catalogue des widgets"
 description: "Tous les widgets intégrés en un coup d'œil, accompagnés d'un exemple minimal pour chacun."
 locale: "fr"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "cc60a8d0570b3875"
+canonicalSha256: "296891debac9a3da"
 slug: "/fr/docs/stdlib/term/widgets/overview"
+status: unverified
+status_detail: "Catalogue des 19 widgets intégrés dans core.term.widget ; les suites de tests des widgets sous core-tests/term/widget/ sont actuellement non vérifiées dans INVENTORY.md."
 ---
 
 # Catalogue des widgets {#widget-catalogue}

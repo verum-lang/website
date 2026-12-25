@@ -1,43 +1,49 @@
 ---
 sidebar_position: 5
 title: archive
-description: "Створення tar-архівів, інспектування запозичених представлень записів і валідація повних обмежених архівних потоків."
+description: "Створення та валідація tar-архівів USTAR/GNU/PAX (core.archive.tar), інспектування представлень ArchiveEntry і TarEntry, примусове обмежене суворе читання та композиція з core.compress."
 status: regression-only
 locale: "uk"
 canonicalId: "stdlib/archive"
-canonicalSha256: "d864643dbbf15478"
+canonicalSha256: "2018f74ab25ebf51"
 slug: "/uk/docs/stdlib/archive"
 ---
 
 # `core.archive` — пакування файлових архівів {#core-archive-file-archive-packaging}
 
-Архів групує іменовані записи в єдиний потік байтів. Стиснення відокремлене:
-`core.archive.tar` читає та записує байти tar; `core.compress.mod_gzip.Gzip`
-декодує байти gzip, перш ніж вони потраплять до читача tar.
+`core.archive` забезпечує багатофайлове архівування на **Рівні 4 (language-services)**. Він відокремлює пакування (`List<Entry> -> List<Byte>`) від стиснення потоку байтів ([`core.compress`](/uk/docs/stdlib/compress)): `core.archive.tar` читає й записує нестиснуті потоки tar, а викликачі явно обгортають або розгортають шари gzip чи zstd.
 
-Використовуйте `read_archive_strict` для повної валідації вхідних даних. Вона
-перевіряє кадрування та обмеження ресурсів перед поверненням записів. Сторона
-виклику все одно повинна валідувати шляхи, види записів і метадані застосунку
-перед використанням недовіреного архіву.
+Використовуйте `core.archive.tar.read_archive_strict` із явним `TarReadLimits` щоразу, коли читаєте недовірені архіви. Ця функція валідує повне кадрування, числові межі, розширення та нульове доповнення перед поверненням будь-яких записів.
 
-## Створення й інспектування tar-архіву {#create-and-inspect-a-tar-archive}
+## Структура модулів {#module-layout}
 
-Ця повна програма записує бінарний файловий запис і читає його назад із явними
-обмеженнями. Запустіть її командою `verum run --tier interpret` у проєкті.
+| Модуль | Експорти |
+| --- | --- |
+| `core.archive` | `public module tar`, протокол `Archive`, `ArchiveEntry` (та геттери), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, універсальні конструктори (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`) та реекспорти з префіксом `tar_` із `core.archive.tar`. |
+| `core.archive.tar` | `TarEntry` (та геттери), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
+
+## Швидкий старт: створення та сувора перевірка tar-архіву {#quick-start-create-and-strictly-verify-a-tar-archive}
+
+Ця повна програма будує tar-архів з одним бінарним записом і валідує його з явним `TarReadLimits` (запускайте через `verum run --tier interpret`):
 
 ```verum
 mount core.archive.tar.{
-    TarEntry, TarReadLimits, entry_for_file, write_archive, read_archive_strict,
+    TarEntry, TarReadLimits, entry_for_file, read_archive_strict, write_archive,
 };
 
 fn main() {
     let content: List<Byte> = [0_u8, 65_u8, 255_u8];
     let entries: List<TarEntry> = [entry_for_file("payload.bin", content, 0o644, 0)];
     let bytes = write_archive(&entries).unwrap();
+
     let limits = TarReadLimits {
-        max_input_bytes: 4096, max_entries: 1, max_entry_bytes: 3,
-        max_total_content_bytes: 3, max_extensions: 0,
-        max_extension_bytes: 0, max_text_bytes: 64,
+        max_input_bytes: 4096,
+        max_entries: 1,
+        max_entry_bytes: 3,
+        max_total_content_bytes: 3,
+        max_extensions: 0,
+        max_extension_bytes: 0,
+        max_text_bytes: 64,
         max_trailing_padding_bytes: 0,
     };
     let decoded = read_archive_strict(bytes.as_slice(), &limits).unwrap();
@@ -48,160 +54,194 @@ fn main() {
 }
 ```
 
-Цей приклад перевіряє виконання в інтерпретаторі. Він не встановлює нативної
-підтримки AOT для кожної операції з архівами.
+## Композиція `core.archive` із `core.compress` (`.tar.gz` / `.tar.zst`) {#composing-core-archive-with-core-compress-tar-gz-tar-zst}
 
-## Запозичені представлення записів {#borrowed-entry-views}
+`core.archive` навмисно зберігає стиснення ортогональним. Щоб створити й безпечно розпакувати пакет `.tar.gz`, закодуйте байти tar за допомогою `core.compress.mod_gzip.Gzip.encode` під час запису, а під час читання декодуйте обмеженим `Gzip.decode_single` перед переданням розтиснутих байтів до `read_archive_strict`:
 
-`TarEntry` зберігає свої поля приватно. Методи доступу запозичують збережені
-значення; читання шляху, виду або вмісту не потребує копіювання всього запису.
+```verum
+mount core.archive.tar.{
+    TarEntry, TarReadError, TarReadLimits, entry_for_file,
+    read_archive_strict, write_archive,
+};
+mount core.compress.mod_gzip.Gzip;
+
+fn pack_tar_gz(entries: &List<TarEntry>) -> List<Byte> {
+    let tar_bytes = write_archive(entries).unwrap();
+    let mut gz_out: List<Byte> = List.new();
+    let _ = Gzip.encode(tar_bytes.as_slice(), 6, &mut gz_out).unwrap();
+    gz_out
+}
+
+fn unpack_tar_gz(
+    gz_bytes: &[Byte],
+    max_uncompressed: Int,
+    limits: &TarReadLimits,
+) -> Result<List<TarEntry>, TarReadError> {
+    let mut tar_bytes: List<Byte> = List.new();
+    let _ = Gzip.decode_single(gz_bytes, max_uncompressed, &mut tar_bytes).unwrap();
+    read_archive_strict(tar_bytes.as_slice(), limits)
+}
+```
+
+Замініть `Gzip.encode` / `Gzip.decode_single` на `core.compress.mod_zstd.Zstd.encode` / `Zstd.decode`, щоб створювати й перевіряти пакети `.tar.zst` із тією самою двоетапною дисципліною обмежень.
+
+## `core.archive.tar` — Записи tar, типи та запис {#core-archive-tar-tar-entries-types-and-writing}
+
+### Запозичені представлення `TarEntry` {#tarentry-borrowed-views}
+
+`TarEntry` тримає всі поля приватними, щоб викликачі інспектували шляхи, види та бінарне корисне навантаження за посиланням без копіювання:
 
 | Метод | Тип повернення | Значення |
-|---|---|---|
-| `path()` | `&Text` | Архівний шлях із роздільниками `/`. |
-| `entry_type()` | `&EntryType` | Звичайний файл, каталог, посилання або інший вид tar. |
-| `content()` | `&List<Byte>` | Точний двійковий вміст. |
-| `mode()` | `Int` | Біти режиму POSIX. |
+| --- | --- | --- |
+| `path()` | `&Text` | Шлях в архіві з роздільниками `/` (невалідований; викликачі повинні нормалізувати/фільтрувати його перед розпакуванням на диск). |
+| `entry_type()` | `&EntryType` | Звичайний файл, каталог, символічне/жорстке посилання (несе цільовий `&Text`) або спеціальний тип tar. |
+| `content()` | `&List<Byte>` | Точне бінарне корисне навантаження (непорожнє лише для звичайних файлів). |
+| `mode()` | `Int` | Біти прав POSIX (наприклад, `0o644` або `0o755`). |
 | `mtime()` | `Int` | Час модифікації в секундах Unix. |
 
-Утримуйте запозичене представлення в межах часу життя його запису. Зробіть явну
-копію, коли значення має пережити свого власника. Перевіряйте `EntryType.Symlink(target)`
-і `EntryType.Hardlink(target)`, щоб прочитати ціль посилання; посилання не є звичайним файлом.
+### `EntryType` і конструктори {#entrytype-and-constructors}
 
-## Конструктори та запис {#constructors-and-writing}
+`EntryType` має дев’ять варіантів (`RegularFile`, `Directory`, `Symlink(Text)`, `Hardlink(Text)`, `CharDevice`, `BlockDevice`, `Fifo`, `PaxExtendedHeader`, `PaxGlobalHeader`), що відображаються на канонічні ASCII-байти прапорців типу USTAR (`'0'`, `'5'`, `'2'`, `'1'`, `'3'`, `'4'`, `'6'`, `'x'`, `'g'`) через `entry_type_byte(&EntryType) -> Byte`.
 
-Перелічені нижче функції містяться в `core.archive.tar` і повертають `TarEntry`:
+| Конструктор (`core.archive.tar`) | Сигнатура | Примітки |
+| --- | --- | --- |
+| `entry_for_file` | `(path: Text, content: List<Byte>, mode: Int, mtime: Int) -> TarEntry` | Звичайний файл; встановлює `size = content.len()`, `uid/gid = Some(0)`. |
+| `entry_for_directory` | `(path: Text, mode: Int, mtime: Int) -> TarEntry` | Запис каталогу з порожнім вмістом. |
+| `entry_for_symlink` | `(path: Text, target: Text, mtime: Int) -> TarEntry` | Символічне посилання зі звичайним режимом `0o777`. |
+| `entry_for_symlink_with_mode` | `(path: Text, target: Text, mode: Int, mtime: Int) -> TarEntry` | Символічне посилання зі збереженням явного режиму POSIX. |
+| `entry_for_hardlink` | `(path: Text, target: Text, mode: Int, mtime: Int) -> TarEntry` | Жорстке посилання, що зберігає `target` без звернення до файлової системи. |
 
-| Конструктор | Аргументи |
-|---|---|
-| `entry_for_file` | `path: Text`, `content: List<Byte>`, `mode: Int`, `mtime: Int` |
-| `entry_for_directory` | `path: Text`, `mode: Int`, `mtime: Int` |
-| `entry_for_symlink` | `path: Text`, `target: Text`, `mtime: Int`; усталений режим `0o777`. |
-| `entry_for_symlink_with_mode` | `path: Text`, `target: Text`, `mode: Int`, `mtime: Int` |
-| `entry_for_hardlink` | `path: Text`, `target: Text`, `mode: Int`, `mtime: Int` |
+`write_archive(entries: &List<TarEntry>) -> Result<List<Byte>, TarError>` генерує заголовки USTAR із двома завершальними 512-байтними нульовими блоками. Шляхи, які неможливо розділити на межі `/` на 155-байтний префікс і 100-байтне ім’я, автоматично отримують попередній локальний розширений заголовок PAX із полем `path`.
 
-`write_archive(&List<TarEntry>)` повертає `Result<List<Byte>, TarError>`, що містить
-нестиснені байти tar. Вона не записує файли, не стискає результат і не надає
-дозволу на розпакування записів. Щоб обгорнути байти tar у gzip, передайте їх
-разом із рівнем стиснення та вихідним буфером до
-[`Gzip.encode`](/uk/docs/stdlib/compress).
+`TarError` (9 варіантів, реалізує `Display` та `Debug`): `TruncatedArchive`, `BadMagic`, `InvalidNumeric(Text)`, `InvalidChecksum`, `UnsupportedTypeflag(Byte)`, `NameTooLong`, `PaxParseError(Text)`, `InvalidUtf8`, `UnexpectedEof`.
 
 ## Суворе читання повного потоку {#strict-complete-stream-reading}
 
-`read_archive_strict(bytes: &[Byte], limits: &TarReadLimits)` повертає
-`Result<List<TarEntry>, TarReadError>`. Підтримуваний профіль охоплює:
+`read_archive_strict(bytes: &[Byte], limits: &TarReadLimits) -> Result<List<TarEntry>, TarReadError>` валідує увесь нестиснутий буфер tar за явним профілем і бюджетом ресурсів перед поверненням будь-яких записів.
 
-- Точні заголовки USTAR і GNU, включно з перевіреними невід'ємними вісімковими та двійковими числами GNU.
-- Звичайні файли, каталоги, символічні посилання та жорсткі посилання.
-- Розширення GNU для довгих шляхів (`long-path`) і довгих посилань (`long-link`).
-- Один локальний заголовок PAX на запис із полями `path`, `linkpath`, `size`, `uid`, `gid`,
-  `uname`, `gname` та цілочисельним `mtime`. Поле PAX `size` керує фізичним
-  вмістом і вирівнюванням наступного запису.
+**Прийнятний профіль:**
 
-Шляхи та текстові метадані повинні бути у UTF-8. Читач відхиляє вбудовані NUL
-у значеннях розширень, дубльовані або конкуруючі розширення, сирітські розширення,
-глобальні PAX, розріджені файли, пристрої, FIFO, невідомі ключі PAX та непідтримувані
-прапорці типів. Від'ємні або дробові числові метадані відхиляються. Неоднозначні
-двійкові числа GNU зі встановленим бітом знака відхиляються.
+- Точні 512-байтні заголовки USTAR (`"ustar\000"`) та GNU (`"ustar  \0"`) із перевіреними контрольними сумами й невід’ємними вісімковими або двійковими числовими полями GNU.
+- Звичайні файли (`'0'` / NUL), каталоги (`'5'`), жорсткі посилання (`'1'`) та символічні посилання (`'2'`).
+- Розширення GNU для довгих шляхів (`'L'`) і довгих посилань (`'K'`) (повинні закінчуватися єдиним NUL і не містити вбудованих NUL).
+- Щонайбільше один локальний заголовок PAX (`'x'`) на запис, обмежений ключами `path`, `linkpath`, `size`, `uid`, `gid`, `uname`, `gname` і цілочисельним `mtime`. PAX `size` керує корисним навантаженням і доповненням запису, але ніколи — тілом самого заголовка розширення.
 
-Кожен вміст потребує повного нульового вирівнювання (padding). Архів повинен
-завершуватися двома нульовими блоками; будь-які залишкові вхідні дані мають
-складатися виключно з обмеженої кількості цілих нульових блоків. Частковий
-список записів не повертається, якщо пізніший запис або кінцевий байт не проходить перевірку.
+**Відхилені входи:**
 
-### Обмеження ресурсів {#resource-limits}
+- Глобальний PAX (`'g'`), розріджені файли, символьні/блочні пристрої, FIFO, невідомі прапорці типу та невідомі ключі PAX.
+- Текст поза UTF-8, вбудовані NUL у розширеннях, дубльовані або конкуруючі перевизначення GNU/PAX, осиротілі розширення, нефайлові записи з ненульовим корисним навантаженням, від’ємні або дробові числа та двійкові поля GNU зі встановленим бітом знака.
+- Ненульове доповнення корисного навантаження, відсутні або ізольовані нульові блоки завершення та ненульові чи не вирівняні за блоками хвостові дані.
 
-Кожне поле `TarReadLimits` є публічним і обов'язковим. Усі обмеження є
-невід'ємними; нуль забороняє відповідний ресурс. Коректний порожній архів все одно
-потребує щонайменше 1024 вхідних байти для двох завершальних блоків.
+### `TarReadLimits`, `TarReadLimit` і `TarReadError` {#tarreadlimits-tarreadlimit-and-tarreaderror}
 
-| Поле | Бюджет |
-|---|---|
-| `max_input_bytes` | Загальний нестиснений вхід tar. |
-| `max_entries` | Повернуті записи, за винятком заголовків розширень. |
-| `max_entry_bytes` | Байти вмісту одного повернутого запису. |
-| `max_total_content_bytes` | Сукупні байти вмісту повернутих записів. |
-| `max_extensions` | Кількість заголовків розширень. |
-| `max_extension_bytes` | Сукупні байти вмісту розширень. |
-| `max_text_bytes` | Довжина декодованого текстового поля. |
-| `max_trailing_padding_bytes` | Нульове вирівнювання після обов'язкових кінцевих блоків. |
+Кожне поле `TarReadLimits` є публічним і повинно бути невід’ємним (`0` забороняє відповідний ресурс; навіть порожній коректний архів вимагає `max_input_bytes >= 1024` для двох нульових блоків завершення):
 
-Збої через перевищення лімітів повертають `TarReadError.LimitExceeded(TarReadLimit)`
-із зазначенням відповідного бюджету. Інші помилки розрізняють некоректні заголовки,
-вирівнювання, термінатори, хвостові дані та записи розширень. `TarReadError.Format(TarError)`
-зберігає базову помилку заголовка або числа; `TarReadError.InvalidLimits` відхиляє від'ємний бюджет.
+| Поле `TarReadLimits` | Відповідний варіант `TarReadLimit` | Контрольований бюджет |
+| --- | --- | --- |
+| `max_input_bytes` | `InputBytes` | Загальна довжина нестиснутого вхідного буфера. |
+| `max_entries` | `EntryCount` | Кількість повернутих записів (без заголовків розширень). |
+| `max_entry_bytes` | `EntryBytes` | Розмір корисного навантаження будь-якого окремого повернутого запису. |
+| `max_total_content_bytes` | `TotalContentBytes` | Сумарні байти корисного навантаження для всіх повернутих записів. |
+| `max_extensions` | `ExtensionCount` | Кількість заголовків розширень PAX / GNU. |
+| `max_extension_bytes` | `ExtensionBytes` | Сумарні байти корисного навантаження для всіх заголовків розширень. |
+| `max_text_bytes` | `TextBytes` | Байтова довжина будь-якого декодованого шляху, цілі посилання чи рядка власника. |
+| `max_trailing_padding_bytes` | `TrailingPaddingBytes` | Цілі нульові блоки, дозволені після двох обов’язкових завершальних блоків. |
 
-### Допуск на рівні застосунку {#application-admission}
+`TarReadError` (11 варіантів, реалізує `Display` та `Debug`): `Format(TarError)`, `InvalidLimits`, `LimitExceeded(TarReadLimit)`, `InvalidPadding`, `MissingTerminator`, `InvalidTerminator`, `TrailingData`, `InvalidExtension(Text)`, `ConflictingExtension(Text)`, `OrphanExtension`, `UnsupportedPaxKey(Text)`.
 
-Сувора валідація формату не робить шляхи в архіві безпечними для розпакування.
-Застосунки повинні незалежно відхиляти абсолютні шляхи, обхід каталогів (traversal),
-дубльовані імена та конфліктні шляхи файлів/каталогів, а також визначати, чи дозволені
-посилання. Стиснені вхідні дані потребують окремого ліміту розширення перед розбором.
-Публікація cog-пакетів також вимагає узгодження контрольної суми та маніфесту; див.
-[архіви вихідного коду](/uk/docs/tooling/cog-packages#source-archive).
+### Допуск у застосунку та поблажливий читач {#application-admission-and-the-permissive-reader}
 
-### Дозволяючий читач {#permissive-reader}
+:::caution{title="Сувора валідація формату не дорівнює безпечному розпакуванню"}
+`read_archive_strict` валідує лише мережеве кадрування та обмеження ресурсів. Перш ніж розпаковувати недовірений архів на диск, застосунки повинні незалежно відхиляти абсолютні шляхи, компоненти обходу `..`, дубльовані або колізійні шляхи файлів/каталогів і небажані символічні чи жорсткі посилання, а також обмежувати розпакування стиснення перед парсингом tar. Див. [вихідні архіви](/uk/docs/tooling/cog-packages#source-archive) щодо перевірок публікації Cog.
+:::
 
-`read_archive(bytes: &[Byte]) -> Result<List<TarEntry>, TarError>` зберігає свою
-успадковану дозволяючу поведінку. Вона не є валідатором допуску: не вимагає
-суворого кадрування всього входу та не реалізує суворий профіль GNU.
-`TarFormat.unpack` використовує цього читача; викликайте `read_archive_strict`
-безпосередньо, коли потрібен суворий контракт.
+`read_archive(bytes: &[Byte]) -> Result<List<TarEntry>, TarError>` зберігає застарілу поблажливу поведінку кадрування (допускаючи відсутні завершальні блоки та глобальні заголовки PAX без обмежень ресурсів). `TarFormat.unpack` делегує до `read_archive`; викликайте `read_archive_strict` безпосередньо щоразу, коли потрібна сувора валідація допуску.
 
-## Універсальний архівний протокол {#universal-archive-protocol}
+## Універсальний протокол `Archive` і `ArchiveEntry` {#universal-archive-protocol-and-archiveentry}
 
-`core.archive.Archive` визначає `algorithm()`, `pack(&List<ArchiveEntry>)` та
-`unpack(&[Byte])`. Пакування повертає байти архіву; розпакування повертає записи;
-обидві операції повертають `Result<…, ArchiveError>`.
+`core.archive` визначає нейтральний до формату шар поверх `ArchiveEntry` і протоколу `Archive`:
 
-`ArchiveEntry` приватно зберігає шлях, режим POSIX, час модифікації, вид і
-двійковий вміст. `ArchiveEntryKind` представляє звичайні файли, каталоги,
-символічні посилання та жорсткі посилання. Функції батьківського модуля
-`entry_for_file`, `entry_for_directory` та `entry_for_symlink` створюють
-універсальні записи. Їхні відповідники в `core.archive.tar` створюють записи
-конкретного формату; батьківський модуль також реекспортує ці конструктори
-з префіксом `tar_`.
+```verum
+public type Archive is protocol {
+    fn algorithm(&self) -> ArchiveAlgorithm;
+    fn pack(&self, entries: &List<ArchiveEntry>) -> Result<List<Byte>, ArchiveError>;
+    fn unpack(&self, bytes: &[Byte]) -> Result<List<ArchiveEntry>, ArchiveError>;
+};
+```
 
-### Адаптери `TarEntry` ↔ `ArchiveEntry` {#tarentry-archiveentry-adapters}
+### Отримувачі та конструктори `ArchiveEntry` {#archiveentry-accessors-and-constructors}
 
-| Функція | Результат |
-|---|---|
-| `tar_entry_to_universal(&TarEntry)` | `Result<ArchiveEntry, ArchiveError>` |
-| `universal_to_tar_entry(&ArchiveEntry)` | `TarEntry` |
+`ArchiveEntry` зберігає свої поля приватно та відкриває п’ять отримувачів лише для читання:
 
-Перетворення використовують публічні запозичені представлення та конструктори.
-Вони зберігають шлях, режим, час модифікації, двійковий вміст і підтримувані цілі
-посилань. Непідтримувані види tar повертають `ArchiveError.InvalidEntry`; вони ніколи
-не перемарковуються як звичайні файли. `TarFormat.unpack` поширює цей збій без
-повернення часткового списку універсальних записів.
+| Метод | Тип повернення | Значення |
+| --- | --- | --- |
+| `path()` | `&Text` | Шлях запису всередині архіву. |
+| `mode()` | `Int` | Біти прав POSIX (наприклад, `0o644`). |
+| `mtime()` | `Int` | Час модифікації в секундах Unix (`0`, якщо не задано). |
+| `kind()` | `&ArchiveEntryKind` | `ArchiveRegularFile`, `ArchiveDirectory`, `ArchiveSymlink(Text)` або `ArchiveHardlink(Text)`. |
+| `content()` | `&List<Byte>` | Байти корисного навантаження файла (непорожні для звичайних файлів). |
 
-Універсальна модель не має полів UID, GID або імені власника. Ці поля втрачаються
-під час перетворення; зворотне перетворення використовує усталені значення власника
-конструкторів tar. Використовуйте `TarEntry` безпосередньо, коли мають значення
-форматно-специфічні метадані власності.
+Конструюйте універсальні записи за допомогою `core.archive.{entry_for_file, entry_for_directory, entry_for_symlink}` (корінь також реекспортує специфічні для tar конструктори як `tar_entry_for_file`, `tar_entry_for_directory`, `tar_entry_for_symlink`, `tar_entry_for_symlink_with_mode`, `tar_entry_for_hardlink`, `tar_read_archive` і `tar_write_archive`).
+
+### Опрацьований приклад універсального `Archive` {#universal-archive-worked-example}
+
+```verum
+mount core.archive.{
+    Archive, ArchiveEntry, ArchiveEntryKind, ArchiveError,
+    entry_for_directory, entry_for_file, tar_format,
+};
+
+fn roundtrip_universal() -> Result<(), ArchiveError> {
+    let entries: List<ArchiveEntry> = [
+        entry_for_directory("src", 0o755, 0),
+        entry_for_file("src/main.vr", "fn main() {}".as_bytes().to_list(), 0o644, 0),
+    ];
+
+    let fmt = tar_format();
+    let archive_bytes = fmt.pack(&entries)?;
+    let decoded = fmt.unpack(archive_bytes.as_slice())?;
+
+    assert_eq(decoded.len(), 2);
+    assert_eq(*decoded[0].path(), "src");
+    assert_eq(decoded[0].mode(), 0o755);
+    assert(decoded[0].kind() is ArchiveEntryKind.ArchiveDirectory);
+    assert_eq(*decoded[1].path(), "src/main.vr");
+    assert_eq(decoded[1].mtime(), 0);
+    assert(!decoded[1].content().is_empty());
+    Result.Ok(())
+}
+```
+
+### Перетворення `TarEntry` ↔ `ArchiveEntry` {#tarentry-archiveentry-conversion}
+
+| Функція | Сигнатура | Примітки |
+| --- | --- | --- |
+| `tar_entry_to_universal` | `fn tar_entry_to_universal(t: &TarEntry) -> Result<ArchiveEntry, ArchiveError>` | Зберігає шлях, режим, `mtime`, вміст і підтримувані цілі посилань. Відхиляє пристрої, FIFO та види PAX із `ArchiveError.InvalidEntry`. Відкидає `uid`, `gid`, `uname` і `gname`. |
+| `universal_to_tar_entry` | `fn universal_to_tar_entry(e: &ArchiveEntry) -> TarEntry` | Реконструює `TarEntry` зі стандартними метаданими власника (`uid/gid = Some(0)`, порожні `uname`/`gname`). |
 
 ### Диспетчеризація алгоритмів {#algorithm-dispatch}
 
-`tar_format() -> TarFormat` конструює конкретний адаптер tar. Оголошена функція
-`adapter_for(ArchiveAlgorithm)` повертає `Result<Heap<dyn Archive>, ArchiveError>`;
-її узагальнене приведення з купи до протоколу не підтверджене прикладами з конкретним
-адаптером і може не пройти сувору перевірку вихідного коду. Використовуйте конкретний
-адаптер, коли ця фабрика відхиляється.
+`tar_format() -> TarFormat` конструює конкретний адаптер tar, що реалізує `Archive`. `adapter_for(a: ArchiveAlgorithm) -> Result<Heap<dyn Archive>, ArchiveError>` повертає `ArchiveError.UnsupportedAlgorithm` для нереалізованих форматів; зауважте, що динамічне зведення `Heap<dyn Archive>` може не пройти сувору перевірку вихідного коду, тому віддавайте перевагу безпосередньому виклику `tar_format()`.
 
-| Алгоритм | Тег | Розширення | Адаптер |
-|---|---|---|---|
-| `Tar` | `tar` | `tar` | `TarFormat` |
-| `Zip` | `zip` | `zip`, `jar` | Не реалізовано. |
-| `Ar` | `ar` | `a`, `ar` | Не реалізовано. |
-| `Cpio` | `cpio` | `cpio` | Не реалізовано. |
+| `ArchiveAlgorithm` | `archive_algorithm_tag` | `archive_algorithm_extensions` | Конкретний адаптер |
+| --- | --- | --- | --- |
+| `Tar` | `"tar"` | `["tar"]` | `TarFormat` |
+| `Zip` | `"zip"` | `["zip", "jar"]` | Нереалізовано (`UnsupportedAlgorithm`) |
+| `Ar` | `"ar"` | `["a", "ar"]` | Нереалізовано (`UnsupportedAlgorithm`) |
+| `Cpio` | `"cpio"` | `["cpio"]` | Нереалізовано (`UnsupportedAlgorithm`) |
 
-`archive_algorithm_tag` та `archive_algorithm_extensions` приймають
-`&ArchiveAlgorithm`; вони ідентифікують вибраний формат без інспектування байтів.
-Недоступні адаптери повертають `ArchiveError.UnsupportedAlgorithm(ArchiveAlgorithm)`. Помилки формату
-використовують `ArchiveError.Format(Text)`; непідтримувані записи використовують `ArchiveError.InvalidEntry(Text)`.
+`ArchiveError` (реалізує `Display` та `Debug`): `Format(Text)`, `UnsupportedAlgorithm(ArchiveAlgorithm)`, `InvalidEntry(Text)`.
 
-## Посилання на реалізацію {#implementation-references}
+## Статус {#status}
 
-- [Вихідний код tar і публічний API](https://github.com/verum-lang/verum/blob/main/core/archive/tar.vr)
-- [Універсальні архівні адаптери](https://github.com/verum-lang/verum/blob/main/core/archive/mod.vr)
-- [Виконувані контролі архівів](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar)
+| Файл | Статус | Примітки |
+| --- | --- | --- |
+| `mod.vr` | **undocumented** | Універсальний протокол `Archive`, `ArchiveEntry`, `TarFormat` і реекспорти `tar_`. |
+| `tar.vr` | **regression-only** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — `EntryType`, `entry_type_byte`, `TarError`, конструктори та елементи керування суворого читача. |
+
+## Див. також {#see-also}
+
+- [`core.compress`](/uk/docs/stdlib/compress) — кодеки gzip, Brotli, Zstd і LZ4, що компонуються навколо архівних потоків.
+- [`core.encoding`](/uk/docs/stdlib/encoding) — формати серіалізації структурованих даних.
+- [`core.io`](/uk/docs/stdlib/io) — примітиви байтового вводу-виводу.
+- [Вихідні архіви Cog](/uk/docs/tooling/cog-packages#source-archive) — структура архіву пакета та перевірки маніфесту.

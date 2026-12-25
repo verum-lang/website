@@ -4,8 +4,10 @@ title: "アーキテクチャ"
 description: "Verum TUI フレームワークの 7 層アーキテクチャと、その構成理由。"
 locale: "ja"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "532ec3e7e4e35eb8"
+canonicalSha256: "e8167b110310da3f"
 slug: "/ja/docs/stdlib/term/concepts/architecture"
+status: unverified
+status_detail: "core.term のアーキテクチャ概念ガイドです。モジュールごとの適合性は core.term リファレンスページで追跡されています。"
 ---
 
 # アーキテクチャ {#architecture}

@@ -2,13 +2,17 @@
 sidebar_position: 10
 title: "spiffe — ワークロードアイデンティティ（SPIFFE / SPIRE）"
 description: "SPIFFE ワークロードアイデンティティ — X.509-SVID、JWT-SVID、トラストバンドル、および SPIRE Workload API クライアント。"
+status: unverified
+status_detail: "spiffe.id および spiffe.svid は Ring 5（domain）に、spiffe.workload_api は Ring 5.5（integration-client）に位置します。core-tests/security/spiffe/id はインベントリ上で未検証（unverified）のままであり、Workload API 呼び出しには稼働中の SPIRE エージェントソケットが必要です。"
 locale: "ja"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "8f819f2ec96b2628"
+canonicalSha256: "bee26690db8aaada"
 slug: "/ja/docs/stdlib/security/spiffe"
 ---
 
 # `core.security.spiffe` — ワークロードアイデンティティ {#core-security-spiffe-workload-identity}
+
+**Ring 5（`id`, `svid`） / Ring 5.5（`workload_api`） — SPIFFE URI、X.509/JWT SVID、および純粋 Verum 製 SPIRE Workload API クライアント**
 
 :::note{title="トランスポート実装とテストカバレッジ"}
 
@@ -358,9 +362,9 @@ async fn get_my_identity() -> Result<(), Error> {
 mount core.async.task;
 mount core.async.cancellation.{CancellationToken};
 
-async fn run_with_rotation(mut app_tls_config: TlsConfig) {
+async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), WorkloadApiError> {
     let token = CancellationToken.new();
-    let client = WorkloadApiClient.connect().await.unwrap();
+    let client = WorkloadApiClient.connect().await?;
 
     // ストリームは SPIRE が SVID をローテーションするたびに新しい SVID を yield します。
     let mut stream = client.x509_svid_stream(&token);
@@ -376,7 +380,7 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) {
         }
     });
 
-    // アプリケーションの処理が続きます...
+    Result.Ok(())
 }
 ```
 

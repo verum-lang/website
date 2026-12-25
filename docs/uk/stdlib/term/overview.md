@@ -4,8 +4,10 @@ title: Огляд
 description: TUI-фреймворк Verum — сім рівнів від сирого термінала до середовища виконання застосунку.
 locale: "uk"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "045490bd415b50cf"
+canonicalSha256: "f3ee2f41cc538da9"
 slug: "/uk/docs/stdlib/term/overview"
+status: partial
+status_detail: "core-tests/term/raw/escape та core-tests/term/layout/constraint мають часткове покриття, а core-tests/term/style/color має лише регресійне покриття під інтерпретатором; решта підмодулів TUI залишаються неперевіреними."
 ---
 
 # `core.term` — фреймворк термінала / TUI {#core-term-terminal-tui-framework}

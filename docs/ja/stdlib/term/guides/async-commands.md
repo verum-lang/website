@@ -4,8 +4,10 @@ title: 非同期コマンドとサブスクリプション
 description: Verum 流の副作用 — 具象化され、キャンセル可能な非同期処理。
 locale: "ja"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "e716fdcfc31123f9"
+canonicalSha256: "2149403bc1108a65"
 slug: "/ja/docs/stdlib/term/guides/async-commands"
+status: unverified
+status_detail: "core.term.app における Command と Subscription のガイドです。INVENTORY.md では Layer 6 適合性スイートが未検証のままとなっています。"
 ---
 
 # 非同期コマンドとサブスクリプション {#async-commands-subscriptions}

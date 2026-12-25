@@ -1,46 +1,32 @@
 ---
 sidebar_position: 10
 title: "Зворотний тиск і скидання навантаження"
-description: "Трирівневий зворотний тиск (poll_ready / обмежені канали / керування потоком). ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, AdaptiveConcurrencyLayer (Vegas), CoDelLayer (допуск за часом перебування), WFQ з урахуванням орендарів."
+description: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, AdaptiveConcurrencyLayer (Vegas), CoDelLayer (допуск за часом перебування) та справедливий між орендарями WfqLayer."
+status: unverified
+status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer та AdaptiveConcurrencyLayer реалізовані в core.net.weft.{backpressure, adaptive}; окремого рядка відповідності для цього підмодуля в INVENTORY.md немає."
 locale: "uk"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "ed5dcd6d83f60e56"
+canonicalSha256: "f0d88d91b712ee5f"
 slug: "/uk/docs/stdlib/net/weft/backpressure"
 ---
 
-# `core.net.weft.backpressure` {#core-net-weft-backpressure}
+# `core.net.weft.backpressure` і `core.net.weft.adaptive` {#core-net-weft-backpressure-core-net-weft-adaptive}
 
-Три шари зворотного тиску: жоден із них неможливо приховати, кожен є
-типізованим і явним.
+Weft забезпечує явний, типізований зворотний тиск уздовж трьох осей:
 
-Джерела:
+| Вісь | Шар | Механізм |
+| --- | --- | --- |
+| 1. Посередницьке ПЗ допуску | `core.net.weft.{backpressure, adaptive}` | Швидка відмова `WeftError.Overloaded` (HTTP 503) через семафор, CAS-відро токенів, ліміт Vegas, шлюз перебування CoDel або WFQ за орендарями |
+| 2. Готовність сервісу та обмежені черги | `core.net.weft.service`, `core.async` | `Service.poll_ready` / афінний `Permit` і обмежені канали |
+| 3. Керування потоком транспорту | `core.net.{tcp, http2, quic}` | Вікна приймання TCP, `WINDOW_UPDATE` в HTTP/2, кредити потоків і з'єднання QUIC |
 
-- `core/net/weft/backpressure.vr` — шари з фіксованими обмеженнями та
-  допуск CoDel за часом перебування.
-- `core/net/weft/adaptive.vr` — адаптивна конкурентність
-  Vegas.
+Усі шари в `core.net.weft.backpressure` і `core.net.weft.adaptive` реалізують `Layer<H>` для `H: Handler` (де `H.Error: From<WeftError>`). Відмови проявляються як `WeftError.Overloaded`, що має категорію `WeftErrorCategory.ErrTransient` і формує відповідь HTTP `503 Service Unavailable`.
 
-## Тривісна модель {#three-axis-model}
+## `ConcurrencyLimitLayer` {#concurrencylimitlayer}
 
-| Вісь | Де | Механізм |
-|---|---|---|
-| 1. `Service.poll_ready` | Рівень протоколу сервісу | Повертає `Pending` (ємність) або `Err(Overloaded)` (відхилення). |
-| 2. Обмежені канали nursery | Міжзадачна взаємодія | Виробник блокується, коли черга нижче за потоком заповнена. |
-| 3. Керування потоком транспорту | Дротовий рівень | HTTP/2 `WINDOW_UPDATE`, кредити потоків HTTP/3, вікно приймання TCP. |
-
-Приховані черги (необмежений `mpsc`, нетерпляче породження без очікування)
-**неможливо** запровадити за самою конструкцією — обмежений канал
-Verum є типовим за замовчуванням, а необмеженого варіанта немає в
-публічній стандартній бібліотеці.
-
-## Шар 1: `ConcurrencyLimitLayer` {#layer-1-concurrencylimitlayer}
-
-Обмежує кількість доступних запитів фіксованим цілим числом.
+Встановлює жорстке обмеження на кількість одночасних активних викликів `handle` за допомогою `core.sync.Semaphore`:
 
 ```verum
-// Живий семафор, а не збережена межа: шар утримує дозволи,
-// тож кількість запитів у польоті належить семафору, і поруч із нею
-// нічого не потрібно синхронізувати.
 public type ConcurrencyLimitLayer is { permits: Shared<Semaphore> };
 
 implement ConcurrencyLimitLayer {
@@ -48,48 +34,30 @@ implement ConcurrencyLimitLayer {
 }
 ```
 
-Поведінка:
+`ConcurrencyLimitHandler.handle` викликає неблокувальний `permits.try_acquire_guard()`. Коли дозволи вичерпано, він негайно повертає помилку `WeftError.Overloaded` замість нескінченного ставлення в чергу. Охоронець семафора звільняється автоматично після завершення внутрішнього обробника.
 
-- Відстежує поточну доступну кількість.
-- `poll_ready` повертає `Pending`, коли досягнуто межі.
-- `call` збільшує лічильник перед відправленням і зменшує після завершення.
+## `RateLimitLayer` {#ratelimitlayer}
 
-Випадок використання: захист низхідного сервісу з відомим обмеженням
-конкурентності (наприклад, бази даних із невеликим пулом з'єднань).
-
-## Шар 1: `RateLimitLayer` {#layer-1-ratelimitlayer}
-
-Обмежувач частоти на основі маркерного кошика (token bucket).
+Атомарний обмежувач частоти без блокувань за алгоритмом відра токенів (token bucket), спільний для конкурентних запитів:
 
 ```verum
-// Окремого `RateConfig` немає. Два числа є аргументами конструктора,
-// а шар зберігає сам працюючий кошик.
 public type RateLimitLayer is { state: Shared<TokenBucket> };
 
 implement RateLimitLayer {
     public fn new(rate_per_sec: Int, burst: Int) -> RateLimitLayer;
+    public fn try_consume(&self) -> Bool;
 }
 ```
 
-Поведінка:
+- Зберігає субтокенні резерви (`tokens * 1000`) і поповнює їх через цикли CAS з упорядкуванням `MemoryOrdering.AcqRel` / `Acquire`, щоб конкурентні списання ніколи не втрачалися під час поповнення.
+- Коли `try_consume()` повертає `false`, `RateLimitHandler` негайно повертає помилку `WeftError.Overloaded`.
+- Надавайте перевагу `RateLimitLayer` перед `core.net.proxy.rate_limit.TokenBucket` (який має одного власника `&mut self`), коли обмежувач використовується спільно між задачами-обробниками.
 
-- Поповнює маркери зі швидкістю `rps` на секунду.
-- Обмежує ємність кошика значенням `burst`.
-- `poll_ready` повертає `Pending`, доки не з'явиться доступний маркер.
-- `call` споживає один маркер.
+## `LoadShedLayer` {#loadshedlayer}
 
-Семантика `Pending` означає, що клієнт із підтримкою зворотного тиску (або
-вищий шар) бачить обмеження як чергу, а не відмову. Щоб
-натомість відхиляти запити, обгорніть внутрішній сервіс у `LoadShedLayer`.
-
-## Шар 1: `LoadShedLayer` {#layer-1-loadshedlayer}
-
-Перетворює `Pending` від внутрішнього шару на негайне `Err(Overloaded)`.
+Додає заголовок відповіді `retry-after` (у секундах) до відповідей HTTP `503`, виданих нижчими обробниками:
 
 ```verum
-// Не є узагальненим і не обгортає внутрішній сервіс — це просте
-// значення політики, до якого звертається стек, що містить Retry-After,
-// який буде оголошено під час скидання навантаження.
 public type LoadShedLayer is { retry_after_seconds: Int };
 
 implement LoadShedLayer {
@@ -98,46 +66,28 @@ implement LoadShedLayer {
 }
 ```
 
-`poll_ready == Pending` від внутрішнього сервісу негайно перетворюється на
-`call(req) -> Err(Overloaded)`. Відповідь фреймворку —
-503 Service Unavailable із `retry_after_seconds` у заголовку
-`Retry-After`.
+## `AdaptiveConcurrencyLayer` (Vegas) {#adaptiveconcurrencylayer-vegas}
 
-Випадок використання: граничні сервери, які віддають перевагу швидкому збою перед нескінченним очікуванням у черзі.
-Клієнт повторює спробу після запропонованої затримки, звільняючи сервер
-від утримання глибини черги.
-
-## Шар 1: `AdaptiveConcurrencyLayer` (Vegas) {#layer-1-adaptiveconcurrencylayer-vegas}
-
-Портований алгоритм `concurrency-limits` від Netflix (Vegas).
+Самоналаштовуваний ліміт конкурентності в `core.net.weft.adaptive` на основі алгоритму контролю перевантаження TCP Vegas:
 
 ```verum
-public type AdaptiveConcurrencyLayer is { /* непрозорий */ };
+public type AdaptiveConcurrencyLayer is { /* непрозорий тип */ };
 
 implement AdaptiveConcurrencyLayer {
-    public fn vegas() -> AdaptiveConcurrencyLayer;
+    public fn vegas(initial: Int, min_limit: Int, max_limit: Int) -> AdaptiveConcurrencyLayer;
+    public fn default() -> AdaptiveConcurrencyLayer;
+    public fn current_limit(&self) -> Int;
+    public fn current_inflight(&self) -> Int;
 }
 ```
 
-Поведінка:
+Відстежує мінімальний спостережений RTT відносно поточного RTT: коли затримка зростає (що свідчить про черги на нижчому рівні), ліміт конкурентності звужується у бік `min_limit`; коли затримка тримається поблизу мінімуму, він розширюється у бік `max_limit`.
 
-- Безперервно вимірює min-RTT (`alpha`) та поточний RTT.
-- Якщо поточний RTT зростає відносно alpha — що вказує на накопичення черги
-  нижче за потоком — звужує ліміт конкурентності.
-- Якщо поточний RTT менший або дорівнює alpha — пропускна здатність не є
-  вузьким місцем — розширює ліміт.
-- Ліміти масштабуються вгору до верхньої межі й униз до нижньої межі з демпфованим кроком.
+## `CoDelLayer` — допуск за часом перебування (RFC 8289) {#codellayer-sojourn-time-admission-rfc-8289}
 
-Самонастроювання: не потрібно вручну підбирати `max`. Поєднуйте з `LoadShedLayer` для
-граничних сценаріїв, де за перевантаження відхилення краще за постановку в чергу.
-
-## Шар 1: `CoDelLayer` — допуск за часом перебування {#layer-1-codellayer-sojourn-time-admission}
-
-FQ-CoDel на прикладному рівні.
+Контроль допуску Controlled Delay (CoDel) на рівні застосунку:
 
 ```verum
-// Окремого `CoDelConfig` і нижньої межі `min_concurrency` немає. Обидва
-// параметри налаштування лежать на самому шарі поруч із поточним станом.
 public type CoDelLayer is {
     target_ms:   Int,
     interval_ms: Int,
@@ -147,107 +97,73 @@ public type CoDelLayer is {
 implement CoDelLayer {
     public fn new() -> CoDelLayer;      // ціль 5 мс, інтервал 100 мс
     public fn with_target_interval(target_ms: Int, interval_ms: Int) -> CoDelLayer;
+    public fn should_drop(&self, sojourn_ms: Int) -> Bool;
 }
 ```
 
-Поведінка:
+- `CoDelHandler` читає `x-weft-submitted-at` (доданий `core.net.weft.connection.serve_http1`), щоб обчислити час перебування в мілісекундах.
+- Відстежує мінімальний час перебування, зафіксований протягом кожного ковзного вікна `interval_ms`. Коли мінімум у вікні перевищує `target_ms`, CoDel переходить у режим відкидання й відхиляє запити з `WeftError.Overloaded` із сублінійним інтервалом керування `interval_ms / sqrt(drop_count)`, доки мінімум вікна не повернеться до `target_ms` або нижче.
 
-- Зчитує заголовок `x-weft-submitted-at`, проставлений слухачем,
-  щоб обчислити час перебування кожного запиту.
-- Відстежує p95 часу перебування.
-- Якщо p95 перевищує `target_ms` протягом `interval_ms` послідовних секунд,
-  звужує внутрішній ліміт конкурентності на 25 %.
-- Якщо p95 залишається нижче порога протягом `interval_ms`, розширює ліміт на 25 % аж до
-  верхньої межі, яку дозволяє внутрішній шар.
+## `WfqLayer` — дефіцитний циклічний розподіл, справедливий між орендарями {#wfqlayer-tenant-fair-deficit-round-robin}
 
-Випадок використання: захист застосунку від bufferbloat на
-прикладному рівні незалежно від керування чергами на рівні ядра.
+`WfqLayer` забезпечує дефіцитний циклічний (deficit round-robin) допуск між орендарями за час O(1):
 
-## Допуск з урахуванням ваг орендарів {#tenant-weighted-admission}
+- `WfqLayer.new()` використовує типовий квант `1000` мкс; `WfqLayer.with_quantum_us(quantum)` налаштовує додатний квант.
+- `register_tenant(name, weight)` додає або оновлює додатну вагу орендаря, зберігаючи його накопичений дефіцитний баланс.
+- `admit(tenant, cost_us)` нараховує `quantum_us * weight` і допускає запит, якщо баланс покриває додатну вартість `cost_us`, списуючи `cost_us` в одному атомарному оновленні CAS. Недодатні вартості відхиляються.
+- `WfqHandler` читає `x-weft-tenant` (типово `_default`; незареєстровані орендарі з додатною вартістю проходять, якщо слот `_default` не зареєстровано) та `x-weft-cost-us` (типово `quantum_us`), повертаючи `WeftError.Overloaded` у разі відмови.
 
-`WfqLayer.with_quantum_us(quantum)` створює контролер допуску. Стандартний
-квант у `WfqLayer.new()` становить 1 000 мікросекунд. Реєструйте
-додатну вагу через `register_tenant(name, weight)`. Оновлення ваги
-зберігає накопичений кредит орендаря.
+## Приклад композиції {#composition-example}
 
-Кожен виклик `admit(tenant, cost_us)` додає `quantum × weight` до кредиту цього
-орендаря. Якщо баланс покриває додатну вартість, контролер списує
-вартість і допускає запит. Інакше він зберігає кредит для наступної
-спроби. Недодатна вартість відхиляється. Незареєстровані орендарі спільно використовують
-баланс `_default`, коли стандартного орендаря зареєстровано. Без нього
-запити незареєстрованих орендарів із додатною вартістю допускаються.
+Передавайте кожен шар **за посиланням** (`&layer`) до `ServiceBuilder.layer`:
 
-Обробник зчитує `x-weft-tenant` та `x-weft-cost-us`. Відсутній орендар
-вибирає `_default`. Відсутня або непридатна до розбору вартість вибирає налаштований
-квант. Відмова повертає викликачеві `WeftError.Overloaded`.
+```verum
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.backpressure.{WfqLayer, CoDelLayer, LoadShedLayer};
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+mount core.net.weft.handler.{Handler};
+mount core.net.weft.error.{WeftError};
 
-## `select biased` для циклу подій обробника {#select-biased-for-handler-event-loop}
+fn wrap_edge<H: Handler<Error = WeftError>>(handler: H) {
+    let wfq = WfqLayer.new();
+    wfq.register_tenant("gold", 4);
+    wfq.register_tenant("_default", 1);
 
-Для авторів обробників, які пишуть цикли подій з'єднання:
+    let codel = CoDelLayer.new();
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 256);
+    let shed = LoadShedLayer.with_retry_after(2);
+
+    // Вхідний порядок виконання: shed -> vegas -> codel -> wfq -> handler.
+    let _svc = ServiceBuilder.new(handler)
+        .layer(&wfq)
+        .layer(&codel)
+        .layer(&vegas)
+        .layer(&shed)
+        .build();
+}
+```
+
+## `select biased` у власних циклах обробників {#select-biased-in-custom-handler-loops}
+
+Коли пишете власні пріоритезовані цикли подій, `select biased` опитує гілки в порядку оголошення (звичайний `select` перемішує готові гілки для справедливості):
 
 ```verum
 select biased {
     _ = shutdown_signal.await => return drain_and_stop(),
     req = high_priority_queue.recv().await => handle_critical(req).await,
     req = normal_queue.recv().await => handle(req).await,
-    req = low_priority_queue.recv().await => {
-        if admission_limit.try_acquire() {
-            handle(req).await
-        } else {
-            respond(503, "Retry-After: 5")
-        }
-    },
-    _ = timeout(100.millis()).await => continue,
+    _ = sleep_ms(100).await => continue,
 }
 ```
 
-`select biased` перевіряє гілки у порядку оголошення; без `biased`
-середовище виконання випадковим чином перемішує порядок гілок для запобігання голодуванню. Використовуйте `biased`
-для явної пріоритизації та звичайний `select` для справедливості.
+## Відомі обмеження {#known-limitations}
 
-## Порядок композиції {#composition-order}
+- Скидання навантаження з урахуванням пріоритетів через заголовки запиту ще не реалізовано в `LoadShedLayer` (усі запити обробляються однаково).
+- Витіснення між орендарями за SLA не реалізовано у `WfqLayer`.
 
-Типовий стек зворотного тиску для граничного сервера:
-
-```verum
-let svc = ServiceBuilder.new(handler)
-    .layer(WfqLayer.new())                       // або .with_quantum_us(n)
-    .layer(CoDelLayer.new())                     // ціль 5 мс, інтервал 100 мс
-    .layer(AdaptiveConcurrencyLayer.vegas(16, 4, 256))   // початк./мін./макс.
-    .layer(LoadShedLayer.default())              // перетворює Pending на Err
-    .build();
-```
-
-Ззовні всередину:
-
-1. WFQ планує між орендарями — шлюз справедливості.
-2. CoDel звужує внутрішню конкурентність за bufferbloat — шлюз здоров'я.
-3. Vegas адаптує ліміт конкурентності — шлюз пропускної здатності.
-4. LoadShed перетворює будь-який залишковий `Pending` на 503 — шлюз швидкого збою.
-
-## Політика скидання навантаження {#load-shedding-policy}
-
-Коли `poll_ready() == Err(Overloaded)`, фреймворк відповідає:
-
-- HTTP/1.1 / HTTP/2 / HTTP/3: `503 Service Unavailable` із заголовком
-  `Retry-After` (секунди).
-- WebSocket: кадр `Close` із кодом 1013 (Try Again Later).
-- Connect / gRPC: статус `RESOURCE_EXHAUSTED` плюс еквівалентна
-  підказка повтору.
-
-Значення `retry-after` береться з підказки шару, що відхилив запит, або
-дорівнює константі, специфічній для шару.
-
-## Статус {#status}
-
-- **Реалізація**: ConcurrencyLimit, RateLimit, LoadShed, адаптивний
-  Vegas, CoDel, WFQ реалізовано; міжорендарська пріоритизація SLA
-  ще не реалізована.
-- **Відповідність**: тести `backpressure_basic`, `adaptive_basic`,
-  `codel_wfq_admission`, `slow_loris_pool_exhaustion` проходять.
-
-## Пов'язана документація {#related-documentation}
+## Див. також {#see-also}
 
 - [Service / Layer / ServiceBuilder](./service)
-- [З'єднання — конвеєр HTTP/1.1](./connection)
+- [Connection — конвеєр HTTP/1.1](./connection)
 - [Модель помилок](./error)
+- [`core.net.proxy`](/uk/docs/stdlib/proxy) — автономні обмежувачі частоти, автоматичний розрив ланцюга та бюджети повторних спроб.

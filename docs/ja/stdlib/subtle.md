@@ -3,83 +3,46 @@ sidebar_position: 8
 title: "subtle — 定数時間演算・ゼロ化"
 description: "機械が「してはならないこと」— タイミングの漏洩や消去の省略 — によって定義される演算。"
 status: partial
+status_detail: "constant_time は core-tests/security/util/constant_time においてインタプリタおよびネイティブの partial カバレッジを持ちます。zeroize は core-tests/security/util/zeroize 上で unverified のままです（コード生成レベルでは volatile memset の保持が固定されています）。"
 locale: "ja"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "4b1e552f5ebb6f60"
+canonicalSha256: "c99480fe7cb30cf5"
 slug: "/ja/docs/stdlib/subtle"
 ---
 
 # `core.subtle` — 起こってはならないことによって定義される演算 {#core-subtle-operations-defined-by-what-must-not-happen}
 
-通常のコードは、それが計算する値によって仕様が決まります。ここにある演算は、計算中に**起こってはならないこと**によって仕様が決まります — そのため、一見すると明白に見える書き換えによって静かに破壊されてしまいます。
+**Ring 1.5（`byte-primitive`）— サイドチャネルを意識した比較と揮発性メモリ消去**
 
-* `constant_time` — タイミングが秘密データに依存しない比較および選択。2 つのバイト列に対する `==` は最初の不一致で終了するため、その実行時間から正しいプレフィックスの長さが漏洩し、MAC タグを 1 バイトずつ偽造するのに十分な情報となってしまいます。
-* `zeroize` — 最適化を生き延びるメモリ消去。コンパイラは二度と読み取られないメモリへの書き込みを削除することがありますが、これは解放前に鍵を消去する処理とまさに同じ形をしています。
+通常のコードは、それが計算する値によって仕様が決まります。`core.subtle` のプリミティブは、計算中に**起こってはならないこと**によって仕様が決まります — そのため、素朴な書き換えは単体テストに合格する一方で本番環境ではシークレットを漏洩してしまいます。
+
+- `core.subtle.constant_time` — 短絡評価する `==` ではなく分岐なしのビットマスキングで構成されたバイトスライスの等価比較および三方比較。
+- `core.subtle.zeroize` — 最適化レベルを跨いでデッドストア除去（dead-store elimination）を生き延びる揮発性メモリ消去（`secure_zero`、`secure_zero_text`、`secure_zero_bytes`）。
 
 乱数は [`core.random`](/ja/docs/stdlib/random) に配置されており、CSPRNG（`core.random.secure`）と再現可能な生成器（`core.random.deterministic`）の選択は `mount` 行で明示的に行われます。
 
-すべての暗号プログラムが必要とする 2 つの小さなプリミティブがここに配置されています — 素朴な代替手段（通常の `==` や、デッドストア除去によって削除されてしまう単なるクリア処理）を使用すると、通常のテストには合格する一方で、本番環境ではシークレットを漏洩してしまいます。
-
-## なぜこの 2 つなのか？ {#why-these-two}
-
-| 目的 | 失敗する素朴な代替手段 | 使用すべきもの |
+| 用途 | 失敗する素朴な代替手段 | 代わりに使用すべきもの |
 |---|---|---|
-| 秘密のバイトスライスとユーザー提供のバイトスライスを比較する | `==` | [`constant_time_eq`](#constant-time-equality) |
-| ドロップ前にメモリから秘密バイト列や `Text` を消去する | `= 0` / 通常の `memset` | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
-
-共通する主題は、どちらの代替手段も見た目は正しく、テストでも動作するものの、本番環境で実用的な攻撃を受けるとシークレットを漏洩してしまうという点です。
+| 秘密タグまたは鍵を信頼できないバイト列と比較する | `==`（最初の不一致バイトで終了） | [`constant_time_eq`](#constant-time-equality) |
+| 多倍長整数または固定長秘密バイト配列を比較する | 辞書順の `<` / `==` ループ | [`constant_time_compare`](#constant-time-equality) |
+| ドロップ前に秘密バイト列や `Text` を消去する | 通常の代入または非揮発性 `memset`（DSE で削除される） | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
 
 ---
 
-## 定数時間等価性 {#constant-time-equality}
+## 定数時間等価比較 {#constant-time-equality}
 
-### 問題 {#the-problem}
+### なぜ通常の `==` が失敗するのか {#why-ordinary-fails}
 
-リクエストに添付された HMAC タグを検証している状況を考えてみてください。素朴なチェックは次のとおりです。
+2 つのバイトスライスを `==` で比較すると、最初の不一致箇所で短絡評価によって終了します。実行時間が一致するプレフィックスの長さに比例するため、反復プローブを送信する攻撃者は秘密の MAC タグやトークンを 1 バイトずつ復元できてしまいます。
 
-```verum
-if received_tag == expected_tag {
-    accept();
-} else {
-    reject();
-}
-```
+### ソースレベルの分岐なし実装 {#source-level-branchless-implementation}
 
-現代の CPU では、バイトスライスに対する `==` は最初の不一致で短絡評価（ショートサーキット）を行います。この関数にかかる時間は、一致するプレフィックスの長さに比例します。
+`core.subtle.constant_time` は、Verum ソースレベルで秘密データに依存する分岐と秘密データでインデックスされるメモリアクセスを回避します。
 
-- 一致するバイトが 0 個 → 約 1 ns。
-- 一致するバイトが 1 個 → 約 2 ns。
-- 一致するバイトが 2 個 → 約 3 ns。
-- ...
+- `constant_time_eq(a, b)` はまず公開長さを検査し、その後すべてのバイトをループして `diff = diff | ((a[i] as UInt32) ^ (b[i] as UInt32))` を累算し、ループ後に一度だけ `diff == 0` を判定します。
+- `constant_time_compare(a, b)` は等長スライスの全バイトを走査し、分岐なしのゼロマスク `let nonzero_mask = (diff | (0 - diff)) >> 63; let zero_mask = !nonzero_mask; diff = diff | (d & zero_mask);` を使用して最初の非ゼロバイト差分をループ内分岐なしでラッチし、最後の公開戻り値（`-1`、`0`、または `1`）のみを末尾で分類します。
 
-多数のプローブにわたって応答時間を計測する攻撃者は、最初のバイトから順にタグを 1 バイトずつ特定していきます。32 バイトの MAC（256 ビットの安全性）は、リモートサーバーに対する約 32 × 256 = 8192 回のプローブで破られてしまい、これは現実的に実行可能です。
-
-この攻撃は机上の空論ではありません。[Xbox 360 の署名鍵復元](https://www.youtube.com/watch?v=9Jrht_UwA7o)、[Lucky-13 TLS 攻撃](https://en.wikipedia.org/wiki/Lucky_Thirteen_attack)、[OpenSSL ECDSA に対するタイミング攻撃](https://eprint.iacr.org/2018/367) — これらはいずれも同じクラスのタイミングサイドチャネルを利用しています。
-
-### 修正方法 {#the-fix}
-
-`constant_time_eq(a, b)` は、最初の不一致がどこにあるかに関わらず同じ時間だけ実行されます。実装は以下のとおりです。
-
-```verum
-public fn constant_time_eq(a: &[Byte], b: &[Byte]) -> Bool {
-    if a.len() != b.len() { return false; }
-    let mut diff: UInt32 = 0;
-    let mut i = 0;
-    while i < a.len() {
-        diff = diff | ((a[i] as UInt32) ^ (b[i] as UInt32));
-        i = i + 1;
-    }
-    diff == 0
-}
-```
-
-重要な性質は次のとおりです。
-
-1. **短絡しない。** ループは何があっても `a.len()` 回反復します。
-2. **`diff` への XOR 累積。** すべてのバイトが一致したときのみ `diff` が `0` になります。最後に `diff == 0` を読み取る箇所が、結果が定数時間ドメインを出る唯一の地点です。
-3. **長さチェックは秘密ではない。** 攻撃者は自分のプローブの長さをすでに知っている（自分で送信したため）ので、長さの不一致で早期リターンしても、攻撃者がまだ持っていない情報が漏洩することはありません。
-
-### API {#api}
+### API サーフェス {#api-surface}
 
 ```verum
 mount core.subtle.constant_time.{
@@ -87,95 +50,71 @@ mount core.subtle.constant_time.{
     constant_time_compare,
 };
 
-/// 2 つのスライスの長さが等しく、かつすべてのバイトが一致する場合のみ true を返します。
-/// 実行時間は入力内容に関わらず O(n) です。
 @verify(constant_time)
 public fn constant_time_eq(a: &[Byte], b: &[Byte]) -> Bool;
 
-/// 定数時間の 3 値比較（strcmp と同様の -1 / 0 / +1）。
-/// 多倍長整数暗号プリミティブにおける MPI 比較で使用されます。
 @verify(constant_time)
 public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 ```
 
-`@verify(constant_time)` 属性は、データ依存の分岐やメモリアクセスを再導入するようなあらゆる最適化を**拒否**するようコード生成バックエンドへ要求するものです。このアノテーションを伴う本番ビルドでは、コンパイル時にこの制約が強制されます。
+| 関数 | 戻り値 | 長さが異なる場合の挙動 |
+|---|---|---|
+| `constant_time_eq(a: &[Byte], b: &[Byte])` | `Bool` | 即座に `false` を返す。長さは公開情報として扱われる |
+| `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int` (`-1`, `0`, `1`) | 長さを即座に比較する（`a.len() < b.len()` なら `-1`、そうでなければ `1`） |
 
-### 使用すべき場面 — シークレットを比較するときは常に {#when-to-use-every-time-you-compare-secrets}
+:::warning{title="`@verify(constant_time)` に対する現在のコード生成境界"}
+どちらの関数も意図を文書化するためにソース上で `@verify(constant_time)` を持ち、ソースレベルで秘密依存分岐を避ける純粋 Verum ビットマスクアルゴリズムを使用しています。**定数時間機械語ローワリングの自動コンパイラ／コード生成検証はまだ強制されていません**：ターゲット命令が秘密依存分岐を導入しないことを証明するために、LLVM 最適化パスが現在 `@verify(constant_time)` によって自動的にゲートまたは監査されているわけではありません。ハードウェアレベルのタイミング保証が極めて重要な場合は、対象のプラットフォームと最適化レベルについて生成されたターゲットアセンブリを検査してください。
+:::
 
-以下の場合は常に（`==` ではなく）`constant_time_eq` を使用してください。
+### 使用すべき場面 {#when-to-use}
 
-- HMAC / Poly1305 / HKDF の出力タグを検証するとき。
-- AEAD タグを計算値と比較するとき（AEAD 自身の `decrypt` はこれを内部で行いますが、独自の複合暗号を記述した場合は自身で行う必要があります）。
-- ECDSA / Ed25519 / ML-DSA 署名の「整数コンポーネント」を期待されるパターンと照合するとき。
-- パスワードを検証するとき（ただし、パスワードには HMAC よりも Argon2 のような*パスワードハッシュ化*の方が適しています）。
-- 証明書フィンガープリントを確認するとき。
-- その他あらゆる暗号シークレット（セッションキー、ベアラートークンなど）を比較するとき。
+以下を比較する際は、必ず `==` ではなく `constant_time_eq` を使用してください。
 
-### 使用すべきでない場面 {#when-not-to-use}
+- HMAC、Poly1305、または BLAKE3 鍵付き認証タグ。
+- パスワードハッシュ、ベアラー・トークン、API キー、およびセッション識別子。
+- 証明書フィンガープリントおよび署名バイト構成要素。
 
-- **非秘密データ** — ファイルパス、URL、ヘッダ名、プロトコル識別子など。これらには `==` で問題なく、より高速です。
-- 長さ自体が秘密であるような**長さプレフィックス検証済み**の不透明ブロブ — その場合は先に入力を共通のサイズにパディングしてから比較してください。
-
-### クイック例 — クッキーの署名検証 {#quick-example-signing-a-cookie}
+高レベル AEAD 復号（`Aes128Gcm.decrypt`、`Aes256Gcm.decrypt`、`ChaCha20Poly1305.decrypt`）はすでに内部で `constant_time_eq` を呼び出しています。長さ自体が秘密である場合は、比較前に双方の入力を共通の固定長にパディングしてください。
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};
 mount core.subtle.constant_time.{constant_time_eq};
 
-fn verify_cookie(key: &[Byte], payload: &[Byte], tag: &[Byte; 32]) -> Bool {
+fn verify_tag(key: &[Byte], payload: &[Byte], tag: &[Byte; 32]) -> Bool {
     let expected = hmac_sha256(key, payload);
-    constant_time_eq(&expected, tag)    // ⚠ `expected == *tag` ではない
+    constant_time_eq(&expected, tag)
 }
 ```
 
-### 例 — AEAD タグの検証（内部で処理済み） {#example-verifying-an-aead-tag-done-for-you}
-
-高水準 AEAD API（`Aes128Gcm.decrypt`、`ChaCha20Poly1305.decrypt`）はすでに内部で `constant_time_eq` を使用しています。この関数を呼び出す必要があるのは、AEAD レイヤーより下位で作業する場合のみです。
-
-### アルゴリズム — なぜ `diff == 0` が安全なのか {#algorithm-why-diff-0-is-safe}
-
-末尾の `diff == 0` チェックは 32 ビット整数から `Bool` を生成します。ほとんどの CPU アーキテクチャでは、`CMP` + `SETE` によって単一の非分岐命令へコンパイルされます。コンパイラが条件付きジャンプを挿入する可能性があるアーキテクチャでは、`@verify(constant_time)` 属性によってコード生成がビット操作（`diff |= (diff >> 16); diff |= (diff >> 8); …`）へローワーリングされ、分岐なしの状態が保たれます。
-
 ---
 
-## ゼロ化 — メモリからのシークレットの消去 {#zeroise-clearing-secrets-from-memory}
+## ゼロ化 — メモリからシークレットを消去する {#zeroise-clearing-secrets-from-memory}
 
-### 問題 {#the-problem-1}
+### なぜ単純なゼロ埋めが失敗するのか {#why-plain-zeroing-fails}
 
-シークレットを保持する値（秘密鍵、セッションキー、パスワード）がスコープを抜けると、他のデータで上書きされるまでそのバイト列はメモリ上に残ります。ページングされたメモリはスワップ経由でディスクに到達する可能性があり、コアダンプがそれを記録する可能性もあり、事後の攻撃者（押収したデバイスのフォレンジック解析）が復元する可能性があります。
+スコープを抜ける直前にバッファへゼロを書き込む処理はデッドストアです。最適化パス（`DeadStoreElimination`、`MemCpyOpt`）は非揮発性のストアを完全に削除することがあり、プロセスメモリ、スワップ、またはクラッシュダンプに鍵や平文が残ってしまいます。
 
-素朴な `buf = [0; 32]` では対策になりません — 賢い最適化コンパイラは `buf` が二度と読み取られないことを見抜き、「デッドストア除去（dead store elimination）」としてクリア処理を丸ごと削除してしまいます。この問題はあらゆる言語の暗号コードを悩ませてきました — OpenSSL は `OPENSSL_cleanse` を導入せざるを得ず、libsodium には `sodium_memzero`、Rust には `zeroize` クレートが存在します。
+### API サーフェス — `core.subtle.zeroize` {#api-surface-core-subtle-zeroize}
 
-### 修正方法 {#the-fix-1}
-
-以下の条件を満たす `zeroise` 関数を使用します。
-
-1. メモリにゼロを書き込む。
-2. DSE（デッドストア除去）を防ぐ、コンパイラから可視な副作用を持つ。
-3. 利用可能な場合はプラットフォーム固有のシステムコール（`explicit_bzero`、`memset_s`、`SecureZeroMemory`）を使用するのが理想的。
-
-### API — `core.subtle.zeroize` {#api-core-subtle-zeroize}
-
-`core.subtle.zeroize` は `secure_zero` コンパイラ組み込み関数（intrinsic）を経由し、volatile LLVM `memset`（`llvm.memset.p0.i64(..., i1 true)`）にローワーリングされます。書き込みが volatile であるため、デッドストア除去や `MemCpyOpt` を含む最適化パスは `-O0` から `-O3` および LTO にわたってこの処理を保持します。
+`core.subtle.zeroize` は `secure_zero` VBC 組み込み関数を経由し、これは揮発性（volatile）の LLVM `memset`（`llvm.memset.p0.i64(..., i1 true)`）へローワリングされます。書き込みが揮発性であるため、`-O0` から `-O3` および LTO にわたる最適化パスでも上書きが保持されます。
 
 ```verum
 mount core.subtle.zeroize.{secure_zero, secure_zero_text, secure_zero_bytes};
 
-/// volatile memset を介してバイトスライスをゼロクリアします。空スライスは何もしません。
+/// 揮発性 memset によりバイトスライスをゼロ埋めする。空スライスはノーオペレーション。
 public fn secure_zero(slice: &mut [Byte]);
 
-/// バイト長を保持したまま、`text` 内のすべてのバイトを NUL に置換します。
-/// 所有ストレージは volatile 書き込みで消去され、リテラル裏付けまたは共有ストレージは
-/// 新しいゼロ埋めバッファに置き換えられます。
+/// バイト長を保ったまま `text` 内のすべてのバイトを NUL で置換する。
+/// 所有されたストレージは揮発性書き込みで消去され、リテラル裏打ちまたは共有ストレージは
+/// 新しいゼロ埋め済みバッファに置換される。
 public fn secure_zero_text(text: &mut Text);
 
-/// volatile memset を介して `ptr` から `n` バイトをゼロクリアします。
-/// 安全性: `ptr` は非ヌルであり、少なくとも `n` バイトの書き込み可能かつ排他的にアクセスされる
-/// 領域を指していなければなりません。
+/// 揮発性 memset により `ptr` 先頭から `n` バイトをゼロ埋めする。
+/// 安全性：`ptr` は非ヌルであり、少なくとも `n` バイトの書き込み可能で排他的にアクセスされる領域を指すこと。
 public unsafe fn secure_zero_bytes(ptr: &mut Byte, n: USize);
 ```
 
-### クイック例 — 一時鍵バッファの消去 {#quick-example-wiping-a-temporary-key-buffer}
+### クイック例 — 一時的鍵マテリアルの消去 {#quick-example-wiping-ephemeral-key-material}
 
 ```verum
 mount core.subtle.zeroize.{secure_zero, secure_zero_text};
@@ -191,39 +130,24 @@ fn use_ephemeral_secret() {
 }
 ```
 
-重要な不変条件と注意点:
+### 不変条件と落とし穴 {#invariants-and-pitfalls}
 
-- **ストレージを解放しない。** `secure_zero` はインプレースでバイトを上書きするものであり、コンテナの解放は行いません。消去後に値をドロップまたは解放してください。
-- **渡されたバッファのみを対象とする。** `secure_zero` または `secure_zero_text` を呼び出す前に作成されたコピーには、元のバイト列が残ります。
-- **定数時間での上書き。** スライスのすべてのバイトはデータ依存の分岐なしに書き込まれます。
-
-### ベストプラクティス — 多層防御 {#best-practices-defence-in-depth}
-
-- **短命なシークレット。** 鍵をスコープ内に保持する時間は可能な限り短くしてください。使用直前にキーストアから読み込み、使用後にゼロ化します。
-- **デバッグ出力の禁止。** シークレット型に対する `Debug` フォーマットを拒否してください。将来の `@opaque_debug` 属性により、これを静的に強制できるようになる予定です。
-- **ハードウェアキーストア。** 長期鍵にとって理想的な場所は、そもそもプロセスメモリ上に置かないことです — ハードウェアセキュリティモジュール（HSM）、プラットフォーム KMS、または使用時のみ復号される TPM シール済みブロブを使用してください。
-- **ドロップ時のパニックによる落とし穴を避ける。** ドロップ時のパニックによりゼロ化が実行されなくなる可能性があります。スコープ脱出時に必ずゼロ化を行う [`ScopeGuard`](/ja/docs/stdlib/runtime) パターンを優先してください。
-
----
-
-## 他モジュールとの関係 {#relationship-to-other-modules}
-
-- [`mac/hmac`](/ja/docs/stdlib/mac) — HMAC-SHA-2 ファミリー。タグの検証には常に `constant_time_eq` を使用してください。
-- [`aead`](/ja/docs/stdlib/security/aead) — AEAD の復号はすでに内部で `constant_time_eq` を使用しています。
-- [`random`](/ja/docs/stdlib/random) — 暗号論的に安全な乱数生成器および決定的な乱数生成器（`core.random.secure` / `core.random.deterministic`）。
-
----
+- **ストレージを解放しません。** `secure_zero` はコンテナを解放せずにその場でバイトを上書きします。消去後にドロップまたは解放を行ってください。
+- **渡されたバッファのみを対象とします。** 以前クローンされたコピーは元のバイトを保持しているため、秘密バッファの意図しないクローンを避けてください。
+- **排他的アクセスが必要です。** スライス消去は排他的可変アクセスを強制します。`secure_zero_bytes` は呼び出し側が `n` バイトの有効性と排他性を維持することを要求します。
+- **短命なシークレットとエラー時のクリーンアップ。** 鍵マテリアルは必要最小限のスコープでのみ読み込み、通常リターンと同様にエラーパスでも消去してください。ログや診断出力に秘密バッファを出力しないでください。
 
 ## ファイル構成 {#file-layout}
 
 | ファイル | 役割 |
 |---|---|
-| `core/subtle/mod.vr` | `constant_time` および `zeroize` を再エクスポートするアンブレラモジュール |
-| `core/subtle/constant_time.vr` | タイミング安全な等価比較（`constant_time_eq`）および 3 値比較（`constant_time_compare`） |
-| `core/subtle/zeroize.vr` | volatile メモリ消去（`secure_zero`、`secure_zero_text`、`secure_zero_bytes`） |
+| `core/subtle/mod.vr` | `constant_time` と `zeroize` をエクスポートするアンブレラモジュール |
+| `core/subtle/constant_time.vr` | `constant_time_eq` と `constant_time_compare` |
+| `core/subtle/zeroize.vr` | `secure_zero`, `secure_zero_text`, および `secure_zero_bytes` |
 
-## 参考文献 {#references}
+## 関連項目 {#see-also}
 
-- [Bernstein のタイミング攻撃論文](http://cr.yp.to/antiforgery/cachetiming-20050414.pdf) — AES に対する古典的なキャッシュタイミング攻撃
-- [`libsodium` の設計原則](https://libsodium.gitbook.io/doc/)
-- [Rust `subtle` クレート](https://docs.rs/subtle/) — Rust エコシステムにおける同様の定数時間プリミティブ
+- [`core.mac`](/ja/docs/stdlib/mac) — HMAC および Poly1305 タグ生成（検証には `constant_time_eq` と組み合わせる）
+- [`core.security.aead`](/ja/docs/stdlib/security/aead) — 内部で `constant_time_eq` を使用する認証付き暗号
+- [`core.security.spiffe`](/ja/docs/stdlib/security/spiffe) — `secure_zero` で消去されるワークロードアイデンティティ資格情報
+- [`core.random`](/ja/docs/stdlib/random) — `core.random.secure` CSPRNG および `core.random.deterministic`

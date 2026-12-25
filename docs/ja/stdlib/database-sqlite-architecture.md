@@ -1,11 +1,12 @@
 ---
 title: "Loom — SQLite エンジンの詳細解説"
-description: "core.database.sqlite.native のレイヤー別アーキテクチャ — VFS から公開 API まで、モジュール単位の内訳、データフロー、不変条件、および仕様セクションへのリンクを解説します。"
+description: "core.database.sqlite.native のレイヤー別アーキテクチャ — VFS から公開 API まで、モジュール単位の内訳、データフロー、およびレイヤー不変条件を解説します。"
 status: partial
+status_detail: "Ring 5（domain）。ネイティブ SQLite の L0〜L7 レイヤーは純粋な Verum で実装されています。単一ページ、varint、および一部のカタログ／セッションパスはカバーされていますが、完全なマルチページおよびエンジン横断の SQL 差分検証は引き続き部分的です。"
 sidebar_position: 2
 locale: "ja"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "8b7e870282cbba1b"
+canonicalSha256: "c6210f4c2e5a839e"
 slug: "/ja/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -52,8 +53,8 @@ slug: "/ja/docs/stdlib/database-sqlite-architecture"
                 └────────────┬─────────────┘
                              ▼
                 ┌──────────────────────────┐
-                │  L4  VDBE                │  Program (89 オペコード),
-                │   (バイトコード VM)      │  Register, カーソルテーブル
+                │  L4  VDBE                │  Program, Register,
+                │   (バイトコード VM)      │  カーソルテーブル
                 └────────────┬─────────────┘
                              ▼
                 ┌──────────────────────────┐
@@ -88,17 +89,19 @@ slug: "/ja/docs/stdlib/database-sqlite-architecture"
 とのみ対話します。このレイヤーはページ、トランザクション、SQL
 について一切関知せず、ファイルとバイト列のみを扱います。
 
-**ファイル。** `core/database/sqlite/native/l0_vfs/`（9 ファイル）。
+**`core/database/sqlite/native/l0_vfs/` 内のモジュール**
 
 | ファイル | 目的 |
 |---|---|
 | `vfs_protocol.vr` | `VfsProtocol` プロトコル定義（open/delete/access/full_pathname/randomness/sleep/current_time）、および `OpenFlags` ビットフィールド、`AccessKind` 列挙型、`VfsError` |
-| `posix_vfs.vr` | 本番バックエンド。`pread`/`pwrite`/`fsync`/`fdatasync`、POSIX アドバイザリロック。`core.sys.locking` + `core.sys.durability` でゲート制御 |
+| `file_vfs.vr` | プラットフォームアダプタを支える共有同期ファイルベース VFS 実装 |
+| `posix_vfs.vr` | Linux および macOS バックエンド（`@cfg(any(target_os = "linux", target_os = "macos"))`）。`pread`/`pwrite`/`fsync`/`fdatasync`、`core.sys.locking` および `core.sys.durability` 経由の POSIX アドバイザリロック |
+| `win32_vfs.vr` | Windows バックエンド（`@cfg(target_os = "windows")`）。`file_vfs.{FileVfs as Win32Vfs, DatabaseFile as Win32File}` を再エクスポート |
 | `memdb_vfs.vr` | `:memory:` データベースおよび DST 実行向けの純粋な RAM 実装。ページ境界にアラインされたチャンクストア。決定論的 |
 | `mock_vfs.vr` | フォールトインジェクションバックエンド。`pwrite_returns_short`、`fsync_fails`、スケジュールされた遅延など、決定論的シミュレーションテストで使用 |
 | `locking.vr` | SQLite の 5 状態ファイルレベルロックステートマシン（UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE）と、既知のバイトオフセット `PENDING_BYTE = 0x40000000`、`RESERVED_BYTE = 0x40000001`、`SHARED_FIRST = 0x40000002`、`SHARED_SIZE = 510` |
 | `shm.vr` | リージョンマッピングとアドバイザリロックを備えたプロセスローカルの WAL インデックスセグメント |
-| `clock.vr` | xCurrentTime / xCurrentTimeInt64 の公開面。カタログ `vfs_xcurrenttime_api` を参照 |
+| `clock.vr` | `xCurrentTime` / `xCurrentTimeInt64` の公開面。カタログ `vfs_xcurrenttime_api` を参照 |
 | `registry.vr` | 名前付き VFS レジストリ（`sqlite3_vfs_register`）。オープン時に VFS チェーンを解決 |
 | `mod.vr` | 公開再エクスポート |
 
@@ -122,10 +125,8 @@ slug: "/ja/docs/stdlib/database-sqlite-architecture"
   `vfs_xrandomness_api` はソースを品質別に分類しており、本番の `PosixVfs`
   はモックや低品質のエントロピーを拒否します。
 
-**実証済み実行テスト。**
-- `vcs/specs/L2-standard/database/sqlite/l0_vfs/memdb_open_write_read.vr`
-— インメモリファイルを開き、オフセット 0 とオフセット 4096 に 128
-バイトを書き込み、両方を読み戻してバイト単位で完全一致を検証したうえでクローズします。
+**ランタイムスモークチェック。**
+- `memdb_open_write_read` — インメモリファイルを開き、オフセット 0 とオフセット 4096 に 128 バイトを書き込み、両方を読み戻してバイト単位で完全一致を検証したうえでクローズします。
 
 ## L1 — ページャ（アクター） {#l1-pager-actor}
 
@@ -134,7 +135,7 @@ slug: "/ja/docs/stdlib/database-sqlite-architecture"
 またはロールバックジャーナル、およびチェックポイントループを所有します。L1
 より上位のすべてが見るのはページであり、バイト列ではありません。
 
-**ファイル。** `core/database/sqlite/native/l1_pager/`（12 ファイル）。
+**`core/database/sqlite/native/l1_pager/` 内のモジュール**
 
 | ファイル | 目的 |
 |---|---|
@@ -179,7 +180,7 @@ slug: "/ja/docs/stdlib/database-sqlite-architecture"
 **責務。** SQLite
 の行レコード形式をエンコード/デコードします。バイト列を読み取って型付きレジスタ値のリストを生成し、それを書き戻します。
 
-**ファイル。** `core/database/sqlite/native/l2_record/`（7 ファイル）。
+**`core/database/sqlite/native/l2_record/` 内のモジュール**
 
 | ファイル | 目的 |
 |---|---|
@@ -196,8 +197,7 @@ slug: "/ja/docs/stdlib/database-sqlite-architecture"
 
 **不変条件。**
 - 往復変換: すべての整形式レコードに対して `decode(encode(r)) ≡ r`
-  が成り立ちます。`vcs/specs/L2-standard/database/sqlite/l2_record/`
-  でプロパティテストを実施しています。
+  が成り立ちます（L2 レコードプロパティスイートでカバー）。
 - Varint は 9
   バイトを超えるエンコーディングを生成せず、正規の最小長より短くなることもありません。
 - Strict
@@ -287,7 +287,7 @@ B-tree 設計には以下の不変条件があります。
 仮想マシンであり、`core/database/sqlite/native/l4_vdbe/opcode.vr`
 がその命令セットを定義します。
 
-**ファイル。** `core/database/sqlite/native/l4_vdbe/`（7 ファイル）。
+**`core/database/sqlite/native/l4_vdbe/` 内のモジュール**
 
 | ファイル | 目的 |
 |---|---|
@@ -387,7 +387,7 @@ public type StepResult is
 パスのパイプラインで構成されます:
 **lexer → parser → AST → resolver → planner → codegen**。
 
-**ファイル。** `core/database/sqlite/native/l5_sql/`（15 ファイル）。
+**`core/database/sqlite/native/l5_sql/` 内のモジュール**
 
 | ファイル | 目的 |
 |---|---|
@@ -902,7 +902,7 @@ L1〜L4 で何か失敗が発生した場合、エラーは `ExecError(code, msg
 | L2 | ✓ (varint、親和性、照合順序など) | ✓ `varint_roundtrip.vr`、`crc32_vectors.vr` | varint 往復テスト | C に対するバイトベクタ比較 |
 | L3 | ✓ | — | 雛形あり | — |
 | L4 | ✓ (オペコードごと) | — | — | — |
-| L5 | ✓ (SQL 機能ごと) | — | — | `vcs/differential/sqlite/cross-impl/sql/`（現在 4 SQL ファイル） |
+| L5 | ✓ (SQL 機能ごと) | — | — | C-SQLite とのクロス実装 SQL 差分フィクスチャ |
 | L6 | ✓ | — | — | — |
 | L7 | ✓ | — | — | — |
 
@@ -925,9 +925,9 @@ VBC（Verum
 
 ## 関連項目 {#see-also}
 
-- [`core.database`](./database) — 高レベルな概要、ケイパビリティレベル、公開 API。
-- [`core.database`](./database) —
-  このエンジンが公開するケイパビリティ面の高レベルな概要。
+- [`core.database`](./database) — Spindle フレームワークの概要、ケイパビリティレベル、コネクションプーリング、および公開 SQLite API。
+- [`core.database.postgres`](./database-postgres) — 純粋 Verum 製 PostgreSQL ドライバ。
+- [`core.database.mysql`](./database-mysql) — 純粋 Verum 製 MySQL 8 ドライバ。
 - カタログ命名ガードレール — 実行のたびに `core/database/sqlite/native/`
   を走査し、カタログ内での標準ライブラリ名のシャドウイング（`Result`、`Maybe`、`List`、`Map`、`Set`、`Bytes`
   など）を防止する CI テスト。

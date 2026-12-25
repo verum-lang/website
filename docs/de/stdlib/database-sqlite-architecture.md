@@ -1,11 +1,12 @@
 ---
 title: Loom — Tiefenanalyse der SQLite-Engine
-description: "Schichtweise Architektur von core.database.sqlite.native — vom VFS bis zur öffentlichen API, mit Modulaufschlüsselung, Datenfluss, Invarianten und Verweisen auf Spezifikationsabschnitte."
+description: "Schichtweise Architektur von core.database.sqlite.native — vom VFS bis zur öffentlichen API, mit Modulaufschlüsselung, Datenfluss und Schichtinvarianten."
 status: partial
+status_detail: "Ring 5 (domain). Die nativen SQLite-Schichten L0 bis L7 sind in reinem Verum implementiert; Einzel-Seiten-, Varint- sowie ausgewählte Katalog-/Sitzungspfade sind abgedeckt, während die vollständige Mehrseiten- und engineübergreifende differenzielle SQL-Validierung partiell bleibt."
 sidebar_position: 2
 locale: "de"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "8b7e870282cbba1b"
+canonicalSha256: "c6210f4c2e5a839e"
 slug: "/de/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -55,8 +56,8 @@ Referenz benötigen):
                 └────────────────┬─────────────────┘
                                  ▼
                 ┌──────────────────────────────────┐
-                │  L4  VDBE                        │  Program (89 Opcodes),
-                │     (Bytecode-VM)                │  Register, Cursortabelle
+                │  L4  VDBE                        │  Program, Register,
+                │     (Bytecode-VM)                │  Cursortabelle
                 └────────────────┬─────────────────┘
                                  ▼
                 ┌──────────────────────────────────┐
@@ -92,12 +93,14 @@ dauerhafte Byte-Speicherung. Alles oberhalb von L0 spricht ausschließlich mit
 `VfsProtocol`. Diese Schicht weiß NICHTS über Seiten, Transaktionen oder SQL —
 sondern nur über Dateien und Bytes.
 
-**Dateien.** `core/database/sqlite/native/l0_vfs/` (9 Dateien).
+**Module in `core/database/sqlite/native/l0_vfs/`**
 
 | Datei | Zweck |
 |-------|-------|
 | `vfs_protocol.vr` | Die `VfsProtocol`-Protokolldefinition (`open`/`delete`/`access`/`full_pathname`/`randomness`/`sleep`/`current_time`) sowie das Bitfeld `OpenFlags`, das Enum `AccessKind` und `VfsError` |
-| `posix_vfs.vr` | Produktions-Backend. `pread`/`pwrite`/`fsync`/`fdatasync`, POSIX-Advisory-Locking; abgesichert über `core.sys.locking` + `core.sys.durability` |
+| `file_vfs.vr` | Gemeinsame synchrone dateigebundene VFS-Implementierung hinter den Plattformadaptern |
+| `posix_vfs.vr` | Linux- und macOS-Backend (`@cfg(any(target_os = "linux", target_os = "macos"))`); `pread`/`pwrite`/`fsync`/`fdatasync`, POSIX-Advisory-Locking über `core.sys.locking` und `core.sys.durability` |
+| `win32_vfs.vr` | Windows-Backend (`@cfg(target_os = "windows")`); re-exportiert `file_vfs.{FileVfs as Win32Vfs, DatabaseFile as Win32File}` |
 | `memdb_vfs.vr` | Reine RAM-Implementierung für `:memory:`-Datenbanken und DST-Läufe. Seitenausgerichteter Chunk-Speicher; deterministisch |
 | `mock_vfs.vr` | Backend zur Fehlerinjektion. `pwrite_returns_short`, `fsync_fails`, geplante Verzögerungen — verwendet für deterministische Simulationstests |
 | `locking.vr` | SQLites fünfstufiger Dateisperren-Zustandsautomat (UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE) sowie die bekannten Byte-Offsets `PENDING_BYTE = 0x40000000`, `RESERVED_BYTE = 0x40000001`, `SHARED_FIRST = 0x40000002`, `SHARED_SIZE = 510` |
@@ -126,10 +129,9 @@ für die gesamte Lebensdauer der Verbindung.
   Qualität, sodass das produktive `PosixVfs` Mock- oder minderwertige Entropie
   ablehnt.
 
-**Durch Laufzeittests belegt.**
-- `vcs/specs/L2-standard/database/sqlite/l0_vfs/memdb_open_write_read.vr`
-  — In-Memory-Datei öffnen, 128 Bytes bei Offset 0 und Offset 4096 schreiben,
-  beide zurücklesen, bytegenau verifizieren, schließen.
+**Laufzeit-Smoke-Prüfungen.**
+- `memdb_open_write_read` — öffnet eine In-Memory-Datei, schreibt 128 Bytes bei
+  Offset 0 und Offset 4096, liest beide bytegenau zurück und schließt sie.
 
 ## L1 — Pager (Aktor) {#l1-pager-actor}
 
@@ -137,7 +139,7 @@ für die gesamte Lebensdauer der Verbindung.
 *Seiten*. Besitzt den Seitencache, das WAL- oder Rollback-Journal sowie die
 Checkpoint-Schleife. Alles oberhalb von L1 sieht Seiten — niemals Bytes.
 
-**Dateien.** `core/database/sqlite/native/l1_pager/` (12 Dateien).
+**Module in `core/database/sqlite/native/l1_pager/`**
 
 | Datei | Zweck |
 |-------|-------|
@@ -187,7 +189,7 @@ erreichen die Datenbankdatei während `pager_flush` oder `pager_commit`.
 Bytesequenz und erzeugt eine Liste typisierter Registerwerte; schreibt sie
 wieder zurück.
 
-**Dateien.** `core/database/sqlite/native/l2_record/` (7 Dateien).
+**Module in `core/database/sqlite/native/l2_record/`**
 
 | Datei | Zweck |
 |-------|-------|
@@ -203,8 +205,8 @@ wieder zurück.
 für den Aufbau. L3 speichert Records innerhalb von B-Baum-Zellen.
 
 **Invarianten.**
-- Roundtrip: `decode(encode(r)) ≡ r` für jeden wohlgeformten Record.
-  Eigenschaftsgetestet in `vcs/specs/L2-standard/database/sqlite/l2_record/`.
+- Roundtrip: `decode(encode(r)) ≡ r` für jeden wohlgeformten Record
+  (abgedeckt durch die L2-Record-Property-Suite).
 - Varint erzeugt niemals eine Kodierung länger als 9 Bytes; niemals kürzer als
   das kanonische Minimum.
 - Der Strict-Modus lehnt einen Wert genau dann ab, wenn eine Affinitätskonvertierung
@@ -309,7 +311,7 @@ Das B-Baum-Design weist folgende Invarianten auf:
 Register-SSA-virtuelle Maschine; `core/database/sqlite/native/l4_vdbe/opcode.vr`
 definiert ihren Befehlssatz.
 
-**Dateien.** `core/database/sqlite/native/l4_vdbe/` (7 Dateien).
+**Module in `core/database/sqlite/native/l4_vdbe/`**
 
 | Datei | Zweck |
 |-------|-------|
@@ -412,7 +414,7 @@ public type StepResult is
 **Zuständigkeit.** Wandelt SQL-Text in ein VDBE-Programm um. Die klassische
 Sechs-Phasen-Pipeline: **Lexer → Parser → AST → Resolver → Planner → Codegen**.
 
-**Dateien.** `core/database/sqlite/native/l5_sql/` (15 Dateien).
+**Module in `core/database/sqlite/native/l5_sql/`**
 
 | Datei | Zweck |
 |-------|-------|
@@ -967,7 +969,7 @@ passt — `DbConstraint`, `DbBusy`, `DbReadonly`).
 | L2 | ✓ (Varint, Affinität, Sortierfolge, …) | ✓ `varint_roundtrip.vr`, `crc32_vectors.vr` | Varint-Roundtrip | Byte-Vektoren gegen C |
 | L3 | ✓ | — | Gerüst vorhanden | — |
 | L4 | ✓ (je Opcode) | — | — | — |
-| L5 | ✓ (je SQL-Feature) | — | — | `vcs/differential/sqlite/cross-impl/sql/` (derzeit 4 SQL-Dateien) |
+| L5 | ✓ (je SQL-Feature) | — | — | Engineübergreifende differenzielle SQL-Vergleichsfälle gegen C-SQLite |
 | L6 | ✓ | — | — | — |
 | L7 | ✓ | — | — | — |
 
@@ -994,10 +996,10 @@ fehlgeschlagene semantische Prüfung verhindert die Veröffentlichung des Biblio
 
 ## Siehe auch {#see-also}
 
-- [`core.database`](./database) — Überblick auf hoher Ebene, Fähigkeitsstufen,
-  öffentliche API.
-- [`core.database`](./database) — Überblick auf hoher Ebene über die von dieser Engine
-  offengelegte Fähigkeitsoberfläche.
+- [`core.database`](./database) — Überblick über das Spindle-Framework, Fähigkeitsstufen,
+  Verbindungspools und die öffentliche SQLite-API.
+- [`core.database.postgres`](./database-postgres) — PostgreSQL-Treiber in reinem Verum.
+- [`core.database.mysql`](./database-mysql) — MySQL-8-Treiber in reinem Verum.
 - Der Katalog-Benennungswächter — ein CI-Test, der bei jedem Lauf
   `core/database/sqlite/native/` durchläuft und das Verdecken von Stdlib-Namen
   innerhalb von Katalogen verhindert

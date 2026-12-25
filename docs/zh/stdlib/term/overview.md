@@ -4,8 +4,10 @@ title: 概览
 description: "Verum TUI 框架 —— 从原始终端到应用运行时的七层架构。"
 locale: "zh"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "045490bd415b50cf"
+canonicalSha256: "f3ee2f41cc538da9"
 slug: "/zh/docs/stdlib/term/overview"
+status: partial
+status_detail: "在解释器下，core-tests/term/raw/escape 与 core-tests/term/layout/constraint 已有部分覆盖，core-tests/term/style/color 仅具有回归测试覆盖；其余 TUI 子模块均处于未验证状态。"
 ---
 
 # `core.term` —— 终端 / TUI 框架 {#core-term-terminal-tui-framework}

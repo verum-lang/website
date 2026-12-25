@@ -1,37 +1,49 @@
 ---
 sidebar_position: 5
 title: "archive（アーカイブパッケージ）"
-description: "tar アーカイブの作成、借用されたエントリビューの検査、および完全な有界アーカイブストリームの検証。"
+description: "USTAR/GNU/PAX tar アーカイブの作成と検証（core.archive.tar）、ArchiveEntry および TarEntry ビューの検査、有界厳密読み取りの強制、および core.compress との合成。"
 status: regression-only
 locale: "ja"
 canonicalId: "stdlib/archive"
-canonicalSha256: "d864643dbbf15478"
+canonicalSha256: "2018f74ab25ebf51"
 slug: "/ja/docs/stdlib/archive"
 ---
 
 # `core.archive` — ファイルアーカイブパッケージング {#core-archive-file-archive-packaging}
 
-アーカイブは名前付きエントリを 1 つのバイトストリームにまとめます。圧縮は独立しています：`core.archive.tar` は tar バイト列を読み書きし、`core.compress.mod_gzip.Gzip` はそのバイト列が tar リーダーに届く前に gzip バイト列をデコードします。
+`core.archive` は **Ring 4（language-services）** における複数ファイルアーカイブのパッケージングを提供します。パッケージング（`List<Entry> -> List<Byte>`）とバイトストリーム圧縮（[`core.compress`](/ja/docs/stdlib/compress)）を分離しており、`core.archive.tar` は非圧縮の tar ストリームを読み書きし、呼び出し元が gzip や zstd の層を明示的にラップまたはアンラップします。
 
-完全な入力検証には `read_archive_strict` を使用してください。これはエントリを返す前にフレーミングとリソース制限をチェックします。ただし呼び出し元は、信頼できないアーカイブを使用する前に、パス、エントリ種別、およびアプリケーションメタデータを独自に検証する必要があります。
+信頼できないアーカイブを読み取る際は、必ず明示的な `TarReadLimits` を指定して `core.archive.tar.read_archive_strict` を使用してください。エントリを返す前に、完全なフレーミング、数値範囲、拡張ヘッダ、およびゼロパディングを検証します。
 
-## tar アーカイブの作成と検査 {#create-and-inspect-a-tar-archive}
+## モジュール構成 {#module-layout}
 
-この完全なプログラムは、バイナリファイルエントリを書き込み、明示的な制限付きでそれを読み戻します。プロジェクト内で `verum run --tier interpret` を使用して実行してください。
+| モジュール | エクスポート |
+| --- | --- |
+| `core.archive` | `public module tar`、`Archive` プロトコル、`ArchiveEntry`（およびゲッター）、`ArchiveEntryKind`、`ArchiveAlgorithm`、`ArchiveError`、`TarFormat`、`tar_format`、`adapter_for`、`tar_entry_to_universal`、`universal_to_tar_entry`、`archive_algorithm_tag`、`archive_algorithm_extensions`、汎用コンストラクタ（`entry_for_file`、`entry_for_directory`、`entry_for_symlink`）、および `core.archive.tar` からの `tar_` プレフィックス付き再エクスポート。 |
+| `core.archive.tar` | `TarEntry`（およびゲッター）、`EntryType`、`entry_type_byte`、`TarError`、`TarReadLimits`、`TarReadLimit`、`TarReadError`、`read_archive_strict`、`read_archive`、`write_archive`、`entry_for_file`、`entry_for_directory`、`entry_for_symlink`、`entry_for_symlink_with_mode`、`entry_for_hardlink`。 |
+
+## クイックスタート：tar アーカイブの作成と厳密検証 {#quick-start-create-and-strictly-verify-a-tar-archive}
+
+この完全なプログラムは、1 つのバイナリエントリを含む tar アーカイブを構築し、明示的な `TarReadLimits` で検証します（`verum run --tier interpret` で実行できます）。
 
 ```verum
 mount core.archive.tar.{
-    TarEntry, TarReadLimits, entry_for_file, write_archive, read_archive_strict,
+    TarEntry, TarReadLimits, entry_for_file, read_archive_strict, write_archive,
 };
 
 fn main() {
     let content: List<Byte> = [0_u8, 65_u8, 255_u8];
     let entries: List<TarEntry> = [entry_for_file("payload.bin", content, 0o644, 0)];
     let bytes = write_archive(&entries).unwrap();
+
     let limits = TarReadLimits {
-        max_input_bytes: 4096, max_entries: 1, max_entry_bytes: 3,
-        max_total_content_bytes: 3, max_extensions: 0,
-        max_extension_bytes: 0, max_text_bytes: 64,
+        max_input_bytes: 4096,
+        max_entries: 1,
+        max_entry_bytes: 3,
+        max_total_content_bytes: 3,
+        max_extensions: 0,
+        max_extension_bytes: 0,
+        max_text_bytes: 64,
         max_trailing_padding_bytes: 0,
     };
     let decoded = read_archive_strict(bytes.as_slice(), &limits).unwrap();
@@ -42,106 +54,194 @@ fn main() {
 }
 ```
 
-この例はインタプリタ実行を検証するものであり、すべてのアーカイブ操作に対するネイティブ AOT サポートを確立するものではありません。
+## `core.archive` と `core.compress` の合成（`.tar.gz` / `.tar.zst`） {#composing-core-archive-with-core-compress-tar-gz-tar-zst}
 
-## 借用されたエントリビュー {#borrowed-entry-views}
+`core.archive` は意図的に圧縮を直交に保っています。`.tar.gz` バンドルを生成して安全に展開するには、書き込み時に `core.compress.mod_gzip.Gzip.encode` で tar バイト列をエンコードし、読み取り時に `read_archive_strict` へ展開済みバイト列を渡す前に有界な `Gzip.decode_single` でデコードしてください。
 
-`TarEntry` はフィールドを非公開で格納します。アクセサは格納された値を借用するため、パス、種別、またはペイロードを読み取る際にエントリ全体をコピーする必要はありません。
+```verum
+mount core.archive.tar.{
+    TarEntry, TarReadError, TarReadLimits, entry_for_file,
+    read_archive_strict, write_archive,
+};
+mount core.compress.mod_gzip.Gzip;
 
-| メソッド | 戻り値型 | 意味 |
-|---|---|---|
-| `path()` | `&Text` | `/` 区切りのアーカイブパス。 |
-| `entry_type()` | `&EntryType` | 通常ファイル、ディレクトリ、リンク、またはその他の tar 種別。 |
-| `content()` | `&List<Byte>` | 正確なバイナリペイロード。 |
-| `mode()` | `Int` | POSIX モードビット。 |
+fn pack_tar_gz(entries: &List<TarEntry>) -> List<Byte> {
+    let tar_bytes = write_archive(entries).unwrap();
+    let mut gz_out: List<Byte> = List.new();
+    let _ = Gzip.encode(tar_bytes.as_slice(), 6, &mut gz_out).unwrap();
+    gz_out
+}
+
+fn unpack_tar_gz(
+    gz_bytes: &[Byte],
+    max_uncompressed: Int,
+    limits: &TarReadLimits,
+) -> Result<List<TarEntry>, TarReadError> {
+    let mut tar_bytes: List<Byte> = List.new();
+    let _ = Gzip.decode_single(gz_bytes, max_uncompressed, &mut tar_bytes).unwrap();
+    read_archive_strict(tar_bytes.as_slice(), limits)
+}
+```
+
+`Gzip.encode` / `Gzip.decode_single` を `core.compress.mod_zstd.Zstd.encode` / `Zstd.decode` に置き換えることで、同じ 2 段階の有界制御規律で `.tar.zst` バンドルを生成および検証できます。
+
+## `core.archive.tar` — Tar エントリ、型、および書き込み {#core-archive-tar-tar-entries-types-and-writing}
+
+### `TarEntry` 借用ビュー {#tarentry-borrowed-views}
+
+`TarEntry` はすべてのフィールドを非公開に保っているため、呼び出し元はコピーせずに参照によってパス、種別、およびバイナリペイロードを検査します。
+
+| メソッド | 戻り値の型 | 意味 |
+| --- | --- | --- |
+| `path()` | `&Text` | `/` 区切りを使用したアーカイブパス（未検証。呼び出し元はディスク展開前に正規化／スクリーニングを行う必要があります）。 |
+| `entry_type()` | `&EntryType` | 通常ファイル、ディレクトリ、シンボリックリンク／ハードリンク（ターゲット `&Text` を保持）、または特殊 tar 種別。 |
+| `content()` | `&List<Byte>` | 正確なバイナリペイロード（通常ファイルの場合のみ非空）。 |
+| `mode()` | `Int` | POSIX モードビット（例：`0o644` や `0o755`）。 |
 | `mtime()` | `Int` | Unix 秒単位の更新時刻。 |
 
-借用されたビューは、そのエントリの生存期間内に留めてください。値がその所有者より長く生存する必要がある場合は明示的なコピーを作成してください。リンクのターゲットを読み取るには `EntryType.Symlink(target)` および `EntryType.Hardlink(target)` を検査します。リンクは通常ファイルではありません。
+### `EntryType` とコンストラクタ {#entrytype-and-constructors}
 
-## コンストラクタと書き込み {#constructors-and-writing}
+`EntryType` には 9 つのバリアント（`RegularFile`、`Directory`、`Symlink(Text)`、`Hardlink(Text)`、`CharDevice`、`BlockDevice`、`Fifo`、`PaxExtendedHeader`、`PaxGlobalHeader`）があり、`entry_type_byte(&EntryType) -> Byte` を介して正準な USTAR typeflag ASCII バイト（`'0'`、`'5'`、`'2'`、`'1'`、`'3'`、`'4'`、`'6'`、`'x'`、`'g'`）にマッピングされます。
 
-以下の関数は `core.archive.tar` にあり、`TarEntry` を返します。
+| コンストラクタ（`core.archive.tar`） | シグネチャ | 備考 |
+| --- | --- | --- |
+| `entry_for_file` | `(path: Text, content: List<Byte>, mode: Int, mtime: Int) -> TarEntry` | 通常ファイル。`size = content.len()`、`uid/gid = Some(0)` を設定します。 |
+| `entry_for_directory` | `(path: Text, mode: Int, mtime: Int) -> TarEntry` | 空のコンテンツを持つディレクトリエントリ。 |
+| `entry_for_symlink` | `(path: Text, target: Text, mtime: Int) -> TarEntry` | 慣例的な `0o777` モードを使用するシンボリックリンク。 |
+| `entry_for_symlink_with_mode` | `(path: Text, target: Text, mode: Int, mtime: Int) -> TarEntry` | 明示的な POSIX モードを保持するシンボリックリンク。 |
+| `entry_for_hardlink` | `(path: Text, target: Text, mode: Int, mtime: Int) -> TarEntry` | ファイルシステムへアクセスせずに `target` を格納するハードリンク。 |
 
-| コンストラクタ | 引数 |
-|---|---|
-| `entry_for_file` | `path: Text`, `content: List<Byte>`, `mode: Int`, `mtime: Int` |
-| `entry_for_directory` | `path: Text`, `mode: Int`, `mtime: Int` |
-| `entry_for_symlink` | `path: Text`, `target: Text`, `mtime: Int`（モードのデフォルトは `0o777`） |
-| `entry_for_symlink_with_mode` | `path: Text`, `target: Text`, `mode: Int`, `mtime: Int` |
-| `entry_for_hardlink` | `path: Text`, `target: Text`, `mode: Int`, `mtime: Int` |
+`write_archive(entries: &List<TarEntry>) -> Result<List<Byte>, TarError>` は 2 つの終端 512 バイトゼロブロックを伴う USTAR ヘッダを出力します。`/` 境界で 155 バイトのプレフィックスと 100 バイトの名前に分割できないパスには、`path` を運ぶ先行のローカル PAX 拡張ヘッダが自動的に付与されます。
 
-`write_archive(&List<TarEntry>)` は、非圧縮の tar バイト列を含む `Result<List<Byte>, TarError>` を返します。ファイルを書き込んだり、結果を圧縮したり、エントリを展開する権限を付与したりすることはありません。tar バイト列を gzip でラップするには、圧縮レベルと出力バッファとともに [`Gzip.encode`](/ja/docs/stdlib/compress) に渡してください。
+`TarError`（9 バリアント、`Display` および `Debug` を実装）：`TruncatedArchive`、`BadMagic`、`InvalidNumeric(Text)`、`InvalidChecksum`、`UnsupportedTypeflag(Byte)`、`NameTooLong`、`PaxParseError(Text)`、`InvalidUtf8`、`UnexpectedEof`。
 
-## 厳格な完全ストリーム読み取り {#strict-complete-stream-reading}
+## 完全ストリームの厳密読み取り {#strict-complete-stream-reading}
 
-`read_archive_strict(bytes: &[Byte], limits: &TarReadLimits)` は `Result<List<TarEntry>, TarReadError>` を返します。サポートされるプロファイルには以下が含まれます。
+`read_archive_strict(bytes: &[Byte], limits: &TarReadLimits) -> Result<List<TarEntry>, TarReadError>` は、エントリを返す前に非圧縮 tar バッファ全体を明示的なプロファイルおよびリソース予算に照らして検証します。
 
-- 正確な USTAR および GNU ヘッダ（検査済みの非負 8 進数および GNU バイナリ数値を含む）。
-- 通常ファイル、ディレクトリ、シンボリックリンク、およびハードリンク。
-- GNU 長パス拡張および長リンク拡張。
-- エントリあたり 1 つのローカル PAX ヘッダ（`path`、`linkpath`、`size`、`uid`、`gid`、`uname`、`gname`、および整数の `mtime` フィールド付き）。PAX の `size` が後続エントリの物理ペイロードおよびパディングを制御します。
+**受け入れるプロファイル：**
 
-パスとテキストメタデータは UTF-8 である必要があります。リーダーは、拡張値内の埋め込み NUL、重複または競合する拡張、孤立した拡張、グローバル PAX、スパースファイル、デバイス、FIFO、未知の PAX キー、およびサポートされていないタイプフラグを拒否します。負または小数の数値メタデータは拒否されます。符号ビットがセットされた曖昧な GNU バイナリ数値も拒否されます。
+- チェックサムが検証され、非負の 8 進数または GNU バイナリ数値フィールドを持つ正確な USTAR（`"ustar\000"`）および GNU（`"ustar  \0"`）512 バイトヘッダ。
+- 通常ファイル（`'0'` / NUL）、ディレクトリ（`'5'`）、ハードリンク（`'1'`）、およびシンボリックリンク（`'2'`）。
+- GNU 長大パス（`'L'`）および長大リンク（`'K'`）拡張（単一の NUL で終端し、埋め込み NUL を含まないこと）。
+- エントリあたり最大 1 つのローカル PAX ヘッダ（`'x'`）。`path`、`linkpath`、`size`、`uid`、`gid`、`uname`、`gname`、および整数の `mtime` に制限されます。PAX `size` はエントリのペイロードとパディングを制御し、拡張ヘッダ自身の本体は制御しません。
 
-すべてのペイロードには完全なゼロパディングが必要です。アーカイブは 2 つのゼロブロックで終了する必要があり、残りの入力はすべて有界の完全なゼロブロックで構成されていなければなりません。後続のエントリまたは末尾のバイトが失敗した場合、部分的なエントリリストは返されません。
+**拒否される入力：**
 
-### リソース制限 {#resource-limits}
+- グローバル PAX（`'g'`）、スパースファイル、キャラクタ／ブロックデバイス、FIFO、未知の typeflag、および未知の PAX キー。
+- 非 UTF-8 テキスト、拡張内の埋め込み NUL、重複または競合する GNU/PAX 上書き、孤立した拡張、非ゼロペイロードを持つ非ファイルエントリ、負または小数の数値、および符号ビットが立った GNU バイナリフィールド。
+- 非ゼロのペイロードパディング、欠落または孤立したゼロ終端ブロック、および非ゼロまたはブロック境界に整列していない末尾データ。
 
-`TarReadLimits` のすべてのフィールドは公開かつ必須です。すべての制限は非負であり、ゼロはそのリソースを禁止します。有効な空アーカイブであっても、2 つの終端ブロックのために少なくとも 1024 バイトの入力が必要です。
+### `TarReadLimits`、`TarReadLimit`、および `TarReadError` {#tarreadlimits-tarreadlimit-and-tarreaderror}
 
-| フィールド | バジェット |
-|---|---|
-| `max_input_bytes` | 非圧縮 tar 入力の合計。 |
-| `max_entries` | 拡張ヘッダを除く、返されるエントリ数。 |
-| `max_entry_bytes` | 返される 1 エントリのペイロードバイト数。 |
-| `max_total_content_bytes` | 返されるエントリのペイロードバイト数の合計。 |
-| `max_extensions` | 拡張ヘッダの数。 |
-| `max_extension_bytes` | 拡張ペイロードバイト数の合計。 |
-| `max_text_bytes` | デコードされたテキストフィールドの長さ。 |
-| `max_trailing_padding_bytes` | 必須の終了ブロックの後に続くゼロパディング。 |
+`TarReadLimits` のすべてのフィールドは公開されており、非負でなければなりません（`0` はそのリソースを禁止します。空の有効なアーカイブであっても 2 つのゼロ終端ブロックのために `max_input_bytes >= 1024` が必要です）。
 
-制限超過の失敗では、バジェットを識別する `TarReadError.LimitExceeded(TarReadLimit)` が返されます。その他のエラーは、不正なヘッダ、パディング、終端ブロック、末尾データ、および拡張レコードを区別します。`TarReadError.Format(TarError)` は元のヘッダまたは数値エラーを保持し、`TarReadError.InvalidLimits` は負のバジェットを拒否します。
+| `TarReadLimits` フィールド | 対応する `TarReadLimit` バリアント | 制御される予算 |
+| --- | --- | --- |
+| `max_input_bytes` | `InputBytes` | 非圧縮入力バッファの総長。 |
+| `max_entries` | `EntryCount` | 返却されるエントリ数（拡張ヘッダを除く）。 |
+| `max_entry_bytes` | `EntryBytes` | 返却される単一エントリのペイロードサイズ。 |
+| `max_total_content_bytes` | `TotalContentBytes` | 返却されるすべてのエントリにわたるペイロードバイト数の合計。 |
+| `max_extensions` | `ExtensionCount` | PAX / GNU 拡張ヘッダの数。 |
+| `max_extension_bytes` | `ExtensionBytes` | すべての拡張ヘッダにわたるペイロードバイト数の合計。 |
+| `max_text_bytes` | `TextBytes` | デコードされたパス、リンク先、または所有者文字列のバイト長。 |
+| `max_trailing_padding_bytes` | `TrailingPaddingBytes` | 必須の 2 つの終端ブロックの後に許可される完全ゼロブロック数。 |
 
-### アプリケーションの受け入れ {#application-admission}
+`TarReadError`（11 バリアント、`Display` および `Debug` を実装）：`Format(TarError)`、`InvalidLimits`、`LimitExceeded(TarReadLimit)`、`InvalidPadding`、`MissingTerminator`、`InvalidTerminator`、`TrailingData`、`InvalidExtension(Text)`、`ConflictingExtension(Text)`、`OrphanExtension`、`UnsupportedPaxKey(Text)`。
 
-厳格なフォーマット検証は、アーカイブパスが展開に対して安全であることを保証するものではありません。アプリケーションは独立して絶対パス、パストラバーサル、重複名、およびファイル/ディレクトリパスの競合を拒否し、リンクを許可するかどうかを選択する必要があります。圧縮された入力には、パース前に別途展開制限が必要です。Cog の公開にはチェックサムとマニフェストの一致も必要です。[ソースアーカイブ](/ja/docs/tooling/cog-packages#source-archive)を参照してください。
+### アプリケーション受け入れと寛容なリーダー {#application-admission-and-the-permissive-reader}
 
-### 寛容なリーダー {#permissive-reader}
+:::caution{title="厳密な形式検証は展開の安全性ではない"}
+`read_archive_strict` はワイヤフレーミングとリソース上限のみを検証します。信頼できないアーカイブをディスクへ展開する前に、アプリケーションは絶対パス、`..` トラバーサル要素、重複または衝突するファイル／ディレクトリパス、および不要なシンボリックリンク／ハードリンクを独自に拒否し、tar パース前に圧縮展開サイズを制限する必要があります。Cog パッケージ公開検査については [ソースアーカイブ](/ja/docs/tooling/cog-packages#source-archive) を参照してください。
+:::
 
-`read_archive(bytes: &[Byte]) -> Result<List<TarEntry>, TarError>` は従来の寛容な振る舞いを維持しています。これは受け入れバリデータではなく、厳格な完全入力フレーミングを要求せず、厳格な GNU プロファイルも実装していません。`TarFormat.unpack` はこのリーダーを使用します。厳格な契約が必要な場合は `read_archive_strict` を直接使用してください。
+`read_archive(bytes: &[Byte]) -> Result<List<TarEntry>, TarError>` は従来の寛容なフレーミング動作（リソース上限なしで欠落した終端ブロックやグローバル PAX ヘッダを許容）を維持しています。`TarFormat.unpack` は `read_archive` に委譲します。厳密な受け入れ検証が必要な場合は常に `read_archive_strict` を直接呼び出してください。
 
-## 汎用アーカイブプロトコル {#universal-archive-protocol}
+## 汎用 `Archive` プロトコルと `ArchiveEntry` {#universal-archive-protocol-and-archiveentry}
 
-`core.archive.Archive` は `algorithm()`、`pack(&List<ArchiveEntry>)`、および `unpack(&[Byte])` を定義します。pack はアーカイブバイト列を返し、unpack はエントリを返します。どちらの操作も `Result<…, ArchiveError>` を返します。
+`core.archive` は `ArchiveEntry` と `Archive` プロトコル上にフォーマット中立な層を定義しています。
 
-`ArchiveEntry` はパス、POSIX モード、更新時刻、種別、およびバイナリペイロードを非公開で格納します。`ArchiveEntryKind` は通常ファイル、ディレクトリ、シンボリックリンク、およびハードリンクを表します。親モジュールの `entry_for_file`、`entry_for_directory`、および `entry_for_symlink` が汎用エントリを構築します。`core.archive.tar` 内の対応関数はフォーマット固有のエントリを構築し、親モジュールもそれらのコンストラクタを `tar_` 接頭辞付きで再エクスポートします。
+```verum
+public type Archive is protocol {
+    fn algorithm(&self) -> ArchiveAlgorithm;
+    fn pack(&self, entries: &List<ArchiveEntry>) -> Result<List<Byte>, ArchiveError>;
+    fn unpack(&self, bytes: &[Byte]) -> Result<List<ArchiveEntry>, ArchiveError>;
+};
+```
 
-### TarEntry ↔ ArchiveEntry アダプタ {#tarentry-archiveentry-adapters}
+### `ArchiveEntry` アクセサとコンストラクタ {#archiveentry-accessors-and-constructors}
 
-| 関数 | 結果 |
-|---|---|
-| `tar_entry_to_universal(&TarEntry)` | `Result<ArchiveEntry, ArchiveError>` |
-| `universal_to_tar_entry(&ArchiveEntry)` | `TarEntry` |
+`ArchiveEntry` はフィールドを非公開に格納し、5 つの読み取り専用アクセサを公開します。
 
-変換では公開の借用ビューとコンストラクタを使用します。パス、モード、更新時刻、バイナリコンテンツ、およびサポートされているリンクターゲットが保持されます。サポートされていない tar 種別は `ArchiveError.InvalidEntry` を返し、通常ファイルにラベル付けし直されることはありません。`TarFormat.unpack` は部分的な汎用エントリリストを返さずにその失敗を伝播します。
+| メソッド | 戻り値の型 | 意味 |
+| --- | --- | --- |
+| `path()` | `&Text` | アーカイブ内のエントリパス。 |
+| `mode()` | `Int` | POSIX モードビット（例：`0o644`）。 |
+| `mtime()` | `Int` | Unix 秒単位の更新時刻（未設定時は `0`）。 |
+| `kind()` | `&ArchiveEntryKind` | `ArchiveRegularFile`、`ArchiveDirectory`、`ArchiveSymlink(Text)`、または `ArchiveHardlink(Text)`。 |
+| `content()` | `&List<Byte>` | ファイルペイロードバイト列（通常ファイルの場合のみ非空）。 |
 
-汎用モデルには UID、GID、または所有者名フィールドがありません。これらのフィールドは変換時に失われ、逆変換時には tar コンストラクタのデフォルトの所有者値が使用されます。フォーマット固有の所有者メタデータが重要な場合は `TarEntry` を直接使用してください。
+汎用エントリは `core.archive.{entry_for_file, entry_for_directory, entry_for_symlink}` で構築します（ルートは tar 固有コンストラクタも `tar_entry_for_file`、`tar_entry_for_directory`、`tar_entry_for_symlink`、`tar_entry_for_symlink_with_mode`、`tar_entry_for_hardlink`、`tar_read_archive`、および `tar_write_archive` として再エクスポートしています）。
+
+### 汎用 `Archive` 実践例 {#universal-archive-worked-example}
+
+```verum
+mount core.archive.{
+    Archive, ArchiveEntry, ArchiveEntryKind, ArchiveError,
+    entry_for_directory, entry_for_file, tar_format,
+};
+
+fn roundtrip_universal() -> Result<(), ArchiveError> {
+    let entries: List<ArchiveEntry> = [
+        entry_for_directory("src", 0o755, 0),
+        entry_for_file("src/main.vr", "fn main() {}".as_bytes().to_list(), 0o644, 0),
+    ];
+
+    let fmt = tar_format();
+    let archive_bytes = fmt.pack(&entries)?;
+    let decoded = fmt.unpack(archive_bytes.as_slice())?;
+
+    assert_eq(decoded.len(), 2);
+    assert_eq(*decoded[0].path(), "src");
+    assert_eq(decoded[0].mode(), 0o755);
+    assert(decoded[0].kind() is ArchiveEntryKind.ArchiveDirectory);
+    assert_eq(*decoded[1].path(), "src/main.vr");
+    assert_eq(decoded[1].mtime(), 0);
+    assert(!decoded[1].content().is_empty());
+    Result.Ok(())
+}
+```
+
+### `TarEntry` ↔ `ArchiveEntry` 変換 {#tarentry-archiveentry-conversion}
+
+| 関数 | シグネチャ | 備考 |
+| --- | --- | --- |
+| `tar_entry_to_universal` | `fn tar_entry_to_universal(t: &TarEntry) -> Result<ArchiveEntry, ArchiveError>` | パス、モード、mtime、コンテンツ、およびサポート対象リンク先を保持します。デバイス、FIFO、および PAX 種別は `ArchiveError.InvalidEntry` で拒否します。`uid`、`gid`、`uname`、および `gname` は破棄されます。 |
+| `universal_to_tar_entry` | `fn universal_to_tar_entry(e: &ArchiveEntry) -> TarEntry` | デフォルトの所有者メタデータ（`uid/gid = Some(0)`、空の `uname`/`gname`）を持つ `TarEntry` を再構築します。 |
 
 ### アルゴリズムディスパッチ {#algorithm-dispatch}
 
-`tar_format() -> TarFormat` は具象 tar アダプタを構築します。宣言されている `adapter_for(ArchiveAlgorithm)` は `Result<Heap<dyn Archive>, ArchiveError>` を返しますが、その汎用的なヒープからプロトコルへの型変換は具象アダプタの例では確立されておらず、厳格なソースチェックに失敗する可能性があります。そのファクトリが拒否される場合は具象アダプタを使用してください。
+`tar_format() -> TarFormat` は `Archive` を実装する具象 tar アダプタを構築します。`adapter_for(a: ArchiveAlgorithm) -> Result<Heap<dyn Archive>, ArchiveError>` は未実装フォーマットに対して `ArchiveError.UnsupportedAlgorithm` を返します。動的な `Heap<dyn Archive>` 型強制は厳密なソースチェックに失敗する場合があるため、`tar_format()` を直接呼び出すことを推奨します。
 
-| アルゴリズム | タグ | 拡張子 | アダプタ |
-|---|---|---|---|
-| `Tar` | `tar` | `tar` | `TarFormat` |
-| `Zip` | `zip` | `zip`, `jar` | 未実装。 |
-| `Ar` | `ar` | `a`, `ar` | 未実装。 |
-| `Cpio` | `cpio` | `cpio` | 未実装。 |
+| `ArchiveAlgorithm` | `archive_algorithm_tag` | `archive_algorithm_extensions` | 具象アダプタ |
+| --- | --- | --- | --- |
+| `Tar` | `"tar"` | `["tar"]` | `TarFormat` |
+| `Zip` | `"zip"` | `["zip", "jar"]` | 未実装（`UnsupportedAlgorithm`） |
+| `Ar` | `"ar"` | `["a", "ar"]` | 未実装（`UnsupportedAlgorithm`） |
+| `Cpio` | `"cpio"` | `["cpio"]` | 未実装（`UnsupportedAlgorithm`） |
 
-`archive_algorithm_tag` および `archive_algorithm_extensions` は `&ArchiveAlgorithm` を受け取り、バイト列を検査せずに選択されたフォーマットを識別します。利用できないアダプタは `ArchiveError.UnsupportedAlgorithm(ArchiveAlgorithm)` を返します。フォーマットエラーは `ArchiveError.Format(Text)` を、サポートされていないエントリは `ArchiveError.InvalidEntry(Text)` を使用します。
+`ArchiveError`（`Display` および `Debug` を実装）：`Format(Text)`、`UnsupportedAlgorithm(ArchiveAlgorithm)`、`InvalidEntry(Text)`。
 
-## 実装リファレンス {#implementation-references}
+## ステータス {#status}
 
-- [Tar ソースと公開 API](https://github.com/verum-lang/verum/blob/main/core/archive/tar.vr)
-- [汎用アーカイブアダプタ](https://github.com/verum-lang/verum/blob/main/core/archive/mod.vr)
-- [実行可能なアーカイブ制御テスト](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar)
+| ファイル | ステータス | 備考 |
+| --- | --- | --- |
+| `mod.vr` | **undocumented** | 汎用 `Archive` プロトコル、`ArchiveEntry`、`TarFormat`、および `tar_` 再エクスポート。 |
+| `tar.vr` | **regression-only** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — `EntryType`、`entry_type_byte`、`TarError`、コンストラクタ、および厳密リーダー制御。 |
+
+## 関連項目 {#see-also}
+
+- [`core.compress`](/ja/docs/stdlib/compress) — アーカイブストリームの周囲で合成される gzip、Brotli、Zstd、および LZ4 コーデック。
+- [`core.encoding`](/ja/docs/stdlib/encoding) — 構造化データのシリアライズフォーマット。
+- [`core.io`](/ja/docs/stdlib/io) — バイトストリーム I/O プリミティブ。
+- [Cog ソースアーカイブ](/ja/docs/tooling/cog-packages#source-archive) — パッケージアーカイブ構成とマニフェスト検査。

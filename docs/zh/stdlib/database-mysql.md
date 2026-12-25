@@ -1,14 +1,17 @@
 ---
 title: "core.database.mysql — 纯 Verum MySQL 8 驱动"
-description: "MySQL 8 二进制协议的纯 Verum 实现——无 libmysqlclient、无 FFI 垫片。仿射事务、COM_STMT_PREPARE/EXECUTE 预处理语句、caching_sha2_password 认证、默认 REPEATABLE READ 隔离级别。"
+description: "MySQL 8 二进制协议的纯 Verum 实现——无 libmysqlclient、无 FFI 垫片。仿射事务、COM_STMT_PREPARE/EXECUTE 预处理语句、caching_sha2_password 认证、GTID 集合代数以及 binlog CDC 流式传输。"
 status: partial
+status_detail: "Ring 5（领域层）。caching_sha2_password 与线协议帧/类型在 core-tests/database/mysql 中具有解释器覆盖；异步连接池、二进制 JSON、类型化预处理语句及实时网络路径在清单中仍处于未验证（unverified）状态。"
 locale: "zh"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "1cc686e75a3f5729"
+canonicalSha256: "ce6baf3b6a1277f7"
 slug: "/zh/docs/stdlib/database-mysql"
 ---
 
 # `core.database.mysql` — 纯 Verum MySQL 8 驱动 {#core-database-mysql-pure-verum-mysql-8-driver}
+
+**Ring 5（`domain`）—— 纯 Verum MySQL 8.0 二进制协议驱动**
 
 `core.database.mysql`——代号 **spindle (mysql backend)**——是 MySQL 8.0 二进制协议的纯 Verum 实现。其编码器和解码器不使用 `libmysqlclient` FFI 垫片。这不会移除底层[网络运行时](./net.md)的依赖。
 
@@ -88,9 +91,9 @@ mount core.database.mysql.{
 };
 
 with_transaction(&mut conn, |c| {
-    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
-    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
-    Ok(())
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)")?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1")?;
+    Result.Ok(())
 })?;
 ```
 
@@ -207,10 +210,39 @@ CLIENT_MULTI_RESULTS`。
 
 当 binlog 事件队列已满时，工作器会让出执行权直到读取方腾出空间。事件保持其线协议顺序。在解释器中，从空闲的服务端套接字读取仍可能占用提交任务的线程。
 
-## 本模块暂未包含的内容 {#what-s-not-in-this-module-yet}
+## GTID 集合代数与断点续传复制 {#gtid-set-algebra-and-resume-from-offset-replication}
+
+`core.database.mysql.gtid`（从 `core.database.mysql` 重新导出）实现了标准的 MySQL GTID 集合解析、格式化、集合代数以及用于 `COM_BINLOG_DUMP_GTID` 和 `ET_PREVIOUS_GTIDS` 事件的二进制线协议序列化。
+
+```verum
+mount core.database.mysql.{
+    GtidSet, GnoInterval, GnoIntervalSet,
+    parse_gtid_set, format_gtid_set,
+    encode_gtid_wire, decode_gtid_wire,
+    BinlogConfig, BinlogStartFrom, BfGtidSet,
+};
+
+fn resume_binlog_from_gtid(server_id: Int, executed: &Text) -> Result<BinlogConfig, DbError> {
+    // 严格解析：遇到格式错误的 UUID 或区间时返回 DbError
+    let gtid_set: GtidSet = parse_gtid_set(executed)?;
+    Result.Ok(BinlogConfig.from_gtid_set(server_id, gtid_set))
+}
+```
+
+| 项 | 签名 / 方法 | 说明 |
+|---|---|---|
+| `GnoInterval` | `new(start, end)`、`singleton(gno)`、`contains(&self, gno)`、`count(&self)` | 内存中的闭区间 `[start, end]`（`end >= start`）；在二进制线协议上转换为半开区间 `[start, end + 1)` |
+| `GnoIntervalSet` | `new()`、`is_empty()`、`arity()`、`count()`、`contains(gno)`、`add(iv)`、`clone()` | 按源 UUID 分组的有序、不重叠且极大合并的区间集合 |
+| `GtidSet` | `new()`、`is_empty()`、`arity()`、`count()`、`contains(&uuid, gno)`、`add_gtid(uuid, gno)`、`add_interval(uuid, iv)`、`union(&other)`、`intersect(&other)`、`subtract(&other)`、`clone()` | 按 UUID 规范排序并支持完整集合代数的集合 |
+| `parse_gtid_set` / `format_gtid_set` | `fn(&Text) -> Result<GtidSet, DbError>` / `fn(&GtidSet) -> Text` | 往返转换 MySQL 的 `uuid:1-100:200` 文本格式；暴露 `GTID_PARSE_BAD_UUID`、`GTID_PARSE_BAD_INTERVAL`、`GTID_PARSE_EMPTY_INTERVAL` 与 `GTID_PARSE_MISSING_COLON` |
+| `encode_wire` / `decode_wire` | `fn(&GtidSet) -> List<Byte>` / `fn(&[Byte]) -> Result<GtidSet, DbError>` | 以 `encode_gtid_wire` / `decode_gtid_wire` 重新导出，用于 `COM_BINLOG_DUMP_GTID` 二进制载荷（`GTID_DECODE_TRUNCATED`、`GTID_DECODE_BAD_INTERVAL`） |
+| `BinlogStartFrom.BfGtidSet` | `BfGtidSet { gtid_set: GtidSet }` | 由 `BinlogConfig.from_gtid_set`、`BinlogConfig.try_from_gtid_text` 与 `BinlogConfig.from_gtid` 使用的结构化起始位置 |
+
+从持久化存储加载检查点时，请优先使用 `BinlogConfig.try_from_gtid_text(server_id, text)` 或 `BinlogConfig.from_gtid_set(server_id, set)`；`BinlogConfig.from_gtid` 在解析出错时会静默回退到空的 `GtidSet`。
+
+## 当前限制 {#current-limitations}
 
 * 在 `MtmDisable` 模式下，流直接读写 TCP。TLS 升级会消耗该连接。加密连接需要提供握手与记录操作的运行时提供者。
-* 组复制拓扑检测 —— 面向读偏好工作负载的主/从路由。规范 §6.3.5。
-* 用于断点续传复制的 GTID 跟踪。
+* 组复制拓扑检测与主/从只读路由尚未实现。
 
 另请参阅：[stdlib → database](./database.md)（跨厂商通用接口）与[stdlib → database (postgres)](./database-postgres.md)（姊妹实现）。

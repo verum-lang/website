@@ -2,13 +2,17 @@
 sidebar_position: 13
 title: "regions — Tofte-Talpin リージョン計算"
 description: "Tofte-Talpin リージョン、ライフタイム環境、およびリージョン集合をモデル化するための代数的データ型とエスケープチェック関数。"
+status: unverified
+status_detail: "Ring 5 (domain)。core-tests/security/regions は適合性インベントリで未検証のままです。実行時世代別アリーナは core.mem.arena にあります。"
 locale: "ja"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "5a0776447d782ed6"
+canonicalSha256: "25e8b737b05c1dbe"
 slug: "/ja/docs/stdlib/security/regions"
 ---
 
 # `core.security.regions` — リージョン計算 {#core-security-regions-region-calculus}
+
+**Ring 5 (`domain`) — 代数的 Tofte-Talpin リージョン計算モデル**
 
 ## このモジュールの実態は何か？ {#what-is-this-module-really}
 

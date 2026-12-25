@@ -5,7 +5,7 @@ description: "V-LLSI カーネルブートストラップ — 直接システム
 status: partial
 locale: "ja"
 canonicalId: "stdlib/sys"
-canonicalSha256: "f815735d06809981"
+canonicalSha256: "cdb7fee0c030d339"
 slug: "/ja/docs/stdlib/sys"
 ---
 
@@ -24,19 +24,29 @@ slug: "/ja/docs/stdlib/sys"
 
 ほとんどのユーザーコードが `sys` を直接インポートすることはありません。このページは、ランタイム開発者、ドライバ作成者、およびカーネルエンジニア向けです。
 
+### リング階層 {#ring-layering}
+
+| サブモジュール | リング | 役割 |
+|---|---|---|
+| `core.sys`（アンブレラ、`common`、`error`、`cabi`、`init`、`io_engine`、`bitfield`、`mmio`、`*_ops`、`process_native`、`fs_watch`、`locking`、`durability`、`linux/*`、`darwin/*`、`windows/*`、`embedded`、`no_runtime`） | **Ring 1（`platform`、結合的）** | OS システムコール、ABI、TLS、およびハードウェア境界（`core.mem`、`core.sync.atomic`、`core.intrinsics.lowlevel`、`core.simd` と結合的）。 |
+| `core.sys.interrupt` | **Ring 2（`data`）** | `core.sync` 上に構築された `InterruptCell<T>` および `CriticalSection` ラッパー。 |
+| `core.sys.signal` | **Ring 3（`runtime`）** | `Signal` ADT、ディスポジション、`SignalFlag`、`SignalRegistration`、および非同期ワーカーシグナルディスパッチ（`core.signal` はこのモジュール上に直接構築されます）。 |
+
 | 領域 | ファイル |
 |---|---|
-| 共通型 | `common.vr` |
-| 生のシステムコールバインディング | `core/intrinsics/runtime/os.vr`（移行後の正規の配置先。`core/sys/raw.vr` は廃止されました）。 |
+| 共通型・エラー分類 | `common.vr`, `error.vr` (`OSErrorKind`) |
+| C-ABI FFI 整数エイリアス | `cabi.vr` (`CInt`, `CUInt`, `CLong`, `CULong`, `CSize`, `CSSize`, `COff`, `CMode`, `CPid`, `CUid`, `CGid`, `CClockId`, `CSockLen`, `CFd`) |
+| 生のシステムコールバインディング | `core/intrinsics/runtime/os.vr`（正規の配置先。`core/sys/raw.vr` は廃止されました）。 |
 | ラップされた操作 | `file_ops.vr`、`time_ops.vr`、`net_ops.vr`、`process_ops.vr`、`context_ops.vr`（それぞれ `core.intrinsics.runtime.os.{...}` から生の組み込み関数をマウントします）。 |
-| I/O 抽象化 | `io_engine.vr` |
-| 初期化 | `init.vr` |
-| シグナル | `signal.vr` |
+| ネイティブ fork セーフなプロセス起動 | `process_native.vr` (`SpawnResult`, `native_spawn`, `native_kill`, `native_fd_write_all`, `native_fd_read_chunk`) |
+| I/O 抽象化・FS 監視 | `io_engine.vr`, `fs_watch.vr` |
+| 初期化 | `init.vr` (`verum_init()`, `verum_shutdown()`, `InitError`) |
+| シグナル | `signal.vr` (`Signal`, `SignalFlag`, `SignalRegistration`, `on_signal`, `ignore_signal`, `reset_signal`, `raise_signal`) |
 | ハードウェア制御 | `bitfield.vr`、`mmio.vr`、`interrupt.vr` |
 | バイト範囲ファイルロック | `locking/mod.vr`（`LockHandle` アフィン RAII） |
 | クラッシュセーフな永続化 | `durability.vr`（`full_fsync`、`sync_directory`） |
 | 代替ランタイム | `embedded.vr`、`no_runtime.vr` |
-| Linux (`@cfg(target_os="linux")`) | `syscall.vr`、`arch.vr`、`errno.vr`、`auxv.vr`、`io.vr`、`mem.vr`、`signal_watch.vr`、`thread.vr`、`time.vr`、`tls.vr`、`bpf/`（`SYS_BPF`、`SYS_PERF_EVENT_OPEN`、`SYS_IOCTL` 上に直接構築された純粋 Verum 製 eBPF マップ＋プログラムローダ）。x86_64 と aarch64 の両方をサポートします — アーキテクチャ固有のシステムコール番号は `arch.vr` に配置され `syscall.vr` によって再エクスポートされます。x86_64 専用のレガシーシステムコール（`open`、`stat`、`mkdir`、…）は `@cfg(target_arch="x86_64")` の背後にゲートされており、移植性の高い `*at` バリアント（`openat`、`newfstatat`、`mkdirat`、…）は両方で利用可能です。 |
+| Linux (`@cfg(target_os="linux")`) | `syscall.vr`、`arch.vr`、`errno.vr`、`auxv.vr`、`io.vr`、`mem.vr`、`signal_watch.vr`、`thread.vr`、`time.vr`、`tls.vr`、`bpf/`（`mod.vr`、`error.vr`、`map.vr`、`program.vr` — `SYS_BPF`、`SYS_PERF_EVENT_OPEN`、`SYS_IOCTL` 上に直接構築された純粋 Verum 製 eBPF マップ＋プログラムローダ）。x86_64 と aarch64 の両方をサポートします — アーキテクチャ固有のシステムコール番号は `arch.vr` に配置され `syscall.vr` によって再エクスポートされます。x86_64 専用のレガシーシステムコール（`open`、`stat`、`mkdir`、…）は `@cfg(target_arch="x86_64")` の背後にゲートされており、移植性の高い `*at` バリアント（`openat`、`newfstatat`、`mkdirat`、…）は両方で利用可能です。 |
 | macOS (`@cfg(target_os="macos")`) | `libsystem.vr`、`mach.vr`、`io.vr`、`errno.vr`、`signal_watch.vr`、`thread.vr`、`time.vr`、`tls.vr` |
 | Windows (`@cfg(target_os="windows")`) | `kernel32.vr`、`ntdll.vr`、`io.vr`、`winerror.vr`、`bcrypt.vr`、`thread.vr`、`time.vr`、`tls.vr`、`ntstatus.vr`、`winsock2.vr` |
 
@@ -71,6 +81,49 @@ slug: "/ja/docs/stdlib/sys"
 | `PageSize` | `USize` のエイリアスです。 |
 | `MemProt` | 読み取り、書き込み、実行の各権限です。`MemProt` 上の `NONE`、`READ`、`READ_WRITE`、`READ_EXEC`、または `READ_WRITE_EXEC` を使用します。 |
 | `MapFlags` | 共有および配置フラグです。`MapFlags.PRIVATE_ANON` はプライベートな匿名マッピングを作成します。`MapFlags.SHARED` はファイルバックドマッピングを共有します。 |
+| `SysMemoryOrdering` | `core.sys.common` 内の低水準メモリ順序列挙型であり、`core.sys.SysMemoryOrdering` として再エクスポートされます（`core.sync.atomic.MemoryOrdering` をシャドウイングしないよう意図的に接頭辞が付いています）。 |
+
+### 移植可能な OS エラー分類 — `core.sys.error` {#portable-os-error-taxonomy-core-sys-error}
+
+`core.sys.error` は、プラットフォーム間で数値テーブルを混同することなく、ターゲット OS の生のエラーコード（Linux/macOS では `errno`、Windows では Win32/Winsock `WinError`）を 15 バリアントの `OSErrorKind` 列挙型へと分類します。
+
+| バリアント | Linux / macOS `errno` | Windows `WinError` / Winsock |
+|---|---|---|
+| `WouldBlock` | `EAGAIN` | `ERROR_IO_PENDING`, `WSAEWOULDBLOCK` |
+| `Interrupted` | `EINTR` | `WSAEINTR` |
+| `NotFound` | `ENOENT` | `ERROR_FILE_NOT_FOUND`, `ERROR_PATH_NOT_FOUND` |
+| `AlreadyExists` | `EEXIST` | `ERROR_FILE_EXISTS`, `ERROR_ALREADY_EXISTS` |
+| `InvalidInput` | `EINVAL` | `ERROR_INVALID_PARAMETER`, `WSAEINVAL` |
+| `PermissionDenied` | `EACCES`, `EPERM` | `ERROR_ACCESS_DENIED`, `WSAEACCES` |
+| `ConnectionRefused` | `ECONNREFUSED` | `ERROR_CONNECTION_REFUSED`, `WSAECONNREFUSED` |
+| `ConnectionReset` | `ECONNRESET` | `WSAECONNRESET` |
+| `BrokenPipe` | `EPIPE` | `ERROR_BROKEN_PIPE` |
+| `TimedOut` | `ETIMEDOUT`, `ETIME` | `ERROR_SEM_TIMEOUT`, `WAIT_TIMEOUT`, `ERROR_TIMEOUT`, `WSAETIMEDOUT` |
+| `NotSupported` | `ENOSYS`, `ENOTSUP`, `EOPNOTSUPP` | `ERROR_NOT_SUPPORTED`, `WSAEOPNOTSUPP` |
+| `Cancelled` | `ECANCELED` | `ERROR_OPERATION_ABORTED` |
+| `NotConnected` | `ENOTCONN` | `WSAENOTCONN` |
+| `EndOfFile` | — | `ERROR_HANDLE_EOF` |
+| `Unknown` | その他のコードまたは未宣言のターゲット | その他のコード |
+
+### C-ABI 整数エイリアス — `core.sys.cabi` {#c-abi-integer-aliases-core-sys-cabi}
+
+`core/sys/{linux,darwin,windows}` 内のすべての `extern` ブロックは、FFI 境界での ABI 不一致を防ぐため、Verum の標準的な 64 ビット `Int` ではなく `core.sys.cabi` のビット幅固定 C-ABI タプルニュータイプを使用しています。
+
+| Verum 型 | 基底型 | C / POSIX 型 | 主な用途 |
+|---|---|---|---|
+| `CInt` | `(Int32)` | `int` | ファイルディスクリプタ、シグナル番号、`errno`、フラグ |
+| `CUInt` | `(UInt32)` | `unsigned int` | 符号なしカウントおよびフラグ |
+| `CLong` | `(Int)` | `long`（POSIX 64 ビット） | `time_t`、ネイティブレジスタ幅の long |
+| `CULong` | `(UInt)` | `unsigned long`（POSIX 64 ビット） | `ino_t`、`nlink_t`、サイズ |
+| `CSize` | `(USize)` | `size_t` | バッファ長、割り当てサイズ |
+| `CSSize` | `(Int)` | `ssize_t` | `read`/`write`/`recv`/`send` の戻りカウント（エラー時は `-1`） |
+| `COff` | `(Int)` | `off_t` | `lseek` および `mmap` のオフセット |
+| `CMode` | `(UInt32)` | `mode_t` | `open`/`chmod`/`mkdir` のモードビット |
+| `CPid` | `(Int32)` | `pid_t` | プロセスおよびスレッド ID（`getpid`、`fork`、`waitpid`） |
+| `CUid` / `CGid` | `(UInt32)` | `uid_t` / `gid_t` | ユーザー ID およびグループ ID |
+| `CClockId` | `(Int32)` | `clockid_t` | `clock_gettime` / `clock_settime` |
+| `CSockLen` | `(UInt32)` | `socklen_t` | `bind`/`connect`/`accept`/`getsockopt` のアドレス長 |
+| `CFd` | `(Int32)` | POSIX fd (`int`) | 汎用生 fd エイリアス。センチネル `CFD_STDIN` (`0`)、`CFD_STDOUT` (`1`)、`CFD_STDERR` (`2`) |
 
 ### 定数 {#constants}
 
@@ -110,7 +163,7 @@ fn unlock_region(fd: FileDesc, start: Int, len: Int) -> Result<(), OSError>
 fn random_bytes(buf: &mut [Byte]) -> Result<(), OSError>
 ```
 
-すべてのラッパーは `IntrinsicHint.RequiresPermission` を持ちます。ケイパビリティチェックは呼び出し側の責任です（通常は `sys.permissions` を経由します）。エラーは生の errno とローカライズされたメッセージを含む**型付きの `OSError`** です。
+すべてのラッパーは `IntrinsicHint.RequiresPermission` を持ちます。ケイパビリティのゲーティングは呼び出し側のコンテキストとコンパイラのケイパビリティ検査によって強制されます。エラーはプラットフォームの生コードとローカライズされたメッセージを含む**型付きの `OSError`** です。
 
 `random_bytes(buf)` はプラットフォームの CSPRNG から `buf` を満たします。Linux では `EINTR` を再試行する直接の `getrandom(2)` システムコール、macOS では 256 バイト単位の `core.sys.darwin.libsystem.safe_getentropy`、Windows では `BCryptGenRandom` を使用します。`safe_getentropy(buf: &unsafe Byte, len: Int) -> Result<(), OSError>` は Tier 0 と Tier 1 AOT の両方で `@intrinsic("sys_getentropy", buf, len)` を介してディスパッチされ、`0 <= len <= 256` および `len > 0` のときの非ヌル `buf` を検証します。Tier 1 AOT では、`verum_sys_getentropy` はターゲットトリプルに応じた OS エントロピー（Darwin の `__error` 付き `getentropy`、Linux の `-EINTR` を再試行する直接インライン `SYS_GETRANDOM` システムコールループ、Windows の `ProcessPrng`、未対応ターゲットでは `-ENOSYS`）を取得し、ゼロ埋めフォールバックも文書化された OS ABI 外の libc 依存も持ちません。
 
@@ -146,7 +199,13 @@ public fn get_thread_id() -> UInt64          // OS ネイティブ TID (core.sys
 public fn num_cpus() -> Int                  // オンライン CPU 数 (core.sys)
 ```
 
-OS スレッドの生成および同期はターゲット固有モジュール（`core.sys.linux.thread`、`core.sys.darwin.thread`、`core.sys.windows.thread`）に配置されており、ネイティブスレッドハンドル（`Thread` / `DarwinThread`）、`spawn`、`yield_now`、`Mutex`、`Condvar`、および `SpinLock` を提供します。
+OS スレッドの生成および低水準の同期はターゲット固有モジュールに配置されています:
+
+| プラットフォームモジュール | スレッド型とヘルパー | 同期型 |
+|---|---|---|
+| `core.sys.linux.thread` | `Thread`（`LinuxThread` のエイリアス）、`ThreadFn`、`ThreadError`、`spawn`（`core.sys` から `spawn_thread` として再エクスポート）、`yield_now`、`futex_wait`、`futex_wake`、`futex_requeue` | `LinuxMutex`, `LinuxCondvar`, `LinuxSpinLock` |
+| `core.sys.darwin.thread` | `Thread`（`DarwinThread` のエイリアス）、`ThreadFn`、`ThreadError`、`spawn`、`yield_now`、`current_thread`、`current_tid`、`futex_wait`、`futex_wake` | `DarwinMutex`, `DarwinCondvar`, `DarwinSpinLock`, `DarwinOnce`, `FutexMutex`, `FutexCondvar` |
+| `core.sys.windows.thread` | `Thread`（`WindowsThread` のエイリアス）、`ThreadFunc`、`ThreadError`、`spawn`、`yield_now`、`current_thread_id`、`futex_wait`、`futex_wake` | `WindowsMutex` (`Mutex`), `WindowsCondvar` (`Condvar`), `WindowsSpinLock` (`SpinLock`), `WindowsOnce` (`Once`), `Win32Semaphore` (`Semaphore`) |
 
 ### TLS（スレッドローカルストレージ） {#tls-thread-local-storage}
 
@@ -479,7 +538,7 @@ public mount core.sys.common.pwrite;
 ## 初期化 {#initialization}
 
 ```verum
-fn verum_init(cfg: InitConfig) -> Result<(), InitError>;
+fn verum_init() -> Result<(), InitError>;
 fn verum_shutdown();
 fn is_initialized() -> Bool;
 
@@ -509,7 +568,7 @@ type SysInitPanicInfo is {
 fn panic_impl(message: Text, file: Text, line: Int, column: Int) -> !;
 ```
 
-エラーの各アームは起動に失敗したサブシステムをそれぞれ `reason` 付きで示します — `InvalidConfig` や `PlatformError` はありません。関数 `panic_impl` は決して戻りません。
+`verum_init()` はパラメータを取らず、TLS、コンテキストシステム、CBGR アロケータ、およびパニックハンドラを順に初期化します（`verum_shutdown()` は逆順で破棄します）。エラーの各アームは起動に失敗したサブシステムをそれぞれ `reason` 付きで示します。関数 `panic_impl` は決して戻りません。
 
 unsafe 関数 `core.sys.init.set_panic_handler` は 1 つのコールバックを受け取ります。このコールバックは `&SysInitPanicInfo` を受け取って `()` を返し、決してパニックしてはなりません。コンパイラは、コールバックが同期的に実行されること、およびキャプチャされたすべての値のドロップが中断（suspend）せずに完了できることを検査します。
 
@@ -623,6 +682,43 @@ public fn arg_unchecked(index: Int) -> Text
 
 ---
 
+## ネイティブ fork セーフなプロセス起動 — `core.sys.process_native` {#native-fork-safe-process-spawn-core-sys-processnative}
+
+`core.io.process` および `core.shell` を支える、Linux および macOS 向けの直接システムコールによる `pipe` + `fork` + `dup2`/`dup3` + `execve` 実装（libc ゼロ、C シムゼロ）です。`fork()` 後も厳密に非同期シグナルセーフ（async-signal-safe）を保つため、親プロセスは fork 前に連続した NUL 終端 `argv` バイト列ブロブとポインタテーブルを事前生成します。子プロセスは一切のメモリ割り当て、ロック取得、およびランタイム TLS へのアクセスを行わず、`dup` または `execve` が失敗した場合は直接 `_exit(127)` / `exit_group(127)` で終了します。
+
+```verum
+public type SpawnResult is {
+    public(in core) pid:       Int,
+    public(in core) stdin_fd:  Int,   // パイプされない場合は -1
+    public(in core) stdout_fd: Int,   // パイプされない場合は -1
+    public(in core) stderr_fd: Int,   // パイプされない場合は -1
+};
+
+public fn native_spawn(
+    program: &Text,
+    args: &List<Text>,
+    capture_stdin: Bool,
+    capture_stdout: Bool,
+    capture_stderr: Bool,
+) -> Result<SpawnResult, Text>;
+
+public fn native_kill(pid: Int, sig: Int) -> Result<(), Text>;
+public fn native_fd_write_all(fd: Int, data: &[Byte]) -> Result<Int, Text>;
+public fn native_fd_read_chunk(fd: Int, max: Int) -> Result<List<Byte>, Text>;
+```
+
+`native_fd_write_all` と `native_fd_read_chunk` は 4096 バイトのスタックバッファ上で動作し、内部で `EINTR` を再試行します。Windows では、これら 4 つの関数はすべて `core.io.process` の使用を案内する `Result.Err(...)` を返します。
+
+---
+
+## シグナルプリミティブ — `core.sys.signal` {#signal-primitives-core-sys-signal}
+
+`core.sys.signal`（Ring 3）は、クロスプラットフォームな `Signal` ADT（`to_raw`、`from_raw`、`name`、`is_catchable` を備えた 18 個の POSIX バリアント）、生のディスポジション制御（`ignore_signal`、`reset_signal`、`raise_signal`）、アトミックな `SignalFlag`、非キャプチャ型の自動プロセスコールバック（`on_signal`）、スコープ付きキャプチャ登録（`affine SignalRegistration`）、および 6 バリアントの `SignalError` 分類を担います。プラットフォームごとのカーネル監視は `core.sys.linux.signal_watch.SignalWatch` および `core.sys.darwin.signal_watch.SignalWatch` に配置されています。
+
+シグナル番号テーブル、3 層アーキテクチャ（`core.sys.signal` → `core.signal` → `core.shell.signal`）、および非同期の使用例については **[`core.signal`](/ja/docs/stdlib/signal)** を参照してください。
+
+---
+
 ## 生の TCP / UDP — `sys.net_ops` {#raw-tcp-udp-sys-netops}
 
 FFI 専用のフォールバックソケット型です。ユーザー向けのリッチな API は [`core.net.tcp` / `core.net.udp`](/ja/docs/stdlib/net) にあります — ここで定義されている `RawTcpStream`、`RawTcpListener`、`RawUdpSocket` は、IoEngine の非同期境界を明示的に回避する場合（低水準のテストハーネスなど）を除き、ユーザーコードが直接使用すべきではない生の型です。
@@ -673,7 +769,8 @@ implement RawUdpSocket {
 
 | モジュール | ステータス | 適合性スイート |
 |---|---|---|
-| `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — 型レベルのサーフェスをカバーしています: `PAGE_SIZE`、ページアラインメントヘルパー、`OSError`、`FileDesc`、`IOVec`、`MemProt`、`MapFlags`、`SysContextError`、`FcntlLockKind`、および `ACCESS_*` / `SEEK_*` / `F_*LCK` 定数ファミリー、さらにコンテキストスロット上限。 |
+| `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — 型レベルのサーフェスをカバーしています: `PAGE_SIZE`、ページアラインメントヘルパー、`OSError`、`FileDesc`、`IOVec`、`MemProt`、`MapFlags`、`SysMemoryOrdering`、`SysContextError`、`FcntlLockKind`、および `ACCESS_*` / `SEEK_*` / `F_*LCK` 定数ファミリー、さらにコンテキストスロット上限。 |
+| `error.vr`         | **unverified** | `OSErrorKind` 15 バリアントの移植可能な分類およびターゲットごとのコード分類（`native_error_kind`、`native_error_message`）。`core-tests/sys/common` を通じて推移的にテストされています。 |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — ユニット、プロパティ、および回帰スイートが、すべての C ABI エイリアス（`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`）のタプルニュータイプ構築を通じたラウンドトリップと、`CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR` センチネルをカバーしています。 |
 | `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — ユニット、プロパティ、統合、回帰の各スイートが、モジュール横断のフリー関数呼び出しを含め、単一ビット、マスク、フィールドマスク、および抽出・挿入のラウンドトリップをカバーしています。 |
 | `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — `BarrierKind` バリアントとディスパッチ、`compiler_barrier`/`dmb`、`MemoryFlags` ビットフィールド法則、および `MemoryRegion.end`/`.contains` は `--interp` 下でパスします。`MemoryFlags` 定数と `MmioRegister<T, MODE>` / `VerifiedRegister` ハードウェアマップ経路は引き続き部分的です。 |
@@ -721,9 +818,9 @@ implement RawUdpSocket {
 | **`windows/winsock2`** | **unverified** | [core-tests/sys/windows/winsock2](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/winsock2) — Windows ソケット定数（`AF_INET6=23`、`SOL_SOCKET=0xFFFF`、`SO_ERROR=0x1007`、`INVALID_SOCKET`）および `WindowsSockaddrIn` / `WindowsSockaddrIn6` レイアウト。`ws2_32.dll` FFI バインディングは Windows ランナーへ保留中です。 |
 | **`windows/io`** | **unverified** | [core-tests/sys/windows/io](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/io) — `MAX_EVENTS=256`、タイムアウト定数、および `WindowsIoToken` ラウンドトリップ。`IocpDriver` および非同期 I/O 操作は Windows ランナーへ保留中です。 |
 | **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — Windows サブモジュール全体にわたるアンブレラ到達可能性と値保持 — 文書化されたすべての再エクスポート（NtStatus + STATUS_* / kernel32 Handle 定数 + GENERIC_/CREATE_/INFINITE/WAIT_/STD_*/INVALID_HANDLE_VALUE / TLS 定数 / 時間スケール階層 / winsock POSIX 互換分岐カタログ）がコンパイル時に解決され、実行時に期待値を生成します。 |
-| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — ユニット、プロパティ、統合、回帰の各スイート。`BumpAllocator` バンプ算術（アラインメント丸め、連続割り当て、OOM センチネルによる 0 返却、リセットセマンティクス）＋ `used() + remaining() == capacity()` 不変条件＋残量の単調減少＋バッファベースに対するアラインメント契約＋ OOM がオフセットを進めないことの欠陥クラスピン留め。正およびゼロ容量にわたる `RingBuffer` の空/満杯/len 不変条件。`PanicAction` 3 バリアント網羅ディスパッチ。統合: `Maybe<Int>` OOM ファネル＋ブートローダ構造体テーブルパターン＋ 2 つの独立アロケータの共存＋ `List<Int>` ポインタ収集の昇順。Volatile MMIO push/pop ＋ `@cfg(runtime="embedded")` ゲートパス（`set_panic_action` / `embedded_panic` / `Custom` ハンドラ）は `vcs/specs/L0-critical/embedded/` で追跡されています。 |
-| `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — ユニット、プロパティ、統合、回帰の各スイート。Int/Text/Bool/Int.max/Int.min 境界にわたる block_on 恒等性、3 つの関数形状にわたる spawn_sync インライン実行恒等性、SyncChannel<T> の 2 状態ライフサイクル（Empty → Full(T) → Empty）＋ Full 時の send が既存値を保持すること（欠陥クラスピン留め）＋ Empty 時の recv が None であること＋ N サイクル交互実行で Empty へ戻ること、Int ドメインにわたる NoOpMutex<T> ペイロード恒等性スイープ＋ lock/unlock による値保持。統合: List<Int> をアキュムレータへドレインし受信値を List へ回収し戻す SyncChannel プロデューサ/コンシューマパイプライン＋ 8 サイクル再送パターン、NoOpMutex<IntPair> カスタムレコードペイロード。@cfg(runtime="none") ビルドモードゲート検証とコンパイル時の `select`/チャネル拒否は別途追跡されています。 |
-| `mod.vr` (umbrella)| **complete** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — ユニット、プロパティ、統合、回帰の各スイート。パス同値性法則: PAGE_SIZE ↔ common.PAGE_SIZE / MAX_CONTEXT_SLOTS ↔ common.MAX_CONTEXT_SLOTS / CONTEXT_STACK_DEPTH ↔ common.CONTEXT_STACK_DEPTH / USIZE_BITS ↔ bitfield.USIZE_BITS。定数不変条件（PAGE_SIZE が正＋ 2 のべき乗＋ ≥ 4096、MAX_CONTEXT_SLOTS が正＋ 2 のべき乗、USIZE_BITS がバイトの倍数＋ ≥ 32）。OSError、Fd、MemoryRegion、BarrierKind、MemoryFlags、InitError、TimeSpec、SysContextError、MemProt、MemoryOrdering、MapFlags に対するアンブレラと直接サブモジュールパス間での型同一性保持。プラットフォーム条件付き再エクスポート（linux/darwin/windows）＋ @cfg(runtime=*) アンブレラマウントはプラットフォームごとの vcs スペックへ保留中です。 |
+| `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — ユニット、プロパティ、統合、回帰の各スイート。`BumpAllocator` バンプ算術（アラインメント丸め、連続割り当て、OOM センチネルによる 0 返却、リセットセマンティクス）＋ `used() + remaining() == capacity()` 不変条件＋残量の単調減少＋バッファベースに対するアラインメント契約＋ OOM がオフセットを進めないことの欠陥クラスピン留め。正およびゼロ容量にわたる `RingBuffer` の空/満杯/len 不変条件。`PanicAction` 3 バリアント網羅ディスパッチ。統合: `Maybe<Int>` OOM ファネル＋ブートローダ構造体テーブルパターン＋ 2 つの独立アロケータの共存＋ `List<Int>` ポインタ収集の昇順。Volatile MMIO push/pop および `@cfg(runtime="embedded")` ゲートパス（`set_panic_action` / `embedded_panic` / `Custom` ハンドラ）は言語レベルの組み込み適合性スイートでカバーされています。 |
+| `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — ユニット、プロパティ、統合、回帰の各スイート。Int/Text/Bool/Int.max/Int.min 境界にわたる block_on 恒等性、3 つの関数形状にわたる spawn_sync インライン実行恒等性、SyncChannel<T> の 2 状態ライフサイクル（Empty → Full(T) → Empty）＋ Full 時の send が既存値を保持すること（欠陥クラスピン留め）＋ Empty 時の recv が None であること＋ N サイクル交互実行で Empty へ戻ること、Int ドメインにわたる NoOpMutex<T> ペイロード恒等性スイープ＋ lock/unlock による値保持。統合: List<Int> をアキュムレータへドレインし受信値を List へ回収し戻す SyncChannel プロデューサ/コンシューマパイプライン＋ 8 サイクル再送パターン、NoOpMutex<IntPair> カスタムレコードペイロード。`@cfg(runtime="none")` ビルドモードゲート検証とコンパイル時の `select`/チャネル拒否は別途追跡されています。 |
+| `mod.vr` (umbrella)| **partial** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — `PAGE_SIZE`、`MAX_CONTEXT_SLOTS`、`CONTEXT_STACK_DEPTH`、`USIZE_BITS`、および再エクスポートされた型（`OSError`、`Fd`、`MemoryRegion`、`BarrierKind`、`MemoryFlags`、`InitError`、`TimeSpec`、`SysContextError`、`MemProt`、`SysMemoryOrdering`、`MapFlags`）にわたるアンブレラ再エクスポートのパス同値性と定数不変条件。プラットフォーム条件付き再エクスポート（`linux`/`darwin`/`windows`）および `@cfg(runtime=*)` マウントにはターゲット固有の検証が必要です。 |
 
 ---
 
@@ -992,12 +1089,18 @@ public fn futex_wake(uaddr: &Int32, n: Int) -> Result<Int, OSError>
 // IoUringDriver, EpollDriver
 
 // 同期プリミティブ (core.sys.linux.thread — futex ベース)
-// Thread, Mutex, Condvar, SpinLock
+// Thread (LinuxThread), LinuxMutex, LinuxCondvar, LinuxSpinLock
 ```
 
-#### 純粋 Verum 製 Linux eBPF ローダ（`sys.linux.bpf`） {#linux-ebpf-loader}
+#### 純粋 Verum 製 Linux eBPF ローダ（`core.sys.linux.bpf`） {#linux-ebpf-loader}
 
-`core.sys.linux.bpf`（`mod.vr`、`program.vr`、`map.vr`、`error.vr`）は、x86_64 および aarch64 の `<linux/bpf.h>` UAPI に準拠した生の `SYS_BPF`、`SYS_PERF_EVENT_OPEN`、および `SYS_IOCTL` システムコールを通じて、Linux eBPF プログラムのロード、マップ CRUD（`lookup` / `update` / `delete`）、およびアタッチ（XDP、TC、ソケットフィルタ、トレースポイント、kprobe、cgroup）を libc ゼロ・C/C++ シムゼロの純粋な Verum で直接実装しています。
+`core.sys.linux.bpf`（`mod.vr`、`error.vr`、`map.vr`、`program.vr`）は、x86_64 および aarch64 の `<linux/bpf.h>` UAPI に準拠した生の `SYS_BPF`、`SYS_PERF_EVENT_OPEN`、および `SYS_IOCTL` システムコールを通じて、Linux eBPF プログラムのロード、マップ CRUD、およびアタッチを libc ゼロ・C/C++ シムゼロの純粋な Verum で直接実装しています。
+
+| サブモジュール | 型 | 関数 |
+|---|---|---|
+| `bpf.error` | `BpfError` (`OsError { errno }`, `VerifierRejected { log }`, `InvalidAttachType { program, attach }`, `FeatureNotSupported(Text)`, `MapTypeMismatch { expected, actual }`, `SizeMismatch { expected, actual }`, `NotFound`, `UnsupportedHelper(UInt32)`) | `Display`, `Debug`, `PartialEq`, `Eq` |
+| `bpf.map` | `MapType` (`Hash`, `Array`, `ProgArray`, `PerfEventArray`, `PercpuHash`, `PercpuArray`, `StackTrace`, `CgroupArray`, `LruHash`, `LpmTrie`, `Sockmap`, `RingBuf`, `BloomFilter`, …), `MapConfig`, `MapDescriptor` | `create_map(config: &MapConfig)`, `map_lookup(map, key)`, `map_update(map, key, value, flags)`, `map_delete(map, key)`, `map_iterate(map)` |
+| `bpf.program` | `ProgramType` (`SocketFilter`, `Kprobe`, `SchedCls`, `SchedAct`, `Tracepoint`, `Xdp`, `PerfEvent`, `CgroupSkb`, `Tracing`, `Lsm`, `Syscall`, …), `AttachType` (`CgroupInetIngress`, `XdpDrv`, `PerfEvent`, `TraceFentry`, …), `ProgramBytecode`, `ProgramDescriptor`, `Link` | `load_program(bytecode: &ProgramBytecode)`, `attach_xdp`, `attach_tc`, `attach_cgroup`, `attach_tracepoint`, `attach_kprobe` |
 
 ### macOS (`@cfg(target_os = "macos")`) {#macos-cfg-targetos-macos}
 

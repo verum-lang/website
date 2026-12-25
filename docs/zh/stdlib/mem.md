@@ -5,13 +5,35 @@ description: 基于能力与代际的引用（CBGR）—— Heap、Shared、分�
 status: partial
 locale: "zh"
 canonicalId: "stdlib/mem"
-canonicalSha256: "20456ec176a4e1e1"
+canonicalSha256: "417f97548e4a9ae1"
 slug: "/zh/docs/stdlib/mem"
 ---
 
 # `core.mem` — 内存管理 {#core-mem-memory-management}
 
-CBGR（基于能力与代际的引用）、三层引用模型以及分配器栈的实现。用户代码通常通过 [`base`](/zh/docs/stdlib/base) 与 `Heap`、`Shared` 及引用进行交互；本页面面向系统程序员记录完整的 `mem` API。
+`core.mem` 是 **Ring 1（`platform`）** 内存管理层，实现 CBGR（基于能力与代际的引用）、三层引用表示（`ThinRef`、`FatRef`）、能力衰减、纪元与危险指针回收、代际碰撞指针分配区（generational bump arena），以及 Mimalloc 风格的分配器栈（`Segment`、73 个尺寸分级、线程本地 `LocalHeap`）。
+
+- **挂载路径：**`mount core.mem.{...};`（用于根模块重导出）或显式子模块，例如 `core.mem.hazard`、`core.mem.capability`、`core.mem.allocator` 和 `core.mem.arena`。
+- **何时使用 `core.mem` 与 `core.base`：**应用程序代码通常通过来自 [`core.base`](/zh/docs/stdlib/base)（位于 `core.prelude` 中）的 `Heap<T>`、`Shared<T>`、`Weak<T>`、`Cow<T>` 以及类型化引用进行分配。当编写自定义分配器、作用域分配区、无锁危险指针保护的读取器、能力衰减逻辑或运行时诊断时，请使用 `core.mem`。
+
+```verum
+mount core.mem.{
+    GenerationalArena, ArenaConfig,
+    CAP_OWNED, CAP_READ_ONLY, delegate_capability, validate_read, validate_write,
+};
+
+fn main() {
+    let mut arena = GenerationalArena.with_config(ArenaConfig.default());
+    let addr = arena.alloc(64);
+    assert(addr != 0 && arena.contains_ptr(addr));
+
+    let read_only = delegate_capability(CAP_OWNED, CAP_READ_ONLY).unwrap();
+    assert(validate_read(read_only) && !validate_write(read_only));
+
+    arena.reset();
+    arena.destroy();
+}
+```
 
 ## 模块状态 {#module-status}
 
@@ -66,9 +88,9 @@ for x in xs.iter() { s = s + *x; }
 | `header.vr` | `AllocationHeader`（32 字节 CBGR 元数据）、`MemValidationError` / `ValidationError` 别名、`FLAG_*` 位标志 |
 | `thin_ref.vr` | `ThinRef<T>`（16 字节）、`ThinRefGuard<T>`、`deref_thin` |
 | `fat_ref.vr` | `FatRef<T>`（32 字节） |
-| `hazard.vr` | `HazardGuard` — 为显式退役的分配提供保护 |
+| `hazard.vr` | `HazardGuard`、`HazardDomain`、`GLOBAL_HAZARD_DOMAIN`、`HazardStats`、`acquire_hazard`、`retire_hazard`、`retire_cbgr_raw`、`retire_cbgr_with_drop`、`force_reclaim_all`、`cleanup_thread_hazards` |
 | `epoch.vr` | `EpochManager` — 纪元追踪与失效回调 |
-| `capability.vr` | `Capability` 位 — 读/写/执行/委托/撤销/借用/可变/不可逃逸；`pack_epoch_caps` / `unpack_*` |
+| `capability.vr` | `MemCapability` 与 `CAP_*` 位标志、包含/衰减/委托/撤销/校验辅助函数、`pack_epoch_caps` / `unpack_epoch` / `unpack_caps` |
 | `arena.vr` | `GenerationalArena`、`ArenaConfig`、`ArenaSnapshot`、`ArenaError` — 支持分块固定扩容与 O(1) 代际失效的字节碰撞指针分配区 |
 | `segment.vr` | `Segment` — 32 MiB 虚拟内存区域，mimalloc 风格 |
 | `size_class.vr` | 73 个箱位的尺寸分级表（Mimalloc 风格）；`size_to_bin` / `bin_to_size` / `aligned_size` |
@@ -383,11 +405,54 @@ fn aligned_size(size: Int, align: Int) -> Int   // core.mem.size_class
 
 ## 危险指针 {#hazard-pointers}
 
-读取线程调用 `acquire_hazard(ptr)`，重新检查提供该指针的共享源，并在整个访问期间保持返回的 `HazardGuard` 存活。每个线程最多可持有 8 个守卫。丢弃守卫会立即释放其槽位以供按任意顺序复用。消费型方法 `guard.release()` 会显式结束保护。
+读取线程调用 `acquire_hazard(ptr)`，重新检查提供该指针的共享源，并在整个访问期间保持返回的 `HazardGuard` 存活。每个线程最多可持有 8 个守卫。丢弃守卫会立即释放其槽位以供按任意顺序复用。消费型方法 `guard.release()` 会显式结束保护，而 `guard.release_in_place()` 则会幂等地清除发布记录（供 `ThinRefGuard<T>` 等包装类型的析构器使用）。
 
-拥有线程在精确调用一次 `unsafe { retire_hazard(ptr, size); }` 之前，会先将该分配从共享发布位置移除。请传入从 `cbgr_alloc` 或 `cbgr_allocate` 获得的内存块及其原始正数大小。扫描操作会在最后一个保护该地址的守卫被丢弃后释放底层的 CBGR 存储。`force_reclaim_all()` 扫描所有线程的待处理退役项。`cleanup_thread_hazards()` 释放调用线程的注册信息；仍然存活的守卫将继续保护其对应的分配。
+拥有线程在精确调用一次 `unsafe { retire_hazard(ptr, size); }` 之前，会先将该分配从共享发布位置移除。请传入从 `core.mem.allocator.cbgr_alloc` 或底层内建函数 `core.intrinsics.runtime.cbgr.cbgr_allocate` 获得的内存块及其原始正数大小。扫描操作会在最后一个保护该地址的守卫被丢弃后释放底层的 CBGR 存储。`force_reclaim_all()` 扫描所有线程的待处理退役项。`cleanup_thread_hazards()` 释放调用线程的注册信息；仍然存活的守卫将继续保护其对应的分配。
 
 通过 `ThinRef<T>.try_deref(&self) -> Result<ThinRefGuard<T>, UseAfterFreeError>` 或 `deref_thin<T>(thin: &ThinRef<T>) -> Result<ThinRefGuard<T>, UseAfterFreeError>` 进行的受检解引用会返回一个作用域受限的 `affine` 守卫 `ThinRefGuard<T>`（实现 `Deref<Target = T>`、`as_ref`、`as_ptr`、`release` 和 `Drop`）。在拒绝空指针和缺失读能力后，`try_deref` 会以 `SeqCst` 内存序发布风险指针，随后在包括 AOT 在内的所有执行层级上运行完整的代数与纪元校验（不存在仅检查空指针的绕过路径），并在 `ThinRefGuard<T>` 内部持续保留该已发布风险槽位直至守卫被释放。通过 `*guard` 或 `guard.as_ref()` 派生的借用会静态绑定至该守卫的作用域（逃逸借用会被 `E312` 拒绝）。`Heap<T>.drop` 与 `cbgr_dealloc` 通过 `core.mem.hazard` 协同退役：代数立即撤销，而载荷析构与物理释放则推迟至所有活跃风险守卫释放之后，并在最后一个保护性守卫被释放时确定性地完成回收。
+
+### 危险域、守卫与 CBGR 退役 API {#hazard-domain-guard-and-cbgr-retirement-api}
+
+`HazardGuard`、`HazardStats`、`acquire_hazard`、`retire_hazard`、`hazard_stats` 与 `force_reclaim_all` 在 `core.mem` 中重导出。`HazardDomain`、`GLOBAL_HAZARD_DOMAIN`、`hazard_domain_active`、`retire_cbgr_raw`、`retire_cbgr_with_drop`、`cleanup_thread_hazards` 以及调优常量请直接从 `core.mem.hazard` 挂载。
+
+```verum
+// 进程级危险域句柄（从 core.mem.hazard 挂载）
+public type HazardDomain is {};
+public const GLOBAL_HAZARD_DOMAIN: HazardDomain = HazardDomain {};
+
+implement HazardDomain {
+    public fn advance_epoch(&self) -> Int;   // AcqRel 取并加；返回先前的纪元
+    public fn current_epoch(&self) -> Int;   // Acquire 读取
+}
+
+// 快速路径检查：一旦有任意线程发布了危险指针即为 true
+public fn hazard_domain_active() -> Bool;
+
+// 仿射单槽位发布守卫
+public type affine HazardGuard is { ... };
+
+implement HazardGuard {
+    public fn ptr(&self) -> &unsafe Byte;
+    public fn is_protecting(&self, ptr: &unsafe Byte) -> Bool;
+    public fn release(self);
+    public fn release_in_place(&mut self);   // 幂等；若有待处理退役项则触发回收
+}
+
+// 获取、退役、回收与线程清理
+public fn acquire_hazard(ptr: &unsafe Byte) -> HazardGuard;
+public unsafe fn retire_hazard(ptr: &unsafe Byte, size: Int);
+public unsafe fn retire_cbgr_raw(ptr: &unsafe Byte);
+public unsafe fn retire_cbgr_with_drop(ptr: &unsafe mut Byte, drop_fn: async fn(&unsafe mut Byte));
+public fn force_reclaim_all();
+public fn cleanup_thread_hazards();
+```
+
+| 函数 | 行为 |
+|---|---|
+| `retire_hazard(ptr, size)` | 使 CBGR 代数失效，并将 `ptr`（来自 `cbgr_alloc` 或 `core.intrinsics.runtime.cbgr.cbgr_allocate`）入队等待延迟执行 `cbgr_deallocate`；当达到 `RETIRED_THRESHOLD` 时触发 `force_reclaim_all()`。若 `ptr` 为空或 `size <= 0` 则触发 panic。 |
+| `retire_cbgr_raw(ptr)` | 供 `cbgr_dealloc` 使用。当没有活跃的危险域时直接走快速路径调用 `cbgr_deallocate`；否则先撤销代数（`SeqCst`），若未受保护则立即释放，若有任意存活的 `HazardGuard` 固定了 `ptr` 则入队延迟释放。 |
+| `retire_cbgr_with_drop(ptr, drop_fn)` | 供 `Heap<T>.drop` 使用。先撤销代数（`SeqCst`），随后在未受保护时立即运行 `drop_fn(ptr)` 与 `cbgr_deallocate`，或推迟载荷析构与释放直至最后一个保护性守卫被释放。 |
+| `GLOBAL_HAZARD_DOMAIN.advance_epoch()` / `current_epoch()` | 原子地推进或读取危险域的纪元计数器（`AcqRel` / `Acquire`）。 |
 
 ### 可观测性 — `HazardStats` {#observability-hazardstats}
 
@@ -473,6 +538,8 @@ fn invalidate_epoch_cache();
 
 ## 能力位（Capabilities） {#capabilities}
 
+`core.mem.capability`（在 `core.mem` 中完整重导出）定义了携带在每个 `ThinRef` 与 `FatRef` 低 16 位中的单调能力格。能力只能被衰减（收窄）——一旦移除，若不通过更高权限的所有者创建新引用，便无法恢复该权限。
+
 ```verum
 // 原始位标志，每项能力占一位。
 const CAP_READ:      UInt16 = 1 << 0;
@@ -495,14 +562,61 @@ const CAP_BORROW_MUT:    UInt16 = CAP_READ | CAP_WRITE | CAP_BORROWED
                                 | CAP_MUTABLE;
 const CAP_EXECUTABLE:    UInt16 = CAP_READ | CAP_EXECUTE;
 
-// 基于相同八个位的类型安全包装。
-type Capability is
+// 基于相同八个内存能力位的类型安全包装。
+public type MemCapability is
     | Read | Write | Execute | Delegate
     | Revoke | Borrowed | Mutable | NoEscape
     ;
 
-implement Capability {
-    fn to_bit(&self) -> UInt16;
+implement MemCapability {
+    public fn to_bit(&self) -> UInt16;
+    public fn is_present(&self, flags: UInt16) -> Bool;
+}
+```
+
+### 能力辅助函数（`core.mem.capability`） {#capability-helpers-core-mem-capability}
+
+以下所有辅助函数均从 `core.mem` 重导出：
+
+| 类别 | 函数 | 语义 |
+|---|---|---|
+| **包含判断** | `has_capability(flags: UInt16, cap: UInt16) -> Bool` | 当 `(flags & cap) != 0` 时返回 `true`。 |
+| **包含判断** | `has_all_capabilities(flags: UInt16, required: UInt16) -> Bool` | 当 `required` 中的每位均存在于 `flags` 中时返回 `true`。 |
+| **衰减** | `attenuate(flags: UInt16, mask: UInt16) -> UInt16` | 仅保留 `flags & mask` 中的位（单调收窄）。 |
+| **衰减** | `remove_capability(flags: UInt16, to_remove: UInt16) -> UInt16` | 清除指定的位（`flags & !to_remove`）。 |
+| **谓词** | `can_delegate(flags: UInt16) -> Bool` | 测试 `CAP_DELEGATE`。 |
+| **谓词** | `can_revoke(flags: UInt16) -> Bool` | 测试 `CAP_REVOKE`。 |
+| **谓词** | `is_borrowed(flags: UInt16) -> Bool` | 测试 `CAP_BORROWED`。 |
+| **谓词** | `can_mutate(flags: UInt16) -> Bool` | 需要**同时**具备 `CAP_MUTABLE` 与 `CAP_WRITE`。 |
+| **谓词** | `can_execute(flags: UInt16) -> Bool` | 测试 `CAP_EXECUTE`。 |
+| **委托** | `delegate_capability(parent_caps: UInt16, requested: UInt16) -> Maybe<UInt16>` | 当且仅当 `can_delegate(parent_caps)` 且 `has_all_capabilities(parent_caps, requested)` 时返回 `Maybe.Some(requested)`；否则返回 `Maybe.None`。 |
+| **撤销** | `revoke_capability(caps: UInt16, to_revoke: UInt16) -> Maybe<UInt16>` | 当且仅当 `can_revoke(caps)` 时返回 `Maybe.Some(caps & !to_revoke)`；否则返回 `Maybe.None`。 |
+| **预设** | `owned_capabilities() -> UInt16` | 返回 `CAP_OWNED`。 |
+| **预设** | `shared_borrow_capabilities() -> UInt16` | 返回 `CAP_BORROW_SHARED`。 |
+| **预设** | `mutable_borrow_capabilities() -> UInt16` | 返回 `CAP_BORROW_MUT`。 |
+| **校验** | `validate_read(flags: UInt16) -> Bool` | 需要 `CAP_READ`。 |
+| **校验** | `validate_write(flags: UInt16) -> Bool` | 需要同时具备 `CAP_WRITE` 与 `CAP_MUTABLE`。 |
+| **校验** | `validate_execute(flags: UInt16) -> Bool` | 需要 `CAP_EXECUTE`。 |
+| **打包解包** | `pack_epoch_caps(epoch: UInt16, capabilities: UInt16) -> UInt32` | 将纪元打包在位 16..31，将能力打包在位 0..15。 |
+| **打包解包** | `unpack_epoch(epoch_and_caps: UInt32) -> UInt16` | 从引用字中提取高 16 位纪元。 |
+| **打包解包** | `unpack_caps(epoch_and_caps: UInt32) -> UInt16` | 从引用字中提取低 16 位能力。 |
+
+```verum
+mount core.mem.{
+    MemCapability, CAP_OWNED, CAP_READ_ONLY, CAP_WRITE,
+    delegate_capability, revoke_capability, pack_epoch_caps, unpack_epoch, unpack_caps,
+};
+
+fn main() {
+    let sub = delegate_capability(CAP_OWNED, CAP_READ_ONLY).unwrap();
+    assert(MemCapability.Read.is_present(sub));
+    assert(!MemCapability.Write.is_present(sub));
+    assert(delegate_capability(sub, CAP_READ_ONLY).is_none()); // 无 CAP_DELEGATE
+
+    let ro_owner = revoke_capability(CAP_OWNED, CAP_WRITE).unwrap();
+    let packed = pack_epoch_caps(7_u16, ro_owner);
+    assert_eq(unpack_epoch(packed), 7_u16);
+    assert_eq(unpack_caps(packed), ro_owner);
 }
 ```
 
@@ -733,11 +847,36 @@ const PAGE_FLAG_ZERO_INIT:       UInt16 = 0x0004;
 
 ## CBGR 错误类型 {#cbgr-error-types}
 
-引用校验接口返回两个错误和类型：
+引用校验接口返回两种错误类型：`UseAfterFreeError` 记录类型和 4 变体的 `RevocationError` 和类型。
 
-### `UseAfterFreeError` {#useafterfreeerror}
+### `UseAfterFreeError` — 记录类型 {#useafterfreeerror-record-type}
 
-`expected_snapshot()` 返回存储在该引用中的代数和纪元。当检查同时观测到这两个值时，`actual_snapshot()` 返回 `Maybe.Some((generation, epoch))`。空引用、能力拒绝、所有者不匹配或仅返回布尔值的分配检查则会携带 `Maybe.None`。`type_name()` 标识值类型。`message()` 描述拒绝原因。
+```verum
+public type UseAfterFreeError is {
+    expected_gen:   UInt32,
+    expected_epoch: UInt16,
+    actual:         Maybe<(UInt32, UInt16)>,
+    type_name:      Text,
+    description:    Text,
+};
+
+implement UseAfterFreeError {
+    public fn new(
+        expected_gen: UInt32, actual_gen: UInt32,
+        expected_epoch: UInt16, actual_epoch: UInt16,
+        type_name: Text,
+    ) -> UseAfterFreeError;
+    public fn null_pointer(type_name: Text) -> UseAfterFreeError;
+    public fn capability_violation(capability: Text, type_name: Text) -> UseAfterFreeError;
+
+    public fn expected_snapshot(&self) -> (UInt32, UInt16);
+    public fn actual_snapshot(&self) -> Maybe<(UInt32, UInt16)>;
+    public fn type_name(&self) -> &Text;
+    public fn message(&self) -> Text;
+}
+```
+
+`expected_snapshot()` 返回存储在该引用中的代数和纪元。当检查同时观测到这两个值时，`actual_snapshot()` 返回 `Maybe.Some((generation, epoch))`。空引用、能力拒绝、所有者不匹配或仅返回布尔值的分配检查则会携带 `Maybe.None`。`type_name()` 标识值类型。`message()` 描述拒绝原因。实现了 `Display`、`Debug`、`PartialEq` 和 `Eq`。
 
 ```verum
 mount core.base.memory.Heap;
@@ -750,7 +889,7 @@ fn main() {
     let (mut owner, snapshot) = unsafe { thin_ref_from_heap(Heap.new(41), CAP_READ) };
     let err = snapshot.try_with_mut(&mut owner, set_value).unwrap_err();
     assert(err.actual_snapshot().is_none());
-    assert(err.message().contains("write"));
+    assert(err.message().contains(&"write"));
     assert(*owner.as_ref() == 41);
 }
 ```
@@ -760,7 +899,7 @@ fn main() {
 ### `RevocationError` — 4 变体和类型 {#revocationerror-4-variant-sum}
 
 ```verum
-type RevocationError is
+public type RevocationError is
     | NullPointer          { type_name: Text }
     | CapabilityViolation  { type_name: Text }
     | AlreadyRevoked       { type_name: Text }
@@ -768,12 +907,15 @@ type RevocationError is
     ;
 
 implement RevocationError {
-    fn null_pointer(type_name: Text) -> RevocationError;
-    fn capability_violation(type_name: Text) -> RevocationError;
-    fn already_revoked(type_name: Text) -> RevocationError;
-    fn internal_error(type_name: Text, reason: Text) -> RevocationError;
+    public fn null_pointer(type_name: Text) -> RevocationError;
+    public fn capability_violation(type_name: Text) -> RevocationError;
+    public fn already_revoked(type_name: Text) -> RevocationError;
+    public fn internal_error(type_name: Text, reason: Text) -> RevocationError;
+    public fn message(&self) -> Text;
 }
 ```
+
+实现了 `Display`、`Debug`、`PartialEq` 和 `Eq`。
 
 ---
 
@@ -996,11 +1138,7 @@ fn get_tier() -> UInt8         // 0 = VBC, 1 = 基线 JIT,
 
 ---
 
-## 交叉引用 {#cross-references}
+## 另请参阅 {#cross-references}
 
 - **[语言指南 → 内存模型](/zh/docs/language/memory-model)** —— 面向用户的模型说明。
 - **[语言指南 → 引用](/zh/docs/language/references)** —— `&T` / `&checked T` / `&unsafe T`。
-- **[语言指南 → CBGR](/zh/docs/language/cbgr)** —— 概念模型。
-- **[架构设计 → CBGR 内部实现](/zh/docs/architecture/cbgr-internals)** —— 数据结构与算法。
-- **[intrinsics](/zh/docs/stdlib/intrinsics)** —— `ptr_read`、`ptr_write`、`volatile_load/store`。
-- **[sys](/zh/docs/stdlib/sys)** —— 段分配器底层的操作系统级 `os_alloc` / `os_free`。

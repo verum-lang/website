@@ -4,8 +4,10 @@ title: キーボードとマウス
 description: あらゆるレベルでの入力処理 — KeyCode のパターンマッチから SGR マウスまで。
 locale: "ja"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "458f6e5f83d9212a"
+canonicalSha256: "18ee3b7d2337a064"
 slug: "/ja/docs/stdlib/term/guides/keyboard-mouse"
+status: unverified
+status_detail: "core.term.event におけるキーボードおよび SGR マウス処理のガイドです。INVENTORY.md では core-tests/term/event/{keys, types} が未検証のままとなっています。"
 ---
 
 # キーボードとマウス {#keyboard-mouse}

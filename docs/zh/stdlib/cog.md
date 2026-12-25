@@ -1,64 +1,62 @@
 ---
 sidebar_position: 9
-title: cog
-description: 用于清单元数据、已编译归档检查、签名与依赖解析的 Verum 库 API。
+title: "cog（Cog 工具链）"
+description: "用于 Cog 清单（verum.toml）、已编译 .vbca 归档检查、Ed25519 签名信封以及 PubGrub 依赖解析的 Verum 库 API。"
 status: regression-only
+status_detail: "解释器单元测试覆盖了 core.cog.manifest 枚举与错误变体。归档解码、Ed25519 签名与 PubGrub 解析拥有 unverified 测试套件，且这些库 API 仍独立于宿主 CLI 的 Rust 实现。"
 locale: "zh"
 canonicalId: "stdlib/cog"
-canonicalSha256: "b2b010f2b4e0866e"
+canonicalSha256: "2105a65f93e00824"
 slug: "/zh/docs/stdlib/cog"
 ---
 
 # `core.cog` — Cog 工具链子系统 {#core-cog-cog-tooling-subsystem}
 
-`core.cog` 提供了用于解析清单元数据、检查已编译的 `.vbca` 归档、对清单与源码字节签名以及解析依赖关系的 Verum 库 API。
+**层级：** Ring 4（`language-services`） · **挂载：** `mount core.cog.*;` 或按子模块 `mount core.cog.{manifest, archive, sign, resolve}.*;`
 
-宿主包管理 CLI 使用位于 [`crates/verum_cli`](https://github.com/verum-lang/verum/tree/main/crates/verum_cli) 中的 Rust 实现，并通过[包管理工作流](/zh/docs/tooling/cog-packages)发布源码 tar 包。这些库 API 拥有独立的模式定义与集成边界；它们的存在并不表明 CLI 命令或注册表服务使用了它们。
+`core.cog` 提供了用于解析与格式化 Cog 清单、检查已编译的 `.vbca` 字节码归档、对清单与源码归档创建和校验 Ed25519 签名信封以及运行 PubGrub 风格依赖解析器的纯 Verum 库 API。
 
-## 模块布局 {#layout}
+宿主包管理 CLI 使用位于 [`crates/verum_cli`](https://github.com/verum-lang/verum/tree/main/crates/verum_cli) 中的 Rust 实现，并通过[包管理工作流](/zh/docs/tooling/cog-packages)发布源码 tar 包。这些库 API 拥有独立的模式定义与集成边界；它们的存在并不意味著 CLI 命令或注册表服务会直接调用它们。
 
-| 文件 | 内容说明 |
-|---|---|
-| `mod.vr` | 重导出 |
-| `manifest.vr` | `CogManifest` 解析器与格式化器 |
-| `archive.vr` | `.vbca` 文件头、模块索引与载荷检查 |
-| `sign.vr` | 对清单与源码哈希进行的 Ed25519 签名 |
-| `resolve.vr` | Pubgrub 风格的依赖解析 |
+## 快速开始 {#quick-start}
+
+```verum
+mount core.cog.manifest.{parse_text, format_text, is_valid_cog_name};
+
+fn inspect_manifest(source: &Text) -> Result<Text, core.cog.manifest.ManifestError> {
+    let manifest = parse_text(source)?;
+    assert(is_valid_cog_name(&manifest.cog.name));
+    format_text(&manifest)
+}
+```
+
+## 模块布局 {#module-layout}
+
+| 子模块 | 用途 |
+| --- | --- |
+| `core.cog`（`mod.vr`） | `manifest`、`archive`、`sign` 与 `resolve` 的扁平重导出 |
+| `core.cog.manifest` | `CogManifest` TOML/`ConfigValue` 解析器、校验器与格式化器 |
+| `core.cog.archive` | `.vbca` 文件头、模块索引、载荷与依赖图检查 |
+| `core.cog.sign` | 基于清单与源码归档 SHA-256 摘要的 Ed25519 签名信封 |
+| `core.cog.resolve` | PubGrub 依赖求解器、版本区间集合代数与冲突解释 |
 
 ## 清单 {#manifest}
 
-标识表名为 `[cog]` 而非 `[package]`，并且依赖项是从名称到规范的映射（MAP），而不是各自携带名称的列表。不存在 `build`、`publish` 或 `workspace` 字段。
+标识表名为 `[cog]`（而非 `[package]`），且依赖项是从包名到 `DependencySpec` 的映射。不存在 `build`、`publish` 或 `workspace` 顶层字段。
 
 ```verum
-public type CogManifest is {
-    cog:                CogIdentity,               // `[cog]` 表
-    language:           LanguageConfig,            // `[language]`
-    dependencies:       Map<Text, DependencySpec>, // `[dependencies]`
-    dev_dependencies:   Map<Text, DependencySpec>,
-    build_dependencies: Map<Text, DependencySpec>,
-    features:           Map<Text, List<Text>>,
-    default_features:   List<Text>,
-    meta:               ConfigValue,               // 自由格式的 `[meta]`
-};
+public type CogName is Text { is_valid_cog_name(&self) };
 
-public type CogIdentity is {
-    name:          CogName,
-    version:       SemVer,
-    authors:       List<Text>,
-    description:   Maybe<Text>,
-    license:       Maybe<Text>,      // SPDX 表达式
-    repository:    Maybe<Text>,
-    homepage:      Maybe<Text>,
-    documentation: Maybe<Text>,
-    keywords:      List<Text>,
-    categories:    List<Text>,
-    edition:       Text,             // 例如 "2025"
-};
+public type LanguageProfile is Application | Systems | Research;
 
-public type LanguageConfig is { profile: LanguageProfile };
+public type GitRevision is Branch(Text) | Tag(Text) | Commit(Text) | Default;
 
-// 名称作为 MAP 的键，因此规范不再重复该名称；
-// 版本约束为可选项，因为 path/git/workspace 来源会隐式携带版本。
+public type DependencySource is
+    | Registry { registry_url: Maybe<Text> }
+    | Path     { rel_path: Text }
+    | Git      { url: Text, revision: GitRevision }
+    | Workspace;
+
 public type DependencySpec is {
     constraint:       Maybe<SemVerConstraint>,
     source:           DependencySource,
@@ -66,101 +64,256 @@ public type DependencySpec is {
     optional:         Bool,
     default_features: Bool,
 };
+
+public type LanguageConfig is { profile: LanguageProfile };
+
+public type CogIdentity is {
+    name:          CogName,
+    version:       SemVer,
+    authors:       List<Text>,
+    description:   Maybe<Text>,
+    license:       Maybe<Text>,
+    repository:    Maybe<Text>,
+    homepage:      Maybe<Text>,
+    documentation: Maybe<Text>,
+    keywords:      List<Text>,
+    categories:    List<Text>,
+    edition:       Text,
+};
+
+public type CogManifest is {
+    cog:                CogIdentity,
+    language:           LanguageConfig,
+    dependencies:       Map<Text, DependencySpec>,
+    dev_dependencies:   Map<Text, DependencySpec>,
+    build_dependencies: Map<Text, DependencySpec>,
+    features:           Map<Text, List<Text>>,
+    default_features:   List<Text>,
+    meta:               ConfigValue,
+};
 ```
 
-`parse_text(&source)` 将 TOML 解析为 `Result<CogManifest, ManifestError>`；`parse_value(&value)` 接收现有的 `ConfigValue`。`format_text(&manifest)` 返回 `Result<Text, ManifestError>`，`format_value(&manifest)` 生成 `ConfigValue`。缺少必填字段会返回 `ManifestError.MissingField`。`default_features` 由 `[features]` 内的 `"default"` 键填充，省略或未识别的 `[language].profile` 值会默认回退为 `LanguageProfile.Application`，而 `is_valid_cog_name(&name)` 用于显式检查 `CogName` 语法（`parse_text` 不会对解析出的名称执行该检查）。
+### 清单函数与错误 {#manifest-functions-and-errors}
 
-本库读取 `[dev-dependencies]` 和 `[build-dependencies]`，而[宿主 CLI 清单](/zh/docs/reference/verum-toml#dependencies-devdependencies-builddependencies)使用下划线命名。此外，本库还表示 CLI 依赖解析器会拒绝的按依赖配置的注册表来源与工作区来源。构建工具时请将它们视为不同的模式；在两者之间转换需要对每个字段进行显式校验。
+| 函数 | 签名 | 行为 |
+| --- | --- | --- |
+| `parse_text` | `fn(source: &Text) -> Result<CogManifest, ManifestError>` | 通过 `core.configuration.toml` 解析 TOML 文本并委托给 `parse_value` |
+| `parse_value` | `fn(value: &ConfigValue) -> Result<CogManifest, ManifestError>` | 将已有的 `ConfigValue` 表解码为 `CogManifest` |
+| `format_text` | `fn(m: &CogManifest) -> Result<Text, ManifestError>` | 将 `CogManifest` 格式化为美观打印的 TOML（不保留注释） |
+| `format_value` | `fn(m: &CogManifest) -> ConfigValue` | 将 `CogManifest` 序列化为 `ConfigValue`（规范注册表依赖使用简写字符串形式） |
+| `is_valid_cog_name` | `fn(name: &Text) -> Bool` | 显式校验 `^(@[a-z0-9][a-z0-9-]{0,63}/)?[a-z][a-z0-9_-]{0,63}$`（`parse_text` 不会自动运行此校验） |
+| `language_profile_tag` | `fn(p: &LanguageProfile) -> Text` | 返回 `"application"`、`"systems"` 或 `"research"` |
+| `parse_language_profile` | `fn(s: &Text) -> Maybe<LanguageProfile>` | 解析语言配置文件标签（`parse_value` 对缺失或未知标签默认取 `LanguageProfile.Application`） |
+
+| `ManifestError` 变体 | 触发条件 |
+| --- | --- |
+| `InvalidToml(Text)` | TOML 语法或序列化失败 |
+| `MissingField(Text)` | 缺少必需的表或字段（`cog`、`cog.name`、`cog.version`） |
+| `TypeMismatch { field, expected, found }` | 值的 `ConfigValue` 类型错误 |
+| `InvalidName(Text)` | 格式错误的 Cog 名称 |
+| `InvalidVersion(Text)` | `cog.version` 上的 `SemVer.parse` 失败 |
+| `InvalidConstraint(Text)` | 依赖上的 `SemVerConstraint` 无效 |
+| `InvalidLanguageProfile(Text)` | 无效的语言配置文件 |
+| `InvalidDependencySource(Text)` | 格式错误的依赖源 |
+| `InvalidLicense(Text)` | 无效的 SPDX 许可证表达式 |
+
+解析语义说明：
+
+- `default_features` 从 `[features]` 内的 `"default"` 键提取。
+- 在表形式的依赖规范中，源优先级为 `path` > `git`（`branch` > `tag` > `rev` > `Default`）> `workspace = true` > `registry`。
+- 该库读取 `[dev-dependencies]` 与 `[build-dependencies]`（带连字符），而[宿主 CLI 清单](/zh/docs/reference/verum-toml#dependencies-devdependencies-builddependencies)使用下划线且拒绝逐依赖的 registry/workspace 字段。在工具之间桥接时，请将两者视为不同的 schema。
 
 源码：[`core/cog/manifest.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/manifest.vr)。
 
-## 归档格式（`.vbca`） {#archive-format-vbca}
+## 归档格式（`.vbca`，`core.cog.archive`） {#archive-format-vbca-core-cog-archive}
 
-32 字节的小端序文件头包含 `VBCA` 魔数、主版本号和次版本号、标志位、模块数量、索引偏移量以及索引大小。1.0 版本将模块载荷存储在文件头与索引之间。较早的 1.0 写入器会将索引大小留为零；读取器可根据文件长度推算其范围。
+VBCA v1.0 归档由 32 字节小端序文件头、存储的模块载荷以及末尾模块索引组成。每个索引条目存储一个 32 位 UTF-8 名称长度与名称字节、三个 64 位无符号字段（载荷偏移量、存储大小、内容哈希 —— 即 BLAKE3 摘要的前 8 个字节按小端序 `UInt64` 解释），以及一个 32 位依赖计数和随后的 32 位模块索引列表。较旧的 v1.0 写入器会将 `index_size` 留为 `0`，此时索引延伸至文件末尾（EOF）。
 
-每个索引条目包含一个以 32 位字节长度为前缀的 UTF-8 名称、三个无符号 64 位字段（载荷偏移量、存储大小与内容哈希），以及一个 32 位依赖计数后跟若干 32 位模块索引。写入器取原始模块 BLAKE3 摘要的前 8 个字节，按小端序解释为 `UInt64` 作为模块哈希。
+### 常量与标志 {#constants-and-flags}
 
-| 文件头标志 | 值 |
+| 常量 | 值 | 含义 |
+| --- | --- | --- |
+| `ARCHIVE_MAGIC` | `[0x56, 0x42, 0x43, 0x41]` | ASCII `"VBCA"` |
+| `ARCHIVE_VERSION_MAJOR` | `1` | 支持的主格式版本 |
+| `ARCHIVE_VERSION_MINOR` | `0` | 支持的次格式版本 |
+| `ARCHIVE_HEADER_SIZE` | `32` | 固定文件头大小（字节） |
+| `FLAG_IS_STDLIB` | `0x01` | 标准库归档 |
+| `FLAG_COMPRESSED` | `0x02` | 载荷带有压缩帧封装 |
+| `FLAG_HAS_DEBUG_INFO` | `0x04` | 包含调试元数据 |
+| `FLAG_HAS_SOURCE_MAP` | `0x08` | 包含源码映射表 |
+| `FLAG_STRIP_FIELD_NAMES` | `0x10` | 已剥离记录字段名 |
+| `FLAG_STRIP_VARIANT_NAMES` | `0x20` | 已剥离和类型变体名 |
+| `FLAG_STRIP_CONSTRAINTS` | `0x40` | 已剥离约束 |
+| `FLAG_STRIP_PROTOCOL_DETAILS` | `0x80` | 已剥离协议细节 |
+
+### 类型与错误变体 {#types-and-error-variants}
+
+| 类型 | 字段 / 方法 |
 | --- | --- |
-| 标准库 | 0x01 |
-| 压缩载荷 | 0x02 |
-| 调试信息 | 0x04 |
-| 源码映射 | 0x08 |
-| 已剥离字段名 | 0x10 |
-| 已剥离变体名 | 0x20 |
-| 已剥离约束 | 0x40 |
-| 已剥离协议细节 | 0x80 |
+| `ArchiveHeader` | `magic: [Byte; 4]`、`version_major: Int { >= 0, <= 65535 }`、`version_minor: Int { >= 0, <= 65535 }`、`flags: Int { >= 0, <= 4294967295 }`、`module_count: Int { >= 0 }`、`index_offset: Int { >= 0 }`、`index_size: Int { >= 0 }`（`Debug`、`Eq`、`Clone`） |
+| `ModuleEntry` | `name: Text`、`data_offset: Int { >= 0 }`、`data_size: Int { >= 0 }`、`content_hash: UInt64`、`dependencies: List<Int>`（`Debug`、`Eq`、`Clone`） |
+| `CogArchive` | `header(&self) -> &ArchiveHeader`、`sha256(&self) -> &Text`（整个归档的 64 字符小写十六进制 SHA-256）（`Debug`、`Clone`） |
+| `ArchiveError` | `InvalidMagic { expected, found }`、`UnsupportedVersion { major, minor }`、`TruncatedHeader { expected, found }`、`TruncatedIndex { offset, size, total }`、`TruncatedModule { module, offset, size, total }`、`InvalidIndexEncoding(Text)`、`IoFailure(StreamError)`（`Display`、`Debug`） |
 
-`read_header(&bytes)` 返回 `Result<ArchiveHeader, ArchiveError>`。`read_archive_bytes(&bytes)` 校验索引（包括 UTF-8 名称、重复名称、依赖索引以及载荷边界），并返回 `Result<CogArchive, ArchiveError>`。生成的 `CogArchive` 暴露了 `header()` 与 `sha256()`（整个输入的小写十六进制 SHA-256）。`find_module` 返回 `Maybe<&ModuleEntry>`，`module_bytes` 返回借用存储字节的 `Maybe<&List<Byte>>`（在压缩归档中包括压缩前缀）。`total_payload_size` 对存储大小求和。文件头标志辅助函数 `is_stdlib`、`is_compressed`、`has_debug_info`、`has_source_map` 和 `is_stripped` 用于检查 `ArchiveHeader.flags`。
+### 归档函数 {#archive-functions}
 
-`dependency_graph` 将模块名称映射到其依赖项的名称。`topological_order` 按依赖优先顺序返回 `Result<List<Text>, Text>` 并报告循环依赖。异步的 `read_archive(&path)` 通过 `core.io.file.read_async` 进行读取。文件错误会在 `ArchiveError.IoFailure` 中保留原始 `StreamError`，以便调用方检查其 `kind()`。
+| 函数 | 签名 | 行为 |
+| --- | --- | --- |
+| `read_header` | `fn(bytes: &List<Byte>) -> Result<ArchiveHeader, ArchiveError>` | 轻量级的仅文件头校验（魔数、版本、模块数量上限） |
+| `read_archive_bytes` | `fn(bytes: &List<Byte>) -> Result<CogArchive, ArchiveError>` | 校验完整索引（UTF-8、重复名称、依赖边界、载荷边界）、复制存储的载荷并计算归档 SHA-256 |
+| `read_archive` | `async fn(path: &Path) -> Result<CogArchive, ArchiveError>` | 通过 `core.io.file.read_async` 异步读取文件并解码；I/O 错误表现为 `ArchiveError.IoFailure` |
+| `find_module` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&ModuleEntry>` | 按全限定模块名线性查找 |
+| `module_bytes` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&List<Byte>>` | 借用存储的载荷字节（若设置了 `FLAG_COMPRESSED` 则包含压缩前缀） |
+| `total_payload_size` | `fn(archive: &CogArchive) -> Int` | 汇总所有模块条目的 `data_size` |
+| `dependency_graph` | `fn(archive: &CogArchive) -> Map<Text, List<Text>>` | 将基于索引的依赖解析为模块名称 |
+| `topological_order` | `fn(archive: &CogArchive) -> Result<List<Text>, Text>` | 依赖优先的拓扑排序；存在环时返回点名环路的 `Result.Err` |
+| 标志辅助函数 | `is_stdlib`、`is_compressed`、`has_debug_info`、`has_source_map`、`is_stripped`（`(&ArchiveHeader) -> Bool`） | 对 `ArchiveHeader.flags` 执行位掩码检查 |
 
-[Verum 读取器](https://github.com/verum-lang/verum/blob/main/core/cog/archive.vr)与[归档写入器](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/archive.rs)。
+源码：[`core/cog/archive.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/archive.vr) 与 [`crates/verum_vbc/src/archive.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/archive.rs)。
 
-## Ed25519 签名 {#ed25519-signing}
+## Ed25519 签名（`core.cog.sign`） {#ed25519-signing-core-cog-sign}
 
-签名模块分别接收规范清单 JSON 字节和源码归档字节：
+`core.cog.sign` 使用单个 Ed25519 签名对 64 字节拼接摘要 `SHA-256(manifest_canonical_json) || SHA-256(source_archive)` 进行签名，从而将清单与源码归档绑定在一起。调用方需提供规范 JSON 表示；`sign_cog` 不会对 JSON 执行规范化处理。`signed_at` 时间戳作为元数据存储在信封中，不属于被签名消息的一部分。
+
+### 类型 {#types}
 
 ```verum
-public fn sign_cog(
-    seed: &Ed25519Seed,
-    manifest_canonical_json: &List<Byte>,
-    source_archive: &List<Byte>,
-) -> Result<CogSignature, CogSignatureError>;
-
-public fn verify_cog(
-    sig: &CogSignature,
-    manifest_canonical_json: &List<Byte>,
-    source_archive: &List<Byte>,
-) -> Result<(), CogSignatureError>;
+@derive(Serialize, Deserialize, Eq)
+public type CogSignature is {
+    public_key:      Text { self.len() == 64 },   // Ed25519 公钥（十六进制）
+    signature:       Text { self.len() == 128 },  // Ed25519 签名（十六进制）
+    manifest_sha256: Text { self.len() == 64 },   // 规范清单 JSON 的 SHA-256
+    source_sha256:   Text { self.len() == 64 },   // 源码归档的 SHA-256
+    signed_at:       Rfc3339Time,
+};
 ```
 
-`CogSignature` 携带 `public_key`、`signature`、`manifest_sha256`、`source_sha256` 与 `signed_at`。被签名的消息是两个原始 SHA-256 摘要的拼接，其中清单摘要在前。调用方需自行提供规范 JSON 表示；签名函数不会对 JSON 进行规范化。时间戳记录在信封中，不是被签名消息的一部分。
+| `CogSignatureError` 变体 | 含义 |
+| --- | --- |
+| `InvalidPublicKey(Text)` | 十六进制公钥长度错误或含非法十六进制字符 |
+| `InvalidSignature(Text)` | 十六进制签名长度错误或含非法十六进制字符 |
+| `InvalidManifestHash(Text)` | 格式错误的清单摘要 |
+| `InvalidSourceHash(Text)` | 格式错误的源码摘要 |
+| `HashMismatch { expected, computed }` | 重新计算或提供的摘要与信封不匹配 |
+| `SignatureFailed(Ed25519Error)` | 底层 Ed25519 签名错误 |
+| `VerificationFailed` | 密码学 Ed25519 验签失败 |
+| `EncodingError(Text)` | 信封编码错误 |
 
-`verify_cog` 会重新计算两个摘要，与信封中的值比较，并使用其中的公钥验证签名。调用方必须单独确认该公钥属于授权发布者。`verify_cog_precomputed_hashes` 接收两个现有的 `&[Byte; 32]` 摘要并跳过对输入字节的哈希计算；调用方需自行保证这些摘要的来源可信。`signing_message` 计算并返回 `sign_cog` 所签名的 64 字节拼接摘要载荷。
+### 函数 {#functions}
 
-这些库级签名不被[源码发布协议](/zh/docs/tooling/cog-packages#source-archive)接受。
+| 函数 | 签名 | 行为 |
+| --- | --- | --- |
+| `sign_cog` | `fn(seed: &Ed25519Seed, manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> Result<CogSignature, CogSignatureError>` | 计算两份 SHA-256 摘要，对其 64 字节拼接结果签名，并打上 `now_utc()` 时间戳 |
+| `verify_cog` | `fn(sig: &CogSignature, manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> Result<(), CogSignatureError>` | 独立重算两份摘要，检查 `HashMismatch`，解码十六进制公钥/签名并执行严格 Ed25519 验签 |
+| `verify_cog_precomputed_hashes` | `fn(sig: &CogSignature, manifest_sha256: &[Byte; 32], source_sha256: &[Byte; 32]) -> Result<(), CogSignatureError>` | 针对调用方提供的 32 字节摘要直接验证信封，无需重新对输入字节哈希 |
+| `signing_message` | `fn(manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> List<Byte>` | 返回 `sign_cog` 所签名的精确 64 字节拼接摘要载荷 |
+
+调用方必须独立验证 `sig.public_key` 属于已授权的发布者。这些库级信封独立于[源码发布协议](/zh/docs/tooling/cog-packages#source-archive)。
 
 源码：[`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/sign.vr)。
 
-## 依赖解析 {#dependency-resolution}
+## 依赖解析（`core.cog.resolve`） {#dependency-resolution-core-cog-resolve}
 
-解析过程是异步的，并从 `DependencyProvider` 获取包信息：
+`core.cog.resolve` 实现了一个异步 PubGrub 约束求解器：规范版本范围集合代数、正/负项、带回跳（backjumping）的冲突驱动不相容性推导，以及结构化冲突解释。
+
+### 核心类型与协议 {#core-types-and-protocol}
+
+| 类型 | 形态 / 变体 | 职责 |
+| --- | --- | --- |
+| `PackageName` | `(Text)`（`Eq`、`Hash`、`Clone`、`Debug`、`Display`） | 不透明包标识符（裸名或 `@scope/name`） |
+| `Bound` | `Included(SemVer)`、`Excluded(SemVer)`、`Unbounded` | 区间端点 |
+| `Interval` | `{ lo: Bound, hi: Bound }` | 单个连续版本区间 |
+| `VersionRange` | `{ intervals: List<Interval> }` | 由不相交、非相邻区间构成的规范有序列表 |
+| `Term` | `{ package: PackageName, range: VersionRange, positive: Bool }` | 正向（必须在 `range` 内）或反向（必须在 `range` 外）约束 |
+| `Cause` | `Root`、`NoVersions { package, term }`、`DependencyOf { dependent, dependent_version }`、`Derived { left: Heap<Incompatibility>, right: Heap<Incompatibility> }` | 用于生成可读冲突解释的推导树节点 |
+| `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` | 冲突子句（不可同时满足的项之合取） |
+| `Assignment` | `Decision { package, version, level }`、`Derivation { term, level, cause: Heap<Incompatibility> }` | 部分解栈中的条目 |
+| `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` | 求解器决策与单元传播推导的运行记录 |
+| `Dependency` | `{ package: PackageName, constraint: VersionRange }` | 提供方返回的单个依赖边 |
+| `Dependencies` | `Available(List<Dependency>)`、`Unknown`、`Unavailable(Text)` | 针对 `package@version` 的提供方响应 |
+| `ProviderError` | `NetworkError(Text)`、`NotFound { package }`、`Internal(Text)` | 通过 `ResolveError.Provider` 暴露的提供方故障 |
+| `DependencyProvider` | 协议：`async fn list_versions(&self, &PackageName) -> Result<List<SemVer>, ProviderError>`、`async fn get_dependencies(&self, &PackageName, &SemVer) -> Result<Dependencies, ProviderError>`、默认 `fn priority(&self, &PackageName, &VersionRange) -> Int`（`0`）、默认 `fn choose_version(&self, &PackageName, &List<SemVer>) -> Maybe<SemVer>`（允许的最高版本） | 纯求解器逻辑与包索引/缓存之间的边界 |
+| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` | 解析后的传递包到版本映射（不含根包） |
+| `ResolveError` | `NoSolution { explanation: List<Text> }`、`Provider(ProviderError)`（`Display`、`Debug`） | 不可满足的依赖图或提供方故障 |
+
+### 代数运算与求解器函数 {#algebra-and-solver-functions}
+
+| 分组 | 函数 |
+| --- | --- |
+| 范围构造器 | `range_empty()`、`range_full()`、`range_exact(v)`、`range_higher_than(v)`（`>= v`）、`range_strictly_higher(v)`（`> v`）、`range_lower_than(v)`（`< v`）、`range_at_most(v)`（`<= v`）、`range_between(lo, hi)`（`[lo, hi)`）、`range_from_constraint(&c, available: List<SemVer>)` |
+| 范围谓词与运算 | `range_to_text(&r)`、`range_is_empty(&r)`、`range_is_full(&r)`、`range_contains(&r, &v)`、`range_intersect(&a, &b)`、`range_union(&a, &b)`、`range_complement(&r)`、`range_subtract(&a, &b)` |
+| 项（Term） | `term_positive(pkg, r)`、`term_negative(pkg, r)`、`term_negate(&t)`、`term_satisfies(&a, &b)`、`term_intersect(&a, &b) -> Maybe<Term>`、`term_allowed(&t) -> VersionRange` |
+| 不相容性 | `incompat_root(t)`、`incompat_no_versions(pkg, term)`、`incompat_dependency(dependent, dependent_version, self_term, dep_term)` |
+| 部分解 | `partial_solution_empty()`、`partial_solution_decide(&mut sol, pkg, ver)`、`partial_solution_derive(&mut sol, term, cause)`、`partial_solution_backtrack(&mut sol, target_level)`、`partial_solution_term(&sol, &pkg) -> Maybe<Term>`、`partial_solution_satisfies(&sol, &t)`、`partial_solution_has_decision(&sol, &pkg)` |
+| 顶层求解器 | `public async fn resolve<P: DependencyProvider>(provider: &P, root_package: PackageName, root_version: SemVer) -> Result<Lockfile, ResolveError>` |
+
+`range_from_constraint(&requirement, available)` 按值接收提供方的目录（未排序列表和重复项会被规范化），并为每个被 `matches_default` 接受的不同优先级生成单个单点区间，同时按分支保留预发布版本规则。
 
 ```verum
-public async fn resolve<P: DependencyProvider>(
-    provider: &P,
-    root_package: PackageName,
-    root_version: SemVer,
-) -> Result<Lockfile, ResolveError>;
-
-public type Lockfile is {
-    packages: Map<PackageName, SemVer>,
+mount core.cog.resolve.{
+    DependencyProvider, Dependency, Dependencies, Lockfile,
+    PackageName, ProviderError, ResolveError,
+    range_higher_than, resolve,
 };
+mount core.base.semver.SemVer;
 
-public type ResolveError is
-    | NoSolution { explanation: List<Text> }
-    | Provider(ProviderError);
+type SimpleProvider is {};
+
+implement DependencyProvider for SimpleProvider {
+    async fn list_versions(&self, package: &PackageName) -> Result<List<SemVer>, ProviderError> {
+        if package.0 == "http" {
+            Result.Ok(List.from([SemVer.new(1, 0, 0), SemVer.new(1, 2, 0)]))
+        } else {
+            Result.Ok(List.new())
+        }
+    }
+
+    async fn get_dependencies(
+        &self,
+        package: &PackageName,
+        _version: &SemVer,
+    ) -> Result<Dependencies, ProviderError> {
+        if package.0 == "app" {
+            Result.Ok(Dependencies.Available(List.from([
+                Dependency {
+                    package: PackageName("http"),
+                    constraint: range_higher_than(SemVer.new(1, 0, 0)),
+                },
+            ])))
+        } else {
+            Result.Ok(Dependencies.Available(List.new()))
+        }
+    }
+}
+
+async fn solve_app() -> Result<Lockfile, ResolveError> {
+    let provider = SimpleProvider {};
+    resolve(&provider, PackageName("app"), SemVer.new(0, 1, 0)).await
+}
 ```
 
-提供方实现 `list_versions` 和 `get_dependencies`。它还可以控制包优先级与版本选择。求解器使用版本范围、约束传播与冲突解释来选择具体版本。它不会拉取或认证归档字节。
-
-`range_from_constraint(&requirement, available)` 按值接收提供方的目录。对于 `matches_default` 接受的每一个不同版本优先级，它都会返回一个单点区间。该目录可以未排序且包含重复项。对于诸如 `1.2.*` 的要求，仅包含 `1.2.1` 和 `1.2.3` 的目录会生成这两个点。当调用方针对更新后的目录重新评估该要求时，后续发布的 `1.2.2` 才会成为可选项。预发布版本的准入遵循已解析要求中的各个备选项。
-
-其中的 `Dependency` 记录仅包含包名和版本范围。特性激活与开发依赖策略必须在生成这些依赖边之前处理；它们不会体现在返回的 `Lockfile` 中。该库级值也与宿主 CLI 的磁盘锁文件模式不同。
+`Dependency` 仅携带包名与 `VersionRange`：特性统一（feature unification）与开发依赖过滤必须由调用方在生成边之前完成，且 `Lockfile` 不会拉取或校验归档字节。
 
 源码：[`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/resolve.vr)。
 
 ## 状态 {#status}
 
-| 文件 | 状态 |
-|---|---|
-| `mod.vr` | **未文档化 (undocumented)** —— 重导出 —— 尚无一致性测试套件 |
-| `manifest.vr` | **仅回归测试 (regression-only)** —— 清单解析与格式化 —— [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
-| `archive.vr` | **未验证 (unverified)** —— 归档读取 —— [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) |
-| `sign.vr` | **未验证 (unverified)** —— Ed25519 签名 + 验证 —— [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
-| `resolve.vr` | **未验证 (unverified)** —— 提供方驱动的解析；特性与开发依赖边策略由调用方负责 —— [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) |
+| 子模块 | 状态 | 一致性套件 |
+| --- | --- | --- |
+| `core.cog`（`mod.vr`） | **undocumented** | 仅重导出；无独立测试套件 |
+| `core.cog.manifest` | **regression-only** | [core-tests/cog/manifest](https://github.com/verum-lang/verum/tree/main/core-tests/cog/manifest) |
+| `core.cog.archive` | **unverified** | [core-tests/cog/archive](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive) 与 [core-tests/cog/archive_error](https://github.com/verum-lang/verum/tree/main/core-tests/cog/archive_error) |
+| `core.cog.sign` | **unverified** | [core-tests/cog/sign](https://github.com/verum-lang/verum/tree/main/core-tests/cog/sign) |
+| `core.cog.resolve` | **unverified** | [core-tests/cog/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/cog/resolve) |
 
 ## 集成边界 {#integration-boundaries}
 
-使用 CLI 时，请参阅[宿主清单参考](/zh/docs/reference/verum-toml)与[包管理命令](/zh/docs/tooling/cog-packages)。实现 Verum 工具时，请使用本库的类型与源码声明。解析器、归档读取器、解析求解器或签名辅助函数通过各自测试，并不代表建立了完整的发布、安装与构建工作流。
+操作 `verum` CLI 时，请参阅[宿主清单参考](/zh/docs/reference/verum-toml)与[包管理命令](/zh/docs/tooling/cog-packages)。构建 Verum 原生工具链、注册表或校验器时，请使用 `core.cog`。单个解析器、归档读取器、签名辅助函数或求解器通过单元测试，并不等同于确立端到端的发布、安装与构建工作流。
+
+## 另请参阅 {#see-also}
+
+- [Cog 清单参考（`verum.toml`）](/zh/docs/reference/verum-toml) — 宿主 CLI 清单 schema。
+- [Cog 包管理](/zh/docs/tooling/cog-packages) — CLI 发布与安装工作流。
+- [`core.configuration`](/zh/docs/stdlib/configuration) — `core.cog.manifest` 所使用的 `ConfigValue` 与 TOML 适配器。
+- [`core.security`](/zh/docs/stdlib/security) — `core.cog.sign` 所使用的 Ed25519 原语。
+- [`core.hash`](/zh/docs/stdlib/hash) — `core.cog.archive` 与 `core.cog.sign` 所使用的 SHA-256 哈希。

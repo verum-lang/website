@@ -4,8 +4,10 @@ title: Handler 与 FromRequest 提取器
 description: WeftRequest、Handler、Middleware、Next、catch_panic、FromRequest，以及包括 PathParam<T>、QueryParam<T>、BodyBytes、BodyText 和 Json<T> 在内的内置提取器。
 locale: "zh"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "42ae7b1b5a879ccb"
+canonicalSha256: "a11918c416f509b2"
 slug: "/zh/docs/stdlib/net/weft/handler"
+status: unverified
+status_detail: "core.net.weft.{handler, json_extractor} 中已实现 WeftRequest、Handler、Middleware、仿射 Next、catch_panic、FromRequest 和 Json<T> 提取器；INVENTORY.md 中暂无按子模块划分的独立一致性条目。"
 ---
 
 # `core.net.weft.handler` + `core.net.weft.json_extractor` {#core-net-weft-handler-core-net-weft-jsonextractor}

@@ -1,262 +1,139 @@
 ---
 sidebar_position: 3
 title: "Пакеты QUIC (RFC 9000 §17)"
-description: "Форматы пакетов с длинным и коротким заголовком, Version Negotiation, Retry и конвейер разбора и сборки."
+description: "Форматы пакетов с длинным и коротким заголовком, Version Negotiation, Retry, кодирование номеров пакетов и защищённый конвейер сборки и приёма."
+status: unverified
+status_detail: "Кодеки заголовков пакетов, объединение пакетов и конвейеры TX/RX реализованы в core.net.quic.packet и core.net.quic.connection_sm.{tx, rx, coalesce, retry}; наборы тестов пакетов в настоящее время не подтверждены в INVENTORY.md."
 locale: "ru"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "edebf42889a2bdb9"
+canonicalSha256: "c895948524f41034"
 slug: "/ru/docs/stdlib/net/quic/packets"
 ---
 
 # Пакеты QUIC — RFC 9000 §17 {#quic-packets-rfc-9000-17}
 
-Уровень открытых пакетов находится в `core.net.quic.packet`. Он предоставляет
-тип-сумму `Packet` с тремя вариантами — `Long(LongPacket)`,
-`Short(ShortHeader)`, `VersionNegotiation { dcid, scid, versions }` — а также
-кодеки открытых заголовков и номеров пакетов (`parse_long`, `parse_short`,
-`encode_packet_number_len`, `decode_packet_number`). Защищённые конвейеры
-сборки, приёма, объединения пакетов и обработки Retry, сочетающие шифрование
-AEAD и защиту заголовков, находятся в
-`core.net.quic.connection_sm.{tx, rx, coalesce, retry}`.
+Кодек открытых пакетов находится в `core.net.quic.packet` и предоставляет тип-сумму `Packet` (`Long(LongPacket)`, `Short(ShortHeader)`, `VersionNegotiation { dcid, scid, versions }`) наряду с `parse_long`, `parse_short`, `encode_packet_number_len` и `decode_packet_number`. Защищённые конвейеры TX, RX, объединения пакетов и обработки Retry, сочетающие герметизацию AEAD и защиту заголовков, находятся в `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`.
 
 ## Пакеты с длинным заголовком (§17.2) {#long-header-packets-17-2}
 
-```
+```text
 +-+-+-+-+-+-+-+-+
-|1|1|T T|R R|P P|    ← первый байт: long(1) | fixed(1) | type(2) | reserved(2) | pn_len-1(2)
+|1|1|T T|R R|P P|    // form(1) | fixed(1) | type(2) | reserved(2) | pn_len-1(2)
 +-+-+-+-+-+-+-+-+
 |     Version (32)   |
-+-------------------+
++--------------------+
 | DCID Length (8)    |
 | DCID (0..160)      |
 | SCID Length (8)    |
 | SCID (0..160)      |
-+-------------------+
++--------------------+
 | [Только Initial]   |
 |   Token Length (i) |
 |   Token (..)       |
-+-------------------+
-| Length (i)         |  ← охватывает байты PN + полезную нагрузку + 16-байтный тег AEAD
++--------------------+
+| Length (i)         |  // байты PN + полезная нагрузка + 16-байтовый тег AEAD
 | Packet Number (1..4) |
-| Payload (..)         |
-+-------------------+
+| Payload (..)       |
++--------------------+
 ```
 
-Биты типа длинного заголовка `TT` выбирают подтип (`LongPacketType`):
+Биты длинного типа `TT` выбирают `LongPacketType`:
 
-| Биты типа | Подтип | Первый байт (после снятия HP) |
-|:---------:|--------|-------------------------------|
-| `00` | Initial | `0xC0 \| pn_len−1` |
-| `01` | 0-RTT | `0xD0 \| pn_len−1` |
-| `10` | Handshake | `0xE0 \| pn_len−1` |
-| `11` | Retry | `0xF0` (без PN) |
+| Биты типа | Подтип | Первый байт (после снятия защиты заголовка) |
+| :---: | --- | --- |
+| `00` | `Initial` | `0xC0 \| (pn_len - 1)` |
+| `01` | `ZeroRtt` | `0xD0 \| (pn_len - 1)` |
+| `10` | `Handshake` | `0xE0 \| (pn_len - 1)` |
+| `11` | `Retry` | `0xF0` (без номера пакета) |
 
-Зарезервированные биты `RR` ДОЛЖНЫ быть равны 0 после снятия защиты заголовка;
-если они установлены, получатель ДОЛЖЕН закрыть соединение с кодом
-`TransportErrorCode.PROTOCOL_VIOLATION`.
+Зарезервированные биты `RR` должны быть равны `0` после снятия защиты заголовка; ненулевые зарезервированные биты требуют закрытия соединения с кодом `TransportErrorCode.PROTOCOL_VIOLATION`.
 
-### Пакет Initial (§17.2.2) {#initial-packet-17-2-2}
+### Initial, Handshake и 0-RTT (§17.2.2–§17.2.4) {#initial-handshake-and-0-rtt-17-2-2-17-2-4}
 
-Пакеты Initial переносят первый фрейм `CRYPTO` рукопожатия (`ClientHello` /
-`ServerHello`) и подтверждения ACK. Поле Token повторяет серверный токен Retry
-(после Retry) или токен `NEW_TOKEN` (при возобновлении соединения); в остальных
-случаях оно пустое.
+Пакеты Initial переносят ранние кадры `CRYPTO` и `ACK`, а также опциональный токен Retry или `NEW_TOKEN`. Пример открытой раскладки для пакета Initial с пустым токеном и 4-байтовым DCID:
 
-Сетевая разметка пакета Initial с пустым токеном и минимальным DCID:
-
-```
-0xC0                                       ← первый байт, pn_len=1
-0x00 0x00 0x00 0x01                        ← VERSION_1
-0x04 0xAA 0xBB 0xCC 0xDD                   ← 4-байтный DCID
-0x00                                       ← пустой SCID
-0x00                                       ← пустая длина токена
-0x04                                       ← Length = 4 (1 байт PN + 3 байта нагрузки)
-0x02                                       ← packet_number = 2
-0x01 0x02 0x03                             ← полезная нагрузка
+```text
+0xC0                                       // первый байт, pn_len = 1
+0x00 0x00 0x00 0x01                        // VERSION_1
+0x04 0xAA 0xBB 0xCC 0xDD                   // 4-байтовый DCID
+0x00                                       // пустой SCID
+0x00                                       // нулевая длина токена
+0x04                                       // Length = 4 (1 PN + 3 полезная нагрузка)
+0x02                                       // packet_number = 2
+0x01 0x02 0x03                             // полезная нагрузка
 ```
 
-[`initial_handshake_parse_kat`](#references) проверяет именно эту разметку, а
-также вариант с 4-байтным токеном (`"tokn"`) и отклонение усечённого токена.
-
-### Handshake и 0-RTT (§17.2.3 / §17.2.4) {#handshake-and-0-rtt-17-2-3-17-2-4}
-
-Идентичны Initial за вычетом полей Token; меняются только биты типа. Пакеты
-Handshake шифруются ключами AEAD этапа рукопожатия, выведенными из
-`handshake_secret`; 0-RTT использует ключи ранних данных, выведенные при
-возобновлении.
+Пакеты Handshake и 0-RTT используют ту же раскладку заголовка без полей Token, различаясь только битами типа и ключами шифрования.
 
 ### Retry (§17.2.5) {#retry-17-2-5}
 
-Пакет Retry в QUIC v1 содержит выбранный сервером исходный идентификатор
-соединения (SCID), токен и 16-байтный тег целостности. Идентификатор получателя
-(DCID) повторяет исходный идентификатор клиента из его пакета Initial.
+Пакет QUIC v1 Retry несёт выбранный сервером исходный CID, непрозрачный токен Retry и 16-байтовый тег целостности `AEAD_AES_128_GCM`, вычисленный на фиксированных ключе и nonce из RFC 9001 §5.8 (`core.net.quic.crypto.retry`):
 
-```
-0xF0–0xFF                                  ← первый байт, type=11 (Retry)
-0x00 0x00 0x00 0x01                        ← VERSION_1
-[DCID length + DCID]
-[SCID length + SCID]
-[Retry Token (variable)]
-[Integrity Tag (16 bytes fixed)]
+```text
+0xF0..0xFF                                 // первый байт, type = 11 (Retry)
+0x00 0x00 0x00 0x01                        // VERSION_1
+[длина DCID + DCID]
+[длина SCID + SCID]
+[Retry Token (переменной длины)]
+[Тег целостности (16 байт)]
 ```
 
-Тег вычисляется с помощью `AEAD_AES_128_GCM` с фиксированными ключом и nonce из
-RFC 9001 §5.8 (`core.net.quic.crypto.retry`):
-
-```
-RETRY_INTEGRITY_KEY_V1   = 0xbe0c690b9f66575a1d766b54e368c84e
-RETRY_INTEGRITY_NONCE_V1 = 0x461599d35d632bf2239825bb
-```
-
-В качестве AAD используется исходный DCID с префиксом длины, за которым следуют
-все принятые байты пакета Retry до тега. Чтобы построить серверный Retry,
-передайте версию, исходный DCID, клиентский SCID, выбранный сервером Retry SCID
-и токен в `build_server_retry` из `core.net.quic.connection_sm.retry`. На
-стороне клиента функция `accept_retry` проверяет тег целостности и выводит
-следующие ключи защиты пакетов Initial, используя серверный Retry SCID как
-входной ключевой материал HKDF.
-[RFC 9001 §5.2](https://www.rfc-editor.org/rfc/rfc9001#section-5.2)
+Используйте `core.net.quic.connection_sm.retry.build_server_retry` на сервере и `accept_retry` на клиенте; `accept_retry` проверяет тег и выводит новые ключи Initial из серверного Retry SCID ([RFC 9001 §5.2](https://www.rfc-editor.org/rfc/rfc9001#section-5.2)).
 
 ### Version Negotiation (§17.2.1) {#version-negotiation-17-2-1}
 
-Особая форма первого байта: поле Version = `0x00000000` (`VERSION_NEGOTIATION`)
-выбирает ветку согласования версий независимо от битов типа. Тело содержит
-список 4-байтных поддерживаемых версий:
-
-```
-[first byte: any]
-0x00 0x00 0x00 0x00                        ← version = 0 → маркер VN
-[DCID length + DCID]
-[SCID length + SCID]
-[Supported Versions: по 4 байта каждая, N ≥ 1]
-```
-
-`parse_long` переходит к разбору VN, обнаружив `version == 0`. Модуль
-`core.net.quic.version` определяет `VERSION_1` (`0x00000001`), `VERSION_2`
-(`0x6B3343CF`, RFC 9369) и `VERSION_NEGOTIATION` (`0x00000000`). Предикат
-`is_supported(v)` в настоящее время принимает `VERSION_1`; `VERSION_2` определена
-для разбора Version Negotiation. `is_greased(v)` распознаёт версии GREASE по
-RFC 8701, соответствующие шаблону `0x?A?A?A?A` (младший полубайт каждого байта
-равен `0xA` — например, `0xAABAAAAA`). См.
-[`version_greased_predicate`](#references) и [`retry_vn_parse_kat`](#references).
+Когда `Version == 0x00000000` (`VERSION_NEGOTIATION`), `parse_long` декодирует пакет согласования версий, содержащий список 4-байтовых поддерживаемых версий. `core.net.quic.version` определяет `VERSION_1` (`0x00000001`), `VERSION_2` (`0x6B3343CF`, RFC 9369) и `VERSION_NEGOTIATION` (`0x00000000`). `is_supported(v)` принимает `VERSION_1`; `is_greased(v)` распознаёт значения GREASE по RFC 8701 вида `0x?A?A?A?A`.
 
 ## Пакеты с коротким заголовком (§17.3) {#short-header-packets-17-3}
 
-Пакеты 1-RTT используют компактный заголовок, в котором длина DCID *не
-передаётся в сети* — получатель знает её из контекста выдачи CID.
+Пакеты 1-RTT опускают длину DCID в сетевом представлении (она известна из длины локального CID):
 
-```
+```text
 +-+-+-+-+-+-+-+-+
-|0|1|S|R R|K|P P|    ← form(0) | fixed(1) | spin | reserved(2) | key_phase | pn_len-1(2)
+|0|1|S|R R|K|P P|    // form(0) | fixed(1) | spin | reserved(2) | key_phase | pn_len-1(2)
 +-+-+-+-+-+-+-+-+
-| Destination CID (dcid_len bytes)      |
-| Packet Number (1..4 bytes)            |
-| Payload (..)                           |
+| Destination CID (dcid_len байт)       |
+| Packet Number (1..4 байта)            |
+| Payload (..)                          |
 ```
 
-Семантика битов:
+- Бит 7 (`form`) = `0`; бит 6 (`fixed`) = `1` (обязателен, если не согласовано GREASE-изменение бита).
+- Бит 5 (`spin`) = бит измерения задержки (spin bit) по RFC 9000 §17.4.
+- Биты 4–3 (`reserved`) = должны быть `0` после снятия защиты заголовка.
+- Бит 2 (`key_phase`) = переключается при каждой ротации ключей по RFC 9001 §6.
+- Биты 1–0 (`pn_len - 1`) = 1, 2, 3 или 4 байта номера пакета.
 
-- **Бит 7 (form)** = 0 для короткого заголовка.
-- **Бит 6 (fixed)** = 1; при получении 0 без согласования GREASE получатель
-  ДОЛЖЕН закрыть соединение с `TransportErrorCode.PROTOCOL_VIOLATION`.
-- **Бит 5 (spin)** — бит задержки RFC 9000 §17.4; необязательный пассивный
-  сигнал RTT.
-- **Биты 4–3 (reserved)** — ДОЛЖНЫ быть равны 0 после снятия HP.
-- **Бит 2 (key phase)** — сигнал смены ключей RFC 9001 §6 (переключается при
-  каждой ротации).
-- **Биты 1–0 (pn_len-1)** — `00`→1Б, `01`→2Б, `10`→3Б, `11`→4Б.
-
-Защита заголовка маскирует биты 0–4 (5 младших битов) и байты PN; биты 5–7
-(spin / fixed / form) остаются наблюдаемыми. См.
-[`short_header_fields`](#references) и
-[`short_header_parse_roundtrip`](#references).
+Защита заголовка маскирует младшие 5 бит первого байта и байты номера пакета, оставляя наблюдаемыми биты `form`, `fixed` и `spin`.
 
 ## Кодирование номера пакета (§17.1) {#packet-number-encoding-17-1}
 
-Номера пакетов являются полными 62-битными значениями, однако в сети они
-усекаются до 1–4 байт в соответствии с битами флагов. Функция
-`encode_packet_number_len(pn: UInt64, largest_acked: Maybe<UInt64>) -> (UInt32,
-UInt8)` выбирает минимальную ширину, при которой усечённая форма остаётся
-однозначной:
+Номера пакетов — это 62-битные целые числа, усекаемые до 1–4 байт в сетевом формате. `encode_packet_number_len(pn: UInt64, largest_acked: Maybe<UInt64>) -> (UInt32, UInt8)` выбирает кратчайшее однозначное кодирование:
 
-```
-range_of_interest = 2 × (pn - largest_acked)
+```text
+range_of_interest = 2 * (pn - largest_acked)
 pn_nbits = ceil(log2(range_of_interest))
-pn_len = (pn_nbits + 7) / 8
+pn_len   = (pn_nbits + 7) / 8
 ```
 
-Декодер выполняет обратное преобразование через
-`decode_packet_number(largest_pn, truncated_pn, pn_nbits)` по стандартному
-алгоритму восстановления окна (RFC 9000 §A.3). См.
-[`pn_encoding_kat`](#references).
+`decode_packet_number(largest_pn, truncated_pn, pn_nbits)` восстанавливает полный номер пакета согласно RFC 9000 §A.3.
 
-## Конвейер сборки {#build-pipeline}
+## Защищённые конвейеры TX, объединения и RX {#protected-tx-coalescing-and-rx-pipelines}
 
-```
+```text
 frames: List<QuicFrame>
-  → encode_frame для каждого (→ байты полезной нагрузки)
-  → сборка заголовка (первый байт | version | CIDs | [token] | length | pn)
-  → AEAD-seal(aead_key, nonce = iv XOR pn, aad = header, payload)
-  → применение маски HP по выборке sample = wire[pn_offset+4..pn_offset+20]
-  → сетевая дейтаграмма
+  -> encode_frame для каждого кадра
+  -> сборка открытого заголовка (первый байт, версия, CID, [токен], длина, PN)
+  -> AEAD seal(key, nonce = iv XOR pn, aad = header, payload)
+  -> наложение маски защиты заголовка по выборке sample = wire[pn_offset + 4 .. pn_offset + 20]
+  -> сетевая дейтаграмма
 ```
 
-Сборщики пакетов в `core.net.quic.connection_sm.tx` принимают заимствованные
-входные данные. `LongPacketInput.new` принимает тип длинного пакета, версию,
-идентификаторы соединения получателя и отправителя, токен, номер пакета,
-наибольший подтверждённый номер, фреймы и направленные ключи (`QuicSpaceKeys`).
-`ShortPacketInput.new` принимает идентификатор получателя, бит spin, фазу ключа,
-номер пакета, наибольший подтверждённый номер, фреймы и направленные ключи.
-Передайте подготовленный вход в `build_long_packet` или `build_short_packet`.
-Например, однобайтовый номер пакета и однобайтовый фрейм `PING` требуют двух
-байтов `PADDING`, чтобы была доступна 16-байтная выборка защиты заголовка,
-начинающаяся через 4 байта после смещения поля PN. Номера пакетов должны быть
-меньше 2⁶² (`TxError.InvalidPacketNumber`), а `LongPacketType.Retry` отклоняется
-с `TxError.InvalidLongPacketType`, поскольку пакеты Retry используют собственный
-формат тега целостности.
+- **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` и `ShortPacketInput.new` заимствуют CID, кадры и направленные ключи `QuicSpaceKeys`, а затем передаются в `build_long_packet` или `build_short_packet`. Короткие полезные нагрузки (например, 1-байтовый PN и 1-байтовый `PING`) требуют `PADDING`, чтобы была доступна 16-байтовая выборка для защиты заголовка. Номера пакетов `>= 2⁶²` завершаются ошибкой `TxError.InvalidPacketNumber`; передача `LongPacketType.Retry` возвращает `TxError.InvalidLongPacketType`.
+- **Объединение (`core.net.quic.connection_sm.coalesce`)**: передавайте записи `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` в `CoalescePlan.new(version, dcid, scid, packets, pad_to)` и вызывайте `assemble(&plan)`. Может присутствовать не более одного пакета с коротким заголовком, и только последним (`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`). `pad_to` задаёт минимальную длину дейтаграммы вплоть до `MAX_PLPMTU`, добавляя `PADDING` внутрь аутентифицированной полезной нагрузки последнего пакета (пустой план с ненулевым `pad_to` возвращает `CoalesceError.InvalidDatagramSize`).
+- **RX (`core.net.quic.connection_sm.rx`)**: `parse_long_packet` и `parse_short_packet` возвращают `Result<InboundPacket, RxError>`. `InboundPacket.consumed()` сообщает число потреблённых сетевых байтов для всех вариантов; `InboundLongPacket` и `InboundShortPacket` предоставляют `packet_number()` и `payload()`. Ошибки проверки тега возвращают `RxError.AeadFailure`.
 
-[`build_long_packet_integration_kat`](#references) запускает весь конвейер с
-ключами Initial из RFC 9001 §A.1 и проверяет структурные инварианты после HP
-(биты form/fixed, версия в big-endian, сохранность DCID, ограниченное расширение
-AEAD). [`build_short_packet_integration_kat`](#references) — аналог для 1-RTT.
+## См. также {#see-also}
 
-Для объединения пакетов в одну дейтаграмму используйте
-`core.net.quic.connection_sm.coalesce`: передайте список значений
-`CoalescedPacket.initial`, `.zero_rtt`, `.handshake` или `.one_rtt` в
-`CoalescePlan.new(version, dcid, scid, packets, pad_to)` и вызовите
-`assemble(&plan)`. Для пространства номеров каждого пакета укажите номер пакета,
-наибольший подтверждённый номер и направленные ключи. Пакет с коротким
-заголовком может встречаться не более одного раза и только в самом конце
-дейтаграммы (`CoalesceError.MultipleShortHeaders` /
-`CoalesceError.ShortHeaderNotLast`).
-
-Параметр `pad_to` задаёт минимальный размер дейтаграммы в байтах (ограничен
-`MAX_PLPMTU`). Последний пакет несёт любые дополнительные фреймы `PADDING`
-внутри своей аутентифицированной полезной нагрузки. Поле Length длинного пакета
-включает это дополнение, и пересечение границы кодирования Length может сделать
-дейтаграмму немного больше запрошенного минимума. Пустой план создаёт пустую
-дейтаграмму при нулевом `pad_to` и возвращает
-`CoalesceError.InvalidDatagramSize`, если `pad_to` не равен нулю.
-
-В `core.net.quic.connection_sm.rx` функции `parse_long_packet` и
-`parse_short_packet` возвращают `Result<InboundPacket, RxError>`.
-`InboundPacket.consumed()` возвращает число сетевых байтов пакета для всех
-вариантов (включая `VersionNegotiation`). Сопоставление
-`InboundPacket.Long(packet)` или `InboundPacket.Short(packet)` даёт
-`InboundLongPacket` или `InboundShortPacket`, метод `packet_number()` которого
-возвращает восстановленный номер, а `payload()` заимствует аутентифицированные
-байты фреймов. Ошибка тега AEAD возвращает `RxError.AeadFailure`.
-
-## Ссылки {#references}
-
-- `vcs/specs/L2-standard/net/quic/initial_handshake_parse_kat.vr`
-- `vcs/specs/L2-standard/net/quic/retry_vn_parse_kat.vr`
-- `vcs/specs/L2-standard/net/quic/short_header_fields.vr`
-- `vcs/specs/L2-standard/net/quic/short_header_parse_roundtrip.vr`
-- `vcs/specs/L2-standard/net/quic/long_packet_type_bits.vr`
-- `vcs/specs/L2-standard/net/quic/pn_encoding_kat.vr`
-- `vcs/specs/L2-standard/net/quic/build_long_packet_integration_kat.vr`
-- `vcs/specs/L2-standard/net/quic/build_short_packet_integration_kat.vr`
-- `vcs/specs/L2-standard/net/quic/version_greased_predicate.vr`
-- `vcs/specs/L2-standard/net/quic/version_negotiation_parse.vr`
-- `vcs/specs/L2-standard/net/quic/rfc9001_retry_integrity_kat.vr`
+- [Обзор `core.net.quic`](/ru/docs/stdlib/net/quic/) — карта модулей и статус соответствия.
+- [Кадры QUIC](/ru/docs/stdlib/net/quic/frames) — кодирование кадров полезной нагрузки.
+- [Криптография QUIC](/ru/docs/stdlib/net/quic/crypto) — ключи AEAD, защита заголовков и тег Retry.

@@ -2,13 +2,17 @@
 sidebar_position: 5
 title: cipher — AES + ChaCha20
 description: Примитивы блочного шифра (AES) и потокового шифра (ChaCha20). Используются внутри конструкций AEAD; напрямую применяются редко.
+status: unverified
+status_detail: "Кольцо 1.5 (byte-primitive). Реализации AES-128/256 и ChaCha20 на чистом Verum. Наборы соответствия в реестре остаются в статусе unverified; одноблочные векторы AES FIPS 197 проходят в интерпретаторе и AOT, а ChaCha20 проходит в интерпретаторе."
 locale: "ru"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "14aa14cd22510693"
+canonicalSha256: "c416496b6a282dc9"
 slug: "/ru/docs/stdlib/security/cipher"
 ---
 
 # `core.security.cipher` — симметричные шифры {#core-security-cipher-symmetric-ciphers}
+
+**Кольцо 1.5 (`byte-primitive`) — блочный шифр AES-128/256 и потоковый шифр ChaCha20 на чистом Verum**
 
 ## Два шифра, оба используются через AEAD {#two-ciphers-both-used-through-aead}
 
@@ -218,7 +222,7 @@ for i in Nk..44:
 
 ### Тестовые векторы — FIPS 197 Appendix C {#test-vectors-fips-197-appendix-c}
 
-Векторы прямого и обратного одноблочного шифрования для AES-128 (FIPS 197 Appendix C.1) и AES-256 (Appendix C.3) проверяются в `vcs/specs/L1-core/security/aes_block_kat.vr` наряду с проверками поверхности AES-GCM в `vcs/specs/L1-core/security/aes_gcm.vr`.
+Векторы прямого и обратного одноблочного шифрования для AES-128 (FIPS 197 Appendix C.1) и AES-256 (Appendix C.3) совпадают с опубликованными результатами FIPS 197 как при выполнении в интерпретаторе, так и в AOT.
 
 ---
 
@@ -338,13 +342,13 @@ quarter_round(a, b, c, d):
 
 На каждом блоке `counter` увеличивается на 1 (с переполнением; вызывающие протоколы, такие как TLS и QUIC, обеспечивают ограничение не более 2^32 × 64 байт открытого текста на один nonce, чтобы счётчик никогда не оборачивался для одной пары ключа и nonce). Значение nonce остаётся фиксированным для всего сообщения.
 
-### Побочные каналы {#side-channels-1}
+### Профиль побочных каналов ChaCha20 {#chacha20-side-channel-profile}
 
 ChaCha20 изначально работает за постоянное время в ПО — без обращений к таблицам и без ветвлений по секретам. Модуль `core/security/cipher/chacha20.vr` реализует раунды исключительно с помощью 32-битного сложения с переполнением, XOR и циклического сдвига битов, сохраняя выполнение за постоянное время на чистом Verum без специального оборудования.
 
 ### Тестовые векторы — RFC 8439 §2.3.2 {#test-vectors-rfc-8439-2-3-2}
 
-```
+```text
 key   = 00010203040506070809...1f (32 bytes, ascending)
 nonce = 000000090000004a00000000
 counter = 1
@@ -352,8 +356,6 @@ block =
     10f1e7e4d13b5915500fdd1fa32071c4 c7d1f4c733c068030422aa9ac3d46c4e
     d2826446079faa0914c2d705d98b02a2 b5129cd1de164eb9cbd083e8a2503c4e
 ```
-
-См. `vcs/specs/L1-core/security/chacha20_poly1305.vr` для проверок поверхности ChaCha20 и ChaCha20-Poly1305.
 
 ---
 

@@ -1,17 +1,21 @@
 ---
 title: Примитивы аутентификации
-description: JWT, COSE, TOTP/HOTP, хеширование паролей, генерация токенов, деревья Меркла
+description: JWT, COSE, TOTP/HOTP, хеширование паролей (Argon2id и PBKDF2), генерация токенов, HPKE и деревья Меркла
+status: unverified
+status_detail: "Кольцо 5 (domain). Модуль core-tests/security/jwt покрыт регрессионными тестами в интерпретаторе (regression-only); cose, otp, password_hash, token, hpke и merkle остаются неподтверждёнными в инвентаре соответствия."
 locale: "ru"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "94c9954d18e235d0"
+canonicalSha256: "a052e8644fa1d0cb"
 slug: "/ru/docs/stdlib/security/auth-primitives"
 ---
 
 # Примитивы аутентификации `core.security` {#core-security-auth-primitives}
 
+**Кольцо 5 (`domain`) — высокоуровневые примитивы аутентификации, подписи, хеширования паролей и криптографических обязательств**
+
 Высокоуровневые примитивы аутентификации и авторизации, построенные поверх
-низкоуровневой криптографии. К одному из них обращается каждый веб-сервис, мобильное приложение и
-сценарий двухфакторной аутентификации (2FA).
+низкоуровневой криптографии. К ним обращается каждый веб-сервис, мобильное
+приложение и сценарий двухфакторной аутентификации (2FA).
 
 ## Краткий обзор {#at-a-glance}
 
@@ -29,93 +33,121 @@ slug: "/ru/docs/stdlib/security/auth-primitives"
 
 ```verum
 mount core.security.jwt.{
-    JwtAlgorithm, JwtKey, JwtHeader, VerifyOptions,
-    sign_compact, verify_compact,
+    JwtAlgorithm, JwtKey, JwtHeader, JwtPayload, JwtError, VerifyOptions,
+    MAX_JWT_TOKEN_BYTES, sign_compact, verify_compact, decode_header_only,
 };
 ```
 
 ### Подпись {#sign}
 
 ```verum
-let key = JwtKey.HmacSecret(secret_bytes);
-let header = JwtHeader.new(JwtAlgorithm.HS256)
-    .with_kid(Text.from("k1"));
-let token = jwt.sign_compact(&header, &claims_json, &key)?;
+fn issue_token(secret_bytes: List<Byte>, claims_json: &Text) -> Result<Text, JwtError> {
+    let key = JwtKey.HmacSecret(secret_bytes);
+    let header = JwtHeader.new(JwtAlgorithm.HS256)
+        .with_kid(Text.from("k1"));
+    sign_compact(&header, claims_json, &key)
+}
 ```
 
 ### Проверка {#verify}
 
+`VerifyOptions` хранит поля приватными; конструируйте его через
+`VerifyOptions.new(allowed_algorithms, now_unix, clock_skew_sec)` — передавая
+время в секундах эпохи Unix как `Int` — и добавляйте вызовы `.with_iss(...)` и
+`.with_aud(...)` по мере необходимости:
+
 ```verum
-let opts = VerifyOptions {
-    allowed_algorithms: [JwtAlgorithm.HS256],
-    expected_iss: Some(Text.from("acme")),
-    expected_aud: None,
-    now_unix: Instant.now(),
-    clock_skew_sec: 5,
-};
-let parsed = jwt.verify_compact(&token, &key, &opts)?;
+fn validate_token(
+    token: &Text,
+    key: &JwtKey,
+    now_unix: Int,
+) -> Result<JwtPayload, JwtError> {
+    let opts = VerifyOptions.new([JwtAlgorithm.HS256], now_unix, 5)
+        .with_iss(Text.from("acme"))
+        .with_aud(Text.from("api.acme.example"));
+    verify_compact(token, key, &opts)
+}
 ```
+
+Используйте `decode_header_only(&token)`, когда требуется прочитать
+`header.key_id()` или `header.algorithm()` для выбора ключа проверки перед
+вызовом `verify_compact` (никогда не доверяйте непроверенному заголовку).
+Проверенные утверждения (claims) доступны через `parsed.claims()`. Токены
+размером свыше `MAX_JWT_TOKEN_BYTES` (64 КиБ) отклоняются с ошибкой
+`JwtError.TokenTooLong` ещё до разбора.
 
 ### Поддерживаемые алгоритмы {#supported-algorithms}
 
-| Идентификатор | Вид | Ключ |
-| ------------- | --- | ---- |
-| HS256 / HS384 / HS512 | HMAC | `JwtKey.HmacSecret` |
-| EdDSA | Ed25519 | `JwtKey.Ed25519Seeded` / `Ed25519Public` |
+| ID | Вид | Ключ |
+| -- | ---- | --- |
+| `HS256` / `HS384` / `HS512` | HMAC | `JwtKey.HmacSecret` |
+| `EdDSA` | Ed25519 | `JwtKey.Ed25519Seeded` / `JwtKey.Ed25519Public` |
 
-### Профиль безопасности {#security-posture}
+`JwtAlgorithm` также перечисляет варианты JOSE (`RS256`..`ES512`, `None`)
+для инспекции заголовков OIDC; `sign_compact` / `verify_compact` отклоняют
+`None` (`JwtError.AlgNone`) и нереализованные варианты RSA/ECDSA
+(`JwtError.WrongKeyKind`).
 
-- **`"alg":"none"`** отклоняется безусловно (обход CVE-2015-2951
-  невозможно включить повторно).
-- **Путаница алгоритмов** блокируется типизированным перечислением `JwtKey` —
-  секрет HMAC невозможно передать туда, где ожидается асимметричный ключ.
-- **`allowed_algorithms`** обязателен при проверке — универсальный режим
-  «принимать всё, что заявлено в токене» не поддерживается.
+### Гарантии безопасности {#security-posture}
+
+- **`"alg":"none"`** отклоняется безусловно (`JwtError.AlgNone`).
+- **Подмена алгоритма** блокируется типизированным перечислением `JwtKey` —
+  секрет HMAC не может быть передан там, где ожидается асимметричный ключ.
+- **`allowed_algorithms`** обязателен при проверке — приём произвольного
+  алгоритма запрещён.
 - **Сравнение подписи** выполняется через `constant_time_eq`.
-- **Проверка утверждений (claims)** — `exp` / `nbf` с настраиваемым
-  допуском расхождения часов, необязательная проверка равенства `iss` / `aud`.
+- **Контроль утверждений** — проверка `exp` / `nbf` с настраиваемым допуском
+  `clock_skew_sec` относительно `now_unix: Int` по эпохе Unix, а также
+  опциональная проверка равенства `iss` / `aud`.
 
-## `cose` — Подпись объектов CBOR (RFC 9052) {#cose-cbor-object-signing-rfc-9052}
+## `cose` — подпись объектов CBOR (RFC 9052) {#cose-cbor-object-signing-rfc-9052}
 
 ```verum
 mount core.security.cose.{
-    CoseAlg, CoseKey, CoseHeaders,
+    CoseAlg, CoseKey, CoseHeaders, CoseError,
     sign1, verify_sign1, mac0, verify_mac0,
 };
 ```
 
-Конверт подписи на основе CBOR, лежащий в основе ключей доступа WebAuthn (passkeys), CWT
-(CBOR Web Token, RFC 8392), мобильных водительских удостоверений mDoc
-(ISO 18013-5) и токенов OAuth с привязкой DPoP.
+Конверт подписи на базе CBOR, лежащий в основе ключей доступа WebAuthn
+(passkeys), CWT (CBOR Web Token, RFC 8392), мобильных водительских
+удостоверений mDoc (ISO 18013-5) и токенов OAuth с привязкой DPoP. Поля
+`CoseHeaders` приватны; конструируйте заголовки через `CoseHeaders.new(alg)`
+и прикрепляйте опциональный идентификатор ключа с помощью `.with_kid(kid_bytes)`.
 
-### Sign1 (один подписант) {#sign1-single-signer}
+### Sign1 (один подписывающий) {#sign1-single-signer}
 
 ```verum
-let wire = cose.sign1(
-    &CoseHeaders { alg: CoseAlg.EdDSA, kid: Some(id_bytes) },
-    payload, external_aad, &CoseKey.Ed25519Seeded(sk),
-)?;
-
-// Проверка на противоположной стороне.
-let payload = cose.verify_sign1(
-    &wire, external_aad, &CoseKey.Ed25519Verify(pk),
-)?;
+fn roundtrip_sign1(
+    sk: Ed25519Seed,
+    pk: Ed25519PublicKey,
+    id_bytes: List<Byte>,
+    payload: &[Byte],
+    external_aad: &[Byte],
+) -> Result<List<Byte>, CoseError> {
+    let headers = CoseHeaders.new(CoseAlg.EdDSA).with_kid(id_bytes);
+    let wire = sign1(&headers, payload, external_aad, &CoseKey.Ed25519Seeded(sk))?;
+    verify_sign1(wire.as_slice(), external_aad, &CoseKey.Ed25519Verify(pk))
+}
 ```
 
 ### Mac0 (MAC для одного получателя) {#mac0-single-recipient-mac}
 
 ```verum
-let wire = cose.mac0(
-    &CoseHeaders { alg: CoseAlg.HS256, kid: None },
-    payload, external_aad, &key,
-)?;
-
-let payload = cose.verify_mac0(&wire, external_aad, &key)?;
+fn roundtrip_mac0(
+    key: &CoseKey,
+    payload: &[Byte],
+    external_aad: &[Byte],
+) -> Result<List<Byte>, CoseError> {
+    let headers = CoseHeaders.new(CoseAlg.HS256);
+    let wire = mac0(&headers, payload, external_aad, key)?;
+    verify_mac0(wire.as_slice(), external_aad, key)
+}
 ```
 
-### Формат передачи {#wire-layout}
+### Сетевой формат {#wire-layout}
 
-```
+```text
 COSE_Sign1 = [protected, {}, payload, signature]
 Sig_structure = ["Signature1", protected, external_aad, payload]
 
@@ -123,127 +155,148 @@ COSE_Mac0 = [protected, {}, payload, tag]
 MAC_structure = ["MAC0", protected, external_aad, payload]
 ```
 
-Защищённые заголовки ({1: alg, [4: kid]}) сериализуются через
-`cbor.encode_canonical`, чтобы проверяющий и подписывающий получали побайтово идентичные
-входные данные независимо от порядка вставки ключей в отображение CBOR.
+Защищённые заголовки (`{1: alg, [4: kid]}`) сериализуются через
+`core.encoding.cbor.encode_canonical`, благодаря чему проверяющий и
+подписывающий получают побайтово идентичные входные данные независимо от
+порядка вставки ключей в CBOR-карту.
 
 ## `otp` — HOTP + TOTP (RFC 4226 / 6238) {#otp-hotp-totp-rfc-4226-6238}
 
 ```verum
 mount core.security.otp.{
-    OtpHash, hotp, totp, totp_verify,
+    OtpHash, OtpError, hotp, totp, totp_verify,
     generate_secret, provisioning_uri,
-    DEFAULT_STEP_SEC, DEFAULT_DIGITS,
+    DEFAULT_STEP_SEC, DEFAULT_DIGITS, MIN_SECRET_BYTES,
+    DEFAULT_SECRET_BYTES, MAX_TOTP_WINDOW,
 };
 ```
 
-### Генерация + проверка {#generate-verify}
+### Генерация и проверка {#generate-verify}
+
+`totp` и `totp_verify` принимают секунды эпохи Unix как `UInt64` (а не
+`Instant.now()`). При `step_sec == 0` возвращается `OtpError.InvalidStep`, а
+`totp_verify` отклоняет отрицательные окна рассинхронизации и окна свыше
+`MAX_TOTP_WINDOW` (`100` шагов).
 
 ```verum
-// Общий секрет длиной 32 байта.
-let secret = otp.generate_secret(otp.DEFAULT_SECRET_BYTES);
+fn demo_totp(now_unix: UInt64) -> Result<Bool, OtpError> {
+    // 32-байтовый общий секрет CSPRNG (ограничен снизу до >= MIN_SECRET_BYTES = 20)
+    let secret = generate_secret(DEFAULT_SECRET_BYTES);
 
-// Классический шаг 30 с, 6-значный код, SHA-256 (рекомендуется вместо SHA-1).
-let code = otp.totp(
-    secret.as_slice(), Instant.now(),
-    otp.DEFAULT_STEP_SEC, otp.DEFAULT_DIGITS, &OtpHash.Sha256,
-)?;
+    // Шаг 30 секунд, 6-значный код, HMAC-SHA-256 (рекомендуется вместо SHA-1)
+    let code = totp(
+        secret.as_slice(), now_unix,
+        DEFAULT_STEP_SEC, DEFAULT_DIGITS, &OtpHash.Sha256,
+    )?;
 
-// Проверка с допуском расхождения часов ±1 шаг.
-let ok = otp.totp_verify(
-    secret.as_slice(), &candidate, Instant.now(),
-    otp.DEFAULT_STEP_SEC, otp.DEFAULT_DIGITS, &OtpHash.Sha256, 1,
-);
+    // Проверка с допуском рассинхронизации часов ±1 шаг (сравнение за постоянное время)
+    let ok = totp_verify(
+        secret.as_slice(), &code, now_unix,
+        DEFAULT_STEP_SEC, DEFAULT_DIGITS, &OtpHash.Sha256, 1,
+    );
+    Result.Ok(ok)
+}
 ```
 
-Проверка использует `constant_time_eq` — время при неверном коде
-неотличимо от времени при верном коде.
-
-### QR-код для регистрации {#enrollment-qr}
+### QR-код регистрации {#enrollment-qr}
 
 ```verum
-let uri = otp.provisioning_uri(
+let uri = provisioning_uri(
     &Text.from("ACME:alice@example.com"),
     &Text.from("ACME"),
     secret.as_slice(),
-    otp.DEFAULT_DIGITS, otp.DEFAULT_STEP_SEC, &OtpHash.Sha256,
+    DEFAULT_DIGITS, DEFAULT_STEP_SEC, &OtpHash.Sha256,
 );
-// otpauth://totp/ACME:alice@example.com?secret=BASE32&issuer=ACME&...
+// otpauth://totp/ACME:alice@example.com?secret=BASE32&issuer=ACME&algorithm=SHA256&digits=6&period=30
 ```
 
-Google Authenticator / Authy / FreeOTP / 1Password считывают этот
-URI напрямую при сканировании QR-кода.
-
-### Равномерность цифр {#digit-uniformity}
-
-`generate_numeric(digits)` использует отбрасывающую выборку (rejection sampling) поверх 32-битного
-равномерного распределения, чтобы исключить смещение по модулю — каждая цифра на каждой
-позиции равновероятна даже для алфавитов с мощностью, не являющейся степенью 10.
+Google Authenticator, Authy, FreeOTP и 1Password считывают этот URI напрямую
+при сканировании QR-кода. Вариант `OtpHash.Sha1` доступен для совместимости с
+устаревшими аутентификаторами наряду с `OtpHash.Sha256` и `OtpHash.Sha512`.
 
 ## `password_hash` — модульный формат PHC {#passwordhash-phc-modular-format}
 
-Протокол `PasswordHasher` предоставляет `hash` и `verify`. Выбирайте
-реализацию явно. Строка PHC хранит идентификатор алгоритма,
-параметры, соль и тег.
+Протокол `PasswordHasher` предоставляет методы
+`hash(&self, password: &[Byte]) -> Result<Text, PasswordHashError>` и
+`verify(&self, password: &[Byte], phc_hash: &Text) -> Result<Bool, PasswordHashError>`.
+Каждая строка PHC содержит идентификатор алгоритма, проверенные параметры, соль
+и тег, а проверка сравнивает теги за постоянное время.
 
 ### Поддержка Argon2id {#argon2id-support}
 
-**Verum не может вычислять или проверять хеши Argon2id.** Библиотека предоставляет
-`Argon2idHasher` и валидирует его конфигурацию. Функция выведения
-возвращает `PasswordHashError.UnsupportedBackend` для корректных входных данных.
-Поэтому создание хешера или валидация профиля ничего не говорят о
-доступности алгоритма выведения. Рассматривайте эту ошибку как
-недоступную операцию. Несовпадение пароля вернуло бы `Result.Ok(false)`.
+Реализация **Argon2id** (версия `0x13`) по RFC 9106 на чистом Verum поверх
+BLAKE2b (RFC 7693) находится в `core.security.kdf.argon2` и реэкспортируется
+модулем `core.security.password_hash` (`Argon2idHasher`, `Argon2idProfile`,
+`Argon2idParams`, `params_from_profile`, `validate_params`,
+`ARGON2_OWASP_MIN_MEMORY_KIB`, `ARGON2_OWASP_MIN_TIME`). Для сырого вывода
+ключа с опциональным секретом (pepper) и ассоциированными данными вызывайте
+`core.security.kdf.argon2.derive_raw`.
 
-`Argon2idHasher.from_profile` проверяет следующие параметры.
+```verum
+mount core.security.password_hash.{
+    Argon2idHasher, Argon2idProfile, PasswordHasher, PasswordHashError,
+};
+
+fn store_and_check(password: &[Byte]) -> Result<Bool, PasswordHashError> {
+    // Значения по умолчанию OWASP Sensitive: 19 456 КиБ, 2 итерации, 1 полоса, соль 16 Б, тег 32 Б
+    let hasher = Argon2idHasher.owasp_sensitive();
+    let phc: Text = hasher.hash(password)?;
+    // "$argon2id$v=19$m=19456,t=2,p=1$<salt_b64u>$<tag_b64u>"
+
+    hasher.verify(password, &phc)
+}
+```
+
+`Argon2idHasher.from_profile(profile)` проверяет параметры профиля на
+соответствие минимальным требованиям OWASP и создаёт хешер с 16-байтовой
+солью из CSPRNG и 32-байтовым тегом:
 
 | Профиль | Память (КиБ) | Итерации | Параллелизм |
 | --- | ---: | ---: | ---: |
-| `Sensitive` | 19,456 | 2 | 1 |
-| `Interactive` | 65,536 | 3 | 4 |
-| `Paranoid` | 262,144 | 8 | 1 |
+| `Argon2idProfile.Sensitive` | 19 456 | 2 | 1 |
+| `Argon2idProfile.Interactive` | 65 536 | 3 | 4 |
+| `Argon2idProfile.Paranoid` | 262 144 | 8 | 1 |
 
-Профиль `Custom` принимает `memory_kib`, `iterations` и `parallelism`.
-Валидатор принимает от 12,288 до 4,194,304 КиБ памяти, от 2 до 2,147,483,647
-итераций и от 1 до 64 линий (lanes). Память также должна составлять не менее 8 КиБ на
-линию. Значения вне диапазона приводят к `PasswordHashError.WeakParameters`.
-Некорректно сформированная строка PHC может завершиться ошибкой при разборе ещё до запуска выведения.
+`Argon2idProfile.Custom { memory_kib, iterations, parallelism }` (или
+`Argon2idProfile.custom(memory_kib, iterations, parallelism)`) проверяется по
+тем же границам: память `12_288..=4_194_304` КиБ, итерации
+`2..=2_147_483_647`, полосы `1..=64` и `memory_kib >= 8 * parallelism`. Значения
+вне допустимого диапазона возвращают `PasswordHashError.WeakParameters`. См.
+[`core.security.kdf`](/ru/docs/stdlib/security/kdf) для описания `derive_raw` и
+полного списка констант параметров.
 
 ### `Pbkdf2Sha256Hasher` {#pbkdf2sha256hasher}
 
 ```verum
 mount core.security.password_hash.{
     Pbkdf2Sha256Hasher, PasswordHasher, PasswordHashError,
-    DEFAULT_PBKDF2_ITERATIONS, MIN_PBKDF2_ITERATIONS,
+    DEFAULT_PBKDF2_ITERATIONS, MIN_PBKDF2_ITERATIONS, MAX_PBKDF2_ITERATIONS,
 };
+
+fn pbkdf2_roundtrip(password_bytes: &[Byte]) -> Result<Bool, PasswordHashError> {
+    let hasher = Pbkdf2Sha256Hasher.with_defaults()
+        .with_iterations(600_000_u32);
+
+    let phc: Text = hasher.hash(password_bytes)?;
+    // "$pbkdf2-sha256$i=600000$<salt_b64u>$<hash_b64u>"
+
+    hasher.verify(password_bytes, &phc)
+}
 ```
 
-```verum
-let hasher = Pbkdf2Sha256Hasher.with_defaults()
-    .with_iterations(600_000);   // NIST SP 800-63B 2024
+| Ограничение | Предел | Действие при выходе за диапазон |
+| ----- | ----- | -------------------- |
+| Минимум итераций | `MIN_PBKDF2_ITERATIONS` = `100_000_u32` | `PasswordHashError.WeakParameters` |
+| Максимум итераций | `MAX_PBKDF2_ITERATIONS` = `10_000_000_u32` | `PasswordHashError.WeakParameters` |
+| Байты соли | `>= 8` (по умолчанию `DEFAULT_SALT_BYTES = 16`) | `PasswordHashError.WeakParameters` |
+| Байты результата | `>= 16` (по умолчанию `DEFAULT_OUTPUT_BYTES = 32`) | `PasswordHashError.WeakParameters` |
 
-let phc: Text = hasher.hash(password_bytes)?;
-// "$pbkdf2-sha256$i=600000$<salt_b64u>$<hash_b64u>"
+`Argon2idHasher` и `Pbkdf2Sha256Hasher` никогда не понижают стойкость и не
+переключают алгоритмы молча: попытка проверить строку `$pbkdf2-sha256$...` с
+помощью `Argon2idHasher` (или наоборот) возвращает
+`PasswordHashError.UnsupportedBackend`.
 
-let ok = hasher.verify(password_bytes, &phc)?;
-```
-
-| Ограничение | Нижний/верхний порог | Действие при выходе за предел |
-| ----------- | ------------------- | ----------------------------- |
-| Итерации | `MIN_PBKDF2_ITERATIONS` = 100,000 | `WeakParameters` |
-| Байты соли | 8 | `WeakParameters` |
-| Байты вывода | 16 | `WeakParameters` |
-| Потолок итераций | `MAX_PBKDF2_ITERATIONS` = 10,000,000 | `WeakParameters` |
-
-Явный выбор `Pbkdf2Sha256Hasher` использует реализацию PBKDF2.
-Операция Argon2id никогда не переключается на другой алгоритм при ошибке.
-
-Любая конфигурация ниже минимального порога отклоняется на этапе хеширования — без
-тихого отката. Строка PHC несёт в себе все параметры, поэтому
-для проверки не требуется знание по стороннему каналу о том, с какими настройками
-был создан хешер.
-
-## `token` — токены сессии / CSRF / OTP {#token-session-csrf-otp-tokens}
+## `token` — токены сессий, CSRF и числовые коды подтверждения {#token-session-csrf-numeric-verification-tokens}
 
 ```verum
 mount core.security.token.{
@@ -251,49 +304,52 @@ mount core.security.token.{
     compare_tokens, compare_token_bytes,
     MIN_TOKEN_BYTES, DEFAULT_TOKEN_BYTES,
 };
+
+// Значение по умолчанию OWASP — URL-безопасный Base64, 256 бит энтропии (32 байта)
+let session = generate_urlsafe(DEFAULT_TOKEN_BYTES);
+
+// Шестнадцатеричный токен в нижнем регистре (128 бит энтропии = 16 байт)
+let api_key = generate_hex(16);
+
+// Равномерный десятичный код подтверждения (отклоняющая выборка без смещения modulo)
+let email_code = generate_numeric(6);
+
+// Сравнение за постоянное время
+let ok = compare_tokens(&incoming, &stored_in_db);
 ```
 
-```verum
-// Значение по умолчанию OWASP — URL-безопасный base64, энтропия 256 бит.
-let session = token.generate_urlsafe(DEFAULT_TOKEN_BYTES);
+Все конструкторы запрашивают случайные данные из `core.random.secure` (CSPRNG).
+`MIN_TOKEN_BYTES = 16` повышает запросы слишком короткой длины как минимум до
+128 бит энтропии. `generate_numeric(digits)` использует отклоняющую выборку
+(rejection sampling) поверх равномерного 32-битного числа, благодаря чему каждая
+десятичная цифра в каждой позиции равновероятна без смещения от взятия остатка.
 
-// Шестнадцатеричный формат удобнее для журналов.
-let api_key = token.generate_hex(16);
-
-// Проверка за время, не зависящее от совпадения начальных байтов.
-let ok = token.compare_tokens(&incoming, &stored_in_db);
-```
-
-Все конструкторы проходят через `fill_secure` (CSPRNG); откат к
-слабому ГПСЧ отсутствует. `MIN_TOKEN_BYTES = 16` поднимает любой случайный
-запрос короткого токена до 128-битной энтропии.
-
-## `hpke` — Гибридное шифрование с открытым ключом (RFC 9180) {#hpke-hybrid-public-key-encryption-rfc-9180}
+## `hpke` — гибридное шифрование с открытым ключом (RFC 9180) {#hpke-hybrid-public-key-encryption-rfc-9180}
 
 ```verum
 mount core.security.hpke.{
     setup_base_s, setup_base_r,
-    SenderContext, ReceiverContext, Encapsulation,
+    SenderContext, ReceiverContext, Encapsulation, HpkeError,
 };
 ```
 
-Реализация с одним набором алгоритмов — общий профиль HPKE, который
-поддерживает каждое развёртывание:
+Однонаборная реализация — распространённый профиль HPKE, поддерживаемый всеми
+развёртываниями:
 
 | Роль | ID | Значение |
-| ---- | -- | -------- |
-| KEM | 0x0020 | DHKEM(X25519, HKDF-SHA256) |
-| KDF | 0x0001 | HKDF-SHA256 |
-| AEAD | 0x0003 | ChaCha20-Poly1305 |
-| Режим | 0 | Base |
+| ---- | -- | ----- |
+| KEM | `0x0020` | DHKEM(X25519, HKDF-SHA256) |
+| KDF | `0x0001` | HKDF-SHA256 |
+| AEAD | `0x0003` | ChaCha20-Poly1305 |
+| Режим | `0` | Base |
 
-Используется в ECH (Encrypted ClientHello, TLS 1.3), протоколе обмена сообщениями MLS,
-Privacy Pass, Oblivious DoH.
+Используется в ECH (Encrypted ClientHello, TLS 1.3), MLS-сообщениях,
+Privacy Pass и Oblivious DoH.
 
 ### Отправитель {#sender}
 
 ```verum
-let (enc, mut ctx) = hpke.setup_base_s(&recipient_pk, info)?;
+let (enc, mut ctx) = setup_base_s(&recipient_pk, info)?;
 let ct1 = ctx.seal(aad, pt1)?;
 let ct2 = ctx.seal(aad, pt2)?;
 let exported = ctx.export(b"binder", 32)?;
@@ -302,19 +358,20 @@ let exported = ctx.export(b"binder", 32)?;
 ### Получатель {#receiver}
 
 ```verum
-let mut ctx = hpke.setup_base_r(&enc, &our_sk, info)?;
+let mut ctx = setup_base_r(&enc, &our_sk, info)?;
 let pt1 = ctx.open(aad, &ct1)?;
 let pt2 = ctx.open(aad, &ct2)?;
 ```
 
-Порядковые номера монотонно возрастают; переполнение является фатальной ошибкой
+Порядковые номера монотонно возрастают; переполнение с переносом фатально
 согласно RFC 9180 §5.2. Открытый текст никогда не раскрывается при ошибке
-расшифрования AEAD (`open`).
+расшифровки AEAD.
 
-## `merkle` — Двоичное дерево Меркла (RFC 6962 §2.1) {#merkle-binary-merkle-tree-rfc-6962-2-1}
+## `merkle` — двоичное дерево Меркла (RFC 6962 §2.1) {#merkle-binary-merkle-tree-rfc-6962-2-1}
 
-Каждый лист фиксирует свои исходные байты и позицию. Проверяющий использует
-аутентифицированный корень и размер дерева для проверки доказательства включения.
+Каждый лист связывается обязательством со своими исходными байтами и позицией.
+Проверяющий использует аутентифицированный корень и размер дерева для проверки
+доказательства включения.
 
 ```verum
 mount core.security.merkle.{MerkleError, MerkleTree, verify_inclusion_proof};
@@ -326,115 +383,126 @@ fn check_leaf(leaves: &List<List<Byte>>, index: Int, leaf: &[Byte]) -> Result<Bo
 }
 ```
 
-Для передачи доказательства вызовите `proof.into_siblings()`. Результат содержит
-32-байтовые сестринские хеши SHA-256 в порядке от листа к корню. Восстановите доказательство
-с помощью `InclusionProof.from_siblings(siblings)` и проверьте его по
-аутентифицированному корню, размеру дерева, индексу листа и исходным байтам листа.
-Лишний или отсутствующий сестринский узел приводит к провалу проверки.
+Чтобы передать доказательство, вызовите `proof.into_siblings()`. Результат
+содержит 32-байтовые сестринские хеши SHA-256 в порядке от листа к корню.
+Восстановите доказательство через `InclusionProof.from_siblings(siblings)` и
+проверьте его по аутентифицированному корню, размеру дерева, индексу листа и
+исходным байтам листа. Лишний или отсутствующий сестринский узел приводит к
+отказу проверки.
 
-Для журнала, работающего только в режиме добавления, `core.security.transparency_log.consistency_proof`
-формирует путь между двумя размерами префиксов, включая исторический заголовок.
-`verify_consistency` проверяет этот путь по обоим переданным заголовкам дерева.
-Функция отклоняет некорректную длину хешей, изменённые корни для непустых префиксов
-и лишние сестринские узлы. Проверяйте подпись каждого заголовка по ожидаемому
+Для журнала только с добавлением (append-only) функция
+`core.security.transparency_log.consistency_proof` строит путь между двумя
+размерами префикса, включая исторический заголовок дерева.
+`verify_consistency` проверяет этот путь по обоим переданным заголовкам. Она
+отклоняет некорректные длины хешей, изменившиеся корни для непустых префиксов
+и лишние сестринские узлы. Проверьте подпись каждого заголовка по ожидаемому
 ключу оператора, прежде чем доверять ему. [RFC 9162, доказательства согласованности Меркла](https://www.rfc-editor.org/rfc/rfc9162.html#section-2.1.4)
 
-### Хеширование с разделением доменов {#domain-separated-hashing}
+### Доменно-разделённое хеширование {#domain-separated-hashing}
 
 ```
 leaf_hash(x)    = SHA-256(0x00 || x)
 node_hash(l, r) = SHA-256(0x01 || l || r)
 ```
 
-Префиксные байты 0x00 / 0x01 предотвращают коллизии второго прообраза
-между листьями и внутренними узлами (Halevi–Krawczyk, 1997).
+Байты-префиксы 0x00 / 0x01 предотвращают коллизии второго прообраза между
+листьями и внутренними узлами (Halevi-Krawczyk, 1997).
 
-Для записей Rekor v1 `core.security.sigstore.entry_id.RekorEntryId.parse`
-принимает 64-символьный шестнадцатеричный хеш листа с необязательным 16-символьным шестнадцатеричным
-префиксом идентификатора дерева. Его метод `decode_body` возвращает декодированные байты, если их хеш
-листа совпадает. Чтобы подтвердить включение, проверьте путь аудита по
-аутентифицированной контрольной точке.
+Для записей Rekor v1 метод `core.security.sigstore.entry_id.RekorEntryId.parse`
+принимает 64-символьный шестнадцатеричный хеш листа с опциональным
+16-символьным шестнадцатеричным префиксом идентификатора дерева. Его метод
+`decode_body` возвращает декодированные байты, если совпадает их хеш листа.
+Чтобы подтвердить включение, проверьте путь аудита по аутентифицированной
+контрольной точке (checkpoint).
 
 ### Обработка нечётного числа листьев {#odd-leaf-handling}
 
-Когда на уровне нечётное число элементов, последний элемент
-переносится без изменений на следующий уровень — это соответствует RFC 6962 и
-исключает коллизию дублирования семейства Bitcoin (CVE-2012-2459),
-при которой два разных дерева могли хешироваться в один и тот же корень.
+Когда на уровне нечётное число элементов, последний элемент переносится на
+следующий уровень без изменений — это соответствует RFC 6962 и устраняет
+коллизию дублирования семейства Bitcoin (CVE-2012-2459), при которой два
+различных дерева могли давать один и тот же корневой хеш.
 
 ## Ответы Sigstore {#sigstore-responses}
 
 `core.security.sigstore.fulcio.parse_signing_cert_response` принимает срез
-байтов, содержащий ответ Fulcio v2. Она принимает один встроенный (embedded) или отдельный (detached)
-вариант SCT и возвращает каждый PEM-сертификат в формате DER в исходном порядке.
-Отдельный вариант также возвращает декодированные байты `signedCertificateTimestamp`
-в `scts_raw`. Встроенные временные метки остаются внутри сертификата. Парсер
-проверяет ограничение 256 КиБ, кодировку UTF-8, дублирующиеся ключи JSON, а также метку и количество
-блоков PEM в каждом элементе массива. `P256PublicKey` предоставляет свою кодировку SEC 1 через
-`into_bytes()`. Вспомогательные функции открытого ключа Fulcio и доказательства владения возвращают
-`Result`, чтобы вызывающий код мог распространить ошибку операции с ключом P-256.
+байтов, содержащий ответ Fulcio v2. Она принимает один встроенный (embedded)
+или отсоединённый (detached) вариант SCT и возвращает каждый PEM-сертификат в
+виде DER в переданном порядке. Отсоединённый вариант также возвращает
+декодированные байты `signedCertificateTimestamp` в `scts_raw`. Встроенные
+метки времени остаются в сертификате. Парсер проверяет ограничение в 256 КиБ,
+UTF-8, дублирующиеся ключи JSON, а также метку и число блоков PEM в каждом
+элементе массива. `P256PublicKey` предоставляет свою кодировку SEC 1 через
+`into_bytes()`. Вспомогательные функции открытого ключа и доказательства
+владения (proof-of-possession) Fulcio возвращают `Result`, чтобы вызывающий код
+мог распространить ошибку операции с ключом P-256.
 
 `core.security.sigstore.rekor.parse_log_entry_response` принимает список байтов,
-содержащий одну запись Rekor v1. Она проверяет UUID по точному
-декодированному телу и сохраняет исходное тело Base64 и подписанную временную метку записи (SET).
-Функция декодирует hashedrekord 0.0.1, intoto 0.0.2 и dsse 0.0.1. Другие типы
-и версии сохраняют свой исходный JSON в `EntryBody.Raw`. Разобранный дайджест
-предоставляет алгоритм и шестнадцатеричную строку через `algorithm()` и `hex()`.
-`EntryBody` реализует `PartialEq`. Его вариант `Raw` сравнивает сохранённый
-JSON структурно.
+содержащий одну запись Rekor v1. Она сверяет UUID с точным декодированным
+телом и сохраняет исходное тело в Base64 и подписанную метку времени записи
+(SET). Декодируются типы `hashedrekord` 0.0.1, `intoto` 0.0.2 и `dsse` 0.0.1.
+Другие виды и версии сохраняют свой исходный JSON в `EntryBody.Raw`.
+Разобранный дайджест предоставляет алгоритм и шестнадцатеричную строку через
+`algorithm()` и `hex()`. `EntryBody` реализует `PartialEq`. Его вариант `Raw`
+сравнивает сохранённый JSON структурно.
 
-`core.security.sigstore.rekor.verify_inclusion_proof` проверяет членство по
-локальному индексу шарда в доказательстве. Запись также содержит подписанный виртуальный
-индекс в журнале. Аутентифицируйте контрольную точку и SET, чтобы использовать результат как
-подписанное свидетельство журнала.
+`core.security.sigstore.rekor.verify_inclusion_proof` проверяет принадлежность
+по локальному для шарда индексу доказательства. Запись также несёт свой
+подписанный виртуальный индекс в журнале. Аутентифицируйте контрольную точку
+и SET, чтобы использовать результат в качестве подписанного свидетельства
+журнала.
 
 `TrustedCheckpoint.new(log_id_hex, first_log_index, tree_size, root_hash)`
-создаёт контрольную точку Rekor из аутентифицированных метаданных шарда. Нешардированный
-журнал начинается с нуля. Доказательство в позиции 2 в шарде, начинающемся с 1000, должно
-сопровождать подписанную запись с индексом 1002. Проверяющий требует совпадения журнала,
-размера дерева и корня, проверяет подписанную временную метку записи и пересчитывает
-путь Меркла. Недопустимые хеши и непредставимые диапазоны индексов возвращают `None`.
+конструирует контрольную точку Rekor из аутентифицированных метаданных шарда.
+Нешардированный журнал начинается с нуля. Доказательство на позиции 2 в шарде,
+начинающемся с 1000, должно сопровождать подписанную запись с индексом 1002.
+Верификатор требует тот же журнал, размер дерева и корень, проверяет
+подписанную метку времени записи и пересчитывает путь Меркла. Недопустимые
+хеши и непредставимые диапазоны индексов возвращают `None`.
 
-`IdentityMatcher.matches(subject)` проверяет точное совпадение субъекта, шаблон glob или домен.
-Символ `?` в шаблоне glob соответствует одному скалярному значению Unicode. Домен соответствует хосту URI
-субъекта HTTP или HTTPS либо домену субъекта электронной почты. Информация о пользователе в URL,
-пути, параметры запроса и фрагменты не определяют хост. Текущее расширение издателя OIDC в Fulcio
-кодирует одну строку DER UTF8String. Если сертификат
-также содержит устаревшее расширение издателя, их тексты должны совпадать.
+`IdentityMatcher.matches(subject)` проверяет точное совпадение субъекта, шаблон
+glob или домен. Символ `?` в шаблоне glob соответствует одному скаляру Unicode.
+Домен сопоставляется с именем хоста URI субъекта HTTP или HTTPS либо с доменом
+субъекта электронной почты. Сведения о пользователе в URL, пути, параметры
+запроса и фрагменты не задают имя хоста. Текущее расширение издателя OIDC в
+Fulcio кодирует одну строку DER UTF8String. Если сертификат также несёт
+устаревшее расширение издателя, их текст должен совпадать.
 
-Входные данные проверяющего создаются с помощью `ExpectedIdentity.new(issuer, matcher)` и
+Создавайте входные данные верификатора с помощью
+`ExpectedIdentity.new(issuer, matcher)` и
 `SigstoreTrustRoot.new(fulcio_store, rekor_instances, checkpoints, ct_log_keys)`.
 `RekorClientConfig.new(base_url, public_key, log_id_hex)` принимает ключ P-256
 и идентификатор журнала из доверенных метаданных вызывающей стороны и проверяет
-32-байтовую кодировку идентификатора. Идентификатор журнала и SET используют точные записанные байты.
+32-байтовую кодировку идентификатора. Идентификатор журнала и SET используют
+точные зафиксированные байты.
 
-Разобранный `X509Certificate` предоставляет доступ к исходным байтам через неизменяемые
-срезы. `der_bytes()` возвращает весь сертификат целиком, `tbs_der_bytes()`
-возвращает полный TBSCertificate в кодировке DER, который подписал издатель, а
-`signature_bytes()` возвращает октеты подписи после счётчика неиспользуемых битов BIT STRING.
-Каждый срез заимствует свой сертификат. Проверяющие могут сравнивать
-или хешировать исходные байты без повторного кодирования сертификата.
+Разобранный `X509Certificate` предоставляет исходные байты через неизменяемые
+срезы. `der_bytes()` возвращает весь сертификат, `tbs_der_bytes()` возвращает
+полный DER-кодированный `TBSCertificate`, подписанный издателем, а
+`signature_bytes()` возвращает октеты подписи после счётчика неиспользуемых бит
+в `BIT STRING`. Каждый срез заимствует свой сертификат. Верификаторы могут
+сравнивать или хешировать исходные байты без повторного кодирования
+сертификата.
 
-`validate_chain` принимает сначала сертификат конечного субъекта, затем любые
+`validate_chain` принимает сначала сертификат конечной сущности, затем
 промежуточные сертификаты и опционально якорь доверия. Пустой путь или путь,
 содержащий только доверенный якорь, возвращает `ChainError.EmptyChain`.
 `TrustStore.contains` сравнивает закодированное имя субъекта и открытый ключ.
-Неизвестный издатель, лист до начала окна действия и просроченный лист
-порождают различные ошибки.
+Неизвестный издатель, лист до начала периода действия и просроченный лист
+порождают отдельные ошибки.
 
-Ограничения DNS-имён используют поля разрешённых и исключённых поддеревьев `GeneralSubtrees`
-в сертификате. Сопоставление нечувствительно к регистру ASCII и учитывает
-границы меток. Исключённое поддерево также исключает своих потомков.
-Подписи сертификатов Ed25519 проверяются напрямую с помощью реализации RFC 8032
-на чистом Verum в `core.security.ecc.ed25519` (арифметика в поле GF(2^255 − 19)
-в стиле ref10 со строгой проверкой канонического кодирования и точек малого
-порядка) без каких-либо внешних библиотек и отдельных хостовых интринсиков.
+Ограничения DNS-имён используют разрешённые и исключённые поля
+`GeneralSubtrees` в сертификате. Сопоставление нечувствительно к регистру ASCII и
+учитывает границы меток. Исключённое поддерево также исключает своих потомков.
+Подписи сертификатов Ed25519 проверяются напрямую через реализацию RFC 8032 на
+чистом Verum в `core.security.ecc.ed25519` (арифметика в стиле ref10 над
+GF(2^255 − 19) со строгими проверками канонического кодирования и малого
+порядка) без внешней библиотеки или отдельного хост-интринсика.
 
 ## Дополнительное чтение {#further-reading}
 
-- [`hash`](/ru/docs/stdlib/hash) — базовые примитивы SHA / CRC /
+- [`hash`](/ru/docs/stdlib/hash) — базовые примитивы SHA / CRC и
   некриптографических отпечатков.
-- [`ecc`](/ru/docs/stdlib/security/ecc) — кривые Ed25519 / X25519 / P-256,
-  на которых строятся эти примитивы.
+- [`ecc`](/ru/docs/stdlib/security/ecc) — кривые Ed25519 / X25519 / P-256, на
+  которых строятся эти примитивы.
 - [encoding/cbor](/ru/docs/stdlib/encoding) + [encoding/jcs](/ru/docs/stdlib/encoding)
-  — уровни сериализации, поверх которых работают COSE и JSON с подписью JCS.
+  — уровни сериализации, поверх которых работают COSE и подписанный JCS JSON.

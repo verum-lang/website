@@ -1,39 +1,32 @@
 ---
 sidebar_position: 10
 title: "背压与过载丢弃"
-description: "三层背压模型（poll_ready / 有界通道 / 流量控制）。涵盖 ConcurrencyLimitLayer、RateLimitLayer、LoadShedLayer、AdaptiveConcurrencyLayer (Vegas)、CoDelLayer（驻留时间准入）以及租户感知的 WFQ。"
+description: "ConcurrencyLimitLayer、RateLimitLayer、LoadShedLayer、AdaptiveConcurrencyLayer（Vegas）、CoDelLayer（驻留时间准入）以及租户公平的 WfqLayer。"
+status: unverified
+status_detail: "ConcurrencyLimitLayer、RateLimitLayer、LoadShedLayer、CoDelLayer、WfqLayer 与 AdaptiveConcurrencyLayer 已在 core.net.weft.{backpressure, adaptive} 中实现；INVENTORY.md 中尚无单独的逐子模块一致性状态行。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "ed5dcd6d83f60e56"
+canonicalSha256: "f0d88d91b712ee5f"
 slug: "/zh/docs/stdlib/net/weft/backpressure"
 ---
 
-# `core.net.weft.backpressure` {#core-net-weft-backpressure}
+# `core.net.weft.backpressure` 与 `core.net.weft.adaptive` {#core-net-weft-backpressure-core-net-weft-adaptive}
 
-三层背压机制，每一层都不可隐藏，且均是类型化与显式的。
+Weft 沿三条轴强制实施显式、类型化的背压控制：
 
-源码：
+| 轴 | 层 | 机制 |
+| --- | --- | --- |
+| 1. 准入中间件 | `core.net.weft.{backpressure, adaptive}` | 通过信号量、CAS 令牌桶、Vegas 限流、CoDel 驻留门控或租户 WFQ 快速失败返回 `WeftError.Overloaded`（HTTP 503） |
+| 2. 服务就绪度与有界队列 | `core.net.weft.service`、`core.async` | `Service.poll_ready` / 仿射类型 `Permit` 以及有界通道 |
+| 3. 传输层流量控制 | `core.net.{tcp, http2, quic}` | TCP 接收窗口、HTTP/2 `WINDOW_UPDATE`、QUIC 流/连接信用额度 |
 
-- `core/net/weft/backpressure.vr` —— 固定限流层与 CoDel 驻留时间准入控制。
-- `core/net/weft/adaptive.vr` —— Vegas 自适应并发控制。
+`core.net.weft.backpressure` 与 `core.net.weft.adaptive` 中的所有层均为 `H: Handler`（满足 `H.Error: From<WeftError>`）实现了 `Layer<H>`。拒绝响应表现为 `WeftError.Overloaded`，其错误分类为 `WeftErrorCategory.ErrTransient`，并渲染为 HTTP `503 Service Unavailable`。
 
-## 三轴模型 {#three-axis-model}
+## `ConcurrencyLimitLayer` {#concurrencylimitlayer}
 
-| 轴 | 位置 | 机制 |
-|---|---|---|
-| 1. `Service.poll_ready` | 服务协议级别 | 返回 `Pending`（容量受限）或 `Err(Overloaded)`（拒绝）。 |
-| 2. 有界 Nursery 通道 | 任务间通信 | 当下游队列已满时阻塞生产者。 |
-| 3. 传输流量控制 | 线缆级别 | HTTP/2 `WINDOW_UPDATE`、HTTP/3 流信用、TCP 接收窗口。 |
-
-隐藏队列（无界 `mpsc`、即发即忘式急切派生）在构造上就**不可能**被引入 —— Verum 默认采用有界通道，且公开标准库中不提供无界变体。
-
-## 第一层：`ConcurrencyLimitLayer` {#layer-1-concurrencylimitlayer}
-
-将可用请求数限制为一个固定整数。
+使用 `core.sync.Semaphore` 对同时处于在途状态的 `handle` 调用实施硬上限：
 
 ```verum
-// 一个活跃信号量，而非存储的上限值：该层持有许可，
-// 因此在途计数即信号量自身的计数，无需额外状态与之保持同步。
 public type ConcurrencyLimitLayer is { permits: Shared<Semaphore> };
 
 implement ConcurrencyLimitLayer {
@@ -41,44 +34,30 @@ implement ConcurrencyLimitLayer {
 }
 ```
 
-行为：
+`ConcurrencyLimitHandler.handle` 调用非阻塞的 `permits.try_acquire_guard()`。当许可耗尽时，它会立即快速失败返回 `WeftError.Overloaded`，而不是无限期排队。当内部处理器完成执行时，信号量守卫会自动释放。
 
-- 跟踪当前可用计数。
-- 达到上限时 `poll_ready` 返回 `Pending`。
-- `call` 在分发前递增并在完成后递减。
+## `RateLimitLayer` {#ratelimitlayer}
 
-适用场景：保护具有已知并发上限的下游服务（例如连接池较小的数据库）。
-
-## 第一层：`RateLimitLayer` {#layer-1-ratelimitlayer}
-
-令牌桶限流器。
+在并发请求之间共享的无锁原子令牌桶限流器：
 
 ```verum
-// 没有 `RateConfig`。这两个数值作为构造函数参数传入，
-// 该层自身保存的仅是运行中的令牌桶。
 public type RateLimitLayer is { state: Shared<TokenBucket> };
 
 implement RateLimitLayer {
     public fn new(rate_per_sec: Int, burst: Int) -> RateLimitLayer;
+    public fn try_consume(&self) -> Bool;
 }
 ```
 
-行为：
+- 存储亚令牌储备（`tokens * 1000`），并使用 `MemoryOrdering.AcqRel` / `Acquire` 通过 CAS 循环补充令牌，使并发扣减在补充期间永不丢失。
+- 当 `try_consume()` 返回 `false` 时，`RateLimitHandler` 快速失败返回 `WeftError.Overloaded`。
+- 只要限流器在多个处理任务间共享，请优先选用 `RateLimitLayer`，而非单所有者 `&mut self` 的 `core.net.proxy.rate_limit.TokenBucket`。
 
-- 以每秒 `rps` 的速率补充令牌。
-- 将桶容量上限设为 `burst`。
-- 在令牌可用之前，`poll_ready` 返回 `Pending`。
-- `call` 消耗一个令牌。
+## `LoadShedLayer` {#loadshedlayer}
 
-`Pending` 语义意味着具有背压感知的客户端（或上游层）会将该限制视为排队而非拒绝。若要改为直接拒绝，请使用 `LoadShedLayer` 包装内层服务。
-
-## 第一层：`LoadShedLayer` {#layer-1-loadshedlayer}
-
-将来自内层的 `Pending` 立即转换为 `Err(Overloaded)`。
+在下游处理器返回的 HTTP `503` 响应上打上 `retry-after` 响应头（单位为秒）：
 
 ```verum
-// 非泛型，也不包装内层服务 —— 它是一个供调用栈查询的普通策略值，
-// 携带在触发丢弃时对外通告的 Retry-After 秒数。
 public type LoadShedLayer is { retry_after_seconds: Int };
 
 implement LoadShedLayer {
@@ -87,38 +66,28 @@ implement LoadShedLayer {
 }
 ```
 
-来自内层服务的 `poll_ready == Pending` 会立即转换为 `call(req) -> Err(Overloaded)`。框架的响应为 503 Service Unavailable，并将 `retry_after_seconds` 作为 `Retry-After` 响应头。
+## `AdaptiveConcurrencyLayer`（Vegas） {#adaptiveconcurrencylayer-vegas}
 
-适用场景：倾向于快速失败而非无限排队的边缘服务器。客户端在建议的延迟后重试，从而释放服务器，避免其持有过深的队列。
-
-## 第一层：`AdaptiveConcurrencyLayer`（Vegas） {#layer-1-adaptiveconcurrencylayer-vegas}
-
-移植自 Netflix concurrency-limits 算法（Vegas）。
+`core.net.weft.adaptive` 中基于 TCP Vegas 拥塞控制算法的自适应并发限制器：
 
 ```verum
 public type AdaptiveConcurrencyLayer is { /* 不透明 */ };
 
 implement AdaptiveConcurrencyLayer {
-    public fn vegas() -> AdaptiveConcurrencyLayer;
+    public fn vegas(initial: Int, min_limit: Int, max_limit: Int) -> AdaptiveConcurrencyLayer;
+    public fn default() -> AdaptiveConcurrencyLayer;
+    public fn current_limit(&self) -> Int;
+    public fn current_inflight(&self) -> Int;
 }
 ```
 
-行为：
+将观测到的最小 RTT 与当前 RTT 进行比较：当延迟上升（表明下游发生排队）时，将并发上限向 `min_limit` 收窄；当延迟维持在最小值附近时，将其向 `max_limit` 放宽。
 
-- 持续测量最小 RTT（`alpha`）与当前 RTT。
-- 若当前 RTT 相对于 `alpha` 上升 —— 表明下游出现队列积压 —— 则收窄并发上限。
-- 若当前 RTT 处于或低于 `alpha` —— 说明容量尚非瓶颈 —— 则放宽并发上限。
-- 上限以带阻尼的步长向上扩展至顶、向下收缩至底。
+## `CoDelLayer` — 驻留时间准入控制（RFC 8289） {#codellayer-sojourn-time-admission-rfc-8289}
 
-自调优：无需手动调整 `max`。在过载时倾向于拒绝而非排队的边缘场景中，可与 `LoadShedLayer` 配对使用。
-
-## 第一层：`CoDelLayer` —— 驻留时间准入 {#layer-1-codellayer-sojourn-time-admission}
-
-应用层 FQ-CoDel。
+应用层受控延迟（Controlled Delay）准入控制：
 
 ```verum
-// 没有 `CoDelConfig`，也没有 `min_concurrency` 下限。这两个可调参数
-// 直接置于该层上，位于运行状态旁边。
 public type CoDelLayer is {
     target_ms:   Int,
     interval_ms: Int,
@@ -126,87 +95,75 @@ public type CoDelLayer is {
 };
 
 implement CoDelLayer {
-    public fn new() -> CoDelLayer;      // 目标 5 ms，周期 100 ms
+    public fn new() -> CoDelLayer;      // 目标 5 ms，窗口间隔 100 ms
     public fn with_target_interval(target_ms: Int, interval_ms: Int) -> CoDelLayer;
+    public fn should_drop(&self, sojourn_ms: Int) -> Bool;
 }
 ```
 
-行为：
+- `CoDelHandler` 读取 `x-weft-submitted-at`（由 `core.net.weft.connection.serve_http1` 标记）以计算毫秒级的驻留时间。
+- 在每个滑动的 `interval_ms` 窗口内追踪观测到的最小驻留时间。当窗口最小值超过 `target_ms` 时，CoDel 进入丢弃模式，并按亚线性控制间隔 `interval_ms / sqrt(drop_count)` 使用 `WeftError.Overloaded` 拒绝请求，直到窗口最小值回落至 `target_ms` 或以下。
 
-- 读取监听器打标的 `x-weft-submitted-at` 请求头以计算每个请求的驻留时间。
-- 跟踪 p95 驻留时间。
-- 若 p95 连续 `interval_ms` 秒超过 `target_ms`，则将内层并发上限收窄 25 %。
-- 若 p95 在 `interval_ms` 内持续低于目标值，则放宽 25 %，直至达到内层允许的上限。
+## `WfqLayer` — 租户公平赤字轮询（Deficit Round-Robin） {#wfqlayer-tenant-fair-deficit-round-robin}
 
-适用场景：独立于内核级队列管理，在应用层保护应用程序免受缓冲膨胀（bufferbloat）影响。
+`WfqLayer` 在多租户之间提供 $O(1)$ 的赤字轮询准入控制：
 
-## 基于租户权重的准入控制 {#tenant-weighted-admission}
+- `WfqLayer.new()` 使用 `1000` µs 默认配额；`WfqLayer.with_quantum_us(quantum)` 配置正整数配额。
+- `register_tenant(name, weight)` 添加或更新租户的正权重，同时保留其累计赤字余额。
+- `admit(tenant, cost_us)` 记入 `quantum_us * weight`，若余额足以覆盖正的 `cost_us`，则在单次原子 CAS 更新中扣除 `cost_us` 并准入请求。非正数开销会被拒绝。
+- `WfqHandler` 读取 `x-weft-tenant`（默认为 `_default`；若未注册 `_default` 槽位，具有正开销的未注册租户直接放行）与 `x-weft-cost-us`（默认为 `quantum_us`），拒绝时返回 `WeftError.Overloaded`。
 
-`WfqLayer.with_quantum_us(quantum)` 创建一个准入控制器。`WfqLayer.new()` 的默认时间片（quantum）为 1,000 微秒。使用 `register_tenant(name, weight)` 注册正权重。更新权重会保留该租户已累积的信用额度。
+## 组合示例 {#composition-example}
 
-每次调用 `admit(tenant, cost_us)` 都会为该租户的信用额度增加 `quantum × weight`。如果余额足以支付正开销，控制器会扣除该开销并准入请求。否则会保留信用额度以供下次尝试。非正开销会被拒绝。当已注册默认租户时，未注册租户共享 `_default` 余额。若未配置默认租户，具有正开销的未注册租户请求会被直接准入。
+将每一层**按引用**（`&layer`）传给 `ServiceBuilder.layer`：
 
-处理器读取 `x-weft-tenant` 和 `x-weft-cost-us`。缺失租户时选择 `_default`。开销缺失或无法解析时选择配置的时间片。拒绝会向调用方返回 `WeftError.Overloaded`。
+```verum
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.backpressure.{WfqLayer, CoDelLayer, LoadShedLayer};
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+mount core.net.weft.handler.{Handler};
+mount core.net.weft.error.{WeftError};
 
-## 用于处理器事件循环的 `select biased` {#select-biased-for-handler-event-loop}
+fn wrap_edge<H: Handler<Error = WeftError>>(handler: H) {
+    let wfq = WfqLayer.new();
+    wfq.register_tenant("gold", 4);
+    wfq.register_tenant("_default", 1);
 
-供编写连接事件循环的处理器作者使用：
+    let codel = CoDelLayer.new();
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 256);
+    let shed = LoadShedLayer.with_retry_after(2);
+
+    // 入站执行顺序：shed -> vegas -> codel -> wfq -> handler。
+    let _svc = ServiceBuilder.new(handler)
+        .layer(&wfq)
+        .layer(&codel)
+        .layer(&vegas)
+        .layer(&shed)
+        .build();
+}
+```
+
+## 自定义处理循环中的 `select biased` {#select-biased-in-custom-handler-loops}
+
+编写带优先级的自定义事件循环时，`select biased` 按声明顺序轮询分支（普通的 `select` 为了公平性会随机选择就绪分支）：
 
 ```verum
 select biased {
     _ = shutdown_signal.await => return drain_and_stop(),
     req = high_priority_queue.recv().await => handle_critical(req).await,
     req = normal_queue.recv().await => handle(req).await,
-    req = low_priority_queue.recv().await => {
-        if admission_limit.try_acquire() {
-            handle(req).await
-        } else {
-            respond(503, "Retry-After: 5")
-        }
-    },
-    _ = timeout(100.millis()).await => continue,
+    _ = sleep_ms(100).await => continue,
 }
 ```
 
-`select biased` 按声明顺序检查分支；若不加 `biased`，运行时会随机打乱分支顺序以防止饥饿。需要显式优先级时使用 `biased`，需要公平性时使用普通的 `select`。
+## 已知限制 {#known-limitations}
 
-## 组合顺序 {#composition-order}
+- `LoadShedLayer` 尚未实现基于请求头的优先级感知过载丢弃（所有请求均被一视同仁）。
+- `WfqLayer` 尚未实现跨租户 SLA 抢占。
 
-典型的边缘服务器背压栈：
-
-```verum
-let svc = ServiceBuilder.new(handler)
-    .layer(WfqLayer.new())                       // 或 .with_quantum_us(n)
-    .layer(CoDelLayer.new())                     // 目标 5 ms，周期 100 ms
-    .layer(AdaptiveConcurrencyLayer.vegas(16, 4, 256))   // 初始/最小/最大
-    .layer(LoadShedLayer.default())              // 将 Pending 转换为 Err
-    .build();
-```
-
-由外向内：
-
-1. WFQ 在租户之间调度 —— 公平性门控。
-2. CoDel 在缓冲膨胀时收窄内层并发 —— 健康度门控。
-3. Vegas 自适应调整并发上限 —— 容量门控。
-4. LoadShed 将任何剩余的 `Pending` 转换为 503 —— 快速失败门控。
-
-## 过载丢弃策略 {#load-shedding-policy}
-
-当 `poll_ready() == Err(Overloaded)` 时，框架返回：
-
-- HTTP/1.1 / HTTP/2 / HTTP/3：`503 Service Unavailable`，附带 `Retry-After` 响应头（单位为秒）。
-- WebSocket：带有状态码 1013（Try Again Later）的 `Close` 帧。
-- Connect / gRPC：状态 `RESOURCE_EXHAUSTED` 以及等效的重试提示。
-
-`retry-after` 值取自触发失败的层所给出的提示，或回退到特定于层的默认常量。
-
-## 状态 {#status}
-
-- **实现**：ConcurrencyLimit、RateLimit、LoadShed、Vegas 自适应、CoDel、WFQ 已实现；跨租户 SLA 优先级划分尚未实现。
-- **一致性**：`backpressure_basic`、`adaptive_basic`、`codel_wfq_admission`、`slow_loris_pool_exhaustion` 测试均已通过。
-
-## 相关文档 {#related-documentation}
+## 另请参阅 {#see-also}
 
 - [Service / Layer / ServiceBuilder](./service)
-- [连接 —— HTTP/1.1 流水线](./connection)
+- [连接 —— HTTP/1.1 管线](./connection)
 - [错误模型](./error)
+- [`core.net.proxy`](/zh/docs/stdlib/proxy) —— 独立的限流器、熔断器与重试预算。

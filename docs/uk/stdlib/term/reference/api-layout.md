@@ -4,8 +4,10 @@ title: "Довідник API — розмітка"
 description: "Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout, адаптивна розмітка."
 locale: "uk"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "ad7094700fe21787"
+canonicalSha256: "44372f3b56c901c6"
 slug: "/uk/docs/stdlib/term/reference/api-layout"
+status: partial
+status_detail: "core-tests/term/layout/constraint має часткове покриття під інтерпретатором; набори тестів rect, flex та grid залишаються неперевіреними."
 ---
 
 # Довідник API — розмітка {#api-reference-layout}

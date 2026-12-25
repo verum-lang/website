@@ -5,14 +5,40 @@ description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — усі �
 status: partial
 locale: "uk"
 canonicalId: "stdlib/collections"
-canonicalSha256: "523ead1ba5c0afc6"
+canonicalSha256: "f4d3cc655e034a4e"
 slug: "/uk/docs/stdlib/collections"
 ---
 
 # `core.collections` — Списки, відображення, множини, двобічні черги {#core-collections-lists-maps-sets-deques}
 
-Семантично чесні структури даних. Ви взаємодієте з протоколом, а компілятор
-обирає реалізацію.
+Семантично чесні структури даних у двох кільцях залежностей у `core/rings.toml`:
+`collections.{list, map, set, slice}` розміщуються в **Кільці 0 (`primitive`)** (із автоматичним реекспортом `List`, `Map` і `Set` через `core.prelude`), тоді як парасольковий модуль `core.collections` і решта структур (двобічні черги, мультимножини, купи, B-дерева, кеші, ймовірнісні скетчі, префіксні дерева, графи, ліси неперетинних множин і зважене семплювання) розміщуються в **Кільці 2 (`data`)**.
+
+```verum
+mount core.collections.{Deque, BinaryHeap};
+
+fn main() {
+    // List, Map і Set доступні через core.prelude; інші структури монтуйте явно.
+    let mut queue: Deque<Int> = Deque.new();
+    queue.push_back(10);
+    queue.push_back(20);
+    assert_eq(queue.pop_front(), Maybe.Some(10));
+
+    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
+    assert_eq(heap.pop(), Maybe.Some(9));
+}
+```
+
+### Шпаргалка з монтування — кореневі реекспорти та підмодулі {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
+
+`core/collections/mod.vr` реекспортує основні контейнери та кілька скетчів на корені `core.collections`, тоді як спеціалізовані структури потрібно монтувати з їхнього визначального підмодуля:
+
+| Поверхня імпорту | Доступні елементи |
+|---|---|
+| `core.prelude` *(автоматично)* | `List`, `Map`, `Set` |
+| `mount core.collections.prelude.*;` | `List`, `list`, `Map`, `map`, `Set`, `set`, `Deque`, `deque`, `BinaryHeap`, `BTreeMap`, `BTreeSet` |
+| `mount core.collections.{...};` *(кореневі реекспорти)* | `List` (+ ітератори, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, ітератори, `map`), `Set` (+ ітератори, `set`), `Multiset` (+ ітератори), `Deque` (+ ітератори, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ записи, ітератори, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`*_PRECISION`, `CountMinSketch`/`CountMinError`, константи `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
+| **Потрібне монтування підмодуля** *(не реекспортується на корені)* | `core.collections.lru.LruCache`, `core.collections.reservoir.Reservoir`, `core.collections.trie.Trie`, `core.collections.graph.{Edge, UEdge}`, `core.collections.adjacency_list.AdjacencyList`, `core.collections.toposort.{TopoGraph, TopoError}`, `core.collections.union_find.{UnionFindInt, UnionFind}`, `core.collections.alias_sampler.{AliasSampler, AliasError}` |
 
 ## Статус модулів {#module-status}
 
@@ -42,7 +68,7 @@ slug: "/uk/docs/stdlib/collections"
 |---|---|
 | **complete** | Усе, що вимагає **stable**, плюс рівень покриття, заданий реєстром відповідності як найвища оцінка: алгебраїчні закони зафіксовані тестами властивостей, перевірена міжмодульна інтеграція зі стандартною бібліотекою, а зауваження аудиту модуля усунуті або маршрутизовані. Завершення також вимагає наскрізних перевірок як в інтерпретаторі, так і в нативному бекенді AOT; сам статус **stable** цього не гарантує. |
 | **stable** | Покритий набір тестів проходить в інтерпретаторі. Нативне покриття має зазначатися окремо; цей статус не встановлює паритету між бекендами. Див. [спільну конвенцію статусів](./status-convention.md#status-keywords). |
-| **partial** | Лише підмножина API має виміряне покриття. Перед використанням ознайомтеся з обмеженнями конкретного бекенду; сам факт проходження або активного тесту не гарантує придатності для продакшену. |
+| **partial** | Лише підмножина API має покриття тестами відповідності. Перед використанням ознайомтеся з обмеженнями конкретного бекенду; сам факт проходження або активного тесту не гарантує придатності для продакшену. |
 | **regression-only** | Модуль заблокований вищими дефектами стандартної бібліотеки або рівня мови. Тести публічного API залишаються вимкненими; лише регресійні тести з `@ignore` фіксують прояви дефектів. Не використовуйте в продакшені. |
 | **undocumented** | Документація в цьому довіднику є авторитетною, і модуль не підключений до набору тестів відповідності `core-tests/`. Поточна сторінка є максимально точним знімком вихідного коду; вона може розходитися з поведінкою під час виконання. |
 | **unverified** | Набір тестів відповідності не запускався для цього модуля, тому жоден запис у його рядку не є вимірюванням. На відміну від **undocumented**, модуль підключений до `core-tests/`, але результатів не зафіксовано з моменту впровадження перевірки актуальності, яка стала їх вимагати. |
@@ -55,7 +81,7 @@ slug: "/uk/docs/stdlib/collections"
 | `multiset.vr` | **partial** | [core-tests/collections/multiset](https://github.com/verum-lang/verum/tree/main/core-tests/collections/multiset) — конструктори, запити за запозиченням, алгебра кратностей і перерване утримання (`retain`) проходять в інтерпретаторі. Нативна повторна вставка з афінним ключем може повернути хибну кратність. [Multiset](#multiset-hash-bag-with-multiplicities). |
 | `deque.vr` | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — покриття інтерпретатором включає `get`, `get_mut` із циклічним переходом кільцевого буфера, `contains`, `clear` + повторне заповнення, `with_capacity`, крайові випадки одноелементної черги, багаторазовий `push_front`, спорожнення через `drain` із повторним заповненням та чергування `push`/`pop`. |
 | `heap.vr` | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — конструювання, `push_pop` та `replace` у всіх варіантах, `try_push`, одноелементні купи, вставка в будь-якому порядку, дублікати, перетворення у список, `clear` і масове вивантаження (`drain`) покрито поверх безпечних індексованих методів доступу. |
-| `btree.vr` | partial | Інтерпретатор підтримує вставку, мутабельний пошук і видалення в заповнених відображеннях. Тести перевіряють розщеплення кореня, злиття та впорядкування визначених користувачем ключів. [Тести B-дерева](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) |
+| `btree.vr` | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — інтерпретатор виконує вставку, мутабельний пошук, видалення, розщеплення кореня, злиття та впорядкування визначених користувачем ключів; статус у реєстрі — `regression-only`. |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — запозичений доступ, пошук за ключем, стабільне впорядкування афінних елементів, послідовні чанки та перший результат ітераторів вікон і розбиття покриті в інтерпретаторі. [Утиліти для зрізів](#slice-utilities-slice-vr) |
 | `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — недавність використання, колізії та заміна значень із передачею власності покриті в інтерпретаторі. [Кеші](#caches) |
 | `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — запозичення живих значень, закінчення терміну дії, очищення прострочених записів і витіснення за місткістю перевіряються в інтерпретаторі; статус у реєстрі — `regression-only`. [Кеші](#caches) |
@@ -68,7 +94,7 @@ slug: "/uk/docs/stdlib/collections"
 | `alias_sampler.vr` | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — конструювання `AliasSampler` заблоковане на ГВЧ (RNG) і компонуванні запису-обгортки; варіанти `AliasError` покриті. |
 | `toposort.vr` | **unverified** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — [Графові колекції](#graph-collections) описує порядок залежностей, колізії, дублікати ребер, цикли та споживний обхід; статус у реєстрі — `unverified`. |
 | `trie.vr` | **partial** | [core-tests/collections/trie](https://github.com/verum-lang/verum/tree/main/core-tests/collections/trie) — точний пошук, перелік за префіксом, порожні ключі та володіння афінними значеннями покриті в інтерпретаторі. [Байтове префіксне дерево](#byte-trie) |
-| `union_find.vr` | Щільні та узагальнені ліси | [Спільні запити, стиснення шляхів і колізії ключів](#unionfindint-and-unionfind-disjoint-set-union) |
+| `union_find.vr` | **unverified** | [core-tests/collections/union_find](https://github.com/verum-lang/verum/tree/main/core-tests/collections/union_find) — щільні (`UnionFindInt`) та узагальнені (`UnionFind<T>`) ліси неперетинних множин зі стисненням шляхів і обробкою колізій; статус у реєстрі — `unverified`. [Система неперетинних множин](#unionfindint-and-unionfind-disjoint-set-union) |
 
 ### Байтове префіксне дерево {#byte-trie}
 
@@ -88,6 +114,24 @@ slug: "/uk/docs/stdlib/collections"
 під час їх перетворення на зрізи байтів.
 
 ### Графові колекції {#graph-collections}
+
+#### Словник ребер (`core.collections.graph`) {#edge-vocabulary-core-collections-graph}
+
+`core.collections.graph` визначає спільні типи орієнтованих ребер, які використовують як `core.collections.adjacency_list`, так і `core.math.graph`. Монтуйте напряму через `mount core.collections.graph.{Edge, UEdge};` (не реекспортується на рівні `core.collections`).
+
+```verum
+public type Edge<V, L> is {
+    public src: V,
+    public tgt: V,
+    public label: L,
+};
+
+public type UEdge<V> is Edge<V, ()>;  // немічене орієнтоване ребро
+```
+
+`Edge<V, L>` реалізує `Clone`, коли `V: Clone` і `L: Clone`.
+
+#### `AdjacencyList<V, L>` та `TopoGraph<N>` {#adjacencylist-and-topograph}
 
 `AdjacencyList<V, L>` зберігає порядок вставки вершин. `add_edge` реєструє
 обидві кінцеві вершини, зберігає паралельні ребра в порядку їхньої вставки та переміщує
@@ -135,6 +179,7 @@ slug: "/uk/docs/stdlib/collections"
 | `count_min.vr` | `CountMinSketch` — оцінка частоти «як часто зустрічався X?» |
 | `reservoir.vr` | `Reservoir<T>` — рівномірна потокова вибірка за Алгоритмом R |
 | `consistent_hash.vr` | `ConsistentHashRing` — розподіл, сумісний із Ketama |
+| `alias_sampler.vr` | `AliasSampler`, `AliasError` — метод псевдонімів Вокера для зваженого семплювання за O(1) |
 
 Кожна колекція оголошує протоколи, доступні для типів її елементів.
 Наприклад, `List<T>` реалізує `IntoIterator`, а `list.iter()` повертає
@@ -874,11 +919,15 @@ implement<T: Hash + Eq + Debug> Debug for Multiset<T>;   // Multiset {a×2, b×3
 
 Кільцевий буфер. O(1) для вставки/вилучення з обох кінців.
 
-| | |
+| Конструктор | Поведінка |
 |---|---|
-| `Deque.new()` |  |
-| `Deque.with_capacity(cap)` |  |
-| `let q = [1, 2, 3]` |  |
+| `Deque.new()` | Створює порожню двобічну чергу. |
+| `Deque.with_capacity(cap)` | Попередньо виділяє місце щонайменше під `cap` елементів (панікує за помилки виділення пам'яті). |
+| `Deque.try_with_capacity(cap)` | Попереднє виділення пам'яті з обробкою помилок, що повертає `Maybe<Deque<T>>`. |
+| `Deque.from(list)` | Переміщує елементи з `List<T>` у власності (`From<List<T>>`). |
+| `Deque.from_list(&list)` | Клонує елементи із запозиченого `List<T>` (`T: Clone`). |
+| `Deque.from_iter(iter)` | Будує двобічну чергу, споживаючи довільний `Iterator<Item = T>`. |
+| `deque(&[1, 2, 3])` | Зручний допоміжний конструктор (реекспортований у `core.collections`), що клонує елементи зі зрізу (`T: Clone`). |
 
 ```verum
 q.len()  q.is_empty()  q.capacity()
@@ -1251,21 +1300,30 @@ fn main() -> Int {
 |---|---|---|
 | `List<T>` | неперервний буфер із можливістю зростання, коефіцієнт = 2 | `@repr(contiguous, growth = N)` можна перевизначити |
 | `Map<K,V>` | зондування Робін Гуда у вихідному коді; окреме сховище в інтерпретаторі | Див. [Підтримка Map](#map-support); вихідний код та інтерпретатор використовують різні представлення записів. |
-| `Set<T>` | Swiss-set | те саме, що `Map` |
+| `Set<T>` | `Map<T, ()>` із зондуванням Робін Гуда | тонка обгортка над `Map<T, ()>`; успадковує нечутливі до порядку `Eq` і `Hash` |
+| `Multiset<T>` | `Map<T, Int>` із зондуванням Робін Гуда | кешована загальна кратність `cardinality()` і кількість унікальних елементів `distinct_len()` |
 | `BTreeMap<K,V>` | B-дерево мінімального степеня 6 | до одинадцяти ключів у вузлі |
 | `BTreeSet<T>` | `BTreeMap<T, ()>` | впорядкована за `T: Ord` |
 | `BinaryHeap<T>` | бінарна купа на основі масиву | бінарне компонування |
 | `Deque<T>` | кільцевий буфер | обертання — лише оновлення вказівників |
 
----
+## Порівняння складності {#complexity-comparison}
 
-## Див. також {#see-also}
+| Колекція | Пошук / Доступ | Вставка | Видалення | Додавання / вилучення з кінців | Впорядкована ітерація |
+|---|---|---|---|---|---|
+| `List<T>` | `O(1)` за індексом; `O(n)` пошук | `O(1)`* у кінець, `O(n)` у середину | `O(1)` з кінця / `swap_remove`, `O(n)` впорядковано | `O(1)`* у кінець, `O(n)` у початок | За індексами |
+| `Deque<T>` | `O(1)` за індексом | `O(1)`* на початку/в кінці, `O(n)` у середину | `O(1)` з початку/кінця, `O(n)` із середини | `O(1)`* з обох кінців | Порядок вставки / черги |
+| `Map<K, V>` | `O(1)` у середньому | `O(1)`* у середньому | `O(1)` у середньому | — | Не визначено |
+| `Set<T>` | `O(1)` у середньому | `O(1)`* у середньому | `O(1)` у середньому | — | Не визначено |
+| `Multiset<T>` | `O(1)` у середньому | `O(1)`* у середньому | `O(1)` у середньому | — | Не визначено |
+| `BTreeMap<K, V>` / `BTreeSet<T>` | `O(log n)` | `O(log n)` | `O(log n)` | `O(log n)` мін/макс (`pop_first`/`pop_last`) | За зростанням `Ord` |
+| `BinaryHeap<T>` / `MinHeap<T>` | `O(1)` перегляд макс/мін | `O(log n)` | `O(log n)` вилучення макс/мін | `O(log n)` | Через `drain_sorted` / `into_sorted_list` (`O(n log n)`) |
+| `LruCache<K, V>` | `O(1)` у середньому | `O(1)` у середньому | `O(1)` у середньому | `O(1)` витіснення LRU | Порядок давності |
+| `Trie<V>` | `O(\|key\|)` байтів | `O(\|key\|)` байтів | `O(\|key\|)` байтів | — | Префіксний обхід |
+| `UnionFindInt` / `UnionFind<T>` | `O(α(n))`* (`find`), `O(log n)` (`representative`) | `O(1)` | — | — | — |
+| `AliasSampler` | `O(1)` на зважене вибирання | `O(n)` побудова (`from_weights`) | — | — | — |
 
-- **[base](/uk/docs/stdlib/base)** — протокол `Iterator` та адаптери.
-- **[text](/uk/docs/stdlib/text)** — `Text` (семантична «колекція скалярів Unicode»).
-- **[math](/uk/docs/stdlib/math)** — бітові вектори фіксованої ширини (`core.math.bitvec.BitVec`) та математичні колекції.
-- **[sync](/uk/docs/stdlib/sync)** — обгортки з блокуванням (`Mutex<List<T>>` тощо).
-- **[Мова → шаблони](/uk/docs/language/patterns)** — шаблони зрізів, записів, залишку над цими типами.
+*\* Амортизована складність із урахуванням перевиділення буфера або стиснення шляхів.*
 
 ---
 
@@ -1392,7 +1450,7 @@ let upper_bound = cms.estimate(b"user:alice");   // може завищуват�
 ```
 
 Кормод і Мутхукрішнан (2005). Ширина w = ⌈e / ε⌉, глибина d =
-⌈ln(1/δ)⌉. Насичувані комірки u32 — без переповнення із зацикленням навіть на гарячих
+⌈ln(1/δ)⌉. Насичувані комірки `UInt32` — без переповнення із зацикленням навіть на гарячих
 елементах після 4 мільярдів спостережень.
 
 ### `Reservoir<T>` {#reservoir}
@@ -1440,14 +1498,53 @@ let replicas: List<Text> = ring.nodes_for_key(b"key", 3);
 ```
 
 Виведення позицій, сумісне з Ketama — позиції віртуальних вузлів
-обчислюються як `sha256(node_name + "-" + decimal(vnode_idx))[..8]` у вигляді LE
-u64. Сумісне на рівні дроту з memcached Ketama, Redis ring_hash та
+обчислюються як `sha256(node_name + "-" + decimal(vnode_idx))[..8]` у вигляді little-endian
+`UInt64`. Сумісне на рівні дроту з memcached Ketama, Redis ring_hash та
 балансувальником навантаження Envoy `ring_hash`.
 
 Додавання або видалення одного вузла переміщує лише `key_count / node_count`
 записів (властивість узгодженого хешування). `nodes_for_key(key, N)`
 повертає N унікальних вузлів у порядку пріоритету — спочатку основний,
 потім репліки.
+
+---
+
+## `AliasSampler` — зважене семплювання за O(1) (`core.collections.alias_sampler`) {#aliassampler-o-1-weighted-sampling-core-collections-aliassampler}
+
+Метод псевдонімів Вокера (побудований за алгоритмом Возе з двома чергами за час `O(n)`) вибирає дискретні індекси відповідно до довільних скінченних невід'ємних ваг за час `O(1)` на кожне вибирання, використовуючи ентропію CSPRNG (`random_u64` із відхиленням вибірки для усунення зміщення за модулем). Монтуйте явно з `core.collections.alias_sampler` (не реекспортується в `core.collections`).
+
+```verum
+public type AliasError is
+    | EmptyWeights
+    | NonFiniteWeight(Int)
+    | NegativeWeight(Int);
+
+public type AliasSampler is { /* таблиці ймовірностей і псевдонімів */ };
+
+implement AliasSampler {
+    public fn from_weights(weights: &[Float]) -> Result<AliasSampler, AliasError>;
+    public fn sample(&self) -> Int;                           // індекс у 0..self.len()
+    public fn sample_from<T: Clone>(&self, items: &[T]) -> T; // копія вибраного елемента
+    public fn len(&self) -> Int;
+}
+```
+
+`AliasError` реалізує `Display`, `Debug`, `PartialEq` та `Eq`. Ваги можуть бути ненормованими; нульова вага ніколи не вибирається, а порожній зріз або вектор з усіх нульових ваг повертає `AliasError.EmptyWeights`.
+
+```verum
+mount core.collections.alias_sampler.{AliasSampler, AliasError};
+
+fn pick_backend() -> Result<Text, AliasError> {
+    let weights: [Float; 3] = [1.0, 3.0, 6.0];
+    let sampler = AliasSampler.from_weights(&weights[..])?;
+    let backends: [Text; 3] = ["canary".clone(), "eu-west".clone(), "us-east".clone()];
+    Result.Ok(sampler.sample_from(&backends[..]))
+}
+```
+
+:::note{title="Поточний статус відповідності"}
+`core.collections.alias_sampler` має статус **regression-only** у реєстрі відповідності: варіанти `AliasError` покрито тестами, тоді як конструювання `AliasSampler` лишається заблокованим через обмеження міжмодульного розв'язання, описане в розділі [Архітектура колекцій](#collection-architecture).
+:::
 
 ---
 
@@ -1594,3 +1691,13 @@ fn main() -> Int {
 чиїм домашнім модулем програма напряму не користувалася через `mount` — може
 потрапити на сторонню функцію. Усі чотири модулі мають це обмеження
 міжмодульного розв'язання викликів.
+
+---
+
+## Див. також {#see-also}
+
+- **[base](/uk/docs/stdlib/base)** — протокол `Iterator` та адаптери.
+- **[text](/uk/docs/stdlib/text)** — `Text` (семантична «колекція скалярів Unicode»).
+- **[math](/uk/docs/stdlib/math)** — бітові вектори фіксованої ширини (`core.math.bitvec.BitVec`) та математичні колекції.
+- **[sync](/uk/docs/stdlib/sync)** — обгортки з блокуванням (`Mutex<List<T>>` тощо).
+- **[Мова → шаблони](/uk/docs/language/patterns)** — шаблони зрізів, записів, залишку над цими типами.

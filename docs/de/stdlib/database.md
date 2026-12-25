@@ -2,13 +2,16 @@
 title: "core.database — Datenbank-Framework Spindle & natives SQLite („loom“)"
 description: "Spindle — Verums einheitliches Multi-Backend-Datenbank-Framework (SQLite, PostgreSQL, MySQL) mit herstellerneutralen Protokollen, affinen Transaktionen, Pooling und der rein in Verum implementierten eingebetteten SQLite-Engine („loom“)."
 status: partial
+status_detail: "Ring 5 (domain). Allgemeine Fehler-, Typ- und Migrationsmodule sowie ausgewählte MySQL-/PostgreSQL-Wire- und Authentifizierungsmodule verfügen über Interpreter-Abdeckung in core-tests/database; die native SQLite-Engine und Live-Multi-Backend-Pfade bleiben teilweise oder unverifiziert."
 locale: "de"
 canonicalId: "stdlib/database"
-canonicalSha256: "1dc3260477b50dc3"
+canonicalSha256: "ae6e6a9cd7b4534b"
 slug: "/de/docs/stdlib/database"
 ---
 
 # `core.database` — Datenbank-Framework Spindle {#core-database-spindle-database-framework}
+
+**Ring 5 (`domain`) — Einheitliches Multi-Backend-Datenbank-Framework und eingebettete SQLite-Engine**
 
 `core.database` ist **Spindle**, Verums einheitliches Multi-Backend-Datenbank-Framework. Es bündelt herstellerneutrale Protokolle und drei rein in Verum implementierte Datenbank-Backends unter einem gemeinsamen Namensraum:
 
@@ -63,11 +66,11 @@ flowchart TD
     L7["L7 API: Database, PreparedStatement, DbError"]
     L6["L6 Sitzung: Connection, SchemaCache, TxMode"]
     L5["L5 SQL: Lexer, Parser, Resolver, Planer, Codegen"]
-    L4["L4 VDBE: Register-SSA-Bytecode-VM, 89 Opcodes"]
+    L4["L4 VDBE: Register-SSA-Bytecode-VM"]
     L3["L3 B-Baum: Cursor, Seitenlayout, Balance"]
     L2["L2 Datensatz: Varint, Typaffinität, Sortierreihenfolge"]
     L1["L1 Pager: Aktor, Seitencache, WAL + Rollback-Journal"]
-    L0["L0 VFS: VfsProtocol, MemDbVfs, PosixVfs, MockVfs"]
+    L0["L0 VFS: VfsProtocol, MemDbVfs, PosixVfs, Win32Vfs, MockVfs"]
     L7 --> L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
 ```
 
@@ -78,7 +81,7 @@ Orthogonale Achsen:
 | **S** — Supervision | Supervisor-Baum über Pager + Checkpointer; Fehlerweiterleitung über `core.runtime.supervisor` |
 | **O** — Observability | `core.tracing`-Spans um jede Schicht; `core.metrics`-Zähler / -Histogramme |
 | **V** — Verifikation | `@verify`-Verfeinerungen + per SMT entladene B-Baum- / WAL-Invarianten |
-| **T** — Testing | DST, Fuzzing (`vcs/fuzz/sqlite/`), Differenzialtests gegen C-SQLite |
+| **T** — Testing | Deterministisches Simulationstesten (DST), Fuzzing und Differenzialprüfungen gegen C-SQLite |
 
 ## Wiederverwendung der Standardbibliothek {#stdlib-reuse}
 
@@ -111,12 +114,12 @@ fn example() -> Result<(), SqliteApiDbError> {
     db.execute(&"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)".into())?;
     db.execute(&"INSERT INTO users (id, name) VALUES (1, 'alice'), (2, 'bob')".into())?;
 
-    let rows = db.query_all(&"SELECT id, name FROM users ORDER BY id".into())?;
+    let rows = db.query_all(&"SELECT id, name FROM users ORDER BY id")?;
     for row in rows.iter() {
         let _id = row[0].as_int();
         let _name = row[1].as_text();
     }
-    Ok(())
+    Result.Ok(())
 }
 ```
 
@@ -654,8 +657,8 @@ entsprechenden Anfangswerte.
 |---------|---------|
 | `MemDbVfs` | Rein im Arbeitsspeicher für `:memory:`-Datenbanken und DST-Läufe |
 | `MockVfs` | Fehlerinjektion — `pwrite_returns_short`, `fsync_fails`, geplante Verzögerungen — für Determinismus-Tests |
-| `PosixVfs` | Linux-/macOS-Backend; `open` + `pread` + `pwrite` + `fsync` + POSIX-Advisory-Locking |
-| `Win32Vfs` | Nicht verfügbar — ein VFS für Windows-Datei-Handles / `LockFileEx` ist nicht enthalten |
+| `PosixVfs` | Linux-/macOS-Backend (`@cfg(any(target_os = "linux", target_os = "macos"))`); `open` + `pread` + `pwrite` + `fsync` + POSIX-Advisory-Locking |
+| `Win32Vfs` | Windows-Backend (`@cfg(target_os = "windows")` in `l0_vfs/win32_vfs.vr`); synchrones Windows-Dateihandle-VFS, das `file_vfs.{FileVfs, DatabaseFile}` re-exportiert |
 
 ### SQLite-Sperrung in fünf Zuständen {#five-state-sqlite-locking}
 
@@ -810,30 +813,30 @@ Metrikzähler:
 
 ## Katalog-Inventar {#catalogue-inventory}
 
-Zusätzlich zu den acht Ausführungsschichten liefert loom rund 360 *Katalog*-Module
-aus — reine Daten- und Prädikatsdefinitionen der Oberfläche von SQLite.
-Jeder Katalog kodiert ein bekanntes Feature (ein Pragma, eine C-API, eine
-eingebaute SQL-Funktion, eine Opcode-Familie) als typisierte Summentypen +
-Klassifikatoren + reine Hilfsfunktionen, sodass die Planer-, VDBE- und
-API-Schichten sie wörtlich referenzieren können und die Konformitätssuite
-konkrete Bytes, Codes und Standardwerte festnageln kann.
+Zusätzlich zu den acht Ausführungsschichten enthält loom eine breite Reihe von
+*Katalog*-Modulen — reine Daten- und Prädikatsdefinitionen der Oberfläche
+von SQLite. Jeder Katalog kodiert ein bekanntes Feature (ein Pragma, einen
+C-API-Einstiegspunkt, eine eingebaute SQL-Funktion oder eine Opcode-Familie)
+als typisierte Summentypen, Klassifikatoren und reine Hilfsfunktionen, sodass
+die Planer-, VDBE- und API-Schichten direkt darauf verweisen können und
+Konformitätssuites konkrete Codes und Standardwerte festnageln können.
 
-Die Kataloge sind lose nach Themen geordnet:
+Die Kataloge sind nach Themen geordnet:
 
-| Thema | Beispiele | Anzahl |
-|-------|----------|-------|
-| **C-API-Oberfläche** | `prepare_v3_flags_api`, `bind_pointer_destructor_api`, `value_pointer_type_api`, `db_filename_api`, `db_readonly_api`, `expanded_sql_api`, `stmt_busy_api`, `stmt_isexplain_api`, `txn_state_api`, `error_offset_api`, `error_str_api`, `system_errno_api`, `total_changes64_api`, `keyword_check_api`, `progress_handler_api`, `db_cacheflush_api`, `value_frombind_api`, `result_subtype_api`, `bind_*_api`, `column_*_api`, `vfs_*_api` | ~80 |
-| **PRAGMAs** | `temp_store_pragma`, `synchronous_pragma`, `secure_delete_pragma`, `cache_size_pragma`, `mmap_size_pragma`, `automatic_index_pragma`, `foreign_keys_pragma`, `defer_foreign_keys_pragma`, `query_only_pragma`, `cell_size_check_pragma`, `legacy_alter_table_pragma`, `legacy_file_format_pragma`, `application_id_pragma`, `user_version_pragma`, `freelist_count_pragma`, `page_count_pragma`, `data_version_pragma`, `auto_vacuum_pragma`, `journal_mode_pragma_api`, `locking_mode_pragma`, `read_uncommitted_pragma`, `compile_options_pragma`, `wal_autocheckpoint_pragma`, `recursive_trigger_pragma`, `case_sensitive_like_pragma` | ~30 |
-| **SQL-Operatoren / eingebaute Funktionen** | `glob_pattern_api`, `regexp_fn_api`, `between_op_api`, `null_op_api`, `null_safe_compare_op_api`, `unixepoch_fn`, `iif_three_arg_fn`, `format_fn`, `octet_length_fn`, `concat_ws_fn`, `string_agg_fn`, `json_group_array_fn`, `json_group_object_fn`, `json_tree_vtab_api` | ~25 |
-| **Vtab-Randbereiche** | `carray_vtab_api`, `generate_series_vtab`, `vtab_savepoint_methods`, `vtab_in_first_next_api`, `vtab_nochange_api`, `vtab_distinct_api`, `vtab_collation`, `vtab_overload_function_api`, `vtab_rename_api`, `vtab_update_api`, `fts5_offsets_fn_api`, `dbpage_writeguard_api` | ~25 |
-| **Planer- / VDBE-Bausteine** | `subquery_materialization_api`, `union_all_flatten_api`, `aggregate_window_fn_api`, `expr_in_subquery_api`, `expr_collation_carry`, `expr_decorrelation`, `expr_const_folding`, `expr_affinity_resolver`, `where_clause_term_api`, `where_loop_cost_model`, `index_scan_hint_api`, `index_key_sort_api`, `bitvec_api`, `sorter_config_api`, `vdbe_register_model`, `vdbe_subprogram_api`, `prefix_like_opt`, `query_invariant_hoist`, `pushdown_filter_api`, `keyword_conflict_table` | ~30 |
-| **Pager- / WAL- / B-Baum-Interna** | `pager_state_machine`, `mmap_region_api`, `checkpoint_frame_range`, `wal_index`, `wal_frame_layout`, `wal2_mode_api`, `walblock`, `journal_header_api`, `journal_size_limit_api`, `subjournal_api`, `hot_journal_detector`, `lookaside_allocator_api`, `lookaside_two_size_api`, `freelist_api`, `overflow_page_api`, `master_btree_meta`, `btree_balance_invariant`, `btree_cell_parse_api`, `btree_seek_op_codes`, `btree_balance_strategy`, `vfs_xshm_methods`, `xshm_barrier_doc`, `xfilecontrol_opcodes`, `xfilter_argv_api`, `xshm_barrier_doc`, `lock_modes`, `iocap_flags` | ~30 |
-| **Sitzung / Changeset / RBU** | `session_api`, `changeset_iter`, `changegroup`, `rebaser`, `rbu`, `recover`, `changeset_op_codes`, `changeset_apply_policy`, `snapshot_api`, `snapshot_get_open_api`, `snapshot_isolation_api`, `dbpage_vtab_api` | ~15 |
-| **JSON1- / FTS5- / RTree-Erweiterungen** | `json_path_api`, `json_each_api`, `json1_fn_taxonomy`, `jsonb_binary_format`, `json_patch_merge_api`, `json_subtype`, `fts5_api`, `fts5_auxiliary_api`, `fts5_ranking_api`, `fts5_offsets_fn_api`, `tokenizer_interface_api`, `rtree_index_info`, `rtree_geom`, `bloom_filter_api` | ~15 |
-| **Kodierung / Werte / Typen** | `varint_encode_api`, `serial_type_api`, `record_*`, `text_encoding`, `utf8_validator`, `affinity_matrix_api`, `numeric_affinity_coerce_api`, `text_to_int_strict_api`, `numeric_literal_parser_api`, `nocase_icu_compat_api`, `nocase_ascii_fold`, `collation_policy_api`, `expr_collation_carry`, `unicode_class_collations`, `utf16_codec` | ~20 |
-| **DDL- / DML-Oberfläche** | `alter_table_api`, `compound_select_api`, `insert_on_conflict_api`, `update_from_api`, `vacuum_into_api`, `vacuum_truncate_api`, `incremental_vacuum_api`, `truncate_optimization`, `default_value_api`, `unique_constraint_api`, `partial_index_api`, `expr_index_api`, `generated_col_api`, `virtual_column_api`, `cte_api`, `recursive_cte_queue`, `upsert_api`, `returning_clause_api`, `returning_clause_shape`, `case_when_api`, `view_variants_api`, `drop_view_api`, `drop_modules_keepset_api`, `trigger_action_api`, `deferred_fk_api`, `fk_trigger_interaction`, `fkey_check_api`, `check_tri_valued_api`, `having_clause_api`, `nullif_coalesce_api`, `row_value_api`, `limit_clause_validator`, `order_by_term_api`, `window_frame_api`, `window_partition_api`, `full_outer_join_api`, `pragma_*` | ~50 |
-| **Diagnose / Introspektion** | `dbstatus_op_codes`, `db_status_api`, `db_release_memory_per_conn_api`, `stmt_status_op_codes`, `set_authorizer_codes`, `mutex_class_api`, `scanstatus_v2_op_codes`, `scanstatus_v2`, `integrity_walker_api`, `cell_size_check_pragma`, `eqp_node_emitter`, `bytecode_vtab_row_shape`, `random_vtab_api`, `random_bytes_stream_api`, `dbsig_path_helper`, `print_format_api`, `printf_api`, `sqlite3_str_builder_api`, `bytecode_vtab_api`, `column_origin_name_api` | ~25 |
-| **Weitere API- und Laufzeitkataloge** | `sqlar_api`, `csv_vtab_api`, `dbpage_vtab_api`, `client_data`, `keyword_api`, `extended_codes`, `iocap_flags`, `shm_flags`, `access_flags`, `sync_flags`, `lock_modes`, `pragma_op_list`, `autovacuum_pages_api`, `cksm_file`, `interrupt_deadline`, `result_codes`, `limits_api`, `scanstatus_v2`, `pcache_methods`, `mem_methods`, `bind_pointer`, `value_api`, `context_api`, `hooks_api`, `master_journal_api`, `transition_table_api` | ~40 |
+| Thema | Repräsentative Module |
+|-------|-----------------------|
+| **C-API-Oberfläche** | `prepare_v3_flags_api`, `bind_pointer_destructor_api`, `value_pointer_type_api`, `db_filename_api`, `db_readonly_api`, `expanded_sql_api`, `stmt_busy_api`, `stmt_isexplain_api`, `txn_state_api`, `error_offset_api`, `error_str_api`, `system_errno_api`, `total_changes64_api`, `keyword_check_api`, `progress_handler_api`, `db_cacheflush_api`, `value_frombind_api`, `result_subtype_api`, `bind_*_api`, `column_*_api`, `vfs_*_api` |
+| **PRAGMAs** | `temp_store_pragma`, `synchronous_pragma`, `secure_delete_pragma`, `cache_size_pragma`, `mmap_size_pragma`, `automatic_index_pragma`, `foreign_keys_pragma`, `defer_foreign_keys_pragma`, `query_only_pragma`, `cell_size_check_pragma`, `legacy_alter_table_pragma`, `legacy_file_format_pragma`, `application_id_pragma`, `user_version_pragma`, `freelist_count_pragma`, `page_count_pragma`, `data_version_pragma`, `auto_vacuum_pragma`, `journal_mode_pragma_api`, `locking_mode_pragma`, `read_uncommitted_pragma`, `compile_options_pragma`, `wal_autocheckpoint_pragma`, `recursive_trigger_pragma`, `case_sensitive_like_pragma` |
+| **SQL-Operatoren und eingebaute Funktionen** | `glob_pattern_api`, `regexp_fn_api`, `between_op_api`, `null_op_api`, `null_safe_compare_op_api`, `unixepoch_fn`, `iif_three_arg_fn`, `format_fn`, `octet_length_fn`, `concat_ws_fn`, `string_agg_fn`, `json_group_array_fn`, `json_group_object_fn`, `json_tree_vtab_api` |
+| **Schnittstellen virtueller Tabellen** | `carray_vtab_api`, `generate_series_vtab`, `vtab_savepoint_methods`, `vtab_in_first_next_api`, `vtab_nochange_api`, `vtab_distinct_api`, `vtab_collation`, `vtab_overload_function_api`, `vtab_rename_api`, `vtab_update_api`, `dbpage_writeguard_api` |
+| **Planer- und VDBE-Bausteine** | `subquery_materialization_api`, `union_all_flatten_api`, `aggregate_window_fn_api`, `expr_in_subquery_api`, `expr_collation_carry`, `expr_decorrelation`, `expr_const_folding`, `expr_affinity_resolver`, `where_clause_term_api`, `where_loop_cost_model`, `index_scan_hint_api`, `index_key_sort_api`, `bitvec_api`, `sorter_config_api`, `vdbe_register_model`, `vdbe_subprogram_api`, `prefix_like_opt`, `query_invariant_hoist`, `pushdown_filter_api`, `keyword_conflict_table` |
+| **Pager-, WAL- und B-Baum-Interna** | `pager_state_machine`, `mmap_region_api`, `checkpoint_frame_range`, `wal_index`, `wal_frame_layout`, `wal2_mode_api`, `walblock`, `journal_header_api`, `journal_size_limit_api`, `subjournal_api`, `hot_journal_detector`, `lookaside_allocator_api`, `lookaside_two_size_api`, `freelist_api`, `overflow_page_api`, `master_btree_meta`, `btree_balance_invariant`, `btree_cell_parse_api`, `btree_seek_op_codes`, `btree_balance_strategy`, `vfs_xshm_methods`, `xshm_barrier_doc`, `xfilecontrol_opcodes`, `xfilter_argv_api`, `lock_modes`, `iocap_flags` |
+| **Sitzung, Changeset und RBU** | `session_api`, `changeset_iter`, `changegroup`, `rebaser`, `rbu`, `recover`, `changeset_op_codes`, `changeset_apply_policy`, `snapshot_api`, `snapshot_get_open_api`, `snapshot_isolation_api`, `dbpage_vtab_api` |
+| **JSON1-, FTS5- und R-Tree-Erweiterungen** | `json_path_api`, `json_each_api`, `json1_fn_taxonomy`, `jsonb_binary_format`, `json_patch_merge_api`, `json_subtype`, `fts5_api`, `fts5_auxiliary_api`, `fts5_ranking_api`, `fts5_offsets_fn_api`, `tokenizer_interface_api`, `rtree_index_info`, `rtree_geom`, `bloom_filter_api` |
+| **Kodierung, Werte und Sortierreihenfolgen** | `varint_encode_api`, `serial_type_api`, `record_*`, `text_encoding`, `utf8_validator`, `affinity_matrix_api`, `numeric_affinity_coerce_api`, `text_to_int_strict_api`, `numeric_literal_parser_api`, `nocase_icu_compat_api`, `nocase_ascii_fold`, `collation_policy_api`, `unicode_class_collations`, `utf16_codec` |
+| **DDL- und DML-Oberfläche** | `alter_table_api`, `compound_select_api`, `insert_on_conflict_api`, `update_from_api`, `vacuum_into_api`, `vacuum_truncate_api`, `incremental_vacuum_api`, `truncate_optimization`, `default_value_api`, `unique_constraint_api`, `partial_index_api`, `expr_index_api`, `generated_col_api`, `virtual_column_api`, `cte_api`, `recursive_cte_queue`, `upsert_api`, `returning_clause_api`, `returning_clause_shape`, `case_when_api`, `view_variants_api`, `drop_view_api`, `drop_modules_keepset_api`, `trigger_action_api`, `deferred_fk_api`, `fk_trigger_interaction`, `fkey_check_api`, `check_tri_valued_api`, `having_clause_api`, `nullif_coalesce_api`, `row_value_api`, `limit_clause_validator`, `order_by_term_api`, `window_frame_api`, `window_partition_api`, `full_outer_join_api` |
+| **Diagnose und Introspektion** | `dbstatus_op_codes`, `db_status_api`, `db_release_memory_per_conn_api`, `stmt_status_op_codes`, `set_authorizer_codes`, `mutex_class_api`, `scanstatus_v2_op_codes`, `scanstatus_v2`, `integrity_walker_api`, `eqp_node_emitter`, `bytecode_vtab_row_shape`, `random_vtab_api`, `random_bytes_stream_api`, `dbsig_path_helper`, `print_format_api`, `printf_api`, `sqlite3_str_builder_api`, `bytecode_vtab_api`, `column_origin_name_api` |
+| **Weitere API- und Laufzeitkataloge** | `sqlar_api`, `csv_vtab_api`, `client_data`, `keyword_api`, `extended_codes`, `shm_flags`, `access_flags`, `sync_flags`, `pragma_op_list`, `autovacuum_pages_api`, `cksm_file`, `interrupt_deadline`, `result_codes`, `limits_api`, `pcache_methods`, `mem_methods`, `bind_pointer`, `value_api`, `context_api`, `hooks_api`, `master_journal_api`, `transition_table_api` |
 
 Der SQLite-String-Builder zählt Bytes. Würde ein Anhängen sein Limit
 überschreiten, behält der Builder den bisherigen Inhalt und meldet
@@ -850,7 +853,7 @@ bei ungültigem UTF-8 `FErr(SQLITE_MISMATCH)`.
 
 | Schicht | Schwerpunkte |
 |-------|-----------|
-| **L0 VFS**       | `posix_vfs.vr`, `memdb_vfs.vr`, `mock_vfs.vr`, `locking.vr`, `shm.vr`, `clock.vr`, `registry.vr`, `vfs_protocol.vr` |
+| **L0 VFS**       | `posix_vfs.vr`, `win32_vfs.vr`, `file_vfs.vr`, `memdb_vfs.vr`, `mock_vfs.vr`, `locking.vr`, `shm.vr`, `clock.vr`, `registry.vr`, `vfs_protocol.vr` |
 | **L1 Pager**     | `pager.vr`, `actor.vr`, `page_cache.vr`, `db_header.vr`, `recovery.vr`, `checkpointer.vr`, `savepoint.vr`, `snapshot.vr`, `wal_*.vr`, `journal/` |
 | **L2 Record**    | `record.vr`, `varint.vr`, `affinity.vr`, `collation.vr`, `type_coercion.vr`, `strict.vr` |
 | **L3 B-Baum**    | `btree.vr`, `btree_ops.vr`, `cursor.vr`, `cursor_seek.vr`, `balance.vr`, `overflow.vr`, `page_layout.vr`, `integrity.vr` |
@@ -896,8 +899,8 @@ sobald ein reservierter Name neu definiert wird.
 |---------|----------|
 | Kataloge / typisierte Oberfläche | Typisierte Katalogmodule über alle 8 Engine-Schichten hinweg abgedeckt durch `@test: typecheck-pass`-Prüfungen |
 | Laufzeit-Konformitätstests | Laufzeit-Smoke-Prüfungen für `l0_vfs/memdb_open_write_read.vr`, `l1_pager/page_roundtrip.vr`, `l2_record/varint_roundtrip.vr`, `l2_record/crc32_vectors.vr` sowie `_codegen_regressions/result_match_stdlib_l6_open_memory.vr` |
-| Differenzialkorpus vs. C-SQLite | SQL-Fixtures in `vcs/differential/sqlite/cross-impl/sql/` (`create+insert+select`, `transaction`, `join+aggregate`, `window+cte`); Treiber in `vcs/differential/sqlite/compare.sh` |
-| Performance-Benchmarks | Makro-Fixture in `vcs/benchmarks/macro/db_query.vr` |
+| Differenzialkorpus vs. C-SQLite | Implementierungsübergreifende SQL-Fixtures (`create+insert+select`, `transaction`, `join+aggregate`, `window+cte`) im Vergleich gegen Referenz-C-SQLite |
+| Performance-Benchmarks | Makro-Datenbankabfrage-Benchmarksuite |
 | Verifikation | `@verify` entlädt B-Baum-Balance- und WAL-Header-Invarianten |
 
 ## Build-Hygiene {#build-hygiene}

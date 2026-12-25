@@ -19,15 +19,35 @@ status_defects:
     summary: "Асинхронный опрос ввода-вывода через IoEngine.poll остаётся частичным на разных платформах"
 locale: "ru"
 canonicalId: "stdlib/io"
-canonicalSha256: "a695555ced21b13f"
+canonicalSha256: "6d957c8cb5fc2633"
 slug: "/ru/docs/stdlib/io"
 ---
 
 # `core.io` — файлы, пути, потоки, процессы {#core-io-files-paths-streams-processes}
 
-Файловый ввод-вывод, работа с путями, стандартные потоки, процессы и семейство
-протоколов `Read`/`Write`/`Seek`/`BufRead`. Предусмотрены как синхронные, так и
-асинхронные варианты.
+Файловый ввод-вывод, работа с путями, стандартные потоки, дочерние процессы,
+буферизованные потоки и семейство протоколов `Read`/`Write`/`Seek`/`BufRead`.
+Модуль `core.io` располагается в **Ring 2 (`data`)**; асинхронные протоколы
+ввода-вывода (`AsyncRead`, `AsyncWrite`, `AsyncBufRead`) находятся в
+[`core.async.io_protocols`](/ru/docs/stdlib/async) (Ring 3).
+
+### Прелюдия (`core.io.prelude`) {#prelude-core-io-prelude}
+
+```verum
+mount core.io.prelude.*;
+```
+
+`core.io.prelude` реэкспортирует:
+
+- **Ошибки:** `IoError`, `IoResult`
+- **Синхронные протоколы:** `Read`, `Write`, `BufRead` (`AsyncRead` и `AsyncWrite` находятся в `core.async.io_protocols`, а не в `core.io.prelude`)
+- **Типы:** `File`, `BufReader`, `BufWriter`, `Path`, `PathBuf`
+- **Функции:** `print`, `println`, `eprint`, `eprintln`, `read_to_string`, `read_line`, `exists`, `is_file`, `is_dir`, а также (в Linux, macOS и Windows) `read_dir`
+
+На верхнем уровне зонтичного модуля `core.io` функция `core.io.copy` — это
+вспомогательная функция потокового копирования из `core.io.buffer` (для
+копирования файла в файл используйте `core.io.fs.copy`), а `Cursor<T>`
+подключается из `core.io.buffer`.
 
 ## Статус подмодулей {#submodule-status}
 
@@ -428,7 +448,7 @@ fn process_lines(path: &Path) -> IoResult<Int> {
         let line = line?;
         if line.starts_with("ERROR") { count = count + 1; }
     }
-    Ok(count)
+    Result.Ok(count)
 }
 ```
 
@@ -476,12 +496,12 @@ read_float() -> IoResult<Float>
 
 ```verum
 Path.new(s: &Text) -> Path
-Path.from_str(s: &str) -> Path                     // сырой строковый литерал
+Path.from_str(s: &Text) -> Path
 
 PathBuf.new() -> PathBuf
 PathBuf.with_capacity(capacity: Int) -> PathBuf
 PathBuf.from(s: &Text) -> PathBuf
-PathBuf.from_str(s: &str) -> PathBuf
+PathBuf.from_str(s: &Text) -> PathBuf
 PathBuf.default() -> PathBuf                       // == new()
 ```
 
@@ -509,7 +529,7 @@ p.ends_with(suffix: &Path) -> Bool                 // покомпонентно
 p.strip_prefix(prefix: &Path) -> Maybe<Path>
 
 p.exists() -> Bool                                 // обращается к ФС
-p.is_file() -> Bool / is_dir() / is_symlink()
+p.is_file() -> Bool / p.is_dir() -> Bool           // для символических ссылок используйте fs.is_symlink(&p)
 ```
 
 ### Изменение (PathBuf) {#mutation-pathbuf}
@@ -624,11 +644,11 @@ type FileType is
     | Unknown;
 ```
 
-| | |
+| Метод | Возвращает |
 |---|---|
-| `ft.is_file() -> Bool` |  |
-| `ft.is_dir() -> Bool` |  |
-| `ft.is_symlink() -> Bool` |  |
+| `ft.is_file()` | `Bool` |
+| `ft.is_dir()` | `Bool` |
+| `ft.is_symlink()` | `Bool` |
 
 
 > **Примечание:** 4-вариантный `FileType` сворачивает 8 типов POSIX
@@ -729,11 +749,15 @@ run(program: Text, args: List<Text>) -> Result<Output, Text>
 
 ---
 
-## Движок ввода-вывода (асинхронный мультиплексор) {#i-o-engine-async-multiplexer}
+## Движок ввода-вывода (`core.io.engine`) {#i-o-engine-core-io-engine}
 
-Платформенно-нативный асинхронный ввод-вывод через `kqueue` (macOS/BSD), `epoll` (Linux)
-или IOCP (Windows). Используется внутренне в `core.net.*` и в пути
-маршрутизации неблокирующего ввода-вывода.
+Платформенно-нативное асинхронное мультиплексирование ввода-вывода через `kqueue`
+(macOS/BSD), `epoll` (Linux) или IOCP (Windows) в паре с низкоуровневой
+настройкой сокетов (`Socket`) и асинхронными сокетными операциями поверх движка
+(`AsyncSocket`). Используется внутренне в `core.net.*` и в пути маршрутизации
+неблокирующего ввода-вывода.
+
+### `IoEngine` и `IoEvent` {#ioengine-and-ioevent}
 
 ```verum
 type IoEngine is { handle: Int };
@@ -744,21 +768,50 @@ const IO_ENGINE_MAX_CAPACITY: Int = 65536;
 const IO_ENGINE_MAX_POLL_EVENTS: Int = 4096;
 
 IoEngine.new() -> IoEngine
-IoEngine.with_capacity(capacity: Int) -> IoEngine
+IoEngine.with_capacity(capacity: Int) -> IoEngine   // ограничено [default, MAX_CAPACITY]
 
-IoEvent.Read() -> IoEvent           // flags = 1
-IoEvent.Write() -> IoEvent          // flags = 2
-IoEvent.ReadWrite() -> IoEvent      // flags = 3 = Read | Write
+IoEvent.Read() -> IoEvent           // flags = 1 (EPOLLIN / EVFILT_READ)
+IoEvent.Write() -> IoEvent          // flags = 2 (EPOLLOUT / EVFILT_WRITE)
+IoEvent.ReadWrite() -> IoEvent      // flags = 3 (Read | Write)
 
 e.register(fd: Int, event: IoEvent) -> Int
 e.deregister(fd: Int) -> Int
 e.modify(fd: Int, event: IoEvent) -> Int
-e.poll(max: Int, timeout_ns: Int) -> Int
-e.is_ready(fd: Int, event: IoEvent) -> Bool
-e.take_ready(fd: Int, event: IoEvent) -> Bool
+e.poll(max: Int, timeout_ns: Int) -> Int            // timeout_ns: -1 блокирует, 0 не блокирует
+e.is_ready(fd: Int, event: IoEvent) -> Bool         // неразрушающая проверка готовности
+e.take_ready(fd: Int, event: IoEvent) -> Bool       // проверка готовности с потреблением
 e.destroy()
 e.is_valid() -> Bool
 ```
+
+### `Socket` — вспомогательные функции параметров сокета {#socket-socket-option-helpers}
+
+Статические методы единичного пространства имён, оборачивающие низкоуровневые
+интринсики параметров сокета над файловым дескриптором:
+
+| Метод | Сигнатура | Поведение |
+|---|---|---|
+| `Socket.set_nonblocking` | `fn set_nonblocking(fd: Int) -> Int` | Включает неблокирующий режим для `fd`. |
+| `Socket.set_blocking` | `fn set_blocking(fd: Int) -> Int` | Восстанавливает блокирующий режим для `fd`. |
+| `Socket.set_reuseaddr` | `fn set_reuseaddr(fd: Int) -> Int` | Включает `SO_REUSEADDR`. |
+| `Socket.set_nodelay` | `fn set_nodelay(fd: Int) -> Int` | Включает `TCP_NODELAY` (отключает алгоритм Нейгла). |
+| `Socket.set_keepalive` | `fn set_keepalive(fd: Int) -> Int` | Включает `SO_KEEPALIVE`. |
+| `Socket.get_error` | `fn get_error(fd: Int) -> Int` | Считывает отложенную ошибку сокета (`SO_ERROR`). |
+
+### `AsyncSocket` — сокетные операции поверх движка {#asyncsocket-engine-backed-socket-operations}
+
+Оборачивает разделяемый дескриптор `IoEngine` для выполнения операций accept,
+read и write по готовности с таймаутами в наносекундах (`-1` — ожидание без
+ограничения по времени, `0` — неблокирующий вызов; недопустимые дескрипторы,
+описатели, буферы или отрицательные таймауты возвращают `-1`, а чтение или
+запись нулевой длины возвращают `0`):
+
+| Метод | Сигнатура | Поведение |
+|---|---|---|
+| `AsyncSocket.new` | `fn new(engine: IoEngine) -> AsyncSocket` | Привязывает сокетные операции к `engine`. |
+| `accept` | `fn accept(&self, listen_fd: Int, timeout_ns: Int) -> Int` | Ожидает входящее соединение на `listen_fd`; возвращает принятый fd или `-1`. |
+| `read` | `fn read(&self, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int` | Ожидает готовности к чтению и читает до `len` байтов по сырому адресу буфера `buf`. |
+| `write` | `fn write(&self, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int` | Ожидает готовности к записи и записывает до `len` байтов из сырого адреса буфера `buf`. |
 
 ---
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Die Konformitätsabdeckung variiert je nach API und Backend. Einige asynchrone Programme lassen sich nativ kompilieren und ausführen, was jedoch keine Parität für jeden Executor-, Frist-, Abbruch- oder Bereinigungspfad belegt. Die auf dieser Seite vorgeschriebene LocalExecutor-Sequenz löst eine Panic aus, sobald ein Task abzuarbeiten ist, und auch block_on schlägt fehl; spawn zusammen mit dem Awaiten des Handles funktioniert — siehe den Abschnitt LocalExecutor."
 locale: "de"
 canonicalId: "stdlib/async"
-canonicalSha256: "f9cb314fd35ca4bc"
+canonicalSha256: "a19185e606f0a7ee"
 slug: "/de/docs/stdlib/async"
 ---
 
@@ -21,9 +21,11 @@ die allgemeine Abbruch- noch die Ressourcenbereinigungskorrektheit. Siehe
 [Eager-Async-Auswertung](/de/docs/language/async-concurrency#async-functions)
 und [Guard-Lebensdauer](/de/docs/language/async-concurrency#mutex-rwlock).
 
-Vollständiges Async-Toolkit: `Future`-Protokoll, Executoren, Kanäle, asynchrone
-Streams, Timer, strukturierte Nebenläufigkeit (`nursery`), Racing (`select`),
-Circuit Breaker, Retry-Richtlinien, parallele Hilfsfunktionen.
+Vollständiges Async-Toolkit in **Ring 3 (`runtime`)**: `Future`-Protokoll,
+Executoren, Kanäle, asynchrone Streams, Timer und Intervalle, strukturierte
+Nebenläufigkeit (`nursery`), Racing (`select`), asynchrone E/A-Protokolle,
+Panic-Grenzen, Diagnosefunktionen, Circuit Breaker, Retry-Richtlinien und
+parallele Hilfsfunktionen.
 
 ## Modulstatus {#module-status}
 
@@ -46,12 +48,12 @@ des Moduls, wie sie von `core-tests/async/<module>/` sowohl unter
 | Modul | Status | Konformitätssuite |
 |---|---|---|
 | `poll.vr`          | **partial** | [core-tests/async/poll](https://github.com/verum-lang/verum/tree/main/core-tests/async/poll) — Unit-, Property-, Integrations- und Regressions-als-Leitplanke-Suiten decken die Zwei-Zustands-Algebra ab. |
-| `waker.vr` | **partial** | [core-tests/async/waker](https://github.com/verum-lang/verum/tree/main/core-tests/async/waker) — `Waker.will_wake` vergleicht die Datenadresse und die beiden Wake-Callbacks. Ein Klon gilt als gleich zu seiner Quelle. Zwei unabhängig erzeugte `noop_waker()`-Werte können im Interpreter als ungleich verglichen werden. [Waker-Identitätstests](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/address_backed_waker.vr) |
+| `waker.vr` | **partial** | [core-tests/async/waker](https://github.com/verum-lang/verum/tree/main/core-tests/async/waker) — `Waker.will_wake` vergleicht die Datenadresse und die beiden Wake-Callbacks. Ein Klon gilt als gleich zu seiner Quelle. Zwei unabhängig erzeugte `noop_waker()`-Werte können im Interpreter als ungleich verglichen werden. |
 | `future.vr`        | **partial**  | [core-tests/async/future](https://github.com/verum-lang/verum/tree/main/core-tests/async/future) — Konstruktion, `SelectResult`-Varianten und `Maybe`-Interoperabilität. Selbsttreibende Futures können einen besessenen Wert oder eine für den Aufrufer gehaltene Referenz zurückgeben. Generisches `join` und `select` unterliegen zusätzlichen Eigentumsbeschränkungen. |
 | `backoff.vr`       | **partial**  | [core-tests/async/backoff](https://github.com/verum-lang/verum/tree/main/core-tests/async/backoff) — `BackoffStrategy`-Varianten, Match-Abdeckung sowie die von `random_u64` gestützten Jitter-Verzögerungsgeneratoren von `Backoff` (`exponential_no_jitter`, `exponential_full_jitter`, `exponential_decorrelated`, `fibonacci_full_jitter`) bestehen unter `--interp`. |
 | `task.vr`          | **partial**  | [core-tests/async/task](https://github.com/verum-lang/verum/tree/main/core-tests/async/task) — Task-Identitäten und die Join-Fehler-Algebra sind gezielt abgedeckt; vollständige Scheduler-Ausführung bleibt durch die Laufzeitintegration begrenzt. |
 | `diagnostics.vr`   | **partial**  | [core-tests/async/diagnostics](https://github.com/verum-lang/verum/tree/main/core-tests/async/diagnostics) — `TaskLifecycleState`-Lebenszyklusvarianten, Partitionierung, Klassifizierung von Endzuständen und `List`-Histogramme. Reines Datentyp-Modul — keine Laufzeitabhängigkeit. |
-| `cancellation.vr` | **partial** | [core-tests/async/cancellation](https://github.com/verum-lang/verum/tree/main/core-tests/async/cancellation) — ein wartender Beobachter kann seinen Waker ersetzen oder sich beim Drop abmelden. Ein Abbruch weckt registrierte Beobachter und veröffentlicht den Grund, bevor Callbacks aufgerufen werden. [Abbruchbeobachter-Tests](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/observer_lifecycle.vr) |
+| `cancellation.vr` | **partial** | [core-tests/async/cancellation](https://github.com/verum-lang/verum/tree/main/core-tests/async/cancellation) — ein wartender Beobachter kann seinen Waker ersetzen oder sich beim Drop abmelden. Ein Abbruch weckt registrierte Beobachter und veröffentlicht den Grund, bevor Callbacks aufgerufen werden. |
 | `channel.vr`       | **partial** | [core-tests/async/channel](https://github.com/verum-lang/verum/tree/main/core-tests/async/channel) — Varianten-Algebra von `TrySendError` und `TryRecvError`, Payload-Wiederherstellung und Klassifizierung von Wiederholungssignalen. |
 | `broadcast.vr`     | **partial** | [core-tests/async/broadcast](https://github.com/verum-lang/verum/tree/main/core-tests/async/broadcast) — `BroadcastRecvError`, `TryRecvResult<T>`, `LagPolicy` und `Maybe`-Interoperabilität. |
 | `select.vr`        | **partial** | [core-tests/async/select](https://github.com/verum-lang/verum/tree/main/core-tests/async/select) — `Either<A,B>`, `SelectError` und Buchführung über Race-Ergebnisse. |
@@ -61,10 +63,12 @@ des Moduls, wie sie von `core-tests/async/<module>/` sowohl unter
 | `executor.vr`      | **partial** (Konfigurationsoberfläche) | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — die Konfigurationsoberfläche besteht unter `--interp`: `RuntimeBuilder`-Konstruktion, seine Setter und vollständige Builder-Ketten, die `AsyncRuntimeConfig`-Voreinstellungen (`default` / `cpu_bound` / `io_bound`) sowie deren Setter-Oberfläche, Sammelcontainer von Buildern und die algebraischen Gesetze, denen die Voreinstellungen gehorchen. Live-Roundtrips mit `block_on(future)` verfügen über keine Parität der nativen Laufzeitumgebung. |
 | `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — Unit-, Property-, Integrations- und Regressionssuiten bestehen unter `--interp` und decken die `size_hint`-Gesetze an den Grenzen `empty` / `once` / `repeat`, die Endgültigkeit der Erschöpfung in Poll-Schleifen, generatorgesteuerte Beendigung über `stream_from_fn`, das Leeren einer `List` über einen manuellen Poll-Treiber sowie das Klonen generischer Elemente ab. Die Abdeckung verketteter Adapter (`map` / `filter` / `take` übereinander) bleibt beim Dispatch über eingeschränkte `implement`-Blöcke partiell. |
 | `generator.vr`     | unverified   | — laufzeitgebunden; erfordert Abdeckung durch die Executor-Testumgebung |
-| `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — die Konstruktionsoberfläche für `Sleep`, `SleepUntil` und `Delay`, die Unterscheidung zwischen sofortigem und erstem Tick bei `TimerInterval`, Zustandsautomaten-Roundtrips für Debounce und Throttle, Zurückweisung eines nicht-monotonen `Instant`, Zurücksetzen und erneutes Erwerben über repräsentative Intervalle sowie `TimeoutError`-Gleichheit. Regressionstests sichern die unter „Bekannte Einschränkungen“ beschriebene Fehlleitung von `Duration.from_millis` ab. |
+| `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — die Konstruktionsoberfläche für `Sleep`, `SleepUntil` und `Delay`, die Unterscheidung zwischen sofortigem und erstem Tick bei `TimerInterval`, Zustandsautomaten-Roundtrips für Debounce und Throttle, Zurückweisung eines nicht-monotonen `Instant`, Zurücksetzen und erneutes Erwerben über repräsentative Intervalle sowie `TimeoutError`-Gleichheit. |
+| `interval.vr`      | **stable**   | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — Drift-Kompensation von blockierendem `Interval.tick()` und Begrenzung negativer Perioden; Live-Polling von `AsyncInterval`-Streams erfordert einen aktiven Executor. |
+| `io_protocols.vr`  | **partial**  | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — `AsyncRead`, `AsyncWrite`, `AsyncBufRead` und besessenes `WriteFuture<W>`-Polling über ausstehenden Zustand, Teilfortschritt, `WriteZero` und E/A-Fehler hinweg. |
 | `parallel.vr` | **partial** (Interpreter) | Die Collection-Hilfsfunktionen verarbeiten Elemente der Reihe nach. Der Interpreter unterstützt besessene Captures und lehnt veränderliche Stack-Captures in einem Visitor ab. [Collection-Tests](https://github.com/verum-lang/verum/tree/main/core-tests/async/parallel) |
-| `panic_fence.vr` | **partial** (Interpreter) | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — umschließt ein explizites Future mit `panic_safe(future)`. Ein wartender Poll kann wiederholt werden. Ein bereiter Poll liefert `Result.Ok(value)`, und eine Panic während des inneren Polls liefert `Result.Err(info)` mit seiner Nachricht und optionalem Ort. Beide Ergebnisse schließen das Fence ab. Ein erneutes Pollen löst eine Panic aus. Das Fence behält sein inneres Future bis zum Drop des Fence, sodass ein bereiter Wert es ausleihen kann. [Panic-Fence-Lebenszyklustest](https://github.com/verum-lang/verum/blob/main/vcs/specs/core/async/panic_fence_lifecycle.vr) |
-| `semaphore.vr` | **Permit-Lebenszyklus** (Interpreter) | Warteschlangenbasierter Erwerb, Abbruch, Permit-Rückgabe und Schließen werden gegen die Standardbibliothek geprüft. [Semaphor-Lebenszyklustest](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/semaphore_waiters.rs) |
+| `panic_fence.vr` | **partial** (Interpreter) | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — umschließt ein explizites Future mit `panic_safe(future)`. Ein wartender Poll kann wiederholt werden. Ein bereiter Poll liefert `Result.Ok(value)`, und eine Panic während des inneren Polls liefert `Result.Err(info)` mit seiner Nachricht und optionalem Ort. Beide Ergebnisse schließen das Fence ab. Ein erneutes Pollen löst eine Panic aus. Das Fence behält sein inneres Future bis zum Drop des Fence, sodass ein bereiter Wert es ausleihen kann. |
+| `semaphore.vr` | **partial** | [core-tests/async/semaphore](https://github.com/verum-lang/verum/tree/main/core-tests/async/semaphore) — warteschlangenbasierter Erwerb, Abbruch, Permit-Rückgabe und Schließen. |
 | `async_iterator.vr`| **complete** (Protokolloberfläche) | [core-tests/async/async_iterator](https://github.com/verum-lang/verum/tree/main/core-tests/async/async_iterator) — Unit-, Property-, Integrations- und Regressionssuiten bestehen im Interpreter. Deckt das Einbinden von `AsyncIterator` und `IntoAsyncIterator`, protokollgebundene Generics (`A: AsyncIterator`, `B: IntoAsyncIterator + Clone`), die Blanket-Selbstkonvertierung für `IntoAsyncIterator`, die Projektion assoziierter Typen `B.IntoAsyncIter` an Funktionsgrenzen sowie Roundtrip-Signaturen für `List<A: AsyncIterator>` ab. Eine Blanket-Implementierung `Stream`→`AsyncIterator` wird nicht bereitgestellt; jeder `Stream`-artige Typ trägt seine eigene direkte `AsyncIterator`-Implementierung in seinem besitzenden Modul. |
 | `intrinsics.vr`    | **partial**  | [Polling-Tests](https://github.com/verum-lang/verum/tree/main/core-tests/async/intrinsics) decken bereite Payloads, ein wartendes Future und vom Aufrufer bereitgestellte Wake-Benachrichtigungen ab. Die Spawn- und Sleep-Operationen erfordern einen konfigurierten Executor. |
 
@@ -320,7 +324,8 @@ select_either(fut1, fut2)      -> Either<A, B>
 race(fut1, fut2)               -> T                       // Gewinner; Verlierer abgebrochen
 select_all(futures).await      -> Result<SelectAllResult<T, F>, SelectError>
 try_first(futures).await       -> Result<T, TryFirstError<E>>
-timeout(fut, duration)         -> Result<T, TimeoutError>
+timeout(duration, future)      -> Timeout<F>             // Output = Result<F.Output, TimeoutError>
+timeout_ms(ms, future)         -> Timeout<F>
 ```
 
 `core.async.select.select_all` pollt die Futures in Eingabereihenfolge, bis
@@ -626,7 +631,7 @@ stream_repeat_n(item, n) -> StreamRepeatN<T>
 from_fn(|| produce_next()) -> StreamFromFn
 poll_fn(|cx| ...) -> StreamFromFn
 stream_unfold(initial, step) -> StreamUnfold
-interval(duration) -> Interval
+interval(period_ms: Int) -> StreamInterval   // leichtgewichtiger Stream-Platzhalter; für zeitgesteuerte Intervalle core.async.interval.interval(Duration) verwenden
 ```
 
 `once_future(fut)` pollt nach `Pending` dasselbe Future weiter. Es liefert bei
@@ -694,7 +699,7 @@ s.take(n)                  s.skip(n)
 s.take_while(|x| pred)     s.skip_while(|x| pred)
 s.chain(other)             s.zip(other)              s.enumerate()
 s.peekable()               s.flatten()               s.fuse()
-s.throttle(rate)           s.debounce(duration)      s.chunks(n)
+s.throttle(count, per: Duration)   s.debounce(duration)   s.chunks(n)
 ```
 
 `flatten()` ruft für jedes äußere Element einmal `into_stream()` auf. Es behält
@@ -721,17 +726,21 @@ Für eine Frist pro Element wickeln Sie jedes Future in ein `timeout`.
 ### Konsumenten (abschließend) {#consumers-terminal}
 
 ```verum
-s.next() -> Poll<Maybe<Item>>
-s.try_next() -> Poll<Maybe<Result<T, E>>>
+s.next(&mut self) -> StreamNext<Self>           // Future<Output = Maybe<Self.Item>>
 s.for_each(|x| side_effect(x))
-s.fold(init, |acc, x| ...) -> B
-s.reduce(|a, b| ...) -> Maybe<Item>
-s.collect<C>() -> C
-s.find(|x| pred) -> Maybe<Item>
+s.fold(init, |acc, x| ...) -> StreamFold<Self, B, F>
+s.reduce(|a, b| ...) -> StreamReduce<Self, F>
+s.collect<C>() -> StreamCollect<Self, C>
+s.find(|x| pred) -> StreamFind<Self, P>
 s.any(|x| pred) / s.all(|x| pred)
 s.count() / s.last() / s.nth(n)
-s.position(|x| pred) -> Maybe<Int>
+s.position(|x| pred) -> StreamPosition<Self, P>
 ```
+
+`StreamExt.next(&mut self)` gibt ein `StreamNext<Self>`-Future zurück, dessen
+`Output` `Maybe<Self.Item>` ist (auf `StreamExt` gibt es keine Methode
+`try_next`; für fehlbare Streams prüfen Sie das innerhalb von `Maybe.Some`
+zurückgegebene `Result<T, E>`).
 
 `for_each_concurrent(limit, f)` gibt ein Future zurück, das `f` für jedes
 Element aufruft und die entstehenden Futures pollt. Jedes muss `()`
@@ -747,15 +756,19 @@ Polling-Logik liegt in `core/async/stream.vr`.
 ### Beispiel {#example}
 
 ```verum
+mount core.async.interval.interval;
+mount core.async.stream.StreamExt;
+
 async fn monitor(sensor: &Sensor) using [Logger] {
     let mut s = interval(1.secs())
         .map(|_| sensor.read())
         .filter(|r| r.is_ok())
         .map(|r| r.unwrap())
-        .throttle_filter(|v| v.delta() > 0.01);
+        .filter(|v| v.delta() > 0.01)
+        .throttle(1, 5.secs());
 
     while let Maybe.Some(reading) = s.next().await {
-        Logger.info(&f"reading: {reading}");
+        Logger.info(f"reading: {reading}");
     }
 }
 ```
@@ -1003,8 +1016,24 @@ token: CancellationToken
 
 `CancellationTokenSource.token()` gibt einen besessenen Beobachter zurück. Sie
 können ihn zusammen mit seiner Quelle zurückgeben oder behalten, nachdem die
-Quelle den Gültigkeitsbereich verlässt. Das von `GracefulShutdown.token()`
-zurückgegebene Token teilt das Flag ebenfalls, ohne den Controller auszuleihen.
+Quelle den Gültigkeitsbereich verlässt. Das von
+`core.net.shutdown.GracefulShutdown.token()` (in [`core.net`](/de/docs/stdlib/net),
+nicht `core.async.cancellation`) zurückgegebene Token teilt das Flag ebenfalls,
+ohne den Controller auszuleihen.
+
+### Geteilter Zustand — `CancellationFlag` {#shared-state-cancellationflag}
+
+`CancellationFlag` ist der öffentliche atomare Zustands-Record, der über
+`Shared<CancellationFlag>` zwischen jedem `CancellationToken`, jeder
+`CancellationTokenSource` und jedem `CancelScope` einer Abbruchgruppe geteilt
+wird:
+
+| Methode | Signatur | Verhalten |
+|---|---|---|
+| `CancellationFlag.new` | `fn new() -> CancellationFlag` | Erstellt ein aktives (nicht abgebrochenes) Flag mit leeren Registries für Wartende, Callbacks und schwache Kind-Flags. |
+| `is_cancelled` | `fn is_cancelled(&self) -> Bool` | Sperrfreie `Acquire`-Prüfung auf dem Abbruch-Zustandswort. |
+| `reason` | `fn reason(&self) -> Maybe<CancelReason>` | Gibt einen Klon des gewinnenden Abbruchgrunds zurück, oder `Maybe.None`, solange das Flag aktiv ist. |
+| `cancel_with` | `fn cancel_with(&self, r: CancelReason) -> Bool` | Wechselt einmalig von aktiv zu abgebrochen, leert Wartende, synchrone Callbacks und schwache Kind-Flags außerhalb ihrer Sperren und gibt nur für den gewinnenden Aufrufer `true` zurück. |
 
 `CancellationToken` implementiert `Clone`. Das Original und seine Kopien
 teilen sich ein einziges Abbruch-Flag, einschließlich dann, wenn ein Token
@@ -1033,8 +1062,8 @@ explizit.
 
 ```verum
 select {
-    r   = work().await           => Ok(r),
-    res = token.cancelled().await => Err(res),
+    r   = work().await            => Result.Ok(r),
+    res = token.cancelled().await => Result.Err(res),
 }
 ```
 
@@ -1110,26 +1139,112 @@ zusammengefasst werden. Siehe die [Referenz zu Signal-Abonnements](./signal.md).
 
 ## Timer {#timers}
 
+Monotone asynchrone Timer liegen in `core.async.timer`, und periodische
+Intervalltypen liegen in `core.async.interval` (sowie `TimerInterval` in
+`core.async.timer`).
+
+### Sleep, Delay und Timeout (`core.async.timer`) {#sleep-delay-and-timeout-core-async-timer}
+
+Beachten Sie, dass **`delay` und `timeout` zuerst `duration` und als Zweites `future` entgegennehmen**:
+
 ```verum
-sleep(duration) -> Sleep                   // zum Aussetzen awaiten
-sleep_ms(ms)                               sleep_secs(secs)
-sleep_until(deadline: Instant) -> SleepUntil
+sleep(duration: Duration) -> Sleep                     // Future<Output = ()>
+sleep_ms(ms: Int) -> Sleep
+sleep_secs(secs: Int) -> Sleep
+sleep_until(deadline: Instant) -> SleepUntil           // Future<Output = ()>
+poll_deadline(deadline: Instant, waker: &Waker) -> Poll<()>
 
-delay(future) -> Delay<F>                  // Future um eine Dauer verzögern
-timeout(future, duration) -> Timeout<F>    // -> Result<T, TimeoutError>
-debounce(future) -> Debounce<F>            // schnelle Aufrufe unterdrücken
-throttle(future) -> Throttle<F>            // Ratenbegrenzung
-
-interval(duration) -> Interval              // Stream, der planmäßig auslöst
+delay<F: Future>(duration: Duration, future: F) -> Delay<F>             // Output = F.Output
+timeout<F: Future>(duration: Duration, future: F) -> Timeout<F>         // Output = Result<F.Output, TimeoutError>
+timeout_ms<F: Future>(ms: Int, future: F) -> Timeout<F>
 ```
 
 ```verum
-let mut ticker = Interval.new(500.millis());
-loop {
-    ticker.tick().await;
-    update_ui();
+mount core.async.timer.{timeout, TimeoutError};
+mount core.time.Duration;
+
+async fn fetch_bounded() -> Result<Text, TimeoutError> {
+    timeout(Duration.from_secs(5), fetch_data()).await
 }
 ```
+
+### Zustandsstrukturen `Debounce` und `Throttle` (`core.async.timer`) {#debounce-and-throttle-state-structs-core-async-timer}
+
+`Debounce` und `Throttle` sind zustandsbehaftete Ratensteuerungs-Records (keine
+freien Funktionen, die ein einzelnes Future umschließen):
+
+| Typ | Konstruktoren & Methoden | Semantik |
+|---|---|---|
+| `Debounce` | `Debounce.new(delay: Duration)`, `trigger(&mut self)`, `is_settled(&self) -> Bool`, `async fn settled(&self)`, `reset(&mut self)` | Jeder Aufruf von `trigger()` schiebt die Frist um `delay` hinaus; `settled().await` schließt ab, sobald `delay` ohne neueren Trigger verstreicht. |
+| `Throttle` | `Throttle.new(interval: Duration)`, `try_acquire(&mut self) -> Bool`, `async fn acquire(&mut self)`, `reset(&mut self)` | Erlaubt höchstens eine Operation pro `interval`; der erste Aufruf ist sofort erfolgreich, nachfolgende Aufrufe warten bis `last_allowed + interval`. |
+
+```verum
+mount core.async.timer.{Debounce, Throttle};
+
+async fn debounced_search() {
+    let mut debouncer = Debounce.new(250.millis());
+    debouncer.trigger();
+    debouncer.settled().await;
+}
+
+async fn rate_limited_poll() {
+    let mut limiter = Throttle.new(100.millis());
+    limiter.acquire().await;   // läuft beim ersten Aufruf sofort
+    limiter.acquire().await;   // wartet bis 100 ms nach dem vorherigen Aufruf
+}
+```
+
+### Vergleich der Intervalltypen {#interval-types-comparison}
+
+Über `core.async` hinweg existieren vier Intervalltypen für unterschiedliche
+Ausführungsmodelle — wählen Sie den Typ, der dazu passt, ob Sie eine
+blockierende Schleife, ein asynchrones `.tick().await` oder einen komponierbaren
+`Stream` benötigen:
+
+| Typ / Fabrik | Modul | API-Form | Verhalten |
+|---|---|---|---|
+| `Interval` | `core.async.interval` | Blockierendes `tick(&mut self) -> Int` | Legt den **aufrufenden Thread** über `Time.sleep` schlafen; gibt die Anzahl verstrichener Perioden zurück (`1` im Normalfall, `> 1` bei verpassten Ticks) und holt ohne Drift auf. |
+| `AsyncInterval` (`interval(period: Duration)`, `interval_ms(ms: Int)`) | `core.async.interval` | `Stream<Item = ()>` | Nicht-blockierender Stream, der alle `period` ein `()` liefert (negative Perioden auf `0` begrenzt); lässt sich mit `StreamExt`-Kombinatoren verketten. |
+| `TimerInterval` | `core.async.timer` | Asynchrones `tick(&mut self).await -> Instant` | Asynchrone Methode, die den geplanten monotonen `Instant` jedes Ticks mittels `sleep_until` zurückgibt. Konstruktoren: `TimerInterval.new(period)` und `TimerInterval.immediate(period)`. |
+| `StreamInterval` (`interval(period_ms: Int)`) | `core.async.stream` | `Stream<Item = ()>` | Leichtgewichtiger Stream-Platzhalter auf Basis ganzer Millisekunden, dessen `poll_next` derzeit sofort `Poll.Ready(Maybe.Some(()))` liefert; bevorzugen Sie `core.async.interval.interval(Duration)` oder `TimerInterval` für echte zeitgesteuerte Taktung. |
+
+### Periodische Intervalle (`core.async.interval`) {#periodic-intervals-core-async-interval}
+
+```verum
+mount core.async.interval.{Interval, AsyncInterval, interval, interval_ms};
+mount core.async.timer.TimerInterval;
+
+// 1. Blockierender Thread-Ticker (gibt verstrichene Tick-Anzahl zurück)
+fn blocking_heartbeat() {
+    let mut ticker = Interval.new(500.millis());
+    let elapsed_ticks = ticker.tick();
+    if elapsed_ticks > 1 {
+        print(f"missed {elapsed_ticks - 1} tick(s)");
+    }
+}
+
+// 2. Asynchroner Methoden-Ticker (gibt geplanten Instant zurück)
+async fn async_heartbeat() {
+    let mut ticker = TimerInterval.new(500.millis());
+    loop {
+        let _tick_at = ticker.tick().await;
+        update_ui();
+    }
+}
+
+// 3. Stream-basierter Ticker (komponierbar mit StreamExt)
+async fn five_ticks() {
+    interval(100.millis())
+        .take(5)
+        .for_each(|_| { print("tick"); })
+        .await;
+}
+```
+
+| Typ | Konstruktoren & Methoden |
+|---|---|
+| `Interval` | `Interval.new(period: Duration)`, `Interval.immediate(period: Duration)`, `tick(&mut self) -> Int`, `period(&self) -> Duration`, `reset(&mut self)` |
+| `AsyncInterval` | `AsyncInterval.new(period: Duration)`, `interval(period: Duration) -> AsyncInterval`, `interval_ms(ms: Int) -> AsyncInterval`, `reset(&mut self)`, `Stream<Item = ()>` |
 
 ---
 
@@ -1356,16 +1471,24 @@ und beim nächsten Poll `Poll.Ready(())`.
 ## `Waker` und `Context` {#waker-and-context}
 
 ```verum
-type Waker is { ... };
-type Context<'a> is { waker: &'a Waker };
-type RawWaker     is { ... };
-type RawWakerVTable is { ... };
+public type affine Waker is { raw: RawWaker };
+public type Context is { waker: &Waker };
+public type RawWaker is { data: &unsafe Byte, vtable: RawWakerVTable };
+public type RawWakerVTable is {
+    clone: fn(&unsafe Byte) -> RawWaker,
+    wake: fn(&unsafe Byte),
+    wake_by_ref: fn(&unsafe Byte),
+    drop: fn(&unsafe Byte),
+};
 
 noop_waker() -> Waker
-Context.from_waker(&waker) -> Context<'a>
+noop_context() -> Context
+Context.from_waker(waker: &Waker) -> Context
+cx.waker() -> &Waker
 
 waker.wake()         // konsumieren, Task einreihen
 waker.wake_by_ref()  // einreihen ohne zu konsumieren
+waker.will_wake(&other) -> Bool
 waker.clone()
 ```
 
@@ -1423,6 +1546,8 @@ Typische Einsatzszenarien:
 
 ```verum
 mount core.async.backoff.{Backoff, BackoffStrategy};
+mount core.async.timer.sleep;
+mount core.time.Duration;
 
 let mut bo = Backoff.exponential_full_jitter(
     Duration.from_millis(100),
@@ -1431,10 +1556,10 @@ let mut bo = Backoff.exponential_full_jitter(
 
 loop {
     match try_operation() {
-        Ok(r)    => return r,
-        Err(_)   => match bo.next_delay() {
-            Some(d) => async_sleep(d).await,
-            None    => return Err(MaxAttemptsReached),
+        Result.Ok(r)  => return Result.Ok(r),
+        Result.Err(_) => match bo.next_delay() {
+            Maybe.Some(d) => sleep(d).await,
+            Maybe.None    => return Result.Err(MaxAttemptsReached),
         },
     }
 }
@@ -1453,6 +1578,100 @@ Vier branchenübliche Strategien:
 `base × 2^attempt` `UInt64` überlaufen würde, sättigt der Rohwert bei `cap_us`
 — pathologische Werte für `max_attempts` bilden an der konfigurierten
 Obergrenze ein Plateau, anstatt umzuschlagen.
+
+---
+
+## Asynchrone E/A-Protokolle (`core.async.io_protocols`) {#async-i-o-protocols-core-async-ioprotocols}
+
+Poll-basierte asynchrone E/A-Protokolle und besessene One-Shot-Future-Adapter
+(einschließlich Re-Export von `IoResult`, `IoErrorKind` und `StreamError` aus
+`core.io.protocols`):
+
+```verum
+public type AsyncRead is protocol {
+    fn poll_read(&mut self, cx: &mut Context, buf: &mut List<Byte>) -> Poll<IoResult<Int>>;
+};
+
+public type AsyncWrite is protocol {
+    fn poll_write(&mut self, cx: &mut Context, buf: List<Byte>) -> Poll<IoResult<Int>>;
+    fn poll_flush(&mut self, cx: &mut Context) -> Poll<IoResult<()>>;
+    fn poll_shutdown(&mut self, cx: &mut Context) -> Poll<IoResult<()>>;
+};
+
+public type AsyncBufRead is protocol {
+    fn poll_fill_buf(&mut self, cx: &mut Context) -> Poll<IoResult<List<Byte>>>;
+    fn consume(&mut self, amt: Int);
+};
+```
+
+| Adapter / Fabrik | Signatur | Verhalten |
+|---|---|---|
+| `ReadFuture<R>` / `read_async` | `fn read_async<R: AsyncRead>(reader: R, buf: List<Byte>) -> ReadFuture<R>` | `Future<Output = IoResult<Int>>`; pollt `reader.poll_read(cx, &mut self.buf)`. |
+| `WriteFuture<W>` / `write_async` | `fn write_async<W: AsyncWrite>(writer: W, buf: List<Byte>) -> WriteFuture<W>` | `Future<Output = IoResult<Int>>`; iteriert über Teil-Schreibvorgänge, bis alle Bytes geschrieben sind, und meldet `WriteZero` bei einem Null-Schreibvorgang für nicht-leere Eingabe sowie `InvalidData` bei einer Byte-Anzahl außerhalb des gültigen Bereichs. |
+| `FlushFuture<W>` / `flush_async` | `fn flush_async<W: AsyncWrite>(writer: W) -> FlushFuture<W>` | `Future<Output = IoResult<()>>`; pollt `writer.poll_flush(cx)`. |
+
+Siehe [`core.io`](/de/docs/stdlib/io) für die synchronen Protokolle
+`Read`/`Write`/`Seek`/`BufRead` sowie konkrete Datei- und Stream-Wrapper.
+
+---
+
+## Asynchrone Panic-Grenze (`core.async.panic_fence`) {#async-panic-boundary-core-async-panicfence}
+
+`PanicFence<F>` umschließt ein explizites `Future`, sodass während `F.poll`
+ausgelöste Panics abgefangen und in `Result.Err(IntrinsicPanicInfo)` umgewandelt
+werden, statt den Executor-Task stillschweigend abzuwickeln:
+
+```verum
+mount core.async.panic_fence.{PanicFence, panic_safe};
+mount core.intrinsics.control.IntrinsicPanicInfo;
+
+public type PanicFence<F: Future> is {
+    inner: F,
+    complete: Bool,
+};
+
+public fn panic_safe<F: Future>(future: F) -> PanicFence<F>;
+// implement<F: Future> Future for PanicFence<F> {
+//     type Output = Result<F.Output, IntrinsicPanicInfo>;
+// }
+```
+
+- **Wiederholbar im wartenden Zustand:** `Poll.Pending` setzt das Abschluss-Flag zurück, sodass nachfolgende Polls das innere Future regulär vorantreiben.
+- **Einmaliger Abschluss:** Sowohl `Poll.Ready(Result.Ok(value))` als auch eine abgefangene Panic (`Poll.Ready(Result.Err(info))`) schließen das Fence ab; ein erneutes Pollen löst eine Panic mit `"PanicFence polled after completion"` aus.
+- **Eigentum an Ort und Stelle:** Das Fence hält `inner` am Leben, bis das Fence selbst gedroppt wird, sodass ein bereiter Wert aus `inner` oder dem Kontext des Aufrufers ausleihen kann.
+- **Explizite `Future`-Grenze:** Übergeben Sie einen expliziten `Future`-Wert; gewöhnliche Eager-`async fn`-Aufrufe werden bereits zum Aufrufzeitpunkt ausgeführt und benötigen eine Grenze an der Aufrufstelle. Beschränken Sie `panic_safe` auf Handler-Grenzen pro Anfrage oder pro Verbindung, statt die gesamte Executor-Infrastruktur pauschal einzuhüllen.
+
+---
+
+## Laufzeitdiagnose (`core.async.diagnostics`) {#runtime-diagnostics-core-async-diagnostics}
+
+Nur-lesende Introspektions-Schnappschüsse des Zustands asynchroner Tasks ohne
+Mutations-Oberfläche und ohne ausbrechende Fortsetzungen (Gegenstück zu
+`core.mem.diagnostics` und `core.diagnostics`):
+
+### `TaskLifecycleState` {#tasklifecyclestate}
+
+Implementiert `Display` (Kleinschreibung `"pending"`..`"failed"`), `Debug`, `PartialEq` und `Eq`:
+
+| Variante | Endzustand? | Bedeutung |
+|---|---|---|
+| `Pending` | Nein | Gestartet, aber noch nicht gepollt. |
+| `Running` | Nein | Wird derzeit auf einem Executor ausgeführt. |
+| `Parked` | Nein | Hat `Poll.Pending` zurückgegeben; wartet auf einen `Waker`. |
+| `Completed` | Ja | Regulär mit einem Wert abgeschlossen. |
+| `Cancelled` | Ja | Vor Erzeugung eines Werts explizit abgebrochen. |
+| `Failed` | Ja | Während der Ausführung in eine Panic gelaufen (Nachricht in `last_error`). |
+
+### `TaskInfo` {#taskinfo}
+
+Implementiert `Display` (einzeilige Log-Zusammenfassung) und `Debug` (mehrzeiliger Post-Mortem-Dump):
+
+| Element | Signatur / Typ | Beschreibung |
+|---|---|---|
+| `TaskInfo.new` | `fn new(id: TaskId, state: TaskLifecycleState, name: Text, poll_count: Int, last_error: Text) -> TaskInfo` | Erstellt einen Task-Schnappschuss. |
+| `id` | `fn id(&self) -> &TaskId` | Stabiler Task-Bezeichner. |
+| `is_terminal` | `fn is_terminal(&self) -> Bool` | `true` für `Completed`, `Cancelled` oder `Failed`. |
+| `format_panic_context` | `fn format_panic_context(&self) -> Text` | Um zwei Leerzeichen eingerückter Panic-Kontextblock mit `id`, `state`, `name`, `poll_count` und optionalem `last_error`. |
 
 ---
 

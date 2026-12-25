@@ -2,9 +2,11 @@
 sidebar_position: 8
 title: "Conexión — tubería HTTP/1.1"
 description: "Bucle keep-alive HTTP/1.1 por conexión con decodificación fragmentada de entrada, plazos límite por fase, límite de tamaño de carga útil, negociación de cierre de conexión consciente del drenado y cancelación en cada lectura."
+status: unverified
+status_detail: "La tubería keep-alive HTTP/1.1, la decodificación fragmentada de entrada, los plazos límite y los ganchos de cancelación están implementados en core.net.weft.connection; no existe una fila dedicada por submódulo en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "858215eb25ad2d8e"
+canonicalSha256: "9e7da3568ca8b02a"
 slug: "/es/docs/stdlib/net/weft/connection"
 ---
 
@@ -130,15 +132,17 @@ fue escrita (o no pudo escribirse) en el momento en que aflora el error.
 
 ## Marcado de tiempo de permanencia {#sojourn-time-stamping}
 
-La marca es una marca de tiempo en milisegundos capturada en el momento en que
-el listener comienza a leer la solicitud. La capa CoDel la lee y calcula
-`now - stamp` para obtener el tiempo en cola. Si el tiempo de permanencia p95
-supera `target` (por defecto 100 ms) durante 5 segundos seguidos, la capa
-estrecha el límite de concurrencia — FQ-CoDel en la capa de aplicación.
+La marca es una marca de tiempo en milisegundos capturada cuando la conexión
+comienza a leer la solicitud. `CoDelLayer` (`core.net.weft.backpressure`) lee
+`x-weft-submitted-at` y calcula `now - stamp` como el tiempo de permanencia de
+la solicitud. Cuando el mínimo de permanencia observado en una ventana deslizante
+`interval_ms` (por defecto `100` ms) supera `target_ms` (por defecto `5` ms),
+CoDel entra en modo de descarte y rechaza las solicitudes excedentes con
+`WeftError.Overloaded`.
 
 La marca también resulta útil para trazado: la duración desde la aceptación
 hasta el inicio del manejador proporciona la profundidad de la cola sin
-instrumentar cada capa intermedia.
+instrumentar las capas intermedias.
 
 ## Codificación de transferencia fragmentada {#chunked-transfer-encoding}
 
@@ -203,18 +207,11 @@ cancelación en su siguiente sondeo o dentro de `idle_deadline_ms` /
 `header_deadline_ms`, mientras que un `write_frame` activo termina de transmitir
 su respuesta salvo que el transporte falle o esté semicerrado.
 
-## Estado {#status}
+## Limitaciones conocidas {#known-limitations}
 
-- **Implementación**: keep-alive, decodificación fragmentada de entrada, plazos
-  límite de cabecera/cuerpo/inactividad, negociación de cierre consciente del
-  drenado, respuestas 408/413/400/500, integración opcional con `BufferPool` y
-  `ArenaPool`, y cancelación por lectura.
-- **Conformidad**: cubierta por las suites `hello_world`,
-  `slow_loris_pool_exhaustion` y `graceful_shutdown`.
-- **Limitaciones**: salida de respuesta fragmentada (transmisión en flujo del
-  lado del servidor), pipelining HTTP/1.1 (múltiples solicitudes en vuelo sobre
-  una misma conexión) y manejo de banda lateral para actualización HTTP (la
-  actualización a WebSocket la gestiona un `WsRunner` separado).
+- Las respuestas del lado del servidor usan entramado de `Content-Length` fijo; la transmisión en flujo de respuestas fragmentadas no está implementada en `serve_http1`.
+- El pipelining de solicitudes HTTP/1.1 (múltiples solicitudes en vuelo simultáneamente sobre un único flujo TCP) no está soportado.
+- Las actualizaciones de protocolo HTTP (como WebSocket) se manejan por separado mediante `WsServer` en lugar de actualizarse en el sitio desde `serve_http1`.
 
 ## Documentación relacionada {#related-documentation}
 

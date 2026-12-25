@@ -1,14 +1,17 @@
 ---
 title: "core.database.mysql — 純粋 Verum 製 MySQL 8 ドライバ"
-description: "MySQL 8 バイナリプロトコルの純粋 Verum 実装 — libmysqlclient 不要、FFI シム不要。アフィントランザクション、COM_STMT_PREPARE/EXECUTE プリペアドステートメント、caching_sha2_password 認証、デフォルト分離レベル REPEATABLE READ。"
+description: "MySQL 8 バイナリプロトコルの純粋 Verum 実装 — libmysqlclient 不要、FFI シム不要。アフィントランザクション、COM_STMT_PREPARE/EXECUTE プリペアドステートメント、caching_sha2_password 認証、GTID 集合代数、および binlog CDC ストリーミング。"
 status: partial
+status_detail: "Ring 5（domain）。caching_sha2_password とワイヤフレーム／型は core-tests/database/mysql にインタープリタカバレッジがありますが、非同期プール、バイナリ JSON、型付きプリペアド、およびライブネットワーク経路はインベントリにおいて unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "1cc686e75a3f5729"
+canonicalSha256: "ce6baf3b6a1277f7"
 slug: "/ja/docs/stdlib/database-mysql"
 ---
 
 # `core.database.mysql` — 純粋 Verum 製 MySQL 8 ドライバ {#core-database-mysql-pure-verum-mysql-8-driver}
+
+**Ring 5（`domain`）— 純粋 Verum による MySQL 8.0 バイナリプロトコルドライバ**
 
 `core.database.mysql`（コードネーム **spindle (mysql backend)**）は、MySQL 8.0 バイナリプロトコルの純粋 Verum 実装です。エンコーダおよびデコーダは `libmysqlclient` の FFI シムを使用しません。なお、これによって基盤となる[ネットワークランタイム](./net.md)の依存関係が取り除かれるわけではありません。
 
@@ -88,9 +91,9 @@ mount core.database.mysql.{
 };
 
 with_transaction(&mut conn, |c| {
-    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
-    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
-    Ok(())
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)")?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1")?;
+    Result.Ok(())
 })?;
 ```
 
@@ -207,10 +210,39 @@ CLIENT_MULTI_RESULTS`.
 
 バイナリログイベントキューが満杯のとき、ワーカーはリーダーが空きを作るまでイールド（yield）します。イベントはワイヤ順序を保持します。インタプリタでは、アイドル状態のサーバソケットからの読み取りが依然として送信元スレッドを占有する場合があります。
 
-## このモジュールにまだ含まれていない機能 {#what-s-not-in-this-module-yet}
+## GTID 集合代数とオフセット再開型レプリケーション {#gtid-set-algebra-and-resume-from-offset-replication}
+
+`core.database.mysql.gtid`（`core.database.mysql` から再エクスポート）は、`COM_BINLOG_DUMP_GTID` および `ET_PREVIOUS_GTIDS` イベント向けの規範的な MySQL GTID 集合のパース、フォーマット、集合代数、およびバイナリワイヤシリアライズを実装します。
+
+```verum
+mount core.database.mysql.{
+    GtidSet, GnoInterval, GnoIntervalSet,
+    parse_gtid_set, format_gtid_set,
+    encode_gtid_wire, decode_gtid_wire,
+    BinlogConfig, BinlogStartFrom, BfGtidSet,
+};
+
+fn resume_binlog_from_gtid(server_id: Int, executed: &Text) -> Result<BinlogConfig, DbError> {
+    // 厳密なパース: 不正な UUID や区間に対して DbError を返す
+    let gtid_set: GtidSet = parse_gtid_set(executed)?;
+    Result.Ok(BinlogConfig.from_gtid_set(server_id, gtid_set))
+}
+```
+
+| 項目 | シグネチャ / メソッド | 備考 |
+|---|---|---|
+| `GnoInterval` | `new(start, end)`、`singleton(gno)`、`contains(&self, gno)`、`count(&self)` | メモリ上の閉区間 `[start, end]`（`end >= start`）。バイナリワイヤ上では半開区間 `[start, end + 1)` に変換されます |
+| `GnoIntervalSet` | `new()`、`is_empty()`、`arity()`、`count()`、`contains(gno)`、`add(iv)`、`clone()` | ソース UUID ごとにソート済み・非重複・最大限にマージされた区間集合 |
+| `GtidSet` | `new()`、`is_empty()`、`arity()`、`count()`、`contains(&uuid, gno)`、`add_gtid(uuid, gno)`、`add_interval(uuid, iv)`、`union(&other)`、`intersect(&other)`、`subtract(&other)`、`clone()` | 完全な集合代数を備えた規範的 UUID ソート済み集合 |
+| `parse_gtid_set` / `format_gtid_set` | `fn(&Text) -> Result<GtidSet, DbError>` / `fn(&GtidSet) -> Text` | MySQL の `uuid:1-100:200` テキスト形式を往復変換。`GTID_PARSE_BAD_UUID`、`GTID_PARSE_BAD_INTERVAL`、`GTID_PARSE_EMPTY_INTERVAL`、および `GTID_PARSE_MISSING_COLON` を報告します |
+| `encode_wire` / `decode_wire` | `fn(&GtidSet) -> List<Byte>` / `fn(&[Byte]) -> Result<GtidSet, DbError>` | `COM_BINLOG_DUMP_GTID` バイナリペイロード向けに `encode_gtid_wire` / `decode_gtid_wire` として再エクスポート（`GTID_DECODE_TRUNCATED`、`GTID_DECODE_BAD_INTERVAL`） |
+| `BinlogStartFrom.BfGtidSet` | `BfGtidSet { gtid_set: GtidSet }` | `BinlogConfig.from_gtid_set`、`BinlogConfig.try_from_gtid_text`、および `BinlogConfig.from_gtid` が受け取る構造化された開始位置 |
+
+永続ストレージからチェックポイントを読み込む際は `BinlogConfig.try_from_gtid_text(server_id, text)` または `BinlogConfig.from_gtid_set(server_id, set)` を使用してください。`BinlogConfig.from_gtid` はパースエラー時に暗黙のうちに空の `GtidSet` にフォールバックします。
+
+## 現在の制限事項 {#current-limitations}
 
 * `MtmDisable` では、ストリームは TCP を直接読み書きします。TLS アップグレードは接続を消費します。暗号化接続では、ハンドシェイクおよびレコード操作のためにランタイムプロバイダが必要です。
-* グループレプリケーショントポロジ検出 — 読み取り優先ワークロードのためのプライマリ／セカンダリルーティング。仕様 §6.3.5。
-* オフセットからの再開レプリケーションのための GTID 追跡。
+* グループレプリケーショントポロジ検出およびプライマリ／セカンダリ読み取りルーティングは実装されていません。
 
 関連項目: クロスベンダー公開インタフェースについては [stdlib → database](./database.md)、姉妹実装については [stdlib → database (postgres)](./database-postgres.md) を参照してください。

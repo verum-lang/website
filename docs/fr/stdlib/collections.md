@@ -5,13 +5,40 @@ description: List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — toutes le
 status: partial
 locale: "fr"
 canonicalId: "stdlib/collections"
-canonicalSha256: "523ead1ba5c0afc6"
+canonicalSha256: "f4d3cc655e034a4e"
 slug: "/fr/docs/stdlib/collections"
 ---
 
 # `core.collections` — Listes, tables, ensembles, files doubles {#core-collections-lists-maps-sets-deques}
 
-Des structures de données sémantiquement honnêtes. Vous dialoguez avec le protocole ; le compilateur choisit l’implémentation.
+Des structures de données sémantiquement honnêtes réparties sur deux anneaux de dépendances dans `core/rings.toml` :
+`collections.{list, map, set, slice}` résident dans l’**Anneau 0 (`primitive`)** (`List`, `Map` et `Set` étant réexportés automatiquement par `core.prelude`), tandis que le module chapeau `core.collections` et toutes les structures restantes (files doubles, multi-ensembles, tas, arbres B, caches, esquisses probabilistes, tries, graphes, forêts d’ensembles disjoints et échantillonnage pondéré) résident dans l’**Anneau 2 (`data`)**.
+
+```verum
+mount core.collections.{Deque, BinaryHeap};
+
+fn main() {
+    // List, Map et Set sont disponibles via core.prelude ; importez explicitement les autres structures.
+    let mut queue: Deque<Int> = Deque.new();
+    queue.push_back(10);
+    queue.push_back(20);
+    assert_eq(queue.pop_front(), Maybe.Some(10));
+
+    let mut heap: BinaryHeap<Int> = BinaryHeap.from_list([3, 9, 1]);
+    assert_eq(heap.pop(), Maybe.Some(9));
+}
+```
+
+### Aide-mémoire des imports — réexportations à la racine vs sous-modules {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
+
+`core/collections/mod.vr` réexporte les conteneurs principaux et plusieurs esquisses à la racine `core.collections`, tandis que les structures spécialisées doivent être importées depuis leur sous-module de définition :
+
+| Surface d’importation | Éléments disponibles |
+|---|---|
+| `core.prelude` *(automatique)* | `List`, `Map`, `Set` |
+| `mount core.collections.prelude.*;` | `List`, `list`, `Map`, `map`, `Set`, `set`, `Deque`, `deque`, `BinaryHeap`, `BTreeMap`, `BTreeSet` |
+| `mount core.collections.{...};` *(réexportations à la racine)* | `List` (+ itérateurs, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, itérateurs, `map`), `Set` (+ itérateurs, `set`), `Multiset` (+ itérateurs), `Deque` (+ itérateurs, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ entrées, itérateurs, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`*_PRECISION`, `CountMinSketch`/`CountMinError`, constantes `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
+| **Importation de sous-module requise** *(non réexportés à la racine)* | `core.collections.lru.LruCache`, `core.collections.reservoir.Reservoir`, `core.collections.trie.Trie`, `core.collections.graph.{Edge, UEdge}`, `core.collections.adjacency_list.AdjacencyList`, `core.collections.toposort.{TopoGraph, TopoError}`, `core.collections.union_find.{UnionFindInt, UnionFind}`, `core.collections.alias_sampler.{AliasSampler, AliasError}` |
 
 ## Statut des modules {#module-status}
 
@@ -29,7 +56,7 @@ Les statuts des modules enregistrent la couverture de conformité, et non une ga
 |---|---|
 | **complete** | Tout ce que **stable** exige, plus le niveau de couverture fixé par l’inventaire de conformité pour sa note maximale : lois algébriques vérifiées par des tests basés sur les propriétés, intégration inter-bibliothèque standard vérifiée, et constats d’audit du module intégrés ou orientés. L’achèvement requiert également des vérifications de bout en bout dans l’interpréteur et le backend AOT natif ; **stable** seul n’implique pas cela. |
 | **stable** | La suite couverte réussit sous l’interpréteur. La couverture native doit être indiquée séparément ; ce statut n’établit pas de parité entre backends. Voir la [convention de statut partagée](./status-convention.md#status-keywords). |
-| **partial** | Seul un sous-ensemble de l’API dispose d’une couverture mesurée. Consultez les limitations propres au backend avant de l’utiliser ; un test qui réussit ou qui n’est pas ignoré ne constitue pas à lui seul une garantie de sûreté en production. |
+| **partial** | Seul un sous-ensemble de l’API dispose d’une couverture de conformité. Consultez les limitations propres au backend avant de l’utiliser ; un test qui réussit ou qui n’est pas ignoré ne constitue pas à lui seul une garantie de sûreté en production. |
 | **regression-only** | Le module est bloqué par des défauts en amont dans la bibliothèque standard ou au niveau du langage. Les tests d’API publique restent désactivés ; seules des régressions marquées `@ignore` figent les formes de défauts. Ne pas utiliser en production. |
 | **undocumented** | La documentation de cette référence fait autorité, et le module n’est pas intégré dans la suite de conformité `core-tests/`. La page actuelle est un instantané au mieux du code source ; elle peut diverger du comportement à l’exécution. |
 | **unverified** | La suite de conformité n’a pas été exécutée sur ce module, donc rien sur sa ligne ne constitue une mesure. Distinct de **undocumented** : le module EST intégré dans `core-tests/`, mais aucun résultat n’a été enregistré depuis la vérification de vivacité qui a commencé à en exiger un. |
@@ -42,7 +69,7 @@ Les statuts des modules enregistrent la couverture de conformité, et non une ga
 | `multiset.vr` | **partial** | [core-tests/collections/multiset](https://github.com/verum-lang/verum/tree/main/core-tests/collections/multiset) — les constructeurs, les requêtes par emprunt, l’algèbre des compteurs et la rétention interrompue réussissent dans l’interpréteur. L’insertion native de doublons avec une clé affine peut signaler une multiplicité erronée. [Multiset](#multiset-hash-bag-with-multiplicities). |
 | `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — la couverture sous l’interpréteur inclut `get`, `get_mut` lors du rebouclage, `contains`, `clear` + remplissage, `with_capacity`, les cas limites de singleton, `push_front` répétés, vidage complet suivi de remplissage et alternance `push`/`pop`. |
 | `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — la construction, `push_pop` et `replace` dans chaque variante, `try_push`, les singletons, l’insertion dans les deux ordres, les doublons, les conversions de listes, `clear` et le vidage en masse sont couverts à l’aide d’accesseurs indexés sûrs. |
-| `btree.vr` | partial | L’interpréteur prend en charge l’insertion, la recherche mutable et la suppression sur les tables peuplées. Les tests exercent les scissions de racine, les fusions et l’ordonnancement de clés définies par l’utilisateur. [Tests B-tree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) |
+| `btree.vr` | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — l’interpréteur exerce l’insertion, la recherche mutable, la suppression, les scissions de racine, les fusions et l’ordonnancement de clés définies par l’utilisateur ; le statut à l’inventaire est `regression-only`. |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — l’accès par emprunt, la recherche par clé, le tri stable d’éléments affines, les blocs successifs et le premier résultat des itérateurs par fenêtres et par découpage sont couverts dans l’interpréteur. [Utilitaires de tranches](#slice-utilities-slice-vr) |
 | `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — la récence, les collisions et les valeurs de remplacement possédées sont couvertes dans l’interpréteur. [Caches](#caches) |
 | `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — l’emprunt de valeurs actives, l’expiration par échéance, la purge et l’éviction par capacité sont exercés dans l’interpréteur ; le statut à l’inventaire est `regression-only`. [Caches](#caches) |
@@ -55,7 +82,7 @@ Les statuts des modules enregistrent la couverture de conformité, et non une ga
 | `alias_sampler.vr`  | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — la construction de `AliasSampler` est bloquée par le générateur aléatoire et la disposition de l’enregistrement enveloppe ; les variantes de `AliasError` sont couvertes. |
 | `toposort.vr` | **unverified** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — [Collections de graphes](#graph-collections) décrit l’ordre de dépendance, les collisions, les arêtes dupliquées, les cycles et le parcours consommant le graphe ; le statut à l’inventaire est `unverified`. |
 | `trie.vr` | **partial** | [core-tests/collections/trie](https://github.com/verum-lang/verum/tree/main/core-tests/collections/trie) — la recherche exacte, l’énumération par préfixe, les clés vides et la possession de valeurs affines sont couvertes dans l’interpréteur. [Trie d’octets](#byte-trie) |
-| `union_find.vr` | Forêts denses et génériques | [Requêtes partagées, compression et collisions de clés](#unionfindint-and-unionfind-disjoint-set-union) |
+| `union_find.vr` | **unverified** | [core-tests/collections/union_find](https://github.com/verum-lang/verum/tree/main/core-tests/collections/union_find) — forêts d’ensembles disjoints denses (`UnionFindInt`) et génériques (`UnionFind<T>`) avec compression de chemin et gestion des collisions ; le statut à l’inventaire est `unverified`. [Union-Find (ensembles disjoints)](#unionfindint-and-unionfind-disjoint-set-union) |
 
 ### Trie d’octets {#byte-trie}
 
@@ -66,6 +93,24 @@ Les statuts des modules enregistrent la couverture de conformité, et non une ga
 Sur macOS arm64, l’insertion, l’énumération et la suppression d’une clé de 2048 octets stockée dans une liste fonctionnent en code natif. Une recherche du plus long préfixe après avoir peuplé plusieurs clés apparentées peut provoquer une faute. Le compilateur natif peut également rejeter les clés sous forme de tableau fixe lors de leur conversion en tranches d’octets.
 
 ### Collections de graphes {#graph-collections}
+
+#### Vocabulaire des arêtes (`core.collections.graph`) {#edge-vocabulary-core-collections-graph}
+
+`core.collections.graph` définit les types partagés d’arêtes orientées utilisés à la fois par `core.collections.adjacency_list` et `core.math.graph`. Importez-les directement via `mount core.collections.graph.{Edge, UEdge};` (non réexportés dans `core.collections`).
+
+```verum
+public type Edge<V, L> is {
+    public src: V,
+    public tgt: V,
+    public label: L,
+};
+
+public type UEdge<V> is Edge<V, ()>;  // arête orientée sans étiquette
+```
+
+`Edge<V, L>` implémente `Clone` lorsque `V: Clone` et `L: Clone`.
+
+#### `AdjacencyList<V, L>` et `TopoGraph<N>` {#adjacencylist-and-topograph}
 
 `AdjacencyList<V, L>` préserve l’ordre d’insertion des sommets. `add_edge` enregistre les deux extrémités, préserve les arêtes parallèles dans leur ordre d’insertion et déplace l’étiquette dans l’arête. Pour un sommet isolé, `out_edges_ref(&v)` renvoie `Some` contenant une liste vide. Un sommet inconnu produit `None`. Les listes d’arêtes restent empruntées auprès du graphe.
 
@@ -100,6 +145,7 @@ Sur macOS, un client natif qui vérifie les étiquettes d’arêtes parallèles 
 | `count_min.vr` | `CountMinSketch` — fréquence « combien de fois X a-t-il été vu ? » |
 | `reservoir.vr` | `Reservoir<T>` — échantillon uniforme en flux par l’algorithme R |
 | `consistent_hash.vr` | `ConsistentHashRing` — distribution compatible Ketama |
+| `alias_sampler.vr` | `AliasSampler`, `AliasError` — méthode d’alias de Walker pour un échantillonnage pondéré en O(1) |
 
 Chaque collection déclare les protocoles disponibles pour ses types d’éléments. Par exemple, `List<T>` implémente `IntoIterator`, et `list.iter()` renvoie un `ListIter<T>` qui implémente `Iterator`. Un `Set<T>` exige `T: Hash + Eq` pour l’itération. Les sections dédiées aux collections indiquent les contraintes pour le clonage, la comparaison et le hachage. Des collections égales doivent produire le même hachage même lorsque leurs ordres d’insertion diffèrent, si leur égalité ignore l’ordre d’insertion.
 
@@ -706,11 +752,15 @@ L’égalité de multi-ensembles est structurelle — même support, même multi
 
 Tampon circulaire. Ajout/retrait en O(1) aux deux extrémités.
 
-| | |
+| Constructeur | Comportement |
 |---|---|
-| `Deque.new()` |  |
-| `Deque.with_capacity(cap)` |  |
-| `let q = [1, 2, 3]` |  |
+| `Deque.new()` | Crée une file double vide. |
+| `Deque.with_capacity(cap)` | Préalloue de l’espace pour au moins `cap` éléments (panique en cas d’échec d’allocation). |
+| `Deque.try_with_capacity(cap)` | Préallocation faillible renvoyant `Maybe<Deque<T>>`. |
+| `Deque.from(list)` | Déplace les éléments depuis une `List<T>` possédée (`From<List<T>>`). |
+| `Deque.from_list(&list)` | Clone les éléments depuis une `List<T>` empruntée (`T: Clone`). |
+| `Deque.from_iter(iter)` | Construit une file double en consommant n’importe quel `Iterator<Item = T>`. |
+| `deque(&[1, 2, 3])` | Assistant pratique (réexporté dans `core.collections`) qui clone depuis une tranche (`T: Clone`). |
 
 ```verum
 q.len()  q.is_empty()  q.capacity()
@@ -1008,21 +1058,30 @@ Sur macOS, la compilation native peut également rejeter la cible de méthode de
 |---|---|---|
 | `List<T>` | tampon contigu extensible, facteur = 2 | `@repr(contiguous, growth = N)` surchargeable |
 | `Map<K,V>` | sondage de Robin Hood dans le source ; stockage d’interpréteur distinct | Voir [Prise en charge de Map](#map-support) ; le source et l’interpréteur utilisent des représentations d’entrée distinctes. |
-| `Set<T>` | Swiss-set | identique à `Map` |
+| `Set<T>` | `Map<T, ()>` Robin Hood | enveloppe légère sur `Map<T, ()>` ; hérite de `Eq` et `Hash` indépendants de l’ordre |
+| `Multiset<T>` | `Map<T, Int>` Robin Hood | total mis en cache `cardinality()` et nombre d’éléments distincts `distinct_len()` |
 | `BTreeMap<K,V>` | arbre B de degré minimal 6 | jusqu’à onze clés par nœud |
 | `BTreeSet<T>` | `BTreeMap<T, ()>` | ordonné par `T: Ord` |
 | `BinaryHeap<T>` | tas binaire adossé à un tableau | disposition binaire |
 | `Deque<T>` | tampon circulaire | la rotation n’est qu’une mise à jour de pointeurs |
 
----
+## Comparaison de complexité {#complexity-comparison}
 
-## Voir aussi {#see-also}
+| Collection | Recherche / Accès | Insertion | Suppression | Ajout / Retrait aux extrémités | Itération ordonnée |
+|---|---|---|---|---|---|
+| `List<T>` | `O(1)` par indice ; `O(n)` recherche | `O(1)`* fin, `O(n)` milieu | `O(1)` fin / `swap_remove`, `O(n)` ordonnée | `O(1)`* fin, `O(n)` début | Ordre des indices |
+| `Deque<T>` | `O(1)` par indice | `O(1)`* début/fin, `O(n)` milieu | `O(1)` début/fin, `O(n)` milieu | `O(1)`* aux deux extrémités | Ordre d’insertion / de file |
+| `Map<K, V>` | `O(1)` moy. | `O(1)`* moy. | `O(1)` moy. | — | Non spécifié |
+| `Set<T>` | `O(1)` moy. | `O(1)`* moy. | `O(1)` moy. | — | Non spécifié |
+| `Multiset<T>` | `O(1)` moy. | `O(1)`* moy. | `O(1)` moy. | — | Non spécifié |
+| `BTreeMap<K, V>` / `BTreeSet<T>` | `O(log n)` | `O(log n)` | `O(log n)` | `O(log n)` min/max (`pop_first`/`pop_last`) | Ordre `Ord` croissant |
+| `BinaryHeap<T>` / `MinHeap<T>` | `O(1)` consultation max/min | `O(log n)` | `O(log n)` extraction max/min | `O(log n)` | Via `drain_sorted` / `into_sorted_list` (`O(n log n)`) |
+| `LruCache<K, V>` | `O(1)` moy. | `O(1)` moy. | `O(1)` moy. | `O(1)` éviction LRU | Ordre de récence |
+| `Trie<V>` | `O(\|key\|)` octets | `O(\|key\|)` octets | `O(\|key\|)` octets | — | Parcours par préfixe |
+| `UnionFindInt` / `UnionFind<T>` | `O(α(n))`* (`find`), `O(log n)` (`representative`) | `O(1)` | — | — | — |
+| `AliasSampler` | `O(1)` par tirage pondéré | `O(n)` construction (`from_weights`) | — | — | — |
 
-- **[base](/fr/docs/stdlib/base)** — protocole `Iterator` et adaptateurs.
-- **[text](/fr/docs/stdlib/text)** — `Text` (« collection de scalaires Unicode » sémantique).
-- **[math](/fr/docs/stdlib/math)** — vecteurs de bits de largeur fixe (`core.math.bitvec.BitVec`) et collections mathématiques.
-- **[sync](/fr/docs/stdlib/sync)** — enveloppes de verrouillage (`Mutex<List<T>>`, etc.).
-- **[Langage → motifs](/fr/docs/language/patterns)** — motifs de tranche, d’enregistrement et de reste sur ces types.
+*\* Complexité amortie sur les redimensionnements ou les étapes de compression de chemin.*
 
 ---
 
@@ -1124,7 +1183,7 @@ cms.add_n(b"bulk-import", 500);
 let upper_bound = cms.estimate(b"user:alice");   // peut surestimer mais jamais sous-estimer
 ```
 
-Cormode & Muthukrishnan 2005. Largeur w = ⌈e / ε⌉, profondeur d = ⌈ln(1/δ)⌉. Cellules u32 saturantes — aucun dépassement cyclique même sur des éléments très fréquents au-delà de 4 milliards d’observations.
+Cormode & Muthukrishnan 2005. Largeur w = ⌈e / ε⌉, profondeur d = ⌈ln(1/δ)⌉. Cellules `UInt32` saturantes — aucun dépassement cyclique même sur des éléments très fréquents au-delà de 4 milliards d’observations.
 
 ### `Reservoir<T>` {#reservoir}
 
@@ -1160,9 +1219,48 @@ let primary: Maybe<Text> = ring.node_for_key(b"session:42");
 let replicas: List<Text> = ring.nodes_for_key(b"key", 3);
 ```
 
-Dérivation de position compatible Ketama — les positions des nœuds virtuels sont `sha256(node_name + "-" + decimal(vnode_idx))[..8]` en u64 petit-boutiste. Compatible au niveau filaire avec Ketama de memcached, `ring_hash` de Redis et l’équilibreur de charge `ring_hash` d’Envoy.
+Dérivation de position compatible Ketama — les positions des nœuds virtuels sont `sha256(node_name + "-" + decimal(vnode_idx))[..8]` en `UInt64` petit-boutiste. Compatible au niveau filaire avec Ketama de memcached, `ring_hash` de Redis et l’équilibreur de charge `ring_hash` d’Envoy.
 
 L’ajout ou la suppression d’un nœud ne déplace que `key_count / node_count` entrées (la propriété de hachage cohérent). `nodes_for_key(key, N)` renvoie N nœuds distincts par ordre de préférence — le primaire en premier, puis les répliques.
+
+---
+
+## `AliasSampler` — échantillonnage pondéré en O(1) (`core.collections.alias_sampler`) {#aliassampler-o-1-weighted-sampling-core-collections-aliassampler}
+
+La méthode d’alias de Walker (construite via l’algorithme à deux files en `O(n)` de Vose) tire des indices discrets selon des poids finis non négatifs arbitraires en temps `O(1)` par tirage en utilisant l’entropie CSPRNG (`random_u64` avec échantillonnage par rejet pour éliminer le biais modulo). Importez-la explicitement depuis `core.collections.alias_sampler` (non réexportée dans `core.collections`).
+
+```verum
+public type AliasError is
+    | EmptyWeights
+    | NonFiniteWeight(Int)
+    | NegativeWeight(Int);
+
+public type AliasSampler is { /* tables de probabilité + d’alias */ };
+
+implement AliasSampler {
+    public fn from_weights(weights: &[Float]) -> Result<AliasSampler, AliasError>;
+    public fn sample(&self) -> Int;                           // indice dans 0..self.len()
+    public fn sample_from<T: Clone>(&self, items: &[T]) -> T; // clone de l’élément tiré
+    public fn len(&self) -> Int;
+}
+```
+
+`AliasError` implémente `Display`, `Debug`, `PartialEq` et `Eq`. Les poids peuvent ne pas être normalisés ; un poids nul n’est jamais tiré, tandis qu’une tranche vide ou un vecteur de poids tous nuls renvoie `AliasError.EmptyWeights`.
+
+```verum
+mount core.collections.alias_sampler.{AliasSampler, AliasError};
+
+fn pick_backend() -> Result<Text, AliasError> {
+    let weights: [Float; 3] = [1.0, 3.0, 6.0];
+    let sampler = AliasSampler.from_weights(&weights[..])?;
+    let backends: [Text; 3] = ["canary".clone(), "eu-west".clone(), "us-east".clone()];
+    Result.Ok(sampler.sample_from(&backends[..]))
+}
+```
+
+:::note{title="Statut de conformité actuel"}
+`core.collections.alias_sampler` porte le statut **regression-only** dans l’inventaire de conformité : les variantes de `AliasError` sont couvertes tandis que la construction de `AliasSampler` reste bloquée par la limitation de résolution inter-modules mentionnée sous [Architecture des collections](#collection-architecture).
+:::
 
 ---
 
@@ -1287,3 +1385,13 @@ La couverture varie selon les modules de collections sous l’interpréteur ; le
 | `alias_sampler` | limité | la construction est bloquée par le même défaut de résolution |
 
 Les trois structures probabilistes et `alias_sampler` partagent une même cause : un appel qui traverse une frontière de module est résolu par identifiant numérique au sein du module producteur, de sorte qu’un corps de bibliothèque standard atteint transitivement — dont le programme n’a jamais monté directement le module d’origine — peut atterrir sur une fonction sans rapport. Tous quatre partagent cette limitation de résolution d’appels inter-modules.
+
+---
+
+## Voir aussi {#see-also}
+
+- **[base](/fr/docs/stdlib/base)** — protocole `Iterator` et adaptateurs.
+- **[text](/fr/docs/stdlib/text)** — `Text` (« collection de scalaires Unicode » sémantique).
+- **[math](/fr/docs/stdlib/math)** — vecteurs de bits de largeur fixe (`core.math.bitvec.BitVec`) et collections mathématiques.
+- **[sync](/fr/docs/stdlib/sync)** — enveloppes de verrouillage (`Mutex<List<T>>`, etc.).
+- **[Langage → motifs](/fr/docs/language/patterns)** — motifs de tranche, d’enregistrement et de reste sur ces types.

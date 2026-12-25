@@ -1,49 +1,76 @@
 ---
 sidebar_position: 11
 title: "configuration（配置子系统）"
-description: "格式无关的配置子系统 —— ConfigValue 模型、FormatRegistry、TOML 与 JSON 适配器、带能力校验的跨格式转换以及 ConfigError 错误分类体系。"
+description: "格式无关的配置子系统 —— ConfigValue 模型中心、FormatRegistry、TOML 1.0 与 JSON 适配器、带能力校验的跨格式转换以及 ConfigError 错误分类体系。"
 status: regression-only
 locale: "zh"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "3fe6590c9ca0398f"
+canonicalSha256: "21dbb9d503dc7154"
 slug: "/zh/docs/stdlib/configuration"
 ---
 
 # `core.configuration` — 通用配置子系统 {#core-configuration-universal-configuration-subsystem}
 
-通过共享的 `ConfigValue` 表示，在所有已注册格式之间提供统一的配置文档解析、序列化与转换接口。
+`core.configuration` 在 **Ring 2（data）**层提供了一套统一的接口，用于通过共享的 `ConfigValue` 表示在不同格式间解析、序列化和转换配置文档。内置适配器覆盖 **TOML 1.0**（`core.configuration.toml`）和 **JSON**（`core.configuration.json`），自定义格式可通过 `ConfigFormat` 协议接入同一个 `FormatRegistry`。
 
-## 架构概览 {#architecture-summary}
+**何时选择 `core.configuration` 而非 `core.encoding`：**
 
-```text
-┌───────────────────────────────────────────────────────────────────┐
-│ Layer 3 — entry points: load_text, dump_text, convert, registry   │
-├───────────────────────────────────────────────────────────────────┤
-│ Layer 2 — format protocol + registry, conversion, error taxonomy  │
-├───────────────────────────────────────────────────────────────────┤
-│ Layer 1 — built-in format adapters (TOML and JSON)                │
-├───────────────────────────────────────────────────────────────────┤
-│ Layer 0 — value (ConfigValue ADT — universal hub)                 │
-└───────────────────────────────────────────────────────────────────┘
-```
+- 当处理人工编写的配置文件（清单、服务配置、TOML 文档）、按路径/扩展名/MIME 自动检测格式以及执行带有显式损失策略的能力校验跨格式转换时，请使用 `core.configuration`。
+- 当需要直接进行机器线协议交换（JSON、Base64、十六进制、varint、JSON Pointer）而无需配置中心抽象时，请直接使用 [`core.encoding`](/zh/docs/stdlib/encoding)。
 
-每种配置格式都实现 `ConfigFormat`，负责将文本解析为 `ConfigValue` 并将 `ConfigValue` 序列化回文本。任意两种格式之间的转换均经由 `ConfigValue` 组合完成，并依据目标格式声明的 `FormatCapabilities` 进行校验。
-
-## 模块布局 {#layout}
-
-| 文件 | 内容 |
-|---|---|
-| `mod.vr` | 重导出、`builtin_registry`、`load_text`、`load_text_for_path`、`dump_text`、`convert` |
-| `value.vr` | `ConfigValue` 代数数据类型、谓词（`is_*`）、访问器（`as_*`）、`type_name`、构造辅助函数 |
-| `format.vr` | `ConfigFormat`、`ConfigFormatOptions`、`FormatCapabilities`、`FormatRegistry` |
-| `convert.vr` | `LossPolicy`、`ConversionWarning`、`ConvertedDocument`、`convert_value_to_text`、`convert_text`、`validate_conversion` |
-| `error.vr` | `FormatId`、`ConfigError`、`ConfigErrorKind`、`ConfigErrorCategory`、`config_err`、`with_path`、`category` |
-| `toml.vr` | TOML 1.0 解析器（`parse`、`parse_table`）、写入器（`stringify`、`stringify_pretty`）以及 `TomlFormat` 适配器 |
-| `json.vr` | 基于 `core.encoding.json` 构建的 JSON 适配器（`JsonFormat`、`to_config_value`、`from_config_value`、`from_json_error`） |
-
-## `ConfigValue` — 范畴论枢纽 {#configvalue-the-categorical-hub}
+## 快速开始 {#quick-start}
 
 ```verum
+mount core.configuration.{
+    ConfigError, LossPolicy, convert, format_id_json, format_id_toml, load_text_for_path,
+};
+mount core.configuration.value.{as_int, as_string, as_table};
+
+fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
+    // 通过 builtin_registry() 根据文件名扩展名自动检测格式。
+    let doc = load_text_for_path(toml_source, &"Verum.toml")?;
+    let root = as_table(&doc).unwrap();
+    let name = as_string(root.get(&"name").unwrap()).unwrap();
+    let port = as_int(root.get(&"port").unwrap()).unwrap();
+    assert(!name.is_empty());
+    assert(port > 0);
+
+    // 将 TOML -> JSON 转换，拒绝任何有损强制转换。
+    let converted = convert(toml_source, &format_id_toml(), &format_id_json(), LossPolicy.Reject)?;
+    Result.Ok(converted.text)
+}
+```
+
+## 模块布局 {#module-layout}
+
+| 文件 | 内容 |
+| --- | --- |
+| `mod.vr` | 根模块重导出、`builtin_registry`、`load_text`、`load_text_for_path`、`dump_text`、`convert`。 |
+| `value.vr` | `ConfigValue` 14 变体 ADT、谓词（`is_*`）、访问器（`as_*`）、`type_name`、构造函数。 |
+| `format.vr` | `ConfigFormat`、`ConfigFormatOptions`、`FormatCapabilities`、`FormatRegistry`、查找与检测辅助函数。 |
+| `convert.vr` | `LossPolicy`、`ConversionWarning`、`ConvertedDocument`、`convert_value_to_text`、`convert_text`、`validate_conversion`。 |
+| `error.vr` | `FormatId`、`ConfigError`、`ConfigErrorKind`、`ConfigErrorCategory`、`config_err`、`with_path`、`category`、`config_error_kind_name` 以及规范的 `format_id_*` 辅助函数。 |
+| `toml.vr` | TOML 1.0 解析器（`parse`、`parse_table`）、序列化器（`stringify`、`stringify_pretty`）、`TomlValue`、`TomlError`、`TomlErrorKind`、`to_config_value`、`from_config_value`、`TomlFormat`、`toml_format`、`register`。 |
+| `json.vr` | 基于 `core.encoding.json` 的 JSON 适配器（`JsonFormat`、`json_format`），附带 `json_to_config_value`、`json_from_config_value`、`from_json_error` 与 `register_json_format`。 |
+
+## 顶层入口点（`core.configuration`） {#top-level-entry-points-core-configuration}
+
+模块根维护一个惰性初始化的单例注册表（`builtin_registry()`），在首次访问时发布 TOML 和 JSON 适配器。
+
+| 函数 | 签名 | 行为 |
+| --- | --- | --- |
+| `builtin_registry` | `fn builtin_registry() -> &'static FormatRegistry` | 返回预先填充了 TOML 和 JSON 的共享注册表。 |
+| `load_text` | `fn load_text(text: &Text, format_id: &FormatId) -> Result<ConfigValue, ConfigError>` | 使用为 `format_id` 注册的适配器解析 `text`。 |
+| `load_text_for_path` | `fn load_text_for_path(text: &Text, filename: &Text) -> Result<ConfigValue, ConfigError>` | 根据 `filename` 的扩展名自动检测格式并解析 `text`。 |
+| `dump_text` | `fn dump_text(value: &ConfigValue, format_id: &FormatId) -> Result<Text, ConfigError>` | 使用为 `format_id` 注册的适配器序列化 `value`。 |
+| `convert` | `fn convert(text: &Text, src_id: &FormatId, dst_id: &FormatId, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | 使用 `src_id` 解析，在 `policy` 下应用能力校验，并使用 `dst_id` 序列化。 |
+
+## `ConfigValue` — 通用值中心 {#configvalue-universal-value-hub}
+
+`ConfigValue` 派生 `Clone` 并实现结构化的 `PartialEq` 和 `Eq`。每个格式适配器都会解析为 `ConfigValue`，并将受支持的变体序列化回文本。
+
+```verum
+@derive(Clone)
 public type ConfigValue is
       ConfigNull
     | ConfigBool(Bool)
@@ -61,45 +88,135 @@ public type ConfigValue is
     | ConfigTagged(Text, Heap<ConfigValue>);
 ```
 
-`core.configuration.value` 还提供类型谓词（`is_null`、`is_bool`、`is_int`、`is_float`、`is_number`、`is_string`、`is_bytes`、`is_datetime`、`is_duration`、`is_array`、`is_table`、`is_tagged`）、返回 `Maybe` 的访问器（`as_bool`、`as_int`、`as_float`、`as_string`、`as_bytes`、`as_array`、`as_table`）、`type_name` 以及便捷构造函数（`null`、`bool_v`、`int_v`、`float_v`、`string_v`、`array_v`、`table_v`、`empty_table`、`empty_array`）。
+### 谓词、访问器与构造函数 {#predicates-accessors-and-constructors}
 
-`FormatRegistry` 通过 `Shared<dyn ConfigFormat>` 保存每个已注册的适配器。`get_format` 按已注册标识符查找并返回指向同一适配器的句柄。按路径、扩展名与 MIME 类型的检测（`detect_by_path`、`detect_by_extension`、`detect_by_mime`）均忽略大小写，并在释放注册表读锁后再调用适配器。缺少标识符、扩展名或 MIME 类型时返回 `Maybe.None`。重复注册同一标识符会返回 `Result.Err`。
+以下所有函数均定义在 `core.configuration.value` 中并在 `core.configuration` 处重新导出：
 
-目前在解释器中，当成功完成查找与适配器调用后，销毁已注册 `dyn ConfigFormat` 的最后一个共享所有者时会报告错误。
+| 分组 | 函数 | 说明 |
+| --- | --- | --- |
+| 谓词（`&ConfigValue -> Bool`） | `is_null`、`is_bool`、`is_int`、`is_float`、`is_number`、`is_string`、`is_bytes`、`is_datetime`、`is_duration`、`is_array`、`is_table`、`is_tagged` | `is_number` 匹配 `ConfigInt` 或 `ConfigFloat`；`is_datetime` 匹配全部四种时间变体。 |
+| 值访问器 | `as_bool(&ConfigValue) -> Maybe<Bool>`、`as_int(&ConfigValue) -> Maybe<Int>`、`as_float(&ConfigValue) -> Maybe<Float>` | `as_float` 还会将 `ConfigInt` 拓宽为 `Float`。 |
+| 借用访问器 | `as_string -> Maybe<&Text>`、`as_bytes -> Maybe<&List<Byte>>`、`as_array -> Maybe<&List<ConfigValue>>`、`as_table -> Maybe<&Map<Text, ConfigValue>>` | 借用载荷而无需克隆。 |
+| 诊断 | `type_name(&ConfigValue) -> Text` | 返回 `"null"`、`"bool"`、`"int"`、`"float"`、`"string"`、`"bytes"`、`"offset-datetime"`、`"local-datetime"`、`"local-date"`、`"local-time"`、`"duration"`、`"array"`、`"table"` 或 `"tagged:<tag>"`。 |
+| 构造函数 | `null()`、`bool_v(Bool)`、`int_v(Int)`、`float_v(Float)`、`string_v(Text)`、`array_v(List<ConfigValue>)`、`table_v(Map<Text, ConfigValue>)`、`empty_table()`、`empty_array()` | 用于编程式构造的简洁值构建器。 |
 
-适配器将源文本解析为 `ConfigValue`，并将支持的值序列化回文本。调用方可以将一个适配器产生的值直接传递给另一个适配器。
+## `ConfigFormat`、`FormatCapabilities` 与 `FormatRegistry` {#configformat-formatcapabilities-and-formatregistry}
 
-## 格式协议与选项 {#format-protocol-and-options}
+### `ConfigFormat` 协议与 `ConfigFormatOptions` {#configformat-protocol-and-configformatoptions}
 
-`ConfigFormat` 扩展自 `Send + Sync`，通过 `format_id()`、`display_name()`、`extensions()` 和 `mime_types()` 标识适配器。其 `parse` 与 `stringify` 方法在文本与 `ConfigValue` 之间转换，对应的 `parse_with_options` 与 `stringify_with_options` 方法额外接收一个 `&ConfigFormatOptions` 参数。
+`ConfigFormat` 扩展自 `Send + Sync`，因此适配器可以在 `FormatRegistry` 内部安全地跨线程共享：
 
-`ConfigFormatOptions.payload` 是公开的 `ConfigValue`。`empty_options()` 构造一个空表。仅接受此默认值的适配器会调用 `options.require_empty(format_id)`；传入非空表或其他任意值会返回 `ConfigErrorKind.UnsupportedFeature`，并携带该格式标识符、零源位置坐标及 `Maybe.None` 路径。
-
-`capabilities()` 返回带公开字段的 `FormatCapabilities`，调用方可在转换前进行检查。`default_capabilities()` 将 `has_null`、`has_heterogeneous_arrays` 和 `single_root` 设为 `true`，而注释保留、字节数组、带偏移量与本地日期时间、时长、引用以及键顺序保留默认均为 `false`。各适配器按其编解码器的能力返回相应配置。
-
-TOML 适配器（`toml_format()`）将 `has_heterogeneous_arrays` 报告为 `true`。例如，`parse_table` 会按顺序将 `items = [1, true, "two"]` 解析为整数、布尔值和字符串。TOML 表采用 `Map` 存储，因此 `preserves_key_order` 为 `false`。TOML 写入器会按排序顺序输出表名与键，并保留数组条目（包括表数组）的顺序。
-
-JSON 适配器（`json_format()`）保留整数、浮点数、字符串、布尔值、null、数组与对象。其写入器对非有限浮点数返回 `ConfigErrorKind.InvalidNumber`，对字节数组、日期和时长等值返回 `ConfigErrorKind.UnsupportedFeature`。格式错误的文档会携带 JSON 解析器报告的行号、列号与字节偏移量。
-
-跨格式转换时，`convert_value_to_text` 与 `convert_text` 会遵循目标格式声明的能力（`validate_conversion(value, dst_caps)` 可在不生成输出的情况下列出将会丢失的特性）。使用 `LossPolicy.AcceptWithWarnings` 时，面向 JSON 的字节值会转换为标准带填充 Base64 字母表的字符串。返回的 `ConvertedDocument` 暴露 `text` 和 `warnings`，每条 `ConversionWarning` 都指明原始 `feature`、转换后的表示 `coerced_to` 以及源文档中的 `path`。若希望在目标格式无法直接表示某值时返回 `ConfigErrorKind.LossyConversion` 错误，请使用 `LossPolicy.Reject`；若希望静默转换，请使用 `LossPolicy.Accept`。
-
-## 顶层入口点 {#top-level-entry-points}
-
-`core.configuration` 导出一个惰性初始化的内置注册表（`builtin_registry()`，预装了 TOML 和 JSON 适配器）以及四个便捷函数：
-
-```text
-builtin_registry() -> &'static FormatRegistry
-load_text(text: &Text, format_id: &FormatId) -> Result<ConfigValue, ConfigError>
-load_text_for_path(text: &Text, filename: &Text) -> Result<ConfigValue, ConfigError>
-dump_text(value: &ConfigValue, format_id: &FormatId) -> Result<Text, ConfigError>
-convert(text: &Text, src_id: &FormatId, dst_id: &FormatId, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>
+```verum
+public type ConfigFormat is protocol extends Send + Sync {
+    fn format_id(&self) -> FormatId;
+    fn display_name(&self) -> Text;
+    fn extensions(&self) -> List<Text>;
+    fn mime_types(&self) -> List<Text>;
+    fn capabilities(&self) -> FormatCapabilities;
+    fn parse(&self, source: &Text) -> Result<ConfigValue, ConfigError>;
+    fn parse_with_options(&self, source: &Text, options: &ConfigFormatOptions) -> Result<ConfigValue, ConfigError>;
+    fn stringify(&self, value: &ConfigValue) -> Result<Text, ConfigError>;
+    fn stringify_with_options(&self, value: &ConfigValue, options: &ConfigFormatOptions) -> Result<Text, ConfigError>;
+};
 ```
 
-实现 `ConfigFormat` 的自定义适配器可通过 `register_format` 注册到 `registry_new()` 创建的私有注册表或 `builtin_registry()` 中。
+`ConfigFormatOptions` 携带公开字段 `payload: ConfigValue`。`empty_options()` 构建一个空表；没有可配置选项的适配器会调用 `options.require_empty(format_id)`，在遇到任何非空载荷时返回 `ConfigErrorKind.UnsupportedFeature`。
+
+### `FormatCapabilities` {#formatcapabilities}
+
+`FormatCapabilities` 的每个字段都是公开的 `Bool`。`default_capabilities()` 启用 `has_null`、`has_heterogeneous_arrays` 和 `single_root`，并将其他所有字段设为 `false`：
+
+| 字段 | `default_capabilities()` / `JsonFormat` | `TomlFormat` |
+| --- | --- | --- |
+| `preserves_comments` | `false` | `false` |
+| `has_null` | `true` | `false` |
+| `has_bytes` | `false` | `false` |
+| `has_offset_datetime` | `false` | `true` |
+| `has_local_datetime` | `false` | `true` |
+| `has_duration` | `false` | `false` |
+| `has_references` | `false` | `false` |
+| `has_heterogeneous_arrays` | `true` | `true` |
+| `preserves_key_order` | `false` | `false` |
+| `single_root` | `true` | `true` |
+
+### `FormatRegistry` {#formatregistry}
+
+`FormatRegistry` 在 `RwLock` 保护下存储 `Shared<dyn ConfigFormat>` 条目。查找操作会在运行适配器代码之前克隆 `Shared` 句柄并释放读锁。扩展名、路径和 MIME 查找对 ASCII 大小写不敏感。
+
+| 函数 | 签名 | 说明 |
+| --- | --- | --- |
+| `registry_new` | `fn registry_new() -> FormatRegistry` | 创建一个空的私有注册表。 |
+| `register_format` | `fn register_format(reg: &FormatRegistry, fmt: Shared<dyn ConfigFormat>) -> Result<(), Text>` | 注册一个适配器；拒绝重复的 `format_id`。 |
+| `get_format` | `fn get_format(reg: &FormatRegistry, id: &FormatId) -> Maybe<Shared<dyn ConfigFormat>>` | 按精确 `FormatId` 查找。 |
+| `detect_by_extension` | `fn detect_by_extension(reg: &FormatRegistry, ext: &Text) -> Maybe<Shared<dyn ConfigFormat>>` | 匹配扩展名（不含前导点），大小写不敏感。 |
+| `detect_by_path` | `fn detect_by_path(reg: &FormatRegistry, path: &Text) -> Maybe<Shared<dyn ConfigFormat>>` | 提取路径末段的扩展名并匹配。 |
+| `detect_by_mime` | `fn detect_by_mime(reg: &FormatRegistry, mime: &Text) -> Maybe<Shared<dyn ConfigFormat>>` | 匹配已注册的 MIME 类型，大小写不敏感。 |
+| `registered_ids` | `fn registered_ids(reg: &FormatRegistry) -> List<FormatId>` | 快照返回所有已注册的 `FormatId` 值。 |
+
+:::note{title="解释器析构注意事项"}
+在解释器下，成功执行注册表查找和适配器调用之后销毁最后一个 `Shared<dyn ConfigFormat>` 所有者时，目前会报告一个清理错误。
+:::
+
+## 跨格式转换与 `LossPolicy` {#cross-format-conversion-and-losspolicy}
+
+`core.configuration.convert` 组合了解析、能力检查、类型强制转换和序列化：
+
+| 项 | 签名 / 字段 | 说明 |
+| --- | --- | --- |
+| `LossPolicy` | `Reject`、`Accept`、`AcceptWithWarnings` | 选择当目标不支持某些特性时是失败（`ConfigErrorKind.LossyConversion`）、静默强制转换，还是带结构化警告进行强制转换。 |
+| `ConversionWarning` | `{ public feature: Text, public coerced_to: Text, public path: Text }` | 描述单个被强制转换的值及其点号/索引路径（根路径为 `""`）。 |
+| `ConvertedDocument` | `{ public text: Text, public warnings: List<ConversionWarning> }` | 目标文本加上收集到的警告（在 `Reject` 和 `Accept` 下为空）。 |
+| `validate_conversion` | `fn validate_conversion(value: &ConfigValue, dst_caps: &FormatCapabilities) -> List<Text>` | 预检遍历，为每个将丢失的值返回 `"<path>: <feature>"` 条目；空列表表示无损。 |
+| `convert_value_to_text` | `fn convert_value_to_text(value: &ConfigValue, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | 在 `policy` 下将 `value` 强制转换以匹配 `dst.capabilities()` 并序列化为文本。 |
+| `convert_text` | `fn convert_text(source: &Text, src: &dyn ConfigFormat, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | 使用 `src` 解析 `source`，随后调用 `convert_value_to_text` 写入 `dst`。 |
+
+当 `policy` 为 `Accept` 或 `AcceptWithWarnings` 时，目标 `FormatCapabilities` 中缺失的特性会按如下规则进行强制转换：
+
+| 源变体 | 检查的目标能力 | 强制转换后的表示 |
+| --- | --- | --- |
+| `ConfigNull` | `has_null` | 空字符串 `""`（`coerced_to: "empty-string"`）。 |
+| `ConfigBytes` | `has_bytes` | 标准填充的 Base64 字符串（`coerced_to: "base64-string"`）。 |
+| `ConfigOffsetDateTime` | `has_offset_datetime` | RFC 3339 字符串（`coerced_to: "string"`）。 |
+| `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | RFC 3339 字符串（`coerced_to: "string"`）。 |
+| `ConfigDuration` | `has_duration` | 紧凑时长文本（`"0s"`、`"Xns"`、`"Xms"`、`"Xs"`、`"Xm"`、`"Xh"`）。 |
+| `ConfigTagged(tag, payload)` | *（总是有损）* | 剥离标签并递归强制转换 `payload`（`coerced_to: "untagged-payload"`）。 |
+| 异构 `ConfigArray` | `has_heterogeneous_arrays` | 由元素 `type_name` 字符串组成的数组（`coerced_to: "string-array"`）。 |
+
+## 内置格式适配器 {#built-in-format-adapters}
+
+### `core.configuration.toml` — TOML 1.0 {#core-configuration-toml-toml-1-0}
+
+`core.configuration.toml` 实现了严格的 [TOML 1.0.0](https://toml.io/en/v1.0.0) 解析器与序列化器，并内置资源上限（深度 128、字符串 32 MiB、数组 1,000,000 个元素、表 1,000,000 个键）。
+
+- **`TomlValue`（10 个变体）：** `TomlString(Text)`、`TomlInt(Int)`、`TomlFloat(Float)`、`TomlBool(Bool)`、`TomlOffsetDateTime(Rfc3339Time)`、`TomlLocalDateTime(Rfc3339Time)`、`TomlLocalDate(Rfc3339Time)`、`TomlLocalTime(Rfc3339Time)`、`TomlArray(List<TomlValue>)`、`TomlTable(Map<Text, TomlValue>)`。
+- **`TomlError` 与 `TomlErrorKind`：** `TomlError` 暴露 `kind(&self) -> &TomlErrorKind` 与 `position(&self) -> (Int, Int)`（从 1 开始的行号与 UTF-8 字节列号），并实现了 `Display`、`Debug`、`PartialEq` 和 `Eq`。`TomlErrorKind` 共有 16 个变体（`UnexpectedEof`、`UnexpectedChar`、`InvalidEscape`、`InvalidNumber`、`InvalidUnicode`、`InvalidDateTime`、`DuplicateKey`、`DepthLimit`、`StringTooLong`、`TableTooLarge`、`ArrayTooLarge`、`TrailingGarbage`、`EmptyKey`、`KeyAfterValue`、`RedefineSuperTable`、`TypeMismatchInArray`）。
+
+| 函数 | 签名 | 说明 |
+| --- | --- | --- |
+| `parse` | `fn parse(source: &Text) -> Result<TomlValue, TomlError>` | 将 TOML 文档解析为 `TomlValue.TomlTable`。 |
+| `parse_table` | `fn parse_table(source: &Text) -> Result<Map<Text, TomlValue>, TomlError>` | 直接解析为根表映射。 |
+| `stringify` | `fn stringify(value: &TomlValue) -> Text` | 紧凑的单行内联表示。 |
+| `stringify_pretty` | `fn stringify_pretty(value: &TomlValue) -> Text` | 键与子表按键名排序的多行表布局，同时保留表数组的元素顺序。 |
+| `to_config_value` | `fn to_config_value(t: &TomlValue) -> ConfigValue` | 无损嵌入 `ConfigValue`。 |
+| `from_config_value` | `fn from_config_value(v: &ConfigValue) -> Result<TomlValue, ConfigError>` | 部分逆变换；以 `UnsupportedFeature` 拒绝 `ConfigNull`、`ConfigBytes`、`ConfigDuration` 和 `ConfigTagged`。 |
+| `toml_format` / `TomlFormat` | `fn toml_format() -> TomlFormat` | `ConfigFormat` 适配器（`format_id = "toml"`，扩展名 `"toml"`，MIME `"application/toml"` 与 `"text/x-toml"`）。 |
+| `register` | `fn register(reg: &FormatRegistry) -> Result<(), Text>` | 在 `reg` 中注册 `TomlFormat`。 |
+
+### `core.configuration.json` — JSON {#core-configuration-json-json}
+
+`core.configuration.json` 将 `core.encoding.json` 封装为 `ConfigFormat` 适配器（`format_id = "json"`，扩展名 `"json"`，MIME `"application/json"`）。与 `core.configuration.toml` 不同，其转换辅助函数带有 `json_` 前缀：
+
+| 函数 | 签名 | 说明 |
+| --- | --- | --- |
+| `json_format` / `JsonFormat` | `fn json_format() -> JsonFormat` | 构造 JSON `ConfigFormat` 适配器。 |
+| `json_to_config_value` | `fn json_to_config_value(value: &JsonValue) -> ConfigValue` | 无损嵌入，保留 `JsonInt`、`JsonFloat`、`JsonNull`、数组与对象。 |
+| `json_from_config_value` | `fn json_from_config_value(value: &ConfigValue) -> Result<JsonValue, ConfigError>` | 拒绝非有限浮点数（`InvalidNumber`）以及字节、日期时间、时长和带标签值等非 JSON 变体（`UnsupportedFeature`）。 |
+| `from_json_error` | `fn from_json_error(error: JsonError) -> ConfigError` | 转换 `JsonError`，同时保留行号、列号、字节偏移量和消息。 |
+| `register_json_format` | `fn register_json_format(registry: &FormatRegistry) -> Result<(), Text>` | 在 `registry` 中注册 `JsonFormat`。 |
 
 ## 错误分类体系 {#error-taxonomy}
 
-`ConfigError` 携带报错格式、结构化错误种类及错误消息，调用方可直接读取各个字段。对于带源码位置的错误，`line` 与 `column` 均从 1 开始计数，`column` 按自当前行首起的 UTF-8 字节计数，`byte_offset` 按自文档起始位置起的 0 起始字节计数。
+`ConfigError` 携带源 `format_id`、结构化 `kind`、源码坐标（`line` 和 `column` 从 1 开始并以 UTF-8 字节计列；`byte_offset` 从 0 开始）、人类可读的 `message` 以及可选的文档 `path`：
 
 ```verum
 public type ConfigError is {
@@ -113,26 +230,31 @@ public type ConfigError is {
 };
 ```
 
-`config_err` 构造一个 `path` 为 `Maybe.None` 的错误。`with_path(error, path)` 返回附带该文档路径的新错误，同时保留格式、种类、源位置和消息。`config_error_kind_name(&kind)` 返回规范的变体名，`category(&kind)` 将每个 `ConfigErrorKind` 映射至五级 `ConfigErrorCategory`（`EcClient`、`EcUpstream`、`EcResource`、`EcConversion`、`EcInternal`）。
+- `config_err(format_id, kind, line, column, byte_offset, message) -> ConfigError` 将 `path` 设为 `Maybe.None`。
+- `with_path(err: ConfigError, path: Text) -> ConfigError` 附加 `Maybe.Some(path)` 并保留所有其他字段。
+- `category(k: &ConfigErrorKind) -> ConfigErrorCategory` 将每种错误类别映射到五级 `ConfigErrorCategory`（`EcClient`、`EcUpstream`、`EcResource`、`EcConversion`、`EcInternal`）。
+- `core.configuration.error.config_error_kind_name(k: &ConfigErrorKind) -> Text` 返回规范的变体名。注意 `config_error_kind_name` 位于 **`core.configuration.error`** 中，**并未**在 `core.configuration` 根模块重新导出。
 
-`core.configuration.error` 提供规范的 `FormatId` 辅助函数（`format_id_toml`、`format_id_json`、`format_id_yaml`、`format_id_jsonc`、`format_id_json5`、`format_id_ini`、`format_id_properties`、`format_id_hcl`、`format_id_hocon`、`format_id_nestedtext`、`format_id_kdl`、`format_id_cue`、`format_id_dhall`）。仅 TOML 和 JSON 随库内置了适配器，其余标识符供自定义或外部适配器使用。`core.configuration.json.from_json_error` 将 `JsonError` 转换为 `ConfigError`，并保留其坐标和错误消息。
+### `FormatId` 与规范辅助函数 {#formatid-and-canonical-helpers}
 
-`FormatId` 接受 1–32 个 ASCII 字节：首字节必须是小写字母 `a`–`z`，其余字节可以是小写字母、数字、`_` 或 `-`。它是一个带有显式 `PartialEq`、`Eq`、`Clone`、`Hash` 与 `Debug` 实现的精化 `Text`。比较与哈希均通过只读借用观察底层文本；相等的标识符与其底层文本具有相同的哈希值。由于允许的 ASCII 字符集不包含需要转义的字符，`Debug` 格式化直接用双引号包裹已校验的标识符。
+`FormatId` 是接受 1–32 个 ASCII 字节的精化 `Text`：首字节必须为小写 `a`–`z`，其余字节可为 `a`–`z`、`0`–`9`、`_` 或 `-`。它直接基于底层的 `Text` 载体实现了 `PartialEq`、`Eq`、`Clone`、`Hash` 和 `Debug`。
 
-`kind` 标识具体故障类型：
+`core.configuration.error`（在根模块重新导出）定义了 13 个规范 `FormatId` 工厂函数：`format_id_toml`、`format_id_json`、`format_id_yaml`、`format_id_jsonc`、`format_id_json5`、`format_id_ini`、`format_id_properties`、`format_id_hcl`、`format_id_hocon`、`format_id_nestedtext`、`format_id_kdl`、`format_id_cue` 与 `format_id_dhall`。仅 TOML 和 JSON 自带内置适配器；其余标识符保留供向 `FormatRegistry` 注册自定义适配器时使用。
 
-| 分组 | 种类 |
-|---|---|
-| 语法错误 | `UnexpectedEof` `UnexpectedChar` `InvalidEscape` `InvalidNumber` `InvalidUnicode` `InvalidDateTime` `InvalidDuration` `InvalidIndent` `InvalidEncoding` `TrailingGarbage` |
-| 结构错误 | `EmptyKey` `DuplicateKey` `KeyAfterValue` `RedefineSuperTable` `TypeMismatchInArray` `UnclosedBlock` |
-| 资源限制 | `DepthLimit` `StringTooLong` `TableTooLarge` `ArrayTooLarge` `TotalSizeExceeded` |
-| 语义 / 模式 | `SchemaViolation` `RefinementViolation` `UnknownField` `ValueOutOfRange` `InvalidReference` `CircularReference` |
-| 转换错误 | `LossyConversion` `UnsupportedFeature` |
-| I/O 错误 | `IoFileNotFound` `IoPermissionDenied` `IoOther` |
+### `ConfigErrorKind` 变体 {#configerrorkind-variants}
 
-## 组合示例 {#composition-example}
+| 分组 | `ConfigErrorCategory` | 变体 |
+| --- | --- | --- |
+| 语法错误 | `EcClient` | `UnexpectedEof`、`UnexpectedChar`、`InvalidEscape`、`InvalidNumber`、`InvalidUnicode`、`InvalidDateTime`、`InvalidDuration`、`InvalidIndent`、`InvalidEncoding`、`TrailingGarbage` |
+| 结构错误 | `EcClient` | `EmptyKey`、`DuplicateKey`、`KeyAfterValue`、`RedefineSuperTable`、`TypeMismatchInArray`、`UnclosedBlock` |
+| 语义 / 模式错误 | `EcClient` | `SchemaViolation`、`RefinementViolation`、`UnknownField`、`ValueOutOfRange`、`InvalidReference`、`CircularReference` |
+| 资源限制 | `EcResource` | `DepthLimit`、`StringTooLong`、`TableTooLarge`、`ArrayTooLarge`、`TotalSizeExceeded` |
+| 转换错误 | `EcConversion` | `LossyConversion`、`UnsupportedFeature` |
+| I/O 错误 | `EcUpstream` | `IoFileNotFound`、`IoPermissionDenied`、`IoOther` |
 
-以下函数将包含 JSON 兼容值的 TOML 文档转换为 JSON。例如，`answer = 42` 会生成 `{"answer":42}`。若解析或序列化任意一步失败，调用方都会收到对应错误。
+## TOML ↔ JSON 实战示例 {#worked-toml-json-examples}
+
+### 直接组合适配器（无损子集） {#direct-adapter-composition-lossless-subset}
 
 ```verum
 mount core.configuration.error.ConfigError;
@@ -146,14 +268,60 @@ fn toml_to_json(source: &Text) -> Result<Text, ConfigError> {
 }
 ```
 
-使用 `core.base.env.vars()` 读取进程环境的快照。每次迭代产出一个包含变量名和变量值的 `(Text, Text)` 二元组。
+### 带警告的能力校验转换 {#capability-checked-conversion-with-warnings}
+
+当 TOML 文档包含原生日期时间（JSON 不支持）时，`LossPolicy.AcceptWithWarnings` 会将其强制转换为 RFC 3339 字符串并报告精确的文档路径：
 
 ```verum
-mount core.base.env.{vars};
+mount core.configuration.{
+    ConfigError, ConvertedDocument, LossPolicy, convert_text,
+};
+mount core.configuration.json.json_format;
+mount core.configuration.toml.toml_format;
 
-for (key, value) in vars() {
-    // fold into your own overlay however your merge strategy wants it
+fn export_manifest_json(toml_doc: &Text) -> Result<ConvertedDocument, ConfigError> {
+    let src = toml_format();
+    let dst = json_format();
+    let converted = convert_text(toml_doc, &src, &dst, LossPolicy.AcceptWithWarnings)?;
+    for w in converted.warnings.iter() {
+        print(f"coerced {w.path}: {w.feature} -> {w.coerced_to}");
+    }
+    Result.Ok(converted)
 }
 ```
 
-`core.configuration` 不提供内置的类型化模式加载器、递归覆盖层合并器或环境变量插值器。应用代码可直接基于 `ConfigValue`、`ConfigFormat` 与 `core.base.env.vars()` 组合默认值、解析结果与环境覆盖层。
+### 叠加环境变量 {#layering-environment-variables}
+
+`core.configuration` 不内置类型化模式绑定器、递归叠加合并器或环境变量插值器。请将解析后的 `ConfigValue` 表与 `core.base.env.vars()` 显式组合：
+
+```verum
+mount core.base.env.vars;
+mount core.configuration.{ConfigValue, string_v};
+
+fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
+    for (key, value) in vars() {
+        if key.starts_with(prefix) {
+            let trimmed = key.substring(prefix.len(), key.len()).to_lowercase();
+            table.insert(trimmed, string_v(value));
+        }
+    }
+}
+```
+
+## 状态 {#status}
+
+| 文件 | 状态 | 说明 |
+| --- | --- | --- |
+| `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`、`ConfigErrorKind`、`ConfigErrorCategory`、`category`、`config_err` 与 `with_path`。 |
+| `value.vr` | **unverified** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — `ConfigValue` 谓词、访问器与相等性。 |
+| `format.vr` | **unverified** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) 与 [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — 协议选项、能力与注册表查找。 |
+| `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — `LossPolicy` 校验与强制转换。 |
+| `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — TOML 1.0 解析器、写入器与清单夹具。 |
+| `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — JSON 适配器往返与错误转换。 |
+
+## 另见 {#see-also}
+
+- [`core.encoding`](/zh/docs/stdlib/encoding) — 底层 JSON 与 Base64 编解码器。
+- [`core.time`](/zh/docs/stdlib/time) — 嵌入在 `ConfigValue` 中的 `Rfc3339Time` 与 `Duration` 载体。
+- [`core.cog`](/zh/docs/stdlib/cog) — 使用 `core.configuration.toml` 解析的包清单。
+- [`core.base`](/zh/docs/stdlib/base) — 用于进程环境变量叠加的 `core.base.env.vars()`。

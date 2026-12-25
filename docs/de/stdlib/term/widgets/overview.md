@@ -4,8 +4,10 @@ title: "Widget-Katalog"
 description: "Alle integrierten Widgets im Überblick, jeweils mit einem Minimalbeispiel."
 locale: "de"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "cc60a8d0570b3875"
+canonicalSha256: "296891debac9a3da"
 slug: "/de/docs/stdlib/term/widgets/overview"
+status: unverified
+status_detail: "Katalog der 19 integrierten Widgets in core.term.widget; die Widget-Testsuiten unter core-tests/term/widget/ sind in INVENTORY.md derzeit unverifiziert."
 ---
 
 # Widget-Katalog {#widget-catalogue}

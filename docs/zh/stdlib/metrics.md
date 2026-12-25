@@ -1,45 +1,23 @@
 ---
 title: "core.metrics — 兼容 Prometheus 与 OTel 的指标监控"
-description: "无锁 Counter / UpDownCounter / Gauge / Histogram 原语、有界基数注册表、Prometheus 文本格式（0.0.4）编码器、可插拔导出器协议以及 Dropwizard 风格的 EWMA 速率计。"
+description: "无锁 Counter、UpDownCounter、Gauge 与 Histogram 原语、有界基数 Registry 快照、AtomicF64、Prometheus 文本格式（0.0.4）编码、可插拔 MetricsExporter 协议以及 Dropwizard 风格的 EWMA 速率计。"
 status: regression-only
+status_detail: "解释器一致性测试已通过 core.metrics.ewma（stable），覆盖了 core.metrics.label（regression-only），并部分覆盖了 core.metrics.histogram 与 core.metrics.value；registry、exporter、instrument 与 Prometheus 文本编码仍处于未验证（unverified）状态。"
 locale: "zh"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "4e6fbc4e795daab6"
+canonicalSha256: "410feb1d46b4cfcc"
 slug: "/zh/docs/stdlib/metrics"
 ---
 
 # `core.metrics` — 指标注册表 {#core-metrics-metrics-registry}
 
-注册表按指标名称和标签值对计数器、仪表盘和直方图进行分组。Prometheus 编码器将它们的观测结果写入文本缓冲区。标量仪表使用原子操作。直方图观测会更新每个匹配的累积桶、总和以及总计数。
+**层级：** Ring 3（`runtime`） · **挂载：** `mount core.metrics.*;`（以及专用原语 `mount core.metrics.ewma.*;` / `mount core.metrics.value.AtomicF64;`）
 
-## 模块布局 {#module-layout}
+`core.metrics` 提供无锁、兼容 OpenTelemetry 且原生支持 Prometheus 的聚合指标监控能力。`Registry` 将标量仪表（`Counter`、`UpDownCounter`、`Gauge`）和累积 `Histogram` 分布分组到以有序 `LabelSet` 元组为键的命名指标族中，强制执行每族基数上限（`MAX_LABEL_CARDINALITY_PER_FAMILY`），并通过 Prometheus 0.0.4 文本编码器或自定义 `MetricsExporter` 实现渲染快照。
 
-| 子模块 | 用途 |
-|--------|------|
-| `core.metrics` (mod) | 主要公开 API 的扁平重导出 |
-| `core.metrics.label` | `LabelSet`, `LabelValue` — 按指标族标签顺序排列的值列表 |
-| `core.metrics.value` | `AtomicF64` — 基于 `AtomicU64` 位模式的 IEEE-754 双精度浮点数 |
-| `core.metrics.instrument` | `Counter`, `UpDownCounter`, `Gauge` |
-| `core.metrics.histogram` | `HistogramBuckets`, `Histogram`, `HistogramSnapshot`, `DEFAULT_BUCKETS` |
-| `core.metrics.registry` | `Registry`, `MetricFamily`, `MetricKind`, `MetricSample`, `MetricEntry`, `*Config`, `*Handle`, `MAX_LABEL_CARDINALITY_PER_FAMILY` |
-| `core.metrics.exporter` | `MetricsExporter` 协议、`ExportResult` |
-| `core.metrics.prometheus` | 0.0.4 文本格式编码器（`encode`, `encode_into`） |
-| `core.metrics.ewma` | `Ewma`, `TimeDecayingEwma`, `RateMeter`, `LOAD_AVG_1/5/15` — 平滑速率估计器 |
+聚合计数器、仪表盘、延迟直方图和指数加权移动平均请选用 `core.metrics`；单请求分布式跨度（span）与 W3C Trace Context 传播请选用 [`core.tracing`](/zh/docs/stdlib/tracing)。
 
-## 仪表分类 {#instrument-taxonomy}
-
-| 仪表 | 语义 | Prometheus `# TYPE` | OTel 仪表 |
-|------|------|---------------------|-----------|
-| `Counter` | 单调递增；`inc()`、`add(v)`（`v < 0.0` 时触发 panic；忽略 `NaN`/无穷大）、`value()` | `counter` | `Counter` |
-| `UpDownCounter` | 双向增减；`add(v)`、`sub(v)`、`inc()`、`dec()`、`value()`（忽略 `NaN`/无穷大） | `gauge` | `UpDownCounter` |
-| `Gauge` | 任意 `set(v)`、`add(v)`、`sub(v)`、`inc()`、`dec()`、`value()`（忽略 `NaN`/无穷大） | `gauge` | `ObservableGauge` |
-| `Histogram` | 固定累积桶边界 + 总和 + 计数；`observe(v)`、`snapshot()` | `histogram` | `Histogram` |
-
-所有标量仪表均由 `AtomicF64`（封装一个位模式表示 IEEE-754 双精度浮点数的 `AtomicU64`）支撑。直方图每个桶的计数使用独立的 `AtomicU64`；总和为 `AtomicF64`，总计数为 `AtomicU64`。所有原子操作均采用 `MemoryOrdering.Relaxed` —— 抓取语义容忍轻微的读取偏移。
-
-## 注册 {#registration}
-
-使用配置记录（`CounterConfig`、`UpDownCounterConfig`、`GaugeConfig` 或 `HistogramConfig`）注册每个指标族。`labels` 按顺序指定标签名。使用相同 `MetricKind` 重复注册已有名称会返回现有指标族；若种类不匹配则触发 panic。调用 `with` 按相同顺序传入标签值，或对无标签指标族调用 `unlabeled()`。返回的 `Shared<Instrument>` 持有共享仪表的引用；调用 `get()` 记录数值。
+## 快速开始 {#quick-start}
 
 ```verum
 mount core.metrics.{Registry, CounterConfig, encode};
@@ -59,7 +37,7 @@ fn scrape() -> Text {
 }
 ```
 
-生成的文本如下：
+编码输出：
 
 ```text
 # HELP http_requests_total Completed requests
@@ -67,128 +45,249 @@ fn scrape() -> Text {
 http_requests_total{method="GET"} 3
 ```
 
-再次解析相同的指标族和标签值会返回同一个仪表。保留已解析的句柄可避免在每次观测时扫描该指标族的条目。
+## 模块布局 {#module-layout}
 
-`LabelSet` 还提供了 `LabelSet.new()`、`LabelSet.from_slice(&[&Text])`、`LabelSet.from_list(List<LabelValue>)`、`push`、`values`、`len`、`is_empty`、`equals` 和 `clone`。
+`mount core.metrics.*;` 重新导出了 `LabelSet`、`LabelValue`、`Counter`、`UpDownCounter`、`Gauge`、`Histogram`、`HistogramBuckets`、`DEFAULT_BUCKETS`、`Registry`、`CounterConfig`、`UpDownCounterConfig`、`GaugeConfig`、`HistogramConfig`、`MetricFamily`、`MetricEntry`、`MetricSample`、`MetricKind`、`MetricsExporter`、`ExportResult`、`encode` 和 `encode_into`。
 
-## 直方图分桶 {#histogram-buckets}
+| 子模块 | 公开接口 |
+| --- | --- |
+| `core.metrics.label` | `LabelSet`、`LabelValue`（`Text`）—— 每个时间序列按插入顺序排列的标签值 |
+| `core.metrics.value` | `AtomicF64` —— 基于 `AtomicU64` 位模式的无锁 IEEE-754 双精度浮点数 |
+| `core.metrics.instrument` | `Counter`、`UpDownCounter`、`Gauge` |
+| `core.metrics.histogram` | `Histogram`、`HistogramBuckets`、`HistogramSnapshot`、`DEFAULT_BUCKETS` |
+| `core.metrics.registry` | `Registry`、`MetricFamily`、`MetricKind`、`MetricSample`、`MetricEntry`、`CounterConfig`、`UpDownCounterConfig`、`GaugeConfig`、`HistogramConfig`、`CounterHandle`、`UpDownCounterHandle`、`GaugeHandle`、`HistogramHandle`、`MAX_LABEL_CARDINALITY_PER_FAMILY` |
+| `core.metrics.exporter` | `MetricsExporter` 协议、`ExportResult` |
+| `core.metrics.prometheus` | Prometheus 文本暴露格式 0.0.4（`encode`、`encode_into`） |
+| `core.metrics.ewma` | `Ewma`、`TimeDecayingEwma`、`RateMeter`、`LOAD_AVG_1`、`LOAD_AVG_5`、`LOAD_AVG_15` |
 
-```text
-HistogramBuckets.defaults() -> HistogramBuckets                   // 从 5 ms 到 10 s 的 11 个上界
-HistogramBuckets.custom(bounds: &[Float]) -> HistogramBuckets     // 构造时自动排序并去重
-HistogramBuckets.linear(start: Float, width: Float, count: Int) -> HistogramBuckets
-HistogramBuckets.exponential(start: Float, factor: Float, count: Int) -> HistogramBuckets
-HistogramBuckets.bounds(&self) -> &List<Float>
-HistogramBuckets.len(&self) -> Int
-HistogramBuckets.clone(&self) -> HistogramBuckets
+## 仪表分类 {#instrument-taxonomy}
+
+| 仪表 | 方法 | 语义 | Prometheus `# TYPE` | OTel 仪表 |
+| --- | --- | --- | --- | --- |
+| `Counter` | `new()`、`inc()`、`add(v: Float)`、`value() -> Float` | 单调递增；若 `v < 0.0` 则 panic；静默丢弃 `NaN` 与无穷大输入 | `counter` | `Counter` |
+| `UpDownCounter` | `new()`、`inc()`、`dec()`、`add(v: Float)`、`sub(v: Float)`、`value() -> Float` | 双向增减；静默丢弃 `NaN` 与无穷大输入 | `gauge` | `UpDownCounter` |
+| `Gauge` | `new()`、`set(v: Float)`、`inc()`、`dec()`、`add(v: Float)`、`sub(v: Float)`、`value() -> Float` | 任意值；静默丢弃 `NaN` 与无穷大输入 | `gauge` | `ObservableGauge` |
+| `Histogram` | `new(buckets)`、`observe(value: Float)`、`snapshot() -> HistogramSnapshot` | 累积的每桶 `AtomicU64` 计数、`AtomicU64` 总计数、`AtomicF64` 总和 | `histogram` | `Histogram` |
+
+所有标量仪表均使用 `MemoryOrdering.Relaxed` 将值存储在 `AtomicF64` 中。直方图分桶更新同样使用 `MemoryOrdering.Relaxed` 以保持观测操作无锁；并发抓取时可能会在各桶、总计数与总和之间观察到轻微的读取偏差。与标量仪表不同，`Histogram.observe` 不会过滤 `NaN` 或无穷大输入。
+
+### `Gauge` 与 `UpDownCounter` 示例 {#gauge-and-updowncounter-example}
+
+```verum
+mount core.metrics.{Registry, GaugeConfig, UpDownCounterConfig};
+
+fn track_pool_state(registry: &Registry) {
+    let active_conns = registry.up_down_counter(UpDownCounterConfig {
+        name: "db_connections_active",
+        help: "Active pooled database connections",
+        labels: ["pool"],
+    });
+    let queue_depth = registry.gauge(GaugeConfig {
+        name: "worker_queue_depth",
+        help: "Current queued jobs",
+        labels: [],
+    });
+
+    let primary: Text = "primary";
+    let conn_metric = active_conns.with(&[&primary]);
+    conn_metric.get().inc();
+    conn_metric.get().add(3.0);
+    conn_metric.get().dec();
+    assert_eq(conn_metric.get().value(), 3.0);
+
+    let depth = queue_depth.unlabeled();
+    depth.get().set(42.0);
+    depth.get().sub(2.0);
+    assert_eq(depth.get().value(), 40.0);
+}
 ```
 
-默认分桶集合（`DEFAULT_BUCKETS`）与 Prometheus `client_golang` 的默认配置一致：`[0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0]`。每个有限桶包含所有小于等于其上界的观测值。`+Inf` 桶包含总观测次数。
+### `Histogram`、`HistogramBuckets` 与 `HistogramSnapshot` {#histogram-histogrambuckets-and-histogramsnapshot}
 
-| 分桶方案 | 适用场景 |
-|----------|----------|
-| `defaults()` | HTTP/RPC 延迟，任何跨越数毫秒到数秒的现象 |
-| `exponential(start, factor, count)` | 宽动态范围（队列深度、文件大小） |
-| `linear(start, width, count)` | 窄均匀范围（0–100% 错误率分桶） |
-| `custom(&bounds)` | 与 SLO 阈值对齐（用于 P95/P99 仪表板的 0.2 / 0.5 / 1.0 / …） |
+| 类型 | API | 说明 |
+| --- | --- | --- |
+| `HistogramBuckets` | `defaults()`、`custom(bounds: &[Float])`、`linear(start: Float, width: Float, count: Int)`、`exponential(start: Float, factor: Float, count: Int)`、`bounds(&self) -> &List<Float>`、`len(&self) -> Int`、`clone(&self)` | `custom` 会按升序排序并去重；`DEFAULT_BUCKETS` 包含 11 个边界（`0.005` 至 `10.0`） |
+| `Histogram` | `new(buckets: HistogramBuckets)`、`observe(&self, value: Float)`、`snapshot(&self) -> HistogramSnapshot` | 递增每个满足 `value <= bound` 的桶，以及 `count` 和 `sum` |
+| `HistogramSnapshot` | `bounds(&self) -> &List<Float>`、`counts(&self) -> &List<UInt64>`、`count(&self) -> UInt64`、`sum(&self) -> Float` | 只读的拥有所有权快照（`core.metrics.histogram.HistogramSnapshot`） |
 
-## `Registry` + `MetricKind` {#registry-metrickind}
+| 分桶配方 | 最适用场景 |
+| --- | --- |
+| `HistogramBuckets.defaults()` | 跨越毫秒到秒级的 HTTP/RPC 延迟 |
+| `HistogramBuckets.exponential(start, factor, count)` | 较宽动态范围，如载荷大小或队列深度 |
+| `HistogramBuckets.linear(start, width, count)` | 均匀范围，如百分比比率 |
+| `HistogramBuckets.custom(&bounds)` | 用于 P95/P99 告警的显式 SLO 阈值 |
+
+```verum
+mount core.metrics.{Registry, HistogramConfig, HistogramBuckets};
+mount core.metrics.histogram.HistogramSnapshot;
+
+fn record_latency(registry: &Registry) -> HistogramSnapshot {
+    let latency = registry.histogram(HistogramConfig {
+        name: "http_request_duration_seconds",
+        help: "Request duration in seconds",
+        labels: ["route"],
+        buckets: HistogramBuckets.custom(&[0.01, 0.05, 0.25, 1.0]),
+    });
+
+    let route: Text = "/orders";
+    let hist = latency.with(&[&route]);
+    hist.get().observe(0.032);
+    hist.get().observe(0.180);
+
+    let snap: HistogramSnapshot = hist.get().snapshot();
+    assert_eq(snap.count(), 2_u64);
+    assert(snap.sum() > 0.21);
+    snap
+}
+```
+
+## 注册、`LabelSet` 与快照（`core.metrics.registry`、`core.metrics.label`） {#registration-labelset-and-snapshots-core-metrics-registry-core-metrics-label}
+
+### 注册与句柄 {#registration-and-handles}
+
+使用 `registry.counter(CounterConfig)`、`registry.up_down_counter(UpDownCounterConfig)`、`registry.gauge(GaugeConfig)` 和 `registry.histogram(HistogramConfig)` 注册指标族。使用相同的 `MetricKind` 重新注册已有指标名称会返回现有的指标族；使用不同的 `MetricKind` 重新注册则会触发 panic。
+
+每次注册都返回一个句柄（`CounterHandle`、`UpDownCounterHandle`、`GaugeHandle`、`HistogramHandle`），提供 `.with(&[&Text]) -> Shared<Instrument>` 和 `.unlabeled() -> Shared<Instrument>`。解析相同的标签值会返回同一个共享仪表；请在热路径上缓存 `Shared<Instrument>` 句柄，以避免重复执行受互斥锁保护的线性扫描。
+
+### `LabelSet` API（`core.metrics.label`） {#labelset-api-core-metrics-label}
+
+`LabelSet` 存储有序的 `List<LabelValue>` 值（与指标族的 `label_names` 顺序一致）：`LabelSet.new()`、`LabelSet.from_slice(values: &[&Text])`、`LabelSet.from_list(values: List<LabelValue>)`、`push(&mut self, value: LabelValue)`、`values(&self) -> &List<LabelValue>`、`len(&self) -> Int`、`is_empty(&self) -> Bool`、`equals(&self, other: &LabelSet) -> Bool`（顺序敏感）以及 `clone(&self) -> LabelSet`。
+
+### `Registry.snapshot()` 与 `MetricFamily` {#registry-snapshot-and-metricfamily}
 
 ```verum
 public type MetricKind is KCounter | KUpDownCounter | KGauge | KHistogram;
-
 public type MetricSample is Scalar(Float) | Distribution(HistogramSnapshot);
 public type MetricEntry is { public labels: LabelSet, public sample: MetricSample };
 ```
 
-`Registry.snapshot()` 返回 `List<Shared<MetricFamily>>`。对于每个指标族，`family.get().snapshot_entries()` 读取其时间序列并返回拥有所有权的 `List<MetricEntry>`。每条记录保留有序的标签值以及读取时捕获的观测结果，后续写入不会改变该条目的值。由于直方图的各个计数器是分别读取的，并发观测可能与抓取重叠。
-
-## Prometheus 文本格式 {#prometheus-text-format}
+`MetricFamily` 暴露 `name(&self) -> &Text`、`help(&self) -> &Text`、`kind(&self) -> MetricKind`、`label_names(&self) -> &List<Text>` 以及 `snapshot_entries(&self) -> List<MetricEntry>`。
 
 ```verum
-mount core.metrics.{Registry, encode, encode_into};
+mount core.metrics.{Registry, MetricEntry, MetricSample};
 
-fn append_scrape(registry: &Registry, body: &mut Text) {
-    encode_into(registry, body);
+fn inspect_registry(registry: &Registry) {
+    for family_ref in registry.snapshot() {
+        let family = family_ref.get();
+        let entries: List<MetricEntry> = family.snapshot_entries();
+        for entry in entries {
+            match entry.sample {
+                MetricSample.Scalar(v) => print(f"{family.name()} = {v}\n"),
+                MetricSample.Distribution(h) => print(f"{family.name()} count={h.count()} sum={h.sum()}\n"),
+            }
+        }
+    }
 }
 ```
 
-`encode` 返回完整文本。`encode_into` 将结果追加到提供的缓冲区中。编码器按原样输出已注册的指标名称，并对帮助文本中的反斜杠与换行符以及标签值中的引号进行转义，同时保留 UTF-8 字符。
+## Prometheus 文本格式与 `MetricsExporter` {#prometheus-text-format-and-metricsexporter}
 
-直方图会为每个上界输出一条累积 `_bucket` 行，以及 `+Inf` 桶、`_sum` 和 `_count`。双向计数器（`UpDownCounter`）使用 Prometheus 的 `gauge` 类型。
+### Prometheus 暴露格式（`core.metrics.prometheus`） {#prometheus-exposition-core-metrics-prometheus}
 
-## 导出器协议 {#exporter-protocol}
+`encode(registry: &Registry) -> Text` 分配缓冲区并编码所有已注册的指标族；`encode_into(registry: &Registry, out: &mut Text)` 直接追加到调用方提供的缓冲区中。Help 字符串会转义 `\` 和 `\n`；标签值会转义 `\`、`\n` 和 `"`。UTF-8 字符原样透传。直方图输出累积的 `<name>_bucket{...,le="..."}` 行、`+Inf` 桶、`<name>_sum` 以及 `<name>_count`。
 
-```verum
-public type ExportResult is Success | Failure(Text);
-
-public type MetricsExporter is protocol {
-    fn export(&self, registry: &Registry) -> ExportResult;
-    fn shutdown(&self, timeout: Duration) -> ExportResult;
-};
-```
-
-`core.metrics.prometheus` 模块提供文本编码功能。服务端应用可以直接将该文本放入 HTTP 响应中。其他导出器可为其传输方式实现此协议。
-
-## `core.metrics.ewma` — 平滑速率估计器 {#core-metrics-ewma-smoothed-rate-estimators}
-
-面向偏重近期观测值、且只需常数内存而非完整直方图的场景，提供三层递进原语。常用于 Unix 负载均值、TCP SRTT 估计器（RFC 6298 α = 0.125）、负载均衡器响应时间追踪以及存储写放大监控。
-
-### 固定 α 的 `Ewma` {#fixed-α-ewma}
-
-$$S_t = \alpha \cdot x_t + (1 - \alpha) \cdot S_{t-1}$$
+### 自定义导出器（`core.metrics.exporter`） {#custom-exporters-core-metrics-exporter}
 
 ```verum
-mount core.metrics.ewma.{Ewma};
+mount core.metrics.{Registry, MetricsExporter, ExportResult, encode};
+mount core.time.duration.Duration;
 
-let mut srtt = Ewma.new(0.125);  // TCP SRTT per RFC 6298
-srtt.update(rtt_ms);
-let smoothed = srtt.value();
+type StdoutPrometheusExporter is {};
+
+implement MetricsExporter for StdoutPrometheusExporter {
+    fn export(&self, registry: &Registry) -> ExportResult {
+        let payload = encode(registry);
+        print(payload);
+        ExportResult.Success
+    }
+
+    fn shutdown(&self, _timeout: Duration) -> ExportResult {
+        ExportResult.Success
+    }
+}
 ```
 
-`Ewma.new(alpha)` 会将 `alpha <= 0.0` 钳制为 `0.001`，将 `alpha > 1.0` 钳制为 `1.0`。预设构造函数基于 `LOAD_AVG_1`（`0.9200`）、`LOAD_AVG_5`（`0.9835`）和 `LOAD_AVG_15`（`0.9945`），与 Unix `uptime` 负载均值一致：`Ewma.one_minute()`、`Ewma.five_minute()` 和 `Ewma.fifteen_minute()`。首次 `update` 直接设值而不做混合；`is_seeded()` 与 `reset()` 可查询和重置初始化状态。
+`ExportResult` 有两个变体：`Success` 与 `Failure(Text)`。
 
-### `TimeDecayingEwma`（Dropwizard 风格） {#timedecayingewma-dropwizard-style}
+## 无锁 `AtomicF64`（`core.metrics.value`） {#lock-free-atomicf64-core-metrics-value}
 
-当观测以非均匀间隔到达时，衰减因子会根据传入 `update(x, now)` 的 `Instant` 时间戳之间的实际耗时进行计算：
+`AtomicF64` 将 IEEE-754 `Float` 作为 `UInt64` 位模式存储在 `AtomicU64` 中，在所有目标平台上提供无锁原子浮点运算：
 
-$$\text{decay} = e^{-\Delta t / \tau}, \quad S_t = S_{t-1} \cdot \text{decay} + x_t \cdot (1 - \text{decay})$$
-
-使用 `TimeDecayingEwma.new(tau: Duration)` 或 `TimeDecayingEwma.one_minute()` 构造。该模块通过区间归约和五次泰勒多项式在内部计算 `exp(-x)`（在 $x \in [0, 20]$ 范围内精度约为 1e-6），不依赖外部数学内建函数。
-
-### `RateMeter` — Dropwizard 1/5/15 分钟速率 {#ratemeter-dropwizard-1-5-15-minute-rate}
+| 方法 | 签名 | 行为 |
+| --- | --- | --- |
+| `new` | `fn(v: Float) -> AtomicF64` | 编码初始浮点位模式 |
+| `load` | `fn(&self, ord: MemoryOrdering) -> Float` | 原子加载位模式并解码为 `Float` |
+| `store` | `fn(&self, v: Float, ord: MemoryOrdering)` | 无等待原子位存储 |
+| `fetch_add` | `fn(&self, v: Float, ord: MemoryOrdering) -> Float` | CAS 重试循环；返回先前的 `Float` |
+| `fetch_sub` | `fn(&self, v: Float, ord: MemoryOrdering) -> Float` | 等价于 `fetch_add(-v, ord)` |
 
 ```verum
-mount core.metrics.ewma.{RateMeter};
+mount core.metrics.value.AtomicF64;
+mount core.sync.atomic.MemoryOrdering;
 
-let mut meter = RateMeter.new();
-meter.mark(1_u64);
-let one_min: Float = meter.one_minute_rate();
-let five_min: Float = meter.five_minute_rate();
-let fifteen_min: Float = meter.fifteen_minute_rate();
-let total: UInt64 = meter.count();
+let total = AtomicF64.new(10.0);
+let prev = total.fetch_add(2.5, MemoryOrdering.Relaxed);
+assert_eq(prev, 10.0);
+assert_eq(total.load(MemoryOrdering.Relaxed), 12.5);
 ```
 
-`RateMeter` 以默认 5 秒的滴答周期追踪 1 分钟、5 分钟和 15 分钟窗口内的每秒事件数。`mark(n)` 会立即更新 `count()`，并在经过一个滴答周期后触发窗口更新；在首个滴答完成之前，三个速率访问器均返回 `0.0`。
+## 平滑速率估计器（`core.metrics.ewma`） {#smoothed-rate-estimators-core-metrics-ewma}
 
-## 性能说明 {#performance-notes}
+三个用于近期加权平均值与事件速率的常数内存估计器：
+
+| 导出项 | API | 语义 |
+| --- | --- | --- |
+| `LOAD_AVG_1` / `LOAD_AVG_5` / `LOAD_AVG_15` | `0.9200`、`0.9835`、`0.9945` | 针对 5 秒采样周期的 Unix 1 分钟、5 分钟和 15 分钟衰减常数 |
+| `Ewma` | `new(alpha: Float)`、`one_minute()`、`five_minute()`、`fifteen_minute()`、`update(&mut self, x: Float)`、`value(&self) -> Float`、`is_seeded(&self) -> Bool`、`reset(&mut self)` | 固定 $\alpha$ 平滑：$S_t = \alpha \cdot x_t + (1 - \alpha) \cdot S_{t-1}$。将 $\alpha \le 0$ 钳制为 `0.001`，将 $\alpha > 1$ 钳制为 `1.0`。首次 `update` 直接作为种子而不进行混合。 |
+| `TimeDecayingEwma` | `new(tau: Duration)`、`one_minute()`、`update(&mut self, x: Float, now: Instant)`、`value(&self) -> Float`、`is_seeded(&self) -> Bool`、`reset(&mut self)` | 挂钟时间衰减：$\text{decay} = e^{-\Delta t / \tau}$，$S_t = S_{t-1} \cdot \text{decay} + x_t \cdot (1 - \text{decay})$。内部通过范围归约与五阶泰勒多项式计算 $e^{-x}$（在 $[0, 20]$ 区间内精度约为 ~1e-6）。 |
+| `RateMeter` | `new()`、`mark(&mut self, n: UInt64)`、`one_minute_rate(&self) -> Float`、`five_minute_rate(&self) -> Float`、`fifteen_minute_rate(&self) -> Float`、`count(&self) -> UInt64` | Dropwizard 风格的 1、5、15 分钟窗口事件/秒速率，具有 5 秒滴答周期。`count()` 立即更新；在第一个 5 秒滴答经过前，速率访问器返回 `0.0`。 |
+
+```verum
+mount core.metrics.ewma.{Ewma, TimeDecayingEwma, RateMeter};
+mount core.time.duration.Duration;
+mount core.time.instant.Instant;
+
+fn sample_estimators(rtt_ms: Float) {
+    let mut srtt = Ewma.new(0.125);  // RFC 6298 TCP SRTT
+    srtt.update(rtt_ms);
+    let _smoothed: Float = srtt.value();
+
+    let mut latency_ema = TimeDecayingEwma.new(Duration.from_secs(30));
+    latency_ema.update(rtt_ms, Instant.now());
+
+    let mut meter = RateMeter.new();
+    meter.mark(1_u64);
+    let _total: UInt64 = meter.count();
+    let _rate_1m: Float = meter.one_minute_rate();
+}
+```
+
+## 性能与标签基数控制 {#performance-and-label-cardinality-control}
 
 | 操作 | 开销特征 | 并发行为 |
-|------|----------|----------|
-| `Counter.inc()` / `add(v)` | 单次 `AtomicF64` CAS 循环（`MemoryOrdering.Relaxed`） | 无锁；仅在并发更新时重试 |
-| `Gauge.set(v)` | 单次 `AtomicU64` 写入（`MemoryOrdering.Relaxed`） | 无等待（wait-free） |
-| `Histogram.observe(v)` | 线性扫描分桶上界 + 对每个匹配桶执行 `AtomicU64` 累加 + 计数与总和原子更新 | 无锁；观测路径不加互斥锁 |
-| `family.with(&labels)` | 在时间序列上执行 `O(entries)` 线性扫描 | 获取指标族的 `Mutex` |
-| `encode(&registry)` | 与 `(family × label-set)` 总条目数成正比 | 格式化前先对指标族列表与序列条目生成快照 |
+| --- | --- | --- |
+| `Counter.inc()` / `add(v)` | 单次 `AtomicF64` CAS 循环（`MemoryOrdering.Relaxed`） | 无锁；仅在并发写入时重试 |
+| `Gauge.set(v)` | 单次 `AtomicU64` 存储（`MemoryOrdering.Relaxed`） | 无等待 |
+| `Histogram.observe(v)` | 对分桶边界线性扫描 + 每桶 `AtomicU64` + count/sum 原子操作 | 无锁；观测路径无互斥锁 |
+| `family.with(&labels)` | 在时间序列上执行 `O(entries)` 线性扫描 | 获取指标族 `Mutex` |
+| `encode(&registry)` | 与各指标族中的总时间序列数成正比 | 在格式化前对指标族列表与序列拍摄快照 |
 
-标签查找有意采用线性扫描，在典型的低基数指标族（几十组标签集合）中可避免哈希开销。在热路径上请缓存已解析的 `Shared<Instrument>` 句柄，避免每次事件都调用 `with`，并保持标签基数有界。
+每个 `MetricFamily` 将存储的时间序列上限设为 `MAX_LABEL_CARDINALITY_PER_FAMILY`（`4096` 个不同的标签集）。达到上限后，已有序列保持活跃，而解析新的标签集将返回一个未链接的 `Shared<Instrument>`，其增量仅保留在该句柄本地，不会出现在快照和导出结果中——从而在请求路径上不发生 panic 的前提下防止来自对端可控标签的无界内存增长。
 
-## 标签基数控制 {#label-cardinality-control}
+## 状态 {#status}
 
-每个指标族强制执行 `MAX_LABEL_CARDINALITY_PER_FAMILY`（4096 组不同的标签集合）。当表满时，已有序列仍可继续使用；解析新的标签集合会返回一个未挂接到指标族的独立仪表，其数值仅对当前句柄本地可见，不会被导出。当某个序列必须保持可见时，请选择取值范围有界的标签。
+| 子模块 | 状态 | 一致性套件 |
+| --- | --- | --- |
+| `core.metrics.ewma` | **stable** | [core-tests/metrics/ewma](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/ewma) |
+| `core.metrics.histogram` | **partial** | [core-tests/metrics/histogram](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/histogram) |
+| `core.metrics.value` | **partial** | [core-tests/metrics/value](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/value) |
+| `core.metrics.label` | **regression-only** | [core-tests/metrics/label](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/label) |
+| `core.metrics.exporter` | **unverified** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
+| `core.metrics.registry` | **unverified** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
+| `core.metrics.instrument`、`core.metrics.prometheus` | **unverified** | 尚无独立的测试套件目录 |
 
-## 另请参阅 {#see-also}
+## 另见 {#see-also}
 
-- [`stdlib/tracing`](/zh/docs/stdlib/tracing) — 分布式链路追踪 span；与指标互补（逐事件 vs 聚合统计）。
-- [`stdlib/sync`](/zh/docs/stdlib/sync) — 原子快速路径使用的 `AtomicU64` 与 `MemoryOrdering`。
-- [`stdlib/time`](/zh/docs/stdlib/time) — 导出器 `shutdown(timeout)` 及 `core.metrics.ewma` 使用的 `Duration` 与 `Instant`。
+- [`core.tracing`](/zh/docs/stdlib/tracing) — 分布式追踪跨度；与聚合指标互补。
+- [`core.sync`](/zh/docs/stdlib/sync) — 支撑原子快速路径的 `AtomicU64`、`Mutex` 与 `MemoryOrdering`。
+- [`core.time`](/zh/docs/stdlib/time) — 导出器 `shutdown(timeout)` 与 `core.metrics.ewma` 使用的 `Duration` 与 `Instant`。

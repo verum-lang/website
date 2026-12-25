@@ -4,8 +4,10 @@ title: Referencia de API — disposición
 description: Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout y diseño adaptable.
 locale: "es"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "ad7094700fe21787"
+canonicalSha256: "44372f3b56c901c6"
 slug: "/es/docs/stdlib/term/reference/api-layout"
+status: partial
+status_detail: "core-tests/term/layout/constraint tiene cobertura parcial bajo el intérprete; las suites de rect, flex y grid siguen sin verificar."
 ---
 
 # Referencia de API — disposición {#api-reference-layout}

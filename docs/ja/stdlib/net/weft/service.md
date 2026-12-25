@@ -1,31 +1,44 @@
 ---
 sidebar_position: 2
 title: "Service / Layer / ServiceBuilder"
-description: "Weft サービスの準備完了状態をポーリングし、パーミットを用いてリクエストをディスパッチし、借用を伴うレイヤーを合成します。"
+description: "Weft サービスの準備状態をポーリングし、アフィン Permit でリクエストをディスパッチし、借用を伴うミドルウェアレイヤーを合成し、リクエスト単位のタイムアウトを適用します。"
+status: unverified
+status_detail: "Service、Permit、Layer、ServiceBuilder、Identity、および TimeoutLayer は core.net.weft.{service, timeout} に実装されています。INVENTORY.md には専用のサブモジュール別適合性行は存在しません。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "b74fd39e15df6c38"
+canonicalSha256: "f051096753b574c3"
 slug: "/ja/docs/stdlib/net/weft/service"
 ---
 
-# `core.net.weft.service` {#core-net-weft-service}
+# `core.net.weft.service` & `core.net.weft.timeout` {#core-net-weft-service-core-net-weft-timeout}
 
-`Service<Req, Resp>` は `Req` 型のリクエストを処理し、`Result<Resp, Self.Error>` を返します。実装型は `poll_ready` と `call` を提供します。アプリケーションコードでは、`ready` と `Permit.dispatch` を使用して各呼び出し前にキャパシティを待機できます。
+`core.net.weft.service` は Weft の合成可能なリクエスト処理プロトコル（`Service<Req, Resp>` および `Layer<Inner>`）、アフィン準備完了トークン（`Permit`）、および流暢なミドルウェア合成器（`ServiceBuilder<S>`）を定義します。`core.net.weft.timeout` は `Layer` の上にリクエスト単位のデッドライン強制（`TimeoutLayer`）を構築します。
 
-## 準備完了の待機とディスパッチ {#wait-for-readiness-and-dispatch}
+## `Service<Req, Resp>` とアフィン `Permit` {#service-and-affine-permit}
 
-| `poll_ready` の結果 | `ready` の動作 |
+`Service<Req, Resp>` はバックプレッシャーポーリング（`poll_ready`）をリクエスト実行（`call`）から分離します：
+
+```verum
+public type Service<Req, Resp> is protocol {
+    type Error;
+
+    fn poll_ready(&mut self, cx: &mut Context) -> Poll<Result<(), Self.Error>>;
+    async fn call(&mut self, req: Req) -> Result<Resp, Self.Error>;
+};
+```
+
+アプリケーションコードでは、`poll_ready` と `call` を手動で呼び出す代わりに、`ready(&mut service).await?` を介してアフィンな `Permit<S, Req, Resp>` を取得すべきです。アフィン型規則により、各準備完了許可が高々 1 回の `permit.dispatch(req).await` のみを認可することが静的に保証されます。
+
+| `poll_ready` の結果 | `ready(&mut svc)` の振る舞い |
 | --- | --- |
-| `Poll.Pending` | Waker を待機し、サービスを再度ポーリングします。 |
-| `Poll.Ready(Result.Ok(()))` | 1リクエスト分のパーミットを返します。 |
-| `Poll.Ready(Result.Err(error))` | そのエラーを返し、フューチャーを完了します。 |
-
-`Poll.Pending` を返すサービスは、次のポーリングで処理を前進できる状態になったときにウェイクアップを手配します。次の例では、最初のポーリング時に即座にリトライをスケジュールしています。キューを背後に持つサービスでは、空きができるまで Waker を保持できます。
+| `Poll.Pending` | 登録された Waker が通知するまでサスペンドし、再度ポーリングします |
+| `Poll.Ready(Result.Ok(()))` | 1 回の `dispatch` を認可する `Result.Ok(permit)` として解決されます |
+| `Poll.Ready(Result.Err(error))` | `Result.Err(error)` で完了します |
 
 ```verum
 mount core.net.weft.service.{Service, Permit, ready};
-mount core.async.poll.Poll;
-mount core.async.waker.Context;
+mount core.async.poll.{Poll};
+mount core.async.waker.{Context};
 
 type Counter is { polls: Int, total: Int };
 
@@ -53,13 +66,35 @@ async fn add(counter: &mut Counter, amount: Int) -> Result<Int, Int> {
 }
 ```
 
-`Permit` と `PollReadyFuture` は `affine` 型であり、`dispatch` はパーミットを消費します。同じサービスから別のパーミットを要求する前に、そのパーミットの使用を完了してください。ムーブ済みのパーミットを通じて2回目のディスパッチを行うと、コンパイラが拒否します。また、呼び出し側は個別の `await` 式をまたいで排他的アクセスを維持する必要があります。完了済みの準備完了フューチャーを再度ポーリングするとパニックします。
+- `Permit` と `PollReadyFuture` は `affine` です。`dispatch` で `permit` を消費すると `&mut S` 借用が解放されるため、その後すぐに新しいパーミットを要求できます。
+- すでに `Poll.Ready` を返した後の `PollReadyFuture` をポーリングするとパニックします。
 
-## レイヤーによるサービスのラップ {#wrap-a-service-with-a-layer}
+## `Layer<Inner>`、`ServiceBuilder<S>`、および `Identity` {#layer-servicebuilder-and-identity}
 
-`ServiceBuilder.new(inner)` は内部値の所有権を取得します。`layer` メソッドは `self` と `L: Layer<S>` を満たす `&L` 型のレイヤー引数を受け取ります。このメソッドは `layer.wrap(inner)` を呼び出し、`ServiceBuilder<L.Wrapped>` を返します。連続して呼び出すごとに直前の結果をラップします。`build()` は最終的な値を返します。
+```verum
+public type Layer<Inner> is protocol {
+    type Wrapped;
+    fn wrap(&self, inner: Inner) -> Self.Wrapped;
+};
 
-レイヤーは自身の状態への参照を返すことができます。呼び出し側は、その結果が使用されている間、そのレイヤーを生存させておく必要があります。
+public type ServiceBuilder<S> is {
+    inner: S,
+};
+
+implement<S> ServiceBuilder<S> {
+    public fn new(svc: S) -> ServiceBuilder<S>;
+    public fn layer<L: Layer<S>>(self, layer: &L) -> ServiceBuilder<L.Wrapped>;
+    public fn build(self) -> S;
+}
+```
+
+主な合成規則：
+
+- **`ServiceBuilder.layer` は `&L` を借用します**: `layer` を値ムーブするのではなく `&layer` を渡してください。カスタム `Layer` が `&self` を借用するラッパーを返す場合、呼び出し側は構築されたサービスの生存期間中そのレイヤーを生かしておく必要があります。標準の Weft レイヤー（`TimeoutLayer`、`RateLimitLayer`、`ConcurrencyLimitLayer`、`CircuitBreakerLayer`、`RetryLayer`、`SpiffeAuthLayer`）は `wrap(&self, inner)` 内で内部の `Shared<...>` ハンドルをクローンするため、ラップされたハンドラは所有権を持ち `'static` になります。
+- **内側から外側へのラッピング**: `.layer(&a).layer(&b)` は最初に `inner` を `a` でラップし、その結果を `b` でラップするため、受信リクエストに対しては `b` が最初に実行され、`a` は最も内側のハンドラに近い側で実行されます。
+- **`Identity.new()`**: 内部のサービスを変更せずにそのまま通過させます。条件付きミドルウェアスタックに有用です。
+
+### 借用を伴うレイヤーの例 {#borrowing-layer-example}
 
 ```verum
 mount core.net.weft.service.{Layer, ServiceBuilder};
@@ -68,7 +103,7 @@ type Setting is { value: Int };
 
 implement Layer<Int> for Setting {
     type Wrapped = &Int;
-    fn wrap(&self, inner: Int) -> &Int { &self.value }
+    fn wrap(&self, _inner: Int) -> &Int { &self.value }
 }
 
 fn setting_value(layer: &Setting) -> &Int {
@@ -77,17 +112,62 @@ fn setting_value(layer: &Setting) -> &Int {
 }
 ```
 
-`Identity.new()` は、`wrap` が内部値をそのまま変更せずに返すレイヤーを提供します。
+## 実践サーバ例: `TimeoutLayer` を用いたミドルウェア合成 {#worked-server-example-composing-middleware-with-timeoutlayer}
 
-## リクエストデッドラインの設定 {#set-a-request-deadline}
+この例では、`Router` を `RateLimitLayer`、`TimeoutLayer`、および `LoadShedLayer` でラップし、`WeftApp` でバインドします：
 
-`Handler` に対して `core.net.weft.timeout` の `TimeoutLayer.ms(limit)`、`TimeoutLayer.secs(seconds)`、または `TimeoutLayer.new(duration)` を使用します。レイヤーを参照で `ServiceBuilder.layer` に渡し、`build()` を呼び出して `TimeoutHandler`（内部ハンドラを `Shared<H>` でラップします）を取得します。各リクエストには新しいデッドラインが割り当てられます。0以下の予算を指定すると、ディスパッチ前に `WeftError.Timeout` が返されます。正の期間は必要に応じて次の整数ミリ秒へ切り上げられます。
+```verum
+mount core.net.http.{Method, Response};
+mount core.net.weft.app.{WeftApp};
+mount core.net.weft.backpressure.{RateLimitLayer, LoadShedLayer};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{Handler, WeftRequest};
+mount core.net.weft.response_ext.{resp_text};
+mount core.net.weft.router.{Router};
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.timeout.{TimeoutLayer};
 
-ハンドラが成功レスポンスを返した場合、そのステータスとボディは保持されます。ハンドラが `WeftError.BadRequest` を返した場合は、`WeftError` の `IntoResponse.into_route_result` がフレームワークエラーを `Result.Err` のまま保持するため、そのメッセージが維持されます。カスタムエラーはその `IntoResponse` 実装を使用するため、ステータス 422 のレスポンスはそのステータスを保持します。期限切れのリクエストは `WeftError.Timeout` を返し、HTTP 504 にマップされます。
+type PingHandler is ();
 
-インタプリタはリクエストタスクとその子タスクの終了を待機します。中断ポイント（サスペンションポイント）により保留中のハンドラを中断できます。ブロッキングコードや、中断を捕捉するハンドラは待機時間を延長させる可能性があります。ジェネリックなリクエストタスクのネイティブローワリングは利用できません。
+implement Handler for PingHandler {
+    type Error = WeftError;
 
-## 関連ドキュメント {#related-documentation}
+    async fn handle(&self, _req: WeftRequest) -> Result<Response, WeftError> {
+        Result.Ok(resp_text("pong"))
+    }
+}
 
-- Weft のリクエスト処理とエクストラクタ。[ハンドラ](./handler)
-- ルートマッチングとディスパッチ。[ルータ](./router)
+async fn run_server() -> Result<(), Text> {
+    let router = Router.new()
+        .route("/ping", Method.Get, PingHandler);
+
+    let rate_limit = RateLimitLayer.new(500, 50);
+    let timeout = TimeoutLayer.ms(2_000);
+    let load_shed = LoadShedLayer.with_retry_after(2);
+
+    // 受信順: load_shed -> timeout -> rate_limit -> router
+    let app = ServiceBuilder.new(router)
+        .layer(&rate_limit)
+        .layer(&timeout)
+        .layer(&load_shed)
+        .build();
+
+    let server = WeftApp.new(app).bind("127.0.0.1:8080")?;
+    server.serve().await
+}
+```
+
+## リクエスト単位のデッドライン（`core.net.weft.timeout`） {#set-a-request-deadline}
+
+`TimeoutLayer.ms(limit)`、`TimeoutLayer.secs(seconds)`、および `TimeoutLayer.new(duration)` は、任意の `Handler` を `TimeoutHandler<H>`（内部ハンドラを `Shared<H>` に格納）でラップします。
+
+- 各リクエストには新しいデッドラインが割り当てられ、非正の期間を指定するとディスパッチ前に即座に `WeftError.Timeout` が返されます。正の期間は必要に応じて次の整数ミリ秒に切り上げられます。
+- `WeftError`（`WeftError.BadRequest` など）を返すハンドラは、`IntoResponse.into_route_result` を通じてそのエラーを保持します。カスタムエラーはその `IntoResponse` 実装を介してレンダリングされます（たとえば HTTP 422 を保持）。期限切れのデッドラインは `WeftError.Timeout`（HTTP 504）を返します。
+- インタプリタ下では、タイムアウトレイヤーはリクエストタスクとその子タスクの終了を待機します。サスペンドポイントは割り込みを観測しますが、イールドしないブロッキングコードは待機を延長させる可能性があります。ジェネリックなタイムアウトタスクのネイティブローワリングは現在利用できません。
+
+## 関連項目 {#see-also}
+
+- [Handler & FromRequest エクストラクタ](./handler)
+- [Router](./router)
+- [バックプレッシャーと負荷制限](./backpressure)
+- [エラーモデル](./error)

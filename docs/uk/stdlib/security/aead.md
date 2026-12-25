@@ -2,13 +2,17 @@
 sidebar_position: 6
 title: aead — AEAD-шифри (AES-GCM, ChaCha20-Poly1305)
 description: Автентифіковане шифрування з асоційованими даними. AES-128/256-GCM та ChaCha20-Poly1305. Рівень AEAD, який використовується в TLS 1.3 та QUIC.
+status: unverified
+status_detail: "Ring 1.5 (byte-primitive). Реалізації AES-GCM та ChaCha20-Poly1305 чистою мовою Verum. Набори тестів залишаються неверифікованими в інвентарі відповідності; тести відомих відповідей інтерпретатора проходять, тоді як нативний AOT має спільні обмеження пониження полів упакованих масивів байтів."
 locale: "uk"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "a7e691fb0adaba02"
+canonicalSha256: "6a430e4c833ec084"
 slug: "/uk/docs/stdlib/security/aead"
 ---
 
 # `core.security.aead` — автентифіковане шифрування {#core-security-aead-authenticated-encryption}
+
+**Кільце 1.5 (`byte-primitive`) — Автентифіковане шифрування з асоційованими даними чистою мовою Verum**
 
 ## Що таке AEAD і чому це важливо? {#what-is-aead-and-why-does-it-matter}
 
@@ -45,12 +49,14 @@ AEAD. Щоразу.
 
 ## Два AEAD — одна форма API {#two-aeads-one-api-shape}
 
-```
+```text
 ┌──────────────────────────────────────────────────────────────────┐
 │                     API AEAD (однакова форма для обох)           │
 │                                                                  │
-│  seal(key, iv, aad, plaintext)  → (ciphertext, tag)             │
-│  open(key, iv, aad, ciphertext, tag) → Result<plaintext, Error> │
+│  encrypt(iv, aad, pt, &mut ct, &mut tag)                         │
+│  decrypt(iv, aad, ct, &tag, &mut pt) -> Result<(), Error>        │
+│  *_seal(key, iv, aad, pt, &mut sealed)  // ciphertext || tag     │
+│  *_open(key, iv, aad, sealed, &mut pt)                           │
 └──────────────────────────────────────────────────────────────────┘
             │                                    │
             ▼                                    ▼
@@ -58,8 +64,8 @@ AEAD. Щоразу.
    │  AES-128/256-GCM   │              │  ChaCha20-Poly1305       │
    │                    │              │                          │
    │  NIST SP 800-38D   │              │  RFC 8439 §2.8           │
-   │  Апаратне прискор. │              │  Дружній до чистого ПЗ   │
-   │  Базовий TLS/QUIC  │              │  MTI мобільний TLS/QUIC  │
+   │  Чистий Verum      │              │  Чистий Verum (ARX)      │
+   │  Базовий TLS/QUIC  │              │  Сталочасовий у ПЗ       │
    └────────────────────┘              └──────────────────────────┘
 ```
 
@@ -124,8 +130,11 @@ AES-GCM поєднує AES у **режимі лічильника (Counter mode)
 mount core.security.aead.aes_gcm.{
     Aes128Gcm, Aes256Gcm,
     GcmError,
-    GCM_IV_LEN,        // 12
-    GCM_TAG_LEN,       // 16
+    GCM_IV_LEN,                 // 12
+    GCM_TAG_LEN,                // 16
+    GCM_MAX_PT_BYTES_PER_NONCE, // 68_719_476_704 (2^36 - 32)
+    aes128_gcm_seal, aes128_gcm_open,
+    aes256_gcm_seal, aes256_gcm_open,
 };
 
 public type GcmError is
@@ -199,7 +208,7 @@ fn round_trip(
     let mut recovered = List.with_capacity(ct.len());
     cipher.decrypt(iv, aad, ct.as_slice(), &tag, &mut recovered)?;
 
-    Ok(recovered)
+    Result.Ok(recovered)
 }
 ```
 
@@ -253,31 +262,24 @@ else:         return GCTR_K(inc_32(J_0), C)
 запобігання атакам за часом (timing attacks), які інакше дозволили б зловмиснику підібрати
 тег побайтово.
 
-### Внутрішня будова GHASH {#ghash-internals}
+### Внутрішня будова GHASH та реалізація {#ghash-internals-and-implementation}
 
 GHASH — це універсальний геш Вегмана–Картера в GF(2^128). Для кожного
 16-байтового блока він виконує XOR в акумулятор, а потім множить
 акумулятор на `H` у GF(2^128). Поліном зведення представлено
 у зворотному порядку бітів як `0xE1` у старшому байті 16-байтового
-блока — див. `core/security/aead/aes_gcm.vr:gf_mul` для
-побітової еталонної реалізації.
+блока — див. `core/security/aead/aes_gcm.vr` (`gf_mul`).
 
-Еталонний `gf_mul` приблизно в 5–10× повільніший за шлях із прискоренням
-PCLMULQDQ. `@cfg(feature = "crypto-accel")` замінює його на
-апаратне множення — типова наскрізна пропускна здатність GCM становить
-6–10 ГіБ/с проти ~100 МіБ/с для чисто програмного еталона.
+`core.security.aead.aes_gcm` — це реалізація **чистою мовою Verum** без
+прошарків C FFI і без окремих прапорців апаратного прискорення.
+Оскільки базовий блоковий шифр AES чистою мовою Verum використовує
+таблиці підстановки S-box, надавайте перевагу `ChaCha20Poly1305`, коли
+потрібне виконання за сталий час у чисто програмному режимі на спільному
+обладнанні.
 
-### Характеристики продуктивності {#performance-characteristics}
-
-| Платформа | Еталон | AES-NI + PCLMULQDQ |
-|---|---|---|
-| x86_64 Zen 4 | ~80 МіБ/с | ~8 ГіБ/с |
-| x86_64 Tiger Lake (VAES+VPCLMUL) | — | ~20 ГіБ/с |
-| ARMv8 Apple M2 | ~60 МіБ/с | ~10 ГіБ/с |
-| ARMv8 Neoverse N1 | ~50 МіБ/с | ~6 ГіБ/с |
-
-Неприскорений варіант прийнятний для обсягів рукостискання (кілька кілобайтів на
-з’єднання), але не для масового потоку (шифрування ГБ/с у дата-центрах).
+Для одноразового дротового фреймування (`ciphertext || tag`) модуль також
+надає `aes128_gcm_seal`, `aes128_gcm_open`, `aes256_gcm_seal` і
+`aes256_gcm_open`.
 
 ---
 
@@ -305,9 +307,12 @@ PCLMULQDQ. `@cfg(feature = "crypto-accel")` замінює його на
 mount core.security.aead.chacha20_poly1305.{
     ChaCha20Poly1305,
     AeadError,
-    KEY_SIZE,      // 32
-    NONCE_SIZE,    // 12
-    TAG_SIZE,      // 16
+    KEY_SIZE,                       // 32
+    NONCE_SIZE,                     // 12
+    TAG_SIZE,                       // 16
+    CHACHA_MAX_PT_BYTES_PER_NONCE,  // 274_877_906_880
+    chacha20_poly1305_seal,
+    chacha20_poly1305_open,
 };
 
 public type AeadError is
@@ -362,7 +367,7 @@ fn round_trip(
     let mut recovered = List.with_capacity(ct.len());
     aead.decrypt(nonce, aad, ct.as_slice(), &tag, &mut recovered)?;
 
-    Ok(recovered)
+    Result.Ok(recovered)
 }
 ```
 
@@ -389,22 +394,17 @@ tag = Poly1305(poly_key, mac_data)
 порівняйте з тегом із каналу передачі через `constant_time_eq`, а потім і лише
 після цього розшифруйте за допомогою ChaCha20_XOR.
 
-### Характеристики продуктивності {#performance-characteristics-1}
+### Примітки щодо реалізації {#implementation-notes}
 
-| Платформа | Еталон | Прискорення AVX2 / NEON |
-|---|---|---|
-| x86_64 Zen 4 | ~250 МіБ/с | ~3 ГіБ/с |
-| x86_64 Tiger Lake + AVX-512 | ~250 МіБ/с | ~6 ГіБ/с |
-| ARMv8 Apple M2 | ~300 МіБ/с | ~4 ГіБ/с |
-| ARMv8 Cortex-A53 (бюджетний мобільний) | ~80 МіБ/с | ~200 МіБ/с |
-
-Чисто програмний еталон випереджає еталонний AES-GCM на кожній
-платформі. Із векторним прискоренням обидві схеми конкурентні; AES-GCM
-перемагає на машинах із VPCLMUL + VAES-512.
+`core.security.aead.chacha20_poly1305` виконується повністю чистою мовою Verum
+поверх `core.security.cipher.chacha20` та `core.mac.poly1305`, без табличних
+пошуків і без окремих прапорців апаратного прискорення.
+Для одноразового фреймування `ciphertext || tag` використовуйте
+`chacha20_poly1305_seal` і `chacha20_poly1305_open`.
 
 ### Тестові вектори — RFC 8439 §2.8.2 {#test-vectors-rfc-8439-2-8-2}
 
-```
+```text
 key       = 80 81 82 83 84 85 86 87 88 89 8a 8b 8c 8d 8e 8f
             90 91 92 93 94 95 96 97 98 99 9a 9b 9c 9d 9e 9f
 nonce     = 07 00 00 00 40 41 42 43 44 45 46 47
@@ -421,8 +421,6 @@ ciphertext= d3 1a 8d 34 64 8e 60 db 7b 86 af bc 53 ef 7e c2
             61 16
 tag       = 1a e1 0b 59 4f 09 e2 6a 7e 90 2e cb d0 60 06 91
 ```
-
-VCS: `vcs/specs/L1-core/security/chacha20_poly1305.vr` (форма).
 
 ---
 

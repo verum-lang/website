@@ -1,26 +1,25 @@
 ---
 sidebar_position: 2
 title: "time（時刻）"
-description: "Duration、Instant、SystemTime、Interval — 単調増加時刻とウォールクロック時刻。"
+description: "Duration、Instant、SystemTime、RFC 3339、cron、時間長パース、およびユリウス日 — 単調増加時刻とウォールクロック時刻。"
 status: partial
 locale: "ja"
 canonicalId: "stdlib/time"
-canonicalSha256: "10476b3a9e632421"
+canonicalSha256: "99211e86116beeda"
 slug: "/ja/docs/stdlib/time"
 ---
 
-# `core.time` — 時間長、瞬間、タイマー {#core-time-durations-instants-timers}
+# `core.time` — 時間長、瞬間、暦 {#core-time-durations-instants-calendars}
 
-単調増加時刻（`Instant`）、ウォールクロック時刻（`SystemTime`）、時間長（duration）、
-およびインターバルストリームを提供します。
+単調増加時刻（`Instant`）、ウォールクロック時刻（`SystemTime`）、符号付きナノ秒時間長（`Duration`）、RFC 3339 タイムスタンプ、POSIX crontab スケジューリング、人間可読な時間長パース、およびユリウス日変換を提供します。
+`core.time` は **Ring 2（`data`）** に位置し、繰り返しタイマー（`Interval` および `AsyncInterval`）は `AsyncInterval` が `Stream` を実装しているため [`core.async.interval`](/ja/docs/stdlib/async#timers)（Ring 3）に配置されています。
 
 | ファイル | 内容 |
 |---|---|
-| `duration.vr` | `Duration` — 時間幅 |
+| `duration.vr` | `Duration` — 符号付きナノ秒時間幅 + 整数後置コンストラクタ |
 | `duration_parse.vr` | 人間が読める時間長文字列パーサー（`"1h30m"`、`"500ms"`、ISO 8601 `"PT…"`） |
 | `instant.vr` | `Instant` — 単調増加な時点 |
-| `system_time.vr` | `SystemTime`、`SystemTimeError` |
-| `interval.vr` | `Interval`、`AsyncInterval` — ティックストリーム |
+| `system_time.vr` | `SystemTime`、`SystemTimeError`、Unix エポックヘルパー（`now_unix_*`、`epoch_seconds`） |
 | `rfc3339.vr` | RFC 3339 タイムスタンプのパーサーおよびプリンター |
 | `cron.vr` | POSIX 5 フィールド crontab パーサーおよび次回発火スケジューラ |
 | `julian.vr` | ユリウス日 ↔ Unix / グレゴリオ暦変換（Richards 1998） |
@@ -48,11 +47,10 @@ Tier 0（インタプリタ）および Tier 1（AOT）の両方で `core-tests/
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — インタプリタで通過し、人間可読および ISO 8601 形式の時間長パースと構造化エラーパスをカバーしています。より広範な AOT パリティ検証は引き続き追跡中です。 |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` と `Time.monotonic` は `core.intrinsics.runtime.time.monotonic_nanos` を使用します。符号付き算術とレコードのラウンドトリップには重点的なコントロールがあり、レコードのソートは引き続き固定されています。クロックはプロセス相対であるため、減算コントロールはゼロから離れた値で開始する必要があります。 |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — `nanos ∈ [0, 1e9)` を維持するキャリー正規化済み符号付き `checked_add`/`checked_sub`、`Maybe.None` が `Int64` オーバーフローを示す一方でエポック前のタイムスタンプも有効とする符号付きタイムライン意味論（`from_timestamp(-100)` と一貫）、および `from_timestamp_millis` での負入力のフロア正規化を備えます。レコードのソートは既知の制限事項のままです。 |
-| `interval.vr` | **stable** | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — インタプリタカバレッジにはブロッキング `tick()` の統合と負の周期クランプが含まれます。ライブ非同期ポーリングには別途エグゼキュータカバレッジが必要です。 |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — インタプリタカバレッジには UTC およびオフセット形式のフォーマット、1970 年以前のユークリッド日分割、およびラウンドトリップパースが含まれます。 |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — インタプリタカバレッジには `decompose` のフロア意味論とエポック前の瞬間に対する分アライメントが含まれます。 |
 | `julian.vr` | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — 純粋な `Int`/`Float` カレンダー変換はインタプリタで通過し、AOT でもほぼすべてのケースをカバーします。 |
-| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — 重点的なインタプリタコントロールが負のスリープ時間長、ライブクロックのコンストラクタ／アクセサのラウンドトリップ、monotonic/Instant のブラケット、および `Interval.tick()` のブロッキング、ミス周期、ゼロ周期の挙動をカバーしています。 |
+| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — 重点的なインタプリタコントロールが負のスリープ時間長、ライブクロックのコンストラクタ／アクセサのラウンドトリップ、および monotonic/`Instant` のブラケットをカバーしています。 |
 
 インタプリタカバレッジとネイティブカバレッジは別個です。各モジュールの監査には、
 バイトスライスやメソッドディスパッチのパスを含む保留中のネイティブチェックが記録されています。
@@ -76,15 +74,19 @@ Tier 0（インタプリタ）および Tier 1（AOT）の両方で `core-tests/
 Duration.new(secs: Int, nanos: Int) -> Duration
 ```
 
-| | |
-|---|---|
-| `Duration.from_secs(secs)` |  |
-| `Duration.from_millis(ms)` |  |
-| `Duration.from_micros(us)` |  |
-| `Duration.from_nanos(ns)` |  |
-| `Duration.from_secs_f64(f)` |  |
-| `Duration.ZERO` |  |
-| `Duration.MAX` |  |
+| コンストラクタ | 短縮別名 | 意味 |
+|---|---|---|
+| `Duration.zero()` | — | ゼロ長の時間幅（`0 ns`） |
+| `Duration.max_value()` | — | 表現可能な最大の符号付き時間幅（`Int.max_value()` ns） |
+| `Duration.from_nanos(n)` | `Duration.nanos(n)` | `n` ナノ秒（符号付き） |
+| `Duration.from_micros(n)` | `Duration.micros(n)` | `n` マイクロ秒（符号付き） |
+| `Duration.from_millis(n)` | `Duration.millis(n)` | `n` ミリ秒（符号付き） |
+| `Duration.from_secs(n)` | `Duration.secs(n)` | `n` 秒（符号付き） |
+| `Duration.from_minutes(n)` | `Duration.mins(n)` | `n` 分（符号付き） |
+| `Duration.from_hours(n)` | `Duration.hours(n)` | `n` 時間（符号付き） |
+| `Duration.from_days(n)` | — | `n` 日（24 時間単位、符号付き） |
+| `Duration.from_weeks(n)` | — | `n` 週（7 日単位、符号付き） |
+| `Duration.from_secs_f64(f)` | — | 小数秒をゼロ方向へ切り捨ててナノ秒に変換 |
 
 `Duration` は**符号付き**であり、すべてのコンストラクタは符号を保持します。
 `Duration.from_nanos(-1).as_nanos()` はゼロではなく `-1` です。減算は
@@ -93,9 +95,7 @@ Duration.new(secs: Int, nanos: Int) -> Duration
 `duration_parse.parse(&Text.from("-15m"))` が「15 分前」を意味できるようになり、
 Rust ではなく Go、Java、C++ の設計と一致します。
 
-各コンストラクタには `from_` プレフィックスを省いた短い別名 —
-`Duration.nanos(n)`、`.micros(n)`、`.millis(n)`、`.secs(n)` — があり、
-どちらの綴りも同じ関数です。
+`Duration.zero()` と `Duration.max_value()` は静的メソッドです（`Duration.ZERO` や `Duration.MAX` といった関連定数はありません）。短縮コンストラクタ（`Duration.nanos`、`.micros`、`.millis`、`.secs`、`.mins`、`.hours`）は、対応する `from_*` と同じ内部表現に直接委譲します。
 
 ### リテラル糖衣構文（任意の整数に対して） {#literal-sugar-on-any-integer}
 
@@ -175,10 +175,16 @@ print(f"took {elapsed.as_millis()} ms");
 
 ```verum
 SystemTime.now() -> SystemTime
-SystemTime.UNIX_EPOCH                    // 1970-01-01T00:00:00Z
+SystemTime.UNIX_EPOCH() -> SystemTime    // 1970-01-01T00:00:00Z（静的関数）
+SystemTime.from_timestamp(secs: Int) -> SystemTime
+SystemTime.from_timestamp_millis(ms: Int) -> SystemTime
 
 t.duration_since(&earlier) -> Result<Duration, SystemTimeError>
+t.duration_since_epoch() -> Duration
 t.elapsed() -> Result<Duration, SystemTimeError>
+t.timestamp() -> Int                     // 整数 Unix 秒
+t.timestamp_millis() -> Int              // Unix ミリ秒
+t.timestamp_nanos() -> Int               // Unix ナノ秒
 t.checked_add(duration) -> Maybe<SystemTime>
 t.checked_sub(duration) -> Maybe<SystemTime>
 t + duration        t - duration
@@ -191,12 +197,14 @@ type SystemTimeError is
 err.duration() -> Duration         // 逆行した時間幅；`Overflow` の場合はゼロ
 ```
 
+`core.time.system_time` は、ウォールクロックの Unix タイムスタンプを取得する自由な利便性関数として `now_unix_ns()`、`now_unix_us()`、`now_unix_ms()`、`now_unix_s()`、および `epoch_seconds()`（`now_unix_s()` の別名）もエクスポートします。
+
 ### Unix エポックヘルパー {#unix-epoch-helper}
 
 ```verum
 let now = SystemTime.now();
-let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH)
-    .unwrap_or(Duration.ZERO)
+let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH())
+    .unwrap_or(Duration.zero())
     .as_millis();
 ```
 
@@ -224,56 +232,15 @@ sleep_until(instant).await
 
 ---
 
-## `Interval` — 繰り返しタイマー {#interval-repeating-timer}
+## 繰り返しインターバル（`core.async.interval`） {#repeating-intervals-core-async-interval}
 
-2 種類の型があり、間違った方を選ぶのがよくあるミスです：`Interval` は
-**呼び出し元スレッドをブロックし**、`AsyncInterval` は `Stream` です。
-
-```verum
-Interval.new(period: Duration) -> Interval        // 1 周期後に最初のティック
-Interval.immediate(period: Duration) -> Interval  // 最初のティックが即座に発火
-
-iv.tick() -> Int          // 次のティックまでブロック；下記参照
-iv.period() -> Duration
-iv.reset()                // 次のティックを今から 1 周期後に設定
-```
-
-`tick()` は**経過した周期の数**（通常は `1`）を返します。遅れた呼び出し元が
-ティックを逃した場合、遅れた分のカウントを受け取り、スケジュールはその分を飛ばして進むため、
-インターバルにドリフトが蓄積せず、ミスしたティックの意味を呼び出し側で判断できます：
+`Interval`（ブロッキングの `tick() -> Int`）および `AsyncInterval`（`Item = ()` の `Stream`）は、`AsyncInterval` が `core.async.poll` と `core.async.stream` に依存するため、`core.time` ではなく **`core.async.interval`**（Ring 3）に配置されています。
 
 ```verum
-let mut iv = Interval.new(1.secs());
-loop {
-    let missed = iv.tick() - 1;
-    if missed > 0 {
-        print(f"fell behind by {missed} tick(s)");
-    }
-    heartbeat();
-}
+mount core.async.interval.{Interval, AsyncInterval, interval, interval_ms};
 ```
 
-`MissedTickBehavior` のような設定項目はありません：戻り値がそのまま報告であり、
-キャッチアップが固定のポリシーとなっています。
-
-### `AsyncInterval` — ストリーム形式 {#asyncinterval-the-stream-form}
-
-```verum
-interval(period: Duration) -> AsyncInterval
-interval_ms(ms: Int) -> AsyncInterval
-AsyncInterval.new(period) -> AsyncInterval
-aiv.reset()
-```
-
-`Item = ()` の `Stream` を実装しているため、手動でティックを進めるのではなく、
-ストリームコンビネータと組み合わせて使えます：
-
-```verum
-interval(Duration.millis(100))
-    .take(5)
-    .for_each(|_| { print("tick"); })
-    .await;
-```
+完全な API リファレンス、および `core.async.interval.Interval`、`core.async.interval.AsyncInterval`、`core.async.timer.TimerInterval`、`core.async.stream.StreamInterval` の比較表については、**[`core.async` → タイマーとインターバル](/ja/docs/stdlib/async#timers)** を参照してください。
 
 ---
 
@@ -477,7 +444,6 @@ public fn julian_from_mjd(mjd: Float64) -> Float64;
 |---|---|---|
 | `cron.vr` | vixie-cron 拡張（`@hourly`/`W`/`L`/`#n`）のサポートはありません。 | 標準の 5 フィールド POSIX crontab 式のみがパースされます。 |
 | `rfc3339.vr` | 空の小数部、10 桁以上の小数切り捨て、および範囲外オフセットの境界チェックは部分的です。 | 厳格な拒否が必要な場合は、境界で信頼できない入力を検証してください。 |
-| `interval.vr` | `AsyncInterval.poll_next` のライブ非同期ポーリングにはアクティブな非同期エグゼキュータが必要です。 | ブロッキング `Interval.tick()` はインタプリタ上で直接カバーされています。 |
 
 ## 関連項目 {#see-also}
 

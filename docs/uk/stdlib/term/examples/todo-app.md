@@ -4,8 +4,10 @@ title: "Застосунок TODO"
 description: "Поле вводу, список, навігація з клавіатури, асинхронне збереження — повноцінний TODO."
 locale: "uk"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "673c3ba8758945ba"
+canonicalSha256: "5dc68c48530e1f25"
 slug: "/uk/docs/stdlib/term/examples/todo-app"
+status: unverified
+status_detail: "Покроковий приклад поєднання віджетів та асинхронних команд у core.term; набори тестів відповідності Layer 5 та Layer 6 залишаються неперевіреними в INVENTORY.md."
 ---
 
 # Застосунок TODO {#todo-app}

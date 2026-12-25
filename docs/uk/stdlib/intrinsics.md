@@ -1,11 +1,11 @@
 ---
 sidebar_position: 5
 title: "Інтринсики (intrinsics)"
-description: "700+ компіляторних інтринсиків — арифметика, побітові операції, числа з рухомою комою, пам'ять, атомарні операції, тензори, GPU, середовище виконання, низькорівневі примітиви."
+description: "Компіляторні інтринсики — арифметика, побітові операції, числа з рухомою комою, пам'ять, атомарні операції, тензори, GPU, середовище виконання та низькорівневі апаратні операції."
 status: partial
 locale: "uk"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "e514a24e00798f03"
+canonicalSha256: "49fc92b63e75fd0e"
 slug: "/uk/docs/stdlib/intrinsics"
 ---
 
@@ -16,24 +16,29 @@ slug: "/uk/docs/stdlib/intrinsics"
 у безпечні API; на цій сторінці перелічено сиру поверхню для авторів
 середовища виконання, розробників драйверів та спеціалістів із мікрооптимізації.
 
-**~700 публічних інтринсиків** у 31 файлі, згрупованих за категоріями.
+### Розподіл за кільцями: Кільце 0 проти Кільця 1 {#ring-layering-ring-0-vs-ring-1}
 
-| Категорія | Файл | Орієнтовна кількість |
+| Піддерево | Кільце | Причина |
 |---|---|---|
-| [Арифметика](#arithmetic) | `arithmetic.vr` | 100+ |
-| [Побітові операції](#bitwise) | `bitwise.vr` | 40+ |
-| [Числа з рухомою комою](#float) | `float.vr` | 100+ |
-| [Атомарні операції](#atomic) | `atomic.vr` | 80+ |
-| [Пам'ять](#memory) | `memory.vr` | 50+ |
-| [Інформація про типи](#type-info) | `type_info.vr` | 2 |
-| [Перетворення](#conversion) | `conversion.vr` | 40+ |
-| [Керування](#control) | `control.vr` | 20 |
-| [Платформа](#platform) | `platform.vr` | 10 |
-| [SIMD](#simd) | `simd.vr` | 30+ |
-| [Тензори](#tensor) | `tensor.vr` | 70+ |
-| [GPU](#gpu) | `gpu.vr` | 50+ |
-| [Середовище виконання](#runtime) | `runtime/*.vr` | 80+ |
-| [Низькорівневі операції](#low-level) | `lowlevel/*.vr` | 90+ |
+| `core.intrinsics` (`arithmetic`, `bitwise`, `float`, `atomic`, `memory`, `type_info`, `conversion`, `control`, `platform`, `simd`, `tensor`, `gpu`, `runtime.*`) | **Кільце 0 (`primitive`, cohesive)** | Базові розпізнавані компілятором примітиви, взаємозалежні з `core.base` (`Maybe`, `Result`) та `core.types`. |
+| `core.intrinsics.lowlevel` (`x86_64`, `aarch64`, `kernel`, `mmio`) | **Кільце 1 (`platform`, cohesive)** | Виявлення можливостей апаратури (`lowlevel.aarch64`) читає `core.sys.linux.auxv`, а `core.sys` будується безпосередньо на цих інтринсиках. |
+
+| Категорія | Модуль / Файли | Роль |
+|---|---|---|
+| [Арифметика](#arithmetic) | `arithmetic.vr` | Перевірена, циклічна, з насиченням, зі звітом про переповнення та розширювальна цілочисельна/числова арифметика |
+| [Побітові операції](#bitwise) | `bitwise.vr` | Побітові маніпуляції, зсуви, циклічні зсуви, лійкові зсуви, підрахунок одиниць/нулів, перестановка байтів/бітів |
+| [Числа з рухомою комою](#float) | `float.vr` | Елементарна математика, округлення, FMA/FMS, класифікація IEEE 754 та реінтерпретація бітів |
+| [Атомарні операції](#atomic) | `atomic.vr` | Узагальнені та типізовані за шириною атомарні завантаження, збереження, CAS, операції RMW і бар'єри пам'яті/компілятора |
+| [Пам'ять](#memory) | `memory.vr` | Масове/типізоване копіювання, сирі вказівники, зрізи, `uninit`/`zeroed`, `list_storage_move`, блоки `volatile` |
+| [Інформація про типи](#type-info) | `type_info.vr` | Властивості розмітки часу компіляції (`size`, `alignment`, `stride`, `bits`, `id`, `name`), `needs_drop`, `min_align` |
+| [Перетворення](#conversion) | `conversion.vr` | Числові перетворення, `bitcast`, перетворення байтів порядку байтів (endian), бітові кодеки IEEE 754 |
+| [Керування](#control) | `control.vr` | Підказки розгалуження (`likely`/`unlikely`/`expect`), `trap`/`abort`/`panic`, `catch_unwind`, системний RNG |
+| [Платформа](#platform) | `platform.vr` | Запити цільової платформи (`is_debug`, `target_os`/`arch`, `target_has_atomic`/`feature`), `rdtsc`/`rdtscp`, `spin_hint` |
+| [SIMD](#simd) | `simd.vr` | Векторні операції рівня доріжок: splat, видобування/вставка, перестановка, арифметика, редукції, маски |
+| [Тензори](#tensor) | `tensor.vr` | Створення тензорів із непрозорим дескриптором, форма, лінійна алгебра, редукції, згортки, нормалізація |
+| [GPU](#gpu) | `gpu.vr` | Керування пристроями, виділення пам'яті, пересилання, потоки, події, захоплення графів, запуск ядер |
+| [Середовище виконання](#runtime) | `runtime/*.vr` | ABI `@requires_runtime` для асинхронних операцій, CBGR, рушія введення-виведення, сирої пам'яті, системних викликів ОС, скриптингу, синхронізації, тексту, рівня виконання, часу, TLS |
+| [Низькорівневі операції](#low-level) | `lowlevel/*.vr` | Архітектурно-специфічні апаратні інтринсики Кільця 1 (`x86_64`, `aarch64`, `kernel`, `mmio`) |
 
 Анотації, які ви зустрінете:
 - `@vbc_direct_lowering` — VBC (байткод Verum) має виділений опкод.
@@ -73,30 +78,25 @@ BLAKE3, Ed25519, NIST P-256 та постквантові схеми), TLS 1.3, 
 
 Статуси відповідають [угоді щодо статусів](./status-convention.md), а
 набори тестів відповідності містяться в `core-tests/intrinsics/<module>/`.
-«Обидва рівні» означає, що набір тестів проходить як під `verum test --interp`, так і під `--aot`.
 
-| Підмодуль | Статус | Стан |
+| Підмодуль | Статус | Набір тестів відповідності та примітки |
 |---|---|---|
-| `arithmetic` | частково | Для цілочисельного додавання, віднімання та множення узагальнені функції з перевіркою та насиченням використовують оголошений діапазон операндів. Інші сімейства операцій потребують окремої валідації. |
-| `bitwise` | повністю | Модульний, властивісний, інтеграційний і регресійний набори проходять на обох рівнях. |
-| `float` | частково | Елементарні функції, округлення (`roundeven`/`rint`/`nearbyint` через `RoundEvenF64`), екстремуми (`minimum`/`maximum`) та класифікація (`is_subnormal`, `is_sign_negative`, `is_sign_positive`) зареєстровані та знижуються на обох рівнях, включно зі зниженням AOT для `expm1`, `log1p`, `hypot`, `cbrt` і `powi`; поліморфне заперечення чисел із рухомою комою (`fneg`/`fms`) залишається обмеженим у зниженні AOT. |
-| `memory` | частково | Покрито операції на рівні значень та міст сирих вказівників. `memcpy`, `memmove`, `memset`, `memcmp` і `secure_zero` приймають або цілочисельну адресу, або вказівник, доступна `ptr_is_aligned_to`, `uninit<T>()` і `zeroed<T>()` переносять метадані оголошеної розмітки сховища (`InitMemory`) крізь узагальнену інстанціацію на обох рівнях, а прямі виклики `@intrinsic("replace", slot, replacement)` застосовують повні правила перевіреного походження запису в слот і володіння. |
-| `atomic` | частково | Набір тестів інтерпретатора проходить; обробка кортежу `(observed, succeeded)` для compare-and-swap під AOT та атомарне сховище через сирі вказівники `List` залишаються частковими. |
-| `type_info` | частково | Властивості типів зберігають свідчення оголошень в обох рівнях виконання. `needs_drop<T>()` читає оголошений план знищення; неповні свідчення відхиляються. |
-| `conversion` | частково | Побайтові результати з урахуванням порядку байтів мають обмеження представлення в інтерпретаторі та AOT; див. [обмеження байтових перетворень](#byte-conversion-limitations). Реінтерпретація бітів `Float32` також має обмеження в AOT. |
-| `control` | частково | Підказки розгалужень, порожні операції, системні генератори випадкових чисел і відновлення корисного навантаження паніки проходять на обох рівнях; розпакування результату узагальненої `expect<T>` в арифметиці залишається відомим обмеженням. |
-| `platform` | повністю | Проходить на обох рівнях. |
-| `tensor` | частково | Повна поверхня працює під інтерпретатором із реальними ядрами CPU. Емітер та інтерпретатор поділяють єдиний дротовий контракт `[dst][mode?][arg-registers]`. **Випереджальна компіляція (AOT):** базові операції (`new`, `fill`, `from_slice`, доступ до елементів, `binop`, `unop`, `matmul`, `reduce`, `reshape`, `transpose`, `softmax`, `clone`) знижуються в нативний IR; інші операції завершуються явною помилкою часу виконання з назвою операції замість збою на етапі компонування. |
-| `simd` / `gpu` | не задокументовано | Жодна з цих поверхонь не має повного покриття відповідності. `simd` залишається обмеженим однодоріжковим скалярним зниженням VBC без багатодоріжкового векторного кодування; `gpu` бракує узгодження форми операндів і набору тестів відповідності. Вважайте обидва недоступними. |
-| `lowlevel/*` | частково | Архітектурні файли (`x86_64`, `aarch64`, `kernel`, `mmio`) є привілейованими/`@llvm_only`. Кросплатформна поверхня парасолькового модуля (`CpuCapabilities`, `detect_capabilities()`, константи ширини SIMD) покрита тестами; `@cfg` на елементах `const` обирає резервну гілку (наприклад, `MAX_SIMD_WIDTH` обчислюється як 128 на `aarch64`). |
-| `runtime/tier,time,text,mem_raw,cbgr` | частково | Набори інтерпретатора проходять; окремі шляхи AOT залишаються частковими. |
-| `runtime/sync` | частково | Контрольні тести інтерпретатора та точкові перевірки AOT під `--exact` покривають оголошені сигнатури рівня посилань і змінюваності. |
-| `runtime/os` | частково | Модульні, інтеграційні тести та закони властивостей (ідентичність двостороннього перетворення UTF-8, алгебра `seek`, життєвий цикл видалення) проходять під `--interp`. |
-| `runtime/io` | частково | Модульні тести та закони алгебри рушія без файлових дескрипторів проходять під `--interp`; інтерфейси реєстрації перевіряються мережевими наборами. |
-| `runtime/tls` | частково | Алгебра слотів і поведінка відсутніх слотів покриті тестами: читання відсутнього слота повертає нульовий вказівник. |
-| `runtime/scripting` | частково | Контролі інтерпретатора покривають класифікацію результатів, липкий `last_error_kind`, глобальні змінні, паливо пісочниці та маршалінг `List`. AOT повідомляє про невдалий результат виду 4, оскільки не має хука компілятора. |
-| `runtime/async_ops` / `runtime/syscall` | не задокументовано | Асинхронні операції перевіряються в `core-tests/async/intrinsics/`; сирі системні виклики є платформозалежними низькорівневими прив'язками. |
-| Парасолькові `mod` | частково | Явні списки реекспорту проходять стабільно. Реекспорти з маскою через фігурні `mount` у парасолькових модулях можуть розв'язуватися недетерміновано між запусками; надавайте перевагу явним спискам реекспорту. |
+| `arithmetic` | `partial` | [`core-tests/intrinsics/arithmetic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/arithmetic) — узагальнені цілочисельні операції з перевіркою та насиченням дотримуються оголошених ширин операндів; інші сімейства операцій потребують окремої валідації. |
+| `bitwise` | `partial` | [`core-tests/intrinsics/bitwise`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/bitwise) — базові зсуви, циклічні зсуви, підрахунки бітів і перестановки покрито; окремі регресії залишаються на відстеженні. |
+| `float` | `partial` | [`core-tests/intrinsics/float`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/float) — елементарні операції, округлення (`roundeven`/`rint`/`nearbyint` через `RoundEvenF64`), екстремуми (`minimum`/`maximum`) і допоміжні функції класифікації покриті на обох рівнях; поліморфне заперечення чисел із рухомою комою (`fneg`/`fms`) залишається обмеженим у зниженні AOT. |
+| `memory` | `partial` | [`core-tests/intrinsics/memory`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/memory) — операції на рівні значень та міст сирих вказівників; `uninit<T>()` і `zeroed<T>()` зберігають оголошені метадані розмітки сховища (`InitMemory`) крізь узагальнену інстанціацію на обох рівнях. |
+| `atomic` | `partial` | [`core-tests/intrinsics/atomic`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/atomic) — набір інтерпретатора перевіряє завантаження/збереження/RMW/CAS/бар'єри; обробка кортежу `(observed, succeeded)` для compare-and-swap під AOT та атомарне сховище на базі сирого вказівника `List` залишаються частковими. |
+| `type_info` | `partial` | [`core-tests/intrinsics/type_info`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/type_info) — властивості типів зберігають свідчення оголошень на обох рівнях; `needs_drop<T>()` читає оголошений план знищення й відхиляє неповні свідчення. |
+| `conversion` | `partial` | [`core-tests/intrinsics/conversion`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/conversion) — див. [обмеження байтових перетворень](#byte-conversion-limitations); реінтерпретація бітів `Float32` також має обмеження в AOT. |
+| `control` | `unverified` | [`core-tests/intrinsics/control`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/control) — підказки розгалужень, порожні операції, системні генератори випадкових чисел і відновлення корисного навантаження паніки; розпакування узагальненої `expect<T>` в арифметиці залишається обмеженим. |
+| `platform` | `unverified` | [`core-tests/intrinsics/platform`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/platform) — метадані цілі, підтримка атомарних операцій, запити можливостей CPU, `rdtsc`/`rdtscp`, `spin_hint`. |
+| `tensor` | `unverified` | [`core-tests/intrinsics/tensor`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/tensor) — інтерпретатор виконує повні ядра CPU; AOT знижує базову групу і явно переходить у пастку на непідтримуваних операціях. |
+| `simd` / `gpu` | `unverified` | [`core-tests/intrinsics/simd`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/simd) · [`core-tests/intrinsics/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/gpu) — `simd` наразі знижується до однодоріжкового скалярного резервного шляху; `gpu` не має повної відповідності бекенда. |
+| `lowlevel/*` | `unverified` | [`core-tests/intrinsics/lowlevel/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/lowlevel/mod) — `x86_64`, `aarch64` і `kernel` є привілейованими/`@llvm_only`; `lowlevel.mmio` працює на обох рівнях. |
+| `runtime/tier,time,text,mem_raw,cbgr,sync,tls,io,os` | `unverified` | [`core-tests/intrinsics/runtime`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime) — набори тестів мосту середовища виконання для запитів рівня, годинників, текстових кодеків, сирої пам'яті, CBGR, futex/spinlock, слотів TLS, рушія I/O та системних викликів ОС. |
+| `runtime/scripting` | `partial` | [`core-tests/intrinsics/runtime/scripting`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/scripting) — інтерпретатор покриває класифікацію результатів, `last_error_kind`, глобальні змінні, паливо пісочниці та маршалінг `List`; AOT без хука компілятора повідомляє код помилки `4`. |
+| `runtime/async_ops` / `runtime/syscall` | `unverified` | [`core-tests/intrinsics/runtime/async_ops`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/async_ops) · [`core-tests/intrinsics/runtime/syscall`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/syscall) — сирі оголошення ABI; надавайте перевагу типізованим обгорткам у `core.async` і `core.sys`. |
+| Парасолькові `mod` | `unverified` | [`core-tests/intrinsics/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/mod) · [`core-tests/intrinsics/runtime/mod`](https://github.com/verum-lang/verum/tree/main/core-tests/intrinsics/runtime/mod) — надавайте перевагу явним спискам реекспорту замість фігурного підключення з маскою. |
 
 Відкриті наскрізні обмеження: розіменування сирих вказівників за перевірок
 рівня Tier-0, недетерміноване розв'язання реекспортів із маскою у парасолькових
@@ -262,16 +262,16 @@ byte_swap_bits<T>(a) -> T
 незмінні) — тотожність `byte_swap_bits = bswap ∘ bitreverse`. `ashr`
 виконує знакове розширення; `lshr` заповнює нулями; голий `shr` є арифметичним.
 
-### Статус відповідності — bitwise (повністю) {#conformance-status-bitwise-complete}
+### Статус відповідності — bitwise (частково) {#conformance-status-bitwise-complete}
 
 Набір тестів: `core-tests/intrinsics/bitwise/`. Обидва режими
-`verum test --interp` і `verum test --aot` проходять у модульному,
-властивісному, інтеграційному та регресійному наборах. Перевірено кожну
-публічну функцію, включно із законами булевої алгебри (комутативність,
+`verum test --interp` і `verum test --aot` перевіряють публічну поверхню побітових
+операцій, включно із законами булевої алгебри (комутативність,
 асоціативність, Де Моргана, дистрибутивність, ідемпотентність), інваріантами
 бітових маніпуляцій (інволюції, збереження `popcnt`, оберненість циклічного
 зсуву), точними за розрядністю `clz_u32`/`ctz_u32`, логічним і арифметичним
-зсувами праворуч (`lshr`/`ashr`) та `byte_swap_bits`.
+зсувами праворуч (`lshr`/`ashr`) та `byte_swap_bits`. Окремі регресії
+залишаються на відстеженні в інвентарі відповідності.
 
 У звичайному режимі збірки AOT ког стандартної бібліотеки `core` обслуговується
 з вбудованого прекомпільованого архіву, тож нативна кодогенерація компілює
@@ -391,13 +391,15 @@ min_positive<T>() -> T    max_float<T>() -> T
 ### Прямі примітиви VBC із фіксованою розрядністю {#vbc-direct-width-specific-primitives}
 
 ```verum
-atomic_load_u8/u16/u32/u64/i32/ptr(ptr, order)
-atomic_store_u8/u16/u32/u64/i32/ptr(ptr, value, order)
-atomic_cas_u32/u64/i32/ptr(ptr, old, new, s, f) -> Result<T, T>
-atomic_fetch_add_u32/u64/u16(ptr, delta, order) -> T
-atomic_fetch_sub_u32/u64
-atomic_fetch_and_u32/u64/u16         atomic_fetch_or_u64      atomic_fetch_xor_u64
-atomic_exchange_u32/u64/i32(ptr, new, order) -> T
+atomic_load_u8/u16/u32/u64/i32/i64/ptr(ptr, order: UInt8) -> T
+atomic_store_u8/u16/u32/u64/i32/i64/ptr(ptr, value, order: UInt8)
+atomic_cas_u8/u16/u32/u64/i32/i64/ptr(ptr, expected, desired, success_order: UInt8, failure_order: UInt8) -> (T, Bool)
+atomic_fetch_add_u8/u16/u32/u64/i64(ptr, delta, order: UInt8) -> T
+atomic_fetch_sub_u8/u16/u32/u64/i64(ptr, delta, order: UInt8) -> T
+atomic_fetch_and_u8/u16/u32/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_fetch_or_u8/u16/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_fetch_xor_u8/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_exchange_u8/u16/u32/u64/i32/i64(ptr, new, order: UInt8) -> T
 ```
 
 ### Розміру Int (розрядність вказівника платформи) {#int-sized-platform-pointer-width}
@@ -407,11 +409,12 @@ atomic_load_int / atomic_store_int
 atomic_cmpxchg_int / atomic_fetch_add_int
 ```
 
-`atomic_cas_*` повертає пару `(observed_value, succeeded)`: у разі успіху
-`observed == expected` і записується нове значення; у разі невдачі `observed` є
-поточним значенням, а комірка залишається незмінною. Константи `ORDERING_*` — це
-драбина сили `UInt8` (`Relaxed`=0 … `SeqCst`=4), яку споживають типізовані за шириною
-інтринсики; АТД `MemoryOrder` є типізованою поверхнею над ними.
+Кожен інтринсик `atomic_cas_*` повертає `(T, Bool)` — `(observed_value, succeeded)`:
+у разі успіху `observed == expected` і записується `desired` (`succeeded == true`);
+у разі невдачі `observed` є поточним значенням комірки, а сама комірка залишається
+незмінною (`succeeded == false`). Константи `ORDERING_*` — це драбина сили `UInt8`
+(`Relaxed` = `0` … `SeqCst` = `4`), яку споживають типізовані за шириною інтринсики;
+АТД `MemoryOrder` є типізованою поверхнею над ними.
 
 ### Статус відповідності — atomic (частково) {#conformance-status-atomic-partial}
 
@@ -1150,16 +1153,16 @@ sleep_ms(ms) / sleep_ns(ns)
 
 Операції над пам'яттю за сирими адресами (вказівники `Int`) — побайтовий шар
 під типізованими вказівниками `core/intrinsics/memory.vr`. Адреси є звичайними
-цілими числами (отриманими з `cbgr_allocate` або FFI); усі зсуви задано в БАЙТАХ.
+цілими числами (отриманими з `cbgr_allocate` або FFI); усі зсуви задано в байтах.
 
 ```verum
-memcpy(dst: Int, src: Int, n: Int) -> Int      // без перекриття
-memmove(dst: Int, src: Int, n: Int) -> Int     // безпечно при перекритті
-memset(dst: Int, value: Int, n: Int) -> Int    // заповнює value % 256
-memzero(dst: Int, n: Int) -> Int
-memcmp(a: Int, b: Int, n: Int) -> Int          // 0 / <0 / >0
+memcpy_addr(dst: Int, src: Int, n: Int) -> Int      // без перекриття (@intrinsic("memcpy"))
+memmove_addr(dst: Int, src: Int, n: Int) -> Int     // безпечно при перекритті (@intrinsic("memmove"))
+memset_addr(dst: Int, value: Int, n: Int) -> Int    // заповнює value % 256 (@intrinsic("memset"))
+memzero(dst: Int, n: Int) -> Int                    // обгортка над memset_addr(dst, 0, n)
+memcmp_addr(a: Int, b: Int, n: Int) -> Int          // 0 / <0 / >0 (@intrinsic("memcmp"))
 
-strlen(s: Int) -> Int                          // до першого NUL
+strlen(s: Int) -> Int                               // до першого NUL
 strcmp(a: Int, b: Int) -> Int
 
 load_byte(addr: Int) -> Int      store_byte(addr: Int, value: Int) -> Int
@@ -1167,9 +1170,77 @@ load_i32(addr: Int) -> Int       store_i32(addr: Int, value: Int) -> Int
 load_i64(addr: Int) -> Int       store_i64(addr: Int, value: Int) -> Int
 ```
 
-Відповідність: `core-tests/intrinsics/runtime/mem_raw/` (закони перекриття в обох
-напрямках, `strlen` до першого NUL, побайтова адресація, перехресна перевірка порядку
-байтів платформи), що виконується над живими блоками `cbgr_allocate` на обох рівнях.
+Суфікс `_addr` у `memcpy_addr`, `memmove_addr`, `memset_addr` і
+`memcmp_addr` відрізняє ці функції з адресами типу `Int` від оголошень
+`memcpy`, `memmove`, `memset` і `memcmp` із типізованими вказівниками в
+`core.intrinsics.memory`.
+
+### Системні виклики ОС (`runtime/os.vr`) {#os-syscalls-runtime-os-vr}
+
+Централізовані інтринсики межі ядра, що лежать в основі `core.sys`, `core.io`,
+`core.net` і `core.base.panic`. Оголошення зберігають конвенцію іменування
+`__*_raw`; Рівень 0 диспетчеризується через обробники середовища виконання VBC,
+тоді як Рівень 1 генерує LLVM IR під цільовий тріпл (`syscall`/`svc #0` на
+Linux, `libSystem` на macOS, `kernel32`/`ntdll` на Windows).
+
+| Група | Функції |
+|---|---|
+| **Файлове введення-виведення** | `__file_open_raw(path, flags, mode)`, `__file_close_raw(fd)`, `__file_read_raw(fd, buf, len)`, `__file_write_raw(fd, buf, len)`, `__file_seek_raw(fd, offset, whence)`, `__file_size_raw(fd)`, `__file_delete_raw(path)`, `__mkdir_raw(path, mode)`, `__file_read_to_string_raw(path)`, `__file_write_string_raw(path, content)`, `__file_write_text_raw(fd, content)` |
+| **TCP / UDP** | `__tcp_connect_raw`, `__tcp_listen_raw`, `__tcp_listen_v2_raw(host, port, backlog, flags)` (`TCP_LISTEN_FLAG_REUSEPORT = 1`), `__tcp_local_port_raw`, `__tcp_accept_raw`, `__tcp_send_raw`, `__tcp_recv_raw`, `__tcp_close_raw`, `__udp_bind_raw`, `__udp_send_raw`, `__udp_recv_raw`, `__udp_close_raw` |
+| **Реакторне введення-виведення з тайм-аутом** | `__io_wait_readable_raw(fd, timeout_ms)`, `__io_wait_writable_raw(fd, timeout_ms)`, `__tcp_accept_timeout_raw`, `__tcp_send_timeout_raw`, `__tcp_recv_timeout_raw`, `__tcp_connect_timeout_raw`, `__udp_recv_timeout_raw` (статус: `>0` прогрес, `0` порожньо/немає, `-1` EOF, `-2` тайм-аут, `-3` помилка реактора, `-4` помилка введення-виведення) |
+| **Час і сире виділення** | `__time_monotonic_nanos_raw`, `__time_sleep_nanos_raw`, `__time_now_ms_raw`, `__alloc_raw(size, align)`, `__alloc_zeroed_raw(size, align)`, `__dealloc_raw(ptr, size, align)` |
+| **Процеси й середовище** | `__process_spawn_raw(program, args, capture_stdout, capture_stderr)`, `__process_wait_raw(pid)`, `__fd_read_all_raw(fd)`, `__fd_close_raw(fd)`, `__ptr_read_i64(ptr, index)`, `__ptr_free(ptr)`, `__args_count_raw()`, `__arg_bytes_raw(index) -> &[Byte]`, `__environment_bytes_raw() -> List<Byte>` |
+| **Контекст, defer і синхронізація** | `__ctx_get_raw`, `__ctx_provide_raw`, `__ctx_end_raw`, `__defer_push_raw`, `__defer_pop_raw`, `__defer_run_to_raw`, `__defer_depth_raw`, `__mutex_{new,lock,unlock,trylock}_raw`, `__cond_{new,wait,timedwait,signal,broadcast}_raw`, `__gen_close_raw` |
+| **Stderr і завершення** | `write_stderr(s: &Text)` (`@intrinsic("verum.io.write_stderr")`), `exit_process(code: Int) -> !` (`@intrinsic("verum.process.exit")`) |
+
+### Рушій введення-виведення та сокети (`runtime/io.vr`) {#i-o-engine-and-sockets-runtime-io-vr}
+
+Низькорівневий мультиплексор готовності й інтринсики параметрів сокетів, що
+підтримують `core.io.engine` (`epoll` на Linux, `kqueue` на macOS, IOCP + WinSock на Windows):
+
+```verum
+// Мультиплексор готовності
+__io_engine_new_raw(capacity: Int) -> Int
+__io_engine_destroy_raw(engine: Int) -> Int
+__io_submit_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_poll_raw(engine: Int, max: Int, timeout_ns: Int) -> Int
+__io_remove_raw(engine: Int, fd: Int) -> Int
+__io_modify_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_is_ready_raw(engine: Int, fd: Int, events: Int) -> Int
+__io_take_ready_raw(engine: Int, fd: Int, events: Int) -> Int
+
+// Параметри сокетів
+__socket_set_nonblocking_raw(fd: Int) -> Int
+__socket_set_blocking_raw(fd: Int) -> Int
+__socket_set_reuseaddr_raw(fd: Int) -> Int
+__socket_set_nodelay_raw(fd: Int) -> Int
+__socket_set_keepalive_raw(fd: Int) -> Int
+__socket_get_error_raw(fd: Int) -> Int
+
+// Асинхронне введення-виведення сокетів через рушій
+__async_accept_raw(engine: Int, listen_fd: Int, timeout_ns: Int) -> Int
+__async_read_raw(engine: Int, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int
+__async_write_raw(engine: Int, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int
+```
+
+### Вбудований скриптинг (`runtime/scripting.vr`) {#embedded-scripting-runtime-scripting-vr}
+
+Прив'язки інтерпретатора VBC хост-до-скрипту під ергономічним API
+[`core.script`](/uk/docs/stdlib/script). Прикладний код повинен надавати перевагу
+`core.script`; використовуйте ці інтринсики лише під час створення власних
+хостових прив'язок. Компіляція вихідного коду потребує встановленого хука
+компілятора (доступного в CLI та REPL); зрізані двійкові файли AOT без хука
+компілятора повідомляють код помилки `4` (`compiler-unavailable`).
+
+| Група | Типи / Функції |
+|---|---|
+| **Непрозорі дескриптори** | `RawScriptEngine` (`(Int)`), `RawScriptOutcome` (`(*const Byte)`), `RawScriptSession` (`(*const Byte)`), `RawScriptWorld` (`(*const Byte)`) |
+| **Рушій і пісочниця** | `script_engine_new()`, `script_engine_new_sandboxed(memory_limit: USize, instruction_limit: UInt64, time_limit_ms: UInt64)`, `script_engine_free(engine)` |
+| **Обчислення та злінковані сесії** | `script_engine_eval(engine, source)`, `script_engine_call(engine, source, fn_name)`, `script_engine_call_args<T>(engine, source, fn_name, args)`, `script_engine_link2(engine, a, b)`, `script_engine_link(engine, sources)`, `script_session_call(session, fn_name)`, `script_session_free(session)`, `script_engine_stdout`, `script_engine_last_error`, `script_engine_last_error_kind` (`0` немає, `1` компіляція, `2` виконання, `3` точку входу не знайдено, `4` компілятор недоступний, `5` внутрішня) |
+| **Інспектування результату** | `script_outcome_is_ok`, `script_outcome_kind` (`0` Nil, `1` Bool, `2` Int, `3` Float, `4` Text, `5` List, `6` Map, `7` непрозорий), `script_outcome_as_{int,float,bool,text}`, `script_outcome_error`, `script_outcome_stdout`, `script_outcome_free` |
+| **Маршалінг колекцій** | `script_outcome_list_{len,elem_kind,elem_int,elem_float,elem_bool,elem_text,elem_sub}`, `script_outcome_map_{len,key_kind,value_kind,key_*,value_*,key_sub,value_sub}` |
+| **Глобальні змінні й зворотні виклики** | З боку хоста: `script_engine_set_global_{int,text,bool,float,value}`, `script_engine_register(engine, name, f: fn(Int) -> Int)`. З боку скрипту: `script_global_{kind,int,text,bool,float,list,map}`, `script_host_call_int(name, arg)` |
+| **Спільні світи** | `script_world_new()`, `script_world_eval(world, source)`, `script_world_free(world)`, `script_set_{int,text,bool,float,list,map}` |
 
 ### Синхронізація (`runtime/sync.vr`) {#sync-runtime-sync-vr}
 
@@ -1241,9 +1312,14 @@ JIT. Рівні безпеки посилань CBGR (`ExecutionTier`) — це 
 
 ---
 
-## Низькорівневі операції (`@llvm_only`) {#low-level}
+## Низькорівневі операції (Кільце 1, `@llvm_only`) {#low-level}
 
-Прямі апаратні інтринсики. **Не** доступні в інтерпретаторі VBC.
+`core.intrinsics.lowlevel` розташовано в **Кільці 1 (`platform`)**, а не в Кільці 0,
+оскільки виявлення апаратури взаємодіє з `core.sys` (наприклад,
+`lowlevel.aarch64` перевіряє `core.sys.linux.auxv`). Архітектурно-специфічні
+інтринсики в `x86_64`, `aarch64` і `kernel` мають анотацію `@llvm_only` і
+недоступні в інтерпретаторі VBC; примітиви волатильних регістрів у `lowlevel.mmio`
+підтримуються на обох рівнях.
 
 ### `lowlevel/mod.vr` {#lowlevel-mod-vr}
 
@@ -1256,11 +1332,55 @@ type CpuCapabilities is {
 };
 ```
 
-| | |
-|---|---|
-| `detect_capabilities() -> CpuCapabilities` |  |
-| `const MAX_SIMD_WIDTH: Int` |  |
-| `const PREFERRED_SIMD_WIDTH: Int` |  |
+| Елемент | Сигнатура / Тип | Опис |
+|---|---|---|
+| `detect_capabilities` | `fn detect_capabilities() -> CpuCapabilities` | Переносимий знімок можливостей цільового CPU. |
+| `MAX_SIMD_WIDTH` | `const MAX_SIMD_WIDTH: Int` | Максимальна ширина регістра SIMD цілі в бітах. |
+| `PREFERRED_SIMD_WIDTH` | `const PREFERRED_SIMD_WIDTH: Int` | Бажана ширина регістра SIMD цілі в бітах. |
+
+### `lowlevel/mmio.vr` {#lowlevel-mmio-vr}
+
+Волатильні звернення до регістрів вводу-виводу з відображенням у пам'ять (MMIO)
+та бар'єри пам'яті, спільні для bare-metal драйверів (`core.sys.mmio`) і
+низькорівневої синхронізації. Як інтерпретатор, так і нативний AOT генерують
+волатильні доступи ширини відповідного регістра (вказівники мають адресувати живе,
+природно вирівняне сховище).
+
+```verum
+// Волатильні завантаження та збереження регістрів
+@intrinsic("volatile_load")
+public fn volatile_load<T: Copy>(ptr: *volatile T) -> T;
+
+@intrinsic("volatile_store")
+public fn volatile_store<T: Copy>(ptr: *volatile mut T, value: T);
+
+@intrinsic("volatile_load_acquire")
+public fn volatile_load_acquire<T: Copy>(ptr: *volatile T) -> T;
+
+@intrinsic("volatile_store_release")
+public fn volatile_store_release<T: Copy>(ptr: *volatile mut T, value: T);
+
+// Бар'єри пам'яті (BarrierKind реекспортується через core.sys.mmio)
+public type BarrierKind is
+    | Compiler    // Лише запобігти перевпорядкуванню компілятором
+    | Acquire     // Бар'єр завантаження
+    | Release     // Бар'єр запису
+    | AcqRel      // Acquire + release
+    | SeqCst;     // Повна послідовна узгодженість
+
+public fn barrier(kind: BarrierKind);
+
+@intrinsic("dsb")
+public fn dsb();   // Бар'єр синхронізації даних
+
+@intrinsic("isb")
+public fn isb();   // Бар'єр синхронізації інструкцій
+```
+
+На хостових цілях (інтерпретатор і AOT) `barrier(kind)` наразі є обгорткою без дії,
+тоді як `volatile_load_acquire` / `volatile_store_release` і атомарні інтринсики
+несуть явну семантику впорядкування; ядрові та вбудовані збірки поєднують
+`volatile_*` із `dsb()` та `isb()`.
 
 
 ### `lowlevel/x86_64.vr` (лише x86_64) {#lowlevel-x8664-vr-x8664-only}

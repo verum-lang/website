@@ -5,13 +5,35 @@ description: "CBGR（ケイパビリティ付き世代参照） — Heap、Share
 status: partial
 locale: "ja"
 canonicalId: "stdlib/mem"
-canonicalSha256: "20456ec176a4e1e1"
+canonicalSha256: "417f97548e4a9ae1"
 slug: "/ja/docs/stdlib/mem"
 ---
 
 # `core.mem` — メモリ管理 {#core-mem-memory-management}
 
-CBGR（ケイパビリティ付き世代参照）、3 ティア参照モデル、およびアロケータスタックの実装です。ユーザーコードは通常 [`base`](/ja/docs/stdlib/base) を通じて `Heap`、`Shared`、および参照を扱います。このページでは、システムプログラマ向けに `mem` API の全容を解説します。
+`core.mem` は **Ring 1（`platform`）** のメモリ管理レイヤであり、CBGR（ケイパビリティ付き世代参照）、3 ティア参照表現（`ThinRef`、`FatRef`）、ケイパビリティ減衰、エポックおよびハザードポインタによる回収、世代別バンプアリーナ、ならびに Mimalloc 風のアロケータスタック（`Segment`、73 サイズクラス、スレッドローカルな `LocalHeap`）を実装します。
+
+- **マウントパス:** `mount core.mem.{...};`（ルート再エクスポート用）、または `core.mem.hazard`、`core.mem.capability`、`core.mem.allocator`、`core.mem.arena` などの明示的なサブモジュール。
+- **`core.mem` と `core.base` の使い分け:** アプリケーションコードでは通常、[`core.base`](/ja/docs/stdlib/base)（`core.prelude` に含まれる）から提供される `Heap<T>`、`Shared<T>`、`Weak<T>`、`Cow<T>`、および型付き参照を通じてメモリを割り当てます。カスタムアロケータ、スコープ付きアリーナ、ロックフリーなハザード保護付きリーダー、ケイパビリティ減衰ロジック、またはランタイム診断を記述する場合に `core.mem` を使用してください。
+
+```verum
+mount core.mem.{
+    GenerationalArena, ArenaConfig,
+    CAP_OWNED, CAP_READ_ONLY, delegate_capability, validate_read, validate_write,
+};
+
+fn main() {
+    let mut arena = GenerationalArena.with_config(ArenaConfig.default());
+    let addr = arena.alloc(64);
+    assert(addr != 0 && arena.contains_ptr(addr));
+
+    let read_only = delegate_capability(CAP_OWNED, CAP_READ_ONLY).unwrap();
+    assert(validate_read(read_only) && !validate_write(read_only));
+
+    arena.reset();
+    arena.destroy();
+}
+```
 
 ## モジュールステータス {#module-status}
 
@@ -66,9 +88,9 @@ for x in xs.iter() { s = s + *x; }
 | `header.vr` | `AllocationHeader`（32 バイト CBGR メタデータ）、`MemValidationError` / `ValidationError` エイリアス、`FLAG_*` ビット |
 | `thin_ref.vr` | `ThinRef<T>`（16 バイト）、`ThinRefGuard<T>`、`deref_thin` |
 | `fat_ref.vr` | `FatRef<T>`（32 バイト） |
-| `hazard.vr` | `HazardGuard` — 明示的にリタイアされた割り当てに対する保護 |
+| `hazard.vr` | `HazardGuard`、`HazardDomain`、`GLOBAL_HAZARD_DOMAIN`、`HazardStats`、`acquire_hazard`、`retire_hazard`、`retire_cbgr_raw`、`retire_cbgr_with_drop`、`force_reclaim_all`、`cleanup_thread_hazards` |
 | `epoch.vr` | `EpochManager` — エポック追跡および無効化コールバック |
-| `capability.vr` | `Capability` ビット — read/write/execute/delegate/revoke/borrowed/mutable/no-escape; `pack_epoch_caps` / `unpack_*` |
+| `capability.vr` | `MemCapability` + `CAP_*` ビット、包含／減衰／委譲／取り消し／検証ヘルパー、`pack_epoch_caps` / `unpack_epoch` / `unpack_caps` |
 | `arena.vr` | `GenerationalArena`、`ArenaConfig`、`ArenaSnapshot`、`ArenaError` — チャンク固定拡張と O(1) 世代無効化を備えたバイトバンプアリーナ |
 | `segment.vr` | `Segment` — mimalloc 風の 32 MiB 仮想リージョン |
 | `size_class.vr` | 73 ビンのサイズクラステーブル（Mimalloc 風）; `size_to_bin` / `bin_to_size` / `aligned_size` |
@@ -384,11 +406,54 @@ fn aligned_size(size: Int, align: Int) -> Int   // core.mem.size_class
 
 ## ハザードポインタ {#hazard-pointers}
 
-リーダーは `acquire_hazard(ptr)` を呼び出し、ポインタを供給した共有ソースを再確認し、アクセス全体を通じて返された `HazardGuard` を生存させておきます。各スレッドは最大 8 個のガードを保持できます。ガードをドロップすると、そのスロットは順序に関係なく即座に再利用可能になります。消費メソッド `guard.release()` は保護を明示的に終了します。
+リーダーは `acquire_hazard(ptr)` を呼び出し、ポインタを供給した共有ソースを再確認し、アクセス全体を通じて返された `HazardGuard` を生存させておきます。各スレッドは最大 8 個のガードを保持できます。ガードをドロップすると、そのスロットは順序に関係なく即座に再利用可能になります。消費メソッド `guard.release()` は保護を明示的に終了し、`guard.release_in_place()` は公開状態を冪等にクリアします（`ThinRefGuard<T>` などのラッパーのドロップ時に使用されます）。
 
-所有スレッドは `unsafe { retire_hazard(ptr, size); }` をちょうど 1 回呼び出す前に、共有公開状態からその割り当てを取り除きます。`cbgr_alloc` または `cbgr_allocate` から取得したブロックとその元の正のサイズを渡してください。スキャンは、そのアドレスを保護している最後のガードがドロップされた後に、基礎となる CBGR ストレージを解放します。`force_reclaim_all()` は全スレッドから保留中のリタイアをスキャンします。`cleanup_thread_hazards()` は呼び出し元スレッドの登録を解除します。生存しているガードは、引き続きそれぞれの割り当てを保護します。
+所有スレッドは `unsafe { retire_hazard(ptr, size); }` をちょうど 1 回呼び出す前に、共有公開状態からその割り当てを取り除きます。`core.mem.allocator.cbgr_alloc` または低水準組み込み関数 `core.intrinsics.runtime.cbgr.cbgr_allocate` から取得したブロックとその元の正のサイズを渡してください。スキャンは、そのアドレスを保護している最後のガードがドロップされた後に、基礎となる CBGR ストレージを解放します。`force_reclaim_all()` は全スレッドから保留中のリタイアをスキャンします。`cleanup_thread_hazards()` は呼び出し元スレッドの登録を解除します。生存しているガードは、引き続きそれぞれの割り当てを保護します。
 
 `ThinRef<T>.try_deref(&self) -> Result<ThinRefGuard<T>, UseAfterFreeError>` または `deref_thin<T>(thin: &ThinRef<T>) -> Result<ThinRefGuard<T>, UseAfterFreeError>` による検証付き参照外しは、スコープ付きの `affine` 型 `ThinRefGuard<T>`（`Deref<Target = T>`、`as_ref`、`as_ptr`、`release`、`Drop` を実装）を返します。`try_deref` はヌルポインタと読み取りケイパビリティ欠如を拒否した後、AOT を含むすべての実行ティアで完全な世代・エポック検証（ヌルのみチェックの迂回なし）を行う前に `SeqCst` 順序でハザードポインタを公開し、ガードがドロップされるまですべての読み取りの間 `ThinRefGuard<T>` 内に公開済みハザードスロットを保持し続けます。`*guard` や `guard.as_ref()` から派生した借用はガードのスコープに静的に束縛されます（スコープ外へ脱出する借用は `E312` で拒否されます）。`Heap<T>.drop` と `cbgr_dealloc` は `core.mem.hazard` を通じてリタイアを協調させます。世代は即座に失効する一方、ペイロードの破棄と物理的な解放はすべてのアクティブなハザードガードが解放されるまで遅延され、最後の保護ガードがドロップされた時点で決定論的に回収されます。
+
+### ハザードドメイン、ガード、および CBGR リタイア API {#hazard-domain-guard-and-cbgr-retirement-api}
+
+`HazardGuard`、`HazardStats`、`acquire_hazard`、`retire_hazard`、`hazard_stats`、および `force_reclaim_all` は `core.mem` で再エクスポートされています。`HazardDomain`、`GLOBAL_HAZARD_DOMAIN`、`hazard_domain_active`、`retire_cbgr_raw`、`retire_cbgr_with_drop`、`cleanup_thread_hazards`、およびチューニング用定数は `core.mem.hazard` から直接マウントしてください。
+
+```verum
+// プロセス全体のハザードドメインハンドル（core.mem.hazard からマウント）
+public type HazardDomain is {};
+public const GLOBAL_HAZARD_DOMAIN: HazardDomain = HazardDomain {};
+
+implement HazardDomain {
+    public fn advance_epoch(&self) -> Int;   // AcqRel fetch-add; 直前のエポックを返す
+    public fn current_epoch(&self) -> Int;   // Acquire ロード
+}
+
+// 高速パスチェック: いずれかのスレッドがハザードポインタを公開した後は true
+public fn hazard_domain_active() -> Bool;
+
+// アフィン単一スロット公開ガード
+public type affine HazardGuard is { ... };
+
+implement HazardGuard {
+    public fn ptr(&self) -> &unsafe Byte;
+    public fn is_protecting(&self, ptr: &unsafe Byte) -> Bool;
+    public fn release(self);
+    public fn release_in_place(&mut self);   // 冪等; 保留中のリタイアがあれば回収を起動
+}
+
+// 取得、リタイア、回収、およびスレッド終了処理
+public fn acquire_hazard(ptr: &unsafe Byte) -> HazardGuard;
+public unsafe fn retire_hazard(ptr: &unsafe Byte, size: Int);
+public unsafe fn retire_cbgr_raw(ptr: &unsafe Byte);
+public unsafe fn retire_cbgr_with_drop(ptr: &unsafe mut Byte, drop_fn: async fn(&unsafe mut Byte));
+public fn force_reclaim_all();
+public fn cleanup_thread_hazards();
+```
+
+| 関数 | 動作 |
+|---|---|
+| `retire_hazard(ptr, size)` | CBGR 世代を無効化し、`ptr`（`cbgr_alloc` または `core.intrinsics.runtime.cbgr.cbgr_allocate` から取得）を遅延 `cbgr_deallocate` 用にエンキューします。`RETIRED_THRESHOLD` に達すると `force_reclaim_all()` を起動します。`ptr` が null または `size <= 0` の場合はパニックします。 |
+| `retire_cbgr_raw(ptr)` | `cbgr_dealloc` が使用します。アクティブなハザードドメインがない場合は `cbgr_deallocate` への高速パスを通ります。それ以外の場合は世代を取り消したうえで（`SeqCst`）、保護されていなければ即座に解放し、生存中の `HazardGuard` が `ptr` をピン留めしていればエンキューします。 |
+| `retire_cbgr_with_drop(ptr, drop_fn)` | `Heap<T>.drop` が使用します。まず世代を取り消し（`SeqCst`）、保護されていなければ即座に `drop_fn(ptr)` と `cbgr_deallocate` を実行します。保護されている場合は、最後の保護ガードがドロップされるまでペイロードの破棄と解放の両方を遅延します。 |
+| `GLOBAL_HAZARD_DOMAIN.advance_epoch()` / `current_epoch()` | ハザードドメインのエポックカウンタをアトミックに進める、または読み取ります（`AcqRel` / `Acquire`）。 |
 
 ### 可観測性 — `HazardStats` {#observability-hazardstats}
 
@@ -474,6 +539,8 @@ fn invalidate_epoch_cache();
 
 ## ケイパビリティ {#capabilities}
 
+`core.mem.capability`（`core.mem` で全体をそのまま再エクスポート）は、すべての `ThinRef` および `FatRef` の下位 16 ビットに格納される単調なケイパビリティ束を定義します。ケイパビリティは減衰（狭小化）のみが可能であり、一度取り除かれた権限は、より高い権限を持つ所有者から新しい参照を作成しない限り復元できません。
+
 ```verum
 // 生のビットフラグ（ケイパビリティごとに 1 つ）
 const CAP_READ:      UInt16 = 1 << 0;
@@ -496,14 +563,61 @@ const CAP_BORROW_MUT:    UInt16 = CAP_READ | CAP_WRITE | CAP_BORROWED
                                 | CAP_MUTABLE;
 const CAP_EXECUTABLE:    UInt16 = CAP_READ | CAP_EXECUTE;
 
-// 同じ 8 ビットに対する型安全ラッパー
-type Capability is
+// 8 つのメモリケイパビリティビットに対する型安全ラッパー
+public type MemCapability is
     | Read | Write | Execute | Delegate
     | Revoke | Borrowed | Mutable | NoEscape
     ;
 
-implement Capability {
-    fn to_bit(&self) -> UInt16;
+implement MemCapability {
+    public fn to_bit(&self) -> UInt16;
+    public fn is_present(&self, flags: UInt16) -> Bool;
+}
+```
+
+### ケイパビリティヘルパー（`core.mem.capability`） {#capability-helpers-core-mem-capability}
+
+以下のヘルパー関数はすべて `core.mem` から再エクスポートされています:
+
+| カテゴリ | 関数 | セマンティクス |
+|---|---|---|
+| **包含** | `has_capability(flags: UInt16, cap: UInt16) -> Bool` | `(flags & cap) != 0` のとき `true`。 |
+| **包含** | `has_all_capabilities(flags: UInt16, required: UInt16) -> Bool` | `required` のすべてのビットが `flags` に含まれているとき `true`。 |
+| **減衰** | `attenuate(flags: UInt16, mask: UInt16) -> UInt16` | `flags & mask` に含まれるビットのみを保持します（単調狭小化）。 |
+| **減衰** | `remove_capability(flags: UInt16, to_remove: UInt16) -> UInt16` | 指定されたビットをクリアします（`flags & !to_remove`）。 |
+| **述語** | `can_delegate(flags: UInt16) -> Bool` | `CAP_DELEGATE` を検査します。 |
+| **述語** | `can_revoke(flags: UInt16) -> Bool` | `CAP_REVOKE` を検査します。 |
+| **述語** | `is_borrowed(flags: UInt16) -> Bool` | `CAP_BORROWED` を検査します。 |
+| **述語** | `can_mutate(flags: UInt16) -> Bool` | `CAP_MUTABLE` と `CAP_WRITE` の**両方**を要求します。 |
+| **述語** | `can_execute(flags: UInt16) -> Bool` | `CAP_EXECUTE` を検査します。 |
+| **委譲** | `delegate_capability(parent_caps: UInt16, requested: UInt16) -> Maybe<UInt16>` | `can_delegate(parent_caps)` かつ `has_all_capabilities(parent_caps, requested)` の場合に限り `Maybe.Some(requested)` を返し、それ以外は `Maybe.None` を返します。 |
+| **取り消し** | `revoke_capability(caps: UInt16, to_revoke: UInt16) -> Maybe<UInt16>` | `can_revoke(caps)` の場合に限り `Maybe.Some(caps & !to_revoke)` を返し、それ以外は `Maybe.None` を返します。 |
+| **プリセット** | `owned_capabilities() -> UInt16` | `CAP_OWNED` を返します。 |
+| **プリセット** | `shared_borrow_capabilities() -> UInt16` | `CAP_BORROW_SHARED` を返します。 |
+| **プリセット** | `mutable_borrow_capabilities() -> UInt16` | `CAP_BORROW_MUT` を返します。 |
+| **検証** | `validate_read(flags: UInt16) -> Bool` | `CAP_READ` を要求します。 |
+| **検証** | `validate_write(flags: UInt16) -> Bool` | `CAP_WRITE` と `CAP_MUTABLE` の両方を要求します。 |
+| **検証** | `validate_execute(flags: UInt16) -> Bool` | `CAP_EXECUTE` を要求します。 |
+| **パック** | `pack_epoch_caps(epoch: UInt16, capabilities: UInt16) -> UInt32` | ビット 16..31 にエポック、ビット 0..15 にケイパビリティをパックします。 |
+| **パック** | `unpack_epoch(epoch_and_caps: UInt32) -> UInt16` | 参照ワードから上位 16 ビットのエポックを取り出します。 |
+| **パック** | `unpack_caps(epoch_and_caps: UInt32) -> UInt16` | 参照ワードから下位 16 ビットのケイパビリティを取り出します。 |
+
+```verum
+mount core.mem.{
+    MemCapability, CAP_OWNED, CAP_READ_ONLY, CAP_WRITE,
+    delegate_capability, revoke_capability, pack_epoch_caps, unpack_epoch, unpack_caps,
+};
+
+fn main() {
+    let sub = delegate_capability(CAP_OWNED, CAP_READ_ONLY).unwrap();
+    assert(MemCapability.Read.is_present(sub));
+    assert(!MemCapability.Write.is_present(sub));
+    assert(delegate_capability(sub, CAP_READ_ONLY).is_none()); // CAP_DELEGATE がない
+
+    let ro_owner = revoke_capability(CAP_OWNED, CAP_WRITE).unwrap();
+    let packed = pack_epoch_caps(7_u16, ro_owner);
+    assert_eq(unpack_epoch(packed), 7_u16);
+    assert_eq(unpack_caps(packed), ro_owner);
 }
 ```
 
@@ -734,11 +848,36 @@ const PAGE_FLAG_ZERO_INIT:       UInt16 = 0x0004;
 
 ## CBGR エラー型 {#cbgr-error-types}
 
-参照検証サーフェスは 2 つのエラー直和型を返します:
+参照検証サーフェスは 2 つのエラー型、`UseAfterFreeError` レコード型と 4 バリアントの `RevocationError` 直和型を返します:
 
-### `UseAfterFreeError` {#useafterfreeerror}
+### `UseAfterFreeError` — レコード型 {#useafterfreeerror-record-type}
 
-`expected_snapshot()` は参照に格納された世代とエポックを返します。`actual_snapshot()` はチェックが両方の値を観測したときに `Maybe.Some((generation, epoch))` を返します。null 参照、ケイパビリティ拒否、所有者の不一致、またはブール値のみを返した割り当てチェックは `Maybe.None` を保持します。`type_name()` は値型を識別します。`message()` は拒否理由を説明します。
+```verum
+public type UseAfterFreeError is {
+    expected_gen:   UInt32,
+    expected_epoch: UInt16,
+    actual:         Maybe<(UInt32, UInt16)>,
+    type_name:      Text,
+    description:    Text,
+};
+
+implement UseAfterFreeError {
+    public fn new(
+        expected_gen: UInt32, actual_gen: UInt32,
+        expected_epoch: UInt16, actual_epoch: UInt16,
+        type_name: Text,
+    ) -> UseAfterFreeError;
+    public fn null_pointer(type_name: Text) -> UseAfterFreeError;
+    public fn capability_violation(capability: Text, type_name: Text) -> UseAfterFreeError;
+
+    public fn expected_snapshot(&self) -> (UInt32, UInt16);
+    public fn actual_snapshot(&self) -> Maybe<(UInt32, UInt16)>;
+    public fn type_name(&self) -> &Text;
+    public fn message(&self) -> Text;
+}
+```
+
+`expected_snapshot()` は参照に格納された世代とエポックを返します。`actual_snapshot()` はチェックが両方の値を観測したときに `Maybe.Some((generation, epoch))` を返します。null 参照、ケイパビリティ拒否、所有者の不一致、またはブール値のみを返した割り当てチェックは `Maybe.None` を保持します。`type_name()` は値型を識別します。`message()` は拒否理由を説明します。`Display`、`Debug`、`PartialEq`、および `Eq` を実装します。
 
 ```verum
 mount core.base.memory.Heap;
@@ -751,7 +890,7 @@ fn main() {
     let (mut owner, snapshot) = unsafe { thin_ref_from_heap(Heap.new(41), CAP_READ) };
     let err = snapshot.try_with_mut(&mut owner, set_value).unwrap_err();
     assert(err.actual_snapshot().is_none());
-    assert(err.message().contains("write"));
+    assert(err.message().contains(&"write"));
     assert(*owner.as_ref() == 41);
 }
 ```
@@ -761,7 +900,7 @@ fn main() {
 ### `RevocationError` — 4 バリアント直和型 {#revocationerror-4-variant-sum}
 
 ```verum
-type RevocationError is
+public type RevocationError is
     | NullPointer          { type_name: Text }
     | CapabilityViolation  { type_name: Text }
     | AlreadyRevoked       { type_name: Text }
@@ -769,12 +908,15 @@ type RevocationError is
     ;
 
 implement RevocationError {
-    fn null_pointer(type_name: Text) -> RevocationError;
-    fn capability_violation(type_name: Text) -> RevocationError;
-    fn already_revoked(type_name: Text) -> RevocationError;
-    fn internal_error(type_name: Text, reason: Text) -> RevocationError;
+    public fn null_pointer(type_name: Text) -> RevocationError;
+    public fn capability_violation(type_name: Text) -> RevocationError;
+    public fn already_revoked(type_name: Text) -> RevocationError;
+    public fn internal_error(type_name: Text, reason: Text) -> RevocationError;
+    public fn message(&self) -> Text;
 }
 ```
+
+`Display`、`Debug`、`PartialEq`、および `Eq` を実装します。
 
 ---
 
@@ -999,7 +1141,7 @@ AOT では、どちらもコンパイル時定数です。ティアが影響を�
 
 ---
 
-## 相互参照 {#cross-references}
+## 関連項目 {#cross-references}
 
 - **[Language → メモリモデル](/ja/docs/language/memory-model)** — ユーザーレベルの説明。
 - **[Language → 参照](/ja/docs/language/references)** — `&T` / `&checked T` / `&unsafe T`。

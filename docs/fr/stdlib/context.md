@@ -5,7 +5,7 @@ description: "Portées, fournisseurs, couches, 10 contextes standard, propagatio
 status: partial
 locale: "fr"
 canonicalId: "stdlib/context"
-canonicalSha256: "16b674b070db8cad"
+canonicalSha256: "f224b31023591376"
 slug: "/fr/docs/stdlib/context"
 ---
 
@@ -17,9 +17,16 @@ les types présentés ici sont ceux vers lesquels le compilateur abaisse ces
 constructions, accompagnés d'une API typée pour construire des fournisseurs,
 des couches et des portées.
 
-Le module chapeau réexporte les portées, les fournisseurs, les erreurs de
-contexte et les types de contextes standard. La composition des couches est
-gérée par le compilateur.
+Le module chapeau (`core.context`, Anneau 3) réexporte les portées, les fournisseurs, les erreurs de contexte et les types de contextes standard. La composition des couches est gérée par le compilateur.
+
+### Découpage en anneaux : Anneau 0.5 vs Anneau 3 {#ring-layering-ring-0-5-vs-ring-3}
+
+La bibliothèque standard sépare le contrat `Random` sans dépendances des autres contextes standard afin que les modules d’anneaux inférieurs puissent exiger de l’aléatoire sans créer de dépendance ascendante :
+
+| Module | Anneau | Dépendances | Contenu |
+|---|---|---|---|
+| `core.context.random` | **Anneau 0.5 (`contract`)** | Types fondamentaux uniquement (`Int`, `Float`, `Bool`, `List<Byte>`) | Contrat de contexte `Random`. Permet aux modules de l’anneau 2 (tels que `core.math`) de déclarer `using [Random]`. |
+| `core.context` / `core.context.standard` | **Anneau 3 (`runtime`)** | `core.time`, `core.io`, `core.tracing`, `core.sys` | `Scope`, `ContextScope`, `ContextError`, `Provider<T>`, `LazyProvider<T>`, `ScopedProvider<T>`, les 9 contextes standard dépendant de la plateforme, ainsi qu’une réexportation de `Random` depuis `core.context.random`. |
 
 Voir **[Langage → système de contextes](/fr/docs/language/context-system)**
 pour le guide orienté utilisateur. Pour les méta-contextes à la compilation,
@@ -59,18 +66,18 @@ fn process(req: Request) {
 ### Dynamique — `provide` / `using` {#dynamic-provide-using}
 
 ```verum
-context Logger { fn info(&self, msg: Text); ... }
+context Logger { fn info(msg: Text); ... }
 
 fn handle(req: Request) using [Logger, Database] {
     Logger.info(f"handling {req.path}");
-    Database.query("SELECT ...")?
+    Database.query("SELECT ...", List.new())?
 }
 
 fn main() {
     provide Logger = ConsoleLogger.new(),
             Database = connect_db() {
         handle(request);
-    };
+    }
 }
 ```
 
@@ -173,16 +180,24 @@ couches différentes.
 implement<T: Clone> Provider<T> {
     fn new(factory: fn() -> T) -> Self;   // créer à partir d'une fabrique
     fn of(value: T) -> Self;              // créer à partir d'une valeur précalculée
-    fn get(&mut self) -> T;               // résoudre (paresseux ; met le résultat en cache)
+    fn get(@noescape &mut self) -> T;     // résoudre (paresseux ; met le résultat en cache)
     fn get_ref(&mut self) -> &T;          // résoudre + emprunter sans cloner
     fn is_resolved(&self) -> Bool;
-    fn reset(&mut self);
+    fn reset(@noescape &mut self);
 
     // Composition fonctorielle / monadique (stricte : résout self, puis applique f).
-    fn map<U: Clone, F: fn(T) -> U>(&mut self, f: F) -> Provider<U>;
-    fn flat_map<U: Clone, F: fn(T) -> Provider<U>>(&mut self, f: F) -> Provider<U>;
+    fn map<U: Clone, F: fn(T) -> U>(@noescape &mut self, f: F) -> Provider<U>;
+    fn flat_map<U: Clone, F: fn(T) -> Provider<U>>(@noescape &mut self, f: F) -> Provider<U>;
 }
 ```
+
+### `LazyProvider<T>` — alias de compatibilité {#lazyprovider-compatibility-alias}
+
+```verum
+public type LazyProvider<T> is Provider<T>;
+```
+
+`LazyProvider<T>` est un alias de type public pour `Provider<T>` réexporté à la fois depuis `core.context.provider` et depuis le module chapeau `core.context`. Il expose exactement la même API de fabrique, de mise en cache et de réinitialisation que `Provider<T>`.
 
 `reset()` marque le fournisseur comme non résolu. Pour `Provider.new(factory)`,
 il libère la valeur mise en cache et la lecture suivante appelle de nouveau la
@@ -339,9 +354,15 @@ implement ContextLogLevel {
 ordinal hors plage — pratique pour sérialiser un niveau sous forme d'ordinal
 (par exemple une étiquette Prometheus).
 
-`ContextLogRecord` expose `level`, `message`, `target`, `timestamp` et
-`fields`. Le dernier champ contient une liste de paires clé–valeur de type
-`(Text, Text)`.
+`ContextLogRecord` porte les métadonnées structurées pour `Logger.log_record` et implémente `Debug` et `Display` :
+
+| Champ | Type | Description |
+|---|---|---|
+| `level` | `ContextLogLevel` | Niveau de sévérité (`Trace`..`Fatal`). |
+| `message` | `Text` | Message de journal lisible par l’humain. |
+| `target` | `Text` | Étiquette de cible du sous-système ou du module. |
+| `timestamp` | `SystemTime` | Horodatage d’horloge murale de l’enregistrement. |
+| `fields` | `List<(Text, Text)>` | Paires clé–valeur ordonnées attachées à l’entrée de journal. |
 
 ### `Database` — accès relationnel (6 méthodes) {#database-relational-access-6-methods}
 
@@ -356,11 +377,16 @@ context Database {
 }
 ```
 
-`QueryResult` expose `rows` et `rows_affected`. Chaque `QueryRow` possède
-`columns` et `values`. Le premier nom de colonne correspondant détermine
-l'indice pour `get`. Tant `get` que `get_index` renvoient une valeur empruntée
-lorsqu'elle est disponible. Une colonne manquante, une valeur manquante à cet
-indice ou une valeur nulle en base de données produit `Maybe.None`.
+`QueryRow` et `QueryResult` transportent les résultats de requêtes tabulaires (tous deux implémentent `Debug` et `Display`) :
+
+| Type | Membre | Signature / Type | Description |
+|---|---|---|---|
+| `QueryRow` | `columns` | `public columns: List<Text>` | Noms des colonnes dans l’ordre du résultat. |
+| `QueryRow` | `values` | `public values: List<Maybe<Text>>` | Valeurs des cellules (`Maybe.None` représente SQL `NULL`). |
+| `QueryRow` | `get` | `fn get(&self, column: &Text) -> Maybe<&Text>` | Emprunte la valeur de la première colonne correspondant à `column`, ou `Maybe.None` si elle est absente ou `NULL`. |
+| `QueryRow` | `get_index` | `fn get_index(&self, index: Int) -> Maybe<&Text>` | Emprunte la valeur à `index`, ou `Maybe.None` si hors limites ou `NULL`. |
+| `QueryResult` | `rows` | `public rows: List<QueryRow>` | Lignes matérialisées renvoyées par `Database.query`. |
+| `QueryResult` | `rows_affected` | `public rows_affected: Int` | Nombre de lignes modifiées par l’instruction. |
 
 ### `Auth` — authentification et autorisation (4 méthodes) {#auth-authentication-authorisation-4-methods}
 
@@ -373,8 +399,14 @@ context Auth {
 }
 ```
 
-`AuthUser` expose `id`, `name` et `roles`. Appelez `has_role` pour tester
-l'appartenance à la liste des rôles.
+`AuthUser` décrit le principal authentifié (implémente `Debug` et `Display`) :
+
+| Membre | Signature / Type | Description |
+|---|---|---|
+| `id` | `public id: Text` | Identifiant stable du principal. |
+| `name` | `public name: Text` | Nom d’affichage de l’utilisateur authentifié. |
+| `roles` | `public roles: List<Text>` | Rôles d’autorisation attribués. |
+| `has_role` | `fn has_role(&self, role: &Text) -> Bool` | Renvoie `true` si `roles` contient `role`. |
 
 ### `Config` — configuration applicative (5 méthodes) {#config-application-configuration-5-methods}
 
@@ -416,8 +448,8 @@ context Metrics {
 
 ```verum
 context Tracer {
-    fn start_span(name: Text) -> Span;
-    fn end_span(span: Span);
+    fn start_span(name: Text) -> core.tracing.span.Span;
+    fn end_span(span: core.tracing.span.Span);
     fn add_attribute(key: Text, value: Text);
     fn add_event(name: Text);
     fn current_trace_id() -> Maybe<Text>;
@@ -436,7 +468,9 @@ context Clock {
 
 Simulable : dans les tests, `provide Clock = FakeClock.at(epoch())`.
 
-### `Random` — aléatoire testable (5 méthodes) {#random-testable-randomness-5-methods}
+### `Random` — aléatoire testable (5 méthodes, Anneau 0.5) {#random-testable-randomness-5-methods-ring-0-5}
+
+Défini dans `core.context.random` (Anneau 0.5) afin que les bibliothèques numériques d’anneaux inférieurs puissent dépendre de `Random` sans importer `core.time` ni `core.io` ; réexporté par `core.context.standard` et `core.context`.
 
 ```verum
 context Random {

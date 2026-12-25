@@ -2,43 +2,44 @@
 title: "core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK"
 description: "純粋 Verum による HTTP/2 ワイヤプロトコル（フレーム層、SETTINGS、ストリーム FSM）および HPACK ヘッダ圧縮（静的/動的テーブル、Huffman、リテラル形式）。あらゆる HTTP/2 クライアント、サーバー、またはプロキシの基盤となります。"
 status: partial
+status_detail: "HPACK、静的テーブル、エラーコード、およびストリーム FSM のスイートはインタプリタ上で stable です。フレームペイロードのデコードは partial であり、アンブレラの統合スイートは regression-only です。"
 locale: "ja"
 canonicalId: "stdlib/http2"
-canonicalSha256: "b6fd890d41203a47"
+canonicalSha256: "c47a744a72c04be2"
 slug: "/ja/docs/stdlib/http2"
 ---
 
 # `core.net.http2` — HTTP/2 + HPACK {#core-net-http2-http-2-hpack}
 
-HTTP/2（RFC 7540）およびその対となるヘッダ圧縮形式 HPACK（RFC 7541）の純粋 Verum 実装です。`core.net.http2` は、クライアント、サーバー、または透過プロキシを組み立てるためのワイヤレベルのプリミティブ（フレームのエンコード/デコード、HPACK エンコーダ/デコーダ、ストリーム状態機械）を提供します。
+HTTP/2（RFC 7540 / RFC 9113）およびその対となるヘッダ圧縮形式 HPACK（RFC 7541）の純粋 Verum 実装であり、`core/rings.toml` では **Ring 5 — domain** に配置されています。`core.net.http2` はワイヤレベルのプリミティブ（フレームのエンコード/デコード、HPACK エンコーダ/デコーダ、SETTINGS 検証、およびストリーム単位の有限状態機械）を提供し、これらから HTTP/2 クライアント、サーバー、または透過プロキシが組み立てられます。
 
 ## 仕様への準拠 {#spec-alignment}
 
 | 仕様 | タイトル | カバー範囲 |
-|------|-------|----------|
+| --- | --- | --- |
 | [RFC 7540](https://datatracker.ietf.org/doc/html/rfc7540) | HTTP/2 | フレーム層、SETTINGS、ストリーム FSM、GOAWAY、エラーコード |
 | [RFC 7541](https://datatracker.ietf.org/doc/html/rfc7541) | HPACK | 静的テーブル（§A）、動的テーブル、Huffman（§B）、整数コーデック（§5.1）、リテラル形式（§6.1–§6.3） |
-| [RFC 9113](https://datatracker.ietf.org/doc/html/rfc9113) | HTTP/2（7540 を廃止） | すべての明確化事項を継承。ストリーム優先度ツリーは非推奨であり未実装 |
+| [RFC 9113](https://datatracker.ietf.org/doc/html/rfc9113) | HTTP/2（7540 を廃止） | 明確化事項を継承。非推奨のストリーム優先度ツリーは未実装 |
 
 ## モジュール構成 {#module-layout}
 
 | サブモジュール | 目的 |
-|-----------|---------|
-| `core.net.http2` (mod) | `PREFACE`（24 バイトのマジック値）、以下の公開インターフェースのフラットな再エクスポート |
-| `core.net.http2.error` | スコープタグ付きバリアント `Http2Error`、全 14 種の RFC §7 定数を持つ `ErrorCode` |
-| `core.net.http2.frame` | `FrameHeader`、`Frame` 型付き直和型（ADT）、`FrameType`、`FrameFlags`、エンコード / `decode_payload` |
+| --- | --- |
+| `core.net.http2` (`mod`) | `PREFACE`（24 バイトのマジック値）および以下の公開サーフェスのフラットな再エクスポート |
+| `core.net.http2.error` | スコープタグ付きバリアント `Http2Error`、全 14 種の RFC §7 定数を持つ `ErrorCode`、`connection_error`、`stream_error` |
+| `core.net.http2.frame` | `FrameHeader`、`Http2Frame` 型付き直和型（ADT）、`FrameType`、`FrameFlags`、`PriorityData`、`encode` / `decode_payload` |
 | `core.net.http2.settings` | `Settings`、`SettingId`、RFC §6.5.2 デフォルト値、境界チェック付き `apply` |
-| `core.net.http2.huffman` | RFC 7541 Appendix B の Huffman エンコードおよび HPACK と QPACK で共有されるテーブルを用いた境界付きデコード |
+| `core.net.http2.huffman` | HPACK と QPACK で共有される RFC 7541 付録 B の Huffman エンコーディングと有界デコーディング |
 | `core.net.http2.static_table` | 61 エントリの HPACK 静的テーブル（RFC 7541 §A） |
 | `core.net.http2.hpack` | `HpackEncoder`、`HpackDecoder`、`HeaderField`、`Http2DynamicTable`、`HpackError` |
-| `core.net.http2.stream` | `StreamFsm`、`StreamState`、`StreamEvent`、`StreamTransitionError` |
+| `core.net.http2.stream` | `StreamFsm`、`StreamState`、`StreamEvent`、`StreamTransitionError`、ストリーム ID アロケータ |
 
-## 接続プリフェイス {#connection-preface}
+## コネクションプリフェイス {#connection-preface}
 
-すべての HTTP/2 接続は、ALPN ネゴシエーション付き TLS の完了直後に、クライアントが次の正確な 24 バイト（RFC 7540 §3.5）を送信することで開始されます。
+すべての HTTP/2 接続は、ALPN ネゴシエートされた TLS（`h2`）の完了直後に、クライアントがまさに次の 24 バイト（RFC 9113 §3.4）を送信することで開始されます。
 
 ```verum
-mount core.net.http2.{PREFACE};
+mount core.net.http2.{PREFACE, Http2Error};
 
 // PREFACE: [Byte; 24] — "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
 stream.write_all(&PREFACE).await?;
@@ -46,29 +47,31 @@ stream.write_all(&PREFACE).await?;
 let mut got: [Byte; 24] = [0; 24];
 read_exact(&mut stream, &mut got).await?;
 if got != PREFACE {
-    return Err(Http2Error.BadClientPreface);
+    return Result.Err(Http2Error.BadClientPreface);
 }
 ```
 
-プリフェイスの後、各ピアは `SETTINGS` フレームを送信します。`SETTINGS` は必須であり、他のどのフレームタイプよりも前に現れます。
+プリフェイスの後、各ピアは `SETTINGS` フレームを送信します。`SETTINGS` フレームは必須であり、他のどのフレーム型よりも前に現れます。
 
 ## フレームパイプライン {#frame-pipeline}
 
 ```mermaid
 flowchart LR
-    R["9 バイトのヘッダを読み取る"] --> D["FrameHeader.decode"]
-    D --> B{"length ≤ MAX_FRAME_SIZE?"}
-    B -->|no| G["GOAWAY + FRAME_SIZE_ERROR"]
-    B -->|yes| P["ペイロードを読み取る"]
-    P --> F["Frame.decode_payload"]
-    F --> M["バリアントごとにディスパッチ"]
+    R[9バイトのヘッダを読み込む] --> D[FrameHeader.decode]
+    D --> B{"length <= MAX_FRAME_SIZE?"}
+    B -->|no| G[GOAWAY + FRAME_SIZE_ERROR]
+    B -->|yes| P[ペイロードを読み込む]
+    P --> F[Http2Frame.decode_payload]
+    F --> M[バリアントごとにディスパッチ]
 ```
 
-最小限のループは次のようになります。
+最小限のフレームループは次のとおりです。
 
 ```verum
-mount core.net.http2.{FrameHeader, Http2Frame, Settings, SettingId,
-                      Http2Error, ErrorCode, connection_error};
+mount core.net.tcp.{TcpStream};
+mount core.net.http2.{
+    FrameHeader, Http2Frame, Settings, Http2Error, ErrorCode, connection_error,
+};
 
 async fn run_frame_loop(
     mut stream: TcpStream,
@@ -77,59 +80,67 @@ async fn run_frame_loop(
     loop {
         let mut hdr_buf: [Byte; 9] = [0; 9];
         read_exact(&mut stream, &mut hdr_buf).await?;
-        let header = FrameHeader.decode(&hdr_buf)?;
+        let header = FrameHeader.decode(&hdr_buf[..])?;
 
         if (header.length as UInt32) > settings.max_frame_size {
-            return Err(connection_error(
-                ErrorCode.FRAME_SIZE_ERROR, &"over-limit".into(),
+            return Result.Err(connection_error(
+                ErrorCode.FRAME_SIZE_ERROR,
+                &"over-limit",
             ));
         }
         let payload = read_exact_owned(&mut stream, header.length).await?;
-        let frame = Frame.decode_payload(&header, &payload)?;
+        let frame = Http2Frame.decode_payload(&header, payload.as_slice())?;
 
         match frame {
-            Frame.SettingsFrame { ack, params } => {
+            Http2Frame.SettingsFrame { ack, params } => {
                 if !ack {
                     for (id, value) in params.iter() {
                         settings.apply(*id, *value)?;
                     }
                     send_settings_ack(&mut stream).await?;
                 }
-            }
-            Frame.HeadersFrame { stream_id, block_fragment, end_stream, .. } => {
-                // HPACK デコード + ストリーム FSM ステップ + アプリケーションディスパッチ。
-            }
-            Frame.DataFrame { stream_id, data, end_stream, .. } => {
-                // フロー制御アカウンティング + ボディ組み立て。
-            }
-            Frame.GoAwayFrame { .. } => { return Ok(()); }
-            _ => { /* PING、WINDOW_UPDATE、RST_STREAM は接続ドライバが処理 */ }
+            },
+            Http2Frame.HeadersFrame { stream_id, block_fragment, end_stream, .. } => {
+                // HPACK デコード + StreamFsm ステップ + アプリケーションディスパッチ。
+            },
+            Http2Frame.DataFrame { stream_id, data, end_stream, .. } => {
+                // フロー制御の計上 + ボディの組み立て。
+            },
+            Http2Frame.GoAwayFrame { .. } => {
+                return Result.Ok(());
+            },
+            _ => {
+                // PING, WINDOW_UPDATE, RST_STREAM, PRIORITY, CONTINUATION, UnknownFrame
+            },
         }
     }
 }
 ```
 
-## フレームタイプ（RFC 7540 §6） {#frame-types-rfc-7540-6}
+## フレーム種別（`Http2Frame`、RFC 9113 §6） {#frame-types-http2frame-rfc-9113-6}
 
-| タイプ | 16 進数 | 目的 | 有効なストリーム ID |
-|------|-----|---------|-----------------|
-| `DataFrame` | 0x0 | アプリケーションデータ。フロー制御対象 | stream ≠ 0 |
-| `HeadersFrame` | 0x1 | リクエスト / レスポンスヘッダブロック | stream ≠ 0 |
-| `PriorityFrame` | 0x2 | 助言的な優先度（9113 で非推奨） | stream ≠ 0 |
-| `RstStreamFrame` | 0x3 | 単一ストリームの終了 | stream ≠ 0 |
-| `SettingsFrame` | 0x4 | 接続パラメータ / ACK | stream = 0 |
-| `PushPromiseFrame` | 0x5 | サーバープッシュ予約 | stream ≠ 0 |
-| `PingFrame` | 0x6 | キープアライブ / RTT プローブ | stream = 0 |
-| `GoAwayFrame` | 0x7 | グレースフルな接続シャットダウン | stream = 0 |
-| `WindowUpdateFrame` | 0x8 | フロー制御クレジット | 0 またはストリーム ID |
-| `ContinuationFrame` | 0x9 | HEADERS / PUSH_PROMISE の後続部 | stream ≠ 0 |
+| `Http2Frame` バリアント | `FrameType` ワイヤバイト | 目的 | 有効なストリーム ID |
+| --- | --- | --- | --- |
+| `DataFrame` | `0x0` | アプリケーションペイロード（フロー制御対象） | stream ≠ 0 |
+| `HeadersFrame` | `0x1` | リクエスト / レスポンスのヘッダブロック断片 | stream ≠ 0 |
+| `PriorityFrame` | `0x2` | 助言的優先度（RFC 9113 で非推奨） | stream ≠ 0 |
+| `RstStreamFrame` | `0x3` | 単一ストリームの終了 | stream ≠ 0 |
+| `SettingsFrame` | `0x4` | 接続パラメータまたは ACK | stream = 0 |
+| `PushPromiseFrame` | `0x5` | サーバープッシュ予約 | stream ≠ 0 |
+| `PingFrame` | `0x6` | キープアライブ / RTT プローブ（8 バイトの不透明データ） | stream = 0 |
+| `GoAwayFrame` | `0x7` | 接続のグレースフルシャットダウン | stream = 0 |
+| `WindowUpdateFrame` | `0x8` | フロー制御クレジットの増分 | 0 またはストリーム ID |
+| `ContinuationFrame` | `0x9` | `HEADERS` / `PUSH_PROMISE` 継続断片 | stream ≠ 0 |
+| `UnknownFrame` | `> 0x9` | 生のまま保持される未認識の拡張フレーム | 任意の有効な 31 ビット ID |
 
-誤ったストリーム ID のフレームは、`ErrorCode.PROTOCOL_ERROR` を伴う `Http2Error.ConnectionError` として表面化します — `stream 0` は接続スコープのフレーム用に予約されており、リクエストやレスポンスのデータを運ぶことはできません。
+誤ったストリーム ID に到着したフレームは、`ErrorCode.PROTOCOL_ERROR` を伴う `Http2Error.ConnectionError` として表面化します — RFC 9113 §5.1 により、`stream 0` は接続スコープのフレーム用に予約されており、リクエストやレスポンスのデータを運ぶことはできません。`Http2Frame.encode(&self, out: &mut List<Byte>)` は、`out` にバイトを追記する前にストリーム ID、ペイロード境界、および優先度依存関係を検証します。
 
 ## `SettingId` と `Settings` {#settingid-and-settings}
 
 ```verum
-public type SettingId is { value: UInt16 };
+public type SettingId is {
+    value: UInt16,
+};
 
 implement SettingId {
     public const HEADER_TABLE_SIZE: UInt16      = 0x1;
@@ -143,32 +154,32 @@ implement SettingId {
 
 ### デフォルト値と境界 {#default-values-and-bounds}
 
-| パラメータ | RFC デフォルト | 境界 |
-|-----------|-------------|--------|
-| HEADER_TABLE_SIZE | 4096 | 符号なし 32 ビット、厳密な上限なし |
-| ENABLE_PUSH | 1 (true) | 0 または 1 — それ以外の値は `PROTOCOL_ERROR` |
-| MAX_CONCURRENT_STREAMS | 無制限 | 0 は新規ストリームを無効化（仕様上正当） |
-| INITIAL_WINDOW_SIZE | 65535 | ≤ 2³¹ − 1。オーバーフローは `FLOW_CONTROL_ERROR` |
-| MAX_FRAME_SIZE | 16384 | 2¹⁴ … 2²⁴ − 1。範囲外は `PROTOCOL_ERROR` |
-| MAX_HEADER_LIST_SIZE | 無制限 | 助言的 — ピアはこれを超過する場合がある |
+| パラメータ | RFC デフォルト | `Settings.apply` が強制する境界 |
+| --- | --- | --- |
+| `HEADER_TABLE_SIZE` | `4096` | 符号なし 32 ビット、厳密な上限なし |
+| `ENABLE_PUSH` | `1` (`true`) | `0` または `1` — それ以外の値は `PROTOCOL_ERROR` を返す |
+| `MAX_CONCURRENT_STREAMS` | `0xFFFFFFFF`（無制限） | `0` は新規ストリームを無効化（合法） |
+| `INITIAL_WINDOW_SIZE` | `65535` | `<= 2³¹ − 1` (`0x7FFFFFFF`)；オーバーフローは `FLOW_CONTROL_ERROR` を返す |
+| `MAX_FRAME_SIZE` | `16384` | `16384` (`2¹⁴`) から `16777215` (`2²⁴ − 1`)；範囲外は `PROTOCOL_ERROR` を返す |
+| `MAX_HEADER_LIST_SIZE` | `0xFFFFFFFF`（無制限） | 助言的 — ピアはより大きなリストを送信し得る |
 
-`Settings.apply(id, value)` はこれらの境界チェックを実行し、違反時には `Http2Error.ConnectionError` を返すため、不正な動作をするピアが接続状態を暗黙のうちに破壊することはできません。未知の `SettingId` は無視されます（§6.5.2、MUST）。
+`Settings.apply(id, value)` はこれらの境界チェックを実行し、違反時には `Http2Error.ConnectionError` を返すため、不正なピアが接続状態を静かに汚染することはできません。未知の `SettingId` 値は RFC 9113 §6.5.2 に従って無視されます。
 
-## HPACK {#hpack}
+## HPACK（`core.net.http2.hpack`） {#hpack-core-net-http2-hpack}
 
-HPACK は一連のヘッダフィールドを**表現形式（representation）**としてエンコードします。
+HPACK はヘッダフィールドの列をワイヤ表現としてエンコードします。
 
-| 形式 | プレフィックス | § | 用途 |
-|------|--------|------|-----|
-| インデックス付きヘッダフィールド | `0b1xxxxxxx` | 6.1 | 静的/動的テーブルエントリを参照 |
-| インクリメンタルインデックス付きリテラル | `0b01xxxxxx` | 6.2.1 | 出力 + 動的テーブルへ挿入 |
-| インデックスなしリテラル | `0b0000xxxx` | 6.2.2 | 挿入せずに出力 |
-| ネバーインデックスリテラル | `0b0001xxxx` | 6.2.3 | 出力。プロキシは never-indexed のまま転送必須 |
-| 動的テーブルサイズ更新 | `0b001xxxxx` | 6.3 | デコーダの動的テーブルを縮小 / 拡大 |
+| 形式 | プレフィックス | RFC 7541 節 | 用途 |
+| --- | --- | --- | --- |
+| インデックス付きヘッダフィールド | `0b1xxxxxxx` | §6.1 | 静的または動的テーブルエントリを参照 |
+| インクリメンタルインデックス付きリテラル | `0b01xxxxxx` | §6.2.1 | 出力して動的テーブルに挿入 |
+| インデックスなしリテラル | `0b0000xxxx` | §6.2.2 | 挿入せずに出力 |
+| インデックス不可リテラル | `0b0001xxxx` | §6.2.3 | 出力。プロキシはインデックス不可エンコーディングを保持必須（機密情報用） |
+| 動的テーブルサイズ更新 | `0b001xxxxx` | §6.3 | デコーダの動的テーブルを縮小または拡張 |
 
-### エンコーダ / デコーダペア {#encoder-decoder-pair}
+### エンコーダ / デコーダのペア {#encoder-decoder-pair}
 
-接続の各方向に対してエンコーダとデコーダを 1 組保持します。ここでは、最初のリテラルが動的テーブルに登録され、2 番目のリテラルはネバーインデックス表現を使用します。
+接続の方向ごとに `HpackEncoder` と `HpackDecoder` を 1 つずつ保持します。以下の例では、最初のヘッダは動的テーブルに入り、2 番目のヘッダはインデックス不可表現を使用します。
 
 ```verum
 mount core.net.http2.hpack.{HeaderField, HpackEncoder, HpackDecoder, HpackError};
@@ -177,42 +188,44 @@ fn encode_and_read() -> Result<List<HeaderField>, HpackError> {
     let mut enc = HpackEncoder.new();
     let mut headers: List<HeaderField> = List.new();
     headers.push(HeaderField.new("x-key", "second"));
+
     let mut block: List<Byte> = List.new();
     enc.encode(&headers, &mut block);
     enc.encode_never_indexed(&HeaderField.new("x-another", "third"), &mut block);
+
     let mut dec = HpackDecoder.new();
     dec.decode(block.as_slice())
 }
 ```
 
-デコーダはワイヤ上の順序でフィールドを返します。各フィールドの `name()` と `value()` はそのテキストを借用します。不正なインデックスは `HpackError.InvalidIndex` を生成します。
+デコーダはワイヤ順でフィールドを返します。各フィールドの `name()` と `value()` はそのテキストを借用します。無効なインデックスは `HpackError.InvalidIndex` を生成します。
 
 ### 動的テーブルのサイズ調整 {#dynamic-table-sizing}
 
-動的テーブルは `DEFAULT_HEADER_TABLE_SIZE = 4096` バイトで開始します。ピアの SETTINGS が異なる `HEADER_TABLE_SIZE` を通知すると、デコーダは直ちにリサイズします（§6.3）。エンコーダは `schedule_resize(new_max)` でリサイズをスケジュールでき、次の `encode` 呼び出し時にヘッダブロックの先頭に §6.3 更新表現を出力します。
+動的テーブルは `DEFAULT_HEADER_TABLE_SIZE = 4096` バイトで開始します。ピアの `SETTINGS` が異なる `HEADER_TABLE_SIZE` を通知すると、デコーダは即座にリサイズします（§6.3）。エンコーダは `schedule_resize(new_max)` を通じてリサイズを予約し、次のエンコードされたヘッダブロックの前に §6.3 サイズ更新を出力します。
 
-各エントリのコストは、名前と値のバイト長に 32 バイトを加えた値です。最大サイズを超える挿入を行うと動的テーブルはクリアされますが、サイズ超過のフィールド自体はデコード済みヘッダリストに現れます。
+各エントリのコストは `name.len() + value.len() + 32` バイトです。現在の最大サイズより大きいエントリを挿入すると、デコードされたヘッダフィールドを出力しつつ動的テーブルがクリアされます。
 
-## 静的テーブル（RFC 7541 §A） {#static-table-rfc-7541-a}
+## 静的テーブル（`core.net.http2.static_table`） {#static-table-core-net-http2-statictable}
 
-`core.net.http2.static_table.entry(index)` は `Maybe<HpackStaticEntry>` を返します。インデックス 1 から 61 は `:authority` から `www-authenticate` までのエントリを選択します。それ以外のインデックスは `Maybe.None` を返します。`name()` と `value()` はどちらも静的テキストを借用します。`Http2DynamicTable.lookup` と組み合わせたルックアップでは、インデックス 62 が最新の動的エントリを選択します。
+`core.net.http2.static_table.entry(index)` は `Maybe<HpackStaticEntry>` を返します。インデックス `1` から `61` は `:authority` から `www-authenticate` までの RFC 7541 付録 A エントリを選択し、それ以外のインデックスは `Maybe.None` を返します。`name()` と `value()` はいずれも静的テキストを借用します。`Http2DynamicTable.lookup` との複合ルックアップでは、インデックス `62` が最新の動的エントリを選択します。
 
-## ストリーム状態機械（RFC 7540 §5.1） {#stream-state-machine-rfc-7540-5-1}
+## ストリーム状態機械（`core.net.http2.stream`） {#stream-state-machine-core-net-http2-stream}
 
 ```mermaid
 stateDiagram-v2
     [*] --> Idle
-    Idle --> ReservedLocal: PUSH_PROMISE を送信
-    Idle --> ReservedRemote: PUSH_PROMISE を受信
-    Idle --> Open: HEADERS を送受信（END_STREAM なし）
-    Idle --> HalfClosedLocal: HEADERS + END_STREAM を送信
-    Idle --> HalfClosedRemote: HEADERS + END_STREAM を受信
-    ReservedLocal --> HalfClosedRemote: HEADERS を送信
-    ReservedRemote --> HalfClosedLocal: HEADERS を受信
-    Open --> HalfClosedLocal: END_STREAM を送信
-    Open --> HalfClosedRemote: END_STREAM を受信
-    HalfClosedLocal --> Closed: END_STREAM または RST_STREAM を受信
-    HalfClosedRemote --> Closed: END_STREAM または RST_STREAM を送信
+    Idle --> ReservedLocal: PUSH_PROMISE 送信
+    Idle --> ReservedRemote: PUSH_PROMISE 受信
+    Idle --> Open: HEADERS 送受信 (END_STREAM なし)
+    Idle --> HalfClosedLocal: HEADERS + END_STREAM 送信
+    Idle --> HalfClosedRemote: HEADERS + END_STREAM 受信
+    ReservedLocal --> HalfClosedRemote: HEADERS 送信
+    ReservedRemote --> HalfClosedLocal: HEADERS 受信
+    Open --> HalfClosedLocal: END_STREAM 送信
+    Open --> HalfClosedRemote: END_STREAM 受信
+    HalfClosedLocal --> Closed: END_STREAM または RST_STREAM 受信
+    HalfClosedRemote --> Closed: END_STREAM または RST_STREAM 送信
     Open --> Closed: RST_STREAM
     ReservedLocal --> Closed: RST_STREAM
     ReservedRemote --> Closed: RST_STREAM
@@ -220,27 +233,34 @@ stateDiagram-v2
 ```
 
 ```verum
-mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState};
+mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState, StreamTransitionError};
 
-let mut fsm = StreamFsm.new(3);  // クライアントストリームは奇数
-fsm.step(&StreamEvent.SendHeaders { end_stream: false })?;  // Idle → Open
-fsm.step(&StreamEvent.SendData { end_stream: true })?;       // Open → HalfClosedLocal
-fsm.step(&StreamEvent.RecvHeaders { end_stream: true })?;    // HalfClosedLocal → Closed
-assert_eq(fsm.state(), StreamState.Closed);
+fn drive_client_stream() -> Result<(), StreamTransitionError> {
+    let mut fsm = StreamFsm.new(3);  // クライアントストリームは奇数
+    let send_hdrs = StreamEvent.SendHeaders { end_stream: false };
+    let send_data = StreamEvent.SendData { end_stream: true };
+    let recv_hdrs = StreamEvent.RecvHeaders { end_stream: true };
+
+    fsm.step(&send_hdrs)?;  // Idle -> Open
+    fsm.step(&send_data)?;  // Open -> HalfClosedLocal
+    fsm.step(&recv_hdrs)?;  // HalfClosedLocal -> Closed
+    assert_eq(fsm.state(), StreamState.Closed);
+    Result.Ok(())
+}
 ```
 
-不正な遷移は `StreamTransitionError.InvalidTransition { state, event }` として表面化します。接続ドライバは、重要度に応じてこれらをストリームレベルの `PROTOCOL_ERROR` 付き `RST_STREAM`、または接続レベルの `GOAWAY` に変換します（§5.4.1 と §5.4.2）。
+無効な遷移は `StreamTransitionError.InvalidTransition { state, event }` として表面化し、接続ドライバは重大度に応じてストリームレベルの `RST_STREAM`（`PROTOCOL_ERROR`）または接続レベルの `GOAWAY` に変換します（RFC 9113 §5.4）。
 
 ### ストリーム ID の割り当て {#stream-id-allocation}
 
-| ロール | 偶奇 | ヘルパー |
-|------|--------|--------|
+| ロール | パリティ | ヘルパー |
+| --- | --- | --- |
 | クライアント開始 | 奇数 | `next_client_stream_id(current) -> Maybe<UInt32>` |
 | サーバープッシュ | 偶数 | `next_server_stream_id(current) -> Maybe<UInt32>` |
 
-どちらも 31 ビット ID 空間（`0x7FFFFFFF`）が枯渇すると `None` を返します。その場合、ドライバは `GOAWAY` を送信して接続を閉じ**なければなりません**（RFC 7540 §5.1.1）。
+どちらも 31 ビット ID 空間（`0x7FFFFFFF`）が枯渇すると `Maybe.None` を返します — ドライバはその後 `GOAWAY` を送信して接続を閉じなければなりません（RFC 9113 §5.1.1）。
 
-## エラーモデル {#error-model}
+## エラーモデル（`core.net.http2.error`） {#error-model-core-net-http2-error}
 
 ```verum
 public type Http2Error is
@@ -250,42 +270,58 @@ public type Http2Error is
     | BadClientPreface
     | MalformedFrame(Text)
     | HpackError(Text)
-    | FrameSizeExceeded { size: Int, limit: Int };
+    | FrameSizeExceeded { public size: Int, public limit: Int }
+    | IoFailure(Text)
+    | ExcessiveRstStream;
 ```
 
-### `ErrorCode` 定数（RFC 7540 §7） {#errorcode-constants-rfc-7540-7}
+### `ErrorCode` 定数（RFC 9113 §7） {#errorcode-constants-rfc-9113-7}
 
-| 16 進数 | 名前 | 意味 |
-|-----|------|---------|
-| 0x00 | `NO_ERROR` | 正常なシャットダウン |
-| 0x01 | `PROTOCOL_ERROR` | 一般的な仕様違反 |
-| 0x02 | `INTERNAL_ERROR` | ピア内部エラー |
-| 0x03 | `FLOW_CONTROL_ERROR` | ウィンドウアカウンティングの不整合 |
-| 0x04 | `SETTINGS_TIMEOUT` | SETTINGS ACK のタイムアウト |
-| 0x05 | `STREAM_CLOSED` | クローズ済みストリームへのフレーム受信 |
-| 0x06 | `FRAME_SIZE_ERROR` | フレームが MAX_FRAME_SIZE を超過 |
-| 0x07 | `REFUSED_STREAM` | サーバーがストリーム処理を拒否 — リトライ可能 |
-| 0x08 | `CANCEL` | リクエストが不要になった |
-| 0x09 | `COMPRESSION_ERROR` | HPACK 状態の破損 — 接続致命的 |
-| 0x0A | `CONNECT_ERROR` | CONNECT メソッドトンネルの失敗 |
-| 0x0B | `ENHANCE_YOUR_CALM` | アドミッション制御 — バックオフ要求 |
-| 0x0C | `INADEQUATE_SECURITY` | TLS パラメータが弱すぎる |
-| 0x0D | `HTTP_1_1_REQUIRED` | ピアはこのリクエストで HTTP/2 を話せない |
+| Hex | 定数 | 意味 |
+| --- | --- | --- |
+| `0x00` | `NO_ERROR` | 正常なシャットダウン |
+| `0x01` | `PROTOCOL_ERROR` | 一般的なプロトコル違反 |
+| `0x02` | `INTERNAL_ERROR` | ピア内部エラー |
+| `0x03` | `FLOW_CONTROL_ERROR` | ウィンドウ管理の不整合 |
+| `0x04` | `SETTINGS_TIMEOUT` | `SETTINGS` ACK のタイムアウト |
+| `0x05` | `STREAM_CLOSED` | クローズ済みストリームでフレームを受信 |
+| `0x06` | `FRAME_SIZE_ERROR` | フレームが `MAX_FRAME_SIZE` を超過 |
+| `0x07` | `REFUSED_STREAM` | サーバーがストリーム処理を拒否 — 安全にリトライ可能 |
+| `0x08` | `CANCEL` | リクエストが不要になった |
+| `0x09` | `COMPRESSION_ERROR` | HPACK 状態が破損 — 接続致命的 |
+| `0x0A` | `CONNECT_ERROR` | `CONNECT` トンネルの失敗 |
+| `0x0B` | `ENHANCE_YOUR_CALM` | アドミッション制御 — バックオフ（`ExcessiveRstStream` とも対になる） |
+| `0x0C` | `INADEQUATE_SECURITY` | TLS パラメータが弱すぎる |
+| `0x0D` | `HTTP_1_1_REQUIRED` | ピアがこのリクエストで HTTP/2 を話せない |
 
-`connection_error(code, reason)` と `stream_error(stream_id, code, reason)` が正規のコンストラクタであり、生の u32 コードを `ErrorCode.new` でラップし、理由テキストをクローンします。
+`connection_error(code, reason)` と `stream_error(stream_id, code, reason)` は、生の `UInt32` コードを `ErrorCode.new` でラップし `reason` をクローンすることで `ConnectionError` と `StreamError` 値を構築します。
 
 ## フロー制御 {#flow-control}
 
-`INITIAL_WINDOW_SIZE`（デフォルト 65535）は、各ピアが `WINDOW_UPDATE` を受信する前に送信できる DATA 量を制限します。各 DATA フレームはストリームレベルと接続レベルの両方のウィンドウを減算し、ウィンドウが負になる場合は `FLOW_CONTROL_ERROR` となります。フレーム層は生のクレジット整数を追跡し、より上位のオーケストレーション（BDP 駆動の自動チューニング、ストリームごとの優先度制御）はこのモジュールの上位に位置し、通常は weft ミドルウェア層で実装されます。
+`DEFAULT_INITIAL_WINDOW_SIZE`（`65535`）は、各ピアが `WINDOW_UPDATE` を受信するまでに送信できる `DATA` 量を制限します。各 `DATA` フレームはストリームレベルと接続レベルの両方のウィンドウを減算し、負のウィンドウは `FLOW_CONTROL_ERROR` となります。ワイヤ層はフレームプリミティブを追跡・検証し、BDP 駆動のウィンドウ自動調整およびストリームごとのスケジューリングは接続ドライバ層（`core.net.weft.http2` など）に属します。
 
-## 今後の予定（Deferred） {#deferred}
+## 既知の制限事項 {#known-limitations}
 
-- 完全な RFC 7540 §5.3 優先度ツリー（RFC 9113 で廃止され、HTTP/3 で使用される拡張可能な優先度スキームが採用されています）。
-- 自動 BDP ベースウィンドウ自動チューニング（ワイヤ層ではなく接続ドライバに配置されます）。
-- ALPN ネゴシエーション連携 — `core.net.tls` が選択された ALPN を公開します。
+- RFC 7540 §5.3 の優先度依存ツリーは実装されていません（拡張可能な優先度方式を優先し RFC 9113 で非推奨化）。
+- 自動 BDP ウィンドウ自動調整および完全な接続多重化はこのワイヤ層モジュールの上位に位置します。
+- ALPN ネゴシエーション（`h2`）は `core.net.tls` によって処理され、HTTP/2 ドライバへ渡されます。
+
+## ステータス {#status}
+
+| サブモジュール | ステータス | 適合性スイート |
+| --- | --- | --- |
+| `core.net.http2` (アンブレラ) | **regression-only** | [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
+| `core.net.http2.error` | **stable** | [core-tests/net/http2/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/error) |
+| `core.net.http2.hpack` | **stable** | [core-tests/net/http2/hpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/hpack) |
+| `core.net.http2.static_table` | **stable** | [core-tests/net/http2/static_table](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/static_table) |
+| `core.net.http2.stream` | **stable** | [core-tests/net/http2/stream](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/stream) |
+| `core.net.http2.frame` | **partial** | [core-tests/net/http2/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/frame) |
+| `core.net.http2.settings` | **unverified** | [core-tests/net/http2/settings](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2/settings) |
+| `core.net.http2.huffman` | **unverified** | HPACK コーデックテストを通じて検証 |
 
 ## 関連項目 {#see-also}
 
-- [`stdlib/net/http3`](/ja/docs/stdlib/net/http3/) — HTTP/3 + QPACK。静的テーブルのレイアウト方針を共有しています。
-- [`stdlib/net/tls`](/ja/docs/stdlib/net/tls/) — `h2` ALPN 識別子を運ぶ TLS 1.3 ハンドシェイク。
-- [`stdlib/compress`](/ja/docs/stdlib/compress) — オプションの `permessage-deflate` スタイルのボディは HPACK の内側ではなく上位に位置します。
+- [`core.net.http3` / `core.net.h3`](/ja/docs/stdlib/net/http3/) — Huffman テーブルと静的テーブルモデルを共有する HTTP/3 + QPACK。
+- [`core.net.tls13`](/ja/docs/stdlib/net/tls/) — `h2` ALPN 識別子をネゴシエートする TLS 1.3 ハンドシェイク。
+- [`core.net.weft`](/ja/docs/stdlib/net/weft/overview) — HTTP/2 接続を統合する HTTP サーバーフレームワーク。
+- [`core.compress`](/ja/docs/stdlib/compress) — ペイロード圧縮は HPACK 内部ではなく HTTP/2 フレーミングの上位に位置します。

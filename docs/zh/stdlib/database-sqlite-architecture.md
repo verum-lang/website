@@ -1,11 +1,12 @@
 ---
 title: "Loom — SQLite 引擎深度解析"
-description: "core.database.sqlite.native 的分层架构——从 VFS 到公共 API，涵盖模块级拆解、数据流、不变量以及规范章节链接。"
+description: "core.database.sqlite.native 的分层架构——从 VFS 到公共 API，涵盖模块级拆解、数据流与层级不变量。"
 status: partial
+status_detail: "Ring 5（domain）。原生 SQLite 的 L0 至 L7 层均以纯 Verum 实现；单页、varint 以及部分目录与会话路径已覆盖，而完整的多页与跨引擎 SQL 差分验证仍处于部分完成状态。"
 sidebar_position: 2
 locale: "zh"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "8b7e870282cbba1b"
+canonicalSha256: "c6210f4c2e5a839e"
 slug: "/zh/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -49,8 +50,8 @@ slug: "/zh/docs/stdlib/database-sqlite-architecture"
                 └──────────┬───────────┘
                            ▼
                 ┌──────────────────────┐
-                │  L4  VDBE            │  Program（89 条操作码）、
-                │     （字节码虚拟机） │  Register、Cursor 表
+                │  L4  VDBE            │  Program、Register、
+                │     （字节码虚拟机） │  Cursor 表
                 └──────────┬───────────┘
                            ▼
                 ┌──────────────────────┐
@@ -83,17 +84,19 @@ slug: "/zh/docs/stdlib/database-sqlite-architecture"
 L0 之上的所有模块仅与 `VfsProtocol` 交互。
 这一层**不**了解页、事务或 SQL——它只处理文件和字节。
 
-**文件。** `core/database/sqlite/native/l0_vfs/`（9 个文件）。
+**`core/database/sqlite/native/l0_vfs/` 中的模块**
 
 | 文件 | 用途 |
 |------|---------|
 | `vfs_protocol.vr` | `VfsProtocol` 协议定义（open/delete/access/full_pathname/randomness/sleep/current_time），以及 `OpenFlags` 位域、`AccessKind` 枚举、`VfsError` |
-| `posix_vfs.vr` | 生产环境后端。`pread`/`pwrite`/`fsync`/`fdatasync`、POSIX 劝告锁；受 `core.sys.locking` + `core.sys.durability` 约束 |
+| `file_vfs.vr` | 支撑各平台适配器的共享同步文件 VFS 实现 |
+| `posix_vfs.vr` | Linux 与 macOS 后端（`@cfg(any(target_os = "linux", target_os = "macos"))`）；通过 `core.sys.locking` 与 `core.sys.durability` 提供 `pread`/`pwrite`/`fsync`/`fdatasync` 及 POSIX 劝告锁 |
+| `win32_vfs.vr` | Windows 后端（`@cfg(target_os = "windows")`）；重导出 `file_vfs.{FileVfs as Win32Vfs, DatabaseFile as Win32File}` |
 | `memdb_vfs.vr` | 用于 `:memory:` 数据库和 DST 运行的纯内存实现。按页对齐的分块存储；具有确定性 |
 | `mock_vfs.vr` | 故障注入后端。`pwrite_returns_short`、`fsync_fails`、调度延迟——用于确定性模拟测试 |
 | `locking.vr` | SQLite 的五态文件级锁状态机（UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE），以及熟知的字节偏移量 `PENDING_BYTE = 0x40000000`、`RESERVED_BYTE = 0x40000001`、`SHARED_FIRST = 0x40000002`、`SHARED_SIZE = 510` |
 | `shm.vr` | 进程本地的 WAL 索引段，支持区域映射与劝告锁 |
-| `clock.vr` | xCurrentTime / xCurrentTimeInt64 接口；参见目录 `vfs_xcurrenttime_api` |
+| `clock.vr` | `xCurrentTime` / `xCurrentTimeInt64` 接口；参见目录 `vfs_xcurrenttime_api` |
 | `registry.vr` | 具名 VFS 注册表（`sqlite3_vfs_register`）；在打开时解析 VFS 链 |
 | `mod.vr` | 公共重导出 |
 
@@ -112,9 +115,8 @@ L1 在打开连接时获取这两者，并在连接的整个生命周期内持�
 - 锁的状态转换遵循 `locking.vr` 中的线性序列；非法跃迁（例如直接从 `SHARED → EXCLUSIVE`）在 debug 模式下会 panic，在 release 模式下返回 `VfsError`。
 - 在生产环境中，`xRandomness` 必须产出非确定性字节；目录 `vfs_xrandomness_api` 按质量对随机源进行分类，从而使生产环境的 `PosixVfs` 拒绝模拟熵源或低质量熵源。
 
-**已验证的运行测试。**
-- `vcs/specs/L2-standard/database/sqlite/l0_vfs/memdb_open_write_read.vr`
-  ——打开内存文件，在偏移量 0 和偏移量 4096 处各写入 128 字节，将两者读回，验证字节完全一致，然后关闭。
+**运行时冒烟检查。**
+- `memdb_open_write_read` —— 打开内存文件，在偏移量 0 与偏移量 4096 处各写入 128 字节，逐字节读回验证并关闭。
 
 ## L1 — 页管理器（Actor） {#l1-pager-actor}
 
@@ -122,7 +124,7 @@ L1 在打开连接时获取这两者，并在连接的整个生命周期内持�
 拥有页缓存、WAL 或回滚日志以及检查点（checkpoint）循环。
 L1 之上的所有模块看到的都是页——而非字节。
 
-**文件。** `core/database/sqlite/native/l1_pager/`（12 个文件）。
+**`core/database/sqlite/native/l1_pager/` 中的模块**
 
 | 文件 | 用途 |
 |------|---------|
@@ -165,7 +167,7 @@ AES-256-GCM 与 ChaCha20-Poly1305 会编码一个 12 字节 nonce、加密后的
 **职责。** 对 SQLite 的行记录格式进行编解码。
 读取字节序列并生成带类型的寄存器值列表；以及将其写回。
 
-**文件。** `core/database/sqlite/native/l2_record/`（7 个文件）。
+**`core/database/sqlite/native/l2_record/` 中的模块**
 
 | 文件 | 用途 |
 |------|---------|
@@ -181,8 +183,7 @@ AES-256-GCM 与 ChaCha20-Poly1305 会编码一个 12 字节 nonce、加密后的
 L3 将记录存储在 B 树单元（cell）中。
 
 **不变量。**
-- 往返一致性：对于每一个良构记录，均有 `decode(encode(r)) ≡ r`。
-  已在 `vcs/specs/L2-standard/database/sqlite/l2_record/` 中通过属性测试验证。
+- 往返一致性：对于每一个良构记录，均有 `decode(encode(r)) ≡ r`（由 L2 记录属性测试套件覆盖）。
 - Varint 绝不会产出超过 9 个字节的编码；也绝不会短于规范最短编码。
 - 严格模式拒绝某个值，当且仅当亲和性强制转换会改变该值。
 
@@ -264,7 +265,7 @@ B 树设计满足以下不变量：
 **职责。** 运行 L5 生成的字节码程序。
 这是一台寄存器 SSA 虚拟机；`core/database/sqlite/native/l4_vdbe/opcode.vr` 定义了其指令集。
 
-**文件。** `core/database/sqlite/native/l4_vdbe/`（7 个文件）。
+**`core/database/sqlite/native/l4_vdbe/` 中的模块**
 
 | 文件 | 用途 |
 |------|---------|
@@ -350,7 +351,7 @@ public type StepResult is
 **职责。** 将 SQL 文本转化为 VDBE 程序。
 经典的六趟流水线：**词法分析（lexer）→ 语法分析（parser）→ AST → 名称解析（resolver）→ 查询规划（planner）→ 代码生成（codegen）**。
 
-**文件。** `core/database/sqlite/native/l5_sql/`（15 个文件）。
+**`core/database/sqlite/native/l5_sql/` 中的模块**
 
 | 文件 | 用途 |
 |------|---------|
@@ -796,7 +797,7 @@ Lookaside 分配命中次数及两种未命中原因出现在其第二分量中�
 | L2 | ✓（varint、亲和性、排序规则等） | ✓ `varint_roundtrip.vr`、`crc32_vectors.vr` | varint 往返 | 对照 C 的字节向量 |
 | L3 | ✓ | — | 已搭好脚手架 | — |
 | L4 | ✓（按操作码） | — | — | — |
-| L5 | ✓（按 SQL 特性） | — | — | `vcs/differential/sqlite/cross-impl/sql/`（目前包含 4 个 SQL 文件） |
+| L5 | ✓（按 SQL 特性） | — | — | 对照 C-SQLite 的跨实现 SQL 差分测试夹具 |
 | L6 | ✓ | — | — | — |
 | L7 | ✓ | — | — | — |
 
@@ -820,6 +821,7 @@ Lookaside 分配命中次数及两种未命中原因出现在其第二分量中�
 
 ## 另请参阅 {#see-also}
 
-- [`core.database`](./database) —— 高层概述、能力级别、公共 API。
-- [`core.database`](./database) —— 本引擎所暴露能力接口的高层概述。
+- [`core.database`](./database) —— Spindle 框架概览、能力级别、连接池与公共 SQLite API。
+- [`core.database.postgres`](./database-postgres) —— 纯 Verum PostgreSQL 驱动。
+- [`core.database.mysql`](./database-mysql) —— 纯 Verum MySQL 8 驱动。
 - 目录命名护栏（catalogue-naming guardrail）—— 每次运行时遍历 `core/database/sqlite/native/` 的 CI 测试，防止在目录内部遮蔽标准库名称（`Result`、`Maybe`、`List`、`Map`、`Set`、`Bytes` 等）。

@@ -4,8 +4,10 @@ title: Тестування TUI-застосунків
 description: Модульні тести для `update`, знімкові тести для `view` та інтеграційні тести з віртуальним терміналом.
 locale: "uk"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "800d6be12a655feb"
+canonicalSha256: "a4d9d1a7eba5d18f"
 slug: "/uk/docs/stdlib/term/guides/testing-tui"
+status: unverified
+status_detail: "Посібник із тестування моделей core.term та знімків стану Buffer; набори тестів відповідності Layer 3 та Layer 6 залишаються неперевіреними в INVENTORY.md."
 ---
 
 # Тестування TUI-застосунків {#testing-tui-applications}

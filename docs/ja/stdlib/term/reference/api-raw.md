@@ -4,8 +4,10 @@ title: "API リファレンス — raw ターミナル"
 description: "RawTerminal、EscapeWriter、TermCapabilities、CursorShape、クリップボード。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "78c52bb79142897d"
+canonicalSha256: "de07b8cf3759e521"
 slug: "/ja/docs/stdlib/term/reference/api-raw"
+status: partial
+status_detail: "インタプリタ環境下で core-tests/term/raw/escape は部分的にカバーされていますが、backend、capability、clipboard スイートは未検証のままとなっています。"
 ---
 
 # API リファレンス — raw ターミナル {#api-reference-raw-terminal}

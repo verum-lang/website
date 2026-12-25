@@ -19,13 +19,28 @@ status_defects:
     summary: "IoEngine.poll による非同期 I/O ポーリングはプラットフォーム間で引き続き部分的"
 locale: "ja"
 canonicalId: "stdlib/io"
-canonicalSha256: "a695555ced21b13f"
+canonicalSha256: "6d957c8cb5fc2633"
 slug: "/ja/docs/stdlib/io"
 ---
 
 # `core.io` — ファイル、パス、ストリーム、プロセス {#core-io-files-paths-streams-processes}
 
-ファイル I/O、パス操作、標準ストリーム、プロセス、および `Read`/`Write`/`Seek`/`BufRead` プロトコルファミリーを提供します。同期版と非同期版の両方が用意されています。
+ファイル I/O、パス操作、標準ストリーム、子プロセス、バッファ付きストリーム、および `Read`/`Write`/`Seek`/`BufRead` プロトコルファミリーを提供します。`core.io` は **Ring 2（`data`）** に位置し、非同期 I/O プロトコル（`AsyncRead`、`AsyncWrite`、`AsyncBufRead`）は [`core.async.io_protocols`](/ja/docs/stdlib/async)（Ring 3）に配置されています。
+
+### プレリュード（`core.io.prelude`） {#prelude-core-io-prelude}
+
+```verum
+mount core.io.prelude.*;
+```
+
+`core.io.prelude` は以下を再エクスポートします：
+
+- **エラー:** `IoError`、`IoResult`
+- **同期プロトコル:** `Read`、`Write`、`BufRead`（`AsyncRead` と `AsyncWrite` は `core.io.prelude` ではなく `core.async.io_protocols` にあります）
+- **型:** `File`、`BufReader`、`BufWriter`、`Path`、`PathBuf`
+- **関数:** `print`、`println`、`eprint`、`eprintln`、`read_to_string`、`read_line`、`exists`、`is_file`、`is_dir`、および（Linux、macOS、Windows 上で）`read_dir`
+
+`core.io` アンブレラレベルでは、`core.io.copy` は `core.io.buffer` のストリームコピーヘルパーであり（ファイル間のコピーには `core.io.fs.copy` を使用してください）、`Cursor<T>` は `core.io.buffer` からマウントされます。
 
 ## サブモジュールのステータス {#submodule-status}
 
@@ -372,7 +387,7 @@ fn process_lines(path: &Path) -> IoResult<Int> {
         let line = line?;
         if line.starts_with("ERROR") { count = count + 1; }
     }
-    Ok(count)
+    Result.Ok(count)
 }
 ```
 
@@ -419,12 +434,12 @@ read_float() -> IoResult<Float>
 
 ```verum
 Path.new(s: &Text) -> Path
-Path.from_str(s: &str) -> Path                     // 生文字列リテラル
+Path.from_str(s: &Text) -> Path
 
 PathBuf.new() -> PathBuf
 PathBuf.with_capacity(capacity: Int) -> PathBuf
 PathBuf.from(s: &Text) -> PathBuf
-PathBuf.from_str(s: &str) -> PathBuf
+PathBuf.from_str(s: &Text) -> PathBuf
 PathBuf.default() -> PathBuf                       // == new()
 ```
 
@@ -452,7 +467,7 @@ p.ends_with(suffix: &Path) -> Bool                 // コンポーネント単�
 p.strip_prefix(prefix: &Path) -> Maybe<Path>
 
 p.exists() -> Bool                                 // fs にアクセス
-p.is_file() -> Bool / is_dir() / is_symlink()
+p.is_file() -> Bool / p.is_dir() -> Bool           // シンボリックリンクには fs.is_symlink(&p) を使用
 ```
 
 ### 変更（PathBuf） {#mutation-pathbuf}
@@ -560,11 +575,11 @@ type FileType is
     | Unknown;
 ```
 
-| | |
+| メソッド | 戻り値 |
 |---|---|
-| `ft.is_file() -> Bool` |  |
-| `ft.is_dir() -> Bool` |  |
-| `ft.is_symlink() -> Bool` |  |
+| `ft.is_file()` | `Bool` |
+| `ft.is_dir()` | `Bool` |
+| `ft.is_symlink()` | `Bool` |
 
 > **注記:** 4 バリアントの `FileType` は、POSIX の 8 種類（ブロック/キャラクタデバイス/FIFO/ソケットは `Unknown` に集約）を統合しています。完全なセットを必要とするコンシューマは、低レベル stat インターフェースを通じてプラットフォームのファイルモードビットを検査する必要があります。POSIX の `S_IS*` テストはビット分類を記述するものであり、それ自体は libc のリンクを必要としません。
 
@@ -658,9 +673,11 @@ run(program: Text, args: List<Text>) -> Result<Output, Text>
 
 ---
 
-## I/O エンジン（非同期マルチプレクサ） {#i-o-engine-async-multiplexer}
+## I/O エンジン（`core.io.engine`） {#i-o-engine-core-io-engine}
 
-`kqueue`（macOS/BSD）、`epoll`（Linux）、または IOCP（Windows）を介したプラットフォームネイティブの非同期 I/O です。内部的に `core.net.*` およびノンブロッキング I/O ルーティングパスで使用されます。
+`kqueue`（macOS/BSD）、`epoll`（Linux）、または IOCP（Windows）を介したプラットフォームネイティブの非同期 I/O 多重化であり、低レベルのソケット設定（`Socket`）およびエンジン駆動の非同期ソケット操作（`AsyncSocket`）と組み合わせて提供されます。内部的に `core.net.*` およびノンブロッキング I/O ルーティングパスで使用されます。
+
+### `IoEngine` と `IoEvent` {#ioengine-and-ioevent}
 
 ```verum
 type IoEngine is { handle: Int };
@@ -671,21 +688,45 @@ const IO_ENGINE_MAX_CAPACITY: Int = 65536;
 const IO_ENGINE_MAX_POLL_EVENTS: Int = 4096;
 
 IoEngine.new() -> IoEngine
-IoEngine.with_capacity(capacity: Int) -> IoEngine
+IoEngine.with_capacity(capacity: Int) -> IoEngine   // [default, MAX_CAPACITY] にクランプ
 
-IoEvent.Read() -> IoEvent           // flags = 1
-IoEvent.Write() -> IoEvent          // flags = 2
-IoEvent.ReadWrite() -> IoEvent      // flags = 3 = Read | Write
+IoEvent.Read() -> IoEvent           // flags = 1 (EPOLLIN / EVFILT_READ)
+IoEvent.Write() -> IoEvent          // flags = 2 (EPOLLOUT / EVFILT_WRITE)
+IoEvent.ReadWrite() -> IoEvent      // flags = 3 (Read | Write)
 
 e.register(fd: Int, event: IoEvent) -> Int
 e.deregister(fd: Int) -> Int
 e.modify(fd: Int, event: IoEvent) -> Int
-e.poll(max: Int, timeout_ns: Int) -> Int
-e.is_ready(fd: Int, event: IoEvent) -> Bool
-e.take_ready(fd: Int, event: IoEvent) -> Bool
+e.poll(max: Int, timeout_ns: Int) -> Int            // timeout_ns: -1 でブロック、0 でノンブロッキング
+e.is_ready(fd: Int, event: IoEvent) -> Bool         // 非消費型の準備状態プローブ
+e.take_ready(fd: Int, event: IoEvent) -> Bool       // 消費型の準備状態プローブ
 e.destroy()
 e.is_valid() -> Bool
 ```
+
+### `Socket` — ソケットオプションヘルパー {#socket-socket-option-helpers}
+
+ファイル記述子上の生ソケットオプション組み込み関数をラップするユニット名前空間の静的メソッド群です：
+
+| メソッド | シグネチャ | 振る舞い |
+|---|---|---|
+| `Socket.set_nonblocking` | `fn set_nonblocking(fd: Int) -> Int` | `fd` でノンブロッキングモードを有効にします。 |
+| `Socket.set_blocking` | `fn set_blocking(fd: Int) -> Int` | `fd` をブロッキングモードに戻します。 |
+| `Socket.set_reuseaddr` | `fn set_reuseaddr(fd: Int) -> Int` | `SO_REUSEADDR` を有効にします。 |
+| `Socket.set_nodelay` | `fn set_nodelay(fd: Int) -> Int` | `TCP_NODELAY` を有効にします（Nagle アルゴリズムを無効化）。 |
+| `Socket.set_keepalive` | `fn set_keepalive(fd: Int) -> Int` | `SO_KEEPALIVE` を有効にします。 |
+| `Socket.get_error` | `fn get_error(fd: Int) -> Int` | 保留中のソケットエラー（`SO_ERROR`）を読み取ります。 |
+
+### `AsyncSocket` — エンジン仲介型ソケット操作 {#asyncsocket-engine-backed-socket-operations}
+
+共有 `IoEngine` ハンドルをラップし、ナノ秒単位のタイムアウト（`-1` は無期限ブロック、`0` はノンブロッキング；無効なハンドル、記述子、バッファ、または負のタイムアウトは `-1` を返し、長さ 0 の読み取りまたは書き込みは `0` を返します）を指定して準備状態駆動の accept、read、および write 操作を実行します：
+
+| メソッド | シグネチャ | 振る舞い |
+|---|---|---|
+| `AsyncSocket.new` | `fn new(engine: IoEngine) -> AsyncSocket` | ソケット操作を `engine` に紐づけます。 |
+| `accept` | `fn accept(&self, listen_fd: Int, timeout_ns: Int) -> Int` | `listen_fd` 上の着信接続を待機し、accept された fd または `-1` を返します。 |
+| `read` | `fn read(&self, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int` | 読み取り可能になるまで待機し、生バッファアドレス `buf` へ最大 `len` バイトを読み取ります。 |
+| `write` | `fn write(&self, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int` | 書き込み可能になるまで待機し、生バッファアドレス `buf` から最大 `len` バイトを書き込みます。 |
 
 ---
 

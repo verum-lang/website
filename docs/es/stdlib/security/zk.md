@@ -2,20 +2,24 @@
 sidebar_position: 9
 title: "zk — conocimiento cero Halo2 + STARK"
 description: "Halo2 + KZG10 (estilo Plonk sobre BLS12-381) y STARK + FRI (poscuántico, configuración transparente). Dos sistemas complementarios de pruebas de conocimiento cero que comparten un diseño DSL de circuitos."
+status: unverified
+status_detail: "Anillo 5 (domain). Motores Halo2 + KZG10 y STARK + FRI en Verum puro; las suites de conformidad en core-tests/security/zk/* siguen sin verificarse en el inventario de conformidad."
 locale: "es"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "ba5d3fbaefb11ec7"
+canonicalSha256: "8cc4f4e560db77a2"
 slug: "/es/docs/stdlib/security/zk"
 ---
 
 # `core.security.zk` — sistemas de pruebas de conocimiento cero {#core-security-zk-zero-knowledge-proof-systems}
+
+**Anillo 5 (`domain`) — Motores de pruebas Halo2 + KZG10 y STARK + FRI en Verum puro**
 
 El módulo incluye motores **Halo2 + KZG10** y **STARK + FRI** en Verum puro (`core/security/zk/halo2/engine.vr` y `core/security/zk/stark/engine.vr`) sin capas intermedias en C/C++ ni intrínsecos en tiempo de ejecución sin registrar. Ambos proporcionan constructores de circuitos/AIR, evaluadores iterativos, generación de pruebas y verificación. La tabla muestra las características de los sistemas de pruebas subyacentes.
 
 | Sistema | Configuración | Poscuántico | Tamaño de prueba | Tiempo de verificación | Ideal para |
 |---|---|:---:|---|---|---|
 | **Halo2 + KZG10** | SRS universal (una ceremonia, cualquier circuito) | ✗ (BLS12-381 + DLog) | ~1–2 KB | ~3–5 ms | pruebas de rollup, agregación recursiva, pruebas de vida corta |
-| **STARK + FRI** | transparente (solo elección de cuerpo + hash) | ✓ (solo resistencia a colisiones) | ~50–200 KB | ~5–15 ms | atestaciones de larga duración, despliegues con hoja de ruta poscuántica |
+| **STARK + FRI** | transparente (solo elección de cuerpo + hash) | ✓ (solo resistencia a colisiones) | ~50–200 KB | ~5–15 ms | atestaciones de larga duración, despliegues poscuánticos |
 
 Ambos sistemas comparten el **patrón de diseño DSL de circuitos**: el usuario construye una descripción inmutable de la relación a probar (`Circuit` para Halo2, `Air` para STARK) y luego invoca al probador con las entradas de testigo (*witness*). Los artefactos del lado del verificador (`VerifyingKey` / `AirVk`) están direccionados por contenido.
 

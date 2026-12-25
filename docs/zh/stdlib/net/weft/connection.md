@@ -2,9 +2,11 @@
 sidebar_position: 8
 title: "连接 —— HTTP/1.1 流水线"
 description: "单连接 HTTP/1.1 保活循环，支持分块输入解码、阶段截止时间、载荷大小上限、感知排空的连接关闭协商以及每次读取时的取消检查。"
+status: unverified
+status_detail: "HTTP/1.1 保活、分块输入解码、截止时间与取消钩子已在 core.net.weft.connection 中实现；INVENTORY.md 中暂无独立的逐子模块一致性记录行。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "858215eb25ad2d8e"
+canonicalSha256: "9e7da3568ca8b02a"
 slug: "/zh/docs/stdlib/net/weft/connection"
 ---
 
@@ -94,7 +96,7 @@ public type ConnError is
 
 ## 驻留时间打标 {#sojourn-time-stamping}
 
-该标记是监听器开始读取请求那一刻捕获的毫秒级时间戳。CoDel 层读取该值并计算 `now - stamp` 以获得排队时间。如果 p95 驻留时间连续 5 秒超过 `target`（默认 100 ms），该层便会收窄并发上限 —— 即应用层 FQ-CoDel。
+该标记是连接开始读取请求时捕获的毫秒级时间戳。`CoDelLayer`（`core.net.weft.backpressure`）读取 `x-weft-submitted-at` 并计算 `now - stamp` 作为请求的驻留时间。当在滑动的 `interval_ms` 窗口（默认 `100` ms）内观察到的最小驻留时间超过 `target_ms`（默认 `5` ms）时，CoDel 会进入丢弃模式，并以 `WeftError.Overloaded` 拒绝超额请求。
 
 该标记也便于链路追踪：从 accept 到处理器开始执行的耗时让你无需在中间每一层埋点即可获知队列深度。
 
@@ -141,14 +143,14 @@ fn decide_keep_alive(
 
 当请求关闭时，每个处于空闲或读取状态的连接都会在下一次轮询时或在 `idle_deadline_ms` / `header_deadline_ms` 内观测到取消信号，而正在进行的 `write_frame` 会完成其响应传输，除非传输发生故障或被半关闭。
 
-## 状态 {#status}
+## 已知限制 {#known-limitations}
 
-- **实现**：keep-alive、分块输入解码、请求头/请求体/空闲截止时间、感知排空的关闭协商、408/413/400/500 响应、可选的 `BufferPool` 与 `ArenaPool` 接入，以及按次读取取消。
-- **一致性**：由 `hello_world`、`slow_loris_pool_exhaustion` 和 `graceful_shutdown` 测试套件覆盖。
-- **限制**：分块响应输出（服务端流式传输）、HTTP/1.1 管线化（单个连接上同时存在多个在途请求），以及 HTTP 升级带外处理（WebSocket 升级由独立的 `WsRunner` 处理）。
+- 服务端响应采用固定 `Content-Length` 成帧；`serve_http1` 中尚未实现分块响应流式传输。
+- 不支持 HTTP/1.1 请求管线化（即在同一个 TCP 流上同时存在多个在途请求）。
+- HTTP 协议升级（如 WebSocket）由独立的 `WsServer` 处理，而非从 `serve_http1` 原地升级。
 
 ## 相关文档 {#related-documentation}
 
-- [监听器](./listener)
-- [传输层](./transport)
-- [TLS](../tls/)
+- [监听器](/zh/docs/stdlib/net/weft/listener)
+- [传输层](/zh/docs/stdlib/net/weft/transport)
+- [TLS](/zh/docs/stdlib/net/tls/)

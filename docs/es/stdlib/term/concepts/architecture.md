@@ -4,8 +4,10 @@ title: Arquitectura
 description: "La arquitectura de siete capas del framework TUI de Verum y por qué está organizada así."
 locale: "es"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "532ec3e7e4e35eb8"
+canonicalSha256: "e8167b110310da3f"
 slug: "/es/docs/stdlib/term/concepts/architecture"
+status: unverified
+status_detail: "Guía conceptual de arquitectura para core.term; la conformidad por módulo se registra en las páginas de referencia de core.term."
 ---
 
 # Arquitectura {#architecture}

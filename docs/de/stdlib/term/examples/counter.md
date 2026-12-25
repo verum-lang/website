@@ -4,8 +4,10 @@ title: Zähler
 description: "Das „Hello World“ von TEA — ein interaktiver hochzählender Zähler."
 locale: "de"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "60404df3b528cc8d"
+canonicalSha256: "ce52bacf023a2073"
 slug: "/de/docs/stdlib/term/examples/counter"
+status: unverified
+status_detail: "Praxisbeispiel mit core.term.app und core.term.widget; die Konformitätssuiten für Layer 5 und Layer 6 sind in INVENTORY.md weiterhin unverifiziert."
 ---
 
 # Zähler {#counter}

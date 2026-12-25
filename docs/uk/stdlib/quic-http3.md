@@ -1,58 +1,104 @@
 ---
-title: "QUIC і HTTP/3 — перенаправлення"
-description: "Посилання на спеціалізовані розділи документації стека QUIC v1 (RFC 9000/9001/9002), TLS 1.3 та HTTP/3 (RFC 9114) + QPACK (RFC 9204) чистою мовою Verum."
+title: "Стек QUIC, HTTP/3 і TLS 1.3"
+description: "Огляд стека транспорту QUIC v1 (RFC 9000/9001/9002), TLS 1.3 (RFC 8446) і HTTP/3 (RFC 9114) + QPACK (RFC 9204) на чистому Verum."
 status: partial
+status_detail: "Мережеві кодеки та скінченні автомати TLS 1.3, QUIC v1 і HTTP/3/QPACK на чистому Verum реалізовано в core.net.{tls13, quic, h3, http3}; відповідність охоплює від стабільних підмодулів мережевих констант і кодеків до регресійного та часткового покриття часу виконання."
 locale: "uk"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "5d6701f2c1c46126"
+canonicalSha256: "49d12acadbae69d6"
 slug: "/uk/docs/stdlib/quic-http3"
 ---
 
-# QUIC і HTTP/3 {#quic-and-http-3}
+# Стек QUIC, HTTP/3 і TLS 1.3 {#quic-http-3-tls-1-3-stack}
 
-Документація для стека Verum чистою мовою Verum — QUIC v1 (RFC 9000, RFC 9001, RFC 9002), TLS 1.3 та HTTP/3 (RFC 9114) + QPACK (RFC 9204) — міститься в окремих довідкових розділах, що дзеркально відтворюють структуру модулів `core.net.*`:
+Verum постачає повний сучасний транспортний стек на чистому Verum на **Рівні 5 — domain** (`core/rings.toml`), побудований поверх криптографічних примітивів Рівня 1.5 (`core.security.{aead, cipher, ecc, kdf}`, `core.hash`, `core.mac`) та сокетів UDP/TCP V-LLSI без зовнішніх бібліотек C для TLS чи QUIC.
 
-- **[`core.net.quic`](/uk/docs/stdlib/net/quic)** — транспорт QUIC v1 (RFC
-  9000 / 9001 / 9002) з окремими сторінками для
-  [кадрів](/uk/docs/stdlib/net/quic/frames),
-  [пакетів](/uk/docs/stdlib/net/quic/packets),
-  [криптографії](/uk/docs/stdlib/net/quic/crypto),
-  [параметрів транспорту](/uk/docs/stdlib/net/quic/transport-params) та
-  [відновлення](/uk/docs/stdlib/net/quic/recovery).
-- **[`core.net.h3`](/uk/docs/stdlib/net/http3)** — HTTP/3 (RFC 9114) і
-  QPACK (RFC 9204) поверх QUIC з окремими сторінками для
-  [кадрів](/uk/docs/stdlib/net/http3/frames),
-  [QPACK](/uk/docs/stdlib/net/http3/qpack),
-  [пріоритетів](/uk/docs/stdlib/net/http3/priority) та
-  [серверного push](/uk/docs/stdlib/net/http3/server-push).
-- **[`core.net.tls13`](/uk/docs/stdlib/net/tls)** — рукопотискання TLS 1.3, що передається
-  всередині кадрів `CRYPTO` у QUIC, з окремими сторінками для
-  [кінцевого автомата рукопотискання](/uk/docs/stdlib/net/tls/handshake),
-  [каталогу розширень](/uk/docs/stdlib/net/tls/extensions),
-  [розкладу ключів](/uk/docs/stdlib/net/tls/keyschedule) та
-  [рівня записів](/uk/docs/stdlib/net/tls/record-layer).
+## Шарування протоколів {#protocol-layering}
 
-## Огляд архітектури {#architecture-overview}
+```mermaid
+flowchart TB
+    APP["Застосунок / Сервер Weft (core.net.weft.{http3, h3})"]
+    H3["HTTP/3 + QPACK (середовище виконання core.net.http3 і мережевий рушій core.net.h3)"]
+    QUIC["Транспорт QUIC v1 (core.net.quic: потоки, пакети, відновлення, CC)"]
+    TLS["Рукостискання та розклад ключів TLS 1.3 (core.net.tls13)"]
+    UDP["Транспорт UDP (core.net.udp / core.net.quic.transport)"]
+    SYS["Платформні системні виклики V-LLSI (core.sys)"]
 
-Транспорт, захист пакетів, виявлення втрат і керування перевантаженням
-(NewReno, CUBIC, BBR), рукостискання TLS 1.3 та кодеки HTTP/3 + QPACK
-реалізовано чистою мовою Verum без зовнішніх C-прошарків бібліотек QUIC.
-Робочі точки входу середовища виконання на чистому Verum експортуються з
-`core.net.quic` (`QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`)
-і `core.net.http3` (`Http3Client`, `Http3Server`, `Http3Request`,
-`Http3Response`, `QpackEncoder`, `QpackDecoder`) поряд із типізованими
-протокольними фасадами в `core.net.quic.api` (`QuicClient`, `QuicServer`) та
-`core.net.h3.{client, server}` (`H3Client`, `H3Server`).
+    APP --> H3
+    H3 --> QUIC
+    QUIC <--> TLS
+    QUIC --> UDP
+    UDP --> SYS
+```
 
-## Приклади з книги рецептів {#cookbook-examples}
+На відміну від TCP+TLS, де TLS кадрує записи безпосередньо поверх байтового потоку, QUIC переносить повідомлення рукостискання TLS 1.3 усередині кадрів `CRYPTO` та використовує розклад ключів TLS 1.3 (`core.net.tls13.keyschedule`) для виведення ключів захисту пакетів і заголовків QUIC (`core.net.quic.crypto`).
 
-Приклади запуску клієнта та сервера дивіться тут:
+## Швидкий старт: клієнтський запит HTTP/3 {#quick-start-http-3-client-request}
 
-- [`quic-client`](/uk/docs/cookbook/quic-client)
-- [`quic-server`](/uk/docs/cookbook/quic-server)
-- [`h3-client`](/uk/docs/cookbook/h3-client)
-- [`h3-server`](/uk/docs/cookbook/h3-server)
+`core.net.http3.Http3Client` відкриває з’єднання QUIC v1 (узгоджуючи ALPN `"h3"`), встановлює односпрямовані потоки керування HTTP/3 і QPACK та надсилає запити поверх двоспрямованих потоків QUIC:
 
-## Статус відповідності {#conformance-status}
+```verum
+mount core.net.addr.{SocketAddr};
+mount core.net.http.{Method};
+mount core.net.http2.hpack.{HeaderField};
+mount core.net.quic.{QuicConfig};
+mount core.net.http3.{Http3Client, Http3Error};
 
-Статус відповідності для кожного модуля та відомі обмеження відстежуються на окремих сторінках [`core.net.quic`](/uk/docs/stdlib/net/quic), [`core.net.h3`](/uk/docs/stdlib/net/http3) і [`core.net.tls13`](/uk/docs/stdlib/net/tls), а також у `core-tests/INVENTORY.md`.
+async fn fetch_h3(peer: &SocketAddr) -> Result<Text, Http3Error> {
+    let config = QuicConfig.client(&"example.com")
+        .with_alpn(&["h3"]);
+
+    let client = Http3Client.connect(peer, config).await?;
+    let headers: List<HeaderField> = List.new();
+    let resp = client.request(Method.Get, &"/health", &headers, b"").await?;
+    let body = Text.from_utf8_lossy(resp.body.as_slice());
+    client.close().await?;
+    Result.Ok(body)
+}
+```
+
+Для сирих мультиплексованих потоків QUIC без кадрування HTTP/3 підключайтеся через `core.net.quic.QuicConnection.connect(&peer, config)` і відкривайте потоки за допомогою `conn.open_bidi_stream().await` або `conn.open_uni_stream().await`.
+
+## Довідкові розділи {#reference-sections}
+
+Кожен рівень протоколу має окремий багатосторінковий довідник, що дзеркально відтворює дерево модулів `core.net.*`:
+
+| Рівень | Модуль(і) | Довідковий розділ | Підсторінки |
+| --- | --- | --- | --- |
+| **TLS 1.3** | `core.net.tls13` (та потокова обгортка `core.net.tls`) | [`core.net.tls13`](/uk/docs/stdlib/net/tls/) | [Рукостискання](/uk/docs/stdlib/net/tls/handshake), [Розширення](/uk/docs/stdlib/net/tls/extensions), [Розклад ключів](/uk/docs/stdlib/net/tls/keyschedule), [Рівень записів](/uk/docs/stdlib/net/tls/record-layer) |
+| **QUIC v1** | `core.net.quic` | [`core.net.quic`](/uk/docs/stdlib/net/quic/) | [Кадри](/uk/docs/stdlib/net/quic/frames), [Пакети](/uk/docs/stdlib/net/quic/packets), [Криптографія](/uk/docs/stdlib/net/quic/crypto), [Параметри транспорту](/uk/docs/stdlib/net/quic/transport-params), [Відновлення](/uk/docs/stdlib/net/quic/recovery) |
+| **HTTP/3 і QPACK** | `core.net.h3` та `core.net.http3` | [`core.net.h3` / `core.net.http3`](/uk/docs/stdlib/net/http3/) | [Кадри](/uk/docs/stdlib/net/http3/frames), [QPACK](/uk/docs/stdlib/net/http3/qpack), [Пріоритет](/uk/docs/stdlib/net/http3/priority), [Серверний push](/uk/docs/stdlib/net/http3/server-push) |
+
+## Високорівневе середовище виконання проти sans-I/O рушіїв протоколів {#high-level-runtime-vs-sans-i-o-protocol-engines}
+
+| Рівень | Високорівневий асинхронний API часу виконання | Безввідний (sans-I/O) рушій мережевого формату та скінченних автоматів |
+| --- | --- | --- |
+| **TLS 1.3** | `core.net.tls.{TlsStream, TlsConnector, TlsAcceptor, TlsConfig}` | `core.net.tls13.{record, keyschedule, handshake, session}` |
+| **QUIC v1** | `core.net.quic.{QuicConnection, QuicListener, QuicStream, QuicConfig}` | `core.net.quic.{packet, frame, crypto, recovery, stream_sm, connection_sm, api, transport}` |
+| **HTTP/3** | `core.net.http3.{Http3Client, Http3Server}` | `core.net.h3.{connection, frame, settings, priority, push, streaming, webtransport, qpack, client, server}` |
+
+Обирайте високорівневі API часу виконання, коли пишете мережеві застосунки. Використовуйте безпосередньо sans-I/O рушії протоколів при вбудовуванні у власні цикли подій, написанні детермінованих симуляційних тестів або створенні проксі та аналізаторів протоколів.
+
+## Приклади зі збірки рецептів {#cookbook-examples}
+
+- [`quic-client`](/uk/docs/cookbook/quic-client) — відкриття з’єднання QUIC v1 та обмін даними двоспрямованими потоками.
+- [`quic-server`](/uk/docs/cookbook/quic-server) — прив’язка `QuicListener` і приймання мультиплексованих потоків.
+- [`h3-client`](/uk/docs/cookbook/h3-client) — виконання HTTP/3-запитів поверх QUIC.
+- [`h3-server`](/uk/docs/cookbook/h3-server) — обслуговування HTTP/3-відповідей за допомогою `Http3Server`.
+
+## Статус {#status}
+
+| Рівень / модуль | Статус | Набір відповідності |
+| --- | --- | --- |
+| `core.net.tls` | **partial** | [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
+| `core.net.tls13` | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| `core.net.quic` | **regression-only** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.h3` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.http3` | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
+| `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |
+
+## Див. також {#see-also}
+
+- [`core.net`](/uk/docs/stdlib/net) — огляд мережі, TCP, UDP, DNS, HTTP/1.1 та потокова обгортка TLS.
+- [`core.net.http2`](/uk/docs/stdlib/http2) — кадрування HTTP/2 і HPACK поверх TCP+TLS.
+- [`core.net.weft`](/uk/docs/stdlib/net/weft/overview) — фреймворк HTTP-сервера з інтеграцією HTTP/1.1, HTTP/2 і HTTP/3.

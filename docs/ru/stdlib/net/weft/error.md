@@ -1,19 +1,21 @@
 ---
 sidebar_position: 6
 title: "Модель ошибок — IntoResponse, WeftError, ExtractRejection"
-description: "Типизированные ошибки, которые всегда преобразуются в ответ. Классификация по пяти осям (Transient / Permanent / Security / Client / Upstream) автоматически управляет политиками повторных попыток, автоматического выключателя и сброса нагрузки."
+description: "Типизированные ошибки, которые всегда преобразуются в HTTP-ответ, с классификацией по пяти осям WeftErrorCategory, управляющей политиками повторов, автоматического выключателя и сброса нагрузки."
+status: unverified
+status_detail: "IntoResponse, WeftError, WeftErrorCategory и ExtractRejection реализованы в core.net.weft.error; в INVENTORY.md отсутствует отдельная строка соответствия для этого подмодуля."
 locale: "ru"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "7dc7be8ddb77d1c2"
+canonicalSha256: "90cce5424b5ee5eb"
 slug: "/ru/docs/stdlib/net/weft/error"
 ---
 
-# `core.net.weft.error` {#core-net-weft-error}
+# `core.net.weft.error`
 
-Модель ошибок Verum делает принцип «каждая ошибка должна преобразовываться в ответ»
-типизированным контрактом, а не надеждой на время выполнения.
-
-Исходный код: `core/net/weft/error.vr`.
+Модель ошибок Weft превращает принцип «каждая ошибка преобразуется в
+HTTP-ответ» в типизированный контракт, проверяемый на этапе компиляции через
+`IntoResponse`, в паре с `WeftErrorCategory`, чтобы слои отказоустойчивости
+классифицировали сбои единообразно.
 
 ## `IntoResponse` — каждая ошибка преобразуется в ответ {#intoresponse-every-error-renders}
 
@@ -26,38 +28,26 @@ public type IntoResponse is protocol {
 };
 ```
 
-Тип ошибки, связанный с каждым обработчиком, реализует `IntoResponse`. На границе
-маршрута реализация по умолчанию `into_route_result` возвращает сформированный им ответ.
-`WeftError` переопределяет этот метод, возвращая исходную классифицированную ошибку.
-Благодаря этому вызывающий код может отличить тайм-аут обработчика от ответа приложения
-со статусом 409 или 422.
+Каждый ассоциированный тип `Handler.Error` обязан реализовывать
+`IntoResponse`. На границе маршрутизатора реализация по умолчанию
+`into_route_result` преобразует ошибку приложения в `Result.Ok(response)`.
+`WeftError` переопределяет `into_route_result`, сохраняя себя как
+`Result.Err(self)`, чтобы внешние слои промежуточного ПО (такие как
+`TimeoutLayer`, `RetryLayer` или `CircuitBreakerLayer`) могли отличать таймаут
+или перегрузку фреймворка от ответа уровня приложения `409` или `422`.
 
-Встроенные реализации покрывают типовые случаи:
+Встроенные реализации `IntoResponse` покрывают распространённые типы возврата:
 
-```verum
-implement IntoResponse for Response {
-    fn into_response(self) -> Response { self }
-}
+| Тип | Формируемый ответ |
+| --- | --- |
+| `Response` | Передаётся без изменений |
+| `StatusCode` | Пустой ответ с этим статусом (`resp_status(code)`) |
+| `Text` | Текстовый ответ UTF-8 `200 OK` (`resp_text(text)`) |
+| `()` | Пустой ответ `200 OK` (`resp_ok()`) |
+| `WeftError` | `self.status()` + `self.public_message()` (сохраняется как `Result.Err` через границы маршрутов) |
+| `ExtractRejection` | `413` для `PayloadTooLarge`, `400` для остальных вариантов + `self.public_message()` |
 
-implement IntoResponse for StatusCode {
-    fn into_response(self) -> Response { resp_status(self) }
-}
-
-implement IntoResponse for Text {
-    fn into_response(self) -> Response { resp_text(self) }
-}
-
-implement IntoResponse for () {
-    fn into_response(self) -> Response { resp_ok() }
-}
-```
-
-Таким образом, достаточно вернуть `Ok("hello")` из обработчика — `Text`
-реализует `IntoResponse`. Возврат `Ok(())` вернёт 200 с
-пустым телом. Возврат `Err(StatusCode.new(404))` вернёт 404 с
-пустым телом.
-
-## `WeftErrorCategory` — таксономия, управляющая политикой {#wefterrorcategory-taxonomy-that-drives-policy}
+## `WeftErrorCategory` — пятиосевая таксономия политик {#wefterrorcategory-five-axis-policy-taxonomy}
 
 ```verum
 public type WeftErrorCategory is
@@ -66,39 +56,31 @@ public type WeftErrorCategory is
     | ErrSecurity
     | ErrClient
     | ErrUpstream;
-```
 
-Пять осей, каждая со статусом HTTP по умолчанию и признаком возможности повтора:
-
-| Вариант | Статус по умолчанию | Повторяемая | Когда возникает |
-|---|---|---|---|
-| `ErrTransient` | 503 Service Unavailable | да | Исчерпание ёмкости, ограничение темпа, временный сбой сети. |
-| `ErrPermanent` | 500 Internal Server Error | нет | Нарушение внутреннего инварианта, необработанное состояние. |
-| `ErrSecurity` | 403 Forbidden | нет | Ошибка аутентификации, несоответствие возможностей — никогда не отправляется клиенту. |
-| `ErrClient` | 400 Bad Request | нет | Некорректный ввод, ошибка валидации. |
-| `ErrUpstream` | 502 Bad Gateway | да | Ошибка нижестоящего сервиса, тайм-аут upstream. |
-
-Методы доступа:
-
-```verum
 implement WeftErrorCategory {
-    public fn default_status(&self) -> StatusCode
-    public fn is_retryable(&self) -> Bool
+    public fn default_status(&self) -> StatusCode;
+    public fn is_retryable(&self) -> Bool;
 }
 ```
 
-Эта таксономия напрямую управляет поведением промежуточного ПО (middleware):
+| Вариант | Статус по умолчанию | Повторяема | Когда возникает |
+| --- | --- | :---: | --- |
+| `ErrTransient` | `503 Service Unavailable` | Да | Исчерпание ёмкости, таймаут, кратковременный сбой сети |
+| `ErrPermanent` | `500 Internal Server Error` | Нет | Нарушение внутреннего инварианта, необработанное состояние |
+| `ErrSecurity` | `403 Forbidden` | Нет | Ошибка аутентификации или авторизации — никогда не раскрывайте внутренние подробности |
+| `ErrClient` | `400 Bad Request` | Нет | Некорректный клиентский ввод или ошибка валидации |
+| `ErrUpstream` | `502 Bad Gateway` | Да | Ошибка нижестоящего сервиса или сбой транспорта upstream |
 
-- `RetryLayer` читает `category()` на ошибке внутреннего сервиса.
-  Повторные попытки выполняются только для `Transient` и `Upstream` — повторять ошибку
-  `Client` (400) — бессмысленная трата ресурсов.
-- `CircuitBreakerLayer` учитывает в доле отказов автоматического выключателя только `Transient` и `Upstream`.
-  Обработчик, возвращающий `Client` 1000 раз подряд, не разомкнёт выключатель.
-- `TracingLayer` и `MetricsLayer` могут снижать подробность логирования для ошибок
-  `Client` (ожидаемых) и усиливать для ошибок `Permanent`
-  (всегда важных).
+Слои промежуточного ПО проверяют `category()` напрямую:
 
-## `WeftError` — базовая ошибка для внутренних сбоев фреймворка {#wefterror-base-error-for-framework-internal-failures}
+- `RetryLayer` повторяет только ошибки, для которых `category().is_retryable()`
+  равно `true` (`ErrTransient`, `ErrUpstream`), избегая бессмысленных повторов
+  при клиентских ошибках `400`.
+- `CircuitBreakerLayer` учитывает только повторяемые ошибки (`ErrTransient`,
+  `ErrUpstream`) и ответы HTTP `502`/`503`/`504` для размыкания автоматического
+  выключателя.
+
+## `WeftError` — ошибки фреймворка {#wefterror-framework-errors}
 
 ```verum
 public type WeftError is
@@ -110,37 +92,21 @@ public type WeftError is
     | Overloaded
     | UpstreamIo(Text)
     | Internal(Text);
-```
 
-Каждый вариант имеет:
-
-- `category()`, отображающий ошибку в одно из пяти значений `WeftErrorCategory`
-  (например, `Timeout` — это `ErrTransient`, а `Internal` — `ErrPermanent`).
-- `status()`, возвращающий конкретный `StatusCode` (например, `Timeout` —
-  504, `Overloaded` — 503).
-- `public_message()` — безопасное для отправки сообщение в тело
-  ответа. Внутренние ошибки намеренно **не** включают причину для
-  разработчика в публичное сообщение.
-- Реализацию `IntoResponse`, которая отправляет клиенту `status()` вместе с
-  `public_message()`.
-
-```verum
 implement WeftError {
     public fn category(&self) -> WeftErrorCategory;
     public fn status(&self) -> StatusCode;
     public fn public_message(&self) -> Text;
 }
-
-implement IntoResponse for WeftError {
-    fn into_response(self) -> Response {
-        let status = self.status();
-        let msg = self.public_message();
-        resp_with_body_text(resp_status(status), msg)
-    }
-}
 ```
 
-## `ExtractRejection` — типизированные ошибки экстракторов {#extractrejection-typed-extractor-errors}
+- `Timeout` отображается в `ErrTransient` / HTTP `504`.
+- `Overloaded` отображается в `ErrTransient` / HTTP `503`.
+- `Internal(detail)` отображается в `ErrPermanent` / HTTP `500` и намеренно
+  исключает `detail` из `public_message()`, чтобы внутренняя диагностика не
+  утекала клиентам.
+
+## `ExtractRejection` — типизированные ошибки экстракторов {#extractrejection-typed-extractor-failures}
 
 ```verum
 public type ExtractRejection is
@@ -152,97 +118,68 @@ public type ExtractRejection is
     | MissingContext(Text);
 ```
 
-Тип `Rejection` каждого экстрактора — это либо `ExtractRejection` напрямую,
-либо другой тип, реализующий `IntoResponse`. Отображения по умолчанию:
+`ExtractRejection` отображает `PayloadTooLarge` в HTTP `413`, а все остальные
+варианты — в HTTP `400`, форматируя структурированные детали через
+`public_message()`.
 
-- `PayloadTooLarge` -> 413
-- всё остальное -> 400
+## Шаблон ошибок приложения {#application-error-pattern}
 
-`public_message()` форматирует структурированные данные в
-человекочитаемое сообщение: ``parameter `id` = `abc` is not a valid integer``.
-
-## Шаблон прикладных ошибок {#application-error-pattern}
-
-Типичное приложение определяет собственную таксономию поверх ошибок
-фреймворка:
+Определяйте доменные ошибки, реализующие `IntoResponse`, с помощью строителей
+из `core.net.weft.response_ext` (`resp_not_found`, `resp_bad_request`,
+`resp_internal_error`, `resp_status`, `resp_with_body_text`):
 
 ```verum
+mount core.net.http.{Response, StatusCode};
+mount core.net.weft.error.{IntoResponse};
+mount core.net.weft.response_ext.{
+    resp_not_found, resp_bad_request, resp_internal_error,
+    resp_status, resp_with_body_text,
+};
+
 type ApiError is
     | NotFound(Text)
-    | ValidationError(List<FieldError>)
+    | ValidationError(Text)
     | InternalError(Text)
     | Unauthorized;
 
 implement IntoResponse for ApiError {
     fn into_response(self) -> Response {
         match self {
-            NotFound(what) =>
-                Response.not_found(f"{what} not found"),
-            ValidationError(errors) =>
-                Response.bad_request(Json { inner: errors }),
-            InternalError(msg) => {
-                // В журнал: полная детализация.
-                Logger.error(f"internal: {msg}");
-                // Клиенту: минимум информации.
-                Response.internal_server_error("internal error")
-            },
-            Unauthorized =>
-                Response.unauthorized(),
+            ApiError.NotFound(what) =>
+                resp_with_body_text(resp_not_found(), f"{what} not found"),
+            ApiError.ValidationError(reason) =>
+                resp_with_body_text(resp_bad_request(), reason),
+            ApiError.InternalError(_detail) =>
+                // Запишите `_detail` во внутренний журнал; клиенту верните общее сообщение.
+                resp_with_body_text(resp_internal_error(), "internal error"),
+            ApiError.Unauthorized =>
+                resp_status(StatusCode.unauthorized()),
         }
     }
 }
 ```
 
-Обработчики возвращают `Result<T, ApiError>`. Компилятор проверяет, что каждый путь
-возвращает либо `Ok(T)` (который реализует `IntoResponse` через `T`),
-либо `Err(ApiError)` (который реализует его через приведённую выше реализацию).
-Пути, который не преобразуется в ответ, не существует.
+Как `TimeoutLayer` сохраняет варианты `WeftError`, одновременно преобразуя
+пользовательские ошибки `IntoResponse`, смотрите в разделе
+[дедлайны запросов](./service#set-a-request-deadline).
 
-## Цепочки ошибок и источник {#error-chains-and-source}
+## `errdefer` для очистки на пути ошибки {#errdefer-for-error-path-cleanup}
 
-Будущее расширение добавит `Error` как протокол первого класса:
-
-```verum
-public type Error is protocol {
-    fn message(&self) -> Text;
-    fn source(&self) -> Maybe<&dyn Error>;
-    fn backtrace(&self) -> Maybe<Backtrace>;
-    fn category(&self) -> ErrorCategory;
-};
-```
-
-`source()` обеспечивает цепочку причин — `HandlerError -> RepositoryError ->
-DbError -> IoError`. Промежуточное ПО логирования разворачивает всю цепочку
-в структурированную JSON-запись; клиент видит только верхнеуровневое
-`public_message()`.
-
-Слой дедлайна запроса сохраняет вариант `WeftError` обработчика и его полезную нагрузку. Для пользовательской ошибки он вызывает `IntoResponse.into_route_result`. Реализация по умолчанию возвращает ответ, сформированный `into_response`, включая его HTTP-статус. Истёкший запрос порождает `WeftError.Timeout`. [Дедлайны запросов](./service#set-a-request-deadline)
-
-## `errdefer` — очистка на пути ошибки {#errdefer-error-path-cleanup}
-
-Выражение `errdefer` в Verum регистрирует блок, который выполняется только в том случае, если функция
-возвращает `Err`:
+Используйте `errdefer` языка Verum, чтобы выполнять очистку ресурсов
+исключительно при выходе функции с `Result.Err(...)`:
 
 ```verum
-async fn acquire_and_process(pool: &Pool) -> Result<Data, E> {
+async fn acquire_and_process(pool: &Pool) -> Result<Data, PoolError> {
     let conn = pool.acquire().await?;
-    errdefer { pool.release(conn); }     // очистка только при ошибке
+    errdefer { pool.release(conn); }
     let data = conn.query().await?;
-    pool.release(conn);                   // обычный путь
-    Ok(data)
+    pool.release(conn);
+    Result.Ok(data)
 }
 ```
 
-Weft использует это на горячих путях (получить буфер -> `errdefer` освобождения ->
-использовать -> освободить при успехе). Никакого шаблонного кода с `try-finally` не требуется.
+## См. также {#see-also}
 
-## Статус {#status}
-
-- **Реализация**: завершена для `WeftError`; протокол `Error` первого класса с `source()` и `backtrace()` пока не реализован.
-- **Соответствие**: тест `error_shape` проходит.
-
-## Связанная документация {#related-documentation}
-
-- [Service / Layer / ServiceBuilder](./service) — прохождение ошибок через композицию слоёв.
-- [Обработчики и экстракторы](./handler) — `ExtractRejection` как типизированная ошибка экстрактора.
-- [Противодавление (Backpressure)](./backpressure) — использует `category().is_retryable()`.
+- [Service / Layer / ServiceBuilder](./service) — распространение ошибок через слои и `TimeoutLayer`.
+- [Обработчики и экстракторы FromRequest](./handler) — `ExtractRejection` и `JsonExtractError`.
+- [Обратное давление и сброс нагрузки](./backpressure) — `WeftError.Overloaded` и `category().is_retryable()`.

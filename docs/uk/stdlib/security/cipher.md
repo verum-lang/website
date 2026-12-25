@@ -2,13 +2,17 @@
 sidebar_position: 5
 title: "cipher — AES + ChaCha20"
 description: "Примітиви блокового шифру (AES) та потокового шифру (ChaCha20). Використовуються внутрішньо конструкціями AEAD; безпосередньо застосовуються рідко."
+status: unverified
+status_detail: "Кільце 1.5 (byte-primitive). Реалізації AES-128/256 та ChaCha20 чистою мовою Verum. Набори тестів відповідності залишаються неверифікованими в реєстрі; одноблокові вектори AES FIPS 197 проходять в інтерпретаторі та AOT, а ChaCha20 проходить в інтерпретаторі."
 locale: "uk"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "14aa14cd22510693"
+canonicalSha256: "c416496b6a282dc9"
 slug: "/uk/docs/stdlib/security/cipher"
 ---
 
 # `core.security.cipher` — симетричні шифри {#core-security-cipher-symmetric-ciphers}
+
+**Кільце 1.5 (`byte-primitive`) — блоковий шифр AES-128/256 та потоковий шифр ChaCha20 чистою мовою Verum**
 
 ## Два шифри, обидва використовуються через AEAD {#two-ciphers-both-used-through-aead}
 
@@ -282,9 +286,8 @@ ARMv8 Crypto Extension не входить до еталонного модул�
 ### Тестові вектори — FIPS 197 Додаток C {#test-vectors-fips-197-appendix-c}
 
 Вектори зворотного циклу одноблокового шифрування й розшифрування AES-128
-(FIPS 197 Додаток C.1) та AES-256 (Додаток C.3) верифікуються у
-`vcs/specs/L1-core/security/aes_block_kat.vr` разом із поверхневими перевірками
-AES-GCM у `vcs/specs/L1-core/security/aes_gcm.vr`.
+(FIPS 197 Додаток C.1) та AES-256 (Додаток C.3) збігаються з опублікованими
+результатами FIPS 197 як в інтерпретаторі, так і при виконанні AOT.
 
 ---
 
@@ -415,7 +418,7 @@ quarter_round(a, b, c, d):
 тексту на один nonce, щоб лічильник ніколи не переповнювався за тієї самої пари
 ключа й nonce). Nonce залишається фіксованим для всього повідомлення.
 
-### Побічні канали {#side-channels-1}
+### Профіль побічних каналів ChaCha20 {#chacha20-side-channel-profile}
 
 ChaCha20 за своєю природою виконується за сталий час у програмному забезпеченні —
 без пошуків у таблицях і без розгалужень за секретами. `core/security/cipher/chacha20.vr`
@@ -425,7 +428,7 @@ ChaCha20 за своєю природою виконується за стали
 
 ### Тестові вектори — RFC 8439 §2.3.2 {#test-vectors-rfc-8439-2-3-2}
 
-```
+```text
 key   = 00010203040506070809...1f (32 байти за зростанням)
 nonce = 000000090000004a00000000
 counter = 1
@@ -433,9 +436,6 @@ block =
     10f1e7e4d13b5915500fdd1fa32071c4 c7d1f4c733c068030422aa9ac3d46c4e
     d2826446079faa0914c2d705d98b02a2 b5129cd1de164eb9cbd083e8a2503c4e
 ```
-
-Див. `vcs/specs/L1-core/security/chacha20_poly1305.vr` для поверхневих
-перевірок ChaCha20 та ChaCha20-Poly1305.
 
 ---
 

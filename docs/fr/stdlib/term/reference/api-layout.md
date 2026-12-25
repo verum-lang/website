@@ -4,8 +4,10 @@ title: "Référence API — mise en page"
 description: "Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout et mise en page adaptative."
 locale: "fr"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "ad7094700fe21787"
+canonicalSha256: "44372f3b56c901c6"
 slug: "/fr/docs/stdlib/term/reference/api-layout"
+status: partial
+status_detail: "core-tests/term/layout/constraint dispose d'une couverture partielle sous l'interpréteur ; les suites rect, flex et grid restent non vérifiées."
 ---
 
 # Référence API — mise en page {#api-reference-layout}

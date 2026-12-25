@@ -1,65 +1,53 @@
 ---
 sidebar_position: 2
 title: "Trames HTTP/3 (RFC 9114 §7)"
-description: "Format binaire exact sur le réseau de chaque type de trame HTTP/3 sur les flux de requête, de réponse et de contrôle."
+description: "Disposition filaire de chaque type de trame HTTP/3, règles de légalité des flux, identifiants SETTINGS, préfixes de flux unidirectionnels et sémantique de GOAWAY."
+status: unverified
+status_detail: "Les codecs de trames HTTP/3 et utilitaires de types de flux sont implémentés dans core.net.h3.{frame, settings} ; core-tests/net/h3/frame n’est actuellement pas vérifié dans INVENTORY.md (les contrôles de base DATA, GOAWAY et de préfixe de flux de contrôle s’exécutent dans core-tests/net/h3)."
 locale: "fr"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "144379506a04d945"
+canonicalSha256: "b0eef6387c63ed4d"
 slug: "/fr/docs/stdlib/net/http3/frames"
 ---
 
 # Trames HTTP/3 — RFC 9114 §7 {#http-3-frames-rfc-9114-7}
 
-Chaque trame HTTP/3 possède la structure commune suivante :
+Chaque trame HTTP/3 partage le format filaire de la RFC 9114 §7.1 :
 
-```
+```text
 HTTP/3 Frame Format {
-    Type (i),              ← varint QUIC
-    Length (i),            ← varint QUIC : taille en octets de la charge utile
+    Type (i),              // entier à longueur variable QUIC
+    Length (i),            // entier à longueur variable QUIC : longueur de la charge utile en octets
     Frame Payload (..),
 }
 ```
 
-Les trames sont transportées sur :
+Les trames circulent sur trois catégories de flux QUIC :
 
-- **Flux de contrôle** — flux unidirectionnel portant le préfixe de type de flux
-  `0x00`, ouvert une fois par chaque pair ; transporte `SETTINGS`,
-  `CANCEL_PUSH`, `GOAWAY` et `MAX_PUSH_ID`.
-- **Flux de requête / réponse** — flux QUIC bidirectionnels initiés par le
-  client (identifiants de flux `4 × N`, jusqu'à `2⁶² − 4`) ; transportent
-  `DATA`, `HEADERS` et (serveur → client) `PUSH_PROMISE`.
-- **Flux de poussée** — flux unidirectionnel initié par le serveur portant le
-  préfixe de type de flux `0x01` suivi du varint `push_id` ; transporte
-  `HEADERS` et `DATA`.
+- **Flux de contrôle** — flux unidirectionnel préfixé par le type de flux `0x00`, ouvert une fois par chaque pair ; transporte `SETTINGS`, `CANCEL_PUSH`, `GOAWAY` et `MAX_PUSH_ID`.
+- **Flux de requête / réponse** — flux bidirectionnels initiés par le client (identifiants `4 * N`) ; transportent `DATA`, `HEADERS` et (du serveur vers le client) `PUSH_PROMISE`.
+- **Flux de poussée (*push*)** — flux unidirectionnels initiés par le serveur préfixés par le type de flux `0x01` suivi de `push_id` ; transportent `HEADERS` et `DATA`.
 
-Type et Length sont tous deux des entiers de longueur variable QUIC (RFC 9000
-§16). Les types de trames inconnus sur les flux de requête ou de contrôle
-DOIVENT être ignorés (RFC 9114 §7.2.8). Les types de trames GREASE
-`0x1F × N + 0x21` issus de la RFC 8701 mettent cette discipline à l'épreuve.
+Les types de trames inconnus sur les flux de requête ou de contrôle sont préservés en tant que `H3Frame.ReservedFrame` et ignorés conformément à la RFC 9114 §7.2.8 (y compris les types GREASE `0x1F * N + 0x21`).
 
 ## Catalogue des trames {#frame-catalogue}
 
 | Type | Nom | Contrôle | Requête | Sémantique |
-|-----:|------|:-------:|:-------:|-----------|
-| 0x00 | `DATA` | — | ✓ | Flux d'octets du corps |
-| 0x01 | `HEADERS` | — | ✓ | Section d'en-têtes encodée en QPACK |
-| 0x03 | `CANCEL_PUSH` | ✓ | — | Rejette une poussée serveur (varint `push_id`) |
-| 0x04 | `SETTINGS` | ✓ | — | Liste de paramètres en paires de varints `(id, value)` |
-| 0x05 | `PUSH_PROMISE` | — | ✓ | Annonce de poussée serveur (`push_id` + en-têtes) |
-| 0x07 | `GOAWAY` | ✓ | — | Arrêt gracieux (`stream_id` ou `push_id`) |
-| 0x0D | `MAX_PUSH_ID` | ✓ | — | Relève le budget de poussée (`max_push_id`) |
-| autre | `ReservedFrame` | les deux | les deux | Transmis tel quel ; ignoré selon RFC 9114 §7.2.8 |
+| ---: | --- | :---: | :---: | --- |
+| `0x00` | `DATA` | — | Oui | Flux d’octets du corps |
+| `0x01` | `HEADERS` | — | Oui | Section d’en-têtes encodée en QPACK |
+| `0x03` | `CANCEL_PUSH` | Oui | — | Rejette une poussée serveur (varint `push_id`) |
+| `0x04` | `SETTINGS` | Oui | — | Liste de paramètres en paires varint `(id, value)` |
+| `0x05` | `PUSH_PROMISE` | — | Oui | Annonce de poussée serveur (`push_id` + en-têtes) |
+| `0x07` | `GOAWAY` | Oui | — | Arrêt progressif (`stream_id` ou `push_id`) |
+| `0x0D` | `MAX_PUSH_ID` | Oui | — | Relève le plafond d’identifiants de poussée serveur |
+| autre | `ReservedFrame` | Oui | Oui | Trame d’extension ou GREASE ignorée (RFC 9114 §7.2.8) |
 
-Dans `core.net.h3.frame`, `encode_frame(&H3Frame, &mut List<Byte>)` et
-`decode_frame(&[Byte], Int) -> Result<(H3Frame, Int), H3FrameError>` sérialisent
-et analysent le type somme `H3Frame` (`DataFrame`, `HeadersFrame`,
-`CancelPushFrame`, `SettingsFrame`, `PushPromiseFrame`, `GoawayFrame`,
-`MaxPushIdFrame`, `ReservedFrame`). Les erreurs de décodage remontent sous forme
-de `H3FrameError` (`Truncated`, `VarintFailure` ou `InvalidValue(Text)`).
+`core.net.h3.frame` fournit `encode_frame(&H3Frame, &mut List<Byte>)` et `decode_frame(&[Byte], Int) -> Result<(H3Frame, Int), H3FrameError>` sur `H3Frame` (`DataFrame`, `HeadersFrame`, `CancelPushFrame`, `SettingsFrame`, `PushPromiseFrame`, `GoawayFrame`, `MaxPushIdFrame`, `ReservedFrame`). Les erreurs de décodage signalent `H3FrameError` (`Truncated`, `VarintFailure` ou `InvalidValue(Text)`).
 
-## Corps de la trame SETTINGS (§7.2.4) {#settings-frame-body-7-2-4}
+## Trame `SETTINGS` (`0x04`, §7.2.4) {#settings-frame-0x04-7-2-4}
 
-```
+```text
 SETTINGS Frame {
     Type (i) = 0x04,
     Length (i),
@@ -72,126 +60,68 @@ SETTINGS Frame {
 
 Identifiants enregistrés (`core.net.h3.frame` et `core.net.h3.settings`) :
 
-| ID | Nom | Défaut | RFC |
-|---:|------|--------:|-----|
-| 0x01 | `QPACK_MAX_TABLE_CAPACITY` | 0 | RFC 9204 §5 |
-| 0x06 | `MAX_FIELD_SECTION_SIZE` | Non spécifié | RFC 9114 §7.2.4.1 |
-| 0x07 | `QPACK_BLOCKED_STREAMS` | 0 | RFC 9204 §5 |
-| 0x08 | `ENABLE_CONNECT_PROTOCOL` | 0 (désactivé) | RFC 9220 |
-| 0x33 | `H3_DATAGRAM` | 0 (désactivé) | RFC 9297 |
+| ID | Constante | Valeur par défaut | RFC |
+| ---: | --- | ---: | --- |
+| `0x01` | `SETTING_QPACK_MAX_TABLE_CAPACITY` | `0` | RFC 9204 §5 |
+| `0x06` | `SETTING_MAX_FIELD_SECTION_SIZE` | Non spécifiée | RFC 9114 §7.2.4.1 |
+| `0x07` | `SETTING_QPACK_BLOCKED_STREAMS` | `0` | RFC 9204 §5 |
+| `0x08` | `SETTING_ENABLE_CONNECT_PROTOCOL` | `0` (désactivé) | RFC 9220 |
+| `0x33` | `SETTING_H3_DATAGRAM` | `0` (désactivé) | RFC 9297 |
 
-`H3Settings.defaults()` omet l'identifiant `0x06`. Pour annoncer une taille
-maximale finie de section d'en-têtes non compressée, appelez
-`with_field_section_limit(n)`. Zéro est encodé explicitement. Les valeurs
-supérieures à `2⁶² − 1` (`QUIC_VARINT_MAX`) retournent
-`H3Error.SettingOutOfRange` car elles ne tiennent pas dans un entier de longueur
-variable QUIC. `field_section_limit()` retourne `Maybe.None` lorsque le pair a
-omis le paramètre et `Maybe.Some(n)` lorsqu'il a fourni une valeur. Les
-identifiants inconnus sont conservés dans `H3Settings.extras`.
-Voir [RFC 9114 §4.2.2](https://www.rfc-editor.org/rfc/rfc9114#section-4.2.2).
+`H3Settings.defaults()` omet `0x06`. Appelez `with_field_section_limit(n)` pour annoncer une limite finie de taille d’en-têtes non compressés (y compris `0`) ; les valeurs supérieures à `2⁶² − 1` renvoient `H3Error.SettingOutOfRange`. `field_section_limit()` renvoie `Maybe.None` lorsqu’elle est omise et `Maybe.Some(n)` lorsqu’elle est fournie. Les identifiants inconnus sont conservés dans `H3Settings.extras`.
 
-Trame `SETTINGS` exacte à l'octet près avec `qpack_max_table_capacity=4`,
-`max_field_section_size=8` :
+Exemple de trame `SETTINGS` avec `qpack_max_table_capacity = 4` et `max_field_section_size = 8` :
 
-```
-[0x04]        ← type SETTINGS
-[0x04]        ← longueur = 4
-[0x01 0x04]   ← qpack_max_table_capacity = 4
-[0x06 0x08]   ← max_field_section_size = 8
+```text
+[0x04]        // type SETTINGS
+[0x04]        // longueur = 4 octets
+[0x01 0x04]   // qpack_max_table_capacity = 4
+[0x06 0x08]   // max_field_section_size = 8
 ```
 
-Voir [`frame_encode_kat`](#references) et [`settings_codepoints`](#references).
+## Légalité des flux (§7.2) {#stream-legality-7-2}
 
-## Légalité des trames (§7.2) {#frame-legality-7-2}
+| Trame | Flux de contrôle | Flux de requête | Flux de poussée |
+| --- | :---: | :---: | :---: |
+| `DATA` | Non | Oui | Oui |
+| `HEADERS` | Non | Oui | Oui |
+| `CANCEL_PUSH` | Oui | Non | Non |
+| `SETTINGS` | Première trame uniquement | Non | Non |
+| `PUSH_PROMISE` | Non | Oui (serveur vers client) | Non |
+| `GOAWAY` | Oui | Non | Non |
+| `MAX_PUSH_ID` | Oui | Non | Non |
+| `ReservedFrame` | Oui | Oui | Oui |
 
-| Trame | Sur contrôle | Sur requête | Sur poussée |
-|-------|:---:|:---:|:---:|
-| `DATA` | ✗ | ✓ | ✓ |
-| `HEADERS` | ✗ | ✓ | ✓ |
-| `CANCEL_PUSH` | ✓ | ✗ | ✗ |
-| `SETTINGS` | première uniquement | ✗ | ✗ |
-| `PUSH_PROMISE` | ✗ | ✓ (serveur → client) | ✗ |
-| `GOAWAY` | ✓ | ✗ | ✗ |
-| `MAX_PUSH_ID` | ✓ | ✗ | ✗ |
-| `ReservedFrame` | ✓ | ✓ | ✓ |
+`H3Frame` expose `is_control_stream_legal(&self) -> Bool` et `is_request_stream_legal(&self) -> Bool`. Les trames mal placées produisent `H3Error.UnexpectedFrame { on_stream_kind, frame_type }`, et les trames `SETTINGS` en double produisent `H3Error.SettingsRepeat` ; toutes deux se traduisent par le code filaire `H3ErrorCode.H3_FRAME_UNEXPECTED` (`0x0105`).
 
-Le type `H3Frame` expose deux méthodes prédicats :
+## Préfixes de flux unidirectionnels (§6.2) {#unidirectional-stream-prefixes-6-2}
 
-```verum
-implement H3Frame {
-    public fn is_control_stream_legal(&self) -> Bool;
-    public fn is_request_stream_legal(&self) -> Bool;
-}
+Chaque pair ouvre son flux de contrôle avec le préfixe varint `0x00` suivi immédiatement de `SETTINGS` :
+
+```text
+[0x00]                                // ControlStream
+[0x04] [len] [settings entries...]    // Trame SETTINGS
+[trames de contrôle suivantes...]
 ```
 
-Une trame illégale sur le mauvais flux produit
-`H3Error.UnexpectedFrame { on_stream_kind, frame_type }` (et une trame
-`SETTINGS` en double produit `H3Error.SettingsRepeat`) ; les deux correspondent
-au code applicatif réseau `H3ErrorCode.H3_FRAME_UNEXPECTED` (`0x0105`).
+`UniStreamType` (`encode_stream_type` / `decode_stream_type` dans `core.net.h3.frame`) couvre :
 
-## Établissement de la connexion {#connection-establishment}
+- `0x00` — Flux de contrôle (`STREAM_TYPE_CONTROL`)
+- `0x01` — Flux de poussée (`STREAM_TYPE_PUSH`, suivi du varint `push_id`)
+- `0x02` — Flux d’encodeur QPACK
+- `0x03` — Flux de décodeur QPACK
 
-Chaque pair ouvre son flux de contrôle en écrivant le préfixe de type de flux
-(varint `0x00` pour le contrôle), immédiatement suivi d'une trame `SETTINGS` :
+## `GOAWAY` (`0x07`) {#goaway-0x07}
 
-```
-[0x00]                                ← type de flux de contrôle (varint)
-[0x04] [len] [settings entries...]    ← trame SETTINGS
-[autres trames de contrôle...]
-```
+Signal d’arrêt progressif sur le flux de contrôle transportant un varint :
 
-Autres types de flux unidirectionnels (`UniStreamType`, encodés/décodés par
-`encode_stream_type` et `decode_stream_type`) :
+- **Serveur vers client :** le dernier `stream_id` de requête initié par le client que le serveur traitera.
+- **Client vers serveur :** le dernier `push_id` que le client acceptera.
 
-- **Flux de poussée** — type `0x01` (suivi du varint `push_id`, initié par le
-  serveur)
-- **Flux encodeur QPACK** — type `0x02`
-- **Flux décodeur QPACK** — type `0x03`
+Les flux au-delà de ce seuil sont rejetés avec `H3ErrorCode.H3_REQUEST_CANCELLED` (`0x010C`).
 
-Chaque extrémité émet ses propres flux unidirectionnels de contrôle, d'encodeur
-et de décodeur. Voir [QPACK](./qpack).
+## Voir aussi {#see-also}
 
-## Flux de poussée serveur {#server-push-flow}
-
-Le client autorise la poussée en annonçant `MAX_PUSH_ID` ; le serveur envoie une
-trame `PUSH_PROMISE` sur un flux de requête référençant le `push_id` d'une
-ressource poussée, puis ouvre un flux unidirectionnel de poussée transportant
-les en-têtes et le corps de la réponse.
-
-Format réseau de `PUSH_PROMISE` :
-
-```
-[0x05]                          ← type
-[length]                        ← varint : push_id_len + encoded_headers_len
-[push_id]                       ← varint
-[encoded_headers ...]           ← section d'en-têtes QPACK
-```
-
-Contrôle de flux :
-
-- `CANCEL_PUSH(push_id)` — l'une ou l'autre partie rejette une poussée en cours.
-- `MAX_PUSH_ID(id)` — le client augmente l'allocation de poussée du serveur.
-
-Voir [la poussée serveur](./server-push).
-
-## GOAWAY {#goaway}
-
-Signal d'arrêt gracieux sur le flux de contrôle. La charge utile est un unique
-varint :
-
-- **Depuis le serveur :** le dernier `stream_id` de requête initié par le client
-  que le serveur traitera.
-- **Depuis le client :** le dernier `push_id` que le client acceptera.
-
-Les flux ultérieurs dépassant cet identifiant sont rejetés avec
-`H3ErrorCode.H3_REQUEST_CANCELLED` (`0x010C`).
-
-## Références {#references}
-
-- `core/net/h3/frame.vr`
-- `vcs/specs/L2-standard/net/h3/frame_encode_kat.vr`
-- `vcs/specs/L2-standard/net/h3/frame_roundtrip.vr`
-- `vcs/specs/L2-standard/net/h3/frame_type_codepoints.vr`
-- `vcs/specs/L2-standard/net/h3/settings_codepoints.vr`
-- `vcs/specs/L2-standard/net/h3/frame_qpack_typecheck.vr`
-- `vcs/specs/L2-standard/net/h3/h3_error_variants.vr`
+- [Vue d’ensemble de `core.net.http3`](/fr/docs/stdlib/net/http3/) — carte des modules et statut de conformité.
+- [QPACK](/fr/docs/stdlib/net/http3/qpack) — encodage de section d’en-têtes dans `HEADERS` et `PUSH_PROMISE`.
+- [Poussée serveur](/fr/docs/stdlib/net/http3/server-push) — `PUSH_PROMISE`, `MAX_PUSH_ID` et `CANCEL_PUSH`.

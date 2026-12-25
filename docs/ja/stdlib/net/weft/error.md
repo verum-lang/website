@@ -1,18 +1,18 @@
 ---
 sidebar_position: 6
 title: "エラーモデル — IntoResponse、WeftError、ExtractRejection"
-description: "常にレスポンスへレンダリングされる型付きエラー。5軸分類（Transient / Permanent / Security / Client / Upstream）がリトライ、サーキットブレーカ、負荷制限ポリシーを自動的に駆動します。"
+description: "常に IntoResponse を通じてレンダリングされる型付きエラー。リトライ、サーキットブレーカ、およびロードシェディングミドルウェアを駆動する 5 軸の WeftErrorCategory 分類を備えます。"
+status: unverified
+status_detail: "IntoResponse、WeftError、WeftErrorCategory、および ExtractRejection は core.net.weft.error に実装されています。INVENTORY.md にはサブモジュール別の専用適合性行がありません。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "7dc7be8ddb77d1c2"
+canonicalSha256: "90cce5424b5ee5eb"
 slug: "/ja/docs/stdlib/net/weft/error"
 ---
 
 # `core.net.weft.error` {#core-net-weft-error}
 
-Verum のエラーモデルは、「すべてのエラーはレスポンスへレンダリングされなければならない」という要件を実行時の期待ではなく、型付き契約として保証します。
-
-ソース: `core/net/weft/error.vr`。
+Weft のエラーモデルは、`IntoResponse` を通じてコンパイル時に強制される型付き契約として「すべてのエラーが HTTP レスポンスへレンダリングされること」を保証し、耐障害性レイヤーが一貫して失敗を分類できるよう `WeftErrorCategory` と組み合わせます。
 
 ## `IntoResponse` — すべてのエラーはレンダリングされる {#intoresponse-every-error-renders}
 
@@ -25,31 +25,20 @@ public type IntoResponse is protocol {
 };
 ```
 
-各ハンドラの関連エラー型は `IntoResponse` を実装します。ルート境界では、デフォルトの `into_route_result` がレンダリングされたレスポンスを返します。`WeftError` はそのメソッドをオーバーライドして、元の分類済みエラーを返します。そのため、呼び出し側はハンドラのタイムアウトと、ステータス 409 または 422 を返すアプリケーションレスポンスとを区別できます。
+すべての `Handler.Error` 関連型は `IntoResponse` を実装しなければなりません。ルーター境界では、デフォルトの `into_route_result` がアプリケーションエラーを `Result.Ok(response)` へ変換します。`WeftError` は `into_route_result` をオーバーライドして自身を `Result.Err(self)` として保持するため、外側のミドルウェア（`TimeoutLayer`、`RetryLayer`、`CircuitBreakerLayer` など）はフレームワークのタイムアウトや過負荷をアプリケーションレベルの `409` や `422` レスポンスと区別できます。
 
-組み込み実装は一般的なケースをカバーしています。
+組み込みの `IntoResponse` 実装は一般的な戻り値型をカバーしています：
 
-```verum
-implement IntoResponse for Response {
-    fn into_response(self) -> Response { self }
-}
+| 型 | レンダリングされるレスポンス |
+| --- | --- |
+| `Response` | 変更なしでそのまま通過 |
+| `StatusCode` | そのステータスを持つ空レスポンス（`resp_status(code)`） |
+| `Text` | `200 OK` の UTF-8 テキストレスポンス（`resp_text(text)`） |
+| `()` | `200 OK` の空レスポンス（`resp_ok()`） |
+| `WeftError` | `self.status()` + `self.public_message()`（ルート境界をまたいで `Result.Err` として保持） |
+| `ExtractRejection` | `PayloadTooLarge` は `413`、その他のバリアントは `400` + `self.public_message()` |
 
-implement IntoResponse for StatusCode {
-    fn into_response(self) -> Response { resp_status(self) }
-}
-
-implement IntoResponse for Text {
-    fn into_response(self) -> Response { resp_text(self) }
-}
-
-implement IntoResponse for () {
-    fn into_response(self) -> Response { resp_ok() }
-}
-```
-
-したがって、ハンドラから `Ok("hello")` を返すだけで十分です（`Text` は `IntoResponse` を実装しています）。`Ok(())` を返すと空ボディの 200 が返り、`Err(StatusCode.new(404))` を返すと空ボディの 404 が返ります。
-
-## `WeftErrorCategory` — ポリシーを駆動する分類体系 {#wefterrorcategory-taxonomy-that-drives-policy}
+## `WeftErrorCategory` — 5 軸ポリシー分類体系 {#wefterrorcategory-five-axis-policy-taxonomy}
 
 ```verum
 public type WeftErrorCategory is
@@ -58,34 +47,27 @@ public type WeftErrorCategory is
     | ErrSecurity
     | ErrClient
     | ErrUpstream;
-```
 
-5つの分類軸があり、それぞれデフォルトの HTTP ステータスとリトライ可能性ビットを持ちます。
-
-| バリアント | デフォルトステータス | リトライ可能 | 発生状況 |
-|---|---|---|---|
-| `ErrTransient` | 503 Service Unavailable | はい | キャパシティ枯渇、ペーシング、一時的なネットワーク瞬断。 |
-| `ErrPermanent` | 500 Internal Server Error | いいえ | 内部不変条件の違反、未処理の状態。 |
-| `ErrSecurity` | 403 Forbidden | いいえ | 認証失敗、ケイパビリティ不一致 — クライアントへは決して返却しません。 |
-| `ErrClient` | 400 Bad Request | いいえ | 不正な入力形式、バリデーション失敗。 |
-| `ErrUpstream` | 502 Bad Gateway | はい | 下流サービスのエラー、アップストリームのタイムアウト。 |
-
-アクセサ:
-
-```verum
 implement WeftErrorCategory {
-    public fn default_status(&self) -> StatusCode
-    public fn is_retryable(&self) -> Bool
+    public fn default_status(&self) -> StatusCode;
+    public fn is_retryable(&self) -> Bool;
 }
 ```
 
-この分類体系はミドルウェアの振る舞いを直接駆動します。
+| バリアント | デフォルトステータス | リトライ可能 | 発生状況 |
+| --- | --- | :---: | --- |
+| `ErrTransient` | `503 Service Unavailable` | はい | キャパシティ枯渇、タイムアウト、一時的なネットワーク瞬断 |
+| `ErrPermanent` | `500 Internal Server Error` | いいえ | 内部不変条件の違反、未処理の状態 |
+| `ErrSecurity` | `403 Forbidden` | いいえ | 認証または認可の失敗 — 内部詳細を決してエコーしない |
+| `ErrClient` | `400 Bad Request` | いいえ | 不正なクライアント入力またはバリデーション失敗 |
+| `ErrUpstream` | `502 Bad Gateway` | はい | 下流サービスのエラーまたはアップストリームのトランスポート失敗 |
 
-- `RetryLayer` は内部サービスのエラーに対して `category()` を読み取ります。リトライされるのは `Transient` と `Upstream` のみです。`Client` エラー（400）をリトライするのはキャパシティの無意味な浪費です。
-- `CircuitBreakerLayer` はブレーカの失敗率に対して `Transient` と `Upstream` のみをカウントします。`Client` エラーを1000回連続で発生させるハンドラがあっても、ブレーカはトリップしません。
-- `TracingLayer` と `MetricsLayer` は、`Client` エラー（想定内）の詳細度を落とし、`Permanent` エラー（常に関心対象）を強調することができます。
+ミドルウェアレイヤーは `category()` を直接検査します：
 
-## `WeftError` — フレームワーク内部失敗の基本エラー {#wefterror-base-error-for-framework-internal-failures}
+- `RetryLayer` は `category().is_retryable()` が `true` であるエラー（`ErrTransient`、`ErrUpstream`）のみをリトライし、`400` クライアントエラーでの無駄なリトライを回避します。
+- `CircuitBreakerLayer` はリトライ可能なエラー（`ErrTransient`、`ErrUpstream`）および HTTP `502`/`503`/`504` レスポンスのみをブレーカのトリップ条件にカウントします。
+
+## `WeftError` — フレームワークエラー {#wefterror-framework-errors}
 
 ```verum
 public type WeftError is
@@ -97,32 +79,19 @@ public type WeftError is
     | Overloaded
     | UpstreamIo(Text)
     | Internal(Text);
-```
 
-各バリアントは以下の要素を持ちます。
-
-- 5つの `WeftErrorCategory` 値のいずれかにマッピングされる `category()`（例: `Timeout` は `ErrTransient`、`Internal` は `ErrPermanent`）。
-- 特定の `StatusCode` を返す `status()`（例: `Timeout` は 504、`Overloaded` は 503）。
-- レスポンスボディに出力しても安全なメッセージである `public_message()`。内部エラーは意図的に開発者側の理由を公開メッセージに**含めません**。
-- `status()` と `public_message()` をクライアントへ送出する `IntoResponse` 実装。
-
-```verum
 implement WeftError {
     public fn category(&self) -> WeftErrorCategory;
     public fn status(&self) -> StatusCode;
     public fn public_message(&self) -> Text;
 }
-
-implement IntoResponse for WeftError {
-    fn into_response(self) -> Response {
-        let status = self.status();
-        let msg = self.public_message();
-        resp_with_body_text(resp_status(status), msg)
-    }
-}
 ```
 
-## `ExtractRejection` — 型付きエクストラクタエラー {#extractrejection-typed-extractor-errors}
+- `Timeout` は `ErrTransient` / HTTP `504` にマップされます。
+- `Overloaded` は `ErrTransient` / HTTP `503` にマップされます。
+- `Internal(detail)` は `ErrPermanent` / HTTP `500` にマップされ、内部診断情報がクライアントへ漏洩しないよう `public_message()` から意図的に `detail` を省略します。
+
+## `ExtractRejection` — 型付きエクストラクタの失敗 {#extractrejection-typed-extractor-failures}
 
 ```verum
 public type ExtractRejection is
@@ -134,86 +103,61 @@ public type ExtractRejection is
     | MissingContext(Text);
 ```
 
-すべてのエクストラクタの `Rejection` は、`ExtractRejection` 直接、または `IntoResponse` を実装する別の型になります。デフォルトのマッピングは以下のとおりです。
-
-- `PayloadTooLarge` -> 413
-- それ以外すべて -> 400
-
-`public_message()` は構造化された詳細情報を人間が読めるメッセージに整形します（例: ``parameter `id` = `abc` is not a valid integer``）。
+`ExtractRejection` は `PayloadTooLarge` を HTTP `413` に、その他のすべてのバリアントを HTTP `400` にマップし、`public_message()` を通じて構造化された詳細を整形します。
 
 ## アプリケーションエラーのパターン {#application-error-pattern}
 
-典型的なアプリケーションは、フレームワークのエラーの上に独自の分類体系を定義します。
+`core.net.weft.response_ext` ビルダー（`resp_not_found`、`resp_bad_request`、`resp_internal_error`、`resp_status`、`resp_with_body_text`）を用いて `IntoResponse` を実装するドメインエラーを定義します：
 
 ```verum
+mount core.net.http.{Response, StatusCode};
+mount core.net.weft.error.{IntoResponse};
+mount core.net.weft.response_ext.{
+    resp_not_found, resp_bad_request, resp_internal_error,
+    resp_status, resp_with_body_text,
+};
+
 type ApiError is
     | NotFound(Text)
-    | ValidationError(List<FieldError>)
+    | ValidationError(Text)
     | InternalError(Text)
     | Unauthorized;
 
 implement IntoResponse for ApiError {
     fn into_response(self) -> Response {
         match self {
-            NotFound(what) =>
-                Response.not_found(f"{what} not found"),
-            ValidationError(errors) =>
-                Response.bad_request(Json { inner: errors }),
-            InternalError(msg) => {
-                // ログへ: 完全な詳細情報。
-                Logger.error(f"internal: {msg}");
-                // クライアントへ: 最小限の情報。
-                Response.internal_server_error("internal error")
-            },
-            Unauthorized =>
-                Response.unauthorized(),
+            ApiError.NotFound(what) =>
+                resp_with_body_text(resp_not_found(), f"{what} not found"),
+            ApiError.ValidationError(reason) =>
+                resp_with_body_text(resp_bad_request(), reason),
+            ApiError.InternalError(_detail) =>
+                // `_detail` は内部でログ出力し、クライアントには汎用ボディを返す。
+                resp_with_body_text(resp_internal_error(), "internal error"),
+            ApiError.Unauthorized =>
+                resp_status(StatusCode.unauthorized()),
         }
     }
 }
 ```
 
-ハンドラは `Result<T, ApiError>` を返します。コンパイラはすべてのパスが `Ok(T)`（`T` を介して `IntoResponse` を実装）または `Err(ApiError)`（上記の実装を介して `IntoResponse` を実装）のいずれかを返すことを検査します。レンダリングされないパスは存在しません。
+`TimeoutLayer` がカスタム `IntoResponse` エラーをレンダリングしつつ `WeftError` バリアントをどのように保持するかについては、[リクエストデッドライン](/ja/docs/stdlib/net/weft/service#set-a-request-deadline)を参照してください。
 
-## エラーチェーンと発生源 {#error-chains-and-source}
+## エラー経路のクリーンアップ用 `errdefer` {#errdefer-for-error-path-cleanup}
 
-今後の拡張で、`Error` が第一級のプロトコルとして追加される予定です。
-
-```verum
-public type Error is protocol {
-    fn message(&self) -> Text;
-    fn source(&self) -> Maybe<&dyn Error>;
-    fn backtrace(&self) -> Maybe<Backtrace>;
-    fn category(&self) -> ErrorCategory;
-};
-```
-
-`source()` は `HandlerError -> RepositoryError -> DbError -> IoError` といったチェーンを提供します。ロギングミドルウェアはチェーン全体を展開して構造化 JSON レコードに出力し、クライアントには最上位の `public_message()` のみが見えます。
-
-リクエストデッドラインレイヤーはハンドラの `WeftError` バリアントとペイロードを保持します。カスタムエラーに対しては `IntoResponse.into_route_result` を呼び出します。デフォルト実装は、HTTP ステータスを含め `into_response` が生成したレスポンスを返します。期限切れのリクエストは `WeftError.Timeout` を生成します。[リクエストデッドライン](./service#set-a-request-deadline)
-
-## `errdefer` — エラーパスのクリーンアップ {#errdefer-error-path-cleanup}
-
-Verum の `errdefer` は、関数が `Err` を返したときにのみ実行されるブロックを登録します。
+関数が `Result.Err(...)` で終了したときにのみリソースのクリーンアップを実行するには、Verum の `errdefer` を使用します：
 
 ```verum
-async fn acquire_and_process(pool: &Pool) -> Result<Data, E> {
+async fn acquire_and_process(pool: &Pool) -> Result<Data, PoolError> {
     let conn = pool.acquire().await?;
-    errdefer { pool.release(conn); }     // エラー時のみのクリーンアップ
+    errdefer { pool.release(conn); }
     let data = conn.query().await?;
-    pool.release(conn);                   // 正常パス
-    Ok(data)
+    pool.release(conn);
+    Result.Ok(data)
 }
 ```
 
-Weft はこれをホットパス（バッファ取得 -> errdefer 解放 -> 使用 -> 成功時に解放）で使用しています。`try-finally` のような定型コードは不要です。
+## 関連項目 {#see-also}
 
-## ステータス {#status}
-
-- **実装**: `WeftError` について完了。`source()` および `backtrace()` を備えた第一級 `Error` プロトコルは未実装。
-- **適合性**: `error_shape` テストが合格。
-
-## 関連ドキュメント {#related-documentation}
-
-- [Service / Layer / ServiceBuilder](./service) — レイヤー合成を通じたエラーの伝播。
-- [ハンドラとエクストラクタ](./handler) — `ExtractRejection` は型付きのエクストラクタエラーです。
-- [バックプレッシャ](./backpressure) — `category().is_retryable()` を使用します。
+- [Service / Layer / ServiceBuilder](/ja/docs/stdlib/net/weft/service) — レイヤーをまたぐエラー伝播および `TimeoutLayer`。
+- [Handler と FromRequest エクストラクタ](/ja/docs/stdlib/net/weft/handler) — `ExtractRejection` および `JsonExtractError`。
+- [バックプレッシャーとロードシェディング](/ja/docs/stdlib/net/weft/backpressure) — `WeftError.Overloaded` および `category().is_retryable()`。

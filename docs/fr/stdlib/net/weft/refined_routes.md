@@ -1,59 +1,135 @@
 ---
 sidebar_position: 7
 title: Validation des paramètres de chemin
-description: Vérifiez les paramètres de chemin entiers et textuels dans les requêtes Weft et renvoyez une réponse HTTP 400 lorsqu’une valeur échoue à la validation.
+description: "Extraction de paramètres de chemin entiers et textuels vérifiée par prédicat avec PathRefinement<T>, fabriques de règles intégrées et rejets HTTP 400 automatiques."
+status: unverified
+status_detail: "PathRefinement<T>, les fabriques de règles et refined_path_int/refined_path_text sont implémentés dans core.net.weft.refined_routes ; aucune ligne de conformité dédiée par sous-module n'existe dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "c2b2a858cfc1b3e9"
+canonicalSha256: "45993a57caf8b91a"
 slug: "/fr/docs/stdlib/net/weft/refined_routes"
 ---
 
 # `core.net.weft.refined_routes` {#core-net-weft-refinedroutes}
 
-Un gestionnaire peut valider un segment d’URL capturé avec `refined_path_int` ou `refined_path_text`. Les deux fonctions lisent un paramètre nommé depuis `WeftRequest` et renvoient un `Result<T, ExtractRejection>`. Le routeur renseigne ces paramètres lorsqu’il fait correspondre le chemin de la requête.
+`core.net.weft.refined_routes` valide les segments de chemin d’URL capturés
+depuis `WeftRequest` par rapport à des prédicats typés avant l’exécution du
+code métier. Tous les éléments publics sont réexportés depuis le module chapeau
+`core.net.weft`.
 
-Tous les éléments publics de `core.net.weft.refined_routes` sont également réexportés depuis le module chapeau `core.net.weft`.
-
-## Règles sur les entiers et le texte {#integer-and-text-rules}
+## Fabriques de règles intégrées {#built-in-rule-factories}
 
 | Fabrique | Signature | Valeurs acceptées |
 | --- | --- | --- |
-| `int_between` | `int_between(name: Text, min: Int, max: Int) -> PathRefinement<Int>` | Entiers décimaux signés compris entre `min` et `max`, bornes incluses. |
-| `text_one_of` | `text_one_of(name: Text, allowed: List<Text>) -> PathRefinement<Text>` | Correspondances exactes dans la `List<Text>` fournie, y compris le texte Unicode. |
-| `slug` | `slug(name: Text) -> PathRefinement<Text>` | De 1 à 64 lettres ASCII, chiffres ou tirets (`[0-9a-zA-Z-]`). |
+| `int_between` | `int_between(name: Text, min: Int, max: Int) -> PathRefinement<Int>` | Entiers décimaux signés `min <= n <= max` (bornes incluses) |
+| `text_one_of` | `text_one_of(name: Text, allowed: List<Text>) -> PathRefinement<Text>` | Membre exact de `allowed` (y compris texte Unicode) |
+| `slug` | `slug(name: Text) -> PathRefinement<Text>` | De 1 à 64 lettres ASCII, chiffres ou tirets (`[0-9a-zA-Z-]`) |
 
-Utilisez `refined_path_int(&req, &rule)` pour obtenir un `Int`. Utilisez `refined_path_text(&req, &rule)` pour obtenir un `Text` possédé. Chaque extracteur lit la requête via une référence partagée.
+## Fonctions d’extraction {#extraction-functions}
 
 ```verum
-mount core.net.weft.error.{ExtractRejection};
-mount core.net.weft.handler.{WeftRequest};
-mount core.net.weft.refined_routes.{int_between, refined_path_int, slug, refined_path_text};
+public fn refined_path_int(
+    req: &WeftRequest,
+    rule: &PathRefinement<Int>,
+) -> Result<Int, ExtractRejection>;
 
-fn user_id(req: &WeftRequest) -> Result<Int, ExtractRejection> {
-    let rule = int_between("id", 2, 4);
-    refined_path_int(req, &rule)
-}
-
-fn article_slug(req: &WeftRequest) -> Result<Text, ExtractRejection> {
-    let rule = slug("slug");
-    refined_path_text(req, &rule)
-}
+public fn refined_path_text(
+    req: &WeftRequest,
+    rule: &PathRefinement<Text>,
+) -> Result<Text, ExtractRejection>;
 ```
 
-Pour une capture nommée `id`, `02` renvoie `Result.Ok(2)`. Une capture absente renvoie `ExtractRejection.MissingParam(name)`. Une syntaxe entière invalide ou une valeur qui échoue au prédicat renvoie `ExtractRejection.InvalidParam { name, value, expected }`. Les deux rejets implémentent `IntoResponse` et produisent un statut HTTP 400. L’erreur conserve l’orthographe d’origine du segment, de sorte que `0005` apparaît tel quel (`0005`) dans le message retourné par `public_message()`.
+Les deux extracteurs empruntent `&WeftRequest` et `&PathRefinement<T>` :
+
+- Pour une capture entière telle que `02`, `refined_path_int` analyse le texte
+  décimal et vérifie le prédicat, en retournant `Result.Ok(2)`.
+- Une capture manquante retourne `ExtractRejection.MissingParam(name)`.
+- Une syntaxe non entière ou un prédicat en échec retourne
+  `ExtractRejection.InvalidParam { name, value, expected }`, en préservant
+  l’orthographe d’origine du segment d’URL (par exemple `0005` dans
+  `public_message()`).
+- `ExtractRejection` implémente `IntoResponse` et rend les deux variantes
+  d’échec en HTTP `400 Bad Request`.
 
 ## Prédicats personnalisés {#custom-predicates}
 
-`PathRefinement.new(name: Text, expected: Text, check: fn(T) -> Bool)` stocke un prédicat de type `fn(T) -> Bool`. L’extracteur transmet au prédicat une valeur possédée. Un prédicat textuel peut conserver ce texte, et une extraction réussie renvoie l’orthographe d’origine. Fournissez une courte description `expected` pour le message d’erreur public.
+Définissez des règles de chemin spécifiques au domaine avec
+`PathRefinement.new(name, expected, check)` :
 
 ```verum
 mount core.net.weft.refined_routes.{PathRefinement};
 
-fn even(n: Int) -> Bool { n % 2 == 0 }
+fn is_even_positive(n: Int) -> Bool {
+    n > 0 && (n % 2 == 0)
+}
 
-fn even_id() -> PathRefinement<Int> {
-    PathRefinement.new("id", "even integer", even)
+fn even_bucket_rule() -> PathRefinement<Int> {
+    PathRefinement.new("bucket", "positive even integer", is_even_positive)
 }
 ```
 
-Consultez le [routeur](./router) pour la correspondance des chemins et la [référence des gestionnaires](./handler) pour les extracteurs ordinaires de chemin et de requête.
+L’extracteur passe un `T` possédé à `check: fn(T) -> Bool` et retourne
+l’orthographe d’origine pour les captures textuelles acceptées. Gardez
+`expected` concis et sûr pour le client car il apparaît dans
+`ExtractRejection.public_message()`.
+
+## Exemple complet de serveur {#worked-server-example}
+
+Cet exemple complet enregistre une route paramétrée sur `Router`, valide à la
+fois `:version` et `:slug` à l’intérieur d’un `Handler`, convertit tout
+`ExtractRejection` en une réponse HTTP 400 et lie le serveur avec `WeftApp` :
+
+```verum
+mount core.net.http.{Method, Response};
+mount core.net.weft.app.{WeftApp};
+mount core.net.weft.error.{IntoResponse, WeftError};
+mount core.net.weft.handler.{Handler, WeftRequest};
+mount core.net.weft.refined_routes.{
+    int_between, text_one_of, slug,
+    refined_path_int, refined_path_text,
+};
+mount core.net.weft.response_ext.{resp_json};
+mount core.net.weft.router.{Router};
+
+type ArticleHandler is ();
+
+implement Handler for ArticleHandler {
+    type Error = WeftError;
+
+    async fn handle(&self, req: WeftRequest) -> Result<Response, WeftError> {
+        let ver_rule = text_one_of("version", ["v1", "v2"]);
+        let id_rule = int_between("org_id", 1, 1_000_000);
+        let slug_rule = slug("slug");
+
+        let version = match refined_path_text(&req, &ver_rule) {
+            Result.Ok(v)    => v,
+            Result.Err(rej) => return Result.Ok(rej.into_response()),
+        };
+        let org_id = match refined_path_int(&req, &id_rule) {
+            Result.Ok(id)   => id,
+            Result.Err(rej) => return Result.Ok(rej.into_response()),
+        };
+        let article_slug = match refined_path_text(&req, &slug_rule) {
+            Result.Ok(s)    => s,
+            Result.Err(rej) => return Result.Ok(rej.into_response()),
+        };
+
+        let body = f"{{\"version\":\"{version}\",\"org\":{org_id},\"slug\":\"{article_slug}\"}}";
+        Result.Ok(resp_json(body))
+    }
+}
+
+async fn run_article_server() -> Result<(), Text> {
+    let router = Router.new()
+        .route("/api/:version/orgs/:org_id/articles/:slug", Method.Get, ArticleHandler);
+
+    let server = WeftApp.new(router).bind("127.0.0.1:8080")?;
+    server.serve().await
+}
+```
+
+## Voir aussi {#see-also}
+
+- [Router](./router) — syntaxe de motifs de chemin (`:param`, `*wildcard`) et précédence de correspondance.
+- [Extracteurs Handler et FromRequest](./handler) — `path_text`, `path_int`, `query_*` et `Json<T>`.
+- [Modèle d'erreurs](./error) — `ExtractRejection` et `IntoResponse`.

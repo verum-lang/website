@@ -1,59 +1,121 @@
 ---
 sidebar_position: 7
 title: "Валідація параметрів шляху"
-description: "Перевіряйте цілочисельні й текстові параметри шляху в запитах Weft та повертайте відповідь HTTP 400 у разі помилки валідації."
+description: "Перевіряйте цілочисельні й текстові параметри шляху за предикатами за допомогою PathRefinement<T>, вбудованих фабрик правил та автоматичних відмов HTTP 400."
+status: unverified
+status_detail: "PathRefinement<T>, фабрики правил і refined_path_int/refined_path_text реалізовано в core.net.weft.refined_routes; окремого рядка відповідності для підмодуля в INVENTORY.md наразі немає."
 locale: "uk"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "c2b2a858cfc1b3e9"
+canonicalSha256: "45993a57caf8b91a"
 slug: "/uk/docs/stdlib/net/weft/refined_routes"
 ---
 
 # `core.net.weft.refined_routes` {#core-net-weft-refinedroutes}
 
-Обробник може перевірити захоплений сегмент URL за допомогою `refined_path_int` або `refined_path_text`. Обидві функції зчитують іменований параметр із `WeftRequest` і повертають `Result<T, ExtractRejection>`. Маршрутизатор заповнює ці параметри під час зіставлення шляху запиту.
+`core.net.weft.refined_routes` перевіряє захоплені сегменти URL-шляху з `WeftRequest` за типізованими предикатами до того, як виконається доменний код. Усі публічні елементи реекспортуються з парасолькового модуля `core.net.weft`.
 
-Усі публічні елементи `core.net.weft.refined_routes` також реекспортуються з парасолькового модуля `core.net.weft`.
-
-## Правила для цілих чисел і тексту {#integer-and-text-rules}
+## Вбудовані фабрики правил {#built-in-rule-factories}
 
 | Фабрика | Сигнатура | Допустимі значення |
 | --- | --- | --- |
-| `int_between` | `int_between(name: Text, min: Int, max: Int) -> PathRefinement<Int>` | Десяткові цілі числа зі знаком між `min` і `max`, включно з обома межами. |
-| `text_one_of` | `text_one_of(name: Text, allowed: List<Text>) -> PathRefinement<Text>` | Точні збіги в переданому `List<Text>`, включно з текстом Unicode. |
-| `slug` | `slug(name: Text) -> PathRefinement<Text>` | Від 1 до 64 ASCII-літер, цифр або дефісів (`[0-9a-zA-Z-]`). |
+| `int_between` | `int_between(name: Text, min: Int, max: Int) -> PathRefinement<Int>` | Десяткові цілі числа зі знаком `min <= n <= max` (включно) |
+| `text_one_of` | `text_one_of(name: Text, allowed: List<Text>) -> PathRefinement<Text>` | Точний елемент із `allowed` (включно з текстом Unicode) |
+| `slug` | `slug(name: Text) -> PathRefinement<Text>` | Від 1 до 64 ASCII-літер, цифр або дефісів (`[0-9a-zA-Z-]`) |
 
-Використовуйте `refined_path_int(&req, &rule)` для отримання `Int`. Використовуйте `refined_path_text(&req, &rule)` для отримання власного `Text`. Кожен екстрактор читає запит через спільне посилання.
+## Функції вилучення {#extraction-functions}
 
 ```verum
-mount core.net.weft.error.{ExtractRejection};
-mount core.net.weft.handler.{WeftRequest};
-mount core.net.weft.refined_routes.{int_between, refined_path_int, slug, refined_path_text};
+public fn refined_path_int(
+    req: &WeftRequest,
+    rule: &PathRefinement<Int>,
+) -> Result<Int, ExtractRejection>;
 
-fn user_id(req: &WeftRequest) -> Result<Int, ExtractRejection> {
-    let rule = int_between("id", 2, 4);
-    refined_path_int(req, &rule)
-}
-
-fn article_slug(req: &WeftRequest) -> Result<Text, ExtractRejection> {
-    let rule = slug("slug");
-    refined_path_text(req, &rule)
-}
+public fn refined_path_text(
+    req: &WeftRequest,
+    rule: &PathRefinement<Text>,
+) -> Result<Text, ExtractRejection>;
 ```
 
-Для захоплення з назвою `id` значення `02` повертає `Result.Ok(2)`. Відсутнє захоплення повертає `ExtractRejection.MissingParam(name)`. Некоректний синтаксис цілого числа та значення, що не задовольняють предикат, повертають `ExtractRejection.InvalidParam { name, value, expected }`. Обидві відмови реалізують `IntoResponse` і формують статус HTTP 400. Помилка зберігає початкове написання сегмента, тому `0005` відображається як `0005` у повідомленні, яке повертає `public_message()`.
+Обидва екстрактори позичають `&WeftRequest` і `&PathRefinement<T>`:
 
-## Користувацькі предикати {#custom-predicates}
+- Для цілочислового захоплення на кшталт `02` функція `refined_path_int` розбирає десятковий текст і перевіряє предикат, повертаючи `Result.Ok(2)`.
+- Відсутнє захоплення повертає `ExtractRejection.MissingParam(name)`.
+- Нецілочисловий синтаксис або провалений предикат повертає `ExtractRejection.InvalidParam { name, value, expected }`, зберігаючи вихідне написання сегмента URL (наприклад, `0005` у `public_message()`).
+- `ExtractRejection` реалізує `IntoResponse` і формує з обох варіантів відмови відповідь HTTP `400 Bad Request`.
 
-`PathRefinement.new(name: Text, expected: Text, check: fn(T) -> Bool)` зберігає предикат типу `fn(T) -> Bool`. Екстрактор передає предикату власне значення. Текстовий предикат може зберегти цей текст, а успішне видобування повертає початкове написання. Надайте короткий опис `expected` для публічного повідомлення про помилку.
+## Власні предикати {#custom-predicates}
+
+Визначайте доменно-специфічні правила шляху через `PathRefinement.new(name, expected, check)`:
 
 ```verum
 mount core.net.weft.refined_routes.{PathRefinement};
 
-fn even(n: Int) -> Bool { n % 2 == 0 }
+fn is_even_positive(n: Int) -> Bool {
+    n > 0 && (n % 2 == 0)
+}
 
-fn even_id() -> PathRefinement<Int> {
-    PathRefinement.new("id", "even integer", even)
+fn even_bucket_rule() -> PathRefinement<Int> {
+    PathRefinement.new("bucket", "positive even integer", is_even_positive)
 }
 ```
 
-Дивіться [маршрутизатор](./router) щодо зіставлення шляхів та [довідник обробників](./handler) щодо звичайних екстракторів шляху й параметрів запиту.
+Екстрактор передає власне значення `T` до `check: fn(T) -> Bool` і повертає вихідне написання для прийнятих текстових захоплень. Тримайте `expected` лаконічним і безпечним для клієнта, оскільки він з’являється в `ExtractRejection.public_message()`.
+
+## Розгорнутий приклад сервера {#worked-server-example}
+
+Цей повний приклад реєструє параметризований маршрут у `Router`, валідує як `:version`, так і `:slug` усередині `Handler`, перетворює будь-який `ExtractRejection` на відповідь HTTP 400 і прив’язує сервер за допомогою `WeftApp`:
+
+```verum
+mount core.net.http.{Method, Response};
+mount core.net.weft.app.{WeftApp};
+mount core.net.weft.error.{IntoResponse, WeftError};
+mount core.net.weft.handler.{Handler, WeftRequest};
+mount core.net.weft.refined_routes.{
+    int_between, text_one_of, slug,
+    refined_path_int, refined_path_text,
+};
+mount core.net.weft.response_ext.{resp_json};
+mount core.net.weft.router.{Router};
+
+type ArticleHandler is ();
+
+implement Handler for ArticleHandler {
+    type Error = WeftError;
+
+    async fn handle(&self, req: WeftRequest) -> Result<Response, WeftError> {
+        let ver_rule = text_one_of("version", ["v1", "v2"]);
+        let id_rule = int_between("org_id", 1, 1_000_000);
+        let slug_rule = slug("slug");
+
+        let version = match refined_path_text(&req, &ver_rule) {
+            Result.Ok(v)    => v,
+            Result.Err(rej) => return Result.Ok(rej.into_response()),
+        };
+        let org_id = match refined_path_int(&req, &id_rule) {
+            Result.Ok(id)   => id,
+            Result.Err(rej) => return Result.Ok(rej.into_response()),
+        };
+        let article_slug = match refined_path_text(&req, &slug_rule) {
+            Result.Ok(s)    => s,
+            Result.Err(rej) => return Result.Ok(rej.into_response()),
+        };
+
+        let body = f"{{\"version\":\"{version}\",\"org\":{org_id},\"slug\":\"{article_slug}\"}}";
+        Result.Ok(resp_json(body))
+    }
+}
+
+async fn run_article_server() -> Result<(), Text> {
+    let router = Router.new()
+        .route("/api/:version/orgs/:org_id/articles/:slug", Method.Get, ArticleHandler);
+
+    let server = WeftApp.new(router).bind("127.0.0.1:8080")?;
+    server.serve().await
+}
+```
+
+## Див. також {#see-also}
+
+- [Маршрутизатор](./router) — синтаксис шаблонів шляхів (`:param`, `*wildcard`) і пріоритет зіставлення.
+- [Екстрактори Handler та FromRequest](./handler) — `path_text`, `path_int`, `query_*` та `Json<T>`.
+- [Модель помилок](./error) — `ExtractRejection` та `IntoResponse`.

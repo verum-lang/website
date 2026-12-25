@@ -103,7 +103,7 @@ const competingPassages = [
   ['en', 'architecture/incremental-compilation', 'different inputs and validity conditions'],
   ['fr', 'architecture/incremental-compilation', 'des conditions de validité distinctes'],
   ['es', 'verification/quantitative-types', 'un único sistema de tipos'],
-  ['de', 'stdlib/tracing', 'erhält seine eigene'],
+  ['de', 'stdlib/tracing', 'erfordern daher eine aktive'],
 ];
 
 for (const [language, slug, passage] of competingPassages) {

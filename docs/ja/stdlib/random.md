@@ -1,96 +1,227 @@
 ---
 sidebar_position: 9
-title: random — 暗号学的安全 vs 決定論的
-description: 1 つの名前のもとに 2 種類の乱数生成器を用意し、mount 行で意図的に 1 度だけ選択できるようにします。
+title: "random — 暗号学的安全 vs 決定論的"
+description: "暗号学的に安全な OS エントロピー（core.random.secure）と、再現可能な関数的・状態付き PRNG および確率分布（core.random.deterministic）をマウントパスで明確に分離します。"
 status: partial
 locale: "ja"
 canonicalId: "stdlib/random"
-canonicalSha256: "5f83fa07291c77af"
+canonicalSha256: "ee14057713d01aa9"
 slug: "/ja/docs/stdlib/random"
 ---
 
-# `core.random` — 保証内容によって分離された乱数機能 {#core-random-randomness-split-by-the-guarantee-it-carries}
+# `core.random` — 暗号学的乱数と決定論的乱数 {#core-random-cryptographic-and-deterministic-randomness}
 
-ここには 2 種類の乱数生成器が存在し、誤った方を選ぶと静かで完全な失敗につながります。テストでもデバッガでも、出力は同じようにランダムに見えるためです。これらは 1 つの名前のもとに並べて配置されており、`mount` 行で意図的に 1 度だけ選択するようになっています。
+`core.random` は **Ring 1.5（byte-primitive）** に位置し、意図的に**ルート再エクスポートを持たない** 2 つのサブモジュールへ乱数機能を分割しています。これにより、すべての呼び出し元が `mount` 行で安全性保証を明示的に宣言することが強制されます。
 
-| モジュール | 保証 | 用途 |
-|---|---|---|
-| `core.random.secure` | 過去の出力をどれだけ見た攻撃者に対しても予測不可能 | 秘密に関わるあらゆる生成：鍵、ナンス、IV、ソルト、セッショントークン、鍵共有のブラインド値、リセットトークン |
-| `core.random.deterministic` | 1 つのシードからストリーム全体を厳密に再現可能 | モンテカルロ法、シミュレーション、プロパティテスト、シャッフル、テンソル初期化 |
+| モジュール | 保証 | シード指定 / 再現性 | 失敗モード | 用途 |
+| --- | --- | --- | --- | --- |
+| `core.random.secure` | 過去の出力を任意の数だけ観測した攻撃者に対しても予測不可能（OS CSPRNG）。 | 不可 | フェイルクローズ：OS エントロピー取得に失敗するとプロセスを終了（PRNG へのフォールバックは決して行わない）。 | 鍵、ナンス、IV、ソルト、セッショントークン、鍵共有ブラインド値、パスワードリセットトークン。 |
+| `core.random.deterministic` | 明示的な `UInt64` シードからの厳密なストリーム再現。並列タスク向けの関数的分割可能鍵。 | 可 | 純粋計算（無効な分布パラメータに対するアサーション）。 | モンテカルロシミュレーション、プロパティテスト、ゲーム、シャッフル、再現可能な数値サンプリング。 |
 
-## 選択のルール {#the-choice-rule}
+:::warning{title="選択のルール"}
+攻撃者に予測されてはならない出力には `core.random.secure` を使用してください。シードから実行を再現できなければならない場合は `core.random.deterministic` を使用してください。`XorShift128` や `PCG` の出力を数個観測するだけで内部状態が露出するため、鍵、ナンス、ソルト、またはトークンに `core.random.deterministic` を決して使用しないでください。
+:::
 
-攻撃者に値を予測させてはならない場合は `secure` を使用してください。同じシードから実行を再現できなければならない場合は `deterministic` を使用してください。両方を必要とするものは存在しません — 予測不可能でなければならない乱数は、決して再現可能であってはならないからです。
+## `core.random.secure` — OS CSPRNG {#core-random-secure-operating-system-csprng}
 
-速度は `deterministic` を選ぶ理由にはなりません。プラットフォームの CSPRNG は 1 回のシステムコールをバッファ全体に償却でき、実際のプロトコルが生成する乱数量はハッシュ計算量に比べてはるかに少ないためです。
+`core.random.secure` は `@intrinsic("random_u64")`（およびランタイムの `RandomU64` / `RandomFloat` VBC 命令）を介してプラットフォームの CSPRNG からバイトバッファを直接埋めます。
 
-`deterministic`（PCG、XorShift128+、SplitMix64）の出力をいくつか観測すると内部状態が明らかになります。これこそが秘密情報に一切使えない理由であり、同時に再現可能なシミュレーションに有用である理由そのものです。
+- **Linux:** `EINTR` をリトライする直接 `getrandom(2)` システムコール（libc 不使用）。
+- **macOS:** `libSystem` 経由の `getentropy(3)`。
+- **Windows:** `BCryptGenRandom`（インタープリタ）/ `ProcessPrng`（ネイティブ AOT）。
+- **未サポートターゲット:** 即座にプロセスをアボート（時刻シードやユーザー空間フォールバックは一切行わない）。
 
-## `core.random.secure` {#core-random-secure}
+失敗し得るバイトスライス抽出を必要とする低レベルランタイムコードでは `core.sys.common.random_bytes(buf: &mut [Byte]) -> Result<(), OSError>` を使用します。
 
-`core.random.secure` は、ランタイムの VBC 乱数操作（`@intrinsic("random_u64")` 経由で公開される `RandomU64`、および `RandomFloat`）を通じて OS の CSPRNG からエントロピーを取得します。Tier 0 インタプリタ実行と Tier 1 AOT の双方が、単一の検査済み OS CSPRNG 権限を通じてこれらの取得をローワリングします。
+### セキュア API リファレンス {#secure-api-reference}
 
-- **Linux** → `EINTR` 時に再試行する直接 `getrandom(2)` システムコール（libc 非依存）。
-- **macOS** → `libSystem` 経由の `getentropy(3)`。
-- **Windows** → `BCryptGenRandom`（Tier 0）/ `ProcessPrng`（Tier 1 AOT）。
-- **その他のターゲット** → プロセス異常終了（クロックシードやユーザーランド PRNG へのフォールバックは行いません）。
+| 関数 | シグネチャ | 振る舞い |
+| --- | --- | --- |
+| `fill_secure` | `fn fill_secure(buf: &mut List<Byte>)` | `buf.len()` バイトすべてを新しい OS CSPRNG バイト列でインプレース上書きします。長さゼロのリストは何もしません（`List.with_capacity(n)` だけではなく `List.from_elem(0_u8, n)` を使用してください）。 |
+| `fill_secure_array` | `fn fill_secure_array<const N: Int>(buf: &mut [Byte; N])` | スタック確保された固定長バイト配列を `buf.len()` バイトの CSPRNG バイト列で上書きします。 |
+| `secure_random_bytes` | `fn secure_random_bytes(n: Int) -> List<Byte>` | `n` バイトの新しい CSPRNG バイト列を格納した `List<Byte>` を確保して返します。 |
 
-浮動小数点の乱数取得では、暗号学的に生成された 64 ビット語の上位 53 ビットから `[0.0, 1.0)` の一様な IEEE 754 `Float` を抽出する（`(bits >> 11) * 2^-53`）ため、`[0.0, 1.0)` 内の表現可能なすべての二進有理数値が等確率となり、丸めによって `1.0` が生成されることはありません。範囲スケーリングされた `RandomFloat` 取得では、数値の `Float`/`Int` 境界が検証され（非数値オペランドは型不一致で拒否されます）、インタプリタとネイティブコード生成の双方で浮動小数点レジスタ型が保持されます。
-
-失敗を返し得るバイトスライスへの取得を必要とする低レベルなランタイムやアロケータのコード（`core.mem.init_encoding_keys` におけるヒープポインタ符号化鍵のシード生成など）は、`core.sys.common.random_bytes(buf: &mut [Byte]) -> Result<(), OSError>` を呼び出します。Linux では直接 `getrandom(2)` システムコールを発行し、Windows では `BCryptGenRandom` を呼び出し、macOS では `core.sys.darwin.libsystem.safe_getentropy(buf, len)` を使って 256 バイト単位で取得します。`safe_getentropy` は Tier 0 と Tier 1 AOT の双方で `@intrinsic("sys_getentropy", buf, len)` を経由してディスパッチされ、`0 <= len <= 256` および `len > 0` 時の非ヌル `buf` を検証します。Tier 1 AOT の `verum_sys_getentropy` はターゲットトリプルごとの OS エントロピー（Darwin の `getentropy` + `__error`、Linux の `-EINTR` を再試行する直接インライン `SYS_GETRANDOM` システムコールループ、Windows の `ProcessPrng`、未対応ターゲットでは `-ENOSYS`）を使用し、ゼロ埋めスタブや文書化された OS ABI 以外の libc を一切使いません。
-
-これらの OS CSPRNG はハードウェアエントロピー（x86 の RDRAND、ARM の `arch_get_random_*`、PMU 乱数、物理割り込み）から再シードされ、`NIST SP 800-90B` の乱数ビット生成器要件を満たしています。
-
-### ランダムなバイト列が必要な場合 {#when-you-need-random-bytes}
-
-ほとんどの場合、直接生成する必要はありません。高レベル API が自動的に処理します。
-
-- `X25519.generate_secret_key()` — CSPRNG を使用します。
-- `ml_kem_keygen(variant)` — CSPRNG を使用します。
-- `ml_dsa_sign(...)` — ヘッジ付き署名（hedged signing）のために CSPRNG を使用します。
-
-カスタムプロトコル用のナンス生成など、生のランダムバイト列が直接必要な場合は、`core.random.secure` のヘルパーを使用してください。
+高レベル暗号 API（`X25519.generate_secret_key()`、`ml_kem_keygen`、`ml_dsa_sign`）は内部で CSPRNG から取得します。独自のナンス、ソルト、またはトークンを構築する際は `core.random.secure` を直接呼び出してください。
 
 ```verum
+mount core.collections.List;
 mount core.random.secure.{fill_secure, fill_secure_array, secure_random_bytes};
-mount core.collections.{List};
 
-fn generate_nonce() -> [Byte; 12] {
+fn mint_aead_nonce() -> [Byte; 12] {
     let mut nonce: [Byte; 12] = [0_u8; 12];
-    fill_secure_array<12>(&mut nonce);   // 固定長形式
+    fill_secure_array<12>(&mut nonce);
     nonce
 }
 
-let mut buf: List<Byte> = List.from_elem(0_u8, 32);
-fill_secure(&mut buf);                   // 可変長インプレース形式
-
-let salt: List<Byte> = secure_random_bytes(16); // 新規割り当てを行う便利関数
+fn mint_session_material() -> (List<Byte>, List<Byte>) {
+    let mut key_buf: List<Byte> = List.from_elem(0_u8, 32);
+    fill_secure(&mut key_buf);
+    let salt: List<Byte> = secure_random_bytes(16);
+    (key_buf, salt)
+}
 ```
 
-これら 3 つはいずれも `core.random.secure` 内の自由関数です。長さ `n` のリストを構築するには `List.from_elem(value, n)` を使用してください。`fill_secure` が埋めるのはその長さ分です（`buf.len()` を読み取るため、`with_capacity` で作成した長さゼロのリストは空のまま返ってきます）。
+### ランタイム、ハードウェアエントロピー、およびワイヤエンコーディング保証 {#runtime-hardware-entropy-and-wire-encoding-guarantees}
 
-固定長の鍵やナンスには `fill_secure_array<N>` を使用し、宣言された長さを `N` として渡します。既存のリストを埋めるには `fill_secure` を、安全なランダムバイト列を `n` バイト格納した新しい `List<Byte>` を確保するには `secure_random_bytes(n)` を使用します。OS エントロピーの取得に失敗した場合、いずれの関数も呼び出し元に制御を返す前にプロセスを終了させます。したがって、鍵やナンスの生成器は必要な取得がすべて成功した後にのみ結果を公開します。
+- **ハードウェア支援 OS CSPRNG:** プラットフォームの CSPRNG はハードウェアエントロピー源（x86 の RDRAND、ARM エントロピー命令、および OS 割り込みプール）から再シードされ、NIST SP 800-90B 要件を満たします。
+- **IEEE 754 一様浮動小数点数抽出:** ランタイムの `RandomFloat` 抽出は 53 個の暗号学的ビットから `(bits >> 11) * 2^-53` を計算するため、`[0.0, 1.0)` 内のすべての表現可能な二進小数値が一様に出現し、丸めによって `1.0` が生成されることはありません。範囲スケーリングされた抽出は、インタープリタとネイティブ AOT ローワリングの双方で数値境界を検証します。
+- **フェイルクローズコントラクト:** OS エントロピーを取得できない場合、ランタイムは部分的または脆弱なバイト列を返すのではなく終了します。
+- **`0xFF` エスケープ VBC ワイヤエンベロープ:** `RandomU64` および `RandomFloat` は長さプレフィックス付き `0xFF` エスケープ拡張オペコードエンベロープ内にエンコードされ、実行前に末尾オペランドバイトやレガシーの非エスケープオペコードを拒否します。
 
-### 使用してはならないもの {#what-not-to-use}
+## `core.random.deterministic` — 再現可能な PRNG と確率分布 {#core-random-deterministic-reproducible-prngs-and-distributions}
 
-暗号目的で `core.random.deterministic` やその他のユーザーランド PRNG を**決して使用しないでください**。それらは決定論的で再現可能であり、速度のために最適化されています — シミュレーションやテストには最適ですが、暗号用途では致命的です。
+`core.random.deterministic` は純粋 Verum で実装されており、2 つのスタイルをサポートします。
 
-経験則：**出力が鍵、ナンス、IV、ソルト、または署名用乱数として使われる可能性がある場合はすべて**、`core.random.secure`（または失敗を返し得る低レベルな OS エントロピー取得には `core.sys.common.random_bytes`）から取得しなければなりません。
+1. **関数的分割可能鍵（`RandomKey`）** — 共有可変状態なしで決定論的並列サンプリングを行うために独立したサブ鍵へ分割する JAX スタイルの 128 ビット鍵。
+2. **命令型状態付き生成器（`XorShift128`、`PCG`、`Rng`）** — 逐次ループ向けの可変生成器。
 
-### 失敗は黙殺されない {#failure-is-not-silent}
+*(内部的に、`RandomKey` と `XorShift128` はシード展開と鍵分割のために非公開の SplitMix64 ミキシング関数を使用します。SplitMix64 は内部ヘルパーであり公開型ではありません。)*
 
-安全な乱数の要求は、成功するかプロセスを停止するかのどちらかです。PRNG へのフォールバックや「ベストエフォート」の経路は意図的に存在しません。呼び出し元が安全な乱数を要求するのは、鍵、ナンス、ソルト、またはセッショントークンがそれに依存しているからであり、推測可能な応答は無応答よりも悪い結果をもたらします — 静かに失敗してあらゆるテストを通過し、開発者ではなく攻撃者によって発見されてしまうからです。
+### 生成器と鍵 {#generators-and-keys}
 
-### バイトコードのワイヤエンコーディングと検査付き符号なし演算 {#bytecode-wire-encoding-and-checked-unsigned-arithmetic}
+#### `RandomKey`（関数的 128 ビット鍵） {#randomkey-functional-128-bit-key}
 
-- **`0xFF` エスケープ付きワイヤエンベロープ。** `RandomU64` および `RandomFloat` は長さプレフィックス付きの `0xFF` エスケープ拡張オペコードエンベロープ内にエンコードされ、デコーダはエンベロープ内の余剰オペランドバイトを拒否します。従来のエスケープされていない生 RNG オペコードは移行目的でのみデコード可能であり、再エンコードされるまで実行前に拒否されます。
-- **検査付き符号なし除算および剰余。** VBC インタプリタとネイティブ AOT ローワリングの双方で、符号なし整数除算および剰余（`UDivI` および `UModI`）はインライン整数、ボックス化 64 ビット整数、128 ビット整数にわたってオペランド型を検査します。狭い 64 ビット符号なし整数と 128 ビットオペランドを混在させる場合、64 ビットのビットパターンはゼロ拡張され（符号拡張ではなくビット 63 を保持）、非整数オペランドは型不一致エラーを発生させ、ゼロ除算はクリーンにゼロ除算エラーを送出します。
+| メソッド | シグネチャ | 説明 |
+| --- | --- | --- |
+| `RandomKey.new` | `fn new(seed: UInt64) -> Self` | 64 ビットシードを 128 ビット `RandomKey` に展開します。 |
+| `split` | `fn split(self) -> (RandomKey, RandomKey)` | 2 つの独立したサブ鍵に分割します。サンプリング前に必ず分割し、2 回の抽出に同じ鍵を渡さないでください。 |
+| `split_n` | `fn split_n(self, n: USize) -> List<RandomKey>` | `n` 個の独立したサブ鍵を生成します（並列ワーカーやベクトル化サンプル用）。 |
+| `fold_in` | `fn fold_in(self, data: UInt64) -> RandomKey` | ステップインデックスまたはワーカー ID を決定論的に新しいサブ鍵へ混合します。 |
 
-## `core.random.deterministic` {#core-random-deterministic}
+#### `XorShift128`（状態付き XorShift128+、周期 $2^{128} - 1$） {#xorshift128-stateful-xorshift128-period-2-128-1}
 
-再現可能な生成器（PCG、XorShift128+、SplitMix64）および確率分布（一様分布、正規分布、指数分布）、さらにシャッフルと順列のユーティリティを提供します。純粋な Verum で書かれており、`RandomKey` によってストリームを関数的かつ並列化可能にします。
+| メソッド | シグネチャ | 説明 |
+| --- | --- | --- |
+| `XorShift128.new` | `fn new(seed: UInt64) -> Self` | 64 ビットシードから状態を初期化します。 |
+| `next_u64` | `fn next_u64(&mut self) -> UInt64` | 次の 64 ビット符号なしワード。 |
+| `next_f64` | `fn next_f64(&mut self) -> Float` | `[0.0, 1.0)` 上の一様 `Float`（53 ビット）。 |
+| `next_f32` | `fn next_f32(&mut self) -> Float32` | `[0.0, 1.0)` 上の一様 `Float32`（24 ビット）。 |
+| `next_bounded` | `fn next_bounded(&mut self, bound: UInt64) -> UInt64` | 棄却サンプリングによる `[0, bound)` 上の偏りのない整数（`bound == 0` のときは `0`）。 |
+| `next_bool` | `fn next_bool(&mut self) -> Bool` | 最上位ビットからの一様 `Bool`。 |
+
+#### `PCG`（独立ストリーム付き PCG-XSH-RR 32/64） {#pcg-pcg-xsh-rr-32-64-with-independent-streams}
+
+| メソッド | シグネチャ | 説明 |
+| --- | --- | --- |
+| `PCG.new` | `fn new(seed: UInt64, stream: UInt64) -> Self` | PCG ストリームを初期化します（`inc = (stream << 1) \| 1`）。異なる `stream` ID は同じ `seed` でも統計的に独立した列を生成します。 |
+| `next_u32` | `fn next_u32(&mut self) -> UInt32` | 次の 32 ビット置換出力。 |
+| `next_u64` | `fn next_u64(&mut self) -> UInt64` | 2 回の `next_u32()` 抽出から組み立てられた 64 ビットワード。 |
+| `next_f64` | `fn next_f64(&mut self) -> Float` | `[0.0, 1.0)` 上の一様 `Float`。 |
+
+#### `Rng`（`RandomKey` 上の命令型ラッパー） {#rng-imperative-wrapper-over-randomkey}
+
+`Rng` は `RandomKey` をラップし、抽出ごとに自動的に分割します。
+
+- コンストラクタ：`Rng.new(seed: UInt64) -> Self`、`Rng.from_key(key: RandomKey) -> Self`、`next_key(&mut self) -> RandomKey`。
+- サンプリングメソッド：`uniform_01(&mut self) -> Float`、`uniform(&mut self, low: Float, high: Float) -> Float`、`normal_01(&mut self) -> Float`、`normal(&mut self, mean: Float, std: Float) -> Float`、`exponential(&mut self, rate: Float) -> Float`、`bernoulli(&mut self, p: Float) -> Bool`、`uniform_int(&mut self, bound: UInt64) -> UInt64`、`permutation(&mut self, n: USize) -> List<USize>`、`shuffle<T: Copy>(&mut self, v: &mut List<T>)`。
+
+### 確率分布 {#probability-distributions}
+
+17 個の関数的分布サンプラーはすべて `RandomKey` を消費します。
+
+| 関数 | シグネチャ | 分布と備考 |
+| --- | --- | --- |
+| `uniform_01` | `fn uniform_01(key: RandomKey) -> Float` | `[0.0, 1.0)` 上の連続一様分布。 |
+| `uniform` | `fn uniform(key: RandomKey, low: Float, high: Float) -> Float` | `[low, high)` 上の連続一様分布。 |
+| `uniform_int` | `fn uniform_int(key: RandomKey, bound: UInt64) -> UInt64` | 棄却サンプリングによる `[0, bound)` 上の離散一様分布。 |
+| `uniform_int_range` | `fn uniform_int_range(key: RandomKey, low: Int, high: Int) -> Int` | `[low, high)` 上の離散一様分布。 |
+| `normal_01` | `fn normal_01(key: RandomKey) -> Float` | Box-Muller 変換による標準正規分布 $\mathcal{N}(0, 1)$。 |
+| `normal` | `fn normal(key: RandomKey, mean: Float, std: Float) -> Float` | 正規分布 $\mathcal{N}(\text{mean}, \text{std}^2)$。 |
+| `truncated_normal` | `fn truncated_normal(key: RandomKey, mean: Float, std: Float, low: Float, high: Float, max_attempts: USize) -> Float` | `[low, high]` 上の棄却サンプリング正規分布。`max_attempts` 後は最後の抽出値をクランプ。 |
+| `exponential` | `fn exponential(key: RandomKey, rate: Float) -> Float` | レート $\lambda$（平均 $1/\lambda$）の指数分布。 |
+| `bernoulli` | `fn bernoulli(key: RandomKey, p: Float) -> Bool` | 確率 `p` で `true` を返す単一試行。 |
+| `bernoulli_vec` | `fn bernoulli_vec(key: RandomKey, n: USize, p: Float) -> List<Bool>` | `n` 回の独立ベルヌーイ試行。 |
+| `geometric` | `fn geometric(key: RandomKey, p: Float) -> UInt64` | 最初の成功までの失敗回数。`0.0 < p && p <= 1.0` をアサート。 |
+| `poisson` | `fn poisson(key: RandomKey, lambda: Float) -> UInt64` | Poisson($\lambda$)。$\lambda < 30$ では Knuth アルゴリズム、$\lambda \ge 30$ では正規棄却法。`lambda >= 0.0` をアサート。 |
+| `gamma_sample` | `fn gamma_sample(key: RandomKey, shape: Float, rate: Float) -> Float` | Ahrens-Dieter ($\alpha < 1$) および Marsaglia-Tsang ($\alpha \ge 1$) による Gamma($\alpha, \beta$)。`shape > 0.0 && rate > 0.0` をアサート。`core.math.special.gamma` との衝突を避けるため `gamma_sample` と命名。 |
+| `beta_sample` | `fn beta_sample(key: RandomKey, alpha: Float, beta_param: Float) -> Float` | 2 つの独立なガンマ標本からの `[0, 1]` 上の Beta($\alpha, \beta$)。 |
+| `chi_squared` | `fn chi_squared(key: RandomKey, k: Float) -> Float` | `gamma_sample(key, k / 2.0, 0.5)` による $\chi^2(k)$。 |
+| `student_t` | `fn student_t(key: RandomKey, nu: Float) -> Float` | 自由度 $\nu$ のスチューデントの $t$ 分布。 |
+| `cauchy` | `fn cauchy(key: RandomKey, location: Float, scale: Float) -> Float` | 逆 CDF による Cauchy($x_0, \gamma$)。 |
+
+### シャッフル、順列、およびサンプリング {#shuffling-permutations-and-sampling}
+
+| 関数 | シグネチャ | 振る舞い |
+| --- | --- | --- |
+| `permutation` | `fn permutation(key: RandomKey, n: USize) -> List<USize>` | `0..n` の一様 Fisher-Yates 順列。 |
+| `shuffle_vec` | `fn shuffle_vec<T: Copy>(key: RandomKey, v: &mut List<T>)` | インプレース Fisher-Yates シャッフル。 |
+| `choice` | `fn choice<T: Copy>(key: RandomKey, v: &List<T>) -> T` | `v` からの単一の一様要素抽出。 |
+| `choice_with_replacement` | `fn choice_with_replacement<T: Copy>(key: RandomKey, v: &List<T>, n: USize) -> List<T>` | 重複ありで `n` 個の独立標本を抽出。 |
+| `choice_without_replacement` | `fn choice_without_replacement<T: Copy>(key: RandomKey, v: &List<T>, n: USize) -> List<T>` | `permutation` を介した重複なしの `n` 個の標本抽出。`n <= v.len()` をアサート。 |
+
+### 再現可能なモンテカルロ法の例 {#reproducible-monte-carlo-example}
+
+`RandomKey.fold_in` を使用すると、実行順序や並列性に関わらず各試行に独立したサブ鍵が与えられます。
+
+```verum
+mount core.random.deterministic.{RandomKey, normal, uniform_01};
+
+fn estimate_pi(seed: UInt64, trials: Int) -> Float {
+    let base = RandomKey.new(seed);
+    let mut inside = 0;
+    let mut i = 0;
+    while i < trials {
+        let trial_key = base.fold_in(i as UInt64);
+        let (kx, ky) = trial_key.split();
+        let x = uniform_01(kx);
+        let y = uniform_01(ky);
+        if x * x + y * y <= 1.0 {
+            inside = inside + 1;
+        }
+        i = i + 1;
+    }
+    4.0 * (inside as Float) / (trials as Float)
+}
+
+fn main() {
+    let a = estimate_pi(42_u64, 10_000);
+    let b = estimate_pi(42_u64, 10_000);
+    assert_eq(a, b);  // 実行間でビット単位で同一
+
+    let (k1, k2) = RandomKey.new(7_u64).split();
+    let sample_1 = normal(k1, 100.0, 15.0);
+    let sample_2 = normal(k2, 100.0, 15.0);
+    assert(sample_1 != sample_2);
+}
+```
+
+:::caution{title="RandomKey を決して再利用しないこと"}
+`RandomKey` 値は可変カーソルではなく決定論的シードです。2 回の抽出に同じ鍵を渡す（`uniform_01(key)` と `uniform_01(key)`）と同一の数値が生成されます。常に `split()`、`split_n(n)`、または `fold_in(tag)` で新しいサブ鍵を導出してください。
+:::
+
+### 命令型マルチストリーム `PCG` と `Rng` シャッフル {#imperative-multi-stream-pcg-and-rng-shuffling}
+
+逐次ループや独立したワーカーストリームを記述する場合は、異なる `stream` ID を持つ `PCG` を使用するか、鍵分割を自動的に管理する `Rng` を使用してください。
+
+```verum
+mount core.random.deterministic.{PCG, Rng, choice_without_replacement, RandomKey};
+
+fn imperative_sampling() {
+    // 同じシードから 2 つの独立した PCG ストリームを作成。
+    let mut stream_a = PCG.new(12345_u64, 1_u64);
+    let mut stream_b = PCG.new(12345_u64, 2_u64);
+    assert(stream_a.next_u64() != stream_b.next_u64());
+
+    // 状態付き Rng は抽出ごとに内部の RandomKey を自動的に分割する。
+    let mut rng = Rng.new(99_u64);
+    let mut deck: List<Int> = [1, 2, 3, 4, 5, 6];
+    rng.shuffle(&mut deck);
+
+    let hand = choice_without_replacement(RandomKey.new(99_u64), &deck, 3);
+    assert_eq(hand.len(), 3);
+}
+```
+
+## ステータス {#status}
+
+| ファイル | ステータス | 備考 |
+| --- | --- | --- |
+| `secure.vr` | **undocumented** | `@intrinsic("random_u64")` 上の OS CSPRNG バイト充填ヘルパー。 |
+| `deterministic.vr` | **complete** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — `RandomKey`、`XorShift128`、`PCG`、`Rng`、確率分布、およびシャッフルをカバー。 |
 
 ## 関連項目 {#see-also}
 
-- [`core.subtle`](/ja/docs/stdlib/subtle) — 定数時間比較とゼロ化
-- [`core.hash`](/ja/docs/stdlib/hash) — 保証内容ごとに分類されたダイジェスト
+- [`core.id`](/ja/docs/stdlib/id) — UUID、ULID、NanoID、および Snowflake 識別子生成器。
+- [`core.subtle`](/ja/docs/stdlib/subtle) — 定数時間比較およびシークレットのゼロ化。
+- [`core.hash`](/ja/docs/stdlib/hash) — 暗号学的および非暗号学的ダイジェスト。
+- [`core.math`](/ja/docs/stdlib/math) — 初等関数、定数、およびテンソルサンプリング。

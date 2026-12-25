@@ -4,8 +4,10 @@ title: Recetas de disposición
 description: Patrones comunes de disposición resueltos con TermLayout, FlexLayout y GridLayout.
 locale: "es"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "d3ad7c06087765f5"
+canonicalSha256: "8259931366f80c6f"
 slug: "/es/docs/stdlib/term/guides/layout-guide"
+status: unverified
+status_detail: "Guía de recetas de core.term.layout; core-tests/term/layout/constraint tiene cobertura parcial, mientras que las suites de rect, flex y grid siguen sin verificar."
 ---
 
 # Recetas de disposición {#layout-recipes}

@@ -1,257 +1,183 @@
 ---
 sidebar_position: 1
 title: core.net.tls13 — TLS 1.3
-description: Implémentation en Verum pur des RFC 8446, RFC 8449 et RFC 8879 avec phases de poignée de main typées, transcriptions prouvées par raffinement et invariants de session vérifiés par SMT.
+description: "Implémentation en Verum pur des RFC 8446, RFC 8449 et RFC 8879 avec phases de poignée de main typées, calendrier de clés HKDF linéaire et primitives X25519/Ed25519 en Verum pur."
+status: partial
+status_detail: "Les sous-modules de points de code et de cadrage (alert, cipher_suite, named_group, sig_scheme, version) sont stables sous l’interpréteur ; les suites handshake, extension, record et session restent partielles ou non vérifiées."
 locale: "fr"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "95a4e41f6e6248be"
+canonicalSha256: "89f3d350746504ab"
 slug: "/fr/docs/stdlib/net/tls"
 ---
 
 # `core.net.tls13` — TLS 1.3 {#core-net-tls13-tls-1-3}
 
-Une implémentation de TLS 1.3 en Verum pur qui sous-tend la façade de flux de
-haut niveau [`core.net.tls`](/fr/docs/stdlib/net#tls-transport) (`TlsStream`,
-`TlsConfig` et `SystemCerts` avec chargement de `SSL_CERT_FILE` et des paquets
-CA de la plateforme) grâce à un pipeline entièrement typé et vérifié par
-raffinement. Le module suit ces spécifications :
+`core.net.tls13` est le moteur de protocole TLS 1.3 en Verum pur de Verum (**Anneau 5 — domain** dans `core/rings.toml`). Il sous-tend la façade de flux de haut niveau [`core.net.tls`](/fr/docs/stdlib/net#tls-transport) (`TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor` et `SystemCerts` avec chargement de `SSL_CERT_FILE` et des paquets CA de la plateforme) sans nécessiter de bibliothèques TLS C externes.
+
+## Alignement sur les spécifications {#specification-alignment}
 
 | Spéc. | Titre | Périmètre |
-|-------|-------|-----------|
-| [RFC 8446](https://datatracker.ietf.org/doc/html/rfc8446) | The Transport Layer Security (TLS) Protocol Version 1.3 | Couche d'enregistrement, poignée de main, calendrier de clés, 0-RTT |
-| [RFC 8448](https://datatracker.ietf.org/doc/html/rfc8448) | Example Handshake Traces | Couverture KAT au niveau de l'octet |
-| [RFC 8449](https://datatracker.ietf.org/doc/html/rfc8449) | Record Size Limit | Extension `max_fragment_length` |
-| [RFC 8879](https://datatracker.ietf.org/doc/html/rfc8879) | Certificate Compression | Interopérabilité avec la compression brotli / zstd |
-| [RFC 5869](https://datatracker.ietf.org/doc/html/rfc5869) | HKDF | Primitive du calendrier de clés |
-| [RFC 9147 §4.2](https://datatracker.ietf.org/doc/html/rfc9147) | DTLS 1.3 early-data semantics | Référencé de manière croisée par le 0-RTT QUIC |
+| --- | --- | --- |
+| [RFC 8446](https://datatracker.ietf.org/doc/html/rfc8446) | Transport Layer Security (TLS) Protocol Version 1.3 | Couche d’enregistrement, machines à états de poignée de main, calendrier de clés HKDF, 0-RTT |
+| [RFC 8448](https://datatracker.ietf.org/doc/html/rfc8448) | Example Handshake Traces | Alignement des traces au niveau filaire |
+| [RFC 8449](https://datatracker.ietf.org/doc/html/rfc8449) | Record Size Limit | Extension `record_size_limit` |
+| [RFC 8701](https://datatracker.ietf.org/doc/html/rfc8701) | GREASE | Fonctions auxiliaires de graissage d’extensibilité |
+| [RFC 8879](https://datatracker.ietf.org/doc/html/rfc8879) | TLS Certificate Compression | Extension `compress_certificate` et messages de certificat compressés |
+| [RFC 5869](https://datatracker.ietf.org/doc/html/rfc5869) | HKDF | Primitive de dérivation du calendrier de clés |
 
-La conception de TLS 1.3 en Verum s'écarte délibérément des implémentations
-miroirs du fil sur deux points :
+TLS 1.3 en Verum met l’accent sur deux propriétés structurelles :
 
-1. **Phases de poignée de main typées** — la valeur de session porte son état
-   de poignée de main comme paramètre de type. Passer de `Handshaking` à
-   `Established` est une transition de type, pas une vérification à l'exécution.
-2. **Empreinte de transcription comme paramètre dépendant** — chaque message de
-   poignée de main est indexé par l'empreinte de préfixe à laquelle il doit
-   être ajouté, de sorte que les bogues de discordance de transcription (par ex.
-   de type Lucky-13) deviennent des erreurs de compilation plutôt que des
-   interruptions protocolaires à l'exécution.
+1. **Phases de session et de poignée de main typées** — `TlsClient<Phase>` et `TlsServer<Phase>` portent leur phase de cycle de vie (`Handshaking`, `Established`, `Closed`) au niveau des types, et `ClientSm` / `ServerSm` encodent chaque étape de poignée de main RFC 8446 comme une variante d’état explicite.
+2. **Calendrier de clés étagé et transcription monotone** — `EarlySecret`, `HandshakeSecret`, `MasterSecret` et `TrafficSecret` sont des types distincts consommant des instantanés de `Transcript`, empêchant tout usage abusif de secrets entre étapes.
 
 ## Carte des modules {#module-map}
 
-| Domaine | Module | Types clés |
-|---------|--------|------------|
-| Couche d'enregistrement | `core.net.tls13.record` | `RecordAead`, `ContentType`, `ProtectedRecord` |
-| Calendrier de clés | `core.net.tls13.keyschedule.{derive_secret, schedule}` | `EarlySecret`, `HandshakeSecret`, `MasterSecret` |
-| Pilote de poignée de main | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `HandshakeDriver` |
-| Session typée | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Progress` |
-| Suites cryptographiques | `core.net.tls13.cipher_suite` | `CipherSuite`, `AeadKind`, `HashKind` |
-| Groupes nommés | `core.net.tls13.named_group` | `NamedGroup`, `Curve25519`, `P256`, `P384`, `P521` |
-| Schémas de signature | `core.net.tls13.sig_scheme` | `SignatureScheme`, `default_offer_list` |
-| Extensions | `core.net.tls13.handshake.extension` | `Extension`, SNI, ALPN, KeyShare, EarlyData, … |
-| Alertes | `core.net.tls13.alert` | `Alert`, `AlertLevel`, `AlertDescription` |
-| 0-RTT / reprise | `core.net.tls13.handshake.{early_data, psk, ticket_issuer}` | `EarlyKeys`, `PskIdentity`, `ClientSession` |
-| Auth. post-poignée de main | `core.net.tls13.handshake.post_handshake_auth` | `PostHandshakeAuthExt`, déclencheur CertificateRequest |
-| Anti-rejeu | `core.net.tls13.handshake.zero_rtt_antireplay` | `AntiReplayCache`, filtre de Bloom + registre de frappe |
-| Délestage kTLS | `core.net.tls13.record.ktls` | Couche d'enregistrement délestée dans le noyau Linux 5.x |
+| Domaine | Module | Types et fonctions clés |
+| --- | --- | --- |
+| Couche d’enregistrement | `core.net.tls13.record` | `AeadState`, `ContentType`, `TlsPlaintext`, `Tls13RecordError`, `HandshakeReassembler`, `seal_all` |
+| Calendrier de clés | `core.net.tls13.keyschedule` | `SecretBytes`, `EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`, `TrafficKeys` |
+| Machines à états de poignée de main | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `Tls13ClientConfig`, `ServerConfig`, `Transcript`, `HandshakeMessage` |
+| Sessions typées | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Handshaking`, `Established`, `Closed`, `Progress`, `ServerProgress` |
+| Suites de chiffrement | `core.net.tls13.cipher_suite` | `CipherSuite`, `AeadKind`, `HashKind`, `select_server_suite` |
+| Groupes nommés | `core.net.tls13.named_group` | `NamedGroup` (`X25519`, `Secp256r1`, `Secp384r1`, `Secp521r1`, `X448`, `Ffdhe2048`…) |
+| Schémas de signature | `core.net.tls13.sig_scheme` | `SignatureScheme`, `default_offer_list`, `is_valid_for_certificate_verify` |
+| Extensions | `core.net.tls13.handshake.extension` | `Extension`, `ExtensionContext`, SNI, ALPN, KeyShare, EarlyData, PostHandshakeAuthExt, QUIC TP |
+| Alertes et erreurs | `core.net.tls13.{alert, error}` | `AlertRecord`, `AlertLevel`, `AlertDescription`, `TlsError` |
+| 0-RTT et reprise | `core.net.tls13.handshake.{early_data, psk, resumption, ticket_issuer, resume_verify}` | `EarlyKeys`, `PskIdentity`, `OfferedPsks`, `ClientSession`, `ResumedSession`, `issue_post_handshake_ticket` |
+| Anti-rejeu | `core.net.tls13.handshake.zero_rtt_antireplay` | `ReplayCache`, `ReplayConfig`, `ReplayStats`, `ReplayGuard`, `NoReplayGuard` |
+| Routage SNI | `core.net.tls13.handshake.sni_resolver` | `ServerNameResolver`, `ServerIdentity`, `ExactMatchResolver`, `SniResolveError` |
+| Compression de certificats | `core.net.tls13.cert_compress` | `CertCompressionAlgorithm`, `CompressCertificate`, `CompressedCertificate` |
+| GREASE | `core.net.tls13.handshake.grease` | `grease_extension` et fonctions auxiliaires de points de code RFC 8701 |
 
-## Flux d'une session typée {#typed-session-flow}
+## Flux de session typé {#typed-session-flow}
 
-Construisez une configuration client avec un magasin de confiance applicatif,
-une valeur CSPRNG fraîche de 32 octets pour ClientHello.random, ainsi que les
-groupes, suites cryptographiques, schémas de signature et protocoles ALPN à
-proposer.
+Construisez une configuration client avec un `TrustStore` applicatif, une valeur fraîche de 32 octets issue du CSPRNG pour `ClientHello.random`, ainsi que les groupes nommés, suites de chiffrement, schémas de signature et protocoles ALPN proposés :
 
 ```verum
-mount core.net.tls13.handshake.client_sm.Tls13ClientConfig;
-mount core.net.tls13.cipher_suite.CipherSuite;
-mount core.net.tls13.named_group.NamedGroup;
-mount core.net.tls13.sig_scheme.SignatureScheme;
-mount core.net.tls13.error.TlsError;
-mount core.security.x509.TrustStore;
+mount core.net.tls13.handshake.client_sm.{Tls13ClientConfig};
+mount core.net.tls13.cipher_suite.{CipherSuite};
+mount core.net.tls13.named_group.{NamedGroup};
+mount core.net.tls13.sig_scheme.{SignatureScheme};
+mount core.net.tls13.error.{TlsError};
+mount core.security.x509.{TrustStore};
 
-fn client_config(name: Text, trust: TrustStore, random: [Byte; 32])
-    -> Result<Tls13ClientConfig, TlsError> {
-    Tls13ClientConfig.new(name, trust, random, [NamedGroup.X25519],
-        [CipherSuite.TlsAes128GcmSha256], [SignatureScheme.Ed25519Scheme], [])
+fn client_config(
+    name: Text,
+    trust: TrustStore,
+    random: [Byte; 32],
+) -> Result<Tls13ClientConfig, TlsError> {
+    Tls13ClientConfig.new(
+        name,
+        trust,
+        random,
+        [NamedGroup.X25519],
+        [CipherSuite.TlsAes128GcmSha256],
+        [SignatureScheme.Ed25519Scheme],
+        [],
+    )
 }
 ```
 
-`TlsClient.new(config)` démarre la poignée de main et renvoie la session en
-cours de négociation ainsi que ses octets ClientHello sortants. Passez un
-message de poignée de main décodé à `progress`. Appelez `take_pending()` sur la
-session renvoyée par `Progress.Continue` ou `Progress.Done`. Elle transfère en
-une seule fois les messages de poignée de main en attente. Le dernier vol du
-client inclut Finished. La couche d'enregistrement doit protéger ce message avec
-la clé de trafic de poignée de main client avant d'envoyer des données
-applicatives. [RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)
+`TlsClient.new(config)` démarre la poignée de main et renvoie `(TlsClient<Handshaking>, List<Byte>)` contenant les octets sortants de poignée de main `ClientHello`. Fournissez chaque message de poignée de main décodé du pair à `progress(&inbound)`. Appelez `take_pending()` sur la session renvoyée dans `Progress.Continue` ou `Progress.Done` pour vider en une fois les octets sortants en file d’attente ; le dernier vol client transporte `Finished`, que la couche d’enregistrement protège sous la clé de trafic de poignée de main client avant d’envoyer des données applicatives ([RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)).
 
-Un client ou serveur établi expose `write` et `recv`.
-`TlsServer<Closed>.connected_summary()` prête le résumé de la négociation pour
-la durée de vie du serveur fermé. La dérivation du partage de clé X25519
-(`verum.x25519.scalar_mult`) comme la signature et la vérification Ed25519
-(`core.security.ecc.ed25519`) s’exécutent sans bibliothèques cryptographiques
-externes en C.
+Une instance établie `TlsClient<Established>` ou `TlsServer<Established>` expose `write(&mut self, data: &[Byte])` et `recv(&mut self, wire: &[Byte])`. `TlsServer<Closed>.connected_summary()` emprunte le résumé de négociation pendant la durée de vie du serveur fermé. L’échange de clés X25519 et la signature/vérification Ed25519 (`core.security.ecc.ed25519`) s’exécutent tous deux en Verum pur sans bibliothèques cryptographiques C externes.
 
 ## Calendrier de clés (RFC 8446 §7.1) {#key-schedule-rfc-8446-7-1}
 
-Le calendrier de clés est une chaîne HKDF linéaire. Chaque dérivation est une
-fonction distincte de sorte qu'une erreur d'étiquetage d'un secret (par ex.,
-dériver le secret `c hs traffic` depuis `server_handshake_secret`) est
-interceptée par le système de types :
+Le calendrier de clés est une chaîne HKDF linéaire dotée de types distincts pour chaque étape afin que la confusion de secrets entre étapes soit rejetée à la compilation :
 
 ```text
 zero_salt                        PSK (ou zéro)
    │                               │
    └─── HKDF-Extract ──────────────┘
                  │
-              early_secret
+              EarlySecret
                  │
           ┌──────┼──────────┐
           │      │          │
-        c e      c hs        e exp
-     traffic   master       master
+     c e traffic │     e exp master
                  │
-          Derive-Secret
+          Derive-Secret("derived")
                  │
               ECDHE(e, s)
                  │
-       HKDF-Extract(., .)
+        HKDF-Extract(., .)
                  │
-          handshake_secret
-                 │
-          ┌──────┼──────────┐
-          │      │          │
-        c hs    s hs         ...
-       traffic traffic
-                 │
-              zero_salt
-                 │
-        HKDF-Extract
-                 │
-          master_secret
+           HandshakeSecret
                  │
           ┌──────┼──────────┐
           │      │          │
-     c ap     s ap        exp
-    traffic  traffic     master
+    c hs traffic │     s hs traffic
+                 │
+             zero_salt
+                 │
+        HKDF-Extract(., .)
+                 │
+            MasterSecret
+                 │
+          ┌──────┼──────────┐
+          │      │          │
+    c ap traffic │     exp / res master
+            s ap traffic
 ```
 
-Les trois points d'entrée (`early_secret`, `handshake_secret`,
-`master_secret`) sont des types distincts ; `derive_secret` est paramétrique par
-module sur la fonction de hachage (`Sha256`, `Sha384`).
+`EarlySecret`, `HandshakeSecret`, `MasterSecret` et `TrafficSecret` vivent dans `core.net.tls13.keyschedule.schedule` et prennent en charge à la fois `HashKind.Sha256` et `HashKind.Sha384`.
 
-## Contrats de raffinement (V1–V9) {#refinement-contracts-v1-v9}
+## Invariants du protocole {#protocol-invariants}
 
-Invariants encodés au niveau des types et déchargés par `verum verify` :
+L’architecture du module garantit ces invariants fondamentaux de la RFC 8446 à travers ses types et codecs :
 
-| # | Invariant | Module |
-|---|-----------|--------|
-| V1 | Séquence d'enregistrement monotone (par direction) | `record` |
-| V2 | Nonce AEAD = IV statique xor compteur de séquence (§5.3) | `record` |
-| V3 | `SignatureScheme.default_offer_list()` distincte + non vide | `sig_scheme` |
-| V4 | `CipherSuite.aead_kind()` correspond au type de hachage (invariant de triplet TLS 1.3) | `cipher_suite` |
-| V5 | L'empreinte de transcription s'étend de manière monotone | `handshake.transcript` |
-| V6 | CertificateRequest d'auth. post-poignée de main autorisé à 0 ou plusieurs positions | `handshake.post_handshake_auth` |
-| V7 | La fenêtre anti-rejeu `(psk_id, ClientHello hash)` ne rétrécit jamais | `handshake.zero_rtt_antireplay` |
-| V8 | Les niveaux d'alerte (`Warning`/`Fatal`) épuisent l'énumération des descriptions | `alert` |
-| V9 | Limites de rotation de clé ≥ limite de confidentialité | partagé avec `key_update` QUIC |
+|Invariant | Appliqué dans |
+| --- | --- |
+| Le compteur de séquence AEAD par direction croît de façon monotone et échoue de manière sûre (*fail-closed*) au débordement d’`UInt64` | `core.net.tls13.record.aead` (`AeadState`) |
+| Le nonce AEAD par enregistrement égale l’IV statique de 12 octets XOR le compteur de séquence grand-boutiste sur 64 bits (§5.3) | `core.net.tls13.record.aead` |
+| `SignatureScheme.default_offer_list()` est distinct et non vide ; SHA-1 et RSA PKCS#1 v1.5 sont rejetés pour `CertificateVerify` | `core.net.tls13.sig_scheme` |
+| Chaque `CipherSuite` se projette proprement vers sa paire RFC 8446 `(AeadKind, HashKind)` | `core.net.tls13.cipher_suite` |
+| `Transcript` s’étend de façon monotone et se réinitialise via un `message_hash` synthétique lors de HelloRetryRequest (§4.4.1) | `core.net.tls13.handshake.transcript` |
+| Les sentinelles de rétrogradation (`DOWNGRADE_SENTINEL_TLS12` / `DOWNGRADE_SENTINEL_TLS11`) interrompent les poignées de main rétrogradées (§4.1.3) | `core.net.tls13.version` & `client_sm` |
+| `ReplayCache` à filtre de Bloom rotatif à deux compartiments couvre toute la fenêtre de fraîcheur avec chevauchement de grâce (§8.2) | `core.net.tls13.handshake.zero_rtt_antireplay` |
+| Vérification MAC en temps constant pour `Finished` et les lieurs PSK | `core.net.tls13.handshake.{client_sm, server_sm, psk}` |
 
-Chaque invariant dispose d'un fichier de théorème sous
-`vcs/specs/L2-standard/net/tls13/`. Les preuves reposent sur l'axiomatisation
-de HKDF par rapport à sa spécification RFC 5869 (visible via
-`verum audit --framework-axioms`).
+:::note{title="Gestion des tampons secrets"}
+`SecretBytes` encapsule `List<Byte>` comme porteur de secret typé ; la mise à zéro automatique à la destruction n’est pas encore émise par le compilateur, de sorte que les appelants ayant des exigences strictes d’effacement mémoire doivent écraser explicitement les tampons sensibles avant de les détruire.
+:::
 
-## 0-RTT / reprise {#0-rtt-resumption}
+## 0-RTT et reprise de session {#0-rtt-and-session-resumption}
 
-Un serveur peut envoyer un NewSessionTicket après avoir reçu le Finished du
-client. Sur un client établi, `recv` rend le dernier événement post-poignée de
-main disponible via `last_post_handshake()`. Lorsque cet événement est
-`NewSession(ticket)`, l'appelant possède le ticket. Récupérez-le avant de
-traiter le message post-poignée de main suivant ou de fermer la session.
-`close` efface cet événement. [RFC 8446 §4.6.1](https://www.rfc-editor.org/rfc/rfc8446#section-4.6.1)
+Après réception du `Finished` du client, un serveur peut émettre un ou plusieurs messages `NewSessionTicket` via `core.net.tls13.handshake.ticket_issuer`. Sur un client établi, `recv` expose le dernier événement post-poignée de main via `last_post_handshake()`. Lorsque cela renvoie `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))`, prenez possession du ticket avant de traiter le message post-poignée de main suivant ou d’appeler `close()` (qui efface les événements en attente).
 
-`TlsClient.new(config)` démarre une poignée de main fraîche. Présenter un
-ticket enregistré et envoyer des données applicatives précoces requièrent un
-constructeur de client repris, que l'API publique ne fournit pas.
+`TlsClient.new(config)` démarre toujours une nouvelle poignée de main 1-RTT ; un constructeur public de client repris présentant un ticket enregistré et envoyant des données applicatives précoces n’est pas encore exposé sur `TlsClient`. La vérification PSK côté serveur (`core.net.tls13.handshake.resume_verify.verify_offered_psks`) et l’anti-rejeu 0-RTT (`ReplayCache` à filtres de Bloom rotatifs et suivi de tickets à usage unique) sont disponibles comme composants sans E/S (*sans-I/O*).
 
-Le serveur doit appliquer la protection anti-rejeu. `zero_rtt_antireplay`
-propose deux stratégies — tickets à usage unique (brûlés dès le premier usage)
-et déduplication par filtre de Bloom sur `(psk_id, ClientHello-hash)` — selon
-la RFC 8446 §8.
+## Authentification post-poignée de main et délestage kTLS {#post-handshake-authentication-ktls-offload}
 
-## Authentification post-poignée de main (RFC 8446 §4.6.2) {#post-handshake-authentication-rfc-8446-4-6-2}
+- **Authentification post-poignée de main (RFC 8446 §4.6.2) :** `core.net.tls13.handshake.extension` modélise l’extension filaire `Extension.PostHandshakeAuthExt` (ID 49) et `core.net.tls13.handshake.messages` encode/décode `CertificateRequest` (type 13). La ré-authentification client automatique post-poignée de main n’est pas raccordée dans `TlsClient`/`TlsServer`.
+- **Délestage Kernel TLS (kTLS) :** kTLS est exposé sur l’enveloppe de flux [`core.net.tls.TlsStream.enable_ktls(&mut self)`](/fr/docs/stdlib/net#tls-transport) plutôt qu’au sein de `core.net.tls13.record`. Une fois la poignée de main TLS 1.3 achevée sur une socket Linux, `enable_ktls` installe les clés de trafic négociées sur la socket du noyau afin que les lectures et écritures suivantes délestent AEAD vers le noyau tout en conservant la logique de poignée de main, de mise à jour de clés et d’alertes en Verum.
 
-`post_handshake_auth.PostHandshakeAuthExt` permet au serveur d'émettre un
-`CertificateRequest` à tout moment après la fin de la poignée de main. La
-session typée porte un paramètre fantôme `HasClientAuth` qui bascule dès que le
-client envoie son message `Certificate` post-poignée de main, de sorte que la
-couche applicative puisse affirmer `client.is_authenticated()` dans un contexte
-typé par raffinement.
+## Pages d’approfondissement {#deep-dive-pages}
 
-## Délestage kTLS {#ktls-offload}
-
-`core.net.tls13.record.ktls` expose une couche d'enregistrement délestée dans
-le noyau Linux 5.x : une fois la poignée de main terminée,
-`TlsClient<Established>` peut confier ses clés de trafic au noyau via
-`setsockopt(TLS_TX)` / `setsockopt(TLS_RX)`. Les appels `write`/`read`
-ultérieurs passent alors par de simples E/S `TcpStream` — le noyau applique
-l'AEAD. Cela économise une copie sur le plan de données sans affaiblir les
-garanties de la machine à états TLS 1.3 (la poignée de main, la rotation de
-clés, les alertes et l'authentification post-poignée de main restent toutes en
-Verum).
-
-## Tests {#testing}
-
-- Traces RFC 8448 au niveau de l'octet :
-  `vcs/specs/L2-standard/net/tls13/rfc8448_*.vr` (§3, §4, §5, §6, §7).
-- Des tests d'alerte exercent chaque description d'alerte aux deux niveaux.
-- Des tests unitaires du cache anti-rejeu simulent des filtres de Bloom à
-  10⁶ entrées et vérifient le taux de faux positifs.
-
-## Pages détaillées {#deep-dive-pages}
-
-- [Machine à états de poignée de main (RFC 8446 §4)](/fr/docs/stdlib/net/tls/handshake) — progression
-  client / serveur à états typés, les 10 messages de poignée de main,
-  repliement de l'empreinte de transcription + réinitialisation HRR, MAC
-  Finished, contexte CertificateVerify.
-- [Extensions (RFC 8446 §4.2)](/fr/docs/stdlib/net/tls/extensions) — catalogue complet avec
-  format sur le fil : SNI, ALPN, key_share, supported_versions, PSK,
-  early_data, signature_algorithms(_cert), cookie, status_request,
-  record_size_limit, quic_transport_parameters.
-- [Calendrier de clés (RFC 8446 §7)](/fr/docs/stdlib/net/tls/keyschedule) — HKDF-Expand-Label,
-  Derive-Secret, la chaîne early → handshake → master, théorèmes V1/V2.
-- [Couche d'enregistrement (RFC 8446 §5)](/fr/docs/stdlib/net/tls/record-layer) — en-tête externe
-  TLSPlaintext, TLSInnerPlaintext, scellement/ouverture AEAD, construction du
-  nonce, monotonie V8.
-
-## Voir aussi {#see-also}
-
-- [`core.net.quic`](/fr/docs/stdlib/net/quic/) — QUIC consomme `tls13.handshake` via
-  des trames CRYPTO ; l'interface `session` est réutilisée.
-- [`core.net.h3`](/fr/docs/stdlib/net/http3/) — HTTP/3 négocié par ALPN repose dessus.
-- [`core.security`](/fr/docs/stdlib/security/overview) — validation de chaîne
-  de certificats (`TrustStore.verify(...)`) et primitives de chiffrement /
-  AEAD / KDF consommées par le calendrier de clés.
+- [Machine à états de poignée de main (RFC 8446 §4)](/fr/docs/stdlib/net/tls/handshake) — progression `ClientSm` / `ServerSm`, messages de poignée de main, repliement de transcription, réinitialisation HRR, MAC `Finished`, `CertificateVerify` et vérification de ticket de reprise.
+- [Extensions (RFC 8446 §4.2)](/fr/docs/stdlib/net/tls/extensions) — catalogue des extensions avec disposition sur le fil, contextes porteurs, GREASE, PSK, données précoces et paramètres de transport QUIC.
+- [Calendrier de clés (RFC 8446 §7)](/fr/docs/stdlib/net/tls/keyschedule) — `HKDF-Expand-Label`, `Derive-Secret`, dérivation précoce/poignée de main/maître, clés de trafic et rotation `KeyUpdate`.
+- [Couche d’enregistrement (RFC 8446 §5)](/fr/docs/stdlib/net/tls/record-layer) — `TlsPlaintext`, bourrage du texte en clair interne, scellement/ouverture `AeadState`, construction de nonce et `HandshakeReassembler`.
 
 ## Statut {#status}
 
-`core.net.tls13` implémente la machine à états de poignée de main 1-RTT et
-0-RTT de la RFC 8446, le calendrier de clés HKDF, HelloRetryRequest,
-l’authentification post-poignée de main côté serveur, les caches anti-rejeu
-(stratégies par filtre de Bloom et par registre de frappe), la protection des
-enregistrements et le délestage kTLS sous Linux, le tout adossé à des primitives
-X25519 et Ed25519 en Verum pur.
+| Sous-module | Statut | Suite de conformité |
+| --- | --- | --- |
+| `core.net.tls13` (chapeau) | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| `core.net.tls13.alert` | **stable** | [core-tests/net/tls13/alert](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/alert) |
+| `core.net.tls13.cipher_suite` | **stable** | [core-tests/net/tls13/cipher_suite](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/cipher_suite) |
+| `core.net.tls13.named_group` | **stable** | [core-tests/net/tls13/named_group](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/named_group) |
+| `core.net.tls13.sig_scheme` | **stable** | [core-tests/net/tls13/sig_scheme](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/sig_scheme) |
+| `core.net.tls13.version` | **stable** | [core-tests/net/tls13/version](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/version) |
+| `core.net.tls13.cert_compress` | **unverified** | [core-tests/net/tls13/cert_compress](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/cert_compress) |
+| `core.net.tls13.error` | **unverified** | [core-tests/net/tls13/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/error) |
+| `core.net.tls13.handshake.{client_sm, extension, grease, messages}` | **unverified** | [core-tests/net/tls13/handshake](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/handshake) |
+| `core.net.tls13.record.content_type` | **unverified** | [core-tests/net/tls13/record/content_type](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/record/content_type) |
 
-La couverture de conformité des sous-modules de `core.net.tls13` est partielle
-dans l’interpréteur, et aucun constructeur de client repris permettant de
-présenter un ticket enregistré avec des données applicatives précoces n’est
-exposé dans l’API publique `TlsClient`. Consultez `core-tests/INVENTORY.md`
-pour l’état de conformité par sous-module, et `vcs/specs/L2-standard/net/tls13/`
-pour les traces à réponse connue RFC 8448 et les théorèmes de raffinement
-déchargés par SMT (`V1`, `V2`, `V8`).
+## Voir aussi {#see-also}
 
-L’hygiène de sécurité à travers le module impose la comparaison de secrets en
-temps constant, la mise à zéro à la destruction des tampons d’octets secrets,
-la prévention de rétrogradation protocolaire, l’entropie CSPRNG de la
-plateforme, la protection anti-rejeu 0-RTT et le rejet des entrées malformées.
+- [`core.net.tls`](/fr/docs/stdlib/net#tls-transport) — haut niveau `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor` et `enable_ktls`.
+- [`core.net.quic`](/fr/docs/stdlib/net/quic/) — QUIC transporte `core.net.tls13.handshake` dans des trames `CRYPTO`.
+- [`core.net.h3`](/fr/docs/stdlib/net/http3/) — HTTP/3 négocié par ALPN par-dessus QUIC.
+- [`core.security`](/fr/docs/stdlib/security/overview) — X.509 `TrustStore.verify`, AEAD, courbes et primitives HKDF.

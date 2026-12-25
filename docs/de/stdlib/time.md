@@ -1,26 +1,29 @@
 ---
 sidebar_position: 2
 title: time
-description: "Duration, Instant, SystemTime, Interval — monotone Zeit und Echtzeit."
+description: "Duration, Instant, SystemTime, RFC 3339, Cron, Zeitspannen-Parsing und Julianisches Datum — monotone Zeit und Echtzeit."
 status: partial
 locale: "de"
 canonicalId: "stdlib/time"
-canonicalSha256: "10476b3a9e632421"
+canonicalSha256: "99211e86116beeda"
 slug: "/de/docs/stdlib/time"
 ---
 
-# `core.time` — Zeitspannen, Zeitpunkte, Timer {#core-time-durations-instants-timers}
+# `core.time` — Zeitspannen, Zeitpunkte, Kalender {#core-time-durations-instants-calendars}
 
-Monotone Zeit (`Instant`), Echtzeit (`SystemTime`), Zeitspannen (`Duration`)
-und Intervall-Streams.
+Monotone Zeit (`Instant`), Echtzeit (`SystemTime`), vorzeichenbehaftete
+Nanosekunden-Zeitspannen (`Duration`), RFC-3339-Zeitstempel, POSIX-Crontab-Planung,
+menschenlesbares Zeitspannen-Parsing und Umrechnungen für das Julianische Datum.
+`core.time` liegt in **Ring 2 (`data`)**; periodische Timer (`Interval` und
+`AsyncInterval`) befinden sich in [`core.async.interval`](/de/docs/stdlib/async#timers)
+(Ring 3), da `AsyncInterval` `Stream` implementiert.
 
 | Datei | Inhalt |
 |---|---|
-| `duration.vr` | `Duration` — Zeitspanne |
+| `duration.vr` | `Duration` — vorzeichenbehaftete Nanosekunden-Zeitspanne + Postfix-`Int`-Konstruktoren |
 | `duration_parse.vr` | Parser für menschenlesbare Zeitspannen-Zeichenketten (`"1h30m"`, `"500ms"`, ISO 8601 `"PT…"`) |
 | `instant.vr` | `Instant` — monotoner Zeitpunkt |
-| `system_time.vr` | `SystemTime`, `SystemTimeError` |
-| `interval.vr` | `Interval`, `AsyncInterval` — Tick-Streams |
+| `system_time.vr` | `SystemTime`, `SystemTimeError`, Unix-Epochen-Helfer (`now_unix_*`, `epoch_seconds`) |
 | `rfc3339.vr` | RFC-3339-Zeitstempel-Parser und -Formatierer |
 | `cron.vr` | POSIX-5-Feld-Crontab-Parser und Next-Fire-Scheduler |
 | `julian.vr` | Umrechnungen Julianisches Datum ↔ Unix / Gregorianisch (Richards 1998) |
@@ -50,11 +53,10 @@ Stufe 1 (AOT). Abweichungen zwischen den Stufen gelten selbst als Testfehler.
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — besteht unter dem Interpreter und deckt menschenlesbares sowie ISO-8601-Dauer-Parsing samt strukturierter Fehlerpfade ab; eine breitere AOT-Paritätsvalidierung wird weiter verfolgt. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` und `Time.monotonic` nutzen `core.intrinsics.runtime.time.monotonic_nanos`. Vorzeichenbehaftete Arithmetik und Record-Roundtrips verfügen über gezielte Kontrollen; das Sortieren von Records bleibt eingeschränkt. Die Uhr ist prozessrelativ, daher müssen Subtraktionskontrollen abseits von Null starten. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — übertragsnormalisiertes vorzeichenbehaftetes `checked_add`/`checked_sub` mit Erhalt von `nanos ∈ [0, 1e9)`, vorzeichenbehaftete Zeitachsen-Semantik, bei der `Maybe.None` einen `Int64`-Überlauf signalisiert während Zeitstempel vor der Epoche gültig bleiben (konsistent mit `from_timestamp(-100)`), sowie per Abrundung (`floor`) normalisierte negative Eingaben in `from_timestamp_millis`. Das Sortieren von Records bleibt eine bekannte Einschränkung. |
-| `interval.vr` | **stable** | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — die Interpreter-Abdeckung umfasst blockierende `tick()`-Integration und das Klemmen negativer Perioden. Live-Async-Polling erfordert separate Executor-Abdeckung. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — die Interpreter-Abdeckung umfasst UTC- und Offset-Formatierung, euklidische Tagesaufteilung vor 1970 sowie Roundtrip-Parsing. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — die Interpreter-Abdeckung umfasst die Floor-Semantik von `decompose` und die Minutenausrichtung für Zeitpunkte vor der Epoche. |
 | `julian.vr` | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — reine `Int`/`Float`-Kalenderumrechnungen bestehen unter dem Interpreter und decken nahezu alle Fälle unter AOT ab. |
-| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — gezielte Interpreter-Kontrollen decken negative Sleep-Dauern, Live-Clock-Konstruktor/Accessor-Roundtrips, Monotonic/Instant-Eingrenzung sowie `Interval.tick()`-Blockierung, verpasste Perioden und Null-Perioden-Verhalten ab. |
+| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — gezielte Interpreter-Kontrollen decken negative Sleep-Dauern, Live-Clock-Konstruktor/Accessor-Roundtrips und Monotonic/`Instant`-Eingrenzung ab. |
 
 Interpreter-Abdeckung und native Abdeckung sind getrennt. Die modulbezogenen
 Audits dokumentieren ausstehende native Prüfungen einschließlich Byte-Slice-
@@ -80,15 +82,19 @@ Zeitspanne mit Nanosekunden-Auflösung.
 Duration.new(secs: Int, nanos: Int) -> Duration
 ```
 
-| | |
-|---|---|
-| `Duration.from_secs(secs)` |  |
-| `Duration.from_millis(ms)` |  |
-| `Duration.from_micros(us)` |  |
-| `Duration.from_nanos(ns)` |  |
-| `Duration.from_secs_f64(f)` |  |
-| `Duration.ZERO` |  |
-| `Duration.MAX` |  |
+| Konstruktor | Kurzer Alias | Bedeutung |
+|---|---|---|
+| `Duration.zero()` | — | Zeitspanne der Länge null (`0 ns`) |
+| `Duration.max_value()` | — | Maximal darstellbare vorzeichenbehaftete Zeitspanne (`Int.max_value()` ns) |
+| `Duration.from_nanos(n)` | `Duration.nanos(n)` | `n` Nanosekunden (vorzeichenbehaftet) |
+| `Duration.from_micros(n)` | `Duration.micros(n)` | `n` Mikrosekunden (vorzeichenbehaftet) |
+| `Duration.from_millis(n)` | `Duration.millis(n)` | `n` Millisekunden (vorzeichenbehaftet) |
+| `Duration.from_secs(n)` | `Duration.secs(n)` | `n` Sekunden (vorzeichenbehaftet) |
+| `Duration.from_minutes(n)` | `Duration.mins(n)` | `n` Minuten (vorzeichenbehaftet) |
+| `Duration.from_hours(n)` | `Duration.hours(n)` | `n` Stunden (vorzeichenbehaftet) |
+| `Duration.from_days(n)` | — | `n` 24-Stunden-Tage (vorzeichenbehaftet) |
+| `Duration.from_weeks(n)` | — | `n` 7-Tage-Wochen (vorzeichenbehaftet) |
+| `Duration.from_secs_f64(f)` | — | Sekundenbruchteile, gegen null auf Nanosekunden abgeschnitten |
 
 `Duration` ist **vorzeichenbehaftet**, und jeder Konstruktor erhält das
 Vorzeichen: `Duration.from_nanos(-1).as_nanos()` ergibt `-1`, nicht Null.
@@ -97,9 +103,10 @@ Sie zu `saturating_sub`, wenn Sie ein Klemmen auf Null wünschen. Dadurch
 bedeutet `duration_parse.parse(&Text.from("-15m"))` fünfzehn Minuten rückwärts,
 und dieses Verhalten entspricht Go, Java und C++ statt Rust.
 
-Jeder Konstruktor besitzt einen kurzen Alias ohne das Präfix `from_` —
-`Duration.nanos(n)`, `.micros(n)`, `.millis(n)`, `.secs(n)` — und beide
-Schreibweisen bezeichnen dieselbe Funktion.
+`Duration.zero()` und `Duration.max_value()` sind statische Methoden (es gibt
+keine assoziierten Konstanten `Duration.ZERO` oder `Duration.MAX`). Die kurzen
+Konstruktoren (`Duration.nanos`, `.micros`, `.millis`, `.secs`, `.mins`,
+`.hours`) delegieren direkt an dieselbe Repräsentation wie ihre `from_*`-Gegenstücke.
 
 ### Literal-Syntax (auf beliebigen Ganzzahlen) {#literal-sugar-on-any-integer}
 
@@ -182,10 +189,16 @@ Schaltsekunden).
 
 ```verum
 SystemTime.now() -> SystemTime
-SystemTime.UNIX_EPOCH                    // 1970-01-01T00:00:00Z
+SystemTime.UNIX_EPOCH() -> SystemTime    // 1970-01-01T00:00:00Z (statische Funktion)
+SystemTime.from_timestamp(secs: Int) -> SystemTime
+SystemTime.from_timestamp_millis(ms: Int) -> SystemTime
 
 t.duration_since(&earlier) -> Result<Duration, SystemTimeError>
+t.duration_since_epoch() -> Duration
 t.elapsed() -> Result<Duration, SystemTimeError>
+t.timestamp() -> Int                     // ganze Unix-Sekunden
+t.timestamp_millis() -> Int              // Unix-Millisekunden
+t.timestamp_nanos() -> Int               // Unix-Nanosekunden
 t.checked_add(duration) -> Maybe<SystemTime>
 t.checked_sub(duration) -> Maybe<SystemTime>
 t + duration        t - duration
@@ -198,12 +211,14 @@ type SystemTimeError is
 err.duration() -> Duration         // die rückwärts gerichtete Spanne; Null bei `Overflow`
 ```
 
+`core.time.system_time` exportiert außerdem freie Komfortfunktionen für Unix-Zeitstempel der Echtzeit: `now_unix_ns()`, `now_unix_us()`, `now_unix_ms()`, `now_unix_s()` und `epoch_seconds()` (Alias für `now_unix_s()`).
+
 ### Hilfsfunktion für die Unix-Epoche {#unix-epoch-helper}
 
 ```verum
 let now = SystemTime.now();
-let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH)
-    .unwrap_or(Duration.ZERO)
+let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH())
+    .unwrap_or(Duration.zero())
     .as_millis();
 ```
 
@@ -231,58 +246,15 @@ sleep_until(instant).await
 
 ---
 
-## `Interval` — periodischer Timer {#interval-repeating-timer}
+## Periodische Intervalle (`core.async.interval`) {#repeating-intervals-core-async-interval}
 
-Zwei Typen, und den falschen zu wählen ist der häufigste Fehler: `Interval`
-**blockiert den aufrufenden Thread**, `AsyncInterval` ist ein `Stream`.
-
-```verum
-Interval.new(period: Duration) -> Interval        // erster Tick nach einer Periode
-Interval.immediate(period: Duration) -> Interval  // erster Tick feuert sofort
-
-iv.tick() -> Int          // BLOCKIERT bis zum nächsten Tick; siehe unten
-iv.period() -> Duration
-iv.reset()                // nächster Tick eine volle Periode ab jetzt
-```
-
-`tick()` gibt zurück, **wie viele Perioden verstrichen sind**, normalerweise `1`.
-Ein langsamer Aufrufer, der Ticks verpasst hat, erhält die Anzahl der
-rückständigen Perioden, und der Zeitplan rückt über sie hinweg — so akkumuliert
-das Intervall keinen Drift, und Sie entscheiden, was ein verpasster Tick
-bedeutet:
+`Interval` (blockierendes `tick() -> Int`) und `AsyncInterval` (`Stream` mit `Item = ()`) liegen in **`core.async.interval`** (Ring 3), nicht in `core.time`, da `AsyncInterval` von `core.async.poll` und `core.async.stream` abhängt.
 
 ```verum
-let mut iv = Interval.new(1.secs());
-loop {
-    let missed = iv.tick() - 1;
-    if missed > 0 {
-        print(f"fell behind by {missed} tick(s)");
-    }
-    heartbeat();
-}
+mount core.async.interval.{Interval, AsyncInterval, interval, interval_ms};
 ```
 
-Es gibt keinen Schalter `MissedTickBehavior`: Der Rückgabewert ist der Bericht,
-und das Aufholen ist die festgelegte Strategie.
-
-### `AsyncInterval` — die Stream-Variante {#asyncinterval-the-stream-form}
-
-```verum
-interval(period: Duration) -> AsyncInterval
-interval_ms(ms: Int) -> AsyncInterval
-AsyncInterval.new(period) -> AsyncInterval
-aiv.reset()
-```
-
-Es implementiert `Stream` mit `Item = ()`, sodass es sich mit den
-Stream-Kombinatoren verknüpfen lässt, statt von Hand getaktet zu werden:
-
-```verum
-interval(Duration.millis(100))
-    .take(5)
-    .for_each(|_| { print("tick"); })
-    .await;
-```
+Siehe **[`core.async` → Timer und Intervalle](/de/docs/stdlib/async#timers)** für die vollständige API-Referenz und die Vergleichstabelle zwischen `core.async.interval.Interval`, `core.async.interval.AsyncInterval`, `core.async.timer.TimerInterval` und `core.async.stream.StreamInterval`.
 
 ---
 
@@ -497,7 +469,6 @@ nachfolgend aufgeführt.
 |---|---|---|
 | `cron.vr` | Keine Unterstützung für Vixie-Cron-Erweiterungen (`@hourly`/`W`/`L`/`#n`). | Es werden ausschließlich standardmäßige 5-Feld-POSIX-Crontab-Ausdrücke geparst. |
 | `rfc3339.vr` | Grenzprüfungen für leeren Bruchteil, Kürzung ab 10 Nachkommastellen und Offsets außerhalb des Bereichs bleiben teilweise. | Validieren Sie nicht vertrauenswürdige Eingaben an den Grenzen, wenn eine strikte Ablehnung erforderlich ist. |
-| `interval.vr` | Live-Async-Polling von `AsyncInterval.poll_next` erfordert einen aktiven Async-Executor. | Blockierendes `Interval.tick()` ist direkt unter dem Interpreter abgedeckt. |
 
 ## Siehe auch {#see-also}
 

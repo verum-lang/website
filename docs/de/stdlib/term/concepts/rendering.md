@@ -4,8 +4,10 @@ title: Rendering
 description: "Zellen, Puffer, Diff, synchronisierte Ausgabe — wie aus einem Frame Terminal-Bytes werden."
 locale: "de"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "e0f5436ee5c5fc28"
+canonicalSha256: "06ceef18858f04e0"
 slug: "/de/docs/stdlib/term/concepts/rendering"
+status: unverified
+status_detail: "Konzeptleitfaden zu core.term.render; core-tests/term/render/{diff, graphics, viewport} sind in INVENTORY.md weiterhin unverifiziert."
 ---
 
 # Rendering {#rendering}

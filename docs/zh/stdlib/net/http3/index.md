@@ -1,58 +1,66 @@
 ---
 sidebar_position: 1
-title: "core.net.h3 — HTTP/3 + QPACK"
-description: "纯 Verum 实现的 HTTP/3（RFC 9114）+ QPACK（RFC 9204）+ 可扩展优先级（RFC 9218）—— 构建于 core.net.quic 传输层之上的客户端与服务端外观。"
+title: "core.net.h3 与 core.net.http3 — HTTP/3 + QPACK"
+description: "纯 Verum 实现的 HTTP/3（RFC 9114）、QPACK（RFC 9204）、可扩展优先级（RFC 9218）、服务端推送、流式响应以及基于 QUIC 的 WebTransport。"
+status: partial
+status_detail: "core.net.h3.error 与 core.net.http3.qpack 在解释器下已稳定；伞形 net/h3 与 net/http3 套件在有针对性的 AOT 检查下为部分覆盖，而细粒度的 QPACK、优先级、帧与推送子套件仍未验证。"
 locale: "zh"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "81a44d8a5e5e26ed"
+canonicalSha256: "a962daa3af252992"
 slug: "/zh/docs/stdlib/net/http3"
 ---
 
-# `core.net.h3` — HTTP/3 + QPACK {#core-net-h3-http-3-qpack}
+# `core.net.h3` 与 `core.net.http3` — HTTP/3 + QPACK {#core-net-h3-core-net-http3-http-3-qpack}
 
-HTTP/3、QPACK 头部压缩以及可扩展优先级方案的纯 Verum 实现：
+Verum 纯 Verum 实现的 HTTP/3 协议栈（`core/rings.toml` 中的 **Ring 5 — domain**）在 [`core.net.quic`](/zh/docs/stdlib/net/quic/) 之上实现了 HTTP/3、QPACK 头部压缩、可扩展优先级、服务端推送、流式响应写入器以及 WebTransport。
+
+## 规范对齐 {#specification-alignment}
 
 | 规范 | 标题 | 范围 |
-|------|-------|-------|
-| [RFC 9114](https://datatracker.ietf.org/doc/html/rfc9114) | HTTP/3 | 帧层、SETTINGS、流、请求、响应 |
-| [RFC 9204](https://datatracker.ietf.org/doc/html/rfc9204) | QPACK: Field Compression for HTTP/3 | 静态表 + 动态表、编码器与解码器状态 |
-| [RFC 9218](https://datatracker.ietf.org/doc/html/rfc9218) | Extensible Prioritization Scheme for HTTP | `priority` 头 / `PRIORITY_UPDATE` 帧 |
-| [RFC 7541 App B](https://datatracker.ietf.org/doc/html/rfc7541) | Huffman 表 | 被 QPACK 字符串编码复用 |
+| --- | --- | --- |
+| [RFC 9114](https://datatracker.ietf.org/doc/html/rfc9114) | HTTP/3 | 帧编解码器、`SETTINGS`、单向控制/推送流、请求、响应、服务端推送 |
+| [RFC 9204](https://datatracker.ietf.org/doc/html/rfc9204) | QPACK: Field Compression for HTTP/3 | 99 条目静态表、动态表、带前缀整数、编码器/解码器流、字段节 |
+| [RFC 9218](https://datatracker.ietf.org/doc/html/rfc9218) | Extensible Prioritization Scheme for HTTP | `priority` 头、`PRIORITY_UPDATE` 帧、`H3Priority` 排序 |
+| [RFC 7541 App B](https://datatracker.ietf.org/doc/html/rfc7541) | Huffman 表 | HPACK 与 QPACK 共享的规范霍夫曼编解码器 |
 
-`core.net.h3` 在 [`core.net.quic`](/zh/docs/stdlib/net/quic/) 之上提供 RFC 9114 帧编解码器、RFC 9204 QPACK 编解码器、RFC 9218 优先级与协议状态机。与此同时，`core.net.http3` 直接在 `core.net.quic.{QuicConnection, QuicListener, QuicStream}` 之上导出纯 Verum 的实时 `Http3Client` 与 `Http3Server` 运行时，并复用 `core.net.h3.qpack` 进行头部压缩。QUIC 层提供流传输；HTTP/3 帧在流内流动，QPACK 按 RFC 规定在每个方向上使用一对保留的单向流。
+## `core.net.h3` 与 `core.net.http3` {#core-net-h3-vs-core-net-http3}
+
+HTTP/3 协议栈拆分为两个协同工作的命名空间：
+
+- **`core.net.h3`** 是**无 I/O（sans-I/O）协议引擎**：包含 RFC 9114 线缆帧（`H3Frame`）、`H3Settings`、`H3Connection` 状态机、`H3Request`/`H3Response`、完整 QPACK 编解码器（`static_table`、`dynamic_table`、`integer`、`huffman`、`instructions`、`encoder`、`decoder`、`session`）、RFC 9218 优先级（`H3Priority`）、服务端推送（`PushEmitter`）、带背压的流式传输（`H3DataSink`/`H3StreamingResponse`）、WebTransport 会话原语（`WtSession`）以及类型化协议外观（`H3Client`/`H3Server`）。
+- **`core.net.http3`** 是直接构建于 `core.net.h3` 与 `core.net.quic.{QuicConnection, QuicListener, QuicStream}` 之上的**实时 QUIC 运行时层**：它导出 `Http3Client`、`Http3Server`、`Http3Request`、`Http3Response`、`Http3RequestHandle`、`ALPN = "h3"`，以及接受 HTTP/2 `HeaderField` 值的 `QpackEncoder`/`QpackDecoder` 适配器。
+
+打开真实 QUIC 网络连接时，请使用 `core.net.http3.{Http3Client, Http3Server}`。驱动自定义传输、执行确定性测试或在代理及 `core.net.weft.{h3, http3}` 等框架内嵌入 HTTP/3 与 QPACK 编解码器时，请直接使用 `core.net.h3.*`。
 
 ## 模块地图 {#module-map}
 
-| 关注点 | 模块 | 核心类型 |
-|---------|--------|-----------|
-| 帧层（DATA / HEADERS / SETTINGS / CANCEL_PUSH / …） | `core.net.h3.frame` | `H3Frame`、`H3FrameError` |
-| 设置 | `core.net.h3.settings` | `H3Settings`、`H3SettingsId` |
-| 请求 / 响应 | `core.net.h3.request` | `H3Request`、`H3Response`、`H3Method` |
-| 客户端外观 | `core.net.h3.client` | `H3Client`、`ClientOptions`、`H3ClientError` |
-| 服务端外观 | `core.net.h3.server` | `H3Server`、`ServerOptions`、`H3Handler`、`H3ServerError` |
-| 连接驱动器 | `core.net.h3.connection` | `H3Connection`、`new_client`、`new_server`、`on_bidi_stream` |
-| 优先级（RFC 9218） | `core.net.h3.priority` | `Priority`、`Urgency`、`Incremental` |
-| QPACK 编码器 | `core.net.h3.qpack.encoder` | `encode_field_section` |
-| QPACK 解码器 | `core.net.h3.qpack.decoder` | `decode_field_section`、`QpackHeaderField` |
-| QPACK 静态表（99 个条目） | `core.net.h3.qpack.static_table` | `STATIC_TABLE_SIZE`、`get`、`find` |
-| QPACK 动态表 | `core.net.h3.qpack.dynamic_table` | `DynamicTable`、容量 + 驱逐策略 |
-| Huffman（RFC 7541 App B） | `core.net.h3.qpack.huffman` | `encode`、`decode`、规范表 |
-| 错误 | `core.net.h3.error` | `H3Error`、`H3ErrorCode` |
+| 关注点 | 模块 | 核心类型与函数 |
+| --- | --- | --- |
+| 帧编解码器 | `core.net.h3.frame` | `H3Frame`、`H3FrameError`、`UniStreamType`、`encode_frame`、`decode_frame` |
+| 设置 | `core.net.h3.settings` | `H3Settings`、`defaults`、`with_field_section_limit`、`from_entries`、`to_entries` |
+| 请求 / 响应 | `core.net.h3.request` | `H3Request`、`H3Response`、`H3Method`、`parse_request_from_fields`、`parse_response_from_fields` |
+| 连接状态机 | `core.net.h3.connection` | `H3Connection`、`H3Role`、`H3Phase`、`StreamWrite`、`new_client`、`new_server`、`on_bidi_stream`、`on_uni_stream` |
+| 优先级（RFC 9218） | `core.net.h3.priority` | `H3Priority`、`PriorityUpdate`、`PriorityUpdateTarget`、`PriorityParseError`、`parse_header`、`encode_header` |
+| 服务端推送（RFC 9114 §4.6） | `core.net.h3.push` | `PushEmitter`、`PushReservation`、`PushError`、`PUSH_STREAM_TYPE` |
+| 流式主体 | `core.net.h3.streaming` | `H3DataSink`、`H3DataDrain`、`H3StreamWriter`、`H3StreamingResponse`、`BytesWriter`、`CallbackWriter` |
+| WebTransport | `core.net.h3.webtransport` | `SessionId`、`WtConnectRequest`、`WtSession`、`WtBidirectional`、`WtUnidirectional`、`WebTransportHandler` |
+| QPACK 编码器 / 解码器 | `core.net.h3.qpack.{encoder, decoder}` | `encode_field_section`、`decode_field_section`、`QpackHeaderField` |
+| QPACK 会话 | `core.net.h3.qpack.session` | `QpackSession`、`QpackProgress` |
+| QPACK 表 | `core.net.h3.qpack.{static_table, dynamic_table}` | `STATIC_TABLE_SIZE`（`99`）、`get`、`find`、`DynamicTable`、`DynEntry` |
+| QPACK 线缆原语 | `core.net.h3.qpack.{instructions, integer, huffman}` | 编码器/解码器流指令、RFC 9204 §4.1.1 带前缀整数、RFC 7541 §B 霍夫曼编码 |
+| 协议外观 | `core.net.h3.{client, server}` | `H3Client`、`ClientOptions`、`H3Server`、`ServerOptions`、`H3Handler` |
+| 错误 | `core.net.h3.error` | `H3Error`、`H3ErrorCode`（`H3_NO_ERROR` .. `H3_VERSION_FALLBACK`、QPACK 错误码 `0x0200`–`0x0202`） |
 | 实时 QUIC 运行时客户端 | `core.net.http3.client` | `Http3Client`、`Http3Response` |
 | 实时 QUIC 运行时服务端 | `core.net.http3.server` | `Http3Server`、`Http3Request`、`Http3RequestHandle` |
-| 运行时 HTTP/3 帧协议与 QPACK | `core.net.http3.{frame, qpack, error}` | `Http3Frame`、`H3FrameType`、`QpackEncoder`、`QpackDecoder`、`Http3Error` |
+| 运行时适配器 | `core.net.http3.{frame, qpack, error}` | `Http3Frame`、`H3FrameType`、`QpackEncoder`、`QpackDecoder`、`Http3Error`、`Http3ErrorCode` |
 
 ## 请求与响应数据 {#request-and-response-data}
 
-`H3Request.get(authority, path)` 与 `H3Request.post(authority, path, body)` 用于构造请求。调用 `with_header(name, value)` 可追加字段。返回的 `H3Response` 暴露其状态码、有序头部、主体字节和尾部字段（trailers）。每个 `QpackHeaderField` 都有公共字段 `name` 和 `value`。重复名称会保留其插入顺序。
-
-`H3Request.body_bytes()` 借用载荷。使用 `into_parts()` 消费请求时，依次产出其方法、协议方案、授权信息、请求目标、普通字段和主体。Weft 在第一个 `?` 处拆分请求目标。目标 `/cogs` 与 `/cogs?` 分别产生缺省查询和空查询。HTTP/3 授权信息提供 `host` 值。其他重复的头字段保持其顺序。扩展方法 `TRACE` 映射到 `Method.Trace`，不支持的方法返回 `WeftError.MethodNotAllowed`。
-
-要在响应中提供重复字段，请将每个值追加到 `Headers` 中并传递给 `Response.with_headers(headers)`。Weft 转换会保留状态码、有序字段和主体。在 macOS 上，原生编译器会拒绝跨控制流读取紧凑数组的转换；解释器可以执行相同的转换。
+`H3Request.get(authority, path)` 与 `H3Request.post(authority, path, body)` 构造请求，`.with_header(name, value)` 按插入顺序追加字段。每个 `QpackHeaderField` 公开了 `name` 与 `value` 字段。`H3Request.body_bytes()` 借用载荷，而 `into_parts()` 消耗请求并返回 `(method, scheme, authority, target, headers, body)`。
 
 ```verum
-mount core.net.h3.request.H3Response;
-mount core.net.h3.qpack.QpackHeaderField;
+mount core.net.h3.request.{H3Response};
+mount core.net.h3.qpack.{QpackHeaderField};
 
 fn example_response() -> H3Response {
     let mut response = H3Response.status(404_u16)
@@ -65,81 +73,75 @@ fn example_response() -> H3Response {
 }
 ```
 
-`H3Connection.send_response(stream_id, &response)` 会排队发送一个以 `:status` 开头的 HEADERS 帧、一个用于非空主体的 DATA 帧，以及一个用于非空尾部的第二个 HEADERS 帧。排队的写入带有 FIN 标志。调用 `drain_outbound()` 可取出编码后的流字节。
+`H3Connection.send_response(stream_id, &response)` 会排队发送一个以 `:status` 开头的 `HEADERS` 帧、一个用于非空载荷的 `DATA` 帧，以及一个用于非空尾随头部且设置了 `FIN` 的尾随 `HEADERS` 帧。调用 `drain_outbound()` 与 `StreamWrite.into_parts()` 可提取 `(stream_id, bytes, fin)`。对端可以增量方式投递字节；`take_request()` 与 `take_response(stream_id)` 在 `FIN` 之后一次性返回完整消息。`1xx` 信息性响应会保持流处于打开状态以等待最终响应，而在初始 `HEADERS` 之前出现 `DATA` 或在帧中途出现 `FIN` 则会返回协议错误。
 
-在每个出站 `StreamWrite` 上调用 `into_parts()` 以提取其流 ID、字节和 FIN 标志。对端可以一次接收一个字节的帧数据。`take_request()` 和 `take_response(stream_id)` 在 FIN 之后一次性交付完整消息。信息性响应会保持流打开以等待最终响应。响应的尾部字段与初始头部保持分离。在初始头部之前出现 DATA 以及在部分帧内出现 FIN 均属于错误。这些发送与接收路径在解释器中执行；在 macOS 上，原生编译会在 Huffman 解码器的固定大小工作数组处中止。
+桥接到 Weft（`core.net.weft.h3_conversion`）时，目标会在第一个 `?` 处拆分（区分无查询串的 `/cogs` 与空查询串的 `/cogs?`），authority 映射为 `host`，重复的请求头保留原有顺序，`TRACE` 映射为 `Method.Trace`，而未识别的方法则返回 `WeftError.MethodNotAllowed`。
 
-## 连接设置与传输 {#connection-settings-and-transport}
+:::note{title="macOS 原生编译器说明"}
+HTTP/3 响应转换与 QPACK 霍夫曼解码路径可在解释器中正常运行；原生 macOS AOT 编译目前会拒绝霍夫曼解码器的定长工作数组以及 Weft 转换中跨控制流的紧缩数组读取。
+:::
 
-`H3Settings.defaults()` 将字段节大小限制留空未指定。使用 `with_field_section_limit(maximum)` 可通告有限的限制（包括零）。将生成的设置传递给 `ClientOptions.with_settings` 或 `ServerOptions.with_settings`。连接会在其首个控制流帧中写入这些设置。参见 [HTTP/3 帧](/zh/docs/stdlib/net/http3/frames)。
+## 连接设置与传输外观 {#connection-settings-and-transport-facades}
 
-HTTP/3 连接驱动器接收 QUIC 流字节并排队出站写入。高层客户端解析对端并构建 HTTP/3 状态。其传输读取返回空批次，传输写入会丢弃批次，因此通过该外观发起的请求不会接收网络响应。`H3Server.bind` 打开一个 UDP 端点，并在地址无效或端口被占用时返回绑定错误。传入端口零可请求可用端口，通过 `local_addr()` 读取已绑定的地址，并通过 `close().await` 释放它。每个已完成的请求都会触发一次处理程序调用。服务端从已认证的 QUIC 流中读取请求体，并在同一条流上发送响应头与响应体。当其所属任务被取消时，监听器会释放其套接字。
+- `H3Settings.defaults()` 省略了 `MAX_FIELD_SECTION_SIZE`（`0x06`）；调用 `with_field_section_limit(max)` 可通告显式上限（包括 `0`）。将设置传入 `ClientOptions.with_settings` 或 `ServerOptions.with_settings`。
+- 在 `core.net.h3` 中，`H3Server.bind` 打开一个真实的 UDP 端点（端口 `0` 会分配一个临时端口，可通过 `local_addr()` 查看，通过 `close().await` 释放），并将每个已完成的请求分发给闭包（`run`）或 `H3Handler.serve`（`run_with`）。相比之下，`core.net.h3.client.H3Client` 目前接入的是一对桩传输读写接口——基于 UDP 的实时 QUIC 客户端 I/O 请使用 **`core.net.http3.Http3Client`**。
+- 两个客户端构造器都会校验带有主机的 HTTPS URL（默认端口 `443`，处理方括号包裹的 IPv6 字面量，从 `:authority` 中剥离 userinfo 与路径），并在解析对端前拒绝超出会话票据限额的恢复早期数据（early data）。
 
-两个客户端构造器均要求提供带有主机的 HTTPS URL。当授权信息省略端口时它们使用端口 443，并在 HTTP 授权信息中保留显式端口。带方括号的 IPv6 字面量在本地解析。用户信息与请求路径从授权信息中排除。恢复连接的构造器在解析对端之前会拒绝大于票据允许额度（allowance）的早期数据（early data）。
+## QPACK（`core.net.h3.qpack` 与 `core.net.http3.qpack`） {#qpack-core-net-h3-qpack-core-net-http3-qpack}
 
-高层客户端暴露 `get(path)`、`post(path, content_type, body)` 与 `send(&request)`。服务端通过 `run(handler)` 接受闭包，或通过 `run_with(handler)` 接受 `H3Handler.serve(&self, req)` 的实现。
+[QPACK](/zh/docs/stdlib/net/http3/qpack) 使用 99 条目静态表、字面量/霍夫曼字符串以及通过专用单向编码器与解码器流同步的可选动态表来压缩头部。
 
-## QPACK {#qpack}
+- 对于无状态的纯静态成帧，请使用 `encode_field_section` / `decode_field_section`（或 `QpackSession.new(0, 0)`）。
+- 对于动态表压缩，请构造 `QpackSession.new(encoder_cap, decoder_cap)`（或 `core.net.http3.qpack.{QpackEncoder, QpackDecoder}`），并按顺序交换编码器更新与解码器确认。当解码返回 `QpackProgress.Blocked` 时，请保留该头部块并在应用额外的编码器流字节后重试。
 
-[QPACK](./qpack.md) 使用 99 条目的静态表、字面量字符串和可选的动态表来编码 HTTP 头字段。编码器在单独的流上发送表的变更。字段节可能在其所需的条目到达之前先抵达。
+## 优先级（`core.net.h3.priority`） {#priorities-core-net-h3-priority}
 
-### 单个会话，双向通信 {#one-session-both-directions}
-
-当你同时管理两个控制流时，请使用 `core.net.h3.qpack.QpackSession`。`new` 的第一个参数限制编码器表容量，第二个参数限制解码器表容量。将两个容量均设为零时，`encode_field_section` 和 `decode_field_section` 无需任何控制流通信即可工作。
-
-对于动态引用，请设置编码器容量，并带着流 ID 和受阻流限制调用 `encode_stream` 和 `decode_stream`。按顺序交换编码器更新与解码器反馈。当解码返回 `QpackProgress.Blocked` 时，保留原始数据块并在处理完编码器更新后重试。由调用方调度重试和取消。
-
-### 已知答案测试覆盖率 {#known-answer-test-coverage}
-
-| 测试 | 文件 |
-|------|------|
-| 静态表 — 99 个条目 + 越界拒绝 | `vcs/specs/L2-standard/net/h3/qpack_static_table_coverage.vr` |
-| Huffman 往返（RFC 7541 §C.4 + 256 字节压力测试） | `vcs/specs/L2-standard/net/h3/qpack_huffman_roundtrip.vr` |
-| 编码器/解码器往返（4 种表示变体） | `vcs/specs/L2-standard/net/h3/qpack_encoder_decoder_roundtrip.vr` |
-
-## 优先级 {#priorities}
-
-`core.net.h3.priority` 解析 `priority` 头（RFC 9218 §4）与 `PRIORITY_UPDATE` 帧（§6）。优先级携带两个参数：
-
-- `u` —— **紧急度（urgency）**，整数 0–7（0 为最高），默认为 3。
-- `i` —— **增量（incremental）**，布尔值，默认为 `false`。当为 `true` 时，服务端可以交错发送处于同一紧急度的多个并发请求的 DATA 块。
+`H3Priority` 对 RFC 9218 紧急度（`0..=7`，`0` 最高，默认为 `3`）与增量投递（`Bool`，默认为 `false`）进行建模。其字段为私有；请通过 `urgency(&self) -> UInt8`、`is_incremental(&self) -> Bool` 读取它们，并通过 `beats(&self, other: &H3Priority) -> Bool` 比较优先级顺序：
 
 ```verum
-// 该类型为 `H3Priority`，且 `urgency` / `incremental` 是字段而非访问器方法。
-// 不存在 `Urgency` 类型 —— 根据 RFC 9218 §4.1，urgency 是 0..7 范围内的 `UInt8`（0 = 最高，默认 3）。
 mount core.net.h3.priority.{H3Priority, parse_header};
 
-// `parse_header` 是自由函数，接受字节形式的原始头字段值而非 Text —— 不存在 `H3Priority.parse`。
-let p = parse_header(&"u=1, i".as_bytes())
-    .unwrap_or(H3Priority.default());
-let _ = (p.urgency, p.incremental);        // UInt8, Bool
+fn inspect_priority() {
+    let p = parse_header("u=1, i".as_bytes())
+        .unwrap_or(H3Priority.default());
+
+    assert_eq(p.urgency(), 1_u8);
+    assert(p.is_incremental());
+    assert(p.beats(&H3Priority.default()));
+}
 ```
 
-优先级只是提示——服务端调度器使用它们来排序出站 DATA 帧，但没有义务必须服从（参见 §5）。
+`H3Priority` 属于建议性信号；调度器与 Weft 的 `core.net.weft.h3_priority.PrioritySlot` 会显式消费它。
 
-## 精化契约 {#refinement-contracts}
+## 协议不变式 {#protocol-invariants}
 
-H3 不变量（H3 的主体是字节级搬运，但 QPACK 动态表携带了一项精化契约）：
+| 不变式 | 模块 |
+| --- | --- |
+| 动态表字节占用绝不超过协商容量；被引用的条目不会被淘汰 | `core.net.h3.qpack.dynamic_table` |
+| 规范 RFC 7541 附录 B 霍夫曼解码器拒绝 EOS 符号与无效填充 | `core.net.h3.qpack.huffman` |
+| 在帧分发前校验控制流、推送流与 QPACK 单向流类型 | `core.net.h3.{frame, connection}` |
 
-| 不变量 | 模块 |
-|-----------|--------|
-| 动态表大小 ≤ 协商容量 | `qpack.dynamic_table` |
-| HEADERS 帧 Huffman 树格式良构（RFC 7541 附录 B） | `qpack.huffman` |
-| 控制流 id < 4（保留） | `connection` |
+## 专题深究 {#deep-dive-pages}
 
-## 深度阅读页面 {#deep-dive-pages}
-
-- [帧（RFC 9114 §7）](/zh/docs/stdlib/net/http3/frames) —— 全部 7 种帧类型的精确字节布局、控制流与请求流合法性、SETTINGS 标识符。
-- [QPACK（RFC 9204）](/zh/docs/stdlib/net/http3/qpack) —— 静态表 + 动态表、前缀整数编解码器、Huffman、编码器 / 解码器流指令、字段节。
-- [优先级（RFC 9218）](/zh/docs/stdlib/net/http3/priority) —— `H3Priority`、`PRIORITY_UPDATE` 帧、结构化头部解析。
-- [服务端推送（§4.6 + §7.2.5）](/zh/docs/stdlib/net/http3/server-push) —— `PushEmitter`、`push_id` 生命周期、`MAX_PUSH_ID` / `CANCEL_PUSH`。
+- [帧（RFC 9114 §7）](/zh/docs/stdlib/net/http3/frames) — 全部帧变体、流类型前缀、合法性规则、`SETTINGS` ID、`GOAWAY`。
+- [QPACK（RFC 9204）](/zh/docs/stdlib/net/http3/qpack) — 带前缀整数、静态/动态表、编码器/解码器流指令、霍夫曼编解码器、会话 API。
+- [优先级（RFC 9218）](/zh/docs/stdlib/net/http3/priority) — `H3Priority`、`PriorityUpdate`、结构化头部解析以及 Weft `PrioritySlot`。
+- [服务端推送（RFC 9114 §4.6）](/zh/docs/stdlib/net/http3/server-push) — `PushEmitter`、`PushReservation`、`MAX_PUSH_ID` 与 `CANCEL_PUSH`。
 
 ## 状态 {#status}
 
-`core.net.h3` 与 `core.net.http3` 提供了纯 Verum 实现的 HTTP/3 帧编解码器、静态表与动态表 QPACK 原语、RFC 9218 优先级解析、服务端推送发射器以及客户端/服务端外观。`net/h3` 与 `net/http3` 的一致性覆盖为部分覆盖，包含针对帧、QPACK、优先级与推送套件的解释器覆盖，以及面向特定目标的原生 AOT 检查（帧类型、变长整数、DATA、GOAWAY、SETTINGS 与控制流前缀）。动态表 QPACK 会话需要调用方显式调度受阻流，且 macOS 上的原生编译会遇到上文所述的紧凑数组与 Huffman 工作数组降级限制。请查阅 `core-tests/INVENTORY.md` 了解各子模块的一致性条目。
+| 子模块 | 状态 | 一致性测试套件 |
+| --- | --- | --- |
+| `core.net.h3`（伞形入口） | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.h3.error` | **stable** | [core-tests/net/h3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3/error) |
+| `core.net.http3`（伞形入口） | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
+| `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |
+| `core.net.h3.{frame, priority, push}` 与 `core.net.h3.qpack.*` | **unverified** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.http3.error` | **unverified** | [core-tests/net/http3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/error) |
 
 ## 另请参阅 {#see-also}
 
-- [`core.net.quic`](/zh/docs/stdlib/net/quic/) —— HTTP/3 所依赖的底层传输。
-- [`core.net.tls13`](/zh/docs/stdlib/net/tls/) —— QUIC 所消费的 TLS 1.3 握手。
-- [`core.net.weft`](/zh/docs/stdlib/net/weft/overview) —— 在服务端位于 H3 之上的中间件（熔断器、重试、限流器）。
+- [`core.net.quic`](/zh/docs/stdlib/net/quic/) — 承载 HTTP/3 流的 QUIC v1 传输。
+- [`core.net.tls13`](/zh/docs/stdlib/net/tls/) — 协商 ALPN `"h3"` 的 TLS 1.3 握手。
+- [`core.net.http2`](/zh/docs/stdlib/http2) — 共享同一霍夫曼码本的 HTTP/2 + HPACK。
+- [`core.net.weft`](/zh/docs/stdlib/net/weft/overview) — 集成 HTTP/3 处理器与优先级的 HTTP 服务器框架。

@@ -4,8 +4,10 @@ title: "TUI アプリケーションのテスト"
 description: "`update` の単体テスト、`view` のスナップショットテスト、および仮想ターミナルを用いた結合テスト。"
 locale: "ja"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "800d6be12a655feb"
+canonicalSha256: "a4d9d1a7eba5d18f"
 slug: "/ja/docs/stdlib/term/guides/testing-tui"
+status: unverified
+status_detail: "core.term のモデルおよび Buffer スナップショットのテストガイドです。INVENTORY.md では Layer 3 および Layer 6 適合性スイートが未検証のままとなっています。"
 ---
 
 # TUI アプリケーションのテスト {#testing-tui-applications}

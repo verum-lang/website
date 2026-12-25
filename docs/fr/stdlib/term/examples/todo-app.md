@@ -4,8 +4,10 @@ title: Application TODO
 description: "Saisie, liste, navigation au clavier, persistance asynchrone — une application TODO complète."
 locale: "fr"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "673c3ba8758945ba"
+canonicalSha256: "5dc68c48530e1f25"
 slug: "/fr/docs/stdlib/term/examples/todo-app"
+status: unverified
+status_detail: "Exemple détaillé combinant les widgets et les commandes asynchrones de core.term ; les suites de conformité Layer 5 et Layer 6 restent non vérifiées dans INVENTORY.md."
 ---
 
 # Application TODO {#todo-app}

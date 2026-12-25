@@ -1,25 +1,24 @@
 ---
 sidebar_position: 2
 title: "time（时间）"
-description: "Duration、Instant、SystemTime、Interval —— 单调时间与挂钟时间。"
+description: "Duration、Instant、SystemTime、RFC 3339、cron、时长解析与儒略日 —— 单调时间与挂钟时间。"
 status: partial
 locale: "zh"
 canonicalId: "stdlib/time"
-canonicalSha256: "10476b3a9e632421"
+canonicalSha256: "99211e86116beeda"
 slug: "/zh/docs/stdlib/time"
 ---
 
-# `core.time` —— 时长、时间点与定时器 {#core-time-durations-instants-timers}
+# `core.time` —— 时长、时间点与日历 {#core-time-durations-instants-calendars}
 
-单调时间（`Instant`）、挂钟时间（`SystemTime`）、时长（`Duration`）与定时间隔流。
+单调时间（`Instant`）、挂钟时间（`SystemTime`）、有符号纳秒时长（`Duration`）、RFC 3339 时间戳、POSIX crontab 调度、人类可读时长解析以及儒略日转换。`core.time` 位于 **Ring 2（`data`）**；重复定时器（`Interval` 与 `AsyncInterval`）位于 [`core.async.interval`](/zh/docs/stdlib/async#timers)（Ring 3），因为 `AsyncInterval` 实现了 `Stream`。
 
 | 文件 | 内容说明 |
 |---|---|
-| `duration.vr` | `Duration` —— 时间跨度 |
+| `duration.vr` | `Duration` —— 有符号纳秒时间跨度 + 整数后缀构造器 |
 | `duration_parse.vr` | 人类可读时长字符串解析器（`"1h30m"`、`"500ms"`、ISO 8601 `"PT…"`） |
 | `instant.vr` | `Instant` —— 单调时间点 |
-| `system_time.vr` | `SystemTime`、`SystemTimeError` |
-| `interval.vr` | `Interval`、`AsyncInterval` —— 定时滴答流 |
+| `system_time.vr` | `SystemTime`、`SystemTimeError`、Unix 纪元辅助函数（`now_unix_*`、`epoch_seconds`） |
 | `rfc3339.vr` | RFC 3339 时间戳解析器与格式化输出器 |
 | `cron.vr` | POSIX 5 字段 crontab 解析器与下次触发调度器 |
 | `julian.vr` | 儒略日 ↔ Unix / 格里高利历转换（Richards 1998） |
@@ -44,11 +43,10 @@ slug: "/zh/docs/stdlib/time"
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) —— 在解释器下通过，覆盖人类可读与 ISO 8601 时长解析及结构化错误路径；更广泛的 AOT 对等验证仍在跟进中。 |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) —— `Instant.now` 与 `Time.monotonic` 使用 `core.intrinsics.runtime.time.monotonic_nanos`。有符号算术与记录往返已有针对性对照测试；记录排序仍被锁定。该时钟是进程相对的，因此减法对照测试必须从非零起点开始。 |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) —— 带进位规范化且保持 `nanos ∈ [0, 1e9)` 的有符号 `checked_add`/`checked_sub`、以 `Maybe.None` 表示 `Int64` 溢出而纪元前时间戳依然有效的有符号时间线语义（与 `from_timestamp(-100)` 一致），以及 `from_timestamp_millis` 中对负输入的向下取整规范化。记录排序仍为已知限制。 |
-| `interval.vr` | **stable** | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) —— 解释器覆盖范围包括阻塞式 `tick()` 集成与负周期钳制。在线异步轮询需要独立的执行器测试覆盖。 |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) —— 解释器覆盖范围包括 UTC 与带偏移量格式化、1970 年之前的欧几里得天数拆分以及往返解析。 |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) —— 解释器覆盖范围包括 `decompose` 的向下取整语义以及纪元前时间点的分钟对齐。 |
 | `julian.vr` | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) —— 纯 `Int`/`Float` 历法转换在解释器下通过，并在 AOT 下覆盖了几乎全部用例。 |
-| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) —— 针对性解释器对照测试覆盖了负休眠时长、实时时钟构造器/访问器往返、单调时钟/Instant 区间界定以及 `Interval.tick()` 阻塞、错过周期与零周期行为。 |
+| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) —— 针对性解释器对照测试覆盖了负休眠时长、实时时钟构造器/访问器往返以及单调时钟/`Instant` 区间界定。 |
 
 解释器覆盖范围与原生后端覆盖范围是分开统计的。各模块的审计记录了待完成的原生检查，包括字节切片遍历和基于方法分派的路径。解释器达到 `stable` 并不代表已具备 AOT 对等性；晋升至 `complete` 需要满足[状态约定](./status-convention.md)中定义的覆盖要求。
 
@@ -66,19 +64,23 @@ slug: "/zh/docs/stdlib/time"
 Duration.new(secs: Int, nanos: Int) -> Duration
 ```
 
-| | |
-|---|---|
-| `Duration.from_secs(secs)` |  |
-| `Duration.from_millis(ms)` |  |
-| `Duration.from_micros(us)` |  |
-| `Duration.from_nanos(ns)` |  |
-| `Duration.from_secs_f64(f)` |  |
-| `Duration.ZERO` |  |
-| `Duration.MAX` |  |
+| 构造器 | 简短别名 | 含义 |
+|---|---|---|
+| `Duration.zero()` | — | 零长度时长（`0 ns`） |
+| `Duration.max_value()` | — | 最大可表示有符号时长（`Int.max_value()` ns） |
+| `Duration.from_nanos(n)` | `Duration.nanos(n)` | `n` 纳秒（有符号） |
+| `Duration.from_micros(n)` | `Duration.micros(n)` | `n` 微秒（有符号） |
+| `Duration.from_millis(n)` | `Duration.millis(n)` | `n` 毫秒（有符号） |
+| `Duration.from_secs(n)` | `Duration.secs(n)` | `n` 秒（有符号） |
+| `Duration.from_minutes(n)` | `Duration.mins(n)` | `n` 分钟（有符号） |
+| `Duration.from_hours(n)` | `Duration.hours(n)` | `n` 小时（有符号） |
+| `Duration.from_days(n)` | — | `n` 个 24 小时制天数（有符号） |
+| `Duration.from_weeks(n)` | — | `n` 个 7 天制周数（有符号） |
+| `Duration.from_secs_f64(f)` | — | 向零截断至纳秒的小数秒 |
 
 `Duration` 是**有符号的**，并且每个构造器都保留符号：`Duration.from_nanos(-1).as_nanos()` 的结果是 `-1`，而非零。减法会保留负结果而不是将其钳制为零——若希望钳制到零，请使用 `saturating_sub`。这一设计使得 `duration_parse.parse(&Text.from("-15m"))` 能够表示回退十五分钟，与 Go、Java 和 C++ 的语义一致，而不同于 Rust。
 
-每个构造器都有一个去掉 `from_` 前缀的简短别名——`Duration.nanos(n)`、`.micros(n)`、`.millis(n)`、`.secs(n)`——两种拼写指向同一个函数。
+`Duration.zero()` 与 `Duration.max_value()` 是静态方法（不存在 `Duration.ZERO` 或 `Duration.MAX` 关联常量）。简短构造器（`Duration.nanos`、`.micros`、`.millis`、`.secs`、`.mins`、`.hours`）直接委托至与其 `from_*` 对应项相同的底层表示。
 
 ### 字面量语法糖（适用于任意整数） {#literal-sugar-on-any-integer}
 
@@ -153,10 +155,16 @@ print(f"took {elapsed.as_millis()} ms");
 
 ```verum
 SystemTime.now() -> SystemTime
-SystemTime.UNIX_EPOCH                    // 1970-01-01T00:00:00Z
+SystemTime.UNIX_EPOCH() -> SystemTime    // 1970-01-01T00:00:00Z（静态函数）
+SystemTime.from_timestamp(secs: Int) -> SystemTime
+SystemTime.from_timestamp_millis(ms: Int) -> SystemTime
 
 t.duration_since(&earlier) -> Result<Duration, SystemTimeError>
+t.duration_since_epoch() -> Duration
 t.elapsed() -> Result<Duration, SystemTimeError>
+t.timestamp() -> Int                     // 整 Unix 秒数
+t.timestamp_millis() -> Int              // Unix 毫秒数
+t.timestamp_nanos() -> Int               // Unix 纳秒数
 t.checked_add(duration) -> Maybe<SystemTime>
 t.checked_sub(duration) -> Maybe<SystemTime>
 t + duration        t - duration
@@ -169,12 +177,14 @@ type SystemTimeError is
 err.duration() -> Duration         // 回退的时长；对于 `Overflow` 返回零
 ```
 
+`core.time.system_time` 还导出了用于获取挂钟 Unix 时间戳的自由便捷函数：`now_unix_ns()`、`now_unix_us()`、`now_unix_ms()`、`now_unix_s()` 与 `epoch_seconds()`（`now_unix_s()` 的别名）。
+
 ### Unix 纪元辅助用法 {#unix-epoch-helper}
 
 ```verum
 let now = SystemTime.now();
-let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH)
-    .unwrap_or(Duration.ZERO)
+let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH())
+    .unwrap_or(Duration.zero())
     .as_millis();
 ```
 
@@ -202,51 +212,15 @@ sleep_until(instant).await
 
 ---
 
-## `Interval` —— 周期定时器 {#interval-repeating-timer}
+## 重复定时间隔（`core.async.interval`） {#repeating-intervals-core-async-interval}
 
-存在两种类型，选错类型是最常见的失误：`Interval` 会**阻塞调用线程**，而 `AsyncInterval` 是一个 `Stream`。
-
-```verum
-Interval.new(period: Duration) -> Interval        // 经过一个周期后首次触发
-Interval.immediate(period: Duration) -> Interval  // 立即触发第一次
-
-iv.tick() -> Int          // 阻塞直到下一次触发；详见下文
-iv.period() -> Duration
-iv.reset()                // 从此刻起再过一个完整周期后触发下一次
-```
-
-`tick()` 返回**经过了多少个周期**，通常为 `1`。如果慢速调用方错过了若干次触发，它会收到落后周期的计数，同时调度点会越过这些错过的周期向前推进——从而确保定时器不会累积漂移，并且由你决定如何处理错过的触发：
+`Interval`（阻塞式 `tick() -> Int`）与 `AsyncInterval`（`Item = ()` 的 `Stream`）位于 **`core.async.interval`**（Ring 3），而非 `core.time`，因为 `AsyncInterval` 依赖 `core.async.poll` 与 `core.async.stream`。
 
 ```verum
-let mut iv = Interval.new(1.secs());
-loop {
-    let missed = iv.tick() - 1;
-    if missed > 0 {
-        print(f"fell behind by {missed} tick(s)");
-    }
-    heartbeat();
-}
+mount core.async.interval.{Interval, AsyncInterval, interval, interval_ms};
 ```
 
-这里没有 `MissedTickBehavior` 配置项：返回值本身就是状态报告，而追赶推进是固定策略。
-
-### `AsyncInterval` —— 流形式 {#asyncinterval-the-stream-form}
-
-```verum
-interval(period: Duration) -> AsyncInterval
-interval_ms(ms: Int) -> AsyncInterval
-AsyncInterval.new(period) -> AsyncInterval
-aiv.reset()
-```
-
-它实现了 `Item = ()` 的 `Stream`，因此可以直接与流组合子配合使用，而无需手动驱动 tick：
-
-```verum
-interval(Duration.millis(100))
-    .take(5)
-    .for_each(|_| { print("tick"); })
-    .await;
-```
+完整 API 参考以及 `core.async.interval.Interval`、`core.async.interval.AsyncInterval`、`core.async.timer.TimerInterval` 与 `core.async.stream.StreamInterval` 的对比表请参阅 **[`core.async` → 定时器与间隔](/zh/docs/stdlib/async#timers)**。
 
 ---
 
@@ -428,7 +402,6 @@ public fn julian_from_mjd(mjd: Float64) -> Float64;
 |---|---|---|
 | `cron.vr` | 不支持 vixie-cron 扩展语法（`@hourly`/`W`/`L`/`#n`）。 | 仅解析标准 5 字段 POSIX crontab 表达式。 |
 | `rfc3339.vr` | 空小数部分、超过 10 位的小数截断及越界偏移量的边界检查仍为部分支持。 | 需要严格拒绝时请在边界处校验不可信输入。 |
-| `interval.vr` | `AsyncInterval.poll_next` 的在线异步轮询需要处于活动状态的异步执行器。 | 阻塞式 `Interval.tick()` 已在解释器下直接覆盖。 |
 
 ## 另见 {#see-also}
 

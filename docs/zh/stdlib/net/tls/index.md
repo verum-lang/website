@@ -1,173 +1,183 @@
 ---
 sidebar_position: 1
 title: "core.net.tls13 — TLS 1.3"
-description: "基于纯 Verum 实现的 RFC 8446 + RFC 8449 + RFC 8879，具备类型化握手阶段、精化证明的交互记录以及经 SMT 检查的会话不变量。"
+description: "纯 Verum 实现的 RFC 8446、RFC 8449 与 RFC 8879，具有类型化握手阶段、线性 HKDF 密钥编排以及纯 Verum X25519/Ed25519 原语。"
+status: partial
+status_detail: "码点与成帧子模块（alert、cipher_suite、named_group、sig_scheme、version）在解释器下已稳定（stable）；握手、扩展、记录与会话测试套件仍处于部分覆盖（partial）或未验证（unverified）状态。"
 locale: "zh"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "95a4e41f6e6248be"
+canonicalSha256: "89f3d350746504ab"
 slug: "/zh/docs/stdlib/net/tls"
 ---
 
-# `core.net.tls13` —— TLS 1.3 {#core-net-tls13-tls-1-3}
+# `core.net.tls13` — TLS 1.3 {#core-net-tls13-tls-1-3}
 
-基于纯 Verum 实现的 TLS 1.3，通过完全类型化、经过精化验证的流水线支撑高层的 [`core.net.tls`](/zh/docs/stdlib/net#tls-transport) 流门面（`TlsStream`、`TlsConfig` 以及支持 `SSL_CERT_FILE` 与平台 CA 证书包加载的 `SystemCerts`）。该模块遵循以下规范：
+`core.net.tls13` 是 Verum 的纯 Verum TLS 1.3 协议引擎（位于 `core/rings.toml` 的 **Ring 5 — domain**）。它无需外部 C TLS 库即可支撑高层的 [`core.net.tls`](/zh/docs/stdlib/net#tls-transport) 流门面（`TlsStream`、`TlsConfig`、`TlsConnector`、`TlsAcceptor` 以及支持 `SSL_CERT_FILE` 和平台 CA 证书包加载的 `SystemCerts`）。
+
+## 规范对齐 {#specification-alignment}
 
 | 规范 | 标题 | 范围 |
-|------|-------|-------|
-| [RFC 8446](https://datatracker.ietf.org/doc/html/rfc8446) | The Transport Layer Security (TLS) Protocol Version 1.3 | 记录层、握手、密钥调度、0-RTT |
-| [RFC 8448](https://datatracker.ietf.org/doc/html/rfc8448) | Example Handshake Traces | 字节级 KAT 覆盖 |
-| [RFC 8449](https://datatracker.ietf.org/doc/html/rfc8449) | Record Size Limit | `max_fragment_length` 扩展 |
-| [RFC 8879](https://datatracker.ietf.org/doc/html/rfc8879) | Certificate Compression | 与 brotli / zstd 压缩的互操作 |
-| [RFC 5869](https://datatracker.ietf.org/doc/html/rfc5869) | HKDF | 密钥调度原语 |
-| [RFC 9147 §4.2](https://datatracker.ietf.org/doc/html/rfc9147) | DTLS 1.3 early-data semantics | 被 QUIC 0-RTT 交叉引用 |
+| --- | --- | --- |
+| [RFC 8446](https://datatracker.ietf.org/doc/html/rfc8446) | Transport Layer Security (TLS) Protocol Version 1.3 | 记录层、握手状态机、HKDF 密钥编排、0-RTT |
+| [RFC 8448](https://datatracker.ietf.org/doc/html/rfc8448) | Example Handshake Traces | 线协议级追踪对齐 |
+| [RFC 8449](https://datatracker.ietf.org/doc/html/rfc8449) | Record Size Limit | `record_size_limit` 扩展 |
+| [RFC 8701](https://datatracker.ietf.org/doc/html/rfc8701) | GREASE | 可扩展性 GREASE 辅助函数 |
+| [RFC 8879](https://datatracker.ietf.org/doc/html/rfc8879) | TLS Certificate Compression | `compress_certificate` 扩展与压缩证书消息 |
+| [RFC 5869](https://datatracker.ietf.org/doc/html/rfc5869) | HKDF | 密钥编排派生原语 |
 
-Verum 中的 TLS 1.3 设计与单纯镜像线缆格式的实现相比，有两处刻意的设计取向：
+Verum 中的 TLS 1.3 强调两项结构性特性：
 
-1. **类型化握手阶段** —— 会话值将其握手状态作为类型参数携带。从 `Handshaking` 迁移到 `Established` 是一次类型转换，而非运行时检查。
-2. **交互记录哈希作为依赖参数** —— 每条握手消息都按其必须追加到的前缀哈希进行索引，因此诸如 Lucky-13 一类的交互记录失配缺陷属于编译期错误，而非运行时协议中止。
+1. **类型化会话与握手阶段** —— `TlsClient<Phase>` 与 `TlsServer<Phase>` 在类型级别携带其生命周期阶段（`Handshaking`、`Established`、`Closed`），而 `ClientSm` / `ServerSm` 将每个 RFC 8446 握手步骤编码为显式的状态变体。
+2. **分阶段密钥编排与单调交互记录** —— `EarlySecret`、`HandshakeSecret`、`MasterSecret` 与 `TrafficSecret` 是各自消费 `Transcript` 快照的独立类型，从而防止跨阶段的密钥误用。
 
 ## 模块地图 {#module-map}
 
-| 关注点 | 模块 | 核心类型 |
-|---------|--------|-----------|
-| 记录层 | `core.net.tls13.record` | `RecordAead`、`ContentType`、`ProtectedRecord` |
-| 密钥调度 | `core.net.tls13.keyschedule.{derive_secret, schedule}` | `EarlySecret`、`HandshakeSecret`、`MasterSecret` |
-| 握手驱动 | `core.net.tls13.handshake` | `ClientSm`、`ServerSm`、`HandshakeDriver` |
-| 类型化会话 | `core.net.tls13.session` | `TlsClient<Phase>`、`TlsServer<Phase>`、`Progress` |
-| 密码套件 | `core.net.tls13.cipher_suite` | `CipherSuite`、`AeadKind`、`HashKind` |
-| 命名组 | `core.net.tls13.named_group` | `NamedGroup`、`Curve25519`、`P256`、`P384`、`P521` |
-| 签名方案 | `core.net.tls13.sig_scheme` | `SignatureScheme`、`default_offer_list` |
-| 扩展 | `core.net.tls13.handshake.extension` | `Extension`、SNI、ALPN、KeyShare、EarlyData、… |
-| 告警 | `core.net.tls13.alert` | `Alert`、`AlertLevel`、`AlertDescription` |
-| 0-RTT / 会话恢复 | `core.net.tls13.handshake.{early_data, psk, ticket_issuer}` | `EarlyKeys`、`PskIdentity`、`ClientSession` |
-| 握手后认证 | `core.net.tls13.handshake.post_handshake_auth` | `PostHandshakeAuthExt`、CertificateRequest 触发器 |
-| 防重放 | `core.net.tls13.handshake.zero_rtt_antireplay` | `AntiReplayCache`、布隆过滤器 + 打击寄存器（strike-register） |
-| kTLS 卸载 | `core.net.tls13.record.ktls` | Linux 5.x 内核卸载记录层 |
+| 关注点 | 模块 | 核心类型与函数 |
+| --- | --- | --- |
+| 记录层 | `core.net.tls13.record` | `AeadState`、`ContentType`、`TlsPlaintext`、`Tls13RecordError`、`HandshakeReassembler`、`seal_all` |
+| 密钥编排 | `core.net.tls13.keyschedule` | `SecretBytes`、`EarlySecret`、`HandshakeSecret`、`MasterSecret`、`TrafficSecret`、`TrafficKeys` |
+| 握手状态机 | `core.net.tls13.handshake` | `ClientSm`、`ServerSm`、`Tls13ClientConfig`、`ServerConfig`、`Transcript`、`HandshakeMessage` |
+| 类型化会话 | `core.net.tls13.session` | `TlsClient<Phase>`、`TlsServer<Phase>`、`Handshaking`、`Established`、`Closed`、`Progress`、`ServerProgress` |
+| 密码套件 | `core.net.tls13.cipher_suite` | `CipherSuite`、`AeadKind`、`HashKind`、`select_server_suite` |
+| 命名组 | `core.net.tls13.named_group` | `NamedGroup`（`X25519`、`Secp256r1`、`Secp384r1`、`Secp521r1`、`X448`、`Ffdhe2048`……） |
+| 签名方案 | `core.net.tls13.sig_scheme` | `SignatureScheme`、`default_offer_list`、`is_valid_for_certificate_verify` |
+| 扩展 | `core.net.tls13.handshake.extension` | `Extension`、`ExtensionContext`、SNI、ALPN、KeyShare、EarlyData、PostHandshakeAuthExt、QUIC TP |
+| 告警与错误 | `core.net.tls13.{alert, error}` | `AlertRecord`、`AlertLevel`、`AlertDescription`、`TlsError` |
+| 0-RTT 与会话恢复 | `core.net.tls13.handshake.{early_data, psk, resumption, ticket_issuer, resume_verify}` | `EarlyKeys`、`PskIdentity`、`OfferedPsks`、`ClientSession`、`ResumedSession`、`issue_post_handshake_ticket` |
+| 防重放 | `core.net.tls13.handshake.zero_rtt_antireplay` | `ReplayCache`、`ReplayConfig`、`ReplayStats`、`ReplayGuard`、`NoReplayGuard` |
+| SNI 路由 | `core.net.tls13.handshake.sni_resolver` | `ServerNameResolver`、`ServerIdentity`、`ExactMatchResolver`、`SniResolveError` |
+| 证书压缩 | `core.net.tls13.cert_compress` | `CertCompressionAlgorithm`、`CompressCertificate`、`CompressedCertificate` |
+| GREASE | `core.net.tls13.handshake.grease` | `grease_extension` 与 RFC 8701 码点辅助函数 |
 
 ## 类型化会话流程 {#typed-session-flow}
 
-使用应用信任存储、用于 `ClientHello.random` 的新鲜 32 字节 CSPRNG 值，以及要提供的命名组、密码套件、签名方案和 ALPN 协议来构建客户端配置。
+使用应用的 `TrustStore`、用于 `ClientHello.random` 的新鲜 32 字节 CSPRNG 值以及提供的命名组、密码套件、签名方案和 ALPN 协议来构建客户端配置：
 
 ```verum
-mount core.net.tls13.handshake.client_sm.Tls13ClientConfig;
-mount core.net.tls13.cipher_suite.CipherSuite;
-mount core.net.tls13.named_group.NamedGroup;
-mount core.net.tls13.sig_scheme.SignatureScheme;
-mount core.net.tls13.error.TlsError;
-mount core.security.x509.TrustStore;
+mount core.net.tls13.handshake.client_sm.{Tls13ClientConfig};
+mount core.net.tls13.cipher_suite.{CipherSuite};
+mount core.net.tls13.named_group.{NamedGroup};
+mount core.net.tls13.sig_scheme.{SignatureScheme};
+mount core.net.tls13.error.{TlsError};
+mount core.security.x509.{TrustStore};
 
-fn client_config(name: Text, trust: TrustStore, random: [Byte; 32])
-    -> Result<Tls13ClientConfig, TlsError> {
-    Tls13ClientConfig.new(name, trust, random, [NamedGroup.X25519],
-        [CipherSuite.TlsAes128GcmSha256], [SignatureScheme.Ed25519Scheme], [])
+fn client_config(
+    name: Text,
+    trust: TrustStore,
+    random: [Byte; 32],
+) -> Result<Tls13ClientConfig, TlsError> {
+    Tls13ClientConfig.new(
+        name,
+        trust,
+        random,
+        [NamedGroup.X25519],
+        [CipherSuite.TlsAes128GcmSha256],
+        [SignatureScheme.Ed25519Scheme],
+        [],
+    )
 }
 ```
 
-`TlsClient.new(config)` 启动握手，并返回处于握手阶段的会话以及其出站 ClientHello 字节。向 `progress` 传入一条已解码的握手消息。在 `Progress.Continue` 或 `Progress.Done` 返回的会话上调用 `take_pending()`。它会一次性转移排队的握手消息。最终的客户端报文群包含 Finished。在发送应用数据之前，记录层必须使用客户端握手流量密钥对该消息进行保护。[RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)
+`TlsClient.new(config)` 启动握手并返回 `(TlsClient<Handshaking>, List<Byte>)`，其中包含出站的 `ClientHello` 握手字节。将每条已解码的对端握手消息喂给 `progress(&inbound)`。在 `Progress.Continue` 或 `Progress.Done` 内部返回的会话上调用 `take_pending()` 以一次性排空排队中的出站握手字节；客户端的最后一轮消息携带 `Finished`，记录层会在发送应用数据之前使用客户端握手流量密钥对其加以保护（[RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)）。
 
-已建立的客户端或服务端会暴露 `write` 与 `recv`。`TlsServer<Closed>.connected_summary()` 在已关闭服务端的生命周期内借出协商摘要。X25519 密钥共享派生（`verum.x25519.scalar_mult`）与 Ed25519 签名/验签（`core.security.ecc.ed25519`）均无需外部 C 密码库即可执行。
+已建立的 `TlsClient<Established>` 或 `TlsServer<Established>` 暴露 `write(&mut self, data: &[Byte])` 与 `recv(&mut self, wire: &[Byte])`。`TlsServer<Closed>.connected_summary()` 在已关闭服务器的生命周期内借用协商摘要。X25519 密钥交换与 Ed25519 签名/验证（`core.security.ecc.ed25519`）均以纯 Verum 运行，不依赖外部 C 密码学库。
 
-## 密钥调度（RFC 8446 §7.1） {#key-schedule-rfc-8446-7-1}
+## 密钥编排（RFC 8446 §7.1） {#key-schedule-rfc-8446-7-1}
 
-密钥调度是一条线性 HKDF 链。每次派生都是一个独立函数，从而使错误标注密钥标签（例如从 `server_handshake_secret` 派生 `c hs traffic` 密钥）会在类型系统中被捕获：
+密钥编排是一条线性 HKDF 链，每个阶段都有独立的类型，从而在编译期拒绝跨阶段的密钥混淆：
 
 ```text
 zero_salt                        PSK (or zero)
    │                               │
    └─── HKDF-Extract ──────────────┘
                  │
-              early_secret
+              EarlySecret
                  │
           ┌──────┼──────────┐
           │      │          │
-        c e      c hs        e exp
-     traffic   master       master
+     c e traffic │     e exp master
                  │
-          Derive-Secret
+          Derive-Secret("derived")
                  │
               ECDHE(e, s)
                  │
-       HKDF-Extract(., .)
+        HKDF-Extract(., .)
                  │
-          handshake_secret
-                 │
-          ┌──────┼──────────┐
-          │      │          │
-        c hs    s hs         ...
-       traffic traffic
-                 │
-              zero_salt
-                 │
-        HKDF-Extract
-                 │
-          master_secret
+           HandshakeSecret
                  │
           ┌──────┼──────────┐
           │      │          │
-     c ap     s ap        exp
-    traffic  traffic     master
+    c hs traffic │     s hs traffic
+                 │
+             zero_salt
+                 │
+        HKDF-Extract(., .)
+                 │
+            MasterSecret
+                 │
+          ┌──────┼──────────┐
+          │      │          │
+    c ap traffic │     exp / res master
+            s ap traffic
 ```
 
-三个入口点（`early_secret`、`handshake_secret`、`master_secret`）是彼此不同的类型；`derive_secret` 对哈希算法（`Sha256`、`Sha384`）是模块参数化的。
+`EarlySecret`、`HandshakeSecret`、`MasterSecret` 与 `TrafficSecret` 位于 `core.net.tls13.keyschedule.schedule`，同时支持 `HashKind.Sha256` 与 `HashKind.Sha384`。
 
-## 精化契约（V1–V9） {#refinement-contracts-v1-v9}
+## 协议不变量 {#protocol-invariants}
 
-在类型级别编码并由 `verum verify` 解除（discharge）的不变量：
+模块架构在类型与编解码器中强制执行以下核心 RFC 8446 不变量：
 
-| # | 不变量 | 模块 |
-|---|-----------|--------|
-| V1 | 记录序列号单调递增（按方向分别统计） | `record` |
-| V2 | AEAD nonce = 静态 IV 异或序列号计数器（§5.3） | `record` |
-| V3 | `SignatureScheme.default_offer_list()` 元素互异且非空 | `sig_scheme` |
-| V4 | `CipherSuite.aead_kind()` 与哈希类型匹配（TLS 1.3 元组不变量） | `cipher_suite` |
-| V5 | 交互记录哈希单调扩展 | `handshake.transcript` |
-| V6 | 允许在 0 个或多个位置出现握手后认证的 CertificateRequest | `handshake.post_handshake_auth` |
-| V7 | 防重放 `(psk_id, ClientHello hash)` 窗口永不缩小 | `handshake.zero_rtt_antireplay` |
-| V8 | 告警级别（`Warning`/`Fatal`）穷尽告警描述枚举 | `alert` |
-| V9 | 密钥更新边界 ≥ 保密性上限 | 与 QUIC `key_update` 共享 |
+| 不变量 | 强制执行位置 |
+| --- | --- |
+| 每个方向的 AEAD 序列计数器单调递增，并在 `UInt64` 溢出时失效关闭 | `core.net.tls13.record.aead`（`AeadState`） |
+| 每条记录的 AEAD Nonce 等于静态 12 字节 IV 与大端 64 位序列计数器的异或（§5.3） | `core.net.tls13.record.aead` |
+| `SignatureScheme.default_offer_list()` 互异且非空；`CertificateVerify` 拒绝 SHA-1 与 RSA PKCS#1 v1.5 | `core.net.tls13.sig_scheme` |
+| 每个 `CipherSuite` 清晰映射到其 RFC 8446 `(AeadKind, HashKind)` 对 | `core.net.tls13.cipher_suite` |
+| `Transcript` 单调扩展，并在遇到 HelloRetryRequest 时通过合成的 `message_hash` 重新播种（§4.4.1） | `core.net.tls13.handshake.transcript` |
+| 降级哨兵（`DOWNGRADE_SENTINEL_TLS12` / `DOWNGRADE_SENTINEL_TLS11`）中止被降级的握手（§4.1.3） | `core.net.tls13.version` 与 `client_sm` |
+| 轮转双桶布隆过滤器 `ReplayCache` 通过宽限重叠覆盖整个新鲜度窗口（§8.2） | `core.net.tls13.handshake.zero_rtt_antireplay` |
+| 针对 `Finished` 与 PSK 绑定器（binder）的恒定时间 MAC 验证 | `core.net.tls13.handshake.{client_sm, server_sm, psk}` |
 
-每个不变量在 `vcs/specs/L2-standard/net/tls13/` 下都有对应的定理文件。这些证明依赖于将 HKDF 按照其 RFC 5869 规范进行公理化（可通过 `verum audit --framework-axioms` 查看）。
+:::note{title="密钥缓冲区处理"}
+`SecretBytes` 将 `List<Byte>` 包装为类型化的密钥载体；编译器尚未在 drop 时自动生成清零代码，因此有严格内存擦除要求的调用方应在丢弃前显式覆写敏感缓冲区。
+:::
 
-## 0-RTT / 会话恢复 {#0-rtt-resumption}
+## 0-RTT 与会话恢复 {#0-rtt-and-session-resumption}
 
-服务端在收到客户端的 Finished 后可以发送 NewSessionTicket。在已建立连接的客户端上，`recv` 会通过 `last_post_handshake()` 使最新的握手后事件可用。当该事件为 `NewSession(ticket)` 时，调用方拥有该票据。请在通过 `recv` 处理下一条握手后消息或关闭会话之前取走它。`close` 会清除此事件。[RFC 8446 §4.6.1](https://www.rfc-editor.org/rfc/rfc8446#section-4.6.1)
+在收到客户端的 `Finished` 之后，服务端可以通过 `core.net.tls13.handshake.ticket_issuer` 签发一条或多条 `NewSessionTicket` 消息。在已建立的客户端上，`recv` 通过 `last_post_handshake()` 暴露最新的握手后事件。当它返回 `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))` 时，请在接收下一条握手后消息或调用 `close()`（它会清除待处理事件）之前接管该票据的所有权。
 
-`TlsClient.new(config)` 启动一次全新握手。呈递已保存的票据并发送早期应用数据需要一个恢复会话客户端构造函数，当前公开 API 未提供该函数。
+`TlsClient.new(config)` 总是启动一次全新的 1-RTT 握手；目前尚未在 `TlsClient` 上暴露用于出示已保存票据并发送早期应用数据的恢复客户端构造函数。服务端 PSK 验证（`core.net.tls13.handshake.resume_verify.verify_offered_psks`）与 0-RTT 防重放（`ReplayCache` 轮转布隆过滤器与单次使用票据追踪）作为 sans-I/O 组件可用。
 
-服务端必须强制实施防重放保护。按照 RFC 8446 §8，`zero_rtt_antireplay` 提供两种策略 —— 一次性票据（首次使用即销毁）和基于 `(psk_id, ClientHello-hash)` 的布隆过滤器去重。
+## 握手后认证与 kTLS 卸载 {#post-handshake-authentication-ktls-offload}
 
-## 握手后认证（RFC 8446 §4.6.2） {#post-handshake-authentication-rfc-8446-4-6-2}
-
-`post_handshake_auth.PostHandshakeAuthExt` 允许服务端在握手完成后的任意时刻生成 `CertificateRequest`。类型化会话携带一个幽灵类型参数（phantom parameter）`HasClientAuth`，一旦客户端发送其握手后 `Certificate` 消息，该参数便会翻转，从而使应用层能够在精化类型上下文中断言 `client.is_authenticated()`。
-
-## kTLS 卸载 {#ktls-offload}
-
-`core.net.tls13.record.ktls` 暴露了一个 Linux 5.x 内核卸载记录层：握手完成后，`TlsClient<Established>` 可以通过 `setsockopt(TLS_TX)` / `setsockopt(TLS_RX)` 将其流量密钥移交给内核。随后的 `write`/`read` 便直接走普通的 `TcpStream` I/O —— 由内核执行 AEAD 加解密。这在数据平面省去了一次拷贝，同时不会削弱 TLS 1.3 状态机保证（握手、密钥更新、告警和握手后认证仍全部保留在 Verum 中）。
-
-## 测试 {#testing}
-
-- 字节级 RFC 8448 轨迹：
-  `vcs/specs/L2-standard/net/tls13/rfc8448_*.vr`（§3、§4、§5、§6、§7）。
-- 告警测试在两个告警级别下覆盖每一种告警描述。
-- 防重放缓存单元测试模拟了 10⁶ 条目的布隆过滤器，并验证了误报率。
+- **握手后认证（RFC 8446 §4.6.2）**：`core.net.tls13.handshake.extension` 建模了 `Extension.PostHandshakeAuthExt` 线协议扩展（ID 49），而 `core.net.tls13.handshake.messages` 编解码 `CertificateRequest`（类型 13）。自动化的握手后客户端重新认证尚未接入 `TlsClient`/`TlsServer`。
+- **内核 TLS（kTLS）卸载**：kTLS 暴露在流封装器 [`core.net.tls.TlsStream.enable_ktls(&mut self)`](/zh/docs/stdlib/net#tls-transport) 上，而非 `core.net.tls13.record` 内部。一旦 Linux 套接字上的 TLS 1.3 握手完成，`enable_ktls` 会将协商好的流量密钥安装到内核套接字上，使后续读写将 AEAD 卸载给内核，同时在 Verum 中保留握手、密钥更新与告警逻辑。
 
 ## 深入阅读页面 {#deep-dive-pages}
 
-- [握手状态机（RFC 8446 §4）](/zh/docs/stdlib/net/tls/handshake) —— 类型化状态的客户端 / 服务端推进、全部 10 种握手消息、交互记录哈希折叠 + HRR 重播种、Finished MAC、CertificateVerify 上下文。
-- [扩展（RFC 8446 §4.2）](/zh/docs/stdlib/net/tls/extensions) —— 附带线缆布局的完整目录：SNI、ALPN、key_share、supported_versions、PSK、early_data、signature_algorithms(_cert)、cookie、status_request、record_size_limit、quic_transport_parameters。
-- [密钥调度（RFC 8446 §7）](/zh/docs/stdlib/net/tls/keyschedule) —— HKDF-Expand-Label、Derive-Secret、early → handshake → master 链，以及 V1/V2 定理。
-- [记录层（RFC 8446 §5）](/zh/docs/stdlib/net/tls/record-layer) —— TLSPlaintext 外层头部、TLSInnerPlaintext、AEAD 密封/解封、nonce 构造，以及 V8 单调性。
-
-## 另请参阅 {#see-also}
-
-- [`core.net.quic`](/zh/docs/stdlib/net/quic/) —— QUIC 通过 CRYPTO 帧消费 `tls13.handshake`；复用了 `session` 接口。
-- [`core.net.h3`](/zh/docs/stdlib/net/http3/) —— 基于 ALPN 协商的 HTTP/3 运行于其上。
-- [`core.security`](/zh/docs/stdlib/security/overview) —— 证书链校验（`TrustStore.verify(...)`）以及密钥调度所消费的密码 / AEAD / KDF 原语。
+- [握手状态机（RFC 8446 §4）](/zh/docs/stdlib/net/tls/handshake) — `ClientSm` / `ServerSm` 状态推进、握手消息、交互记录折叠、HRR 重新播种、`Finished` MAC、`CertificateVerify` 以及恢复票据验证。
+- [扩展（RFC 8446 §4.2）](/zh/docs/stdlib/net/tls/extensions) — 包含线协议布局、载体上下文、GREASE、PSK、早期数据与 QUIC 传输参数的扩展目录。
+- [密钥编排（RFC 8446 §7）](/zh/docs/stdlib/net/tls/keyschedule) — `HKDF-Expand-Label`、`Derive-Secret`、早期/握手/主密钥派生、流量密钥以及 `KeyUpdate` 轮换。
+- [记录层（RFC 8446 §5）](/zh/docs/stdlib/net/tls/record-layer) — `TlsPlaintext`、内层明文填充、`AeadState` 封装/解封、Nonce 构造以及 `HandshakeReassembler`。
 
 ## 状态 {#status}
 
-`core.net.tls13` 实现了 RFC 8446 的 1-RTT 与 0-RTT 握手状态机、HKDF 密钥调度、HelloRetryRequest、服务端握手后认证、防重放缓存（布隆过滤器与打击寄存器策略）、记录保护以及 Linux kTLS 卸载，底层由纯 Verum 的 X25519 与 Ed25519 原语支撑。
+| 子模块 | 状态 | 一致性套件 |
+| --- | --- | --- |
+| `core.net.tls13`（伞形根模块） | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| `core.net.tls13.alert` | **stable** | [core-tests/net/tls13/alert](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/alert) |
+| `core.net.tls13.cipher_suite` | **stable** | [core-tests/net/tls13/cipher_suite](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/cipher_suite) |
+| `core.net.tls13.named_group` | **stable** | [core-tests/net/tls13/named_group](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/named_group) |
+| `core.net.tls13.sig_scheme` | **stable** | [core-tests/net/tls13/sig_scheme](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/sig_scheme) |
+| `core.net.tls13.version` | **stable** | [core-tests/net/tls13/version](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/version) |
+| `core.net.tls13.cert_compress` | **unverified** | [core-tests/net/tls13/cert_compress](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/cert_compress) |
+| `core.net.tls13.error` | **unverified** | [core-tests/net/tls13/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/error) |
+| `core.net.tls13.handshake.{client_sm, extension, grease, messages}` | **unverified** | [core-tests/net/tls13/handshake](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/handshake) |
+| `core.net.tls13.record.content_type` | **unverified** | [core-tests/net/tls13/record/content_type](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13/record/content_type) |
 
-解释器中对 `core.net.tls13` 各子模块的一致性覆盖为部分覆盖，且公开的 `TlsClient` API 未暴露用于呈递已保存票据并发送早期应用数据的恢复会话客户端构造函数。有关各子模块的一致性状态请查阅 `core-tests/INVENTORY.md`，有关 RFC 8448 已知答案轨迹与经 SMT 解除的精化定理（`V1`、`V2`、`V8`）请查阅 `vcs/specs/L2-standard/net/tls13/`。
+## 另见 {#see-also}
 
-整个模块的安全实践强制执行恒定时间密钥比较、密钥字节缓冲区释放时清零、协议降级防护、平台 CSPRNG 熵源、0-RTT 重放保护以及畸形输入拒绝。
+- [`core.net.tls`](/zh/docs/stdlib/net#tls-transport) — 高层 `TlsStream`、`TlsConfig`、`TlsConnector`、`TlsAcceptor` 与 `enable_ktls`。
+- [`core.net.quic`](/zh/docs/stdlib/net/quic/) — QUIC 在 `CRYPTO` 帧中承载 `core.net.tls13.handshake`。
+- [`core.net.h3`](/zh/docs/stdlib/net/http3/) — 基于 ALPN 协商并分层于 QUIC 之上的 HTTP/3。
+- [`core.security`](/zh/docs/stdlib/security/overview) — X.509 `TrustStore.verify`、AEAD、椭圆曲线与 HKDF 原语。

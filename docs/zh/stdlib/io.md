@@ -19,13 +19,28 @@ status_defects:
     summary: "通过 IoEngine.poll 进行的异步 I/O 轮询在各平台上仍为部分支持"
 locale: "zh"
 canonicalId: "stdlib/io"
-canonicalSha256: "a695555ced21b13f"
+canonicalSha256: "6d957c8cb5fc2633"
 slug: "/zh/docs/stdlib/io"
 ---
 
 # `core.io` — 文件、路径、流、进程 {#core-io-files-paths-streams-processes}
 
-文件 I/O、路径操作、标准流、进程，以及 `Read`/`Write`/`Seek`/`BufRead` 协议家族。同时提供同步与异步变体。
+文件 I/O、路径操作、标准流、子进程、缓冲流以及 `Read`/`Write`/`Seek`/`BufRead` 协议家族。`core.io` 位于 **Ring 2（`data`）**；异步 I/O 协议（`AsyncRead`、`AsyncWrite`、`AsyncBufRead`）位于 [`core.async.io_protocols`](/zh/docs/stdlib/async)（Ring 3）。
+
+### 预导入（`core.io.prelude`） {#prelude-core-io-prelude}
+
+```verum
+mount core.io.prelude.*;
+```
+
+`core.io.prelude` 重导出以下条目：
+
+- **错误：** `IoError`、`IoResult`
+- **同步协议：** `Read`、`Write`、`BufRead`（`AsyncRead` 与 `AsyncWrite` 位于 `core.async.io_protocols`，不在 `core.io.prelude` 中）
+- **类型：** `File`、`BufReader`、`BufWriter`、`Path`、`PathBuf`
+- **函数：** `print`、`println`、`eprint`、`eprintln`、`read_to_string`、`read_line`、`exists`、`is_file`、`is_dir`，以及（在 Linux、macOS 和 Windows 上）`read_dir`
+
+在 `core.io` 伞状模块层面，`core.io.copy` 是来自 `core.io.buffer` 的流复制辅助函数（文件到文件的复制请使用 `core.io.fs.copy`），而 `Cursor<T>` 挂载自 `core.io.buffer`。
 
 ## 子模块状态 {#submodule-status}
 
@@ -372,7 +387,7 @@ fn process_lines(path: &Path) -> IoResult<Int> {
         let line = line?;
         if line.starts_with("ERROR") { count = count + 1; }
     }
-    Ok(count)
+    Result.Ok(count)
 }
 ```
 
@@ -419,12 +434,12 @@ read_float() -> IoResult<Float>
 
 ```verum
 Path.new(s: &Text) -> Path
-Path.from_str(s: &str) -> Path                     // 原始字符串字面量
+Path.from_str(s: &Text) -> Path
 
 PathBuf.new() -> PathBuf
 PathBuf.with_capacity(capacity: Int) -> PathBuf
 PathBuf.from(s: &Text) -> PathBuf
-PathBuf.from_str(s: &str) -> PathBuf
+PathBuf.from_str(s: &Text) -> PathBuf
 PathBuf.default() -> PathBuf                       // == new()
 ```
 
@@ -452,7 +467,7 @@ p.ends_with(suffix: &Path) -> Bool                 // 按路径组件逐段比�
 p.strip_prefix(prefix: &Path) -> Maybe<Path>
 
 p.exists() -> Bool                                 // 访问文件系统
-p.is_file() -> Bool / is_dir() / is_symlink()
+p.is_file() -> Bool / p.is_dir() -> Bool           // 检查符号链接请使用 fs.is_symlink(&p)
 ```
 
 ### 修改（PathBuf） {#mutation-pathbuf}
@@ -561,11 +576,11 @@ type FileType is
     | Unknown;
 ```
 
-| | |
+| 方法 | 返回值 |
 |---|---|
-| `ft.is_file() -> Bool` |  |
-| `ft.is_dir() -> Bool` |  |
-| `ft.is_symlink() -> Bool` |  |
+| `ft.is_file()` | `Bool` |
+| `ft.is_dir()` | `Bool` |
+| `ft.is_symlink()` | `Bool` |
 
 
 > **说明：** 4 个变体的 `FileType` 将 POSIX 的 8 种类型进行了合并
@@ -664,9 +679,11 @@ run(program: Text, args: List<Text>) -> Result<Output, Text>
 
 ---
 
-## I/O 引擎（异步多路复用器） {#i-o-engine-async-multiplexer}
+## I/O 引擎（`core.io.engine`） {#i-o-engine-core-io-engine}
 
-通过 `kqueue`（macOS/BSD）、`epoll`（Linux）或 IOCP（Windows）实现平台原生异步 I/O。供 `core.net.*` 以及非阻塞 I/O 路由路径在内部使用。
+通过 `kqueue`（macOS/BSD）、`epoll`（Linux）或 IOCP（Windows）实现平台原生异步 I/O 多路复用，并配套底层套接字配置（`Socket`）与引擎驱动的异步套接字操作（`AsyncSocket`）。供 `core.net.*` 以及非阻塞 I/O 路由路径在内部使用。
+
+### `IoEngine` 与 `IoEvent` {#ioengine-and-ioevent}
 
 ```verum
 type IoEngine is { handle: Int };
@@ -677,21 +694,45 @@ const IO_ENGINE_MAX_CAPACITY: Int = 65536;
 const IO_ENGINE_MAX_POLL_EVENTS: Int = 4096;
 
 IoEngine.new() -> IoEngine
-IoEngine.with_capacity(capacity: Int) -> IoEngine
+IoEngine.with_capacity(capacity: Int) -> IoEngine   // 钳位至 [default, MAX_CAPACITY]
 
-IoEvent.Read() -> IoEvent           // flags = 1
-IoEvent.Write() -> IoEvent          // flags = 2
-IoEvent.ReadWrite() -> IoEvent      // flags = 3 = Read | Write
+IoEvent.Read() -> IoEvent           // flags = 1 (EPOLLIN / EVFILT_READ)
+IoEvent.Write() -> IoEvent          // flags = 2 (EPOLLOUT / EVFILT_WRITE)
+IoEvent.ReadWrite() -> IoEvent      // flags = 3 (Read | Write)
 
 e.register(fd: Int, event: IoEvent) -> Int
 e.deregister(fd: Int) -> Int
 e.modify(fd: Int, event: IoEvent) -> Int
-e.poll(max: Int, timeout_ns: Int) -> Int
-e.is_ready(fd: Int, event: IoEvent) -> Bool
-e.take_ready(fd: Int, event: IoEvent) -> Bool
+e.poll(max: Int, timeout_ns: Int) -> Int            // timeout_ns：-1 阻塞，0 非阻塞
+e.is_ready(fd: Int, event: IoEvent) -> Bool         // 非消费型就绪探测
+e.take_ready(fd: Int, event: IoEvent) -> Bool       // 消费型就绪探测
 e.destroy()
 e.is_valid() -> Bool
 ```
+
+### `Socket` — 套接字选项辅助方法 {#socket-socket-option-helpers}
+
+对文件描述符上的原始套接字选项内建函数进行封装的单元命名空间静态方法：
+
+| 方法 | 签名 | 行为 |
+|---|---|---|
+| `Socket.set_nonblocking` | `fn set_nonblocking(fd: Int) -> Int` | 在 `fd` 上启用非阻塞模式。 |
+| `Socket.set_blocking` | `fn set_blocking(fd: Int) -> Int` | 恢复 `fd` 的阻塞模式。 |
+| `Socket.set_reuseaddr` | `fn set_reuseaddr(fd: Int) -> Int` | 启用 `SO_REUSEADDR`。 |
+| `Socket.set_nodelay` | `fn set_nodelay(fd: Int) -> Int` | 启用 `TCP_NODELAY`（禁用 Nagle 算法）。 |
+| `Socket.set_keepalive` | `fn set_keepalive(fd: Int) -> Int` | 启用 `SO_KEEPALIVE`。 |
+| `Socket.get_error` | `fn get_error(fd: Int) -> Int` | 读取待处理的套接字错误（`SO_ERROR`）。 |
+
+### `AsyncSocket` — 引擎驱动的套接字操作 {#asyncsocket-engine-backed-socket-operations}
+
+包装共享的 `IoEngine` 句柄，以带纳秒超时（`-1` 无限阻塞，`0` 非阻塞；无效句柄、描述符、缓冲区或负超时返回 `-1`，零长度读写返回 `0`）的方式执行就绪驱动的 accept、read 与 write 操作：
+
+| 方法 | 签名 | 行为 |
+|---|---|---|
+| `AsyncSocket.new` | `fn new(engine: IoEngine) -> AsyncSocket` | 将套接字操作绑定到 `engine`。 |
+| `accept` | `fn accept(&self, listen_fd: Int, timeout_ns: Int) -> Int` | 在 `listen_fd` 上等待传入连接；返回已接受的 fd 或 `-1`。 |
+| `read` | `fn read(&self, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int` | 等待可读并将至多 `len` 字节读入原始缓冲区地址 `buf`。 |
+| `write` | `fn write(&self, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int` | 等待可写并将至多 `len` 字节从原始缓冲区地址 `buf` 写出。 |
 
 ---
 

@@ -1,230 +1,182 @@
 ---
 sidebar_position: 4
 title: Router — répartiteur par arbre radix
-description: Correspondance de chemins en O(k) sur un arbre radix. Segments statiques / paramétrés / génériques. Imbrication de sous-routeurs avec suppression de préfixe. Répartition sensible à la méthode. Monotonie des paramètres à types de raffinement vérifiée par SMT.
+description: Routage HTTP par arbre radix avec segments statiques, paramétrés et génériques, imbrication de sous-routeurs avec suppression de préfixe, gestionnaires de repli et enveloppement par intergiciels.
+status: unverified
+status_detail: "Le routage par arbre radix, l’imbrication et la répartition de repli sont implémentés dans core.net.weft.router ; aucune ligne de conformité par sous-module dédiée n’existe dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "866282ccd5c454aa"
+canonicalSha256: "e3f763e482fff281"
 slug: "/fr/docs/stdlib/net/weft/router"
 ---
 
 # `core.net.weft.router` {#core-net-weft-router}
 
-Le routeur fait correspondre chaque requête selon sa méthode HTTP et ses segments de chemin. Il implémente lui-même `Handler`, de sorte qu’un `Router` peut être composé à l’intérieur d’un autre `Router` via `.nest()`, être enveloppé par `.layer()` et servir de gestionnaire racine à `WeftApp`.
+`Router` fait correspondre les requêtes HTTP entrantes selon leur méthode et leurs segments de chemin sur un arbre radix. Puisque `Router` implémente `Handler`, un routeur peut servir de gestionnaire racine `WeftApp`, être composé dans des routeurs parents via `.nest()`, ou être enveloppé avec des intergiciels via `ServiceBuilder`.
 
-Source : `core/net/weft/router.vr`.
+## Motifs de chemin et priorité {#path-patterns-and-precedence}
 
-## Motifs de chemin {#path-patterns}
+| Syntaxe du segment | Correspondance | Représentation |
+| --- | --- | --- |
+| `/literal` | Segment littéral exact `"literal"` | `Segment.Static(Text)` |
+| `/:name` | Tout segment unique non vide, stocké dans `req.path_params["name"]` | `Segment.Param(Text)` |
+| `/*name` | Queue de chemin restante (un ou plusieurs segments) | `Segment.Wildcard(Text)` |
 
-Trois types de segments :
-
-| Forme | Correspondance | Stockage |
-|---|---|---|
-| `/literal` | `"literal"` exactement | `Segment.Static(Text)` |
-| `/:name` | n’importe quel segment unique | `Segment.Param(Text)` |
-| `/*name` | suffixe (un ou plusieurs segments) | `Segment.Wildcard(Text)` |
-
-Le segment générique doit être le **dernier** segment du motif. Un segment générique placé au milieu provoque une panique de `Router.route` dès la compilation.
-
-Les segments statiques ont la priorité sur `:param`, qui a lui-même la priorité sur `*wildcard`. Parmi les segments statiques, la correspondance exacte la plus longue l’emporte — c’est la désambiguïsation standard d’un arbre radix.
+- Un segment générique (`*name`) doit être le **dernier** segment du motif ; placer un segment générique au milieu déclenche une panique lors de l’enregistrement de la route.
+- Les segments statiques ont priorité sur les segments `:param`, qui ont eux-mêmes priorité sur les segments `*wildcard`.
 
 ```verum
-let app = Router.new()
-    .route("/users",          Method.Get, list_users)        // exact
-    .route("/users/:id",      Method.Get, get_user)          // param
-    .route("/users/admin",    Method.Get, get_admin_user)    // exact l'emporte
-    .route("/static/*path",   Method.Get, serve_static);     // générique
+mount core.net.http.{Method};
+mount core.net.weft.router.{Router};
+
+fn build_routes() -> Router {
+    Router.new()
+        .route("/users",        Method.Get, list_users)     // exact
+        .route("/users/:id",    Method.Get, get_user)       // param
+        .route("/users/admin",  Method.Get, get_admin_user) // exact l’emporte sur :id
+        .route("/static/*path", Method.Get, serve_static)   // queue générique
+}
 ```
 
-`/users/admin` correspond à `get_admin_user`, et non à `get_user(/users/:id)`.
+`/users/admin` est acheminé vers `get_admin_user` plutôt que vers `get_user`.
 
 ## Répartition sensible à la méthode {#method-aware-dispatch}
 
 ```verum
 implement Router {
-    public fn route<H: Handler + 'static>(
+    public fn route<H: Handler>(
         mut self, pattern: Text, method: Method, handler: H,
-    ) -> Router
+    ) -> Router;
 
-    public fn get<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router
-    public fn post<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router
-    public fn put<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router
-    public fn delete<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router
-    public fn patch<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router
+    public fn get<H: Handler>(self, pattern: Text, handler: H) -> Router;
+    public fn post<H: Handler>(self, pattern: Text, handler: H) -> Router;
+    public fn put<H: Handler>(self, pattern: Text, handler: H) -> Router;
+    public fn delete<H: Handler>(self, pattern: Text, handler: H) -> Router;
+    public fn patch<H: Handler>(self, pattern: Text, handler: H) -> Router;
 }
 ```
 
-Les cinq raccourcis de méthode sont du sucre syntaxique pour `.route(pattern, Method.X, handler)`. Pour gérer un `PUT` conditionnel ou `OPTIONS`, utilisez directement `.route`.
+- Les cinq méthodes abrégées transmettent directement à `.route(pattern, Method.<X>, handler)`. Utilisez `.route(...)` pour `Head`, `Options`, `Trace` ou `Connect`.
+- Enregistrer un second gestionnaire pour le même couple `(pattern, method)` remplace l’entrée précédente.
+- Une requête dont le chemin ne correspond à aucun gestionnaire pour sa méthode HTTP passe aux routeurs imbriqués puis à `.fallback(...)`. Sans correspondance ni repli, la répartition renvoie `WeftError.RouteNotFound` (HTTP 404).
+- Les gestionnaires renvoyant une erreur personnalisée implémentant `IntoResponse` rendent leur réponse à la frontière du routeur via `into_route_result`, tandis que les variantes de `WeftError` (comme `WeftError.Timeout`) se propagent en tant que `Result.Err(WeftError)` afin que les intergiciels externes puissent les classifier.
 
-L’enregistrement d’un gestionnaire pour une méthode et un chemin déjà présents remplace cette entrée. Une requête dont la méthode n’a pas d’entrée poursuit vers les routeurs imbriqués et vers le gestionnaire de repli configuré. Sans correspondance ni repli, la répartition renvoie `WeftError.RouteNotFound`.
+:::note{title="Note sur la répartition native sous macOS"}
+Sous macOS, un binaire AOT natif qui enregistre et répartit plusieurs gestionnaires distincts renvoyant des erreurs `IntoResponse` personnalisées peut actuellement subir une erreur de segmentation ; l’interpréteur exécute ces répartitions proprement.
+:::
 
-Un gestionnaire peut renvoyer son propre type d’erreur implémentant `IntoResponse`. Par défaut, le routeur renvoie la réponse produite par cette implémentation, y compris son statut et son corps. Un gestionnaire qui renvoie `WeftError.Timeout` préserve l’erreur pour l’appelant de la répartition. Sous macOS, un programme natif qui enregistre et répartit plusieurs gestionnaires de ce type peut se terminer par une erreur de segmentation. L’interpréteur renvoie les réponses individuelles.
-
-## Imbrication — `.nest()` {#nesting-nest}
+## Imbriquer des sous-routeurs (`.nest()`) {#nesting-sub-routers-nest}
 
 ```verum
-let api_v1 = Router.new()
-    .get("/users",      list_users_v1)
-    .post("/users",     create_user_v1);
-
-let api_v2 = Router.new()
-    .get("/users",      list_users_v2)
-    .post("/users",     create_user_v2);
-
-let app = Router.new()
-    .nest("/api/v1", api_v1)
-    .nest("/api/v2", api_v2)
-    .fallback(static_fallback);
+public fn nest(mut self, prefix: Text, inner: Router) -> Router;
 ```
 
-Le préfixe de chemin est **retiré** avant que le routeur interne ne voie la requête — `list_users_v1` voit son chemin comme `/users`, ce qui correspond au motif interne.
-
-L’ordre d’enregistrement des imbrications compte : le **premier** préfixe imbriqué qui correspond l’emporte. L’arbre principal est vérifié en premier ; les routeurs imbriqués ne s’exécutent qu’en cas d’échec sur l’arbre principal ; enfin `.fallback` s’exécute lorsqu’aucun arbre ne correspond.
-
-Un préfixe imbriqué doit :
-
-- commencer par `/`,
-- ne pas se terminer par `/` (sauf pour la racine `/`, qui est un cas particulier).
-
-`/api/v1/` est normalisé en `/api/v1` lors de l’enregistrement.
-
-## Repli — `.fallback()` {#fallback-fallback}
+`.nest(prefix, inner)` monte un autre **`Router`** sous `prefix`, en retirant `prefix` de `req.path` avant de répartir vers `inner` :
 
 ```verum
-public fn fallback<H: Handler + 'static>(mut self, handler: H) -> Router
-```
+mount core.net.weft.router.{Router};
 
-Gestionnaire attrape-tout lorsqu’aucune route ne correspond. Utilisation typique :
+fn build_versioned_api() -> Router {
+    let api_v1 = Router.new()
+        .get("/users",  list_users_v1)
+        .post("/users", create_user_v1);
 
-```verum
-let app = Router.new()
-    .get("/", index)
-    .nest("/api", api_router)
-    .fallback(serve_static);  // dernier recours : tenter de servir un fichier statique
-```
+    let api_v2 = Router.new()
+        .get("/users",  list_users_v2)
+        .post("/users", create_user_v2);
 
-Sans `.fallback`, une requête sans correspondance reçoit `WeftError.RouteNotFound`, qui est rendu en `404 Not Found`.
-
-## Attachement de couches {#layer-attachment}
-
-Le routeur étant lui-même un `Handler`, on peut écrire :
-
-```verum
-// `layer` appartient à `ServiceBuilder`, pas à `Router` — le routeur est
-// le service le plus interne et le constructeur l'enveloppe. Vérifié d'après
-// `core/net/weft/service.vr` (`ServiceBuilder.new / layer / build`) et
-// l'exemple complet dans `core/net/weft/timeout.vr`.
-let router = Router.new()
-    .get("/", index);
-
-let app = ServiceBuilder.new(router)
-    .layer(TracingLayer.new())     // couche la plus externe en premier ; enveloppe tout le routeur
-    .layer(TimeoutLayer.ms(5000))
-    .layer(RateLimitLayer.new(1000, 100))    // req/s, rafale
-    .build();
-```
-
-Vous pouvez également appliquer des couches **sur des sous-routeurs individuels** :
-
-```verum
-let admin_router = Router.new()
-    .get("/dashboard", admin_dashboard);
-
-let admin = ServiceBuilder.new(admin_router)
-    // `jwt` ou `mtls` ; il n'existe pas d'`admin_only` — la portée est définie
-    // par le `nest` ci-dessous, pas par la couche.
-    .layer(SpiffeAuthLayer.jwt(admin_secret()))
-    .build();
-
-let routes = Router.new()
-    .nest("/admin", admin)        // l'authentification s'applique uniquement à /admin/*
-    .nest("/api", public_api);
-
-let app = ServiceBuilder.new(routes)
-    .layer(TracingLayer.new())    // le traçage s'applique à tout
-    .build();
-```
-
-## `match_request` — API de correspondance directe {#matchrequest-direct-matching-api}
-
-```verum
-public fn match_request(&self, req: &mut WeftRequest)
-    -> Maybe<&RouteHandler>
-```
-
-Une correspondance réussie renseigne `req.path_params` et emprunte le `RouteHandler` enregistré auprès du routeur. Sa méthode `Handler.handle` renvoie `Result<Response, WeftError>`.
-
-## Routes à types de raffinement {#refinement-typed-routes}
-
-La fonctionnalité phare. Une route peut déclarer des contraintes au niveau des types sur ses paramètres, et le compilateur prouve lors de la vérification de types que la signature du gestionnaire est compatible avec le motif d’URL.
-
-```verum
-type ValidApiVersion is Text where |s| {
-    s == "v1" || s == "v2" || s == "v3"
-};
-
-type UserId is Int where |n| { n >= 1 && n <= 1_000_000_000 };
-
-async fn get_user(
-    PathParam(version): PathParam<ValidApiVersion>,
-    PathParam(id): PathParam<UserId>,
-) -> Json<User> {
-    // Le solveur SMT a déjà prouvé que version vaut v1, v2 ou v3,
-    // et que id appartient à [1, 10^9]. Les vérifications défensives sont prouvées inutiles.
-}
-
-let app = Router.new()
-    .route("/api/:version/users/:id", Method.Get, get_user);
-```
-
-Si vous oubliez de mettre à jour `ValidApiVersion` pour ajouter `"v4"`, la route `/api/v4/users/42` renvoie 400 (violation de raffinement). Si vous enregistrez pour `/api/:version/users/:id` un gestionnaire qui attend `PathParam<DifferentRefinement>`, le compilateur rejette l’enregistrement avec un contre-exemple produit par le solveur SMT.
-
-C’est la règle de **composition monotone des raffinements** :
-
-1. **Rétrécissement** : un paramètre de gestionnaire `P` n’accepte une valeur d’extracteur `Q` que si `Q ⊆ P` (le solveur SMT prouve l’implication).
-2. **Élargissement** : interdit sans un `refinement_cast` explicite (rare, réservé à l’interopérabilité avec du code existant).
-3. **Chaîne** : extracteur → rétrécissement par intergiciel → paramètre de gestionnaire — le solveur SMT parcourt toute la chaîne.
-4. **Budget SMT** : chaque obligation dispose d’un délai d’expiration `@verify` (par défaut 200 ms en mode `static`, 20 ms en mode `fast`, 5 s en mode `thorough`).
-5. **Mise en cache** : les résultats sont mémoïsés afin que les compilations répétées réutilisent les preuves.
-
-Voir [refined_routes](./refined_routes) pour le pont entre le système de raffinement du langage et le routeur.
-
-## Arbre de décision à la compilation {#compile-time-decision-tree}
-
-Une amélioration future : l’ensemble des motifs du routeur est converti en un arbre de décision statique à la compilation via `meta fn`. Le résultat est une fonction `dispatch` constante qui se compile en table de sauts — aucune recherche dans une table de hachage à l’exécution, aucune allocation par requête.
-
-```verum
-@const
-fn build_router(routes: List<RouteSpec>) -> CompiledRouter {
-    // Vérifié par SMT pour l'absence d'ambiguïté. Produit un arbre de répartition statique.
-}
-
-meta fn expand_router_macro(input: tt) -> TokenStream
-    using [AstAccess, TypeInfo, CompileDiag]
-{
-    let routes = parse_route_list(input)?;
-    verify_no_ambiguities(&routes)?;       // SMT : des motifs se chevauchent-ils ?
-    verify_handler_signatures(&routes)?;   // SMT : l'extracteur est-il un sur-ensemble du raffinement de la route ?
-    let static_table = build_router(routes);
-    quote {
-        const COMPILED_ROUTER: CompiledRouter = ${lift(static_table)};
-        fn dispatch(req: Request) -> Response { COMPILED_ROUTER.dispatch(req) }
-    }
+    Router.new()
+        .nest("/api/v1", api_v1)
+        .nest("/api/v2", api_v2)
+        .fallback(static_fallback)
 }
 ```
 
-La compilation de routes à la compilation n’est pas implémentée actuellement ; le routage à l’exécution utilise l’arbre radix décrit ci-dessus.
+- `prefix` doit commencer par `/` ; les barres obliques finales comme `/api/v1/` sont normalisées en `/api/v1` lors de l’enregistrement.
+- L’ordre de répartition est : d’abord l’arbre radix principal, puis les routeurs imbriqués dans l’ordre d’enregistrement (le premier préfixe correspondant l’emporte), puis `.fallback(...)`.
 
-## Statut {#status}
+## Gestionnaires de repli (`.fallback()`) {#fallback-handlers-fallback}
 
-- **Implémentation** : complète (arbre radix, `nest`, `fallback`, `layer`).
-- **Conformité** : tests `router_basic` et `router_nest` réussis.
-- **Répartition à la compilation** : un arbre de répartition compilé n’est pas implémenté.
-- **Performance** : la recherche suit l’arbre radix et dépend des segments de chemin correspondants. Aucune borne de latence portable n’est établie par cette référence d’API.
+```verum
+public fn fallback<H: Handler>(mut self, handler: H) -> Router;
+```
 
-## Documentation associée {#related-documentation}
+Enregistre un gestionnaire fourre-tout invoqué lorsque ni l’arbre principal ni aucun routeur imbriqué ne correspond. Sans repli, les requêtes sans correspondance renvoient `WeftError.RouteNotFound`.
 
-- [Gestionnaire et extracteurs](./handler)
+## Attacher des couches d’intergiciels {#attaching-middleware-layers}
+
+Les couches d’intergiciels s’attachent via `ServiceBuilder` (en passant chaque couche par référence `&L`), jamais via une méthode sur `Router` :
+
+```verum
+mount core.net.weft.router.{Router};
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.tracing.{TracingLayer};
+mount core.net.weft.timeout.{TimeoutLayer};
+mount core.net.weft.backpressure.{RateLimitLayer};
+
+fn build_app() {
+    let router = Router.new()
+        .get("/", index);
+
+    let tracing = TracingLayer.new();
+    let timeout = TimeoutLayer.ms(5_000);
+    let rate_limit = RateLimitLayer.new(1_000, 100);
+
+    let _app = ServiceBuilder.new(router)
+        .layer(&tracing)
+        .layer(&timeout)
+        .layer(&rate_limit)
+        .build();
+}
+```
+
+### Restreindre un intergiciel à un sous-arbre {#scoping-middleware-to-a-sub-tree}
+
+Puisque `Router.nest(prefix, inner)` exige `inner: Router` (et non un `Handler` enveloppé arbitraire), attachez les intergiciels propres à une route soit en enveloppant les gestionnaires individuels avant de les enregistrer sur le sous-routeur, soit en appliquant la couche au routeur entier et en vérifiant le chemin dans une couche d’intergiciel :
+
+```verum
+mount core.net.weft.router.{Router};
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.spiffe.{SpiffeAuthLayer};
+mount core.net.weft.tracing.{TracingLayer};
+
+fn build_scoped_app<P: core.net.weft.spiffe.TrustBundleProvider>(bundles: P) {
+    let auth = SpiffeAuthLayer.jwt(bundles);
+
+    // Envelopper directement le gestionnaire admin, puis le monter dans un Router admin.
+    let protected_dashboard = ServiceBuilder.new(AdminDashboardHandler)
+        .layer(&auth)
+        .build();
+
+    let admin_router = Router.new()
+        .get("/dashboard", protected_dashboard);
+
+    let routes = Router.new()
+        .nest("/admin", admin_router)
+        .nest("/api", public_api_router());
+
+    let tracing = TracingLayer.new();
+    let _app = ServiceBuilder.new(routes)
+        .layer(&tracing)
+        .build();
+}
+```
+
+## Correspondance directe (`match_request`) {#direct-matching-matchrequest}
+
+```verum
+public fn match_request(&self, req: &mut WeftRequest) -> Maybe<&RouteHandler>;
+```
+
+Remplit `req.path_params` en cas de correspondance et emprunte le `RouteHandler` enregistré (dont `Handler.handle` renvoie `Result<Response, WeftError>`).
+
+## Valider les paramètres de chemin capturés {#validating-captured-path-parameters}
+
+Les gestionnaires prennent `req: WeftRequest` et valident explicitement les captures de chemin à l’aide de `req.path_param(...)` / `core.net.weft.handler.{path_text, path_int}` ou des extracteurs à prédicat vérifié `refined_path_int` et `refined_path_text` dans [`core.net.weft.refined_routes`](./refined_routes). Les paramètres invalides renvoient `ExtractRejection`, qui s’affiche en HTTP `400 Bad Request`.
+
+## Voir aussi {#see-also}
+
+- [Extracteurs Handler et FromRequest](./handler)
+- [Valider les paramètres de chemin (`refined_routes`)](./refined_routes)
 - [Service / Layer / ServiceBuilder](./service)
-- [Routes à types de raffinement](./refined_routes)
-- [Écouteur](./listener)
+- [Listener](./listener)

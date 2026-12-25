@@ -19,13 +19,28 @@ status_defects:
     summary: "Асинхронне опитування введення-виведення через IoEngine.poll залишається частковим на різних платформах"
 locale: "uk"
 canonicalId: "stdlib/io"
-canonicalSha256: "a695555ced21b13f"
+canonicalSha256: "6d957c8cb5fc2633"
 slug: "/uk/docs/stdlib/io"
 ---
 
 # `core.io` — Файли, шляхи, потоки, процеси {#core-io-files-paths-streams-processes}
 
-Файлове введення-виведення, робота зі шляхами, стандартні потоки, процеси та сімейство протоколів `Read`/`Write`/`Seek`/`BufRead`. Доступні як синхронні, так і асинхронні варіанти.
+Файлове введення-виведення, робота зі шляхами, стандартні потоки, дочірні процеси, буферизовані потоки та сімейство протоколів `Read`/`Write`/`Seek`/`BufRead`. `core.io` належить до **Кільця 2 (`data`)**; протоколи асинхронного введення-виведення (`AsyncRead`, `AsyncWrite`, `AsyncBufRead`) містяться в [`core.async.io_protocols`](/uk/docs/stdlib/async) (Кільце 3).
+
+### Прелюдія (`core.io.prelude`) {#prelude-core-io-prelude}
+
+```verum
+mount core.io.prelude.*;
+```
+
+`core.io.prelude` реекспортує:
+
+- **Помилки:** `IoError`, `IoResult`
+- **Синхронні протоколи:** `Read`, `Write`, `BufRead` (`AsyncRead` і `AsyncWrite` містяться в `core.async.io_protocols`, а не в `core.io.prelude`)
+- **Типи:** `File`, `BufReader`, `BufWriter`, `Path`, `PathBuf`
+- **Функції:** `print`, `println`, `eprint`, `eprintln`, `read_to_string`, `read_line`, `exists`, `is_file`, `is_dir` та (на Linux, macOS і Windows) `read_dir`
+
+На парасольковому рівні `core.io` функція `core.io.copy` є допоміжною функцією копіювання потоків із `core.io.buffer` (використовуйте `core.io.fs.copy` для копіювання файлів), а `Cursor<T>` підключається з `core.io.buffer`.
 
 ## Стан підмодулів {#submodule-status}
 
@@ -385,7 +400,7 @@ fn process_lines(path: &Path) -> IoResult<Int> {
         let line = line?;
         if line.starts_with("ERROR") { count = count + 1; }
     }
-    Ok(count)
+    Result.Ok(count)
 }
 ```
 
@@ -432,12 +447,12 @@ read_float() -> IoResult<Float>
 
 ```verum
 Path.new(s: &Text) -> Path
-Path.from_str(s: &str) -> Path                     // сирий рядковий літерал
+Path.from_str(s: &Text) -> Path
 
 PathBuf.new() -> PathBuf
 PathBuf.with_capacity(capacity: Int) -> PathBuf
 PathBuf.from(s: &Text) -> PathBuf
-PathBuf.from_str(s: &str) -> PathBuf
+PathBuf.from_str(s: &Text) -> PathBuf
 PathBuf.default() -> PathBuf                       // == new()
 ```
 
@@ -465,7 +480,7 @@ p.ends_with(suffix: &Path) -> Bool                 // покомпонентно
 p.strip_prefix(prefix: &Path) -> Maybe<Path>
 
 p.exists() -> Bool                                 // звертається до ФС
-p.is_file() -> Bool / is_dir() / is_symlink()
+p.is_file() -> Bool / p.is_dir() -> Bool           // для символічних посилань використовуйте fs.is_symlink(&p)
 ```
 
 ### Мутація (PathBuf) {#mutation-pathbuf}
@@ -574,11 +589,11 @@ type FileType is
     | Unknown;
 ```
 
-| | |
+| Метод | Повертає |
 |---|---|
-| `ft.is_file() -> Bool` |  |
-| `ft.is_dir() -> Bool` |  |
-| `ft.is_symlink() -> Bool` |  |
+| `ft.is_file()` | `Bool` |
+| `ft.is_dir()` | `Bool` |
+| `ft.is_symlink()` | `Bool` |
 
 
 > **Примітка:** 4-варіантний `FileType` зводить 8 типів POSIX (блокові / символьні пристрої / fifo / сокети потрапляють до `Unknown`). Споживачам, яким потрібен повний набір, слід інспектувати біти режиму файлу платформи через її низькорівневий інтерфейс `stat`. Тести POSIX `S_IS*` описують класифікацію за бітами; самі по собі вони не вимагають компонування з libc.
@@ -675,9 +690,11 @@ run(program: Text, args: List<Text>) -> Result<Output, Text>
 
 ---
 
-## Рушій введення-виведення (асинхронний мультиплексор) {#i-o-engine-async-multiplexer}
+## Рушій введення-виведення (`core.io.engine`) {#i-o-engine-core-io-engine}
 
-Платформно-нативне асинхронне введення-виведення через `kqueue` (macOS/BSD), `epoll` (Linux) або IOCP (Windows). Використовується всередині `core.net.*` і в шляху маршрутизації неблокувального введення-виведення.
+Платформно-нативне асинхронне мультиплексування введення-виведення через `kqueue` (macOS/BSD), `epoll` (Linux) або IOCP (Windows) у поєднанні з низькорівневим налаштуванням сокетів (`Socket`) та асинхронними операціями сокетів на базі рушія (`AsyncSocket`). Використовується всередині `core.net.*` і в шляху маршрутизації неблокувального введення-виведення.
+
+### `IoEngine` та `IoEvent` {#ioengine-and-ioevent}
 
 ```verum
 type IoEngine is { handle: Int };
@@ -688,21 +705,45 @@ const IO_ENGINE_MAX_CAPACITY: Int = 65536;
 const IO_ENGINE_MAX_POLL_EVENTS: Int = 4096;
 
 IoEngine.new() -> IoEngine
-IoEngine.with_capacity(capacity: Int) -> IoEngine
+IoEngine.with_capacity(capacity: Int) -> IoEngine   // обмежується діапазоном [default, MAX_CAPACITY]
 
-IoEvent.Read() -> IoEvent           // flags = 1
-IoEvent.Write() -> IoEvent          // flags = 2
-IoEvent.ReadWrite() -> IoEvent      // flags = 3 = Read | Write
+IoEvent.Read() -> IoEvent           // flags = 1 (EPOLLIN / EVFILT_READ)
+IoEvent.Write() -> IoEvent          // flags = 2 (EPOLLOUT / EVFILT_WRITE)
+IoEvent.ReadWrite() -> IoEvent      // flags = 3 (Read | Write)
 
 e.register(fd: Int, event: IoEvent) -> Int
 e.deregister(fd: Int) -> Int
 e.modify(fd: Int, event: IoEvent) -> Int
-e.poll(max: Int, timeout_ns: Int) -> Int
-e.is_ready(fd: Int, event: IoEvent) -> Bool
-e.take_ready(fd: Int, event: IoEvent) -> Bool
+e.poll(max: Int, timeout_ns: Int) -> Int            // timeout_ns: -1 блокує, 0 неблокувальний
+e.is_ready(fd: Int, event: IoEvent) -> Bool         // неспоживна перевірка готовності
+e.take_ready(fd: Int, event: IoEvent) -> Bool       // споживна перевірка готовності
 e.destroy()
 e.is_valid() -> Bool
 ```
+
+### `Socket` — допоміжні функції параметрів сокетів {#socket-socket-option-helpers}
+
+Статичні методи простору імен unit, що обгортають сирі інтринсики параметрів сокетів на файловому дескрипторі:
+
+| Метод | Сигнатура | Поведінка |
+|---|---|---|
+| `Socket.set_nonblocking` | `fn set_nonblocking(fd: Int) -> Int` | Вмикає неблокувальний режим на `fd`. |
+| `Socket.set_blocking` | `fn set_blocking(fd: Int) -> Int` | Відновлює блокувальний режим на `fd`. |
+| `Socket.set_reuseaddr` | `fn set_reuseaddr(fd: Int) -> Int` | Вмикає `SO_REUSEADDR`. |
+| `Socket.set_nodelay` | `fn set_nodelay(fd: Int) -> Int` | Вмикає `TCP_NODELAY` (вимикає алгоритм Нагла). |
+| `Socket.set_keepalive` | `fn set_keepalive(fd: Int) -> Int` | Вмикає `SO_KEEPALIVE`. |
+| `Socket.get_error` | `fn get_error(fd: Int) -> Int` | Зчитує відкладену помилку сокета (`SO_ERROR`). |
+
+### `AsyncSocket` — операції сокетів на базі рушія {#asyncsocket-engine-backed-socket-operations}
+
+Обгортає спільний дескриптор `IoEngine` для виконання керованих готовністю операцій accept, read та write із наносекундними тайм-аутами (`-1` блокує безстроково, `0` не блокує; некоректні дескриптори, буфери або від’ємні тайм-аути повертають `-1`, тоді як читання чи запис нульової довжини повертають `0`):
+
+| Метод | Сигнатура | Поведінка |
+|---|---|---|
+| `AsyncSocket.new` | `fn new(engine: IoEngine) -> AsyncSocket` | Прив’язує операції сокетів до `engine`. |
+| `accept` | `fn accept(&self, listen_fd: Int, timeout_ns: Int) -> Int` | Очікує вхідне з’єднання на `listen_fd`; повертає прийнятий fd або `-1`. |
+| `read` | `fn read(&self, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int` | Очікує готовності до читання й зчитує до `len` байтів за сирою адресою буфера `buf`. |
+| `write` | `fn write(&self, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> Int` | Очікує готовності до запису й записує до `len` байтів із сирої адреси буфера `buf`. |
 
 ---
 

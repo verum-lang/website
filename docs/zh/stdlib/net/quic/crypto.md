@@ -1,22 +1,24 @@
 ---
 sidebar_position: 4
-title: QUIC 密码学 (RFC 9001)
-description: 初始密钥派生、逐包 AEAD 封装/解封、标头保护、Retry 完整性标签与密钥更新。
+title: "QUIC 密码学（RFC 9001）"
+description: "初始密钥派生、逐包 AEAD 封装与解封、标头保护、Retry 完整性标签、密钥更新与 CRYPTO 重组。"
+status: unverified
+status_detail: "QUIC 密码学原语、密钥派生与 CryptoStream 重组已在 core.net.quic.{crypto, key_update, connection_sm} 中实现；密码标签与 AEAD 套件在 INVENTORY.md 中当前为 unverified。"
 locale: "zh"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "ad9376a46c3df12e"
+canonicalSha256: "6fcf89b2a632b890"
 slug: "/zh/docs/stdlib/net/quic/crypto"
 ---
 
-# QUIC 密码学 — RFC 9001 {#quic-cryptography-rfc-9001}
+# QUIC 密码学 —— RFC 9001 {#quic-cryptography-rfc-9001}
 
-QUIC v1 密钥调度为每个流量方向派生不同的密钥。数据包操作接受一个不透明的 `QuicSpaceKeys` 值。
+`core.net.quic.crypto` 与 `core.net.quic.connection_sm.keys` 为每个加密级别和流量方向派生独立的包保护密钥与标头保护密钥，并通过不透明的 `QuicSpaceKeys` 句柄暴露。
 
 ## 初始密钥派生 (§5.2) {#initial-secret-derivation-5-2}
 
-客户端的目标 CID 作为 Initial 密钥调度的种子：
+客户端的原始目标连接 ID（DCID）作为 QUIC v1 Initial 密钥调度的种子：
 
-```
+```text
 initial_salt = 0x38762cf7f55934b34d179ae6a4c80cadccbb7f0a
 
 initial_secret          = HKDF-Extract(initial_salt, client_dst_cid)
@@ -28,125 +30,96 @@ client_iv  / server_iv  = HKDF-Expand-Label(role_secret, "quic iv",  "", 12)
 client_hp  / server_hp  = HKDF-Expand-Label(role_secret, "quic hp",  "", 16)
 ```
 
-RFC 9001 §A.1 针对客户端 DCID `0x8394c8f03e515708` 的已知答案向量：
+客户端 DCID `0x8394c8f03e515708` 对应的 RFC 9001 §A.1 测试向量：
 
-| 输出 | 预期值 |
-|--------|----------|
-| `client_initial_secret` | `c00cf151ca5be075ed0ebfb5c80323c4 2d6b7db67881289af4008f1f6c357aea` |
+| 输出 | 预期十六进制值 |
+| --- | --- |
+| `client_initial_secret` | `c00cf151ca5be075ed0ebfb5c80323c42d6b7db67881289af4008f1f6c357aea` |
 | `client_initial_key` | `1f369613dd76d5467730efcbe3b1a22d` |
 | `client_initial_iv` | `fa044b2f42a3fd3b46fb255c` |
 | `client_initial_hp` | `9f50449e04a0e810283a1e9933adedd2` |
 
-`derive_initial_secrets(dcid)` 接受来自客户端 Initial 数据包的原始目标连接 ID。对其返回值调用 `client_packet_keys()` 可获取客户端发送数据包所需的密钥，调用 `server_packet_keys()` 则可获取服务器发送数据包所需的密钥。两个方法均返回 `Result<QuicSpaceKeys, QuicKeyError>`。
-
-参见 [`rfc9001_initial_secret_kat`](#references) 与 [`initial_salt_label_kat`](#references)。
+`derive_initial_secrets(dcid)` 接收原始 DCID；调用 `client_packet_keys()` 或 `server_packet_keys()` 可获得定向的 `Result<QuicSpaceKeys, QuicKeyError>`。
 
 ## 逐包 AEAD (§5.3) {#per-packet-aead-5-3}
 
-连接对 Initial 数据包使用 AES-128-GCM。对于握手和应用流量，`derive_space_keys(secret, suite)` 接收一个 TLS `TrafficSecret` 及其协商得到的 `AeadKind`。它支持 AES-128-GCM、AES-256-GCM 和 ChaCha20-Poly1305。其他套件返回 `QuicKeyError.UnsupportedAlgorithm`。
+Initial 数据包始终使用 `AES-128-GCM`。对于 Handshake 和 1-RTT 流量，`derive_space_keys(secret, suite)` 接收 TLS 1.3 `TrafficSecret` 与协商的 `AeadKind`，支持 `Aes128Gcm`、`Aes256Gcm` 和 `ChaCha20Poly1305`（其他算法返回 `QuicKeyError.UnsupportedAlgorithm`）。
 
-每收到一个数据包后，连接泵都会在解封同一数据报中的下一个数据包之前，先安装由 TLS 提供的所有 Handshake 密钥。客户端使用客户端握手流量密钥发送，服务器使用服务器握手流量密钥发送。
-
-```
-nonce       = iv XOR pad_left_64(packet_number, 12 bytes)
-aad         = plaintext header bytes (up through PN field)
-ciphertext  = AEAD_seal(key, nonce, aad, payload)
-tag         = last 16 bytes of ciphertext
+```text
+nonce      = iv XOR pad_left_64(packet_number, 12 bytes)
+aad        = plaintext header bytes (up through the packet number field)
+ciphertext = AEAD_seal(key, nonce, aad, payload)
+tag        = trailing 16 bytes of ciphertext
 ```
 
-序列计数器严格单调递增——每次成功的 `seal` / `open` 都会将该空间的下一个 PN 计数器精确加一（V8 定理，[`v8_aead_seq_theorem`](#references)）。跨包编号空间不会使各空间的 PN 边界相互耦合：Initial、Handshake 与 Application 彼此独立（V4 定理，[`v4_pn_monotonic_theorem`](#references)）。
+处理每个入站数据包后，连接泵会先安装新近就绪的 Handshake 密钥，再继续处理同一数据报中合并（coalesced）的后续数据包。包编号空间（`Initial`、`Handshake`、`Application`）维持严格独立且单调递增的序列号。
 
 ## 标头保护 (§5.4) {#header-protection-5-4}
 
-封装载荷之后，QUIC 使用由密文样本派生的掩码来保护首字节和包编号字节：
+在 AEAD 封装之后，QUIC 使用由 16 字节密文样本派生出的 5 字节掩码对首字节和包编号字节进行掩码处理：
 
+```text
+sample = ciphertext[pn_offset + 4 .. pn_offset + 20]   // 16 字节
+mask   = 以下结果的前 5 字节：
+           AES-128-ECB / AES-256-ECB(hp_key, sample)   // AES 套件
+           ChaCha20(hp_key, counter = u32_le(sample[0..4]),
+                    nonce = sample[4..16], zeros)       // ChaCha20 套件
 ```
-sample = ciphertext[offset_of_PN_start + 4 ..= offset_of_PN_start + 19]   (16 字节)
-mask   = 以下结果的前 5 个字节：
-           * AES-128-ECB / AES-256-ECB(hp_key, sample) — AES-128 / AES-256 套件
-           * ChaCha20(hp_key, counter = u32_le(sample[0..4]),
-                              nonce   = sample[4..16],
-                              zeros)                  — ChaCha20 套件
-```
 
-应用的比特位：
+- **首字节**：低 4 位（`0x0F`，长标头）或低 5 位（`0x1F`，短标头）与 `mask[0]` 异或。
+- **包编号字节**：位于 `pn_offset + i` 的每个字节与 `mask[1 + i]` 异或。
 
-- **首字节：** 低 4 位（长标头）或低 5 位（短标头）与 `mask[0]` 异或。
-- **包编号字节：** PN 字段中的每个字节均与 `mask[1 + i]` 异或。
-
-HP 密钥的变体类型编码为 `HpKey.AesEcb128([Byte;16])`、`HpKey.AesEcb256([Byte;32])` 或 `HpKey.ChaCha20Block([Byte;32])`——在密钥派生阶段根据 AEAD 家族构造。
-
-API：
+`HpKey` 携带 `AesEcb128([Byte; 16])`、`AesEcb256([Byte; 32])` 或 `ChaCha20Block([Byte; 32])`：
 
 ```verum
 mount core.net.quic.crypto.header_protection.{
     HpKey, HpMask, compute_hp_mask, apply_hp_mask,
 };
 
-let mask: HpMask = compute_hp_mask(&hp_key, &sample);
-apply_hp_mask(&mut wire, /* is_long */ true, pn_offset, pn_len, &mask);
+fn protect_header(
+    hp_key: &HpKey,
+    sample: &[Byte; 16],
+    wire: &mut List<Byte>,
+    pn_offset: Int,
+    pn_len: Int,
+) {
+    let mask: HpMask = compute_hp_mask(hp_key, sample);
+    apply_hp_mask(wire, true, pn_offset, pn_len, &mask);
+}
 ```
-
-KAT：
-
-- [`hp_mask_aes_roundtrip`](#references) — AES-128 / AES-256 掩码确定性 + 应用即异或逆运算 + 首字节掩码钳位（长标头 0x0F，短标头 0x1F）。
-- [`rfc9001_chacha20_hp_kat`](#references) — ChaCha20 HP 派生。
 
 ## Retry 完整性标签 (§5.8) {#retry-integrity-tag-5-8}
 
-Retry 数据包不携带加密载荷；其末尾 16 字节对整个 Retry 标头以及原始 DCID 进行认证：
+Retry 数据包末尾的 16 字节使用 RFC 9001 §5.8 固定的 AES-128-GCM 常量对原始 DCID 与 Retry 标头进行认证：
 
-```
-pseudo_packet  = len(odcid) || odcid || retry_packet_without_tag
-integrity_tag  = AEAD_AES_128_GCM_tag(
-                   key    = RETRY_INTEGRITY_KEY_V1,
-                   nonce  = RETRY_INTEGRITY_NONCE_V1,
-                   aad    = pseudo_packet,
-                   plain  = [])
-```
-
-固定常量：
-
-```
+```text
 RETRY_INTEGRITY_KEY_V1   = 0xbe0c690b9f66575a1d766b54e368c84e
 RETRY_INTEGRITY_NONCE_V1 = 0x461599d35d632bf2239825bb
+
+pseudo_packet = len(odcid) || odcid || retry_packet_without_tag
+integrity_tag = AEAD_AES_128_GCM_tag(key, nonce, aad = pseudo_packet, plain = [])
 ```
 
-将带长度前缀的原始目标 ID 与标签之前收到的 Retry 字节作为单个切片传给 `compute_retry_integrity_tag(pseudo)`，该函数直接返回 `[Byte; 16]` 标签。`verify_retry_integrity_tag(pseudo, &wire_tag)` 在校验这 16 字节标签后返回 `Bool`。
-
-在连接层（`core.net.quic.connection_sm.retry`），使用收到的完整数据包调用 `accept_retry(wire, original_dcid, client_scid)`。它返回 `Result<RetryAcceptOutcome, RetryError>`，检查目标 ID 并认证原始标头字节，包括首字节的低四位。成功后，`into_parts()` 返回 `(ConnectionId, List<Byte>, QuicSpaceKeys, QuicSpaceKeys)`——服务器的源 ID、重试令牌、客户端写入密钥和服务器写入密钥。将该 ID 用作下一个 Initial 的目标 ID。不透明密钥句柄在其各自方向上支持 QUIC 数据包保护。[RFC 9001 附录 A.4](https://www.rfc-editor.org/rfc/rfc9001#appendix-A.4)
+`compute_retry_integrity_tag(pseudo)` 返回 `[Byte; 16]`，`verify_retry_integrity_tag(pseudo, &wire_tag)` 返回 `Bool`。在连接层，`core.net.quic.connection_sm.retry.accept_retry(wire, original_dcid, client_scid)` 校验目标 CID 与完整性标签并返回 `Result<RetryAcceptOutcome, RetryError>`，其 `into_parts()` 产出 `(server_scid, retry_token, client_keys, server_keys)`。
 
 ## 密钥更新 (§6) {#key-update-6}
 
-RFC 9001 §6 通过 TLS 1.3 应用流量密钥链轮换 1-RTT 流量密钥：
+1-RTT 流量密钥通过 TLS 1.3 应用密钥链进行轮换：
 
+```text
+secret_{N+1} = HKDF-Expand-Label(secret_N, "quic ku", "", Hash.len)
+key_{N+1}    = HKDF-Expand-Label(secret_{N+1}, "quic key", "", key_len)
+iv_{N+1}     = HKDF-Expand-Label(secret_{N+1}, "quic iv",  "", 12)
 ```
-current_secret_N+1 = HKDF-Expand-Label(current_secret_N, "quic ku", "", Hash.len)
-key_N+1            = HKDF-Expand-Label(current_secret_N+1, "quic key", "", key_len)
-iv_N+1             = HKDF-Expand-Label(current_secret_N+1, "quic iv",  "", 12)
-```
 
-`rotate_space_keys(secret, current_keys)`（`core.net.quic.connection_sm.keys`）返回 `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>`，其中包含下一个方向的流量密钥、数据包密钥和 IV。返回的数据包密钥保留原有的标头保护密钥。短标头的 Key Phase 位用于区分连续的代次。当 ACK 确认了来自当前代次的数据包后，发送端即可发起另一次更新。[RFC 9001 §6](https://www.rfc-editor.org/rfc/rfc9001.html#section-6)
+`core.net.quic.connection_sm.keys.rotate_space_keys(secret, current_keys)` 返回 `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>`，同时保留标头保护密钥。`core.net.quic.key_update.KeyUpdateSm` 根据 RFC 9001 §6.6 追踪 `KeyPhaseUsage`、机密性上限与完整性上限。
 
-## CRYPTO 流重组 {#crypto-stream-reassembly}
+## `CRYPTO` 流重组 {#crypto-stream-reassembly}
 
-每个加密级别在 `core.net.quic.connection_sm.handshake_driver` 中都拥有一个独立的 `CryptoStream`。其 `insert(offset, bytes)` 方法返回一个结果。它会缓冲乱序范围、合并相邻范围，并接受相匹配的重传。相互冲突的缓冲重叠以及超出 62 位流上限的偏移量会返回 `TlsError.IllegalParameter`。低于读取游标的字节已经完成交付。`drain_readable()` 返回连续前缀，`reserve_outbound(n)` 为出站字节预留经过检查的范围。
+每个加密级别都在 `core.net.quic.connection_sm.handshake_driver` 中维护一个独立的 `CryptoStream`。`insert(offset, bytes)` 缓冲乱序区间、合并相邻片段、容忍相同的重传数据，并在缓冲字节发生冲突或偏移量超出 62 位限制时以 `TlsError.IllegalParameter` 拒绝。`drain_readable()` 为 TLS 握手解析器产出连续字节，`reserve_outbound(n)` 分配经检查的出站偏移量。
 
-握手驱动会等待完整的 TLS 握手标头和主体就绪后再推进 TLS 状态。`completion()` 借用已完成的客户端或服务器握手结果。连接泵根据端点角色派生应用发送与接收密钥。
+## 另请参阅 {#see-also}
 
-## 参考资料 {#references}
-
-- `vcs/specs/L2-standard/net/kat/rfc9001_client_initial.vr`
-- `vcs/specs/L2-standard/net/kat/rfc9001_server_initial.vr`
-- `vcs/specs/L2-standard/net/quic/initial_salt_label_kat.vr`
-- `vcs/specs/L2-standard/net/quic/rfc9001_initial_secret_kat.vr`
-- `vcs/specs/L2-standard/net/quic/rfc9001_retry_integrity_kat.vr`
-- `vcs/specs/L2-standard/net/quic/rfc9001_chacha20_hp_kat.vr`
-- `vcs/specs/L2-standard/net/quic/hp_mask_aes_roundtrip.vr`
-- `vcs/specs/L2-standard/net/quic/retry_constants_surface.vr`
-- `vcs/specs/L2-standard/net/quic/key_update_actions.vr`
-- `vcs/specs/L2-standard/net/quic/key_update_limits.vr`
-- `vcs/specs/L2-standard/net/quic/key_update_typecheck.vr`
-- `vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr`
-- `vcs/specs/L2-standard/net/tls13/v8_aead_seq_theorem.vr`
-- `vcs/specs/L2-standard/net/quic/v4_pn_monotonic_theorem.vr`
+- [`core.net.quic` 概览](/zh/docs/stdlib/net/quic/) — 模块总览与状态。
+- [TLS 1.3 密钥调度](/zh/docs/stdlib/net/tls/keyschedule) — 作为 QUIC 密钥派生输入的 `TrafficSecret`。
+- [QUIC 数据包](/zh/docs/stdlib/net/quic/packets) — AEAD 与标头保护如何封装长标头与短标头。

@@ -4,8 +4,10 @@ title: スタイリングとテーマ
 description: カラー、修飾子、テーマ、および 16 色端末向けの知覚的ダウンサンプリング。
 locale: "ja"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "52c2065693221e4a"
+canonicalSha256: "9e9f2bf835d7c00d"
 slug: "/ja/docs/stdlib/term/guides/styling-theming"
+status: unverified
+status_detail: "core.term.style のガイドです。core-tests/term/style/color はリグレッションテストのみがカバーされており、modifier、theme、profile スイートは未検証のままとなっています。"
 ---
 
 # スタイリングとテーマ {#styling-themes}

@@ -1,49 +1,76 @@
 ---
 sidebar_position: 11
 title: configuration
-description: "Подсистема конфигурации, независимая от формата — модель ConfigValue, FormatRegistry, адаптеры TOML и JSON, межформатная конвертация с проверкой возможностей и таксономия ConfigError."
+description: "Подсистема конфигурации, независимая от формата — модель ConfigValue, FormatRegistry, адаптеры TOML 1.0 и JSON, межформатная конвертация с проверкой возможностей и таксономия ConfigError."
 status: regression-only
 locale: "ru"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "3fe6590c9ca0398f"
+canonicalSha256: "21dbb9d503dc7154"
 slug: "/ru/docs/stdlib/configuration"
 ---
 
 # `core.configuration` — Универсальная подсистема конфигурации {#core-configuration-universal-configuration-subsystem}
 
-Единый интерфейс для разбора, сериализации и конвертации конфигурационных документов между зарегистрированными форматами через общее представление `ConfigValue`.
+`core.configuration` предоставляет единый интерфейс на уровне **Ring 2 (data)** для разбора, сериализации и конвертации конфигурационных документов между форматами через общее представление `ConfigValue`. Встроенные адаптеры поддерживают **TOML 1.0** (`core.configuration.toml`) и **JSON** (`core.configuration.json`), а пользовательские форматы подключаются к тому же реестру `FormatRegistry` через протокол `ConfigFormat`.
 
-## Обзор архитектуры {#architecture-summary}
+**Когда выбирать `core.configuration`, а когда `core.encoding`:**
 
-```text
-┌───────────────────────────────────────────────────────────────────┐
-│ Layer 3 — entry points: load_text, dump_text, convert, registry   │
-├───────────────────────────────────────────────────────────────────┤
-│ Layer 2 — format protocol + registry, conversion, error taxonomy  │
-├───────────────────────────────────────────────────────────────────┤
-│ Layer 1 — built-in format adapters (TOML and JSON)                │
-├───────────────────────────────────────────────────────────────────┤
-│ Layer 0 — value (ConfigValue ADT — universal hub)                 │
-└───────────────────────────────────────────────────────────────────┘
-```
+- Используйте `core.configuration` для конфигурационных файлов, редактируемых человеком (манифестов, настроек сервисов, документов TOML), автоопределения формата по пути/расширению/MIME и межформатной конвертации с проверкой возможностей и явными политиками потерь.
+- Используйте [`core.encoding`](/ru/docs/stdlib/encoding) напрямую для машинного обмена в сетевых форматах (JSON, Base64, hex, varint, JSON Pointer) без абстракций конфигурационного концентратора.
 
-Каждый формат конфигурации реализует `ConfigFormat`, преобразуя текст в `ConfigValue` и сериализуя `ConfigValue` обратно в текст. Конвертация между любыми двумя форматами строится через `ConfigValue` и проверяется по объявленным возможностям `FormatCapabilities` целевого формата.
-
-## Структура {#layout}
-
-| Файл | Содержимое |
-|---|---|
-| `mod.vr` | Реэкспорты, `builtin_registry`, `load_text`, `load_text_for_path`, `dump_text`, `convert` |
-| `value.vr` | АТД `ConfigValue`, предикаты (`is_*`), методы доступа (`as_*`), `type_name`, вспомогательные конструкторы |
-| `format.vr` | `ConfigFormat`, `ConfigFormatOptions`, `FormatCapabilities`, `FormatRegistry` |
-| `convert.vr` | `LossPolicy`, `ConversionWarning`, `ConvertedDocument`, `convert_value_to_text`, `convert_text`, `validate_conversion` |
-| `error.vr` | `FormatId`, `ConfigError`, `ConfigErrorKind`, `ConfigErrorCategory`, `config_err`, `with_path`, `category` |
-| `toml.vr` | Парсер TOML 1.0 (`parse`, `parse_table`), сериализатор (`stringify`, `stringify_pretty`) и адаптер `TomlFormat` |
-| `json.vr` | Адаптер JSON (`JsonFormat`) на базе `core.encoding.json` (`to_config_value`, `from_config_value`, `from_json_error`) |
-
-## `ConfigValue` — категориальный узел {#configvalue-the-categorical-hub}
+## Быстрый старт {#quick-start}
 
 ```verum
+mount core.configuration.{
+    ConfigError, LossPolicy, convert, format_id_json, format_id_toml, load_text_for_path,
+};
+mount core.configuration.value.{as_int, as_string, as_table};
+
+fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
+    // Автоопределение формата по расширению имени файла через builtin_registry().
+    let doc = load_text_for_path(toml_source, &"Verum.toml")?;
+    let root = as_table(&doc).unwrap();
+    let name = as_string(root.get(&"name").unwrap()).unwrap();
+    let port = as_int(root.get(&"port").unwrap()).unwrap();
+    assert(!name.is_empty());
+    assert(port > 0);
+
+    // Конвертация TOML -> JSON с отклонением любого преобразования с потерей данных.
+    let converted = convert(toml_source, &format_id_toml(), &format_id_json(), LossPolicy.Reject)?;
+    Result.Ok(converted.text)
+}
+```
+
+## Структура модуля {#module-layout}
+
+| Файл | Содержимое |
+| --- | --- |
+| `mod.vr` | Корневые реэкспорты, `builtin_registry`, `load_text`, `load_text_for_path`, `dump_text`, `convert`. |
+| `value.vr` | 14-вариантный АТД `ConfigValue`, предикаты (`is_*`), методы доступа (`as_*`), `type_name`, конструкторы. |
+| `format.vr` | `ConfigFormat`, `ConfigFormatOptions`, `FormatCapabilities`, `FormatRegistry`, помощники поиска и определения формата. |
+| `convert.vr` | `LossPolicy`, `ConversionWarning`, `ConvertedDocument`, `convert_value_to_text`, `convert_text`, `validate_conversion`. |
+| `error.vr` | `FormatId`, `ConfigError`, `ConfigErrorKind`, `ConfigErrorCategory`, `config_err`, `with_path`, `category`, `config_error_kind_name` и канонические помощники `format_id_*`. |
+| `toml.vr` | Парсер TOML 1.0 (`parse`, `parse_table`), сериализатор (`stringify`, `stringify_pretty`), `TomlValue`, `TomlError`, `TomlErrorKind`, `to_config_value`, `from_config_value`, `TomlFormat`, `toml_format`, `register`. |
+| `json.vr` | Адаптер JSON (`JsonFormat`, `json_format`) поверх `core.encoding.json` с `json_to_config_value`, `json_from_config_value`, `from_json_error` и `register_json_format`. |
+
+## Точки входа верхнего уровня (`core.configuration`) {#top-level-entry-points-core-configuration}
+
+Корень модуля хранит лениво инициализируемый одиночный реестр (`builtin_registry()`), который при первом обращении регистрирует адаптеры TOML и JSON.
+
+| Функция | Сигнатура | Поведение |
+| --- | --- | --- |
+| `builtin_registry` | `fn builtin_registry() -> &'static FormatRegistry` | Возвращает общий реестр, предварительно заполненный TOML и JSON. |
+| `load_text` | `fn load_text(text: &Text, format_id: &FormatId) -> Result<ConfigValue, ConfigError>` | Разбирает `text` с помощью зарегистрированного адаптера для `format_id`. |
+| `load_text_for_path` | `fn load_text_for_path(text: &Text, filename: &Text) -> Result<ConfigValue, ConfigError>` | Автоматически определяет формат по расширению `filename` и разбирает `text`. |
+| `dump_text` | `fn dump_text(value: &ConfigValue, format_id: &FormatId) -> Result<Text, ConfigError>` | Сериализует `value` с помощью зарегистрированного адаптера для `format_id`. |
+| `convert` | `fn convert(text: &Text, src_id: &FormatId, dst_id: &FormatId, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | Разбирает через `src_id`, применяет проверки возможностей согласно `policy` и сериализует через `dst_id`. |
+
+## `ConfigValue` — универсальный концентратор значений {#configvalue-universal-value-hub}
+
+`ConfigValue` выводит `Clone` и реализует структурные `PartialEq` и `Eq`. Каждый адаптер формата выполняет разбор в `ConfigValue` и сериализует поддерживаемые варианты обратно в текст.
+
+```verum
+@derive(Clone)
 public type ConfigValue is
       ConfigNull
     | ConfigBool(Bool)
@@ -61,45 +88,135 @@ public type ConfigValue is
     | ConfigTagged(Text, Heap<ConfigValue>);
 ```
 
-`core.configuration.value` также предоставляет предикаты типов (`is_null`, `is_bool`, `is_int`, `is_float`, `is_number`, `is_string`, `is_bytes`, `is_datetime`, `is_duration`, `is_array`, `is_table`, `is_tagged`), функции доступа, возвращающие `Maybe` (`as_bool`, `as_int`, `as_float`, `as_string`, `as_bytes`, `as_array`, `as_table`), `type_name` и сокращённые конструкторы (`null`, `bool_v`, `int_v`, `float_v`, `string_v`, `array_v`, `table_v`, `empty_table`, `empty_array`).
+### Предикаты, методы доступа и конструкторы {#predicates-accessors-and-constructors}
 
-`FormatRegistry` хранит каждый зарегистрированный адаптер за `Shared<dyn ConfigFormat>`. `get_format` ищет зарегистрированный идентификатор и возвращает дескриптор того же адаптера. Определение по пути, расширению и MIME-типу (`detect_by_path`, `detect_by_extension`, `detect_by_mime`) выполняется без учёта регистра и вызывает адаптеры после освобождения блокировки чтения реестра. Отсутствующий идентификатор, расширение или MIME-тип даёт `Maybe.None`. Повторная регистрация того же идентификатора возвращает `Result.Err`.
+Все перечисленные ниже функции определены в `core.configuration.value` и реэкспортируются в `core.configuration`:
 
-В настоящее время интерпретатор сообщает об ошибке при уничтожении последнего разделяемого владельца зарегистрированного `dyn ConfigFormat` после успешного поиска и вызова адаптера.
+| Группа | Функции | Примечания |
+| --- | --- | --- |
+| Предикаты (`&ConfigValue -> Bool`) | `is_null`, `is_bool`, `is_int`, `is_float`, `is_number`, `is_string`, `is_bytes`, `is_datetime`, `is_duration`, `is_array`, `is_table`, `is_tagged` | `is_number` соответствует `ConfigInt` или `ConfigFloat`; `is_datetime` соответствует всем четырём временным вариантам. |
+| Доступ к значениям | `as_bool(&ConfigValue) -> Maybe<Bool>`, `as_int(&ConfigValue) -> Maybe<Int>`, `as_float(&ConfigValue) -> Maybe<Float>` | `as_float` также расширяет `ConfigInt` до `Float`. |
+| Заимствующий доступ | `as_string -> Maybe<&Text>`, `as_bytes -> Maybe<&List<Byte>>`, `as_array -> Maybe<&List<ConfigValue>>`, `as_table -> Maybe<&Map<Text, ConfigValue>>` | Заимствует содержимое без клонирования. |
+| Диагностика | `type_name(&ConfigValue) -> Text` | Возвращает `"null"`, `"bool"`, `"int"`, `"float"`, `"string"`, `"bytes"`, `"offset-datetime"`, `"local-datetime"`, `"local-date"`, `"local-time"`, `"duration"`, `"array"`, `"table"` или `"tagged:<tag>"`. |
+| Конструкторы | `null()`, `bool_v(Bool)`, `int_v(Int)`, `float_v(Float)`, `string_v(Text)`, `array_v(List<ConfigValue>)`, `table_v(Map<Text, ConfigValue>)`, `empty_table()`, `empty_array()` | Лаконичные строители значений для программного конструирования. |
 
-Адаптеры разбирают исходный текст в `ConfigValue` и сериализуют поддерживаемые значения обратно в текст. Вызывающая сторона может передать значение, полученное от одного адаптера, другому.
+## `ConfigFormat`, `FormatCapabilities` и `FormatRegistry` {#configformat-formatcapabilities-and-formatregistry}
 
-## Протокол формата и опции {#format-protocol-and-options}
+### Протокол `ConfigFormat` и `ConfigFormatOptions` {#configformat-protocol-and-configformatoptions}
 
-`ConfigFormat` расширяет `Send + Sync` и идентифицирует адаптер через `format_id()`, `display_name()`, `extensions()` и `mime_types()`. Методы `parse` и `stringify` преобразуют между текстом и `ConfigValue`. Соответствующие методы `parse_with_options` и `stringify_with_options` принимают аргумент `&ConfigFormatOptions`.
+`ConfigFormat` расширяет `Send + Sync`, чтобы адаптеры можно было безопасно разделять между потоками внутри `FormatRegistry`:
 
-`ConfigFormatOptions.payload` — публичное поле типа `ConfigValue`. `empty_options()` создаёт пустую таблицу. Адаптеры, принимающие только это значение по умолчанию, вызывают `options.require_empty(format_id)`. Непустая таблица или любое другое значение возвращает `ConfigErrorKind.UnsupportedFeature` с данным идентификатором формата, нулевыми координатами в источнике и `Maybe.None` в качестве пути.
-
-`capabilities()` возвращает `FormatCapabilities` с публичными полями, которые вызывающая сторона может проверить до конвертации. `default_capabilities()` устанавливает `has_null`, `has_heterogeneous_arrays` и `single_root` в `true`. Сохранение комментариев, байты, даты/время со смещением и локальные, длительности, ссылки и сохранение порядка ключей по умолчанию равны `false`. Каждый адаптер объявляет возможности, поддерживаемые его кодеком.
-
-Адаптер TOML (`toml_format()`) сообщает `has_heterogeneous_arrays` как `true`. Например, `parse_table` читает `items = [1, true, "two"]` как целое число, булево значение и строку в этом порядке. Таблицы TOML используют `Map`, поэтому `preserves_key_order` равно `false`. Сериализатор TOML выводит имена таблиц и ключи в отсортированном порядке и сохраняет порядок элементов массивов, включая массивы таблиц.
-
-Адаптер JSON (`json_format()`) сохраняет целые числа, числа с плавающей точкой, строки, булевы значения, `null`, массивы и объекты. Его сериализатор возвращает `ConfigErrorKind.InvalidNumber` для неконечных чисел с плавающей точкой и `ConfigErrorKind.UnsupportedFeature` для таких значений, как байты, даты и длительности. Некорректный документ несёт строку, столбец и байтовое смещение парсера JSON.
-
-Для межформатной конвертации `convert_value_to_text` и `convert_text` применяют объявленные возможности целевого формата (а `validate_conversion(value, dst_caps)` сообщает о функциях, которые будут потеряны, без записи вывода). При `LossPolicy.AcceptWithWarnings` байтовое значение, направляемое в JSON, преобразуется в строку в стандартном алфавите Base64 с дополнением. Возвращаемый `ConvertedDocument` содержит поля `text` и `warnings`. Каждое `ConversionWarning` указывает исходную `feature`, её целевое представление `coerced_to` и `path` в исходном документе. Используйте `LossPolicy.Reject`, чтобы получить ошибку `ConfigErrorKind.LossyConversion`, когда целевой формат не может напрямую представить значение, или `LossPolicy.Accept` для молчаливого приведения.
-
-## Точки входа верхнего уровня {#top-level-entry-points}
-
-`core.configuration` экспортирует лениво инициализируемый встроенный реестр (`builtin_registry()`), предварительно заполненный адаптерами TOML и JSON, а также четыре вспомогательные функции:
-
-```text
-builtin_registry() -> &'static FormatRegistry
-load_text(text: &Text, format_id: &FormatId) -> Result<ConfigValue, ConfigError>
-load_text_for_path(text: &Text, filename: &Text) -> Result<ConfigValue, ConfigError>
-dump_text(value: &ConfigValue, format_id: &FormatId) -> Result<Text, ConfigError>
-convert(text: &Text, src_id: &FormatId, dst_id: &FormatId, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>
+```verum
+public type ConfigFormat is protocol extends Send + Sync {
+    fn format_id(&self) -> FormatId;
+    fn display_name(&self) -> Text;
+    fn extensions(&self) -> List<Text>;
+    fn mime_types(&self) -> List<Text>;
+    fn capabilities(&self) -> FormatCapabilities;
+    fn parse(&self, source: &Text) -> Result<ConfigValue, ConfigError>;
+    fn parse_with_options(&self, source: &Text, options: &ConfigFormatOptions) -> Result<ConfigValue, ConfigError>;
+    fn stringify(&self, value: &ConfigValue) -> Result<Text, ConfigError>;
+    fn stringify_with_options(&self, value: &ConfigValue, options: &ConfigFormatOptions) -> Result<Text, ConfigError>;
+};
 ```
 
-Пользовательские адаптеры, реализующие `ConfigFormat`, можно добавить в собственный реестр, созданный через `registry_new()`, либо в `builtin_registry()` с помощью `register_format`.
+`ConfigFormatOptions` содержит публичное поле `payload: ConfigValue`. `empty_options()` создаёт пустую таблицу; адаптеры без настраиваемых параметров вызывают `options.require_empty(format_id)`, возвращающий `ConfigErrorKind.UnsupportedFeature` для любого непустого `payload`.
+
+### `FormatCapabilities` {#formatcapabilities}
+
+Каждое поле `FormatCapabilities` имеет публичный тип `Bool`. `default_capabilities()` включает `has_null`, `has_heterogeneous_arrays` и `single_root`, а все остальные поля устанавливает в `false`:
+
+| Поле | `default_capabilities()` / `JsonFormat` | `TomlFormat` |
+| --- | --- | --- |
+| `preserves_comments` | `false` | `false` |
+| `has_null` | `true` | `false` |
+| `has_bytes` | `false` | `false` |
+| `has_offset_datetime` | `false` | `true` |
+| `has_local_datetime` | `false` | `true` |
+| `has_duration` | `false` | `false` |
+| `has_references` | `false` | `false` |
+| `has_heterogeneous_arrays` | `true` | `true` |
+| `preserves_key_order` | `false` | `false` |
+| `single_root` | `true` | `true` |
+
+### `FormatRegistry` {#formatregistry}
+
+`FormatRegistry` хранит записи `Shared<dyn ConfigFormat>` под `RwLock`. При поиске дескриптор `Shared` клонируется, а блокировка чтения снимается до запуска кода адаптера. Поиск по расширению, пути и MIME нечувствителен к регистру ASCII.
+
+| Функция | Сигнатура | Описание |
+| --- | --- | --- |
+| `registry_new` | `fn registry_new() -> FormatRegistry` | Создаёт пустой приватный реестр. |
+| `register_format` | `fn register_format(reg: &FormatRegistry, fmt: Shared<dyn ConfigFormat>) -> Result<(), Text>` | Регистрирует адаптер; отклоняет повторяющиеся `format_id`. |
+| `get_format` | `fn get_format(reg: &FormatRegistry, id: &FormatId) -> Maybe<Shared<dyn ConfigFormat>>` | Поиск по точному `FormatId`. |
+| `detect_by_extension` | `fn detect_by_extension(reg: &FormatRegistry, ext: &Text) -> Maybe<Shared<dyn ConfigFormat>>` | Сопоставляет расширение (без ведущей точки) без учёта регистра. |
+| `detect_by_path` | `fn detect_by_path(reg: &FormatRegistry, path: &Text) -> Maybe<Shared<dyn ConfigFormat>>` | Извлекает расширение последнего сегмента пути и сопоставляет его. |
+| `detect_by_mime` | `fn detect_by_mime(reg: &FormatRegistry, mime: &Text) -> Maybe<Shared<dyn ConfigFormat>>` | Сопоставляет зарегистрированный MIME-тип без учёта регистра. |
+| `registered_ids` | `fn registered_ids(reg: &FormatRegistry) -> List<FormatId>` | Снимок всех зарегистрированных значений `FormatId`. |
+
+:::note{title="Замечание о деструкторе в интерпретаторе"}
+В интерпретаторе уничтожение последнего владельца `Shared<dyn ConfigFormat>` после успешного поиска в реестре и вызова адаптера сейчас сообщает об ошибке очистки.
+:::
+
+## Межформатная конвертация и `LossPolicy` {#cross-format-conversion-and-losspolicy}
+
+`core.configuration.convert` объединяет разбор, проверку возможностей, приведение и сериализацию:
+
+| Элемент | Сигнатура / Поля | Описание |
+| --- | --- | --- |
+| `LossPolicy` | `Reject`, `Accept`, `AcceptWithWarnings` | Определяет, должны ли неподдерживаемые возможности целевого формата завершаться ошибкой (`ConfigErrorKind.LossyConversion`), приводиться молча или приводиться со структурированными предупреждениями. |
+| `ConversionWarning` | `{ public feature: Text, public coerced_to: Text, public path: Text }` | Описывает одно приведённое значение и его путь через точку/индекс (`""` в корне). |
+| `ConvertedDocument` | `{ public text: Text, public warnings: List<ConversionWarning> }` | Целевой текст плюс собранные предупреждения (пусто при `Reject` и `Accept`). |
+| `validate_conversion` | `fn validate_conversion(value: &ConfigValue, dst_caps: &FormatCapabilities) -> List<Text>` | Пробный проход, возвращающий записи `"<path>: <feature>"` для каждого значения, которое будет потеряно; пустой список означает конвертацию без потерь. |
+| `convert_value_to_text` | `fn convert_value_to_text(value: &ConfigValue, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | Приводит `value` к `dst.capabilities()` согласно `policy` и сериализует в текст. |
+| `convert_text` | `fn convert_text(source: &Text, src: &dyn ConfigFormat, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | Разбирает `source` с помощью `src`, затем запускает `convert_value_to_text` в `dst`. |
+
+Когда `policy` равна `Accept` или `AcceptWithWarnings`, возможности, отсутствующие в `FormatCapabilities` целевого формата, приводятся следующим образом:
+
+| Исходный вариант | Проверяемая возможность назначения | Приведённое представление |
+| --- | --- | --- |
+| `ConfigNull` | `has_null` | Пустая строка `""` (`coerced_to: "empty-string"`). |
+| `ConfigBytes` | `has_bytes` | Стандартная строка Base64 с выравниванием (`coerced_to: "base64-string"`). |
+| `ConfigOffsetDateTime` | `has_offset_datetime` | Строка RFC 3339 (`coerced_to: "string"`). |
+| `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | Строка RFC 3339 (`coerced_to: "string"`). |
+| `ConfigDuration` | `has_duration` | Компактный текст длительности (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`). |
+| `ConfigTagged(tag, payload)` | *(всегда с потерями)* | Отбрасывает тег и рекурсивно приводит `payload` (`coerced_to: "untagged-payload"`). |
+| Разнородный `ConfigArray` | `has_heterogeneous_arrays` | Массив строк `type_name` элементов (`coerced_to: "string-array"`). |
+
+## Встроенные адаптеры форматов {#built-in-format-adapters}
+
+### `core.configuration.toml` — TOML 1.0 {#core-configuration-toml-toml-1-0}
+
+`core.configuration.toml` реализует строгий парсер и сериализатор [TOML 1.0.0](https://toml.io/en/v1.0.0) со встроенными ограничениями ресурсов (глубина 128, строка 32 МиБ, массив 1 000 000 элементов, таблица 1 000 000 ключей).
+
+- **`TomlValue` (10 вариантов):** `TomlString(Text)`, `TomlInt(Int)`, `TomlFloat(Float)`, `TomlBool(Bool)`, `TomlOffsetDateTime(Rfc3339Time)`, `TomlLocalDateTime(Rfc3339Time)`, `TomlLocalDate(Rfc3339Time)`, `TomlLocalTime(Rfc3339Time)`, `TomlArray(List<TomlValue>)`, `TomlTable(Map<Text, TomlValue>)`.
+- **`TomlError` и `TomlErrorKind`:** `TomlError` предоставляет `kind(&self) -> &TomlErrorKind` и `position(&self) -> (Int, Int)` (строка и байтовый столбец UTF-8 с 1-индексацией) и реализует `Display`, `Debug`, `PartialEq` и `Eq`. `TomlErrorKind` содержит 16 вариантов (`UnexpectedEof`, `UnexpectedChar`, `InvalidEscape`, `InvalidNumber`, `InvalidUnicode`, `InvalidDateTime`, `DuplicateKey`, `DepthLimit`, `StringTooLong`, `TableTooLarge`, `ArrayTooLarge`, `TrailingGarbage`, `EmptyKey`, `KeyAfterValue`, `RedefineSuperTable`, `TypeMismatchInArray`).
+
+| Функция | Сигнатура | Описание |
+| --- | --- | --- |
+| `parse` | `fn parse(source: &Text) -> Result<TomlValue, TomlError>` | Разбирает документ TOML как `TomlValue.TomlTable`. |
+| `parse_table` | `fn parse_table(source: &Text) -> Result<Map<Text, TomlValue>, TomlError>` | Разбирает непосредственно в карту корневой таблицы. |
+| `stringify` | `fn stringify(value: &TomlValue) -> Text` | Компактное строчное представление. |
+| `stringify_pretty` | `fn stringify_pretty(value: &TomlValue) -> Text` | Многострочная разметка таблиц с отсортированными ключами/подтаблицами при сохранении порядка элементов в массивах таблиц. |
+| `to_config_value` | `fn to_config_value(t: &TomlValue) -> ConfigValue` | Вложение в `ConfigValue` без потерь. |
+| `from_config_value` | `fn from_config_value(v: &ConfigValue) -> Result<TomlValue, ConfigError>` | Частичная обратная функция; отклоняет `ConfigNull`, `ConfigBytes`, `ConfigDuration` и `ConfigTagged` с `UnsupportedFeature`. |
+| `toml_format` / `TomlFormat` | `fn toml_format() -> TomlFormat` | Адаптер `ConfigFormat` (`format_id = "toml"`, расширение `"toml"`, MIME `"application/toml"` и `"text/x-toml"`). |
+| `register` | `fn register(reg: &FormatRegistry) -> Result<(), Text>` | Регистрирует `TomlFormat` в `reg`. |
+
+### `core.configuration.json` — JSON {#core-configuration-json-json}
+
+`core.configuration.json` оборачивает `core.encoding.json` в адаптер `ConfigFormat` (`format_id = "json"`, расширение `"json"`, MIME `"application/json"`). В отличие от `core.configuration.toml`, его вспомогательные функции преобразования имеют префикс `json_`:
+
+| Функция | Сигнатура | Описание |
+| --- | --- | --- |
+| `json_format` / `JsonFormat` | `fn json_format() -> JsonFormat` | Конструирует адаптер JSON `ConfigFormat`. |
+| `json_to_config_value` | `fn json_to_config_value(value: &JsonValue) -> ConfigValue` | Вложение без потерь с сохранением `JsonInt`, `JsonFloat`, `JsonNull`, массивов и объектов. |
+| `json_from_config_value` | `fn json_from_config_value(value: &ConfigValue) -> Result<JsonValue, ConfigError>` | Отклоняет неконечные числа с плавающей запятой (`InvalidNumber`) и не-JSON варианты, такие как байты, даты/время, длительности и тегированные значения (`UnsupportedFeature`). |
+| `from_json_error` | `fn from_json_error(error: JsonError) -> ConfigError` | Преобразует `JsonError` с сохранением строки, столбца, байтового смещения и сообщения. |
+| `register_json_format` | `fn register_json_format(registry: &FormatRegistry) -> Result<(), Text>` | Регистрирует `JsonFormat` в `registry`. |
 
 ## Таксономия ошибок {#error-taxonomy}
 
-`ConfigError` несёт формат, сообщивший об ошибке, структурированный вид ошибки и сообщение. Вызывающая сторона может читать каждое поле напрямую. Для ошибки с позицией в исходном тексте `line` и `column` начинаются с единицы. Столбец отсчитывает байты UTF-8 от начала строки. `byte_offset` отсчитывает байты от начала документа начиная с нуля.
+`ConfigError` хранит исходный `format_id`, структурированный `kind`, координаты в источнике (`line` и `column` индексируются с 1 со столбцами в байтах UTF-8; `byte_offset` индексируется с 0), человекочитаемое `message` и необязательный путь в документе `path`:
 
 ```verum
 public type ConfigError is {
@@ -113,26 +230,31 @@ public type ConfigError is {
 };
 ```
 
-`config_err` конструирует ошибку с полем `path`, равным `Maybe.None`. `with_path(error, path)` возвращает ошибку с указанным путём документа, сохраняя формат, вид, позицию в источнике и сообщение. `config_error_kind_name(&kind)` возвращает каноническое имя варианта, а `category(&kind)` сопоставляет каждый `ConfigErrorKind` с пятиуровневой `ConfigErrorCategory` (`EcClient`, `EcUpstream`, `EcResource`, `EcConversion`, `EcInternal`).
+- `config_err(format_id, kind, line, column, byte_offset, message) -> ConfigError` устанавливает `path` в `Maybe.None`.
+- `with_path(err: ConfigError, path: Text) -> ConfigError` прикрепляет `Maybe.Some(path)`, сохраняя все остальные поля.
+- `category(k: &ConfigErrorKind) -> ConfigErrorCategory` отображает каждый вид ошибки в пятиуровневый `ConfigErrorCategory` (`EcClient`, `EcUpstream`, `EcResource`, `EcConversion`, `EcInternal`).
+- `core.configuration.error.config_error_kind_name(k: &ConfigErrorKind) -> Text` возвращает каноническое имя варианта. Обратите внимание, что `config_error_kind_name` находится в **`core.configuration.error`** и **не** реэкспортируется из корня `core.configuration`.
 
-`core.configuration.error` предоставляет канонические вспомогательные функции для `FormatId` (`format_id_toml`, `format_id_json`, `format_id_yaml`, `format_id_jsonc`, `format_id_json5`, `format_id_ini`, `format_id_properties`, `format_id_hcl`, `format_id_hocon`, `format_id_nestedtext`, `format_id_kdl`, `format_id_cue`, `format_id_dhall`). Встроенные адаптеры поставляются только для TOML и JSON; остальные идентификаторы доступны для пользовательских или внешних адаптеров. `core.configuration.json.from_json_error` переводит `JsonError` в `ConfigError`, сохраняя исходные координаты и сообщение.
+### `FormatId` и канонические помощники {#formatid-and-canonical-helpers}
 
-`FormatId` принимает 1–32 байта ASCII: первый должен быть строчной буквой `a`–`z`, остальные могут быть строчными буквами, цифрами, `_` или `-`. Это уточнённый `Text` с явными реализациями `PartialEq`, `Eq`, `Clone`, `Hash` и `Debug`. Сравнение и хеширование обращаются к базовому тексту через неизменяемые заимствования; равные идентификаторы имеют тот же хеш, что и их текстовый носитель. Отладочное форматирование напрямую заключает проверенный идентификатор в двойные кавычки, поскольку допустимый алфавит ASCII не содержит символов, требующих экранирования.
+`FormatId` — это уточнённый `Text`, принимающий 1–32 байта ASCII: первый байт должен быть строчной латинской буквой `a`–`z`, а остальные могут быть `a`–`z`, `0`–`9`, `_` или `-`. Он реализует `PartialEq`, `Eq`, `Clone`, `Hash` и `Debug` напрямую поверх своего носителя `Text`.
 
-Поле `kind` определяет конкретный сбой:
+`core.configuration.error` (реэкспортируется в корне) определяет 13 канонических фабрик `FormatId`: `format_id_toml`, `format_id_json`, `format_id_yaml`, `format_id_jsonc`, `format_id_json5`, `format_id_ini`, `format_id_properties`, `format_id_hcl`, `format_id_hocon`, `format_id_nestedtext`, `format_id_kdl`, `format_id_cue` и `format_id_dhall`. Встроенные адаптеры поставляются только для TOML и JSON; остальные идентификаторы зарезервированы для пользовательских адаптеров, регистрируемых в `FormatRegistry`.
 
-| Группа | Виды |
-|---|---|
-| Синтаксические | `UnexpectedEof` `UnexpectedChar` `InvalidEscape` `InvalidNumber` `InvalidUnicode` `InvalidDateTime` `InvalidDuration` `InvalidIndent` `InvalidEncoding` `TrailingGarbage` |
-| Структурные | `EmptyKey` `DuplicateKey` `KeyAfterValue` `RedefineSuperTable` `TypeMismatchInArray` `UnclosedBlock` |
-| Ограничения ресурсов | `DepthLimit` `StringTooLong` `TableTooLarge` `ArrayTooLarge` `TotalSizeExceeded` |
-| Семантика / схема | `SchemaViolation` `RefinementViolation` `UnknownField` `ValueOutOfRange` `InvalidReference` `CircularReference` |
-| Конвертация | `LossyConversion` `UnsupportedFeature` |
-| Ввод-вывод | `IoFileNotFound` `IoPermissionDenied` `IoOther` |
+### Варианты `ConfigErrorKind` {#configerrorkind-variants}
 
-## Пример композиции {#composition-example}
+| Группа | `ConfigErrorCategory` | Варианты |
+| --- | --- | --- |
+| Синтаксические | `EcClient` | `UnexpectedEof`, `UnexpectedChar`, `InvalidEscape`, `InvalidNumber`, `InvalidUnicode`, `InvalidDateTime`, `InvalidDuration`, `InvalidIndent`, `InvalidEncoding`, `TrailingGarbage` |
+| Структурные | `EcClient` | `EmptyKey`, `DuplicateKey`, `KeyAfterValue`, `RedefineSuperTable`, `TypeMismatchInArray`, `UnclosedBlock` |
+| Семантические / схемы | `EcClient` | `SchemaViolation`, `RefinementViolation`, `UnknownField`, `ValueOutOfRange`, `InvalidReference`, `CircularReference` |
+| Ресурсные ограничения | `EcResource` | `DepthLimit`, `StringTooLong`, `TableTooLarge`, `ArrayTooLarge`, `TotalSizeExceeded` |
+| Конвертация | `EcConversion` | `LossyConversion`, `UnsupportedFeature` |
+| Ввод-вывод | `EcUpstream` | `IoFileNotFound`, `IoPermissionDenied`, `IoOther` |
 
-Эта функция преобразует документ TOML, содержащий совместимые с JSON значения. Например, `answer = 42` даёт `{"answer":42}`. Если разбор или сериализация завершаются неудачей, вызывающая сторона получает соответствующую ошибку.
+## Практические примеры TOML ↔ JSON {#worked-toml-json-examples}
+
+### Прямая композиция адаптеров (подмножество без потерь) {#direct-adapter-composition-lossless-subset}
 
 ```verum
 mount core.configuration.error.ConfigError;
@@ -146,14 +268,60 @@ fn toml_to_json(source: &Text) -> Result<Text, ConfigError> {
 }
 ```
 
-Используйте `core.base.env.vars()`, чтобы прочитать снимок переменных окружения процесса. Каждая итерация выдаёт пару `(Text, Text)` с именем и значением.
+### Конвертация с проверкой возможностей и предупреждениями {#capability-checked-conversion-with-warnings}
+
+Когда документ TOML содержит нативную дату-время (отсутствующую в JSON), `LossPolicy.AcceptWithWarnings` приводит её к строке RFC 3339 и сообщает точный путь в документе:
 
 ```verum
-mount core.base.env.{vars};
+mount core.configuration.{
+    ConfigError, ConvertedDocument, LossPolicy, convert_text,
+};
+mount core.configuration.json.json_format;
+mount core.configuration.toml.toml_format;
 
-for (key, value) in vars() {
-    // fold into your own overlay however your merge strategy wants it
+fn export_manifest_json(toml_doc: &Text) -> Result<ConvertedDocument, ConfigError> {
+    let src = toml_format();
+    let dst = json_format();
+    let converted = convert_text(toml_doc, &src, &dst, LossPolicy.AcceptWithWarnings)?;
+    for w in converted.warnings.iter() {
+        print(f"coerced {w.path}: {w.feature} -> {w.coerced_to}");
+    }
+    Result.Ok(converted)
 }
 ```
 
-В `core.configuration` нет встроенного типизированного загрузчика по схеме, рекурсивного слияния слоёв или интерполятора переменных окружения. Прикладной код собирает значения по умолчанию, разобранные документы и наложения окружения напрямую из `ConfigValue`, `ConfigFormat` и `core.base.env.vars()`.
+### Наложение переменных окружения {#layering-environment-variables}
+
+`core.configuration` не включает встроенного типизированного связывателя схем, рекурсивного слияния слоёв или интерполятора переменных окружения. Объединяйте разобранные таблицы `ConfigValue` с `core.base.env.vars()` явно:
+
+```verum
+mount core.base.env.vars;
+mount core.configuration.{ConfigValue, string_v};
+
+fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
+    for (key, value) in vars() {
+        if key.starts_with(prefix) {
+            let trimmed = key.substring(prefix.len(), key.len()).to_lowercase();
+            table.insert(trimmed, string_v(value));
+        }
+    }
+}
+```
+
+## Статус {#status}
+
+| Файл | Статус | Примечания |
+| --- | --- | --- |
+| `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`, `ConfigErrorKind`, `ConfigErrorCategory`, `category`, `config_err` и `with_path`. |
+| `value.vr` | **unverified** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — предикаты, методы доступа и равенство `ConfigValue`. |
+| `format.vr` | **unverified** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) и [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — параметры протокола, возможности и поиск в реестре. |
+| `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — валидация и приведение `LossPolicy`. |
+| `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — парсер, писатель и тестовые манифесты TOML 1.0. |
+| `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — круговой проход адаптера JSON и преобразование ошибок. |
+
+## См. также {#see-also}
+
+- [`core.encoding`](/ru/docs/stdlib/encoding) — базовые кодеки JSON и Base64.
+- [`core.time`](/ru/docs/stdlib/time) — носители `Rfc3339Time` и `Duration`, встраиваемые в `ConfigValue`.
+- [`core.cog`](/ru/docs/stdlib/cog) — манифесты пакетов, разбираемые с помощью `core.configuration.toml`.
+- [`core.base`](/ru/docs/stdlib/base) — `core.base.env.vars()` для наложения переменных окружения процесса.

@@ -2,13 +2,17 @@
 sidebar_position: 5
 title: "cipher — AES + ChaCha20"
 description: "Blockchiffre- (AES) und Stromchiffre-Primitive (ChaCha20). Werden intern von den AEAD-Konstruktionen verwendet; direkter Einsatz ist selten erforderlich."
+status: unverified
+status_detail: "Ring 1.5 (byte-primitive). Reine Verum-Implementierungen von AES-128/256 und ChaCha20. Konformitätssuiten sind im Inventar weiterhin unverifiziert; Einzelblock-AES-Vektoren gemäß FIPS 197 bestehen im Interpreter und unter AOT, und ChaCha20 besteht im Interpreter."
 locale: "de"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "14aa14cd22510693"
+canonicalSha256: "c416496b6a282dc9"
 slug: "/de/docs/stdlib/security/cipher"
 ---
 
 # `core.security.cipher` — symmetrische Chiffren {#core-security-cipher-symmetric-ciphers}
+
+**Ring 1.5 (`byte-primitive`) — AES-128/256-Blockchiffre und ChaCha20-Stromchiffre in reinem Verum**
 
 ## Zwei Chiffren, beide über AEAD genutzt {#two-ciphers-both-used-through-aead}
 
@@ -292,9 +296,9 @@ das ausschließlich laufzeitkonstante ARX-Operationen verwendet.
 ### Testvektoren — FIPS 197 Appendix C {#test-vectors-fips-197-appendix-c}
 
 Einzelblock-Verschlüsselungs- und Entschlüsselungs-Roundtrip-Vektoren für
-AES-128 (FIPS 197 Appendix C.1) und AES-256 (Appendix C.3) werden in
-`vcs/specs/L1-core/security/aes_block_kat.vr` verifiziert, zusammen mit
-AES-GCM-Oberflächenprüfungen in `vcs/specs/L1-core/security/aes_gcm.vr`.
+AES-128 (FIPS 197 Appendix C.1) und AES-256 (Appendix C.3) stimmen sowohl im
+Interpreter als auch bei AOT-Ausführung mit den veröffentlichten FIPS-197-Ausgaben
+überein.
 
 ---
 
@@ -427,7 +431,7 @@ erzwingen das Maximum von 2^32 × 64 Byte Klartext pro Nonce, sodass ein Zähler
 unter demselben Schlüssel/Nonce-Paar niemals überläuft). Die Nonce bleibt für
 die gesamte Nachricht konstant.
 
-### Seitenkanäle {#side-channels-1}
+### ChaCha20-Seitenkanalprofil {#chacha20-side-channel-profile}
 
 ChaCha20 ist in Software nativ konstant in der Laufzeit — keine
 Tabellenzugriffe, keine Verzweigungen über Geheimnisse.
@@ -437,7 +441,7 @@ konstante Laufzeit in reinem Verum ohne spezielle Hardware.
 
 ### Testvektoren — RFC 8439 §2.3.2 {#test-vectors-rfc-8439-2-3-2}
 
-```
+```text
 key   = 00010203040506070809...1f (32 bytes, ascending)
 nonce = 000000090000004a00000000
 counter = 1
@@ -445,9 +449,6 @@ block =
     10f1e7e4d13b5915500fdd1fa32071c4 c7d1f4c733c068030422aa9ac3d46c4e
     d2826446079faa0914c2d705d98b02a2 b5129cd1de164eb9cbd083e8a2503c4e
 ```
-
-Siehe `vcs/specs/L1-core/security/chacha20_poly1305.vr` für die
-Oberflächenprüfungen von ChaCha20 und ChaCha20-Poly1305.
 
 ---
 

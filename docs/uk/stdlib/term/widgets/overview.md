@@ -4,8 +4,10 @@ title: Каталог віджетів
 description: "Усі вбудовані віджети з першого погляду з мінімальним прикладом для кожного."
 locale: "uk"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "cc60a8d0570b3875"
+canonicalSha256: "296891debac9a3da"
 slug: "/uk/docs/stdlib/term/widgets/overview"
+status: unverified
+status_detail: "Каталог 19 вбудованих віджетів у core.term.widget; набори тестів віджетів у core-tests/term/widget/ наразі неперевірені в INVENTORY.md."
 ---
 
 # Каталог віджетів {#widget-catalogue}

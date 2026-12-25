@@ -1,64 +1,119 @@
 ---
-title: "QUIC und HTTP/3 — Weiterleitung"
-description: "Verweis auf die dedizierten Dokumentationsabschnitte zu reinem Verum-QUIC v1 (RFC 9000/9001/9002), TLS 1.3 sowie HTTP/3 (RFC 9114) + QPACK (RFC 9204)."
+title: "QUIC-, HTTP/3- & TLS-1.3-Stack"
+description: "Überblick über Verums reinen Verum-Transportstack aus QUIC v1 (RFC 9000/9001/9002), TLS 1.3 (RFC 8446) sowie HTTP/3 (RFC 9114) + QPACK (RFC 9204)."
 status: partial
+status_detail: "Wire-Codecs und Zustandsmaschinen für TLS 1.3, QUIC v1 und HTTP/3/QPACK in reinem Verum sind über core.net.{tls13, quic, h3, http3} hinweg implementiert; die Konformität reicht von stabilen Wire-Konstanten-/Codec-Submodulen bis zu regression-only und partieller Laufzeitabdeckung."
 locale: "de"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "5d6701f2c1c46126"
+canonicalSha256: "49d12acadbae69d6"
 slug: "/de/docs/stdlib/quic-http3"
 ---
 
-# QUIC und HTTP/3 {#quic-and-http-3}
+# QUIC-, HTTP/3- & TLS-1.3-Stack {#quic-http-3-tls-1-3-stack}
 
-Die Dokumentation für Verums reinen Verum-Stack aus QUIC v1 (RFC 9000, RFC 9001, RFC 9002),
-TLS 1.3 sowie HTTP/3 (RFC 9114) + QPACK (RFC 9204) befindet sich in eigenen
-Referenzabschnitten, die das Modullayout von `core.net.*` widerspiegeln:
+Verum liefert einen vollständigen, modernen Transportstack in reinem Verum auf
+**Ring 5 — domain** (`core/rings.toml`), aufgebaut auf kryptografischen
+Primitiven aus Ring 1.5 (`core.security.{aead, cipher, ecc, kdf}`, `core.hash`,
+`core.mac`) und V-LLSI-UDP/TCP-Sockets ohne externe C-TLS- oder
+QUIC-Bibliotheken.
 
-- **[`core.net.quic`](/de/docs/stdlib/net/quic)** — QUIC-v1-Transport (RFC
-  9000 / 9001 / 9002), mit eigenen Seiten zu
-  [Frames](/de/docs/stdlib/net/quic/frames),
-  [Paketen](/de/docs/stdlib/net/quic/packets),
-  [Kryptografie](/de/docs/stdlib/net/quic/crypto),
-  [Transportparametern](/de/docs/stdlib/net/quic/transport-params) und
-  [Wiederherstellung](/de/docs/stdlib/net/quic/recovery).
-- **[`core.net.h3`](/de/docs/stdlib/net/http3)** — HTTP/3 (RFC 9114) und
-  QPACK (RFC 9204) über QUIC, mit eigenen Seiten zu
-  [Frames](/de/docs/stdlib/net/http3/frames),
-  [QPACK](/de/docs/stdlib/net/http3/qpack),
-  [Priorität](/de/docs/stdlib/net/http3/priority) und
-  [Server-Push](/de/docs/stdlib/net/http3/server-push).
-- **[`core.net.tls13`](/de/docs/stdlib/net/tls)** — TLS-1.3-Handshake innerhalb
-  von QUIC-`CRYPTO`-Frames, mit eigenen Seiten zur
-  [Handshake-Zustandsmaschine](/de/docs/stdlib/net/tls/handshake),
-  zum [Erweiterungskatalog](/de/docs/stdlib/net/tls/extensions),
-  zur [Schlüsselableitung](/de/docs/stdlib/net/tls/keyschedule) und
-  zur [Record-Schicht](/de/docs/stdlib/net/tls/record-layer).
+## Protokollschichtung {#protocol-layering}
 
-## Architekturüberblick {#architecture-overview}
+```mermaid
+flowchart TB
+    APP["Anwendung / Weft-Server (core.net.weft.{http3, h3})"]
+    H3["HTTP/3 + QPACK (core.net.http3-Laufzeit & core.net.h3-Wire-Engine)"]
+    QUIC["QUIC-v1-Transport (core.net.quic: Streams, Pakete, Recovery, CC)"]
+    TLS["TLS-1.3-Handshake & Schlüsselplan (core.net.tls13)"]
+    UDP["UDP-Transport (core.net.udp / core.net.quic.transport)"]
+    SYS["V-LLSI-Plattform-Syscalls (core.sys)"]
 
-Der Transport, der Paketschutz, die Verlusterkennung und Überlastkontrolle
-(NewReno, CUBIC, BBR), der TLS-1.3-Handshake sowie die HTTP/3- + QPACK-Codecs
-sind in reinem Verum ohne externe C-QUIC-Bibliotheks-Shims implementiert.
-Die aktiven Laufzeit-Einstiegspunkte in reinem Verum werden aus
-`core.net.quic` (`QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`)
-und `core.net.http3` (`Http3Client`, `Http3Server`, `Http3Request`,
-`Http3Response`, `QpackEncoder`, `QpackDecoder`) exportiert, neben den
-typisierten Protokollfassaden in `core.net.quic.api` (`QuicClient`,
-`QuicServer`) und `core.net.h3.{client, server}` (`H3Client`, `H3Server`).
+    APP --> H3
+    H3 --> QUIC
+    QUIC <--> TLS
+    QUIC --> UDP
+    UDP --> SYS
+```
 
-## Cookbook-Beispiele {#cookbook-examples}
+Anders als bei TCP+TLS, wo TLS Records direkt über einen Byte-Stream rahmt,
+transportiert QUIC TLS-1.3-Handshake-Nachrichten in `CRYPTO`-Frames und nutzt
+den TLS-1.3-Schlüsselplan (`core.net.tls13.keyschedule`), um Schlüssel für
+QUIC-Paketschutz und Header-Schutz abzuleiten (`core.net.quic.crypto`).
 
-Ausführbare Client- und Server-Beispiele finden Sie unter:
+## Schnellstart: HTTP/3-Client-Anfrage {#quick-start-http-3-client-request}
 
-- [`quic-client`](/de/docs/cookbook/quic-client)
-- [`quic-server`](/de/docs/cookbook/quic-server)
-- [`h3-client`](/de/docs/cookbook/h3-client)
-- [`h3-server`](/de/docs/cookbook/h3-server)
+`core.net.http3.Http3Client` öffnet eine QUIC-v1-Verbindung (mit Aushandlung
+von ALPN `"h3"`), richtet den HTTP/3-Kontrollstream und die unidirektionalen
+QPACK-Streams ein und sendet Anfragen über bidirektionale QUIC-Streams:
 
-## Konformitätsstatus {#conformance-status}
+```verum
+mount core.net.addr.{SocketAddr};
+mount core.net.http.{Method};
+mount core.net.http2.hpack.{HeaderField};
+mount core.net.quic.{QuicConfig};
+mount core.net.http3.{Http3Client, Http3Error};
 
-Der Konformitätsstatus je Modul sowie bekannte Einschränkungen werden auf den
-einzelnen Seiten zu [`core.net.quic`](/de/docs/stdlib/net/quic),
-[`core.net.h3`](/de/docs/stdlib/net/http3) und
-[`core.net.tls13`](/de/docs/stdlib/net/tls) sowie in
-`core-tests/INVENTORY.md` nachgeführt.
+async fn fetch_h3(peer: &SocketAddr) -> Result<Text, Http3Error> {
+    let config = QuicConfig.client(&"example.com")
+        .with_alpn(&["h3"]);
+
+    let client = Http3Client.connect(peer, config).await?;
+    let headers: List<HeaderField> = List.new();
+    let resp = client.request(Method.Get, &"/health", &headers, b"").await?;
+    let body = Text.from_utf8_lossy(resp.body.as_slice());
+    client.close().await?;
+    Result.Ok(body)
+}
+```
+
+Für rohe gemultiplexte QUIC-Streams ohne HTTP/3-Framing verbinden Sie mit
+`core.net.quic.QuicConnection.connect(&peer, config)` und öffnen Streams mit
+`conn.open_bidi_stream().await` oder `conn.open_uni_stream().await`.
+
+## Referenzabschnitte {#reference-sections}
+
+Jede Protokollschicht besitzt einen eigenen mehrseitigen Referenzabschnitt, der
+den Modulbaum `core.net.*` widerspiegelt:
+
+| Schicht | Modul(e) | Referenzabschnitt | Unterseiten |
+| --- | --- | --- | --- |
+| **TLS 1.3** | `core.net.tls13` (und Stream-Wrapper `core.net.tls`) | [`core.net.tls13`](/de/docs/stdlib/net/tls/) | [Handshake](/de/docs/stdlib/net/tls/handshake), [Erweiterungen](/de/docs/stdlib/net/tls/extensions), [Schlüsselplan](/de/docs/stdlib/net/tls/keyschedule), [Record-Schicht](/de/docs/stdlib/net/tls/record-layer) |
+| **QUIC v1** | `core.net.quic` | [`core.net.quic`](/de/docs/stdlib/net/quic/) | [Frames](/de/docs/stdlib/net/quic/frames), [Pakete](/de/docs/stdlib/net/quic/packets), [Kryptografie](/de/docs/stdlib/net/quic/crypto), [Transportparameter](/de/docs/stdlib/net/quic/transport-params), [Wiederherstellung](/de/docs/stdlib/net/quic/recovery) |
+| **HTTP/3 & QPACK** | `core.net.h3` & `core.net.http3` | [`core.net.h3` / `core.net.http3`](/de/docs/stdlib/net/http3/) | [Frames](/de/docs/stdlib/net/http3/frames), [QPACK](/de/docs/stdlib/net/http3/qpack), [Priorität](/de/docs/stdlib/net/http3/priority), [Server Push](/de/docs/stdlib/net/http3/server-push) |
+
+## High-Level-Laufzeit vs. Sans-I/O-Protokoll-Engines {#high-level-runtime-vs-sans-i-o-protocol-engines}
+
+| Schicht | Asynchrone High-Level-Laufzeit-API | Sans-I/O-Wire- & Zustandsmaschinen-Engine |
+| --- | --- | --- |
+| **TLS 1.3** | `core.net.tls.{TlsStream, TlsConnector, TlsAcceptor, TlsConfig}` | `core.net.tls13.{record, keyschedule, handshake, session}` |
+| **QUIC v1** | `core.net.quic.{QuicConnection, QuicListener, QuicStream, QuicConfig}` | `core.net.quic.{packet, frame, crypto, recovery, stream_sm, connection_sm, api, transport}` |
+| **HTTP/3** | `core.net.http3.{Http3Client, Http3Server}` | `core.net.h3.{connection, frame, settings, priority, push, streaming, webtransport, qpack, client, server}` |
+
+Wählen Sie die High-Level-Laufzeit-APIs, wenn Sie Netzwerkanwendungen
+schreiben. Nutzen Sie die Sans-I/O-Protokoll-Engines direkt, wenn Sie in eigene
+Event-Loops einbetten, deterministische Simulationstests schreiben oder Proxys
+sowie Protokollanalysatoren bauen.
+
+## Kochbuch-Beispiele {#cookbook-examples}
+
+- [`quic-client`](/de/docs/cookbook/quic-client) — eine QUIC-v1-Verbindung öffnen und bidirektionale Stream-Daten austauschen.
+- [`quic-server`](/de/docs/cookbook/quic-server) — einen `QuicListener` binden und gemultiplexte Streams annehmen.
+- [`h3-client`](/de/docs/cookbook/h3-client) — HTTP/3-Anfragen über QUIC absetzen.
+- [`h3-server`](/de/docs/cookbook/h3-server) — HTTP/3-Antworten mit `Http3Server` ausliefern.
+
+## Status {#status}
+
+| Schicht / Modul | Status | Konformitätssuite |
+| --- | --- | --- |
+| `core.net.tls` | **partial** | [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
+| `core.net.tls13` | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| `core.net.quic` | **regression-only** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.h3` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.http3` | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
+| `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |
+
+## Siehe auch {#see-also}
+
+- [`core.net`](/de/docs/stdlib/net) — Netzwerkübersicht, TCP, UDP, DNS, HTTP/1.1 und TLS-Stream-Wrapper.
+- [`core.net.http2`](/de/docs/stdlib/http2) — HTTP/2-Framing und HPACK über TCP+TLS.
+- [`core.net.weft`](/de/docs/stdlib/net/weft/overview) — HTTP-Server-Framework mit Integration für HTTP/1.1, HTTP/2 und HTTP/3.

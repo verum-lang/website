@@ -5,35 +5,68 @@ description: "Verum プレリュード — Maybe、Result、Iterator、演算子
 status: partial
 locale: "ja"
 canonicalId: "stdlib/base"
-canonicalSha256: "06c0e52e372a8d2f"
+canonicalSha256: "f417acfb92a41329"
 slug: "/ja/docs/stdlib/base"
 ---
 
 # `core.base` — 基本型とプロトコル {#core-base-foundational-types-and-protocols}
 
-`core.base` に含まれるものはすべてプレリュードによって自動的に読み込まれるため、`mount` する必要はありません。他のすべてのモジュールが前提とする型とプロトコルが含まれています。
+`core.base` は、基礎となる語彙、演算子およびケイパビリティプロトコル、反復モデル、内部可変性セル、スマートポインタ、パニック／アサーションヘルパー、環境アクセス、動的 JSON データ、シリアライズ契約、ロギング、バージョニング、パターンマッチング、リトライコンビネータ、および文字列距離アルゴリズムを提供します。
 
-このページでは、**すべて**の公開項目を列挙します。
+### マルチリング構成と `core.prelude` {#multi-ring-layout-and-core-prelude}
 
-| ファイル | 内容 |
-|---|---|
-| `maybe.vr` | `Maybe<T>`, `MaybeIter<T>`, `collect_maybe`, `flatten_maybe` |
-| `result.vr` | `Result<T,E>`, `ResultIter<T>`, `Error` |
-| `ordering.vr` | `Ordering` |
-| `ops.vr` | `ControlFlow<B,C>`, `Try`, `FromResidual`, `Never`, `Drop` |
-| `protocols.vr` | 演算子およびケイパビリティプロトコル（Eq, Ord, Hash, Clone, Copy, Default, Debug, Display, Send, Sync, Add..Shr, From/Into, Deref/AsRef, Numeric, …） |
-| `iterator.vr` | `Iterator` プロトコル + 30 以上のアダプタ |
-| `cell.vr` | `Cell`, `RefCell`, `OnceCell`, `LazyCell`, `Ref`, `RefMut` |
-| `memory.vr` | `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>`, `Pin<P>`, `ManuallyDrop<T>`, `MaybeUninit<T>` |
-| `panic.vr` | `panic`, `assert`, `unreachable`, `todo`, `catch_unwind`, `PanicInfo` |
-| *(uuid, ulid, nanoid, snowflake)* | **移動済み** 識別子ジェネレータは現在 [`core.id`](/ja/docs/stdlib/id) に配置されています。これらは壁時計を読み取りエントロピーを取得するため言語のプリミティブではありません。かつて `core.base.snowflake` では Snowflake ID が `Maybe` や `Result` と並ぶものとして扱われていました。 |
-| `env.vr`             | **部分的 (partial)** プロセス引数、環境変数、終了ステータス、および標準ロケーション。[環境適合性テスト](https://github.com/verum-lang/verum/tree/main/core-tests/base/env)。 |
-| `data.vr` | `Data`（動的な JSON 風の値）、`parse_json` |
-| `serde.vr` | `Serialize`, `Deserialize`, `Serializer`, `Deserializer` |
-| `error.vr` | `StackFrame`, `Backtrace`, `ErrorProtocol`, `ErrorChain` |
-| `log.vr` | `LogLevel`, `Logger`, `LogRecord`, `trace`/`debug`/`info`/`warn`/`error` |
-| `coinductive.vr` | 余再帰解析（`CorecursiveCall`, `check_productivity`, `bisimilar_up_to`） |
-| `primitives.vr` | `Int`, `Float`, `Bool`, `Char`, `Byte` 上の固有メソッド |
+`core.base` は `core/rings.toml` の 4 つの依存リングにまたがっています。
+
+| リング | レイヤー | `core.base` メンバー |
+|---|---|---|
+| **0** | `primitive` | `maybe`, `result`, `ordering`, `ops`, `protocols`, `iterator`, `cell`, `memory`, `panic`, `error`, `primitives`, `coercion` |
+| **0.5** | `contract` | `base.serde`（依存関係のないシリアライズプロトコル） |
+| **1** | `platform` | `base.env`（プロセス引数、環境変数、OS クエリ） |
+| **2** | `data` | `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` |
+
+:::info{title="core.prelude が自動的にインポートするもの"}
+`core.prelude`（`core/mod.vr` 内にインライン定義）は言語包含則（Language Inclusion Law）の下で**厳密に厳選**されており、`core.base.*` のディレクトリ一括インポートでは**ありません**。文法、型チェッカ、および `@derive(...)` が必要とするもののみを自動的にスコープへ導入します。具体的には、`maybe`、`result`、`ordering`、`protocols`、`ops`、`error`、コアの `iterator` プロトコル／範囲／コンストラクタ（すべてのアダプタ構造体名ではありません）、`panic`、`memory`、`cell`、`primitives`、`coercion`、および各 Ring 0 定義モジュールからの `Text`、`List`、`Map`、`Set` です。Ring 0 以外のサブモジュール（`base.serde`、`base.env`、`base.semver`、`base.semver_constraint`、`base.glob`、`base.string_distance`、`base.data`、`base.log`、`base.retry`、`base.coinductive`）は使用箇所で明示的にマウントします。
+:::
+
+```verum
+mount core.base.semver.SemVer;
+
+fn main() {
+    // Maybe、Result、Ordering、List、assert は core.prelude に含まれます。
+    // core.base.semver などの上位リングのサブモジュールは明示的にマウントします。
+    let current = SemVer.parse(&"1.2.0").unwrap();
+    let target  = SemVer.parse(&"1.3.0").unwrap();
+    assert(current.cmp(&target) is Ordering.Less);
+}
+```
+
+### サブモジュール一覧 {#submodule-index}
+
+| ファイル | リング | 内容 |
+|---|---|---|
+| `maybe.vr` | 0 | `Maybe<T>`, `MaybeIter<T>`, `collect_maybe`, `flatten_maybe`, `flatten_maybe_iter` |
+| `result.vr` | 0 | `Result<T, E>`, `ResultIter<T>`, `Error` |
+| `ordering.vr` | 0 | `Ordering`（`Less`, `Equal`, `Greater`） |
+| `ops.vr` | 0 | `ControlFlow<B, C>`, `Try`, `FromResidual`, `Never`, `Residual`, `Drop` |
+| `protocols.vr` | 0 | 演算子、比較、フォーマット、数値、アトミック、およびケイパビリティプロトコル（`Eq`, `Ord`, `Hash`, `Clone`, `Copy`, `Default`, `Debug`, `Display`, `Send`, `Sync`, `Add`..`Shr`, `From`/`Into`, `Deref`/`AsRef`, `Numeric`, `Atomic`, `Formatter`, …） |
+| `iterator.vr` | 0 | `Iterator`, `DoubleEndedIterator`, `ExactSizeIterator`, `FusedIterator`, `IntoIterator`, `FromIterator`, `Extend`、遅延アダプタ、範囲、およびトランスデューサ（`Transducer`, `StatefulTransducer`, `Reducer`, `ReduceResult`） |
+| `cell.vr` | 0 | `Cell`, `RefCell`, `OnceCell`, `LazyCell`, `Ref`, `RefMut`, `BorrowError`, `BorrowMutError` |
+| `memory.vr` | 0 | `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>`, `Pin<T>`, `ManuallyDrop<T>`, `MaybeUninit<T>`、生ポインタおよびアロケーションヘルパー |
+| `panic.vr` | 0 | `panic`, `abort`, `exit`, `assert*`, `debug_assert*`, `unreachable`, `todo`, `catch_unwind`, `catch_unwind_async`, `PanicInfo`, `Location` |
+| `error.vr` | 0 | `StackFrame`, `Backtrace`, `ErrorProtocol`, `ErrorChain`, `format_error_chain` |
+| `primitives.vr` | 0 | `Int`、`Float`、`Bool`、`Char`、`Byte` およびサイズ指定整数・浮動小数点数プリミティブの固有定数およびメソッド |
+| `coercion.vr` | 0 | 単一化器（unifier）の強制変換マーカープロトコル（`IntCoercible`, `TensorLike`, `Indexable`, `RangeLike`, `BytewiseFfi`, `SizedNumeric`, `ArrayCoercible`） |
+| `serde.vr` | 0.5 | `Serialize`, `Deserialize`, `Serializer`, `Deserializer`, `SerdeError`, `SerdeResult<T>` |
+| `env.vr` | 1 | プロセス引数、環境変数（`var`, `set_var`, `VarError`）、終了ステータス、プラットフォームクエリ、および標準ロケーション |
+| `data.vr` | 2 | `Data` 動的 JSON 風値ツリー、`DataBuilder`、`DataError`、`parse_json`、`to_json` |
+| `log.vr` | 2 | `LogLevel`、`Logger` コンテキストプロトコル、`LogRecord`、`LogRecordBuilder`、`NullLogger`、`trace`/`debug`/`info`/`warn`/`error` |
+| `retry.vr` | 2 | `RetryBackoff`, `RetryOptions<E>`, `retry_with_strategy`, `retry`, `retry_linear`, `retry_immediate`, `retry_jittered` |
+| `semver.vr` | 2 | セマンティックバージョニング 2.0.0 `SemVer` パーサーおよび優先順位比較器 |
+| `semver_constraint.vr` | 2 | `SemVerConstraint`, `parse_cargo`, `parse_extended`, `parse`、プレリリース対応の範囲マッチング |
+| `glob.vr` | 2 | シェル形式の glob パターンマッチング（`compile`, `compile_with`, `matches`, `GlobPattern`, `GlobError`） |
+| `string_distance.vr` | 2 | `levenshtein`, `levenshtein_bounded`, `jaro`, `jaro_winkler`, `closest`, `closest_text`, `closest_n` |
+| `coinductive.vr` | 2 | 余再帰生産性および双模倣解析（`CorecursiveCall`, `check_productivity`, `ObservationTrace`, `bisimilar_up_to`） |
+| *(identifiers)* | 2 | 一意識別子ジェネレータ（`Uuid`, `Ulid`, `NanoId`, `Snowflake`）は [`core.id`](/ja/docs/stdlib/id) に配置されています。 |
 
 ## モジュールステータス {#module-status}
 
@@ -76,9 +109,77 @@ slug: "/ja/docs/stdlib/base"
 
 このステータステーブルは実行時の適合性カバレッジを反映しており、各モジュールのソースメタデータ（`lifecycle: Lifecycle.Definition`）は標準ライブラリ内での宣言ライフサイクルを記録しています。現在のバックエンド別カバレッジについては上記のテーブルを参照してください。
 
-## リトライの挙動 {#retry-behavior}
+## バックオフ付きリトライ（`core.base.retry`） {#retry-behavior}
 
-`max_attempts` 引数は最初の呼び出しを含み、少なくとも 1 以上でなければなりません。`retry_with_strategy` は、次の試行が可能な場合に現在のエラーへの参照を引数として述語を呼び出します。結果が偽の場合はそのエラーを直ちに返します。結果が真の場合は設定された遅延を適用し、操作を再度呼び出します。最初の遅延には試行インデックス 0 が使用されます。最後の失敗した試行では、ヘルパーはその試行のエラーを直接返します。
+Ring 2（`data`）。`mount core.base.retry.{...};` で明示的にマウントします。
+
+### `RetryBackoff` {#retrybackoff}
+
+```verum
+public type RetryBackoff is
+    | None
+    | Linear { delay_ms: Int }
+    | Exponential { initial_ms: Int, max_ms: Int, multiplier: Float }
+    | ExponentialJitter { initial_ms: Int, max_ms: Int, multiplier: Float, jitter_factor: Float }
+    | Immediate
+    | Jittered { base_ms: Int, max_ms: Int };
+
+implement RetryBackoff {
+    public fn delay_for_attempt(&self, attempt: Int) -> Int;  // 0 始まりの試行インデックス
+}
+```
+
+| バリアント | 遅延の計算式（ミリ秒） |
+|---|---|
+| `None` / `Immediate` | `0`（試行間の待機なし） |
+| `Linear { delay_ms }` | 固定値 `delay_ms` |
+| `Exponential { initial_ms, max_ms, multiplier }` | `min(initial_ms * multiplier^attempt, max_ms)` |
+| `ExponentialJitter { initial_ms, max_ms, multiplier, jitter_factor }` | `min(base + base * jitter_factor * random_float(), max_ms)` |
+| `Jittered { base_ms, max_ms }` | ジッタ係数 `0.5` の `2.0^attempt` 指数バックオフ（上限 `max_ms`） |
+
+### `RetryOptions<E>` とコンビネータ {#retryoptions-and-combinators}
+
+```verum
+public type RetryOptions<E> is {
+    max_attempts: Int,
+    strategy: RetryBackoff,
+    should_retry: fn(&E) -> Bool,
+};
+
+implement<E> RetryOptions<E> {
+    public fn simple(max_attempts: Int) -> RetryOptions<E>;
+    public fn exponential(max_attempts: Int, initial_delay_ms: Int, max_delay_ms: Int) -> RetryOptions<E>;
+    public fn linear(max_attempts: Int, delay_ms: Int) -> RetryOptions<E>;
+    public fn with_should_retry(self, predicate: fn(&E) -> Bool) -> RetryOptions<E>;
+}
+
+public fn retry_with_strategy<T, E, F: fn() -> Result<T, E>>(operation: F, config: RetryOptions<E>) -> Result<T, E>;
+public fn retry<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, operation: F, initial_delay_ms: Int = 100, max_delay_ms: Int = 5000) -> Result<T, E>;
+public fn retry_linear<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, delay_ms: Int, operation: F) -> Result<T, E>;
+public fn retry_immediate<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, operation: F) -> Result<T, E>;
+public fn retry_jittered<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, initial_delay_ms: Int, max_delay_ms: Int, operation: F) -> Result<T, E>;
+```
+
+```verum
+mount core.base.retry.{RetryOptions, retry_with_strategy};
+
+type RpcError is Transient | Fatal;
+
+fn fetch_with_retry(mut remaining_failures: Int) -> Result<Int, RpcError> {
+    let opts: RetryOptions<RpcError> = RetryOptions.linear(4, 10)
+        .with_should_retry(|err: &RpcError| *err is RpcError.Transient);
+    retry_with_strategy(|| {
+        if remaining_failures > 0 {
+            remaining_failures -= 1;
+            Result.Err(RpcError.Transient)
+        } else {
+            Result.Ok(200)
+        }
+    }, opts)
+}
+```
+
+`max_attempts` 引数は最初の呼び出しを含み、少なくとも 1 以上でなければなりません（エントリ時にアサートされます）。`retry_with_strategy` は、次の試行が可能な場合に現在のエラーへの参照を引数として `should_retry` を呼び出します。結果が偽の場合はスリープせずにそのエラーを直ちに返します。結果が真の場合は `delay_for_attempt(attempt)` ミリ秒（試行インデックス `0` から開始）だけスリープし、操作を再度呼び出します。最後の失敗した試行では、ヘルパーはその試行のエラーを直接返します。`E` は `Clone` を実装している必要はありません。
 
 コンパイラが特殊化の過程でコールバックの呼び出し規約を失うと、リトライ操作のネイティブコンパイルが失敗する場合があります。
 
@@ -95,7 +196,7 @@ slug: "/ja/docs/stdlib/base"
 | **宣言済み数値メソッド本体** | ソース本体を持ち正確に解決された数値メソッドは、プリミティブ幅ディスパッチよりも先にその宣言の契約を保持します。 | `USize` と `UInt64` は同じメソッド名に対して異なる戻り値型を宣言できます。 |
 | **Tier 0 インライン** | 選択された数値ソース本体が優先されない場合にインタプリタが処理する組み込みプリミティブメソッド（`Int.cmp`, `Bool.lt`, `Float.partial_cmp`, `Text.eq`, `List.len`, `Map.get`, ...）。 | `42.cmp(&43) == Less` |
 | **レシーバ型修飾ルックアップ** | 関数テーブルに対する `<TypeName>.<method>`。レシーバのヒープヘッダの TypeId を使用して型名を復元します。 | `MyError.message(&err)` |
-| **組み込み TypeId → 正規名フォールバック** | レシーバがハードコードされた組み込み TypeId（Range/List/Map/Set/Maybe/Result/...）を保持しているが `self.types` に `TypeDescriptor` が存在しない場合、ディスパッチャは TypeId を正規名（`TypeId(517)` に対する `Range` など）にマッピングしてルックアップを再試行します。 | `range` が `TypeId::RANGE` を持つ場合の `range.collect()` |
+| **組み込み TypeId → 正規名フォールバック** | レシーバがハードコードされた組み込み TypeId（Range/List/Map/Set/Maybe/Result/...）を保持しているが `self.types` に `TypeDescriptor` が存在しない場合、ディスパッチャは TypeId を正規名（`TypeId(517)` に対する `Range` など）にマッピングしてルックアップを再試行します。 | `range` が範囲の `TypeId` を持つ場合の `range.collect()` |
 | **レシーバ型オーバーライド（修飾不一致）** | コード生成が `T.method` を出力したものの実行時レシーバが実際には別の型（エイリアスや推論のずれ）である場合、ディスパッチャは `<actual>.<bare>` で再試行します。 | `Result` レシーバに対して `Text.is_err` としてコード生成された `r.is_err()` |
 | **プロトコルデフォルトメソッドフォールバック** | レシーバの `TypeDescriptor.protocols` を走査し、各実装についてプロトコルのデフォルト本体（`<ProtocolName>.<method>`）を試行します。 | `message` をオーバーライドせずに `implement ErrorProtocol` を行ったユーザーの `MyError` に対する `err.message()` |
 | **Deref プロトコル自動参照外し** | ヒープ上のレシーバに対するメソッドディスパッチが失敗した場合、Deref チェーン（深さ上限 4）を辿って `deref()` を呼び出して内部値をアンラップし、修飾名でディスパッチを再試行します。 | `RefMut<List<T>>` に対する `refmut.push(item)` |
@@ -122,7 +223,8 @@ Verum における `Option` 相当の型です。値が存在しない可能性�
 let a: Maybe<Int> = Maybe.Some(42);
 let b: Maybe<Int> = Maybe.None;
 
-let parsed = "42".parse_int();  // Maybe<Int> を返す
+let parsed: Result<Int, ParseError> = "42".parse_int();  // Result<Int, ParseError>
+let maybe_n: Maybe<Int> = "42".parse_int().ok();         // または "42".try_to_int()
 ```
 
 ### 検査 {#inspecting}
@@ -226,7 +328,7 @@ fn first_word(text: &Text) -> Maybe<Text> {
 type Result<T, E> is Ok(T) | Err(E);
 ```
 
-正規のエラー型です。慣例として `E` には専用のエラー列挙型（`type ParseError is …`）、または手早いコードでは `Text` を使用します。
+正規のエラー型です。慣例として `E` には専用のエラー直和型（`type ParseError is …`）、または手早いコードでは `Text` を使用します。
 
 ### 構築 {#constructing-1}
 
@@ -238,10 +340,12 @@ let r: Result<Int, Text> = Result.Err("bad");
 ### 検査 {#inspecting-1}
 
 ```verum
+type FetchError is NotFound | Timeout;
+
 r.is_ok() -> Bool
 r.is_err() -> Bool
 r.is_ok_and(|v| *v > 0)
-r.is_err_and(|e| matches(e, Error.Timeout))
+r.is_err_and(|e| *e is FetchError.Timeout)
 ```
 
 ### 変換 {#conversion}
@@ -472,7 +576,7 @@ type ToString is protocol { fn to_string(&self) -> Text; }
 
 ### 標準ライブラリが提供する実装 {#implementations-the-stdlib-provides}
 
-| トレイト / プロトコル | 対象 |
+| プロトコル | 対象 |
 |---|---|
 | `Numeric` | すべてのプリミティブ整数 + すべての `Float*` |
 | `Integer` | すべてのプリミティブ整数 |
@@ -760,6 +864,61 @@ let by_len: Map<Int, List<Text>> = words.iter()
     });
 ```
 
+### トランスデューサ（`Transducer`、`StatefulTransducer`、`Reducer`、`ReduceResult`） {#transducers-transducer-statefultransducer-reducer-reduceresult}
+
+トランスデューサは、基となるソースやアキュムレータから独立してシーケンス変換を合成し、ランク 2 多相ステップ関数（`fn<R>(...)`）を用いて単一パスで実行します。4 つの型すべて（さらに `Continue` および `Reduced` コンストラクタ）は `core.base` から再エクスポートされます。
+
+```verum
+public type Reducer<A, R> is fn(R, A) -> ReduceResult<R>;
+
+public type ReduceResult<R> is Continue(R) | Reduced(R);
+// メソッド: unwrap(self) -> R, is_reduced(&self) -> Bool, map<S>(self, f: fn(R) -> S) -> ReduceResult<S>
+
+public type Transducer<A, B> is { /* ランク 2 多相ステップ変換 */ };
+public type StatefulTransducer<A, B, S> is { /* 初期状態 + 状態付きランク 2 変換 */ };
+```
+
+#### ステートレスおよびステートフルなトランスデューサファクトリ（`Transducer` モジュール） {#stateless-and-stateful-transducer-factories-transducer-module}
+
+| ファクトリ | 結果型 | 挙動 |
+|---|---|---|
+| `Transducer.new(transform)` | `Transducer<A, B>` | カスタムのランク 2 ステップ変換をラップします。 |
+| `Transducer.identity()` | `Transducer<A, A>` | すべての要素をそのまま通過させます。 |
+| `Transducer.map(f)` | `Transducer<A, B>` | 各要素に `f: fn(A) -> B` を適用します。 |
+| `Transducer.filter(pred)` | `Transducer<A, A>` | `pred(&item)` が `true` の要素を残します。 |
+| `Transducer.filter_map(f)` | `Transducer<A, B>` | `f: fn(A) -> Maybe<B>` で写像し、`Maybe.None` を除外します。 |
+| `Transducer.take_while(pred)` | `Transducer<A, A>` | `pred(&item)` が成り立つ間は要素を通過させ、その後 `ReduceResult.Reduced` を通知します。 |
+| `Transducer.inspect(f)` | `Transducer<A, A>` | ストリームを変更せずに `f(&item)` を呼び出します。 |
+| `Transducer.compose2(first, second)` | `Transducer<A, C>` | `first: Transducer<A, B>` の後に `second: Transducer<B, C>` を合成します。 |
+| `Transducer.compose(transducers)` | `Transducer<A, A>` | `List<Transducer<A, A>>` を左から右へ畳み込みます。 |
+| `Transducer.take(n)` | `StatefulTransducer<A, A, Int>` | 最大 `n` 個の要素を生成して早期終了します。 |
+| `Transducer.drop(n)` | `StatefulTransducer<A, A, Int>` | 先頭 `n` 個の要素をスキップします。 |
+| `Transducer.drop_while(pred)` | `StatefulTransducer<A, A, Bool>` | `pred` を満たす先頭要素をスキップします。 |
+| `Transducer.dedupe()` | `StatefulTransducer<A, A, Maybe<A>>` | 連続する重複を除去します（`A: Eq + Clone`）。 |
+| `Transducer.enumerate()` | `StatefulTransducer<A, (Int, A), Int>` | 各要素を 0 始まりのインデックスとペアにします。 |
+
+カスタムの状態付きトランスデューサは `StatefulTransducer.new(initial, transform)` で構築し、`into_parts()` で展開できます。トランスデューサは `Iterator` を通じて駆動します。
+
+- `iter.transduce(xform: Transducer<Self.Item, B>) -> TransducedIter<Self, B>`
+- `iter.transduce_stateful(xform: StatefulTransducer<Self.Item, B, S>) -> StatefulTransducedIter<Self, B, S>`
+- `iter.reduce_with(init: R, reducer: fn(R, Self.Item) -> ReduceResult<R>) -> R`（`ReduceResult.Reduced` で短絡終了します。別モジュールの `Iterator` レシーバでは、`reduce_with` を呼ぶ前に現在中間アダプタを挟む必要があります）
+
+```verum
+mount core.base.iterator.{Transducer, ReduceResult};
+
+fn main() {
+    let pipeline = Transducer.compose2(
+        Transducer.filter(|x: &Int| *x % 2 == 0),
+        Transducer.map(|x: Int| x * 10),
+    );
+    let out: List<Int> = (1..7).transduce(pipeline).collect();
+    assert_eq(out, [20, 40, 60]);
+
+    let first_two: List<Int> = (10..20).transduce_stateful(Transducer.take(2)).collect();
+    assert_eq(first_two, [10, 11]);
+}
+```
+
 ### 落とし穴 — 消費済みイテレータの再利用 {#pitfall-re-using-a-consumed-iterator}
 
 イテレータは `Clone` を実装していない限り 1 回限りの使用です。イテレータの一部だけを消費し、後で反復を続けたい場合は `.by_ref()` を使用してください。
@@ -822,11 +981,11 @@ let result = computed.force();   // 初回呼び出し時に計算し、キャ�
 | `RefCell<T>` | `T: Eq` | — | —（内部可変性） | `T: Clone` | `T: Default` | `T: Debug` | `T: Display` |
 | `OnceCell<T>` | `T: Clone+Eq` | — | `T: Clone+Hash` | `T: Clone` | あり | `T: Clone+Debug` | `T: Clone+Display` |
 
-`Cell` と `RefCell` は意図的に **`Hash` を省略**しています — 内部可変性があると `Map<Cell<T>, V>` への挿入とルックアップの間で格納値（およびハッシュ）が変化してしまい、マップの不変条件を破るためです。これは Rust の `Cell<T>: !Hash` / `RefCell<T>: !Hash` と同じ方針です。`OnceCell<T>` は 1 回限り書き込み可能であり、いったん `set()` が成功すると `Eq` も `Hash` も常に同じ値を参照するため、Hash–Eq 不変条件が保たれ、`Map<OnceCell<T>, V>` は健全になります。
+`Cell` と `RefCell` は意図的に **`Hash` を省略**しています — 内部可変性があると `Map<Cell<T>, V>` への挿入とルックアップの間で格納値（およびハッシュ）が変化してしまい、マップの不変条件を破るためです。`OnceCell<T>` は 1 回限り書き込み可能であり、いったん `set()` が成功すると `Eq` も `Hash` も常に同じ値を参照するため、Hash–Eq 不変条件が保たれ、`Map<OnceCell<T>, V>` は健全になります。
 
 `Cell` / `OnceCell` の `Display` は内部値の `Display` へ透過的に委譲するため、ラッパーはユーザー向けの描画には現れません。`RefCell` の `Display` は可変借用がアクティブでない場合は同様に動作し、そうでない場合はセンチネル `<borrowed>` にフォールバックします（可変借用と同時に `fmt` 用の共有借用を渡すと動的な借用チェックに違反するため、フォーマッタ機構の内部でパニックするよりもセンチネルを出力する方が望ましいためです）。
 
-スレッドセーフな同等型については、[`sync`](/ja/docs/stdlib/sync)（`AtomicCell`, `Mutex`, `RwLock`, `OnceLock`）を参照してください。
+スレッドセーフな同等型については、[`core.sync`](/ja/docs/stdlib/sync)（`AtomicInt`, `Mutex`, `RwLock`, `OnceLock`）を参照してください。
 
 ---
 
@@ -960,7 +1119,7 @@ ptr_offset(p, n)
 
   * `Debug` は**構造化ログペイロード**用です — `core.base.log.{trace,debug,info,warn,error}`、`f"…{x:?}…"`、gdb 風ダンプ、スナップショットシリアライザなど。ここではラッパー**こそ**が情報であり、生の `"hello"` ではなく `Heap("hello")` と表示されることで、インシデント解析時に「ヒープ上で所有されている」値とスタック上の値を区別できます。
 
-この分離は Rust の `Display for Box<T>` / `Debug for Box<T>` の慣習を反映したものであり、前述の [Display + Debug + Eq の 3 点セット契約](#the-display-debug-eq-triple-error-type-contract)とも整合しています — すべての公開標準ライブラリポインタ型は現在 `Display + Debug + Eq + Hash + Clone + Default + Ord`（内部型の境界によって制約）を提供します。
+この分離は前述の [Display + Debug + Eq の 3 点セット契約](#the-display-debug-eq-triple-error-type-contract)とも整合しています — すべての公開標準ライブラリポインタ型は `Display + Debug + Eq + Hash + Clone + Default + Ord`（内部型の境界によって制約）を提供します。
 
 メモリプリミティブの全体については [`mem`](/ja/docs/stdlib/mem) を参照してください。
 
@@ -1211,7 +1370,7 @@ type Deserialize is protocol {
 }
 ```
 
-フォーマットは、対になる `Serializer` / `Deserializer` プロトコルの実装（JSON、TOML、YAML などフォーマットごとに 1 つ）によって提供されます。ほとんどのユーザー型は単に `@derive(Serialize, Deserialize)` を付与し、外部の cog（例：`toml`、`serde_json` 相当）にフォーマット処理を任せるだけです。
+フォーマットは、対になる `Serializer` / `Deserializer` プロトコルの実装（JSON、TOML、YAML などフォーマットごとに 1 つ）によって提供されます。ほとんどのユーザー型は単に `@derive(Serialize, Deserialize)` を付与し、[`core.encoding`](/ja/docs/stdlib/encoding) または [`core.configuration`](/ja/docs/stdlib/configuration) のフォーマットドライバにシリアライズ処理を任せるだけです。
 
 ヘルパービルダー：
 
@@ -1329,7 +1488,7 @@ let rec = LogRecordBuilder.new()
     .message("disk full".to_text())
     .field("disk".to_text(),    "/var".to_text())
     .field("free_gb".to_text(), "0".to_text())
-    .module_path("daemon::disk".to_text())
+    .module_path("daemon.disk".to_text())
     .file("disk.vr".to_text())
     .line(142)
     .build();
@@ -1383,9 +1542,30 @@ fn main() { assert(probe_first_difference() == 1); }
 
 ---
 
+## 強制変換マーカープロトコル（`core.base.coercion`） {#coercion-marker-protocols-core-base-coercion}
+
+Ring 0（`primitive`、`core.prelude` により再エクスポート）。`core.base.coercion` は、型チェッカ内のハードコードされた型名リストを、型が `implement` ブロックを通じてオプトインする空のマーカープロトコルに置き換えます。
+
+| プロトコル | 単一化器の強制変換規則 | 典型的な実装型 |
+|---|---|---|
+| `IntCoercible` | 算術、比較、およびインデックス文脈における双方向の `Self ↔ Int` 強制変換（実行時変換は引き続き `Cast` / `From<Int>` に依存）。 | FFI ハンドル、`FileDesc`、`Duration`、ビットフラグ |
+| `TensorLike` | 数式における双方向の `Float ↔ Tensor<Float>` 強制変換。 | `DynTensor<T>`, `Vector<T>`, `Tangent<T>`, `Cotangent<T>` |
+| `Indexable` | **宣言的マーカーのみ** — 単一化器では読み取られません。`[i: Int]` インデックスアクセスのサポートを読み手に明示します。 | `List<T>`、スライス、`Range` |
+| `RangeLike` | `(Maybe<USize>, Maybe<USize>)` スライス範囲の形状が期待される箇所で区間値を受理します。 | `Range`, `RangeInclusive`, `RangeFrom`, `RangeTo` |
+| `BytewiseFfi` | OS/ABI 境界をまたぐ双方向の `[Byte]` ↔ パック FFI レコード強制変換。 | `Sockaddr`, `SockaddrIn`、プラットフォーム `sockaddr` レコード |
+| `SizedNumeric` | サイズ指定数値型およびスカララッパ間の相互強制変換。**`Numeric` とは別個**（算術メソッドは不要）。 | `UInt8`..`Int128`, `Float32`/`Float64`, `Duration`, `Instant` |
+| `ArrayCoercible` | 順序付き単一パラメータコンテナ `C<T>` が期待される箇所で固定サイズ配列リテラル `[T; N]` を許容します。 | `List<T>`（順不同のセット／マップには実装**しない**こと） |
+
+```verum
+type Port is (UInt16);
+implement IntCoercible for Port {}
+```
+
+---
+
 ## プリミティブメソッド (`primitives.vr`) {#primitive-methods-primitives-vr}
 
-組み込みの数値型・文字型上の固有メソッドです。主なものを抜粋しています — 全一覧はソースを参照してください。
+組み込みの数値型・真偽値型・文字型上の固有メソッド（`core/base/primitives.vr`）です。主なものを抜粋しています — サイズ指定整数（`Int8`..`Int128`, `UInt8`..`UInt128`, `ISize`, `USize`, `Float32`）の完全な一覧はソースを参照してください。
 
 符号付きおよび符号なし整数のレシーバでは、`x.min(y)` と `x.max(y)` はレシーバの整数順序を使用して小さい方または大きい方のオペランドを選択します。`lo <= hi` に対して、`x.clamp(lo, hi)` は区間より下では `lo`、上では `hi`、区間内では `x` を返します。3 つのメソッドはいずれも `Int128` と `UInt128` を含む完全な整数幅を保持します。
 
@@ -1395,114 +1575,97 @@ fn main() { assert(probe_first_difference() == 1); }
 
 ### `Int`（64 ビット符号付き） {#int-64-bit-signed}
 
-```
+```text
 constants:    Int.MIN  Int.MAX  Int.BITS
-predicates:   is_positive, is_negative, is_zero, is_power_of_two
-arithmetic:   abs, signum, pow(n), min, max, clamp
-checked:      checked_add, checked_sub, checked_mul, checked_div, ...
-wrapping:     wrapping_add, wrapping_sub, wrapping_mul, ...
-saturating:   saturating_add, saturating_sub, saturating_mul
-overflowing:  overflowing_add (-> (T, Bool)), ...
+predicates:   is_positive, is_negative, is_zero, is_power_of_two, in_range
+arithmetic:   abs, unsigned_abs (-> UInt64), signum, pow(exp), min, max, clamp,
+              midpoint, abs_diff, ilog2, ilog10
+checked:      checked_add, checked_sub, checked_mul, checked_div, checked_rem,
+              checked_neg, checked_shl, checked_shr, checked_pow
+wrapping:     wrapping_add, wrapping_sub, wrapping_mul, wrapping_div, wrapping_rem,
+              wrapping_neg, wrapping_shl, wrapping_shr
+saturating:   saturating_add, saturating_sub, saturating_mul, saturating_pow
+overflowing:  overflowing_add, overflowing_sub, overflowing_mul,
+              overflowing_shl, overflowing_shr (-> (Int, Bool))
 bits:         leading_zeros, trailing_zeros, count_ones, count_zeros,
-              swap_bytes, reverse_bits, rotate_left, rotate_right
-bytes:        to_le_bytes, to_be_bytes, from_le_bytes, from_be_bytes
-conversion:   to_float, to_binary, to_hex, to_octal, to_text, parse_int
+              swap_bytes, reverse_bits, rotate_left, rotate_right, to_bits
+bytes:        to_le_bytes, to_be_bytes, from_le_bytes, from_be_bytes ([Byte; 8]),
+              to_ne_bytes, from_ne_bytes (List<Byte>)
 euclidean:    div_euclid, rem_euclid
-range:        in_range, ilog2, ilog10, abs_diff
+conversion:   to_float, to_binary, to_hex, to_octal, to_text, format_width,
+              Int.from_str_radix(&Text, radix) -> Result<Int, ParseError>
 ```
 
-絶対値がすべての `Int` に対して収まる必要がある場合は `n.unsigned_abs()` を使用してください。その `UInt64` 結果は `Int.MIN` の絶対値を `9223372036854775808_u64` として正確に表現します。
+絶対値がすべての `Int` に対して収まる必要がある場合は `n.unsigned_abs()` を使用してください。その `UInt64` 結果は `Int.MIN` の絶対値を `9223372036854775808_u64` として正確に表現します。10 進テキストをパースするには、`text.parse_int()`（`core.text` 内）または `FromStr` を使用してください。
 
-### `Float`（64 ビット） {#float-64-bit}
+### `Float`（64 ビット IEEE 754） {#float-64-bit-ieee-754}
 
-```
-constants:    Float.MIN  Float.MAX  Float.MIN_POSITIVE  Float.NAN
-              Float.INFINITY  Float.NEG_INFINITY
-classify:     is_nan, is_infinite, is_finite, is_normal,
-              is_sign_positive, is_sign_negative
-arithmetic:   abs, signum, trunc, fract, round, ceil, floor,
-              sqrt, cbrt, pow(n), exp, log, log10, log2
-trig:         sin, cos, tan, asin, acos, atan, atan2
+```text
+constants:    Float.MIN  Float.MAX  Float.MIN_POSITIVE  Float.EPSILON
+              Float.INFINITY  Float.NEG_INFINITY  Float.NAN  Float.BITS
+              Float.PI  Float.E
+constructors: Float.infinity(), Float.neg_infinity(), Float.nan()
+classify:     is_nan, is_infinite, is_finite, is_normal, is_subnormal,
+              is_positive, is_negative, is_sign_positive, is_sign_negative, is_zero
+arithmetic:   abs, signum, recip, trunc, fract, round, ceil, floor,
+              sqrt, cbrt, pow(exp), powi(n), exp, exp_m1, exp2,
+              ln, ln_1p, log10, log2, log_base(base), div_euclid, rem_euclid
+trig:         sin, cos, tan, asin, acos, atan, atan2, Float.from_atan2, sin_cos,
+              to_degrees, to_radians
 hyper:        sinh, cosh, tanh, asinh, acosh, atanh
-ops:          min, max, clamp, copysign, fma, hypot
-conversion:   to_int, to_bits, from_bits, to_string, parse_float
+ops:          min, max, clamp, mul_add, copysign, hypot, midpoint, lerp, total_cmp
+bytes/bits:   to_bits, Float.from_bits, to_le_bytes, to_be_bytes, to_ne_bytes,
+              from_le_bytes, from_be_bytes, from_ne_bytes ([Byte; 8])
+conversion:   to_int, to_text, to_precision(n), format_width
 ```
 
-`Float32` は IEEE 754 binary32 精度を使用します。`Float` からのキャスト、`f32` リテラル、`Float32` 束縛へ代入されたリテラルはすべてその精度に丸められます。たとえば、`16777217.0 as Float32` を拡幅すると `16777216.0` に戻ります。`Float32.to_bits()` は `UInt32` を返します。`1.0f32` のエンコーディングは `0x3f800000` であり、`1e-40` は binary32 における非正規化数（subnormal）です。
+10 進テキストを `Float` にパースするには、`text.parse_float()`（`core.text` 内）または `FromStr` を使用してください。
+
+`Float32` は IEEE 754 binary32 精度を使用します。`Float` からのキャスト、`_f32` リテラル、`Float32` 束縛へ代入されたリテラルはすべてその精度に丸められます。たとえば、`16777217.0 as Float32` を拡幅すると `16777216.0` に戻ります。`Float32.to_bits()` は `UInt32` を返します。`1.0_f32` のエンコーディングは `0x3f800000` であり、`1e-40` は binary32 における非正規化数（subnormal）です。
 
 ### `Bool` {#bool}
 
+```text
+and_then(other: Bool) -> Bool
+or_else(other: Bool) -> Bool
+xor(other: Bool) -> Bool
+to_int() -> Int                        // 0 または 1
+select<T>(if_true: T, if_false: T) -> T
 ```
-.count()                // スライス内の `true` の個数（拡張イディオム）
-.to_int()               // 0 または 1
-.to_text()              // "true" / "false"
-parse_bool(text)
-```
+
+`Bool` は `Display`、`Debug`、および `ToString` を実装しています（`"true"` / `"false"` を生成します）。テキストから真偽値をパースするには、`text.parse_bool()`（`core.text` 内）を呼び出してください。
 
 ### `Char` {#char}
 
-```
-classify: is_alphabetic, is_numeric, is_whitespace, is_control,
-          is_uppercase, is_lowercase
+```text
+classify: is_ascii, is_alphabetic, is_numeric, is_alphanumeric, is_whitespace,
+          is_control, is_digit(radix), is_uppercase, is_lowercase
 case:     to_uppercase, to_lowercase
-encoding: encode_utf8, escape_debug
-constants:Char.MIN  Char.MAX  Char.UNICODE_LIMIT
+digits:   to_digit(radix) -> Maybe<Int>, Char.from_digit(digit, radix) -> Maybe<Char>
+encoding: len_utf8, len_utf16, encode_utf8(&mut [Byte]) -> Int, escape_debug, to_text
 ```
 
-### `Byte` {#byte}
+追加の Unicode 分類（`general_category`, `GeneralCategory`, `is_valid_unicode`, `encode_utf16`, `escape_unicode`, `escape_default`、ASCII ヘルパー、および `CharPattern`）は [`core.text`](/ja/docs/stdlib/text#char) にあります。
 
+### `Byte`（`UInt8` のエイリアス） {#byte-alias-for-uint8}
+
+```text
+ascii:      is_ascii_alphabetic, is_ascii_digit, is_ascii_alphanumeric,
+            is_ascii_whitespace, to_ascii_uppercase, to_ascii_lowercase
+arithmetic: checked_add, saturating_add, wrapping_add,
+            checked_sub, saturating_sub, wrapping_sub
+conversion: to_int (-> Int)
 ```
-is_ascii, is_ascii_digit, is_ascii_alphabetic, is_ascii_whitespace
-to_int, to_char, to_text
-Byte.from_int(n)
-```
+
+`Byte` は `UInt8` の型エイリアスであるため、`UInt8` のすべての定数（`MIN = 0`, `MAX = 255`, `BITS = 8`）および数値／ビットメソッド（`min`, `max`, `clamp`, `checked_*`, `wrapping_*`, `saturating_*`, `overflowing_*`, `count_ones`, `leading_zeros`, `to_hex`, `UInt8.from_str_radix` など）もそのまま利用できます。`Int` からの変換には明示的キャスト（`n as Byte`）またはチェック付き `TryFrom` を使用してください。
 
 ---
 
-## ID とバージョニング {#ids-and-versioning}
+## バージョニング、パターンマッチング、および文字列距離 {#ids-and-versioning}
 
-### `uuid` — RFC 4122 / 9562 {#uuid-rfc-4122-9562}
-
-```verum
-let v4 = Uuid.new_v4();                // 122 ビットの乱数
-let v7 = Uuid.new_v7();                // 48 ビット unix-ms + 74 ビット乱数
-let text: Text = v7.to_text();
-let back = Uuid.parse(&text)?;
-```
-
-v7 は時間順であり、辞書順ソートが時系列ソートと一致するため、DB の主キーに最適です（B ツリーの断片化が起きません）。48 ビットのタイムスタンププレフィックスは `core.time.system_time.SystemTime.now().timestamp_millis()`（壁時計、Unix 上では `clock_gettime(CLOCK_REALTIME)`）から取得され、残りの 74 ビットの乱数は `core.sys.common.random_bytes` を経由してプラットフォームの CSPRNG から取得されます。
-
-### `snowflake` — Twitter 64 ビット ID {#snowflake-twitter-64-bit-ids}
-
-```verum
-let mut gen = Snowflake.new(DEFAULT_EPOCH_MS, worker_id)?;
-let id: UInt64 = gen.next_id()?;
-
-// 分解。
-let parts = snowflake.parse(id, DEFAULT_EPOCH_MS);
-// { timestamp_ms, worker_id, sequence }
-```
-
-ビットレイアウト：`[ 0 | 41-bit unix-ms | 10-bit worker | 12-bit seq ]`。ワーカー内で単調増加します。非単調な壁時計が静かに非単調な ID を生成しないように、ジェネレータは 2 つの異なる時計逆行エラーを報告します。
-
-- `ClockRegressed(delta_ms)` — このジェネレータが最後に発行した ID に対して壁時計が逆行しました。
-- `ClockBeforeEpoch(delta_ms)` — 壁時計が設定されたエポックより**前**です（例：未設定の RTC が 1970 年を返す組み込みシステムと 2010 年の Twitter エポックの組み合わせ、または未来のエポックを使用するテスト）。これにより、`UInt64` 減算のサイレントなアンダーフローとソート不能な破損 ID の生成を防ぎます。
-
-壁時計のソースは `core.time.system_time.SystemTime.now().timestamp_millis()`（Linux/macOS では `clock_gettime(CLOCK_REALTIME)`、Windows では `GetSystemTimePreciseAsFileTime`）です。
-
-ワーカーあたり毎秒 400 万 ID で飽和します（12 ビットシーケンスはミリ秒ごとにラップします）。
-
-システム間の相互運用には UUID v4/v7 を、明示的なワーカーシャーディングを伴うコンパクトな DB 主キーには Snowflake を選択してください。
-
-### `nanoid` — URL セーフな短い ID {#nanoid-url-safe-short-ids}
-
-```verum
-let id = nanoid.generate();                                 // 21 文字 ≈ 126 ビット
-let short = nanoid.generate_len(10);
-let hex = nanoid.generate_with_alphabet(b"0123456789abcdef", 16);
-```
-
-JS/Go/Rust/Python の `nanoid` ライブラリとバイト単位で完全に互換性があります。アルファベットを覆う最小の 2 のべき乗マスクに対する棄却サンプリングにより剰余バイアスを排除しています。デフォルト長での誕生日衝突確率は約 2.4 × 10¹⁸ ID あたり 1 回です。
+:::info{title="一意識別子は core.id にあります"}
+UUID（RFC 9562 v4/v7）、ULID、NanoID、および Snowflake ID ジェネレータは Ring 2 [`core.id`](/ja/docs/stdlib/id) に属します（`mount core.id.{uuid, ulid, nanoid, snowflake};`）。
+:::
 
 ### `semver` — セマンティックバージョニング 2.0.0 {#semver-semantic-versioning-2-0-0}
 
@@ -1534,23 +1697,69 @@ fn main() {
 
 ### `glob` — シェル形式のパターンマッチング {#glob-shell-style-pattern-matching}
 
-```verum
-glob.matches("src/**/*.rs", "src/foo/bar.rs")    // true
-glob.matches("*.rs", "src/lib.rs")               // false — * は / を越えない
+Ring 2（`data`）。`mount core.base.glob;` でマウントします。
 
-let pat = glob.compile("target/**")?;
-pat.matches_path("target/debug/verum")           // true
+```verum
+mount core.base.glob;
+
+fn main() {
+    assert(glob.matches(&"src/**/*.vr", &"src/foo/bar.vr"));
+    assert(!glob.matches(&"*.vr", &"src/lib.vr"));       // * は / を越えない
+
+    let pat = glob.compile(&"target/**").unwrap();
+    assert(pat.matches_path(&"target/debug/verum"));
+
+    let ci = glob.compile_with(&"README.*", false).unwrap();
+    assert(ci.matches_path(&"readme.md"));
+}
 ```
+
+| 関数 / 型 | シグネチャ / バリアント |
+|---|---|
+| `compile` | `fn(pattern: &Text) -> Result<GlobPattern, GlobError>`（大文字・小文字を区別） |
+| `compile_with` | `fn(pattern: &Text, case_sensitive: Bool) -> Result<GlobPattern, GlobError>` |
+| `matches` | `fn(pattern: &Text, path: &Text) -> Bool`（単発のコンパイル + マッチ。不正なパターンの場合は `false`） |
+| `GlobPattern.matches_path` | `fn(&self, path: &Text) -> Bool` |
+| `GlobError` | `UnclosedClass \| EmptyClass \| TrailingEscape`（`Display`, `Debug`, `Eq`） |
 
 | 形式 | 一致対象 |
 | ---- | ------- |
 | `*` | 区切り文字以外の文字の並び |
 | `**` | 任意の数のパスセグメント |
 | `?` | 区切り文字以外の単一文字 |
-| `[abc]` / `[a-z]` / `[!abc]` | 文字クラス / 範囲 / 否定 |
+| `[abc]` / `[a-z]` / `[!abc]` | 文字クラス / 範囲 / 否定（`^` も受理されます） |
 | `\c` | リテラル `c` |
 
-`**` は Bazel / Cargo / Jest / `.gitignore` の慣習である `fnmatch(FNM_PATHNAME \| FNM_LEADING_DIR)` に従います。
+`**` は標準的な `.gitignore` / ワークスペースマニフェストの慣習である `fnmatch(FNM_PATHNAME \| FNM_LEADING_DIR)` に従います。マッチングは単一の真偽値行を用いた反復処理で実行され、最悪計算時間は `O(|pattern| * |path|)` であり、再帰的バックトラッキングは行いません。
+
+### `string_distance` — Levenshtein & Jaro-Winkler（`core.base.string_distance`） {#stringdistance-levenshtein-jaro-winkler-core-base-stringdistance}
+
+Ring 2（`data`）。タイプミスの修正候補提案、あいまい検索、レコード名寄せ向けのバイトレベル編集距離および類似度ヘルパーです。`mount core.base.string_distance;` でマウントします。
+
+| 関数 | シグネチャ | 備考 |
+|---|---|---|
+| `levenshtein` | `fn(a: &[Byte], b: &[Byte]) -> Int` | 正確な編集距離（挿入／削除／置換）。ローリング行により時間 `O(m * n)`、空間 `O(min(m, n))`。 |
+| `levenshtein_bounded` | `fn(a: &[Byte], b: &[Byte], max: Int) -> Maybe<Int>` | 行内のすべてのセルが `max` を超えた時点で `Maybe.None` を返して早期終了します。 |
+| `jaro` | `fn(a: &[Byte], b: &[Byte]) -> Float` | `[0.0, 1.0]` の Jaro 類似度。 |
+| `jaro_winkler` | `fn(a: &[Byte], b: &[Byte]) -> Float` | 基本類似度が `0.7` 以上の場合に最大 4 バイトの共通接頭辞ブースト（`0.1 * prefix * (1 - jaro)`）を加えた Jaro 類似度。 |
+| `closest` | `fn(query: &[Byte], candidates: &[&[Byte]], max_distance: Int = 3) -> Maybe<(Int, Int)>` | `max_distance` 以内の `(best_index, distance)` を返します。 |
+| `levenshtein_text` | `fn(a: &Text, b: &Text) -> Int` | `levenshtein` の簡易 `Text` ラッパ。 |
+| `jaro_text` | `fn(a: &Text, b: &Text) -> Float` | `jaro` の簡易 `Text` ラッパ。 |
+| `jaro_winkler_text` | `fn(a: &Text, b: &Text) -> Float` | `jaro_winkler` の簡易 `Text` ラッパ。 |
+| `closest_text` | `fn(query: &Text, candidates: &List<Text>, max_distance: Int = 3) -> Maybe<Text>` | `max_distance` 以内の最も近い候補のクローンを返します。 |
+| `closest_n` | `fn(query: &Text, candidates: &List<Text>, n: Int) -> List<(Text, Int)>` | 距離の昇順に並んだ上位 `n` 件の `(candidate, distance)` ペア（同距離は入力順）。 |
+
+```verum
+mount core.base.string_distance.{levenshtein_text, jaro_winkler_text, closest_text};
+
+fn main() {
+    assert_eq(levenshtein_text(&"kitten", &"sitting"), 3);
+    assert(jaro_winkler_text(&"martha", &"marhta") > 0.95);
+
+    let cmds: List<Text> = ["commit".clone(), "branch".clone(), "checkout".clone()];
+    assert_eq(closest_text(&"cmmit", &cmds, 2), Maybe.Some("commit".clone()));
+}
+```
 
 ---
 

@@ -2,13 +2,17 @@
 sidebar_position: 13
 title: "regions — Tofte-Talpin 区域演算"
 description: "用于对 Tofte-Talpin 区域、生命周期环境和区域集合进行建模的代数数据类型与逃逸检查函数。"
+status: unverified
+status_detail: "Ring 5 (domain)。core-tests/security/regions 在一致性清单中仍处于未验证状态；运行时分代 Arena 位于 core.mem.arena。"
 locale: "zh"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "5a0776447d782ed6"
+canonicalSha256: "25e8b737b05c1dbe"
 slug: "/zh/docs/stdlib/security/regions"
 ---
 
 # `core.security.regions` — 区域演算 {#core-security-regions-region-calculus}
+
+**Ring 5（`domain`）— 代数化的 Tofte-Talpin 区域演算模型**
 
 ## 这个模块到底是什么？ {#what-is-this-module-really}
 

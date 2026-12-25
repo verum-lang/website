@@ -2,9 +2,11 @@
 sidebar_position: 5
 title: "リスナー — accept ループ、2フェーズシャットダウン、SO_REUSEPORT"
 description: "共有 accept ループを備えた TCP リスナー、プレーン HTTP/1.1 および TLS バリアント向けの ConnectionRunner プロトコル、グレースフルドレインとハードストップ、コネクション単位のタスク分離、同時接続数バジェットの強制。"
+status: unverified
+status_detail: "accept ループ、ConnectionRunner、PlainHttp1Runner、2フェーズのドレイン／シャットダウン、および SO_REUSEPORT バインドが core.net.weft.listener に実装されています。完全なネイティブサービングおよびシャットダウンのライフサイクルには別途検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "4b7addbc1768e2bd"
+canonicalSha256: "a205b1d609e88321"
 slug: "/ja/docs/stdlib/net/weft/listener"
 ---
 
@@ -119,7 +121,7 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     public fn shutdown_token(&self) -> CancellationToken
     public fn drain_handle(&self) -> Shared<AtomicBool>
 
-    /// フェーズ1シャットダウン: 新規接続の受け入れを停止し、
+    /// グレースフルドレイン: 新規接続の受け入れを停止し、
     /// keep-alive 接続に対して次のレスポンスで `Connection: close` を付与するよう通知します。
     public fn begin_drain(&self)
 
@@ -138,13 +140,13 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
 
 ## 2フェーズシャットダウン {#two-phase-shutdown}
 
-フェーズ 1 — `begin_drain()`:
+ステージ 1 — `begin_drain()`:
 
 - `draining` フラグが `true` に反転します。
 - accept ループは各反復の先頭でフラグを確認し、ループを抜けます。
 - 既存の keep-alive コネクションは次の HTTP/1.1 メッセージでフラグを検知し、レスポンスに `Connection: close` を付与するため、クライアントはあと1往復した後にクリーンに切断します。
 
-フェーズ 2 — `shutdown()`:
+ステージ 2 — `shutdown()`:
 
 - `begin_drain()` を呼び出します。
 - キャンセルトークンをキャンセルします。
@@ -177,11 +179,11 @@ QUIC / UDP の場合、類似のパターンでは eBPF コネクション ID �
 
 リスナーのトークンはスポーンされたすべてのコネクションタスクにクローンされます。リスナーレベルのトークンがキャンセルされると、待機中のすべてのコネクションは次の `.await`（`read_cancellable`、`write_cancellable`、チャネル受信、タイマー待機）でそれを検知します — すべてがトークンを確認します。これらは意図された伝播境界であり、完全なネイティブのシャットダウンおよびクリーンアップの正当性は引き続き上記のカバー範囲の制限に従います。
 
-## ステータス {#status}
+## 既知の制限事項 {#known-limitations}
 
-- **実装サーフェス**: accept ループ、ドレイン、および `SO_REUSEPORT` バインド。
-- **適合性**: `graceful_shutdown` および `slow_loris_pool_exhaustion` スイートにライフサイクル制御が含まれています。上記の焦点を絞ったアトミックおよび HTTP チェックは、完全なネイティブサービングやシャットダウンの正当性を確立するものではありません。
-- **現行リリースのスコープ外**: io_uring マルチショット accept、登録済みバッファ、およびゼロコピー送信には追加のカーネル組込み関数が必要です。
+- 焦点を絞ったアトミックおよびインタプリタの HTTP 制御は、完全なネイティブサービングやシャットダウンの正当性を確立するものではありません（上記の注意書きを参照してください）。
+- Linux 上での `io_uring` マルチショット accept、登録済み固定バッファ、およびゼロコピー送信には追加のカーネル組込み関数が必要です。
+- ドロップゼロの Blue/Green UDP/QUIC 再起動に向けた eBPF コネクション ID ルーティングは未実装です。
 
 ## 関連ドキュメント {#related-documentation}
 

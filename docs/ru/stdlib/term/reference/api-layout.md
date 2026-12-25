@@ -4,8 +4,10 @@ title: "Справочник API — компоновка"
 description: "Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout, адаптивность."
 locale: "ru"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "ad7094700fe21787"
+canonicalSha256: "44372f3b56c901c6"
 slug: "/ru/docs/stdlib/term/reference/api-layout"
+status: partial
+status_detail: "core-tests/term/layout/constraint имеет частичное покрытие в интерпретаторе; наборы тестов rect, flex и grid остаются непроверенными."
 ---
 
 # Справочник API — компоновка {#api-reference-layout}

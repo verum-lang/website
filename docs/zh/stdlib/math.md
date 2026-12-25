@@ -5,36 +5,45 @@ description: "分层数学栈 —— libm、线性代数、微积分、张量、
 status: partial
 locale: "zh"
 canonicalId: "stdlib/math"
-canonicalSha256: "5ba29e02631bf3b3"
+canonicalSha256: "f671a010e958d8f8"
 slug: "/zh/docs/stdlib/math"
 ---
 
 # `core.math` — 数学 {#core-math-mathematics}
 
-标准库中规模最大的模块 —— 包含一个 10 层结构的数学栈以及一个内容丰富的纯数学分支。完全无 libm 依赖：每个函数均基于 CPU 内联原语在 Verum 中实现。
+`core.math` 是 Verum 的分层数学库：包含一个 10 层结构的科学计算栈，以及一个纯数学、∞-拓扑斯与基础框架分支。它完全不依赖 libm —— 每个标量、超越函数和线性代数例程都在 Verum 中基于 CPU 内联原语实现。
 
-本页是所有层级和子模块的索引。深层 API（每层包含数百个函数）在此以摘要形式列出；请点击源码链接查看完整签名。
+- **环层级**（`core/rings.toml`）：
+  - **Ring 2（`data`）**：核心数学栈（`core.math` 与 `core.math.frameworks.msfs.key_symbols`）。
+  - **Ring 3（`runtime`）**：运行时与向量桥接子模块（`core.math.distributed`、`core.math.random_vec`、`core.math.stack_model`）。
+  - **Ring 5（`domain`）**：外部框架公理目录与自识别模块（`core.math.frameworks`、`core.math.foundations`）。
+- **挂载路径：** `core.math` 重新导出了第 0–7 层的常用条目，也可直接导入各子模块（例如 `core.math.linalg`、`core.math.calculus`、`core.math.big_uint`、`core.math.coding`、`core.math.hott` 或 `core.math.frameworks`）。
+- **`core.math` 与替代方案的选择：** 使用 `core.math.simple` 获取便捷的张量与训练辅助函数，使用 `core.math.advanced` 进行显式分块、缓冲区管理和自定义 CPU 内核编写，使用 `core.simd` 操作原始可移植 SIMD 通道，使用 `core.random` 生成标量伪随机数或密码学安全随机数。
 
 ## 层级概览 {#layer-overview}
 
+`core/math/` 中的扁平子模块均为单个 `.vr` 文件（名称后不带 `/`）；仅 `frameworks/`、`foundations/`、`rich_s/` 和 `s_definable/` 是子目录。
+
+```text
+第 9 层  智能体、护栏与 RAG                 agent  guardrails  rag
+第 8 层  状态空间模型与分布式               ssm  distributed (Ring 3)
+第 7 层  神经网络                           nn
+第 6 层  自动微分                           differentiable  autodiff
+第 5 层  GPU / 加速器                       gpu
+第 4 层  张量系统                           tensor
+第 3 层  数值分析与向量随机数               calculus  random_vec (Ring 3)  （标量 PRNG：core.random.deterministic）
+第 2 层  线性代数（BLAS 风格）              linalg
+第 1 层  标量数学                           constants  elementary  hyperbolic  special
+第 0 层  基础                               ieee754  ieee754_deterministic  integers  bits  checked  libm  big_uint
 ```
-第 9 层  智能体与大语言模型 (LLM)              agent/ (tokenizer, KV cache, ReAct, RAG)
-第 8 层  状态空间模型与分布式                   ssm/  distributed/
-第 7 层  神经网络                               nn/
-第 6 层  自动微分                               autodiff/
-第 5 层  GPU / 加速器                           gpu/
-第 4 层  张量系统                               tensor/
-第 3 层  数值分析与随机数                       calculus  random_vec  (另见 core.random)
-第 2 层  线性代数（BLAS 风格）                  linalg/
-第 1 层  标量数学                               constants/ elementary/ hyperbolic/ special/
-第 0 层  基础                                   ieee754/ integers/ bits/ checked/ libm/
-```
 
-**纯数学**（并行分支）：`algebra/`、`category/`、`topology/`、`analysis/`、`logic/`、`hott/`、`cubical/`、`simplicial/`、`infinity_category/`、`infinity_topos/`、`kan_extension/`、`fibration/`、`model_category/`、`operad/`、`number_theory/`。
+**纯数学：** `algebra`、`category`、`category_finite`、`accessible`、`concrete_accessible`、`topology`、`analysis`、`analysis_axioms`、`logic`、`hott`、`hott_theorems`、`cubical`、`simplicial`、`infinity_category`、`infinity_topos`、`kan_extension`、`fibration`、`model_category`、`operad`、`number_theory`、`number_theory_axioms`、`coding`、`graph`。
 
-**∞-拓扑斯基础**：`quantum_logic/`、`giry/`、`epistemic/`、`cohesive/`、`day_convolution`、`sdg/`。
+**∞-拓扑斯基础：** `quantum_logic`、`giry`、`epistemic`、`cohesive`、`day_convolution`、`sdg`。
 
-**其他**：`complex/`、`category_finite/`、`bitvec/`、`observational/`、`examples/`、`internal/`、`simple/`、`advanced/`、`tactics/`。
+**基础与框架包：** 子目录 `frameworks/`、`foundations/`、`rich_s/`、`s_definable/`，以及顶层 Diakrisis 与 MSFS 模块（`strata`、`stack_model`、`meta_cls`、`meta_cls_theorems`、`syn_mod`、`syn_mod_axioms`、`absolute_layer`、`dual_absolute_layer`、`dual_absolute_layer_theorems`、`diakrisis_primitive`、`open_question`）。
+
+**其他：** `complex`、`bitvec`、`observational`、`examples`、`internal`、`bytecode`、`mlir`、`simple`、`advanced`、`tactics`。
 
 ---
 
@@ -124,6 +133,42 @@ bitreverse(x)
 
 溢出安全的算术包装器（基于内联原语的薄封装，但使用精化类型来记录不变量）。
 
+### `math.big_uint` {#math-biguint}
+
+任意精度无符号整数（`BigUint`），以规范化的小端序 `List<UInt32>` 肢（limb）数组存储，且不含尾随零肢（`BigUint.zero()` 具有零个肢）。专为固定 64 位整数不足以胜任的公钥 RSA/DH 验证和模算术场景而设计。
+
+| 条目 | 签名 | 语义 |
+| --- | --- | --- |
+| `BigUint.zero` / `BigUint.one` | `fn() -> BigUint` | 加法单位元与乘法单位元 |
+| `BigUint.from_u64` | `fn(n: UInt64) -> BigUint` | 从 64 位无符号整数构造 |
+| `BigUint.from_bytes_be` | `fn(bytes: &[Byte]) -> BigUint` | 解码大端序线缆字节（剥离前导零字节） |
+| `BigUint.to_bytes_be` | `fn(&self, target_len: Int) -> Maybe<List<Byte>>` | 编码为大端序字节并在左侧补零至 `target_len`；若为负数或长度不足以容纳 `bit_len()` 则返回 `Maybe.None` |
+| `BigUint.is_zero` | `fn(&self) -> Bool` | 当且仅当 `self` 不含任何肢时为 `true` |
+| `BigUint.bit_len` | `fn(&self) -> Int` | 最高置位比特的位置（零值返回 `0`） |
+| `BigUint.cmp` / `BigUint.equals` | `fn(&self, other: &BigUint) -> Int` / `-> Bool` | 三路比较（`-1`、`0`、`+1`）与值相等性判断 |
+| `add` | `fn(a: &BigUint, b: &BigUint) -> BigUint` | 精确无符号加法 |
+| `sub_checked` | `fn(a: &BigUint, b: &BigUint) -> Maybe<BigUint>` | 下溢时（`a < b`）返回 `Maybe.None` |
+| `mul` | `fn(a: &BigUint, b: &BigUint) -> BigUint` | 教科书式 `O(n · m)` 肢乘法 |
+| `rem` | `fn(a: &BigUint, m: &BigUint) -> BigUint` | 规范化 `2^32` 进制长除法（Algorithm D）；若 `m.is_zero()` 则返回 `BigUint.zero()` |
+| `shl` | `fn(a: &BigUint, n: Int) -> BigUint` | 逻辑左移 `n` 位 |
+| `modexp` | `fn(base: &BigUint, exp: &BigUint, modulus: &BigUint) -> BigUint` | 从右到左的二进制平方-乘模幂运算，每一步对 `modulus` 取模 |
+
+```verum
+mount core.math.big_uint.{BigUint, modexp};
+
+fn rsa_public_step() {
+    let base = BigUint.from_u64(42_u64);
+    let exp = BigUint.from_u64(17_u64);
+    let modulus = BigUint.from_u64(3233_u64);
+    let cipher = modexp(&base, &exp, &modulus);
+    assert(cipher.equals(&BigUint.from_u64(2557_u64)));
+}
+```
+
+:::caution{title="并非恒定时间实现"}
+`core.math.big_uint` 执行可变时间的教科书乘法和依赖分支的模幂运算。它适用于公钥验证和公开指数，不适用于涉及敏感指数的私钥签名或解密。
+:::
+
 ### `math.libm` {#math-libm}
 
 纯 Verum 标量数学库（`sin`、`cos`、`exp`、`log`、`pow` 等），完全基于上述位级原语实现，无 C 语言库依赖。`core.math.libm.atan` 和 `atan2` 在 `|x| = 1` 附近采用较短的多项式级数；如需范围缩减的 `atan`/`atan2` 请优先使用 `core.math.elementary`，如需正确舍入的结果请使用 `core.math.ieee754_deterministic`。
@@ -172,25 +217,21 @@ input   elementary atan       reference
 
 ### `math.constants` {#math-constants}
 
-*基于精化的语义别名*
+面向数学域的基础 binary64/binary32 常量与精化类型别名：
 
-| | |
-|---|---|
-| `const PI: Float` |  |
-| `const E: Float` |  |
-| `const TAU: Float` |  |
-| `const PHI: Float` |  |
-| `const SQRT2: Float` |  |
-| `const EPSILON: Float` |  |
-| `const INFINITY: Float` |  |
-| `const NAN: Float` |  |
-| `type NonNegative is Float { self >= 0.0 }` |  |
-| `type Positive` |  |
-| `is Float { self > 0.0 }` |  |
-| `type UnitInterval is Float { 0.0 <= self && self <= 1.0 }` |  |
-| `type Probability is UnitInterval` |  |
-| `type Angle` | 弧度 |
-| `is Float` |  |
+| 符号 | 定义 / 值 | 定义域或作用 |
+| --- | --- | --- |
+| `PI`、`TAU`、`E`、`PHI` | `Float` 常量 | 圆周率、自然底数与黄金比例常量（另有 `SQRT2`、`SQRT3`、`SQRT5`、`FRAC_1_SQRT2`、`FRAC_1_SQRT_PI`、`FRAC_2_SQRT_PI`、`LN2`、`LN10`、`LOG2_E`、`LOG10_E`、`LOG2_10`、`LOG10_2`、`FRAC_PI_2`..`FRAC_PI_8`、`FRAC_1_PI`、`FRAC_2_PI`） |
+| `EPSILON`、`INFINITY`、`NEG_INFINITY`、`NAN`、`MAX_FLOAT`、`MIN_POSITIVE`、`MIN_SUBNORMAL` | `Float` IEEE 754 常量 | Binary64 特殊值与极值（另有 `Float32` 对应的 `EPSILON_F32`、`MAX_F32`、`MIN_POSITIVE_F32`） |
+| `NonNegative` | `type NonNegative is Float{>= 0.0};` | `[0, ∞)` |
+| `Positive` | `type Positive is Float{> 0.0};` | `(0, ∞)` |
+| `UnitInterval` | `type UnitInterval is Float{it >= 0.0 && it <= 1.0};` | `[0, 1]` |
+| `MathProbability` / `Probability` | `type MathProbability is Float{it > 0.0 && it < 1.0};` | 开区间 `(0, 1)`（`Probability` 是 `MathProbability` 的别名） |
+| `ClosedProbability` | `type ClosedProbability is Float{it >= 0.0 && it <= 1.0};` | 闭区间 `[0, 1]` |
+| `Angle` | `type Angle is Float{it >= -PI && it < PI};` | 主值角 `[-π, π)`（弧度） |
+| `PositiveAngle` | `type PositiveAngle is Float{it >= 0.0 && it < TAU};` | 非负角 `[0, 2π)`（弧度） |
+| `Correlation` | `type Correlation is Float{it >= -1.0 && it <= 1.0};` | 相关系数 `[-1, 1]` |
+| `NatInt`、`PosInt`、`Dim` | `Int{>= 0}`、`Int{> 0}`、`USize{> 0}` | 非负整数、正整数与正矩阵维度 |
 
 ### `math.elementary` {#math-elementary}
 
@@ -359,41 +400,69 @@ assert(imaginary.get(0) == 2.0 && imaginary.get(1) == -2.0);
 
 ```verum
 // 微分
-forward_diff(f, x, h) -> Float
-backward_diff(f, x, h) -> Float
-central_diff(f, x, h) -> Float
+diff_forward(f, x, h) -> Float               // O(h)
+diff_backward(f, x, h) -> Float              // O(h)
+diff_central(f, x, h) -> Float               // O(h²)
+diff2_central(f, x, h) -> Float              // 二阶导数，O(h²)
+diff_central_5pt(f, x, h) -> Float           // 五点模板，O(h⁴)
+optimal_h(x) -> Float                        // cbrt(EPSILON) * max(|x|, 1.0)
+derivative(f, x) -> Float                    // 使用 optimal_h 的中心差分
+richardson(f, x, h, order: USize) -> Float   // order 取值 1..=10
+gradient(f, &x, h) -> Vector<Float>
+jacobian(f, &x, h) -> Matrix<Float>
+hessian(f, &x, h) -> Matrix<Float>
 
 // 积分
-trapezoid(f, a, b, n) -> Float
-simpson(f, a, b, n) -> Float
-romberg(f, a, b, tol) -> Float
-gauss_legendre(f, a, b, n) -> Float
+trapezoid(f, a, b, n: USize) -> Float
+simpson(f, a, b, n: USize) -> Float          // 要求正偶数 n
+simpson38(f, a, b, n: USize) -> Float        // 要求能被 3 整除的正整数 n
+romberg(f, a, b, max_iter: USize, tol: Float) -> Float
+gauss_legendre(f, a, b, n: USize) -> Float   // 2 点、3 点或 5 点（默认 5 点）
+adaptive_simpson(f, a, b, tol: Float, max_depth: USize) -> Float
 
-// 常微分方程 (ODE) 求解器
-euler(f, t0, y0, h, n) -> List<Float>
-heun(f, t0, y0, h, n) -> List<Float>
-midpoint(f, t0, y0, h, n) -> List<Float>
-rk4(f, t0, y0, h, n) -> List<Float>
-rk45(f, t0, y0, h_init, tol) -> List<(Float, Float)>   // 自适应
+// 常微分方程 (ODE) 求解器 —— 方程组 dy/dt = f(t, y)
+type ODESystem is fn(Float, &Vector<Float>) -> Vector<Float>;
+type ODESolution is List<(Float, Vector<Float>)>;
+
+euler(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+heun(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+midpoint(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+rk4(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+rk45(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, tol: Float) -> ODESolution
 
 // 求根
-bisection(f, a, b, tol) -> Maybe<Float>
-newton(f, df, x0, tol, max_iter) -> Maybe<Float>
-secant(f, x0, x1, tol, max_iter) -> Maybe<Float>
-brent(f, a, b, tol) -> Maybe<Float>
+type RootResult is
+    | Found(Float)
+    | NoConvergence(Float);                  // 携带最后一次近似值
+
+bisection(f, a, b, tol, max_iter: USize) -> RootResult
+newton_raphson(f, df, x0, tol, max_iter: USize) -> RootResult   // 显式导数 df
+newton(f, x0, tol, max_iter: USize) -> RootResult               // 无导数（中心差分）
+secant(f, x0, x1, tol, max_iter: USize) -> RootResult
+brent(f, a, b, tol, max_iter: USize) -> RootResult
 
 // 优化
-gradient_descent(f, grad, x0, lr, max_iter) -> Vector<Float>
-newton_optimize(f, grad, hess, x0, tol) -> Vector<Float>
-bfgs(f, grad, x0, tol, max_iter) -> Vector<Float>
+type OptimResult is {
+    x:          Vector<Float>,
+    f_val:      Float,
+    converged:  Bool,
+    iterations: USize,
+};
+
+gradient_descent(f, grad_f, x0, alpha, tol, max_iter: USize) -> OptimResult
+gradient_descent_bt(f, grad_f, x0, tol, max_iter: USize) -> OptimResult
+newton_optimize(f, grad_f, hess_f, x0, tol, max_iter: USize) -> OptimResult
+bfgs(f, grad_f, x0, tol, max_iter: USize) -> OptimResult
 ```
+
+请注意 `newton` 与 `newton_raphson` 的区别：`newton` 是无导数方法，使用 `optimal_h(x)` 通过中心差分近似 `f'(x)`；而 `newton_raphson` 接收解析导数 `df`。所有求根器均返回 `RootResult`（`Found(x)` 或 `NoConvergence(last)`），所有优化器均返回 `OptimResult`（包含最终点 `x`、目标函数值 `f_val`、收敛标志 `converged` 与迭代次数 `iterations`）。
 
 ### 随机采样（`core.random.deterministic`） {#mathrandom}
 
-确定性伪随机数生成器与分布位于顶层 `core.random.deterministic` 模块中（向量采样辅助函数位于 `core.math.random_vec`）。
+确定性伪随机数生成器以及标量/列表分布位于 `core.random.deterministic`（Ring 1.5）。返回或借用 `core.math.linalg.Vector<Float>` 的向量值采样器则单独位于 `core.math.random_vec`（Ring 3，详见下文）。
 
 ```verum
-type RandomKey is UInt64;
+type RandomKey is { high: UInt64, low: UInt64 };
 
 // 原始生成器 —— 仅输出位流，无其他功能。
 type XorShift128 is { ... };          type PCG is { ... };
@@ -404,7 +473,7 @@ gen.next_u64() -> UInt64      gen.next_bounded(bound) -> UInt64
 gen.next_f64() -> Float       gen.next_f32() -> Float32
 gen.next_bool() -> Bool
 
-// 采样 —— `Rng` 是持有密钥（key）的记录类型，并拥有各种分布方法。
+// 采样 —— `Rng` 是持有密钥（key）的记录类型，并拥有有状态分布方法。
 // 上述原始生成器不具备这些方法。
 type Rng is { key: RandomKey };
 Rng.new(seed: UInt64) -> Rng            Rng.from_key(key) -> Rng
@@ -444,18 +513,26 @@ advances=true in_range=true
 shuffle len=8 sum=36
 ```
 
-:::note{title="生成器与分布 API"}
+:::note{title="core.random.deterministic 中接受密钥的标量与列表采样器"}
+`Rng` 是围绕 `RandomKey`（`{ high: UInt64, low: UInt64 }`）的有状态包装器，而 `XorShift128` 和 `PCG` 等原始生成器是独立的类型。`core.random.deterministic` 中接受密钥的无状态自由函数包括 `uniform_01`、`uniform`、`uniform_int`、`uniform_int_range`、`normal_01`、`normal`、`truncated_normal`、`exponential`、`bernoulli`、`bernoulli_vec`（返回 `List<Bool>`）、`geometric`、`poisson`、`gamma_sample`、`beta_sample`、`chi_squared`、`student_t`、`cauchy`、`permutation`、`shuffle_vec`、`choice`、`choice_with_replacement` 与 `choice_without_replacement`。
 
-`Rng` 是一个记录类型。诸如 `XorShift128` 等原始生成器属于独立的类型。`shuffle_vec`、`choice`、`truncated_normal`、`poisson`、`gamma`、`beta`、`chi_squared`、`student_t` 和 `categorical` 是 `core/random/deterministic.vr` 中接受密钥的自由函数：
-
-```verum
-core.random.deterministic.choice(key, &xs) -> T
-core.random.deterministic.shuffle_vec(key, &mut xs)
-```
-
-这些自由函数直接接受 `RandomKey`；完整签名请参阅 `core/random/deterministic.vr`。上方的 `Rng.shuffle` 为有状态的方法形式。
-
+`Vector<Float>` 采样器 —— 包括 `categorical`、`categorical_logits`、`multinomial` 与 `*_vec` 向量生成器 —— 位于 `core.math.random_vec`，而非 `core.random.deterministic`。
 :::
+
+### 向量采样器（`core.math.random_vec`，Ring 3） {#vector-samplers-core-math-randomvec-ring-3}
+
+`core.math.random_vec` 桥接了 `core.random.deterministic.RandomKey`（Ring 1.5）与 `core.math.linalg.Vector<Float>`（Ring 2），因此它被置于 **Ring 3（`runtime`）** 中以保持严格向下的环依赖关系。每个函数都会通过 `key.split_n(...)` 将传入的 `RandomKey` 拆分为互不相关的逐元素子密钥。
+
+| 函数 | 签名 | 语义 |
+| --- | --- | --- |
+| `uniform_vec` | `fn(key: RandomKey, n: USize) -> Vector<Float>` | 在 `[0.0, 1.0)` 内采样 `n` 个独立值 |
+| `uniform_range_vec` | `fn(key: RandomKey, n: USize, low: Float, high: Float) -> Vector<Float>` | 在 `[low, high)` 内采样 `n` 个独立值 |
+| `normal_vec` | `fn(key: RandomKey, n: USize) -> Vector<Float>` | 采样 `n` 个标准正态分布值 `N(0, 1)` |
+| `normal_vec_params` | `fn(key: RandomKey, n: USize, mean: Float, std: Float) -> Vector<Float>` | 采样 `n` 个正态分布值 `N(mean, std²)` |
+| `exponential_vec` | `fn(key: RandomKey, n: USize, rate: Float) -> Vector<Float>` | 以速率 `rate` 采样 `n` 个指数分布值 |
+| `categorical` | `fn(key: RandomKey, probs: &Vector<Float>) -> USize` | 根据归一化概率在 `0..probs.len()` 中采样一个类别索引 |
+| `categorical_logits` | `fn(key: RandomKey, logits: &Vector<Float>) -> USize` | 从未归一化的对数概率进行数值稳定的 Gumbel-max 采样 |
+| `multinomial` | `fn(key: RandomKey, probs: &Vector<Float>, n: USize) -> Vector<Float>` | 进行 `n` 次独立类别采样并返回各类别的计数 |
 
 ---
 
@@ -926,22 +1003,73 @@ RAGPipeline.new(embedder, generator, vector_store)
 
 验证系统和 `theory_interop` 所使用的接口、可执行模型及显式数学假设。支持程度因分支而异：声明式协议、布尔律检查和内核验证的证明分别提供不同级别的保证。
 
-- **`algebra/`** — 群、环、域、格、模。
-- **`graph.dijkstra`** 计算带非负边权的有向图中从单个顶点出发的最小权重。返回的 `Map` 为起始顶点分配零（即使该顶点不在图中），并省略其他不可达顶点。平行边和零权边参与相同的路径计算。解释器在 `AdjacencyList` 上运行该算法。在 macOS 上，原生编译会在解析最小距离扫描中的整数范围迭代器时停止。
-- **`category/`** — 范畴、函子、自然变换、伴随、单子、极限、余极限。
-- **`topology/`** — 点集拓扑、流形、同调。
-- **`analysis/`** — 实分析、泛函分析、测度论。
-- **`logic/`** — 命题即类型（propositions-as-types）、证明项、可判定性。
-- **`hott/`** — 立方 HoTT：`I`、`HottPath`、`refl`、`transport`、`hcomp`、`Equiv`、`IsContr`、`IsProp`、`ua`、`funext`、`S1`、`Susp`、`Trunc`、`Quotient`。商提供程序 `Q` 使用实现 `QuotientRelation<A>` 的关系 `R`。对于有序对 `(a, b)`，`R.at(a, b)` 给出其证据的类型。给定该类型的见证，`Q.relate(a, b, witness)` 返回从 `Q.class(a)` 到 `Q.class(b)` 的路径。
-- **`cubical/`** — 区间运算、`Face`、`comp`、`Glue`。
-- **`simplicial/`** — `SimplicialSet`、`KanComplex`、`InfinityGroupoid`。
-- **`infinity_category/`** — `QuasiCategory`、`InfinityFunctor`、`MappingSpace`。
-- **`infinity_topos/`** — `Sieve`、`GrothendieckTopology`、`InfPresheaf`、`InfSheaf`、`InfinityTopos`、`GeometricMorphism`、`DescentObstruction`。
-- **`kan_extension/`** — `InfLeftKanExtension`、`InfRightKanExtension`、`PointwiseKanExtension`。
-- **`fibration/`** — `GrothendieckFibration`、`CartesianMorphism`。
-- **`model_category/`** — `QuillenModelStructure`、`WeakEquivalence`。
-- **`operad/`** — operad、`E_n` operad、∞-operad。
-- **`number_theory/`** — Peano 自然数、素数、模算术。
+- **`algebra`** — 群、环、域、格、模。
+- **`graph`** — 范畴/单纯/谱图结构。`graph.dijkstra` 计算带非负边权的有向图中从单个顶点出发的最小权重。返回的 `Map` 为起始顶点分配零（即使该顶点不在图中），并省略其他不可达顶点。平行边和零权边参与相同的路径计算。解释器在 `AdjacencyList` 上运行该算法。在 macOS 上，原生编译会在解析最小距离扫描中的整数范围迭代器时停止。
+- **`category`** — 范畴、函子、自然变换、伴随、单子、极限、余极限。
+- **`topology`** — 点集拓扑、流形、同调。
+- **`analysis`**（及 `analysis_axioms`）— 实分析、泛函分析、测度论。
+- **`logic`** — 命题即类型（propositions-as-types）、证明项、可判定性。
+- **`hott`** — 立方 HoTT：`I`、`HottPath`、`refl`、`transport`、`hcomp`、`Equiv`、`IsContr`、`IsProp`、`ua`、`funext`、`S1`、`Susp`、`Trunc`、`Quotient`，以及具体的 `PathInt` 载体（`refl_int`、`path_trans`、`path_inv`、`path_is_refl`）。商提供程序 `Q` 使用实现 `QuotientRelation<A>` 的关系 `R`。对于有序对 `(a, b)`，`R.at(a, b)` 给出其证据的类型。给定该类型的见证，`Q.relate(a, b, witness)` 返回从 `Q.class(a)` 到 `Q.class(b)` 的路径。
+- **`hott_theorems`** — 已证明的 HoTT 传输（transport）、路径广群、`ap` 与具体 `PathInt` 定理（见下文）。
+- **`cubical`** — 区间运算、`Face`、`comp`、`Glue`。
+- **`simplicial`** — `SimplicialSet`、`KanComplex`、`InfinityGroupoid`。
+- **`infinity_category`** — `QuasiCategory`、`InfinityFunctor`、`MappingSpace`。
+- **`infinity_topos`** — `Sieve`、`GrothendieckTopology`、`InfPresheaf`、`InfSheaf`、`InfinityTopos`、`GeometricMorphism`、`DescentObstruction`。
+- **`kan_extension`** — `InfLeftKanExtension`、`InfRightKanExtension`、`PointwiseKanExtension`。
+- **`fibration`** — `GrothendieckFibration`、`CartesianMorphism`。
+- **`model_category`** — `QuillenModelStructure`、`WeakEquivalenceClass`、`CofibrationClass`、`FibrationClass`、`TrivialCofibration`、`TrivialFibration`、`CofibrantObject`、`FibrantObject`、`ModelHomotopyCategory`、`QuillenAdjunction`、`QuillenEquivalence`。
+- **`operad`** — operad、`E_n` operad、∞-operad。
+- **`number_theory`**（及 `number_theory_axioms`）— Peano 自然数、素数、整除性、模算术。
+- **`coding`** — 二元 `[7, 4, 3]` Hamming 码与 Fano 平面 `PG(2, 2)`（见下文）。
+
+### 同伦类型论定理（`core.math.hott_theorems`） {#homotopy-type-theory-theorems-core-math-hotttheorems}
+
+`core.math.hott_theorems` 在不使用任何 `axiom` 声明的前提下，基于 `core.math.hott` 中的原语证明了传输（transport）、路径广群、函子性与整数路径性质：
+
+| 分组 | 消解策略 | 已证明定理 |
+| --- | --- | --- |
+| 传输引理（`@verify(formal)`） | `proof by cubical` | `transport_concat`、`transport_refl`、`transport_const` |
+| 类型的广群结构（`@verify(formal)`） | `proof by cubical` | `path_left_identity`、`path_right_identity`、`path_left_inverse`、`path_right_inverse`、`path_assoc`、`path_sym_sym` |
+| `ap` 的函子性（`@verify(formal)`） | `proof by cubical` | `ap_concat`、`ap_sym`、`ap_id`、`ap_compose` |
+| 具体 `PathInt` 与相等定律 | `proof by auto` | `path_refl_endpoints_equal`、`path_refl_source_is_base`、`path_refl_target_is_base`、`refl_paths_are_refl`、`path_inv_source_is_target`、`path_inv_target_is_source`、`path_inv_inv_source`、`path_inv_inv_target`、`path_trans_source_is_left_source`、`path_trans_target_is_right_target`、`path_trans_refl_right_target`、`path_trans_refl_left_source`、`path_eq_symmetric`、`path_eq_transitive`、`path_eq_congruence_succ`、`succ_injective`、`zero_neq_succ` |
+
+### 代数编码（`core.math.coding`） {#algebraic-coding-core-math-coding}
+
+`core.math.coding` 使用纯位算术实现了 `F_2` 上的完备 `[7, 4, 3]` 二元 Hamming 码，以及其重量为 3 的层级 —— 包含七条线的 Fano 平面 `PG(2, 2)`。码字为 `Int` 位掩码，其中坐标 `j ∈ 1..=7` 对应比特 `j - 1`，校验矩阵 `H` 的第 `j` 列为 `binary(j)`，因此坐标 `j` 处单比特错误的伴随式（syndrome）恰好等于 `j`。
+
+| 条目 | 签名 / 值 | 语义 |
+| --- | --- | --- |
+| `HAMMING7_H1`、`HAMMING7_H2`、`HAMMING7_H3` | `0b1010101`、`0b1100110`、`0b1111000` | `[7, 4]` Hamming 码的校验矩阵行掩码 |
+| `hamming_weight` | `fn(w: Int{>= 0}) -> Int` | 无循环 SWAR 置位计数（`result >= 0`） |
+| `word_parity` | `fn(w: Int{>= 0}) -> Int` | 码重模 2（`0` 或 `1`） |
+| `hamming_syndrome` | `fn(w: Int{>= 0, < 128}) -> Int` | 对合法码字返回 `0`，或返回唯一最近单比特错误的坐标 `1..=7` |
+| `hamming_is_codeword` | `fn(w: Int{>= 0, < 128}) -> Bool` | 当且仅当 `hamming_syndrome(w) == 0` 时为 `true` |
+| `hamming_correct` | `fn(w: Int{>= 0, < 128}) -> Int` | 纠正任意单比特错误（对合法码字为恒等映射） |
+| `hamming_encode` | `fn(data: Int{>= 0, < 16}) -> Int` | 系统编码器，将 `d0..d3` 置于坐标 `3, 5, 6, 7`，校验位置于 `1, 2, 4` |
+| `hamming_decode_data` | `fn(w: Int{>= 0, < 128}) -> Int` | 从码字中提取 4 位数据半字节（`0..15`） |
+| `hamming_codewords` | `fn() -> List<Int>` | 按升序排列的全部 16 个码字 |
+| `fano_lines` | `fn() -> List<Int>` | `PG(2, 2)` 的七条 Fano 线（以 7 位、重量为 3 的码字掩码表示） |
+| `fano_lines_points` | `fn() -> List<List<Int>>` | 以 `{0..6}` 的三点子集 `{p, (p + 1) % 7, (p + 3) % 7}` 表示的七条 Fano 线 |
+
+`core.math.coding` 中已证明的定理（`proof by auto`）：`hamming7_perfect_tiling`（围绕 16 个码字的半径为 1 的球体唯一地铺满全部 128 个 7 位字）与 `hamming7_weight_census`（精确重量分布 `1, 0, 0, 7, 7, 0, 0, 1`）。
+
+```verum
+mount core.math.coding.{
+    hamming_correct,
+    hamming_decode_data,
+    hamming_encode,
+    hamming_syndrome,
+};
+
+fn hamming_roundtrip() {
+    let cw = hamming_encode(0b1011);
+    let flipped = cw ^ (1 << 4);            // 翻转第 5 个坐标
+    assert_eq(hamming_syndrome(flipped), 5);
+    let repaired = hamming_correct(flipped);
+    assert_eq(repaired, cw);
+    assert_eq(hamming_decode_data(repaired), 0b1011);
+}
+```
 
 ### 范畴模型与律证据 {#categorical-models-and-law-evidence}
 
@@ -974,16 +1102,16 @@ RAGPipeline.new(embedder, generator, vector_store)
 
 顶层 `core.math` 模块从 `core.math.algebra` 重新导出 `OrthomodularLattice`，从 `core.math.analysis` 重新导出 `MeasurableSpace`，从 `core.math.category` 重新导出 `SymmetricMonoidalCategory`。
 
-- **`quantum_logic/`** — `EpistemicHilbertSpace`、测度、对易子（commutator）。
-- **`giry/`** — `ProbabilityMeasure`、Giry 单子、`LlmOracle`。
+- **`quantum_logic`** — `EpistemicHilbertSpace`、测度、对易子（commutator）。
+- **`giry`** — `ProbabilityMeasure`、Giry 单子、`LlmOracle`。
   使用 `FunctorProposal.new(name, log_prob)` 按词表顺序提供分数。神谕器（oracle）的 `softmax_probs(&proposals)` 按相同顺序为每个提议返回一个概率。在温度为 2 时，分数 `2 * ln(3)`、0 和负无穷分别产生概率 0.75、0.25 和 0。负无穷会屏蔽对应提议。空列表产生空列表。非空列表必须包含至少一个有限分数。该方法拒绝 NaN 和正无穷，且神谕器要求正的有限温度。
-- **`epistemic/`** — 有限断言图与状态覆盖。
+- **`epistemic`** — 有限断言图与状态覆盖。
   `Theory.is_covered_by(&witnesses)` 接受一个从断言 ID 到 `EpistemicStatus` 的映射列表。每个目标断言必须在至少一个映射中出现且处于其目标状态或更高级别的状态。不同的映射可以见证不同的断言。空目标可由空族覆盖。已撤回的目标断言仍需在其自身 ID 下提供见证。
   [理论与状态声明](https://github.com/verum-lang/verum/blob/main/core/math/epistemic.vr)
 
-- **`cohesive/`** — 凝聚结构（cohesive structure）：Π ⊣ Disc ⊣ Γ ⊣ coDisc。
+- **`cohesive`** — 凝聚结构（cohesive structure）：Π ⊣ Disc ⊣ Γ ⊣ coDisc。
 - **`day_convolution`** — 有限 Day 卷积、Yoneda 单位元与 `CognitiveExtension`。
-- **`sdg/`** — 综合微分几何（synthetic differential geometry）：`D`、`TangentBundle`、`DifferentialForm`、`Connection`。
+- **`sdg`** — 综合微分几何（synthetic differential geometry）：`D`、`TangentBundle`、`JetBundle`、`DifferentialForm`、`DeRhamComplex`、`SdgConnection`（`flat_connection`、`curvature`、`parallel_transport`）以及模态包装器 `ImModality` / `RhModality`。
 
 #### 期望与相对熵 {#expectations-and-relative-entropy}
 
@@ -1019,11 +1147,11 @@ Dirac 测度在其所在点处对可观测量求值。使用 `giry_unit(referenc
 
 ### 杂项 {#miscellaneous}
 
-- **`complex/`** — 复数。
-- **`category_finite/`** — 有限范畴表示：对象、态射、恒等表与复合表。
-- **`bitvec/`** — 用于密码学的位向量。
-- **`observational/`** — 观察类型论（observational type theory）。
-- **`examples/`** — 涵盖代数与拓扑层的完整示例。
+- **`complex`** — 复数（`Complex<T>`）。
+- **`category_finite`** — 有限范畴表示：对象、态射、恒等表与复合表。
+- **`bitvec`** — 面向经验证硬件与密码学的定长位向量。
+- **`observational`** — 观察类型论（`OttType`、`OttValue`、`OttEqResult`）。
+- **`examples`** — 涵盖代数、范畴、单纯与拓扑层的参考实现示例。
 - **`internal`** — `core.math.bytecode.FunctionBody` 生成用于标量运算、位计数和读取张量元数据的无分支 VBC。`core.math.mlir.MLIRBuilder` 生成标量运算的 MLIR。`emit` 推断结果类型，`emit_typed` 检查结果类型是否与指定类型一致。两个构建器都会在追加指令前检查操作数的类型及其是否属于当前构建器。`finish` 返回字节序列或模块文本，不执行生成的代码。
 
   在 `core.math.internal` 中，`ffi_symbol` 从传入的 `FFIExport` 条目中查找库名和符号名都完全匹配的项。没有匹配项或存在多个匹配项时，函数返回错误。`ffi_call_raw` 在调用已注册的适配器之前检查参数个数。适配器接收零到三个 `USize` 参数，并返回一个 `USize` 值。查找时不会加载库，也不会将整数当作函数地址。
@@ -1032,20 +1160,58 @@ Dirac 测度在其所在点处对可观测量求值。使用 `giry_unit(referenc
 
   `Value.from_int(n)` 返回 `IntegerValue`。有符号 48 位整数范围内的值可以直接存入一个 VBC 字中。超出该范围的值存储在 `IntegerValue` 拥有的 `I64` 中。`to_int()` 可还原原始整数。虚拟机表中的索引不能用作内联字。
 
-- **`simple/` / `advanced/`** — 便捷 API / 细粒度 API。
+- **`simple` / `advanced`** — 便捷 API / 细粒度 API。
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)` 借用现有 `List<Byte>` 的一段范围。当该范围位于已初始化列表内且其字节占据连续地址时，返回 `Maybe.Some(workspace)`。空范围有效。越界位置以及由字长大小字节槽构成的非空跨度返回 `Maybe.None`。该工作区使用所提供的主机可寻址存储。
 
   `workspace.alloc(size, alignment)` 返回长度恰好为 `size` 字节的可变切片。对齐量必须是 2 的正整数次幂，且在实际存储地址（包括子切片的起始位置）处测量。空间不足和无效对齐会返回 `Maybe.None` 并保留游标位置。零字节请求可能会消耗对齐填充。没有字节地址的空存储支持对齐量 1。`capacity()` 报告原始长度，`used()` 包含填充字节，`remaining()` 报告仍可用的空间。在返回切片的最后一次使用之后，`reset()` 会使整个缓冲区重新可用并保留其内容。
 
   若要执行连续预留，请将工作区传递给接受 `&mut Workspace` 的函数。在从 `Maybe.Some` 提取的局部工作区上直接执行第二次 `alloc`，即使在第一个切片最后一次使用之后，仍可能会报告 `E312`。
-- **`tactics/`** — 用于证明自动化的策略（tactic）库。
+- **`tactics`** — 用于证明自动化的策略（tactic）库。
 
 ---
 
-## 交叉引用 {#cross-references}
+## 基础与框架包 {#foundational-and-framework-packages}
+
+除科学计算和纯数学层外，`core.math` 还包含四个子目录及一组顶层 MSFS 与 Diakrisis 模块，用于支撑形式化元分类、证明边界审计以及跨框架互操作。
+
+:::info{title="区分已证明定理与 @framework 公理"}
+该分支中的模块结合了两种截然不同的声明：
+
+- **已证明的 `theorem` 声明**由 Verum 验证栈（`proof by auto`、`proof by cubical` 等）消解，除其显式引用的符号外不引入任何新的外部假设。
+- **`@framework(<corpus>, "<citation>")` `axiom` 声明**是显式的信任边界公设，引用外部数学文献中的结论。每个对 `@framework` 公理的传递依赖都会记录在证明证书中，并可通过 `verum audit --framework-axioms` 枚举。
+:::
+
+### `core/math/` 下的子目录 {#subdirectories-under-core-math}
+
+| 子目录 | 环层级 | 内容 | 已证明定理 vs `@framework` 公理 |
+| --- | --- | --- | --- |
+| `frameworks/` | Ring 5（`frameworks.msfs.key_symbols` 位于 Ring 2） | 外部引文包：`lurie_htt`、`schreiber_dcct`、`connes_reconstruction`、`petz_classification`、`arnold_catastrophe`、`baez_dolan`、`diakrisis`（元分类器）、`diakrisis_biadjunction`、`diakrisis_stack_model`、`diakrisis_extensions`、`diakrisis_acts`；嵌套子目录 `owl2_fs/`（涵盖 `types`、`count`、`object_property`、`data_range`、`class_expr`、`class_axiom`、`object_property_axiom`、`data_property_axiom`、`datatype_definition`、`key`、`assertion` 的 W3C OWL 2 直接语义）、`msfs/`（`baseline`、`key_symbols`、`self_containment`、`strcat`、`axis_surface`）、`bounded_arithmetic/`（`v_0`、`v_1`、`s_2_1`、`v_np`、`v_ph`、`i_delta_0`）；以及运行时目录 `registry`（`FrameworkClass`、`FrameworkRecord`、`FrameworkRegistry`、`populate_canonical_standard`、`populate_diakrisis_extensions`、`populate_msfs_catalogue`、`populate_bounded_arithmetic_family`、`populate_full_canonical`、`registry_meta_classifier_unique`）。 | 几乎全部为 `@framework` 公理，并配套纯运行时注册表辅助函数（`registry.vr`）。 |
+| `foundations/` | Ring 5 | `self_recognition` —— Verum 内核规则的参数化见证镜像（`k_refine_depth_strict_comprehension`、`k_univ_predicative_hierarchy`、`k_pos_strict_positivity_blocks_berardi`、`k_norm_strong_normalisation_under_prop_axioms`、`k_fwax_prop_only_admission`、`k_adj_unit_identity`、`k_adj_counit_identity`、`ladder_nu_strict_monotonicity`、`articulation_hygiene_no_overlap`）。 | 仅包含 `@framework(diakrisis, ...)` 公理（无已证明的 `theorem` 声明）。 |
+| `rich_s/` | Ring 2 | 合理丰富元理论（Reasonable Rich-Metatheory）`(R1)`–`(R5)` 载体（`conditions`：`RichS`、`RobinsonQInterpretation`、`ModelInU2`、`GodelCoding`、`AccessibilityWitness`、`LambekScottAdjunction`）、典型成员（`examples`：ZFC、NBG、MLTT、CIC、HoTT、Cubical HoTT、linear+!、Eff、Lurie ∞-topos、cohesive、NCG、motivic）以及独立性反例见证（`non_examples`）。 | 仅包含 `@framework(msfs, ...)` 公理。 |
+| `s_definable/` | Ring 2 | S-可定义结构类 `S_S`（`class_s_s`：`SSMembership`、`RefinedSSMembership`）、引理 3.4 公理与载体（`axioms`、`lemma_3_4`：`FormallySDefinable`）以及 `theorems`。 | 混合：`class_s_s`、`axioms` 和 `lemma_3_4` 声明 `@framework(msfs, ...)` 公理；`theorems.vr` 包含已证明定理（`msfs_ss_local_implies_global`、`msfs_ss_either_flag_implies_global`、`msfs_refined_ss_depth_nonneg`）。 |
+
+### 顶层 Diakrisis 与 MSFS 模块 {#top-level-diakrisis-and-msfs-modules}
+
+| 模块 | 环层级 | 关键类型与可执行载体 | 已证明 `theorem` vs `@framework` `axiom` 边界 |
+| --- | --- | --- | --- |
+| `core.math.strata` | Ring 2 | `MathObject`、`Stratum`（`L_Fnd`、`L_Cls`、`L_Cls_top`、`L_Abs`）、`math_stratum_tag`、构造性见证（`StratumDefinabilityWitness`、`StratumMembershipWitness`、`StratumExclusionWitness`、`EmptyStratumRefutation`、`NonCollapseWitness`、`StrictInclusionWitness`、`ConcreteStrictInclusionWitness`、`infty_cosmoi_no_max1_witness`、`strata_non_vacuity_witness`） | 仅包含 `@framework(msfs, ...)` 公理（命题 2.2 / 2.3 与 `L_Abs = ∅` 反驳） |
+| `core.math.stack_model` | Ring 3 | `Universe`、`universe_as_text`、`universe_eq`、`universe_lt`、`StackArticulation` | 仅包含 `@framework(diakrisis, ...)` 公理（宇宙上升 `κ_1 → κ_2`、Drake 反射、不可表示性、紧 2-不可达基数界限） |
+| `core.math.meta_cls` 与 `core.math.meta_cls_theorems` | Ring 2 | `MetaClsWitness`、`MetaClsTopWitness`、`CanonicalMaxClassifierWitness`、`CanonicalPhiFWitness`、`EssentialSurjectivityPhiFWitness`、`FullFaithfulPhiFWitness`、`WhiteheadLiftWitness`、`MetaCategoricityWitness`、`StructuralMultiplicityWitness` | 分离：`meta_cls.vr` 声明 `@framework(msfs, ...)` 步骤公理；`meta_cls_theorems.vr` 在这些见证上将 `msfs_theorem_9_3_meta_categoricity_full`、`msfs_theorem_9_4_structural_multiplicity_full` 与 `msfs_theorem_9_6_meta_classification_stabilization_full` 证明为 `theorem` |
+| `core.math.syn_mod_axioms` 与 `core.math.syn_mod` | Ring 2 | `Syn(F)` / `Mod(F)` 范畴载体与可及性桥接 | 分离：`syn_mod_axioms.vr` 声明 `@framework(msfs, ...)` 公理；`syn_mod.vr` 将 `msfs_definition_3_3_o2_via_accessibility` 与 `syn_mod_lemma_3_4_steps_2_3` 证明为 `theorem` |
+| `core.math.absolute_layer` | Ring 2 | `FSWitness`、`Pi4Witness`、`Pi3MaxWitness`、`RefinedLAbsWitness`、`sample_fs_non_vacuity_witness` | 仅包含 `@framework(msfs, ...)` 公理（定义 4.4 与 AFN-T 步骤桥接） |
+| `core.math.dual_absolute_layer` 与 `core.math.dual_absolute_layer_theorems` | Ring 2 | `DualConditionFS`、`DualConditionPi4`、`DualConditionPi3Max`、`DualLAbsCandidate`、`AcOcMoritaDualityWitness` 与见证步骤协议 | 分离：`dual_absolute_layer.vr` 声明 `@framework(msfs, ...)` 公理；`dual_absolute_layer_theorems.vr` 将 `msfs_theorem_10_4_ac_oc_morita_duality_full` 证明为 `theorem` |
+| `core.math.diakrisis_primitive` | Ring 2 | `DiakrisisPrimitive`、`RefinedDiakrisisPrimitive`、`CanonicalDiakrisisPrimitive`、`canonical_diakrisis_primitive`、`canonical_refined_diakrisis_primitive` | 已证明 `theorem`（`diakrisis_refined_t_alpha_rank_nonneg`）；零 `axiom` 声明 |
+| `core.math.open_question` | Ring 2 | `OpenQuestionStatus`（`OqClosed`、`OqOpen`、`OqClosedByLP`）、`OpenQuestion`、`ConcreteOpenQuestion`、`open_question_is_closed_status`、`open_question_is_open_status`、`msfs_open_question_q1`..`q5`、`msfs_open_questions_registry` | 已证明 `theorem`（`open_question_status_dichotomy`）；零 `axiom` 声明 |
+
+---
+
+## 另请参阅 {#see-also}
 
 - **[simd](/zh/docs/stdlib/simd)** — `math.tensor` 在底层使用的 SIMD 向量。
 - **[intrinsics](/zh/docs/stdlib/intrinsics)** — 原始 CPU/GPU 原语。
-- **[theory_interop](/zh/docs/stdlib/theory-interop)** — 理论注册表 + 翻译 + 相干性审计；使用 `math.infinity_topos` + `math.kan_extension`。
+- **[theory_interop](/zh/docs/stdlib/theory-interop)** — 理论注册表、翻译、相干性审计以及使用 `math.infinity_topos`、`math.kan_extension` 和 `math.giry` 的 MSFS 坐标。
+- **[action](/zh/docs/stdlib/action)** — 与 `core.math` 配对的 DC 侧演绎（enactment）与 Kleisli 单子目录。
+- **[architecture](/zh/docs/stdlib/architecture)** — `@arch_module` 基础与 MSFS 层级注解。
 - **[proof](/zh/docs/stdlib/proof)** — 用于验证数学模块义务的证明证书。
-- **[验证 → 立方与 HoTT](/zh/docs/verification/cubical-hott)** — `math.hott` 所编码的路径类型。
+- **[验证 → 立方与 HoTT](/zh/docs/verification/cubical-hott)** — 由 `math.hott` 与 `math.hott_theorems` 建模的立方路径类型。
+- **[验证 → 框架公理](/zh/docs/verification/framework-axioms)** — 审计 `core.math.frameworks` 中的 `@framework` 公设。

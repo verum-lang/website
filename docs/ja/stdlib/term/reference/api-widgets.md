@@ -4,8 +4,10 @@ title: "API リファレンス — ウィジェット"
 description: "`core.term.widget` に含まれる全ウィジェットの完全なシグネチャリファレンス。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "58b22415755c04bd"
+canonicalSha256: "8ae62d343819edb5"
 slug: "/ja/docs/stdlib/term/reference/api-widgets"
+status: unverified
+status_detail: "全 19 種類の組み込みウィジェットは core.term.widget に実装されています。INVENTORY.md では core-tests/term/widget/ 配下のウィジェットテストスイートは現在未検証となっています。"
 ---
 
 # API リファレンス — ウィジェット {#api-reference-widgets}

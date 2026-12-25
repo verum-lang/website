@@ -1,33 +1,52 @@
 ---
 sidebar_position: 24
 title: search
-description: "Побудова типізованих пошукових запитів, обробка результатів і підключення індексу до HTTP-адаптера Meilisearch."
+description: "Незалежний від бекенда протокол повнотекстового й фасетного пошуку (SearchIndex), типізована алгебра запитів/фільтрів та REST-адаптер Meilisearch v1."
 status: unverified
 locale: "uk"
 canonicalId: "stdlib/search"
-canonicalSha256: "6b8bd9e7a66b3623"
+canonicalSha256: "55a1776e21841325"
 slug: "/uk/docs/stdlib/search"
 ---
 
-# `core.search` {#core-search}
+# `core.search` — Повнотекстовий та фасетний пошук {#core-search-full-text-and-faceted-search}
 
-`SearchIndex` представляє один індекс. Код застосунку передає `SearchQuery` та отримує `SearchResults`. Адаптер реалізує той самий протокол поверх пошукового сервісу. Стандартна бібліотека надає адаптер Meilisearch на базі переданого викликачем `HttpClient`.
+`core.search` визначає незалежну від бекенда абстракцію пошуку на **Кільці 5 (domain)**. Код застосунку програмується проти протоколу `SearchIndex` із використанням типізованих значень `SearchQuery`, `SearchFilter` і `SearchResults`, а конкретний адаптер бекенда — наразі `MeiliClient<C>` у `core.search.meilisearch` поверх будь-якого наданого викликачем `core.net.http.HttpClient` — обирається під час конструювання.
 
-## Модель документа {#document-model}
+Підключайте типи протоколу та конструктори з кореня (`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`), а адаптер Meilisearch — з `core.search.meilisearch`.
 
-`Document` має два публічні поля. Його `id: Text` ідентифікує документ під час додавання/оновлення (upsert) та видалення. Його `fields: JsonValue` містить корисне навантаження. Для документа Meilisearch використовуйте JSON-об'єкт.
-
-## Модель запиту {#query-model}
-
-Наведені нижче функції будують запит і читають перший результат. Застосунки та адаптери можуть конструювати запит, зіставляти корисне навантаження фільтрів і читати результати через межі модулів.
+## Швидкий старт {#quick-start}
 
 ```verum
-mount core.encoding.json.JsonValue;
-mount core.search.types.{SearchFilter, SearchQuery, SearchResults, SortDirection, SortSpec};
+mount core.encoding.json.{JsonMap, JsonValue, json_object, json_string, json_bool};
+mount core.search.{
+    Document, SearchError, SearchFilter, SearchIndex, SearchQuery,
+    SearchResults, SortDirection, SortSpec, index_config_default,
+};
+mount core.search.meilisearch.{MeiliClient, meili_client, meili_config};
+mount core.net.http.HttpClient;
 
-fn release_query() -> SearchQuery {
-    SearchQuery {
-        q: "compiler",
+async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, SearchError> {
+    let cfg = meili_config("http://127.0.0.1:7700", "master-key", "packages");
+    let index: MeiliClient<C> = meili_client(cfg, http);
+
+    // Налаштування фільтрованих і сортованих атрибутів перед запитом.
+    let mut settings = index_config_default("id");
+    settings.filterable_attributes = ["stable", "language"];
+    settings.sortable_attributes = ["downloads"];
+    index.configure(&settings).await?;
+
+    // Додавання або оновлення документа (для Meilisearch fields має бути JSON-об'єктом).
+    let mut fields = JsonMap.new();
+    fields.insert("name", json_string("verum-http"));
+    fields.insert("language", json_string("verum"));
+    fields.insert("stable", json_bool(true));
+    let docs: List<Document> = [Document { id: "pkg-1", fields: json_object(fields) }];
+    index.upsert_documents(&docs).await?;
+
+    // Виконання фільтрованого, сортованого, фасетного запиту.
+    let query = SearchQuery {
+        q: "http",
         filter: Maybe.Some(SearchFilter.Eq { field: "stable", value: JsonValue.JsonBool(true) }),
         sort: [SortSpec { field: "downloads", direction: SortDirection.Desc }],
         facets: ["language"],
@@ -35,52 +54,165 @@ fn release_query() -> SearchQuery {
         offset: 0,
         fields: ["id", "name"],
         highlight: ["name"],
-    }
-}
-
-fn first_hit_id(results: &SearchResults) -> Maybe<Text> {
-    if results.hits.is_empty() { return Maybe.None; }
-    Maybe.Some(results.hits[0].id.clone())
+    };
+    index.search(&query).await
 }
 ```
 
-Порожній рядок запиту відповідає всім документам. `search_query_match_all(limit, offset)` створює такий запит із порожніми налаштуваннями фільтра, сортування та проєкції. Розмір сторінки лежить у діапазоні від 1 до 1000 включно. Зсув `offset` — невід'ємне ціле число. Адаптер кодує обидва значення як цілі числа JSON.
+## Структура модулів {#module-layout}
 
-| Поле запиту | Використання |
+| Модуль | Експорти |
 | --- | --- |
-| `filter` | Порівняння полів за допомогою `Eq`, `Gt`, `Gte`, `Lt` або `Lte`. Використовуйте `In` для перевірки належності, `And` та `Or` для групування, а `Not(Heap.new(filter))` для заперечення. `RawFilter` передає вираз бекенду без змін. |
-| `sort` | Упорядкований список назв полів і напрямків. Перший запис задає первинне сортування. |
-| `facets` | Атрибути, для яких потрібно отримати кількість відповідних значень. |
-| `fields` | Атрибути для вибірки. Включайте `id` у явну проєкцію, якщо споживаєте ідентифіковані збіги з Meilisearch. |
-| `highlight` | Атрибути для підсвічування. Форматований результат супроводжує кожен збіг, коли бекенд його надає. |
+| `core.search` | Кореневі реекспорти всіх типів і допоміжних функцій із `core.search.types`. |
+| `core.search.types` | Протокол `SearchIndex`, `Document`, `SearchFilter`, `SortDirection`, `SortSpec`, `SearchQuery`, `SearchHit`, `FacetDistribution`, `SearchResults`, `IndexConfig`, `SearchError`, `search_query_match_all`, `index_config_default`. |
+| `core.search.meilisearch` | Реекспортує `MeiliConfig`, `MeiliClient`, `meili_config`, `meili_client`, `wait_for_task`. |
+| `core.search.meilisearch.client` | HTTP-реалізація `SearchIndex` для Meilisearch v1. |
 
-## Збіг і результати {#hit-results}
+## Модель документа та запиту {#document-and-query-model}
 
-`SearchHit.id` ідентифікує документ. `document` зберігає повернутий JSON, `score` — необов'язкова оцінка ранжування з рухомою комою, а `formatted` — необов'язковий JSON. Meilisearch приймає як цілочисельні, так і текстові ідентифікатори документів. Його адаптер надає обидва у вигляді тексту в типізованому збігу та зберігає оригінальний JSON у `document`. [API пошуку Meilisearch](https://www.meilisearch.com/docs/reference/api/search/search-with-post)
+### `Document` {#document}
 
-`SearchResults` містить збіги (`hits`), оцінену загальну кількість, зсув сторінки, час обробки в мілісекундах і розподіли фасетів. Кожен `FacetDistribution` називає атрибут і містить список пар значення/кількість. Некоректні лічильники відповідей і збіги без придатного ідентифікатора породжують `SearchError.Backend`.
+`Document` виводить `PartialEq`, `Clone` і `Debug` та відкриває два публічні поля:
 
-## IndexConfig {#indexconfig}
+| Поле | Тип | Роль |
+| --- | --- | --- |
+| `id` | `Text` | Стабільний ідентифікатор документа для додавання/оновлення (upsert) і видалення. |
+| `fields` | `JsonValue` | Індексоване корисне навантаження документа (повнотекстові, фасетні та сортовані атрибути). Для Meilisearch передавайте `JsonValue.JsonObject`. |
 
-`index_config_default(primary_key)` створює конфігурацію індексу з типовими правилами ранжування. Її публічні поля задають первинний ключ, атрибути для пошуку, фільтрації та сортування, стоп-слова, синоніми, необов'язковий атрибут унікальності (distinct) і правила ранжування. Синоніми подаються як пари з терміна та списку альтернатив.
+### `SearchFilter` {#searchfilter}
 
-## Протокол SearchIndex {#searchindex-protocol}
+`SearchFilter` виводить `Clone` і `Debug` та моделює типізовану алгебру фільтрів із явним виходом на нативний синтаксис бекенда:
 
-| Операція | Результат у разі успіху |
+| Варіант | Корисне навантаження | Семантика |
+| --- | --- | --- |
+| `Eq` | `{ public field: Text, public value: JsonValue }` | `field = value` |
+| `Gt` | `{ public field: Text, public value: JsonValue }` | `field > value` |
+| `Gte` | `{ public field: Text, public value: JsonValue }` | `field >= value` |
+| `Lt` | `{ public field: Text, public value: JsonValue }` | `field < value` |
+| `Lte` | `{ public field: Text, public value: JsonValue }` | `field <= value` |
+| `In` | `{ public field: Text, public values: List<JsonValue> }` | `field IN [values...]` |
+| `And` | `(List<SearchFilter>)` | Кон'юнкція всіх дочірніх предикатів |
+| `Or` | `(List<SearchFilter>)` | Диз'юнкція всіх дочірніх предикатів |
+| `Not` | `(Heap<SearchFilter>)` | Заперечення обгорнутого предиката |
+| `RawFilter` | `(Text)` | Вираз фільтра нативною мовою бекенда, переданий без змін (наприклад, гео- або векторні фільтри) |
+
+### `SortDirection` і `SortSpec` {#sortdirection-and-sortspec}
+
+- `SortDirection` (`Asc` або `Desc`) виводить `Eq`, `Clone` і `Debug` та надає `reverse(&self) -> SortDirection` (`Asc.reverse() == Desc`, `Desc.reverse() == Asc`).
+- `SortSpec` (`{ public field: Text, public direction: SortDirection }`) виводить `Clone` і `Debug`.
+
+### `SearchQuery` {#searchquery}
+
+`SearchQuery` виводить `Clone` і `Debug`. Типи уточнень забезпечують межі пагінації статично та на межах часу виконання:
+
+| Поле | Тип | Значення |
+| --- | --- | --- |
+| `q` | `Text` | Рядок повнотекстового пошуку; порожній рядок зіставляється з усіма документами. |
+| `filter` | `Maybe<SearchFilter>` | Необов'язковий предикат фільтрації, що обмежує знайдені документи. |
+| `sort` | `List<SortSpec>` | Упорядковані ключі сортування; перший запис є основним сортуванням. |
+| `facets` | `List<Text>` | Атрибути, для яких обчислюється кількість значень фасетів. |
+| `limit` | `Int { >= 1, <= 1000 }` | Максимальна кількість збігів на цій сторінці (`1..=1000` включно). |
+| `offset` | `Int { >= 0 }` | Невід'ємний зсув пагінації. |
+| `fields` | `List<Text>` | Проєкція атрибутів для повернення (порожній список = усі поля). Включайте `"id"` при явних проєкціях для Meilisearch, щоб декодер збігів міг прочитати ідентифікатор. |
+| `highlight` | `List<Text>` | Атрибути для підсвічування; повертаються для кожного збігу в `SearchHit.formatted`. |
+
+Використовуйте `search_query_match_all(limit: Int { >= 1, <= 1000 }, offset: Int { >= 0 }) -> SearchQuery`, щоб сконструювати сторінку зіставлення всіх документів із порожнім `q`, `filter: Maybe.None` та порожніми списками `sort`, `facets`, `fields` і `highlight`.
+
+## Результати та конфігурація індексу {#results-and-index-configuration}
+
+### `SearchHit`, `FacetDistribution` і `SearchResults` {#searchhit-facetdistribution-and-searchresults}
+
+Усі три типи результатів виводять `Clone` і `Debug` із публічними полями:
+
+| Тип | Поля |
 | --- | --- |
-| `search` | Типізована сторінка результатів пошуку. |
-| `upsert_documents` | Надсилання пакету документів. |
-| `delete_document` | Надсилання видалення за ID документа. |
-| `delete_by_filter` | Ціле число. Адаптер Meilisearch наразі повертає нуль під час надсилання задачі. Кількість видалених документів стає доступною окремо в деталях задачі. |
-| `configure` | Надсилання налаштувань для індексу. |
-| `health` | Завершення запиту стану здоров'я бекенду. |
+| `SearchHit` | `id: Text`, `document: JsonValue`, `score: Maybe<Float>`, `formatted: Maybe<JsonValue>` |
+| `FacetDistribution` | `field: Text`, `values: List<(Text, Int)>` |
+| `SearchResults` | `hits: List<SearchHit>`, `estimated_total_hits: Int { >= 0 }`, `offset: Int { >= 0 }`, `facets: List<FacetDistribution>`, `processing_ms: Int { >= 0 }` |
 
-Meilisearch обробляє зміни індексу асинхронно. Успішне надсилання може випереджати появу даних у пошуку. Коли у вас є UID задачі, `wait_for_task` опитує її статус до завершення, збою, скасування або тайм-ауту.
+### `IndexConfig` {#indexconfig}
 
-## Поверхня помилок {#error-surface}
+`IndexConfig` виводить `Clone` і `Debug` із вісьмома публічними полями: `primary_key: Text`, `searchable_attributes: List<Text>`, `filterable_attributes: List<Text>`, `sortable_attributes: List<Text>`, `stop_words: List<Text>`, `synonyms: List<(Text, List<Text>)>`, `distinct_attribute: Maybe<Text>` і `ranking_rules: List<Text>`.
 
-Кожна операція протоколу повертає `Result` із `SearchError`. Варіанти розрізняють мережеві збої та збої бекенду, некоректні запити, відсутні індекси чи документи, конфлікти схем і завеликі пакети. `TooManyDocuments` надає надіслану кількість і ліміт.
+`index_config_default(primary_key: Text) -> IndexConfig` ініціалізує порожні списки атрибутів/стоп-слів/синонімів, `distinct_attribute: Maybe.None` та типові правила ранжування `["words", "typo", "proximity", "attribute", "sort", "exactness"]`.
 
-## Контракт адаптера для нових бекендів {#adapter-contract-for-new-backends}
+## Протокол `SearchIndex` {#searchindex-protocol}
 
-Реалізуйте `SearchIndex` для типу, прив'язаного до індексу. Перетворіть фільтри запиту, порядок сортування, проєкцію та пагінацію на запит до бекенду. Повідомляйте про непідтримувані фільтри через `SearchError.InvalidQuery` і зберігайте помилки бекенду. Перевірте декодування результатів як на коректних відповідях, так і на пошкоджених даних.
+Кожен конкретний пошуковий адаптер реалізує ці шість `async`-методів:
+
+```verum
+public type SearchIndex is protocol {
+    async fn search(&self, query: &SearchQuery) -> Result<SearchResults, SearchError>;
+    async fn upsert_documents(&self, docs: &List<Document>) -> Result<(), SearchError>;
+    async fn delete_document(&self, id: &Text) -> Result<(), SearchError>;
+    async fn delete_by_filter(&self, filter: &SearchFilter) -> Result<Int, SearchError>;
+    async fn configure(&self, config: &IndexConfig) -> Result<(), SearchError>;
+    async fn health(&self) -> Result<(), SearchError>;
+};
+```
+
+| Метод | Контракт успіху |
+| --- | --- |
+| `search` | Виконує типізований запит і повертає провалідовану сторінку `SearchResults`. |
+| `upsert_documents` | Надсилає пакет документів; документи, що збігаються за первинним ключем, замінюються. |
+| `delete_document` | Надсилає видалення одного документа за первинним ключем `id`. |
+| `delete_by_filter` | Видаляє документи, що відповідають `filter`, і повертає кількість (див. асинхронну примітку Meilisearch нижче). |
+| `configure` | Застосовує налаштування індексу; непідтримувані налаштування ігноруються за правилами адаптера. |
+| `health` | Перевіряє доступність бекенда легким круговим запитом. |
+
+## Таксономія помилок {#error-taxonomy}
+
+`SearchError` реалізує `Display`, `Debug`, `PartialEq` та `Eq`:
+
+| Варіант | Корисне навантаження | Значення |
+| --- | --- | --- |
+| `Network` | `(Text)` | Збій транспорту або HTTP-клієнта при зверненні до пошукового сервісу. |
+| `InvalidQuery` | `(Text)` | Некоректний або непідтримуваний бекендом запит чи фільтр. |
+| `IndexNotFound` | `(Text)` | Цільовий індекс не існує (відображається з HTTP 404 у Meilisearch). |
+| `DocumentNotFound` | `(Text)` | Запитаний ідентифікатор документа не існує. |
+| `SchemaConflict` | `(Text)` | Конфлікт схеми індексу або первинного ключа. |
+| `TooManyDocuments` | `{ public count: Int, public limit: Int }` | Пакетне оновлення перевищило ліміт кількості документів бекенда. |
+| `Backend` | `(Text)` | Відповідь бекенда не-2xx, некоректний JSON, від'ємні лічильники у відповіді, відсутній ID збігу або збій/таймаут задачі. |
+
+## Адаптер Meilisearch v1 (`core.search.meilisearch`) {#meilisearch-v1-adapter-core-search-meilisearch}
+
+`core.search.meilisearch` реалізує `SearchIndex` поверх [Meilisearch v1 REST API](https://www.meilisearch.com/docs/reference/api/search/search-with-post) за допомогою будь-якого `C: HttpClient`. Запити автентифікуються через `Authorization: Bearer <api_key>`, встановлюють `Accept: application/json` та передають `User-Agent: verum-meilisearch/0.1`.
+
+| Елемент | Сигнатура | Опис |
+| --- | --- | --- |
+| `MeiliConfig` | *(приватні поля; `@derive(Clone, Debug)`)* | Кінцева точка `base_url`, `api_key`, `index_uid` і `timeout_ms: Int { >= 1 }`. |
+| `meili_config` | `fn meili_config(base_url: Text, api_key: Text, index_uid: Text) -> MeiliConfig` | Конструює конфігурацію з типовим `timeout_ms = 10_000`. |
+| `MeiliClient<C>` | `<C: HttpClient>` (`@derive(Clone, Debug)`) | Конкретний адаптер `SearchIndex`, що обгортає `MeiliConfig` та `HttpClient`. |
+| `meili_client` | `fn meili_client<C: HttpClient>(config: MeiliConfig, http: C) -> MeiliClient<C>` | Конструює `MeiliClient`. |
+| `wait_for_task` | `async fn wait_for_task<C: HttpClient>(client: &MeiliClient<C>, task_uid: Int, timeout_s: Int) -> Result<(), SearchError>` | Опитує `GET /tasks/{task_uid}` щосекунди, доки статус не стане `"succeeded"`, повертаючи `SearchError.Backend` у разі `"failed"`, `"canceled"`, невідомого статусу чи таймауту. |
+
+### Поведінка на дроті та валідація відповідей {#wire-behavior-and-response-validation}
+
+- `search` надсилає `POST /indexes/{uid}/search`, кодуючи `limit` та `offset` як цілі JSON, елементи `sort` як `"field:asc"` / `"field:desc"`, `fields` як `attributesToRetrieve`, а `highlight` як `attributesToHighlight`. Приймаються як рядкові, так і цілочисельні поля `id` збігів, які надаються як `Text`, зі збереженням сирого JSON збігу в `SearchHit.document`. `_rankingScore` відображається на `score`, а `_formatted` — на `formatted`. Від'ємні лічильники (`estimatedTotalHits`/`totalHits`, `offset`, `processingTimeMs` або кількості фасетів) та збіги без рядкового чи цілочисельного `id` повертають `SearchError.Backend`.
+- `upsert_documents` надсилає `POST /indexes/{uid}/documents` (порожній список `docs` завершується успіхом локально без HTTP-виклику). Коли `Document.fields` є `JsonValue.JsonObject`, адаптер вставляє `"id"` із `Document.id`.
+- `delete_document` надсилає `DELETE /indexes/{uid}/documents/{id}`; `delete_by_filter` надсилає `POST /indexes/{uid}/documents/delete`; `configure` надсилає `PATCH /indexes/{uid}/settings` для непорожніх полів налаштувань; `health` надсилає `GET /health`.
+
+:::warning{title="Поточні обмеження адаптера Meilisearch"}
+- **Ідентифікатори асинхронних задач (UID) не повертаються методами `SearchIndex`:** Meilisearch виконує мутації індексування асинхронно та повертає `{ "taskUid": ... }`. `upsert_documents`, `delete_document`, `delete_by_filter` та `configure` наразі відкидають це тіло відповіді (`delete_by_filter` завжди повертає `Result.Ok(0)`). Щоб дочекатися видимості індексування через `wait_for_task`, отримуйте `task_uid` окремо через кінцеву точку `/tasks` Meilisearch.
+- **`MeiliConfig.timeout_ms` не підключено до HTTP-транспорту:** `MeiliClient` делегує запити переданому викликачем `HttpClient`, не додаючи по-запитного таймауту з `MeiliConfig.timeout_ms`. Налаштовуйте таймаути запитів на екземплярі `HttpClient`, який ви передаєте до `meili_client`.
+- **Лише об'єктні документи:** `upsert_documents` додає `Document.id` лише тоді, коли `Document.fields` є `JsonValue.JsonObject`; необ'єктні значення передаються без змін і будуть відхилені Meilisearch.
+:::
+
+## Реалізація нового адаптера бекенда {#implementing-a-new-backend-adapter}
+
+Щоб додати адаптер іншого пошукового рушія, реалізуйте `SearchIndex` для типу, прив'язаного до одного індексу: перетворіть `SearchFilter`, `SortSpec`, проєкцію полів і пагінацію на запити бекенда; повідомляйте про непідтримувані фільтри через `SearchError.InvalidQuery`; зберігайте статус бекенда та тіла помилок у `SearchError.Backend`; і валідуйте як коректні, так і пошкоджені відповіді.
+
+## Статус {#status}
+
+| Файл | Статус | Примітки |
+| --- | --- | --- |
+| `mod.vr` | **undocumented** | Лише кореневі реекспорти. |
+| `types.vr` | **unverified** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — визначення типізованих запитів, фільтрів, результатів, конфігурації та помилок. |
+| `meilisearch/client.vr` | **undocumented** | REST-адаптер Meilisearch v1, що реалізує `SearchIndex` поверх `HttpClient`. |
+
+## Див. також {#see-also}
+
+- [`core.encoding`](/uk/docs/stdlib/encoding) — `JsonValue`, `JsonMap`, `encode` та `decode`.
+- [`core.net`](/uk/docs/stdlib/net) — `HttpClient`, `Request`, `Response` та `Method`.
+- [`core.storage`](/uk/docs/stdlib/storage) — протокол об'єктного сховища, що використовує той самий патерн адаптера.
+- [`core.cache`](/uk/docs/stdlib/cache) — протокол кешу, що використовує той самий патерн адаптера.

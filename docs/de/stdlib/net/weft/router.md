@@ -1,272 +1,217 @@
 ---
 sidebar_position: 4
 title: Router — Radix-Baum-Dispatcher
-description: O(k)-Pfadabgleich auf einem Radix-Baum. Statische, Parameter- und Wildcard-Segmente. Verschachtelung von Sub-Routern mit Präfixentfernung. Methodenbewusstes Dispatching. SMT-verifizierte Monotonie von Parametern mit Verfeinerungstypen.
+description: "HTTP-Routing über Radix-Baum mit statischen, parametrisierten und Wildcard-Segmenten, Sub-Router-Verschachtelung mit Präfixentfernung, Fallback-Handlern und Middleware-Wrapping."
+status: unverified
+status_detail: "Radix-Baum-Routing, Verschachtelung und Fallback-Dispatching sind in core.net.weft.router implementiert; in INVENTORY.md existiert keine eigene Submodul-Konformitätszeile."
 locale: "de"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "866282ccd5c454aa"
+canonicalSha256: "e3f763e482fff281"
 slug: "/de/docs/stdlib/net/weft/router"
 ---
 
 # `core.net.weft.router` {#core-net-weft-router}
 
-Der Router gleicht jede Anfrage anhand der HTTP-Methode und des Pfadsegments ab.
-Er implementiert selbst `Handler`, sodass ein Router über `.nest()` in einen
-anderen Router komponiert, in `.layer()` eingewickelt und als Wurzel-Handler
-von `WeftApp` eingesetzt werden kann.
+`Router` gleicht eingehende HTTP-Anfragen nach Methode und Pfadsegmenten auf
+einem Radix-Baum ab. Da `Router` `Handler` implementiert, kann ein Router als
+Wurzel-Handler von `WeftApp` dienen, über `.nest()` in übergeordnete Router
+komponiert oder über `ServiceBuilder` mit Middleware umschlossen werden.
 
-Quelle: `core/net/weft/router.vr`.
+## Pfadmuster und Vorrang {#path-patterns-and-precedence}
 
-## Pfadmuster {#path-patterns}
+| Segmentsyntax | Passt auf | Repräsentation |
+| --- | --- | --- |
+| `/literal` | Exaktes literales Segment `"literal"` | `Segment.Static(Text)` |
+| `/:name` | Beliebiges einzelnes nicht-leeres Segment, gespeichert in `req.path_params["name"]` | `Segment.Param(Text)` |
+| `/*name` | Nachfolgender Pfadrest (ein oder mehrere Segmente) | `Segment.Wildcard(Text)` |
 
-Drei Segmenttypen:
-
-| Form | Abgleich | Gespeichert |
-|---|---|---|
-| `/literal` | exakt `"literal"` | `Segment.Static(Text)` |
-| `/:name` | beliebiges einzelnes Segment | `Segment.Param(Text)` |
-| `/*name` | Rest (ein oder mehrere Segmente) | `Segment.Wildcard(Text)` |
-
-Ein Wildcard muss das **letzte** Segment des Musters sein. Ein Wildcard in
-der Mitte löst eine `Router.route`-Panic zur Kompilierzeit aus.
-
-Statische Segmente haben Vorrang vor `:param`, was wiederum Vorrang vor
-`*wildcard` hat. Innerhalb statischer Segmente gewinnt die längste exakte
-Übereinstimmung — dies ist die übliche Disambiguierung eines Radix-Baums.
+- Ein Wildcard-Segment (`*name`) muss das **letzte** Segment des Musters sein;
+  das Platzieren eines Wildcards in der Mitte löst bei der Routenregistrierung
+  eine Panic aus.
+- Statische Segmente haben Vorrang vor `:param`-Segmenten, die wiederum Vorrang
+  vor `*wildcard`-Segmenten haben.
 
 ```verum
-let app = Router.new()
-    .route("/users",          Method.Get, list_users)        // exakt
-    .route("/users/:id",      Method.Get, get_user)          // Parameter
-    .route("/users/admin",    Method.Get, get_admin_user)    // exakt gewinnt
-    .route("/static/*path",   Method.Get, serve_static);     // Wildcard
+mount core.net.http.{Method};
+mount core.net.weft.router.{Router};
+
+fn build_routes() -> Router {
+    Router.new()
+        .route("/users",        Method.Get, list_users)     // exakt
+        .route("/users/:id",    Method.Get, get_user)       // Parameter
+        .route("/users/admin",  Method.Get, get_admin_user) // exakt schlägt :id
+        .route("/static/*path", Method.Get, serve_static)   // Wildcard-Rest
+}
 ```
 
-`/users/admin` trifft `get_admin_user`, nicht `get_user(/users/:id)`.
+`/users/admin` dispatcht zu `get_admin_user` statt zu `get_user`.
 
 ## Methodenbewusstes Dispatching {#method-aware-dispatch}
 
 ```verum
 implement Router {
-    public fn route<H: Handler + 'static>(
+    public fn route<H: Handler>(
         mut self, pattern: Text, method: Method, handler: H,
-    ) -> Router
+    ) -> Router;
 
-    public fn get<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router
-    public fn post<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router
-    public fn put<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router
-    public fn delete<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router
-    public fn patch<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router
+    public fn get<H: Handler>(self, pattern: Text, handler: H) -> Router;
+    public fn post<H: Handler>(self, pattern: Text, handler: H) -> Router;
+    public fn put<H: Handler>(self, pattern: Text, handler: H) -> Router;
+    public fn delete<H: Handler>(self, pattern: Text, handler: H) -> Router;
+    public fn patch<H: Handler>(self, pattern: Text, handler: H) -> Router;
 }
 ```
 
-Die fünf Methoden-Kurzformen sind syntaktischer Zucker über
-`.route(pattern, Method.X, handler)`. Für bedingtes `PUT` oder die Behandlung
-von `OPTIONS` verwenden Sie direkt `.route`.
+- Die fünf Kurzmethoden leiten direkt an `.route(pattern, Method.<X>, handler)`
+  weiter. Verwenden Sie `.route(...)` für `Head`, `Options`, `Trace` oder
+  `Connect`.
+- Das Registrieren eines zweiten Handlers für dasselbe `(pattern, method)`
+  ersetzt den vorherigen Eintrag.
+- Eine Anfrage, deren Pfad auf keinen Handler für ihre HTTP-Methode passt, fällt
+  durch auf verschachtelte Router und dann auf `.fallback(...)`. Ohne Treffer
+  oder Fallback gibt das Dispatching `WeftError.RouteNotFound` (HTTP 404) zurück.
+- Handler, die einen eigenen Fehler mit `IntoResponse` zurückgeben, rendern
+  ihre Antwort an der Router-Grenze über `into_route_result`, während
+  `WeftError`-Varianten (wie `WeftError.Timeout`) als `Result.Err(WeftError)`
+  weitergeleitet werden, sodass äußere Middleware sie klassifizieren kann.
 
-Das Registrieren eines Handlers für eine bereits vorhandene Methode und einen
-Pfad ersetzt diesen Eintrag. Eine Anfrage, für deren Methode kein Eintrag
-vorliegt, wandert weiter zu verschachtelten Routern und dem konfigurierten
-Fallback. Ohne Treffer oder Fallback gibt das Dispatching
-`WeftError.RouteNotFound` zurück.
+:::note{title="Hinweis zum nativen Dispatch unter macOS"}
+Unter macOS kann ein natives AOT-Binary, das mehrere verschiedene Handler mit
+benutzerdefinierten `IntoResponse`-Fehlern registriert und aufruft, derzeit auf
+einen Speicherzugriffsfehler stoßen; der Interpreter führt diese Dispatches
+sauber aus.
+:::
 
-Ein Handler kann seinen eigenen Fehlertyp zurückgeben, der `IntoResponse`
-implementiert. Standardmäßig gibt der Router die von dieser Implementierung
-erzeugte Antwort samt Status und Body zurück. Ein Handler, der
-`WeftError.Timeout` zurückgibt, bewahrt den Fehler für den Aufrufer des
-Dispatchings. Unter macOS kann ein natives Programm, das mehrere solcher
-Handler registriert und dispatcht, mit einem Segmentation Fault abbrechen. Der
-Interpreter gibt die einzelnen Antworten zurück.
-
-## Verschachtelung — `.nest()` {#nesting-nest}
+## Sub-Router verschachteln (`.nest()`) {#nesting-sub-routers-nest}
 
 ```verum
-let api_v1 = Router.new()
-    .get("/users",      list_users_v1)
-    .post("/users",     create_user_v1);
-
-let api_v2 = Router.new()
-    .get("/users",      list_users_v2)
-    .post("/users",     create_user_v2);
-
-let app = Router.new()
-    .nest("/api/v1", api_v1)
-    .nest("/api/v2", api_v2)
-    .fallback(static_fallback);
+public fn nest(mut self, prefix: Text, inner: Router) -> Router;
 ```
 
-Das Pfadpräfix wird **entfernt**, bevor der innere Router die Anfrage sieht —
-`list_users_v1` sieht seinen Pfad als `/users`, passend zum inneren Muster.
-
-Die Registrierungsreihenfolge bei Verschachtelung ist entscheidend: Das
-**erste** passende verschachtelte Präfix gewinnt. Zuerst wird der Hauptbaum
-geprüft; verschachtelte Router laufen nur bei einem Fehlschlag im Hauptbaum;
-zuletzt läuft `.fallback`, wenn kein Baum einen Treffer liefert.
-
-Ein verschachteltes Präfix muss:
-
-- mit `/` beginnen,
-- nicht mit `/` enden (außer bei der Wurzel `/`, die einen Sonderfall darstellt).
-
-`/api/v1/` wird bei der Registrierung zu `/api/v1` normalisiert.
-
-## Fallback — `.fallback()` {#fallback-fallback}
+`.nest(prefix, inner)` hängt einen weiteren **`Router`** unter `prefix` ein und
+entfernt `prefix` vor dem Dispatching an `inner` aus `req.path`:
 
 ```verum
-public fn fallback<H: Handler + 'static>(mut self, handler: H) -> Router
-```
+mount core.net.weft.router.{Router};
 
-Auffang-Handler, wenn keine Route passt. Typische Verwendung:
+fn build_versioned_api() -> Router {
+    let api_v1 = Router.new()
+        .get("/users",  list_users_v1)
+        .post("/users", create_user_v1);
 
-```verum
-let app = Router.new()
-    .get("/", index)
-    .nest("/api", api_router)
-    .fallback(serve_static);  // letzter Ausweg: versuchen, eine statische Datei auszuliefern
-```
+    let api_v2 = Router.new()
+        .get("/users",  list_users_v2)
+        .post("/users", create_user_v2);
 
-Ohne `.fallback` erhält eine nicht zugeordnete Anfrage
-`WeftError.RouteNotFound`, was als 404 Not Found gerendert wird.
-
-## Layer-Anbindung {#layer-attachment}
-
-Der Router selbst ist ein `Handler`, daher:
-
-```verum
-// `layer` gehört zu `ServiceBuilder`, nicht zu `Router` — der Router ist
-// der innerste Service und der Builder umschließt ihn. Verifiziert gegen
-// `core/net/weft/service.vr` (`ServiceBuilder.new / layer / build`) und das
-// ausgearbeitete Beispiel in `core/net/weft/timeout.vr`.
-let router = Router.new()
-    .get("/", index);
-
-let app = ServiceBuilder.new(router)
-    .layer(TracingLayer.new())     // äußerster zuerst; umschließt den gesamten Router
-    .layer(TimeoutLayer.ms(5000))
-    .layer(RateLimitLayer.new(1000, 100))    // rps, Burst
-    .build();
-```
-
-Sie können Layer auch **auf einzelne Sub-Router** anwenden:
-
-```verum
-let admin_router = Router.new()
-    .get("/dashboard", admin_dashboard);
-
-let admin = ServiceBuilder.new(admin_router)
-    // `jwt` oder `mtls`; es gibt kein `admin_only` — die Abgrenzung leistet
-    // das `nest` unten, nicht der Layer.
-    .layer(SpiffeAuthLayer.jwt(admin_secret()))
-    .build();
-
-let routes = Router.new()
-    .nest("/admin", admin)        // Auth gilt nur für /admin/*
-    .nest("/api", public_api);
-
-let app = ServiceBuilder.new(routes)
-    .layer(TracingLayer.new())    // Tracing gilt für alles
-    .build();
-```
-
-## `match_request` — direkte Abgleich-API {#matchrequest-direct-matching-api}
-
-```verum
-public fn match_request(&self, req: &mut WeftRequest)
-    -> Maybe<&RouteHandler>
-```
-
-Ein erfolgreicher Abgleich befüllt `req.path_params` und leiht den
-registrierten `RouteHandler` vom Router aus. Dessen Methode `Handler.handle`
-gibt `Result<Response, WeftError>` zurück.
-
-## Routen mit Verfeinerungstypen {#refinement-typed-routes}
-
-Die zentrale Besonderheit: Eine Route kann Einschränkungen auf Typebene für
-ihre Parameter deklarieren, und der Compiler beweist zur Typprüfungszeit, dass
-die Handler-Signatur mit dem URL-Muster kompatibel ist.
-
-```verum
-type ValidApiVersion is Text where |s| {
-    s == "v1" || s == "v2" || s == "v3"
-};
-
-type UserId is Int where |n| { n >= 1 && n <= 1_000_000_000 };
-
-async fn get_user(
-    PathParam(version): PathParam<ValidApiVersion>,
-    PathParam(id): PathParam<UserId>,
-) -> Json<User> {
-    // SMT hat bereits bewiesen: version ist eines von v1/v2/v3,
-    // id liegt in [1, 10^9]. Defensive Prüfungen sind nachweislich unnötig.
-}
-
-let app = Router.new()
-    .route("/api/:version/users/:id", Method.Get, get_user);
-```
-
-Wenn Sie vergessen, `ValidApiVersion` um `"v4"` zu erweitern, liefert die Route
-`/api/v4/users/42` den Status 400 (Verfeinerungsverletzung). Wenn Sie für
-`/api/:version/users/:id` einen Handler registrieren, der
-`PathParam<DifferentRefinement>` erwartet, weist der Compiler die Registrierung
-mit einem vom SMT-Solver abgeleiteten Gegenbeispiel zurück.
-
-Dies ist die Regel der **monotonen Verfeinerungskomposition**:
-
-1. **Verengung**: Der Handler-Parameter `P` akzeptiert einen Extraktorwert
-   `Q` nur dann, wenn `Q ⊆ P` (SMT beweist die Implikation).
-2. **Erweiterung**: Verboten ohne explizites `refinement_cast` (selten, für
-   Legacy-Interoperabilität).
-3. **Kette**: Extraktor → Middleware-Verengung → Handler-Parameter — SMT
-   durchläuft die gesamte Kette.
-4. **SMT-Budget**: Jede Verifikationspflicht hat ein `@verify`-Timeout
-   (Standard 200 ms `static`, 20 ms `fast`-Modus, 5 s `thorough`).
-5. **Caching**: Ergebnisse werden memoisiert, sodass wiederholte Builds
-   Beweise wiederverwenden.
-
-Siehe [refined_routes](./refined_routes) für die Brücke zwischen dem
-Verfeinerungssystem der Sprache und dem Router.
-
-## Entscheidungsbaum zur Kompilierzeit {#compile-time-decision-tree}
-
-Eine künftige Erweiterung: Die Menge der Router-Muster wird zur Kompilierzeit
-über `meta fn` in einen statischen Entscheidungsbaum umgewandelt. Das Ergebnis
-ist eine konstante `dispatch`-Funktion, die zu einer Sprungtabelle kompiliert
-wird — null Hash-Map-Nachschlagen zur Laufzeit, null Allokationen pro Anfrage.
-
-```verum
-@const
-fn build_router(routes: List<RouteSpec>) -> CompiledRouter {
-    // SMT-geprüft auf Mehrdeutigkeit. Ausgabe ist ein statischer Dispatch-Baum.
-}
-
-meta fn expand_router_macro(input: tt) -> TokenStream
-    using [AstAccess, TypeInfo, CompileDiag]
-{
-    let routes = parse_route_list(input)?;
-    verify_no_ambiguities(&routes)?;       // SMT: überlappen sich Muster?
-    verify_handler_signatures(&routes)?;   // SMT: Extraktor-Obermenge der Routenverfeinerung?
-    let static_table = build_router(routes);
-    quote {
-        const COMPILED_ROUTER: CompiledRouter = ${lift(static_table)};
-        fn dispatch(req: Request) -> Response { COMPILED_ROUTER.dispatch(req) }
-    }
+    Router.new()
+        .nest("/api/v1", api_v1)
+        .nest("/api/v2", api_v2)
+        .fallback(static_fallback)
 }
 ```
 
-Die Routenkompilierung zur Übersetzungszeit ist derzeit nicht implementiert; das Laufzeit-Routing verwendet den oben beschriebenen Radix-Baum.
+- `prefix` muss mit `/` beginnen; abschließende Schrägstriche wie `/api/v1/`
+  werden bei der Registrierung zu `/api/v1` normalisiert.
+- Die Dispatch-Reihenfolge ist: zuerst der Haupt-Radix-Baum, dann verschachtelte
+  Router in Registrierungsreihenfolge (das erste passende Präfix gewinnt), dann
+  `.fallback(...)`.
 
-## Status {#status}
+## Fallback-Handler (`.fallback()`) {#fallback-handlers-fallback}
 
-- **Implementierung**: vollständig (Radix-Baum, Verschachtelung, Fallback, Layer).
-- **Konformität**: Die Tests `router_basic` und `router_nest` bestehen.
-- **Kompilierzeit-Dispatch**: Ein kompilierter Dispatch-Baum ist nicht implementiert.
-- **Leistung**: Die Suche folgt dem Radix-Baum und hängt von den abgeglichenen
-  Pfadsegmenten ab. Durch diese API-Referenz wird keine portierbare Latenzgrenze
-  zugesichert.
+```verum
+public fn fallback<H: Handler>(mut self, handler: H) -> Router;
+```
 
-## Weiterführende Dokumentation {#related-documentation}
+Registriert einen Auffang-Handler, der aufgerufen wird, wenn weder der
+Hauptbaum noch ein verschachtelter Router passt. Ohne Fallback geben nicht
+passende Anfragen `WeftError.RouteNotFound` zurück.
 
-- [Handler & Extraktoren](./handler)
+## Middleware-Layer anhängen {#attaching-middleware-layers}
+
+Middleware-Layer werden über `ServiceBuilder` angehängt (wobei jeder Layer als
+Referenz `&L` übergeben wird), niemals über eine Methode auf `Router`:
+
+```verum
+mount core.net.weft.router.{Router};
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.tracing.{TracingLayer};
+mount core.net.weft.timeout.{TimeoutLayer};
+mount core.net.weft.backpressure.{RateLimitLayer};
+
+fn build_app() {
+    let router = Router.new()
+        .get("/", index);
+
+    let tracing = TracingLayer.new();
+    let timeout = TimeoutLayer.ms(5_000);
+    let rate_limit = RateLimitLayer.new(1_000, 100);
+
+    let _app = ServiceBuilder.new(router)
+        .layer(&tracing)
+        .layer(&timeout)
+        .layer(&rate_limit)
+        .build();
+}
+```
+
+### Middleware auf einen Teilbaum begrenzen {#scoping-middleware-to-a-sub-tree}
+
+Da `Router.nest(prefix, inner)` `inner: Router` erwartet (und keinen beliebig
+eingewickelten `Handler`), hängen Sie routenspezifische Middleware entweder an,
+indem Sie einzelne Handler vor der Registrierung am Sub-Router einwickeln, oder
+indem Sie den Layer auf den gesamten Router anwenden und den Pfad innerhalb
+eines Middleware-Layers prüfen:
+
+```verum
+mount core.net.weft.router.{Router};
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.spiffe.{SpiffeAuthLayer};
+mount core.net.weft.tracing.{TracingLayer};
+
+fn build_scoped_app<P: core.net.weft.spiffe.TrustBundleProvider>(bundles: P) {
+    let auth = SpiffeAuthLayer.jwt(bundles);
+
+    // Den Admin-Handler direkt einwickeln und anschließend in einen Admin-Router einbinden.
+    let protected_dashboard = ServiceBuilder.new(AdminDashboardHandler)
+        .layer(&auth)
+        .build();
+
+    let admin_router = Router.new()
+        .get("/dashboard", protected_dashboard);
+
+    let routes = Router.new()
+        .nest("/admin", admin_router)
+        .nest("/api", public_api_router());
+
+    let tracing = TracingLayer.new();
+    let _app = ServiceBuilder.new(routes)
+        .layer(&tracing)
+        .build();
+}
+```
+
+## Direktes Matching (`match_request`) {#direct-matching-matchrequest}
+
+```verum
+public fn match_request(&self, req: &mut WeftRequest) -> Maybe<&RouteHandler>;
+```
+
+Befüllt `req.path_params` bei einem Treffer und leiht den registrierten
+`RouteHandler` aus (dessen `Handler.handle` `Result<Response, WeftError>`
+zurückgibt).
+
+## Erfasste Pfadparameter validieren {#validating-captured-path-parameters}
+
+Handler nehmen `req: WeftRequest` entgegen und validieren Pfaderfassungen
+explizit mithilfe von `req.path_param(...)` /
+`core.net.weft.handler.{path_text, path_int}` oder den prädikatgeprüften
+Extraktoren `refined_path_int` und `refined_path_text` in
+[`core.net.weft.refined_routes`](./refined_routes). Ungültige Parameter liefern
+`ExtractRejection`, was als HTTP `400 Bad Request` gerendert wird.
+
+## Siehe auch {#see-also}
+
+- [Handler & FromRequest-Extraktoren](./handler)
+- [Pfadparameter validieren (`refined_routes`)](./refined_routes)
 - [Service / Layer / ServiceBuilder](./service)
-- [Routen mit Verfeinerungstypen](./refined_routes)
 - [Listener](./listener)

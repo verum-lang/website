@@ -4,8 +4,10 @@ title: Dashboard
 description: "Live-Metrik-Dashboard mit Diagrammen, asynchronen Subscription-Streams und geteilten Bereichen."
 locale: "de"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "ee014a2519671782"
+canonicalSha256: "5430bf4f6feda99b"
 slug: "/de/docs/stdlib/term/examples/dashboard"
+status: unverified
+status_detail: "Praxisbeispiel mit Layout, Widgets und Subscriptions aus core.term; die Konformitätssuiten für Layer 5 und Layer 6 sind in INVENTORY.md weiterhin unverifiziert."
 ---
 
 # Dashboard {#dashboard}

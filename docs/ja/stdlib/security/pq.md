@@ -2,13 +2,17 @@
 sidebar_position: 8
 title: "pq — 耐量子暗号 (ML-KEM, ML-DSA, SPHINCS+)"
 description: "NIST FIPS 203 (ML-KEM / Kyber)、FIPS 204 (ML-DSA / Dilithium)、FIPS 205 (SLH-DSA / SPHINCS+) — 耐量子 KEM および電子署名。"
+status: unverified
+status_detail: "Ring 5（domain）。純粋 Verum による FIPS 203 ML-KEM、FIPS 204 ML-DSA、および FIPS 205 SLH-DSA の実装。core-tests/security/pq/* 配下の適合性スイートは適合性インベントリにおいて unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "39d15f0660e63301"
+canonicalSha256: "bc6a1f13b2a46fa5"
 slug: "/ja/docs/stdlib/security/pq"
 ---
 
 # `core.security.pq` — 耐量子暗号 {#core-security-pq-post-quantum-cryptography}
+
+**Ring 5（`domain`）— 純粋 Verum による NIST 耐量子鍵カプセル化および電子署名**
 
 :::info{title="純粋 Verum 実装"}
 
@@ -37,7 +41,7 @@ Verum は 2024 年 8 月に最終化された 3 つの NIST PQ 標準すべて�
 
 ## PQ 暗号が必要になるのはいつか？ {#when-do-i-need-pq-crypto}
 
-現在、本番環境の TLS 1.3 および QUIC 向けには、鍵交換に**ハイブリッド**の `X25519MLKEM768` を使用してください。これは `core.net.tls` がデフォルトでネゴシエートする方式です（net-framework 仕様 §6.11）。
+現在、本番環境の TLS 1.3 および QUIC 向けには、鍵交換に**ハイブリッド**の `X25519MLKEM768` を使用してください。これは `core.net.tls` が古典的な ECDHE と並べて直接サポートしている方式です。
 
 ハイブリッドとは、X25519 と ML-KEM-768 を同時に実行し、2 つの共有秘密を HKDF で結合することを意味します。どちらか一方のスキームが安全である限り安全であり、次の両方に対する二重の備えとなります。
 
@@ -51,10 +55,8 @@ Verum は 2024 年 8 月に最終化された 3 つの NIST PQ 標準すべて�
 3 つの耐量子モジュールはすべて、C/C++ 中間層や外部 FFI 依存なしで純粋な Verum で直接実装されています。
 
 - `core/security/pq/ml_kem.vr` — `core.hash.crypto.sha3`（`Sha3_256`、`Sha3_512`、`Shake128`、`Shake256`）および `core.random.secure` 上の NTT 多項式演算を備えた FIPS 203 ML-KEM-512/768/1024。
-- `core/security/pq/ml_dsa.vr` — NTT 演算、棄却サンプリング、およびヘッジ付き署名を備えた FIPS 204 ML-DSA-44/65/87。
+- `core/security/pq/ml_dsa.vr` — NTT 演算、棄却サンプリング、ヘッジ付き／決定論的署名、およびコンテキスト付き署名・検証を備えた FIPS 204 ML-DSA-44/65/87。
 - `core/security/pq/sphincs_plus.vr` — 厳密に反復的で再帰を一切使用しない treehash 構築による、全 12 パラメータセット（SHA-2 および SHAKE、`s`/`f`）対応の FIPS 205 SLH-DSA。
-
-呼び出し側のコードを変更したりネイティブ C ライブラリを追加したりすることなく、ターゲット対応コンパイラ組み込み関数を通じて同じ Verum API の下層にハードウェアアクセラレーション SIMD パスを積層できます。
 
 ---
 
@@ -181,7 +183,7 @@ fn example() -> Result<(), Heap<Error>> {
 
     // alice_shared == bob_shared
     assert_eq(alice_shared.as_slice(), bob_shared.as_slice());
-    Ok(())
+    Result.Ok(())
 }
 ```
 
@@ -250,7 +252,10 @@ mount core.security.pq.ml_dsa.{
     // 操作
     ml_dsa_keygen,
     ml_dsa_sign,
+    ml_dsa_sign_deterministic,
+    ml_dsa_sign_with_context,
     ml_dsa_verify,
+    ml_dsa_verify_with_context,
 };
 
 public type MlDsaKeyPair is {
@@ -267,22 +272,31 @@ public type MlDsaSignature is {
 public fn ml_dsa_keygen(variant: MlDsaVariant) -> Result<MlDsaKeyPair, PqError>;
 public fn ml_dsa_sign(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
     -> Result<MlDsaSignature, PqError>;
+public fn ml_dsa_sign_deterministic(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
+    -> Result<MlDsaSignature, PqError>;
+public fn ml_dsa_sign_with_context(
+    variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte], context: &[Byte],
+) -> Result<MlDsaSignature, PqError>;
 public fn ml_dsa_verify(variant: MlDsaVariant, public_key: &[Byte],
                      message: &[Byte], signature: &[Byte]) -> Result<Bool, PqError>;
+public fn ml_dsa_verify_with_context(
+    variant: MlDsaVariant, public_key: &[Byte],
+    message: &[Byte], context: &[Byte], signature: &[Byte],
+) -> Result<Bool, PqError>;
 ```
 
 `ml_dsa_verify` は `Result<Bool, PqError>` を返す点に注意してください。
 
-- `Ok(true)` — 署名は有効です。
-- `Ok(false)` — 署名は明確に無効です。
-- `Err(…)` — 不正な形式の入力（鍵長・署名長の誤り、バックエンドエラー）。
+- `Result.Ok(true)` — 署名は有効です。
+- `Result.Ok(false)` — 署名は明確に無効です。
+- `Result.Err(…)` — 不正な形式の入力（鍵長・署名長の誤り）。
 
 ### クイック例 {#quick-example}
 
 ```verum
-mount core.security.pq.ml_dsa.{MlDsaVariant, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
+mount core.security.pq.ml_dsa.{MlDsaVariant, PqError, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
 
-fn example() -> Result<(), Heap<Error>> {
+fn example() -> Result<(), PqError> {
     let v = MlDsaVariant.MlDsa65;
 
     // 署名者
@@ -293,7 +307,7 @@ fn example() -> Result<(), Heap<Error>> {
     // 検証者（別パーティ、すでに kp.public_key を保持している）
     let ok = ml_dsa_verify(v, &kp.public_key, message, &sig.bytes)?;
     assert_eq(ok, true);
-    Ok(())
+    Result.Ok(())
 }
 ```
 
@@ -417,38 +431,17 @@ ML-DSA は誰がメッセージに署名したかの*否認防止*を提供し�
 
 ---
 
-## パフォーマンス {#performance}
+## パフォーマンス特性 {#performance-characteristics}
 
-### ML-KEM-768 {#ml-kem-768}
-
-| 操作 | リファレンスランタイム | アクセラレーション版 |
-|---|---|---|
-| keygen | ~50 µs | ~15 µs |
-| encapsulate | ~60 µs | ~18 µs |
-| decapsulate | ~70 µs | ~22 µs |
-
-実測時間で X25519 ECDH より約 5–20 倍低速ですが、それでもサブミリ秒です。
-
-### ML-DSA-65 {#ml-dsa-65}
-
-| 操作 | リファレンスランタイム | アクセラレーション版 |
-|---|---|---|
-| keygen | ~150 µs | ~50 µs |
-| sign（平均） | ~400 µs | ~120 µs |
-| verify | ~180 µs | ~55 µs |
-
-ヘッジ付き署名の棄却サンプリングループのため、署名のレイテンシには大きなばらつき（最大数 ms）があります。大量のメッセージ処理全体ではよく償却されます。
-
----
+3 つのスキームはすべて、外部 C ライブラリを使用せず純粋 Verum の NTT、SHA-2、および SHA-3/SHAKE 実装を通じて実行されます。ML-KEM 操作はネイティブコードでサブミリ秒で完了します（X25519 ECDH より数倍低速）。ML-DSA の署名は棄却サンプリングループによりレイテンシが変動します。SLH-DSA の `f` バリアントは署名サイズが大きくなる代わりに署名レイテンシを最適化し、`s` バリアントは署名サイズを最小化します。
 
 ## テストベクター {#test-vectors}
 
-NIST ACVP テストベクターは両スキームを網羅的にカバーしています。Verum のランタイムはこれらと相互検証されます。
+公開されている NIST ACVP の既知解ベクターは ML-KEM、ML-DSA、および SLH-DSA を網羅しています。
 
-- ML-KEM: [NIST KAT](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
-- ML-DSA: 同じ URL
+- [NIST ACVP 耐量子暗号](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
 
-ML-KEM と ML-DSA のリグレッションベクターは `vcs/specs/L1-core/security/` の暗号仕様と併せて `core-tests/security/pq/ml_kem` および `core-tests/security/pq/ml_dsa` で網羅されています。
+適合性テストディレクトリは `core-tests/security/pq/ml_kem` および `core-tests/security/pq/ml_dsa` に配置されています（現在、適合性インベントリでは `unverified` です）。
 
 ---
 

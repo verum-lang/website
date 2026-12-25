@@ -2,13 +2,17 @@
 sidebar_position: 11
 title: "secrets — magasins de secrets Vault / cloud"
 description: "Protocole unifié SecretStore avec les backends AWS Secrets Manager, GCP Secret Manager et HashiCorp Vault."
+status: unverified
+status_detail: "Anneau 5.5 (client d’intégration) ; le type partagé AwsCredentials vit dans core.security.aws_credentials (Anneau 5). core-tests/security/secrets/core_protocol reste non vérifié dans l’inventaire, et les clients Vault/AWS/GCP nécessitent un accès réseau asynchrone à un point de terminaison en direct ou local."
 locale: "fr"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "b16d3e203aabd78f"
+canonicalSha256: "d502a8f5a696bcd1"
 slug: "/fr/docs/stdlib/security/secrets"
 ---
 
 # `core.security.secrets` — magasins de secrets {#core-security-secrets-secret-stores}
+
+**Anneau 5.5 (`integration-client`) — Protocole unifié `SecretStore` avec clients Vault, AWS et GCP en Verum pur**
 
 :::note{title="Transport HTTPS en Verum pur et configuration"}
 
@@ -335,7 +339,11 @@ async fn load_prod_credentials() -> Result<Secret, SecretError> {
 - **IMDSv2** est obligatoire pour EC2 — la v1 est dépréciée et dépourvue de jeton de session. Le fournisseur `InstanceMetadata` utilise la v2.
 - **IRSA** est la méthode recommandée pour permettre aux pods EKS d’endosser un rôle IAM via des jetons de compte de service projetés.
 - `Chain([Environment, InstanceMetadata])` est un schéma courant — utiliser des variables d’environnement en local, un rôle d’instance en production, avec le même code.
-- L’accès inter-comptes via `assume_role` est une évolution future ; aujourd’hui, configurez le client avec des justificatifs déjà présents dans le compte cible.
+- `AwsCredentials` est défini dans `core.security.aws_credentials` (Anneau 5,
+  partagé avec la signature S3 SigV4) et réexporté par
+  `core.security.secrets.aws` et `core.security.secrets`.
+- La prise de rôle inter-comptes (`AssumeRole`) n’est pas incluse ; configurez
+  le client avec des justificatifs déjà limités au compte cible.
 
 ---
 
@@ -478,7 +486,11 @@ Les secrets appartiennent à un magasin de secrets. La configuration **non secr�
 
 ### Backends de développement / test {#dev-test-backends}
 
-Un simulacre local `InMemorySecretStore` pour les tests est une évolution future. Aujourd’hui, les tests s’exécutent soit contre un serveur de développement Vault local (`vault server -dev`), soit en injectant un simulacre implémentant `SecretStore`.
+Aucun simulacre en mémoire intégré n’est fourni dans `core.security.secrets`.
+Pour les tests locaux, pointez les clients vers un serveur de développement Vault
+local (`vault server -dev`), configurez `AWS_ENDPOINT_URL_SECRETSMANAGER` /
+`GCP_SECRET_MANAGER_ENDPOINT`, ou fournissez un type défini pour les tests
+implémentant `SecretStore`.
 
 ---
 

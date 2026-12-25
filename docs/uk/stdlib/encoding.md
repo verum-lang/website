@@ -2,45 +2,92 @@
 title: encoding
 description: "Кодування та серіалізація даних (JSON, JSONB, BSON, CBOR, MessagePack, Base64/32/58, hex, PEM, JCS, JSON Pointer, JSON Patch, varint, DER)"
 status: regression-only
+status_detail: "Varint стабільний; hex, base64, base32, json_pointer і cbor мають регресійне покриття; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem і der залишаються неперевіреними."
 locale: "uk"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "2f519de453f15bb4"
+canonicalSha256: "4d90af22aab1eeee"
 slug: "/uk/docs/stdlib/encoding"
 ---
 
 # `core.encoding` {#core-encoding}
 
-**Рівень 4.7 — Кодування та серіалізація даних**
+**Кільце 2 (`data`) — кодування та серіалізація даних чистою мовою Verum**
 
-Кодувальники та декодувальники на чистому Verum для кожного мережевого формату,
-до якого зазвичай звертається продакшн-код. Модуль охоплює текстові кодування
-(JSON, Base64/32/58, hex, PEM), бінарні мережеві формати (CBOR, MessagePack,
-DER, varint) і критичні для сумісності «канонічні» / «вказівникові»
-підформати поверх них.
+`core.encoding` надає кодувальники, декодувальники та утиліти канонізації
+чистою мовою Verum для текстових, двійкових і криптографічних дротових форматів
+без залежностей від C FFI. Усі декодувальники примусово перевіряють явні межі
+вкладеності, довжини або розміру для захисту від зловмисних вхідних даних.
+
+## Вибір формату {#choosing-a-format}
+
+| Потреба | Підмодуль | Примітки |
+|---|---|---|
+| Людиночитні конфігурації, REST API, журнали | `core.encoding.json` | Суворий парсер RFC 8259 з обмеженими `parse_strict` і `decode_bytes_strict` |
+| Форматонезалежний обмін між кодеками | `core.encoding.value` | Універсальний алгебраїчний тип `Value` з явними перетвореннями зі втратами/без втрат |
+| Детермінований JSON для підписів або гешування | `core.encoding.jcs` | Сортування ключів за UTF-16 згідно з RFC 8785 і компактний вивід |
+| Адресація або латання піддерев JSON | `core.encoding.json_pointer`, `core.encoding.json_patch` | Вказівники RFC 6901 та атомарне застосування патчів RFC 6902 |
+| Двійкові корисні навантаження JSONB у PostgreSQL | `core.encoding.jsonb` | Обгортка UTF-8 JSON із префіксом версії (`0x01`); відрізняється від SQLite JSONB |
+| Документні сховища, ObjectId, типізовані двійкові документи | `core.encoding.bson` | BSON v1.1 із кодувальниками зі збереженням порядку вставлення та канонічним |
+| Компактний самоописовий двійковий формат, COSE, WebAuthn | `core.encoding.cbor` | Декодування визначеної/невизначеної довжини RFC 8949 і детерміноване кодування §4.2 |
+| Компактна двійкова альтернатива JSON (RPC, кеші) | `core.encoding.msgpack` | Повні дротові типи MessagePack включно з `Ext` |
+| URL-безпечне або стандартне перенесення байтів у текст | `core.encoding.base64`, `core.encoding.hex` | Приймають і повертають `Text` / `&Text` |
+| Секрети TOTP, DNSSEC NSEC3, ідентифікатори Bitcoin/IPFS | `core.encoding.base32`, `core.encoding.base58` | Приймають і повертають `&[Byte]` / `List<Byte>` |
+| Сертифікати X.509, ключі, структури PKIX | `core.encoding.pem`, `core.encoding.der` | Обрамлення PEM RFC 7468 і суворі курсори/кодувальники DER X.690 |
+| Компактне дротове обрамлення цілих чисел | `core.encoding.varint` | 1–9-байтові varint SQLite і 1/2/4/8-байтові varint QUIC |
+
+**LEB128** (little-endian varint у Protocol Buffers) міститься поруч зі своїм
+дротовим форматом у `core.protobuf.wire`, а не дублюється тут.
+
+## Швидкий старт {#quick-start}
+
+```verum
+mount core.encoding.json.{parse_strict, stringify, JsonError};
+mount core.encoding.jcs.{canonicalize_value, JcsError};
+mount core.encoding.base64.{encode_url};
+mount core.hash.crypto.sha256.{Sha256};
+
+fn canonical_digest_token(raw: &Text) -> Result<Text, JcsError> {
+    let parsed = match parse_strict(raw, 65_536) {
+        Result.Ok(v) => v,
+        Result.Err(e) => return Result.Err(JcsError.JsonParseFailed(e)),
+    };
+    let canonical = canonicalize_value(&parsed)?;
+    let digest = Sha256.digest(canonical.as_bytes());
+    Result.Ok(encode_url(&digest))
+}
+```
 
 ## Підмодулі {#submodules}
 
-| Підмодуль | Призначення | Стандарт / Джерело |
-|-----------|-------------|--------------------|
+| Підмодуль | Призначення | Специфікація |
+|---|---|---|
 | `encoding.json` | Розбір JSON у `JsonValue` та серіалізація | RFC 8259 |
-| `encoding.jsonb` | Бінарна обгортка JSON із префіксом версії | `core.encoding.jsonb` |
-| `encoding.value` | Перетворення між JSON і спільним типом `Value` | `core.encoding.value` |
+| `encoding.value` | Універсальний безсхемний алгебраїчний тип `Value` і перетворення JSON | `core.encoding.value` |
+| `encoding.jsonb` | Двійкова обгортка JSONB із префіксом версії для PostgreSQL | PostgreSQL wire v1 |
 | `encoding.jcs` | Схема канонізації JSON (детермінована для підписів) | RFC 8785 |
 | `encoding.json_pointer` | Синтаксис шляхів для пошуку підзначення JSON | RFC 6901 |
-| `encoding.json_patch` | Перетворення документів JSON Patch | RFC 6902 |
-| `encoding.bson` | Кодек бінарних документів JSON | BSON v1.1 |
-| `encoding.cbor` | Concise Binary Object Representation | RFC 8949 |
-| `encoding.msgpack` | Бінарний кодувальник/декодувальник MessagePack | spec.md |
-| `encoding.base64` | Base64 (+ URL-безпечний варіант) | RFC 4648 §4 / §5 |
-| `encoding.base32` | Base32 (без урахування регістру, перевірка кінцевих бітів) | RFC 4648 §6 |
-| `encoding.base58` | Base58 у стилі Bitcoin + Base58Check | Satoshi |
-| `encoding.hex` | Кодувальник у нижньому регістрі + декодувальник | RFC 4648 §8 |
-| `encoding.pem` | Текстова обгортка PEM для блоків DER | RFC 7468 |
-| `encoding.varint` | 1–9-байтові varint SQLite та 1/2/4/8-байтові varint QUIC | sqlite.org / RFC 9000 §16 |
-| `encoding.der` | ASN.1 Distinguished Encoding Rules | X.690 |
+| `encoding.json_patch` | Атомарні перетворення документів JSON Patch | RFC 6902 |
+| `encoding.bson` | Двійковий кодек документів JSON із канонічним кодуванням | BSON v1.1 |
+| `encoding.cbor` | Стисле двійкове подання об’єктів | RFC 8949 |
+| `encoding.msgpack` | Двійковий кодувальник і декодувальник MessagePack | Специфікація MessagePack |
+| `encoding.base64` | Стандартний та URL-безпечний кодеки Base64 (`Text`) | RFC 4648 §4 / §5 |
+| `encoding.base32` | Кодеки Base32 Standard та ExtendedHex (`List<Byte>`) | RFC 4648 §6 / §7 |
+| `encoding.base58` | Base58 у стилі Bitcoin і Base58Check (`List<Byte>`) | Base58 / Base58Check |
+| `encoding.hex` | Кодувальник і декодувальник hex у нижньому/верхньому регістрі (`Text`) | RFC 4648 §8 |
+| `encoding.pem` | Текстова обгортка PEM для двійкових блоків DER | RFC 7468 |
+| `encoding.varint` | 1–9-байтові varint SQLite і 1/2/4/8-байтові varint QUIC | SQLite / RFC 9000 §16 |
+| `encoding.der` | Зчитувач і кодувальники ASN.1 Distinguished Encoding Rules | X.690 |
 
-**LEB128** (у стилі Protocol Buffers, little-endian) розташований поруч зі
-своїм мережевим форматом у `core.protobuf.wire`, а не дублюється тут.
+Парасольковий модуль `core.encoding` реекспортує основні типи та визначення
+помилок з усіх підмодулів, включно з `JsonValue`, `JsonError`, `JsonErrorKind`,
+`parse`, `parse_value`, `stringify`, `stringify_pretty`, `Value`, `ConvertError`,
+`JsonbValue`, `JsonbError`, `JSONB_VERSION_1`, `BsonValue`, `BsonDocument`,
+`BsonDocumentBuilder`, `BsonObjectId`, `BsonBinary`, `BsonRegex`,
+`BsonTimestamp`, `BsonError`, `CborValue`, `CborError`, `MAX_CBOR_NESTING`,
+`Base64Error`, `Base64ErrorKind`, `Base32Error`, `Base58Error`, `HexError`,
+`HexErrorKind`, `VarintError`, `VarintErrorKind`, `QUIC_VARINT_MAX`,
+`DerReader`, `DerError`, `DerErrorKind`, `Tag`, `TagClass`, `BitString` і `Time`
+(реекспорт `DerTime`).
 
 ## `json` {#json}
 
@@ -58,139 +105,761 @@ public type JsonValue is
 
 public type JsonMap is Map<Text, JsonValue>;
 
-public fn parse(source: &Text) -> Result<JsonValue, JsonError>;
-public fn parse_strict(source: &Text, max_bytes: Int) -> Result<JsonValue, JsonError>;
-public fn parse_value(source: &Text) -> Result<JsonValue, JsonError>;
-public fn decode_bytes(source: &[Byte]) -> Result<JsonValue, JsonError>;
-public fn stringify(value: &JsonValue) -> Text;
-public fn stringify_pretty(value: &JsonValue) -> Text;
+public type JsonError is {
+    public kind: JsonErrorKind,
+    public line: Int,
+    public column: Int,
+    public byte_offset: Int,
+    public message: Text,
+};
+
+public type JsonErrorKind is
+      UnexpectedEof
+    | UnexpectedChar
+    | InvalidEscape
+    | InvalidNumber
+    | InvalidUnicode
+    | DepthLimit
+    | StringTooLong
+    | ArrayTooLarge
+    | ObjectTooLarge
+    | TrailingGarbage
+    | DuplicateKey
+    | DocumentTooLarge
+    | InvalidLimit;
 ```
 
-`JsonValue` реалізує `PartialEq`. Масиви порівнюються поелементно за порядком.
-Об'єкти порівнюють свої ключі та відповідні значення незалежно від порядку
-вставлення. Рядки порівнюються за їхнім вмістом Unicode. Операція `test`
-у JSON Patch використовує те саме порівняння.
-[RFC 6902 §4.6](https://www.rfc-editor.org/rfc/rfc6902#section-4.6).
+### Функції, методи доступу та будівельники {#functions-accessors-and-builders}
 
-`JsonInt` і `JsonFloat` порівнюються як рівні, коли представляють те саме число.
-Наприклад, ціле `9007199254740993` відрізняється від значення binary64
-`9007199254740992.0`. Безпосередньо сконструйоване `JsonFloat(Float.nan())`
-порівнюється як нерівне самому собі, зокрема всередині масиву або об'єкта.
-Узагальнений код, що порівнює значення JSON, може вимагати `PartialEq`.
+| Елемент | Сигнатура | Примітки |
+|---|---|---|
+| `parse` / `decode` | `fn(&Text) -> Result<JsonValue, JsonError>` | Повний документ; відхиляє зайві токени в кінці; при дублюванні ключа перемагає останній |
+| `parse_strict` | `fn(&Text, max_bytes: Int) -> Result<JsonValue, JsonError>` | Перевіряє обмеження в байтах до алокації та відхиляє дублікати декодованих ключів (`DuplicateKey`) |
+| `decode_bytes` | `fn(&[Byte]) -> Result<JsonValue, JsonError>` | Перетворення UTF-8 зі втратами через `Text.from_utf8_lossy`, потім `parse` |
+| `decode_bytes_strict` | `fn(&[Byte], max_bytes: Int) -> Result<JsonValue, JsonError>` | Відхиляє недійсний UTF-8 (`InvalidUnicode` із точним байтовим зсувом), перевіряє `max_bytes` і відхиляє дублікати ключів |
+| `parse_value` | `fn(&Text) -> Result<JsonValue, JsonError>` | Розбирає одне початкове значення JSON та ігнорує решту вводу |
+| `stringify` / `encode` | `fn(&JsonValue) -> Text` | Компактна серіалізація в порядку ітерації мапи |
+| `stringify_pretty` | `fn(&JsonValue) -> Text` | Серіалізація з відступами у два пробіли |
+| Методи доступу `JsonValue` | `is_null`, `as_bool`, `as_int`, `as_float`, `as_string`, `as_array`, `as_array_mut`, `as_object`, `as_object_mut` | Повертають `Bool` або `Maybe<...>` для типізованого вилучення |
+| Будівельники | `json_null`, `json_bool`, `json_int`, `json_number`, `json_float`, `json_string`, `json_array`, `json_object` | Вільні функції-конструктори для `JsonValue` |
 
-`parse` читає повний документ і відхиляє хвостовий вміст, коментарі,
-завершальні коми та рядки в одинарних лапках. Повторювані ключі об'єкта
-зберігають останнє значення. `decode` є псевдонімом для `parse`; `encode`
-є псевдонімом для `stringify`.
+### Семантика та вбудовані обмеження {#semantics-and-built-in-limits}
 
-`parse_strict` додає обмеження в байтах, задане стороною виклику, і відхиляє
-повторювані декодовані ключі з `DuplicateKey`, включно з такими написаннями
-в одному об'єкті, як `"name"` і `"\u006eame"`. Це правило застосовується до
-вкладених об'єктів; однаковий ключ у різних об'єктах дозволений. Обмеження
-рахує весь вихідний текст UTF-8, разом із пробілами та екрануваннями, ще до
-конструювання рядків або контейнерів JSON. Надто великий документ повертає
-`DocumentTooLarge`; від'ємне обмеження повертає `InvalidLimit`. Нульове
-обмеження не допускає жодного непорожнього документа.
+`JsonValue` реалізує `PartialEq`. Масиви порівнюються поелементно в порядку;
+об’єкти порівнюють ключі та відповідні значення незалежно від порядку
+вставлення; рядки порівнюються за вмістом Unicode. `JsonInt` і `JsonFloat`
+порівнюються як рівні, коли представляють точно одне й те саме математичне
+число (`9007199254740993` відрізняється від `9007199254740992.0`). Безпосередньо
+сконструйоване значення `JsonFloat(Float.nan())` не дорівнює самому собі,
+зокрема всередині масивів та об’єктів.
 
-Обидва парсери повних документів зберігають обмеження парсера на вкладеність,
-рядки та колекції. `parse_value` читає одне значення і допускає хвостовий
-вміст, але не повертає ані залишку вводу, ані зміщення. Це не інкрементальний
-подієвий парсер.
+Усі точки входу парсера забезпечують внутрішні стелі безпеки: глибина
+вкладеності 256 (`DepthLimit`), довжина одного рядка 32 MiB (`StringTooLong`),
+довжина масиву 1 000 000 елементів (`ArrayTooLarge`) та розмір об’єкта
+1 000 000 ключів (`ObjectTooLarge`). `parse_strict` і `decode_bytes_strict`
+додатково відхиляють від’ємні ліміти (`InvalidLimit`), вхідні дані понад
+`max_bytes` (`DocumentTooLarge`) і повторювані ключі, навіть якщо вони
+записані по-різному через Unicode-екранування (як-от `"name"` та `"\u006eame"`).
 
-Розбір будує власницьке дерево значень. Рядки використовують сховище `Text`;
-масиви та об'єкти використовують сховища `List` і `Map`. Парсер не надає
-гарантії нульових алокацій. Його результатом завжди є `JsonValue`: анотація
-запису або `@derive(Deserialize)` не змінює тип повернення парсера. Явну
-валідацію полів див. у [рецептах JSON](/uk/docs/cookbook/json).
-
-`decode_bytes` конструює текст через `Text.from_utf8_lossy` перед викликом
-`parse`. Коли некоректний UTF-8 необхідно відхиляти, перевірте байти через
-`Text.from_utf8` і обробіть цю помилку перед викликом `parse_strict`.
-
-`stringify` формує компактний вивід у `Text`; `stringify_pretty` використовує
-фіксований відступ у два пробіли. Жодна з функцій не приймає приймача запису
-чи параметрів форматування. Члени об'єкта слідують у порядку ітерації
-відображення без канонічного сортування ключів. Перед серіалізацією перевіряйте
-числа з рухомою комою на скінченність; серіалізатор повертає `Text` без
-результату помилки валідації.
-
-`JsonError` розкриває `kind`, `message`, `line`, `column` і `byte_offset`.
-Рядки та стовпці парсера починаються з одиниці. Стовпець рахує байти UTF-8
-від початку свого рядка. Зміщення в байтах починається з нуля й рахується від
-початку всього вводу. Діагностика дубліката ключа вказує на відкривальні лапки
-повтореного ключа. Помилка наприкінці вводу може мати зміщення, що дорівнює
-довжині вводу.
-
-Сторона виклику може конструювати та оновлювати ці діагностичні записи.
-Прикладна валідація полів може використовувати окрему діагностику для власних
-правил. Публічні сигнатури та поведінку парсера визначено в
-[`core/encoding/json.vr`](https://github.com/verum-lang/verum/blob/main/core/encoding/json.vr).
+`JsonError` фіксує `line` з нумерацією від 1, байтовий стовпець UTF-8
+`column` від 1 та `byte_offset` від 0. Розбір будує власне дерево значень
+(`Text`, `List`, `Map`) і завжди повертає `JsonValue`; див.
+[рецепти JSON](/uk/docs/cookbook/json) щодо явної валідації полів. Перевіряйте
+числа з рухомою комою на скінченність перед викликом `stringify` чи
+`stringify_pretty`.
 
 ## `value` {#value}
 
-`from_json(&json)` перетворює об'єкти JSON на записи `VMap` у порядку ітерації
-вихідного відображення. Вкладені об'єкти та масиви зберігають свій вміст.
-`to_json(&value)` повертає `Result` і повідомляє про помилку перетворення для
-байтів, UUID, значень decimal128, позначок часу та значень розширень.
+`core.encoding.value` визначає універсальний безсхемний алгебраїчний тип
+`Value`, спільний для всіх кодувальників, щоб конвеєри трансформації та
+валідації не прив’язувалися до одного дротового подання.
 
-Якщо `VMap` повторює ім'я поля об'єкта, `to_json` повертає
-`CeDuplicateMapKey(name)`. Функція JSONB `encode_value` передає цю помилку
-в `JbeBadValue`. `to_json_lossy` зберігає останнє значення для кожного
-повтореного імені. `to_json_lossy(&value)` представляє позначки часу як цілі
-мілісекунди. Бінарні дані вона записує в нижньому регістрі шістнадцятковою
-системою з префіксом `bytes:`, `uuid:`, `decimal:` або `ext(tag):`. Наприклад,
-байти `[0_u8, 15_u8, 160_u8, 255_u8]` дають JSON-рядок `"bytes:000fa0ff"`.
+```verum
+mount core.encoding.value.*;
 
-## `base64` {#base64}
+public type Value is
+      VNull
+    | VBool(Bool)
+    | VInt(Int)
+    | VFloat(Float)
+    | VText(Text)
+    | VBytes(List<Byte>)
+    | VArray(List<Value>)
+    | VMap(List<(Text, Value)>)
+    | VTimestamp(Int)
+    | VUuid(List<Byte>)
+    | VDecimal(List<Byte>)
+    | VExtension { tag: Int, payload: List<Byte> };
+
+public type ConvertError is
+      CeUnsupportedVariant(Text)
+    | CeIntegerOutOfRange { value: Int, target: Text }
+    | CeBytesNotUuid(Int)
+    | CeBytesNotDecimal(Int)
+    | CeDuplicateMapKey(Text)
+    | CeMapKeyNotText
+    | CeExtensionUnsupported(Int);
+```
+
+| Елемент | Сигнатура | Поведінка |
+|---|---|---|
+| Конструктори | `Value.null`, `bool_`, `int_`, `float_`, `text`, `bytes`, `array`, `map`, `timestamp_ms`, `extension` | Конструюють варіанти `Value` напряму |
+| Валідовані конструктори | `Value.uuid(List<Byte>) -> Maybe<Value>`, `Value.decimal128(List<Byte>) -> Maybe<Value>` | Вимагають рівно 16 байтів; інакше повертають `Maybe.None` |
+| Інспектування | `is_null(&self) -> Bool`, `is_scalar(&self) -> Bool`, `type_name(&self) -> Text` | Перевірка на скаляр повертає `false` для `VArray` і `VMap` |
+| `value_equals` | `fn(&Value, &Value) -> Bool` | Структурна рівність; числа з рухомою комою порівнюються за бітовим шаблоном IEEE-754 (`to_bits()`), а `VMap` порівнюється в порядку записів |
+| `from_json` | `fn(&JsonValue) -> Value` | Перетворення без втрат; записи `JsonObject` зберігають порядок ітерації вихідної мапи |
+| `to_json` | `fn(&Value) -> Result<JsonValue, ConvertError>` | Відхиляє повторювані ключі `VMap` (`CeDuplicateMapKey`), `VBytes`/`VTimestamp`/`VUuid`/`VDecimal` (`CeUnsupportedVariant`) та `VExtension` (`CeExtensionUnsupported`) |
+| `to_json_lossy` | `fn(&Value) -> JsonValue` | Зберігає останній повторюваний ключ мапи; відображає `VTimestamp` на мілісекунди `JsonInt`, а двійкові варіанти — на hex-рядки в нижньому регістрі з префіксом `bytes:`, `uuid:`, `decimal:` або `ext(tag):` |
+
+Наприклад, `VBytes([0_u8, 15_u8, 160_u8, 255_u8])` у `to_json_lossy` стає
+`JsonString("bytes:000fa0ff")`.
+
+## `jsonb` {#jsonb}
+
+`core.encoding.jsonb` реалізує двійкову дротову обгортку JSONB **PostgreSQL**:
+1-байтовий префікс версії (`0x01`), за яким іде текст UTF-8 JSON. Модуль
+безпосередньо використовується в `core.database.postgres.wire.codec`.
+
+:::note{title="PostgreSQL JSONB проти SQLite JSONB"}
+PostgreSQL JSONB і SQLite JSONB мають спільну назву, але різний дротовий
+формат. Двійковий JSONB у SQLite використовує теговані напівбайтові заголовки
+без префікса версії й міститься в `core.database.sqlite.native.jsonb_binary_format`.
+Використовуйте `core.encoding.jsonb` лише для дротового подання PostgreSQL із
+префіксом версії.
+:::
+
+```verum
+mount core.encoding.jsonb.*;
+
+public const JSONB_VERSION_1: Int = 1;
+
+public type JsonbValue is {
+    version: Int,
+    json_text: Text,
+};
+
+public type JsonbError is
+      JbeEmpty
+    | JbeUnsupportedVersion(Int)
+    | JbeBadUtf8
+    | JbeBadJson(JsonError)
+    | JbeBadValue(ConvertError);
+```
+
+| Елемент | Сигнатура | Поведінка |
+|---|---|---|
+| `JsonbValue.new` | `fn(json_text: Text) -> JsonbValue` | Обгортає текст із `JSONB_VERSION_1` |
+| Методи `JsonbValue` | `version(&self) -> Int`, `as_text(&self) -> &Text`, `parse(&self) -> Result<JsonValue, JsonError>`, `equals(&self, &JsonbValue) -> Bool` | Доступ до полів обгортки або розбір корисного навантаження |
+| `encode` | `fn(json_text: &Text) -> List<Byte>` | Додає `0x01` попереду без повторного розбору чи переформатування тексту JSON |
+| `decode` | `fn(bytes: &[Byte]) -> Result<JsonbValue, JsonbError>` | Перевіряє байт версії (`1`) і UTF-8; відкладає розбір JSON |
+| `encode_json` / `decode_json` | `fn(&JsonValue) -> List<Byte>` / `fn(&[Byte]) -> Result<JsonValue, JsonbError>` | Прямий цикл туди-й-назад із `JsonValue` |
+| `encode_value` / `decode_value` | `fn(&Value) -> Result<List<Byte>, JsonbError>` / `fn(&[Byte]) -> Result<Value, JsonbError>` | Цикл туди-й-назад через `core.encoding.value.Value`; повертає `ConvertError` всередині `JbeBadValue` |
+
+```verum
+mount core.encoding.jsonb.{encode, decode_json, JsonbError};
+
+fn round_trip_jsonb() -> Result<Bool, JsonbError> {
+    let raw = "{\"role\":\"admin\",\"level\":3}";
+    let wire = encode(&raw);
+    let doc = decode_json(wire.as_slice())?;
+    Result.Ok(doc.as_object().is_some())
+}
+```
+
+## `jcs` — схема канонізації JSON (RFC 8785) {#jcs-json-canonicalization-scheme-rfc-8785}
+
+```verum
+mount core.encoding.jcs.{canonicalize, canonicalize_value, canonicalize_str, JcsError};
+
+public type JcsError is
+      JsonParseFailed(JsonError)
+    | UnsupportedValue(Text);
+
+public fn canonicalize(v: &JsonValue) -> Result<List<Byte>, JcsError>;
+public fn canonicalize_value(v: &JsonValue) -> Result<Text, JcsError>;
+public fn canonicalize_str(input: &Text) -> Result<Text, JcsError>;
+```
+
+`core.encoding.jcs` формує детермінований JSON для криптографічного підпису
+(JWS-on-JSON, W3C Verifiable Credentials, DIDs, події Matrix і підписані
+маніфести збірки). `canonicalize` безпосередньо видає канонічну послідовність
+байтів UTF-8; `canonicalize_value` обгортає ці байти як `Text`;
+`canonicalize_str` виконує `parse_strict` (відхиляючи дублікати ключів навіть
+при різних Unicode-екрануваннях) перед канонізацією.
+
+| Правило | RFC 8785 | Ефект |
+|---|---|---|
+| Ключі об’єктів відсортовано за кодовими одиницями UTF-16 | §3.2.3 | `{"b":1,"a":2}` стає `{"a":2,"b":1}` (сортування злиттям `O(n log n)`) |
+| Без пробільних символів між токенами | §3.2.4 | Компактний вивід |
+| Цілозначні числа з рухомою комою в безпечному діапазоні згортаються | §3.2.2.1 | `1.0` стає `1` |
+| Мінімальне екранування рядків | §3.2.1 | Екранує лише `"`, `\` та керувальні символи U+0000..U+001F |
+
+Кодові точки астральної площини (U+10000+) розгортаються в сурогатні пари
+UTF-16 перед порівнянням ключів, щоб порядок відповідав стандартному
+сортуванню UTF-16 в ECMAScript. Нескінченні числа з рухомою комою (`NaN`, ±Inf)
+повертають `JcsError.UnsupportedValue`.
+
+```verum
+mount core.encoding.jcs.{canonicalize_str, JcsError};
+mount core.hash.crypto.sha256.{Sha256};
+
+fn hash_canonical(raw_json: &Text) -> Result<[Byte; 32], JcsError> {
+    let canonical = canonicalize_str(raw_json)?;
+    Result.Ok(Sha256.digest(canonical.as_bytes()))
+}
+```
+
+## `json_pointer` — JSON Pointer (RFC 6901) {#jsonpointer-json-pointer-rfc-6901}
+
+```verum
+mount core.encoding.json_pointer.{
+    JsonPointer, JsonPointerError, MAX_JSON_POINTER_BYTES,
+    parse, format_json_pointer, resolve,
+};
+
+public const MAX_JSON_POINTER_BYTES: Int = 64 * 1024;
+
+public type JsonPointer is {
+    tokens: List<Text>,
+};
+
+public type JsonPointerError is
+      Malformed(Text)
+    | InvalidEscape(Text)
+    | PointerTooLong { limit_bytes: Int };
+
+public fn parse(s: &Text) -> Result<JsonPointer, JsonPointerError>;
+public fn format_json_pointer(p: &JsonPointer) -> Text;
+public fn resolve(p: &JsonPointer, doc: &JsonValue) -> Maybe<JsonValue>;
+```
+
+| Синтаксис токена | Значення |
+|---|---|
+| `""` | Корінь документа |
+| `"/foo"` | Властивість `"foo"` |
+| `"/foo/0"` | Індекс `0` масиву `"foo"` |
+| `"/a~1b"` | Властивість `"a/b"` (`~1` розекрановується в `/`) |
+| `"/m~0n"` | Властивість `"m~n"` (`~0` розекрановується в `~`) |
+
+`JsonPointer` надає методи незмінного конструювання та інспектування:
+`root()`, `from_tokens(&[Text])`, `is_root(&self) -> Bool`,
+`depth(&self) -> Int`, `push(&self, token: Text) -> JsonPointer` і
+`parent(&self) -> JsonPointer`.
+
+Згідно з RFC 6901 §4 токени індексів масиву забороняють початкові нулі (окрім
+самого `"0"`), відхиляють `"-"` при читанні (`resolve` повертає `Maybe.None`) і
+захищають від переповнення 64-бітних цілих чисел. Вказівники, більші за
+`MAX_JSON_POINTER_BYTES` (64 KiB), повертають
+`JsonPointerError.PointerTooLong`.
+
+```verum
+mount core.encoding.json_pointer.{JsonPointer, format_json_pointer};
+
+let p = JsonPointer.root()
+    .push("users")
+    .push("0")
+    .push("name");
+let text = format_json_pointer(&p); // "/users/0/name"
+```
+
+## `json_patch` — JSON Patch (RFC 6902) {#jsonpatch-json-patch-rfc-6902}
+
+`core.encoding.json_patch` розбирає й атомарно застосовує масиви патчів
+RFC 6902, використовуючи вказівники JSON Pointer RFC 6901.
+
+```verum
+mount core.encoding.json_patch.{
+    JsonPatch, JsonPatchOp, JsonPatchError, parse, apply,
+};
+
+public type JsonPatchOp is
+      Add     { path: JsonPointer, value: JsonValue }
+    | Remove  { path: JsonPointer }
+    | Replace { path: JsonPointer, value: JsonValue }
+    | Move    { from: JsonPointer, path: JsonPointer }
+    | Copy    { from: JsonPointer, path: JsonPointer }
+    | Test    { path: JsonPointer, value: JsonValue };
+
+public type JsonPatch is {
+    ops: List<JsonPatchOp>,
+};
+
+public type JsonPatchError is
+      Malformed(Text)
+    | BadPointer(Text)
+    | MissingField(Text)
+    | TargetNotFound(Text)
+    | TestFailed(Text)
+    | InvalidOp(Text);
+
+public fn parse(patch_text: &Text) -> Result<JsonPatch, JsonPatchError>;
+public fn apply(doc: &mut JsonValue, patch: &JsonPatch) -> Result<(), JsonPatchError>;
+```
+
+| Операція | Обов’язкові поля | Поведінка |
+|---|---|---|
+| `add` | `path`, `value` | Встановлює поле об’єкта, замінює корінь `""` або записує/додає в кінець (`"-"`) елемент масиву |
+| `remove` | `path` | Видаляє наявний ключ об’єкта або елемент масиву; завершується з `TargetNotFound`, якщо відсутній |
+| `replace` | `path`, `value` | Замінює наявну ціль; завершується з `TargetNotFound`, якщо відсутня |
+| `move` | `from`, `path` | Зчитує і видаляє `from`, потім записує в `path` |
+| `copy` | `from`, `path` | Зчитує `from` і записує копію в `path` |
+| `test` | `path`, `value` | Перевіряє рівність через `PartialEq` для `JsonValue`; завершується з `TestFailed` при розбіжності |
+
+**Атомарність (RFC 6902 §5):** `apply` робить глибоку копію `doc` перед
+виконанням послідовності операцій. Якщо будь-яка операція повертає помилку,
+`*doc` відновлюється до знімка до патча, тож викликачі бачать зміни лише тоді,
+коли весь патч виконався успішно.
+
+```verum
+mount core.encoding.json.{parse as parse_json, stringify};
+mount core.encoding.json_patch.{parse as parse_patch, apply, JsonPatchError};
+
+fn patch_config(doc_text: &Text, patch_text: &Text) -> Result<Text, JsonPatchError> {
+    let mut doc = match parse_json(doc_text) {
+        Result.Ok(v) => v,
+        Result.Err(_) => return Result.Err(JsonPatchError.Malformed("invalid target document")),
+    };
+    let patch = parse_patch(patch_text)?;
+    apply(&mut doc, &patch)?;
+    Result.Ok(stringify(&doc))
+}
+```
+
+## `bson` — двійковий JSON (BSON v1.1) {#bson-binary-json-bson-v1-1}
+
+`core.encoding.bson` реалізує двійковий кодек документів BSON v1.1 чистою мовою
+Verum, підтримуючи всі канонічні типи елементів, little-endian обрамлення,
+текуче конструювання документів і детерміноване кодування із сортуванням ключів
+для контентно-адресного гешування.
+
+```verum
+mount core.encoding.bson.*;
+
+public const MAX_BSON_DOCUMENT_BYTES: Int = 16_777_216;
+public const MAX_BSON_NESTING: Int = 100;
+public const MAX_BSON_FIELDS: Int = 1_000_000;
+
+public type BsonObjectId is { bytes: List<Byte> };
+public type BsonBinary is { subtype: Byte, data: List<Byte> };
+public type BsonRegex is { pattern: Text, options: Text };
+public type BsonTimestamp is { increment: UInt32, seconds: UInt32 };
+public type BsonDocument is { fields: List<(Text, BsonValue)> };
+public type BsonDocumentBuilder is { fields: List<(Text, BsonValue)> };
+
+public type BsonValue is
+      BsonV_Double(Float)
+    | BsonV_String(Text)
+    | BsonV_Document(Heap<BsonDocument>)
+    | BsonV_Array(List<BsonValue>)
+    | BsonV_Binary(BsonBinary)
+    | BsonV_ObjectId(BsonObjectId)
+    | BsonV_Bool(Bool)
+    | BsonV_Datetime(Int)
+    | BsonV_Null
+    | BsonV_Regex(BsonRegex)
+    | BsonV_Code(Text)
+    | BsonV_Int32(Int)
+    | BsonV_Timestamp(BsonTimestamp)
+    | BsonV_Int64(Int)
+    | BsonV_Decimal128(List<Byte>)
+    | BsonV_MinKey
+    | BsonV_MaxKey;
+
+public type BsonError is
+      BsonE_Truncated(Int)
+    | BsonE_BadType(Byte)
+    | BsonE_BadLength(Int)
+    | BsonE_BadUtf8
+    | BsonE_NestingTooDeep
+    | BsonE_TooManyFields(Int)
+    | BsonE_DocumentTooLarge(Int)
+    | BsonE_BadDecimal128
+    | BsonE_TrailingBytes(Int)
+    | BsonE_MissingDocumentTerminator;
+```
+
+### Функції та типи {#functions-and-types}
+
+| Елемент | Сигнатура / Методи | Примітки |
+|---|---|---|
+| `encode` | `fn(doc: &BsonDocument) -> List<Byte>` | Зберігає порядок вставлення полів |
+| `encode_canonical` | `fn(doc: &BsonDocument) -> List<Byte>` | Сортує ключі документа лексикографічно за сирими байтами UTF-8 для контентно-детермінованого гешування |
+| `decode` | `fn(bytes: &[Byte]) -> Result<BsonValue, BsonError>` | Повертає `BsonV_Document(Heap<BsonDocument>)`; відхиляє зайві байти (`BsonE_TrailingBytes`) |
+| `bson_value_equals` | `fn(&BsonValue, &BsonValue) -> Bool` | Структурна рівність; числа з рухомою комою порівнюються за `to_bits()` |
+| `BsonObjectId` | `from_bytes(List<Byte>) -> Maybe<BsonObjectId>`, `as_bytes(&self)`, `timestamp_seconds(&self) -> Int`, `compare(&self, &BsonObjectId) -> Int`, `equals(&self, &BsonObjectId) -> Bool` | 12-байтовий ObjectId; перші 4 байти — секунди епохи в порядку big-endian |
+| `BsonDocument` | `empty()`, `from_pairs(List<(Text, BsonValue)>)`, `len(&self) -> Int`, `get(&self, key: &Text) -> Maybe<&BsonValue>`, `equals(&self, &BsonDocument) -> Bool` | Чутливий до порядку список полів |
+| `BsonDocumentBuilder` | `new()`, `with_capacity(n: Int)`, `add(mut self, key: Text, value: BsonValue)`, типізовані помічники `add_double`, `add_string`, `add_int32`, `add_int64`, `add_bool`, `add_null`, `add_datetime`, `add_object_id`, `add_binary`, `add_document`, `add_array`, `add_regex`, `add_code`, `add_min_key`, `add_max_key` і `build(self) -> BsonDocument` | Текуче складання документів |
+| Дротові константи | Теги типів від `BSON_DOUBLE` (`0x01`) до `BSON_MAX_KEY` (`0x7F`) та `BSON_MIN_KEY` (`0xFF`); двійкові підтипи від `BSON_BIN_GENERIC` (`0x00`) до `BSON_BIN_SENSITIVE` (`0x08`) | Відповідають дротовій специфікації BSON v1.1 |
+
+Застарілі дротові теги (`0x06` Undefined, `0x0C` DBPointer, `0x0E` Symbol, `0x0F`
+Code-with-scope) приймаються функцією `decode` і відображаються на сучасні
+замінники (`BsonV_Null`, `BsonV_String` або `BsonV_Code` із відкинутою областю
+видимості); повторне кодування завжди видає канонічний замінний тег.
+`BsonDocument.equals` чутливий до порядку полів; для еквівалентності,
+незалежної від порядку ключів, порівнюйте байти, сформовані `encode_canonical`.
+
+```verum
+mount core.encoding.bson.{
+    BsonDocumentBuilder, BsonValue, BsonError,
+    encode_canonical, decode,
+};
+
+fn round_trip_bson() -> Result<Bool, BsonError> {
+    let doc = BsonDocumentBuilder.with_capacity(3)
+        .add_string("user", "alice")
+        .add_int64("seq", 42)
+        .add_bool("active", true)
+        .build();
+    let wire = encode_canonical(&doc);
+    let decoded = decode(wire.as_slice())?;
+    Result.Ok(decoded is BsonValue.BsonV_Document(_))
+}
+```
+
+## `cbor` — стисле двійкове подання об’єктів (RFC 8949) {#cbor-concise-binary-object-representation-rfc-8949}
+
+```verum
+mount core.encoding.cbor.*;
+
+public const MAX_CBOR_NESTING: Int = 128;
+public const MAX_CBOR_ARRAY_ITEMS: Int = 1_000_000;
+public const MAX_CBOR_MAP_ENTRIES: Int = 1_000_000;
+
+public type CborValue is
+      CborUint(UInt64)
+    | CborNint(UInt64)
+    | CborBytes(List<Byte>)
+    | CborText(Text)
+    | CborArray(List<CborValue>)
+    | CborMap(List<(CborValue, CborValue)>)
+    | CborTag { tag: UInt64, value: Heap<CborValue> }
+    | CborBool(Bool)
+    | CborNull
+    | CborUndefined
+    | CborF64(Float);
+
+public type CborError is
+      Truncated(Int)
+    | InvalidHeader(Byte)
+    | InvalidUtf8
+    | InvalidIndefinite
+    | NestingTooDeep
+    | ArrayTooLarge
+    | MapTooLarge
+    | TrailingBytes(Int);
+
+public fn from_signed(v: Int) -> CborValue;
+public fn encode(v: &CborValue) -> List<Byte>;
+public fn decode(bytes: &[Byte]) -> Result<CborValue, CborError>;
+public fn encode_canonical(v: &CborValue) -> List<Byte>;
+```
+
+Компактний самоописовий двійковий формат, що використовується в COSE (RFC 9052),
+CWT (RFC 8392), атестації WebAuthn та корисних навантаженнях CoAP.
+`from_signed(v)` кодує невід’ємні значення як `CborUint` (major 0), а від’ємні —
+як `CborNint((-1 - v) as UInt64)` (major 1), де корисне навантаження `0`
+представляє `-1`.
+
+`CborValue` надає методи доступу для читання, що повертають `Maybe`:
+
+| Метод | Тип повернення | Примітки |
+|---|---|---|
+| `as_int(&self)` | `Maybe<Int>` | Обробляє як `CborUint`, так і `CborNint`, коли значення вміщується в знаковий `Int` |
+| `as_text(&self)` | `Maybe<Text>` | Клонує `CborText` |
+| `as_map(&self)` | `Maybe<List<(CborValue, CborValue)>>` | Витягує записи `CborMap` |
+| `as_array(&self)` | `Maybe<List<CborValue>>` | Витягує елементи `CborArray` |
+| `as_bytes(&self)` | `Maybe<List<Byte>>` | Клонує `CborBytes` |
+| `as_bool(&self)` | `Maybe<Bool>` | Витягує `CborBool` |
+
+Декодувальник приймає форми визначеної та невизначеної довжини; кодувальник
+завжди видає кодування визначеної довжини згідно з RFC 8949 §4.1. Корисні
+навантаження половинної (`f16`) та одинарної (`f32`) точності розширюються до
+`CborF64` через побітово точне перетворення. Пошкоджені текстові рядки UTF-8 —
+включно з фрагментами невизначеної довжини, що розбивають багатобайтовий скаляр
+Unicode між межами фрагментів — повертають `CborError.InvalidUtf8`.
+`encode_canonical` сортує ключі мапи за порядком закодованих байтів згідно з
+RFC 8949 §4.2 для детермінованого підписування.
+
+## `msgpack` — MessagePack {#msgpack-messagepack}
+
+```verum
+mount core.encoding.msgpack.*;
+
+public const MAX_MSGPACK_NESTING: Int = 128;
+public const MAX_MSGPACK_ARRAY_ITEMS: Int = 1_000_000;
+public const MAX_MSGPACK_MAP_ENTRIES: Int = 1_000_000;
+public const MAX_MSGPACK_STRING_BYTES: Int = 32 * 1024 * 1024;
+public const MAX_MSGPACK_BIN_BYTES: Int = 32 * 1024 * 1024;
+public const MAX_MSGPACK_EXT_BYTES: Int = 32 * 1024 * 1024;
+
+public type MsgPackValue is
+      Nil
+    | Bool(Bool)
+    | PositiveInt(UInt64)
+    | NegativeInt(Int)
+    | Float32(Float)
+    | Float64(Float)
+    | Str(Text)
+    | Bin(List<Byte>)
+    | Array(List<MsgPackValue>)
+    | Map(List<(MsgPackValue, MsgPackValue)>)
+    | Ext { type_id: Int, data: List<Byte> };
+
+public type MsgPackError is
+      Truncated(Int)
+    | InvalidPrefix(Byte)
+    | InvalidUtf8
+    | NestingTooDeep
+    | ArrayTooLarge { declared: Int, limit: Int }
+    | MapTooLarge { declared: Int, limit: Int }
+    | StringTooLong { declared: Int, limit: Int }
+    | BinTooLong { declared: Int, limit: Int }
+    | ExtTooLong { declared: Int, limit: Int }
+    | TrailingBytes(Int);
+
+public fn encode(v: &MsgPackValue) -> List<Byte>;
+public fn decode(bytes: &[Byte]) -> Result<MsgPackValue, MsgPackError>;
+```
+
+Кодувальник автоматично обирає найменше дротове подання для кожного цілого
+числа та контейнера. Декодувальник обробляє кожен фіксований, 8-бітовий,
+16-бітовий та 32-бітовий варіант довжини, суворо перевіряє UTF-8 у `Str`
+(`InvalidUtf8`), зберігаючи довільні байтові послідовності в `Bin` і `Ext`,
+та відхиляє зайві байти після кореневого значення (`TrailingBytes`). Усі шість
+лімітів `MAX_MSGPACK_*` обмежують виділення пам’яті та глибину рекурсії на
+недовірених вхідних даних.
+
+## `base64` — RFC 4648 §4 / §5 {#base64-rfc-4648-4-5}
 
 ```verum
 mount core.encoding.base64.*;
 
-public fn encode(input: &[Byte]) -> Text;              // RFC 4648 §4
-public fn encode_url(input: &[Byte]) -> Text;          // §5 URL-безпечний алфавіт
+public type Base64Error is {
+    kind: Base64ErrorKind,
+    position: Int,
+    message: Text,
+};
+
+public type Base64ErrorKind is
+      InvalidChar
+    | InvalidLength
+    | InvalidPadding;
+
+public fn encode(input: &[Byte]) -> Text;
+public fn encode_url(input: &[Byte]) -> Text;
+public fn encode_url_no_pad(input: &[Byte]) -> Text;
 public fn decode(input: &Text) -> Result<List<Byte>, Base64Error>;
 public fn decode_url(input: &Text) -> Result<List<Byte>, Base64Error>;
+public fn decode_url_no_pad(input: &Text) -> Result<List<Byte>, Base64Error>;
 ```
 
-Типовий кодувальник додає вирівнювання `=`. URL-безпечний варіант використовує
-`-_` замість `+/` і опускає вирівнювання (зручно для вебу).
+`encode` використовує стандартний алфавіт `+`/`/` із доповненням `=`.
+`encode_url` (та його явний псевдонім `encode_url_no_pad`) використовує
+URL-безпечний алфавіт `-`/`_` без доповнення відповідно до конвенцій JOSE/JWT.
+`decode_url_no_pad` є псевдонімом для `decode_url`.
 
 ### Канонічність {#canonicality}
 
-Обидва декодувальники забезпечують дотримання правила кінцевих бітів
-RFC 4648 §3.5: невикористані молодші біти останнього символу мають дорівнювати
-нулю. Обидва також відхиляють неканонічні форми вирівнювання — ситуація, коли
-кілька різних вхідних рядків декодуються в одні й ті самі байти, створює
-поверхню маніпуляції для перевірок рівності JWT / токенів повноважень, тому
-декодувальники трактують неканонічне вирівнювання як `Base64Error.InvalidPadding`:
+Обидва декодувальники дотримуються RFC 4648 §3.5: незначущі кінцеві біти в
+останньому символі мають бути нулями (інакше `Base64ErrorKind.InvalidPadding`).
+Обидва також відхиляють неканонічні форми доповнення, щоб різні закодовані
+рядки не могли посилатися на одне й те саме корисне навантаження байтів у
+перевірках токенів або відбитків:
 
 | `n % 4` | Стандартний `decode` | URL-безпечний `decode_url` |
-|---------|----------------------|----------------------------|
-| 0 | приймається (повний блок) | приймається |
-| 1 | `InvalidLength` | `InvalidLength` (висячий хвіст) |
-| 2 | вимагає `==` (`AABB==`); відхиляє `AA` | приймає `AA` (без вирівнювання) **або** `AA==`; відхиляє `AA=` (проміжна форма) |
-| 3 | вимагає `=` (`AAA=`); відхиляє `AAA` | приймає `AAA` (без вирівнювання) **або** `AAA=`; відхиляє `AAA==` |
+|---|---|---|
+| 0 | Приймається (перевіряється кількість символів доповнення 0, 1 або 2 та узгодження кінцевої групи) | Приймається (ті самі правила, якщо присутній `=`) |
+| 1 | `Base64ErrorKind.InvalidLength` | `Base64ErrorKind.InvalidLength` (висячий символ) |
+| 2 | Вимагає `==` (`AABB==`); відхиляє `AA` (`InvalidLength`) | Приймає `AA` (без доповнення) або `AA==`; відхиляє `AA=` (`InvalidLength`) |
+| 3 | Вимагає `=` (`AAA=`); відхиляє `AAA` (`InvalidLength`) | Приймає `AAA` (без доповнення) або `AAA=`; відхиляє `AAA==` (`InvalidLength`) |
 
-URL-безпечний ввід зі спотвореними формами вирівнювання (наприклад, `AA=` або
-`AAA==`) відхиляється з `InvalidPadding`.
+Неправильно сформоване доповнення всередині рядка, довжина якого кратна 4
+(наприклад, понад два символи `=`, `A===` або ненульові кінцеві біти),
+повертає `Base64Error { kind: Base64ErrorKind.InvalidPadding, position, message }`.
 
-## `hex` {#hex}
+## `base32` — RFC 4648 §6 / §7 {#base32-rfc-4648-6-7}
+
+:::note{title="API байтових зрізів (`&[Byte]` / `List<Byte>`)"}
+На відміну від `core.encoding.base64` і `core.encoding.hex` — які кодують у
+`Text` і декодують із `&Text` — **`core.encoding.base32` та `core.encoding.base58`
+працюють над `&[Byte]` і повертають `List<Byte>`**. Перетворюйте за допомогою
+`.as_bytes()` або `Text.from_utf8(...)` під час взаємодії з `Text`.
+:::
+
+```verum
+mount core.encoding.base32.{
+    Base32Alphabet, Base32Error,
+    encode, decode, decode_no_pad,
+    encode_hex, decode_hex, decode_hex_no_pad,
+};
+
+public type Base32Alphabet is
+      Standard
+    | ExtendedHex;
+
+public type Base32Error is
+      InvalidCharacter(Byte)
+    | InvalidLength(Int)
+    | TrailingBits;
+
+public fn encode(src: &[Byte]) -> List<Byte>;
+public fn decode(src: &[Byte]) -> Result<List<Byte>, Base32Error>;
+public fn decode_no_pad(src: &[Byte]) -> Result<List<Byte>, Base32Error>;
+public fn encode_hex(src: &[Byte]) -> List<Byte>;
+public fn decode_hex(src: &[Byte]) -> Result<List<Byte>, Base32Error>;
+public fn decode_hex_no_pad(src: &[Byte]) -> Result<List<Byte>, Base32Error>;
+```
+
+Алфавіт `Standard` (`A-Z`, `2-7`) використовується секретами TOTP/HOTP та
+адресами onion v3. Алфавіт `ExtendedHex` (`0-9`, `A-V`) зберігає побайтовий
+порядок сортування та використовується в іменах власників із гешами DNSSEC
+NSEC3. Кодувальники видають символи у верхньому регістрі з доповненням `=` до
+кратності 8 байтам; декодувальники нечутливі до регістру.
+
+### Канонічність {#canonicality-1}
+
+Невикористані молодші біти в останній п’ятірці мають дорівнювати нулю
+(`Base32Error.TrailingBits`). Приймаються лише канонічні кількості символів
+доповнення RFC 4648 `{0, 1, 3, 4, 6}`; неканонічні кількості завершуються з
+помилкою `Base32Error.InvalidLength(pad)`:
+
+| `pad` | Допустимо | Закодовано байтів |
+|---|---|---|
+| 0 | Так | 5 (повний блок) |
+| 1 | Так | 4 |
+| 2 | Ні | Неканонічно |
+| 3 | Так | 3 |
+| 4 | Так | 2 |
+| 5 | Ні | Неканонічно |
+| 6 | Так | 1 |
+| 7, 8 | Ні | Неканонічно |
+
+`decode_no_pad` і `decode_hex_no_pad` ігнорують пробільні символи ASCII та
+приймають ввід без доповнення (наприклад, секрети QR-кодів автентифікаторів),
+після чого застосовують ті самі перевірки канонічності та кінцевих бітів.
+
+## `base58` — Base58 у стилі Bitcoin та Base58Check {#base58-bitcoin-style-base58-and-base58check}
+
+Як і `base32`, `core.encoding.base58` працює із вхідними даними `&[Byte]` і
+повертає `List<Byte>` замість `Text`.
+
+```verum
+mount core.encoding.base58.{
+    BASE58_ALPHABET, MAX_BASE58_INPUT_BYTES, Base58Error,
+    encode, decode, encode_check, decode_check,
+};
+
+public const BASE58_ALPHABET: [Byte; 58] = ...;
+public const MAX_BASE58_INPUT_BYTES: Int = 64 * 1024;
+
+public type Base58Error is
+      InvalidCharacter(Byte)
+    | ChecksumMismatch
+    | TruncatedChecksum
+    | InputTooLong { len: Int, limit: Int };
+
+public fn encode(input: &[Byte]) -> List<Byte>;
+public fn decode(input: &[Byte]) -> Result<List<Byte>, Base58Error>;
+public fn encode_check(payload: &[Byte]) -> List<Byte>;
+public fn decode_check(input: &[Byte]) -> Result<List<Byte>, Base58Error>;
+```
+
+Алфавіт `123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz` пропускає
+`0`, `O`, `I` та `l`, щоб уникнути помилок візуального переписування. Початкові
+байти `0x00` однозначно відображаються на початкові байти `'1'`. `encode_check` /
+`decode_check` додають і перевіряють 4-байтову хвостову контрольну суму
+подвійного SHA-256.
+
+Оскільки перетворення в системі з основою 58 використовує арифметику великих
+цілих чисел зі складністю декодування `O(N^2)`, `decode` примусово застосовує
+`MAX_BASE58_INPUT_BYTES` (64 KiB) і відхиляє більші вхідні дані з
+`Base58Error.InputTooLong`. Для великих двійкових корисних навантажень
+використовуйте `base64`.
+
+## `hex` — RFC 4648 §8 {#hex-rfc-4648-8}
 
 ```verum
 mount core.encoding.hex.*;
 
-public fn encode(input: &[Byte]) -> Text;                 // нижній регістр
+public type HexError is {
+    kind: HexErrorKind,
+    position: Int,
+    message: Text,
+};
+
+public type HexErrorKind is
+      InvalidChar
+    | InvalidLength;
+
+public fn encode(input: &[Byte]) -> Text;
+public fn encode_upper(input: &[Byte]) -> Text;
 public fn decode(input: &Text) -> Result<List<Byte>, HexError>;
 ```
 
-Декодувальник нечутливий до регістру, кодувальник видає нижній регістр
-(відповідає RFC 4648 §8).
+`encode` видає цифри в нижньому регістрі (`0-9`, `a-f`); `encode_upper` видає у
+верхньому (`0-9`, `A-F`). `decode` приймає обидва регістри й відхиляє ввід
+непарної довжини з `HexError { kind: HexErrorKind.InvalidLength, position, message }`,
+а неприпустимі символи — з `HexErrorKind.InvalidChar`.
 
-## `varint` — у стилі SQLite {#varint-sqlite-style}
+## `pem` — RFC 7468 {#pem-rfc-7468}
+
+```verum
+mount core.encoding.pem.*;
+
+public const PEM_MAX_BODY_BYTES: Int = 16 * 1024 * 1024;
+public const PEM_MAX_INPUT_BYTES: Int = 64 * 1024 * 1024;
+public const PEM_MAX_LABEL_BYTES: Int = 256;
+
+public type PemBlock is {
+    public label: Text,
+    public contents: List<Byte>,
+};
+
+public type PemError is
+      NoBlockFound
+    | MismatchedLabels(Text)
+    | Base64Failed
+    | Malformed(Text)
+    | TooLarge(Int);
+
+public type PemReader is { ... };
+
+public fn encode_block(label: &Text, contents: &[Byte]) -> Text;
+public fn encode_bundle(blocks: &List<PemBlock>) -> Text;
+public fn decode_one(input: &Text) -> Result<PemBlock, PemError>;
+public fn decode_all(input: &Text) -> Result<List<PemBlock>, PemError>;
+```
+
+`encode_block` і `encode_bundle` формують канонічні обгортки
+`-----BEGIN <LABEL>-----` / `-----END <LABEL>-----` із перенесенням Base64
+по 64 символи. `decode_all` валідує кожен блок послідовно та пропускає
+міжблоковий преамбульний текст згідно з RFC 7468 §2 (повертаючи порожній `List`,
+якщо жодного блока немає). `decode_one` валідує весь пакет і повертає його
+перший блок (або `PemError.NoBlockFound`). Для інкрементного потокового читання
+без сканування решти пакета створіть `PemReader` через `PemReader.new(&text)?`
+і викликайте `reader.next_block()` до отримання `Maybe.None`.
+
+## `varint` — varint у стилі SQLite і QUIC {#varint-sqlite-and-quic-varints}
 
 ```verum
 mount core.encoding.varint.*;
 
+public const QUIC_VARINT_MAX: UInt64 = 0x3FFFFFFFFFFFFFFF_u64;
+
+public type VarintError is {
+    kind: VarintErrorKind,
+    position: Int,
+    message: Text,
+};
+
+public type VarintErrorKind is
+      Truncated
+    | Overflow;
+```
+
+### 1–9-байтові varint SQLite {#sqlite-1-9-byte-varints}
+
+```verum
 public fn sqlite_encoded_len(value: Int64) -> Int;
 public fn sqlite_encode_into(out: &mut List<Byte>, value: Int64) -> Int;
 public fn sqlite_encode(value: Int64) -> List<Byte>;
@@ -199,264 +868,98 @@ public fn sqlite_decode_first(buf: &[Byte]) -> Result<(Int64, Int), VarintError>
 public fn sqlite_skip(buf: &[Byte], start: Int) -> Result<Int, VarintError>;
 ```
 
-Big-endian 1–9-байтова форма, що використовується по всьому формату файлів
-SQLite (див. [sqlite.org/fileformat2.html](https://www.sqlite.org/fileformat2.html),
-розділ «Varint»). Байти 1–8 несуть по 7 бітів даних + біт продовження у старшому
-біті (MSB); байт 9 (якщо присутній) утримує решту 8 бітів без біта
-продовження. Покривається весь діапазон знакових i64 — від'ємні значення
-використовують 9-байтову форму, оскільки їхній старший біт завжди встановлений,
-на відміну від LEB128, що спершу виконує zig-zag-кодування.
+Кодування 1–9 байтів big-endian, що використовується у форматі файлів SQLite:
+байти 1–8 несуть 7 бітів даних плюс біт продовження MSB, а байт 9 (коли до
+нього доходить) несе 8 бітів даних без біта продовження. Покривається весь
+знаковий діапазон `Int64`; від’ємні значення завжди використовують 9-байтову
+форму, оскільки встановлено біт 63.
 
-Помилки (`VarintErrorKind`):
-
-| Вид | Коли виникає |
-|-----|--------------|
-| `Truncated` | Вхідний буфер закінчується посередині varint або перед байтом 9 |
-| `Overflow` | Зарезервовано для майбутніх розширень; жодне вхідне значення i64 його не спричиняє |
-
-## `jcs` — Схема канонізації JSON (RFC 8785) {#jcs-json-canonicalization-scheme-rfc-8785}
-
-`canonicalize_str` вимагає унікальних імен членів JSON. Повторюваний ключ
-відхиляється навіть тоді, коли одне з написань використовує екранування
-Unicode. Канонічні об'єкти сортують імена своїх членів за кодовими одиницями
-UTF-16, включно з вкладеними об'єктами.
+### 1/2/4/8-байтові varint QUIC (RFC 9000 §16) {#quic-1-2-4-8-byte-varints-rfc-9000-16}
 
 ```verum
-mount core.encoding.jcs.{canonicalize_value, canonicalize_str};
-
-public fn canonicalize_value(v: &JsonValue) -> Result<Text, JcsError>;
-public fn canonicalize_str(input: &Text) -> Result<Text, JcsError>;
+public fn quic_encoded_len(value: UInt64) -> Int;
+public fn quic_encode_into(out: &mut List<Byte>, value: UInt64) -> Int;
+public fn quic_encode(value: UInt64) -> List<Byte>;
+public fn quic_try_encode_into(out: &mut List<Byte>, value: UInt64) -> Result<Int, VarintError>;
+public fn quic_decode(buf: &[Byte], start: Int) -> Result<(UInt64, Int), VarintError>;
+public fn quic_decode_first(buf: &[Byte]) -> Result<(UInt64, Int), VarintError>;
+public fn quic_skip(buf: &[Byte], start: Int) -> Result<Int, VarintError>;
 ```
 
-Детермінована серіалізація JSON, якої вимагають процеси підписування —
-побайтово ідентичний вивід незалежно від порядку вставлення ключів відображення,
-щоб підписувач і перевіряльник отримували однакові вхідні дані.
+Старші два біти першого байта обирають дротову ширину: `00` = 1 байт
+(6-бітове, `< 64`), `01` = 2 байти (14-бітове, `< 16,384`), `10` = 4 байти
+(30-бітове, `< 1,073,741,824`), і `11` = 8 байтів (62-бітове, до
+`QUIC_VARINT_MAX = 2^62 - 1`). Кодувальники видають найкоротшу форму;
+декодувальники приймають будь-яку допустиму ширину RFC 9000 §16.
 
-| Правило | § | Ефект |
-| ------- | --- | ----- |
-| Ключі відсортовані за кодовими одиницями UTF-16 | 3.2.3 | `{"b":1,"a":2}` → `{"a":2,"b":1}` |
-| Без пробільних символів | 3.2.4 | компактна форма |
-| Дробові із цілим значенням згортаються | 3.2.2.1 | `1.0` → `1` |
-| Мінімальні екранування в рядках | 3.2.1 | лише `"`, `\`, U+0000..U+001F |
+:::warning{title="Угода про повернення кортежів і поведінка при переповненні"}
+- `sqlite_decode(buf, start)` повертає `(value, bytes_consumed)` (1..9), тоді як
+  `quic_decode(buf, start)` повертає `(value, next_pos)` (`start + len`). І
+  `sqlite_skip`, і `quic_skip` повертають наступну позицію курсора `start + len`.
+- `quic_encode_into` і `quic_encode` **панікують**, якщо `value > QUIC_VARINT_MAX`.
+  На недовірених межах протоколу використовуйте `quic_try_encode_into`, що повертає
+  `Result.Err(VarintError { kind: VarintErrorKind.Overflow, ... })`.
+:::
 
-Використовується в JWS-on-JSON, W3C Verifiable Credentials, DID, подіях кімнат
-Matrix, підписаних маніфестах збірки.
-
-```verum
-let canonical = jcs.canonicalize_str(&raw_json)?;
-let digest = sha256(canonical.as_bytes());
-```
-
-Символи поза базовою багатомовною площиною (U+10000+) декодуються в сурогатні
-пари UTF-16 перед порівнянням, щоб порядок сортування збігався з формою
-`JSON.stringify(sorted)`, яку використовують інші реалізації JCS. Значення
-`NaN` / ±Inf повертають `UnsupportedValue` — JSON не може їх представити.
-
-## `json_pointer` — JSON Pointer (RFC 6901) {#jsonpointer-json-pointer-rfc-6901}
+## `der` — ASN.1 Distinguished Encoding Rules (X.690) {#der-asn-1-distinguished-encoding-rules-x-690}
 
 ```verum
-mount core.encoding.json_pointer.{
-    JsonPointer, parse, format_json_pointer, resolve,
+mount core.encoding.der.*;
+
+public type TagClass is Universal | Application | ContextSpecific | Private;
+
+public type Tag is {
+    public class_: TagClass,
+    public constructed: Bool,
+    public number: UInt32,
 };
 
-public fn parse(s: &Text) -> Result<JsonPointer, JsonPointerError>;
-public fn format_json_pointer(p: &JsonPointer) -> Text;
-public fn resolve(p: &JsonPointer, doc: &JsonValue) -> Maybe<JsonValue>;
-```
+public type DerErrorKind is
+      UnexpectedEndOfInput
+    | MalformedDer
+    | UnexpectedTag
+    | LengthOverflow
+    | TrailingBytes
+    | InvalidOid
+    | InvalidBoolean
+    | InvalidInteger
+    | InvalidBitString
+    | InvalidTime;
 
-Синтаксис шляхів для посилання на конкретне підзначення всередині документа
-JSON. Будівельний блок, що лежить в основі JSON Patch (RFC 6902), OpenAPI
-`$ref`, обходу JSON Schema та операційних перетворень CRDT.
-
-| Токен | Приклад | Значення |
-| ----- | ------- | -------- |
-| `""` | корінь | увесь документ |
-| `"/foo"` | `document["foo"]` | властивість за іменем |
-| `"/foo/0"` | `document["foo"][0]` | індекс масиву |
-| `"/a~1b"` | `document["a/b"]` | екрановане `/` |
-| `"/m~0n"` | `document["m~n"]` | екрановане `~` |
-
-API будівника для програмного конструювання:
-
-```verum
-let p = JsonPointer.root()
-    .push(Text.from("users"))
-    .push(Text.from("0"))
-    .push(Text.from("name"));
-let s = json_pointer.format_json_pointer(&p);   // "/users/0/name"
-```
-
-## `cbor` — Concise Binary Object Representation (RFC 8949) {#cbor-concise-binary-object-representation-rfc-8949}
-
-`CborValue.as_int()` повертає `Maybe.Some(Int)` для обох основних типів цілих
-чисел CBOR, коли декодоване значення вміщується в `Int`. Інші типи значень і
-цілі числа поза діапазоном повертають `Maybe.None`. Корисне навантаження
-від'ємного цілого числа зі значенням нуль представляє −1.
-
-```verum
-mount core.encoding.cbor.{CborValue, encode, decode, encode_canonical};
-
-public fn encode(v: &CborValue) -> List<Byte>;
-public fn decode(bytes: &[Byte]) -> Result<CborValue, CborError>;
-public fn encode_canonical(v: &CborValue) -> List<Byte>;   // §4.2
-```
-
-Компактний самоописовий бінарний формат, який використовують COSE (RFC 9052),
-CWT (RFC 8392), атестація WebAuthn, корисні навантаження IoT / CoAP і власний
-заголовок дискового кешу stdlib у Verum.
-
-Покриття типів: беззнакові/від'ємні цілі числа, рядки байтів, текстові рядки,
-масиви, відображення, теговані значення, bool/null/undefined, числа з рухомою
-комою половинної/одинарної/подвійної точності. Декодувальник приймає форми
-визначеної та невизначеної довжини; кодувальник видає лише форму визначеної
-довжини (відповідно до рекомендації §4.1). Корисні навантаження f16/f32
-розширюються до f64 через побітово точне ручне перетворення — без залежності
-від інтринсика приведення чисел із рухомою комою.
-
-Некоректно сформований текстовий рядок повертає `CborError.InvalidUtf8`. Кожен
-фрагмент текстового рядка невизначеної довжини повинен містити завершені
-скаляри Unicode. Розбиття байтів одного скаляра між фрагментами також повертає
-цю помилку.
-
-`encode_canonical` сортує ключі відображення в лексикографічному порядку
-закодованих байтів для детермінованого підписування (форма, якої вимагає COSE).
-
-## `msgpack` — MessagePack {#msgpack-messagepack}
-
-```verum
-mount core.encoding.msgpack.{MsgPackValue, encode, decode};
-```
-
-Бінарна альтернатива JSON, яку використовують Redis RESP3, адаптер MySQL від
-Pinterest, PyPy, бібліотеки msgpack для Erlang / Ruby / Python. Повне покриття
-типів: nil / bool / int (діапазон u64 / i64 із кодуванням у найменший
-контейнер) / float32 / float64 / str / bin / array / map / ext. Кодувальник
-автоматично обирає найкомпактнішу мережеву форму для кожного значення;
-декодувальник обробляє всі фіксовані варіанти та варіанти довжиною 8/16/32.
-
-Вкладеність обмежена рівнем `MAX_MSGPACK_NESTING = 128`; патологічні вхідні
-дані повертають `NestingTooDeep` замість переповнення стека. Хвостові байти
-після завершеного значення повертають `TrailingBytes` — без тихого часткового
-розбору.
-
-Декодування некоректно сформованого рядкового корисного навантаження повертає
-`MsgPackError.InvalidUtf8`. Бінарні корисні навантаження зберігають довільні
-байти, включно з 0xFF.
-
-## `base32` — RFC 4648 §6 / §7 {#base32-rfc-4648-6-7}
-
-```verum
-mount core.encoding.base32.{
-    encode, decode, decode_no_pad,                    // §6 стандартний алфавіт
-    encode_hex, decode_hex, decode_hex_no_pad,        // §7 алфавіт ExtendedHex
+public type DerError is {
+    public kind: DerErrorKind,
+    public position: Int,
+    public message: Text,
 };
 ```
 
-Стандартний алфавіт `A-Z` + `2-7`, нечутливий до регістру під час декодування,
-доповнений `=` до кратності 8 символам. Алфавіт ExtendedHex `0-9` + `A-V`
-(використовується для гешованих імен власників NSEC3 — зберігає порядок
-сортування відповідно до вихідних байтів).
+Константи універсальних тегів охоплюють набір X.509/PKIX: `TAG_BOOLEAN`
+(`0x01`), `TAG_INTEGER` (`0x02`), `TAG_BIT_STRING` (`0x03`), `TAG_OCTET_STRING`
+(`0x04`), `TAG_NULL` (`0x05`), `TAG_OID` (`0x06`), `TAG_UTF8_STRING` (`0x0C`),
+`TAG_SEQUENCE` (`0x10`), `TAG_SET` (`0x11`), `TAG_PRINTABLE_STRING` (`0x13`),
+`TAG_T61_STRING` (`0x14`), `TAG_IA5_STRING` (`0x16`), `TAG_UTC_TIME` (`0x17`),
+`TAG_GENERALIZED_TIME` (`0x18`), `TAG_VISIBLE_STRING` (`0x1A`),
+`TAG_UNIVERSAL_STRING` (`0x1C`) і `TAG_BMP_STRING` (`0x1E`).
 
-### Канонічність {#canonicality-1}
+### `DerReader` і кодувальники {#derreader-and-encoders}
 
-Перевірка кінцевих бітів: невикористані молодші біти останнього квінтету ПОВИННІ
-дорівнювати нулю (ненульові → `TrailingBits`). Понад те, декодувальники
-відхиляють неканонічну кількість символів вирівнювання. RFC 4648 §6 фіксує
-`pad ∈ {0, 1, 3, 4, 6}` (кодування 5 / 4 / 3 / 2 / 1 байта); інша кількість
-дала б зловмиснику змогу підробити кілька різних кодувань того самого секрету
-TOTP / адреси onion шляхом перемикання невикористаних значущих символів.
-Декодувальники сигналізують про них через `Base32Error.InvalidLength(pad)`:
+| Категорія | API | Примітки |
+|---|---|---|
+| Конструювання та курсор | `DerReader.new(input: &[Byte])`, `remaining()`, `is_at_end()`, `position()`, `skip_to_end()`, `expect_end()` | `new` копіює ввід у власний `List<Byte>` |
+| Перегляд і діапазон | `peek_tag()`, `peek_is_context(tag: UInt32)`, `peek_element_span() -> Result<(Tag, Int, Int, Int), DerError>`, `buffer_copy_region(start, end)` | Інспектувати наступні елементи або вилучити сирі байти TBS без просування |
+| Обрамлення | `read_tag_length()`, `skip_element()`, `read_universal(tag, constructed)`, `read_sequence()`, `read_set()`, `read_explicit(context_tag)` | `read_sequence`/`read_set`/`read_explicit` повертають обмежені підзчитувачі |
+| Примітиви | `read_boolean()`, `read_integer_raw()`, `read_int64()`, `read_null()`, `read_octet_string()`, `read_bit_string() -> Result<BitString, DerError>`, `read_oid() -> Result<List<UInt32>, DerError>` | Суворі перевірки DER (канонічне булеве `0x00`/`0xFF`, мінімальні цілі числа, дійсні невикористані біти `0..=7`) |
+| Рядки та час | `read_printable_string()`, `read_utf8_string()`, `read_ia5_string()`, `read_utc_time()`, `read_generalized_time()` | `DerTime.unix_seconds()` повертає знакове `Int64` секунд епохи UTC (UTCTime `50..=99` → 1950–1999, `00..=49` → 2000–2049) |
+| Кодувальники | `encode_sequence(elements: &[Byte])`, `encode_bit_octets(bits: &[Byte])`, `encode_oid(arcs: &[UInt32]) -> Result<List<Byte>, DerError>` | Видають канонічні TLV-елементи DER |
 
-| pad | Коректно | Закодовано байтів |
-|-----|----------|-------------------|
-| 0 | так | 5 (повний блок) |
-| 1 | так | 4 |
-| 2 | **ні** | неканонічно |
-| 3 | так | 3 |
-| 4 | так | 2 |
-| 5 | **ні** | неканонічно |
-| 6 | так | 1 |
-| 7, 8 | **ні** | неканонічно |
+`BitString.into_parts(self)` поглинає бітовий рядок і повертає
+`(List<Byte>, UInt8)`, що містить октети корисного навантаження та кількість
+кінцевих невикористаних бітів. Викликачі X.509 можуть перевіряти інтервали
+чинності через `CertValidity.unix_bounds()` у `core.security.x509`.
 
-`decode_no_pad` / `decode_hex_no_pad` приймають ввід у стилі QR-кодів, що
-опускає вирівнювання — використовується для обміну секретами TOTP (Google
-Authenticator). Синтезоване вирівнювання завжди потрапляє в канонічну множину,
-тож застосовується та сама перевірка.
+## Див. також {#see-also}
 
-## `base58` — у стилі Bitcoin {#base58-bitcoin-style}
-
-```verum
-mount core.encoding.base58.{
-    encode, decode, encode_check, decode_check, BASE58_ALPHABET,
-};
-```
-
-Алфавіт `123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz` (опускає
-`0`, `O`, `I`, `l`, щоб уникнути плутанини людиною під час копіювання та
-вставлення). Початкові нульові байти відображаються на початкові `1` (класичне
-правило Bitcoin). `encode_check` / `decode_check` додають 4-байтовий суфікс
-подвійного SHA256 — зміна одного символу має ймовірність 2^-32 пройти перевірку.
-
-Використовується для застарілих адрес Bitcoin (P2PKH / P2SH), публічних ключів
-Solana, Stellar StrKey, IPFS v0 CID, підадрес Monero.
-
-## `pem` — RFC 7468 {#pem-rfc-7468}
-
-`core.encoding.pem` кодує та декодує іменовані блоки. Кожен `PemBlock` розкриває
-свою мітку та декодовані байти. `encode_block` і `encode_bundle` переносять
-рядки Base64 по 64 символи.
-
-`decode_all` валідує пакет і повертає кожен блок у порядку вводу. `decode_one`
-також валідує пакет і повертає його перший блок. Для інкрементального читання
-створіть `PemReader` через `PemReader.new(&text)`. Кожен виклик `next_block()`
-повертає блок, кінець вводу або `PemError`. Читач пропускає преамбульний текст
-і під час читання кожного блока перевіряє відповідність міток, дані Base64 та
-обмеження розміру.
-
-## `der` {#der}
-
-`DerReader.peek_tag()` повертає наступний тег ASN.1 і зберігає позицію курсора.
-`read_tag_length()` повертає тег і довжину корисного навантаження та просуває
-курсор до першого байта корисного навантаження. Літерал `Tag` має три публічні
-поля. Його `class_` містить `TagClass`, `constructed` є бітом конструйованості,
-а `number` — декодованим номером тегу `UInt32`.
-
-`DerReader.new(input)` копіює вхідний зріз у власницький список байтів.
-Використовуйте `position()`, щоб спостерігати за поточним байтовим зміщенням
-читача. Парсер в іншому модулі може сконструювати запис `DerError` із `kind`,
-`position` та `message` і зчитати ці поля, коли декодувальник повертає помилку.
-
-`read_utc_time()` і `read_generalized_time()` перевіряють григоріанську дату,
-час доби та кінцевий маркер UTC. Розібраний `DerTime` надає `unix_seconds()`.
-Роки UTCTime від 50 до 99 позначають 1950–1999, а роки від 00 до 49 — 2000–2049.
-Дати до 1970 року дають від'ємні позначки часу Unix. Виклики X.509 можуть
-використовувати `CertValidity.unix_bounds()`, щоб зчитати обидві включні межі.
-
-`DerReader.skip_element()` споживає один повний тег, довжину та корисне
-навантаження. Обрізаний елемент повертає `DerError`. Декодований `BitString` має
-метод `into_parts()`, що повертає його байти та кількість невикористаних бітів
-в останньому байті.
-
-## Приклад — двостороннє перетворення JSON {#example-json-round-trip}
-
-```verum
-mount core.encoding.json.{parse, stringify, JsonValue, JsonError};
-
-fn round_trip() -> Result<Text, JsonError> {
-    let raw = "{\"id\": 42, \"tags\": [\"a\", \"b\"]}";
-    let value = parse(&raw)?;
-    Result.Ok(stringify(&value))
-}
-```
-
-## Приклад — кодування bearer-токена {#example-bearer-token-encoding}
-
-```verum
-mount core.encoding.base64.encode_url;
-mount core.hash.crypto.sha256.Sha256;
-
-fn bearer_from_secret(secret: &[Byte]) -> Text {
-    let digest = Sha256.digest(secret);
-    encode_url(&digest)
-}
-```
+- [`core.hash`](/uk/docs/stdlib/hash) — криптографічні та некриптографічні дайджести в парі з JCS, Base58Check і канонізацією BSON
+- [`core.security.auth-primitives`](/uk/docs/stdlib/security/auth-primitives) — JWT (URL-безпечний Base64 + JSON) і COSE (канонічне кодування CBOR)
+- [`core.database.postgres`](/uk/docs/stdlib/database-postgres) — драйвер PostgreSQL, що використовує `core.encoding.jsonb`
+- [Рецепти JSON](/uk/docs/cookbook/json) — шаблони валідації схем і типізованого вилучення поверх `JsonValue`

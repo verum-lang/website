@@ -2,9 +2,11 @@
 sidebar_position: 5
 title: Listener — Accept-Schleife, zweiphasiges Herunterfahren, SO_REUSEPORT
 description: TCP-Listener mit gemeinsamer Accept-Schleife, ConnectionRunner-Protokoll für einfaches HTTP/1.1 und TLS-Varianten, geordnetes Leerlaufen (Drain) plus harter Stopp, Aufgabenisolation pro Verbindung, Durchsetzung von Nebenläufigkeitsbudgets.
+status: unverified
+status_detail: "Accept-Schleife, ConnectionRunner, PlainHttp1Runner, zweiphasiges Drain/Shutdown und SO_REUSEPORT-Bindung sind in core.net.weft.listener implementiert; vollständiger nativer Betrieb und Shutdown-Lebenszyklus erfordern eine gesonderte Validierung."
 locale: "de"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "4b7addbc1768e2bd"
+canonicalSha256: "a205b1d609e88321"
 slug: "/de/docs/stdlib/net/weft/listener"
 ---
 
@@ -151,7 +153,7 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     public fn shutdown_token(&self) -> CancellationToken
     public fn drain_handle(&self) -> Shared<AtomicBool>
 
-    /// Phase-1-Shutdown: keine neuen Verbindungen mehr annehmen, Keep-Alive-
+    /// Geordnetes Leerlaufen: keine neuen Verbindungen mehr annehmen und Keep-Alive-
     /// Verbindungen signalisieren, als Nächstes `Connection: close` zu setzen.
     public fn begin_drain(&self)
 
@@ -175,7 +177,7 @@ Zustand halten, der keine `Clone`-Implementierung besitzt.
 
 ## Zweiphasiges Herunterfahren {#two-phase-shutdown}
 
-Phase 1 — `begin_drain()`:
+Stufe 1 — `begin_drain()`:
 
 - Das `draining`-Flag springt auf `true`.
 - Die Accept-Schleife prüft das Flag am Anfang jeder Iteration und bricht ab.
@@ -183,7 +185,7 @@ Phase 1 — `begin_drain()`:
   HTTP/1.1-Nachricht und setzen `Connection: close` auf die Antwort, sodass der
   Client nach einem weiteren Roundtrip sauber trennt.
 
-Phase 2 — `shutdown()`:
+Stufe 2 — `shutdown()`:
 
 - Ruft `begin_drain()` auf.
 - Bricht das Abbruch-Token ab.
@@ -234,16 +236,11 @@ Token. Dies sind die vorgesehenen Propagierungsgrenzen; vollständige native
 Korrektheit beim Herunterfahren und Aufräumen unterliegt weiterhin den obigen
 Abdeckungsgrenzen.
 
-## Status {#status}
+## Bekannte Einschränkungen {#known-limitations}
 
-- **Implementierungsfläche**: Accept-Schleife, Drain und `SO_REUSEPORT`-Bind.
-- **Konformität**: Die Suiten `graceful_shutdown` und
-  `slow_loris_pool_exhaustion` enthalten die Lebenszyklus-Kontrollen. Die
-  obigen fokussierten Atom- und HTTP-Prüfungen belegen keine vollständige
-  native Auslieferungs- oder Herunterfahr-Korrektheit.
-- **Außerhalb des Umfangs des aktuellen Releases**: io_uring Multi-Shot-Accept,
-  registrierte Puffer und Zero-Copy-Send erfordern zusätzliche
-  Kernel-Intrinsics.
+- Fokussierte Atom- und Interpreter-HTTP-Kontrollen belegen keine vollständige native Auslieferungs- oder Herunterfahr-Korrektheit (siehe Warnhinweis oben).
+- `io_uring`-Multi-Shot-Accept, registrierte feste Puffer und Zero-Copy-Send erfordern zusätzliche Kernel-Intrinsics unter Linux.
+- eBPF-Verbindungs-ID-Routing für unterbrechungsfreie Blue/Green-Neustarts bei UDP/QUIC ist nicht implementiert.
 
 ## Weiterführende Dokumentation {#related-documentation}
 

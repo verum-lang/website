@@ -4,8 +4,10 @@ title: Le motif Elm
 description: "Modèle / mise à jour / vue / abonnements en Verum, avec intégration asynchrone complète."
 locale: "fr"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "076ce13202322195"
+canonicalSha256: "53a9e2a5f7ed3e0a"
 slug: "/fr/docs/stdlib/term/concepts/elm-pattern"
+status: unverified
+status_detail: "Guide conceptuel de l'architecture Model / Command / Subscription de core.term.app ; les suites de conformité Layer 6 restent non vérifiées dans INVENTORY.md."
 ---
 
 # Le motif Elm en Verum {#the-elm-pattern-in-verum}

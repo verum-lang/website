@@ -2,13 +2,17 @@
 sidebar_position: 9
 title: "zk — Halo2 + STARK Zero-Knowledge"
 description: "Halo2 + KZG10 (Plonk-artig über BLS12-381) und STARK + FRI (PQ-sicher, transparentes Setup). Zwei komplementäre Zero-Knowledge-Beweissysteme mit gemeinsamem Circuit-DSL-Design."
+status: unverified
+status_detail: "Ring 5 (domain). Halo2 + KZG10- und STARK + FRI-Engines in reinem Verum; Konformitätssuiten unter core-tests/security/zk/* sind im Konformitätsinventar weiterhin unverifiziert."
 locale: "de"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "ba5d3fbaefb11ec7"
+canonicalSha256: "8cc4f4e560db77a2"
 slug: "/de/docs/stdlib/security/zk"
 ---
 
 # `core.security.zk` — Zero-Knowledge-Beweissysteme {#core-security-zk-zero-knowledge-proof-systems}
+
+**Ring 5 (`domain`) — Halo2 + KZG10- und STARK + FRI-Beweis-Engines in reinem Verum**
 
 Das Modul liefert reine Verum-Engines für **Halo2 + KZG10** und **STARK + FRI**
 (`core/security/zk/halo2/engine.vr` und `core/security/zk/stark/engine.vr`)
@@ -20,7 +24,7 @@ Beweissysteme.
 | System | Setup | PQ-sicher | Beweisgröße | Verifikationszeit | Am besten geeignet für |
 |---|---|:---:|---|---|---|
 | **Halo2 + KZG10** | universelles SRS (eine Zeremonie, beliebige Schaltung) | ✗ (BLS12-381 + DLog) | ~1–2 KB | ~3–5 ms | Rollup-Beweise, rekursive Aggregation, kurzlebige Beweise |
-| **STARK + FRI** | transparent (nur Wahl von Körper + Hash) | ✓ (nur Kollisionsresistenz) | ~50–200 KB | ~5–15 ms | langlebige Attestierungen, Deployments mit PQ-Roadmap |
+| **STARK + FRI** | transparent (nur Wahl von Körper + Hash) | ✓ (nur Kollisionsresistenz) | ~50–200 KB | ~5–15 ms | langlebige Attestierungen, Post-Quantum-Deployments |
 
 Beide Systeme teilen dasselbe **Circuit-DSL-Entwurfsmuster**: Der Benutzer
 konstruiert eine unveränderliche Beschreibung der zu beweisenden Relation

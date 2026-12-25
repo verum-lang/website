@@ -4,8 +4,10 @@ title: "Elm 模式"
 description: "Verum 中的 Model / update / view / subscriptions，具备完整的异步集成。"
 locale: "zh"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "076ce13202322195"
+canonicalSha256: "53a9e2a5f7ed3e0a"
 slug: "/zh/docs/stdlib/term/concepts/elm-pattern"
+status: unverified
+status_detail: "core.term.app 中 Model / Command / Subscription 架构的概念指南；Layer 6 一致性测试套件在 INVENTORY.md 中仍处于未验证状态。"
 ---
 
 # Verum 中的 Elm 模式 {#the-elm-pattern-in-verum}

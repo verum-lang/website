@@ -2,13 +2,16 @@
 title: "core.database.postgres — драйвер PostgreSQL на чистому Verum"
 description: "Реалізація протоколу обміну PostgreSQL v3 на чистому Verum — без libpq і FFI-прошарків. Афінні транзакції, скасування запитів, LISTEN/NOTIFY, потоковий COPY, автентифікація SCRAM-SHA-256, розширений протокол із кешем підготовлених запитів."
 status: partial
+status_detail: "Кільце 5 (domain). SCRAM-SHA-256 має регресійне покриття в core-tests/database/postgres/auth/scram; набори wire, pool, replication та migration залишаються неперевіреними в інвентарі, а потоки запитів і автентифікації відкритим текстом в інтерпретаторі перевірено окремо."
 locale: "uk"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "af167eee0b6ad1c3"
+canonicalSha256: "c127e068e7340115"
 slug: "/uk/docs/stdlib/database-postgres"
 ---
 
 # `core.database.postgres` — драйвер PostgreSQL на чистому Verum {#core-database-postgres-pure-verum-postgresql-driver}
+
+**Кільце 5 (`domain`) — Драйвер мережевого протоколу PostgreSQL v3 на чистому Verum**
 
 `core.database.postgres` — кодова назва **spindle (бекенд postgres)** —
 це реалізація мережевого протоколу PostgreSQL v3 на чистому Verum.
@@ -311,9 +314,9 @@ SQL, записаний підготовленим запитом, і повер
 
 ## Двійкові кодеки типів {#binary-type-codecs}
 
-`core.database.postgres.codec` містить мережевий двійковий кодек для
-кожного вбудованого скалярного типу PostgreSQL, а також масивів і
-складених типів. Кодек розділяє шляхи кодування й декодування, щоб
+`core.database.postgres.wire.codec` містить мережевий двійковий кодек для
+вбудованих скалярів, масивів, діапазонів і складених типів PostgreSQL. Кодек
+розділяє шляхи кодування й декодування, щоб
 прив'язка параметрів (значення Verum → байти PG) і декодування рядків
 (байти PG → значення Verum) могли розвиватися незалежно для кожного типу.
 
@@ -400,43 +403,52 @@ fn is_title_match(hit: &PgTsPosition) -> Bool {
 Індекс, менший за нуль або більший за останній стовпець, повертає `DbError.Adapter`
 із кодом `TYPED_ROW_DECODE`.
 
-## Типізований фасад рядків — `core.database.postgres.row.Row` {#typed-row-façade-core-database-postgres-row-row}
+## Типізований фасад рядків — `PgRow` (повторно експортований як `core.database.postgres.Row`) {#typed-row-façade-pgrow-re-exported-as-core-database-postgres-row}
 
-`Row` — це подання з доступом за іменами стовпців поверх пари мережевого рівня
-`(RowDescription, List<WireValue>)`, яку повертає
-`PgConnection.simple_query` / `execute_prepared_typed`. Вісім типізованих
-геттерів покривають зареєстровані сімейства скалярів / масивів postgres із
-перевіркою OID для кожного поля, дисципліною NULL і покриттям мережевих
-форматів TEXT + BINARY на кожному шляху.
+`PgRow` (визначений у `core.database.postgres.row` і повторно експортований із
+парасолькового модуля як `core.database.postgres.Row`) — це подання з доступом за
+іменами стовпців поверх пари мережевого рівня `(RowDescription, List<WireValue>)`,
+яку повертають `PgConnection.simple_query` та `execute_prepared_typed`. Одинадцять
+типізованих геттерів покривають зареєстровані сімейства скалярів і текстових масивів
+PostgreSQL із перевіркою OID для кожного поля, суворою дисципліною NULL і покриттям
+мережевих форматів TEXT + BINARY на кожному шляху.
 
 ```verum
-mount core.database.postgres.row.PgRow;
+mount core.database.postgres.{Row};
+// Еквівалентний шлях визначення: mount core.database.postgres.row.PgRow;
 
 let guard = pool.acquire().await?;
 let row_result = guard.query_one(
-    &"SELECT id, name, active, created_at FROM users WHERE id = $1".into(),
+    &"SELECT id, name, active, verified, payload, created_at FROM users WHERE id = $1",
     [Maybe.Some(TvInt4(42))],
 ).await;
 guard.release().await;
-let row: PgRow = row_result?;
+let row: Row = row_result?;
 
-let id:         Int          = row.get_int("id")?;
-let name:       Text         = row.get_text("name")?;
-let active:     Bool         = row.get_bool("active")?;
-let nickname:   Maybe<Text>  = row.get_text_opt("nickname")?;  // стовпець, що допускає NULL
-let created_at: Rfc3339Time  = row.get_timestamp("created_at")?;
+let id:         Int               = row.get_int("id")?;
+let name:       Text              = row.get_text("name")?;
+let active:     Bool              = row.get_bool("active")?;
+let verified:   Maybe<Bool>       = row.get_bool_opt("verified")?;    // BOOL, що допускає NULL
+let nickname:   Maybe<Text>       = row.get_text_opt("nickname")?;    // TEXT, що допускає NULL
+let payload:    Maybe<List<Byte>> = row.get_bytes_opt("payload")?;    // BYTEA, що допускає NULL
+let created_at: Rfc3339Time       = row.get_timestamp("created_at")?;
 ```
 
-Покриття геттерів:
+Усі одинадцять типізованих геттерів:
 
-| Метод | Сімейство OID | Мережеві формати | Обробка NULL |
-|---|---|---|---|
-| `get_text` / `get_text_opt` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY збігаються) | `_opt` повертає `Result.Ok(Maybe.None)` |
-| `get_bool` | `BOOL` | `t`/`f` (TEXT) або `0x00`/`0x01` (BINARY) | помилка |
-| `get_int` / `get_int_opt` | `INT2`, `INT4`, `INT8` | `parse_int` (TEXT) або big-endian із розширенням знака (BINARY) | `_opt` повертає `Result.Ok(Maybe.None)` |
-| `get_bytes` | `BYTEA` | `\x<hex>` за `bytea_output=hex` (TEXT) або сирі байти (BINARY) | помилка |
-| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`, `TIMESTAMPTZ` | postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt` повертає `Result.Ok(Maybe.None)` |
-| `get_text_array` | `_text` (1009), `_varchar` (1015), `_bpchar` (1014) | літерал `{a,b,"c"}` (TEXT) або одновимірний масив (BINARY). Порожній двійковий масив може мати нуль вимірів. | Елементи SQL NULL дають `""`. Взятий у лапки елемент `"NULL"` зберігає свій текст. |
+| Метод | Тип повернення | Сімейство OID | Мережеві формати | Обробка NULL |
+|---|---|---|---|---|
+| `get_text` | `Result<Text, DbError>` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY збігаються) | `DbError.DecodeFailed` |
+| `get_text_opt` | `Result<Maybe<Text>, DbError>` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY збігаються) | `Result.Ok(Maybe.None)` |
+| `get_bool` | `Result<Bool, DbError>` | `BOOL` | `t`/`f` (TEXT) або `0x00`/`0x01` (BINARY) | `DbError.DecodeFailed` |
+| `get_bool_opt` | `Result<Maybe<Bool>, DbError>` | `BOOL` | `t`/`f` (TEXT) або `0x00`/`0x01` (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_int` | `Result<Int, DbError>` | `INT2`, `INT4`, `INT8` | Десятковий текст (TEXT) або big-endian із розширенням знака (BINARY) | `DbError.DecodeFailed` |
+| `get_int_opt` | `Result<Maybe<Int>, DbError>` | `INT2`, `INT4`, `INT8` | Десятковий текст (TEXT) або big-endian із розширенням знака (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_bytes` | `Result<List<Byte>, DbError>` | `BYTEA` | `\x<hex>` за `bytea_output=hex` (TEXT) або сирі байти (BINARY) | `DbError.DecodeFailed` |
+| `get_bytes_opt` | `Result<Maybe<List<Byte>>, DbError>` | `BYTEA` | `\x<hex>` за `bytea_output=hex` (TEXT) або сирі байти (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_timestamp` | `Result<Rfc3339Time, DbError>` | `TIMESTAMP`, `TIMESTAMPTZ` | Нормалізований текст PostgreSQL або int64 мкс від епохи PG (BINARY) | `DbError.DecodeFailed` |
+| `get_timestamp_opt` | `Result<Maybe<Rfc3339Time>, DbError>` | `TIMESTAMP`, `TIMESTAMPTZ` | Нормалізований текст PostgreSQL або int64 мкс від епохи PG (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_text_array` | `Result<List<Text>, DbError>` | `_text` (1009), `_varchar` (1015), `_bpchar` (1014) | Літерал `{a,b,"c"}` (TEXT) або 1-вимірний двійковий масив (порожній масив може мати 0 вимірів) | `DbError.DecodeFailed` для NULL стовпця; елементи NULL згортаються до `""`, тоді як узятий у лапки `"NULL"` зберігає свій текст |
 
 Плюс інтроспекція: `column_count()`, `column_index(name) -> Maybe<Int>`,
 `is_null(name) -> Bool`, `PgRow.new(description, values)` для підключення

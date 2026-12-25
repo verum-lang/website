@@ -1,14 +1,17 @@
 ---
 title: "core.database.mysql — pilote MySQL 8 en pur Verum"
-description: "Implémentation en pur Verum du protocole binaire MySQL 8 — sans libmysqlclient ni couche FFI. Transactions affines, requêtes préparées COM_STMT_PREPARE/EXECUTE, authentification caching_sha2_password, isolation REPEATABLE READ par défaut."
+description: "Implémentation en pur Verum du protocole binaire MySQL 8 — sans libmysqlclient ni couche FFI. Transactions affines, requêtes préparées COM_STMT_PREPARE/EXECUTE, authentification caching_sha2_password, algèbre d’ensembles GTID et diffusion CDC du binlog."
 status: partial
+status_detail: "Anneau 5 (domaine). caching_sha2_password et trames/types réseau disposent d’une couverture dans l’interpréteur via core-tests/database/mysql ; le pool asynchrone, le JSON binaire, les requêtes préparées typées et les chemins réseau en direct restent non vérifiés dans l’inventaire."
 locale: "fr"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "1cc686e75a3f5729"
+canonicalSha256: "ce6baf3b6a1277f7"
 slug: "/fr/docs/stdlib/database-mysql"
 ---
 
 # `core.database.mysql` — pilote MySQL 8 en pur Verum {#core-database-mysql-pure-verum-mysql-8-driver}
+
+**Anneau 5 (`domain`) — Pilote du protocole binaire MySQL 8.0 en Verum pur**
 
 `core.database.mysql` — nom de code **spindle (backend mysql)** — est une
 implémentation en pur Verum du protocole binaire MySQL 8.0. Son encodeur et son
@@ -131,9 +134,9 @@ mount core.database.mysql.{
 };
 
 with_transaction(&mut conn, |c| {
-    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
-    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
-    Ok(())
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)")?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1")?;
+    Result.Ok(())
 })?;
 ```
 
@@ -330,14 +333,49 @@ jusqu'à ce qu'un lecteur libère de la place. Les événements conservent leur
 ordre sur le fil. Dans l'interpréteur, la lecture depuis une socket serveur
 inactive peut encore occuper le thread soumetteur.
 
-## Ce qui n'est PAS (encore) dans ce module {#what-s-not-in-this-module-yet}
+## Algèbre d’ensembles GTID et réplication avec reprise depuis un décalage {#gtid-set-algebra-and-resume-from-offset-replication}
+
+`core.database.mysql.gtid` (réexporté depuis `core.database.mysql`) implémente
+l’analyse canonique d’ensembles GTID MySQL, leur formatage, l’algèbre
+ensembliste et la sérialisation binaire sur le fil pour les événements
+`COM_BINLOG_DUMP_GTID` et `ET_PREVIOUS_GTIDS`.
+
+```verum
+mount core.database.mysql.{
+    GtidSet, GnoInterval, GnoIntervalSet,
+    parse_gtid_set, format_gtid_set,
+    encode_gtid_wire, decode_gtid_wire,
+    BinlogConfig, BinlogStartFrom, BfGtidSet,
+};
+
+fn resume_binlog_from_gtid(server_id: Int, executed: &Text) -> Result<BinlogConfig, DbError> {
+    // Analyse stricte : renvoie DbError sur des UUID ou intervalles mal formés
+    let gtid_set: GtidSet = parse_gtid_set(executed)?;
+    Result.Ok(BinlogConfig.from_gtid_set(server_id, gtid_set))
+}
+```
+
+| Élément | Signature / Méthodes | Remarques |
+|---|---|---|
+| `GnoInterval` | `new(start, end)`, `singleton(gno)`, `contains(&self, gno)`, `count(&self)` | Intervalle inclusif en mémoire `[start, end]` (`end >= start`) ; traduit en semi-ouvert `[start, end + 1)` sur le fil binaire |
+| `GnoIntervalSet` | `new()`, `is_empty()`, `arity()`, `count()`, `contains(gno)`, `add(iv)`, `clone()` | Intervalles triés, disjoints et fusionnés au maximum par UUID source |
+| `GtidSet` | `new()`, `is_empty()`, `arity()`, `count()`, `contains(&uuid, gno)`, `add_gtid(uuid, gno)`, `add_interval(uuid, iv)`, `union(&other)`, `intersect(&other)`, `subtract(&other)`, `clone()` | Ensemble canonique trié par UUID avec algèbre ensembliste complète |
+| `parse_gtid_set` / `format_gtid_set` | `fn(&Text) -> Result<GtidSet, DbError>` / `fn(&GtidSet) -> Text` | Aller-retour sur la forme textuelle `uuid:1-100:200` de MySQL ; expose `GTID_PARSE_BAD_UUID`, `GTID_PARSE_BAD_INTERVAL`, `GTID_PARSE_EMPTY_INTERVAL` et `GTID_PARSE_MISSING_COLON` |
+| `encode_wire` / `decode_wire` | `fn(&GtidSet) -> List<Byte>` / `fn(&[Byte]) -> Result<GtidSet, DbError>` | Réexporté en tant que `encode_gtid_wire` / `decode_gtid_wire` pour les charges utiles binaires `COM_BINLOG_DUMP_GTID` (`GTID_DECODE_TRUNCATED`, `GTID_DECODE_BAD_INTERVAL`) |
+| `BinlogStartFrom.BfGtidSet` | `BfGtidSet { gtid_set: GtidSet }` | Position de départ structurée consommée par `BinlogConfig.from_gtid_set`, `BinlogConfig.try_from_gtid_text` et `BinlogConfig.from_gtid` |
+
+Privilégiez `BinlogConfig.try_from_gtid_text(server_id, text)` ou
+`BinlogConfig.from_gtid_set(server_id, set)` lors du chargement de points de
+reprise depuis un stockage durable ; `BinlogConfig.from_gtid` se replie
+silencieusement sur un `GtidSet` vide en cas d’erreur d’analyse.
+
+## Limitations actuelles {#current-limitations}
 
 * Avec `MtmDisable`, le flux lit et écrit directement sur TCP. Une mise à niveau
   TLS consomme la connexion. Les connexions chiffrées nécessitent un fournisseur
   d'exécution pour la poignée de main et les opérations sur les enregistrements.
-* Détection de topologie de réplication de groupe — routage primaire/secondaire
-  pour les charges de travail à préférence de lecture. Spec §6.3.5.
-* Suivi GTID pour la réplication avec reprise à partir d'un décalage.
+* La détection de topologie de réplication de groupe et le routage de lecture
+  primaire/secondaire ne sont pas implémentés.
 
 Voir aussi : [stdlib → database](./database.md) pour la surface
 multi-fournisseurs, et

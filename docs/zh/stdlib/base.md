@@ -5,35 +5,68 @@ description: "Verum 预导入模块（prelude）—— Maybe、Result、Iterator
 status: partial
 locale: "zh"
 canonicalId: "stdlib/base"
-canonicalSha256: "06c0e52e372a8d2f"
+canonicalSha256: "f417acfb92a41329"
 slug: "/zh/docs/stdlib/base"
 ---
 
 # `core.base` — 基础类型与协议 {#core-base-foundational-types-and-protocols}
 
-`core.base` 中的所有内容都会由预导入模块（prelude）自动加载——你无需显式使用 `mount` 导入。它包含了所有其他模块共同依赖的核心类型与协议。
+`core.base` 提供基础核心词汇、运算符与能力协议、迭代模型、内部可变性单元、智能指针、panic/断言辅助工具、环境变量访问、动态 JSON 数据、序列化契约、日志记录、版本控制、模式匹配、重试组合子以及字符串距离算法。
 
-本页列举了**全部**公开项。
+### 多环分层与 `core.prelude` {#multi-ring-layout-and-core-prelude}
 
-| 文件 | 包含内容 |
-|---|---|
-| `maybe.vr` | `Maybe<T>`、`MaybeIter<T>`、`collect_maybe`、`flatten_maybe` |
-| `result.vr` | `Result<T,E>`、`ResultIter<T>`、`Error` |
-| `ordering.vr` | `Ordering` |
-| `ops.vr` | `ControlFlow<B,C>`、`Try`、`FromResidual`、`Never`、`Drop` |
-| `protocols.vr` | 运算符与能力协议（Eq、Ord、Hash、Clone、Copy、Default、Debug、Display、Send、Sync、Add..Shr、From/Into、Deref/AsRef、Numeric 等） |
-| `iterator.vr` | `Iterator` 协议 + 30 余个适配器 |
-| `cell.vr` | `Cell`、`RefCell`、`OnceCell`、`LazyCell`、`Ref`、`RefMut` |
-| `memory.vr` | `Heap<T>`、`Shared<T>`、`Weak<T>`、`Cow<T>`、`Pin<P>`、`ManuallyDrop<T>`、`MaybeUninit<T>` |
-| `panic.vr` | `panic`、`assert`、`unreachable`、`todo`、`catch_unwind`、`PanicInfo` |
-| *（uuid、ulid、nanoid、snowflake）* | **已迁移** 标识符生成器现已移至 [`core.id`](/zh/docs/stdlib/id)。由于它们需要读取挂钟时间并抽取熵源，并不属于语言原语——此前 `core.base.snowflake` 却把 Snowflake ID 放在了 `Maybe` 和 `Result` 旁边。 |
-| `env.vr`             | **部分完成（partial）** 进程参数、环境变量、退出状态及标准位置。[环境一致性测试](https://github.com/verum-lang/verum/tree/main/core-tests/base/env)。 |
-| `data.vr` | `Data`（类似 JSON 的动态类型值）、`parse_json` |
-| `serde.vr` | `Serialize`、`Deserialize`、`Serializer`、`Deserializer` |
-| `error.vr` | `StackFrame`、`Backtrace`、`ErrorProtocol`、`ErrorChain` |
-| `log.vr` | `LogLevel`、`Logger`、`LogRecord`、`trace`/`debug`/`info`/`warn`/`error` |
-| `coinductive.vr` | 共递归分析（`CorecursiveCall`、`check_productivity`、`bisimilar_up_to`） |
-| `primitives.vr` | `Int`、`Float`、`Bool`、`Char`、`Byte` 的固有方法 |
+`core.base` 在 `core/rings.toml` 中横跨四个依赖环：
+
+| 环 | 层级 | `core.base` 成员 |
+|---|---|---|
+| **0** | `primitive` | `maybe`、`result`、`ordering`、`ops`、`protocols`、`iterator`、`cell`、`memory`、`panic`、`error`、`primitives`、`coercion` |
+| **0.5** | `contract` | `base.serde`（无外部依赖的序列化协议） |
+| **1** | `platform` | `base.env`（进程参数、环境变量、操作系统查询） |
+| **2** | `data` | `base.semver`、`base.semver_constraint`、`base.glob`、`base.string_distance`、`base.data`、`base.log`、`base.retry`、`base.coinductive` |
+
+:::info{title="core.prelude 自动导入的内容"}
+`core.prelude`（内联定义于 `core/mod.vr`）遵循语言纳入定律（Language Inclusion Law）进行**严格精选**——它**不是**对 `core.base.*` 的目录通配导入。它仅自动将语法、类型检查器与 `@derive(...)` 所必需的项引入作用域：`maybe`、`result`、`ordering`、`protocols`、`ops`、`error`、核心 `iterator` 协议/区间/构造器（不包括全部适配器结构体名称）、`panic`、`memory`、`cell`、`primitives`、`coercion`，以及来自 Ring 0 定义模块的 `Text`、`List`、`Map` 和 `Set`。Ring 0 之外的子模块（`base.serde`、`base.env`、`base.semver`、`base.semver_constraint`、`base.glob`、`base.string_distance`、`base.data`、`base.log`、`base.retry`、`base.coinductive`）均须在使用点显式使用 `mount` 导入。
+:::
+
+```verum
+mount core.base.semver.SemVer;
+
+fn main() {
+    // Maybe、Result、Ordering、List 与 assert 均在 core.prelude 中；
+    // 更高环的子模块（如 core.base.semver）需显式 mount。
+    let current = SemVer.parse(&"1.2.0").unwrap();
+    let target  = SemVer.parse(&"1.3.0").unwrap();
+    assert(current.cmp(&target) is Ordering.Less);
+}
+```
+
+### 子模块索引 {#submodule-index}
+
+| 文件 | 环 | 包含内容 |
+|---|---|---|
+| `maybe.vr` | 0 | `Maybe<T>`、`MaybeIter<T>`、`collect_maybe`、`flatten_maybe`、`flatten_maybe_iter` |
+| `result.vr` | 0 | `Result<T, E>`、`ResultIter<T>`、`Error` |
+| `ordering.vr` | 0 | `Ordering`（`Less`、`Equal`、`Greater`） |
+| `ops.vr` | 0 | `ControlFlow<B, C>`、`Try`、`FromResidual`、`Never`、`Residual`、`Drop` |
+| `protocols.vr` | 0 | 运算符、比较、格式化、数值、原子及能力协议（`Eq`、`Ord`、`Hash`、`Clone`、`Copy`、`Default`、`Debug`、`Display`、`Send`、`Sync`、`Add`..`Shr`、`From`/`Into`、`Deref`/`AsRef`、`Numeric`、`Atomic`、`Formatter` 等） |
+| `iterator.vr` | 0 | `Iterator`、`DoubleEndedIterator`、`ExactSizeIterator`、`FusedIterator`、`IntoIterator`、`FromIterator`、`Extend`、惰性适配器、区间与转换器（`Transducer`、`StatefulTransducer`、`Reducer`、`ReduceResult`） |
+| `cell.vr` | 0 | `Cell`、`RefCell`、`OnceCell`、`LazyCell`、`Ref`、`RefMut`、`BorrowError`、`BorrowMutError` |
+| `memory.vr` | 0 | `Heap<T>`、`Shared<T>`、`Weak<T>`、`Cow<T>`、`Pin<T>`、`ManuallyDrop<T>`、`MaybeUninit<T>`、裸指针与分配辅助函数 |
+| `panic.vr` | 0 | `panic`、`abort`、`exit`、`assert*`、`debug_assert*`、`unreachable`、`todo`、`catch_unwind`、`catch_unwind_async`、`PanicInfo`、`Location` |
+| `error.vr` | 0 | `StackFrame`、`Backtrace`、`ErrorProtocol`、`ErrorChain`、`format_error_chain` |
+| `primitives.vr` | 0 | `Int`、`Float`、`Bool`、`Char`、`Byte` 及定长整数/浮点原始类型的固有常量与方法 |
+| `coercion.vr` | 0 | 合一器（unifier）强制转换标记协议（`IntCoercible`、`TensorLike`、`Indexable`、`RangeLike`、`BytewiseFfi`、`SizedNumeric`、`ArrayCoercible`） |
+| `serde.vr` | 0.5 | `Serialize`、`Deserialize`、`Serializer`、`Deserializer`、`SerdeError`、`SerdeResult<T>` |
+| `env.vr` | 1 | 进程参数、环境变量（`var`、`set_var`、`VarError`）、退出状态、平台查询及标准位置 |
+| `data.vr` | 2 | `Data` 动态 JSON 风格值树、`DataBuilder`、`DataError`、`parse_json`、`to_json` |
+| `log.vr` | 2 | `LogLevel`、`Logger` 上下文协议、`LogRecord`、`LogRecordBuilder`、`NullLogger`、`trace`/`debug`/`info`/`warn`/`error` |
+| `retry.vr` | 2 | `RetryBackoff`、`RetryOptions<E>`、`retry_with_strategy`、`retry`、`retry_linear`、`retry_immediate`、`retry_jittered` |
+| `semver.vr` | 2 | 语义化版本 2.0.0 `SemVer` 解析器与优先级比较器 |
+| `semver_constraint.vr` | 2 | `SemVerConstraint`、`parse_cargo`、`parse_extended`、`parse`、感知预发布版本的范围匹配 |
+| `glob.vr` | 2 | Shell 风格通配符模式匹配（`compile`、`compile_with`、`matches`、`GlobPattern`、`GlobError`） |
+| `string_distance.vr` | 2 | `levenshtein`、`levenshtein_bounded`、`jaro`、`jaro_winkler`、`closest`、`closest_text`、`closest_n` |
+| `coinductive.vr` | 2 | 共递归生产性与互模拟分析（`CorecursiveCall`、`check_productivity`、`ObservationTrace`、`bisimilar_up_to`） |
+| *（标识符）* | 2 | 唯一标识符生成器（`Uuid`、`Ulid`、`NanoId`、`Snowflake`）位于 [`core.id`](/zh/docs/stdlib/id)。 |
 
 ## 模块状态 {#module-status}
 
@@ -76,9 +109,77 @@ slug: "/zh/docs/stdlib/base"
 
 状态表反映当前运行时一致性覆盖情况，而各模块的源码元数据（`lifecycle: Lifecycle.Definition`）记录其在标准库中的声明生命周期。请以上表为准了解当前各后端的覆盖状态。
 
-## 重试行为 {#retry-behavior}
+## 退避重试（`core.base.retry`） {#retry-behavior}
 
-`max_attempts` 参数包含首次调用，且必须至少为 1。当仍有后续重试机会时，`retry_with_strategy` 会以当前错误的引用调用谓词。若谓词返回 `false`，则立即返回该错误；若返回 `true`，则应用配置的延迟并再次调用该操作。首次延迟使用尝试索引 `0`。在最后一次失败的尝试上，该辅助函数会直接返回该次尝试的错误。
+Ring 2（`data`）。使用 `mount core.base.retry.{...};` 显式导入。
+
+### `RetryBackoff` {#retrybackoff}
+
+```verum
+public type RetryBackoff is
+    | None
+    | Linear { delay_ms: Int }
+    | Exponential { initial_ms: Int, max_ms: Int, multiplier: Float }
+    | ExponentialJitter { initial_ms: Int, max_ms: Int, multiplier: Float, jitter_factor: Float }
+    | Immediate
+    | Jittered { base_ms: Int, max_ms: Int };
+
+implement RetryBackoff {
+    public fn delay_for_attempt(&self, attempt: Int) -> Int;  // 从 0 开始计数的尝试索引
+}
+```
+
+| 变体 | 延迟计算公式（毫秒） |
+|---|---|
+| `None` / `Immediate` | `0`（两次尝试之间不等待） |
+| `Linear { delay_ms }` | 恒定 `delay_ms` |
+| `Exponential { initial_ms, max_ms, multiplier }` | `min(initial_ms * multiplier^attempt, max_ms)` |
+| `ExponentialJitter { initial_ms, max_ms, multiplier, jitter_factor }` | `min(base + base * jitter_factor * random_float(), max_ms)` |
+| `Jittered { base_ms, max_ms }` | 带有 `0.5` 抖动因子的 `2.0^attempt` 指数退避，上限为 `max_ms` |
+
+### `RetryOptions<E>` 与组合子 {#retryoptions-and-combinators}
+
+```verum
+public type RetryOptions<E> is {
+    max_attempts: Int,
+    strategy: RetryBackoff,
+    should_retry: fn(&E) -> Bool,
+};
+
+implement<E> RetryOptions<E> {
+    public fn simple(max_attempts: Int) -> RetryOptions<E>;
+    public fn exponential(max_attempts: Int, initial_delay_ms: Int, max_delay_ms: Int) -> RetryOptions<E>;
+    public fn linear(max_attempts: Int, delay_ms: Int) -> RetryOptions<E>;
+    public fn with_should_retry(self, predicate: fn(&E) -> Bool) -> RetryOptions<E>;
+}
+
+public fn retry_with_strategy<T, E, F: fn() -> Result<T, E>>(operation: F, config: RetryOptions<E>) -> Result<T, E>;
+public fn retry<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, operation: F, initial_delay_ms: Int = 100, max_delay_ms: Int = 5000) -> Result<T, E>;
+public fn retry_linear<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, delay_ms: Int, operation: F) -> Result<T, E>;
+public fn retry_immediate<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, operation: F) -> Result<T, E>;
+public fn retry_jittered<T, E, F: fn() -> Result<T, E>>(max_attempts: Int, initial_delay_ms: Int, max_delay_ms: Int, operation: F) -> Result<T, E>;
+```
+
+```verum
+mount core.base.retry.{RetryOptions, retry_with_strategy};
+
+type RpcError is Transient | Fatal;
+
+fn fetch_with_retry(mut remaining_failures: Int) -> Result<Int, RpcError> {
+    let opts: RetryOptions<RpcError> = RetryOptions.linear(4, 10)
+        .with_should_retry(|err: &RpcError| *err is RpcError.Transient);
+    retry_with_strategy(|| {
+        if remaining_failures > 0 {
+            remaining_failures -= 1;
+            Result.Err(RpcError.Transient)
+        } else {
+            Result.Ok(200)
+        }
+    }, opts)
+}
+```
+
+`max_attempts` 参数包含首次调用，且必须至少为 1（在入口处断言）。当仍有后续重试机会时，`retry_with_strategy` 会以当前错误的引用调用 `should_retry`。若返回 `false`，则立即返回该错误且不休眠；若返回 `true`，则休眠 `delay_for_attempt(attempt)` 毫秒（尝试索引从 `0` 开始）并再次调用该操作。在最后一次失败的尝试上，该辅助函数会直接返回该次尝试的错误；`E` 无需实现 `Clone`。
 
 当编译器在单态化（specialization）过程中丢失回调函数的调用约定（calling convention）时，重试操作的原生编译可能会失败。
 
@@ -95,7 +196,7 @@ slug: "/zh/docs/stdlib/base"
 | **已声明的数值方法体** | 带有源码方法体的精确解析数值方法，会先于原生位宽分派保留其声明契约。 | `USize` 与 `UInt64` 可以为同名方法声明不同的返回类型。 |
 | **Tier-0 内联** | 当没有已选定的数值源码方法体优先匹配时，由解释器直接处理的内置原始方法（`Int.cmp`、`Bool.lt`、`Float.partial_cmp`、`Text.eq`、`List.len`、`Map.get` 等）。 | `42.cmp(&43) == Less` |
 | **基于接收者类型的限定查找** | 在函数表中查找 `<TypeName>.<method>`；通过接收者堆头部（heap-header）的 `TypeId` 恢复类型名称。 | `MyError.message(&err)` |
-| **内置 TypeId → 规范名称回退** | 当接收者携带硬编码的内置 `TypeId`（Range/List/Map/Set/Maybe/Result/...），但 `self.types` 中不存在对应的 `TypeDescriptor` 时，分派器将该 `TypeId` 映射为规范名称（例如 `TypeId(517)` 映射为 `Range`）并重试查找。 | `range.collect()`，其中 `range` 具有 `TypeId::RANGE` |
+| **内置 TypeId → 规范名称回退** | 当接收者携带硬编码的内置 `TypeId`（Range/List/Map/Set/Maybe/Result/...），但 `self.types` 中不存在对应的 `TypeDescriptor` 时，分派器将该 `TypeId` 映射为规范名称（例如 `TypeId(517)` 映射为 `Range`）并重试查找。 | `range.collect()`，其中 `range` 具有区间 `TypeId` |
 | **接收者类型覆写（限定名不匹配）** | 当代码生成发出 `T.method`，但运行时接收者实际为另一类型（别名或类型推断漂移）时，分派器改用 `<actual>.<bare>` 重试。 | 在 `Result` 接收者上被代码生成为 `Text.is_err` 的 `r.is_err()` |
 | **协议默认方法回退** | 遍历接收者的 `TypeDescriptor.protocols`；对每个实现，尝试调用协议的默认方法体（`<ProtocolName>.<method>`）。 | 在用户定义的 `MyError` 上调用 `err.message()`，其中 `MyError` 执行了 `implement ErrorProtocol` 但未覆写 `message` |
 | **Deref 协议自动解引用** | 当堆接收者上的方法分派失败时，沿着 `Deref` 链（最大深度为 4）调用 `deref()` 解包内部值，随后按限定名重试分派。 | 在 `RefMut<List<T>>` 上调用 `refmut.push(item)` |
@@ -122,7 +223,8 @@ Verum 中对应 `Option` 的类型。用于任何值可能缺失的场景。
 let a: Maybe<Int> = Maybe.Some(42);
 let b: Maybe<Int> = Maybe.None;
 
-let parsed = "42".parse_int();  // 返回 Maybe<Int>
+let parsed: Result<Int, ParseError> = "42".parse_int();  // Result<Int, ParseError>
+let maybe_n: Maybe<Int> = "42".parse_int().ok();         // 或 "42".try_to_int()
 ```
 
 ### 检查 {#inspecting}
@@ -238,10 +340,12 @@ let r: Result<Int, Text> = Result.Err("bad");
 ### 检查 {#inspecting-1}
 
 ```verum
+type FetchError is NotFound | Timeout;
+
 r.is_ok() -> Bool
 r.is_err() -> Bool
 r.is_ok_and(|v| *v > 0)
-r.is_err_and(|e| matches(e, Error.Timeout))
+r.is_err_and(|e| *e is FetchError.Timeout)
 ```
 
 ### 转换 {#conversion}
@@ -302,7 +406,7 @@ type Error is { message: Text };
 let e = Error.new("something broke");
 ```
 
-实现了 `Debug + Display + Describable + Eq + Clone`。在引入带类型的错误体系之前非常实用。一旦失败模式趋于稳定，应替换为专用的错误枚举（如 `type MyError is | NotFound | Timeout(Duration)`）。
+实现了 `Debug + Display + Describable + Eq + Clone`。在引入带类型的错误体系之前非常实用。一旦失败模式趋于稳定，应替换为专用的错误和类型（如 `type MyError is | NotFound | Timeout(Duration)`）。
 
 ### `?` 运算符 {#operator-1}
 
@@ -759,6 +863,61 @@ let by_len: Map<Int, List<Text>> = words.iter()
     });
 ```
 
+### 转换器（`Transducer`、`StatefulTransducer`、`Reducer`、`ReduceResult`） {#transducers-transducer-statefultransducer-reducer-reduceresult}
+
+转换器（Transducer）以独立于底层数据源或累加器的方式组合序列变换，并通过二阶多态（rank-2 polymorphic）步进函数（`fn<R>(...)`）在单趟遍历中执行。这四个类型——以及 `Continue` 和 `Reduced` 构造器——均由 `core.base` 重导出。
+
+```verum
+public type Reducer<A, R> is fn(R, A) -> ReduceResult<R>;
+
+public type ReduceResult<R> is Continue(R) | Reduced(R);
+// 方法：unwrap(self) -> R、is_reduced(&self) -> Bool、map<S>(self, f: fn(R) -> S) -> ReduceResult<S>
+
+public type Transducer<A, B> is { /* 二阶多态步进变换 */ };
+public type StatefulTransducer<A, B, S> is { /* 初始状态 + 有状态二阶变换 */ };
+```
+
+#### 无状态与有状态转换器工厂（`Transducer` 模块） {#stateless-and-stateful-transducer-factories-transducer-module}
+
+| 工厂方法 | 结果类型 | 行为 |
+|---|---|---|
+| `Transducer.new(transform)` | `Transducer<A, B>` | 包装自定义的二阶步进变换。 |
+| `Transducer.identity()` | `Transducer<A, A>` | 原样透传所有元素。 |
+| `Transducer.map(f)` | `Transducer<A, B>` | 对每个元素应用 `f: fn(A) -> B`。 |
+| `Transducer.filter(pred)` | `Transducer<A, A>` | 保留 `pred(&item)` 为 `true` 的元素。 |
+| `Transducer.filter_map(f)` | `Transducer<A, B>` | 使用 `f: fn(A) -> Maybe<B>` 映射并丢弃 `Maybe.None`。 |
+| `Transducer.take_while(pred)` | `Transducer<A, A>` | 在 `pred(&item)` 成立期间传递元素，随后发出 `ReduceResult.Reduced` 信号。 |
+| `Transducer.inspect(f)` | `Transducer<A, A>` | 调用 `f(&item)` 而不改变数据流。 |
+| `Transducer.compose2(first, second)` | `Transducer<A, C>` | 先组合 `first: Transducer<A, B>` 再组合 `second: Transducer<B, C>`。 |
+| `Transducer.compose(transducers)` | `Transducer<A, A>` | 从左到右折叠 `List<Transducer<A, A>>`。 |
+| `Transducer.take(n)` | `StatefulTransducer<A, A, Int>` | 至多产出 `n` 个元素后提前停止。 |
+| `Transducer.drop(n)` | `StatefulTransducer<A, A, Int>` | 跳过前 `n` 个元素。 |
+| `Transducer.drop_while(pred)` | `StatefulTransducer<A, A, Bool>` | 跳过开头满足 `pred` 的元素。 |
+| `Transducer.dedupe()` | `StatefulTransducer<A, A, Maybe<A>>` | 丢弃连续重复元素（`A: Eq + Clone`）。 |
+| `Transducer.enumerate()` | `StatefulTransducer<A, (Int, A), Int>` | 将每个元素与其从零开始的索引配对。 |
+
+可使用 `StatefulTransducer.new(initial, transform)` 构建自定义有状态转换器，并使用 `into_parts()` 拆解。通过 `Iterator` 驱动转换器：
+
+- `iter.transduce(xform: Transducer<Self.Item, B>) -> TransducedIter<Self, B>`
+- `iter.transduce_stateful(xform: StatefulTransducer<Self.Item, B, S>) -> StatefulTransducedIter<Self, B, S>`
+- `iter.reduce_with(init: R, reducer: fn(R, Self.Item) -> ReduceResult<R>) -> R`（在遇到 `ReduceResult.Reduced` 时短路退出；注意当前跨模块 `Iterator` 接收者在调用 `reduce_with` 前需要先经过一个中间适配器）
+
+```verum
+mount core.base.iterator.{Transducer, ReduceResult};
+
+fn main() {
+    let pipeline = Transducer.compose2(
+        Transducer.filter(|x: &Int| *x % 2 == 0),
+        Transducer.map(|x: Int| x * 10),
+    );
+    let out: List<Int> = (1..7).transduce(pipeline).collect();
+    assert_eq(out, [20, 40, 60]);
+
+    let first_two: List<Int> = (10..20).transduce_stateful(Transducer.take(2)).collect();
+    assert_eq(first_two, [10, 11]);
+}
+```
+
 ### 常见陷阱 — 重复使用已消费的迭代器 {#pitfall-re-using-a-consumed-iterator}
 
 除非实现了 `Clone`，否则迭代器只能消费一次。若只想消费迭代器的一部分并在之后继续迭代，请使用 `.by_ref()`。
@@ -821,11 +980,11 @@ let result = computed.force();   // 首次调用时计算并缓存
 | `RefCell<T>` | `T: Eq` | — | —（内部可变性） | `T: Clone` | `T: Default` | `T: Debug` | `T: Display` |
 | `OnceCell<T>` | `T: Clone+Eq` | — | `T: Clone+Hash` | `T: Clone` | 是 | `T: Clone+Debug` | `T: Clone+Display` |
 
-`Cell` 和 `RefCell` 刻意**省略了 `Hash`**——内部可变性会让包含的值（进而其哈希值）在插入与查找 `Map<Cell<T>, V>` 的间隙发生变化，从而破坏映射表的不变式。这与 Rust 中 `Cell<T>: !Hash` / `RefCell<T>: !Hash` 的策略相同。`OnceCell<T>` 是单次写入的：一旦 `set()` 成功，`Eq` 和 `Hash` 看到的将永远是同一个值，因此 `Hash–Eq` 不变式成立，`Map<OnceCell<T>, V>` 是健全的。
+`Cell` 和 `RefCell` 刻意**省略了 `Hash`**——内部可变性会让包含的值（进而其哈希值）在插入与查找 `Map<Cell<T>, V>` 的间隙发生变化，从而破坏映射表的不变式。`OnceCell<T>` 是单次写入的：一旦 `set()` 成功，`Eq` 和 `Hash` 看到的将永远是同一个值，因此 `Hash–Eq` 不变式成立，`Map<OnceCell<T>, V>` 是健全的。
 
 `Cell` / `OnceCell` 的 `Display` 会透明委托给内部值的 `Display`；这层包装对面向用户的渲染不可见。`RefCell` 的 `Display` 在没有活跃可变借用时行为相同，否则会回退到哨兵文本 `<borrowed>`（因为与可变借用并发地发出用于 `fmt` 的共享借用会违反动态借用检查；打印哨兵文本优于在格式化器机制内部直接 panic）。
 
-线程安全的对应类型请参阅 [`sync`](/zh/docs/stdlib/sync)（`AtomicCell`、`Mutex`、`RwLock`、`OnceLock`）。
+线程安全的对应类型请参阅 [`core.sync`](/zh/docs/stdlib/sync)（`AtomicInt`、`Mutex`、`RwLock`、`OnceLock`）。
 
 ---
 
@@ -959,7 +1118,7 @@ ptr_offset(p, n)
 
   * `Debug` 面向**结构化日志载荷**——`core.base.log.{trace,debug,info,warn,error}`、`f"…{x:?}…"`、类似 gdb 的转储、快照序列化器。在此处包装层**本身就是信息**：区分 `Heap("hello")` 与裸 `"hello"` 能够在故障分析时分辨出该值究竟是“堆上拥有”还是栈上值。
 
-这种划分呼应了 Rust 中 `Display for Box<T>` 与 `Debug for Box<T>` 的约定，并与上文的 [Display + Debug + Eq 三元组契约](#the-display-debug-eq-triple-error-type-contract)保持一致——如今每个公开的标准库指针类型均提供 `Display + Debug + Eq + Hash + Clone + Default + Ord`（受内部类型的约束控制）。
+这种划分与上文的 [Display + Debug + Eq 三元组契约](#the-display-debug-eq-triple-error-type-contract)保持一致——每个公开的标准库指针类型均提供 `Display + Debug + Eq + Hash + Clone + Default + Ord`（受内部类型的约束控制）。
 
 完整的内存原语请参阅 [`mem`](/zh/docs/stdlib/mem)。
 
@@ -1210,7 +1369,7 @@ type Deserialize is protocol {
 }
 ```
 
-具体格式由一对对偶协议 `Serializer` / `Deserializer` 的实现提供（每种格式各有一套：JSON、TOML、YAML 等）。大多数用户类型只需标注 `@derive(Serialize, Deserialize)`，再由外部 cog（例如 `toml` 或等效于 `serde_json` 的库）驱动格式序列化即可。
+具体格式由一对对偶协议 `Serializer` / `Deserializer` 的实现提供（每种格式各有一套：JSON、TOML、YAML 等）。大多数用户类型只需标注 `@derive(Serialize, Deserialize)`，再由 [`core.encoding`](/zh/docs/stdlib/encoding) 或 [`core.configuration`](/zh/docs/stdlib/configuration) 中的格式驱动器驱动序列化即可。
 
 辅助构建器：
 
@@ -1328,7 +1487,7 @@ let rec = LogRecordBuilder.new()
     .message("disk full".to_text())
     .field("disk".to_text(),    "/var".to_text())
     .field("free_gb".to_text(), "0".to_text())
-    .module_path("daemon::disk".to_text())
+    .module_path("daemon.disk".to_text())
     .file("disk.vr".to_text())
     .line(142)
     .build();
@@ -1382,9 +1541,30 @@ fn main() { assert(probe_first_difference() == 1); }
 
 ---
 
+## 强制转换标记协议（`core.base.coercion`） {#coercion-marker-protocols-core-base-coercion}
+
+Ring 0（`primitive`，由 `core.prelude` 重导出）。`core.base.coercion` 用空标记协议取代了类型检查器中硬编码的类型名称列表，各类别通过 `implement` 块选择加入。
+
+| 协议 | 合一器强制转换规则 | 典型实现者 |
+|---|---|---|
+| `IntCoercible` | 在算术、比较与索引上下文中允许双向 `Self ↔ Int` 强制转换（运行时转换仍取决于 `Cast` / `From<Int>`）。 | FFI 句柄、`FileDesc`、`Duration`、位标志 |
+| `TensorLike` | 在数学表达式中允许双向 `Float ↔ Tensor<Float>` 强制转换。 | `DynTensor<T>`、`Vector<T>`、`Tangent<T>`、`Cotangent<T>` |
+| `Indexable` | **仅作声明性标记** —— 合一器不读取它；仅用于向读者标明支持 `[i: Int]` 索引操作。 | `List<T>`、切片、`Range` |
+| `RangeLike` | 在预期 `(Maybe<USize>, Maybe<USize>)` 切片区间形态的位置接受区间值。 | `Range`、`RangeInclusive`、`RangeFrom`、`RangeTo` |
+| `BytewiseFfi` | 跨操作系统/ABI 边界的 `[Byte]` ↔ 紧凑 FFI 记录双向强制转换。 | `Sockaddr`、`SockaddrIn`、平台 `sockaddr` 记录 |
+| `SizedNumeric` | 定长数值类型与标量包装器之间的交叉强制转换；**不同于 `Numeric`**（不要求算术方法）。 | `UInt8`..`Int128`、`Float32`/`Float64`、`Duration`、`Instant` |
+| `ArrayCoercible` | 在预期有序单参数容器 `C<T>` 的位置允许传入定长数组字面量 `[T; N]`。 | `List<T>`（**切勿**为无序集合或映射实现） |
+
+```verum
+type Port is (UInt16);
+implement IntCoercible for Port {}
+```
+
+---
+
 ## 原始类型方法（`primitives.vr`） {#primitive-methods-primitives-vr}
 
-内置数值与字符类型上的固有方法。此处列出精选要点——完整清单请参阅源码。
+内置数值、布尔与字符类型上的固有方法（`core/base/primitives.vr`）。此处列出精选要点——完整定长整数（`Int8`..`Int128`、`UInt8`..`UInt128`、`ISize`、`USize`、`Float32`）矩阵请参阅源码。
 
 对于有符号与无符号整数接收者，`x.min(y)` 与 `x.max(y)` 使用接收者的整数序选出较小或较大的操作数。当 `lo <= hi` 时，`x.clamp(lo, hi)` 在低于区间时返回 `lo`、高于区间时返回 `hi`、在区间内时返回 `x`。这三个方法均保留完整的整数位宽，包括 `Int128` 与 `UInt128`。
 
@@ -1394,114 +1574,97 @@ fn main() { assert(probe_first_difference() == 1); }
 
 ### `Int`（64 位有符号整数） {#int-64-bit-signed}
 
-```
-常量:         Int.MIN  Int.MAX  Int.BITS
-谓词:         is_positive, is_negative, is_zero, is_power_of_two
-算术:         abs, signum, pow(n), min, max, clamp
-检查运算:     checked_add, checked_sub, checked_mul, checked_div, ...
-回绕运算:     wrapping_add, wrapping_sub, wrapping_mul, ...
-饱和运算:     saturating_add, saturating_sub, saturating_mul
-溢出运算:     overflowing_add (-> (T, Bool)), ...
-位操作:       leading_zeros, trailing_zeros, count_ones, count_zeros,
-              swap_bytes, reverse_bits, rotate_left, rotate_right
-字节序:       to_le_bytes, to_be_bytes, from_le_bytes, from_be_bytes
-转换:         to_float, to_binary, to_hex, to_octal, to_text, parse_int
-欧几里得除法: div_euclid, rem_euclid
-范围与对数:   in_range, ilog2, ilog10, abs_diff
-```
-
-当需要确保绝对值大小对每一个 `Int` 都能容纳时，请使用 `n.unsigned_abs()`。它的 `UInt64` 结果会将 `Int.MIN` 的绝对值精确表示为 `9223372036854775808_u64`。
-
-### `Float`（64 位浮点数） {#float-64-bit}
-
-```
-常量:         Float.MIN  Float.MAX  Float.MIN_POSITIVE  Float.NAN
-              Float.INFINITY  Float.NEG_INFINITY
-分类:         is_nan, is_infinite, is_finite, is_normal,
-              is_sign_positive, is_sign_negative
-算术:         abs, signum, trunc, fract, round, ceil, floor,
-              sqrt, cbrt, pow(n), exp, log, log10, log2
-三角函数:     sin, cos, tan, asin, acos, atan, atan2
-双曲函数:     sinh, cosh, tanh, asinh, acosh, atanh
-运算:         min, max, clamp, copysign, fma, hypot
-转换:         to_int, to_bits, from_bits, to_string, parse_float
+```text
+constants:    Int.MIN  Int.MAX  Int.BITS
+predicates:   is_positive, is_negative, is_zero, is_power_of_two, in_range
+arithmetic:   abs, unsigned_abs (-> UInt64), signum, pow(exp), min, max, clamp,
+              midpoint, abs_diff, ilog2, ilog10
+checked:      checked_add, checked_sub, checked_mul, checked_div, checked_rem,
+              checked_neg, checked_shl, checked_shr, checked_pow
+wrapping:     wrapping_add, wrapping_sub, wrapping_mul, wrapping_div, wrapping_rem,
+              wrapping_neg, wrapping_shl, wrapping_shr
+saturating:   saturating_add, saturating_sub, saturating_mul, saturating_pow
+overflowing:  overflowing_add, overflowing_sub, overflowing_mul,
+              overflowing_shl, overflowing_shr (-> (Int, Bool))
+bits:         leading_zeros, trailing_zeros, count_ones, count_zeros,
+              swap_bytes, reverse_bits, rotate_left, rotate_right, to_bits
+bytes:        to_le_bytes, to_be_bytes, from_le_bytes, from_be_bytes ([Byte; 8]),
+              to_ne_bytes, from_ne_bytes (List<Byte>)
+euclidean:    div_euclid, rem_euclid
+conversion:   to_float, to_binary, to_hex, to_octal, to_text, format_width,
+              Int.from_str_radix(&Text, radix) -> Result<Int, ParseError>
 ```
 
-`Float32` 采用 IEEE 754 binary32 精度。从 `Float` 进行的类型转换、`f32` 字面量以及赋值给 `Float32` 绑定的字面量都会舍入到该精度。例如，`16777217.0 as Float32` 扩展回 `Float` 后为 `16777216.0`。`Float32.to_bits()` 返回 `UInt32`；`1.0f32` 的编码为 `0x3f800000`，而 `1e-40` 在 binary32 中属于次正规数（subnormal）。
+当需要确保绝对值大小对每一个 `Int` 都能容纳时，请使用 `n.unsigned_abs()`。它的 `UInt64` 结果会将 `Int.MIN` 的绝对值精确表示为 `9223372036854775808_u64`。如需解析十进制文本，请使用 `text.parse_int()`（位于 `core.text`）或 `FromStr`。
+
+### `Float`（64 位 IEEE 754） {#float-64-bit-ieee-754}
+
+```text
+constants:    Float.MIN  Float.MAX  Float.MIN_POSITIVE  Float.EPSILON
+              Float.INFINITY  Float.NEG_INFINITY  Float.NAN  Float.BITS
+              Float.PI  Float.E
+constructors: Float.infinity(), Float.neg_infinity(), Float.nan()
+classify:     is_nan, is_infinite, is_finite, is_normal, is_subnormal,
+              is_positive, is_negative, is_sign_positive, is_sign_negative, is_zero
+arithmetic:   abs, signum, recip, trunc, fract, round, ceil, floor,
+              sqrt, cbrt, pow(exp), powi(n), exp, exp_m1, exp2,
+              ln, ln_1p, log10, log2, log_base(base), div_euclid, rem_euclid
+trig:         sin, cos, tan, asin, acos, atan, atan2, Float.from_atan2, sin_cos,
+              to_degrees, to_radians
+hyper:        sinh, cosh, tanh, asinh, acosh, atanh
+ops:          min, max, clamp, mul_add, copysign, hypot, midpoint, lerp, total_cmp
+bytes/bits:   to_bits, Float.from_bits, to_le_bytes, to_be_bytes, to_ne_bytes,
+              from_le_bytes, from_be_bytes, from_ne_bytes ([Byte; 8])
+conversion:   to_int, to_text, to_precision(n), format_width
+```
+
+如需将十进制文本解析为 `Float`，请使用 `text.parse_float()`（位于 `core.text`）或 `FromStr`。
+
+`Float32` 采用 IEEE 754 binary32 精度。从 `Float` 进行的类型转换、`_f32` 字面量以及赋值给 `Float32` 绑定的字面量都会舍入到该精度。例如，`16777217.0 as Float32` 扩展回 `Float` 后为 `16777216.0`。`Float32.to_bits()` 返回 `UInt32`；`1.0_f32` 的编码为 `0x3f800000`，而 `1e-40` 在 binary32 中属于次正规数（subnormal）。
 
 ### `Bool` {#bool}
 
+```text
+and_then(other: Bool) -> Bool
+or_else(other: Bool) -> Bool
+xor(other: Bool) -> Bool
+to_int() -> Int                        // 0 or 1
+select<T>(if_true: T, if_false: T) -> T
 ```
-.count()                // 切片中 `true` 的计数（扩展惯用法）
-.to_int()               // 0 或 1
-.to_text()              // "true" / "false"
-parse_bool(text)
-```
+
+`Bool` 实现了 `Display`、`Debug` 与 `ToString`（生成 `"true"` / `"false"`）。如需从文本解析布尔值，请调用 `text.parse_bool()`（位于 `core.text`）。
 
 ### `Char` {#char}
 
-```
-分类:     is_alphabetic, is_numeric, is_whitespace, is_control,
-          is_uppercase, is_lowercase
-大小写:   to_uppercase, to_lowercase
-编码:     encode_utf8, escape_debug
-常量:     Char.MIN  Char.MAX  Char.UNICODE_LIMIT
+```text
+classify: is_ascii, is_alphabetic, is_numeric, is_alphanumeric, is_whitespace,
+          is_control, is_digit(radix), is_uppercase, is_lowercase
+case:     to_uppercase, to_lowercase
+digits:   to_digit(radix) -> Maybe<Int>, Char.from_digit(digit, radix) -> Maybe<Char>
+encoding: len_utf8, len_utf16, encode_utf8(&mut [Byte]) -> Int, escape_debug, to_text
 ```
 
-### `Byte` {#byte}
+其余 Unicode 分类（`general_category`、`GeneralCategory`、`is_valid_unicode`、`encode_utf16`、`escape_unicode`、`escape_default`、ASCII 辅助函数及 `CharPattern`）位于 [`core.text`](/zh/docs/stdlib/text#char)。
 
+### `Byte`（`UInt8` 的别名） {#byte-alias-for-uint8}
+
+```text
+ascii:      is_ascii_alphabetic, is_ascii_digit, is_ascii_alphanumeric,
+            is_ascii_whitespace, to_ascii_uppercase, to_ascii_lowercase
+arithmetic: checked_add, saturating_add, wrapping_add,
+            checked_sub, saturating_sub, wrapping_sub
+conversion: to_int (-> Int)
 ```
-is_ascii, is_ascii_digit, is_ascii_alphabetic, is_ascii_whitespace
-to_int, to_char, to_text
-Byte.from_int(n)
-```
+
+由于 `Byte` 是 `UInt8` 的类型别名，因此所有 `UInt8` 常量（`MIN = 0`、`MAX = 255`、`BITS = 8`）以及数值/位运算方法（`min`、`max`、`clamp`、`checked_*`、`wrapping_*`、`saturating_*`、`overflowing_*`、`count_ones`、`leading_zeros`、`to_hex`、`UInt8.from_str_radix` 等）也均可使用。从 `Int` 转换时请使用显式类型转换（`n as Byte`）或受检的 `TryFrom`。
 
 ---
 
-## 标识符与版本控制 {#ids-and-versioning}
+## 版本控制、模式匹配与字符串距离 {#ids-and-versioning}
 
-### `uuid` — RFC 4122 / 9562 {#uuid-rfc-4122-9562}
-
-```verum
-let v4 = Uuid.new_v4();                // 122 位随机位
-let v7 = Uuid.new_v7();                // 48 位 Unix 毫秒时间戳 + 74 位随机位
-let text: Text = v7.to_text();
-let back = Uuid.parse(&text)?;
-```
-
-v7 是按时间排序的——字典序排序与时间顺序一致，非常适合用作数据库主键（可避免 B 树碎片化）。其 48 位时间戳前缀来自 `core.time.system_time.SystemTime.now().timestamp_millis()`（挂钟时间，Unix 上为 `clock_gettime(CLOCK_REALTIME)`）；其余 74 位随机位通过 `core.sys.common.random_bytes` 取自平台密码学安全伪随机数生成器（CSPRNG）。
-
-### `snowflake` — Twitter 64 位 ID {#snowflake-twitter-64-bit-ids}
-
-```verum
-let mut gen = Snowflake.new(DEFAULT_EPOCH_MS, worker_id)?;
-let id: UInt64 = gen.next_id()?;
-
-// 拆解。
-let parts = snowflake.parse(id, DEFAULT_EPOCH_MS);
-// { timestamp_ms, worker_id, sequence }
-```
-
-位布局：`[ 0 | 41 位 unix-ms | 10 位 worker | 12 位 seq ]`。在同一 worker 内单调递增；生成器会显式抛出两种不同的时钟回拨错误，从而确保非单调的挂钟绝不会静默生成非单调的 ID：
-
-- `ClockRegressed(delta_ms)` —— 挂钟相对于该生成器上一次发出的 ID 发生了向后回拨。
-- `ClockBeforeEpoch(delta_ms)` —— 挂钟**早于**配置的纪元时间（例如未设置 RTC 的嵌入式系统读取到 1970 年而配置了 2010 年的 Twitter 纪元，或者使用了未来纪元的测试），从而避免 `UInt64` 减法静默下溢并生成损坏且不可排序的 ID。
-
-挂钟数据源为 `core.time.system_time.SystemTime.now().timestamp_millis()`——Linux/macOS 上为 `clock_gettime(CLOCK_REALTIME)`，Windows 上为 `GetSystemTimePreciseAsFileTime`。
-
-每个 worker 的吞吐上限为每秒 400 万个 ID（12 位序列号每毫秒归零重计）。
-
-跨系统互操作应选用 UUID v4/v7；需要显式 worker 分片的紧凑数据库主键则选用 Snowflake。
-
-### `nanoid` — URL 安全短 ID {#nanoid-url-safe-short-ids}
-
-```verum
-let id = nanoid.generate();                                 // 21 个字符 ≈ 126 位
-let short = nanoid.generate_len(10);
-let hex = nanoid.generate_with_alphabet(b"0123456789abcdef", 16);
-```
-
-与 JS/Go/Rust/Python 的 `nanoid` 库逐字节精确兼容。通过在覆盖字母表的最小 2 的幂掩码上执行拒绝采样（rejection sampling），消除了取模偏差。默认长度下的生日碰撞概率约为每 2.4 × 10¹⁸ 个 ID 发生一次。
+:::info{title="唯一标识符位于 core.id"}
+UUID（RFC 9562 v4/v7）、ULID、NanoID 与 Snowflake ID 生成器均属于 Ring 2 的 [`core.id`](/zh/docs/stdlib/id)（`mount core.id.{uuid, ulid, nanoid, snowflake};`）。
+:::
 
 ### `semver` — 语义化版本 2.0.0 {#semver-semantic-versioning-2-0-0}
 
@@ -1533,23 +1696,69 @@ fn main() {
 
 ### `glob` — Shell 风格模式匹配 {#glob-shell-style-pattern-matching}
 
-```verum
-glob.matches("src/**/*.rs", "src/foo/bar.rs")    // true
-glob.matches("*.rs", "src/lib.rs")               // false — * 不跨越 /
+Ring 2（`data`）。通过 `mount core.base.glob;` 导入。
 
-let pat = glob.compile("target/**")?;
-pat.matches_path("target/debug/verum")           // true
+```verum
+mount core.base.glob;
+
+fn main() {
+    assert(glob.matches(&"src/**/*.vr", &"src/foo/bar.vr"));
+    assert(!glob.matches(&"*.vr", &"src/lib.vr"));       // * 不跨越 /
+
+    let pat = glob.compile(&"target/**").unwrap();
+    assert(pat.matches_path(&"target/debug/verum"));
+
+    let ci = glob.compile_with(&"README.*", false).unwrap();
+    assert(ci.matches_path(&"readme.md"));
+}
 ```
+
+| 函数 / 类型 | 签名 / 变体 |
+|---|---|
+| `compile` | `fn(pattern: &Text) -> Result<GlobPattern, GlobError>`（区分大小写） |
+| `compile_with` | `fn(pattern: &Text, case_sensitive: Bool) -> Result<GlobPattern, GlobError>` |
+| `matches` | `fn(pattern: &Text, path: &Text) -> Bool`（一次性编译并匹配；无效模式返回 `false`） |
+| `GlobPattern.matches_path` | `fn(&self, path: &Text) -> Bool` |
+| `GlobError` | `UnclosedClass \| EmptyClass \| TrailingEscape`（`Display`、`Debug`、`Eq`） |
 
 | 形式 | 匹配规则 |
 | ---- | ------- |
 | `*` | 非分隔符字符序列 |
 | `**` | 任意数量的路径段 |
 | `?` | 单个非分隔符字符 |
-| `[abc]` / `[a-z]` / `[!abc]` | 字符类 / 范围 / 取反字符类 |
+| `[abc]` / `[a-z]` / `[!abc]` | 字符类 / 范围 / 取反字符类（也接受 `^`） |
 | `\c` | 字面字符 `c` |
 
-`**` 遵循 `fnmatch(FNM_PATHNAME \| FNM_LEADING_DIR)`——即 Bazel / Cargo / Jest / `.gitignore` 所采用的约定。
+`**` 遵循 `fnmatch(FNM_PATHNAME \| FNM_LEADING_DIR)`——即标准的 `.gitignore` / 工作区清单约定。匹配过程在单个布尔行上迭代运行，最坏情况时间复杂度为 `O(|pattern| * |path|)`，无递归回溯。
+
+### `string_distance` — Levenshtein 与 Jaro-Winkler（`core.base.string_distance`） {#stringdistance-levenshtein-jaro-winkler-core-base-stringdistance}
+
+Ring 2（`data`）。字节级编辑距离与相似度辅助函数，用于拼写纠错提示、模糊搜索及记录链接。通过 `mount core.base.string_distance;` 导入。
+
+| 函数 | 签名 | 说明 |
+|---|---|---|
+| `levenshtein` | `fn(a: &[Byte], b: &[Byte]) -> Int` | 精确编辑距离（插入/删除/替换）；`O(m * n)` 时间复杂度，采用滚动行实现 `O(min(m, n))` 空间复杂度。 |
+| `levenshtein_bounded` | `fn(a: &[Byte], b: &[Byte], max: Int) -> Maybe<Int>` | 一旦某一行中所有单元均超过 `max`，立即中止并返回 `Maybe.None`。 |
+| `jaro` | `fn(a: &[Byte], b: &[Byte]) -> Float` | 位于 `[0.0, 1.0]` 区间的 Jaro 相似度。 |
+| `jaro_winkler` | `fn(a: &[Byte], b: &[Byte]) -> Float` | 在基础相似度不低于 `0.7` 时，对最多 4 字节的公共前缀施加增益（`0.1 * prefix * (1 - jaro)`）的 Jaro 相似度。 |
+| `closest` | `fn(query: &[Byte], candidates: &[&[Byte]], max_distance: Int = 3) -> Maybe<(Int, Int)>` | 返回 `max_distance` 范围内的 `(best_index, distance)`。 |
+| `levenshtein_text` | `fn(a: &Text, b: &Text) -> Int` | 对 `levenshtein` 的 `Text` 便捷包装。 |
+| `jaro_text` | `fn(a: &Text, b: &Text) -> Float` | 对 `jaro` 的 `Text` 便捷包装。 |
+| `jaro_winkler_text` | `fn(a: &Text, b: &Text) -> Float` | 对 `jaro_winkler` 的 `Text` 便捷包装。 |
+| `closest_text` | `fn(query: &Text, candidates: &List<Text>, max_distance: Int = 3) -> Maybe<Text>` | 返回 `max_distance` 范围内最接近候选项的克隆。 |
+| `closest_n` | `fn(query: &Text, candidates: &List<Text>, n: Int) -> List<(Text, Int)>` | 按距离升序排列的前 `n` 个 `(candidate, distance)` 对（距离相同时按输入顺序排列）。 |
+
+```verum
+mount core.base.string_distance.{levenshtein_text, jaro_winkler_text, closest_text};
+
+fn main() {
+    assert_eq(levenshtein_text(&"kitten", &"sitting"), 3);
+    assert(jaro_winkler_text(&"martha", &"marhta") > 0.95);
+
+    let cmds: List<Text> = ["commit".clone(), "branch".clone(), "checkout".clone()];
+    assert_eq(closest_text(&"cmmit", &cmds, 2), Maybe.Some("commit".clone()));
+}
+```
 
 ---
 

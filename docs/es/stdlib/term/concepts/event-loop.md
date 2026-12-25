@@ -4,8 +4,10 @@ title: El bucle de eventos
 description: Cómo fluyen los eventos desde termios hasta `update`, y cómo regresan los comandos asíncronos.
 locale: "es"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "79555814748ca44e"
+canonicalSha256: "88e482cebd73ee04"
 slug: "/es/docs/stdlib/term/concepts/event-loop"
+status: unverified
+status_detail: "Guía conceptual del bucle de eventos de core.term; las suites de conformidad de event y app siguen sin verificar en INVENTORY.md."
 ---
 
 # El bucle de eventos {#the-event-loop}

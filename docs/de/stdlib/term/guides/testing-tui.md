@@ -4,8 +4,10 @@ title: "TUI-Apps testen"
 description: "Unit-Tests für `update`, Snapshot-Tests für `view` und Integrationstests mit einem virtuellen Terminal."
 locale: "de"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "800d6be12a655feb"
+canonicalSha256: "a4d9d1a7eba5d18f"
 slug: "/de/docs/stdlib/term/guides/testing-tui"
+status: unverified
+status_detail: "Leitfaden zum Testen von Modellen aus core.term und Buffer-Snapshots; die Konformitätssuiten für Layer 3 und Layer 6 sind in INVENTORY.md weiterhin unverifiziert."
 ---
 
 # TUI-Anwendungen testen {#testing-tui-applications}

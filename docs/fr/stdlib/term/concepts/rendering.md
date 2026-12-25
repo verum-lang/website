@@ -4,8 +4,10 @@ title: Rendu
 description: "Cellules, tampons, calcul de différences, sortie synchronisée — comment une trame devient des octets pour le terminal."
 locale: "fr"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "e0f5436ee5c5fc28"
+canonicalSha256: "06ceef18858f04e0"
 slug: "/fr/docs/stdlib/term/concepts/rendering"
+status: unverified
+status_detail: "Guide conceptuel de core.term.render ; core-tests/term/render/{diff, graphics, viewport} restent non vérifiés dans INVENTORY.md."
 ---
 
 # Rendu {#rendering}

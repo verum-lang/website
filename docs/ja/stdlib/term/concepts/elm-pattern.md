@@ -4,8 +4,10 @@ title: Elm パターン
 description: 完全な非同期統合を備えた、Verum における Model / update / view / subscriptions。
 locale: "ja"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "076ce13202322195"
+canonicalSha256: "53a9e2a5f7ed3e0a"
 slug: "/ja/docs/stdlib/term/concepts/elm-pattern"
+status: unverified
+status_detail: "core.term.app の Model / Command / Subscription アーキテクチャの概念ガイドです。INVENTORY.md では Layer 6 適合性スイートが未検証のままとなっています。"
 ---
 
 # Verum における Elm パターン {#the-elm-pattern-in-verum}

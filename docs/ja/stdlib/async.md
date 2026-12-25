@@ -6,7 +6,7 @@ status: partial
 status_detail: "適合性カバレッジは API およびバックエンドによって異なります。一部の非同期プログラムはネイティブでコンパイル・実行できますが、すべてのエグゼキュータ、デッドライン、キャンセル、またはクリーンアップ経路の同等性を保証するものではありません。本ページで示している LocalExecutor の手順は、駆動すべきタスクが存在すると即座にパニックし、block_on も失敗します。spawn とそのハンドルの await は動作します — LocalExecutor セクションを参照してください。"
 locale: "ja"
 canonicalId: "stdlib/async"
-canonicalSha256: "f9cb314fd35ca4bc"
+canonicalSha256: "a19185e606f0a7ee"
 slug: "/ja/docs/stdlib/async"
 ---
 
@@ -14,7 +14,7 @@ slug: "/ja/docs/stdlib/async"
 
 **バックエンド検証状況:** インタープリタの HTTP チェックでは、バイナリレスポンス、ヘッダーデッドライン、読み取り前のキャンセル、および低速で到着するヘッダー全体に対する総合デッドラインをカバーしています。同一の完全な HTTP 経路にはネイティブ AOT 検証がありません。ネイティブチェックでは、先行（eager）ハンドラの成功、型付きエラー、および捕捉されたパニックをカバーしていますが、一般的なキャンセルやリソースクリーンアップの正当性を確立するものではありません。[先行（eager）非同期評価](/ja/docs/language/async-concurrency#async-functions)および[ガードのライフタイム](/ja/docs/language/async-concurrency#mutex-rwlock)を参照してください。
 
-完全な非同期ツールキットです。`Future` プロトコル、エグゼキュータ、チャネル、非同期ストリーム、タイマー、構造化並行性（`nursery`）、レース（`select`）、サーキットブレーカー、リトライポリシー、並列ヘルパーを含みます。
+**Ring 3 (`runtime`)** に位置する完全な非同期ツールキットです。`Future` プロトコル、エグゼキュータ、チャネル、非同期ストリーム、タイマーとインターバル、構造化並行性（`nursery`）、レース（`select`）、非同期 I/O プロトコル、パニック境界、診断機能、サーキットブレーカー、リトライポリシー、および並列ヘルパーを含みます。
 
 ## モジュールステータス {#module-status}
 
@@ -32,12 +32,12 @@ slug: "/ja/docs/stdlib/async"
 | モジュール | ステータス | 適合性スイート |
 |---|---|---|
 | `poll.vr`          | **partial** | [core-tests/async/poll](https://github.com/verum-lang/verum/tree/main/core-tests/async/poll) — ユニット、プロパティ、統合、およびガードレールとしてのリグレッションテストスイートが、2 状態の代数をカバーしています。 |
-| `waker.vr` | **partial** | [core-tests/async/waker](https://github.com/verum-lang/verum/tree/main/core-tests/async/waker) — `Waker.will_wake` はデータアドレスと 2 つの wake コールバックを比較します。クローンは元の値と等値になります。独立して構築された 2 つの `noop_waker()` 値は、インタープリタ上で非等値と判定されることがあります。[Waker 同一性テスト](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/address_backed_waker.vr) |
+| `waker.vr` | **partial** | [core-tests/async/waker](https://github.com/verum-lang/verum/tree/main/core-tests/async/waker) — `Waker.will_wake` はデータアドレスと 2 つの wake コールバックを比較します。クローンは元の値と等値になります。独立して構築された 2 つの `noop_waker()` 値は、インタープリタ上で非等値と判定されることがあります。 |
 | `future.vr`        | **partial**  | [core-tests/async/future](https://github.com/verum-lang/verum/tree/main/core-tests/async/future) — 構築、`SelectResult` バリアント、および `Maybe` との相互運用。自己駆動型（self-driving）Future は所有値または呼び出し元向けに保持された参照を返すことができます。ジェネリックな join および select には追加の所有権制約があります。 |
 | `backoff.vr`       | **partial**  | [core-tests/async/backoff](https://github.com/verum-lang/verum/tree/main/core-tests/async/backoff) — `BackoffStrategy` バリアント、マッチカバレッジ、および `random_u64` に裏付けられた `Backoff` ジッター遅延ジェネレータ（`exponential_no_jitter`、`exponential_full_jitter`、`exponential_decorrelated`、`fibonacci_full_jitter`）が `--interp` 下でパスします。 |
 | `task.vr`          | **partial**  | [core-tests/async/task](https://github.com/verum-lang/verum/tree/main/core-tests/async/task) — タスク ID および join エラー代数は重点的なカバレッジを持っています。完全なスケジューラ実行はランタイム統合により引き続き制限されています。 |
 | `diagnostics.vr`   | **partial**  | [core-tests/async/diagnostics](https://github.com/verum-lang/verum/tree/main/core-tests/async/diagnostics) — `TaskLifecycleState` ライフサイクルバリアント、分割、終端状態の分類、および `List` ヒストグラム。純粋なデータ型モジュールであり、ランタイム依存はありません。 |
-| `cancellation.vr` | **partial** | [core-tests/async/cancellation](https://github.com/verum-lang/verum/tree/main/core-tests/async/cancellation) — 待機中のオブザーバーは waker を置き換えたり、ドロップ時に登録解除したりできます。キャンセルを実行すると、コールバックを呼び出す前に登録済みオブザーバーを起床させ、理由を公開します。[キャンセルオブザーバーテスト](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/observer_lifecycle.vr) |
+| `cancellation.vr` | **partial** | [core-tests/async/cancellation](https://github.com/verum-lang/verum/tree/main/core-tests/async/cancellation) — 待機中のオブザーバーは waker を置き換えたり、ドロップ時に登録解除したりできます。キャンセルを実行すると、コールバックを呼び出す前に登録済みオブザーバーを起床させ、理由を公開します。 |
 | `channel.vr`       | **partial**  | [core-tests/async/channel](https://github.com/verum-lang/verum/tree/main/core-tests/async/channel) — `TrySendError` および `TryRecvError` のバリアント代数、ペイロード回収、およびリトライシグナル分類。 |
 | `broadcast.vr`     | **partial**  | [core-tests/async/broadcast](https://github.com/verum-lang/verum/tree/main/core-tests/async/broadcast) — `BroadcastRecvError`、`TryRecvResult<T>`、`LagPolicy`、および `Maybe` との相互運用。 |
 | `select.vr`        | **partial**  | [core-tests/async/select](https://github.com/verum-lang/verum/tree/main/core-tests/async/select) — `Either<A,B>`、`SelectError`、およびレース結果の管理。 |
@@ -47,10 +47,12 @@ slug: "/ja/docs/stdlib/async"
 | `executor.vr`      | **partial**（設定サーフェス） | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — 設定サーフェスが `--interp` 下でパスします（`RuntimeBuilder` の構築、セッターおよび完全なビルダーチェーン、`AsyncRuntimeConfig` プリセット（`default` / `cpu_bound` / `io_bound`）とセッターサーフェス、ビルダーのバルクコンテナ、およびプリセットが満たす代数的法則）。ライブの `block_on(future)` ラウンドトリップにはネイティブランタイムのパリティが欠けています。 |
 | `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — ユニット、プロパティ、統合、および回帰スイートが `--interp` 下でパスし、`empty` / `once` / `repeat` 境界の `size_hint` 法則、ポーリングループでの枯渇の持続性、`stream_from_fn` によるジェネレータ駆動の終了、手動ポーリングドライバーによる `List` のドレイン、およびジェネリック要素のクローンをカバーします。連鎖アダプタ（互いに重ねた `map` / `filter` / `take`）のカバレッジは制約付き `implement` ディスパッチにおいて引き続き部分的です。 |
 | `generator.vr`     | unverified   | — ランタイム依存。エグゼキュータのテストベッドによるカバレッジが必要 |
-| `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — `Sleep`、`SleepUntil`、`Delay` の構築サーフェス、`TimerInterval` の即時対初回ティックの分割、デバウンスおよびスロットルのステートマシンラウンドトリップ、非単調インスタンスの拒否、代表的な間隔にわたるリセット後の再取得、および `TimeoutError` の等値性。リグレッションテストでは「既知の制限事項」で説明されている `Duration.from_millis` の誤ルーティングを固定しています。 |
+| `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — `Sleep`、`SleepUntil`、`Delay` の構築サーフェス、`TimerInterval` の即時対初回ティックの分割、デバウンスおよびスロットルのステートマシンラウンドトリップ、非単調インスタンスの拒否、代表的な間隔にわたるリセット後の再取得、および `TimeoutError` の等値性。 |
+| `interval.vr`      | **stable**   | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — ブロッキング `Interval.tick()` のドリフト補正および負の周期のクランプ。ライブな `AsyncInterval` ストリームのポーリングにはアクティブなエグゼキュータが必要です。 |
+| `io_protocols.vr`  | **partial**  | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — pending、部分的な進捗、`WriteZero`、および I/O エラーにわたる `AsyncRead`、`AsyncWrite`、`AsyncBufRead`、および所有権付き `WriteFuture<W>` のポーリング。 |
 | `parallel.vr` | **partial**（インタープリタ） | コレクションヘルパーは要素を順に処理します。インタープリタは所有権付きのキャプチャをサポートし、ビジター内での可変スタックキャプチャを拒否します。[コレクションテスト](https://github.com/verum-lang/verum/tree/main/core-tests/async/parallel) |
-| `panic_fence.vr` | **partial**（インタープリタ） | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — 明示的な Future を `panic_safe(future)` でラップします。pending のポーリングは再試行できます。ready のポーリングは `Result.Ok(value)` を返し、内部ポーリング中のパニックはメッセージとオプションの位置情報を含む `Result.Err(info)` を返します。どちらの結果でもフェンスは完了します。再度ポーリングするとパニックします。フェンスはドロップされるまで内部の Future を保持するため、ready 値はその Future を借用できます。[パニックフェンスのライフサイクルテスト](https://github.com/verum-lang/verum/blob/main/vcs/specs/core/async/panic_fence_lifecycle.vr) |
-| `semaphore.vr` | **パーミットライフサイクル**（インタープリタ） | キュー待ちの取得、キャンセル、パーミット返却、およびクローズが標準ライブラリに対して検証されています。[セマフォのライフサイクルテスト](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/semaphore_waiters.rs) |
+| `panic_fence.vr` | **partial**（インタープリタ） | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — 明示的な Future を `panic_safe(future)` でラップします。pending のポーリングは再試行できます。ready のポーリングは `Result.Ok(value)` を返し、内部ポーリング中のパニックはメッセージとオプションの位置情報を含む `Result.Err(info)` を返します。どちらの結果でもフェンスは完了します。再度ポーリングするとパニックします。フェンスはドロップされるまで内部の Future を保持するため、ready 値はその Future を借用できます。 |
+| `semaphore.vr` | **partial** | [core-tests/async/semaphore](https://github.com/verum-lang/verum/tree/main/core-tests/async/semaphore) — キュー待ちの取得、キャンセル、パーミット返却、およびクローズ。 |
 | `async_iterator.vr`| **complete**（プロトコルサーフェス） | [core-tests/async/async_iterator](https://github.com/verum-lang/verum/tree/main/core-tests/async/async_iterator) — ユニット、プロパティ、統合、およびリグレッションスイートがインタープリタでパスしています。`AsyncIterator` と `IntoAsyncIterator` の実装、プロトコル境界付きジェネリクス（`A: AsyncIterator`、`B: IntoAsyncIterator + Clone`）、`IntoAsyncIterator` の自己変換ブランケット実装、関数境界における関連型射影 `B.IntoAsyncIter`、および `List<A: AsyncIterator>` のラウンドトリップシグネチャをカバーしています。`Stream`→`AsyncIterator` のブランケット実装は提供されておらず、各 `Stream` 形状の型は所属モジュール内で独自の直接 `AsyncIterator` 実装を保持しています。 |
 | `intrinsics.vr`    | **partial**  | [ポーリングテスト](https://github.com/verum-lang/verum/tree/main/core-tests/async/intrinsics) は ready ペイロード、pending の Future、および呼び出し元が提供する wake 通知をカバーしています。spawn および sleep 操作には構成済みのエグゼキュータが必要です。 |
 
@@ -243,7 +245,8 @@ select_either(fut1, fut2)      -> Either<A, B>
 race(fut1, fut2)               -> T                       // 勝者の結果；敗者はキャンセル
 select_all(futures).await      -> Result<SelectAllResult<T, F>, SelectError>
 try_first(futures).await       -> Result<T, TryFirstError<E>>
-timeout(fut, duration)         -> Result<T, TimeoutError>
+timeout(duration, future)      -> Timeout<F>             // Output = Result<F.Output, TimeoutError>
+timeout_ms(ms, future)         -> Timeout<F>
 ```
 
 `core.async.select.select_all` は、いずれか 1 つが ready になるまで入力順に Future をポーリングします。その `value` と 0 始まりの `index` によって勝者が識別されます。`remaining` リストは、残りの Future を元の順序で呼び出し元へ引き渡します。空の入力は `SelectError.EmptyInput` を返します。
@@ -446,7 +449,7 @@ stream_repeat_n(item, n) -> StreamRepeatN<T>
 from_fn(|| produce_next()) -> StreamFromFn
 poll_fn(|cx| ...) -> StreamFromFn
 stream_unfold(initial, step) -> StreamUnfold
-interval(duration) -> Interval
+interval(period_ms: Int) -> StreamInterval   // 軽量なストリーム用プレースホルダー。時間指定のインターバルには core.async.interval.interval(Duration) を使用
 ```
 
 `once_future(fut)` は `Pending` の後も同じ Future をポーリングし続けます。完了時に要素を 1 つ生成し、以降のポーリングではストリームの終端を返します。渡された Future はストリームがドロップされるまで生存します。
@@ -477,7 +480,7 @@ s.take(n)                  s.skip(n)
 s.take_while(|x| pred)     s.skip_while(|x| pred)
 s.chain(other)             s.zip(other)              s.enumerate()
 s.peekable()               s.flatten()               s.fuse()
-s.throttle(rate)           s.debounce(duration)      s.chunks(n)
+s.throttle(count, per: Duration)   s.debounce(duration)   s.chunks(n)
 ```
 
 `flatten()` は外側の各要素に対して `into_stream()` を 1 回呼び出します。`Pending` を跨いで内側のカーソルを保持し、次の外側の要素へ進む前に内側のカーソルを完了までポーリングします。アダプタをドロップすると、アクティブな内側カーソルもドロップされます。`flat_map(f)` は外側の各要素に `f` を適用し、その結果をストリームに変換し、そのカーソルを `Pending` を跨いで保持します。
@@ -491,17 +494,18 @@ s.throttle(rate)           s.debounce(duration)      s.chunks(n)
 ### コンシューマ（終端操作） {#consumers-terminal}
 
 ```verum
-s.next() -> Poll<Maybe<Item>>
-s.try_next() -> Poll<Maybe<Result<T, E>>>
+s.next(&mut self) -> StreamNext<Self>           // Future<Output = Maybe<Self.Item>>
 s.for_each(|x| side_effect(x))
-s.fold(init, |acc, x| ...) -> B
-s.reduce(|a, b| ...) -> Maybe<Item>
-s.collect<C>() -> C
-s.find(|x| pred) -> Maybe<Item>
+s.fold(init, |acc, x| ...) -> StreamFold<Self, B, F>
+s.reduce(|a, b| ...) -> StreamReduce<Self, F>
+s.collect<C>() -> StreamCollect<Self, C>
+s.find(|x| pred) -> StreamFind<Self, P>
 s.any(|x| pred) / s.all(|x| pred)
 s.count() / s.last() / s.nth(n)
-s.position(|x| pred) -> Maybe<Int>
+s.position(|x| pred) -> StreamPosition<Self, P>
 ```
+
+`StreamExt.next(&mut self)` は `Output` が `Maybe<Self.Item>` である `StreamNext<Self>` Future を返します（`StreamExt` には `try_next` メソッドは存在しません。失敗し得るストリームについては `Maybe.Some` 内に返される `Result<T, E>` をマッチしてください）。
 
 `for_each_concurrent(limit, f)` は各要素に対して `f` を呼び出し、返された Future をポーリングする Future を返します。各 Future は `()` を返す必要があります。未完了の Future の数を制限するには正の `n` を指定した `Maybe.Some(n)` を使用します。`Maybe.None` はその数を無制限にします。
 
@@ -510,15 +514,19 @@ s.position(|x| pred) -> Maybe<Int>
 ### 例 {#example}
 
 ```verum
+mount core.async.interval.interval;
+mount core.async.stream.StreamExt;
+
 async fn monitor(sensor: &Sensor) using [Logger] {
     let mut s = interval(1.secs())
         .map(|_| sensor.read())
         .filter(|r| r.is_ok())
         .map(|r| r.unwrap())
-        .throttle_filter(|v| v.delta() > 0.01);
+        .filter(|v| v.delta() > 0.01)
+        .throttle(1, 5.secs());
 
     while let Maybe.Some(reading) = s.next().await {
-        Logger.info(&f"reading: {reading}");
+        Logger.info(f"reading: {reading}");
     }
 }
 ```
@@ -721,7 +729,18 @@ token: CancellationToken
   .never() -> CancellationToken                       // 番兵；決して発火しない
 ```
 
-`CancellationTokenSource.token()` は所有権付きのオブザーバーを返します。ソースと一緒に返すことも、ソースがスコープを抜けた後に保持し続けることもできます。`GracefulShutdown.token()` が返すトークンも、コントローラを借用することなくフラグを共有します。
+`CancellationTokenSource.token()` は所有権付きのオブザーバーを返します。ソースと一緒に返すことも、ソースがスコープを抜けた後に保持し続けることもできます。`core.net.shutdown.GracefulShutdown.token()`（`core.async.cancellation` ではなく [`core.net`](/ja/docs/stdlib/net) 内）が返すトークンも、コントローラを借用することなくフラグを共有します。
+
+### 共有状態 — `CancellationFlag` {#shared-state-cancellationflag}
+
+`CancellationFlag` は、1 つのキャンセルグループ内のすべての `CancellationToken`、`CancellationTokenSource`、および `CancelScope` の間で `Shared<CancellationFlag>` を介して共有される公開アトミック状態レコードです。
+
+| メソッド | シグネチャ | 振る舞い |
+|---|---|---|
+| `CancellationFlag.new` | `fn new() -> CancellationFlag` | 空の待機者、コールバック、および弱参照子レジストリを持つアクティブ（未キャンセル）なフラグを作成します。 |
+| `is_cancelled` | `fn is_cancelled(&self) -> Bool` | キャンセル状態ワードに対するロックフリーの `Acquire` チェックを実行します。 |
+| `reason` | `fn reason(&self) -> Maybe<CancelReason>` | 最初に確定したキャンセル理由のクローンを返します。アクティブな間は `Maybe.None` を返します。 |
+| `cancel_with` | `fn cancel_with(&self, r: CancelReason) -> Bool` | アクティブからキャンセル済みへ 1 回だけ遷移させ、待機者、同期コールバック、および弱参照子フラグをロック外でドレインし、最初に遷移させた呼び出し元に対してのみ `true` を返します。 |
 
 `CancellationToken` は `Clone` を実装しています。元とコピーは、`Maybe<CancellationToken>` 内でコピーされた場合を含め、1 つのキャンセルフラグを共有します。これらのハンドルのいずれかで `cancel()` を呼び出すと、すべてのハンドルで `is_cancelled()` が true になります。別の `CancellationToken.new()` は独自のフラグを持ちます。
 
@@ -743,8 +762,8 @@ type CancelReason is
 
 ```verum
 select {
-    r   = work().await           => Ok(r),
-    res = token.cancelled().await => Err(res),
+    r   = work().await            => Result.Ok(r),
+    res = token.cancelled().await => Result.Err(res),
 }
 ```
 
@@ -804,26 +823,106 @@ async fn next_shutdown_signal() -> Result<Signal, SignalStreamError> {
 
 ## タイマー {#timers}
 
+単調増加の非同期タイマーは `core.async.timer` に、周期的なインターバル型は `core.async.interval` に配置されています（`core.async.timer` にも `TimerInterval` があります）。
+
+### Sleep、delay、および timeout（`core.async.timer`） {#sleep-delay-and-timeout-core-async-timer}
+
+**`delay` および `timeout` は、第 1 引数に `duration`、第 2 引数に `future` を取る**点に注意してください。
+
 ```verum
-sleep(duration) -> Sleep                   // await してサスペンド
-sleep_ms(ms)                               sleep_secs(secs)
-sleep_until(deadline: Instant) -> SleepUntil
+sleep(duration: Duration) -> Sleep                     // Future<Output = ()>
+sleep_ms(ms: Int) -> Sleep
+sleep_secs(secs: Int) -> Sleep
+sleep_until(deadline: Instant) -> SleepUntil           // Future<Output = ()>
+poll_deadline(deadline: Instant, waker: &Waker) -> Poll<()>
 
-delay(future) -> Delay<F>                  // 指定期間だけ Future を遅延
-timeout(future, duration) -> Timeout<F>    // -> Result<T, TimeoutError>
-debounce(future) -> Debounce<F>            // 連続呼び出しを抑制
-throttle(future) -> Throttle<F>            // レート制限
-
-interval(duration) -> Interval              // スケジュールに従って発火するストリーム
+delay<F: Future>(duration: Duration, future: F) -> Delay<F>             // Output = F.Output
+timeout<F: Future>(duration: Duration, future: F) -> Timeout<F>         // Output = Result<F.Output, TimeoutError>
+timeout_ms<F: Future>(ms: Int, future: F) -> Timeout<F>
 ```
 
 ```verum
-let mut ticker = Interval.new(500.millis());
-loop {
-    ticker.tick().await;
-    update_ui();
+mount core.async.timer.{timeout, TimeoutError};
+mount core.time.Duration;
+
+async fn fetch_bounded() -> Result<Text, TimeoutError> {
+    timeout(Duration.from_secs(5), fetch_data()).await
 }
 ```
+
+### `Debounce` および `Throttle` 状態構造体（`core.async.timer`） {#debounce-and-throttle-state-structs-core-async-timer}
+
+`Debounce` と `Throttle` は、単一の Future をラップする自由関数ではなく、状態を持つレート制御用の構造体です。
+
+| 型 | コンストラクタとメソッド | セマンティクス |
+|---|---|---|
+| `Debounce` | `Debounce.new(delay: Duration)`、`trigger(&mut self)`、`is_settled(&self) -> Bool`、`async fn settled(&self)`、`reset(&mut self)` | `trigger()` を呼び出すたびに期限が `delay` だけ先送りされます。新しいトリガーなしに `delay` が経過すると `settled().await` が完了します。 |
+| `Throttle` | `Throttle.new(interval: Duration)`、`try_acquire(&mut self) -> Bool`、`async fn acquire(&mut self)`、`reset(&mut self)` | `interval` あたり最大 1 回の操作を許可します。最初の呼び出しは即座に成功し、後続の呼び出しは `last_allowed + interval` まで待機します。 |
+
+```verum
+mount core.async.timer.{Debounce, Throttle};
+
+async fn debounced_search() {
+    let mut debouncer = Debounce.new(250.millis());
+    debouncer.trigger();
+    debouncer.settled().await;
+}
+
+async fn rate_limited_poll() {
+    let mut limiter = Throttle.new(100.millis());
+    limiter.acquire().await;   // 最初の呼び出しでは即座に実行
+    limiter.acquire().await;   // 前回の呼び出しから 100 ms 経過するまで待機
+}
+```
+
+### インターバル型の比較 {#interval-types-comparison}
+
+`core.async` には異なる実行モデルに対応した 4 種類のインターバル型が存在します。ブロッキングループ、非同期の `.tick().await`、または合成可能な `Stream` のいずれを望むかに応じて使い分けてください。
+
+| 型 / ファクトリ | モジュール | API 形状 | 振る舞い |
+|---|---|---|---|
+| `Interval` | `core.async.interval` | ブロッキング `tick(&mut self) -> Int` | `Time.sleep` を介して**呼び出し元スレッド**をスリープさせます。経過した周期数（通常は `1`、ティックがスキップされた場合は `> 1`）を返し、ドリフトなしで追いつきます。 |
+| `AsyncInterval`（`interval(period: Duration)`、`interval_ms(ms: Int)`） | `core.async.interval` | `Stream<Item = ()>` | `period` ごとに `()` を生成するノンブロッキングストリーム（負の周期は `0` にクランプ）。`StreamExt` コンビネータと合成可能です。 |
+| `TimerInterval` | `core.async.timer` | 非同期 `tick(&mut self).await -> Instant` | `sleep_until` を使用して各ティックの予定された単調 `Instant` を返す非同期メソッドです。コンストラクタ: `TimerInterval.new(period)` および `TimerInterval.immediate(period)`。 |
+| `StreamInterval`（`interval(period_ms: Int)`） | `core.async.stream` | `Stream<Item = ()>` | `poll_next` が現在即座に `Poll.Ready(Maybe.Some(()))` を返す軽量な整数ミリ秒ストリームのプレースホルダーです。実際の時間指定ペーシングには `core.async.interval.interval(Duration)` または `TimerInterval` を使用してください。 |
+
+### 周期的インターバル（`core.async.interval`） {#periodic-intervals-core-async-interval}
+
+```verum
+mount core.async.interval.{Interval, AsyncInterval, interval, interval_ms};
+mount core.async.timer.TimerInterval;
+
+// 1. ブロッキングスレッドティッカー（経過したティック数を返す）
+fn blocking_heartbeat() {
+    let mut ticker = Interval.new(500.millis());
+    let elapsed_ticks = ticker.tick();
+    if elapsed_ticks > 1 {
+        print(f"missed {elapsed_ticks - 1} tick(s)");
+    }
+}
+
+// 2. 非同期メソッドティッカー（予定された Instant を返す）
+async fn async_heartbeat() {
+    let mut ticker = TimerInterval.new(500.millis());
+    loop {
+        let _tick_at = ticker.tick().await;
+        update_ui();
+    }
+}
+
+// 3. ストリームベースのティッカー（StreamExt と合成可能）
+async fn five_ticks() {
+    interval(100.millis())
+        .take(5)
+        .for_each(|_| { print("tick"); })
+        .await;
+}
+```
+
+| 型 | コンストラクタとメソッド |
+|---|---|
+| `Interval` | `Interval.new(period: Duration)`、`Interval.immediate(period: Duration)`、`tick(&mut self) -> Int`、`period(&self) -> Duration`、`reset(&mut self)` |
+| `AsyncInterval` | `AsyncInterval.new(period: Duration)`、`interval(period: Duration) -> AsyncInterval`、`interval_ms(ms: Int) -> AsyncInterval`、`reset(&mut self)`、`Stream<Item = ()>` |
 
 ---
 
@@ -992,16 +1091,24 @@ async_sleep_ms(ms) / async_sleep_ns(ns)     // core.intrinsics.runtime.async_ops
 ## `Waker` と `Context` {#waker-and-context}
 
 ```verum
-type Waker is { ... };
-type Context<'a> is { waker: &'a Waker };
-type RawWaker     is { ... };
-type RawWakerVTable is { ... };
+public type affine Waker is { raw: RawWaker };
+public type Context is { waker: &Waker };
+public type RawWaker is { data: &unsafe Byte, vtable: RawWakerVTable };
+public type RawWakerVTable is {
+    clone: fn(&unsafe Byte) -> RawWaker,
+    wake: fn(&unsafe Byte),
+    wake_by_ref: fn(&unsafe Byte),
+    drop: fn(&unsafe Byte),
+};
 
 noop_waker() -> Waker
-Context.from_waker(&waker) -> Context<'a>
+noop_context() -> Context
+Context.from_waker(waker: &Waker) -> Context
+cx.waker() -> &Waker
 
 waker.wake()         // 消費し、タスクをエンキュー
 waker.wake_by_ref()  // 消費せずにエンキュー
+waker.will_wake(&other) -> Bool
 waker.clone()
 ```
 
@@ -1050,6 +1157,8 @@ async fn main() {
 
 ```verum
 mount core.async.backoff.{Backoff, BackoffStrategy};
+mount core.async.timer.sleep;
+mount core.time.Duration;
 
 let mut bo = Backoff.exponential_full_jitter(
     Duration.from_millis(100),
@@ -1058,10 +1167,10 @@ let mut bo = Backoff.exponential_full_jitter(
 
 loop {
     match try_operation() {
-        Ok(r)    => return r,
-        Err(_)   => match bo.next_delay() {
-            Some(d) => async_sleep(d).await,
-            None    => return Err(MaxAttemptsReached),
+        Result.Ok(r)  => return Result.Ok(r),
+        Result.Err(_) => match bo.next_delay() {
+            Maybe.Some(d) => sleep(d).await,
+            Maybe.None    => return Result.Err(MaxAttemptsReached),
         },
     }
 }
@@ -1077,6 +1186,93 @@ loop {
 | `FibonacciFullJitter` | `base × F(n+1)` にジッター適用 | より緩やかな増加 |
 
 マイクロ秒単位のオーバーフロー保護付き整数演算を行います。`base × 2^attempt` が UInt64 をオーバーフローする値に達すると、生の値は `cap_us` で飽和します。極端に大きな `max_attempts` 値でもラップアラウンドせず、設定された上限で頭打ちになります。
+
+---
+
+## 非同期 I/O プロトコル（`core.async.io_protocols`） {#async-i-o-protocols-core-async-ioprotocols}
+
+ポーリングベースの非同期 I/O プロトコルおよび所有権付きワンショット Future アダプタです（`core.io.protocols` から `IoResult`、`IoErrorKind`、および `StreamError` を再エクスポートします）。
+
+```verum
+public type AsyncRead is protocol {
+    fn poll_read(&mut self, cx: &mut Context, buf: &mut List<Byte>) -> Poll<IoResult<Int>>;
+};
+
+public type AsyncWrite is protocol {
+    fn poll_write(&mut self, cx: &mut Context, buf: List<Byte>) -> Poll<IoResult<Int>>;
+    fn poll_flush(&mut self, cx: &mut Context) -> Poll<IoResult<()>>;
+    fn poll_shutdown(&mut self, cx: &mut Context) -> Poll<IoResult<()>>;
+};
+
+public type AsyncBufRead is protocol {
+    fn poll_fill_buf(&mut self, cx: &mut Context) -> Poll<IoResult<List<Byte>>>;
+    fn consume(&mut self, amt: Int);
+};
+```
+
+| アダプタ / ファクトリ | シグネチャ | 振る舞い |
+|---|---|---|
+| `ReadFuture<R>` / `read_async` | `fn read_async<R: AsyncRead>(reader: R, buf: List<Byte>) -> ReadFuture<R>` | `Future<Output = IoResult<Int>>`。`reader.poll_read(cx, &mut self.buf)` をポーリングします。 |
+| `WriteFuture<W>` / `write_async` | `fn write_async<W: AsyncWrite>(writer: W, buf: List<Byte>) -> WriteFuture<W>` | `Future<Output = IoResult<Int>>`。全バイトが書き込まれるまで部分書き込みを跨いでループし、空でない入力に対するゼロバイト書き込みでは `WriteZero` を、範囲外のバイト数では `InvalidData` を報告します。 |
+| `FlushFuture<W>` / `flush_async` | `fn flush_async<W: AsyncWrite>(writer: W) -> FlushFuture<W>` | `Future<Output = IoResult<()>>`。`writer.poll_flush(cx)` をポーリングします。 |
+
+同期版の `Read` / `Write` / `Seek` / `BufRead` プロトコルおよび具象ファイル／ストリームラッパーについては [`core.io`](/ja/docs/stdlib/io) を参照してください。
+
+---
+
+## 非同期パニック境界（`core.async.panic_fence`） {#async-panic-boundary-core-async-panicfence}
+
+`PanicFence<F>` は明示的な `Future` をラップし、`F.poll` 中に発生したパニックを捕捉してエグゼキュータタスクを暗黙のうちに巻き戻す代わりに `Result.Err(IntrinsicPanicInfo)` に変換します。
+
+```verum
+mount core.async.panic_fence.{PanicFence, panic_safe};
+mount core.intrinsics.control.IntrinsicPanicInfo;
+
+public type PanicFence<F: Future> is {
+    inner: F,
+    complete: Bool,
+};
+
+public fn panic_safe<F: Future>(future: F) -> PanicFence<F>;
+// implement<F: Future> Future for PanicFence<F> {
+//     type Output = Result<F.Output, IntrinsicPanicInfo>;
+// }
+```
+
+- **pending 中は再試行可能:** `Poll.Pending` は完了フラグをリセットするため、後続のポーリングは通常通り内部の Future を駆動します。
+- **ワンショット完了:** `Poll.Ready(Result.Ok(value))` と捕捉されたパニック（`Poll.Ready(Result.Err(info))`）のいずれもフェンスを完了させます。完了後に再度ポーリングすると `"PanicFence polled after completion"` でパニックします。
+- **インプレース所有権:** フェンス自身がドロップされるまで `inner` を生かし続けるため、ready 値は `inner` や呼び出し元のコンテキストから借用できます。
+- **明示的な `Future` 境界:** 明示的な `Future` 値を渡してください。通常の先行（eager）`async fn` 呼び出しは呼び出し時点で実行されるため、呼び出し側の境界が必要です。`panic_safe` はエグゼキュータ基盤全体を一律にラップするのではなく、リクエスト単位またはコネクション単位のハンドラ境界に使用してください。
+
+---
+
+## ランタイム診断（`core.async.diagnostics`） {#runtime-diagnostics-core-async-diagnostics}
+
+変更サーフェスや継続のエスケープを持たない、非同期タスク状態の読み取り専用イントロスペクションスナップショットです（`core.mem.diagnostics` および `core.diagnostics` と対をなします）。
+
+### `TaskLifecycleState` {#tasklifecyclestate}
+
+`Display`（小文字の `"pending"`..`"failed"`）、`Debug`、`PartialEq`、および `Eq` を実装します。
+
+| バリアント | 終端状態か | 意味 |
+|---|---|---|
+| `Pending` | いいえ | スポーン済みだが未ポーリング。 |
+| `Running` | いいえ | エグゼキュータ上で現在実行中。 |
+| `Parked` | いいえ | `Poll.Pending` を返却し、`Waker` で待機中。 |
+| `Completed` | はい | 値を返して正常に終了。 |
+| `Cancelled` | はい | 値を生成する前に明示的にキャンセル済み。 |
+| `Failed` | はい | 実行中にパニック（メッセージは `last_error` に格納）。 |
+
+### `TaskInfo` {#taskinfo}
+
+`Display`（1 行のログサマリー）および `Debug`（複数行の事後分析ダンプ）を実装します。
+
+| メンバー | シグネチャ / 型 | 説明 |
+|---|---|---|
+| `TaskInfo.new` | `fn new(id: TaskId, state: TaskLifecycleState, name: Text, poll_count: Int, last_error: Text) -> TaskInfo` | タスクスナップショットを構築します。 |
+| `id` | `fn id(&self) -> &TaskId` | 安定したタスク識別子。 |
+| `is_terminal` | `fn is_terminal(&self) -> Bool` | `Completed`、`Cancelled`、または `Failed` のとき `true`。 |
+| `format_panic_context` | `fn format_panic_context(&self) -> Text` | `id`、`state`、`name`、`poll_count`、および任意の `last_error` を含む 2 スペースインデントのパニックコンテキストブロックを返します。 |
 
 ---
 

@@ -2,13 +2,16 @@
 title: "core.database.postgres — драйвер PostgreSQL на чистом Verum"
 description: "Реализация сетевого протокола PostgreSQL v3 на чистом Verum — без libpq и без FFI-прослоек. Аффинные транзакции, отмена запросов, LISTEN/NOTIFY, потоковый COPY, аутентификация SCRAM-SHA-256, расширенный протокол с кэшем подготовленных запросов."
 status: partial
+status_detail: "Кольцо 5 (domain). SCRAM-SHA-256 имеет регрессионное покрытие в core-tests/database/postgres/auth/scram; наборы для сетевого протокола, пула, репликации и миграций остаются неподтверждёнными в инвентаре соответствия, а открытые (plaintext) запросы и аутентификация в интерпретаторе проверены отдельно."
 locale: "ru"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "af167eee0b6ad1c3"
+canonicalSha256: "c127e068e7340115"
 slug: "/ru/docs/stdlib/database-postgres"
 ---
 
 # `core.database.postgres` — драйвер PostgreSQL на чистом Verum {#core-database-postgres-pure-verum-postgresql-driver}
+
+**Кольцо 5 (`domain`) — драйвер сетевого протокола PostgreSQL v3 на чистом Verum**
 
 `core.database.postgres` — кодовое имя **spindle (postgres backend)** —
 представляет собой реализацию сетевого протокола PostgreSQL v3 на чистом
@@ -367,9 +370,9 @@ SQLSTATE `26000` (`invalid_sql_statement_name`), `query_cached` повторно
 
 ## Двоичные кодеки типов {#binary-type-codecs}
 
-`core.database.postgres.codec` содержит сетевые двоичные кодеки для
-каждого встроенного скалярного типа PostgreSQL, а также массивов и
-составных типов. Кодек разделяет пути кодирования и декодирования, чтобы
+`core.database.postgres.wire.codec` содержит сетевые двоичные кодеки для
+встроенных скалярных типов, массивов, диапазонов и составных типов
+PostgreSQL. Кодек разделяет пути кодирования и декодирования, чтобы
 привязка параметров (значение Verum → байты PG) и декодирование строк
 (байты PG → значение Verum) могли развиваться независимо для каждого типа.
 
@@ -496,43 +499,53 @@ fn is_title_match(hit: &PgTsPosition) -> Bool {
 строки и переданное описание. Индекс меньше нуля или за пределами
 последнего столбца возвращает `DbError.Adapter` с кодом `TYPED_ROW_DECODE`.
 
-## Фасад типизированной строки — `core.database.postgres.row.Row` {#typed-row-façade-core-database-postgres-row-row}
+## Фасад типизированной строки — `PgRow` (реэкспортируется как `core.database.postgres.Row`) {#typed-row-façade-pgrow-re-exported-as-core-database-postgres-row}
 
-`Row` — это представление с индексацией по имени столбца поверх пары
-сетевого уровня `(RowDescription, List<WireValue>)`, возвращаемой
-методами `PgConnection.simple_query` / `execute_prepared_typed`. Восемь
+`PgRow` (определённый в `core.database.postgres.row` и реэкспортируемый из
+зонтичного модуля как `core.database.postgres.Row`) — это представление с
+индексацией по имени столбца поверх пары сетевого уровня
+`(RowDescription, List<WireValue>)`, возвращаемой методами
+`PgConnection.simple_query` и `execute_prepared_typed`. Одиннадцать
 типизированных геттеров покрывают зарегистрированные семейства скалярных
-и массивных типов Postgres с проверкой OID, строгой дисциплиной `NULL` и
-поддержкой сетевых форматов TEXT + BINARY на каждом пути.
+типов и текстовых массивов PostgreSQL с проверкой OID, строгой дисциплиной
+`NULL` и поддержкой сетевых форматов TEXT + BINARY на каждом пути.
 
 ```verum
-mount core.database.postgres.row.PgRow;
+mount core.database.postgres.{Row};
+// Эквивалентный путь определения: mount core.database.postgres.row.PgRow;
 
 let guard = pool.acquire().await?;
 let row_result = guard.query_one(
-    &"SELECT id, name, active, created_at FROM users WHERE id = $1".into(),
+    &"SELECT id, name, active, verified, payload, created_at FROM users WHERE id = $1",
     [Maybe.Some(TvInt4(42))],
 ).await;
 guard.release().await;
-let row: PgRow = row_result?;
+let row: Row = row_result?;
 
-let id:         Int          = row.get_int("id")?;
-let name:       Text         = row.get_text("name")?;
-let active:     Bool         = row.get_bool("active")?;
-let nickname:   Maybe<Text>  = row.get_text_opt("nickname")?;  // допускающий NULL столбец
-let created_at: Rfc3339Time  = row.get_timestamp("created_at")?;
+let id:         Int               = row.get_int("id")?;
+let name:       Text              = row.get_text("name")?;
+let active:     Bool              = row.get_bool("active")?;
+let verified:   Maybe<Bool>       = row.get_bool_opt("verified")?;    // допускающий NULL BOOL
+let nickname:   Maybe<Text>       = row.get_text_opt("nickname")?;    // допускающий NULL TEXT
+let payload:    Maybe<List<Byte>> = row.get_bytes_opt("payload")?;    // допускающий NULL BYTEA
+let created_at: Rfc3339Time       = row.get_timestamp("created_at")?;
 ```
 
-Покрытие геттеров:
+Все одиннадцать типизированных геттеров:
 
-| Метод | Семейство OID | Сетевые форматы | Обработка NULL |
-|---|---|---|---|
-| `get_text` / `get_text_opt` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY сходятся) | `_opt` возвращает `Result.Ok(Maybe.None)` |
-| `get_bool` | `BOOL` | `t`/`f` (TEXT) или `0x00`/`0x01` (BINARY) | ошибка |
-| `get_int` / `get_int_opt` | `INT2`, `INT4`, `INT8` | `parse_int` (TEXT) или знакорасширяющий big-endian (BINARY) | `_opt` возвращает `Result.Ok(Maybe.None)` |
-| `get_bytes` | `BYTEA` | `\x<hex>` согласно `bytea_output=hex` (TEXT) или сырые байты (BINARY) | ошибка |
-| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`, `TIMESTAMPTZ` | postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt` возвращает `Result.Ok(Maybe.None)` |
-| `get_text_array` | `_text` (1009), `_varchar` (1015), `_bpchar` (1014) | литерал `{a,b,"c"}` (TEXT) или одномерный массив (BINARY). Пустой двоичный массив может иметь ноль измерений. | Элементы SQL `NULL` дают `""`. Элемент в кавычках `"NULL"` сохраняет свой текст. |
+| Метод | Возвращаемый тип | Семейство OID | Сетевые форматы | Обработка NULL |
+|---|---|---|---|---|
+| `get_text` | `Result<Text, DbError>` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY сходятся) | `DbError.DecodeFailed` |
+| `get_text_opt` | `Result<Maybe<Text>, DbError>` | `TEXT`, `VARCHAR`, `BPCHAR` | UTF-8 (TEXT + BINARY сходятся) | `Result.Ok(Maybe.None)` |
+| `get_bool` | `Result<Bool, DbError>` | `BOOL` | `t`/`f` (TEXT) или `0x00`/`0x01` (BINARY) | `DbError.DecodeFailed` |
+| `get_bool_opt` | `Result<Maybe<Bool>, DbError>` | `BOOL` | `t`/`f` (TEXT) или `0x00`/`0x01` (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_int` | `Result<Int, DbError>` | `INT2`, `INT4`, `INT8` | Десятичный текст (TEXT) или знакорасширяющий big-endian (BINARY) | `DbError.DecodeFailed` |
+| `get_int_opt` | `Result<Maybe<Int>, DbError>` | `INT2`, `INT4`, `INT8` | Десятичный текст (TEXT) или знакорасширяющий big-endian (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_bytes` | `Result<List<Byte>, DbError>` | `BYTEA` | `\x<hex>` согласно `bytea_output=hex` (TEXT) или сырые байты (BINARY) | `DbError.DecodeFailed` |
+| `get_bytes_opt` | `Result<Maybe<List<Byte>>, DbError>` | `BYTEA` | `\x<hex>` согласно `bytea_output=hex` (TEXT) или сырые байты (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_timestamp` | `Result<Rfc3339Time, DbError>` | `TIMESTAMP`, `TIMESTAMPTZ` | Нормализованный текст PostgreSQL или int64 мкс с эпохи PG (BINARY) | `DbError.DecodeFailed` |
+| `get_timestamp_opt` | `Result<Maybe<Rfc3339Time>, DbError>` | `TIMESTAMP`, `TIMESTAMPTZ` | Нормализованный текст PostgreSQL или int64 мкс с эпохи PG (BINARY) | `Result.Ok(Maybe.None)` |
+| `get_text_array` | `Result<List<Text>, DbError>` | `_text` (1009), `_varchar` (1015), `_bpchar` (1014) | литерал `{a,b,"c"}` (TEXT) или одномерный двоичный массив (пустой массив может иметь 0 измерений) | `DbError.DecodeFailed` при NULL столбца; элементы NULL сворачиваются в `""`, а `"NULL"` в кавычках сохраняет свой текст |
 
 Кроме того, интроспекция: `column_count()`, `column_index(name) -> Maybe<Int>`,
 `is_null(name) -> Bool`, `PgRow.new(description, values)` для подключения

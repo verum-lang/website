@@ -4,8 +4,10 @@ title: Recettes de mise en page
 description: Motifs de mise en page courants résolus avec TermLayout, FlexLayout et GridLayout.
 locale: "fr"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "d3ad7c06087765f5"
+canonicalSha256: "8259931366f80c6f"
 slug: "/fr/docs/stdlib/term/guides/layout-guide"
+status: unverified
+status_detail: "Guide des recettes de mise en page de core.term.layout ; core-tests/term/layout/constraint dispose d'une couverture partielle tandis que les suites rect, flex et grid restent non vérifiées."
 ---
 
 # Recettes de mise en page {#layout-recipes}

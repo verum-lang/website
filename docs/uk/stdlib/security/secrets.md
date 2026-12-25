@@ -2,13 +2,17 @@
 sidebar_position: 11
 title: "secrets — сховища секретів Vault / хмарні сервіси"
 description: "Уніфікований протокол SecretStore із бекендами AWS Secrets Manager, GCP Secret Manager і HashiCorp Vault."
+status: unverified
+status_detail: "Рівень 5.5 (інтеграційний клієнт); спільний AwsCredentials міститься в core.security.aws_credentials (Рівень 5). Набір core-tests/security/secrets/core_protocol залишається неперевіреним в інвентарі, а клієнти Vault/AWS/GCP потребують асинхронного мережевого доступу до живого або локального ендпоінта."
 locale: "uk"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "b16d3e203aabd78f"
+canonicalSha256: "d502a8f5a696bcd1"
 slug: "/uk/docs/stdlib/security/secrets"
 ---
 
 # `core.security.secrets` — сховища секретів {#core-security-secrets-secret-stores}
+
+**Рівень 5.5 (`integration-client`) — уніфікований протокол `SecretStore` із клієнтами Vault, AWS і GCP на чистому Verum**
 
 :::note{title="HTTPS-транспорт на чистому Verum і конфігурація"}
 
@@ -363,9 +367,12 @@ async fn load_prod_credentials() -> Result<Secret, SecretError> {
 - `Chain([Environment, InstanceMetadata])` — поширений патерн:
   використовуйте змінні середовища локально, роль інстанса в продакшні —
   той самий код.
-- Міжакаунтний доступ через `assume_role` — майбутнє вдосконалення;
-  сьогодні налаштовуйте клієнт з обліковими даними, що вже належать
-  цільовому акаунту.
+- `AwsCredentials` визначено в `core.security.aws_credentials` (Рівень 5,
+  спільний із підписуванням S3 SigV4) і реекспортовано модулями
+  `core.security.secrets.aws` та `core.security.secrets`.
+- Міжакаунтне перемикання ролей (`AssumeRole`) не включено;
+  налаштовуйте клієнт з обліковими даними, уже обмеженими цільовим
+  акаунтом.
 
 ---
 
@@ -521,10 +528,11 @@ implement Drop for Secret {
 
 ### Бекенди для розробки та тестування {#dev-test-backends}
 
-Локальна імітація `InMemorySecretStore` для тестів є майбутнім
-вдосконаленням. Сьогодні тести або запускаються проти локального dev-сервера
-Vault (`vault server -dev`), або підставляють макет (mock), що реалізує
-`SecretStore`.
+У `core.security.secrets` не постачається вбудована імітація сховища в пам’яті.
+Для локального тестування спрямуйте клієнти на локальний dev-сервер Vault
+(`vault server -dev`), налаштуйте `AWS_ENDPOINT_URL_SECRETSMANAGER` /
+`GCP_SECRET_MANAGER_ENDPOINT` або надайте визначений у тесті тип,
+що реалізує `SecretStore`.
 
 ---
 

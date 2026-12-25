@@ -4,8 +4,10 @@ title: El patrón Elm
 description: Model / update / view / subscriptions en Verum, con integración asíncrona completa.
 locale: "es"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "076ce13202322195"
+canonicalSha256: "53a9e2a5f7ed3e0a"
 slug: "/es/docs/stdlib/term/concepts/elm-pattern"
+status: unverified
+status_detail: "Guía conceptual sobre la arquitectura Model / Command / Subscription de core.term.app; las suites de conformidad de Capa 6 siguen sin verificar en INVENTORY.md."
 ---
 
 # El patrón Elm en Verum {#the-elm-pattern-in-verum}

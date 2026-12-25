@@ -1,14 +1,24 @@
 ---
 sidebar_position: 4
-title: "kdf — HKDF 密钥派生"
-description: 基于 SHA-256 / SHA-384 / SHA-512 的 HKDF（RFC 5869）——适用于 TLS 1.3、QUIC 和现代协议的标准密钥派生函数。
+title: "kdf — HKDF、PBKDF2 与 Argon2id"
+description: "密钥派生函数 —— HKDF（RFC 5869）、PBKDF2-HMAC（RFC 8018）以及内存困难型 Argon2id（RFC 9106）。"
+status: unverified
+status_detail: "HKDF 和 PBKDF2 位于 Ring 1.5（字节原语层）；Argon2id 位于 Ring 5（领域层）。三者均为纯 Verum 实现，core-tests/security/kdf/* 下对应的测试套件在一致性清单中仍处于未验证（unverified）状态。"
 locale: "zh"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "edf9fcc4cf6f7ff3"
+canonicalSha256: "4ac34da95fe61115"
 slug: "/zh/docs/stdlib/security/kdf"
 ---
 
-# `core.security.kdf` — HKDF 密钥派生 {#core-security-kdf-hkdf-key-derivation}
+# `core.security.kdf` — 密钥派生函数 {#core-security-kdf-key-derivation-functions}
+
+**Ring 1.5（`hkdf`、`pbkdf2`）/ Ring 5（`argon2`）—— 纯 Verum 密钥派生与口令拉伸函数**
+
+| 子模块 | 标准 | Ring 层级 | 输入熵 | 典型用途 |
+|---|---|---|---|---|
+| `core.security.kdf.hkdf` | RFC 5869 | Ring 1.5 | 高熵 IKM（ECDH、CSPRNG、HSM） | TLS 1.3 / QUIC 密钥编排、域分离的子密钥 |
+| `core.security.kdf.pbkdf2` | RFC 8018 §5.2 | Ring 1.5 | 低熵口令 | FIPS 140 口令拉伸、SCRAM-SHA-256、传统 KDF |
+| `core.security.kdf.argon2` | RFC 9106 (v0x13) | Ring 5 | 低熵口令 | 现代内存困难型口令哈希与密钥派生 |
 
 ## 什么是 KDF，为什么需要它？ {#what-is-a-kdf-and-why-do-we-need-one}
 
@@ -161,7 +171,7 @@ fn establish_session(my_sk: &X25519SecretKey, peer_pk: &X25519PublicKey)
     hkdf_sha256(salt, &shared.as_slice(), b"nonce iv",
                 12, &mut nonce_iv)?;
 
-    Ok(SessionKeys { aead: aead_key, mac: mac_key, iv: nonce_iv })
+    Result.Ok(SessionKeys { aead: aead_key, mac: mac_key, iv: nonce_iv })
 }
 ```
 
@@ -184,7 +194,7 @@ fn derive_suite_of_keys(master: &[Byte]) -> Result<SessionKeys, HkdfError> {
     hkdf_expand_sha256(&prk, b"mac", 32, &mut k2)?;
     hkdf_expand_sha256(&prk, b"iv",  16, &mut k3)?;
 
-    Ok(SessionKeys { enc: k1, mac: k2, iv: k3 })
+    Result.Ok(SessionKeys { enc: k1, mac: k2, iv: k3 })
 }
 ```
 
@@ -269,15 +279,13 @@ HKDF-Expand 的开销主要由其链中的 HMAC 调用主导：每 `HashLen` 字
 
 抽检：
 
-```
+```text
 IKM  = 0x0b0b0b0b0b0b0b0b0b0b0b (11 * 0x0b)
 salt = 0x000102030405060708090a0b0c
 info = 0xf0f1f2f3f4f5f6f7f8f9
 L    = 42
 OKM  = 3cb25f25faacd57a90434f64d0362f2a 2d2d0a90cf1a5a4c5db02d56ecc4c5bf 34007208d5b887185865
 ```
-
-VCS 验证用例：`vcs/specs/L1-core/security/hmac_hkdf.vr`（形状检查）以及位于 `L1-core/security/run/` 下的 RFC-5869 驱动运行测试。
 
 ## 安全注意事项 {#security-considerations}
 
@@ -301,43 +309,160 @@ VCS 验证用例：`vcs/specs/L1-core/security/hmac_hkdf.vr`（形状检查）�
 
 4. **将 PRK 作为 IKM 传给第二次 Extract。** 这不是 HKDF 的设计用法。正确的做法是提取一次、扩展多次。
 
+## `pbkdf2` — 基于口令的 KDF（RFC 8018 §5.2） {#pbkdf2-password-based-kdf-rfc-8018-5-2}
+
+`core.security.kdf.pbkdf2`（Ring 1.5）实现了面向低熵口令以及 FIPS 140 / SCRAM 互操作性的基于迭代的密钥拉伸，覆盖全部三种 SHA-2 HMAC 位宽。
+
+```verum
+mount core.security.kdf.pbkdf2.{
+    MAX_PBKDF2_ITERATIONS, Pbkdf2Error,
+    pbkdf2_hmac_sha256, pbkdf2_hmac_sha384, pbkdf2_hmac_sha512,
+};
+
+public const MAX_PBKDF2_ITERATIONS: UInt32 = 10_000_000_u32;
+
+public type Pbkdf2Error is
+      OutputTooLong
+    | BadIterations
+    | BadOutputLength;
+
+public fn pbkdf2_hmac_sha256(
+    password: &[Byte], salt: &[Byte], iterations: UInt32, out_len: Int,
+) -> Result<List<Byte>, Pbkdf2Error>;
+
+public fn pbkdf2_hmac_sha384(
+    password: &[Byte], salt: &[Byte], iterations: UInt32, out_len: Int,
+) -> Result<List<Byte>, Pbkdf2Error>;
+
+public fn pbkdf2_hmac_sha512(
+    password: &[Byte], salt: &[Byte], iterations: UInt32, out_len: Int,
+) -> Result<List<Byte>, Pbkdf2Error>;
+```
+
+| 约束 | 取值 | 违例错误 |
+|---|---|---|
+| `out_len` | `1..=1_048_576`（1 MiB 上限） | `Pbkdf2Error.BadOutputLength` |
+| `iterations` | `1..=MAX_PBKDF2_ITERATIONS`（`10_000_000_u32`） | `Pbkdf2Error.BadIterations` |
+
+`pbkdf2_hmac_sha256` 在内部使用 `PreparedHmacSha256`，因此口令的内外两层 HMAC 填充只需在每次派生时吸收一次，而不必在每次迭代中重复吸收。
+
+```verum
+mount core.security.kdf.pbkdf2.{pbkdf2_hmac_sha256, Pbkdf2Error};
+
+fn derive_fips_key(password: &[Byte], salt: &[Byte]) -> Result<List<Byte>, Pbkdf2Error> {
+    // NIST SP 800-63B 建议 HMAC-SHA-256 至少使用 600,000 次迭代
+    pbkdf2_hmac_sha256(password, salt, 600_000_u32, 32)
+}
+```
+
+对于具有强制最小迭代次数下限（`MIN_PBKDF2_ITERATIONS = 100_000`）和恒定时间验证的 PHC 格式密码存储，请参阅 [`core.security.password_hash`](/zh/docs/stdlib/security/auth-primitives#passwordhash-phc-modular-format)。
+
+---
+
+## `argon2` — Argon2id 内存困难型 KDF（RFC 9106） {#argon2-argon2id-memory-hard-kdf-rfc-9106}
+
+`core.security.kdf.argon2`（Ring 5）实现了纯 Verum 的 RFC 9106 Argon2id（版本 `0x13`），底层基于 RFC 7693 BLAKE2b、可变长 `H'`、BlaMka `G`/`P` 压缩以及数据无关与数据相关混合块索引。它同时提供：
+
+- **`Argon2idHasher`** —— 符合 OWASP 基线要求的口令哈希器，实现 `PasswordHasher`（同时由 `core.security.password_hash` 重新导出），生成并验证标准 PHC 字符串（`$argon2id$v=19$m=<m>,t=<t>,p=<p>$<salt_b64u>$<tag_b64u>`）。
+- **`derive_raw`** —— 直接遵循 RFC 9106 的密钥派生函数，支持可选的 `secret`（pepper）与 `associated_data` 输入。
+
+### 常量与命名配置文件 {#constants-and-named-profiles}
+
+| 常量 / 配置文件 | 取值 | 说明 |
+|---|---|---|
+| `ARGON2_VERSION` | `0x13` (19) | 冻结的 RFC 9106 版本号 |
+| `ARGON2_MIN_SALT_BYTES` / `ARGON2_MAX_SALT_BYTES` | `16` / `256` | 默认口令哈希盐长为 16 字节（`derive_raw` 接受 `8..=256`） |
+| `ARGON2_MIN_TAG_BYTES` / `ARGON2_MAX_TAG_BYTES` | `16` / `64` | 默认哈希器标签长为 32 字节（`derive_raw` 接受 `4..=64`） |
+| `ARGON2_OWASP_MIN_MEMORY_KIB` / `ARGON2_MAX_MEMORY_KIB` | `12_288` (12 MiB) / `4_194_304` (4 GiB) | 由 `validate_params` 和 `Argon2idHasher` 强制执行 |
+| `ARGON2_OWASP_MIN_TIME` / `ARGON2_MAX_TIME` | `2` / `2_147_483_647` | 由 `validate_params` 和 `Argon2idHasher` 强制执行 |
+| `ARGON2_MIN_PARALLELISM` / `ARGON2_MAX_PARALLELISM` | `1` / `64` | 与 `memory_kib >= 8 * parallelism` 一并强制校验 |
+| `Argon2idProfile.Sensitive` | `m = 19_456` KiB, `t = 2`, `p = 1` | OWASP 敏感场景默认值（`Argon2idHasher.owasp_sensitive()`） |
+| `Argon2idProfile.Interactive` | `m = 65_536` KiB, `t = 3`, `p = 4` | 交互式登录配置文件 |
+| `Argon2idProfile.Paranoid` | `m = 262_144` KiB, `t = 8`, `p = 1` | 高安全离线密钥保护 |
+| `Argon2idProfile.Custom { memory_kib, iterations, parallelism }` | 操作方指定 | 直接构造或通过 `Argon2idProfile.custom(m, t, p)` 构造 |
+
+### API 接口 {#api-surface}
+
+```verum
+mount core.security.kdf.argon2.{
+    ARGON2_VERSION,
+    ARGON2_MIN_SALT_BYTES, ARGON2_MAX_SALT_BYTES,
+    ARGON2_MIN_TAG_BYTES, ARGON2_MAX_TAG_BYTES,
+    ARGON2_OWASP_MIN_MEMORY_KIB, ARGON2_MAX_MEMORY_KIB,
+    ARGON2_OWASP_MIN_TIME, ARGON2_MAX_TIME,
+    ARGON2_MIN_PARALLELISM, ARGON2_MAX_PARALLELISM,
+    Argon2idProfile, Argon2idParams, Argon2idHasher,
+    params_from_profile, validate_params, derive_raw,
+};
+mount core.security.password_hash.{PasswordHasher, PasswordHashError};
+
+public type Argon2idParams is {
+    public memory_kib:  Int,
+    public iterations:  Int,
+    public parallelism: Int,
+};
+
+public fn params_from_profile(profile: &Argon2idProfile) -> Argon2idParams;
+public fn validate_params(p: &Argon2idParams) -> Result<(), PasswordHashError>;
+
+public fn derive_raw(
+    password:        &[Byte],
+    salt:            &[Byte],
+    secret:          &[Byte],
+    associated_data: &[Byte],
+    params:          &Argon2idParams,
+    tag_len:         Int,
+) -> Result<List<Byte>, PasswordHashError>;
+```
+
+### 快速示例 —— PHC 口令哈希与原始密钥派生 {#quick-examples-phc-password-hashing-and-raw-key-derivation}
+
+```verum
+mount core.security.kdf.argon2.{
+    Argon2idHasher, Argon2idProfile, Argon2idParams, derive_raw,
+};
+mount core.security.password_hash.{PasswordHasher, PasswordHashError};
+
+fn hash_and_verify_password(password: &[Byte]) -> Result<Bool, PasswordHashError> {
+    // OWASP Sensitive 默认值：19 MiB，2 次迭代，1 条通道，16 字节 CSPRNG 盐，32 字节标签
+    let hasher = Argon2idHasher.owasp_sensitive();
+    let phc: Text = hasher.hash(password)?;
+    hasher.verify(password, &phc)
+}
+
+fn derive_vault_key(
+    passphrase: &[Byte],
+    salt: &[Byte],
+    pepper: &[Byte],
+) -> Result<List<Byte>, PasswordHashError> {
+    let params = Argon2idParams.new(65_536, 3, 4);
+    derive_raw(passphrase, salt, pepper, b"vault-v1", &params, 32)
+}
+```
+
+`derive_raw` 强制执行 RFC 9106 §3 规范边界（`m >= 8 * p`、`t >= 1`、`1 <= p <= 64`、`8 <= salt.len() <= 256`、`4 <= tag_len <= 64`），使 RFC 9106 测试向量与自定义 KDF 调用方能够直接工作；对于用户口令存储，请始终优先使用 `Argon2idHasher`，它在 `hash` 与 `verify` 阶段均强制执行更高的 OWASP 内存与迭代次数下限。
+
 ## 文件布局 {#file-layout}
 
 | 文件 | 职责 |
 |---|---|
-| `core/security/kdf/hkdf.vr` | HKDF-SHA-{256, 384, 512} |
+| `core/security/kdf/hkdf.vr` | HKDF-SHA-{256, 384, 512}（RFC 5869，Ring 1.5） |
+| `core/security/kdf/pbkdf2.vr` | PBKDF2-HMAC-SHA-{256, 384, 512}（RFC 8018，Ring 1.5） |
+| `core/security/kdf/argon2.vr` | 纯 Verum Argon2id + BLAKE2b（RFC 9106，Ring 5） |
 
 ## 相关模块 {#related-modules}
 
-- [`core.mac.hmac`](/zh/docs/stdlib/mac) — 底层 PRF。
-- [`core.hash.crypto`](/zh/docs/stdlib/hash) — HMAC 所基于的哈希函数。
+- [`core.mac.hmac`](/zh/docs/stdlib/mac) — HKDF 与 PBKDF2 的底层 PRF。
+- [`core.hash.crypto`](/zh/docs/stdlib/hash) — 底层的 SHA-2 哈希函数。
+- [`core.security.password_hash`](/zh/docs/stdlib/security/auth-primitives#passwordhash-phc-modular-format) — `PasswordHasher` 协议与 PHC 模块化格式封装。
 - [`core.net.tls`](/zh/docs/stdlib/net/tls/) — 在 TLS 1.3 密钥编排中使用 HKDF。
-
-## `pbkdf2` — 基于口令的 KDF（RFC 8018 §5.2） {#pbkdf2-password-based-kdf-rfc-8018-5-2}
-
-HKDF 是面向已有高熵密钥（如 DH 派生的共享密钥）的输入密钥材料扩展器；而 PBKDF2 是面向**低熵输入**（即用户口令）的基于迭代的密钥扩展器。
-
-```verum
-mount core.security.kdf.pbkdf2.{
-    pbkdf2_hmac_sha256, pbkdf2_hmac_sha384, pbkdf2_hmac_sha512,
-};
-
-let derived = pbkdf2_hmac_sha256(
-    password_bytes, salt_bytes,
-    600_000_u32,    // NIST SP 800-63B 2024 基线
-    32,             // 输出字节数
-)?;
-```
-
-输出长度上限为 1 MiB；零迭代输入会被拒绝。提供三种与现有 HMAC 家族匹配的 PRF 位宽——请选择与你下游密钥长度相匹配的位宽。
-
-对于具有 PHC 模块化格式字符串、迭代次数下限和恒定时间验证的高层**密码哈希协议**，请参阅 [`password_hash`](/zh/docs/stdlib/security/auth-primitives#passwordhash-phc-modular-format)。
 
 ## 参考资料 {#references}
 
 - [RFC 5869 — HMAC-based Key Derivation Function (HKDF)](https://datatracker.ietf.org/doc/html/rfc5869)
 - [RFC 8018 §5.2 — PBKDF2](https://datatracker.ietf.org/doc/html/rfc8018#section-5.2)
+- [RFC 9106 — Argon2 Memory-Hard Function](https://www.rfc-editor.org/rfc/rfc9106.html)
 - [NIST SP 800-56C Rev.2](https://doi.org/10.6028/NIST.SP.800-56Cr2) — 密钥材料派生规范
-- [NIST SP 800-63B §5.1.1.2](https://pages.nist.gov/800-63-3/sp800-63b.html#memsecretver) — 口令验证器迭代次数指南（2024 年修订版建议 SHA-256 至少 60 万次）。
+- [NIST SP 800-63B §5.1.1.2](https://pages.nist.gov/800-63-3/sp800-63b.html#memsecretver) — 口令验证器迭代次数指南
 - Krawczyk, "Cryptographic Extraction and Key Derivation" (2010) — HKDF 安全性证明。
 - [RFC 8446 §7.1](https://datatracker.ietf.org/doc/html/rfc8446#section-7.1) — TLS 1.3 `HKDF-Expand-Label`。

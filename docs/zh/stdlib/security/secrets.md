@@ -2,13 +2,17 @@
 sidebar_position: 11
 title: "secrets — Vault / 云密钥存储"
 description: "统一的 SecretStore 协议，支持 AWS Secrets Manager、GCP Secret Manager 和 HashiCorp Vault 后端。"
+status: unverified
+status_detail: "Ring 5.5（集成客户端层）；共享的 AwsCredentials 位于 core.security.aws_credentials（Ring 5）。core-tests/security/secrets/core_protocol 在一致性清单中仍处于未验证（unverified）状态，且 Vault/AWS/GCP 客户端需要异步网络访问实时或本地端点。"
 locale: "zh"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "b16d3e203aabd78f"
+canonicalSha256: "d502a8f5a696bcd1"
 slug: "/zh/docs/stdlib/security/secrets"
 ---
 
 # `core.security.secrets` — 密钥存储 {#core-security-secrets-secret-stores}
+
+**Ring 5.5（`integration-client`）—— 统一的 `SecretStore` 协议与纯 Verum Vault、AWS 和 GCP 客户端**
 
 :::note{title="纯 Verum HTTPS 传输与配置"}
 
@@ -318,7 +322,8 @@ async fn load_prod_credentials() -> Result<Secret, SecretError> {
 - EC2 强制使用 **IMDSv2** —— v1 已弃用且没有会话令牌。`InstanceMetadata` 提供程序使用 v2。
 - **IRSA** 是 EKS Pod 通过投射的 SA 令牌扮演 IAM 角色的推荐方式。
 - `Chain([Environment, InstanceMetadata])` 是一种常见模式 —— 本地使用环境变量，生产环境使用实例角色，代码完全一致。
-- 通过 `assume_role` 进行跨账号访问属于未来增强功能；目前请使用已在目标账号中的凭据配置客户端。
+- `AwsCredentials` 定义在 `core.security.aws_credentials`（Ring 5，与 S3 SigV4 签名共享），并由 `core.security.secrets.aws` 和 `core.security.secrets` 重新导出。
+- 不包含跨账号角色扮演（`AssumeRole`）；请使用已限定在目标账号作用域内的凭据配置客户端。
 
 ---
 
@@ -461,7 +466,7 @@ implement Drop for Secret {
 
 ### 开发 / 测试后端 {#dev-test-backends}
 
-用于测试的本地 `InMemorySecretStore` 模拟实现属于未来增强功能。目前，测试要么针对本地 Vault 开发服务器（`vault server -dev`）运行，要么注入一个实现了 `SecretStore` 的模拟对象。
+`core.security.secrets` 未附带内置的内存模拟存储。进行本地测试时，请将客户端指向本地 Vault 开发服务器（`vault server -dev`）、配置 `AWS_ENDPOINT_URL_SECRETSMANAGER` / `GCP_SECRET_MANAGER_ENDPOINT`，或提供一个在测试中定义的 `SecretStore` 实现类型。
 
 ---
 

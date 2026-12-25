@@ -1,45 +1,37 @@
 ---
 sidebar_position: 10
 title: "Backpressure & Lastabwurf"
-description: "Dreistufiges Backpressure (poll_ready / begrenzte Kanäle / Flusskontrolle). ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, AdaptiveConcurrencyLayer (Vegas), CoDelLayer (Verweilzeit-Zulassung), mandantenfähiges WFQ."
+description: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, AdaptiveConcurrencyLayer (Vegas), CoDelLayer (Verweilzeit-Zulassung) und mandantenfähiger WfqLayer."
+status: unverified
+status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer und AdaptiveConcurrencyLayer sind in core.net.weft.{backpressure, adaptive} implementiert; in INVENTORY.md existiert keine eigene Submodul-Konformitätszeile."
 locale: "de"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "ed5dcd6d83f60e56"
+canonicalSha256: "f0d88d91b712ee5f"
 slug: "/de/docs/stdlib/net/weft/backpressure"
 ---
 
-# `core.net.weft.backpressure` {#core-net-weft-backpressure}
+# `core.net.weft.backpressure` & `core.net.weft.adaptive` {#core-net-weft-backpressure-core-net-weft-adaptive}
 
-Drei Schichten Backpressure, keine davon verbergbar, jede einzelne
-typisiert und explizit.
+Weft erzwingt explizites, typisiertes Backpressure über drei Achsen hinweg:
 
-Quellen:
+| Achse | Schicht | Mechanismus |
+| --- | --- | --- |
+| 1. Zulassungs-Middleware | `core.net.weft.{backpressure, adaptive}` | Fail-Fast-`WeftError.Overloaded` (HTTP 503) über Semaphore, CAS-Token-Bucket, Vegas-Limit, CoDel-Verweilzeit-Gate oder mandantenfähiges WFQ |
+| 2. Service-Bereitschaft & begrenzte Warteschlangen | `core.net.weft.service`, `core.async` | `Service.poll_ready` / affines `Permit` und begrenzte Kanäle |
+| 3. Transport-Flusskontrolle | `core.net.{tcp, http2, quic}` | TCP-Empfangsfenster, HTTP/2-`WINDOW_UPDATE`, QUIC-Stream-/Verbindungs-Credits |
 
-- `core/net/weft/backpressure.vr` — Schichten mit festen Grenzen und
-  CoDel-Verweilzeit-Zulassung.
-- `core/net/weft/adaptive.vr` — adaptive Parallelität nach Vegas.
+Alle Layer in `core.net.weft.backpressure` und `core.net.weft.adaptive`
+implementieren `Layer<H>` für `H: Handler` (wobei `H.Error: From<WeftError>`).
+Zurückweisungen erscheinen als `WeftError.Overloaded`, das
+`WeftErrorCategory.ErrTransient` trägt und als HTTP `503 Service Unavailable`
+gerendert wird.
 
-## Drei-Achsen-Modell {#three-axis-model}
+## `ConcurrencyLimitLayer` {#concurrencylimitlayer}
 
-| Achse | Ort | Mechanismus |
-|-------|-----|-------------|
-| 1. `Service.poll_ready` | Ebene des Service-Protokolls | Gibt `Pending` (Kapazität) oder `Err(Overloaded)` (Zurückweisung) zurück. |
-| 2. Begrenzte Nursery-Kanäle | Kommunikation zwischen Tasks | Der Erzeuger blockiert, wenn die nachgelagerte Warteschlange voll ist. |
-| 3. Transport-Flusskontrolle | Wire-Ebene | HTTP/2 `WINDOW_UPDATE`, HTTP/3-Stream-Credits, TCP-Empfangsfenster. |
-
-Versteckte Warteschlangen (unbegrenzte `mpsc`, unkontrolliertes Spawn-and-Forget) lassen sich
-konstruktionsbedingt **unmöglich** einführen — Verums begrenzter Kanal
-ist der Standard, und die unbegrenzte Variante ist nicht in der
-öffentlichen Standardbibliothek enthalten.
-
-## Schicht 1: `ConcurrencyLimitLayer` {#layer-1-concurrencylimitlayer}
-
-Begrenzt verfügbare Anfragen auf eine feste Ganzzahl.
+Erzwingt mithilfe eines `core.sync.Semaphore` eine harte Obergrenze für
+gleichzeitig laufende `handle`-Aufrufe:
 
 ```verum
-// Ein aktives Semaphor, keine gespeicherte Obergrenze: die Schicht hält die Permits,
-// sodass die In-Flight-Anzahl die des Semaphors ist und nichts daneben
-// synchron gehalten werden muss.
 public type ConcurrencyLimitLayer is { permits: Shared<Semaphore> };
 
 implement ConcurrencyLimitLayer {
@@ -47,48 +39,41 @@ implement ConcurrencyLimitLayer {
 }
 ```
 
-Verhalten:
+`ConcurrencyLimitHandler.handle` ruft das nicht-blockierende
+`permits.try_acquire_guard()` auf. Sind alle Berechtigungen erschöpft, schlägt
+es sofort mit `WeftError.Overloaded` fehl, anstatt unbegrenzt in eine
+Warteschlange einzureihen. Der Semaphore-Guard wird automatisch freigegeben,
+sobald der innere Handler abschließt.
 
-- Verfolgt die aktuell verfügbare Anzahl.
-- `poll_ready` gibt `Pending` zurück, wenn die Obergrenze erreicht ist.
-- `call` erhöht vor dem Dispatch und verringert danach.
+## `RateLimitLayer` {#ratelimitlayer}
 
-Anwendungsfall: Schutz eines nachgelagerten Dienstes mit bekanntem Parallelitätslimit
-(z. B. einer Datenbank mit kleinem Verbindungspool).
-
-## Schicht 1: `RateLimitLayer` {#layer-1-ratelimitlayer}
-
-Token-Bucket-Ratenbegrenzer.
+Sperrfreier atomarer Token-Bucket-Rate-Limiter, geteilt über gleichzeitige
+Anfragen hinweg:
 
 ```verum
-// Es gibt kein `RateConfig`. Die beiden Zahlen sind Konstruktorargumente,
-// und die Schicht hält den laufenden Bucket.
 public type RateLimitLayer is { state: Shared<TokenBucket> };
 
 implement RateLimitLayer {
     public fn new(rate_per_sec: Int, burst: Int) -> RateLimitLayer;
+    public fn try_consume(&self) -> Bool;
 }
 ```
 
-Verhalten:
+- Speichert Sub-Token-Reserven (`tokens * 1000`) und füllt über CAS-Schleifen mit
+  `MemoryOrdering.AcqRel` / `Acquire` auf, sodass gleichzeitige Entnahmen
+  während des Auffüllens niemals verloren gehen.
+- Gibt `try_consume()` `false` zurück, schlägt `RateLimitHandler` sofort mit
+  `WeftError.Overloaded` fehl.
+- Bevorzugen Sie `RateLimitLayer` gegenüber `core.net.proxy.rate_limit.TokenBucket`
+  (das ein einzelner Eigentümer mit `&mut self` ist), wann immer ein Limiter
+  über Handler-Tasks hinweg geteilt wird.
 
-- Füllt Tokens mit `rps` pro Sekunde auf.
-- Begrenzt den Bucket auf `burst`.
-- `poll_ready` gibt `Pending` zurück, bis ein Token verfügbar ist.
-- `call` verbraucht ein Token.
+## `LoadShedLayer` {#loadshedlayer}
 
-Die `Pending`-Semantik bedeutet, dass ein Backpressure-fähiger Client (oder eine
-vorgelagerte Schicht) das Limit als Warteschlange sieht, nicht als Zurückweisung. Um
-stattdessen zurückzuweisen, umschließen Sie den inneren Dienst mit `LoadShedLayer`.
-
-## Schicht 1: `LoadShedLayer` {#layer-1-loadshedlayer}
-
-Wandelt `Pending` der inneren Schicht sofort in `Err(Overloaded)` um.
+Setzt einen `retry-after`-Antwortheader (in Sekunden) auf HTTP-`503`-Antworten,
+die von nachgelagerten Handlern ausgegeben werden:
 
 ```verum
-// Nicht generisch und umschließt den inneren Service nicht — es ist ein einfacher
-// Policy-Wert, den der Stack abfragt und der das Retry-After mitführt, das er
-// beim Lastabwurf ankündigt.
 public type LoadShedLayer is { retry_after_seconds: Int };
 
 implement LoadShedLayer {
@@ -97,45 +82,32 @@ implement LoadShedLayer {
 }
 ```
 
-Ein `poll_ready == Pending` des inneren Service führt unmittelbar zu
-`call(req) -> Err(Overloaded)`. Die Antwort des Frameworks lautet
-503 Service Unavailable, mit `retry_after_seconds` als `Retry-After`-Header.
+## `AdaptiveConcurrencyLayer` (Vegas) {#adaptiveconcurrencylayer-vegas}
 
-Anwendungsfall: Edge-Server, die schnelles Fehlschlagen (Fast-Fail) gegenüber unbegrenztem Einreihen bevorzugen.
-Der Client versucht es nach der vorgeschlagenen Verzögerung erneut und entlastet den Server
-vom Halten einer Warteschlangentiefe.
-
-## Schicht 1: `AdaptiveConcurrencyLayer` (Vegas) {#layer-1-adaptiveconcurrencylayer-vegas}
-
-Portierung des Algorithmus `concurrency-limits` (Vegas) von Netflix.
+Selbstabstimmendes Parallelitätslimit in `core.net.weft.adaptive` auf Basis des
+TCP-Vegas-Staukontrollalgorithmus:
 
 ```verum
 public type AdaptiveConcurrencyLayer is { /* opak */ };
 
 implement AdaptiveConcurrencyLayer {
-    public fn vegas() -> AdaptiveConcurrencyLayer;
+    public fn vegas(initial: Int, min_limit: Int, max_limit: Int) -> AdaptiveConcurrencyLayer;
+    public fn default() -> AdaptiveConcurrencyLayer;
+    public fn current_limit(&self) -> Int;
+    public fn current_inflight(&self) -> Int;
 }
 ```
 
-Verhalten:
+Verfolgt die minimal beobachtete RTT gegen die aktuelle RTT: Steigt die Latenz
+(was nachgelagertes Queuing anzeigt), verengt er das Parallelitätslimit
+Richtung `min_limit`; bleibt die Latenz nahe am Minimum, weitet er es Richtung
+`max_limit`.
 
-- Misst kontinuierlich die Minimal-RTT (`alpha`) und die aktuelle RTT.
-- Steigt die aktuelle RTT relativ zu `alpha` — was auf Warteschlangenbildung
-  im Downstream hindeutet —, wird das Parallelitätslimit verengt.
-- Liegt die aktuelle RTT auf oder unter `alpha` — die Kapazität ist nicht der
-  Engpass —, wird das Limit erweitert.
-- Limits skalieren mit gedämpftem Schritt bis zu einer Obergrenze hoch und bis zu einer Untergrenze herunter.
+## `CoDelLayer` — Verweilzeit-Zulassung (RFC 8289) {#codellayer-sojourn-time-admission-rfc-8289}
 
-Selbstabstimmend: kein manuelles `max` zu justieren. Kombinieren Sie dies mit `LoadShedLayer` für
-Edge-Anwendungsfälle, in denen bei Überlastung Zurückweisung gegenüber Einreihen bevorzugt wird.
-
-## Schicht 1: `CoDelLayer` — Verweilzeit-Zulassung {#layer-1-codellayer-sojourn-time-admission}
-
-FQ-CoDel auf Anwendungsebene.
+Zulassungskontrolle durch Controlled Delay auf Anwendungsebene:
 
 ```verum
-// Es gibt kein `CoDelConfig` und keine Untergrenze `min_concurrency`. Die beiden
-// Stellschrauben liegen neben dem laufenden Zustand direkt auf der Schicht.
 public type CoDelLayer is {
     target_ms:   Int,
     interval_ms: Int,
@@ -145,107 +117,91 @@ public type CoDelLayer is {
 implement CoDelLayer {
     public fn new() -> CoDelLayer;      // Ziel 5 ms, Intervall 100 ms
     public fn with_target_interval(target_ms: Int, interval_ms: Int) -> CoDelLayer;
+    public fn should_drop(&self, sojourn_ms: Int) -> Bool;
 }
 ```
 
-Verhalten:
+- `CoDelHandler` liest `x-weft-submitted-at` (gesetzt durch
+  `core.net.weft.connection.serve_http1`), um die Verweilzeit in Millisekunden
+  zu berechnen.
+- Verfolgt die minimal beobachtete Verweilzeit über jedes gleitende
+  `interval_ms`-Fenster. Überschreitet das Fensterminimum `target_ms`, wechselt
+  CoDel in den Drop-Modus und weist Anfragen mit `WeftError.Overloaded` im
+  sublinearen Kontrollintervall `interval_ms / sqrt(drop_count)` zurück, bis das
+  Fensterminimum wieder auf oder unter `target_ms` fällt.
 
-- Liest den vom Listener gesetzten Header `x-weft-submitted-at`,
-  um die Verweilzeit je Anfrage zu berechnen.
-- Verfolgt die p95-Verweilzeit.
-- Überschreitet p95 den Wert `target_ms` für `interval_ms` aufeinanderfolgende Sekunden,
-  verengt dies das innere Parallelitätslimit um 25 %.
-- Bleibt p95 über `interval_ms` darunter, erweitert es um 25 %, bis zu
-  jener Obergrenze, welche die innere Schicht zulässt.
+## `WfqLayer` — mandantenfähiges Deficit Round-Robin {#wfqlayer-tenant-fair-deficit-round-robin}
 
-Anwendungsfall: Schutz der Anwendung vor Bufferbloat auf der
-Anwendungsebene, unabhängig von der Warteschlangenverwaltung auf Kernel-Ebene.
+`WfqLayer` bietet O(1)-Deficit-Round-Robin-Zulassung über Mandanten hinweg:
 
-## Mandantengewichtete Zulassung {#tenant-weighted-admission}
+- `WfqLayer.new()` verwendet ein Standardquantum von `1000` µs;
+  `WfqLayer.with_quantum_us(quantum)` konfiguriert ein positives Quantum.
+- `register_tenant(name, weight)` fügt das positive Gewicht eines Mandanten
+  hinzu oder aktualisiert es und bewahrt dabei seinen angesammelten
+  Defizitsaldo.
+- `admit(tenant, cost_us)` schreibt `quantum_us * weight` gut und lässt die
+  Anfrage zu, wenn der Saldo positive `cost_us` deckt, wobei `cost_us` in
+  einer einzigen atomaren CAS-Aktualisierung abgezogen wird. Nicht-positive
+  Kosten werden abgewiesen.
+- `WfqHandler` liest `x-weft-tenant` (Standardwert `_default`; nicht
+  registrierte Mandanten mit positiven Kosten werden durchgelassen, wenn kein
+  `_default`-Slot registriert ist) sowie `x-weft-cost-us` (Standardwert
+  `quantum_us`) und gibt bei Ablehnung `WeftError.Overloaded` zurück.
 
-`WfqLayer.with_quantum_us(quantum)` erstellt einen Zulassungscontroller. Das
-Standardquantum von `WfqLayer.new()` beträgt 1.000 Mikrosekunden. Registrieren Sie ein
-positives Gewicht mit `register_tenant(name, weight)`. Eine Aktualisierung eines Gewichts
-bewahrt das angesammelte Guthaben des Mandanten.
+## Kompositionsbeispiel {#composition-example}
 
-Jeder Aufruf von `admit(tenant, cost_us)` addiert `quantum × weight` zum Guthaben dieses
-Mandanten. Deckt der Kontostand die positiven Kosten, zieht der Controller die
-Kosten ab und lässt die Anfrage zu. Andernfalls behält er das Guthaben für den nächsten
-Versuch. Nicht-positive Kosten werden abgelehnt. Nicht registrierte Mandanten teilen sich das
-Guthaben `_default`, sofern ein Standard registriert wurde. Ohne Standard werden
-Anfragen nicht registrierter Mandanten mit positiven Kosten zugelassen.
+Übergeben Sie jeden Layer **per Referenz** (`&layer`) an
+`ServiceBuilder.layer`:
 
-Der Handler liest `x-weft-tenant` und `x-weft-cost-us`. Ein fehlender Mandant
-wählt `_default`. Fehlende oder nicht parsbare Kosten wählen das konfigurierte
-Quantum. Eine Ablehnung gibt `WeftError.Overloaded` an den Aufrufer zurück.
+```verum
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.backpressure.{WfqLayer, CoDelLayer, LoadShedLayer};
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+mount core.net.weft.handler.{Handler};
+mount core.net.weft.error.{WeftError};
 
-## `select biased` für Handler-Event-Loops {#select-biased-for-handler-event-loop}
+fn wrap_edge<H: Handler<Error = WeftError>>(handler: H) {
+    let wfq = WfqLayer.new();
+    wfq.register_tenant("gold", 4);
+    wfq.register_tenant("_default", 1);
 
-Für Autorinnen und Autoren von Handlern, die Verbindungs-Event-Loops schreiben:
+    let codel = CoDelLayer.new();
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 256);
+    let shed = LoadShedLayer.with_retry_after(2);
+
+    // Eingehende Ausführungsreihenfolge: shed -> vegas -> codel -> wfq -> handler.
+    let _svc = ServiceBuilder.new(handler)
+        .layer(&wfq)
+        .layer(&codel)
+        .layer(&vegas)
+        .layer(&shed)
+        .build();
+}
+```
+
+## `select biased` in eigenen Handler-Schleifen {#select-biased-in-custom-handler-loops}
+
+Beim Schreiben eigener priorisierter Ereignisschleifen fragt `select biased`
+Zweige in Deklarationsreihenfolge ab (einfaches `select` randomisiert bereite
+Zweige für Fairness):
 
 ```verum
 select biased {
     _ = shutdown_signal.await => return drain_and_stop(),
     req = high_priority_queue.recv().await => handle_critical(req).await,
     req = normal_queue.recv().await => handle(req).await,
-    req = low_priority_queue.recv().await => {
-        if admission_limit.try_acquire() {
-            handle(req).await
-        } else {
-            respond(503, "Retry-After: 5")
-        }
-    },
-    _ = timeout(100.millis()).await => continue,
+    _ = sleep_ms(100).await => continue,
 }
 ```
 
-`select biased` prüft Zweige in Deklarationsreihenfolge; ohne `biased`
-randomisiert die Laufzeitumgebung die Reihenfolge der Zweige, um Verhungern zu verhindern. Verwenden Sie `biased`
-für explizite Priorisierung, einfaches `select` für Fairness.
+## Bekannte Einschränkungen {#known-limitations}
 
-## Kompositionsreihenfolge {#composition-order}
+- Prioritätsbewusster Lastabwurf über Anfrage-Header ist in `LoadShedLayer` noch nicht implementiert (alle Anfragen werden gleich behandelt).
+- Mandantenübergreifende SLA-Präemption ist in `WfqLayer` nicht implementiert.
 
-Ein typischer Backpressure-Stack für Edge-Server:
-
-```verum
-let svc = ServiceBuilder.new(handler)
-    .layer(WfqLayer.new())                       // oder .with_quantum_us(n)
-    .layer(CoDelLayer.new())                     // 5 ms Ziel, 100 ms Intervall
-    .layer(AdaptiveConcurrencyLayer.vegas(16, 4, 256))   // Initial/Min/Max
-    .layer(LoadShedLayer.default())              // wandelt Pending in Err um
-    .build();
-```
-
-Von außen nach innen:
-
-1. WFQ plant über Mandanten hinweg — Fairness-Schranke.
-2. CoDel verengt die innere Parallelität bei Bufferbloat — Gesundheitsschranke.
-3. Vegas passt das Parallelitätslimit an — Kapazitätsschranke.
-4. LoadShed wandelt jedes verbleibende `Pending` in 503 um — Fast-Fail-Schranke.
-
-## Richtlinie zum Lastabwurf {#load-shedding-policy}
-
-Bei `poll_ready() == Err(Overloaded)` antwortet das Framework wie folgt:
-
-- HTTP/1.1 / HTTP/2 / HTTP/3: `503 Service Unavailable` mit einem
-  `Retry-After`-Header (Sekunden).
-- WebSocket: `Close`-Frame mit Code 1013 (Try Again Later).
-- Connect / gRPC: Status `RESOURCE_EXHAUSTED` plus dem entsprechenden
-  Wiederholungshinweis.
-
-Der `Retry-After`-Wert stammt aus dem Hinweis der fehlschlagenden Schicht oder
-fällt auf eine schichtspezifische Konstante zurück.
-
-## Status {#status}
-
-- **Implementierung**: ConcurrencyLimit, RateLimit, LoadShed, Vegas
-  adaptiv, CoDel und WFQ sind implementiert; mandantenübergreifende
-  SLA-Priorisierung ist noch nicht implementiert.
-- **Konformität**: Tests `backpressure_basic`, `adaptive_basic`,
-  `codel_wfq_admission`, `slow_loris_pool_exhaustion` bestehen.
-
-## Verwandte Dokumentation {#related-documentation}
+## Siehe auch {#see-also}
 
 - [Service / Layer / ServiceBuilder](./service)
-- [Connection — HTTP/1.1-Pipeline](./connection)
+- [Verbindung — HTTP/1.1-Pipeline](./connection)
 - [Fehlermodell](./error)
+- [`core.net.proxy`](/de/docs/stdlib/proxy) — eigenständige Rate-Limiter, Circuit-Breaker und Retry-Budgets.

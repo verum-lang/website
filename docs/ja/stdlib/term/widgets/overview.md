@@ -4,8 +4,10 @@ title: "ウィジェットカタログ"
 description: "すべての組み込みウィジェットの概要と最小使用例の一覧。"
 locale: "ja"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "cc60a8d0570b3875"
+canonicalSha256: "296891debac9a3da"
 slug: "/ja/docs/stdlib/term/widgets/overview"
+status: unverified
+status_detail: "core.term.widget にある 19 種類の組み込みウィジェットのカタログです。INVENTORY.md では core-tests/term/widget/ 配下のウィジェットテストスイートは現在未検証となっています。"
 ---
 
 # ウィジェットカタログ {#widget-catalogue}

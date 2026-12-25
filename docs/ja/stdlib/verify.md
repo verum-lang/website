@@ -1,215 +1,400 @@
 ---
 sidebar_position: 32
 title: "verify（検証）"
-description: "ユーザーコード向けのファーストクラス検証 API — コンパイラ内部の検証を人間工学的な型＋マクロ＋クエリとして Verum プログラムに組み込みます。"
+description: "段階的検証レベル、証明試行ポリシーディスパッチ、証明書エンベロープ検査、AC/OC 一貫性証明書、およびカーネル健全性インベントリ。"
 status: regression-only
+status_detail: "インタプリタのリグレッションカバレッジは core.verify.level（12 個すべての VerificationLevel バリアント、正規パース、順序数射影、およびケイパビリティ述語）をテストしています。coherence、kernel_v0、および kernel_soundness は適合性インベントリ上で未検証（unverified）であり、attempt、certificate、kernel_self_soundness、codegen_soundness、および separation_soundness は未監査（unaudited）です。"
 locale: "ja"
 canonicalId: "stdlib/verify"
-canonicalSha256: "ba29310b6e06fe1d"
+canonicalSha256: "33f3edcf4e381c17"
 slug: "/ja/docs/stdlib/verify"
 ---
 
-# `core.verify` — 検証組み込み API {#core-verify-verification-embedding-api}
+# `core.verify` — 検証ポリシー、証明書、および健全性インベントリ {#core-verify-verification-policy-certificates-and-soundness-inventories}
 
-`core.verify` は、Verum プログラムに検証を組み込むためのユーザー向けエントリーポイントです。
-コンパイラの内部検証パイプライン（SMT ディスパッチ、証明抽出、カーネルリプレイ、証明書エクスポート）に対する
-標準ライブラリ側の補完機能となります。
+`core.verify` は、Verum のコンパイラ所有検証パイプラインに対応する Ring 4（`core/rings.toml` の `language-services`）標準ライブラリコンパニオンです。次の 2 つのサーフェスに明確に分かれています。
 
-## 設計思想 {#design-philosophy}
+1. **ユーザー向けポリシーおよび証明書サーフェス** — `core.verify.*` のアンブレラルートで再エクスポートされます。
+   - `core.verify.level`: 12 段階の段階的検証ラダー、順序数射影、およびケイパビリティ述語。
+   - `core.verify.attempt`: コンパイラのチェック省略テーブルに一致する `ProofAttempt` および `VerificationOutcome` ポリシーディスパッチ。
+   - `core.verify.certificate`: 読み取り専用の `CertificateSummary` エンベロープ検査およびスキーマ検証。
+   - `core.verify.coherence`: 操作的な α-cert ⟺ ε-cert 一貫性証明書（`CoherenceCert`、`CoherenceVerdict`、`RoundTripWitness`、`IdentityCoherenceCert`）。
+2. **メタ理論および健全性証明（attestation）サーフェス** — ユーザー向け名前空間を煩雑にしないよう、修飾パスで明示的にマウントします。
+   - `core.verify.kernel_soundness`: 38 規則の抽象カーネルスキーマインベントリ。
+   - `core.verify.kernel_v0`: ブートストラップ Calculus of Constructions（CoC）モデルおよび 10 規則の監査名簿。
+   - `core.verify.kernel_self_soundness`: 述語的リフレクションタワーの解消公理。
+   - `core.verify.codegen_soundness`: 6 つのコンパイラパスシミュレーション解消公理。
+   - `core.verify.separation_soundness`: 分離論理サーフェス整合性の解消公理。
 
-検証パイプライン自体はコンパイラが所有しており、このモジュールはその上に狭い人間工学的な API を
-公開することで、ユーザーコードが以下を行えるようにします：
+:::note{title="ポリシーと証明（attestation）のサーフェスであり、実行時ソルバではありません"}
+SMT 解決、証明抽出、カーネルリプレイ、および証明書署名はコンパイラが所有しています。`core.verify` の関数はライブラリコードに渡された純粋なポリシー値およびメタデータ値に対して動作します。`evaluate_attempt`、`validate_schema`、または `verify_alpha_epsilon_correspondence` を呼び出しても、SMT ソルバが起動されたり、カーネル検証済みの証明トレースが偽造されたりすることはありません。
+:::
 
-1. **値レベルで検証を呼び出す** — `assert_verified!(x > 0)` は `@verify(proof)` の意味論の下でコンパイル時に検査します。
-2. **型に検証状態の証人（witness）を保持させる** — `Verified<T>` / `Proven<P>` 注釈は「この値は P を満たすことが証明済みである」ことを符号化します。
-3. **現在の検証レベル／戦略を照会する** — 証明レベルと実行時レベルで振る舞いを変えるべきライブラリコードが、それに応じて分岐できます。
-4. **値の位置に検証ディレクティブを付与する** — ユーザーコードから合成可能な `@verify(strategy)` / `@trigger(pattern)` / 属性群。
+## クイックスタート {#quick-start}
 
-## 構成 {#layout}
+```verum
+mount core.verify.{
+    VerificationLevel, ProofAttempt, VerificationOutcome,
+    CertificateSummary, CERTIFICATE_SCHEMA_VERSION_MAX,
+    parse_level, nu_render, is_stricter_than,
+    evaluate_attempt, requires_runtime_check,
+    validate_schema,
+};
 
-| ファイル | 内容 |
-|---|---|
-| `mod.vr` | 再エクスポート + ユーザー向けサーフェス |
-| `level.vr` | `VerificationLevel` 列挙型 + レベル認識述語 |
-| `attempt.vr` | `ProofAttempt` / `VerificationOutcome` + ポリシーディスパッチおよび結果述語 |
-| `certificate.vr` | 証明証明書（`Certificate`、`SerializedCertificate`） |
-| `coherence.vr` | 実装一貫性検査（重複、孤児ルール） |
-| `kernel_v0/` | ブートストラップ規則宣言および検査済み導出コンストラクタ |
-| `kernel_soundness/` | メタ定理レジストリ — カーネル規則自体の健全性証明 |
-| `codegen_soundness/` | メタ定理レジストリ — コード生成パスの健全性証明 |
-| `separation_soundness/` | メタ定理レジストリ — 分離論理の健全性 |
-| `kernel_self_soundness/` | メタ定理レジストリ — カーネルの自己健全性 |
-| `proof_term_examples/` | 正規証明項のコーパス |
+fn inspect_verification_policy() {
+    let level = parse_level("certified").unwrap();
+    assert_eq(nu_render(level), "ω·2+2");
+    assert(is_stricter_than(level, VerificationLevel.Formal));
+
+    let outcome = evaluate_attempt(level, ProofAttempt.Proven);
+    assert(outcome is VerificationOutcome.ElideCheck);
+    assert(!requires_runtime_check(outcome));
+
+    let failed = evaluate_attempt(
+        VerificationLevel.Static,
+        ProofAttempt.Failed("solver timeout"),
+    );
+    assert(requires_runtime_check(failed));
+
+    let cert = CertificateSummary {
+        schema_version: CERTIFICATE_SCHEMA_VERSION_MAX,
+        backend: "z3",
+        backend_version: "4.13",
+        obligation_hash: "sha256:goal-1",
+        verum_version: "0.1.0",
+        created_at: "2025-01-15T12:00:00Z",
+        metadata: [("strategy", "certified"), ("timeout_ms", "30000")],
+    };
+    assert(validate_schema(cert));
+}
+```
+
+## モジュールマップ {#module-map}
+
+| サブモジュール | `core.verify` で再エクスポートされるか | 役割 |
+|---|---|---|
+| `core.verify.level` | はい | 12 バリアントの `VerificationLevel`、順序数射影、パース、およびケイパビリティ述語 |
+| `core.verify.attempt` | はい | `ProofAttempt`、`VerificationOutcome`、`evaluate_attempt`、および結果述語 |
+| `core.verify.certificate` | はい | `CERTIFICATE_SCHEMA_VERSION_MAX`、`CertificateSummary`、`validate_schema`、メタデータ検索 |
+| `core.verify.coherence` | はい | α-cert ⟺ ε-cert 一貫性プロトコル、`CoherenceVerdict`、`RoundTripWitness`、`IdentityCoherenceCert` |
+| `core.verify.kernel_soundness` | いいえ（修飾マウント） | 38 規則の `KernelRule` インベントリ、`LemmaStatus` 分類、および集計クエリ |
+| `core.verify.kernel_v0` | いいえ（修飾マウント） | ブートストラップ 5 コンストラクタ CoC モデル（`CoreTerm`、`Context`、`Derivation`、`DefinitionalEquality`）および `soundness_roster()` |
+| `core.verify.kernel_self_soundness` | いいえ（修飾マウント） | 述語的リフレクションタワーの `@kernel_discharge` 公理 |
+| `core.verify.codegen_soundness` | いいえ（修飾マウント） | 6 つのコード生成パスシミュレーション `@kernel_discharge` 公理 |
+| `core.verify.separation_soundness` | いいえ（修飾マウント） | 分離論理の `.vr` ↔ カーネルサーフェス整合性 `@kernel_discharge` 公理 |
+
+---
 
 ## 検証レベル {#verification-levels}
 
+`core.verify.level` は可算順序数ラダー $\nu = \omega \cdot c + k$ に沿って厳密に順序付けられた 12 個の解消戦略を定義します。`Off` レベルはありません。`Runtime` ($\nu = 0$) が最下層であり、動的チェックを保持します。`Refinement` と `Termination` は独立したレベルではなく、篩型（refinement）チェックは `Static` から始まり、停止性／不変条件の証明義務は `Thorough` から入ります。
+
 ```verum
-// 4 段階ではなく、1 つの順序数ラダー上の 12 レベルです。`Off` は存在しません：
-// `Runtime` (ν = 0) が下限であり、それでも動的に検査を行います。
 public type VerificationLevel is
-    | Runtime          // ν = 0     — 動的検査
+    | Runtime          // ν = 0     — 動的チェック
     | Static           // ν = 1     — データフロー / CBGR / 定数畳み込み
     | Fast             // ν = 2     — 有界単一ソルバ SMT
     | Formal           // ν = ω     — フル SMT ポートフォリオ
     | Proof            // ν = ω+1   — タクティク証明 + カーネル再検査
-    | Thorough         // ν = ω·2   — formal + 不変条件義務
+    | Thorough         // ν = ω·2   — formal + 不変条件の義務
     | Reliable         // ν = ω·2+1 — thorough + クロスソルバ合意
     | Certified        // ν = ω·2+2 — reliable + 証明書エクスポート
-    | CoherentStatic   // ν = ω·2+3 — α 証明書 + 記号的 ε 主張
-    | CoherentRuntime  // ν = ω·2+4 — α 証明書 + 実行時 ε モニタ
-    | Coherent         // ν = ω·2+5 — α/ε 双方向検査
-    | Synthesize;      // ν ≤ ω·3+1 — 𝔐 全体にわたる逆探索
+    | CoherentStatic   // ν = ω·2+3 — α-cert + 記号的 ε-主張
+    | CoherentRuntime  // ν = ω·2+4 — α-cert + 実行時 ε-モニタ
+    | Coherent         // ν = ω·2+5 — α/ε 双方向チェック
+    | Synthesize;      // ν ≤ ω·3+1 — 合成空間全体の逆探索
 ```
 
-`Refinement` と `Termination` はレベルではありません — 篩検査は `Static` 以上で行われ、
-停止性義務は `Thorough` で導入されます。
+`VerificationLevel` は `PartialEq`、`Eq`、`Clone`、`Copy`、`Display`（正規の注釈文字列を描画）、および `Debug`（バリアント名を描画）を実装しています。
 
-レベルはマニフェスト層（`[verification].level = "proof"`）で設定されます。
-ユーザーコードからそれを読み戻す `current_level()` は存在しません。その代わりに
-`core.verify.level` が提供するのは、ライブラリに**渡された**レベル値に対する述語群です：
+### 順序数ラダーとケイパビリティマトリクス {#ordinal-ladder-and-capability-matrix}
+
+| バリアント | `to_annotation` | `nu_omega_coeff` | `nu_finite_offset` | `nu_render` | `requires_smt` | `allows_runtime_fallback` | `emits_certificate` | `requires_coherence_checker` |
+|---|---|---:|---:|---|---|---|---|---|
+| `Runtime` | `"runtime"` | 0 | 0 | `"0"` | `false` | `true` | `false` | `false` |
+| `Static` | `"static"` | 0 | 1 | `"1"` | `true` | `true` | `false` | `false` |
+| `Fast` | `"fast"` | 0 | 2 | `"2"` | `true` | `false` | `false` | `false` |
+| `Formal` | `"formal"` | 1 | 0 | `"ω"` | `true` | `false` | `false` | `false` |
+| `Proof` | `"proof"` | 1 | 1 | `"ω+1"` | `true` | `false` | `true` | `false` |
+| `Thorough` | `"thorough"` | 2 | 0 | `"ω·2"` | `true` | `false` | `false` | `false` |
+| `Reliable` | `"reliable"` | 2 | 1 | `"ω·2+1"` | `true` | `false` | `true` | `false` |
+| `Certified` | `"certified"` | 2 | 2 | `"ω·2+2"` | `true` | `false` | `true` | `false` |
+| `CoherentStatic` | `"coherent_static"` | 2 | 3 | `"ω·2+3"` | `true` | `false` | `false` | `true` |
+| `CoherentRuntime` | `"coherent_runtime"` | 2 | 4 | `"ω·2+4"` | `true` | `false` | `false` | `true` |
+| `Coherent` | `"coherent"` | 2 | 5 | `"ω·2+5"` | `true` | `false` | `true` | `true` |
+| `Synthesize` | `"synthesize"` | 3 | 1 | `"ω·3+1"` | `true` | `false` | `true` | `false` |
+
+### レベル照会関数 {#level-query-functions}
+
+プロジェクトの検証レベルは周囲のグローバル状態から読み取られるのではなく、`Verum.toml` または `@verify(<strategy>)` 属性で設定されます。`core.verify.level` は指定された `VerificationLevel` に対する純粋関数を公開します。
 
 ```verum
 public fn parse_level(annotation: Text) -> Maybe<VerificationLevel>;
 public fn to_annotation(level: VerificationLevel) -> Text;
+public fn nu_omega_coeff(level: VerificationLevel) -> Int;
+public fn nu_finite_offset(level: VerificationLevel) -> Int;
+public fn nu_render(level: VerificationLevel) -> Text;
 public fn requires_smt(level: VerificationLevel) -> Bool;
 public fn allows_runtime_fallback(level: VerificationLevel) -> Bool;
 public fn emits_certificate(level: VerificationLevel) -> Bool;
 public fn requires_coherence_checker(level: VerificationLevel) -> Bool;
-public fn is_stricter_than(a: VerificationLevel, b: VerificationLevel) -> Bool;
-public fn nu_omega_coeff(level: VerificationLevel) -> Int;   // 順序数を
-public fn nu_finite_offset(level: VerificationLevel) -> Int; // ω·c + k として表現
-public fn nu_render(level: VerificationLevel) -> Text;
+public fn is_stricter_than(level: VerificationLevel, other: VerificationLevel) -> Bool;
 ```
 
-`allows_runtime_fallback(level)` は `Runtime` と `Static` に対して `true` を返します。
-`Fast`、`Formal`、`Proof` およびその他すべての証明戦略またはコヒーレント戦略は、
-成功した証明を要求します。`is_stricter_than` は順序数ランクを比較します。
-特定の証明結果が何を許可するかを判定するには `evaluate_attempt` を使用してください。
+- `parse_level` は大文字・小文字を区別し、認識されない文字列に対しては `Maybe.None` を返します。
+- `is_stricter_than(a, b)` は順序数ペア `(nu_omega_coeff, nu_finite_offset)` を辞書順に比較します。
+- `allows_runtime_fallback` は `Runtime` と `Static` に対してのみ `true` を返します。`Fast` 以上のすべてのレベルでは成功した証明が必要です。
 
-## 型レベルの証人 {#type-level-witnesses}
+---
 
-### `Verified<T, P>` {#verified}
+## 証明試行ディスパッチ（`core.verify.attempt`） {#proof-attempt-dispatch-core-verify-attempt}
 
-```verum
-public type Verified<T, P: Predicate<T>> is { value: T };
-
-public fn verified_value<T, P: Predicate<T>>(v: &Verified<T, P>) -> &T;
-public fn try_verify<T, P: Predicate<T>>(v: T) -> Maybe<Verified<T, P>>;
-```
-
-`Verified<Int, IsPositive>` は「`> 0` であることが証明された `Int`」を符号化します。
-証人は `try_verify` を介して構築され、`@verify(proof)` の下で SMT バックエンドへ
-ディスパッチされます。`Verified<...>` 引数を消費するプログラムは、型が性質を保証しているため、
-冗長な実行時検査を**省略**できます。
-
-### `Proven<P: Proposition>` {#proven}
+`core.verify.attempt` は `verum_verification::level` を反映しており、ツールやユーザーライブラリがコンパイラとまったく同じチェック省略および失敗ポリシーを適用できるようにします。
 
 ```verum
-public type Proven<P: Proposition> is { };
-
-public fn proof_term<P: Proposition>(p: &Proven<P>) -> ProofTerm;
-public fn replay<P: Proposition>(p: &Proven<P>) -> Result<(), KernelError>;
-```
-
-`Proven<P>` は `P` に証明が存在することを示す幽霊（phantom）証人です。基盤となる証明項は
-証明書キャッシュに格納され、`proof_term` はさらなる合成のためにそれを取り出し、
-`replay` は SMT ソルバを再走査することなく信頼カーネルに対してそれを再検査します。
-
-## 検証試行 API {#verification-attempt-api}
-
-```verum
-// 証明器が見つけた結果：
 public type ProofAttempt is
     | Proven
     | Failed(Text)
     | Unattempted;
 
-// コンパイラがそれに対して行うべき処置。汎用ではなく、証明の報告でもない —
-// それは「決定」そのものです。
 public type VerificationOutcome is
-    | ElideCheck                    // 証明済み；実行時検査を削除
-    | EmitRuntimeCheck              // 未証明；検査を残す
-    | FallbackWithWarning(Text)     // 未証明；検査を残し、警告を出す
-    | HardFail(Text);               // 未証明であり、レベルがそれを禁止している
+    | ElideCheck
+    | EmitRuntimeCheck
+    | FallbackWithWarning(Text)
+    | HardFail(Text);
 
-public fn evaluate_attempt(level: VerificationLevel, attempt: ProofAttempt)
-    -> VerificationOutcome;
+public fn evaluate_attempt(
+    level: VerificationLevel,
+    attempt: ProofAttempt,
+) -> VerificationOutcome;
 
 public fn requires_runtime_check(outcome: VerificationOutcome) -> Bool;
 public fn is_hard_failure(outcome: VerificationOutcome) -> Bool;
 public fn is_warning(outcome: VerificationOutcome) -> Bool;
 ```
 
-これらの型と関数は `core.verify` および `core.verify.attempt` を通じて利用できます。
-`ProofAttempt` は証明器の結果を記録し、`evaluate_attempt` はその結果と指定されたレベルを
-処置結果（`VerificationOutcome`）へと写像します。
+### ポリシー決定表 {#policy-decision-table}
 
-| レベル | `Proven` | `Failed(reason)` | `Unattempted` |
+| `level` | `ProofAttempt.Proven` | `ProofAttempt.Failed(reason)` | `ProofAttempt.Unattempted` |
 |---|---|---|---|
 | `Runtime` | `EmitRuntimeCheck` | `EmitRuntimeCheck` | `EmitRuntimeCheck` |
-| `Static` | `ElideCheck` | `FallbackWithWarning(reason)` | `FallbackWithWarning(…)` |
-| `Fast` およびコヒーレントモードを含むその他すべての戦略 | `ElideCheck` | `HardFail(reason)` | `HardFail(…)` |
+| `Static` | `ElideCheck` | `FallbackWithWarning(reason)` | `FallbackWithWarning("SMT not attempted (e.g. --no-smt)")` |
+| `Fast` から `Synthesize` まで（coherent 戦略を含む） | `ElideCheck` | `HardFail(reason)` | `HardFail("Proof-level obligation requires SMT; none was attempted (is the solver disabled?)")` |
 
-失敗した証明は渡された理由を保持します。未試行の証明には、ソルバによる試行が
-行われなかったことを説明する診断メッセージが付与されます。このポリシー関数はソルバを
-呼び出したり証明を検証したりはしません。呼び出し元が試行結果を提供します。
+- `requires_runtime_check` は `EmitRuntimeCheck` と `FallbackWithWarning(_)` に対して `true` を返し、`ElideCheck` と `HardFail(_)` に対して `false` を返します。
+- `is_hard_failure` は `HardFail(_)` に対してのみ `true` を返します。
+- `is_warning` は `FallbackWithWarning(_)` に対してのみ `true` を返します。
 
-## 一貫性 {#coherence}
+---
 
-```verum
-public fn check_overlap(impl_a: ImplId, impl_b: ImplId)
-    -> Result<(), CoherenceError>;
-public fn check_orphan(impl_id: ImplId) -> Result<(), CoherenceError>;
-```
+## 証明書エンベロープ要約（`core.verify.certificate`） {#certificate-envelope-summary-core-verify-certificate}
 
-これらはコンパイラの一貫性（coherence）強制をミラーしたものであり、同じレジストリを参照する必要のある
-ツール群（リントルール、IDE 統合）向けに公開されています。
-
-## 証明書キャッシュ {#certificate-cache}
+`core.verify.certificate` は、カーネルの SMT 証明書エンベロープ（`verum_kernel::SmtCertificate`）に対する最小限の読み取り指向ビューを公開します。ユーザーコードがトレースを偽造できないよう、証明トレースバイト列を含む完全なリプレイ可能証明書の構築はカーネルに限定されています。
 
 ```verum
-public type Certificate is {
-    proposition: Proposition,
-    proof_term:  ProofTerm,
-    strategy:    VerifyStrategy,
-    metadata:    CertificateMetadata,
+public const CERTIFICATE_SCHEMA_VERSION_MAX: Int = 1;
+
+public type CertificateSummary is {
+    public schema_version: Int,
+    public backend: Text,
+    public backend_version: Text,
+    public obligation_hash: Text,
+    public verum_version: Text,
+    public created_at: Text,
+    public metadata: List<(Text, Text)>,
 };
 
-public fn save_certificate(c: &Certificate, path: &Text)
-    -> Result<(), CertificateError>;
-public fn load_certificate(path: &Text)
-    -> Result<Certificate, CertificateError>;
+public fn validate_schema(cert: CertificateSummary) -> Bool;
+public fn get_metadata(cert: CertificateSummary, key: Text) -> Maybe<Text>;
+public fn metadata_count(cert: CertificateSummary) -> Int;
 ```
 
-証明書は証明項のハッシュによって内容アドレス指定され、アーカイブやマシン間でのリプレイのために
-シリアライズされます。`load_certificate + Proven::replay` は、SMT ソルバを再実行せずに
-デプロイ時に証明を再検証するための正規の方法です。
+- `validate_schema` は `0 <= cert.schema_version && cert.schema_version <= CERTIFICATE_SCHEMA_VERSION_MAX` の場合にのみ `true` を返します（バージョニング導入前のレガシーエンベロープ向けにバージョン `0` が受理されます）。
+- `get_metadata` は `cert.metadata` を挿入順に走査します。同じキーが複数回出現する場合は最初に一致した値が優先されます。
+- `metadata_count` は `cert.metadata.len()` を返します。
+- VBC（Verum バイトコード）アーカイブ内の証明オブジェクトの内容アドレス指定バンドル格納については、[`core.proof.pcc`](/ja/docs/stdlib/proof#proof-carrying-code-pcc-vr) を参照してください。
 
-## ステータス {#status}
+```verum
+mount core.verify.certificate.{
+    CertificateSummary, CERTIFICATE_SCHEMA_VERSION_MAX,
+    get_metadata,
+};
 
-| ファイル | ステータス | 備考 |
+fn read_strategy_tag() {
+    let cert = CertificateSummary {
+        schema_version: CERTIFICATE_SCHEMA_VERSION_MAX,
+        backend: "z3",
+        backend_version: "4.13",
+        obligation_hash: "sha256:goal-2",
+        verum_version: "0.1.0",
+        created_at: "2025-01-15T12:00:00Z",
+        metadata: [("strategy", "reliable"), ("timeout_ms", "15000")],
+    };
+    assert_eq(get_metadata(cert, "strategy"), Maybe.Some("reliable"));
+}
+```
+
+---
+
+## 操作的一貫性（`core.verify.coherence`） {#operational-coherence-core-verify-coherence}
+
+`core.verify.coherence` は **AC/OC 操作的一貫性** のための標準ライブラリ証人（witness）サーフェスを定義します — `@verify(coherent)` 戦略の下で、分節証明書（articulation certificate: $\alpha$-cert、`core.action.articulation.Articulation` 経由）と制定証明書（enactment certificate: $\varepsilon$-cert、`core.action.enactments.Enactment` 経由）の間の対応関係を検査します。
+
+```verum
+@derive(Clone)
+public type RoundTripWitness is
+    | Identity
+    | Explicit { alpha_tag: Text, epsilon_tag: Text };
+
+public type CoherenceVerdict is
+    | Decidable
+    | SemiDecidable { public bound: Text }
+    | Undecidable { public reason: Text };
+
+public type CoherenceCert is protocol {
+    fn theorem_identifier(&self) -> Text;
+    fn articulation_witness(&self) -> &Articulation;
+    fn enactment_witness(&self) -> &Enactment;
+    pure fn round_trip_witness(&self) -> Maybe<RoundTripWitness>;
+    pure fn is_round_trip_id(&self) -> Bool {
+        self.round_trip_witness() is Maybe.Some(_)
+    }
+    pure fn verdict(&self) -> CoherenceVerdict;
+};
+```
+
+### 関数と参照インスタンス {#functions-and-reference-instance}
+
+| シンボル | シグネチャ / 役割 |
+|---|---|
+| `coherence_verdict_is_decidable` | `pure fn(v: CoherenceVerdict) -> Bool` — `CoherenceVerdict.Decidable` の場合にのみ `true` |
+| `coherence_verdict_tag` | `pure fn(v: CoherenceVerdict) -> Text` — `"Decidable"`、`"SemiDecidable"`、または `"Undecidable"` を返す |
+| `verify_alpha_epsilon_correspondence` | `pure fn<C: CoherenceCert>(cert: &C) -> CoherenceVerdict` — 証明書の決定可能性判定を読み取る |
+| `cert_is_production_ready` | `pure fn<C: CoherenceCert>(cert: &C) -> Bool` — `cert.is_round_trip_id()` かつ `coherence_verdict_is_decidable(cert.verdict())` の場合にのみ `true` |
+| `IdentityCoherenceCert` | $\alpha$-cert と $\varepsilon$-cert が一致する自明に一貫した定理向けの具象 `@derive(Clone)` `CoherenceCert` 実装（`round_trip_witness` は `Maybe.Some(RoundTripWitness.Identity)` を返し、`verdict` は `CoherenceVerdict.Decidable` を返す） |
+| `identity_coherence_cert` | `fn(theorem_identifier: Text, articulation: Articulation, enactment: Enactment) -> IdentityCoherenceCert` |
+
+`CoherenceVerdict` は `PartialEq`、`Eq`、`Display`（`"decidable"`、`"semi-decidable (<bound>)"`、`"undecidable: <reason>"`）、および `Debug` を実装しています。
+
+```verum
+mount core.verify.coherence.{
+    CoherenceCert,
+    coherence_verdict_is_decidable, coherence_verdict_tag,
+    verify_alpha_epsilon_correspondence, cert_is_production_ready,
+};
+
+fn check_coherence<C: CoherenceCert>(cert: &C) -> Bool {
+    let verdict = verify_alpha_epsilon_correspondence(cert);
+    let tag = coherence_verdict_tag(verdict);
+    if !coherence_verdict_is_decidable(verdict) {
+        print(f"{cert.theorem_identifier()} requires review: {tag}");
+        return false;
+    }
+    cert_is_production_ready(cert)
+}
+```
+
+---
+
+## メタ理論および健全性証明（attestation）サーフェス {#meta-theoretic-and-soundness-attestation-surface}
+
+以下の 5 つのモジュールは `core.verify` から一括再エクスポート**されません**。監査ウォーカー、メタ理論検査、またはカーネル解消境界を引用する証明コーパスを記述する際は、修飾パスでマウントしてください。
+
+### カーネル規則健全性インベントリ（`core.verify.kernel_soundness`） {#kernel-rule-soundness-inventory-core-verify-kernelsoundness}
+
+`core.verify.kernel_soundness` は、`crates/verum_kernel/` と共有される 38 個の規則識別子（`KERNEL_RULE_COUNT = 38`）を 7 つの `RuleCategory` フラグメント（`CatStructural`、`CatCubical`、`CatRefinement`、`CatQuotient`、`CatInductive`、`CatSmtAxiom`、`CatDiakrisis`）にわたって反映しています。
+
+```verum
+public type LemmaStatus is
+    | Proved
+    | Unsupported { public reason: Text }
+    | ModelUnavailable { public reason: Text }
+    | Admitted { public reason: Text }
+    | UnverifiedFrameworkReference {
+        public lemma_path: Text,
+        public framework: Text,
+        public citation: Text,
+    };
+```
+
+#### 誠実な規則ごとの分類 {#honest-per-rule-classification}
+
+このインベントリでは、抽象スキーマ上の分類、モデルの判定欠如、実行可能な拒否、および外部フレームワーク引用を意図的に区別しています。
+
+| 分類 | 個数 | 規則 | 意味 |
+|---|---:|---|---|
+| `Proved` | 21 | `KVar`, `KUniv`, `KQuotElim`, `KUniverseAscent`, `KRefine`, `KEpsilonOf`, `KAlphaOf`, `KModalBigAnd`, `KModalBox`, `KModalDiamond`, `KShape`, `KFlat`, `KSharp`, `KPathTyForm`, `KPathOverForm`, `KTransp`, `KReflIntro`, `KRefineErase`, `KRefineIntro`, `KQuotForm`, `KQuotIntro` | **抽象規則スキーマ**において証明済みとして分類されています。実行可能なチェッカの判定をモデルと結び付けるには、対応関係の証明が依然として必要です |
+| `ModelUnavailable` | 5 | `KRefineOmega`, `KInductive`, `KPos`, `KElim`, `KFwAx` | 判定（様相深度の不等式、宣言レジストリ、厳密正値性、分岐の型付け、権威ある公理検索）を抽象エクスポート内で表現できない実行可能カーネルチェック |
+| `Unsupported` | 5 | `KHComp`, `KGlue`, `KSmt`, `KEpsMu`, `KRoundTrip` | 実行可能カーネルによって明示的に**拒否**されるもの（認められた仮定とは異なります） |
+| `UnverifiedFrameworkReference` | 7 | `KPiForm`, `KLamIntro`, `KAppElim`, `KSigmaForm`, `KPairIntro`, `KFstElim`, `KSndElim` | `core.verify.kernel_v0.lemmas.*` 経由でルーティングされた未検証の上流 `mathlib4` または `zfc` 参照を保持するもの |
+| `Admitted` | 0 | (なし) | インベントリ内の明示的な無証明仮定（admission）はゼロ |
+
+#### 公開 API {#public-api}
+
+| モジュール / 再エクスポート | シンボル |
+|---|---|
+| `core.verify.kernel_soundness.model` | `UniverseLevel` (`Concrete`, `Variable`, `Succ`, `Max`, `Prop`), `universe_is_prop`, `universe_concrete_level`, `FrameworkId`, `SmtCertificateRef`, `CoreTerm` |
+| `core.verify.kernel_soundness.judgment` | `Context` (`new`, `bind`), `context_lookup`, `context_length`, `Judgment`, `SideCondition`, `Derivation`, `KernelRule`, `kernel_rule_name`, `KERNEL_RULE_COUNT` |
+| `core.verify.kernel_soundness.rules` | `RuleCategory`, `rule_category(r: KernelRule) -> RuleCategory` |
+| `core.verify.kernel_soundness.theorems` | `LemmaStatus`, `lemma_status`, `lemma_is_proved`, `lemma_admit_reason`, `lemma_unsupported_reason`, `lemma_framework_reference`, `lemma_model_unavailable_reason`, `lemma_name` |
+| `core.verify.kernel_soundness.theorem` | `Tuple2<A, B>`, `CorpusRow`, `corpus_row`, `corpus_rows`, `proved_rule_count`, `admitted_rule_count`, `admitted_lemma_iou_list`, `unverified_framework_rule_count`, `unsupported_rule_count`, `unsupported_lemma_list`, `model_unavailable_rule_count`, `corpus_has_only_structural_lemmas`, `corpus_admit_count` |
+
+### ブートストラップ CoC モデル（`core.verify.kernel_v0`） {#bootstrap-coc-model-core-verify-kernelv0}
+
+`core.verify.kernel_v0` は、最小限の 5 コンストラクタ de Bruijn Calculus of Constructions 項言語と 10 規則の導出モデルを定義します。
+
+- **`CoreTerm`**: `Var { index }`、`Universe { level }`、`Pi { domain, body }`、`Lam { domain, body }`、`App { function, argument }`、およびコンストラクタ `variable`、`universe`、`type_universe`、`product`、`abstraction`、`application`、さらに `same_term`、`substitute`、`is_strictly_positive`、`occurs_in`。
+- **`Context` と `Judgment`**: de Bruijn 型スタック（`empty`、`depth`、`extend_context`）および型付け判定 `Judgment { context, term, expected }`。
+- **`Derivation` と `DefinitionalEquality`**: 10 ケースの `Derivation`（`Var`、`Univ`、`FwAx`、`Pos`、`PiForm`、`LamIntro`、`AppElim`、`BetaConv`、`EtaConv`、`Sub`）、`DefinitionalEquality`（`Refl`、`Beta`、`Eta`、`Trans`）、`term_of`、`type_of`、および `core.verify.kernel_v0.rules.*` 配下の規則コンストラクタ。
+- **監査名簿（`soundness_roster()`）**: `LemmaStatus.{Proved, Admitted, DischargedByFramework}` を伴う 10 個の `RuleSoundnessRecord` エントリを返します。4 つの規則（`T-Var`、`T-Univ`、`T-FwAx`、`T-Pos`）が `Proved` とマークされ、6 つの規則（`T-Pi-Form`、`T-Lam-Intro`、`T-App-Elim`、`T-Beta`、`T-Eta`、`T-Sub`）は `core.verify.kernel_v0.lemmas` 内の 5 つの `@framework` 補題宣言（`subst_preserves_typing`、`cartesian_closure_for_pi`、`church_rosser_confluence`、`function_extensionality`、`cumulative_universe_inclusion`）を指しています。
+
+:::warning{title="ブートストラップモデル vs 本番ネイティブカーネル"}
+`core.verify.kernel_v0` は Verum 側のブートストラップモデルであり、`crates/verum_kernel/` にある**本番ネイティブチェッカとは別個**のものです。`core.verify.kernel_v0.lemmas/` の 5 つの宣言は外部文献（`mathlib4` / `zfc`）を引用する `@framework` 公理であり、独立した機械検証済みの Verum 証明ではありません。`kernel_v0` を実行可能チェッカの独立した健全性証明として扱わないでください。
+:::
+
+### 健全性証明（attestation）モジュール（`@kernel_discharge` 公理） {#soundness-attestation-modules-kerneldischarge-axioms}
+
+3 つの特化サブモジュールは、`@framework(...)` 引用と対になった `@kernel_discharge(...)` 公理を宣言しており、証明コーパスや監査サブコマンドがメタ理論的境界およびコンパイラ境界を明示的に参照できるようにします。
+
+| モジュール | 宣言された `@kernel_discharge` 公理 | 範囲と信頼性に関する注記 |
 |---|---|---|
-| `mod.vr` | **undocumented** | 再エクスポート — 適合性スイートはまだなし |
-| `level.vr` | **regression-only** | レベル認識述語 — [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) |
-| `attempt.vr` | **undocumented** | `attempt_verify` は安定；リトライヘルパーは未定 — 適合性スイートはまだなし |
-| `certificate.vr` | **undocumented** | 完全な save/load + 内容アドレス指定 — 適合性スイートはまだなし |
-| `coherence.vr` | **unverified** | 重複 + 孤児検査 — [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) |
-| `kernel_v0/` | **unverified** | 不透明な導出を持つブートストラップ規則モデル — [core-tests/verify/kernel_v0](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0) |
-| `kernel_soundness/` | **unverified** | メタ定理レジストリ（すべての健全性証明が登録済み） — [core-tests/verify/kernel_soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness) |
-| `codegen_soundness/` | **undocumented** | メタ定理レジストリ — 適合性スイートはまだなし |
-| `separation_soundness/` | **undocumented** | メタ定理レジストリ — 適合性スイートはまだなし |
-| `kernel_self_soundness/` | **undocumented** | 自己健全性証明 — 適合性スイートはまだなし |
-| `proof_term_examples/` | **undocumented** | 正規コーパス — 適合性スイートはまだなし |
+| `core.verify.kernel_self_soundness` (`predicative_reflection`) | `kernel_reflection_tower_base`, `kernel_reflection_tower_stable`, `kernel_reflection_tower_omega_bounded`, `kernel_reflection_tower_absolute_boundary` | `ZFC + 2-inacc` 下でのメタ理論的リフレクションタワー境界を記録します（内部の自己無矛盾性を主張するのではなく、ゲーデルの不完全性定理を明示的に認めています） |
+| `core.verify.codegen_soundness` | `kernel_vbc_lowering_preserves_semantics`, `kernel_ssa_construction_preserves_semantics`, `kernel_register_allocation_preserves_semantics`, `kernel_linear_scan_regalloc_preserves_semantics`, `kernel_llvm_emission_preserves_semantics`, `kernel_machine_code_emission_preserves_semantics` | `verum audit --codegen-attestation` が追跡する 6 つのコンパイラパスを反映しています。現在は機械化された Verum シミュレーション証明ではなく、公開されたシミュレーション図式の引用によって仮定されています |
+| `core.verify.separation_soundness` | `kernel_separation_logic_alignment_is_sound` | `core.logic.separation`（`HeapPredicate`、`HoareTriple`、`Capability`）と `crates/verum_kernel/` との間の構造的整合性を証明（attest）します |
 
-## コンパイラ側の参照先 {#compiler-side-reference}
+---
 
-`core.verify` は、コンパイラの検証パイプライン上に人間工学的な型＋マクロを公開します。
-パイプライン自体は以下で実装されています：
+## 適合性ステータス {#conformance-status}
 
-  * `crates/verum_smt/` — ソルバ非依存の形式検証ディスパッチ
-  * `crates/verum_kernel/` — 証明リプレイ用の最小信頼カーネル
-  * `crates/verum_verification/` — 検証条件 (VC) 生成、カーネルオーケストレーション
-  * `crates/verum_compiler/src/phases/verification_phase.rs` — パイプライン統合
+| サブモジュール | ステータス | 適合性スイートと備考 |
+|---|---|---|
+| `core.verify` (`mod.vr`) | **undocumented** | アンブレラ再エクスポート |
+| `core.verify.level` | **regression-only** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12 レベル、パース、順序数射影、ケイパビリティ述語 |
+| `core.verify.attempt` | **undocumented** | ポリシーディスパッチ（`evaluate_attempt`）および結果述語 |
+| `core.verify.certificate` | **undocumented** | `CertificateSummary`、`validate_schema`、メタデータ検索 |
+| `core.verify.coherence` | **unverified** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — α/ε 一貫性プロトコルおよび `IdentityCoherenceCert` |
+| `core.verify.kernel_soundness` | **unverified** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — 38 規則の抽象スキーマインベントリ |
+| `core.verify.kernel_v0` | **unverified** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — ブートストラップ CoC モデルおよび監査名簿 |
+| `core.verify.kernel_self_soundness` | **undocumented** | リフレクションタワーの `@kernel_discharge` 公理 |
+| `core.verify.codegen_soundness` | **undocumented** | コード生成パスシミュレーションの `@kernel_discharge` 公理 |
+| `core.verify.separation_soundness` | **undocumented** | 分離論理整合性の `@kernel_discharge` 公理 |
 
-仕様については `docs/verification/` を参照してください。`core.verify` は、
-そのパイプラインのランタイム／ライブラリから可視化された射影です。
+## コンパイラ側実装 {#compiler-side-implementation}
+
+これらの宣言を支えるコンパイラの検証パイプラインは次のクレートにあります。
+
+- `crates/verum_smt/` — ソルバ非依存の形式検証ディスパッチ
+- `crates/verum_kernel/` — 信頼された証明チェッカおよび証明書検証
+- `crates/verum_verification/` — 検証条件生成およびレベル射影
+- `crates/verum_compiler/src/phases/verification_phase.rs` — コンパイラパイプライン統合
+
+## 関連項目 {#see-also}
+
+- **[検証 → 段階的検証](/ja/docs/verification/gradual-verification)** — `@verify(...)` レベルがコンパイルをどのように駆動するか。
+- **[検証 → 一貫性](/ja/docs/verification/coherence)** — 操作的な α/ε 一貫性セマンティクス。
+- **[検証 → 信頼されたカーネル](/ja/docs/verification/trusted-kernel)** — ネイティブ証明チェッカのアーキテクチャ。
+- **[検証 → カーネル v0](/ja/docs/verification/kernel-v0)** — ブートストラップ CoC 仕様。
+- **[検証 → コード生成証明](/ja/docs/verification/codegen-attestation)** — コンパイラパスシミュレーション証明（attestation）。
+- **[検証 → リフレクションタワー](/ja/docs/verification/reflection-tower)** — 述語的リフレクション境界。
+- **[標準ライブラリ → proof](/ja/docs/stdlib/proof)** — 証明バンドル、篩リフレクション、契約、タクティク、およびカーネルブリッジ。
+- **[標準ライブラリ → logic](/ja/docs/stdlib/logic)** — Kripke 様相論理、線形論理、および分離論理代数。

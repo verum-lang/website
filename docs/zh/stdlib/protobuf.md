@@ -1,217 +1,232 @@
 ---
 title: "core.protobuf — Protocol Buffers 线格式编解码器"
-description: "规范 Protocol Buffers 线格式（Google 的 google.protobuf）的低级编码器/解码器。包含 tag / varint / fixed / length-delimited 编码、流式 Cursor 读取器及零拷贝视图辅助函数。"
+description: "低级 Protocol Buffers 线格式编码器与流式 ProtobufCursor 解码器，提供 varint、ZigZag、定宽整数与有界长度前缀原语。"
 status: regression-only
 locale: "zh"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "c78847b78dd5578a"
+canonicalSha256: "3850675744460df0"
 slug: "/zh/docs/stdlib/protobuf"
 ---
 
 # `core.protobuf` — Protocol Buffers 线格式编解码器 {#core-protobuf-protocol-buffers-wire-format-codec}
 
-用于规范 Protocol Buffers 线格式的低级编码器与解码器。足以满足手工构建 gRPC 或 Connect 客户端及服务端消息布局、与使用 protobuf 的外部服务集成，以及实现复用 varint / 长度前缀帧（length-delimited framing）词汇表的自定义二进制协议。
+`core.protobuf` 在 **Ring 5（domain）** 层为 [Protocol Buffers 线格式](https://protobuf.dev/programming-guides/encoding/)提供低级编码器与流式解码器。它为你提供构建 gRPC/Connect 封包、与外部 protobuf 服务互操作或封装自定义二进制协议所需的线格式原语，无需引入代码生成。
 
-本模块不提供基于 `.proto` 文件的 Schema 驱动代码生成；`core.protobuf` 刻意保持在协议线格式层（wire layer），以便调用方将其与任意自定义代数数据类型（ADT）自由组合。
+由 Schema 驱动的 `.proto` 代码生成刻意置于本模块之外——请直接将 `core.protobuf` 与普通的 Verum 类型组合使用。
 
-## 规范对齐 {#spec-alignment}
+## 快速开始：编码与解码消息 {#quick-start-encode-and-decode-a-message}
 
-| 关注点 | 依据规范 |
-|---|---|
-| 线格式 | [Google Protocol Buffers 线格式规范](https://protobuf.dev/programming-guides/encoding/) |
-| Varint 编码 | 小端序 base-128；最高有效位（MSB）= 延续位（continuation bit） |
-| ZigZag 有符号整数编码 | `(n << 1) ^ (n >> 31)`（32 位）、`(n << 1) ^ (n >> 63)`（64 位） |
-| Fixed32 / Fixed64 | 针对 `float` / `double` 的 IEEE 754 `bitcast`；小端序 |
-| Length-delimited | 变长整数（varint）长度前缀，后接 `len` 个原始字节 |
-| 组（Group）线类型（3、4） | 拒绝——仅限 proto2 且已被规范弃用 |
-
-## 模块布局 {#module-layout}
-
-| 子模块 | 用途 |
-|---|---|
-| `core.protobuf.wire` | `WireType`、varint / ZigZag / fixed / length-delimited 编解码器、`Cursor` |
-| `core.protobuf.error` | `ProtobufError`、`DecodeResult<T> = Result<T, ProtobufError>` |
-
-## 线类型 {#wire-types}
-
-| 线类型值 | 变体 | 用途 |
-|---|---|---|
-| 0 | `WireType.Varint` | `int32`、`int64`、`uint32`、`uint64`、`bool`、`enum`、`sint32`、`sint64` |
-| 1 | `WireType.Fixed64` | `fixed64`、`sfixed64`、`double` |
-| 2 | `WireType.LengthDelim` | `string`、`bytes`、嵌套消息、打包重复字段（packed repeat） |
-| 3 | *（无对应变体——拒绝）* | proto2 组起始标记；`WireType` 不对其建模，`WireType.from_u8` 返回 `ProtobufError.UnsupportedGroup` |
-| 4 | *（无对应变体——拒绝）* | proto2 组结束标记；同上 |
-| 5 | `WireType.Fixed32` | `fixed32`、`sfixed32`、`float` |
+以下示例编码了一条包含 varint、ZigZag 有符号整数、字符串和 fixed64 字段的消息，随后使用 `Cursor`（`ProtobufCursor` 的重导出别名）对其进行解码，同时跳过未知字段：
 
 ```verum
-public type WireType is
-    | Varint
-    | Fixed64
-    | LengthDelim
-    | Fixed32;
-```
-
-## 标签（Tag）编码 {#tag-encoding}
-
-标签是一个等于 `(field_number << 3) | wire_type` 的 varint：
-
-```verum
-public fn tag_value(field_number: UInt32, wire_type: WireType) -> UInt32;
-public fn write_tag(out: &mut List<Byte>, field_number: UInt32, wire_type: WireType);
-```
-
-字段编号 `0` 为保留值（解码时会返回 `ProtobufError.InvalidFieldNumber(0)` 并拒绝）。
-
-## 编码器 API {#encoder-api}
-
-```verum
-public fn write_varint(out: &mut List<Byte>, value: UInt64);
-
-public fn write_sint32(out: &mut List<Byte>, value: Int32);   // ZigZag + varint
-public fn write_sint64(out: &mut List<Byte>, value: Int64);
-
-public fn write_fixed32(out: &mut List<Byte>, value: UInt32);
-public fn write_fixed64(out: &mut List<Byte>, value: UInt64);
-
-public fn write_float32(out: &mut List<Byte>, value: Float);
-public fn write_float64(out: &mut List<Byte>, value: Float);
-
-public fn write_bool(out: &mut List<Byte>, value: Bool);
-
-public fn write_string(out: &mut List<Byte>, value: &Text);
-public fn write_bytes(out: &mut List<Byte>, value: &[Byte]);
-```
-
-规则：
-
-- `write_string` / `write_bytes` 先写入长度 varint 前缀，随后追加原始字节（写入时不重复校验 UTF-8——`Text` 接口通过构造保证了有效 UTF-8）。
-- `write_float32` / `write_float64` 通过 `to_bits` + `write_fixed32 / _64` 输出 IEEE 754 位模式——零别名（zero-aliasing），无需经由 `Text` 进行往返转换。
-- 组合完整消息严格遵循“先标签后载荷（tag-then-payload）”的顺序：
-
-```verum
-// message M { int32 f1 = 1; string f2 = 2; fixed64 f3 = 3; }
-let mut out: List<Byte> = [];
-write_tag(&mut out, 1, WireType.Varint);       write_varint(&mut out, 150_u64);
-write_tag(&mut out, 2, WireType.LengthDelim);  write_string(&mut out, &"hello");
-write_tag(&mut out, 3, WireType.Fixed64);      write_fixed64(&mut out, 0xDEAD_BEEF_u64);
-```
-
-## ZigZag 有符号 varint 编码 {#zigzag-signed-varint-encoding}
-
-```text
-encoded = (n << 1) ^ (n >> 31)     // sint32
-encoded = (n << 1) ^ (n >> 63)     // sint64
-```
-
-由以下四个纯函数实现：
-
-```verum
-public fn encode_zigzag_32(n: Int32) -> UInt32;
-public fn encode_zigzag_64(n: Int64) -> UInt64;
-public fn decode_zigzag_32(n: UInt32) -> Int32;
-public fn decode_zigzag_64(n: UInt64) -> Int64;
-```
-
-`write_sint32` / `write_sint64` 将 `encode_zigzag_*` 与 `write_varint` 组合；`read_sint32` / `read_sint64` 则执行逆向组合。
-
-## 解码器 API（低级） {#decoder-api-low-level}
-
-```verum
-public fn read_varint(buf: &[Byte], pos: Int) -> Result<(UInt64, Int), ProtobufError>;
-public fn read_sint32(buf: &[Byte], pos: Int) -> Result<(Int32, Int), ProtobufError>;
-public fn read_sint64(buf: &[Byte], pos: Int) -> Result<(Int64, Int), ProtobufError>;
-public fn read_fixed32(buf: &[Byte], pos: Int) -> Result<(UInt32, Int), ProtobufError>;
-public fn read_fixed64(buf: &[Byte], pos: Int) -> Result<(UInt64, Int), ProtobufError>;
-```
-
-每个函数都会返回 `(decoded_value, new_pos)`，使调用方无需手动维护显式位置变量即可在同一缓冲区上串联连续读取。`new_pos - pos` 即为本次消耗的字节数。
-
-## 流式读取器 — `Cursor` {#streaming-reader-cursor}
-
-```verum
-public type Cursor is {
-    buf: &[Byte],
-    pos: Int,
+mount core.protobuf.{
+    Cursor, DecodeResult, WireType,
+    write_fixed64, write_sint32, write_string, write_tag, write_varint,
 };
 
-let mut cursor = Cursor.new(&buf);
-while !cursor.at_end() {
-    let (field, wire_type) = cursor.read_tag()?;
-    match (field, wire_type) {
-        (1, WireType.Varint)      => handle_f1(cursor.read_varint()?),
-        (2, WireType.LengthDelim) => handle_f2(cursor.read_string()?),
-        (3, WireType.Fixed64)     => handle_f3(cursor.read_fixed64()?),
-        (_, wt)                   => cursor.skip(wt)?,   // 转发未知字段
+type Event is {
+    id: UInt64,
+    delta: Int32,
+    label: Text,
+    trace_bits: UInt64,
+};
+
+fn encode_event(ev: &Event) -> List<Byte> {
+    let mut out: List<Byte> = List.new();
+    write_tag(&mut out, 1_u32, WireType.Varint);       write_varint(&mut out, ev.id);
+    write_tag(&mut out, 2_u32, WireType.Varint);       write_sint32(&mut out, ev.delta);
+    write_tag(&mut out, 3_u32, WireType.LengthDelim);  write_string(&mut out, &ev.label);
+    write_tag(&mut out, 4_u32, WireType.Fixed64);      write_fixed64(&mut out, ev.trace_bits);
+    out
+}
+
+fn decode_event(wire: &[Byte]) -> DecodeResult<Event> {
+    let mut cursor = Cursor.new(wire);
+    let mut ev = Event { id: 0_u64, delta: 0_i32, label: "", trace_bits: 0_u64 };
+    while !cursor.at_end() {
+        let (field, wt) = cursor.read_tag()?;
+        match (field, wt) {
+            (1_u32, WireType.Varint)      => { ev.id = cursor.read_varint()?; }
+            (2_u32, WireType.Varint)      => { ev.delta = cursor.read_sint32()?; }
+            (3_u32, WireType.LengthDelim) => { ev.label = cursor.read_string()?; }
+            (4_u32, WireType.Fixed64)     => { ev.trace_bits = cursor.read_fixed64()?; }
+            (_, other_wt)                 => { cursor.skip(other_wt)?; }
+        }
     }
+    Result.Ok(ev)
 }
 ```
 
-Cursor 方法参考：
+## 模块布局 {#module-layout}
 
-| 方法 | 返回值 |
-|---|---|
-| `read_tag()` | `(field_number: UInt32, wire_type: WireType)` |
-| `read_varint()` / `read_sint32` / `read_sint64` | 解码后的整数 |
-| `read_fixed32` / `read_fixed64` | 按小端序解码的定长整数 |
-| `read_bool()` | 由 varint 解析得到的 `Bool`（`0` ↔ `false`，非零 ↔ `true`） |
-| `read_string()` | 经过 UTF-8 校验的 `Text`（非法输入时产生 `InvalidUtf8`） |
-| `read_bytes()` | 拥有所有权的 `List<Byte>` |
-| `read_length_delim_view()` | `(offset: Int, len: Int)` —— 指向 `buf` 的零拷贝视图 |
-| `skip(wire_type)` | 跳过未知形态的字段 |
-| `at_end()` | `Bool` —— 当 `pos == buf.len()` 时为 true |
+| 模块 | 导出项 |
+| --- | --- |
+| `core.protobuf` | 根重导出：`WireType`、`Cursor`（`ProtobufCursor` 别名）、`tag_value`、`write_tag`、`write_varint`、`write_sint32`、`write_sint64`、`write_fixed32`、`write_fixed64`、`write_float32`、`write_float64`、`write_bool`、`write_string`、`write_bytes`、`read_varint`、`read_sint32`、`read_sint64`、`read_fixed32`、`read_fixed64`、`encode_zigzag_32`、`encode_zigzag_64`、`decode_zigzag_32`、`decode_zigzag_64`、`ProtobufError`、`DecodeResult`。 |
+| `core.protobuf.wire` | `ProtobufCursor`、`WireType`、**`MAX_LENGTH_DELIM`** 以及所有编码器/解码器函数的定义模块。 |
+| `core.protobuf.error` | `ProtobufError` 与 `DecodeResult<T> is Result<T, ProtobufError>`。 |
 
-`read_length_delim_view` 形态是零拷贝 gRPC / Connect 解码器的关键性能路径——调用方直接对源缓冲区进行切片，而不必分配新的 `List<Byte>`。
+## 线类型与标签 {#wire-types-and-tags}
+
+`WireType` 对四种现行 protobuf 线类型进行建模，并显式拒绝已弃用的 proto2 组（group）标签（`3` 与 `4`）：
+
+| 线类型值 | `WireType` 变体 | Protobuf 字段类型 |
+| --- | --- | --- |
+| `0` | `WireType.Varint` | `int32`、`int64`、`uint32`、`uint64`、`bool`、`enum`、`sint32`、`sint64` |
+| `1` | `WireType.Fixed64` | `fixed64`、`sfixed64`、`double` |
+| `2` | `WireType.LengthDelim` | `string`、`bytes`、内嵌消息、紧凑重复字段（packed repeated field） |
+| `3`、`4` | *(拒绝)* | 已弃用的 proto2 组起止标记 —— `WireType.from_u8` 返回 `ProtobufError.UnsupportedGroup` |
+| `5` | `WireType.Fixed32` | `fixed32`、`sfixed32`、`float` |
+| `6+` | *(拒绝)* | `WireType.from_u8` 返回 `ProtobufError.InvalidWireType(b)` |
+
+方法与标签辅助函数：
+
+- `WireType.to_u8(&self) -> UInt8`
+- `WireType.from_u8(b: UInt8) -> Result<WireType, ProtobufError>`
+- `tag_value(field_number: UInt32, wire_type: WireType) -> UInt32` —— 计算 `(field_number << 3) | wire_type.to_u8()`
+- `write_tag(out: &mut List<Byte>, field_number: UInt32, wire_type: WireType)` —— 将 `tag_value` 编码为 varint 输出
+
+字段编号 `0` 由 protobuf 规范保留；`read_tag` 会拒绝它并返回 `ProtobufError.InvalidFieldNumber(0)`。
+
+## 编码器 API {#encoder-api}
+
+所有编码器均向 `out: &mut List<Byte>` 追加小端序字节：
+
+| 函数 | 签名 | 线格式编码 |
+| --- | --- | --- |
+| `write_varint` | `fn write_varint(out: &mut List<Byte>, value: UInt64)` | Base-128 无符号变长整数（1–10 字节）。 |
+| `write_sint32` | `fn write_sint32(out: &mut List<Byte>, value: Int32)` | 32 位 ZigZag + varint。 |
+| `write_sint64` | `fn write_sint64(out: &mut List<Byte>, value: Int64)` | 64 位 ZigZag + varint。 |
+| `write_fixed32` | `fn write_fixed32(out: &mut List<Byte>, value: UInt32)` | 4 字节小端序整数。 |
+| `write_fixed64` | `fn write_fixed64(out: &mut List<Byte>, value: UInt64)` | 8 字节小端序整数。 |
+| `write_float32` | `fn write_float32(out: &mut List<Byte>, value: Float)` | 通过 `@intrinsic("f32_to_bits", value as Float32)` 获取 IEEE 754 `f32` 位模式 + `write_fixed32`。 |
+| `write_float64` | `fn write_float64(out: &mut List<Byte>, value: Float)` | 通过 `@intrinsic("f64_to_bits", value)` 获取 IEEE 754 `f64` 位模式 + `write_fixed64`。 |
+| `write_bool` | `fn write_bool(out: &mut List<Byte>, value: Bool)` | Varint `1_u64` 或 `0_u64`。 |
+| `write_string` | `fn write_string(out: &mut List<Byte>, value: &Text)` | Varint 字节长度 + 原始 UTF-8 字节。 |
+| `write_bytes` | `fn write_bytes(out: &mut List<Byte>, value: &[Byte])` | Varint 字节长度 + 原始字节。 |
+
+此外还导出了纯 ZigZag 转换辅助函数：
+
+- `encode_zigzag_32(n: Int32) -> UInt32` 与 `decode_zigzag_32(n: UInt32) -> Int32`
+- `encode_zigzag_64(n: Int64) -> UInt64` 与 `decode_zigzag_64(n: UInt64) -> Int64`
+
+## 无状态解码器函数 {#stateless-decoder-functions}
+
+每个低级解码器接收 `buf: &[Byte]` 与字节偏移 `pos: Int`，返回 `Result<(T, Int), ProtobufError>`，其中包含已解码值与更新后的游标位置：
+
+| 函数 | 签名 | 校验逻辑 |
+| --- | --- | --- |
+| `read_varint` | `fn read_varint(buf: &[Byte], pos: Int) -> Result<(UInt64, Int), ProtobufError>` | 上限为 10 字节；拒绝第 10 字节存在溢出位（`(b & 0x7F) > 1`），返回 `ProtobufError.VarintOverflow`，防止非规范编码与 `UInt64` 值发生别名冲突。 |
+| `read_sint32` | `fn read_sint32(buf: &[Byte], pos: Int) -> Result<(Int32, Int), ProtobufError>` | Varint + 32 位 ZigZag 解码。 |
+| `read_sint64` | `fn read_sint64(buf: &[Byte], pos: Int) -> Result<(Int64, Int), ProtobufError>` | Varint + 64 位 ZigZag 解码。 |
+| `read_fixed32` | `fn read_fixed32(buf: &[Byte], pos: Int) -> Result<(UInt32, Int), ProtobufError>` | 4 字节小端序读取；若剩余字节不足 4 字节则返回 `UnexpectedEof`。 |
+| `read_fixed64` | `fn read_fixed64(buf: &[Byte], pos: Int) -> Result<(UInt64, Int), ProtobufError>` | 8 字节小端序读取；若剩余字节不足 8 字节则返回 `UnexpectedEof`。 |
+
+:::note{title="尚无 read_float32 / read_float64 辅助函数"}
+`core.protobuf.wire` 提供了 `write_float32` 和 `write_float64`，但目前尚未提供对应的 `read_float32` 与 `read_float64` 读取函数。要解码 IEEE 754 float/double 字段，请使用 `read_fixed32` 或 `read_fixed64`（或 `Cursor.read_fixed32` / `Cursor.read_fixed64`）读取原始位模式，再在调用方代码中完成位转换。
+:::
+
+## 流式读取器 — `ProtobufCursor`（`Cursor`） {#streaming-reader-protobufcursor-cursor}
+
+`ProtobufCursor`（在 `core.protobuf` 中重导出为 `Cursor`）拥有一个复制而来的 `buf: List<Byte>` 并追踪 `pos: Int`。**`buf` 与 `pos` 均为私有字段**——请通过 `position()` 与 `at_end()` 检查游标进度，并通过 `read_length_delim_view()` 读取内嵌切片。
+
+```verum
+// 定义在 core.protobuf.wire 中（字段为私有）：
+public type ProtobufCursor is {
+    buf: List<Byte>,
+    pos: Int,
+};
+```
+
+| 方法 | 签名 | 行为 |
+| --- | --- | --- |
+| `ProtobufCursor.new` | `fn new(buf: &[Byte]) -> ProtobufCursor` | 将 `buf` 复制到内部 `List<Byte>`（`List.from_slice(buf)`），起始位置 `pos = 0`。 |
+| `at_end` | `fn at_end(&self) -> Bool` | 当 `position() >= buf.len()` 时返回 `true`。 |
+| `position` | `fn position(&self) -> Int` | 距离缓冲区起始处的当前字节偏移。 |
+| `read_tag` | `fn read_tag(&mut self) -> Result<(UInt32, WireType), ProtobufError>` | 解码标签 varint，校验线类型，拒绝字段编号 `0`。 |
+| `read_varint` | `fn read_varint(&mut self) -> Result<UInt64, ProtobufError>` | 读取无符号 64 位 varint。 |
+| `read_sint32` / `read_sint64` | `fn read_sint32(&mut self) -> Result<Int32, ProtobufError>` / `-> Result<Int64, ProtobufError>` | 读取 ZigZag 有符号 varint。 |
+| `read_fixed32` / `read_fixed64` | `fn read_fixed32(&mut self) -> Result<UInt32, ProtobufError>` / `-> Result<UInt64, ProtobufError>` | 读取 4 字节或 8 字节小端序整数。 |
+| `read_bool` | `fn read_bool(&mut self) -> Result<Bool, ProtobufError>` | 读取 varint（`0` 为 `false`，非零为 `true`）。 |
+| `read_length_delim_view` | `fn read_length_delim_view(&mut self) -> Result<(Int, Int), ProtobufError>` | 依据 `MAX_LENGTH_DELIM` 与缓冲区边界校验长度，推进 `pos`，并在不分配拷贝的情况下返回 `(start, len)` 偏移量。 |
+| `read_string` | `fn read_string(&mut self) -> Result<Text, ProtobufError>` | 读取长度前缀切片并校验 UTF-8（遇到无效字节返回 `InvalidUtf8`）。 |
+| `read_bytes` | `fn read_bytes(&mut self) -> Result<List<Byte>, ProtobufError>` | 将长度前缀切片读取为拥有所有权的 `List<Byte>`。 |
+| `skip` | `fn skip(&mut self, wire_type: WireType) -> Result<(), ProtobufError>` | 跳过给定线类型的一个字段。 |
+
+### 恶意输入安全上限（`MAX_LENGTH_DELIM`） {#hostile-input-safety-cap-maxlengthdelim}
+
+`core.protobuf.wire.MAX_LENGTH_DELIM` 为 **`32 * 1024 * 1024`**（32 MiB），且必须从 `core.protobuf.wire` 挂载（未在 `core.protobuf` 根路径重导出）。`read_length_delim_view` 分三层防御 OOM 与整数溢出攻击：
+
+1. 拒绝超出 `Int.MAX` 的线长度（返回 `LengthTooLarge`，其中 `declared: -1` 且 `limit: MAX_LENGTH_DELIM`）。
+2. 在进行任何内存分配之前拒绝超出 `MAX_LENGTH_DELIM` 的线长度（返回 `LengthTooLarge`）。
+3. 检查 `pos + len` 是否存在回绕与缓冲区越界（返回 `InvalidLength`）。
+
+## 内嵌消息与未知字段转发 {#embedded-messages-and-unknown-field-forwarding}
+
+由于 `ProtobufCursor` 的缓冲区与偏移字段均为私有，在解码嵌套消息或逐字节保留未知字段时，请将原始的 `wire: &[Byte]` 切片与 `cursor` 一同保留：
+
+```verum
+mount core.protobuf.{Cursor, DecodeResult, WireType, write_tag};
+
+/// 解码嵌套的长度前缀消息，无需预先复制其切片。
+fn decode_embedded(wire: &[Byte], cursor: &mut Cursor) -> DecodeResult<Cursor> {
+    let (start, len) = cursor.read_length_delim_view()?;
+    Result.Ok(Cursor.new(&wire[start..start + len]))
+}
+
+/// 将未知字段原样转发至输出 protobuf 缓冲区。
+fn forward_unknown(
+    wire: &[Byte],
+    cursor: &mut Cursor,
+    out: &mut List<Byte>,
+    field: UInt32,
+    wt: WireType,
+) -> DecodeResult<()> {
+    let start = cursor.position();
+    cursor.skip(wt)?;
+    let end = cursor.position();
+    write_tag(out, field, wt);
+    out.extend_from_slice(&wire[start..end]);
+    Result.Ok(())
+}
+```
 
 ## 错误模型 {#error-model}
+
+`ProtobufError` 实现了 `Display`、`Debug`、`PartialEq` 和 `Eq`，且 `DecodeResult<T>` 为 `Result<T, ProtobufError>`：
 
 ```verum
 public type ProtobufError is
     | UnexpectedEof
     | VarintOverflow
     | InvalidWireType(UInt8)
-    | InvalidLength { declared: Int, available: Int }
+    | InvalidLength { public(in super) declared: Int, public(in super) available: Int }
+    | LengthTooLarge { public(in super) declared: Int, public(in super) limit: Int }
     | InvalidUtf8
     | InvalidFieldNumber(UInt64)
-    | LengthTooLarge { declared: Int, limit: Int }
     | UnsupportedGroup;
-
-public type DecodeResult<T> is Result<T, ProtobufError>;
 ```
 
-| 变体 | 触发时机 |
-|---|---|
-| `UnexpectedEof` | 读取器在字段中途遇到缓冲区末尾 |
-| `VarintOverflow` | Varint 延续链超过 10 字节（规范上限） |
-| `InvalidWireType { bits }` | 低 3 位不属于 `{0,1,2,3,4,5}` |
-| `InvalidLength { declared, available }` | 长度前缀声明的值大于剩余缓冲区长度 |
-| `InvalidUtf8` | `read_string` 未通过 Unicode 标量值校验 |
-| `InvalidFieldNumber(0)` | 字段编号为 0（规范保留） |
-| `UnsupportedGroup` | 线类型 3 或 4（已弃用的 proto2 组） |
+| 变体 | 载荷 | 返回时机 |
+| --- | --- | --- |
+| `UnexpectedEof` | *(无)* | 输入在标签、varint 或定长字段中途意外结束。 |
+| `VarintOverflow` | *(无)* | Varint 超过 10 字节，或第 10 字节携带无效高位。 |
+| `InvalidWireType` | `(UInt8)` | 标签低 3 位不在 `{0, 1, 2, 3, 4, 5}` 中（具体为 `6` 或 `7`）。 |
+| `InvalidLength` | `{ declared: Int, available: Int }` *(包作用域 `public(in super)`)* | 长度前缀载荷超出了缓冲区剩余字节。 |
+| `LengthTooLarge` | `{ declared: Int, limit: Int }` *(包作用域 `public(in super)`)* | 声明长度超过 `MAX_LENGTH_DELIM`（32 MiB）或 `Int.MAX`。 |
+| `InvalidUtf8` | *(无)* | `read_string` 遇到无效的 UTF-8 字节。 |
+| `InvalidFieldNumber` | `(UInt64)` | 标签解码出保留字段编号 `0`。 |
+| `UnsupportedGroup` | *(无)* | 已弃用的 proto2 组线类型 `3` 或 `4`。 |
 
-## 性能说明 {#performance-notes}
+## 状态 {#status}
 
-- Varint 读/写是一个受限于 10 字节的紧凑循环（该规范上限可防止 `UInt64` 溢出）。若恶意输入在超过 10 字节后仍将延续位置为 1，则会触发 `VarintOverflow`。
-- 定长读/写是单次小端序加载/存储操作；在 x86-64 上会编译为一条 `MOV` 指令（AOT 路径）或一次 4/8 字节 memcpy（解释器）。
-- `read_length_delim_view` 返回 `(offset, len)` 二元组，以便调用方无拷贝地切入输入缓冲区——这是零拷贝 gRPC 的热路径。
-- `read_string` 中的 UTF-8 校验采用与 `core.text.text.from_utf8` 相同的确定有限自动机（DFA），并为合法 ASCII 提供快速路径。
-
-## 未知字段转发 {#unknown-field-forwarding}
-
-实现 Schema 版本 N 的 gRPC 服务端必须将传入请求中的未知字段原封不动地转发给上游服务。`Cursor.skip(wire_type)` 调用无需解析载荷即可跳过任意字段——配合记录行进中的缓冲区范围，调用方即可在响应中重新输出原始的未知字节。
-
-```verum
-fn forward_unknown(cursor: &mut Cursor, out: &mut List<Byte>, field: UInt32, wt: WireType) -> DecodeResult<()> {
-    let start = cursor.pos;
-    cursor.skip(wt)?;
-    let raw = &cursor.buf[start..cursor.pos];
-    write_tag(out, field, wt);
-    for b in raw { out.push(*b); }
-    Ok(())
-}
-```
+| 文件 | 状态 | 备注 |
+| --- | --- | --- |
+| `mod.vr` | **undocumented** | 仅包含根重导出。 |
+| `error.vr` | **regression-only** | [core-tests/protobuf/error](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/error) —— `ProtobufError` 变体、相等性矩阵、`Display` 与 `Debug`。 |
+| `wire.vr` | **stable** | [core-tests/protobuf/wire](https://github.com/verum-lang/verum/tree/main/core-tests/protobuf/wire) —— 解释器下的 `WireType`、规范 10 字节 varint、ZigZag、定宽类型、`ProtobufCursor`、`MAX_LENGTH_DELIM` 与 `skip`。 |
 
 ## 另请参阅 {#see-also}
 
-- [`stdlib/encoding`](/zh/docs/stdlib/encoding) — 当线格式不是 protobuf 时可用的 JSON / CBOR / MessagePack / Base64 / varint 编解码器。
-- [`stdlib/http2`](/zh/docs/stdlib/http2) — gRPC / Connect 所依托的传输层协议。
-- Google 的 [protobuf 语言指南](https://protobuf.dev/programming-guides/proto3/)，了解 `.proto` Schema 约定。
+- [`core.encoding`](/zh/docs/stdlib/encoding) —— JSON、Base64、十六进制与独立 varint 编解码器。
+- [`core.net` / HTTP/2](/zh/docs/stdlib/http2) —— gRPC 与 Connect 底层使用的 HTTP/2 帧层。
+- [`core.compress`](/zh/docs/stdlib/compress) —— gzip 与 Zstd 消息压缩。

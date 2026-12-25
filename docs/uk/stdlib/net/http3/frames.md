@@ -2,64 +2,52 @@
 locale: "uk"
 sidebar_position: 2
 title: "Фрейми HTTP/3 (RFC 9114 §7)"
-description: "Побайтова дротова структура кожного типу фрейму HTTP/3 у потоках запитів, відповідей і керування."
+description: "Дротовий формат кожного типу фреймів HTTP/3, правила допустимості потоків, ідентифікатори SETTINGS, префікси односпрямованих потоків і семантика GOAWAY."
+status: unverified
+status_detail: "Кодеки фреймів HTTP/3 і допоміжні засоби типів потоків реалізовані в core.net.h3.{frame, settings}; core-tests/net/h3/frame наразі неперевірений в INVENTORY.md (базові перевірки DATA, GOAWAY та префіксів потоків керування виконуються в core-tests/net/h3)."
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "144379506a04d945"
+canonicalSha256: "b0eef6387c63ed4d"
 slug: "/uk/docs/stdlib/net/http3/frames"
 ---
 
 # Фрейми HTTP/3 — RFC 9114 §7 {#http-3-frames-rfc-9114-7}
 
-Кожен фрейм HTTP/3 має спільну структуру:
+Кожен фрейм HTTP/3 має спільний дротовий формат RFC 9114 §7.1:
 
-```
+```text
 HTTP/3 Frame Format {
-    Type (i),              ← QUIC varint
-    Length (i),            ← QUIC varint: кількість байтів корисного навантаження
+    Type (i),              // ціле змінної довжини QUIC (varint)
+    Length (i),            // ціле змінної довжини QUIC: довжина корисного навантаження в байтах
     Frame Payload (..),
 }
 ```
 
-Фрейми передаються в таких потоках:
+Фрейми передаються в трьох категоріях потоків QUIC:
 
-- **Потік керування (Control stream)** — односпрямований потік із префіксом
-  типу потоку `0x00`, який відкривається один раз кожною стороною; переносить
-  `SETTINGS`, `CANCEL_PUSH`, `GOAWAY` і `MAX_PUSH_ID`.
-- **Потоки запитів і відповідей** — ініційовані клієнтом двоспрямовані потоки
-  QUIC (ідентифікатори потоків `4 × N`, до `2⁶² − 4`); переносять `DATA`,
-  `HEADERS` і (сервер → клієнт) `PUSH_PROMISE`.
-- **Потік серверного надсилання (Push stream)** — ініційований сервером
-  односпрямований потік із префіксом типу потоку `0x01`, за яким іде varint
-  `push_id`; переносить `HEADERS` і `DATA`.
+- **Потік керування (Control stream)** — односпрямований потік із префіксом типу потоку `0x00`, що відкривається один раз кожною стороною; переносить `SETTINGS`, `CANCEL_PUSH`, `GOAWAY` і `MAX_PUSH_ID`.
+- **Потоки запитів і відповідей** — ініційовані клієнтом двоспрямовані потоки (ідентифікатори `4 * N`); переносять `DATA`, `HEADERS` і (від сервера до клієнта) `PUSH_PROMISE`.
+- **Потоки примусової передачі (Push streams)** — ініційовані сервером односпрямовані потоки з префіксом типу потоку `0x01`, за яким іде `push_id`; переносять `HEADERS` і `DATA`.
 
-І `Type`, і `Length` є цілими числами змінної довжини QUIC (RFC 9000 §16).
-Невідомі типи фреймів у потоках запитів або керування ПОВИННІ ігноруватися
-(RFC 9114 §7.2.8). Типи фреймів GREASE `0x1F × N + 0x21` із RFC 8701
-перевіряють дотримання цієї вимоги.
+Невідомі типи фреймів у потоках запитів чи керування зберігаються як `H3Frame.ReservedFrame` та ігноруються згідно з RFC 9114 §7.2.8 (включно з типами GREASE `0x1F * N + 0x21`).
 
 ## Каталог фреймів {#frame-catalogue}
 
 | Тип | Назва | Керування | Запит | Семантика |
-|-----:|------|:-------:|:-------:|-----------|
-| 0x00 | `DATA` | — | ✓ | Байтовий потік тіла |
-| 0x01 | `HEADERS` | — | ✓ | Закодована QPACK секція полів |
-| 0x03 | `CANCEL_PUSH` | ✓ | — | Відхилення серверного надсилання (varint `push_id`) |
-| 0x04 | `SETTINGS` | ✓ | — | Список параметрів із пар varint `(id, value)` |
-| 0x05 | `PUSH_PROMISE` | — | ✓ | Анонс серверного надсилання (`push_id` + заголовки) |
-| 0x07 | `GOAWAY` | ✓ | — | Коректне завершення з'єднання (`stream_id` або `push_id`) |
-| 0x0D | `MAX_PUSH_ID` | ✓ | — | Збільшення квоти серверних надсилань (`max_push_id`) |
-| будь-який | `ReservedFrame` | обидва | обидва | Пропускається наскрізно; ігнорується за RFC 9114 §7.2.8 |
+| ---: | --- | :---: | :---: | --- |
+| `0x00` | `DATA` | — | Так | Байтовий потік тіла повідомлення |
+| `0x01` | `HEADERS` | — | Так | Секція полів у кодуванні QPACK |
+| `0x03` | `CANCEL_PUSH` | Так | — | Відхилити серверну передачу push (`push_id` varint) |
+| `0x04` | `SETTINGS` | Так | — | Список параметрів із пар `(id, value)` у форматі varint |
+| `0x05` | `PUSH_PROMISE` | — | Так | Оголошення серверної передачі push (`push_id` + заголовки) |
+| `0x07` | `GOAWAY` | Так | — | Плавне завершення роботи (`stream_id` або `push_id`) |
+| `0x0D` | `MAX_PUSH_ID` | Так | — | Підвищення верхньої межі ID серверної передачі push |
+| інший | `ReservedFrame` | Так | Так | Ігнороване розширення або фрейм GREASE (RFC 9114 §7.2.8) |
 
-У `core.net.h3.frame` функції `encode_frame(&H3Frame, &mut List<Byte>)` та
-`decode_frame(&[Byte], Int) -> Result<(H3Frame, Int), H3FrameError>`
-серіалізують і розбирають тип-суму `H3Frame` (`DataFrame`, `HeadersFrame`,
-`CancelPushFrame`, `SettingsFrame`, `PushPromiseFrame`, `GoawayFrame`,
-`MaxPushIdFrame`, `ReservedFrame`). Помилки декодування повертаються як
-`H3FrameError` (`Truncated`, `VarintFailure` або `InvalidValue(Text)`).
+`core.net.h3.frame` надає `encode_frame(&H3Frame, &mut List<Byte>)` та `decode_frame(&[Byte], Int) -> Result<(H3Frame, Int), H3FrameError>` над `H3Frame` (`DataFrame`, `HeadersFrame`, `CancelPushFrame`, `SettingsFrame`, `PushPromiseFrame`, `GoawayFrame`, `MaxPushIdFrame`, `ReservedFrame`). Помилки декодування повідомляють `H3FrameError` (`Truncated`, `VarintFailure` або `InvalidValue(Text)`).
 
-## Тіло фрейму SETTINGS (§7.2.4) {#settings-frame-body-7-2-4}
+## Фрейм `SETTINGS` (`0x04`, §7.2.4) {#settings-frame-0x04-7-2-4}
 
-```
+```text
 SETTINGS Frame {
     Type (i) = 0x04,
     Length (i),
@@ -72,126 +60,68 @@ SETTINGS Frame {
 
 Зареєстровані ідентифікатори (`core.net.h3.frame` і `core.net.h3.settings`):
 
-| ID | Назва | Типово | RFC |
-|---:|------|--------:|-----|
-| 0x01 | `QPACK_MAX_TABLE_CAPACITY` | 0 | RFC 9204 §5 |
-| 0x06 | `MAX_FIELD_SECTION_SIZE` | Не задано | RFC 9114 §7.2.4.1 |
-| 0x07 | `QPACK_BLOCKED_STREAMS` | 0 | RFC 9204 §5 |
-| 0x08 | `ENABLE_CONNECT_PROTOCOL` | 0 (вимк.) | RFC 9220 |
-| 0x33 | `H3_DATAGRAM` | 0 (вимк.) | RFC 9297 |
+| ID | Константа | Типово | RFC |
+| ---: | --- | ---: | --- |
+| `0x01` | `SETTING_QPACK_MAX_TABLE_CAPACITY` | `0` | RFC 9204 §5 |
+| `0x06` | `SETTING_MAX_FIELD_SECTION_SIZE` | Не вказано | RFC 9114 §7.2.4.1 |
+| `0x07` | `SETTING_QPACK_BLOCKED_STREAMS` | `0` | RFC 9204 §5 |
+| `0x08` | `SETTING_ENABLE_CONNECT_PROTOCOL` | `0` (вимк.) | RFC 9220 |
+| `0x33` | `SETTING_H3_DATAGRAM` | `0` (вимк.) | RFC 9297 |
 
-`H3Settings.defaults()` опускає ідентифікатор `0x06`. Щоб оголосити скінченний
-максимальний розмір нестисненої секції полів, викликайте
-`with_field_section_limit(n)`. Нуль кодується явно. Значення, більші за
-`2⁶² − 1` (`QUIC_VARINT_MAX`), повертають `H3Error.SettingOutOfRange`, оскільки
-вони не вміщуються в ціле змінної довжини QUIC. `field_section_limit()`
-повертає `Maybe.None`, коли співрозмовник опустив це налаштування, і
-`Maybe.Some(n)`, коли він передав значення. Невідомі ідентифікатори
-зберігаються в `H3Settings.extras`.
-Див. [RFC 9114 §4.2.2](https://www.rfc-editor.org/rfc/rfc9114#section-4.2.2).
+`H3Settings.defaults()` опускає `0x06`. Викличте `with_field_section_limit(n)`, щоб оголосити скінченний ліміт розміру нестиснених заголовків (включно з `0`); значення понад `2⁶² − 1` повертають `H3Error.SettingOutOfRange`. `field_section_limit()` повертає `Maybe.None`, якщо опущено, і `Maybe.Some(n)`, якщо задано. Невідомі ідентифікатори зберігаються в `H3Settings.extras`.
 
-Побайтовий `SETTINGS` із `qpack_max_table_capacity=4`,
-`max_field_section_size=8`:
+Приклад фрейму `SETTINGS` із `qpack_max_table_capacity = 4` та `max_field_section_size = 8`:
 
-```
-[0x04]        ← тип SETTINGS
-[0x04]        ← довжина = 4
-[0x01 0x04]   ← qpack_max_table_capacity = 4
-[0x06 0x08]   ← max_field_section_size = 8
+```text
+[0x04]        // тип SETTINGS
+[0x04]        // довжина = 4 байти
+[0x01 0x04]   // qpack_max_table_capacity = 4
+[0x06 0x08]   // max_field_section_size = 8
 ```
 
-Див. [`frame_encode_kat`](#references) та
-[`settings_codepoints`](#references).
+## Допустимість потоків (§7.2) {#stream-legality-7-2}
 
-## Допустимість фреймів (§7.2) {#frame-legality-7-2}
+| Фрейм | Потік керування | Потік запиту | Потік push |
+| --- | :---: | :---: | :---: |
+| `DATA` | Ні | Так | Так |
+| `HEADERS` | Ні | Так | Так |
+| `CANCEL_PUSH` | Так | Ні | Ні |
+| `SETTINGS` | Лише перший фрейм | Ні | Ні |
+| `PUSH_PROMISE` | Ні | Так (сервер → клієнт) | Ні |
+| `GOAWAY` | Так | Ні | Ні |
+| `MAX_PUSH_ID` | Так | Ні | Ні |
+| `ReservedFrame` | Так | Так | Так |
 
-| Фрейм | У потоці керування | У потоці запиту | У push-потоці |
-|-------|:---:|:---:|:---:|
-| `DATA` | ✗ | ✓ | ✓ |
-| `HEADERS` | ✗ | ✓ | ✓ |
-| `CANCEL_PUSH` | ✓ | ✗ | ✗ |
-| `SETTINGS` | лише першим | ✗ | ✗ |
-| `PUSH_PROMISE` | ✗ | ✓ (сервер → клієнт) | ✗ |
-| `GOAWAY` | ✓ | ✗ | ✗ |
-| `MAX_PUSH_ID` | ✓ | ✗ | ✗ |
-| `ReservedFrame` | ✓ | ✓ | ✓ |
+`H3Frame` надає методи `is_control_stream_legal(&self) -> Bool` та `is_request_stream_legal(&self) -> Bool`. Фрейми не на своєму місці породжують `H3Error.UnexpectedFrame { on_stream_kind, frame_type }`, а повторні фрейми `SETTINGS` породжують `H3Error.SettingsRepeat`; обидві помилки відображаються на дротовий код `H3ErrorCode.H3_FRAME_UNEXPECTED` (`0x0105`).
 
-Тип `H3Frame` надає два методи-предикати:
+## Префікси односпрямованих потоків (§6.2) {#unidirectional-stream-prefixes-6-2}
 
-```verum
-implement H3Frame {
-    public fn is_control_stream_legal(&self) -> Bool;
-    public fn is_request_stream_legal(&self) -> Bool;
-}
-```
+Кожна сторона відкриває свій потік керування префіксом varint `0x00`, за яким одразу йде `SETTINGS`:
 
-Недопустимий фрейм у невідповідному потоці породжує
-`H3Error.UnexpectedFrame { on_stream_kind, frame_type }` (а повторний фрейм
-`SETTINGS` породжує `H3Error.SettingsRepeat`); обидві помилки відображаються на
-дротовий прикладний код `H3ErrorCode.H3_FRAME_UNEXPECTED` (`0x0105`).
-
-## Встановлення з'єднання {#connection-establishment}
-
-Кожна сторона відкриває свій потік керування, записуючи префікс типу потоку
-(varint `0x00` для керування), одразу за яким іде фрейм `SETTINGS`:
-
-```
-[0x00]                                ← тип потоку керування (varint)
-[0x04] [len] [settings entries...]    ← фрейм SETTINGS
+```text
+[0x00]                                // ControlStream
+[0x04] [len] [settings entries...]    // фрейм SETTINGS
 [подальші фрейми керування...]
 ```
 
-Інші типи односпрямованих потоків (`UniStreamType`, кодуються й декодуються
-функціями `encode_stream_type` і `decode_stream_type`):
+`UniStreamType` (`encode_stream_type` / `decode_stream_type` у `core.net.h3.frame`) охоплює:
 
-- **Push-потік** — тип `0x01` (за яким іде varint `push_id`, ініціюється сервером)
-- **Потік кодувальника QPACK** — тип `0x02`
-- **Потік декодувальника QPACK** — тип `0x03`
+- `0x00` — потік керування (`STREAM_TYPE_CONTROL`)
+- `0x01` — потік push (`STREAM_TYPE_PUSH`, за яким іде `push_id` varint)
+- `0x02` — потік кодера QPACK
+- `0x03` — потік декодера QPACK
 
-Кожна кінцева точка створює власні односпрямовані потоки керування, кодувальника
-й декодувальника. Див. [QPACK](./qpack).
+## `GOAWAY` (`0x07`) {#goaway-0x07}
 
-## Сценарій серверного надсилання (Server Push) {#server-push-flow}
+Сигнал плавного завершення роботи в потоці керування, що переносить один varint:
 
-Клієнт дозволяє серверне надсилання, оголошуючи `MAX_PUSH_ID`; сервер надсилає
-`PUSH_PROMISE` у потоці запиту з посиланням на `push_id` ресурсу, що
-надсилається, після чого відкриває односпрямований push-потік із заголовками та
-тілом відповіді.
+- **Від сервера до клієнта**: останній ініційований клієнтом `stream_id` запиту, який сервер обробить.
+- **Від клієнта до сервера**: останній `push_id`, який клієнт прийме.
 
-Дротова структура `PUSH_PROMISE`:
+Потоки поза цією межею відхиляються з кодом `H3ErrorCode.H3_REQUEST_CANCELLED` (`0x010C`).
 
-```
-[0x05]                          ← тип
-[length]                        ← varint: push_id_len + encoded_headers_len
-[push_id]                       ← varint
-[encoded_headers ...]           ← секція полів QPACK
-```
+## Див. також {#see-also}
 
-Керування потоком:
-
-- `CANCEL_PUSH(push_id)` — будь-яка сторона відхиляє активне серверне надсилання.
-- `MAX_PUSH_ID(id)` — клієнт підвищує допустиму квоту серверних надсилань.
-
-Див. [серверне надсилання](./server-push).
-
-## GOAWAY {#goaway}
-
-Сигнал коректного завершення з'єднання в потоці керування. Корисне навантаження
-— одне ціле змінної довжини (varint):
-
-- **Від сервера:** останній `stream_id` ініційованого клієнтом запиту, який
-  сервер обробить.
-- **Від клієнта:** останній `push_id`, який клієнт прийме.
-
-Подальші потоки з ідентифікаторами вище за вказаний відхиляються з кодом
-`H3ErrorCode.H3_REQUEST_CANCELLED` (`0x010C`).
-
-## Джерела {#references}
-
-- `core/net/h3/frame.vr`
-- `vcs/specs/L2-standard/net/h3/frame_encode_kat.vr`
-- `vcs/specs/L2-standard/net/h3/frame_roundtrip.vr`
-- `vcs/specs/L2-standard/net/h3/frame_type_codepoints.vr`
-- `vcs/specs/L2-standard/net/h3/settings_codepoints.vr`
-- `vcs/specs/L2-standard/net/h3/frame_qpack_typecheck.vr`
-- `vcs/specs/L2-standard/net/h3/h3_error_variants.vr`
+- [Огляд `core.net.h3`](/uk/docs/stdlib/net/http3/) — карта модулів і статус відповідності.
+- [QPACK](/uk/docs/stdlib/net/http3/qpack) — кодування секцій полів усередині `HEADERS` і `PUSH_PROMISE`.
+- [Серверна передача push](/uk/docs/stdlib/net/http3/server-push) — `PUSH_PROMISE`, `MAX_PUSH_ID` та `CANCEL_PUSH`.

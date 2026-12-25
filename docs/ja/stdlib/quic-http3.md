@@ -1,43 +1,104 @@
 ---
-title: QUIC と HTTP/3 — リダイレクト
-description: 純粋 Verum 製 QUIC v1（RFC 9000/9001/9002）、TLS 1.3、および HTTP/3（RFC 9114）+ QPACK（RFC 9204）の専用ドキュメントセクションへのポインタ。
+title: "QUIC、HTTP/3、および TLS 1.3 スタック"
+description: "純粋 Verum による QUIC v1 (RFC 9000/9001/9002)、TLS 1.3 (RFC 8446)、および HTTP/3 (RFC 9114) + QPACK (RFC 9204) トランスポートスタックの概要。"
 status: partial
+status_detail: "純粋 Verum による TLS 1.3、QUIC v1、および HTTP/3/QPACK のワイヤコーデックおよびステートマシンは core.net.{tls13, quic, h3, http3} にわたって実装されています。適合性は stable なワイヤ定数／コーデックサブモジュールから regression-only および partial なランタイムカバレッジにまたがります。"
 locale: "ja"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "5d6701f2c1c46126"
+canonicalSha256: "49d12acadbae69d6"
 slug: "/ja/docs/stdlib/quic-http3"
 ---
 
-# QUIC と HTTP/3 {#quic-and-http-3}
+# QUIC、HTTP/3、および TLS 1.3 スタック {#quic-http-3-tls-1-3-stack}
 
-Verum の純粋 Verum 製 QUIC v1（RFC 9000、RFC 9001、RFC 9002）、TLS 1.3、および
-HTTP/3（RFC 9114）+ QPACK（RFC 9204）スタックのドキュメントは、
-`core.net.*` のモジュール構成に対応した専用のリファレンスセクションにあります。
+Verum は外部の C 製 TLS または QUIC ライブラリを使わず、Ring 1.5 の暗号プリミティブ（`core.security.{aead, cipher, ecc, kdf}`、`core.hash`、`core.mac`）および V-LLSI の UDP/TCP ソケット上に構築された完全な純粋 Verum 製モダントランスポートスタックを **Ring 5 — domain**（`core/rings.toml`）で提供しています。
 
-- **[`core.net.quic`](/ja/docs/stdlib/net/quic)** — QUIC v1 トランスポート（RFC
-  9000 / 9001 / 9002）。[フレーム](/ja/docs/stdlib/net/quic/frames)、[パケット](/ja/docs/stdlib/net/quic/packets)、[暗号](/ja/docs/stdlib/net/quic/crypto)、[トランスポートパラメータ](/ja/docs/stdlib/net/quic/transport-params)、および[リカバリ](/ja/docs/stdlib/net/quic/recovery)の専用ページがあります。
-- **[`core.net.h3`](/ja/docs/stdlib/net/http3)** — QUIC 上に構築された
-  HTTP/3（RFC 9114）および
-  QPACK（RFC 9204）。[フレーム](/ja/docs/stdlib/net/http3/frames)、[QPACK](/ja/docs/stdlib/net/http3/qpack)、[優先度制御](/ja/docs/stdlib/net/http3/priority)、および[サーバープッシュ](/ja/docs/stdlib/net/http3/server-push)の専用ページがあります。
-- **[`core.net.tls13`](/ja/docs/stdlib/net/tls)** — QUIC `CRYPTO` フレーム内で運ばれる
-  TLS 1.3 ハンドシェイク。[ハンドシェイクステートマシン](/ja/docs/stdlib/net/tls/handshake)、[拡張カタログ](/ja/docs/stdlib/net/tls/extensions)、[キースケジュール](/ja/docs/stdlib/net/tls/keyschedule)、および[レコード層](/ja/docs/stdlib/net/tls/record-layer)の専用ページがあります。
+## プロトコル階層 {#protocol-layering}
 
-## アーキテクチャ概要 {#architecture-overview}
+```mermaid
+flowchart TB
+    APP["アプリケーション / Weft サーバー (core.net.weft.{http3, h3})"]
+    H3["HTTP/3 + QPACK (core.net.http3 ランタイムおよび core.net.h3 ワイヤエンジン)"]
+    QUIC["QUIC v1 トランスポート (core.net.quic: ストリーム、パケット、リカバリ、CC)"]
+    TLS["TLS 1.3 ハンドシェイクおよびキースケジュール (core.net.tls13)"]
+    UDP["UDP トランスポート (core.net.udp / core.net.quic.transport)"]
+    SYS["V-LLSI プラットフォームシステムコール (core.sys)"]
 
-トランスポート、パケット保護、損失検出および輻輳制御（NewReno、CUBIC、BBR）、TLS 1.3 ハンドシェイク、ならびに HTTP/3 + QPACK コーデックは、外部 C 製 QUIC ライブラリのシムを使わず純粋な Verum で実装されています。純粋 Verum ランタイムのライブエントリポイントは `core.net.quic`（`QuicConnection`、`QuicListener`、`QuicStream`、`QuicConfig`）および `core.net.http3`（`Http3Client`、`Http3Server`、`Http3Request`、`Http3Response`、`QpackEncoder`、`QpackDecoder`）からエクスポートされており、`core.net.quic.api`（`QuicClient`、`QuicServer`）および `core.net.h3.{client, server}`（`H3Client`、`H3Server`）の型付きプロトコルファサードと併存しています。
+    APP --> H3
+    H3 --> QUIC
+    QUIC <--> TLS
+    QUIC --> UDP
+    UDP --> SYS
+```
+
+バイトストリーム上に直接 TLS レコードをフレーミングする TCP+TLS とは異なり、QUIC は TLS 1.3 ハンドシェイクメッセージを `CRYPTO` フレーム内に運び、TLS 1.3 キースケジュール（`core.net.tls13.keyschedule`）を使用して QUIC パケット保護鍵およびヘッダ保護鍵（`core.net.quic.crypto`）を導出します。
+
+## クイックスタート：HTTP/3 クライアントリクエスト {#quick-start-http-3-client-request}
+
+`core.net.http3.Http3Client` は QUIC v1 コネクションを開き（ALPN `"h3"` をネゴシエート）、HTTP/3 制御ストリームおよび QPACK 一方向ストリームを確立して、双方向 QUIC ストリーム上でリクエストを送信します。
+
+```verum
+mount core.net.addr.{SocketAddr};
+mount core.net.http.{Method};
+mount core.net.http2.hpack.{HeaderField};
+mount core.net.quic.{QuicConfig};
+mount core.net.http3.{Http3Client, Http3Error};
+
+async fn fetch_h3(peer: &SocketAddr) -> Result<Text, Http3Error> {
+    let config = QuicConfig.client(&"example.com")
+        .with_alpn(&["h3"]);
+
+    let client = Http3Client.connect(peer, config).await?;
+    let headers: List<HeaderField> = List.new();
+    let resp = client.request(Method.Get, &"/health", &headers, b"").await?;
+    let body = Text.from_utf8_lossy(resp.body.as_slice());
+    client.close().await?;
+    Result.Ok(body)
+}
+```
+
+HTTP/3 フレーミングなしの生多重化 QUIC ストリームには、`core.net.quic.QuicConnection.connect(&peer, config)` で接続し、`conn.open_bidi_stream().await` または `conn.open_uni_stream().await` でストリームを開いてください。
+
+## リファレンスセクション {#reference-sections}
+
+各プロトコル層には、`core.net.*` モジュールツリーを鏡映する専用の複数ページリファレンスがあります。
+
+| 層 | モジュール | リファレンスセクション | サブページ |
+| --- | --- | --- | --- |
+| **TLS 1.3** | `core.net.tls13`（および `core.net.tls` ストリームラッパー） | [`core.net.tls13`](/ja/docs/stdlib/net/tls/) | [ハンドシェイク](/ja/docs/stdlib/net/tls/handshake)、[拡張機能](/ja/docs/stdlib/net/tls/extensions)、[キースケジュール](/ja/docs/stdlib/net/tls/keyschedule)、[レコード層](/ja/docs/stdlib/net/tls/record-layer) |
+| **QUIC v1** | `core.net.quic` | [`core.net.quic`](/ja/docs/stdlib/net/quic/) | [フレーム](/ja/docs/stdlib/net/quic/frames)、[パケット](/ja/docs/stdlib/net/quic/packets)、[暗号](/ja/docs/stdlib/net/quic/crypto)、[トランスポートパラメータ](/ja/docs/stdlib/net/quic/transport-params)、[リカバリ](/ja/docs/stdlib/net/quic/recovery) |
+| **HTTP/3 & QPACK** | `core.net.h3` および `core.net.http3` | [`core.net.h3` / `core.net.http3`](/ja/docs/stdlib/net/http3/) | [フレーム](/ja/docs/stdlib/net/http3/frames)、[QPACK](/ja/docs/stdlib/net/http3/qpack)、[優先度制御](/ja/docs/stdlib/net/http3/priority)、[サーバープッシュ](/ja/docs/stdlib/net/http3/server-push) |
+
+## 高レベルランタイムと sans-I/O プロトコルエンジン {#high-level-runtime-vs-sans-i-o-protocol-engines}
+
+| 層 | 高レベル非同期ランタイム API | Sans-I/O ワイヤおよびステートマシンエンジン |
+| --- | --- | --- |
+| **TLS 1.3** | `core.net.tls.{TlsStream, TlsConnector, TlsAcceptor, TlsConfig}` | `core.net.tls13.{record, keyschedule, handshake, session}` |
+| **QUIC v1** | `core.net.quic.{QuicConnection, QuicListener, QuicStream, QuicConfig}` | `core.net.quic.{packet, frame, crypto, recovery, stream_sm, connection_sm, api, transport}` |
+| **HTTP/3** | `core.net.http3.{Http3Client, Http3Server}` | `core.net.h3.{connection, frame, settings, priority, push, streaming, webtransport, qpack, client, server}` |
+
+ネットワークアプリケーションを記述する場合は高レベルランタイム API を選択してください。カスタムイベントループへの組み込み、決定論的シミュレーションテストの記述、またはプロキシやプロトコルアナライザの構築には、sans-I/O プロトコルエンジンを直接使用してください。
 
 ## クックブックの例 {#cookbook-examples}
 
-実行可能なクライアントおよびサーバーの例については、次を参照してください。
+- [`quic-client`](/ja/docs/cookbook/quic-client) — QUIC v1 コネクションを開き、双方向ストリームデータを交換する。
+- [`quic-server`](/ja/docs/cookbook/quic-server) — `QuicListener` をバインドし、多重化ストリームを受け付ける。
+- [`h3-client`](/ja/docs/cookbook/h3-client) — QUIC 上で HTTP/3 リクエストを発行する。
+- [`h3-server`](/ja/docs/cookbook/h3-server) — `Http3Server` で HTTP/3 レスポンスを配信する。
 
-- [`quic-client`](/ja/docs/cookbook/quic-client)
-- [`quic-server`](/ja/docs/cookbook/quic-server)
-- [`h3-client`](/ja/docs/cookbook/h3-client)
-- [`h3-server`](/ja/docs/cookbook/h3-server)
+## ステータス {#status}
 
-## 適合性ステータス {#conformance-status}
+| 層 / モジュール | ステータス | 適合性スイート |
+| --- | --- | --- |
+| `core.net.tls` | **partial** | [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
+| `core.net.tls13` | **partial** | [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| `core.net.quic` | **regression-only** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.h3` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.http3` | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
+| `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |
 
-モジュールごとの適合性ステータスおよび既知の制限事項は、個別の
-[`core.net.quic`](/ja/docs/stdlib/net/quic)、[`core.net.h3`](/ja/docs/stdlib/net/http3)、および
-[`core.net.tls13`](/ja/docs/stdlib/net/tls) ページ、ならびに
-`core-tests/INVENTORY.md` で追跡されています。
+## 関連項目 {#see-also}
+
+- [`core.net`](/ja/docs/stdlib/net) — ネットワーキング概要、TCP、UDP、DNS、HTTP/1.1、および TLS ストリームラッパー。
+- [`core.net.http2`](/ja/docs/stdlib/http2) — TCP+TLS 上の HTTP/2 フレーミングおよび HPACK。
+- [`core.net.weft`](/ja/docs/stdlib/net/weft/overview) — HTTP/1.1、HTTP/2、および HTTP/3 統合を備えた HTTP サーバーフレームワーク。

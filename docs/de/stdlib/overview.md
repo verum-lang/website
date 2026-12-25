@@ -4,7 +4,7 @@ title: Überblick über die Standardbibliothek
 description: "Eine kohärente Verum-Standardbibliothek — 53 Kernmodule in einer 9-Ringe-Abhängigkeitshierarchie, schneller Aufgabenindex, semantische Typen und Laufzeitverfügbarkeit."
 locale: "de"
 canonicalId: "stdlib/overview"
-canonicalSha256: "e7fc2eed554f78f4"
+canonicalSha256: "0e42e13cea911355"
 slug: "/de/docs/stdlib/overview"
 ---
 
@@ -18,8 +18,8 @@ Statt Bibliotheken entlang einer Allokator-Grenze aufzuspalten, organisiert Veru
 mount core.time.Duration;
 
 fn main() {
-    // Sprachvokabular (Maybe, Result, List, Map, Set, Text, Heap, print, assert)
-    // steht automatisch über core.prelude zur Verfügung.
+    // Sprachvokabular (Maybe, Result, List, Map, Set, Text, Heap, assert)
+    // steht automatisch über core.prelude zur Verfügung; `print` ist ein Compiler-Built-in.
     let mut tags: List<Text> = List.new();
     tags.push("systems".clone());
     tags.push("verified".clone());
@@ -65,7 +65,7 @@ fn main() {
 | --- | --- |
 | [`core.base`](/de/docs/stdlib/base) | `Maybe`, `Result`, `Ordering`, `Iterator`, Operator- und Fähigkeitsprotokolle, `Heap`, `Shared`, `Cow`, `Cell`/`RefCell`, `panic`/`assert`, `env`, `serde`, `semver`, `glob`, `retry` |
 | [`core.collections`](/de/docs/stdlib/collections) | `List`, `Map`, `Set`, `Deque`, `BTreeMap`, `BTreeSet`, `BinaryHeap`, `LruCache`, `BloomFilter`, `Graph` |
-| [`core.text`](/de/docs/stdlib/text) | UTF-8-`Text`, `Char`, `TextBuilder`, Formatierung, reines Verum-`Regex`, Tagged Literals, Case-Folding, exakte Numerik ([`Decimal`](/de/docs/stdlib/decimal), `BigInt`, `BigDecimal`, `Rational`) |
+| [`core.text`](/de/docs/stdlib/text) | UTF-8-`Text`, `Char`, `TextBuilder`, Formatierung, reines Verum-`Regex`, Tagged Literals, Case-Folding, exakte Numerik ([`Decimal`](/de/docs/stdlib/decimal), `BigInt`, `BigDecimal`, `Rational`, `modular`) |
 | [`core.mem`](/de/docs/stdlib/mem) | CBGR-Allokator, 32-Byte-`AllocationHeader`, `ThinRef`/`FatRef`, Capabilities, Epochen, Hazard-Pointer, Arenen |
 | [`core.intrinsics`](/de/docs/stdlib/intrinsics) | Compiler-Intrinsics: Arithmetik, Bitoperationen, Gleitkomma, Speicher, Atomics, SIMD, Laufzeit sowie `@llvm_only`-architekturspezifische Low-Level-Operationen |
 
@@ -165,7 +165,7 @@ fn main() {
 | Modul | Zweck |
 | --- | --- |
 | [`core.types`](/de/docs/stdlib/types) | Polymorphe Kinds, quantitative Typtheorie (QTT) und zweistufige Typtheorie (2LTT) |
-| [`core.logic`](/de/docs/stdlib/logic) | Modale (Kripke-) und lineare Logik-Kernel |
+| [`core.logic`](/de/docs/stdlib/logic) | Modale (Kripke-), lineare und Trennungslogik-Kernel |
 | [`core.concurrency`](/de/docs/stdlib/concurrency) | Typisierte Nebenläufigkeitsmodelle: π-Kalkül-Prozesse und Session-Typen |
 | [`core.control`](/de/docs/stdlib/control) | Begrenzte Fortsetzungen (`shift` / `reset`) |
 | [`core.eval`](/de/docs/stdlib/eval) | Call-by-Push-Value-(CBPV-)Termalgebra |
@@ -173,8 +173,8 @@ fn main() {
 | [`core.theory_interop`](/de/docs/stdlib/theory-interop) | Theorienregister, Kan-Erweiterungs-Übersetzung, Descent-Kohärenz-Auditing und JSON-RPC-Austauschprotokoll |
 
 :::info{title="Über core.prelude und core/target"}
-- **`core.prelude`** ist inline in `core/mod.vr` definiert und wird automatisch in jedes Verum-Modul importiert (sofern dies nicht mit `@no_implicit_prelude` unterdrückt wird). Es folgt einem strikten **Spracheinschlussgesetz**: Es re-exportiert nur das, was Grammatik, Typprüfer und `@derive(...)` benötigen (`Maybe`, `Result`, `Ordering`, Kernprotokolle/-operatoren/-fehler, das `Iterator`-Modell und Bereichskonstruktoren, `panic`/`assert`-Hilfsfunktionen, `Heap`/`Shared`/`Cow`/`Cell`/`RefCell`, primitive Methoden, Coercions, `Text`, `format_debug`/`format_debug_text` sowie `List`/`Map`/`Set` direkt aus ihren definierenden Ring-0-Modulen). Bibliotheken wie `io`, `sync`, `time`, `math` und Standard-`context`-Dienste werden stets explizit über `mount` eingebunden.
-- **`core/target/`** enthält lokale Build- und Audit-Artefakte, kein Standardbibliotheksmodul.
+- **`core.prelude`** ist inline in `core/mod.vr` definiert und wird automatisch in jedes Verum-Modul importiert (sofern dies nicht mit `@no_implicit_prelude` unterdrückt wird). Es folgt einem strikten **Spracheinschlussgesetz**: Es re-exportiert nur das, was Grammatik, Typprüfer und `@derive(...)` benötigen (`Maybe`, `Result`, `Ordering`, Kernprotokolle/-operatoren/-fehler, das `Iterator`-Modell und Bereichskonstruktoren, `panic`/`assert`-Hilfsfunktionen, `Heap`/`Shared`/`Cow`/`Cell`/`RefCell`, primitive Methoden, Coercions, `Text`, `format_debug`/`format_debug_text` sowie `List`/`Map`/`Set` direkt aus ihren definierenden Ring-0-Modulen). `print` ist ein Compiler-Built-in statt eines Prelude-Re-Exports, und Bibliotheken wie `io`, `sync`, `time`, `math` und Standard-`context`-Dienste werden stets explizit über `mount` eingebunden.
+- **`target`** ist in `core/rings.toml` für Plattform-Zieldeskriptoren Ring 1 zugewiesen, während das lokale Verzeichnis `core/target/` Build- und Audit-Artefakte enthält und kein veröffentlichtes Top-Level-Stdlib-Modul darstellt.
 :::
 
 ## Schichtenarchitektur {#layered-architecture}
@@ -189,24 +189,25 @@ Ein Root-Mount (`mount core.*;`) zählt als Abhängigkeit von der gesamten Re-Ex
 
 | Ring | Schichtenname | Mitglieder (`core/rings.toml`) |
 | --- | --- | --- |
-| **0** | `primitive` *(kohäsiv)* | `base`, `types`, `intrinsics`, `collections.{list, map, set}`, `text.text` |
+| **0** | `primitive` *(kohäsiv)* | `base`, `types`, `intrinsics`, `collections.{list, map, set, slice}`, `text.{text, char, binary64}` |
 | **0.5** | `contract` | `context.random`, `base.serde` |
-| **1** | `platform` *(kohäsiv)* | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` |
+| **1** | `platform` *(kohäsiv)* | `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` |
 | **1.5** | `byte-primitive` | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.{hkdf, pbkdf2}`, `security.cipher`, `security.aead` |
-| **2** | `data` | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `id`, `math.frameworks.msfs.key_symbols`, `base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
-| **3** | `runtime` | `async`, `concurrency`, `runtime` (einschließlich `runtime.thread`, `runtime.pool`), `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.{distributed, random_vec, stack_model}`, `theory_interop.coord` |
+| **2** | `data` | `collections`, `text`, `encoding`, `math`, `simd.bytes`, `logic`, `io`, `time`, `sync`, `net.url`, `sys.interrupt`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
+| **3** | `runtime` | `async`, `concurrency`, `runtime` (einschließlich `runtime.thread`, `runtime.pool`), `context`, `control`, `tracing`, `metrics`, `signal`, `sys.signal`, `cache`, `action`, `eval`, `math.{distributed, random_vec, stack_model}`, `theory_interop.coord` |
 | **4** | `language-services` | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` |
-| **5** | `domain` | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop`, `math.{frameworks, foundations}`, `cache.adapters` |
+| **5** | `domain` | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `math.{frameworks, foundations}`, `cache.adapters`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop` |
 | **5.5** | `integration-client` | `security.spiffe.workload_api`, `security.x509.{crl_client, ocsp_client, verifier}`, `security.{sigstore, tuf, oidc, transparency_log, secrets}`, `mesh.xds.client`, `mesh.k8s` |
 
 **Das Ringgesetz:** Ein Modul in Ring *N* darf nur von Ringen strikt unterhalb von *N* abhängen. Zwei Ringe sind als *kohäsiv* markiert, weil gegenseitige Abhängigkeiten innerhalb dieser Ringe intrinsisch und nicht zufällig sind: In Ring 0 bilden `Maybe` ↔ `Result` und `base` ↔ `intrinsics` / `collections.list` ein untrennbares Sprachvokabular; in Ring 1 ruft futex-gestütztes `sync.atomic` `sys` auf, während die `sys`-Initialisierung Atomics verwendet, und `intrinsics.lowlevel` liest `sys`-CPU-Feature-Tabellen, während `sys` auf Intrinsics aufbaut.
 
-**Die Platzierung folgt gemessenen Abhängigkeiten, nicht Themen:**
+**Die Platzierung folgt tatsächlichen Abhängigkeitskanten, nicht Themen:**
 
-- **Sprachvokabular in Ring 0:** `collections.{list, map, set}` und `text.text` liegen in Ring 0, weil `base` und das Prelude direkt von ihnen abhängen, während der Rest von `collections` (B-Bäume, Deques, LRU-Caches, Bloom-Filter) und `text` (Regex, Formatierer) in Ring 2 verbleiben.
+- **Sprachvokabular in Ring 0:** `collections.{list, map, set, slice}` und `text.{text, char, binary64}` liegen in Ring 0, weil `base` und das Prelude direkt von ihnen abhängen, während der Rest von `collections` (B-Bäume, Deques, LRU-Caches, Bloom-Filter) und `text` (Regex, Formatierer) in Ring 2 verbleiben.
 - **Abhängigkeitsfreie Verträge in Ring 0.5:** `context.random` und `base.serde` deklarieren Protokolle und `context`-Signaturen ausschließlich über Ring-0-Typen, sodass Ring-2-Mathematik- und -Kodierungsmodule darauf verweisen können, ohne nach oben auf Ring-3-Dienste abzuhängen.
+- **Plattformgrenze in Ring 1:** `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, portables `simd`, wertbasiertes `net.addr` und `base.env` bilden die OS- und Hardware-Grenze; höherstufiges Byte-Scanning (`simd.bytes`), `net.url` und `sys.interrupt` liegen in Ring 2, und `sys.signal` liegt in Ring 3.
 - **Byte-Primitive in Ring 1.5:** Digests, MACs, Entropie, Konstantzeit-Operationen, Kurven, KDFs (`hkdf`, `pbkdf2`), Chiffren und AEADs sitzen unterhalb von Ring 2 und Ring 5, damit `collections`, `encoding`, `cog` und TLS/QUIC niemals nach oben vom vollständigen `security`-Stack abhängen.
-- **Laufzeitdienste in Ring 3:** `runtime.thread` und `runtime.pool` sitzen in Ring 3 neben `async` und `runtime`, während vernetzte Client-Hälften (`sigstore`, `tuf`, `oidc`, `secrets`, `x509`-Widerrufsclients, `spiffe.workload_api`, `mesh.xds.client`, `mesh.k8s`) in Ring 5.5 oberhalb von `net` liegen.
+- **Laufzeitdienste in Ring 3:** `runtime.thread`, `runtime.pool`, `signal` und `sys.signal` sitzen in Ring 3 neben `async` und `runtime`, während vernetzte Client-Hälften (`sigstore`, `tuf`, `oidc`, `secrets`, `x509`-Widerrufsclients, `spiffe.workload_api`, `mesh.xds.client`, `mesh.k8s`) in Ring 5.5 oberhalb von `net` liegen.
 
 Das vollständige Ringgesetz, deklarierte Ausnahmen und die CI-Durchsetzungsregeln finden Sie in der [Ring-Architektur der Standardbibliothek](/de/docs/architecture/stdlib-ring-architecture).
 
@@ -274,7 +275,7 @@ Das Standard-Baking des Archivs `runtime.vbca` schließt `embedded`- und `none`-
 
 ### Domänenimplementierungen in reinem Verum und verbleibende partielle Lowerings {#pure-verum-domain-implementations-and-remaining-partial-lowerings}
 
-Domänenmodule, die zuvor hinter externen Bindings gestubbt waren, liefern nun Implementierungen in reinem Verum aus, die direkt in `runtime.vbca` kompiliert werden:
+Zu den direkt in `runtime.vbca` kompilierten Domänenimplementierungen in reinem Verum gehören:
 
 - **`core.security`**: BLS12-381-Pairings und Schwellenwertsignaturen, ML-KEM (FIPS 203), ML-DSA (FIPS 204), SLH-DSA / SPHINCS+ (FIPS 205), Halo2 + KZG10, STARK + FRI, SPIFFE Workload API (gRPC/HTTP/2 über Unix-Domain-Sockets) und Secrets-Clients in reinem Verum.
 - **`core.net`**: QUIC- (`core.net.quic`) und HTTP/3-Transportstacks (`core.net.h3`, `core.net.http3`), Framing, QPACK sowie TLS-1.3-Record- und Handshake-Schichten in reinem Verum.

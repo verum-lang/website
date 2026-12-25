@@ -4,8 +4,10 @@ title: 测试 TUI 应用
 description: "针对 `update` 的单元测试、针对 `view` 的快照测试以及基于虚拟终端的集成测试。"
 locale: "zh"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "800d6be12a655feb"
+canonicalSha256: "a4d9d1a7eba5d18f"
 slug: "/zh/docs/stdlib/term/guides/testing-tui"
+status: unverified
+status_detail: "core.term 模型与 Buffer 快照测试指南；Layer 3 和 Layer 6 一致性测试套件在 INVENTORY.md 中仍处于未验证状态。"
 ---
 
 # 测试 TUI 应用 {#testing-tui-applications}

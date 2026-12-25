@@ -2,13 +2,17 @@
 sidebar_position: 6
 title: "aead — AEAD 暗号（AES-GCM、ChaCha20-Poly1305）"
 description: "認証付き関連データ暗号（AEAD）。AES-128/256-GCM および ChaCha20-Poly1305。TLS 1.3 および QUIC で使用される AEAD レイヤです。"
+status: unverified
+status_detail: "Ring 1.5（バイトプリミティブ）。純粋 Verum 製の AES-GCM および ChaCha20-Poly1305 実装。適合性インベントリ上ではスイートは未検証のままであり、インタプリタの既知回答テストはパスする一方、ネイティブ AOT ではパック済みバイト配列フィールドのローワリング制限を共有しています。"
 locale: "ja"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "a7e691fb0adaba02"
+canonicalSha256: "6a430e4c833ec084"
 slug: "/ja/docs/stdlib/security/aead"
 ---
 
 # `core.security.aead` — 認証付き暗号 {#core-security-aead-authenticated-encryption}
+
+**Ring 1.5（`byte-primitive`） — 純粋 Verum による認証付き関連データ暗号**
 
 ## AEAD とは何か、なぜ重要なのか {#what-is-aead-and-why-does-it-matter}
 
@@ -32,12 +36,14 @@ TLS 1.3（RFC 8446）は AEAD を必須としています。QUIC（RFC 9001）�
 
 ## 2 つの AEAD、1 つの API 形状 {#two-aeads-one-api-shape}
 
-```
+```text
 ┌──────────────────────────────────────────────────────────────────┐
 │                     AEAD API (same shape for both)               │
 │                                                                  │
-│  seal(key, iv, aad, plaintext)  → (ciphertext, tag)             │
-│  open(key, iv, aad, ciphertext, tag) → Result<plaintext, Error> │
+│  encrypt(iv, aad, pt, &mut ct, &mut tag)                         │
+│  decrypt(iv, aad, ct, &tag, &mut pt) -> Result<(), Error>        │
+│  *_seal(key, iv, aad, pt, &mut sealed)  // ciphertext || tag     │
+│  *_open(key, iv, aad, sealed, &mut pt)                           │
 └──────────────────────────────────────────────────────────────────┘
             │                                    │
             ▼                                    ▼
@@ -45,8 +51,8 @@ TLS 1.3（RFC 8446）は AEAD を必須としています。QUIC（RFC 9001）�
    │  AES-128/256-GCM   │              │  ChaCha20-Poly1305       │
    │                    │              │                          │
    │  NIST SP 800-38D   │              │  RFC 8439 §2.8           │
-   │  Hardware-accel    │              │  Pure-software friendly  │
-   │  TLS/QUIC default  │              │  TLS/QUIC MTI mobile     │
+   │  Pure Verum        │              │  Pure Verum (ARX)        │
+   │  TLS/QUIC default  │              │  Constant-time software  │
    └────────────────────┘              └──────────────────────────┘
 ```
 
@@ -90,8 +96,11 @@ AES-GCM は **Counter モード**の AES（機密性のため）と **GHASH**（
 mount core.security.aead.aes_gcm.{
     Aes128Gcm, Aes256Gcm,
     GcmError,
-    GCM_IV_LEN,        // 12
-    GCM_TAG_LEN,       // 16
+    GCM_IV_LEN,                 // 12
+    GCM_TAG_LEN,                // 16
+    GCM_MAX_PT_BYTES_PER_NONCE, // 68_719_476_704 (2^36 - 32)
+    aes128_gcm_seal, aes128_gcm_open,
+    aes256_gcm_seal, aes256_gcm_open,
 };
 
 public type GcmError is
@@ -158,7 +167,7 @@ fn round_trip(
     let mut recovered = List.with_capacity(ct.len());
     cipher.decrypt(iv, aad, ct.as_slice(), &tag, &mut recovered)?;
 
-    Ok(recovered)
+    Result.Ok(recovered)
 }
 ```
 
@@ -207,22 +216,13 @@ else:         return GCTR_K(inc_32(J_0), C)
 
 タグ比較には [`constant_time_eq`](/ja/docs/stdlib/subtle) を使用します — 攻撃者が 1 バイトずつタグを偽造できるようにしてしまうタイミング攻撃を防ぐために不可欠です。
 
-### GHASH の内部構造 {#ghash-internals}
+### GHASH の内部構造と実装 {#ghash-internals-and-implementation}
 
-GHASH は GF(2^128) 上の Wegman-Carter ユニバーサルハッシュです。各 16 バイトブロックについて、アキュムレータに XOR してから、GF(2^128) 上でアキュムレータに `H` を乗算します。既約多項式は 16 バイトブロックの上位バイトにビット反転した `0xE1` として表現されます — ビット単位のリファレンス実装は `core/security/aead/aes_gcm.vr:gf_mul` を参照してください。
+GHASH は GF(2^128) 上の Wegman-Carter ユニバーサルハッシュです。各 16 バイトブロックについて、アキュムレータに XOR してから、GF(2^128) 上でアキュムレータに `H` を乗算します。既約多項式は 16 バイトブロックの上位バイトにビット反転した `0xE1` として表現されます — `core/security/aead/aes_gcm.vr`（`gf_mul`）を参照してください。
 
-リファレンス実装の `gf_mul` は PCLMULQDQ で高速化されたパスより約 5〜10 倍低速です。`@cfg(feature = "crypto-accel")` を有効にするとハードウェアベースの乗算に置き換わり、エンドツーエンドの GCM スループットはピュアソフトウェアのリファレンス実装の約 100 MiB/s に対して通常 6〜10 GiB/s になります。
+`core.security.aead.aes_gcm` は、C FFI シムや独立したハードウェアアクセラレーション機能フラグを持たない **純粋 Verum** 実装です。基盤となる純粋 Verum 製 AES ブロック暗号は S-box ルックアップテーブルを使用するため、共有ハードウェア上で定数時間の純粋ソフトウェア実行が必要な場合は `ChaCha20Poly1305` を優先してください。
 
-### パフォーマンス特性 {#performance-characteristics}
-
-| プラットフォーム | リファレンス実装 | AES-NI + PCLMULQDQ |
-|---|---|---|
-| x86_64 Zen 4 | ~80 MiB/s | ~8 GiB/s |
-| x86_64 Tiger Lake (VAES+VPCLMUL) | — | ~20 GiB/s |
-| ARMv8 Apple M2 | ~60 MiB/s | ~10 GiB/s |
-| ARMv8 Neoverse N1 | ~50 MiB/s | ~6 GiB/s |
-
-非アクセラレーション実装はハンドシェイク時のデータ量（接続あたり数 KB）には十分許容範囲ですが、バルク処理（データセンターでの GB/s 単位の暗号化）には適していません。
+単一呼び出しでのワイヤフレーミング（`ciphertext || tag`）用に、`aes128_gcm_seal`、`aes128_gcm_open`、`aes256_gcm_seal`、および `aes256_gcm_open` も提供しています。
 
 ---
 
@@ -246,9 +246,12 @@ ChaCha20 と Poly1305 を組み合わせた RFC 8439 の AEAD 構成です。こ
 mount core.security.aead.chacha20_poly1305.{
     ChaCha20Poly1305,
     AeadError,
-    KEY_SIZE,      // 32
-    NONCE_SIZE,    // 12
-    TAG_SIZE,      // 16
+    KEY_SIZE,                       // 32
+    NONCE_SIZE,                     // 12
+    TAG_SIZE,                       // 16
+    CHACHA_MAX_PT_BYTES_PER_NONCE,  // 274_877_906_880
+    chacha20_poly1305_seal,
+    chacha20_poly1305_open,
 };
 
 public type AeadError is
@@ -301,7 +304,7 @@ fn round_trip(
     let mut recovered = List.with_capacity(ct.len());
     aead.decrypt(nonce, aad, ct.as_slice(), &tag, &mut recovered)?;
 
-    Ok(recovered)
+    Result.Ok(recovered)
 }
 ```
 
@@ -326,20 +329,13 @@ tag = Poly1305(poly_key, mac_data)
 
 検証: 受信した暗号文 + AAD から `tag` を再計算し、`constant_time_eq` を用いて送信されてきたタグと比較します。一致した場合に限り、ChaCha20_XOR で復号します。
 
-### パフォーマンス特性 {#performance-characteristics-1}
+### 実装に関する注記 {#implementation-notes}
 
-| プラットフォーム | リファレンス実装 | AVX2 / NEON アクセラレーション |
-|---|---|---|
-| x86_64 Zen 4 | ~250 MiB/s | ~3 GiB/s |
-| x86_64 Tiger Lake + AVX-512 | ~250 MiB/s | ~6 GiB/s |
-| ARMv8 Apple M2 | ~300 MiB/s | ~4 GiB/s |
-| ARMv8 Cortex-A53（廉価モバイル） | ~80 MiB/s | ~200 MiB/s |
-
-ピュアソフトウェアのリファレンス実装は、すべてのプラットフォームにおいてリファレンス AES-GCM を上回ります。ベクトルアクセラレーションを使用した場合、両スキームは拮抗しますが、VPCLMUL + VAES-512 を備えたマシンでは AES-GCM が優位に立ちます。
+`core.security.aead.chacha20_poly1305` は、`core.security.cipher.chacha20` および `core.mac.poly1305` 上でテーブル参照も独立したハードウェアアクセラレーション機能フラグも使わずに完全に純粋な Verum で実行されます。単一呼び出しでの `ciphertext || tag` フレーミングには、`chacha20_poly1305_seal` および `chacha20_poly1305_open` を使用してください。
 
 ### テストベクトル — RFC 8439 §2.8.2 {#test-vectors-rfc-8439-2-8-2}
 
-```
+```text
 key       = 80 81 82 83 84 85 86 87 88 89 8a 8b 8c 8d 8e 8f
             90 91 92 93 94 95 96 97 98 99 9a 9b 9c 9d 9e 9f
 nonce     = 07 00 00 00 40 41 42 43 44 45 46 47
@@ -356,8 +352,6 @@ ciphertext= d3 1a 8d 34 64 8e 60 db 7b 86 af bc 53 ef 7e c2
             61 16
 tag       = 1a e1 0b 59 4f 09 e2 6a 7e 90 2e cb d0 60 06 91
 ```
-
-VCS: `vcs/specs/L1-core/security/chacha20_poly1305.vr`（形状）。
 
 ---
 

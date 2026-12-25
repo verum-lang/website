@@ -4,8 +4,10 @@ title: "Шаблон Elm"
 description: "Model / update / view / subscriptions у Verum з повною асинхронною інтеграцією."
 locale: "uk"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "076ce13202322195"
+canonicalSha256: "53a9e2a5f7ed3e0a"
 slug: "/uk/docs/stdlib/term/concepts/elm-pattern"
+status: unverified
+status_detail: "Концептуальний посібник з архітектури Model / Command / Subscription у core.term.app; набори тестів відповідності Layer 6 залишаються неперевіреними в INVENTORY.md."
 ---
 
 # Шаблон Elm у Verum {#the-elm-pattern-in-verum}

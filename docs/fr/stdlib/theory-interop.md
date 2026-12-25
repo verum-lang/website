@@ -1,69 +1,70 @@
 ---
 sidebar_position: 3
 title: "Interopérabilité des théories"
-description: "Registre de théories, traduction, audit de cohérence et protocole d’échange JSON-RPC."
+description: "Registre de théories, traduction par extension de Kan, audit de cohérence de descente, protocole d'échange JSON-RPC, coordonnées MSFS, fermeture de congruence de Nieuwenhuis-Oliveras et ponts de Morita inter-cadres."
 status: partial
 locale: "fr"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "dcfb0928aae1bc68"
+canonicalSha256: "295414a86889a8e1"
 slug: "/fr/docs/stdlib/theory-interop"
 ---
 
 # `core.theory_interop` — primitives d’échange de théories {#core-theoryinterop-theory-interchange-primitives}
 
-Un module de la bibliothèque standard orienté recherche qui organise, traduit et
-audite des **théories représentées formellement** en tant qu’objets dans un
-∞-topos. Destiné aux infrastructures de preuve et aux outillages externes
-qui doivent échanger ou comparer des théories entre outils
-(ponts vers des assistants de preuve, extensions IDE, traducteurs pilotés par LLM).
+`core.theory_interop` organise, traduit et audite des **théories représentées
+formellement** en tant qu’objets dans un ∞-topos. Il est destiné aux
+infrastructures de preuve et aux outillages externes (ponts vers des assistants
+de preuve, extensions IDE et traducteurs assistés par LLM) qui échangent ou
+comparent des théories formelles entre systèmes.
 
-:::note{title="Chemin de module canonique"}
-Importez les API d’interopérabilité des théories depuis `core.theory_interop`
-(ou ses sous-modules `core.theory_interop.core`, `protocol`, `coord`,
-`congruence_closure` et `bridges`).
-:::
+- **Couche d’anneaux :** Anneau 5 (`domain`) dans `core/rings.toml` ; le
+  sous-module léger en dépendances `core.theory_interop.coord` réside plus bas
+  dans l’**Anneau 3 (`runtime`)** afin que `core.math.frameworks.registry` et
+  les outils d’audit puissent résoudre des coordonnées sans importer toute la
+  couche ∞-topos ni le serveur JSON-RPC.
+- **Chemin d’importation :** `core.theory_interop` (sous-modules `core`,
+  `protocol`, `coord`, `congruence_closure` et `bridges`).
 
 :::caution{title="Public visé"}
-Si vous écrivez du code applicatif, vous n’avez pas besoin de ce module.
-Si vous construisez un assistant de preuve par-dessus Verum ou si vous
-intégrez des raisonneurs automatisés externes, poursuivez votre lecture.
+Si vous écrivez du code applicatif ordinaire, vous n’avez pas besoin de ce
+module. Si vous construisez des outils de vérification, des ponts vers des
+assistants de preuve ou des services automatisés de comparaison de théories
+par-dessus Verum, poursuivez votre lecture.
 :::
 
-## Structure des modules {#module-layout}
+## Organisation du module {#module-layout}
 
-| Module | Opérations |
-|---|---|
-| `core` | Charger des théories, traduire des affirmations, vérifier la cohérence et auditer les dépendances |
-| `protocol` | Répartir les requêtes et encoder les résultats JSON |
-| `coord` | Résoudre des cadres publiés vers des coordonnées |
-| `congruence_closure` | Décider l’égalité entre termes avec symboles de fonction non interprétés |
-| `bridges` | Traduire entre représentations de théories prises en charge |
+| Sous-module | Anneau | Opérations |
+| --- | --- | --- |
+| `core.theory_interop.core` | Anneau 5 | Charger des théories, traduire des assertions (manuellement ou avec oracle), vérifier la cohérence de descente, auditer les graphes de dépendances et classer les verdicts |
+| `core.theory_interop.protocol` | Anneau 5 | Types filaires JSON-RPC 2.0, analyseurs de paramètres typés, serveur à état et répartiteur de méthodes |
+| `core.theory_interop.coord` | Anneau 3 | Classification des verdicts d’obstruction (`TranslationVerdict`), algèbre d’ordinaux dénombrables `Ordinal` et coordonnées MSFS `(framework, ν, τ)` |
+| `core.theory_interop.congruence_closure` | Anneau 5 | Fermeture de congruence de Nieuwenhuis–Oliveras sur des DAG finis de termes clos |
+| `core.theory_interop.bridges` | Anneau 5 | Registre de ponts de Morita inter-cadres (`MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT`) et marqueurs directionnels de traduction |
 
 ## Pile architecturale {#architecture-stack}
 
-`core.theory_interop` est la **couche applicative** d’une pile mathématique bien plus vaste
-située sous [`math`](/fr/docs/stdlib/math). L’appelant dispose d’une
-API en une ligne ; la théorie des catégories reste hors du site d’appel.
+`core.theory_interop` constitue la **couche applicative** au-dessus du
+fondement mathématique dans [`core.math`](/fr/docs/stdlib/math). Les autres
+consommateurs de `core.math` — vérification, méta-théorèmes de sûreté du noyau
+et logique de séparation — ne paient pas le coût d’importation d’un serveur
+JSON-RPC ou d’un registre de ponts.
 
-La séparation est délibérée. `core/math/` est le foyer canonique des
-primitives mathématiques et est réutilisable de partout ; ce module constitue
-la surface utilisateur étroite dédiée à l’interopérabilité des théories. Les autres composants
-bâtis sur `core/math/` — vérification, métathéorèmes de correction du noyau,
-logique de séparation — n’ont pas à payer le coût d’importation d’un serveur JSON-RPC ou d’un
-registre de ponts.
-
-```
-Couche applicative Theory-interop (ce module)
- ├── core.vr      — load_theory, translate, check_coherence, audit
- └── protocol.vr  — serveur JSON-RPC (theory/list, claim/translate, …)
+```text
+Couche applicative theory-interop (core.theory_interop)
+ ├── core.vr               — load_theory, translate, translate_with_oracle, check_coherence, audit
+ ├── protocol.vr           — serveur JSON-RPC (theory/list, theory/load, claim/translate, …)
+ ├── coord.vr              — TranslationVerdict, Ordinal, MsfsCoord, MsfsTheoremCoord (Anneau 3)
+ ├── congruence_closure.vr — fermeture de congruence sur termes clos de Nieuwenhuis-Oliveras
+ └── bridges/              — owl2_to_htt, htt_to_owl2, oc_dc_bridge, registre MoritaBridgePair
         │
         ▼
-Fondation mathématique (core/math/)
- ├── epistemic.vr       — EpistemicStatus, Theory et couverture finie d’affirmations
+Fondement mathématique (core.math)
+ ├── epistemic.vr       — EpistemicStatus, Theory, Claim, propagation de statut
  ├── infinity_topos.vr  — ∞-topos, descente, violations de cohérence
- ├── kan_extension.vr   — Lan/Ran, catégories comma, obstruction
+ ├── kan_extension.vr   — Lan/Ran, catégories virgules, obstruction
  ├── quantum_logic.vr   — états épistémiques quantiques, matrices de densité
- ├── giry.vr            — monade de Giry, oracle LLM
+ ├── giry.vr            — monade de Giry, LlmOracle, sample_above
  ├── cohesive.vr        — modalités cohésives (Π ⊣ Disc ⊣ Γ ⊣ coDisc)
  ├── day_convolution.vr — Day ⊗, extension cognitive
  └── hott.vr            — HoTT cubique, types de chemins, équivalences
@@ -78,273 +79,392 @@ mount core.theory_interop.core.{new_registry, load_theory};
 fn main() {
     let mut registry = new_registry();
     let mut theory = Theory.new("Geometry");
-    assert(theory.add_claim(Claim.new("point", ClaimType.Concept,
-        "An object in the plane", EpistemicStatus.Definition)));
+    assert(theory.add_claim(Claim.new(
+        "point",
+        ClaimType.Concept,
+        "An object in the plane",
+        EpistemicStatus.Definition,
+    )));
     let loaded = load_theory(&mut registry, theory).unwrap();
     assert_eq(loaded.claim_count(), 1);
     assert_eq(loaded.handle(), 1);
 }
 ```
 
-## Types fondamentaux {#core-types}
+## Opérations fondamentales (`core.theory_interop.core`) {#core-operations-core-theoryinterop-core}
 
-### Registre {#registry}
+### Registre et chargement de théories {#registry-and-theory-loading}
 
-`new_registry()` retourne un registre vide. `list_theories(&registry)` retourne
-les noms dans l’ordre de chargement. `find_theory(&registry, &name)` retourne une entrée
-empruntée lorsque ce nom est présent. `load_theory` retourne `None` pour un nom vide ou
-déjà enregistré. Le chargement réussi suivant reçoit le descripteur suivant.
+`new_registry()` retourne un `TheoryRegistry` vide. `list_theories(&registry)`
+retourne les noms enregistrés dans l’ordre de chargement. `find_theory(&registry,
+&name)` retourne `Maybe<&LoadedTheory>`. `load_theory(&mut registry, theory)`
+retourne `Maybe.None` pour un nom vide ou en double sans consommer de
+descripteur ; chaque théorie acceptée reçoit le prochain descripteur entier
+séquentiel à partir de `1`.
 
-### `LoadedTheory` {#loadedtheory}
+`Theory.new(name)` crée un graphe d’assertions nommé vide. `add_claim(claim)`
+accepte chaque identifiant d’assertion non vide une seule fois dans l’ordre
+d’insertion (ce qui définit les indices entiers utilisés dans les mappages
+d’assertions). `add_dependency(source, target)` enregistre une arête de
+prérequis depuis une assertion connue, en refusant les cibles vides et les
+arêtes dupliquées tout en conservant les cibles manquantes afin que l’auditeur
+puisse les signaler comme références pendantes.
 
-`handle()` identifie l’entrée. `claim_count()` compte les énoncés et
-`dependency_count()` compte les arêtes orientées individuelles. `snapshot()` retourne
-un graphe possédé pour des opérations telles que la propagation de statut.
+| Type / Fonction | Signature | Sémantique |
+| --- | --- | --- |
+| `TheoryRegistry` | `{ theories: List<LoadedTheory>, translations: List<TranslationRecord>, next_handle: Int }` | Registre en mémoire des théories chargées et des traductions enregistrées |
+| `new_registry` | `fn() -> TheoryRegistry` | Crée un registre vide (`next_handle: 1`) |
+| `LoadedTheory` | `{ theory: Theory, registry_handle: Int, claim_count: Int, dependency_count: Int }` | Méthodes : `handle(&self) -> Int`, `claim_count(&self) -> Int`, `dependency_count(&self) -> Int`, `snapshot(&self) -> Theory` |
+| `load_theory` | `fn(registry: &mut TheoryRegistry, theory: Theory) -> Maybe<LoadedTheory>` | Enregistre un nom de théorie unique et non vide |
+| `find_theory` | `fn(registry: &TheoryRegistry, name: &Text) -> Maybe<&LoadedTheory>` | Emprunte une entrée de théorie enregistrée par nom |
+| `list_theories` | `fn(registry: &TheoryRegistry) -> List<Text>` | Noms enregistrés dans l’ordre d’admission |
+| `TheoryRegistry.has_translation` | `fn(&self, source: &Text, target: &Text) -> Bool` | `true` ssi un enregistrement de traduction existe pour `(source, target)` |
+| `TheoryRegistry.translate_claims` | `fn(&mut self, source: &Text, target: &Text, mapping: &List<(Int, Int)>) -> Maybe<TranslationResult>` | Valide et enregistre (ou remplace atomiquement) un mappage d’assertions ; les mappages invalides préservent tout enregistrement antérieur |
 
-### Chargement {#loading}
+### Traduction et mappage assisté par oracle {#translation-and-oracle-assisted-mapping}
 
-`Theory.new(name)` crée un graphe d’affirmations nommé vide. `add_claim(claim)`
-accepte chaque identifiant d’affirmation non vide une seule fois. Les identifiants conservent leur ordre
-d’insertion, ce qui définit les indices utilisés dans un mappage d’affirmations. `add_dependency(source,
-target)` enregistre une arête d’une affirmation connue vers un prérequis. Il refuse
-les cibles vides et les arêtes en double. Il conserve une cible manquante pour l’auditeur.
+Chaque assertion cible reçoit un emplacement dans `TranslationResult`.
+`optimistic_rank(index)` retourne le rang de statut source le plus fort mappé
+vers cette cible, et `conservative_rank(index)` retourne le plus faible (les deux
+retournent `Maybe.None` pour les cibles non mappées ou les indices hors plage).
+`target_count()` compte toutes les assertions cibles, y compris celles non
+mappées.
 
-## Traduction {#translation}
+Pour chaque cible mappée, l’obstruction locale vaut
+`min(|conservative - original| / max(original, 1), 1.0)`. Chaque cible non
+mappée contribue `1.0`. `quality()` vaut `1.0 - average_obstruction()`, et une
+théorie cible vide possède une qualité de `1.0`.
 
-### `TranslationResult` {#translationresult}
+| Type / Fonction | Signature | Sémantique |
+| --- | --- | --- |
+| `TranslationRecord` | `{ source_name: Text, target_name: Text, mapping: List<(Text, Text)>, deviation: Float }` | Correspondance stockée entre deux théories nommées |
+| `TranslationResult` | Méthodes : `target_count(&self) -> Int`, `optimistic_rank(&self, index: Int) -> Maybe<Int>`, `conservative_rank(&self, index: Int) -> Maybe<Int>`, `average_obstruction(&self) -> Float`, `maximum_obstruction(&self) -> Float`, `quality(&self) -> Float` | Bornes de statut par cible et statistiques agrégées d’obstruction |
+| `translate` | `fn(source: &LoadedTheory, target: &LoadedTheory, partial_map: &List<(Int, Int)>) -> Maybe<TranslationResult>` | Évalue une fonction partielle de paires `(source_idx, target_idx)` ; retourne `Maybe.None` en cas d’indices sources répétés ou d’indices hors plage |
+| `translate_with_oracle` | `fn<C: InfinityCategory, D: InfinityCategory>(source: &LoadedTheory, target: &LoadedTheory, oracle: &LlmOracle<C, D>, confidence: Float{> 0.0 && <= 1.0}) -> Maybe<TranslationResult>` | Interroge `sample_above(oracle, &ctx, confidence)` pour chaque assertion source à l’aide d’un `ContextEmbedding` dérivé de l’identifiant d’assertion, résout les identifiants d’assertions cibles correspondants, ignore les entrées hors vocabulaire ou à faible confiance, et délègue à `translate` |
+| `translation_verdict` | `fn(result: &TranslationResult) -> TranslationVerdict` | Classe `result.average_obstruction()` via `verdict_of` |
+| `translation_admits` | `fn(result: &TranslationResult) -> Bool` | `true` pour tout verdict autre que `TranslationVerdict.Untranslatable` |
 
-Chaque cible occupe une place dans le résultat. `optimistic_rank(index)` retourne le
-statut le plus fort parmi les affirmations qui y sont mappées. `conservative_rank(index)`
-retourne le plus faible. Les deux retournent `None` si la cible n’a aucune contribution ou si
-l’indice est hors bornes. `target_count()` inclut les cibles non mappées.
+### Vérification de cohérence {#coherence-checking}
 
-Pour une cible mappée, l’obstruction est la distance absolue entre les rangs
-de statut conservateur et original, divisée par le maximum de un et
-du rang original, plafonnée à un. Une cible non mappée contribue pour un.
-`quality()` vaut un moins l’obstruction moyenne. Une cible vide a une
-qualité de un.
+`check_coherence(&registry, &pairs)` inspecte les traductions enregistrées pour
+les paires ordonnées de noms de théories fournies. Les enregistrements manquants
+produisent des violations ; pour les paires composables, elle vérifie que les
+assertions mappées se poursuivent dans la théorie suivante et compare les
+traductions directes aux traductions composées ainsi qu’aux déviations.
 
-### Opérations {#operations}
+`CoherenceResult` implémente `Display` et `Debug` (`Eq` est volontairement omis
+car `Obstruction` porte une `List<CoherenceViolation>`).
 
-`translate(&source, &target, &mapping)` retourne `Some(result)` pour une fonction partielle
-valide. Chaque paire relie un indice source à un indice cible.
-Plusieurs sources peuvent être mappées vers une même cible. Une source répétée ou un indice
-hors bornes retourne `None`.
+| Type / Fonction | Signature | Sémantique |
+| --- | --- | --- |
+| `CoherenceResult` | `Coherent { global_quality: Float } \| Obstruction { violations: List<CoherenceViolation>, severity: Float }` | Méthodes : `violation_count(&self) -> Int`, `obstruction_severity(&self) -> Maybe<Float>` |
+| `check_coherence` | `fn(registry: &TheoryRegistry, translation_pairs: &List<(Text, Text)>) -> CoherenceResult` | Contrôle de cohérence de descente sur les traductions enregistrées |
+| `is_coherent` | `fn(result: &CoherenceResult) -> Bool` | `true` pour `Coherent`, `false` pour `Obstruction` (même si `severity == 0.0`) |
+| `coherence_quality` | `fn(result: &CoherenceResult) -> Float` | Retourne `global_quality` lorsque `Coherent`, ou `max(0.0, 1.0 - severity)` lorsque `Obstruction` |
 
-`registry.translate_claims(&source_name, &target_name, &mapping)` enregistre également
-la correspondance pour les vérifications de cohérence. Un appel réussi remplace
-la correspondance précédente pour cette paire ordonnée. Un mappage invalide
-laisse l’enregistrement précédent disponible.
+### Audit des dépendances (`AuditResult`) {#dependency-auditing-auditresult}
 
-## Cohérence {#coherence}
+`audit_theory(&mut theory)` propage les statuts à travers le graphe
+d’assertions (déclassant les assertions dont les prérequis ont des statuts plus
+faibles) et parcourt le graphe de façon itérative pour détecter les cycles et
+les références pendantes. La santé est calculée comme
+`1.0 - min(total_issues / claim_count, 1.0)` (ou `1.0` lorsque
+`claim_count == 0`). `audit_meta()` audite la méta-théorie intégrée à trois
+assertions `T_meta`.
 
-### `CoherenceResult` {#coherenceresult}
+```verum
+public type AuditResult is {
+    theory_name:           Text,
+    claim_count:           Int,
+    dependency_count:      Int,
+    status_changes:        List<StatusChange>,
+    circular_dependencies: List<List<Text>>,
+    dangling_references:   List<(Text, Text)>,
+    health:                Float,
+};
+```
 
-`is_coherent(&result)` rapporte le verdict. `coherence_quality(&result)`
-rapporte la qualité globale. Un résultat obstrué expose également
-`violation_count()` et `obstruction_severity()`.
+Méthodes d’accès sur `AuditResult` : `name(&self) -> Text`,
+`claim_count(&self) -> Int`, `dependency_count(&self) -> Int`,
+`status_change_count(&self) -> Int`, `cycle_count(&self) -> Int`,
+`dangling_count(&self) -> Int` et `health(&self) -> Float`.
 
-### Opérations {#operations-1}
+Théorèmes formels prouvés (`@verify(formal)`, `proof by auto`) dans
+`core.theory_interop.core` : `yoneda_fully_faithful`,
+`translation_quality_bounded`, `coherent_translations_compose`,
+`meta_audit_succeeds` et `zero_obstruction_exact`.
 
-`check_coherence(&registry, &pairs)` examine les traductions enregistrées pour
-les paires ordonnées de noms de théories fournies. Les enregistrements manquants produisent des violations.
-Pour une paire composable, il vérifie que les affirmations mappées peuvent se poursuivre dans la
-théorie suivante. Lorsqu’une traduction directe existe, il compare les cibles réelles
-des affirmations et l’écart entre les traductions directe et composée.
+## Protocole filaire JSON-RPC (`core.theory_interop.protocol`) {#json-rpc-wire-protocol-core-theoryinterop-protocol}
 
-## Audit {#auditing}
+### Types d’enveloppe et assistants de réponse {#envelope-types-and-response-helpers}
 
-`audit_theory(&mut theory)` propage les statuts à travers le graphe d’affirmations.
-Une affirmation ayant un prérequis plus faible peut être rétrogradée. Le résultat rapporte le
-nombre de changements de statut, les cycles de dépendances détectés et les références pendantes,
-ainsi que les nombres d’affirmations et d’arêtes. L’opération RPC audite un instantané possédé.
-`audit_meta()` audite le graphe intégré à trois affirmations.
+| Type / Fonction | Signature / Champs | Sémantique |
+| --- | --- | --- |
+| `JsonRpcRequest` | `{ id: Int, method: Text, params: Text }` | Constructeur `JsonRpcRequest.new(id, method, params)` ; `id = -1` marque les notifications |
+| `JsonRpcResponse` | `{ id: Int, result: Maybe<Text>, error: Maybe<JsonRpcError> }` | Accesseurs `id(&self) -> Int`, `result(&self) -> Maybe<Text>` ; exactement un seul de `result` ou `error` est renseigné |
+| `JsonRpcError` | `{ code: Int, message: Text }` | Implémente `Display`, `Debug`, `PartialEq`, `Eq` |
+| `make_request` | `fn(method: Text, params: Text) -> JsonRpcRequest` | Constructeur pratique assignant `id = 1` |
+| `is_ok` | `fn(resp: &JsonRpcResponse) -> Bool` | `true` ssi `resp.result` vaut `Maybe.Some(_)` |
+| `is_err` | `fn(resp: &JsonRpcResponse) -> Bool` | `true` ssi `resp.error` vaut `Maybe.Some(_)` |
+| `error_code` | `fn(resp: &JsonRpcResponse) -> Int` | Retourne le code d’erreur numérique, ou `0` lorsqu’aucune erreur n’est présente |
 
-## Protocole JSON-RPC (`protocol.vr`) {#json-rpc-protocol-protocol-vr}
+### Enregistrements de paramètres typés et analyseurs {#typed-parameter-records-and-parsers}
 
-### Types d’enveloppe {#envelope-types}
+Les décodeurs de paramètres analysent un document JSON complet via une analyse
+JSON stricte (`core.encoding.json.parse_strict`) et rejettent les clés d’objet
+en double, les champs inconnus dans les corps de théories ou les identifiants
+vides. Un `body` de chargement ou un tableau de paires (`map` / `pairs`) peut
+être passé soit directement en JSON, soit imbriqué sous forme de chaîne encodée
+en JSON.
 
-Construisez une requête avec `JsonRpcRequest.new(id, method, params)`. L’identifiant est
-un entier et les paramètres sont un texte d’objet JSON. La réponse préserve
-l’identifiant. Les réponses réussies portent le texte JSON dans `result()`. En cas d’échec,
-`error_code(&response)` retourne le code numérique.
+| Enregistrement | Champs | Fonction d’analyse |
+| --- | --- | --- |
+| `LoadParams` | `{ theory: Theory }` | `parse_load_params(params: &Text) -> Maybe<LoadParams>` — attend `name` et `body` (`claims` et/ou `dependencies`) |
+| `TranslateParams` | `{ source: Text, target: Text, mapping: List<(Int, Int)> }` | `parse_translate_params(params: &Text) -> Maybe<TranslateParams>` — attend `source`, `target` et `map` optionnel |
+| `AuditParams` | `{ theory_name: Text }` | `parse_audit_params(params: &Text) -> Maybe<AuditParams>` — attend `theory` |
+| `CoherenceParams` | `{ pairs: List<(Text, Text)> }` | `parse_coherence_params(params: &Text) -> Maybe<CoherenceParams>` — attend `pairs` |
 
-### Enregistrements de paramètres typés {#typed-parameter-records}
+Chaque objet assertion dans `body.claims` doit porter exactement quatre champs :
+`id`, `claim_type` (un nom de variante de `ClaimType`), `content` et `status`
+(un nom de variante de `EpistemicStatus`).
 
-Le décodeur lit un document JSON complet et refuse les clés d’objet décodées
-en double. Un corps de chargement contient les tableaux optionnels `claims` et `dependencies`.
-Une affirmation fournit son `id` unique, `claim_type`, le texte `content`
-et `status` en utilisant les noms de variantes de `core.math.epistemic`. Chaque
-dépendance est une paire d’identifiants d’affirmation. Une table de traduction contient des paires
-d’indices entiers. Une requête de cohérence contient des paires de noms de théories.
-Un corps ou un tableau de paires peut également être fourni sous forme de chaîne encodée en JSON.
+### Serveur et catalogue de méthodes {#server-and-method-catalogue}
 
-### Serveur {#server}
+`new_server()` retourne un `TheoryInteropServer` vide.
+`handle_request(&mut server, req)` (réexporté à la racine du module chapeau sous
+le nom `serve_request`) répartit une requête et retourne sa réponse.
 
-`new_server()` retourne un serveur vide. `handle_request(&mut server, request)`
-(également réexporté à la racine parapluie sous le nom `serve_request`)
-consomme une requête et retourne sa réponse. Une affirmation, un mappage ou une
-dépendance mal formé produit l’erreur `-32602` avant que le serveur ne publie le nouvel état.
-Charger un nom existant est également une erreur. Une théorie inconnue produit
-`1001`. Une requête de cohérence sans traduction enregistrée produit
-`1002`. Les méthodes inconnues produisent `-32601`.
+| Méthode | Paramètres | Résultat JSON en cas de succès |
+| --- | --- | --- |
+| `theory/list` | Objet JSON (`{}`) | Tableau des noms de théories enregistrées dans l’ordre de chargement |
+| `theory/load` | `name`, `body` | `{ "loaded": true, "name": "...", "handle": <Int> }` |
+| `theory/audit` | `theory` | Compteurs (`claims`, `dependencies`, `status_changes`, `circular_dependencies`, `dangling_references`) et `health` (audite un instantané possédé) |
+| `claim/translate` | `source`, `target`, `map` optionnel | `optimistic_count`, `conservative_count`, `obstruction_avg`, `obstruction_max`, `quality` |
+| `theory/coherence` | `pairs` | `{ "coherent": true, "global_quality": ..., "violations": [] }` ou `{ "coherent": false, "severity": ..., "violation_count": ... }` |
+| `meta/audit` | Objet JSON (`{}`) | Résultat d’audit intégré de `T_meta` |
 
-### Catalogue des méthodes {#method-catalogue}
+**Codes d’erreur retournés par le répartiteur :**
 
-| Méthode | Paramètres | Résultat |
-|---|---|---|
-| `theory/list` | Objet | Noms des théories enregistrées dans l’ordre de chargement |
-| `theory/load` | `name`, `body` | Nom enregistré et descripteur |
-| `theory/audit` | `theory` | Compteurs, changements de statut, nombres de cycles et de références pendantes, santé |
-| `claim/translate` | `source`, `target`, `map` optionnel | Compteurs d’extension, obstruction moyenne et maximale, qualité |
-| `theory/coherence` | `pairs` | Verdict de cohérence et qualité globale ou sévérité |
-| `meta/audit` | Objet | Résultat d’audit intégré |
+| Code | Signification |
+| --- | --- |
+| `-32601` | Méthode inconnue |
+| `-32602` | Paramètres invalides ou mal formés, nom de théorie en double ou mappage d’assertions hors plage |
+| `1001` | Théorie nommée introuvable dans le registre |
+| `1002` | La paire de théories demandée n’a aucune traduction enregistrée lors de `theory/coherence` |
 
-## Exemple {#example}
-
-Une requête de chargement peut porter un objet JSON ordinaire comme corps.
+Exemple de charge utile de paramètres `theory/load` :
 
 ```json
 {"name":"Geometry","body":{"claims":[{"id":"point","claim_type":"Concept","content":"An object in the plane","status":"Definition"}],"dependencies":[]}}
 ```
 
-## Ponts inter-cadres (`bridges/`) {#cross-framework-bridges-bridges}
+## Ponts inter-cadres (`core.theory_interop.bridges`) {#cross-framework-bridges-core-theoryinterop-bridges}
 
-Traductions concrètes entre cadres externes nommés. Chaque
-pont est un artefact porteur enregistré avec des marqueurs
-`@framework(...)` et audité par
+`core.theory_interop.bridges` enregistre des paquets de marqueurs de traduction
+directionnels en tant qu’entrées unifiées `MoritaBridgePair` auditées par
 `verum audit --bridge-discharge`.
 
-### `bridges/owl2_to_htt.vr` + `bridges/htt_to_owl2.vr` — paire de Morita {#bridges-owl2tohtt-vr-bridges-htttoowl2-vr-morita-pair}
+| Élément | Signature / Valeur | Sémantique |
+| --- | --- | --- |
+| `MoritaBridgePair` | `{ forward_framework, inverse_framework, verdict: TranslationVerdict, forward_markers: Int, inverse_markers: Int }` | Enregistrement de métadonnées pour une paire de ponts bidirectionnelle |
+| `is_morita_equivalent` | `fn(pair: MoritaBridgePair) -> Bool` | `true` ssi `pair.verdict` vaut `TranslationVerdict.Morita` |
+| `bridge_admits_round_trip` | `fn(pair: MoritaBridgePair) -> Bool` | Délègue à `verdict_admits(pair.verdict)` |
+| `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | `true` ssi `pair.forward_markers == pair.inverse_markers` |
+| `bridge_round_trip_property` | `axiom` `@framework(diakrisis, ...)` | Assertion générique de sûreté affirmant un appariement équilibré et un aller-retour admissible |
+| `MORITA_PAIR_OC_DC` | `forward: "oc_articulation"`, `inverse: "dc_enactment"`, marqueurs `1` / `1` | Paire de Morita AC/OC enregistrée |
+| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`, `inverse: "lurie_htt"`, marqueurs `31` / `31` (voir la note ci-dessous) | Paire de Morita OWL 2 ↔ HTT enregistrée pour le fragment décidable DL |
+| `registered_morita_pairs` | `fn() -> List<MoritaBridgePair>` | Retourne `[MORITA_PAIR_OC_DC, MORITA_PAIR_OWL2_HTT]` |
 
-La **paire équivalente de Morita** entre la sémantique directe OWL 2 et la théorie des topos supérieurs (HTT).
-Le pont direct (`owl2_to_htt.vr`) associe
-chaque opérateur OWL 2 à son image catégorielle dans HTT
-(préfaisceaux / monomorphismes / paires adjointes / catégories de foncteurs) ;
-le pont inverse (`htt_to_owl2.vr`) associe chaque image HTT
-à sa pré-image OWL 2. **31 marqueurs dans chaque direction**, appariés
-1-à-1.
+### `bridges.owl2_to_htt` et `bridges.htt_to_owl2` {#bridges-owl2tohtt-and-bridges-htttoowl2}
 
-**Entrée unique dans le registre.** La paire est enregistrée dans
-`bridges/mod.vr` sous le nom `MORITA_PAIR_OWL2_HTT`, consommant
-l’enregistrement unifié `MoritaBridgePair` qui capture chaque paire de ponts
-livrée par Verum. Il n’existe ni classifieur `Fidelity` par pont
-ni module aller-retour par pont : l’énumération canonique
-`TranslationVerdict` de `core.theory_interop.coord`
-classifie chaque paire uniformément, et un unique axiome
-`bridge_round_trip_property` étaye l’assertion de correction
-de chaque paire.
+Le pont direct (`owl2_to_htt.vr`) projette les opérateurs de sémantique directe
+OWL 2 (`core.math.frameworks.owl2_fs`) vers les images catégorielles HTT de
+Lurie (préfaisceaux, monomorphismes, paires adjointes, limites/colimites et
+foncteurs enrichis), et le pont inverse (`htt_to_owl2.vr`) projette ces images
+HTT en retour vers les pré-images OWL 2 pour le fragment décidable DL. Les deux
+fichiers déclarent **30 axiomes publics** répartis sur six strates : 5 axiomes
+de niveau classe, 6 axiomes de propriété d’objet, 8 axiomes de drapeaux
+caractéristiques, 7 axiomes d’expression de classe, 2 axiomes d’individu et 2
+axiomes de propriété de données.
 
-**Assertion de correction.** Traduction fidèle selon W3C OWL 2 Direct
-Semantics §5.6 — aucune hypothèse de monde clos n’est silencieusement
-injectée. L’équivalence de Morita est structurellement garantie par
-l’appariement unifié des marqueurs et l’unique axiome
-`bridge_round_trip_property` qui étaye chaque paire
-enregistrée.
+:::note{title="Réserves actuelles sur le pont OWL 2 ↔ HTT"}
+1. **Métadonnées du nombre de marqueurs :** `owl2_to_htt.vr` et
+   `htt_to_owl2.vr` déclarent tous deux **30** axiomes de traduction publics,
+   tandis que la constante de métadonnées `MORITA_PAIR_OWL2_HTT` dans
+   `bridges/mod.vr` enregistre actuellement `forward_markers: 31` et
+   `inverse_markers: 31`.
+2. **Asymétrie de paramétrisation par témoins :** `owl2_to_htt.vr` déclare des
+   axiomes paramétrés par témoins quantifiés sur `Interpretation` et les
+   expressions sources OWL 2, alors que `htt_to_owl2.vr` déclare encore des
+   axiomes substitutifs sans paramètres `() -> Bool ensures true` en attente
+   d’un renforcement paramétré par témoins.
+3. **Portée du fragment :** la traduction est fidèle pour le fragment de
+   sémantique directe OWL 2 DL sans injecter d’hypothèse de monde clos ; les
+   objets HTT supérieurs hors du fragment décidable DL ne sont qu’approximés.
+:::
 
-**Renvois croisés :**
+### `bridges.oc_dc_bridge` {#bridges-ocdcbridge}
 
-- [Vérification → intégration OWL 2](/fr/docs/verification/owl2)
-  — la pile OWL 2 complète.
-- [Livre de recettes → raisonnement OWL 2](/fr/docs/cookbook/owl2-reasoning)
-  — démonstration de bout en bout de style Pizza.
-- [Paquet de cadre `owl2_fs`](/fr/docs/verification/framework-axioms)
-  — l’inventaire des axiomes de cadre.
+Opère sur `Articulation` et `Enactment` depuis `core.action` :
 
-### `bridges/oc_dc_bridge.vr` {#bridges-ocdcbridge-vr}
+| Élément | Sorte / Signature | Sémantique |
+| --- | --- | --- |
+| `translate` | `fn(alpha: Articulation) -> Enactment` | Adjoint à gauche `epsilon(alpha)` |
+| `inverse` | `fn(e: Enactment) -> Articulation` | Adjoint à droite `alpha_of(e)` |
+| `canonicalize` | `fn(alpha: Articulation) -> Articulation` | Représentant canonique identité sur le fragment courant |
+| `GaugeDecision` | `Equivalent { canonical_rep } \| Distinct { left_normal, right_normal }` | Témoin constructif d’équivalence/séparation |
+| `decide_gauge_on_fragment` | `fn(alpha_1: Articulation, alpha_2: Articulation) -> GaugeDecision` | Compare constructivement des articulations canonicalisées |
+| `GaugeVerdict` | `Decidable \| SemiDecidable \| Undecidable` | Classification opérationnelle de décidabilité |
+| `gauge_verdict_for` | `fn(_alpha_1: &Articulation, _alpha_2: &Articulation) -> GaugeVerdict` | Retourne actuellement `GaugeVerdict.SemiDecidable` de façon conservatrice pour toute paire |
+| `RoundTripCertificate`, `Sigma1Certificate`, `UndecidabilityReduction` | Enregistrements témoins | Témoins structurés pour les axiomes du chapitre 16 de Diakrisis (`round_trip_property`, `gauge_decidability_finite`, `gauge_semi_decidability_recursive`, `gauge_undecidable_general`) |
 
-Le pont opère sur les enregistrements `Articulation` et `Enactment` de
-`core.action`. `translate(articulation)` crée un enactment contenant
-l’articulation fournie. `inverse(enactment)` retourne cette articulation
-stockée, en préservant son cadre, sa citation et sa lignée.
+## Coordonnées MSFS et algèbre d’ordinaux (`core.theory_interop.coord`) {#msfs-coordinates-and-ordinal-algebra-core-theoryinterop-coord}
 
-`canonicalize(articulation)` retourne son entrée. `decide_gauge_on_fragment`
-compare des articulations canonicalisées et retourne un `GaugeDecision`
-constructif (`Equivalent { canonical_rep }` ou
-`Distinct { left_normal, right_normal }`). Le prédicat de jauge
-`gauge_verdict_for(&left, &right)` accepte deux articulations et retourne
-`GaugeVerdict.SemiDecidable` pour chaque paire. Le module définit également
-les enregistrements témoins `RoundTripCertificate`, `Sigma1Certificate` et
-`UndecidabilityReduction`, ainsi que les axiomes du cadre Diakrisis sur ces
-types. `bridges/mod.vr` enregistre à la fois `MORITA_PAIR_OC_DC` et
-`MORITA_PAIR_OWL2_HTT` dans `registered_morita_pairs()`.
+### `Ordinal` {#ordinal}
 
----
+`Ordinal` encode les ordinaux dénombrables de la forme `ω · n + k` inférieurs à
+`ε_0` à l’aide de `{ omega_coefficient: Int, finite_offset: Int }`, ordonnés
+lexicographiquement.
 
-## Coordonnée MSFS (`coord.vr`) {#msfs-coordinate-coord-vr}
+| Fonction | Signature | Sémantique |
+| --- | --- | --- |
+| `ord_zero` | `fn() -> Ordinal` | `0` (`omega_coefficient: 0, finite_offset: 0`) |
+| `ord_finite` | `fn(n: Int) -> Ordinal` | Ordinal fini `n` |
+| `ord_omega` | `fn() -> Ordinal` | `ω` (`omega_coefficient: 1, finite_offset: 0`) |
+| `ord_omega_plus` | `fn(k: Int) -> Ordinal` | `ω + k` |
+| `ord_omega_times` | `fn(n: Int) -> Ordinal` | `ω · n` |
+| `ord_omega_times_plus` | `fn(n: Int, k: Int) -> Ordinal` | `ω · n + k` |
+| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Ordre strict lexicographique (`omega_coefficient` puis `finite_offset`) |
+| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Égalité composante par composante |
+| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | Maximum lexicographique |
+| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient == 0` |
+| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient > 0` |
+| `ord_as_text` | `fn(o: Ordinal) -> Text` | Rend `"0"`, `"2"`, `"ω"`, `"ω+1"`, `"ω·2+1"`, etc. (les décalages à un chiffre sont rendus littéralement ; les décalages hors de `0..=9` sont rendus sous la forme `"n"`) |
 
-`coord_of(articulation)` retourne un `MsfsCoord` contenant le nom de son cadre,
-un ordinal ν et le booléen τ. Un τ vrai s’affiche comme intensionnel
-et un τ faux s’affiche comme extensionnel. Le nom du cadre détermine la
-coordonnée. Deux articulations ayant le même cadre et des citations
-différentes ont la même coordonnée.
+### `MsfsCoord` et `MsfsTheoremCoord` {#msfscoord-and-msfstheoremcoord}
+
+`MsfsCoord { framework: Text, ordinal: Ordinal, tau: Bool }` enregistre le rang
+de profondeur `ν` et le drapeau d’intensionalité `τ` (`true` = intensionnel,
+`false` = extensionnel) d’un cadre. `coord_of(articulation)` résout le nom du
+cadre par rapport au tableau canonique ci-dessous (en ignorant la
+citation/lignée). `auto_induced_epsilon_coord(c)` préserve le même triplet
+`(framework, ν, τ)` (vérifié par `auto_induced_epsilon_coord_preserves(c)`).
 
 | Cadre | ν | τ |
 | --- | --- | --- |
-| `actic.raw` | 0 | extensionnel |
-| `petz_classification` | 2 | extensionnel |
-| `arnold_catastrophe` | 2 | intensionnel |
-| `owl2_fs` | 1 | intensionnel |
-| `lurie_htt` | ω | intensionnel |
-| `connes_reconstruction` | ω | extensionnel |
-| `baez_dolan` | ω + 1 | intensionnel |
-| `schreiber_dcct` | ω + 2 | intensionnel |
-| Tout autre nom de cadre | 0 | intensionnel |
+| `actic.raw` | `0` | extensionnel (`false`) |
+| `owl2_fs` | `1` | intensionnel (`true`) |
+| `petz_classification` | `2` | extensionnel (`false`) |
+| `arnold_catastrophe` | `2` | intensionnel (`true`) |
+| `lurie_htt` | `ω` | intensionnel (`true`) |
+| `connes_reconstruction` | `ω` | extensionnel (`false`) |
+| `baez_dolan` | `ω + 1` | intensionnel (`true`) |
+| `schreiber_dcct` | `ω + 2` | intensionnel (`true`) |
+| Tout autre nom de cadre | `0` | intensionnel (`true`) |
 
-`Ordinal` stocke un coefficient entier de ω et un décalage fini.
-`ord_omega_times_plus(n, k)` construit ω·n + k. `ord_lt` compare d’abord le
-coefficient puis le décalage. `theorem_coord` conserve les noms de cadres
-dans l’ordre d’entrée et prend le plus grand ordinal. Son τ est intensionnel
-lorsque chaque entrée est intensionnelle. Une entrée vide a un ordinal nul et un
-τ intensionnel.
+`MsfsTheoremCoord { frameworks: List<Text>, ordinal: Ordinal, tau: Bool }`
+agrège les dépendances multi-cadres d’un théorème via
+`theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord` et les rend via
+`theorem_coord_as_text(t)` :
 
-`verdict_of(obstruction)` classifie la traduction selon son score d’obstruction.
-`verdict_admits` accepte les quatre premiers verdicts du tableau.
+- `frameworks` conserve les noms de cadres en entrée dans l’ordre d’insertion.
+- `ordinal` prend le supremum via `ord_max` (`ord_zero()` si vide).
+- `tau` vaut `true` (intensionnel) ssi chaque coordonnée en entrée est
+  intensionnelle (`true` de manière vacue si vide).
 
-| Obstruction | `TranslationVerdict` |
-| --- | --- |
-| ≤ 0 | `Morita` |
-| Supérieure à 0 jusqu’à 0.05 | `Strong` |
-| Supérieure à 0.05 jusqu’à 0.20 | `Moderate` |
-| Supérieure à 0.20 jusqu’à 0.50 | `Weak` |
-| Supérieure à 0.50 | `Untranslatable` |
+Assistants de coordonnées supplémentaires : `msfs_coord(framework, ordinal,
+tau)`, `coord_as_text(c)` et `coord_eq(a, b)`.
 
----
+### `TranslationVerdict` {#translationverdict}
 
-## Fermeture par congruence (`congruence_closure.vr`) {#congruence-closure-congruenceclosure-vr}
+`TranslationVerdict` (`Morita`, `Strong`, `Moderate`, `Weak`, `Untranslatable` ;
+implémente `PartialEq`, `Eq`, `Clone`, `Copy`, `Display`, `Debug`) classe un
+score d’obstruction via `verdict_of(obstruction: Float)`. `verdict_as_text` rend
+les étiquettes minuscules (`"morita"`, `"strong"`, `"moderate"`, `"weak"`,
+`"untranslatable"`), et `verdict_admits` retourne `true` pour toute variante
+sauf `Untranslatable`.
 
-Une machinerie de fermeture par congruence fondée sur union-find pour le fragment
-d’égalité des théories importées. Utilisée par le chemin de rejeu SMT lorsque
-la base de confiance doit reconnaître des égalités structurelles extraites
-de l’objet de preuve du prouveur externe. L’implémentation repose sur
-le graphe d’équivalence (E-graph) standard de style Nelson-Oppen et les représentants
-de quotient.
+| Obstruction | `TranslationVerdict` | `verdict_admits` |
+| --- | --- | --- |
+| `<= 0.0` | `TranslationVerdict.Morita` | `true` |
+| `(0.0, 0.05]` | `TranslationVerdict.Strong` | `true` |
+| `(0.05, 0.20]` | `TranslationVerdict.Moderate` | `true` |
+| `(0.20, 0.50]` | `TranslationVerdict.Weak` | `true` |
+| `> 0.50` | `TranslationVerdict.Untranslatable` | `false` |
 
----
+## Fermeture de congruence (`core.theory_interop.congruence_closure`) {#congruence-closure-core-theoryinterop-congruenceclosure}
+
+`core.theory_interop.congruence_closure` implémente la procédure de fermeture de
+congruence sur termes clos de **Nieuwenhuis–Oliveras** au-dessus de
+`core.collections.union_find.UnionFindInt`. La complétion de Knuth–Bendix est
+volontairement évitée car elle peut diverger ; la fermeture de congruence par
+table de signatures sur un DAG fini de termes clos termine toujours en au plus
+`O(|terms|)` tours (chaque tour hache des signatures de termes non constants
+`"symbol|c0,c1,..."` en `O(|terms| · α(|terms|) · arity_avg · log|terms|)`).
+
+### Référence d’API {#api-reference}
+
+| Type / Fonction | Signature / Champs | Sémantique |
+| --- | --- | --- |
+| `Term` | `{ id: Int, symbol: Text, args: List<Int>, arity: Int }` | Nœud dans un DAG de termes clos indexé par entiers (`0..n`) |
+| `term_new` | `fn(id: Int, symbol: Text, args: List<Int>) -> Term` | Construit un terme et met `arity` en cache |
+| `term_is_constant` | `fn(t: Term) -> Bool` | `true` ssi `t.arity == 0` |
+| `term_syntactic_eq` | `fn(a: Term, b: Term) -> Bool` | Égalité syntaxique avant fermeture sur `symbol`, `arity` et `args` |
+| `Equation` | `{ lhs: Int, rhs: Int }` | Égalité en entrée `lhs ≡ rhs` sur des identifiants de termes |
+| `equation_new` | `fn(lhs: Int, rhs: Int) -> Equation` | Construit une équation |
+| `EquationSet` | `{ terms: List<Term>, equations: List<Equation> }` | Univers fini complet de termes et équations à fermer |
+| `equation_set_new` | `fn(terms: List<Term>, equations: List<Equation>) -> EquationSet` | Construit un ensemble d’équations |
+| `CongruenceClosure` | `{ uf: UnionFindInt, iterations_to_fixpoint: Int }` | Classes d’équivalence finales et nombre d’itérations jusqu’au point fixe |
+| `congruence_close` | `fn(eqs: EquationSet) -> CongruenceClosure` | Initialise `UnionFindInt` avec `eqs.equations` et itère les fusions de table de signatures jusqu’au point fixe |
+| `closure_representative` | `fn(c: &CongruenceClosure, t_id: Int) -> Int` | Identifiant du représentant canonique de la classe d’équivalence de `t_id` |
+| `closure_merged` | `fn(c: &CongruenceClosure, t1_id: Int, t2_id: Int) -> Bool` | `true` ssi `t1_id` et `t2_id` partagent un représentant |
+
+Axiomes de frontière de confiance `@framework(diakrisis, ...)` dans
+`congruence_closure.vr` : `congruence_close_terminates`,
+`congruence_close_sound`, `congruence_close_complete` et
+`gauge_decidability_via_congruence_closure`.
+
+### Exemple : dériver `f(a) ≡ f(b)` depuis `a ≡ b` {#example-deriving-f-a-f-b-from-a-b}
+
+```verum
+mount core.theory_interop.congruence_closure.{
+    closure_merged,
+    congruence_close,
+    equation_new,
+    equation_set_new,
+    term_new,
+};
+
+fn main() {
+    let t_a  = term_new(0, "a", []);
+    let t_b  = term_new(1, "b", []);
+    let t_fa = term_new(2, "f", [0]);
+    let t_fb = term_new(3, "f", [1]);
+
+    let eqs = equation_set_new([t_a, t_b, t_fa, t_fb], [equation_new(0, 1)]);
+    let closure = congruence_close(eqs);
+    assert(closure_merged(&closure, 2, 3));
+}
+```
 
 ## Statut {#status}
 
 | Fichier | Statut | Notes |
-|---|---|---|
-| `core.vr` | **non documenté** | complet : load / translate / check_coherence / audit — aucune suite de conformité dans `core-tests/` |
-| `protocol.vr` | **non documenté** | six méthodes JSON-RPC (`theory/list`, `theory/load`, `theory/audit`, `claim/translate`, `theory/coherence`, `meta/audit`) — aucune suite de conformité dans `core-tests/` |
-| `congruence_closure.vr` | **non documenté** | union-find + règle de congruence + saturation — aucune suite de conformité dans `core-tests/` |
-| `coord.vr` | **non vérifié** | registre complet + résolveur de coordonnées ordinales — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) |
-| `bridges/` | **complet** / mixte | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) couvre `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` et `registered_morita_pairs()` ; `htt_to_owl2` couvre le fragment décidable en logique de description sans ∞-groupoïdes |
+| --- | --- | --- |
+| `core.vr` | **unverified** | Registre, traduction, répartition par oracle, cohérence de descente et audit — aucune suite `core-tests/` |
+| `protocol.vr` | **unverified** | Six méthodes JSON-RPC et analyseurs de paramètres typés — aucune suite `core-tests/` |
+| `congruence_closure.vr` | **unverified** | Fermeture de congruence par table de signatures — aucune suite `core-tests/` |
+| `coord.vr` | **unverified** | Algèbre d’ordinaux, coordonnées MSFS et verdicts — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) et [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
+| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) couvre `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` et `registered_morita_pairs()` ; `htt_to_owl2` ne couvre que le fragment décidable DL et porte actuellement des axiomes substitutifs |
 
 ## Voir aussi {#see-also}
 
-- **[math → infinity_topos](/fr/docs/stdlib/math)** — les constructions
-  d’∞-topos sous-jacentes.
-- **[math → kan_extension](/fr/docs/stdlib/math)** — la traduction fonctorielle
-  préservant les théorèmes.
-- **[proof](/fr/docs/stdlib/proof)** — certificats de preuve pour les théorèmes
-  traduits.
-- **[Vérification → preuves](/fr/docs/verification/proofs)** — comment les
-  théorèmes traduits par interopérabilité deviennent des déclarations `theorem` Verum.
-- **[Vérification → MSFS coord](/fr/docs/verification/msfs-coord)** —
-  la machinerie opérationnelle de cohérence des coordonnées.
-- **[Vérification → OWL 2](/fr/docs/verification/owl2)** — le versant OWL 2
-  du pont `owl2_to_htt`.
-- **[Vérification → actic-dual](/fr/docs/verification/actic-dual)** —
-  la dualité AC/OC réalisée par `oc_dc_bridge`.
+- **[Stdlib → math](/fr/docs/stdlib/math)** — les constructions sous-jacentes d’∞-topos, d’extension de Kan, épistémiques et de Giry.
+- **[Stdlib → action](/fr/docs/stdlib/action)** — types `Articulation` et `Enactment` consommés par `oc_dc_bridge` et `coord`.
+- **[Stdlib → proof](/fr/docs/stdlib/proof)** — certificats de preuve pour les théorèmes traduits.
+- **[Vérification → proofs](/fr/docs/verification/proofs)** — comment les théorèmes traduits apparaissent comme déclarations `theorem` Verum.
+- **[Vérification → MSFS coord](/fr/docs/verification/msfs-coord)** — audits opérationnels de cohérence des coordonnées.
+- **[Vérification → OWL 2](/fr/docs/verification/owl2)** — le versant OWL 2 du pont `owl2_to_htt`.
+- **[Vérification → framework axioms](/fr/docs/verification/framework-axioms)** — audit des frontières `@framework` et `@framework_translate`.
+- **[Vérification → actic-dual](/fr/docs/verification/actic-dual)** — la dualité AC/OC réalisée par `oc_dc_bridge`.
+- **[Livre de recettes → raisonnement OWL 2](/fr/docs/cookbook/owl2-reasoning)** — exemple complet de raisonnement ontologique.

@@ -1,36 +1,34 @@
 ---
 sidebar_position: 6
-title: "QUIC リカバリ (RFC 9002)"
-description: "損失検出、RTT 推定、PTO バックオフ、および NewReno / CUBIC / BBR 輻輳制御器。"
+title: "QUIC リカバリ（RFC 9002）"
+description: "損失検出、RTT 推定、PTO バックオフ、NewReno / CUBIC / BBR 輻輳制御器、トークンバケットペーシング、ACK 範囲、および DPLPMTUD。"
+status: unverified
+status_detail: "損失検出、RTT 推定、輻輳制御器（NewReno、CUBIC、BBR）、ペーサー、および PmtuTracker は core.net.quic.{recovery, pacer, path_mtu, ack_ranges} に実装されています。これらのスイートは INVENTORY.md において unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "562b54aa64236d7d"
+canonicalSha256: "05dffb52a96f7e37"
 slug: "/ja/docs/stdlib/net/quic/recovery"
 ---
 
 # QUIC リカバリ — RFC 9002 {#quic-recovery-rfc-9002}
 
-`core.net.quic.recovery` は QUIC の損失検出と輻輳制御を実装します。役割は次の 3 つに分かれます。
+`core.net.quic.recovery` は QUIC の損失検出、RTT 推定、PTO スケジューリング、および差し替え可能な輻輳制御を実装し、`core.net.quic.pacer`（RFC 9002 §7.7）、`core.net.quic.ack_ranges`、および `core.net.quic.path_mtu`（RFC 8899 DPLPMTUD）によって補完されます。
 
-- **損失検出** — 送信済みパケットのうち損失したものを判定します。
-- **RTT 推定** — 平滑化 RTT、偏差、および最小 RTT を管理します。
-- **輻輳制御** — 送信可能なバイト予算とペーシングを制御します。
+| サブモジュール | 仕様 | 役割 |
+| --- | --- | --- |
+| `core.net.quic.recovery.pn_space` | RFC 9002 §2–§3 | 空間ごとの `PnSpace` 送信／ACK 追跡および単調増加 PN 割り当て |
+| `core.net.quic.recovery.rtt` | RFC 9002 §5.3 | 指数加重 `RttEstimator` |
+| `core.net.quic.recovery.loss_detection` | RFC 9002 §6 | `LossDetection` しきい値および PTO タイマー |
+| `core.net.quic.recovery.cc` | RFC 9002 §7 | `CongestionCtrl` プロトコルおよびウィンドウ定数 |
+| `core.net.quic.recovery.cc.new_reno` | RFC 9002 §7 | `NewReno` リファレンス制御器 |
+| `core.net.quic.recovery.cc.cubic` | RFC 9438 | `Cubic` 輻輳制御器 |
+| `core.net.quic.recovery.cc.bbr` | draft-ietf-ccwg-bbr | `Bbr` 輻輳制御器 |
+| `core.net.quic.pacer` | RFC 9002 §7.7 | トークンバケット `Pacer` |
+| `core.net.quic.path_mtu` | RFC 8899 | 独立した `PmtuTracker` DPLPMTUD ステートマシン |
 
-モジュール構成は仕様に対応しています。
+## パケット番号空間（`pn_space`） {#packet-number-spaces-pnspace}
 
-| ファイル | 仕様 | 役割 |
-|------|------|------|
-| `recovery/pn_space.vr` | §2-§3 | 空間ごとの `PnSpace` 状態、送信・ACK 追跡 |
-| `recovery/rtt.vr` | §5.3 | 指数加重移動平均 RTT 推定器 |
-| `recovery/loss_detection.vr` | §6 | PTO タイマー + 損失パケット検出 |
-| `recovery/cc/mod.vr` | §7 | `CongestionCtrl` プロトコル + ウィンドウ定数 |
-| `recovery/cc/new_reno.vr` | §7 | RFC 9002 必須アルゴリズム |
-| `recovery/cc/cubic.vr` | RFC 9438 | 任意の輻輳制御器 |
-| `recovery/cc/bbr.vr` | draft-ietf-ccwg-bbr | 任意の輻輳制御器 |
-
-## パケット番号空間 {#packet-number-space}
-
-各パケット番号空間（`PnSpaceKind.Initial`、`PnSpaceKind.Handshake`、`PnSpaceKind.Application`）は、`core.net.quic.recovery.pn_space` の `PnSpace` で独立したパケット番号および ACK 追跡を実行します。
+各暗号化空間（`PnSpaceKind.Initial`、`PnSpaceKind.Handshake`、`PnSpaceKind.Application`）は、送信済みパケット、受信済み ACK 範囲、ECN カウンタ、および単調増加パケット番号を独立して追跡します。
 
 ```verum
 public type PnSpaceKind is Initial | Handshake | Application;
@@ -49,49 +47,35 @@ public type PnSpace is {
 };
 ```
 
-`PnSpace.next_packet_number()` は狭義単調増加するパケット番号を割り当て、`pn_monotonic_ok()`（`next_pn > largest_acked_sent`）を検査します。V4 定理（[`v4_pn_monotonic_theorem`](#references)）は、`next_pn` のインクリメントが空間ごとの厳密な単調性を維持することを検証します。
+`PnSpace.next_packet_number()` は厳密に単調増加するパケット番号を割り当てます（`pn_monotonic_ok()` は `next_pn > largest_acked_sent` を検証します）。Initial 鍵または Handshake 鍵が破棄されると、`LossDetection.on_keys_discarded(kind)` は `PnSpace.discard()` を呼び出して `sent_packets` をクリアし、`ack_ranges` をリセットし、その空間のリカバリタイマーを破棄します。
 
-ハンドシェイクの段階が完了すると（Initial → Handshake、Handshake → Application）、`LossDetection.on_keys_discarded(kind)` が `PnSpace.discard()` を呼び出し、`discarded = true` を設定して `sent_packets` を空にし、`ack_ranges` を `AckRanges.empty()` にリセットして空間のタイマー状態をクリアします。対応するパケット保護鍵の破棄は接続ステートマシン側で行われます。
+## RTT 推定器（§5.3） {#rtt-estimator-5-3}
 
-## RTT 推定器 (§5.3) {#rtt-estimator-5-3}
+`RttEstimator.new()` は `smoothed_us = 333_000`（333 ms）および `rttvar_us = 166_500`（166.5 ms）で初期化されます。最初の `on_rtt_sample(latest_us, ack_delay_us)` は `smoothed_us = latest_us`、`rttvar_us = latest_us >> 1`、および `min_rtt_us = latest_us` を設定します。後続のサンプルは `min_rtt_us` を更新し、RFC 9002 §5.3 EWMA を適用します。
 
-```verum
-public type RttEstimator is {
-    latest_us:   UInt64,
-    smoothed_us: UInt64,
-    rttvar_us:   UInt64,
-    min_rtt_us:  UInt64,
-    has_sample:  Bool,
-};
+```text
+adjusted = if latest >= min_rtt + ack_delay { latest - ack_delay } else { latest }
+rttvar   = (3 * rttvar + |smoothed - adjusted|) / 4
+smoothed = (7 * smoothed + adjusted) / 8
 ```
 
-初期状態（`RttEstimator.new()`）は `smoothed_us = 333_000`（333 ms）、`rttvar_us = 166_500`（166.5 ms）です。初回の `on_rtt_sample(latest_us, ack_delay_us)` は `smoothed_us = latest_us`、`rttvar_us = latest_us >> 1`、`min_rtt_us = latest_us` を設定します。2 回目以降のサンプルは `min_rtt_us` を更新し、標準の EWMA を適用します。
+アクセサ `smoothed()`、`rttvar()`、`min_rtt()`、および `latest()` は `Duration` を返し、`has_first_sample()` はサンプルが記録済みかどうかを報告します。
 
-```
-adjusted = if latest >= min_rtt + ack_delay then latest - ack_delay else latest
-rttvar   = 3/4 * rttvar   + 1/4 * |smoothed - adjusted|
-smoothed = 7/8 * smoothed + 1/8 * adjusted
-```
+## 損失検出と PTO（§6） {#loss-detection-and-pto-6}
 
-ゲッター `smoothed()`、`rttvar()`、`min_rtt()`、`latest()` はマイクロ秒フィールドを `Duration` に変換して返し、`has_first_sample()` はサンプルが記録済みかどうかを返します。[`rtt_ewma_progression`](#references) を参照してください。
+`packet_number <= largest_acked` である未確認パケットは、次のいずれかのしきい値が満たされたときに損失と宣言されます。
 
-## 損失検出 (§6) {#loss-detection-6}
+1. **パケットしきい値:** `largest_acked - packet.packet_number >= K_PACKET_THRESHOLD`（`3`）。
+2. **時間しきい値:** `time_sent` からの経過時間が `max((max(smoothed_rtt, latest_rtt) * 9) / 8, K_GRANULARITY_US)` 以上（`K_GRANULARITY_US = 1_000` µs）。
 
-`packet_number <= largest_acked` を満たす未確認パケットは、次のいずれかの条件で損失と判定されます。
+プローブタイムアウト（PTO）：
 
-1. **パケット閾値:** `largest_acked - packet.packet_number >= K_PACKET_THRESHOLD`（`K_PACKET_THRESHOLD = 3`）。
-2. **時間閾値:** `packet.time_sent` からの経過時間が `max((max(smoothed_rtt, latest_rtt) * K_TIME_THRESHOLD_NUM) / K_TIME_THRESHOLD_DEN, K_GRANULARITY_US)` 以上であること（`K_TIME_THRESHOLD_NUM = 9`、`K_TIME_THRESHOLD_DEN = 8`、`K_GRANULARITY_US = 1_000` = 1 ms）。
-
-PTO（Probe Timeout）は、想定される RTT ウィンドウ内に ACK が到着しない場合に発火します。
-
-```
+```text
 pto_timeout  = smoothed_rtt + max(4 * rttvar, K_GRANULARITY_US) + max_ack_delay
 pto_deadline = time_of_last_ack_eliciting + pto_timeout * 2^pto_count
 ```
 
-タイマー満了時に `on_timer` は `pto_count` をインクリメントし（上限 `MAX_PTO_BACKOFF = 8`）、`cc.on_pto(now)` で輻輳制御器へ通知し、タイマーを再設定したうえで、プローブパケット（`PING` フレーム等）を送出すべき空間として `Maybe.Some(kind)` を返します。ACK 誘発パケットを新たに確認する ACK を受信すると `pto_count = 0` にリセットされます。
-
-API（外部呼び出し元は `AckRanges.empty().insert_pn(...)` で ACK 範囲リストを構築して `ranges.as_list()` を `on_ack_received` に渡します。`SentPacketInfo` のフィールドは `core.net.quic.recovery.pn_space` に非公開であり、`on_packet_sent` は `core.net.quic` 内部から `SentPacketInfo.from_sent_frames` を介して駆動されます）。
+タイマー満了時、`on_timer` は `pto_count`（上限 `MAX_PTO_BACKOFF = 8`）をインクリメントし、`cc.on_pto(now)` を呼び出してタイマーを再設定し、プローブパケットを送出すべき空間を示す `Maybe.Some(space)` を返します。ack-eliciting パケットが新たに確認応答されると `pto_count` は `0` にリセットされます。
 
 ```verum
 mount core.time.instant.{Instant};
@@ -100,132 +84,76 @@ mount core.net.quic.recovery.loss_detection.{LossDetection};
 mount core.net.quic.recovery.pn_space.{PnSpaceKind};
 mount core.net.quic.recovery.cc.new_reno.{NewReno};
 
-let mut ld = LossDetection.new();
-let mut cc = NewReno.new();
-let now = Instant.now();
+fn step_recovery() {
+    let mut ld = LossDetection.new();
+    let mut cc = NewReno.new();
+    let now = Instant.now();
 
-let ranges = AckRanges.empty().insert_pn(1_u64);
-let retransmit = ld.on_ack_received(
-    PnSpaceKind.Application,
-    1_u64,
-    ranges.as_list(),
-    0_u64,
-    now.clone(),
-    &mut cc,
-);
-if let Maybe.Some(space) = ld.on_timer(now, &mut cc) {
-    // send probe packet(s) in `space`
+    let ranges = AckRanges.empty().insert_pn(1_u64);
+    let _retransmit = ld.on_ack_received(
+        PnSpaceKind.Application,
+        1_u64,
+        ranges.as_list(),
+        0_u64,
+        now.clone(),
+        &mut cc,
+    );
+    if let Maybe.Some(_space) = ld.on_timer(now, &mut cc) {
+        // 指定されたパケット番号空間でプローブパケットを送出する。
+    }
 }
 ```
 
-[`loss_detection_surface`](#references) および [`loss_detection_pto`](#references) を参照してください。
-
-## 輻輳制御プロトコル {#congestion-control-protocol}
-
-3 つの実装はいずれも `core.net.quic.recovery.cc` の `CongestionCtrl` プロトコルを満たします。
+## 輻輳制御（`CongestionCtrl`） {#congestion-control-congestionctrl}
 
 ```verum
 public type CongestionCtrl is protocol {
     fn on_packet_sent(&mut self, bytes: UInt32);
-    fn on_ack_received(&mut self, acked_bytes: UInt32,
-                       rtt: Duration, now: Instant);
+    fn on_ack_received(&mut self, acked_bytes: UInt32, rtt: Duration, now: Instant);
     fn on_packets_lost(&mut self, lost_bytes: UInt32, now: Instant);
     fn on_pto(&mut self, now: Instant);
-    fn window(&self) -> UInt32;          // bytes-available budget
+    fn window(&self) -> UInt32;
     fn bytes_in_flight(&self) -> UInt32;
     fn should_pace(&self) -> Bool;
-    fn pacing_rate(&self) -> UInt64;     // bytes/sec; 0 = unlimited
+    fn pacing_rate(&self) -> UInt64;
 };
 ```
 
-`core.net.quic.connection_sm` は既定で `NewReno` をインスタンス化します。`NewReno.new()`、`Cubic.new()`、`Bbr.new()` はすべて `CongestionCtrl` を実装しており、`LossDetection` や `AssemblyBudget.from_caps` に `&mut dyn CongestionCtrl` として直接渡せます。
+`NewReno.new()`、`Cubic.new()`、および `Bbr.new()` はすべて `CongestionCtrl` を実装しており、`&mut dyn CongestionCtrl` として `LossDetection` および `AssemblyBudget.from_caps` へ渡すことができます。
 
-### NewReno (§7) {#newreno-7}
+### `NewReno`（§7） {#newreno-7}
 
-`core.net.quic.recovery.cc` の定数:
+`core.net.quic.recovery.cc` の定数：`MAX_DATAGRAM_SIZE = 1200`、`INITIAL_WINDOW_BYTES = 12000`（`10 * MAX_DATAGRAM_SIZE`）、`MIN_WINDOW_BYTES = 2400`（`2 * MAX_DATAGRAM_SIZE`）、および損失半減係数 `1/2`。スロースタートでは `cwnd < ssthresh` の間 `acked_bytes` を加算します。損失時は下限 `MIN_WINDOW_BYTES` まで `cwnd` を半減し、`ssthresh = cwnd` を設定して、`exit_recovery_if_appropriate(acked_time_sent)` が離脱するまでリカバリに入ります。輻輳回避では `max(1, MAX_DATAGRAM_SIZE * acked_bytes / cwnd)` ずつ `cwnd` を増加させます。`NewReno.window_min_ok()` は RFC 9002 §7.2 の下限不変条件を検査します。
 
-```
-MAX_DATAGRAM_SIZE         = 1200
-INITIAL_WINDOW_BYTES      = 10 * MAX_DATAGRAM_SIZE = 12000
-MIN_WINDOW_BYTES          = 2 * MAX_DATAGRAM_SIZE  = 2400
-LOSS_REDUCTION_FACTOR_NUM = 1
-LOSS_REDUCTION_FACTOR_DEN = 2
-```
+### `Cubic`（RFC 9438）と `Bbr` {#cubic-rfc-9438-and-bbr}
 
-状態遷移: **スロースタート**では `cwnd < ssthresh` のあいだ ACK ごとに `cwnd += acked_bytes` で増加します。パケット損失が発生すると `cwnd` を半分に削減し（下限 `MIN_WINDOW_BYTES`）、`ssthresh = cwnd` を設定して**リカバリ**へ移行します（外側のリカバリループが `exit_recovery_if_appropriate(acked_time_sent)` を呼び出すまで重複削減を無視します）。リカバリを抜けると**輻輳回避**へ移り、ACK ごとに `max(1, MAX_DATAGRAM_SIZE * acked_bytes / cwnd)` ずつ増加します。`on_pto` 自体は `cwnd` を変更せず、持続的輻輳は `on_packets_lost` 経由で処理されます。
+- **`Cubic`** は `CUBIC_C = 0.4`、`CUBIC_BETA = 0.7`、および `CUBIC_FAST_CONV_FACTOR = 0.85` を用いた RFC 9438 三次増加を実装します。
+- **`Bbr`** はウィンドウ付き `BandwidthFilter`、`RttFilter`、および 2% RTT エポック損失計数を用いて、`Startup`、`Drain`、`ProbeBw(ProbeBwPhase)`（8 ステップサイクル：6 つの `Cruise(0..=5)`、1 つの `Up`、1 つの `Down`）、および `ProbeRtt`（少なくとも `PROBE_RTT_DURATION = 200` ms 保持）を実装します。状態は `phase()`、`estimated_bandwidth()`、および `estimated_min_rtt()` で照会します。
 
-`NewReno.window_min_ok()` は `cwnd >= MIN_WINDOW_BYTES` を検査します。V5 定理（[`v5_newreno_window_theorem`](#references)）は生成時と半減時に `cwnd >= MIN_WINDOW_BYTES` が保たれることを検証します。トレース KAT（[`new_reno_state_machine`](#references)、[`rfc9002_newreno_traces`](#references)）は RFC 9002 Appendix A のシナリオを検証します。
+## ペーシング（`core.net.quic.pacer`）と DPLPMTUD（`core.net.quic.path_mtu`） {#pacing-core-net-quic-pacer-and-dplpmtud-core-net-quic-pathmtu}
 
-### CUBIC (RFC 9438) {#cubic-rfc-9438}
-
-`Cubic`（`core.net.quic.recovery.cc.cubic`）は `CUBIC_C = 0.4`、`CUBIC_BETA = 0.7`、高速収束係数 `CUBIC_FAST_CONV_FACTOR = 0.85` を用いて三次増加関数 `W_cubic(t) = C*(t-K)^3 + W_max`（`K = cbrt(W_max * (1 - β) / C)`）を実装します。[`cubic_surface`](#references)、[`cubic_typecheck`](#references)、[`rfc9438_cubic_traces`](#references) を参照してください。
-
-### BBRv2 (draft-ietf-ccwg-bbr) {#bbrv2-draft-ietf-ccwg-bbr}
-
-`Bbr`（`core.net.quic.recovery.cc.bbr`）はウィンドウ付き配送レート推定（`BandwidthFilter`）と最小 RTT 推定（`RttFilter`）で駆動される `Startup` / `Drain` / `ProbeBw(ProbeBwPhase)` / `ProbeRtt` ステートマシンを実装し、RTT エポック単位の損失集計（`LOSS_THRESH_NUM / LOSS_THRESH_DEN = 2%`）によって `inflight_hi` を制限します。[`bbr_state_machine`](#references)、[`bbr_surface`](#references)、[`bbr_typecheck`](#references) を参照してください。
-
-`Bbr.phase()` は所有された `BbrPhase` のスナップショットを返し、`estimated_bandwidth()` と `estimated_min_rtt()` が現在のフィルタ値を返します。`ProbeBw` の 8 ステップ周期は 6 回の `Cruise(0..=5)`、1 回の `Up`、1 回の `Down` を巡回します。`ProbeRtt` に入ると少なくとも 200 ミリ秒（`PROBE_RTT_DURATION`）そのフェーズを維持し、それ以降の確認応答で `ProbeBw(ProbeBwPhase.Cruise(0))` へ戻ります。
-
-別のモジュール `core.net.quic.path_mtu` の `PmtuTracker` は RFC 8899 DPLPMTUD（`BASE_PLPMTU = 1200`、`MAX_PROBES = 3`、`RAISE_TIMER_SECS = 600`）を実装します。2 回のプローブ損失までは提案データグラムサイズを維持し、3 回目の損失で `PmtuState.ErrorDown` に遷移します。それ以前にプローブが確認応答されると確定 `plpmtu()` を引き上げます。`PmtuTracker` は独立したステートマシンであり、接続送信ポンプへはまだ直接組み込まれていません。
-
-## ペーサー (§7.7) {#pacer-7-7}
-
-`core.net.quic.pacer`（`core.net.quic` から再エクスポート）は、「cwnd が許容する」ことと「今すぐ送信する」ことを分離するトークンバケット方式のレート制限器を提供し、ボトルネックでのバースト起因キューイングを防ぎます。
+`Pacer` は輻輳ウィンドウの送信適格性とバースト的なパケット送出を分離します。
 
 ```verum
 public type Pacer is {
     rate_bps:    UInt64,
     tokens:      UInt64,
-    capacity:    UInt64,        // burst ceiling and initial tokens
+    capacity:    UInt64,
     last_refill: Instant,
 };
 
 public type PacerDecision is Send | NotYet(Duration);
 ```
 
-メソッド一覧（引数の順序はバイト数が先、`Instant` が後です。`check` はトークンを消費せず、`on_packet_sent` が消費します）。
+- `Pacer.new(capacity_bytes)` または `Pacer.with_mss(mss_bytes)`（`capacity = 2 * mss_bytes`）で構築し、`set_rate(rate_bps)`（`0` = 無制限）でレートを設定し、`check(bytes_requested, now)` で消費せずに送信可否を検査し、`on_packet_sent(bytes_sent, now)` で送信済みバイト数を引き落とします。
+- `PmtuTracker`（`core.net.quic.path_mtu`）は RFC 8899 DPLPMTUD（`BASE_PLPMTU = 1200`、`ETHERNET_PLPMTU = 1452`、`JUMBO_PLPMTU = 9000`、`MAX_PLPMTU = 65527`、`MAX_PROBES = 3`、`RAISE_TIMER_SECS = 600`）を実装します。2 回のプローブ損失までは提案サイズを維持し、3 回連続の損失で `PmtuState.ErrorDown` へ遷移し、`on_probe_acked` が成功すると `plpmtu()` を引き上げます。`PmtuTracker` は現在独立したステートマシンであり、コネクションの送信ポンプにはまだ直接接続されていません。
 
-```text
-Pacer.new(capacity_bytes: UInt64) -> Pacer       // starts full, rate 0 (unbounded)
-Pacer.with_mss(mss_bytes: UInt64) -> Pacer       // capacity = 2 * mss_bytes
-pacer.set_rate(rate_bps: UInt64)
-pacer.check(bytes_requested: UInt64, now: Instant) -> PacerDecision
-pacer.on_packet_sent(bytes_sent: UInt64, now: Instant)
-pacer.tokens() -> UInt64
-pacer.rate_bps() -> UInt64
-```
+## `AckRanges`（§19.3.1） {#ackranges-19-3-1}
 
-[`pacer_surface`](#references) および [`pacer_refill_progression`](#references) を参照してください。
+`core.net.quic.ack_ranges.AckRanges` は、受信したパケット番号をギャップ 2 以上の厳密降順かつマージ済みの閉区間として追跡します。`AckRanges.empty().insert_pn(pn)` は隣接番号を挿入・統合します（重複はべき等です）。`contains(pn)`、`largest() -> Maybe<UInt64>`、および `is_valid() -> Bool` で集合を検査し、`PnSpace.build_ack_frame(delay)` でワイヤフレームを構築します（空の場合は `Maybe.None` を返します）。
 
-## ACK 範囲 (§19.3.1) {#ack-ranges-19-3-1}
+## 関連項目 {#see-also}
 
-`core.net.quic.ack_ranges` は `AckRanges` を提供します。`AckRanges.empty()` は空のパケット番号集合を作成します。消費型操作 `insert_pn(pn)` は範囲を降順に保ち、隣接するエントリを統合します。重複挿入は集合を変化させません。たとえば 9、5、6、4、5 を挿入すると閉区間 `[9, 9]` と `[4, 6]` が得られます。
-
-`contains(pn)` は所属判定、`largest()` は `Maybe<UInt64>` を返し、`is_valid()` は端点順序、区間の厳密な降順、および隣接区間間のギャップ 2 以上を検査します。`PnSpace.build_ack_frame(delay)` は受信済み区間のスナップショットを送信用に構築し、空集合の場合は `Maybe.None` を返します。[RFC 9000 §19.3.1](https://www.rfc-editor.org/rfc/rfc9000.html#section-19.3.1)
-
-## 参照 {#references}
-
-- `vcs/specs/L2-standard/net/quic/recovery_typecheck.vr`
-- `vcs/specs/L2-standard/net/quic/rtt_ewma_progression.vr`
-- `vcs/specs/L2-standard/net/quic/loss_detection_surface.vr`
-- `vcs/specs/L2-standard/net/quic/loss_detection_pto.vr`
-- `vcs/specs/L2-standard/net/quic/pn_space_monotonic.vr`
-- `vcs/specs/L2-standard/net/quic/pn_space_ack_path.vr`
-- `vcs/specs/L2-standard/net/quic/pn_space_discard.vr`
-- `vcs/specs/L2-standard/net/quic/new_reno_state_machine.vr`
-- `vcs/specs/L2-standard/net/quic/new_reno_window_min.vr`
-- `vcs/specs/L2-standard/net/quic/rfc9002_newreno_traces.vr`
-- `vcs/specs/L2-standard/net/quic/v5_newreno_window_theorem.vr`
-- `vcs/specs/L2-standard/net/quic/cubic_surface.vr`
-- `vcs/specs/L2-standard/net/quic/cubic_typecheck.vr`
-- `vcs/specs/L2-standard/net/quic/rfc9438_cubic_traces.vr`
-- `vcs/specs/L2-standard/net/quic/bbr_state_machine.vr`
-- `vcs/specs/L2-standard/net/quic/bbr_surface.vr`
-- `vcs/specs/L2-standard/net/quic/bbr_typecheck.vr`
-- `vcs/specs/L2-standard/net/quic/pacer_surface.vr`
-- `vcs/specs/L2-standard/net/quic/pacer_refill_progression.vr`
-- `vcs/specs/L2-standard/net/quic/pacer_typecheck.vr`
-- `vcs/specs/L2-standard/net/quic/ack_ranges_invariant.vr`
-- `vcs/specs/L2-standard/net/quic/ack_ranges_insert_invariant.vr`
-- `vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr`
-- `vcs/specs/L2-standard/net/quic/v4_pn_monotonic_theorem.vr`
+- [`core.net.quic` 概要](/ja/docs/stdlib/net/quic/) — モジュールマップと適合性ステータス。
+- [QUIC フレーム](/ja/docs/stdlib/net/quic/frames) — `ACK` フレームのワイヤレイアウトおよび ack-eliciting 述語。
+- [QUIC パケット](/ja/docs/stdlib/net/quic/packets) — パケット番号の切り詰めと復元。

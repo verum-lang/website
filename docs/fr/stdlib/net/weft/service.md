@@ -1,31 +1,52 @@
 ---
 sidebar_position: 2
 title: Service / Layer / ServiceBuilder
-description: "Interroger la disponibilité d’un service Weft, distribuer une requête avec un permis et composer des couches par emprunt."
+description: "Interroger la disponibilité d'un service Weft, distribuer des requêtes avec un Permit affine, composer des couches middleware par emprunt et appliquer des délais par requête."
+status: unverified
+status_detail: "Service, Permit, Layer, ServiceBuilder, Identity et TimeoutLayer sont implémentés dans core.net.weft.{service, timeout} ; aucune ligne dédiée par sous-module n'existe dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "b74fd39e15df6c38"
+canonicalSha256: "f051096753b574c3"
 slug: "/fr/docs/stdlib/net/weft/service"
 ---
 
-# `core.net.weft.service` {#core-net-weft-service}
+# `core.net.weft.service` et `core.net.weft.timeout` {#core-net-weft-service-core-net-weft-timeout}
 
-Un `Service<Req, Resp>` traite des requêtes de type `Req` et renvoie `Result<Resp, Self.Error>`. Les implémentations fournissent `poll_ready` et `call`. Le code applicatif peut utiliser `ready` et `Permit.dispatch` pour attendre qu’une capacité soit disponible avant chaque appel.
+`core.net.weft.service` définit les protocoles composables de traitement de
+requêtes de Weft (`Service<Req, Resp>` et `Layer<Inner>`), le jeton de
+disponibilité affine (`Permit`) et le compositeur fluide de middlewares
+(`ServiceBuilder<S>`). `core.net.weft.timeout` bâtit l'application d'échéances
+par requête (`TimeoutLayer`) au-dessus de `Layer`.
 
-## Attendre la disponibilité et distribuer la requête {#wait-for-readiness-and-dispatch}
+## `Service<Req, Resp>` et `Permit` affine {#service-and-affine-permit}
 
-| Résultat de `poll_ready` | Comportement de `ready` |
+`Service<Req, Resp>` sépare le sondage de contre-pression (`poll_ready`) de
+l'exécution de la requête (`call`) :
+
+```verum
+public type Service<Req, Resp> is protocol {
+    type Error;
+
+    fn poll_ready(&mut self, cx: &mut Context) -> Poll<Result<(), Self.Error>>;
+    async fn call(&mut self, req: Req) -> Result<Resp, Self.Error>;
+};
+```
+
+Le code applicatif doit obtenir un `Permit<S, Req, Resp>` affine via
+`ready(&mut service).await?` au lieu d'appeler `poll_ready` et `call`
+manuellement. Les règles des types affines garantissent statiquement que chaque
+autorisation de disponibilité autorise au plus un `permit.dispatch(req).await`.
+
+| Résultat de `poll_ready` | Comportement de `ready(&mut svc)` |
 | --- | --- |
-| `Poll.Pending` | Attend le réveilleur et interroge de nouveau le service. |
-| `Poll.Ready(Result.Ok(()))` | Renvoie un permis pour une requête. |
-| `Poll.Ready(Result.Err(error))` | Renvoie cette erreur et termine la future. |
-
-Un service qui renvoie `Poll.Pending` planifie un réveil lorsqu’une nouvelle interrogation peut progresser. Cet exemple programme une nouvelle tentative immédiate lors de sa première interrogation. Un service adossé à une file d’attente peut conserver le réveilleur jusqu’à ce que de l’espace se libère.
+| `Poll.Pending` | Suspend jusqu'à ce que le réveilleur enregistré notifie et interroge de nouveau |
+| `Poll.Ready(Result.Ok(()))` | Se résout en `Result.Ok(permit)` autorisant un `dispatch` |
+| `Poll.Ready(Result.Err(error))` | Se termine avec `Result.Err(error)` |
 
 ```verum
 mount core.net.weft.service.{Service, Permit, ready};
-mount core.async.poll.Poll;
-mount core.async.waker.Context;
+mount core.async.poll.{Poll};
+mount core.async.waker.{Context};
 
 type Counter is { polls: Int, total: Int };
 
@@ -53,13 +74,49 @@ async fn add(counter: &mut Counter, amount: Int) -> Result<Int, Int> {
 }
 ```
 
-`Permit` et `PollReadyFuture` sont des types `affine`, et `dispatch` consomme son permis. Terminez d’utiliser ce permis avant d’en demander un autre au même service. Le compilateur rejette un second envoi via un permis déplacé. Les appelants doivent également préserver l’accès exclusif à travers des expressions `await` distinctes. Interroger de nouveau une future de disponibilité déjà terminée provoque une panique.
+- `Permit` et `PollReadyFuture` sont `affine` ; consommer `permit` dans
+  `dispatch` libère l'emprunt `&mut S` afin qu'un nouveau permis puisse être
+  demandé ensuite.
+- Interroger un `PollReadyFuture` après qu'il a déjà renvoyé `Poll.Ready`
+  déclenche une panique.
 
-## Envelopper un service avec une couche {#wrap-a-service-with-a-layer}
+## `Layer<Inner>`, `ServiceBuilder<S>` et `Identity` {#layer-servicebuilder-and-identity}
 
-`ServiceBuilder.new(inner)` prend possession de la valeur interne. Sa méthode `layer` prend `self` ainsi qu’un argument de couche de type `&L`, où `L: Layer<S>`. Elle appelle `layer.wrap(inner)` et renvoie un `ServiceBuilder<L.Wrapped>`. Chaque appel successif enveloppe le résultat précédent. `build()` renvoie la valeur finale.
+```verum
+public type Layer<Inner> is protocol {
+    type Wrapped;
+    fn wrap(&self, inner: Inner) -> Self.Wrapped;
+};
 
-Une couche peut renvoyer une référence vers son propre état. L’appelant doit maintenir cette couche en vie tant que le résultat est utilisé.
+public type ServiceBuilder<S> is {
+    inner: S,
+};
+
+implement<S> ServiceBuilder<S> {
+    public fn new(svc: S) -> ServiceBuilder<S>;
+    public fn layer<L: Layer<S>>(self, layer: &L) -> ServiceBuilder<L.Wrapped>;
+    public fn build(self) -> S;
+}
+```
+
+Règles clés de composition :
+
+- **`ServiceBuilder.layer` emprunte `&L`** : passez `&layer` plutôt que de
+  déplacer `layer` par valeur. Si une `Layer` personnalisée renvoie une
+  enveloppe empruntant `&self`, l'appelant doit maintenir cette couche en vie
+  pendant toute la durée de vie du service construit. Les couches standard de
+  Weft (`TimeoutLayer`, `RateLimitLayer`, `ConcurrencyLimitLayer`,
+  `CircuitBreakerLayer`, `RetryLayer`, `SpiffeAuthLayer`) clonent leurs
+  descripteurs internes `Shared<...>` dans `wrap(&self, inner)` de sorte que
+  leurs gestionnaires enveloppés soient possédés et `'static`.
+- **Enveloppement de l'intérieur vers l'extérieur** : `.layer(&a).layer(&b)`
+  enveloppe d'abord `inner` avec `a` puis enveloppe ce résultat avec `b`, de
+  sorte que `b` s'exécute en premier sur les requêtes entrantes et que `a`
+  s'exécute plus près du gestionnaire le plus interne.
+- **`Identity.new()`** : laisse passer le service interne inchangé, utile pour
+  les piles de middlewares conditionnelles.
+
+### Exemple de couche par emprunt {#borrowing-layer-example}
 
 ```verum
 mount core.net.weft.service.{Layer, ServiceBuilder};
@@ -68,7 +125,7 @@ type Setting is { value: Int };
 
 implement Layer<Int> for Setting {
     type Wrapped = &Int;
-    fn wrap(&self, inner: Int) -> &Int { &self.value }
+    fn wrap(&self, _inner: Int) -> &Int { &self.value }
 }
 
 fn setting_value(layer: &Setting) -> &Int {
@@ -77,17 +134,75 @@ fn setting_value(layer: &Setting) -> &Int {
 }
 ```
 
-`Identity.new()` fournit une couche dont la méthode `wrap` renvoie la valeur interne inchangée.
+## Exemple serveur complet : composer des middlewares avec `TimeoutLayer` {#worked-server-example-composing-middleware-with-timeoutlayer}
 
-## Définir une échéance de requête {#set-a-request-deadline}
+Cet exemple enveloppe un `Router` dans `RateLimitLayer`, `TimeoutLayer` et
+`LoadShedLayer`, puis le lie avec `WeftApp` :
 
-Utilisez `TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)` ou `TimeoutLayer.new(duration)` de `core.net.weft.timeout` avec un `Handler`. Passez la couche par référence à `ServiceBuilder.layer` et appelez `build()` pour obtenir le `TimeoutHandler` (qui enveloppe le gestionnaire interne dans `Shared<H>`). Chaque requête reçoit une nouvelle échéance. Un budget nul ou négatif renvoie `WeftError.Timeout` avant la distribution. Une durée positive est arrondie à la milliseconde entière supérieure si nécessaire.
+```verum
+mount core.net.http.{Method, Response};
+mount core.net.weft.app.{WeftApp};
+mount core.net.weft.backpressure.{RateLimitLayer, LoadShedLayer};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{Handler, WeftRequest};
+mount core.net.weft.response_ext.{resp_text};
+mount core.net.weft.router.{Router};
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.timeout.{TimeoutLayer};
 
-Une réponse réussie du gestionnaire conserve son statut et son corps. Un gestionnaire qui renvoie `WeftError.BadRequest` conserve son message parce que `IntoResponse.into_route_result` sur `WeftError` préserve les erreurs du framework sous forme de `Result.Err`. Une erreur personnalisée utilise son implémentation `IntoResponse`, de sorte qu’une réponse avec le statut 422 conserve ce statut. Une requête expirée renvoie `WeftError.Timeout`, ce qui correspond au code HTTP 504.
+type PingHandler is ();
 
-L’interpréteur attend que la tâche de requête et ses tâches enfants se terminent. Les points de suspension peuvent interrompre un gestionnaire en attente. Du code bloquant, ou un gestionnaire qui intercepte l’interruption, peut prolonger l’attente. L’abaissement natif de la tâche de requête générique n’est pas disponible.
+implement Handler for PingHandler {
+    type Error = WeftError;
 
-## Documentation associée {#related-documentation}
+    async fn handle(&self, _req: WeftRequest) -> Result<Response, WeftError> {
+        Result.Ok(resp_text("pong"))
+    }
+}
 
-- Traitement des requêtes et extracteurs Weft. [Handler](./handler)
-- Correspondance de routes et distribution. [Router](./router)
+async fn run_server() -> Result<(), Text> {
+    let router = Router.new()
+        .route("/ping", Method.Get, PingHandler);
+
+    let rate_limit = RateLimitLayer.new(500, 50);
+    let timeout = TimeoutLayer.ms(2_000);
+    let load_shed = LoadShedLayer.with_retry_after(2);
+
+    // Ordre entrant : load_shed -> timeout -> rate_limit -> router.
+    let app = ServiceBuilder.new(router)
+        .layer(&rate_limit)
+        .layer(&timeout)
+        .layer(&load_shed)
+        .build();
+
+    let server = WeftApp.new(app).bind("127.0.0.1:8080")?;
+    server.serve().await
+}
+```
+
+## Échéances par requête (`core.net.weft.timeout`) {#set-a-request-deadline}
+
+`TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)` et
+`TimeoutLayer.new(duration)` enveloppent tout `Handler` dans
+`TimeoutHandler<H>` (stockant le gestionnaire interne dans `Shared<H>`).
+
+- Chaque requête reçoit une nouvelle échéance ; les durées négatives ou nulles
+  renvoient immédiatement `WeftError.Timeout` avant la répartition. Les durées
+  positives sont arrondies au milliseconde entier supérieur si nécessaire.
+- Un gestionnaire renvoyant `WeftError` (tel que `WeftError.BadRequest`)
+  préserve son erreur via `IntoResponse.into_route_result`. Une erreur
+  personnalisée est rendue via son implémentation `IntoResponse` (par exemple
+  en conservant HTTP 422). Une échéance expirée renvoie `WeftError.Timeout`
+  (HTTP 504).
+- Sous l'interpréteur, la couche de délai attend la fin de la tâche de requête
+  et de ses enfants ; les points de suspension observent l'interruption, tandis
+  qu'un code bloquant sans cession de contrôle peut prolonger l'attente.
+  L'abaissement natif de la tâche générique de délai est actuellement
+  indisponible.
+
+## Voir aussi {#see-also}
+
+- [Gestionnaires et extracteurs FromRequest](./handler)
+- [Routeur](./router)
+- [Contre-pression et délestage de charge](./backpressure)
+- [Modèle d'erreur](./error)

@@ -1,57 +1,57 @@
 ---
 sidebar_position: 3
 title: "理論間相互運用"
-description: "理論レジストリ、翻訳、コヒーレンス監査、および JSON-RPC 相互交換プロトコル。"
+description: "理論レジストリ、Kan 拡張翻訳、降下整合性監査、JSON-RPC 相互交換プロトコル、MSFS 座標、Nieuwenhuis-Oliveras 一致閉包、およびフレームワーク横断 Morita ブリッジ。"
 status: partial
 locale: "ja"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "dcfb0928aae1bc68"
+canonicalSha256: "295414a86889a8e1"
 slug: "/ja/docs/stdlib/theory-interop"
 ---
 
 # `core.theory_interop` — 理論相互交換プリミティブ {#core-theoryinterop-theory-interchange-primitives}
 
-**形式的に表現された理論**を ∞-トポスの対象として整理・翻訳・監査するための、研究志向の標準ライブラリモジュールです。ツール間で理論を交換または比較する必要がある証明基盤や外部ツール（定理証明器ブリッジ、IDE プラグイン、LLM 駆動の翻訳器）を対象としています。
+`core.theory_interop` は、**形式的に表現された理論**を ∞-トポスの対象として整理・翻訳・監査します。システムをまたいで形式理論を交換または比較する証明基盤および外部ツール（定理証明器ブリッジ、IDE プラグイン、LLM 支援翻訳器）を対象としています。
 
-:::note{title="正規モジュールパス"}
-理論間相互運用 API は `core.theory_interop`（またはそのサブモジュール `core.theory_interop.core`、`protocol`、`coord`、`congruence_closure`、`bridges`）からインポートしてください。
-:::
+- **リング層:** `core/rings.toml` では Ring 5（`domain`）；依存関係の軽い `core.theory_interop.coord` サブモジュールはより下位の **Ring 3（`runtime`）** に配置されているため、`core.math.frameworks.registry` や監査ツールは ∞-トポス全体や JSON-RPC 層を引き込むことなく座標を解決できます。
+- **マウントパス:** `core.theory_interop`（サブモジュール `core`、`protocol`、`coord`、`congruence_closure`、`bridges`）。
 
 :::caution{title="対象読者"}
-一般的なアプリケーションコードを記述している場合、このモジュールは必要ありません。Verum 上に定理証明器を構築する場合や、外部の自動推論器を統合する場合に読み進めてください。
+一般的なアプリケーションコードを記述している場合、このモジュールは必要ありません。Verum 上に検証ツール、証明支援系ブリッジ、または自動理論比較サービスを構築する場合に読み進めてください。
 :::
 
 ## モジュール構成 {#module-layout}
 
-| モジュール | 操作 |
-|---|---|
-| `core` | 理論のロード、主張の翻訳、コヒーレンス検証、依存関係の監査 |
-| `protocol` | リクエストのディスパッチと JSON 結果のエンコード |
-| `coord` | 公開されたフレームワークから座標への解決 |
-| `congruence_closure` | 非解釈関数記号を含む項間の等価性判定 |
-| `bridges` | サポートされる理論表現間の翻訳 |
+| サブモジュール | リング | 操作 |
+| --- | --- | --- |
+| `core.theory_interop.core` | Ring 5 | 理論のロード、主張の翻訳（手動またはオラクル支援）、降下整合性の検査、依存グラフの監査、および判定の分類 |
+| `core.theory_interop.protocol` | Ring 5 | JSON-RPC 2.0 ワイヤ型、型付きパラメータパーサー、ステートフルサーバー、およびメソッドディスパッチャ |
+| `core.theory_interop.coord` | Ring 3 | 障害判定の分類（`TranslationVerdict`）、可算順序数 `Ordinal` 代数、および MSFS `(framework, ν, τ)` 座標 |
+| `core.theory_interop.congruence_closure` | Ring 5 | 有限基底項 DAG 上の Nieuwenhuis–Oliveras 一致閉包 |
+| `core.theory_interop.bridges` | Ring 5 | フレームワーク横断 Morita ブリッジレジストリ（`MORITA_PAIR_OC_DC`、`MORITA_PAIR_OWL2_HTT`）および有向翻訳マーカー |
 
 ## アーキテクチャスタック {#architecture-stack}
 
-`core.theory_interop` は、[`math`](/ja/docs/stdlib/math) 配下にあるはるかに大きな数学的スタックの**アプリケーション層**です。呼び出し元にはワンライナーの API が提供され、圏論の詳細は呼び出し箇所から隠蔽されます。
+`core.theory_interop` は [`core.math`](/ja/docs/stdlib/math) の数学的基礎の上に位置する**アプリケーション層**です。`core.math` の他の利用者（検証、カーネル健全性メタ定理、分離論理）は、JSON-RPC サーバーやブリッジレジストリのインポートコストを負担しません。
 
-この分離は意図的なものです。`core/math/` は数学的プリミティブの正規の格納場所であり、どこからでも再利用できます。一方、本モジュールは理論間相互運用のための限定的なユーザー向けサーフェスです。`core/math/` 上に構築される他の機能（検証、カーネル健全性メタ定理、分離論理など）が、JSON-RPC サーバーやブリッジレジストリのインポートコストを支払わずに済むようになっています。
-
-```
-理論相互運用アプリケーション層（本モジュール）
- ├── core.vr      — load_theory, translate, check_coherence, audit
- └── protocol.vr  — JSON-RPC サーバー (theory/list, claim/translate, …)
+```text
+理論相互運用アプリケーション層 (core.theory_interop)
+ ├── core.vr               — load_theory, translate, translate_with_oracle, check_coherence, audit
+ ├── protocol.vr           — JSON-RPC サーバー (theory/list, theory/load, claim/translate, …)
+ ├── coord.vr              — TranslationVerdict, Ordinal, MsfsCoord, MsfsTheoremCoord (Ring 3)
+ ├── congruence_closure.vr — Nieuwenhuis-Oliveras 基底項一致閉包
+ └── bridges/              — owl2_to_htt, htt_to_owl2, oc_dc_bridge, MoritaBridgePair レジストリ
         │
         ▼
-数学的基盤 (core/math/)
- ├── epistemic.vr       — EpistemicStatus、Theory、有限主張被覆
- ├── infinity_topos.vr  — ∞-トポス、降下（descent）、コヒーレンス違反
- ├── kan_extension.vr   — Lan/Ran、コンマ圏、障害（obstruction）
- ├── quantum_logic.vr   — 量子認識状態、密度行列
- ├── giry.vr            — Giry モナド、LLM オラクル
- ├── cohesive.vr        — 凝集モダリティ (Π ⊣ Disc ⊣ Γ ⊣ coDisc)
- ├── day_convolution.vr — Day 畳み込み ⊗、認知拡張
- └── hott.vr            — 立方体 HoTT、道型、同値
+数学的基礎 (core.math)
+ ├── epistemic.vr       — EpistemicStatus, Theory, Claim, ステータス伝播
+ ├── infinity_topos.vr  — ∞-トポス, 降下, 整合性違反
+ ├── kan_extension.vr   — Lan/Ran, コンマ圏, 障害
+ ├── quantum_logic.vr   — 量子認識状態, 密度行列
+ ├── giry.vr            — Giry モナド, LlmOracle, sample_above
+ ├── cohesive.vr        — 凝集様相 (Π ⊣ Disc ⊣ Γ ⊣ coDisc)
+ ├── day_convolution.vr — Day ⊗, 認知的拡張
+ └── hott.vr            — キュービカル HoTT, パス型, 同値
 ```
 
 ## クイックスタート {#quick-start}
@@ -63,170 +63,301 @@ mount core.theory_interop.core.{new_registry, load_theory};
 fn main() {
     let mut registry = new_registry();
     let mut theory = Theory.new("Geometry");
-    assert(theory.add_claim(Claim.new("point", ClaimType.Concept,
-        "An object in the plane", EpistemicStatus.Definition)));
+    assert(theory.add_claim(Claim.new(
+        "point",
+        ClaimType.Concept,
+        "An object in the plane",
+        EpistemicStatus.Definition,
+    )));
     let loaded = load_theory(&mut registry, theory).unwrap();
     assert_eq(loaded.claim_count(), 1);
     assert_eq(loaded.handle(), 1);
 }
 ```
 
-## コア型 {#core-types}
+## コア操作 (`core.theory_interop.core`) {#core-operations-core-theoryinterop-core}
 
-### レジストリ {#registry}
+### レジストリと理論のロード {#registry-and-theory-loading}
 
-`new_registry()` は空のレジストリを返します。`list_theories(&registry)` はロード順で理論名を返します。`find_theory(&registry, &name)` は、その名前が存在する場合に借用エントリを返します。`load_theory` は名前が空、またはすでに登録済みである場合に `None` を返します。次のロード成功時には次のハンドルが割り当てられます。
+`new_registry()` は空の `TheoryRegistry` を返します。`list_theories(&registry)` は登録済み名前をロード順で返します。`find_theory(&registry, &name)` は `Maybe<&LoadedTheory>` を返します。`load_theory(&mut registry, theory)` は空名または重複名に対してハンドルを消費せず `Maybe.None` を返し、受理された各理論には `1` から始まる連番の整数ハンドルが割り当てられます。
 
-### `LoadedTheory` {#loadedtheory}
+`Theory.new(name)` は空の名前付き主張グラフを作成します。`add_claim(claim)` は空でない各主張識別子を挿入順で一度ずつ受理します（この順序が主張マッピングで使われる整数インデックスを定義します）。`add_dependency(source, target)` は既知の主張からの前提エッジを記録し、空のターゲットや重複エッジを拒否する一方で、欠落したターゲットは監査ツールがダングリング参照として報告できるよう保持します。
 
-`handle()` はエントリを識別します。`claim_count()` は言明の数を、`dependency_count()` は個々の有向エッジの数を数えます。`snapshot()` はステータス伝播などの操作用に所有権付きのグラフを返します。
+| 型 / 関数 | シグネチャ | セマンティクス |
+| --- | --- | --- |
+| `TheoryRegistry` | `{ theories: List<LoadedTheory>, translations: List<TranslationRecord>, next_handle: Int }` | ロード済み理論および記録済み翻訳のインメモリレジストリ |
+| `new_registry` | `fn() -> TheoryRegistry` | 空のレジストリを作成（`next_handle: 1`） |
+| `LoadedTheory` | `{ theory: Theory, registry_handle: Int, claim_count: Int, dependency_count: Int }` | メソッド：`handle(&self) -> Int`、`claim_count(&self) -> Int`、`dependency_count(&self) -> Int`、`snapshot(&self) -> Theory` |
+| `load_theory` | `fn(registry: &mut TheoryRegistry, theory: Theory) -> Maybe<LoadedTheory>` | 一意かつ空でない理論名を登録 |
+| `find_theory` | `fn(registry: &TheoryRegistry, name: &Text) -> Maybe<&LoadedTheory>` | 名前で登録済み理論エントリを借用 |
+| `list_theories` | `fn(registry: &TheoryRegistry) -> List<Text>` | 登録順の名前一覧 |
+| `TheoryRegistry.has_translation` | `fn(&self, source: &Text, target: &Text) -> Bool` | `(source, target)` の翻訳記録が存在する場合に限り `true` |
+| `TheoryRegistry.translate_claims` | `fn(&mut self, source: &Text, target: &Text, mapping: &List<(Int, Int)>) -> Maybe<TranslationResult>` | 主張マッピングを検証して記録（またはアトミックに置換）；不正なマッピングは既存の記録を保持 |
 
-### ロード処理 {#loading}
+### 翻訳とオラクル支援マッピング {#translation-and-oracle-assisted-mapping}
 
-`Theory.new(name)` は空の名前付き主張グラフを作成します。`add_claim(claim)` は空でない各主張識別子を 1 回だけ受け入れます。識別子は挿入順を保持し、それが主張マッピングで使用されるインデックスを定義します。`add_dependency(source, target)` は既知の主張から前提条件へのエッジを記録します。空のターゲットや重複エッジは拒否されますが、欠落しているターゲットは監査器（auditor）のために保持されます。
+各ターゲット主張は `TranslationResult` 内のスロットを受け取ります。`optimistic_rank(index)` はそのターゲットにマップされた最強のソースステータスランクを返し、`conservative_rank(index)` は最弱のランクを返します（どちらも未マップのターゲットまたは範囲外インデックスでは `Maybe.None` を返します）。`target_count()` は未マップのものを含むすべてのターゲット主張をカウントします。
 
-## 翻訳 {#translation}
+マップされた各ターゲットについて、局所障害（local obstruction）は `min(|conservative - original| / max(original, 1), 1.0)` です。未マップのターゲットはそれぞれ `1.0` として寄与します。`quality()` は `1.0 - average_obstruction()` に等しく、空のターゲット理論の品質は `1.0` になります。
 
-### `TranslationResult` {#translationresult}
+| 型 / 関数 | シグネチャ | セマンティクス |
+| --- | --- | --- |
+| `TranslationRecord` | `{ source_name: Text, target_name: Text, mapping: List<(Text, Text)>, deviation: Float }` | 2 つの名前付き理論間の格納済み対応関係 |
+| `TranslationResult` | メソッド：`target_count(&self) -> Int`、`optimistic_rank(&self, index: Int) -> Maybe<Int>`、`conservative_rank(&self, index: Int) -> Maybe<Int>`、`average_obstruction(&self) -> Float`、`maximum_obstruction(&self) -> Float`、`quality(&self) -> Float` | ターゲットごとのステータス境界および集約障害統計 |
+| `translate` | `fn(source: &LoadedTheory, target: &LoadedTheory, partial_map: &List<(Int, Int)>) -> Maybe<TranslationResult>` | `(source_idx, target_idx)` ペアの部分関数を評価；ソースインデックスの重複または範囲外インデックスで `Maybe.None` を返す |
+| `translate_with_oracle` | `fn<C: InfinityCategory, D: InfinityCategory>(source: &LoadedTheory, target: &LoadedTheory, oracle: &LlmOracle<C, D>, confidence: Float{> 0.0 && <= 1.0}) -> Maybe<TranslationResult>` | 各ソース主張について主張 ID から導出した `ContextEmbedding` を用いて `sample_above(oracle, &ctx, confidence)` を問い合わせ、一致するターゲット主張 ID を解決し、語彙外または低信頼度エントリをスキップして `translate` へ委譲 |
+| `translation_verdict` | `fn(result: &TranslationResult) -> TranslationVerdict` | `verdict_of` を介して `result.average_obstruction()` を分類 |
+| `translation_admits` | `fn(result: &TranslationResult) -> Bool` | `TranslationVerdict.Untranslatable` 以外のすべての判定で `true` |
 
-各ターゲットには結果内にそれぞれの位置があります。`optimistic_rank(index)` はそこにマッピングされた主張の中で最も強いステータスを返し、`conservative_rank(index)` は最も弱いステータスを返します。ターゲットへの寄与がない場合やインデックスが範囲外の場合は、どちらも `None` を返します。`target_count()` にはマッピングされていないターゲットも含まれます。
+### 整合性チェック {#coherence-checking}
 
-マッピングされたターゲットに対する障害度（obstruction）は、保守的（conservative）ランクと元のステータスランクとの絶対距離を、1 と元のランクの大きい方で割った値であり、上限は 1 です。マッピングされていないターゲットは 1 として寄与します。`quality()` は 1 から平均障害度を引いた値に等しくなります。空のターゲットの品質は 1 です。
+`check_coherence(&registry, &pairs)` は指定された順序付き理論名ペアに対する記録済み翻訳を検査します。記録の欠落は違反を生成します。合成可能なペアについては、マップされた主張が次の理論へと継続しているかを確認し、直接翻訳と合成翻訳および偏差を比較します。
 
-### 操作 {#operations}
+`CoherenceResult` は `Display` と `Debug` を実装します（`Obstruction` が `List<CoherenceViolation>` を保持するため、`Eq` は意図的に省略されています）。
 
-`translate(&source, &target, &mapping)` は有効な部分関数に対して `Some(result)` を返します。各ペアはソースインデックスとターゲットインデックスを結びつけます。複数のソースを 1 つのターゲットにマッピングすることも可能です。重複したソースや範囲外のインデックスを指定すると `None` が返されます。
+| 型 / 関数 | シグネチャ | セマンティクス |
+| --- | --- | --- |
+| `CoherenceResult` | `Coherent { global_quality: Float } \| Obstruction { violations: List<CoherenceViolation>, severity: Float }` | メソッド：`violation_count(&self) -> Int`、`obstruction_severity(&self) -> Maybe<Float>` |
+| `check_coherence` | `fn(registry: &TheoryRegistry, translation_pairs: &List<(Text, Text)>) -> CoherenceResult` | 記録済み翻訳に対する降下整合性チェック |
+| `is_coherent` | `fn(result: &CoherenceResult) -> Bool` | `Coherent` で `true`、`Obstruction` で `false`（`severity == 0.0` でも同様） |
+| `coherence_quality` | `fn(result: &CoherenceResult) -> Float` | `Coherent` の場合は `global_quality`、`Obstruction` の場合は `max(0.0, 1.0 - severity)` を返す |
 
-`registry.translate_claims(&source_name, &target_name, &mapping)` はさらに、コヒーレンス検証のためにその対応関係を記録します。呼び出しが成功すると、その順序付きペアに対する以前の対応関係が置き換えられます。無効なマッピングを渡した場合は、以前の記録がそのまま残ります。
+### 依存関係監査 (`AuditResult`) {#dependency-auditing-auditresult}
 
-## コヒーレンス {#coherence}
+`audit_theory(&mut theory)` は主張グラフ全体にわたってステータスを伝播させ（前提がより弱いステータスを持つ主張を格下げする）、反復的にグラフを走査して循環およびダングリング参照を検出します。健全性は `1.0 - min(total_issues / claim_count, 1.0)`（`claim_count == 0` のときは `1.0`）として計算されます。`audit_meta()` は組み込みの 3 主張メタ理論 `T_meta` を監査します。
 
-### `CoherenceResult` {#coherenceresult}
+```verum
+public type AuditResult is {
+    theory_name:           Text,
+    claim_count:           Int,
+    dependency_count:      Int,
+    status_changes:        List<StatusChange>,
+    circular_dependencies: List<List<Text>>,
+    dangling_references:   List<(Text, Text)>,
+    health:                Float,
+};
+```
 
-`is_coherent(&result)` は判定結果を報告します。`coherence_quality(&result)` は全体的な品質を報告します。障害のある結果では、さらに `violation_count()` と `obstruction_severity()` が公開されます。
+`AuditResult` のアクセサメソッド：`name(&self) -> Text`、`claim_count(&self) -> Int`、`dependency_count(&self) -> Int`、`status_change_count(&self) -> Int`、`cycle_count(&self) -> Int`、`dangling_count(&self) -> Int`、および `health(&self) -> Float`。
 
-### 操作 {#operations-1}
+`core.theory_interop.core` で証明済みの形式定理（`@verify(formal)`、`proof by auto`）：`yoneda_fully_faithful`、`translation_quality_bounded`、`coherent_translations_compose`、`meta_audit_succeeds`、および `zero_obstruction_exact`。
 
-`check_coherence(&registry, &pairs)` は、指定された順序付き理論名ペアに対して記録された翻訳を検査します。記録が欠落している場合は違反が生成されます。合成可能なペアについては、マッピングされた主張が次の理論へ継続できるかを確認します。直接の翻訳が存在する場合は、実際の主張ターゲットと、直接翻訳および合成翻訳間の偏差を比較します。
+## JSON-RPC ワイヤプロトコル (`core.theory_interop.protocol`) {#json-rpc-wire-protocol-core-theoryinterop-protocol}
 
-## 監査 {#auditing}
+### エンベロープ型とレスポンスヘルパー {#envelope-types-and-response-helpers}
 
-`audit_theory(&mut theory)` は主張グラフ全体にわたってステータスを伝播させます。より弱い前提条件を持つ主張は格下げされることがあります。結果はステータス変更数、検出された依存関係サイクルと未解決参照（ダングリング参照）の数、さらに主張数とエッジ数を報告します。RPC 操作は所有権付きのスナップショットを監査します。`audit_meta()` は組み込みの 3 主張グラフを監査します。
+| 型 / 関数 | シグネチャ / フィールド | セマンティクス |
+| --- | --- | --- |
+| `JsonRpcRequest` | `{ id: Int, method: Text, params: Text }` | コンストラクタ `JsonRpcRequest.new(id, method, params)`；`id = -1` は通知を表す |
+| `JsonRpcResponse` | `{ id: Int, result: Maybe<Text>, error: Maybe<JsonRpcError> }` | アクセサ `id(&self) -> Int`、`result(&self) -> Maybe<Text>`；`result` と `error` のちょうど一方のみが設定される |
+| `JsonRpcError` | `{ code: Int, message: Text }` | `Display`、`Debug`、`PartialEq`、`Eq` を実装 |
+| `make_request` | `fn(method: Text, params: Text) -> JsonRpcRequest` | `id = 1` を割り当てる簡易コンストラクタ |
+| `is_ok` | `fn(resp: &JsonRpcResponse) -> Bool` | `resp.result` が `Maybe.Some(_)` の場合に限り `true` |
+| `is_err` | `fn(resp: &JsonRpcResponse) -> Bool` | `resp.error` が `Maybe.Some(_)` の場合に限り `true` |
+| `error_code` | `fn(resp: &JsonRpcResponse) -> Int` | 数値エラーコードを返す。エラーがない場合は `0` |
 
-## JSON-RPC プロトコル (`protocol.vr`) {#json-rpc-protocol-protocol-vr}
+### 型付きパラメータレコードとパーサー {#typed-parameter-records-and-parsers}
 
-### エンベロープ型 {#envelope-types}
+パラメータデコーダは厳格な JSON パース（`core.encoding.json.parse_strict`）を通じて 1 つの完全な JSON ドキュメントをパースし、重複するオブジェクトキー、理論本体内の未知フィールド、または空の識別子を拒否します。ロードの `body` またはペア配列（`map` / `pairs`）は、JSON として直接渡すことも、JSON エンコード済み文字列としてネストして渡すこともできます。
 
-`JsonRpcRequest.new(id, method, params)` でリクエストを構築します。ID は整数、パラメータは JSON オブジェクトテキストです。レスポンスは ID を保持します。成功したレスポンスは `result()` に JSON テキストを格納します。失敗時は `error_code(&response)` が数値コードを返します。
+| レコード | フィールド | パーサー関数 |
+| --- | --- | --- |
+| `LoadParams` | `{ theory: Theory }` | `parse_load_params(params: &Text) -> Maybe<LoadParams>` — `name` および `body`（`claims` および／または `dependencies`）を期待 |
+| `TranslateParams` | `{ source: Text, target: Text, mapping: List<(Int, Int)> }` | `parse_translate_params(params: &Text) -> Maybe<TranslateParams>` — `source`、`target`、および任意の `map` を期待 |
+| `AuditParams` | `{ theory_name: Text }` | `parse_audit_params(params: &Text) -> Maybe<AuditParams>` — `theory` を期待 |
+| `CoherenceParams` | `{ pairs: List<(Text, Text)> }` | `parse_coherence_params(params: &Text) -> Maybe<CoherenceParams>` — `pairs` を期待 |
 
-### 型付きパラメータレコード {#typed-parameter-records}
+`body.claims` 内の各主張オブジェクトは、ちょうど 4 つのフィールド `id`、`claim_type`（`ClaimType` バリアント名）、`content`、および `status`（`EpistemicStatus` バリアント名）を持つ必要があります。
 
-デコーダは完全な JSON ドキュメントを読み取り、デコード後のオブジェクトキーの重複を拒否します。ロード本体には任意の `claims` 配列と `dependencies` 配列を含めます。主張は `core.math.epistemic` のバリアント名を用いて、一意な `id`、`claim_type`、テキストの `content`、および `status` を指定します。各依存関係は主張識別子のペアです。翻訳マップには整数インデックスのペアを含めます。コヒーレンスリクエストには理論名のペアを含めます。本体やペア配列は JSON エンコードされた文字列として渡すこともできます。
+### サーバーとメソッドカタログ {#server-and-method-catalogue}
 
-### サーバー {#server}
+`new_server()` は空の `TheoryInteropServer` を返します。`handle_request(&mut server, req)`（アンブレラルートでは `serve_request` として再エクスポート）は 1 件のリクエストをディスパッチし、そのレスポンスを返します。
 
-`new_server()` は空のサーバーを返します。`handle_request(&mut server, request)`（アンブレラルートでは `serve_request` としても再エクスポートされています）はリクエストを消費し、そのレスポンスを返します。不正な主張、マッピング、または依存関係が含まれる場合、サーバーが新しい状態を公開する前にエラー `-32602` を返します。既存の名前をロードしようとした場合もエラーになります。未知の理論に対しては `1001`、記録された翻訳がないコヒーレンスリクエストに対しては `1002`、未知のメソッドに対しては `-32601` を返します。
+| メソッド | パラメータ | 成功時の JSON 結果 |
+| --- | --- | --- |
+| `theory/list` | JSON オブジェクト (`{}`) | ロード順の登録済み理論名の配列 |
+| `theory/load` | `name`, `body` | `{ "loaded": true, "name": "...", "handle": <Int> }` |
+| `theory/audit` | `theory` | カウント（`claims`, `dependencies`, `status_changes`, `circular_dependencies`, `dangling_references`）および `health`（所有されたスナップショットを監査） |
+| `claim/translate` | `source`, `target`, 任意の `map` | `optimistic_count`, `conservative_count`, `obstruction_avg`, `obstruction_max`, `quality` |
+| `theory/coherence` | `pairs` | `{ "coherent": true, "global_quality": ..., "violations": [] }` または `{ "coherent": false, "severity": ..., "violation_count": ... }` |
+| `meta/audit` | JSON オブジェクト (`{}`) | 組み込み `T_meta` の監査結果 |
 
-### メソッドカタログ {#method-catalogue}
+**ディスパッチャが返すエラーコード：**
 
-| メソッド | パラメータ | 結果 |
-|---|---|---|
-| `theory/list` | オブジェクト | ロード順に並んだ登録済み理論名 |
-| `theory/load` | `name`、`body` | 登録された名前とハンドル |
-| `theory/audit` | `theory` | 各種件数、ステータス変更数、サイクル数・未解決参照数、健全性 |
-| `claim/translate` | `source`、`target`、任意の `map` | 拡張数、平均および最大障害度、品質 |
-| `theory/coherence` | `pairs` | コヒーレンス判定結果と全体品質または重大度 |
-| `meta/audit` | オブジェクト | 組み込み監査の結果 |
+| コード | 意味 |
+| --- | --- |
+| `-32601` | 未知のメソッド |
+| `-32602` | 不正または形式誤りのパラメータ、重複理論名、あるいは範囲外の主張マッピング |
+| `1001` | 指定された理論がレジストリ内に見つからない |
+| `1002` | `theory/coherence` 実行時に要求された理論ペアの翻訳記録が存在しない |
 
-## 例 {#example}
-
-ロードリクエストは、通常の JSON オブジェクトを本体として受け取ることができます。
+`theory/load` パラメータペイロードの例：
 
 ```json
 {"name":"Geometry","body":{"claims":[{"id":"point","claim_type":"Concept","content":"An object in the plane","status":"Definition"}],"dependencies":[]}}
 ```
 
-## フレームワーク間ブリッジ (`bridges/`) {#cross-framework-bridges-bridges}
+## フレームワーク横断ブリッジ (`core.theory_interop.bridges`) {#cross-framework-bridges-core-theoryinterop-bridges}
 
-名前付きの外部フレームワーク間の具体的な翻訳です。各ブリッジは `@framework(...)` マーカーで登録される中核的な成果物であり、`verum audit --bridge-discharge` によって監査されます。
+`core.theory_interop.bridges` は、有向翻訳マーカーパッケージを `verum audit --bridge-discharge` によって監査される統一された `MoritaBridgePair` エントリとして登録します。
 
-### `bridges/owl2_to_htt.vr` + `bridges/htt_to_owl2.vr` — Morita 対 {#bridges-owl2tohtt-vr-bridges-htttoowl2-vr-morita-pair}
+| 項目 | シグネチャ / 値 | セマンティクス |
+| --- | --- | --- |
+| `MoritaBridgePair` | `{ forward_framework, inverse_framework, verdict: TranslationVerdict, forward_markers: Int, inverse_markers: Int }` | 双方向ブリッジペアのメタデータレコード |
+| `is_morita_equivalent` | `fn(pair: MoritaBridgePair) -> Bool` | `pair.verdict` が `TranslationVerdict.Morita` の場合に限り `true` |
+| `bridge_admits_round_trip` | `fn(pair: MoritaBridgePair) -> Bool` | `verdict_admits(pair.verdict)` へ委譲 |
+| `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | `pair.forward_markers == pair.inverse_markers` の場合に限り `true` |
+| `bridge_round_trip_property` | `@framework(diakrisis, ...)` `axiom` | バランスの取れたペアリングと許容可能な往復変換を主張する汎用健全性主張 |
+| `MORITA_PAIR_OC_DC` | `forward: "oc_articulation"`, `inverse: "dc_enactment"`, `1` / `1` マーカー | 登録済み AC/OC Morita ペア |
+| `MORITA_PAIR_OWL2_HTT` | `forward: "owl2_fs"`, `inverse: "lurie_htt"`, `31` / `31` マーカー（下記注記参照） | DL 決定可能フラグメントに対する登録済み OWL 2 ↔ HTT Morita ペア |
+| `registered_morita_pairs` | `fn() -> List<MoritaBridgePair>` | `[MORITA_PAIR_OC_DC, MORITA_PAIR_OWL2_HTT]` を返す |
 
-OWL 2 Direct Semantics ↔ Higher Topos Theory の **Morita 同値対**です。順方向ブリッジ（`owl2_to_htt.vr`）はすべての OWL 2 演算子を HTT における圏論的像（前層 / モノ射 / 随伴対 / 関手圏）へ写像し、逆方向ブリッジ（`htt_to_owl2.vr`）はすべての HTT 像を OWL 2 の原像へ戻します。**各方向に 31 個のマーカー**があり、1 対 1 で対応付けられています。
+### `bridges.owl2_to_htt` と `bridges.htt_to_owl2` {#bridges-owl2tohtt-and-bridges-htttoowl2}
 
-**単一のレジストリエントリ。** このペアは `bridges/mod.vr` に `MORITA_PAIR_OWL2_HTT` として登録されており、Verum が提供するすべてのブリッジペアを表現する統一的な `MoritaBridgePair` レコードを利用します。ブリッジごとの `Fidelity` 分類器やブリッジごとの往復モジュールは存在せず、`core.theory_interop.coord` の正規 `TranslationVerdict` 列挙型がすべてのペアを一様に分類し、単一の `bridge_round_trip_property` 公理がすべてのペアの健全性主張を裏付けます。
+順方向ブリッジ（`owl2_to_htt.vr`）は OWL 2 Direct Semantics 演算子（`core.math.frameworks.owl2_fs`）を Lurie HTT 圏論的像（前層、モノ射、随伴対、極限／余極限、および豊穣関手）へ写像し、逆方向ブリッジ（`htt_to_owl2.vr`）は DL 決定可能フラグメントに対してそれらの HTT 像を OWL 2 原像へ戻します。両ファイルとも 6 つの階層にわたって **30 個の公開公理**（クラスレベル公理 5 個、オブジェクトプロパティ公理 6 個、特性フラグ公理 8 個、クラス式公理 7 個、個体公理 2 個、データプロパティ公理 2 個）を宣言しています。
 
-**健全性の主張。** W3C OWL 2 Direct Semantics §5.6 に準拠した忠実な翻訳であり、閉世界仮説が暗黙のうちに注入されることはありません。Morita 同値は、統一されたマーカー対と、登録されたすべてのペアを裏付ける単一の `bridge_round_trip_property` 公理を通じて構造的に保証されています。
+:::note{title="現在の OWL 2 ↔ HTT ブリッジに関する注意点"}
+1. **マーカー数のメタデータ：** `owl2_to_htt.vr` と `htt_to_owl2.vr` はどちらも **30 個**の公開翻訳公理を宣言していますが、`bridges/mod.vr` 内の `MORITA_PAIR_OWL2_HTT` メタデータ定数は現在 `forward_markers: 31` および `inverse_markers: 31` を記録しています。
+2. **証人パラメータ化の非対称性：** `owl2_to_htt.vr` は `Interpretation` および OWL 2 ソース式上で全称量化された証人パラメータ付き公理を宣言しているのに対し、`htt_to_owl2.vr` は依然として証人パラメータ付きの強化を待つ無引数 `() -> Bool ensures true` のプレースホルダ公理を宣言しています。
+3. **フラグメント適用範囲：** 翻訳は閉世界仮定を注入することなく OWL 2 DL Direct Semantics フラグメントに対して忠実です。DL 決定可能フラグメント外の高次 HTT 対象は近似のみとなります。
+:::
 
-**相互参照:**
+### `bridges.oc_dc_bridge` {#bridges-ocdcbridge}
 
-- [検証 → OWL 2 統合](/ja/docs/verification/owl2)
-  — OWL 2 スタック全体。
-- [クックブック → OWL 2 推論](/ja/docs/cookbook/owl2-reasoning)
-  — Pizza スタイルのエンドツーエンドデモ。
-- [`owl2_fs` フレームワークパッケージ](/ja/docs/verification/framework-axioms)
-  — フレームワーク公理の一覧。
+`core.action` の `Articulation` および `Enactment` 上で動作します：
 
-### `bridges/oc_dc_bridge.vr` {#bridges-ocdcbridge-vr}
+| 項目 | 種別 / シグネチャ | セマンティクス |
+| --- | --- | --- |
+| `translate` | `fn(alpha: Articulation) -> Enactment` | 左随伴 `epsilon(alpha)` |
+| `inverse` | `fn(e: Enactment) -> Articulation` | 右随伴 `alpha_of(e)` |
+| `canonicalize` | `fn(alpha: Articulation) -> Articulation` | 現在のフラグメント上の恒等正規代表元 |
+| `GaugeDecision` | `Equivalent { canonical_rep } \| Distinct { left_normal, right_normal }` | 構成的同値／分離証人 |
+| `decide_gauge_on_fragment` | `fn(alpha_1: Articulation, alpha_2: Articulation) -> GaugeDecision` | 正規化された分節を構成的に比較 |
+| `GaugeVerdict` | `Decidable \| SemiDecidable \| Undecidable` | 操作的決定可能性分類 |
+| `gauge_verdict_for` | `fn(_alpha_1: &Articulation, _alpha_2: &Articulation) -> GaugeVerdict` | 現在はすべてのペアに対して保守的に `GaugeVerdict.SemiDecidable` を返す |
+| `RoundTripCertificate`, `Sigma1Certificate`, `UndecidabilityReduction` | 証人レコード | Diakrisis 第 16 章の公理（`round_trip_property`、`gauge_decidability_finite`、`gauge_semi_decidability_recursive`、`gauge_undecidable_general`）のための構造化証人 |
 
-このブリッジは `core.action` の `Articulation` レコードおよび `Enactment` レコード上で動作します。`translate(articulation)` は指定されたアーティキュレーションを含むエンアクトメントを作成します。`inverse(enactment)` は保存されたそのアーティキュレーションを、フレームワーク、引用、および系譜を保持したまま返します。
+## MSFS 座標と順序数代数 (`core.theory_interop.coord`) {#msfs-coordinates-and-ordinal-algebra-core-theoryinterop-coord}
 
-`canonicalize(articulation)` は入力をそのまま返します。`decide_gauge_on_fragment` は正規化されたアーティキュレーション同士を比較し、構成的な `GaugeDecision`（`Equivalent { canonical_rep }` または `Distinct { left_normal, right_normal }`）を返します。ゲージ述語 `gauge_verdict_for(&left, &right)` は 2 つのアーティキュレーションを受け取り、すべてのペアに対して `GaugeVerdict.SemiDecidable` を返します。また本モジュールは、これらの型に対する Diakrisis フレームワーク公理とともに、証人レコード `RoundTripCertificate`、`Sigma1Certificate`、および `UndecidabilityReduction` を定義します。`bridges/mod.vr` は `MORITA_PAIR_OC_DC` と `MORITA_PAIR_OWL2_HTT` の双方を `registered_morita_pairs()` に登録しています。
+### `Ordinal` {#ordinal}
 
----
+`Ordinal` は `{ omega_coefficient: Int, finite_offset: Int }` を用いて $\varepsilon_0$ 未満の `ω · n + k` 形式の可算順序数をエンコードし、辞書式順序で比較します。
 
-## MSFS 座標 (`coord.vr`) {#msfs-coordinate-coord-vr}
+| 関数 | シグネチャ | セマンティクス |
+| --- | --- | --- |
+| `ord_zero` | `fn() -> Ordinal` | `0`（`omega_coefficient: 0, finite_offset: 0`） |
+| `ord_finite` | `fn(n: Int) -> Ordinal` | 有限順序数 `n` |
+| `ord_omega` | `fn() -> Ordinal` | `ω`（`omega_coefficient: 1, finite_offset: 0`） |
+| `ord_omega_plus` | `fn(k: Int) -> Ordinal` | `ω + k` |
+| `ord_omega_times` | `fn(n: Int) -> Ordinal` | `ω · n` |
+| `ord_omega_times_plus` | `fn(n: Int, k: Int) -> Ordinal` | `ω · n + k` |
+| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | 辞書式の狭義順序（`omega_coefficient` の次に `finite_offset`） |
+| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | 成分ごとの等価性 |
+| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | 辞書式の最大値 |
+| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient == 0` |
+| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient > 0` |
+| `ord_as_text` | `fn(o: Ordinal) -> Text` | `"0"`, `"2"`, `"ω"`, `"ω+1"`, `"ω·2+1"` などを描画（1 桁オフセットはそのまま描画；`0..=9` 範囲外のオフセットは `"n"` として描画） |
 
-`coord_of(articulation)` は、フレームワーク名、順序数 ν、および真偽値 τ を含む `MsfsCoord` を返します。τ が true の場合は内包的（intensional）、false の場合は外延的（extensional）として表現されます。座標はフレームワーク名によって決まります。同じフレームワークを持ち異なる引用を持つ 2 つのアーティキュレーションは、同じ座標を持ちます。
+### `MsfsCoord` と `MsfsTheoremCoord` {#msfscoord-and-msfstheoremcoord}
+
+`MsfsCoord { framework: Text, ordinal: Ordinal, tau: Bool }` はフレームワークの深さランク `ν` と内包的／外延的フラグ `τ`（`true` = 内包的、`false` = 外延的）を記録します。`coord_of(articulation)` は引用／系統を無視して下記の正規テーブルに対してフレームワーク名を解決します。`auto_induced_epsilon_coord(c)` は同じ `(framework, ν, τ)` 三つ組を保持します（`auto_induced_epsilon_coord_preserves(c)` により検証済み）。
 
 | フレームワーク | ν | τ |
 | --- | --- | --- |
-| `actic.raw` | 0 | 外延的 |
-| `petz_classification` | 2 | 外延的 |
-| `arnold_catastrophe` | 2 | 内包的 |
-| `owl2_fs` | 1 | 内包的 |
-| `lurie_htt` | ω | 内包的 |
-| `connes_reconstruction` | ω | 外延的 |
-| `baez_dolan` | ω + 1 | 内包的 |
-| `schreiber_dcct` | ω + 2 | 内包的 |
-| その他の任意のフレームワーク名 | 0 | 内包的 |
+| `actic.raw` | `0` | 外延的 (`false`) |
+| `owl2_fs` | `1` | 内包的 (`true`) |
+| `petz_classification` | `2` | 外延的 (`false`) |
+| `arnold_catastrophe` | `2` | 内包的 (`true`) |
+| `lurie_htt` | `ω` | 内包的 (`true`) |
+| `connes_reconstruction` | `ω` | 外延的 (`false`) |
+| `baez_dolan` | `ω + 1` | 内包的 (`true`) |
+| `schreiber_dcct` | `ω + 2` | 内包的 (`true`) |
+| その他のフレームワーク名 | `0` | 内包的 (`true`) |
 
-`Ordinal` は ω の整数係数と有限オフセットを保持します。`ord_omega_times_plus(n, k)` は ω·n + k を構築します。`ord_lt` は最初に係数を比較し、次にオフセットを比較します。`theorem_coord` はフレームワーク名を入力順で保持し、最大の順序数を採用します。すべての入力が内包的である場合に、その τ は内包的になります。空の入力では順序数が 0、τ は内包的になります。
+`MsfsTheoremCoord { frameworks: List<Text>, ordinal: Ordinal, tau: Bool }` は `theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord` を通じて定理のマルチフレームワーク依存関係を集約し、`theorem_coord_as_text(t)` で文字列化します：
 
-`verdict_of(obstruction)` は障害度スコアによって翻訳を分類します。`verdict_admits` は表の先頭 4 つの判定を受け入れます。
+- `frameworks` は入力フレームワーク名を挿入順で保持します。
+- `ordinal` は `ord_max` により上限を取ります（空の場合は `ord_zero()`）。
+- `tau` はすべての入力座標が内包的である場合に限り `true`（内包的）です（空の場合は空虚に `true`）。
 
-| 障害度 | `TranslationVerdict` |
-| --- | --- |
-| ≤ 0 | `Morita` |
-| 0 より大きく 0.05 以下 | `Strong` |
-| 0.05 より大きく 0.20 以下 | `Moderate` |
-| 0.20 より大きく 0.50 以下 | `Weak` |
-| 0.50 より大きい | `Untranslatable` |
+その他の座標ヘルパー：`msfs_coord(framework, ordinal, tau)`、`coord_as_text(c)`、および `coord_eq(a, b)`。
 
----
+### `TranslationVerdict` {#translationverdict}
 
-## 合同閉包 (`congruence_closure.vr`) {#congruence-closure-congruenceclosure-vr}
+`TranslationVerdict`（`Morita`、`Strong`、`Moderate`、`Weak`、`Untranslatable`；`PartialEq`、`Eq`、`Clone`、`Copy`、`Display`、`Debug` を実装）は `verdict_of(obstruction: Float)` を通じて障害スコアを分類します。`verdict_as_text` は小文字タグ（`"morita"`、`"strong"`、`"moderate"`、`"weak"`、`"untranslatable"`）を描画し、`verdict_admits` は `Untranslatable` 以外のすべてのバリアントで `true` を返します。
 
-インポートされた理論の等式フラグメント向けの Union-Find ベースの合同閉包機構です。外部証明器の証明オブジェクトから持ち上げられた構造的等価性を信頼基盤が認識する必要がある際、SMT リプレイパスで使用されます。実装は標準的な Nelson-Oppen スタイルの E-graph と商集合の代表元に基づいています。
+| 障害スコア | `TranslationVerdict` | `verdict_admits` |
+| --- | --- | --- |
+| `<= 0.0` | `TranslationVerdict.Morita` | `true` |
+| `(0.0, 0.05]` | `TranslationVerdict.Strong` | `true` |
+| `(0.05, 0.20]` | `TranslationVerdict.Moderate` | `true` |
+| `(0.20, 0.50]` | `TranslationVerdict.Weak` | `true` |
+| `> 0.50` | `TranslationVerdict.Untranslatable` | `false` |
 
----
+## 一致閉包 (`core.theory_interop.congruence_closure`) {#congruence-closure-core-theoryinterop-congruenceclosure}
+
+`core.theory_interop.congruence_closure` は、`core.collections.union_find.UnionFindInt` 上で **Nieuwenhuis–Oliveras** の基底項一致閉包手続きを実装します。Knuth–Bendix 完備化は発散する可能性があるため意図的に避けており、有限基底項 DAG 上のシグネチャテーブル一致閉包は必ず最大 `O(|terms|)` ラウンドで停止します（各ラウンドは定数でない項シグネチャ `"symbol|c0,c1,..."` を `O(|terms| · α(|terms|) · arity_avg · log|terms|)` でハッシュ化します）。
+
+### API リファレンス {#api-reference}
+
+| 型 / 関数 | シグネチャ / フィールド | セマンティクス |
+| --- | --- | --- |
+| `Term` | `{ id: Int, symbol: Text, args: List<Int>, arity: Int }` | 整数インデックス付き基底項 DAG（`0..n`）内のノード |
+| `term_new` | `fn(id: Int, symbol: Text, args: List<Int>) -> Term` | 項を構築し `arity` をキャッシュ |
+| `term_is_constant` | `fn(t: Term) -> Bool` | `t.arity == 0` の場合に限り `true` |
+| `term_syntactic_eq` | `fn(a: Term, b: Term) -> Bool` | `symbol`、`arity`、および `args` 上の閉包前構文的等価性 |
+| `Equation` | `{ lhs: Int, rhs: Int }` | 項 ID 上の入力等式 `lhs ≡ rhs` |
+| `equation_new` | `fn(lhs: Int, rhs: Int) -> Equation` | 等式を構築 |
+| `EquationSet` | `{ terms: List<Term>, equations: List<Equation> }` | 閉包対象となる完全な有限項宇宙および等式群 |
+| `equation_set_new` | `fn(terms: List<Term>, equations: List<Equation>) -> EquationSet` | 等式集合を構築 |
+| `CongruenceClosure` | `{ uf: UnionFindInt, iterations_to_fixpoint: Int }` | 最終的な同値類と収束反復回数 |
+| `congruence_close` | `fn(eqs: EquationSet) -> CongruenceClosure` | `eqs.equations` で `UnionFindInt` を初期化し、不動点までシグネチャテーブルのマージを反復 |
+| `closure_representative` | `fn(c: &CongruenceClosure, t_id: Int) -> Int` | `t_id` が属する同値類の正規代表元 ID |
+| `closure_merged` | `fn(c: &CongruenceClosure, t1_id: Int, t2_id: Int) -> Bool` | `t1_id` と `t2_id` が代表元を共有している場合に限り `true` |
+
+`congruence_closure.vr` における信頼境界の `@framework(diakrisis, ...)` 公理：`congruence_close_terminates`、`congruence_close_sound`、`congruence_close_complete`、および `gauge_decidability_via_congruence_closure`。
+
+### 例：`a ≡ b` から `f(a) ≡ f(b)` を導出する {#example-deriving-f-a-f-b-from-a-b}
+
+```verum
+mount core.theory_interop.congruence_closure.{
+    closure_merged,
+    congruence_close,
+    equation_new,
+    equation_set_new,
+    term_new,
+};
+
+fn main() {
+    let t_a  = term_new(0, "a", []);
+    let t_b  = term_new(1, "b", []);
+    let t_fa = term_new(2, "f", [0]);
+    let t_fb = term_new(3, "f", [1]);
+
+    let eqs = equation_set_new([t_a, t_b, t_fa, t_fb], [equation_new(0, 1)]);
+    let closure = congruence_close(eqs);
+    assert(closure_merged(&closure, 2, 3));
+}
+```
 
 ## ステータス {#status}
 
-| ファイル | ステータス | 備考 |
-|---|---|---|
-| `core.vr` | **undocumented** | 完全な load / translate / check_coherence / audit — `core-tests/` に適合性スイートなし |
-| `protocol.vr` | **undocumented** | 6 つの JSON-RPC メソッド（`theory/list`、`theory/load`、`theory/audit`、`claim/translate`、`theory/coherence`、`meta/audit`） — `core-tests/` に適合性スイートなし |
-| `congruence_closure.vr` | **undocumented** | Union-Find + 合同規則 + 飽和 — `core-tests/` に適合性スイートなし |
-| `coord.vr` | **unverified** | 完全なレジストリ + 順序数座標リゾルバ — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) |
-| `bridges/` | **complete** / 混在 | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) は `MORITA_PAIR_OC_DC`、`MORITA_PAIR_OWL2_HTT`、および `registered_morita_pairs()` をカバー。`htt_to_owl2` は ∞-亜群を含まない DL 決定可能フラグメントに対応 |
+| ファイル | ステータス | 注記 |
+| --- | --- | --- |
+| `core.vr` | **unverified** | レジストリ、翻訳、オラクルディスパッチ、降下整合性、および監査 — `core-tests/` スイートなし |
+| `protocol.vr` | **unverified** | 6 つの JSON-RPC メソッドおよび型付きパラメータパーサー — `core-tests/` スイートなし |
+| `congruence_closure.vr` | **unverified** | シグネチャテーブル一致閉包 — `core-tests/` スイートなし |
+| `coord.vr` | **unverified** | 順序数代数、MSFS 座標、および判定 — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) および [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
+| `bridges/` | **partial** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) が `MORITA_PAIR_OC_DC`、`MORITA_PAIR_OWL2_HTT`、および `registered_morita_pairs()` をカバー；`htt_to_owl2` は DL 決定可能フラグメントのみをカバーし、現在プレースホルダ公理を保持 |
 
 ## 関連項目 {#see-also}
 
-- **[math → infinity_topos](/ja/docs/stdlib/math)** — 基盤となる ∞-トポス構成。
-- **[math → kan_extension](/ja/docs/stdlib/math)** — 定理保存関手翻訳。
-- **[proof](/ja/docs/stdlib/proof)** — 翻訳された定理の証明証明書。
-- **[検証 → proofs](/ja/docs/verification/proofs)** — 相互運用で翻訳された定理がどのように Verum の `theorem` 宣言になるか。
-- **[検証 → MSFS coord](/ja/docs/verification/msfs-coord)** — 運用上の座標整合性機構。
-- **[検証 → OWL 2](/ja/docs/verification/owl2)** — `owl2_to_htt` ブリッジの OWL 2 側。
-- **[検証 → actic-dual](/ja/docs/verification/actic-dual)** — `oc_dc_bridge` が実現する AC/OC 双対性。
+- **[Stdlib → math](/ja/docs/stdlib/math)** — 基盤となる ∞-トポス、Kan 拡張、認識論的構成、および Giry 構成。
+- **[Stdlib → action](/ja/docs/stdlib/action)** — `oc_dc_bridge` と `coord` が消費する `Articulation` および `Enactment` 型。
+- **[Stdlib → proof](/ja/docs/stdlib/proof)** — 翻訳された定理の証明証書。
+- **[Verification → proofs](/ja/docs/verification/proofs)** — 翻訳された定理が Verum の `theorem` 宣言としてどのように現れるか。
+- **[Verification → MSFS coord](/ja/docs/verification/msfs-coord)** — 操作的座標整合性監査。
+- **[Verification → OWL 2](/ja/docs/verification/owl2)** — `owl2_to_htt` ブリッジの OWL 2 側。
+- **[Verification → framework axioms](/ja/docs/verification/framework-axioms)** — `@framework` および `@framework_translate` 境界の監査。
+- **[Verification → actic-dual](/ja/docs/verification/actic-dual)** — `oc_dc_bridge` によって実現される AC/OC 双対性。
+- **[Cookbook → OWL 2 reasoning](/ja/docs/cookbook/owl2-reasoning)** — エンドツーエンドのオントロジー推論の例。

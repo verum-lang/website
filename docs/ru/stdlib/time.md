@@ -1,25 +1,24 @@
 ---
 sidebar_position: 2
 title: time
-description: "Duration, Instant, SystemTime, Interval — монотонное и календарное время."
+description: "Duration, Instant, SystemTime, RFC 3339, cron, разбор длительностей и юлианский день — монотонное и календарное время."
 status: partial
 locale: "ru"
 canonicalId: "stdlib/time"
-canonicalSha256: "10476b3a9e632421"
+canonicalSha256: "99211e86116beeda"
 slug: "/ru/docs/stdlib/time"
 ---
 
-# `core.time` — Длительности, моменты времени, таймеры {#core-time-durations-instants-timers}
+# `core.time` — Длительности, моменты времени, календари {#core-time-durations-instants-calendars}
 
-Монотонное время (`Instant`), календарное (системное) время (`SystemTime`), длительности и потоки интервалов.
+Монотонное время (`Instant`), календарное (системное) время (`SystemTime`), знаковые наносекундные длительности (`Duration`), метки времени RFC 3339, планировщик crontab POSIX, разбор человекочитаемых длительностей и преобразования юлианских дней. `core.time` находится в **Кольце 2 (`data`)**; повторяющиеся таймеры (`Interval` и `AsyncInterval`) живут в [`core.async.interval`](/ru/docs/stdlib/async#timers) (Кольцо 3), поскольку `AsyncInterval` реализует `Stream`.
 
 | Файл | Содержимое |
 |---|---|
-| `duration.vr` | `Duration` — интервал времени |
+| `duration.vr` | `Duration` — знаковый наносекундный интервал времени + постфиксные конструкторы `Int` |
 | `duration_parse.vr` | Парсер человекочитаемых строк длительности (`"1h30m"`, `"500ms"`, ISO 8601 `"PT…"`) |
 | `instant.vr` | `Instant` — монотонный момент времени |
-| `system_time.vr` | `SystemTime`, `SystemTimeError` |
-| `interval.vr` | `Interval`, `AsyncInterval` — потоки тиков |
+| `system_time.vr` | `SystemTime`, `SystemTimeError`, вспомогательные функции эпохи Unix (`now_unix_*`, `epoch_seconds`) |
 | `rfc3339.vr` | Парсер и форматтер меток времени RFC 3339 |
 | `cron.vr` | Парсер 5-польного crontab POSIX и планировщик следующего срабатывания |
 | `julian.vr` | Преобразования юлианских дней ↔ Unix / григорианский календарь (Richards 1998) |
@@ -44,11 +43,10 @@ slug: "/ru/docs/stdlib/time"
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — проходит под интерпретатором и покрывает разбор человекочитаемых длительностей и ISO 8601 вместе со структурированными путями ошибок; более широкая валидация паритета с AOT отслеживается отдельно. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` и `Time.monotonic` используют `core.intrinsics.runtime.time.monotonic_nanos`. Знаковая арифметика и циклические преобразования записей имеют точечные проверки; сортировка записей остаётся зафиксированным ограничением. Часы привязаны к процессу, поэтому проверки вычитания должны начинаться вдали от нуля. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — нормализованные по переносу знаковые `checked_add`/`checked_sub` с сохранением `nanos ∈ [0, 1e9)`, семантика знаковой временной шкалы, где `Maybe.None` сигнализирует переполнение `Int64`, а метки времени до эпохи остаются допустимыми (согласовано с `from_timestamp(-100)`), и нормализация отрицательных входов округлением вниз в `from_timestamp_millis`. Сортировка записей остаётся известным ограничением. |
-| `interval.vr` | **stable** | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — покрытие интерпретатора включает блокирующую интеграцию `tick()` и ограничение отрицательного периода. Полноценный асинхронный поллинг требует отдельного покрытия исполнителем. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — покрытие интерпретатора включает форматирование в UTC и со смещениями, евклидово разделение дней до 1970 года и обратное преобразование при разборе. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — покрытие интерпретатора включает семантику округления вниз в `decompose` и выравнивание по минутам для моментов до эпохи. |
 | `julian.vr` | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — чистые календарные преобразования на `Int`/`Float` проходят под интерпретатором и покрывают почти все случаи под AOT. |
-| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — точечные проверки интерпретатора охватывают отрицательные длительности сна, циклические преобразования конструкторов/аксессоров живых часов, интервальное bracketing для monotonic/`Instant` и блокирующий `Interval.tick()`, поведение при пропущенных и нулевых периодах. |
+| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — точечные проверки интерпретатора охватывают отрицательные длительности сна, циклические преобразования конструкторов/аксессоров живых часов и интервальное ограничение для monotonic/`Instant`. |
 
 Покрытие интерпретатора и нативное покрытие учитываются раздельно. В аудитах по каждому модулю зафиксированы ожидающие нативные проверки, включая пути со срезами байтов и диспетчеризацией методов. Результат `stable` в интерпретаторе не устанавливает паритета с AOT; повышение до `complete` требует покрытия, определённого в [соглашении о статусах](./status-convention.md).
 
@@ -66,19 +64,23 @@ slug: "/ru/docs/stdlib/time"
 Duration.new(secs: Int, nanos: Int) -> Duration
 ```
 
-| | |
-|---|---|
-| `Duration.from_secs(secs)` |  |
-| `Duration.from_millis(ms)` |  |
-| `Duration.from_micros(us)` |  |
-| `Duration.from_nanos(ns)` |  |
-| `Duration.from_secs_f64(f)` |  |
-| `Duration.ZERO` |  |
-| `Duration.MAX` |  |
+| Конструктор | Краткий псевдоним | Значение |
+|---|---|---|
+| `Duration.zero()` | — | Нулевая длительность (`0 нс`) |
+| `Duration.max_value()` | — | Максимальная представимая знаковая длительность (`Int.max_value()` нс) |
+| `Duration.from_nanos(n)` | `Duration.nanos(n)` | `n` наносекунд (со знаком) |
+| `Duration.from_micros(n)` | `Duration.micros(n)` | `n` микросекунд (со знаком) |
+| `Duration.from_millis(n)` | `Duration.millis(n)` | `n` миллисекунд (со знаком) |
+| `Duration.from_secs(n)` | `Duration.secs(n)` | `n` секунд (со знаком) |
+| `Duration.from_minutes(n)` | `Duration.mins(n)` | `n` минут (со знаком) |
+| `Duration.from_hours(n)` | `Duration.hours(n)` | `n` часов (со знаком) |
+| `Duration.from_days(n)` | — | `n` 24-часовых дней (со знаком) |
+| `Duration.from_weeks(n)` | — | `n` 7-дневных недель (со знаком) |
+| `Duration.from_secs_f64(f)` | — | Дробные секунды, усечённые к нулю до наносекунд |
 
 `Duration` является **знаковым**, и каждый конструктор сохраняет знак: `Duration.from_nanos(-1).as_nanos()` равно `-1`, а не нулю. Вычитание сохраняет отрицательный результат вместо обрезки к нулю — используйте `saturating_sub`, когда требуется насыщение на нуле. Именно это позволяет `duration_parse.parse(&Text.from("-15m"))` означать пятнадцать минут назад и соответствует поведению Go, Java и C++, а не Rust.
 
-У каждого конструктора есть краткий псевдоним без префикса `from_` — `Duration.nanos(n)`, `.micros(n)`, `.millis(n)`, `.secs(n)` — и обе записи обозначают одну и ту же функцию.
+`Duration.zero()` и `Duration.max_value()` являются статическими методами (ассоциированных констант `Duration.ZERO` или `Duration.MAX` нет). Краткие конструкторы (`Duration.nanos`, `.micros`, `.millis`, `.secs`, `.mins`, `.hours`) делегируют непосредственно к тому же представлению, что и их аналоги с `from_*`.
 
 ### Литеральный сахар (на любом целом числе) {#literal-sugar-on-any-integer}
 
@@ -154,10 +156,16 @@ print(f"took {elapsed.as_millis()} ms");
 
 ```verum
 SystemTime.now() -> SystemTime
-SystemTime.UNIX_EPOCH                    // 1970-01-01T00:00:00Z
+SystemTime.UNIX_EPOCH() -> SystemTime    // 1970-01-01T00:00:00Z (статическая функция)
+SystemTime.from_timestamp(secs: Int) -> SystemTime
+SystemTime.from_timestamp_millis(ms: Int) -> SystemTime
 
 t.duration_since(&earlier) -> Result<Duration, SystemTimeError>
+t.duration_since_epoch() -> Duration
 t.elapsed() -> Result<Duration, SystemTimeError>
+t.timestamp() -> Int                     // целые секунды Unix
+t.timestamp_millis() -> Int              // миллисекунды Unix
+t.timestamp_nanos() -> Int               // наносекунды Unix
 t.checked_add(duration) -> Maybe<SystemTime>
 t.checked_sub(duration) -> Maybe<SystemTime>
 t + duration        t - duration
@@ -170,12 +178,14 @@ type SystemTimeError is
 err.duration() -> Duration         // обратный интервал; ноль для `Overflow`
 ```
 
+`core.time.system_time` также экспортирует свободные удобные функции для меток времени эпохи Unix: `now_unix_ns()`, `now_unix_us()`, `now_unix_ms()`, `now_unix_s()` и `epoch_seconds()` (псевдоним для `now_unix_s()`).
+
 ### Вспомогательный код для эпохи Unix {#unix-epoch-helper}
 
 ```verum
 let now = SystemTime.now();
-let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH)
-    .unwrap_or(Duration.ZERO)
+let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH())
+    .unwrap_or(Duration.zero())
     .as_millis();
 ```
 
@@ -203,51 +213,15 @@ sleep_until(instant).await
 
 ---
 
-## `Interval` — повторяющийся таймер {#interval-repeating-timer}
+## Повторяющиеся интервалы (`core.async.interval`) {#repeating-intervals-core-async-interval}
 
-Существует два типа, и выбор неправильного — частая ошибка: `Interval` **блокирует вызывающий поток**, а `AsyncInterval` является `Stream`.
-
-```verum
-Interval.new(period: Duration) -> Interval        // первый тик через один период
-Interval.immediate(period: Duration) -> Interval  // первый тик срабатывает сразу
-
-iv.tick() -> Int          // БЛОКИРУЕТ до следующего тика; см. ниже
-iv.period() -> Duration
-iv.reset()                // следующий тик через один полный период от текущего момента
-```
-
-`tick()` возвращает **сколько периодов прошло**, обычно `1`. Медленный вызывающий код, пропустивший тики, получает число пропущенных периодов, а расписание сдвигается вперёд за них — благодаря этому интервал не накапливает дрейф, и вы сами решаете, что означает пропуск тика:
+`Interval` (блокирующий `tick() -> Int`) и `AsyncInterval` (`Stream` с `Item = ()`) находятся в **`core.async.interval`** (Кольцо 3), а не в `core.time`, так как `AsyncInterval` зависит от `core.async.poll` и `core.async.stream`.
 
 ```verum
-let mut iv = Interval.new(1.secs());
-loop {
-    let missed = iv.tick() - 1;
-    if missed > 0 {
-        print(f"fell behind by {missed} tick(s)");
-    }
-    heartbeat();
-}
+mount core.async.interval.{Interval, AsyncInterval, interval, interval_ms};
 ```
 
-Настройки `MissedTickBehavior` нет: возвращаемое значение само является отчётом, а догоняние расписания — фиксированная политика.
-
-### `AsyncInterval` — потоковая форма {#asyncinterval-the-stream-form}
-
-```verum
-interval(period: Duration) -> AsyncInterval
-interval_ms(ms: Int) -> AsyncInterval
-AsyncInterval.new(period) -> AsyncInterval
-aiv.reset()
-```
-
-Он реализует `Stream` с `Item = ()`, поэтому композируется с комбинаторами потоков вместо ручного вызова тиков:
-
-```verum
-interval(Duration.millis(100))
-    .take(5)
-    .for_each(|_| { print("tick"); })
-    .await;
-```
+Полный справочник API и сравнительную таблицу по `core.async.interval.Interval`, `core.async.interval.AsyncInterval`, `core.async.timer.TimerInterval` и `core.async.stream.StreamInterval` см. в **[`core.async` → Таймеры и интервалы](/ru/docs/stdlib/async#timers)**.
 
 ---
 
@@ -429,7 +403,6 @@ public fn julian_from_mjd(mjd: Float64) -> Float64;
 |---|---|---|
 | `cron.vr` | Нет поддержки расширений vixie-cron (`@hourly`/`W`/`L`/`#n`). | Разбираются только стандартные 5-польные выражения crontab POSIX. |
 | `rfc3339.vr` | Граничные проверки для пустой дробной части, усечения 10+ цифр дробной части и смещений вне диапазона остаются частичными. | При требовании строгого отклонения проверяйте недоверенный ввод на границах. |
-| `interval.vr` | Живой асинхронный опрос `AsyncInterval.poll_next` требует активного асинхронного исполнителя. | Блокирующий `Interval.tick()` покрыт напрямую под интерпретатором. |
 
 ## См. также {#see-also}
 

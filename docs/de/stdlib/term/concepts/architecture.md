@@ -4,8 +4,10 @@ title: Architektur
 description: "Die siebenschichtige Architektur des Verum-TUI-Frameworks und warum sie so aufgebaut ist."
 locale: "de"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "532ec3e7e4e35eb8"
+canonicalSha256: "e8167b110310da3f"
 slug: "/de/docs/stdlib/term/concepts/architecture"
+status: unverified
+status_detail: "Architektur-Konzeptleitfaden für core.term; die Konformität pro Modul wird auf den Referenzseiten zu core.term nachverfolgt."
 ---
 
 # Architektur {#architecture}

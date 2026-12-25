@@ -1,11 +1,12 @@
 ---
 title: Loom — углублённый разбор движка SQLite
-description: Поуровневая архитектура core.database.sqlite.native — от VFS до публичного API, с разбором по модулям, потоком данных, инвариантами и ссылками на разделы спецификации.
+description: Поуровневая архитектура core.database.sqlite.native — от VFS до публичного API, с разбором по модулям, потоком данных и инвариантами уровней.
 status: partial
+status_detail: "Кольцо 5 (domain). Нативные уровни SQLite с L0 по L7 реализованы на чистом Verum; покрыты пути одностраничного режима, varint и отдельных частей каталога и сессии, тогда как полная многостраничная и междвижковая дифференциальная валидация SQL остаётся частичной."
 sidebar_position: 2
 locale: "ru"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "8b7e870282cbba1b"
+canonicalSha256: "c6210f4c2e5a839e"
 slug: "/ru/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -55,8 +56,8 @@ slug: "/ru/docs/stdlib/database-sqlite-architecture"
                 └──────────┬───────────┘
                            ▼
                 ┌──────────────────────┐
-                │  L4  VDBE            │  Program (89 опкодов),
-                │     (байткод-ВМ)     │  Register, таблица курсоров
+                │  L4  VDBE            │  Program, Register,
+                │     (байткод-ВМ)     │  таблица курсоров
                 └──────────┬───────────┘
                            ▼
                 ┌──────────────────────┐
@@ -92,17 +93,19 @@ slug: "/ru/docs/stdlib/database-sqlite-architecture"
 `VfsProtocol`. Этот уровень НЕ знает о страницах, транзакциях или SQL —
 только о файлах и байтах.
 
-**Файлы.** `core/database/sqlite/native/l0_vfs/` (9 файлов).
+**Модули в `core/database/sqlite/native/l0_vfs/`**
 
 | Файл | Назначение |
 |------|------------|
 | `vfs_protocol.vr` | Определение протокола `VfsProtocol` (open/delete/access/full_pathname/randomness/sleep/current_time), а также битовое поле `OpenFlags`, перечисление `AccessKind`, `VfsError` |
-| `posix_vfs.vr` | Промышленный бэкенд. `pread`/`pwrite`/`fsync`/`fdatasync`, рекомендательные блокировки POSIX; ограничен `core.sys.locking` + `core.sys.durability` |
+| `file_vfs.vr` | Общая синхронная файловая реализация VFS, лежащая в основе платформенных адаптеров |
+| `posix_vfs.vr` | Бэкенд для Linux и macOS (`@cfg(any(target_os = "linux", target_os = "macos"))`); `pread`/`pwrite`/`fsync`/`fdatasync`, рекомендательные блокировки POSIX через `core.sys.locking` и `core.sys.durability` |
+| `win32_vfs.vr` | Бэкенд для Windows (`@cfg(target_os = "windows")`); реэкспортирует `file_vfs.{FileVfs as Win32Vfs, DatabaseFile as Win32File}` |
 | `memdb_vfs.vr` | Чистая реализация в оперативной памяти для баз `:memory:` и прогонов DST. Выровненное по страницам хранилище чанков; детерминированное |
 | `mock_vfs.vr` | Бэкенд с внедрением сбоев. `pwrite_returns_short`, `fsync_fails`, запланированные задержки — используется при детерминированном симуляционном тестировании |
 | `locking.vr` | Пятисостоянийный конечный автомат файловых блокировок SQLite (UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE) и известные байтовые смещения `PENDING_BYTE = 0x40000000`, `RESERVED_BYTE = 0x40000001`, `SHARED_FIRST = 0x40000002`, `SHARED_SIZE = 510` |
 | `shm.vr` | Локальные для процесса сегменты WAL-индекса с отображением областей и рекомендательными блокировками |
-| `clock.vr` | Поверхности xCurrentTime / xCurrentTimeInt64; см. каталог `vfs_xcurrenttime_api` |
+| `clock.vr` | Поверхности `xCurrentTime` / `xCurrentTimeInt64`; см. каталог `vfs_xcurrenttime_api` |
 | `registry.vr` | Реестр именованных VFS (`sqlite3_vfs_register`); разрешает цепочку VFS при открытии |
 | `mod.vr` | Публичный реэкспорт |
 
@@ -127,10 +130,8 @@ slug: "/ru/docs/stdlib/database-sqlite-architecture"
   качеству, чтобы промышленный `PosixVfs` отклонял mock-энтропию и энтропию
   низкого качества.
 
-**Подтверждённые тесты выполнения.**
-- `vcs/specs/L2-standard/database/sqlite/l0_vfs/memdb_open_write_read.vr`
-  — открыть файл в памяти, записать 128 байт по смещению 0 и смещению 4096,
-  прочитать оба обратно, проверить побайтовое совпадение, закрыть.
+**Дымовые проверки во время выполнения.**
+- `memdb_open_write_read` — открывает файл в памяти, записывает 128 байт по смещению 0 и смещению 4096, читает оба обратно побайтово и закрывает.
 
 ## L1 — пейджер (актор) {#l1-pager-actor}
 
@@ -139,7 +140,7 @@ slug: "/ru/docs/stdlib/database-sqlite-architecture"
 циклом контрольных точек (checkpoint). Всё выше L1 видит только страницы —
 никогда байты.
 
-**Файлы.** `core/database/sqlite/native/l1_pager/` (12 файлов).
+**Модули в `core/database/sqlite/native/l1_pager/`**
 
 | Файл | Назначение |
 |------|------------|
@@ -192,7 +193,7 @@ AES-256-GCM и ChaCha20-Poly1305 кодируют 12-байтовый nonce, з�
 Читает последовательность байтов и выдаёт список типизированных регистровых
 значений; записывает их обратно.
 
-**Файлы.** `core/database/sqlite/native/l2_record/` (7 файлов).
+**Модули в `core/database/sqlite/native/l2_record/`**
 
 | Файл | Назначение |
 |------|------------|
@@ -209,8 +210,7 @@ AES-256-GCM и ChaCha20-Poly1305 кодируют 12-байтовый nonce, з�
 
 **Инварианты.**
 - Обратимость: `decode(encode(r)) ≡ r` для каждой корректно сформированной
-  записи. Проверено тестированием свойств в
-  `vcs/specs/L2-standard/database/sqlite/l2_record/`.
+  записи (покрыто набором property-тестов записей L2).
 - Varint никогда не порождает кодировку длиннее 9 байт и никогда не короче
   канонического минимума.
 - Строгий режим (strict-mode) отклоняет значение тогда и только тогда, когда
@@ -326,7 +326,7 @@ UTF-16LE или UTF-16BE из заголовка базы данных. Сохр
 регистровая виртуальная машина в форме SSA; её набор инструкций определён в
 `core/database/sqlite/native/l4_vdbe/opcode.vr`.
 
-**Файлы.** `core/database/sqlite/native/l4_vdbe/` (7 файлов).
+**Модули в `core/database/sqlite/native/l4_vdbe/`**
 
 | Файл | Назначение |
 |------|------------|
@@ -432,7 +432,7 @@ public type StepResult is
 шестипроходный конвейер: **лексер → парсер → AST → резолвер → планировщик →
 кодогенератор**.
 
-**Файлы.** `core/database/sqlite/native/l5_sql/` (15 файлов).
+**Модули в `core/database/sqlite/native/l5_sql/`**
 
 | Файл | Назначение |
 |------|------------|
@@ -1009,7 +1009,7 @@ BLOB по его индексу параметра, начиная с едини
 | L2 | ✓ (varint, сродство, сортировка, …) | ✓ `varint_roundtrip.vr`, `crc32_vectors.vr` | обратимость varint | байтовые векторы против C |
 | L3 | ✓ | — | каркас создан | — |
 | L4 | ✓ (по опкодам) | — | — | — |
-| L5 | ✓ (по возможностям SQL) | — | — | `vcs/differential/sqlite/cross-impl/sql/` (сегодня 4 SQL-файла) |
+| L5 | ✓ (по возможностям SQL) | — | — | Межреализационные дифференциальные фикстуры SQL против C-SQLite |
 | L6 | ✓ | — | — | — |
 | L7 | ✓ | — | — | — |
 
@@ -1038,10 +1038,10 @@ BLOB по его индексу параметра, начиная с едини
 
 ## Смотрите также {#see-also}
 
-- [`core.database`](./database) — высокоуровневый обзор, уровни
-  возможностей, публичный API.
-- [`core.database`](./database) — высокоуровневый обзор поверхности
-  возможностей, которую предоставляет этот движок.
+- [`core.database`](./database) — обзор фреймворка Spindle, уровни возможностей,
+  пулы соединений и публичный API SQLite.
+- [`core.database.postgres`](./database-postgres) — драйвер PostgreSQL на чистом Verum.
+- [`core.database.mysql`](./database-mysql) — драйвер MySQL 8 на чистом Verum.
 - Страж именования каталогов — CI-тест, который обходит
   `core/database/sqlite/native/` при каждом запуске и предотвращает затенение
   имён стандартной библиотеки внутри каталогов

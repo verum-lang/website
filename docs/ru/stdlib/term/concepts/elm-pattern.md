@@ -4,8 +4,10 @@ title: Паттерн Elm
 description: Model / update / view / subscriptions в Verum с полной интеграцией асинхронности.
 locale: "ru"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "076ce13202322195"
+canonicalSha256: "53a9e2a5f7ed3e0a"
 slug: "/ru/docs/stdlib/term/concepts/elm-pattern"
+status: unverified
+status_detail: "Концептуальное руководство по архитектуре Model / Command / Subscription модуля core.term.app; наборы тестов соответствия Layer 6 остаются непроверенными в INVENTORY.md."
 ---
 
 # Паттерн Elm в Verum {#the-elm-pattern-in-verum}

@@ -4,8 +4,10 @@ title: Architecture
 description: "L’architecture en sept couches du framework TUI de Verum et les raisons de cette organisation."
 locale: "fr"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "532ec3e7e4e35eb8"
+canonicalSha256: "e8167b110310da3f"
 slug: "/fr/docs/stdlib/term/concepts/architecture"
+status: unverified
+status_detail: "Guide conceptuel d'architecture pour core.term ; la conformité par module est suivie sur les pages de référence de core.term."
 ---
 
 # Architecture {#architecture}

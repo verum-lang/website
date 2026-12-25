@@ -2,13 +2,17 @@
 sidebar_position: 13
 title: "regions — числення регіонів Тофте–Талпіна"
 description: "Алгебраїчні типи даних і функції перевірки втечі для моделювання регіонів Тофте–Талпіна, середовищ часів життя та множин регіонів."
+status: unverified
+status_detail: "Кільце 5 (domain). core-tests/security/regions залишається неперевіреним в інвентаризації відповідності; арени з поколіннями часу виконання містяться в core.mem.arena."
 locale: "uk"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "5a0776447d782ed6"
+canonicalSha256: "25e8b737b05c1dbe"
 slug: "/uk/docs/stdlib/security/regions"
 ---
 
 # `core.security.regions` — числення регіонів {#core-security-regions-region-calculus}
+
+**Кільце 5 (`domain`) — алгебраїчна модель числення регіонів Тофте–Талпіна**
 
 ## Що таке цей модуль насправді? {#what-is-this-module-really}
 

@@ -1,65 +1,65 @@
 ---
 sidebar_position: 2
+title: "HTTP/3-Frames (RFC 9114 §7)"
+description: "Wire-Layout jedes HTTP/3-Frame-Typs, Stream-Zulässigkeitsregeln, SETTINGS-Bezeichner, Präfixe unidirektionaler Streams und GOAWAY-Semantik."
+status: unverified
+status_detail: "HTTP/3-Frame-Codecs und Stream-Typ-Helfer sind in core.net.h3.{frame, settings} implementiert; core-tests/net/h3/frame ist in INVENTORY.md derzeit unverifiziert (grundlegende DATA-, GOAWAY- und Control-Stream-Präfixprüfungen laufen in core-tests/net/h3)."
 locale: "de"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "144379506a04d945"
+canonicalSha256: "b0eef6387c63ed4d"
 slug: "/de/docs/stdlib/net/http3/frames"
-title: "HTTP/3-Frames (RFC 9114 §7)"
-description: "Byte-exaktes Wire-Layout jedes HTTP/3-Frame-Typs auf Anfrage-, Antwort- und Steuer-Streams."
 ---
 
 # HTTP/3-Frames — RFC 9114 §7 {#http-3-frames-rfc-9114-7}
 
-Jeder HTTP/3-Frame besitzt dieselbe Grundstruktur:
+Jeder HTTP/3-Frame teilt sich das Wire-Format nach RFC 9114 §7.1:
 
-```
+```text
 HTTP/3 Frame Format {
-    Type (i),              ← QUIC varint
-    Length (i),            ← QUIC varint: payload byte-count
+    Type (i),              // QUIC-Ganzzahl variabler Länge
+    Length (i),            // QUIC-Ganzzahl variabler Länge: Byte-Länge der Nutzdaten
     Frame Payload (..),
 }
 ```
 
-Frames werden auf folgenden Streams übertragen:
+Frames werden auf drei QUIC-Stream-Kategorien übertragen:
 
-- **Steuer-Stream (Control Stream)** — unidirektionaler Stream mit
-  Stream-Typ-Präfix `0x00`, der von jeder Seite genau einmal geöffnet wird;
-  trägt `SETTINGS`, `CANCEL_PUSH`, `GOAWAY` und `MAX_PUSH_ID`.
-- **Anfrage-/Antwort-Streams** — vom Client initiierte bidirektionale
-  QUIC-Streams (Stream-IDs `4 × N`, bis `2⁶² − 4`); tragen `DATA`, `HEADERS`
-  und (Server → Client) `PUSH_PROMISE`.
-- **Push-Stream** — vom Server initiierter unidirektionaler Stream mit
-  Stream-Typ-Präfix `0x01` gefolgt vom `push_id`-Varint; trägt `HEADERS` und
-  `DATA`.
+- **Control-Stream** — unidirektionaler Stream mit Stream-Typ-Präfix `0x00`,
+  einmalig pro Peer geöffnet; trägt `SETTINGS`, `CANCEL_PUSH`, `GOAWAY` und
+  `MAX_PUSH_ID`.
+- **Request- / Response-Streams** — vom Client initiierte bidirektionale
+  Streams (IDs `4 * N`); tragen `DATA`, `HEADERS` und (Server an Client)
+  `PUSH_PROMISE`.
+- **Push-Streams** — vom Server initiierte unidirektionale Streams mit
+  Stream-Typ-Präfix `0x01` gefolgt von `push_id`; tragen `HEADERS` und `DATA`.
 
-Sowohl Type als auch Length sind QUIC-Ganzzahlen variabler Länge
-(RFC 9000 §16). Unbekannte Frame-Typen auf Anfrage- oder Steuer-Streams MÜSSEN
-ignoriert werden (RFC 9114 §7.2.8). GREASE-Frame-Typen `0x1F × N + 0x21` aus
-RFC 8701 prüfen genau diese Disziplin.
+Unbekannte Frame-Typen auf Request- oder Control-Streams bleiben als
+`H3Frame.ReservedFrame` erhalten und werden gemäß RFC 9114 §7.2.8 ignoriert
+(einschließlich GREASE-Typen `0x1F * N + 0x21`).
 
 ## Frame-Katalog {#frame-catalogue}
 
-| Typ | Name | Steuerung | Anfrage | Semantik |
-|----:|------|:---------:|:-------:|----------|
-| 0x00 | `DATA` | — | ✓ | Body-Bytestrom |
-| 0x01 | `HEADERS` | — | ✓ | QPACK-kodierte Feldsektion |
-| 0x03 | `CANCEL_PUSH` | ✓ | — | Server-Push ablehnen (`push_id`-Varint) |
-| 0x04 | `SETTINGS` | ✓ | — | Parameterliste aus `(id, value)`-Varint-Paaren |
-| 0x05 | `PUSH_PROMISE` | — | ✓ | Ankündigung eines Server-Push (`push_id` + Header) |
-| 0x07 | `GOAWAY` | ✓ | — | Geordnetes Herunterfahren (`stream_id` oder `push_id`) |
-| 0x0D | `MAX_PUSH_ID` | ✓ | — | Push-Budget erhöhen (`max_push_id`) |
-| beliebig | `ReservedFrame` | beide | beide | Durchreichen; gemäß RFC 9114 §7.2.8 ignoriert |
+| Typ | Name | Control | Request | Semantik |
+| ---: | --- | :---: | :---: | --- |
+| `0x00` | `DATA` | — | Ja | Byte-Strom des Körpers |
+| `0x01` | `HEADERS` | — | Ja | QPACK-kodierter Header-Abschnitt |
+| `0x03` | `CANCEL_PUSH` | Ja | — | Server-Push ablehnen (`push_id`-Varint) |
+| `0x04` | `SETTINGS` | Ja | — | Parameterliste aus `(id, value)`-Varint-Paaren |
+| `0x05` | `PUSH_PROMISE` | — | Ja | Server-Push-Ankündigung (`push_id` + Header) |
+| `0x07` | `GOAWAY` | Ja | — | Geordnetes Herunterfahren (`stream_id` oder `push_id`) |
+| `0x0D` | `MAX_PUSH_ID` | Ja | — | Obergrenze für Server-Push-IDs anheben |
+| Sonstiges | `ReservedFrame` | Ja | Ja | Ignorierter Erweiterungs- oder GREASE-Frame (RFC 9114 §7.2.8) |
 
-In `core.net.h3.frame` serialisieren und parsen `encode_frame(&H3Frame, &mut List<Byte>)`
-und `decode_frame(&[Byte], Int) -> Result<(H3Frame, Int), H3FrameError>` den
-Summentyp `H3Frame` (`DataFrame`, `HeadersFrame`, `CancelPushFrame`,
+`core.net.h3.frame` stellt `encode_frame(&H3Frame, &mut List<Byte>)` und
+`decode_frame(&[Byte], Int) -> Result<(H3Frame, Int), H3FrameError>` über
+`H3Frame` bereit (`DataFrame`, `HeadersFrame`, `CancelPushFrame`,
 `SettingsFrame`, `PushPromiseFrame`, `GoawayFrame`, `MaxPushIdFrame`,
-`ReservedFrame`). Dekodierfehler treten als `H3FrameError` auf (`Truncated`,
+`ReservedFrame`). Dekodierfehler melden `H3FrameError` (`Truncated`,
 `VarintFailure` oder `InvalidValue(Text)`).
 
-## SETTINGS-Frame-Body (§7.2.4) {#settings-frame-body-7-2-4}
+## `SETTINGS`-Frame (`0x04`, §7.2.4) {#settings-frame-0x04-7-2-4}
 
-```
+```text
 SETTINGS Frame {
     Type (i) = 0x04,
     Length (i),
@@ -72,126 +72,82 @@ SETTINGS Frame {
 
 Registrierte Bezeichner (`core.net.h3.frame` und `core.net.h3.settings`):
 
-| ID | Name | Standard | RFC |
-|---:|------|---------:|-----|
-| 0x01 | `QPACK_MAX_TABLE_CAPACITY` | 0 | RFC 9204 §5 |
-| 0x06 | `MAX_FIELD_SECTION_SIZE` | Unspezifiziert | RFC 9114 §7.2.4.1 |
-| 0x07 | `QPACK_BLOCKED_STREAMS` | 0 | RFC 9204 §5 |
-| 0x08 | `ENABLE_CONNECT_PROTOCOL` | 0 (aus) | RFC 9220 |
-| 0x33 | `H3_DATAGRAM` | 0 (aus) | RFC 9297 |
+| ID | Konstante | Standard | RFC |
+| ---: | --- | ---: | --- |
+| `0x01` | `SETTING_QPACK_MAX_TABLE_CAPACITY` | `0` | RFC 9204 §5 |
+| `0x06` | `SETTING_MAX_FIELD_SECTION_SIZE` | Unspezifiziert | RFC 9114 §7.2.4.1 |
+| `0x07` | `SETTING_QPACK_BLOCKED_STREAMS` | `0` | RFC 9204 §5 |
+| `0x08` | `SETTING_ENABLE_CONNECT_PROTOCOL` | `0` (aus) | RFC 9220 |
+| `0x33` | `SETTING_H3_DATAGRAM` | `0` (aus) | RFC 9297 |
 
-`H3Settings.defaults()` lässt Bezeichner `0x06` aus. Um eine endliche maximale
-unkomprimierte Feldsektionsgröße anzukündigen, rufen Sie
-`with_field_section_limit(n)` auf. Null wird explizit kodiert. Werte oberhalb
-von `2⁶² − 1` (`QUIC_VARINT_MAX`) geben `H3Error.SettingOutOfRange` zurück, da
-sie nicht in eine QUIC-Ganzzahl variabler Länge passen.
-`field_section_limit()` liefert `Maybe.None`, wenn die Gegenseite die
-Einstellung ausgelassen hat, und `Maybe.Some(n)`, wenn sie einen Wert geliefert
-hat. Unbekannte Bezeichner bleiben in `H3Settings.extras` erhalten.
-Siehe [RFC 9114 §4.2.2](https://www.rfc-editor.org/rfc/rfc9114#section-4.2.2).
+`H3Settings.defaults()` lässt `0x06` aus. Rufen Sie
+`with_field_section_limit(n)` auf, um ein endliches Limit für die
+unkomprimierte Headergröße anzukündigen (einschließlich `0`); Werte über
+`2⁶² − 1` geben `H3Error.SettingOutOfRange` zurück. `field_section_limit()`
+gibt `Maybe.None` zurück, wenn weggelassen, und `Maybe.Some(n)`, wenn
+angegeben. Unbekannte Bezeichner bleiben in `H3Settings.extras` erhalten.
 
-Byte-exakter `SETTINGS`-Frame mit `qpack_max_table_capacity=4`,
-`max_field_section_size=8`:
+Beispiel eines `SETTINGS`-Frames mit `qpack_max_table_capacity = 4` und
+`max_field_section_size = 8`:
 
-```
-[0x04]        ← SETTINGS type
-[0x04]        ← length = 4
-[0x01 0x04]   ← qpack_max_table_capacity = 4
-[0x06 0x08]   ← max_field_section_size = 8
+```text
+[0x04]        // SETTINGS-Typ
+[0x04]        // Länge = 4 Bytes
+[0x01 0x04]   // qpack_max_table_capacity = 4
+[0x06 0x08]   // max_field_section_size = 8
 ```
 
-Siehe [`frame_encode_kat`](#references) und
-[`settings_codepoints`](#references).
+## Stream-Zulässigkeit (§7.2) {#stream-legality-7-2}
 
-## Frame-Zulässigkeit (§7.2) {#frame-legality-7-2}
+| Frame | Control-Stream | Request-Stream | Push-Stream |
+| --- | :---: | :---: | :---: |
+| `DATA` | Nein | Ja | Ja |
+| `HEADERS` | Nein | Ja | Ja |
+| `CANCEL_PUSH` | Ja | Nein | Nein |
+| `SETTINGS` | Nur erster Frame | Nein | Nein |
+| `PUSH_PROMISE` | Nein | Ja (Server an Client) | Nein |
+| `GOAWAY` | Ja | Nein | Nein |
+| `MAX_PUSH_ID` | Ja | Nein | Nein |
+| `ReservedFrame` | Ja | Ja | Ja |
 
-| Frame | Auf Steuerung | Auf Anfrage | Auf Push |
-|-------|:---:|:---:|:---:|
-| `DATA` | ✗ | ✓ | ✓ |
-| `HEADERS` | ✗ | ✓ | ✓ |
-| `CANCEL_PUSH` | ✓ | ✗ | ✗ |
-| `SETTINGS` | nur als erster | ✗ | ✗ |
-| `PUSH_PROMISE` | ✗ | ✓ (Server → Client) | ✗ |
-| `GOAWAY` | ✓ | ✗ | ✗ |
-| `MAX_PUSH_ID` | ✓ | ✗ | ✗ |
-| `ReservedFrame` | ✓ | ✓ | ✓ |
+`H3Frame` stellt `is_control_stream_legal(&self) -> Bool` und
+`is_request_stream_legal(&self) -> Bool` bereit. Fehlplatzierte Frames
+erzeugen `H3Error.UnexpectedFrame { on_stream_kind, frame_type }`, und
+doppelte `SETTINGS`-Frames erzeugen `H3Error.SettingsRepeat`; beide werden auf
+den Wire-Code `H3ErrorCode.H3_FRAME_UNEXPECTED` (`0x0105`) abgebildet.
 
-Der Typ `H3Frame` stellt zwei Prädikatmethoden bereit:
+## Präfixe unidirektionaler Streams (§6.2) {#unidirectional-stream-prefixes-6-2}
 
-```verum
-implement H3Frame {
-    public fn is_control_stream_legal(&self) -> Bool;
-    public fn is_request_stream_legal(&self) -> Bool;
-}
+Jeder Peer öffnet seinen Control-Stream mit dem Varint-Präfix `0x00`, direkt
+gefolgt von `SETTINGS`:
+
+```text
+[0x00]                                // ControlStream
+[0x04] [len] [settings entries...]    // SETTINGS-Frame
+[subsequent control frames...]
 ```
 
-Ein unzulässiger Frame auf dem falschen Stream erzeugt
-`H3Error.UnexpectedFrame { on_stream_kind, frame_type }` (und ein doppelter
-`SETTINGS`-Frame erzeugt `H3Error.SettingsRepeat`); beide werden auf den
-Wire-Anwendungscode `H3ErrorCode.H3_FRAME_UNEXPECTED` (`0x0105`) abgebildet.
+`UniStreamType` (`encode_stream_type` / `decode_stream_type` in
+`core.net.h3.frame`) deckt ab:
 
-## Verbindungsaufbau {#connection-establishment}
+- `0x00` — Control-Stream (`STREAM_TYPE_CONTROL`)
+- `0x01` — Push-Stream (`STREAM_TYPE_PUSH`, gefolgt vom `push_id`-Varint)
+- `0x02` — QPACK-Encoder-Stream
+- `0x03` — QPACK-Decoder-Stream
 
-Jede Seite öffnet ihren Steuer-Stream, indem sie das Stream-Typ-Präfix (Varint
-`0x00` für Steuerung) schreibt, unmittelbar gefolgt von einem `SETTINGS`-Frame:
+## `GOAWAY` (`0x07`) {#goaway-0x07}
 
-```
-[0x00]                                ← control stream type (varint)
-[0x04] [len] [settings entries...]    ← SETTINGS frame
-[further control frames...]
-```
+Signal zum geordneten Herunterfahren auf dem Control-Stream mit einem Varint:
 
-Weitere unidirektionale Stream-Typen (`UniStreamType`, kodiert/dekodiert durch
-`encode_stream_type` und `decode_stream_type`):
+- **Server an Client**: die letzte vom Client initiierte
+  Request-`stream_id`, die der Server noch verarbeitet.
+- **Client an Server**: die letzte `push_id`, die der Client noch akzeptiert.
 
-- **Push-Stream** — Typ `0x01` (gefolgt vom `push_id`-Varint, serverinitiiert)
-- **QPACK-Encoder-Stream** — Typ `0x02`
-- **QPACK-Decoder-Stream** — Typ `0x03`
+Streams jenseits dieser Schwelle werden mit `H3ErrorCode.H3_REQUEST_CANCELLED`
+(`0x010C`) abgewiesen.
 
-Jeder Endpunkt erzeugt seine eigenen unidirektionalen Steuer-, Encoder- und
-Decoder-Streams. Siehe [QPACK](./qpack).
+## Siehe auch {#see-also}
 
-## Server-Push-Ablauf {#server-push-flow}
-
-Der Client erlaubt Push durch Ankündigung von `MAX_PUSH_ID`; der Server sendet
-ein `PUSH_PROMISE` auf einem Anfrage-Stream, das auf die `push_id` einer
-gepushten Ressource verweist, und öffnet anschließend einen unidirektionalen
-Push-Stream mit Antwort-Headern und -Body.
-
-Wire-Layout von `PUSH_PROMISE`:
-
-```
-[0x05]                          ← type
-[length]                        ← varint: push_id_len + encoded_headers_len
-[push_id]                       ← varint
-[encoded_headers ...]           ← QPACK field section
-```
-
-Flusssteuerung:
-
-- `CANCEL_PUSH(push_id)` — beide Seiten können einen ausstehenden Push ablehnen.
-- `MAX_PUSH_ID(id)` — der Client erhöht das Push-Kontingent des Servers.
-
-Siehe [Server-Push](./server-push).
-
-## GOAWAY {#goaway}
-
-Signal für geordnetes Herunterfahren auf dem Steuer-Stream. Die Nutzlast ist ein
-einzelnes Varint:
-
-- **Vom Server:** die letzte vom Client initiierte Anfrage-`stream_id`, die der
-  Server noch verarbeitet.
-- **Vom Client:** die letzte `push_id`, die der Client noch akzeptiert.
-
-Weitere Streams oberhalb dieses Bezeichners werden mit
-`H3ErrorCode.H3_REQUEST_CANCELLED` (`0x010C`) abgewiesen.
-
-## Referenzen {#references}
-
-- `core/net/h3/frame.vr`
-- `vcs/specs/L2-standard/net/h3/frame_encode_kat.vr`
-- `vcs/specs/L2-standard/net/h3/frame_roundtrip.vr`
-- `vcs/specs/L2-standard/net/h3/frame_type_codepoints.vr`
-- `vcs/specs/L2-standard/net/h3/settings_codepoints.vr`
-- `vcs/specs/L2-standard/net/h3/frame_qpack_typecheck.vr`
-- `vcs/specs/L2-standard/net/h3/h3_error_variants.vr`
+- [`core.net.h3` Überblick](/de/docs/stdlib/net/http3/) — Modulübersicht und Konformitätsstatus.
+- [QPACK](/de/docs/stdlib/net/http3/qpack) — Kodierung des Header-Abschnitts in `HEADERS` und `PUSH_PROMISE`.
+- [Server Push](/de/docs/stdlib/net/http3/server-push) — `PUSH_PROMISE`, `MAX_PUSH_ID` und `CANCEL_PUSH`.

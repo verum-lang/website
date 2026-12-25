@@ -4,8 +4,10 @@ title: Tableau de bord
 description: "Tableau de bord de métriques en direct avec graphiques, flux d'abonnements asynchrones et panneaux divisés."
 locale: "fr"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "ee014a2519671782"
+canonicalSha256: "5430bf4f6feda99b"
 slug: "/fr/docs/stdlib/term/examples/dashboard"
+status: unverified
+status_detail: "Exemple détaillé utilisant la mise en page, les widgets et les abonnements de core.term ; les suites de conformité Layer 5 et Layer 6 restent non vérifiées dans INVENTORY.md."
 ---
 
 # Tableau de bord {#dashboard}

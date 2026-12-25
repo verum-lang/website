@@ -2,9 +2,11 @@
 sidebar_position: 5
 title: "Oyente — bucle de aceptación, apagado en dos fases, SO_REUSEPORT"
 description: "Oyente TCP con bucle de aceptación compartido, protocolo ConnectionRunner para HTTP/1.1 plano y variantes TLS, drenaje ordenado más detención forzosa, aislamiento de tareas por conexión y cumplimiento de presupuesto de concurrencia."
+status: unverified
+status_detail: "El bucle de aceptación, ConnectionRunner, PlainHttp1Runner, el drenaje/apagado en dos fases y el enlace con SO_REUSEPORT están implementados en core.net.weft.listener; el servicio completo en nativo y el ciclo de vida de apagado requieren validación por separado."
 locale: "es"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "4b7addbc1768e2bd"
+canonicalSha256: "a205b1d609e88321"
 slug: "/es/docs/stdlib/net/weft/listener"
 ---
 
@@ -147,7 +149,7 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     public fn shutdown_token(&self) -> CancellationToken
     public fn drain_handle(&self) -> Shared<AtomicBool>
 
-    /// Apagado en fase 1: deja de aceptar conexiones nuevas y señala a las
+    /// Drenaje ordenado: deja de aceptar conexiones nuevas y señala a las
     /// conexiones keep-alive que incluyan `Connection: close` a continuación.
     public fn begin_drain(&self)
 
@@ -171,7 +173,7 @@ que no implemente `Clone`.
 
 ## Apagado en dos fases {#two-phase-shutdown}
 
-Fase 1 — `begin_drain()`:
+Etapa 1 — `begin_drain()`:
 
 - El indicador `draining` cambia a `true`.
 - El bucle de aceptación comprueba el indicador al inicio de cada iteración y se interrumpe.
@@ -179,7 +181,7 @@ Fase 1 — `begin_drain()`:
   mensaje HTTP/1.1 y marcan `Connection: close` en la respuesta,
   de modo que el cliente se desconecta limpiamente tras un intercambio más.
 
-Fase 2 — `shutdown()`:
+Etapa 2 — `shutdown()`:
 
 - Invoca `begin_drain()`.
 - Cancela el token de cancelación.
@@ -227,14 +229,11 @@ lo ve en su siguiente `.await` — `read_cancellable`,
 token. Estos son los límites de propagación previstos; la corrección completa
 del apagado y la limpieza en nativo sigue sujeta a los límites de cobertura anteriores.
 
-## Estado {#status}
+## Limitaciones conocidas {#known-limitations}
 
-- **Superficie de implementación**: bucle de aceptación, drenaje y enlace con `SO_REUSEPORT`.
-- **Conformidad**: las suites `graceful_shutdown` y `slow_loris_pool_exhaustion`
-  contienen los controles de ciclo de vida. Las comprobaciones atómicas y HTTP focalizadas
-  anteriores no establecen la corrección completa de servicio o apagado en nativo.
-- **Fuera del alcance de la versión actual**: aceptación multidisparo de io_uring,
-  búferes registrados y envío de copia cero requieren intrínsecos adicionales del kernel.
+- Los controles atómicos y HTTP focalizados en el intérprete no establecen un servicio completo en nativo ni la corrección del apagado (véase la advertencia anterior).
+- La aceptación multidisparo de `io_uring`, los búferes fijos registrados y el envío de copia cero requieren intrínsecos adicionales del kernel en Linux.
+- El enrutamiento por ID de conexión con eBPF para reinicios azul/verde sin pérdidas en UDP/QUIC no está implementado.
 
 ## Documentación relacionada {#related-documentation}
 

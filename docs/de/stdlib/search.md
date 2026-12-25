@@ -1,33 +1,59 @@
 ---
 sidebar_position: 24
 title: search
-description: "Typisierte Suchanfragen erstellen, Ergebnisse verarbeiten und einen Index an den Meilisearch-HTTP-Adapter anbinden."
+description: "Backend-agnostisches Volltext- und Facettensuch-Protokoll (SearchIndex), typisierte Abfrage-/Filteralgebra und Meilisearch-v1-REST-Adapter."
 status: unverified
 locale: "de"
 canonicalId: "stdlib/search"
-canonicalSha256: "6b8bd9e7a66b3623"
+canonicalSha256: "55a1776e21841325"
 slug: "/de/docs/stdlib/search"
 ---
 
-# `core.search` {#core-search}
+# `core.search` — Volltext- und Facettensuche {#core-search-full-text-and-faceted-search}
 
-Ein `SearchIndex` repräsentiert genau einen Index. Anwendungscode übergibt eine `SearchQuery` und erhält `SearchResults`. Ein Adapter implementiert dasselbe Protokoll über einen Suchdienst. Die Standardbibliothek stellt einen Meilisearch-Adapter bereit, der auf einem vom Aufrufer bereitgestellten `HttpClient` aufbaut.
+`core.search` definiert eine backend-agnostische Suchabstraktion auf
+**Ring 5 (domain)**. Anwendungscode programmiert gegen das `SearchIndex`-Protokoll
+mit typisierten Werten `SearchQuery`, `SearchFilter` und `SearchResults` und
+wählt bei der Konstruktion einen konkreten Backend-Adapter — derzeit
+`MeiliClient<C>` in `core.search.meilisearch` über einen beliebigen vom
+Aufrufer bereitgestellten `core.net.http.HttpClient`.
 
-## Dokumentmodell {#document-model}
+Binden Sie Protokolltypen und Konstruktoren aus der Wurzel ein
+(`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`)
+und den Meilisearch-Adapter aus `core.search.meilisearch`.
 
-Ein `Document` besitzt zwei öffentliche Felder. Sein `id: Text` identifiziert das Dokument beim Einfügen, Aktualisieren und Löschen. Sein `fields: JsonValue` enthält die Nutzdaten. Verwenden Sie für ein Meilisearch-Dokument ein JSON-Objekt.
-
-## Abfragemodell {#query-model}
-
-Die folgenden Funktionen erstellen eine Abfrage und lesen das erste Ergebnis. Anwendungen und Adapter können die Abfrage konstruieren, Filter-Payloads abgleichen und Ergebnisse über Modulgrenzen hinweg auslesen.
+## Schnellstart {#quick-start}
 
 ```verum
-mount core.encoding.json.JsonValue;
-mount core.search.types.{SearchFilter, SearchQuery, SearchResults, SortDirection, SortSpec};
+mount core.encoding.json.{JsonMap, JsonValue, json_object, json_string, json_bool};
+mount core.search.{
+    Document, SearchError, SearchFilter, SearchIndex, SearchQuery,
+    SearchResults, SortDirection, SortSpec, index_config_default,
+};
+mount core.search.meilisearch.{MeiliClient, meili_client, meili_config};
+mount core.net.http.HttpClient;
 
-fn release_query() -> SearchQuery {
-    SearchQuery {
-        q: "compiler",
+async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, SearchError> {
+    let cfg = meili_config("http://127.0.0.1:7700", "master-key", "packages");
+    let index: MeiliClient<C> = meili_client(cfg, http);
+
+    // Filterbare und sortierbare Attribute vor der Abfrage konfigurieren.
+    let mut settings = index_config_default("id");
+    settings.filterable_attributes = ["stable", "language"];
+    settings.sortable_attributes = ["downloads"];
+    index.configure(&settings).await?;
+
+    // Ein Dokument einfügen/aktualisieren (fields muss für Meilisearch ein JSON-Objekt sein).
+    let mut fields = JsonMap.new();
+    fields.insert("name", json_string("verum-http"));
+    fields.insert("language", json_string("verum"));
+    fields.insert("stable", json_bool(true));
+    let docs: List<Document> = [Document { id: "pkg-1", fields: json_object(fields) }];
+    index.upsert_documents(&docs).await?;
+
+    // Gefilterte, sortierte, facettierte Abfrage ausführen.
+    let query = SearchQuery {
+        q: "http",
         filter: Maybe.Some(SearchFilter.Eq { field: "stable", value: JsonValue.JsonBool(true) }),
         sort: [SortSpec { field: "downloads", direction: SortDirection.Desc }],
         facets: ["language"],
@@ -35,52 +61,215 @@ fn release_query() -> SearchQuery {
         offset: 0,
         fields: ["id", "name"],
         highlight: ["name"],
-    }
-}
-
-fn first_hit_id(results: &SearchResults) -> Maybe<Text> {
-    if results.hits.is_empty() { return Maybe.None; }
-    Maybe.Some(results.hits[0].id.clone())
+    };
+    index.search(&query).await
 }
 ```
 
-Ein leerer Suchstring trifft auf alle Dokumente zu. `search_query_match_all(limit, offset)` erstellt diese Abfrage mit leeren Filter-, Sortier- und Projektionseinstellungen. Die Seitengröße liegt zwischen 1 und einschließlich 1000. Der Offset ist eine nicht-negative Ganzzahl. Der Adapter kodiert beide als JSON-Ganzzahlen.
+## Modulaufbau {#module-layout}
 
-| Abfragefeld | Verwendung |
+| Modul | Exporte |
 | --- | --- |
-| `filter` | Vergleicht Felder mit `Eq`, `Gt`, `Gte`, `Lt` oder `Lte`. Verwenden Sie `In` für Mengenzugehörigkeit, `And` und `Or` für Gruppen sowie `Not(Heap.new(filter))` für Negation. `RawFilter` reicht einen Backend-Ausdruck unverändert durch. |
-| `sort` | Geordnete Liste von Feldnamen und Sortierrichtungen. Der erste Eintrag ist die primäre Sortierung. |
-| `facets` | Attribute, für die Verteilungsanzahlen passender Werte angefordert werden. |
-| `fields` | Abzurufende Attribute. Nehmen Sie `id` in eine explizite Projektion auf, wenn Sie identifizierte Treffer von Meilisearch verarbeiten. |
-| `highlight` | Hervorzuhebende Attribute. Das formatierte Ergebnis begleitet jeden Treffer, sofern das Backend es liefert. |
+| `core.search` | Wurzel-Re-Exporte aller Typen und Hilfsfunktionen aus `core.search.types`. |
+| `core.search.types` | `SearchIndex`-Protokoll, `Document`, `SearchFilter`, `SortDirection`, `SortSpec`, `SearchQuery`, `SearchHit`, `FacetDistribution`, `SearchResults`, `IndexConfig`, `SearchError`, `search_query_match_all`, `index_config_default`. |
+| `core.search.meilisearch` | Re-exportiert `MeiliConfig`, `MeiliClient`, `meili_config`, `meili_client`, `wait_for_task`. |
+| `core.search.meilisearch.client` | Meilisearch-v1-HTTP-Implementierung von `SearchIndex`. |
 
-## Treffer + Ergebnisse {#hit-results}
+## Dokument- und Abfragemodell {#document-and-query-model}
 
-`SearchHit.id` identifiziert das Dokument. `document` bewahrt das zurückgegebene JSON auf, `score` ist ein optionaler Gleitkomma-Ranking-Score und `formatted` ist optionales JSON. Meilisearch akzeptiert sowohl ganzzahlige Dokument-IDs als auch Text-IDs. Sein Adapter stellt beide im typisierten Treffer als Text bereit und behält das ursprüngliche JSON in `document` bei. [Meilisearch Search API](https://www.meilisearch.com/docs/reference/api/search/search-with-post)
+### `Document` {#document}
 
-`SearchResults` enthält die Treffer, die geschätzte Gesamtanzahl, den Seiten-Offset, die Verarbeitungszeit in Millisekunden und Facettenverteilungen. Jede `FacetDistribution` benennt ein Attribut und enthält eine Liste von Wert/Anzahl-Paaren. Ungültige Antwortanzahlen und Treffer ohne verwertbare ID erzeugen `SearchError.Backend`.
+`Document` leitet `PartialEq`, `Clone` und `Debug` ab und stellt zwei
+öffentliche Felder bereit:
 
-## IndexConfig {#indexconfig}
+| Feld | Typ | Rolle |
+| --- | --- | --- |
+| `id` | `Text` | Stabile Dokumentkennung für Upsert und Löschung. |
+| `fields` | `JsonValue` | Indexierte Dokument-Nutzdaten (Volltext-, Facetten- und Sortierattribute). Übergeben Sie ein `JsonValue.JsonObject`, wenn Sie Meilisearch ansprechen. |
 
-`index_config_default(primary_key)` erstellt eine Indexkonfiguration mit den Standard-Ranking-Regeln. Ihre öffentlichen Felder legen den Primärschlüssel, durchsuchbare, filterbare und sortierbare Attribute, Stoppwörter, Synonyme, das optionale Distinct-Attribut und die Ranking-Regeln fest. Synonyme sind Paare aus einem Begriff und einer Liste von Alternativen.
+### `SearchFilter` {#searchfilter}
 
-## Das Protokoll SearchIndex {#searchindex-protocol}
+`SearchFilter` leitet `Clone` und `Debug` ab und modelliert eine typisierte
+Filteralgebra mit expliziter Backend-Ausstiegsluke:
 
-| Operation | Ergebnis bei Erfolg |
+| Variante | Nutzlast | Semantik |
+| --- | --- | --- |
+| `Eq` | `{ public field: Text, public value: JsonValue }` | `field = value` |
+| `Gt` | `{ public field: Text, public value: JsonValue }` | `field > value` |
+| `Gte` | `{ public field: Text, public value: JsonValue }` | `field >= value` |
+| `Lt` | `{ public field: Text, public value: JsonValue }` | `field < value` |
+| `Lte` | `{ public field: Text, public value: JsonValue }` | `field <= value` |
+| `In` | `{ public field: Text, public values: List<JsonValue> }` | `field IN [values...]` |
+| `And` | `(List<SearchFilter>)` | Konjunktion aller Kindprädikate |
+| `Or` | `(List<SearchFilter>)` | Disjunktion aller Kindprädikate |
+| `Not` | `(Heap<SearchFilter>)` | Negation des umschlossenen Prädikats |
+| `RawFilter` | `(Text)` | Backend-nativer Filterausdruck, unverändert durchgereicht (z. B. Geo- oder Vektorfilter) |
+
+### `SortDirection` und `SortSpec` {#sortdirection-and-sortspec}
+
+- `SortDirection` (`Asc` oder `Desc`) leitet `Eq`, `Clone` und `Debug` ab und
+  stellt `reverse(&self) -> SortDirection` bereit (`Asc.reverse() == Desc`,
+  `Desc.reverse() == Asc`).
+- `SortSpec` (`{ public field: Text, public direction: SortDirection }`) leitet
+  `Clone` und `Debug` ab.
+
+### `SearchQuery` {#searchquery}
+
+`SearchQuery` leitet `Clone` und `Debug` ab. Verfeinerungstypen setzen
+Paginierungsgrenzen statisch und an Laufzeitgrenzen durch:
+
+| Feld | Typ | Bedeutung |
+| --- | --- | --- |
+| `q` | `Text` | Freitext-Suchbegriff; ein leerer String trifft alle Dokumente. |
+| `filter` | `Maybe<SearchFilter>` | Optionales Filterprädikat zur Eingrenzung passender Dokumente. |
+| `sort` | `List<SortSpec>` | Geordnete Sortierschlüssel; der erste Eintrag ist die primäre Sortierung. |
+| `facets` | `List<Text>` | Attribute, für die Facettenwert-Anzahlen berechnet werden sollen. |
+| `limit` | `Int { >= 1, <= 1000 }` | Maximale Treffer auf dieser Seite (`1..=1000` inklusive). |
+| `offset` | `Int { >= 0 }` | Nicht-negativer Paginierungs-Offset. |
+| `fields` | `List<Text>` | Projektion zurückzugebender Attribute (leer = alle Felder). Schließen Sie `"id"` ein, wenn Sie bei Meilisearch explizite Projektionen verwenden, damit die Trefferdekodierung die Kennung lesen kann. |
+| `highlight` | `List<Text>` | Hervorzuhebende Attribute; werden pro Treffer in `SearchHit.formatted` zurückgegeben. |
+
+Verwenden Sie `search_query_match_all(limit: Int { >= 1, <= 1000 }, offset: Int { >= 0 }) -> SearchQuery`,
+um eine Match-All-Seite mit leerem `q`, `filter: Maybe.None` sowie leeren
+`sort`-, `facets`-, `fields`- und `highlight`-Listen zu erzeugen.
+
+## Ergebnisse und Indexkonfiguration {#results-and-index-configuration}
+
+### `SearchHit`, `FacetDistribution` und `SearchResults` {#searchhit-facetdistribution-and-searchresults}
+
+Alle drei Ergebnistypen leiten `Clone` und `Debug` ab und besitzen öffentliche
+Felder:
+
+| Typ | Felder |
 | --- | --- |
-| `search` | Die typisierte Suchergebnisseite. |
-| `upsert_documents` | Einreichung eines Dokumenten-Batches. |
-| `delete_document` | Einreichung einer Löschung per Dokument-ID. |
-| `delete_by_filter` | Eine Ganzzahl. Der Meilisearch-Adapter gibt derzeit bei der Task-Einreichung null zurück. Die Anzahl der Löschungen wird separat in den Task-Details verfügbar. |
-| `configure` | Einreichung von Einstellungen für den Index. |
-| `health` | Abschluss der Backend-Health-Anfrage. |
+| `SearchHit` | `id: Text`, `document: JsonValue`, `score: Maybe<Float>`, `formatted: Maybe<JsonValue>` |
+| `FacetDistribution` | `field: Text`, `values: List<(Text, Int)>` |
+| `SearchResults` | `hits: List<SearchHit>`, `estimated_total_hits: Int { >= 0 }`, `offset: Int { >= 0 }`, `facets: List<FacetDistribution>`, `processing_ms: Int { >= 0 }` |
 
-Meilisearch verarbeitet Indexänderungen asynchron. Eine erfolgreiche Einreichung kann der Sichtbarkeit in der Suche vorausgehen. Sobald Sie eine Task-UID haben, fragt `wait_for_task` per Polling bis zum Abschluss, Fehlschlag, Abbruch oder Timeout ab.
+### `IndexConfig` {#indexconfig}
 
-## Fehleroberfläche {#error-surface}
+`IndexConfig` leitet `Clone` und `Debug` ab und besitzt acht öffentliche Felder:
+`primary_key: Text`, `searchable_attributes: List<Text>`,
+`filterable_attributes: List<Text>`, `sortable_attributes: List<Text>`,
+`stop_words: List<Text>`, `synonyms: List<(Text, List<Text>)>`,
+`distinct_attribute: Maybe<Text>` und `ranking_rules: List<Text>`.
 
-Jede Protokolloperation gibt ein `Result` mit `SearchError` zurück. Die Varianten unterscheiden Netzwerk- und Backend-Fehler, ungültige Abfragen, fehlende Indizes oder Dokumente, Schemakonflikte und zu große Batches. `TooManyDocuments` stellt die eingereichte Anzahl und das Limit bereit.
+`index_config_default(primary_key: Text) -> IndexConfig` initialisiert leere
+Attribut-/Stoppwort-/Synonymlisten, `distinct_attribute: Maybe.None` und die
+Standard-Rankingregeln
+`["words", "typo", "proximity", "attribute", "sort", "exactness"]`.
 
-## Adaptervertrag für neue Backends {#adapter-contract-for-new-backends}
+## `SearchIndex`-Protokoll {#searchindex-protocol}
 
-Implementieren Sie `SearchIndex` für einen an einen Index gebundenen Typ. Übersetzen Sie Abfragefilter, Sortierung, Projektion und Paginierung in die Backend-Anfrage. Melden Sie nicht unterstützte Filter als `SearchError.InvalidQuery` und bewahren Sie Backend-Fehler. Testen Sie die Dekodierung der Ergebnisse sowohl mit gültigen Antworten als auch mit fehlerhaften Daten.
+Jeder konkrete Suchadapter implementiert diese sechs `async`-Methoden:
+
+```verum
+public type SearchIndex is protocol {
+    async fn search(&self, query: &SearchQuery) -> Result<SearchResults, SearchError>;
+    async fn upsert_documents(&self, docs: &List<Document>) -> Result<(), SearchError>;
+    async fn delete_document(&self, id: &Text) -> Result<(), SearchError>;
+    async fn delete_by_filter(&self, filter: &SearchFilter) -> Result<Int, SearchError>;
+    async fn configure(&self, config: &IndexConfig) -> Result<(), SearchError>;
+    async fn health(&self) -> Result<(), SearchError>;
+};
+```
+
+| Methode | Erfolgsvertrag |
+| --- | --- |
+| `search` | Führt die typisierte Abfrage aus und gibt eine validierte `SearchResults`-Seite zurück. |
+| `upsert_documents` | Reicht einen Dokument-Stapel ein; Dokumente mit passendem Primärschlüssel werden ersetzt. |
+| `delete_document` | Reicht die Löschung eines einzelnen Dokuments über Primärschlüssel `id` ein. |
+| `delete_by_filter` | Löscht Dokumente, die `filter` erfüllen, und gibt eine Anzahl zurück (siehe Hinweis zu asynchronem Meilisearch unten). |
+| `configure` | Wendet Indexeinstellungen an; nicht unterstützte Einstellungen werden gemäß Adapterregeln ignoriert. |
+| `health` | Prüft die Verfügbarkeit des Backends mit einem leichtgewichtigen Roundtrip. |
+
+## Fehlertaxonomie {#error-taxonomy}
+
+`SearchError` implementiert `Display`, `Debug`, `PartialEq` und `Eq`:
+
+| Variante | Nutzlast | Bedeutung |
+| --- | --- | --- |
+| `Network` | `(Text)` | Transport- oder HTTP-Client-Fehler beim Erreichen des Suchdienstes. |
+| `InvalidQuery` | `(Text)` | Fehlerhafte oder vom Backend nicht unterstützte Abfrage bzw. Filter. |
+| `IndexNotFound` | `(Text)` | Zielindex existiert nicht (von Meilisearch aus HTTP 404 abgebildet). |
+| `DocumentNotFound` | `(Text)` | Angeforderte Dokumentkennung existiert nicht. |
+| `SchemaConflict` | `(Text)` | Konflikt im Indexschema oder Primärschlüssel. |
+| `TooManyDocuments` | `{ public count: Int, public limit: Int }` | Batch-Upsert überschritt das Dokumentanzahl-Limit des Backends. |
+| `Backend` | `(Text)` | Nicht-2xx-Backend-Antwort, fehlerhaftes JSON, negative Antwortzähler, fehlende Treffer-ID oder Task-Fehlschlag/-Timeout. |
+
+## Meilisearch-v1-Adapter (`core.search.meilisearch`) {#meilisearch-v1-adapter-core-search-meilisearch}
+
+`core.search.meilisearch` implementiert `SearchIndex` über die
+[Meilisearch-v1-REST-API](https://www.meilisearch.com/docs/reference/api/search/search-with-post)
+mithilfe eines beliebigen `C: HttpClient`. Anfragen authentifizieren mit
+`Authorization: Bearer <api_key>`, setzen `Accept: application/json` und tragen
+`User-Agent: verum-meilisearch/0.1`.
+
+| Element | Signatur | Beschreibung |
+| --- | --- | --- |
+| `MeiliConfig` | *(private Felder; `@derive(Clone, Debug)`)* | Endpunkt `base_url`, `api_key`, `index_uid` und `timeout_ms: Int { >= 1 }`. |
+| `meili_config` | `fn meili_config(base_url: Text, api_key: Text, index_uid: Text) -> MeiliConfig` | Erstellt eine Konfiguration mit Standard `timeout_ms = 10_000`. |
+| `MeiliClient<C>` | `<C: HttpClient>` (`@derive(Clone, Debug)`) | Konkreter `SearchIndex`-Adapter, der `MeiliConfig` und einen `HttpClient` kapselt. |
+| `meili_client` | `fn meili_client<C: HttpClient>(config: MeiliConfig, http: C) -> MeiliClient<C>` | Erstellt einen `MeiliClient`. |
+| `wait_for_task` | `async fn wait_for_task<C: HttpClient>(client: &MeiliClient<C>, task_uid: Int, timeout_s: Int) -> Result<(), SearchError>` | Fragt `GET /tasks/{task_uid}` sekündlich ab, bis der Status `"succeeded"` lautet; liefert `SearchError.Backend` bei `"failed"`, `"canceled"`, unbekanntem Status oder Timeout. |
+
+### Wire-Verhalten und Antwortvalidierung {#wire-behavior-and-response-validation}
+
+- `search` sendet `POST /indexes/{uid}/search`, kodiert `limit` und `offset`
+  als JSON-Ganzzahlen, `sort`-Einträge als `"field:asc"` / `"field:desc"`,
+  `fields` als `attributesToRetrieve` und `highlight` als `attributesToHighlight`.
+  Sowohl String- als auch Ganzzahl-`id`-Felder in Treffern werden akzeptiert
+  und als `Text` bereitgestellt, während das rohe Treffer-JSON in
+  `SearchHit.document` erhalten bleibt. `_rankingScore` wird auf `score` und
+  `_formatted` auf `formatted` abgebildet. Negative Zähler
+  (`estimatedTotalHits`/`totalHits`, `offset`, `processingTimeMs` oder
+  Facettenzähler) sowie Treffer ohne String- oder Ganzzahl-`id` liefern
+  `SearchError.Backend`.
+- `upsert_documents` sendet `POST /indexes/{uid}/documents` (eine leere
+  `docs`-Liste gelingt lokal ohne HTTP-Aufruf). Wenn `Document.fields` ein
+  `JsonValue.JsonObject` ist, fügt der Adapter `"id"` aus `Document.id` ein.
+- `delete_document` sendet `DELETE /indexes/{uid}/documents/{id}`;
+  `delete_by_filter` sendet `POST /indexes/{uid}/documents/delete`;
+  `configure` sendet `PATCH /indexes/{uid}/settings` für nicht-leere
+  Einstellungsfelder; `health` sendet `GET /health`.
+
+:::warning{title="Aktuelle Einschränkungen des Meilisearch-Adapters"}
+- **Asynchrone Task-UIDs werden durch `SearchIndex`-Methoden nicht offengelegt:**
+  Meilisearch führt Indexierungsmutationen asynchron aus und gibt
+  `{ "taskUid": ... }` zurück. `upsert_documents`, `delete_document`,
+  `delete_by_filter` und `configure` verwerfen diesen Antwortkörper derzeit
+  (`delete_by_filter` liefert immer `Result.Ok(0)`). Um mit `wait_for_task`
+  auf die Sichtbarkeit der Indexierung zu warten, beschaffen Sie sich die
+  `task_uid` separat über den `/tasks`-Endpunkt von Meilisearch.
+- **`MeiliConfig.timeout_ms` ist nicht mit dem HTTP-Transport verdrahtet:**
+  `MeiliClient` delegiert Anfragen an den `HttpClient` des Aufrufers, ohne ein
+  Anfrage-Timeout aus `MeiliConfig.timeout_ms` anzuhängen. Konfigurieren Sie
+  Anfrage-Timeouts an der `HttpClient`-Instanz, die Sie an `meili_client` übergeben.
+- **Nur Objekt-Dokumente:** `upsert_documents` injiziert `Document.id` nur,
+  wenn `Document.fields` ein `JsonValue.JsonObject` ist; Nicht-Objekt-Werte
+  werden unverändert weitergereicht und von Meilisearch abgelehnt.
+:::
+
+## Einen neuen Backend-Adapter implementieren {#implementing-a-new-backend-adapter}
+
+Um einen weiteren Suchmaschinen-Adapter hinzuzufügen, implementieren Sie
+`SearchIndex` für einen an einen Index gebundenen Typ: übersetzen Sie
+`SearchFilter`, `SortSpec`, Feldprojektion und Paginierung in Backend-Anfragen;
+melden Sie nicht unterstützte Filter über `SearchError.InvalidQuery`; bewahren
+Sie Backend-Status und -Fehlerkörper in `SearchError.Backend`; und validieren
+Sie sowohl gültige als auch fehlerhafte Antwort-Nutzdaten.
+
+## Status {#status}
+
+| Datei | Status | Hinweise |
+| --- | --- | --- |
+| `mod.vr` | **undocumented** | Nur Wurzel-Re-Exporte. |
+| `types.vr` | **unverified** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — typisierte Abfrage-, Filter-, Ergebnis-, Konfigurations- und Fehlerdefinitionen. |
+| `meilisearch/client.vr` | **undocumented** | Meilisearch-v1-REST-Adapter, der `SearchIndex` über `HttpClient` implementiert. |
+
+## Siehe auch {#see-also}
+
+- [`core.encoding`](/de/docs/stdlib/encoding) — `JsonValue`, `JsonMap`, `encode` und `decode`.
+- [`core.net`](/de/docs/stdlib/net) — `HttpClient`, `Request`, `Response` und `Method`.
+- [`core.storage`](/de/docs/stdlib/storage) — Objektspeicher-Protokoll nach demselben Adaptermuster.
+- [`core.cache`](/de/docs/stdlib/cache) — Cache-Protokoll nach demselben Adaptermuster.

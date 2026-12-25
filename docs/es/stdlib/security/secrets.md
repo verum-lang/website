@@ -2,13 +2,17 @@
 sidebar_position: 11
 title: "secrets — almacenes de secretos de Vault / en la nube"
 description: "Protocolo unificado SecretStore con backends de AWS Secrets Manager, GCP Secret Manager y HashiCorp Vault."
+status: unverified
+status_detail: "Anillo 5.5 (cliente-integración); el tipo compartido AwsCredentials reside en core.security.aws_credentials (Anillo 5). core-tests/security/secrets/core_protocol permanece sin verificar en el inventario, y los clientes Vault/AWS/GCP requieren acceso de red asíncrono a un punto final en vivo o local."
 locale: "es"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "b16d3e203aabd78f"
+canonicalSha256: "d502a8f5a696bcd1"
 slug: "/es/docs/stdlib/security/secrets"
 ---
 
 # `core.security.secrets` — almacenes de secretos {#core-security-secrets-secret-stores}
+
+**Anillo 5.5 (`integration-client`) — Protocolo unificado `SecretStore` con clientes en Verum puro para Vault, AWS y GCP**
 
 :::note{title="Transporte HTTPS en Verum puro y configuración"}
 
@@ -360,8 +364,11 @@ async fn load_prod_credentials() -> Result<Secret, SecretError> {
   IAM mediante tokens SA proyectados.
 - `Chain([Environment, InstanceMetadata])` es un patrón común —
   usar variables de entorno localmente, rol de instancia en producción, el mismo código.
-- El acceso entre cuentas mediante `assume_role` es una mejora futura;
-  hoy configure el cliente con credenciales que ya estén en la
+- `AwsCredentials` está definido en `core.security.aws_credentials` (Anillo 5,
+  compartido con la firma S3 SigV4) y es reexportado por
+  `core.security.secrets.aws` y `core.security.secrets`.
+- La asunción de roles entre cuentas (`AssumeRole`) no está incluida;
+  configure el cliente con credenciales cuyo alcance ya corresponda a la
   cuenta de destino.
 
 ---
@@ -518,10 +525,11 @@ auditoría.
 
 ### Backends de desarrollo / pruebas {#dev-test-backends}
 
-Un simulacro local `InMemorySecretStore` para pruebas es una mejora
-futura. Hoy, las pruebas se ejecutan contra un servidor Vault de desarrollo
-local (`vault server -dev`) o inyectan un simulacro que implemente
-`SecretStore`.
+No se incluye ningún almacén simulado en memoria integrado en `core.security.secrets`.
+Para pruebas locales, apunte los clientes a un servidor Vault de desarrollo local
+(`vault server -dev`), configure `AWS_ENDPOINT_URL_SECRETSMANAGER` /
+`GCP_SECRET_MANAGER_ENDPOINT`, o proporcione un tipo definido por la prueba que
+implemente `SecretStore`.
 
 ---
 

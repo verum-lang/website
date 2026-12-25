@@ -4,8 +4,10 @@ title: Tastatur & Maus
 description: "Eingaben auf jeder Ebene verarbeiten — vom KeyCode-Pattern-Match bis zur SGR-Maus."
 locale: "de"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "458f6e5f83d9212a"
+canonicalSha256: "18ee3b7d2337a064"
 slug: "/de/docs/stdlib/term/guides/keyboard-mouse"
+status: unverified
+status_detail: "Leitfaden zur Tastatur- und SGR-Mausbehandlung in core.term.event; core-tests/term/event/{keys, types} sind in INVENTORY.md weiterhin unverifiziert."
 ---
 
 # Tastatur & Maus {#keyboard-mouse}

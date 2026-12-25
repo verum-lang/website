@@ -2,9 +2,11 @@
 sidebar_position: 5
 title: "Listener — цикл прийняття, двоетапне завершення роботи, SO_REUSEPORT"
 description: "TCP-слухач зі спільним циклом прийняття, протокол ConnectionRunner для звичайного HTTP/1.1 та TLS-варіантів, плавне дренування з жорсткою зупинкою, ізоляція завдань на кожне з'єднання, контроль бюджету конкурентності."
+status: unverified
+status_detail: "Цикл прийняття, ConnectionRunner, PlainHttp1Runner, двоетапне дренування/завершення роботи та прив'язка SO_REUSEPORT реалізовані в core.net.weft.listener; повноцінне нативне обслуговування та життєвий цикл завершення роботи потребують окремої валідації."
 locale: "uk"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "4b7addbc1768e2bd"
+canonicalSha256: "a205b1d609e88321"
 slug: "/uk/docs/stdlib/net/weft/listener"
 ---
 
@@ -147,7 +149,7 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     public fn shutdown_token(&self) -> CancellationToken
     public fn drain_handle(&self) -> Shared<AtomicBool>
 
-    /// Фаза 1 завершення роботи: припинити приймати нові з'єднання, сигналізувати
+    /// Плавне дренування: припинити приймати нові з'єднання та сигналізувати
     /// keep-alive з'єднанням додати `Connection: close` наступного разу.
     public fn begin_drain(&self)
 
@@ -171,7 +173,7 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
 
 ## Двоетапне завершення роботи {#two-phase-shutdown}
 
-Фаза 1 — `begin_drain()`:
+Етап 1 — `begin_drain()`:
 
 - Прапорець `draining` перемикається на `true`.
 - Цикл прийняття перевіряє прапорець на початку кожної ітерації та завершується.
@@ -179,7 +181,7 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
   повідомленні HTTP/1.1 і проставляють `Connection: close` у відповіді,
   завдяки чому клієнт коректно роз'єднується після ще одного циклу запит-відповідь.
 
-Фаза 2 — `shutdown()`:
+Етап 2 — `shutdown()`:
 
 - Викликає `begin_drain()`.
 - Скасовує токен скасування.
@@ -227,14 +229,11 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
 токен. Це проєктні межі поширення; повна нативна
 коректність завершення роботи та очищення залишається обмеженою згаданими вище рамками покриття.
 
-## Статус {#status}
+## Відомі обмеження {#known-limitations}
 
-- **Поверхня реалізації**: цикл прийняття, дренування та прив'язка `SO_REUSEPORT`.
-- **Відповідність**: набори `graceful_shutdown` та `slow_loris_pool_exhaustion`
-  містять контрольні тести життєвого циклу. Наведені вище сфокусовані атомарні та HTTP-перевірки
-  не підтверджують повної коректності нативного обслуговування чи завершення роботи.
-- **Поза обсягом поточного релізу**: `io_uring` multi-shot accept,
-  реєстровані буфери та zero-copy send потребують додаткових інтринсиків ядра.
+- Сфокусовані атомарні та інтерпретаторні HTTP-перевірки не підтверджують повної коректності нативного обслуговування чи завершення роботи (див. застереження вище).
+- `io_uring` multi-shot accept, реєстровані фіксовані буфери та zero-copy send потребують додаткових інтринсиків ядра Linux.
+- Маршрутизація ідентифікаторів з'єднань eBPF для безперервних blue/green перезапусків UDP/QUIC не реалізована.
 
 ## Пов'язана документація {#related-documentation}
 

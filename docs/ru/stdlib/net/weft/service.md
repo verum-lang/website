@@ -1,31 +1,52 @@
 ---
 sidebar_position: 2
 title: "Service / Layer / ServiceBuilder"
-description: "Опрос сервиса Weft на готовность, отправка запроса с разрешением и композиция слоёв с заимствованием."
+description: "Опрос сервиса Weft на готовность, отправка запросов с аффинным разрешением Permit, композиция заимствующих слоёв промежуточного ПО и по-запросные таймауты."
+status: unverified
+status_detail: "Service, Permit, Layer, ServiceBuilder, Identity и TimeoutLayer реализованы в core.net.weft.{service, timeout}; отдельная строка соответствия для этого подмодуля в INVENTORY.md отсутствует."
 locale: "ru"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "b74fd39e15df6c38"
+canonicalSha256: "f051096753b574c3"
 slug: "/ru/docs/stdlib/net/weft/service"
 ---
 
-# `core.net.weft.service` {#core-net-weft-service}
+# `core.net.weft.service` и `core.net.weft.timeout` {#core-net-weft-service-core-net-weft-timeout}
 
-`Service<Req, Resp>` обрабатывает запросы типа `Req` и возвращает `Result<Resp, Self.Error>`. Реализаторы предоставляют методы `poll_ready` и `call`. Прикладной код может использовать `ready` и `Permit.dispatch` для ожидания пропускной способности перед каждым вызовом.
+Модуль `core.net.weft.service` определяет компонуемые протоколы обработки
+запросов Weft (`Service<Req, Resp>` и `Layer<Inner>`), аффинный токен готовности
+(`Permit`) и текучий композитор промежуточного ПО (`ServiceBuilder<S>`).
+`core.net.weft.timeout` реализует по-запросный контроль дедлайнов
+(`TimeoutLayer`) поверх `Layer`.
 
-## Ожидание готовности и отправка {#wait-for-readiness-and-dispatch}
+## `Service<Req, Resp>` и аффинный `Permit` {#service-and-affine-permit}
 
-| Результат `poll_ready` | Что делает `ready` |
+`Service<Req, Resp>` разделяет опрос обратного давления (`poll_ready`) и
+выполнение запроса (`call`):
+
+```verum
+public type Service<Req, Resp> is protocol {
+    type Error;
+
+    fn poll_ready(&mut self, cx: &mut Context) -> Poll<Result<(), Self.Error>>;
+    async fn call(&mut self, req: Req) -> Result<Resp, Self.Error>;
+};
+```
+
+Прикладному коду следует получать аффинный `Permit<S, Req, Resp>` через
+`ready(&mut service).await?` вместо ручных вызовов `poll_ready` и `call`.
+Правила аффинных типов статически гарантируют, что каждое разрешение на
+готовность авторизует не более одного вызова `permit.dispatch(req).await`.
+
+| Результат `poll_ready` | Поведение `ready(&mut svc)` |
 | --- | --- |
-| `Poll.Pending` | Ожидает пробуждения через waker и повторно опрашивает сервис. |
-| `Poll.Ready(Result.Ok(()))` | Возвращает разрешение (permit) на один запрос. |
-| `Poll.Ready(Result.Err(error))` | Возвращает эту ошибку и завершает футуру. |
-
-Сервис, возвращающий `Poll.Pending`, организует пробуждение, когда следующий опрос сможет продвинуться вперёд. Этот пример планирует немедленную повторную попытку при первом опросе. Сервис на базе очереди может сохранять waker до освобождения места.
+| `Poll.Pending` | Приостанавливает задачу до уведомления от зарегистрированного waker и опрашивает снова |
+| `Poll.Ready(Result.Ok(()))` | Разрешается в `Result.Ok(permit)`, авторизующий один `dispatch` |
+| `Poll.Ready(Result.Err(error))` | Завершается с `Result.Err(error)` |
 
 ```verum
 mount core.net.weft.service.{Service, Permit, ready};
-mount core.async.poll.Poll;
-mount core.async.waker.Context;
+mount core.async.poll.{Poll};
+mount core.async.waker.{Context};
 
 type Counter is { polls: Int, total: Int };
 
@@ -53,13 +74,49 @@ async fn add(counter: &mut Counter, amount: Int) -> Result<Int, Int> {
 }
 ```
 
-`Permit` и `PollReadyFuture` — аффинные (`affine`) типы, и `dispatch` потребляет своё разрешение. Завершите использование этого разрешения, прежде чем запрашивать новое у того же сервиса. Компилятор отклоняет повторную отправку через перемещённое разрешение. Вызывающий код также должен сохранять исключительный доступ между отдельными выражениями `await`. Повторный опрос уже завершённой футуры готовности вызывает панику.
+- `Permit` и `PollReadyFuture` являются `affine`; потребление `permit` в
+  `dispatch` освобождает заимствование `&mut S`, позволяя затем запросить
+  новое разрешение.
+- Повторный опрос `PollReadyFuture` после того, как она уже вернула
+  `Poll.Ready`, вызывает панику.
 
-## Оборачивание сервиса слоем {#wrap-a-service-with-a-layer}
+## `Layer<Inner>`, `ServiceBuilder<S>` и `Identity` {#layer-servicebuilder-and-identity}
 
-`ServiceBuilder.new(inner)` принимает во владение внутреннее значение. Его метод `layer` принимает `self` и аргумент слоя типа `&L`, где `L: Layer<S>`. Он вызывает `layer.wrap(inner)` и возвращает `ServiceBuilder<L.Wrapped>`. Каждый последующий вызов оборачивает предыдущий результат. `build()` возвращает итоговое значение.
+```verum
+public type Layer<Inner> is protocol {
+    type Wrapped;
+    fn wrap(&self, inner: Inner) -> Self.Wrapped;
+};
 
-Слой может возвращать ссылку на собственное состояние. Вызывающий код должен сохранять этот слой живым на всё время использования результата.
+public type ServiceBuilder<S> is {
+    inner: S,
+};
+
+implement<S> ServiceBuilder<S> {
+    public fn new(svc: S) -> ServiceBuilder<S>;
+    public fn layer<L: Layer<S>>(self, layer: &L) -> ServiceBuilder<L.Wrapped>;
+    public fn build(self) -> S;
+}
+```
+
+Основные правила композиции:
+
+- **`ServiceBuilder.layer` заимствует `&L`**: передавайте `&layer` вместо
+  перемещения `layer` по значению. Если пользовательский `Layer` возвращает
+  обёртку, заимствующую `&self`, вызывающий код должен сохранять этот слой
+  живым на всё время жизни построенного сервиса. Стандартные слои Weft
+  (`TimeoutLayer`, `RateLimitLayer`, `ConcurrencyLimitLayer`,
+  `CircuitBreakerLayer`, `RetryLayer`, `SpiffeAuthLayer`) клонируют внутренние
+  дескрипторы `Shared<...>` внутри `wrap(&self, inner)`, благодаря чему их
+  обёрнутые обработчики являются владеемыми и `'static`.
+- **Обёртывание изнутри наружу**: `.layer(&a).layer(&b)` сначала оборачивает
+  `inner` слоем `a`, а затем оборачивает результат слоем `b`, поэтому для
+  входящих запросов `b` выполняется первым, а `a` работает ближе к внутреннему
+  обработчику.
+- **`Identity.new()`**: пропускает внутренний сервис без изменений — удобно для
+  условных цепочек промежуточного ПО.
+
+### Пример заимствующего слоя {#borrowing-layer-example}
 
 ```verum
 mount core.net.weft.service.{Layer, ServiceBuilder};
@@ -68,7 +125,7 @@ type Setting is { value: Int };
 
 implement Layer<Int> for Setting {
     type Wrapped = &Int;
-    fn wrap(&self, inner: Int) -> &Int { &self.value }
+    fn wrap(&self, _inner: Int) -> &Int { &self.value }
 }
 
 fn setting_value(layer: &Setting) -> &Int {
@@ -77,17 +134,73 @@ fn setting_value(layer: &Setting) -> &Int {
 }
 ```
 
-`Identity.new()` предоставляет слой, чей метод `wrap` возвращает внутреннее значение без изменений.
+## Развёрнутый пример сервера: композиция промежуточного ПО с `TimeoutLayer` {#worked-server-example-composing-middleware-with-timeoutlayer}
 
-## Установка дедлайна запроса {#set-a-request-deadline}
+Этот пример оборачивает `Router` в `RateLimitLayer`, `TimeoutLayer` и
+`LoadShedLayer`, а затем привязывает его через `WeftApp`:
 
-Используйте `TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)` или `TimeoutLayer.new(duration)` из `core.net.weft.timeout` с `Handler`. Передайте слой по ссылке в `ServiceBuilder.layer` и вызовите `build()`, чтобы получить `TimeoutHandler` (он оборачивает внутренний обработчик в `Shared<H>`). Каждый запрос получает свежий дедлайн. Неположительный бюджет возвращает `WeftError.Timeout` ещё до диспетчеризации. Положительная длительность при необходимости округляется вверх до следующей целой миллисекунды.
+```verum
+mount core.net.http.{Method, Response};
+mount core.net.weft.app.{WeftApp};
+mount core.net.weft.backpressure.{RateLimitLayer, LoadShedLayer};
+mount core.net.weft.error.{WeftError};
+mount core.net.weft.handler.{Handler, WeftRequest};
+mount core.net.weft.response_ext.{resp_text};
+mount core.net.weft.router.{Router};
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.timeout.{TimeoutLayer};
 
-Успешный ответ обработчика сохраняет свой статус и тело. Обработчик, возвращающий `WeftError.BadRequest`, сохраняет своё сообщение, поскольку реализация `IntoResponse.into_route_result` для `WeftError` сохраняет ошибки фреймворка в виде `Result.Err`. Пользовательская ошибка использует свою реализацию `IntoResponse`, поэтому ответ со статусом 422 сохраняет этот статус. Истёкший запрос возвращает `WeftError.Timeout`, который отображается в HTTP 504.
+type PingHandler is ();
 
-Интерпретатор ожидает завершения задачи запроса и её дочерних задач. Точки приостановки могут прервать ожидающий обработчик. Блокирующий код или обработчик, перехватывающий прерывание, может продлить ожидание. Нативное понижение (lowering) обобщённой задачи запроса недоступно.
+implement Handler for PingHandler {
+    type Error = WeftError;
 
-## Связанная документация {#related-documentation}
+    async fn handle(&self, _req: WeftRequest) -> Result<Response, WeftError> {
+        Result.Ok(resp_text("pong"))
+    }
+}
 
-- Обработка запросов и экстракторы Weft. [Handler](./handler)
-- Сопоставление маршрутов и диспетчеризация. [Router](./router)
+async fn run_server() -> Result<(), Text> {
+    let router = Router.new()
+        .route("/ping", Method.Get, PingHandler);
+
+    let rate_limit = RateLimitLayer.new(500, 50);
+    let timeout = TimeoutLayer.ms(2_000);
+    let load_shed = LoadShedLayer.with_retry_after(2);
+
+    // Порядок входящих запросов: load_shed -> timeout -> rate_limit -> router.
+    let app = ServiceBuilder.new(router)
+        .layer(&rate_limit)
+        .layer(&timeout)
+        .layer(&load_shed)
+        .build();
+
+    let server = WeftApp.new(app).bind("127.0.0.1:8080")?;
+    server.serve().await
+}
+```
+
+## По-запросные дедлайны (`core.net.weft.timeout`) {#set-a-request-deadline}
+
+`TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)` и `TimeoutLayer.new(duration)`
+оборачивают любой `Handler` в `TimeoutHandler<H>` (храня внутренний обработчик в `Shared<H>`).
+
+- Каждый запрос получает свежий дедлайн; неположительные длительности
+  немедленно возвращают `WeftError.Timeout` ещё до диспетчеризации.
+  Положительные длительности при необходимости округляются вверх до следующей
+  целой миллисекунды.
+- Обработчик, возвращающий `WeftError` (например, `WeftError.BadRequest`),
+  сохраняет свою ошибку через `IntoResponse.into_route_result`. Пользовательская
+  ошибка рендерится через её реализацию `IntoResponse` (например, сохраняя HTTP 422).
+  Истёкший дедлайн возвращает `WeftError.Timeout` (HTTP 504).
+- В интерпретаторе слой таймаута ожидает завершения задачи запроса и её
+  дочерних задач; точки приостановки наблюдают прерывание, тогда как
+  блокирующий код без уступки управления может продлевать ожидание. Нативное
+  понижение обобщённой задачи таймаута в настоящее время недоступно.
+
+## См. также {#see-also}
+
+- [Обработчик и экстракторы FromRequest](./handler)
+- [Маршрутизатор](./router)
+- [Обратное давление и сброс нагрузки](./backpressure)
+- [Модель ошибок](./error)

@@ -2,13 +2,16 @@
 title: "core.database.postgres — 純粋 Verum 製 PostgreSQL ドライバ"
 description: "PostgreSQL v3 ワイヤプロトコルの純粋 Verum 実装 — libpq も FFI シムも不要。アフィン・トランザクション、クエリキャンセル、LISTEN/NOTIFY、COPY ストリーミング、SCRAM-SHA-256 認証、プリペアドステートメントキャッシュ付き拡張プロトコル。"
 status: partial
+status_detail: "Ring 5（domain）。SCRAM-SHA-256 は core-tests/database/postgres/auth/scram でリグレッションカバレッジを持っています。wire、pool、replication、および migration スイートはインベントリ上で未検証のままであり、平文インタプリタでのクエリ／認証フローは別途検証済みです。"
 locale: "ja"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "af167eee0b6ad1c3"
+canonicalSha256: "c127e068e7340115"
 slug: "/ja/docs/stdlib/database-postgres"
 ---
 
 # `core.database.postgres` — 純粋 Verum 製 PostgreSQL ドライバ {#core-database-postgres-pure-verum-postgresql-driver}
+
+**Ring 5（`domain`）— 純粋 Verum 製 PostgreSQL v3 ワイヤプロトコルドライバ**
 
 `core.database.postgres`（コードネーム **spindle (postgres backend)**）は、PostgreSQL の v3 ワイヤプロトコルを純粋な Verum で実装したものです。プロトコルのエンコーダおよびデコーダは `libpq` の FFI シムを使用せずに Verum で記述されています。ただし、基盤となる[ネットワークランタイム](./net.md)自体の依存関係を取り除くものではありません。
 
@@ -215,7 +218,7 @@ let chunks = copy_out(&"users".into())
 
 ## バイナリ型コーデック {#binary-type-codecs}
 
-`core.database.postgres.codec` には、PostgreSQL のすべての組み込みスカラ型、配列、および複合型に対応するワイヤレベルのバイナリコーデックが含まれています。コーデックはエンコードパスとデコードパスを分離しているため、パラメータバインディング（Verum 値 → PG バイト列）と行デコード（PG バイト列 → Verum 値）を型ごとに独立して発展させることができます。
+`core.database.postgres.wire.codec` には、PostgreSQL の組み込みスカラ型、配列、範囲、および複合型に対応するワイヤレベルのバイナリコーデックが含まれています。コーデックはエンコードパスとデコードパスを分離しているため、パラメータバインディング（Verum 値 → PG バイト列）と行デコード（PG バイト列 → Verum 値）を型ごとに独立して発展させることができます。
 
 ディスパッチテーブル `supports_binary` はバイナリパスで運べるすべての型に対して `true` を返します。テーブルに含まれない型はテキスト表現 `FmtText` にフォールバックするため、特殊な OID によって接続が詰まることはありません。
 
@@ -290,38 +293,46 @@ fn is_title_match(hit: &PgTsPosition) -> Bool {
 
 `core.database.postgres.typed_row.TypedRow` は、`TypedValue` の共有スライスと省略可能な行記述を読み取ります。1 つのカラムをデコードするには `decode_field<T>(cells, index, desc)` を呼び出してください。インデックスは 0 から始まります。デコーダは元の行の 1 カラム分のビューと、渡された記述を受け取ります。0 未満または最終カラムを超えるインデックスを指定すると、コード `TYPED_ROW_DECODE` の `DbError.Adapter` を返します。
 
-## 型付き行ファサード — `core.database.postgres.row.Row` {#typed-row-façade-core-database-postgres-row-row}
+## 型付き行ファサード — `PgRow`（`core.database.postgres.Row` として再エクスポート） {#typed-row-façade-pgrow-re-exported-as-core-database-postgres-row}
 
-`Row` は、`PgConnection.simple_query` / `execute_prepared_typed` が返すワイヤレベルの `(RowDescription, List<WireValue>)` ペアに対する、カラム名をキーとしたビューです。8 つの型付きゲッターが登録済みの Postgres スカラ型／配列型ファミリをカバーしており、すべてのパスで OID ごとのガード、NULL 規律、および TEXT + BINARY ワイヤフォーマットの両方に対応しています。
+`PgRow`（`core.database.postgres.row` で定義され、アンブレラモジュールから `core.database.postgres.Row` として再エクスポート）は、`PgConnection.simple_query` および `execute_prepared_typed` が返すワイヤレベルの `(RowDescription, List<WireValue>)` ペアに対する、カラム名をキーとしたビューです。11 個の型付きゲッターが登録済みの PostgreSQL スカラ型およびテキスト配列ファミリをカバーしており、すべてのパスで OID ごとのガード、厳格な NULL 規律、および TEXT + BINARY ワイヤフォーマットの両方に対応しています。
 
 ```verum
-mount core.database.postgres.row.PgRow;
+mount core.database.postgres.{Row};
+// 同等の定義元パス: mount core.database.postgres.row.PgRow;
 
 let guard = pool.acquire().await?;
 let row_result = guard.query_one(
-    &"SELECT id, name, active, created_at FROM users WHERE id = $1".into(),
+    &"SELECT id, name, active, verified, payload, created_at FROM users WHERE id = $1",
     [Maybe.Some(TvInt4(42))],
 ).await;
 guard.release().await;
-let row: PgRow = row_result?;
+let row: Row = row_result?;
 
-let id:         Int          = row.get_int("id")?;
-let name:       Text         = row.get_text("name")?;
-let active:     Bool         = row.get_bool("active")?;
-let nickname:   Maybe<Text>  = row.get_text_opt("nickname")?;  // NULL 許容カラム
-let created_at: Rfc3339Time  = row.get_timestamp("created_at")?;
+let id:         Int               = row.get_int("id")?;
+let name:       Text              = row.get_text("name")?;
+let active:     Bool              = row.get_bool("active")?;
+let verified:   Maybe<Bool>       = row.get_bool_opt("verified")?;    // NULL 許容 BOOL
+let nickname:   Maybe<Text>       = row.get_text_opt("nickname")?;    // NULL 許容 TEXT
+let payload:    Maybe<List<Byte>> = row.get_bytes_opt("payload")?;    // NULL 許容 BYTEA
+let created_at: Rfc3339Time       = row.get_timestamp("created_at")?;
 ```
 
-ゲッターの対応範囲：
+11 個の型付きゲッターすべて：
 
-| メソッド | OID ファミリ | ワイヤフォーマット | NULL の扱い |
-|---|---|---|---|
-| `get_text` / `get_text_opt` | `TEXT`、`VARCHAR`、`BPCHAR` | UTF-8（TEXT + BINARY を統一処理） | `_opt` は `Result.Ok(Maybe.None)` を返す |
-| `get_bool` | `BOOL` | `t`/`f`（TEXT）または `0x00`/`0x01`（BINARY） | エラー |
-| `get_int` / `get_int_opt` | `INT2`、`INT4`、`INT8` | `parse_int`（TEXT）または符号拡張ビッグエンディアン（BINARY） | `_opt` は `Result.Ok(Maybe.None)` を返す |
-| `get_bytes` | `BYTEA` | `bytea_output=hex` に準じた `\x<hex>`（TEXT）または生バイト列（BINARY） | エラー |
-| `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`、`TIMESTAMPTZ` | Postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt` は `Result.Ok(Maybe.None)` を返す |
-| `get_text_array` | `_text` (1009)、`_varchar` (1015)、`_bpchar` (1014) | `{a,b,"c"}` リテラル（TEXT）または 1 次元配列（BINARY）。空のバイナリ配列は次元数 0 の場合あり。 | SQL NULL 要素は `""` になり、クォートされた要素 `"NULL"` はそのテキストを保持。 |
+| メソッド | 戻り値型 | OID ファミリ | ワイヤフォーマット | NULL の扱い |
+|---|---|---|---|---|
+| `get_text` | `Result<Text, DbError>` | `TEXT`、`VARCHAR`、`BPCHAR` | UTF-8（TEXT + BINARY を統一処理） | `DbError.DecodeFailed` |
+| `get_text_opt` | `Result<Maybe<Text>, DbError>` | `TEXT`、`VARCHAR`、`BPCHAR` | UTF-8（TEXT + BINARY を統一処理） | `Result.Ok(Maybe.None)` |
+| `get_bool` | `Result<Bool, DbError>` | `BOOL` | `t`/`f`（TEXT）または `0x00`/`0x01`（BINARY） | `DbError.DecodeFailed` |
+| `get_bool_opt` | `Result<Maybe<Bool>, DbError>` | `BOOL` | `t`/`f`（TEXT）または `0x00`/`0x01`（BINARY） | `Result.Ok(Maybe.None)` |
+| `get_int` | `Result<Int, DbError>` | `INT2`、`INT4`、`INT8` | 10 進テキスト（TEXT）または符号拡張ビッグエンディアン（BINARY） | `DbError.DecodeFailed` |
+| `get_int_opt` | `Result<Maybe<Int>, DbError>` | `INT2`、`INT4`、`INT8` | 10 進テキスト（TEXT）または符号拡張ビッグエンディアン（BINARY） | `Result.Ok(Maybe.None)` |
+| `get_bytes` | `Result<List<Byte>, DbError>` | `BYTEA` | `bytea_output=hex` に準じた `\x<hex>`（TEXT）または生バイト列（BINARY） | `DbError.DecodeFailed` |
+| `get_bytes_opt` | `Result<Maybe<List<Byte>>, DbError>` | `BYTEA` | `bytea_output=hex` に準じた `\x<hex>`（TEXT）または生バイト列（BINARY） | `Result.Ok(Maybe.None)` |
+| `get_timestamp` | `Result<Rfc3339Time, DbError>` | `TIMESTAMP`、`TIMESTAMPTZ` | 正規化された PostgreSQL テキストまたは PG エポックからの int64 µs（BINARY） | `DbError.DecodeFailed` |
+| `get_timestamp_opt` | `Result<Maybe<Rfc3339Time>, DbError>` | `TIMESTAMP`、`TIMESTAMPTZ` | 正規化された PostgreSQL テキストまたは PG エポックからの int64 µs（BINARY） | `Result.Ok(Maybe.None)` |
+| `get_text_array` | `Result<List<Text>, DbError>` | `_text` (1009)、`_varchar` (1015)、`_bpchar` (1014) | `{a,b,"c"}` リテラル（TEXT）または 1 次元バイナリ配列（空配列は次元数 0 の場合あり） | カラム NULL では `DbError.DecodeFailed`。NULL 要素は `""` になり、クォートされた `"NULL"` はそのテキストを保持 |
 
 加えてイントロスペクション用として、`column_count()`、`column_index(name) -> Maybe<Int>`、`is_null(name) -> Bool`、およびアダプタ配線用の `PgRow.new(description, values)` があります。型ファミリの不一致に対しては `DbError.DecodeFailed { fault: DecodeFault { column_index, column_name, expected_type, found_oid, detail } }` を返し、未知のカラム名に対しては `DbError.Adapter("PG_ROW_COL_NOT_FOUND")` を返します。
 

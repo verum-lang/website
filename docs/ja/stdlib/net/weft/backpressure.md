@@ -1,39 +1,32 @@
 ---
 sidebar_position: 10
 title: "バックプレッシャーと負荷制限"
-description: "3 層のバックプレッシャー（poll_ready / 有界チャネル / フロー制御）。ConcurrencyLimitLayer、RateLimitLayer、LoadShedLayer、AdaptiveConcurrencyLayer (Vegas)、CoDelLayer（滞在時間アドミッション）、テナント対応 WFQ。"
+description: "ConcurrencyLimitLayer、RateLimitLayer、LoadShedLayer、AdaptiveConcurrencyLayer (Vegas)、CoDelLayer（滞在時間アドミッション）、およびテナント公平 WfqLayer。"
+status: unverified
+status_detail: "ConcurrencyLimitLayer、RateLimitLayer、LoadShedLayer、CoDelLayer、WfqLayer、および AdaptiveConcurrencyLayer は core.net.weft.{backpressure, adaptive} に実装されていますが、INVENTORY.md に専用のサブモジュール別適合性行はまだ存在しません。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "ed5dcd6d83f60e56"
+canonicalSha256: "f0d88d91b712ee5f"
 slug: "/ja/docs/stdlib/net/weft/backpressure"
 ---
 
-# `core.net.weft.backpressure` {#core-net-weft-backpressure}
+# `core.net.weft.backpressure` & `core.net.weft.adaptive` {#core-net-weft-backpressure-core-net-weft-adaptive}
 
-隠蔽不可能な 3 つの層のバックプレッシャーであり、すべてが型付きかつ明示的です。
+Weft は 3 つの軸にわたって明示的で型付きのバックプレッシャーを強制します。
 
-ソース:
+| 軸 | レイヤー | メカニズム |
+| --- | --- | --- |
+| 1. アドミッションミドルウェア | `core.net.weft.{backpressure, adaptive}` | セマフォ、CAS トークンバケット、Vegas リミット、CoDel 滞在時間ゲート、またはテナント WFQ によるフェイルファスト `WeftError.Overloaded`（HTTP 503） |
+| 2. サービス準備状態と有界キュー | `core.net.weft.service`, `core.async` | `Service.poll_ready` / アフィン `Permit` および有界チャネル |
+| 3. トランスポートフロー制御 | `core.net.{tcp, http2, quic}` | TCP 受信ウィンドウ、HTTP/2 `WINDOW_UPDATE`、QUIC ストリーム/コネクションクレジット |
 
-- `core/net/weft/backpressure.vr` — 固定上限レイヤーおよび CoDel 滞在時間アドミッション。
-- `core/net/weft/adaptive.vr` — Vegas 適応的並行性制御。
+`core.net.weft.backpressure` と `core.net.weft.adaptive` のすべてのレイヤーは、`H: Handler`（`H.Error: From<WeftError>`）に対して `Layer<H>` を実装します。拒否は `WeftError.Overloaded` として表面化し、これは `WeftErrorCategory.ErrTransient` を持ち、HTTP `503 Service Unavailable` として描画されます。
 
-## 3 軸モデル {#three-axis-model}
+## `ConcurrencyLimitLayer` {#concurrencylimitlayer}
 
-| 軸 | 場所 | メカニズム |
-|---|---|---|
-| 1. `Service.poll_ready` | サービスプロトコルレベル | `Pending`（容量不足）または `Err(Overloaded)`（拒否）を返します。 |
-| 2. 有界 nursery チャネル | タスク間通信 | 下流キューが満杯の場合、プロデューサがブロックします。 |
-| 3. トランスポートフロー制御 | ワイヤレベル | HTTP/2 `WINDOW_UPDATE`、HTTP/3 ストリームクレジット、TCP 受信ウィンドウ。 |
-
-隠れたキュー（無界の `mpsc` や無造作な spawn-and-forget）は構造上**導入不可能**です — Verum では有界チャネルがデフォルトであり、無界バリアントは公開標準ライブラリに存在しません。
-
-## レイヤー 1: `ConcurrencyLimitLayer` {#layer-1-concurrencylimitlayer}
-
-利用可能なリクエスト数を固定の整数で制限します。
+`core.sync.Semaphore` を使用して、同時に実行中の `handle` 呼び出し数に厳格な上限を強制します。
 
 ```verum
-// 格納された上限値ではなくライブセマフォ: レイヤーがパーミットを保持するため、
-// インフライト数はセマフォのものそのものであり、別途同期を保つ必要がありません。
 public type ConcurrencyLimitLayer is { permits: Shared<Semaphore> };
 
 implement ConcurrencyLimitLayer {
@@ -41,44 +34,30 @@ implement ConcurrencyLimitLayer {
 }
 ```
 
-動作:
+`ConcurrencyLimitHandler.handle` はノンブロッキングな `permits.try_acquire_guard()` を呼び出します。パーミットが枯渇している場合、無期限にキューイングするのではなく `WeftError.Overloaded` でフェイルファストします。内部ハンドラが完了するとセマフォガードは自動的に解放されます。
 
-- 現在の利用可能数を追跡します。
-- 上限に達している場合、`poll_ready` は `Pending` を返します。
-- `call` はディスパッチ前にインクリメントし、完了後にデクリメントします。
+## `RateLimitLayer` {#ratelimitlayer}
 
-ユースケース: 既知の並行性上限を持つ下流サービス（例：小さなコネクションプールを持つデータベース）を保護する場合。
-
-## レイヤー 1: `RateLimitLayer` {#layer-1-ratelimitlayer}
-
-トークンバケット方式のレートリミッタです。
+並行リクエスト間で共有されるロックフリーのアトミック・トークンバケット・レートリミッタです。
 
 ```verum
-// `RateConfig` は存在しません。2 つの数値はコンストラクタ引数であり、
-// レイヤーが保持するのは稼働中のバケットです。
 public type RateLimitLayer is { state: Shared<TokenBucket> };
 
 implement RateLimitLayer {
     public fn new(rate_per_sec: Int, burst: Int) -> RateLimitLayer;
+    public fn try_consume(&self) -> Bool;
 }
 ```
 
-動作:
+- サブトークン予備（`tokens * 1000`）を格納し、`MemoryOrdering.AcqRel` / `Acquire` を用いた CAS ループで補充するため、補充中に並行消費が失われることはありません。
+- `try_consume()` が `false` を返すと、`RateLimitHandler` は `WeftError.Overloaded` でフェイルファストします。
+- ハンドラタスク間でリミッタを共有する場合は常に、（単一所有者 `&mut self` である）`core.net.proxy.rate_limit.TokenBucket` よりも `RateLimitLayer` を優先してください。
 
-- 1 秒あたり `rps` の割合でトークンを補充します。
-- バケットの上限を `burst` に制限します。
-- トークンが利用可能になるまで `poll_ready` は `Pending` を返します。
-- `call` はトークンを 1 つ消費します。
+## `LoadShedLayer` {#loadshedlayer}
 
-`Pending` セマンティクスにより、バックプレッシャー対応のクライアント（または上流レイヤー）はこの制限を拒否ではなくキューとして認識します。代わりに拒否を行いたい場合は、内側を `LoadShedLayer` でラップしてください。
-
-## レイヤー 1: `LoadShedLayer` {#layer-1-loadshedlayer}
-
-内側からの `Pending` を即座に `Err(Overloaded)` へ変換します。
+下流ハンドラが出力した HTTP `503` レスポンスに `retry-after` レスポンスヘッダ（秒単位）を付与します。
 
 ```verum
-// ジェネリックではなく、内側サービスをラップもしません — スタックが参照する
-// プレーンなポリシー値であり、負荷制限時に通知する Retry-After を保持します。
 public type LoadShedLayer is { retry_after_seconds: Int };
 
 implement LoadShedLayer {
@@ -87,38 +66,28 @@ implement LoadShedLayer {
 }
 ```
 
-内側サービスからの `poll_ready == Pending` は、即座に `call(req) -> Err(Overloaded)` へと変換されます。フレームワークのレスポンスは、`retry_after_seconds` を `Retry-After` ヘッダに持つ 503 Service Unavailable となります。
+## `AdaptiveConcurrencyLayer`（Vegas） {#adaptiveconcurrencylayer-vegas}
 
-ユースケース: 無制限のキューイングよりもフェイルファストを好むエッジサーバー。クライアントは提示された遅延の後にリトライするため、サーバーがキューの深さを抱え込むのを防ぎます。
-
-## レイヤー 1: `AdaptiveConcurrencyLayer` (Vegas) {#layer-1-adaptiveconcurrencylayer-vegas}
-
-Netflix の concurrency-limits アルゴリズム（Vegas）の移植です。
+TCP Vegas 輻輳アルゴリズムに基づく `core.net.weft.adaptive` 内の自己調整型並行性リミットです。
 
 ```verum
-public type AdaptiveConcurrencyLayer is { /* opaque */ };
+public type AdaptiveConcurrencyLayer is { /* 不透明 */ };
 
 implement AdaptiveConcurrencyLayer {
-    public fn vegas() -> AdaptiveConcurrencyLayer;
+    public fn vegas(initial: Int, min_limit: Int, max_limit: Int) -> AdaptiveConcurrencyLayer;
+    public fn default() -> AdaptiveConcurrencyLayer;
+    public fn current_limit(&self) -> Int;
+    public fn current_inflight(&self) -> Int;
 }
 ```
 
-動作:
+観測された最小 RTT と現在の RTT を追跡します。レイテンシが上昇した（下流のキューイングを示す）場合は並行性リミットを `min_limit` に向けて狭め、レイテンシが最小値付近にとどまる場合は `max_limit` に向けて広げます。
 
-- 最小 RTT（`alpha`）と現在の RTT を継続的に計測します。
-- 現在の RTT が alpha に対して上昇している場合 — 下流でのキュー蓄積を示唆 — 並行性上限を狭めます。
-- 現在の RTT が alpha 以下である場合 — 容量がボトルネックではない — 上限を広げます。
-- 上限値は減衰ステップを伴いながら最大値まで拡大し、最小値まで縮小します。
+## `CoDelLayer` — 滞在時間アドミッション（RFC 8289） {#codellayer-sojourn-time-admission-rfc-8289}
 
-自己調整型: 手動で `max` を調整する必要はありません。過負荷時にキューイングより拒否を優先するエッジ用途では `LoadShedLayer` と組み合わせて使用してください。
-
-## レイヤー 1: `CoDelLayer` — 滞在時間アドミッション {#layer-1-codellayer-sojourn-time-admission}
-
-アプリケーション層の FQ-CoDel です。
+アプリケーション層の Controlled Delay アドミッション制御です。
 
 ```verum
-// `CoDelConfig` や `min_concurrency` の下限は存在しません。2 つの調整パラメータは
-// 稼働状態と並んでレイヤー上に配置されます。
 public type CoDelLayer is {
     target_ms:   Int,
     interval_ms: Int,
@@ -126,87 +95,75 @@ public type CoDelLayer is {
 };
 
 implement CoDelLayer {
-    public fn new() -> CoDelLayer;      // target 5 ms, interval 100 ms
+    public fn new() -> CoDelLayer;      // 目標 5 ms、区間 100 ms
     public fn with_target_interval(target_ms: Int, interval_ms: Int) -> CoDelLayer;
+    public fn should_drop(&self, sojourn_ms: Int) -> Bool;
 }
 ```
 
-動作:
+- `CoDelHandler` は（`core.net.weft.connection.serve_http1` によって付与される）`x-weft-submitted-at` を読み取り、ミリ秒単位で滞在時間（sojourn time）を計算します。
+- 各スライディング `interval_ms` ウィンドウで観測された最小滞在時間を追跡します。ウィンドウ最小値が `target_ms` を超えると、CoDel はドロップモードに入り、ウィンドウ最小値が `target_ms` 以下に戻るまで劣線形制御間隔 `interval_ms / sqrt(drop_count)` でリクエストを `WeftError.Overloaded` により拒否します。
 
-- リスナーが付与した `x-weft-submitted-at` ヘッダを読み取り、リクエストごとの滞在時間を計算します。
-- p95 滞在時間を追跡します。
-- p95 が `interval_ms` 連続秒間にわたり `target_ms` を超えた場合、内側の並行性上限を 25% 狭めます。
-- p95 が `interval_ms` の間それを下回り続けた場合、内側が許容する上限まで 25% 拡大します。
+## `WfqLayer` — テナント公平 Deficit Round-Robin {#wfqlayer-tenant-fair-deficit-round-robin}
 
-ユースケース: カーネルレベルのキュー管理とは独立して、アプリケーション層におけるバッファブロート（bufferbloat）からアプリケーションを保護する場合。
+`WfqLayer` はテナント間で O(1) の Deficit Round-Robin アドミッションを提供します。
 
-## テナント重み付けアドミッション {#tenant-weighted-admission}
+- `WfqLayer.new()` はデフォルトクォンタム `1000` µs を使用します。`WfqLayer.with_quantum_us(quantum)` は正のクォンタムを設定します。
+- `register_tenant(name, weight)` は累積デフィシット残高を保ったまま、テナントの正の重みを追加または更新します。
+- `admit(tenant, cost_us)` は `quantum_us * weight` をクレジット加算し、残高が正の `cost_us` を賄える場合にリクエストを受理し、単一のアトミック CAS 更新で `cost_us` を差し引きます。非正のコストは拒否されます。
+- `WfqHandler` は `x-weft-tenant`（デフォルトは `_default`。`_default` スロットが未登録の場合、正のコストを持つ未登録テナントは通過します）と `x-weft-cost-us`（デフォルトは `quantum_us`）を読み取り、拒否時に `WeftError.Overloaded` を返します。
 
-`WfqLayer.with_quantum_us(quantum)` はアドミッションコントローラを作成します。`WfqLayer.new()` によるデフォルトのクォンタムは 1,000 マイクロ秒です。`register_tenant(name, weight)` で正の重みを登録します。重みを更新しても、テナントの累積クレジットは保持されます。
+## 合成例 {#composition-example}
 
-`admit(tenant, cost_us)` を呼び出すたびに、そのテナントのクレジットに `quantum × weight` が加算されます。残高が正のコストを満たしていれば、コントローラはコストを差し引いてリクエストを許可します。そうでなければ、次の試行のためにクレジットを保持します。非正のコストは拒否されます。デフォルトが登録されている場合、未登録のテナントは `_default` 残高を共有します。デフォルトがない場合、正のコストを持つ未登録テナントのリクエストは許可されます。
+各レイヤーを**参照**（`&layer`）で `ServiceBuilder.layer` に渡します。
 
-ハンドラは `x-weft-tenant` と `x-weft-cost-us` を読み取ります。テナントが欠落している場合は `_default` が選択されます。コストが欠落しているかパースできない場合は、構成されたクォンタムが選択されます。拒否された場合は呼び出し元に `WeftError.Overloaded` を返します。
+```verum
+mount core.net.weft.service.{ServiceBuilder};
+mount core.net.weft.backpressure.{WfqLayer, CoDelLayer, LoadShedLayer};
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+mount core.net.weft.handler.{Handler};
+mount core.net.weft.error.{WeftError};
 
-## ハンドライベントループ向けの `select biased` {#select-biased-for-handler-event-loop}
+fn wrap_edge<H: Handler<Error = WeftError>>(handler: H) {
+    let wfq = WfqLayer.new();
+    wfq.register_tenant("gold", 4);
+    wfq.register_tenant("_default", 1);
 
-接続イベントループを作成するハンドラ作成者向け:
+    let codel = CoDelLayer.new();
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 256);
+    let shed = LoadShedLayer.with_retry_after(2);
+
+    // インバウンド実行順：shed -> vegas -> codel -> wfq -> handler。
+    let _svc = ServiceBuilder.new(handler)
+        .layer(&wfq)
+        .layer(&codel)
+        .layer(&vegas)
+        .layer(&shed)
+        .build();
+}
+```
+
+## カスタムハンドラループにおける `select biased` {#select-biased-in-custom-handler-loops}
+
+優先度付きイベントループを独自に記述する場合、`select biased` は宣言順にアームをポーリングします（通常の `select` は公平性のためにレディ状態のアームをランダム化します）。
 
 ```verum
 select biased {
     _ = shutdown_signal.await => return drain_and_stop(),
     req = high_priority_queue.recv().await => handle_critical(req).await,
     req = normal_queue.recv().await => handle(req).await,
-    req = low_priority_queue.recv().await => {
-        if admission_limit.try_acquire() {
-            handle(req).await
-        } else {
-            respond(503, "Retry-After: 5")
-        }
-    },
-    _ = timeout(100.millis()).await => continue,
+    _ = sleep_ms(100).await => continue,
 }
 ```
 
-`select biased` は宣言順にアームをチェックします。`biased` を付けない場合、ランタイムは飢餓を防ぐためにアームの順序をランダム化します。明示的な優先順位付けには `biased` を、公平性には通常の `select` を使用してください。
+## 既知の制限事項 {#known-limitations}
 
-## 合成順序 {#composition-order}
+- リクエストヘッダを用いた優先度認識負荷制限（priority-aware load shedding）は `LoadShedLayer` にまだ実装されていません（すべてのリクエストが一律に扱われます）。
+- テナント間の SLA プリエンプションは `WfqLayer` に実装されていません。
 
-典型的なエッジサーバーのバックプレッシャースタック:
-
-```verum
-let svc = ServiceBuilder.new(handler)
-    .layer(WfqLayer.new())                       // または .with_quantum_us(n)
-    .layer(CoDelLayer.new())                     // 目標 5 ms、間隔 100 ms
-    .layer(AdaptiveConcurrencyLayer.vegas(16, 4, 256))   // 初期値/最小値/最大値
-    .layer(LoadShedLayer.default())              // Pending を Err に変換
-    .build();
-```
-
-外側から内側へ:
-
-1. WFQ がテナント間でスケジューリングを行う — 公平性ゲート。
-2. CoDel がバッファブロート時に内側の並行性を狭める — 健全性ゲート。
-3. Vegas が並行性上限を適応させる — 容量ゲート。
-4. LoadShed が残りの `Pending` を 503 に変換する — フェイルファストゲート。
-
-## 負荷制限ポリシー {#load-shedding-policy}
-
-`poll_ready() == Err(Overloaded)` の場合、フレームワークは以下のように応答します。
-
-- HTTP/1.1 / HTTP/2 / HTTP/3: `Retry-After` ヘッダ（秒単位）付きの `503 Service Unavailable`。
-- WebSocket: コード 1013（Try Again Later）の `Close` フレーム。
-- Connect / gRPC: ステータス `RESOURCE_EXHAUSTED` と同等のリトライヒント。
-
-retry-after 値は失敗したレイヤーのヒントから取得されるか、レイヤー固有のデフォルト定数になります。
-
-## ステータス {#status}
-
-- **実装**: ConcurrencyLimit、RateLimit、LoadShed、Vegas 適応制御、CoDel、WFQ は実装済み。クロステナント SLA 優先順位付けは未実装。
-- **適合性**: `backpressure_basic`、`adaptive_basic`、`codel_wfq_admission`、`slow_loris_pool_exhaustion` テストが合格。
-
-## 関連ドキュメント {#related-documentation}
+## 関連項目 {#see-also}
 
 - [Service / Layer / ServiceBuilder](./service)
 - [Connection — HTTP/1.1 パイプライン](./connection)
 - [エラーモデル](./error)
+- [`core.net.proxy`](/ja/docs/stdlib/proxy) — スタンドアロンのレートリミッタ、サーキットブレーカ、リトライバジェット。

@@ -4,8 +4,10 @@ title: Aplicación de tareas (TODO)
 description: Entrada de texto, lista, navegación por teclado, persistencia asíncrona — una aplicación TODO completa.
 locale: "es"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "673c3ba8758945ba"
+canonicalSha256: "5dc68c48530e1f25"
 slug: "/es/docs/stdlib/term/examples/todo-app"
+status: unverified
+status_detail: "Ejemplo guiado que combina widgets de core.term y comandos asíncronos; las suites de conformidad de Capa 5 y Capa 6 siguen sin verificar en INVENTORY.md."
 ---
 
 # Aplicación TODO {#todo-app}

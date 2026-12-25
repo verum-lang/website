@@ -2,13 +2,17 @@
 sidebar_position: 11
 title: "secrets — Vault / クラウドシークレットストア"
 description: "AWS Secrets Manager、GCP Secret Manager、HashiCorp Vault バックエンドを備えた統一 SecretStore プロトコル。"
+status: unverified
+status_detail: "Ring 5.5（integration-client）。共有 AwsCredentials は core.security.aws_credentials（Ring 5）に配置されています。core-tests/security/secrets/core_protocol はインベントリにおいて unverified のままであり、Vault/AWS/GCP クライアントにはライブまたはローカルのエンドポイントへの非同期ネットワークアクセスが必要です。"
 locale: "ja"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "b16d3e203aabd78f"
+canonicalSha256: "d502a8f5a696bcd1"
 slug: "/ja/docs/stdlib/security/secrets"
 ---
 
 # `core.security.secrets` — シークレットストア {#core-security-secrets-secret-stores}
+
+**Ring 5.5（`integration-client`）— 純粋 Verum による Vault、AWS、および GCP クライアントを備えた統一 `SecretStore` プロトコル**
 
 :::note{title="純粋な Verum による HTTPS トランスポートと設定"}
 
@@ -318,7 +322,8 @@ async fn load_prod_credentials() -> Result<Secret, SecretError> {
 - **IMDSv2** は EC2 で必須です — v1 は非推奨でありセッショントークンを持ちません。`InstanceMetadata` プロバイダーは v2 を使用します。
 - **IRSA** は、射影された SA トークンを介して EKS Pod が IAM ロールを引き受けるための推奨方法です。
 - `Chain([Environment, InstanceMetadata])` は一般的なパターンです。ローカルでは環境変数、本番環境ではインスタンスロールを、同じコードで使い分けられます。
-- `assume_role` を介したクロスアカウントアクセスは将来の拡張予定です。現在は、ターゲットアカウントに既にある認証情報でクライアントを設定してください。
+- `AwsCredentials` は `core.security.aws_credentials`（Ring 5、S3 SigV4 署名と共有）で定義されており、`core.security.secrets.aws` および `core.security.secrets` から再エクスポートされます。
+- クロスアカウントロール引き受け（`AssumeRole`）は含まれていません。ターゲットアカウントにあらかじめスコープされた認証情報でクライアントを設定してください。
 
 ---
 
@@ -461,7 +466,7 @@ Vault に保存されたシークレットは、それを読み取れるプロ�
 
 ### 開発 / テスト用バックエンド {#dev-test-backends}
 
-テスト用のローカルな `InMemorySecretStore` モックは将来の拡張予定です。現在は、ローカルの Vault 開発サーバー（`vault server -dev`）に対してテストを実行するか、`SecretStore` を実装するモックを注入してください。
+`core.security.secrets` には組み込みのインメモリモックストアは同梱されていません。ローカルテストでは、ローカルの Vault 開発サーバー（`vault server -dev`）をクライアントの接続先に指定するか、`AWS_ENDPOINT_URL_SECRETSMANAGER` / `GCP_SECRET_MANAGER_ENDPOINT` を設定するか、あるいは `SecretStore` を実装するテスト定義型を提供してください。
 
 ---
 

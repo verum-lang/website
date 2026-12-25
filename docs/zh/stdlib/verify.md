@@ -1,191 +1,400 @@
 ---
 sidebar_position: 32
 title: "verify（验证）"
-description: "面向用户代码的一等验证 API —— 将编译器内置验证机制作为符合人体工程学的类型、宏与查询嵌入 Verum 程序。"
+description: "渐进式验证级别、证明尝试策略分派、证书信封检查、AC/OC 一致性证书以及内核健全性清单。"
 status: regression-only
+status_detail: "解释器回归覆盖测试了 core.verify.level（全部十二个 VerificationLevel 变体、规范解析、序数投影与能力谓词）。coherence、kernel_v0 与 kernel_soundness 在一致性清单中尚未验证；attempt、certificate、kernel_self_soundness、codegen_soundness 与 separation_soundness 尚未审计。"
 locale: "zh"
 canonicalId: "stdlib/verify"
-canonicalSha256: "ba29310b6e06fe1d"
+canonicalSha256: "33f3edcf4e381c17"
 slug: "/zh/docs/stdlib/verify"
 ---
 
-# `core.verify` —— 验证嵌入 API {#core-verify-verification-embedding-api}
+# `core.verify` — 验证策略、证书与健全性清单 {#core-verify-verification-policy-certificates-and-soundness-inventories}
 
-`core.verify` 是将验证能力嵌入 Verum 程序的用户侧入口点。它是编译器内部验证流水线（SMT 调度、证明提取、可信内核回放、证书导出）在标准库中的配套接口。
+`core.verify` 是 `core/rings.toml` 中 Ring 4（`language-services`）标准库内与 Verum 编译器所拥有验证流水线配套的模块。它清晰地划分为两个接口面：
 
-## 设计理念 {#design-philosophy}
+1. **面向用户的策略与证书接口面** —— 在 `core.verify.*` 伞状根目录重导出：
+   - `core.verify.level`：12 级渐进式验证阶梯、序数投影及能力谓词。
+   - `core.verify.attempt`：`ProofAttempt` 与 `VerificationOutcome` 策略分派，与编译器的检查消除表相匹配。
+   - `core.verify.certificate`：只读的 `CertificateSummary` 信封检查与模式校验。
+   - `core.verify.coherence`：操作层面的 α-cert ⟺ ε-cert 一致性证书（`CoherenceCert`、`CoherenceVerdict`、`RoundTripWitness`、`IdentityCoherenceCert`）。
+2. **元理论与健全性认证接口面** —— 通过限定路径显式挂载，以保持面向用户的命名空间整洁：
+   - `core.verify.kernel_soundness`：38 条规则的抽象内核模式清单。
+   - `core.verify.kernel_v0`：自举构造演算（CoC）模型与 10 条规则的审计名册。
+   - `core.verify.kernel_self_soundness`：直谓反射塔（predicative reflection-tower）消除公理。
+   - `core.verify.codegen_soundness`：六趟编译器模拟消除公理。
+   - `core.verify.separation_soundness`：分离逻辑接口对齐消除公理。
 
-编译器负责运行验证流水线；本模块在其上暴露了一组精简且符合人体工程学的 API，使用户代码能够：
+:::note{title="策略与认证接口，而非运行时求解器"}
+SMT 求解、证明提取、内核回放与证书签名均由编译器负责。`core.verify` 中的函数仅操作传递给库代码的纯策略与元数据值：调用 `evaluate_attempt`、`validate_schema` 或 `verify_alpha_epsilon_correspondence` 并不会调用 SMT 求解器，也不会伪造经内核检查的证明轨迹。
+:::
 
-1. **在值级调用验证** —— `assert_verified!(x > 0)` 在 `@verify(proof)` 语义下于编译期完成检查。
-2. **在类型中携带验证状态见证（witness）** —— `Verified<T>` / `Proven<P>` 注解用于编码“该值已被证明满足 P”。
-3. **查询当前的验证级别 / 策略** —— 需要在证明级与运行时级采取不同行为的库代码可以据此进行分支。
-4. **在值位置附加验证指令** —— 可在用户代码中组合使用的 `@verify(strategy)` / `@trigger(pattern)` / 属性注解。
+## 快速开始 {#quick-start}
 
-## 模块布局 {#layout}
+```verum
+mount core.verify.{
+    VerificationLevel, ProofAttempt, VerificationOutcome,
+    CertificateSummary, CERTIFICATE_SCHEMA_VERSION_MAX,
+    parse_level, nu_render, is_stricter_than,
+    evaluate_attempt, requires_runtime_check,
+    validate_schema,
+};
 
-| 文件 | 内容说明 |
-|---|---|
-| `mod.vr` | 重导出与面向用户的接口表面 |
-| `level.vr` | `VerificationLevel` 枚举与级别感知谓词 |
-| `attempt.vr` | `ProofAttempt` / `VerificationOutcome` 以及策略分派与结果谓词 |
-| `certificate.vr` | 证明证书（`Certificate`、`SerializedCertificate`） |
-| `coherence.vr` | 实现融贯性检查（重叠规则、孤儿规则） |
-| `kernel_v0/` | 自举规则声明与受检推导构造器 |
-| `kernel_soundness/` | 元定理注册表 —— 内核规则自身的健全性证明 |
-| `codegen_soundness/` | 元定理注册表 —— 代码生成遍的健全性证明 |
-| `separation_soundness/` | 元定理注册表 —— 分离逻辑的健全性 |
-| `kernel_self_soundness/` | 元定理注册表 —— 内核的自健全性 |
-| `proof_term_examples/` | 规范证明项语料库 |
+fn inspect_verification_policy() {
+    let level = parse_level("certified").unwrap();
+    assert_eq(nu_render(level), "ω·2+2");
+    assert(is_stricter_than(level, VerificationLevel.Formal));
+
+    let outcome = evaluate_attempt(level, ProofAttempt.Proven);
+    assert(outcome is VerificationOutcome.ElideCheck);
+    assert(!requires_runtime_check(outcome));
+
+    let failed = evaluate_attempt(
+        VerificationLevel.Static,
+        ProofAttempt.Failed("solver timeout"),
+    );
+    assert(requires_runtime_check(failed));
+
+    let cert = CertificateSummary {
+        schema_version: CERTIFICATE_SCHEMA_VERSION_MAX,
+        backend: "z3",
+        backend_version: "4.13",
+        obligation_hash: "sha256:goal-1",
+        verum_version: "0.1.0",
+        created_at: "2025-01-15T12:00:00Z",
+        metadata: [("strategy", "certified"), ("timeout_ms", "30000")],
+    };
+    assert(validate_schema(cert));
+}
+```
+
+## 模块地图 {#module-map}
+
+| 子模块 | 是否在 `core.verify` 重导出？ | 职责 |
+|---|---|---|
+| `core.verify.level` | 是 | 12 变体 `VerificationLevel`、序数投影、解析及能力谓词 |
+| `core.verify.attempt` | 是 | `ProofAttempt`、`VerificationOutcome`、`evaluate_attempt` 与结果谓词 |
+| `core.verify.certificate` | 是 | `CERTIFICATE_SCHEMA_VERSION_MAX`、`CertificateSummary`、`validate_schema`、元数据查找 |
+| `core.verify.coherence` | 是 | α-cert ⟺ ε-cert 一致性协议、`CoherenceVerdict`、`RoundTripWitness`、`IdentityCoherenceCert` |
+| `core.verify.kernel_soundness` | 否（限定挂载） | 38 条规则的 `KernelRule` 清单、`LemmaStatus` 分类及普查查询 |
+| `core.verify.kernel_v0` | 否（限定挂载） | 自举 5 构造器 CoC 模型（`CoreTerm`、`Context`、`Derivation`、`DefinitionalEquality`）与 `soundness_roster()` |
+| `core.verify.kernel_self_soundness` | 否（限定挂载） | 直谓反射塔 `@kernel_discharge` 公理 |
+| `core.verify.codegen_soundness` | 否（限定挂载） | 六趟代码生成模拟 `@kernel_discharge` 公理 |
+| `core.verify.separation_soundness` | 否（限定挂载） | 分离逻辑 `.vr` ↔ 内核接口对齐 `@kernel_discharge` 公理 |
+
+---
 
 ## 验证级别 {#verification-levels}
 
+`core.verify.level` 定义了沿可数序数阶梯 $\nu = \omega \cdot c + k$ 严格排序的十二种消除策略。不存在 `Off` 级别：`Runtime`（$\nu = 0$）即为下界并保留动态检查。`Refinement` 与 `Termination` 并非独立级别——精化检查从 `Static` 开始，而终止性与不变量义务从 `Thorough` 进入。
+
 ```verum
-// 十二个级别排列在同一个序数阶梯上，而非四个。不存在 `Off`：
-// `Runtime` (ν = 0) 是最低底线，它依然会执行检查——以动态方式。
 public type VerificationLevel is
     | Runtime          // ν = 0     — 动态检查
     | Static           // ν = 1     — 数据流 / CBGR / 常量折叠
     | Fast             // ν = 2     — 有界单求解器 SMT
-    | Formal           // ν = ω     — 完整 SMT 求解器组合
-    | Proof            // ν = ω+1   — 策略证明 + 可信内核重检
-    | Thorough         // ν = ω·2   — 形式化验证 + 不变量义务
-    | Reliable         // ν = ω·2+1 — 彻底验证 + 跨求解器交叉印证
+    | Formal           // ν = ω     — 完整 SMT 组合求解
+    | Proof            // ν = ω+1   — 策略证明 + 内核重检
+    | Thorough         // ν = ω·2   — 形式化 + 不变量义务
+    | Reliable         // ν = ω·2+1 — 彻底验证 + 跨求解器一致性
     | Certified        // ν = ω·2+2 — 可靠验证 + 证书导出
-    | CoherentStatic   // ν = ω·2+3 — α-证书 + 符号 ε-断言
-    | CoherentRuntime  // ν = ω·2+4 — α-证书 + 运行时 ε-监视器
+    | CoherentStatic   // ν = ω·2+3 — α-cert + 符号化 ε-声明
+    | CoherentRuntime  // ν = ω·2+4 — α-cert + 运行时 ε-监控
     | Coherent         // ν = ω·2+5 — α/ε 双向检查
-    | Synthesize;      // ν ≤ ω·3+1 — 跨 𝔐 的逆向综合搜索
+    | Synthesize;      // ν ≤ ω·3+1 — 跨综合空间的逆向搜索
 ```
 
-`Refinement` 与 `Termination` 并非独立级别——精化检查从 `Static` 起向上启用，而停机义务随 `Thorough` 一并引入。
+`VerificationLevel` 实现了 `PartialEq`、`Eq`、`Clone`、`Copy`、`Display`（输出规范注解字符串）与 `Debug`（输出变体名称）。
 
-验证级别在清单（manifest）层配置（`[verification].level = "proof"`）。用户代码中没有用于回读它的 `current_level()`；`core.verify.level` 改为提供一组作用于传入库代码的级别值的谓词：
+### 序数阶梯与能力矩阵 {#ordinal-ladder-and-capability-matrix}
+
+| 变体 | `to_annotation` | `nu_omega_coeff` | `nu_finite_offset` | `nu_render` | `requires_smt` | `allows_runtime_fallback` | `emits_certificate` | `requires_coherence_checker` |
+|---|---|---:|---:|---|---|---|---|---|
+| `Runtime` | `"runtime"` | 0 | 0 | `"0"` | `false` | `true` | `false` | `false` |
+| `Static` | `"static"` | 0 | 1 | `"1"` | `true` | `true` | `false` | `false` |
+| `Fast` | `"fast"` | 0 | 2 | `"2"` | `true` | `false` | `false` | `false` |
+| `Formal` | `"formal"` | 1 | 0 | `"ω"` | `true` | `false` | `false` | `false` |
+| `Proof` | `"proof"` | 1 | 1 | `"ω+1"` | `true` | `false` | `true` | `false` |
+| `Thorough` | `"thorough"` | 2 | 0 | `"ω·2"` | `true` | `false` | `false` | `false` |
+| `Reliable` | `"reliable"` | 2 | 1 | `"ω·2+1"` | `true` | `false` | `true` | `false` |
+| `Certified` | `"certified"` | 2 | 2 | `"ω·2+2"` | `true` | `false` | `true` | `false` |
+| `CoherentStatic` | `"coherent_static"` | 2 | 3 | `"ω·2+3"` | `true` | `false` | `false` | `true` |
+| `CoherentRuntime` | `"coherent_runtime"` | 2 | 4 | `"ω·2+4"` | `true` | `false` | `false` | `true` |
+| `Coherent` | `"coherent"` | 2 | 5 | `"ω·2+5"` | `true` | `false` | `true` | `true` |
+| `Synthesize` | `"synthesize"` | 3 | 1 | `"ω·3+1"` | `true` | `false` | `true` | `false` |
+
+### 级别查询函数 {#level-query-functions}
+
+项目的验证级别通过 `Verum.toml` 或 `@verify(<strategy>)` 属性配置，而非从环境全局状态读取；`core.verify.level` 针对传入的 `VerificationLevel` 暴露以下纯函数：
 
 ```verum
 public fn parse_level(annotation: Text) -> Maybe<VerificationLevel>;
 public fn to_annotation(level: VerificationLevel) -> Text;
+public fn nu_omega_coeff(level: VerificationLevel) -> Int;
+public fn nu_finite_offset(level: VerificationLevel) -> Int;
+public fn nu_render(level: VerificationLevel) -> Text;
 public fn requires_smt(level: VerificationLevel) -> Bool;
 public fn allows_runtime_fallback(level: VerificationLevel) -> Bool;
 public fn emits_certificate(level: VerificationLevel) -> Bool;
 public fn requires_coherence_checker(level: VerificationLevel) -> Bool;
-public fn is_stricter_than(a: VerificationLevel, b: VerificationLevel) -> Bool;
-public fn nu_omega_coeff(level: VerificationLevel) -> Int;   // 序数表示，
-public fn nu_finite_offset(level: VerificationLevel) -> Int; // 形如 ω·c + k
-public fn nu_render(level: VerificationLevel) -> Text;
+public fn is_stricter_than(level: VerificationLevel, other: VerificationLevel) -> Bool;
 ```
 
-`allows_runtime_fallback(level)` 对 `Runtime` 与 `Static` 返回 `true`。`Fast`、`Formal`、`Proof` 以及其他所有证明级或融贯级策略均要求证明必须成功。`is_stricter_than` 用于比较序数等级；而要决定特定证明结果允许采取何种处理动作，请使用 `evaluate_attempt`。
+- `parse_level` 区分大小写，对无法识别的字符串返回 `Maybe.None`。
+- `is_stricter_than(a, b)` 按字典序比较序数对 `(nu_omega_coeff, nu_finite_offset)`。
+- `allows_runtime_fallback` 仅对 `Runtime` 与 `Static` 返回 `true`；`Fast` 及所有更高级别均要求证明成功。
 
-## 类型级见证 {#type-level-witnesses}
+---
 
-### `Verified<T, P>` {#verified}
+## 证明尝试分派（`core.verify.attempt`） {#proof-attempt-dispatch-core-verify-attempt}
 
-```verum
-public type Verified<T, P: Predicate<T>> is { value: T };
-
-public fn verified_value<T, P: Predicate<T>>(v: &Verified<T, P>) -> &T;
-public fn try_verify<T, P: Predicate<T>>(v: T) -> Maybe<Verified<T, P>>;
-```
-
-`Verified<Int, IsPositive>` 编码“一个已被证明 `> 0` 的 `Int`”。该见证通过 `try_verify` 构造，在 `@verify(proof)` 下会调度至 SMT 后端。消费 `Verified<...>` 参数的程序可以**跳过**冗余的运行时检查，因为类型本身已见证了该性质。
-
-### `Proven<P: Proposition>` {#proven}
+`core.verify.attempt` 镜像了 `verum_verification::level`，使工具链与用户库能够应用与编译器完全一致的检查消除与失败策略。
 
 ```verum
-public type Proven<P: Proposition> is { };
-
-public fn proof_term<P: Proposition>(p: &Proven<P>) -> ProofTerm;
-public fn replay<P: Proposition>(p: &Proven<P>) -> Result<(), KernelError>;
-```
-
-`Proven<P>` 是一个幽灵见证，表明命题 `P` 拥有一个证明。底层的证明项保存在证书缓存中；`proof_term` 可将其取出以便进一步组合；`replay` 则直接在可信内核中重新核验该证明项（即证明回放），无需再次运行 SMT 求解器。
-
-## 验证尝试 API {#verification-attempt-api}
-
-```verum
-// 证明器得到的结果：
 public type ProofAttempt is
     | Proven
     | Failed(Text)
     | Unattempted;
 
-// 编译器应当采取的动作。并非泛型，也不是证明报告——而是最终决策。
 public type VerificationOutcome is
-    | ElideCheck                    // 已证明；消除运行时检查
-    | EmitRuntimeCheck              // 未证明；保留检查
-    | FallbackWithWarning(Text)     // 未证明；保留检查并发出警告
-    | HardFail(Text);               // 未证明，且当前级别禁止回退
+    | ElideCheck
+    | EmitRuntimeCheck
+    | FallbackWithWarning(Text)
+    | HardFail(Text);
 
-public fn evaluate_attempt(level: VerificationLevel, attempt: ProofAttempt)
-    -> VerificationOutcome;
+public fn evaluate_attempt(
+    level: VerificationLevel,
+    attempt: ProofAttempt,
+) -> VerificationOutcome;
 
 public fn requires_runtime_check(outcome: VerificationOutcome) -> Bool;
 public fn is_hard_failure(outcome: VerificationOutcome) -> Bool;
 public fn is_warning(outcome: VerificationOutcome) -> Bool;
 ```
 
-这些类型与函数通过 `core.verify` 及 `core.verify.attempt` 提供。`ProofAttempt` 记录证明器的结果；`evaluate_attempt` 将该结果与传入的验证级别映射为一个决策结果。
+### 策略决策表 {#policy-decision-table}
 
-| 级别 | `Proven` | `Failed(reason)` | `Unattempted` |
+| `level` | `ProofAttempt.Proven` | `ProofAttempt.Failed(reason)` | `ProofAttempt.Unattempted` |
 |---|---|---|---|
 | `Runtime` | `EmitRuntimeCheck` | `EmitRuntimeCheck` | `EmitRuntimeCheck` |
-| `Static` | `ElideCheck` | `FallbackWithWarning(reason)` | `FallbackWithWarning(…)` |
-| 其余所有策略（含 `Fast` 与融贯模式） | `ElideCheck` | `HardFail(reason)` | `HardFail(…)` |
+| `Static` | `ElideCheck` | `FallbackWithWarning(reason)` | `FallbackWithWarning("SMT not attempted (e.g. --no-smt)")` |
+| `Fast` 至 `Synthesize`（含一致性策略） | `ElideCheck` | `HardFail(reason)` | `HardFail("Proof-level obligation requires SMT; none was attempted (is the solver disabled?)")` |
 
-失败的证明会保留其传入的失败原因。未尝试的证明会收到一条诊断信息，说明未曾调用过求解器。该策略函数本身不会调用求解器或核验任何证明；由调用方提供尝试结果。
+- `requires_runtime_check` 对 `EmitRuntimeCheck` 与 `FallbackWithWarning(_)` 返回 `true`，对 `ElideCheck` 与 `HardFail(_)` 返回 `false`。
+- `is_hard_failure` 仅对 `HardFail(_)` 返回 `true`。
+- `is_warning` 仅对 `FallbackWithWarning(_)` 返回 `true`。
 
-## 实现融贯性 {#coherence}
+---
 
-```verum
-public fn check_overlap(impl_a: ImplId, impl_b: ImplId)
-    -> Result<(), CoherenceError>;
-public fn check_orphan(impl_id: ImplId) -> Result<(), CoherenceError>;
-```
+## 证书信封摘要（`core.verify.certificate`） {#certificate-envelope-summary-core-verify-certificate}
 
-这些接口镜像了编译器的融贯性强制检查，并暴露给需要查询同一套注册表的工具链（lint 规则、IDE 集成）。
-
-## 证书缓存 {#certificate-cache}
+`core.verify.certificate` 暴露内核 SMT 证书信封（`verum_kernel::SmtCertificate`）的精简只读视图。构造包含证明轨迹字节的完整可回放证书仅限内核自身，从而防止用户代码伪造轨迹。
 
 ```verum
-public type Certificate is {
-    proposition: Proposition,
-    proof_term:  ProofTerm,
-    strategy:    VerifyStrategy,
-    metadata:    CertificateMetadata,
+public const CERTIFICATE_SCHEMA_VERSION_MAX: Int = 1;
+
+public type CertificateSummary is {
+    public schema_version: Int,
+    public backend: Text,
+    public backend_version: Text,
+    public obligation_hash: Text,
+    public verum_version: Text,
+    public created_at: Text,
+    public metadata: List<(Text, Text)>,
 };
 
-public fn save_certificate(c: &Certificate, path: &Text)
-    -> Result<(), CertificateError>;
-public fn load_certificate(path: &Text)
-    -> Result<Certificate, CertificateError>;
+public fn validate_schema(cert: CertificateSummary) -> Bool;
+public fn get_metadata(cert: CertificateSummary, key: Text) -> Maybe<Text>;
+public fn metadata_count(cert: CertificateSummary) -> Int;
 ```
 
-证书以其证明项的哈希值进行内容寻址，并序列化用于归档与跨机器证明回放。`load_certificate + Proven::replay` 是在部署阶段无需重新运行 SMT 求解器即可重新核验某条证明的规范做法。
+- `validate_schema` 当且仅当 `0 <= cert.schema_version && cert.schema_version <= CERTIFICATE_SCHEMA_VERSION_MAX` 时返回 `true`（版本 `0` 为兼容历史无版本信封而接受）。
+- `get_metadata` 按插入顺序扫描 `cert.metadata`；若同一键出现多次，则取首个匹配值。
+- `metadata_count` 返回 `cert.metadata.len()`。
+- 关于 VBC 归档内证明对象的内容寻址包存储，请参阅 [`core.proof.pcc`](/zh/docs/stdlib/proof#proof-carrying-code-pcc-vr)。
 
-## 状态 {#status}
+```verum
+mount core.verify.certificate.{
+    CertificateSummary, CERTIFICATE_SCHEMA_VERSION_MAX,
+    get_metadata,
+};
 
-| 文件 | 状态 | 说明 |
+fn read_strategy_tag() {
+    let cert = CertificateSummary {
+        schema_version: CERTIFICATE_SCHEMA_VERSION_MAX,
+        backend: "z3",
+        backend_version: "4.13",
+        obligation_hash: "sha256:goal-2",
+        verum_version: "0.1.0",
+        created_at: "2025-01-15T12:00:00Z",
+        metadata: [("strategy", "reliable"), ("timeout_ms", "15000")],
+    };
+    assert_eq(get_metadata(cert, "strategy"), Maybe.Some("reliable"));
+}
+```
+
+---
+
+## 操作一致性（`core.verify.coherence`） {#operational-coherence-core-verify-coherence}
+
+`core.verify.coherence` 定义了 **AC/OC 操作一致性**的标准库见证接口——用于在 `@verify(coherent)` 策略下检查阐述证书（$\alpha$-cert，经由 `core.action.articulation.Articulation`）与实施证书（$\varepsilon$-cert，经由 `core.action.enactments.Enactment`）之间的对应关系。
+
+```verum
+@derive(Clone)
+public type RoundTripWitness is
+    | Identity
+    | Explicit { alpha_tag: Text, epsilon_tag: Text };
+
+public type CoherenceVerdict is
+    | Decidable
+    | SemiDecidable { public bound: Text }
+    | Undecidable { public reason: Text };
+
+public type CoherenceCert is protocol {
+    fn theorem_identifier(&self) -> Text;
+    fn articulation_witness(&self) -> &Articulation;
+    fn enactment_witness(&self) -> &Enactment;
+    pure fn round_trip_witness(&self) -> Maybe<RoundTripWitness>;
+    pure fn is_round_trip_id(&self) -> Bool {
+        self.round_trip_witness() is Maybe.Some(_)
+    }
+    pure fn verdict(&self) -> CoherenceVerdict;
+};
+```
+
+### 函数与参考实例 {#functions-and-reference-instance}
+
+| 符号 | 签名 / 职责 |
+|---|---|
+| `coherence_verdict_is_decidable` | `pure fn(v: CoherenceVerdict) -> Bool` —— 仅对 `CoherenceVerdict.Decidable` 返回 `true` |
+| `coherence_verdict_tag` | `pure fn(v: CoherenceVerdict) -> Text` —— 返回 `"Decidable"`、`"SemiDecidable"` 或 `"Undecidable"` |
+| `verify_alpha_epsilon_correspondence` | `pure fn<C: CoherenceCert>(cert: &C) -> CoherenceVerdict` —— 读取证书的可判定性裁决 |
+| `cert_is_production_ready` | `pure fn<C: CoherenceCert>(cert: &C) -> Bool` —— 当且仅当 `cert.is_round_trip_id()` 且 `coherence_verdict_is_decidable(cert.verdict())` 时返回 `true` |
+| `IdentityCoherenceCert` | `CoherenceCert` 的具体 `@derive(Clone)` 实现，适用于 $\alpha$-cert 与 $\varepsilon$-cert 重合的平凡一致定理（`round_trip_witness` 返回 `Maybe.Some(RoundTripWitness.Identity)`，`verdict` 返回 `CoherenceVerdict.Decidable`） |
+| `identity_coherence_cert` | `fn(theorem_identifier: Text, articulation: Articulation, enactment: Enactment) -> IdentityCoherenceCert` |
+
+`CoherenceVerdict` 实现了 `PartialEq`、`Eq`、`Display`（输出 `"decidable"`、`"semi-decidable (<bound>)"`、`"undecidable: <reason>"`）与 `Debug`。
+
+```verum
+mount core.verify.coherence.{
+    CoherenceCert,
+    coherence_verdict_is_decidable, coherence_verdict_tag,
+    verify_alpha_epsilon_correspondence, cert_is_production_ready,
+};
+
+fn check_coherence<C: CoherenceCert>(cert: &C) -> Bool {
+    let verdict = verify_alpha_epsilon_correspondence(cert);
+    let tag = coherence_verdict_tag(verdict);
+    if !coherence_verdict_is_decidable(verdict) {
+        print(f"{cert.theorem_identifier()} requires review: {tag}");
+        return false;
+    }
+    cert_is_production_ready(cert)
+}
+```
+
+---
+
+## 元理论与健全性认证接口 {#meta-theoretic-and-soundness-attestation-surface}
+
+以下五个模块**不**从 `core.verify` 根目录通配导出。在编写审计遍历器、元理论检查工具或引用内核消除边界的证明语料库时，请通过限定路径挂载它们。
+
+### 内核规则健全性清单（`core.verify.kernel_soundness`） {#kernel-rule-soundness-inventory-core-verify-kernelsoundness}
+
+`core.verify.kernel_soundness` 镜像了与 `crates/verum_kernel/` 共享的 38 个规则标识符（`KERNEL_RULE_COUNT = 38`），跨越七个 `RuleCategory` 片段（`CatStructural`、`CatCubical`、`CatRefinement`、`CatQuotient`、`CatInductive`、`CatSmtAxiom`、`CatDiakrisis`）。
+
+```verum
+public type LemmaStatus is
+    | Proved
+    | Unsupported { public reason: Text }
+    | ModelUnavailable { public reason: Text }
+    | Admitted { public reason: Text }
+    | UnverifiedFrameworkReference {
+        public lemma_path: Text,
+        public framework: Text,
+        public citation: Text,
+    };
+```
+
+#### 如实的逐规则分类 {#honest-per-rule-classification}
+
+该清单有意区分抽象模式分类、缺失的模型判定、可执行拒绝以及外部框架引用：
+
+| 分类 | 数量 | 规则 | 含义 |
+|---|---:|---|---|
+| `Proved` | 21 | `KVar`、`KUniv`、`KQuotElim`、`KUniverseAscent`、`KRefine`、`KEpsilonOf`、`KAlphaOf`、`KModalBigAnd`、`KModalBox`、`KModalDiamond`、`KShape`、`KFlat`、`KSharp`、`KPathTyForm`、`KPathOverForm`、`KTransp`、`KReflIntro`、`KRefineErase`、`KRefineIntro`、`KQuotForm`、`KQuotIntro` | 在**抽象规则模式**中归类为已证明；仍需对应性证明将可执行检查器的判定与该模型绑定起来 |
+| `ModelUnavailable` | 5 | `KRefineOmega`、`KInductive`、`KPos`、`KElim`、`KFwAx` | 可执行内核检查，其判定（模态深度不等式、声明注册表、严格正性、分支定型、权威公理查找）无法在抽象导出中表达 |
+| `Unsupported` | 5 | `KHComp`、`KGlue`、`KSmt`、`KEpsMu`、`KRoundTrip` | 被可执行内核显式**拒绝**（不同于直接采纳的假设） |
+| `UnverifiedFrameworkReference` | 7 | `KPiForm`、`KLamIntro`、`KAppElim`、`KSigmaForm`、`KPairIntro`、`KFstElim`、`KSndElim` | 保留路由至 `core.verify.kernel_v0.lemmas.*` 的未验证上游 `mathlib4` 或 `zfc` 引用 |
+| `Admitted` | 0 | （无） | 清单中存在零项显式假设采纳 |
+
+#### 公开 API {#public-api}
+
+| 模块 / 重导出 | 符号 |
+|---|---|
+| `core.verify.kernel_soundness.model` | `UniverseLevel`（`Concrete`、`Variable`、`Succ`、`Max`、`Prop`）、`universe_is_prop`、`universe_concrete_level`、`FrameworkId`、`SmtCertificateRef`、`CoreTerm` |
+| `core.verify.kernel_soundness.judgment` | `Context`（`new`、`bind`）、`context_lookup`、`context_length`、`Judgment`、`SideCondition`、`Derivation`、`KernelRule`、`kernel_rule_name`、`KERNEL_RULE_COUNT` |
+| `core.verify.kernel_soundness.rules` | `RuleCategory`、`rule_category(r: KernelRule) -> RuleCategory` |
+| `core.verify.kernel_soundness.theorems` | `LemmaStatus`、`lemma_status`、`lemma_is_proved`、`lemma_admit_reason`、`lemma_unsupported_reason`、`lemma_framework_reference`、`lemma_model_unavailable_reason`、`lemma_name` |
+| `core.verify.kernel_soundness.theorem` | `Tuple2<A, B>`、`CorpusRow`、`corpus_row`、`corpus_rows`、`proved_rule_count`、`admitted_rule_count`、`admitted_lemma_iou_list`、`unverified_framework_rule_count`、`unsupported_rule_count`、`unsupported_lemma_list`、`model_unavailable_rule_count`、`corpus_has_only_structural_lemmas`、`corpus_admit_count` |
+
+### 自举 CoC 模型（`core.verify.kernel_v0`） {#bootstrap-coc-model-core-verify-kernelv0}
+
+`core.verify.kernel_v0` 定义了一个极简的 5 构造器 de Bruijn 构造演算（CoC）项语言与 10 规则推导模型：
+
+- **`CoreTerm`**：`Var { index }`、`Universe { level }`、`Pi { domain, body }`、`Lam { domain, body }`、`App { function, argument }`，配有构造器 `variable`、`universe`、`type_universe`、`product`、`abstraction`、`application`，以及 `same_term`、`substitute`、`is_strictly_positive` 和 `occurs_in`。
+- **`Context` 与 `Judgment`**：de Bruijn 类型栈（`empty`、`depth`、`extend_context`）与定型判定 `Judgment { context, term, expected }`。
+- **`Derivation` 与 `DefinitionalEquality`**：10 分支 `Derivation`（`Var`、`Univ`、`FwAx`、`Pos`、`PiForm`、`LamIntro`、`AppElim`、`BetaConv`、`EtaConv`、`Sub`）、`DefinitionalEquality`（`Refl`、`Beta`、`Eta`、`Trans`）、`term_of`、`type_of`，以及 `core.verify.kernel_v0.rules.*` 下的规则构造器。
+- **审计名册（`soundness_roster()`）**：返回 10 条带有 `LemmaStatus.{Proved, Admitted, DischargedByFramework}` 的 `RuleSoundnessRecord` 记录——4 条规则（`T-Var`、`T-Univ`、`T-FwAx`、`T-Pos`）标记为 `Proved`，其余 6 条规则（`T-Pi-Form`、`T-Lam-Intro`、`T-App-Elim`、`T-Beta`、`T-Eta`、`T-Sub`）指向 `core.verify.kernel_v0.lemmas` 中的五条 `@framework` 引理声明（`subst_preserves_typing`、`cartesian_closure_for_pi`、`church_rosser_confluence`、`function_extensionality`、`cumulative_universe_inclusion`）。
+
+:::warning{title="自举模型与生产级原生内核的区别"}
+`core.verify.kernel_v0` 是 Verum 侧的自举模型，**不同于 `crates/verum_kernel/` 中的生产级原生检查器**。`core.verify.kernel_v0.lemmas/` 中的五条声明属于引用外部文献（`mathlib4` / `zfc`）的 `@framework` 公理，而非独立的机器检查 Verum 证明。切勿将 `kernel_v0` 视为可执行检查器的独立健全性证明。
+:::
+
+### 健全性认证模块（`@kernel_discharge` 公理） {#soundness-attestation-modules-kerneldischarge-axioms}
+
+三个专门的子模块声明了配对有 `@framework(...)` 引文的 `@kernel_discharge(...)` 公理，使证明语料库与审计子命令能够显式引用元理论和编译器边界：
+
+| 模块 | 声明的 `@kernel_discharge` 公理 | 范围与信任说明 |
 |---|---|---|
-| `mod.vr` | **undocumented** | 重导出 —— 尚无一致性测试套件 |
-| `level.vr` | **regression-only** | 级别感知谓词 —— [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) |
-| `attempt.vr` | **undocumented** | `attempt_verify` 已稳定；重试辅助函数待定 —— 尚无一致性测试套件 |
-| `certificate.vr` | **undocumented** | 完整的保存/加载 + 内容寻址 —— 尚无一致性测试套件 |
-| `coherence.vr` | **unverified** | 重叠与孤儿检查 —— [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) |
-| `kernel_v0/` | **unverified** | 带有不透明推导的自举规则模型 —— [core-tests/verify/kernel_v0](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0) |
-| `kernel_soundness/` | **unverified** | 元定理注册表（全部健全性证明均已注册）—— [core-tests/verify/kernel_soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness) |
-| `codegen_soundness/` | **undocumented** | 元定理注册表 —— 尚无一致性测试套件 |
-| `separation_soundness/` | **undocumented** | 元定理注册表 —— 尚无一致性测试套件 |
-| `kernel_self_soundness/` | **undocumented** | 自健全性证明 —— 尚无一致性测试套件 |
-| `proof_term_examples/` | **undocumented** | 规范语料库 —— 尚无一致性测试套件 |
+| `core.verify.kernel_self_soundness` (`predicative_reflection`) | `kernel_reflection_tower_base`、`kernel_reflection_tower_stable`、`kernel_reflection_tower_omega_bounded`、`kernel_reflection_tower_absolute_boundary` | 记录 `ZFC + 2-inacc` 下的元理论反射塔边界（显式承认哥德尔不完备性，而非宣称内部自洽性） |
+| `core.verify.codegen_soundness` | `kernel_vbc_lowering_preserves_semantics`、`kernel_ssa_construction_preserves_semantics`、`kernel_register_allocation_preserves_semantics`、`kernel_linear_scan_regalloc_preserves_semantics`、`kernel_llvm_emission_preserves_semantics`、`kernel_machine_code_emission_preserves_semantics` | 镜像 `verum audit --codegen-attestation` 追踪的六趟编译器流水线；目前以已发表的模拟图引文采纳，尚未机械化为 Verum 模拟证明 |
+| `core.verify.separation_soundness` | `kernel_separation_logic_alignment_is_sound` | 认证 `core.logic.separation`（`HeapPredicate`、`HoareTriple`、`Capability`）与 `crates/verum_kernel/` 之间的结构对齐 |
 
-## 编译器侧参考 {#compiler-side-reference}
+---
 
-`core.verify` 在编译器验证流水线之上暴露了符合人体工程学的类型与宏。流水线本身实现于以下模块：
+## 一致性状态 {#conformance-status}
 
-  * `crates/verum_smt/` —— 与求解器无关的形式化验证调度
-  * `crates/verum_kernel/` —— 用于证明回放的最小可信内核
-  * `crates/verum_verification/` —— 验证条件 (VC) 生成与可信内核编排
-  * `crates/verum_compiler/src/phases/verification_phase.rs` —— 编译流水线集成
+| 子模块 | 状态 | 一致性测试套件与备注 |
+|---|---|---|
+| `core.verify`（`mod.vr`） | **undocumented** | 伞状重导出 |
+| `core.verify.level` | **regression-only** | [core-tests/verify/level](https://github.com/verum-lang/verum/tree/main/core-tests/verify/level) — 12 个级别、解析、序数投影、能力谓词 |
+| `core.verify.attempt` | **undocumented** | 策略分派（`evaluate_attempt`）与结果谓词 |
+| `core.verify.certificate` | **undocumented** | `CertificateSummary`、`validate_schema`、元数据查找 |
+| `core.verify.coherence` | **unverified** | [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) — α/ε 一致性协议与 `IdentityCoherenceCert` |
+| `core.verify.kernel_soundness` | **unverified** | [core-tests/verify/kernel_soundness/judgment](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness/judgment) — 38 规则抽象模式清单 |
+| `core.verify.kernel_v0` | **unverified** | [core-tests/verify/kernel_v0/soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0/soundness) — 自举 CoC 模型与审计名册 |
+| `core.verify.kernel_self_soundness` | **undocumented** | 反射塔 `@kernel_discharge` 公理 |
+| `core.verify.codegen_soundness` | **undocumented** | 代码生成趟模拟 `@kernel_discharge` 公理 |
+| `core.verify.separation_soundness` | **undocumented** | 分离逻辑对齐 `@kernel_discharge` 公理 |
 
-完整规范参见 `docs/verification/`；`core.verify` 是该流水线在运行时与标准库中可见的投影接口。
+## 编译器侧实现 {#compiler-side-implementation}
+
+支撑这些声明的编译器验证流水线位于：
+
+- `crates/verum_smt/` —— 求解器无关的形式化验证分派
+- `crates/verum_kernel/` —— 可信证明检查器与证书验证
+- `crates/verum_verification/` —— 验证条件生成与级别投影
+- `crates/verum_compiler/src/phases/verification_phase.rs` —— 编译器流水线集成
+
+## 另请参阅 {#see-also}
+
+- **[验证 → 渐进式验证](/zh/docs/verification/gradual-verification)** —— `@verify(...)` 级别如何驱动编译。
+- **[验证 → 一致性](/zh/docs/verification/coherence)** —— 操作层面 α/ε 一致性语义。
+- **[验证 → 可信内核](/zh/docs/verification/trusted-kernel)** —— 原生证明检查器架构。
+- **[验证 → 内核 v0](/zh/docs/verification/kernel-v0)** —— 自举 CoC 规范。
+- **[验证 → 代码生成认证](/zh/docs/verification/codegen-attestation)** —— 编译器趟模拟认证。
+- **[验证 → 反射塔](/zh/docs/verification/reflection-tower)** —— 直谓反射边界。
+- **[标准库 → proof](/zh/docs/stdlib/proof)** —— 证明包、精化反射、契约、策略与内核桥接。
+- **[标准库 → logic](/zh/docs/stdlib/logic)** —— Kripke 模态、线性与分离逻辑代数。

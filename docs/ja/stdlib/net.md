@@ -1,101 +1,431 @@
 ---
 sidebar_position: 1
-title: "net — ネットワーキング"
-description: "Verum のネットワーキングおよびプラットフォームランタイムインターフェースを通じた TCP、UDP、HTTP、TLS、および DNS。"
+title: net
+description: "TCP、UDP、Unix ドメインソケット、DNS、HTTP/1.1、HTTP/2、HTTP/3、QUIC、TLS 1.3、WebSocket、および RFC ネットワーキングヘルパー。"
 status: partial
+status_detail: "アンブレラ再エクスポート、URL、CIDR、HTTP キャッシュ、HTTP レンジ、および URI テンプレートモジュールはインタプリタで検証済みです。TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket スイートは、完全なクロスティアおよび実ソケットテストハーネスの整備待ちのため partial または regression-only カバレッジとなっています。"
 locale: "ja"
 canonicalId: "stdlib/net"
-canonicalSha256: "d2f3f6856b9d6413"
+canonicalSha256: "e7db8f8155d7621b"
 slug: "/ja/docs/stdlib/net"
 ---
 
 # `core.net` — ネットワーキング {#core-net-networking}
 
-ネットワーク API は Verum のシステムインターフェースを使用します。ホストインタプリタのハンドラは Rust の `std::net` および libc を使用できますが、生成される AOT ネットワーキングコードは厳格な libc 非依存ターゲット境界に従わなければなりません。どちらのパスも同じ API セマンティクスを実装する必要があります。[ホストおよび AOT 依存関係要件](/ja/docs/architecture/no-libc-architecture)を参照してください。
+`core.net` は Verum のドメインネットワーキングサブシステムです（`core/rings.toml` では **Ring 5 — domain**、純粋なアドレス値 `core.net.addr` は **Ring 1 — platform**、URL 値 `core.net.url` は **Ring 2 — data** に配置されています）。同期および非同期のトランスポートソケット、純粋 Verum 製 DNS リゾルバ、純粋 Verum 製 TLS 1.3 / QUIC / HTTP/2 / HTTP/3 プロトコルスタック、HTTP/1.1 クライアント、WebSocket フレーミング、記述子受け渡し付き Unix ドメインソケット、および RFC ユーティリティパーサーを提供します。
 
-`core.net.url.Url.parse` は URL をその構成要素へパースします。`host()` メソッドは authority からホストを返します。`https://user@example.org:443/path` のような URL に対して、返されるホストは `example.org` です。authority を持たない URL は `None` を返します。汎用 URL 型には `core.net` から `Url` を、HTTP クライアントの URL 型には `HttpUrl` をマウントしてください。
+ネットワーク API は Verum の V-LLSI システムインターフェースを直接ターゲットとしています。ホストインタプリタのハンドラはホストプラットフォームランタイム経由で委譲できますが、生成される AOT ネットワーキングコードは厳格な libc 非依存ターゲット境界（Linux および FreeBSD では直接システムコール、macOS では `libSystem.B.dylib`、Windows では `kernel32.dll`/`ntdll.dll`/Winsock システム ABI）に従わなければなりません。どちらのパスも同じ API セマンティクスを実装します。[ホストおよび AOT 依存関係要件](/ja/docs/architecture/no-libc-architecture)を参照してください。
 
-パースされた URL は、`scheme()` を通じて小文字のスキームを、`port()` を通じて明示的な数値ポートも公開します。URL でポートが省略されている場合、ポートは `None` になります。
+## サブモジュール一覧 {#submodule-directory}
 
-`core.net.http.HttpClient` を実装する HTTP トランスポートは、`request.into_parts()` によってリクエストを消費できます。返されるタプルには、メソッド、URL、HTTP バージョン、ヘッダー、およびオプションの所有権付きボディが含まれます。`None` と明示的に指定された空ボディは引き続き区別可能です。
+共通の型は `core.net` から直接マウントするか、以下の専用サブモジュールからマウントしてください。
 
-`core.net.http.Cookie` をクローンすると、そのオプションの `SameSite` ポリシーが保持されます。ポリシーを持たないクッキーは `to_set_cookie_header()` から属性を省略します。明示的な `SameSite.None` は `SameSite=None` を生成します。`SameSite.Lax` と `SameSite.Strict` はそれぞれに対応するヘッダー値を保持します。
+| モジュール | マウントパス | 役割 | 適合性 |
+| --- | --- | --- | --- |
+| アンブレラ | `core.net` / `core.net.prelude` | 主要なアドレス、ソケット、DNS、HTTP、および TLS 型の再エクスポート | **stable** — [core-tests/net/mod](https://github.com/verum-lang/verum/tree/main/core-tests/net/mod) |
+| アドレス | `core.net.addr` | `IpAddr`, `Ipv4Addr`, `Ipv6Addr`, `SocketAddr`, `SocketAddrV4`, `SocketAddrV6`, `AddrParseError`（Ring 1） | **partial** — [core-tests/net/addr](https://github.com/verum-lang/verum/tree/main/core-tests/net/addr) |
+| 名前解決 | `core.net.resolve` | 数値リテラルと DNS ホスト名を橋渡しする `ToSocketAddrs` プロトコル | **unverified** — [core-tests/net/resolve](https://github.com/verum-lang/verum/tree/main/core-tests/net/resolve) |
+| TCP | `core.net.tcp` | `TcpStream`, `TcpListener`, `Incoming`, `Shutdown`（同期 + 非同期） | **regression-only** — [core-tests/net/tcp](https://github.com/verum-lang/verum/tree/main/core-tests/net/tcp) |
+| UDP | `core.net.udp` | `UdpSocket` データグラム、マルチキャスト、トラフィッククラスオプション（同期 + 非同期） | **regression-only** — [core-tests/net/udp](https://github.com/verum-lang/verum/tree/main/core-tests/net/udp) |
+| Unix ソケット | `core.net.unix` | `UnixStream`, `UnixListener`, `PeerCred`, `ShutdownKind`, `SCM_RIGHTS` 記述子受け渡し | **partial** — [core-tests/net/unix](https://github.com/verum-lang/verum/tree/main/core-tests/net/unix) |
+| DNS | `core.net.dns` | RFC 1035 ワイヤリゾルバ（`Resolver`, `lookup_host`, `lookup_addr`, `DnsRecord`, `DnsError`） | **partial** — [core-tests/net/dns](https://github.com/verum-lang/verum/tree/main/core-tests/net/dns) |
+| URL | `core.net.url` | 汎用 RFC 3986 `Url`, `UrlError`, `percent_encode`, `percent_decode`（Ring 2） | **stable** — [core-tests/net/url](https://github.com/verum-lang/verum/tree/main/core-tests/net/url) |
+| HTTP 型 | `core.net.http` | `Method`, `StatusCode`, `Version`, `Headers`, `Request`, `Response`, `Cookie`, `HttpUrl`, `HttpClient`, `HttpHandler` | **partial** — [core-tests/net/http](https://github.com/verum-lang/verum/tree/main/core-tests/net/http) |
+| HTTP/1.1 クライアント | `core.net.http1_client` | TCP および TLS 1.3 上で `HttpClient` を実装する `Http1Client` | **unverified** |
+| HTTP/1.1 パーサー | `core.net.http_parser` | ゼロコピー増分 `HttpParser`, `HeaderView`, `ChunkedDecoder` | **unverified** — [core-tests/net/http_parser](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_parser) |
+| TLS トランスポート | `core.net.tls` | 純粋 Verum TLS 1.3 上の `TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` | **partial** — [core-tests/net/tls](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls) |
+| TLS 1.3 エンジン | [`core.net.tls13`](/ja/docs/stdlib/net/tls/) | 純粋 Verum RFC 8446 レコード層、鍵スケジュール、ハンドシェイク状態機械 | **partial** — [core-tests/net/tls13](https://github.com/verum-lang/verum/tree/main/core-tests/net/tls13) |
+| WebSocket | `core.net.websocket` | RFC 6455 `WsFrame`, `WsOpcode`, `CloseCode`, `encode`/`decode`, ハンドシェイク鍵導出 | **partial** — [core-tests/net/websocket](https://github.com/verum-lang/verum/tree/main/core-tests/net/websocket) |
+| HTTP/2 | [`core.net.http2`](/ja/docs/stdlib/http2) | RFC 7540 / 9113 フレーム、HPACK（RFC 7541）、ストリーム FSM、設定 | **regression-only** — [core-tests/net/http2](https://github.com/verum-lang/verum/tree/main/core-tests/net/http2) |
+| QUIC | [`core.net.quic`](/ja/docs/stdlib/net/quic/) | 純粋 Verum QUIC v1 トランスポート（RFC 9000 / 9001 / 9002） | **regression-only** — [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| HTTP/3 | [`core.net.http3`](/ja/docs/stdlib/net/http3/) / `core.net.h3` | QUIC 上の純粋 Verum HTTP/3（RFC 9114）および QPACK（RFC 9204） | **partial** — [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
+| リバースプロキシ | [`core.net.proxy`](/ja/docs/stdlib/proxy) | `UpstreamPool`, `LbPool`, `ActiveHealthChecker`, `CircuitBreakerLayer`, `RetryLayer`, `RateLimiter` | **regression-only** — [core-tests/net/proxy](https://github.com/verum-lang/verum/tree/main/core-tests/net/proxy) |
+| Weft サーバー | [`core.net.weft`](/ja/docs/stdlib/net/weft/overview) | 型付き HTTP サーバーフレームワーク、ミドルウェア、ルーティング、バックプレッシャー、SPIFFE | **regression-only** — [core-tests/net/weft](https://github.com/verum-lang/verum/tree/main/core-tests/net/weft) |
+| シャットダウン & FD | `core.net.shutdown` | `GracefulShutdown`, `ConnectionGuard`, `listen_fds`, ソケットアクティベーションヘルパー | **regression-only** — [core-tests/net/shutdown](https://github.com/verum-lang/verum/tree/main/core-tests/net/shutdown) |
+| CIDR ブロック | `core.net.cidr` | `Cidr`, `CidrSet` IPv4/IPv6 プレフィックス解析、包含判定、正規化 | **stable** — [core-tests/net/cidr](https://github.com/verum-lang/verum/tree/main/core-tests/net/cidr) |
+| HTTP キャッシュ | `core.net.http_cache` | RFC 9111 `CacheControl`, `current_age`, `freshness_lifetime_sec`, `decide` | **stable** — [core-tests/net/http_cache](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_cache) |
+| HTTP レンジ | `core.net.http_range` | RFC 9110 `parse_range_header`, `resolve_and_merge`, `encode_content_range` | **stable** — [core-tests/net/http_range](https://github.com/verum-lang/verum/tree/main/core-tests/net/http_range) |
+| コンテンツネゴシエーション | `core.net.content_negotiation` | `parse_accept`, `parse_accept_encoding`, `select_best_media`, `select_best_coding` | **unverified** — [core-tests/net/content_negotiation](https://github.com/verum-lang/verum/tree/main/core-tests/net/content_negotiation) |
+| Link ヘッダ | `core.net.link_header` | RFC 8288 `LinkEntry`, `parse`, `find_rel`, `format_link_header` | **partial** — [core-tests/net/link_header](https://github.com/verum-lang/verum/tree/main/core-tests/net/link_header) |
+| URI テンプレート | `core.net.uri_template` | RFC 6570 `UriTemplate.parse`, `expand`, `TemplateValue` | **stable** — [core-tests/net/uri_template](https://github.com/verum-lang/verum/tree/main/core-tests/net/uri_template) |
+| IPv6 正規化 | `core.net.ipv6_canonical` | RFC 5952 `format_ipv6`, `canonicalize`, `equal_addresses` | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |
 
-## DNS レコード {#dns-records}
+## 適切なレイヤーの選択 {#choosing-the-right-layer}
 
-`core.net.dns.DnsRecord.record_type()` は、`A`、`AAAA`、`MX` などのレコードのニーモニックを含む所有権付き `Text` を返します。そのラベルはレコードがスコープを抜けた後も利用可能です。
+- **生のバイトストリームやデータグラム**：`core.net.tcp`（`TcpStream`/`TcpListener`）、`core.net.udp`（`UdpSocket`）、または `core.net.unix`（`UnixStream`/`UnixListener`）を使用してください。
+- **暗号化された TCP トランスポート**：`TcpStream` を `core.net.tls`（`TlsStream`、`TlsConnector`、`TlsAcceptor`）でラップしてください。
+- **HTTP クライアントリクエスト**：HTTP/1.1 には `core.net.http1_client.Http1Client` を、QUIC 上の HTTP/3 には `core.net.http3.Http3Client` を使用してください。
+- **HTTP サーバーおよびリバースプロキシ**：[`core.net.weft`](/ja/docs/stdlib/net/weft/overview) 上にハンドラとルータを構築し、[`core.net.proxy`](/ja/docs/stdlib/proxy) からレジリエンスレイヤーを組み合わせてください。
+- **ワイヤプロトコルエンジン**：カスタムプロトコルドライバを実装する際は `core.net.http2`、`core.net.quic`、`core.net.h3`、`core.net.tls13`、または `core.net.websocket` を直接使用してください。
 
-## TCP 接続タイムアウト {#tcp-connection-timeout}
+## アドレスと URL（`addr`、`resolve`、`url`） {#addresses-and-urls-addr-resolve-url}
 
-`core.net.tcp.TcpStream.connect_timeout(address, timeout_ms)` は、`ToSocketAddrs` エンドポイントとミリ秒単位の正のタイムアウトを受け取ります。接続候補は単一の単調増加時間バジェットを共有します。同期的な名前解決もこのバジェットを消費するため、デッドライン後に返ることがあります。呼び出しが成功すると、標準の `Read` および `Write` プロトコルをサポートするブロッキングストリームが返されます。
+`core.net.addr` は DNS に依存せず Ring 1 に位置するため、下位レイヤー（システムソケットのマーシャリング、X.509 SAN マッチング）がネットワーキング I/O を引き込むことなく IP 値を構築・検査できます。`ToSocketAddrs` を介したホスト名解決は別途 `core.net.resolve` に配置されています。
 
-`SocketAddr` に対して `with_port(port)` を呼び出しても、IP アドレス、IPv6 フロー情報、およびインターフェーススコープは保持されます。ポートの範囲は 0 から 65535 です。新しいソケットをバインドする際に利用可能なポートを要求するには、`address.with_port(0)` を使用してください。
+```verum
+mount core.net.addr.{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, AddrParseError};
+mount core.net.url.{Url, UrlError};
 
-## ソケットのタイムアウトとトラフィッククラス {#socket-timeouts-and-traffic-class}
+fn inspect_endpoints() -> Result<(), AddrParseError> {
+    let v4 = Ipv4Addr.parse(&"192.168.1.10")?;
+    assert(v4.is_private());
+    assert(!v4.is_loopback());
 
-TCP ストリームおよび UDP ソケットでは、`set_read_timeout` と `set_write_timeout` が一度に片方向ずつ作用します。そのタイムアウトを解除するには `Maybe.None` を渡してください。Windows では、タイムアウトは符号なし 32 ビットミリ秒値に収まる必要があります。
+    let v6 = Ipv6Addr.parse(&"fe80::1")?;
+    assert(v6.is_link_local());
 
-UDP では、`set_ip_tos` と `set_ipv6_tclass` が送信時のトラフィッククラスを要求します。対応する `set_ip_recvtos` および `set_ipv6_recvtclass` 呼び出しは、受信データグラムの補助データを要求します。各戻り値を必ず検査してください。ソケットプロバイダがオプションを拒否する場合があります。要求が成功しただけでは、ピアが実際に受け取ったトラフィッククラスまでは確定できません。
+    let ip = IpAddr.V4(v4);
+    assert(ip.is_ipv4());
 
-## ソケットの所有権 {#socket-ownership}
+    // OS にエフェメラルポートを選ばせるためにポート 0 をバインドする。with_port は
+    // IPv6 SocketAddr に適用された場合に IPv6 flowinfo と scope_id を保持する。
+    let bound = SocketAddr.new_v4(Ipv4Addr.localhost(), 8080).with_port(0);
+    assert_eq(bound.port(), 0);
+    Result.Ok(())
+}
 
-`TcpStream` または `UdpSocket` は自身のソケットハンドルを所有します。Linux および macOS では、`try_clone()` が同じエンドポイントへの 2 つ目のハンドルを返します。各ハンドルは独立してクローズされるため、元のハンドルがスコープを抜けた後でも複製側で送受信できます。Windows では、どちらのメソッドも種別 `Unsupported` の I/O エラーを返します。
+fn inspect_url() -> Result<(), UrlError> {
+    let url = Url.parse(&"https://user@example.org:443/v1/items?limit=10")?;
+    assert_eq(*url.scheme(), "https");
+    assert_eq(url.port(), Maybe.Some(443));
+    if let Maybe.Some(host) = url.host() {
+        assert_eq(*host, "example.org");
+    }
+    Result.Ok(())
+}
+```
 
-`TcpListener` と `UnixListener` はアフィン型です。リスナーをムーブすると所有権が移転します。所有者がドロップされるとディスクリプタはクローズされます。`as_raw_fd()` が返す値は借用されたものです。別の所有者に独立してクローズ可能なハンドルを渡す前に複製してください。
+`core.net.url.Url.parse` は authority を持たない URL に対して `host()` から `Maybe.None` を返し、`scheme()` を通じて小文字のスキームを公開し、URL が明示的なポートを省略している場合は `port()` から `Maybe.None` を返します。汎用 RFC 3986 URL 型には `core.net` から `Url` を、HTTP クライアントの URL 型には `HttpUrl` をマウントしてください。
 
-## 継承されたリスナー {#inherited-listeners}
+## TCP（`core.net.tcp`） {#tcp-core-net-tcp}
 
-Linux および macOS では、ディスクリプタを再利用したりスレッドを起動したりする前の起動時に `core.net.shutdown.listen_fds()` を呼び出してください。この関数は `LISTEN_PID` を現在のプロセスと照合し、正の 10 進数 `LISTEN_FDS` を読み取ります。スーパーバイザが `LISTEN_PIDFDID` を供給する場合、プロセスは自身の Linux pidfd アイデンティティも検証できなければなりません。呼び出しが成功すると、3 番から始まる通知されたすべてのディスクリプタに対して close-on-exec が有効化されます。後続のディスクリプタでエラーが発生した場合、それより前のディスクリプタが close-on-exec としてマークされたままになることがあります。
+`TcpListener` と `TcpStream` はアフィン型です。ハンドルをムーブすると所有権が移転し、所有者をドロップするとファイル記述子が閉じられます。
 
-`listen_fd(index)` は 0 始まりの位置を参照します。いずれかのディスクリプタをクローズする前にすべての位置を取得してください。環境変数は保持され、繰り返し参照しても同じディスクリプタ番号が返されます。
+```verum
+mount core.net.tcp.{TcpListener, TcpStream, Shutdown};
+mount core.io.protocols.{Read, Write};
+mount core.io.{IoError};
 
-ディスクリプタを排他的に所有しており、並行するクローズや置き換えを防げる場合にのみ、`unsafe` ブロック内で `core.net.shutdown.tcp_listener_from_raw_fd(fd)` または `core.net.shutdown.unix_listener_from_raw_fd(fd)` を使用してください。この関数はソケットファミリ、ストリーム種別、リスニング状態を検査し、close-on-exec を有効化します。成功時は返されたリスナーのみを使用してください。`Err(IoError)` の場合、ディスクリプタの所有権は依然として呼び出し元にあります。Unix リスナーのアドレスは UTF-8 として表現可能でなければなりません。その他のプラットフォームでは、これらの関数は未サポート操作エラーを返します。
+fn echo_once() -> Result<(), IoError> {
+    let listener = TcpListener.bind("127.0.0.1:0")?;
+    let local = listener.local_addr()?;
 
-## Unix ドメインストリーム {#unix-domain-streams}
+    // すべての候補エンドポイント間で共有される単調増加デッドライン付きで接続する。
+    let mut client = TcpStream.connect_timeout(local, 2_000)?;
+    client.set_nodelay(true)?;
+    client.set_read_timeout(Maybe.Some(1_000))?;
+    client.set_write_timeout(Maybe.Some(1_000))?;
 
-Linux および macOS では、`core.net.unix.UnixListener.bind(&path)` がローカルストリームリスナーを作成します。クライアントは `UnixStream.connect(&path)` を使用します。`listener.accept()` と `listener.accept_async().await` はいずれも、ピアストリームとそのオプションのパス名を返します。同じパス名を再利用する必要がある場合は、リスナーをクローズした後にファイルシステムソケットのパス名を削除してください。
+    let (mut server_conn, _peer) = listener.accept()?;
+    let _ = client.write(b"ping")?;
+    client.shutdown(Shutdown.Write)?;
 
-`UnixStream.read_async(&mut bytes).await` は、読み取り用に領域を確保した `List<Byte>` へ追記します。結果は追記されたバイト数を表します。ピアが `shutdown(ShutdownKind.Write)` を呼び出した後は、以前に送信されたバイト列が消費された時点で読み取りは 0 を返します。
+    let mut buf: [Byte; 64] = [0; 64];
+    let n = server_conn.read(&mut buf[..])?;
+    assert_eq(n, 4);
+    Result.Ok(())
+}
+```
 
-接続中のピアについてカーネルへ問い合わせるには `stream.peer_cred()` を使用してください。成功した結果には、プロセス ID（`pid: Int32`）、実効ユーザー ID（`uid: UInt32`）、および実効グループ ID（`gid: UInt32`）を持つ `PeerCred` レコードが含まれます。負の PID は不明なプロセスを示します。アイデンティティを検査する際はこの問い合わせ結果を使用してください。アプリケーションコードは任意の数値を持つレコードを構築できてしまうためです。
+### TCP 接続タイムアウトとソケット所有権 {#tcp-connection-timeout-and-socket-ownership}
 
-### ファイルディスクリプタの受け渡し {#passing-file-descriptors}
+- `TcpStream.connect_timeout(address, timeout_ms)` は任意の `ToSocketAddrs` エンドポイントとミリ秒単位の正のタイムアウトを受け取ります。候補接続は単一の単調増加バジェットを共有します。同期的な名前解決もこのバジェットを消費するため、デッドライン後に返ることがあります。呼び出しが成功すると、`Read` および `Write` をサポートするブロッキングストリームが返されます。
+- `TcpStream.connect_async(address)` および `TcpListener.accept_async()` / `incoming_async()` はノンブロッキング非同期サーフェスを公開します。`TcpStream.read_async(&mut bytes)` と `write_all_bytes(&bytes)` は `List<Byte>` および `&[Byte]` で動作します。
+- `set_read_timeout` と `set_write_timeout` は一度に片方向のみに作用します。そのタイムアウトを解除するには `Maybe.None` を渡してください。Windows ではタイムアウトが符号なし 32 ビットミリ秒値に収まる必要があります。
+- Linux および macOS では、`TcpStream.try_clone()` は同じエンドポイントに対する独立してクローズ可能な 2 つ目のハンドルを返します。Windows では、`try_clone()` は種別 `Unsupported` の `IoError` を返します。
+- `as_raw_fd()` は背後の `FileDesc` を借用します。別のサブシステムに所有権を渡す前に複製してください。
 
-`core/net/unix.vr` の `SCM_RIGHTS` 実装はリトルエンディアン 64 ビット Linux および macOS を対象としています。両メソッドとも `Result<Int, FdPassingError>` を返します。ディスクリプタ型には `core.sys.common.FileDesc` を使用してください。戻り値のカウントは転送されたペイロードのバイト数を示します。空でないバイトスライスを指定してください。1 回の呼び出しで最大 4096 バイトおよび 253 個のディスクリプタを扱えます。
+## UDP（`core.net.udp`） {#udp-core-net-udp}
 
-- `stream.send_fds(buf, fds)` は `&[Byte]` と `&[FileDesc]` を借用します。送信側は所有権を保持します。正のショートライト（部分書き込み）が発生した後は、ディスクリプタを繰り返さずに残りのバイト列を送信してください。
-- `stream.recv_fds(buf, fds)` は `&mut [Byte]` へ書き込み、新しいディスクリプタを `&mut List<FileDesc>` へ追記します。呼び出し元が各新規ディスクリプタの所有権を持ち、厳密に 1 回クローズしなければなりません。ピアがデータのみを送信した場合、リストは変更されません。`Ok(0)` はストリーム終端を示します。
+`UdpSocket` は、コネクションレス（`recv_from`/`send_to`）または接続済み（`connect`/`recv`/`send`）データグラム用のアフィンソケットハンドルであり、マルチキャストおよびトラフィッククラス制御を備えています。
 
-Linux はディスクリプタを割り当てる際に close-on-exec を設定します。macOS では `recv_fds` が受信後にこのフラグを設定します。その間に子プロセスがディスクリプタを継承するのを防ぐため、呼び出しを `fork` および `exec` と直列化してください。
+```verum
+mount core.net.udp.{UdpSocket};
+mount core.net.addr.{Ipv4Addr};
+mount core.io.{IoError};
 
-受信エラーが発生した場合、メソッドは回収できたディスクリプタをすべてクローズし、既存のエントリはそのまま残します。ソケットが関連するバイト列をすでに消費している可能性があります。
+fn udp_roundtrip() -> Result<(), IoError> {
+    let server = UdpSocket.bind("127.0.0.1:0")?;
+    let server_addr = server.local_addr()?;
+    server.set_read_timeout(Maybe.Some(1_000))?;
 
-| `FdPassingError` バリアント | 意味 |
-| --- | --- |
-| `Os(code)` | システムコールがプラットフォームの `errno` で失敗しました。 |
-| `Malformed(message)` | 空のバイトスライスや過多なディスクリプタなど、無効な入力または制御データです。 |
-| `ControlBufferTooSmall { need, have }` | 公開フィールドが必要スペースと利用可能スペースをバイト単位で示します。切り詰め時には `need` が下界となる場合があります。 |
-| `NotImplemented(message)` | このビルドでは対象ターゲット向けのディスクリプタ受け渡しが実装されていません。 |
+    let client = UdpSocket.bind("127.0.0.1:0")?;
+    let _ = client.send_to(b"hello", server_addr)?;
 
-パッケージ版 macOS インタプリタを用いたライブソケット検証ではディスクリプタ転送をカバーしています。Linux での実行およびネイティブバイナリは未検証のままです。
+    let mut buf: [Byte; 1500] = [0; 1500];
+    let (len, src) = server.recv_from(&mut buf[..])?;
+    let _ = server.send_to(&buf[..len], src)?;
+    Result.Ok(())
+}
+```
+
+UDP トラフィック分類のために、`set_ip_tos` と `set_ipv6_tclass` は送信トラフィッククラスを要求し、`set_ip_recvtos` と `set_ipv6_recvtclass` は受信データグラムの補助データを要求します。返された `Result` を必ず検査してください。ソケットプロバイダがオプションを拒否する場合があり、呼び出しの成功だけではピアがどのトラフィッククラスを観測したかを証明できません。マルチキャスト受信側は `join_multicast_v4` / `leave_multicast_v4`、`set_multicast_ttl_v4`、および `set_multicast_loop_v4` でグループメンバシップを設定します。`TcpStream` と同様に、`UdpSocket.try_clone()` は Linux と macOS でハンドルを複製し、Windows では `Unsupported` を返します。
+
+## DNS（`core.net.dns`） {#dns-core-net-dns}
+
+`core.net.dns` は UDP 上で RFC 1035 ワイヤプロトコルを実装しており、切り詰められたレスポンスに対する TCP フォールバックと有界の圧縮ポインタ追跡（`DNS_MAX_POINTER_DEPTH = 16`）を備えています。
+
+```verum
+mount core.net.dns.{lookup_host, Resolver, DnsRecordType, DnsError};
+mount core.net.addr.{Ipv4Addr};
+
+fn query_dns() -> Result<(), DnsError> {
+    let ips = lookup_host(&"example.com")?;
+    for ip in ips.iter() {
+        print(f"Address: {ip}");
+    }
+
+    let resolver = Resolver.new()
+        .nameserver_ip(Ipv4Addr.new(1, 1, 1, 1))
+        .timeout_ms(3_000)
+        .retries(2);
+
+    let entries = resolver.query(&"example.com", DnsRecordType.MX)?;
+    for entry in entries.iter() {
+        // record_type() は所有された Text ニーモニック（"A", "AAAA", "MX", ...）を返す。
+        let kind = entry.record.record_type();
+        print(f"{entry.name} ({kind}, ttl={entry.ttl})");
+    }
+    Result.Ok(())
+}
+```
+
+`DnsRecord.record_type()` はレコードのニーモニック（`A`、`AAAA`、`CNAME`、`NS`、`PTR`、`MX`、`TXT`、`SRV`、`SOA`）を含む所有された `Text` を返すため、レコードがスコープを抜けた後もラベルは有効なまま残ります。非同期エントリーポイントは `lookup_host_async`、`lookup_addr_async`、および `resolve_async` です。
+
+## HTTP 型および HTTP/1.1 クライアント（`http`、`http1_client`） {#http-types-and-http-1-1-client-http-http1client}
+
+`core.net.http` はプロトコル中立の HTTP 型（`Method`、`StatusCode`、`Version`、`Headers`、`Request`、`Response`、`Cookie`、`SameSite`、`HttpUrl`、`ClientConfig`、`HttpPoolConfig`、`HttpClient`、`HttpHandler`）を定義します。`core.net.http1_client.Http1Client` は TCP および純粋 Verum TLS 1.3 上で `HttpClient` を実装します。
+
+```verum
+mount core.net.http.{Method, StatusCode, Headers, Request, Cookie, SameSite, HttpError};
+mount core.net.http1_client.{Http1Client};
+
+async fn fetch_json() -> Result<Text, HttpError> {
+    let client = Http1Client.new();
+    let req = Request.new(Method.Post, "https://api.example.com/v1/echo")
+        .header(&"accept", &"application/json")
+        .body_json("{\"ok\":true}");
+
+    let resp = client.send_request(req).await?;
+    if !resp.is_success() {
+        return Result.Err(HttpError.InvalidResponse(
+            f"unexpected status {resp.status_code().code()}",
+        ));
+    }
+    Result.Ok(resp.body_text())
+}
+
+fn format_cookie() -> Text {
+    let cookie = Cookie.new("session", "opaque-token")
+        .with_path("/")
+        .with_secure(true)
+        .with_http_only(true)
+        .with_same_site(SameSite.Lax);
+    cookie.to_set_cookie_header()
+}
+```
+
+- `core.net.http.HttpClient` を実装する HTTP トランスポートは `request.into_parts()` でリクエストを消費でき、`(Method, Text, Version, Headers, Maybe<List<Byte>>)` を生成します。`Maybe.None` と `Maybe.Some([])` は引き続き区別可能です。
+- `Cookie` をクローンすると、そのオプションの `SameSite` ポリシーが保持されます。ポリシーを持たないクッキーは `to_set_cookie_header()` から属性を省略し、`SameSite.None`、`SameSite.Lax`、および `SameSite.Strict` は対応する `SameSite=` 属性を出力します。
 
 ## TLS トランスポート {#tls-transport}
 
-`core.net.tls` は、外部 C 製 TLS ライブラリや別個のホスト TLS プロバイダを必要とせず、[`core.net.tls13`](/ja/docs/stdlib/net/tls/)（RFC 8446）の上に純粋 Verum で TLS 1.3 トランスポートを実装します。`SystemCerts.load()` は、（設定済みかつ読み取り可能な場合の）`SSL_CERT_FILE` および macOS、Linux、Windows、FreeBSD の正規システム PEM バンドルから信頼済みルート証明書を読み込みます。
+`core.net.tls` は外部の C TLS ライブラリや別個のホスト TLS プロバイダを必要とせず、[`core.net.tls13`](/ja/docs/stdlib/net/tls/)（RFC 8446）の上に純粋 Verum で TLS 1.3 トランスポートを実装しています。`SystemCerts.load()` は（設定されていて読み取り可能な場合は）`SSL_CERT_FILE` および macOS、Linux、Windows、FreeBSD 上の OS 正規 PEM バンドルから信頼済みルート証明書を読み込みます。
 
-`core.net.tls.TlsStream.connect` は接続済み TCP ストリーム、サーバー名（SNI）、およびクライアント用 `TlsConfig` を消費します。サーバーは自身のストリームとアイデンティティ付きの設定（`with_identity`）を `TlsStream.accept` へ渡します。`TlsConfig.is_server()` は設定されたロールを報告します。確立されたストリームは `local_addr()` を通じてローカルアドレスを公開し、`set_read_timeout()` を通じてソケットタイムアウトを受け付けます。
+```verum
+mount core.net.tcp.{TcpStream};
+mount core.net.tls.{TlsConfig, TlsStream, TlsVersion, SystemCerts, LegacyTlsError};
 
-MySQL および PostgreSQL アダプタは、ハンドシェイクが成功した後にのみ暗号化 I/O へ切り替わります。Weft の `Server.serve_tls` は TCP 接続を受け付け、HTTP を呼び出す前に各接続を純粋 Verum の TLS 1.3 サーバーハンドシェイクに通します。
+async fn connect_tls(host: &Text) -> Result<TlsStream, LegacyTlsError> {
+    let tcp = match TcpStream.connect_async((host, 443)).await {
+        Result.Ok(s) => s,
+        Result.Err(e) => return Result.Err(LegacyTlsError.Io(e)),
+    };
+
+    let config = TlsConfig.client()
+        .with_min_version(TlsVersion.Tls13)
+        .with_root_certs(SystemCerts.load())
+        .with_alpn(["h2", "http/1.1"]);
+
+    let stream = TlsStream.connect(tcp, host, &config).await?;
+    let _ = stream.set_read_timeout(Maybe.Some(5_000));
+    Result.Ok(stream)
+}
+```
+
+- `TlsStream.connect(tcp, server_name, &config)` は接続済みの `TcpStream`、SNI ホスト名、およびクライアント `TlsConfig` を消費します。
+- `TlsStream.accept(tcp, &config)` は `TlsConfig.server().with_identity(cert, key)` 設定を使用してサーバーハンドシェイクを実行します。`TlsConfig.is_server()` は設定されたロールを報告します。
+- 直接接続または受け入れを行う際の利便性のため、`TlsConnector`（`from_config`、`connect(host, port)`）と `TlsAcceptor`（`new(cert, key)`、`accept(tcp)`）が `TlsConfig` をラップしています。
+- 確立された `TlsStream` は `local_addr()`、`set_read_timeout()`、`alpn_protocol()`、`negotiated_version()`、`peer_certificate()`、`peer_cert_hash_sha256()`、`export_keying_material(...)`、および `enable_ktls(&mut self)` 経由の Linux カーネル TLS オフロードを公開します。
+- MySQL および PostgreSQL アダプタは、ハンドシェイクが成功した後にのみ暗号化 I/O に切り替わります。Weft の `Server.serve_tls` は TCP 接続を受け入れ、HTTP を呼び出す前に純粋 Verum TLS 1.3 サーバーハンドシェイクを実行します。
+
+## Unix ドメインストリームと記述子受け渡し（`core.net.unix`） {#unix-domain-streams-and-descriptor-passing-core-net-unix}
+
+Linux および macOS では、`UnixListener` と `UnixStream` がカーネルのピアクレデンシャルクエリと `SCM_RIGHTS` ファイル記述子転送を備えたローカル IPC ストリームを提供します。
+
+```verum
+mount core.net.unix.{UnixListener, UnixStream, ShutdownKind, UnixError};
+
+async fn unix_ipc_example(path: &Text) -> Result<(), UnixError> {
+    let listener = UnixListener.bind(path)?;
+    let client = UnixStream.connect(path)?;
+    let (mut server_conn, _peer_path) = listener.accept_async().await?;
+
+    let cred = server_conn.peer_cred()?;
+    print(f"peer pid={cred.pid} uid={cred.uid} gid={cred.gid}");
+
+    let _ = client.shutdown(ShutdownKind.Write);
+    let mut buf: List<Byte> = List.with_capacity(256);
+    let n = server_conn.read_async(&mut buf).await?;
+    assert_eq(n, 0);
+    Result.Ok(())
+}
+```
+
+- パスを再利用する必要がある場合は、`UnixListener` を閉じた後にファイルシステムソケットのパス名を削除してください。
+- `UnixStream.read_async(&mut bytes).await` は予約済み容量を持つ `List<Byte>` に追記し、追記されたバイト数を返します。ピアが `shutdown(ShutdownKind.Write)` を呼び出した後、バッファ内のバイトが読み尽くされると読み取りは `0` を返します。
+- `stream.peer_cred()` はカーネルに問い合わせて `PeerCred { pid: Int32, uid: UInt32, gid: UInt32 }` を返します。負の `pid` は不明なプロセスを示します。アイデンティティ検査には、アプリケーションが構築した `PeerCred` レコードではなく必ず `peer_cred()` に依存してください。
+
+### ファイル記述子の受け渡し（`SCM_RIGHTS`） {#passing-file-descriptors-scmrights}
+
+`core.net.unix` の `send_fds` と `recv_fds` はリトルエンディアン 64 ビット Linux および macOS をターゲットとしており、`core.sys.common.FileDesc` を使用して `Result<Int, FdPassingError>` を返します。空でないバイトスライスを渡してください。各呼び出しは最大 4096 バイトと 253 個の記述子を処理します。
+
+- `stream.send_fds(buf, fds)` は `&[Byte]` と `&[FileDesc]` を借用し、送信側が所有権を保持します。正のショートライトの後は、記述子を繰り返さずに残りのペイロードバイトを送信してください。
+- `stream.recv_fds(buf, fds)` は `&mut [Byte]` に書き込み、受信した記述子を `&mut List<FileDesc>` に追加します。呼び出し側は受信した各記述子を所有し、ちょうど 1 回クローズしなければなりません。`Result.Ok(0)` はストリーム終端を示します。
+- Linux は受信した記述子をインストールする際に原子的に close-on-exec を設定します。macOS では `recv_fds` が受信後に close-on-exec を設定するため、その間のウィンドウで子プロセスが記述子を継承しないよう `fork`/`exec` と直列化してください。受信エラー時には、回収された記述子は閉じられ、`fds` 内の既存エントリは変更されませんが、ソケットがペイロードバイトを消費している可能性はあります。
+
+| `FdPassingError` バリアント | 意味 |
+| --- | --- |
+| `Os(code)` | システムコールがプラットフォームの `errno` で失敗した。 |
+| `Malformed(message)` | 空のバイトスライスや記述子過多を含む、無効な入力または制御データ。 |
+| `ControlBufferTooSmall { need, have }` | 必要な補助バッファ空間と利用可能な空間（バイト単位）。切り詰め時は `need` が下限になる場合がある。 |
+| `NotImplemented(message)` | ターゲットプラットフォームが記述子受け渡しをサポートしていない。 |
+
+:::note{title="プラットフォーム検証"}
+パッケージ化された macOS インタプリタを通じた記述子転送は実ソケットチェックでカバーされています。`SCM_RIGHTS` の Linux 実行およびネイティブ AOT バイナリは未検証のままです。
+:::
+
+## WebSocket フレーミング（`core.net.websocket`） {#websocket-framing-core-net-websocket}
+
+`core.net.websocket` は特定のソケットループに結合することなく、RFC 6455 ワイヤフレーミングと開始ハンドシェイク鍵導出を実装しています。
+
+```verum
+mount core.net.websocket.{
+    WsFrame, CloseCode, encode, decode, accept_key, WebSocketDecodeResult,
+};
+
+fn websocket_frame_roundtrip() {
+    let accept = accept_key(&"dGhlIHNhbXBsZSBub25jZQ==");
+    assert_eq(accept, "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=");
+
+    let frame = WsFrame.text(List.from_slice(b"hello"));
+    let mut wire: List<Byte> = List.new();
+    encode(&frame, Maybe.None, &mut wire);
+
+    match decode(wire.as_slice(), false, 65_536) {
+        WebSocketDecodeResult.Decoded { frame: decoded, consumed } => {
+            assert_eq(consumed, wire.len());
+            assert_eq(decoded.payload.len(), 5);
+        },
+        _ => panic("expected a complete unmasked WebSocket frame"),
+    }
+
+    let mut bye: List<Byte> = List.new();
+    let close_frame = WsFrame.close(CloseCode.new(CloseCode.NORMAL), &"done");
+    encode(&close_frame, Maybe.None, &mut bye);
+}
+```
+
+## 継承リスナーとグレースフルシャットダウン（`core.net.shutdown`） {#inherited-listeners-and-graceful-shutdown-core-net-shutdown}
+
+`core.net.shutdown` は、`CancellationToken` に対して実行中コネクションを追跡するための `GracefulShutdown` + アフィン型 `ConnectionGuard`、および Linux と macOS 上での systemd スタイルのソケットアクティベーションを提供します。
+
+- 記述子を再利用したりスレッドをスポーンしたりする前に、起動時に一度だけ `listen_fds()` を呼び出してください。これは現在のプロセスに対して `LISTEN_PID` を確認し、正の 10 進数 `LISTEN_FDS` をパースし（Linux で指定されている場合は `LISTEN_PIDFDID` も検証し）、fd 3 から始まる通知された各記述子に close-on-exec を設定します。
+- どの記述子も閉じる前に `listen_fd(index)`（0 始まり）を呼び出してすべての記述子を取得してください。環境変数は保持されるため、繰り返しの参照は同じ記述子を返します。
+- `fd` を排他的に所有し、並行するクローズや置き換えを防止できる場合に限り、`unsafe` ブロック内で `tcp_listener_from_raw_fd(fd)` または `unix_listener_from_raw_fd(fd)` を使用してください。各関数はソケットファミリ、ストリーム種別、リスニング状態を検証し、close-on-exec を有効にします。`Result.Err(IoError)` の場合、呼び出し側が `fd` の所有権を保持します。Unix リスナーパスは有効な UTF-8 でなければなりません。未サポートプラットフォームではサポート外操作エラーを返します。
+
+## RFC ヘルパーモジュール {#rfc-helper-modules}
+
+`core.net` はクライアント、サーバー、CDN、およびリバースプロキシで利用可能な、スタンドアロンで割り当て規律のある RFC パーサーおよび判定エンジンを提供します。
+
+| モジュール | RFC | 主な API |
+| --- | --- | --- |
+| `core.net.cidr` | RFC 4632 / 4291 | `parse(&text)`, `Cidr.{contains, network_address, last_address, broadcast_address, normalize}`, `CidrSet` |
+| `core.net.http_cache` | RFC 9111 | `parse(&cc)`, `current_age(&AgeInputs)`, `freshness_lifetime_sec(...)`, `decide(&DecisionInputs)` |
+| `core.net.http_range` | RFC 9110 §14 | `parse_range_header(&hdr)`, `resolve_and_merge(&rs, total)`, `encode_content_range`, `encode_unsatisfiable` |
+| `core.net.content_negotiation` | RFC 9110 §12 | `parse_accept`, `parse_accept_encoding`, `parse_accept_language`, `select_best_media`, `select_best_coding` |
+| `core.net.http_parser` | RFC 9112 | `HttpParser.{request, response, feed}`, `HeaderView`, `ChunkedDecoder` |
+| `core.net.link_header` | RFC 8288 | `parse(&hdr)`, `find_rel(&entries, &"next")`, `format_link_header(&entries)` |
+| `core.net.uri_template` | RFC 6570 | `UriTemplate.parse(&tpl)`, `expand(&vars)`, `TemplateValue.{Str, List_}` |
+| `core.net.ipv6_canonical` | RFC 5952 | `format_ipv6(&addr)`, `parse(&text)`, `canonicalize(&text)`, `equal_addresses(&a, &b)` |
+
+```verum
+mount core.net.cidr.{parse as parse_cidr, CidrSet};
+mount core.net.addr.{IpAddr};
+mount core.net.http_range.{parse_range_header, resolve_and_merge, encode_content_range};
+mount core.net.content_negotiation.{parse_accept, select_best_media};
+mount core.net.http_cache.{parse as parse_cache_control};
+mount core.net.http_parser.{HttpParser, ParseProgress};
+mount core.net.link_header.{parse as parse_links, find_rel};
+mount core.net.uri_template.{UriTemplate, TemplateValue};
+mount core.net.ipv6_canonical.{canonicalize};
+
+fn rfc_helpers_demo() {
+    // 1. CIDR 包含判定
+    let mut allow = CidrSet.new();
+    let _ = allow.add_text(&"10.0.0.0/8");
+    assert(allow.contains(&IpAddr.v4(10, 42, 0, 1)));
+
+    // 2. HTTP Range 解決 (RFC 9110 §14)
+    if let Result.Ok(rs) = parse_range_header(&"bytes=0-99, 50-199") {
+        if let Result.Ok(merged) = resolve_and_merge(&rs, 1000_u64) {
+            let hdr = encode_content_range(&merged[0], 1000_u64);
+            assert_eq(hdr, "bytes 0-199/1000");
+        }
+    }
+
+    // 3. コンテンツネゴシエーション
+    let prefs = parse_accept(&"text/html;q=0.8, application/json;q=1.0");
+    let offers: List<Text> = ["text/html", "application/json"];
+    assert_eq(select_best_media(&prefs, &offers), Maybe.Some("application/json"));
+
+    // 4. Cache-Control ディレクティブ
+    let cc = parse_cache_control(&"public, max-age=60, stale-while-revalidate=30");
+    assert_eq(cc.max_age, Maybe.Some(60_u64));
+
+    // 5. 増分 HTTP/1.1 リクエストパーサー
+    let mut parser = HttpParser.request();
+    let raw = b"GET /health HTTP/1.1\r\nHost: example.com\r\n\r\n";
+    if parser.feed(raw) is ParseProgress.Done { .. } {
+        assert_eq(parser.path(raw), b"/health");
+    }
+
+    // 6. Link ヘッダ (RFC 8288)、URI テンプレート (RFC 6570)、IPv6 正規化 (RFC 5952)
+    if let Result.Ok(links) = parse_links(&"<https://api.example.com/items?page=2>; rel=\"next\"") {
+        assert(find_rel(&links, &"next").is_some());
+    }
+    if let Result.Ok(tpl) = UriTemplate.parse(&"/users/{id}{?fields*}") {
+        let mut vars: Map<Text, TemplateValue> = Map.new();
+        vars.insert("id", TemplateValue.Str("42"));
+        vars.insert("fields", TemplateValue.List_(["name", "email"]));
+        assert_eq(tpl.expand(&vars), "/users/42?fields=name&fields=email");
+    }
+    if let Result.Ok(canon) = canonicalize(&"2001:0db8:0000:0000:0000:0000:0000:0001") {
+        assert_eq(canon, "2001:db8::1");
+    }
+}
+```
 
 ## 関連項目 {#see-also}
 
-- **[`core.net.tls13`](/ja/docs/stdlib/net/tls/)** — 純粋 Verum の TLS 1.3 プロトコルエンジン（RFC 8446）。
-- **[`core.net.quic`](/ja/docs/stdlib/net/quic/)** — 純粋 Verum の QUIC v1 トランスポート（RFC 9000 / 9001 / 9002）。
-- **[`core.net.http3` / `core.net.h3`](/ja/docs/stdlib/net/http3/)** — 純粋 Verum の HTTP/3 および QPACK（RFC 9114 / 9204）。
-- **[`core.net.http2`](/ja/docs/stdlib/http2)** — 純粋 Verum の HTTP/2 フレーミング、HPACK、およびフロー制御。
-- **[io](/ja/docs/stdlib/io)** — `Read`/`Write`/`AsyncRead`/`AsyncWrite` プロトコル。
-- **[async](/ja/docs/stdlib/async)** — ネットワーク I/O を駆動するエグゼキュータ。
-- **[sys](/ja/docs/stdlib/sys)** — ネットワークスタックの下層にある V-LLSI システムコール。
-- **[encoding](/ja/docs/stdlib/encoding)** — JSON / CBOR / MessagePack / Base64 / Base32 / Base58 / hex / PEM / JCS / JSON Pointer / varint / DER。
-- **[security/auth-primitives](/ja/docs/stdlib/security/auth-primitives)** — JWT / COSE / TOTP / パスワードハッシュ化 / CSPRNG トークン / HPKE / Merkle。
-- **[Weft リバースプロキシ](/ja/docs/stdlib/net/weft/overview)** — コネクションプール、ヘルスチェック、ロードバランサ、サーキットブレーカ、リトライ、およびレートリミッタミドルウェア。
+- **[`core.net.tls13`](/ja/docs/stdlib/net/tls/)** — 純粋 Verum TLS 1.3 プロトコルエンジン（RFC 8446）。
+- **[`core.net.quic`](/ja/docs/stdlib/net/quic/)** — 純粋 Verum QUIC v1 トランスポート（RFC 9000 / 9001 / 9002）。
+- **[`core.net.http3` / `core.net.h3`](/ja/docs/stdlib/net/http3/)** — 純粋 Verum HTTP/3 および QPACK（RFC 9114 / 9204）。
+- **[`core.net.http2`](/ja/docs/stdlib/http2)** — 純粋 Verum HTTP/2 フレーミング、HPACK、およびストリーム状態機械。
+- **[`core.net.proxy`](/ja/docs/stdlib/proxy)** — アップストリームプール、ヘルスチェック、ロードバランサ、サーキットブレーカ、リトライ、およびレートリミッタのプリミティブ。
+- **[`core.net.weft`](/ja/docs/stdlib/net/weft/overview)** — 型付き HTTP サーバーおよびリバースプロキシフレームワーク。
+- **[`core.io`](/ja/docs/stdlib/io)** — `Read`/`Write`/`AsyncRead`/`AsyncWrite` プロトコル。
+- **[`core.async`](/ja/docs/stdlib/async)** — ネットワーク I/O を駆動するエグゼキュータと構造化並行性。
+- **[`core.sys`](/ja/docs/stdlib/sys)** — ネットワークスタックの下層にある V-LLSI システムコール。
+- **[`core.encoding`](/ja/docs/stdlib/encoding)** — JSON、CBOR、MessagePack、Base64、Base32、hex、PEM、varint、DER。
+- **[`core.security` 認証プリミティブ](/ja/docs/stdlib/security/auth-primitives)** — JWT、COSE、TOTP、パスワードハッシュ化、CSPRNG トークン、HPKE、Merkle。

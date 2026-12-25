@@ -1,61 +1,110 @@
 ---
 sidebar_position: 26
 title: "core.shell — scripting de shell tipado"
-description: "Framework de scripting de shell de Verum — literales etiquetados sh#\"...\", Pipeline / Transducer tipados, DSLs GitCmd / DockerCmd, descriptores de archivo gestionados por CBGR y contexto de shell tipado por permisos."
+description: "Framework de scripting de shell tipado de Verum: literales sh#\"...\" ShellCommand, Executor con reintento/tiempo límite/cancelación, composición con Pipeline y Transducer, DSLs GitCmd/DockerCmd/KubectlCmd, descriptores y bloqueos gestionados por CBGR, funciones integradas puras, utilidades de texto, solicitudes interactivas, progreso, señales y auxiliares de scripts."
 status: regression-only
+status_detail: "Las pruebas de conformidad del intérprete cubren ShellResult/ShellError y el escape de ShellFlavour. Las funciones integradas, el ejecutor, los trabajos en segundo plano, la transmisión en flujo, las utilidades de texto y los DSL cuentan con suites sin verificar, y el despacho de inyección de dependencias de ShellContext hacia exec aún no está conectado."
 slug: "/es/docs/stdlib/shell"
 locale: "es"
 canonicalId: "stdlib/shell"
-canonicalSha256: "fe06e76bc5e63d33"
+canonicalSha256: "dbce575950f883dd"
 ---
 
 # `core.shell` — scripting de shell tipado {#core-shell-typed-shell-scripting}
 
-`core.shell` es el framework de scripting de shell de Verum. Es el equivalente práctico de `bash` / `zsh` / `fish` más la disciplina tipada que Verum aporta a las tareas de sistema: cada comando es un `ShellResult` tipado, cada descriptor de archivo es un recurso gestionado por CBGR, cada permiso es una capacidad tipada y cada comando externo admite un `MockLayer` para pruebas.
+**Capa:** Ring 5 (`domain`) · **Montaje:** `mount core.shell.*;`
 
-El framework está orientado a scripts de nivel de shell (trabajo de reemplazo de `bash`) sin comprometer las garantías de verificación que distinguen a Verum como lenguaje de sistemas. Un script de 20 líneas con `core.shell` obtiene tipos de refinamiento, disciplina de capacidades y verificación formal opcional junto con la ergonomía habitual de un shell.
+`core.shell` es el framework de scripting de shell de Verum. Combina la ergonomía
+de shell (literales etiquetados `sh#"..."`, tuberías, globs, observadores de
+archivos, solicitudes interactivas, señales y funciones integradas de archivos y
+texto en proceso) con las garantías de un lenguaje de sistemas: interpolación de
+comandos escapada automáticamente, valores tipados `ShellResult` / `ShellError`,
+recursos del SO afines gestionados por CBGR (`ShellFd`, `TempFile`, `FileLock`),
+políticas de capacidades (`PermissionSet`) y DSLs de comandos tipados para `git`,
+`docker` y `kubectl`.
 
-## 1. Superficie de importación única {#1-single-import-surface}
+Elija `core.shell` para scripts de automatización, compilación, despliegue y
+DevOps que orquestan procesos y archivos. Elija [`core.cli`](./cli.md) al
+diseñar interfaces complejas de argumentos con banderas y subcomandos, y
+[`core.script`](./script.md) al incrustar un intérprete de scripts en tiempo de
+ejecución dentro de una aplicación anfitriona en Verum.
+
+## Inicio rápido {#quick-start}
 
 ```verum
 mount core.shell.*;
+
+async fn main() -> Result<(), ShellError> {
+    let branch = git(GitCmd.Status { short: true, porcelain: true }).await?.ok()?;
+    if !branch.is_empty() {
+        print(f"Working tree changes:\n{branch.stdout()}");
+    }
+
+    let files = glob_files(&"src/**/*.vr")?;
+    let count = f"{files.len()}";
+    let summary = sh#"echo Found ${count} Verum sources".run_check().await?.ok()?;
+    print(f"{summary.text()}\n");
+    Result.Ok(())
+}
 ```
 
-Tras esta única línea `mount`, el llamador tiene acceso a:
+## Estructura de módulos {#module-layout}
 
-- `sh#"..."` — despacho de shell mediante literal etiquetado (a nivel de analizador sintáctico)
-- `sh()` / `sh_check()` / `run()` — ejecutores a nivel de función
-- `Executor` — ejecutor de comandos con soporte para tiempo límite, reintentos y cancelación
-- `background()` / `parallel()` / `fanout()` / `fail_fast()` — concurrencia
-- `stream_lines()` / `stream_lines_bounded()` / `LineStream` — transmisión en flujo (*streaming*)
-- `Pipeline<A,B>` — constructor tipado para tuberías fluidas
-- `Transducer<A,B>` — operadores de flujo componibles
-- `GitCmd` / `DockerCmd` — DSLs de comandos tipados
-- `cp` / `mv` / `rm` / `mkdir_p` / `cat` / `write` / `which` — funciones integradas
-- `ShellFd` / `TempFile` / `FileLock` / `SharedFd` — recursos gestionados por CBGR
-- `ShellContext` / `PermissionSet` / `MockLayer` — primitivas de inyección de dependencias
-- `Escaper` / `ShellEscape` / `ShellRaw` — protocolo de escape
-- `ShellResult` / `ShellError` — tipos de retorno y de error
+`mount core.shell.*;` reexporta la superficie principal de la API de todos los
+submódulos:
 
-## 2. Las tres funciones ejecutoras {#2-the-three-executor-functions}
+| Submódulo | Exportaciones principales |
+| --- | --- |
+| `core.shell.command` | `ShellCommand` (el tipo de valor de los literales `sh#"..."`) |
+| `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel` |
+| `core.shell.executor` | `Executor`, `ShellRetryPolicy` |
+| `core.shell.result` | `ShellResult`, `ShellError`, `ExitStatus`, `ShellLinesIter` |
+| `core.shell.escape` | `ShellFlavour`, `ShellEscape`, `ShellRaw`, `Escaper`, `default_flavour`, `shell_join`, `shell_join_for`, `validate_sh` |
+| `core.shell.context` | `ShellContext`, `MockLayer`, `MockResponse`, `cd`, `set_env`, `cwd` |
+| `core.shell.permissions` | `PermissionSet`, `PermissionKind`, `parse_frontmatter` |
+| `core.shell.pipeline` | `Pipeline<A, B>`, `PipelineStage`, `pipeline` |
+| `core.shell.transducer` | `mapping`, `filtering`, `taking`, `dropping`, `taking_while`, `dropping_while`, `dedup_consecutive`, `flat_mapping`, `tap`, `compose`, `compose3`, `identity`, `list_appender`, `counter`, `drain`, `transduce_list`, `transduce_into`, `transduce_stateful` (además de `Reducer`, `ReduceResult`, `Transducer` y `StatefulTransducer` de `core.base.iterator`) |
+| `core.shell.jobs` | `JobHandle`, `JobWait`, `background`, `background_with_grace`, `wait_all`, `parallel`, `parallel_bounded`, `fail_fast`, `fanout` |
+| `core.shell.stream` | `OverflowPolicy`, `StreamConfig`, `LineStream`, `stream_lines`, `stream_lines_bounded` |
+| `core.shell.resources` | `ShellFd`, `TempFile`, `FileLock`, `LockKind`, `SharedFd` |
+| `core.shell.builtins` | `cp`, `mv`, `rm`, `rm_rf`, `mkdir`, `mkdir_p`, `cat`, `cat_bytes`, `write`, `write_str`, `append`, `path_exists`, `is_file`, `is_dir`, `which`, `command_exists`, `temp_dir`, `temp_file` |
+| `core.shell.glob` | `glob`, `glob_with_hidden`, `glob_in`, `glob_files`, `glob_dirs` |
+| `core.shell.watch` | `WatchEvent`, `WatchFilter`, `WatchHandle`, `watch`, `watch_with`, `watch_native` |
+| `core.shell.interactive` | `input`, `input_opt`, `input_default`, `input_required`, `input_validated`, `password`, `confirm`, `confirm_default_yes`, `select`, `multi_select` |
+| `core.shell.progress` | `Progress`, `ProgressStyle`, `Spinner`, `SpinnerStop` |
+| `core.shell.signal` | `SignalGuard`, `trap`, `on_interrupt`, `on_terminate`, `cleanup_on_exit`, `with_trap`, `with_interrupt_trap`, `with_signal_ignored` |
+| `core.shell.text_utils` | `grep`, `grep_i`, `grep_v`, `grep_re`, `grep_capture`, `sed_replace`, `sed_replace_re`, `sed_each_line`, `awk_field`, `awk_field_sep`, `sort`, `uniq`, `sort_unique`, `Counts`, `wc`, `column_format`, `t_grep`, `t_sed` |
+| `core.shell.verify` | `NonEmpty<T>`, `BoundedText`, `EnvName`, `EnvValue`, `SemVerRef`, `PortNumber`, `HostName`, `DeployConfig`, `S3Bucket` |
+| `core.shell.script` | `args`, `arg`, `args_count`, `exit`, `exit_success`, `exit_failure`, `die`, `bootstrap`, `bootstrap_from_file`, `script_main` |
+| `core.shell.dsl.git` | `GitCmd`, `GitUrl`, `GitRefspec`, `GitBranch`, `ForceMode`, `GitLogFormat`, `git` |
+| `core.shell.dsl.docker` | `DockerCmd`, `DockerImage`, `DockerTag`, `PortMapping`, `VolumeMount`, `docker` |
+| `core.shell.dsl.kubectl` | `KubectlCmd<R>`, `KubeResource`, `Pod`, `Deployment`, `K8sService`, `ConfigMap`, `Secret`, `Namespace`, `KubeName`, `KubeNamespace`, `KubeOutput`, `kubectl` |
 
-| Función | Devuelve | Comportamiento |
+## Ejecución de comandos (`core.shell.exec`, `core.shell.command`, `core.shell.executor`) {#command-execution-core-shell-exec-core-shell-command-core-shell-executor}
+
+### Funciones principales del ejecutor {#core-executor-functions}
+
+| Función | Tipo de retorno | Comportamiento |
 | --- | --- | --- |
-| `sh(&command).await` | `ShellResult` | Ejecuta texto de shell y captura stdout, stderr y el estado de salida. Un error de despacho produce un resultado con código de salida 255. |
-| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | Ejecuta texto de shell y devuelve los errores de despacho al llamador. Un proceso hijo finalizado conserva su estado de salida. |
-| `run(&program, args).await` | `Result<ShellResult, ShellError>` | Pasa un `List<Text>` de argumentos directamente al programa y captura su salida. |
+| `sh(&command).await` | `ShellResult` | Ejecuta el texto del comando mediante `<shell> -c`; captura stdout, stderr y el estado de salida. Los errores de despacho producen un resultado sintetizado con código de salida `255`. |
+| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | Ejecuta el texto del comando mediante `<shell> -c`; expone los errores de despacho como `Result.Err`. Un proceso hijo terminado conserva su estado de salida (llame a `.ok()?` para rechazar salidas distintas de cero). |
+| `run(&program, args).await` | `Result<ShellResult, ShellError>` | Ejecución directa pasando `args: List<Text>` sin interpretación del shell. |
+| `sh_with_cancel(&command, &token, grace).await` | `Result<ShellResult, ShellError>` | Ejecución cancelable en shell; envía `SIGTERM` y tras `grace` (`0` usa 5 s por defecto) envía `SIGKILL`. |
+| `run_with_cancel(&program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | Ejecución directa cancelable con ventana de gracia idéntica para la terminación. |
 
-Use `result.code()`, `result.stdout()` y `result.stderr()` para inspeccionar un proceso finalizado. Llamar a `result.ok()` convierte una salida no exitosa en `ShellError.NonZeroExit` con el comando, el estado y stderr.
+### `ShellResult` y `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
 
-### Reintento de un comando {#retrying-a-command}
+`ShellResult` conserva los bytes sin procesar de stdout y stderr (la decodificación
+UTF-8 es opcional): `.stdout()`, `.text()` (recortado), `.lines()`,
+`.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`,
+`.command_text()`, `.ok()` (convierte una salida distinta de cero en
+`ShellError.NonZeroExit`) e `IntoIterator` sobre las líneas de stdout.
 
-`Executor.new().sh(&command).await` y `Executor.new().run(&program, args).await` devuelven el estado del proceso hijo finalizado, incluida una salida distinta de cero. Configure `with_retry(policy)` para tratar esa salida como un `ShellError.NonZeroExit`. El predicado recibe el error mientras haya otro intento disponible. El primer despacho cuenta para el límite. Un intento posterior exitoso devuelve su propia salida. Un reintento rechazado o agotado devuelve el último error.
+Cada variante de `ShellError` expone un campo público `command: Text` (también
+legible mediante `.command(&self) -> &Text`) e implementa `Display`, `Debug`,
+`Clone` y `Send`:
 
-`with_timeout(duration)` aplica un único plazo límite entre intentos y esperas (*backoff*). `with_cancel(token)` también acepta la cancelación por parte del llamador. Cualquiera de los dos puede interrumpir el retardo entre reintentos. Cuando se cancela un comando en ejecución, el ejecutor detiene el proceso hijo y devuelve `ShellError.Cancelled`.
-
-Un llamador en otro módulo puede construir una variante de `ShellError` o vincular sus campos nombrados en un `match`. Cada variante identifica el comando asociado en un campo público `command: Text`.
-
-| Variante | Otros campos públicos |
+| Variante de `ShellError` | Campos públicos adicionales |
 | --- | --- |
 | `NonZeroExit` | `status: ExitStatus`, `stderr: Text` |
 | `SpawnFailed` | `reason: Text` |
@@ -64,13 +113,7 @@ Un llamador en otro módulo puede construir una variante de `ShellError` o vincu
 | `ParseError` | `format: Text`, `cause: Text` |
 | `Cancelled` | `reason: Text` |
 
-### Expansión de rutas en el sistema de archivos (globbing) {#filesystem-globbing}
-
-`core.shell.glob.glob_in(base, pattern, include_hidden)` devuelve valores `PathBuf` ordenados para coincidencias bajo un directorio base explícito. `glob`, `glob_files` y `glob_dirs` usan el directorio de trabajo del proceso y excluyen nombres que empiezan por un punto. `glob_with_hidden` permite al llamador incluirlos. `glob_files` selecciona archivos regulares y `glob_dirs` selecciona directorios. Un enlace puede coincidir con el tipo de su destino. El recorrido entra en directorios reales y omite descender por enlaces, incluidos enlaces a ancestros. Un patrón inválido devuelve `ShellError.SpawnFailed`.
-
-`*` permanece dentro de un componente de ruta. Un `**` final puede consumir todo el resto de la ruta, incluidos los separadores. En `**/file`, el prefijo coincide con cero o más componentes completos de directorio. El patrón coincide con `file` y `src/file` y excluye `profile`. El comodín `?` coincide con un byte.
-
-## 3. Despacho de shell mediante literal etiquetado {#3-tagged-literal-shell-dispatch}
+### `ShellCommand` y literales etiquetados `sh#"..."` (`core.shell.command`) {#shellcommand-and-sh-tagged-literals-core-shell-command}
 
 ```verum
 let passwd = sh#"awk -F: '{print $1}' /etc/passwd".run_check().await?;
@@ -79,14 +122,60 @@ let count_str = f"{users.len()}";
 let summary = sh#"echo ${count_str} users".run_check().await?;
 ```
 
-`sh#"..."` construye un valor `ShellCommand` sin ejecutarlo de inmediato; llama
-a `.run().await` o `.run_check().await?` para ejecutarlo. Cada interpolación
-`${expr}` se escapa automáticamente a través de `Escaper` / `ShellEscape` para
-que los valores incrustados permanezcan como un único argumento seguro de shell.
-Usa `$unsafe{expr}` dentro de un bloque `unsafe` solo cuando desees insertar
-sintaxis de shell de confianza de forma deliberada.
+`sh#"..."` construye un `ShellCommand` con semántica de valor sin ejecutarlo de
+inmediato. Cada interpolación `${expr}` se escapa automáticamente mediante
+`ShellEscape` para que los datos interpolados se conviertan en un único token de
+shell seguro; el empalme literal sin comillas requiere `$unsafe{expr}` dentro de
+un bloque `unsafe`.
 
-## 4. Tuberías tipadas + transductores {#4-typed-pipelines-transducers}
+| Método en `ShellCommand` | Signatura | Comportamiento |
+| --- | --- | --- |
+| `new` | `fn(text: Text) -> ShellCommand` | Envuelve texto de comando ya escapado |
+| `as_text` | `fn(&self) -> &Text` | Toma prestado el texto de comando capturado para diagnósticos |
+| `run` | `async fn(&self) -> ShellResult` | Ejecuta mediante `sh` |
+| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | Ejecuta mediante `sh_check` |
+| `run_with_cancel` | `async fn(&self, token: &CancellationToken, grace: Duration) -> Result<ShellResult, ShellError>` | Ejecuta mediante `sh_with_cancel` |
+| `run_with_timeout` | `async fn(&self, after: Duration) -> Result<ShellResult, ShellError>` | Cancela tras `after` con una gracia de 5 s |
+| `stream_lines` | `async fn*(&self) -> Result<Text, ShellError>` | Generador asíncrono que produce líneas de stdout |
+| `stream_lines_bounded` | `async fn(&self, config: StreamConfig) -> Result<LineStream, ShellError>` | `LineStream` consciente de contrapresión |
+| `pipe_to` | `fn(self, other: ShellCommand) -> ShellCommand` | Une como `self \| other` en una sola invocación del shell |
+| `merge_stderr` | `fn(self) -> ShellCommand` | Añade `2>&1` |
+| `redirect_stdout` | `fn(self, path: Text) -> ShellCommand` | Añade `> path` (quien llama debe escapar `path`) |
+
+### `Executor` y reintentos (`core.shell.executor`) {#executor-and-retries-core-shell-executor}
+
+`Executor` es un constructor inmutable (`new`, `with_timeout`, `with_retry`,
+`with_cancel`, `with_grace`, `sh`, `run`, `run_idempotent`). Sin política de
+reintentos, `Executor.sh` y `Executor.run` devuelven el estado del proceso hijo
+terminado, incluidas las salidas distintas de cero. Con `with_retry(policy)`, las
+salidas distintas de cero se convierten en `ShellError.NonZeroExit` y se pasan a
+`policy.retry_on` mientras queden intentos (`max_attempts` incluye el intento
+inicial).
+
+Constructores de `ShellRetryPolicy`: `simple(max)` (jitter completo exponencial
+de 1 s–30 s, reintenta todo excepto `PermissionDenied`),
+`on_exit_codes(max, codes)` (jitter de 500 ms–15 s) y
+`custom(max, backoff, retry_on)`.
+
+`with_timeout(duration)` aplica un único plazo límite total entre intentos y
+esperas de retroceso; `with_cancel(token)` compone la cancelación externa con el
+plazo límite. Cualquiera de los dos interrumpe la espera de reintento y termina un
+proceso hijo activo con `ShellError.Cancelled`.
+
+## Escape de shell (`core.shell.escape`) {#shell-escaping-core-shell-escape}
+
+`core.shell.escape` previene la inyección de comandos en cuatro dialectos de shell:
+
+| Tipo / Función | Superficie | Función |
+| --- | --- | --- |
+| `ShellFlavour` | `Posix`, `Fish`, `Cmd`, `PowerShell`; `default_flavour()` (`Posix` en Linux/macOS, `Cmd` en Windows) | Selecciona las reglas de entrecomillado del shell de destino |
+| `ShellEscape` | Protocolo con `fn shell_quote(&self, flavour: ShellFlavour) -> Text`. Implementaciones integradas: `Text`, `Int`, `Bool`, `&T`, `List<T>` (unida con espacios), `Maybe<T>` (`""` en `None`), `ShellRaw`. | Restricción requerida para `${expr}` en `sh#"..."` |
+| `ShellRaw` | `ShellRaw.new(s: Text)` (`@unsafe_required`) | Excepción literal sin entrecomillar que respalda `$unsafe{...}` |
+| `Escaper` | `quote_for(&s, flavour)`, `posix(&s)`, `posix_safe_unquoted(&s)`, `single_quote(&s)`, `fish(&s)`, `powershell(&s)`, `cmd_exe(&s)` | Entrecomillado puro de una sola pasada por dialecto |
+| `shell_join` / `shell_join_for` | `fn<T: ShellEscape>(&[T]) -> Text` / `(items, flavour)` | Une tokens entrecomillados con espacios |
+| `validate_sh` | `fn(s: &Text) -> Bool` | Comprueba comillas simples/dobles equilibradas y barra invertida final |
+
+## Tuberías tipadas y transductores (`core.shell.pipeline`, `core.shell.transducer`) {#typed-pipelines-and-transducers-core-shell-pipeline-core-shell-transducer}
 
 ```verum
 let pipe = pipeline()
@@ -98,16 +187,21 @@ let pipe = pipeline()
 let result = pipe.run().await?;
 ```
 
-`pipeline()` devuelve un `Pipeline<Text, Text>` cuyas etapas de comando se unen
-con tuberías de shell (`|`) y cuyas etapas de línea (`with_filter`, `with_map`,
-`with_take`, `with_drop`, `with_transducer`) se ejecutan en orden declarado
-sobre la salida estándar capturada. Un `core.base.iterator.Transducer<A, B>`
-transforma un reductor sobre `B` en un reductor sobre `A`. Cada llamada elige
-su tipo de acumulador.
+`pipeline()` devuelve un `Pipeline<Text, Text>` cuyas etapas `Command` se unen
+mediante tuberías de shell y cuyas etapas de línea (`with_map`, `with_filter`,
+`with_take`, `with_drop`, `with_transducer`) se ejecutan en orden declarado sobre
+la salida stdout capturada.
 
-`core.shell.transducer.transduce_into(xs, transform, initial, sink)` consume la lista en orden de entrada. La transformación identidad pasa cada elemento al sumidero (`sink`). Devolver `ReduceResult.Reduced(acc)` detiene el proceso antes del siguiente elemento. Una lista vacía devuelve el acumulador inicial sin llamar al sumidero.
+`core.shell.transducer` proporciona factorías orientadas a shell sobre
+`core.base.iterator.{Reducer, ReduceResult, Transducer, StatefulTransducer}`:
 
-Pase `counter` como sumidero para contar elementos a partir de un entero inicial.
+| Categoría | Exportaciones |
+| --- | --- |
+| Operadores sin estado | `mapping(f)`, `filtering(pred)`, `flat_mapping(f)`, `tap(f)`, `identity()` |
+| Operadores con estado | `taking(n)`, `dropping(n)`, `taking_while(pred)`, `dropping_while(pred)`, `dedup_consecutive()` |
+| Composición | `compose(t1, t2)`, `compose3(t1, t2, t3)` |
+| Sumideros | `list_appender()`, `counter(acc, item)`, `drain(acc, item)` |
+| Controladores | `transduce_list(xs, t)`, `transduce_into(xs, t, initial, sink)`, `transduce_stateful(xs, operation, &mut state, initial, sink)` |
 
 ```verum
 let inputs: List<Int> = [4, 8, 3];
@@ -115,149 +209,382 @@ let step: Reducer<Int, Int> = counter;
 let count = transduce_into(inputs, identity<Int>(), 70, step);  // 73
 ```
 
-`drain((), item)` libera el elemento y devuelve `ReduceResult.Continue(())`. Un reductor síncrono requiere una limpieza síncrona para su tipo de entrada.
+`transduce_into` consume `xs` en orden y se detiene de inmediato cuando una
+etapa o sumidero devuelve `ReduceResult.Reduced(acc)`. Para pliegues con estado,
+empareje `StatefulTransducer.new(initial_state, operation)` con
+`let (mut state, operation) = stage.into_parts();` y pase `operation` y
+`&mut state` a `transduce_stateful`.
 
-Para un plegado con estado, pase la operación y el estado del llamador por separado a `transduce_stateful(inputs, operation, &mut state, initial, sink)`. La operación recibe el sumidero y el estado mutable una sola vez, antes del primer elemento. El reductor devuelto procesa los elementos en orden y se detiene ante `Reduced`. `StatefulTransducer.new(initial_state, operation)` los empareja para su almacenamiento. Use `let (mut state, operation) = stage.into_parts();` para recuperar ambos por valor e inspeccionar el estado tras el plegado. Si el acumulador contiene una referencia, su referente debe permanecer vivo mientras el resultado esté en uso.
+## DSLs de comandos tipados (`git`, `docker`, `kubectl`) {#typed-command-dsls-git-docker-kubectl}
 
-## 5. DSLs de comandos tipados — `GitCmd`, `DockerCmd` {#5-typed-command-dsls-gitcmd-dockercmd}
+Los tres DSL modelan comandos como tipos suma algebraicos con átomos de
+refinamiento validados (`parse(Text) -> Result<T, ShellError>`), un renderizador
+con entrecomillado `.render() -> Text` / `.render_for(ShellFlavour) -> Text` y
+un ejecutor asíncrono de primera clase (`git`, `docker`, `kubectl`) que
+renderiza y despacha mediante `sh_check`.
 
-`GitCmd` y `DockerCmd` son TIPOS SUMA con variantes de registro, no constructores fluidos: se nombra el subcomando y se rellenan sus campos. Tampoco ejecutan directamente: `render()` produce el texto del comando citado y `sh` lo ejecuta. No existe `.run()` en ninguno de los dos tipos, ni tampoco constructores `GitCmd.log()` / `DockerCmd.build(..)`.
+### `core.shell.dsl.git` {#core-shell-dsl-git}
+
+- **Átomos y enumeraciones validadas:** `GitUrl.parse`, `GitRefspec.parse`, `GitBranch.parse`, `ForceMode` (`Force`, `ForceWithLease`), `GitLogFormat` (`Oneline`, `Short`, `Medium`, `Full`, `Custom(Text)`).
+- **Variantes de `GitCmd`:** `Clone`, `Commit`, `Log`, `Push`, `Pull`, `Checkout`, `Status`, `Add`, `Diff`.
+- **Ejecutor:** `public async fn git(cmd: GitCmd) -> Result<ShellResult, ShellError>`.
 
 ```verum
-mount core.shell.{GitCmd, GitLogFormat, DockerCmd, DockerImage, sh};
+mount core.shell.{GitCmd, GitLogFormat, git};
 
-let cmd = GitCmd.Log {
-    format:    GitLogFormat.Oneline,   // Oneline | Short | Medium | Full | Custom(Text)
-    max_count: Maybe.None,
+let log = git(GitCmd.Log {
+    format:    GitLogFormat.Oneline,
+    max_count: Maybe.Some(20),
     author:    Maybe.Some("alice"),
     since:     Maybe.Some("1 week ago"),
     until:     Maybe.None,
     path:      Maybe.None,
-};
-let log = sh(&cmd.render()).await.ok()?;
+}).await?.ok()?;
+```
 
-let build = DockerCmd.Build {
+### `core.shell.dsl.docker` {#core-shell-dsl-docker}
+
+- **Átomos y auxiliares validados:** `DockerImage.parse`, `DockerTag.parse`, `PortMapping.tcp(host, container)` / `udp(...)`, `VolumeMount.rw(host, container)` / `ro(...)`.
+- **Variantes de `DockerCmd`:** `Build`, `Run`, `Push`, `Pull`, `Stop`, `Logs`.
+- **Ejecutor:** `public async fn docker(cmd: DockerCmd) -> Result<ShellResult, ShellError>`.
+
+```verum
+mount core.shell.{DockerCmd, DockerImage, docker};
+mount core.io.path.PathBuf;
+
+let img = docker(DockerCmd.Build {
     context:    PathBuf.from("."),
     tag:        DockerImage.parse("myapp:latest")?,
     file:       Maybe.Some(PathBuf.from("./Dockerfile")),
     target:     Maybe.None,
     no_cache:   false,
-    build_args: [("VERSION", "1.2.3")],   // un CAMPO, no un paso `.build_arg`
-};
-let img = sh(&build.render()).await.ok()?;
+    build_args: [("VERSION", "1.2.3")],
+}).await?.ok()?;
 ```
 
-El valor del DSL reside en el RENDERIZADO: cada campo pasa por las reglas de entrecomillado del host (`render_for(flav)` selecciona un `ShellFlavour` diferente), por lo que un nombre de rama o una etiqueta que contenga un espacio o una comilla no puede escapar de su argumento. Cada campo de variante corresponde a una opción o operando tipado, de modo que los nombres mal escritos producen errores en tiempo de compilación.
+### `core.shell.dsl.kubectl` {#core-shell-dsl-kubectl}
 
-## 6. Recursos gestionados por CBGR {#6-cbgr-managed-resources}
+`KubectlCmd<R: KubeResource>` parametriza comandos mediante un tipo marcador que
+implementa `KubeResource`:
 
-`ShellFd`, `TempFile`, `FileLock` y `SharedFd` son propietarios de sus
-descriptores del sistema operativo y los liberan automáticamente al soltarse
-(`close`, `unlink`, desbloqueo consultivo) sin ceremonia de `defer`.
+| Tipo marcador | `resource_name()` | `supports_logs()` | `supports_exec()` |
+| --- | --- | --- | --- |
+| `Pod` | `"pods"` | `true` | `true` |
+| `Deployment` | `"deployments"` | `true` | `false` |
+| `K8sService` | `"services"` | `false` | `false` |
+| `ConfigMap` | `"configmaps"` | `false` | `false` |
+| `Secret` | `"secrets"` | `false` | `false` |
+| `Namespace` | `"namespaces"` | `false` | `false` |
+
+- **Átomos y enumeraciones validadas:** `KubeName.parse` (etiqueta DNS-1123, ≤ 63 caracteres), `KubeNamespace.parse`, `KubeOutput` (`Wide`, `Json`, `Yaml`, `Name`, `Custom(Text)`).
+- **Variantes de `KubectlCmd<R>`:** `Apply`, `Get`, `Describe`, `Delete`, `Logs`, `Exec`, `RolloutStatus`, `PortForward`. Llamar a `render` sobre `Logs` o `Exec` para un marcador de recurso donde `supports_logs()` / `supports_exec()` sea `false` provoca un pánico.
+- **Ejecutor:** `public async fn kubectl<R: KubeResource>(cmd: KubectlCmd<R>) -> Result<ShellResult, ShellError>`.
+
+```verum
+mount core.shell.{KubectlCmd, KubeNamespace, KubeOutput, Pod, kubectl};
+
+let pods = kubectl<Pod>(KubectlCmd.Get {
+    name:           Maybe.None,
+    namespace:      Maybe.Some(KubeNamespace.parse("prod")?),
+    output:         KubeOutput.Wide,
+    all_namespaces: false,
+}).await?.ok()?;
+```
+
+## Funciones integradas puras y utilidades del sistema de archivos (`builtins`, `glob`, `watch`) {#pure-built-ins-and-filesystem-utilities-builtins-glob-watch}
+
+### Operaciones integradas de archivos y PATH (`core.shell.builtins`) {#built-in-file-and-path-operations-core-shell-builtins}
+
+Las implementaciones en Verum puro sobre `core.io.fs` y `core.base.env` evitan
+lanzar subprocesos y exponen errores uniformes `Result<..., ShellError>`:
+
+| Grupo | Funciones |
+| --- | --- |
+| Copiar / mover / borrar | `cp(from, to) -> Result<Int, ShellError>`, `mv(from, to)` (recurre a copia+borrado entre volúmenes), `rm(path)`, `rm_rf(path)` (tiene éxito si la ruta ya no existe) |
+| Directorios | `mkdir(path)`, `mkdir_p(path)` |
+| Leer / escribir | `cat(path) -> Result<Text, ShellError>`, `cat_bytes(path) -> Result<List<Byte>, ShellError>`, `write(path, &[Byte])`, `write_str(path, &Text)`, `append(path, &[Byte])` |
+| Consultas y PATH | `path_exists(path)`, `is_file(path)`, `is_dir(path)`, `which(&program) -> Maybe<PathBuf>` (comprueba `.exe`/`.cmd`/`.bat` en Windows), `command_exists(&program)` |
+| Auxiliares temporales | `temp_dir() -> PathBuf`, `temp_file() -> Result<TempFile, ShellError>` |
+
+### Expansión de rutas con glob (`core.shell.glob`) {#filesystem-globbing-core-shell-glob}
+
+`glob_in(base, pattern, include_hidden)` devuelve valores `PathBuf` ordenados
+lexicográficamente bajo un directorio base explícito. `glob`, `glob_files`,
+`glob_dirs` y `glob_with_hidden` operan desde el directorio de trabajo del
+proceso. `*` permanece dentro de un único componente de ruta, `**` atraviesa
+separadores, `?` coincide con un byte distinto del separador y `[abc]`/`[!abc]`
+coinciden con clases de caracteres. El recorrido entra en directorios reales y
+omite el descenso por enlaces simbólicos; los patrones inválidos devuelven
+`ShellError.SpawnFailed`.
+
+### Observación de rutas (`core.shell.watch`) {#watching-paths-core-shell-watch}
+
+`watch(pattern)` sondea el directorio actual cada 200 ms;
+`watch_with(pattern, interval, filter)` configura el intervalo y `WatchFilter`
+(`default()` omite coincidencias iniciales con un rebote de 100 ms;
+`with_initial`, `with_debounce`, `with_pattern`). `WatchEvent` tiene cuatro
+variantes: `Created { path }`, `Modified { path, prev_mtime, new_mtime }`,
+`Deleted { path }` y `Renamed { path }` (todas exponen `.path()`).
+
+Inicie los observadores dentro de un `AsyncRuntime` activo, lea eventos mediante
+`handle.receiver.recv_fut().await` o `handle.for_each(f).await`, y deténgalos
+mediante `handle.job.kill().await`. En macOS, `watch_native(pattern)` usa
+`kqueue` (suscribiéndose a las rutas coincidentes iniciales; `Modified` porta
+marcas de tiempo `Maybe.None`). En Linux, la compilación nativa de inotify falla
+actualmente; en Windows, `watch_native` recurre al sondeo periódico.
+
+## Utilidades puras de texto (`core.shell.text_utils`) {#pure-text-utilities-core-shell-textutils}
+
+Alternativas puras en proceso frente al lanzamiento de `grep`, `sed`, `awk`,
+`sort`, `uniq` y `wc`:
+
+| Función / Tipo | Signatura | Comportamiento |
+| --- | --- | --- |
+| `grep` / `grep_i` / `grep_v` | `(&Text, &List<Text>) -> List<Text>` | Filtro de líneas por subcadena exacta, insensible a mayúsculas o invertido |
+| `grep_re` / `grep_capture` | `(&Regex, &List<Text>) -> List<Text>` | Filtro de líneas por expresión regular / extracción de la primera coincidencia por línea coincidente |
+| `sed_replace` / `sed_replace_re` | `(&Text, pattern/rx, &Text) -> Text` | Reemplazo literal o por expresión regular (admite retroreferencias `$1`, `$2`) |
+| `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | Reemplazo literal por línea |
+| `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | Extracción de campo indexada desde 0 por espacios en blanco o separador explícito (`""` si falta) |
+| `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | Ordenación lexicográfica y deduplicación consecutiva |
+| `wc` / `Counts` | `(&Text) -> Counts { lines, words, bytes }` | Conteo de líneas, palabras y bytes |
+| `column_format` | `(&List<List<Text>>) -> Text` | Formateador tabular alineado con espacios de ancho automático |
+| `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | Envoltorios de transductor compatibles con `Pipeline` |
+
+## Recursos gestionados por CBGR (`core.shell.resources`) {#cbgr-managed-resources-core-shell-resources}
+
+`ShellFd`, `TempFile` y `FileLock` son tipos `affine` que liberan
+automáticamente los manejadores del sistema operativo al destruirse; `SharedFd`
+proporciona compartición por conteo de referencias entre tareas asíncronas.
+
+| Tipo | API principal | Comportamiento al destruir (`Drop`) |
+| --- | --- | --- |
+| `ShellFd` | `from_file(File)`, `unsafe from_raw(Int)`, `as_raw()`, `close()`, `is_closed()` | Cierra el descriptor `File` subyacente |
+| `TempFile` | `new()`, `new_in(&PathBuf)`, `path()`, `file()`, `persist() -> PathBuf` | Cierra el manejador y desenlaza el archivo salvo que se persista |
+| `FileLock` | `lock_exclusive(&Path)`, `lock_shared(&Path)`, `try_lock_exclusive(&Path) -> Result<Maybe<FileLock>, ShellError>`, `release()`; `LockKind` (`Shared`, `Exclusive`) | Libera el bloqueo consultivo de archivo completo y cierra el archivo |
+| `SharedFd` | `new(ShellFd)`, `clone()`, `as_raw()`, `is_unique()` | Cierra el descriptor cuando se descarta el último clon |
 
 ```verum
 {
     let lock: FileLock = FileLock.lock_exclusive(&Path.from_str("/var/lock/myapp"))?;
-    // bloqueo exclusivo mantenido durante la vida útil de `lock`
     do_critical_work();
-}  // el bloqueo se libera aquí automáticamente
+}  // el bloqueo consultivo se libera automáticamente aquí
 ```
 
-## 7. Permisos de shell {#7-shell-permissions}
+## Contexto, permisos y `MockLayer` (`context`, `permissions`) {#context-permissions-and-mocklayer-context-permissions}
 
-Un `PermissionSet` mantiene reglas separadas para lanzar programas, leer y escribir rutas, contactar hosts y acceder a variables de entorno. Construya una política con `PermissionSet.deny_all()` y habilite cada capacidad que necesite. Cada método `with_*` reemplaza la lista de permitidos de esa capacidad. Una lista vacía deniega todas las solicitudes para esa capacidad.
+### `ShellContext` y auxiliares libres (`core.shell.context`) {#shellcontext-and-free-helpers-core-shell-context}
+
+`ShellContext` encapsula directorio de trabajo, anulaciones aditivas de entorno,
+dialecto de shell, binario de shell, `PermissionSet`, `MockLayer` opcional,
+`verbose` y `dry_run`:
+
+- **Constructores:** `ShellContext.default()`, `ShellContext.for_tests()` (simulación vacía estricta + `PermissionSet.deny_all()`), `ShellContext.at(path)`, `ShellContext.mock(responses)`, `ShellContext.lenient_mock(responses)`.
+- **Constructores encadenables:** `with_cwd`, `with_env`, `with_flavour`, `with_shell`, `with_permissions`, `with_verbose`, `with_dry_run`.
+- **Auxiliares de resolución:** `effective_cwd() -> Maybe<Text>`, `configure_command(&mut Command)`, `resolve_shell() -> Text`, `shell_command_flag() -> Text`.
+- **Auxiliares libres:** `cwd() -> Maybe<Text>`, `cd(path: &Text) -> ShellContext`, `set_env(key: &Text, value: &Text) -> ShellContext`.
+
+:::note{title="Cableado actual de ejecución de ShellContext"}
+`core.shell.exec` resuelve actualmente su contexto invocando
+`ShellContext.default()` internamente, y `cd` / `set_env` / `cwd` igualmente se
+construyen a partir de `ShellContext.default()`. Un ámbito personalizado
+`provide ShellContext = ctx;` aún no intercepta `sh()`, `sh_check()` ni `run()`.
+:::
+
+### Permisos de shell (`core.shell.permissions`) {#shell-permissions-core-shell-permissions}
+
+`PermissionSet` porta listas de permitidos opcionales independientes (`run`,
+`fs_read`, `fs_write`, `net`, `env`) junto al tipo suma `PermissionKind` (`Run`,
+`FsRead`, `FsWrite`, `Net`, `Env`). Comience con `PermissionSet.deny_all()` y
+habilite capacidades mediante `with_run`, `with_fs_read`, `with_fs_write`,
+`with_net` y `with_env`, o utilice `PermissionSet.unrestricted()`.
 
 ```verum
 mount core.shell.context.PermissionSet;
 
 fn main() {
     let policy = PermissionSet.deny_all().with_env(["REGION"]).with_run(["build"]);
-    assert(policy.check_env("REGION").is_ok());
-    assert(policy.check_env("MODE").is_err());
-    assert(policy.check_run("/tools/build").is_ok());
+    assert(policy.check_env(&"REGION").is_ok());
+    assert(policy.check_env(&"MODE").is_err());
+    assert(policy.check_run(&"/tools/build").is_ok());
 }
 ```
 
-Pase la política a `ShellContext.with_permissions`. El ejecutor de comandos comprueba el programa antes de lanzarlo y devuelve `ShellError.PermissionDenied` cuando falla la comprobación. Las reglas de programa aceptan un comando exacto o su nombre base. Las reglas de entorno coinciden con el nombre completo de la variable.
+- `check_run` coincide con una ruta exacta de programa o su nombre base.
+- `check_fs_read` / `check_fs_write` comparan rutas absolutas normalizadas
+  léxicamente frente a directorios literales (cubriendo descendientes) o patrones
+  glob.
+- `check_net(host, port)` coincide con hosts exactos, dominios comodín
+  (`*.example.invalid:443`) y CIDR IPv4/IPv6 (`[::1]:22`); el puerto `0`
+  solicita una comprobación solo de host.
+- `check_env` coincide con nombres completos de variables.
+- `parse_frontmatter(source)` analiza directivas `// !@permission(...)` sobre
+  una línea base `deny_all()` (o devuelve `unrestricted()` cuando no hay ninguna
+  directiva presente).
 
-Use `with_fs_read` y `with_fs_write` para reglas de ruta. Ambas comprobaciones comparan una ruta absoluta tras una normalización léxica. Un directorio literal cubre a sus descendientes. Los patrones glob como `/project/out/*.log` seleccionan rutas coincidentes. El sistema de archivos resuelve los enlaces simbólicos cuando el llamador usa la ruta.
+### `MockLayer` — scripts de shell verificables {#8-mocklayer-testable-shell-scripts}
 
-Use `with_net` para hosts exactos, dominios con comodín y redes IPv4 o IPv6. Añada un puerto para restringir una regla, por ejemplo `*.example.invalid:443` o `[::1]:22`. Un llamador que pasa el puerto cero solicita una comprobación solo de host.
-
-`core.shell.permissions.parse_frontmatter` lee directivas `// !@permission(...)`, comenzando con una política de denegación total y recopilando las concesiones listadas. Un script sin directiva recibe `PermissionSet.unrestricted()`. Para permisos de script aplicados por la CLI en Tier 0 y Tier 1 AOT, utiliza el bloque TOML `// /// script` con `permissions = [...]` y `verum run --allow` / `--deny-all` (consulta [Modo script](../getting-started/script-mode.md#frontmatter)).
-
-## 8. `MockLayer` — scripts de shell comprobables mediante pruebas {#8-mocklayer-testable-shell-scripts}
-
-La capa simulada (*mock layer*) se construye a partir de una lista de `MockResponse` y se entrega a un `ShellContext` mediante un constructor estático; no existe un constructor encadenable `.mock(pattern, output)`:
+Construya un contexto simulado a partir de una lista de valores `MockResponse`
+usando `MockResponse.success(pattern, stdout)` y
+`MockResponse.failure(pattern, stderr, code)`:
 
 ```verum
 mount core.shell.context.{ShellContext, MockResponse};
 
 let ctx = ShellContext.mock([
-    MockResponse.success("git status".into(),
-                         "On branch main\nnothing to commit\n".into()),
-    MockResponse.success("docker ps".into(), "".into()),
+    MockResponse.success("git status", "On branch main\nnothing to commit\n"),
+    MockResponse.success("docker ps", ""),
 ]);
 ```
 
-`MockResponse.success(pattern, stdout)` y `MockResponse.failure(pattern, stderr, code)` son los dos constructores. Un patrón coincide primero de forma exacta y luego por subcadena; `"*"` es un comodín general. `ShellContext.lenient_mock([..])` es lo mismo con `strict_no_match` desactivado, de modo que un comando sin coincidencia pasa a un shell real en lugar de lanzar un error.
+`MockLayer.new(responses)` es estricto (`strict_no_match = true`, lanzando
+`ShellError.SpawnFailed` ante comandos sin coincidencia);
+`MockLayer.lenient(responses)` / `ShellContext.lenient_mock(...)` deja pasar si
+no hay coincidencia. La coincidencia comprueba primero el comando exacto, luego
+contención de subcadena y después el comodín `"*"`; `recorded_calls()` devuelve el
+registro de comandos despachados.
 
 :::caution{title="Aún no conectado al sistema de contextos"}
-`provide ShellContext = ctx;` todavía no llega a `sh()` / `sh_check()`. Ambos resuelven su contexto llamando INTERNAMENTE a `ShellContext.default()` (`core/shell/exec.vr`), por lo que un contexto simulado proporcionado se construye y luego se ignora: el comando sigue lanzándose de verdad.
-
-`vcs/specs/L2-standard/shell/mock_context_integration.vr` indica lo mismo en su propio comentario y es una especificación `typecheck-pass` exactamente por esa razón: fija la superficie de construcción, que SÍ está disponible, y no afirma el despacho, que aún no lo está.
-
-Hasta que esa conexión llegue, use la capa simulada a través de un `ShellContext` que pase explícitamente y lea los resultados de `ShellResult` — `.stdout()`, `.text()`, `.lines()`, `.code()`, `.success()`.
+Dado que `core.shell.exec` resuelve actualmente `ShellContext.default()`
+internamente, `provide ShellContext = ctx;` aún no intercepta `sh()` ni
+`sh_check()`. Hasta que llegue el cableado de despacho de contexto, construya e
+invoque `MockLayer.dispatch(&cmd)` explícitamente en las pruebas e inspeccione
+los resultados mediante los accesores de `ShellResult`.
 :::
 
-## 9. Trabajos en segundo plano {#9-background-jobs}
+## Trabajos en segundo plano y transmisión en flujo (`jobs`, `stream`) {#background-jobs-and-streaming-jobs-stream}
 
-Llame a `background(command)` o `background_with_grace(command, grace)` dentro de una tarea asíncrona en ejecución. El trabajo toma propiedad del texto del comando y devuelve un `JobHandle` de inmediato. Use `command()` para inspeccionar el comando enviado y `is_finished()` para comprobar su estado.
+### Trabajos en segundo plano (`core.shell.jobs`) {#background-jobs-core-shell-jobs}
+
+Llame a `background(command)` o `background_with_grace(command, grace)` dentro de
+una tarea asíncrona activa para obtener un `JobHandle` (`command()`,
+`is_finished()`, `wait() -> JobWait`, `kill() -> JobWait`). Tanto `wait()` como
+`kill()` consumen el manejador; esperar a `JobWait` devuelve
+`Result<ShellResult, ShellError>`.
+
+| Orquestador | Signatura | Semántica |
+| --- | --- | --- |
+| `wait_all` | `async fn(List<JobHandle>) -> List<Result<ShellResult, ShellError>>` | Espera a todos los manejadores en orden de entrada |
+| `parallel` | `async fn(List<Text>) -> List<Result<ShellResult, ShellError>>` | Ejecuta todos los comandos concurrentemente; los errores no abortan a los hermanos |
+| `parallel_bounded` | `async fn(List<Text>, max_in_flight: Int) -> List<Result<ShellResult, ShellError>>` | Limita los comandos concurrentes cuando `max_in_flight > 0` |
+| `fail_fast` | `async fn(List<Text>) -> Result<List<ShellResult>, ShellError>` | Cancela los pares al primer error o salida distinta de cero; espera la limpieza antes de devolver el primer error |
+| `fanout` | `async fn(List<Text>, NurseryErrorBehavior) -> Result<List<Result<ShellResult, ShellError>>, ShellError>` | Ejecución estructurada en vivero (*nursery*); las salidas distintas de cero se asignan a `NonZeroExit` por elemento |
+
+### Transmisión acotada de líneas (`core.shell.stream`) {#bounded-line-streaming-core-shell-stream}
+
+`stream_lines_bounded(&command, config).await` devuelve un `LineStream`
+(`receiver: Receiver<Result<Text, ShellError>>`, `job: JobHandle`, métodos
+`collect()` y `for_each(f)`). `StreamConfig.default()` establece `buffer = 256`,
+`on_overflow = OverflowPolicy.Block`, `read_chunk = 8192`,
+`max_memory = 16 MiB`; los preajustes `StreamConfig.lossy(cap)` (`DropOldest`) y
+`StreamConfig.sampled(cap, interval)` (`Sample(interval)`), junto con
+`OverflowPolicy.DropNewest` y
+`OverflowPolicy.Coalesce(fn(Text, Text) -> Text)`, controlan la contrapresión.
+`stream_lines(&command)` envuelve esto como un generador asíncrono con
+`max_memory = 0`.
+
+## Solicitudes interactivas, progreso y señales (`interactive`, `progress`, `signal`) {#interactive-prompts-progress-and-signals-interactive-progress-signal}
+
+### Solicitudes interactivas (`core.shell.interactive`) {#interactive-prompts-core-shell-interactive}
+
+| Función | Signatura | Comportamiento |
+| --- | --- | --- |
+| `input` / `input_opt` | `(&Text) -> Text` / `(&Text) -> Maybe<Text>` | Muestra un aviso y lee una línea (`input_opt` devuelve `Maybe.None` en EOF) |
+| `input_default` | `(&Text, &Text) -> Text` | Devuelve `default` ante entrada vacía |
+| `input_required` | `(&Text) -> Text` | Vuelve a solicitar hasta obtener una entrada no vacía |
+| `input_validated<T>` | `(&Text, fn(Text) -> Result<T, Text>) -> T` | Vuelve a solicitar imprimiendo `× <msg>` hasta que el validador devuelva `Result.Ok` |
+| `password` | `(&Text) -> Text` | Lee una línea de contraseña (las capas intermedias de desactivación de eco de plataforma son actualmente operaciones sin efecto, por lo que la entrada sigue haciendo eco hasta conectar los intrínsecos de eco de terminal) |
+| `confirm` / `confirm_default_yes` | `(&Text) -> Bool` | `[y/N]` (por defecto `false`) o `[Y/n]` (por defecto `true`) |
+| `select<T: Clone>` / `multi_select` | `(&Text, &[(Text, T)]) -> T` / `(&Text, &[Text]) -> List<Int>` | Selección en menú numerado (visualización basada en 1; `multi_select` devuelve índices basados en 0) |
+
+### Barras de progreso e indicadores giratorios (`core.shell.progress`) {#progress-bars-and-spinners-core-shell-progress}
+
+- `Progress` (`@must_consume`, implementa `Drop`): `Progress.new(label, total)`, `.with_style(ProgressStyle)` (`Bar`, `Bar2`, `Counter`, `Percent`), `.advance()`, `.set(current)`, `.done(message)`. Muestra el tiempo transcurrido y el ETA mediante retorno de carro.
+- `Spinner` (`@must_consume`, implementa `Drop`): `Spinner.start(label)` lanza una animación asíncrona en el tiempo de ejecución actual usando `SpinnerFrames.dots()`; `.stop(message) -> SpinnerStop` devuelve un `Future` que cancela la tarea, limpia la línea e imprime el mensaje final.
+
+### Manejadores de señales (`core.shell.signal`) {#signal-traps-core-shell-signal}
+
+| Elemento | Signatura | Comportamiento |
+| --- | --- | --- |
+| `trap` | `fn(sig: Signal, handler: fn()) -> Result<(), SignalError>` | Instala un manejador de señal de proceso sin entorno capturado |
+| `on_interrupt` / `on_terminate` | `fn(handler: fn()) -> Result<(), SignalError>` | Instala un manejador para `Signal.Int` / `Signal.Term` |
+| `cleanup_on_exit` | `fn(handler: fn()) -> Result<(), SignalError>` | Registra `handler` en `Int`, `Term` y `Hup` |
+| `with_trap<T>` / `with_interrupt_trap<T>` | `fn([sig,] handler: fn(), body: fn() -> T) -> T` | Instalación con ámbito y restauración RAII mediante `SignalGuard` |
+| `with_signal_ignored<T>` | `fn(sig: Signal, body: fn() -> T) -> T` | Ignora `sig` durante `body` y luego restablece la disposición |
+| `SignalGuard` | `affine`, `@must_consume`; `install(sig, handler) -> Result<SignalGuard, SignalError>`, `release(self)` | Restaura la disposición anterior del SO en `release()` o `Drop` |
+
+## Configuración de scripts con tipos de refinamiento (`core.shell.verify`) {#refinement-typed-script-configuration-core-shell-verify}
+
+`core.shell.verify` proporciona átomos de configuración analizados que rechazan
+entradas inválidas con `ShellError.SpawnFailed`:
+
+| Tipo | Contrato de validación | Accesores |
+| --- | --- | --- |
+| `NonEmpty<T>` | `new(head)` / `from_list(xs)` — exige al menos un elemento | `len()`, `first()`, `into_list()` |
+| `BoundedText` | `parse(value, min, max)` — comprueba `min <= len <= max`; implementa `ShellEscape` | `as_text()` |
+| `EnvName` | `parse(s)` — coincide con `^[A-Za-z_][A-Za-z0-9_]*$` | `as_text()` |
+| `EnvValue` | `parse(s)` — rechaza bytes NUL (`\0`) incrustados | `as_text()` |
+| `SemVerRef` | `parse(s)` — cadena de versión semántica | `as_text()` |
+| `PortNumber` | `parse(n)` — entero en `1..=65535` | `as_int()` |
+| `HostName` | `parse(s)` — nombre de host RFC-1123, ≤ 253 caracteres | `as_text()` |
+| `S3Bucket` | `parse(s)` — 3–63 caracteres en minúscula/dígito/punto/guion, sin `..` | `as_text()` |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout_sec)` — combina `KubeName`, `SemVerRef`, `KubeNamespace`, ruta `.yaml`/`.yml` y `PortNumber` | Campos de registro |
+
+## Auxiliares de scripts (`core.shell.script`) {#script}
+
+Utilidades integrales para scripts de shell independientes `#!/usr/bin/env verum`:
+
+| Función | Signatura | Comportamiento |
+| --- | --- | --- |
+| `args` | `fn() -> List<Text>` | Devuelve los argumentos CLI suministrados por el usuario (excluyendo `argv[0]`) |
+| `arg` | `fn(n: Int) -> Maybe<Text>` | Devuelve el `n`-ésimo argumento de usuario (indexado desde 0) |
+| `args_count` | `fn() -> Int` | Conteo de argumentos de usuario |
+| `exit` / `exit_success` / `exit_failure` | `fn(code: Int) -> !` / `fn() -> !` | Termina inmediatamente con `code`, `0` o `1` |
+| `die` | `fn(msg: &Text, code: Int) -> !` | Imprime `msg` en stderr y termina con `code` |
+| `bootstrap` | `fn(source: &Text) -> Result<ShellContext, ShellError>` | Analiza la cabecera `// !@permission(...)` en un `ShellContext` |
+| `bootstrap_from_file` | `fn(path: &Path) -> Result<ShellContext, ShellError>` | Lee `path` y llama a `bootstrap` |
+| `script_main` | `async fn(body_outcome: Result<(), ShellError>) -> !` | Sale con `0` ante `Result.Ok(())`, o imprime `error: ...` en stderr y sale con `1` ante `Result.Err` |
 
 ```verum
-mount core.shell.jobs.{JobWait, background_with_grace};
-mount core.time.duration.Duration;
+mount core.shell.script.{arg, die, script_main};
+mount core.shell.{sh_check, ShellError};
 
-fn start_background(command: Text, grace: Duration, cancel: Bool) -> JobWait {
-    let job = background_with_grace(command, grace);
-    if cancel { job.kill() } else { job.wait() }
+async fn run_task() -> Result<(), ShellError> {
+    let target = match arg(0) {
+        Maybe.Some(t) => t,
+        Maybe.None => die(&"usage: deploy.vr <environment>", 2),
+    };
+    let out = sh#"echo Deploying to ${target}".run_check().await?.ok()?;
+    print(f"{out.stdout()}");
+    Result.Ok(())
+}
+
+async fn main() {
+    script_main(run_task().await).await;
 }
 ```
 
-Tanto `wait()` como `kill()` consumen el identificador (*handle*) y devuelven un futuro `JobWait`. Espérelo con `await` para recibir `Result<ShellResult, ShellError>`. Una salida normal conserva el código de salida del proceso, incluido un código distinto de cero, junto con stdout y stderr. La cancelación surte efecto cuando se solicita. Un proceso en ejecución dispone del periodo de gracia especificado para terminar antes de que el entorno de ejecución fuerce su terminación y lo recolecte.
+## Estado {#status}
 
-`parallel(commands).await` devuelve el resultado de cada comando en el orden de entrada. `parallel_bounded(commands, limit).await` mantiene hasta `limit` comandos en vuelo cuando el límite es positivo. Ambos conservan el estado de salida de cada proceso finalizado.
+| Submódulo | Estado | Suite de conformidad |
+| --- | --- | --- |
+| `core.shell.escape` | **partial** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape) (`ShellFlavour` y `default_flavour` cubiertos; los métodos de iteración de caracteres de `Escaper` se prueban por separado) |
+| `core.shell.result` | **regression-only** | [core-tests/shell/result](https://github.com/verum-lang/verum/tree/main/core-tests/shell/result) |
+| `core.shell.builtins` | **unverified** | [core-tests/shell/builtins](https://github.com/verum-lang/verum/tree/main/core-tests/shell/builtins) |
+| `core.shell.executor` | **unverified** | [core-tests/shell/executor](https://github.com/verum-lang/verum/tree/main/core-tests/shell/executor) |
+| `core.shell.jobs` | **unverified** | [core-tests/shell/jobs](https://github.com/verum-lang/verum/tree/main/core-tests/shell/jobs) |
+| `core.shell.stream` | **unverified** | [core-tests/shell/stream](https://github.com/verum-lang/verum/tree/main/core-tests/shell/stream) |
+| `core.shell.text_utils` | **unverified** | [core-tests/shell/text_utils](https://github.com/verum-lang/verum/tree/main/core-tests/shell/text_utils) |
+| `core.shell.dsl.git` | **unverified** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
+| `core.shell.dsl.docker` | **unverified** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
+| `core.shell.dsl.kubectl` | **unverified** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
+| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `pipeline`, `progress`, `resources`, `script`, `signal`, `transducer`, `verify`, `watch` | **unverified** | Sin directorio de suite independiente todavía |
 
-`fail_fast(commands).await` devuelve los resultados exitosos en el orden de entrada. Si un comando falla mientras uno anterior sigue en ejecución, el grupo cancela a sus pares y espera su limpieza antes de devolver el primer error observado. Una salida distinta de cero produce `ShellError.NonZeroExit` con el estado original y stderr.
+## Véase también {#see-also}
 
-`fanout(commands, NurseryErrorBehavior.WaitAll).await` ejecuta los comandos en un *nursery* y devuelve un resultado por entrada. Un comando que termina sin éxito aporta un `ShellError.NonZeroExit` en su posición. El *nursery* informa sus propios fallos de tarea mediante el `Result` exterior.
-
-## 10. Transmisión en flujo — lectores de líneas acotados {#10-streaming-bounded-line-readers}
-
-Llame a `core.shell.stream.stream_lines_bounded(&command, config).await` desde un `AsyncRuntime` activo. Inicia el comando de shell y devuelve `Result<LineStream, ShellError>`. El receptor produce líneas de stdout como UTF-8. Los saltos de línea se eliminan y una línea final puede terminar en EOF. Un UTF-8 inválido produce un `ShellError.SpawnFailed` con el comando.
-
-`StreamConfig.default()` almacena en búfer hasta 256 líneas, lee hasta 8192 bytes cada vez y limita stdout total a 16 MiB incluidos los saltos de línea. Un búfer lleno hace esperar al productor. `StreamConfig.lossy(capacity)` descarta la línea más antigua del búfer cuando está lleno. `StreamConfig.sampled(capacity, interval)` conserva la primera línea y luego una línea cada `interval` posiciones. La capacidad y el intervalo deben ser positivos.
-
-`stream.collect().await` drena un `LineStream` en `Result<List<Text>, ShellError>`. Espere `stream.job.wait()` para obtener el estado de salida del comando. El generador asíncrono `stream_lines(&command)` usa prelectura acotada y no tiene límite total de bytes.
-
-### Observación de rutas {#watching-paths}
-
-`core.shell.watch.watch(pattern)` sondea el directorio actual cada 200 ms. Use `watch_with(pattern, interval, filter)` para cambiar el intervalo o configurar un `WatchFilter`. El patrón glob principal y cualquier patrón de filtro coinciden con rutas relativas al directorio observado. Use `/` entre componentes en un glob.
-
-`WatchFilter.default()` omite las rutas existentes y usa una ventana de antirrebote (*debounce*) de 100 ms. `with_initial(true)` informa las coincidencias existentes como `Created`. `with_pattern(pattern)` restringe aún más las coincidencias. `with_debounce(window)` publica los cambios netos en el primer escaneo al expirar la ventana o después. Un cambio que se revierte antes de ese escaneo no produce evento. Una ventana cero publica los cambios en el escaneo que los observa. El sondeo compara los tiempos de modificación con resolución de un segundo.
-
-Inicie un observador dentro de un `AsyncRuntime` activo. En macOS, `watch_native(pattern)` usa kqueue para suscribirse a las rutas que coinciden al inicio. Un renombrado nativo transporta la ruta reportada por el sistema operativo. Las modificaciones nativas llevan `Maybe.None` para ambas marcas de tiempo. Las modificaciones por sondeo llevan `Maybe.Some` con las marcas de tiempo Unix anterior y actual.
-
-Lea un evento con `handle.receiver.recv_fut().await`. Esperar `handle.job.kill()` solicita la cancelación y devuelve `ShellError.Cancelled` cuando el trabajador se detiene. El receptor de eventos se cierra cuando el trabajador finaliza. Espere `handle.job.wait()` para observar un error de registro o del sistema de archivos.
-
-El backend nativo de Linux selecciona inotify y actualmente falla al compilar. En Windows, `watch_native` recurre al observador por sondeo, que utiliza `core.io.fs.read_dir` y `core.io.fs.metadata` respaldados por identificadores nativos de búsqueda de directorios y consultas de información de archivos de Windows.
-
-## 11. Referencias cruzadas {#11-cross-references}
-
-- [Manual de recetas → Herramienta CLI](../cookbook/cli-tool.md) — construcción de una aplicación CLI completa con `core.shell`.
-- [Manual de recetas → Scripting de shell](../cookbook/shell-scripting.md) — recetas de `core.shell`.
-- [Tutoriales → Herramienta CLI](../tutorials/cli-tool.md) — recorrido guiado.
-- [Stdlib → io](./io.md) — la base de E/S de archivos.
-- [Stdlib → context](./context.md) — el mecanismo de inyección de dependencias para `ShellContext`.
-- [Lenguaje → sistema de contextos](../language/context-system.md) — la superficie subyacente del lenguaje.
-- [Tipos de arquitectura → Capability](../architecture-types/primitives/capability.md) — la contraparte arquitectónica de `PermissionSet`.
+- [Recetario: scripting de shell](../cookbook/shell-scripting.md) — recetas prácticas con `core.shell`.
+- [Recetario: construcción de una herramienta CLI](../cookbook/cli-tool.md) — combinación de `core.cli` y `core.shell`.
+- [Modo script](../getting-started/script-mode.md) — scripts independientes, shebangs y aislamiento CLI con `--allow`.
+- [`core.cli`](./cli.md) — análisis declarativo y verificación de argumentos CLI.
+- [`core.script`](./script.md) — incrustación de scripts Verum dentro de un programa anfitrión en Verum.
+- [`core.io`](./io.md) — primitivas subyacentes de archivos y procesos.
+- [`core.context`](./context.md) — sustrato de inyección de dependencias para `ShellContext`.

@@ -1,26 +1,26 @@
 ---
 sidebar_position: 2
 title: "Рукостискання TLS 1.3 (RFC 8446 §4)"
-description: "Типізовані автомати станів рукостискання клієнта та сервера, формати повідомлень і згортання транскрипту."
+description: "Типізовані автомати станів рукостискання клієнта та сервера, формати повідомлень, згортання транскрипту та верифікація сесійних квитків."
+status: unverified
+status_detail: "Автомат станів рукостискання, кодек повідомлень і модулі відновлення реалізовані в core.net.tls13.handshake; набори core-tests/net/tls13/handshake наразі залишаються неверифікованими в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "45023dd84ece1c4c"
+canonicalSha256: "6b4db6f9771fbff0"
 slug: "/uk/docs/stdlib/net/tls/handshake"
 ---
 
 # Рукостискання TLS 1.3 — RFC 8446 §4 {#tls-1-3-handshake-rfc-8446-4}
 
-`core.net.tls13.handshake` визначає повідомлення та стани рукостискання TLS 1.3.
-Клієнт обробляє кожне декодоване повідомлення рукостискання через
-`ClientSm.on_handshake` і повертає наступний стан або помилку TLS.
+`core.net.tls13.handshake` визначає повідомлення, кодеки, хеш транскрипту та автомати станів рукостискання клієнта і сервера TLS 1.3. Клієнт споживає кожне декодоване повідомлення рукостискання через `ClientSm.on_handshake` і повертає наступний стан разом зі значенням `StepOutput` (або `TlsError`).
 
 ## Типізований автомат станів {#typed-state-machine}
 
-Стан клієнта містить дані, необхідні для наступного повідомлення.
+Кожен варіант `ClientSm` зберігає точний стан, необхідний для наступного допустимого повідомлення рукостискання:
 
 ```verum
-// Кожен варіант має суфікс `Sm` — голі імена позначають типи записів
-// станів, і варіанти суми типів не повинні з ними конфліктувати.
+// Кожен варіант має суфікс `Sm`, щоб варіанти суми не конфліктували
+// з базовими типами записів станів.
 public type ClientSm is
       StartSm { config: Tls13ClientConfig }
     | WaitServerHelloSm(WaitServerHello)
@@ -33,78 +33,47 @@ public type ClientSm is
     | ClosedSm;
 ```
 
-`ClientSm.start()` отримує ефемерні пари ключів із `LocalDhePool`.
-Застосунок із власним джерелом ефемерних ключів може передати `DhePool`
-до `start_with_key_pool`. `DheKeyPair.from_x25519_secret` виводить
-відкриту половину зі свіжого закритого ключа, наданого викликачем. Клієнт надсилає
-кожну відкриту частку й зберігає відповідну закриту половину для ServerHello.
-Коли вибрано X25519, клієнт QUIC може сформувати початковий політ (Initial flight), що містить
-TLS ClientHello, його 32-байтове випадкове значення та 32-байтову відкриту частку X25519.
-Цей шлях виконується в інтерпретаторі з вихідного коду та серіалізованого байткоду.
+- `ClientSm.start()` отримує ефемерні пари ключів із `LocalDhePool`. Застосунки, що надають власну генерацію ключів, передають `&mut dyn DhePool` до `start_with_key_pool`. `DheKeyPair.from_x25519_secret` виводить відкриту половину зі свіжого приватного ключа, наданого викликачем.
+- `ServerConfig.new` приймає ланцюжок сертифікатів DER у порядку від листка до кореня, `Heap<dyn CertSigner>`, `Heap<dyn DhePool>`, прийнятні значення `NamedGroup`, пріоритети ALPN та значення `CipherSuite`. Кожне рукостискання бере свіжий `ServerHello.random` і запитує власну ефемерну пару ключів із налаштованого пулу.
+- `ServerSm` споживає `ClientHello`, видає серверну послідовність (`ServerHello`, `EncryptedExtensions`, `Certificate`, `CertificateVerify`, `Finished`) та перевіряє `Finished` клієнта перед переходом до підключеної сесії.
 
-`ServerConfig.new` приймає ланцюжок сертифікатів у DER-форматі (починаючи з кінцевого), `Heap<dyn CertSigner>`,
-`Heap<dyn DhePool>`, допустимі групи, пріоритети ALPN та набори шифрів.
-Кожне серверне рукостискання генерує свіже значення `ServerHello.random`. З'єднання, що використовують
-спільну політику, використовують той самий підписувач і запитують у налаштованого пулу власну
-ефемерну пару ключів. Блокування пулу охоплює лише цей запит.
-
-`ServerSm` очікує на ClientHello, формує свій політ повідомлень і перевіряє
-клієнтський Finished перед тим, як повідомити про встановлену сесію.
+:::note{title="Примітка інтерпретатора щодо динамічних дескрипторів CertSigner"}
+Інтерпретатор наразі повідомляє про помилку при звільненні останнього власницького дескриптора динамічно реалізованого `CertSigner`.
+:::
 
 ## Таблиця повідомлень рукостискання {#handshake-message-table}
 
-| Код типу | Повідомлення | Модуль | KAT |
-|:--------:|--------------|--------|-----|
-| 1 | `ClientHello` | `handshake.messages` | [`client_hello_encode`](#references) |
-| 2 | `ServerHello` + HRR | той самий | [`server_hello_encode`](#references), [`hrr_random_sentinel`](#references) |
-| 4 | `NewSessionTicket` | той самий | [`new_session_ticket_encode`](#references), [`nst_early_data_ext_kat`](#references) |
-| 5 | `EndOfEarlyData` | той самий | [`handshake_roundtrip`](#references) |
-| 8 | `EncryptedExtensions` | той самий | [`encrypted_extensions_encode`](#references) |
-| 11 | `Certificate` | той самий | [`certificate_encode_kat`](#references) |
-| 13 | `CertificateRequest` | той самий | [`certificate_request_encode`](#references) |
-| 15 | `CertificateVerify` | той самий | [`certificate_encode_kat`](#references) |
-| 20 | `Finished` | той самий | [`finished_encode_kat`](#references), [`finished_mac`](#references) |
-| 24 | `KeyUpdate` | той самий | [`handshake_roundtrip`](#references) |
-| 254 | `message_hash` (синтетичне, §4.4.1) | той самий | [`derive_secret_label_bytes`](#references) |
+| Код типу | Повідомлення | Модуль | Розділ RFC 8446 |
+| :---: | --- | --- | --- |
+| `1` | `ClientHello` | `handshake.messages` | §4.1.2 |
+| `2` | `ServerHello` / `HelloRetryRequest` | `handshake.messages` | §4.1.3 |
+| `4` | `NewSessionTicket` | `handshake.messages` | §4.6.1 |
+| `5` | `EndOfEarlyData` | `handshake.messages` | §4.5 |
+| `8` | `EncryptedExtensions` | `handshake.messages` | §4.3.1 |
+| `11` | `Certificate` | `handshake.messages` | §4.4.2 |
+| `13` | `CertificateRequest` | `handshake.messages` | §4.3.2 |
+| `15` | `CertificateVerify` | `handshake.messages` | §4.4.3 |
+| `20` | `Finished` | `handshake.messages` | §4.4.4 |
+| `24` | `KeyUpdate` | `handshake.messages` | §4.6.3 |
+| `254` | `message_hash` (синтетичний дайджест HRR) | `handshake.transcript` | §4.4.1 |
 
-Кожне повідомлення кодується зі спільною 4-байтовою обгорткою:
+Кожне повідомлення рукостискання використовує спільну 4-байтову обгортку:
 
-```
+```text
 [msg_type u8] [length u24] [body ...]
 ```
 
-Цикл кодування → декодування перевіряється у
-[`handshake_roundtrip`](#references) для всіх 10 варіантів, що генеруються.
+Допоміжні функції з префіксом довжини (`vec_u8`, `vec_u16`, `vec_u24` у `handshake.codec`) резервують місце під префікс у вихідному буфері та заповнюють довжину після повернення синхронного замикання записувача; тіло, що перевищує ширину префікса, повертає `CodecError.Overflow`, а записувач із помилкою залишає вже записані байти в буфері.
 
-Кодер резервує місце під довжину у вихідному буфері та заповнює його після успішного запису тіла.
-У разі збою записувач зберігає вже додані байти. Занадто велике для свого префікса тіло
-повертає `CodecError.Overflow`. Публічні функції `vec_u8`, `vec_u16` та
-`vec_u24` потребують синхронного записувача.
+### Пропозиції PSK та розв’язання SNI {#psk-offers-and-sni-resolution}
 
-Для пропозиції PSK створіть кожен ідентифікатор через `PskIdentity.new(identity, age)`,
-а потім передайте ідентифікатори та відповідні зв'язувачі до `OfferedPsks.new`.
-Обидва конструктори повертають `Result<..., CodecError>`. Ідентифікатор містить 1–65 535 байтів.
-`encode_binders` записує один байт довжини для кожного зв'язувача розміром 32–255 байтів.
-Порожня пропозиція, зв'язувач коротший за 32 байти або різна кількість ідентифікаторів і
-зв'язувачів відхиляються з `CodecError.InvalidValue`.
+- **Пропозиції PSK (`handshake.psk`)**: конструюйте кожну ідентичність через `PskIdentity.new(identity, age)` (1–65 535 байтів) і збирайте пропозиції через `OfferedPsks.new(identities, binders)`. `encode_binders` записує 1-байтову довжину для кожного 32–255-байтового зв’язувача (binder). Порожні пропозиції, зв’язувачі коротші за 32 байти або невідповідність кількості завершуються з `CodecError.InvalidValue`.
+- **Розв’язання SNI (`handshake.sni_resolver`)**: налаштуйте `ExactMatchResolver` через `with_exact(host, identity)`, `with_wildcard(pattern, identity)` (шаблон повинен починатися з `*.`) та `with_default(identity)`, поєднуючи ланцюжки від листка до кореня з підписувачем через `ServerIdentity.new(chain, signer)`. Точні імена хостів мають пріоритет над однорівневими масками, які мають пріоритет над типовим значенням; незіставлені або відсутні імена дають `SniResolveError.NoMatch` чи `SniResolveError.NoSniProvided`.
 
-Налаштуйте `ExactMatchResolver` із `core.net.tls13.handshake.sni_resolver` за допомогою
-`with_exact(host, identity)`, `with_wildcard(pattern, identity)` та
-`with_default(identity)`. Кожен метод повертає налаштований розпізнавач; шаблон із
-символом підстановки має починатися з `*.`, інакше `with_wildcard` залишає розпізнавач без змін.
-`ServerIdentity.new(chain, signer)` зберігає разом ланцюжок сертифікатів (від кінцевого)
-та бекенд підпису. Точний збіг хоста має пріоритет над шаблоном із символом підстановки,
-який відповідає одній непорожній мітці. Значення за замовчуванням покриває невідповідні або відсутні
-імена. Розпізнавач без відповідного запису чи значення за замовчуванням повертає
-`SniResolveError.NoMatch` або `SniResolveError.NoSniProvided`.
+## `ClientHello` {#clienthello}
 
-Наразі інтерпретатор повідомляє про помилку під час звільнення останнього
-власницького дескриптора до динамічно реалізованого `CertSigner`.
-
-## ClientHello {#clienthello}
-
-```
-uint16 legacy_version = 0x0303;        ← сумісність із проміжними пристроями (TLS 1.2)
+```text
+uint16 legacy_version = 0x0303;        // сумісність із проміжними вузлами (TLS 1.2)
 opaque random[32];
 opaque legacy_session_id<0..32>;
 CipherSuite cipher_suites<2..2^16-2>;
@@ -112,208 +81,96 @@ opaque legacy_compression_methods<1..2^8-1> = { 0 };
 Extension extensions<8..2^16-1>;
 ```
 
-Особливості проходження проміжних пристроїв (middlebox), закладені в кодері:
+Вимоги сумісності з проміжними вузлами, яких дотримується кодер:
 
-- `legacy_version` завжди дорівнює `0x0303`; справжня версія передається в
-  розширенні `supported_versions`.
+- `legacy_version` завжди дорівнює `0x0303`; TLS 1.3 (`0x0304`) узгоджується в розширенні `supported_versions`.
 - `legacy_compression_methods` завжди дорівнює `[0x00]`.
-- `legacy_session_id` віддзеркалюється сервером у полі
-  `legacy_session_id_echo`; типовим є 32-байтове значення.
+- `legacy_session_id` віддзеркалюється сервером у `legacy_session_id_echo`.
 
-## ServerHello та HelloRetryRequest {#serverhello-and-helloretryrequest}
+## `ServerHello`, `HelloRetryRequest` та сигнальні значення пониження {#serverhello-helloretryrequest-and-downgrade-sentinels}
 
-ServerHello та HRR мають однаковий дротовий формат. Сервер сигналізує
-«запитано повторну спробу», встановлюючи поле `random` у фіксований 32-байтовий
-SHA-256 геш від `"HelloRetryRequest"` (RFC 8446 §4.1.3):
+`ServerHello` і `HelloRetryRequest` поділяють той самий дротовий формат. Сервер сигналізує про повторну спробу, встановлюючи `ServerHello.random` у фіксований 32-байтовий дайджест SHA-256 від `"HelloRetryRequest"` (RFC 8446 §4.1.3):
 
-```
+```text
 HRR_RANDOM = CF 21 AD 74 E5 9A 61 11 BE 1D 8C 02 1E 65 B8 91
              C2 A2 11 16 7A BB 8C 5E 07 9E 09 E2 C8 A8 33 9C
 ```
 
-Визначення на боці клієнта: побайтово точне порівняння отриманого `random` із
-`HRR_RANDOM`. Сервери ПОВИННІ надсилати саме це значення; див.
-[`hrr_random_sentinel`](#references).
+Використовуйте `is_hello_retry_request(&server_hello)`, щоб відрізнити HRR від звичайного `ServerHello`.
 
-## Сигнальне значення зниження версії (§4.1.3) {#downgrade-sentinel-4-1-3}
+Згідно з RFC 8446 §4.1.3, сервер із підтримкою TLS 1.3, що узгоджує TLS 1.2 або 1.1, розміщує 8-байтове сигнальне значення наприкінці `ServerHello.random`:
 
-Сервер із підтримкою TLS 1.3, змушений узгодити 1.2, має встановити останні
-8 байтів `ServerHello.random` у сигнальне значення:
-
-```
+```text
 DOWNGRADE_SENTINEL_TLS12 = "DOWNGRD\x01"
 DOWNGRADE_SENTINEL_TLS11 = "DOWNGRD\x00"
 ```
 
-Клієнт із підтримкою 1.3 виявляє будь-яке з цих сигнальних значень у ServerHello 1.2 та
-перериває з'єднання з `TlsError.ProtocolVersion`. Див.
-[`version_codepoints`](#references).
+`ClientSm` виявляє будь-яке з цих значень і перериває рукостискання з `TlsError.ProtocolVersion`.
 
-## Геш транскрипту (§4.4.1) {#transcript-hash-4-4-1}
+## Хеш транскрипту (§4.4.1) {#transcript-hash-4-4-1}
 
-Єдиний поточний геш накопичує кожен байт повідомлень рукостискання від
-`ClientHello1` до поточного моменту. `Transcript.snapshot()` повертає
-власницький `List<Byte>` завдовжки 32 байти для SHA-256 або 48 байтів для SHA-384.
-`HashKind` набору шифрів реалізує `Clone`. Клонування селектора
-зберігає алгоритм для використання в транскрипті та розкладі ключів.
-Викликачі можуть зберігати або змінювати знімок, доки транскрипт приймає
-нові повідомлення. HelloRetryRequest повторно ініціалізує транскрипт синтетичним
-записом `message_hash`.
+`Transcript` накопичує кожен байт повідомлень рукостискання починаючи з `ClientHello1`. `Transcript.snapshot()` повертає власний `List<Byte>` на 32 байти для `HashKind.Sha256` або 48 байтів для `HashKind.Sha384` без мутування активного хешера. При `HelloRetryRequest` виклик `Transcript.reseed_for_hrr()` замінює поточний хешер новим екземпляром, ініціалізованим синтетичним фреймом `message_hash`:
 
-```
+```text
 new transcript := type(254) || length(hash_len) || Hash(ClientHello1)
 ```
 
-`Transcript.reseed_for_hrr()` замінює поточний гешер новим
-і передає йому 4-байтовий префікс + `Hash(CH1)`. Див.
-[`transcript_surface`](#references).
+## MAC `Finished` (§4.4.4) {#finished-mac-4-4-4}
 
-## Finished MAC (§4.4.4) {#finished-mac-4-4-4}
-
-```
+```text
 finished_key = HKDF-Expand-Label(base_key, "finished", "", Hash.len)
 verify_data  = HMAC-Hash(finished_key, Transcript-Hash(everything so far))
 ```
 
-`base_key` — це секрет трафіку *відправника* на поточному етапі
-(`client_handshake_traffic_secret` для клієнтського Finished,
-`server_handshake_traffic_secret` для серверного). Тіло повідомлення
-рукостискання Finished складається рівно з `verify_data` без жодного обрамлення
-понад стандартну 4-байтову обгортку рукостискання.
+`base_key` — це секрет трафіку рукостискання сторони, що записує (`client_handshake_traffic_secret` або `server_handshake_traffic_secret`). Обидва автомати станів перевіряють точну довжину дайджесту та порівнюють `verify_data` за сталий час. Після перевірки `Finished` клієнта `ServerSm` поділяє узгоджену сесію зі своїм результатом завершення, тож секрети прикладного трафіку залишаються доступними після звільнення автомата станів.
 
-Обидва автомати станів рукостискання перевіряють, що MAC має узгоджену довжину
-гешу, і порівнюють його байти за сталий час. Після валідного клієнтського Finished
-серверний автомат станів і результат його завершення спільно використовують узгоджену
-сесію. Результат зберігає клієнтський і серверний секрети трафіку застосунку
-після звільнення автомата станів.
+## `Certificate` та `CertificateVerify` (§4.4.2–§4.4.3) {#certificate-and-certificateverify-4-4-2-4-4-3}
 
-Див. [`finished_mac`](#references) та [`finished_encode_kat`](#references).
+Після обробки серверного повідомлення `Certificate` метод `WaitCertVerify.received_certificate()` запозичує розібраний листковий сертифікат, а `received_chain_der()` запозичує сирі записи DER у дротовому порядку. Автентифікація співрозмовника не завершена, доки не пройдуть `CertificateVerify`, валідація ланцюга довіри/імені хоста та `Finished`; `StepOutput.is_connected()` повідомляє, коли рукостискання завершилося.
 
-## CertificateVerify (§4.4.3) {#certificateverify-4-4-3}
+Щоб закодувати серверний ланцюжок, передайте записи DER у порядку від листка до кореня в `CertificateMessage.server_chain`, яка формує порожній контекст запиту та порожні розширення для кожного запису.
 
-Після серверного повідомлення Certificate `WaitCertVerify.received_certificate()`
-позичає розібраний кінцевий сертифікат, а `received_chain_der()` позичає вихідні DER-записи
-у дротовому порядку. На цьому етапі вузол уже надав ці байти.
-Автентифікація вузла все ще потребує CertificateVerify, перевірок ланцюжка довіри та
-імені хоста, а також верифікації Finished. `StepOutput.is_connected()`
-повідомляє, чи призвів крок до встановленого з'єднання.
+`CertificateVerify` підписує:
 
-Щоб закодувати серверне повідомлення Certificate, передайте DER-записи у потрібному
-порядку до `CertificateMessage.server_chain`. Кодер формує порожній
-контекст запиту та порожні списки розширень для кожного запису.
-
-Підпис обчислюється над:
-
-```
-64 × 0x20 (заповнення пробілами)
+```text
+64 * 0x20 (ASCII space)
 || context_string
 || 0x00
 || Transcript-Hash(up to and including Certificate)
 ```
 
-Контекстні рядки:
+Рядки контексту — `"TLS 1.3, server CertificateVerify"` (від сервера до клієнта) та `"TLS 1.3, client CertificateVerify"` (від клієнта до сервера). Згідно з RFC 8446 §4.4.3, SHA-1 і RSA PKCS#1 v1.5 заборонені в `CertificateVerify`; `SignatureScheme.is_valid_for_certificate_verify()` забезпечує дотримання цього правила.
 
-- `"TLS 1.3, server CertificateVerify"` (сервер → клієнт)
-- `"TLS 1.3, client CertificateVerify"` (клієнт → сервер, mTLS)
+## Повний цикл обміну 1-RTT {#full-1-rtt-flight}
 
-Повідомлення `CertificateVerify` містить:
+```text
+-> ClientHello
+     supported_versions, supported_groups, signature_algorithms,
+     key_share, server_name, alpn, [grease extensions]
 
-```
-SignatureScheme algorithm (u16) || opaque signature<0..2^16-1>
-```
+<- ServerHello (supported_versions = TLS 1.3, key_share)
+<- EncryptedExtensions (server_name, alpn, ...)
+<- Certificate
+<- CertificateVerify
+<- Finished
 
-RFC 8446 §4.4.3 забороняє SHA-1 та PKCS#1 v1.5 для CertificateVerify;
-припустимими є лише схеми RSA-PSS, ECDSA-SHA2 та Ed25519/Ed448.
-Це забезпечує `SignatureScheme.is_valid_for_certificate_verify()`.
+-> [опційний ChangeCipherSpec для сумісності з проміжними вузлами]
+-> Finished
+-> (дані застосунку)
 
-## Повний цикл ClientHello → Finished {#clienthello-finished-round-trip}
-
-Повний 1-RTT обмін (без HRR, без відновлення):
-
-```
-→ ClientHello
-  supported_versions, supported_groups, signature_algorithms,
-  key_share, server_name, application_layer_protocol_negotiation,
-  [grease extensions]
-
-← ServerHello
-    supported_versions (= TLS 1.3), key_share
-← EncryptedExtensions
-    server_name, ALPN, [others]
-← Certificate
-← CertificateVerify
-← Finished
-
-→ [необов'язковий фіктивний ChangeCipherSpec для проміжних пристроїв]
-→ Finished
-→ (прикладні дані)
-
-← NewSessionTicket × N   (сервер може надіслати їх із затримкою)
+<- NewSessionTicket * N
 ```
 
-Додаток A RFC 8448 фіксує побайтово точний транскрипт для цього потоку —
-див. [`rfc8448_simple_1rtt`](#references). Додаток B описує
-варіант із відновленням / 0-RTT; Додаток C — варіант із HRR.
+## Повідомлення після рукостискання та відновлення за квитками {#post-handshake-messages-and-ticket-resumption}
 
-## Після рукостискання {#post-handshake}
+- **`KeyUpdate` (§4.6.3)**: оновлює ключі прикладного трафіку через `HKDF-Expand-Label(current, "traffic upd", "", Hash.len)`.
+- **`NewSessionTicket` (§4.6.1)**: `core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` приймають беззнакову позначку часу Unix (у секундах) як останній аргумент, автентифікують час життя, маску віку, час видачі та ліміт ранніх даних усередині зашифрованого квитка з використанням свіжої ентропії ОС (завершуючись безпечною відмовою при збої ентропії) та обмежують час життя 7 днями (час життя `0` вимикає відновлення).
+- **Стан відновлення клієнта (`handshake.resumption`)**: `client_session_from_nst` будує `ClientSession`, записуючи локальний монотонний час отримання; `offer_identity(now)` обчислює непрозору ідентичність та обфускований вік квитка.
+- **Серверна верифікація PSK (`handshake.resume_verify`)**: `verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` повертає `Result<ResumedSession, ResumeVerifyError>`, надаючи `selected_identity()` (0-базований індекс) і `early_data_limit()`. Розбіжність віку понад 10 секунд допускає 1-RTT відновлення з нульовим лімітом ранніх даних; ранні дані може отримувати лише ідентичність з індексом `0`, а сервери однаково мають забезпечувати захист від повторів (`core.net.tls13.handshake.zero_rtt_antireplay`). Невідповідність зв’язувача завершується з `ResumeVerifyError.BinderMismatch`, а прострочені, датовані майбутнім або застарілі неавтентифіковані квитки пропускаються.
 
-- **KeyUpdate (§4.6.3):** запит на ротацію ключів; вузол ПОВИНЕН відповісти
-  власним KeyUpdate. Обидві сторони виводять секрети трафіку наступного покоління
-  через `HKDF-Expand-Label(current, "traffic upd", "", len)`.
-  Теорема V2 знімає зобов'язання щодо монотонності (див.
-  [`v2_key_update_theorem`](#references)).
-- **NewSessionTicket (§4.6.1):** сервер видає матеріал для відновлення сесії,
-  прив'язаний до майстер-секрету; може містити розширення `early_data`,
-  що оголошує `max_early_data_size` для 0-RTT.
-- **CertificateRequest (§4.6.2):** взаємна автентифікація після рукостискання —
-  розширення `post_handshake_auth` клієнта вмикає її на етапі ClientHello.
+## Див. також {#see-also}
 
-Функції `core.net.tls13.handshake.ticket_issuer`
-`issue_post_handshake_ticket` та `issue_post_handshake_tickets` приймають
-беззнаковий Unix-час у секундах останнім аргументом. Сервер
-зберігає цей часовий штамп усередині зашифрованого квитка. Кожен квиток використовує свіжу
-випадковість ОС для маскувальника віку та nonce. У разі збою ентропії ОС
-випуск припиняється до того, як квиток може бути повернений. Клієнт фіксує
-локальний час отримання за монотонним `Instant` під час створення сесії.
-
-`client_session_from_nst` створює клієнтську сесію з отриманого
-`NewSessionTicket`. Викличте `offer_identity(now)` для цієї сесії, щоб отримати її
-непрозорий ідентифікатор і поточний замаскований вік. Видавець автентифікує час життя,
-маску віку, час випуску та ліміт ранніх даних у зашифрованому квитку.
-Максимальний час життя становить сім днів. Нульовий час життя вимикає відновлення.
-
-`verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` повертає
-`Result<ResumedSession, ResumeVerifyError>`, де `selected_identity()` дає
-індекс вибраного ідентифікатора (від 0), а `early_data_limit()` — байтовий ліміт
-ранніх даних. Різниця у віці понад десять секунд допускає 1-RTT відновлення з
-нульовим лімітом ранніх даних. Лише перший запропонований ідентифікатор може
-отримувати ранні дані. Сервер усе одно потребує захисту від повторного
-відтворення на рівні розгортання перед прийняттям 0-RTT. Невідповідний зв'язувач
-на вибраному квитку зриває рукостискання з помилкою
-`ResumeVerifyError.BinderMismatch`. Верифікатор пропускає прострочені квитки,
-часи випуску з майбутнього та старіші формати квитків, що не містять
-автентифікованого часу життя.
-
-## Посилання {#references}
-
-- `vcs/specs/L2-standard/net/tls13/client_hello_encode.vr`
-- `vcs/specs/L2-standard/net/tls13/server_hello_encode.vr`
-- `vcs/specs/L2-standard/net/tls13/hrr_random_sentinel.vr`
-- `vcs/specs/L2-standard/net/tls13/handshake_roundtrip.vr`
-- `vcs/specs/L2-standard/net/tls13/handshake_type_codepoints.vr`
-- `vcs/specs/L2-standard/net/tls13/handshake_typecheck.vr`
-- `vcs/specs/L2-standard/net/tls13/encrypted_extensions_encode.vr`
-- `vcs/specs/L2-standard/net/tls13/certificate_encode_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/certificate_request_encode.vr`
-- `vcs/specs/L2-standard/net/tls13/finished_encode_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/finished_mac.vr`
-- `vcs/specs/L2-standard/net/tls13/new_session_ticket_encode.vr`
-- `vcs/specs/L2-standard/net/tls13/nst_early_data_ext_kat.vr`
-- `vcs/specs/L2-standard/net/tls13/transcript_surface.vr`
-- `vcs/specs/L2-standard/net/tls13/fragment_reassembler.vr`
-- `vcs/specs/L2-standard/net/tls13/version_codepoints.vr`
-- `vcs/specs/L2-standard/net/tls13/derive_secret_label_bytes.vr`
-- `vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr`
-- `vcs/specs/L2-standard/net/kat/rfc8448_simple_1rtt.vr`
-- `vcs/specs/L2-standard/net/kat/rfc8448_resumed_appendix_b.vr`
-- `vcs/specs/L2-standard/net/kat/rfc8448_hrr_appendix_c.vr`
+- [Огляд `core.net.tls13`](/uk/docs/stdlib/net/tls/) — карта модулів і таблиця відповідності.
+- [Розширення (RFC 8446 §4.2)](/uk/docs/stdlib/net/tls/extensions) — контексти носіїв і дротові формати.
+- [Розклад ключів (RFC 8446 §7)](/uk/docs/stdlib/net/tls/keyschedule) — ланцюжок виведення секретів.
+- [Рівень записів (RFC 8446 §5)](/uk/docs/stdlib/net/tls/record-layer) — фреймування AEAD і `HandshakeReassembler`.

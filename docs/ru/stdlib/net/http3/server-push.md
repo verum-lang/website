@@ -1,160 +1,117 @@
 ---
 sidebar_position: 5
 title: "Серверная отправка HTTP/3 (RFC 9114 §4.6 + §7.2.5)"
-description: "Генерация PUSH_PROMISE, жизненный цикл push_id, бюджет MAX_PUSH_ID и CANCEL_PUSH."
+description: "Отслеживание бюджета PushEmitter, генерация PUSH_PROMISE, фрейминг потока отправки, MAX_PUSH_ID и CANCEL_PUSH."
+status: unverified
+status_detail: "PushEmitter, PushReservation и кодеки фреймов отправки реализованы в core.net.h3.{push, frame}; набор тестов core-tests/net/h3/push в INVENTORY.md отмечен как unverified."
 locale: "ru"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "c1b695626a431e12"
+canonicalSha256: "5a1a5147aad6b904"
 slug: "/ru/docs/stdlib/net/http3/server-push"
 ---
 
 # Серверная отправка HTTP/3 — RFC 9114 §4.6 + §7.2.5 {#http-3-server-push-rfc-9114-4-6-7-2-5}
 
-Серверная отправка позволяет серверу-источнику упреждающе передавать ответы,
-которые понадобятся клиенту ещё до его запроса. HTTP/3 явно ограничивает
-область действия серверной отправки: клиент разрешает её, объявляя потолок
-`MAX_PUSH_ID`, сервер анонсирует отправку фреймом `PUSH_PROMISE` в
-существующем потоке запроса, а сам ответ доставляет в выделенном
-однонаправленном потоке отправки.
+Серверная отправка в HTTP/3 включается строго по явному согласию: клиент
+объявляет бюджет отправки через `MAX_PUSH_ID`, сервер резервирует и анонсирует
+отправку через `PUSH_PROMISE` в существующем потоке запроса, а сам ответ
+доставляет в выделенном однонаправленном потоке отправки (`0x01`).
 
 ## Жизненный цикл {#lifecycle}
 
-```
+```text
 Клиент                    Сервер
-──────                    ──────
-MAX_PUSH_ID(n) ────────►                          ← повышает бюджет
-                        ◄──── PUSH_PROMISE(id,H)   ← анонс в потоке запроса
-                        ◄──── поток отправки (id) ← открывает uni (тип 0x01)
-                              [push_id][HEADERS][DATA...]
+------                    ------
+MAX_PUSH_ID(n) --------->                           // повышает включительный бюджет
+                        <----- PUSH_PROMISE(id, H)  // анонс в потоке запроса
+                        <----- push uni-stream (id) // тип 0x01 + push_id + HEADERS + DATA
 [опционально]
-CANCEL_PUSH(id) ───────►                          ← отклоняет ожидающую отправку
-                        ◄──── CANCEL_PUSH(id)    ← сервер отзывает обещание
+CANCEL_PUSH(id) -------->                           // отклоняет ожидающую отправку
+                        <----- CANCEL_PUSH(id)      // сервер отзывает отправку
 ```
 
-## PushEmitter (RFC 9114 §4.6) {#pushemitter-rfc-9114-4-6}
+## `PushEmitter` (`core.net.h3.push`) {#pushemitter-core-net-h3-push}
 
-`core.net.h3.push` (повторно экспортируется из `core.net.h3.*`) предоставляет
-`PushEmitter`, `PushReservation`, `PushError` и `PUSH_STREAM_TYPE`.
+Модуль `core.net.h3.push` (реэкспортируемый из `core.net.h3`) предоставляет
+`PushEmitter`, `PushReservation`, `PushError` и `PUSH_STREAM_TYPE` (`0x01_u8`).
 
-`PushEmitter.new()` запускается без разрешения клиента. Вызов `reserve(headers)`
-до получения разрешения возвращает `PushError.BudgetExhausted { requested, limit }`.
-Вызов `grant(0)` разрешает единственное резервирование для push ID `0`; более
-высокие пределы включают объявленный идентификатор. Повторный вызов `grant` или
-передача меньшего значения сохраняют наибольший уже полученный предел.
-
-Успешный вызов `reserve(encoded_headers)` возвращает `PushReservation`:
-
-- `id(&self) -> UInt64` возвращает выделенный push ID.
-- `into_frame(self) -> H3Frame` возвращает `H3Frame.PushPromiseFrame`,
-  содержащий push ID и закодированные в QPACK заголовки запроса, переданные в
-  `reserve`.
-
-Передайте полученный фрейм в `core.net.h3.frame.encode_frame(&frame, &mut out)`,
-чтобы сериализовать `PUSH_PROMISE` в исходном потоке запроса:
+- `PushEmitter.new()` начинает без разрешения клиента; вызов `reserve(headers)`
+  до получения разрешения возвращает `PushError.BudgetExhausted { requested, limit }`.
+- `grant(max_id)` устанавливает включительный потолок (`grant(0_u64)` разрешает
+  ID отправки `0`). Меньшие или повторяющиеся разрешения сохраняют наибольший
+  полученный предел.
+- `reserve(encoded_headers)` возвращает `Result<PushReservation, PushError>`,
+  предоставляя `id(&self) -> UInt64` и `into_frame(self) -> H3Frame`
+  (формирует `H3Frame.PushPromiseFrame`).
 
 ```verum
 mount core.collections.List;
 mount core.net.h3.frame.{encode_frame};
 mount core.net.h3.push.{PushEmitter, PushError};
 
-let mut emitter = PushEmitter.new();
-emitter.grant(3_u64);
+fn emit_push_promise() -> Result<List<Byte>, PushError> {
+    let mut emitter = PushEmitter.new();
+    emitter.grant(3_u64);
 
-let headers: List<Byte> = [0xD1_u8]; // QPACK indexed :method GET
-let reservation = emitter.reserve(headers)?;
-let push_id = reservation.id();
+    let headers: List<Byte> = [0xD1_u8]; // индекс QPACK :method GET
+    let reservation = emitter.reserve(headers)?;
+    let _push_id = reservation.id();
 
-let promise = reservation.into_frame();
-let mut wire: List<Byte> = List.new();
-encode_frame(&promise, &mut wire);
+    let promise = reservation.into_frame();
+    let mut wire: List<Byte> = List.new();
+    encode_frame(&promise, &mut wire);
+    Result.Ok(wire)
+}
 ```
 
-Когда клиент отменяет push ID, зафиксируйте это с помощью
-`mark_cancelled(push_id)` и проверьте `is_cancelled(push_id)` перед открытием
-или записью в поток отправки. Метод `mark_client_goneaway(max_push_id)`
-регистрирует клиентский порог `GOAWAY`, чтобы последующие резервирования с
-идентификаторами не ниже `max_push_id` завершались с `PushError.ClientGoneAway`.
-Тип `PushError` также определяет `AlreadyCancelled(UInt64)` для вызывающей
-стороны, выполняющей проверки отмены на уровне интеграции.
+- Фиксируйте отмены со стороны клиента через `mark_cancelled(push_id)` и
+  проверяйте через `is_cancelled(push_id)` перед открытием потока отправки.
+- Фиксируйте ограничения `GOAWAY` клиента через `mark_client_goneaway(max_push_id)`,
+  чтобы последующие резервирования с ID не ниже `max_push_id` возвращали
+  `PushError.ClientGoneAway`. Вариант `PushError.AlreadyCancelled(UInt64)`
+  доступен для контроля отмен на уровне интеграции.
+- `PushEmitter` отслеживает бюджеты отправки, отмены и потолки `GOAWAY`
+  локально; `H3Connection` обрабатывает `MAX_PUSH_ID` и `CANCEL_PUSH` в
+  управляющем потоке, тогда как сквозное открытие и запись однонаправленных
+  потоков отправки управляются слоем интеграции сервера.
 
-`PushEmitter` локально управляет серверным бюджетом push ID, множеством отмен и
-потолком `GOAWAY`; `H3Connection` принимает фреймы `CANCEL_PUSH` и
-`MAX_PUSH_ID` в управляющем потоке, тогда как сквозное открытие и запись
-однонаправленных потоков отправки управляются вызывающим кодом или слоем
-интеграции сервера.
+## Сетевой фрейминг {#wire-framing}
 
-## Фрейм PUSH_PROMISE (§7.2.5) {#pushpromise-frame-7-2-5}
+### `PUSH_PROMISE` (`0x05`, §7.2.5) {#pushpromise-0x05-7-2-5}
 
-```
+```text
 PUSH_PROMISE Frame {
     Type (i) = 0x05,
     Length (i),
     Push ID (i),
-    Encoded Field Section (..)   ← секция полей QPACK
+    Encoded Field Section (..),   // имитируемые заголовки запроса в кодировке QPACK
 }
 ```
 
-Отправляется в *потоке запроса* (не в потоке отправки). Поле `Push ID`
-указывает, какой однонаправленный поток отправки переносит ответ.
-`Encoded Field Section` — это секция полей QPACK для заголовков *запроса*,
-который имитирует сервер.
+### Однонаправленный поток отправки (§4.6) {#push-unidirectional-stream-4-6}
 
-## Тело однонаправленного потока отправки (§4.6) {#push-uni-stream-body-4-6}
-
-```
-[varint 0x01]                   ← тип потока = Push Stream
-[varint push_id]                ← соответствует PUSH_PROMISE
-[HEADERS frame]                 ← статус ответа + заголовки ответа
-[DATA frame × N]                ← тело ответа
-[optional TRAILERS]
+```text
+[varint 0x01]                     // STREAM_TYPE_PUSH / PUSH_STREAM_TYPE
+[varint push_id]                  // совпадает с PUSH_PROMISE
+[HEADERS frame]                   // статус и заголовки отправляемого ответа
+[DATA frame * N]                  // тело отправляемого ответа
+[необязательные завершающие HEADERS]
 ```
 
-`core.net.h3.push.PUSH_STREAM_TYPE` определяет байт типа потока `0x01_u8`.
-Модуль `core.net.h3.frame` также предоставляет `STREAM_TYPE_PUSH`,
-`UniStreamType.PushStream(UInt64)`, `encode_stream_type` и `decode_stream_type`
-для формирования и разбора префикса однонаправленного потока.
+`core.net.h3.frame` предоставляет `STREAM_TYPE_PUSH`,
+`UniStreamType.PushStream(UInt64)`, `encode_stream_type` и `decode_stream_type`.
 
-## Фрейм MAX_PUSH_ID (§7.2.7) {#maxpushid-frame-7-2-7}
+### `MAX_PUSH_ID` (`0x0D`) и `CANCEL_PUSH` (`0x03`) {#maxpushid-0x0d-and-cancelpush-0x03}
 
-```
-MAX_PUSH_ID Frame {
-    Type (i) = 0x0D,
-    Length (i),
-    Max Push ID (i),
-}
-```
+- **`H3Frame.MaxPushIdFrame(id)`**: отправляется клиентом в его управляющем
+  потоке для разрешения ID отправки вплоть до `id` включительно. Отсутствие
+  `MAX_PUSH_ID` оставляет серверную отправку отключённой.
+- **`H3Frame.CancelPushFrame(push_id)`**: отправляется любой стороной для
+  отмены ожидающей отправки. Если сервер уже открыл поток отправки, он
+  сбрасывает этот поток с кодом `H3ErrorCode.H3_REQUEST_CANCELLED` (`0x010C`).
 
-Клиент повышает потолок, отправляя `H3Frame.MaxPushIdFrame(id)` в своём
-управляющем потоке. Сервер вправе использовать идентификаторы отправки вплоть
-до объявленного максимума включительно.
+## См. также {#see-also}
 
-## Фрейм CANCEL_PUSH (§7.2.3) {#cancelpush-frame-7-2-3}
-
-```
-CANCEL_PUSH Frame {
-    Type (i) = 0x03,
-    Length (i),
-    Push ID (i),
-}
-```
-
-Любая сторона может отправить `H3Frame.CancelPushFrame(push_id)`: клиент — чтобы
-отклонить ожидающее обещание, сервер — чтобы отозвать его до открытия потока
-отправки. Если сервер уже открыл поток, он сбрасывает его с кодом ошибки
-`H3ErrorCode.H3_REQUEST_CANCELLED` (`0x010C`).
-
-## Конфигурация {#configuration}
-
-Клиент оставляет серверную отправку отключённой, не посылая `MAX_PUSH_ID`.
-Сервер может проигнорировать ошибку резервирования `PushError.BudgetExhausted`
-или `PushError.ClientGoneAway` и продолжить обслуживание исходного запроса без
-отправки дополнительных ресурсов.
-
-## Ссылки {#references}
-
-- `core/net/h3/push.vr`
-- `vcs/specs/L2-standard/net/h3/push_emitter_typecheck.vr`
-- `core/net/h3/frame.vr` — кодировщики `PUSH_PROMISE` / `CANCEL_PUSH` / `MAX_PUSH_ID`
-  и `UniStreamType`
-- `vcs/specs/L2-standard/net/h3/frame_encode_kat.vr` — побайтово точный KAT для
-  `PUSH_PROMISE` + `CANCEL_PUSH` + `MAX_PUSH_ID`
+- [Обзор `core.net.h3`](/ru/docs/stdlib/net/http3/) — карта модулей и статус соответствия.
+- [Фреймы HTTP/3](/ru/docs/stdlib/net/http3/frames) — типы управляющих и однонаправленных потоков.
+- [QPACK](/ru/docs/stdlib/net/http3/qpack) — кодирование имитируемых заголовков запроса для `PUSH_PROMISE`.

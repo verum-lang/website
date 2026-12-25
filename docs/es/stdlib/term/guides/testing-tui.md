@@ -4,8 +4,10 @@ title: Pruebas de aplicaciones TUI
 description: Pruebas unitarias para `update`, pruebas de instantáneas para `view` y pruebas de integración con un terminal virtual.
 locale: "es"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "800d6be12a655feb"
+canonicalSha256: "a4d9d1a7eba5d18f"
 slug: "/es/docs/stdlib/term/guides/testing-tui"
+status: unverified
+status_detail: "Guía para probar modelos de core.term e instantáneas de Buffer; las suites de conformidad de Capa 3 y Capa 6 siguen sin verificar en INVENTORY.md."
 ---
 
 # Pruebas de aplicaciones TUI {#testing-tui-applications}

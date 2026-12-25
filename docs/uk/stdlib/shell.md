@@ -1,72 +1,92 @@
 ---
 sidebar_position: 26
 title: "core.shell — типізований скриптинг оболонки"
-description: "Фреймворк скриптингу оболонки Verum — теговані літерали sh#\"...\", типізовані Pipeline / Transducer, DSL-інтерфейси GitCmd / DockerCmd, керовані CBGR файлові дескриптори, контекст оболонки з типізованими дозволами."
+description: "Типізований фреймворк скриптингу оболонки Verum — теговані літерали sh#\"...\" типу ShellCommand, Executor із повторами/тайм-аутом/скасуванням, композиція Pipeline та Transducer, DSL-інтерфейси GitCmd/DockerCmd/KubectlCmd, керовані CBGR файлові дескриптори й блокування, чисті вбудовані утиліти, обробка тексту, запити, індикатори прогресу, сигнали та помічники скриптів."
 status: regression-only
+status_detail: "Тести відповідності інтерпретатора покривають ShellResult/ShellError та екранування ShellFlavour. Вбудовані утиліти, executor, jobs, потокова передача, текстові утиліти та DSL мають неверифіковані набори, а диспетчеризація впровадження залежностей ShellContext в exec ще не підключена."
 slug: "/uk/docs/stdlib/shell"
 locale: "uk"
 canonicalId: "stdlib/shell"
-canonicalSha256: "fe06e76bc5e63d33"
+canonicalSha256: "dbce575950f883dd"
 ---
 
 # `core.shell` — типізований скриптинг оболонки {#core-shell-typed-shell-scripting}
 
-`core.shell` — це фреймворк Verum для написання скриптів оболонки. Він є
-практичним аналогом `bash` / `zsh` / `fish`, доповненим типізованою
-дисципліною, яку Verum привносить у системні задачі: кожна команда повертає
-типізований `ShellResult`, кожен файловий дескриптор є ресурсом під керуванням
-CBGR (посилань з поколіннями та повноваженнями), кожен дозвіл є типізованою можливістю,
-а кожна зовнішня команда підтримує `MockLayer` для тестування.
+**Рівень:** Кільце 5 (`domain`) · **Підключення:** `mount core.shell.*;`
 
-Фреймворк орієнтований на скрипти рівня оболонки (задачі, що зазвичай виконуються
-на `bash`), без компромісів щодо гарантій верифікації, які виділяють
-Verum серед системних мов. Скрипт `core.shell` на 20 рядків отримує
-типи-уточнення, дисципліну можливостей та опціональну формальну
-верифікацію поряд зі звичною ергономікою оболонки.
+`core.shell` — це фреймворк скриптингу оболонки Verum. Він поєднує ергономіку оболонки (теговані літерали `sh#"..."`, конвеєри, маски файлів, спостерігачі файлів, інтерактивні запити, сигнали та внутрішньопроцесні вбудовані файлові й текстові утиліти) із гарантіями системної мови: автоматично екранованою інтерполяцією команд, типізованими значеннями `ShellResult` / `ShellError`, афінними ресурсами ОС під керуванням CBGR (`ShellFd`, `TempFile`, `FileLock`), політиками повноважень (`PermissionSet`) та типізованими DSL команд для `git`, `docker` і `kubectl`.
 
-## 1. Поверхня єдиного імпорту {#1-single-import-surface}
+Обирайте `core.shell` для скриптів автоматизації, збирання, розгортання та DevOps, що оркеструють процеси й файли. Обирайте [`core.cli`](/uk/docs/stdlib/cli) для проєктування складних інтерфейсів прапорців і підкоманд аргументів, та [`core.script`](/uk/docs/stdlib/script), коли вбудовуєте інтерпретатор скриптів часу виконання всередину хостового застосунку Verum.
+
+## Швидкий старт {#quick-start}
 
 ```verum
 mount core.shell.*;
+
+async fn main() -> Result<(), ShellError> {
+    let branch = git(GitCmd.Status { short: true, porcelain: true }).await?.ok()?;
+    if !branch.is_empty() {
+        print(f"Working tree changes:\n{branch.stdout()}");
+    }
+
+    let files = glob_files(&"src/**/*.vr")?;
+    let count = f"{files.len()}";
+    let summary = sh#"echo Found ${count} Verum sources".run_check().await?.ok()?;
+    print(f"{summary.text()}\n");
+    Result.Ok(())
+}
 ```
 
-Після цього одного рядка `mount` викликач отримує доступ до:
+## Структура модулів {#module-layout}
 
-- `sh#"..."` — виклику оболонки через тегований літерал (на рівні парсера)
-- `sh()` / `sh_check()` / `run()` — функцій-виконавців
-- `Executor` — виконавця команд із підтримкою тайм-аутів, повторів і скасування
-- `background()` / `parallel()` / `fanout()` / `fail_fast()` — конкурентності
-- `stream_lines()` / `stream_lines_bounded()` / `LineStream` — потокового читання
-- `Pipeline<A,B>` — типізованого конструктора для конвеєрів у стилі fluent
-- `Transducer<A,B>` — композиційних операторів потоків
-- `GitCmd` / `DockerCmd` — типізованих DSL-інтерфейсів команд
-- `cp` / `mv` / `rm` / `mkdir_p` / `cat` / `write` / `which` — вбудованих утиліт
-- `ShellFd` / `TempFile` / `FileLock` / `SharedFd` — ресурсів під керуванням CBGR
-- `ShellContext` / `PermissionSet` / `MockLayer` — примітивів впровадження залежностей (DI)
-- `Escaper` / `ShellEscape` / `ShellRaw` — протоколу екранування
-- `ShellResult` / `ShellError` — типів результатів і помилок
+`mount core.shell.*;` реекспортує основну поверхню API з усіх підмодулів:
 
-## 2. Три функції-виконавці {#2-the-three-executor-functions}
+| Підмодуль | Основні експорти |
+| --- | --- |
+| `core.shell.command` | `ShellCommand` (тип значення літералів `sh#"..."`) |
+| `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel` |
+| `core.shell.executor` | `Executor`, `ShellRetryPolicy` |
+| `core.shell.result` | `ShellResult`, `ShellError`, `ExitStatus`, `ShellLinesIter` |
+| `core.shell.escape` | `ShellFlavour`, `ShellEscape`, `ShellRaw`, `Escaper`, `default_flavour`, `shell_join`, `shell_join_for`, `validate_sh` |
+| `core.shell.context` | `ShellContext`, `MockLayer`, `MockResponse`, `cd`, `set_env`, `cwd` |
+| `core.shell.permissions` | `PermissionSet`, `PermissionKind`, `parse_frontmatter` |
+| `core.shell.pipeline` | `Pipeline<A, B>`, `PipelineStage`, `pipeline` |
+| `core.shell.transducer` | `mapping`, `filtering`, `taking`, `dropping`, `taking_while`, `dropping_while`, `dedup_consecutive`, `flat_mapping`, `tap`, `compose`, `compose3`, `identity`, `list_appender`, `counter`, `drain`, `transduce_list`, `transduce_into`, `transduce_stateful` (плюс `Reducer`, `ReduceResult`, `Transducer`, `StatefulTransducer` із `core.base.iterator`) |
+| `core.shell.jobs` | `JobHandle`, `JobWait`, `background`, `background_with_grace`, `wait_all`, `parallel`, `parallel_bounded`, `fail_fast`, `fanout` |
+| `core.shell.stream` | `OverflowPolicy`, `StreamConfig`, `LineStream`, `stream_lines`, `stream_lines_bounded` |
+| `core.shell.resources` | `ShellFd`, `TempFile`, `FileLock`, `LockKind`, `SharedFd` |
+| `core.shell.builtins` | `cp`, `mv`, `rm`, `rm_rf`, `mkdir`, `mkdir_p`, `cat`, `cat_bytes`, `write`, `write_str`, `append`, `path_exists`, `is_file`, `is_dir`, `which`, `command_exists`, `temp_dir`, `temp_file` |
+| `core.shell.glob` | `glob`, `glob_with_hidden`, `glob_in`, `glob_files`, `glob_dirs` |
+| `core.shell.watch` | `WatchEvent`, `WatchFilter`, `WatchHandle`, `watch`, `watch_with`, `watch_native` |
+| `core.shell.interactive` | `input`, `input_opt`, `input_default`, `input_required`, `input_validated`, `password`, `confirm`, `confirm_default_yes`, `select`, `multi_select` |
+| `core.shell.progress` | `Progress`, `ProgressStyle`, `Spinner`, `SpinnerStop` |
+| `core.shell.signal` | `SignalGuard`, `trap`, `on_interrupt`, `on_terminate`, `cleanup_on_exit`, `with_trap`, `with_interrupt_trap`, `with_signal_ignored` |
+| `core.shell.text_utils` | `grep`, `grep_i`, `grep_v`, `grep_re`, `grep_capture`, `sed_replace`, `sed_replace_re`, `sed_each_line`, `awk_field`, `awk_field_sep`, `sort`, `uniq`, `sort_unique`, `Counts`, `wc`, `column_format`, `t_grep`, `t_sed` |
+| `core.shell.verify` | `NonEmpty<T>`, `BoundedText`, `EnvName`, `EnvValue`, `SemVerRef`, `PortNumber`, `HostName`, `DeployConfig`, `S3Bucket` |
+| `core.shell.script` | `args`, `arg`, `args_count`, `exit`, `exit_success`, `exit_failure`, `die`, `bootstrap`, `bootstrap_from_file`, `script_main` |
+| `core.shell.dsl.git` | `GitCmd`, `GitUrl`, `GitRefspec`, `GitBranch`, `ForceMode`, `GitLogFormat`, `git` |
+| `core.shell.dsl.docker` | `DockerCmd`, `DockerImage`, `DockerTag`, `PortMapping`, `VolumeMount`, `docker` |
+| `core.shell.dsl.kubectl` | `KubectlCmd<R>`, `KubeResource`, `Pod`, `Deployment`, `K8sService`, `ConfigMap`, `Secret`, `Namespace`, `KubeName`, `KubeNamespace`, `KubeOutput`, `kubectl` |
 
-| Функція | Повертає | Поведінка |
+## Виконання команд (`core.shell.exec`, `core.shell.command`, `core.shell.executor`) {#command-execution-core-shell-exec-core-shell-command-core-shell-executor}
+
+### Базові функції-виконавці {#core-executor-functions}
+
+| Функція | Тип повернення | Поведінка |
 | --- | --- | --- |
-| `sh(&command).await` | `ShellResult` | Виконує текст команди оболонки та перехоплює stdout, stderr і код виходу. Помилка запуску дає результат із кодом виходу 255. |
-| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | Виконує текст команди оболонки та повертає помилки запуску викликачу. Завершений дочірній процес зберігає свій код виходу. |
-| `run(&program, args).await` | `Result<ShellResult, ShellError>` | Передає `List<Text>` аргументів безпосередньо програмі та перехоплює її вивід. |
+| `sh(&command).await` | `ShellResult` | Запускає текст команди через `<shell> -c`; захоплює stdout, stderr і статус завершення. Помилки диспетчеризації дають синтезований результат із кодом виходу `255`. |
+| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | Запускає текст команди через `<shell> -c`; повертає помилки диспетчеризації як `Result.Err`. Завершений дочірній процес зберігає свій статус завершення (викличте `.ok()?`, щоб відхилити ненульовий код виходу). |
+| `run(&program, args).await` | `Result<ShellResult, ShellError>` | Прямий запуск із передаванням `args: List<Text>` без інтерпретації оболонкою. |
+| `sh_with_cancel(&command, &token, grace).await` | `Result<ShellResult, ShellError>` | Виконання в оболонці з можливістю скасування; надсилає `SIGTERM`, а після `grace` (`0` використовує типові 5 с) надсилає `SIGKILL`. |
+| `run_with_cancel(&program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | Прямий запуск із можливістю скасування та ідентичним вікном завершення `grace`. |
 
-Використовуйте `result.code()`, `result.stdout()` та `result.stderr()`, щоб інспектувати завершений процес. Виклик `result.ok()` перетворює неуспішне завершення на `ShellError.NonZeroExit` із командою, статусом і stderr.
+### `ShellResult` і `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
 
-### Повторне виконання команди {#retrying-a-command}
+`ShellResult` зберігає сирі байти stdout та stderr (декодування UTF-8 є опціональним): `.stdout()`, `.text()` (обрізаний), `.lines()`, `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`, `.command_text()`, `.ok()` (перетворює ненульовий вихід на `ShellError.NonZeroExit`), а також `IntoIterator` по рядках stdout.
 
-`Executor.new().sh(&command).await` та `Executor.new().run(&program, args).await` повертають статус завершеного дочірнього процесу, включно з ненульовим кодом виходу. Налаштуйте `with_retry(policy)`, щоб трактувати такий вихід як `ShellError.NonZeroExit`. Предикат отримує помилку, доки доступна ще одна спроба. Перший запуск враховується в ліміт спроб. Наступна успішна спроба повертає власний вивід. Відхилений або вичерпаний повтор повертає останню помилку.
+Кожен варіант `ShellError` містить публічне поле `command: Text` (також доступне через `.command(&self) -> &Text`) і реалізує `Display`, `Debug`, `Clone` та `Send`:
 
-`with_timeout(duration)` застосовує один спільний дедлайн до всіх спроб і пауз між ними. `with_cancel(token)` також приймає скасування від викликача. Будь-яке з них може перервати затримку перед повтором. Коли запущена команда скасовується, виконавець зупиняє дочірній процес і повертає `ShellError.Cancelled`.
-
-Викликач в іншому модулі може сконструювати варіант `ShellError` або зв'язати його
-іменовані поля у `match`. Кожен варіант ідентифікує пов'язану команду
-в публічному полі `command: Text`.
-
-| Варіант | Інші публічні поля |
+| Варіант `ShellError` | Додаткові публічні поля |
 | --- | --- |
 | `NonZeroExit` | `status: ExitStatus`, `stderr: Text` |
 | `SpawnFailed` | `reason: Text` |
@@ -75,23 +95,7 @@ mount core.shell.*;
 | `ParseError` | `format: Text`, `cause: Text` |
 | `Cancelled` | `reason: Text` |
 
-### Пошук за шаблоном у файловій системі (globbing) {#filesystem-globbing}
-
-`core.shell.glob.glob_in(base, pattern, include_hidden)` повертає відсортовані
-значення `PathBuf` для збігів нижче вказаного базового каталогу. `glob`,
-`glob_files` і `glob_dirs` використовують поточний робочий каталог процесу та
-виключають імена, що починаються з крапки. `glob_with_hidden` дає викликачу змогу
-включати їх. `glob_files` відбирає звичайні файли, а `glob_dirs` —
-каталоги. Символічне посилання може відповідати типу своєї цілі. Обхід входить у реальні
-каталоги й пропускає спуск крізь посилання, включно з посиланнями на предків.
-Некоректний шаблон повертає `ShellError.SpawnFailed`.
-
-`*` залишається в межах одного компонента шляху. Кінцевий `**` може поглинути весь
-решту шляху включно з розділювачами. У `**/file` префікс відповідає нулю
-або більше повних компонентів каталогу. Шаблон відповідає `file` і
-`src/file` та виключає `profile`. Символ підстановки `?` відповідає одному байту.
-
-## 3. Виклик оболонки через тегований літерал {#3-tagged-literal-shell-dispatch}
+### `ShellCommand` та теговані літерали `sh#"..."` (`core.shell.command`) {#shellcommand-and-sh-tagged-literals-core-shell-command}
 
 ```verum
 let passwd = sh#"awk -F: '{print $1}' /etc/passwd".run_check().await?;
@@ -100,14 +104,44 @@ let count_str = f"{users.len()}";
 let summary = sh#"echo ${count_str} users".run_check().await?;
 ```
 
-`sh#"..."` конструює значення `ShellCommand`, не запускаючи його одразу; для
-виконання викликайте `.run().await` або `.run_check().await?`. Кожна
-інтерполяція `${expr}` автоматично екранується через `Escaper` / `ShellEscape`,
-тому вбудовані значення залишаються єдиними безпечними токенами оболонки.
-Використовуйте `$unsafe{expr}` у блоці `unsafe` лише для навмисної підстановки
-довіреного синтаксису оболонки.
+`sh#"..."` конструює `ShellCommand` із семантикою значення без негайного виконання. Кожна інтерполяція `${expr}` автоматично екранується через `ShellEscape`, тож інтерпольовані дані стають єдиним безпечним токеном оболонки; сире неекрановане вставлення потребує `$unsafe{expr}` усередині блока `unsafe`.
 
-## 4. Типізовані конвеєри та трансдюсери {#4-typed-pipelines-transducers}
+| Метод `ShellCommand` | Сигнатура | Поведінка |
+| --- | --- | --- |
+| `new` | `fn(text: Text) -> ShellCommand` | Обгортає вже екранований текст команди |
+| `as_text` | `fn(&self) -> &Text` | Запозичує захоплений текст команди для діагностики |
+| `run` | `async fn(&self) -> ShellResult` | Виконує через `sh` |
+| `run_check` | `async fn(&self) -> Result<ShellResult, ShellError>` | Виконує через `sh_check` |
+| `run_with_cancel` | `async fn(&self, token: &CancellationToken, grace: Duration) -> Result<ShellResult, ShellError>` | Виконує через `sh_with_cancel` |
+| `run_with_timeout` | `async fn(&self, after: Duration) -> Result<ShellResult, ShellError>` | Скасовує після `after` з пільговим часом 5 с |
+| `stream_lines` | `async fn*(&self) -> Result<Text, ShellError>` | Асинхронний генератор, що видає рядки stdout |
+| `stream_lines_bounded` | `async fn(&self, config: StreamConfig) -> Result<LineStream, ShellError>` | `LineStream` з урахуванням зворотного тиску (backpressure) |
+| `pipe_to` | `fn(self, other: ShellCommand) -> ShellCommand` | З’єднує як `self \| other` в одному виклику оболонки |
+| `merge_stderr` | `fn(self) -> ShellCommand` | Додає `2>&1` |
+| `redirect_stdout` | `fn(self, path: Text) -> ShellCommand` | Додає `> path` (викликач має екранувати `path`) |
+
+### `Executor` і повтори (`core.shell.executor`) {#executor-and-retries-core-shell-executor}
+
+`Executor` — незмінний будівник (`new`, `with_timeout`, `with_retry`, `with_cancel`, `with_grace`, `sh`, `run`, `run_idempotent`). Без політики повторів `Executor.sh` і `Executor.run` повертають статус завершеного дочірнього процесу, включно з ненульовими кодами виходу. З `with_retry(policy)` ненульові виходи перетворюються на `ShellError.NonZeroExit` і передаються в `policy.retry_on`, доки залишаються спроби (`max_attempts` включає початкову спробу).
+
+Конструктори `ShellRetryPolicy`: `simple(max)` (експоненціальна затримка з повним джиттером 1 с–30 с, повторює все, крім `PermissionDenied`), `on_exit_codes(max, codes)` (джиттер 500 мс–15 с) та `custom(max, backoff, retry_on)`.
+
+`with_timeout(duration)` встановлює один загальний дедлайн на всі спроби та затримки очікування; `with_cancel(token)` поєднує зовнішнє скасування з дедлайном. Будь-який із них перериває сон між повторами й завершує активний дочірній процес із `ShellError.Cancelled`.
+
+## Екранування в оболонці (`core.shell.escape`) {#shell-escaping-core-shell-escape}
+
+`core.shell.escape` запобігає ін’єкціям команд оболонки у чотирьох діалектах оболонок:
+
+| Тип / Функція | Поверхня | Роль |
+| --- | --- | --- |
+| `ShellFlavour` | `Posix`, `Fish`, `Cmd`, `PowerShell`; `default_flavour()` (`Posix` на Linux/macOS, `Cmd` на Windows) | Обирає правила лапкування цільової оболонки |
+| `ShellEscape` | Протокол із `fn shell_quote(&self, flavour: ShellFlavour) -> Text`. Вбудовані реалізації: `Text`, `Int`, `Bool`, `&T`, `List<T>` (через пробіл), `Maybe<T>` (`""` для `None`), `ShellRaw`. | Обов’язкове обмеження для `${expr}` у `sh#"..."` |
+| `ShellRaw` | `ShellRaw.new(s: Text)` (`@unsafe_required`) | Дослівний виняток без лапок, що лежить в основі `$unsafe{...}` |
+| `Escaper` | `quote_for(&s, flavour)`, `posix(&s)`, `posix_safe_unquoted(&s)`, `single_quote(&s)`, `fish(&s)`, `powershell(&s)`, `cmd_exe(&s)` | Однопрохідне чисте лапкування для кожного діалекту |
+| `shell_join` / `shell_join_for` | `fn<T: ShellEscape>(&[T]) -> Text` / `(items, flavour)` | Об’єднує екрановані токени пробілами |
+| `validate_sh` | `fn(s: &Text) -> Bool` | Перевіряє збалансованість одинарних/подвійних лапок і завершальний зворотний слеш |
+
+## Типізовані конвеєри та трансд’юсери (`core.shell.pipeline`, `core.shell.transducer`) {#typed-pipelines-and-transducers-core-shell-pipeline-core-shell-transducer}
 
 ```verum
 let pipe = pipeline()
@@ -119,18 +153,17 @@ let pipe = pipeline()
 let result = pipe.run().await?;
 ```
 
-`pipeline()` повертає `Pipeline<Text, Text>`, командні етапи якого з'єднуються
-каналами оболонки (`|`), а рядкові етапи (`with_filter`, `with_map`,
-`with_take`, `with_drop`, `with_transducer`) виконуються у вказаному порядку
-над перехопленим stdout. `core.base.iterator.Transducer<A, B>` перетворює
-редьюсер над `B` у редьюсер над `A`. Кожен виклик обирає власний тип акумулятора.
+`pipeline()` повертає `Pipeline<Text, Text>`, чиї етапи `Command` об’єднуються каналами оболонки, а рядкові етапи (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) виконуються у вказаному порядку над захопленим stdout.
 
-`core.shell.transducer.transduce_into(xs, transform, initial, sink)` поглинає
-список у вхідному порядку. Тотожне перетворення передає кожен елемент у
-приймач (`sink`). Повернення `ReduceResult.Reduced(acc)` зупиняє обробку перед наступним елементом.
-Порожній список повертає початковий акумулятор без виклику приймача.
+`core.shell.transducer` надає орієнтовані на оболонку фабрики поверх `core.base.iterator.{Reducer, ReduceResult, Transducer, StatefulTransducer}`:
 
-Передайте `counter` як приймач, щоб підрахувати елементи від початкового цілого числа.
+| Категорія | Експорти |
+| --- | --- |
+| Оператори без стану | `mapping(f)`, `filtering(pred)`, `flat_mapping(f)`, `tap(f)`, `identity()` |
+| Оператори зі станом | `taking(n)`, `dropping(n)`, `taking_while(pred)`, `dropping_while(pred)`, `dedup_consecutive()` |
+| Композиція | `compose(t1, t2)`, `compose3(t1, t2, t3)` |
+| Приймачі (sinks) | `list_appender()`, `counter(acc, item)`, `drain(acc, item)` |
+| Драйвери | `transduce_list(xs, t)`, `transduce_into(xs, t, initial, sink)`, `transduce_stateful(xs, operation, &mut state, initial, sink)` |
 
 ```verum
 let inputs: List<Int> = [4, 8, 3];
@@ -138,195 +171,312 @@ let step: Reducer<Int, Int> = counter;
 let count = transduce_into(inputs, identity<Int>(), 70, step);  // 73
 ```
 
-`drain((), item)` вивільняє елемент і повертає `ReduceResult.Continue(())`.
-Синхронний редьюсер вимагає синхронного очищення для свого вхідного типу.
+`transduce_into` споживає `xs` по порядку й зупиняється негайно, щойно етап або приймач повертає `ReduceResult.Reduced(acc)`. Для згорток зі станом поєднуйте `StatefulTransducer.new(initial_state, operation)` із `let (mut state, operation) = stage.into_parts();` та передавайте `operation` і `&mut state` до `transduce_stateful`.
 
-Для згортання зі станом передайте операцію та стан викликача окремо в
-`transduce_stateful(inputs, operation, &mut state, initial, sink)`.
-Операція отримує приймач і мутабельний стан один раз, перед першим
-елементом. Повернутий редьюсер обробляє елементи по черзі й зупиняється на `Reduced`.
-`StatefulTransducer.new(initial_state, operation)` поєднує їх у пару для зберігання.
-Використовуйте `let (mut state, operation) = stage.into_parts();`, щоб повернути обидва
-за значенням та інспектувати стан після згортання. Якщо акумулятор утримує
-посилання, об'єкт, на який воно вказує, має залишатися живим, доки результат використовується.
+## Типізовані DSL команд (`git`, `docker`, `kubectl`) {#typed-command-dsls-git-docker-kubectl}
 
-## 5. Типізовані DSL команд — `GitCmd`, `DockerCmd` {#5-typed-command-dsls-gitcmd-dockercmd}
+Усі три DSL моделюють команди як алгебраїчні типи-суми з валідованими атомами-уточненнями (`parse(Text) -> Result<T, ShellError>`), рендерером з екрануванням `.render() -> Text` / `.render_for(ShellFlavour) -> Text` та першокласним асинхронним виконавцем (`git`, `docker`, `kubectl`), що рендерить і запускає команду через `sh_check`.
 
-`GitCmd` і `DockerCmd` — це СУМАРНІ ТИПИ з варіантами-записами, а не fluent-конструктори:
-ви називаєте підкоманду та заповнюєте її поля. Вони також не виконують
-команду самі — `render()` формує екранований текст команди, а `sh` її запускає.
-У жодного з цих типів немає `.run()`, а також немає конструкторів `GitCmd.log()` /
-`DockerCmd.build(..)`.
+### `core.shell.dsl.git` {#core-shell-dsl-git}
+
+- **Валідовані атоми та переліки:** `GitUrl.parse`, `GitRefspec.parse`, `GitBranch.parse`, `ForceMode` (`Force`, `ForceWithLease`), `GitLogFormat` (`Oneline`, `Short`, `Medium`, `Full`, `Custom(Text)`).
+- **Варіанти `GitCmd`:** `Clone`, `Commit`, `Log`, `Push`, `Pull`, `Checkout`, `Status`, `Add`, `Diff`.
+- **Виконавець:** `public async fn git(cmd: GitCmd) -> Result<ShellResult, ShellError>`.
 
 ```verum
-mount core.shell.{GitCmd, GitLogFormat, DockerCmd, DockerImage, sh};
+mount core.shell.{GitCmd, GitLogFormat, git};
 
-let cmd = GitCmd.Log {
-    format:    GitLogFormat.Oneline,   // Oneline | Short | Medium | Full | Custom(Text)
-    max_count: Maybe.None,
+let log = git(GitCmd.Log {
+    format:    GitLogFormat.Oneline,
+    max_count: Maybe.Some(20),
     author:    Maybe.Some("alice"),
     since:     Maybe.Some("1 week ago"),
     until:     Maybe.None,
     path:      Maybe.None,
-};
-let log = sh(&cmd.render()).await.ok()?;
+}).await?.ok()?;
+```
 
-let build = DockerCmd.Build {
+### `core.shell.dsl.docker` {#core-shell-dsl-docker}
+
+- **Валідовані атоми й помічники:** `DockerImage.parse`, `DockerTag.parse`, `PortMapping.tcp(host, container)` / `udp(...)`, `VolumeMount.rw(host, container)` / `ro(...)`.
+- **Варіанти `DockerCmd`:** `Build`, `Run`, `Push`, `Pull`, `Stop`, `Logs`.
+- **Виконавець:** `public async fn docker(cmd: DockerCmd) -> Result<ShellResult, ShellError>`.
+
+```verum
+mount core.shell.{DockerCmd, DockerImage, docker};
+mount core.io.path.PathBuf;
+
+let img = docker(DockerCmd.Build {
     context:    PathBuf.from("."),
     tag:        DockerImage.parse("myapp:latest")?,
     file:       Maybe.Some(PathBuf.from("./Dockerfile")),
     target:     Maybe.None,
     no_cache:   false,
-    build_args: [("VERSION", "1.2.3")],   // ПОЛЕ, а не крок `.build_arg`
-};
-let img = sh(&build.render()).await.ok()?;
+    build_args: [("VERSION", "1.2.3")],
+}).await?.ok()?;
 ```
 
-Цінність DSL полягає в РЕНДЕРИНГУ (`render()`): кожне поле проходить крізь
-правила цитування хоста (`render_for(flav)` обирає інший `ShellFlavour`),
-тому ім'я гілки чи тег із пробілом або лапками не можуть вирватися за межі свого аргументу.
-Кожне поле варіанта відповідає типізованому прапорцю або операнду, тож одруки в
-назвах виявляються як помилки компіляції.
+### `core.shell.dsl.kubectl` {#core-shell-dsl-kubectl}
 
-## 6. Ресурси під керуванням CBGR {#6-cbgr-managed-resources}
+`KubectlCmd<R: KubeResource>` параметризує команди маркерним типом, що реалізує `KubeResource`:
 
-`ShellFd`, `TempFile`, `FileLock` та `SharedFd` володіють своїми дескрипторами
-ОС і звільняють їх автоматично при знищенні (`close`, `unlink`, зняття
-рекомендаційного блокування) без церемонії `defer`.
+| Маркерний тип | `resource_name()` | `supports_logs()` | `supports_exec()` |
+| --- | --- | --- | --- |
+| `Pod` | `"pods"` | `true` | `true` |
+| `Deployment` | `"deployments"` | `true` | `false` |
+| `K8sService` | `"services"` | `false` | `false` |
+| `ConfigMap` | `"configmaps"` | `false` | `false` |
+| `Secret` | `"secrets"` | `false` | `false` |
+| `Namespace` | `"namespaces"` | `false` | `false` |
+
+- **Валідовані атоми та переліки:** `KubeName.parse` (мітка DNS-1123, ≤ 63 символи), `KubeNamespace.parse`, `KubeOutput` (`Wide`, `Json`, `Yaml`, `Name`, `Custom(Text)`).
+- **Варіанти `KubectlCmd<R>`:** `Apply`, `Get`, `Describe`, `Delete`, `Logs`, `Exec`, `RolloutStatus`, `PortForward`. Виклик `render` на `Logs` або `Exec` для маркерного ресурсу, де `supports_logs()` / `supports_exec()` дорівнює `false`, викликає паніку.
+- **Виконавець:** `public async fn kubectl<R: KubeResource>(cmd: KubectlCmd<R>) -> Result<ShellResult, ShellError>`.
+
+```verum
+mount core.shell.{KubectlCmd, KubeNamespace, KubeOutput, Pod, kubectl};
+
+let pods = kubectl<Pod>(KubectlCmd.Get {
+    name:           Maybe.None,
+    namespace:      Maybe.Some(KubeNamespace.parse("prod")?),
+    output:         KubeOutput.Wide,
+    all_namespaces: false,
+}).await?.ok()?;
+```
+
+## Чисті вбудовані утиліти та файлова система (`builtins`, `glob`, `watch`) {#pure-built-ins-and-filesystem-utilities-builtins-glob-watch}
+
+### Вбудовані операції з файлами та PATH (`core.shell.builtins`) {#built-in-file-and-path-operations-core-shell-builtins}
+
+Реалізації чистою мовою Verum поверх `core.io.fs` та `core.base.env` уникають породження підпроцесів і повертають однорідні помилки `Result<..., ShellError>`:
+
+| Група | Функції |
+| --- | --- |
+| Копіювання / переміщення / видалення | `cp(from, to) -> Result<Int, ShellError>`, `mv(from, to)` (відступає до копіювання+видалення між томами), `rm(path)`, `rm_rf(path)` (успіх, якщо шлях уже відсутній) |
+| Каталоги | `mkdir(path)`, `mkdir_p(path)` |
+| Читання / запис | `cat(path) -> Result<Text, ShellError>`, `cat_bytes(path) -> Result<List<Byte>, ShellError>`, `write(path, &[Byte])`, `write_str(path, &Text)`, `append(path, &[Byte])` |
+| Запити та PATH | `path_exists(path)`, `is_file(path)`, `is_dir(path)`, `which(&program) -> Maybe<PathBuf>` (перевіряє `.exe`/`.cmd`/`.bat` на Windows), `command_exists(&program)` |
+| Тимчасові помічники | `temp_dir() -> PathBuf`, `temp_file() -> Result<TempFile, ShellError>` |
+
+### Пошук за масками у файловій системі (`core.shell.glob`) {#filesystem-globbing-core-shell-glob}
+
+`glob_in(base, pattern, include_hidden)` повертає лексикографічно відсортовані значення `PathBuf` у вказаному базовому каталозі. `glob`, `glob_files`, `glob_dirs` та `glob_with_hidden` працюють від поточного робочого каталогу процесу. `*` залишається в межах одного компонента шляху, `**` перетинає роздільники, `?` зіставляється з одним нероздільниковим байтом, а `[abc]`/`[!abc]` зіставляються із класами символів. Обхід заходить у справжні каталоги й пропускає спуск крізь символічні посилання; некоректні шаблони повертають `ShellError.SpawnFailed`.
+
+### Спостереження за шляхами (`core.shell.watch`) {#watching-paths-core-shell-watch}
+
+`watch(pattern)` опитує поточний каталог кожні 200 мс; `watch_with(pattern, interval, filter)` налаштовує інтервал і `WatchFilter` (`default()` пропускає початкові збіги зі згладжуванням 100 мс; `with_initial`, `with_debounce`, `with_pattern`). `WatchEvent` має чотири варіанти: `Created { path }`, `Modified { path, prev_mtime, new_mtime }`, `Deleted { path }`, `Renamed { path }` (усі надають `.path()`).
+
+Запускайте спостерігачі всередині активного `AsyncRuntime`, читайте події через `handle.receiver.recv_fut().await` або `handle.for_each(f).await` і зупиняйте через `handle.job.kill().await`. На macOS `watch_native(pattern)` використовує `kqueue` (підписується на початково знайдені шляхи; `Modified` несе позначки часу `Maybe.None`). На Linux нативна компіляція `inotify` наразі зазнає збою; на Windows `watch_native` відступає до опитування.
+
+## Чисті текстові утиліти (`core.shell.text_utils`) {#pure-text-utilities-core-shell-textutils}
+
+Внутрішньопроцесні чисті альтернативи запуску `grep`, `sed`, `awk`, `sort`, `uniq` та `wc`:
+
+| Функція / Тип | Сигнатура | Поведінка |
+| --- | --- | --- |
+| `grep` / `grep_i` / `grep_v` | `(&Text, &List<Text>) -> List<Text>` | Точний пошук підрядка, без урахування регістру або інвертований фільтр рядків |
+| `grep_re` / `grep_capture` | `(&Regex, &List<Text>) -> List<Text>` | Фільтр рядків за регулярним виразом / видобування першого збігу з кожного рядка, що збігся |
+| `sed_replace` / `sed_replace_re` | `(&Text, pattern/rx, &Text) -> Text` | Літеральна або регулярна заміна (підтримує зворотні посилання `$1`, `$2`) |
+| `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | Порядкова літеральна заміна |
+| `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | Видобування поля за 0-базованим індексом за пробільними символами або явним роздільником (`""`, якщо відсутнє) |
+| `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | Лексикографічне сортування й дедуплікація сусідніх елементів |
+| `wc` / `Counts` | `(&Text) -> Counts { lines, words, bytes }` | Підрахунок рядків, слів і байтів |
+| `column_format` | `(&List<List<Text>>) -> Text` | Табличний форматувальник з автоматичною шириною й доповненням пробілами |
+| `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | Обгортки трансд’юсерів, сумісні з конвеєрами |
+
+## Ресурси під керуванням CBGR (`core.shell.resources`) {#cbgr-managed-resources-core-shell-resources}
+
+`ShellFd`, `TempFile` і `FileLock` — це `affine`-типи, що автоматично звільняють дескриптори ОС під час знищення (`drop`); `SharedFd` забезпечує спільне володіння з підрахунком посилань між асинхронними задачами.
+
+| Тип | Ключовий API | Поведінка під час знищення |
+| --- | --- | --- |
+| `ShellFd` | `from_file(File)`, `unsafe from_raw(Int)`, `as_raw()`, `close()`, `is_closed()` | Закриває базовий дескриптор `File` |
+| `TempFile` | `new()`, `new_in(&PathBuf)`, `path()`, `file()`, `persist() -> PathBuf` | Закриває дескриптор і видаляє файл, якщо не викликано `persist()` |
+| `FileLock` | `lock_exclusive(&Path)`, `lock_shared(&Path)`, `try_lock_exclusive(&Path) -> Result<Maybe<FileLock>, ShellError>`, `release()`; `LockKind` (`Shared`, `Exclusive`) | Знімає рекомендаційне блокування всього файлу й закриває файл |
+| `SharedFd` | `new(ShellFd)`, `clone()`, `as_raw()`, `is_unique()` | Закриває дескриптор при знищенні останнього клону |
 
 ```verum
 {
     let lock: FileLock = FileLock.lock_exclusive(&Path.from_str("/var/lock/myapp"))?;
-    // ексклюзивне блокування утримується протягом часу життя `lock`
     do_critical_work();
-}  // блокування знімається тут автоматично
+}  // рекомендаційне блокування знімається автоматично тут
 ```
 
-## 7. Дозволи оболонки {#7-shell-permissions}
+## Контекст, повноваження та `MockLayer` (`context`, `permissions`) {#context-permissions-and-mocklayer-context-permissions}
 
-`PermissionSet` зберігає окремі правила для запуску програм, читання та запису шляхів, звернення до хостів і доступу до змінних середовища. Створіть політику через `PermissionSet.deny_all()` та увімкніть кожну потрібну можливість. Кожен метод `with_*` замінює список дозволів для цієї можливості. Порожній список забороняє всі запити для цієї можливості.
+### `ShellContext` та вільні помічники (`core.shell.context`) {#shellcontext-and-free-helpers-core-shell-context}
+
+`ShellContext` інкапсулює робочий каталог, адитивні перевизначення змінних середовища, діалект оболонки, двійковий файл оболонки, `PermissionSet`, опціональний `MockLayer`, `verbose` і `dry_run`:
+
+- **Конструктори:** `ShellContext.default()`, `ShellContext.for_tests()` (строгий порожній макет + `PermissionSet.deny_all()`), `ShellContext.at(path)`, `ShellContext.mock(responses)`, `ShellContext.lenient_mock(responses)`.
+- **Ланцюжкові будівники:** `with_cwd`, `with_env`, `with_flavour`, `with_shell`, `with_permissions`, `with_verbose`, `with_dry_run`.
+- **Помічники розв’язання:** `effective_cwd() -> Maybe<Text>`, `configure_command(&mut Command)`, `resolve_shell() -> Text`, `shell_command_flag() -> Text`.
+- **Вільні помічники:** `cwd() -> Maybe<Text>`, `cd(path: &Text) -> ShellContext`, `set_env(key: &Text, value: &Text) -> ShellContext`.
+
+:::note{title="Поточне підключення виконання ShellContext"}
+`core.shell.exec` наразі визначає свій контекст, викликаючи `ShellContext.default()` усередині, а `cd` / `set_env` / `cwd` так само конструюються з `ShellContext.default()`. Користувацьке обмеження області дії `provide ShellContext = ctx;` ще не перехоплює `sh()`, `sh_check()` або `run()`.
+:::
+
+### Повноваження оболонки (`core.shell.permissions`) {#shell-permissions-core-shell-permissions}
+
+`PermissionSet` несе незалежні опціональні білі списки (`run`, `fs_read`, `fs_write`, `net`, `env`) разом із типом-сумою `PermissionKind` (`Run`, `FsRead`, `FsWrite`, `Net`, `Env`). Починайте з `PermissionSet.deny_all()` і вмикайте можливості через `with_run`, `with_fs_read`, `with_fs_write`, `with_net` і `with_env`, або використовуйте `PermissionSet.unrestricted()`.
 
 ```verum
 mount core.shell.context.PermissionSet;
 
 fn main() {
     let policy = PermissionSet.deny_all().with_env(["REGION"]).with_run(["build"]);
-    assert(policy.check_env("REGION").is_ok());
-    assert(policy.check_env("MODE").is_err());
-    assert(policy.check_run("/tools/build").is_ok());
+    assert(policy.check_env(&"REGION").is_ok());
+    assert(policy.check_env(&"MODE").is_err());
+    assert(policy.check_run(&"/tools/build").is_ok());
 }
 ```
 
-Передайте політику до `ShellContext.with_permissions`. Виконавець команд перевіряє програму перед її запуском і повертає `ShellError.PermissionDenied`, якщо перевірка не пройдена. Правила програм приймають точну команду або її базове ім'я. Правила середовища зіставляються з повним іменем змінної.
+- `check_run` зіставляє точний шлях до програми або її базове ім’я.
+- `check_fs_read` / `check_fs_write` порівнюють лексично нормалізовані абсолютні шляхи з літеральними каталогами (покриваючи нащадків) або масками glob.
+- `check_net(host, port)` зіставляє точні хости, домени з маскою (`*.example.invalid:443`) і CIDR IPv4/IPv6 (`[::1]:22`); порт `0` запитує перевірку лише хоста.
+- `check_env` зіставляє повні назви змінних.
+- `parse_frontmatter(source)` розбирає директиви `// !@permission(...)` поверх базової політики `deny_all()` (або повертає `unrestricted()`, якщо жодної директиви немає).
 
-Використовуйте `with_fs_read` та `with_fs_write` для правил шляхів. Обидві перевірки порівнюють абсолютний шлях після лексичної нормалізації. Буквальний каталог охоплює всіх своїх нащадків. Шаблони glob, як-от `/project/out/*.log`, обирають відповідні шляхи. Символічні посилання розв'язуються файловою системою, коли викликач використовує шлях.
+### `MockLayer` — тестовані скрипти оболонки {#8-mocklayer-testable-shell-scripts}
 
-Використовуйте `with_net` для точних хостів, доменів із маскою підстановки та мереж IPv4 або IPv6. Додайте порт, щоб обмежити правило, наприклад `*.example.invalid:443` або `[::1]:22`. Викликач, що передає нульовий порт, запитує перевірку лише хоста.
-
-`core.shell.permissions.parse_frontmatter` читає директиви `// !@permission(...)`, починаючи з політики повної заборони (`deny_all`) та збираючи перелічені дозволи. Скрипт без директиви отримує `PermissionSet.unrestricted()`. Для примусових дозволів CLI на рівнях Tier 0 і Tier 1 AOT використовуйте TOML-метадані `// /// script` із `permissions = [...]` та прапорці `verum run --allow` / `--deny-all` (див. [Режим скриптів](../getting-started/script-mode.md#frontmatter)).
-
-## 8. `MockLayer` — тестовані скрипти оболонки {#8-mocklayer-testable-shell-scripts}
-
-Шар імітації будується зі списку `MockResponse` і передається до
-`ShellContext` через статичний конструктор — ланцюжкового конструктора
-`.mock(pattern, output)` немає:
+Створіть макетний контекст зі списку значень `MockResponse` за допомогою `MockResponse.success(pattern, stdout)` і `MockResponse.failure(pattern, stderr, code)`:
 
 ```verum
 mount core.shell.context.{ShellContext, MockResponse};
 
 let ctx = ShellContext.mock([
-    MockResponse.success("git status".into(),
-                         "On branch main\nnothing to commit\n".into()),
-    MockResponse.success("docker ps".into(), "".into()),
+    MockResponse.success("git status", "On branch main\nnothing to commit\n"),
+    MockResponse.success("docker ps", ""),
 ]);
 ```
 
-`MockResponse.success(pattern, stdout)` та
-`MockResponse.failure(pattern, stderr, code)` — два конструктори.
-Шаблон спочатку зіставляється точно, потім за підрядком; `"*"` є
-загальним шаблоном. `ShellContext.lenient_mock([..])` робить те саме з вимкненим
-`strict_no_match`, тож команда без збігу переходить до реальної
-оболонки замість виклику помилки.
+`MockLayer.new(responses)` є строгим (`strict_no_match = true`, породжує `ShellError.SpawnFailed` на незіставлених командах); `MockLayer.lenient(responses)` / `ShellContext.lenient_mock(...)` пропускає далі в разі промаху. Зіставлення перевіряє спочатку точну команду, потім входження підрядка, потім маску `"*"`; `recorded_calls()` повертає журнал диспетчеризованих команд.
 
 :::caution{title="Ще не підключено до системи контекстів"}
-`provide ShellContext = ctx;` наразі ще не доходить до `sh()` / `sh_check()`.
-Обидві функції визначають свій контекст викликом `ShellContext.default()`
-ВНУТРІШНЬО (`core/shell/exec.vr`), тому наданий mock-контекст
-конструюється, а потім ігнорується — команда все одно запускається по-справжньому.
-
-`vcs/specs/L2-standard/shell/mock_context_integration.vr` зазначає те саме
-у власному коментарі й є специфікацією `typecheck-pass` саме з цієї
-причини: вона фіксує поверхню конструювання, яка ВЖЕ реалізована, та
-не заявляє про диспетчеризацію, якої ще немає.
-
-Доки це підключення не буде реалізовано, використовуйте шар імітації через `ShellContext`,
-який ви передаєте явно, і читайте результати з `ShellResult` —
-`.stdout()`, `.text()`, `.lines()`, `.code()`, `.success()`.
+Оскільки `core.shell.exec` наразі всередині розв’язує `ShellContext.default()`, `provide ShellContext = ctx;` ще не перехоплює `sh()` або `sh_check()`. Доки не з’явиться диспетчеризація контексту, конструюйте й викликайте `MockLayer.dispatch(&cmd)` явно в тестах та інспектуйте результати через аксесори `ShellResult`.
 :::
 
-## 9. Фонові завдання {#9-background-jobs}
+## Фонові задачі та потокова передача (`jobs`, `stream`) {#background-jobs-and-streaming-jobs-stream}
 
-Викликайте `background(command)` або `background_with_grace(command, grace)` усередині активної асинхронної задачі. Завдання переймає володіння текстом команди й негайно повертає `JobHandle`. Використовуйте `command()`, щоб оглянути передану команду, та `is_finished()`, щоб перевірити її стан.
+### Фонові задачі (`core.shell.jobs`) {#background-jobs-core-shell-jobs}
+
+Викликайте `background(command)` або `background_with_grace(command, grace)` усередині активної асинхронної задачі, щоб отримати `JobHandle` (`command()`, `is_finished()`, `wait() -> JobWait`, `kill() -> JobWait`). І `wait()`, і `kill()` споживають дескриптор; очікування `JobWait` повертає `Result<ShellResult, ShellError>`.
+
+| Оркестратор | Сигнатура | Семантика |
+| --- | --- | --- |
+| `wait_all` | `async fn(List<JobHandle>) -> List<Result<ShellResult, ShellError>>` | Очікує всі дескриптори в порядку входу |
+| `parallel` | `async fn(List<Text>) -> List<Result<ShellResult, ShellError>>` | Запускає всі команди конкурентно; помилки не переривають сусідні задачі |
+| `parallel_bounded` | `async fn(List<Text>, max_in_flight: Int) -> List<Result<ShellResult, ShellError>>` | Обмежує кількість одночасних команд, коли `max_in_flight > 0` |
+| `fail_fast` | `async fn(List<Text>) -> Result<List<ShellResult>, ShellError>` | Скасовує сусідні задачі після першої помилки або ненульового виходу; чекає на очищення перед поверненням першої помилки |
+| `fanout` | `async fn(List<Text>, NurseryErrorBehavior) -> Result<List<Result<ShellResult, ShellError>>, ShellError>` | Структуроване виконання в яслах (nursery); ненульові виходи перетворюються на поелементні `NonZeroExit` |
+
+### Обмежене потокове читання рядків (`core.shell.stream`) {#bounded-line-streaming-core-shell-stream}
+
+`stream_lines_bounded(&command, config).await` повертає `LineStream` (`receiver: Receiver<Result<Text, ShellError>>`, `job: JobHandle`, методи `collect()` і `for_each(f)`). `StreamConfig.default()` встановлює `buffer = 256`, `on_overflow = OverflowPolicy.Block`, `read_chunk = 8192`, `max_memory = 16 MiB`; пресети `StreamConfig.lossy(cap)` (`DropOldest`) і `StreamConfig.sampled(cap, interval)` (`Sample(interval)`), а також `OverflowPolicy.DropNewest` і `OverflowPolicy.Coalesce(fn(Text, Text) -> Text)` керують зворотним тиском. `stream_lines(&command)` обгортає це як асинхронний генератор із `max_memory = 0`.
+
+## Інтерактивні запити, прогрес і сигнали (`interactive`, `progress`, `signal`) {#interactive-prompts-progress-and-signals-interactive-progress-signal}
+
+### Інтерактивні запити (`core.shell.interactive`) {#interactive-prompts-core-shell-interactive}
+
+| Функція | Сигнатура | Поведінка |
+| --- | --- | --- |
+| `input` / `input_opt` | `(&Text) -> Text` / `(&Text) -> Maybe<Text>` | Запрошує й зчитує один рядок (`input_opt` повертає `Maybe.None` на EOF) |
+| `input_default` | `(&Text, &Text) -> Text` | Повертає `default` для порожнього вводу |
+| `input_required` | `(&Text) -> Text` | Повторює запит, доки ввід не стане непорожнім |
+| `input_validated<T>` | `(&Text, fn(Text) -> Result<T, Text>) -> T` | Повторює запит із виведенням `× <msg>`, доки валідатор не поверне `Result.Ok` |
+| `password` | `(&Text) -> Text` | Зчитує рядок пароля (платформні заглушки вимкнення відлуння наразі є no-op, тому ввід ще відображається, доки не підключені інтринсики ехо термінала) |
+| `confirm` / `confirm_default_yes` | `(&Text) -> Bool` | `[y/N]` (типово `false`) або `[Y/n]` (типово `true`) |
+| `select<T: Clone>` / `multi_select` | `(&Text, &[(Text, T)]) -> T` / `(&Text, &[Text]) -> List<Int>` | Нумерований вибір із меню (відображення з 1; `multi_select` повертає 0-базовані індекси) |
+
+### Індикатори прогресу та спінери (`core.shell.progress`) {#progress-bars-and-spinners-core-shell-progress}
+
+- `Progress` (`@must_consume`, реалізує `Drop`): `Progress.new(label, total)`, `.with_style(ProgressStyle)` (`Bar`, `Bar2`, `Counter`, `Percent`), `.advance()`, `.set(current)`, `.done(message)`. Виводить витрачений час і оцінку часу завершення через повернення каретки.
+- `Spinner` (`@must_consume`, реалізує `Drop`): `Spinner.start(label)` запускає асинхронну анімацію на поточному виконавці, використовуючи `SpinnerFrames.dots()`; `.stop(message) -> SpinnerStop` повертає `Future`, який скасовує задачу, очищає рядок і друкує фінальне повідомлення.
+
+### Обробники сигналів (`core.shell.signal`) {#signal-traps-core-shell-signal}
+
+| Елемент | Сигнатура | Поведінка |
+| --- | --- | --- |
+| `trap` | `fn(sig: Signal, handler: fn()) -> Result<(), SignalError>` | Встановлює обробник сигналу процесу без захоплення оточення |
+| `on_interrupt` / `on_terminate` | `fn(handler: fn()) -> Result<(), SignalError>` | Встановлює обробник для `Signal.Int` / `Signal.Term` |
+| `cleanup_on_exit` | `fn(handler: fn()) -> Result<(), SignalError>` | Реєструє `handler` на `Int`, `Term` і `Hup` |
+| `with_trap<T>` / `with_interrupt_trap<T>` | `fn([sig,] handler: fn(), body: fn() -> T) -> T` | Обмежене за областю дії встановлення з відновленням RAII через `SignalGuard` |
+| `with_signal_ignored<T>` | `fn(sig: Signal, body: fn() -> T) -> T` | Ігнорує `sig` під час `body`, потім скидає диспозицію |
+| `SignalGuard` | `affine`, `@must_consume`; `install(sig, handler) -> Result<SignalGuard, SignalError>`, `release(self)` | Відновлює попередню диспозицію ОС при `release()` або `Drop` |
+
+## Конфігурація скриптів із типами-уточненнями (`core.shell.verify`) {#refinement-typed-script-configuration-core-shell-verify}
+
+`core.shell.verify` надає розібрані атоми конфігурації, що відхиляють невалідні вхідні дані через `ShellError.SpawnFailed`:
+
+| Тип | Контракт валідації | Аксесори |
+| --- | --- | --- |
+| `NonEmpty<T>` | `new(head)` / `from_list(xs)` — вимагає щонайменше один елемент | `len()`, `first()`, `into_list()` |
+| `BoundedText` | `parse(value, min, max)` — перевіряє `min <= len <= max`; реалізує `ShellEscape` | `as_text()` |
+| `EnvName` | `parse(s)` — відповідає `^[A-Za-z_][A-Za-z0-9_]*$` | `as_text()` |
+| `EnvValue` | `parse(s)` — відхиляє вбудовані байти NUL (`\0`) | `as_text()` |
+| `SemVerRef` | `parse(s)` — рядок семантичної версії | `as_text()` |
+| `PortNumber` | `parse(n)` — ціле в діапазоні `1..=65535` | `as_int()` |
+| `HostName` | `parse(s)` — ім’я хоста за RFC 1123, ≤ 253 символів | `as_text()` |
+| `S3Bucket` | `parse(s)` — 3–63 символи (малі літери/цифри/крапки/дефіси), без `..` | `as_text()` |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout_sec)` — поєднує `KubeName`, `SemVerRef`, `KubeNamespace`, шлях `.yaml`/`.yml` і `PortNumber` | Поля запису |
+
+## Помічники скриптів (`core.shell.script`) {#script}
+
+Універсальні утиліти для автономних скриптів оболонки `#!/usr/bin/env verum`:
+
+| Функція | Сигнатура | Поведінка |
+| --- | --- | --- |
+| `args` | `fn() -> List<Text>` | Повертає передані користувачем аргументи CLI (без `argv[0]`) |
+| `arg` | `fn(n: Int) -> Maybe<Text>` | Повертає `n`-й аргумент користувача (0-базований) |
+| `args_count` | `fn() -> Int` | Кількість аргументів користувача |
+| `exit` / `exit_success` / `exit_failure` | `fn(code: Int) -> !` / `fn() -> !` | Завершує роботу негайно з кодом `code`, `0` або `1` |
+| `die` | `fn(msg: &Text, code: Int) -> !` | Друкує `msg` у stderr і завершується з кодом `code` |
+| `bootstrap` | `fn(source: &Text) -> Result<ShellContext, ShellError>` | Розбирає метадані `// !@permission(...)` у `ShellContext` |
+| `bootstrap_from_file` | `fn(path: &Path) -> Result<ShellContext, ShellError>` | Читає `path` і викликає `bootstrap` |
+| `script_main` | `async fn(body_outcome: Result<(), ShellError>) -> !` | Завершується з `0` при `Result.Ok(())`, або друкує `error: ...` у stderr і завершується з `1` при `Result.Err` |
 
 ```verum
-mount core.shell.jobs.{JobWait, background_with_grace};
-mount core.time.duration.Duration;
+mount core.shell.script.{arg, die, script_main};
+mount core.shell.{sh_check, ShellError};
 
-fn start_background(command: Text, grace: Duration, cancel: Bool) -> JobWait {
-    let job = background_with_grace(command, grace);
-    if cancel { job.kill() } else { job.wait() }
+async fn run_task() -> Result<(), ShellError> {
+    let target = match arg(0) {
+        Maybe.Some(t) => t,
+        Maybe.None => die(&"usage: deploy.vr <environment>", 2),
+    };
+    let out = sh#"echo Deploying to ${target}".run_check().await?.ok()?;
+    print(f"{out.stdout()}");
+    Result.Ok(())
+}
+
+async fn main() {
+    script_main(run_task().await).await;
 }
 ```
 
-І `wait()`, і `kill()` поглинають дескриптор і повертають футуру `JobWait`. Очікуйте її через `.await`, щоб отримати `Result<ShellResult, ShellError>`. Звичайне завершення зберігає код виходу процесу, включно з ненульовим кодом, разом зі stdout і stderr. Скасування набуває чинності за запитом. Запущений процес має вказаний пільговий період для завершення, перш ніж середовище виконання примусово завершить його та збере статус.
+## Статус {#status}
 
-`parallel(commands).await` повертає результат кожної команди в порядку вхідних даних. `parallel_bounded(commands, limit).await` утримує одночасно до `limit` команд у роботі, коли ліміт додатний. Обидві функції зберігають код виходу кожного завершеного процесу.
+| Підмодуль | Статус | Набір тестів відповідності |
+| --- | --- | --- |
+| `core.shell.escape` | **partial** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape) (`ShellFlavour` і `default_flavour` покриті; методи посимвольної ітерації `Escaper` тестуються окремо) |
+| `core.shell.result` | **regression-only** | [core-tests/shell/result](https://github.com/verum-lang/verum/tree/main/core-tests/shell/result) |
+| `core.shell.builtins` | **unverified** | [core-tests/shell/builtins](https://github.com/verum-lang/verum/tree/main/core-tests/shell/builtins) |
+| `core.shell.executor` | **unverified** | [core-tests/shell/executor](https://github.com/verum-lang/verum/tree/main/core-tests/shell/executor) |
+| `core.shell.jobs` | **unverified** | [core-tests/shell/jobs](https://github.com/verum-lang/verum/tree/main/core-tests/shell/jobs) |
+| `core.shell.stream` | **unverified** | [core-tests/shell/stream](https://github.com/verum-lang/verum/tree/main/core-tests/shell/stream) |
+| `core.shell.text_utils` | **unverified** | [core-tests/shell/text_utils](https://github.com/verum-lang/verum/tree/main/core-tests/shell/text_utils) |
+| `core.shell.dsl.git` | **unverified** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
+| `core.shell.dsl.docker` | **unverified** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
+| `core.shell.dsl.kubectl` | **unverified** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
+| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `pipeline`, `progress`, `resources`, `script`, `signal`, `transducer`, `verify`, `watch` | **unverified** | Окремого каталогу набору тестів ще немає |
 
-`fail_fast(commands).await` повертає успішні результати в порядку вхідних даних. Якщо команда зазнає невдачі, поки раніша ще виконується, група скасовує її сусідів і чекає на їхнє очищення перед поверненням першої зафіксованої помилки. Ненульовий вихід дає `ShellError.NonZeroExit` із початковим статусом та stderr.
+## Див. також {#see-also}
 
-`fanout(commands, NurseryErrorBehavior.WaitAll).await` запускає команди в nursery і повертає по одному результату на кожен вхід. Команда, що завершилася неуспішно, дає `ShellError.NonZeroExit` на своїй позиції. Помилки власних задач nursery передає через зовнішній `Result`.
-
-## 10. Потокове читання — обмежені читачі рядків {#10-streaming-bounded-line-readers}
-
-Викликайте `core.shell.stream.stream_lines_bounded(&command, config).await` з активного `AsyncRuntime`. Функція запускає команду оболонки й повертає `Result<LineStream, ShellError>`. Отримувач видає рядки stdout у кодуванні UTF-8. Переноси рядків видаляються, а останній рядок може закінчуватися на EOF. Некоректний UTF-8 породжує `ShellError.SpawnFailed` із командою.
-
-`StreamConfig.default()` буферизує до 256 рядків, читає до 8192 байтів за раз і обмежує загальний обсяг stdout до 16 МіБ включно з переносами рядків. Повний буфер змушує виробника чекати. `StreamConfig.lossy(capacity)` відкидає найстаріший буферизований рядок при заповненні. `StreamConfig.sampled(capacity, interval)` зберігає перший рядок, а потім по одному рядку через кожні `interval` позицій. Ємність та інтервал мають бути додатними.
-
-`stream.collect().await` вичерпує `LineStream` у `Result<List<Text>, ShellError>`. Очікуйте `stream.job.wait()` для отримання статусу виходу команди. Асинхронний генератор `stream_lines(&command)` використовує обмежене попереднє читання й не має обмеження на загальну кількість байтів.
-
-### Спостереження за шляхами {#watching-paths}
-
-`core.shell.watch.watch(pattern)` опитує поточний каталог кожні 200 мс. Використовуйте
-`watch_with(pattern, interval, filter)`, щоб змінити інтервал або налаштувати
-`WatchFilter`. Основний glob і будь-який шаблон фільтра зіставляються зі шляхами відносно
-каталогу спостереження. Використовуйте `/` між компонентами в шаблоні glob.
-
-`WatchFilter.default()` пропускає наявні шляхи й використовує вікно усунення брязкоту (debounce)
-100 мс. `with_initial(true)` повідомляє про наявні збіги як про `Created`.
-`with_pattern(pattern)` додатково обмежує збіги. `with_debounce(window)`
-публікує підсумкові зміни при першому скануванні під час або після завершення вікна.
-Зміна, що відкотилася до того сканування, не створює події. Нульове вікно
-публікує зміни на тому самому скануванні, яке їх зафіксувало. Опитування порівнює
-час модифікації з точністю до однієї секунди.
-
-Запускайте спостерігач усередині активного `AsyncRuntime`. На macOS `watch_native(pattern)` використовує kqueue для підписки на шляхи, що збігаються під час запуску. Нативне перейменування несе шлях, повідомлений ОС. Нативні модифікації містять `Maybe.None` для обох часових міток. Модифікації при опитуванні містять `Maybe.Some` із попередніми та поточними часовими мітками Unix.
-
-Читання події виконується через `handle.receiver.recv_fut().await`. Очікування `handle.job.kill()` запитує скасування й повертає `ShellError.Cancelled` після зупинки робочого потоку. Отримувач подій закривається при виході робочого потоку. Очікуйте `handle.job.wait()`, щоб зафіксувати помилку реєстрації або файлової системи.
-
-Нативний бекенд Linux обирає inotify й наразі не компілюється. На Windows `watch_native` переходить на спостерігач з опитуванням, який використовує `core.io.fs.read_dir` і `core.io.fs.metadata` на базі нативних дескрипторів пошуку каталогів і запитів відомостей про файли Windows.
-
-## 11. Перехресні посилання {#11-cross-references}
-
-- [Книга рецептів → Інструмент CLI](../cookbook/cli-tool.md) — створення
-  повноцінного CLI-застосунку за допомогою `core.shell`.
-- [Книга рецептів → Скриптинг оболонки](../cookbook/shell-scripting.md) —
-  рецепти `core.shell`.
-- [Посібники → Інструмент CLI](../tutorials/cli-tool.md) — покроковий
-  путівник.
-- [Stdlib → io](./io.md) — основа файлового вводу-виводу.
-- [Stdlib → context](./context.md) — механізм DI для
-  `ShellContext`.
-- [Мова → Система контекстів](../language/context-system.md) —
-  базова мовна конструкція.
-- [Типи архітектури → Capability](../architecture-types/primitives/capability.md)
-  — архітектурний відповідник для `PermissionSet`.
+- [Книга рецептів: скриптинг оболонки](/uk/docs/cookbook/shell-scripting) — практичні рецепти для `core.shell`.
+- [Книга рецептів: створення інструмента CLI](/uk/docs/cookbook/cli-tool) — поєднання `core.cli` і `core.shell`.
+- [Режим скриптів](/uk/docs/getting-started/script-mode) — автономні скрипти, шебанги та ізоляція CLI `--allow`.
+- [`core.cli`](/uk/docs/stdlib/cli) — декларативний розбір і верифікація аргументів CLI.
+- [`core.script`](/uk/docs/stdlib/script) — вбудовування скриптів Verum усередині хостової програми Verum.
+- [`core.io`](/uk/docs/stdlib/io) — базові примітиви файлів і процесів.
+- [`core.context`](/uk/docs/stdlib/context) — субстрат впровадження залежностей для `ShellContext`.

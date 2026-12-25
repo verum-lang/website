@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` はツリー内で最も脆弱なモジュールです — 整数レシーバに対する負符号（negation）がディスパッチされず、それに起因して下流の失敗が連鎖しています。`bigint` は完全です。"
 locale: "ja"
 canonicalId: "stdlib/text"
-canonicalSha256: "41c6139ab2528a82"
+canonicalSha256: "f5c60aceb6bb37c6"
 slug: "/ja/docs/stdlib/text"
 ---
 
@@ -28,33 +28,51 @@ slug: "/ja/docs/stdlib/text"
 > 回帰テストで固定（ピン留め）しています。不具合が解消されたら、`@ignore` を外すことで
 > テストが即座にグリーンになる設計です。
 
-`Text` は Verum の文字列型です。UTF-8 エンコーディングを採用し、`&mut` を通じてインプレースで可変操作が可能で、短い値にはスモールストリングストレージを使用します。ソース上のフィールドは `{ptr: &unsafe Byte, len: Int, cap: Int}` です。ランタイムはストレージの所有権も追跡しているため、キャパシティ（`cap`）だけではアロケータを特定したりバッファを解放したりすることはできません。これらのフィールドはポータブルな外部 ABI を定義するものではありません。
+`Text` は Verum の UTF-8 文字列型です。`&mut` を通じてインプレースで可変操作が可能であり、短い値にはスモールストリングストレージを使用します。ソース上のフィールドは `{ptr: &unsafe Byte, len: Int, cap: Int}` です。ランタイムはストレージの所有権も追跡しているため、キャパシティ（`cap`）だけではアロケータを特定したりバッファを解放したりすることはできません。これらのフィールドはポータブルな外部 ABI を定義するものではありません。
+
+- **リング配置（`core/rings.toml`）:** `text.text`、`text.char`、および `text.binary64`（IEEE 754 10 進数から binary64 へのパース）は **Ring 0（`primitive`）** に位置し、`Text` は `core.prelude` によって自動的に再エクスポートされます。`core.text` アンブレラおよび `format`、`regex`、`builder`、`case_fold`、`tagged_literals`、`numeric` は **Ring 2（`data`）** に位置します。
+- **マウントパス:** `Text` はマウントなしで利用できます。追加のヘルパーは `core.text.{...}`、`core.text.prelude.*`、または特定のサブモジュール（`core.text.regex`、`core.text.builder`、`core.text.case_fold`、`core.text.numeric.*`）からマウントしてください。
+
+```verum
+mount core.text.builder.TextBuilder;
+mount core.text.regex.Regex;
+
+fn main() {
+    let mut b = TextBuilder.with_capacity(32);
+    b.push(&"hello, ");
+    b.push(&"verum");
+    let greeting = b.into_text();
+
+    let re = Regex.new("v[a-z]+").unwrap();
+    assert_eq(re.find(&greeting), Maybe.Some("verum".clone()));
+}
+```
 
 | ファイル | 内容 | ステータス |
 |---|---|---|
-| [`text.vr`](#text) | `Text` + 100 以上のメソッドからなる API サーフェス | **partial** — [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) |
-| [`char.vr`](#char) | `Char` + 分類、変換、`CharPattern`、`GeneralCategory` | **partial** — [core-tests/text/char](https://github.com/verum-lang/verum/tree/main/core-tests/text/char) |
-| [`format.vr`](#formatting-write) | `Formatter`、`FormatSpec`、`Alignment`、`Sign`、`DebugStruct`/`Tuple`/`List`/`Map`、`Write`、`print`/`println`/`eprint`/`eprintln`、`dbg`、`format_display`、`format_debug` | **stable** — [core-tests/text/format](https://github.com/verum-lang/verum/tree/main/core-tests/text/format) |
+| [`text.vr`](#text) | `Text` UTF-8 API、イテレータ（`Chars`、`ByteIter`、`CharIndices`、`Lines`、`TextMatches`、`TextMatchIndices`）、`Utf8Error`、`Utf16Error` | **partial** — [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) |
+| [`char.vr`](#char) | `Char` 分類、UTF-16 エンコーディング、`CharPattern`、`GeneralCategory` | **partial** — [core-tests/text/char](https://github.com/verum-lang/verum/tree/main/core-tests/text/char) |
+| [`format.vr`](#formatting-write) | `Formatter`、`FormatSpec`、`TextAlignment`、`Sign`、`FmtResult`、`DebugStruct`/`Tuple`/`List`/`Map`、`WriteError`/`WriteErrorKind`、`LowerHex`/`UpperHex`/`Binary`/`Octal`/`LowerExp`/`UpperExp`、`int_to_text`/`int_to_text_radix`、`print`/`println`/`eprint`/`eprintln`、`dbg`、`format_display`、`format_debug` | **stable** — [core-tests/text/format](https://github.com/verum-lang/verum/tree/main/core-tests/text/format) |
 | [`regex.vr`](#regex) | `Regex`、`RegexError` — 純粋 Verum エンジン（`regex_engine.vr`）上の 7 つの操作、ティア非依存 | **stable** — [core-tests/text/regex](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex) |
 | [`tagged_literals.vr`](#tagged-literals) | `validate_json` / `validate_sql` / `validate_uri` ランタイムバリデータ | **stable** — [core-tests/text/tagged_literals](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals) |
-| [`case_fold.vr`](#case-folded-comparison) | `fold_char_ascii` / `fold_byte_ascii` / `fold_text_ascii` / `compare_ascii_nocase` / `equal_ascii_nocase`（SQLite NOCASE） | **stable** — [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) |
+| [`case_fold.vr`](#case-folded-comparison) | `fold_char_ascii` / `fold_byte_ascii` / `fold_text_ascii` / `compare_ascii_nocase` / `equal_ascii_nocase`（ASCII のみの SQLite `NOCASE`） | **stable** — [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) |
 | [`builder.vr`](#textbuilder) | `TextBuilder` — インクリメンタルな文字列構築 | **stable** — [core-tests/text/builder](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder) |
-| [`numeric/`](#numeric-text-representations) | `Decimal`、`BigInt`、`BigDecimal`、`Rational`、`Modular` | **unverified** — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
+| [`numeric/`](#numeric-text-representations) | `Decimal`、`BigInt`、`BigDecimal`、`Rational`、`modular` | **unverified** — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
 
-ステータス語彙 — `core-tests/` で使用されているものと同じ体系です。なお、上の表の各行には適合性フォルダへのリンクがないため、他の標準ライブラリページとは異なり、ここに記載された内容をスイート側の記録と照合して確認することはできません。
+ステータス語彙 — 適合性インベントリ（`core-tests/INVENTORY.md`）と共通です。上の表および [適合性と既知の制限事項](#conformance-defects) のすべてのモジュール行は、対応する適合性スイートフォルダへ直接リンクしています：
 
 | ステータス | 意味 |
 |---|---|
 | **complete** | **stable** が要求するすべての条件に加え、適合性インベントリが最高評価に設定するカバレッジ基準を満たしています。具体的には、代数的法則がプロパティテストで固定され、標準ライブラリ横断の統合が検証され、モジュールの監査指摘事項がすべて解消またはルーティングされています。**stable** なモジュールはこれらが整った段階で **complete** に昇格します — 両者は同義ではありません。 |
 | **stable** | すべての公開メソッドが適合性テスト済みです。代数的法則は網羅テストまたは大規模ドメインのプロパティテストで固定されています。標準ライブラリ横断の統合が検証済みです。インタプリタと AOT がすべてのテストで一致します。本番環境で依存しても安全です。 |
-| **partial** | 公開 API のサブセットが適合性テスト済みで安定しています。残りの部分は `regression_test.vr` において、カバレッジを阻害する特定の不具合を固定する `@ignore` テストを通じて検証されています。ignore されていない API サーフェスは安全に使用できます。それ以外の箇所はモジュールごとの「Open defects」に文書化されています。 |
+| **partial** | 公開 API のサブセットが適合性テスト済みで安定しています。残りの部分は `regression_test.vr` において、カバレッジを阻害する特定の不具合を固定する `@ignore` テストを通じて検証されています。ignore されていない API サーフェスは安全に使用できます。それ以外の箇所はモジュールごとの「適合性と既知の制限事項」に文書化されています。 |
 | **regression-only** | 上流の標準ライブラリまたは言語レベルの不具合によってモジュールがブロックされています。公開 API テストはまだ通過せず、バグの形状を固定するための `@ignore` 回帰テストのみが存在します。昇格するまで本番環境での使用は避けてください。 |
 | **undocumented** | このリファレンスのドキュメントが規範となりますが、モジュールはまだ `core-tests/` の適合性スイートを通過していません。現在のページはソースコードに基づく最善のスナップショットであり、ランタイムの挙動と乖離している可能性があります。 |
 | **unverified** | このモジュールに対して適合性スイートがまだ実行されていないため、行に記載された内容は実測値ではありません。**undocumented** とは異なり、モジュールは `core-tests/` にルーティング済みですが、実行結果を要求する生存確認チェック以降、結果がまだ記録されていません。 |
 
-`Text` は次のプロトコルを実装しています：`Clone`、`Drop`、`Eq`、`Ord`、`Hash`、`Default`、
-`Length`、`Debug`、`Display`、`AsRef<[Byte]>`、`Add`、`Add<&Text>`、
-`AddAssign<Text>`、`AddAssign<&Text>`、`From<&str>`、`From<Char>`、
+`Text` は次のプロトコルを実装しています：`Clone`、`Drop`、`PartialEq`、`Eq`、`Ord`、`Hash`、`Default`、
+`Length`、`Debug`、`Display`、`AsRef<[Byte]>`、`Unpin`、`Add`、`Add<&Text>`、
+`AddAssign<Text>`、`AddAssign<&Text>`、`From<&Text>`、`From<Char>`、
 `FromStr`（および `Text` 経由でのすべてのプリミティブ型に対する `FromStr`）、`FromIterator<Char>`、
 `Extend<Char>`、`Extend<Text>`。
 
@@ -241,10 +259,10 @@ s.lines() -> Lines
 ```
 
 > **`rsplit` の順序契約。**
-> `"a,b,c".rsplit(",")` → `["c", "b", "a"]`、および
-> `"a,b,c,d".rsplitn(2, ",")` → `["d", "a,b,c"]` — 業界標準の
-> 右から左（末尾優先）の順序です。
-> `core-tests/text/text/regression_test.vr::regression_z_rsplit*` で固定されています。
+> `"a,b,c".rsplit(&",")` → `["c", "b", "a"]`、および
+> `"a,b,c,d".rsplitn(2, &",")` → `["d", "a,b,c"]` — 業界標準の
+> 右から左（末尾優先）の順序であり、
+> `core-tests/text/text/regression_test.vr` の `regression_z_rsplit*` コントロールテストで固定されています。
 
 ### トリムと接頭辞・接尾辞の除去 {#trimming-stripping}
 
@@ -255,6 +273,9 @@ s.trim_end() -> Text
 s.trim_matches(pattern: &Text) -> Text
 s.trim_start_matches(pattern: &Text) -> Text
 s.trim_end_matches(pattern: &Text) -> Text
+s.trim_matches_char(ch: Char) -> Text          // 1 文字分の Text を割り当てない単一 Char 版
+s.trim_start_matches_char(ch: Char) -> Text
+s.trim_end_matches_char(ch: Char) -> Text
 s.strip_prefix(prefix: &Text) -> Maybe<Text>   // 一致時は Some(残り)、不一致時は None
 s.strip_suffix(suffix: &Text) -> Maybe<Text>
 s.remove_prefix(prefix: &Text) -> Text         // 一致時は残り、不一致時は self
@@ -466,7 +487,7 @@ type GeneralCategory is
 `is_punctuation()`、`is_symbol()`、`is_separator()`、`is_other()`。
 `Debug` を実装しています。
 
-### `CharPattern` — 述語トレイト {#charpattern-predicate-trait}
+### `CharPattern` — 文字述語プロトコル {#charpattern-character-predicate-protocol}
 
 `CharPattern` は `Char`（自身に一致）、`fn(Char) -> Bool`（任意の述語）、`AnyChar`（`char_any_of(&[c1, c2, ...])` で構築）、および `CharRange`（`char_range(start, end)` で構築）によって実装されています。
 
@@ -480,8 +501,13 @@ public fn char_range(start: Char, end: Char) -> CharRange;
 
 pattern.matches(c: Char) -> Bool
 
-// Text.trim_matches, Text.split などで使用
-s.trim_matches(char_any_of(&[' ', '\t', '\n']))
+// CharPattern による個別文字のテスト:
+let ws = char_any_of(&[' ', '\t', '\n']);
+assert(ws.matches('\t'));
+
+// Text.trim_matches は &Text を取る; 単一の Char には trim_matches_char を使用:
+let clean = "---hello---".trim_matches(&"-");
+let trimmed = "///path///".trim_matches_char('/');
 ```
 
 ---
@@ -530,20 +556,11 @@ f"{name:.5}"       // 5 文字に切り詰め
 
 ---
 
-## フォーマットと `Write` {#formatting-write}
+## フォーマット {#formatting-write}
 
-### `Write` プロトコル {#write-protocol}
-
-フォーマットの出力先を表すプロトコルです。
-
-```verum
-public type Write is protocol {
-    fn write(&mut self, bytes: &[Byte]) -> IoResult<Int>;
-    fn write_str(&mut self, s: &Text)   -> IoResult<()>;       // デフォルト実装
-    fn write_char(&mut self, c: Char)   -> IoResult<()>;       // デフォルト実装
-    fn flush(&mut self)                 -> IoResult<()>;
-};
-```
+:::note{title="バイトシンク Write プロトコル"}
+`core.text.format` は独自の `Write` プロトコルを定義していません — 標準ライブラリ全体における単一のバイトシンクプロトコルは [`core.io.protocols.Write`](/ja/docs/stdlib/io) です。`core.text.format` は `WriteError` / `WriteErrorKind` を提供し、`core.base.protocols` から正規のフォーマット型を再エクスポートし、特殊な数値フォーマットプロトコルおよび出力ヘルパーを定義します。
+:::
 
 ### `WriteError` と `WriteErrorKind` {#writeerror-writeerrorkind}
 
@@ -551,12 +568,14 @@ public type Write is protocol {
 public type WriteError      is { kind: WriteErrorKind };
 public type WriteErrorKind  is Io | BufferFull | Encoding;
 
-WriteError.io()           -> WriteError
-WriteError.buffer_full()  -> WriteError
+implement WriteError {
+    public fn io()           -> WriteError;
+    public fn buffer_full()  -> WriteError;
+}
 ```
 
-`WriteErrorKind` は `Eq`、`Display`、`Debug` を実装しています。`WriteError` も
-`Eq`、`Display`、`Debug` を実装しています。
+`WriteError.io()` および `WriteError.buffer_full()` は公開コンストラクタです。
+`WriteErrorKind` と `WriteError` はどちらも `PartialEq`、`Eq`、`Display`、および `Debug` を実装しています。
 
 ### `TextAlignment` / `Sign` {#textalignment-sign}
 
@@ -594,15 +613,39 @@ public type FormatSpec is {
 
 ### `Formatter` / `TextFormatter` {#formatter-textformatter}
 
-すべての `Display` / `Debug` 実装におけるレシーバです。`Write` を実装しています。
+すべての `Display` / `Debug` 実装におけるレシーバです（`TextFormatter` は `core.base.protocols` で定義され `core.text.format` から再エクスポートされる `Formatter` のエイリアスです）。`Formatter` は固有の書き込みメソッド（`write_str`、`write_char`、`write_bytes`、`write_int`、`write_float`）、仕様アクセサ（`width`、`precision`、`align`、`fill`、`alternate`）、および構造化デバッグビルダー（`debug`、`debug_struct`、`debug_tuple`、`debug_list`、`debug_map`）を提供します。
 
 ```verum
 implement Display for Point {
-    fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+    fn fmt(&self, f: &mut Formatter) -> FmtResult {
         f.write_str(&f"({self.x}, {self.y})")
     }
 }
+```
 
+### 特殊なフォーマットプロトコル {#specialized-formatting-protocols}
+
+`core.text.format` は代替数値表現向けに 6 つの特殊なフォーマットプロトコルを定義しています：
+
+| プロトコル | フォーマット指定子 | メソッド | 組み込み実装 |
+|---|---|---|---|
+| `LowerHex` | `{:x}` | `fn fmt_lower_hex(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `UpperHex` | `{:X}` | `fn fmt_upper_hex(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `Binary` | `{:b}` | `fn fmt_binary(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `Octal` | `{:o}` | `fn fmt_octal(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `LowerExp` | `{:e}` | `fn fmt_lower_exp(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Float` |
+| `UpperExp` | `{:E}` | `fn fmt_upper_exp(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Float` |
+
+`core.text.format` の簡易フォーマット関数：
+
+```verum
+int_to_text(n: Int) -> Text                      // 10 進数; Int.MIN も安全に処理
+int_to_text_radix(n: Int, radix: Int) -> Text    // 基数 2..=36、小文字の数字
+format_hex(value: &Int) -> Text
+format_binary(value: &Int) -> Text
+format_octal(value: &Int) -> Text
+format_lower_exp(value: &Float) -> Text          // デフォルト精度 6
+format_upper_exp(value: &Float) -> Text          // デフォルト精度 6
 ```
 
 ### デバッグヘルパー {#debug-helpers}
@@ -643,11 +686,24 @@ eprint(s: &Text)
 eprintln(s: &Text)
 
 format_debug<T: Debug>(value: &T) -> Text             // 純粋関数
+format_debug_text(s: &Text) -> Text                   // 純粋関数; 引用符付き・エスケープ済み Text
 format_display<T: Display>(value: &T) -> Text         // 純粋関数
 dbg<T: Debug>(value: T) -> T                          // stderr に出力し、値をそのまま返す
 ```
 
-`FormatResult` は `Result<(), FormatError>` であり、`Display.fmt` および `Debug.fmt_debug` の正規の戻り値型です。
+`FmtResult` は `Result<(), FormatError>` であり、`Display.fmt` および `Debug.fmt_debug` の正規の戻り値型です。
+
+### モジュール定数と `core.text.prelude` {#module-constants-and-core-text-prelude}
+
+`core/text/mod.vr` で定義されています：
+
+```verum
+public const SSO_CAPACITY: Int = 23;                // インライン小文字列のバイト容量
+public const MAX_UTF8_BYTES: Int = 4;               // 1 Char あたりの最大 UTF-8 バイト数
+public const REPLACEMENT_CHARACTER: Char = '\u{FFFD}';
+```
+
+フォーマットや stdout/stderr 出力を多用するファイルでは、`mount core.text.prelude.*;` を用いることで 1 回のマウントで `Text`、`Chars`、`print`、`println`、`eprint`、`eprintln`、`dbg`、`Formatter`、および `FormatSpec` をスコープに取り込めます。
 
 ---
 
@@ -676,7 +732,7 @@ dbg<T: Debug>(value: T) -> T                          // stderr に出力し、�
 |---------|-------|
 | リテラル、`\.` `\$` `\\` `\n` `\t` `\r` | エスケープされたリテラル |
 | `[a-z]`、`[^…]` | 範囲および文字クラス内エスケープ |
-| `\d \w \s` / `\D \W \S` | ASCII セマンティクス (v1) |
+| `\d \w \s` / `\D \W \S` | ASCII セマンティクス |
 | `.` | `\n` 以外の任意のバイト |
 | `*` `+` `?` `{m}` `{m,}` `{m,n}` | 貪欲（greedy）、グループを含む任意のアトムに適用可能 |
 | `(…)` | 位置キャプチャ。グループの量指定子は最後の反復でのキャプチャを使用 |
@@ -809,7 +865,7 @@ let eq:  Bool     = equal_ascii_nocase(&a, &b);
 
 | モジュール | 型 | 用途 |
 |---|---|---|
-| `decimal` | `Decimal { coefficient: Int, scale: Int }` | 固定精度（スケール 0..=18、i64 仮数）。PostgreSQL `NUMERIC` コーデック。金融系ワークロード向け。 |
+| `decimal` | `Decimal { coefficient: Int, scale: Int }` | 固定精度（スケール 0..=18、64 ビット符号付き `Int` 仮数）。PostgreSQL `NUMERIC` コーデック。金融系ワークロード向け。 |
 | `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | 任意精度符号付き整数（基数 `10^9` チャンク、リトルエンディアン）。 |
 | `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | `BigInt` を仮数とする `Decimal` の兄弟型。スケール上限は 1024。 |
 | `rational` | `Rational { num: BigInt, den: BigInt }` | 正規既約形式（ユークリッドの互除法による GCD）での厳密有理数演算。 |
@@ -920,20 +976,20 @@ fn word_freq(text: &Text) -> Map<Text, Int> {
 
 `core-tests/text/` スイートが各サブモジュールの契約を検証しています。
 
-| サブモジュール | ステータス | 現在の注記 |
+| サブモジュール | ステータス | 適合性スイートと現在の注記 |
 |---|---|---|
-| `text/text` | **partial** | AOT ユーザーコードにおける `core.text.ParseError` と `core.cli.error.ParseError` のマウントスコープ名解決は引き続き制限があります。 |
-| `text/char` | **partial** | 基本的な Unicode 分類およびエンコードはインタプリタで通過します。軽微な境界ケースの回帰テストは引き続き追跡中です。 |
-| `text/case_fold` | **stable** | Unicode ケースフォールディングの適合性全体がインタプリタで通過します。 |
-| `text/builder` | **stable** | — |
-| `text/format` | **stable** | `&Primitive` フォーマットヘルパーでは明示的なローカル参照外し束縛を使用しています（下記参照）。 |
-| `text/regex` | **stable** | — |
-| `text/tagged_literals` | **stable** | — |
-| `text/numeric/decimal` | **partial** | 算術符号反転および依存演算は部分的です。 |
-| `text/numeric/bigint` | **stable** | — |
-| `text/numeric/bigdecimal` | **partial** | コンストラクタと符号ガードは通過します。加算と乗算は部分的です。 |
-| `text/numeric/rational` | **stable** | — |
-| `text/numeric/modular` | **stable** | — |
+| `text/text` | **partial** | [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) — AOT ユーザーコードにおける `core.text.ParseError` と `core.cli.error.ParseError` のマウントスコープ名解決は引き続き制限があります。 |
+| `text/char` | **partial** | [core-tests/text/char](https://github.com/verum-lang/verum/tree/main/core-tests/text/char) — 基本的な Unicode 分類およびエンコードはインタプリタで通過します。軽微な境界ケースの回帰テストは引き続き追跡中です。 |
+| `text/case_fold` | **stable** | [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) — ASCII のみのケースフォールディング（SQLite `NOCASE` セマンティクス；非 ASCII バイトは変更されず通過）がインタプリタで通過します。 |
+| `text/builder` | **stable** | [core-tests/text/builder](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder) — インクリメンタルなテキスト構築がインタプリタで通過します。 |
+| `text/format` | **stable** | [core-tests/text/format](https://github.com/verum-lang/verum/tree/main/core-tests/text/format) — `&Primitive` フォーマットヘルパーでは明示的なローカル参照外し束縛を使用しています（下記参照）。 |
+| `text/regex` | **stable** | [core-tests/text/regex](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex) — 純粋 Verum 正規表現のコンパイル、検索、キャプチャ、分割、および置換がインタプリタで通過します。 |
+| `text/tagged_literals` | **stable** | [core-tests/text/tagged_literals](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals) — JSON、SQL、および URI タグ付きリテラルの構造バリデータがインタプリタで通過します。 |
+| `text/numeric/decimal` | **partial** | [core-tests/text/numeric/decimal](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/decimal) — 算術符号反転および依存演算は部分的です。 |
+| `text/numeric/bigint` | **stable** | [core-tests/text/numeric/bigint](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigint) — 任意精度整数演算がインタプリタで通過します。 |
+| `text/numeric/bigdecimal` | **partial** | [core-tests/text/numeric/bigdecimal](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigdecimal) — コンストラクタと符号ガードは通過します。加算と乗算は部分的です。 |
+| `text/numeric/rational` | **stable** | [core-tests/text/numeric/rational](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/rational) — 厳密な既約有理数演算がインタプリタで通過します。 |
+| `text/numeric/modular` | **stable** | [core-tests/text/numeric/modular](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/modular) — GCD、冪剰余／逆元／平方根、素数判定、および CRT がインタプリタで通過します。 |
 
 ### 主なコンパイラおよびランタイムの制限事項 {#highest-leverage-open-defects}
 

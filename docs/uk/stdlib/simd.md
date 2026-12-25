@@ -5,13 +5,21 @@ description: "Портативний SIMD — Vec<T,N>, Mask<N>, арифмет�
 status: regression-only
 locale: "uk"
 canonicalId: "stdlib/simd"
-canonicalSha256: "dac8cece0cbaecb0"
+canonicalSha256: "5e696b30df8a1a77"
 slug: "/uk/docs/stdlib/simd"
 ---
 
 # `core.simd` — Портативний SIMD {#core-simd-portable-simd}
 
-Векторизовані типи даних із платформенною диспетчеризацією.
+Векторизовані типи даних із платформенною диспетчеризацією, метадані та
+інтринсики ядер GPU, а також портативні допоміжні функції сканування байтів.
+
+### Кільцеве розшарування {#ring-layering}
+
+| Модуль | Кільце | Залежності | Вміст |
+|---|---|---|---|
+| `core.simd` (`mod.vr`, `gpu.vr`) | **Кільце 1 (`platform`, зв'язне)** | Лише базовий шар та інтринсики | `SimdElement`, `Vec<T, N>`, `Mask<N>`, константи можливостей CPU, а також типи ядер та інтринсики пристрою `core.simd.gpu`. |
+| `core.simd.bytes` | **Кільце 2 (`data`)** | `core.collections.slice`, `core.encoding.{base64, hex}`, `core.hash.checksum` | Високорівневе сканування байтів (`find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`), CRC-32C та допоміжні функції буферів Base64/Hex. |
 
 :::caution{title="Підтримка виконання"}
 Інтерпретатор конструює та зчитує всі доріжки `Vec<T, N>` через
@@ -20,11 +28,11 @@ slug: "/uk/docs/stdlib/simd"
 поверненого масиву. Див. розділи про конструювання та редукцію нижче.
 :::
 
-| Файл | Що всередині |
-|---|---|
-| `mod.vr` | `SimdElement`, `Vec<T,N>`, `Mask<N>`, арифметика, редукція, порівняння, перестановка, gather/scatter, прапорці CPU |
-| `gpu.vr` | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `Grid`, `GpuBlock`, інтринсики пристрою |
-| `bytes.vr` | `find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`, `crc32c`, допоміжні функції Base64/Hex |
+| Файл | Кільце | Що всередині |
+|---|---|---|
+| `mod.vr` | Кільце 1 | `SimdElement`, `Vec<T, N>`, `Mask<N>`, арифметика, редукція, порівняння, перестановка, gather/scatter, константи можливостей CPU |
+| `gpu.vr` | Кільце 1 | `GpuDevice`, `GpuBackend`, `GpuConfig`, `GpuBuffer<T>`, `TransferKind`, `Grid`, `GpuBlock`, інтринсики пристрою та спільної пам'яті |
+| `bytes.vr` | Кільце 2 | `find_byte`, `find_any_of`, `find_header_terminator`, `find_subslice`, `is_valid_utf8`, `skip_whitespace`, `crc32c`, допоміжні функції Base64/Hex |
 
 ---
 
@@ -41,7 +49,7 @@ type SimdElement is protocol {
 type Vec<T: SimdElement, N: meta USize> is { lanes: [T; N] };
 ```
 
-### Псевдоніми (найчастіше використовувані розрядності) {#aliases-most-commonly-used-widths}
+### Псевдоніми (найчастіше вживані ширини) {#aliases-most-commonly-used-widths}
 
 ```verum
 // 128-бітні
@@ -72,7 +80,7 @@ type Vec32s is Vec<Int16, 32>;
 ### Конструювання {#construction}
 
 ```verum
-Vec<T, N>.splat(value: T) -> Vec<T, N>                   // розмножити скаляр
+Vec<T, N>.splat(value: T) -> Vec<T, N>                   // розмноження скаляра на всі доріжки
 Vec<T, N>.from_array(arr: [T; N]) -> Vec<T, N>
 v.to_array() -> [T; N]
 
@@ -83,8 +91,8 @@ v.store_unaligned(ptr: *mut T)
 ```
 
 Масив доріжок є приватним. `from_array` приймає рівно `N` елементів типу
-`T`, а `to_array` поглинає вектор. `splat` обчислює свій аргумент
-один раз і розмножує його на всі `N` позицій. Наприклад, інтерпретатор
+`T`, а `to_array` споживає вектор. `splat` обчислює свій аргумент
+один раз і розсилає його на всі `N` позицій. Наприклад, інтерпретатор
 зберігає знаковий біт від'ємного нуля binary32 у кожній із чотирьох доріжок.
 
 ```verum
@@ -103,7 +111,7 @@ fn main() {
 
 ```verum
 v.add(other)     v.sub(other)     v.mul(other)     v.div(other)
-v.fma(b, c)                             // (self * b) + c, єдине округлення
+v.fma(b, c)                             // (self * b) + c, одне округлення
 v.abs()          v.neg()
 v.min(other)     v.max(other)
 ```
@@ -117,15 +125,15 @@ v.reduce_min() -> T        v.reduce_max() -> T
 
 :::danger{title="Багатодоріжкова арифметика та редукції"}
 Скалярна редукція чотиридоріжкового вектора, що містить `10.0f32`,
-`20.0f32`, `30.0f32` та `40.0f32`, не дає необхідних
-`100.0f32`. Додавання чотиридоріжкових векторів зі значеннями `3.0f32` та `4.0f32` може
-провалити типізовану перевірку сховища під час читання результату. У коді для інтерпретатора,
-якому потрібна сума, поглиніть вхідні дані через `to_array()` та просумуйте
+`20.0f32`, `30.0f32` та `40.0f32`, не дає очікуваних `100.0f32`. Додавання
+чотиридоріжкових трансляцій `3.0f32` та `4.0f32` може провалити типізовану
+перевірку сховища під час читання результату. Для коду інтерпретатора,
+якому потрібна сума, споживайте вхід через `to_array()` і накопичуйте
 елементи явно.
 
-На macOS нативний бекенд може знизити операцію розмноження фіксованого масиву.
-Програма, що потім читає повернутий масив через публічний векторний API, може
-зупинитися під час нативного зниження з помилкою `UnprovenArrayStorage`.
+На macOS нативний бекенд може понизити операцію трансляції фіксованого масиву.
+Програма, яка потім зчитує повернутий масив через публічний векторний API, може
+зупинитися під час нативного пониження з помилкою `UnprovenArrayStorage`.
 :::
 
 ### Порівняння → `Mask<N>` {#comparison-mask}
@@ -144,7 +152,7 @@ Vec<T, N>.masked_load(ptr: *const T, mask: Mask<N>) -> Vec<T, N>
 v.masked_store(ptr: *mut T, mask: Mask<N>)
 ```
 
-### Перестановка / перемішування {#shuffle-permute}
+### Перестановка / пермутація {#shuffle-permute}
 
 ```verum
 v.shuffle<MASK: meta [UInt32; N]>(other: Vec<T, N>) -> Vec<T, N>
@@ -152,7 +160,7 @@ v.reverse() -> Vec<T, N>
 v.rotate_left<COUNT: meta USize>() -> Vec<T, N>
 ```
 
-### Збирання / розсіювання (gather / scatter) {#gather-scatter}
+### Збирання / розкидання (gather / scatter) {#gather-scatter}
 
 ```verum
 Vec<T, N>.gather(base: *const T, indices: Vec<Int32, N>) -> Vec<T, N>
@@ -174,56 +182,67 @@ type Mask8  is Mask<8>;
 type Mask16 is Mask<16>;
 ```
 
-| операція маски |
-|---|
-| `Mask<N>.all()` |
-| `Mask<N>.none()` |
-| `m.count() -> USize` |
-| `m.any() -> Bool` |
-| `m.all_active() -> Bool` |
-| `m.and(other)` |
-| `m.or(other)` |
-| `m.not()` |
-
+| Операція маски | Поведінка |
+|---|---|
+| `Mask<N>.all() -> Mask<N>` | Усі `N` доріжок активні (`true`) |
+| `Mask<N>.none() -> Mask<N>` | Жодна доріжка не активна (`false`) |
+| `m.count() -> USize` | Кількість активних доріжок |
+| `m.any() -> Bool` | `true`, якщо активна принаймні одна доріжка |
+| `m.all_active() -> Bool` | `true`, якщо активна кожна доріжка |
+| `m.and(other: Mask<N>) -> Mask<N>` | Подоріжкове логічне І |
+| `m.or(other: Mask<N>) -> Mask<N>` | Подоріжкове логічне АБО |
+| `m.not() -> Mask<N>` | Подоріжкове логічне НІ |
 
 ---
 
 ## Прапорці можливостей CPU (константи часу компіляції) {#cpu-feature-flags-compile-time-constants}
 
-| константа можливості | |
-|---|---|
-| `HAS_SSE42` | `Bool` |
-| `HAS_AVX` | `Bool` |
-| `HAS_AVX2` | `Bool` |
-| `HAS_AVX512` | `Bool` |
-| `HAS_NEON` | `Bool` |
+| Константа | Тип | Цільова умова |
+|---|---|---|
+| `HAS_SSE42` | `Bool` | `@cfg(target_feature = "sse4.2")` |
+| `HAS_AVX` | `Bool` | `@cfg(target_feature = "avx")` |
+| `HAS_AVX2` | `Bool` | `@cfg(target_feature = "avx2")` |
+| `HAS_AVX512` | `Bool` | `@cfg(target_feature = "avx512f")` |
+| `HAS_NEON` | `Bool` | `@cfg(target_arch = "aarch64")` |
 
-Використовуються з `@cfg` для умовної компіляції:
+Обмежуйте архітектурно-специфічні шляхи за допомогою `@cfg(target_feature = "...")` (або перевіряйте булеві константи під час виконання/компіляції) і передавайте сирі вказівники `*const T` до `load_aligned`:
 
 ```verum
-@cfg(HAS_AVX2)
+mount core.simd.Vec8f;
+
+@cfg(target_feature = "avx2")
 fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
     let mut acc = Vec8f.splat(0.0);
-    for chunk in (0..a.len()).step_by(8) {
-        let va = Vec8f.load_aligned(&a[chunk]);
-        let vb = Vec8f.load_aligned(&b[chunk]);
+    let mut i = 0;
+    while i + 8 <= a.len() && i + 8 <= b.len() {
+        let va = Vec8f.load_aligned(&a[i] as *const Float32);
+        let vb = Vec8f.load_aligned(&b[i] as *const Float32);
         acc = va.fma(vb, acc);
+        i = i + 8;
     }
     acc.reduce_add()
 }
 ```
 
-Атрибут `@multiversion` розбирається та зберігається в оголошеннях без
-генерації багатоваріантних тіл або диспетчеризації CPUID під час виконання,
-тому функція компілюється в єдине написане тіло. Для збірки, фіксованої під
-один набір інструкцій, використовуйте `@target_feature` — див.
-[інтринсики → platform](/uk/docs/stdlib/intrinsics#platform).
+Атрибут `@multiversion` розбирається і зберігається на оголошеннях без
+генерації кількаверсійних тіл або диспетчеризації CPUID під час виконання, тож функція
+компілюється у своє єдине написане тіло. Для збірки, фіксованої на одному наборі інструкцій,
+використовуйте `@target_feature` — див.
+[інтринсики → платформа](/uk/docs/stdlib/intrinsics#platform).
 
 ---
 
 ## GPU (`simd.gpu`) {#gpu-simd-gpu}
 
-Примітиви SIMT для функцій `@kernel` та оркестрації пристроїв.
+Метадані компіляції SIMT, дескриптори геометрії запуску та інтринсики
+боку пристрою в `core.simd.gpu` (Кільце 1).
+
+`GpuBackend` перелічує **цілі компіляції** (`Cuda | Rocm | Metal | Vulkan`),
+що навмисно відрізняється від `core.math.gpu.GPUBackend` (доступність
+пристроїв, яка включає `SYCL` і `None`). `GpuDevice` та `GpuBuffer<T>`
+є звичайними записами-дескрипторами — `GpuDevice` **не** є оголошенням
+`context`, а `GpuBuffer<T>` несе метадані сирого вказівника пристрою без
+хостових методів виділення чи передавання в `core.simd.gpu`.
 
 ### Типи {#types}
 
@@ -258,23 +277,26 @@ type Grid     is { x: Int, y: Int, z: Int };
 type GpuBlock is { x: Int, y: Int, z: Int };
 ```
 
-### Допоміжні засоби для `Grid` та `GpuBlock` {#grid-gpublock-helpers}
+### Допоміжні методи `Grid` і `GpuBlock` {#grid-gpublock-helpers}
 
-| геометрія запуску |
-|---|
-| `Grid.d1(x)` |
-| `Grid.d2(x, y)` |
-| `Grid.d3(x, y, z)` |
-| `GpuBlock.d1(x) GpuBlock.d2(x, y) GpuBlock.d3(x, y, z)` |
-| `block.total_threads() -> Int` |
+| Конструктор / Метод | Сигнатура | Опис |
+|---|---|---|
+| `Grid.d1` | `fn d1(x: Int) -> Grid` | 1D-сітка `(x, 1, 1)` |
+| `Grid.d2` | `fn d2(x: Int, y: Int) -> Grid` | 2D-сітка `(x, y, 1)` |
+| `Grid.d3` | `fn d3(x: Int, y: Int, z: Int) -> Grid` | 3D-сітка `(x, y, z)` |
+| `GpuBlock.d1` | `fn d1(x: Int) -> GpuBlock` | 1D-блок потоків `(x, 1, 1)` |
+| `GpuBlock.d2` | `fn d2(x: Int, y: Int) -> GpuBlock` | 2D-блок потоків `(x, y, 1)` |
+| `GpuBlock.d3` | `fn d3(x: Int, y: Int, z: Int) -> GpuBlock` | 3D-блок потоків `(x, y, z)` |
+| `GpuBlock.total_threads` | `fn total_threads(&self) -> Int` | Повертає `self.x * self.y * self.z` |
 
-
-### Фабрики конфігурації {#config-factories}
+### Фабрики конфігурацій {#config-factories}
 
 ```verum
-GpuConfig.metal() -> GpuConfig          GpuConfig.cuda(sm_version: Int)
-GpuConfig.rocm() -> GpuConfig           GpuConfig.vulkan() -> GpuConfig
-GpuConfig.auto() -> GpuConfig            // визначити й обрати автоматично
+GpuConfig.metal() -> GpuConfig              // Apple Silicon (32 КіБ спільної, блок 256)
+GpuConfig.cuda(sm_version: Int) -> GpuConfig // NVIDIA CUDA (тензорні ядра >= SM 70, async copy >= SM 80)
+GpuConfig.rocm() -> GpuConfig               // AMD ROCm (64 КіБ спільної, блок 256)
+GpuConfig.vulkan() -> GpuConfig             // Vulkan SPIR-V (32 КіБ спільної, блок 256)
+GpuConfig.auto() -> GpuConfig               // macOS -> metal(), Linux/Windows -> cuda(80)
 ```
 
 ### Інтринсики потоків (усередині області `@device(gpu)`) {#thread-intrinsics-inside-device-gpu-scope}
@@ -291,30 +313,29 @@ global_thread_id() -> Int
 global_thread_id_2d() -> (Int, Int)
 ```
 
-### Спільна пам'ять {#shared-memory}
+### Інтринсики спільної пам'яті {#shared-memory-intrinsics}
 
 ```verum
 shared_alloc(size_bytes: Int) -> Int
-shared_load_i64(ptr, offset) -> Int
-shared_store_i64(ptr, offset, value: Int)
-shared_load_f64(ptr, offset) -> Float
-shared_store_f64(ptr, offset, value: Float)
+shared_load_i64(ptr: Int, offset: Int) -> Int
+shared_store_i64(ptr: Int, offset: Int, value: Int)
+shared_load_f64(ptr: Int, offset: Int) -> Float
+shared_store_f64(ptr: Int, offset: Int, value: Float)
 
-shared_atomic_add_i64(ptr, offset, value) -> Int
-shared_atomic_add_f64(ptr, offset, value) -> Float
+shared_atomic_add_i64(ptr: Int, offset: Int, value: Int) -> Int
+shared_atomic_add_f64(ptr: Int, offset: Int, value: Float) -> Float
 ```
 
-### Приклад — поелементне додавання векторів {#example-element-wise-vector-addition}
-
-:::caution{title="Рядок запуску нижче не компілюється"}
-
-Усе в цьому блоці розбирається парсером, окрім виклику `<<<…>>>`: тіла
-`@kernel` розбираються й перевіряються, тоді як синтаксис запуску з потрійними
-кутовими дужками на боці хоста не підтримується.
-:::
+### Приклад — визначення ядра та конфігурація запуску {#example-kernel-definition-and-launch-configuration}
 
 ```verum
-@kernel
+mount core.simd.gpu.{
+    GpuConfig, Grid, GpuBlock,
+    global_thread_id, sync_threads,
+    shared_alloc, shared_load_f64, shared_store_f64,
+};
+
+@device(gpu)
 fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
     let i = global_thread_id();
     if i < n {
@@ -322,95 +343,96 @@ fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
     }
 }
 
-fn main() using [GpuDevice] {
+fn plan_launch(len: Int) -> (GpuConfig, Grid, GpuBlock) {
     let cfg = GpuConfig.auto();
-    let a = GpuBuffer.from_slice(&[1.0, 2.0, 3.0, 4.0]);
-    let b = GpuBuffer.from_slice(&[10.0, 20.0, 30.0, 40.0]);
-    let mut c = GpuBuffer<Float>.allocate(4);
-
-    // ПОМИЛКА КОМПІЛЯЦІЇ: непідтримуваний синтаксис. Запуск із потрійними кутовими дужками (`<<<grid, block>>>`)
-    // не входить до `grammar/verum.ebnf`.
-    vec_add<<<Grid.d1(1), GpuBlock.d1(4)>>>(&a, &b, &mut c, 4);
-
-    let host = c.to_host();
-    print(f"{host:?}");    // [11.0, 22.0, 33.0, 44.0]
+    let block = GpuBlock.d1(cfg.default_block_size);
+    let blocks = (len + block.total_threads() - 1) / block.total_threads();
+    (cfg, Grid.d1(blocks), block)
 }
 ```
 
+:::note{title="Пам'ять пристрою на боці хоста та запуск ядер"}
+`core.simd.gpu` визначає лише цілі компіляції, геометрію запуску та
+інтринсики потоків/спільної пам'яті на боці пристрою — він не надає
+хостового виділення буферів (`GpuBuffer` не має конструкторів або методів
+передавання) чи синтаксису запуску з потрійними кутовими дужками (`<<<...>>>`,
+що не входить до `grammar/verum.ebnf`). Щодо низькорівневих інтринсиків
+пам'яті GPU на хості, потоків та графів див.
+[`core.intrinsics.gpu`](/uk/docs/stdlib/intrinsics#gpu).
+:::
+
 ---
 
-## Примітиви байтового сканування — `core.simd.bytes` {#byte-scan-primitives-core-simd-bytes}
+## Примітиви сканування байтів — `core.simd.bytes` {#byte-scan-primitives-core-simd-bytes}
 
-Байтові сканери використовують скалярні цикли. Допоміжні функції контрольних сум і кодування поділяють
-портативні реалізації з модулями контрольних сум та кодування.
+Сканування байтів використовує скалярні цикли. Допоміжні функції контрольних сум
+та кодування поділяють переносні реалізації в модулях контрольних сум і кодування.
 
-Починайте `crc32c_update` із нуля й передавайте її попередній результат у кожен наступний виклик.
-Кодери дописують у кінець `out` і повертають кількість доданих байтів. Декодування
-повертає цю кількість у разі успіху. Некоректний вхід залишає `out` без змін і
-повертає позицію помилки у байтах. Використовуйте стандартний Base64 із доповненням (`padding`) та
-будь-який регістр для шістнадцяткових вхідних даних.
+Починайте `crc32c_update` із нуля і передавайте його попередній результат у кожен
+новий виклик. Кодери дописують у `out` і повертають кількість доданих байтів.
+Декодування повертає цю кількість у разі успіху. Некоректне введення залишає `out`
+незмінним і повертає позицію помилки, виміряну в байтах. Використовуйте
+стандартний Base64 із вирівнюванням (`=`) та будь-який регістр для шістнадцяткового
+введення.
 
 ```verum
 // Пошук одного байта
 find_byte(haystack: &[Byte], needle: Byte) -> Maybe<Int>
 
-// Будь-який із набору байтів
+// Будь-який із багатьох байтів
 find_any_of(haystack: &[Byte], needles: &[Byte]) -> Maybe<(Int, Int)>
-  // (індекс, який-байт-знайдено)
+  // (індекс, який саме символ)
 
-// Розділювач HTTP-заголовків (\r\n\r\n або \n\n)
+// Термінатор заголовків HTTP (\r\n\r\n або \n\n)
 find_header_terminator(haystack: &[Byte]) -> Maybe<Int>
 
-// Підрядок — двосторонній пошук + блокове SIMD-сканування
+// Підрядок — двонапрямний пошук + блочне сканування SIMD
 find_subslice(haystack: &[Byte], needle: &[Byte]) -> Maybe<Int>
 
-// Перевірка коректності UTF-8
+// Валідація UTF-8
 is_valid_utf8(bytes: &[Byte]) -> Bool
 
 // Пропуск структурних символів / пробілів JSON
 skip_whitespace(bytes: &[Byte]) -> Int
 
 // CRC-32C (Castagnoli)
-crc32c(bytes: &[Byte]) -> u32
-crc32c_update(prev: u32, bytes: &[Byte]) -> u32
+crc32c(bytes: &[Byte]) -> UInt32
+crc32c_update(prev: UInt32, bytes: &[Byte]) -> UInt32
 
 // Кодування/декодування Base64
 base64_encode(input: &[Byte], out: &mut List<Byte>) -> Int
 base64_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 
-// Шістнадцяткове (Hex) кодування/декодування
+// Шістнадцяткове кодування/декодування
 hex_encode(input: &[Byte], out: &mut List<Byte>) -> Int
 hex_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 ```
 
 Сценарії використання:
 
-| Примітив | Використання у фреймворках |
+| Примітив | Використання у фреймворку |
 |---|---|
 | `find_byte` | Парсер заголовків HTTP/1.1 — пошук `\r\n`, `:`, `;` |
 | `find_any_of` | JSON — пошук будь-якого структурного символу (`{`, `}`, `[`, `]`, `,`, `:`, `"`) |
-| `find_header_terminator` | Виявлення кінця HTTP-заголовків (за один виклик) |
+| `find_header_terminator` | Виявлення кінця заголовків HTTP (одним викликом) |
 | `find_subslice` | Зіставлення префікса маршрутизатора, пошук шляху в буфері |
 | `is_valid_utf8` | Декодування тексту на межі мережі |
-| `skip_whitespace` | Попередній прохід JSON-парсера |
+| `skip_whitespace` | Попередній прохід парсера JSON |
 | `crc32c` | Цілісність заголовків QUIC, контрольні суми блоків БД |
-| `base64_encode/decode` | Автентифікація HTTP Basic, JWT, бінарний транспорт |
-| `hex_encode/decode` | Відображення дайджестів гешів, дротовий формат bytea |
+| `base64_encode/decode` | HTTP Basic автентифікація, JWT, двійковий транспорт |
+| `hex_encode/decode` | Відображення дайджестів хешу, дротовий формат bytea |
 
-## Стан реалізації {#implementation-status}
+## Статус реалізації {#implementation-status}
 
-| Шар | Стан |
-|---|---|
-| Типи `Vec<T, N>` / `Mask<N>` | Оголошено з публічними операціями над векторами та масками (`lanes: [T; N]` / `lanes: [Bool; N]`) |
-| Блоки `implement SimdElement` для всіх цілих і дійсних примітивів | Реалізовано |
-| Оголошення `@intrinsic("simd_*")` | Оголошено, включно з `simd_cmp_lt`/`le`/`gt`/`ge`/`eq`/`ne` |
-| **Зниження в бекенді LLVM до векторних операцій `<N x T>`** | **Односмуговий скалярний відкат** — `SimdExtended` знижується до скалярних операцій `f64`, оскільки дротовий формат VBC не передає тип елемента `T` та кількість смуг `N`; багатосмугові векторні записи аварійно завершуються замість мовчазного відкидання |
-| Диспетчеризація можливостей CPU під час виконання `@multiversion` | Не реалізовано (лише розбір атрибута; компілюється єдине написане тіло) |
-| Резервна реалізація SWAR для цільових платформ без SIMD | Не реалізовано (скалярні байтові цикли в `core.simd.bytes`) |
-| Високорівневі помічники байтового сканування (`core.simd.bytes`) | Реалізовано за допомогою портативних скалярних циклів |
+| Шар | Статус / Стан | Набір тестів |
+|---|---|---|
+| `core.simd` (`Vec<T, N>`, `Mask<N>`, `SimdElement`) | `unverified` — оголошено з публічними векторними/масковими операціями; бекенд LLVM наразі понижує `SimdExtended` через однодоріжковий скалярний запасний шлях | — |
+| `core.simd.gpu` | `regression-only` — АТД суто даних, фабрики конфігурацій та оголошення інтринсиків пристрою | [`core-tests/simd/gpu`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/gpu) |
+| `core.simd.bytes` (Кільце 2) | `stable` — переносне скалярне сканування байтів, валідація UTF-8, CRC-32C, допоміжні функції Base64/Hex | [`core-tests/simd/bytes`](https://github.com/verum-lang/verum/tree/main/core-tests/simd/bytes) |
+| Диспетчеризація можливостей CPU часу виконання `@multiversion` | Не реалізовано — розбирається і зберігається на оголошеннях; компілюється одне написане тіло | — |
 
 ## Перехресні посилання {#cross-references}
 
 - **[math → tensor](/uk/docs/stdlib/math)** — тензорні операції, побудовані поверх SIMD/GPU.
-- **[intrinsics → simd / gpu / lowlevel](/uk/docs/stdlib/intrinsics)** — низькорівневі інтринсик-функції.
+- **[intrinsics → simd / gpu / lowlevel](/uk/docs/stdlib/intrinsics)** — низькорівневі функції-інтринсики.
 - **[Мова → атрибути](/uk/docs/language/attributes)** — `@multiversion`, `@vectorize`, `@kernel`.

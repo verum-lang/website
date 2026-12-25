@@ -5,7 +5,7 @@ description: "スコープ、プロバイダ、レイヤー、10 種類の標準
 status: partial
 locale: "ja"
 canonicalId: "stdlib/context"
-canonicalSha256: "16b674b070db8cad"
+canonicalSha256: "f224b31023591376"
 slug: "/ja/docs/stdlib/context"
 ---
 
@@ -13,7 +13,16 @@ slug: "/ja/docs/stdlib/context"
 
 言語レベルのコンテキストシステムのランタイム側です。ユーザーは `using [...]` および `provide ... = ... in { ... }` を通じて対話します。ここにある型は、コンパイラがそれらの構文をローワリング（lowering）した先の対象であり、さらにプロバイダ、レイヤー、スコープを構築するための型付き API を提供します。
 
-アンブレラモジュールはスコープ、プロバイダ、コンテキストエラー、および標準コンテキスト型を再エクスポートします。レイヤー合成はコンパイラによって処理されます。
+アンブレラモジュール（`core.context`、Ring 3）はスコープ、プロバイダ、コンテキストエラー、および標準コンテキスト型を再エクスポートします。レイヤー合成はコンパイラによって処理されます。
+
+### リング階層: Ring 0.5 vs Ring 3 {#ring-layering-ring-0-5-vs-ring-3}
+
+標準ライブラリでは、下位リングのモジュールが上位依存を作らずに乱数を要求できるよう、依存関係のない `Random` 契約を他の標準コンテキストから分離しています。
+
+| モジュール | リング | 依存先 | 内容 |
+|---|---|---|---|
+| `core.context.random` | **Ring 0.5（`contract`）** | 基礎型のみ（`Int`, `Float`, `Bool`, `List<Byte>`） | `Random` コンテキスト契約。`core.math` などの Ring 2 モジュールが `using [Random]` を宣言できるようにします。 |
+| `core.context` / `core.context.standard` | **Ring 3（`runtime`）** | `core.time`, `core.io`, `core.tracing`, `core.sys` | `Scope`, `ContextScope`, `ContextError`, `Provider<T>`, `LazyProvider<T>`, `ScopedProvider<T>`、プラットフォーム認識の 9 つの標準コンテキスト、および `core.context.random` からの `Random` の再エクスポート。 |
 
 ユーザー向けガイドについては **[言語 → コンテキストシステム](/ja/docs/language/context-system)** を参照してください。コンパイル時のメタコンテキストについては **[標準ライブラリ → meta](/ja/docs/stdlib/meta)** を参照してください。
 
@@ -44,18 +53,18 @@ fn process(req: Request) {
 ### 動的 — `provide` / `using` {#dynamic-provide-using}
 
 ```verum
-context Logger { fn info(&self, msg: Text); ... }
+context Logger { fn info(msg: Text); ... }
 
 fn handle(req: Request) using [Logger, Database] {
     Logger.info(f"handling {req.path}");
-    Database.query("SELECT ...")?
+    Database.query("SELECT ...", List.new())?
 }
 
 fn main() {
     provide Logger = ConsoleLogger.new(),
             Database = connect_db() {
         handle(request);
-    };
+    }
 }
 ```
 
@@ -146,16 +155,24 @@ public type ContextError is
 implement<T: Clone> Provider<T> {
     fn new(factory: fn() -> T) -> Self;   // ファクトリから生成
     fn of(value: T) -> Self;              // 事前計算済みの値から生成
-    fn get(&mut self) -> T;               // 解決（遅延評価、結果をキャッシュ）
+    fn get(@noescape &mut self) -> T;     // 解決（遅延評価、結果をキャッシュ）
     fn get_ref(&mut self) -> &T;          // 解決 + クローンせずに借用
     fn is_resolved(&self) -> Bool;
-    fn reset(&mut self);
+    fn reset(@noescape &mut self);
 
     // ファンクタ／モナド合成（先行評価: self を解決してから f を適用）。
-    fn map<U: Clone, F: fn(T) -> U>(&mut self, f: F) -> Provider<U>;
-    fn flat_map<U: Clone, F: fn(T) -> Provider<U>>(&mut self, f: F) -> Provider<U>;
+    fn map<U: Clone, F: fn(T) -> U>(@noescape &mut self, f: F) -> Provider<U>;
+    fn flat_map<U: Clone, F: fn(T) -> Provider<U>>(@noescape &mut self, f: F) -> Provider<U>;
 }
 ```
+
+### `LazyProvider<T>` — 互換エイリアス {#lazyprovider-compatibility-alias}
+
+```verum
+public type LazyProvider<T> is Provider<T>;
+```
+
+`LazyProvider<T>` は、`core.context.provider` およびアンブレラの `core.context` の双方から再エクスポートされる `Provider<T>` の公開型エイリアスです。`Provider<T>` とまったく同じファクトリ、キャッシュ、およびリセット API を公開します。
 
 `reset()` はプロバイダを未解決状態としてマークします。`Provider.new(factory)` の場合、キャッシュされた値を解放し、次の読み取り時に再度ファクトリを呼び出します。`Provider.of(value)` の場合、与えられた値を保持し、次の読み取り時に再び解決済みとしてマークします。`get()` は所有されたクローンを返します。`get_ref()` を通じて借用された値は、プロバイダをリセットする前に使用を終える必要があります。
 
@@ -271,7 +288,15 @@ implement ContextLogLevel {
 
 `from_severity` は `0..=5` の範囲で `severity()` と往復変換し（`from_severity(l.severity()) == Some(l)`）、範囲外の序数に対しては `Maybe.None` を返します。レベルを序数としてシリアライズする場合（たとえば Prometheus ラベルなど）に便利です。
 
-`ContextLogRecord` は `level`、`message`、`target`、`timestamp`、および `fields` を公開します。最後のフィールドは `(Text, Text)` 型のキー・値ペアのリストを保持します。
+`ContextLogRecord` は `Logger.log_record` 向けの構造化メタデータを運び、`Debug` および `Display` を実装しています。
+
+| フィールド | 型 | 説明 |
+|---|---|---|
+| `level` | `ContextLogLevel` | 重要度レベル（`Trace`..`Fatal`）。 |
+| `message` | `Text` | 人間可読なログメッセージ。 |
+| `target` | `Text` | サブシステムまたはモジュールのターゲットラベル。 |
+| `timestamp` | `SystemTime` | レコードのウォールクロックタイムスタンプ。 |
+| `fields` | `List<(Text, Text)>` | ログエントリに付与される順序付きキー・値ペア。 |
 
 ### `Database` — リレーショナルアクセス（6 メソッド） {#database-relational-access-6-methods}
 
@@ -286,7 +311,16 @@ context Database {
 }
 ```
 
-`QueryResult` は `rows` と `rows_affected` を公開します。各 `QueryRow` は `columns` と `values` を持ちます。最初に一致したカラム名が `get` のインデックスを決定します。`get` と `get_index` はどちらも利用可能な場合に借用値を返します。存在しないカラム、そのインデックスに値がない場合、またはデータベースの NULL は `Maybe.None` を生成します。
+`QueryRow` および `QueryResult` は表形式のクエリ結果を運びます（どちらも `Debug` と `Display` を実装しています）。
+
+| 型 | メンバー | シグネチャ / 型 | 説明 |
+|---|---|---|---|
+| `QueryRow` | `columns` | `public columns: List<Text>` | 結果順のカラム名。 |
+| `QueryRow` | `values` | `public values: List<Maybe<Text>>` | セル値（`Maybe.None` は SQL の `NULL` を表現）。 |
+| `QueryRow` | `get` | `fn get(&self, column: &Text) -> Maybe<&Text>` | `column` に一致する最初のカラムの値を借用します。欠落または `NULL` の場合は `Maybe.None` を返します。 |
+| `QueryRow` | `get_index` | `fn get_index(&self, index: Int) -> Maybe<&Text>` | `index` 位置の値を借用します。範囲外または `NULL` の場合は `Maybe.None` を返します。 |
+| `QueryResult` | `rows` | `public rows: List<QueryRow>` | `Database.query` が返す実体化された行群。 |
+| `QueryResult` | `rows_affected` | `public rows_affected: Int` | ステートメントによって変更された行数。 |
 
 ### `Auth` — 認証と認可（4 メソッド） {#auth-authentication-authorisation-4-methods}
 
@@ -299,7 +333,14 @@ context Auth {
 }
 ```
 
-`AuthUser` は `id`、`name`、および `roles` を公開します。ロールリストへの所属を検査するには `has_role` を呼び出します。
+`AuthUser` は認証済みプリンシパルを表します（`Debug` と `Display` を実装しています）。
+
+| メンバー | シグネチャ / 型 | 説明 |
+|---|---|---|
+| `id` | `public id: Text` | 安定したプリンシパル識別子。 |
+| `name` | `public name: Text` | 認証済みユーザーの表示名。 |
+| `roles` | `public roles: List<Text>` | 割り当てられた認可ロール。 |
+| `has_role` | `fn has_role(&self, role: &Text) -> Bool` | `roles` に `role` が含まれていれば `true` を返します。 |
 
 ### `Config` — アプリケーション設定（5 メソッド） {#config-application-configuration-5-methods}
 
@@ -341,8 +382,8 @@ context Metrics {
 
 ```verum
 context Tracer {
-    fn start_span(name: Text) -> Span;
-    fn end_span(span: Span);
+    fn start_span(name: Text) -> core.tracing.span.Span;
+    fn end_span(span: core.tracing.span.Span);
     fn add_attribute(key: Text, value: Text);
     fn add_event(name: Text);
     fn current_trace_id() -> Maybe<Text>;
@@ -361,7 +402,9 @@ context Clock {
 
 モック可能です。テストでは `provide Clock = FakeClock.at(epoch())` のように記述します。
 
-### `Random` — テスト可能な乱数（5 メソッド） {#random-testable-randomness-5-methods}
+### `Random` — テスト可能な乱数（5 メソッド、Ring 0.5） {#random-testable-randomness-5-methods-ring-0-5}
+
+下位の数値ライブラリが `core.time` や `core.io` を引き込まずに `Random` に依存できるよう、`core.context.random`（Ring 0.5）で定義されており、`core.context.standard` と `core.context` によって再エクスポートされます。
 
 ```verum
 context Random {

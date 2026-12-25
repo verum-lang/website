@@ -4,8 +4,10 @@ title: Tester les applications TUI
 description: "Tests unitaires pour `update`, tests par instantané pour `view` et tests d’intégration avec un terminal virtuel."
 locale: "fr"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "800d6be12a655feb"
+canonicalSha256: "a4d9d1a7eba5d18f"
 slug: "/fr/docs/stdlib/term/guides/testing-tui"
+status: unverified
+status_detail: "Guide pour tester les modèles core.term et les instantanés Buffer ; les suites de conformité Layer 3 et Layer 6 restent non vérifiées dans INVENTORY.md."
 ---
 
 # Tester les applications TUI {#testing-tui-applications}

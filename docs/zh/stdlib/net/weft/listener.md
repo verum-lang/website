@@ -2,9 +2,11 @@
 sidebar_position: 5
 title: Listener — 接收循环、两阶段关闭、SO_REUSEPORT
 description: 具有共享接收循环的 TCP 监听器、面向纯 HTTP/1.1 与 TLS 变体的 ConnectionRunner 协议、优雅排空加硬停止、单连接任务隔离以及并发预算强制执行。
+status: unverified
+status_detail: "接收循环、ConnectionRunner、PlainHttp1Runner、两阶段排空/关闭以及 SO_REUSEPORT 绑定已在 core.net.weft.listener 中实现；完整的原生服务与关闭生命周期仍需单独验证。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "4b7addbc1768e2bd"
+canonicalSha256: "a205b1d609e88321"
 slug: "/zh/docs/stdlib/net/weft/listener"
 ---
 
@@ -118,7 +120,7 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     public fn shutdown_token(&self) -> CancellationToken
     public fn drain_handle(&self) -> Shared<AtomicBool>
 
-    /// 第 1 阶段关闭：停止接收新连接，通知
+    /// 优雅排空：停止接收新连接，并通知
     /// keep-alive 连接在下次响应时标记 `Connection: close`。
     public fn begin_drain(&self)
 
@@ -137,13 +139,13 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
 
 ## 两阶段关闭 {#two-phase-shutdown}
 
-第 1 阶段 — `begin_drain()`：
+阶段 1 — `begin_drain()`：
 
 - `draining` 标志翻转为 `true`。
 - 接收循环在每次迭代顶部检查该标志并退出。
 - 现有的 keep-alive 连接在下一条 HTTP/1.1 消息上检测到该标志，并在响应上标记 `Connection: close`，使客户端在完成一轮往返后干净断开。
 
-第 2 阶段 — `shutdown()`：
+阶段 2 — `shutdown()`：
 
 - 调用 `begin_drain()`。
 - 取消取消令牌。
@@ -176,11 +178,11 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
 
 监听器的令牌会被克隆到每个派生的连接任务中。当监听器级令牌被取消时，每个可用连接都会在下一个 `.await` 上看到它——`read_cancellable`、`write_cancellable`、通道接收、定时器等待——全部都会检查该令牌。这些是预期的传播边界；完整的原生关闭与清理正确性仍受上述覆盖范围限制的约束。
 
-## 状态 {#status}
+## 已知限制 {#known-limitations}
 
-- **实现覆盖面**：接收循环、排空与 `SO_REUSEPORT` 绑定。
-- **一致性**：`graceful_shutdown` 与 `slow_loris_pool_exhaustion` 测试套件包含生命周期控制测试。上述针对性原子检查与 HTTP 检查并不构成对完整原生服务或关闭正确性的证明。
-- **当前版本范围之外**：io_uring multi-shot accept、注册缓冲区与零拷贝发送需要额外的内核内建原语（intrinsics）。
+- 针对性的原子操作与解释器 HTTP 控制测试并不构成对完整原生服务或关闭正确性的证明（参见上文警告）。
+- Linux 上的 `io_uring` multi-shot accept、注册固定缓冲区与零拷贝发送需要额外的内核内建原语（intrinsics）。
+- 尚未实现用于零丢包蓝绿 UDP/QUIC 重启的 eBPF 连接 ID 路由。
 
 ## 相关文档 {#related-documentation}
 

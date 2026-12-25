@@ -2,20 +2,24 @@
 sidebar_position: 9
 title: "zk — Halo2 + STARK ゼロ知識証明"
 description: "Halo2 + KZG10（BLS12-381 上の Plonk スタイル）および STARK + FRI（耐量子安全、透過的セットアップ）。回路 DSL 設計を共有する 2 つの相補的なゼロ知識証明システム。"
+status: unverified
+status_detail: "Ring 5（domain）。純粋 Verum による Halo2 + KZG10 および STARK + FRI エンジン。core-tests/security/zk/* 配下の適合性スイートは適合性インベントリ上で unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "ba5d3fbaefb11ec7"
+canonicalSha256: "8cc4f4e560db77a2"
 slug: "/ja/docs/stdlib/security/zk"
 ---
 
 # `core.security.zk` — ゼロ知識証明システム {#core-security-zk-zero-knowledge-proof-systems}
+
+**Ring 5（`domain`）— 純粋 Verum による Halo2 + KZG10 および STARK + FRI 証明エンジン**
 
 このモジュールは、C/C++ シムゼロかつ未登録ランタイム組み込み関数ゼロの純粋 Verum 製 **Halo2 + KZG10** および **STARK + FRI** エンジン（`core/security/zk/halo2/engine.vr` および `core/security/zk/stark/engine.vr`）を提供します。どちらも回路／AIR ビルダー、反復評価器、証明生成、および検証を備えています。次の表は、基盤となる証明システムの特性を示しています。
 
 | システム | セットアップ | 耐量子安全 | 証明サイズ | 検証時間 | 適した用途 |
 |---|---|:---:|---|---|---|
 | **Halo2 + KZG10** | 汎用 SRS（1 回のセレモニーで任意の回路に対応） | ✗（BLS12-381 + DLog） | 約 1–2 KB | 約 3–5 ms | ロールアップ証明、再帰的集約、短命な証明 |
-| **STARK + FRI** | 透過的（体とハッシュの選択のみ） | ✓（衝突耐性のみ） | 約 50–200 KB | 約 5–15 ms | 長命なアテステーション、耐量子ロードマップのデプロイ |
+| **STARK + FRI** | 透過的（体とハッシュの選択のみ） | ✓（衝突耐性のみ） | 約 50–200 KB | 約 5–15 ms | 長命なアテステーション、耐量子デプロイ |
 
 両システムは共通の **回路 DSL 設計パターン** を採用しています。ユーザーは証明対象の関係の不変な記述（Halo2 では `Circuit`、STARK では `Air`）を構築し、ウィットネス入力を与えて証明器（prover）を呼び出します。検証者側の成果物（`VerifyingKey` / `AirVk`）はコンテンツアドレス指定されます。
 

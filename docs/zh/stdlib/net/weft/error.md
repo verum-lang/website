@@ -1,18 +1,18 @@
 ---
 sidebar_position: 6
-title: 错误模型 — IntoResponse、WeftError、ExtractRejection
-description: 始终可渲染的类型化错误。五轴分类（Transient / Permanent / Security / Client / Upstream）自动驱动重试、熔断器与负载削减策略。
+title: "错误模型 — IntoResponse、WeftError、ExtractRejection"
+description: "始终通过 IntoResponse 渲染的类型化错误，结合五轴 WeftErrorCategory 分类驱动重试、熔断器与负载削减中间件。"
+status: unverified
+status_detail: "IntoResponse、WeftError、WeftErrorCategory 与 ExtractRejection 已在 core.net.weft.error 中实现；INVENTORY.md 中尚未为该子模块设立独立一致性行。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "7dc7be8ddb77d1c2"
+canonicalSha256: "90cce5424b5ee5eb"
 slug: "/zh/docs/stdlib/net/weft/error"
 ---
 
 # `core.net.weft.error` {#core-net-weft-error}
 
-Verum 的错误模型将“每个错误都必须能渲染为响应”确立为一项类型化契约，而非运行时的侥幸期盼。
-
-源码：`core/net/weft/error.vr`。
+Weft 的错误模型通过 `IntoResponse` 将“每个错误都渲染为 HTTP 响应”确立为一项编译期强制执行的类型化契约，并与 `WeftErrorCategory` 配对，使弹性中间件层能够一致地对故障进行分类。
 
 ## `IntoResponse` — 每个错误都会渲染 {#intoresponse-every-error-renders}
 
@@ -25,31 +25,20 @@ public type IntoResponse is protocol {
 };
 ```
 
-每个处理器的关联错误都实现 `IntoResponse`。在路由边界处，默认的 `into_route_result` 会返回其渲染后的响应。`WeftError` 重写了该方法以返回原始的已分类错误。因此，调用方可以区分处理器超时与状态码为 409 或 422 的应用响应。
+每个 `Handler.Error` 关联类型都必须实现 `IntoResponse`。在路由器边界处，默认的 `into_route_result` 会将应用错误转换为 `Result.Ok(response)`。`WeftError` 重写了 `into_route_result`，将自身保留为 `Result.Err(self)`，从而使外层中间件（例如 `TimeoutLayer`、`RetryLayer` 或 `CircuitBreakerLayer`）能够区分框架超时或过载与应用级的 `409` 或 `422` 响应。
 
-内置实现涵盖了常见场景：
+内置 `IntoResponse` 实现涵盖了常见返回类型：
 
-```verum
-implement IntoResponse for Response {
-    fn into_response(self) -> Response { self }
-}
+| 类型 | 渲染后的响应 |
+| --- | --- |
+| `Response` | 原样透传 |
+| `StatusCode` | 带有该状态码的空响应（`resp_status(code)`） |
+| `Text` | `200 OK` UTF-8 文本响应（`resp_text(text)`） |
+| `()` | `200 OK` 空响应（`resp_ok()`） |
+| `WeftError` | `self.status()` + `self.public_message()`（跨越路由边界保持为 `Result.Err`） |
+| `ExtractRejection` | `PayloadTooLarge` 为 `413`，其余变体为 `400` + `self.public_message()` |
 
-implement IntoResponse for StatusCode {
-    fn into_response(self) -> Response { resp_status(self) }
-}
-
-implement IntoResponse for Text {
-    fn into_response(self) -> Response { resp_text(self) }
-}
-
-implement IntoResponse for () {
-    fn into_response(self) -> Response { resp_ok() }
-}
-```
-
-因此，从处理器返回 `Ok("hello")` 就足够了——`Text` 实现了 `IntoResponse`。返回 `Ok(())` 会返回带空响应体的 200。返回 `Err(StatusCode.new(404))` 会返回带空响应体的 404。
-
-## `WeftErrorCategory` — 驱动策略的分类体系 {#wefterrorcategory-taxonomy-that-drives-policy}
+## `WeftErrorCategory` — 五轴策略分类 {#wefterrorcategory-five-axis-policy-taxonomy}
 
 ```verum
 public type WeftErrorCategory is
@@ -58,34 +47,27 @@ public type WeftErrorCategory is
     | ErrSecurity
     | ErrClient
     | ErrUpstream;
-```
 
-五个维度，每个维度都有一个默认 HTTP 状态码和一个可重试标志位：
-
-| 变体 | 默认状态码 | 可重试 | 适用场景 |
-|---|---|---|---|
-| `ErrTransient` | 503 Service Unavailable | 是 | 容量耗尽、速率整形、瞬时网络抖动。 |
-| `ErrPermanent` | 500 Internal Server Error | 否 | 内部不变量违规、未处理状态。 |
-| `ErrSecurity` | 403 Forbidden | 否 | 认证失败、能力不匹配——绝不回显给客户端。 |
-| `ErrClient` | 400 Bad Request | 否 | 输入格式错误、校验失败。 |
-| `ErrUpstream` | 502 Bad Gateway | 是 | 下游服务错误、上游超时。 |
-
-访问器：
-
-```verum
 implement WeftErrorCategory {
-    public fn default_status(&self) -> StatusCode
-    public fn is_retryable(&self) -> Bool
+    public fn default_status(&self) -> StatusCode;
+    public fn is_retryable(&self) -> Bool;
 }
 ```
 
-该分类体系直接驱动中间件行为：
+| 变体 | 默认状态码 | 可重试 | 适用场景 |
+| --- | --- | :---: | --- |
+| `ErrTransient` | `503 Service Unavailable` | 是 | 容量耗尽、超时、瞬时网络抖动 |
+| `ErrPermanent` | `500 Internal Server Error` | 否 | 内部不变式违例、未处理状态 |
+| `ErrSecurity` | `403 Forbidden` | 否 | 认证或授权失败 — 绝不回显内部细节 |
+| `ErrClient` | `400 Bad Request` | 否 | 客户端输入畸形或校验失败 |
+| `ErrUpstream` | `502 Bad Gateway` | 是 | 下游服务错误或上游传输失败 |
 
-- `RetryLayer` 读取内部服务错误的 `category()`。仅重试 `Transient` 与 `Upstream`——重试 `Client` 错误（400）是对容量的无意义浪费。
-- `CircuitBreakerLayer` 仅将 `Transient` 与 `Upstream` 计入熔断器的失败率。连续产生 1000 次 `Client` 错误的处理器不会触发熔断器跳闸。
-- `TracingLayer` 与 `MetricsLayer` 可以降低 `Client` 错误的日志详细程度（预期内的错误），并放大 `Permanent` 错误的可见性（始终值得关注）。
+中间件层直接检查 `category()`：
 
-## `WeftError` — 框架内部故障的基础错误 {#wefterror-base-error-for-framework-internal-failures}
+- `RetryLayer` 仅重试 `category().is_retryable()` 为 `true` 的错误（`ErrTransient`、`ErrUpstream`），避免对 `400` 客户端错误进行无意义的重试。
+- `CircuitBreakerLayer` 仅将可重试错误（`ErrTransient`、`ErrUpstream`）以及 HTTP `502`/`503`/`504` 响应计入熔断触发阈值。
+
+## `WeftError` — 框架错误 {#wefterror-framework-errors}
 
 ```verum
 public type WeftError is
@@ -97,32 +79,19 @@ public type WeftError is
     | Overloaded
     | UpstreamIo(Text)
     | Internal(Text);
-```
 
-每个变体都具有：
-
-- 一个 `category()`，映射到五个 `WeftErrorCategory` 值之一（例如 `Timeout` 为 `ErrTransient`，`Internal` 为 `ErrPermanent`）。
-- 一个 `status()`，返回特定的 `StatusCode`（例如 `Timeout` 为 504，`Overloaded` 为 503）。
-- 一个 `public_message()`——可安全回显到响应体中的消息。内部错误特意**不会**在公共消息中包含开发者侧的原因。
-- 一个 `IntoResponse` 实现，将 `status()` 与 `public_message()` 一并发送给客户端。
-
-```verum
 implement WeftError {
     public fn category(&self) -> WeftErrorCategory;
     public fn status(&self) -> StatusCode;
     public fn public_message(&self) -> Text;
 }
-
-implement IntoResponse for WeftError {
-    fn into_response(self) -> Response {
-        let status = self.status();
-        let msg = self.public_message();
-        resp_with_body_text(resp_status(status), msg)
-    }
-}
 ```
 
-## `ExtractRejection` — 类型化提取器错误 {#extractrejection-typed-extractor-errors}
+- `Timeout` 映射至 `ErrTransient` / HTTP `504`。
+- `Overloaded` 映射至 `ErrTransient` / HTTP `503`。
+- `Internal(detail)` 映射至 `ErrPermanent` / HTTP `500`，并刻意在 `public_message()` 中省略 `detail`，以防内部诊断信息泄露给客户端。
+
+## `ExtractRejection` — 类型化提取器失败 {#extractrejection-typed-extractor-failures}
 
 ```verum
 public type ExtractRejection is
@@ -134,86 +103,61 @@ public type ExtractRejection is
     | MissingContext(Text);
 ```
 
-每个提取器的 `Rejection` 要么直接是 `ExtractRejection`，要么是另一个实现了 `IntoResponse` 的类型。默认映射如下：
-
-- `PayloadTooLarge` -> 413
-- 其他所有情况 -> 400
-
-`public_message()` 会将结构化详情格式化为人类可读的消息：`` parameter `id` = `abc` is not a valid integer ``。
+`ExtractRejection` 将 `PayloadTooLarge` 映射为 HTTP `413`，将所有其他变体映射为 HTTP `400`，并通过 `public_message()` 格式化结构化详情。
 
 ## 应用错误模式 {#application-error-pattern}
 
-典型应用会在框架错误之上定义自己的分类体系：
+使用 `core.net.weft.response_ext` 构造器（`resp_not_found`、`resp_bad_request`、`resp_internal_error`、`resp_status`、`resp_with_body_text`）定义实现 `IntoResponse` 的领域错误：
 
 ```verum
+mount core.net.http.{Response, StatusCode};
+mount core.net.weft.error.{IntoResponse};
+mount core.net.weft.response_ext.{
+    resp_not_found, resp_bad_request, resp_internal_error,
+    resp_status, resp_with_body_text,
+};
+
 type ApiError is
     | NotFound(Text)
-    | ValidationError(List<FieldError>)
+    | ValidationError(Text)
     | InternalError(Text)
     | Unauthorized;
 
 implement IntoResponse for ApiError {
     fn into_response(self) -> Response {
         match self {
-            NotFound(what) =>
-                Response.not_found(f"{what} not found"),
-            ValidationError(errors) =>
-                Response.bad_request(Json { inner: errors }),
-            InternalError(msg) => {
-                // 写入日志：完整详情。
-                Logger.error(f"internal: {msg}");
-                // 返回给客户端：最小化信息。
-                Response.internal_server_error("internal error")
-            },
-            Unauthorized =>
-                Response.unauthorized(),
+            ApiError.NotFound(what) =>
+                resp_with_body_text(resp_not_found(), f"{what} not found"),
+            ApiError.ValidationError(reason) =>
+                resp_with_body_text(resp_bad_request(), reason),
+            ApiError.InternalError(_detail) =>
+                // 在内部记录 `_detail`；向客户端返回通用响应体。
+                resp_with_body_text(resp_internal_error(), "internal error"),
+            ApiError.Unauthorized =>
+                resp_status(StatusCode.unauthorized()),
         }
     }
 }
 ```
 
-处理器返回 `Result<T, ApiError>`。编译器会检查每条路径返回的要么是 `Ok(T)`（通过 `T` 实现 `IntoResponse`），要么是 `Err(ApiError)`（通过上述实现来满足 `IntoResponse`）。不存在无法渲染的路径。
+有关 `TimeoutLayer` 如何在保留 `WeftError` 变体的同时渲染自定义 `IntoResponse` 错误，请参阅[请求截止时间](/zh/docs/stdlib/net/weft/service#set-a-request-deadline)。
 
-## 错误链与错误源 {#error-chains-and-source}
+## 使用 `errdefer` 进行错误路径清理 {#errdefer-for-error-path-cleanup}
 
-未来的增强功能会将 `Error` 作为一等协议引入：
-
-```verum
-public type Error is protocol {
-    fn message(&self) -> Text;
-    fn source(&self) -> Maybe<&dyn Error>;
-    fn backtrace(&self) -> Maybe<Backtrace>;
-    fn category(&self) -> ErrorCategory;
-};
-```
-
-`source()` 提供错误链——`HandlerError -> RepositoryError -> DbError -> IoError`。日志中间件会将整条错误链展开为结构化 JSON 记录；客户端仅看到顶层的 `public_message()`。
-
-请求截止时间层会保留处理器的 `WeftError` 变体及其负载。对于自定义错误，它会调用 `IntoResponse.into_route_result`。默认实现返回由 `into_response` 生成的响应，包括其 HTTP 状态码。超时过期的请求会生成 `WeftError.Timeout`。[请求截止时间](./service#set-a-request-deadline)
-
-## `errdefer` — 错误路径清理 {#errdefer-error-path-cleanup}
-
-Verum 的 `errdefer` 注册了一个仅在函数返回 `Err` 时执行的代码块：
+使用 Verum 的 `errdefer`，仅在函数以 `Result.Err(...)` 退出时执行资源清理：
 
 ```verum
-async fn acquire_and_process(pool: &Pool) -> Result<Data, E> {
+async fn acquire_and_process(pool: &Pool) -> Result<Data, PoolError> {
     let conn = pool.acquire().await?;
-    errdefer { pool.release(conn); }     // 仅在出错时清理
+    errdefer { pool.release(conn); }
     let data = conn.query().await?;
-    pool.release(conn);                   // 正常路径
-    Ok(data)
+    pool.release(conn);
+    Result.Ok(data)
 }
 ```
 
-Weft 在热路径上使用此机制（获取缓冲区 -> errdefer 释放 -> 使用 -> 成功时释放）。无需 `try-finally` 样板代码。
+## 另请参阅 {#see-also}
 
-## 状态 {#status}
-
-- **实现**：`WeftError` 已完成；带有 `source()` 和 `backtrace()` 的一等 `Error` 协议尚未实现。
-- **一致性**：`error_shape` 测试已通过。
-
-## 相关文档 {#related-documentation}
-
-- [Service / Layer / ServiceBuilder](./service) — 错误通过层组合进行传递。
-- [处理器与提取器](./handler) — `ExtractRejection` 是类型化的提取器错误。
-- [背压](./backpressure) — 使用 `category().is_retryable()`。
+- [Service / Layer / ServiceBuilder](/zh/docs/stdlib/net/weft/service) — 跨层错误传播与 `TimeoutLayer`。
+- [Handler 与 FromRequest 提取器](/zh/docs/stdlib/net/weft/handler) — `ExtractRejection` 与 `JsonExtractError`。
+- [背压与负载削减](/zh/docs/stdlib/net/weft/backpressure) — `WeftError.Overloaded` 与 `category().is_retryable()`。

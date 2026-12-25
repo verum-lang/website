@@ -2,13 +2,17 @@
 sidebar_position: 6
 title: "aead — AEAD 密码算法（AES-GCM、ChaCha20-Poly1305）"
 description: "带关联数据的认证加密（AEAD）。AES-128/256-GCM 与 ChaCha20-Poly1305。TLS 1.3 与 QUIC 所使用的 AEAD 层。"
+status: unverified
+status_detail: "Ring 1.5（byte-primitive）。纯 Verum 实现的 AES-GCM 与 ChaCha20-Poly1305。相关测试套件在一致性清单中仍为 unverified；解释器已知答案测试通过，而原生 AOT 仍受紧致字节数组字段降级的共同限制。"
 locale: "zh"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "a7e691fb0adaba02"
+canonicalSha256: "6a430e4c833ec084"
 slug: "/zh/docs/stdlib/security/aead"
 ---
 
 # `core.security.aead` — 认证加密 {#core-security-aead-authenticated-encryption}
+
+**Ring 1.5（`byte-primitive`）— 纯 Verum 带关联数据的认证加密**
 
 ## 什么是 AEAD，为什么它如此重要？ {#what-is-aead-and-why-does-it-matter}
 
@@ -32,12 +36,14 @@ TLS 1.3（RFC 8446）强制要求使用 AEAD。QUIC（RFC 9001）强制要求使
 
 ## 两种 AEAD，统一的 API 形态 {#two-aeads-one-api-shape}
 
-```
+```text
 ┌──────────────────────────────────────────────────────────────────┐
 │                     AEAD API（两者形态相同）                      │
 │                                                                  │
-│  seal(key, iv, aad, plaintext)  → (ciphertext, tag)             │
-│  open(key, iv, aad, ciphertext, tag) → Result<plaintext, Error> │
+│  encrypt(iv, aad, pt, &mut ct, &mut tag)                         │
+│  decrypt(iv, aad, ct, &tag, &mut pt) -> Result<(), Error>        │
+│  *_seal(key, iv, aad, pt, &mut sealed)  // ciphertext || tag     │
+│  *_open(key, iv, aad, sealed, &mut pt)                           │
 └──────────────────────────────────────────────────────────────────┘
             │                                    │
             ▼                                    ▼
@@ -45,8 +51,8 @@ TLS 1.3（RFC 8446）强制要求使用 AEAD。QUIC（RFC 9001）强制要求使
    │  AES-128/256-GCM   │              │  ChaCha20-Poly1305       │
    │                    │              │                          │
    │  NIST SP 800-38D   │              │  RFC 8439 §2.8           │
-   │  支持硬件加速        │              │  纯软件实现友好            │
-   │  TLS/QUIC 默认方案  │              │  TLS/QUIC 移动端必选      │
+   │  纯 Verum 实现      │              │  纯 Verum 实现 (ARX)      │
+   │  TLS/QUIC 默认方案  │              │  恒定时间纯软件实现        │
    └────────────────────┘              └──────────────────────────┘
 ```
 
@@ -90,8 +96,11 @@ AES-GCM 将**计数器模式（Counter mode）**的 AES（用于机密性）与 
 mount core.security.aead.aes_gcm.{
     Aes128Gcm, Aes256Gcm,
     GcmError,
-    GCM_IV_LEN,        // 12
-    GCM_TAG_LEN,       // 16
+    GCM_IV_LEN,                 // 12
+    GCM_TAG_LEN,                // 16
+    GCM_MAX_PT_BYTES_PER_NONCE, // 68_719_476_704 (2^36 - 32)
+    aes128_gcm_seal, aes128_gcm_open,
+    aes256_gcm_seal, aes256_gcm_open,
 };
 
 public type GcmError is
@@ -158,7 +167,7 @@ fn round_trip(
     let mut recovered = List.with_capacity(ct.len());
     cipher.decrypt(iv, aad, ct.as_slice(), &tag, &mut recovered)?;
 
-    Ok(recovered)
+    Result.Ok(recovered)
 }
 ```
 
@@ -207,22 +216,13 @@ else:         return GCTR_K(inc_32(J_0), C)
 
 标签比较使用 [`constant_time_eq`](/zh/docs/stdlib/subtle) —— 这对于防止时序攻击至关重要，否则攻击者可逐字节伪造认证标签。
 
-### GHASH 内部机制 {#ghash-internals}
+### GHASH 内部机制与实现 {#ghash-internals-and-implementation}
 
-GHASH 是 GF(2^128) 上的 Wegman-Carter 通用哈希。对于每个 16 字节分组，先将其异或进累加器，再在 GF(2^128) 上将累加器乘以 `H`。约简多项式按位反转后表示为 16 字节分组高字节中的 `0xE1` —— 参见 `core/security/aead/aes_gcm.vr:gf_mul` 中的逐位参考实现。
+GHASH 是 GF(2^128) 上的 Wegman-Carter 通用哈希。对于每个 16 字节分组，先将其异或进累加器，再在 GF(2^128) 上将累加器乘以 `H`。约简多项式按位反转后表示为 16 字节分组高字节中的 `0xE1` —— 参见 `core/security/aead/aes_gcm.vr`（`gf_mul`）。
 
-参考实现 `gf_mul` 比 PCLMULQDQ 硬件加速路径慢约 5-10 倍。`@cfg(feature = "crypto-accel")` 会将其替换为基于硬件的乘法——端到端 GCM 吞吐量典型值为 6-10 GiB/s，而纯软件参考实现约为 100 MiB/s。
+`core.security.aead.aes_gcm` 是**纯 Verum** 实现，没有任何 C FFI 垫片，也没有单独的硬件加速特性开关。由于底层的纯 Verum AES 分组密码使用了 S-box 查表，在共享硬件上需要恒定时间纯软件执行时，请优先选用 `ChaCha20Poly1305`。
 
-### 性能特征 {#performance-characteristics}
-
-| 平台 | 参考实现 | AES-NI + PCLMULQDQ |
-|---|---|---|
-| x86_64 Zen 4 | ~80 MiB/s | ~8 GiB/s |
-| x86_64 Tiger Lake (VAES+VPCLMUL) | — | ~20 GiB/s |
-| ARMv8 Apple M2 | ~60 MiB/s | ~10 GiB/s |
-| ARMv8 Neoverse N1 | ~50 MiB/s | ~6 GiB/s |
-
-非加速路径适合握手阶段的流量（每个连接仅几 KB），但不适合批量数据加密（数据中心 GB/s 级别）。
+对于单次调用的线格式封装（`ciphertext || tag`），该模块还提供了 `aes128_gcm_seal`、`aes128_gcm_open`、`aes256_gcm_seal` 和 `aes256_gcm_open`。
 
 ---
 
@@ -245,9 +245,12 @@ RFC 8439 定义的 AEAD 构造，将 ChaCha20 与 Poly1305 配对。这一设计
 mount core.security.aead.chacha20_poly1305.{
     ChaCha20Poly1305,
     AeadError,
-    KEY_SIZE,      // 32
-    NONCE_SIZE,    // 12
-    TAG_SIZE,      // 16
+    KEY_SIZE,                       // 32
+    NONCE_SIZE,                     // 12
+    TAG_SIZE,                       // 16
+    CHACHA_MAX_PT_BYTES_PER_NONCE,  // 274_877_906_880
+    chacha20_poly1305_seal,
+    chacha20_poly1305_open,
 };
 
 public type AeadError is
@@ -300,7 +303,7 @@ fn round_trip(
     let mut recovered = List.with_capacity(ct.len());
     aead.decrypt(nonce, aad, ct.as_slice(), &tag, &mut recovered)?;
 
-    Ok(recovered)
+    Result.Ok(recovered)
 }
 ```
 
@@ -325,20 +328,13 @@ tag = Poly1305(poly_key, mac_data)
 
 验证过程：根据收到的密文与 AAD 重新计算 `tag`，使用 `constant_time_eq` 与传输过来的标签比较，当且仅当校验通过后才使用 `ChaCha20_XOR` 解密。
 
-### 性能特征 {#performance-characteristics-1}
+### 实现说明 {#implementation-notes}
 
-| 平台 | 参考实现 | AVX2 / NEON 加速 |
-|---|---|---|
-| x86_64 Zen 4 | ~250 MiB/s | ~3 GiB/s |
-| x86_64 Tiger Lake + AVX-512 | ~250 MiB/s | ~6 GiB/s |
-| ARMv8 Apple M2 | ~300 MiB/s | ~4 GiB/s |
-| ARMv8 Cortex-A53（入门级移动芯片） | ~80 MiB/s | ~200 MiB/s |
-
-在所有平台上，纯软件参考实现的性能都优于参考实现 AES-GCM。启用向量指令加速后，两种方案表现相当；在具备 VPCLMUL + VAES-512 的机器上 AES-GCM 胜出。
+`core.security.aead.chacha20_poly1305` 完全以纯 Verum 运行在 `core.security.cipher.chacha20` 与 `core.mac.poly1305` 之上，不包含查表操作，也没有单独的硬件加速特性开关。对于单次调用的 `ciphertext || tag` 封装，请使用 `chacha20_poly1305_seal` 与 `chacha20_poly1305_open`。
 
 ### 测试向量 —— RFC 8439 §2.8.2 {#test-vectors-rfc-8439-2-8-2}
 
-```
+```text
 key       = 80 81 82 83 84 85 86 87 88 89 8a 8b 8c 8d 8e 8f
             90 91 92 93 94 95 96 97 98 99 9a 9b 9c 9d 9e 9f
 nonce     = 07 00 00 00 40 41 42 43 44 45 46 47
@@ -355,8 +351,6 @@ ciphertext= d3 1a 8d 34 64 8e 60 db 7b 86 af bc 53 ef 7e c2
             61 16
 tag       = 1a e1 0b 59 4f 09 e2 6a 7e 90 2e cb d0 60 06 91
 ```
-
-VCS：`vcs/specs/L1-core/security/chacha20_poly1305.vr`（形态测试）。
 
 ---
 

@@ -1,57 +1,217 @@
 ---
 sidebar_position: 18
 title: "Money — 具备货币感知的货币金额类型"
-description: "带有 ISO 4217 最小货币单位的 Currency 类型、支持货币一致性算术与公平分摊的 Money 类型，以及针对不兼容货币的显式错误。"
+description: "带有 ISO 4217 货币描述符、由 BigDecimal 支撑的 Money 数值类型，支持货币校验算术、显式舍入与保留余数的公平拆分。"
 status: regression-only
 slug: "/zh/docs/stdlib/money"
 locale: "zh"
 canonicalId: "stdlib/money"
-canonicalSha256: "e475893ef2a9ae7b"
+canonicalSha256: "649343ab540f088a"
 ---
 
-# `core.money` {#core-money}
+# `core.money` — 具备货币感知的货币金额类型 {#core-money-currency-aware-monetary-values}
 
-`Money` 将 `BigDecimal` 金额与货币绑定在一起。每个金额都采用其货币最小单位的小数标度（scale）。
+`core.money` 在 **Ring 5（domain）** 提供精确且带有货币标签的金融算术。每个 `Money` 值都将一个任意精度的 `BigDecimal` 金额与一个 ISO 4217 `Currency` 描述符配对，强制保证小数标度（scale）始终等于该货币的最小单位精度（例如：`USD` 为 `2` 位小数，`JPY` 为 `0` 位，`BHD` 为 `3` 位）。
 
-## 货币（Currency） {#currency}
+直接从模块根部挂载类型和预定义货币构造器（`mount core.money.{Money, MoneyError, Currency, usd, eur};`），或从定义子模块 `core.money.currency` 与 `core.money.money` 导入。
 
-`Currency.code()` 以 `&Text` 借用货币代码。`Currency.minor_units()` 以 `Int` 返回其十进制精度。`Currency.eq(&other)`（以及 `==`）仅比较 ISO 代码。请使用下方的预定义工厂函数，或调用 `Currency.new(code, minor_units)` 创建自定义描述符。`core.money` 在模块根部重导出了 `Currency`、全部 25 个预定义工厂函数、`Money` 以及 `MoneyError`。
+**何时选用 `core.money` 与 `core.text.numeric`：**
 
-### 预定义货币 {#predefined-currencies}
+- 当混合不同货币或偏离最小货币单位标度必须显式报错时，请对账本金额、价格、发票、余额及付款使用 `core.money`。
+- 对于汇率、税率百分比、基点等无量纲数值，以及舍入为 `Money` 金额之前的中间金融公式，请使用 `core.text.numeric.{Decimal, BigDecimal, Rational}`。
 
-| 分组 | 构造器 | 最小单位小数位 |
-|---|---|---|
-| 零位小数 | `jpy`、`krw`、`vnd`、`clp`、`isk` | 0 |
-| 两位小数 | `usd`、`eur`、`gbp`、`cad`、`aud`、`nzd`、`chf`、`cny`、`inr`、`brl`、`mxn`、`zar`、`sek`、`nok`、`dkk` | 2 |
-| 三位小数 | `bhd`、`kwd`、`omr`、`jod`、`tnd` | 3 |
+## 快速开始 {#quick-start}
 
-## 构造货币金额 {#constructing-money}
-
-`Money.from_minor_units(units, currency)` 接受一个带符号的 `BigInt` 最小单位计数。`Money.zero(currency)` 以相同标度构造零值。两者均返回 `Result<Money, MoneyError>`。如果自定义货币请求的标度超出 `0..=1024`，则返回携带 `BigDecimalError.ScaleOutOfRange` 及所请求标度的 `MoneyError.Underlying`。
-
-`Money.from_amount(amount, currency)` 接受现有的 `BigDecimal` 并检查其标度是否与 `currency.minor_units()` 一致。不匹配时返回包含预期标度与实际标度的 `MoneyError.ScaleMismatch`。`money.amount()` 借用精确金额以供检查。`is_zero()`、`is_negative()`、`is_positive()`、`abs()`、`neg()` 以及 `to_text()`（按 `"<amount> <CODE>"` 格式化）可在任意 `Money` 值上无错误运行。
-
-## 算术与分摊 {#arithmetic-and-splitting}
-
-`add`、`sub`、`compare` 以及比较辅助方法 `eq`、`lt`、`gt`、`le` 和 `ge` 要求货币代码和最小单位精度均匹配。不同的代码产生 `MoneyError.CurrencyMismatch`。代码相同但精度不同的描述符产生 `MoneyError.ScaleMismatch`。进行货币兑换时，由调用方提供汇率。
-
-`mul_scalar` 和 `div_scalar` 接受一个 `BigDecimal` 和一个 `RoundingMode`。它们将结果舍入至货币的精度。除以零产生 `MoneyError.DivByZero`。
-
-`split(n)` 将带符号的金额均分为 `n` 份。前若干份在绝对值上依次多分配一个最小单位，直至余数分配完毕。这对正数和负数金额都能保持精确总额不变。非正的份数产生 `MoneyError.InvalidSplit`。
+下面这个示例计算发票小计，采用银行家舍入（`RoundingMode.HalfEven`）应用 8.25% 的销售税，并将最终总额公平拆分给三位付款人，既不会丢失也不会凭空多出一分钱：
 
 ```verum
-mount core.money.currency.usd;
-mount core.money.money.Money;
-mount core.text.numeric.bigint.BigInt;
+mount core.money.{Money, MoneyError, usd};
+mount core.text.numeric.{BigInt, RoundingMode, parse_bigdecimal};
 
-fn main() {
-    let bill = Money.from_minor_units(BigInt.from_int(10000), usd()).unwrap();
-    let thirds = bill.split(3).unwrap();
-    assert_eq(thirds[0].to_text(), "33.34 USD");
-    assert_eq(thirds[2].to_text(), "33.33 USD");
+fn invoice_per_person() -> Result<List<Money>, MoneyError> {
+    let subtotal = Money.from_minor_units(BigInt.from_int(10000), usd())?;
+    let tax_rate = parse_bigdecimal(&"0.0825").unwrap();
+
+    let tax = subtotal.mul_scalar(&tax_rate, RoundingMode.HalfEven)?;
+    let total = subtotal.add(&tax)?;
+    assert_eq(total.currency().code(), &"USD");
+    assert_eq(total.to_text(), "108.25 USD");
+
+    // 108.25 USD = 10825 美分 = 3 * 3608 + 1 美分余数
+    let shares = total.split(3)?;
+    assert_eq(shares[0].to_text(), "36.09 USD");
+    assert_eq(shares[1].to_text(), "36.08 USD");
+    assert_eq(shares[2].to_text(), "36.08 USD");
+    Result.Ok(shares)
 }
 ```
 
-## 交叉引用 {#cross-references}
+## 模块布局 {#module-layout}
 
-- [十进制算术与精确转换](./decimal.md)
+| 模块 | 导出内容 |
+| --- | --- |
+| `core.money` | 在模块根重导出 `Currency`、全部 25 个预定义 ISO 4217 货币工厂函数、`Money` 与 `MoneyError`。 |
+| `core.money.currency` | `Currency` 描述符类型、固有方法、协议实现以及 25 个预定义货币工厂函数。 |
+| `core.money.money` | `Money` 值类型、构造器、谓词、算术运算、公平拆分、比较、渲染以及 `MoneyError`。 |
+
+## `Currency` {#currency}
+
+`Currency` 在私有字段中存储货币代码及其最小单位小数精度。由于 `Text` 采用引用计数，克隆操作成本极低。`Currency` 实现了 `Clone`、`Display`（仅渲染 ISO 代码，如 `"USD"`）、`Debug`、`PartialEq` 与 `Eq`。
+
+| 方法 | 签名 | 说明 |
+| --- | --- | --- |
+| `Currency.new` | `fn new(code: Text, minor_units: Int) -> Currency` | 构造自定义货币描述符。调用方负责确保 ISO 代码的有效性与最小单位精度。 |
+| `code` | `fn code(&self) -> &Text` | 借用 ISO 4217 货币代码。 |
+| `minor_units` | `fn minor_units(&self) -> Int` | 返回十进制精度（一个最小货币单位的小数位数）。 |
+| `eq` | `fn eq(&self, other: &Currency) -> Bool` | 仅按 ISO 代码比较两种货币（与 `PartialEq` / `==` 一致）。 |
+
+### 预定义 ISO 4217 工厂函数 {#predefined-iso-4217-factories}
+
+全部 25 个零参数工厂函数均返回一个 `Currency` 值，并在 `core.money` 中重导出：
+
+| 最小单位小数位 | 构造器 |
+| --- | --- |
+| `0`（无小数子单位） | `jpy` (JPY)、`krw` (KRW)、`vnd` (VND)、`clp` (CLP)、`isk` (ISK) |
+| `2`（分 / 标准） | `usd` (USD)、`eur` (EUR)、`gbp` (GBP)、`cad` (CAD)、`aud` (AUD)、`nzd` (NZD)、`chf` (CHF)、`cny` (CNY)、`inr` (INR)、`brl` (BRL)、`mxn` (MXN)、`zar` (ZAR)、`sek` (SEK)、`nok` (NOK)、`dkk` (DKK) |
+| `3`（费尔 / 毫） | `bhd` (BHD)、`kwd` (KWD)、`omr` (OMR)、`jod` (JOD)、`tnd` (TND) |
+
+## `Money` {#money}
+
+`Money` 私有地存储其 `BigDecimal` 金额与 `Currency`，并在每个构造器和运算中维护 `money.amount().scale() == money.currency().minor_units()` 这一不变式。使用 `BigDecimal` 而非定宽 64 位 `Decimal` 可避免在大额资金或高精度中间乘积上发生静默溢出。
+
+### 构造器与访问器 {#constructors-and-accessors}
+
+| 方法 | 签名 | 行为 |
+| --- | --- | --- |
+| `Money.from_amount` | `fn from_amount(amount: BigDecimal, currency: Currency) -> Result<Money, MoneyError>` | 包装现有的 `BigDecimal`。任何标度不匹配都会以 `MoneyError.ScaleMismatch { expected, actual }` 拒绝。 |
+| `Money.from_minor_units` | `fn from_minor_units(units: BigInt, currency: Currency) -> Result<Money, MoneyError>` | 根据带符号整数的最小单位计数构造精确金额。通过 `MoneyError.Underlying` 拒绝超出 `BigDecimal` `0..=1024` 范围的标度。 |
+| `Money.zero` | `fn zero(currency: Currency) -> Result<Money, MoneyError>` | 在 `currency.minor_units()` 标度下构造零金额。 |
+| `amount` | `fn amount(&self) -> &BigDecimal` | 借用底层精确的 `BigDecimal` 金额。 |
+| `currency` | `fn currency(&self) -> &Currency` | 借用附带的 `Currency` 描述符。 |
+
+### 谓词、符号运算与渲染 {#predicates-sign-operations-and-rendering}
+
+以下操作绝不会失败，且会保留货币与标度：
+
+| 方法 | 签名 | 说明 |
+| --- | --- | --- |
+| `is_zero` | `fn is_zero(&self) -> Bool` | 当且仅当金额等于零时为 `true`。 |
+| `is_negative` | `fn is_negative(&self) -> Bool` | 当且仅当金额严格小于零时为 `true`。 |
+| `is_positive` | `fn is_positive(&self) -> Bool` | 当且仅当金额严格大于零时为 `true`。 |
+| `abs` | `fn abs(&self) -> Money` | 返回同一货币下的非负绝对值金额。 |
+| `neg` | `fn neg(&self) -> Money` | 返回同一货币下取反后的金额。 |
+| `to_text` | `fn to_text(&self) -> Text` | 格式化为 `"<amount> <ISO_CODE>"`（例如 `"12.34 USD"`、`"100 JPY"`、`"1.235 BHD"`、`"-0.50 EUR"`），保留尾部小数零。 |
+
+### 算术与公平拆分 {#arithmetic-and-fair-splitting}
+
+| 方法 | 签名 | 行为 |
+| --- | --- | --- |
+| `add` | `fn add(&self, other: &Money) -> Result<Money, MoneyError>` | 精确求和 `self + other`。若货币不一致，则失败并返回 `CurrencyMismatch` 或 `ScaleMismatch`。 |
+| `sub` | `fn sub(&self, other: &Money) -> Result<Money, MoneyError>` | 精确求差 `self - other`。与 `add` 具有相同的货币一致性契约。 |
+| `mul_scalar` | `fn mul_scalar(&self, factor: &BigDecimal, mode: RoundingMode) -> Result<Money, MoneyError>` | 乘以无量纲的 `BigDecimal` 标量，并使用 `mode` 舍入回 `currency.minor_units()`。 |
+| `div_scalar` | `fn div_scalar(&self, divisor: &BigDecimal, mode: RoundingMode) -> Result<Money, MoneyError>` | 除以无量纲的 `BigDecimal` 标量，舍入至 `currency.minor_units()`。零除数返回 `MoneyError.DivByZero`。 |
+| `split` | `fn split(&self, n: Int) -> Result<List<Money>, MoneyError>` | 拆分为 `n` 份，其精确总和等于 `self`。非正数 `n` 返回 `MoneyError.InvalidSplit`。 |
+
+### 比较 {#comparisons}
+
+所有比较运算均会校验货币一致性并返回 `Result`，因此跨货币比较绝不会静默排序：
+
+| 方法 | 签名 | 说明 |
+| --- | --- | --- |
+| `compare` | `fn compare(&self, other: &Money) -> Result<Ordering, MoneyError>` | 单一货币内的三路比较（`Less`、`Equal`、`Greater`）。 |
+| `eq` | `fn eq(&self, other: &Money) -> Result<Bool, MoneyError>` | 相等性检查（`compare(other)? is Equal`）。 |
+| `lt` | `fn lt(&self, other: &Money) -> Result<Bool, MoneyError>` | 严格小于。 |
+| `gt` | `fn gt(&self, other: &Money) -> Result<Bool, MoneyError>` | 严格大于。 |
+| `le` | `fn le(&self, other: &Money) -> Result<Bool, MoneyError>` | 小于或等于。 |
+| `ge` | `fn ge(&self, other: &Money) -> Result<Bool, MoneyError>` | 大于或等于。 |
+
+## 公平余数拆分 {#fair-remainder-splitting}
+
+`split(n)` 将金额转换为其有符号的最小单位整数计数 $M$，通过向零截断除法计算商 $q = M / n$ 与余数 $r = M \bmod n$，并将 $|r|$ 个剩余最小单位按每份一个分配给前 $|r|$ 个元素：
+
+- 对于正金额，前 $r$ 份获得 $q + 1$ 个最小单位，其余 $n - r$ 份获得 $q$。
+- 对于负金额，前 $|r|$ 份获得 $q - 1$ 个最小单位（远离零方向多一个单位），其余 $n - |r|$ 份获得 $q$。
+
+返回各份之和始终严格等于原始 `Money` 值，没有任何舍入漂移。
+
+## 错误分类 {#error-taxonomy}
+
+`MoneyError` 实现了 `Display`、`Debug`、`PartialEq` 与 `Eq`：
+
+| 变体 | 公开字段 | 返回时机 |
+| --- | --- | --- |
+| `CurrencyMismatch` | `left: Text`、`right: Text` | `add`、`sub` 或任何比较运算接收到 ISO 货币代码不同的操作数。 |
+| `ScaleMismatch` | `expected: Int`、`actual: Int` | `from_amount` 接收到的 `BigDecimal` 标度与 `currency.minor_units()` 不一致，或两个操作数共享同一 ISO 代码但携带不同的自定义 `minor_units`。 |
+| `DivByZero` | *（无）* | `div_scalar` 接收到零 `divisor`。 |
+| `InvalidSplit` | `reason: Text` | `split(n)` 接收到 `n <= 0`。 |
+| `Underlying` | `source: BigDecimalError` | 底层 `BigDecimal` 运算失败（例如自定义货币的标度超出 `0..=1024` 导致 `BigDecimalError.ScaleOutOfRange`）。 |
+
+:::note{title="MoneyError.Underlying 的相等性"}
+`BigDecimalError` 未实现 `Eq`，因此 `MoneyError` 的 `PartialEq` 将任意两个 `MoneyError.Underlying` 值视为相等，无论其内部包装的 `source` 负载是什么。当需要区分具体 `BigDecimalError` 原因时，请直接模式匹配 `MoneyError.Underlying { source }`。
+:::
+
+## 安全性、精度与内存语义 {#safety-precision-and-memory-semantics}
+
+- **无界精度：**`Money` 存储由 `BigInt` 支撑的 `BigDecimal`，而非定宽 64 位整数。大额资金池汇总与高精度标量乘积绝不会静默回绕或丢失有效数字。将小额数值桥接到热路径定宽算术时，请检查 `money.amount().try_to_decimal()`。
+- **标度不变式：**每个 `Money` 构造器与运算都保证 `money.amount().scale() == money.currency().minor_units()`。`mul_scalar` 与 `div_scalar` 均要求显式传入 `RoundingMode`（`HalfEven`、`HalfUp`、`HalfDown` 或 `Truncate`），使舍入策略在调用点始终清晰可见。
+- **零拷贝检查：**`amount()`、`currency()` 与 `Currency.code()` 返回经 CBGR（基于能力与代际的引用）检查的借用（`&BigDecimal`、`&Currency`、`&Text`），不会克隆底层缓冲区。克隆 `Currency` 仅会递增其 `Text` 代码的引用计数。
+
+### 显式货币转换与错误处理 {#explicit-currency-conversion-and-error-handling}
+
+由于 `add`、`sub` 与比较运算会拒绝不匹配的货币，跨货币转换需使用调用方提供的汇率显式执行：
+
+```verum
+mount core.money.{Currency, Money, MoneyError, eur, usd};
+mount core.text.numeric.{BigDecimal, BigInt, RoundingMode, parse_bigdecimal};
+
+fn convert_currency(
+    source: &Money,
+    fx_rate: &BigDecimal,
+    target: Currency,
+    mode: RoundingMode,
+) -> Result<Money, MoneyError> {
+    let raw = match source.amount().mul(fx_rate) {
+        Result.Ok(v) => v,
+        Result.Err(e) => return Result.Err(MoneyError.Underlying { source: e }),
+    };
+    let one = BigDecimal.one();
+    let rounded = match raw.div(&one, target.minor_units(), mode) {
+        Result.Ok(v) => v,
+        Result.Err(e) => return Result.Err(MoneyError.Underlying { source: e }),
+    };
+    Money.from_amount(rounded, target)
+}
+
+fn reject_mixed_currencies() {
+    let a = Money.from_minor_units(BigInt.from_int(500), usd()).unwrap();
+    let b = Money.from_minor_units(BigInt.from_int(500), eur()).unwrap();
+    assert(a.add(&b) is Result.Err(MoneyError.CurrencyMismatch { left: _, right: _ }));
+
+    let rate = parse_bigdecimal(&"0.92").unwrap();
+    let converted = convert_currency(&a, &rate, eur(), RoundingMode.HalfEven).unwrap();
+    assert_eq(converted.to_text(), "4.60 EUR");
+}
+```
+
+## 常见陷阱与当前限制 {#pitfalls-and-current-limitations}
+
+:::warning{title="跨货币与自定义标度检查"}
+`Currency.eq`（以及 `==`）仅比较 ISO 代码，而 `Money` 运算会**同时**校验 ISO 代码与 `minor_units()`。两个自定义描述符（如 `Currency.new("USD", 2)` 与 `Currency.new("USD", 4)`）作为 `Currency` 值比较时相等，但对由它们构建的 `Money` 值求和会返回 `MoneyError.ScaleMismatch { expected: 2, actual: 4 }`。
+:::
+
+- **`Money` 上的协议实现：**`Money` 当前未实现 `Clone`、`PartialEq`、`Eq`、`Ord`、`Display` 或 `Debug`。请使用 `a.eq(&b)?`、`a.compare(&b)?` 与 `a.to_text()`，而不要使用 `==`、`<` 或直接格式化插值。
+- **无内置外汇换算：**跨货币算术始终会被拒绝。要转换货币，请乘以显式的 `BigDecimal` 汇率并在目标货币的最小单位标度下构造新的 `Money` 值。
+- **无运行时 ISO 4217 查找或本地化格式化：**仅存在 25 个预定义构造器与 `Currency.new`；`to_text()` 始终输出 `"<amount> <ISO_CODE>"`，不包含货币符号或区域分组。
+
+## 状态 {#status}
+
+| 文件 | 状态 | 说明 |
+| --- | --- | --- |
+| `mod.vr` | **undocumented** | 仅模块根重导出。 |
+| `currency.vr` | **partial** | [core-tests/money/currency](https://github.com/verum-lang/verum/tree/main/core-tests/money/currency) — 覆盖预定义工厂函数、`Currency.new` 与 `Currency.eq`；完整测试套件目前在解释器下存在编译错误。 |
+| `money.vr` | **regression-only** | [core-tests/money/money](https://github.com/verum-lang/verum/tree/main/core-tests/money/money) — 覆盖 `MoneyError` ADT；`Money` 算术覆盖取决于 `BigDecimal` 的稳定化。 |
+
+## 另请参阅 {#see-also}
+
+- [十进制算术与精确转换](/zh/docs/stdlib/decimal) — `Decimal`、`BigInt`、`BigDecimal`、`Rational` 与 `RoundingMode`。
+- [文本处理](/zh/docs/stdlib/text) — `Text` 格式化与解析原语。

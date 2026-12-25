@@ -2,9 +2,11 @@
 sidebar_position: 8
 title: "Connection — HTTP/1.1-Pipeline"
 description: "Verbindungsbezogene HTTP/1.1-Keep-Alive-Schleife mit Chunked-Eingabedekodierung, Phasenfristen, Nutzlast-Obergrenze, Drain-bewusster Connection-Close-Aushandlung und Abbruchprüfung bei jedem Lesevorgang."
+status: unverified
+status_detail: "HTTP/1.1-Keep-Alive, Chunked-Eingabedekodierung, Fristen und Abbruch-Hooks sind in core.net.weft.connection implementiert; in INVENTORY.md existiert keine eigene Konformitätszeile für dieses Untermodul."
 locale: "de"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "858215eb25ad2d8e"
+canonicalSha256: "9e7da3568ca8b02a"
 slug: "/de/docs/stdlib/net/weft/connection"
 ---
 
@@ -130,14 +132,17 @@ zutage tritt.
 
 ## Verweilzeit-Stempelung {#sojourn-time-stamping}
 
-Der Stempel ist ein Millisekunden-Zeitstempel, der in dem Moment erfasst wird, in dem der
-Listener mit dem Lesen der Anfrage beginnt. Die CoDel-Schicht liest ihn und
-berechnet `now - stamp`, um die Warteschlangenzeit zu erhalten. Überschreitet die p95-Verweilzeit
-den Zielwert `target` (Standard 100 ms) 5 Sekunden lang ununterbrochen,
-verengt die Schicht das Parallelitätslimit — FQ-CoDel auf Anwendungsebene.
+Der Stempel ist ein Millisekunden-Zeitstempel, der erfasst wird, wenn die
+Verbindung mit dem Lesen der Anfrage beginnt. `CoDelLayer`
+(`core.net.weft.backpressure`) liest `x-weft-submitted-at` und berechnet
+`now - stamp` als Verweilzeit (Sojourn Time) der Anfrage. Überschreitet die
+über ein gleitendes Fenster von `interval_ms` (Standard `100` ms) beobachtete
+minimale Verweilzeit den Zielwert `target_ms` (Standard `5` ms), wechselt
+CoDel in den Dropping-Modus und weist überschüssige Anfragen mit
+`WeftError.Overloaded` ab.
 
-Der Stempel ist auch für das Tracing nützlich: Die Dauer von Accept bis
-Handler-Start liefert die Warteschlangentiefe, ohne jede Schicht dazwischen
+Der Stempel ist auch für das Tracing nützlich: Die Dauer von Accept bis zum
+Handler-Start liefert die Warteschlangentiefe, ohne Zwischenschichten
 instrumentieren zu müssen.
 
 ## Chunked Transfer Encoding {#chunked-transfer-encoding}
@@ -205,18 +210,11 @@ oder lesende Verbindung den Abbruch beim nächsten Poll oder innerhalb von
 `write_frame`-Aufruf die Übertragung seiner Antwort abschließt, sofern der
 Transport nicht fehlschlägt oder halb geschlossen ist.
 
-## Status {#status}
+## Bekannte Einschränkungen {#known-limitations}
 
-- **Implementierung**: Keep-Alive, Chunked-Eingabedekodierung,
-  Header-/Body-/Idle-Fristen, Drain-bewusste Close-Aushandlung,
-  408-/413-/400-/500-Antworten, optionale `BufferPool`- und
-  `ArenaPool`-Anbindung sowie Abbruchprüfung pro Lesevorgang.
-- **Konformität**: abgedeckt durch die Suiten `hello_world`,
-  `slow_loris_pool_exhaustion` und `graceful_shutdown`.
-- **Einschränkungen**: Chunked-Antwortausgabe (serverseitiges Streaming),
-  HTTP/1.1-Pipelining (mehrere Anfragen gleichzeitig auf einer einzelnen
-  Verbindung) sowie HTTP-Upgrade-Sideband-Behandlung (WebSocket-Upgrade wird
-  von einem separaten `WsRunner` behandelt).
+- Serverseitige Antworten verwenden Framing mit fester `Content-Length`; Chunked-Antwort-Streaming ist in `serve_http1` nicht implementiert.
+- HTTP/1.1-Request-Pipelining (mehrere gleichzeitig offene Anfragen auf einem einzelnen TCP-Stream) wird nicht unterstützt.
+- HTTP-Protokoll-Upgrades (wie WebSocket) werden separat von `WsServer` behandelt und nicht direkt innerhalb von `serve_http1` hochgestuft.
 
 ## Verwandte Dokumentation {#related-documentation}
 

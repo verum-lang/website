@@ -1,222 +1,198 @@
 ---
 sidebar_position: 1
 title: "security — 概要"
-description: "Verum のセキュリティプリミティブ — 暗号技術、実行時分類タグ、リージョン、ケイパビリティ、アイデンティティ、シークレット。統一された産業標準ライブラリ。"
+description: "Verum のセキュリティプリミティブ — 暗号技術、PKI、サプライチェーン検証、実行時分類タグ、リージョン、権限ゲーティング、ワークロードアイデンティティ、およびシークレット。"
+status: partial
+status_detail: "Ring 1.5（aead、cipher、ecc、kdf.hkdf、kdf.pbkdf2）、Ring 5（ドメインセキュリティ）、および Ring 5.5（統合クライアント）にまたがります。sig/rsa は部分的な両 Tier カバレッジを持ち、labels と jwt は regression-only であり、残りの暗号、PKI、サプライチェーン、およびクライアントサブツリーは適合性インベントリ上では未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "c90a33ee16833964"
+canonicalSha256: "b2214e02ecbc98c3"
 slug: "/ja/docs/stdlib/security/overview"
 ---
 
 # `core.security` — 概要 {#core-security-overview}
 
-`core.security` サブツリーは、Verum の統合セキュリティレイヤーです。実行時分類タグと明示的なフロー比較が含まれており、それらの比較をどのように適用するかはアプリケーション側が決定します。並列の暗号スタックも、場当たり的な FFI ラッパーも存在しません。TLS、QUIC、SPIFFE、gRPC トークン、およびアプリケーションレベルの AEAD トークンの下位にあるレイヤーは**同一のコード**です。
+**Ring 1.5（`byte-primitive`） / Ring 5（`domain`） / Ring 5.5（`integration-client`） — 統合された純粋 Verum セキュリティライブラリ**
+
+`core.security` サブツリーは Verum の統合セキュリティレイヤーです。並列の暗号スタックや C FFI シムは存在せず、TLS 1.3、QUIC、SPIFFE、WebAuthn、Sigstore、TUF、およびアプリケーションレベルのトークンはすべて同一の純粋 Verum 実装の上に構築されています。
+
+信頼ポリシーへの依存を持たないバイトレベルのプリミティブは、このサブツリーの下位の Ring 1.5（`core.hash`、`core.mac`、`core.random`、`core.subtle`）に配置されています。一方、`core.security` 内の純粋な暗号アルゴリズム（`cipher`、`aead`、`ecc`、`kdf.hkdf`、`kdf.pbkdf2`）も同様に Ring 1.5 に配置されているため、`core.net` や `core.cog` は上向きの依存関係なしにそれらを利用できます。ネットワーククライアント（`spiffe.workload_api`、`x509.{crl_client, ocsp_client, verifier}`、`sigstore`、`tuf`、`oidc`、`transparency_log`、`secrets`）は `core.net` の上位の Ring 5.5 に位置します。
 
 ## 設計原則 {#design-principles}
 
 ### 1. 単一の水平レイヤー、重複ゼロ {#1-single-horizontal-layer-zero-duplication}
 
-指針となるアーキテクチャ上の決定は次のとおりです。暗号プリミティブは `core.security` に一箇所だけ配置され、すべてのプロトコルによって利用されます。QUIC パケットで AEAD が必要なとき、それは TLS 1.3 のレコードレイヤーが使用するのと同じ `aead.chacha20_poly1305` を呼び出し、アプリケーション自身が Cookie を封印するために使用できるのと同じものを利用します。
+暗号プリミティブは 1 箇所にのみ存在し、プロトコルとユーザーコード全体で共有されます。QUIC がパケットを封印するとき、TLS 1.3 やアプリケーショントークン暗号化で使用されるのと同じ `core.security.aead.chacha20_poly1305` を呼び出します。
 
-「この 1 つのユースケースのためだけに」別の暗号ライブラリをラップしたくなった場合、それはバグです。Issue を起票してください。
+### 2. 固定長の鍵とナンス {#2-fixed-size-keys-and-nonces}
 
-### 2. 篩型付きの鍵とナンス {#2-refinement-typed-keys-and-nonces}
-
-すべての鍵型とナンス型は固定長バイト配列です。`AesKey128` は `[Byte; 16]`、`AesKey256` は `[Byte; 32]`、`ChaChaKey` は `[Byte; 32]` であり、すべての AEAD ナンスは `[Byte; 12]`（RFC 8446 / RFC 9001 規約）です。サイズの誤った鍵やナンスは実行時条件ではなく**型エラー**となります。他のエコシステムで暗号 API を悩ませてきたナンス再利用バグを構造的に書きにくくしています。
+鍵型とナンス型は固定長バイト配列です：`AesKey128` は `[Byte; 16]`、`AesKey256` は `[Byte; 32]`、`ChaChaKey` は `[Byte; 32]`、AEAD ナンスは `[Byte; 12]` です。サイズの誤った鍵やナンスは、実行時に暗黙的に切り詰められたりパニックしたりするのではなく、型チェック時に失敗します。
 
 ### 3. 構造による定数時間実行 {#3-constant-time-by-construction-with-hardware-accel-for-perf}
 
-このレイヤーのすべてのプリミティブは純粋 Verum で実装されており、アルゴリズムレベルで定数時間実行となるよう設計されています。
+このレイヤーのプリミティブは純粋 Verum で実装されており、秘密に依存するタイミングリークを回避するようソースレベルで構造化されています：
 
-- 秘密データに依存するデータ依存分岐を行わない。
-- 秘密バイトでインデックス付けされたメモリアクセスを行わない（S-box ルックアップを使用する AES を除く — [`cipher`](/ja/docs/stdlib/security/cipher#side-channels) を参照）。
-- 固定回数の反復。
-- [`core.subtle.constant_time.constant_time_eq`](/ja/docs/stdlib/subtle) による定数時間比較。
+- 秘密に依存する制御フロー分岐を行わないこと；
+- 秘密をインデックスとするメモリアクセスを行わないこと（ただし AES の S-box テーブル参照は例外 — [`cipher`](/ja/docs/stdlib/security/cipher#side-channels) を参照）；
+- 固定された反復境界；
+- [`core.subtle.constant_time.constant_time_eq`](/ja/docs/stdlib/subtle) を介したタイミング安全な比較。
 
-すべての暗号アルゴリズムは、外部 C ライブラリや別個のハードウェアアクセラレーション用シムを使用せず、VBC およびネイティブ LLVM ローワリングを通じて直接コンパイルされます。
+すべての暗号アルゴリズムは、外部の C ライブラリや独立したハードウェアアクセラレーションシムを介さず、VBC およびネイティブ LLVM ローワリングを通じて直接コンパイルされます。コンパイラによって自動的に強制される定数時間コード生成検証はまだ有効になっていません。[`core.subtle`](/ja/docs/stdlib/subtle) を参照してください。
 
-### 4. 本番環境優先、標準準拠 {#4-production-first-standards-aligned}
+### 4. 標準準拠 {#4-standards-aligned}
 
-アルゴリズム標準が期待される動作とテストベクターを定義します。Verum でそれらのベクターに一致させるには、特定の API とバックエンドが正常に実行される必要があります。既知の制限事項については[ランタイムステータス](#runtime-status)を参照してください。
+実装は公開された標準仕様および既知回答テストベクトルに従っています（インタプリタおよび AOT Tier におけるアルゴリズムごとの実行ステータスは [実行時ステータス](#runtime-status) にまとめています）：
 
-- FIPS 180-4（SHA-2 ファミリー）
-- FIPS 197（AES）
-- NIST SP 800-38D（AES-GCM）
-- NIST FIPS 203 / 204 / 205（ML-KEM / ML-DSA / SLH-DSA 耐量子暗号）
-- RFC 2104（HMAC）、4231（HMAC テストベクター）
-- RFC 5869（HKDF）
-- RFC 7748（Curve25519 / X25519）
-- RFC 8032（Ed25519）
-- RFC 8439（ChaCha20-Poly1305）
-- RFC 8446（TLS 1.3）、9001（QUIC）、9113（HTTP/2）
-- RFC 9381（ECVRF — 検証可能ランダム関数）
-- IETF draft-irtf-cfrg-bls-signature（BLS12-381 署名 + しきい値集約）
-- IETF draft-irtf-cfrg-pairing-friendly-curves（BLS12-381 パラメータ固定）
-- BLAKE3 仕様（O'Connor / Aumasson / Neves / Wilcox-O'Hearn 2020）
-- Halo2 仕様（Zcash Foundation、Bowe / Grigg / Hopwood 2019 に基づく）
-- Ben-Sasson et al. STARK + FRI（2018）
+- FIPS 180-4（SHA-2）、FIPS 202（SHA-3 / SHAKE）、FIPS 197（AES）、SP 800-38D（AES-GCM）
+- FIPS 203（ML-KEM）、FIPS 204（ML-DSA）、FIPS 205（SLH-DSA / SPHINCS+）
+- RFC 2104 / 4231（HMAC）、RFC 5869（HKDF）、RFC 8018（PBKDF2）、RFC 9106（Argon2id）
+- RFC 7748（X25519）、RFC 8032（Ed25519）、FIPS 186-4（P-256）、RFC 8017（RSA PKCS#1 v1.5 / PSS / OAEP）
+- RFC 8439（ChaCha20-Poly1305）、RFC 9180（HPKE）、RFC 9381（ECVRF）
+- RFC 5280（X.509）、RFC 7515 / 7519（JWS / JWT）、RFC 9052（COSE）、RFC 4226 / 6238（HOTP / TOTP）
+- RFC 6962 / 9162（証明書 / 透明性ログ）、TUF、SLSA / in-toto / DSSE、Sigstore、WebAuthn / FIDO2、OIDC
+- IETF draft-irtf-cfrg-bls-signature（BLS12-381）、Halo2 + KZG10、STARK + FRI
 
 ## モジュールマップ {#module-map}
 
-以下のツリーは `core/security/` と正確に対応しており、各ファイル名は専用のドキュメントページにリンクされています。
-
-```
-# ダイジェスト、MAC、エントロピー、定数時間プリミティブはここにはありません。
-# これらはバイト列に対する計算であり、`core` のみに依存し、ブルームフィルタが
-# 暗号スタックに依存せずにハッシュを取得できるよう、このモジュールより下位に配置されています。
-#
-#   core/hash/    — チェックサム / 高速 / 暗号学的 / レガシー (参照: stdlib/hash)
-#   core/mac/     — HMAC, Poly1305                         (参照: stdlib/mac)
-#   core/random/  — セキュア vs 決定論的                   (参照: stdlib/random)
-#   core/subtle/  — 定数時間比較、ゼロ化                   (参照: stdlib/subtle)
-#
-# 以下に残るのは、真に信頼について推論するものです。
+```text
+# core.security の下位にある Ring 1.5 バイトプリミティブ:
+#   core/hash/    — checksum / fast / crypto / legacy   (stdlib/hash)
+#   core/mac/     — HMAC-SHA-{1,256,384,512}, Poly1305  (stdlib/mac)
+#   core/random/  — secure CSPRNG vs deterministic PRNG (stdlib/random)
+#   core/subtle/  — constant-time compare, zeroization  (stdlib/subtle)
 
 core/security/
 ├── kdf/
-│   └── hkdf.vr         — HKDF-{SHA-256, SHA-384, SHA-512}
+│   ├── hkdf.vr             — HKDF-SHA-{256, 384, 512} (Ring 1.5)
+│   ├── pbkdf2.vr           — PBKDF2-HMAC-SHA-{256, 384, 512} (Ring 1.5)
+│   └── argon2.vr           — Argon2id + BLAKE2b (RFC 9106, Ring 5)
 ├── cipher/
-│   ├── aes.vr          — AES-128 / AES-256 ブロック暗号
-│   └── chacha20.vr     — ChaCha20 ストリーム暗号
+│   ├── aes.vr              — AES-128 / AES-256 ブロック暗号 (Ring 1.5)
+│   └── chacha20.vr         — ChaCha20 ストリーム暗号 (Ring 1.5)
 ├── aead/
-│   ├── aes_gcm.vr      — AES-128-GCM / AES-256-GCM AEAD
-│   └── chacha20_poly1305.vr — ChaCha20-Poly1305 AEAD
+│   ├── aes_gcm.vr          — AES-128-GCM / AES-256-GCM (Ring 1.5)
+│   └── chacha20_poly1305.vr — ChaCha20-Poly1305 (Ring 1.5)
 ├── ecc/
-│   ├── ed25519.vr      — Ed25519 署名 (RFC 8032)
-│   ├── p256.vr         — NIST P-256 (FIPS 186-4)
-│   ├── x25519.vr       — Curve25519 ECDH (RFC 7748)
-│   ├── vrf.vr          — ECVRF-EDWARDS25519-SHA512-TAI (RFC 9381)
-│   └── bls12_381.vr    — BLS12-381 ペアリング曲線、しきい値 + 集約署名
+│   ├── ed25519.vr          — Ed25519 署名 (RFC 8032, Ring 1.5)
+│   ├── p256.vr             — NIST P-256 ECDSA + ECDH (Ring 1.5)
+│   ├── x25519.vr           — Curve25519 ECDH (RFC 7748, Ring 1.5)
+│   ├── vrf.vr              — ECVRF-EDWARDS25519-SHA512-TAI (RFC 9381, Ring 1.5)
+│   └── bls12_381.vr        — BLS12-381 ペアリング、集約・しきい値署名 (Ring 1.5)
+├── sig/
+│   └── rsa.vr              — RSASSA-PKCS1-v1_5 および RSA-PSS 検証 (Ring 5)
+├── encrypt/
+│   └── rsa_oaep.vr         — RSA-OAEP 公開鍵暗号化 (Ring 5)
 ├── pq/
-│   ├── ml_kem.vr       — ML-KEM-512/768/1024 (FIPS 203)
-│   ├── ml_dsa.vr       — ML-DSA (FIPS 204)
-│   └── sphincs_plus.vr — SLH-DSA / SPHINCS+ (FIPS 205) — 12 パラメータセット
+│   ├── ml_kem.vr           — ML-KEM-512/768/1024 (FIPS 203, Ring 5)
+│   ├── ml_dsa.vr           — ML-DSA-44/65/87 (FIPS 204, Ring 5)
+│   └── sphincs_plus.vr     — SLH-DSA / SPHINCS+ (FIPS 205, Ring 5)
 ├── zk/
-│   ├── halo2/          — Halo2 + KZG10 (BLS12-381 上の Plonk スタイル)
-│   │   ├── circuit.vr  —   回路 DSL (Column / Selector / Gate / Lookup)
-│   │   ├── srs.vr      —   汎用 SRS + セレモニー
-│   │   ├── prover.vr   —   precompute + prove + prove_with_aux
-│   │   └── verifier.vr —   verify + verify_batch
-│   └── stark/          — STARK + FRI (PQ 安全、透過的セットアップ)
-│       ├── air.vr      —   AIR DSL (Expr / TransitionConstraint / BoundaryConstraint)
-│       ├── prover.vr   —   prove
-│       └── verifier.vr —   AirVk + verify + verify_batch
+│   ├── halo2/              — BLS12-381 上の Halo2 + KZG10 (circuit, srs, prover, verifier, engine)
+│   └── stark/              — STARK + FRI 透過的証明 (air, prover, verifier, engine)
+├── x509/                   — X.509 DER 証明書、拡張、チェーン／パス検証、
+│                             トラストストア、SPKI、SCT、CRL/OCSP クライアント＆検証器 (Ring 5 / 5.5)
+├── jwt.vr                  — JSON Web Tokens (RFC 7519 / 7515)
+├── cose.vr                 — CBOR Object Signing and Encryption (RFC 9052)
+├── otp.vr                  — HOTP (RFC 4226) および TOTP (RFC 6238)
+├── password_hash.vr        — PHC モジュラー形式 (PBKDF2-HMAC-SHA256 + Argon2id)
+├── token.vr                — 暗号論的ランダムトークン (URL-safe, hex, numeric)
+├── hpke/                   — Hybrid Public Key Encryption (RFC 9180)
+├── merkle.vr               — RFC 6962 バイナリマークル木と包含証明
+├── transparency_log.vr     — 追記専用透明性ログ、チェックポイント、一貫性証明 (Ring 5.5)
+├── provenance.vr           — DSSE エンベロープ、in-toto ステートメント、SLSA Build L3 アテステーション
+├── tuf/                    — The Update Framework (クライアント、リポジトリ、ロール検証; Ring 5.5)
+├── sigstore/               — キーレス署名検証 (Fulcio, Rekor, チェックポイント; Ring 5.5)
+├── webauthn/               — FIDO2 / WebAuthn 登録＆認証セレモニー
+├── oidc.vr                 — OpenID Connect ディスカバリ、JWKS キャッシュ、トークン検証 (Ring 5.5)
 ├── spiffe/
-│   ├── id.vr           — SPIFFE URI パース
-│   ├── svid.vr         — X.509-SVID + JWT-SVID 型
-│   └── workload_api.vr — SPIRE クライアント
+│   ├── id.vr               — SPIFFE URI パース (Ring 5)
+│   ├── svid.vr             — X.509-SVID および JWT-SVID 型 (Ring 5)
+│   └── workload_api.vr     — SPIRE Workload API クライアント (Ring 5.5)
 ├── secrets/
-│   ├── core_protocol.vr — シークレットバックエンド抽象化
-│   ├── aws.vr          — AWS Secrets Manager
-│   ├── gcp.vr          — GCP Secret Manager
-│   └── vault.vr        — HashiCorp Vault
-├── labels.vr           — 実行時分類タグ
-└── regions.vr          — リージョンベースの分離
+│   ├── core_protocol.vr    — SecretStore プロトコル (Ring 5.5)
+│   ├── aws.vr              — AWS Secrets Manager クライアント (Ring 5.5)
+│   ├── gcp.vr              — GCP Secret Manager クライアント (Ring 5.5)
+│   └── vault.vr            — HashiCorp Vault KV v2 クライアント (Ring 5.5)
+├── aws_credentials.vr      — 共有 AWS IAM / STS 認証情報マテリアル (Ring 5)
+├── permission.vr           — 実行時権限ルーターゲーティング (`PermissionScope`, `check_permission`)
+├── labels.vr               — 実行時分類タグ (`Label`, `Labeled<T>`, `flows_to`, `join`)
+└── regions.vr              — Tofte-Talpin リージョン計算モデル
 ```
+
+アンブレラ `core.security` は `Sha256`、`Sha1`、`Blake3`、`blake3`、`blake3_keyed`、`blake3_derive_key`、`HmacSha256`、`hmac_sha256`、`hkdf_extract_sha256`、`hkdf_expand_sha256`、`hkdf_sha256`、`HkdfError`、`constant_time_eq`、および `constant_time_compare` を再エクスポートしています。
 
 ## ドキュメントマップ {#documentation-map}
 
 ### 暗号プリミティブ {#cryptographic-primitives}
 
-- [**`kdf`**](/ja/docs/stdlib/security/kdf) — HKDF（Extract/Expand）
-- [**`cipher`**](/ja/docs/stdlib/security/cipher) — AES、ChaCha20
-- [**`aead`**](/ja/docs/stdlib/security/aead) — AES-GCM、ChaCha20-Poly1305
-- [**`ecc`**](/ja/docs/stdlib/security/ecc) — Ed25519、P-256、X25519、ECVRF（RFC 9381）、BLS12-381（ペアリング + しきい値署名）
-- [**`pq`**](/ja/docs/stdlib/security/pq) — ML-KEM、ML-DSA、SPHINCS+ 耐量子暗号
-- [**`zk`**](/ja/docs/stdlib/security/zk) — Halo2 + KZG10（BLS12-381）および STARK + FRI（PQ 安全）
+- [**`kdf`**](/ja/docs/stdlib/security/kdf) — HKDF、PBKDF2-HMAC、および Argon2id
+- [**`cipher`**](/ja/docs/stdlib/security/cipher) — AES-128 / AES-256 および ChaCha20
+- [**`aead`**](/ja/docs/stdlib/security/aead) — AES-GCM および ChaCha20-Poly1305
+- [**`ecc`**](/ja/docs/stdlib/security/ecc) — Ed25519、NIST P-256、X25519、ECVRF、および BLS12-381
+- [**`pq`**](/ja/docs/stdlib/security/pq) — ML-KEM、ML-DSA、および SLH-DSA（SPHINCS+）
+- [**`zk`**](/ja/docs/stdlib/security/zk) — Halo2 + KZG10 および STARK + FRI
 
-### このモジュールより下位 — セキュリティポリシーではなくバイトプリミティブ {#below-this-module-byte-primitives-not-security-policy}
+### 認証、トークン、および高水準プリミティブ {#authentication-tokens-and-higher-level-primitives}
 
-- [**`core.hash`**](/ja/docs/stdlib/hash) — 保証ごとに分類されたダイジェスト：チェックサム / 高速 / 暗号学的 / レガシー
-- [**`core.mac`**](/ja/docs/stdlib/mac) — HMAC-SHA ファミリー + Poly1305
-- [**`core.random`**](/ja/docs/stdlib/random) — セキュア（CSPRNG）vs 決定論的（再現可能）
-- [**`core.subtle`**](/ja/docs/stdlib/subtle) — 定数時間比較、ゼロ化
+- [**`auth-primitives`**](/ja/docs/stdlib/security/auth-primitives) — JWT、COSE、HOTP/TOTP、`token`、PHC `password_hash`（PBKDF2 + Argon2id）、HPKE、およびマークル証明
 
-### アイデンティティ、シークレット、ポリシー {#identity-secrets-policy}
+### このモジュールの下位 — バイトプリミティブ {#below-this-module-byte-primitives}
 
-- [**`spiffe`**](/ja/docs/stdlib/security/spiffe) — ワークロードアイデンティティ（SPIFFE/SPIRE）
-- [**`secrets`**](/ja/docs/stdlib/security/secrets) — クラウド / Vault シークレットバックエンド
-- [**`labels`**](/ja/docs/stdlib/security/labels) — 実行時タグとフロー比較
-- [**`regions`**](/ja/docs/stdlib/security/regions) — リージョンベースの分離
-- [**`capabilities`**](/ja/docs/stdlib/security/capabilities) — ケイパビリティ制限とアノテーションの制限事項
+- [**`core.hash`**](/ja/docs/stdlib/hash) — 保証レベル別に分類されたダイジェスト：checksum / fast / crypto / legacy
+- [**`core.mac`**](/ja/docs/stdlib/mac) — HMAC-SHA-{1, 256, 384, 512} および Poly1305
+- [**`core.random`**](/ja/docs/stdlib/random) — 安全な CSPRNG と決定論的 PRNG
+- [**`core.subtle`**](/ja/docs/stdlib/subtle) — 定数時間比較と volatile ゼロ消去
 
-## TLS 1.3 / QUIC 暗号スイートの網羅範囲 {#tls-1-3-quic-cipher-suite-coverage}
+### アイデンティティ、シークレット、およびポリシー {#identity-secrets-and-policy}
 
-このマトリクスは「単一の水平レイヤー」という主張の具体的な根拠です。QUIC がネゴシエートするすべての TLS 1.3 暗号スイートは、このサブツリー内のモジュールのみで実装可能です。
+- [**`spiffe`**](/ja/docs/stdlib/security/spiffe) — ワークロードアイデンティティ（SPIFFE / SPIRE）
+- [**`secrets`**](/ja/docs/stdlib/security/secrets) — AWS、GCP、および Vault シークレットバックエンド
+- [**`capabilities`**](/ja/docs/stdlib/security/capabilities) — `core.security.permission`、値レベルケイパビリティ、およびコンパイラアノテーション境界
+- [**`labels`**](/ja/docs/stdlib/security/labels) — 実行時分類タグとフロー比較
+- [**`regions`**](/ja/docs/stdlib/security/regions) — Tofte-Talpin リージョン計算モデル
 
-| 暗号スイート | ハッシュ | KDF | AEAD | KEX |
-|--------------|------|-----|------|-----|
-| `TLS_AES_128_GCM_SHA256` | [`sha256`](/ja/docs/stdlib/hash) | [`hkdf_sha256`](/ja/docs/stdlib/security/kdf) | [`aes_gcm-128`](/ja/docs/stdlib/security/aead) | [`x25519`](/ja/docs/stdlib/security/ecc) |
-| `TLS_AES_256_GCM_SHA384` | [`sha384`](/ja/docs/stdlib/hash) | [`hkdf_sha384`](/ja/docs/stdlib/security/kdf) | [`aes_gcm-256`](/ja/docs/stdlib/security/aead) | [`x25519`](/ja/docs/stdlib/security/ecc) |
+## TLS 1.3 / QUIC 暗号スイートのカバー範囲 {#tls-1-3-quic-cipher-suite-coverage}
+
+QUIC によってネゴシエートされるすべての TLS 1.3 暗号スイートは、Ring 1.5 プリミティブから直接構成されます：
+
+| 暗号スイート | ハッシュ | KDF | AEAD | 鍵交換 |
+|---|---|---|---|---|
+| `TLS_AES_128_GCM_SHA256` | [`sha256`](/ja/docs/stdlib/hash) | [`hkdf_sha256`](/ja/docs/stdlib/security/kdf) | [`aes_gcm` (128)](/ja/docs/stdlib/security/aead) | [`x25519`](/ja/docs/stdlib/security/ecc) |
+| `TLS_AES_256_GCM_SHA384` | [`sha384`](/ja/docs/stdlib/hash) | [`hkdf_sha384`](/ja/docs/stdlib/security/kdf) | [`aes_gcm` (256)](/ja/docs/stdlib/security/aead) | [`x25519`](/ja/docs/stdlib/security/ecc) |
 | `TLS_CHACHA20_POLY1305_SHA256` | [`sha256`](/ja/docs/stdlib/hash) | [`hkdf_sha256`](/ja/docs/stdlib/security/kdf) | [`chacha20_poly1305`](/ja/docs/stdlib/security/aead) | [`x25519`](/ja/docs/stdlib/security/ecc) |
-| `X25519MLKEM768`（PQ ハイブリッド） | — | — | — | [`x25519`](/ja/docs/stdlib/security/ecc) + [`ml_kem-768`](/ja/docs/stdlib/security/pq) |
+| `X25519MLKEM768`（PQ ハイブリッド） | — | — | — | [`x25519`](/ja/docs/stdlib/security/ecc) + [`ml_kem` (768)](/ja/docs/stdlib/security/pq) |
 
-:::caution{title="このマトリクスが主張すること、しないこと"}
+## 脅威モデルと境界 {#threat-model-and-boundaries}
 
-`X25519`、`ML-KEM`、`ML-DSA`、`SLH-DSA`、`BLS12-381`、`Halo2`、および `STARK` は、外部の C シムや未登録組み込み関数を使わず純粋な Verum で実装されています。エンドツーエンドのプロトコル適合性については、依然としてアルゴリズムおよび実行ティアごとの個別検証が必要です。プリミティブごとのティア状況は以下の表を参照してください。
+- **エンドポイントの侵害。** プロセス内暗号は、侵害されたホストやプロセスメモリダンプに対する防御にはなりません。ルート鍵は [`secrets`](/ja/docs/stdlib/security/secrets) を介して外部の KMS/HSM バックエンドに保管してください。
+- **物理的サイドチャネル。** 電力、電磁波、およびフォールトインジェクション攻撃はソフトウェアの適用範囲外です。
+- **ワンタイム鍵とナンス。** Poly1305 鍵や AEAD の `(key, nonce)` ペアを決して再利用しないでください。
+- **エントロピー源。** 暗号論的乱数は必ず [`core.random.secure`](/ja/docs/stdlib/random) から取得し、`core.random.deterministic` は決して使用しないでください。
 
-:::
+## 実行時ステータス {#runtime-status}
 
-## 脅威モデルとこのレイヤーがカバーしない範囲 {#threat-model-and-what-the-layer-does-not-cover}
-
-- **エンドポイントの侵害。** プロセスが侵害された場合、このライブラリが鍵の盗難を防ぐことはできません。価値の高い鍵にはハードウェア支援のキーストア（プラットフォーム KMS、[`secrets`](/ja/docs/stdlib/security/secrets) 経由の HSM）を使用してください。
-
-- **物理的サイドチャネル。** 電力解析、電磁波放射、音響攻撃は対象外です。これらに対する耐性が必要な場合は、TEE（Intel SGX / TDX、AMD SEV-SNP、ARM CCA）内でシークレットを実行してください。このライブラリの定数時間規律は、*タイミング*サイドチャネルのみから保護します。
-
-- **暗号解読による破綻。** プリミティブが破られた場合、ライブラリの緩和策は、コンパイル時の非推奨警告を出力して移行パスを提供することです。パブリック設定を持つ下流プロトコル（TLS 1.3 暗号スイートネゴシエーション）は、破られたプリミティブをデフォルトから削除しつつ、明示的なオプトインフラグの下では利用可能なままにします。
-
-- **ワンタイム鍵の誤用。** Poly1305 の安全性は MAC 鍵が**厳密に 1 回だけ**使用されることに依存します。[`aead`](/ja/docs/stdlib/security/aead) 構成は、メッセージごとに ChaCha20 から新しい Poly1305 鍵を導出します。独自のスキームを構築する場合も同じパターンに従ってください。
-
-- **弱い RNG。** このライブラリのすべての乱数は、プラットフォームの CSPRNG（`getrandom(2)`、`arc4random_buf`、`BCryptGenRandom`）から取得されます。監査済みの CSPRNG に由来するものでない限り、独自の「ランダム」バイト列を提供しないでください。
-
-## 他の Verum ドキュメントとの関係 {#relationship-to-other-verum-docs}
-
-- **[guides/security](/ja/docs/guides/security)** — 実践者向けの高レベルガイド：Verum が構造的に防ぐことと、プログラマーの規律を必要とすること。
-- **[language/cbgr](/ja/docs/language/cbgr)** — メモリ安全性。
-- **[verification/contracts](/ja/docs/verification/contracts)** — 暗号関数に対する形式的契約（定数時間篩型およびナンス非再利用不変条件）。
-- **[stdlib/net](/ja/docs/stdlib/net)** — TLS 1.3 レコードレイヤー、QUIC、HTTP/3 はすべてここのプリミティブを利用します。
-
-## ランタイムステータス {#runtime-status}
-
-| プリミティブ | ステータス | 備考 |
+| プリミティブ | ステータス | 注記 |
 |---|---|---|
-| SHA-256, SHA-384, SHA-512 | 部分的 | 純粋 Verum 実装。`Sha256.digest` はインタプリタ上で FIPS 180-4 テストベクターに一致します。ネイティブ AOT でのダイジェスト実行には固定長配列表現の制限が残っており、アルゴリズムごとの個別検証が必要です。[`core.hash`](/ja/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests) を参照してください。 |
-| SHA-3 / SHAKE | 純粋 Verum | SHA3-256/384/512 および SHAKE128/256 をサポートする純粋 Verum Keccak-f[1600] スポンジ（ML-KEM、ML-DSA、SLH-DSA と共有）。 |
-| SHA-1（レガシー） | インタープリター | 純粋 Verum。インタプリタ上で既知回答ベクター（`abc` → `a9993e36…`）に一致します。ネイティブ AOT 実行は固定長バイト配列フィールドのローワリングによる制限を受けます。 |
-| BLAKE3 | インタープリター | 純粋 Verum。インタプリタ上で既知回答ベクター（`abc` → `6437b3ac…`）に一致します。ネイティブ AOT 実行は固定長バイト配列フィールドのローワリングによる制限を受けます。 |
-| HMAC-SHA-{256,384,512} | 部分的 | 純粋 Verum。`hmac_sha256` はインタプリタ上で RFC 4231 テストベクターを通過します。ネイティブ AOT 実行は個別検証が必要です。[HMAC](/ja/docs/stdlib/mac#hmac) を参照してください。 |
-| HKDF-SHA-{256,384,512} | 部分的 | 純粋 Verum。`hkdf_sha256` はインタプリタ上でエンドツーエンド実行できます。ネイティブ AOT 実行は個別検証が必要です。[HKDF](/ja/docs/stdlib/security/kdf) を参照してください。 |
-| AES-128（ブロック暗号） | 両ティア | Tier 0 および Tier 1 AOT の両方で FIPS-197 C.1 ベクターに対して検証済みの純粋 Verum リファレンス実装（鍵 `2b7e151628aed2a6abf7158809cf4f3c`、平文 `3243f6a8885a308d313198a2e0370734`、暗号文 `3925841d02dc09fbdc118597196a0b32`）。 |
-| AES-256（ブロック暗号） | 両ティア | Tier 0 および Tier 1 AOT の両方で FIPS-197 C.3 ベクターに対して検証済みの純粋 Verum 実装（鍵 `000102…1f`、平文 `00112233445566778899aabbccddeeff`、暗号文 `8ea2b7ca516745bfeafc49904b496089`）。 |
-| AES-GCM | インタープリター | TLS/QUIC で使用される 12 バイト IV パスはインタプリタ上で通過します。ネイティブ AOT は、パックされたバイト配列フィールド参照経由で GHASH サブキーを読み取る際に `gcm_encrypt_common` 内でフォールトします。 |
-| ChaCha20 | インタープリター | インタプリタ上で検証済みの純粋 Verum RFC 8439 暗号。ネイティブ AOT は、返されたパック済み `[Byte; 64]` ブロックのインデックス参照でフォールトします。 |
-| Poly1305 | インタープリター | インタプリタ上で検証済みの 5 × 26 ビットリム実装。ネイティブ AOT は、`Poly1305.update` 内でパック済み `[Byte; N]` バッファフィールドを読み取る際にフォールトします。 |
-| ChaCha20-Poly1305 AEAD | インタープリター | インタプリタ上で検証済みの純粋 Verum RFC 8439 AEAD。ネイティブ AOT は上記の ChaCha20 および Poly1305 のパック配列ローワリング制限を共有しています。 |
-| X25519 | インタープリター | 公開鍵導出および鍵共有は、ソースおよびシリアライズされたバイトコードから RFC 7748 ベクターを再現します。ネイティブスカラー演算はモンゴメリラダーを実装しています。パブリックメソッドのネイティブビルドは固定長配列のローワリング制限に達する場合があります。 |
-| ML-KEM | 純粋 Verum | FIPS 203 ML-KEM-512 / 768 / 1024。SHA-3 / SHAKE 上で NTT 演算および暗黙的拒否カプセル化解除を備えた純粋 Verum 実装（`core/security/pq/ml_kem.vr`）。 |
-| ML-DSA | 純粋 Verum | FIPS 204 ML-DSA-44 / 65 / 87。ヘッジ付き署名および検証を備えた純粋 Verum 実装（`core/security/pq/ml_dsa.vr`）。 |
-| SLH-DSA (SPHINCS+) | 純粋 Verum | FIPS 205 全 12 パラメータセット（SHA-2 および SHAKE、`s`/`f`）。反復 treehash を用いた純粋 Verum 実装（`core/security/pq/sphincs_plus.vr`）。 |
-| BLS12-381 | 純粋 Verum | 32 ビットリム CIOS モンゴメリ算術、タワー `F_{p^2} -> F_{p^6} -> F_{p^12}`、点解凍、最適 Ate ペアリング、マルチペアリング、双線形性、RFC 9380 SSWU hash-to-curve、IETF draft-05 署名、集約、およびしきい値 Shamir 結合（`core/security/ecc/bls12_381.vr`）。ドキュメント化された OS ABI の外側で libc を使用せず、Tier 1 AOT および Tier 0 でネイティブに実行されます。 |
-| Halo2 + KZG10 & STARK + FRI | 純粋 Verum | BLS12-381 上の純粋 Verum Plonkish + KZG10 エンジン（`core/security/zk/halo2/engine.vr`）および Goldilocks / BabyBear / Mersenne31 / カスタム体上の STARK + FRI エンジン（`core/security/zk/stark/engine.vr`）。 |
-| Ed25519 | 純粋 Verum | `core/security/ecc/ed25519.vr` における RFC 8032 署名（ECVRF と共有）。 |
-| P-256（ECDSA + ECDHE） | 純粋 Verum | `core/security/ecc/p256.vr` における FIPS 186-4 NIST P-256 曲線演算、ECDH、および ECDSA。 |
-| RSA（PKCS#1 v1.5 / PSS / OAEP） | 純粋 Verum | 純粋 Verum による検証（`core/security/sig/rsa.vr`）および OAEP 暗号化（`core/security/encrypt/rsa_oaep.vr`）。 |
-| AES-GCM-SIV | 部分的 | ナンス誤用耐性 AEAD。 |
+| SHA-256、SHA-384、SHA-512 | Partial | 純粋 Verum；`Sha256.digest` はインタプリタ下で FIPS 180-4 ベクトルに一致。ネイティブ AOT 実行には固定配列表現の制限があり、アルゴリズムごとに個別の検証が必要；[`core.hash`](/ja/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests) を参照。 |
+| SHA-3 / SHAKE | Pure Verum | `Sha3_256`、`Sha3_512`、`Shake128`、および `Shake256` を支える純粋 Verum Keccak-f[1600] スポンジ（ML-KEM、ML-DSA、SLH-DSA と共有）。 |
+| SHA-1（レガシー） | Interpreter | 純粋 Verum（`core.hash.legacy.sha1`）；レガシープロトコル相互運用のみ。 |
+| BLAKE3 | Interpreter | 純粋 Verum（`core.hash.crypto.blake3`）；キーレス、キー付き、KDF、および XOF モード。 |
+| HMAC-SHA-{1, 256, 384, 512} | Partial | 純粋 Verum；`hmac_sha256` はインタプリタ下で RFC 4231 ベクトルを通過；ネイティブ AOT には個別の検証が必要。[HMAC](/ja/docs/stdlib/mac#hmac) を参照。 |
+| HKDF、PBKDF2、Argon2id | Partial / Pure Verum | `hkdf.vr`、`pbkdf2.vr`、および `argon2.vr`（RFC 9106 Argon2id + BLAKE2b）にわたる純粋 Verum；[`kdf`](/ja/docs/stdlib/security/kdf) を参照。 |
+| AES-128 / AES-256（ブロック暗号） | Both tiers | インタプリタおよび AOT 上で FIPS 197 C.1 / C.3 ベクトルに対して検証された純粋 Verum リファレンス。 |
+| AES-GCM | Interpreter | 12 バイトナンスパスがインタプリタ下で検証済み；ネイティブ AOT は現在パック済みバイト配列フィールドのローワリング制限に当たります。 |
+| ChaCha20 / Poly1305 / ChaCha20-Poly1305 | Interpreter | インタプリタ下で検証された純粋 Verum RFC 8439 実装；ネイティブ AOT はパック済み配列ローワリング制限を共有。 |
+| Ed25519 / P-256 / X25519 / ECVRF | Pure Verum | `core/security/ecc/` 内の純粋 Verum 曲線実装；X25519 はインタプリタ上で RFC 7748 ベクトルを再現。 |
+| BLS12-381 | Pure Verum | 純粋 Verum CIOS モンゴメリ算術、拡大体タワー `F_{p^2} → F_{p^6} → F_{p^12}`、最適 Ate ペアリング、RFC 9380 SSWU hash-to-curve、集約、および Shamir しきい値復元（`core/security/ecc/bls12_381.vr`）。 |
+| RSA（PKCS#1 v1.5 / PSS / OAEP） | Partial | 検証（`core/security/sig/rsa.vr`）は部分的な両 Tier カバレッジを持ち、OAEP 暗号化は `core/security/encrypt/rsa_oaep.vr` に配置。 |
+| ML-KEM / ML-DSA / SLH-DSA | Pure Verum | `core/security/pq/` 配下の FIPS 203、FIPS 204、および FIPS 205 純粋 Verum 実装。 |
+| Halo2 + KZG10 & STARK + FRI | Pure Verum | `core/security/zk/halo2/` および `core/security/zk/stark/` 配下の純粋 Verum エンジン。 |
+| X.509 / TUF / Sigstore / WebAuthn / OIDC / Provenance / Transparency Log | Unverified | `core/security/` 配下に純粋 Verum モジュールが存在；適合性スイートはインベントリ上では未検証のまま。 |
+| Labels / JWT | Regression-only | `core-tests/security/labels` および `core-tests/security/jwt` がインタプリタ回帰カバレッジを保持。 |
 
-## 引用 {#citations}
+## 関連項目 {#see-also}
 
-論文や監査レポートでこのライブラリを引用する場合は、次を使用してください。
-
-```
-Verum Security Library, core.security/*.vr,
-Verum Language Platform, 2026.
-```
-
-実装は以下に準拠しています。
-
-- NIST FIPS 180-4 (Secure Hash Standard)
-- NIST FIPS 197 (Advanced Encryption Standard)
-- NIST FIPS 203 (Module-Lattice-Based Key-Encapsulation)
-- NIST FIPS 204 (Module-Lattice-Based Digital Signature)
-- NIST SP 800-38D (Galois/Counter Mode)
-- IETF RFC 2104, 4231, 5869, 7748, 8439, 8446, 9001
+- [セキュリティガイド](/ja/docs/guides/security) — アプリケーションセキュリティの実践
+- [CBGR メモリ安全性](/ja/docs/language/cbgr) — 3 段階参照モデル
+- [契約と検証](/ja/docs/verification/contracts) — 形式契約アノテーション
+- [`core.net`](/ja/docs/stdlib/net) — TLS 1.3、QUIC、および HTTP/3 の利用者

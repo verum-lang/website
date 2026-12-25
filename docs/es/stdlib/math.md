@@ -5,43 +5,73 @@ description: "Pila matemática por capas: libm, álgebra lineal, cálculo, tenso
 status: partial
 locale: "es"
 canonicalId: "stdlib/math"
-canonicalSha256: "5ba29e02631bf3b3"
+canonicalSha256: "f671a010e958d8f8"
 slug: "/es/docs/stdlib/math"
 ---
 
 # `core.math` — Matemáticas {#core-math-mathematics}
 
-El módulo más grande de la biblioteca estándar: una pila matemática de 10 capas junto con una extensa rama de matemática pura. Sin dependencia de libm: cada función está implementada en Verum sobre intrínsecos de CPU.
+`core.math` es la biblioteca matemática por capas de Verum: una pila de
+computación científica de 10 capas junto con una rama de matemática pura,
+∞-topos y marcos fundacionales. Sin dependencia de libm: cada rutina
+escalar, trascendental y de álgebra lineal está implementada en Verum sobre
+intrínsecos de CPU.
 
-Esta página es un índice de cada capa y submódulo. Las API profundas (cientos de funciones por capa) se enumeran aquí de forma resumida; sigue los enlaces al código fuente para consultar las signaturas completas.
+- **Capas de anillos** (`core/rings.toml`):
+  - **Ring 2 (`data`)**: pila matemática principal (`core.math` y
+    `core.math.frameworks.msfs.key_symbols`).
+  - **Ring 3 (`runtime`)**: submódulos puente con el tiempo de ejecución y
+    vectores (`core.math.distributed`, `core.math.random_vec`,
+    `core.math.stack_model`).
+  - **Ring 5 (`domain`)**: catálogos de axiomas de marcos externos y
+    autorreconocimiento (`core.math.frameworks`, `core.math.foundations`).
+- **Rutas de montaje:** `core.math` reexporta los elementos de uso habitual de
+  las Capas 0–7, o permite importar submódulos individuales directamente (como
+  `core.math.linalg`, `core.math.calculus`, `core.math.big_uint`,
+  `core.math.coding`, `core.math.hott` o `core.math.frameworks`).
+- **Cuándo elegir `core.math` frente a alternativas:** use `core.math.simple`
+  para utilidades prácticas de tensores y entrenamiento, `core.math.advanced`
+  para mosaicos explícitos, búferes y núcleos de CPU personalizados, `core.simd`
+  para carriles SIMD portables sin procesar y `core.random` para generación
+  pseudoaleatoria escalar o aleatoria criptográficamente segura.
 
 ## Visión general de las capas {#layer-overview}
 
+Los submódulos planos en `core/math/` son archivos `.vr` individuales (sin `/`
+final); solo `frameworks/`, `foundations/`, `rich_s/` y `s_definable/` son
+subdirectorios.
+
+```text
+Capa 9  Agentes, barreras y RAG                  agent  guardrails  rag
+Capa 8  Modelos de espacio de estados y distr.   ssm  distributed (Ring 3)
+Capa 7  Redes neuronales                         nn
+Capa 6  Diferenciación automática                differentiable  autodiff
+Capa 5  GPU / acelerador                         gpu
+Capa 4  Sistema de tensores                      tensor
+Capa 3  Análisis numérico y aleatoriedad vect.   calculus  random_vec (Ring 3)  (PRNG escalar: core.random.deterministic)
+Capa 2  Álgebra lineal (estilo BLAS)             linalg
+Capa 1  Matemática escalar                       constants  elementary  hyperbolic  special
+Capa 0  Fundamentos                              ieee754  ieee754_deterministic  integers  bits  checked  libm  big_uint
 ```
-Capa 9  Agentes y LLM                            agent/ (tokenizador, caché KV, ReAct, RAG)
-Capa 8  Modelos de espacio de estados + distr.   ssm/  distributed/
-Capa 7  Redes neuronales                         nn/
-Capa 6  Diferenciación automática                autodiff/
-Capa 5  GPU / acelerador                         gpu/
-Capa 4  Sistema de tensores                      tensor/
-Capa 3  Análisis numérico y aleatoriedad         calculus  random_vec  (véase también core.random)
-Capa 2  Álgebra lineal (estilo BLAS)             linalg/
-Capa 1  Matemática escalar                       constants/ elementary/ hyperbolic/ special/
-Capa 0  Fundamentos                              ieee754/ integers/ bits/ checked/ libm/
-```
 
-**Matemática pura** (rama paralela): `algebra/`, `category/`,
-`topology/`, `analysis/`, `logic/`, `hott/`, `cubical/`,
-`simplicial/`, `infinity_category/`, `infinity_topos/`,
-`kan_extension/`, `fibration/`, `model_category/`, `operad/`,
-`number_theory/`.
+**Matemática pura:** `algebra`, `category`, `category_finite`,
+`accessible`, `concrete_accessible`, `topology`, `analysis`,
+`analysis_axioms`, `logic`, `hott`, `hott_theorems`, `cubical`,
+`simplicial`, `infinity_category`, `infinity_topos`, `kan_extension`,
+`fibration`, `model_category`, `operad`, `number_theory`,
+`number_theory_axioms`, `coding`, `graph`.
 
-**Fundamentos de ∞-topos**: `quantum_logic/`, `giry/`, `epistemic/`,
-`cohesive/`, `day_convolution`, `sdg/`.
+**Fundamentos de ∞-topos:** `quantum_logic`, `giry`, `epistemic`,
+`cohesive`, `day_convolution`, `sdg`.
 
-**Otros**: `complex/`, `category_finite/`, `bitvec/`,
-`observational/`, `examples/`, `internal/`, `simple/`, `advanced/`,
-`tactics/`.
+**Paquetes fundacionales y de marcos:** subdirectorios `frameworks/`,
+`foundations/`, `rich_s/`, `s_definable/`, además de los módulos Diakrisis y
+MSFS de nivel superior (`strata`, `stack_model`, `meta_cls`, `meta_cls_theorems`,
+`syn_mod`, `syn_mod_axioms`, `absolute_layer`, `dual_absolute_layer`,
+`dual_absolute_layer_theorems`, `diakrisis_primitive`, `open_question`).
+
+**Otros:** `complex`, `bitvec`, `observational`, `examples`,
+`internal`, `bytecode`, `mlir`, `simple`, `advanced`, `tactics`.
 
 ---
 
@@ -193,6 +223,48 @@ bitreverse(x)
 Envoltorios aritméticos seguros contra desbordamientos (una capa fina sobre intrínsecos, pero
 utilizando tipos de refinamiento para documentar invariantes).
 
+### `math.big_uint` {#math-biguint}
+
+Enteros sin signo de precisión arbitraria (`BigUint`) almacenados como extremidades
+`List<UInt32>` normalizadas en orden *little-endian* sin extremidades cero finales
+(`BigUint.zero()` tiene cero extremidades). Diseñados para verificación de clave
+pública RSA/DH y aritmética modular donde los enteros fijos de 64 bits no bastan.
+
+| Elemento | Signatura | Semántica |
+| --- | --- | --- |
+| `BigUint.zero` / `BigUint.one` | `fn() -> BigUint` | Identidades aditiva y multiplicativa |
+| `BigUint.from_u64` | `fn(n: UInt64) -> BigUint` | Construye a partir de un entero sin signo de 64 bits |
+| `BigUint.from_bytes_be` | `fn(bytes: &[Byte]) -> BigUint` | Decodifica bytes de transmisión *big-endian* (elimina los bytes cero iniciales) |
+| `BigUint.to_bytes_be` | `fn(&self, target_len: Int) -> Maybe<List<Byte>>` | Codifica en *big-endian* rellenando con ceros a la izquierda hasta `target_len`; devuelve `Maybe.None` si es negativo o demasiado pequeño para contener `bit_len()` |
+| `BigUint.is_zero` | `fn(&self) -> Bool` | `true` si y solo si `self` no tiene extremidades |
+| `BigUint.bit_len` | `fn(&self) -> Int` | Posición del bit activo más alto (`0` para cero) |
+| `BigUint.cmp` / `BigUint.equals` | `fn(&self, other: &BigUint) -> Int` / `-> Bool` | Comparación de tres vías (`-1`, `0`, `+1`) e igualdad por valor |
+| `add` | `fn(a: &BigUint, b: &BigUint) -> BigUint` | Suma sin signo exacta |
+| `sub_checked` | `fn(a: &BigUint, b: &BigUint) -> Maybe<BigUint>` | Devuelve `Maybe.None` en caso de subdesbordamiento (`a < b`) |
+| `mul` | `fn(a: &BigUint, b: &BigUint) -> BigUint` | Multiplicación escolar de extremidades `O(n · m)` |
+| `rem` | `fn(a: &BigUint, m: &BigUint) -> BigUint` | División larga normalizada en base `2^32` (Algoritmo D); devuelve `BigUint.zero()` si `m.is_zero()` |
+| `shl` | `fn(a: &BigUint, n: Int) -> BigUint` | Desplazamiento lógico a la izquierda de `n` bits |
+| `modexp` | `fn(base: &BigUint, exp: &BigUint, modulus: &BigUint) -> BigUint` | Exponenciación binaria de derecha a izquierda por cuadrados y multiplicaciones reduciendo módulo `modulus` en cada paso |
+
+```verum
+mount core.math.big_uint.{BigUint, modexp};
+
+fn rsa_public_step() {
+    let base = BigUint.from_u64(42_u64);
+    let exp = BigUint.from_u64(17_u64);
+    let modulus = BigUint.from_u64(3233_u64);
+    let cipher = modexp(&base, &exp, &modulus);
+    assert(cipher.equals(&BigUint.from_u64(2557_u64)));
+}
+```
+
+:::caution{title="No es de tiempo constante"}
+`core.math.big_uint` realiza multiplicación escolar de tiempo variable y
+exponenciación modular dependiente de saltos. Es apropiado para verificación de
+clave pública y exponentes públicos, no para firma ni descifrado con clave secreta
+sobre exponentes sensibles.
+:::
+
 ### `math.libm` {#math-libm}
 
 Biblioteca matemática escalar en Verum puro (`sin`, `cos`, `exp`, `log`, `pow`, etc.)
@@ -272,25 +344,22 @@ devuelven `None` para NaN o un valor fuera del intervalo.
 
 ### `math.constants` {#math-constants}
 
-*Alias semánticos basados en tipos de refinamiento*
+Constantes fundamentales binary64/binary32 y alias de tipos de refinamiento para
+dominios matemáticos:
 
-| | |
-|---|---|
-| `const PI: Float` |  |
-| `const E: Float` |  |
-| `const TAU: Float` |  |
-| `const PHI: Float` |  |
-| `const SQRT2: Float` |  |
-| `const EPSILON: Float` |  |
-| `const INFINITY: Float` |  |
-| `const NAN: Float` |  |
-| `type NonNegative is Float { self >= 0.0 }` |  |
-| `type Positive` |  |
-| `is Float { self > 0.0 }` |  |
-| `type UnitInterval is Float { 0.0 <= self && self <= 1.0 }` |  |
-| `type Probability is UnitInterval` |  |
-| `type Angle` | radianes |
-| `is Float` |  |
+| Símbolo | Definición / Valor | Dominio o función |
+| --- | --- | --- |
+| `PI`, `TAU`, `E`, `PHI` | Constantes `Float` | Constantes circulares, exponencial y razón áurea (más `SQRT2`, `SQRT3`, `SQRT5`, `FRAC_1_SQRT2`, `FRAC_1_SQRT_PI`, `FRAC_2_SQRT_PI`, `LN2`, `LN10`, `LOG2_E`, `LOG10_E`, `LOG2_10`, `LOG10_2`, `FRAC_PI_2`..`FRAC_PI_8`, `FRAC_1_PI`, `FRAC_2_PI`) |
+| `EPSILON`, `INFINITY`, `NEG_INFINITY`, `NAN`, `MAX_FLOAT`, `MIN_POSITIVE`, `MIN_SUBNORMAL` | Constantes IEEE 754 `Float` | Valores especiales y límites binary64 (más `EPSILON_F32`, `MAX_F32`, `MIN_POSITIVE_F32` para `Float32`) |
+| `NonNegative` | `type NonNegative is Float{>= 0.0};` | `[0, ∞)` |
+| `Positive` | `type Positive is Float{> 0.0};` | `(0, ∞)` |
+| `UnitInterval` | `type UnitInterval is Float{it >= 0.0 && it <= 1.0};` | `[0, 1]` |
+| `MathProbability` / `Probability` | `type MathProbability is Float{it > 0.0 && it < 1.0};` | Intervalo abierto `(0, 1)` (`Probability` es alias de `MathProbability`) |
+| `ClosedProbability` | `type ClosedProbability is Float{it >= 0.0 && it <= 1.0};` | Intervalo cerrado `[0, 1]` |
+| `Angle` | `type Angle is Float{it >= -PI && it < PI};` | Ángulo principal `[-π, π)` en radianes |
+| `PositiveAngle` | `type PositiveAngle is Float{it >= 0.0 && it < TAU};` | Ángulo no negativo `[0, 2π)` en radianes |
+| `Correlation` | `type Correlation is Float{it >= -1.0 && it <= 1.0};` | Coeficiente de correlación `[-1, 1]` |
+| `NatInt`, `PosInt`, `Dim` | `Int{>= 0}`, `Int{> 0}`, `USize{> 0}` | Entero no negativo, entero positivo y dimensión matricial positiva |
 
 ### `math.elementary` {#math-elementary}
 
@@ -532,43 +601,78 @@ solo en el signo representan la misma dirección. Una resolución desplazada sin
 
 ```verum
 // Diferenciación
-forward_diff(f, x, h) -> Float
-backward_diff(f, x, h) -> Float
-central_diff(f, x, h) -> Float
+diff_forward(f, x, h) -> Float               // O(h)
+diff_backward(f, x, h) -> Float              // O(h)
+diff_central(f, x, h) -> Float               // O(h²)
+diff2_central(f, x, h) -> Float              // segunda derivada, O(h²)
+diff_central_5pt(f, x, h) -> Float           // plantilla de 5 puntos, O(h⁴)
+optimal_h(x) -> Float                        // cbrt(EPSILON) * max(|x|, 1.0)
+derivative(f, x) -> Float                    // diferencia central con optimal_h
+richardson(f, x, h, order: USize) -> Float   // order en 1..=10
+gradient(f, &x, h) -> Vector<Float>
+jacobian(f, &x, h) -> Matrix<Float>
+hessian(f, &x, h) -> Matrix<Float>
 
 // Integración
-trapezoid(f, a, b, n) -> Float
-simpson(f, a, b, n) -> Float
-romberg(f, a, b, tol) -> Float
-gauss_legendre(f, a, b, n) -> Float
+trapezoid(f, a, b, n: USize) -> Float
+simpson(f, a, b, n: USize) -> Float          // requiere n par positivo
+simpson38(f, a, b, n: USize) -> Float        // requiere n positivo divisible por 3
+romberg(f, a, b, max_iter: USize, tol: Float) -> Float
+gauss_legendre(f, a, b, n: USize) -> Float   // 2, 3 o 5 puntos (por defecto 5)
+adaptive_simpson(f, a, b, tol: Float, max_depth: USize) -> Float
 
-// Solucionadores de EDO
-euler(f, t0, y0, h, n) -> List<Float>
-heun(f, t0, y0, h, n) -> List<Float>
-midpoint(f, t0, y0, h, n) -> List<Float>
-rk4(f, t0, y0, h, n) -> List<Float>
-rk45(f, t0, y0, h_init, tol) -> List<(Float, Float)>   // adaptativo
+// Solucionadores de EDO — sistema dy/dt = f(t, y)
+type ODESystem is fn(Float, &Vector<Float>) -> Vector<Float>;
+type ODESolution is List<(Float, Vector<Float>)>;
+
+euler(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+heun(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+midpoint(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+rk4(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, h: Float) -> ODESolution
+rk45(f: ODESystem, y0: &Vector<Float>, t0: Float, tf: Float, tol: Float) -> ODESolution
 
 // Búsqueda de raíces
-bisection(f, a, b, tol) -> Maybe<Float>
-newton(f, df, x0, tol, max_iter) -> Maybe<Float>
-secant(f, x0, x1, tol, max_iter) -> Maybe<Float>
-brent(f, a, b, tol) -> Maybe<Float>
+type RootResult is
+    | Found(Float)
+    | NoConvergence(Float);                  // porta la última aproximación
+
+bisection(f, a, b, tol, max_iter: USize) -> RootResult
+newton_raphson(f, df, x0, tol, max_iter: USize) -> RootResult   // derivada explícita df
+newton(f, x0, tol, max_iter: USize) -> RootResult               // sin derivada (dif. central)
+secant(f, x0, x1, tol, max_iter: USize) -> RootResult
+brent(f, a, b, tol, max_iter: USize) -> RootResult
 
 // Optimización
-gradient_descent(f, grad, x0, lr, max_iter) -> Vector<Float>
-newton_optimize(f, grad, hess, x0, tol) -> Vector<Float>
-bfgs(f, grad, x0, tol, max_iter) -> Vector<Float>
+type OptimResult is {
+    x:          Vector<Float>,
+    f_val:      Float,
+    converged:  Bool,
+    iterations: USize,
+};
+
+gradient_descent(f, grad_f, x0, alpha, tol, max_iter: USize) -> OptimResult
+gradient_descent_bt(f, grad_f, x0, tol, max_iter: USize) -> OptimResult
+newton_optimize(f, grad_f, hess_f, x0, tol, max_iter: USize) -> OptimResult
+bfgs(f, grad_f, x0, tol, max_iter: USize) -> OptimResult
 ```
+
+Observe la distinción entre `newton` y `newton_raphson`: `newton` no requiere
+derivada y aproxima `f'(x)` mediante diferencias centrales usando
+`optimal_h(x)`, mientras que `newton_raphson` acepta una derivada analítica
+`df`. Cada buscador de raíces devuelve `RootResult` (`Found(x)` o
+`NoConvergence(last)`), y cada optimizador devuelve `OptimResult` (que porta el
+punto final `x`, el valor objetivo `f_val`, el indicador de convergencia
+`converged` y el número de iteraciones `iterations`).
 
 ### Muestreo aleatorio (`core.random.deterministic`) {#mathrandom}
 
-Los generadores pseudoaleatorios deterministas y las distribuciones residen en
-el módulo de nivel superior `core.random.deterministic` (los auxiliares de
-muestreo de vectores residen en `core.math.random_vec`).
+Los generadores pseudoaleatorios deterministas y las distribuciones escalares o de
+listas residen en `core.random.deterministic` (Ring 1.5). Los muestreadores con
+valores vectoriales que devuelven o toman prestado `core.math.linalg.Vector<Float>`
+residen por separado en `core.math.random_vec` (Ring 3, documentado más abajo).
 
 ```verum
-type RandomKey is UInt64;
+type RandomKey is { high: UInt64, low: UInt64 };
 
 // GENERADORES EN BRUTO — un flujo de bits, nada más.
 type XorShift128 is { ... };          type PCG is { ... };
@@ -579,8 +683,8 @@ gen.next_u64() -> UInt64      gen.next_bounded(bound) -> UInt64
 gen.next_f64() -> Float       gen.next_f32() -> Float32
 gen.next_bool() -> Bool
 
-// MUESTREO — `Rng` es un REGISTRO que contiene una clave, y es dueño de las
-// distribuciones. Los generadores en bruto anteriores NO tienen esto.
+// MUESTREO — `Rng` es un REGISTRO que contiene una clave, y es dueño de los
+// métodos de distribución con estado. Los generadores en bruto anteriores NO tienen esto.
 type Rng is { key: RandomKey };
 Rng.new(seed: UInt64) -> Rng            Rng.from_key(key) -> Rng
 
@@ -619,23 +723,40 @@ advances=true in_range=true
 shuffle len=8 sum=36
 ```
 
-:::note{title="APIs de generadores y distribuciones"}
+:::note{title="Muestreadores escalares y de listas con clave en core.random.deterministic"}
+`Rng` es un envoltorio con estado sobre `RandomKey` (`{ high: UInt64, low: UInt64 }`),
+mientras que los generadores en bruto como `XorShift128` y `PCG` son tipos
+separados. Las funciones libres sin estado que toman una clave en
+`core.random.deterministic` incluyen `uniform_01`, `uniform`, `uniform_int`,
+`uniform_int_range`, `normal_01`, `normal`, `truncated_normal`, `exponential`,
+`bernoulli`, `bernoulli_vec` (devuelve `List<Bool>`), `geometric`, `poisson`,
+`gamma_sample`, `beta_sample`, `chi_squared`, `student_t`, `cauchy`,
+`permutation`, `shuffle_vec`, `choice`, `choice_with_replacement` y
+`choice_without_replacement`.
 
-`Rng` es un registro. Los generadores en bruto como `XorShift128` son tipos
-separados. `shuffle_vec`, `choice`, `truncated_normal`, `poisson`, `gamma`,
-`beta`, `chi_squared`, `student_t` y `categorical` son funciones libres que
-toman una clave en `core/random/deterministic.vr`:
-
-```verum
-core.random.deterministic.choice(key, &xs) -> T
-core.random.deterministic.shuffle_vec(key, &mut xs)
-```
-
-Estas funciones libres aceptan una `RandomKey` directamente; consulta
-`core/random/deterministic.vr` para ver sus signaturas completas.
-`Rng.shuffle` (arriba) es la forma de método con estado.
-
+Los muestreadores de `Vector<Float>` — incluidos `categorical`,
+`categorical_logits`, `multinomial` y los generadores vectoriales `*_vec` —
+residen en `core.math.random_vec`, no en `core.random.deterministic`.
 :::
+
+### Muestreadores vectoriales (`core.math.random_vec`, Ring 3) {#vector-samplers-core-math-randomvec-ring-3}
+
+`core.math.random_vec` sirve de puente entre `core.random.deterministic.RandomKey`
+(Ring 1.5) y `core.math.linalg.Vector<Float>` (Ring 2), por lo que se ubica en
+**Ring 3 (`runtime`)** para preservar dependencias de anillo estrictamente
+descendentes. Cada función divide la `RandomKey` suministrada en subclaves
+independientes por elemento mediante `key.split_n(...)`.
+
+| Función | Signatura | Semántica |
+| --- | --- | --- |
+| `uniform_vec` | `fn(key: RandomKey, n: USize) -> Vector<Float>` | Muestrea `n` valores independientes en `[0.0, 1.0)` |
+| `uniform_range_vec` | `fn(key: RandomKey, n: USize, low: Float, high: Float) -> Vector<Float>` | Muestrea `n` valores independientes en `[low, high)` |
+| `normal_vec` | `fn(key: RandomKey, n: USize) -> Vector<Float>` | Muestrea `n` valores normales estándar `N(0, 1)` |
+| `normal_vec_params` | `fn(key: RandomKey, n: USize, mean: Float, std: Float) -> Vector<Float>` | Muestrea `n` valores normales `N(mean, std²)` |
+| `exponential_vec` | `fn(key: RandomKey, n: USize, rate: Float) -> Vector<Float>` | Muestrea `n` extracciones exponenciales con tasa `rate` |
+| `categorical` | `fn(key: RandomKey, probs: &Vector<Float>) -> USize` | Muestrea un índice de categoría en `0..probs.len()` a partir de probabilidades normalizadas |
+| `categorical_logits` | `fn(key: RandomKey, logits: &Vector<Float>) -> USize` | Muestreo Gumbel-max numéricamente estable a partir de log-probabilidades sin normalizar |
+| `multinomial` | `fn(key: RandomKey, probs: &Vector<Float>, n: USize) -> Vector<Float>` | Realiza `n` extracciones categóricas independientes y devuelve conteos por categoría |
 
 ---
 
@@ -1387,36 +1508,105 @@ por el sistema de verificación y `theory_interop`. El soporte varía según la 
 un protocolo declarado, una comprobación booleana de leyes y una prueba verificada por el núcleo proporcionan
 garantías diferentes.
 
-- **`algebra/`** — grupos, anillos, cuerpos, retículos, módulos.
-- **`graph.dijkstra`** calcula pesos mínimos desde un vértice en un grafo dirigido
+- **`algebra`** — grupos, anillos, cuerpos, retículos, módulos.
+- **`graph`** — estructuras de grafos categóricas, simpliciales y espectrales.
+  `graph.dijkstra` calcula pesos mínimos desde un vértice en un grafo dirigido
   con pesos de arista no negativos. El `Map` devuelto asigna cero al vértice
   de inicio, incluso si está ausente del grafo, y omite los demás vértices inalcanzables.
   Las aristas paralelas y las aristas de peso cero participan en el mismo cálculo de camino.
   El intérprete ejecuta el algoritmo sobre `AdjacencyList`. En macOS, la compilación
   nativa se detiene al resolver el iterador de rango entero en el
   barrido de distancia mínima.
-- **`category/`** — categorías, funtores, transformaciones naturales,
+- **`category`** — categorías, funtores, transformaciones naturales,
   adjunciones, mónadas, límites, colímites.
-- **`topology/`** — topología general (point-set), variedades, homología.
-- **`analysis/`** — análisis real, funcional y teoría de la medida.
-- **`logic/`** — proposiciones como tipos, términos de prueba, decidibilidad.
-- **`hott/`** — HoTT cúbica: `I`, `HottPath`, `refl`, `transport`, `hcomp`,
+- **`topology`** — topología general (point-set), variedades, homología.
+- **`analysis`** (y `analysis_axioms`) — análisis real, funcional y teoría de la medida.
+- **`logic`** — proposiciones como tipos, términos de prueba, decidibilidad.
+- **`hott`** — HoTT cúbica: `I`, `HottPath`, `refl`, `transport`, `hcomp`,
   `Equiv`, `IsContr`, `IsProp`, `ua`, `funext`, `S1`, `Susp`, `Trunc`,
-  `Quotient`. Un proveedor de cociente `Q` usa una relación `R` que implementa
-  `QuotientRelation<A>`. Para un par ordenado `(a, b)`, `R.at(a, b)` da el
-  tipo de su evidencia. Dado un testigo de ese tipo, `Q.relate(a, b, witness)`
-  devuelve un camino desde `Q.class(a)` hasta `Q.class(b)`.
-- **`cubical/`** — operaciones de intervalo, `Face`, `comp`, `Glue`.
-- **`simplicial/`** — `SimplicialSet`, `KanComplex`, `InfinityGroupoid`.
-- **`infinity_category/`** — `QuasiCategory`, `InfinityFunctor`, `MappingSpace`.
-- **`infinity_topos/`** — `Sieve`, `GrothendieckTopology`, `InfPresheaf`,
+  `Quotient`, además de portadores concretos `PathInt` (`refl_int`, `path_trans`,
+  `path_inv`, `path_is_refl`). Un proveedor de cociente `Q` usa una relación `R`
+  que implementa `QuotientRelation<A>`. Para un par ordenado `(a, b)`,
+  `R.at(a, b)` da el tipo de su evidencia. Dado un testigo de ese tipo,
+  `Q.relate(a, b, witness)` devuelve un camino desde `Q.class(a)` hasta `Q.class(b)`.
+- **`hott_theorems`** — teoremas demostrados de transporte HoTT, grupoide de
+  caminos, `ap` y `PathInt` concreto (véase más abajo).
+- **`cubical`** — operaciones de intervalo, `Face`, `comp`, `Glue`.
+- **`simplicial`** — `SimplicialSet`, `KanComplex`, `InfinityGroupoid`.
+- **`infinity_category`** — `QuasiCategory`, `InfinityFunctor`, `MappingSpace`.
+- **`infinity_topos`** — `Sieve`, `GrothendieckTopology`, `InfPresheaf`,
   `InfSheaf`, `InfinityTopos`, `GeometricMorphism`, `DescentObstruction`.
-- **`kan_extension/`** — `InfLeftKanExtension`, `InfRightKanExtension`,
+- **`kan_extension`** — `InfLeftKanExtension`, `InfRightKanExtension`,
   `PointwiseKanExtension`.
-- **`fibration/`** — `GrothendieckFibration`, `CartesianMorphism`.
-- **`model_category/`** — `QuillenModelStructure`, `WeakEquivalence`.
-- **`operad/`** — opéradas, opéradas `E_n`, ∞-opéradas.
-- **`number_theory/`** — naturales de Peano, primos, aritmética modular.
+- **`fibration`** — `GrothendieckFibration`, `CartesianMorphism`.
+- **`model_category`** — `QuillenModelStructure`, `WeakEquivalenceClass`,
+  `CofibrationClass`, `FibrationClass`, `TrivialCofibration`,
+  `TrivialFibration`, `CofibrantObject`, `FibrantObject`,
+  `ModelHomotopyCategory`, `QuillenAdjunction`, `QuillenEquivalence`.
+- **`operad`** — opéradas, opéradas `E_n`, ∞-opéradas.
+- **`number_theory`** (y `number_theory_axioms`) — naturales de Peano,
+  primos, divisibilidad, aritmética modular.
+- **`coding`** — código de Hamming binario `[7, 4, 3]` y plano de Fano `PG(2, 2)`
+  (véase más abajo).
+
+### Teoremas de teoría de tipos homotópica (`core.math.hott_theorems`) {#homotopy-type-theory-theorems-core-math-hotttheorems}
+
+`core.math.hott_theorems` demuestra propiedades de transporte, grupoide de caminos,
+funtorialidad y caminos enteros sobre las primitivas de `core.math.hott` sin
+ninguna declaración `axiom`:
+
+| Grupo | Táctica de descarga | Teoremas demostrados |
+| --- | --- | --- |
+| Lemas de transporte (`@verify(formal)`) | `proof by cubical` | `transport_concat`, `transport_refl`, `transport_const` |
+| Estructura de grupoide de tipos (`@verify(formal)`) | `proof by cubical` | `path_left_identity`, `path_right_identity`, `path_left_inverse`, `path_right_inverse`, `path_assoc`, `path_sym_sym` |
+| Funtorialidad de `ap` (`@verify(formal)`) | `proof by cubical` | `ap_concat`, `ap_sym`, `ap_id`, `ap_compose` |
+| Leyes concretas de `PathInt` e igualdad | `proof by auto` | `path_refl_endpoints_equal`, `path_refl_source_is_base`, `path_refl_target_is_base`, `refl_paths_are_refl`, `path_inv_source_is_target`, `path_inv_target_is_source`, `path_inv_inv_source`, `path_inv_inv_target`, `path_trans_source_is_left_source`, `path_trans_target_is_right_target`, `path_trans_refl_right_target`, `path_trans_refl_left_source`, `path_eq_symmetric`, `path_eq_transitive`, `path_eq_congruence_succ`, `succ_injective`, `zero_neq_succ` |
+
+### Codificación algebraica (`core.math.coding`) {#algebraic-coding-core-math-coding}
+
+`core.math.coding` implementa el código de Hamming binario perfecto `[7, 4, 3]`
+sobre `F_2` mediante aritmética pura de bits, junto con su estrato de peso 3: el
+plano de Fano de siete rectas `PG(2, 2)`. Las palabras son máscaras de bits `Int`
+donde la coordenada `j ∈ 1..=7` corresponde al bit `j - 1` y la columna `j` de
+la matriz de comprobación de paridad `H` es `binary(j)`, de modo que el síndrome
+de un error de un solo bit en la coordenada `j` es igual a `j`.
+
+| Elemento | Signatura / Valor | Semántica |
+| --- | --- | --- |
+| `HAMMING7_H1`, `HAMMING7_H2`, `HAMMING7_H3` | `0b1010101`, `0b1100110`, `0b1111000` | Máscaras de fila de comprobación de paridad del código de Hamming `[7, 4]` |
+| `hamming_weight` | `fn(w: Int{>= 0}) -> Int` | Conteo de población SWAR sin bucles (`result >= 0`) |
+| `word_parity` | `fn(w: Int{>= 0}) -> Int` | Peso módulo 2 (`0` o `1`) |
+| `hamming_syndrome` | `fn(w: Int{>= 0, < 128}) -> Int` | `0` en palabras código, o coordenada `1..=7` del único error de un solo bit más cercano |
+| `hamming_is_codeword` | `fn(w: Int{>= 0, < 128}) -> Bool` | `true` si y solo si `hamming_syndrome(w) == 0` |
+| `hamming_correct` | `fn(w: Int{>= 0, < 128}) -> Int` | Corrige cualquier error de un solo bit (identidad en palabras código) |
+| `hamming_encode` | `fn(data: Int{>= 0, < 16}) -> Int` | Codificador sistemático que coloca `d0..d3` en las coordenadas `3, 5, 6, 7` y los bits de paridad en `1, 2, 4` |
+| `hamming_decode_data` | `fn(w: Int{>= 0, < 128}) -> Int` | Extrae el cuarteto de datos de 4 bits (`0..15`) de una palabra código |
+| `hamming_codewords` | `fn() -> List<Int>` | Las 16 palabras código en orden ascendente |
+| `fano_lines` | `fn() -> List<Int>` | Siete rectas de Fano de `PG(2, 2)` como máscaras de palabra código de peso 3 de 7 bits |
+| `fano_lines_points` | `fn() -> List<List<Int>>` | Siete rectas de Fano como subconjuntos de 3 puntos `{p, (p + 1) % 7, (p + 3) % 7}` de `{0..6}` |
+
+Teoremas demostrados (`proof by auto`) en `core.math.coding`:
+`hamming7_perfect_tiling` (las bolas de radio 1 alrededor de las 16 palabras
+código teselan de forma única las 128 palabras de 7 bits) y
+`hamming7_weight_census` (distribución exacta de pesos `1, 0, 0, 7, 7, 0, 0, 1`).
+
+```verum
+mount core.math.coding.{
+    hamming_correct,
+    hamming_decode_data,
+    hamming_encode,
+    hamming_syndrome,
+};
+
+fn hamming_roundtrip() {
+    let cw = hamming_encode(0b1011);
+    let flipped = cw ^ (1 << 4);            // corromper coordenada 5
+    assert_eq(hamming_syndrome(flipped), 5);
+    let repaired = hamming_correct(flipped);
+    assert_eq(repaired, cw);
+    assert_eq(hamming_decode_data(repaired), 0b1011);
+}
+```
 
 ### Modelos categóricos y evidencia de leyes {#categorical-models-and-law-evidence}
 
@@ -1513,8 +1703,8 @@ El módulo de nivel superior `core.math` reexporta `OrthomodularLattice` desde
 `core.math.algebra`, `MeasurableSpace` desde `core.math.analysis` y
 `SymmetricMonoidalCategory` desde `core.math.category`.
 
-- **`quantum_logic/`** — `EpistemicHilbertSpace`, medida, conmutador.
-- **`giry/`** — `ProbabilityMeasure`, mónada de Giry, `LlmOracle`.
+- **`quantum_logic`** — `EpistemicHilbertSpace`, medida, conmutador.
+- **`giry`** — `ProbabilityMeasure`, mónada de Giry, `LlmOracle`.
   Usa `FunctorProposal.new(name, log_prob)` para suministrar puntuaciones en orden
   de vocabulario. El método `softmax_probs(&proposals)` del oráculo devuelve una probabilidad por
   propuesta en el mismo orden. A temperatura 2, puntuaciones de `2 * ln(3)`, cero
@@ -1522,7 +1712,7 @@ El módulo de nivel superior `core.math` reexporta `OrthomodularLattice` desde
   El infinito negativo enmascara una propuesta. Una lista vacía produce una lista vacía.
   Una lista no vacía debe contener una puntuación finita. El método rechaza NaN y el
   infinito positivo, y el oráculo requiere una temperatura positiva y finita.
-- **`epistemic/`** — grafos finitos de afirmaciones y cobertura de estados.
+- **`epistemic`** — grafos finitos de afirmaciones y cobertura de estados.
   `Theory.is_covered_by(&witnesses)` acepta una lista de mapas desde IDs de afirmaciones
   hasta `EpistemicStatus`. Cada afirmación objetivo debe aparecer en al menos un mapa
   en su estado o por encima de él. Diferentes mapas pueden atestiguar diferentes afirmaciones.
@@ -1530,11 +1720,13 @@ El módulo de nivel superior `core.math` reexporta `OrthomodularLattice` desde
   sigue necesitando un testigo bajo su propio ID.
   [Declaraciones de teoría y estado](https://github.com/verum-lang/verum/blob/main/core/math/epistemic.vr)
 
-- **`cohesive/`** — estructura cohesiva: Π ⊣ Disc ⊣ Γ ⊣ coDisc.
+- **`cohesive`** — estructura cohesiva: Π ⊣ Disc ⊣ Γ ⊣ coDisc.
 - **`day_convolution`** — convolución de Day finita, la unidad de Yoneda y
   `CognitiveExtension`.
-- **`sdg/`** — geometría diferencial sintética: `D`, `TangentBundle`,
-  `DifferentialForm`, `Connection`.
+- **`sdg`** — geometría diferencial sintética: `D`, `TangentBundle`,
+  `JetBundle`, `DifferentialForm`, `DeRhamComplex`, `SdgConnection`
+  (`flat_connection`, `curvature`, `parallel_transport`), y envoltorios modales
+  `ImModality` / `RhModality`.
 
 #### Esperanzas y entropía relativa {#expectations-and-relative-entropy}
 
@@ -1637,12 +1829,13 @@ Los invocadores suministran primero los morfismos de restricción y manejan el
 
 ### Miscelánea {#miscellaneous}
 
-- **`complex/`** — números complejos.
-- **`category_finite/`** — presentaciones finitas de categorías: objetos, morfismos,
+- **`complex`** — números complejos (`Complex<T>`).
+- **`category_finite`** — presentaciones finitas de categorías: objetos, morfismos,
   tablas de identidad y composición.
-- **`bitvec/`** — vectores de bits para criptografía.
-- **`observational/`** — teoría de tipos observacional.
-- **`examples/`** — ejemplos desarrollados que cubren las capas de álgebra y topología.
+- **`bitvec`** — vectores de bits de ancho fijo para hardware verificado y criptografía.
+- **`observational`** — teoría de tipos observacional (`OttType`, `OttValue`, `OttEqResult`).
+- **`examples`** — implementaciones de referencia desarrolladas que cubren las capas
+  de álgebra, categorías, simplicial y topología.
 - **`internal`** — `core.math.bytecode.FunctionBody` genera código VBC sin bifurcaciones para la aritmética escalar, el recuento de bits y la lectura de metadatos de tensores. `core.math.mlir.MLIRBuilder` genera MLIR para operaciones escalares. `emit` infiere el tipo del resultado y `emit_typed` comprueba el tipo solicitado. Antes de añadir una instrucción, ambos constructores comprueban el tipo de los operandos y que les pertenezcan. `finish` devuelve los bytes o el texto del módulo sin ejecutar el código generado.
 
   En `core.math.internal`, `ffi_symbol` busca una coincidencia exacta de biblioteca y símbolo en las entradas `FFIExport` que proporcionas. Si no encuentra ninguna o hay varias, devuelve un error. `ffi_call_raw` comprueba el número de argumentos antes de llamar al adaptador registrado. El adaptador acepta de cero a tres argumentos `USize` y devuelve un valor `USize`. La búsqueda no carga bibliotecas ni interpreta enteros como direcciones de funciones.
@@ -1651,7 +1844,7 @@ Los invocadores suministran primero los morfismos de restricción y manejan el
 
   `Value.from_int(n)` devuelve un `IntegerValue`. Los enteros que se pueden representar con signo en 48 bits caben directamente en una palabra VBC. Para los valores fuera de ese rango, `IntegerValue` almacena un `I64` de su propiedad. `to_int()` recupera el número original. Un índice de una tabla de la máquina virtual no es válido como palabra VBC que codifica directamente el entero.
 
-- **`simple/` / `advanced/`** — API de conveniencia / API de grano fino.
+- **`simple` / `advanced`** — API de conveniencia / API de grano fino.
   `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)`
   toma prestado un rango de una `List<Byte>` existente. Devuelve
   `Maybe.Some(workspace)` cuando el rango cabe en la lista inicializada y
@@ -1673,14 +1866,61 @@ Los invocadores suministran primero los morfismos de restricción y manejan el
   Para realizar reservas sucesivas, pasa el espacio de trabajo a una función que tome
   `&mut Workspace`. Una segunda llamada directa a `alloc` sobre un espacio de trabajo local extraído
   de `Maybe.Some` puede informar `E312` incluso después del último uso del primer slice.
-- **`tactics/`** — biblioteca de tácticas para automatización de pruebas.
+- **`tactics`** — biblioteca de tácticas para automatización de pruebas.
 
 ---
 
-## Referencias cruzadas {#cross-references}
+## Paquetes fundacionales y de marcos de referencia {#foundational-and-framework-packages}
 
-- **[simd](/es/docs/stdlib/simd)** — vectores SIMD que `math.tensor` usa internamente.
-- **[intrinsics](/es/docs/stdlib/intrinsics)** — primitivas brutas de CPU/GPU.
-- **[theory_interop](/es/docs/stdlib/theory-interop)** — registro de teorías + traducción + auditoría de coherencia; consume `math.infinity_topos` + `math.kan_extension`.
+Junto con las capas de computación científica y matemática pura, `core.math`
+aloja cuatro subdirectorios y un conjunto de módulos MSFS y Diakrisis de nivel
+superior que dan soporte a la metaclasificación formal, la auditoría de límites
+de prueba y la interoperación entre marcos.
+
+:::info{title="Distinción entre teoremas demostrados y axiomas @framework"}
+Los módulos de esta rama combinan dos clases distintas de declaraciones:
+
+- **Las declaraciones `theorem` demostradas** son descargadas por la pila de
+  verificación de Verum (`proof by auto`, `proof by cubical`, etc.) y no
+  introducen nuevas suposiciones externas más allá de los símbolos que citan.
+- **Las declaraciones `axiom` con `@framework(<corpus>, "<citation>")`** son
+  postulados explícitos de frontera de confianza que citan resultados de la
+  literatura matemática externa. Toda dependencia transitiva de un axioma
+  `@framework` queda registrada en los certificados de prueba y se enumera
+  mediante `verum audit --framework-axioms`.
+:::
+
+### Subdirectorios bajo `core/math/` {#subdirectories-under-core-math}
+
+| Subdirectorio | Anillo | Contenido | Teoremas demostrados frente a axiomas `@framework` |
+| --- | --- | --- | --- |
+| `frameworks/` | Ring 5 (`frameworks.msfs.key_symbols` en Ring 2) | Paquetes de citas externas: `lurie_htt`, `schreiber_dcct`, `connes_reconstruction`, `petz_classification`, `arnold_catastrophe`, `baez_dolan`, `diakrisis` (metaclasificador), `diakrisis_biadjunction`, `diakrisis_stack_model`, `diakrisis_extensions`, `diakrisis_acts`; subdirectorios anidados `owl2_fs/` (Semántica Directa W3C OWL 2 en `types`, `count`, `object_property`, `data_range`, `class_expr`, `class_axiom`, `object_property_axiom`, `data_property_axiom`, `datatype_definition`, `key`, `assertion`), `msfs/` (`baseline`, `key_symbols`, `self_containment`, `strcat`, `axis_surface`), `bounded_arithmetic/` (`v_0`, `v_1`, `s_2_1`, `v_np`, `v_ph`, `i_delta_0`); y catálogo en tiempo de ejecución `registry` (`FrameworkClass`, `FrameworkRecord`, `FrameworkRegistry`, `populate_canonical_standard`, `populate_diakrisis_extensions`, `populate_msfs_catalogue`, `populate_bounded_arithmetic_family`, `populate_full_canonical`, `registry_meta_classifier_unique`). | Casi en su totalidad axiomas `@framework` emparejados con auxiliares puros del registro en tiempo de ejecución (`registry.vr`). |
+| `foundations/` | Ring 5 | `self_recognition` — espejo parametrizado por testigos de las reglas del núcleo de Verum (`k_refine_depth_strict_comprehension`, `k_univ_predicative_hierarchy`, `k_pos_strict_positivity_blocks_berardi`, `k_norm_strong_normalisation_under_prop_axioms`, `k_fwax_prop_only_admission`, `k_adj_unit_identity`, `k_adj_counit_identity`, `ladder_nu_strict_monotonicity`, `articulation_hygiene_no_overlap`). | Solo axiomas `@framework(diakrisis, ...)` (sin declaraciones `theorem` demostradas). |
+| `rich_s/` | Ring 2 | Portadores de metateoría rica razonable `(R1)`–`(R5)` (`conditions`: `RichS`, `RobinsonQInterpretation`, `ModelInU2`, `GodelCoding`, `AccessibilityWitness`, `LambekScottAdjunction`), miembros canónicos (`examples`: ZFC, NBG, MLTT, CIC, HoTT, Cubical HoTT, linear+!, Eff, ∞-topos de Lurie, cohesivo, NCG, motívico) y contraejemplos de independencia (`non_examples`). | Solo axiomas `@framework(msfs, ...)`. |
+| `s_definable/` | Ring 2 | Clase `S_S` de estructuras S-definibles (`class_s_s`: `SSMembership`, `RefinedSSMembership`), axiomas y portador del Lema 3.4 (`axioms`, `lemma_3_4`: `FormallySDefinable`) y `theorems`. | Mixto: `class_s_s`, `axioms` y `lemma_3_4` declaran axiomas `@framework(msfs, ...)`; `theorems.vr` contiene `theorem`s demostrados (`msfs_ss_local_implies_global`, `msfs_ss_either_flag_implies_global`, `msfs_refined_ss_depth_nonneg`). |
+
+### Módulos Diakrisis y MSFS de nivel superior {#top-level-diakrisis-and-msfs-modules}
+
+| Módulo | Anillo | Tipos clave y portadores ejecutables | Frontera entre `theorem` demostrado y `axiom` `@framework` |
+| --- | --- | --- | --- |
+| `core.math.strata` | Ring 2 | `MathObject`, `Stratum` (`L_Fnd`, `L_Cls`, `L_Cls_top`, `L_Abs`), `math_stratum_tag`, testigos constructivos (`StratumDefinabilityWitness`, `StratumMembershipWitness`, `StratumExclusionWitness`, `EmptyStratumRefutation`, `NonCollapseWitness`, `StrictInclusionWitness`, `ConcreteStrictInclusionWitness`, `infty_cosmoi_no_max1_witness`, `strata_non_vacuity_witness`) | Solo axiomas `@framework(msfs, ...)` (Proposición 2.2 / 2.3 y refutación `L_Abs = ∅`) |
+| `core.math.stack_model` | Ring 3 | `Universe`, `universe_as_text`, `universe_eq`, `universe_lt`, `StackArticulation` | Solo axiomas `@framework(diakrisis, ...)` (ascenso de universo `κ_1 → κ_2`, reflexión de Drake, no representabilidad, cota ajustada de 2 inaccesibles) |
+| `core.math.meta_cls` y `core.math.meta_cls_theorems` | Ring 2 | `MetaClsWitness`, `MetaClsTopWitness`, `CanonicalMaxClassifierWitness`, `CanonicalPhiFWitness`, `EssentialSurjectivityPhiFWitness`, `FullFaithfulPhiFWitness`, `WhiteheadLiftWitness`, `MetaCategoricityWitness`, `StructuralMultiplicityWitness` | Dividido: `meta_cls.vr` declara axiomas de paso `@framework(msfs, ...)`; `meta_cls_theorems.vr` demuestra `msfs_theorem_9_3_meta_categoricity_full`, `msfs_theorem_9_4_structural_multiplicity_full` y `msfs_theorem_9_6_meta_classification_stabilization_full` como `theorem`s sobre esos testigos |
+| `core.math.syn_mod_axioms` y `core.math.syn_mod` | Ring 2 | Portadores categóricos `Syn(F)` / `Mod(F)` y puente de accesibilidad | Dividido: `syn_mod_axioms.vr` declara axiomas `@framework(msfs, ...)`; `syn_mod.vr` demuestra `msfs_definition_3_3_o2_via_accessibility` y `syn_mod_lemma_3_4_steps_2_3` como `theorem`s |
+| `core.math.absolute_layer` | Ring 2 | `FSWitness`, `Pi4Witness`, `Pi3MaxWitness`, `RefinedLAbsWitness`, `sample_fs_non_vacuity_witness` | Solo axiomas `@framework(msfs, ...)` (Definición 4.4 y puentes de paso AFN-T) |
+| `core.math.dual_absolute_layer` y `core.math.dual_absolute_layer_theorems` | Ring 2 | `DualConditionFS`, `DualConditionPi4`, `DualConditionPi3Max`, `DualLAbsCandidate`, `AcOcMoritaDualityWitness` y protocolos de paso de testigos | Dividido: `dual_absolute_layer.vr` declara axiomas `@framework(msfs, ...)`; `dual_absolute_layer_theorems.vr` demuestra `msfs_theorem_10_4_ac_oc_morita_duality_full` como `theorem` |
+| `core.math.diakrisis_primitive` | Ring 2 | `DiakrisisPrimitive`, `RefinedDiakrisisPrimitive`, `CanonicalDiakrisisPrimitive`, `canonical_diakrisis_primitive`, `canonical_refined_diakrisis_primitive` | `theorem` demostrado (`diakrisis_refined_t_alpha_rank_nonneg`); cero declaraciones `axiom` |
+| `core.math.open_question` | Ring 2 | `OpenQuestionStatus` (`OqClosed`, `OqOpen`, `OqClosedByLP`), `OpenQuestion`, `ConcreteOpenQuestion`, `open_question_is_closed_status`, `open_question_is_open_status`, `msfs_open_question_q1`..`q5`, `msfs_open_questions_registry` | `theorem` demostrado (`open_question_status_dichotomy`); cero declaraciones `axiom` |
+
+---
+
+## Véase también {#see-also}
+
+- **[simd](/es/docs/stdlib/simd)** — vectores SIMD utilizados internamente por `math.tensor`.
+- **[intrinsics](/es/docs/stdlib/intrinsics)** — primitivas sin procesar de CPU/GPU.
+- **[theory_interop](/es/docs/stdlib/theory-interop)** — registro de teorías, traducción, auditoría de coherencia y coordenadas MSFS que consumen `math.infinity_topos`, `math.kan_extension` y `math.giry`.
+- **[action](/es/docs/stdlib/action)** — promulgaciones del lado DC y catálogo de mónadas de Kleisli emparejados con `core.math`.
+- **[architecture](/es/docs/stdlib/architecture)** — fundamento `@arch_module` y anotaciones de estratos MSFS.
 - **[proof](/es/docs/stdlib/proof)** — certificados de prueba que verifican las obligaciones de los módulos matemáticos.
-- **[Verificación → cúbica y HoTT](/es/docs/verification/cubical-hott)** — los tipos de camino que `math.hott` codifica.
+- **[Verificación → cúbica y HoTT](/es/docs/verification/cubical-hott)** — tipos de camino cúbicos modelados por `math.hott` y `math.hott_theorems`.
+- **[Verificación → axiomas de marco](/es/docs/verification/framework-axioms)** — auditoría de postulados `@framework` en `core.math.frameworks`.

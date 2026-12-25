@@ -4,8 +4,10 @@ title: "API 参考 —— 布局"
 description: "Rect、LayoutConstraint、TermLayout、Flex、FlexLayout、GridLayout 及响应式断点。"
 locale: "zh"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "ad7094700fe21787"
+canonicalSha256: "44372f3b56c901c6"
 slug: "/zh/docs/stdlib/term/reference/api-layout"
+status: partial
+status_detail: "在解释器下，core-tests/term/layout/constraint 已有部分覆盖；rect、flex 和 grid 测试套件仍处于未验证状态。"
 ---
 
 # API 参考 —— 布局 {#api-reference-layout}

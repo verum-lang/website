@@ -4,8 +4,10 @@ title: "Справочник API — события"
 description: "Event, KeyEvent, MouseEvent, ResizeEvent, EventStream, AsyncEventStream, InputParser и Modifiers."
 locale: "ru"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "0c0bcf4ea14dea4f"
+canonicalSha256: "684093b61640e366"
 slug: "/ru/docs/stdlib/term/reference/api-event"
+status: unverified
+status_detail: "Типы событий, ANSI-парсер InputParser и синхронные/асинхронные потоки событий реализованы в core.term.event; core-tests/term/event/{keys, types} остаются непроверенными в INVENTORY.md."
 ---
 
 # Справочник API — события {#api-reference-events}

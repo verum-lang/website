@@ -2,10 +2,12 @@
 sidebar_position: 1
 locale: "de"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "58b22415755c04bd"
+canonicalSha256: "8ae62d343819edb5"
 slug: "/de/docs/stdlib/term/reference/api-widgets"
 title: "API-Referenz — Widgets"
 description: "Vollständige Signaturreferenz für jedes Widget in `core.term.widget`."
+status: unverified
+status_detail: "Alle 19 integrierten Widgets sind in core.term.widget implementiert; die Widget-Testsuiten unter core-tests/term/widget/ sind in INVENTORY.md derzeit unverifiziert."
 ---
 
 # API-Referenz — Widgets {#api-reference-widgets}

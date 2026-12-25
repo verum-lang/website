@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` 是代码树中最薄弱的模块——整数接收器上的取反（negation）未能分派，其下游的失败均由此引发。`bigint` 已完整实现。"
 locale: "zh"
 canonicalId: "stdlib/text"
-canonicalSha256: "41c6139ab2528a82"
+canonicalSha256: "f5c60aceb6bb37c6"
 slug: "/zh/docs/stdlib/text"
 ---
 
@@ -28,38 +28,52 @@ slug: "/zh/docs/stdlib/text"
 > 回归测试锁定每个活跃缺陷。当缺陷修复时，移除 `@ignore` 即应
 > 立即使测试变为通过。
 
-`Text` 是 Verum 的字符串类型：采用 UTF-8 编码，可通过 `&mut` 原地修改，
-并对短字符串提供小字符串存储（small-string storage）。其源码字段为
-`{ptr: &unsafe Byte, len: Int, cap: Int}`。运行时同时追踪存储
-所有权；仅凭容量本身并不能标识分配器或允许释放缓冲区。
-这些字段并不构成可移植的外部 ABI。
+`Text` 是 Verum 的 UTF-8 字符串类型：可通过 `&mut` 原地修改，并对短字符串提供小字符串存储（small-string storage）。其源码字段为 `{ptr: &unsafe Byte, len: Int, cap: Int}`。运行时同时追踪存储所有权；仅凭容量本身并不能标识分配器或允许释放缓冲区。这些字段并不构成可移植的外部 ABI。
+
+- **环层级放置（`core/rings.toml`）：** `text.text`、`text.char` 和 `text.binary64`（IEEE 754 十进制到 binary64 解析）位于 **Ring 0（`primitive`）**，`Text` 由 `core.prelude` 自动重导出。`core.text` 伞状模块以及 `format`、`regex`、`builder`、`case_fold`、`tagged_literals` 和 `numeric` 位于 **Ring 2（`data`）**。
+- **挂载路径：** `Text` 无需挂载即可直接使用；其他辅助项可从 `core.text.{...}`、`core.text.prelude.*` 或具体子模块（`core.text.regex`、`core.text.builder`、`core.text.case_fold`、`core.text.numeric.*`）挂载。
+
+```verum
+mount core.text.builder.TextBuilder;
+mount core.text.regex.Regex;
+
+fn main() {
+    let mut b = TextBuilder.with_capacity(32);
+    b.push(&"hello, ");
+    b.push(&"verum");
+    let greeting = b.into_text();
+
+    let re = Regex.new("v[a-z]+").unwrap();
+    assert_eq(re.find(&greeting), Maybe.Some("verum".clone()));
+}
+```
 
 | 文件 | 包含内容 | 状态 |
 |---|---|---|
-| [`text.vr`](#text) | `Text` + 100+ 方法 API 表面 | **partial** — [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) |
-| [`char.vr`](#char) | `Char` + 分类、转换、`CharPattern`、`GeneralCategory` | **partial** — [core-tests/text/char](https://github.com/verum-lang/verum/tree/main/core-tests/text/char) |
-| [`format.vr`](#formatting-write) | `Formatter`、`FormatSpec`、`Alignment`、`Sign`、`DebugStruct`/`Tuple`/`List`/`Map`、`Write`、`print`/`println`/`eprint`/`eprintln`、`dbg`、`format_display`、`format_debug` | **stable** — [core-tests/text/format](https://github.com/verum-lang/verum/tree/main/core-tests/text/format) |
-| [`regex.vr`](#regex) | `Regex`、`RegexError` — 基于纯 Verum 引擎（`regex_engine.vr`）的 7 项操作，与执行层级无关 | **stable** — [core-tests/text/regex](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex) |
+| [`text.vr`](#text) | `Text` UTF-8 API、迭代器（`Chars`、`ByteIter`、`CharIndices`、`Lines`、`TextMatches`、`TextMatchIndices`）、`Utf8Error`、`Utf16Error` | **partial** — [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) |
+| [`char.vr`](#char) | `Char` 分类、UTF-16 编码、`CharPattern`、`GeneralCategory` | **partial** — [core-tests/text/char](https://github.com/verum-lang/verum/tree/main/core-tests/text/char) |
+| [`format.vr`](#formatting-write) | `Formatter`、`FormatSpec`、`TextAlignment`、`Sign`、`FmtResult`、`DebugStruct`/`Tuple`/`List`/`Map`、`WriteError`/`WriteErrorKind`、`LowerHex`/`UpperHex`/`Binary`/`Octal`/`LowerExp`/`UpperExp`、`int_to_text`/`int_to_text_radix`、`print`/`println`/`eprint`/`eprintln`、`dbg`、`format_display`、`format_debug` | **stable** — [core-tests/text/format](https://github.com/verum-lang/verum/tree/main/core-tests/text/format) |
+| [`regex.vr`](#regex) | `Regex`、`RegexError` —— 基于纯 Verum 引擎（`regex_engine.vr`）的七项操作，与执行层级无关 | **stable** — [core-tests/text/regex](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex) |
 | [`tagged_literals.vr`](#tagged-literals) | `validate_json` / `validate_sql` / `validate_uri` 运行时校验器 | **stable** — [core-tests/text/tagged_literals](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals) |
-| [`case_fold.vr`](#case-folded-comparison) | `fold_char_ascii` / `fold_byte_ascii` / `fold_text_ascii` / `compare_ascii_nocase` / `equal_ascii_nocase`（SQLite NOCASE） | **stable** — [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) |
+| [`case_fold.vr`](#case-folded-comparison) | `fold_char_ascii` / `fold_byte_ascii` / `fold_text_ascii` / `compare_ascii_nocase` / `equal_ascii_nocase`（仅限 ASCII 的 SQLite `NOCASE`） | **stable** — [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) |
 | [`builder.vr`](#textbuilder) | `TextBuilder` — 增量字符串构造 | **stable** — [core-tests/text/builder](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder) |
-| [`numeric/`](#numeric-text-representations) | `Decimal`、`BigInt`、`BigDecimal`、`Rational`、`Modular` | **unverified** — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
+| [`numeric/`](#numeric-text-representations) | `Decimal`、`BigInt`、`BigDecimal`、`Rational`、`modular` | **unverified** — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
 
-状态词汇表与 `core-tests/` 所使用的一致。请注意上表各行并未链接到一致性目录，因此与其他标准库页面不同，此处的条目无法对照套件自身的记录进行核验：
+状态词汇表 —— 与一致性清单（`core-tests/INVENTORY.md`）共用；上方及[一致性与已知限制](#conformance-defects)中的每个模块行均直接链接至其一致性测试套件目录：
 
 | 状态 | 含义 |
 |---|---|
 | **complete** | 满足 **stable** 的全部要求，并达到一致性清单为其最高评级设定的覆盖标准：代数定律由基于属性的测试锁定、跨标准库集成已验证，且模块的审计发现已落地或完成分流。**stable** 模块在这些条件落地后方能晋升为 **complete**——二者并非同义词。 |
 | **stable** | 每个公开方法均已通过一致性测试。代数定律由穷举或大域属性测试锁定。跨标准库集成已验证。解释器与 AOT 在每个测试上行为一致。可在生产环境中安全依赖。 |
-| **partial** | 公开 API 的部分子集已通过一致性测试且稳定。其余部分在 `regression_test.vr` 中通过 `@ignore` 测试锁定阻碍覆盖的具体缺陷。未被忽略的 API 表面可安全使用；其余问题均在各模块的“已知缺陷”下记录。 |
+| **partial** | 公开 API 的部分子集已通过一致性测试且稳定。其余部分在 `regression_test.vr` 中通过 `@ignore` 测试锁定阻碍覆盖的具体缺陷。未被忽略的 API 表面可安全使用；其余问题均在“一致性与已知限制”下按模块记录。 |
 | **regression-only** | 模块受限于上游标准库或语言级缺陷。公开 API 测试尚不能通过——仅存在 `@ignore` 回归测试以锁定缺陷形态。在升级状态前应避免在生产中使用。 |
 | **undocumented** | 本参考文档具有权威性，但该模块尚未接入 `core-tests/` 一致性测试套件。当前页面为基于源码的尽力快照，可能与运行时行为存在偏差。 |
 | **unverified** | 一致性测试套件尚未针对该模块运行，因此该行不代表任何实测结果。与 **undocumented** 不同之处在于：该模块**已经**接入 `core-tests/`，但自活跃性检查开始要求记录结果以来尚未产生过测试记录。 |
 
-`Text` 实现了：`Clone`、`Drop`、`Eq`、`Ord`、`Hash`、`Default`、
-`Length`、`Debug`、`Display`、`AsRef<[Byte]>`、`Add`、`Add<&Text>`、
-`AddAssign<Text>`、`AddAssign<&Text>`、`From<&str>`、`From<Char>`、
-`FromStr`（以及通过 Text 为每个基础类型实现的 FromStr）、`FromIterator<Char>`、
+`Text` 实现了：`Clone`、`Drop`、`PartialEq`、`Eq`、`Ord`、`Hash`、`Default`、
+`Length`、`Debug`、`Display`、`AsRef<[Byte]>`、`Unpin`、`Add`、`Add<&Text>`、
+`AddAssign<Text>`、`AddAssign<&Text>`、`From<&Text>`、`From<Char>`、
+`FromStr`（以及通过 `Text` 为每个基础类型实现的 `FromStr`）、`FromIterator<Char>`、
 `Extend<Char>`、`Extend<Text>`。
 
 ---
@@ -120,7 +134,7 @@ fn byte_extents(text: &Text) -> (Int, Int) {
 拥有所有权的局部变量与参数使用带类型的清理逻辑，其存储所有权由执行分配的操作提供。
 向拥有所有权的局部变量及记录字段赋值会释放其先前的存储；池化的字面量字节保持共享。
 所有容器与异常退出路径上的完整回收目前仍未完全验证。请参阅
-[复制所有权值](../language/references.md#copying-owned-values)。
+[复制所有权值](/zh/docs/language/references#copying-owned-values)。
 
 ### 索引（基于字节与基于字符） {#indexing-byte-and-char-based}
 
@@ -255,9 +269,9 @@ s.lines() -> Lines
 ```
 
 > **`rsplit` 顺序契约。**
-> `"a,b,c".rsplit(",")` → `["c", "b", "a"]`，且
-> `"a,b,c,d".rsplitn(2, ",")` → `["d", "a,b,c"]`——遵循业界标准的
-> 从右到左顺序。由 `core-tests/text/text/regression_test.vr::regression_z_rsplit*` 锁定。
+> `"a,b,c".rsplit(&",")` → `["c", "b", "a"]`，且
+> `"a,b,c,d".rsplitn(2, &",")` → `["d", "a,b,c"]`——遵循业界标准的
+> 从右到左顺序，由 `core-tests/text/text/regression_test.vr` 中的 `regression_z_rsplit*` 控制项锁定。
 
 ### 修剪与剥离 {#trimming-stripping}
 
@@ -268,6 +282,9 @@ s.trim_end() -> Text
 s.trim_matches(pattern: &Text) -> Text
 s.trim_start_matches(pattern: &Text) -> Text
 s.trim_end_matches(pattern: &Text) -> Text
+s.trim_matches_char(ch: Char) -> Text          // 单 Char 修剪，无需分配单字符 Text
+s.trim_start_matches_char(ch: Char) -> Text
+s.trim_end_matches_char(ch: Char) -> Text
 s.strip_prefix(prefix: &Text) -> Maybe<Text>   // 匹配时返回 Some(rest)，否则返回 None
 s.strip_suffix(suffix: &Text) -> Maybe<Text>
 s.remove_prefix(prefix: &Text) -> Text         // 匹配时返回 rest，否则返回 self
@@ -489,7 +506,7 @@ type GeneralCategory is
 `is_punctuation()`、`is_symbol()`、`is_separator()`、`is_other()`。
 实现了 `Debug`。
 
-### `CharPattern` — 谓词协议 {#charpattern-predicate-trait}
+### `CharPattern` — 字符谓词协议 {#charpattern-character-predicate-protocol}
 
 `CharPattern` 由 `Char`（匹配自身）、`fn(Char) -> Bool`（任意谓词）、
 `AnyChar`（由 `char_any_of(&[c1, c2, ...])` 构建）以及
@@ -505,8 +522,13 @@ public fn char_range(start: Char, end: Char) -> CharRange;
 
 pattern.matches(c: Char) -> Bool
 
-// 用于 Text.trim_matches、Text.split 等
-s.trim_matches(char_any_of(&[' ', '\t', '\n']))
+// 使用 CharPattern 测试单个字符：
+let ws = char_any_of(&[' ', '\t', '\n']);
+assert(ws.matches('\t'));
+
+// Text.trim_matches 接受 &Text；单个 Char 请使用 trim_matches_char：
+let clean = "---hello---".trim_matches(&"-");
+let trimmed = "///path///".trim_matches_char('/');
 ```
 
 ---
@@ -555,20 +577,11 @@ f"{name:.5}"       // 截断为 5 个字符
 
 ---
 
-## 格式化与 `Write` {#formatting-write}
+## 格式化 {#formatting-write}
 
-### `Write` 协议 {#write-protocol}
-
-格式化输出的写入目标。
-
-```verum
-public type Write is protocol {
-    fn write(&mut self, bytes: &[Byte]) -> IoResult<Int>;
-    fn write_str(&mut self, s: &Text)   -> IoResult<()>;       // 默认实现
-    fn write_char(&mut self, c: Char)   -> IoResult<()>;       // 默认实现
-    fn flush(&mut self)                 -> IoResult<()>;
-};
-```
+:::note{title="字节接收器 Write 协议"}
+`core.text.format` 并不单独定义 `Write` 协议 —— [`core.io.protocols.Write`](/zh/docs/stdlib/io) 是整个标准库中唯一的字节接收器协议。`core.text.format` 提供 `WriteError` / `WriteErrorKind`，从 `core.base.protocols` 重导出规范的格式化类型，并定义专用的数值格式化协议与打印辅助函数。
+:::
 
 ### `WriteError` 与 `WriteErrorKind` {#writeerror-writeerrorkind}
 
@@ -576,12 +589,14 @@ public type Write is protocol {
 public type WriteError      is { kind: WriteErrorKind };
 public type WriteErrorKind  is Io | BufferFull | Encoding;
 
-WriteError.io()           -> WriteError
-WriteError.buffer_full()  -> WriteError
+implement WriteError {
+    public fn io()           -> WriteError;
+    public fn buffer_full()  -> WriteError;
+}
 ```
 
-`WriteErrorKind` 实现了 `Eq`、`Display`、`Debug`。`WriteError`
-实现了 `Eq`、`Display`、`Debug`。
+`WriteError.io()` 与 `WriteError.buffer_full()` 是公开构造函数。
+`WriteErrorKind` 与 `WriteError` 均实现了 `PartialEq`、`Eq`、`Display` 和 `Debug`。
 
 ### `TextAlignment` / `Sign` {#textalignment-sign}
 
@@ -621,15 +636,39 @@ public type FormatSpec is {
 
 ### `Formatter` / `TextFormatter` {#formatter-textformatter}
 
-每个 `Display` / `Debug` 实现中的接收器，实现了 `Write`。
+每个 `Display` / `Debug` 实现中的接收器（`TextFormatter` 是 `Formatter` 的别名，定义于 `core.base.protocols` 并由 `core.text.format` 重导出）。`Formatter` 提供固有写入方法（`write_str`、`write_char`、`write_bytes`、`write_int`、`write_float`）、格式规范访问器（`width`、`precision`、`align`、`fill`、`alternate`）以及结构化调试构建器（`debug`、`debug_struct`、`debug_tuple`、`debug_list`、`debug_map`）。
 
 ```verum
 implement Display for Point {
-    fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+    fn fmt(&self, f: &mut Formatter) -> FmtResult {
         f.write_str(&f"({self.x}, {self.y})")
     }
 }
+```
 
+### 专用格式化协议 {#specialized-formatting-protocols}
+
+`core.text.format` 为替代数值表示形式定义了六个专用格式化协议：
+
+| 协议 | 格式说明符 | 方法 | 内置实现 |
+|---|---|---|---|
+| `LowerHex` | `{:x}` | `fn fmt_lower_hex(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `UpperHex` | `{:X}` | `fn fmt_upper_hex(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `Binary` | `{:b}` | `fn fmt_binary(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `Octal` | `{:o}` | `fn fmt_octal(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Int` |
+| `LowerExp` | `{:e}` | `fn fmt_lower_exp(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Float` |
+| `UpperExp` | `{:E}` | `fn fmt_upper_exp(&self, f: &mut Formatter) -> Result<(), FormatError>` | `Float` |
+
+`core.text.format` 中的便捷格式化函数：
+
+```verum
+int_to_text(n: Int) -> Text                      // 十进制；安全处理 Int.MIN
+int_to_text_radix(n: Int, radix: Int) -> Text    // 2..=36 进制，小写数字字母
+format_hex(value: &Int) -> Text
+format_binary(value: &Int) -> Text
+format_octal(value: &Int) -> Text
+format_lower_exp(value: &Float) -> Text          // 默认精度 6
+format_upper_exp(value: &Float) -> Text          // 默认精度 6
 ```
 
 ### 调试辅助器 {#debug-helpers}
@@ -675,11 +714,24 @@ eprint(s: &Text)
 eprintln(s: &Text)
 
 format_debug<T: Debug>(value: &T) -> Text             // 纯函数
+format_debug_text(s: &Text) -> Text                   // 纯函数；带引号/转义的 Text
 format_display<T: Display>(value: &T) -> Text         // 纯函数
 dbg<T: Debug>(value: T) -> T                          // 输出到 stderr 并原样返回
 ```
 
-`FormatResult` 是 `Result<(), FormatError>`——`Display.fmt` 与 `Debug.fmt_debug` 的规范返回类型。
+`FmtResult` 是 `Result<(), FormatError>`——`Display.fmt` 与 `Debug.fmt_debug` 的规范返回类型。
+
+### 模块常量与 `core.text.prelude` {#module-constants-and-core-text-prelude}
+
+定义于 `core/text/mod.vr`：
+
+```verum
+public const SSO_CAPACITY: Int = 23;                // 内联小字符串字节容量
+public const MAX_UTF8_BYTES: Int = 4;               // 每个 Char 的最大 UTF-8 字节数
+public const REPLACEMENT_CHARACTER: Char = '\u{FFFD}';
+```
+
+对于大量使用格式化和标准输出/标准错误输出的文件，`mount core.text.prelude.*;` 可一次性将 `Text`、`Chars`、`print`、`println`、`eprint`、`eprintln`、`dbg`、`Formatter` 与 `FormatSpec` 引入作用域。
 
 ---
 
@@ -708,7 +760,7 @@ dbg<T: Debug>(value: T) -> T                          // 输出到 stderr 并原
 |---------|-------|
 | 字面量、`\.` `\$` `\\` `\n` `\t` `\r` | 转义字面量 |
 | `[a-z]`、`[^…]` | 字符范围 + 字符类内转义 |
-| `\d \w \s` / `\D \W \S` | ASCII 语义（v1） |
+| `\d \w \s` / `\D \W \S` | ASCII 语义 |
 | `.` | 除 `\n` 外的任意字节 |
 | `*` `+` `?` `{m}` `{m,}` `{m,n}` | 贪婪匹配，可作用于任意原子（含分组） |
 | `(…)` | 位置捕获组；带量词的分组取最后一次重复的捕获 |
@@ -850,7 +902,7 @@ let eq:  Bool     = equal_ascii_nocase(&a, &b);
 
 | 模块 | 类型 | 用途 |
 |---|---|---|
-| `decimal` | `Decimal { coefficient: Int, scale: Int }` | 定点数（标度 0..=18，i64 尾数）。PG `NUMERIC` 编解码器。适用于金融计算。 |
+| `decimal` | `Decimal { coefficient: Int, scale: Int }` | 定点数（标度 0..=18，64 位有符号 `Int` 尾数）。PG `NUMERIC` 编解码器。适用于金融计算。 |
 | `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | 任意精度有符号整数（以 `10^9` 为基数的分块，小端序）。 |
 | `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | 采用 `BigInt` 尾数的 `Decimal` 姊妹类型。标度最高支持 1024。 |
 | `rational` | `Rational { num: BigInt, den: BigInt }` | 以规范约分形式表示的精确有理数算术（欧几里得 GCD）。 |
@@ -967,20 +1019,20 @@ fn word_freq(text: &Text) -> Map<Text, Int> {
 
 `core-tests/text/` 套件为每个子模块锁定了契约：
 
-| 子模块 | 状态 | 当前说明 |
+| 子模块 | 状态 | 一致性套件与当前说明 |
 |---|---|---|
-| `text/text` | **partial** | AOT 用户代码中 `core.text.ParseError` 与 `core.cli.error.ParseError` 的挂载作用域名称消歧仍存在限制。 |
-| `text/char` | **partial** | 核心 Unicode 分类与编码在解释器下通过；少量边界回归仍在跟进中。 |
-| `text/case_fold` | **stable** | 完整 Unicode 大小写折叠一致性在解释器下通过。 |
-| `text/builder` | **stable** | — |
-| `text/format` | **stable** | 对 `&Primitive` 格式化辅助函数采用显式局部解引用绑定（见下文）。 |
-| `text/regex` | **stable** | — |
-| `text/tagged_literals` | **stable** | — |
-| `text/numeric/decimal` | **partial** | 算术取反及相关运算仍为部分支持。 |
-| `text/numeric/bigint` | **stable** | — |
-| `text/numeric/bigdecimal` | **partial** | 构造器与符号守卫通过；加法与乘法仍为部分支持。 |
-| `text/numeric/rational` | **stable** | — |
-| `text/numeric/modular` | **stable** | — |
+| `text/text` | **partial** | [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) —— AOT 用户代码中 `core.text.ParseError` 与 `core.cli.error.ParseError` 的挂载作用域名称消歧仍存在限制。 |
+| `text/char` | **partial** | [core-tests/text/char](https://github.com/verum-lang/verum/tree/main/core-tests/text/char) —— 核心 Unicode 分类与编码在解释器下通过；少量边界回归仍在跟进中。 |
+| `text/case_fold` | **stable** | [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) —— 仅限 ASCII 的大小写折叠（SQLite `NOCASE` 语义；非 ASCII 字节原样透传）在解释器下通过。 |
+| `text/builder` | **stable** | [core-tests/text/builder](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder) —— 增量文本构造在解释器下通过。 |
+| `text/format` | **stable** | [core-tests/text/format](https://github.com/verum-lang/verum/tree/main/core-tests/text/format) —— 对 `&Primitive` 格式化辅助函数采用显式局部解引用绑定（见下文）。 |
+| `text/regex` | **stable** | [core-tests/text/regex](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex) —— 纯 Verum 正则编译、搜索、捕获、切分与替换在解释器下通过。 |
+| `text/tagged_literals` | **stable** | [core-tests/text/tagged_literals](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals) —— JSON、SQL 与 URI 标记字面量的结构校验器在解释器下通过。 |
+| `text/numeric/decimal` | **partial** | [core-tests/text/numeric/decimal](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/decimal) —— 算术取反及相关运算仍为部分支持。 |
+| `text/numeric/bigint` | **stable** | [core-tests/text/numeric/bigint](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigint) —— 任意精度整数算术在解释器下通过。 |
+| `text/numeric/bigdecimal` | **partial** | [core-tests/text/numeric/bigdecimal](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigdecimal) —— 构造器与符号守卫通过；加法与乘法仍为部分支持。 |
+| `text/numeric/rational` | **stable** | [core-tests/text/numeric/rational](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/rational) —— 精确约分有理数算术在解释器下通过。 |
+| `text/numeric/modular` | **stable** | [core-tests/text/numeric/modular](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/modular) —— GCD、模幂/模逆/模平方根、素性判定与 CRT 在解释器下通过。 |
 
 ### 关键编译器与运行时限制 {#highest-leverage-open-defects}
 
