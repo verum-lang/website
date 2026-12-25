@@ -147,6 +147,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
           sparse-checkout: wrangler.jsonc
+          sparse-checkout-cone-mode: false
 
       - name: Download staged static site output
         uses: actions/download-artifact@v8.0.2
@@ -158,6 +159,7 @@ jobs:
         uses: cloudflare/wrangler-action@v3
         with:
           wranglerVersion: '4'
+          packageManager: npm
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy --name=${{ vars.CF_WORKER_NAME || vars.CF_PAGES_PROJECT || 'verum-lang-website' }}
