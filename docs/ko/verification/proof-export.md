@@ -4,7 +4,7 @@ title: "증명 내보내기"
 description: "verum export에서 지원하는 내보내기 형식, 외부 증명 대상 거부, 출력 경로, 출처 사이드카 및 허용 요구사항."
 locale: "ko"
 canonicalId: "verification/proof-export"
-canonicalSha256: "b70701a019b80ae7"
+canonicalSha256: "1b137375358c5114"
 slug: "/ko/docs/verification/proof-export"
 ---
 
@@ -96,7 +96,7 @@ verum export --to owl2-fs -o build/domain.ofn --with-provenance
 
 ### 출처 사이드카 (`--with-provenance`) {#provenance-sidecar-with-provenance}
 
-`--to owl2-fs`와 함께 `--with-provenance`가 전달되면 Verum은 `.ofn` 파일 옆에 `<output>.provenance.json`(`schema_version: 1`)을 작성합니다. 각 항목은 프로젝트 순회 중 발견된 선언 귀속 정보를 기록합니다:
+`--to owl2-fs`와 함께 `--with-provenance`가 전달되면 Verum은 `.ofn` 파일 옆에 `<output>.provenance.json`을 작성합니다. 각 항목은 프로젝트 순회 중 발견된 선언 귀속 정보를 기록합니다:
 
 ```json
 {
@@ -118,13 +118,16 @@ verum export --to owl2-fs -o build/domain.ofn --with-provenance
 }
 ```
 
+보조 파일에는 검색된 소스 파일의 최상위 수준에 선언된 공리, 정리, 보조정리, 따름정리가 포함됩니다. `--with-provenance`를 사용하면 파일 순회 또는 구문 분석 중에 오류가 발생하거나, 이들 선언 중 하나에 있는 `@framework` 표식의 형식이 잘못되었거나, 소스 범위가 모호한 경우 두 출력 파일 중 어느 것도 쓰기 전에 내보내기가 중단됩니다.
+
 | 사이드카 필드 | 의미 |
 |---|---|
-| `schema_version` | 정수 스키마 버전 (`1`). |
+| `schema_version` | 선언 하나라도 `@framework` 표시가 여러 개 있으면 파일 전체에 버전 `2`를 사용합니다. 그 외에는 버전 `1`을 사용합니다. |
 | `target_format` | 정규 대상 문자열 (`"owl2-fs"`). |
 | `declaration_count` | 수집된 `axiom`, `theorem`, `lemma`, `corollary` 선언의 개수. |
 | `declarations[].name`, `kind`, `source_file` | 선언된 식별자, 키워드 종류 및 매니페스트 기준 상대 경로. |
-| `declarations[].framework_name`, `framework_citation` | 존재하는 경우 `@framework(name, "citation")` 메타데이터; 없으면 `null`. |
+| `declarations[].framework_name`, `framework_citation` | 표시가 하나일 때 두 필드에 해당 정보를 기록합니다. 표시가 없거나 여러 개이면 두 필드 모두 `null`입니다. |
+| `declarations[].frameworks` | 버전 `2`에서만 제공됩니다. 각 선언에 `{name, citation}` 쌍을 소스 코드 순서대로 나열하며 중복 항목과 알 수 없는 이름도 유지합니다. 표시가 없으면 목록은 `[]`입니다. |
 | `declarations[].discharge_strategy` | 항상 `"statement_only"` — 로어링된 증명 항이 없는 귀속 메타데이터임을 나타냅니다. |
 | `declarations[].obligation_hash`, `proof_term` | 예약 필드 (`null`); 출처 정보는 증명을 인증하거나 리플레이하지 않습니다. |
 

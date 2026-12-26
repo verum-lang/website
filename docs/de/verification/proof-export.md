@@ -4,7 +4,7 @@ title: Beweisexport
 description: "Unterstützte Exportformate, Ablehnung externer Beweisziele, Ausgabepfade, Herkunfts-Sidecars und Zulassungsanforderungen für verum export."
 locale: "de"
 canonicalId: "verification/proof-export"
-canonicalSha256: "b70701a019b80ae7"
+canonicalSha256: "1b137375358c5114"
 slug: "/de/docs/verification/proof-export"
 ---
 
@@ -135,7 +135,7 @@ Round-Trip-Arbeitsablauf mit `verum import --from owl2-fs`.
 ### Herkunfts-Sidecar (`--with-provenance`) {#provenance-sidecar-with-provenance}
 
 Wenn `--with-provenance` zusammen mit `--to owl2-fs` übergeben wird, schreibt
-Verum `<output>.provenance.json` neben die `.ofn`-Datei (`schema_version: 1`).
+Verum `<output>.provenance.json` neben die `.ofn`-Datei.
 Jeder Eintrag verzeichnet die während des Projektdurchlaufs ermittelte
 Deklarationszuordnung:
 
@@ -159,13 +159,16 @@ Deklarationszuordnung:
 }
 ```
 
+Die Begleitdatei erfasst Axiome, Theoreme, Lemmata und Korollare, die in den gefundenen Quelldateien auf oberster Ebene deklariert sind. Mit `--with-provenance` bricht der Export bei einem Fehler beim Durchlaufen oder Parsen der Dateien, einer fehlerhaften `@framework`-Markierung an einer dieser Deklarationen oder einem mehrdeutigen Quelltextbereich ab, bevor eine der beiden Ausgabedateien geschrieben wird.
+
 | Sidecar-Feld | Bedeutung |
 |---|---|
-| `schema_version` | Ganzzahlige Schemaversion (`1`). |
+| `schema_version` | Hat mindestens eine Deklaration mehrere `@framework`-Markierungen, gilt Version `2` für die gesamte Datei. Sonst gilt Version `1`. |
 | `target_format` | Kanonische Zielzeichenkette (`"owl2-fs"`). |
 | `declaration_count` | Anzahl der erfassten `axiom`-, `theorem`-, `lemma`- und `corollary`-Deklarationen. |
 | `declarations[].name`, `kind`, `source_file` | Deklarierter Bezeichner, Schlüsselwortart und manifest-relativer Pfad. |
-| `declarations[].framework_name`, `framework_citation` | Metadaten aus `@framework(name, "citation")`, falls vorhanden; sonst `null`. |
+| `declarations[].framework_name`, `framework_citation` | Die beiden Felder beschreiben eine einzelne Markierung. Bei keiner oder mehreren Markierungen haben beide den Wert `null`. |
+| `declarations[].frameworks` | Nur in Version `2`. Jede Deklaration enthält alle Paare `{name, citation}` in Quelltextreihenfolge, einschließlich Wiederholungen und unbekannter Namen. Ohne Markierung ist die Liste leer (`[]`). |
 | `declarations[].discharge_strategy` | Stets `"statement_only"` — kennzeichnet Zuordnungsmetadaten ohne abgesenkten Beweisterm. |
 | `declarations[].obligation_hash`, `proof_term` | Reservierte Felder (`null`); Herkunftsmetadaten zertifizieren keine Beweise und führen kein Replay durch. |
 

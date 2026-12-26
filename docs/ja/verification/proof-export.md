@@ -4,7 +4,7 @@ title: 証明のエクスポート
 description: "verum export でサポートされるエクスポート形式、外部証明ターゲットの拒否、出力パス、プロベナンスサイドカー、および受理要件。"
 locale: "ja"
 canonicalId: "verification/proof-export"
-canonicalSha256: "b70701a019b80ae7"
+canonicalSha256: "1b137375358c5114"
 slug: "/ja/docs/verification/proof-export"
 ---
 
@@ -96,7 +96,7 @@ verum export --to owl2-fs -o build/domain.ofn --with-provenance
 
 ### プロベナンスサイドカー（`--with-provenance`） {#provenance-sidecar-with-provenance}
 
-`--to owl2-fs` とともに `--with-provenance` が指定されると、Verum は `.ofn` ファイルと並べて `<output>.provenance.json`（`schema_version: 1`）を書き出します。各エントリはプロジェクト走査中に見つかった宣言の帰属情報を記録します。
+`--to owl2-fs` とともに `--with-provenance` が指定されると、Verum は `.ofn` ファイルと並べて `<output>.provenance.json`を書き出します。各エントリはプロジェクト走査中に見つかった宣言の帰属情報を記録します。
 
 ```json
 {
@@ -118,13 +118,16 @@ verum export --to owl2-fs -o build/domain.ofn --with-provenance
 }
 ```
 
+付随ファイルには、検出されたソースファイルのトップレベルで宣言された公理、定理、補題、系が含まれます。`--with-provenance` を指定した場合、ファイルの走査や構文解析でエラーが発生したり、これらの宣言のいずれかで `@framework` マーカーの形式に誤りがあったり、ソース範囲が曖昧だったりすると、エクスポートが停止し、どちらの出力ファイルにも書き込まれません。
+
 | サイドカーフィールド | 意味 |
 |---|---|
-| `schema_version` | 整数のスキーマバージョン（`1`）。 |
+| `schema_version` | 複数の `@framework` マーカーを持つ宣言が一つでもあれば、ファイル全体がバージョン `2` になります。それ以外は `1` です。 |
 | `target_format` | 正準のターゲット文字列（`"owl2-fs"`）。 |
 | `declaration_count` | 収集された `axiom`、`theorem`、`lemma`、および `corollary` 宣言の数。 |
 | `declarations[].name`, `kind`, `source_file` | 宣言された識別子、キーワード種別、およびマニフェスト相対パス。 |
-| `declarations[].framework_name`, `framework_citation` | 存在する場合の `@framework(name, "citation")` メタデータ、存在しない場合は `null`。 |
+| `declarations[].framework_name`, `framework_citation` | マーカーが一つの場合にその内容を記録します。マーカーがない場合や複数ある場合は、両方とも `null` になります。 |
+| `declarations[].frameworks` | バージョン `2` のみ。各宣言に `{name, citation}` の組をソースコード順に列挙し、重複や未知の名前も保持します。マーカーがなければ `[]` です。 |
 | `declarations[].discharge_strategy` | 常に `"statement_only"` — ローワリングされた証明項を持たない帰属メタデータであることを示します。 |
 | `declarations[].obligation_hash`, `proof_term` | 予約フィールド（`null`）；プロベナンスは証明を認証したりリプレイしたりしません。 |
 

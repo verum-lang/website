@@ -4,7 +4,7 @@ title: "Kanıt Dışa Aktarma"
 description: "Desteklenen dışa aktarma biçimleri, yabancı kanıt hedeflerinin reddi, çıktı yolları, köken yan dosyaları ve verum export kabul gereksinimleri."
 locale: "tr"
 canonicalId: "verification/proof-export"
-canonicalSha256: "b70701a019b80ae7"
+canonicalSha256: "1b137375358c5114"
 slug: "/tr/docs/verification/proof-export"
 ---
 
@@ -137,7 +137,7 @@ bölümüne bakın.
 ### Köken yan dosyası (`--with-provenance`) {#provenance-sidecar-with-provenance}
 
 `--to owl2-fs` ile birlikte `--with-provenance` geçirildiğinde Verum,
-`.ofn` dosyasının yanına `<output>.provenance.json` (`schema_version: 1`)
+`.ofn` dosyasının yanına `<output>.provenance.json`
 yazar. Her girdi, proje dolaşımı sırasında keşfedilen bildirim atfını
 kaydeder:
 
@@ -161,13 +161,16 @@ kaydeder:
 }
 ```
 
+Eşlik eden dosya, bulunan kaynak dosyalarda en üst düzeyde tanımlanmış aksiyomları, teoremleri, lemmaları ve sonuçları kapsar. `--with-provenance` kullanıldığında dosyalar taranırken veya ayrıştırılırken bir hata oluşursa, bu bildirimlerden birindeki `@framework` işaretçisi hatalı biçimlendirilmişse ya da kaynak koddaki aralık belirsizse dışa aktarma işlemi her iki çıktı dosyası da henüz yazılmadan durur.
+
 | Yan dosya alanı | Anlam |
 |---|---|
-| `schema_version` | Tam sayı şema sürümü (`1`). |
+| `schema_version` | Herhangi bir bildirimde birden fazla `@framework` işareti varsa dosyanın tamamı için sürüm `2`, aksi hâlde sürüm `1` kullanılır. |
 | `target_format` | Kanonik hedef dizgesi (`"owl2-fs"`). |
 | `declaration_count` | Toplanan `axiom`, `theorem`, `lemma` ve `corollary` bildirimlerinin sayısı. |
 | `declarations[].name`, `kind`, `source_file` | Bildirilen tanımlayıcı, anahtar sözcük türü ve manifestoya göreli yol. |
-| `declarations[].framework_name`, `framework_citation` | Varsa `@framework(name, "citation")` üst verisi; aksi halde `null`. |
+| `declarations[].framework_name`, `framework_citation` | İki alan tek bir işareti tanımlar. Hiç işaret yoksa veya birden fazla işaret varsa iki alan da `null` olur. |
+| `declarations[].frameworks` | Yalnızca sürüm `2` için geçerlidir. Her bildirimde `{name, citation}` çiftleri kaynak koddaki sırayla listelenir. Tekrarlar ve bilinmeyen adlar korunur. İşaret yoksa liste `[]` olur. |
 | `declarations[].discharge_strategy` | Her zaman `"statement_only"` — indirgenmiş bir kanıt terimi olmadan atıf üst verisini belirtir. |
 | `declarations[].obligation_hash`, `proof_term` | Ayrılmış alanlar (`null`); köken kanıtları sertifikalandırmaz veya yeniden oynatmaz. |
 

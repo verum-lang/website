@@ -4,7 +4,7 @@ title: "Експорт доведень"
 description: "Підтримувані формати експорту, відмова від цільових форматів сторонніх довідників, шляхи виводу, супровідні файли походження та вимоги допуску для verum export."
 locale: "uk"
 canonicalId: "verification/proof-export"
-canonicalSha256: "b70701a019b80ae7"
+canonicalSha256: "1b137375358c5114"
 slug: "/uk/docs/verification/proof-export"
 ---
 
@@ -134,8 +134,8 @@ verum export --to owl2-fs -o build/domain.ofn --with-provenance
 ### Супровідний файл походження (`--with-provenance`) {#provenance-sidecar-with-provenance}
 
 Коли разом із `--to owl2-fs` передається `--with-provenance`, Verum
-записує `<output>.provenance.json` поруч із файлом `.ofn`
-(`schema_version: 1`). Кожен запис фіксує атрибуцію оголошення,
+записує `<output>.provenance.json` поруч із файлом `.ofn`.
+Кожен запис фіксує атрибуцію оголошення,
 виявлену під час обходу проєкту:
 
 ```json
@@ -158,13 +158,16 @@ verum export --to owl2-fs -o build/domain.ofn --with-provenance
 }
 ```
 
+Супровідний файл охоплює аксіоми, теореми, леми й наслідки, оголошені на верхньому рівні у знайдених вихідних файлах. З параметром `--with-provenance` помилка обходу чи розбору файлів, некоректна позначка `@framework` на будь-якому з цих оголошень або неоднозначний діапазон у вихідному тексті зупиняють експорт до запису будь-якого з двох файлів результату.
+
 | Поле супровідного файлу | Значення |
 |---|---|
-| `schema_version` | Цілочислова версія схеми (`1`). |
+| `schema_version` | Якщо хоча б одне оголошення має кілька позначок `@framework`, версія всього файлу — `2`. В інших випадках — `1`. |
 | `target_format` | Канонічний рядок цільового формату (`"owl2-fs"`). |
 | `declaration_count` | Кількість зібраних оголошень `axiom`, `theorem`, `lemma` та `corollary`. |
 | `declarations[].name`, `kind`, `source_file` | Оголошений ідентифікатор, вид ключового слова та шлях відносно маніфесту. |
-| `declarations[].framework_name`, `framework_citation` | Метадані `@framework(name, "citation")`, якщо присутні; інакше `null`. |
+| `declarations[].framework_name`, `framework_citation` | Обидва поля описують єдину позначку. Якщо позначок немає або їх кілька, обидва поля мають значення `null`. |
+| `declarations[].frameworks` | Лише у версії `2`. Для кожного оголошення наведено пари `{name, citation}` у порядку вихідного тексту зі збереженням повторів і невідомих імен. Без позначок список порожній (`[]`). |
 | `declarations[].discharge_strategy` | Завжди `"statement_only"` — вказує на метадані атрибуції без зниженого терма доведення. |
 | `declarations[].obligation_hash`, `proof_term` | Зарезервовані поля (`null`); інформація про походження не сертифікує і не відтворює доведення. |
 

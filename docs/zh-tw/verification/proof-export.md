@@ -4,7 +4,7 @@ title: "證明匯出"
 description: "verum export 的支援匯出格式、外部證明目標拒絕行為、輸出路徑、出處輔助檔與准入條件。"
 locale: "zh-tw"
 canonicalId: "verification/proof-export"
-canonicalSha256: "b70701a019b80ae7"
+canonicalSha256: "1b137375358c5114"
 slug: "/zh-tw/docs/verification/proof-export"
 ---
 
@@ -96,7 +96,7 @@ verum export --to owl2-fs -o build/domain.ofn --with-provenance
 
 ### 出處輔助檔（`--with-provenance`） {#provenance-sidecar-with-provenance}
 
-當 `--to owl2-fs` 搭配 `--with-provenance` 使用時，Verum 會在 `.ofn` 檔案旁寫入 `<output>.provenance.json`（`schema_version: 1`）。每個項目都會記錄在專案走訪期間探索到的宣告歸屬資訊：
+當 `--to owl2-fs` 搭配 `--with-provenance` 使用時，Verum 會在 `.ofn` 檔案旁寫入 `<output>.provenance.json`。每個項目都會記錄在專案走訪期間探索到的宣告歸屬資訊：
 
 ```json
 {
@@ -118,13 +118,16 @@ verum export --to owl2-fs -o build/domain.ofn --with-provenance
 }
 ```
 
+附屬檔案涵蓋在找到的原始碼檔案頂層宣告的公理、定理、引理和推論。使用 `--with-provenance` 時，如果走訪或剖析檔案發生錯誤、上述任一宣告中的 `@framework` 標記格式錯誤，或原始碼範圍不明確，匯出就會中止，兩個輸出檔案都不會寫入。
+
 | 輔助檔欄位 | 意義 |
 |---|---|
-| `schema_version` | 整數結構描述版本（`1`）。 |
+| `schema_version` | 只要有一項宣告包含多個 `@framework` 標記，整份檔案就使用版本 `2`，否則使用版本 `1`。 |
 | `target_format` | 正準目標字串（`"owl2-fs"`）。 |
 | `declaration_count` | 收集到的 `axiom`、`theorem`、`lemma` 與 `corollary` 宣告數量。 |
 | `declarations[].name`、`kind`、`source_file` | 已宣告的識別碼、關鍵字種類與相對於清單檔的路徑。 |
-| `declarations[].framework_name`、`framework_citation` | 若存在則為 `@framework(name, "citation")` 中繼資料；否則為 `null`。 |
+| `declarations[].framework_name`、`framework_citation` | 只有一個標記時，這兩個欄位會記錄該標記的資訊。沒有標記或有多個標記時，兩者皆為 `null`。 |
+| `declarations[].frameworks` | 僅版本 `2` 提供。每項宣告都依原始碼順序列出所有 `{name, citation}` 配對，保留重複項目和未知名稱。沒有標記時清單為 `[]`。 |
 | `declarations[].discharge_strategy` | 固定為 `"statement_only"` —— 表示僅為沒有降階證明項的歸屬中繼資料。 |
 | `declarations[].obligation_hash`、`proof_term` | 保留欄位（`null`）；出處資訊不會認證或重播證明。 |
 

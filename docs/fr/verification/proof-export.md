@@ -4,7 +4,7 @@ title: "Export de preuves"
 description: "Formats d’export pris en charge, refus des cibles de preuve externes, chemins de sortie, fichiers annexes de provenance et exigences d’admission pour verum export."
 locale: "fr"
 canonicalId: "verification/proof-export"
-canonicalSha256: "b70701a019b80ae7"
+canonicalSha256: "1b137375358c5114"
 slug: "/fr/docs/verification/proof-export"
 ---
 
@@ -135,7 +135,7 @@ le flux aller-retour avec `verum import --from owl2-fs`.
 ### Fichier annexe de provenance (`--with-provenance`) {#provenance-sidecar-with-provenance}
 
 Lorsque `--with-provenance` est passé avec `--to owl2-fs`, Verum écrit
-`<output>.provenance.json` à côté du fichier `.ofn` (`schema_version: 1`).
+`<output>.provenance.json` à côté du fichier `.ofn`.
 Chaque entrée consigne l’attribution de déclaration découverte lors du parcours
 du projet :
 
@@ -159,13 +159,16 @@ du projet :
 }
 ```
 
+Le fichier annexe couvre les axiomes, les théorèmes, les lemmes et les corollaires déclarés au premier niveau des fichiers sources détectés. Avec `--with-provenance`, une erreur de parcours ou d’analyse syntaxique des fichiers, un marqueur `@framework` mal formé sur l’une de ces déclarations ou une plage ambiguë dans le code source interrompt l’exportation avant que l’un ou l’autre des deux fichiers de sortie ne soit écrit.
+
 | Champ du fichier annexe | Signification |
 |---|---|
-| `schema_version` | Version entière du schéma (`1`). |
+| `schema_version` | Si une déclaration porte plusieurs marqueurs `@framework`, la version `2` s’applique à tout le fichier. Sinon, la version est `1`. |
 | `target_format` | Chaîne cible canonique (`"owl2-fs"`). |
 | `declaration_count` | Nombre de déclarations `axiom`, `theorem`, `lemma` et `corollary` collectées. |
 | `declarations[].name`, `kind`, `source_file` | Identifiant déclaré, mot-clé de sorte et chemin relatif au manifeste. |
-| `declarations[].framework_name`, `framework_citation` | Métadonnées `@framework(name, "citation")` lorsqu’elles sont présentes ; sinon `null`. |
+| `declarations[].framework_name`, `framework_citation` | Les deux champs décrivent le marqueur unique. En l’absence de marqueur ou en présence de plusieurs marqueurs, les deux valent `null`. |
+| `declarations[].frameworks` | Version `2` uniquement. Chaque déclaration contient les paires `{name, citation}` dans l’ordre du code source, y compris les doublons et les noms inconnus. Sans marqueur, la liste vaut `[]`. |
 | `declarations[].discharge_strategy` | Toujours `"statement_only"` — indique une métadonnée d’attribution sans terme de preuve abaissé. |
 | `declarations[].obligation_hash`, `proof_term` | Champs réservés (`null`) ; la provenance ne certifie ni ne rejoue les preuves. |
 

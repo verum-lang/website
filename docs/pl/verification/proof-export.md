@@ -4,7 +4,7 @@ title: "Eksport dowodów"
 description: "Obsługiwane formaty eksportu, odrzucanie zewnętrznych celów dowodowych, ścieżki wyjściowe, pliki poboczne proweniencji oraz wymagania przyjmowania dla verum export."
 locale: "pl"
 canonicalId: "verification/proof-export"
-canonicalSha256: "b70701a019b80ae7"
+canonicalSha256: "1b137375358c5114"
 slug: "/pl/docs/verification/proof-export"
 ---
 
@@ -135,8 +135,8 @@ oraz dwukierunkowy przepływ pracy z `verum import --from owl2-fs`.
 ### Plik poboczny proweniencji (`--with-provenance`) {#provenance-sidecar-with-provenance}
 
 Gdy `--with-provenance` zostanie przekazane razem z `--to owl2-fs`,
-Verum zapisuje `<output>.provenance.json` obok pliku `.ofn`
-(`schema_version: 1`). Każdy wpis rejestruje atrybucję deklaracji
+Verum zapisuje `<output>.provenance.json` obok pliku `.ofn`.
+Każdy wpis rejestruje atrybucję deklaracji
 odkrytą podczas przejścia po projekcie:
 
 ```json
@@ -159,13 +159,16 @@ odkrytą podczas przejścia po projekcie:
 }
 ```
 
+Plik towarzyszący obejmuje aksjomaty, twierdzenia, lematy i wnioski zadeklarowane na najwyższym poziomie w znalezionych plikach źródłowych. Przy włączonej opcji `--with-provenance` błąd przeglądania plików lub analizy składniowej, niepoprawny format znacznika `@framework` w którejkolwiek z tych deklaracji albo niejednoznaczny zakres kodu źródłowego przerywa eksport przed zapisaniem któregokolwiek z dwóch plików wyjściowych.
+
 | Pole pliku pobocznego | Znaczenie |
 |---|---|
-| `schema_version` | Całkowitoliczbowa wersja schematu (`1`). |
+| `schema_version` | Jeśli choć jedna deklaracja ma kilka znaczników `@framework`, cały plik ma wersję `2`. W przeciwnym razie ma wersję `1`. |
 | `target_format` | Kanoniczny napis celu (`"owl2-fs"`). |
 | `declaration_count` | Liczba zebranych deklaracji `axiom`, `theorem`, `lemma` i `corollary`. |
 | `declarations[].name`, `kind`, `source_file` | Zadeklarowany identyfikator, rodzaj słowa kluczowego oraz ścieżka względna wobec manifestu. |
-| `declarations[].framework_name`, `framework_citation` | Metadane `@framework(name, "citation")`, gdy są obecne; w przeciwnym razie `null`. |
+| `declarations[].framework_name`, `framework_citation` | Oba pola opisują pojedynczy znacznik. Gdy znaczników jest więcej lub nie ma żadnego, oba pola mają wartość `null`. |
+| `declarations[].frameworks` | Tylko w wersji `2`. Każda deklaracja zawiera pary `{name, citation}` w kolejności występowania w kodzie, także powtórzenia i nieznane nazwy. Bez znaczników lista jest pusta (`[]`). |
 | `declarations[].discharge_strategy` | Zawsze `"statement_only"` — wskazuje metadane atrybucji bez obniżonego termu dowodowego. |
 | `declarations[].obligation_hash`, `proof_term` | Pola zarezerwowane (`null`); proweniencja nie certyfikuje ani nie odtwarza dowodów. |
 

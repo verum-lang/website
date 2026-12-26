@@ -4,7 +4,7 @@ title: "Ekspor Bukti"
 description: "Format ekspor yang didukung, penolakan target bukti asing, jalur keluaran, sidecar provenans, dan persyaratan penerimaan untuk verum export."
 locale: "id"
 canonicalId: "verification/proof-export"
-canonicalSha256: "b70701a019b80ae7"
+canonicalSha256: "1b137375358c5114"
 slug: "/id/docs/verification/proof-export"
 ---
 
@@ -131,7 +131,7 @@ kerja bolak-balik (*round-trip*) dengan `verum import --from owl2-fs`.
 ### Sidecar provenans (`--with-provenance`) {#provenance-sidecar-with-provenance}
 
 Ketika `--with-provenance` diteruskan bersama `--to owl2-fs`, Verum menulis
-`<output>.provenance.json` di samping berkas `.ofn` (`schema_version: 1`).
+`<output>.provenance.json` di samping berkas `.ofn`.
 Setiap entri mencatat atribusi deklarasi yang ditemukan selama penelusuran
 proyek:
 
@@ -155,13 +155,16 @@ proyek:
 }
 ```
 
+Berkas pendamping mencakup aksioma, teorema, lema, dan korolari yang dideklarasikan di tingkat teratas dalam berkas sumber yang ditemukan. Jika `--with-provenance` digunakan, kesalahan saat menelusuri atau mengurai berkas, format penanda `@framework` yang salah pada salah satu deklarasi tersebut, atau rentang kode sumber yang ambigu akan menghentikan ekspor sebelum salah satu dari kedua berkas keluaran ditulis.
+
 | Bidang sidecar | Makna |
 |---|---|
-| `schema_version` | Versi skema bilangan bulat (`1`). |
+| `schema_version` | Jika ada deklarasi dengan beberapa penanda `@framework`, seluruh berkas menggunakan versi `2`. Jika tidak, versinya `1`. |
 | `target_format` | String target kanonik (`"owl2-fs"`). |
 | `declaration_count` | Jumlah deklarasi `axiom`, `theorem`, `lemma`, dan `corollary` yang terkumpul. |
 | `declarations[].name`, `kind`, `source_file` | Pengidentifikasi terdeklarasi, jenis kata kunci, dan jalur relatif terhadap manifes. |
-| `declarations[].framework_name`, `framework_citation` | Metadata `@framework(name, "citation")` bila ada; jika tidak, `null`. |
+| `declarations[].framework_name`, `framework_citation` | Kedua bidang menjelaskan satu penanda. Jika tidak ada penanda atau ada lebih dari satu, keduanya bernilai `null`. |
+| `declarations[].frameworks` | Hanya pada versi `2`. Setiap deklarasi memuat pasangan `{name, citation}` sesuai urutan dalam kode sumber, termasuk pengulangan dan nama yang tidak dikenal. Tanpa penanda, daftarnya `[]`. |
 | `declarations[].discharge_strategy` | Selalu `"statement_only"` — menandakan metadata atribusi tanpa term bukti yang diturunkan. |
 | `declarations[].obligation_hash`, `proof_term` | Bidang cadangan (`null`); provenans tidak mensertifikasi atau memutar ulang bukti. |
 

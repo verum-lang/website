@@ -124,7 +124,7 @@ workflow with `verum import --from owl2-fs`.
 ### Provenance sidecar (`--with-provenance`)
 
 When `--with-provenance` is passed with `--to owl2-fs`, Verum writes
-`<output>.provenance.json` alongside the `.ofn` file (`schema_version: 1`).
+`<output>.provenance.json` alongside the `.ofn` file.
 Each entry records declaration attribution discovered during the project walk:
 
 ```json
@@ -147,13 +147,16 @@ Each entry records declaration attribution discovered during the project walk:
 }
 ```
 
+The sidecar covers top-level axioms, theorems, lemmas and corollaries in the discovered source files. With `--with-provenance`, a file traversal or parse error, a malformed `@framework` marker on any of these declarations or an ambiguous source range stops the export before either output file is written.
+
 | Sidecar field | Meaning |
 |---|---|
-| `schema_version` | Integer schema version (`1`). |
+| `schema_version` | If any declaration has multiple `@framework` markers, the entire file uses version `2`. Otherwise it uses version `1`. |
 | `target_format` | Canonical target string (`"owl2-fs"`). |
 | `declaration_count` | Number of collected `axiom`, `theorem`, `lemma`, and `corollary` declarations. |
 | `declarations[].name`, `kind`, `source_file` | Declared identifier, keyword kind, and manifest-relative path. |
-| `declarations[].framework_name`, `framework_citation` | `@framework(name, "citation")` metadata when present; otherwise `null`. |
+| `declarations[].framework_name`, `framework_citation` | Both fields describe the sole marker. With zero or multiple markers both are `null`. |
+| `declarations[].frameworks` | Version `2` only. Every entry lists all `{name, citation}` pairs in source order, including repeats and unknown names. An unmarked declaration has `[]`. |
 | `declarations[].discharge_strategy` | Always `"statement_only"` — indicates attribution metadata without a lowered proof term. |
 | `declarations[].obligation_hash`, `proof_term` | Reserved fields (`null`); provenance does not certify or replay proofs. |
 

@@ -4,7 +4,7 @@ title: "Xuất chứng minh"
 description: "Các định dạng xuất được hỗ trợ, việc từ chối đích chứng minh ngoại lai, đường dẫn đầu ra, tệp phụ trợ nguồn gốc và yêu cầu tiếp nhận cho verum export."
 locale: "vi"
 canonicalId: "verification/proof-export"
-canonicalSha256: "b70701a019b80ae7"
+canonicalSha256: "1b137375358c5114"
 slug: "/vi/docs/verification/proof-export"
 ---
 
@@ -127,7 +127,7 @@ trình khứ hồi với `verum import --from owl2-fs`.
 ### Tệp phụ trợ nguồn gốc (`--with-provenance`) {#provenance-sidecar-with-provenance}
 
 Khi truyền `--with-provenance` cùng với `--to owl2-fs`, Verum ghi tệp
-`<output>.provenance.json` bên cạnh tệp `.ofn` (`schema_version: 1`).
+`<output>.provenance.json` bên cạnh tệp `.ofn`.
 Mỗi mục ghi nhận quy kết khai báo được phát hiện trong quá trình duyệt dự án:
 
 ```json
@@ -150,13 +150,16 @@ Mỗi mục ghi nhận quy kết khai báo được phát hiện trong quá trì
 }
 ```
 
+Tệp đi kèm bao gồm các tiên đề, định lý, bổ đề và hệ quả được khai báo ở cấp cao nhất trong các tệp nguồn tìm thấy. Khi dùng `--with-provenance`, nếu có lỗi khi duyệt hoặc phân tích cú pháp tệp, dấu `@framework` trên một trong các khai báo này sai định dạng hoặc phạm vi mã nguồn không rõ ràng thì quá trình xuất sẽ dừng trước khi ghi bất kỳ tệp nào trong hai tệp đầu ra.
+
 | Trường trong tệp phụ trợ | Ý nghĩa |
 |---|---|
-| `schema_version` | Phiên bản lược đồ dạng số nguyên (`1`). |
+| `schema_version` | Nếu có khai báo mang nhiều dấu `@framework`, toàn bộ tệp dùng phiên bản `2`. Các trường hợp còn lại dùng phiên bản `1`. |
 | `target_format` | Chuỗi đích chuẩn tắc (`"owl2-fs"`). |
 | `declaration_count` | Số lượng khai báo `axiom`, `theorem`, `lemma`, và `corollary` thu thập được. |
 | `declarations[].name`, `kind`, `source_file` | Định danh được khai báo, từ khóa loại khai báo, và đường dẫn tương đối theo tệp kê khai. |
-| `declarations[].framework_name`, `framework_citation` | Siêu dữ liệu `@framework(name, "citation")` khi có; nếu không là `null`. |
+| `declarations[].framework_name`, `framework_citation` | Hai trường mô tả dấu duy nhất. Nếu không có dấu hoặc có nhiều dấu, cả hai đều có giá trị `null`. |
+| `declarations[].frameworks` | Chỉ có trong phiên bản `2`. Mỗi khai báo liệt kê các cặp `{name, citation}` theo thứ tự trong mã nguồn, kể cả các cặp lặp lại và tên không xác định. Nếu không có dấu, danh sách là `[]`. |
 | `declarations[].discharge_strategy` | Luôn là `"statement_only"` — cho biết siêu dữ liệu quy kết không có hạng tử chứng minh được hạ thấp. |
 | `declarations[].obligation_hash`, `proof_term` | Các trường dành riêng (`null`); tệp phụ trợ nguồn gốc không chứng nhận hay phát lại chứng minh. |
 
