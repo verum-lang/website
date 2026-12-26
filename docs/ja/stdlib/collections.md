@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ適合性スイートは List、Map、Set、Multiset、Deque、BinaryHeap、Slice、LruCache（complete）、BloomFilter、HyperLogLog、CountMinSketch、ConsistentHash、AdjacencyList、および ByteTrie をカバーしています。BTree、TtlCache、および AliasSampler は regression-only であり、Reservoir/Toposort/UnionFind は INVENTORY.md において unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/collections"
-canonicalSha256: "f0535257643e3c23"
+canonicalSha256: "1793794d4e95f820"
 slug: "/ja/docs/stdlib/collections"
 ---
 
@@ -71,7 +71,7 @@ fn main() {
 | `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — 構築、各バリアントでの `push_pop` と `replace`、`try_push`、単一要素、いずれの順序での挿入、重複要素、リスト変換、`clear`、および一括 drain が安全なインデックス付きアクセサを用いてカバーされています。 |
 | `btree.vr` | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — インタプリタは挿入、可変検索、削除、ルート分割、マージ、およびユーザー定義キーの順序付けを実行します。インベントリのステータスは `regression-only` です。 |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — 借用アクセス、キーによる検索、アフィン要素の安定ソート、連続した chunks、および window イテレータと split イテレータの最初の結果がインタプリタでカバーされています。[スライスユーティリティ](#slice-utilities-slice-vr) |
-| `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — 最近使用順（recency）、衝突、および所有された置換値がインタプリタでカバーされています。[キャッシュ](#caches) |
+| `lru.vr` | **complete** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — ユニット、プロパティ、統合、および回帰の各スイートが `--interp` 下でパスし、容量クランピング、最近使用順（recency）の更新、追い出し（eviction）、衝突、統計情報、および所有された置換値をカバーしています。[キャッシュ](#caches) |
 | `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — 生存中の値の借用、期限切れ判定、パージ、および容量追い出し（eviction）がインタプリタで検証されています。インベントリのステータスは `regression-only` です。[キャッシュ](#caches) |
 | `bloom.vr`          | **partial** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — コンストラクタ、所属判定、カウンタ、リセット、`BloomFilter.try_new`、およびエラーバリアントがカバーされています。 |
 | `hyperloglog.vr`    | **partial** | [core-tests/collections/hyperloglog](https://github.com/verum-lang/verum/tree/main/core-tests/collections/hyperloglog) — コンストラクタ、精度定数、エラーバリアント、および `merge` の精度不一致ケースがすべてカバーされています。 |

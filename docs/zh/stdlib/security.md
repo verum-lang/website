@@ -6,7 +6,7 @@ status: partial
 status_detail: "密码学原语（KDF、对称密码、AEAD、ECC、PQ、ZK）、JWT、安全标签、能力、密钥、区域、SPIFFE 与 X.509/供应链模块在 core-tests/security/* 中具有 partial 与 regression-only 覆盖率。"
 locale: "zh"
 canonicalId: "stdlib/security"
-canonicalSha256: "104f45eda5d45161"
+canonicalSha256: "9ca9869308baff09"
 slug: "/zh/docs/stdlib/security"
 ---
 
@@ -14,9 +14,9 @@ slug: "/zh/docs/stdlib/security"
 
 `core.security` 涵盖密码学构造、凭据、PKI、供应链验证、工作负载身份、密钥存储、运行时分类标签以及基于区域的隔离：
 
-- **密码学构造** — 密钥派生函数 KDF（`kdf`：HKDF、PBKDF2）、对称密码（`cipher`：AES、ChaCha20）、带关联数据的认证加密 AEAD（`aead`：AES-GCM、ChaCha20-Poly1305）、椭圆曲线密码学（`ecc`：Ed25519、X25519、P-256、ECVRF、BLS12-381 配对）、RSA 签名与加密（`sig`、`encrypt`）、后量子密码学（`pq`：ML-KEM、ML-DSA、SPHINCS+）、混合公钥加密 HPKE（`hpke`：RFC 9180）以及零知识证明系统（`zk`：Halo2 + KZG10、STARK + FRI）。
-- **高层认证与凭据原语** — JWT（RFC 7519/7515）、COSE（RFC 9052）、TOTP/HOTP（RFC 4226/6238）、采用 PHC 模块化格式的密码哈希、会话/CSRF/OTP 令牌、WebAuthn、OIDC 以及 AWS 凭据。
-- **完整性、PKI 与溯源** — Merkle 树（RFC 6962）、透明日志、SLSA/DSSE/in-toto 溯源、TUF、Sigstore 以及 X.509 与 RFC 6125 服务器身份验证。
+- **密码学构造** — 密钥派生函数 KDF（`core.security.kdf`：`hkdf` RFC 5869、`pbkdf2` RFC 8018、`argon2` RFC 9106 Argon2id）、对称密码（`cipher`：AES、ChaCha20）、带关联数据的认证加密 AEAD（`aead`：AES-GCM、ChaCha20-Poly1305）、椭圆曲线密码学（`ecc`：Ed25519、X25519、P-256、ECVRF、BLS12-381 配对）、RSA 签名与加密（`sig`、`encrypt`）、后量子密码学（`pq`：ML-KEM、ML-DSA、SPHINCS+）、混合公钥加密 HPKE（`hpke`：RFC 9180）以及零知识证明系统（`zk`：Halo2 + KZG10、STARK + FRI）。
+- **高层认证与凭据原语** — JWT（`jwt`，RFC 7519/7515）、COSE（`cose`，RFC 9052）、TOTP/HOTP（`otp`，RFC 4226/6238）、采用 PHC 模块化格式的密码哈希（`password_hash`）、会话/CSRF/OTP 令牌（`token`）、WebAuthn/FIDO2（`webauthn`）、OIDC（`oidc`）以及 AWS 凭据（`aws_credentials`）。
+- **完整性、PKI 与溯源** — Merkle 树（`merkle`，RFC 6962）、透明日志（`transparency_log`）、SLSA/DSSE/in-toto 溯源（`provenance`）、TUF（`tuf`）、Sigstore（`sigstore`）以及 X.509（`x509`）+ RFC 6125 服务器身份验证。
 - **运行时分类标签**（`labels`）与显式流向比较。
 - **工作负载身份**（`spiffe` — SPIFFE / SPIRE）。
 - **密钥存储**（`secrets` — HashiCorp Vault、AWS Secrets Manager、GCP Secret Manager）。
@@ -96,6 +96,8 @@ Verum TUF 配置文件使用 RFC 8785 JSON 规范化方案（JCS）。`verify_on
 | `core.security.aws_credentials` | 由 `core.security.secrets.aws` 与 `core.storage.s3.signing` 共享的 AWS IAM / STS 凭据材料单一权威实现（Ring 5） | `AwsCredentials.new`、`.with_session_token`、`.access_key_id`；`Debug` 始终输出 `AwsCredentials([redacted])` |
 | `core.security.oidc` | OpenID Connect 服务发现（`/.well-known/openid-configuration`）、带 TTL 缓存的 JWKS 获取以及 RFC 8725 JWT 验证（Ring 5.5） | `OidcProviderConfig`、`DiscoveryError`、`Jwks`、`decode_jwks`、`jwks_lookup`、`JwksCache`、`jwks_cache_new`、`OidcAudience`、`OidcVerifyOptions`、`verify_options_default`、`OidcVerifier`、`well_known_issuer`、`ISSUER_GITHUB_ACTIONS`、`ISSUER_GITLAB_CI`、`ISSUER_SIGSTORE_PUBLIC`、`ISSUER_GOOGLE`、`ISSUER_BUILDKITE`、`ISSUER_CIRCLECI` |
 | `core.security.transparency_log` | 符合 RFC 6962 / RFC 9162 的按分片寻址（tile-addressed）只追加透明日志，支持 Ed25519 `SignedTreeHead` 承诺与一致性证明（Ring 5.5） | `TILE_SIZE`（256）、`LogLeaf`、`SignedTreeHead`、`TileCoord`、`Tile`、`LogError`、`TransparencyLog`、`new`、`append`、`sign_current_tree_head`、`verify_sth`、`inclusion_proof`、`verify_inclusion`、`consistency_proof`、`verify_consistency`、`tiles_for_inclusion`、`tile_at`、`canonical_sth_message` |
+| `core.security.sigstore` | 面向 Rekor v2、Fulcio CSR 证书、DSSE 捆绑包与 OIDC 身份绑定的无密钥代码签名及验证 | `SigstoreBundle`、`SigstoreTrustRoot`、`ExpectedIdentity`、`IdentityMatcher`、`RekorClientConfig`、`FulcioClientConfig`、`TrustedCheckpoint`、`verify_bundle`、`submit_entry`、`request_signing_cert`、`verify_inclusion_proof` |
+| `core.security.webauthn` | 服务端 WebAuthn Level 3 / FIDO2 CTAP2 依赖方注册与认证流程，支持 COSE_Key（Ed25519、EC2、RSA）与证明（attestation）检查 | `AuthenticatorData`、`AttestationObject`、`CredentialPublicKey`、`RegistrationOptions`、`AuthenticationOptions`、`VerifiedCredential`、`AuthenticationResult`、`WebAuthnError`、`decode_cose_key`、`parse_authenticator_data`、`verify_registration`、`verify_authentication` |
 
 ```verum
 mount core.security.aws_credentials.{AwsCredentials};
@@ -131,7 +133,7 @@ fn configure_identity() {
 
 ### `core.security` 中的密码学构造 {#cryptographic-constructions-in-core-security}
 
-- [`kdf`](/zh/docs/stdlib/security/kdf) — HKDF + PBKDF2（HMAC-SHA256/384/512）
+- [`kdf`](/zh/docs/stdlib/security/kdf) — `hkdf`（RFC 5869）、`pbkdf2`（RFC 8018 HMAC-SHA256/384/512）与 `argon2`（RFC 9106 Argon2id，附带 OWASP 2024 配置档与 PHC 格式化）
 - [`cipher`](/zh/docs/stdlib/security/cipher) — AES + ChaCha20
 - [`aead`](/zh/docs/stdlib/security/aead) — AES-GCM + ChaCha20-Poly1305
 - [`ecc`](/zh/docs/stdlib/security/ecc) — Ed25519、X25519 ECDH、P-256、ECVRF（RFC 9381）、BLS12-381 配对 + 门限签名

@@ -6,7 +6,7 @@ status: partial
 status_detail: "암호화 프리미티브(KDF, 암호, AEAD, ECC, PQ, ZK), JWT, 보안 레이블, 역량(capability), 시크릿, 리전, SPIFFE 및 X.509/공급망 모듈은 core-tests/security/* 전반에서 partial 및 regression-only 커버리지를 보유합니다."
 locale: "ko"
 canonicalId: "stdlib/security"
-canonicalSha256: "104f45eda5d45161"
+canonicalSha256: "9ca9869308baff09"
 slug: "/ko/docs/stdlib/security"
 ---
 
@@ -16,18 +16,18 @@ slug: "/ko/docs/stdlib/security"
 워크로드 신원, 시크릿 저장소, 런타임 분류 태그 및 리전 기반 격리를
 다룹니다:
 
-- **암호화 구성 요소** — KDF(`kdf`: HKDF, PBKDF2), 대칭 암호(`cipher`:
+- **암호화 구성 요소** — KDF(`core.security.kdf`: `hkdf` RFC 5869, `pbkdf2` RFC 8018, `argon2` RFC 9106 Argon2id), 대칭 암호(`cipher`:
   AES, ChaCha20), AEAD(`aead`: AES-GCM, ChaCha20-Poly1305), 타원 곡선
   암호(`ecc`: Ed25519, X25519, P-256, ECVRF, BLS12-381 페어링), RSA 서명 및
   암호화(`sig`, `encrypt`), 양자 내성 암호(`pq`: ML-KEM, ML-DSA, SPHINCS+),
   HPKE(`hpke`: RFC 9180), 영지식 증명 시스템(`zk`: Halo2 + KZG10,
   STARK + FRI).
-- **고수준 인증 및 자격 증명 프리미티브** — JWT(RFC 7519/7515),
-  COSE(RFC 9052), TOTP/HOTP(RFC 4226/6238), PHC 모듈러 형식의 비밀번호 해싱,
-  세션/CSRF/OTP 토큰, WebAuthn, OIDC 및 AWS 자격 증명.
-- **무결성, PKI 및 출처 증명(provenance)** — 머클 트리(RFC 6962),
-  투명성 로그, SLSA/DSSE/in-toto 출처 증명, TUF, Sigstore,
-  X.509 및 RFC 6125 서버 신원 검증.
+- **고수준 인증 및 자격 증명 프리미티브** — JWT(`jwt`, RFC 7519/7515),
+  COSE(`cose`, RFC 9052), TOTP/HOTP(`otp`, RFC 4226/6238), PHC 모듈러 형식의 비밀번호 해싱(`password_hash`),
+  세션/CSRF/OTP 토큰(`token`), WebAuthn/FIDO2(`webauthn`), OIDC(`oidc`) 및 AWS 자격 증명(`aws_credentials`).
+- **무결성, PKI 및 출처 증명(provenance)** — 머클 트리(`merkle`, RFC 6962),
+  투명성 로그(`transparency_log`), SLSA/DSSE/in-toto 출처 증명(`provenance`), TUF(`tuf`), Sigstore(`sigstore`),
+  X.509(`x509`) 및 RFC 6125 서버 신원 검증.
 - **런타임 분류 태그** (`labels`) 및 명시적 흐름 비교.
 - **워크로드 신원** (`spiffe` — SPIFFE / SPIRE).
 - **시크릿 저장소** (`secrets` — HashiCorp Vault, AWS Secrets Manager,
@@ -185,6 +185,8 @@ Verum TUF 프로파일은 RFC 8785 JSON 정규화 스키마(JCS)를 사용합니
 | `core.security.aws_credentials` | `core.security.secrets.aws`와 `core.storage.s3.signing`이 공유하는 AWS IAM / STS 자격 증명 자료의 단일 권위 모듈 (Ring 5) | `AwsCredentials.new`, `.with_session_token`, `.access_key_id`; `Debug`는 항상 `AwsCredentials([redacted])`를 출력 |
 | `core.security.oidc` | OpenID Connect 디스커버리(`/.well-known/openid-configuration`), TTL 캐시 기반 JWKS 조회 및 RFC 8725 JWT 검증 (Ring 5.5) | `OidcProviderConfig`, `DiscoveryError`, `Jwks`, `decode_jwks`, `jwks_lookup`, `JwksCache`, `jwks_cache_new`, `OidcAudience`, `OidcVerifyOptions`, `verify_options_default`, `OidcVerifier`, `well_known_issuer`, `ISSUER_GITHUB_ACTIONS`, `ISSUER_GITLAB_CI`, `ISSUER_SIGSTORE_PUBLIC`, `ISSUER_GOOGLE`, `ISSUER_BUILDKITE`, `ISSUER_CIRCLECI` |
 | `core.security.transparency_log` | Ed25519 `SignedTreeHead` 커밋먼트 및 일관성 증명을 갖춘 RFC 6962 / RFC 9162 타일 주소 지정 추가 전용 투명성 로그 (Ring 5.5) | `TILE_SIZE` (256), `LogLeaf`, `SignedTreeHead`, `TileCoord`, `Tile`, `LogError`, `TransparencyLog`, `new`, `append`, `sign_current_tree_head`, `verify_sth`, `inclusion_proof`, `verify_inclusion`, `consistency_proof`, `verify_consistency`, `tiles_for_inclusion`, `tile_at`, `canonical_sth_message` |
+| `core.security.sigstore` | Rekor v2, Fulcio CSR 인증서, DSSE 번들 및 OIDC 신원 바인딩 전반의 키리스(keyless) 코드 서명 및 검증 | `SigstoreBundle`, `SigstoreTrustRoot`, `ExpectedIdentity`, `IdentityMatcher`, `RekorClientConfig`, `FulcioClientConfig`, `TrustedCheckpoint`, `verify_bundle`, `submit_entry`, `request_signing_cert`, `verify_inclusion_proof` |
+| `core.security.webauthn` | COSE_Key(Ed25519, EC2, RSA) 및 증명(attestation) 검사를 지원하는 서버 측 WebAuthn Level 3 / FIDO2 CTAP2 신뢰 당사자(relying-party) 등록 및 인증 절차 | `AuthenticatorData`, `AttestationObject`, `CredentialPublicKey`, `RegistrationOptions`, `AuthenticationOptions`, `VerifiedCredential`, `AuthenticationResult`, `WebAuthnError`, `decode_cose_key`, `parse_authenticator_data`, `verify_registration`, `verify_authentication` |
 
 ```verum
 mount core.security.aws_credentials.{AwsCredentials};
@@ -223,7 +225,7 @@ fn configure_identity() {
 
 ### `core.security`의 암호화 구성 요소 {#cryptographic-constructions-in-core-security}
 
-- [`kdf`](/ko/docs/stdlib/security/kdf) — HKDF + PBKDF2 (HMAC-SHA256/384/512)
+- [`kdf`](/ko/docs/stdlib/security/kdf) — `hkdf` (RFC 5869), `pbkdf2` (RFC 8018 HMAC-SHA256/384/512) 및 `argon2` (OWASP 2024 프로파일과 PHC 포맷을 지원하는 RFC 9106 Argon2id)
 - [`cipher`](/ko/docs/stdlib/security/cipher) — AES + ChaCha20
 - [`aead`](/ko/docs/stdlib/security/aead) — AES-GCM + ChaCha20-Poly1305
 - [`ecc`](/ko/docs/stdlib/security/ecc) — Ed25519, X25519 ECDH, P-256, ECVRF (RFC 9381), BLS12-381 페어링 + 임계값 서명

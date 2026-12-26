@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試套件涵蓋 List、Map、Set、Multiset、Deque、BinaryHeap、Slice、LruCache（complete）、BloomFilter、HyperLogLog、CountMinSketch、ConsistentHash、AdjacencyList 與 ByteTrie；BTree、TtlCache 與 AliasSampler 為 regression-only，而 Reservoir/Toposort/UnionFind 在 INVENTORY.md 中仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/collections"
-canonicalSha256: "f0535257643e3c23"
+canonicalSha256: "1793794d4e95f820"
 slug: "/zh-tw/docs/stdlib/collections"
 ---
 
@@ -71,7 +71,7 @@ fn main() {
 | `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) —— 建構、所有變體的 `push_pop` 與 `replace`、`try_push`、單元素、任意順序插入、重複元素、清單轉換、`clear` 與批次排空，皆已透過安全的索引存取器完成覆蓋測試。 |
 | `btree.vr` | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) —— 直譯器已實測插入、可變查詢、移除、根節點分裂、合併與使用者定義鍵的排序；清單狀態為 `regression-only`。 |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) —— 借用存取、依鍵搜尋、仿射元素的穩定排序、連續區塊以及視窗與分割迭代器的第一個結果，皆已在直譯器中覆蓋。[Slice 公用程式](#slice-utilities-slice-vr) |
-| `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) —— 最近使用順序、碰撞與擁有權替換值已在直譯器中覆蓋。[快取](#caches) |
+| `lru.vr` | **complete** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) —— 單元、性質、整合與迴歸測試套件皆在 `--interp` 下通過，涵蓋容量鉗制（clamping）、最近使用順序更新、驅逐、碰撞、統計資料與擁有權替換值。[快取](#caches) |
 | `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) —— 活躍值的借用、期限過期、清除與容量驅逐已在直譯器中測試；清單狀態為 `regression-only`。[快取](#caches) |
 | `bloom.vr`          | **partial** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) —— 建構子、成員測試、計數器、重設、`BloomFilter.try_new` 與錯誤變體皆已覆蓋。 |
 | `hyperloglog.vr`    | **partial** | [core-tests/collections/hyperloglog](https://github.com/verum-lang/verum/tree/main/core-tests/collections/hyperloglog) —— 建構子、精度常數、錯誤變體以及 `merge` 的精度不符案例皆已覆蓋。 |

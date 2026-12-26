@@ -6,7 +6,7 @@ status: partial
 status_detail: "Primitif kriptografi (KDF, sandi, AEAD, ECC, PQ, ZK), JWT, label keamanan, kapabilitas, rahasia, region, SPIFFE, dan modul X.509/rantai pasok memiliki cakupan partial dan regression-only di seluruh core-tests/security/*."
 locale: "id"
 canonicalId: "stdlib/security"
-canonicalSha256: "104f45eda5d45161"
+canonicalSha256: "9ca9869308baff09"
 slug: "/id/docs/stdlib/security"
 ---
 
@@ -16,20 +16,20 @@ slug: "/id/docs/stdlib/security"
 verifikasi rantai pasok, identitas beban kerja, penyimpanan rahasia, tag
 klasifikasi waktu jalan, dan isolasi berbasis region:
 
-- **Konstruksi kriptografi** — KDF (`kdf`: HKDF, PBKDF2), sandi
+- **Konstruksi kriptografi** — KDF (`core.security.kdf`: `hkdf` RFC 5869, `pbkdf2` RFC 8018, `argon2` RFC 9106 Argon2id), sandi
   simetris (`cipher`: AES, ChaCha20), AEAD (`aead`: AES-GCM,
   ChaCha20-Poly1305), kriptografi kurva eliptik (`ecc`: Ed25519,
   X25519, P-256, ECVRF, pemasangan BLS12-381), tanda tangan dan enkripsi RSA
   (`sig`, `encrypt`), kriptografi pasca-kuantum (`pq`: ML-KEM, ML-DSA,
   SPHINCS+), HPKE (`hpke`: RFC 9180), dan sistem bukti zero-knowledge
   (`zk`: Halo2 + KZG10, STARK + FRI).
-- **Primitif autentikasi dan kredensial tingkat tinggi** — JWT (RFC 7519/7515),
-  COSE (RFC 9052), TOTP/HOTP (RFC 4226/6238), hashing kata sandi dengan format
-  modular PHC, token sesi/CSRF/OTP, WebAuthn, OIDC, dan kredensial
-  AWS.
-- **Integritas, PKI, dan provenans** — pohon Merkle (RFC 6962),
-  log transparansi, provenans SLSA/DSSE/in-toto, TUF, Sigstore, dan
-  verifikasi identitas server X.509 + RFC 6125.
+- **Primitif autentikasi dan kredensial tingkat tinggi** — JWT (`jwt`, RFC 7519/7515),
+  COSE (`cose`, RFC 9052), TOTP/HOTP (`otp`, RFC 4226/6238), hashing kata sandi dengan format
+  modular PHC (`password_hash`), token sesi/CSRF/OTP (`token`), WebAuthn/FIDO2 (`webauthn`), OIDC (`oidc`), dan kredensial
+  AWS (`aws_credentials`).
+- **Integritas, PKI, dan provenans** — pohon Merkle (`merkle`, RFC 6962),
+  log transparansi (`transparency_log`), provenans SLSA/DSSE/in-toto (`provenance`), TUF (`tuf`), Sigstore (`sigstore`), dan
+  verifikasi identitas server X.509 (`x509`) + RFC 6125.
 - **Tag klasifikasi waktu jalan** (`labels`) dan perbandingan aliran eksplisit.
 - **Identitas beban kerja** (`spiffe` — SPIFFE / SPIRE).
 - **Penyimpanan rahasia** (`secrets` — HashiCorp Vault, AWS Secrets Manager,
@@ -190,6 +190,8 @@ Tiga modul keamanan lapisan atas berbagi kredensial, verifikasi identitas terfed
 | `core.security.aws_credentials` | Otoritas tunggal untuk materi kredensial AWS IAM / STS yang digunakan bersama oleh `core.security.secrets.aws` dan `core.storage.s3.signing` (Ring 5) | `AwsCredentials.new`, `.with_session_token`, `.access_key_id`; `Debug` selalu merender `AwsCredentials([redacted])` |
 | `core.security.oidc` | Penemuan OpenID Connect (`/.well-known/openid-configuration`), pengambilan JWKS ber-cache TTL, dan validasi JWT RFC 8725 (Ring 5.5) | `OidcProviderConfig`, `DiscoveryError`, `Jwks`, `decode_jwks`, `jwks_lookup`, `JwksCache`, `jwks_cache_new`, `OidcAudience`, `OidcVerifyOptions`, `verify_options_default`, `OidcVerifier`, `well_known_issuer`, `ISSUER_GITHUB_ACTIONS`, `ISSUER_GITLAB_CI`, `ISSUER_SIGSTORE_PUBLIC`, `ISSUER_GOOGLE`, `ISSUER_BUILDKITE`, `ISSUER_CIRCLECI` |
 | `core.security.transparency_log` | Log transparansi append-only beralamat ubin (tile) RFC 6962 / RFC 9162 dengan komitmen `SignedTreeHead` Ed25519 dan bukti konsistensi (Ring 5.5) | `TILE_SIZE` (256), `LogLeaf`, `SignedTreeHead`, `TileCoord`, `Tile`, `LogError`, `TransparencyLog`, `new`, `append`, `sign_current_tree_head`, `verify_sth`, `inclusion_proof`, `verify_inclusion`, `consistency_proof`, `verify_consistency`, `tiles_for_inclusion`, `tile_at`, `canonical_sth_message` |
+| `core.security.sigstore` | Penandatanganan kode tanpa kunci dan verifikasi di seluruh Rekor v2, sertifikat CSR Fulcio, bundel DSSE, serta pengikatan identitas OIDC | `SigstoreBundle`, `SigstoreTrustRoot`, `ExpectedIdentity`, `IdentityMatcher`, `RekorClientConfig`, `FulcioClientConfig`, `TrustedCheckpoint`, `verify_bundle`, `submit_entry`, `request_signing_cert`, `verify_inclusion_proof` |
+| `core.security.webauthn` | Upacara registrasi dan autentikasi relying-party WebAuthn Level 3 / FIDO2 CTAP2 sisi server dengan COSE_Key (Ed25519, EC2, RSA) serta pemeriksaan atestasi | `AuthenticatorData`, `AttestationObject`, `CredentialPublicKey`, `RegistrationOptions`, `AuthenticationOptions`, `VerifiedCredential`, `AuthenticationResult`, `WebAuthnError`, `decode_cose_key`, `parse_authenticator_data`, `verify_registration`, `verify_authentication` |
 
 ```verum
 mount core.security.aws_credentials.{AwsCredentials};
@@ -228,7 +230,7 @@ fn configure_identity() {
 
 ### Konstruksi kriptografi di `core.security` {#cryptographic-constructions-in-core-security}
 
-- [`kdf`](/id/docs/stdlib/security/kdf) — HKDF + PBKDF2 (HMAC-SHA256/384/512)
+- [`kdf`](/id/docs/stdlib/security/kdf) — `hkdf` (RFC 5869), `pbkdf2` (RFC 8018 HMAC-SHA256/384/512), dan `argon2` (RFC 9106 Argon2id dengan profil OWASP 2024 serta pemformatan PHC)
 - [`cipher`](/id/docs/stdlib/security/cipher) — AES + ChaCha20
 - [`aead`](/id/docs/stdlib/security/aead) — AES-GCM + ChaCha20-Poly1305
 - [`ecc`](/id/docs/stdlib/security/ecc) — Ed25519, X25519 ECDH, P-256, ECVRF (RFC 9381), pemasangan BLS12-381 + tanda tangan ambang batas

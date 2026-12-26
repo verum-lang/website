@@ -12,20 +12,20 @@ status_detail: "Cryptographic primitives (KDF, ciphers, AEAD, ECC, PQ, ZK), JWT,
 supply-chain verification, workload identity, secret stores, runtime
 classification tags, and region-based isolation:
 
-- **Cryptographic constructions** — KDFs (`kdf`: HKDF, PBKDF2), symmetric
+- **Cryptographic constructions** — KDFs (`core.security.kdf`: `hkdf` RFC 5869, `pbkdf2` RFC 8018, `argon2` RFC 9106 Argon2id), symmetric
   ciphers (`cipher`: AES, ChaCha20), AEADs (`aead`: AES-GCM,
   ChaCha20-Poly1305), elliptic-curve cryptography (`ecc`: Ed25519,
   X25519, P-256, ECVRF, BLS12-381 pairing), RSA signatures and encryption
   (`sig`, `encrypt`), post-quantum cryptography (`pq`: ML-KEM, ML-DSA,
   SPHINCS+), HPKE (`hpke`: RFC 9180), and zero-knowledge proof systems
   (`zk`: Halo2 + KZG10, STARK + FRI).
-- **High-level auth and credential primitives** — JWT (RFC 7519/7515),
-  COSE (RFC 9052), TOTP/HOTP (RFC 4226/6238), password hashing with PHC
-  modular format, session/CSRF/OTP tokens, WebAuthn, OIDC, and AWS
-  credentials.
-- **Integrity, PKI, and provenance** — Merkle trees (RFC 6962),
-  transparency logs, SLSA/DSSE/in-toto provenance, TUF, Sigstore, and
-  X.509 + RFC 6125 server-identity verification.
+- **High-level auth and credential primitives** — JWT (`jwt`, RFC 7519/7515),
+  COSE (`cose`, RFC 9052), TOTP/HOTP (`otp`, RFC 4226/6238), password hashing with PHC
+  modular format (`password_hash`), session/CSRF/OTP tokens (`token`), WebAuthn/FIDO2 (`webauthn`), OIDC (`oidc`), and AWS
+  credentials (`aws_credentials`).
+- **Integrity, PKI, and provenance** — Merkle trees (`merkle`, RFC 6962),
+  transparency logs (`transparency_log`), SLSA/DSSE/in-toto provenance (`provenance`), TUF (`tuf`), Sigstore (`sigstore`), and
+  X.509 (`x509`) + RFC 6125 server-identity verification.
 - **Runtime classification tags** (`labels`) and explicit flow comparisons.
 - **Workload identity** (`spiffe` — SPIFFE / SPIRE).
 - **Secret stores** (`secrets` — HashiCorp Vault, AWS Secrets Manager,
@@ -186,6 +186,8 @@ Three higher-layer security modules share credentials, federated identity verifi
 | `core.security.aws_credentials` | Single authority for AWS IAM / STS credential material shared by `core.security.secrets.aws` and `core.storage.s3.signing` (Ring 5) | `AwsCredentials.new`, `.with_session_token`, `.access_key_id`; `Debug` always renders `AwsCredentials([redacted])` |
 | `core.security.oidc` | OpenID Connect discovery (`/.well-known/openid-configuration`), TTL-cached JWKS fetching, and RFC 8725 JWT validation (Ring 5.5) | `OidcProviderConfig`, `DiscoveryError`, `Jwks`, `decode_jwks`, `jwks_lookup`, `JwksCache`, `jwks_cache_new`, `OidcAudience`, `OidcVerifyOptions`, `verify_options_default`, `OidcVerifier`, `well_known_issuer`, `ISSUER_GITHUB_ACTIONS`, `ISSUER_GITLAB_CI`, `ISSUER_SIGSTORE_PUBLIC`, `ISSUER_GOOGLE`, `ISSUER_BUILDKITE`, `ISSUER_CIRCLECI` |
 | `core.security.transparency_log` | RFC 6962 / RFC 9162 tile-addressed append-only transparency log with Ed25519 `SignedTreeHead` commitments and consistency proofs (Ring 5.5) | `TILE_SIZE` (256), `LogLeaf`, `SignedTreeHead`, `TileCoord`, `Tile`, `LogError`, `TransparencyLog`, `new`, `append`, `sign_current_tree_head`, `verify_sth`, `inclusion_proof`, `verify_inclusion`, `consistency_proof`, `verify_consistency`, `tiles_for_inclusion`, `tile_at`, `canonical_sth_message` |
+| `core.security.sigstore` | Keyless code-signing and verification across Rekor v2, Fulcio CSR certificates, DSSE bundles, and OIDC identity bindings | `SigstoreBundle`, `SigstoreTrustRoot`, `ExpectedIdentity`, `IdentityMatcher`, `RekorClientConfig`, `FulcioClientConfig`, `TrustedCheckpoint`, `verify_bundle`, `submit_entry`, `request_signing_cert`, `verify_inclusion_proof` |
+| `core.security.webauthn` | Server-side WebAuthn Level 3 / FIDO2 CTAP2 relying-party registration and authentication ceremonies with COSE_Key (Ed25519, EC2, RSA) and attestation checks | `AuthenticatorData`, `AttestationObject`, `CredentialPublicKey`, `RegistrationOptions`, `AuthenticationOptions`, `VerifiedCredential`, `AuthenticationResult`, `WebAuthnError`, `decode_cose_key`, `parse_authenticator_data`, `verify_registration`, `verify_authentication` |
 
 ```verum
 mount core.security.aws_credentials.{AwsCredentials};
@@ -224,7 +226,7 @@ fn configure_identity() {
 
 ### Cryptographic constructions in `core.security`
 
-- [`kdf`](/docs/stdlib/security/kdf) — HKDF + PBKDF2 (HMAC-SHA256/384/512)
+- [`kdf`](/docs/stdlib/security/kdf) — `hkdf` (RFC 5869), `pbkdf2` (RFC 8018 HMAC-SHA256/384/512), and `argon2` (RFC 9106 Argon2id with OWASP 2024 profiles and PHC formatting)
 - [`cipher`](/docs/stdlib/security/cipher) — AES + ChaCha20
 - [`aead`](/docs/stdlib/security/aead) — AES-GCM + ChaCha20-Poly1305
 - [`ecc`](/docs/stdlib/security/ecc) — Ed25519, X25519 ECDH, P-256, ECVRF (RFC 9381), BLS12-381 pairing + threshold sigs

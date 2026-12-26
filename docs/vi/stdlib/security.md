@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các nguyên thủy mật mã (KDF, bộ mã hóa, AEAD, ECC, PQ, ZK), JWT, nhãn bảo mật, quyền năng, bí mật, vùng cô lập, SPIFFE và các mô-đun X.509/chuỗi cung ứng có độ bao phủ partial và regression-only trên core-tests/security/*."
 locale: "vi"
 canonicalId: "stdlib/security"
-canonicalSha256: "104f45eda5d45161"
+canonicalSha256: "9ca9869308baff09"
 slug: "/vi/docs/stdlib/security"
 ---
 
@@ -16,19 +16,19 @@ slug: "/vi/docs/stdlib/security"
 kiểm chứng chuỗi cung ứng, định danh khối lượng công việc, kho lưu trữ bí mật, thẻ
 phân loại thời điểm chạy và cô lập dựa trên vùng:
 
-- **Các cấu trúc mật mã** — Các hàm dẫn xuất khóa KDF (`kdf`: HKDF, PBKDF2), mã hóa
+- **Các cấu trúc mật mã** — Các hàm dẫn xuất khóa KDF (`core.security.kdf`: `hkdf` RFC 5869, `pbkdf2` RFC 8018, `argon2` RFC 9106 Argon2id), mã hóa
   đối xứng (`cipher`: AES, ChaCha20), mã hóa xác thực AEAD (`aead`: AES-GCM,
   ChaCha20-Poly1305), mật mã đường cong elliptic (`ecc`: Ed25519,
   X25519, P-256, ECVRF, ghép cặp BLS12-381), chữ ký và mã hóa RSA
   (`sig`, `encrypt`), mật mã hậu lượng tử (`pq`: ML-KEM, ML-DSA,
   SPHINCS+), HPKE (`hpke`: RFC 9180), và hệ thống chứng minh không lộ thông tin
   (`zk`: Halo2 + KZG10, STARK + FRI).
-- **Các nguyên thủy xác thực và thông tin đăng nhập cấp cao** — JWT (RFC 7519/7515),
-  COSE (RFC 9052), TOTP/HOTP (RFC 4226/6238), băm mật khẩu với định dạng mô-đun
-  PHC, token phiên/CSRF/OTP, WebAuthn, OIDC và thông tin xác thực AWS.
-- **Tính toàn vẹn, PKI và nguồn gốc (provenance)** — Cây Merkle (RFC 6962),
-  nhật ký minh bạch (transparency logs), nguồn gốc SLSA/DSSE/in-toto, TUF, Sigstore và
-  kiểm chứng định danh máy chủ X.509 + RFC 6125.
+- **Các nguyên thủy xác thực và thông tin đăng nhập cấp cao** — JWT (`jwt`, RFC 7519/7515),
+  COSE (`cose`, RFC 9052), TOTP/HOTP (`otp`, RFC 4226/6238), băm mật khẩu với định dạng mô-đun
+  PHC (`password_hash`), token phiên/CSRF/OTP (`token`), WebAuthn/FIDO2 (`webauthn`), OIDC (`oidc`) và thông tin xác thực AWS (`aws_credentials`).
+- **Tính toàn vẹn, PKI và nguồn gốc (provenance)** — Cây Merkle (`merkle`, RFC 6962),
+  nhật ký minh bạch (`transparency_log`), nguồn gốc SLSA/DSSE/in-toto (`provenance`), TUF (`tuf`), Sigstore (`sigstore`) và
+  kiểm chứng định danh máy chủ X.509 (`x509`) + RFC 6125.
 - **Thẻ phân loại thời điểm chạy** (`labels`) và các phép so sánh luồng tường minh.
 - **Định danh khối lượng công việc** (`spiffe` — SPIFFE / SPIRE).
 - **Kho lưu trữ bí mật** (`secrets` — HashiCorp Vault, AWS Secrets Manager,
@@ -189,6 +189,8 @@ Ba mô-đun bảo mật tầng cao hơn chia sẻ thông tin xác thực, kiểm
 | `core.security.aws_credentials` | Nguồn thẩm quyền duy nhất cho dữ liệu thông tin xác thực AWS IAM / STS dùng chung bởi `core.security.secrets.aws` và `core.storage.s3.signing` (Ring 5) | `AwsCredentials.new`, `.with_session_token`, `.access_key_id`; `Debug` luôn hiển thị `AwsCredentials([redacted])` |
 | `core.security.oidc` | Khám phá OpenID Connect (`/.well-known/openid-configuration`), tải JWKS có bộ nhớ đệm theo TTL, và thẩm định JWT theo RFC 8725 (Ring 5.5) | `OidcProviderConfig`, `DiscoveryError`, `Jwks`, `decode_jwks`, `jwks_lookup`, `JwksCache`, `jwks_cache_new`, `OidcAudience`, `OidcVerifyOptions`, `verify_options_default`, `OidcVerifier`, `well_known_issuer`, `ISSUER_GITHUB_ACTIONS`, `ISSUER_GITLAB_CI`, `ISSUER_SIGSTORE_PUBLIC`, `ISSUER_GOOGLE`, `ISSUER_BUILDKITE`, `ISSUER_CIRCLECI` |
 | `core.security.transparency_log` | Nhật ký minh bạch chỉ-nối-thêm định địa chỉ theo ô (tile) chuẩn RFC 6962 / RFC 9162 với cam kết `SignedTreeHead` Ed25519 và bằng chứng nhất quán (Ring 5.5) | `TILE_SIZE` (256), `LogLeaf`, `SignedTreeHead`, `TileCoord`, `Tile`, `LogError`, `TransparencyLog`, `new`, `append`, `sign_current_tree_head`, `verify_sth`, `inclusion_proof`, `verify_inclusion`, `consistency_proof`, `verify_consistency`, `tiles_for_inclusion`, `tile_at`, `canonical_sth_message` |
+| `core.security.sigstore` | Ký mã không khóa và kiểm chứng trên Rekor v2, chứng chỉ CSR của Fulcio, gói DSSE và liên kết định danh OIDC | `SigstoreBundle`, `SigstoreTrustRoot`, `ExpectedIdentity`, `IdentityMatcher`, `RekorClientConfig`, `FulcioClientConfig`, `TrustedCheckpoint`, `verify_bundle`, `submit_entry`, `request_signing_cert`, `verify_inclusion_proof` |
+| `core.security.webauthn` | Quy trình đăng ký và xác thực phía máy chủ của bên tin cậy (relying party) theo chuẩn WebAuthn Level 3 / FIDO2 CTAP2 với kiểm tra COSE_Key (Ed25519, EC2, RSA) và chứng thực | `AuthenticatorData`, `AttestationObject`, `CredentialPublicKey`, `RegistrationOptions`, `AuthenticationOptions`, `VerifiedCredential`, `AuthenticationResult`, `WebAuthnError`, `decode_cose_key`, `parse_authenticator_data`, `verify_registration`, `verify_authentication` |
 
 ```verum
 mount core.security.aws_credentials.{AwsCredentials};
@@ -227,7 +229,7 @@ fn configure_identity() {
 
 ### Các cấu trúc mật mã trong `core.security` {#cryptographic-constructions-in-core-security}
 
-- [`kdf`](/vi/docs/stdlib/security/kdf) — HKDF + PBKDF2 (HMAC-SHA256/384/512)
+- [`kdf`](/vi/docs/stdlib/security/kdf) — `hkdf` (RFC 5869), `pbkdf2` (RFC 8018 HMAC-SHA256/384/512), và `argon2` (RFC 9106 Argon2id với cấu hình OWASP 2024 và định dạng PHC)
 - [`cipher`](/vi/docs/stdlib/security/cipher) — AES + ChaCha20
 - [`aead`](/vi/docs/stdlib/security/aead) — AES-GCM + ChaCha20-Poly1305
 - [`ecc`](/vi/docs/stdlib/security/ecc) — Ed25519, X25519 ECDH, P-256, ECVRF (RFC 9381), ghép cặp BLS12-381 + chữ ký ngưỡng

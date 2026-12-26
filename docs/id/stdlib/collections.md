@@ -6,7 +6,7 @@ status: partial
 status_detail: "Rangkaian uji kesesuaian interpreter mencakup List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList, dan ByteTrie; BTree, TtlCache, dan AliasSampler berstatus regression-only, serta Reservoir/Toposort/UnionFind tetap berstatus unverified dalam INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/collections"
-canonicalSha256: "f0535257643e3c23"
+canonicalSha256: "1793794d4e95f820"
 slug: "/id/docs/stdlib/collections"
 ---
 
@@ -84,7 +84,7 @@ mencakup operasi tersebut, bukan setiap metode `List` atau koleksi lainnya.
 | `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — konstruksi, `push_pop` dan `replace` di setiap varian, `try_push`, singleton, penyisipan dalam urutan apa pun, duplikat, konversi daftar, `clear`, dan pengurasan massal dicakup menggunakan pengakses berindeks yang aman. |
 | `btree.vr` | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — interpreter menguji penyisipan, pencarian mutable, penghapusan, pemecahan akar, penggabungan, dan pengurutan kunci yang didefinisikan pengguna; status inventaris adalah `regression-only`. |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — akses pinjaman, pencarian berdasarkan kunci, pengurutan stabil elemen affine, chunk berturutan, dan hasil pertama iterator window dan split dicakup di interpreter. [Utilitas slice](#slice-utilities-slice-vr) |
-| `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — kebaruan (recency), tabrakan, dan nilai pengganti milik sendiri dicakup di interpreter. [Cache](#caches) |
+| `lru.vr` | **complete** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — rangkaian unit, properti, integrasi, dan regresi lulus di bawah `--interp`, mencakup pembatasan kapasitas, pembaruan kebaruan (recency), pengusiran, tabrakan, statistik, dan nilai pengganti milik sendiri. [Cache](#caches) |
 | `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — peminjaman nilai aktif, kedaluwarsa tenggat waktu, pembersihan, dan pengusiran kapasitas diuji di interpreter; status inventaris adalah `regression-only`. [Cache](#caches) |
 | `bloom.vr`          | **partial** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — konstruktor, keanggotaan, penghitung, reset, `BloomFilter.try_new`, dan varian kesalahan tercakup.  |
 | `hyperloglog.vr`    | **partial** | [core-tests/collections/hyperloglog](https://github.com/verum-lang/verum/tree/main/core-tests/collections/hyperloglog) — konstruktor, konstanta presisi, varian kesalahan, dan kasus ketidakcocokan presisi pada `merge` semuanya tercakup.  |

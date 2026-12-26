@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các bộ kiểm thử tuân thủ trên trình thông dịch bao phủ List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList và ByteTrie; BTree, TtlCache và AliasSampler ở mức regression-only, còn Reservoir/Toposort/UnionFind vẫn ở trạng thái unverified trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/collections"
-canonicalSha256: "f0535257643e3c23"
+canonicalSha256: "1793794d4e95f820"
 slug: "/vi/docs/stdlib/collections"
 ---
 
@@ -84,7 +84,7 @@ Các kiểm tra thu hẹp, đẩy phần tử, đặt trước dung lượng và
 | `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — khởi tạo, `push_pop` và `replace` ở mọi biến thể, `try_push`, phần tử đơn, chèn theo cả hai thứ tự, phần tử trùng lặp, chuyển đổi danh sách, `clear`, và rút hàng loạt đều được bao phủ bằng các bộ truy cập chỉ mục an toàn. |
 | `btree.vr` | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — trình thông dịch thực thi việc chèn, tra cứu khả biến, xóa, tách nút gốc, gộp nút và sắp xếp các khóa do người dùng định nghĩa; trạng thái danh mục là `regression-only`. |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — truy cập mượn, tìm kiếm theo khóa, sắp xếp ổn định các phần tử affine, các khối liên tiếp và kết quả đầu tiên của trình duyệt cửa sổ và tách được bao phủ dưới trình thông dịch. [Tiện ích lát cắt](#slice-utilities-slice-vr) |
-| `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — độ mới gần đây, xung đột và giá trị thay thế có sở hữu được bao phủ dưới trình thông dịch. [Bộ nhớ đệm](#caches) |
+| `lru.vr` | **complete** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — các bộ kiểm thử đơn vị, thuộc tính, tích hợp và hồi quy đạt dưới `--interp`, bao phủ giới hạn dung lượng, cập nhật độ mới gần đây, đẩy ra, xung đột, thống kê và giá trị thay thế có sở hữu. [Bộ nhớ đệm](#caches) |
 | `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — mượn giá trị còn sống, hết hạn theo mốc thời gian, dọn sạch và đẩy ra theo dung lượng được thực thi dưới trình thông dịch; trạng thái danh mục là `regression-only`. [Bộ nhớ đệm](#caches) |
 | `bloom.vr`          | **partial** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — hàm tạo, kiểm tra thành viên, bộ đếm, đặt lại, `BloomFilter.try_new` và các biến thể lỗi đều được bao phủ. |
 | `hyperloglog.vr`    | **partial** | [core-tests/collections/hyperloglog](https://github.com/verum-lang/verum/tree/main/core-tests/collections/hyperloglog) — các hàm tạo, hằng số độ chính xác, biến thể lỗi và trường hợp lệch độ chính xác của `merge` đều được bao phủ. |

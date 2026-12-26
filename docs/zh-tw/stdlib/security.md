@@ -6,7 +6,7 @@ status: partial
 status_detail: "密碼學原語（KDF、加密演算法、AEAD、ECC、PQ、ZK）、JWT、安全標籤、權能、機密資訊、區域隔離、SPIFFE 與 X.509／供應鏈模組在 core-tests/security/* 中具備 partial 與 regression-only 涵蓋率。"
 locale: "zh-tw"
 canonicalId: "stdlib/security"
-canonicalSha256: "104f45eda5d45161"
+canonicalSha256: "9ca9869308baff09"
 slug: "/zh-tw/docs/stdlib/security"
 ---
 
@@ -15,16 +15,16 @@ slug: "/zh-tw/docs/stdlib/security"
 `core.security` 涵蓋密碼學建構、憑證、PKI、供應鏈驗證、工作負載識別、機密資訊儲存庫、
 執行期分類標籤與基於區域的隔離機制：
 
-- **密碼學建構** — KDF（`kdf`：HKDF、PBKDF2）、對稱式密碼（`cipher`：AES、ChaCha20）、
+- **密碼學建構** — KDF（`core.security.kdf`：`hkdf` RFC 5869、`pbkdf2` RFC 8018、`argon2` RFC 9106 Argon2id）、對稱式密碼（`cipher`：AES、ChaCha20）、
   AEAD（`aead`：AES-GCM、ChaCha20-Poly1305）、橢圓曲線密碼學（`ecc`：Ed25519、
   X25519、P-256、ECVRF、BLS12-381 配對）、RSA 簽章與加密（`sig`、`encrypt`）、
   後量子密碼學（`pq`：ML-KEM、ML-DSA、SPHINCS+）、HPKE（`hpke`：RFC 9180），
   以及零知識證明系統（`zk`：Halo2 + KZG10、STARK + FRI）。
-- **高階驗證與憑證原語** — JWT（RFC 7519/7515）、COSE（RFC 9052）、
-  TOTP/HOTP（RFC 4226/6238）、採用 PHC 模組化格式的密碼雜湊、工作階段／CSRF／OTP 權杖、
-  WebAuthn、OIDC 與 AWS 憑證。
-- **完整性、PKI 與出處來源（provenance）** — Merkle 樹（RFC 6962）、透明度日誌（transparency
-  logs）、SLSA/DSSE/in-toto 出處來源、TUF、Sigstore，以及 X.509 + RFC 6125
+- **高階驗證與憑證原語** — JWT（`jwt`，RFC 7519/7515）、COSE（`cose`，RFC 9052）、
+  TOTP/HOTP（`otp`，RFC 4226/6238）、採用 PHC 模組化格式的密碼雜湊（`password_hash`）、工作階段／CSRF／OTP 權杖（`token`）、
+  WebAuthn/FIDO2（`webauthn`）、OIDC（`oidc`）與 AWS 憑證（`aws_credentials`）。
+- **完整性、PKI 與出處來源（provenance）** — Merkle 樹（`merkle`，RFC 6962）、透明度日誌（`transparency_log`，transparency
+  logs）、SLSA/DSSE/in-toto 出處來源（`provenance`）、TUF（`tuf`）、Sigstore（`sigstore`），以及 X.509（`x509`）+ RFC 6125
   伺服器身分驗證。
 - **執行期分類標籤**（`labels`）與明確流向比較。
 - **工作負載識別**（`spiffe` — SPIFFE / SPIRE）。
@@ -150,6 +150,8 @@ SHA-256 前綴。客戶端會在回傳位元組前檢查已下載目標的長度
 | `core.security.aws_credentials` | 由 `core.security.secrets.aws` 與 `core.storage.s3.signing` 共用的 AWS IAM / STS 憑證材料單一權威來源（Ring 5） | `AwsCredentials.new`、`.with_session_token`、`.access_key_id`；`Debug` 一律輸出 `AwsCredentials([redacted])` |
 | `core.security.oidc` | OpenID Connect 探索（`/.well-known/openid-configuration`）、具 TTL 快取的 JWKS 擷取，以及 RFC 8725 JWT 驗證（Ring 5.5） | `OidcProviderConfig`、`DiscoveryError`、`Jwks`、`decode_jwks`、`jwks_lookup`、`JwksCache`、`jwks_cache_new`、`OidcAudience`、`OidcVerifyOptions`、`verify_options_default`、`OidcVerifier`、`well_known_issuer`、`ISSUER_GITHUB_ACTIONS`、`ISSUER_GITLAB_CI`、`ISSUER_SIGSTORE_PUBLIC`、`ISSUER_GOOGLE`、`ISSUER_BUILDKITE`、`ISSUER_CIRCLECI` |
 | `core.security.transparency_log` | 符合 RFC 6962 / RFC 9162 的圖磚定址（tile-addressed）僅附加透明度日誌，具備 Ed25519 `SignedTreeHead` 承諾與一致性證明（Ring 5.5） | `TILE_SIZE`（256）、`LogLeaf`、`SignedTreeHead`、`TileCoord`、`Tile`、`LogError`、`TransparencyLog`、`new`、`append`、`sign_current_tree_head`、`verify_sth`、`inclusion_proof`、`verify_inclusion`、`consistency_proof`、`verify_consistency`、`tiles_for_inclusion`、`tile_at`、`canonical_sth_message` |
+| `core.security.sigstore` | 跨 Rekor v2、Fulcio CSR 憑證、DSSE 套件與 OIDC 身分繫結的無金鑰程式碼簽章與驗證 | `SigstoreBundle`、`SigstoreTrustRoot`、`ExpectedIdentity`、`IdentityMatcher`、`RekorClientConfig`、`FulcioClientConfig`、`TrustedCheckpoint`、`verify_bundle`、`submit_entry`、`request_signing_cert`、`verify_inclusion_proof` |
+| `core.security.webauthn` | 伺服器端 WebAuthn Level 3 / FIDO2 CTAP2 信賴憑證方（relying-party）註冊與驗證程序，具備 COSE_Key（Ed25519、EC2、RSA）與證明（attestation）檢查 | `AuthenticatorData`、`AttestationObject`、`CredentialPublicKey`、`RegistrationOptions`、`AuthenticationOptions`、`VerifiedCredential`、`AuthenticationResult`、`WebAuthnError`、`decode_cose_key`、`parse_authenticator_data`、`verify_registration`、`verify_authentication` |
 
 ```verum
 mount core.security.aws_credentials.{AwsCredentials};
@@ -188,7 +190,7 @@ fn configure_identity() {
 
 ### `core.security` 中的密碼學建構 {#cryptographic-constructions-in-core-security}
 
-- [`kdf`](/zh-tw/docs/stdlib/security/kdf) — HKDF + PBKDF2（HMAC-SHA256/384/512）
+- [`kdf`](/zh-tw/docs/stdlib/security/kdf) — `hkdf`（RFC 5869）、`pbkdf2`（RFC 8018 HMAC-SHA256/384/512），以及 `argon2`（RFC 9106 Argon2id，支援 OWASP 2024 設定檔與 PHC 格式化）
 - [`cipher`](/zh-tw/docs/stdlib/security/cipher) — AES + ChaCha20
 - [`aead`](/zh-tw/docs/stdlib/security/aead) — AES-GCM + ChaCha20-Poly1305
 - [`ecc`](/zh-tw/docs/stdlib/security/ecc) — Ed25519、X25519 ECDH、P-256、ECVRF（RFC 9381）、BLS12-381 配對 + 門檻簽章

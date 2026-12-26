@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les primitives cryptographiques (KDF, chiffrements, AEAD, ECC, PQ, ZK), JWT, les étiquettes de sécurité, les capacités, les secrets, les régions, SPIFFE et les modules X.509/chaîne logistique disposent d’une couverture partial et regression-only à travers core-tests/security/*."
 locale: "fr"
 canonicalId: "stdlib/security"
-canonicalSha256: "104f45eda5d45161"
+canonicalSha256: "9ca9869308baff09"
 slug: "/fr/docs/stdlib/security"
 ---
 
@@ -17,7 +17,7 @@ d’identité, la PKI, la vérification de la chaîne logistique, l’identité 
 charges de travail, les gestionnaires de secrets, les étiquettes de
 classification à l’exécution et l’isolation par régions :
 
-- **Constructions cryptographiques** — KDF (`kdf` : HKDF, PBKDF2), chiffrements
+- **Constructions cryptographiques** — KDF (`core.security.kdf` : `hkdf` RFC 5869, `pbkdf2` RFC 8018, `argon2` RFC 9106 Argon2id), chiffrements
   symétriques (`cipher` : AES, ChaCha20), chiffrements authentifiés AEAD (`aead` :
   AES-GCM, ChaCha20-Poly1305), cryptographie sur courbes elliptiques (`ecc` :
   Ed25519, X25519, P-256, ECVRF, couplage BLS12-381), signatures et chiffrement
@@ -25,12 +25,12 @@ classification à l’exécution et l’isolation par régions :
   SPHINCS+), HPKE (`hpke` : RFC 9180) et systèmes de preuves à divulgation nulle
   de connaissance (`zk` : Halo2 + KZG10, STARK + FRI).
 - **Primitives d’authentification et de justificatifs de haut niveau** — JWT
-  (RFC 7519/7515), COSE (RFC 9052), TOTP/HOTP (RFC 4226/6238), hachage de mots
-  de passe au format modulaire PHC, jetons de session/CSRF/OTP, WebAuthn, OIDC
-  et identifiants AWS.
-- **Intégrité, PKI et provenance** — arbres de Merkle (RFC 6962), journaux de
-  transparence, provenance SLSA/DSSE/in-toto, TUF, Sigstore et vérification
-  d’identité serveur X.509 + RFC 6125.
+  (`jwt`, RFC 7519/7515), COSE (`cose`, RFC 9052), TOTP/HOTP (`otp`, RFC 4226/6238), hachage de mots
+  de passe au format modulaire PHC (`password_hash`), jetons de session/CSRF/OTP (`token`), WebAuthn/FIDO2 (`webauthn`), OIDC (`oidc`)
+  et identifiants AWS (`aws_credentials`).
+- **Intégrité, PKI et provenance** — arbres de Merkle (`merkle`, RFC 6962), journaux de
+  transparence (`transparency_log`), provenance SLSA/DSSE/in-toto (`provenance`), TUF (`tuf`), Sigstore (`sigstore`) et vérification
+  d’identité serveur X.509 (`x509`) + RFC 6125.
 - **Étiquettes de classification à l’exécution** (`labels`) et comparaisons
   explicites de flux.
 - **Identité des charges de travail** (`spiffe` — SPIFFE / SPIRE).
@@ -204,6 +204,8 @@ Trois modules de sécurité des couches supérieures partagent les justificatifs
 | `core.security.aws_credentials` | Autorité unique pour le matériel d’identification AWS IAM / STS partagé par `core.security.secrets.aws` et `core.storage.s3.signing` (Anneau 5) | `AwsCredentials.new`, `.with_session_token`, `.access_key_id` ; `Debug` affiche toujours `AwsCredentials([redacted])` |
 | `core.security.oidc` | Découverte OpenID Connect (`/.well-known/openid-configuration`), récupération JWKS avec cache TTL et validation JWT RFC 8725 (Anneau 5.5) | `OidcProviderConfig`, `DiscoveryError`, `Jwks`, `decode_jwks`, `jwks_lookup`, `JwksCache`, `jwks_cache_new`, `OidcAudience`, `OidcVerifyOptions`, `verify_options_default`, `OidcVerifier`, `well_known_issuer`, `ISSUER_GITHUB_ACTIONS`, `ISSUER_GITLAB_CI`, `ISSUER_SIGSTORE_PUBLIC`, `ISSUER_GOOGLE`, `ISSUER_BUILDKITE`, `ISSUER_CIRCLECI` |
 | `core.security.transparency_log` | Journal de transparence en ajout seul adressé par tuiles RFC 6962 / RFC 9162 avec engagements Ed25519 `SignedTreeHead` et preuves de cohérence (Anneau 5.5) | `TILE_SIZE` (256), `LogLeaf`, `SignedTreeHead`, `TileCoord`, `Tile`, `LogError`, `TransparencyLog`, `new`, `append`, `sign_current_tree_head`, `verify_sth`, `inclusion_proof`, `verify_inclusion`, `consistency_proof`, `verify_consistency`, `tiles_for_inclusion`, `tile_at`, `canonical_sth_message` |
+| `core.security.sigstore` | Signature de code sans clé et vérification à travers Rekor v2, les certificats CSR Fulcio, les bundles DSSE et les liaisons d’identité OIDC | `SigstoreBundle`, `SigstoreTrustRoot`, `ExpectedIdentity`, `IdentityMatcher`, `RekorClientConfig`, `FulcioClientConfig`, `TrustedCheckpoint`, `verify_bundle`, `submit_entry`, `request_signing_cert`, `verify_inclusion_proof` |
+| `core.security.webauthn` | Cérémonies côté serveur d’enregistrement et d’authentification de partie utilisatrice WebAuthn Level 3 / FIDO2 CTAP2 avec COSE_Key (Ed25519, EC2, RSA) et vérifications d’attestation | `AuthenticatorData`, `AttestationObject`, `CredentialPublicKey`, `RegistrationOptions`, `AuthenticationOptions`, `VerifiedCredential`, `AuthenticationResult`, `WebAuthnError`, `decode_cose_key`, `parse_authenticator_data`, `verify_registration`, `verify_authentication` |
 
 ```verum
 mount core.security.aws_credentials.{AwsCredentials};
@@ -242,7 +244,7 @@ fn configure_identity() {
 
 ### Constructions cryptographiques dans `core.security` {#cryptographic-constructions-in-core-security}
 
-- [`kdf`](/fr/docs/stdlib/security/kdf) — HKDF + PBKDF2 (HMAC-SHA256/384/512)
+- [`kdf`](/fr/docs/stdlib/security/kdf) — `hkdf` (RFC 5869), `pbkdf2` (RFC 8018 HMAC-SHA256/384/512) et `argon2` (RFC 9106 Argon2id avec profils OWASP 2024 et formatage PHC)
 - [`cipher`](/fr/docs/stdlib/security/cipher) — AES + ChaCha20
 - [`aead`](/fr/docs/stdlib/security/aead) — AES-GCM + ChaCha20-Poly1305
 - [`ecc`](/fr/docs/stdlib/security/ecc) — Ed25519, X25519 ECDH, P-256, ECVRF (RFC 9381), couplage BLS12-381 + signatures à seuil

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Криптографічні примітиви (KDF, шифри, AEAD, ECC, PQ, ZK), JWT, мітки безпеки, повноваження, секрети, регіони, SPIFFE та модулі X.509/ланцюга постачання мають покриття partial і regression-only в межах core-tests/security/*."
 locale: "uk"
 canonicalId: "stdlib/security"
-canonicalSha256: "104f45eda5d45161"
+canonicalSha256: "9ca9869308baff09"
 slug: "/uk/docs/stdlib/security"
 ---
 
@@ -16,7 +16,7 @@ slug: "/uk/docs/stdlib/security"
 верифікацію ланцюга постачання, ідентичність робочих навантажень, сховища
 секретів, мітки класифікації часу виконання та ізоляцію на основі регіонів:
 
-- **Криптографічні конструкції** — KDF (`kdf`: HKDF, PBKDF2), симетричні
+- **Криптографічні конструкції** — KDF (`core.security.kdf`: `hkdf` RFC 5869, `pbkdf2` RFC 8018, `argon2` RFC 9106 Argon2id), симетричні
   шифри (`cipher`: AES, ChaCha20), AEAD (`aead`: AES-GCM,
   ChaCha20-Poly1305), криптографія на еліптичних кривих (`ecc`: Ed25519,
   X25519, P-256, ECVRF, спарювання BLS12-381), підписи та шифрування RSA
@@ -24,12 +24,12 @@ slug: "/uk/docs/stdlib/security"
   SPHINCS+), HPKE (`hpke`: RFC 9180) та системи доведень із нульовим
   розголошенням (`zk`: Halo2 + KZG10, STARK + FRI).
 - **Високорівневі примітиви автентифікації та облікових даних** — JWT
-  (RFC 7519/7515), COSE (RFC 9052), TOTP/HOTP (RFC 4226/6238), гешування
-  паролів у модульному форматі PHC, токени сесії/CSRF/OTP, WebAuthn, OIDC та
-  облікові дані AWS.
+  (`jwt`, RFC 7519/7515), COSE (`cose`, RFC 9052), TOTP/HOTP (`otp`, RFC 4226/6238), гешування
+  паролів у модульному форматі PHC (`password_hash`), токени сесії/CSRF/OTP (`token`), WebAuthn/FIDO2 (`webauthn`), OIDC (`oidc`) та
+  облікові дані AWS (`aws_credentials`).
 - **Цілісність, PKI та походження (provenance)** — дерева Меркла
-  (RFC 6962), журнали прозорості, SLSA/DSSE/in-toto provenance, TUF,
-  Sigstore, а також X.509 + верифікація ідентичності сервера за RFC 6125.
+  (`merkle`, RFC 6962), журнали прозорості (`transparency_log`), SLSA/DSSE/in-toto provenance (`provenance`), TUF (`tuf`),
+  Sigstore (`sigstore`), а також X.509 (`x509`) + верифікація ідентичності сервера за RFC 6125.
 - **Мітки класифікації часу виконання** (`labels`) і явні порівняння потоків.
 - **Ідентичність робочих навантажень** (`spiffe` — SPIFFE / SPIRE).
 - **Сховища секретів** (`secrets` — HashiCorp Vault, AWS Secrets Manager,
@@ -198,6 +198,8 @@ snapshot і верхньорівневих targets. `download_target(&state, &re
 | `core.security.aws_credentials` | Єдине джерело істини для облікових даних AWS IAM / STS, яке спільно використовують `core.security.secrets.aws` і `core.storage.s3.signing` (Кільце 5) | `AwsCredentials.new`, `.with_session_token`, `.access_key_id`; `Debug` завжди виводить `AwsCredentials([redacted])` |
 | `core.security.oidc` | Виявлення OpenID Connect (`/.well-known/openid-configuration`), завантаження JWKS із кешуванням за TTL та валідація JWT за RFC 8725 (Кільце 5.5) | `OidcProviderConfig`, `DiscoveryError`, `Jwks`, `decode_jwks`, `jwks_lookup`, `JwksCache`, `jwks_cache_new`, `OidcAudience`, `OidcVerifyOptions`, `verify_options_default`, `OidcVerifier`, `well_known_issuer`, `ISSUER_GITHUB_ACTIONS`, `ISSUER_GITLAB_CI`, `ISSUER_SIGSTORE_PUBLIC`, `ISSUER_GOOGLE`, `ISSUER_BUILDKITE`, `ISSUER_CIRCLECI` |
 | `core.security.transparency_log` | Журнал прозорості з тайловою адресацією та дописуванням лише в кінець за RFC 6962 / RFC 9162, із зобов'язаннями `SignedTreeHead` на базі Ed25519 та доведеннями узгодженості (Кільце 5.5) | `TILE_SIZE` (256), `LogLeaf`, `SignedTreeHead`, `TileCoord`, `Tile`, `LogError`, `TransparencyLog`, `new`, `append`, `sign_current_tree_head`, `verify_sth`, `inclusion_proof`, `verify_inclusion`, `consistency_proof`, `verify_consistency`, `tiles_for_inclusion`, `tile_at`, `canonical_sth_message` |
+| `core.security.sigstore` | Безключовий підпис коду та верифікація через Rekor v2, сертифікати CSR Fulcio, пакети DSSE та прив'язки ідентичності OIDC | `SigstoreBundle`, `SigstoreTrustRoot`, `ExpectedIdentity`, `IdentityMatcher`, `RekorClientConfig`, `FulcioClientConfig`, `TrustedCheckpoint`, `verify_bundle`, `submit_entry`, `request_signing_cert`, `verify_inclusion_proof` |
+| `core.security.webauthn` | Серверні церемонії реєстрації та автентифікації довіряючої сторони WebAuthn Level 3 / FIDO2 CTAP2 із перевірками COSE_Key (Ed25519, EC2, RSA) та атестації | `AuthenticatorData`, `AttestationObject`, `CredentialPublicKey`, `RegistrationOptions`, `AuthenticationOptions`, `VerifiedCredential`, `AuthenticationResult`, `WebAuthnError`, `decode_cose_key`, `parse_authenticator_data`, `verify_registration`, `verify_authentication` |
 
 ```verum
 mount core.security.aws_credentials.{AwsCredentials};
@@ -236,7 +238,7 @@ fn configure_identity() {
 
 ### Криптографічні конструкції у `core.security` {#cryptographic-constructions-in-core-security}
 
-- [`kdf`](/uk/docs/stdlib/security/kdf) — HKDF + PBKDF2 (HMAC-SHA256/384/512)
+- [`kdf`](/uk/docs/stdlib/security/kdf) — `hkdf` (RFC 5869), `pbkdf2` (RFC 8018 HMAC-SHA256/384/512) та `argon2` (RFC 9106 Argon2id із профілями OWASP 2024 і форматуванням PHC)
 - [`cipher`](/uk/docs/stdlib/security/cipher) — AES + ChaCha20
 - [`aead`](/uk/docs/stdlib/security/aead) — AES-GCM + ChaCha20-Poly1305
 - [`ecc`](/uk/docs/stdlib/security/ecc) — Ed25519, X25519 ECDH, P-256, ECVRF (RFC 9381), спарювання BLS12-381 + порогові підписи

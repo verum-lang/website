@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Konformitätssuiten decken List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList und ByteTrie ab; BTree, TtlCache und AliasSampler sind regression-only, und Reservoir/Toposort/UnionFind bleiben in INVENTORY.md unverified."
 locale: "de"
 canonicalId: "stdlib/collections"
-canonicalSha256: "f0535257643e3c23"
+canonicalSha256: "1793794d4e95f820"
 slug: "/de/docs/stdlib/collections"
 ---
 
@@ -85,7 +85,7 @@ jede `List`-Methode oder eine andere Sammlung.
 | `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — Konstruktion, `push_pop` und `replace` in jeder Variante, `try_push`, Singletons, Einfügen in beliebiger Reihenfolge, Duplikate, Listenkonvertierungen, `clear` und vollständiges Leeren (`drain`) sind über sichere indizierte Zugriffsfunktionen abgedeckt. |
 | `btree.vr` | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — der Interpreter testet Einfügen, veränderliches Nachschlagen, Entfernen, Wurzel-Splits, Merges und die Sortierung benutzerdefinierter Schlüssel; der Inventarstatus ist `regression-only`. |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — Ausgeliehener Zugriff, Suche nach Schlüssel, stabile Sortierung affiner Elemente, aufeinanderfolgende Chunks sowie das erste Ergebnis von Window- und Split-Iteratoren sind im Interpreter abgedeckt. [Slice-Hilfsfunktionen](#slice-utilities-slice-vr) |
-| `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — Aktualitätsreihenfolge, Kollisionen und eigene Ersatzwerte sind im Interpreter abgedeckt. [Caches](#caches) |
+| `lru.vr` | **complete** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — Unit-, Property-, Integrations- und Regressionssuiten bestehen unter `--interp` und decken Kapazitätsbegrenzung, Aktualisierungen der Aktualitätsreihenfolge, Verdrängung, Kollisionen, Statistiken sowie eigene Ersatzwerte ab. [Caches](#caches) |
 | `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — Ausleihe gültiger Werte, Ablauf von Fristen, Bereinigung und kapazitätsbedingte Verdrängung werden im Interpreter getestet; der Inventarstatus ist `regression-only`. [Caches](#caches) |
 | `bloom.vr`          | **partial** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — Konstruktoren, Mitgliedschaft, Zähler, Zurücksetzen, `BloomFilter.try_new` und die Fehlervarianten sind abgedeckt. |
 | `hyperloglog.vr`    | **partial** | [core-tests/collections/hyperloglog](https://github.com/verum-lang/verum/tree/main/core-tests/collections/hyperloglog) — Die Konstruktoren, die Präzisionskonstanten, die Fehlervariante und der Fall abweichender Präzision bei `merge` sind abgedeckt. |

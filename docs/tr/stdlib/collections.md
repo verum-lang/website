@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk paketleri List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList ve ByteTrie yapılarını kapsar; BTree, TtlCache ve AliasSampler regression-only durumundadır ve Reservoir/Toposort/UnionFind INVENTORY.md içinde unverified olarak kalmaktadır."
 locale: "tr"
 canonicalId: "stdlib/collections"
-canonicalSha256: "f0535257643e3c23"
+canonicalSha256: "1793794d4e95f820"
 slug: "/tr/docs/stdlib/collections"
 ---
 
@@ -85,7 +85,7 @@ veya başka bir koleksiyonu kapsamaz.
 | `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — oluşturma, her varyantta `push_pop` ve `replace`, `try_push`, tekiller, her iki sırada ekleme, yinelenenler, liste dönüşümleri, `clear` ve toplu boşaltma güvenli dizinli erişiciler kullanılarak kapsanmıştır. |
 | `btree.vr` | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — yorumlayıcı ekleme, değiştirilebilir arama, silme, kök bölünmeleri, birleştirme ve kullanıcı tanımlı anahtarların sıralanmasını sınar; envanter durumu `regression-only`dir. |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — ödünç alınmış erişim, anahtara göre arama, afin elemanların kararlı sıralanması, ardışık parçalar (`chunks`) ve pencere ile bölme yineleyicilerinin ilk sonucu yorumlayıcıda kapsanmıştır. [Dilim yardımcıları](#slice-utilities-slice-vr) |
-| `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — yenilik sırası, çakışmalar ve sahiplenilmiş değiştirme değerleri yorumlayıcıda kapsanmıştır. [Önbellekler](#caches) |
+| `lru.vr` | **complete** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — birim, özellik, tümleşim ve gerileme paketleri `--interp` altında geçer; kapasite sınırlaması, yenilik sırası güncellemeleri, tahliye, çakışmalar, istatistikler ve sahiplenilmiş değiştirme değerlerini kapsar. [Önbellekler](#caches) |
 | `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — canlı değer ödünç alma, son tarih dolumu, temizleme ve kapasite tahliyesi yorumlayıcıda sınanır; envanter durumu `regression-only`dir. [Önbellekler](#caches) |
 | `bloom.vr`          | **partial** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — yapıcılar, üyelik, sayaçlar, sıfırlama, `BloomFilter.try_new` ve hata varyantları kapsanmıştır. |
 | `hyperloglog.vr`    | **partial** | [core-tests/collections/hyperloglog](https://github.com/verum-lang/verum/tree/main/core-tests/collections/hyperloglog) — yapıcılar, duyarlılık sabitleri, hata varyantı ve `merge` işleminin duyarlılık uyuşmazlığı durumu kapsanmıştır. |

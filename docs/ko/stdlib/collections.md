@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 적합성 스위트는 List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache(complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList 및 ByteTrie를 포괄하며, BTree, TtlCache 및 AliasSampler는 regression-only 상태이고 Reservoir/Toposort/UnionFind는 INVENTORY.md에서 unverified 상태로 남아 있습니다."
 locale: "ko"
 canonicalId: "stdlib/collections"
-canonicalSha256: "f0535257643e3c23"
+canonicalSha256: "1793794d4e95f820"
 slug: "/ko/docs/stdlib/collections"
 ---
 
@@ -84,7 +84,7 @@ API별 백엔드 제한 사항을 참고하시기 바랍니다.
 | `heap.vr` | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — 생성, 모든 배리언트에서의 `push_pop` 및 `replace`, `try_push`, 단일 원소, 양방향 순서 삽입, 중복 원소, 리스트 변환, `clear`, 일괄 드레인이 안전한 인덱스 접근자를 통해 검증되었습니다. |
 | `btree.vr` | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — 인터프리터는 삽입, 가변 조회, 삭제, 루트 분할, 병합 및 사용자 정의 키 정렬을 검증하며, 인벤토리 상태는 `regression-only`입니다. |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — 대여 접근, 키 기반 검색, 아핀 원소의 안정 정렬, 연속 청크, 그리고 window 및 split 이터레이터의 첫 번째 결과가 인터프리터에서 검증되었습니다. [슬라이스 유틸리티](#slice-utilities-slice-vr) |
-| `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — 최근 사용 순서, 해시 충돌 및 소유된 대체 값이 인터프리터에서 검증되었습니다. [캐시](#caches) |
+| `lru.vr` | **complete** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — 단위, 속성, 통합 및 회귀 스위트가 `--interp`에서 통과하며, 용량 클램핑(capacity clamping), 최근 사용 순서 갱신, 축출(eviction), 해시 충돌, 통계 및 소유된 대체 값을 다룹니다. [캐시](#caches) |
 | `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — 유효 값 대여, 만료 기한 처리, 정리(purging) 및 용량 축출(eviction)이 인터프리터에서 검증되었으며, 인벤토리 상태는 `regression-only`입니다. [캐시](#caches) |
 | `bloom.vr` | **partial** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — 생성자, 멤버십, 카운터, 초기화, `BloomFilter.try_new` 및 오류 배리언트가 검증되었습니다. |
 | `hyperloglog.vr` | **partial** | [core-tests/collections/hyperloglog](https://github.com/verum-lang/verum/tree/main/core-tests/collections/hyperloglog) — 생성자, 정밀도 상수, 오류 배리언트 및 `merge`의 정밀도 불일치 사례가 모두 검증되었습니다. |

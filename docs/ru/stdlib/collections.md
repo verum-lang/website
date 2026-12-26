@@ -6,7 +6,7 @@ status: partial
 status_detail: "Наборы тестов соответствия в интерпретаторе покрывают List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList и ByteTrie; BTree, TtlCache и AliasSampler имеют статус regression-only, а Reservoir/Toposort/UnionFind остаются в статусе unverified в INVENTORY.md."
 locale: "ru"
 canonicalId: "stdlib/collections"
-canonicalSha256: "f0535257643e3c23"
+canonicalSha256: "1793794d4e95f820"
 slug: "/ru/docs/stdlib/collections"
 ---
 
@@ -83,7 +83,7 @@ fn main() {
 | `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — покрыты конструирование, `push_pop` и `replace` во всех вариантах, `try_push`, одноэлементные кучи, вставка в любом порядке, дубликаты, преобразования списков, `clear` и массовое извлечение (`drain`) поверх безопасных индексных аксессоров. |
 | `btree.vr` | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — в интерпретаторе проверяются вставка, изменяемый поиск, удаление, расщепление корня, слияние и упорядочение пользовательских ключей; статус в реестре — `regression-only`. |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — в интерпретаторе покрыты заимствующий доступ, поиск по ключу, устойчивая сортировка аффинных элементов, последовательные чанки, а также первый результат итераторов окон и разбиений. [Утилиты для срезов](#slice-utilities-slice-vr) |
-| `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — в интерпретаторе покрыты порядок недавнего использования, коллизии и возврат владеющих заменяемых значений. [Кэши](#caches) |
+| `lru.vr` | **complete** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — модульный, property-, интеграционный и регрессионный наборы проходят под `--interp`, охватывая ограничение ёмкости, обновление давности использования, вытеснение, коллизии, статистику и владеющие заменяемые значения. [Кэши](#caches) |
 | `ttl_cache.vr` | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — в интерпретаторе проверяются заимствование живых значений, истечение срока действия, очистка и вытеснение по ёмкости; статус в реестре — `regression-only`. [Кэши](#caches) |
 | `bloom.vr`          | **partial** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — покрыты конструкторы, проверка принадлежности, счётчики, сброс, `BloomFilter.try_new` и варианты ошибок. |
 | `hyperloglog.vr`    | **partial** | [core-tests/collections/hyperloglog](https://github.com/verum-lang/verum/tree/main/core-tests/collections/hyperloglog) — покрыты конструкторы, константы точности, вариант ошибки и случай несовпадения точности в `merge`. |

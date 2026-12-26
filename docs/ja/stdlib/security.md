@@ -6,7 +6,7 @@ status: partial
 status_detail: "暗号プリミティブ（KDF、共通鍵暗号、AEAD、ECC、耐量子暗号、ZK）、JWT、セキュリティラベル、ケイパビリティ、シークレット、リージョン、SPIFFE、および X.509／サプライチェーンモジュールは、core-tests/security/* 全体で partial および regression-only カバレッジを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/security"
-canonicalSha256: "104f45eda5d45161"
+canonicalSha256: "9ca9869308baff09"
 slug: "/ja/docs/stdlib/security"
 ---
 
@@ -16,19 +16,19 @@ slug: "/ja/docs/stdlib/security"
 ワークロードアイデンティティ、シークレットストア、実行時分類タグ、
 およびリージョンベース分離をカバーしています：
 
-- **暗号構成要素** — KDF（`kdf`: HKDF、PBKDF2）、共通鍵暗号（`cipher`: AES、
+- **暗号構成要素** — KDF（`core.security.kdf`: `hkdf` RFC 5869、`pbkdf2` RFC 8018、`argon2` RFC 9106 Argon2id）、共通鍵暗号（`cipher`: AES、
   ChaCha20）、AEAD（`aead`: AES-GCM、ChaCha20-Poly1305）、楕円曲線暗号
   （`ecc`: Ed25519、X25519、P-256、ECVRF、BLS12-381 ペアリング）、RSA 署名
   および暗号化（`sig`、`encrypt`）、耐量子暗号（`pq`: ML-KEM、ML-DSA、
   SPHINCS+）、HPKE（`hpke`: RFC 9180）、およびゼロ知識証明システム
   （`zk`: Halo2 + KZG10、STARK + FRI）。
-- **高水準な認証・クレデンシャルプリミティブ** — JWT（RFC 7519/7515）、
-  COSE（RFC 9052）、TOTP/HOTP（RFC 4226/6238）、PHC モジュラー形式による
-  パスワードハッシュ化、セッション/CSRF/OTP トークン、WebAuthn、OIDC、
-  および AWS クレデンシャル。
-- **完全性・PKI・来歴証明（プロベナンス）** — マークルツリー（RFC 6962）、
-  透明性ログ、SLSA/DSSE/in-toto プロベナンス、TUF、Sigstore、および
-  X.509 + RFC 6125 サーバーアイデンティティ検証。
+- **高水準な認証・クレデンシャルプリミティブ** — JWT（`jwt`、RFC 7519/7515）、
+  COSE（`cose`、RFC 9052）、TOTP/HOTP（`otp`、RFC 4226/6238）、PHC モジュラー形式による
+  パスワードハッシュ化（`password_hash`）、セッション/CSRF/OTP トークン（`token`）、WebAuthn/FIDO2（`webauthn`）、OIDC（`oidc`）、
+  および AWS クレデンシャル（`aws_credentials`）。
+- **完全性・PKI・来歴証明（プロベナンス）** — マークルツリー（`merkle`、RFC 6962）、
+  透明性ログ（`transparency_log`）、SLSA/DSSE/in-toto プロベナンス（`provenance`）、TUF（`tuf`）、Sigstore（`sigstore`）、および
+  X.509（`x509`）+ RFC 6125 サーバーアイデンティティ検証。
 - **実行時分類タグ**（`labels`）および明示的なフロー比較。
 - **ワークロードアイデンティティ**（`spiffe` — SPIFFE / SPIRE）。
 - **シークレットストア**（`secrets` — HashiCorp Vault、AWS Secrets Manager、
@@ -195,6 +195,8 @@ UTF-8 バイト列の SHA-256 プレフィックスに一致させることが�
 | `core.security.aws_credentials` | `core.security.secrets.aws` と `core.storage.s3.signing` で共有される AWS IAM / STS クレデンシャル情報の単一の信頼源（Ring 5） | `AwsCredentials.new`、`.with_session_token`、`.access_key_id`；`Debug` は常に `AwsCredentials([redacted])` を出力 |
 | `core.security.oidc` | OpenID Connect ディスカバリ（`/.well-known/openid-configuration`）、TTL キャッシュ付き JWKS 取得、および RFC 8725 JWT 検証（Ring 5.5） | `OidcProviderConfig`、`DiscoveryError`、`Jwks`、`decode_jwks`、`jwks_lookup`、`JwksCache`、`jwks_cache_new`、`OidcAudience`、`OidcVerifyOptions`、`verify_options_default`、`OidcVerifier`、`well_known_issuer`、`ISSUER_GITHUB_ACTIONS`、`ISSUER_GITLAB_CI`、`ISSUER_SIGSTORE_PUBLIC`、`ISSUER_GOOGLE`、`ISSUER_BUILDKITE`、`ISSUER_CIRCLECI` |
 | `core.security.transparency_log` | Ed25519 `SignedTreeHead` コミットメントおよび一貫性証明を備えた RFC 6962 / RFC 9162 タイルアドレス指定の追記専用透明性ログ（Ring 5.5） | `TILE_SIZE` (256)、`LogLeaf`、`SignedTreeHead`、`TileCoord`、`Tile`、`LogError`、`TransparencyLog`、`new`、`append`、`sign_current_tree_head`、`verify_sth`、`inclusion_proof`、`verify_inclusion`、`consistency_proof`、`verify_consistency`、`tiles_for_inclusion`、`tile_at`、`canonical_sth_message` |
+| `core.security.sigstore` | Rekor v2、Fulcio CSR 証明書、DSSE バンドル、および OIDC アイデンティティバインディングにわたるキーレスコード署名および検証 | `SigstoreBundle`、`SigstoreTrustRoot`、`ExpectedIdentity`、`IdentityMatcher`、`RekorClientConfig`、`FulcioClientConfig`、`TrustedCheckpoint`、`verify_bundle`、`submit_entry`、`request_signing_cert`、`verify_inclusion_proof` |
+| `core.security.webauthn` | COSE_Key（Ed25519、EC2、RSA）およびアテステーション検証を備えた、サーバーサイド WebAuthn Level 3 / FIDO2 CTAP2 リライングパーティの登録および認証セレモニー | `AuthenticatorData`、`AttestationObject`、`CredentialPublicKey`、`RegistrationOptions`、`AuthenticationOptions`、`VerifiedCredential`、`AuthenticationResult`、`WebAuthnError`、`decode_cose_key`、`parse_authenticator_data`、`verify_registration`、`verify_authentication` |
 
 ```verum
 mount core.security.aws_credentials.{AwsCredentials};
@@ -233,7 +235,7 @@ fn configure_identity() {
 
 ### `core.security` 内の暗号構成要素 {#cryptographic-constructions-in-core-security}
 
-- [`kdf`](/ja/docs/stdlib/security/kdf) — HKDF + PBKDF2（HMAC-SHA256/384/512）
+- [`kdf`](/ja/docs/stdlib/security/kdf) — `hkdf`（RFC 5869）、`pbkdf2`（RFC 8018 HMAC-SHA256/384/512）、および `argon2`（OWASP 2024 プロファイルと PHC フォーマットを備えた RFC 9106 Argon2id）
 - [`cipher`](/ja/docs/stdlib/security/cipher) — AES + ChaCha20
 - [`aead`](/ja/docs/stdlib/security/aead) — AES-GCM + ChaCha20-Poly1305
 - [`ecc`](/ja/docs/stdlib/security/ecc) — Ed25519、X25519 ECDH、P-256、ECVRF（RFC 9381）、BLS12-381 ペアリング + しきい値署名
