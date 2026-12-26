@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time має статус stable, а core-tests/security/util/constant_time має часткове (partial) покриття в інтерпретаторі та нативному виконанні; zeroize залишається неверифікованим (unverified) у core-tests/security/util/zeroize (при цьому збереження волатильного memset зафіксовано на рівні кодогенерації)."
 locale: "uk"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "43dc95e88e4612d2"
+canonicalSha256: "47d0aafdf0cd6625"
 slug: "/uk/docs/stdlib/subtle"
 ---
 
@@ -36,6 +36,26 @@ slug: "/uk/docs/stdlib/subtle"
 | Порівняти секретні рядки UTF-8 (шістнадцяткові дайджести, токени доступу, base64 MAC) | `==` для `Text` (коротке замикання на першому відмінному байті) | [`constant_time_eq_text`](#constant-time-equality) |
 | Порівняти великі цілі або секретні байтові масиви фіксованої довжини | Цикл лексикографічного `<` / `==` | [`constant_time_compare`](#constant-time-equality) |
 | Стерти секретні байти чи `Text` перед знищенням | Звичайне присвоєння або неволатильний `memset` (видаляється DSE) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+
+## Швидкий старт {#quick-start}
+
+```verum
+mount core.subtle.constant_time.{constant_time_eq, constant_time_eq_text};
+mount core.subtle.zeroize.secure_zero;
+
+fn main() {
+    let expected: [Byte; 4] = [0x10_u8, 0x20_u8, 0x30_u8, 0x40_u8];
+    let candidate: [Byte; 4] = [0x10_u8, 0x20_u8, 0x30_u8, 0x40_u8];
+    assert(constant_time_eq(&expected[..], &candidate[..]));
+    assert(constant_time_eq_text(&"tok_abc", &"tok_abc"));
+    assert(!constant_time_eq_text(&"tok_abc", &"tok_xyz"));
+
+    let mut key: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    secure_zero(&mut key[..]);
+    assert_eq(key[0], 0_u8);
+    assert_eq(key[3], 0_u8);
+}
+```
 
 ---
 

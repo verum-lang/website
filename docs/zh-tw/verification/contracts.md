@@ -4,7 +4,7 @@ title: 合約
 description: "Verum 文件：合約。"
 locale: "zh-tw"
 canonicalId: "verification/contracts"
-canonicalSha256: "e1d2c0fed440c1df"
+canonicalSha256: "e573be844c212409"
 slug: "/zh-tw/docs/verification/contracts"
 ---
 
@@ -15,6 +15,16 @@ slug: "/zh-tw/docs/verification/contracts"
 :::note{title="`verum check` 不會執行 SMT 義務檢查階段"}
 `verum check` 會進行型別檢查，對於無法靜態派發的項目則退回至執行期斷言——它不會呼叫求解器，因此無法回報任何類型的合約失敗。`verum verify` 才是專門透過 SMT 消除 `requires`/`ensures`/精化義務並能在失敗時報錯的入口點。若您想查看合約違反且 `verum check` 沒有回報任何錯誤，這是預期行為——請改用 `verum verify`。
 :::
+
+## 選擇契約形式 {#choosing-a-contract-form}
+
+| 形式 | 附加對象 | 最適用情境 |
+|---|---|---|
+| 精化型別（`Int { self != 0 }`） | 型別定義或參數 | 隨值在任何傳遞或儲存處皆成立的不變量 |
+| `requires` | 函式簽章 | 關聯多個引數的前置條件（例如 `lo <= hi`、`idx < xs.len()`） |
+| `ensures` | 函式簽章 | 針對 `result` 及與輸入之間關係的後置條件 |
+| `old(expr)` | `ensures` 內部 | 將已變更的呼叫後狀態關聯至呼叫前狀態（例如 `self.len == old(self.len) + 1`） |
+| `invariant` / `decreases` | `while` / `for` 迴圈與遞迴 | 歸納迴圈性質與良基終止度量（well-founded termination measure） |
 
 ## 子句語法一覽 {#clause-syntax-at-a-glance}
 

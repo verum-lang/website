@@ -4,7 +4,7 @@ title: 언어 개요
 description: "Verum 언어 표면의 전체 지도 — 어휘 구조, 타입, 메모리, 컨텍스트, 계산 속성, 메타프로그래밍 및 증명."
 locale: "ko"
 canonicalId: "language/overview"
-canonicalSha256: "1fe1156f81ac165c"
+canonicalSha256: "3a5cc3262e843e16"
 slug: "/ko/docs/language/overview"
 ---
 
@@ -53,6 +53,19 @@ flowchart BT
 제로 코스트 참조 제어와 `affine`/`linear` 리소스가 필요하면 계층 3을, 명시적인 런타임
 의존성 주입(`using [...]`)과 역량 축소(`with [...]`)가 필요하면 계층 4를 추가하십시오.
 계층 5–6은 선택 사항이므로 사용하는 기능에 대해서만 비용을 치르게 됩니다.
+
+## 올바른 추상화 선택하기 {#choosing-the-right-abstraction}
+
+| 요구 사항 | 구문 요소 | 문법 예시 |
+|---|---|---|
+| 이름 있는 데이터 필드 (구조체) | 레코드 타입 | `type User is { id: Int, name: Text };` |
+| 닫힌 대안 집합 (열거형 / ADT) | 합 타입 | `type State is Idle \| Running(Int);` |
+| 비용 없는 도메인별 구별 래퍼 | 뉴타입(Newtype) | `type UserId is (Int);` |
+| 술어로 제약된 값 | 정제 타입 | `type Port is Int { self >= 1 && self <= 65535 };` |
+| 암묵적으로 복제되거나 드롭될 수 없는 리소스 | `affine` / `linear` 타입 | `type affine FileHandle is { fd: Int };` |
+| 다형적 동작 계약 | 프로토콜 | `type Hash is protocol { fn hash(&self) -> Int; };` |
+| 런타임 의존성 주입 (모의 객체 대체 가능, 스코프 지정) | 컨텍스트 + `using` / `provide` | `fn load() using [Database, Logger]` |
+| 컴파일 타임 메서드/권한 축소 | 역량 제한(Capability restriction) | `conn: Connection with [Read]` |
 
 :::info{title="컨텍스트 vs 계산 속성 (대수적 이펙트 아님)"}
 Verum은 **런타임 의존성 주입**과 **컴파일 타임 부수 효과 추적**을 의도적으로

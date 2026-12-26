@@ -4,7 +4,7 @@ title: Ikhtisar Bahasa
 description: "Peta permukaan bahasa Verum — struktur leksikal, tipe, memori, konteks, properti komputasional, metapemrograman, dan pembuktian."
 locale: "id"
 canonicalId: "language/overview"
-canonicalSha256: "1fe1156f81ac165c"
+canonicalSha256: "3a5cc3262e843e16"
 slug: "/id/docs/language/overview"
 ---
 
@@ -56,6 +56,19 @@ Lapisan 3 untuk kendali referensi tanpa biaya dan sumber daya `affine`/`linear`,
 serta Lapisan 4 untuk injeksi dependensi waktu jalan eksplisit (`using [...]`)
 dan atenuasi kapabilitas (`with [...]`). Lapisan 5–6 bersifat opsional — Anda
 hanya membayar untuk apa yang Anda gunakan.
+
+## Memilih abstraksi yang tepat {#choosing-the-right-abstraction}
+
+| Kebutuhan | Konstruk | Contoh sintaks |
+|---|---|---|
+| Bidang data bernamai (struct) | Tipe rekaman | `type User is { id: Int, name: Text };` |
+| Himpunan tertutup alternatif (enum / ADT) | Tipe jumlah (sum type) | `type State is Idle \| Running(Int);` |
+| Pembungkus domain tersendiri tanpa biaya | Newtype | `type UserId is (Int);` |
+| Nilai yang dibatasi oleh predikat | Tipe penyempurnaan | `type Port is Int { self >= 1 && self <= 65535 };` |
+| Sumber daya yang tidak dapat diduplikasi atau dibuang secara diam-diam | Tipe `affine` / `linear` | `type affine FileHandle is { fd: Int };` |
+| Kontrak perilaku polimorfik | Protokol | `type Hash is protocol { fn hash(&self) -> Int; };` |
+| Injeksi dependensi waktu jalan (dapat di-mock, bercakupan) | Konteks + `using` / `provide` | `fn load() using [Database, Logger]` |
+| Atenuasi metode/otoritas waktu kompilasi | Pembatasan kapabilitas | `conn: Connection with [Read]` |
 
 :::info{title="Konteks vs Properti Komputasional (tanpa efek aljabar)"}
 Verum secara sengaja memisahkan **injeksi dependensi waktu jalan** dari

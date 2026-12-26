@@ -4,7 +4,7 @@ title: 語言概覽
 description: "Verum 語言介面的完整地圖——詞彙結構、型別、記憶體、上下文、計算屬性、元程式設計與證明。"
 locale: "zh-tw"
 canonicalId: "language/overview"
-canonicalSha256: "1fe1156f81ac165c"
+canonicalSha256: "3a5cc3262e843e16"
 slug: "/zh-tw/docs/language/overview"
 ---
 
@@ -41,6 +41,19 @@ flowchart BT
 ```
 
 您可以在任何層級上寫出具有生產力的 Verum 程式碼。第 0–1 層提供簡潔、以運算式為導向的系統程式語言體驗，具備預設值複製語意，且不必在第一天就與借用檢查器搏鬥。加入第 2 層可獲得更強的不變量保證，加入第 3 層可取得零成本參考控制與 `affine`/`linear` 資源管理，而加入第 4 層則可運用明確的執行時期相依注入（`using [...]`）與權能衰減（`with [...]`）。第 5–6 層皆為選用——您只為自己實際使用的特性付出成本。
+
+## 選擇合適的抽象 {#choosing-the-right-abstraction}
+
+| 需求 | 建構方式 | 語法範例 |
+|---|---|---|
+| 具名資料欄位（struct） | 記錄型別（Record type） | `type User is { id: Int, name: Text };` |
+| 封閉的替代方案集合（enum / ADT） | 和型別（Sum type） | `type State is Idle \| Running(Int);` |
+| 零成本的區別領域包裝器 | 新型別（Newtype） | `type UserId is (Int);` |
+| 受述詞約束的值 | 精化型別（Refinement type） | `type Port is Int { self >= 1 && self <= 65535 };` |
+| 不可靜默複製或丟棄的資源 | `affine` / `linear` 型別 | `type affine FileHandle is { fd: Int };` |
+| 多型行為契約 | 協定（Protocol） | `type Hash is protocol { fn hash(&self) -> Int; };` |
+| 執行時期相依注入（可模擬、有作用域） | 上下文 + `using` / `provide` | `fn load() using [Database, Logger]` |
+| 編譯時期方法／權限衰減 | 權能限制（Capability restriction） | `conn: Connection with [Read]` |
 
 :::info{title="上下文 vs 計算屬性（非代數效應）"}
 Verum 刻意將**執行時期相依注入**與**編譯時期副作用追蹤**分離，且**不使用**代數效應（algebraic effects）：

@@ -5,7 +5,7 @@ status: partial
 status_detail: "Тести відповідності в інтерпретаторі проходять для core.metrics.ewma (stable), охоплюють core.metrics.label (regression-only) і частково охоплюють core.metrics.histogram та core.metrics.value; registry, exporter, instrument і текстове кодування Prometheus залишаються неперевіреними."
 locale: "uk"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "46609849f1073a79"
+canonicalSha256: "d70ba15d90ca29f3"
 slug: "/uk/docs/stdlib/metrics"
 ---
 
@@ -34,6 +34,12 @@ fn scrape() -> Text {
     counter.get().inc();
     counter.get().add(2.0);
     encode(&registry)
+}
+
+fn main() {
+    let body = scrape();
+    assert(body.contains(&"# TYPE http_requests_total counter"));
+    assert(body.contains(&"http_requests_total{method=\"GET\"} 3"));
 }
 ```
 

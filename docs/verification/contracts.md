@@ -20,6 +20,16 @@ on them. If you're trying to see a contract violation and `verum
 check` reports nothing, that's expected — reach for `verum verify`.
 :::
 
+## Choosing a contract form {#choosing-a-contract-form}
+
+| Form | Attached to | Best used for |
+|---|---|---|
+| Refinement type (`Int { self != 0 }`) | Type definition or parameter | Invariants that travel with the value everywhere it is passed or stored |
+| `requires` | Function signature | Preconditions relating multiple arguments (e.g. `lo <= hi`, `idx < xs.len()`) |
+| `ensures` | Function signature | Postconditions on `result` and relationships to inputs |
+| `old(expr)` | Inside `ensures` | Relating mutated post-state to pre-call state (e.g. `self.len == old(self.len) + 1`) |
+| `invariant` / `decreases` | `while` / `for` loops & recursion | Inductive loop properties and well-founded termination measures |
+
 ## Clause syntax at a glance
 
 Verum accepts contract clauses in two equivalent shapes.

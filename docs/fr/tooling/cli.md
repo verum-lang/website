@@ -4,7 +4,7 @@ title: CLI
 description: "Documentation Verum : CLI."
 locale: "fr"
 canonicalId: "tooling/cli"
-canonicalSha256: "11e3b94b075e0213"
+canonicalSha256: "a2a21bbf5b234a24"
 slug: "/fr/docs/tooling/cli"
 ---
 
@@ -13,6 +13,19 @@ slug: "/fr/docs/tooling/cli"
 Le binaire `verum` est autonome : compilateur, interpréteur, éditeur de liens,
 gestionnaire de paquets, serveur LSP et formateur réunis en un seul exécutable. Il
 expose les sous-commandes suivantes.
+
+## Démarrage rapide — de la tâche à la commande {#task-to-command}
+
+| Objectif | Commande |
+|---|---|
+| Créer un nouveau projet | `verum new my_app` (ou `--template cli-app` / `web-api` / `library`) |
+| Exécuter rapidement un seul fichier `.vr` (interpréteur de Niveau 0) | `verum run --interp src/main.vr` |
+| Vérifier les types sans produire de binaire | `verum check` |
+| Décharger les raffinements et contrats avec SMT | `verum verify` (`--mode proof` par défaut) |
+| Exécuter les tests unitaires et de propriétés sous `tests/` | `verum test` (ou `verum test --interp --filter <substr>`) |
+| Produire un binaire AOT natif optimisé (Niveau 1) | `verum build --release` |
+| Formater et analyser le code en CI | `verum fmt --check && verum lint --deny-warnings` |
+| Lancer l’EDI visuel Studio | `verum studio` |
 
 ## Cycle de vie du projet {#project-lifecycle}
 

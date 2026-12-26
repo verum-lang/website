@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les tests de conformité dans l’interpréteur passent pour duration_parse, system_time, rfc3339 et cron (stable) ; duration et julian disposent d’une couverture partial ; instant, stopwatch et mod portent des suites unverified dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/time"
-canonicalSha256: "e9786ff9651667bc"
+canonicalSha256: "023646da7a78c7db"
 slug: "/fr/docs/stdlib/time"
 ---
 
@@ -25,6 +25,37 @@ Temps monotone (`Instant`), heure réelle (`SystemTime`), durées signées à la
 | `cron.vr` | Analyseur de crontab POSIX à 5 champs et ordonnanceur du prochain déclenchement |
 | `julian.vr` | Conversions Jour julien ↔ Unix / Grégorien (Richards 1998) |
 | `mod.vr` | Espace de noms `Time` + réexportations |
+
+## Démarrage rapide {#quick-start}
+
+```verum
+mount core.time.{Duration, Instant};
+mount core.time.rfc3339.{parse as parse_rfc3339, format_rfc3339};
+mount core.time.duration_parse.{parse as parse_duration};
+
+fn main() {
+    let budget: Duration = parse_duration(&"250ms").unwrap();
+    assert_eq(budget.as_millis(), 250);
+
+    let started = Instant.now();
+    let elapsed = started.elapsed();
+    assert(elapsed.as_nanos() >= 0);
+
+    let ts = parse_rfc3339(&"2026-06-15T12:30:00Z").unwrap();
+    assert_eq(format_rfc3339(&ts), "2026-06-15T12:30:00Z");
+}
+```
+
+### Choisir un type temporel {#choosing-a-time-type}
+
+| Besoin | Utiliser | Garantie d’horloge |
+|---|---|---|
+| Intervalle de temps, délai d’expiration ou delta arithmétique | `Duration` (`core.time`) | Nanosecondes signées (`Int`) ; analysez des chaînes lisibles avec `core.time.duration_parse.parse` |
+| Mesurer une latence écoulée ou des échéances | `Instant` / `Stopwatch` | Monotone — ne recule jamais lors des changements NTP ou d’heure d’été |
+| Horodatage d’horloge murale pour journaux ou stockage | `SystemTime` / `core.time.rfc3339` | UTC civil / époque Unix ; peut être ajusté lors de la synchronisation d’horloge |
+| Planification calendaire récurrente (`0 9 * * 1-5`) | `CronExpr` (`core.time.cron`) | Calcul pur en UTC du prochain déclenchement au format crontab POSIX à 5 champs |
+| Dates historiques / `julianday` SQLite | `core.time.julian` | Conversions grégorien proleptique ↔ Jour julien / Jour julien modifié |
+| Flux périodique asynchrone | [`core.async.interval`](/fr/docs/stdlib/async#timers) | Implémente `Stream` sur les exécuteurs asynchrones de l’Anneau 3 |
 
 ## Statut du module {#module-status}
 

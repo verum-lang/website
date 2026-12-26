@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/logic/linear jest stabilny w interpreterze; core-tests/logic/kripke oraz core-tests/logic/separation pozostają niezweryfikowane w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/logic"
-canonicalSha256: "7c371bc5ba22d77f"
+canonicalSha256: "6845da278e43bd0c"
 slug: "/pl/docs/stdlib/logic"
 ---
 
@@ -36,6 +36,33 @@ chce rozumować o tych systemach.
 | `kripke.vr`     | `World`, `KripkeEdge`, `KripkeFrame`, `ModalForm`, `WorldFact`, `Valuation`, `evaluate`, predykaty ramek, pomocnicze funkcje widoku grafowego |
 | `linear.vr`     | `LinForm`, inteligentne konstruktory, predykaty strukturalne, normalizator NNF, narzędzia strukturalne |
 | `separation.vr` | `HeapPredicate`, `HoareTriple`, `Capability`, inteligentne konstruktory, predykaty klasyfikujące |
+
+### Wybór podmodułu logiki {#choosing-a-logic}
+
+| Podmoduł | Spójniki / Obiekty bazowe | Główne zastosowanie w Verum |
+|---|---|---|
+| `core.logic.kripke` | `World`, `KripkeFrame`, `□` (`modal_box`), `◇` (`modal_diamond`) | Własności zależne od stanu, dostępność uprawnień, aksjomaty ramek modalnych |
+| `core.logic.linear` | `LinForm` (`⊗`, `⅋`, `&`, `⊕`, `!`, `?`, negacja liniowa) | Zużycie zasobów, rozumowanie `affine`/`linear`, typy sesyjne |
+| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`, `-∗`), `HoareTriple`, `Capability` | Rozłączne fragmenty sterty, własność wskaźników, weryfikacja stanowa |
+
+## Szybki start {#quick-start}
+
+```verum
+mount core.logic.kripke.{
+    world, edge, frame, world_fact, valuation,
+    modal_atom, modal_box, modal_diamond, evaluate,
+};
+
+fn main() {
+    let w0 = world("w0");
+    let w1 = world("w1");
+    let f = frame([w0.clone(), w1.clone()], [edge(w0.clone(), w1.clone())]);
+    let v = valuation([world_fact(&w1, "p", true)]);
+
+    assert(evaluate(&modal_diamond(modal_atom("p")), &f, &v, &w0));
+    assert(evaluate(&modal_box(modal_atom("p")), &f, &v, &w0));
+}
+```
 
 ---
 

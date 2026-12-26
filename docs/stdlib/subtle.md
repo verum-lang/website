@@ -33,6 +33,26 @@ generator (`core.random.deterministic`) is explicit at the mount line.
 | Compare big-integer or fixed-length secret byte arrays | Lexicographic `<` / `==` loop | [`constant_time_compare`](#constant-time-equality) |
 | Erase secret bytes or `Text` before drop | Plain assignment or non-volatile `memset` (deleted by DSE) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
 
+## Quick start {#quick-start}
+
+```verum
+mount core.subtle.constant_time.{constant_time_eq, constant_time_eq_text};
+mount core.subtle.zeroize.secure_zero;
+
+fn main() {
+    let expected: [Byte; 4] = [0x10_u8, 0x20_u8, 0x30_u8, 0x40_u8];
+    let candidate: [Byte; 4] = [0x10_u8, 0x20_u8, 0x30_u8, 0x40_u8];
+    assert(constant_time_eq(&expected[..], &candidate[..]));
+    assert(constant_time_eq_text(&"tok_abc", &"tok_abc"));
+    assert(!constant_time_eq_text(&"tok_abc", &"tok_xyz"));
+
+    let mut key: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    secure_zero(&mut key[..]);
+    assert_eq(key[0], 0_u8);
+    assert_eq(key[3], 0_u8);
+}
+```
+
 ---
 
 ## Constant-time equality {#constant-time-equality}

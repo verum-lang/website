@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Vòng 5 (domain). core-tests/security/permission vẫn chưa được kiểm chứng trong danh mục tuân thủ; các ràng buộc năng lực mức giá trị và chú thích phân loại của trình biên dịch vận hành như các cơ chế tách biệt."
 locale: "vi"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "871bc97272dc4cd2"
+canonicalSha256: "cad665e55b745d3b"
 slug: "/vi/docs/stdlib/security/capabilities"
 ---
 
@@ -34,6 +34,24 @@ Verum tách biệt bốn cơ chế thường bị gộp chung trong các đợt 
 `core.security.permission` phơi bày cầu nối của thư viện chuẩn tới `PermissionRouter` tại runtime. Các thao tác hệ thống có cổng kiểm soát — syscall thô, truy cập hệ thống tệp, bind/connect mạng, điều khiển tiến trình, thao tác bộ nhớ thô, lời gọi host-RNG/HSM mật mã và đồng hồ đặc quyền — định tuyến các cặp `(scope, target_id)` qua bộ định tuyến này trước khi thực thi. Quyết định `Deny` đoản mạch thao tác thành lỗi có cấu trúc `PermissionDenied`.
 
 ### Bắt đầu nhanh — kiểm soát thao tác hệ thống tệp và mạng {#quick-start-gating-filesystem-and-network-operations}
+
+```verum
+mount core.security.permission.{
+    PermissionScope, PermissionDenied,
+    check_permission, stable_path_id, permission_stats,
+};
+
+fn main() {
+    let target = stable_path_id(&"/etc/verum.toml");
+    match check_permission(PermissionScope.FileSystem, target) {
+        Result.Ok(()) => {}
+        Result.Err(_) => {}
+    }
+    let _stats = permission_stats();
+}
+```
+
+Bọc một thao tác cụ thể sau một hàm trợ giúp trả về `Result`:
 
 ```verum
 mount core.security.permission.{

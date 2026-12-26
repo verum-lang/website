@@ -5,7 +5,7 @@ status: partial
 status_detail: "core-tests/types/poly_kinds є завершеним в інтерпретаторі; core-tests/types/qtt і core-tests/types/two_level мають регресійне покриття над поверхнями даних QTT і 2LTT."
 locale: "uk"
 canonicalId: "stdlib/types"
-canonicalSha256: "5c80ef187ffb5d93"
+canonicalSha256: "5ccc3862fdf6eb9e"
 slug: "/uk/docs/stdlib/types"
 ---
 
@@ -30,6 +30,28 @@ slug: "/uk/docs/stdlib/types"
 ресурсоорієнтовані бібліотеки та автори макросів стадійного обчислення. Усі
 інші залишаються на один рівень вище в `core.base.*`, де `Maybe`, `Result`,
 `List`, `Iterator`, `Heap` і `Shared` уже надають ергономічний інтерфейс.
+
+## Швидкий старт {#quick-start}
+
+Перевіряйте правила кратності ресурсів безпосередньо за допомогою `core.types.qtt`:
+
+```verum
+mount core.types.qtt.{
+    Quantity, allows, add_quantity, usage_empty, record_use, usage_of, check_binding,
+};
+
+fn main() {
+    assert(allows(Quantity.One, 1));
+    assert(!allows(Quantity.One, 2));
+    assert(allows(add_quantity(Quantity.One, Quantity.One), 2));
+
+    let mut usage = usage_empty();
+    record_use(&mut usage, "token");
+    assert_eq(usage_of(&usage, "token"), 1);
+    assert(check_binding("token", Quantity.One, 1) is Maybe.None);
+    assert(check_binding("token", Quantity.One, 2) is Maybe.Some(_));
+}
+```
 
 ## Зв’язок із компілятором {#relationship-to-the-compiler}
 

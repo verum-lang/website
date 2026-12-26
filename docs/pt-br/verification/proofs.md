@@ -4,7 +4,7 @@ title: "Provas"
 description: "Documentação do Verum: Provas."
 locale: "pt-br"
 canonicalId: "verification/proofs"
-canonicalSha256: "c7ec3f77159fe006"
+canonicalSha256: "93f0664f805729cb"
 slug: "/pt-br/docs/verification/proofs"
 ---
 
@@ -42,6 +42,18 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 - **`lemma`** — um auxiliar local (igual a `theorem`, com menor visibilidade).
 - **`axiom`** — uma asserção não verificada. Usada com moderação.
 - **`corollary`** — açúcar sintático para "decorre de X".
+
+## Escolhendo uma tática {#choosing-a-tactic}
+
+| Forma do objetivo | Tática recomendada | Exemplo de uso |
+|---|---|---|
+| Aritmética linear inteira / desigualdades | `omega` | `a <= b => 2 * a <= 2 * b`, limites de array |
+| Igualdades em anéis / polinomiais | `ring` | `a * (b + c) == a * b + a * c` |
+| Simplificação algébrica e definicional | `simp` / `unfold` | Expandir definições auxiliares puras |
+| Recursão estrutural sobre listas, árvores e naturais | `induction x { ... }` | `reverse_reverse`, preservação de comprimento |
+| Raciocínio equacional passo a passo | `calc { a == { by ... } b }` | Derivações algébricas legíveis em múltiplas etapas |
+| Teorias mistas / de primeira ordem em geral | `auto` / `smt` | Combinar desigualdades, arrays e lemas |
+| Refutar um ramo impossível | `contradiction` | Descarregar braços `match` inalcançáveis |
 
 ## Táticas {#tactics}
 

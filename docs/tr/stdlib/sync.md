@@ -13,7 +13,7 @@ status_defects:
     summary: "Yerel derleme, genel bir başlatıcı üzerinden yapılan çağrıları reddedebilir. Saklanan bir kayda referans ileten bir sarmalayıcı, çağrıcı bir alanı okuduğunda başarısız olabilir."
 locale: "tr"
 canonicalId: "stdlib/sync"
-canonicalSha256: "4e8b5f4548baff25"
+canonicalSha256: "c2f323d7c1900249"
 slug: "/tr/docs/stdlib/sync"
 ---
 
@@ -46,6 +46,32 @@ Atomik işlemler, kilitleme türleri, koşul değişkenleri, bariyerler ve
 Bu modüldeki tüm kilitler **futex desteklidir**: çekişme durumunda iş
 parçacığı (veya asenkron çalışma zamanlarında görev) meşgul-döngüye
 girmek yerine park edilir.
+
+## Hızlı başlangıç {#quick-start}
+
+```verum
+mount core.sync.{AtomicInt, MemoryOrdering, Mutex, Once};
+
+fn main() {
+    let counter = AtomicInt.new(0);
+    counter.fetch_add(1, MemoryOrdering.Relaxed);
+    assert_eq(counter.load(MemoryOrdering.Acquire), 1);
+
+    let shared = Mutex.new(41);
+    let mut guard = match shared.lock() {
+        Result.Ok(g) => g,
+        Result.Err(p) => p.into_inner(),
+    };
+    *guard = *guard + 1;
+    assert_eq(*guard, 42);
+
+    let init = Once.new();
+    let mut runs = 0;
+    init.call_once(|| { runs = runs + 1; });
+    init.call_once(|| { runs = runs + 1; });
+    assert_eq(runs, 1);
+}
+```
 
 ### Bir eşzamanlama ilkelinin seçilmesi {#choosing-a-primitive}
 

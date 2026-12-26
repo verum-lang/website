@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time berstatus stable dan core-tests/security/util/constant_time memiliki cakupan interpreter dan native berstatus partial; zeroize tetap berstatus unverified di core-tests/security/util/zeroize (dengan pelestarian memset volatil disematkan pada tingkat codegen)."
 locale: "id"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "43dc95e88e4612d2"
+canonicalSha256: "47d0aafdf0cd6625"
 slug: "/id/docs/stdlib/subtle"
 ---
 
@@ -36,6 +36,26 @@ antara CSPRNG (`core.random.secure`) dan generator yang dapat direproduksi
 | Membandingkan string UTF-8 rahasia (digest hex, token pembawa, MAC base64) | `==` pada `Text` (hubung singkat pada byte berbeda pertama) | [`constant_time_eq_text`](#constant-time-equality) |
 | Membandingkan array byte rahasia bilangan bulat besar atau panjang tetap | Perulangan `<` / `==` leksikografis | [`constant_time_compare`](#constant-time-equality) |
 | Menghapus byte rahasia atau `Text` sebelum drop | Penugasan biasa atau `memset` non-volatil (dihapus oleh DSE) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+
+## Mulai cepat {#quick-start}
+
+```verum
+mount core.subtle.constant_time.{constant_time_eq, constant_time_eq_text};
+mount core.subtle.zeroize.secure_zero;
+
+fn main() {
+    let expected: [Byte; 4] = [0x10_u8, 0x20_u8, 0x30_u8, 0x40_u8];
+    let candidate: [Byte; 4] = [0x10_u8, 0x20_u8, 0x30_u8, 0x40_u8];
+    assert(constant_time_eq(&expected[..], &candidate[..]));
+    assert(constant_time_eq_text(&"tok_abc", &"tok_abc"));
+    assert(!constant_time_eq_text(&"tok_abc", &"tok_xyz"));
+
+    let mut key: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    secure_zero(&mut key[..]);
+    assert_eq(key[0], 0_u8);
+    assert_eq(key[3], 0_u8);
+}
+```
 
 ---
 

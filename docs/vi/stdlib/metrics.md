@@ -5,7 +5,7 @@ status: partial
 status_detail: "Các kiểm thử tuân thủ dưới trình thông dịch vượt qua đối với core.metrics.ewma (stable), bao phủ core.metrics.label (regression-only) và bao phủ một phần core.metrics.histogram cùng core.metrics.value; registry, exporter, instrument và mã hóa văn bản Prometheus vẫn ở trạng thái chưa xác minh."
 locale: "vi"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "46609849f1073a79"
+canonicalSha256: "d70ba15d90ca29f3"
 slug: "/vi/docs/stdlib/metrics"
 ---
 
@@ -34,6 +34,12 @@ fn scrape() -> Text {
     counter.get().inc();
     counter.get().add(2.0);
     encode(&registry)
+}
+
+fn main() {
+    let body = scrape();
+    assert(body.contains(&"# TYPE http_requests_total counter"));
+    assert(body.contains(&"http_requests_total{method=\"GET\"} 3"));
 }
 ```
 

@@ -4,7 +4,7 @@ title: Panoramica del linguaggio
 description: La mappa della superficie linguistica di Verum — struttura lessicale, tipi, memoria, contesti, proprietà computazionali, metaprogrammazione e prove.
 locale: "it"
 canonicalId: "language/overview"
-canonicalSha256: "1fe1156f81ac165c"
+canonicalSha256: "3a5cc3262e843e16"
 slug: "/it/docs/language/overview"
 ---
 
@@ -56,6 +56,19 @@ il Livello 3 per il controllo dei riferimenti a costo zero e le risorse `affine`
 e il Livello 4 per l'iniezione esplicita delle dipendenze a runtime (`using [...]`)
 e l'attenuazione delle capability (`with [...]`). I Livelli 5–6 sono facoltativi —
 paghi solo per ciò che usi.
+
+## Scegliere l'astrazione giusta {#choosing-the-right-abstraction}
+
+| Esigenza | Costrutto | Esempio di sintassi |
+|---|---|---|
+| Campi di dati con nome (struct) | Tipo record | `type User is { id: Int, name: Text };` |
+| Insieme chiuso di alternative (enum / ADT) | Tipo somma | `type State is Idle \| Running(Int);` |
+| Wrapper di dominio distinto a costo zero | Newtype | `type UserId is (Int);` |
+| Valore vincolato da un predicato | Tipo di raffinamento | `type Port is Int { self >= 1 && self <= 65535 };` |
+| Risorsa che non può essere duplicata o scartata silenziosamente | Tipo `affine` / `linear` | `type affine FileHandle is { fd: Int };` |
+| Contratto di comportamento polimorfico | Protocollo | `type Hash is protocol { fn hash(&self) -> Int; };` |
+| Iniezione delle dipendenze a runtime (sostituibile, con scope) | Contesto + `using` / `provide` | `fn load() using [Database, Logger]` |
+| Attenuazione di metodi/autorità a tempo di compilazione | Restrizione di capability | `conn: Connection with [Read]` |
 
 :::info{title="Contesti vs proprietà computazionali (nessun effetto algebrico)"}
 Verum separa intenzionalmente l'**iniezione delle dipendenze a runtime** dal

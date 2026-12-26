@@ -4,7 +4,7 @@ title: Dowody
 description: "Dokumentacja Verum: Dowody."
 locale: "pl"
 canonicalId: "verification/proofs"
-canonicalSha256: "c7ec3f77159fe006"
+canonicalSha256: "93f0664f805729cb"
 slug: "/pl/docs/verification/proofs"
 ---
 
@@ -42,6 +42,18 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 - **`lemma`** — lokalny pomocnik (to samo co `theorem`, o mniejszej widoczności).
 - **`axiom`** — niesprawdzona asercja. Stosowana oszczędnie.
 - **`corollary`** — lukier składniowy dla „wynika z X”.
+
+## Wybór taktyki {#choosing-a-tactic}
+
+| Kształt celu | Zalecana taktyka | Przykładowe użycie |
+|---|---|---|
+| Liniowa arytmetyka całkowitoliczbowa / nierówności | `omega` | `a <= b => 2 * a <= 2 * b`, granice tablic |
+| Równości pierścieniowe / wielomianowe | `ring` | `a * (b + c) == a * b + a * c` |
+| Uproszczenia algebraiczne i definicyjne | `simp` / `unfold` | Rozwijanie definicji czystych funkcji pomocniczych |
+| Indukcja strukturalna po listach, drzewach, liczbach naturalnych | `induction x { ... }` | `reverse_reverse`, zachowanie długości |
+| Rozumowanie równościowe krok po kroku | `calc { a == { by ... } b }` | Czytelne wielokrokowe wyprowadzenia algebraiczne |
+| Ogólne teorie pierwszego rzędu / mieszane | `auto` / `smt` | Łączenie nierówności, tablic i lematów |
+| Obalenie niemożliwej gałęzi | `contradiction` | Zamykanie nieosiągalnych gałęzi `match` |
 
 ## Taktyki {#tactics}
 

@@ -5,7 +5,7 @@ status: partial
 status_detail: "core-tests/types/poly_kinds ma status complete w interpreterze; core-tests/types/qtt oraz core-tests/types/two_level mają pokrycie wyłącznie regresyjne dla warstw danych QTT i 2LTT."
 locale: "pl"
 canonicalId: "stdlib/types"
-canonicalSha256: "5c80ef187ffb5d93"
+canonicalSha256: "5ccc3862fdf6eb9e"
 slug: "/pl/docs/stdlib/types"
 ---
 
@@ -33,6 +33,28 @@ biblioteki świadome zasobów oraz autorzy makr etapowanej ewaluacji.
 Cała reszta kodu pozostaje warstwę wyżej w `core.base.*`, gdzie `Maybe`,
 `Result`, `List`, `Iterator`, `Heap` oraz `Shared` zapewniają już
 ergonomiczny interfejs.
+
+## Szybki start {#quick-start}
+
+Sprawdź reguły krotności zasobów bezpośrednio za pomocą `core.types.qtt`:
+
+```verum
+mount core.types.qtt.{
+    Quantity, allows, add_quantity, usage_empty, record_use, usage_of, check_binding,
+};
+
+fn main() {
+    assert(allows(Quantity.One, 1));
+    assert(!allows(Quantity.One, 2));
+    assert(allows(add_quantity(Quantity.One, Quantity.One), 2));
+
+    let mut usage = usage_empty();
+    record_use(&mut usage, "token");
+    assert_eq(usage_of(&usage, "token"), 1);
+    assert(check_binding("token", Quantity.One, 1) is Maybe.None);
+    assert(check_binding("token", Quantity.One, 2) is Maybe.Some(_));
+}
+```
 
 ## Związek z kompilatorem {#relationship-to-the-compiler}
 

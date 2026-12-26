@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/logic/linear yorumlayıcı altında kararlıdır; core-tests/logic/kripke ve core-tests/logic/separation INVENTORY.md içinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/logic"
-canonicalSha256: "7c371bc5ba22d77f"
+canonicalSha256: "6845da278e43bd0c"
 slug: "/tr/docs/stdlib/logic"
 ---
 
@@ -35,6 +35,33 @@ erişimine açık olması için vardır.
 | `kripke.vr` | `World`, `KripkeEdge`, `KripkeFrame`, `ModalForm`, `WorldFact`, `Valuation`, `evaluate`, çerçeve yüklemleri, çizge-görünüm yardımcıları |
 | `linear.vr` | `LinForm`, akıllı oluşturucular, yapısal yüklemler, NNF normalleştirici, yapısal yardımcılar |
 | `separation.vr` | `HeapPredicate`, `HoareTriple`, `Capability`, akıllı oluşturucular, sınıflandırma yüklemleri |
+
+### Mantık alt modülü seçimi {#choosing-a-logic}
+
+| Alt modül | Bağlaçlar / Temel nesneler | Verum'da birincil kullanımı |
+|---|---|---|
+| `core.logic.kripke` | `World`, `KripkeFrame`, `□` (`modal_box`), `◇` (`modal_diamond`) | Duruma bağlı özellikler, yetenek erişilebilirliği, modal çerçeve aksiyomları |
+| `core.logic.linear` | `LinForm` (`⊗`, `⅋`, `&`, `⊕`, `!`, `?`, doğrusal değilleme) | Kaynak tüketimi, `affine`/`linear` akıl yürütme, oturum türleri |
+| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`, `-∗`), `HoareTriple`, `Capability` | Ayrık yığın ayak izleri, işaretçi sahipliği, durumlu doğrulama |
+
+## Hızlı başlangıç {#quick-start}
+
+```verum
+mount core.logic.kripke.{
+    world, edge, frame, world_fact, valuation,
+    modal_atom, modal_box, modal_diamond, evaluate,
+};
+
+fn main() {
+    let w0 = world("w0");
+    let w1 = world("w1");
+    let f = frame([w0.clone(), w1.clone()], [edge(w0.clone(), w1.clone())]);
+    let v = valuation([world_fact(&w1, "p", true)]);
+
+    assert(evaluate(&modal_diamond(modal_atom("p")), &f, &v, &w0));
+    assert(evaluate(&modal_box(modal_atom("p")), &f, &v, &w0));
+}
+```
 
 ---
 

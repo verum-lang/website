@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/logic/linear はインタプリタ下で安定（stable）しています。core-tests/logic/kripke および core-tests/logic/separation は INVENTORY.md 上では未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/logic"
-canonicalSha256: "7c371bc5ba22d77f"
+canonicalSha256: "6845da278e43bd0c"
 slug: "/ja/docs/stdlib/logic"
 ---
 
@@ -25,6 +25,33 @@ Verum のメタ理論として用いられる 3 つの論理体系の項代数�
 | `kripke.vr` | `World`、`KripkeEdge`、`KripkeFrame`、`ModalForm`、`WorldFact`、`Valuation`、`evaluate`、フレーム述語、グラフビューヘルパー |
 | `linear.vr` | `LinForm`、スマートコンストラクタ、構造述語、NNF 正規化器、構造ユーティリティ |
 | `separation.vr` | `HeapPredicate`、`HoareTriple`、`Capability`、スマートコンストラクタ、分類述語 |
+
+### ロジックサブモジュールの選択 {#choosing-a-logic}
+
+| サブモジュール | 結合子／コアオブジェクト | Verum における主な用途 |
+|---|---|---|
+| `core.logic.kripke` | `World`, `KripkeFrame`, `□` (`modal_box`), `◇` (`modal_diamond`) | 状態依存の性質、ケイパビリティの到達可能性、様相フレーム公理 |
+| `core.logic.linear` | `LinForm` (`⊗`, `⅋`, `&`, `⊕`, `!`, `?`, 線形否定) | リソース消費、`affine`/`linear` 推論、セッション型 |
+| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`, `-∗`), `HoareTriple`, `Capability` | 非交なヒープフットプリント、ポインタ所有権、状態付き検証 |
+
+## クイックスタート {#quick-start}
+
+```verum
+mount core.logic.kripke.{
+    world, edge, frame, world_fact, valuation,
+    modal_atom, modal_box, modal_diamond, evaluate,
+};
+
+fn main() {
+    let w0 = world("w0");
+    let w1 = world("w1");
+    let f = frame([w0.clone(), w1.clone()], [edge(w0.clone(), w1.clone())]);
+    let v = valuation([world_fact(&w1, "p", true)]);
+
+    assert(evaluate(&modal_diamond(modal_atom("p")), &f, &v, &w0));
+    assert(evaluate(&modal_box(modal_atom("p")), &f, &v, &w0));
+}
+```
 
 ---
 

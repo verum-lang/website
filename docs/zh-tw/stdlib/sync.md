@@ -13,7 +13,7 @@ status_defects:
     summary: "原生編譯可能會拒絕透過泛型初始化函式的呼叫。轉送已儲存記錄參考的包裝器，在呼叫端讀取欄位時可能會失敗。"
 locale: "zh-tw"
 canonicalId: "stdlib/sync"
-canonicalSha256: "4e8b5f4548baff25"
+canonicalSha256: "c2f323d7c1900249"
 slug: "/zh-tw/docs/stdlib/sync"
 ---
 
@@ -43,6 +43,32 @@ slug: "/zh-tw/docs/stdlib/sync"
 | `mod.vr` | Ring 2 | 頂層重新匯出 + `Send`/`Sync` 標記協定實作 + `prelude` |
 
 本模組中的所有鎖皆由 **futex 支援**：發生競爭時會暫停（park）執行緒（或在非同步執行階段上暫停任務），而非忙碌自旋（busy-spinning）。
+
+## 快速入門 {#quick-start}
+
+```verum
+mount core.sync.{AtomicInt, MemoryOrdering, Mutex, Once};
+
+fn main() {
+    let counter = AtomicInt.new(0);
+    counter.fetch_add(1, MemoryOrdering.Relaxed);
+    assert_eq(counter.load(MemoryOrdering.Acquire), 1);
+
+    let shared = Mutex.new(41);
+    let mut guard = match shared.lock() {
+        Result.Ok(g) => g,
+        Result.Err(p) => p.into_inner(),
+    };
+    *guard = *guard + 1;
+    assert_eq(*guard, 42);
+
+    let init = Once.new();
+    let mut runs = 0;
+    init.call_once(|| { runs = runs + 1; });
+    init.call_once(|| { runs = runs + 1; });
+    assert_eq(runs, 1);
+}
+```
 
 ### 選擇同步原語 {#choosing-a-primitive}
 

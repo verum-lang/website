@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (domain)。core-tests/security/permission は適合性インベントリで未検証のままです。値レベルのケイパビリティ制限およびコンパイラの分類アノテーションは別個のメカニズムとして動作します。"
 locale: "ja"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "871bc97272dc4cd2"
+canonicalSha256: "cad665e55b745d3b"
 slug: "/ja/docs/stdlib/security/capabilities"
 ---
 
@@ -34,6 +34,24 @@ Verum は、セキュリティレビューで混同されがちな 4 つのメ�
 `core.security.permission` は実行時の `PermissionRouter` への標準ライブラリブリッジを公開します。ゲートされたシステム操作 — 生のシステムコール、ファイルシステムアクセス、ネットワークの bind/connect、プロセス制御、生メモリ操作、暗号学的ホスト RNG / HSM 呼び出し、および特権クロック — は実行前に `(scope, target_id)` ペアをこのルータ経由でルーティングします。`Deny` 判定は操作を短絡終了させ、構造化された `PermissionDenied` エラーを返します。
 
 ### クイックスタート — ファイルシステムおよびネットワーク操作のゲーティング {#quick-start-gating-filesystem-and-network-operations}
+
+```verum
+mount core.security.permission.{
+    PermissionScope, PermissionDenied,
+    check_permission, stable_path_id, permission_stats,
+};
+
+fn main() {
+    let target = stable_path_id(&"/etc/verum.toml");
+    match check_permission(PermissionScope.FileSystem, target) {
+        Result.Ok(()) => {}
+        Result.Err(_) => {}
+    }
+    let _stats = permission_stats();
+}
+```
+
+具体的な操作を `Result` を返すヘルパーの背後にラップする例：
 
 ```verum
 mount core.security.permission.{

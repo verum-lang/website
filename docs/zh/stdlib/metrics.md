@@ -5,7 +5,7 @@ status: partial
 status_detail: "解释器一致性测试已通过 core.metrics.ewma（stable），覆盖了 core.metrics.label（regression-only），并部分覆盖了 core.metrics.histogram 与 core.metrics.value；registry、exporter、instrument 与 Prometheus 文本编码仍处于未验证（unverified）状态。"
 locale: "zh"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "46609849f1073a79"
+canonicalSha256: "d70ba15d90ca29f3"
 slug: "/zh/docs/stdlib/metrics"
 ---
 
@@ -34,6 +34,12 @@ fn scrape() -> Text {
     counter.get().inc();
     counter.get().add(2.0);
     encode(&registry)
+}
+
+fn main() {
+    let body = scrape();
+    assert(body.contains(&"# TYPE http_requests_total counter"));
+    assert(body.contains(&"http_requests_total{method=\"GET\"} 3"));
 }
 ```
 

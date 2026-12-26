@@ -13,7 +13,7 @@ status_defects:
     summary: "ネイティブコンパイルがジェネリック初期化子を介した呼び出しを拒否する場合があります。格納されたレコードへの参照を転送するラッパーでは、呼び出し元がフィールドを読み取る際に失敗することがあります。"
 locale: "ja"
 canonicalId: "stdlib/sync"
-canonicalSha256: "4e8b5f4548baff25"
+canonicalSha256: "c2f323d7c1900249"
 slug: "/ja/docs/stdlib/sync"
 ---
 
@@ -43,6 +43,32 @@ slug: "/ja/docs/stdlib/sync"
 | `mod.vr` | Ring 2 | トップレベル再エクスポート + `Send`/`Sync` マーカープロトコル実装 + `prelude` |
 
 このモジュールのすべてのロックは **futex ベース** です。競合時にはビジーウェイトを行わず、スレッド（または非同期ランタイム上のタスク）をパーク（待機）させます。
+
+## クイックスタート {#quick-start}
+
+```verum
+mount core.sync.{AtomicInt, MemoryOrdering, Mutex, Once};
+
+fn main() {
+    let counter = AtomicInt.new(0);
+    counter.fetch_add(1, MemoryOrdering.Relaxed);
+    assert_eq(counter.load(MemoryOrdering.Acquire), 1);
+
+    let shared = Mutex.new(41);
+    let mut guard = match shared.lock() {
+        Result.Ok(g) => g,
+        Result.Err(p) => p.into_inner(),
+    };
+    *guard = *guard + 1;
+    assert_eq(*guard, 42);
+
+    let init = Once.new();
+    let mut runs = 0;
+    init.call_once(|| { runs = runs + 1; });
+    init.call_once(|| { runs = runs + 1; });
+    assert_eq(runs, 1);
+}
+```
 
 ### 同期プリミティブの選択 {#choosing-a-primitive}
 

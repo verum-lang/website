@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Halka 5 (alan). core-tests/security/permission uyumluluk envanterinde doğrulanmamış durumdadır; değer düzeyinde yetki kısıtlamaları ve derleyici sınıflandırma ek açıklamaları ayrı mekanizmalar olarak çalışır."
 locale: "tr"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "871bc97272dc4cd2"
+canonicalSha256: "cad665e55b745d3b"
 slug: "/tr/docs/stdlib/security/capabilities"
 ---
 
@@ -47,6 +47,24 @@ yönlendiriciden geçirir. Bir `Deny` kararı işlemi yapılandırılmış bir
 `PermissionDenied` hatasına kısa devre yaptırır.
 
 ### Hızlı başlangıç — dosya sistemi ve ağ işlemlerini kapılama {#quick-start-gating-filesystem-and-network-operations}
+
+```verum
+mount core.security.permission.{
+    PermissionScope, PermissionDenied,
+    check_permission, stable_path_id, permission_stats,
+};
+
+fn main() {
+    let target = stable_path_id(&"/etc/verum.toml");
+    match check_permission(PermissionScope.FileSystem, target) {
+        Result.Ok(()) => {}
+        Result.Err(_) => {}
+    }
+    let _stats = permission_stats();
+}
+```
+
+Somut bir işlemi `Result` döndüren bir yardımcının arkasına sarmalama:
 
 ```verum
 mount core.security.permission.{

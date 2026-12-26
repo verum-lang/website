@@ -4,7 +4,7 @@ title: "증명"
 description: "Verum 문서: 증명."
 locale: "ko"
 canonicalId: "verification/proofs"
-canonicalSha256: "c7ec3f77159fe006"
+canonicalSha256: "93f0664f805729cb"
 slug: "/ko/docs/verification/proofs"
 ---
 
@@ -39,6 +39,18 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 - **`lemma`** — 국소적 보조 정리입니다(`theorem`과 동일하지만 가시성이 더 낮습니다).
 - **`axiom`** — 검사되지 않는 단언입니다. 최소한으로만 사용합니다.
 - **`corollary`** — "X로부터 따라 나온다"를 나타내는 구문 설탕입니다.
+
+## 전술 선택하기 {#choosing-a-tactic}
+
+| 목표 형태 | 권장 전술 | 사용 예시 |
+|---|---|---|
+| 선형 정수 산술 / 부등식 | `omega` | `a <= b => 2 * a <= 2 * b`, 배열 범위 |
+| 환(Ring) / 다항식 등식 | `ring` | `a * (b + c) == a * b + a * c` |
+| 대수적 및 정의적 단순화 | `simp` / `unfold` | 순수 헬퍼 정의 전개 |
+| 리스트, 트리, 자연수에 대한 구조적 귀납법 | `induction x { ... }` | `reverse_reverse`, 길이 보존 |
+| 단계별 등식 추론 | `calc { a == { by ... } b }` | 읽기 쉬운 다단계 대수적 도출 |
+| 일반 일차 논리 / 혼합 이론 | `auto` / `smt` | 부등식, 배열, 보조정리 결합 |
+| 불가능한 분기 반박 | `contradiction` | 도달 불가능한 `match` 분기 해소 |
 
 ## 전술 {#tactics}
 

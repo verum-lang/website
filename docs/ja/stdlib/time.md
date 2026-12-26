@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ適合性テストが duration_parse、system_time、rfc3339、および cron（stable）で通過しています。duration および julian は partial カバレッジを持ち、instant、stopwatch、および mod は INVENTORY.md において unverified のスイートを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/time"
-canonicalSha256: "e9786ff9651667bc"
+canonicalSha256: "023646da7a78c7db"
 slug: "/ja/docs/stdlib/time"
 ---
 
@@ -26,6 +26,37 @@ slug: "/ja/docs/stdlib/time"
 | `cron.vr` | POSIX 5 フィールド crontab パーサーおよび次回発火スケジューラ |
 | `julian.vr` | ユリウス日 ↔ Unix / グレゴリオ暦変換（Richards 1998） |
 | `mod.vr` | `Time` 名前空間および再エクスポート |
+
+## クイックスタート {#quick-start}
+
+```verum
+mount core.time.{Duration, Instant};
+mount core.time.rfc3339.{parse as parse_rfc3339, format_rfc3339};
+mount core.time.duration_parse.{parse as parse_duration};
+
+fn main() {
+    let budget: Duration = parse_duration(&"250ms").unwrap();
+    assert_eq(budget.as_millis(), 250);
+
+    let started = Instant.now();
+    let elapsed = started.elapsed();
+    assert(elapsed.as_nanos() >= 0);
+
+    let ts = parse_rfc3339(&"2026-06-15T12:30:00Z").unwrap();
+    assert_eq(format_rfc3339(&ts), "2026-06-15T12:30:00Z");
+}
+```
+
+### 時刻型の選択 {#choosing-a-time-type}
+
+| 用途 | 使用する型／モジュール | クロック保証 |
+|---|---|---|
+| 時間幅、タイムアウト、または算術差分 | `Duration` (`core.time`) | 符号付きナノ秒（`Int`）；人間可読文字列のパースには `core.time.duration_parse.parse` を使用 |
+| 経過レイテンシや期限の計測 | `Instant` / `Stopwatch` | 単調増加 — NTP/DST の変更で逆行することはない |
+| ログやストレージ用のウォールクロック時刻 | `SystemTime` / `core.time.rfc3339` | 協定世界時（UTC）/ Unix エポック；時刻同期時に調整される場合がある |
+| 定期的なカレンダースケジュール（`0 9 * * 1-5`） | `CronExpr` (`core.time.cron`) | 純粋 UTC 5 フィールド POSIX crontab 次回発火計算 |
+| 歴史的日付 / SQLite `julianday` | `core.time.julian` | 先発グレゴリオ暦 ↔ ユリウス日 / 修正ユリウス日 |
+| 非同期の周期的ティックストリーム | [`core.async.interval`](/ja/docs/stdlib/async#timers) | Ring 3 非同期エグゼキュータ上で `Stream` を実装 |
 
 ## モジュールの状態 {#module-status}
 

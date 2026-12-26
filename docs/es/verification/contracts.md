@@ -4,7 +4,7 @@ title: Contratos
 description: "Documentación de Verum: Contratos."
 locale: "es"
 canonicalId: "verification/contracts"
-canonicalSha256: "e1d2c0fed440c1df"
+canonicalSha256: "e573be844c212409"
 slug: "/es/docs/verification/contracts"
 ---
 
@@ -23,6 +23,16 @@ al solucionador, por lo que no puede informar ningún fallo de contrato.
 en ellas. Si intentas observar una violación de contrato y `verum
 check` no informa nada, es el comportamiento esperado — usa `verum verify`.
 :::
+
+## Elegir una forma de contrato {#choosing-a-contract-form}
+
+| Forma | Adjunta a | Mejor uso |
+|---|---|---|
+| Tipo de refinamiento (`Int { self != 0 }`) | Definición de tipo o parámetro | Invariantes que acompañan al valor allá donde se pase o almacene |
+| `requires` | Firma de función | Precondiciones que relacionan múltiples argumentos (p. ej. `lo <= hi`, `idx < xs.len()`) |
+| `ensures` | Firma de función | Postcondiciones sobre `result` y relaciones con las entradas |
+| `old(expr)` | Dentro de `ensures` | Relacionar el estado posterior mutado con el estado previo a la llamada (p. ej. `self.len == old(self.len) + 1`) |
+| `invariant` / `decreases` | Bucles `while` / `for` y recursión | Propiedades inductivas de bucle y medidas de terminación bien fundadas |
 
 ## Sintaxis de cláusulas de un vistazo {#clause-syntax-at-a-glance}
 

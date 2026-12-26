@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time 為 stable，且 core-tests/security/util/constant_time 具備直譯器與原生的 partial 涵蓋率；zeroize 在 core-tests/security/util/zeroize 中仍為 unverified（程式碼產生層級已釘選揮發性 memset 的保留）。"
 locale: "zh-tw"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "43dc95e88e4612d2"
+canonicalSha256: "47d0aafdf0cd6625"
 slug: "/zh-tw/docs/stdlib/subtle"
 ---
 
@@ -27,6 +27,26 @@ slug: "/zh-tw/docs/stdlib/subtle"
 | 比較機密 UTF-8 字串（十六進位摘要、Bearer 權杖、base64 MAC） | 在 `Text` 上使用 `==`（會在第一個相異位元組短路離開） | [`constant_time_eq_text`](#constant-time-equality) |
 | 比較大整數或固定長度的機密位元組陣列 | 字典序 `<` / `==` 迴圈 | [`constant_time_compare`](#constant-time-equality) |
 | 在卸除前抹除機密位元組或 `Text` | 一般賦值或非揮發性 `memset`（會被 DSE 刪除） | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+
+## 快速入門 {#quick-start}
+
+```verum
+mount core.subtle.constant_time.{constant_time_eq, constant_time_eq_text};
+mount core.subtle.zeroize.secure_zero;
+
+fn main() {
+    let expected: [Byte; 4] = [0x10_u8, 0x20_u8, 0x30_u8, 0x40_u8];
+    let candidate: [Byte; 4] = [0x10_u8, 0x20_u8, 0x30_u8, 0x40_u8];
+    assert(constant_time_eq(&expected[..], &candidate[..]));
+    assert(constant_time_eq_text(&"tok_abc", &"tok_abc"));
+    assert(!constant_time_eq_text(&"tok_abc", &"tok_xyz"));
+
+    let mut key: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    secure_zero(&mut key[..]);
+    assert_eq(key[0], 0_u8);
+    assert_eq(key[3], 0_u8);
+}
+```
 
 ---
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "duration_parse, system_time, rfc3339 및 cron에 대한 인터프리터 적합성 테스트가 통과(stable)했고, duration 및 julian은 partial 커버리지를 가지며, instant, stopwatch 및 mod는 INVENTORY.md에서 unverified 스위트를 가집니다."
 locale: "ko"
 canonicalId: "stdlib/time"
-canonicalSha256: "e9786ff9651667bc"
+canonicalSha256: "023646da7a78c7db"
 slug: "/ko/docs/stdlib/time"
 ---
 
@@ -30,6 +30,37 @@ slug: "/ko/docs/stdlib/time"
 | `cron.vr` | POSIX 5필드 crontab 파서 및 다음 실행 시각 스케줄러 |
 | `julian.vr` | 율리우스일 ↔ Unix / 그레고리력 변환 (Richards 1998) |
 | `mod.vr` | `Time` 네임스페이스 및 재내보내기 |
+
+## 빠른 시작 {#quick-start}
+
+```verum
+mount core.time.{Duration, Instant};
+mount core.time.rfc3339.{parse as parse_rfc3339, format_rfc3339};
+mount core.time.duration_parse.{parse as parse_duration};
+
+fn main() {
+    let budget: Duration = parse_duration(&"250ms").unwrap();
+    assert_eq(budget.as_millis(), 250);
+
+    let started = Instant.now();
+    let elapsed = started.elapsed();
+    assert(elapsed.as_nanos() >= 0);
+
+    let ts = parse_rfc3339(&"2026-06-15T12:30:00Z").unwrap();
+    assert_eq(format_rfc3339(&ts), "2026-06-15T12:30:00Z");
+}
+```
+
+### 시간 타입 선택하기 {#choosing-a-time-type}
+
+| 용도 | 사용할 타입 | 시계 보장 |
+|---|---|---|
+| 시간 간격, 타임아웃 또는 산술 차이 | `Duration` (`core.time`) | 부호 있는 나노초 (`Int`); 사람이 읽을 수 있는 문자열은 `core.time.duration_parse.parse`로 파싱 |
+| 경과 지연 시간 또는 마감 기한 측정 | `Instant` / `Stopwatch` | 단조 증가 — NTP/DST 변경 시에도 뒤로 점프하지 않음 |
+| 로그 또는 저장소용 벽시계 타임스탬프 | `SystemTime` / `core.time.rfc3339` | 상용 UTC / Unix 에포크; 시계 동기화 시 조정될 수 있음 |
+| 반복 달력 스케줄 (`0 9 * * 1-5`) | `CronExpr` (`core.time.cron`) | 순수 UTC 5필드 POSIX crontab 다음 실행 시각 계산 |
+| 역사적 날짜 / SQLite `julianday` | `core.time.julian` | 전산 그레고리력 ↔ 율리우스일 / 수정 율리우스일 |
+| 비동기 주기적 틱 스트림 | [`core.async.interval`](/ko/docs/stdlib/async#timers) | Ring 3 비동기 실행기에서 `Stream` 구현 |
 
 ## 모듈 상태 {#module-status}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time ở trạng thái stable và core-tests/security/util/constant_time có độ bao phủ một phần trên trình thông dịch và mã gốc; zeroize vẫn ở trạng thái unverified trong core-tests/security/util/zeroize (với việc bảo toàn volatile-memset được ghim ở cấp sinh mã)."
 locale: "vi"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "43dc95e88e4612d2"
+canonicalSha256: "47d0aafdf0cd6625"
 slug: "/vi/docs/stdlib/subtle"
 ---
 
@@ -36,6 +36,26 @@ nơi lựa chọn giữa CSPRNG (`core.random.secure`) và bộ sinh tái lập 
 | So sánh các chuỗi UTF-8 bí mật (mã băm hex, bearer token, MAC base64) | `==` trên `Text` (ngắn mạch ở byte khác nhau đầu tiên) | [`constant_time_eq_text`](#constant-time-equality) |
 | So sánh mảng byte bí mật số nguyên lớn hoặc độ dài cố định | Vòng lặp `<` / `==` theo thứ tự từ điển | [`constant_time_compare`](#constant-time-equality) |
 | Xóa các byte hoặc `Text` bí mật trước khi hủy | Gán thông thường hoặc `memset` không khả biến (bị DSE xóa mất) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+
+## Bắt đầu nhanh {#quick-start}
+
+```verum
+mount core.subtle.constant_time.{constant_time_eq, constant_time_eq_text};
+mount core.subtle.zeroize.secure_zero;
+
+fn main() {
+    let expected: [Byte; 4] = [0x10_u8, 0x20_u8, 0x30_u8, 0x40_u8];
+    let candidate: [Byte; 4] = [0x10_u8, 0x20_u8, 0x30_u8, 0x40_u8];
+    assert(constant_time_eq(&expected[..], &candidate[..]));
+    assert(constant_time_eq_text(&"tok_abc", &"tok_abc"));
+    assert(!constant_time_eq_text(&"tok_abc", &"tok_xyz"));
+
+    let mut key: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    secure_zero(&mut key[..]);
+    assert_eq(key[0], 0_u8);
+    assert_eq(key[3], 0_u8);
+}
+```
 
 ---
 

@@ -5,7 +5,7 @@ status: partial
 status_detail: "core-tests/types/poly_kinds 在直譯器下為完整狀態；core-tests/types/qtt 與 core-tests/types/two_level 在 QTT 與 2LTT 資料介面上具備僅限迴歸的涵蓋率。"
 locale: "zh-tw"
 canonicalId: "stdlib/types"
-canonicalSha256: "5c80ef187ffb5d93"
+canonicalSha256: "5ccc3862fdf6eb9e"
 slug: "/zh-tw/docs/stdlib/types"
 ---
 
@@ -22,6 +22,28 @@ slug: "/zh-tw/docs/stdlib/types"
 `core.types` 亦在頂層重新匯出這三個子模組中精選的核心型別與函式（因此 `mount core.types.{Kind, Quantity, Layer};` 可直接使用），同時提供編譯器注入的精簡原語別名（`U8`、`I32`、`F64` 等）。
 
 大多數應用程式程式碼不會直接接觸這些模組 —— 它們是形式驗證擴充套件、資源感知程式庫與分階段求值巨集作者所使用的詞彙。一般開發者只需停留在上一層的 `core.base.*`，該處的 `Maybe`、`Result`、`List`、`Iterator`、`Heap` 與 `Shared` 已提供完整且符合人體工學的介面。
+
+## 快速入門 {#quick-start}
+
+直接使用 `core.types.qtt` 檢查資源多重性（multiplicity）規則：
+
+```verum
+mount core.types.qtt.{
+    Quantity, allows, add_quantity, usage_empty, record_use, usage_of, check_binding,
+};
+
+fn main() {
+    assert(allows(Quantity.One, 1));
+    assert(!allows(Quantity.One, 2));
+    assert(allows(add_quantity(Quantity.One, Quantity.One), 2));
+
+    let mut usage = usage_empty();
+    record_use(&mut usage, "token");
+    assert_eq(usage_of(&usage, "token"), 1);
+    assert(check_binding("token", Quantity.One, 1) is Maybe.None);
+    assert(check_binding("token", Quantity.One, 2) is Maybe.Some(_));
+}
+```
 
 ## 與編譯器的關係 {#relationship-to-the-compiler}
 

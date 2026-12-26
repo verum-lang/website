@@ -5,7 +5,7 @@ status: partial
 status_detail: "core-tests/types/poly_kinds 在解释器下已达到 complete；core-tests/types/qtt 与 core-tests/types/two_level 针对 QTT 与 2LTT 数据接口具备 regression-only 覆盖。"
 locale: "zh"
 canonicalId: "stdlib/types"
-canonicalSha256: "5c80ef187ffb5d93"
+canonicalSha256: "5ccc3862fdf6eb9e"
 slug: "/zh/docs/stdlib/types"
 ---
 
@@ -22,6 +22,28 @@ slug: "/zh/docs/stdlib/types"
 `core.types` 还在顶层重新导出了三个子模块中的精选核心类型与函数（因此 `mount core.types.{Kind, Quantity, Layer};` 可直接使用），同时包含编译器注入的简短基础类型别名（`U8`、`I32`、`F64` 等）。
 
 绝大多数应用代码从不直接接触这些模块——它们是形式化验证扩展、资源感知库以及分阶段求值宏作者使用的词汇表。其他开发者只需停留在上一层的 `core.base.*` 中，那里由 `Maybe`、`Result`、`List`、`Iterator`、`Heap` 与 `Shared` 提供了符合人体工程学的接口。
+
+## 快速开始 {#quick-start}
+
+使用 `core.types.qtt` 直接检查资源多重性规则：
+
+```verum
+mount core.types.qtt.{
+    Quantity, allows, add_quantity, usage_empty, record_use, usage_of, check_binding,
+};
+
+fn main() {
+    assert(allows(Quantity.One, 1));
+    assert(!allows(Quantity.One, 2));
+    assert(allows(add_quantity(Quantity.One, Quantity.One), 2));
+
+    let mut usage = usage_empty();
+    record_use(&mut usage, "token");
+    assert_eq(usage_of(&usage, "token"), 1);
+    assert(check_binding("token", Quantity.One, 1) is Maybe.None);
+    assert(check_binding("token", Quantity.One, 2) is Maybe.Some(_));
+}
+```
 
 ## 与编译器的关系 {#relationship-to-the-compiler}
 

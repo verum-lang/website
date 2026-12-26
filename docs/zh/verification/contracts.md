@@ -4,7 +4,7 @@ title: 契约
 description: "Verum 文档：契约。"
 locale: "zh"
 canonicalId: "verification/contracts"
-canonicalSha256: "e1d2c0fed440c1df"
+canonicalSha256: "e573be844c212409"
 slug: "/zh/docs/verification/contracts"
 ---
 
@@ -15,6 +15,16 @@ slug: "/zh/docs/verification/contracts"
 :::note{title="`verum check` 不会运行 SMT 义务验证阶段"}
 `verum check` 仅执行类型检查，对于无法静态消解的部分会回退为运行时断言——它不会调用求解器，因此无法报告任何类型的契约失败。`verum verify` 才是专用入口，它通过 SMT 消解 `requires`/`ensures`/精化义务并可据此报错。如果你试图触发契约违反但 `verum check` 未报告任何问题，这属于预期行为——请改用 `verum verify`。
 :::
+
+## 选择契约形式 {#choosing-a-contract-form}
+
+| 形式 | 依附位置 | 最适用场景 |
+|---|---|---|
+| 精化类型（`Int { self != 0 }`） | 类型定义或参数 | 随值在传递与存储过程中始终携带的不变量 |
+| `requires` | 函数签名 | 关联多个实参的前置条件（例如 `lo <= hi`、`idx < xs.len()`） |
+| `ensures` | 函数签名 | 对 `result` 的后置条件及与输入之间的关系 |
+| `old(expr)` | `ensures` 内部 | 将发生变更后的状态关联到调用前状态（例如 `self.len == old(self.len) + 1`） |
+| `invariant` / `decreases` | `while` / `for` 循环与递归 | 归纳循环性质与良基终止度量 |
 
 ## 子句语法概览 {#clause-syntax-at-a-glance}
 

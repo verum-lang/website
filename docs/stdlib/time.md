@@ -27,6 +27,37 @@ scheduling, human-readable duration parsing, and Julian Day conversions.
 | `julian.vr` | Julian Day ↔ Unix / Gregorian conversions (Richards 1998) |
 | `mod.vr` | `Time` namespace + re-exports |
 
+## Quick start {#quick-start}
+
+```verum
+mount core.time.{Duration, Instant};
+mount core.time.rfc3339.{parse as parse_rfc3339, format_rfc3339};
+mount core.time.duration_parse.{parse as parse_duration};
+
+fn main() {
+    let budget: Duration = parse_duration(&"250ms").unwrap();
+    assert_eq(budget.as_millis(), 250);
+
+    let started = Instant.now();
+    let elapsed = started.elapsed();
+    assert(elapsed.as_nanos() >= 0);
+
+    let ts = parse_rfc3339(&"2026-06-15T12:30:00Z").unwrap();
+    assert_eq(format_rfc3339(&ts), "2026-06-15T12:30:00Z");
+}
+```
+
+### Choosing a time type {#choosing-a-time-type}
+
+| Need | Use | Clock guarantee |
+|---|---|---|
+| Time span, timeout, or arithmetic delta | `Duration` (`core.time`) | Signed nanoseconds (`Int`); parse human strings with `core.time.duration_parse.parse` |
+| Measure elapsed latency or deadlines | `Instant` / `Stopwatch` | Monotonic — never jumps backwards on NTP/DST changes |
+| Wall-clock timestamp for logs or storage | `SystemTime` / `core.time.rfc3339` | Civil UTC / Unix epoch; may adjust on clock sync |
+| Recurring calendar schedule (`0 9 * * 1-5`) | `CronExpr` (`core.time.cron`) | Pure UTC 5-field POSIX crontab next-fire calculation |
+| Historical dates / SQLite `julianday` | `core.time.julian` | Proleptic Gregorian ↔ Julian Day / Modified Julian Day |
+| Async periodic tick stream | [`core.async.interval`](/docs/stdlib/async#timers) | Implements `Stream` on Ring 3 async executors |
+
 ## Module status
 
 Each `core.time.*` module carries an explicit conformance status — same

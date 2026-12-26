@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testy zgodności w interpreterze przechodzą dla duration_parse, system_time, rfc3339 oraz cron (stable); duration i julian mają pokrycie częściowe (partial); instant, stopwatch oraz mod posiadają niezweryfikowane zestawy testów w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/time"
-canonicalSha256: "e9786ff9651667bc"
+canonicalSha256: "023646da7a78c7db"
 slug: "/pl/docs/stdlib/time"
 ---
 
@@ -31,6 +31,37 @@ cykliczne liczniki czasu (`Interval` oraz `AsyncInterval`) znajdują się w
 | `cron.vr` | Parser 5-polowego crontaba POSIX i harmonogram następnego uruchomienia |
 | `julian.vr` | Konwersje Dzień Juliański ↔ czas uniksowy / kalendarz gregoriański (Richards 1998) |
 | `mod.vr` | Przestrzeń nazw `Time` + reeksporty |
+
+## Szybki start {#quick-start}
+
+```verum
+mount core.time.{Duration, Instant};
+mount core.time.rfc3339.{parse as parse_rfc3339, format_rfc3339};
+mount core.time.duration_parse.{parse as parse_duration};
+
+fn main() {
+    let budget: Duration = parse_duration(&"250ms").unwrap();
+    assert_eq(budget.as_millis(), 250);
+
+    let started = Instant.now();
+    let elapsed = started.elapsed();
+    assert(elapsed.as_nanos() >= 0);
+
+    let ts = parse_rfc3339(&"2026-06-15T12:30:00Z").unwrap();
+    assert_eq(format_rfc3339(&ts), "2026-06-15T12:30:00Z");
+}
+```
+
+### Wybór typu czasu {#choosing-a-time-type}
+
+| Potrzeba | Użyj | Gwarancja zegara |
+|---|---|---|
+| Przedział czasu, limit czasu lub różnica arytmetyczna | `Duration` (`core.time`) | Nanosekundy ze znakiem (`Int`); parsuj napisy czytelne dla człowieka przez `core.time.duration_parse.parse` |
+| Pomiar czasu trwania lub terminów (deadlines) | `Instant` / `Stopwatch` | Monotoniczny — nigdy nie cofa się przy zmianach NTP/DST |
+| Znacznik czasu zegara ściennego dla logów lub zapisu | `SystemTime` / `core.time.rfc3339` | Cywilny czas UTC / epoka Uniksa; może korygować się podczas synchronizacji zegara |
+| Cykliczny harmonogram kalendarzowy (`0 9 * * 1-5`) | `CronExpr` (`core.time.cron`) | Czyste obliczanie następnego wyzwolenia 5-polowego crontaba POSIX w UTC |
+| Daty historyczne / `julianday` z SQLite | `core.time.julian` | Proleptyczny kalendarz gregoriański ↔ Dzień Juliański / Zmodyfikowany Dzień Juliański |
+| Asynchroniczny strumień okresowych tyknięć | [`core.async.interval`](/pl/docs/stdlib/async#timers) | Implementuje `Stream` na asynchronicznych egzekutorach Pierścienia 3 |
 
 ## Status modułów {#module-status}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Anel 5 (domínio). core-tests/security/permission permanece não verificado no inventário de conformidade; restrições de capacidade em nível de valor e anotações de classificação do compilador operam como mecanismos distintos."
 locale: "pt-br"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "871bc97272dc4cd2"
+canonicalSha256: "cad665e55b745d3b"
 slug: "/pt-br/docs/stdlib/security/capabilities"
 ---
 
@@ -47,6 +47,24 @@ RNG/HSM do hospedeiro e relógios privilegiados — roteiam pares
 interrompe a operação com um erro estruturado `PermissionDenied`.
 
 ### Início rápido — protegendo operações de sistema de arquivos e rede {#quick-start-gating-filesystem-and-network-operations}
+
+```verum
+mount core.security.permission.{
+    PermissionScope, PermissionDenied,
+    check_permission, stable_path_id, permission_stats,
+};
+
+fn main() {
+    let target = stable_path_id(&"/etc/verum.toml");
+    match check_permission(PermissionScope.FileSystem, target) {
+        Result.Ok(()) => {}
+        Result.Err(_) => {}
+    }
+    let _stats = permission_stats();
+}
+```
+
+Envolvendo uma operação concreta em um auxiliar que retorna `Result`:
 
 ```verum
 mount core.security.permission.{

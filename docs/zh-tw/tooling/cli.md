@@ -4,13 +4,26 @@ title: "命令列介面 (CLI)"
 description: "Verum 文件：命令列介面 (CLI)。"
 locale: "zh-tw"
 canonicalId: "tooling/cli"
-canonicalSha256: "11e3b94b075e0213"
+canonicalSha256: "a2a21bbf5b234a24"
 slug: "/zh-tw/docs/tooling/cli"
 ---
 
 # `verum` — 命令列介面 {#verum-command-line-interface}
 
 `verum` 執行檔具備高度整合性：單一可執行檔內含編譯器、直譯器、連結器、套件管理器、LSP 伺服器與程式碼格式化工具，並提供以下子命令。
+
+## 快速入門 — 從任務到命令 {#task-to-command}
+
+| 目標 | 命令 |
+|---|---|
+| 建立新專案 | `verum new my_app`（或 `--template cli-app` / `web-api` / `library`） |
+| 快速執行單一 `.vr` 檔案（Tier 0 直譯器） | `verum run --interp src/main.vr` |
+| 不建置二進位檔直接進行型別檢查 | `verum check` |
+| 使用 SMT 解除精化與契約義務 | `verum verify`（預設為 `--mode proof`） |
+| 執行 `tests/` 下的單元測試與性質測試 | `verum test`（或 `verum test --interp --filter <substr>`） |
+| 建置最佳化的原生 AOT 二進位檔（Tier 1） | `verum build --release` |
+| 在 CI 中進行格式化檢查與 lint | `verum fmt --check && verum lint --deny-warnings` |
+| 啟動視覺化 Studio IDE | `verum studio` |
 
 ## 專案生命週期 {#project-lifecycle}
 

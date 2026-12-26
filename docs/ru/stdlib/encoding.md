@@ -5,7 +5,7 @@ status: partial
 status_detail: "Модуль varint стабилен; hex, base64, base32, json_pointer и cbor покрыты регрессионными тестами; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem и der остаются непроверенными."
 locale: "ru"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "e01178f4c8db1846"
+canonicalSha256: "35e635f04f8ac56b"
 slug: "/ru/docs/stdlib/encoding"
 ---
 
@@ -56,6 +56,12 @@ fn canonical_digest_token(raw: &Text) -> Result<Text, JcsError> {
     let canonical = canonicalize_value(&parsed)?;
     let digest = Sha256.digest(canonical.as_bytes());
     Result.Ok(encode_url(&digest))
+}
+
+fn main() {
+    let a = canonical_digest_token(&"{\"b\":1,\"a\":2}").unwrap();
+    let b = canonical_digest_token(&"{ \"a\": 2, \"b\": 1 }").unwrap();
+    assert_eq(a, b);
 }
 ```
 

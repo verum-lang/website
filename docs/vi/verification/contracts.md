@@ -4,7 +4,7 @@ title: Hợp đồng
 description: "Tài liệu Verum: Hợp đồng."
 locale: "vi"
 canonicalId: "verification/contracts"
-canonicalSha256: "e1d2c0fed440c1df"
+canonicalSha256: "e573be844c212409"
 slug: "/vi/docs/verification/contracts"
 ---
 
@@ -24,6 +24,16 @@ các nghĩa vụ đó. Nếu bạn đang cố gắng xem một vi phạm hợp �
 `verum check` không báo gì, điều đó là bình thường — hãy dùng
 `verum verify`.
 :::
+
+## Chọn dạng hợp đồng {#choosing-a-contract-form}
+
+| Dạng | Gắn vào | Phù hợp nhất cho |
+|---|---|---|
+| Kiểu tinh chỉnh (`Int { self != 0 }`) | Định nghĩa kiểu hoặc tham số | Các bất biến luôn đi cùng giá trị ở mọi nơi nó được truyền hoặc lưu trữ |
+| `requires` | Chữ ký hàm | Các tiền điều kiện liên kết nhiều đối số (ví dụ `lo <= hi`, `idx < xs.len()`) |
+| `ensures` | Chữ ký hàm | Các hậu điều kiện trên `result` và mối quan hệ với đầu vào |
+| `old(expr)` | Bên trong `ensures` | Liên hệ trạng thái sau khi biến đổi với trạng thái trước lời gọi (ví dụ `self.len == old(self.len) + 1`) |
+| `invariant` / `decreases` | Vòng lặp `while` / `for` & đệ quy | Các thuộc tính quy nạp của vòng lặp và thước đo dừng có cơ sở tốt |
 
 ## Cú pháp mệnh đề tổng quan {#clause-syntax-at-a-glance}
 

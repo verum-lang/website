@@ -4,7 +4,7 @@ title: CLI
 description: "Документація Verum: CLI."
 locale: "uk"
 canonicalId: "tooling/cli"
-canonicalSha256: "11e3b94b075e0213"
+canonicalSha256: "a2a21bbf5b234a24"
 slug: "/uk/docs/tooling/cli"
 ---
 
@@ -13,6 +13,19 @@ slug: "/uk/docs/tooling/cli"
 Виконуваний файл `verum` є самодостатнім: компілятор, інтерпретатор, лінкувальник,
 менеджер пакетів, LSP-сервер і форматувальник в одному виконуваному файлі. Він
 надає наведені нижче підкоманди.
+
+## Швидкий старт — від задачі до команди {#task-to-command}
+
+| Задача | Команда |
+|---|---|
+| Створити новий проєкт | `verum new my_app` (або `--template cli-app` / `web-api` / `library`) |
+| Швидко запустити один файл `.vr` (інтерпретатор Рівня 0) | `verum run --interp src/main.vr` |
+| Перевірити типи без збирання виконуваного файлу | `verum check` |
+| Розвантажити уточнення та контракти за допомогою SMT | `verum verify` (`--mode proof` типово) |
+| Запустити модульні тести та тести властивостей у `tests/` | `verum test` (або `verum test --interp --filter <substr>`) |
+| Зібрати оптимізований нативний AOT-бінарник (Рівень 1) | `verum build --release` |
+| Відформатувати та перевірити код лінтером у CI | `verum fmt --check && verum lint --deny-warnings` |
+| Запустити візуальне середовище Studio IDE | `verum studio` |
 
 ## Життєвий цикл проєкту {#project-lifecycle}
 

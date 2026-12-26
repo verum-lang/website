@@ -5,7 +5,7 @@ status: partial
 status_detail: "core-tests/types/poly_kinds는 인터프리터에서 complete 상태이며, core-tests/types/qtt 및 core-tests/types/two_level은 QTT 및 2LTT 데이터 표면에 대한 회귀 전용 커버리지를 갖추고 있습니다."
 locale: "ko"
 canonicalId: "stdlib/types"
-canonicalSha256: "5c80ef187ffb5d93"
+canonicalSha256: "5ccc3862fdf6eb9e"
 slug: "/ko/docs/stdlib/types"
 ---
 
@@ -30,6 +30,28 @@ slug: "/ko/docs/stdlib/types"
 작성자가 사용하는 어휘입니다. 그 외의 경우에는 한 단계 위인 `core.base.*`에
 머무르면 `Maybe`, `Result`, `List`, `Iterator`, `Heap`, `Shared`가 이미
 인체공학적인 인터페이스를 제공합니다.
+
+## 빠른 시작 {#quick-start}
+
+`core.types.qtt`를 사용하여 자원 다중성(multiplicity) 규칙을 직접 확인해 보십시오:
+
+```verum
+mount core.types.qtt.{
+    Quantity, allows, add_quantity, usage_empty, record_use, usage_of, check_binding,
+};
+
+fn main() {
+    assert(allows(Quantity.One, 1));
+    assert(!allows(Quantity.One, 2));
+    assert(allows(add_quantity(Quantity.One, Quantity.One), 2));
+
+    let mut usage = usage_empty();
+    record_use(&mut usage, "token");
+    assert_eq(usage_of(&usage, "token"), 1);
+    assert(check_binding("token", Quantity.One, 1) is Maybe.None);
+    assert(check_binding("token", Quantity.One, 2) is Maybe.Some(_));
+}
+```
 
 ## 컴파일러와의 관계 {#relationship-to-the-compiler}
 

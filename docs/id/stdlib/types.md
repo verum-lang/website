@@ -5,7 +5,7 @@ status: partial
 status_detail: "core-tests/types/poly_kinds berstatus complete di bawah interpreter; core-tests/types/qtt dan core-tests/types/two_level memiliki cakupan khusus regresi atas permukaan data QTT dan 2LTT."
 locale: "id"
 canonicalId: "stdlib/types"
-canonicalSha256: "5c80ef187ffb5d93"
+canonicalSha256: "5ccc3862fdf6eb9e"
 slug: "/id/docs/stdlib/types"
 ---
 
@@ -32,6 +32,28 @@ formal, pustaka sadar sumber daya, dan penulis makro evaluasi bertahap.
 Semua pengguna lain cukup berada satu tingkat di atasnya pada
 `core.base.*` di mana `Maybe`, `Result`, `List`, `Iterator`, `Heap`,
 dan `Shared` sudah menyediakan antarmuka yang ergonomis.
+
+## Mulai cepat {#quick-start}
+
+Periksa aturan multiplisitas sumber daya secara langsung menggunakan `core.types.qtt`:
+
+```verum
+mount core.types.qtt.{
+    Quantity, allows, add_quantity, usage_empty, record_use, usage_of, check_binding,
+};
+
+fn main() {
+    assert(allows(Quantity.One, 1));
+    assert(!allows(Quantity.One, 2));
+    assert(allows(add_quantity(Quantity.One, Quantity.One), 2));
+
+    let mut usage = usage_empty();
+    record_use(&mut usage, "token");
+    assert_eq(usage_of(&usage, "token"), 1);
+    assert(check_binding("token", Quantity.One, 1) is Maybe.None);
+    assert(check_binding("token", Quantity.One, 2) is Maybe.Some(_));
+}
+```
 
 ## Hubungan dengan kompiler {#relationship-to-the-compiler}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Cincin 5 (domain). core-tests/security/permission masih berstatus unverified dalam inventaris kesesuaian; pembatasan kapabilitas tingkat nilai dan anotasi klasifikasi kompilator beroperasi sebagai mekanisme yang terpisah."
 locale: "id"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "871bc97272dc4cd2"
+canonicalSha256: "cad665e55b745d3b"
 slug: "/id/docs/stdlib/security/capabilities"
 ---
 
@@ -47,6 +47,24 @@ dieksekusi. Keputusan `Deny` memutus operasi menjadi galat `PermissionDenied`
 yang terstruktur.
 
 ### Mulai cepat — membatasi operasi sistem berkas dan jaringan {#quick-start-gating-filesystem-and-network-operations}
+
+```verum
+mount core.security.permission.{
+    PermissionScope, PermissionDenied,
+    check_permission, stable_path_id, permission_stats,
+};
+
+fn main() {
+    let target = stable_path_id(&"/etc/verum.toml");
+    match check_permission(PermissionScope.FileSystem, target) {
+        Result.Ok(()) => {}
+        Result.Err(_) => {}
+    }
+    let _stats = permission_stats();
+}
+```
+
+Membungkus operasi konkret di balik pembantu yang mengembalikan `Result`:
 
 ```verum
 mount core.security.permission.{

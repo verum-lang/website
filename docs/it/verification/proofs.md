@@ -4,7 +4,7 @@ title: "Prove"
 description: "Documentazione Verum: Prove."
 locale: "it"
 canonicalId: "verification/proofs"
-canonicalSha256: "c7ec3f77159fe006"
+canonicalSha256: "93f0664f805729cb"
 slug: "/it/docs/verification/proofs"
 ---
 
@@ -44,6 +44,18 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 - **`lemma`** — un ausiliario locale (come `theorem`, ma con visibilità inferiore).
 - **`axiom`** — un'asserzione non verificata. Da usare con parsimonia.
 - **`corollary`** — zucchero sintattico per «segue da X».
+
+## Scegliere una tattica {#choosing-a-tactic}
+
+| Forma del goal | Tattica consigliata | Esempio d'uso |
+|---|---|---|
+| Aritmetica lineare intera / disuguaglianze | `omega` | `a <= b => 2 * a <= 2 * b`, limiti di array |
+| Uguaglianze di anello / polinomiali | `ring` | `a * (b + c) == a * b + a * c` |
+| Semplificazione algebrica e definizionale | `simp` / `unfold` | Espansione di definizioni ausiliarie pure |
+| Ricorsione strutturale su liste, alberi, naturali | `induction x { ... }` | `reverse_reverse`, conservazione della lunghezza |
+| Ragionamento equazionale passo per passo | `calc { a == { by ... } b }` | Derivazioni algebriche multi-passo leggibili |
+| Teorie generali del primo ordine / miste | `auto` / `smt` | Combinazione di disuguaglianze, array e lemmi |
+| Confutazione di un ramo impossibile | `contradiction` | Chiusura di rami `match` irraggiungibili |
 
 ## Tattiche {#tactics}
 

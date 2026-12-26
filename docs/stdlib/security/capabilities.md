@@ -47,6 +47,24 @@ structured `PermissionDenied` error.
 ```verum
 mount core.security.permission.{
     PermissionScope, PermissionDenied,
+    check_permission, stable_path_id, permission_stats,
+};
+
+fn main() {
+    let target = stable_path_id(&"/etc/verum.toml");
+    match check_permission(PermissionScope.FileSystem, target) {
+        Result.Ok(()) => {}
+        Result.Err(_) => {}
+    }
+    let _stats = permission_stats();
+}
+```
+
+Wrapping a concrete operation behind a helper returning `Result`:
+
+```verum
+mount core.security.permission.{
+    PermissionScope, PermissionDenied,
     check_permission, stable_path_id, stable_address_id,
 };
 

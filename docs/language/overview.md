@@ -53,6 +53,19 @@ and Layer 4 for explicit runtime dependency injection (`using [...]`)
 and capability attenuation (`with [...]`). Layers 5–6 are opt-in — you
 pay only for what you use.
 
+## Choosing the right abstraction {#choosing-the-right-abstraction}
+
+| Need | Construct | Syntax example |
+|---|---|---|
+| Named data fields (struct) | Record type | `type User is { id: Int, name: Text };` |
+| Closed set of alternatives (enum / ADT) | Sum type | `type State is Idle \| Running(Int);` |
+| Zero-cost distinct domain wrapper | Newtype | `type UserId is (Int);` |
+| Value constrained by a predicate | Refinement type | `type Port is Int { self >= 1 && self <= 65535 };` |
+| Resource that cannot be silently duplicated or dropped | `affine` / `linear` type | `type affine FileHandle is { fd: Int };` |
+| Polymorphic behaviour contract | Protocol | `type Hash is protocol { fn hash(&self) -> Int; };` |
+| Runtime dependency injection (mockable, scoped) | Context + `using` / `provide` | `fn load() using [Database, Logger]` |
+| Compile-time method/authority attenuation | Capability restriction | `conn: Connection with [Read]` |
+
 :::info{title="Contexts vs Computational Properties (no algebraic effects)"}
 Verum intentionally separates **runtime dependency injection** from
 **compile-time side-effect tracking**, and does **not** use algebraic

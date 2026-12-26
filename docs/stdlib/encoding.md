@@ -51,6 +51,12 @@ fn canonical_digest_token(raw: &Text) -> Result<Text, JcsError> {
     let digest = Sha256.digest(canonical.as_bytes());
     Result.Ok(encode_url(&digest))
 }
+
+fn main() {
+    let a = canonical_digest_token(&"{\"b\":1,\"a\":2}").unwrap();
+    let b = canonical_digest_token(&"{ \"a\": 2, \"b\": 1 }").unwrap();
+    assert_eq(a, b);
+}
 ```
 
 ## Submodules

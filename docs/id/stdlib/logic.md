@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/logic/linear berstatus stable di bawah interpreter; core-tests/logic/kripke dan core-tests/logic/separation masih berstatus unverified di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/logic"
-canonicalSha256: "7c371bc5ba22d77f"
+canonicalSha256: "6845da278e43bd0c"
 slug: "/id/docs/stdlib/logic"
 ---
 
@@ -34,6 +34,33 @@ kode pengguna yang sarat pembuktian yang ingin menalar tentang sistem-sistem ini
 | `kripke.vr`     | `World`, `KripkeEdge`, `KripkeFrame`, `ModalForm`, `WorldFact`, `Valuation`, `evaluate`, predikat kerangka, pembantu tampilan-graf |
 | `linear.vr`     | `LinForm`, konstruktor cerdas, predikat struktural, penormal NNF, utilitas struktural              |
 | `separation.vr` | `HeapPredicate`, `HoareTriple`, `Capability`, konstruktor cerdas, predikat klasifikasi             |
+
+### Memilih submodul logika {#choosing-a-logic}
+
+| Submodul | Perangkai / Objek inti | Kegunaan utama di Verum |
+|---|---|---|
+| `core.logic.kripke` | `World`, `KripkeFrame`, `□` (`modal_box`), `◇` (`modal_diamond`) | Properti bergantung-keadaan, ketercapaian kapabilitas, aksioma kerangka modal |
+| `core.logic.linear` | `LinForm` (`⊗`, `⅋`, `&`, `⊕`, `!`, `?`, negasi linear) | Konsumsi sumber daya, penalaran `affine`/`linear`, tipe sesi |
+| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`, `-∗`), `HoareTriple`, `Capability` | Jejak heap terpisah (*disjoint*), kepemilikan pointer, verifikasi berkeadaan |
+
+## Mulai cepat {#quick-start}
+
+```verum
+mount core.logic.kripke.{
+    world, edge, frame, world_fact, valuation,
+    modal_atom, modal_box, modal_diamond, evaluate,
+};
+
+fn main() {
+    let w0 = world("w0");
+    let w1 = world("w1");
+    let f = frame([w0.clone(), w1.clone()], [edge(w0.clone(), w1.clone())]);
+    let v = valuation([world_fact(&w1, "p", true)]);
+
+    assert(evaluate(&modal_diamond(modal_atom("p")), &f, &v, &w0));
+    assert(evaluate(&modal_box(modal_atom("p")), &f, &v, &w0));
+}
+```
 
 ---
 

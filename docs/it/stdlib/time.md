@@ -6,7 +6,7 @@ status: partial
 status_detail: "I test di conformità dell'interprete passano per duration_parse, system_time, rfc3339 e cron (stable); duration e julian dispongono di copertura partial; instant, stopwatch e mod dispongono di suite unverified in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/time"
-canonicalSha256: "e9786ff9651667bc"
+canonicalSha256: "023646da7a78c7db"
 slug: "/it/docs/stdlib/time"
 ---
 
@@ -31,6 +31,37 @@ in Giorno Giuliano.
 | `cron.vr` | Parser crontab POSIX a 5 campi e pianificatore della prossima attivazione |
 | `julian.vr` | Conversioni Giorno Giuliano ↔ Unix / Gregoriano (Richards 1998) |
 | `mod.vr` | Spazio dei nomi `Time` + riesportazioni |
+
+## Avvio rapido {#quick-start}
+
+```verum
+mount core.time.{Duration, Instant};
+mount core.time.rfc3339.{parse as parse_rfc3339, format_rfc3339};
+mount core.time.duration_parse.{parse as parse_duration};
+
+fn main() {
+    let budget: Duration = parse_duration(&"250ms").unwrap();
+    assert_eq(budget.as_millis(), 250);
+
+    let started = Instant.now();
+    let elapsed = started.elapsed();
+    assert(elapsed.as_nanos() >= 0);
+
+    let ts = parse_rfc3339(&"2026-06-15T12:30:00Z").unwrap();
+    assert_eq(format_rfc3339(&ts), "2026-06-15T12:30:00Z");
+}
+```
+
+### Scegliere un tipo temporale {#choosing-a-time-type}
+
+| Esigenza | Usa | Garanzia dell'orologio |
+|---|---|---|
+| Intervallo di tempo, timeout o delta aritmetico | `Duration` (`core.time`) | Nanosecondi con segno (`Int`); analizza stringhe leggibili con `core.time.duration_parse.parse` |
+| Misurare latenze trascorse o scadenze | `Instant` / `Stopwatch` | Monotonico — non salta mai indietro su variazioni NTP/DST |
+| Timestamp di orologio di sistema per log o archiviazione | `SystemTime` / `core.time.rfc3339` | UTC civile / epoca Unix; può aggiustarsi alla sincronizzazione dell'orologio |
+| Pianificazione di calendario ricorrente (`0 9 * * 1-5`) | `CronExpr` (`core.time.cron`) | Calcolo puro UTC della prossima attivazione crontab POSIX a 5 campi |
+| Date storiche / `julianday` di SQLite | `core.time.julian` | Gregoriano prolettico ↔ Giorno Giuliano / Giorno Giuliano Modificato |
+| Stream periodico asincrono di tick | [`core.async.interval`](/it/docs/stdlib/async#timers) | Implementa `Stream` sugli esecutori asincroni di Ring 3 |
 
 ## Stato dei moduli {#module-status}
 

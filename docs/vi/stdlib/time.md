@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua cho duration_parse, system_time, rfc3339 và cron (stable); duration và julian có độ bao phủ partial; instant, stopwatch và mod mang các bộ kiểm thử unverified trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/time"
-canonicalSha256: "e9786ff9651667bc"
+canonicalSha256: "023646da7a78c7db"
 slug: "/vi/docs/stdlib/time"
 ---
 
@@ -30,6 +30,37 @@ phân tích chuỗi khoảng thời gian dễ đọc cho người và chuyển �
 | `cron.vr` | Bộ phân tích crontab 5 trường POSIX và bộ lập lịch lần kích hoạt tiếp theo |
 | `julian.vr` | Chuyển đổi Ngày Julian ↔ Unix / Gregory (Richards 1998) |
 | `mod.vr` | Không gian tên `Time` + các tái xuất |
+
+## Bắt đầu nhanh {#quick-start}
+
+```verum
+mount core.time.{Duration, Instant};
+mount core.time.rfc3339.{parse as parse_rfc3339, format_rfc3339};
+mount core.time.duration_parse.{parse as parse_duration};
+
+fn main() {
+    let budget: Duration = parse_duration(&"250ms").unwrap();
+    assert_eq(budget.as_millis(), 250);
+
+    let started = Instant.now();
+    let elapsed = started.elapsed();
+    assert(elapsed.as_nanos() >= 0);
+
+    let ts = parse_rfc3339(&"2026-06-15T12:30:00Z").unwrap();
+    assert_eq(format_rfc3339(&ts), "2026-06-15T12:30:00Z");
+}
+```
+
+### Chọn kiểu thời gian {#choosing-a-time-type}
+
+| Nhu cầu | Sử dụng | Bảo đảm đồng hồ |
+|---|---|---|
+| Khoảng thời gian, hết thời gian chờ hoặc hiệu số học | `Duration` (`core.time`) | Nano-giây có dấu (`Int`); phân tích chuỗi dễ đọc bằng `core.time.duration_parse.parse` |
+| Đo độ trễ trôi qua hoặc hạn chót (deadline) | `Instant` / `Stopwatch` | Đơn điệu — không bao giờ nhảy lùi khi đồng bộ NTP hay đổi giờ DST |
+| Dấu thời gian đồng hồ thực cho nhật ký hoặc lưu trữ | `SystemTime` / `core.time.rfc3339` | Lịch UTC / kỷ nguyên Unix; có thể điều chỉnh khi đồng bộ đồng hồ |
+| Lịch biểu định kỳ theo lịch (`0 9 * * 1-5`) | `CronExpr` (`core.time.cron`) | Tính toán lần kích hoạt tiếp theo theo crontab POSIX 5 trường thuần UTC |
+| Ngày lịch sử / `julianday` của SQLite | `core.time.julian` | Chuyển đổi Gregory mở rộng ngược ↔ Ngày Julian / Ngày Julian Sửa đổi |
+| Luồng nhịp định kỳ bất đồng bộ | [`core.async.interval`](/vi/docs/stdlib/async#timers) | Triển khai `Stream` trên bộ thực thi bất đồng bộ Vành 3 |
 
 ## Trạng thái mô-đun {#module-status}
 

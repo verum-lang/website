@@ -13,7 +13,7 @@ status_defects:
     summary: "Quá trình biên dịch gốc có thể từ chối các lời gọi qua bộ khởi tạo tổng quát. Một lớp bao bọc chuyển tiếp tham chiếu tới bản ghi đã lưu trữ có thể thất bại khi bên gọi đọc một trường."
 locale: "vi"
 canonicalId: "stdlib/sync"
-canonicalSha256: "4e8b5f4548baff25"
+canonicalSha256: "c2f323d7c1900249"
 slug: "/vi/docs/stdlib/sync"
 ---
 
@@ -45,6 +45,32 @@ và các giao thức đánh dấu `Send`/`Sync`.
 
 Mọi khóa trong mô-đun này đều được **hậu thuẫn bởi futex**: khi xảy ra tranh chấp, luồng sẽ tạm dừng
 (hoặc tác vụ trên runtime bất đồng bộ) thay vì quay vòng bận (busy-spinning).
+
+## Bắt đầu nhanh {#quick-start}
+
+```verum
+mount core.sync.{AtomicInt, MemoryOrdering, Mutex, Once};
+
+fn main() {
+    let counter = AtomicInt.new(0);
+    counter.fetch_add(1, MemoryOrdering.Relaxed);
+    assert_eq(counter.load(MemoryOrdering.Acquire), 1);
+
+    let shared = Mutex.new(41);
+    let mut guard = match shared.lock() {
+        Result.Ok(g) => g,
+        Result.Err(p) => p.into_inner(),
+    };
+    *guard = *guard + 1;
+    assert_eq(*guard, 42);
+
+    let init = Once.new();
+    let mut runs = 0;
+    init.call_once(|| { runs = runs + 1; });
+    init.call_once(|| { runs = runs + 1; });
+    assert_eq(runs, 1);
+}
+```
 
 ### Lựa chọn cơ chế đồng bộ {#choosing-a-primitive}
 

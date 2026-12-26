@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk testleri duration_parse, system_time, rfc3339 ve cron (stable) için geçer; duration ve julian partial kapsama sahiptir; instant, stopwatch ve mod INVENTORY.md içinde unverified paketler taşır."
 locale: "tr"
 canonicalId: "stdlib/time"
-canonicalSha256: "e9786ff9651667bc"
+canonicalSha256: "023646da7a78c7db"
 slug: "/tr/docs/stdlib/time"
 ---
 
@@ -32,6 +32,37 @@ bulunur.
 | `cron.vr` | POSIX 5 alanlı crontab ayrıştırıcısı ve sonraki tetikleme zamanlayıcısı |
 | `julian.vr` | Jülyen Günü ↔ Unix / Miladi dönüşümler (Richards 1998) |
 | `mod.vr` | `Time` ad alanı + yeniden dışa aktarımlar |
+
+## Hızlı başlangıç {#quick-start}
+
+```verum
+mount core.time.{Duration, Instant};
+mount core.time.rfc3339.{parse as parse_rfc3339, format_rfc3339};
+mount core.time.duration_parse.{parse as parse_duration};
+
+fn main() {
+    let budget: Duration = parse_duration(&"250ms").unwrap();
+    assert_eq(budget.as_millis(), 250);
+
+    let started = Instant.now();
+    let elapsed = started.elapsed();
+    assert(elapsed.as_nanos() >= 0);
+
+    let ts = parse_rfc3339(&"2026-06-15T12:30:00Z").unwrap();
+    assert_eq(format_rfc3339(&ts), "2026-06-15T12:30:00Z");
+}
+```
+
+### Zaman türü seçimi {#choosing-a-time-type}
+
+| Gereksinim | Kullanılacak | Saat garantisi |
+|---|---|---|
+| Zaman aralığı, zaman aşımı veya aritmetik fark | `Duration` (`core.time`) | İşaretli nanosaniye (`Int`); insan tarafından okunabilir dizgeleri `core.time.duration_parse.parse` ile ayrıştırın |
+| Geçen gecikmeyi veya son tarihleri ölçme | `Instant` / `Stopwatch` | Monotonik — NTP/yaz saati değişikliklerinde asla geriye sıçramaz |
+| Günlükler veya depolama için duvar saati zaman damgası | `SystemTime` / `core.time.rfc3339` | Medeni UTC / Unix dönemi; saat eşitlemesinde ayarlanabilir |
+| Yinelenen takvim zamanlaması (`0 9 * * 1-5`) | `CronExpr` (`core.time.cron`) | Saf UTC 5 alanlı POSIX crontab sonraki tetikleme hesaplaması |
+| Tarihsel tarihler / SQLite `julianday` | `core.time.julian` | Öngörülü Miladi ↔ Jülyen Günü / Değiştirilmiş Jülyen Günü |
+| Asenkron periyodik tik akışı | [`core.async.interval`](/tr/docs/stdlib/async#timers) | Halka 3 asenkron yürütücülerinde `Stream` uygular |
 
 ## Modül durumu {#module-status}
 

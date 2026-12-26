@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тести відповідності в інтерпретаторі проходять для duration_parse, system_time, rfc3339 та cron (stable); duration і julian мають часткове покриття (partial); instant, stopwatch і mod мають неверифіковані (unverified) набори в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/time"
-canonicalSha256: "e9786ff9651667bc"
+canonicalSha256: "023646da7a78c7db"
 slug: "/uk/docs/stdlib/time"
 ---
 
@@ -30,6 +30,37 @@ POSIX crontab, людинозрозумілий розбір тривалост�
 | `cron.vr` | 5-польний POSIX-парсер crontab та планувальник наступного спрацювання |
 | `julian.vr` | Перетворення юліанського дня ↔ Unix / григоріанський календар (Richards 1998) |
 | `mod.vr` | Простір імен `Time` + реекспорти |
+
+## Швидкий старт {#quick-start}
+
+```verum
+mount core.time.{Duration, Instant};
+mount core.time.rfc3339.{parse as parse_rfc3339, format_rfc3339};
+mount core.time.duration_parse.{parse as parse_duration};
+
+fn main() {
+    let budget: Duration = parse_duration(&"250ms").unwrap();
+    assert_eq(budget.as_millis(), 250);
+
+    let started = Instant.now();
+    let elapsed = started.elapsed();
+    assert(elapsed.as_nanos() >= 0);
+
+    let ts = parse_rfc3339(&"2026-06-15T12:30:00Z").unwrap();
+    assert_eq(format_rfc3339(&ts), "2026-06-15T12:30:00Z");
+}
+```
+
+### Вибір типу часу {#choosing-a-time-type}
+
+| Потреба | Використовуйте | Гарантія годинника |
+|---|---|---|
+| Проміжок часу, тайм-аут або арифметична різниця | `Duration` (`core.time`) | Знакові наносекунди (`Int`); розбирайте людиночитані рядки за допомогою `core.time.duration_parse.parse` |
+| Вимірювання витраченої затримки або дедлайнів | `Instant` / `Stopwatch` | Монотонний — ніколи не стрибає назад при змінах NTP/DST |
+| Календарна мітка часу для журналів або сховища | `SystemTime` / `core.time.rfc3339` | Цивільний UTC / епоха Unix; може коригуватися при синхронізації годинника |
+| Повторюваний календарний розклад (`0 9 * * 1-5`) | `CronExpr` (`core.time.cron`) | Чисте обчислення наступного спрацювання 5-польного POSIX crontab у UTC |
+| Історичні дати / SQLite `julianday` | `core.time.julian` | Пролептичний григоріанський календар ↔ юліанський день / модифікований юліанський день |
+| Асинхронний періодичний потік тіків | [`core.async.interval`](/uk/docs/stdlib/async#timers) | Реалізує `Stream` на асинхронних виконавцях Кільця 3 |
 
 ## Статус модуля {#module-status}
 

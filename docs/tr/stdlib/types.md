@@ -5,7 +5,7 @@ status: partial
 status_detail: "core-tests/types/poly_kinds yorumlayıcı altında tamamlanmıştır; core-tests/types/qtt ve core-tests/types/two_level ise QTT ve 2LTT veri yüzeyleri üzerinde yalnızca regresyon amaçlı kapsama sahiptir."
 locale: "tr"
 canonicalId: "stdlib/types"
-canonicalSha256: "5c80ef187ffb5d93"
+canonicalSha256: "5ccc3862fdf6eb9e"
 slug: "/tr/docs/stdlib/types"
 ---
 
@@ -32,6 +32,28 @@ değerlendirme makro yazarlarının konuştuğu sözcük dağarcığıdır. Diğ
 herkes `Maybe`, `Result`, `List`, `Iterator`, `Heap` ve `Shared`
 türlerinin ergonomik yüzeyi zaten sağladığı bir üst katmanda,
 `core.base.*` içinde kalır.
+
+## Hızlı başlangıç {#quick-start}
+
+Doğrudan `core.types.qtt` kullanarak kaynak çokluğu kurallarını denetleyin:
+
+```verum
+mount core.types.qtt.{
+    Quantity, allows, add_quantity, usage_empty, record_use, usage_of, check_binding,
+};
+
+fn main() {
+    assert(allows(Quantity.One, 1));
+    assert(!allows(Quantity.One, 2));
+    assert(allows(add_quantity(Quantity.One, Quantity.One), 2));
+
+    let mut usage = usage_empty();
+    record_use(&mut usage, "token");
+    assert_eq(usage_of(&usage, "token"), 1);
+    assert(check_binding("token", Quantity.One, 1) is Maybe.None);
+    assert(check_binding("token", Quantity.One, 2) is Maybe.Some(_));
+}
+```
 
 ## Derleyici ile ilişkisi {#relationship-to-the-compiler}
 

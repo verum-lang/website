@@ -4,7 +4,7 @@ title: "语言概览"
 description: "Verum 语言全貌图谱——词法结构、类型、内存、上下文、计算属性、元编程与证明。"
 locale: "zh"
 canonicalId: "language/overview"
-canonicalSha256: "1fe1156f81ac165c"
+canonicalSha256: "3a5cc3262e843e16"
 slug: "/zh/docs/language/overview"
 ---
 
@@ -41,6 +41,19 @@ flowchart BT
 ```
 
 您可以在任意层次上高效地编写 Verum 代码。第 0–1 层为您提供了干净的面向表达式的系统语言，默认按值复制，第一天上手即可免去与借用检查器纠缠。加入第 2 层以获得更强的不变量，加入第 3 层以实现零开销引用控制与 `affine`/`linear` 资源管理，加入第 4 层以获得显式运行时依赖注入（`using [...]`）与能力缩减（`with [...]`）。第 5–6 层为按需启用——您只为实际使用的特性付出代价。
+
+## 选择合适的抽象 {#choosing-the-right-abstraction}
+
+| 需求 | 语言构造 | 语法示例 |
+|---|---|---|
+| 具名数据字段（struct） | 记录类型 | `type User is { id: Int, name: Text };` |
+| 封闭的可选变体集合（enum / ADT） | 和类型 | `type State is Idle \| Running(Int);` |
+| 零开销的独立领域包装类型 | 新类型 | `type UserId is (Int);` |
+| 受谓词约束的值 | 精化类型 | `type Port is Int { self >= 1 && self <= 65535 };` |
+| 不可静默复制或丢弃的资源 | `affine` / `linear` 类型 | `type affine FileHandle is { fd: Int };` |
+| 多态行为契约 | 协议 | `type Hash is protocol { fn hash(&self) -> Int; };` |
+| 运行时依赖注入（可模拟、限定作用域） | 上下文 + `using` / `provide` | `fn load() using [Database, Logger]` |
+| 编译期方法与权限缩减 | 能力限制 | `conn: Connection with [Read]` |
 
 :::info{title="上下文 vs 计算属性（无代数效应）"}
 Verum 有意将**运行时依赖注入**与**编译期副作用追踪**分离，并且**不**使用代数效应（algebraic effects）：

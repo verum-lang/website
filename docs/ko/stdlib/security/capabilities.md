@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (도메인). 적합성 인벤토리에서 core-tests/security/permission은 아직 미검증(unverified) 상태이며, 값 수준 역량 제한과 컴파일러 분류 애너테이션은 서로 별개의 메커니즘으로 동작합니다."
 locale: "ko"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "871bc97272dc4cd2"
+canonicalSha256: "cad665e55b745d3b"
 slug: "/ko/docs/stdlib/security/capabilities"
 ---
 
@@ -34,6 +34,24 @@ Verum은 보안 검토에서 종종 혼동되는 네 가지 메커니즘을 명�
 `core.security.permission`은 런타임 `PermissionRouter`로 연결되는 표준 라이브러리 브리지를 노출합니다. 게이팅된 시스템 연산—원시 시스템 호출, 파일시스템 접근, 네트워크 바인드/연결, 프로세스 제어, 원시 메모리 연산, 암호화 호스트 RNG/HSM 호출, 특권 시계—은 실행 전에 `(scope, target_id)` 쌍을 이 라우터로 보냅니다. `Deny` 판정이 나오면 연산이 단락 평가되어 구조화된 `PermissionDenied` 오류로 종료됩니다.
 
 ### 빠른 시작 — 파일시스템 및 네트워크 연산 게이팅 {#quick-start-gating-filesystem-and-network-operations}
+
+```verum
+mount core.security.permission.{
+    PermissionScope, PermissionDenied,
+    check_permission, stable_path_id, permission_stats,
+};
+
+fn main() {
+    let target = stable_path_id(&"/etc/verum.toml");
+    match check_permission(PermissionScope.FileSystem, target) {
+        Result.Ok(()) => {}
+        Result.Err(_) => {}
+    }
+    let _stats = permission_stats();
+}
+```
+
+구체적인 연산을 `Result`를 반환하는 헬퍼 함수로 감싸기:
 
 ```verum
 mount core.security.permission.{

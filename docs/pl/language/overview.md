@@ -4,7 +4,7 @@ title: "Przegląd języka"
 description: "Mapa powierzchni języka Verum — struktura leksykalna, typy, pamięć, konteksty, własności obliczeniowe, metaprogramowanie i dowody."
 locale: "pl"
 canonicalId: "language/overview"
-canonicalSha256: "1fe1156f81ac165c"
+canonicalSha256: "3a5cc3262e843e16"
 slug: "/pl/docs/language/overview"
 ---
 
@@ -56,6 +56,19 @@ Warstwę 3 dla beznarzutowej kontroli referencji i zasobów `affine`/`linear`,
 a Warstwę 4 dla jawnego wstrzykiwania zależności w czasie wykonania (`using [...]`)
 oraz zawężania uprawnień (`with [...]`). Warstwy 5–6 są opcjonalne — płacisz
 tylko za to, czego używasz.
+
+## Wybór odpowiedniej abstrakcji {#choosing-the-right-abstraction}
+
+| Potrzeba | Konstrukcja | Przykład składni |
+|---|---|---|
+| Nazwane pola danych (struktura) | Typ rekordowy | `type User is { id: Int, name: Text };` |
+| Zamknięty zbiór wariantów (enum / ADT) | Typ sumacyjny | `type State is Idle \| Running(Int);` |
+| Beznarzutowe odrębne opakowanie domenowe | Nowy typ (newtype) | `type UserId is (Int);` |
+| Wartość ograniczona predykatem | Typ uściślający | `type Port is Int { self >= 1 && self <= 65535 };` |
+| Zasób, którego nie można po cichu zduplikować ani porzucić | Typ `affine` / `linear` | `type affine FileHandle is { fd: Int };` |
+| Polimorficzny kontrakt zachowania | Protokół | `type Hash is protocol { fn hash(&self) -> Int; };` |
+| Wstrzykiwanie zależności w czasie wykonania (mockowalne, zakresowe) | Kontekst + `using` / `provide` | `fn load() using [Database, Logger]` |
+| Zawężanie metod/uprawnień w czasie kompilacji | Ograniczenie uprawnień | `conn: Connection with [Read]` |
 
 :::info{title="Konteksty a własności obliczeniowe (brak efektów algebraicznych)"}
 Verum celowo rozdziela **wstrzykiwanie zależności w czasie wykonania** od

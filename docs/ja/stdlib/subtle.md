@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time は stable であり、core-tests/security/util/constant_time はインタプリタおよびネイティブの partial カバレッジを持ちます。zeroize は core-tests/security/util/zeroize 上で unverified のままです（コード生成レベルでは volatile memset の保持が固定されています）。"
 locale: "ja"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "43dc95e88e4612d2"
+canonicalSha256: "47d0aafdf0cd6625"
 slug: "/ja/docs/stdlib/subtle"
 ---
 
@@ -27,6 +27,26 @@ slug: "/ja/docs/stdlib/subtle"
 | 秘密の UTF-8 文字列（16 進ダイジェスト、ベアラー・トークン、base64 MAC）を比較する | `Text` 上の `==`（最初の不一致バイトで短絡評価） | [`constant_time_eq_text`](#constant-time-equality) |
 | 多倍長整数または固定長秘密バイト配列を比較する | 辞書順の `<` / `==` ループ | [`constant_time_compare`](#constant-time-equality) |
 | ドロップ前に秘密バイト列や `Text` を消去する | 通常の代入または非揮発性 `memset`（DSE で削除される） | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+
+## クイックスタート {#quick-start}
+
+```verum
+mount core.subtle.constant_time.{constant_time_eq, constant_time_eq_text};
+mount core.subtle.zeroize.secure_zero;
+
+fn main() {
+    let expected: [Byte; 4] = [0x10_u8, 0x20_u8, 0x30_u8, 0x40_u8];
+    let candidate: [Byte; 4] = [0x10_u8, 0x20_u8, 0x30_u8, 0x40_u8];
+    assert(constant_time_eq(&expected[..], &candidate[..]));
+    assert(constant_time_eq_text(&"tok_abc", &"tok_abc"));
+    assert(!constant_time_eq_text(&"tok_abc", &"tok_xyz"));
+
+    let mut key: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    secure_zero(&mut key[..]);
+    assert_eq(key[0], 0_u8);
+    assert_eq(key[3], 0_u8);
+}
+```
 
 ---
 

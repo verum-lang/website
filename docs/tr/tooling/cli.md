@@ -4,7 +4,7 @@ title: CLI
 description: "Verum dokümantasyonu: CLI."
 locale: "tr"
 canonicalId: "tooling/cli"
-canonicalSha256: "11e3b94b075e0213"
+canonicalSha256: "a2a21bbf5b234a24"
 slug: "/tr/docs/tooling/cli"
 ---
 
@@ -13,6 +13,19 @@ slug: "/tr/docs/tooling/cli"
 `verum` ikili dosyası kendi kendine yeterlidir: derleyici, yorumlayıcı,
 bağlayıcı, paket yöneticisi, LSP sunucusu ve biçimlendirici tek bir çalıştırılabilir
 dosyada bir aradadır. Aşağıdaki alt komutları sunar.
+
+## Hızlı başlangıç — görevden komuta {#task-to-command}
+
+| Amaç | Komut |
+|---|---|
+| Yeni bir proje oluşturma | `verum new my_app` (veya `--template cli-app` / `web-api` / `library`) |
+| Tek bir `.vr` dosyasını hızlıca çalıştırma (Katman 0 yorumlayıcı) | `verum run --interp src/main.vr` |
+| İkili dosya derlemeden tür denetimi yapma | `verum check` |
+| İyileştirmeleri ve sözleşmeleri SMT ile doğrulama | `verum verify` (varsayılan olarak `--mode proof`) |
+| `tests/` altındaki birim ve özellik testlerini çalıştırma | `verum test` (veya `verum test --interp --filter <substr>`) |
+| Eniyilenmiş yerel AOT ikili dosyası derleme (Katman 1) | `verum build --release` |
+| CI içinde kodu biçimlendirme ve lint denetimi yapma | `verum fmt --check && verum lint --deny-warnings` |
+| Görsel Studio IDE'yi başlatma | `verum studio` |
 
 ## Proje yaşam döngüsü {#project-lifecycle}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Pierścień 5 (domain). core-tests/security/permission pozostaje niezweryfikowany w inwentarzu zgodności; ograniczenia uprawnień na poziomie wartości oraz adnotacje klasyfikacji kompilatora działają jako odrębne mechanizmy."
 locale: "pl"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "871bc97272dc4cd2"
+canonicalSha256: "cad665e55b745d3b"
 slug: "/pl/docs/stdlib/security/capabilities"
 ---
 
@@ -47,6 +47,24 @@ wywołania RNG/HSM hosta oraz uprzywilejowane zegary — kierują pary
 natychmiast przerywa operację ustrukturyzowanym błędem `PermissionDenied`.
 
 ### Szybki start — bramkowanie operacji systemu plików i sieciowych {#quick-start-gating-filesystem-and-network-operations}
+
+```verum
+mount core.security.permission.{
+    PermissionScope, PermissionDenied,
+    check_permission, stable_path_id, permission_stats,
+};
+
+fn main() {
+    let target = stable_path_id(&"/etc/verum.toml");
+    match check_permission(PermissionScope.FileSystem, target) {
+        Result.Ok(()) => {}
+        Result.Err(_) => {}
+    }
+    let _stats = permission_stats();
+}
+```
+
+Opakowanie konkretnej operacji w funkcję pomocniczą zwracającą `Result`:
 
 ```verum
 mount core.security.permission.{

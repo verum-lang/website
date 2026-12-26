@@ -4,7 +4,7 @@ title: "Preuves"
 description: "Documentation Verum : Preuves."
 locale: "fr"
 canonicalId: "verification/proofs"
-canonicalSha256: "c7ec3f77159fe006"
+canonicalSha256: "93f0664f805729cb"
 slug: "/fr/docs/verification/proofs"
 ---
 
@@ -42,6 +42,18 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 - **`lemma`** — un auxiliaire local (identique à `theorem`, avec une visibilité moindre).
 - **`axiom`** — une assertion non vérifiée. À utiliser avec parcimonie.
 - **`corollary`** — sucre syntaxique signifiant « découle de X ».
+
+## Choisir une tactique {#choosing-a-tactic}
+
+| Forme du but | Tactique recommandée | Exemple d’usage |
+|---|---|---|
+| Arithmétique linéaire entière / inégalités | `omega` | `a <= b => 2 * a <= 2 * b`, bornes de tableaux |
+| Égalités d’anneaux / polynômes | `ring` | `a * (b + c) == a * b + a * c` |
+| Simplification algébrique et définitionnelle | `simp` / `unfold` | Déplier des définitions d’assistants purs |
+| Récursion structurelle sur listes, arbres, naturels | `induction x { ... }` | `reverse_reverse`, préservation de la longueur |
+| Raisonnement équationnel étape par étape | `calc { a == { by ... } b }` | Dérivations algébriques lisibles en plusieurs étapes |
+| Théories générales du premier ordre / mixtes | `auto` / `smt` | Combinaison d’inégalités, de tableaux et de lemmes |
+| Réfuter une branche impossible | `contradiction` | Éliminer des branches `match` inatteignables |
 
 ## Tactiques {#tactics}
 

@@ -4,7 +4,7 @@ title: Visão geral da linguagem
 description: "O mapa da superfície da linguagem Verum — estrutura léxica, tipos, memória, contextos, propriedades computacionais, metaprogramação e provas."
 locale: "pt-br"
 canonicalId: "language/overview"
-canonicalSha256: "1fe1156f81ac165c"
+canonicalSha256: "3a5cc3262e843e16"
 slug: "/pt-br/docs/language/overview"
 ---
 
@@ -56,6 +56,19 @@ a Camada 3 para controle de referências a custo zero e recursos `affine`/`linea
 e a Camada 4 para injeção de dependência explícita em tempo de execução (`using [...]`)
 e atenuação de capacidades (`with [...]`). As camadas 5–6 são opcionais — você
 paga apenas pelo que usa.
+
+## Escolhendo a abstração certa {#choosing-the-right-abstraction}
+
+| Necessidade | Construto | Exemplo de sintaxe |
+|---|---|---|
+| Campos de dados nomeados (struct) | Tipo registro | `type User is { id: Int, name: Text };` |
+| Conjunto fechado de alternativas (enum / ADT) | Tipo soma | `type State is Idle \| Running(Int);` |
+| Invólucro de domínio distinto sem custo adicional | Newtype | `type UserId is (Int);` |
+| Valor restringido por um predicado | Tipo de refinamento | `type Port is Int { self >= 1 && self <= 65535 };` |
+| Recurso que não pode ser duplicado ou descartado silenciosamente | Tipo `affine` / `linear` | `type affine FileHandle is { fd: Int };` |
+| Contrato polimórfico de comportamento | Protocolo | `type Hash is protocol { fn hash(&self) -> Int; };` |
+| Injeção de dependência em tempo de execução (simulável, com escopo) | Contexto + `using` / `provide` | `fn load() using [Database, Logger]` |
+| Atenuação de método/autoridade em tempo de compilação | Restrição de capacidade | `conn: Connection with [Read]` |
 
 :::info{title="Contextos vs. Propriedades Computacionais (sem efeitos algébricos)"}
 O Verum separa intencionalmente a **injeção de dependência em tempo de execução** do

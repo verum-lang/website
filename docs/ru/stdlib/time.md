@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тесты соответствия в интерпретаторе проходят для duration_parse, system_time, rfc3339 и cron (stable); duration и julian имеют статус partial; instant, stopwatch и mod содержат наборы тестов со статусом unverified в INVENTORY.md."
 locale: "ru"
 canonicalId: "stdlib/time"
-canonicalSha256: "e9786ff9651667bc"
+canonicalSha256: "023646da7a78c7db"
 slug: "/ru/docs/stdlib/time"
 ---
 
@@ -25,6 +25,37 @@ slug: "/ru/docs/stdlib/time"
 | `cron.vr` | Парсер 5-польного crontab POSIX и планировщик следующего срабатывания |
 | `julian.vr` | Преобразования юлианских дней ↔ Unix / григорианский календарь (Richards 1998) |
 | `mod.vr` | Пространство имён `Time` + реэкспорты |
+
+## Быстрый старт {#quick-start}
+
+```verum
+mount core.time.{Duration, Instant};
+mount core.time.rfc3339.{parse as parse_rfc3339, format_rfc3339};
+mount core.time.duration_parse.{parse as parse_duration};
+
+fn main() {
+    let budget: Duration = parse_duration(&"250ms").unwrap();
+    assert_eq(budget.as_millis(), 250);
+
+    let started = Instant.now();
+    let elapsed = started.elapsed();
+    assert(elapsed.as_nanos() >= 0);
+
+    let ts = parse_rfc3339(&"2026-06-15T12:30:00Z").unwrap();
+    assert_eq(format_rfc3339(&ts), "2026-06-15T12:30:00Z");
+}
+```
+
+### Выбор типа времени {#choosing-a-time-type}
+
+| Задача | Что использовать | Гарантия часов |
+|---|---|---|
+| Интервал времени, таймаут или арифметическая дельта | `Duration` (`core.time`) | Знаковые наносекунды (`Int`); разбор человекочитаемых строк через `core.time.duration_parse.parse` |
+| Измерение прошедшей задержки или дедлайнов | `Instant` / `Stopwatch` | Монотонные — никогда не скачут назад при корректировках NTP/DST |
+| Календарная метка времени для журналов или хранения | `SystemTime` / `core.time.rfc3339` | Гражданское время UTC / эпоха Unix; может корректироваться при синхронизации часов |
+| Повторяющееся календарное расписание (`0 9 * * 1-5`) | `CronExpr` (`core.time.cron`) | Чистый UTC 5-польный crontab POSIX для вычисления следующего срабатывания |
+| Исторические даты / SQLite `julianday` | `core.time.julian` | Пролептический григорианский календарь ↔ юлианский день / модифицированный юлианский день |
+| Асинхронный поток периодических тиков | [`core.async.interval`](/ru/docs/stdlib/async#timers) | Реализует `Stream` на асинхронных исполнителях Кольца 3 |
 
 ## Статус модулей {#module-status}
 

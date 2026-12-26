@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (domain). core-tests/security/permission bleibt im Konformitätsinventar unverifiziert; wertbezogene Capability-Einschränkungen und Compiler-Klassifizierungsannotationen arbeiten als getrennte Mechanismen."
 locale: "de"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "871bc97272dc4cd2"
+canonicalSha256: "cad665e55b745d3b"
 slug: "/de/docs/stdlib/security/capabilities"
 ---
 
@@ -48,6 +48,24 @@ Router. Eine `Deny`-Entscheidung bricht die Operation sofort mit einem
 strukturierten `PermissionDenied`-Fehler ab.
 
 ### Schnellstart — Dateisystem- und Netzwerkoperationen absichern {#quick-start-gating-filesystem-and-network-operations}
+
+```verum
+mount core.security.permission.{
+    PermissionScope, PermissionDenied,
+    check_permission, stable_path_id, permission_stats,
+};
+
+fn main() {
+    let target = stable_path_id(&"/etc/verum.toml");
+    match check_permission(PermissionScope.FileSystem, target) {
+        Result.Ok(()) => {}
+        Result.Err(_) => {}
+    }
+    let _stats = permission_stats();
+}
+```
+
+Eine konkrete Operation hinter einer Hilfsfunktion kapseln, die `Result` zurückgibt:
 
 ```verum
 mount core.security.permission.{

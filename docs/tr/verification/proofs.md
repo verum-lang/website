@@ -4,7 +4,7 @@ title: "Kanıtlar"
 description: "Verum dokümantasyonu: Kanıtlar."
 locale: "tr"
 canonicalId: "verification/proofs"
-canonicalSha256: "c7ec3f77159fe006"
+canonicalSha256: "93f0664f805729cb"
 slug: "/tr/docs/verification/proofs"
 ---
 
@@ -42,6 +42,18 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 - **`lemma`** — yerel bir yardımcı (`theorem` ile aynı, görünürlüğü daha düşüktür).
 - **`axiom`** — denetlenmemiş bir sav. İdareli kullanılır.
 - **`corollary`** — "X’ten çıkar" anlamında sözdizimsel şeker.
+
+## Taktik seçimi {#choosing-a-tactic}
+
+| Hedef biçimi | Önerilen taktik | Örnek kullanım |
+|---|---|---|
+| Doğrusal tam sayı aritmetiği / eşitsizlikler | `omega` | `a <= b => 2 * a <= 2 * b`, dizi sınırları |
+| Halka / polinom eşitlikleri | `ring` | `a * (b + c) == a * b + a * c` |
+| Cebirsel ve tanımsal sadeleştirme | `simp` / `unfold` | Saf yardımcı tanımları açma |
+| Listeler, ağaçlar, doğal sayılar üzerinde yapısal özyineleme | `induction x { ... }` | `reverse_reverse`, uzunluk korunumu |
+| Adım adım eşitliksel akıl yürütme | `calc { a == { by ... } b }` | Okunabilir çok adımlı cebirsel türetmeler |
+| Genel birinci derece / karma kuramlar | `auto` / `smt` | Eşitsizlikleri, dizileri ve lemmaları birleştirme |
+| Olanaksız bir dalı çürütme | `contradiction` | Ulaşılamaz `match` kollarını kapatma |
 
 ## Taktikler {#tactics}
 

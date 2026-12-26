@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Anneau 5 (domaine). core-tests/security/permission reste non vérifié dans l'inventaire de conformité ; les restrictions de capacités au niveau des valeurs et les annotations de classification du compilateur opèrent comme des mécanismes distincts."
 locale: "fr"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "871bc97272dc4cd2"
+canonicalSha256: "cad665e55b745d3b"
 slug: "/fr/docs/stdlib/security/capabilities"
 ---
 
@@ -47,6 +47,24 @@ travers ce routeur avant de s’exécuter. Une décision `Deny` court-circuite
 l’opération vers une erreur structurée `PermissionDenied`.
 
 ### Démarrage rapide — contrôler les opérations sur le système de fichiers et le réseau {#quick-start-gating-filesystem-and-network-operations}
+
+```verum
+mount core.security.permission.{
+    PermissionScope, PermissionDenied,
+    check_permission, stable_path_id, permission_stats,
+};
+
+fn main() {
+    let target = stable_path_id(&"/etc/verum.toml");
+    match check_permission(PermissionScope.FileSystem, target) {
+        Result.Ok(()) => {}
+        Result.Err(_) => {}
+    }
+    let _stats = permission_stats();
+}
+```
+
+Encapsuler une opération concrète derrière un assistant renvoyant `Result` :
 
 ```verum
 mount core.security.permission.{

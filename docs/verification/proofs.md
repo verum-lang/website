@@ -39,6 +39,18 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 - **`axiom`** — an unchecked assertion. Used sparingly.
 - **`corollary`** — syntactic sugar for "follows from X".
 
+## Choosing a tactic {#choosing-a-tactic}
+
+| Goal shape | Recommended tactic | Example use |
+|---|---|---|
+| Linear integer arithmetic / inequalities | `omega` | `a <= b => 2 * a <= 2 * b`, array bounds |
+| Ring / polynomial equalities | `ring` | `a * (b + c) == a * b + a * c` |
+| Algebraic & definitional simplification | `simp` / `unfold` | Expanding pure helper definitions |
+| Structural recursion on lists, trees, naturals | `induction x { ... }` | `reverse_reverse`, length preservation |
+| Step-by-step equational reasoning | `calc { a == { by ... } b }` | Readable multi-step algebraic derivations |
+| General first-order / mixed theories | `auto` / `smt` | Combining inequalities, arrays, and lemmas |
+| Refuting an impossible branch | `contradiction` | Discharging unreachable `match` arms |
+
 ## Tactics
 
 The grammar's `tactic_name` production lists these names:

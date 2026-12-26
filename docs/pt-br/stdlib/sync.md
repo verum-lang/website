@@ -13,7 +13,7 @@ status_defects:
     summary: "A compilação nativa pode rejeitar chamadas por meio de um inicializador genérico. Um wrapper que encaminha uma referência para um registro armazenado pode falhar quando o chamador lê um campo."
 locale: "pt-br"
 canonicalId: "stdlib/sync"
-canonicalSha256: "4e8b5f4548baff25"
+canonicalSha256: "c2f323d7c1900249"
 slug: "/pt-br/docs/stdlib/sync"
 ---
 
@@ -45,6 +45,32 @@ e protocolos marcadores `Send`/`Sync`.
 
 Todos os bloqueios neste módulo são **respaldados por futex**: a contenção estaciona a thread
 (ou a tarefa em runtimes assíncronos) em vez de fazer espera ocupada (busy-spinning).
+
+## Início rápido {#quick-start}
+
+```verum
+mount core.sync.{AtomicInt, MemoryOrdering, Mutex, Once};
+
+fn main() {
+    let counter = AtomicInt.new(0);
+    counter.fetch_add(1, MemoryOrdering.Relaxed);
+    assert_eq(counter.load(MemoryOrdering.Acquire), 1);
+
+    let shared = Mutex.new(41);
+    let mut guard = match shared.lock() {
+        Result.Ok(g) => g,
+        Result.Err(p) => p.into_inner(),
+    };
+    *guard = *guard + 1;
+    assert_eq(*guard, 42);
+
+    let init = Once.new();
+    let mut runs = 0;
+    init.call_once(|| { runs = runs + 1; });
+    init.call_once(|| { runs = runs + 1; });
+    assert_eq(runs, 1);
+}
+```
 
 ### Escolhendo uma primitiva de sincronização {#choosing-a-primitive}
 

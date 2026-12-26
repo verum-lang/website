@@ -4,13 +4,26 @@ title: CLI
 description: "Tài liệu Verum: CLI."
 locale: "vi"
 canonicalId: "tooling/cli"
-canonicalSha256: "11e3b94b075e0213"
+canonicalSha256: "a2a21bbf5b234a24"
 slug: "/vi/docs/tooling/cli"
 ---
 
 # `verum` — Giao diện dòng lệnh {#verum-command-line-interface}
 
 Tệp thực thi `verum` hoàn toàn độc lập: tích hợp trình biên dịch, trình thông dịch, trình liên kết, trình quản lý gói, máy chủ LSP và trình định dạng mã nguồn trong cùng một tệp thực thi duy nhất. Công cụ cung cấp các lệnh con sau đây.
+
+## Bắt đầu nhanh — từ tác vụ đến lệnh {#task-to-command}
+
+| Mục tiêu | Lệnh |
+|---|---|
+| Tạo một dự án mới | `verum new my_app` (hoặc `--template cli-app` / `web-api` / `library`) |
+| Chạy nhanh một tệp `.vr` đơn lẻ (trình thông dịch Tầng 0) | `verum run --interp src/main.vr` |
+| Kiểm tra kiểu mà không dựng tệp nhị phân | `verum check` |
+| Giải trừ kiểu tinh chỉnh & hợp đồng bằng SMT | `verum verify` (mặc định `--mode proof`) |
+| Chạy kiểm thử đơn vị & thuộc tính trong `tests/` | `verum test` (hoặc `verum test --interp --filter <substr>`) |
+| Dựng tệp nhị phân AOT gốc được tối ưu hóa (Tầng 1) | `verum build --release` |
+| Định dạng và kiểm tra lint mã nguồn trong CI | `verum fmt --check && verum lint --deny-warnings` |
+| Khởi chạy IDE trực quan Studio | `verum studio` |
 
 ## Vòng đời dự án {#project-lifecycle}
 

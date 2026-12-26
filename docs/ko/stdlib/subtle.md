@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time은 stable 상태이고 core-tests/security/util/constant_time은 부분적인 인터프리터 및 네이티브 커버리지를 보유하며, zeroize는 core-tests/security/util/zeroize에서 unverified 상태로 남아 있습니다(휘발성 memset 보존은 코드 생성 수준에서 고정됨)."
 locale: "ko"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "43dc95e88e4612d2"
+canonicalSha256: "47d0aafdf0cd6625"
 slug: "/ko/docs/stdlib/subtle"
 ---
 
@@ -34,6 +34,26 @@ slug: "/ko/docs/stdlib/subtle"
 | 비밀 UTF-8 문자열(16진수 다이제스트, 베어러 토큰, base64 MAC) 비교 | `Text`에 대한 `==` (첫 번째 다른 바이트에서 단락 평가) | [`constant_time_eq_text`](#constant-time-equality) |
 | 큰 정수 또는 고정 길이 비밀 바이트 배열 비교 | 사전식 `<` / `==` 루프 | [`constant_time_compare`](#constant-time-equality) |
 | 드롭 전에 비밀 바이트 또는 `Text` 삭제 | 일반 대입 또는 비휘발성 `memset` (DSE로 삭제됨) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+
+## 빠른 시작 {#quick-start}
+
+```verum
+mount core.subtle.constant_time.{constant_time_eq, constant_time_eq_text};
+mount core.subtle.zeroize.secure_zero;
+
+fn main() {
+    let expected: [Byte; 4] = [0x10_u8, 0x20_u8, 0x30_u8, 0x40_u8];
+    let candidate: [Byte; 4] = [0x10_u8, 0x20_u8, 0x30_u8, 0x40_u8];
+    assert(constant_time_eq(&expected[..], &candidate[..]));
+    assert(constant_time_eq_text(&"tok_abc", &"tok_abc"));
+    assert(!constant_time_eq_text(&"tok_abc", &"tok_xyz"));
+
+    let mut key: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    secure_zero(&mut key[..]);
+    assert_eq(key[0], 0_u8);
+    assert_eq(key[3], 0_u8);
+}
+```
 
 ---
 

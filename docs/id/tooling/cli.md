@@ -4,7 +4,7 @@ title: CLI
 description: "Dokumentasi Verum: CLI."
 locale: "id"
 canonicalId: "tooling/cli"
-canonicalSha256: "11e3b94b075e0213"
+canonicalSha256: "a2a21bbf5b234a24"
 slug: "/id/docs/tooling/cli"
 ---
 
@@ -13,6 +13,19 @@ slug: "/id/docs/tooling/cli"
 Biner `verum` bersifat mandiri: kompilator, interpreter, linker,
 manajer paket, server LSP, dan pemformat dalam satu berkas eksekusi. Biner
 ini menyediakan subperintah berikut.
+
+## Mulai cepat — tugas ke perintah {#task-to-command}
+
+| Tujuan | Perintah |
+|---|---|
+| Membuat proyek baru | `verum new my_app` (atau `--template cli-app` / `web-api` / `library`) |
+| Menjalankan satu berkas `.vr` dengan cepat (interpreter Tingkat 0) | `verum run --interp src/main.vr` |
+| Pemeriksaan tipe tanpa membangun biner | `verum check` |
+| Menuntaskan penyempurnaan & kontrak dengan SMT | `verum verify` (`--mode proof` secara bawaan) |
+| Menjalankan uji unit & properti di bawah `tests/` | `verum test` (atau `verum test --interp --filter <substr>`) |
+| Membangun biner AOT native yang teroptimasi (Tingkat 1) | `verum build --release` |
+| Memformat dan melakukan lint kode di CI | `verum fmt --check && verum lint --deny-warnings` |
+| Meluncurkan Studio IDE visual | `verum studio` |
 
 ## Siklus hidup proyek {#project-lifecycle}
 

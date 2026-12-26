@@ -4,7 +4,7 @@ title: Dile Genel Bakış
 description: "Verum dil yüzeyinin haritası — sözlüksel yapı, türler, bellek, bağlamlar, hesaplama özellikleri, metaprogramlama ve kanıtlar."
 locale: "tr"
 canonicalId: "language/overview"
-canonicalSha256: "1fe1156f81ac165c"
+canonicalSha256: "3a5cc3262e843e16"
 slug: "/tr/docs/language/overview"
 ---
 
@@ -57,6 +57,19 @@ değişmezler için Katman 2'yi, sıfır maliyetli referans denetimi ve
 enjeksiyonu (`using [...]`) ve yetki daraltma (`with [...]`) için Katman 4'ü
 ekleyin. Katman 5–6 isteğe bağlıdır — yalnızca kullandığınız kadarının bedelini
 ödersiniz.
+
+## Doğru soyutlamayı seçme {#choosing-the-right-abstraction}
+
+| Gereksinim | Yapı | Sözdizimi örneği |
+|---|---|---|
+| Adlandırılmış veri alanları (struct) | Kayıt türü | `type User is { id: Int, name: Text };` |
+| Kapalı seçenek kümesi (enum / ADT) | Toplam türü | `type State is Idle \| Running(Int);` |
+| Sıfır maliyetli ayrı alan sarmalayıcısı | Yeni tür (Newtype) | `type UserId is (Int);` |
+| Bir yüklemle kısıtlanmış değer | İyileştirme türü | `type Port is Int { self >= 1 && self <= 65535 };` |
+| Sessizce çoğaltılamayan veya düşürülemeyen kaynak | `affine` / `linear` türü | `type affine FileHandle is { fd: Int };` |
+| Çok biçimli davranış sözleşmesi | Protokol | `type Hash is protocol { fn hash(&self) -> Int; };` |
+| Çalışma zamanı bağımlılık enjeksiyonu (taklit edilebilir, kapsamlı) | Bağlam + `using` / `provide` | `fn load() using [Database, Logger]` |
+| Derleme zamanı yöntem/yetki daraltma | Yetki kısıtlaması | `conn: Connection with [Read]` |
 
 :::info{title="Bağlamlar ve Hesaplama Özellikleri (cebirsel efektler yoktur)"}
 Verum, **çalışma zamanı bağımlılık enjeksiyonu** ile **derleme zamanı yan etki

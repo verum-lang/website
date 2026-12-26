@@ -4,7 +4,7 @@ title: Tổng quan ngôn ngữ
 description: "Bản đồ bề mặt ngôn ngữ Verum — cấu trúc từ vựng, kiểu, bộ nhớ, ngữ cảnh, thuộc tính tính toán, siêu lập trình và chứng minh."
 locale: "vi"
 canonicalId: "language/overview"
-canonicalSha256: "1fe1156f81ac165c"
+canonicalSha256: "3a5cc3262e843e16"
 slug: "/vi/docs/language/overview"
 ---
 
@@ -56,6 +56,19 @@ Tầng 3 để kiểm soát tham chiếu miễn phí thời gian chạy và tài
 và Tầng 4 cho tiêm phụ thuộc lúc chạy tường minh (`using [...]`)
 cùng thu hẹp quyền năng (`with [...]`). Tầng 5–6 là tùy chọn — bạn
 chỉ trả chi phí cho những gì mình sử dụng.
+
+## Chọn trừu tượng phù hợp {#choosing-the-right-abstraction}
+
+| Nhu cầu | Cấu trúc | Ví dụ cú pháp |
+|---|---|---|
+| Các trường dữ liệu có tên (struct) | Kiểu bản ghi | `type User is { id: Int, name: Text };` |
+| Tập hợp đóng các phương án (enum / ADT) | Kiểu tổng | `type State is Idle \| Running(Int);` |
+| Lớp bao bọc miền tách biệt miễn phí lúc chạy | Newtype | `type UserId is (Int);` |
+| Giá trị bị ràng buộc bởi một vị từ | Kiểu tinh chỉnh | `type Port is Int { self >= 1 && self <= 65535 };` |
+| Tài nguyên không thể bị sao chép hoặc hủy âm thầm | Kiểu `affine` / `linear` | `type affine FileHandle is { fd: Int };` |
+| Hợp đồng hành vi đa hình | Giao thức | `type Hash is protocol { fn hash(&self) -> Int; };` |
+| Tiêm phụ thuộc lúc chạy (có thể giả lập, có phạm vi) | Ngữ cảnh + `using` / `provide` | `fn load() using [Database, Logger]` |
+| Thu hẹp phương thức/thẩm quyền tại thời điểm biên dịch | Ràng buộc quyền năng | `conn: Connection with [Read]` |
 
 :::info{title="Ngữ cảnh so với Thuộc tính tính toán (không có hiệu ứng đại số)"}
 Verum chủ ý tách biệt **tiêm phụ thuộc lúc chạy** khỏi

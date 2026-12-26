@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/logic/linear є стабільним в інтерпретаторі; core-tests/logic/kripke і core-tests/logic/separation залишаються неперевіреними в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/logic"
-canonicalSha256: "7c371bc5ba22d77f"
+canonicalSha256: "6845da278e43bd0c"
 slug: "/uk/docs/stdlib/logic"
 ---
 
@@ -34,6 +34,33 @@ slug: "/uk/docs/stdlib/logic"
 | `kripke.vr`     | `World`, `KripkeEdge`, `KripkeFrame`, `ModalForm`, `WorldFact`, `Valuation`, `evaluate`, предикати фреймів, помічники графового вигляду |
 | `linear.vr`     | `LinForm`, розумні конструктори, структурні предикати, нормалізатор до NNF, структурні утиліти                                |
 | `separation.vr` | `HeapPredicate`, `HoareTriple`, `Capability`, розумні конструктори, предикати класифікації                                    |
+
+### Вибір підмодуля логіки {#choosing-a-logic}
+
+| Підмодуль | Зв'язки / Основні об'єкти | Основне застосування у Verum |
+|---|---|---|
+| `core.logic.kripke` | `World`, `KripkeFrame`, `□` (`modal_box`), `◇` (`modal_diamond`) | Властивості, що залежать від стану, досяжність повноважень, аксіоми модальних фреймів |
+| `core.logic.linear` | `LinForm` (`⊗`, `⅋`, `&`, `⊕`, `!`, `?`, лінійне заперечення) | Споживання ресурсів, міркування про `affine`/`linear`, сесійні типи |
+| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`, `-∗`), `HoareTriple`, `Capability` | Неперетинні області купи, володіння вказівниками, верифікація зі станом |
+
+## Швидкий старт {#quick-start}
+
+```verum
+mount core.logic.kripke.{
+    world, edge, frame, world_fact, valuation,
+    modal_atom, modal_box, modal_diamond, evaluate,
+};
+
+fn main() {
+    let w0 = world("w0");
+    let w1 = world("w1");
+    let f = frame([w0.clone(), w1.clone()], [edge(w0.clone(), w1.clone())]);
+    let v = valuation([world_fact(&w1, "p", true)]);
+
+    assert(evaluate(&modal_diamond(modal_atom("p")), &f, &v, &w0));
+    assert(evaluate(&modal_box(modal_atom("p")), &f, &v, &w0));
+}
+```
 
 ---
 

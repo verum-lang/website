@@ -5,7 +5,7 @@ status: partial
 status_detail: "Interpreter-Konformitätstests bestehen für core.metrics.ewma (stable), decken core.metrics.label ab (regression-only) und decken core.metrics.histogram sowie core.metrics.value partiell ab; Registry, Exporter, Instrument und Prometheus-Textkodierung sind noch nicht verifiziert."
 locale: "de"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "46609849f1073a79"
+canonicalSha256: "d70ba15d90ca29f3"
 slug: "/de/docs/stdlib/metrics"
 ---
 
@@ -44,6 +44,12 @@ fn scrape() -> Text {
     counter.get().inc();
     counter.get().add(2.0);
     encode(&registry)
+}
+
+fn main() {
+    let body = scrape();
+    assert(body.contains(&"# TYPE http_requests_total counter"));
+    assert(body.contains(&"http_requests_total{method=\"GET\"} 3"));
 }
 ```
 

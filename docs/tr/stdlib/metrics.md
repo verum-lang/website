@@ -5,7 +5,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk testleri core.metrics.ewma (stable) için geçer, core.metrics.label (regression-only) için kapsama sahiptir ve core.metrics.histogram ile core.metrics.value modüllerini kısmen kapsar; registry, exporter, instrument ve Prometheus metin kodlaması doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "46609849f1073a79"
+canonicalSha256: "d70ba15d90ca29f3"
 slug: "/tr/docs/stdlib/metrics"
 ---
 
@@ -34,6 +34,12 @@ fn scrape() -> Text {
     counter.get().inc();
     counter.get().add(2.0);
     encode(&registry)
+}
+
+fn main() {
+    let body = scrape();
+    assert(body.contains(&"# TYPE http_requests_total counter"));
+    assert(body.contains(&"http_requests_total{method=\"GET\"} 3"));
 }
 ```
 

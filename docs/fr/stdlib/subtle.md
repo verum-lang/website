@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time est stable et core-tests/security/util/constant_time dispose d’une couverture partielle dans l’interpréteur et en natif ; zeroize reste non vérifié dans core-tests/security/util/zeroize (avec la préservation du memset volatile épinglée au niveau de la génération de code)."
 locale: "fr"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "43dc95e88e4612d2"
+canonicalSha256: "47d0aafdf0cd6625"
 slug: "/fr/docs/stdlib/subtle"
 ---
 
@@ -36,6 +36,26 @@ un CSPRNG (`core.random.secure`) et un générateur reproductible
 | Comparer des chaînes UTF-8 secrètes (condensats hexadécimaux, jetons porteurs, MAC base64) | `==` sur `Text` (court-circuite au premier octet différent) | [`constant_time_eq_text`](#constant-time-equality) |
 | Comparer de grands entiers ou des tableaux d’octets secrets de longueur fixe | Boucle lexicographique `<` / `==` | [`constant_time_compare`](#constant-time-equality) |
 | Effacer des octets secrets ou un `Text` avant destruction | Affectation simple ou `memset` non volatile (supprimé par la DSE) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+
+## Démarrage rapide {#quick-start}
+
+```verum
+mount core.subtle.constant_time.{constant_time_eq, constant_time_eq_text};
+mount core.subtle.zeroize.secure_zero;
+
+fn main() {
+    let expected: [Byte; 4] = [0x10_u8, 0x20_u8, 0x30_u8, 0x40_u8];
+    let candidate: [Byte; 4] = [0x10_u8, 0x20_u8, 0x30_u8, 0x40_u8];
+    assert(constant_time_eq(&expected[..], &candidate[..]));
+    assert(constant_time_eq_text(&"tok_abc", &"tok_abc"));
+    assert(!constant_time_eq_text(&"tok_abc", &"tok_xyz"));
+
+    let mut key: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    secure_zero(&mut key[..]);
+    assert_eq(key[0], 0_u8);
+    assert_eq(key[3], 0_u8);
+}
+```
 
 ---
 

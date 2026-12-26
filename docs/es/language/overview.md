@@ -4,7 +4,7 @@ title: Descripción general del lenguaje
 description: "El mapa de la superficie del lenguaje Verum: estructura léxica, tipos, memoria, contextos, propiedades computacionales, metaprogramación y pruebas."
 locale: "es"
 canonicalId: "language/overview"
-canonicalSha256: "1fe1156f81ac165c"
+canonicalSha256: "3a5cc3262e843e16"
 slug: "/es/docs/language/overview"
 ---
 
@@ -59,6 +59,19 @@ referencias de costo cero y recursos `affine`/`linear`, y la Capa 4 para
 inyección explícita de dependencias en tiempo de ejecución (`using [...]`) y
 atenuación de capacidades (`with [...]`). Las capas 5–6 son opcionales: solo
 paga por lo que utiliza.
+
+## Elegir la abstracción adecuada {#choosing-the-right-abstraction}
+
+| Necesidad | Construcción | Ejemplo de sintaxis |
+|---|---|---|
+| Campos de datos con nombre (struct) | Tipo de registro | `type User is { id: Int, name: Text };` |
+| Conjunto cerrado de alternativas (enum / ADT) | Tipo suma | `type State is Idle \| Running(Int);` |
+| Envoltorio de dominio distinto sin costo adicional | Newtype | `type UserId is (Int);` |
+| Valor restringido por un predicado | Tipo de refinamiento | `type Port is Int { self >= 1 && self <= 65535 };` |
+| Recurso que no puede duplicarse ni descartarse en silencio | Tipo `affine` / `linear` | `type affine FileHandle is { fd: Int };` |
+| Contrato de comportamiento polimórfico | Protocolo | `type Hash is protocol { fn hash(&self) -> Int; };` |
+| Inyección de dependencias en tiempo de ejecución (simulable, con ámbito) | Contexto + `using` / `provide` | `fn load() using [Database, Logger]` |
+| Atenuación de métodos/autoridad en tiempo de compilación | Restricción de capacidad | `conn: Connection with [Read]` |
 
 :::info{title="Contextos frente a Propiedades computacionales (sin efectos algebraicos)"}
 Verum separa intencionalmente la **inyección de dependencias en tiempo de

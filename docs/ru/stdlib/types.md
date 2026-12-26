@@ -5,7 +5,7 @@ status: partial
 status_detail: "Набор core-tests/types/poly_kinds полностью покрыт в интерпретаторе; наборы core-tests/types/qtt и core-tests/types/two_level имеют регрессионное покрытие для поверхностей данных QTT и 2LTT."
 locale: "ru"
 canonicalId: "stdlib/types"
-canonicalSha256: "5c80ef187ffb5d93"
+canonicalSha256: "5ccc3862fdf6eb9e"
 slug: "/ru/docs/stdlib/types"
 ---
 
@@ -22,6 +22,28 @@ slug: "/ru/docs/stdlib/types"
 `core.types` также реэкспортирует на верхнем уровне отобранные ключевые типы и функции из всех трёх подмодулей (поэтому `mount core.types.{Kind, Quantity, Layer};` работает напрямую), наряду с внедрёнными компилятором короткими псевдонимами примитивов (`U8`, `I32`, `F64`, …).
 
 Большинство прикладного кода никогда не касается этих модулей — это словарь, на котором говорят расширения формальной верификации, библиотеки с контролем ресурсов и авторы многоэтапных макросов. Все остальные остаются на один уровень выше — в `core.base.*`, где `Maybe`, `Result`, `List`, `Iterator`, `Heap` и `Shared` уже обеспечивают эргономичный интерфейс.
+
+## Быстрый старт {#quick-start}
+
+Проверьте правила множественности ресурсов напрямую с помощью `core.types.qtt`:
+
+```verum
+mount core.types.qtt.{
+    Quantity, allows, add_quantity, usage_empty, record_use, usage_of, check_binding,
+};
+
+fn main() {
+    assert(allows(Quantity.One, 1));
+    assert(!allows(Quantity.One, 2));
+    assert(allows(add_quantity(Quantity.One, Quantity.One), 2));
+
+    let mut usage = usage_empty();
+    record_use(&mut usage, "token");
+    assert_eq(usage_of(&usage, "token"), 1);
+    assert(check_binding("token", Quantity.One, 1) is Maybe.None);
+    assert(check_binding("token", Quantity.One, 2) is Maybe.Some(_));
+}
+```
 
 ## Связь с компилятором {#relationship-to-the-compiler}
 

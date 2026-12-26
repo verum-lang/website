@@ -4,7 +4,7 @@ title: Sözleşmeler
 description: "Verum belgeleri: Sözleşmeler."
 locale: "tr"
 canonicalId: "verification/contracts"
-canonicalSha256: "e1d2c0fed440c1df"
+canonicalSha256: "e573be844c212409"
 slug: "/tr/docs/verification/contracts"
 ---
 
@@ -15,6 +15,16 @@ Sözleşmeler, işlevlere ve döngülere ön koşullar, son koşullar ve değiş
 :::note{title="`verum check` SMT yükümlülüğü geçişini çalıştırmaz"}
 `verum check` tür denetimi yapar ve statik olarak çözemediği her şey için çalışma zamanı iddiasına (runtime assertion) geri döner — çözücüyü çağırmaz, dolayısıyla herhangi bir türden sözleşme hatası bildiremez. `requires`/`ensures`/iyileştirme yükümlülüklerini SMT aracılığıyla çözen ve bunlar üzerinde hata verebilen özel giriş noktası `verum verify` komutudur. Bir sözleşme ihlalini görmeye çalışıyor ve `verum check` hiçbir şey bildirmiyorsa, bu beklenen bir durumdur — `verum verify` komutuna başvurun.
 :::
+
+## Sözleşme biçimi seçimi {#choosing-a-contract-form}
+
+| Biçim | Eklendiği yer | En uygun kullanım alanı |
+|---|---|---|
+| İyileştirme türü (`Int { self != 0 }`) | Tür tanımı veya parametre | Değerin geçirildiği veya saklandığı her yerde onunla birlikte taşınan değişmezler |
+| `requires` | İşlev imzası | Birden fazla argümanı ilişkilendiren ön koşullar (ör. `lo <= hi`, `idx < xs.len()`) |
+| `ensures` | İşlev imzası | `result` üzerindeki son koşullar ve girdilerle ilişkiler |
+| `old(expr)` | `ensures` içinde | Değiştirilmiş çağrı sonrası durumu çağrı öncesi durumla ilişkilendirme (ör. `self.len == old(self.len) + 1`) |
+| `invariant` / `decreases` | `while` / `for` döngüleri ve özyineleme | Tümevarımlı döngü özellikleri ve iyi-kurulu sonlanma ölçüleri |
 
 ## Bir bakışta tümcecik sözdizimi {#clause-syntax-at-a-glance}
 

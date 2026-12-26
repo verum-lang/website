@@ -10,6 +10,19 @@ The `verum` binary is self-contained: compiler, interpreter, linker,
 package manager, LSP server, and formatter in one executable. It
 exposes the following subcommands.
 
+## Quick start — task to command {#task-to-command}
+
+| Goal | Command |
+|---|---|
+| Create a new project | `verum new my_app` (or `--template cli-app` / `web-api` / `library`) |
+| Run a single `.vr` file fast (Tier 0 interpreter) | `verum run --interp src/main.vr` |
+| Type-check without building a binary | `verum check` |
+| Discharge refinements & contracts with SMT | `verum verify` (`--mode proof` by default) |
+| Run unit & property tests under `tests/` | `verum test` (or `verum test --interp --filter <substr>`) |
+| Build an optimised native AOT binary (Tier 1) | `verum build --release` |
+| Format and lint code in CI | `verum fmt --check && verum lint --deny-warnings` |
+| Launch the visual Studio IDE | `verum studio` |
+
 ## Project lifecycle
 
 ```bash

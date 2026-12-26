@@ -4,7 +4,7 @@ title: "Vue d’ensemble du langage"
 description: "La carte de la surface du langage Verum — structure lexicale, types, mémoire, contextes, propriétés computationnelles, métaprogrammation et preuves."
 locale: "fr"
 canonicalId: "language/overview"
-canonicalSha256: "1fe1156f81ac165c"
+canonicalSha256: "3a5cc3262e843e16"
 slug: "/fr/docs/language/overview"
 ---
 
@@ -61,6 +61,19 @@ les ressources `affine`/`linear`, et la couche 4 pour l’injection de
 dépendances explicite à l’exécution (`using [...]`) et l’atténuation de
 capacités (`with [...]`). Les couches 5–6 sont optionnelles — vous ne
 payez que pour ce que vous utilisez.
+
+## Choisir la bonne abstraction {#choosing-the-right-abstraction}
+
+| Besoin | Construction | Exemple de syntaxe |
+|---|---|---|
+| Champs de données nommés (struct) | Type enregistrement | `type User is { id: Int, name: Text };` |
+| Ensemble fermé d’alternatives (enum / ADT) | Type somme | `type State is Idle \| Running(Int);` |
+| Enveloppe de domaine distincte à coût nul | Newtype | `type UserId is (Int);` |
+| Valeur contrainte par un prédicat | Type de raffinement | `type Port is Int { self >= 1 && self <= 65535 };` |
+| Ressource ne pouvant être ni dupliquée ni abandonnée silencieusement | Type `affine` / `linear` | `type affine FileHandle is { fd: Int };` |
+| Contrat de comportement polymorphe | Protocole | `type Hash is protocol { fn hash(&self) -> Int; };` |
+| Injection de dépendances à l’exécution (simulable, à portée définie) | Contexte + `using` / `provide` | `fn load() using [Database, Logger]` |
+| Atténuation de méthodes ou d’autorité à la compilation | Restriction de capacités | `conn: Connection with [Read]` |
 
 :::info{title="Contextes vs propriétés computationnelles (aucun effet algébrique)"}
 Verum sépare intentionnellement l’**injection de dépendances à l’exécution**

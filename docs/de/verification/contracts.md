@@ -4,7 +4,7 @@ title: Verträge
 description: "Verum-Dokumentation: Verträge."
 locale: "de"
 canonicalId: "verification/contracts"
-canonicalSha256: "e1d2c0fed440c1df"
+canonicalSha256: "e573be844c212409"
 slug: "/de/docs/verification/contracts"
 ---
 
@@ -23,6 +23,16 @@ der dedizierte Einstiegspunkt, der `requires`/`ensures`/Verfeinerungs-Verpflicht
 Vertragsverletzung sehen möchten und `verum check` nichts meldet, ist das zu
 erwarten — greifen Sie zu `verum verify`.
 :::
+
+## Vertragsform wählen {#choosing-a-contract-form}
+
+| Form | Gebunden an | Am besten geeignet für |
+|---|---|---|
+| Verfeinerungstyp (`Int { self != 0 }`) | Typdefinition oder Parameter | Invarianten, die den Wert überall begleiten, wo er übergeben oder gespeichert wird |
+| `requires` | Funktionssignatur | Vorbedingungen, die mehrere Argumente in Beziehung setzen (z. B. `lo <= hi`, `idx < xs.len()`) |
+| `ensures` | Funktionssignatur | Nachbedingungen über `result` und Beziehungen zu den Eingaben |
+| `old(expr)` | Innerhalb von `ensures` | Mutierten Nachzustand in Beziehung zum Zustand vor dem Aufruf setzen (z. B. `self.len == old(self.len) + 1`) |
+| `invariant` / `decreases` | `while`- / `for`-Schleifen & Rekursion | Induktive Schleifeneigenschaften und wohlfundierte Terminierungsmaße |
 
 ## Klauselsyntax auf einen Blick {#clause-syntax-at-a-glance}
 

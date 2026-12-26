@@ -4,7 +4,7 @@ title: "Chứng minh"
 description: "Tài liệu Verum: Chứng minh."
 locale: "vi"
 canonicalId: "verification/proofs"
-canonicalSha256: "c7ec3f77159fe006"
+canonicalSha256: "93f0664f805729cb"
 slug: "/vi/docs/verification/proofs"
 ---
 
@@ -43,6 +43,18 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 - **`lemma`** — một hàm trợ giúp cục bộ (tương tự `theorem`, nhưng phạm vi hiển thị hẹp hơn).
 - **`axiom`** — một khẳng định không được kiểm tra. Chỉ sử dụng hạn chế.
 - **`corollary`** — cú pháp rút gọn cho "suy ra từ X".
+
+## Chọn chiến thuật {#choosing-a-tactic}
+
+| Dạng mục tiêu | Chiến thuật khuyến nghị | Ví dụ sử dụng |
+|---|---|---|
+| Số học tuyến tính số nguyên / bất đẳng thức | `omega` | `a <= b => 2 * a <= 2 * b`, biên mảng |
+| Đẳng thức vành / đa thức | `ring` | `a * (b + c) == a * b + a * c` |
+| Rút gọn đại số & khai triển định nghĩa | `simp` / `unfold` | Mở rộng các hàm trợ giúp thuần túy |
+| Quy nạp cấu trúc trên danh sách, cây, số tự nhiên | `induction x { ... }` | `reverse_reverse`, bảo toàn độ dài |
+| Suy luận đẳng thức từng bước | `calc { a == { by ... } b }` | Các phép biến đổi đại số nhiều bước dễ đọc |
+| Lý thuyết bậc nhất tổng quát / lý thuyết hỗn hợp | `auto` / `smt` | Kết hợp bất đẳng thức, mảng và bổ đề |
+| Bác bỏ một nhánh bất khả thi | `contradiction` | Giải trừ các nhánh `match` không thể đi tới |
 
 ## Chiến thuật {#tactics}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengujian kesesuaian interpreter lulus untuk duration_parse, system_time, rfc3339, dan cron (stable); duration dan julian memiliki cakupan partial; instant, stopwatch, dan mod memiliki suite berstatus unverified dalam INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/time"
-canonicalSha256: "e9786ff9651667bc"
+canonicalSha256: "023646da7a78c7db"
 slug: "/id/docs/stdlib/time"
 ---
 
@@ -30,6 +30,37 @@ crontab POSIX, penguraian durasi yang dapat dibaca manusia, dan konversi Hari Ju
 | `cron.vr` | Pengurai crontab 5-kolom POSIX dan penjadwal eksekusi berikutnya |
 | `julian.vr` | Konversi Hari Julian ↔ Unix / Gregorian (Richards 1998) |
 | `mod.vr` | Ruang nama `Time` + ekspor ulang |
+
+## Mulai cepat {#quick-start}
+
+```verum
+mount core.time.{Duration, Instant};
+mount core.time.rfc3339.{parse as parse_rfc3339, format_rfc3339};
+mount core.time.duration_parse.{parse as parse_duration};
+
+fn main() {
+    let budget: Duration = parse_duration(&"250ms").unwrap();
+    assert_eq(budget.as_millis(), 250);
+
+    let started = Instant.now();
+    let elapsed = started.elapsed();
+    assert(elapsed.as_nanos() >= 0);
+
+    let ts = parse_rfc3339(&"2026-06-15T12:30:00Z").unwrap();
+    assert_eq(format_rfc3339(&ts), "2026-06-15T12:30:00Z");
+}
+```
+
+### Memilih tipe waktu {#choosing-a-time-type}
+
+| Kebutuhan | Gunakan | Jaminan jam |
+|---|---|---|
+| Rentang waktu, batas waktu, atau delta aritmetika | `Duration` (`core.time`) | Nanodetik bertanda (`Int`); urai string manusia dengan `core.time.duration_parse.parse` |
+| Mengukur latensi berlalu atau tenggat waktu | `Instant` / `Stopwatch` | Monotonik — tidak pernah melompat mundur saat perubahan NTP/DST |
+| Stempel waktu jam dinding untuk log atau penyimpanan | `SystemTime` / `core.time.rfc3339` | UTC sipil / epoch Unix; dapat menyesuaikan saat sinkronisasi jam |
+| Jadwal kalender berulang (`0 9 * * 1-5`) | `CronExpr` (`core.time.cron`) | Perhitungan eksekusi berikutnya crontab POSIX 5-kolom UTC murni |
+| Tanggal historis / `julianday` SQLite | `core.time.julian` | Gregorian Proleptik ↔ Hari Julian / Hari Julian Termodifikasi |
+| Aliran detak berkala asinkron | [`core.async.interval`](/id/docs/stdlib/async#timers) | Mengimplementasikan `Stream` pada eksekutor asinkron Ring 3 |
 
 ## Status modul {#module-status}
 

@@ -4,13 +4,26 @@ title: CLI
 description: "Verum 문서: CLI."
 locale: "ko"
 canonicalId: "tooling/cli"
-canonicalSha256: "11e3b94b075e0213"
+canonicalSha256: "a2a21bbf5b234a24"
 slug: "/ko/docs/tooling/cli"
 ---
 
 # `verum` — 명령줄 인터페이스 {#verum-command-line-interface}
 
 `verum` 바이너리는 컴파일러, 인터프리터, 링커, 패키지 관리자, LSP 서버, 포매터를 하나의 실행 파일에 담은 독립형 도구입니다. 다음 하위 명령을 제공합니다.
+
+## 빠른 시작 — 작업별 명령어 {#task-to-command}
+
+| 목표 | 명령어 |
+|---|---|
+| 새 프로젝트 생성 | `verum new my_app` (또는 `--template cli-app` / `web-api` / `library`) |
+| 단일 `.vr` 파일 빠르게 실행 (Tier 0 인터프리터) | `verum run --interp src/main.vr` |
+| 바이너리 빌드 없이 타입 검사 | `verum check` |
+| SMT로 정제 타입 및 계약 해소 | `verum verify` (기본값 `--mode proof`) |
+| `tests/` 아래 단위 및 속성 테스트 실행 | `verum test` (또는 `verum test --interp --filter <substr>`) |
+| 최적화된 네이티브 AOT 바이너리 빌드 (Tier 1) | `verum build --release` |
+| CI에서 코드 포맷 및 린트 검사 | `verum fmt --check && verum lint --deny-warnings` |
+| 시각적 Studio IDE 실행 | `verum studio` |
 
 ## 프로젝트 수명 주기 {#project-lifecycle}
 

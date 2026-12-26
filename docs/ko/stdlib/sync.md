@@ -13,7 +13,7 @@ status_defects:
     summary: "네이티브 컴파일이 제네릭 초기화 함수를 통한 호출을 거부할 수 있습니다. 저장된 레코드에 대한 참조를 전달하는 래퍼는 호출자가 필드를 읽을 때 실패할 수 있습니다."
 locale: "ko"
 canonicalId: "stdlib/sync"
-canonicalSha256: "4e8b5f4548baff25"
+canonicalSha256: "c2f323d7c1900249"
 slug: "/ko/docs/stdlib/sync"
 ---
 
@@ -43,6 +43,32 @@ slug: "/ko/docs/stdlib/sync"
 | `mod.vr` | Ring 2 | 최상위 재내보내기 + `Send`/`Sync` 마커 프로토콜 구현 + `prelude` |
 
 이 모듈의 모든 잠금은 **futex 기반**입니다. 경합이 발생하면 바쁜 대기(busy-spinning) 대신 스레드(또는 비동기 런타임의 태스크)를 파킹(park)합니다.
+
+## 빠른 시작 {#quick-start}
+
+```verum
+mount core.sync.{AtomicInt, MemoryOrdering, Mutex, Once};
+
+fn main() {
+    let counter = AtomicInt.new(0);
+    counter.fetch_add(1, MemoryOrdering.Relaxed);
+    assert_eq(counter.load(MemoryOrdering.Acquire), 1);
+
+    let shared = Mutex.new(41);
+    let mut guard = match shared.lock() {
+        Result.Ok(g) => g,
+        Result.Err(p) => p.into_inner(),
+    };
+    *guard = *guard + 1;
+    assert_eq(*guard, 42);
+
+    let init = Once.new();
+    let mut runs = 0;
+    init.call_once(|| { runs = runs + 1; });
+    init.call_once(|| { runs = runs + 1; });
+    assert_eq(runs, 1);
+}
+```
 
 ### 동기화 프리미티브 선택하기 {#choosing-a-primitive}
 

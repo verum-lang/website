@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time stable durumundadır ve core-tests/security/util/constant_time kısmi yorumlayıcı ve yerel kapsama sahiptir; zeroize ise core-tests/security/util/zeroize içinde unverified olarak kalmaktadır (kod üretimi düzeyinde uçucu memset korunması sabitlenmiştir)."
 locale: "tr"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "43dc95e88e4612d2"
+canonicalSha256: "47d0aafdf0cd6625"
 slug: "/tr/docs/stdlib/subtle"
 ---
 
@@ -37,6 +37,26 @@ açıkça yapılır.
 | Gizli UTF-8 dizelerini karşılaştırma (hex özetler, taşıyıcı belirteçler, base64 MAC'ler) | `Text` üzerinde `==` (ilk farklı baytta kısa devre yapar) | [`constant_time_eq_text`](#constant-time-equality) |
 | Büyük tamsayı veya sabit uzunluklu gizli bayt dizilerini karşılaştırma | Sözlüksel `<` / `==` döngüsü | [`constant_time_compare`](#constant-time-equality) |
 | Düşürmeden önce gizli baytları veya `Text` değerini silme | Düz atama veya uçucu olmayan `memset` (DSE tarafından silinir) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
+
+## Hızlı başlangıç {#quick-start}
+
+```verum
+mount core.subtle.constant_time.{constant_time_eq, constant_time_eq_text};
+mount core.subtle.zeroize.secure_zero;
+
+fn main() {
+    let expected: [Byte; 4] = [0x10_u8, 0x20_u8, 0x30_u8, 0x40_u8];
+    let candidate: [Byte; 4] = [0x10_u8, 0x20_u8, 0x30_u8, 0x40_u8];
+    assert(constant_time_eq(&expected[..], &candidate[..]));
+    assert(constant_time_eq_text(&"tok_abc", &"tok_abc"));
+    assert(!constant_time_eq_text(&"tok_abc", &"tok_xyz"));
+
+    let mut key: [Byte; 4] = [0xAA_u8, 0xBB_u8, 0xCC_u8, 0xDD_u8];
+    secure_zero(&mut key[..]);
+    assert_eq(key[0], 0_u8);
+    assert_eq(key[3], 0_u8);
+}
+```
 
 ---
 

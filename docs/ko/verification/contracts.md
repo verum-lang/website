@@ -4,7 +4,7 @@ title: "계약"
 description: "Verum 문서: 계약."
 locale: "ko"
 canonicalId: "verification/contracts"
-canonicalSha256: "e1d2c0fed440c1df"
+canonicalSha256: "e573be844c212409"
 slug: "/ko/docs/verification/contracts"
 ---
 
@@ -22,6 +22,16 @@ SMT를 통해 해소하고 실패를 보고할 수 있는 전용 진입점입니
 확인하려는데 `verum check`가 아무것도 보고하지 않는다면 이는 정상적인 동작이므로
 `verum verify`를 사용하십시오.
 :::
+
+## 계약 형식 선택하기 {#choosing-a-contract-form}
+
+| 형식 | 부착 대상 | 가장 적합한 용도 |
+|---|---|---|
+| 정제 타입 (`Int { self != 0 }`) | 타입 정의 또는 매개변수 | 값이 전달되거나 저장되는 모든 곳을 따라다니는 불변식 |
+| `requires` | 함수 시그니처 | 여러 인수를 서로 관련짓는 사전 조건 (예: `lo <= hi`, `idx < xs.len()`) |
+| `ensures` | 함수 시그니처 | `result`에 대한 사후 조건 및 입력과의 관계 |
+| `old(expr)` | `ensures` 내부 | 변경된 호출 후 상태를 호출 전 상태와 관련지을 때 (예: `self.len == old(self.len) + 1`) |
+| `invariant` / `decreases` | `while` / `for` 루프 및 재귀 | 귀납적 루프 속성 및 정초(well-founded) 종료 척도 |
 
 ## 절 문법 한눈에 보기 {#clause-syntax-at-a-glance}
 

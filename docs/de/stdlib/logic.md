@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/logic/linear ist unter dem Interpreter stabil; core-tests/logic/kripke und core-tests/logic/separation bleiben in INVENTORY.md unverifiziert."
 locale: "de"
 canonicalId: "stdlib/logic"
-canonicalSha256: "7c371bc5ba22d77f"
+canonicalSha256: "6845da278e43bd0c"
 slug: "/de/docs/stdlib/logic"
 ---
 
@@ -34,6 +34,33 @@ Benutzercode verfügbar sind, der über diese Systeme schließen möchte.
 | `kripke.vr`     | `World`, `KripkeEdge`, `KripkeFrame`, `ModalForm`, `WorldFact`, `Valuation`, `evaluate`, Rahmenprädikate, Graph-Ansicht-Helfer |
 | `linear.vr`     | `LinForm`, Smart-Konstruktoren, Strukturprädikate, NNF-Normalisierer, strukturelle Hilfsfunktionen                          |
 | `separation.vr` | `HeapPredicate`, `HoareTriple`, `Capability`, Smart-Konstruktoren, Klassifikationsprädikate                                 |
+
+### Ein Logik-Submodul wählen {#choosing-a-logic}
+
+| Submodul | Junktoren / Kernobjekte | Hauptanwendung in Verum |
+|---|---|---|
+| `core.logic.kripke` | `World`, `KripkeFrame`, `□` (`modal_box`), `◇` (`modal_diamond`) | Zustandsabhängige Eigenschaften, Capability-Erreichbarkeit, Modale Rahmenaxiome |
+| `core.logic.linear` | `LinForm` (`⊗`, `⅋`, `&`, `⊕`, `!`, `?`, lineare Negation) | Ressourcenverbrauch, `affine`/`linear`-Schließen, Session-Typen |
+| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`, `-∗`), `HoareTriple`, `Capability` | Disjunkte Heap-Footprints, Zeigereigentümerschaft, zustandsbehaftete Verifikation |
+
+## Schnellstart {#quick-start}
+
+```verum
+mount core.logic.kripke.{
+    world, edge, frame, world_fact, valuation,
+    modal_atom, modal_box, modal_diamond, evaluate,
+};
+
+fn main() {
+    let w0 = world("w0");
+    let w1 = world("w1");
+    let f = frame([w0.clone(), w1.clone()], [edge(w0.clone(), w1.clone())]);
+    let v = valuation([world_fact(&w1, "p", true)]);
+
+    assert(evaluate(&modal_diamond(modal_atom("p")), &f, &v, &w0));
+    assert(evaluate(&modal_box(modal_atom("p")), &f, &v, &w0));
+}
+```
 
 ---
 

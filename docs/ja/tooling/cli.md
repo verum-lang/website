@@ -4,13 +4,26 @@ title: CLI
 description: "Verum ドキュメント: CLI。"
 locale: "ja"
 canonicalId: "tooling/cli"
-canonicalSha256: "11e3b94b075e0213"
+canonicalSha256: "a2a21bbf5b234a24"
 slug: "/ja/docs/tooling/cli"
 ---
 
 # `verum` — コマンドラインインターフェース {#verum-command-line-interface}
 
 `verum` バイナリは自己完結型の単一実行ファイルであり、コンパイラ、インタプリタ、リンカ、パッケージマネージャ、LSP サーバ、フォーマッタを 1 つに統合しています。以下のサブコマンドを提供します。
+
+## クイックスタート — 目的別のコマンド {#task-to-command}
+
+| 目的 | コマンド |
+|---|---|
+| 新しいプロジェクトを作成する | `verum new my_app`（または `--template cli-app` / `web-api` / `library`） |
+| 単一の `.vr` ファイルを高速に実行する（Tier 0 インタプリタ） | `verum run --interp src/main.vr` |
+| バイナリをビルドせずに型チェックを行う | `verum check` |
+| SMT を用いて篩型と契約を検証する | `verum verify`（デフォルトは `--mode proof`） |
+| `tests/` 配下の単体テスト・プロパティテストを実行する | `verum test`（または `verum test --interp --filter <substr>`） |
+| 最適化されたネイティブ AOT バイナリをビルドする（Tier 1） | `verum build --release` |
+| CI でコードのフォーマットとリントを行う | `verum fmt --check && verum lint --deny-warnings` |
+| ビジュアル Studio IDE を起動する | `verum studio` |
 
 ## プロジェクトのライフサイクル {#project-lifecycle}
 

@@ -31,6 +31,33 @@ proof-heavy user code that wants to reason about these systems.
 | `linear.vr`     | `LinForm`, smart constructors, structural predicates, NNF normalizer, structural utilities        |
 | `separation.vr` | `HeapPredicate`, `HoareTriple`, `Capability`, smart constructors, classification predicates       |
 
+### Choosing a logic submodule {#choosing-a-logic}
+
+| Submodule | Connectives / Core objects | Primary use in Verum |
+|---|---|---|
+| `core.logic.kripke` | `World`, `KripkeFrame`, `□` (`modal_box`), `◇` (`modal_diamond`) | State-dependent properties, capability accessibility, modal frame axioms |
+| `core.logic.linear` | `LinForm` (`⊗`, `⅋`, `&`, `⊕`, `!`, `?`, linear negation) | Resource consumption, `affine`/`linear` reasoning, session types |
+| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`, `-∗`), `HoareTriple`, `Capability` | Disjoint heap footprints, pointer ownership, stateful verification |
+
+## Quick start {#quick-start}
+
+```verum
+mount core.logic.kripke.{
+    world, edge, frame, world_fact, valuation,
+    modal_atom, modal_box, modal_diamond, evaluate,
+};
+
+fn main() {
+    let w0 = world("w0");
+    let w1 = world("w1");
+    let f = frame([w0.clone(), w1.clone()], [edge(w0.clone(), w1.clone())]);
+    let v = valuation([world_fact(&w1, "p", true)]);
+
+    assert(evaluate(&modal_diamond(modal_atom("p")), &f, &v, &w0));
+    assert(evaluate(&modal_box(modal_atom("p")), &f, &v, &w0));
+}
+```
+
 ---
 
 ## Kripke semantics — `kripke.vr`

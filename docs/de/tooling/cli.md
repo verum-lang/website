@@ -4,7 +4,7 @@ title: CLI
 description: "Verum-Dokumentation: CLI."
 locale: "de"
 canonicalId: "tooling/cli"
-canonicalSha256: "11e3b94b075e0213"
+canonicalSha256: "a2a21bbf5b234a24"
 slug: "/de/docs/tooling/cli"
 ---
 
@@ -13,6 +13,19 @@ slug: "/de/docs/tooling/cli"
 Die Binärdatei `verum` ist eigenständig: Compiler, Interpreter, Linker,
 Paketmanager, LSP-Server und Formatierer in einer einzigen ausführbaren Datei. Sie
 stellt folgende Unterbefehle bereit.
+
+## Schnellstart — Aufgabe zu Befehl {#task-to-command}
+
+| Ziel | Befehl |
+|---|---|
+| Ein neues Projekt anlegen | `verum new my_app` (oder `--template cli-app` / `web-api` / `library`) |
+| Eine einzelne `.vr`-Datei schnell ausführen (Tier-0-Interpreter) | `verum run --interp src/main.vr` |
+| Typprüfung ohne Erzeugung einer Binärdatei | `verum check` |
+| Verfeinerungen & Verträge per SMT entlasten | `verum verify` (standardmäßig `--mode proof`) |
+| Unit- & Property-Tests unter `tests/` ausführen | `verum test` (oder `verum test --interp --filter <substr>`) |
+| Optimierte native AOT-Binärdatei bauen (Tier 1) | `verum build --release` |
+| Code in CI formatieren und linten | `verum fmt --check && verum lint --deny-warnings` |
+| Die visuelle Studio-IDE starten | `verum studio` |
 
 ## Projektlebenszyklus {#project-lifecycle}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/logic/linear ổn định dưới trình thông dịch; core-tests/logic/kripke và core-tests/logic/separation vẫn chưa được xác minh trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/logic"
-canonicalSha256: "7c371bc5ba22d77f"
+canonicalSha256: "6845da278e43bd0c"
 slug: "/vi/docs/stdlib/logic"
 ---
 
@@ -34,6 +34,33 @@ mã người dùng nặng về chứng minh muốn suy luận về các hệ th�
 | `kripke.vr`     | `World`, `KripkeEdge`, `KripkeFrame`, `ModalForm`, `WorldFact`, `Valuation`, `evaluate`, các vị từ khung, các hàm trợ giúp góc nhìn đồ thị |
 | `linear.vr`     | `LinForm`, các hàm tạo thông minh, các vị từ cấu trúc, bộ chuẩn hóa NNF, các tiện ích cấu trúc    |
 | `separation.vr` | `HeapPredicate`, `HoareTriple`, `Capability`, các hàm tạo thông minh, các vị từ phân loại         |
+
+### Chọn mô-đun con logic {#choosing-a-logic}
+
+| Mô-đun con | Phép nối / Đối tượng cốt lõi | Mục đích sử dụng chính trong Verum |
+|---|---|---|
+| `core.logic.kripke` | `World`, `KripkeFrame`, `□` (`modal_box`), `◇` (`modal_diamond`) | Các thuộc tính phụ thuộc trạng thái, khả năng truy cập quyền năng, các tiên đề khung hình thái |
+| `core.logic.linear` | `LinForm` (`⊗`, `⅋`, `&`, `⊕`, `!`, `?`, phủ định tuyến tính) | Tiêu thụ tài nguyên, suy luận `affine`/`linear`, kiểu phiên |
+| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`, `-∗`), `HoareTriple`, `Capability` | Các vùng heap rời nhau, quyền sở hữu con trỏ, kiểm chứng có trạng thái |
+
+## Bắt đầu nhanh {#quick-start}
+
+```verum
+mount core.logic.kripke.{
+    world, edge, frame, world_fact, valuation,
+    modal_atom, modal_box, modal_diamond, evaluate,
+};
+
+fn main() {
+    let w0 = world("w0");
+    let w1 = world("w1");
+    let f = frame([w0.clone(), w1.clone()], [edge(w0.clone(), w1.clone())]);
+    let v = valuation([world_fact(&w1, "p", true)]);
+
+    assert(evaluate(&modal_diamond(modal_atom("p")), &f, &v, &w0));
+    assert(evaluate(&modal_box(modal_atom("p")), &f, &v, &w0));
+}
+```
 
 ---
 

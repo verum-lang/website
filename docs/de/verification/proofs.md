@@ -4,7 +4,7 @@ title: Beweise
 description: "Verum-Dokumentation: Beweise."
 locale: "de"
 canonicalId: "verification/proofs"
-canonicalSha256: "c7ec3f77159fe006"
+canonicalSha256: "93f0664f805729cb"
 slug: "/de/docs/verification/proofs"
 ---
 
@@ -42,6 +42,18 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 - **`lemma`** — ein lokaler Helfer (wie `theorem`, mit geringerer Sichtbarkeit).
 - **`axiom`** — eine ungeprüfte Behauptung. Sparsam verwenden.
 - **`corollary`** — syntaktischer Zucker für „folgt aus X“.
+
+## Taktik wählen {#choosing-a-tactic}
+
+| Zielform | Empfohlene Taktik | Anwendungsbeispiel |
+|---|---|---|
+| Lineare Ganzzahlarithmetik / Ungleichungen | `omega` | `a <= b => 2 * a <= 2 * b`, Array-Grenzen |
+| Ring- / Polynomgleichheiten | `ring` | `a * (b + c) == a * b + a * c` |
+| Algebraische & definitorische Vereinfachung | `simp` / `unfold` | Entfalten reiner Hilfsdefinitionen |
+| Strukturelle Rekursion über Listen, Bäume, natürliche Zahlen | `induction x { ... }` | `reverse_reverse`, Längenerhalt |
+| Schrittweises Gleichungsschließen | `calc { a == { by ... } b }` | Lesbare mehrstufige algebraische Herleitungen |
+| Allgemeine Prädikatenlogik erster Stufe / gemischte Theorien | `auto` / `smt` | Kombination von Ungleichungen, Arrays und Lemmata |
+| Widerlegen eines unmöglichen Zweigs | `contradiction` | Entlastung unerreichbarer `match`-Zweige |
 
 ## Taktiken {#tactics}
 

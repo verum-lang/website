@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/logic/linear 在直譯器下為穩定狀態；core-tests/logic/kripke 與 core-tests/logic/separation 在 INVENTORY.md 中仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/logic"
-canonicalSha256: "7c371bc5ba22d77f"
+canonicalSha256: "6845da278e43bd0c"
 slug: "/zh-tw/docs/stdlib/logic"
 ---
 
@@ -25,6 +25,33 @@ slug: "/zh-tw/docs/stdlib/logic"
 | `kripke.vr`     | `World`、`KripkeEdge`、`KripkeFrame`、`ModalForm`、`WorldFact`、`Valuation`、`evaluate`、框架述詞、圖檢視輔助函式 |
 | `linear.vr`     | `LinForm`、智慧建構函式、結構述詞、NNF 正規化器、結構公用函式        |
 | `separation.vr` | `HeapPredicate`、`HoareTriple`、`Capability`、智慧建構函式、分類述詞       |
+
+### 選擇邏輯子模組 {#choosing-a-logic}
+
+| 子模組 | 連接詞／核心物件 | 在 Verum 中的主要用途 |
+|---|---|---|
+| `core.logic.kripke` | `World`、`KripkeFrame`、`□`（`modal_box`）、`◇`（`modal_diamond`） | 相依於狀態的性質、權能可達性、模態框架公理 |
+| `core.logic.linear` | `LinForm`（`⊗`、`⅋`、`&`、`⊕`、`!`、`?`、線性否定） | 資源消耗、`affine`/`linear` 推論、會話型別 |
+| `core.logic.separation` | `HeapPredicate`（`emp`、`↦`、`∗`、`-∗`）、`HoareTriple`、`Capability` | 不相交堆積足跡、指標所有權、具狀態驗證 |
+
+## 快速入門 {#quick-start}
+
+```verum
+mount core.logic.kripke.{
+    world, edge, frame, world_fact, valuation,
+    modal_atom, modal_box, modal_diamond, evaluate,
+};
+
+fn main() {
+    let w0 = world("w0");
+    let w1 = world("w1");
+    let f = frame([w0.clone(), w1.clone()], [edge(w0.clone(), w1.clone())]);
+    let v = valuation([world_fact(&w1, "p", true)]);
+
+    assert(evaluate(&modal_diamond(modal_atom("p")), &f, &v, &w0));
+    assert(evaluate(&modal_box(modal_atom("p")), &f, &v, &w0));
+}
+```
 
 ---
 

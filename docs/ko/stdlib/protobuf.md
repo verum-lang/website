@@ -5,7 +5,7 @@ status: partial
 status_detail: "core-tests/protobuf/wire는 인터프리터에서 stable 상태이며 core-tests/protobuf/error는 regression-only 커버리지를 가집니다. 전체 네이티브 AOT 동등성은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "b3155e8dbd519248"
+canonicalSha256: "71f073d5a2f046ca"
 slug: "/ko/docs/stdlib/protobuf"
 ---
 
@@ -61,6 +61,16 @@ fn decode_event(wire: &[Byte]) -> DecodeResult<Event> {
         }
     }
     Result.Ok(ev)
+}
+
+fn main() {
+    let orig = Event { id: 42_u64, delta: -7_i32, label: "boot", trace_bits: 0xCAFE_u64 };
+    let wire = encode_event(&orig);
+    let back = decode_event(wire.as_slice()).unwrap();
+    assert_eq(back.id, 42_u64);
+    assert_eq(back.delta, -7_i32);
+    assert_eq(back.label, "boot");
+    assert_eq(back.trace_bits, 0xCAFE_u64);
 }
 ```
 

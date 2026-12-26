@@ -4,7 +4,7 @@ title: "證明"
 description: "Verum 文件：證明。"
 locale: "zh-tw"
 canonicalId: "verification/proofs"
-canonicalSha256: "c7ec3f77159fe006"
+canonicalSha256: "93f0664f805729cb"
 slug: "/zh-tw/docs/verification/proofs"
 ---
 
@@ -39,6 +39,18 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 - **`lemma`** —— 區域輔助定理（與 `theorem` 相同，但可見性較低）。
 - **`axiom`** —— 未經檢查的斷言，應謹慎使用。
 - **`corollary`** —— 「由 X 推得」的語法糖。
+
+## 選擇策略 {#choosing-a-tactic}
+
+| 目標形狀 | 建議策略 | 使用範例 |
+|---|---|---|
+| 線性整數算術／不等式 | `omega` | `a <= b => 2 * a <= 2 * b`、陣列邊界 |
+| 環／多項式等式 | `ring` | `a * (b + c) == a * b + a * c` |
+| 代數與定義簡化 | `simp` / `unfold` | 展開純輔助函式定義 |
+| 串列、樹、自然數上的結構歸納 | `induction x { ... }` | `reverse_reverse`、長度守恆 |
+| 逐步等式推導 | `calc { a == { by ... } b }` | 易於閱讀的多步驟代數推導 |
+| 一般一階／混合理論 | `auto` / `smt` | 結合不等式、陣列與引理 |
+| 反駁不可能的分支 | `contradiction` | 解除不可達的 `match` 分支 |
 
 ## 策略 {#tactics}
 

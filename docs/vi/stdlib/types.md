@@ -5,7 +5,7 @@ status: partial
 status_detail: "core-tests/types/poly_kinds đã hoàn thiện dưới trình thông dịch; core-tests/types/qtt và core-tests/types/two_level có độ bao phủ chỉ hồi quy trên các bề mặt dữ liệu QTT và 2LTT."
 locale: "vi"
 canonicalId: "stdlib/types"
-canonicalSha256: "5c80ef187ffb5d93"
+canonicalSha256: "5ccc3862fdf6eb9e"
 slug: "/vi/docs/stdlib/types"
 ---
 
@@ -31,6 +31,28 @@ tài nguyên và tác giả macro đánh giá phân tầng sử dụng. Mọi ng
 khác làm việc ở tầng cao hơn một bậc trong `core.base.*`, nơi `Maybe`,
 `Result`, `List`, `Iterator`, `Heap` và `Shared` đã cung cấp bề mặt
 tiện dụng.
+
+## Bắt đầu nhanh {#quick-start}
+
+Kiểm tra trực tiếp các quy tắc bội số tài nguyên bằng `core.types.qtt`:
+
+```verum
+mount core.types.qtt.{
+    Quantity, allows, add_quantity, usage_empty, record_use, usage_of, check_binding,
+};
+
+fn main() {
+    assert(allows(Quantity.One, 1));
+    assert(!allows(Quantity.One, 2));
+    assert(allows(add_quantity(Quantity.One, Quantity.One), 2));
+
+    let mut usage = usage_empty();
+    record_use(&mut usage, "token");
+    assert_eq(usage_of(&usage, "token"), 1);
+    assert(check_binding("token", Quantity.One, 1) is Maybe.None);
+    assert(check_binding("token", Quantity.One, 2) is Maybe.Some(_));
+}
+```
 
 ## Quan hệ với trình biên dịch {#relationship-to-the-compiler}
 

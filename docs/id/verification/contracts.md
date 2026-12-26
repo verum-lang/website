@@ -4,7 +4,7 @@ title: Kontrak
 description: "Dokumentasi Verum: Kontrak."
 locale: "id"
 canonicalId: "verification/contracts"
-canonicalSha256: "e1d2c0fed440c1df"
+canonicalSha256: "e573be844c212409"
 slug: "/id/docs/verification/contracts"
 ---
 
@@ -24,6 +24,16 @@ pada kewajiban tersebut. Jika Anda mencoba melihat pelanggaran kontrak dan
 `verum check` tidak melaporkan apa pun, hal itu memang diharapkan — gunakanlah
 `verum verify`.
 :::
+
+## Memilih bentuk kontrak {#choosing-a-contract-form}
+
+| Bentuk | Dilampirkan pada | Paling cocok untuk |
+|---|---|---|
+| Tipe penyempurnaan (`Int { self != 0 }`) | Definisi tipe atau parameter | Invarian yang menyertai nilai ke mana pun ia diteruskan atau disimpan |
+| `requires` | Tanda tangan fungsi | Prasyarat yang menghubungkan beberapa argumen (misalnya `lo <= hi`, `idx < xs.len()`) |
+| `ensures` | Tanda tangan fungsi | Pascasyarat pada `result` dan hubungannya dengan masukan |
+| `old(expr)` | Di dalam `ensures` | Menghubungkan keadaan pasca-mutasi dengan keadaan pra-panggilan (misalnya `self.len == old(self.len) + 1`) |
+| `invariant` / `decreases` | Perulangan `while` / `for` & rekursi | Properti perulangan induktif dan ukuran terminasi berdasar baik (*well-founded*) |
 
 ## Sekilas tentang sintaks klausa {#clause-syntax-at-a-glance}
 

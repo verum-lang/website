@@ -5,7 +5,7 @@ status: partial
 status_detail: "core-tests/types/poly_kinds está completo bajo el intérprete; core-tests/types/qtt y core-tests/types/two_level cuentan con cobertura solo de regresión sobre las superficies de datos QTT y 2LTT."
 locale: "es"
 canonicalId: "stdlib/types"
-canonicalSha256: "5c80ef187ffb5d93"
+canonicalSha256: "5ccc3862fdf6eb9e"
 slug: "/es/docs/stdlib/types"
 ---
 
@@ -30,6 +30,28 @@ vocabulario que hablan las extensiones de verificación formal, las bibliotecas
 conscientes de recursos y los autores de macros de evaluación por etapas. Todo lo demás
 permanece una capa más arriba en `core.base.*`, donde `Maybe`, `Result`, `List`,
 `Iterator`, `Heap` y `Shared` ya ofrecen la superficie ergonómica.
+
+## Inicio rápido {#quick-start}
+
+Compruebe las reglas de multiplicidad de recursos directamente usando `core.types.qtt`:
+
+```verum
+mount core.types.qtt.{
+    Quantity, allows, add_quantity, usage_empty, record_use, usage_of, check_binding,
+};
+
+fn main() {
+    assert(allows(Quantity.One, 1));
+    assert(!allows(Quantity.One, 2));
+    assert(allows(add_quantity(Quantity.One, Quantity.One), 2));
+
+    let mut usage = usage_empty();
+    record_use(&mut usage, "token");
+    assert_eq(usage_of(&usage, "token"), 1);
+    assert(check_binding("token", Quantity.One, 1) is Maybe.None);
+    assert(check_binding("token", Quantity.One, 2) is Maybe.Some(_));
+}
+```
 
 ## Relación con el compilador {#relationship-to-the-compiler}
 

@@ -4,7 +4,7 @@ title: "言語概要"
 description: "Verum の言語仕様の全体像 — 字句構造、型、メモリ、コンテキスト、計算特性、メタプログラミング、および証明。"
 locale: "ja"
 canonicalId: "language/overview"
-canonicalSha256: "1fe1156f81ac165c"
+canonicalSha256: "3a5cc3262e843e16"
 slug: "/ja/docs/language/overview"
 ---
 
@@ -41,6 +41,19 @@ flowchart BT
 ```
 
 どのレイヤーからでも生産的な Verum コードを書くことができます。レイヤー 0〜1 だけでも、値コピーを既定とし、初日から借用チェッカと格闘せずに済むクリーンな式指向システム言語として機能します。より強い不変条件にはレイヤー 2 を、ゼロコストの参照制御や `affine`/`linear` リソースにはレイヤー 3 を、明示的な実行時依存性注入（`using [...]`）やケイパビリティ減衰（`with [...]`）にはレイヤー 4 を追加します。レイヤー 5〜6 はオプトインであり、使用した分だけのコストしかかかりません。
+
+## 適切な抽象化の選択 {#choosing-the-right-abstraction}
+
+| 用途・要件 | 構文要素 | 構文例 |
+|---|---|---|
+| 名前付きデータフィールド（struct） | レコード型 | `type User is { id: Int, name: Text };` |
+| 閉じた選択肢の集合（enum / ADT） | 直和型（バリアント） | `type State is Idle \| Running(Int);` |
+| ゼロコストで区別されるドメインラッパー | Newtype | `type UserId is (Int);` |
+| 述語によって制約される値 | 篩型 | `type Port is Int { self >= 1 && self <= 65535 };` |
+| 暗黙に複製・破棄できないリソース | `affine` / `linear` 型 | `type affine FileHandle is { fd: Int };` |
+| 多相的な振る舞いの契約 | プロトコル | `type Hash is protocol { fn hash(&self) -> Int; };` |
+| 実行時依存性注入（モック可能・スコープ付き） | コンテキスト + `using` / `provide` | `fn load() using [Database, Logger]` |
+| コンパイル時のメソッド／権限の減衰 | ケイパビリティ制限 | `conn: Connection with [Read]` |
 
 :::info{title="コンテキストシステムと計算特性（代数的エフェクトではありません）"}
 Verum は**実行時依存性注入**と**コンパイル時副作用追跡**を意図的に分離しており、代数的エフェクトは使用**しません**。

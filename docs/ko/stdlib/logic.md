@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/logic/linear는 인터프리터에서 stable 상태이며, core-tests/logic/kripke 및 core-tests/logic/separation은 INVENTORY.md에서 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/logic"
-canonicalSha256: "7c371bc5ba22d77f"
+canonicalSha256: "6845da278e43bd0c"
 slug: "/ko/docs/stdlib/logic"
 ---
 
@@ -25,6 +25,33 @@ Verum의 메타이론으로 사용되는 세 가지 논리 체계에 대한 항 
 | `kripke.vr`     | `World`, `KripkeEdge`, `KripkeFrame`, `ModalForm`, `WorldFact`, `Valuation`, `evaluate`, 프레임 술어, 그래프 뷰 도우미 |
 | `linear.vr`     | `LinForm`, 스마트 생성자, 구조적 술어, NNF 정규화기, 구조적 유틸리티        |
 | `separation.vr` | `HeapPredicate`, `HoareTriple`, `Capability`, 스마트 생성자, 분류 술어       |
+
+### 논리 하위 모듈 선택하기 {#choosing-a-logic}
+
+| 하위 모듈 | 연결사 / 핵심 객체 | Verum에서의 주된 용도 |
+|---|---|---|
+| `core.logic.kripke` | `World`, `KripkeFrame`, `□` (`modal_box`), `◇` (`modal_diamond`) | 상태 의존적 속성, 권한(capability) 접근 가능성, 양상 프레임 공리 |
+| `core.logic.linear` | `LinForm` (`⊗`, `⅋`, `&`, `⊕`, `!`, `?`, 선형 부정) | 자원 소비, `affine`/`linear` 추론, 세션 타입 |
+| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`, `-∗`), `HoareTriple`, `Capability` | 서로소 힙 풋프린트, 포인터 소유권, 상태 기반 검증 |
+
+## 빠른 시작 {#quick-start}
+
+```verum
+mount core.logic.kripke.{
+    world, edge, frame, world_fact, valuation,
+    modal_atom, modal_box, modal_diamond, evaluate,
+};
+
+fn main() {
+    let w0 = world("w0");
+    let w1 = world("w1");
+    let f = frame([w0.clone(), w1.clone()], [edge(w0.clone(), w1.clone())]);
+    let v = valuation([world_fact(&w1, "p", true)]);
+
+    assert(evaluate(&modal_diamond(modal_atom("p")), &f, &v, &w0));
+    assert(evaluate(&modal_box(modal_atom("p")), &f, &v, &w0));
+}
+```
 
 ---
 

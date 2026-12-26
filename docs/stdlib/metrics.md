@@ -31,6 +31,12 @@ fn scrape() -> Text {
     counter.get().add(2.0);
     encode(&registry)
 }
+
+fn main() {
+    let body = scrape();
+    assert(body.contains(&"# TYPE http_requests_total counter"));
+    assert(body.contains(&"http_requests_total{method=\"GET\"} 3"));
+}
 ```
 
 Encoded output:

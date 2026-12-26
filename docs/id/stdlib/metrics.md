@@ -5,7 +5,7 @@ status: partial
 status_detail: "Pengujian kesesuaian interpreter lulus untuk core.metrics.ewma (stable), mencakup core.metrics.label (regression-only), serta mencakup sebagian core.metrics.histogram dan core.metrics.value; registri, pengekspor, instrumen, dan penyandian teks Prometheus masih berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "46609849f1073a79"
+canonicalSha256: "d70ba15d90ca29f3"
 slug: "/id/docs/stdlib/metrics"
 ---
 
@@ -42,6 +42,12 @@ fn scrape() -> Text {
     counter.get().inc();
     counter.get().add(2.0);
     encode(&registry)
+}
+
+fn main() {
+    let body = scrape();
+    assert(body.contains(&"# TYPE http_requests_total counter"));
+    assert(body.contains(&"http_requests_total{method=\"GET\"} 3"));
 }
 ```
 

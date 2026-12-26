@@ -4,7 +4,7 @@ title: Bukti
 description: "Dokumentasi Verum: Bukti."
 locale: "id"
 canonicalId: "verification/proofs"
-canonicalSha256: "c7ec3f77159fe006"
+canonicalSha256: "93f0664f805729cb"
 slug: "/id/docs/verification/proofs"
 ---
 
@@ -42,6 +42,18 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 - **`lemma`** — pembantu lokal (sama seperti `theorem`, dengan visibilitas lebih rendah).
 - **`axiom`** — asersi yang tidak diperiksa. Digunakan secara hemat.
 - **`corollary`** — gula sintaksis untuk "mengikuti dari X".
+
+## Memilih taktik {#choosing-a-tactic}
+
+| Bentuk sasaran | Taktik yang disarankan | Contoh penggunaan |
+|---|---|---|
+| Aritmetika bilangan bulat linear / pertidaksamaan | `omega` | `a <= b => 2 * a <= 2 * b`, batas larik |
+| Kesamaan gelanggang (*ring*) / polinomial | `ring` | `a * (b + c) == a * b + a * c` |
+| Penyederhanaan aljabar & definisional | `simp` / `unfold` | Menguraikan definisi pembantu murni |
+| Rekursi struktural pada daftar, pohon, bilangan asli | `induction x { ... }` | `reverse_reverse`, pelestarian panjang |
+| Penalaran ekuasional langkah demi langkah | `calc { a == { by ... } b }` | Penurunan aljabar bertahap yang mudah dibaca |
+| Logika orde-pertama umum / teori campuran | `auto` / `smt` | Menggabungkan pertidaksamaan, larik, dan lema |
+| Membantah cabang yang mustahil | `contradiction` | Menuntaskan lengan `match` yang tidak terjangkau |
 
 ## Taktik {#tactics}
 

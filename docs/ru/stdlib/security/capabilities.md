@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Кольцо 5 (domain). core-tests/security/permission остаётся непроверенным в инвентаре соответствия; ограничения возможностей на уровне значений и аннотации классификации компилятора работают как отдельные механизмы."
 locale: "ru"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "871bc97272dc4cd2"
+canonicalSha256: "cad665e55b745d3b"
 slug: "/ru/docs/stdlib/security/capabilities"
 ---
 
@@ -49,6 +49,24 @@ Verum разделяет четыре механизма, которые нер�
 `PermissionDenied`.
 
 ### Быстрый старт — контроль операций с файловой системой и сетью {#quick-start-gating-filesystem-and-network-operations}
+
+```verum
+mount core.security.permission.{
+    PermissionScope, PermissionDenied,
+    check_permission, stable_path_id, permission_stats,
+};
+
+fn main() {
+    let target = stable_path_id(&"/etc/verum.toml");
+    match check_permission(PermissionScope.FileSystem, target) {
+        Result.Ok(()) => {}
+        Result.Err(_) => {}
+    }
+    let _stats = permission_stats();
+}
+```
+
+Обёртка конкретной операции во вспомогательную функцию, возвращающую `Result`:
 
 ```verum
 mount core.security.permission.{

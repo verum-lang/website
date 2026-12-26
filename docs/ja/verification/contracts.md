@@ -4,7 +4,7 @@ title: "契約"
 description: "Verum ドキュメント: 契約。"
 locale: "ja"
 canonicalId: "verification/contracts"
-canonicalSha256: "e1d2c0fed440c1df"
+canonicalSha256: "e573be844c212409"
 slug: "/ja/docs/verification/contracts"
 ---
 
@@ -15,6 +15,16 @@ slug: "/ja/docs/verification/contracts"
 :::note{title="`verum check` は SMT 証明義務パスを実行しません"}
 `verum check` は型チェックを行い、静的に解決できないものは実行時アサーションへフォールバックします — ソルバーを起動しないため、いかなる種類の契約違反も報告できません。`verum verify` が `requires` / `ensures` / 篩型の証明義務を SMT を通じて解決し、違反時にエラーを出せる専用エントリポイントです。契約違反を確認しようとして `verum check` が何も報告しない場合、それは想定通りの動作です — `verum verify` を使用してください。
 :::
+
+## 契約形式の選択 {#choosing-a-contract-form}
+
+| 形式 | 付与対象 | 最適な用途 |
+|---|---|---|
+| 篩型（`Int { self != 0 }`） | 型定義またはパラメータ | 値が渡される場所や格納される場所すべてに随伴する不変条件 |
+| `requires` | 関数シグネチャ | 複数の引数間を関連付ける事前条件（例：`lo <= hi`、`idx < xs.len()`） |
+| `ensures` | 関数シグネチャ | `result` に対する事後条件および入力との関係性 |
+| `old(expr)` | `ensures` の内部 | 変更後の事後状態と呼び出し前の事前状態の関係付け（例：`self.len == old(self.len) + 1`） |
+| `invariant` / `decreases` | `while` / `for` ループおよび再帰 | 帰納的ループ不変条件および整礎停止性尺度 |
 
 ## 契約節の構文一覧 {#clause-syntax-at-a-glance}
 

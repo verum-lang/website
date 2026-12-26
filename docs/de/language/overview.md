@@ -4,7 +4,7 @@ title: Sprachübersicht
 description: Die Übersicht über die Sprachoberfläche von Verum — lexikalische Struktur, Typen, Speicher, Kontexte, Berechnungseigenschaften, Metaprogrammierung und Beweise.
 locale: "de"
 canonicalId: "language/overview"
-canonicalSha256: "1fe1156f81ac165c"
+canonicalSha256: "3a5cc3262e843e16"
 slug: "/de/docs/language/overview"
 ---
 
@@ -57,6 +57,19 @@ Schicht 2 für stärkere Invarianten hinzu, Schicht 3 für Zero-Cost-Referenzkon
 und `affine`/`linear`-Ressourcen sowie Schicht 4 für explizite
 Laufzeit-Dependency-Injection (`using [...]`) und Capability-Abschwächung
 (`with [...]`). Die Schichten 5–6 sind optional — Sie zahlen nur für das, was Sie nutzen.
+
+## Die richtige Abstraktion wählen {#choosing-the-right-abstraction}
+
+| Bedarf | Konstrukt | Syntaxbeispiel |
+|---|---|---|
+| Benannte Datenfelder (`struct`) | Record-Typ | `type User is { id: Int, name: Text };` |
+| Abgeschlossene Menge von Alternativen (`enum` / ADT) | Summentyp | `type State is Idle \| Running(Int);` |
+| Kostenfreier eigenständiger Domänen-Wrapper | Newtype | `type UserId is (Int);` |
+| Durch ein Prädikat eingeschränkter Wert | Verfeinerungstyp | `type Port is Int { self >= 1 && self <= 65535 };` |
+| Ressource, die nicht stillschweigend dupliziert oder verworfen werden darf | `affine`- / `linear`-Typ | `type affine FileHandle is { fd: Int };` |
+| Polymorpher Verhaltensvertrag | Protokoll | `type Hash is protocol { fn hash(&self) -> Int; };` |
+| Laufzeit-Dependency-Injection (mockbar, bereichsgebunden) | Kontext + `using` / `provide` | `fn load() using [Database, Logger]` |
+| Methoden-/Autoritätsabschwächung zur Kompilierzeit | Capability-Einschränkung | `conn: Connection with [Read]` |
 
 :::info{title="Kontexte vs. Berechnungseigenschaften (keine algebraischen Effekte)"}
 Verum trennt bewusst **Laufzeit-Dependency-Injection** von

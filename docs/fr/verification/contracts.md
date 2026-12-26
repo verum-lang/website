@@ -4,7 +4,7 @@ title: Contrats
 description: "Documentation Verum : Contrats."
 locale: "fr"
 canonicalId: "verification/contracts"
-canonicalSha256: "e1d2c0fed440c1df"
+canonicalSha256: "e573be844c212409"
 slug: "/fr/docs/verification/contracts"
 ---
 
@@ -24,6 +24,16 @@ obligations `requires`/`ensures`/de raffinement via SMT et peut échouer
 sur celles-ci. Si vous essayez d’observer une violation de contrat et que
 `verum check` ne signale rien, c’est attendu — utilisez `verum verify`.
 :::
+
+## Choisir une forme de contrat {#choosing-a-contract-form}
+
+| Forme | Attachée à | Idéale pour |
+|---|---|---|
+| Type de raffinement (`Int { self != 0 }`) | Définition de type ou paramètre | Invariants qui accompagnent la valeur partout où elle est transmise ou stockée |
+| `requires` | Signature de fonction | Préconditions reliant plusieurs arguments (par ex. `lo <= hi`, `idx < xs.len()`) |
+| `ensures` | Signature de fonction | Postconditions sur `result` et relations avec les entrées |
+| `old(expr)` | À l’intérieur d’`ensures` | Relier l’état modifié après appel à l’état avant appel (par ex. `self.len == old(self.len) + 1`) |
+| `invariant` / `decreases` | Boucles `while` / `for` et récursion | Propriétés inductives de boucle et mesures de terminaison bien fondées |
 
 ## Syntaxe des clauses en un coup d’œil {#clause-syntax-at-a-glance}
 

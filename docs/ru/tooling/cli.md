@@ -4,7 +4,7 @@ title: CLI
 description: "Документация Verum: интерфейс командной строки (CLI)."
 locale: "ru"
 canonicalId: "tooling/cli"
-canonicalSha256: "11e3b94b075e0213"
+canonicalSha256: "a2a21bbf5b234a24"
 slug: "/ru/docs/tooling/cli"
 ---
 
@@ -13,6 +13,19 @@ slug: "/ru/docs/tooling/cli"
 Исполняемый файл `verum` полностью самодостаточен: он объединяет компилятор,
 интерпретатор, компоновщик, менеджер пакетов, сервер LSP и форматтер в одном
 бинарном файле. Доступны следующие подкоманды.
+
+## Быстрый старт — от задачи к команде {#task-to-command}
+
+| Задача | Команда |
+|---|---|
+| Создать новый проект | `verum new my_app` (или `--template cli-app` / `web-api` / `library`) |
+| Быстро запустить один файл `.vr` (интерпретатор Уровня 0) | `verum run --interp src/main.vr` |
+| Проверить типы без сборки бинарного файла | `verum check` |
+| Доказать уточнения и контракты через SMT | `verum verify` (по умолчанию `--mode proof`) |
+| Запустить модульные и property-тесты из `tests/` | `verum test` (или `verum test --interp --filter <substr>`) |
+| Собрать оптимизированный нативный бинарный файл AOT (Уровень 1) | `verum build --release` |
+| Отформатировать и проверить код линтером в CI | `verum fmt --check && verum lint --deny-warnings` |
+| Запустить визуальную IDE Studio | `verum studio` |
 
 ## Жизненный цикл проекта {#project-lifecycle}
 

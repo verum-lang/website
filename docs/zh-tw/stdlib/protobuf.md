@@ -5,7 +5,7 @@ status: partial
 status_detail: "core-tests/protobuf/wire 在直譯器下為 stable，而 core-tests/protobuf/error 具 regression-only 涵蓋率；完整的原生 AOT 同等支援仍在追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "b3155e8dbd519248"
+canonicalSha256: "71f073d5a2f046ca"
 slug: "/zh-tw/docs/stdlib/protobuf"
 ---
 
@@ -55,6 +55,16 @@ fn decode_event(wire: &[Byte]) -> DecodeResult<Event> {
         }
     }
     Result.Ok(ev)
+}
+
+fn main() {
+    let orig = Event { id: 42_u64, delta: -7_i32, label: "boot", trace_bits: 0xCAFE_u64 };
+    let wire = encode_event(&orig);
+    let back = decode_event(wire.as_slice()).unwrap();
+    assert_eq(back.id, 42_u64);
+    assert_eq(back.delta, -7_i32);
+    assert_eq(back.label, "boot");
+    assert_eq(back.trace_bits, 0xCAFE_u64);
 }
 ```
 

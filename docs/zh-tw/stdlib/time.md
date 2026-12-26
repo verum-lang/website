@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試在 duration_parse、system_time、rfc3339 與 cron（stable）下通過；duration 與 julian 具 partial 涵蓋率；instant、stopwatch 與 mod 在 INVENTORY.md 中載有 unverified 測試套件。"
 locale: "zh-tw"
 canonicalId: "stdlib/time"
-canonicalSha256: "e9786ff9651667bc"
+canonicalSha256: "023646da7a78c7db"
 slug: "/zh-tw/docs/stdlib/time"
 ---
 
@@ -25,6 +25,37 @@ slug: "/zh-tw/docs/stdlib/time"
 | `cron.vr` | POSIX 5 欄式 crontab 解析器與下次觸發排程器 |
 | `julian.vr` | 儒略日 ↔ Unix / 格里曆轉換（Richards 1998） |
 | `mod.vr` | `Time` 命名空間與重新匯出 |
+
+## 快速入門 {#quick-start}
+
+```verum
+mount core.time.{Duration, Instant};
+mount core.time.rfc3339.{parse as parse_rfc3339, format_rfc3339};
+mount core.time.duration_parse.{parse as parse_duration};
+
+fn main() {
+    let budget: Duration = parse_duration(&"250ms").unwrap();
+    assert_eq(budget.as_millis(), 250);
+
+    let started = Instant.now();
+    let elapsed = started.elapsed();
+    assert(elapsed.as_nanos() >= 0);
+
+    let ts = parse_rfc3339(&"2026-06-15T12:30:00Z").unwrap();
+    assert_eq(format_rfc3339(&ts), "2026-06-15T12:30:00Z");
+}
+```
+
+### 選擇時間型別 {#choosing-a-time-type}
+
+| 需求 | 使用 | 時鐘保證 |
+|---|---|---|
+| 時間跨度、逾時或算術差值 | `Duration`（`core.time`） | 有號奈秒（`Int`）；使用 `core.time.duration_parse.parse` 解析人類可讀字串 |
+| 量測經過的延遲或截止期限 | `Instant` / `Stopwatch` | 單調遞增 — 不會因 NTP/DST 變更而向後跳動 |
+| 用於日誌或儲存的掛鐘時間戳記 | `SystemTime` / `core.time.rfc3339` | 民用 UTC / Unix 紀元；可能隨時鐘同步而調整 |
+| 週期性行事曆排程（`0 9 * * 1-5`） | `CronExpr`（`core.time.cron`） | 純 UTC 5 欄式 POSIX crontab 下次觸發時間計算 |
+| 歷史日期 / SQLite `julianday` | `core.time.julian` | 外推格里曆（Proleptic Gregorian）↔ 儒略日 / 修正儒略日 |
+| 非同步週期性滴答（tick）串流 | [`core.async.interval`](/zh-tw/docs/stdlib/async#timers) | 在 Ring 3 非同步執行器上實作 `Stream` |
 
 ## 模組狀態 {#module-status}
 

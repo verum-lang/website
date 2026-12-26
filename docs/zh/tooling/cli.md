@@ -4,13 +4,26 @@ title: "命令行界面 (CLI)"
 description: "Verum 文档：命令行界面 (CLI)。"
 locale: "zh"
 canonicalId: "tooling/cli"
-canonicalSha256: "11e3b94b075e0213"
+canonicalSha256: "a2a21bbf5b234a24"
 slug: "/zh/docs/tooling/cli"
 ---
 
 # `verum` — 命令行界面 {#verum-command-line-interface}
 
 `verum` 二进制文件是自包含的：编译器、解释器、链接器、包管理器、LSP 服务器与格式化工具集于同一可执行文件中。它提供以下子命令。
+
+## 快速开始 — 任务到命令速查 {#task-to-command}
+
+| 目标 | 命令 |
+|---|---|
+| 创建新项目 | `verum new my_app`（或 `--template cli-app` / `web-api` / `library`） |
+| 快速运行单个 `.vr` 文件（Tier 0 解释器） | `verum run --interp src/main.vr` |
+| 仅执行类型检查而不构建二进制文件 | `verum check` |
+| 使用 SMT 消解精化与契约 | `verum verify`（默认为 `--mode proof`） |
+| 运行 `tests/` 下的单元测试与属性测试 | `verum test`（或 `verum test --interp --filter <substr>`） |
+| 构建经过优化的原生 AOT 二进制文件（Tier 1） | `verum build --release` |
+| 在 CI 中执行格式化与静态检查 | `verum fmt --check && verum lint --deny-warnings` |
+| 启动可视化 Studio IDE | `verum studio` |
 
 ## 项目生命周期 {#project-lifecycle}
 

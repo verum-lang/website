@@ -27,6 +27,28 @@ libraries, and staged-evaluation macro authors speak. Everyone else
 stays one layer up in `core.base.*` where `Maybe`, `Result`, `List`,
 `Iterator`, `Heap`, and `Shared` already deliver the ergonomic surface.
 
+## Quick start {#quick-start}
+
+Check resource multiplicity rules directly using `core.types.qtt`:
+
+```verum
+mount core.types.qtt.{
+    Quantity, allows, add_quantity, usage_empty, record_use, usage_of, check_binding,
+};
+
+fn main() {
+    assert(allows(Quantity.One, 1));
+    assert(!allows(Quantity.One, 2));
+    assert(allows(add_quantity(Quantity.One, Quantity.One), 2));
+
+    let mut usage = usage_empty();
+    record_use(&mut usage, "token");
+    assert_eq(usage_of(&usage, "token"), 1);
+    assert(check_binding("token", Quantity.One, 1) is Maybe.None);
+    assert(check_binding("token", Quantity.One, 2) is Maybe.Some(_));
+}
+```
+
 ## Relationship to the compiler
 
 Each submodule in `core.types.*` is the **source-level mirror** of the

@@ -4,7 +4,7 @@ title: Kontrakty
 description: "Dokumentacja języka Verum: Kontrakty."
 locale: "pl"
 canonicalId: "verification/contracts"
-canonicalSha256: "e1d2c0fed440c1df"
+canonicalSha256: "e573be844c212409"
 slug: "/pl/docs/verification/contracts"
 ---
 
@@ -24,6 +24,16 @@ uściślających za pomocą SMT i może na nich zgłaszać błędy. Jeśli
 próbujesz zobaczyć naruszenie kontraktu, a `verum check` niczego nie
 raportuje, jest to zachowanie oczekiwane — użyj `verum verify`.
 :::
+
+## Wybór formy kontraktu {#choosing-a-contract-form}
+
+| Forma | Dołączona do | Najlepsze zastosowanie |
+|---|---|---|
+| Typ uściślający (`Int { self != 0 }`) | Definicja typu lub parametr | Niezmienniki podróżujące wraz z wartością wszędzie tam, gdzie jest przekazywana lub przechowywana |
+| `requires` | Sygnatura funkcji | Warunki wstępne wiążące wiele argumentów (np. `lo <= hi`, `idx < xs.len()`) |
+| `ensures` | Sygnatura funkcji | Warunki końcowe na `result` oraz zależności od danych wejściowych |
+| `old(expr)` | Wewnątrz `ensures` | Powiązanie zmodyfikowanego stanu końcowego ze stanem sprzed wywołania (np. `self.len == old(self.len) + 1`) |
+| `invariant` / `decreases` | Pętle `while` / `for` i rekurencja | Indukcyjne własności pętli oraz dobrze ufundowane miary terminacji |
 
 ## Składnia klauzul w skrócie {#clause-syntax-at-a-glance}
 

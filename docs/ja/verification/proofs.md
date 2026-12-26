@@ -4,7 +4,7 @@ title: 証明
 description: "Verum ドキュメント: 証明。"
 locale: "ja"
 canonicalId: "verification/proofs"
-canonicalSha256: "c7ec3f77159fe006"
+canonicalSha256: "93f0664f805729cb"
 slug: "/ja/docs/verification/proofs"
 ---
 
@@ -39,6 +39,18 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 - **`lemma`** — ローカルな補助証明（`theorem` と同じだが、可視性が低い）。
 - **`axiom`** — 未検査の表明。必要最小限に抑えて使用します。
 - **`corollary`** — 「X から従う」ことを表す糖衣構文。
+
+## タクティクの選択 {#choosing-a-tactic}
+
+| ゴールの形状 | 推奨タクティク | 使用例 |
+|---|---|---|
+| 線形整数算術・不等式 | `omega` | `a <= b => 2 * a <= 2 * b`、配列境界 |
+| 環・多項式の等式 | `ring` | `a * (b + c) == a * b + a * c` |
+| 代数的・定義的簡約 | `simp` / `unfold` | 純粋なヘルパー定義の展開 |
+| リスト、木、自然数に対する構造的帰納法 | `induction x { ... }` | `reverse_reverse`、長さの保存 |
+| 段階的な等式推論 | `calc { a == { by ... } b }` | 可読性の高い多段階の代数的導出 |
+| 一般的な一階述語論理・混合理論 | `auto` / `smt` | 不等式、配列、補題の組み合わせ |
+| 到達不能な分岐の反駁 | `contradiction` | 到達不能な `match` アームの解消 |
 
 ## タクティク {#tactics}
 
