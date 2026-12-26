@@ -3,7 +3,7 @@ title: Codici diagnostici
 description: I codici diagnostici che incontrerai più frequentemente, il loro significato e le loro cause abituali.
 locale: "it"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "839e4065b619d9e3"
+canonicalSha256: "df3695f49576e98c"
 slug: "/it/docs/reference/diagnostics"
 ---
 
@@ -248,6 +248,7 @@ quello che incontrerai:
 | `E425` | sovrapposizione di specializzazione |
 | `E426` | vincolo di ordine superiore (higher-kinded) non soddisfatto |
 | `E429` | un pattern refutabile in una posizione che deve sempre avere corrispondenza |
+| `E434` | operazione esplicitamente non disponibile in questo runtime o dichiarazione `@stub_runtime` non valida |
 
 `E400` copre le mancate corrispondenze di tipo su valori, permessi di
 riferimento e proprietà dei chiamabili, così come gli errori di metodo mancante e

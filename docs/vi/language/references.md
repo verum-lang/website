@@ -4,7 +4,7 @@ title: "Tham chiếu"
 description: "Tài liệu Verum: Tham chiếu."
 locale: "vi"
 canonicalId: "language/references"
-canonicalSha256: "bc4548f1ae7e579c"
+canonicalSha256: "d57b8298e1cfa7d0"
 slug: "/vi/docs/language/references"
 ---
 
@@ -492,7 +492,7 @@ tạm thời không thể được lưu ở một nơi sống lâu hơn vùng l�
 ### Phép mượn tạm thời và vòng đời câu lệnh {#temporary-borrows-and-statement-lifetime}
 
 Một phép mượn đối với giá trị tạm thời là hợp lệ khi được tiêu thụ trong
-cùng một câu lệnh (ví dụ, truyền trực tiếp `TextBuf.empty().as_bytes()`
+cùng một câu lệnh (ví dụ, truyền trực tiếp `Text.from("hello").as_bytes()`
 hoặc `&['a', 'e', 'i']` vào một lời gọi). Giữ phép mượn sống vượt quá
 câu lệnh đã tạo ra chủ sở hữu tạm thời của nó bị từ chối với lỗi `E312`;
 hãy gắn chủ sở hữu vào một biến có tên trước khi phép mượn cần trải dài
@@ -500,7 +500,7 @@ qua các câu lệnh sau:
 
 ```verum
 // Hợp lệ: phép mượn tạm thời được tiêu thụ trong cùng một câu lệnh.
-let len = TextBuf.empty().as_bytes().len();
+let len = Text.from("hello").as_bytes().len();
 
 // Hợp lệ: chủ sở hữu có tên sống lâu hơn lát cắt được mượn.
 let vowels: [Char; 3] = ['a', 'e', 'i'];

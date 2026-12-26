@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Katman 5 (alan). Saf Verum FIPS 203 ML-KEM, FIPS 204 ML-DSA ve FIPS 205 SLH-DSA gerçekleştirimleri; core-tests/security/pq/* altındaki uyumluluk paketleri uyumluluk envanterinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "bc6a1f13b2a46fa5"
+canonicalSha256: "c0a65740df13a926"
 slug: "/tr/docs/stdlib/security/pq"
 ---
 
@@ -328,7 +328,8 @@ public fn ml_dsa_verify_with_context(
 ### Hızlı örnek {#quick-example}
 
 ```verum
-mount core.security.pq.ml_dsa.{MlDsaVariant, PqError, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
+mount core.security.pq.PqError;
+mount core.security.pq.ml_dsa.{MlDsaVariant, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
 
 fn example() -> Result<(), PqError> {
     let v = MlDsaVariant.MlDsa65;

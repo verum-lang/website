@@ -4,7 +4,7 @@ title: "仪表盘"
 description: "包含图表、异步订阅流和分割窗格的实时指标仪表盘。"
 locale: "zh"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "5430bf4f6feda99b"
+canonicalSha256: "e41ee33eda06ccc6"
 slug: "/zh/docs/stdlib/term/examples/dashboard"
 status: unverified
 status_detail: "使用 core.term 布局、组件与订阅的分步示例；Layer 5 和 Layer 6 一致性测试套件在 INVENTORY.md 中仍处于未验证状态。"
@@ -25,7 +25,7 @@ mount core.base.memory.Heap;
 mount core.io.IoResult;
 mount core.time.Duration;
 mount core.term.*;
-mount core.term.app.{none, quit, sub_batch};
+mount core.term.app.{sub_batch};
 // 为 `interval` 起别名，以区别于 `core.async` 中的单参数 `interval`。
 mount core.term.app.subscription.{interval as sub_interval};
 mount core.term.widget.canvas.{Canvas, CanvasMode, LineSeries, Shape};
@@ -168,7 +168,7 @@ fn render_net(f: &mut Frame, area: Rect, history: &List<Sample>) {
     let mut max_y = 1.0;
     let mut i = 0;
     for s in history {
-        pts.push((i.to_f64(), s.net_kb));
+        pts.push((i as Float, s.net_kb));
         if s.net_kb > max_y { max_y = s.net_kb; }
         i = i + 1;
     }
@@ -176,7 +176,7 @@ fn render_net(f: &mut Frame, area: Rect, history: &List<Sample>) {
     let series = Heap.new(LineSeries.new(pts, Color.Yellow)) as Heap<dyn Shape>;
     let canvas = Canvas.new()
         .block(Block.new().title(" Network KB/s ").borders(Borders.ALL))
-        .x_bounds(0.0, history.len().max(1).to_f64())
+        .x_bounds(0.0, (history.len().max(1)) as Float)
         .y_bounds(0.0, max_y)
         .mode(CanvasMode.Braille)
         .paint(series);

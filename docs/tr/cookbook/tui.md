@@ -3,7 +3,7 @@ title: Elm döngüsüyle basit bir TUI
 description: "Model / update / view — core.term ile etkileşimli bir sayaç."
 locale: "tr"
 canonicalId: "cookbook/tui"
-canonicalSha256: "855502c851096642"
+canonicalSha256: "ee5b38232b3242d4"
 slug: "/tr/docs/cookbook/tui"
 ---
 
@@ -18,7 +18,6 @@ döndürür, **`view(&self, frame)`** ise modeli bir `Frame` içine işler.
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 

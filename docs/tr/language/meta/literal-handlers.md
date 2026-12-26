@@ -4,7 +4,7 @@ title: Değişmez İşleyicileri
 description: "Etiketli değişmezler (`sql#\"...\"`, `rx#\"...\"`, `json#\"...\"`, `sh#\"...\"`), `LiteralRegistry` ayrıştırıcıları, etiketli ara yerleştirme (`${expr}`), `@tagged_literal` ve `@interpolation_handler`."
 locale: "tr"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "b7e3db2704d6987b"
+canonicalSha256: "8c5b767a37035cc0"
 slug: "/tr/docs/language/meta/literal-handlers"
 ---
 
@@ -187,13 +187,21 @@ bir `meta fn` üzerinde `@interpolation_handler("name")` destekler:
 mount core.meta.token.TokenStream;
 mount core.meta.contexts.{AstAccess, CompileDiag, MetaExpr};
 
+public type SqlQuery is {
+    template: Text,
+    params:   List<Text>,
+};
+
 @interpolation_handler("sql")
 @safe
 public meta fn sql_interpolate(template: &Text, args: &[MetaExpr]) -> TokenStream
     using [AstAccess, CompileDiag]
 {
     quote {
-        SqlQuery.with_params(${lift(template.clone())}, List.from_slice($args))
+        SqlQuery {
+            template: ${lift(template.clone())},
+            params: List.from_slice($args),
+        }
     }
 }
 ```

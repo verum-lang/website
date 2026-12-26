@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Рівень 5 (доменний). Реалізації NIST FIPS 203 ML-KEM, FIPS 204 ML-DSA та FIPS 205 SLH-DSA на чистому Verum; набори тестів відповідності в core-tests/security/pq/* залишаються неперевіреними в інвентарі відповідності."
 locale: "uk"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "bc6a1f13b2a46fa5"
+canonicalSha256: "c0a65740df13a926"
 slug: "/uk/docs/stdlib/security/pq"
 ---
 
@@ -331,7 +331,8 @@ public fn ml_dsa_verify_with_context(
 ### Швидкий приклад {#quick-example}
 
 ```verum
-mount core.security.pq.ml_dsa.{MlDsaVariant, PqError, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
+mount core.security.pq.PqError;
+mount core.security.pq.ml_dsa.{MlDsaVariant, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
 
 fn example() -> Result<(), PqError> {
     let v = MlDsaVariant.MlDsa65;

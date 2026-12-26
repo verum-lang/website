@@ -3,7 +3,7 @@ title: "Tanılama Kodları"
 description: "Karşılaşmanız en olası tanılama kodları, anlamları ve genellikle neyin bunlara yol açtığı."
 locale: "tr"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "839e4065b619d9e3"
+canonicalSha256: "df3695f49576e98c"
 slug: "/tr/docs/reference/diagnostics"
 ---
 
@@ -247,6 +247,7 @@ ifadesini verir, çünkü karşılaşacağınız genellikle ikinci anlamdır:
 | `E425` | özelleştirme (specialization) örtüşmesi |
 | `E426` | yüksek dereceli (higher-kinded) sınır karşılanmadı |
 | `E429` | her zaman eşleşmesi gereken bir konumda çürütülebilir (refutable) örüntü |
+| `E434` | bu çalışma zamanında açıkça kullanılamayan işlem veya geçersiz `@stub_runtime` bildirimi |
 
 `E400`; değer, referans izni ve çağrılabilir özellik tür uyuşmazlıklarının yanı
 sıra yöntem tür denetimi sırasında eksik yöntem ve çözümlenmemiş alıcı

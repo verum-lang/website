@@ -4,7 +4,7 @@ title: Contatore
 description: "L'«hello world» di TEA: un contatore interattivo con incremento."
 locale: "it"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "ce52bacf023a2073"
+canonicalSha256: "28334293aae88b82"
 slug: "/it/docs/stdlib/term/examples/counter"
 status: unverified
 status_detail: "Esempio guidato con core.term.app e core.term.widget; le suite di conformità Layer 5 e Layer 6 rimangono non verificate in INVENTORY.md."
@@ -15,7 +15,6 @@ status_detail: "Esempio guidato con core.term.app e core.term.widget; le suite d
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 

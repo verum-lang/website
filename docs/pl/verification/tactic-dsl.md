@@ -4,7 +4,7 @@ title: "DSL taktyk"
 description: "Dokumentacja Verum: DSL taktyk."
 locale: "pl"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "aee81c500cf093cf"
+canonicalSha256: "03cf54a6c2ba4de7"
 slug: "/pl/docs/verification/tactic-dsl"
 ---
 
@@ -203,6 +203,15 @@ tactic oracle_checked(goal: TacticProp, confidence: Float = 0.9) {
     }
 }
 ```
+
+:::warning{title="`@llm_oracle` nie jest zarejestrowaną metafunkcją"}
+`@llm_oracle` nie jest zarejestrowane w `verum_ast::meta_fn::REGISTRY`. W zwykłej
+pozycji wyrażenia wywołanie nieznanego `@name(...)` jest odrzucane z błędem
+`error<E0410>: unknown meta-function`. Wewnątrz ciała `tactic` kod jest
+parsowany bez sprawdzania metafunkcji w pozycji wyrażenia; traktuj powyższy blok
+jako zamierzoną postać taktyki wyroczni, a nie wykonywalną wyrocznię czasu
+wykonania.
+:::
 
 ### 2.4 Kompozycja i kombinatory {#2-4-composition-and-combinators}
 

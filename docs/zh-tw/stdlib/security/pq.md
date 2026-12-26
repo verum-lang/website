@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5（領域層）。純 Verum 實作的 FIPS 203 ML-KEM、FIPS 204 ML-DSA 與 FIPS 205 SLH-DSA；core-tests/security/pq/* 底下的一致性測試套件在一致性清單中仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "bc6a1f13b2a46fa5"
+canonicalSha256: "c0a65740df13a926"
 slug: "/zh-tw/docs/stdlib/security/pq"
 ---
 
@@ -294,7 +294,8 @@ public fn ml_dsa_verify_with_context(
 ### 快速範例 {#quick-example}
 
 ```verum
-mount core.security.pq.ml_dsa.{MlDsaVariant, PqError, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
+mount core.security.pq.PqError;
+mount core.security.pq.ml_dsa.{MlDsaVariant, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
 
 fn example() -> Result<(), PqError> {
     let v = MlDsaVariant.MlDsa65;

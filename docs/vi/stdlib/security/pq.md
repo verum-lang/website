@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (miền ứng dụng). Các triển khai bằng Verum thuần túy cho FIPS 203 ML-KEM, FIPS 204 ML-DSA và FIPS 205 SLH-DSA; các bộ kiểm thử tuân thủ dưới core-tests/security/pq/* vẫn ở trạng thái chưa xác minh trong bảng kiểm kê tuân thủ."
 locale: "vi"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "bc6a1f13b2a46fa5"
+canonicalSha256: "c0a65740df13a926"
 slug: "/vi/docs/stdlib/security/pq"
 ---
 
@@ -330,7 +330,8 @@ Lưu ý `ml_dsa_verify` trả về `Result<Bool, PqError>`:
 ### Ví dụ nhanh {#quick-example}
 
 ```verum
-mount core.security.pq.ml_dsa.{MlDsaVariant, PqError, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
+mount core.security.pq.PqError;
+mount core.security.pq.ml_dsa.{MlDsaVariant, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
 
 fn example() -> Result<(), PqError> {
     let v = MlDsaVariant.MlDsa65;

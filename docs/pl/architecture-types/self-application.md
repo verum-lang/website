@@ -5,7 +5,7 @@ description: "ATS-V typuje sam siebie. Każdy prymityw architektonicznego system
 slug: "/pl/docs/architecture-types/self-application"
 locale: "pl"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "5a5f1591e3582329"
+canonicalSha256: "1ab3c5b13602273d"
 ---
 
 # Autoaplikacja — ATS-V opatrzony adnotacjami ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -42,7 +42,7 @@ faktyczna deklaracja `@arch_module(...)` oraz instrukcje `mount` w
 )
 module core.architecture.types;
 
-mount core.prelude.{Maybe, List, Text};
+// Maybe, List i Text są dostarczane przez niejawne preludium.
 mount core.io.{File};
 
 public type Capability is

@@ -4,7 +4,7 @@ title: "프로토콜"
 description: "작은 Serialize/Deserialize 프레임워크를 직접 구현하며 Verum의 인터페이스 시스템을 익힙니다."
 locale: "ko"
 canonicalId: "tutorials/protocols"
-canonicalSha256: "abe8dec29a051d62"
+canonicalSha256: "177e7103f36e52d0"
 slug: "/ko/docs/tutorials/protocols"
 ---
 
@@ -187,10 +187,10 @@ type ApiUser is {
 // 내장 @derive(Serialize)에 의해 확장됨:
 implement StdSerialize for ApiUser {
     fn serialize<S: Serializer>(&self, serializer: &mut S) -> Result<S.Ok, S.Error> {
-        let mut state = serializer.serialize_struct("ApiUser", 3)?;
-        state.serialize_field("id", &self.id)?;
-        state.serialize_field("name", &self.name)?;
-        state.serialize_field("admin", &self.admin)?;
+        let mut state = serializer.serialize_record(&"ApiUser", 3)?;
+        state.serialize_field(&"id", &self.id)?;
+        state.serialize_field(&"name", &self.name)?;
+        state.serialize_field(&"admin", &self.admin)?;
         state.end()
     }
 }

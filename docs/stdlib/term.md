@@ -336,7 +336,6 @@ public type Model is protocol {
 ```verum
 mount core.io.{IoResult};
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 type Msg is Increment | Decrement | Quit;

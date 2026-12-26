@@ -4,7 +4,7 @@ title: "전술 DSL"
 description: "Verum 문서: 전술 DSL."
 locale: "ko"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "aee81c500cf093cf"
+canonicalSha256: "03cf54a6c2ba4de7"
 slug: "/ko/docs/verification/tactic-dsl"
 ---
 
@@ -165,6 +165,14 @@ tactic oracle_checked(goal: TacticProp, confidence: Float = 0.9) {
     }
 }
 ```
+
+:::warning{title="`@llm_oracle`은 등록된 메타 함수가 아닙니다"}
+`@llm_oracle`은 `verum_ast::meta_fn::REGISTRY`에 등록되어 있지 않습니다. 일반
+표현식 위치에서 알 수 없는 `@name(...)`을 호출하면
+`error<E0410>: unknown meta-function`으로 거부됩니다. `tactic` 본문 내부는
+표현식 위치 메타 함수 검사 없이 파싱되므로, 위 코드 블록은 실행 가능한 런타임
+오라클이 아니라 오라클 전술의 의도된 형태를 보여 주는 예시로 읽어야 합니다.
+:::
 
 ### 2.4 합성과 콤비네이터 {#2-4-composition-and-combinators}
 

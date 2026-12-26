@@ -4,7 +4,7 @@ title: Обробники літералів
 description: Теговані літерали (`sql#"..."`, `rx#"..."`, `json#"..."`, `sh#"..."`), парсери `LiteralRegistry`, тегована інтерполяція (`${expr}`), `@tagged_literal` та `@interpolation_handler`.
 locale: "uk"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "b7e3db2704d6987b"
+canonicalSha256: "8c5b767a37035cc0"
 slug: "/uk/docs/language/meta/literal-handlers"
 ---
 
@@ -179,13 +179,21 @@ public meta fn parse_semver(content: Text) -> SemVer
 mount core.meta.token.TokenStream;
 mount core.meta.contexts.{AstAccess, CompileDiag, MetaExpr};
 
+public type SqlQuery is {
+    template: Text,
+    params:   List<Text>,
+};
+
 @interpolation_handler("sql")
 @safe
 public meta fn sql_interpolate(template: &Text, args: &[MetaExpr]) -> TokenStream
     using [AstAccess, CompileDiag]
 {
     quote {
-        SqlQuery.with_params(${lift(template.clone())}, List.from_slice($args))
+        SqlQuery {
+            template: ${lift(template.clone())},
+            params: List.from_slice($args),
+        }
     }
 }
 ```

@@ -3,7 +3,7 @@ title: "진단 코드"
 description: "가장 자주 마주치게 되는 진단 코드의 의미와 주요 원인입니다."
 locale: "ko"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "839e4065b619d9e3"
+canonicalSha256: "df3695f49576e98c"
 slug: "/ko/docs/reference/diagnostics"
 ---
 
@@ -233,6 +233,7 @@ mount core.collections.list.{NoSuchSymbol};  // error<E401>: cannot find `NoSuch
 | `E425` | 특수화(specialization) 중첩 |
 | `E426` | 고계(higher-kinded) 바운드가 충족되지 않음 |
 | `E429` | 항상 매칭되어야 하는 위치에 반박 가능한(refutable) 패턴이 사용됨 |
+| `E434` | 이 런타임에서 명시적으로 사용할 수 없는 연산이거나 유효하지 않은 `@stub_runtime` 선언 |
 
 `E400`은 값, 참조 권한, 호출 가능 객체 속성(callable-property) 타입 불일치뿐만 아니라
 메서드 타입 검사 중 발생하는 메서드 누락 및 수신자(receiver) 미해석 오류도 다룹니다.

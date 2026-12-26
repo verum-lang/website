@@ -3,7 +3,7 @@ title: Kode diagnostik
 description: Kode diagnostik yang paling sering Anda temui, artinya, dan penyebab umumnya.
 locale: "id"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "839e4065b619d9e3"
+canonicalSha256: "df3695f49576e98c"
 slug: "/id/docs/reference/diagnostics"
 ---
 
@@ -241,6 +241,7 @@ registri sendiri, karena arti kedua biasanya adalah arti yang akan Anda temui:
 | `E425` | tumpang tindih spesialisasi |
 | `E426` | batasan higher-kinded tidak terpenuhi |
 | `E429` | pola refutable pada posisi yang harus selalu cocok |
+| `E434` | operasi secara eksplisit tidak tersedia di runtime ini atau deklarasi `@stub_runtime` tidak valid |
 
 `E400` mencakup ketidakcocokan tipe nilai, izin referensi, dan properti yang dapat dipanggil, serta galat metode yang hilang dan penerima yang belum terselesaikan selama pemeriksaan tipe metode.
 

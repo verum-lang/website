@@ -4,7 +4,7 @@ title: 策略 DSL
 description: "Verum 文档：策略 DSL。"
 locale: "zh"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "aee81c500cf093cf"
+canonicalSha256: "03cf54a6c2ba4de7"
 slug: "/zh/docs/verification/tactic-dsl"
 ---
 
@@ -165,6 +165,10 @@ tactic oracle_checked(goal: TacticProp, confidence: Float = 0.9) {
     }
 }
 ```
+
+:::warning{title="`@llm_oracle` 并非已注册的元函数"}
+`@llm_oracle` 未在 `verum_ast::meta_fn::REGISTRY` 中注册。在普通表达式位置调用未知的 `@name(...)` 会被拒绝，并报错 `error<E0410>: unknown meta-function`。而在 `tactic` 块体内部，块体解析时不执行表达式位置的元函数检查；请将上述代码块视为神谕策略的预期形态，而非可执行的运行时神谕。
+:::
 
 ### 2.4 组合与组合子 {#2-4-composition-and-combinators}
 

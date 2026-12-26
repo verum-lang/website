@@ -3,7 +3,7 @@ title: TUI sederhana dengan loop Elm
 description: "Model / update / view — penghitung interaktif dengan core.term."
 locale: "id"
 canonicalId: "cookbook/tui"
-canonicalSha256: "855502c851096642"
+canonicalSha256: "ee5b38232b3242d4"
 slug: "/id/docs/cookbook/tui"
 ---
 
@@ -18,7 +18,6 @@ menyimpan keadaan, **`update(&mut self, msg)`** memperbarui keadaan dan mengemba
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 

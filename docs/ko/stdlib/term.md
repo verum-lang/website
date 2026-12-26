@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터에서 core-tests/term/raw/escape와 core-tests/term/layout/constraint는 partial 커버리지를, core-tests/term/style/color는 regression-only 커버리지를 보유하며, 나머지 이벤트, 렌더링, 위젯 및 앱 스위트는 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/term"
-canonicalSha256: "2050f8fa6399f78c"
+canonicalSha256: "44534a798baa89b0"
 slug: "/ko/docs/stdlib/term"
 ---
 
@@ -354,7 +354,6 @@ public type Model is protocol {
 ```verum
 mount core.io.{IoResult};
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 type Msg is Increment | Decrement | Quit;

@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ環境において core-tests/term/raw/escape および core-tests/term/layout/constraint は partial カバレッジを、core-tests/term/style/color は regression-only カバレッジを持ちます。残りのイベント、レンダリング、ウィジェット、およびアプリスイートは unverified です。"
 locale: "ja"
 canonicalId: "stdlib/term"
-canonicalSha256: "2050f8fa6399f78c"
+canonicalSha256: "44534a798baa89b0"
 slug: "/ja/docs/stdlib/term"
 ---
 
@@ -340,7 +340,6 @@ public type Model is protocol {
 ```verum
 mount core.io.{IoResult};
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 type Msg is Increment | Decrement | Quit;

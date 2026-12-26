@@ -4,7 +4,7 @@ title: カウンタ
 description: "TEA の「Hello World」— 対話型のインクリメントカウンタ。"
 locale: "ja"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "ce52bacf023a2073"
+canonicalSha256: "28334293aae88b82"
 slug: "/ja/docs/stdlib/term/examples/counter"
 status: unverified
 status_detail: "core.term.app と core.term.widget を使用したウォークスルー例です。INVENTORY.md では Layer 5 および Layer 6 適合性スイートが未検証のままとなっています。"
@@ -15,7 +15,6 @@ status_detail: "core.term.app と core.term.widget を使用したウォーク�
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 

@@ -5,7 +5,7 @@ description: V-LLSI-Kernel-Bootstrap – direkte Systemaufrufe, I/O-Engine, Plat
 status: partial
 locale: "de"
 canonicalId: "stdlib/sys"
-canonicalSha256: "6c9bbe4880d46e3e"
+canonicalSha256: "b91fd7f11e72c761"
 slug: "/de/docs/stdlib/sys"
 ---
 
@@ -1120,7 +1120,8 @@ Das codegen-seitige Einfügen der Berechtigungsprüfung (mit Caching pro `(scope
 
 ```verum
 mount core.sys.linux;
-mount core.sys.linux.syscall.{syscall_raw, read, write, close, mmap, munmap, getpid, gettid, exit, exit_group, futex_wait, futex_wake, Timespec};
+mount core.sys.linux.syscall.{syscall_raw, read, write, close, mmap, munmap, getpid, gettid, exit, exit_group, Timespec};
+mount core.sys.linux.thread.{futex_wait, futex_wake};
 
 // Direkter Sechs-Argumente-Syscall (x86_64 `syscall` / aarch64 `svc #0`)
 public unsafe fn syscall_raw(num: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int) -> Int
@@ -1136,9 +1137,9 @@ public fn munmap(addr: &unsafe Byte, len: Int) -> Result<(), OSError>
 public fn getpid() -> Int           public fn gettid() -> Int
 public fn exit(code: Int) -> !      public fn exit_group(code: Int) -> !
 
-// Synchronisation & Zeit
-public fn futex_wait(uaddr: &Int32, expected: Int32, timeout: Maybe<&Timespec>) -> Result<(), OSError>
-public fn futex_wake(uaddr: &Int32, n: Int) -> Result<Int, OSError>
+// Synchronisation & Zeit (kanonische Futex-API in core.sys.linux.thread)
+public fn futex_wait(addr: &Int, expected: Int, timeout_ns: Maybe<UInt64>) -> Result<(), OSError>
+public fn futex_wake(addr: &Int, count: Int) -> Result<Int, OSError>
 
 // I/O-Treiber (core.sys.linux.io)
 // IoUringDriver, EpollDriver

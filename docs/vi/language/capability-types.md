@@ -4,7 +4,7 @@ title: Kiểu quyền năng
 description: "Thu hẹp quyền năng an toàn kiểu với `T with [Read, Write, ...]`."
 locale: "vi"
 canonicalId: "language/capability-types"
-canonicalSha256: "2579012bed96def0"
+canonicalSha256: "d483fb716adbfc75"
 slug: "/vi/docs/language/capability-types"
 ---
 
@@ -176,8 +176,13 @@ về `Result` mang kiểu quyền năng đã được thu hẹp:
 type CapabilityError is
     | MissingPermission(Text);
 
+type RawHandle is {
+    can_read:  Bool,
+    can_write: Bool,
+};
+
 fn from_ffi(raw: RawHandle) -> Result<Database with [Read, Write], CapabilityError> {
-    if !raw.has_read() || !raw.has_write() {
+    if !raw.can_read || !raw.can_write {
         return Result.Err(CapabilityError.MissingPermission("Read, Write"));
     }
     Result.Ok(Database.from_raw(raw))

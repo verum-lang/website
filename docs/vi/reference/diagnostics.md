@@ -3,7 +3,7 @@ title: "Mã chẩn đoán"
 description: "Các mã chẩn đoán bạn có nhiều khả năng gặp nhất, ý nghĩa của chúng và nguyên nhân thường gặp."
 locale: "vi"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "839e4065b619d9e3"
+canonicalSha256: "df3695f49576e98c"
 slug: "/vi/docs/reference/diagnostics"
 ---
 
@@ -200,6 +200,7 @@ Bốn mã trong nhóm này mang nhiều hơn một ý nghĩa. Bảng dưới đ�
 | `E425` | chồng lấn chuyên biệt hóa |
 | `E426` | ràng buộc bậc cao hơn (higher-kinded) không được thỏa mãn |
 | `E429` | một mẫu có thể thất bại (refutable) nằm ở vị trí bắt buộc phải luôn khớp |
+| `E434` | thao tác không khả dụng một cách tường minh trong runtime này hoặc khai báo `@stub_runtime` không hợp lệ |
 
 `E400` bao gồm các lỗi không khớp kiểu giá trị, quyền tham chiếu và thuộc tính của đối tượng có thể gọi, cũng như các lỗi thiếu phương thức và không phân giải được đối tượng nhận (receiver) trong quá trình kiểm tra kiểu phương thức.
 

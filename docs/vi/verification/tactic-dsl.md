@@ -4,7 +4,7 @@ title: "DSL chiến thuật"
 description: "Tài liệu Verum: DSL chiến thuật."
 locale: "vi"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "aee81c500cf093cf"
+canonicalSha256: "03cf54a6c2ba4de7"
 slug: "/vi/docs/verification/tactic-dsl"
 ---
 
@@ -199,6 +199,15 @@ tactic oracle_checked(goal: TacticProp, confidence: Float = 0.9) {
     }
 }
 ```
+
+:::warning{title="`@llm_oracle` không phải là một meta-function đã đăng ký"}
+`@llm_oracle` không được đăng ký trong `verum_ast::meta_fn::REGISTRY`. Ở vị trí
+biểu thức thông thường, việc gọi một `@name(...)` không xác định sẽ bị từ chối với
+`error<E0410>: unknown meta-function`. Bên trong thân một `tactic`, phần thân được
+phân tích cú pháp mà không kiểm tra meta-function ở vị trí biểu thức; hãy đọc khối
+mã trên như cấu trúc dự kiến của một chiến thuật oracle hơn là một oracle thực thi
+được lúc chạy.
+:::
 
 ### 2.4 Kết hợp và bộ tổ hợp {#2-4-composition-and-combinators}
 

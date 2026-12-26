@@ -4,7 +4,7 @@ title: Genel bakış
 description: "Verum TUI çerçevesi — ham terminalden uygulama çalışma zamanına kadar yedi katman."
 locale: "tr"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "f3ee2f41cc538da9"
+canonicalSha256: "2620ea13b314ab1e"
 slug: "/tr/docs/stdlib/term/overview"
 status: partial
 status_detail: "core-tests/term/raw/escape ve core-tests/term/layout/constraint yorumlayıcı altında kısmi kapsama, core-tests/term/style/color ise yalnızca regresyon kapsamına sahiptir; kalan TUI alt modülleri doğrulanmamıştır."
@@ -48,7 +48,6 @@ flowchart TB
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is {
     counter: Int,

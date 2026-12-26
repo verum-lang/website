@@ -4,7 +4,7 @@ title: "Taktik DSL"
 description: "Verum belgeleri: Taktik DSL."
 locale: "tr"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "aee81c500cf093cf"
+canonicalSha256: "03cf54a6c2ba4de7"
 slug: "/tr/docs/verification/tactic-dsl"
 ---
 
@@ -204,6 +204,15 @@ tactic oracle_checked(goal: TacticProp, confidence: Float = 0.9) {
     }
 }
 ```
+
+:::warning{title="`@llm_oracle` kayıtlı bir meta-işlev değildir"}
+`@llm_oracle`, `verum_ast::meta_fn::REGISTRY` içinde kayıtlı değildir.
+Olağan ifade konumunda bilinmeyen bir `@name(...)` çağrısı
+`error<E0410>: unknown meta-function` hatasıyla reddedilir. Bir `tactic`
+gövdesinin içinde gövde, ifade konumu meta-işlev denetimi olmadan ayrıştırılır;
+yukarıdaki bloğu çalıştırılabilir bir çalışma zamanı kâhini yerine bir
+kâhin taktiğinin amaçlanan biçimi olarak okuyun.
+:::
 
 ### 2.4 Bileşim ve birleştiriciler {#2-4-composition-and-combinators}
 

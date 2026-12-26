@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (domain). Implementazioni in Verum puro di FIPS 203 ML-KEM, FIPS 204 ML-DSA e FIPS 205 SLH-DSA; le suite di conformità sotto core-tests/security/pq/* restano non verificate nell'inventario di conformità."
 locale: "it"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "bc6a1f13b2a46fa5"
+canonicalSha256: "c0a65740df13a926"
 slug: "/it/docs/stdlib/security/pq"
 ---
 
@@ -330,7 +330,8 @@ Si noti che `ml_dsa_verify` restituisce `Result<Bool, PqError>`:
 ### Esempio rapido {#quick-example}
 
 ```verum
-mount core.security.pq.ml_dsa.{MlDsaVariant, PqError, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
+mount core.security.pq.PqError;
+mount core.security.pq.ml_dsa.{MlDsaVariant, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
 
 fn example() -> Result<(), PqError> {
     let v = MlDsaVariant.MlDsa65;

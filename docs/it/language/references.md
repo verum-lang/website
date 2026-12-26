@@ -4,7 +4,7 @@ title: Riferimenti
 description: "Documentazione di Verum: Riferimenti."
 locale: "it"
 canonicalId: "language/references"
-canonicalSha256: "bc4548f1ae7e579c"
+canonicalSha256: "d57b8298e1cfa7d0"
 slug: "/it/docs/language/references"
 ---
 
@@ -495,7 +495,7 @@ in un luogo che sopravviva a quello spazio.
 
 Un prestito di un valore temporaneo è valido quando viene consumato
 all'interno della stessa istruzione (per esempio, passando direttamente in
-una chiamata `TextBuf.empty().as_bytes()` oppure `&['a', 'e', 'i']`).
+una chiamata `Text.from("hello").as_bytes()` oppure `&['a', 'e', 'i']`).
 Mantenere vivo un prestito oltre l'istruzione che ha creato il suo
 proprietario temporaneo viene rifiutato con `E312`; associa prima il
 proprietario a una variabile con nome quando il prestito deve estendersi
@@ -503,7 +503,7 @@ alle istruzioni successive:
 
 ```verum
 // Valido: il prestito temporaneo è consumato nella stessa istruzione.
-let len = TextBuf.empty().as_bytes().len();
+let len = Text.from("hello").as_bytes().len();
 
 // Valido: il proprietario con nome sopravvive alla slice presa in prestito.
 let vowels: [Char; 3] = ['a', 'e', 'i'];

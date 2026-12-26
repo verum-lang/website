@@ -4,7 +4,7 @@ title: Gestionnaires de littéraux
 description: "Littéraux étiquetés (`sql#\"...\"`, `rx#\"...\"`, `json#\"...\"`, `sh#\"...\"`), analyseurs `LiteralRegistry`, interpolation étiquetée (`${expr}`), `@tagged_literal` et `@interpolation_handler`."
 locale: "fr"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "b7e3db2704d6987b"
+canonicalSha256: "8c5b767a37035cc0"
 slug: "/fr/docs/language/meta/literal-handlers"
 ---
 
@@ -186,13 +186,21 @@ en charge `@interpolation_handler("name")` sur une `meta fn` à deux paramètres
 mount core.meta.token.TokenStream;
 mount core.meta.contexts.{AstAccess, CompileDiag, MetaExpr};
 
+public type SqlQuery is {
+    template: Text,
+    params:   List<Text>,
+};
+
 @interpolation_handler("sql")
 @safe
 public meta fn sql_interpolate(template: &Text, args: &[MetaExpr]) -> TokenStream
     using [AstAccess, CompileDiag]
 {
     quote {
-        SqlQuery.with_params(${lift(template.clone())}, List.from_slice($args))
+        SqlQuery {
+            template: ${lift(template.clone())},
+            params: List.from_slice($args),
+        }
     }
 }
 ```

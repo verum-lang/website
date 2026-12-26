@@ -4,7 +4,7 @@ title: Contador
 description: "O 'olá, mundo' da TEA — um contador incremental interativo."
 locale: "pt-br"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "ce52bacf023a2073"
+canonicalSha256: "28334293aae88b82"
 slug: "/pt-br/docs/stdlib/term/examples/counter"
 status: unverified
 status_detail: "Exemplo guiado usando core.term.app e core.term.widget; as suítes de conformidade da Camada 5 e da Camada 6 permanecem não verificadas em INVENTORY.md."
@@ -15,7 +15,6 @@ status_detail: "Exemplo guiado usando core.term.app e core.term.widget; as suít
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 

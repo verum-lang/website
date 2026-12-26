@@ -4,7 +4,7 @@ title: タクティク DSL
 description: "Verum ドキュメント: タクティク DSL。"
 locale: "ja"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "aee81c500cf093cf"
+canonicalSha256: "03cf54a6c2ba4de7"
 slug: "/ja/docs/verification/tactic-dsl"
 ---
 
@@ -165,6 +165,10 @@ tactic oracle_checked(goal: TacticProp, confidence: Float = 0.9) {
     }
 }
 ```
+
+:::warning{title="`@llm_oracle` は登録済みのメタ関数ではありません"}
+`@llm_oracle` は `verum_ast::meta_fn::REGISTRY` に登録されていません。通常の式の位置では、未知の `@name(...)` の呼び出しは `error<E0410>: unknown meta-function` で拒否されます。`tactic` 本体の内部では、式位置のメタ関数チェックなしで本体がパースされます。上記のブロックは実行可能なランタイムオラクルではなく、オラクルタクティクの意図された構文形状を示す例として読んでください。
+:::
 
 ### 2.4 合成とコンビネータ {#2-4-composition-and-combinators}
 

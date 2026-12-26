@@ -4,7 +4,7 @@ title: Протоколи
 description: Створіть невеликий фреймворк Serialize/Deserialize й опануйте систему інтерфейсів Verum на практиці.
 locale: "uk"
 canonicalId: "tutorials/protocols"
-canonicalSha256: "abe8dec29a051d62"
+canonicalSha256: "177e7103f36e52d0"
 slug: "/uk/docs/tutorials/protocols"
 ---
 
@@ -181,10 +181,10 @@ type ApiUser is {
 // Розгорнуто вбудованим @derive(Serialize):
 implement StdSerialize for ApiUser {
     fn serialize<S: Serializer>(&self, serializer: &mut S) -> Result<S.Ok, S.Error> {
-        let mut state = serializer.serialize_struct("ApiUser", 3)?;
-        state.serialize_field("id", &self.id)?;
-        state.serialize_field("name", &self.name)?;
-        state.serialize_field("admin", &self.admin)?;
+        let mut state = serializer.serialize_record(&"ApiUser", 3)?;
+        state.serialize_field(&"id", &self.id)?;
+        state.serialize_field(&"name", &self.name)?;
+        state.serialize_field(&"admin", &self.admin)?;
         state.end()
     }
 }

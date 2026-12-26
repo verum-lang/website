@@ -5,7 +5,7 @@ description: "ATS-V는 자기 자신의 타입을 검사합니다. 아키텍처 
 slug: "/ko/docs/architecture-types/self-application"
 locale: "ko"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "5a5f1591e3582329"
+canonicalSha256: "1ab3c5b13602273d"
 ---
 
 # 자기 적용 — ATS-V로 주석된 ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -28,7 +28,7 @@ ATS-V의 기본 요소는 `core.architecture.types`에 위치합니다. `core/ar
 )
 module core.architecture.types;
 
-mount core.prelude.{Maybe, List, Text};
+// Maybe, List, Text는 암묵적 프렐류드(implicit prelude)에서 제공됩니다.
 mount core.io.{File};
 
 public type Capability is

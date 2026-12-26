@@ -4,7 +4,7 @@ title: "計數器"
 description: "TEA 的「hello world」— 一個互動式遞增計數器。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "ce52bacf023a2073"
+canonicalSha256: "28334293aae88b82"
 slug: "/zh-tw/docs/stdlib/term/examples/counter"
 status: unverified
 status_detail: "使用 core.term.app 與 core.term.widget 的步驟教學範例；Layer 5 與 Layer 6 一致性測試套件於 INVENTORY.md 中仍未驗證。"
@@ -15,7 +15,6 @@ status_detail: "使用 core.term.app 與 core.term.widget 的步驟教學範例�
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 

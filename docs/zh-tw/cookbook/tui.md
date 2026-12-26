@@ -3,7 +3,7 @@ title: 使用 Elm 迴圈建立簡易 TUI
 description: "Model / update / view — 使用 core.term 打造互動式計數器。"
 locale: "zh-tw"
 canonicalId: "cookbook/tui"
-canonicalSha256: "855502c851096642"
+canonicalSha256: "ee5b38232b3242d4"
 slug: "/zh-tw/docs/cookbook/tui"
 ---
 
@@ -16,7 +16,6 @@ Verum 的 `core.term` 模組遵循 Elm 架構：由 **Model** 保存狀態，**`
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 

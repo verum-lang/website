@@ -5,7 +5,7 @@ description: "ATS-V は自分自身を型付けします。アーキテクチャ
 slug: "/ja/docs/architecture-types/self-application"
 locale: "ja"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "5a5f1591e3582329"
+canonicalSha256: "1ab3c5b13602273d"
 ---
 
 # 自己適用 — ATS-V による ATS-V 自身のアノテーション {#self-application-ats-v-annotated-by-ats-v}
@@ -28,7 +28,7 @@ ATS-V のプリミティブは `core.architecture.types` に置かれていま�
 )
 module core.architecture.types;
 
-mount core.prelude.{Maybe, List, Text};
+// Maybe、List、および Text は暗黙のプレリュードから提供されます。
 mount core.io.{File};
 
 public type Capability is

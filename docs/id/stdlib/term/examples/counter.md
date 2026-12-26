@@ -4,7 +4,7 @@ title: Penghitung
 description: "\"Hello world\" dari TEA — penghitung interaktif yang bertambah."
 locale: "id"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "ce52bacf023a2073"
+canonicalSha256: "28334293aae88b82"
 slug: "/id/docs/stdlib/term/examples/counter"
 status: unverified
 status_detail: "Contoh langkah demi langkah yang menggunakan core.term.app dan core.term.widget; suite konformans Layer 5 dan Layer 6 masih belum terverifikasi di INVENTORY.md."
@@ -15,7 +15,6 @@ status_detail: "Contoh langkah demi langkah yang menggunakan core.term.app dan c
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 

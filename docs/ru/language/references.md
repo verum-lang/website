@@ -4,7 +4,7 @@ title: Ссылки
 description: "Документация Verum: Ссылки."
 locale: "ru"
 canonicalId: "language/references"
-canonicalSha256: "bc4548f1ae7e579c"
+canonicalSha256: "d57b8298e1cfa7d0"
 slug: "/ru/docs/language/references"
 ---
 
@@ -485,7 +485,7 @@ fn update_after_iteration() -> Int {
 ### Временные заимствования и время жизни оператора {#temporary-borrows-and-statement-lifetime}
 
 Заимствование временного значения допустимо, если оно потребляется в пределах
-того же оператора (например, передача `TextBuf.empty().as_bytes()` или
+того же оператора (например, передача `Text.from("hello").as_bytes()` или
 `&['a', 'e', 'i']` непосредственно в вызов). Удержание заимствования после
 завершения оператора, создавшего временного владельца, отклоняется ошибкой
 `E312`; если заимствование должно пережить оператор, сначала привяжите
@@ -493,7 +493,7 @@ fn update_after_iteration() -> Int {
 
 ```verum
 // Допустимо: временное заимствование потребляется в том же операторе.
-let len = TextBuf.empty().as_bytes().len();
+let len = Text.from("hello").as_bytes().len();
 
 // Допустимо: именованный владелец переживает заимствованный срез.
 let vowels: [Char; 3] = ['a', 'e', 'i'];

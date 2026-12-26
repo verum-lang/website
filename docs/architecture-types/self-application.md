@@ -36,7 +36,7 @@ ATS-V's primitives live in `core.architecture.types`. Its actual
 )
 module core.architecture.types;
 
-mount core.prelude.{Maybe, List, Text};
+// Maybe, List, and Text are provided by the implicit prelude.
 mount core.io.{File};
 
 public type Capability is

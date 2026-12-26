@@ -237,6 +237,7 @@ own wording, because the second meaning is usually the one you will meet:
 | `E425` | specialization overlap |
 | `E426` | higher-kinded bound not satisfied |
 | `E429` | a refutable pattern in a position that must always match |
+| `E434` | operation explicitly unavailable in this runtime or invalid `@stub_runtime` declaration |
 
 `E400` covers value, reference-permission, and callable-property type mismatches, as well as missing-method and unresolved-receiver errors during method type checking.
 

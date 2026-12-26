@@ -3,7 +3,7 @@ title: "診斷碼"
 description: "最常遇到的編譯器診斷碼、其含義以及常見成因。"
 locale: "zh-tw"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "839e4065b619d9e3"
+canonicalSha256: "df3695f49576e98c"
 slug: "/zh-tw/docs/reference/diagnostics"
 ---
 
@@ -199,6 +199,7 @@ mount core.collections.list.{NoSuchSymbol};  // error<E401>: cannot find `NoSuch
 | `E425` | 特化重疊 |
 | `E426` | 未滿足高階種類界限（higher-kinded bound） |
 | `E429` | 在必須永遠匹配的位置出現可反駁模式（refutable pattern） |
+| `E434` | 此執行期明確不支援該操作，或無效的 `@stub_runtime` 宣告 |
 
 `E400` 涵蓋值、參考權限與可呼叫屬性（callable-property）的型別不符，以及方法型別檢查期間的遺漏方法與未解析接收者（receiver）錯誤。
 

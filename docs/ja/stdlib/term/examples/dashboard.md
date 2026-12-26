@@ -4,7 +4,7 @@ title: ダッシュボード
 description: チャート、非同期サブスクリプションストリーム、分割ペインを備えたライブメトリクスダッシュボード。
 locale: "ja"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "5430bf4f6feda99b"
+canonicalSha256: "e41ee33eda06ccc6"
 slug: "/ja/docs/stdlib/term/examples/dashboard"
 status: unverified
 status_detail: "core.term のレイアウト、ウィジェット、サブスクリプションを使用したウォークスルー例です。INVENTORY.md では Layer 5 および Layer 6 適合性スイートが未検証のままとなっています。"
@@ -25,7 +25,7 @@ mount core.base.memory.Heap;
 mount core.io.IoResult;
 mount core.time.Duration;
 mount core.term.*;
-mount core.term.app.{none, quit, sub_batch};
+mount core.term.app.{sub_batch};
 // `core.async` の 1 引数 `interval` と区別するためエイリアスを付与します。
 mount core.term.app.subscription.{interval as sub_interval};
 mount core.term.widget.canvas.{Canvas, CanvasMode, LineSeries, Shape};
@@ -168,7 +168,7 @@ fn render_net(f: &mut Frame, area: Rect, history: &List<Sample>) {
     let mut max_y = 1.0;
     let mut i = 0;
     for s in history {
-        pts.push((i.to_f64(), s.net_kb));
+        pts.push((i as Float, s.net_kb));
         if s.net_kb > max_y { max_y = s.net_kb; }
         i = i + 1;
     }
@@ -176,7 +176,7 @@ fn render_net(f: &mut Frame, area: Rect, history: &List<Sample>) {
     let series = Heap.new(LineSeries.new(pts, Color.Yellow)) as Heap<dyn Shape>;
     let canvas = Canvas.new()
         .block(Block.new().title(" Network KB/s ").borders(Borders.ALL))
-        .x_bounds(0.0, history.len().max(1).to_f64())
+        .x_bounds(0.0, (history.len().max(1)) as Float)
         .y_bounds(0.0, max_y)
         .mode(CanvasMode.Braille)
         .paint(series);

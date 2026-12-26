@@ -5,7 +5,7 @@ description: "Arranque del núcleo V-LLSI: llamadas al sistema directas, motor d
 status: partial
 locale: "es"
 canonicalId: "stdlib/sys"
-canonicalSha256: "6c9bbe4880d46e3e"
+canonicalSha256: "b91fd7f11e72c761"
 slug: "/es/docs/stdlib/sys"
 ---
 
@@ -1318,7 +1318,8 @@ La inserción de comprobaciones de permisos en el lado de la generación de cód
 
 ```verum
 mount core.sys.linux;
-mount core.sys.linux.syscall.{syscall_raw, read, write, close, mmap, munmap, getpid, gettid, exit, exit_group, futex_wait, futex_wake, Timespec};
+mount core.sys.linux.syscall.{syscall_raw, read, write, close, mmap, munmap, getpid, gettid, exit, exit_group, Timespec};
+mount core.sys.linux.thread.{futex_wait, futex_wake};
 
 // Llamada al sistema directa de seis argumentos (x86_64 `syscall` / aarch64 `svc #0`)
 public unsafe fn syscall_raw(num: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int) -> Int
@@ -1334,9 +1335,9 @@ public fn munmap(addr: &unsafe Byte, len: Int) -> Result<(), OSError>
 public fn getpid() -> Int           public fn gettid() -> Int
 public fn exit(code: Int) -> !      public fn exit_group(code: Int) -> !
 
-// Sincronización y tiempo
-public fn futex_wait(uaddr: &Int32, expected: Int32, timeout: Maybe<&Timespec>) -> Result<(), OSError>
-public fn futex_wake(uaddr: &Int32, n: Int) -> Result<Int, OSError>
+// Sincronización y tiempo (API canónica de futex en core.sys.linux.thread)
+public fn futex_wait(addr: &Int, expected: Int, timeout_ns: Maybe<UInt64>) -> Result<(), OSError>
+public fn futex_wake(addr: &Int, count: Int) -> Result<Int, OSError>
 
 // Controladores de E/S (core.sys.linux.io)
 // IoUringDriver, EpollDriver

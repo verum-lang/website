@@ -5,7 +5,7 @@ description: "ATS-V 为自身定型。架构类型系统的每一个原语都声
 slug: "/zh/docs/architecture-types/self-application"
 locale: "zh"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "5a5f1591e3582329"
+canonicalSha256: "1ab3c5b13602273d"
 ---
 
 # 自应用——由 ATS-V 注解的 ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -28,7 +28,7 @@ ATS-V 的原语位于 `core.architecture.types`。其在 `core/architecture/type
 )
 module core.architecture.types;
 
-mount core.prelude.{Maybe, List, Text};
+// Maybe、List 和 Text 由隐式 prelude 提供。
 mount core.io.{File};
 
 public type Capability is

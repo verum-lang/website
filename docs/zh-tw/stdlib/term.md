@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/escape 與 core-tests/term/layout/constraint 在直譯器下具備 partial 涵蓋率，core-tests/term/style/color 具備 regression-only 涵蓋率；其餘事件、渲染、小工具與應用程式測試套件仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/term"
-canonicalSha256: "2050f8fa6399f78c"
+canonicalSha256: "44534a798baa89b0"
 slug: "/zh-tw/docs/stdlib/term"
 ---
 
@@ -340,7 +340,6 @@ public type Model is protocol {
 ```verum
 mount core.io.{IoResult};
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 type Msg is Increment | Decrement | Quit;

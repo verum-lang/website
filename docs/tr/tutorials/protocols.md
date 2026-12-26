@@ -4,7 +4,7 @@ title: Protokoller
 description: "Küçük bir Serialize/Deserialize çatısı oluşturun ve Verum'un arayüz sistemini uygulamalı olarak öğrenin."
 locale: "tr"
 canonicalId: "tutorials/protocols"
-canonicalSha256: "abe8dec29a051d62"
+canonicalSha256: "177e7103f36e52d0"
 slug: "/tr/docs/tutorials/protocols"
 ---
 
@@ -192,10 +192,10 @@ protokolünü hedefler — şunu üretir:
 // Yerleşik @derive(Serialize) tarafından genişletildi:
 implement StdSerialize for ApiUser {
     fn serialize<S: Serializer>(&self, serializer: &mut S) -> Result<S.Ok, S.Error> {
-        let mut state = serializer.serialize_struct("ApiUser", 3)?;
-        state.serialize_field("id", &self.id)?;
-        state.serialize_field("name", &self.name)?;
-        state.serialize_field("admin", &self.admin)?;
+        let mut state = serializer.serialize_record(&"ApiUser", 3)?;
+        state.serialize_field(&"id", &self.id)?;
+        state.serialize_field(&"name", &self.name)?;
+        state.serialize_field(&"admin", &self.admin)?;
         state.end()
     }
 }

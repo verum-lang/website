@@ -4,7 +4,7 @@ title: Bộ đếm
 description: "\"Hello world\" của TEA — một bộ đếm tăng giảm tương tác."
 locale: "vi"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "ce52bacf023a2073"
+canonicalSha256: "28334293aae88b82"
 slug: "/vi/docs/stdlib/term/examples/counter"
 status: unverified
 status_detail: "Ví dụ hướng dẫn từng bước sử dụng core.term.app và core.term.widget; các bộ kiểm thử tuân thủ Layer 5 và Layer 6 vẫn chưa được xác minh trong INVENTORY.md."
@@ -15,7 +15,6 @@ status_detail: "Ví dụ hướng dẫn từng bước sử dụng core.term.app
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 

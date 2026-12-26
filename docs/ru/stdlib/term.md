@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/escape и core-tests/term/layout/constraint имеют частичное покрытие, а core-tests/term/style/color — покрытие только регрессионными тестами в интерпретаторе; остальные наборы тестов для событий, рендеринга, виджетов и приложений остаются непроверенными."
 locale: "ru"
 canonicalId: "stdlib/term"
-canonicalSha256: "2050f8fa6399f78c"
+canonicalSha256: "44534a798baa89b0"
 slug: "/ru/docs/stdlib/term"
 ---
 
@@ -340,7 +340,6 @@ public type Model is protocol {
 ```verum
 mount core.io.{IoResult};
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 type Msg is Increment | Decrement | Quit;

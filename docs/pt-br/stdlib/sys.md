@@ -5,7 +5,7 @@ description: Inicialização do núcleo V-LLSI — syscalls diretas, motor de E/
 status: partial
 locale: "pt-br"
 canonicalId: "stdlib/sys"
-canonicalSha256: "6c9bbe4880d46e3e"
+canonicalSha256: "b91fd7f11e72c761"
 slug: "/pt-br/docs/stdlib/sys"
 ---
 
@@ -1329,7 +1329,8 @@ cache por `(scope, target)`) está inativa no rebaixamento.
 
 ```verum
 mount core.sys.linux;
-mount core.sys.linux.syscall.{syscall_raw, read, write, close, mmap, munmap, getpid, gettid, exit, exit_group, futex_wait, futex_wake, Timespec};
+mount core.sys.linux.syscall.{syscall_raw, read, write, close, mmap, munmap, getpid, gettid, exit, exit_group, Timespec};
+mount core.sys.linux.thread.{futex_wait, futex_wake};
 
 // Syscall direta de seis argumentos (x86_64 `syscall` / aarch64 `svc #0`)
 public unsafe fn syscall_raw(num: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int) -> Int
@@ -1345,9 +1346,9 @@ public fn munmap(addr: &unsafe Byte, len: Int) -> Result<(), OSError>
 public fn getpid() -> Int           public fn gettid() -> Int
 public fn exit(code: Int) -> !      public fn exit_group(code: Int) -> !
 
-// Sincronização e tempo
-public fn futex_wait(uaddr: &Int32, expected: Int32, timeout: Maybe<&Timespec>) -> Result<(), OSError>
-public fn futex_wake(uaddr: &Int32, n: Int) -> Result<Int, OSError>
+// Sincronização e tempo (API canônica de futex em core.sys.linux.thread)
+public fn futex_wait(addr: &Int, expected: Int, timeout_ns: Maybe<UInt64>) -> Result<(), OSError>
+public fn futex_wake(addr: &Int, count: Int) -> Result<Int, OSError>
 
 // Drivers de E/S (core.sys.linux.io)
 // IoUringDriver, EpollDriver

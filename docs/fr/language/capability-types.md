@@ -4,7 +4,7 @@ title: Types de capacités
 description: Atténuation de capacités sûre par les types avec `T with [Read, Write, ...]`.
 locale: "fr"
 canonicalId: "language/capability-types"
-canonicalSha256: "2579012bed96def0"
+canonicalSha256: "d483fb716adbfc75"
 slug: "/fr/docs/language/capability-types"
 ---
 
@@ -207,8 +207,13 @@ permissions et renvoie un `Result` portant le type de capacité restreint :
 type CapabilityError is
     | MissingPermission(Text);
 
+type RawHandle is {
+    can_read:  Bool,
+    can_write: Bool,
+};
+
 fn from_ffi(raw: RawHandle) -> Result<Database with [Read, Write], CapabilityError> {
-    if !raw.has_read() || !raw.has_write() {
+    if !raw.can_read || !raw.can_write {
         return Result.Err(CapabilityError.MissingPermission("Read, Write"));
     }
     Result.Ok(Database.from_raw(raw))

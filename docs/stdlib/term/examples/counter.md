@@ -11,7 +11,6 @@ status_detail: "Walkthrough example using core.term.app and core.term.widget; La
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 

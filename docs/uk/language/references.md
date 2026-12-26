@@ -4,7 +4,7 @@ title: Посилання
 description: "Документація Verum: Посилання."
 locale: "uk"
 canonicalId: "language/references"
-canonicalSha256: "bc4548f1ae7e579c"
+canonicalSha256: "d57b8298e1cfa7d0"
 slug: "/uk/docs/language/references"
 ---
 
@@ -497,7 +497,7 @@ fn update_after_iteration() -> Int {
 ### Тимчасові запозичення і час життя інструкції {#temporary-borrows-and-statement-lifetime}
 
 Запозичення тимчасового значення є допустимим, якщо воно споживається в межах
-тієї самої інструкції (наприклад, передавання `TextBuf.empty().as_bytes()` або
+тієї самої інструкції (наприклад, передавання `Text.from("hello").as_bytes()` або
 `&['a', 'e', 'i']` безпосередньо у виклик). Утримання запозичення після
 інструкції, що створила тимчасового власника, відхиляється з `E312`; якщо
 запозичення має використовуватися в наступних інструкціях, спершу прив'яжіть
@@ -505,7 +505,7 @@ fn update_after_iteration() -> Int {
 
 ```verum
 // Допустимо: тимчасове запозичення споживається в межах тієї самої інструкції.
-let len = TextBuf.empty().as_bytes().len();
+let len = Text.from("hello").as_bytes().len();
 
 // Допустимо: іменований власник переживає запозичений зріз.
 let vowels: [Char; 3] = ['a', 'e', 'i'];

@@ -4,7 +4,7 @@ title: 协议
 description: "构建一个小型 Serialize/Deserialize 框架，动手学习 Verum 的接口系统。"
 locale: "zh"
 canonicalId: "tutorials/protocols"
-canonicalSha256: "abe8dec29a051d62"
+canonicalSha256: "177e7103f36e52d0"
 slug: "/zh/docs/tutorials/protocols"
 ---
 
@@ -177,10 +177,10 @@ type ApiUser is {
 // 由内置 @derive(Serialize) 展开：
 implement StdSerialize for ApiUser {
     fn serialize<S: Serializer>(&self, serializer: &mut S) -> Result<S.Ok, S.Error> {
-        let mut state = serializer.serialize_struct("ApiUser", 3)?;
-        state.serialize_field("id", &self.id)?;
-        state.serialize_field("name", &self.name)?;
-        state.serialize_field("admin", &self.admin)?;
+        let mut state = serializer.serialize_record(&"ApiUser", 3)?;
+        state.serialize_field(&"id", &self.id)?;
+        state.serialize_field(&"name", &self.name)?;
+        state.serialize_field(&"admin", &self.admin)?;
         state.end()
     }
 }

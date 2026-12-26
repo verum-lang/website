@@ -579,7 +579,7 @@ upaya-terbaik, pemecahan kendala-lunak berbobot).
 |-------|--------:|--------|
 | `max_size` | `2 000` | Batas entri. |
 | `max_size_bytes` | `500 MB` | Batas memori. |
-| `ttl` | `30 hari` | Kedaluwarsa hasil. |
+| `ttl` | `30days` | Kedaluwarsa hasil. |
 | `statistics_driven` | `true` | Ketika `false`, cache semuanya. Ketika `true`, gerbangi penyisipan berdasarkan statistik solver. |
 | `min_decisions_to_cache` | `1 000` | ≥ sekian keputusan SMT → cache. |
 | `min_conflicts_to_cache` | `100` | ≥ sekian konflik → cache. |

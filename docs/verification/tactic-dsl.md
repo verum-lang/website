@@ -198,6 +198,15 @@ tactic oracle_checked(goal: TacticProp, confidence: Float = 0.9) {
 }
 ```
 
+:::warning{title="`@llm_oracle` is not a registered meta-function"}
+`@llm_oracle` is not registered in `verum_ast::meta_fn::REGISTRY`. In ordinary
+expression position, calling an unknown `@name(...)` is refused with
+`error<E0410>: unknown meta-function`. Inside a `tactic` body, the body is
+parsed without expression-position meta-function checking; read the block above
+as the intended shape of an oracle tactic rather than an executable runtime
+oracle.
+:::
+
 ### 2.4 Composition and combinators
 
 Tactics compose with the block and list combinators defined by

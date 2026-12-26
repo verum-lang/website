@@ -4,7 +4,7 @@ title: Счётчик
 description: "«Hello world» архитектуры TEA — интерактивный счётчик с инкрементом."
 locale: "ru"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "ce52bacf023a2073"
+canonicalSha256: "28334293aae88b82"
 slug: "/ru/docs/stdlib/term/examples/counter"
 status: unverified
 status_detail: "Пошаговый пример с использованием core.term.app и core.term.widget; наборы тестов соответствия Layer 5 и Layer 6 остаются непроверенными в INVENTORY.md."
@@ -15,7 +15,6 @@ status_detail: "Пошаговый пример с использованием 
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 

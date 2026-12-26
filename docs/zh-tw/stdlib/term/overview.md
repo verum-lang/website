@@ -4,7 +4,7 @@ title: 概觀
 description: Verum TUI 框架——從原始終端機到應用程式執行期的七層架構。
 locale: "zh-tw"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "f3ee2f41cc538da9"
+canonicalSha256: "2620ea13b314ab1e"
 slug: "/zh-tw/docs/stdlib/term/overview"
 status: partial
 status_detail: "在直譯器下，core-tests/term/raw/escape 與 core-tests/term/layout/constraint 具部分涵蓋率，core-tests/term/style/color 僅具迴歸測試涵蓋率；其餘 TUI 子模組尚未驗證。"
@@ -46,7 +46,6 @@ flowchart TB
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is {
     counter: Int,

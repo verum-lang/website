@@ -4,7 +4,7 @@ title: Zähler
 description: "Das „Hello World“ von TEA — ein interaktiver hochzählender Zähler."
 locale: "de"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "ce52bacf023a2073"
+canonicalSha256: "28334293aae88b82"
 slug: "/de/docs/stdlib/term/examples/counter"
 status: unverified
 status_detail: "Praxisbeispiel mit core.term.app und core.term.widget; die Konformitätssuiten für Layer 5 und Layer 6 sind in INVENTORY.md weiterhin unverifiziert."
@@ -15,7 +15,6 @@ status_detail: "Praxisbeispiel mit core.term.app und core.term.widget; die Konfo
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 

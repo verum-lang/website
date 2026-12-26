@@ -4,7 +4,7 @@ title: 참조
 description: "Verum 문서: 참조."
 locale: "ko"
 canonicalId: "language/references"
-canonicalSha256: "bc4548f1ae7e579c"
+canonicalSha256: "d57b8298e1cfa7d0"
 slug: "/ko/docs/language/references"
 ---
 
@@ -279,11 +279,11 @@ fn update_after_iteration() -> Int {
 
 ### 임시 차용과 문장 수명 {#temporary-borrows-and-statement-lifetime}
 
-임시 값에 대한 차용은 같은 문장 안에서 소비될 때 유효합니다(예: `TextBuf.empty().as_bytes()` 또는 `&['a', 'e', 'i']`를 호출에 직접 전달하는 경우). 임시 소유자를 만든 문장을 넘어 차용을 계속 살려 두면 `E312`로 거부됩니다. 차용이 이후 문장까지 이어져야 한다면 먼저 소유자를 이름 있는 변수에 바인딩하십시오:
+임시 값에 대한 차용은 같은 문장 안에서 소비될 때 유효합니다(예: `Text.from("hello").as_bytes()` 또는 `&['a', 'e', 'i']`를 호출에 직접 전달하는 경우). 임시 소유자를 만든 문장을 넘어 차용을 계속 살려 두면 `E312`로 거부됩니다. 차용이 이후 문장까지 이어져야 한다면 먼저 소유자를 이름 있는 변수에 바인딩하십시오:
 
 ```verum
 // 유효함: 임시 차용이 같은 문장 안에서 소비됨.
-let len = TextBuf.empty().as_bytes().len();
+let len = Text.from("hello").as_bytes().len();
 
 // 유효함: 이름 있는 소유자가 차용된 슬라이스보다 오래 삶.
 let vowels: [Char; 3] = ['a', 'e', 'i'];

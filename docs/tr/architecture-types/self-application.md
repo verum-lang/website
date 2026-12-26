@@ -5,7 +5,7 @@ description: "ATS-V kendi kendini türler. Mimari tür sisteminin her bir ilkeli
 slug: "/tr/docs/architecture-types/self-application"
 locale: "tr"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "5a5f1591e3582329"
+canonicalSha256: "1ab3c5b13602273d"
 ---
 
 # Öz-uygulama — ATS-V tarafından ek açıklanan ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -41,7 +41,7 @@ bildirimi ve `mount` ifadeleri şöyledir:
 )
 module core.architecture.types;
 
-mount core.prelude.{Maybe, List, Text};
+// Maybe, List ve Text örtük prelude tarafından sağlanır.
 mount core.io.{File};
 
 public type Capability is

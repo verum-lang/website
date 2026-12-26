@@ -3,7 +3,7 @@ title: Kody diagnostyczne
 description: "Kody diagnostyczne, na które najprawdopodobniej natrafisz, ich znaczenie oraz najczęstsze przyczyny."
 locale: "pl"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "839e4065b619d9e3"
+canonicalSha256: "df3695f49576e98c"
 slug: "/pl/docs/reference/diagnostics"
 ---
 
@@ -248,6 +248,7 @@ które natrafisz:
 | `E425` | nakładanie się specjalizacji |
 | `E426` | niespełnione ograniczenie wyższego rodzaju |
 | `E429` | wzorzec obalalny (refutable) w pozycji, która musi zawsze pasować |
+| `E434` | operacja jawnie niedostępna w tym środowisku uruchomieniowym lub nieprawidłowa deklaracja `@stub_runtime` |
 
 `E400` obejmuje niezgodności typów wartości, uprawnień referencji i własności
 wywoływalnych, a także błędy brakującej metody oraz nierozwiązanego odbiorcy

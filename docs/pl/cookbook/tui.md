@@ -3,7 +3,7 @@ title: Prosty interfejs TUI z pętlą Elm
 description: "Model / update / view — interaktywny licznik z core.term."
 locale: "pl"
 canonicalId: "cookbook/tui"
-canonicalSha256: "855502c851096642"
+canonicalSha256: "ee5b38232b3242d4"
 slug: "/pl/docs/cookbook/tui"
 ---
 
@@ -18,7 +18,6 @@ a **`view(&self, frame)`** renderuje model do struktury `Frame`.
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 

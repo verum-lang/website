@@ -4,7 +4,7 @@ title: Огляд
 description: TUI-фреймворк Verum — сім рівнів від сирого термінала до середовища виконання застосунку.
 locale: "uk"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "f3ee2f41cc538da9"
+canonicalSha256: "2620ea13b314ab1e"
 slug: "/uk/docs/stdlib/term/overview"
 status: partial
 status_detail: "core-tests/term/raw/escape та core-tests/term/layout/constraint мають часткове покриття, а core-tests/term/style/color має лише регресійне покриття під інтерпретатором; решта підмодулів TUI залишаються неперевіреними."
@@ -48,7 +48,6 @@ flowchart TB
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is {
     counter: Int,

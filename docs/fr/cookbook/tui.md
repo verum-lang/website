@@ -3,7 +3,7 @@ title: Une TUI simple avec la boucle Elm
 description: "Model / update / view — un compteur interactif avec core.term."
 locale: "fr"
 canonicalId: "cookbook/tui"
-canonicalSha256: "855502c851096642"
+canonicalSha256: "ee5b38232b3242d4"
 slug: "/fr/docs/cookbook/tui"
 ---
 
@@ -18,7 +18,6 @@ et **`view(&self, frame)`** dessine le modèle dans un `Frame`.
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 

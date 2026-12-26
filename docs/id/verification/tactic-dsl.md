@@ -4,7 +4,7 @@ title: "DSL Taktik"
 description: "Dokumentasi Verum: DSL Taktik."
 locale: "id"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "aee81c500cf093cf"
+canonicalSha256: "03cf54a6c2ba4de7"
 slug: "/id/docs/verification/tactic-dsl"
 ---
 
@@ -201,6 +201,15 @@ tactic oracle_checked(goal: TacticProp, confidence: Float = 0.9) {
     }
 }
 ```
+
+:::warning{title="`@llm_oracle` bukan meta-fungsi terdaftar"}
+`@llm_oracle` tidak terdaftar di `verum_ast::meta_fn::REGISTRY`. Pada posisi
+ekspresi biasa, pemanggilan `@name(...)` yang tidak dikenal ditolak dengan
+`error<E0410>: unknown meta-function`. Di dalam badan `tactic`, badan tersebut
+diurai tanpa pemeriksaan meta-fungsi posisi-ekspresi; baca blok di atas
+sebagai bentuk yang dimaksudkan dari sebuah taktik oracle, bukan sebagai oracle
+waktu jalan yang dapat dieksekusi.
+:::
 
 ### 2.4 Komposisi dan kombinator {#2-4-composition-and-combinators}
 

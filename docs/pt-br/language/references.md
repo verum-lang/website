@@ -4,7 +4,7 @@ title: Referências
 description: "Documentação do Verum: Referências."
 locale: "pt-br"
 canonicalId: "language/references"
-canonicalSha256: "bc4548f1ae7e579c"
+canonicalSha256: "d57b8298e1cfa7d0"
 slug: "/pt-br/docs/language/references"
 ---
 
@@ -433,14 +433,14 @@ não pode ser salva em um local que viva mais do que esse armazenamento.
 ### Empréstimos temporários e tempo de vida de instrução {#temporary-borrows-and-statement-lifetime}
 
 Um empréstimo de um valor temporário é válido quando consumido dentro da mesma instrução
-(por exemplo, passar `TextBuf.empty().as_bytes()` ou `&['a', 'e', 'i']`
+(por exemplo, passar `Text.from("hello").as_bytes()` ou `&['a', 'e', 'i']`
 diretamente para uma chamada). Manter um empréstimo vivo após a instrução que criou
 seu proprietário temporário é rejeitado com `E312`; vincule primeiro o proprietário a uma variável
 nomeada quando o empréstimo precisar abranger instruções posteriores:
 
 ```verum
 // Válido: empréstimo temporário é consumido dentro da mesma instrução.
-let len = TextBuf.empty().as_bytes().len();
+let len = Text.from("hello").as_bytes().len();
 
 // Válido: proprietário nomeado vive mais do que a fatia emprestada.
 let vowels: [Char; 3] = ['a', 'e', 'i'];

@@ -3,7 +3,7 @@ title: Códigos de diagnóstico
 description: Los códigos de diagnóstico que es más probable que encuentre, qué significan y qué suele causarlos.
 locale: "es"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "839e4065b619d9e3"
+canonicalSha256: "df3695f49576e98c"
 slug: "/es/docs/reference/diagnostics"
 ---
 
@@ -247,6 +247,7 @@ propia del registro, porque el segundo significado suele ser el que encontrará:
 | `E425` | solapamiento de especialización |
 | `E426` | cota de orden superior (*higher-kinded*) no satisfecha |
 | `E429` | un patrón refutable en una posición que debe coincidir siempre |
+| `E434` | operación explícitamente no disponible en este entorno de ejecución o declaración `@stub_runtime` inválida |
 
 `E400` cubre discordancias de tipos en valores, permisos de referencia y propiedades invocables, así como errores de método faltante y receptor sin resolver al comprobar llamadas a métodos.
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/escape ve core-tests/term/layout/constraint kısmi kapsama, core-tests/term/style/color ise yorumlayıcı altında regression-only kapsama sahiptir; kalan olay, işleme, bileşen ve uygulama paketleri doğrulanmamıştır."
 locale: "tr"
 canonicalId: "stdlib/term"
-canonicalSha256: "2050f8fa6399f78c"
+canonicalSha256: "44534a798baa89b0"
 slug: "/tr/docs/stdlib/term"
 ---
 
@@ -340,7 +340,6 @@ public type Model is protocol {
 ```verum
 mount core.io.{IoResult};
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 type Msg is Increment | Decrement | Quit;

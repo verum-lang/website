@@ -3,7 +3,7 @@ title: TUI đơn giản với vòng lặp Elm
 description: "Model / update / view — bộ đếm tương tác với core.term."
 locale: "vi"
 canonicalId: "cookbook/tui"
-canonicalSha256: "855502c851096642"
+canonicalSha256: "ee5b38232b3242d4"
 slug: "/vi/docs/cookbook/tui"
 ---
 
@@ -16,7 +16,6 @@ Mô-đun `core.term` của Verum tuân theo kiến trúc Elm: một **Model** l�
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 

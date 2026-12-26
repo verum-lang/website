@@ -3,7 +3,7 @@ title: Elm 루프를 이용한 간단한 TUI
 description: Model / update / view — core.term으로 만드는 대화형 카운터입니다.
 locale: "ko"
 canonicalId: "cookbook/tui"
-canonicalSha256: "855502c851096642"
+canonicalSha256: "ee5b38232b3242d4"
 slug: "/ko/docs/cookbook/tui"
 ---
 
@@ -18,7 +18,6 @@ Verum의 `core.term` 모듈은 Elm 아키텍처를 따릅니다. **Model**이 �
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 

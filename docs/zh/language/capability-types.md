@@ -4,7 +4,7 @@ title: 能力类型
 description: "使用 `T with [Read, Write, ...]` 实现类型安全的能力衰减。"
 locale: "zh"
 canonicalId: "language/capability-types"
-canonicalSha256: "2579012bed96def0"
+canonicalSha256: "d483fb716adbfc75"
 slug: "/zh/docs/language/capability-types"
 ---
 
@@ -172,8 +172,13 @@ type Mutation is protocol {
 type CapabilityError is
     | MissingPermission(Text);
 
+type RawHandle is {
+    can_read:  Bool,
+    can_write: Bool,
+};
+
 fn from_ffi(raw: RawHandle) -> Result<Database with [Read, Write], CapabilityError> {
-    if !raw.has_read() || !raw.has_write() {
+    if !raw.can_read || !raw.can_write {
         return Result.Err(CapabilityError.MissingPermission("Read, Write"));
     }
     Result.Ok(Database.from_raw(raw))

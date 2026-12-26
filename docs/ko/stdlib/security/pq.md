@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5(도메인). 순수 Verum 기반 FIPS 203 ML-KEM, FIPS 204 ML-DSA 및 FIPS 205 SLH-DSA 구현이며, core-tests/security/pq/* 아래의 적합성 스위트는 적합성 인벤토리에서 아직 검증되지 않았습니다."
 locale: "ko"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "bc6a1f13b2a46fa5"
+canonicalSha256: "c0a65740df13a926"
 slug: "/ko/docs/stdlib/security/pq"
 ---
 
@@ -294,7 +294,8 @@ public fn ml_dsa_verify_with_context(
 ### 빠른 예제 {#quick-example}
 
 ```verum
-mount core.security.pq.ml_dsa.{MlDsaVariant, PqError, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
+mount core.security.pq.PqError;
+mount core.security.pq.ml_dsa.{MlDsaVariant, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
 
 fn example() -> Result<(), PqError> {
     let v = MlDsaVariant.MlDsa65;

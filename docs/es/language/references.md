@@ -4,7 +4,7 @@ title: Referencias
 description: "Documentación de Verum: Referencias."
 locale: "es"
 canonicalId: "language/references"
-canonicalSha256: "bc4548f1ae7e579c"
+canonicalSha256: "d57b8298e1cfa7d0"
 slug: "/es/docs/language/references"
 ---
 
@@ -484,7 +484,7 @@ almacenamiento.
 ### Préstamos temporales y tiempo de vida de sentencia {#temporary-borrows-and-statement-lifetime}
 
 Un préstamo de un valor temporal es válido cuando se consume dentro de la misma
-sentencia (por ejemplo, pasar `TextBuf.empty().as_bytes()` o `&['a', 'e', 'i']`
+sentencia (por ejemplo, pasar `Text.from("hello").as_bytes()` o `&['a', 'e', 'i']`
 directamente a una llamada). Mantener un préstamo vivo más allá de la sentencia
 que creó a su propietario temporal se rechaza con `E312`; enlace primero el
 propietario a una variable con nombre cuando el préstamo deba abarcar sentencias
@@ -492,7 +492,7 @@ posteriores:
 
 ```verum
 // Válido: el préstamo temporal se consume dentro de la misma sentencia.
-let len = TextBuf.empty().as_bytes().len();
+let len = Text.from("hello").as_bytes().len();
 
 // Válido: el propietario con nombre sobrevive al slice prestado.
 let vowels: [Char; 3] = ['a', 'e', 'i'];

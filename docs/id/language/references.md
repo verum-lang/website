@@ -4,7 +4,7 @@ title: Referensi
 description: "Dokumentasi Verum: Referensi."
 locale: "id"
 canonicalId: "language/references"
-canonicalSha256: "bc4548f1ae7e579c"
+canonicalSha256: "d57b8298e1cfa7d0"
 slug: "/id/docs/language/references"
 ---
 
@@ -433,14 +433,14 @@ tidak dapat disimpan di tempat yang hidup lebih lama daripada penyimpanan itu.
 ### Peminjaman sementara dan masa hidup pernyataan {#temporary-borrows-and-statement-lifetime}
 
 Peminjaman nilai sementara sah apabila dikonsumsi dalam pernyataan yang sama
-(misalnya, meneruskan `TextBuf.empty().as_bytes()` atau `&['a', 'e', 'i']`
+(misalnya, meneruskan `Text.from("hello").as_bytes()` atau `&['a', 'e', 'i']`
 langsung ke dalam pemanggilan). Mempertahankan pinjaman tetap hidup melewati pernyataan yang membuat
 pemilik sementaranya ditolak dengan `E312`; ikat pemilik ke variabel bernama
 terlebih dahulu ketika pinjaman harus melintasi pernyataan berikutnya:
 
 ```verum
 // Sah: pinjaman sementara dikonsumsi dalam pernyataan yang sama.
-let len = TextBuf.empty().as_bytes().len();
+let len = Text.from("hello").as_bytes().len();
 
 // Sah: pemilik bernama hidup lebih lama daripada slice yang dipinjam.
 let vowels: [Char; 3] = ['a', 'e', 'i'];

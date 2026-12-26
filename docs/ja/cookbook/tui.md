@@ -3,7 +3,7 @@ title: "Elm ループによるシンプルな TUI"
 description: "Model / update / view — core.term で作る対話型カウンタ。"
 locale: "ja"
 canonicalId: "cookbook/tui"
-canonicalSha256: "855502c851096642"
+canonicalSha256: "ee5b38232b3242d4"
 slug: "/ja/docs/cookbook/tui"
 ---
 
@@ -16,7 +16,6 @@ Verum の `core.term` モジュールは Elm アーキテクチャに従って�
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 

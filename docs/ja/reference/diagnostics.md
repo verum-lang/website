@@ -3,7 +3,7 @@ title: 診断コード
 description: 遭遇する可能性が最も高い診断コード、その意味、および一般的な原因。
 locale: "ja"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "839e4065b619d9e3"
+canonicalSha256: "df3695f49576e98c"
 slug: "/ja/docs/reference/diagnostics"
 ---
 
@@ -198,6 +198,7 @@ mount core.collections.list.{NoSuchSymbol};  // error<E401>: cannot find `NoSuch
 | `E425` | 特殊化の重複 |
 | `E426` | 高階カインド境界が満たされていない |
 | `E429` | 常にマッチしなければならない位置における論駁可能（refutable）パターン |
+| `E434` | このランタイムで明示的に利用できない操作、または無効な `@stub_runtime` 宣言 |
 
 `E400` は、値・参照権限・呼び出し可能プロパティの型不一致に加え、メソッド呼び出しの型検査におけるメソッド欠落や未解決レシーバ型のエラーも扱います。
 

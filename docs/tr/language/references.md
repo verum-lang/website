@@ -4,7 +4,7 @@ title: Referanslar
 description: "Verum dokümantasyonu: Referanslar."
 locale: "tr"
 canonicalId: "language/references"
-canonicalSha256: "bc4548f1ae7e579c"
+canonicalSha256: "d57b8298e1cfa7d0"
 slug: "/tr/docs/language/references"
 ---
 
@@ -477,7 +477,7 @@ yerde saklanamaz.
 ### Geçici ödünç almalar ve deyim yaşam süresi {#temporary-borrows-and-statement-lifetime}
 
 Geçici bir değerin ödünç alınması, aynı deyim içinde tüketildiğinde
-geçerlidir (örneğin `TextBuf.empty().as_bytes()` veya `&['a', 'e', 'i']`
+geçerlidir (örneğin `Text.from("hello").as_bytes()` veya `&['a', 'e', 'i']`
 ifadelerini doğrudan bir çağrıya geçirmek). Bir ödüncü, geçici sahibini
 oluşturan deyimden daha uzun süre canlı tutmak `E312` ile reddedilir;
 ödüncün sonraki deyimlere yayılması gerektiğinde önce sahibini adlandırılmış
@@ -485,7 +485,7 @@ bir değişkene bağlayın:
 
 ```verum
 // Geçerli: geçici ödünç aynı deyim içinde tüketilir.
-let len = TextBuf.empty().as_bytes().len();
+let len = Text.from("hello").as_bytes().len();
 
 // Geçerli: adlandırılmış sahip ödünç alınan dilimden daha uzun yaşar.
 let vowels: [Char; 3] = ['a', 'e', 'i'];

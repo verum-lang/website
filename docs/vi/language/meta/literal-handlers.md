@@ -4,7 +4,7 @@ title: Trình xử lý literal
 description: 'Tagged literal (`sql#"..."`, `rx#"..."`, `json#"..."`, `sh#"..."`), bộ phân tích `LiteralRegistry`, nội suy có gắn thẻ (`${expr}`), `@tagged_literal` và `@interpolation_handler`.'
 locale: "vi"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "b7e3db2704d6987b"
+canonicalSha256: "8c5b767a37035cc0"
 slug: "/vi/docs/language/meta/literal-handlers"
 ---
 
@@ -183,13 +183,21 @@ markup tự động thoát ký tự), Pha 1 (`MetaRegistryPhase`) hỗ trợ
 mount core.meta.token.TokenStream;
 mount core.meta.contexts.{AstAccess, CompileDiag, MetaExpr};
 
+public type SqlQuery is {
+    template: Text,
+    params:   List<Text>,
+};
+
 @interpolation_handler("sql")
 @safe
 public meta fn sql_interpolate(template: &Text, args: &[MetaExpr]) -> TokenStream
     using [AstAccess, CompileDiag]
 {
     quote {
-        SqlQuery.with_params(${lift(template.clone())}, List.from_slice($args))
+        SqlQuery {
+            template: ${lift(template.clone())},
+            params: List.from_slice($args),
+        }
     }
 }
 ```

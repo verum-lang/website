@@ -3,7 +3,7 @@ title: Простий TUI із циклом Elm
 description: "Model / update / view — інтерактивний лічильник на core.term."
 locale: "uk"
 canonicalId: "cookbook/tui"
-canonicalSha256: "855502c851096642"
+canonicalSha256: "ee5b38232b3242d4"
 slug: "/uk/docs/cookbook/tui"
 ---
 
@@ -18,7 +18,6 @@ slug: "/uk/docs/cookbook/tui"
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 

@@ -202,8 +202,13 @@ boundary in a checked constructor that validates permissions and returns a
 type CapabilityError is
     | MissingPermission(Text);
 
+type RawHandle is {
+    can_read:  Bool,
+    can_write: Bool,
+};
+
 fn from_ffi(raw: RawHandle) -> Result<Database with [Read, Write], CapabilityError> {
-    if !raw.has_read() || !raw.has_write() {
+    if !raw.can_read || !raw.can_write {
         return Result.Err(CapabilityError.MissingPermission("Read, Write"));
     }
     Result.Ok(Database.from_raw(raw))

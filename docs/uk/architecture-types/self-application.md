@@ -5,7 +5,7 @@ description: "ATS-V типізує саму себе. Кожен приміти�
 slug: "/uk/docs/architecture-types/self-application"
 locale: "uk"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "5a5f1591e3582329"
+canonicalSha256: "1ab3c5b13602273d"
 ---
 
 # Самозастосування — ATS-V, анотована самою ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -39,7 +39,7 @@ ATS-V є **самозастосовною**. Кожен примітив арх�
 )
 module core.architecture.types;
 
-mount core.prelude.{Maybe, List, Text};
+// Maybe, List і Text надаються неявним прелюдом.
 mount core.io.{File};
 
 public type Capability is

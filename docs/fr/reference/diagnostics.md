@@ -3,7 +3,7 @@ title: Codes de diagnostic
 description: Les codes de diagnostic que vous êtes le plus susceptible de rencontrer, leur signification et leurs causes habituelles.
 locale: "fr"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "839e4065b619d9e3"
+canonicalSha256: "df3695f49576e98c"
 slug: "/fr/docs/reference/diagnostics"
 ---
 
@@ -239,6 +239,7 @@ propre au registre, car la deuxième signification est généralement celle que 
 | `E425` | chevauchement de spécialisation |
 | `E426` | borne d’ordre supérieur (*higher-kinded*) non satisfaite |
 | `E429` | un motif réfutable dans une position qui doit toujours correspondre |
+| `E434` | opération explicitement indisponible dans ce runtime ou déclaration `@stub_runtime` invalide |
 
 `E400` couvre les incompatibilités de types sur les valeurs, les permissions de référence et les propriétés appelables, ainsi que les erreurs de méthode manquante et de receveur non résolu lors du typage des appels de méthodes.
 

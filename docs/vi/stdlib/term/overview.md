@@ -4,7 +4,7 @@ title: Tổng quan
 description: "Khung làm việc TUI của Verum — bảy tầng từ terminal thô đến runtime ứng dụng."
 locale: "vi"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "f3ee2f41cc538da9"
+canonicalSha256: "2620ea13b314ab1e"
 slug: "/vi/docs/stdlib/term/overview"
 status: partial
 status_detail: "core-tests/term/raw/escape và core-tests/term/layout/constraint có độ bao phủ một phần và core-tests/term/style/color chỉ có độ bao phủ hồi quy dưới trình thông dịch; các mô-đun con TUI còn lại chưa được xác minh."
@@ -48,7 +48,6 @@ flowchart TB
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is {
     counter: Int,

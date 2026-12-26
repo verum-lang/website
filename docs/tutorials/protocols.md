@@ -188,10 +188,10 @@ generates:
 // Expanded by built-in @derive(Serialize):
 implement StdSerialize for ApiUser {
     fn serialize<S: Serializer>(&self, serializer: &mut S) -> Result<S.Ok, S.Error> {
-        let mut state = serializer.serialize_struct("ApiUser", 3)?;
-        state.serialize_field("id", &self.id)?;
-        state.serialize_field("name", &self.name)?;
-        state.serialize_field("admin", &self.admin)?;
+        let mut state = serializer.serialize_record(&"ApiUser", 3)?;
+        state.serialize_field(&"id", &self.id)?;
+        state.serialize_field(&"name", &self.name)?;
+        state.serialize_field(&"admin", &self.admin)?;
         state.end()
     }
 }

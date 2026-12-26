@@ -4,7 +4,7 @@ title: "Лічильник"
 description: "«Hello world» архітектури TEA — інтерактивний лічильник з інкрементом."
 locale: "uk"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "ce52bacf023a2073"
+canonicalSha256: "28334293aae88b82"
 slug: "/uk/docs/stdlib/term/examples/counter"
 status: unverified
 status_detail: "Покроковий приклад використання core.term.app та core.term.widget; набори тестів відповідності Layer 5 та Layer 6 залишаються неперевіреними в INVENTORY.md."
@@ -15,7 +15,6 @@ status_detail: "Покроковий приклад використання cor
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 

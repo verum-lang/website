@@ -3,7 +3,7 @@ title: Eine einfache TUI mit der Elm-Schleife
 description: "Model / Update / View — ein interaktiver Zähler mit core.term."
 locale: "de"
 canonicalId: "cookbook/tui"
-canonicalSha256: "855502c851096642"
+canonicalSha256: "ee5b38232b3242d4"
 slug: "/de/docs/cookbook/tui"
 ---
 
@@ -19,7 +19,6 @@ Zustand, **`update(&mut self, msg)`** aktualisiert den Zustand und gibt ein
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 

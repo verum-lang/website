@@ -5,7 +5,7 @@ description: "ATS-V tự định kiểu cho chính nó. Mọi thành phần nguy
 slug: "/vi/docs/architecture-types/self-application"
 locale: "vi"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "5a5f1591e3582329"
+canonicalSha256: "1ab3c5b13602273d"
 ---
 
 # Tự áp dụng — ATS-V được chú thích bởi chính ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -43,7 +43,7 @@ Khai báo `@arch_module(...)` và các lệnh `mount` thực tế của nó tron
 )
 module core.architecture.types;
 
-mount core.prelude.{Maybe, List, Text};
+// Maybe, List và Text được cung cấp bởi prelude ngầm định.
 mount core.io.{File};
 
 public type Capability is

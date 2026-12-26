@@ -4,7 +4,7 @@ title: Referencje
 description: "Dokumentacja języka Verum: Referencje."
 locale: "pl"
 canonicalId: "language/references"
-canonicalSha256: "bc4548f1ae7e579c"
+canonicalSha256: "d57b8298e1cfa7d0"
 slug: "/pl/docs/language/references"
 ---
 
@@ -496,7 +496,7 @@ miejscu, które żyje dłużej niż ta pamięć.
 
 Pożyczenie wartości tymczasowej jest poprawne, gdy zostanie skonsumowane
 w tej samej instrukcji (na przykład przekazanie
-`TextBuf.empty().as_bytes()` lub `&['a', 'e', 'i']` bezpośrednio do
+`Text.from("hello").as_bytes()` lub `&['a', 'e', 'i']` bezpośrednio do
 wywołania). Utrzymywanie pożyczenia przy życiu poza instrukcją, która
 utworzyła jego tymczasowego właściciela, jest odrzucane z błędem `E312`;
 najpierw zwiąż właściciela z nazwaną zmienną, gdy pożyczenie musi
@@ -504,7 +504,7 @@ obejmować późniejsze instrukcje:
 
 ```verum
 // Poprawne: tymczasowe pożyczenie jest konsumowane w tej samej instrukcji.
-let len = TextBuf.empty().as_bytes().len();
+let len = Text.from("hello").as_bytes().len();
 
 // Poprawne: nazwany właściciel żyje dłużej niż pożyczony wycinek.
 let vowels: [Char; 3] = ['a', 'e', 'i'];

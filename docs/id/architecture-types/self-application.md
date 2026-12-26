@@ -5,7 +5,7 @@ description: "ATS-V memberi tipe pada dirinya sendiri. Setiap primitif sistem ti
 slug: "/id/docs/architecture-types/self-application"
 locale: "id"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "5a5f1591e3582329"
+canonicalSha256: "1ab3c5b13602273d"
 ---
 
 # Aplikasi diri — ATS-V dianotasi oleh ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -40,7 +40,7 @@ Primitif-primitif ATS-V berada di `core.architecture.types`. Deklarasi
 )
 module core.architecture.types;
 
-mount core.prelude.{Maybe, List, Text};
+// Maybe, List, dan Text disediakan oleh prelude implisit.
 mount core.io.{File};
 
 public type Capability is

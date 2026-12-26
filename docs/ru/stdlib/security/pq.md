@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (доменный уровень). Реализации FIPS 203 ML-KEM, FIPS 204 ML-DSA и FIPS 205 SLH-DSA на чистом Verum; наборы тестов соответствия в core-tests/security/pq/* остаются непроверенными в реестре соответствия."
 locale: "ru"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "bc6a1f13b2a46fa5"
+canonicalSha256: "c0a65740df13a926"
 slug: "/ru/docs/stdlib/security/pq"
 ---
 
@@ -335,7 +335,8 @@ public fn ml_dsa_verify_with_context(
 ### Быстрый пример {#quick-example}
 
 ```verum
-mount core.security.pq.ml_dsa.{MlDsaVariant, PqError, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
+mount core.security.pq.PqError;
+mount core.security.pq.ml_dsa.{MlDsaVariant, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
 
 fn example() -> Result<(), PqError> {
     let v = MlDsaVariant.MlDsa65;

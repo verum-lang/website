@@ -3,7 +3,7 @@ title: Uma TUI simples com o ciclo Elm
 description: Model / update / view — um contador interativo com core.term.
 locale: "pt-br"
 canonicalId: "cookbook/tui"
-canonicalSha256: "855502c851096642"
+canonicalSha256: "ee5b38232b3242d4"
 slug: "/pt-br/docs/cookbook/tui"
 ---
 
@@ -18,7 +18,6 @@ mantém o estado, **`update(&mut self, msg)`** atualiza o estado e retorna um
 ```verum
 mount core.io.IoResult;
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 

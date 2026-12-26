@@ -3,7 +3,7 @@ title: Diagnosecodes
 description: Die Diagnosecodes, denen Sie am ehesten begegnen werden, was sie bedeuten und was sie normalerweise auslöst.
 locale: "de"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "839e4065b619d9e3"
+canonicalSha256: "df3695f49576e98c"
 slug: "/de/docs/reference/diagnostics"
 ---
 
@@ -246,6 +246,7 @@ gewöhnlich jene ist, der Sie begegnen werden:
 | `E425` | Überlappung von Spezialisierungen |
 | `E426` | Schranke höherer Art (Higher-Kinded Bound) nicht erfüllt |
 | `E429` | ein widerlegbares (refutables) Muster an einer Stelle, die immer passen muss |
+| `E434` | Operation in dieser Laufzeit explizit nicht verfügbar oder ungültige `@stub_runtime`-Deklaration |
 
 `E400` umfasst Typfehlanpassungen bei Werten, Referenzberechtigungen und Aufrufeigenschaften sowie fehlende Methoden und unaufgelöste Empfängertypen bei der Typprüfung von Methodenaufrufen.
 

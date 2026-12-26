@@ -4,7 +4,7 @@ title: 參考
 description: "Verum 文件：參考。"
 locale: "zh-tw"
 canonicalId: "language/references"
-canonicalSha256: "bc4548f1ae7e579c"
+canonicalSha256: "d57b8298e1cfa7d0"
 slug: "/zh-tw/docs/language/references"
 ---
 
@@ -280,11 +280,11 @@ fn update_after_iteration() -> Int {
 
 ### 暫時借用與陳述式生命週期 {#temporary-borrows-and-statement-lifetime}
 
-對暫時值的借用只要在同一陳述式內被消耗即屬有效（例如，將 `TextBuf.empty().as_bytes()` 或 `&['a', 'e', 'i']` 直接傳入呼叫）。若使借用存活超過建立其暫時擁有者的陳述式，將會以 `E312` 拒絕；當借用必須跨越多個後續陳述式時，請先將擁有者繫結至具名變數：
+對暫時值的借用只要在同一陳述式內被消耗即屬有效（例如，將 `Text.from("hello").as_bytes()` 或 `&['a', 'e', 'i']` 直接傳入呼叫）。若使借用存活超過建立其暫時擁有者的陳述式，將會以 `E312` 拒絕；當借用必須跨越多個後續陳述式時，請先將擁有者繫結至具名變數：
 
 ```verum
 // 有效：暫時借用在同一陳述式內被消耗。
-let len = TextBuf.empty().as_bytes().len();
+let len = Text.from("hello").as_bytes().len();
 
 // 有效：具名擁有者的生命週期長於借用切片。
 let vowels: [Char; 3] = ['a', 'e', 'i'];

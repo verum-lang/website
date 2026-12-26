@@ -3,7 +3,7 @@ title: 诊断代码
 description: 您最常遇到的诊断代码、它们的含义以及通常的触发原因。
 locale: "zh"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "839e4065b619d9e3"
+canonicalSha256: "df3695f49576e98c"
 slug: "/zh/docs/reference/diagnostics"
 ---
 
@@ -199,6 +199,7 @@ mount core.collections.list.{NoSuchSymbol};  // error<E401>: cannot find `NoSuch
 | `E425` | 特化重叠（specialization overlap） |
 | `E426` | 未满足高阶类型（higher-kinded）约束 |
 | `E429` | 在必须始终匹配的语法位置出现了可反驳模式（refutable pattern） |
+| `E434` | 操作在当前运行时中显式不可用，或存在无效的 `@stub_runtime` 声明 |
 
 `E400` 涵盖值、引用权限与可调用属性的类型不匹配，以及方法调用类型检查中的缺失方法和无法解析的接收者类型错误。
 

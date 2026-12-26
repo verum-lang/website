@@ -6,7 +6,7 @@ status: partial
 status_detail: "在解释器下，core-tests/term/raw/escape 与 core-tests/term/layout/constraint 具备部分覆盖，core-tests/term/style/color 仅具回归测试覆盖；其余事件、渲染、组件与应用测试套件处于未验证（unverified）状态。"
 locale: "zh"
 canonicalId: "stdlib/term"
-canonicalSha256: "2050f8fa6399f78c"
+canonicalSha256: "44534a798baa89b0"
 slug: "/zh/docs/stdlib/term"
 ---
 
@@ -340,7 +340,6 @@ public type Model is protocol {
 ```verum
 mount core.io.{IoResult};
 mount core.term.*;
-mount core.term.app.{none, quit};
 
 type Counter is { count: Int };
 type Msg is Increment | Decrement | Quit;

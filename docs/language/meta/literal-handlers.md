@@ -176,13 +176,21 @@ auto-escaped markup), Pass 1 (`MetaRegistryPhase`) supports
 mount core.meta.token.TokenStream;
 mount core.meta.contexts.{AstAccess, CompileDiag, MetaExpr};
 
+public type SqlQuery is {
+    template: Text,
+    params:   List<Text>,
+};
+
 @interpolation_handler("sql")
 @safe
 public meta fn sql_interpolate(template: &Text, args: &[MetaExpr]) -> TokenStream
     using [AstAccess, CompileDiag]
 {
     quote {
-        SqlQuery.with_params(${lift(template.clone())}, List.from_slice($args))
+        SqlQuery {
+            template: ${lift(template.clone())},
+            params: List.from_slice($args),
+        }
     }
 }
 ```

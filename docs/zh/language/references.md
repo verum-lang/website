@@ -4,7 +4,7 @@ title: 引用
 description: "Verum 文档：引用。"
 locale: "zh"
 canonicalId: "language/references"
-canonicalSha256: "bc4548f1ae7e579c"
+canonicalSha256: "d57b8298e1cfa7d0"
 slug: "/zh/docs/language/references"
 ---
 
@@ -399,13 +399,13 @@ fn update_after_iteration() -> Int {
 ### 临时借用与语句生命周期 {#temporary-borrows-and-statement-lifetime}
 
 对临时值的借用在当前语句内被消费时是合法的（例如将
-`TextBuf.empty().as_bytes()` 或 `&['a', 'e', 'i']` 直接传入函数调用）。
+`Text.from("hello").as_bytes()` 或 `&['a', 'e', 'i']` 直接传入函数调用）。
 若在创建该临时所有者的语句结束后仍保持借用，将被 `E312` 拒绝；当借用
 需要跨越后续语句时，请先将所有者绑定到具名变量：
 
 ```verum
 // 合法：临时借用在同一语句内被消费。
-let len = TextBuf.empty().as_bytes().len();
+let len = Text.from("hello").as_bytes().len();
 
 // 合法：具名所有者的生命周期长于被借用的切片。
 let vowels: [Char; 3] = ['a', 'e', 'i'];

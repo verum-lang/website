@@ -3,7 +3,7 @@ title: "Створення CLI-інструмента"
 description: "Аргументи, підкоманди з core.cli, файли конфігурації, ланцюжки помилок, коди виходу та спінери."
 locale: "uk"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "2859b6c173d15e6a"
+canonicalSha256: "5d97a5c8e582ce7a"
 slug: "/uk/docs/cookbook/cli-tool"
 ---
 
@@ -200,7 +200,29 @@ mount core.io.fs;
 mount core.io.path.Path;
 mount core.io.protocols.IoErrorKind;
 
-fn load_config() -> Result<Config, Error> {
+type AppConfig is {
+    color: Bool,
+    jobs:  Int,
+};
+
+implement AppConfig {
+    fn defaults() -> AppConfig {
+        AppConfig { color: true, jobs: 4 }
+    }
+}
+
+fn decode_app_config(table: &Map<Text, toml.TomlValue>) -> Result<AppConfig, Error> {
+    let mut cfg = AppConfig.defaults();
+    if let Maybe.Some(toml.TomlValue.TomlBool(b)) = table.get(&"color") {
+        cfg.color = *b;
+    }
+    if let Maybe.Some(toml.TomlValue.TomlInt(n)) = table.get(&"jobs") {
+        cfg.jobs = *n;
+    }
+    Result.Ok(cfg)
+}
+
+fn load_config() -> Result<AppConfig, Error> {
     let home = env.home_dir().unwrap_or(".");
     let path = env.var_opt(&"MYTOOL_CONFIG")
         .unwrap_or_else(|| f"{home}/.mytool/config.toml");
@@ -209,9 +231,9 @@ fn load_config() -> Result<Config, Error> {
         Result.Ok(text) => {
             let table = toml.parse_table(&text)
                 .map_err(|e| Error.new(f"invalid config at {path}: {e}"))?;
-            Config.from_toml(&table)
+            decode_app_config(&table)
         }
-        Result.Err(e) if e.kind() == IoErrorKind.NotFound => Result.Ok(Config.default()),
+        Result.Err(e) if e.kind() == IoErrorKind.NotFound => Result.Ok(AppConfig.defaults()),
         Result.Err(e) => Result.Err(Error.new(f"cannot read {path}: {e}")),
     }
 }

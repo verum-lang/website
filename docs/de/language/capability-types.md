@@ -4,7 +4,7 @@ title: Capability-Typen
 description: "Typsichere Capability-Abschwächung mit `T with [Read, Write, ...]`."
 locale: "de"
 canonicalId: "language/capability-types"
-canonicalSha256: "2579012bed96def0"
+canonicalSha256: "d483fb716adbfc75"
 slug: "/de/docs/language/capability-types"
 ---
 
@@ -176,8 +176,13 @@ validiert und ein `Result` mit dem verfeinerten Capability-Typ zurückgibt:
 type CapabilityError is
     | MissingPermission(Text);
 
+type RawHandle is {
+    can_read:  Bool,
+    can_write: Bool,
+};
+
 fn from_ffi(raw: RawHandle) -> Result<Database with [Read, Write], CapabilityError> {
-    if !raw.has_read() || !raw.has_write() {
+    if !raw.can_read || !raw.can_write {
         return Result.Err(CapabilityError.MissingPermission("Read, Write"));
     }
     Result.Ok(Database.from_raw(raw))
