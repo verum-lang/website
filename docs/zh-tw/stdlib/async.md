@@ -6,7 +6,7 @@ status: partial
 status_detail: "一致性涵蓋率依 API 與後端而異。部分非同步程式可編譯並在原生環境執行，但這並不代表每個執行器、期限、取消或資源清理路徑皆已達到同等支援。本頁所列的 LocalExecutor 呼叫順序一旦有任務需要驅動便會觸發 panic，且 block_on 亦會失敗；使用 spawn 並對控制代碼執行 await 則可正常運作——詳見 LocalExecutor 一節。"
 locale: "zh-tw"
 canonicalId: "stdlib/async"
-canonicalSha256: "b488a97077c5486e"
+canonicalSha256: "51bd78da6683f3bc"
 slug: "/zh-tw/docs/stdlib/async"
 ---
 
@@ -1101,17 +1101,18 @@ public type RawWakerVTable is {
     wake_by_ref: fn(&unsafe Byte),
     drop: fn(&unsafe Byte),
 };
-
-noop_waker() -> Waker
-noop_context() -> Context
-Context.from_waker(waker: &Waker) -> Context
-cx.waker() -> &Waker
-
-waker.wake()         // 消耗並將任務排入佇列
-waker.wake_by_ref()  // 不消耗即排入佇列
-waker.will_wake(&other) -> Bool
-waker.clone()
 ```
+
+| 操作 | 簽章／行為 |
+|---|---|
+| `noop_waker()` | `-> Waker` — 建立空操作（no-op）Waker |
+| `noop_context()` | `-> Context` — 建立由空操作 Waker 支撐的輪詢上下文 |
+| `Context.from_waker(waker: &Waker)` | `-> Context` — 包裝借用的 Waker 以進行輪詢 |
+| `cx.waker()` | `-> &Waker` — 從 `Context` 借用 Waker |
+| `waker.wake()` | 消耗 Waker 並將任務排入佇列 |
+| `waker.wake_by_ref()` | 不消耗 Waker 即將任務排入佇列 |
+| `waker.will_wake(&other)` | `-> Bool` — 回報兩個 Waker 是否指向同一個任務 |
+| `waker.clone()` | `-> Waker` — 複製通知控制代碼 |
 
 複本擁有其通知控制代碼，且其存活時間可長於原始 Waker 或輪詢上下文。實作原始回呼的配接器會以 `unsafe { Waker.from_raw(raw) }` 建構 Waker。呼叫端需轉移一個存活的控制代碼，並保證每次複製都會保留有效的資料與回呼。`wake_by_ref` 會保留該控制代碼，而 `wake` 或 `drop` 兩者之一會消耗它。
 

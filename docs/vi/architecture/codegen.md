@@ -4,7 +4,7 @@ title: "Sinh mã"
 description: "Tài liệu Verum: Sinh mã."
 locale: "vi"
 canonicalId: "architecture/codegen"
-canonicalSha256: "044698797fa78a9e"
+canonicalSha256: "e1c0bd25612d8089"
 slug: "/vi/docs/architecture/codegen"
 ---
 
@@ -188,21 +188,23 @@ phải dựng lại từ các vòng lặp sơ khai.
 
 ### Hợp ngữ nội tuyến {#inline-assembly}
 
-`asm.rs` hạ bậc trực tiếp biểu thức `@asm(...)` của Verum xuống hợp ngữ
-nội tuyến LLVM cho các kernel và trình điều khiển, với các toán hạng
-ràng buộc có kiểu (`in("reg")`, `out("reg")`, `inout("reg")`, `sym`) và
-các tùy chọn (`pure`, `volatile`, `nostack`, `nomem`, `readonly`, `preserves_flags`,
-`noreturn`, `may_unwind`, `intel` / `att_syntax`, `raw`):
+`asm.rs` hạ bậc trực tiếp thuộc tính `@asm(...)` và các lời gọi hợp ngữ
+nội tuyến của Verum xuống hợp ngữ nội tuyến LLVM cho các kernel và
+trình điều khiển, với các mẫu lệnh đặc thù theo đích đi kèm
+`@cfg(target_arch = ...)` và `@llvm_only(...)`:
 
 ```verum
-let result: Int = unsafe {
-    @asm(
-        "mov {0}, {1}",
-        out("r") result,
-        in("r") input,
-        options(pure, nomem)
-    )
-};
+@inline(always)
+@llvm_only(reason = "inline assembly")
+@asm("mov {0}, cr0")
+public unsafe fn read_cr0() -> UInt64;
+
+fn spin_hint() {
+    unsafe {
+        @cfg(target_arch = "x86_64")  { @asm("pause"); }
+        @cfg(target_arch = "aarch64") { @asm("yield"); }
+    }
+}
 ```
 
 Bố cục trường bit (bitfield) được xử lý bởi `bitfield.rs` cho I/O ánh

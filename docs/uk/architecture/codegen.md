@@ -4,7 +4,7 @@ title: Генерація коду
 description: "Документація Verum: Генерація коду."
 locale: "uk"
 canonicalId: "architecture/codegen"
-canonicalSha256: "044698797fa78a9e"
+canonicalSha256: "e1c0bd25612d8089"
 slug: "/uk/docs/architecture/codegen"
 ---
 
@@ -180,21 +180,23 @@ aarch64 і скалярні резервні реалізації на інши�
 
 ### Вбудований асемблер {#inline-assembly}
 
-`asm.rs` знижує вираз `@asm(...)` у Verum безпосередньо до вбудованого асемблера LLVM
-для ядер ОС і драйверів, із типізованими операндами обмежень
-(`in("reg")`, `out("reg")`, `inout("reg")`, `sym`) та опціями
-(`pure`, `volatile`, `nostack`, `nomem`, `readonly`, `preserves_flags`,
-`noreturn`, `may_unwind`, `intel` / `att_syntax`, `raw`):
+`asm.rs` знижує атрибут `@asm(...)` і виклики вбудованого асемблера у Verum
+безпосередньо до вбудованого асемблера LLVM для ядер ОС і драйверів, із
+шаблонами інструкцій для конкретних цільових платформ у поєднанні з
+`@cfg(target_arch = ...)` та `@llvm_only(...)`:
 
 ```verum
-let result: Int = unsafe {
-    @asm(
-        "mov {0}, {1}",
-        out("r") result,
-        in("r") input,
-        options(pure, nomem)
-    )
-};
+@inline(always)
+@llvm_only(reason = "inline assembly")
+@asm("mov {0}, cr0")
+public unsafe fn read_cr0() -> UInt64;
+
+fn spin_hint() {
+    unsafe {
+        @cfg(target_arch = "x86_64")  { @asm("pause"); }
+        @cfg(target_arch = "aarch64") { @asm("yield"); }
+    }
+}
 ```
 
 Розміщення бітових полів обробляється у `bitfield.rs` для введення-виведення з відображенням у пам'ять,

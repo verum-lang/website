@@ -7,7 +7,7 @@ status_detail: "Các kiểm thử tuân thủ trên trình thông dịch bao ph�
 slug: "/vi/docs/stdlib/shell"
 locale: "vi"
 canonicalId: "stdlib/shell"
-canonicalSha256: "8c640ee273bc4754"
+canonicalSha256: "3921432eb7e03143"
 ---
 
 # `core.shell` — viết script shell định kiểu {#core-shell-typed-shell-scripting}
@@ -157,7 +157,9 @@ let pipe = pipeline()
 let result = pipe.run().await?;
 ```
 
-`pipeline()` trả về một `Pipeline<Text, Text>` có các tầng `Command` nối với nhau bằng ống dẫn shell và các tầng xử lý dòng (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) chạy theo thứ tự khai báo trên stdout đã thu giữ.
+`pipeline()` trả về một `Pipeline<Text, Text>` thực thi xen kẽ các tầng `Command` và các tầng xử lý dòng (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) theo đúng thứ tự khai báo. Các tầng `Command` liền kề nhau nối với nhau bằng ống dẫn shell; các tầng xử lý dòng chạy tại vị trí đã khai báo và truyền luồng đầu ra đã biến đổi của chúng vào stdin của bất kỳ lệnh kế tiếp nào với cơ chế xử lý áp lực ngược (backpressure) không chặn, xử lý thoát sớm (broken-pipe) và hỗ trợ hủy bỏ. Các đường ống chỉ gồm lệnh được thực thi trực tiếp và bảo toàn nguyên vẹn mã thoát, stderr cùng các byte thô.
+
+Thực thi đường ống bằng `run()`, `run_in(&ctx)`, `run_with_cancel(&token, grace)` hoặc `run_with_cancel_in(&ctx, &token, grace)`—bảo toàn ranh giới quyền hạn và môi trường của `ShellContext` đang hoạt động hoặc tường minh xuyên suốt mọi tầng.
 
 `core.shell.transducer` cung cấp các hàm nhà máy hướng shell trên nền `core.base.iterator.{Reducer, ReduceResult, Transducer, StatefulTransducer}`:
 

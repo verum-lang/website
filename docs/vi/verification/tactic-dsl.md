@@ -4,7 +4,7 @@ title: "DSL chiến thuật"
 description: "Tài liệu Verum: DSL chiến thuật."
 locale: "vi"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "03cf54a6c2ba4de7"
+canonicalSha256: "0840802589d3a1b7"
 slug: "/vi/docs/verification/tactic-dsl"
 ---
 
@@ -216,24 +216,36 @@ bởi `grammar/verum.ebnf` (`tactic_expr`):
 
 ```verum
 // Thử các phương án theo thứ tự; thành công đầu tiên thắng (dạng khối dùng `;`).
-proof by first { refl; assumption; simp; smt }
+tactic try_first_block() {
+    first { refl; assumption; simp; smt }
+}
 
 // Dạng danh sách dùng `,` bên trong ngoặc vuông.
-proof by first [refl, assumption, simp, smt]
+tactic try_first_list() {
+    first [refl, assumption, simp, smt]
+}
 
 // Kết hợp tuần tự: áp dụng chiến thuật thứ nhất, sau đó áp dụng chiến thuật thứ hai lên các mục tiêu con.
-proof by split; auto
+tactic split_and_close() {
+    split; auto
+}
 
 // Thử kèm phương án dự phòng tường minh.
-proof by try { ring } else { smt }
+tactic ring_or_smt() {
+    try { ring } else { smt }
+}
 
 // Lặp cho tới điểm bất động, hoặc giới hạn trong N lần lặp.
-proof by repeat { simp }
-proof by repeat(5) { simp }
+tactic simplify_loop() {
+    repeat { simp };
+    repeat(5) { simp }
+}
 
 // Áp dụng cho mọi mục tiêu còn mở, hoặc tập trung vào một mục tiêu theo chỉ mục từ 0.
-proof by all_goals { auto }
-proof by focus(0) { assumption }
+tactic finish_goals() {
+    all_goals { auto };
+    focus(0) { assumption }
+}
 ```
 
 ---

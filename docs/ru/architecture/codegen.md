@@ -4,7 +4,7 @@ title: Генерация кода
 description: "Документация Verum: генерация кода."
 locale: "ru"
 canonicalId: "architecture/codegen"
-canonicalSha256: "044698797fa78a9e"
+canonicalSha256: "e1c0bd25612d8089"
 slug: "/ru/docs/architecture/codegen"
 ---
 
@@ -190,21 +190,23 @@ Verum.
 
 ### Встроенный ассемблер {#inline-assembly}
 
-`asm.rs` понижает выражение `@asm(...)` языка Verum напрямую во встроенный
-ассемблер LLVM для ядер и драйверов с типизированными операндами ограничений
-(`in("reg")`, `out("reg")`, `inout("reg")`, `sym`) и опциями (`pure`,
-`volatile`, `nostack`, `nomem`, `readonly`, `preserves_flags`, `noreturn`,
-`may_unwind`, `intel` / `att_syntax`, `raw`):
+`asm.rs` понижает атрибут `@asm(...)` языка Verum и вызовы встроенного
+ассемблера напрямую во встроенный ассемблер LLVM для ядер и драйверов,
+используя шаблоны инструкций для конкретной целевой архитектуры в сочетании с
+`@cfg(target_arch = ...)` и `@llvm_only(...)`:
 
 ```verum
-let result: Int = unsafe {
-    @asm(
-        "mov {0}, {1}",
-        out("r") result,
-        in("r") input,
-        options(pure, nomem)
-    )
-};
+@inline(always)
+@llvm_only(reason = "inline assembly")
+@asm("mov {0}, cr0")
+public unsafe fn read_cr0() -> UInt64;
+
+fn spin_hint() {
+    unsafe {
+        @cfg(target_arch = "x86_64")  { @asm("pause"); }
+        @cfg(target_arch = "aarch64") { @asm("yield"); }
+    }
+}
 ```
 
 Раскладка битовых полей для отображённого в память ввода-вывода обрабатывается

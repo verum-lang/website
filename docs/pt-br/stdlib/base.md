@@ -5,7 +5,7 @@ description: "O prelúdio de Verum — Maybe, Result, Iterator, protocolos de op
 status: partial
 locale: "pt-br"
 canonicalId: "stdlib/base"
-canonicalSha256: "f417acfb92a41329"
+canonicalSha256: "802d15e6e6acdc73"
 slug: "/pt-br/docs/stdlib/base"
 ---
 
@@ -385,10 +385,12 @@ let r: Result<Int, Text> = Result.Err("bad");
 ```verum
 type FetchError is NotFound | Timeout;
 
-r.is_ok() -> Bool
-r.is_err() -> Bool
-r.is_ok_and(|v| *v > 0)
-r.is_err_and(|e| *e is FetchError.Timeout)
+fn inspect(r: &Result<Int, FetchError>) {
+    let _ok: Bool = r.is_ok();
+    let _err: Bool = r.is_err();
+    let _pos: Bool = r.is_ok_and(|v| *v > 0);
+    let _timed_out: Bool = r.is_err_and(|e| *e is FetchError.Timeout);
+}
 ```
 
 ### Conversão {#conversion}

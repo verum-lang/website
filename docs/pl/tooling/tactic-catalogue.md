@@ -4,7 +4,7 @@ title: Katalog taktyk
 description: "Dokumentacja Verum: Katalog taktyk."
 locale: "pl"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "ca204bf93fca29e7"
+canonicalSha256: "6f7441b3ee82b215"
 slug: "/pl/docs/tooling/tactic-catalogue"
 ---
 
@@ -315,9 +315,14 @@ lecz czytelniejsza przy trzech lub więcej alternatywach. Postać
 jednoelementowa redukuje się: `first_of([t]) ≡ t`.
 
 ```verum
-first { refl; assumption; auto; smt }
+tactic pick_solver() {
+    first { refl; assumption; auto; smt }
+}
+
 // Akceptuje również postać listy z przecinkami:
-first [ refl, assumption, auto, smt ]
+tactic pick_solver_list() {
+    first [ refl, assumption, auto, smt ]
+}
 ```
 
 ### Kategoria control {#control}

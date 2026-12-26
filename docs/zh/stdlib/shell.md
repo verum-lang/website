@@ -7,7 +7,7 @@ status_detail: "解释器一致性测试覆盖了 ShellResult/ShellError 与 She
 slug: "/zh/docs/stdlib/shell"
 locale: "zh"
 canonicalId: "stdlib/shell"
-canonicalSha256: "8c640ee273bc4754"
+canonicalSha256: "3921432eb7e03143"
 ---
 
 # `core.shell` — 类型化 Shell 脚本编程 {#core-shell-typed-shell-scripting}
@@ -157,7 +157,9 @@ let pipe = pipeline()
 let result = pipe.run().await?;
 ```
 
-`pipeline()` 返回 `Pipeline<Text, Text>`，其中 `Command` 阶段通过 Shell 管道连接，而行处理阶段（`with_map`、`with_filter`、`with_take`、`with_drop`、`with_transducer`）按声明顺序在捕获的 stdout 上依次运行。
+`pipeline()` 返回 `Pipeline<Text, Text>`，严格按声明顺序执行交错的 `Command` 阶段与行处理阶段（`with_map`、`with_filter`、`with_take`、`with_drop`、`with_transducer`）。相邻的 `Command` 阶段通过 Shell 管道连接；行处理阶段在其声明位置运行，并通过非阻塞背压处理、提前退出（断管）处理及取消支持，将变换后的输出流式传入后续命令的 stdin。纯命令管道直接执行，并原样保留退出状态、stderr 与原始字节。
+
+使用 `run()`、`run_in(&ctx)`、`run_with_cancel(&token, grace)` 或 `run_with_cancel_in(&ctx, &token, grace)` 执行管道——在所有阶段中保留当前活跃或显式传入的 `ShellContext` 权限与环境边界。
 
 `core.shell.transducer` 基于 `core.base.iterator.{Reducer, ReduceResult, Transducer, StatefulTransducer}` 提供面向 Shell 的工厂函数：
 

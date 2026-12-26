@@ -7,7 +7,7 @@ status_detail: "Тести відповідності інтерпретатор
 slug: "/uk/docs/stdlib/shell"
 locale: "uk"
 canonicalId: "stdlib/shell"
-canonicalSha256: "8c640ee273bc4754"
+canonicalSha256: "3921432eb7e03143"
 ---
 
 # `core.shell` — типізований скриптинг оболонки {#core-shell-typed-shell-scripting}
@@ -157,7 +157,9 @@ let pipe = pipeline()
 let result = pipe.run().await?;
 ```
 
-`pipeline()` повертає `Pipeline<Text, Text>`, чиї етапи `Command` об’єднуються каналами оболонки, а рядкові етапи (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) виконуються у вказаному порядку над захопленим stdout.
+`pipeline()` повертає `Pipeline<Text, Text>`, який виконує черговані етапи `Command` і рядкові етапи (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) у точному порядку оголошення. Суміжні етапи `Command` об’єднуються каналами оболонки; рядкові етапи виконуються на своїй оголошеній позиції та потоково передають перетворений вивід на stdin будь-якої наступної команди з неблокуючою обробкою зворотного тиску, обробкою раннього виходу (broken-pipe) та підтримкою скасування. Конвеєри, що складаються лише з команд, виконуються безпосередньо та зберігають код виходу, stderr і сирі байти дослівно.
+
+Виконуйте конвеєри за допомогою `run()`, `run_in(&ctx)`, `run_with_cancel(&token, grace)` або `run_with_cancel_in(&ctx, &token, grace)` — зі збереженням дозволів і меж середовища активного або явно переданого `ShellContext` на кожному етапі.
 
 `core.shell.transducer` надає орієнтовані на оболонку фабрики поверх `core.base.iterator.{Reducer, ReduceResult, Transducer, StatefulTransducer}`:
 

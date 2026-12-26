@@ -5,7 +5,7 @@ status: regression-only
 status_detail: "Các kiểm thử tuân thủ dưới trình thông dịch vượt qua đối với core.metrics.ewma (stable), bao phủ core.metrics.label (regression-only) và bao phủ một phần core.metrics.histogram cùng core.metrics.value; registry, exporter, instrument và mã hóa văn bản Prometheus vẫn ở trạng thái chưa xác minh."
 locale: "vi"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "410feb1d46b4cfcc"
+canonicalSha256: "1bd567e09b9241bb"
 slug: "/vi/docs/stdlib/metrics"
 ---
 
@@ -145,9 +145,9 @@ fn record_latency(registry: &Registry) -> HistogramSnapshot {
 
 ### Đăng ký và handle {#registration-and-handles}
 
-Đăng ký các họ bằng `registry.counter(CounterConfig)`, `registry.up_down_counter(UpDownCounterConfig)`, `registry.gauge(GaugeConfig)` và `registry.histogram(HistogramConfig)`. Việc đăng ký lại một tên chỉ số đã tồn tại với cùng `MetricKind` sẽ trả về họ hiện có; đăng ký lại với `MetricKind` khác sẽ gây panic.
+Đăng ký các họ bằng `registry.counter(CounterConfig)`, `registry.up_down_counter(UpDownCounterConfig)`, `registry.gauge(GaugeConfig)` và `registry.histogram(HistogramConfig)`. Việc đăng ký lại một tên chỉ số đã tồn tại sẽ trả về họ hiện có khi `MetricKind`, danh sách `label_names` theo đúng thứ tự, và (đối với histogram) các cận `HistogramBuckets` đều khớp; mọi sai lệch về loại, lược đồ nhãn hoặc cận ngăn (bucket bounds) đều sẽ gây panic.
 
-Mỗi lượt đăng ký trả về một handle (`CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`) với `.with(&[&Text]) -> Shared<Instrument>` và `.unlabeled() -> Shared<Instrument>`. Phân giải cùng các giá trị nhãn trả về cùng một công cụ dùng chung; hãy lưu đệm handle `Shared<Instrument>` trên đường dẫn nóng để tránh lặp lại việc quét tuyến tính dưới khóa mutex.
+Mỗi lượt đăng ký trả về một handle (`CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`) với `.with(&[&Text]) -> Shared<Instrument>` và `.unlabeled() -> Shared<Instrument>`. Cả hai đều xác thực rằng số lượng giá trị nhãn được truyền vào khớp với `label_names.len()` đã khai báo của họ trước khi lưu trữ hoặc phân giải một chuỗi (gây panic nếu thiếu hoặc thừa giá trị). Phân giải cùng các giá trị nhãn trả về cùng một công cụ dùng chung; hãy lưu đệm handle `Shared<Instrument>` trên đường dẫn nóng để tránh lặp lại việc quét tuyến tính dưới khóa mutex.
 
 ### API `LabelSet` (`core.metrics.label`) {#labelset-api-core-metrics-label}
 
@@ -161,7 +161,7 @@ public type MetricSample is Scalar(Float) | Distribution(HistogramSnapshot);
 public type MetricEntry is { public labels: LabelSet, public sample: MetricSample };
 ```
 
-`MetricFamily` công khai `name(&self) -> &Text`, `help(&self) -> &Text`, `kind(&self) -> MetricKind`, `label_names(&self) -> &List<Text>` và `snapshot_entries(&self) -> List<MetricEntry>`.
+`MetricFamily` công khai `name(&self) -> &Text`, `help(&self) -> &Text`, `kind(&self) -> MetricKind`, `label_names(&self) -> &List<Text>`, `buckets(&self) -> &HistogramBuckets` và `snapshot_entries(&self) -> List<MetricEntry>`.
 
 ```verum
 mount core.metrics.{Registry, MetricEntry, MetricSample};
@@ -184,7 +184,7 @@ fn inspect_registry(registry: &Registry) {
 
 ### Trình bày Prometheus (`core.metrics.prometheus`) {#prometheus-exposition-core-metrics-prometheus}
 
-`encode(registry: &Registry) -> Text` cấp phát một bộ đệm và mã hóa tất cả các họ đã đăng ký; `encode_into(registry: &Registry, out: &mut Text)` nối trực tiếp vào bộ đệm do bên gọi cung cấp. Các chuỗi trợ giúp thoát ký tự `\` và `\n`; giá trị nhãn thoát ký tự `\`, `\n` và `"`. Các ký tự UTF-8 đi qua nguyên vẹn. Histogram xuất ra các dòng tích lũy `<name>_bucket{...,le="..."}`, một ngăn `+Inf`, `<name>_sum` và `<name>_count`.
+`encode(registry: &Registry) -> Text` cấp phát một bộ đệm và mã hóa tất cả các họ đã đăng ký; `encode_into(registry: &Registry, out: &mut Text)` nối trực tiếp vào bộ đệm do bên gọi cung cấp. Số lượng giá trị nhãn được kiểm chứng đối chiếu với `label_names` của họ (gây panic khi không khớp) thay vì bị cắt bớt âm thầm. Các chuỗi trợ giúp thoát ký tự `\` và `\n`; giá trị nhãn thoát ký tự `\`, `\n` và `"`. Các ký tự UTF-8 đi qua nguyên vẹn. Histogram xuất ra các dòng tích lũy `<name>_bucket{...,le="..."}`, một ngăn `+Inf`, `<name>_sum` và `<name>_count`.
 
 ### Bộ xuất tùy chỉnh (`core.metrics.exporter`) {#custom-exporters-core-metrics-exporter}
 

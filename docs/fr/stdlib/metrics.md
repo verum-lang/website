@@ -5,7 +5,7 @@ status: regression-only
 status_detail: "Les tests de conformité dans l’interpréteur passent pour core.metrics.ewma (stable), couvrent core.metrics.label (regression-only) et couvrent partiellement core.metrics.histogram et core.metrics.value ; registry, exporter, instrument et l’encodage texte Prometheus restent non vérifiés."
 locale: "fr"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "410feb1d46b4cfcc"
+canonicalSha256: "1bd567e09b9241bb"
 slug: "/fr/docs/stdlib/metrics"
 ---
 
@@ -145,9 +145,9 @@ fn record_latency(registry: &Registry) -> HistogramSnapshot {
 
 ### Enregistrement et handles {#registration-and-handles}
 
-Enregistrez les familles avec `registry.counter(CounterConfig)`, `registry.up_down_counter(UpDownCounterConfig)`, `registry.gauge(GaugeConfig)` et `registry.histogram(HistogramConfig)`. Réenregistrer un nom de métrique existant avec le même `MetricKind` renvoie la famille existante ; le réenregistrer avec un `MetricKind` différent panique.
+Enregistrez les familles avec `registry.counter(CounterConfig)`, `registry.up_down_counter(UpDownCounterConfig)`, `registry.gauge(GaugeConfig)` et `registry.histogram(HistogramConfig)`. Réenregistrer un nom de métrique existant renvoie la famille existante lorsque `MetricKind`, la liste ordonnée `label_names` et (pour les histogrammes) les bornes `HistogramBuckets` correspondent tous ; toute discordance de type, de schéma d’étiquettes ou de bornes de compartiments panique.
 
-Chaque enregistrement renvoie un handle (`CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`) doté de `.with(&[&Text]) -> Shared<Instrument>` et `.unlabeled() -> Shared<Instrument>`. Résoudre les mêmes valeurs d’étiquettes renvoie le même instrument partagé ; mettez en cache le handle `Shared<Instrument>` sur les chemins critiques pour éviter de répéter le balayage linéaire protégé par mutex.
+Chaque enregistrement renvoie un handle (`CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`) doté de `.with(&[&Text]) -> Shared<Instrument>` et `.unlabeled() -> Shared<Instrument>`. Les deux valident que le nombre de valeurs d’étiquettes fourni correspond au `label_names.len()` déclaré par la famille avant de stocker ou de résoudre une série (paniquant en cas de valeurs manquantes ou excédentaires). Résoudre les mêmes valeurs d’étiquettes renvoie le même instrument partagé ; mettez en cache le handle `Shared<Instrument>` sur les chemins critiques pour éviter de répéter le balayage linéaire protégé par mutex.
 
 ### API de `LabelSet` (`core.metrics.label`) {#labelset-api-core-metrics-label}
 
@@ -161,7 +161,7 @@ public type MetricSample is Scalar(Float) | Distribution(HistogramSnapshot);
 public type MetricEntry is { public labels: LabelSet, public sample: MetricSample };
 ```
 
-`MetricFamily` expose `name(&self) -> &Text`, `help(&self) -> &Text`, `kind(&self) -> MetricKind`, `label_names(&self) -> &List<Text>` et `snapshot_entries(&self) -> List<MetricEntry>`.
+`MetricFamily` expose `name(&self) -> &Text`, `help(&self) -> &Text`, `kind(&self) -> MetricKind`, `label_names(&self) -> &List<Text>`, `buckets(&self) -> &HistogramBuckets` et `snapshot_entries(&self) -> List<MetricEntry>`.
 
 ```verum
 mount core.metrics.{Registry, MetricEntry, MetricSample};
@@ -184,7 +184,7 @@ fn inspect_registry(registry: &Registry) {
 
 ### Exposition Prometheus (`core.metrics.prometheus`) {#prometheus-exposition-core-metrics-prometheus}
 
-`encode(registry: &Registry) -> Text` alloue un tampon et encode toutes les familles enregistrées ; `encode_into(registry: &Registry, out: &mut Text)` ajoute directement dans un tampon fourni par l’appelant. Les chaînes d’aide échappent `\` et `\n` ; les valeurs d’étiquettes échappent `\`, `\n` et `"`. Les caractères UTF-8 sont transmis tels quels. Les histogrammes émettent des lignes cumulatives `<name>_bucket{...,le="..."}`, un compartiment `+Inf`, `<name>_sum` et `<name>_count`.
+`encode(registry: &Registry) -> Text` alloue un tampon et encode toutes les familles enregistrées ; `encode_into(registry: &Registry, out: &mut Text)` ajoute directement dans un tampon fourni par l’appelant. Le nombre de valeurs d’étiquettes est vérifié par rapport aux `label_names` de la famille plutôt que d’être tronqué silencieusement. Les chaînes d’aide échappent `\` et `\n` ; les valeurs d’étiquettes échappent `\`, `\n` et `"`. Les caractères UTF-8 sont transmis tels quels. Les histogrammes émettent des lignes cumulatives `<name>_bucket{...,le="..."}`, un compartiment `+Inf`, `<name>_sum` et `<name>_count`.
 
 ### Exportateurs personnalisés (`core.metrics.exporter`) {#custom-exporters-core-metrics-exporter}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Uyumluluk kapsamı API'ye ve arka uca göre değişir. Bazı asenkron programlar yerel (native) olarak derlenip çalışır; ancak bu durum her yürütücü, son tarih, iptal veya temizleme yolu için eşitlik sağlamaz. Bu sayfanın önerdiği LocalExecutor dizisi sürülecek bir görev alır almaz panik verir ve block_on da başarısız olur; spawn ve ardından tutamacı await etmek çalışır — LocalExecutor bölümüne bakın."
 locale: "tr"
 canonicalId: "stdlib/async"
-canonicalSha256: "b488a97077c5486e"
+canonicalSha256: "51bd78da6683f3bc"
 slug: "/tr/docs/stdlib/async"
 ---
 
@@ -1458,17 +1458,18 @@ public type RawWakerVTable is {
     wake_by_ref: fn(&unsafe Byte),
     drop: fn(&unsafe Byte),
 };
-
-noop_waker() -> Waker
-noop_context() -> Context
-Context.from_waker(waker: &Waker) -> Context
-cx.waker() -> &Waker
-
-waker.wake()         // tüket, görevi kuyruğa ekle
-waker.wake_by_ref()  // tüketmeden kuyruğa ekle
-waker.will_wake(&other) -> Bool
-waker.clone()
 ```
+
+| İşlem | İmza / Davranış |
+|---|---|
+| `noop_waker()` | `-> Waker` — işlem yapmayan (no-op) bir uyandırıcı oluşturur |
+| `noop_context()` | `-> Context` — işlem yapmayan bir uyandırıcıyla desteklenen bir yoklama bağlamı oluşturur |
+| `Context.from_waker(waker: &Waker)` | `-> Context` — yoklama için ödünç alınmış bir uyandırıcıyı sarar |
+| `cx.waker()` | `-> &Waker` — `Context` içindeki uyandırıcıyı ödünç alır |
+| `waker.wake()` | uyandırıcıyı tüketir ve görevi kuyruğa ekler |
+| `waker.wake_by_ref()` | uyandırıcıyı tüketmeden görevi kuyruğa ekler |
+| `waker.will_wake(&other)` | `-> Bool` — iki uyandırıcının aynı görevi hedefleyip hedeflemediğini bildirir |
+| `waker.clone()` | `-> Waker` — bildirim tutamacını klonlar |
 
 Bir klon kendi bildirim tutamacına sahiptir ve özgün uyandırıcıdan veya
 yoklama bağlamından daha uzun yaşayabilir. Ham geri çağırımlar uygulayan

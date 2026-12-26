@@ -5,7 +5,7 @@ description: "Hệ thống con lưu trữ đối tượng độc lập với bac
 status: regression-only
 locale: "vi"
 canonicalId: "stdlib/storage"
-canonicalSha256: "173c51f0d153ac4d"
+canonicalSha256: "7ce7560bff86643e"
 slug: "/vi/docs/stdlib/storage"
 ---
 
@@ -120,8 +120,8 @@ Sáu phương thức của `ObjectStore` thực hiện I/O mạng và là `async
 | `UserMetadata.insert` | `fn insert(&mut self, name: Text, value: Text)` | Lưu `value` dưới khóa `name.to_ascii_lowercase()`. |
 | `UserMetadata.get` | `fn get(&self, name: &Text) -> Maybe<Text>` | Tra cứu không phân biệt hoa thường. |
 | `UserMetadata.as_map` | `fn as_map(&self) -> &Map<Text, Text>` | Mượn ánh xạ khóa-giá trị đã chuẩn hóa. |
-| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Rfc3339Time, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | Xác thực `content_length >= 0` (từ chối giá trị âm bằng `StorageError.Backend`). |
-| Các hàm truy cập `ObjectMetadata` | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> &Rfc3339Time`, `user_metadata() -> &UserMetadata` | Mượn hoặc đọc các trường siêu dữ liệu đã lưu (`@derive(Eq, Clone, Debug)`). Hãy coi `etag` là một token backend mờ đục. |
+| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Maybe<Rfc3339Time>, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | Xác thực `content_length >= 0` (từ chối giá trị âm bằng `StorageError.Backend`). |
+| Các hàm truy cập `ObjectMetadata` | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> Maybe<Rfc3339Time>`, `user_metadata() -> &UserMetadata` | Mượn hoặc đọc các trường siêu dữ liệu đã lưu (`@derive(Eq, Clone, Debug)`). `last_modified()` trả về `Maybe.None` khi phản hồi dịch vụ không mang theo dấu thời gian sửa đổi (chẳng hạn một thao tác `put` chỉ ghi). Hãy coi `etag` là một token backend mờ đục. |
 
 ### Các kiểu tùy chọn và phân trang {#option-types-and-pagination}
 
@@ -177,6 +177,8 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 Khóa đối tượng được truyền dưới dạng văn bản thô: `S3Client` mã hóa phần trăm các byte UTF-8 một lần, giữ nguyên dấu phân tách `/`, mã hóa ký tự `%` nguyên văn thành `%25`, và áp dụng chính xác cùng một authority và đường dẫn chuẩn tắc cho cả URL yêu cầu đi lẫn chữ ký SigV4. Khi tải lên, các mục `UserMetadata` được gửi kèm tiền tố tiêu đề `x-amz-meta-`; khi `get` và `head`, các tiêu đề phản hồi `x-amz-meta-*` được tách tiền tố và khôi phục vào `ObjectMetadata.user_metadata()`.
 
+Siêu dữ liệu phản hồi bảo toàn các giá trị chính thức từ dịch vụ: tiêu đề `Last-Modified` được phân tích nghiêm ngặt theo chuẩn dấu thời gian IMF-fixdate RFC 9110/7231 (từ chối ngày tháng không hợp lệ bằng `StorageError.Backend`, và trả về `Maybe.None` khi vắng mặt—chẳng hạn trên các phản hồi `put` chỉ ghi—mà không tự tạo thời gian đồng hồ cục bộ). `head` yêu cầu một tiêu đề `Content-Length` hợp lệ để phân biệt trường hợp thiếu độ dài với đối tượng không byte, và các phản hồi `get` theo dải `206 Partial Content` phân tích `Content-Range` để báo cáo tổng độ dài đầy đủ của đối tượng thay vì độ dài của lát cắt.
+
 ### Ký AWS Signature V4 cấp thấp (`core.storage.s3.signing`) {#low-level-aws-signature-v4-signing-core-storage-s3-signing}
 
 Đối với các yêu cầu AWS REST tùy chỉnh bên ngoài `ObjectStore`, hãy gọi trực tiếp các hàm trợ giúp SigV4 (được xác minh đối chiếu với các vector kiểm thử [xác thực qua header](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-header-based-auth.html) và [xác thực qua query](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-query-string-auth.html) của AWS):
@@ -190,8 +192,6 @@ Khóa đối tượng được truyền dưới dạng văn bản thô: `S3Clien
 ## Các giới hạn hiện tại {#current-limitations}
 
 - **`put` một lượt:** `S3Client.put` đệm toàn bộ `List<Byte>` trong một yêu cầu HTTP `PUT`; tải lên nhiều phần (multipart upload) chưa được cài đặt.
-- **Dấu thời gian sửa đổi:** `list` phân tích dấu thời gian RFC 3339 `<LastModified>` của dịch vụ từ XML. `put`, `get`, và `head` hiện báo cáo đồng hồ UTC của máy khách vì việc phân tích tiêu đề HTTP IMF-fixdate chưa được nối mạch.
-- **Báo cáo `Content-Length`:** Một thao tác `get` theo dải báo cáo độ dài byte thân phản hồi; `head` báo cáo `0` khi máy chủ bỏ qua `Content-Length`.
 
 ## Trạng thái {#status}
 

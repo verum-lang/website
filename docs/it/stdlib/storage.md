@@ -5,7 +5,7 @@ description: "Sottosistema di object storage indipendente dal backend — protoc
 status: regression-only
 locale: "it"
 canonicalId: "stdlib/storage"
-canonicalSha256: "173c51f0d153ac4d"
+canonicalSha256: "7ce7560bff86643e"
 slug: "/it/docs/stdlib/storage"
 ---
 
@@ -120,8 +120,8 @@ Sei metodi di `ObjectStore` eseguono I/O di rete e sono `async fn`, mentre `pres
 | `UserMetadata.insert` | `fn insert(&mut self, name: Text, value: Text)` | Memorizza `value` sotto `name.to_ascii_lowercase()`. |
 | `UserMetadata.get` | `fn get(&self, name: &Text) -> Maybe<Text>` | Ricerca insensibile alle maiuscole. |
 | `UserMetadata.as_map` | `fn as_map(&self) -> &Map<Text, Text>` | Prende in prestito la mappa normalizzata chiave-valore. |
-| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Rfc3339Time, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | Convalida `content_length >= 0` (rifiutando i valori negativi con `StorageError.Backend`). |
-| Accessor di `ObjectMetadata` | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> &Rfc3339Time`, `user_metadata() -> &UserMetadata` | Prendono in prestito o leggono i campi di metadati memorizzati (`@derive(Eq, Clone, Debug)`). Tratta `etag` come un token opaco del backend. |
+| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Maybe<Rfc3339Time>, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | Convalida `content_length >= 0` (rifiutando i valori negativi con `StorageError.Backend`). |
+| Accessor di `ObjectMetadata` | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> Maybe<Rfc3339Time>`, `user_metadata() -> &UserMetadata` | Prendono in prestito o leggono i campi di metadati memorizzati (`@derive(Eq, Clone, Debug)`). `last_modified()` restituisce `Maybe.None` quando la risposta del servizio non contiene un timestamp di modifica (ad esempio, una `put` di sola scrittura). Tratta `etag` come un token opaco del backend. |
 
 ### Tipi di opzione e paginazione {#option-types-and-pagination}
 
@@ -177,6 +177,8 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 Le chiavi oggetto vengono passate come testo grezzo: `S3Client` esegue il percent-encoding dei byte UTF-8 una sola volta, preserva i separatori `/`, codifica `%` letterale come `%25` e applica esattamente la stessa authority e lo stesso percorso canonico sia all'URL della richiesta in uscita sia alla firma SigV4. In caricamento, le voci di `UserMetadata` vengono inviate con il prefisso di intestazione `x-amz-meta-`; su `get` e `head`, le intestazioni di risposta `x-amz-meta-*` vengono ripulite dal prefisso e ripristinate in `ObjectMetadata.user_metadata()`.
 
+I metadati di risposta preservano i valori autorevoli del servizio: le intestazioni `Last-Modified` vengono analizzate rigorosamente come timestamp IMF-fixdate RFC 9110/7231 (rifiutando le date non valide con `StorageError.Backend` e restituendo `Maybe.None` quando assenti — ad esempio nelle risposte `put` di sola scrittura — senza fabbricare l'ora locale del clock di sistema). `head` richiede un'intestazione `Content-Length` valida affinché una lunghezza mancante sia distinta da un oggetto di zero byte, e le risposte `get` parziali `206 Partial Content` a intervallo analizzano `Content-Range` per riportare la lunghezza completa dell'oggetto anziché la lunghezza della porzione.
+
 ### Firma AWS Signature V4 a basso livello (`core.storage.s3.signing`) {#low-level-aws-signature-v4-signing-core-storage-s3-signing}
 
 Per richieste REST AWS personalizzate al di fuori di `ObjectStore`, chiama direttamente gli helper SigV4 (verificati rispetto ai vettori di test AWS per [autenticazione tramite header](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-header-based-auth.html) e [autenticazione tramite query](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-query-string-auth.html)):
@@ -190,8 +192,6 @@ Per richieste REST AWS personalizzate al di fuori di `ObjectStore`, chiama diret
 ## Limitazioni attuali {#current-limitations}
 
 - **`put` a colpo singolo:** `S3Client.put` bufferizza l'intera `List<Byte>` in una sola `PUT` HTTP; il caricamento multipart non è implementato.
-- **Timestamp di modifica:** `list` analizza il timestamp `<LastModified>` RFC 3339 del servizio dall'XML. `put`, `get` e `head` riportano attualmente l'orologio UTC del client poiché il parsing dell'intestazione HTTP IMF-fixdate non è ancora collegato.
-- **Segnalazione di `Content-Length`:** un `get` a intervallo segnala la lunghezza in byte del corpo della risposta; `head` segnala `0` quando il server omette `Content-Length`.
 
 ## Stato {#status}
 

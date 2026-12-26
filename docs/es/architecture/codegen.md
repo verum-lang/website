@@ -4,7 +4,7 @@ title: Generación de código
 description: "Documentación de Verum: Generación de código."
 locale: "es"
 canonicalId: "architecture/codegen"
-canonicalSha256: "044698797fa78a9e"
+canonicalSha256: "e1c0bd25612d8089"
 slug: "/es/docs/architecture/codegen"
 ---
 
@@ -190,21 +190,23 @@ bucles primitivos.
 
 ### Ensamblador en línea {#inline-assembly}
 
-`asm.rs` reduce la expresión `@asm(...)` de Verum directamente a ensamblador en
-línea LLVM para kernels y controladores, con operandos de restricción tipados
-(`in("reg")`, `out("reg")`, `inout("reg")`, `sym`) y opciones (`pure`,
-`volatile`, `nostack`, `nomem`, `readonly`, `preserves_flags`, `noreturn`,
-`may_unwind`, `intel` / `att_syntax`, `raw`):
+`asm.rs` reduce el atributo `@asm(...)` y las llamadas a ensamblador en línea de
+Verum directamente a ensamblador en línea LLVM para kernels y controladores, con
+plantillas de instrucción específicas de destino emparejadas con
+`@cfg(target_arch = ...)` y `@llvm_only(...)`:
 
 ```verum
-let result: Int = unsafe {
-    @asm(
-        "mov {0}, {1}",
-        out("r") result,
-        in("r") input,
-        options(pure, nomem)
-    )
-};
+@inline(always)
+@llvm_only(reason = "inline assembly")
+@asm("mov {0}, cr0")
+public unsafe fn read_cr0() -> UInt64;
+
+fn spin_hint() {
+    unsafe {
+        @cfg(target_arch = "x86_64")  { @asm("pause"); }
+        @cfg(target_arch = "aarch64") { @asm("yield"); }
+    }
+}
 ```
 
 La disposición de campos de bits se gestiona mediante `bitfield.rs` para E/S

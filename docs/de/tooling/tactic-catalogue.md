@@ -4,7 +4,7 @@ title: Taktikkatalog
 description: "Verum-Dokumentation: Taktikkatalog."
 locale: "de"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "ca204bf93fca29e7"
+canonicalSha256: "6f7441b3ee82b215"
 slug: "/de/docs/tooling/tactic-catalogue"
 ---
 
@@ -220,9 +220,14 @@ ring || nlinarith
 First-Success-Auswahl über eine Liste. Äquivalent zu verschachteltem `orelse`, liest sich aber ab drei Alternativen deutlich besser. Die einelementige Form kollabiert: `first_of([t]) ≡ t`.
 
 ```verum
-first { refl; assumption; auto; smt }
+tactic pick_solver() {
+    first { refl; assumption; auto; smt }
+}
+
 // Akzeptiert ebenfalls die Listenform mit Kommas:
-first [ refl, assumption, auto, smt ]
+tactic pick_solver_list() {
+    first [ refl, assumption, auto, smt ]
+}
 ```
 
 ### Steuerung (`control`) {#control}

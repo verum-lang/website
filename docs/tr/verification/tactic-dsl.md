@@ -4,7 +4,7 @@ title: "Taktik DSL"
 description: "Verum belgeleri: Taktik DSL."
 locale: "tr"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "03cf54a6c2ba4de7"
+canonicalSha256: "0840802589d3a1b7"
 slug: "/tr/docs/verification/tactic-dsl"
 ---
 
@@ -221,24 +221,36 @@ blok ve liste birleştiricileriyle bileşir:
 
 ```verum
 // Seçenekleri sırayla dene; ilk başarı kazanır (blok biçimi `;` kullanır).
-proof by first { refl; assumption; simp; smt }
+tactic try_first_block() {
+    first { refl; assumption; simp; smt }
+}
 
 // Liste biçimi köşeli parantezler içinde `,` kullanır.
-proof by first [refl, assumption, simp, smt]
+tactic try_first_list() {
+    first [refl, assumption, simp, smt]
+}
 
 // Sıralı bileşim: ilkini uygula, ardından ikinciyi alt hedeflere uygula.
-proof by split; auto
+tactic split_and_close() {
+    split; auto
+}
 
 // Açık geri dönüşlü deneme.
-proof by try { ring } else { smt }
+tactic ring_or_smt() {
+    try { ring } else { smt }
+}
 
 // Sabit noktaya kadar tekrarla veya N yinelemeyle sınırla.
-proof by repeat { simp }
-proof by repeat(5) { simp }
+tactic simplify_loop() {
+    repeat { simp };
+    repeat(5) { simp }
+}
 
 // Kalan her açık hedefe uygula veya 0 tabanlı tek bir hedefe odaklan.
-proof by all_goals { auto }
-proof by focus(0) { assumption }
+tactic finish_goals() {
+    all_goals { auto };
+    focus(0) { assumption }
+}
 ```
 
 ---

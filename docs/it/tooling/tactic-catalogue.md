@@ -4,7 +4,7 @@ title: Catalogo delle tattiche
 description: "Documentazione di Verum: Catalogo delle tattiche."
 locale: "it"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "ca204bf93fca29e7"
+canonicalSha256: "6f7441b3ee82b215"
 slug: "/it/docs/tooling/tactic-catalogue"
 ---
 
@@ -319,9 +319,14 @@ si legge meglio con tre o più alternative. La forma singleton collassa:
 `first_of([t]) ≡ t`.
 
 ```verum
-first { refl; assumption; auto; smt }
+tactic pick_solver() {
+    first { refl; assumption; auto; smt }
+}
+
 // Accetta anche la forma a lista con virgole:
-first [ refl, assumption, auto, smt ]
+tactic pick_solver_list() {
+    first [ refl, assumption, auto, smt ]
+}
 ```
 
 ### Control {#control}

@@ -4,7 +4,7 @@ title: "DSL delle tattiche"
 description: "Documentazione di Verum: DSL delle tattiche."
 locale: "it"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "03cf54a6c2ba4de7"
+canonicalSha256: "0840802589d3a1b7"
 slug: "/it/docs/verification/tactic-dsl"
 ---
 
@@ -223,24 +223,36 @@ Le tattiche si compongono con i combinatori a blocco e a lista definiti da
 
 ```verum
 // Tenta le alternative in ordine; vince il primo successo (la forma a blocco usa `;`).
-proof by first { refl; assumption; simp; smt }
+tactic try_first_block() {
+    first { refl; assumption; simp; smt }
+}
 
 // La forma a lista usa `,` tra parentesi quadre.
-proof by first [refl, assumption, simp, smt]
+tactic try_first_list() {
+    first [refl, assumption, simp, smt]
+}
 
 // Composizione sequenziale: applica la prima, poi applica la seconda ai sotto-obiettivi.
-proof by split; auto
+tactic split_and_close() {
+    split; auto
+}
 
 // Tenta con ripiego esplicito.
-proof by try { ring } else { smt }
+tactic ring_or_smt() {
+    try { ring } else { smt }
+}
 
 // Ripete fino al punto fisso, oppure limita a N iterazioni.
-proof by repeat { simp }
-proof by repeat(5) { simp }
+tactic simplify_loop() {
+    repeat { simp };
+    repeat(5) { simp }
+}
 
 // Applica a ogni obiettivo aperto rimanente, oppure focalizza un singolo obiettivo indicizzato da 0.
-proof by all_goals { auto }
-proof by focus(0) { assumption }
+tactic finish_goals() {
+    all_goals { auto };
+    focus(0) { assumption }
+}
 ```
 
 ---

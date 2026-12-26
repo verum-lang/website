@@ -4,7 +4,7 @@ title: "핸들러 및 FromRequest 추출기"
 description: "WeftRequest, Handler, Middleware, Next, catch_panic, FromRequest 및 PathParam<T>, QueryParam<T>, BodyBytes, BodyText, Json<T>를 포함한 내장 추출기."
 locale: "ko"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "a11918c416f509b2"
+canonicalSha256: "ea404e31524f07fa"
 slug: "/ko/docs/stdlib/net/weft/handler"
 status: unverified
 status_detail: "WeftRequest, Handler, Middleware, affine Next, catch_panic, FromRequest 및 Json<T> 추출기는 core.net.weft.{handler, json_extractor}에 구현되어 있으며, INVENTORY.md에는 하위 모듈별 전용 적합성 항목이 없습니다."
@@ -287,15 +287,32 @@ implement JsonDeserialize<Label> for Label {
 
 #### `JsonExtractError` — 타입이 지정된 거부 {#jsonextracterror-typed-rejection}
 
+`JsonExtractError` 배리언트의 모든 페이로드 필드는 `public`이므로 외부 호출자가
+직접 패턴 매칭하여 진단 정보를 검사할 수 있습니다:
+
 ```verum
 public type JsonExtractError is
     | MissingContentType
-    | WrongContentType { actual: Text }
-    | PayloadTooLarge { len: Int, cap: Int }
-    | InvalidUtf8 { offset: Int }
-    | ParseError { json_err: JsonError }
-    | ShapeMismatch { reason: Text, path: Text }
-    | RefinementViolation { reason: Text, path: Text };
+    | WrongContentType { public actual: Text }
+    | PayloadTooLarge { public len: Int, public cap: Int }
+    | InvalidUtf8 { public offset: Int }
+    | ParseError { public json_err: JsonError }
+    | ShapeMismatch { public reason: Text, public path: Text }
+    | RefinementViolation { public reason: Text, public path: Text };
+```
+
+```verum
+mount core.net.weft.json_extractor.{extract_json, JsonExtractError, JsonExtractorConfig};
+
+fn describe_rejection(req: &WeftRequest) -> Text {
+    match extract_json<Int>(req, JsonExtractorConfig.default()) {
+        Result.Ok(v) => f"ok:{v}",
+        Result.Err(JsonExtractError.WrongContentType { actual }) => f"wrong-type:{actual}",
+        Result.Err(JsonExtractError.InvalidUtf8 { offset }) => f"bad-utf8:{offset}",
+        Result.Err(JsonExtractError.ParseError { json_err }) => f"json:{json_err.line}:{json_err.column}",
+        Result.Err(other) => f"{other}",
+    }
+}
 ```
 
 `JsonExtractError.into_response(self) -> Response`는 각 배리언트를 기본 HTTP 상태가 적용된

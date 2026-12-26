@@ -4,7 +4,7 @@ title: "전술 DSL"
 description: "Verum 문서: 전술 DSL."
 locale: "ko"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "03cf54a6c2ba4de7"
+canonicalSha256: "0840802589d3a1b7"
 slug: "/ko/docs/verification/tactic-dsl"
 ---
 
@@ -180,24 +180,36 @@ tactic oracle_checked(goal: TacticProp, confidence: Float = 0.9) {
 
 ```verum
 // 대안들을 순서대로 시도; 첫 번째 성공이 채택됨(블록 형태는 `;` 사용).
-proof by first { refl; assumption; simp; smt }
+tactic try_first_block() {
+    first { refl; assumption; simp; smt }
+}
 
 // 리스트 형태는 대괄호 안에서 `,` 사용.
-proof by first [refl, assumption, simp, smt]
+tactic try_first_list() {
+    first [refl, assumption, simp, smt]
+}
 
 // 순차 합성: 첫 번째를 적용한 뒤, 생성된 하위 목표에 두 번째를 적용.
-proof by split; auto
+tactic split_and_close() {
+    split; auto
+}
 
 // 명시적 폴백을 동반한 시도.
-proof by try { ring } else { smt }
+tactic ring_or_smt() {
+    try { ring } else { smt }
+}
 
 // 고정점까지 반복하거나 N회로 제한해 반복.
-proof by repeat { simp }
-proof by repeat(5) { simp }
+tactic simplify_loop() {
+    repeat { simp };
+    repeat(5) { simp }
+}
 
 // 남은 모든 열린 목표에 적용하거나 0-인덱스 단일 목표에 포커스.
-proof by all_goals { auto }
-proof by focus(0) { assumption }
+tactic finish_goals() {
+    all_goals { auto };
+    focus(0) { assumption }
+}
 ```
 
 ---

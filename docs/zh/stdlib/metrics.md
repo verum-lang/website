@@ -5,7 +5,7 @@ status: regression-only
 status_detail: "解释器一致性测试已通过 core.metrics.ewma（stable），覆盖了 core.metrics.label（regression-only），并部分覆盖了 core.metrics.histogram 与 core.metrics.value；registry、exporter、instrument 与 Prometheus 文本编码仍处于未验证（unverified）状态。"
 locale: "zh"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "410feb1d46b4cfcc"
+canonicalSha256: "1bd567e09b9241bb"
 slug: "/zh/docs/stdlib/metrics"
 ---
 
@@ -145,9 +145,9 @@ fn record_latency(registry: &Registry) -> HistogramSnapshot {
 
 ### 注册与句柄 {#registration-and-handles}
 
-使用 `registry.counter(CounterConfig)`、`registry.up_down_counter(UpDownCounterConfig)`、`registry.gauge(GaugeConfig)` 和 `registry.histogram(HistogramConfig)` 注册指标族。使用相同的 `MetricKind` 重新注册已有指标名称会返回现有的指标族；使用不同的 `MetricKind` 重新注册则会触发 panic。
+使用 `registry.counter(CounterConfig)`、`registry.up_down_counter(UpDownCounterConfig)`、`registry.gauge(GaugeConfig)` 和 `registry.histogram(HistogramConfig)` 注册指标族。当 `MetricKind`、有序的 `label_names` 以及（对于直方图）`HistogramBuckets` 边界全部匹配时，重新注册已有指标名称会返回现有的指标族；任何类型、标签模式或桶边界不匹配都会触发 panic。
 
-每次注册都返回一个句柄（`CounterHandle`、`UpDownCounterHandle`、`GaugeHandle`、`HistogramHandle`），提供 `.with(&[&Text]) -> Shared<Instrument>` 和 `.unlabeled() -> Shared<Instrument>`。解析相同的标签值会返回同一个共享仪表；请在热路径上缓存 `Shared<Instrument>` 句柄，以避免重复执行受互斥锁保护的线性扫描。
+每次注册都返回一个句柄（`CounterHandle`、`UpDownCounterHandle`、`GaugeHandle`、`HistogramHandle`），提供 `.with(&[&Text]) -> Shared<Instrument>` 和 `.unlabeled() -> Shared<Instrument>`。两者在存储或解析序列之前都会校验传入的标签值数量是否与指标族声明的 `label_names.len()` 一致（缺少或多余标签值都会触发 panic）。解析相同的标签值会返回同一个共享仪表；请在热路径上缓存 `Shared<Instrument>` 句柄，以避免重复执行受互斥锁保护的线性扫描。
 
 ### `LabelSet` API（`core.metrics.label`） {#labelset-api-core-metrics-label}
 
@@ -161,7 +161,7 @@ public type MetricSample is Scalar(Float) | Distribution(HistogramSnapshot);
 public type MetricEntry is { public labels: LabelSet, public sample: MetricSample };
 ```
 
-`MetricFamily` 暴露 `name(&self) -> &Text`、`help(&self) -> &Text`、`kind(&self) -> MetricKind`、`label_names(&self) -> &List<Text>` 以及 `snapshot_entries(&self) -> List<MetricEntry>`。
+`MetricFamily` 暴露 `name(&self) -> &Text`、`help(&self) -> &Text`、`kind(&self) -> MetricKind`、`label_names(&self) -> &List<Text>`、`buckets(&self) -> &HistogramBuckets` 以及 `snapshot_entries(&self) -> List<MetricEntry>`。
 
 ```verum
 mount core.metrics.{Registry, MetricEntry, MetricSample};
@@ -184,7 +184,7 @@ fn inspect_registry(registry: &Registry) {
 
 ### Prometheus 暴露格式（`core.metrics.prometheus`） {#prometheus-exposition-core-metrics-prometheus}
 
-`encode(registry: &Registry) -> Text` 分配缓冲区并编码所有已注册的指标族；`encode_into(registry: &Registry, out: &mut Text)` 直接追加到调用方提供的缓冲区中。Help 字符串会转义 `\` 和 `\n`；标签值会转义 `\`、`\n` 和 `"`。UTF-8 字符原样透传。直方图输出累积的 `<name>_bucket{...,le="..."}` 行、`+Inf` 桶、`<name>_sum` 以及 `<name>_count`。
+`encode(registry: &Registry) -> Text` 分配缓冲区并编码所有已注册的指标族；`encode_into(registry: &Registry, out: &mut Text)` 直接追加到调用方提供的缓冲区中。标签值数量会对照指标族的 `label_names` 进行校验，而非静默截断。Help 字符串会转义 `\` 和 `\n`；标签值会转义 `\`、`\n` 和 `"`。UTF-8 字符原样透传。直方图输出累积的 `<name>_bucket{...,le="..."}` 行、`+Inf` 桶、`<name>_sum` 以及 `<name>_count`。
 
 ### 自定义导出器（`core.metrics.exporter`） {#custom-exporters-core-metrics-exporter}
 

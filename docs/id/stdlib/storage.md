@@ -5,7 +5,7 @@ description: "Subsistem penyimpanan objek agnostik-backend — protokol ObjectSt
 status: regression-only
 locale: "id"
 canonicalId: "stdlib/storage"
-canonicalSha256: "173c51f0d153ac4d"
+canonicalSha256: "7ce7560bff86643e"
 slug: "/id/docs/stdlib/storage"
 ---
 
@@ -129,8 +129,8 @@ yang sama.
 | `UserMetadata.insert` | `fn insert(&mut self, name: Text, value: Text)` | Menyimpan `value` di bawah `name.to_ascii_lowercase()`. |
 | `UserMetadata.get` | `fn get(&self, name: &Text) -> Maybe<Text>` | Pencarian tak-peka huruf besar-kecil. |
 | `UserMetadata.as_map` | `fn as_map(&self) -> &Map<Text, Text>` | Meminjam peta kunci-nilai ternormalisasi. |
-| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Rfc3339Time, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | Memvalidasi `content_length >= 0` (menolak nilai negatif dengan `StorageError.Backend`). |
-| Pengakses `ObjectMetadata` | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> &Rfc3339Time`, `user_metadata() -> &UserMetadata` | Meminjam atau membaca bidang metadata tersimpan (`@derive(Eq, Clone, Debug)`). Perlakukan `etag` sebagai token backend opak. |
+| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Maybe<Rfc3339Time>, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | Memvalidasi `content_length >= 0` (menolak nilai negatif dengan `StorageError.Backend`). |
+| Pengakses `ObjectMetadata` | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> Maybe<Rfc3339Time>`, `user_metadata() -> &UserMetadata` | Meminjam atau membaca bidang metadata tersimpan (`@derive(Eq, Clone, Debug)`). `last_modified()` mengembalikan `Maybe.None` apabila respons layanan tidak membawa stempel waktu modifikasi (misalnya, `put` hanya-tulis). Perlakukan `etag` sebagai token backend opak. |
 
 ### Tipe opsi dan paginasi {#option-types-and-pagination}
 
@@ -194,6 +194,8 @@ URL permintaan keluar dan tanda tangan SigV4. Saat unggahan, entri
 `head`, tajuk respons `x-amz-meta-*` dikupas dan dipulihkan ke dalam
 `ObjectMetadata.user_metadata()`.
 
+Metadata respons mempertahankan nilai layanan otoritatif: tajuk `Last-Modified` diurai secara ketat sebagai stempel waktu RFC 9110/7231 IMF-fixdate (menolak tanggal yang tidak valid dengan `StorageError.Backend`, dan menghasilkan `Maybe.None` apabila tidak ada—seperti pada respons `put` hanya-tulis—tanpa membuat-buat waktu jam dinding lokal). `head` mensyaratkan tajuk `Content-Length` yang valid sehingga panjang yang hilang dapat dibedakan dari objek nol-byte, dan respons `get` berentang `206 Partial Content` mengurai `Content-Range` untuk melaporkan panjang objek lengkap alih-alih panjang irisan.
+
 ### Penandatanganan AWS Signature V4 tingkat rendah (`core.storage.s3.signing`) {#low-level-aws-signature-v4-signing-core-storage-s3-signing}
 
 Untuk permintaan REST AWS kustom di luar `ObjectStore`, panggil pembantu
@@ -212,8 +214,6 @@ AWS):
 ## Keterbatasan saat ini {#current-limitations}
 
 - **`put` sekali-tembak:** `S3Client.put` membuffer seluruh `List<Byte>` dalam satu HTTP `PUT`; unggahan multipart belum diimplementasikan.
-- **Stempel waktu modifikasi:** `list` mengurai stempel waktu RFC 3339 `<LastModified>` layanan dari XML. `put`, `get`, dan `head` saat ini melaporkan jam UTC klien karena penguraian tajuk HTTP IMF-fixdate belum tersambung.
-- **Pelaporan Content-Length:** `get` berentang melaporkan panjang byte isi respons; `head` melaporkan `0` bila server tidak menyertakan `Content-Length`.
 
 ## Status {#status}
 

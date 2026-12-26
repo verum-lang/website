@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core.proof.pcc는 인터프리터에서 안정적입니다. core.proof.reflection은 적합성 인벤토리에서 아직 미검증 상태이며, contracts_old, tactics, kernel_bridge는 감사 전(unaudited) 상태입니다. 런타임 증명 컨테이너는 아티팩트를 보관할 뿐 그 자체로 논리적 수용을 확립하지는 않습니다."
 locale: "ko"
 canonicalId: "stdlib/proof"
-canonicalSha256: "1b96a9d4ded6a4af"
+canonicalSha256: "a0d3f4dbddee2efa"
 slug: "/ko/docs/stdlib/proof"
 ---
 
@@ -259,8 +259,8 @@ fn reflect_double() {
         "Int",
         ["Int"],
     ) {
-        let axiom = to_smtlib_axiom(r);
-        print(axiom);
+        let smt_axiom = to_smtlib_axiom(r);
+        print(smt_axiom);
     }
 }
 ```
@@ -450,7 +450,7 @@ Verum 귀납적 합 타입(`type T is A | B(...)`)으로부터 도출된 귀납�
 mount core.proof.tactics.*;
 
 tactic close_linear() {
-    solve(first { norm_num; omega; auto })
+    first { norm_num; omega; auto }
 }
 
 theorem sum_positive(a: Int, b: Int)

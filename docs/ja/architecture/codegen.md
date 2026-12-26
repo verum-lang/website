@@ -4,7 +4,7 @@ title: コード生成
 description: "Verum ドキュメント: コード生成。"
 locale: "ja"
 canonicalId: "architecture/codegen"
-canonicalSha256: "044698797fa78a9e"
+canonicalSha256: "e1c0bd25612d8089"
 slug: "/ja/docs/architecture/codegen"
 ---
 
@@ -159,19 +159,22 @@ LLVM IR 出力におけるプラットフォームごとのすべての判断 �
 
 ### インラインアセンブリ {#inline-assembly}
 
-`asm.rs` は、型付き制約オペランド（`in("reg")`、`out("reg")`、`inout("reg")`、`sym`）
-およびオプション（`pure`、`volatile`、`nostack`、`nomem`、`readonly`、`preserves_flags`、`noreturn`、`may_unwind`、`intel` / `att_syntax`、`raw`）を用いて、
-Verum の `@asm(...)` 式をカーネルやドライバ向けの LLVM インラインアセンブリへ直接ローワリングします。
+`asm.rs` は、ターゲット固有の命令テンプレートを `@cfg(target_arch = ...)` および
+`@llvm_only(...)` と組み合わせて、Verum の `@asm(...)` 属性およびインラインアセンブリ呼び出しを
+カーネルやドライバ向けの LLVM インラインアセンブリへ直接ローワリングします：
 
 ```verum
-let result: Int = unsafe {
-    @asm(
-        "mov {0}, {1}",
-        out("r") result,
-        in("r") input,
-        options(pure, nomem)
-    )
-};
+@inline(always)
+@llvm_only(reason = "inline assembly")
+@asm("mov {0}, cr0")
+public unsafe fn read_cr0() -> UInt64;
+
+fn spin_hint() {
+    unsafe {
+        @cfg(target_arch = "x86_64")  { @asm("pause"); }
+        @cfg(target_arch = "aarch64") { @asm("yield"); }
+    }
+}
 ```
 
 ビットフィールドレイアウトはメモリマップド I/O 向けに `bitfield.rs` によって処理され、

@@ -4,7 +4,7 @@ title: Каталог тактик
 description: "Документація Verum: каталог тактик."
 locale: "uk"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "ca204bf93fca29e7"
+canonicalSha256: "6f7441b3ee82b215"
 slug: "/uk/docs/tooling/tactic-catalogue"
 ---
 
@@ -296,9 +296,14 @@ ring || nlinarith
 `first_of([t]) ≡ t`.
 
 ```verum
-first { refl; assumption; auto; smt }
+tactic pick_solver() {
+    first { refl; assumption; auto; smt }
+}
+
 // Також приймає спискову форму з комами:
-first [ refl, assumption, auto, smt ]
+tactic pick_solver_list() {
+    first [ refl, assumption, auto, smt ]
+}
 ```
 
 ### Керування виконанням {#control}

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core.proof.pcc ổn định dưới trình thông dịch; core.proof.reflection chưa được xác minh trong bảng kiểm kê tuân thủ; contracts_old, tactics và kernel_bridge chưa được kiểm toán. Các vật chứa chứng minh tại thời gian chạy lưu giữ tạo phẩm và tự thân chúng không thiết lập sự chấp nhận về mặt logic."
 locale: "vi"
 canonicalId: "stdlib/proof"
-canonicalSha256: "1b96a9d4ded6a4af"
+canonicalSha256: "a0d3f4dbddee2efa"
 slug: "/vi/docs/stdlib/proof"
 ---
 
@@ -265,8 +265,8 @@ fn reflect_double() {
         "Int",
         ["Int"],
     ) {
-        let axiom = to_smtlib_axiom(r);
-        print(axiom);
+        let smt_axiom = to_smtlib_axiom(r);
+        print(smt_axiom);
     }
 }
 ```
@@ -461,7 +461,7 @@ Các định luật đại số của bộ tổ hợp được thực thi bởi 
 mount core.proof.tactics.*;
 
 tactic close_linear() {
-    solve(first { norm_num; omega; auto })
+    first { norm_num; omega; auto }
 }
 
 theorem sum_positive(a: Int, b: Int)

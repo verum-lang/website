@@ -5,7 +5,7 @@ description: "백엔드에 비종속적인 객체 스토리지 서브시스템 �
 status: regression-only
 locale: "ko"
 canonicalId: "stdlib/storage"
-canonicalSha256: "173c51f0d153ac4d"
+canonicalSha256: "7ce7560bff86643e"
 slug: "/ko/docs/stdlib/storage"
 ---
 
@@ -120,8 +120,8 @@ public type ObjectStore is protocol {
 | `UserMetadata.insert` | `fn insert(&mut self, name: Text, value: Text)` | `name.to_ascii_lowercase()` 아래에 `value`를 저장합니다. |
 | `UserMetadata.get` | `fn get(&self, name: &Text) -> Maybe<Text>` | 대소문자를 구분하지 않고 조회합니다. |
 | `UserMetadata.as_map` | `fn as_map(&self) -> &Map<Text, Text>` | 정규화된 키-값 맵을 대여합니다. |
-| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Rfc3339Time, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | `content_length >= 0`을 검증합니다(음수 값은 `StorageError.Backend`로 거부). |
-| `ObjectMetadata` 접근자 | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> &Rfc3339Time`, `user_metadata() -> &UserMetadata` | 저장된 메타데이터 필드를 대여하거나 읽습니다(`@derive(Eq, Clone, Debug)`). `etag`는 불투명한 백엔드 토큰으로 취급하십시오. |
+| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Maybe<Rfc3339Time>, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | `content_length >= 0`을 검증합니다(음수 값은 `StorageError.Backend`로 거부). |
+| `ObjectMetadata` 접근자 | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> Maybe<Rfc3339Time>`, `user_metadata() -> &UserMetadata` | 저장된 메타데이터 필드를 대여하거나 읽습니다(`@derive(Eq, Clone, Debug)`). `last_modified()`는 서비스 응답에 수정 타임스탬프가 없는 경우(예: 쓰기 전용 `put`) `Maybe.None`을 반환합니다. `etag`는 불투명한 백엔드 토큰으로 취급하십시오. |
 
 ### 옵션 타입 및 페이지네이션 {#option-types-and-pagination}
 
@@ -177,6 +177,8 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 객체 키는 원시 텍스트로 전달됩니다. `S3Client`는 UTF-8 바이트를 한 번 퍼센트 인코딩하고, `/` 구분자를 보존하며, 리터럴 `%`를 `%25`로 인코딩하고, 나가는 요청 URL과 SigV4 서명 모두에 정확히 동일한 authority와 정규 경로를 적용합니다. 업로드 시 `UserMetadata` 항목은 `x-amz-meta-` 헤더 접두사와 함께 전송되며, `get` 및 `head` 시 `x-amz-meta-*` 응답 헤더는 접두사가 제거되어 `ObjectMetadata.user_metadata()`로 복원됩니다.
 
+응답 메타데이터는 권위 있는 서비스 값을 그대로 보존합니다. `Last-Modified` 헤더는 RFC 9110/7231 IMF-fixdate 타임스탬프로 엄격하게 파싱됩니다(유효하지 않은 날짜는 `StorageError.Backend`로 거부하며, 쓰기 전용 `put` 응답처럼 헤더가 없는 경우에는 로컬 벽시계 시간을 지어내지 않고 `Maybe.None`을 반환합니다). `head`는 누락된 길이를 0바이트 객체와 구별할 수 있도록 유효한 `Content-Length` 헤더를 요구하며, 범위 지정 `206 Partial Content` `get` 응답은 슬라이스 길이가 아니라 전체 객체 길이를 보고하기 위해 `Content-Range`를 파싱합니다.
+
 ### 저수준 AWS Signature V4 서명 (`core.storage.s3.signing`) {#low-level-aws-signature-v4-signing-core-storage-s3-signing}
 
 `ObjectStore` 외부에서 사용자 정의 AWS REST 요청을 처리하려면 SigV4 도우미를 직접 호출하십시오(AWS [헤더 인증](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-header-based-auth.html) 및 [쿼리 인증](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-query-string-auth.html) 테스트 벡터에 대해 검증됨):
@@ -190,8 +192,6 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 ## 현재 제한 사항 {#current-limitations}
 
 - **단일 요청 `put`:** `S3Client.put`은 전체 `List<Byte>`를 단일 HTTP `PUT`으로 버퍼링합니다. 멀티파트 업로드는 구현되어 있지 않습니다.
-- **수정 타임스탬프:** `list`는 XML에서 서비스의 RFC 3339 `<LastModified>` 타임스탬프를 파싱합니다. `put`, `get`, `head`는 HTTP IMF-fixdate 헤더 파싱이 아직 연결되지 않아 현재 클라이언트 UTC 시계를 보고합니다.
-- **Content-Length 보고:** 범위 지정 `get`은 응답 본문 바이트 길이를 보고하며, `head`는 서버가 `Content-Length`를 생략할 때 `0`을 보고합니다.
 
 ## 상태 {#status}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "適合性カバレッジは API およびバックエンドによって異なります。一部の非同期プログラムはネイティブでコンパイル・実行できますが、すべてのエグゼキュータ、デッドライン、キャンセル、またはクリーンアップ経路の同等性を保証するものではありません。本ページで示している LocalExecutor の手順は、駆動すべきタスクが存在すると即座にパニックし、block_on も失敗します。spawn とそのハンドルの await は動作します — LocalExecutor セクションを参照してください。"
 locale: "ja"
 canonicalId: "stdlib/async"
-canonicalSha256: "b488a97077c5486e"
+canonicalSha256: "51bd78da6683f3bc"
 slug: "/ja/docs/stdlib/async"
 ---
 
@@ -1100,17 +1100,18 @@ public type RawWakerVTable is {
     wake_by_ref: fn(&unsafe Byte),
     drop: fn(&unsafe Byte),
 };
-
-noop_waker() -> Waker
-noop_context() -> Context
-Context.from_waker(waker: &Waker) -> Context
-cx.waker() -> &Waker
-
-waker.wake()         // 消費し、タスクをエンキュー
-waker.wake_by_ref()  // 消費せずにエンキュー
-waker.will_wake(&other) -> Bool
-waker.clone()
 ```
+
+| 操作 | シグネチャ / 振る舞い |
+|---|---|
+| `noop_waker()` | `-> Waker` — 何もしない waker を作成する |
+| `noop_context()` | `-> Context` — 何もしない waker に裏付けられたポーリングコンテキストを作成する |
+| `Context.from_waker(waker: &Waker)` | `-> Context` — ポーリング用に借用した waker をラップする |
+| `cx.waker()` | `-> &Waker` — `Context` から waker を借用する |
+| `waker.wake()` | waker を消費し、タスクをエンキューする |
+| `waker.wake_by_ref()` | waker を消費せずにタスクをエンキューする |
+| `waker.will_wake(&other)` | `-> Bool` — 2 つの waker が同じタスクを対象としているかを報告する |
+| `waker.clone()` | `-> Waker` — 通知ハンドルをクローンする |
 
 クローンは自身の通知ハンドルを所有し、元の waker やポーリングコンテキストよりも長く生存できます。生コールバックを実装するアダプタは `unsafe { Waker.from_raw(raw) }` を使用して waker を構築します。呼び出し元は 1 つの生存中のハンドルを譲渡し、各クローンが有効なデータおよびコールバックを保持し続けることを保証します。`wake_by_ref` はハンドルを保持します。`wake` または `drop` のいずれかがハンドルを消費します。
 

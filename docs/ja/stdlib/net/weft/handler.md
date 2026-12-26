@@ -4,7 +4,7 @@ title: "ハンドラと FromRequest エクストラクタ"
 description: "WeftRequest、Handler、Middleware、Next、catch_panic、FromRequest、および PathParam<T>、QueryParam<T>、BodyBytes、BodyText、Json<T> などの組み込みエクストラクタ。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "a11918c416f509b2"
+canonicalSha256: "ea404e31524f07fa"
 slug: "/ja/docs/stdlib/net/weft/handler"
 status: unverified
 status_detail: "WeftRequest、Handler、Middleware、アフィン型 Next、catch_panic、FromRequest、および Json<T> エクストラクタは core.net.weft.{handler, json_extractor} に実装されており、INVENTORY.md にはサブモジュールごとの個別の適合性行はありません。"
@@ -244,15 +244,31 @@ implement JsonDeserialize<Label> for Label {
 
 #### `JsonExtractError` — 型付き拒否エラー {#jsonextracterror-typed-rejection}
 
+`JsonExtractError` バリアントのペイロードフィールドはすべて `public` であるため、外部の呼び出し元は直接パターンマッチして診断情報を検査できます：
+
 ```verum
 public type JsonExtractError is
     | MissingContentType
-    | WrongContentType { actual: Text }
-    | PayloadTooLarge { len: Int, cap: Int }
-    | InvalidUtf8 { offset: Int }
-    | ParseError { json_err: JsonError }
-    | ShapeMismatch { reason: Text, path: Text }
-    | RefinementViolation { reason: Text, path: Text };
+    | WrongContentType { public actual: Text }
+    | PayloadTooLarge { public len: Int, public cap: Int }
+    | InvalidUtf8 { public offset: Int }
+    | ParseError { public json_err: JsonError }
+    | ShapeMismatch { public reason: Text, public path: Text }
+    | RefinementViolation { public reason: Text, public path: Text };
+```
+
+```verum
+mount core.net.weft.json_extractor.{extract_json, JsonExtractError, JsonExtractorConfig};
+
+fn describe_rejection(req: &WeftRequest) -> Text {
+    match extract_json<Int>(req, JsonExtractorConfig.default()) {
+        Result.Ok(v) => f"ok:{v}",
+        Result.Err(JsonExtractError.WrongContentType { actual }) => f"wrong-type:{actual}",
+        Result.Err(JsonExtractError.InvalidUtf8 { offset }) => f"bad-utf8:{offset}",
+        Result.Err(JsonExtractError.ParseError { json_err }) => f"json:{json_err.line}:{json_err.column}",
+        Result.Err(other) => f"{other}",
+    }
+}
 ```
 
 `JsonExtractError.into_response(self) -> Response` は各バリアントを、それぞれのデフォルト HTTP ステータスを持つ `text/plain; charset=utf-8` レスポンスとしてレンダリングします。

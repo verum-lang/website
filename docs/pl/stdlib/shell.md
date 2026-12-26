@@ -7,7 +7,7 @@ status_detail: "Testy zgodności interpretera obejmują ShellResult/ShellError o
 slug: "/pl/docs/stdlib/shell"
 locale: "pl"
 canonicalId: "stdlib/shell"
-canonicalSha256: "8c640ee273bc4754"
+canonicalSha256: "3921432eb7e03143"
 ---
 
 # `core.shell` — typowane skrypty powłoki {#core-shell-typed-shell-scripting}
@@ -168,7 +168,9 @@ let pipe = pipeline()
 let result = pipe.run().await?;
 ```
 
-`pipeline()` zwraca `Pipeline<Text, Text>`, którego etapy `Command` łączą się potokami powłoki, a etapy wierszowe (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) wykonują się w zadeklarowanej kolejności na przechwyconym stdout.
+`pipeline()` zwraca `Pipeline<Text, Text>`, który wykonuje przeplatane etapy `Command` oraz etapy wierszowe (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) dokładnie w kolejności deklaracji. Sąsiadujące etapy `Command` łączą się potokami powłoki; etapy wierszowe uruchamiają się w zadeklarowanym miejscu i przesyłają strumieniowo przekształcone wyjście na standardowe wejście (stdin) każdego kolejnego polecenia, z nieblokującą obsługą przeciwciśnienia (*backpressure*), obsługą wczesnego zakończenia (*broken pipe*) oraz wsparciem dla anulowania. Potoki złożone wyłącznie z poleceń wykonują się bezpośrednio i zachowują dosłownie kod wyjścia, stderr oraz surowe bajty.
+
+Potoki uruchamia się za pomocą `run()`, `run_in(&ctx)`, `run_with_cancel(&token, grace)` lub `run_with_cancel_in(&ctx, &token, grace)` — z zachowaniem aktywnych lub jawnych granic uprawnień i środowiska `ShellContext` na każdym etapie.
 
 `core.shell.transducer` dostarcza zorientowane na powłokę fabryki nad `core.base.iterator.{Reducer, ReduceResult, Transducer, StatefulTransducer}`:
 

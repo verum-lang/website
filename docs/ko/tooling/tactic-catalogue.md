@@ -4,7 +4,7 @@ title: "전술 카탈로그"
 description: "Verum 문서: 전술 카탈로그."
 locale: "ko"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "ca204bf93fca29e7"
+canonicalSha256: "6f7441b3ee82b215"
 slug: "/ko/docs/tooling/tactic-catalogue"
 ---
 
@@ -297,9 +297,14 @@ ring || nlinarith
 `first_of([t]) ≡ t`로 축소됩니다.
 
 ```verum
-first { refl; assumption; auto; smt }
+tactic pick_solver() {
+    first { refl; assumption; auto; smt }
+}
+
 // 쉼표를 사용하는 리스트 형식도 허용됩니다:
-first [ refl, assumption, auto, smt ]
+tactic pick_solver_list() {
+    first [ refl, assumption, auto, smt ]
+}
 ```
 
 ### 제어(Control) {#control}

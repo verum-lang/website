@@ -5,7 +5,7 @@ description: "Backend-agnostisches Objektspeicher-Subsystem — ObjectStore-Prot
 status: regression-only
 locale: "de"
 canonicalId: "stdlib/storage"
-canonicalSha256: "173c51f0d153ac4d"
+canonicalSha256: "7ce7560bff86643e"
 slug: "/de/docs/stdlib/storage"
 ---
 
@@ -133,8 +133,8 @@ denselben Eintrag.
 | `UserMetadata.insert` | `fn insert(&mut self, name: Text, value: Text)` | Speichert `value` unter `name.to_ascii_lowercase()`. |
 | `UserMetadata.get` | `fn get(&self, name: &Text) -> Maybe<Text>` | Groß-/kleinschreibungsunabhängige Suche. |
 | `UserMetadata.as_map` | `fn as_map(&self) -> &Map<Text, Text>` | Leiht die normalisierte Schlüssel-Wert-Map aus. |
-| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Rfc3339Time, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | Prüft `content_length >= 0` (weist negative Werte mit `StorageError.Backend` ab). |
-| `ObjectMetadata`-Akzessoren | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> &Rfc3339Time`, `user_metadata() -> &UserMetadata` | Leihen oder lesen gespeicherte Metadatenfelder (`@derive(Eq, Clone, Debug)`). Behandeln Sie `etag` als opakes Backend-Token. |
+| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Maybe<Rfc3339Time>, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | Prüft `content_length >= 0` (weist negative Werte mit `StorageError.Backend` ab). |
+| `ObjectMetadata`-Akzessoren | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> Maybe<Rfc3339Time>`, `user_metadata() -> &UserMetadata` | Leihen oder lesen gespeicherte Metadatenfelder (`@derive(Eq, Clone, Debug)`). `last_modified()` gibt `Maybe.None` zurück, wenn die Dienstantwort keinen Änderungszeitstempel enthält (etwa bei einem reinen Schreib-`put`). Behandeln Sie `etag` als opakes Backend-Token. |
 
 ### Optionstypen und Paginierung {#option-types-and-pagination}
 
@@ -197,6 +197,16 @@ Upload werden `UserMetadata`-Einträge mit dem Header-Präfix `x-amz-meta-`
 gesendet; bei `get` und `head` werden `x-amz-meta-*`-Antwort-Header entfernt und
 in `ObjectMetadata.user_metadata()` wiederhergestellt.
 
+Antwort-Metadaten bewahren maßgebliche Dienstwerte: `Last-Modified`-Header
+werden strikt als RFC-9110-/7231-IMF-Fixdate-Zeitstempel geparst (ungültige
+Daten werden mit `StorageError.Backend` zurückgewiesen, und bei Abwesenheit —
+etwa bei reinen Schreib-`put`-Antworten — wird `Maybe.None` geliefert, ohne
+lokale Systemzeit zu fingieren). `head` erfordert einen gültigen
+`Content-Length`-Header, sodass eine fehlende Länge von einem Null-Byte-Objekt
+unterscheidbar ist, und Bereichs-`get`-Antworten mit `206 Partial Content`
+parsen `Content-Range`, um die vollständige Objektlänge statt der Teillänge zu
+melden.
+
 ### Low-Level-AWS-Signatur-V4-Signierung (`core.storage.s3.signing`) {#low-level-aws-signature-v4-signing-core-storage-s3-signing}
 
 Für benutzerdefinierte AWS-REST-Anfragen außerhalb von `ObjectStore` rufen Sie
@@ -213,8 +223,6 @@ und [Query-Authentifizierung](https://docs.aws.amazon.com/AmazonS3/latest/develo
 ## Aktuelle Einschränkungen {#current-limitations}
 
 - **Einmaliges `put`:** `S3Client.put` puffert die vollständige `List<Byte>` in einem einzigen HTTP-`PUT`; Multipart-Upload ist nicht implementiert.
-- **Änderungszeitstempel:** `list` parst den RFC-3339-`<LastModified>`-Zeitstempel des Dienstes aus XML. `put`, `get` und `head` melden derzeit die Client-UTC-Uhr, da das Parsen von HTTP-IMF-Fixdate-Headern noch nicht verdrahtet ist.
-- **Content-Length-Meldung:** Ein Bereichs-`get` meldet die Byte-Länge des Antwort-Bodys; `head` meldet `0`, wenn der Server `Content-Length` weglässt.
 
 ## Status {#status}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "적합성 커버리지는 API와 백엔드에 따라 다릅니다. 일부 비동기 프로그램은 네이티브로 컴파일되고 실행되지만, 이것이 모든 실행기, 데드라인, 취소 또는 정리 경로의 동등성을 보장하지는 않습니다. 이 문서에서 설명하는 LocalExecutor 호출 순서는 구동할 태스크가 생기는 즉시 패닉하며, block_on 역시 실패합니다. spawn 호출 후 핸들을 await하는 방식은 동작하므로 LocalExecutor 섹션을 참고하시기 바랍니다."
 locale: "ko"
 canonicalId: "stdlib/async"
-canonicalSha256: "b488a97077c5486e"
+canonicalSha256: "51bd78da6683f3bc"
 slug: "/ko/docs/stdlib/async"
 ---
 
@@ -1398,17 +1398,18 @@ public type RawWakerVTable is {
     wake_by_ref: fn(&unsafe Byte),
     drop: fn(&unsafe Byte),
 };
-
-noop_waker() -> Waker
-noop_context() -> Context
-Context.from_waker(waker: &Waker) -> Context
-cx.waker() -> &Waker
-
-waker.wake()         // 소비, 태스크를 대기열에 삽입
-waker.wake_by_ref()  // 소비하지 않고 대기열에 삽입
-waker.will_wake(&other) -> Bool
-waker.clone()
 ```
+
+| 연산 | 시그니처 / 동작 |
+|---|---|
+| `noop_waker()` | `-> Waker` — 아무 작업도 수행하지 않는(no-op) waker를 생성합니다 |
+| `noop_context()` | `-> Context` — no-op waker를 기반으로 폴 컨텍스트를 생성합니다 |
+| `Context.from_waker(waker: &Waker)` | `-> Context` — 폴링을 위해 대여한 waker를 래핑합니다 |
+| `cx.waker()` | `-> &Waker` — `Context`에서 waker를 대여합니다 |
+| `waker.wake()` | waker를 소비하고 태스크를 대기열에 삽입합니다 |
+| `waker.wake_by_ref()` | waker를 소비하지 않고 태스크를 대기열에 삽입합니다 |
+| `waker.will_wake(&other)` | `-> Bool` — 두 waker가 동일한 태스크를 대상으로 하는지 보고합니다 |
+| `waker.clone()` | `-> Waker` — 알림 핸들을 복제합니다 |
 
 복제본은 자신의 알림 핸들을 소유하며 원본 waker나 폴 컨텍스트보다 더 오래 살 수
 있습니다. 원시 콜백을 구현하는 어댑터는 `unsafe { Waker.from_raw(raw) }`로 waker를

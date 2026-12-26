@@ -7,7 +7,7 @@ status_detail: "インタプリタ適合性テストは ShellResult/ShellError �
 slug: "/ja/docs/stdlib/shell"
 locale: "ja"
 canonicalId: "stdlib/shell"
-canonicalSha256: "8c640ee273bc4754"
+canonicalSha256: "3921432eb7e03143"
 ---
 
 # `core.shell` — 型付きシェルスクリプト {#core-shell-typed-shell-scripting}
@@ -157,7 +157,9 @@ let pipe = pipeline()
 let result = pipe.run().await?;
 ```
 
-`pipeline()` は `Pipeline<Text, Text>` を返します。その `Command` ステージはシェルパイプで結合され、行ステージ（`with_map`、`with_filter`、`with_take`、`with_drop`、`with_transducer`）は捕捉された stdout に対して宣言順に実行されます。
+`pipeline()` は、交互に配置された `Command` ステージと行ステージ（`with_map`、`with_filter`、`with_take`、`with_drop`、`with_transducer`）を正確な宣言順で実行する `Pipeline<Text, Text>` を返します。連続する `Command` ステージはシェルパイプで結合され、行ステージは宣言された位置で実行されて、ノンブロッキングのバックプレッシャ制御、早期終了（broken-pipe）処理、およびキャンセルサポートを伴いながら、変換された出力を後続コマンドの stdin へストリーミングします。コマンドのみのパイプラインは直接実行され、終了ステータス、stderr、および生のバイト列をそのまま保持します。
+
+パイプラインは `run()`、`run_in(&ctx)`、`run_with_cancel(&token, grace)`、または `run_with_cancel_in(&ctx, &token, grace)` で実行します。アクティブまたは明示的な `ShellContext` の権限および環境境界がすべてのステージにわたって保持されます。
 
 `core.shell.transducer` は `core.base.iterator.{Reducer, ReduceResult, Transducer, StatefulTransducer}` 上のシェル向けファクトリを提供します：
 

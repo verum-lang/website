@@ -5,7 +5,7 @@ description: "Arka uçtan bağımsız nesne depolama alt sistemi — ObjectStore
 status: regression-only
 locale: "tr"
 canonicalId: "stdlib/storage"
-canonicalSha256: "173c51f0d153ac4d"
+canonicalSha256: "7ce7560bff86643e"
 slug: "/tr/docs/stdlib/storage"
 ---
 
@@ -120,8 +120,8 @@ Altı `ObjectStore` yöntemi ağ G/Ç gerçekleştirir ve `async fn` iken, `pres
 | `UserMetadata.insert` | `fn insert(&mut self, name: Text, value: Text)` | `value` değerini `name.to_ascii_lowercase()` altında saklar. |
 | `UserMetadata.get` | `fn get(&self, name: &Text) -> Maybe<Text>` | Büyük/küçük harfe duyarsız arama. |
 | `UserMetadata.as_map` | `fn as_map(&self) -> &Map<Text, Text>` | Normalleştirilmiş anahtar-değer eşlemini ödünç alır. |
-| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Rfc3339Time, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | `content_length >= 0` koşulunu doğrular (negatif değerleri `StorageError.Backend` ile reddeder). |
-| `ObjectMetadata` erişimcileri | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> &Rfc3339Time`, `user_metadata() -> &UserMetadata` | Saklanan üst veri alanlarını ödünç alır veya okur (`@derive(Eq, Clone, Debug)`). `etag` değerini opak bir arka uç belirteci olarak ele alın. |
+| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Maybe<Rfc3339Time>, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | `content_length >= 0` koşulunu doğrular (negatif değerleri `StorageError.Backend` ile reddeder). |
+| `ObjectMetadata` erişimcileri | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> Maybe<Rfc3339Time>`, `user_metadata() -> &UserMetadata` | Saklanan üst veri alanlarını ödünç alır veya okur (`@derive(Eq, Clone, Debug)`). Hizmet yanıtı bir değişiklik zaman damgası taşımadığında (örneğin yalnızca yazmaya yönelik bir `put` işleminde) `last_modified()` `Maybe.None` döndürür. `etag` değerini opak bir arka uç belirteci olarak ele alın. |
 
 ### Seçenek türleri ve sayfalama {#option-types-and-pagination}
 
@@ -177,6 +177,8 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 Nesne anahtarları ham metin olarak iletilir: `S3Client` UTF-8 baytlarını bir kez yüzde-kodlar (percent-encode), `/` ayırıcılarını korur, düz `%` karakterini `%25` olarak kodlar ve hem giden istek URL'sine hem de SigV4 imzasına birebir aynı yetki ve kurallı yolu uygular. Yükleme sırasında `UserMetadata` girdileri `x-amz-meta-` başlık önekiyle gönderilir; `get` ve `head` işlemlerinde `x-amz-meta-*` yanıt başlıkları soyularak `ObjectMetadata.user_metadata()` içine geri yüklenir.
 
+Yanıt üst verileri yetkili hizmet değerlerini korur: `Last-Modified` başlıkları katı biçimde RFC 9110/7231 IMF-fixdate zaman damgaları olarak ayrıştırılır (geçersiz tarihleri `StorageError.Backend` ile reddeder ve yerel duvar saati zamanı uydurmadan, yalnızca yazmaya yönelik `put` yanıtları gibi bulunmadığı durumlarda `Maybe.None` üretir). `head`, eksik bir uzunluğun sıfır baytlık bir nesneden ayırt edilebilmesi için geçerli bir `Content-Length` başlığı gerektirir ve aralıklı `206 Partial Content` `get` yanıtları dilim uzunluğu yerine tam nesne uzunluğunu bildirmek için `Content-Range` başlığını ayrıştırır.
+
 ### Düşük düzeyli AWS Signature V4 imzalama (`core.storage.s3.signing`) {#low-level-aws-signature-v4-signing-core-storage-s3-signing}
 
 `ObjectStore` dışındaki özel AWS REST istekleri için SigV4 yardımcılarını doğrudan çağırın (AWS [başlık kimlik doğrulama](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-header-based-auth.html) ve [sorgu kimlik doğrulama](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-query-string-auth.html) test vektörlerine karşı doğrulanmıştır):
@@ -190,8 +192,6 @@ Nesne anahtarları ham metin olarak iletilir: `S3Client` UTF-8 baytlarını bir 
 ## Mevcut sınırlamalar {#current-limitations}
 
 - **Tek seferlik `put`:** `S3Client.put`, tüm `List<Byte>` değerini tek bir HTTP `PUT` isteğinde arabelleğe alır; çok parçalı yükleme (multipart upload) uygulanmamıştır.
-- **Değişiklik zaman damgaları:** `list`, hizmetin XML içindeki RFC 3339 `<LastModified>` zaman damgasını ayrıştırır. `put`, `get` ve `head`, HTTP IMF-fixdate başlık ayrıştırması henüz bağlanmadığı için şu anda istemci UTC saatini raporlar.
-- **Content-Length bildirimi:** Aralıklı bir `get` yanıt gövdesi bayt uzunluğunu raporlar; sunucu `Content-Length` başlığını atladığında `head` `0` raporlar.
 
 ## Durum {#status}
 

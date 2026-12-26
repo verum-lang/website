@@ -4,7 +4,7 @@ title: 策略目錄
 description: "Verum 文件：策略目錄。"
 locale: "zh-tw"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "ca204bf93fca29e7"
+canonicalSha256: "6f7441b3ee82b215"
 slug: "/zh-tw/docs/tooling/tactic-catalogue"
 ---
 
@@ -219,9 +219,14 @@ ring || nlinarith
 針對一組清單的首次成功選擇。等價於巢狀的 `orelse`，但在三個以上替代方案時更具可讀性。單元素形式會折疊：`first_of([t]) ≡ t`。
 
 ```verum
-first { refl; assumption; auto; smt }
+tactic pick_solver() {
+    first { refl; assumption; auto; smt }
+}
+
 // 亦接受以逗號分隔的清單形式：
-first [ refl, assumption, auto, smt ]
+tactic pick_solver_list() {
+    first [ refl, assumption, auto, smt ]
+}
 ```
 
 ### 控制（Control） {#control}

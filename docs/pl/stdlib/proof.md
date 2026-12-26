@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core.proof.pcc jest stabilne w interpreterze; core.proof.reflection jest niezweryfikowane w inwentarzu zgodności; contracts_old, tactics i kernel_bridge nie przeszły audytu. Kontenery dowodowe czasu wykonania przechowują artefakty i same w sobie nie ustanawiają akceptacji logicznej."
 locale: "pl"
 canonicalId: "stdlib/proof"
-canonicalSha256: "1b96a9d4ded6a4af"
+canonicalSha256: "a0d3f4dbddee2efa"
 slug: "/pl/docs/stdlib/proof"
 ---
 
@@ -270,8 +270,8 @@ fn reflect_double() {
         "Int",
         ["Int"],
     ) {
-        let axiom = to_smtlib_axiom(r);
-        print(axiom);
+        let smt_axiom = to_smtlib_axiom(r);
+        print(smt_axiom);
     }
 }
 ```
@@ -466,7 +466,7 @@ Prawa algebraiczne kombinatorów wymuszane przez upraszczacz taktyk:
 mount core.proof.tactics.*;
 
 tactic close_linear() {
-    solve(first { norm_num; omega; auto })
+    first { norm_num; omega; auto }
 }
 
 theorem sum_positive(a: Int, b: Int)

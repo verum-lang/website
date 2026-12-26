@@ -5,7 +5,7 @@ status: regression-only
 status_detail: "Interpreter-Konformitätstests bestehen für core.metrics.ewma (stable), decken core.metrics.label ab (regression-only) und decken core.metrics.histogram sowie core.metrics.value partiell ab; Registry, Exporter, Instrument und Prometheus-Textkodierung sind noch nicht verifiziert."
 locale: "de"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "410feb1d46b4cfcc"
+canonicalSha256: "1bd567e09b9241bb"
 slug: "/de/docs/stdlib/metrics"
 ---
 
@@ -167,14 +167,18 @@ fn record_latency(registry: &Registry) -> HistogramSnapshot {
 Registrieren Sie Familien mit `registry.counter(CounterConfig)`,
 `registry.up_down_counter(UpDownCounterConfig)`,
 `registry.gauge(GaugeConfig)` und `registry.histogram(HistogramConfig)`. Das
-erneute Registrieren eines bestehenden Metriknamens mit demselben `MetricKind`
-gibt die bestehende Familie zurück; das erneute Registrieren mit einem anderen
-`MetricKind` löst eine Panic aus.
+erneute Registrieren eines bestehenden Metriknamens gibt die bestehende
+Familie zurück, wenn `MetricKind`, die geordneten `label_names` und (bei
+Histogrammen) die `HistogramBuckets`-Grenzen übereinstimmen; jede Abweichung bei
+Kind, Label-Schema oder Bucket-Grenzen löst eine Panic aus.
 
 Jede Registrierung gibt ein Handle (`CounterHandle`, `UpDownCounterHandle`,
 `GaugeHandle`, `HistogramHandle`) mit `.with(&[&Text]) -> Shared<Instrument>`
-und `.unlabeled() -> Shared<Instrument>` zurück. Das Auflösen derselben
-Label-Werte liefert dasselbe geteilte Instrument; cachen Sie das
+und `.unlabeled() -> Shared<Instrument>` zurück. Beide prüfen vor dem
+Speichern oder Auflösen einer Zeitreihe, dass die übergebene Anzahl an
+Label-Werten mit der deklarierten `label_names.len()` der Familie übereinstimmt
+(und lösen bei fehlenden oder überzähligen Werten eine Panic aus). Das Auflösen
+derselben Label-Werte liefert dasselbe geteilte Instrument; cachen Sie das
 `Shared<Instrument>`-Handle auf Hot Paths, um die mutexgeschützte lineare Suche
 nicht zu wiederholen.
 
@@ -197,7 +201,8 @@ public type MetricEntry is { public labels: LabelSet, public sample: MetricSampl
 ```
 
 `MetricFamily` stellt `name(&self) -> &Text`, `help(&self) -> &Text`,
-`kind(&self) -> MetricKind`, `label_names(&self) -> &List<Text>` und
+`kind(&self) -> MetricKind`, `label_names(&self) -> &List<Text>`,
+`buckets(&self) -> &HistogramBuckets` und
 `snapshot_entries(&self) -> List<MetricEntry>` bereit.
 
 ```verum
@@ -223,11 +228,12 @@ fn inspect_registry(registry: &Registry) {
 
 `encode(registry: &Registry) -> Text` allokiert einen Puffer und kodiert alle
 registrierten Familien; `encode_into(registry: &Registry, out: &mut Text)` hängt
-direkt an einen vom Aufrufer bereitgestellten Puffer an. Hilfetexte maskieren
-`\` und `\n`; Label-Werte maskieren `\`, `\n` und `"`. UTF-8-Zeichen werden
-unverändert durchgereicht. Histogramme geben kumulative
-`<name>_bucket{...,le="..."}`-Zeilen, einen `+Inf`-Bucket, `<name>_sum` und
-`<name>_count` aus.
+direkt an einen vom Aufrufer bereitgestellten Puffer an. Die Anzahl der
+Label-Werte wird gegen `label_names` der Familie geprüft, statt stillschweigend
+abgeschnitten zu werden. Hilfetexte maskieren `\` und `\n`; Label-Werte
+maskieren `\`, `\n` und `"`. UTF-8-Zeichen werden unverändert durchgereicht.
+Histogramme geben kumulative `<name>_bucket{...,le="..."}`-Zeilen, einen
+`+Inf`-Bucket, `<name>_sum` und `<name>_count` aus.
 
 ### Benutzerdefinierte Exporter (`core.metrics.exporter`) {#custom-exporters-core-metrics-exporter}
 

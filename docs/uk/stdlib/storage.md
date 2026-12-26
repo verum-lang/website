@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Модульні та регресійні тести інтерпретатора покривають типи та форматування помилок core.storage.types; підписання S3 SigV4 та клієнт S3 мають неверифіковані набори в інвентарі відповідності."
 locale: "uk"
 canonicalId: "stdlib/storage"
-canonicalSha256: "173c51f0d153ac4d"
+canonicalSha256: "7ce7560bff86643e"
 slug: "/uk/docs/stdlib/storage"
 ---
 
@@ -121,8 +121,8 @@ public type ObjectStore is protocol {
 | `UserMetadata.insert` | `fn insert(&mut self, name: Text, value: Text)` | Зберегти `value` за ключем `name.to_ascii_lowercase()`. |
 | `UserMetadata.get` | `fn get(&self, name: &Text) -> Maybe<Text>` | Пошук без урахування регістру. |
 | `UserMetadata.as_map` | `fn as_map(&self) -> &Map<Text, Text>` | Запозичити нормалізовану карту ключ-значення. |
-| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Rfc3339Time, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | Перевірити `content_length >= 0` (відхиляє від’ємні значення помилкою `StorageError.Backend`). |
-| Аксесори `ObjectMetadata` | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> &Rfc3339Time`, `user_metadata() -> &UserMetadata` | Запозичують або читають збережені поля метаданих (`@derive(Eq, Clone, Debug)`). Трактуйте `etag` як непрозорий токен бекенду. |
+| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Maybe<Rfc3339Time>, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | Перевірити `content_length >= 0` (відхиляє від’ємні значення помилкою `StorageError.Backend`). |
+| Аксесори `ObjectMetadata` | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> Maybe<Rfc3339Time>`, `user_metadata() -> &UserMetadata` | Запозичують або читають збережені поля метаданих (`@derive(Eq, Clone, Debug)`). `last_modified()` повертає `Maybe.None`, коли відповідь сервісу не містить позначки часу модифікації (наприклад, при `put`, що працює лише на запис). Трактуйте `etag` як непрозорий токен бекенду. |
 
 ### Типи параметрів і пагінація {#option-types-and-pagination}
 
@@ -178,6 +178,8 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 Ключі об’єктів передаються як сирий текст: `S3Client` один раз виконує відсоткове кодування байтів UTF-8, зберігає роздільники `/`, кодує літеральний `%` як `%25` і застосовує точно той самий authority і канонічний шлях як до вихідного URL запиту, так і до підпису SigV4. Під час завантаження записи `UserMetadata` надсилаються з префіксом заголовка `x-amz-meta-`; під час `get` і `head` префікси заголовків відповіді `x-amz-meta-*` знімаються й відновлюються в `ObjectMetadata.user_metadata()`.
 
+Метадані відповіді зберігають авторитетні значення сервісу: заголовки `Last-Modified` суворо розбираються як позначки часу RFC 9110/7231 IMF-fixdate (відхиляючи невалідні дати помилкою `StorageError.Backend` і повертаючи `Maybe.None` за відсутності заголовка — як-от у відповідях на `put` лише для запису — без вигадування локального годинникового часу). `head` вимагає валідного заголовка `Content-Length`, тож відсутня довжина відрізняється від об’єкта нульового розміру, а діапазонні відповіді `get` зі статусом `206 Partial Content` розбирають `Content-Range`, щоб повідомляти повну довжину об’єкта, а не довжину зрізу.
+
 ### Низькорівневе підписання AWS Signature V4 (`core.storage.s3.signing`) {#low-level-aws-signature-v4-signing-core-storage-s3-signing}
 
 Для власних REST-запитів AWS поза `ObjectStore` викликайте помічники SigV4 напряму (перевірено за тестовими векторами AWS [автентифікації в заголовку](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-header-based-auth.html) та [автентифікації в рядку запиту](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-query-string-auth.html)):
@@ -191,8 +193,6 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 ## Поточні обмеження {#current-limitations}
 
 - **Одноразовий `put`:** `S3Client.put` буферизує весь `List<Byte>` в одному HTTP `PUT`; багаточастинне завантаження не реалізовано.
-- **Мітки часу модифікації:** `list` розбирає позначку часу `<LastModified>` у форматі RFC 3339 з XML сервісу. `put`, `get` і `head` наразі повідомляють клієнтський годинник UTC, оскільки розбір заголовків HTTP IMF-fixdate ще не підключено.
-- **Звітування `Content-Length`:** діапазонний `get` повідомляє байтову довжину тіла відповіді; `head` повідомляє `0`, коли сервер опускає `Content-Length`.
 
 ## Статус {#status}
 

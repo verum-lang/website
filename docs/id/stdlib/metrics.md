@@ -5,7 +5,7 @@ status: regression-only
 status_detail: "Pengujian kesesuaian interpreter lulus untuk core.metrics.ewma (stable), mencakup core.metrics.label (regression-only), serta mencakup sebagian core.metrics.histogram dan core.metrics.value; registri, pengekspor, instrumen, dan penyandian teks Prometheus masih berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "410feb1d46b4cfcc"
+canonicalSha256: "1bd567e09b9241bb"
 slug: "/id/docs/stdlib/metrics"
 ---
 
@@ -158,9 +158,9 @@ fn record_latency(registry: &Registry) -> HistogramSnapshot {
 
 ### Pendaftaran dan handle {#registration-and-handles}
 
-Daftarkan keluarga dengan `registry.counter(CounterConfig)`, `registry.up_down_counter(UpDownCounterConfig)`, `registry.gauge(GaugeConfig)`, dan `registry.histogram(HistogramConfig)`. Mendaftarkan ulang nama metrik yang sudah ada dengan `MetricKind` yang sama akan mengembalikan keluarga yang ada; mendaftarkan ulang dengan `MetricKind` berbeda akan memicu panic.
+Daftarkan keluarga dengan `registry.counter(CounterConfig)`, `registry.up_down_counter(UpDownCounterConfig)`, `registry.gauge(GaugeConfig)`, dan `registry.histogram(HistogramConfig)`. Mendaftarkan ulang nama metrik yang sudah ada akan mengembalikan keluarga yang ada apabila `MetricKind`, `label_names` terurut, dan (untuk histogram) batas `HistogramBuckets` semuanya cocok; ketidakcocokan apa pun pada jenis, skema label, atau batas ember akan memicu panic.
 
-Setiap pendaftaran mengembalikan handle (`CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`) dengan `.with(&[&Text]) -> Shared<Instrument>` dan `.unlabeled() -> Shared<Instrument>`. Penyelesaian nilai label yang sama mengembalikan instrumen bersama yang sama; simpan handle `Shared<Instrument>` di cache pada jalur panas untuk menghindari pengulangan pemindaian linear yang dilindungi mutex.
+Setiap pendaftaran mengembalikan handle (`CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`) dengan `.with(&[&Text]) -> Shared<Instrument>` dan `.unlabeled() -> Shared<Instrument>`. Keduanya memvalidasi bahwa jumlah nilai label yang diberikan cocok dengan `label_names.len()` yang dideklarasikan keluarga sebelum menyimpan atau menyelesaikan suatu seri (memicu panic jika ada nilai yang kurang atau berlebih). Penyelesaian nilai label yang sama mengembalikan instrumen bersama yang sama; simpan handle `Shared<Instrument>` di cache pada jalur panas untuk menghindari pengulangan pemindaian linear yang dilindungi mutex.
 
 ### API `LabelSet` (`core.metrics.label`) {#labelset-api-core-metrics-label}
 
@@ -174,7 +174,7 @@ public type MetricSample is Scalar(Float) | Distribution(HistogramSnapshot);
 public type MetricEntry is { public labels: LabelSet, public sample: MetricSample };
 ```
 
-`MetricFamily` memaparkan `name(&self) -> &Text`, `help(&self) -> &Text`, `kind(&self) -> MetricKind`, `label_names(&self) -> &List<Text>`, dan `snapshot_entries(&self) -> List<MetricEntry>`.
+`MetricFamily` memaparkan `name(&self) -> &Text`, `help(&self) -> &Text`, `kind(&self) -> MetricKind`, `label_names(&self) -> &List<Text>`, `buckets(&self) -> &HistogramBuckets`, dan `snapshot_entries(&self) -> List<MetricEntry>`.
 
 ```verum
 mount core.metrics.{Registry, MetricEntry, MetricSample};
@@ -197,7 +197,7 @@ fn inspect_registry(registry: &Registry) {
 
 ### Eksposisi Prometheus (`core.metrics.prometheus`) {#prometheus-exposition-core-metrics-prometheus}
 
-`encode(registry: &Registry) -> Text` mengalokasikan penyangga dan menyandikan semua keluarga terdaftar; `encode_into(registry: &Registry, out: &mut Text)` menambahkan langsung ke penyangga yang disediakan pemanggil. String bantuan meloloskan `\` dan `\n`; nilai label meloloskan `\`, `\n`, dan `"`. Karakter UTF-8 diteruskan apa adanya. Histogram memancarkan baris `<name>_bucket{...,le="..."}` kumulatif, sebuah ember `+Inf`, `<name>_sum`, dan `<name>_count`.
+`encode(registry: &Registry) -> Text` mengalokasikan penyangga dan menyandikan semua keluarga terdaftar; `encode_into(registry: &Registry, out: &mut Text)` menambahkan langsung ke penyangga yang disediakan pemanggil. Jumlah nilai label diverifikasi terhadap `label_names` keluarga alih-alih dipotong secara diam-diam. String bantuan meloloskan `\` dan `\n`; nilai label meloloskan `\`, `\n`, dan `"`. Karakter UTF-8 diteruskan apa adanya. Histogram memancarkan baris `<name>_bucket{...,le="..."}` kumulatif, sebuah ember `+Inf`, `<name>_sum`, dan `<name>_count`.
 
 ### Pengekspor kustom (`core.metrics.exporter`) {#custom-exporters-core-metrics-exporter}
 

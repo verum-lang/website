@@ -5,7 +5,7 @@ description: "Не зависящая от бэкенда подсистема �
 status: regression-only
 locale: "ru"
 canonicalId: "stdlib/storage"
-canonicalSha256: "173c51f0d153ac4d"
+canonicalSha256: "7ce7560bff86643e"
 slug: "/ru/docs/stdlib/storage"
 ---
 
@@ -135,8 +135,8 @@ public type ObjectStore is protocol {
 | `UserMetadata.insert` | `fn insert(&mut self, name: Text, value: Text)` | Сохраняет `value` под ключом `name.to_ascii_lowercase()`. |
 | `UserMetadata.get` | `fn get(&self, name: &Text) -> Maybe<Text>` | Регистронезависимый поиск. |
 | `UserMetadata.as_map` | `fn as_map(&self) -> &Map<Text, Text>` | Заимствует нормализованную карту «ключ — значение». |
-| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Rfc3339Time, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | Проверяет `content_length >= 0` (отрицательные значения отклоняются с `StorageError.Backend`). |
-| Методы доступа `ObjectMetadata` | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> &Rfc3339Time`, `user_metadata() -> &UserMetadata` | Заимствование или чтение полей метаданных (`@derive(Eq, Clone, Debug)`). Рассматривайте `etag` как непрозрачный токен бэкенда. |
+| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Maybe<Rfc3339Time>, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | Проверяет `content_length >= 0` (отрицательные значения отклоняются с `StorageError.Backend`). |
+| Методы доступа `ObjectMetadata` | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> Maybe<Rfc3339Time>`, `user_metadata() -> &UserMetadata` | Заимствование или чтение полей метаданных (`@derive(Eq, Clone, Debug)`). `last_modified()` возвращает `Maybe.None`, если ответ сервиса не содержит временной метки изменения (например, при `put` без чтения). Рассматривайте `etag` как непрозрачный токен бэкенда. |
 
 ### Типы параметров и пагинация {#option-types-and-pagination}
 
@@ -198,6 +198,15 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 `head` заголовки ответа `x-amz-meta-*` очищаются от префикса и восстанавливаются
 в `ObjectMetadata.user_metadata()`.
 
+Метаданные ответа сохраняют авторитетные значения сервиса: заголовки `Last-Modified`
+строго разбираются как временные метки RFC 9110/7231 IMF-fixdate (отклоняя
+некорректные даты с `StorageError.Backend` и возвращая `Maybe.None` при
+отсутствии заголовка — например, в ответах на `put` без чтения — без подстановки
+локального системного времени). `head` требует корректный заголовок
+`Content-Length`, чтобы отсутствующая длина отличалась от объекта нулевого
+размера, а диапазонные ответы `get` со статусом `206 Partial Content` разбирают
+`Content-Range`, чтобы сообщать полную длину объекта вместо длины фрагмента.
+
 ### Низкоуровневое подписание AWS Signature V4 (`core.storage.s3.signing`) {#low-level-aws-signature-v4-signing-core-storage-s3-signing}
 
 Для пользовательских REST-запросов AWS вне `ObjectStore` вызывайте
@@ -214,8 +223,6 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 ## Текущие ограничения {#current-limitations}
 
 - **Однократный `put`:** `S3Client.put` буферизует весь `List<Byte>` в одном HTTP-запросе `PUT`; составная загрузка (multipart upload) не реализована.
-- **Временные метки изменения:** `list` разбирает метку `<LastModified>` в формате RFC 3339 из XML-ответа сервиса. В настоящее время `put`, `get` и `head` сообщают часы UTC клиента, поскольку разбор заголовка HTTP IMF-fixdate ещё не подключён.
-- **Отчёт о `Content-Length`:** диапазонный `get` сообщает длину байтов тела ответа; `head` сообщает `0`, если сервер не передал `Content-Length`.
 
 ## Статус {#status}
 

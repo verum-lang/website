@@ -6,7 +6,7 @@ status: partial
 status_detail: "A cobertura de conformidade varia conforme a API e o backend. Alguns programas assíncronos compilam e executam nativamente, mas isso não estabelece paridade para todos os caminhos de executor, prazo, cancelamento ou limpeza. A sequência de LocalExecutor prescrita nesta página entra em pânico assim que há uma tarefa para conduzir, e block_on também falha; usar spawn e aguardar o handle com await funciona — veja a seção LocalExecutor."
 locale: "pt-br"
 canonicalId: "stdlib/async"
-canonicalSha256: "b488a97077c5486e"
+canonicalSha256: "51bd78da6683f3bc"
 slug: "/pt-br/docs/stdlib/async"
 ---
 
@@ -1412,17 +1412,18 @@ public type RawWakerVTable is {
     wake_by_ref: fn(&unsafe Byte),
     drop: fn(&unsafe Byte),
 };
-
-noop_waker() -> Waker
-noop_context() -> Context
-Context.from_waker(waker: &Waker) -> Context
-cx.waker() -> &Waker
-
-waker.wake()         // consome, enfileira tarefa
-waker.wake_by_ref()  // enfileira sem consumir
-waker.will_wake(&other) -> Bool
-waker.clone()
 ```
+
+| Operação | Assinatura / Comportamento |
+|---|---|
+| `noop_waker()` | `-> Waker` — cria um waker no-op |
+| `noop_context()` | `-> Context` — cria um contexto de poll respaldado por um waker no-op |
+| `Context.from_waker(waker: &Waker)` | `-> Context` — envolve um waker emprestado para polling |
+| `cx.waker()` | `-> &Waker` — empresta o waker de `Context` |
+| `waker.wake()` | consome o waker e enfileira a tarefa |
+| `waker.wake_by_ref()` | enfileira a tarefa sem consumir o waker |
+| `waker.will_wake(&other)` | `-> Bool` — informa se dois wakers têm como alvo a mesma tarefa |
+| `waker.clone()` | `-> Waker` — clona o handle de notificação |
 
 Um clone possui seu handle de notificação e pode sobreviver ao waker original ou
 ao contexto de poll. Adaptadores que implementam callbacks brutos constroem um

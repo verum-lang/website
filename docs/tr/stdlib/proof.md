@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core.proof.pcc yorumlayıcı altında kararlıdır; core.proof.reflection uyumluluk envanterinde doğrulanmamıştır; contracts_old, tactics ve kernel_bridge denetlenmemiştir. Çalışma zamanı kanıt kapsayıcıları yapıtları tutar ve kendi başlarına mantıksal kabul sağlamaz."
 locale: "tr"
 canonicalId: "stdlib/proof"
-canonicalSha256: "1b96a9d4ded6a4af"
+canonicalSha256: "a0d3f4dbddee2efa"
 slug: "/tr/docs/stdlib/proof"
 ---
 
@@ -269,8 +269,8 @@ fn reflect_double() {
         "Int",
         ["Int"],
     ) {
-        let axiom = to_smtlib_axiom(r);
-        print(axiom);
+        let smt_axiom = to_smtlib_axiom(r);
+        print(smt_axiom);
     }
 }
 ```
@@ -464,7 +464,7 @@ Taktik sadeleştiricisi tarafından zorunlu kılınan birleştirici cebirsel yas
 mount core.proof.tactics.*;
 
 tactic close_linear() {
-    solve(first { norm_num; omega; auto })
+    first { norm_num; omega; auto }
 }
 
 theorem sum_positive(a: Int, b: Int)

@@ -4,7 +4,7 @@ title: Danh mục chiến thuật
 description: "Tài liệu Verum: Danh mục chiến thuật."
 locale: "vi"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "ca204bf93fca29e7"
+canonicalSha256: "6f7441b3ee82b215"
 slug: "/vi/docs/tooling/tactic-catalogue"
 ---
 
@@ -220,9 +220,14 @@ ring || nlinarith
 Lựa chọn thành công đầu tiên trên một danh sách. Tương đương với `orelse` lồng nhau nhưng dễ đọc hơn khi có từ ba phương án trở lên. Dạng một phần tử thu gọn thành: `first_of([t]) ≡ t`.
 
 ```verum
-first { refl; assumption; auto; smt }
+tactic pick_solver() {
+    first { refl; assumption; auto; smt }
+}
+
 // Cũng chấp nhận dạng danh sách ngăn cách bằng dấu phẩy:
-first [ refl, assumption, auto, smt ]
+tactic pick_solver_list() {
+    first [ refl, assumption, auto, smt ]
+}
 ```
 
 ### Nhóm điều khiển (`control`) {#control}

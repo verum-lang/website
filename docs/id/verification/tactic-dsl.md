@@ -4,7 +4,7 @@ title: "DSL Taktik"
 description: "Dokumentasi Verum: DSL Taktik."
 locale: "id"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "03cf54a6c2ba4de7"
+canonicalSha256: "0840802589d3a1b7"
 slug: "/id/docs/verification/tactic-dsl"
 ---
 
@@ -218,24 +218,36 @@ Taktik dikomposisikan dengan kombinator blok dan daftar yang didefinisikan oleh
 
 ```verum
 // Coba alternatif secara berurutan; keberhasilan pertama menang (bentuk blok menggunakan `;`).
-proof by first { refl; assumption; simp; smt }
+tactic try_first_block() {
+    first { refl; assumption; simp; smt }
+}
 
 // Bentuk daftar menggunakan `,` di dalam tanda kurung siku.
-proof by first [refl, assumption, simp, smt]
+tactic try_first_list() {
+    first [refl, assumption, simp, smt]
+}
 
 // Komposisi sekuensial: terapkan yang pertama, lalu terapkan yang kedua ke subtujuan.
-proof by split; auto
+tactic split_and_close() {
+    split; auto
+}
 
 // Coba dengan cadangan eksplisit.
-proof by try { ring } else { smt }
+tactic ring_or_smt() {
+    try { ring } else { smt }
+}
 
 // Ulangi hingga titik tetap, atau batasi hingga N iterasi.
-proof by repeat { simp }
-proof by repeat(5) { simp }
+tactic simplify_loop() {
+    repeat { simp };
+    repeat(5) { simp }
+}
 
 // Terapkan ke setiap tujuan terbuka yang tersisa, atau fokuskan satu tujuan berindeks-0.
-proof by all_goals { auto }
-proof by focus(0) { assumption }
+tactic finish_goals() {
+    all_goals { auto };
+    focus(0) { assumption }
+}
 ```
 
 ---

@@ -154,7 +154,9 @@ let pipe = pipeline()
 let result = pipe.run().await?;
 ```
 
-`pipeline()` returns a `Pipeline<Text, Text>` whose `Command` stages join with shell pipes and whose line stages (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) run in declared order over captured stdout.
+`pipeline()` returns a `Pipeline<Text, Text>` that executes interleaved `Command` stages and line stages (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) in exact declaration order. Contiguous `Command` stages join with shell pipes; line stages run at their declared position and stream their transformed output into any subsequent command's stdin with non-blocking backpressure handling, early-exit (broken-pipe) handling, and cancellation support. Command-only pipelines execute directly and preserve exit status, stderr, and raw bytes verbatim.
+
+Execute pipelines with `run()`, `run_in(&ctx)`, `run_with_cancel(&token, grace)`, or `run_with_cancel_in(&ctx, &token, grace)`—preserving the active or explicit `ShellContext` permission and environment boundaries across every stage.
 
 `core.shell.transducer` provides shell-oriented factories over `core.base.iterator.{Reducer, ReduceResult, Transducer, StatefulTransducer}`:
 

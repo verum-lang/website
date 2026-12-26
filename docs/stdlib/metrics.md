@@ -141,9 +141,9 @@ fn record_latency(registry: &Registry) -> HistogramSnapshot {
 
 ### Registration and handles
 
-Register families with `registry.counter(CounterConfig)`, `registry.up_down_counter(UpDownCounterConfig)`, `registry.gauge(GaugeConfig)`, and `registry.histogram(HistogramConfig)`. Re-registering an existing metric name with the same `MetricKind` returns the existing family; re-registering with a different `MetricKind` panics.
+Register families with `registry.counter(CounterConfig)`, `registry.up_down_counter(UpDownCounterConfig)`, `registry.gauge(GaugeConfig)`, and `registry.histogram(HistogramConfig)`. Re-registering an existing metric name returns the existing family when `MetricKind`, ordered `label_names`, and (for histograms) `HistogramBuckets` bounds all match; any kind, label-schema, or bucket-bounds mismatch panics.
 
-Each registration returns a handle (`CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`) with `.with(&[&Text]) -> Shared<Instrument>` and `.unlabeled() -> Shared<Instrument>`. Resolving the same label values returns the same shared instrument; cache the `Shared<Instrument>` handle on hot paths to avoid repeating the mutex-protected linear scan.
+Each registration returns a handle (`CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`) with `.with(&[&Text]) -> Shared<Instrument>` and `.unlabeled() -> Shared<Instrument>`. Both validate that the supplied label value count matches the family's declared `label_names.len()` before storing or resolving a series (panicking on missing or extra values). Resolving the same label values returns the same shared instrument; cache the `Shared<Instrument>` handle on hot paths to avoid repeating the mutex-protected linear scan.
 
 ### `LabelSet` API (`core.metrics.label`)
 
@@ -157,7 +157,7 @@ public type MetricSample is Scalar(Float) | Distribution(HistogramSnapshot);
 public type MetricEntry is { public labels: LabelSet, public sample: MetricSample };
 ```
 
-`MetricFamily` exposes `name(&self) -> &Text`, `help(&self) -> &Text`, `kind(&self) -> MetricKind`, `label_names(&self) -> &List<Text>`, and `snapshot_entries(&self) -> List<MetricEntry>`.
+`MetricFamily` exposes `name(&self) -> &Text`, `help(&self) -> &Text`, `kind(&self) -> MetricKind`, `label_names(&self) -> &List<Text>`, `buckets(&self) -> &HistogramBuckets`, and `snapshot_entries(&self) -> List<MetricEntry>`.
 
 ```verum
 mount core.metrics.{Registry, MetricEntry, MetricSample};
@@ -180,7 +180,7 @@ fn inspect_registry(registry: &Registry) {
 
 ### Prometheus exposition (`core.metrics.prometheus`)
 
-`encode(registry: &Registry) -> Text` allocates a buffer and encodes all registered families; `encode_into(registry: &Registry, out: &mut Text)` appends directly into a caller-supplied buffer. Help strings escape `\` and `\n`; label values escape `\`, `\n`, and `"`. UTF-8 characters pass through verbatim. Histograms emit cumulative `<name>_bucket{...,le="..."}` lines, a `+Inf` bucket, `<name>_sum`, and `<name>_count`.
+`encode(registry: &Registry) -> Text` allocates a buffer and encodes all registered families; `encode_into(registry: &Registry, out: &mut Text)` appends directly into a caller-supplied buffer. Label value counts are verified against the family's `label_names` rather than silently truncated. Help strings escape `\` and `\n`; label values escape `\`, `\n`, and `"`. UTF-8 characters pass through verbatim. Histograms emit cumulative `<name>_bucket{...,le="..."}` lines, a `+Inf` bucket, `<name>_sum`, and `<name>_count`.
 
 ### Custom exporters (`core.metrics.exporter`)
 

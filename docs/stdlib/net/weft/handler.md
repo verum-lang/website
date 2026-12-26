@@ -293,15 +293,32 @@ implement JsonDeserialize<Label> for Label {
 
 #### `JsonExtractError` — typed rejection
 
+All payload fields on `JsonExtractError` variants are `public`, so external
+callers can pattern-match and inspect diagnostics directly:
+
 ```verum
 public type JsonExtractError is
     | MissingContentType
-    | WrongContentType { actual: Text }
-    | PayloadTooLarge { len: Int, cap: Int }
-    | InvalidUtf8 { offset: Int }
-    | ParseError { json_err: JsonError }
-    | ShapeMismatch { reason: Text, path: Text }
-    | RefinementViolation { reason: Text, path: Text };
+    | WrongContentType { public actual: Text }
+    | PayloadTooLarge { public len: Int, public cap: Int }
+    | InvalidUtf8 { public offset: Int }
+    | ParseError { public json_err: JsonError }
+    | ShapeMismatch { public reason: Text, public path: Text }
+    | RefinementViolation { public reason: Text, public path: Text };
+```
+
+```verum
+mount core.net.weft.json_extractor.{extract_json, JsonExtractError, JsonExtractorConfig};
+
+fn describe_rejection(req: &WeftRequest) -> Text {
+    match extract_json<Int>(req, JsonExtractorConfig.default()) {
+        Result.Ok(v) => f"ok:{v}",
+        Result.Err(JsonExtractError.WrongContentType { actual }) => f"wrong-type:{actual}",
+        Result.Err(JsonExtractError.InvalidUtf8 { offset }) => f"bad-utf8:{offset}",
+        Result.Err(JsonExtractError.ParseError { json_err }) => f"json:{json_err.line}:{json_err.column}",
+        Result.Err(other) => f"{other}",
+    }
+}
 ```
 
 `JsonExtractError.into_response(self) -> Response` renders each variant as a

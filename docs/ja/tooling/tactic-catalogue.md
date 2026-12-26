@@ -4,7 +4,7 @@ title: タクティックカタログ
 description: "Verum ドキュメント: タクティックカタログ。"
 locale: "ja"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "ca204bf93fca29e7"
+canonicalSha256: "6f7441b3ee82b215"
 slug: "/ja/docs/tooling/tactic-catalogue"
 ---
 
@@ -219,9 +219,14 @@ ring || nlinarith
 リスト上の最初の成功を選択します。ネストされた `orelse` と等価ですが、3 つ以上の選択肢がある場合に読みやすくなります。単一要素形式は縮退します：`first_of([t]) ≡ t`。
 
 ```verum
-first { refl; assumption; auto; smt }
+tactic pick_solver() {
+    first { refl; assumption; auto; smt }
+}
+
 // カンマ区切りのリスト形式も受理します:
-first [ refl, assumption, auto, smt ]
+tactic pick_solver_list() {
+    first [ refl, assumption, auto, smt ]
+}
 ```
 
 ### 制御（Control） {#control}

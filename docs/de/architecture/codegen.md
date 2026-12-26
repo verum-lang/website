@@ -4,7 +4,7 @@ title: "Codegenerierung"
 description: "Verum-Dokumentation: Codegenerierung."
 locale: "de"
 canonicalId: "architecture/codegen"
-canonicalSha256: "044698797fa78a9e"
+canonicalSha256: "e1c0bd25612d8089"
 slug: "/de/docs/architecture/codegen"
 ---
 
@@ -192,21 +192,23 @@ Schleifen zu rekonstruieren.
 
 ### Inline-Assembly {#inline-assembly}
 
-`asm.rs` senkt Verums `@asm(...)`-Ausdruck direkt auf LLVM-Inline-Assembly
-für Kernel und Treiber ab, mit typisierten Constraint-Operanden
-(`in("reg")`, `out("reg")`, `inout("reg")`, `sym`) und Optionen
-(`pure`, `volatile`, `nostack`, `nomem`, `readonly`, `preserves_flags`,
-`noreturn`, `may_unwind`, `intel` / `att_syntax`, `raw`):
+`asm.rs` senkt Verums `@asm(...)`-Attribut und Inline-Assembly-Aufrufe direkt
+auf LLVM-Inline-Assembly für Kernel und Treiber ab, mit zielspezifischen
+Instruktionsvorlagen gepaart mit `@cfg(target_arch = ...)` und
+`@llvm_only(...)`:
 
 ```verum
-let result: Int = unsafe {
-    @asm(
-        "mov {0}, {1}",
-        out("r") result,
-        in("r") input,
-        options(pure, nomem)
-    )
-};
+@inline(always)
+@llvm_only(reason = "inline assembly")
+@asm("mov {0}, cr0")
+public unsafe fn read_cr0() -> UInt64;
+
+fn spin_hint() {
+    unsafe {
+        @cfg(target_arch = "x86_64")  { @asm("pause"); }
+        @cfg(target_arch = "aarch64") { @asm("yield"); }
+    }
+}
 ```
 
 Bitfeld-Layout wird von `bitfield.rs` für Memory-Mapped I/O behandelt,

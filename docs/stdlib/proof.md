@@ -256,8 +256,8 @@ fn reflect_double() {
         "Int",
         ["Int"],
     ) {
-        let axiom = to_smtlib_axiom(r);
-        print(axiom);
+        let smt_axiom = to_smtlib_axiom(r);
+        print(smt_axiom);
     }
 }
 ```
@@ -449,7 +449,7 @@ Combinator algebraic laws enforced by the tactic simplifier:
 mount core.proof.tactics.*;
 
 tactic close_linear() {
-    solve(first { norm_num; omega; auto })
+    first { norm_num; omega; auto }
 }
 
 theorem sum_positive(a: Int, b: Int)

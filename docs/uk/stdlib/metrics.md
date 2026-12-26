@@ -5,7 +5,7 @@ status: regression-only
 status_detail: "Тести відповідності в інтерпретаторі проходять для core.metrics.ewma (stable), охоплюють core.metrics.label (regression-only) і частково охоплюють core.metrics.histogram та core.metrics.value; registry, exporter, instrument і текстове кодування Prometheus залишаються неперевіреними."
 locale: "uk"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "410feb1d46b4cfcc"
+canonicalSha256: "1bd567e09b9241bb"
 slug: "/uk/docs/stdlib/metrics"
 ---
 
@@ -145,9 +145,9 @@ fn record_latency(registry: &Registry) -> HistogramSnapshot {
 
 ### Реєстрація та дескриптори {#registration-and-handles}
 
-Реєструйте сімейства через `registry.counter(CounterConfig)`, `registry.up_down_counter(UpDownCounterConfig)`, `registry.gauge(GaugeConfig)` та `registry.histogram(HistogramConfig)`. Повторна реєстрація наявного імені метрики з тим самим `MetricKind` повертає наявне сімейство; повторна реєстрація з іншим `MetricKind` спричиняє паніку.
+Реєструйте сімейства через `registry.counter(CounterConfig)`, `registry.up_down_counter(UpDownCounterConfig)`, `registry.gauge(GaugeConfig)` та `registry.histogram(HistogramConfig)`. Повторна реєстрація наявного імені метрики повертає наявне сімейство, коли збігаються `MetricKind`, упорядкований список `label_names` і (для гістограм) межі `HistogramBuckets`; будь-яка невідповідність типу метрики, схеми міток або меж бакетів спричиняє паніку.
 
-Кожна реєстрація повертає дескриптор (`CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`) із методами `.with(&[&Text]) -> Shared<Instrument>` та `.unlabeled() -> Shared<Instrument>`. Розв’язання однакових значень міток повертає той самий спільний інструмент; кешуйте дескриптор `Shared<Instrument>` на гарячих шляхах, щоб уникнути повторного лінійного сканування під м’ютексом.
+Кожна реєстрація повертає дескриптор (`CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`) із методами `.with(&[&Text]) -> Shared<Instrument>` та `.unlabeled() -> Shared<Instrument>`. Обидва методи перевіряють, що кількість переданих значень міток збігається з оголошеним `label_names.len()` сімейства перед збереженням або розв’язанням ряду (викликаючи паніку за відсутності або надлишку значень). Розв’язання однакових значень міток повертає той самий спільний інструмент; кешуйте дескриптор `Shared<Instrument>` на гарячих шляхах, щоб уникнути повторного лінійного сканування під м’ютексом.
 
 ### API `LabelSet` (`core.metrics.label`) {#labelset-api-core-metrics-label}
 
@@ -161,7 +161,7 @@ public type MetricSample is Scalar(Float) | Distribution(HistogramSnapshot);
 public type MetricEntry is { public labels: LabelSet, public sample: MetricSample };
 ```
 
-`MetricFamily` відкриває `name(&self) -> &Text`, `help(&self) -> &Text`, `kind(&self) -> MetricKind`, `label_names(&self) -> &List<Text>` та `snapshot_entries(&self) -> List<MetricEntry>`.
+`MetricFamily` відкриває `name(&self) -> &Text`, `help(&self) -> &Text`, `kind(&self) -> MetricKind`, `label_names(&self) -> &List<Text>`, `buckets(&self) -> &HistogramBuckets` та `snapshot_entries(&self) -> List<MetricEntry>`.
 
 ```verum
 mount core.metrics.{Registry, MetricEntry, MetricSample};
@@ -184,7 +184,7 @@ fn inspect_registry(registry: &Registry) {
 
 ### Експозиція Prometheus (`core.metrics.prometheus`) {#prometheus-exposition-core-metrics-prometheus}
 
-`encode(registry: &Registry) -> Text` виділяє буфер і кодує всі зареєстровані сімейства; `encode_into(registry: &Registry, out: &mut Text)` дописує безпосередньо у буфер, наданий викликачем. Рядки довідки екранують `\` і `\n`; значення міток екранують `\`, `\n` і `"`. Символи UTF-8 передаються дослівно. Гістограми виводять кумулятивні рядки `<name>_bucket{...,le="..."}`, бакет `+Inf`, `<name>_sum` і `<name>_count`.
+`encode(registry: &Registry) -> Text` виділяє буфер і кодує всі зареєстровані сімейства; `encode_into(registry: &Registry, out: &mut Text)` дописує безпосередньо у буфер, наданий викликачем. Кількість значень міток перевіряється на відповідність `label_names` сімейства (із панікою в разі розбіжності), а не мовчки обрізається. Рядки довідки екранують `\` і `\n`; значення міток екранують `\`, `\n` і `"`. Символи UTF-8 передаються дослівно. Гістограми виводять кумулятивні рядки `<name>_bucket{...,le="..."}`, бакет `+Inf`, `<name>_sum` і `<name>_count`.
 
 ### Користувацькі експортери (`core.metrics.exporter`) {#custom-exporters-core-metrics-exporter}
 

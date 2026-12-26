@@ -4,7 +4,7 @@ title: "DSL de Táticas"
 description: "Documentação do Verum: DSL de Táticas."
 locale: "pt-br"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "03cf54a6c2ba4de7"
+canonicalSha256: "0840802589d3a1b7"
 slug: "/pt-br/docs/verification/tactic-dsl"
 ---
 
@@ -221,24 +221,36 @@ definidos por `grammar/verum.ebnf` (`tactic_expr`):
 
 ```verum
 // Tenta alternativas em ordem; o primeiro sucesso vence (a forma em bloco usa `;`).
-proof by first { refl; assumption; simp; smt }
+tactic try_first_block() {
+    first { refl; assumption; simp; smt }
+}
 
 // A forma em lista usa `,` dentro de colchetes.
-proof by first [refl, assumption, simp, smt]
+tactic try_first_list() {
+    first [refl, assumption, simp, smt]
+}
 
 // Composição sequencial: aplica a primeira e depois aplica a segunda aos subobjetivos.
-proof by split; auto
+tactic split_and_close() {
+    split; auto
+}
 
 // Tenta com fallback explícito.
-proof by try { ring } else { smt }
+tactic ring_or_smt() {
+    try { ring } else { smt }
+}
 
 // Repete até o ponto fixo, ou limita a N iterações.
-proof by repeat { simp }
-proof by repeat(5) { simp }
+tactic simplify_loop() {
+    repeat { simp };
+    repeat(5) { simp }
+}
 
 // Aplica a todo objetivo restante em aberto, ou foca um único objetivo indexado a partir de 0.
-proof by all_goals { auto }
-proof by focus(0) { assumption }
+tactic finish_goals() {
+    all_goals { auto };
+    focus(0) { assumption }
+}
 ```
 
 ---

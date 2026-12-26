@@ -4,7 +4,7 @@ title: Geração de Código
 description: "Documentação do Verum: Geração de Código."
 locale: "pt-br"
 canonicalId: "architecture/codegen"
-canonicalSha256: "044698797fa78a9e"
+canonicalSha256: "e1c0bd25612d8089"
 slug: "/pt-br/docs/architecture/codegen"
 ---
 
@@ -195,21 +195,23 @@ reconstruídos a partir de laços primitivos.
 
 ### Assembly inline {#inline-assembly}
 
-`asm.rs` rebaixa a expressão `@asm(...)` do Verum diretamente para
-assembly inline do LLVM para kernels e drivers, com operandos de
-restrição tipados (`in("reg")`, `out("reg")`, `inout("reg")`, `sym`) e
-opções (`pure`, `volatile`, `nostack`, `nomem`, `readonly`, `preserves_flags`,
-`noreturn`, `may_unwind`, `intel` / `att_syntax`, `raw`):
+`asm.rs` rebaixa o atributo `@asm(...)` e chamadas de assembly inline do Verum
+diretamente para assembly inline do LLVM para kernels e drivers, com modelos de
+instrução específicos de alvo pareados com `@cfg(target_arch = ...)` e
+`@llvm_only(...)`:
 
 ```verum
-let result: Int = unsafe {
-    @asm(
-        "mov {0}, {1}",
-        out("r") result,
-        in("r") input,
-        options(pure, nomem)
-    )
-};
+@inline(always)
+@llvm_only(reason = "inline assembly")
+@asm("mov {0}, cr0")
+public unsafe fn read_cr0() -> UInt64;
+
+fn spin_hint() {
+    unsafe {
+        @cfg(target_arch = "x86_64")  { @asm("pause"); }
+        @cfg(target_arch = "aarch64") { @asm("yield"); }
+    }
+}
 ```
 
 O layout de campos de bits (*bitfield*) é tratado por `bitfield.rs`

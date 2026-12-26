@@ -7,7 +7,7 @@ status_detail: "Les tests de conformité de l'interpréteur couvrent ShellResult
 slug: "/fr/docs/stdlib/shell"
 locale: "fr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "8c640ee273bc4754"
+canonicalSha256: "3921432eb7e03143"
 ---
 
 # `core.shell` — scripts shell typés {#core-shell-typed-shell-scripting}
@@ -198,10 +198,22 @@ let pipe = pipeline()
 let result = pipe.run().await?;
 ```
 
-`pipeline()` renvoie un `Pipeline<Text, Text>` dont les étapes `Command` se
-joignent par des tubes shell et dont les étapes sur lignes (`with_map`,
-`with_filter`, `with_take`, `with_drop`, `with_transducer`) s'exécutent dans
-l'ordre déclaré sur le stdout capturé.
+`pipeline()` renvoie un `Pipeline<Text, Text>` qui exécute des étapes `Command`
+et des étapes sur lignes entrelacées (`with_map`, `with_filter`, `with_take`,
+`with_drop`, `with_transducer`) dans l'ordre exact de déclaration. Les étapes
+`Command` contiguës se joignent par des tubes shell ; les étapes sur lignes
+s'exécutent à leur position déclarée et diffusent leur sortie transformée vers
+l'entrée standard (`stdin`) de toute commande suivante avec gestion non
+bloquante de la contre-pression, gestion de la sortie anticipée (tube brisé) et
+prise en charge de l'annulation. Les pipelines composés uniquement de commandes
+s'exécutent directement et préservent à l'identique le code de sortie,
+`stderr` et les octets bruts.
+
+Exécutez les pipelines avec `run()`, `run_in(&ctx)`,
+`run_with_cancel(&token, grace)` ou
+`run_with_cancel_in(&ctx, &token, grace)`, en préservant les limites de
+permissions et d'environnement du `ShellContext` actif ou explicite à travers
+chaque étape.
 
 `core.shell.transducer` fournit des fabriques orientées shell au-dessus de
 `core.base.iterator.{Reducer, ReduceResult, Transducer, StatefulTransducer}` :

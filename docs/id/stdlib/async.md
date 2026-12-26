@@ -6,7 +6,7 @@ status: partial
 status_detail: "Cakupan kesesuaian bervariasi menurut API dan backend. Beberapa program asinkron dikompilasi dan berjalan secara natif, tetapi ini tidak menetapkan paritas untuk setiap eksekutor, tenggat waktu, pembatalan, atau jalur pembersihan. Urutan LocalExecutor yang dijelaskan halaman ini mengalami panic segera setelah memiliki tugas untuk dijalankan, dan block_on juga gagal; spawn disertai menunggu handle-nya berfungsi — lihat bagian LocalExecutor."
 locale: "id"
 canonicalId: "stdlib/async"
-canonicalSha256: "b488a97077c5486e"
+canonicalSha256: "51bd78da6683f3bc"
 slug: "/id/docs/stdlib/async"
 ---
 
@@ -1348,17 +1348,18 @@ public type RawWakerVTable is {
     wake_by_ref: fn(&unsafe Byte),
     drop: fn(&unsafe Byte),
 };
-
-noop_waker() -> Waker
-noop_context() -> Context
-Context.from_waker(waker: &Waker) -> Context
-cx.waker() -> &Waker
-
-waker.wake()         // consume, enqueue task
-waker.wake_by_ref()  // enqueue without consuming
-waker.will_wake(&other) -> Bool
-waker.clone()
 ```
+
+| Operasi | Tanda tangan / Perilaku |
+|---|---|
+| `noop_waker()` | `-> Waker` — membuat waker tanpa-operasi (*no-op*) |
+| `noop_context()` | `-> Context` — membuat konteks poll yang didukung oleh waker tanpa-operasi |
+| `Context.from_waker(waker: &Waker)` | `-> Context` — membungkus waker yang dipinjam untuk polling |
+| `cx.waker()` | `-> &Waker` — meminjam waker dari `Context` |
+| `waker.wake()` | mengonsumsi waker dan memasukkan tugas ke antrean |
+| `waker.wake_by_ref()` | memasukkan tugas ke antrean tanpa mengonsumsi waker |
+| `waker.will_wake(&other)` | `-> Bool` — melaporkan apakah dua waker menargetkan tugas yang sama |
+| `waker.clone()` | `-> Waker` — menggandakan handle notifikasi |
 
 Sebuah salinan (clone) memiliki handle notifikasinya sendiri dan dapat hidup lebih lama daripada waker asli
 atau konteks poll. Adaptor yang mengimplementasikan callback mentah membangun waker

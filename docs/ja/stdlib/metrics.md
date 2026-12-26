@@ -5,7 +5,7 @@ status: regression-only
 status_detail: "インタープリタ適合性テストは core.metrics.ewma（stable）でパスし、core.metrics.label（regression-only）をカバーし、core.metrics.histogram および core.metrics.value を部分的にカバーしています。registry、exporter、instrument、および Prometheus テキストエンコーディングは unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "410feb1d46b4cfcc"
+canonicalSha256: "1bd567e09b9241bb"
 slug: "/ja/docs/stdlib/metrics"
 ---
 
@@ -145,9 +145,9 @@ fn record_latency(registry: &Registry) -> HistogramSnapshot {
 
 ### 登録とハンドル {#registration-and-handles}
 
-ファミリーは `registry.counter(CounterConfig)`、`registry.up_down_counter(UpDownCounterConfig)`、`registry.gauge(GaugeConfig)`、および `registry.histogram(HistogramConfig)` で登録します。既存のメトリクス名を同じ `MetricKind` で再登録すると既存のファミリーが返され、異なる `MetricKind` で再登録するとパニックします。
+ファミリーは `registry.counter(CounterConfig)`、`registry.up_down_counter(UpDownCounterConfig)`、`registry.gauge(GaugeConfig)`、および `registry.histogram(HistogramConfig)` で登録します。既存のメトリクス名を再登録すると、`MetricKind`、順序付き `label_names`、および（ヒストグラムの場合）`HistogramBuckets` の境界がすべて一致するときに既存のファミリーが返されます。種別、ラベルスキーマ、またはバケット境界のいずれかが不一致の場合はパニックします。
 
-各登録は `.with(&[&Text]) -> Shared<Instrument>` および `.unlabeled() -> Shared<Instrument>` を持つハンドル（`CounterHandle`、`UpDownCounterHandle`、`GaugeHandle`、`HistogramHandle`）を返します。同じラベル値を解決すると同じ共有インストルメントが返されます。ホットパスでは、ミューテックス保護下の線形走査を繰り返さないよう `Shared<Instrument>` ハンドルをキャッシュしてください。
+各登録は `.with(&[&Text]) -> Shared<Instrument>` および `.unlabeled() -> Shared<Instrument>` を持つハンドル（`CounterHandle`、`UpDownCounterHandle`、`GaugeHandle`、`HistogramHandle`）を返します。どちらも、系列を格納または解決する前に、渡されたラベル値の数がファミリーで宣言された `label_names.len()` と一致することを検証します（値の不足または過剰時はパニックします）。同じラベル値を解決すると同じ共有インストルメントが返されます。ホットパスでは、ミューテックス保護下の線形走査を繰り返さないよう `Shared<Instrument>` ハンドルをキャッシュしてください。
 
 ### `LabelSet` API（`core.metrics.label`） {#labelset-api-core-metrics-label}
 
@@ -161,7 +161,7 @@ public type MetricSample is Scalar(Float) | Distribution(HistogramSnapshot);
 public type MetricEntry is { public labels: LabelSet, public sample: MetricSample };
 ```
 
-`MetricFamily` は `name(&self) -> &Text`、`help(&self) -> &Text`、`kind(&self) -> MetricKind`、`label_names(&self) -> &List<Text>`、および `snapshot_entries(&self) -> List<MetricEntry>` を公開します。
+`MetricFamily` は `name(&self) -> &Text`、`help(&self) -> &Text`、`kind(&self) -> MetricKind`、`label_names(&self) -> &List<Text>`、`buckets(&self) -> &HistogramBuckets`、および `snapshot_entries(&self) -> List<MetricEntry>` を公開します。
 
 ```verum
 mount core.metrics.{Registry, MetricEntry, MetricSample};
@@ -184,7 +184,7 @@ fn inspect_registry(registry: &Registry) {
 
 ### Prometheus エクスポジション（`core.metrics.prometheus`） {#prometheus-exposition-core-metrics-prometheus}
 
-`encode(registry: &Registry) -> Text` はバッファを確保して登録済みのすべてのファミリーをエンコードします。`encode_into(registry: &Registry, out: &mut Text)` は呼び出し元が提供したバッファへ直接追記します。ヘルプ文字列は `\` と `\n` をエスケープし、ラベル値は `\`、`\n`、および `"` をエスケープします。UTF-8 文字はそのまま出力されます。ヒストグラムは累積 `<name>_bucket{...,le="..."}` 行、`+Inf` バケット、`<name>_sum`、および `<name>_count` を出力します。
+`encode(registry: &Registry) -> Text` はバッファを確保して登録済みのすべてのファミリーをエンコードします。`encode_into(registry: &Registry, out: &mut Text)` は呼び出し元が提供したバッファへ直接追記します。ラベル値の数は暗黙に切り捨てられるのではなく、ファミリーの `label_names` に対して検証されます（不一致時はパニックします）。ヘルプ文字列は `\` と `\n` をエスケープし、ラベル値は `\`、`\n`、および `"` をエスケープします。UTF-8 文字はそのまま出力されます。ヒストグラムは累積 `<name>_bucket{...,le="..."}` 行、`+Inf` バケット、`<name>_sum`、および `<name>_count` を出力します。
 
 ### カスタムエクスポータ（`core.metrics.exporter`） {#custom-exporters-core-metrics-exporter}
 

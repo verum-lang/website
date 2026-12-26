@@ -5,7 +5,7 @@ status: regression-only
 status_detail: "인터프리터 적합성 테스트는 core.metrics.ewma(stable)에서 통과하며, core.metrics.label(regression-only)과 core.metrics.histogram 및 core.metrics.value를 부분적으로 다룹니다. 레지스트리, 익스포터, 계측기 및 Prometheus 텍스트 인코딩은 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "410feb1d46b4cfcc"
+canonicalSha256: "1bd567e09b9241bb"
 slug: "/ko/docs/stdlib/metrics"
 ---
 
@@ -162,12 +162,16 @@ fn record_latency(registry: &Registry) -> HistogramSnapshot {
 
 `registry.counter(CounterConfig)`, `registry.up_down_counter(UpDownCounterConfig)`,
 `registry.gauge(GaugeConfig)` 및 `registry.histogram(HistogramConfig)`로 패밀리를
-등록합니다. 동일한 `MetricKind`로 기존 메트릭 이름을 다시 등록하면 기존 패밀리를
-반환하며, 다른 `MetricKind`로 다시 등록하면 패닉합니다.
+등록합니다. `MetricKind`, 정렬된 `label_names` 순서, 그리고(히스토그램의 경우)
+`HistogramBuckets` 경계가 모두 일치할 때 기존 메트릭 이름을 다시 등록하면 기존
+패밀리를 반환하며, 종류, 레이블 스키마 또는 버킷 경계 중 하나라도 불일치하면
+패닉합니다.
 
 각 등록은 `.with(&[&Text]) -> Shared<Instrument>` 및 `.unlabeled() -> Shared<Instrument>`를
 가진 핸들(`CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`)을
-반환합니다. 동일한 레이블 값을 해석하면 동일한 공유 계측기가 반환되므로, 핫 패스에서는
+반환합니다. 두 메서드 모두 시계열을 저장하거나 해석하기 전에 전달된 레이블 값 개수가
+패밀리에 선언된 `label_names.len()`과 일치하는지 검증합니다(누락되거나 초과된 값이
+있으면 패닉 발생). 동일한 레이블 값을 해석하면 동일한 공유 계측기가 반환되므로, 핫 패스에서는
 뮤텍스로 보호되는 선형 스캔을 반복하지 않도록 `Shared<Instrument>` 핸들을 캐시하십시오.
 
 ### `LabelSet` API (`core.metrics.label`) {#labelset-api-core-metrics-label}
@@ -187,7 +191,7 @@ public type MetricEntry is { public labels: LabelSet, public sample: MetricSampl
 ```
 
 `MetricFamily`는 `name(&self) -> &Text`, `help(&self) -> &Text`, `kind(&self) -> MetricKind`,
-`label_names(&self) -> &List<Text>` 및 `snapshot_entries(&self) -> List<MetricEntry>`를
+`label_names(&self) -> &List<Text>`, `buckets(&self) -> &HistogramBuckets` 및 `snapshot_entries(&self) -> List<MetricEntry>`를
 노출합니다.
 
 ```verum
@@ -213,7 +217,8 @@ fn inspect_registry(registry: &Registry) {
 
 `encode(registry: &Registry) -> Text`는 버퍼를 할당하고 등록된 모든 패밀리를
 인코딩합니다. `encode_into(registry: &Registry, out: &mut Text)`는 호출자가 제공한
-버퍼에 직접 추가합니다. 도움말 문자열은 `\`와 `\n`을 이스케이프하며, 레이블 값은
+버퍼에 직접 추가합니다. 레이블 값 개수는 조용히 잘리지 않고 패밀리의 `label_names`를
+기준으로 검증됩니다. 도움말 문자열은 `\`와 `\n`을 이스케이프하며, 레이블 값은
 `\`, `\n` 및 `"`를 이스케이프합니다. UTF-8 문자는 그대로 통과합니다. 히스토그램은
 누적 `<name>_bucket{...,le="..."}` 줄, `+Inf` 버킷, `<name>_sum` 및 `<name>_count`를
 방출합니다.

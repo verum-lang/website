@@ -5,7 +5,7 @@ status: regression-only
 status_detail: "Os testes de conformidade no interpretador passam para core.metrics.ewma (stable), cobrem core.metrics.label (regression-only) e cobrem parcialmente core.metrics.histogram e core.metrics.value; registry, exporter, instrument e a codificação de texto Prometheus permanecem não verificados."
 locale: "pt-br"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "410feb1d46b4cfcc"
+canonicalSha256: "1bd567e09b9241bb"
 slug: "/pt-br/docs/stdlib/metrics"
 ---
 
@@ -145,9 +145,9 @@ fn record_latency(registry: &Registry) -> HistogramSnapshot {
 
 ### Registro e manipuladores {#registration-and-handles}
 
-Registre famílias com `registry.counter(CounterConfig)`, `registry.up_down_counter(UpDownCounterConfig)`, `registry.gauge(GaugeConfig)` e `registry.histogram(HistogramConfig)`. Registrar novamente um nome de métrica existente com o mesmo `MetricKind` retorna a família existente; registrar novamente com um `MetricKind` diferente entra em pânico.
+Registre famílias com `registry.counter(CounterConfig)`, `registry.up_down_counter(UpDownCounterConfig)`, `registry.gauge(GaugeConfig)` e `registry.histogram(HistogramConfig)`. Registrar novamente um nome de métrica existente retorna a família existente quando `MetricKind`, a lista ordenada `label_names` e (para histogramas) os limites de `HistogramBuckets` correspondem integralmente; qualquer divergência de tipo, esquema de rótulos ou limites de buckets entra em pânico.
 
-Cada registro retorna um manipulador (`CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`) com `.with(&[&Text]) -> Shared<Instrument>` e `.unlabeled() -> Shared<Instrument>`. Resolver os mesmos valores de rótulo retorna o mesmo instrumento compartilhado; armazene o manipulador `Shared<Instrument>` em cache nos caminhos críticos para evitar repetir a varredura linear protegida por mutex.
+Cada registro retorna um manipulador (`CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`) com `.with(&[&Text]) -> Shared<Instrument>` e `.unlabeled() -> Shared<Instrument>`. Ambos validam se a quantidade de valores de rótulo fornecida corresponde a `label_names.len()` declarada pela família antes de armazenar ou resolver uma série (entrando em pânico se houver valores ausentes ou excedentes). Resolver os mesmos valores de rótulo retorna o mesmo instrumento compartilhado; armazene o manipulador `Shared<Instrument>` em cache nos caminhos críticos para evitar repetir a varredura linear protegida por mutex.
 
 ### API de `LabelSet` (`core.metrics.label`) {#labelset-api-core-metrics-label}
 
@@ -161,7 +161,7 @@ public type MetricSample is Scalar(Float) | Distribution(HistogramSnapshot);
 public type MetricEntry is { public labels: LabelSet, public sample: MetricSample };
 ```
 
-`MetricFamily` expõe `name(&self) -> &Text`, `help(&self) -> &Text`, `kind(&self) -> MetricKind`, `label_names(&self) -> &List<Text>` e `snapshot_entries(&self) -> List<MetricEntry>`.
+`MetricFamily` expõe `name(&self) -> &Text`, `help(&self) -> &Text`, `kind(&self) -> MetricKind`, `label_names(&self) -> &List<Text>`, `buckets(&self) -> &HistogramBuckets` e `snapshot_entries(&self) -> List<MetricEntry>`.
 
 ```verum
 mount core.metrics.{Registry, MetricEntry, MetricSample};
@@ -184,7 +184,7 @@ fn inspect_registry(registry: &Registry) {
 
 ### Exposição Prometheus (`core.metrics.prometheus`) {#prometheus-exposition-core-metrics-prometheus}
 
-`encode(registry: &Registry) -> Text` aloca um buffer e codifica todas as famílias registradas; `encode_into(registry: &Registry, out: &mut Text)` anexa diretamente a um buffer fornecido pelo chamador. Strings de ajuda escapam `\` e `\n`; valores de rótulo escapam `\`, `\n` e `"`. Caracteres UTF-8 passam literalmente. Histogramas emitem linhas cumulativas `<name>_bucket{...,le="..."}`, um bucket `+Inf`, `<name>_sum` e `<name>_count`.
+`encode(registry: &Registry) -> Text` aloca um buffer e codifica todas as famílias registradas; `encode_into(registry: &Registry, out: &mut Text)` anexa diretamente a um buffer fornecido pelo chamador. As contagens de valores de rótulo são verificadas em relação a `label_names` da família em vez de serem truncadas silenciosamente. Strings de ajuda escapam `\` e `\n`; valores de rótulo escapam `\`, `\n` e `"`. Caracteres UTF-8 passam literalmente. Histogramas emitem linhas cumulativas `<name>_bucket{...,le="..."}`, um bucket `+Inf`, `<name>_sum` e `<name>_count`.
 
 ### Exportadores personalizados (`core.metrics.exporter`) {#custom-exporters-core-metrics-exporter}
 

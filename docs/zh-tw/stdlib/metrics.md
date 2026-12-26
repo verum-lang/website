@@ -5,7 +5,7 @@ status: regression-only
 status_detail: "直譯器一致性測試在 core.metrics.ewma（stable）通過、涵蓋 core.metrics.label（regression-only），並部分涵蓋 core.metrics.histogram 與 core.metrics.value；登錄表、匯出器、儀器與 Prometheus 文字編碼仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "410feb1d46b4cfcc"
+canonicalSha256: "1bd567e09b9241bb"
 slug: "/zh-tw/docs/stdlib/metrics"
 ---
 
@@ -145,9 +145,9 @@ fn record_latency(registry: &Registry) -> HistogramSnapshot {
 
 ### 登錄與控制代碼 {#registration-and-handles}
 
-使用 `registry.counter(CounterConfig)`、`registry.up_down_counter(UpDownCounterConfig)`、`registry.gauge(GaugeConfig)` 與 `registry.histogram(HistogramConfig)` 登錄家族。以相同的 `MetricKind` 重新登錄既有的指標名稱會回傳原有的家族；以不同的 `MetricKind` 重新登錄則會觸發 panic。
+使用 `registry.counter(CounterConfig)`、`registry.up_down_counter(UpDownCounterConfig)`、`registry.gauge(GaugeConfig)` 與 `registry.histogram(HistogramConfig)` 登錄家族。當 `MetricKind`、依序排列的 `label_names` 以及（針對直方圖）`HistogramBuckets` 邊界皆相符時，重新登錄既有的指標名稱會回傳原有的家族；若種類、標籤結構描述（label schema）或桶邊界有任何不符，則會觸發 panic。
 
-每次登錄都會回傳一個控制代碼（`CounterHandle`、`UpDownCounterHandle`、`GaugeHandle`、`HistogramHandle`），具有 `.with(&[&Text]) -> Shared<Instrument>` 與 `.unlabeled() -> Shared<Instrument>`。解析相同的標籤值會回傳同一份共享儀器；請在熱路徑上快取該 `Shared<Instrument>` 控制代碼，以避免重複執行受互斥鎖保護的線性掃描。
+每次登錄都會回傳一個控制代碼（`CounterHandle`、`UpDownCounterHandle`、`GaugeHandle`、`HistogramHandle`），具有 `.with(&[&Text]) -> Shared<Instrument>` 與 `.unlabeled() -> Shared<Instrument>`。兩者在儲存或解析序列前，皆會驗證所提供的標籤值數量是否與該家族宣告的 `label_names.len()` 相符（若缺少或有多餘的值則觸發 panic）。解析相同的標籤值會回傳同一份共享儀器；請在熱路徑上快取該 `Shared<Instrument>` 控制代碼，以避免重複執行受互斥鎖保護的線性掃描。
 
 ### `LabelSet` API（`core.metrics.label`） {#labelset-api-core-metrics-label}
 
@@ -161,7 +161,7 @@ public type MetricSample is Scalar(Float) | Distribution(HistogramSnapshot);
 public type MetricEntry is { public labels: LabelSet, public sample: MetricSample };
 ```
 
-`MetricFamily` 公開了 `name(&self) -> &Text`、`help(&self) -> &Text`、`kind(&self) -> MetricKind`、`label_names(&self) -> &List<Text>` 與 `snapshot_entries(&self) -> List<MetricEntry>`。
+`MetricFamily` 公開了 `name(&self) -> &Text`、`help(&self) -> &Text`、`kind(&self) -> MetricKind`、`label_names(&self) -> &List<Text>`、`buckets(&self) -> &HistogramBuckets` 與 `snapshot_entries(&self) -> List<MetricEntry>`。
 
 ```verum
 mount core.metrics.{Registry, MetricEntry, MetricSample};
@@ -184,7 +184,7 @@ fn inspect_registry(registry: &Registry) {
 
 ### Prometheus 展示格式（`core.metrics.prometheus`） {#prometheus-exposition-core-metrics-prometheus}
 
-`encode(registry: &Registry) -> Text` 會配置緩衝區並將所有已登錄的家族編碼；`encode_into(registry: &Registry, out: &mut Text)` 則直接附加到呼叫端提供的緩衝區中。說明字串會跳脫 `\` 與 `\n`；標籤值會跳脫 `\`、`\n` 與 `"`。UTF-8 字元則原樣通過。直方圖會輸出累積的 `<name>_bucket{...,le="..."}` 行、一個 `+Inf` 桶、`<name>_sum` 以及 `<name>_count`。
+`encode(registry: &Registry) -> Text` 會配置緩衝區並將所有已登錄的家族編碼；`encode_into(registry: &Registry, out: &mut Text)` 則直接附加到呼叫端提供的緩衝區中。標籤值數量會對照家族的 `label_names` 進行驗證，而非靜默截斷。說明字串會跳脫 `\` 與 `\n`；標籤值會跳脫 `\`、`\n` 與 `"`。UTF-8 字元則原樣通過。直方圖會輸出累積的 `<name>_bucket{...,le="..."}` 行、一個 `+Inf` 桶、`<name>_sum` 以及 `<name>_count`。
 
 ### 自訂匯出器（`core.metrics.exporter`） {#custom-exporters-core-metrics-exporter}
 

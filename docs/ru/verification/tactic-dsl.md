@@ -4,7 +4,7 @@ title: DSL тактик
 description: "Документация Verum: DSL тактик."
 locale: "ru"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "03cf54a6c2ba4de7"
+canonicalSha256: "0840802589d3a1b7"
 slug: "/ru/docs/verification/tactic-dsl"
 ---
 
@@ -220,24 +220,36 @@ tactic oracle_checked(goal: TacticProp, confidence: Float = 0.9) {
 
 ```verum
 // Пробовать альтернативы по порядку; побеждает первый успех (блочная форма использует `;`).
-proof by first { refl; assumption; simp; smt }
+tactic try_first_block() {
+    first { refl; assumption; simp; smt }
+}
 
 // Списочная форма использует `,` внутри квадратных скобок.
-proof by first [refl, assumption, simp, smt]
+tactic try_first_list() {
+    first [refl, assumption, simp, smt]
+}
 
 // Последовательная композиция: применить первую тактику, затем вторую к подцелям.
-proof by split; auto
+tactic split_and_close() {
+    split; auto
+}
 
 // Попытка с явным запасным вариантом.
-proof by try { ring } else { smt }
+tactic ring_or_smt() {
+    try { ring } else { smt }
+}
 
 // Повторять до неподвижной точки или ограничить N итерациями.
-proof by repeat { simp }
-proof by repeat(5) { simp }
+tactic simplify_loop() {
+    repeat { simp };
+    repeat(5) { simp }
+}
 
 // Применить ко всем оставшимся открытым целям или сфокусироваться на одной цели (с нуля).
-proof by all_goals { auto }
-proof by focus(0) { assumption }
+tactic finish_goals() {
+    all_goals { auto };
+    focus(0) { assumption }
+}
 ```
 
 ---

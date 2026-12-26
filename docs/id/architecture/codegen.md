@@ -4,7 +4,7 @@ title: Pembuatan Kode
 description: "Dokumentasi Verum: Pembuatan Kode."
 locale: "id"
 canonicalId: "architecture/codegen"
-canonicalSha256: "044698797fa78a9e"
+canonicalSha256: "e1c0bd25612d8089"
 slug: "/id/docs/architecture/codegen"
 ---
 
@@ -192,21 +192,23 @@ loop primitif.
 
 ### Perakitan inline {#inline-assembly}
 
-`asm.rs` menurunkan ekspresi `@asm(...)` Verum secara langsung ke
-perakitan inline LLVM untuk kernel dan driver, dengan operan batasan
-bertipe (`in("reg")`, `out("reg")`, `inout("reg")`, `sym`) dan opsi
-(`pure`, `volatile`, `nostack`, `nomem`, `readonly`, `preserves_flags`,
-`noreturn`, `may_unwind`, `intel` / `att_syntax`, `raw`):
+`asm.rs` menurunkan atribut `@asm(...)` dan pemanggilan perakitan inline
+Verum secara langsung ke perakitan inline LLVM untuk kernel dan driver,
+dengan templat instruksi spesifik-target yang dipasangkan dengan
+`@cfg(target_arch = ...)` dan `@llvm_only(...)`:
 
 ```verum
-let result: Int = unsafe {
-    @asm(
-        "mov {0}, {1}",
-        out("r") result,
-        in("r") input,
-        options(pure, nomem)
-    )
-};
+@inline(always)
+@llvm_only(reason = "inline assembly")
+@asm("mov {0}, cr0")
+public unsafe fn read_cr0() -> UInt64;
+
+fn spin_hint() {
+    unsafe {
+        @cfg(target_arch = "x86_64")  { @asm("pause"); }
+        @cfg(target_arch = "aarch64") { @asm("yield"); }
+    }
+}
 ```
 
 Tata letak *bitfield* ditangani oleh `bitfield.rs` untuk I/O terpetakan

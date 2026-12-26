@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core.proof.pcc stabil di bawah interpreter; core.proof.reflection belum terverifikasi dalam inventaris kesesuaian; contracts_old, tactics, dan kernel_bridge belum diaudit. Kontainer bukti runtime menyimpan artefak dan tidak dengan sendirinya menetapkan penerimaan logis."
 locale: "id"
 canonicalId: "stdlib/proof"
-canonicalSha256: "1b96a9d4ded6a4af"
+canonicalSha256: "a0d3f4dbddee2efa"
 slug: "/id/docs/stdlib/proof"
 ---
 
@@ -267,8 +267,8 @@ fn reflect_double() {
         "Int",
         ["Int"],
     ) {
-        let axiom = to_smtlib_axiom(r);
-        print(axiom);
+        let smt_axiom = to_smtlib_axiom(r);
+        print(smt_axiom);
     }
 }
 ```
@@ -462,7 +462,7 @@ Hukum aljabar kombinator yang ditegakkan oleh penyederhana taktik:
 mount core.proof.tactics.*;
 
 tactic close_linear() {
-    solve(first { norm_num; omega; auto })
+    first { norm_num; omega; auto }
 }
 
 theorem sum_positive(a: Int, b: Int)

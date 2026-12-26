@@ -4,7 +4,7 @@ title: Handler 与 FromRequest 提取器
 description: WeftRequest、Handler、Middleware、Next、catch_panic、FromRequest，以及包括 PathParam<T>、QueryParam<T>、BodyBytes、BodyText 和 Json<T> 在内的内置提取器。
 locale: "zh"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "a11918c416f509b2"
+canonicalSha256: "ea404e31524f07fa"
 slug: "/zh/docs/stdlib/net/weft/handler"
 status: unverified
 status_detail: "core.net.weft.{handler, json_extractor} 中已实现 WeftRequest、Handler、Middleware、仿射 Next、catch_panic、FromRequest 和 Json<T> 提取器；INVENTORY.md 中暂无按子模块划分的独立一致性条目。"
@@ -244,15 +244,31 @@ implement JsonDeserialize<Label> for Label {
 
 #### `JsonExtractError` — 类型化拒绝 {#jsonextracterror-typed-rejection}
 
+`JsonExtractError` 变体上的所有载荷字段均为 `public`，因此外部调用方可以直接进行模式匹配并检查诊断信息：
+
 ```verum
 public type JsonExtractError is
     | MissingContentType
-    | WrongContentType { actual: Text }
-    | PayloadTooLarge { len: Int, cap: Int }
-    | InvalidUtf8 { offset: Int }
-    | ParseError { json_err: JsonError }
-    | ShapeMismatch { reason: Text, path: Text }
-    | RefinementViolation { reason: Text, path: Text };
+    | WrongContentType { public actual: Text }
+    | PayloadTooLarge { public len: Int, public cap: Int }
+    | InvalidUtf8 { public offset: Int }
+    | ParseError { public json_err: JsonError }
+    | ShapeMismatch { public reason: Text, public path: Text }
+    | RefinementViolation { public reason: Text, public path: Text };
+```
+
+```verum
+mount core.net.weft.json_extractor.{extract_json, JsonExtractError, JsonExtractorConfig};
+
+fn describe_rejection(req: &WeftRequest) -> Text {
+    match extract_json<Int>(req, JsonExtractorConfig.default()) {
+        Result.Ok(v) => f"ok:{v}",
+        Result.Err(JsonExtractError.WrongContentType { actual }) => f"wrong-type:{actual}",
+        Result.Err(JsonExtractError.InvalidUtf8 { offset }) => f"bad-utf8:{offset}",
+        Result.Err(JsonExtractError.ParseError { json_err }) => f"json:{json_err.line}:{json_err.column}",
+        Result.Err(other) => f"{other}",
+    }
+}
 ```
 
 `JsonExtractError.into_response(self) -> Response` 将每个变体渲染为带有默认 HTTP 状态码的 `text/plain; charset=utf-8` 响应：

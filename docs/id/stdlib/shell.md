@@ -7,7 +7,7 @@ status_detail: "Uji kesesuaian interpreter mencakup ShellResult/ShellError dan p
 slug: /id/docs/stdlib/shell
 locale: "id"
 canonicalId: "stdlib/shell"
-canonicalSha256: "8c640ee273bc4754"
+canonicalSha256: "3921432eb7e03143"
 ---
 
 # `core.shell` — skrip shell bertipe {#core-shell-typed-shell-scripting}
@@ -196,10 +196,9 @@ let pipe = pipeline()
 let result = pipe.run().await?;
 ```
 
-`pipeline()` mengembalikan `Pipeline<Text, Text>` yang tahapan `Command`-nya
-digabung dengan pipa shell dan tahapan barisnya (`with_map`, `with_filter`,
-`with_take`, `with_drop`, `with_transducer`) berjalan sesuai urutan
-terdeklarasi atas stdout yang ditangkap.
+`pipeline()` mengembalikan `Pipeline<Text, Text>` yang mengeksekusi tahapan `Command` dan tahapan baris (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) yang saling berselingan sesuai urutan deklarasi yang tepat. Tahapan `Command` yang bersebelahan digabung dengan pipa shell; tahapan baris berjalan pada posisi yang dideklarasikan dan mengalirkan keluaran hasil transformasinya ke stdin perintah berikutnya dengan penanganan tekanan balik (*backpressure*) non-blokir, penanganan keluar-dini (*broken-pipe*), serta dukungan pembatalan. Pipeline khusus-perintah dieksekusi secara langsung dan mempertahankan status keluar, stderr, dan byte mentah secara verbatim.
+
+Eksekusi pipeline dengan `run()`, `run_in(&ctx)`, `run_with_cancel(&token, grace)`, atau `run_with_cancel_in(&ctx, &token, grace)`—mempertahankan batas izin dan lingkungan `ShellContext` aktif atau eksplisit di setiap tahapan.
 
 `core.shell.transducer` menyediakan pabrik berorientasi shell di atas
 `core.base.iterator.{Reducer, ReduceResult, Transducer, StatefulTransducer}`:

@@ -4,7 +4,7 @@ title: "Handler i ekstraktory FromRequest"
 description: "WeftRequest, Handler, Middleware, Next, catch_panic, FromRequest oraz wbudowane ekstraktory, w tym PathParam<T>, QueryParam<T>, BodyBytes, BodyText i Json<T>."
 locale: "pl"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "a11918c416f509b2"
+canonicalSha256: "ea404e31524f07fa"
 slug: "/pl/docs/stdlib/net/weft/handler"
 status: unverified
 status_detail: "WeftRequest, Handler, Middleware, afiniczny Next, catch_panic oraz ekstraktory FromRequest i Json<T> są zaimplementowane w core.net.weft.{handler, json_extractor}; w INVENTORY.md brak dedykowanego wiersza zgodności dla poszczególnych podmodułów."
@@ -298,15 +298,33 @@ implement JsonDeserialize<Label> for Label {
 
 #### `JsonExtractError` — typowane odrzucenie {#jsonextracterror-typed-rejection}
 
+Wszystkie pola ładunku w wariantach `JsonExtractError` są `public`, dzięki
+czemu zewnętrzni wywołujący mogą bezpośrednio dopasowywać wzorce i sprawdzać
+dane diagnostyczne:
+
 ```verum
 public type JsonExtractError is
     | MissingContentType
-    | WrongContentType { actual: Text }
-    | PayloadTooLarge { len: Int, cap: Int }
-    | InvalidUtf8 { offset: Int }
-    | ParseError { json_err: JsonError }
-    | ShapeMismatch { reason: Text, path: Text }
-    | RefinementViolation { reason: Text, path: Text };
+    | WrongContentType { public actual: Text }
+    | PayloadTooLarge { public len: Int, public cap: Int }
+    | InvalidUtf8 { public offset: Int }
+    | ParseError { public json_err: JsonError }
+    | ShapeMismatch { public reason: Text, public path: Text }
+    | RefinementViolation { public reason: Text, public path: Text };
+```
+
+```verum
+mount core.net.weft.json_extractor.{extract_json, JsonExtractError, JsonExtractorConfig};
+
+fn describe_rejection(req: &WeftRequest) -> Text {
+    match extract_json<Int>(req, JsonExtractorConfig.default()) {
+        Result.Ok(v) => f"ok:{v}",
+        Result.Err(JsonExtractError.WrongContentType { actual }) => f"wrong-type:{actual}",
+        Result.Err(JsonExtractError.InvalidUtf8 { offset }) => f"bad-utf8:{offset}",
+        Result.Err(JsonExtractError.ParseError { json_err }) => f"json:{json_err.line}:{json_err.column}",
+        Result.Err(other) => f"{other}",
+    }
+}
 ```
 
 `JsonExtractError.into_response(self) -> Response` renderuje każdy wariant jako

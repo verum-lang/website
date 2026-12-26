@@ -4,7 +4,7 @@ title: Taktik kataloğu
 description: "Verum belgeleri: Taktik kataloğu."
 locale: "tr"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "ca204bf93fca29e7"
+canonicalSha256: "6f7441b3ee82b215"
 slug: "/tr/docs/tooling/tactic-catalogue"
 ---
 
@@ -323,9 +323,14 @@ eşdeğerdir ancak üç ve üzeri alternatifte daha rahat okunur. Tekil
 biçim çöker: `first_of([t]) ≡ t`.
 
 ```verum
-first { refl; assumption; auto; smt }
+tactic pick_solver() {
+    first { refl; assumption; auto; smt }
+}
+
 // Virgüllü liste biçimini de kabul eder:
-first [ refl, assumption, auto, smt ]
+tactic pick_solver_list() {
+    first [ refl, assumption, auto, smt ]
+}
 ```
 
 ### Denetim {#control}

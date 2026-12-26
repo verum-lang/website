@@ -4,7 +4,7 @@ title: "코드 생성"
 description: "Verum 문서: 코드 생성."
 locale: "ko"
 canonicalId: "architecture/codegen"
-canonicalSha256: "044698797fa78a9e"
+canonicalSha256: "e1c0bd25612d8089"
 slug: "/ko/docs/architecture/codegen"
 ---
 
@@ -97,17 +97,20 @@ LLVM IR 방출에서의 모든 플랫폼별 결정(시스템 콜 번호, `sockad
 
 ### 인라인 어셈블리 {#inline-assembly}
 
-`asm.rs`는 커널과 드라이버를 위해 타입이 지정된 제약 피연산자(`in("reg")`, `out("reg")`, `inout("reg")`, `sym`) 및 옵션(`pure`, `volatile`, `nostack`, `nomem`, `readonly`, `preserves_flags`, `noreturn`, `may_unwind`, `intel` / `att_syntax`, `raw`)과 함께 Verum의 `@asm(...)` 표현식을 LLVM 인라인 어셈블리로 직접 로어링합니다:
+`asm.rs`는 커널과 드라이버를 위해 `@cfg(target_arch = ...)` 및 `@llvm_only(...)`와 짝을 이룬 타깃별 명령어 템플릿을 사용하여 Verum의 `@asm(...)` 속성과 인라인 어셈블리 호출을 LLVM 인라인 어셈블리로 직접 로어링합니다:
 
 ```verum
-let result: Int = unsafe {
-    @asm(
-        "mov {0}, {1}",
-        out("r") result,
-        in("r") input,
-        options(pure, nomem)
-    )
-};
+@inline(always)
+@llvm_only(reason = "inline assembly")
+@asm("mov {0}, cr0")
+public unsafe fn read_cr0() -> UInt64;
+
+fn spin_hint() {
+    unsafe {
+        @cfg(target_arch = "x86_64")  { @asm("pause"); }
+        @cfg(target_arch = "aarch64") { @asm("yield"); }
+    }
+}
 ```
 
 메모리 맵 I/O를 위한 비트필드 레이아웃은 `mmio.rs` 및 `interrupt.rs`와 짝을 이루어 `bitfield.rs`가 처리합니다.

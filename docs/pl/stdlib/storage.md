@@ -5,7 +5,7 @@ description: "Niezależny od backendu podsystem magazynu obiektów — protokó�
 status: regression-only
 locale: "pl"
 canonicalId: "stdlib/storage"
-canonicalSha256: "173c51f0d153ac4d"
+canonicalSha256: "7ce7560bff86643e"
 slug: "/pl/docs/stdlib/storage"
 ---
 
@@ -127,8 +127,8 @@ Sześć metod `ObjectStore` wykonuje sieciowe operacje I/O i jest oznaczonych ja
 | `UserMetadata.insert` | `fn insert(&mut self, name: Text, value: Text)` | Zapisuje `value` pod `name.to_ascii_lowercase()`. |
 | `UserMetadata.get` | `fn get(&self, name: &Text) -> Maybe<Text>` | Wyszukiwanie bez rozróżniania wielkości liter. |
 | `UserMetadata.as_map` | `fn as_map(&self) -> &Map<Text, Text>` | Pożycza znormalizowaną mapę klucz-wartość. |
-| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Rfc3339Time, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | Waliduje `content_length >= 0` (odrzucając wartości ujemne błędem `StorageError.Backend`). |
-| Akcesory `ObjectMetadata` | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> &Rfc3339Time`, `user_metadata() -> &UserMetadata` | Pożyczają lub odczytują przechowywane pola metadanych (`@derive(Eq, Clone, Debug)`). `etag` należy traktować jako nieprzezroczysty token backendu. |
+| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Maybe<Rfc3339Time>, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | Waliduje `content_length >= 0` (odrzucając wartości ujemne błędem `StorageError.Backend`). |
+| Akcesory `ObjectMetadata` | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> Maybe<Rfc3339Time>`, `user_metadata() -> &UserMetadata` | Pożyczają lub odczytują przechowywane pola metadanych (`@derive(Eq, Clone, Debug)`). `last_modified()` zwraca `Maybe.None`, gdy odpowiedź usługi nie zawiera znacznika czasu modyfikacji (na przykład przy operacji `put` służącej wyłącznie do zapisu). `etag` należy traktować jako nieprzezroczysty token backendu. |
 
 ### Typy opcji i stronicowanie {#option-types-and-pagination}
 
@@ -184,6 +184,8 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 Klucze obiektów są przekazywane jako surowy tekst: `S3Client` jednokrotnie koduje procentowo bajty UTF-8, zachowuje separatory `/`, koduje dosłowne `%` jako `%25` oraz stosuje dokładnie ten sam autorytet i kanoniczną ścieżkę zarówno do wychodzącego URL żądania, jak i do podpisu SigV4. Przy wysyłaniu wpisy `UserMetadata` są dołączane z prefiksem nagłówka `x-amz-meta-`; przy `get` i `head` nagłówki odpowiedzi `x-amz-meta-*` są pozbawiane prefiksu i odtwarzane w `ObjectMetadata.user_metadata()`.
 
+Metadane odpowiedzi zachowują autorytatywne wartości usługi: nagłówki `Last-Modified` są parsowane ściśle jako znaczniki czasu RFC 9110/7231 IMF-fixdate (odrzucając nieprawidłowe daty błędem `StorageError.Backend` oraz zwracając `Maybe.None` w razie ich braku — na przykład w odpowiedziach na operacje `put` służące wyłącznie do zapisu — bez generowania lokalnego czasu zegarowego). `head` wymaga prawidłowego nagłówka `Content-Length`, dzięki czemu brak długości jest odróżniany od obiektu zerobajtowego, a zakresowe odpowiedzi `get` ze statusem `206 Partial Content` parsują `Content-Range`, aby raportować pełną długość obiektu zamiast długości wycinka.
+
 ### Niskopoziomowe podpisywanie AWS Signature V4 (`core.storage.s3.signing`) {#low-level-aws-signature-v4-signing-core-storage-s3-signing}
 
 Dla niestandardowych żądań AWS REST poza `ObjectStore` należy wywoływać bezpośrednio pomocniki SigV4 (zweryfikowane względem wektorów testowych AWS dla [uwierzytelniania nagłówkowego](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-header-based-auth.html) oraz [uwierzytelniania w zapytaniu](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-query-string-auth.html)):
@@ -197,8 +199,6 @@ Dla niestandardowych żądań AWS REST poza `ObjectStore` należy wywoływać be
 ## Bieżące ograniczenia {#current-limitations}
 
 - **Jednorazowe `put`:** `S3Client.put` buforuje całą listę `List<Byte>` w jednym żądaniu HTTP `PUT`; przesyłanie wieloczęściowe (multipart upload) nie jest zaimplementowane.
-- **Znaczniki czasu modyfikacji:** `list` parsuje znacznik czasu RFC 3339 `<LastModified>` usługi z XML. `put`, `get` i `head` zgłaszają obecnie zegar UTC klienta, ponieważ parsowanie nagłówków HTTP IMF-fixdate nie jest jeszcze podłączone.
-- **Raportowanie Content-Length:** zakresowe `get` zgłasza długość bajtową ciała odpowiedzi; `head` zgłasza `0`, gdy serwer pomija `Content-Length`.
 
 ## Status {#status}
 

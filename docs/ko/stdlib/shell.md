@@ -7,7 +7,7 @@ status_detail: "인터프리터 적합성 테스트는 ShellResult/ShellError와
 slug: "/ko/docs/stdlib/shell"
 locale: "ko"
 canonicalId: "stdlib/shell"
-canonicalSha256: "8c640ee273bc4754"
+canonicalSha256: "3921432eb7e03143"
 ---
 
 # `core.shell` — 타입 안전 셸 스크립팅 {#core-shell-typed-shell-scripting}
@@ -157,7 +157,9 @@ let pipe = pipeline()
 let result = pipe.run().await?;
 ```
 
-`pipeline()`은 `Command` 단계들이 셸 파이프로 연결되고 줄 단위 단계들(`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`)이 캡처된 stdout 위에서 선언된 순서대로 실행되는 `Pipeline<Text, Text>`를 반환합니다.
+`pipeline()`은 번갈아 나오는 `Command` 단계와 줄 단위 단계(`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`)를 정확한 선언 순서대로 실행하는 `Pipeline<Text, Text>`를 반환합니다. 연속된 `Command` 단계는 셸 파이프로 연결되며, 줄 단위 단계는 선언된 위치에서 실행되어 논블로킹 배압(backpressure) 처리, 조기 종료(broken-pipe) 처리, 취소 지원을 갖추고 변환된 출력을 후속 명령의 stdin으로 스트리밍합니다. 명령으로만 구성된 파이프라인은 직접 실행되며 종료 상태, stderr 및 원시 바이트를 그대로 보존합니다.
+
+파이프라인은 `run()`, `run_in(&ctx)`, `run_with_cancel(&token, grace)` 또는 `run_with_cancel_in(&ctx, &token, grace)`로 실행하며, 모든 단계에 걸쳐 활성 상태이거나 명시적으로 전달된 `ShellContext` 권한 및 환경 경계를 유지합니다.
 
 `core.shell.transducer`는 `core.base.iterator.{Reducer, ReduceResult, Transducer, StatefulTransducer}` 위에 구축된 셸 지향 팩토리를 제공합니다:
 

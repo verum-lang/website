@@ -4,7 +4,7 @@ title: 代码生成
 description: "Verum 文档：代码生成。"
 locale: "zh"
 canonicalId: "architecture/codegen"
-canonicalSha256: "044698797fa78a9e"
+canonicalSha256: "e1c0bd25612d8089"
 slug: "/zh/docs/architecture/codegen"
 ---
 
@@ -101,17 +101,20 @@ LLVM IR 发射中的每一项平台相关决策——系统调用号、`sockaddr
 
 ### 内联汇编 {#inline-assembly}
 
-`asm.rs` 将 Verum 的 `@asm(...)` 表达式直接降级为用于内核和驱动程序的 LLVM 内联汇编，支持带类型的约束操作数（`in("reg")`、`out("reg")`、`inout("reg")`、`sym`）以及选项（`pure`、`volatile`、`nostack`、`nomem`、`readonly`、`preserves_flags`、`noreturn`、`may_unwind`、`intel` / `att_syntax`、`raw`）：
+`asm.rs` 将 Verum 的 `@asm(...)` 属性和内联汇编调用直接降级为用于内核和驱动程序的 LLVM 内联汇编，并将目标特定的指令模板与 `@cfg(target_arch = ...)` 和 `@llvm_only(...)` 搭配使用：
 
 ```verum
-let result: Int = unsafe {
-    @asm(
-        "mov {0}, {1}",
-        out("r") result,
-        in("r") input,
-        options(pure, nomem)
-    )
-};
+@inline(always)
+@llvm_only(reason = "inline assembly")
+@asm("mov {0}, cr0")
+public unsafe fn read_cr0() -> UInt64;
+
+fn spin_hint() {
+    unsafe {
+        @cfg(target_arch = "x86_64")  { @asm("pause"); }
+        @cfg(target_arch = "aarch64") { @asm("yield"); }
+    }
+}
 ```
 
 位域布局由 `bitfield.rs` 处理，用于内存映射 I/O，并与 `mmio.rs` 及 `interrupt.rs` 配合使用。

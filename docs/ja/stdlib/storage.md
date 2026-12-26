@@ -5,7 +5,7 @@ description: "バックエンド非依存のオブジェクトストレージサ
 status: regression-only
 locale: "ja"
 canonicalId: "stdlib/storage"
-canonicalSha256: "173c51f0d153ac4d"
+canonicalSha256: "7ce7560bff86643e"
 slug: "/ja/docs/stdlib/storage"
 ---
 
@@ -120,8 +120,8 @@ public type ObjectStore is protocol {
 | `UserMetadata.insert` | `fn insert(&mut self, name: Text, value: Text)` | `name.to_ascii_lowercase()` の下に `value` を格納します。 |
 | `UserMetadata.get` | `fn get(&self, name: &Text) -> Maybe<Text>` | 大文字・小文字を区別しないルックアップを行います。 |
 | `UserMetadata.as_map` | `fn as_map(&self) -> &Map<Text, Text>` | 正規化されたキー・値マップを借用します。 |
-| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Rfc3339Time, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | `content_length >= 0` を検証します（負の値は `StorageError.Backend` で拒否）。 |
-| `ObjectMetadata` アクセサ | `key() -> &Text`、`content_length() -> Int`、`content_type() -> &Text`、`etag() -> &Text`、`last_modified() -> &Rfc3339Time`、`user_metadata() -> &UserMetadata` | 格納されたメタデータフィールドを借用または読み取ります（`@derive(Eq, Clone, Debug)`）。`etag` は不透明なバックエンドトークンとして扱ってください。 |
+| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Maybe<Rfc3339Time>, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | `content_length >= 0` を検証します（負の値は `StorageError.Backend` で拒否）。 |
+| `ObjectMetadata` アクセサ | `key() -> &Text`、`content_length() -> Int`、`content_type() -> &Text`、`etag() -> &Text`、`last_modified() -> Maybe<Rfc3339Time>`、`user_metadata() -> &UserMetadata` | 格納されたメタデータフィールドを借用または読み取ります（`@derive(Eq, Clone, Debug)`）。サービス応答に更新タイムスタンプが含まれない場合（例：書き込み専用の `put`）、`last_modified()` は `Maybe.None` を返します。`etag` は不透明なバックエンドトークンとして扱ってください。 |
 
 ### オプション型とページネーション {#option-types-and-pagination}
 
@@ -177,6 +177,8 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 オブジェクトキーは生のテキストとして渡されます：`S3Client` は UTF-8 バイト列を 1 回だけパーセントエンコードし、`/` セパレータを保持し、リテラルな `%` を `%25` としてエンコードし、送信リクエスト URL と SigV4 署名の双方にまったく同じオーソリティと正規パスを適用します。アップロード時には `UserMetadata` エントリが `x-amz-meta-` ヘッダプレフィックス付きで送信され、`get` と `head` の際には `x-amz-meta-*` レスポンスヘッダがプレフィックスを除去して `ObjectMetadata.user_metadata()` へ復元されます。
 
+レスポンスメタデータは権威あるサービス側の値を保持します：`Last-Modified` ヘッダは RFC 9110/7231 IMF-fixdate タイムスタンプとして厳密にパースされます（不正な日付は `StorageError.Backend` で拒否され、書き込み専用の `put` レスポンスなどヘッダが存在しない場合はローカルの壁時計時刻を捏造することなく `Maybe.None` を返します）。`head` は有効な `Content-Length` ヘッダを必須とするため、長さの欠如は 0 バイトのオブジェクトと区別され、範囲指定の `206 Partial Content` `get` レスポンスは `Content-Range` をパースしてスライス長ではなくオブジェクト全体の長さを報告します。
+
 ### 低レベル AWS Signature V4 署名（`core.storage.s3.signing`） {#low-level-aws-signature-v4-signing-core-storage-s3-signing}
 
 `ObjectStore` 以外のカスタム AWS REST リクエストには、SigV4 ヘルパーを直接呼び出します（AWS の [ヘッダ認証](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-header-based-auth.html) および [クエリ認証](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-query-string-auth.html) テストベクトルに対して検証済み）：
@@ -190,8 +192,6 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 ## 現在の制限事項 {#current-limitations}
 
 - **シングルショット `put`:** `S3Client.put` は `List<Byte>` 全体を単一の HTTP `PUT` でバッファリングします。マルチパートアップロードは実装されていません。
-- **更新タイムスタンプ:** `list` はサービスの XML から RFC 3339 `<LastModified>` タイムスタンプをパースします。HTTP IMF-fixdate ヘッダのパースがまだ接続されていないため、`put`、`get`、および `head` は現在クライアントの UTC クロックを報告します。
-- **Content-Length の報告:** 範囲指定の `get` はレスポンスボディのバイト長を報告します。サーバーが `Content-Length` を省略した場合、`head` は `0` を報告します。
 
 ## ステータス {#status}
 

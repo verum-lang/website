@@ -5,7 +5,7 @@ status: regression-only
 status_detail: "Testy zgodności w interpreterze przechodzą dla core.metrics.ewma (stable), pokrywają core.metrics.label (regression-only) oraz częściowo pokrywają core.metrics.histogram i core.metrics.value; rejestr, eksporter, instrument oraz kodowanie tekstowe Prometheus pozostają niezweryfikowane."
 locale: "pl"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "410feb1d46b4cfcc"
+canonicalSha256: "1bd567e09b9241bb"
 slug: "/pl/docs/stdlib/metrics"
 ---
 
@@ -166,12 +166,17 @@ fn record_latency(registry: &Registry) -> HistogramSnapshot {
 Rejestruj rodziny za pomocą `registry.counter(CounterConfig)`,
 `registry.up_down_counter(UpDownCounterConfig)`, `registry.gauge(GaugeConfig)`
 oraz `registry.histogram(HistogramConfig)`. Ponowna rejestracja istniejącej
-nazwy metryki z tym samym `MetricKind` zwraca istniejącą rodzinę; ponowna
-rejestracja z innym `MetricKind` wywołuje panikę.
+nazwy metryki zwraca istniejącą rodzinę, gdy `MetricKind`, uporządkowane
+`label_names` oraz (w przypadku histogramów) granice `HistogramBuckets` są
+zgodne; jakakolwiek niezgodność rodzaju, schematu etykiet lub granic
+przedziałów wywołuje panikę.
 
 Każda rejestracja zwraca uchwyt (`CounterHandle`, `UpDownCounterHandle`,
 `GaugeHandle`, `HistogramHandle`) z metodami `.with(&[&Text]) -> Shared<Instrument>`
-oraz `.unlabeled() -> Shared<Instrument>`. Rozwiązanie tych samych wartości
+oraz `.unlabeled() -> Shared<Instrument>`. Obie sprawdzają, czy liczba
+przekazanych wartości etykiet odpowiada zadeklarowanemu `label_names.len()`
+rodziny przed zapisaniem lub rozwiązaniem serii (wywołując panikę w razie
+brakujących lub nadmiarowych wartości). Rozwiązanie tych samych wartości
 etykiet zwraca ten sam współdzielony instrument; buforuj uchwyt
 `Shared<Instrument>` na gorących ścieżkach, aby uniknąć powtarzania
 liniowego skanowania chronionego muteksem.
@@ -195,7 +200,8 @@ public type MetricEntry is { public labels: LabelSet, public sample: MetricSampl
 ```
 
 `MetricFamily` udostępnia `name(&self) -> &Text`, `help(&self) -> &Text`,
-`kind(&self) -> MetricKind`, `label_names(&self) -> &List<Text>` oraz
+`kind(&self) -> MetricKind`, `label_names(&self) -> &List<Text>`,
+`buckets(&self) -> &HistogramBuckets` oraz
 `snapshot_entries(&self) -> List<MetricEntry>`.
 
 ```verum
@@ -221,7 +227,9 @@ fn inspect_registry(registry: &Registry) {
 
 `encode(registry: &Registry) -> Text` alokuje bufor i koduje wszystkie
 zarejestrowane rodziny; `encode_into(registry: &Registry, out: &mut Text)`
-dopisuje bezpośrednio do bufora dostarczonego przez wywołującego. Ciągi
+dopisuje bezpośrednio do bufora dostarczonego przez wywołującego. Liczba
+wartości etykiet jest weryfikowana względem `label_names` rodziny zamiast
+cichego obcinania. Ciągi
 pomocy (`help`) poprzedzają znakiem ucieczki `\` i `\n`; wartości etykiet
 zabezpieczają `\`, `\n` oraz `"`. Znaki UTF-8 przechodzą dosłownie.
 Histogramy emitują skumulowane wiersze `<name>_bucket{...,le="..."}`,

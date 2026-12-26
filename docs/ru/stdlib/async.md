@@ -6,7 +6,7 @@ status: partial
 status_detail: "Покрытие соответствия различается по API и бэкендам. Некоторые асинхронные программы компилируются и выполняются нативно, однако это не гарантирует паритета для каждого исполнителя, дедлайна, пути отмены или очистки ресурсов. Последовательность вызовов LocalExecutor, предписанная на этой странице, паникует, как только появляется задача для исполнения, а block_on также завершается ошибкой; при этом spawn с последующим ожиданием дескриптора работает — см. раздел LocalExecutor."
 locale: "ru"
 canonicalId: "stdlib/async"
-canonicalSha256: "b488a97077c5486e"
+canonicalSha256: "51bd78da6683f3bc"
 slug: "/ru/docs/stdlib/async"
 ---
 
@@ -1442,17 +1442,18 @@ public type RawWakerVTable is {
     wake_by_ref: fn(&unsafe Byte),
     drop: fn(&unsafe Byte),
 };
-
-noop_waker() -> Waker
-noop_context() -> Context
-Context.from_waker(waker: &Waker) -> Context
-cx.waker() -> &Waker
-
-waker.wake()         // поглощает, ставит задачу в очередь
-waker.wake_by_ref()  // ставит в очередь без поглощения
-waker.will_wake(&other) -> Bool
-waker.clone()
 ```
+
+| Операция | Сигнатура / поведение |
+|---|---|
+| `noop_waker()` | `-> Waker` — создаёт пустой waker (no-op) |
+| `noop_context()` | `-> Context` — создаёт контекст опроса на основе пустого waker |
+| `Context.from_waker(waker: &Waker)` | `-> Context` — оборачивает заимствованный waker для опроса |
+| `cx.waker()` | `-> &Waker` — заимствует waker из `Context` |
+| `waker.wake()` | поглощает waker и ставит задачу в очередь |
+| `waker.wake_by_ref()` | ставит задачу в очередь без поглощения waker |
+| `waker.will_wake(&other)` | `-> Bool` — сообщает, указывают ли два waker на одну и ту же задачу |
+| `waker.clone()` | `-> Waker` — клонирует дескриптор уведомления |
 
 Клон владеет своим дескриптором уведомления и может пережить исходный waker
 или контекст опроса. Адаптеры, реализующие сырые обратные вызовы, конструируют

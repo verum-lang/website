@@ -4,7 +4,7 @@ title: Taktik-DSL
 description: "Verum-Dokumentation: Taktik-DSL."
 locale: "de"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "03cf54a6c2ba4de7"
+canonicalSha256: "0840802589d3a1b7"
 slug: "/de/docs/verification/tactic-dsl"
 ---
 
@@ -218,24 +218,36 @@ definierten Block- und Listenkombinatoren:
 
 ```verum
 // Alternativen der Reihe nach versuchen; erster Erfolg gewinnt (Blockform nutzt `;`).
-proof by first { refl; assumption; simp; smt }
+tactic try_first_block() {
+    first { refl; assumption; simp; smt }
+}
 
 // Listenform nutzt `,` innerhalb von eckigen Klammern.
-proof by first [refl, assumption, simp, smt]
+tactic try_first_list() {
+    first [refl, assumption, simp, smt]
+}
 
 // Sequentielle Komposition: zuerst erste anwenden, dann zweite auf Teilziele.
-proof by split; auto
+tactic split_and_close() {
+    split; auto
+}
 
 // Versuch mit explizitem Fallback.
-proof by try { ring } else { smt }
+tactic ring_or_smt() {
+    try { ring } else { smt }
+}
 
 // Bis zum Fixpunkt wiederholen oder auf N Iterationen begrenzen.
-proof by repeat { simp }
-proof by repeat(5) { simp }
+tactic simplify_loop() {
+    repeat { simp };
+    repeat(5) { simp }
+}
 
 // Auf jedes verbleibende offene Ziel anwenden oder ein einzelnes 0-indiziertes Ziel fokussieren.
-proof by all_goals { auto }
-proof by focus(0) { assumption }
+tactic finish_goals() {
+    all_goals { auto };
+    focus(0) { assumption }
+}
 ```
 
 ---

@@ -7,7 +7,7 @@ status_detail: "直譯器一致性測試涵蓋 ShellResult/ShellError 與 ShellF
 slug: "/zh-tw/docs/stdlib/shell"
 locale: "zh-tw"
 canonicalId: "stdlib/shell"
-canonicalSha256: "8c640ee273bc4754"
+canonicalSha256: "3921432eb7e03143"
 ---
 
 # `core.shell` — 型別化 Shell 指令碼 {#core-shell-typed-shell-scripting}
@@ -157,7 +157,9 @@ let pipe = pipeline()
 let result = pipe.run().await?;
 ```
 
-`pipeline()` 回傳一個 `Pipeline<Text, Text>`，其 `Command` 階段會以 Shell 管線串接，而行階段（`with_map`、`with_filter`、`with_take`、`with_drop`、`with_transducer`）則依宣告順序對擷取到的 stdout 執行。
+`pipeline()` 回傳一個 `Pipeline<Text, Text>`，能以確切的宣告順序執行交錯排列的 `Command` 階段與行階段（`with_map`、`with_filter`、`with_take`、`with_drop`、`with_transducer`）。相鄰的 `Command` 階段會以 Shell 管線串接；行階段則會在其宣告位置執行，並透過非阻塞背壓處理、提早退出（broken-pipe）處理與取消支援，將變換後的輸出串流至後續任何指令的 stdin。純指令管線會直接執行，並原封不動地保留結束狀態、stderr 與原始位元組。
+
+請使用 `run()`、`run_in(&ctx)`、`run_with_cancel(&token, grace)` 或 `run_with_cancel_in(&ctx, &token, grace)` 執行管線——並在每個階段間保留作用中或明確指定的 `ShellContext` 權限與環境邊界。
 
 `core.shell.transducer` 針對 `core.base.iterator.{Reducer, ReduceResult, Transducer, StatefulTransducer}` 提供面向 Shell 的工廠函式：
 

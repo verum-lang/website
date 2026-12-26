@@ -4,7 +4,7 @@ title: "Каталог тактик"
 description: "Документация Verum: каталог тактик."
 locale: "ru"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "ca204bf93fca29e7"
+canonicalSha256: "6f7441b3ee82b215"
 slug: "/ru/docs/tooling/tactic-catalogue"
 ---
 
@@ -228,9 +228,14 @@ ring || nlinarith
 Выбор первого успеха по списку. Эквивалентен вложенным `orelse`, но читается лучше при трёх и более альтернативах. Одноэлементная форма сворачивается: `first_of([t]) ≡ t`.
 
 ```verum
-first { refl; assumption; auto; smt }
+tactic pick_solver() {
+    first { refl; assumption; auto; smt }
+}
+
 // Также допускает списочную форму с запятыми:
-first [ refl, assumption, auto, smt ]
+tactic pick_solver_list() {
+    first [ refl, assumption, auto, smt ]
+}
 ```
 
 ### Управление (control) {#control}

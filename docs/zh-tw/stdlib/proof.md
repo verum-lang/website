@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core.proof.pcc 在直譯器下穩定；core.proof.reflection 在一致性清冊中為 unverified；contracts_old、tactics 與 kernel_bridge 為 unaudited。執行期證明容器僅保留產物，本身並不構成邏輯上的採信。"
 locale: "zh-tw"
 canonicalId: "stdlib/proof"
-canonicalSha256: "1b96a9d4ded6a4af"
+canonicalSha256: "a0d3f4dbddee2efa"
 slug: "/zh-tw/docs/stdlib/proof"
 ---
 
@@ -220,8 +220,8 @@ fn reflect_double() {
         "Int",
         ["Int"],
     ) {
-        let axiom = to_smtlib_axiom(r);
-        print(axiom);
+        let smt_axiom = to_smtlib_axiom(r);
+        print(smt_axiom);
     }
 }
 ```
@@ -400,7 +400,7 @@ fn check_increment_contract() {
 mount core.proof.tactics.*;
 
 tactic close_linear() {
-    solve(first { norm_num; omega; auto })
+    first { norm_num; omega; auto }
 }
 
 theorem sum_positive(a: Int, b: Int)

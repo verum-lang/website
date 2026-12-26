@@ -4,7 +4,7 @@ title: Generowanie kodu
 description: "Dokumentacja Verum: Generowanie kodu."
 locale: "pl"
 canonicalId: "architecture/codegen"
-canonicalSha256: "044698797fa78a9e"
+canonicalSha256: "e1c0bd25612d8089"
 slug: "/pl/docs/architecture/codegen"
 ---
 
@@ -198,21 +198,23 @@ emitowane bezpośrednio, zamiast odtwarzania ich z prymitywnych pętli.
 
 ### Asembler wstawkowy {#inline-assembly}
 
-`asm.rs` obniża wyrażenie `@asm(...)` języka Verum bezpośrednio do
-asemblera wstawkowego LLVM dla jąder i sterowników, z typowanymi
-operandami ograniczeń (`in("reg")`, `out("reg")`, `inout("reg")`,
-`sym`) i opcjami (`pure`, `volatile`, `nostack`, `nomem`, `readonly`,
-`preserves_flags`, `noreturn`, `may_unwind`, `intel` / `att_syntax`, `raw`):
+`asm.rs` obniża atrybut `@asm(...)` oraz wywołania asemblera wstawkowego
+języka Verum bezpośrednio do asemblera wstawkowego LLVM dla jąder i
+sterowników, z szablonami instrukcji zależnymi od celu w połączeniu z
+`@cfg(target_arch = ...)` oraz `@llvm_only(...)`:
 
 ```verum
-let result: Int = unsafe {
-    @asm(
-        "mov {0}, {1}",
-        out("r") result,
-        in("r") input,
-        options(pure, nomem)
-    )
-};
+@inline(always)
+@llvm_only(reason = "inline assembly")
+@asm("mov {0}, cr0")
+public unsafe fn read_cr0() -> UInt64;
+
+fn spin_hint() {
+    unsafe {
+        @cfg(target_arch = "x86_64")  { @asm("pause"); }
+        @cfg(target_arch = "aarch64") { @asm("yield"); }
+    }
+}
 ```
 
 Układ pól bitowych do wejścia/wyjścia mapowanego w pamięci obsługuje

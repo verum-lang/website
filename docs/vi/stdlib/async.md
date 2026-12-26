@@ -6,7 +6,7 @@ status: partial
 status_detail: "Phạm vi kiểm thử tuân thủ khác nhau tùy theo API và backend. Một số chương trình bất đồng bộ biên dịch và chạy ở chế độ native, nhưng điều này không chứng minh sự tương đồng cho mọi bộ thực thi, thời hạn, đường dẫn hủy bỏ hay dọn dẹp tài nguyên. Chuỗi lệnh LocalExecutor được mô tả trên trang này sẽ gây panic ngay khi có tác vụ cần điều phối, và block_on cũng thất bại; sử dụng spawn kết hợp await trên handle thì hoạt động — xem mục LocalExecutor."
 locale: "vi"
 canonicalId: "stdlib/async"
-canonicalSha256: "b488a97077c5486e"
+canonicalSha256: "51bd78da6683f3bc"
 slug: "/vi/docs/stdlib/async"
 ---
 
@@ -1336,17 +1336,18 @@ public type RawWakerVTable is {
     wake_by_ref: fn(&unsafe Byte),
     drop: fn(&unsafe Byte),
 };
-
-noop_waker() -> Waker
-noop_context() -> Context
-Context.from_waker(waker: &Waker) -> Context
-cx.waker() -> &Waker
-
-waker.wake()         // tiêu thụ, đưa tác vụ vào hàng đợi
-waker.wake_by_ref()  // đưa vào hàng đợi mà không tiêu thụ
-waker.will_wake(&other) -> Bool
-waker.clone()
 ```
+
+| Thao tác | Chữ ký / Hành vi |
+|---|---|
+| `noop_waker()` | `-> Waker` — tạo một waker không tác vụ |
+| `noop_context()` | `-> Context` — tạo một ngữ cảnh poll được nâng đỡ bởi waker không tác vụ |
+| `Context.from_waker(waker: &Waker)` | `-> Context` — bọc một waker được mượn để phục vụ việc poll |
+| `cx.waker()` | `-> &Waker` — mượn waker từ `Context` |
+| `waker.wake()` | tiêu thụ waker và đưa tác vụ vào hàng đợi |
+| `waker.wake_by_ref()` | đưa tác vụ vào hàng đợi mà không tiêu thụ waker |
+| `waker.will_wake(&other)` | `-> Bool` — báo cáo liệu hai waker có nhắm tới cùng một tác vụ hay không |
+| `waker.clone()` | `-> Waker` — nhân bản handle thông báo |
 
 Một bản sao sở hữu handle thông báo của riêng nó và có thể sống lâu hơn waker gốc hoặc
 ngữ cảnh poll. Các bộ điều hợp triển khai callback thô khởi tạo waker

@@ -5,7 +5,7 @@ description: "Subsistema de almacenamiento de objetos independiente del backend:
 status: regression-only
 locale: "es"
 canonicalId: "stdlib/storage"
-canonicalSha256: "173c51f0d153ac4d"
+canonicalSha256: "7ce7560bff86643e"
 slug: "/es/docs/stdlib/storage"
 ---
 
@@ -134,8 +134,8 @@ seguido de `insert("OWNER", "b")` actualiza la misma entrada.
 | `UserMetadata.insert` | `fn insert(&mut self, name: Text, value: Text)` | Almacena `value` bajo `name.to_ascii_lowercase()`. |
 | `UserMetadata.get` | `fn get(&self, name: &Text) -> Maybe<Text>` | Búsqueda insensible a mayúsculas. |
 | `UserMetadata.as_map` | `fn as_map(&self) -> &Map<Text, Text>` | Toma prestado el mapa normalizado clave-valor. |
-| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Rfc3339Time, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | Valida `content_length >= 0` (rechazando valores negativos con `StorageError.Backend`). |
-| Accesores de `ObjectMetadata` | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> &Rfc3339Time`, `user_metadata() -> &UserMetadata` | Toma prestados o lee campos de metadatos almacenados (`@derive(Eq, Clone, Debug)`). Trate `etag` como un token opaco del backend. |
+| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Maybe<Rfc3339Time>, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | Valida `content_length >= 0` (rechazando valores negativos con `StorageError.Backend`). |
+| Accesores de `ObjectMetadata` | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> Maybe<Rfc3339Time>`, `user_metadata() -> &UserMetadata` | Toma prestados o lee campos de metadatos almacenados (`@derive(Eq, Clone, Debug)`). `last_modified()` devuelve `Maybe.None` cuando la respuesta del servicio no incluye marca de tiempo de modificación (por ejemplo, un `put` de solo escritura). Trate `etag` como un token opaco del backend. |
 
 ### Tipos de opciones y paginación {#option-types-and-pagination}
 
@@ -197,6 +197,8 @@ entradas de `UserMetadata` se envían con el prefijo de cabecera `x-amz-meta-`;
 en `get` y `head`, las cabeceras de respuesta `x-amz-meta-*` se despojan del
 prefijo y se restauran en `ObjectMetadata.user_metadata()`.
 
+Los metadatos de respuesta conservan los valores autoritativos del servicio: las cabeceras `Last-Modified` se analizan estrictamente como marcas de tiempo IMF-fixdate de RFC 9110/7231 (rechazando fechas inválidas con `StorageError.Backend` y devolviendo `Maybe.None` cuando están ausentes —como en respuestas `put` de solo escritura— sin fabricar la hora del reloj local). `head` requiere una cabecera `Content-Length` válida para distinguir una longitud ausente de un objeto de cero bytes, y las respuestas `get` por rango `206 Partial Content` analizan `Content-Range` para informar la longitud completa del objeto en lugar de la longitud del fragmento.
+
 ### Firma AWS Signature V4 de bajo nivel (`core.storage.s3.signing`) {#low-level-aws-signature-v4-signing-core-storage-s3-signing}
 
 Para solicitudes REST de AWS personalizadas fuera de `ObjectStore`, llame
@@ -213,8 +215,6 @@ y [autenticación por consulta](https://docs.aws.amazon.com/AmazonS3/latest/deve
 ## Limitaciones actuales {#current-limitations}
 
 - **`put` de un solo disparo:** `S3Client.put` almacena en búfer todo el `List<Byte>` en un único HTTP `PUT`; la carga multiparte no está implementada.
-- **Marcas de tiempo de modificación:** `list` analiza la marca de tiempo `<LastModified>` en RFC 3339 del servicio desde XML. `put`, `get` y `head` informan actualmente el reloj UTC del cliente porque el análisis de cabeceras HTTP IMF-fixdate aún no está conectado.
-- **Informe de `Content-Length`:** un `get` por rango informa la longitud en bytes del cuerpo de la respuesta; `head` informa `0` cuando el servidor omite `Content-Length`.
 
 ## Estado {#status}
 

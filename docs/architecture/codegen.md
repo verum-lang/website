@@ -177,21 +177,23 @@ functions.
 
 ### Inline assembly
 
-`asm.rs` lowers Verum's `@asm(...)` expression directly to LLVM inline
-assembly for kernels and drivers, with typed constraint operands
-(`in("reg")`, `out("reg")`, `inout("reg")`, `sym`) and options
-(`pure`, `volatile`, `nostack`, `nomem`, `readonly`, `preserves_flags`,
-`noreturn`, `may_unwind`, `intel` / `att_syntax`, `raw`):
+`asm.rs` lowers Verum's `@asm(...)` attribute and inline assembly calls
+directly to LLVM inline assembly for kernels and drivers, with target-specific
+instruction templates paired with `@cfg(target_arch = ...)` and
+`@llvm_only(...)`:
 
 ```verum
-let result: Int = unsafe {
-    @asm(
-        "mov {0}, {1}",
-        out("r") result,
-        in("r") input,
-        options(pure, nomem)
-    )
-};
+@inline(always)
+@llvm_only(reason = "inline assembly")
+@asm("mov {0}, cr0")
+public unsafe fn read_cr0() -> UInt64;
+
+fn spin_hint() {
+    unsafe {
+        @cfg(target_arch = "x86_64")  { @asm("pause"); }
+        @cfg(target_arch = "aarch64") { @asm("yield"); }
+    }
+}
 ```
 
 Bitfield layout is handled by `bitfield.rs` for memory-mapped I/O,

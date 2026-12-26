@@ -4,7 +4,7 @@ title: Katalog taktik
 description: "Dokumentasi Verum: Katalog taktik."
 locale: "id"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "ca204bf93fca29e7"
+canonicalSha256: "6f7441b3ee82b215"
 slug: "/id/docs/tooling/tactic-catalogue"
 ---
 
@@ -323,9 +323,14 @@ bersarang tetapi lebih mudah dibaca pada tiga alternatif atau lebih.
 Bentuk tunggal menyusut: `first_of([t]) ≡ t`.
 
 ```verum
-first { refl; assumption; auto; smt }
+tactic pick_solver() {
+    first { refl; assumption; auto; smt }
+}
+
 // Juga menerima bentuk daftar dengan koma:
-first [ refl, assumption, auto, smt ]
+tactic pick_solver_list() {
+    first [ refl, assumption, auto, smt ]
+}
 ```
 
 ### Kendali {#control}

@@ -4,7 +4,7 @@ title: "策略 DSL"
 description: "Verum 文件：策略 DSL。"
 locale: "zh-tw"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "03cf54a6c2ba4de7"
+canonicalSha256: "0840802589d3a1b7"
 slug: "/zh-tw/docs/verification/tactic-dsl"
 ---
 
@@ -176,24 +176,36 @@ tactic oracle_checked(goal: TacticProp, confidence: Float = 0.9) {
 
 ```verum
 // 依序嘗試替代方案；首次成功即勝出（區塊形式使用 `;`）。
-proof by first { refl; assumption; simp; smt }
+tactic try_first_block() {
+    first { refl; assumption; simp; smt }
+}
 
 // 串列形式在方括號內使用 `,`。
-proof by first [refl, assumption, simp, smt]
+tactic try_first_list() {
+    first [refl, assumption, simp, smt]
+}
 
 // 循序組合：先套用第一個，再將第二個套用至產生的子目標。
-proof by split; auto
+tactic split_and_close() {
+    split; auto
+}
 
 // 帶有明確備援的嘗試。
-proof by try { ring } else { smt }
+tactic ring_or_smt() {
+    try { ring } else { smt }
+}
 
 // 重複直到不動點，或限制最多 N 次疊代。
-proof by repeat { simp }
-proof by repeat(5) { simp }
+tactic simplify_loop() {
+    repeat { simp };
+    repeat(5) { simp }
+}
 
 // 套用至每個剩餘未解決的目標，或聚焦單一個從 0 開始索引的目標。
-proof by all_goals { auto }
-proof by focus(0) { assumption }
+tactic finish_goals() {
+    all_goals { auto };
+    focus(0) { assumption }
+}
 ```
 
 ---

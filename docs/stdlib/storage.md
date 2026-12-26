@@ -116,8 +116,8 @@ Six `ObjectStore` methods perform network I/O and are `async fn`, while `presign
 | `UserMetadata.insert` | `fn insert(&mut self, name: Text, value: Text)` | Store `value` under `name.to_ascii_lowercase()`. |
 | `UserMetadata.get` | `fn get(&self, name: &Text) -> Maybe<Text>` | Case-insensitive lookup. |
 | `UserMetadata.as_map` | `fn as_map(&self) -> &Map<Text, Text>` | Borrow the normalized key-value map. |
-| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Rfc3339Time, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | Validate `content_length >= 0` (rejecting negative values with `StorageError.Backend`). |
-| `ObjectMetadata` accessors | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> &Rfc3339Time`, `user_metadata() -> &UserMetadata` | Borrow or read stored metadata fields (`@derive(Eq, Clone, Debug)`). Treat `etag` as an opaque backend token. |
+| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Maybe<Rfc3339Time>, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | Validate `content_length >= 0` (rejecting negative values with `StorageError.Backend`). |
+| `ObjectMetadata` accessors | `key() -> &Text`, `content_length() -> Int`, `content_type() -> &Text`, `etag() -> &Text`, `last_modified() -> Maybe<Rfc3339Time>`, `user_metadata() -> &UserMetadata` | Borrow or read stored metadata fields (`@derive(Eq, Clone, Debug)`). `last_modified()` returns `Maybe.None` when the service response carries no modification timestamp (for example, a write-only `put`). Treat `etag` as an opaque backend token. |
 
 ### Option types and pagination
 
@@ -173,6 +173,8 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 Object keys are passed as raw text: `S3Client` percent-encodes UTF-8 bytes once, preserves `/` separators, encodes literal `%` as `%25`, and applies the exact same authority and canonical path to both the outgoing request URL and the SigV4 signature. On upload, `UserMetadata` entries are sent with the `x-amz-meta-` header prefix; on `get` and `head`, `x-amz-meta-*` response headers are stripped and restored into `ObjectMetadata.user_metadata()`.
 
+Response metadata preserves authoritative service values: `Last-Modified` headers are parsed strictly as RFC 9110/7231 IMF-fixdate timestamps (rejecting invalid dates with `StorageError.Backend`, and yielding `Maybe.None` when absent—such as on write-only `put` responses—without fabricating local wall-clock time). `head` requires a valid `Content-Length` header so a missing length is distinct from a zero-byte object, and ranged `206 Partial Content` `get` responses parse `Content-Range` to report the complete object length rather than the slice length.
+
 ### Low-level AWS Signature V4 signing (`core.storage.s3.signing`)
 
 For custom AWS REST requests outside `ObjectStore`, call the SigV4 helpers directly (verified against the AWS [header auth](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-header-based-auth.html) and [query auth](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-query-string-auth.html) test vectors):
@@ -186,8 +188,6 @@ For custom AWS REST requests outside `ObjectStore`, call the SigV4 helpers direc
 ## Current limitations
 
 - **Single-shot `put`:** `S3Client.put` buffers the full `List<Byte>` in one HTTP `PUT`; multipart upload is not implemented.
-- **Modification timestamps:** `list` parses the service's RFC 3339 `<LastModified>` timestamp from XML. `put`, `get`, and `head` currently report the client UTC clock because HTTP IMF-fixdate header parsing is not yet wired.
-- **Content-Length reporting:** A ranged `get` reports the response body byte length; `head` reports `0` when the server omits `Content-Length`.
 
 ## Status
 

@@ -5,7 +5,7 @@ status: regression-only
 status_detail: "Yorumlayıcı uyumluluk testleri core.metrics.ewma (stable) için geçer, core.metrics.label (regression-only) için kapsama sahiptir ve core.metrics.histogram ile core.metrics.value modüllerini kısmen kapsar; registry, exporter, instrument ve Prometheus metin kodlaması doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "410feb1d46b4cfcc"
+canonicalSha256: "1bd567e09b9241bb"
 slug: "/tr/docs/stdlib/metrics"
 ---
 
@@ -145,9 +145,9 @@ fn record_latency(registry: &Registry) -> HistogramSnapshot {
 
 ### Kayıt ve tutamaçlar {#registration-and-handles}
 
-Aileleri `registry.counter(CounterConfig)`, `registry.up_down_counter(UpDownCounterConfig)`, `registry.gauge(GaugeConfig)` ve `registry.histogram(HistogramConfig)` ile kaydedin. Mevcut bir metrik adını aynı `MetricKind` ile yeniden kaydetmek mevcut aileyi döndürür; farklı bir `MetricKind` ile yeniden kaydetmek paniğe yol açar.
+Aileleri `registry.counter(CounterConfig)`, `registry.up_down_counter(UpDownCounterConfig)`, `registry.gauge(GaugeConfig)` ve `registry.histogram(HistogramConfig)` ile kaydedin. Mevcut bir metrik adını yeniden kaydetmek, `MetricKind`, sıralı `label_names` ve (histogramlar için) `HistogramBuckets` sınırlarının tümü eşleştiğinde mevcut aileyi döndürür; herhangi bir tür, etiket şeması veya kova sınırı uyuşmazlığı paniğe yol açar.
 
-Her kayıt, `.with(&[&Text]) -> Shared<Instrument>` ve `.unlabeled() -> Shared<Instrument>` yöntemlerine sahip bir tutamaç (`CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`) döndürür. Aynı etiket değerlerini çözümlemek aynı paylaşılan aracı döndürür; muteks korumalı doğrusal taramayı yinelemekten kaçınmak için sıcak yollarda `Shared<Instrument>` tutamacını önbelleğe alın.
+Her kayıt, `.with(&[&Text]) -> Shared<Instrument>` ve `.unlabeled() -> Shared<Instrument>` yöntemlerine sahip bir tutamaç (`CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`) döndürür. Her ikisi de bir seriyi saklamadan veya çözümlemeden önce sağlanan etiket değeri sayısının ailenin bildirilen `label_names.len()` değeriyle eşleştiğini doğrular (eksik veya fazla değerlerde panikler). Aynı etiket değerlerini çözümlemek aynı paylaşılan aracı döndürür; muteks korumalı doğrusal taramayı yinelemekten kaçınmak için sıcak yollarda `Shared<Instrument>` tutamacını önbelleğe alın.
 
 ### `LabelSet` API'si (`core.metrics.label`) {#labelset-api-core-metrics-label}
 
@@ -161,7 +161,7 @@ public type MetricSample is Scalar(Float) | Distribution(HistogramSnapshot);
 public type MetricEntry is { public labels: LabelSet, public sample: MetricSample };
 ```
 
-`MetricFamily`; `name(&self) -> &Text`, `help(&self) -> &Text`, `kind(&self) -> MetricKind`, `label_names(&self) -> &List<Text>` ve `snapshot_entries(&self) -> List<MetricEntry>` sunar.
+`MetricFamily`; `name(&self) -> &Text`, `help(&self) -> &Text`, `kind(&self) -> MetricKind`, `label_names(&self) -> &List<Text>`, `buckets(&self) -> &HistogramBuckets` ve `snapshot_entries(&self) -> List<MetricEntry>` sunar.
 
 ```verum
 mount core.metrics.{Registry, MetricEntry, MetricSample};
@@ -184,7 +184,7 @@ fn inspect_registry(registry: &Registry) {
 
 ### Prometheus sunumu (`core.metrics.prometheus`) {#prometheus-exposition-core-metrics-prometheus}
 
-`encode(registry: &Registry) -> Text` bir tampon ayırır ve tüm kayıtlı aileleri kodlar; `encode_into(registry: &Registry, out: &mut Text)` doğrudan çağıran tarafından sağlanan bir tampona ekler. Yardım dizgeleri `\` ve `\n` karakterlerini; etiket değerleri `\`, `\n` ve `"` karakterlerini kaçışlar. UTF-8 karakterleri olduğu gibi geçer. Histogramlar kümülatif `<name>_bucket{...,le="..."}` satırları, bir `+Inf` kovası, `<name>_sum` ve `<name>_count` yayar.
+`encode(registry: &Registry) -> Text` bir tampon ayırır ve tüm kayıtlı aileleri kodlar; `encode_into(registry: &Registry, out: &mut Text)` doğrudan çağıran tarafından sağlanan bir tampona ekler. Etiket değeri sayıları sessizce kırpılmak yerine ailenin `label_names` alanına karşı doğrulanır. Yardım dizgeleri `\` ve `\n` karakterlerini; etiket değerleri `\`, `\n` ve `"` karakterlerini kaçışlar. UTF-8 karakterleri olduğu gibi geçer. Histogramlar kümülatif `<name>_bucket{...,le="..."}` satırları, bir `+Inf` kovası, `<name>_sum` ve `<name>_count` yayar.
 
 ### Özel dışa aktarıcılar (`core.metrics.exporter`) {#custom-exporters-core-metrics-exporter}
 

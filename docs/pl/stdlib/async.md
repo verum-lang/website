@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pokrycie testami zgodności zależy od API i backendu. Niektóre programy asynchroniczne kompilują się i działają natywnie, ale nie dowodzi to równorzędności dla każdego egzekutora, terminu (deadline), ścieżki anulowania czy zwalniania zasobów. Sekwencja LocalExecutor opisana na tej stronie wywołuje panikę, gdy tylko otrzyma zadanie do wykonania, a block_on również zawodzi; spawn wraz z oczekiwaniem na uchwyt działa — zobacz sekcję LocalExecutor."
 locale: "pl"
 canonicalId: "stdlib/async"
-canonicalSha256: "b488a97077c5486e"
+canonicalSha256: "51bd78da6683f3bc"
 slug: "/pl/docs/stdlib/async"
 ---
 
@@ -1375,17 +1375,18 @@ public type RawWakerVTable is {
     wake_by_ref: fn(&unsafe Byte),
     drop: fn(&unsafe Byte),
 };
-
-noop_waker() -> Waker
-noop_context() -> Context
-Context.from_waker(waker: &Waker) -> Context
-cx.waker() -> &Waker
-
-waker.wake()         // konsumuje, kolejkuje zadanie
-waker.wake_by_ref()  // kolejkuje bez konsumowania
-waker.will_wake(&other) -> Bool
-waker.clone()
 ```
+
+| Operacja | Sygnatura / Zachowanie |
+|---|---|
+| `noop_waker()` | `-> Waker` — tworzy waker bez operacji (*no-op*) |
+| `noop_context()` | `-> Context` — tworzy kontekst odpytywania oparty na wakerze bez operacji |
+| `Context.from_waker(waker: &Waker)` | `-> Context` — opakowuje pożyczony waker na potrzeby odpytywania |
+| `cx.waker()` | `-> &Waker` — pożycza waker z `Context` |
+| `waker.wake()` | konsumuje waker i kolejkuje zadanie |
+| `waker.wake_by_ref()` | kolejkuje zadanie bez konsumowania wakera |
+| `waker.will_wake(&other)` | `-> Bool` — informuje, czy dwa wakery wskazują to samo zadanie |
+| `waker.clone()` | `-> Waker` — klonuje uchwyt powiadomień |
 
 Klon jest właścicielem swojego uchwytu powiadomień i może przeżyć oryginalny waker lub kontekst
 odpytywania. Adaptery implementujące surowe wywołania zwrotne konstruują waker za pomocą

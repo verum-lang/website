@@ -1343,17 +1343,18 @@ public type RawWakerVTable is {
     wake_by_ref: fn(&unsafe Byte),
     drop: fn(&unsafe Byte),
 };
-
-noop_waker() -> Waker
-noop_context() -> Context
-Context.from_waker(waker: &Waker) -> Context
-cx.waker() -> &Waker
-
-waker.wake()         // consume, enqueue task
-waker.wake_by_ref()  // enqueue without consuming
-waker.will_wake(&other) -> Bool
-waker.clone()
 ```
+
+| Operation | Signature / Behavior |
+|---|---|
+| `noop_waker()` | `-> Waker` — creates a no-op waker |
+| `noop_context()` | `-> Context` — creates a poll context backed by a no-op waker |
+| `Context.from_waker(waker: &Waker)` | `-> Context` — wraps a borrowed waker for polling |
+| `cx.waker()` | `-> &Waker` — borrows the waker from `Context` |
+| `waker.wake()` | consumes the waker and enqueues the task |
+| `waker.wake_by_ref()` | enqueues the task without consuming the waker |
+| `waker.will_wake(&other)` | `-> Bool` — reports whether two wakers target the same task |
+| `waker.clone()` | `-> Waker` — clones the notification handle |
 
 A clone owns its notification handle and can outlive the original waker or
 the poll context. Adapters that implement raw callbacks construct a waker

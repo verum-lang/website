@@ -5,7 +5,7 @@ description: "與後端無關的物件儲存子系統 — ObjectStore 協定、�
 status: regression-only
 locale: "zh-tw"
 canonicalId: "stdlib/storage"
-canonicalSha256: "173c51f0d153ac4d"
+canonicalSha256: "7ce7560bff86643e"
 slug: "/zh-tw/docs/stdlib/storage"
 ---
 
@@ -120,8 +120,8 @@ public type ObjectStore is protocol {
 | `UserMetadata.insert` | `fn insert(&mut self, name: Text, value: Text)` | 將 `value` 儲存於 `name.to_ascii_lowercase()` 之下。 |
 | `UserMetadata.get` | `fn get(&self, name: &Text) -> Maybe<Text>` | 不分大小寫查找。 |
 | `UserMetadata.as_map` | `fn as_map(&self) -> &Map<Text, Text>` | 借用正規化後的鍵值映射。 |
-| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Rfc3339Time, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | 驗證 `content_length >= 0`（負數值會以 `StorageError.Backend` 拒絕）。 |
-| `ObjectMetadata` 存取子 | `key() -> &Text`、`content_length() -> Int`、`content_type() -> &Text`、`etag() -> &Text`、`last_modified() -> &Rfc3339Time`、`user_metadata() -> &UserMetadata` | 借用或讀取儲存的中繼資料欄位（`@derive(Eq, Clone, Debug)`）。請將 `etag` 視為不透明的後端權杖。 |
+| `ObjectMetadata.new` | `fn new(key: Text, content_length: Int, content_type: Text, etag: Text, last_modified: Maybe<Rfc3339Time>, user_metadata: UserMetadata) -> Result<ObjectMetadata, StorageError>` | 驗證 `content_length >= 0`（負數值會以 `StorageError.Backend` 拒絕）。 |
+| `ObjectMetadata` 存取子 | `key() -> &Text`、`content_length() -> Int`、`content_type() -> &Text`、`etag() -> &Text`、`last_modified() -> Maybe<Rfc3339Time>`、`user_metadata() -> &UserMetadata` | 借用或讀取儲存的中繼資料欄位（`@derive(Eq, Clone, Debug)`）。當服務回應未攜帶修改時間戳記時（例如僅寫入的 `put`），`last_modified()` 會回傳 `Maybe.None`。請將 `etag` 視為不透明的後端權杖。 |
 
 ### 選項型別與分頁 {#option-types-and-pagination}
 
@@ -177,6 +177,8 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 物件索引鍵以原始文字傳遞：`S3Client` 會對 UTF-8 位元組執行一次百分比編碼、保留 `/` 分隔符號、將字面 `%` 編碼為 `%25`，並將完全相同的授權主機與標準路徑同時套用至外送請求 URL 及 SigV4 簽章。上傳時，`UserMetadata` 項目會加上 `x-amz-meta-` 標頭前綴送出；在 `get` 與 `head` 時，回應標頭中的 `x-amz-meta-*` 會被剝除前綴並還原至 `ObjectMetadata.user_metadata()`。
 
+回應中繼資料會保留權威的服務數值：`Last-Modified` 標頭會嚴格依照 RFC 9110/7231 IMF-fixdate 時間戳記格式進行剖析（無效日期將以 `StorageError.Backend` 拒絕，而當標頭缺席時——例如僅寫入的 `put` 回應——則產出 `Maybe.None`，不會偽造本機掛鐘時間）。`head` 要求必須具備有效的 `Content-Length` 標頭，使缺漏的長度得以與零位元組物件區分開來；而範圍 `206 Partial Content` 的 `get` 回應則會剖析 `Content-Range`，以回報完整的物件長度而非切片長度。
+
 ### 低階 AWS Signature V4 簽署（`core.storage.s3.signing`） {#low-level-aws-signature-v4-signing-core-storage-s3-signing}
 
 針對 `ObjectStore` 以外的自訂 AWS REST 請求，請直接呼叫 SigV4 輔助函式（已對照 AWS [標頭驗證](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-header-based-auth.html)與[查詢驗證](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-query-string-auth.html)測試向量進行驗證）：
@@ -190,8 +192,6 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 ## 目前限制 {#current-limitations}
 
 - **單次 `put`：** `S3Client.put` 會在單一 HTTP `PUT` 中緩衝整個 `List<Byte>`；尚未實作分段上傳（multipart upload）。
-- **修改時間戳記：** `list` 會從 XML 剖析服務端的 RFC 3339 `<LastModified>` 時間戳記。由於 HTTP IMF-fixdate 標頭剖析尚未接線，`put`、`get` 與 `head` 目前回報用戶端 UTC 時鐘。
-- **Content-Length 回報：** 範圍 `get` 回報回應主體的位元組長度；當伺服器省略 `Content-Length` 時，`head` 回報 `0`。
 
 ## 狀態 {#status}
 

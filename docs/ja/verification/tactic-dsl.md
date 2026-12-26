@@ -4,7 +4,7 @@ title: タクティク DSL
 description: "Verum ドキュメント: タクティク DSL。"
 locale: "ja"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "03cf54a6c2ba4de7"
+canonicalSha256: "0840802589d3a1b7"
 slug: "/ja/docs/verification/tactic-dsl"
 ---
 
@@ -176,24 +176,36 @@ tactic oracle_checked(goal: TacticProp, confidence: Float = 0.9) {
 
 ```verum
 // 候補を順に試し、最初に成功したものを採用する（ブロック形式では `;` を使用）。
-proof by first { refl; assumption; simp; smt }
+tactic try_first_block() {
+    first { refl; assumption; simp; smt }
+}
 
 // リスト形式では角括弧内で `,` を使用する。
-proof by first [refl, assumption, simp, smt]
+tactic try_first_list() {
+    first [refl, assumption, simp, smt]
+}
 
 // 逐次合成: 1番目を適用し、その結果生じたサブゴールに2番目を適用する。
-proof by split; auto
+tactic split_and_close() {
+    split; auto
+}
 
 // 明示的なフォールバック付きで試行する。
-proof by try { ring } else { smt }
+tactic ring_or_smt() {
+    try { ring } else { smt }
+}
 
 // 不動点に達するまで繰り返すか、N 回の反復上限を指定する。
-proof by repeat { simp }
-proof by repeat(5) { simp }
+tactic simplify_loop() {
+    repeat { simp };
+    repeat(5) { simp }
+}
 
 // 残っているすべての未解決ゴールに適用するか、0 始まりの単一ゴールにフォーカスする。
-proof by all_goals { auto }
-proof by focus(0) { assumption }
+tactic finish_goals() {
+    all_goals { auto };
+    focus(0) { assumption }
+}
 ```
 
 ---

@@ -5,7 +5,7 @@ status: regression-only
 status_detail: "I test di conformità nell'interprete passano per core.metrics.ewma (stable), coprono core.metrics.label (regression-only) e coprono parzialmente core.metrics.histogram e core.metrics.value; registry, exporter, instrument e codifica testuale Prometheus restano non verificati."
 locale: "it"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "410feb1d46b4cfcc"
+canonicalSha256: "1bd567e09b9241bb"
 slug: "/it/docs/stdlib/metrics"
 ---
 
@@ -145,9 +145,9 @@ fn record_latency(registry: &Registry) -> HistogramSnapshot {
 
 ### Registrazione e handle {#registration-and-handles}
 
-Registrare le famiglie con `registry.counter(CounterConfig)`, `registry.up_down_counter(UpDownCounterConfig)`, `registry.gauge(GaugeConfig)` e `registry.histogram(HistogramConfig)`. Registrare nuovamente un nome di metrica esistente con lo stesso `MetricKind` restituisce la famiglia esistente; registrarlo nuovamente con un `MetricKind` diverso genera un panic.
+Registrare le famiglie con `registry.counter(CounterConfig)`, `registry.up_down_counter(UpDownCounterConfig)`, `registry.gauge(GaugeConfig)` e `registry.histogram(HistogramConfig)`. Registrare nuovamente un nome di metrica esistente restituisce la famiglia esistente quando `MetricKind`, `label_names` ordinati e (per gli istogrammi) i limiti di `HistogramBuckets` corrispondono tutti; qualsiasi discrepanza di tipo, schema di etichette o limiti di bucket genera un panic.
 
-Ciascuna registrazione restituisce un handle (`CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`) con `.with(&[&Text]) -> Shared<Instrument>` e `.unlabeled() -> Shared<Instrument>`. La risoluzione degli stessi valori di etichetta restituisce lo stesso strumento condiviso; memorizzare nella cache l'handle `Shared<Instrument>` sui percorsi critici per evitare di ripetere la scansione lineare protetta da mutex.
+Ciascuna registrazione restituisce un handle (`CounterHandle`, `UpDownCounterHandle`, `GaugeHandle`, `HistogramHandle`) con `.with(&[&Text]) -> Shared<Instrument>` e `.unlabeled() -> Shared<Instrument>`. Entrambi verificano che il numero di valori di etichetta forniti corrisponda a `label_names.len()` dichiarato dalla famiglia prima di memorizzare o risolvere una serie (generando un panic in caso di valori mancanti o in eccesso). La risoluzione degli stessi valori di etichetta restituisce lo stesso strumento condiviso; memorizzare nella cache l'handle `Shared<Instrument>` sui percorsi critici per evitare di ripetere la scansione lineare protetta da mutex.
 
 ### API `LabelSet` (`core.metrics.label`) {#labelset-api-core-metrics-label}
 
@@ -161,7 +161,7 @@ public type MetricSample is Scalar(Float) | Distribution(HistogramSnapshot);
 public type MetricEntry is { public labels: LabelSet, public sample: MetricSample };
 ```
 
-`MetricFamily` espone `name(&self) -> &Text`, `help(&self) -> &Text`, `kind(&self) -> MetricKind`, `label_names(&self) -> &List<Text>` e `snapshot_entries(&self) -> List<MetricEntry>`.
+`MetricFamily` espone `name(&self) -> &Text`, `help(&self) -> &Text`, `kind(&self) -> MetricKind`, `label_names(&self) -> &List<Text>`, `buckets(&self) -> &HistogramBuckets` e `snapshot_entries(&self) -> List<MetricEntry>`.
 
 ```verum
 mount core.metrics.{Registry, MetricEntry, MetricSample};
@@ -184,7 +184,7 @@ fn inspect_registry(registry: &Registry) {
 
 ### Esposizione Prometheus (`core.metrics.prometheus`) {#prometheus-exposition-core-metrics-prometheus}
 
-`encode(registry: &Registry) -> Text` alloca un buffer e codifica tutte le famiglie registrate; `encode_into(registry: &Registry, out: &mut Text)` accoda direttamente in un buffer fornito dal chiamante. Le stringhe di aiuto sottopongono a escape `\` e `\n`; i valori delle etichette sottopongono a escape `\`, `\n` e `"`. I caratteri UTF-8 passano invariati. Gli istogrammi emettono righe cumulative `<name>_bucket{...,le="..."}`, un bucket `+Inf`, `<name>_sum` e `<name>_count`.
+`encode(registry: &Registry) -> Text` alloca un buffer e codifica tutte le famiglie registrate; `encode_into(registry: &Registry, out: &mut Text)` accoda direttamente in un buffer fornito dal chiamante. I conteggi dei valori delle etichette vengono verificati rispetto a `label_names` della famiglia anziché essere troncati silenziosamente. Le stringhe di aiuto sottopongono a escape `\` e `\n`; i valori delle etichette sottopongono a escape `\`, `\n` e `"`. I caratteri UTF-8 passano invariati. Gli istogrammi emettono righe cumulative `<name>_bucket{...,le="..."}`, un bucket `+Inf`, `<name>_sum` e `<name>_count`.
 
 ### Esportatori personalizzati (`core.metrics.exporter`) {#custom-exporters-core-metrics-exporter}
 

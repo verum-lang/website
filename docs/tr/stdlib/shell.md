@@ -7,7 +7,7 @@ status_detail: "Yorumlayıcı uyumluluk testleri ShellResult/ShellError ve Shell
 slug: "/tr/docs/stdlib/shell"
 locale: "tr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "8c640ee273bc4754"
+canonicalSha256: "3921432eb7e03143"
 ---
 
 # `core.shell` — tür güvenli kabuk betikleme {#core-shell-typed-shell-scripting}
@@ -157,7 +157,9 @@ let pipe = pipeline()
 let result = pipe.run().await?;
 ```
 
-`pipeline()`, `Command` aşamalarının kabuk borularıyla birleştirildiği ve satır aşamalarının (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) yakalanan stdout üzerinde bildirilen sırada çalıştığı bir `Pipeline<Text, Text>` döndürür.
+`pipeline()`, iç içe geçmiş `Command` aşamalarını ve satır aşamalarını (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) birebir bildirim sırasıyla yürüten bir `Pipeline<Text, Text>` döndürür. Bitişik `Command` aşamaları kabuk borularıyla birleştirilir; satır aşamaları bildirildikleri konumda çalışır ve dönüştürülen çıktılarını, engelleyici olmayan geri basınç (backpressure) yönetimi, erken çıkış (kopuk boru / broken-pipe) yönetimi ve iptal desteğiyle sonraki herhangi bir komutun standart girdisine (stdin) akıtır. Yalnızca komutlardan oluşan ardışık düzenler doğrudan yürütülür ve çıkış durumunu, stderr çıktısını ve ham baytları birebir korur.
+
+Ardışık düzenleri `run()`, `run_in(&ctx)`, `run_with_cancel(&token, grace)` veya `run_with_cancel_in(&ctx, &token, grace)` ile yürütün — böylece etkin veya açık `ShellContext` izin ve ortam sınırları her aşamada korunur.
 
 `core.shell.transducer`, `core.base.iterator.{Reducer, ReduceResult, Transducer, StatefulTransducer}` üzerinde kabuk odaklı fabrikalar sunar:
 

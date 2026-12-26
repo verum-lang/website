@@ -6,7 +6,7 @@ status: partial
 status_detail: "Покриття відповідністю залежить від API та бекенду. Деякі асинхронні програми компілюються й виконуються нативно, але це не встановлює паритет для кожного виконавця, дедлайну, шляху скасування чи очищення ресурсів. Наведена на цій сторінці послідовність LocalExecutor викликає паніку, щойно з’являється завдання для виконання, і block_on також завершується помилкою; натомість працює spawn з очікуванням дескриптора — див. розділ LocalExecutor."
 locale: "uk"
 canonicalId: "stdlib/async"
-canonicalSha256: "b488a97077c5486e"
+canonicalSha256: "51bd78da6683f3bc"
 slug: "/uk/docs/stdlib/async"
 ---
 
@@ -1114,17 +1114,18 @@ public type RawWakerVTable is {
     wake_by_ref: fn(&unsafe Byte),
     drop: fn(&unsafe Byte),
 };
-
-noop_waker() -> Waker
-noop_context() -> Context
-Context.from_waker(waker: &Waker) -> Context
-cx.waker() -> &Waker
-
-waker.wake()         // спожити, поставити завдання в чергу
-waker.wake_by_ref()  // поставити в чергу без споживання
-waker.will_wake(&other) -> Bool
-waker.clone()
 ```
+
+| Операція | Сигнатура / Поведінка |
+|---|---|
+| `noop_waker()` | `-> Waker` — створює no-op waker |
+| `noop_context()` | `-> Context` — створює контекст опитування на базі no-op waker |
+| `Context.from_waker(waker: &Waker)` | `-> Context` — обгортає запозичений waker для опитування |
+| `cx.waker()` | `-> &Waker` — запозичує waker із `Context` |
+| `waker.wake()` | споживає waker і ставить завдання в чергу |
+| `waker.wake_by_ref()` | ставить завдання в чергу без споживання waker |
+| `waker.will_wake(&other)` | `-> Bool` — повідомляє, чи два waker вказують на одне й те саме завдання |
+| `waker.clone()` | `-> Waker` — клонує дескриптор сповіщення |
 
 Клон володіє своїм дескриптором сповіщення і може пережити початковий waker або контекст опитування. Адаптери, що реалізують низькорівневі зворотні виклики, конструюють waker за допомогою `unsafe { Waker.from_raw(raw) }`. Викликач передає один активний дескриптор і гарантує, що кожен клон зберігає дійсні дані та зворотні виклики. `wake_by_ref` зберігає дескриптор. Будь-який із викликів `wake` або `drop` споживає його.
 

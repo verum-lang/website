@@ -214,24 +214,36 @@ Tactics compose with the block and list combinators defined by
 
 ```verum
 // Try alternatives in order; first success wins (block form uses `;`).
-proof by first { refl; assumption; simp; smt }
+tactic try_first_block() {
+    first { refl; assumption; simp; smt }
+}
 
 // List form uses `,` inside brackets.
-proof by first [refl, assumption, simp, smt]
+tactic try_first_list() {
+    first [refl, assumption, simp, smt]
+}
 
 // Sequential composition: apply first, then apply second to subgoals.
-proof by split; auto
+tactic split_and_close() {
+    split; auto
+}
 
 // Try with explicit fallback.
-proof by try { ring } else { smt }
+tactic ring_or_smt() {
+    try { ring } else { smt }
+}
 
 // Repeat until fixpoint, or bound to N iterations.
-proof by repeat { simp }
-proof by repeat(5) { simp }
+tactic simplify_loop() {
+    repeat { simp };
+    repeat(5) { simp }
+}
 
 // Apply to every remaining open goal, or focus a single 0-indexed goal.
-proof by all_goals { auto }
-proof by focus(0) { assumption }
+tactic finish_goals() {
+    all_goals { auto };
+    focus(0) { assumption }
+}
 ```
 
 ---

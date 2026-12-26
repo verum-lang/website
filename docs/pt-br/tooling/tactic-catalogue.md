@@ -4,7 +4,7 @@ title: Catálogo de táticas
 description: "Documentação do Verum: Catálogo de táticas."
 locale: "pt-br"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "ca204bf93fca29e7"
+canonicalSha256: "6f7441b3ee82b215"
 slug: "/pt-br/docs/tooling/tactic-catalogue"
 ---
 
@@ -312,9 +312,14 @@ aninhados, mas lê-se melhor a partir de três alternativas. A forma
 unitária colapsa: `first_of([t]) ≡ t`.
 
 ```verum
-first { refl; assumption; auto; smt }
+tactic pick_solver() {
+    first { refl; assumption; auto; smt }
+}
+
 // Também aceita a forma de lista com vírgulas:
-first [ refl, assumption, auto, smt ]
+tactic pick_solver_list() {
+    first [ refl, assumption, auto, smt ]
+}
 ```
 
 ### Controle {#control}
