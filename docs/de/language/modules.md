@@ -4,7 +4,7 @@ title: Module
 description: "Verum-Dokumentation: Module."
 locale: "de"
 canonicalId: "language/modules"
-canonicalSha256: "d94590b58900e1c3"
+canonicalSha256: "d338e9cce382e97a"
 slug: "/de/docs/language/modules"
 ---
 
@@ -32,6 +32,8 @@ Unterstrichen. Eine Datei steuert ihren Dateinamen ohne Endung bei, sofern sie n
 diesem Fall liefert das umgebende Verzeichnis den Modulpfad. Die Einstiegsfunktion
 wird im Modul ihrer eigenen Datei geprüft, mit denselben Sichtbarkeitsregeln
 wie ihre Geschwistermodule. [Ein Zwei-Dateien-Beispiel durcharbeiten](/de/docs/getting-started/project-structure#mounting-modules).
+
+Definieren Sie `my_cog.http` entweder in `src/http.vr` oder in `src/http/mod.vr`. Wenn beide Dateien dieses Modul definieren, brechen `verum check` und `verum run` mit dem Fehler `E_MODULE_PATH_COLLISION` ab. Behalten Sie nur eine Definition bei oder verschieben Sie die andere an einen eigenen Modulpfad.
 
 Eine explizite, vollständig qualifizierte `module`-Deklaration legt den deklarierten
 Namensraum der Datei fest. Die Einstiegsdatei verwendet diese Identität konsistent für Importe und

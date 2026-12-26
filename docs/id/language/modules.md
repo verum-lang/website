@@ -4,7 +4,7 @@ title: Modul
 description: "Dokumentasi Verum: Modul."
 locale: "id"
 canonicalId: "language/modules"
-canonicalSha256: "d94590b58900e1c3"
+canonicalSha256: "d338e9cce382e97a"
 slug: "/id/docs/language/modules"
 ---
 
@@ -32,6 +32,8 @@ garis bawah. Sebuah berkas menyumbangkan nama dasarnya kecuali jika bernama `mod
 direktori di sekitarnya menyediakan jalur modul. Fungsi masuk
 diperiksa di modul berkasnya sendiri, dengan aturan visibilitas yang sama
 seperti modul saudaranya. [Pelajari contoh dua berkas](/id/docs/getting-started/project-structure#mounting-modules).
+
+Definisikan `my_cog.http` di salah satu berkas, `src/http.vr` atau `src/http/mod.vr`. Jika kedua berkas mendefinisikan modul ini, `verum check` dan `verum run` melaporkan kesalahan `E_MODULE_PATH_COLLISION` lalu berhenti. Pertahankan satu definisi saja atau pindahkan definisi lainnya ke jalur modul yang berbeda.
 
 Deklarasi `module` eksplisit yang sepenuhnya memenuhi syarat menyediakan ruang nama
 deklarasi berkas tersebut. Berkas masuk menggunakan identitas ini secara konsisten untuk impor dan

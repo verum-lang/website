@@ -4,7 +4,7 @@ title: Moduli
 description: "Documentazione di Verum: Moduli."
 locale: "it"
 canonicalId: "language/modules"
-canonicalSha256: "d94590b58900e1c3"
+canonicalSha256: "d338e9cce382e97a"
 slug: "/it/docs/language/modules"
 ---
 
@@ -32,6 +32,8 @@ trattini bassi. Un file contribuisce con il proprio nome base a meno che non si 
 caso è la directory che lo contiene a fornire il percorso del modulo. La funzione di ingresso
 viene verificata nel modulo del proprio file, con le stesse regole di visibilità
 dei suoi moduli fratelli. [Segui un esempio su due file](/it/docs/getting-started/project-structure#mounting-modules).
+
+Definisci `my_cog.http` in `src/http.vr` oppure in `src/http/mod.vr`. Se entrambi i file definiscono questo modulo, `verum check` e `verum run` segnalano l’errore `E_MODULE_PATH_COLLISION` e si interrompono. Mantieni una sola definizione o sposta l’altra in un percorso di modulo diverso.
 
 Una dichiarazione `module` esplicita e completamente qualificata fornisce lo spazio dei nomi
 dichiarato del file. Il file di ingresso utilizza questa identità in modo coerente per le importazioni e

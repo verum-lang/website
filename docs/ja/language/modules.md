@@ -4,7 +4,7 @@ title: モジュール
 description: "Verum ドキュメント: モジュール。"
 locale: "ja"
 canonicalId: "language/modules"
-canonicalSha256: "d94590b58900e1c3"
+canonicalSha256: "d338e9cce382e97a"
 slug: "/ja/docs/language/modules"
 ---
 
@@ -26,6 +26,8 @@ src/
 ```
 
 マニフェストの cog 名が名前空間プレフィックスを提供します。ハイフンはアンダースコアになります。`mod.vr` という名前でない限り、ファイルは自身のベース名（拡張子を除いた名前）をパスに提供し、`mod.vr` の場合はそれを含むディレクトリがモジュールパスを提供します。エントリ関数は自身のファイルのモジュール内で検査され、兄弟モジュールと同じ可視性規則が適用されます。[2 ファイル構成の例を試す](/ja/docs/getting-started/project-structure#mounting-modules)。
+
+`my_cog.http` は `src/http.vr` と `src/http/mod.vr` のどちらか一方で定義してください。両方のファイルでこのモジュールを定義すると、`verum check` と `verum run` は `E_MODULE_PATH_COLLISION` エラーを報告して停止します。定義を一つだけ残すか、もう一方を別のモジュールパスに移してください。
 
 明示的かつ完全修飾された `module` 宣言は、そのファイルの宣言済み名前空間を提供します。エントリファイルはこの識別子をインポートおよびプロトコルコヒーレンスのために一貫して使用します。同じ宣言済みモジュール識別子の下で別の読み込み済みソースを置き換えることはできません。
 

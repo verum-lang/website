@@ -4,7 +4,7 @@ title: "Модули"
 description: "Документация Verum: модули."
 locale: "ru"
 canonicalId: "language/modules"
-canonicalSha256: "d94590b58900e1c3"
+canonicalSha256: "d338e9cce382e97a"
 slug: "/ru/docs/language/modules"
 ---
 
@@ -33,6 +33,8 @@ src/
 модуля задаёт содержащий его каталог. Функция входа проверяется в модуле
 своего файла по тем же правилам видимости, что и соседние модули.
 [Разберите пример из двух файлов](/ru/docs/getting-started/project-structure#mounting-modules).
+
+Определите модуль `my_cog.http` в файле `src/http.vr` или `src/http/mod.vr`. Если модуль определён в обоих, команды `verum check` и `verum run` завершаются с ошибкой `E_MODULE_PATH_COLLISION`. Оставьте одно определение или перенесите второе в модуль с другим путём.
 
 Явное полностью квалифицированное объявление `module` задаёт объявленное
 пространство имён файла. Файл точки входа последовательно использует этот

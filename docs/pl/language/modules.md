@@ -4,7 +4,7 @@ title: "Moduły"
 description: "Dokumentacja Verum: Moduły."
 locale: "pl"
 canonicalId: "language/modules"
-canonicalSha256: "d94590b58900e1c3"
+canonicalSha256: "d338e9cce382e97a"
 slug: "/pl/docs/language/modules"
 ---
 
@@ -32,6 +32,8 @@ podkreśleniami. Plik wnosi swój rdzeń nazwy, chyba że nazywa się `mod.vr` �
 przypadku ścieżkę modułu dostarcza otaczający go katalog. Funkcja wejściowa
 jest sprawdzana w module własnego pliku, z takimi samymi regułami widoczności
 jak jej moduły równorzędne. [Prześledź przykład z dwoma plikami](/pl/docs/getting-started/project-structure#mounting-modules).
+
+Zdefiniuj moduł `my_cog.http` w pliku `src/http.vr` albo `src/http/mod.vr`. Jeśli oba pliki definiują ten moduł, polecenia `verum check` i `verum run` zgłaszają błąd `E_MODULE_PATH_COLLISION` i kończą działanie. Zachowaj tylko jedną definicję lub przenieś drugą do modułu o innej ścieżce.
 
 Jawna, w pełni kwalifikowana deklaracja `module` określa deklarowaną przestrzeń nazw
 pliku. Plik wejściowy używa tej tożsamości konsekwentnie na potrzeby importów oraz

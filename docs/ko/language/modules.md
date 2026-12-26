@@ -4,7 +4,7 @@ title: 모듈
 description: "Verum 문서: 모듈."
 locale: "ko"
 canonicalId: "language/modules"
-canonicalSha256: "d94590b58900e1c3"
+canonicalSha256: "d338e9cce382e97a"
 slug: "/ko/docs/language/modules"
 ---
 
@@ -31,6 +31,8 @@ src/
 경우에는 이를 감싸는 디렉터리가 모듈 경로를 제공합니다. 진입 함수는 형제 모듈과 동일한
 가시성 규칙에 따라 자체 파일의 모듈 내에서 검사됩니다.
 [두 파일 예제로 실습해 보기](/ko/docs/getting-started/project-structure#mounting-modules).
+
+`my_cog.http` 모듈은 `src/http.vr`과 `src/http/mod.vr` 중 한 파일에만 정의하세요. 두 파일에 모두 정의하면 `verum check`와 `verum run`이 `E_MODULE_PATH_COLLISION` 오류를 보고하고 중단됩니다. 정의를 하나만 남기거나 다른 하나를 별도의 모듈 경로로 옮기세요.
 
 명시적인 완전 수식 `module` 선언은 해당 파일의 선언된 네임스페이스를 제공합니다.
 진입 파일은 임포트와 프로토콜 일관성(coherence) 검사를 위해 이 식별자를 일관되게 사용합니다.

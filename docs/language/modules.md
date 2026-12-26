@@ -29,6 +29,8 @@ which case the surrounding directory supplies the module path. The entry
 function is checked in its own file's module, with the same visibility rules
 as its siblings. [Work through a two-file example](/docs/getting-started/project-structure#mounting-modules).
 
+Use either `src/http.vr` or `src/http/mod.vr` for `my_cog.http`. If both files define this module, `verum check` and `verum run` report `E_MODULE_PATH_COLLISION` and stop. Keep one definition or move the other to a distinct module path.
+
 An explicit, fully qualified `module` declaration supplies the file's declared
 namespace. The entry file uses this identity consistently for imports and
 protocol coherence. It cannot replace a different loaded source under the

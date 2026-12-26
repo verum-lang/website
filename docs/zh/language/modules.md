@@ -4,7 +4,7 @@ title: 模块
 description: "Verum 文档：模块。"
 locale: "zh"
 canonicalId: "language/modules"
-canonicalSha256: "d94590b58900e1c3"
+canonicalSha256: "d338e9cce382e97a"
 slug: "/zh/docs/language/modules"
 ---
 
@@ -26,6 +26,8 @@ src/
 ```
 
 清单中的 cog 名称提供命名空间前缀，其中的连字符会转换为下划线。除非文件名为 `mod.vr`（此时由所在目录提供模块路径），否则文件以其主干名作为模块路径段。入口函数会在其自身文件的模块中进行检查，适用与同级模块相同的可见性规则。[演练一个双文件示例](/zh/docs/getting-started/project-structure#mounting-modules)。
+
+请在 `src/http.vr` 和 `src/http/mod.vr` 中任选一个文件定义 `my_cog.http`。如果两个文件都定义了该模块，`verum check` 和 `verum run` 会报告 `E_MODULE_PATH_COLLISION` 错误并停止执行。只保留一处定义，或将另一处移到不同的模块路径下。
 
 显式的全限定 `module` 声明提供该文件所声明的命名空间。入口文件会在导入与协议一致性检查中一致地使用该标识。它不能替换同一已声明模块标识下的另一份已加载源码。
 

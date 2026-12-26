@@ -4,7 +4,7 @@ title: "Modules"
 description: "Documentation Verum : Modules."
 locale: "fr"
 canonicalId: "language/modules"
-canonicalSha256: "d94590b58900e1c3"
+canonicalSha256: "d338e9cce382e97a"
 slug: "/fr/docs/language/modules"
 ---
 
@@ -33,6 +33,8 @@ son nom sans extension, sauf s’il s’appelle `mod.vr`, auquel cas le réperto
 englobant fournit le chemin du module. La fonction d’entrée est vérifiée dans
 le module de son propre fichier, avec les mêmes règles de visibilité que ses
 frères. [Parcourez un exemple à deux fichiers](/fr/docs/getting-started/project-structure#mounting-modules).
+
+Définissez `my_cog.http` dans `src/http.vr` ou dans `src/http/mod.vr`. Si les deux fichiers définissent ce module, `verum check` et `verum run` signalent l’erreur `E_MODULE_PATH_COLLISION` et s’arrêtent. Conservez une seule définition ou déplacez l’autre vers un chemin de module distinct.
 
 Une déclaration `module` explicite et pleinement qualifiée fournit l’espace
 de noms déclaré du fichier. Le fichier d’entrée utilise cette identité de

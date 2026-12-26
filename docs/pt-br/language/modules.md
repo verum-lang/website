@@ -4,7 +4,7 @@ title: Módulos
 description: "Documentação do Verum: Módulos."
 locale: "pt-br"
 canonicalId: "language/modules"
-canonicalSha256: "d94590b58900e1c3"
+canonicalSha256: "d338e9cce382e97a"
 slug: "/pt-br/docs/language/modules"
 ---
 
@@ -32,6 +32,8 @@ sublinhados. Um arquivo contribui com seu nome-base, a menos que se chame `mod.v
 em que o diretório envolvente fornece o caminho do módulo. A função de entrada
 é verificada no módulo de seu próprio arquivo, com as mesmas regras de visibilidade
 que seus irmãos. [Acompanhe um exemplo de dois arquivos](/pt-br/docs/getting-started/project-structure#mounting-modules).
+
+Defina `my_cog.http` em `src/http.vr` ou em `src/http/mod.vr`. Se ambos os arquivos definirem esse módulo, `verum check` e `verum run` interrompem a execução com o erro `E_MODULE_PATH_COLLISION`. Mantenha apenas uma definição ou mova a outra para um caminho de módulo diferente.
 
 Uma declaração explícita e totalmente qualificada `module` fornece o espaço de nomes
 declarado do arquivo. O arquivo de entrada usa essa identidade de forma consistente para importações e

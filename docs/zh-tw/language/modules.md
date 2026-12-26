@@ -4,7 +4,7 @@ title: 模組
 description: "Verum 文件：模組。"
 locale: "zh-tw"
 canonicalId: "language/modules"
-canonicalSha256: "d94590b58900e1c3"
+canonicalSha256: "d338e9cce382e97a"
 slug: "/zh-tw/docs/language/modules"
 ---
 
@@ -26,6 +26,8 @@ src/
 ```
 
 清單中的 cog 名稱會提供命名空間前綴。連字號（`-`）會轉為底線（`_`）。檔案以其主檔名作為路徑節點，除非檔名為 `mod.vr`，此時則由所在的目錄提供模組路徑。進入點函式會在自身檔案所屬的模組中進行檢查，並適用與其同層模組相同的可見度規則。[演練一個雙檔案範例](/zh-tw/docs/getting-started/project-structure#mounting-modules)。
+
+請在 `src/http.vr` 和 `src/http/mod.vr` 中擇一檔案定義 `my_cog.http`。如果兩個檔案都定義了此模組，`verum check` 和 `verum run` 會回報 `E_MODULE_PATH_COLLISION` 錯誤並停止執行。請只保留一處定義，或將另一處移到不同的模組路徑下。
 
 明確且完整限定的 `module` 宣告會提供該檔案所宣告的命名空間。進入點檔案會將此識別身分一致地用於匯入與協定一致性檢查，且無法取代已在相同宣告模組識別身分下載入的其他原始碼。
 

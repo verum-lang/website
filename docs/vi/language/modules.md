@@ -4,7 +4,7 @@ title: Mô-đun
 description: "Tài liệu Verum: Mô-đun."
 locale: "vi"
 canonicalId: "language/modules"
-canonicalSha256: "d94590b58900e1c3"
+canonicalSha256: "d338e9cce382e97a"
 slug: "/vi/docs/language/modules"
 ---
 
@@ -32,6 +32,8 @@ dấu gạch dưới. Mỗi tệp đóng góp phần tên gốc của nó trừ 
 trường hợp đó thư mục bao quanh cung cấp đường dẫn mô-đun. Hàm điểm vào
 được kiểm tra trong mô-đun của chính tệp chứa nó, với cùng các quy tắc phạm vi hiển thị
 như các mô-đun anh em. [Thực hành qua ví dụ gồm hai tệp](/vi/docs/getting-started/project-structure#mounting-modules).
+
+Chỉ định nghĩa mô-đun `my_cog.http` trong một trong hai tệp `src/http.vr` hoặc `src/http/mod.vr`. Nếu cả hai tệp đều định nghĩa mô-đun này, `verum check` và `verum run` sẽ báo lỗi `E_MODULE_PATH_COLLISION` và dừng lại. Hãy giữ lại một định nghĩa hoặc chuyển định nghĩa còn lại sang một đường dẫn mô-đun khác.
 
 Một khai báo `module` tường minh và đầy đủ định danh sẽ cung cấp không gian tên được khai báo
 của tệp đó. Tệp điểm vào sử dụng định danh này một cách nhất quán cho việc nhập và

@@ -4,7 +4,7 @@ title: Modüller
 description: "Verum dokümantasyonu: Modüller."
 locale: "tr"
 canonicalId: "language/modules"
-canonicalSha256: "d94590b58900e1c3"
+canonicalSha256: "d338e9cce382e97a"
 slug: "/tr/docs/language/modules"
 ---
 
@@ -32,6 +32,8 @@ Bir dosya, `mod.vr` olarak adlandırılmadığı sürece kendi dosya gövdesini
 (stem) katkı olarak verir; `mod.vr` durumunda modül yolunu çevreleyen dizin
 sağlar. Giriş işlevi, kardeşleriyle aynı görünürlük kurallarıyla kendi
 dosyasının modülünde denetlenir. [İki dosyalı bir örnek üzerinde çalışın](/tr/docs/getting-started/project-structure#mounting-modules).
+
+`my_cog.http` modülünü `src/http.vr` veya `src/http/mod.vr` dosyalarından yalnızca birinde tanımlayın. Modül her iki dosyada da tanımlıysa `verum check` ve `verum run` komutları `E_MODULE_PATH_COLLISION` hatası vererek durur. Tek bir tanım bırakın ya da diğerini farklı bir modül yoluna taşıyın.
 
 Açık ve tam nitelikli bir `module` bildirimi, dosyanın bildirilen ad alanını
 sağlar. Giriş dosyası bu kimliği içe aktarmalar ve protokol tutarlılığı için
